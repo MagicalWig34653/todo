@@ -1,9 +1,16 @@
 openapi: 3.0.3
 info:
   title: Todolino Deploy-Ziele (SFTP, FTP, FTPS) – Phase 1a bis 3 (Schreiben nur auf Test-Ziele, nur nach Freigabe)
-  version: 1.22.0
+  version: 1.23.0
   description: |
     Karte 354ADE12, ADR 0039, Konzept im Orchestrator docs/konzept-deploy-sftp.md (Abschnitt 8 vor 1–7).
+
+    1.23.0 (Karte 6F74579B, additiv): Wartend ist ein Plan mit state requested und expiresAt in der Zukunft; sehen dürfen ihn Konten mit
+    dem Deploy-Recht (edit). Gelistet in GET /v1/command-center summary.waitingDeploys (command-center.yaml 1.20.0), MCP list_for_me
+    deploys und get_overview_now now.deploys (Schema WaitingDeploy unten; ohne Host, Pfad und Dateiliste). Keine neuen Freigabewege:
+    bestätigt und abgelehnt wird nur über die Routen hier. reject nimmt optional {"reason": "..."} (bis 2000 Zeichen). Lehnt genau dieser
+    Aufruf ab, bekommt jede Karte des Plans einen Kommentar der Person „Deploy auf „<Ziel>“ abgelehnt: <Grund>“; Wiederholungen schreiben
+    nichts. Änderungen an Plänen (planen, beantragen, freigeben, ablehnen, ersetzen) lösen Live-Hinweise aus (ADR 0022).
 
     Phase 1a: Ziele mit verschlüsselten Zugangsdaten, Regeln (Ein-/Ausschlüsse, Vorgabe-Ausschlüsse, Pfadzuordnung), Verbindungstest
     und Abgleich nur lesen. Kein Hochladen, kein Holen, kein Löschen auf dem Server.
@@ -301,8 +308,12 @@ paths:
     parameters: [{name: planID, in: path, required: true, schema: {type: string, format: uuid}}]
     post:
       summary: Ablehnen (Person, edit)
+      requestBody:
+        required: false
+        content: {application/json: {schema: {type: object, properties: {reason: {type: string, maxLength: 2000, description: 'Seit 1.23.0: Kommentar der Person an jeder Karte des Plans.'}}}}}}
       responses:
         '200': {description: Abgelehnt, content: {application/json: {schema: {$ref: '#/components/schemas/DeployPlan'}}}}
+        '400': {description: deploy_plan_invalid (Grund zu lang oder mit Steuerzeichen, Body kein JSON)}
         '409': {description: deploy_plan_decided}
   /v1/deploy-plans/{planID}/rollback:
     parameters: [{name: planID, in: path, required: true, schema: {type: string, format: uuid}}]
@@ -574,6 +585,29 @@ paths:
         '404': {description: Unbekannt}
 components:
   schemas:
+    WaitingDeploy:
+      type: object
+      description: 'Seit 1.23.0: ein beantragter, nicht abgelaufener Plan, den dieses Konto entscheiden darf.'
+      required: [planID, targetID, targetName, stage, kind, projectID, projectName, upload, delete, blocked, ownProposal, expiresAt, cards]
+      properties:
+        planID: {type: string, format: uuid}
+        targetID: {type: string, format: uuid}
+        targetName: {type: string}
+        stage: {type: string, enum: [test, prod]}
+        kind: {type: string, enum: [upload, rollback]}
+        projectID: {type: string, format: uuid}
+        projectName: {type: string}
+        ref: {type: string}
+        commitTitle: {type: string}
+        upload: {type: integer}
+        delete: {type: integer}
+        blocked: {type: boolean, description: 'Gesperrt (Serverstand geändert oder unklar): nur im vollen Plan entscheiden.'}
+        note: {type: string}
+        requestedAt: {type: string, format: date-time}
+        requestedBy: {type: string}
+        ownProposal: {type: boolean}
+        expiresAt: {type: string, format: date-time}
+        cards: {type: array, items: {type: object, properties: {taskID: {type: string, format: uuid}, title: {type: string}}}}
     DeployPlanResult:
       type: object
       required: [ok]

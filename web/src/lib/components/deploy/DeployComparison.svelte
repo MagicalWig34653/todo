@@ -33,7 +33,7 @@
 	import Search from '@lucide/svelte/icons/search';
 	import Settings from '@lucide/svelte/icons/settings';
 
-	let { target, targetPicker, canEdit, canDeploy, canManage, onmanage, onhistory, historyOpen }: {
+	let { target, targetPicker, canEdit, canDeploy, canManage, onmanage, onhistory, historyOpen, focusPlan }: {
 		target: DeployTarget;
 		targetPicker: Snippet<[boolean]>;
 		canEdit: boolean;
@@ -43,6 +43,7 @@
 		onmanage: () => void;
 		onhistory: () => void;
 		historyOpen: boolean;
+		focusPlan?: string;
 	} = $props();
 
 	type Action = 'upload' | 'overwrite' | 'fetch' | 'delete' | 'skip';
@@ -600,7 +601,7 @@
 	</div>
 {:else if historyOpen}
 	{#if transferError}<p class="text-destructive mb-3 text-sm" role="alert">{transferError}</p>{/if}
-	<DeployPlans {target} {canDeploy} {plans} status={plansStatus} busy={transferring} message={plansMessage}
+	<DeployPlans {target} {focusPlan} {canDeploy} {plans} status={plansStatus} busy={transferring} message={plansMessage}
 		onback={toggleHistory} onreload={() => void readPlans()} onreview={(plan) => void showApproval(plan)} onrollback={(plan) => void undo(plan, true)}
 		pulled={inPr} onfetch={canEdit ? (chosen, from) => void fetchFromPlan(chosen, from) : undefined}
 		onrepropose={canEdit ? (plan) => void repropose(plan) : undefined} />

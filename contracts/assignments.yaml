@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Todolino – Zuständigkeit (Karten, Fragen, Reviews) und „Für mich“
-  version: 1.2.0
+  version: 1.3.0
   description: 'ADR 0043, Karte 8B4BAC2E Teil 1. Sitzung oder Bearer. Je Karte, offener Frage und offener Review höchstens eine zuständige
     Person (assigneeID = Konto-ID; bei Reviews dasselbe Feld wie reviewerID). Zuweisbar sind nur Konten mit Zugriff auf das Projekt der
     Karte: Karte read, Frage comment, Review edit. Unbekannte, gesperrte und fremde Konten ergeben dieselbe Antwort 400 invalid_assignee.
@@ -24,6 +24,8 @@ info:
     (TaskDTO.assigneeConnectionID, assigneeConnectionName = Name der Verbindung beim Übergeben; beide fehlen ohne Verbindung, auch im
     Sync-Feed). Nur Personen setzen sie (PUT /v1/tasks/{id}/assignee-connection); MCP list_for_me der Verbindung listet solche Karten
     unter tasks. Kein Push, keine Wirkung auf Fragen, Reviews oder Erinnerungen der Karte.
+    1.3.0 (Karte 6F74579B, additiv): MCP list_for_me liefert zusätzlich deploys [WaitingDeploy, deploy.yaml 1.23.0]: wartende
+    Deploys der Projekte der Verbindung, die die Person entscheiden darf. GET /v1/for-me ist unverändert.
     MCP (oauth-mcp.yaml 1.19.0): list_assignees, set_assignee (tasks:write), list_for_me
     (tasks:read), assigneeID bei ask_question und request_review. Push: push.yaml 1.4.0. Die Abschnitte x-draft beschreiben geplante,
     noch nicht gebaute Verträge.'

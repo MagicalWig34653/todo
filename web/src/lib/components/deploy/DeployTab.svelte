@@ -2,9 +2,10 @@
 	import { t } from '#lib/i18n/index.js';
 	import { stageLabel, type DeployTarget } from '#lib/deploy.js';
 	import { Button } from '#lib/components/ui/button/index.js';
+	import { untrack } from 'svelte';
 	import DeployComparison from './DeployComparison.svelte';
 
-	let { targets, projectName, targetsFailed, onretry, historyTarget = $bindable(''), onmanage, canEdit, canDeploy, canManage }: {
+	let { targets, projectName, targetsFailed, onretry, historyTarget = $bindable(''), onmanage, canEdit, canDeploy, canManage, focusPlan }: {
 		targets: DeployTarget[] | null;
 		projectName: string;
 		targetsFailed: boolean;
@@ -14,9 +15,11 @@
 		canEdit: boolean;
 		canDeploy: boolean;
 		canManage: boolean;
+		focusPlan?: string;
 	} = $props();
 
-	let chosenID = $state('');
+	// A linked plan's target stays chosen after "back to the comparison".
+	let chosenID = $state(untrack(() => historyTarget));
 	const target = $derived(targets?.find((x) => x.id === (historyTarget || chosenID)) ?? targets?.[0]);
 </script>
 
@@ -28,7 +31,7 @@
 		<p role="status">{t('deploy.loading')}</p>
 	{:else if target}
 		{#key target.id}
-			<DeployComparison {target} {canEdit} {canDeploy} {canManage} {onmanage} historyOpen={historyTarget === target.id}
+			<DeployComparison {target} {focusPlan} {canEdit} {canDeploy} {canManage} {onmanage} historyOpen={historyTarget === target.id}
 				onhistory={() => { chosenID = target.id; historyTarget = historyTarget === target.id ? '' : target.id; }}>
 				{#snippet targetPicker(disabled: boolean)}
 					{#if targets?.length && targets.length > 1}

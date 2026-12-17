@@ -917,6 +917,27 @@ export interface CommandLane {
 	truncated: boolean;
 	cards: CommandCard[];
 }
+export interface WaitingDeploy {
+	planID: string;
+	targetID: string;
+	targetName: string;
+	stage: string;
+	kind: string;
+	projectID: string;
+	projectName: string;
+	ref?: string | null;
+	commitTitle?: string | null;
+	upload: number;
+	delete: number;
+	blocked: boolean;
+	note?: string | null;
+	requestedAt?: string | null;
+	requestedBy?: string | null;
+	ownProposal: boolean;
+	expiresAt: string;
+	cards: { taskID: string; title: string }[];
+}
+
 export interface CommandSummary {
 	running: number;
 	question: number;
@@ -947,6 +968,8 @@ export interface CommandSummary {
 	concerningPlans?: number;
 	/** concerningQuestions/-Reviews per project, `blocking` = blocking questions among them (card 24F7DABC); absent on older servers. */
 	concerningByProject?: { projectID: string; questions: number; reviews: number; blocking: number }[];
+	/** Deploy plans that wait for this person's approval (card 6F74579B); only with the deploy right, absent on older servers. */
+	waitingDeploys?: WaitingDeploy[];
 }
 /** contracts/project-sync.yaml */
 export type SyncState = 'fresh' | 'stale' | 'never';
@@ -2129,7 +2152,7 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 		/** `confirmProd` only when the person confirmed production; the server refuses a production run without it. */
 		approveDeployPlan: (id: string, overrideDrift: boolean, confirmProd = false) =>
 			request<DeployPlan>('POST', `/deploy-plans/${encodeURIComponent(id)}/approve`, { overrideDrift, ...(confirmProd ? { confirmProd } : {}) }),
-		rejectDeployPlan: (id: string) => request<DeployPlan>('POST', `/deploy-plans/${encodeURIComponent(id)}/reject`, {}),
+		rejectDeployPlan: (id: string, reason = '') => request<DeployPlan>('POST', `/deploy-plans/${encodeURIComponent(id)}/reject`, reason ? { reason } : {}),
 		/** Plans the way back of the latest run; writes nothing until approved. */
 		rollbackDeployPlan: (id: string) => request<DeployPlanResult>('POST', `/deploy-plans/${encodeURIComponent(id)}/rollback`, {})
 	};

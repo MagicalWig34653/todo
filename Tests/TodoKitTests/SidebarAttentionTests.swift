@@ -80,7 +80,7 @@ final class SidebarAttentionTests: XCTestCase {
     func testContractDescribesTheBreakdown() throws {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
         let center = (try? String(contentsOf: root.appendingPathComponent("contracts/command-center.yaml"), encoding: .utf8)) ?? ""
-        XCTAssertTrue(center.contains("version: 1.19.0"))
+        XCTAssertTrue(center.contains("version: 1.20.0"))
         XCTAssertTrue(center.contains("concerningByProject"))
         // R5: pendingRoleRequests belongs to the summary of getCommandCenter (not of getDailyBrief) and 1.17.0 has its own entry.
         let parts = center.components(separatedBy: "operationId: getDailyBrief")

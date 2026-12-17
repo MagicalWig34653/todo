@@ -87,7 +87,7 @@ struct OverviewNow: Content {
     struct NowDone: Content { let taskID: UUID; let title: String; let projectID: UUID; let projectName: String; let doneAt: String }
     /// `runningPeople` / `runningAgents` (additive, 1.6.0) split `running` by who works: a card a person claimed, or a card an integration or run
     /// claimed plus every running session. A running card nobody claimed is in neither, so the two may add up to less than `running`.
-    struct NowCounts: Content { let running: Int; let waiting: Int; let recentlyDone: Int; let silent: Int; let runningPeople: Int; let runningAgents: Int }
+    struct NowCounts: Content { let running: Int; let waiting: Int; let recentlyDone: Int; let silent: Int; let runningPeople: Int; let runningAgents: Int; var deploys: Int = 0 }
     /// "Now" over all readable projects (contract session-status 1.4.0). `counts` are the totals before any cut.
     struct NowBlock: Content {
         let counts: NowCounts
@@ -95,6 +95,9 @@ struct OverviewNow: Content {
         let waiting: [NowWaiting]
         let recentlyDone: [NowDone]
         let silent: [NowActive]
+        /// Card 6F74579B: requested deploy plans that wait for this person (deploy right). Not part of `waiting`: the iOS app
+        /// only decodes question and review there.
+        var deploys: [WaitingDeployDTO] = []
     }
 
     let serverTime: String
@@ -285,9 +288,11 @@ struct OverviewNowService: Sendable {
                     worker: a.worker, since: a.since, lastSignAt: a.lastSignAt, ageSeconds: a.ageSeconds, dueAt: a.dueAt, percent: a.percent)
             }
         }
+        let deploys = try await DeployUploadService.waiting(user: user, on: db,
+            projects: Dictionary(uniqueKeysWithValues: try projects.map { (try $0.requireID(), $0) }), now: clock)
         let block = OverviewNow.NowBlock(
             counts: .init(running: nowRunning.count, waiting: questionTotal + reviewTotal, recentlyDone: doneTotal, silent: nowSilent.count,
-                           runningPeople: runningPeople, runningAgents: runningAgents),
+                           runningPeople: runningPeople, runningAgents: runningAgents, deploys: deploys.count),
             running: ordered(nowRunning),
             waiting: waiting.sorted { ($0.0, $0.1.id.uuidString) > ($1.0, $1.1.id.uuidString) }.prefix(cap).map { _, w in
                 OverviewNow.NowWaiting(kind: w.kind, id: w.id, projectID: w.projectID, projectName: clip(w.projectName), taskID: w.taskID,
@@ -297,7 +302,8 @@ struct OverviewNowService: Sendable {
                 OverviewNow.NowDone(taskID: try t.requireID(), title: clip(t.title), projectID: t.projectID,
                     projectName: clip(projectNames[t.projectID] ?? ""), doneAt: iso(t.updatedAt ?? clock))
             },
-            silent: ordered(nowSilent))
+            silent: ordered(nowSilent),
+            deploys: compact ? deploys.prefix(cap).map { d in d.shortened(clip) } : Array(deploys.prefix(cap)))
         if compact { return OverviewNow(serverTime: iso(clock), now: block, projects: nil) }
 
         // Builds and the activity feed are limited per project, so a busy project cannot push out the others.

@@ -1,0 +1,67 @@
+import { describe, expect, it } from 'vitest';
+import { attentionCount } from '../src/lib/commandCenter';
+import { attentionByProject, markOf, markParts } from '../src/lib/sidebarAttention';
+import { buildPath, parseRoute } from '../src/lib/routing';
+import { approvalState, planHref, shownDeploys, standOf, waitingOf, type WaitingDeploy } from '../src/lib/waitingDeploys';
+
+// Card 6F74579B: waiting deploys on "Für dich", "Überblick" and "Jetzt".
+const now = Date.parse('2026-12-17T12:00:00Z');
+const deploy = (over: Partial<WaitingDeploy> = {}): WaitingDeploy => ({
+	planID: 'plan0001', targetID: 'target01', targetName: 'WH26 Test', stage: 'test', kind: 'upload', projectID: 'project1', projectName: 'Kubus Website',
+	upload: 2, delete: 1, blocked: false, requestedAt: '2026-12-17T11:00:00Z', ownProposal: false, expiresAt: '2026-12-18T11:00:00Z', cards: [], ...over
+});
+
+describe('waiting deploys', () => {
+	it('leaves out expired plans and filters by project', () => {
+		const summary = { waitingDeploys: [deploy(), deploy({ planID: 'old', expiresAt: '2026-12-17T11:59:00Z' }), deploy({ planID: 'p2', projectID: 'project2' })] };
+		expect(waitingOf(summary, now).map((d) => d.planID)).toEqual(['plan0001', 'p2']);
+		expect(waitingOf(summary, now, new Set(['project2'])).map((d) => d.planID)).toEqual(['p2']);
+		expect(waitingOf({}, now)).toEqual([]);
+		expect(waitingOf(null, now)).toEqual([]);
+	});
+	it('counts them in the sidebar and tab bar number', () => {
+		const base = { openQuestions: 1, pendingReviews: 0 };
+		const far = '2999-01-01T00:00:00Z';
+		expect(attentionCount({ ...base, waitingDeploys: [deploy({ expiresAt: far }), deploy({ planID: 'b', expiresAt: far })] })).toBe(3);
+		expect(attentionCount(base)).toBe(1);
+	});
+	it('marks the project row with its own part', () => {
+		const far = '2999-01-01T00:00:00Z';
+		const m = attentionByProject({
+			concerningByProject: [{ projectID: 'project1', questions: 1, reviews: 1, blocking: 1 }],
+			waitingDeploys: [deploy({ expiresAt: far }), deploy({ planID: 'b', projectID: 'project2', expiresAt: far })]
+		});
+		expect(m.get('project1')).toEqual({ count: 3, blocking: 1, reviews: 1, deploys: 1 });
+		expect(m.get('project2')).toEqual({ count: 1, blocking: 0, reviews: 0, deploys: 1 });
+		expect(markOf(m, m.keys())).toEqual({ count: 4, blocking: 1, reviews: 1, deploys: 2 });
+		expect(markParts(m.get('project1')!)).toEqual({ blocking: 1, open: 1, icon: 'review' });
+		expect(markParts(m.get('project2')!)).toEqual({ blocking: 0, open: 0, icon: 'question' });
+	});
+	it('keeps a decided or running entry visible after it left the list, oldest request first', () => {
+		const first = deploy(), later = deploy({ planID: 'later', requestedAt: '2026-12-17T11:30:00Z' });
+		expect(shownDeploys([later], { [first.planID]: first }).map((d) => d.planID)).toEqual(['plan0001', 'later']);
+		expect(shownDeploys([first], { [first.planID]: first })).toHaveLength(1);
+		expect(shownDeploys([], {})).toEqual([]);
+	});
+	it('names the state: tag or branch, short commit, title', () => {
+		expect(standOf(deploy({ ref: 'v2.4.0', commitTitle: 'Neue Startseite' }))).toBe('v2.4.0 · Neue Startseite');
+		expect(standOf(deploy({ ref: 'a'.repeat(40) }))).toBe('aaaaaaaa');
+		expect(standOf(deploy({ commitTitle: 'Neue Startseite' }))).toBe('Neue Startseite');
+		expect(standOf(deploy())).toBeNull();
+	});
+	it('offers no approval for a locked plan and a second question for Prod', () => {
+		expect(approvalState(deploy())).toBe('once');
+		expect(approvalState(deploy({ stage: 'prod' }))).toBe('twice');
+		expect(approvalState(deploy({ blocked: true }))).toBe('locked');
+	});
+	it('links to exactly this plan and the route keeps it', () => {
+		const href = planHref(deploy());
+		expect(href).toBe('/project/project1/deploy?target=target01&plan=plan0001');
+		const url = new URL(href, 'http://x.invalid');
+		const route = parseRoute(url.pathname, url.search);
+		expect(route).toMatchObject({ view: 'project', projectID: 'project1', sub: 'deploy', deployPlan: { target: 'target01', plan: 'plan0001' } });
+		expect(buildPath(route)).toBe(href);
+		expect(parseRoute('/project/project1/deploy', '?plan=x').deployPlan).toBeUndefined();
+		expect(parseRoute('/project/project1/list', url.search).deployPlan).toBeUndefined();
+	});
+});

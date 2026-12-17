@@ -1,0 +1,189 @@
+import { expect, test, type Page } from '@playwright/test';
+import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { mkdirSync } from 'node:fs';
+import { signedInPage } from './support/session.js';
+import { waitForStableVisuals } from './support/visuals';
+
+// Card 6F74579B: waiting deploys in "Für dich", "Überblick" and "Jetzt", approved or rejected there, against a real SFTP server.
+// Needs scripts/deploy-pwa-e2e.sh (fresh database, SFTP container, DEPLOY_ALLOW_PRIVATE_HOSTS=1); skipped without it.
+// Screenshots (light and dark, 390 and 1280 px) go to E2E_SHOTS when set.
+const SFTP_PORT = process.env.E2E_DEPLOY_SFTP_PORT;
+const SHOTS = process.env.E2E_SHOTS;
+const json = { headers: { 'Content-Type': 'application/json' } };
+test.describe.configure({ mode: 'serial' });
+let page: Page;
+
+const sh = (script: string) => execFileSync('docker', ['exec', 'todo-deploy-test-sftp', 'sh', '-c', script]).toString();
+const onServer = (path: string) => sh(`cat "/home/deploy/${path}" 2>/dev/null || echo FEHLT`);
+
+async function post<T>(url: string, data: unknown): Promise<T> {
+	const r = await page.request.post(url, { ...json, data: data as object });
+	expect(r.ok(), `${url}: ${await r.text()}`).toBeTruthy();
+	return (await r.json()) as T;
+}
+
+async function makeTarget(projectID: string, name: string, stage: 'test' | 'prod', folder: string) {
+	sh(`rm -rf /home/deploy/${folder} && mkdir -p /home/deploy/${folder} && printf 'alt\\n' > /home/deploy/${folder}/about.php && chown -R "$(stat -c %u:%g /home/deploy/site)" /home/deploy/${folder}`);
+	const t = await post<{ id: string }>(`/v1/projects/${projectID}/deploy-targets`, {
+		name, stage, protocol: 'sftp', host: '127.0.0.1', port: Number(SFTP_PORT), basePath: folder, username: 'deploy', password: 'sftp-Geheim-41d9'
+	});
+	const offered = await post<{ offeredHostKey: { fingerprint: string } }>(`/v1/deploy-targets/${t.id}/test`, {});
+	await post(`/v1/deploy-targets/${t.id}/host-key`, { fingerprint: offered.offeredHostKey.fingerprint });
+	return t.id;
+}
+
+async function requestPlan(targetID: string, files: Record<string, string>, note: string, taskID?: string) {
+	const manifest = Object.entries(files).map(([path, text]) => ({ path, size: Buffer.byteLength(text), sha256: createHash('sha256').update(text).digest('hex'), content: Buffer.from(text).toString('base64') }));
+	const made = await post<{ ok: boolean; plan: { id: string } }>(`/v1/deploy-targets/${targetID}/plans`, { files: manifest, note, ref: 'v1.4.0', ...(taskID ? { taskIDs: [taskID] } : {}) });
+	expect(made.ok, JSON.stringify(made)).toBe(true);
+	await post(`/v1/deploy-plans/${made.plan.id}/request`, {});
+	return made.plan.id;
+}
+
+const planState = async (id: string) => ((await (await page.request.get(`/v1/deploy-plans/${id}`)).json()) as { state: string }).state;
+const block = () => page.getByTestId('waiting-deploys');
+const entry = (id: string) => block().locator(`[data-testid="waiting-deploy"][data-plan-id="${id}"]`);
+
+async function theme(mode: 'light' | 'dark') {
+	const current = (await (await page.request.get('/v1/me/preferences')).json()) as { appearance: Record<string, unknown> };
+	const put = await page.request.put('/v1/me/preferences', { ...json, data: { version: 1, appearance: { ...current.appearance, colorScheme: mode } } });
+	expect(put.status(), await put.text()).toBeLessThan(300);
+	await page.emulateMedia({ colorScheme: mode });
+	await page.evaluate((m) => localStorage.setItem('todo.theme', m), mode);
+}
+
+/** Pictures of the state on screen (nothing is reloaded), in both themes and both widths; the page never scrolls sideways. */
+async function shots(name: string, show?: () => ReturnType<typeof entry>) {
+	if (!SHOTS) return;
+	mkdirSync(SHOTS, { recursive: true });
+	for (const [width, height] of [[1280, 900], [390, 844]] as const) {
+		await page.setViewportSize({ width, height });
+		for (const mode of ['light', 'dark'] as const) {
+			await page.emulateMedia({ colorScheme: mode });
+			await page.evaluate((m) => document.documentElement.classList.toggle('dark', m === 'dark'), mode);
+			if (show) await show().evaluate((e) => e.scrollIntoView({ block: 'center' }));
+			await waitForStableVisuals(page);
+			await page.screenshot({ path: `${SHOTS}/${name}-${width}-${mode === 'light' ? 'hell' : 'dunkel'}.png` });
+			const w = await page.evaluate(() => ({ doc: document.documentElement.scrollWidth, inner: window.innerWidth }));
+			expect(w.doc, `${name} ${width}px overflows`).toBeLessThanOrEqual(w.inner);
+		}
+	}
+	await theme('light');
+	await page.evaluate(() => document.documentElement.classList.remove('dark'));
+	await page.setViewportSize({ width: 1280, height: 900 });
+}
+
+const ids = { project: '', task: '', test: '', prod: '', locked: '', testTarget: '' };
+
+test.beforeAll(async ({ browser }) => {
+	if (!SFTP_PORT) return;
+	page = await signedInPage(browser, 'Lino Beispiel');
+	await page.setViewportSize({ width: 1280, height: 900 });
+});
+test.afterAll(async () => {
+	await page?.context().close();
+});
+
+test('a waiting deploy shows up in Für dich, Überblick and Jetzt and in the counters', async () => {
+	test.skip(!SFTP_PORT, 'needs scripts/deploy-pwa-e2e.sh (real SFTP container, DEPLOY_ALLOW_PRIVATE_HOSTS=1)');
+	test.setTimeout(180_000);
+	ids.project = (await post<{ id: string }>('/v1/projects', { name: 'Kubus Website' })).id;
+	ids.task = (await post<{ id: string }>('/v1/tasks', { projectID: ids.project, title: 'Kontaktformular online stellen' })).id;
+	await page.goto('/for-you');
+	await expect(page.getByTestId('for-you')).toBeVisible();
+	await expect(block()).toHaveCount(0);
+
+	ids.testTarget = await makeTarget(ids.project, 'WH26 Test', 'test', 'wh26-test');
+	const prodTarget = await makeTarget(ids.project, 'WH26 Live', 'prod', 'wh26-live');
+	const lockedTarget = await makeTarget(ids.project, 'WH26 Vorschau', 'test', 'wh26-vorschau');
+	ids.locked = await requestPlan(lockedTarget, { 'about.php': 'neue Fassung der Seite „Über uns“\n' }, 'Über-uns-Seite neu', ids.task);
+	ids.prod = await requestPlan(prodTarget, { 'kontakt.php': '<?php echo 1;\n', 'css/kontakt.css': 'form{}\n' }, 'Kontaktformular für die Live-Seite', ids.task);
+	ids.test = await requestPlan(ids.testTarget, { 'kontakt.php': '<?php echo 1;\n', 'css/kontakt.css': 'form{}\n', 'danke.php': 'danke\n' }, 'Kontaktformular zum Ansehen', ids.task);
+
+	// The open page learns of the new requests without a reload.
+	await expect(block().getByTestId('waiting-deploy')).toHaveCount(3, { timeout: 30_000 });
+	await expect(entry(ids.test).getByTestId('waiting-stage')).toHaveText('Test');
+	await expect(entry(ids.test).getByTestId('waiting-counts')).toHaveText('3 Dateien hochladen · 0 löschen');
+	await expect(entry(ids.test).getByTestId('waiting-stand')).toContainText('v1.4.0');
+	await expect(entry(ids.prod).getByTestId('waiting-stage')).toHaveText('Prod');
+	await expect(entry(ids.locked).getByTestId('waiting-locked')).toBeVisible();
+	await expect(entry(ids.locked).getByTestId('waiting-approve')).toHaveCount(0);
+	const row = page.getByTestId('project-item').filter({ hasText: 'Kubus Website' });
+	await expect(row.locator('[data-part="deploy"]')).toContainText('3');
+
+	for (const [path, view, name] of [['/for-you', 'for-you', 'fuer-dich'], ['/overview', 'command-center', 'ueberblick'], ['/now', 'now-view', 'jetzt']] as const) {
+		await page.goto(path);
+		await expect(page.getByTestId(view)).toBeVisible();
+		await expect(block().getByTestId('waiting-deploy')).toHaveCount(3);
+		await shots(name);
+	}
+
+	// "Deploy-Plan ansehen" shows exactly this plan.
+	await page.goto('/for-you');
+	await entry(ids.prod).getByTestId('waiting-plan-link').click();
+	await expect(page.locator(`[data-testid="deploy-plan"][data-plan-id="${ids.prod}"]`)).toHaveAttribute('aria-current', 'true', { timeout: 30_000 });
+});
+
+test('approving a test deploy asks once and writes the files onto the server', async () => {
+	test.skip(!SFTP_PORT, 'needs scripts/deploy-pwa-e2e.sh');
+	test.setTimeout(120_000);
+	await page.goto('/for-you');
+	expect(onServer('wh26-test/kontakt.php')).toBe('FEHLT\n');
+	await entry(ids.test).getByTestId('waiting-approve').click();
+	await expect(entry(ids.test).getByTestId('waiting-summary')).toContainText('WH26 Test (Test)');
+	await expect(entry(ids.test).getByTestId('waiting-summary')).toContainText('v1.4.0');
+	await expect(entry(ids.test).getByTestId('waiting-summary')).toContainText('3 Dateien hochladen');
+	await shots('bestaetigen', () => entry(ids.test));
+	expect(await planState(ids.test)).toBe('requested');
+	await entry(ids.test).getByTestId('waiting-go').click();
+	await expect(entry(ids.test).getByTestId('waiting-result')).toHaveAttribute('data-result', 'done', { timeout: 60_000 });
+	await expect(entry(ids.test).getByTestId('waiting-result')).toContainText('3 Dateien geschrieben.');
+	expect(onServer('wh26-test/kontakt.php')).toBe('<?php echo 1;\n');
+	expect(onServer('wh26-test/danke.php')).toBe('danke\n');
+	await shots('erfolg', () => entry(ids.test));
+	await entry(ids.test).getByTestId('waiting-close').click();
+	await expect(entry(ids.test)).toHaveCount(0);
+});
+
+test('a prod deploy asks a second time; cancelling changes nothing', async () => {
+	test.skip(!SFTP_PORT, 'needs scripts/deploy-pwa-e2e.sh');
+	test.setTimeout(120_000);
+	await page.goto('/for-you');
+	await entry(ids.prod).getByTestId('waiting-approve').click();
+	await entry(ids.prod).getByTestId('waiting-go').click();
+	await expect(entry(ids.prod).getByTestId('waiting-prod')).toBeVisible();
+	await shots('prod-rueckfrage', () => entry(ids.prod));
+	await entry(ids.prod).getByTestId('waiting-prod').getByTestId('waiting-cancel').click();
+	await expect(entry(ids.prod).getByTestId('waiting-approve')).toBeVisible();
+	expect(await planState(ids.prod)).toBe('requested');
+	expect(onServer('wh26-live/kontakt.php')).toBe('FEHLT\n');
+
+	// The server changes after the request: the approval fails with the readable deploy text and stays visible.
+	sh(`printf 'dazwischen\\n' > /home/deploy/wh26-live/kontakt.php && chown "$(stat -c %u:%g /home/deploy/site)" /home/deploy/wh26-live/kontakt.php`);
+	await entry(ids.prod).getByTestId('waiting-approve').click();
+	await entry(ids.prod).getByTestId('waiting-go').click();
+	await entry(ids.prod).getByTestId('waiting-prod-go').click();
+	await expect(entry(ids.prod).getByTestId('waiting-result')).toHaveAttribute('data-result', 'failed', { timeout: 60_000 });
+	await expect(entry(ids.prod).getByTestId('waiting-result')).toContainText('veraltet');
+	expect(onServer('wh26-live/kontakt.php')).toBe('dazwischen\n');
+	await shots('fehler', () => entry(ids.prod));
+});
+
+test('rejecting with a reason leaves a comment on the card and removes the entry', async () => {
+	test.skip(!SFTP_PORT, 'needs scripts/deploy-pwa-e2e.sh');
+	test.setTimeout(120_000);
+	await page.goto('/overview');
+	await entry(ids.locked).getByTestId('waiting-reject').click();
+	await entry(ids.locked).getByTestId('waiting-reason').fill('Die Texte auf „Über uns“ sind noch nicht freigegeben.');
+	await shots('ablehnen', () => entry(ids.locked));
+	await entry(ids.locked).getByTestId('waiting-reject-go').click();
+	await expect(entry(ids.locked).getByTestId('waiting-result')).toHaveAttribute('data-result', 'done');
+	await entry(ids.locked).getByTestId('waiting-close').click();
+	await expect(entry(ids.locked)).toHaveCount(0);
+	expect(await planState(ids.locked)).not.toBe('requested');
+	const comments = (await (await page.request.get(`/v1/tasks/${ids.task}/comments`)).text());
+	expect(comments).toContain('Deploy auf „WH26 Vorschau“ abgelehnt: Die Texte auf „Über uns“ sind noch nicht freigegeben.');
+	await page.reload();
+	await expect(entry(ids.locked)).toHaveCount(0);
+});

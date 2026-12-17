@@ -1,4 +1,6 @@
 <script lang="ts">
+	import WaitingDeploys from './deploy/WaitingDeploys.svelte';
+	import { descendantsOf } from '#lib/waitingDeploys.js';
 	import { MAX_LIST_LIMIT } from '#lib/assignment.js';
 	import Timestamp from './Timestamp.svelte';
 	import { onMount, untrack } from 'svelte';
@@ -97,6 +99,8 @@
 
 	const scope = $derived(projectID ? 'project' : 'account');
 	const project = $derived(projectID ? workspace.projects.find((p) => p.id === projectID) : undefined);
+	/** Waiting deploys of this project and below; the account view shows all (card 6F74579B). */
+	const deployProjects = $derived(projectID ? descendantsOf(workspace.projects, projectID) : undefined);
 	/** Account scope lists only projects in the management view; classic projects are plain todo lists (per account). */
 	const shown = (projectID: string | null | undefined) => scope === 'project' || workspace.modeOf(projectID) === 'management';
 	const lanes = $derived(
@@ -411,6 +415,8 @@
 			{@render controls()}
 		</div>
 	{/if}
+
+	<WaitingDeploys projects={deployProjects} />
 
 	{#if scope === 'account'}<SystemStatusBar />{/if}
 

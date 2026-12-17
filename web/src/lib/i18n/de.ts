@@ -1152,6 +1152,7 @@ export const de = {
 	'share.dialogTitle': 'Teilen: {name}',
 	'sidebar.shared': 'Mit mir geteilt',
 	'sidebar.sharedIcon': 'Geteiltes Projekt von {name}',
+	'sidebar.attention.deploys': 'Deploys zur Bestätigung: {count}',
 	'sidebar.attention.open': 'Fragen und Reviews für dich: {count} offen',
 	'sidebar.attention.all': '{count} warten auf dich',
 	'sidebar.attention.allBlocking': '{count} warten auf dich, davon {blocking} blockierend',

@@ -46,6 +46,8 @@
 	let routeSub = $state<ProjectSub | undefined>(initialRoute.sub);
 	/** `?thread=` of `/project/<id>/chat`: the conversation the chat tab opens with. */
 	let routeThread = $state<string | undefined>(initialRoute.thread);
+	/** `?plan=` of `/project/<id>/deploy` (card 6F74579B). */
+	let routeDeployPlan = $state<Route['deployPlan']>();
 	let routeArea = $state<string | undefined>(initialRoute.area);
 	let projectVisit = $state(0);
 	let selectedID = $state<string | null>(initialRoute.view === 'project' ? (initialRoute.projectID ?? null) : null);
@@ -73,6 +75,7 @@
 		selectedID = r.view === 'project' ? (r.projectID ?? null) : selectedID;
 		routeSub = r.sub;
 		routeThread = r.thread;
+		routeDeployPlan = r.deployPlan;
 		routeArea = r.area;
 		cardDetail.apply(r.card, r.cardInvalid, r.cardTab);
 		overviewFilters.fromRoute(r);
@@ -86,6 +89,7 @@
 		projectID: view === 'project' ? (selectedID ?? undefined) : undefined,
 		sub: view === 'project' ? routeSub : undefined,
 		thread: view === 'project' && routeSub === 'chat' ? routeThread : undefined,
+		deployPlan: view === 'project' && routeSub === 'deploy' ? routeDeployPlan : undefined,
 		overviewFilter: view === 'project' && routeSub === 'overview' ? overviewFilters.query(selectedID) : undefined,
 		card: cardDetail.ref ?? undefined,
 		cardTab: cardDetail.ref ? cardDetail.tab : undefined,
@@ -103,6 +107,7 @@
 	}
 	/** Called by the project page when its tab or layout changes. */
 	function projectRoute(sub: ProjectSub | undefined) {
+		if (sub !== 'deploy') routeDeployPlan = undefined;
 		routeSub = sub;
 		syncUrl(false);
 	}
@@ -130,7 +135,7 @@
 			// A tab route can change within the same project. Card-only history keeps the current page mounted.
 			if (
 				route.view === 'project' && view === 'project' && route.projectID === selectedID &&
-				route.sub !== routeSub
+				(route.sub !== routeSub || route.deployPlan?.plan !== routeDeployPlan?.plan)
 			) projectVisit++;
 			applyRoute(route);
 		};
@@ -172,6 +177,7 @@
 		selectedID = id;
 		view = 'project';
 		routeSub = undefined;
+		routeDeployPlan = undefined;
 		syncUrl(true);
 	}
 	/** "Gespräch öffnen" in "Für dich": the tab Chat of that project with the conversation open. */
@@ -316,7 +322,7 @@
 			{#if view === 'project'}
 				{#if selected}
 					{#key `${selected.id}:${projectVisit}`}
-						<ProjectPage project={selected} {trail} onselect={openProject} onshare={share} sub={routeSub} thread={routeThread} onroute={projectRoute} />
+						<ProjectPage project={selected} {trail} onselect={openProject} onshare={share} sub={routeSub} thread={routeThread} deployPlan={routeDeployPlan} onroute={projectRoute} />
 					{/key}
 				{:else if selectedID && !workspace.projectsLoaded && !workspace.projectsFailed}
 					<div class="skeleton-wait mx-auto flex max-w-3xl flex-col gap-3" data-testid="project-loading" role="status" aria-busy="true" aria-label={t('common.loading')}>

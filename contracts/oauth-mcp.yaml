@@ -1,11 +1,13 @@
 openapi: 3.1.0
 info:
   title: Todolino OAuth und MCP
-  version: 1.45.0
+  version: 1.46.0
   description: >-
     OAuth-Zustimmung als Browserseite und JSON-API.
     MCP Streamable HTTP mit Initialize-Profil bis 2025-11-25; keine vollständige
     Konformität mit 2026-07-28. Reale Clientkompatibilität separat prüfen.
+    1.46.0 (Karte 6F74579B, additiv, Handbuch 1.100.0): list_for_me liefert deploys, get_overview_now now.deploys und
+    now.counts.deploys (deploy.yaml 1.23.0, WaitingDeploy). Keine neuen Werkzeuge und Scopes; entscheiden kann weiter nur eine Person.
     1.45.0 (Karte 0843D13A, additiv, Handbuch 1.99.0, contracts/connections.yaml 1.15.0): list_deletion_requests und decide_deletion_requests brauchen zusätzlich den Schalter „Löschanträge“ der Vollmacht (Standard aus); ohne ihn 403 deletion_requests_not_allowed.
     1.44.0 (Karte 378144D4, additiv, Handbuch 1.98.0, contracts/deploy.yaml 1.22.0): plan_deploy und plan_deploy_rollback ersetzen
     ältere nur geplante Pläne desselben Ziels (superseded mit supersededBy); beantragte bleiben bis zum nächsten request_deploy.

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import WaitingDeploys from './deploy/WaitingDeploys.svelte';
 	import { onDestroy, onMount } from 'svelte';
 	import { api, type OverviewNow, type OverviewProject } from '#lib/api.js';
 	import { t } from '#lib/i18n/index.js';
@@ -92,6 +93,7 @@
 			{/if}
 		{/snippet}
 	</PageHeader>
+	<WaitingDeploys />
 
 	{#if loading && !data}
 		<p class="text-muted-foreground text-sm" role="status" data-testid="now-loading">{t('now.loading')}</p>

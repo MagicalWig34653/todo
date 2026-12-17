@@ -1,0 +1,175 @@
+<script lang="ts">
+	import { onDestroy } from 'svelte';
+	import { api } from '#lib/api.js';
+	import { changedAnywayText, deployErrorText, doneText, stageLabel, transferFailureText, type DeployPlan } from '#lib/deploy.js';
+	import { t } from '#lib/i18n/index.js';
+	import { navigate } from '#lib/navigate.js';
+	import { approvalState, planHref, shownDeploys, standOf, waitingOf, type WaitingDeploy } from '#lib/waitingDeploys.js';
+	import { workspace } from '#lib/workspace.svelte.js';
+	import { Badge } from '#lib/components/ui/badge/index.js';
+	import { Button } from '#lib/components/ui/button/index.js';
+	import Timestamp from '../Timestamp.svelte';
+	import Rocket from '@lucide/svelte/icons/rocket';
+	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
+
+	/** Card 6F74579B: the one list of waiting deploys for "Für dich", "Überblick" and "Jetzt". Nothing waits = nothing is drawn. */
+	let { projects }: { projects?: ReadonlySet<string> } = $props();
+
+	type Step = { name: 'summary' | 'prod' | 'reject' | 'running' | 'done' | 'failed'; text?: string };
+	let now = $state(Date.now());
+	const clock = setInterval(() => (now = Date.now()), 30_000);
+	onDestroy(() => clearInterval(clock));
+	/** Entries somebody touched stay, also once their plan left the list, so the outcome can be read. */
+	let held = $state<Record<string, WaitingDeploy>>({});
+	let steps = $state<Record<string, Step>>({});
+	let reasons = $state<Record<string, string>>({});
+	const items = $derived(shownDeploys(waitingOf(workspace.attention, now, projects), held));
+	const open = $derived(items.filter((d) => steps[d.planID]?.name !== 'done').length);
+
+	function show(d: WaitingDeploy, step: Step) {
+		held[d.planID] = d;
+		steps[d.planID] = step;
+	}
+	function close(id: string) {
+		delete held[id];
+		delete steps[id];
+	}
+	/** One request at a time per plan; the server runs an approval while the request is open. */
+	async function send(d: WaitingDeploy, running: string, call: () => Promise<DeployPlan>, done: (p: DeployPlan) => Step) {
+		if (steps[d.planID]?.name === 'running') return;
+		show(d, { name: 'running', text: running });
+		try {
+			show(d, done(await call()));
+		} catch (e) {
+			show(d, { name: 'failed', text: deployErrorText(e) });
+		}
+		void workspace.reloadAttention();
+	}
+	const deploy = (d: WaitingDeploy) =>
+		send(d, t('deploy.waiting.running'), () => api.approveDeployPlan(d.planID, false, d.stage === 'prod'), (p) =>
+			p.state === 'succeeded'
+				? { name: 'done', text: doneText(p) }
+				: { name: 'failed', text: `${transferFailureText(p)}${p.written.length > 0 && p.failedStep !== 'health' ? ` ${changedAnywayText(p.written.length)}` : ''}` });
+	const reject = (d: WaitingDeploy) => {
+		const reason = d.cards.length > 0 ? (reasons[d.planID] ?? '').trim() : '';
+		return send(d, t('deploy.waiting.rejecting'), () => api.rejectDeployPlan(d.planID, reason), () => ({
+			name: 'done',
+			text: t(reason ? 'deploy.waiting.rejectedWithReason' : 'deploy.waiting.rejected')
+		}));
+	};
+	function openPlan(event: MouseEvent, d: WaitingDeploy) {
+		if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+		event.preventDefault();
+		navigate({ view: 'project', projectID: d.projectID, sub: 'deploy', deployPlan: { target: d.targetID, plan: d.planID } });
+	}
+	const counts = (d: WaitingDeploy) =>
+		[
+			d.upload === 1 ? t('deploy.waiting.uploadOne') : t('deploy.waiting.upload', { n: d.upload }),
+			d.delete === 1 ? t('deploy.waiting.deleteOne') : t('deploy.waiting.delete', { n: d.delete })
+		].join(' · ');
+	const touch = 'h-auto min-h-11 whitespace-normal sm:min-h-9';
+</script>
+
+{#snippet link(d: WaitingDeploy)}
+	<a class="text-ui-accent-ink inline-flex min-h-11 items-center font-medium underline sm:min-h-9" href={planHref(d)} data-testid="waiting-plan-link" onclick={(e) => openPlan(e, d)}>{t('deploy.waiting.plan')}</a>
+{/snippet}
+
+{#if items.length > 0}
+	<section class="flex min-w-0 flex-col gap-2" data-testid="waiting-deploys" aria-labelledby="waiting-deploys-title">
+		<h3 id="waiting-deploys-title" class="text-foreground flex items-center gap-2 text-sm font-semibold">
+			<Rocket class="text-warning size-4 shrink-0" aria-hidden="true" />
+			{open === 0 ? t('deploy.waiting.titleDone') : open === 1 ? t('deploy.waiting.titleOne') : t('deploy.waiting.title', { n: open })}
+		</h3>
+		<ul class="flex flex-col gap-2">
+			{#each items as d (d.planID)}
+				{@const step = steps[d.planID]}
+				{@const stand = standOf(d)}
+				{@const prod = d.stage === 'prod'}
+				<li class={['bg-card flex min-w-0 flex-col gap-2 rounded-xl border-2 p-3 text-sm [overflow-wrap:anywhere]', prod ? 'border-destructive' : 'border-warning/60']}
+					data-testid="waiting-deploy" data-plan-id={d.planID} data-stage={d.stage} data-step={step?.name ?? 'idle'}>
+					<div class="flex min-w-0 flex-wrap items-center gap-2">
+						{#if prod}
+							<span class="bg-destructive text-background inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-bold uppercase" data-testid="waiting-stage"><TriangleAlert class="size-3.5" aria-hidden="true" />{stageLabel(d.stage)}</span>
+						{:else}
+							<Badge variant="accent" data-testid="waiting-stage">{stageLabel(d.stage)}</Badge>
+						{/if}
+						<span class="min-w-0 font-semibold">{d.targetName}</span>
+						{#if d.kind === 'rollback'}<Badge variant="warning">{t('deploy.plans.kind.rollback')}</Badge>{/if}
+					</div>
+					<p class="text-muted-foreground min-w-0">{d.projectName}</p>
+					<p class="min-w-0" data-testid="waiting-stand">{t('deploy.waiting.stand', { stand: stand ?? t('deploy.waiting.noStand') })}</p>
+					<p class="font-medium" data-testid="waiting-counts">{counts(d)}</p>
+					<p class="text-muted-foreground flex min-w-0 flex-wrap gap-x-1 text-xs">
+						<span>{d.requestedBy ? t('deploy.plans.requestedBy', { name: d.requestedBy }) : t('deploy.waiting.asked')}</span>
+						{#if d.requestedAt}<span aria-hidden="true">·</span><Timestamp value={d.requestedAt} />{/if}
+					</p>
+					{#if d.note && !step}<p class="text-muted-foreground min-w-0 text-xs">{d.note}</p>{/if}
+
+					{#if !step}
+						{#if approvalState(d) === 'locked'}
+							<p class="text-warning flex items-start gap-2 font-medium" data-testid="waiting-locked"><TriangleAlert class="mt-0.5 size-4 shrink-0" aria-hidden="true" />{t('deploy.waiting.locked')}</p>
+						{/if}
+						<div class="flex min-w-0 flex-wrap items-center gap-2">
+							{#if approvalState(d) !== 'locked'}
+								<Button class={touch} data-testid="waiting-approve" onclick={() => show(d, { name: 'summary' })}>{t('deploy.waiting.approve')}</Button>
+							{/if}
+							<Button variant="outline" class={touch} data-testid="waiting-reject" onclick={() => show(d, { name: 'reject' })}>{t('deploy.waiting.reject')}</Button>
+							{@render link(d)}
+						</div>
+					{:else if step.name === 'summary'}
+						<div class="bg-muted/60 flex flex-col gap-2 rounded-lg border p-3" data-testid="waiting-summary" role="group" aria-label={t('deploy.waiting.summaryTitle')}>
+							<p class="font-semibold">{t('deploy.waiting.summaryTitle')}</p>
+							<dl class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1">
+								<dt class="text-muted-foreground">{t('deploy.waiting.target')}</dt><dd>{d.targetName} ({stageLabel(d.stage)})</dd>
+								<dt class="text-muted-foreground">{t('deploy.waiting.standLabel')}</dt><dd>{stand ?? t('deploy.waiting.noStand')}</dd>
+								<dt class="text-muted-foreground">{t('deploy.waiting.files')}</dt><dd>{counts(d)}</dd>
+							</dl>
+							<div class="flex min-w-0 flex-wrap items-center gap-2">
+								<Button class={touch} data-testid="waiting-go" onclick={() => (approvalState(d) === 'twice' ? show(d, { name: 'prod' }) : void deploy(d))}>{t('deploy.waiting.go')}</Button>
+								<Button variant="ghost" class={touch} data-testid="waiting-cancel" onclick={() => close(d.planID)}>{t('deploy.waiting.cancel')}</Button>
+								{@render link(d)}
+							</div>
+						</div>
+					{:else if step.name === 'prod'}
+						<div class="border-destructive flex flex-col gap-2 rounded-lg border-2 p-3" data-testid="waiting-prod" role="alert">
+							<p class="text-destructive flex items-start gap-2 font-semibold"><TriangleAlert class="mt-0.5 size-4 shrink-0" aria-hidden="true" />{t('deploy.waiting.prodTitle', { target: d.targetName })}</p>
+							<p>{t('deploy.waiting.prodText')}</p>
+							<!-- "Abbrechen" stands where "Jetzt deployen" was: a double click never reaches production. -->
+							<div class="flex min-w-0 flex-wrap gap-2">
+								<Button variant="outline" class={touch} data-testid="waiting-cancel" onclick={() => close(d.planID)}>{t('deploy.waiting.cancel')}</Button>
+								<Button variant="destructive" class={touch} data-testid="waiting-prod-go" onclick={() => void deploy(d)}>{t('deploy.waiting.prodGo')}</Button>
+							</div>
+						</div>
+					{:else if step.name === 'reject'}
+						<div class="bg-muted/60 flex flex-col gap-2 rounded-lg border p-3" data-testid="waiting-reject-form">
+							{#if d.cards.length > 0}
+								<label class="flex flex-col gap-1">
+									<span class="font-medium">{t('deploy.waiting.reason')}</span>
+									<textarea class="border-input bg-background min-h-20 w-full min-w-0 rounded-md border px-3 py-2 text-base sm:text-sm" maxlength="2000" bind:value={reasons[d.planID]} data-testid="waiting-reason"></textarea>
+								</label>
+								<p class="text-muted-foreground text-xs">{t('deploy.waiting.reasonGoes', { cards: d.cards.map((c) => `„${c.title}“`).join(', ') })}</p>
+							{:else}
+								<p class="text-muted-foreground" data-testid="waiting-no-card">{t('deploy.waiting.noCard')}</p>
+							{/if}
+							<div class="flex min-w-0 flex-wrap gap-2">
+								<Button variant="destructive" class={touch} data-testid="waiting-reject-go" onclick={() => void reject(d)}>{t('deploy.waiting.rejectGo')}</Button>
+								<Button variant="ghost" class={touch} data-testid="waiting-cancel" onclick={() => close(d.planID)}>{t('deploy.waiting.cancel')}</Button>
+							</div>
+						</div>
+					{:else if step.name === 'running'}
+						<div class="flex flex-wrap items-center gap-2">
+							<Button class={touch} disabled data-testid="waiting-running">{step.text}</Button>
+							{@render link(d)}
+						</div>
+					{:else}
+						<p class={['font-medium', step.name === 'done' ? 'text-success' : 'text-destructive']} role={step.name === 'done' ? 'status' : 'alert'} data-testid="waiting-result" data-result={step.name}>{step.text}</p>
+						<div class="flex flex-wrap items-center gap-2">
+							<Button variant="outline" class={touch} data-testid="waiting-close" onclick={() => close(d.planID)}>{t('deploy.waiting.close')}</Button>
+							{@render link(d)}
+						</div>
+					{/if}
+				</li>
+			{/each}
+		</ul>
+	</section>
+{/if}

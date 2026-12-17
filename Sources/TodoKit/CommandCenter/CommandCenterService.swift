@@ -188,6 +188,9 @@ struct SummaryDTO: Content {
     /// `concerningQuestions` and `concerningReviews` per project, `blocking` = blocking questions among them (card 24F7DABC,
     /// sidebar marks). Only for a person's own request (REST/PWA), absent for connections (MCP).
     var concerningByProject: [ProjectAttentionDTO]? = nil
+    /// Card 6F74579B: deploy plans of the scope that wait for this person's approval (deploy right only). Same rule as
+    /// `concerningByProject`: a person's own request, never a connection.
+    var waitingDeploys: [WaitingDeployDTO]? = nil
 }
 
 struct ProjectAttentionDTO: Content, Equatable {
@@ -577,7 +580,8 @@ struct CommandCenterService: Sendable {
                 ? try await AssistantAccessRequest.query(on: db).filter(\.$decidedAt == nil).count() : 0,
             orphanedClaims: orphanedIDs.count, plansWaiting: planWaitingIDs.count, concerningQuestions: concerningQuestions,
             concerningReviews: concerningReviews, concerningPlans: concerningPlanTasks.count,
-            concerningByProject: allowedProjects == nil ? attention.values.sorted { $0.projectID.uuidString < $1.projectID.uuidString } : nil)
+            concerningByProject: allowedProjects == nil ? attention.values.sorted { $0.projectID.uuidString < $1.projectID.uuidString } : nil,
+            waitingDeploys: allowedProjects == nil ? try await DeployUploadService.waiting(user: user, on: db, projects: scope.projects, now: now) : nil)
 
         let updates = q.updatesLimit == 0 ? [] : try await self.updates(scope: scope, limit: q.updatesLimit)
         let buildGroups = Self.groups(builds, limit: 10)

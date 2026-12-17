@@ -2,7 +2,8 @@
 # Browser E2E for deploy targets in the PWA, phase 1b (card 354ADE12): native backend with an empty SQLite database and
 # DEPLOY_ALLOW_PRIVATE_HOSTS=1, real SFTP/FTPS servers in containers (scripts/test-deploy-servers.sh), scripts/fake-github-hub.py as
 # GitHub over a real bare repository (E2E_GITHUB_PORT, default 28984), Vite dev server, Playwright Chromium with
-# web/e2e/deploy-targets.spec.ts (all tests, including those against the real SFTP server).
+# web/e2e/deploy-targets.spec.ts (all tests, including those against the real SFTP server). E2E_SPEC picks another spec, for
+# example e2e/waiting-deploys.spec.ts (card 6F74579B).
 # Usage: scripts/deploy-pwa-e2e.sh [scratch-dir]
 #   E2E_NATIVE  App binary (default .build/debug/App)    E2E_PORT  PWA port (default 25183)    BACKEND_PORT (default 28983)
 #   E2E_SHOTS   folder for the light/dark screenshots (optional)
@@ -15,6 +16,8 @@ native="${E2E_NATIVE:-.build/debug/App}"
 port="${E2E_PORT:-25183}"
 backend_port="${BACKEND_PORT:-28983}"
 github_port="${E2E_GITHUB_PORT:-28984}"
+# Both specs create the first account, so each needs its own database: one run of this script per spec.
+specs="${E2E_SPEC:-e2e/deploy-targets.spec.ts}"
 export RP_ID=localhost RP_ORIGIN="http://localhost:$port" BOOTSTRAP_TOKEN=dev-bootstrap-only DEPLOY_ALLOW_PRIVATE_HOSTS=1
 SETTINGS_ENCRYPTION_KEY="$(openssl rand -base64 32)"; export SETTINGS_ENCRYPTION_KEY
 cleanup() {
@@ -73,7 +76,7 @@ status=0
 (cd web && E2E_PORT="$port" BACKEND_URL="http://127.0.0.1:$backend_port" E2E_DEPLOY_SFTP_PORT="$TODO_TEST_DEPLOY_SFTP_PORT" \
   E2E_DEPLOY_FTPS_PORT="$TODO_TEST_DEPLOY_FTP_PORT" E2E_DEPLOY_FTPS_CERT="$TODO_TEST_DEPLOY_DIR/ftp-cert.pem" \
   E2E_GITHUB_URL="http://127.0.0.1:$github_port" \
-  npx playwright test e2e/deploy-targets.spec.ts --project=chromium --reporter=line) || status=$?
+  npx playwright test $specs --project=chromium --reporter=line) || status=$?
 # No secret may reach the backend log (the spec types these passwords).
 if grep -q -e 'geheim-Pass-771' -e 'alt-Pass-552' -e 'sftp-Geheim-41d9' -e 'ftp-Geheim-83c2' -e "$client_secret" -e 'ghs_E2E' -e 'ghu_E2E' -e 'PRIVATE KEY' "$scratch/backend.log"; then echo "FAIL secret in backend log"; status=1; else echo "ok   no secret in backend log"; fi
 exit "$status"

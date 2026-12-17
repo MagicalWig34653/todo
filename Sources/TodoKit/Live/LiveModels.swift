@@ -78,6 +78,8 @@ func registerLiveMiddleware(_ app: Application) {
     use(AssistantMessage.self); use(AssistantJob.self); use(AssistantAccess.self); use(AssistantAccessRequest.self)
     // Repository bindings and their sync state (bind, unbind, threshold, record_sync): the open repository line and sync chip follow them.
     use(ProjectRepositoryBinding.self)
+    // Waiting deploys (card 6F74579B): request, decision and supersede move the counters of every open view.
+    use(DeployPlan.self)
 }
 
 enum LiveToken {

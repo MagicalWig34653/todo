@@ -64,7 +64,7 @@ final class OverviewNowBlockTests: XCTestCase {
         try await fixture { f, access in
             let rest = try await f.test.json(.GET, "/v1/overview/now", token: f.session)
             let now = try XCTUnwrap(rest.body?["now"] as? [String: Any], String(describing: rest.body))
-            XCTAssertEqual(counts(now), ["running": 0, "waiting": 0, "recentlyDone": 0, "silent": 0, "runningPeople": 0, "runningAgents": 0])
+            XCTAssertEqual(counts(now), ["running": 0, "waiting": 0, "recentlyDone": 0, "silent": 0, "runningPeople": 0, "runningAgents": 0, "deploys": 0])
             for key in ["running", "waiting", "recentlyDone", "silent"] { XCTAssertNotNil(now[key] as? [Any], key); XCTAssertEqual(list(now, key).count, 0) }
             XCTAssertNotNil(rest.body?["projects"], "projects stays in the full answer")
             let mcp = obj(try await call(f, "get_overview_now", [:], access))
@@ -264,7 +264,7 @@ final class OverviewNowBlockTests: XCTestCase {
             let d = TodoTask(ownerID: try stranger.requireID(), projectID: try foreign.requireID(), title: "Geheim fertig"); d.status = "done"; try await d.save(on: db)
             try await SessionStatus(userID: try stranger.requireID(), projectID: try foreign.requireID(), sessionName: "geheime Sitzung", activity: "x", updatedAt: Date()).save(on: db)
             var now = try await block(f)
-            XCTAssertEqual(counts(now), ["running": 0, "waiting": 0, "recentlyDone": 0, "silent": 0, "runningPeople": 0, "runningAgents": 0])
+            XCTAssertEqual(counts(now), ["running": 0, "waiting": 0, "recentlyDone": 0, "silent": 0, "runningPeople": 0, "runningAgents": 0, "deploys": 0])
             XCTAssertFalse(String(describing: now).contains("Geheim"))
             try await ProjectGrant(projectID: try foreign.requireID(), principalType: "person", principalID: try f.user.requireID(), role: .read).save(on: db)
             now = try await block(f)

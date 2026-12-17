@@ -9,7 +9,7 @@
 	import ArrowLeft from '@lucide/svelte/icons/arrow-left';
 	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
 
-	let { target, canDeploy, onback, onreload, plans, status, busy, onreview, onrollback, onfetch, onrepropose, pulled = {}, message }: {
+	let { target, canDeploy, onback, onreload, plans, status, busy, onreview, onrollback, onfetch, onrepropose, pulled = {}, message, focusPlan }: {
 		target: DeployTarget;
 		canDeploy: boolean;
 		onback: () => void;
@@ -25,11 +25,16 @@
 		onrepropose?: (plan: DeployPlan) => void;
 		pulled?: PulledRefs;
 		message: string;
+		/** The plan a link asked for (card 6F74579B): marked and scrolled to once. */
+		focusPlan?: string;
 	} = $props();
 
 	const prod = $derived(target.stage === 'prod');
 	const writable = $derived(isWritable(target));
 	const sorted = $derived(sortPlans(plans));
+	const focus = (node: HTMLElement, wanted: boolean) => {
+		if (wanted) requestAnimationFrame(() => node.scrollIntoView({ block: 'start' }));
+	};
 
 	const stateVariant = (state: string) => (state === 'succeeded' ? 'success' : state === 'failed' ? 'destructive' : state === 'requested' || state === 'running' ? 'warning' : 'outline');
 	const when = (iso: string) => new Date(iso).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' });
@@ -60,7 +65,7 @@
 	{:else}
 		<ul class="flex flex-col gap-3">
 			{#each sorted as plan (plan.id)}
-				<li class="bg-card flex min-w-0 flex-col gap-2 rounded-xl border p-3 text-sm" data-testid="deploy-plan" data-plan-id={plan.id} data-state={plan.state} data-kind={plan.kind}>
+				<li class={['bg-card flex min-w-0 scroll-mt-20 flex-col gap-2 rounded-xl border p-3 text-sm', plan.id === focusPlan && 'ring-ui-accent ring-2']} use:focus={plan.id === focusPlan} aria-current={plan.id === focusPlan ? 'true' : undefined} data-testid="deploy-plan" data-plan-id={plan.id} data-state={plan.state} data-kind={plan.kind}>
 					<div class="flex min-w-0 flex-wrap items-center gap-2">
 						<span class="font-medium">{t(`deploy.plans.kind.${plan.kind}` as MessageKey)}</span>
 						<Badge variant={stateVariant(plan.state)} data-testid="deploy-plan-state">{t(plan.state === 'rejected' && plan.ownProposal ? 'deploy.plans.cancelled' : `deploy.plans.state.${plan.state}` as MessageKey)}</Badge>

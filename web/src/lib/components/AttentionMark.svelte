@@ -6,6 +6,7 @@
 	import MessageCircleQuestion from '@lucide/svelte/icons/message-circle-question-mark';
 	import ClipboardCheck from '@lucide/svelte/icons/clipboard-check';
 	import CloudOff from '@lucide/svelte/icons/cloud-off';
+	import Rocket from '@lucide/svelte/icons/rocket';
 
 	interface Props {
 		mark: Mark;
@@ -25,15 +26,20 @@
 	const parts = $derived(markParts(mark));
 	const blocking = $derived(parts.blocking > 0);
 	const stale = $derived(workspace.attentionStale);
+	// Card 6F74579B: waiting deploys have their own icon and words in a project row; "Für dich" counts them into its one number.
+	const deploys = $derived(mark.deploys ?? 0);
+	const asked = $derived(mark.count - deploys);
 	const label = $derived(
 		(all
 			? blocking
 				? t('sidebar.attention.allBlocking', { count: mark.count, blocking: mark.blocking })
 				: t('sidebar.attention.all', { count: mark.count })
-			: blocking
-				? t('sidebar.attention.blocking', { count: mark.count, blocking: mark.blocking })
-				: t('sidebar.attention.open', { count: mark.count })) + (stale ? t('sidebar.attention.staleSuffix') : '')
+			: [
+					asked === 0 ? '' : blocking ? t('sidebar.attention.blocking', { count: asked, blocking: mark.blocking }) : t('sidebar.attention.open', { count: asked }),
+					deploys ? t('sidebar.attention.deploys', { count: deploys }) : ''
+				].filter(Boolean).join('. ')) + (stale ? t('sidebar.attention.staleSuffix') : '')
 	);
+	const openShown = $derived(all ? mark.count - parts.blocking : parts.open);
 	// Phone tab: tighter padding, so "⚠9+" and "9+" fit beside the icon without reaching the next tab (acceptance round 4).
 	// Linux draws the numbers about 2.5 px wider than macOS: the warning octagon sits right at the number (it has its own
 	// white space) and the pill is only as wide as "9+" needs.
@@ -66,22 +72,28 @@
 			<!-- Its own colour and its own shape: an octagon, not only red. -->
 			<span class={[blockingPart, 'bg-destructive text-background font-semibold']} data-part="blocking">
 				<OctagonAlert class={icon} aria-hidden="true" data-icon="blocking" />
-				<span aria-hidden="true">{capCount(one ? mark.count : parts.blocking, max)}</span>
+				<span aria-hidden="true">{capCount(all ? mark.count : one ? asked : parts.blocking, max)}</span>
 			</span>
 		{/if}
 		<!-- "Für dich": one sum (nach Konzept 10.10); the octagon says that something blocks, the screen reader names both numbers. -->
-		{#if parts.open > 0 && !(one && blocking)}
+		{#if openShown > 0 && !(one && blocking)}
 			{#if all}
 				<!-- "Für dich" counts more than questions and reviews: filled, without their icons, so it does not read like a project mark. -->
 				<span class={[part, 'bg-ui-accent text-ui-accent-foreground font-semibold']} data-part="open" data-kind="total">
-					<span aria-hidden="true">{capCount(parts.open, max)}</span>
+					<span aria-hidden="true">{capCount(openShown, max)}</span>
 				</span>
 			{:else}
 				<span class={[part, 'text-ui-accent-ink ring-ui-accent/45 font-medium ring-1 ring-inset']} data-part="open" data-kind="project">
 					{#if parts.icon === 'review'}<ClipboardCheck class={icon} aria-hidden="true" data-icon="review" />{:else if parts.icon === 'mixed'}<!-- Both kinds wait: both icons (two speech bubbles read as "Chat", acceptance round 2). --><MessageCircleQuestion class={icon} aria-hidden="true" data-icon="question" /><ClipboardCheck class={icon} aria-hidden="true" data-icon="review" />{:else}<MessageCircleQuestion class={icon} aria-hidden="true" data-icon="question" />{/if}
-					<span aria-hidden="true">{capCount(parts.open, max)}</span>
+					<span aria-hidden="true">{capCount(openShown, max)}</span>
 				</span>
 			{/if}
+		{/if}
+		{#if deploys > 0 && !all}
+			<span class={[part, 'text-warning ring-warning/60 font-semibold ring-1 ring-inset']} data-part="deploy">
+				<Rocket class={icon} aria-hidden="true" data-icon="deploy" />
+				<span aria-hidden="true">{capCount(deploys, max)}</span>
+			</span>
 		{/if}
 		<span class="sr-only">{label}</span>
 	</span>

@@ -34,6 +34,8 @@ struct DeployPlanRequest: Decodable {
 }
 
 struct DeployNoteRequest: Content { var note: String? = nil }
+/// Card 6F74579B: an optional reason; it becomes the person's comment on the plan's cards.
+struct DeployRejectRequest: Content { var reason: String? = nil }
 struct DeployApproveRequest: Content {
     var overrideDrift: Bool? = nil
     /// Production targets only: the person confirms that this run writes to production.
@@ -123,6 +125,39 @@ struct DeployPlanResult: Content {
     static func failure(_ code: String, missing: [String]? = nil) -> DeployPlanResult { DeployPlanResult(ok: false, code: code, missing: missing, plan: nil) }
 }
 
+/// Card 6F74579B: a plan that waits for a person who may decide it (state `requested`, not expired). Nothing about the server
+/// itself (host, path, user) and no file list: the full plan is one click away.
+struct WaitingDeployDTO: Content {
+    struct Card: Content { let taskID: UUID; let title: String }
+    let planID: UUID
+    let targetID: UUID
+    let targetName: String
+    let stage: String
+    let kind: String
+    let projectID: UUID
+    let projectName: String
+    let ref: String?
+    let commitTitle: String?
+    let upload: Int
+    let delete: Int
+    /// Locked by a server change or an unknown state: only the full plan can decide about it.
+    let blocked: Bool
+    let note: String?
+    let requestedAt: Date?
+    let requestedBy: String?
+    let ownProposal: Bool
+    let expiresAt: Date
+    let cards: [Card]
+
+    /// Compact MCP answers: every free text cut.
+    func shortened(_ clip: (String) -> String) -> WaitingDeployDTO {
+        WaitingDeployDTO(planID: planID, targetID: targetID, targetName: clip(targetName), stage: stage, kind: kind, projectID: projectID,
+            projectName: clip(projectName), ref: ref.map(clip), commitTitle: commitTitle.map(clip), upload: upload, delete: delete, blocked: blocked,
+            note: note.map(clip), requestedAt: requestedAt, requestedBy: requestedBy.map(clip), ownProposal: ownProposal, expiresAt: expiresAt,
+            cards: cards.map { Card(taskID: $0.taskID, title: clip($0.title)) })
+    }
+}
+
 // MARK: - Service
 
 struct DeployUploadService: Sendable {
@@ -203,6 +238,39 @@ struct DeployUploadService: Sendable {
             }
         }
         return [:]
+    }
+
+    static let waitingLimit = 100
+
+    /// The waiting plans of these projects for `user`: only projects with the deploy right (role "edit", as in `approve`), oldest
+    /// request first. The sharing graph is read only when something waits at all. One list for every surface.
+    static func waiting(user: User, on db: any Database, projects: [UUID: Project], now: Date = Date()) async throws -> [WaitingDeployDTO] {
+        guard !projects.isEmpty else { return [] }
+        let found = try await DeployPlan.query(on: db).join(DeployTarget.self, on: \DeployPlan.$targetID == \DeployTarget.$id)
+            .filter(\.$state == "requested").filter(\.$expiresAt > now)
+            .filter(DeployTarget.self, \.$projectID ~~ Array(projects.keys))
+            .sort(\.$requestedAt).sort(\.$id).limit(Self.waitingLimit).all()
+        guard !found.isEmpty else { return [] }
+        let (snapshot, ordered) = try await SharingAccess(user: user, db: db).snapshot()
+        let deployable = Set(try ordered.filter { (try snapshot.visibility($0).role?.rank ?? -1) >= ProjectRole.edit.rank }.compactMap(\.id))
+        let rows = try found.map { (plan: $0, target: try $0.joined(DeployTarget.self)) }.filter { deployable.contains($0.target.projectID) }
+        guard !rows.isEmpty else { return [] }
+        let data = try rows.map { try $0.plan.planData() }
+        let cards = Dictionary(uniqueKeysWithValues: try await TodoTask.query(on: db).filter(\.$id ~~ Array(Set(data.flatMap(\.taskIDs)))).all()
+            .compactMap { task in task.id.map { ($0, task) } })
+        let names = try await displayNames(Array(Set(rows.compactMap(\.plan.requestedBy))), on: db)
+        let me = try user.requireID()
+        return try zip(rows, data).map { row, data in
+            let p = row.plan, t = row.target
+            return WaitingDeployDTO(planID: try p.requireID(), targetID: p.targetID, targetName: t.name, stage: t.stage, kind: p.kind,
+                projectID: t.projectID, projectName: projects[t.projectID]?.name ?? "", ref: p.ref, commitTitle: data.commitTitle,
+                upload: data.summary.upload, delete: data.summary.delete, blocked: !data.blockers.isEmpty, note: p.note,
+                requestedAt: p.requestedAt, requestedBy: p.requestedLabel ?? p.requestedBy.flatMap { names[$0] },
+                ownProposal: p.createdBy == me && p.createdLabel == nil && p.requestedLabel == nil && (p.requestedBy == nil || p.requestedBy == me),
+                expiresAt: p.expiresAt,
+                // A card that moved to another project since the plan was made is not named.
+                cards: data.taskIDs.compactMap { id in cards[id].flatMap { $0.projectID == t.projectID ? .init(taskID: id, title: $0.title) : nil } })
+        }
     }
 
     private static func isExpired(_ p: DeployPlan) -> Bool { ["planned", "requested"].contains(p.state) && p.expiresAt <= Date() }
@@ -677,8 +745,12 @@ struct DeployUploadService: Sendable {
         return out
     }
 
-    func reject(planID: UUID) async throws -> DeployPlanDTO {
+    /// `reason` (card 6F74579B): only the rejection that really happens writes it, in the same transaction, as the person's
+    /// comment on every card of the plan.
+    func reject(planID: UUID, reason: String? = nil) async throws -> DeployPlanDTO {
         let (found, t) = try await plan(planID, role: .edit)
+        let reason = try Self.text(reason, max: DeployUploadLimits.maxNote, reason: "deploy_plan_invalid")
+        let user = user, targetName = t.name, projectID = t.projectID
         let userID = try user.requireID()
         let p = try await locked(planID, targetID: found.targetID) { p, tx in
             switch p.state {
@@ -687,6 +759,13 @@ struct DeployUploadService: Sendable {
                 p.state = "rejected"; p.decidedBy = userID; p.decidedAt = Date()
                 try await p.save(on: tx)
                 try await DeployBlobStore.delete(plan: planID, role: "content", on: tx)
+                if let reason {
+                    for taskID in Set(try p.planData().taskIDs) {
+                        guard try await TodoTask.find(taskID, on: tx)?.projectID == projectID else { continue }
+                        _ = try await CommentService.create(taskID: taskID, user: user, body: "Deploy auf „\(targetName)“ abgelehnt: \(reason)",
+                                                            idempotencyKey: "deploy-reject-\(planID.uuidString)", on: tx)
+                    }
+                }
                 return p
             default: throw Abort(.conflict, reason: "deploy_plan_decided")
             }
@@ -980,6 +1059,14 @@ struct DeployUploadController: RouteCollection {
         let body = try req.content.decode(DeployApproveRequest.self)
         return try await s.approve(planID: try id(req, "planID"), overrideDrift: body.overrideDrift ?? false, confirmProd: body.confirmProd ?? false)
     }
-    @Sendable func reject(_ req: Request) async throws -> DeployPlanDTO { try await service(req).reject(planID: try id(req, "planID")) }
+    @Sendable func reject(_ req: Request) async throws -> DeployPlanDTO {
+        let s = try await service(req)
+        // The body is optional: older clients send none.
+        var reason: String?
+        if (req.body.data?.readableBytes ?? 0) > 0 {
+            do { reason = try req.content.decode(DeployRejectRequest.self).reason } catch { throw Abort(.badRequest, reason: "deploy_plan_invalid") }
+        }
+        return try await s.reject(planID: try id(req, "planID"), reason: reason)
+    }
     @Sendable func rollback(_ req: Request) async throws -> DeployPlanResult { try await service(req).rollback(planID: try id(req, "planID")) }
 }
