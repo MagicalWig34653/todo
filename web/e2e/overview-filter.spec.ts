@@ -245,6 +245,8 @@ test('changing a filter loads nothing (no command-center request), in board and 
 	await expect(bar()).toBeVisible();
 	const requests: string[] = [];
 	const spy = (r: { url(): string }) => {
+		// Not the sidebar counters (account scope, one card): a live hint from another account can reload them at any moment.
+		if (/scope=account&view=list&updatesLimit=1&limit=1/.test(r.url())) return;
 		if (/\/v1\/(command-center|tasks\?|planning\/milestones)/.test(r.url())) requests.push(r.url());
 	};
 	anna.on('request', spy);

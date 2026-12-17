@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { waitingTotal } from './support/nowLine';
 import { waitForStableVisuals } from './support/visuals';
 
 // Tab "Chat" of a project (card 1E22D7E9, concept 10.3). Needs a fresh backend database (bootstrap happens here); run on its own:
@@ -263,10 +264,10 @@ async function forYouNumber(p: Page): Promise<number> {
 	return (await mark.count()) === 0 ? 0 : Number(((await mark.innerText()).match(/\d+/) ?? ['0'])[0]);
 }
 
-/** The number in "Jetzt · n warten auf dich" on the open page "Für dich"; 0 when the line is absent. */
+/** The total in "Jetzt · n warten auf dich" (or "1 Frage und 2 Reviews warten auf dich") on the open page "Für dich"; 0 when the line is absent. */
 async function nowLineNumber(p: Page): Promise<number> {
 	const line = p.getByTestId('now-entry-waiting');
-	return (await line.count()) === 0 ? 0 : Number(((await line.innerText()).match(/\d+/) ?? ['0'])[0]);
+	return (await line.count()) === 0 ? 0 : waitingTotal(await line.innerText());
 }
 /** R4: mark (sidebar / tab bar) and the "Jetzt" line of the open page show one number. */
 async function markNumber(p: Page): Promise<number> {
