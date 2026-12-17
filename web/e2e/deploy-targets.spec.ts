@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from './support/systemprotokolle';
 import { signedInPage } from './support/session.js';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';

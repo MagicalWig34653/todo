@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './support/systemprotokolle';
 
 // Served assets (Vite dev, Vite build or the backend image): manifest icons resolve with an image content type and
 // the declared size, and /favicon.ico is never answered with the SPA fallback HTML.

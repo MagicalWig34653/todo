@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { expect, type APIRequestContext, type Page } from '@playwright/test';
+import { expect, type APIRequestContext, type Page } from './systemprotokolle';
 
 const CALLBACK = 'http://127.0.0.1:59999/callback';
 const SCOPES = 'projects:read tasks:read tasks:write comments:write';

@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { expect, test, type Page, type WebSocketRoute } from '@playwright/test';
+import { expect, test, type Page, type WebSocketRoute } from './support/systemprotokolle';
 import { signedInPage } from './support/session';
 import { waitForStableVisuals } from './support/visuals';
 

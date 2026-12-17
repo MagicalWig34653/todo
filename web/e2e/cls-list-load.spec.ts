@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './support/systemprotokolle';
 import { signedInPage } from './support/session.js';
 
 // Card FB89211B (follow-up, phone CLS): opening a long list on a phone must not shift the page when the cards arrive.

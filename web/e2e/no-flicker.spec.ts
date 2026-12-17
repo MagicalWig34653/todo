@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './support/systemprotokolle';
 import { signedInPage } from './support/session';
 
 // Card 82DC34E0 (Lino 5.12.): after accepting a review, answering a question or handing a question over, the entry went away,

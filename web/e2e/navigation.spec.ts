@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './support/systemprotokolle';
 import { signedInPage } from './support/session';
 
 // UX step 3 (card BF97A6C6, design/ux-konzept/konzept.md §2, §3, §7): areas instead of 15 menu targets, a tab bar on the

@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './support/systemprotokolle';
 import { readFileSync, existsSync } from 'node:fs';
 
 // Needs a fresh backend database and a local SMTP sink (web/scripts/smtp-sink.py). Run on its own:

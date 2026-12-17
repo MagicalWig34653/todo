@@ -1,92 +1,124 @@
-// Regelwerk E2E-SYSTEMPROTOKOLLE (Lino, HITL 3.12. 21:12): E2E-Tests lösen nie mailto:, tel:, sms: oder andere
-// Systemprotokolle aus. Anlass: Ein Test klickte einen echten mailto-Link, und Mail.app öffnete sich mit einer Mail an
-// einen Kunden. Dieses Fixture gilt automatisch für jeden Test (auto: true): Es fängt solche Navigationen im Browser
-// ab, bevor das Betriebssystem sie sieht (erste Linie), und lässt den Test am Ende fehlschlagen. Was trotzdem
-// durchrutscht, melden Anfrage-Melder und DevTools (zweite, dritte Linie). Belegt durch tools/test_vorlage_e2e_fixture.py
-// im Orchestrator (headless Chromium, Sandbox ohne LaunchServices).
+// Rule E2E-SYSTEMPROTOKOLLE: E2E tests never hand mailto:, tel:, sms: or other addresses to another program (a test once
+// opened Mail with a message to a customer). Such navigations are caught in the browser before the operating system sees
+// them, and the test fails. From the orchestrator template vorlagen/e2e-ts/systemprotokolle.ts; unlike the template it
+// guards every context, also those a spec opens itself (browser.newContext/newPage, mostly in beforeAll).
 //
-// Specs importieren test/expect immer von hier, nie direkt aus '@playwright/test'.
-// Soll ein Test die erzeugte Adresse prüfen, liest er sie aus `systemprotokolle` und leert die Liste danach:
+// Every E2E file takes test/expect from here, never from '@playwright/test' (guard: web/tests/e2eSystemProtocols.test.ts).
+// A test that wants to check a produced address reads it from `systemprotokolle` and takes it out of the list:
 //   await page.click('a.mail'); expect(systemprotokolle.shift()).toMatch(/^mailto:info@/);
-import { test as basis, expect, type Page } from '@playwright/test';
+import { expect, test as base, type BrowserContext, type Page } from '@playwright/test';
 
-// Alles, was der Browser an ein anderes Programm weiterreicht. http(s), data:, blob: und about: bleiben erlaubt.
-export const SYSTEMPROTOKOLLE =
-  /^(mailto|tel|sms|mms|callto|facetime|facetime-audio|skype|whatsapp|tg|maps|geo|webcal|itms-apps|message|file|x-apple[\w.-]*):/i;
-
-export const test = basis.extend<{ systemprotokolle: string[] }>({
-  systemprotokolle: [
-    async ({ context }, use) => {
-      const abgefangen: string[] = [];
-      await context.exposeBinding('__systemprotokollAbgefangen', (_quelle, url: string) => {
-        abgefangen.push(url);
-      });
-      await context.addInitScript((muster: string) => {
-        const verboten = new RegExp(muster, 'i');
-        const melde = (url: string) => (window as any).__systemprotokollAbgefangen(String(url));
-        const ziel = (url: unknown) => {
-          try { return new URL(String(url), location.href).href; } catch { return String(url); }
-        };
-        // Klicks auf Links (auch per Tastatur ausgelöst), vor jedem Seiten-Handler.
-        document.addEventListener('click', (e) => {
-          const a = (e.target as Element | null)?.closest?.('a[href], area[href]') as HTMLAnchorElement | null;
-          if (a && verboten.test(a.href)) { e.preventDefault(); melde(a.href); }
-        }, true);
-        // Formulare mit action="mailto:…".
-        document.addEventListener('submit', (e) => {
-          const f = e.target as HTMLFormElement;
-          if (f && verboten.test(ziel(f.action))) { e.preventDefault(); melde(f.action); }
-        }, true);
-        // window.open('mailto:…').
-        const oeffne = window.open.bind(window);
-        window.open = (url?: string | URL, ...rest: any[]) => {
-          if (url !== undefined && verboten.test(ziel(url))) { melde(ziel(url)); return null; }
-          return oeffne(url as any, ...rest);
-        };
-        // location.href = 'mailto:…', location.assign/replace: Navigation API (Chromium), vor dem Systemaufruf.
-        (window as any).navigation?.addEventListener('navigate', (e: any) => {
-          if (verboten.test(e.destination?.url ?? '')) { e.preventDefault(); melde(e.destination.url); }
-        });
-        for (const name of ['assign', 'replace'] as const) {
-          const original = Location.prototype[name];
-          try {
-            Location.prototype[name] = function (this: Location, url: string | URL) {
-              if (verboten.test(ziel(url))) { melde(ziel(url)); return; }
-              return original.call(this, url);
-            };
-          } catch { /* in manchen Engines nicht überschreibbar: Navigation API oben greift */ }
-        }
-      }, SYSTEMPROTOKOLLE.source);
-      // Ab hier melden zwei unabhängige Linien, was am Abfangen vorbeigerutscht ist; der Test schlägt dann fehl.
-      const alleAbgefangen = new Set<string>();
-      const bindung = abgefangen.push.bind(abgefangen);
-      abgefangen.push = (...urls: string[]) => { urls.forEach((u) => alleAbgefangen.add(u)); return bindung(...urls); };
-      const durchgerutscht: string[] = [];
-      const melde = (url: string) => { if (SYSTEMPROTOKOLLE.test(url)) durchgerutscht.push(url); };
-      // Zweite Linie: Playwright sieht die Navigation als Anfrage (Chromium).
-      context.on('request', (r) => melde(r.url()));
-      // CDP-MELDER-ANFANG Dritte Linie (nur Chromium): DevTools melden jede angeforderte Navigation und jedes
-      // window.open, auch wenn daraus keine Anfrage wird.
-      const beobachte = async (seite: Page) => {
-        try {
-          const cdp = await context.newCDPSession(seite);
-          await cdp.send('Page.enable');
-          cdp.on('Page.frameRequestedNavigation', (e) => melde(e.url));
-          cdp.on('Page.windowOpen', (e) => melde(e.url));
-        } catch { /* Firefox/WebKit: ohne DevTools, erste und zweite Linie bleiben */ }
-      };
-      context.on('page', (seite) => { void beobachte(seite); });
-      for (const seite of context.pages()) await beobachte(seite);
-      // CDP-MELDER-ENDE
-
-      await use(abgefangen);
-
-      const offen = [...abgefangen, ...new Set(durchgerutscht.filter((u) => !alleAbgefangen.has(u)))];
-      expect(offen, 'E2E-Test hat ein Systemprotokoll ausgelöst (Regel E2E-SYSTEMPROTOKOLLE): '
-        + 'Adresse prüfen statt sie auszuführen').toEqual([]);
-    },
-    { auto: true },
-  ],
-});
-
+export * from '@playwright/test';
 export { expect };
+
+/** Everything the browser passes on to another program. http(s), data:, blob: and about: stay allowed. */
+export const SYSTEMPROTOKOLLE =
+	/^(mailto|tel|sms|mms|callto|facetime|facetime-audio|skype|whatsapp|tg|maps|geo|webcal|itms-apps|message|file|x-apple[\w.-]*):/i;
+
+// Per worker, which runs one test at a time: caught and not yet taken by a test, everything ever caught, and what a
+// later line saw without the first one having caught it.
+const caught: string[] = [];
+const seen = new Set<string>();
+const slipped = new Set<string>();
+const guarded = new WeakSet<BrowserContext>();
+
+/** Also for contexts from a browser a helper launches itself; contexts of the test's `browser` are guarded already. */
+export async function guardContext(context: BrowserContext): Promise<void> {
+	if (guarded.has(context)) return;
+	guarded.add(context);
+	await context.exposeBinding('__systemprotokollAbgefangen', (_source, url: string) => {
+		seen.add(url);
+		caught.push(url);
+	});
+	// First line: in the page.
+	await context.addInitScript((pattern: string) => {
+		const forbidden = new RegExp(pattern, 'i');
+		const report = (url: string) => (window as any).__systemprotokollAbgefangen(String(url));
+		const absolute = (url: unknown) => {
+			try { return new URL(String(url), location.href).href; } catch { return String(url); }
+		};
+		// Clicks on links (also by keyboard), before any handler of the page.
+		document.addEventListener('click', (e) => {
+			const a = (e.target as Element | null)?.closest?.('a[href], area[href]') as HTMLAnchorElement | null;
+			if (a && forbidden.test(a.href)) { e.preventDefault(); report(a.href); }
+		}, true);
+		// Forms with action="mailto:…".
+		document.addEventListener('submit', (e) => {
+			const f = e.target as HTMLFormElement;
+			if (f && forbidden.test(absolute(f.action))) { e.preventDefault(); report(f.action); }
+		}, true);
+		const open = window.open.bind(window);
+		window.open = (url?: string | URL, ...rest: any[]) => {
+			if (url !== undefined && forbidden.test(absolute(url))) { report(absolute(url)); return null; }
+			return open(url as any, ...rest);
+		};
+		// location.href = 'mailto:…', location.assign/replace: Navigation API (Chromium), before the system call.
+		(window as any).navigation?.addEventListener('navigate', (e: any) => {
+			if (forbidden.test(e.destination?.url ?? '')) { e.preventDefault(); report(e.destination.url); }
+		});
+		for (const name of ['assign', 'replace'] as const) {
+			const original = Location.prototype[name];
+			try {
+				Location.prototype[name] = function (this: Location, url: string | URL) {
+					if (forbidden.test(absolute(url))) { report(absolute(url)); return; }
+					return original.call(this, url);
+				};
+			} catch { /* not writable in some engines: the Navigation API above applies */ }
+		}
+	}, SYSTEMPROTOKOLLE.source);
+	// Second and third line report what got past the first one.
+	const notice = (url: string) => {
+		if (SYSTEMPROTOKOLLE.test(url)) slipped.add(url);
+	};
+	context.on('request', (r) => notice(r.url()));
+	// Chromium only: DevTools report every requested navigation and window.open, also without a request.
+	const watch = async (page: Page) => {
+		try {
+			const cdp = await context.newCDPSession(page);
+			await cdp.send('Page.enable');
+			cdp.on('Page.frameRequestedNavigation', (e) => notice(e.url));
+			cdp.on('Page.windowOpen', (e) => notice(e.url));
+		} catch { /* Firefox/WebKit: no DevTools, the first two lines remain */ }
+	};
+	context.on('page', (page) => { void watch(page); });
+	for (const page of context.pages()) await watch(page);
+}
+
+function expectNothingOpen(): void {
+	const open = [...caught, ...[...slipped].filter((url) => !seen.has(url))];
+	caught.length = 0;
+	seen.clear();
+	slipped.clear();
+	expect(open, 'E2E-Test hat ein Systemprotokoll ausgelöst (Regel E2E-SYSTEMPROTOKOLLE): '
+		+ 'Adresse prüfen statt sie auszuführen').toEqual([]);
+}
+
+export const test = base.extend<{ systemprotokolle: string[] }, { protocolGuard: void }>({
+	protocolGuard: [
+		async ({ browser }, use) => {
+			const newContext = browser.newContext;
+			// newPage() goes through newContext() as well.
+			browser.newContext = async (options) => {
+				const context = await newContext.call(browser, options);
+				await guardContext(context);
+				return context;
+			};
+			await use();
+			browser.newContext = newContext;
+			expectNothingOpen(); // what an afterAll hook caused
+		},
+		{ scope: 'worker', auto: true }
+	],
+	// A headed debugging session may reuse a context that did not come from newContext().
+	context: async ({ context }, use) => {
+		await guardContext(context);
+		await use(context);
+	},
+	systemprotokolle: [
+		async ({}, use) => {
+			await use(caught);
+			expectNothingOpen();
+		},
+		{ auto: true }
+	]
+});

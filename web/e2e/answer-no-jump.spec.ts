@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from './support/systemprotokolle';
 import { signedInPage } from './support/session';
 
 // Card E6895483 (step 1): answering a question or deciding a review must not make the cards below jump. The answered card

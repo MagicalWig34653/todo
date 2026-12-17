@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './support/systemprotokolle';
 import { connect } from './support/oauth';
 import { signedInPage } from './support/session';
 

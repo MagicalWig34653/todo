@@ -1,4 +1,4 @@
-import { devices, expect, test, type Page } from '@playwright/test';
+import { devices, expect, test, type Page } from './support/systemprotokolle';
 import { signedInPage } from './support/session';
 
 // Needs a fresh backend database. Run on its own: scripts/web-check.sh card-window-acceptance

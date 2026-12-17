@@ -1,4 +1,4 @@
-import { expect, test, type Browser, type BrowserContext } from '@playwright/test';
+import { expect, test, type Browser, type BrowserContext } from './support/systemprotokolle';
 import { signedInPage } from './support/session';
 
 // Card 2DAB7BBE: a cold open (direct link, no cache) of a project list used to fire 16 API calls, 20 with 40 cards. Teams,

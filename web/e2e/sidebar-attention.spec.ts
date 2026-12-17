@@ -1,4 +1,4 @@
-import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
+import { expect, test, type Browser, type Locator, type Page } from './support/systemprotokolle';
 import { signedInPage } from './support/session';
 
 // Card 24F7DABC: the sidebar marks projects (and "Für dich") with the number of open questions and reviews that wait

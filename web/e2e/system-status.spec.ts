@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './support/systemprotokolle';
 import { signedInPage } from './support/session';
 
 // Needs a fresh backend database. Run on its own: npx playwright test e2e/system-status.spec.ts --project=chromium

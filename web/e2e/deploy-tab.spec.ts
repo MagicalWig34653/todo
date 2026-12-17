@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './support/systemprotokolle';
 import { installMocks, sentBodies, setMocks, type MockRule } from './support/fetchMock';
 import { textContrast } from './support/contrast';
 import { signedInPage } from './support/session';
