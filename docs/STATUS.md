@@ -1,5 +1,10 @@
 # Status
 
+## 17.12.2026: Telefon – fehlgeschlagene Kostenbuchung im Log (Karte `46BB1215`, f-54051a7b; nur Server, kein Deploy)
+
+- `RealtimeConversation` verschluckte den Fehler von `SpeechService.book` (`try?`); jetzt Warnung `realtime: cost not booked` mit Betrag, Gespräch und Fehlertyp. Die Antwort läuft weiter. Keine Vertrags- oder Migrationsfolge.
+- Tests: `RealtimeProxyTests.testAFailedCostBookingIsLoggedAndTheAnswerGoesOn` zuerst rot, dann grün; `RealtimeProxyTests`, `RealtimeSmokeTests`, `VoiceSpeechTests`: 54 Tests, 0 Fehler (1 übersprungen).
+
 ## 17.12.2026: Kontosperre gilt auch an den Agenten-Runner-Routen (Karte `0549D080`, f-3662f547; nur Server, kein Deploy)
 
 - Fehler: `AgentController.device` prüfte die Kontosperre nicht; ein gesperrtes Konto mit nicht widerrufenem Gerät bekam bei `GET /v1/runner/jobs` 200.
