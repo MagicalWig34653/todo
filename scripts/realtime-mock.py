@@ -158,6 +158,13 @@ class Control(BaseHTTPRequestHandler):
         self.reply(200, {"sent": len(events)})
 
 
+class ControlServer(ThreadingHTTPServer):
+    def server_bind(self):
+        # HTTPServer.server_bind asks socket.getfqdn() for its own name before it listens (35 s seen on a Mac).
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
+
+
 class Server(socketserver.ThreadingTCPServer):
     allow_reuse_address = True
     daemon_threads = True
@@ -165,7 +172,7 @@ class Server(socketserver.ThreadingTCPServer):
 
 if __name__ == "__main__":
     threading.Thread(target=Server(("127.0.0.1", WS_PORT), Realtime).serve_forever, daemon=True).start()
-    control = ThreadingHTTPServer(("0.0.0.0", CONTROL_PORT), Control)
+    control = ControlServer(("0.0.0.0", CONTROL_PORT), Control)
     control.daemon_threads = True
     sys.stderr.write(f"realtime-mock: ws {WS_PORT}, control {CONTROL_PORT}\n")
     control.serve_forever()

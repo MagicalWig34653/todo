@@ -16,6 +16,7 @@
 - Nebenbei: `scripts/fake-github-hub.py` schlägt den Rechnernamen nicht mehr nach (auf dem Mac 35 s bis zum Lauschen, `deploy-targets.spec` hing).
 - Prüfung: zuerst rot (Swift 4 Tests/8 Fehler, Vitest fehlendes Modul), danach volle Swift-Suite exit 0, `npx vitest run` 1487/1487, `npm run check` 0 Fehler, `E2E_SPEC=e2e/waiting-deploys.spec.ts scripts/deploy-pwa-e2e.sh` 4/4 und `deploy-targets.spec.ts` 13/13 gegen echten SFTP-Server.
 - Nachtrag Selbstabnahme (`938895b8`): Tastaturfokus bleibt beim Schrittwechsel in der Karte, 320 px ohne Querscrollen; neue `toBeFocused`-Prüfungen zuerst rot, dann E2E 4/4, Vitest 1487/1487, `npm run check` 0 Fehler.
+- CI-Nachlauf: `overview-now-e2e.py` erwartete die Zähler ohne `deploys` (rot auf `9da817fe`); angepasst (`d5ef74d3`). `scripts/realtime-mock.py` schlägt den Rechnernamen nicht mehr nach (`phone-call`/`phone-entry` lokal rot). Danach alle Backend-E2E-Skripte der CI (20) und alle 134 Browser-Specs lokal grün.
 - Grenzen: Die CI überspringt die neue Spec (kein SFTP-Container). Der Fall „Antwort beim Bestätigen verloren“ ist nur per Vitest belegt.
 - Offen: Push/Erinnerung (`44C2DC50`), iOS (`92516C58`), Server-Deploy bei Lino. Bilder: `~/Development/orchestrator/runtime/nachweise/todolino-wartende-deploys/`; Zustände „leer“ und „ohne Recht“ (`waiting-deploys.spec.ts` 6/6) unter `…/todolino-wartende-deploys-leer/`.
 
