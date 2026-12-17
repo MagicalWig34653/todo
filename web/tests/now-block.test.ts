@@ -181,8 +181,34 @@ describe('nowEntry (shortcut from the start page)', () => {
 	it('labels running entries, singular and zero', () => {
 		expect(nowEntryLabel({ running: null, waiting: null })).toBe('');
 		expect(nowEntryLabel({ running: 0, waiting: 0 })).toBe('Gerade arbeitet kein Agent');
-		expect(nowEntryLabel({ running: 1, waiting: 0 })).toBe('Gerade arbeitet ein Agent');
-		expect(nowEntryLabel({ running: 3, waiting: 0 })).toBe('Gerade arbeiten Agenten');
+		expect(nowEntryLabel({ running: 1, waiting: 0, who: { people: 0, agents: 1 } })).toBe('Gerade arbeitet ein Agent');
+		expect(nowEntryLabel({ running: 3, waiting: 0, who: { people: 0, agents: 3 } })).toBe('Gerade arbeiten Agenten');
+	});
+	it('card 5F92BD16 round 2: a card a person took over is not called agent work', () => {
+		const label = (running: number, people: number, agents: number) => nowEntryLabel(nowEntry(block({ counts: { running, waiting: 0, recentlyDone: 0, silent: 0, runningPeople: people, runningAgents: agents } })));
+		expect(label(1, 1, 0)).toBe('Gerade arbeitet eine Person');
+		expect(label(2, 2, 0)).toBe('Gerade arbeiten Personen');
+		expect(label(2, 1, 1)).toBe('Gerade arbeiten Agenten und Personen');
+		expect(label(1, 0, 1)).toBe('Gerade arbeitet ein Agent');
+		expect(label(3, 0, 3)).toBe('Gerade arbeiten Agenten');
+		expect(label(0, 0, 0)).toBe('Gerade arbeitet kein Agent');
+		// A running card nobody claimed: neither word is confirmed, so the line stays neutral.
+		expect(label(1, 0, 0)).toBe('Gerade arbeitet jemand');
+		expect(label(3, 1, 1)).toBe('Gerade arbeiten mehrere');
+		// Old server without the two counters: neutral too, never "Agent".
+		expect(nowEntryLabel(nowEntry(block({ counts: { running: 1, waiting: 0, recentlyDone: 0, silent: 0 } })))).toBe('Gerade arbeitet jemand');
+		expect(nowEntryLabel(nowEntry(block({ counts: { running: 2, waiting: 0, recentlyDone: 0, silent: 0 } })))).toBe('Gerade arbeiten mehrere');
+	});
+	it('carries who works from the block into the entry', () => {
+		expect(nowEntry(block({ counts: { running: 2, waiting: 0, recentlyDone: 0, silent: 0, runningPeople: 1, runningAgents: 1 } })).who).toEqual({ people: 1, agents: 1 });
+		expect(nowEntry(block({ counts: { running: 2, waiting: 0, recentlyDone: 0, silent: 0 } })).who).toBeUndefined();
+	});
+	it('ended sessions also leave the agent count', () => {
+		const b = block({
+			counts: { running: 2, waiting: 0, recentlyDone: 0, silent: 0, runningPeople: 1, runningAgents: 1 },
+			running: [active({ kind: 'session', text: 'Beendet: fertig', taskID: undefined }), active({ title: 'Karte' })]
+		});
+		expect(cleanBlock(b).counts).toEqual({ running: 1, waiting: 0, recentlyDone: 0, silent: 0, runningPeople: 1, runningAgents: 0 });
 	});
 	it('names what waits, each kind by its own word', () => {
 		const b = block({ counts: { running: 0, waiting: 0, recentlyDone: 0, silent: 0 } });

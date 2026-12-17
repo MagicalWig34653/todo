@@ -36,6 +36,7 @@
 - Anmelden: Erklärzeile, größerer Passkey-Knopf, „Mit Wiederherstellungscode anmelden“; auch Server-Texte sagen „Wiederherstellungscode“ (`docs/ENTSCHEIDUNGEN.md`).
 - Belege: `web/e2e/pwa-verstaendlich.spec.ts` gegen den alten Stand rot, jetzt 6 grün; vitest 1463; betroffene E2E grün (bei 200 % Schrift fand `question-overflow` den zu breiten Weitergabe-Knopf, behoben).
 - Nachforderung der Abnahme: Läuft etwas, sagt die Statuszeile „Gerade arbeitet ein Agent“ / „Gerade arbeiten Agenten“ (vorher „n laufen gerade“); gemischtes Warten nennt jede Art („1 Frage und 2 Reviews warten auf dich“). E2E mit laufender Sitzung und wartender Frage.
+- Runde 2 der Abnahme (Befund 1): Die Zeile sagte „Agent“, auch wenn eine Person eine Karte übernommen hatte. Der Server teilt `now.counts.running` jetzt in `runningPeople` und `runningAgents` (Vertrag `session-status.yaml` 1.6.0, additiv); die Zeile sagt „Gerade arbeitet eine Person“ / „arbeiten Personen“ / „arbeiten Agenten und Personen“. Eine laufende Karte ohne Übernahme oder ein Server ohne die Zähler bleibt neutral („Gerade arbeitet jemand“ / „arbeiten mehrere“), nie „Agent“.
 - Offen: Die Apple-App sagt noch „Für mich“ und „Weitergeben“.
 
 ## 16.12.2026: Nachtruhe für Anrufe je Konto, Server und PWA (Karte `A9A5A6F2`, f-4cfe5e97; kein Deploy)

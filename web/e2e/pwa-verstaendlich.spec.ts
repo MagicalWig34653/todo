@@ -109,6 +109,32 @@ test('while an agent works, the status line says who works', async () => {
 	await report({ sessionName: 'web-anmeldung', ended: true });
 });
 
+test('while a person works on a card they took over, the line says a person works, not an agent', async () => {
+	const taskID = (await post<{ id: string }>('/v1/tasks', { projectID: website, title: 'Texte der Startseite überarbeiten' })).id;
+	await post(`/v1/tasks/${taskID}/claim`);
+	await page.setViewportSize(PHONE);
+	await page.goto('/for-you');
+	const entry = page.getByTestId('now-entry');
+	await expect(entry.getByTestId('now-entry-running')).toHaveText('Gerade arbeitet eine Person');
+	await expect(entry.getByTestId('now-entry-waiting')).toHaveText('· 1 Frage wartet auf dich');
+	await expect(entry).not.toContainText('Agent');
+	await page.getByTestId('for-you-all').click();
+	await expect(page.getByTestId('needs-card').filter({ hasText: PROMPT })).toBeVisible();
+	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(PHONE.width);
+	await shoot(page, 'person-arbeitet');
+
+	// A person and an agent at the same time: both are named.
+	const r = await page.request.put(`/v1/projects/${website}/session-status`, { ...json, data: { sessionName: 'web-startseite', activity: 'Baut die neue Startseite' } });
+	expect(r.ok(), await r.text()).toBeTruthy();
+	await page.reload();
+	await expect(entry.getByTestId('now-entry-running')).toHaveText('Gerade arbeiten Agenten und Personen');
+	await shoot(page, 'person-und-agent-arbeiten');
+	const end = await page.request.put(`/v1/projects/${website}/session-status`, { ...json, data: { sessionName: 'web-startseite', ended: true } });
+	expect(end.ok(), await end.text()).toBeTruthy();
+	const release = await page.request.delete(`/v1/tasks/${taskID}/claim`, { ...json, data: {} });
+	expect(release.ok(), await release.text()).toBeTruthy();
+});
+
 test('"Für dich" at the computer: the card is at most 720 px wide', async () => {
 	await page.setViewportSize(DESKTOP);
 	await page.goto('/for-you');

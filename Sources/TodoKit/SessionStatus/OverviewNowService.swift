@@ -85,7 +85,9 @@ struct OverviewNow: Content {
         let createdAt: String
     }
     struct NowDone: Content { let taskID: UUID; let title: String; let projectID: UUID; let projectName: String; let doneAt: String }
-    struct NowCounts: Content { let running: Int; let waiting: Int; let recentlyDone: Int; let silent: Int }
+    /// `runningPeople` / `runningAgents` (additive, 1.6.0) split `running` by who works: a card a person claimed, or a card an integration or run
+    /// claimed plus every running session. A running card nobody claimed is in neither, so the two may add up to less than `running`.
+    struct NowCounts: Content { let running: Int; let waiting: Int; let recentlyDone: Int; let silent: Int; let runningPeople: Int; let runningAgents: Int }
     /// "Now" over all readable projects (contract session-status 1.4.0). `counts` are the totals before any cut.
     struct NowBlock: Content {
         let counts: NowCounts
@@ -153,7 +155,7 @@ struct OverviewNowService: Sendable {
         let ids = try projects.map { try $0.requireID() }
         let iso = LiveSessionService.iso
         guard !ids.isEmpty else {
-            let empty = OverviewNow.NowBlock(counts: .init(running: 0, waiting: 0, recentlyDone: 0, silent: 0), running: [], waiting: [], recentlyDone: [], silent: [])
+            let empty = OverviewNow.NowBlock(counts: .init(running: 0, waiting: 0, recentlyDone: 0, silent: 0, runningPeople: 0, runningAgents: 0), running: [], waiting: [], recentlyDone: [], silent: [])
             return OverviewNow(serverTime: iso(clock), now: empty, projects: compact ? nil : [])
         }
         var projectNames: [UUID: String] = [:]
@@ -187,6 +189,7 @@ struct OverviewNowService: Sendable {
         // `now`: the sign of life of a card is the one `list_tasks orphaned` uses (claim, progress note, comment, activity,
         // runner event) plus the live view of the card. A card in progress without any sign is silent.
         var nowRunning: [(Date, OverviewNow.NowActive)] = [], nowSilent: [(Date, OverviewNow.NowActive)] = []
+        var runningPeople = 0, runningAgents = 0
         func isRunning(_ last: Date) -> Bool { Double(max(0, Int(clock.timeIntervalSince(last)))) <= Self.runningWithin }
         var claims: [UUID: Date?] = [:]
         for id in runningIDs { claims[id] = workflows[id]?.claimedAt }
@@ -204,7 +207,14 @@ struct OverviewNowService: Sendable {
                 text: Self.oneLine(lastNote[id]?.note ?? "", max: Self.nowTextLimit), worker: wf?.claimedLabel ?? wf?.claimedByType,
                 since: iso(since), lastSignAt: iso(last), ageSeconds: max(0, Int(clock.timeIntervalSince(last))),
                 dueAt: planning[id]?.dueAt.map(iso), percent: lastPercent[id])
-            if sign != nil, isRunning(last) { nowRunning.append((last, row)) } else { nowSilent.append((last, row)) }
+            if sign != nil, isRunning(last) {
+                nowRunning.append((last, row))
+                switch wf?.claimedByType {
+                case ActivityActorType.person.rawValue: runningPeople += 1
+                case ActivityActorType.integration.rawValue, ActivityActorType.run.rawValue: runningAgents += 1
+                default: break
+                }
+            } else { nowSilent.append((last, row)) }
         }
 
         // Heartbeats: orphaned after 30 minutes, hidden after 24 hours.
@@ -219,7 +229,7 @@ struct OverviewNowService: Sendable {
             let row = OverviewNow.NowActive(
                 kind: "session", projectID: s.projectID, projectName: projectNames[s.projectID] ?? "", taskID: nil, title: s.sessionName,
                 text: Self.oneLine(s.activity, max: Self.nowTextLimit), worker: nil, since: nil, lastSignAt: iso(s.updatedAt), ageSeconds: age, dueAt: nil, percent: nil)
-            if isRunning(s.updatedAt) { nowRunning.append((s.updatedAt, row)) } else { nowSilent.append((s.updatedAt, row)) }
+            if isRunning(s.updatedAt) { nowRunning.append((s.updatedAt, row)); runningAgents += 1 } else { nowSilent.append((s.updatedAt, row)) }
         }
 
         var jobsByProject: [UUID: [OverviewNow.Job]] = [:]
@@ -276,7 +286,8 @@ struct OverviewNowService: Sendable {
             }
         }
         let block = OverviewNow.NowBlock(
-            counts: .init(running: nowRunning.count, waiting: questionTotal + reviewTotal, recentlyDone: doneTotal, silent: nowSilent.count),
+            counts: .init(running: nowRunning.count, waiting: questionTotal + reviewTotal, recentlyDone: doneTotal, silent: nowSilent.count,
+                           runningPeople: runningPeople, runningAgents: runningAgents),
             running: ordered(nowRunning),
             waiting: waiting.sorted { ($0.0, $0.1.id.uuidString) > ($1.0, $1.1.id.uuidString) }.prefix(cap).map { _, w in
                 OverviewNow.NowWaiting(kind: w.kind, id: w.id, projectID: w.projectID, projectName: clip(w.projectName), taskID: w.taskID,
