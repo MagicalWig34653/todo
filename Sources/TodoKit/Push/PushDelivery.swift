@@ -14,6 +14,8 @@ struct PushMessage: Equatable, Sendable {
     var category: String
     var priority: Int
     var ttl: TimeInterval
+    /// Path in the PWA for exactly this entry (no host); only deploys have one so far.
+    var url: String? = nil
 
     func payload() throws -> Data {
         var aps: [String: Any] = ["alert": ["title": title, "body": body], "sound": "default", "mutable-content": 1, "category": category]
@@ -24,6 +26,7 @@ struct PushMessage: Equatable, Sendable {
         if let taskID { root["taskID"] = taskID.uuidString }
         if let projectID { root["projectID"] = projectID.uuidString }
         if let subjectID { root["subjectID"] = subjectID.uuidString }
+        if let url { root["url"] = url }
         return try JSONSerialization.data(withJSONObject: root, options: [.sortedKeys])
     }
 }
@@ -387,7 +390,8 @@ struct PushDelivery: Sendable {
                 body = "\(PushContent.clip(target.name, 80)) (\(target.stage == "prod" ? (de ? "Produktion" : "production") : "Test"))"
             }
             return PushMessage(title: title, body: body, kind: "comment", taskID: nil, projectID: event.projectID, subjectID: event.subjectID,
-                badge: badge, threadID: event.projectID.uuidString, category: "TODO_DEPLOY", priority: 10, ttl: 12 * 3600)
+                badge: badge, threadID: event.projectID.uuidString, category: "TODO_DEPLOY", priority: 10, ttl: 12 * 3600,
+                url: "/project/\(event.projectID.uuidString)/deploy?target=\(plan.targetID.uuidString)&plan=\(event.subjectID.uuidString)")
         }
     }
 

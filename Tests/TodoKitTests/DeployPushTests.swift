@@ -89,6 +89,11 @@ extension DeployTargetTests {
             let p = try XCTUnwrap(try payloads(w).first)
             XCTAssertEqual(p["projectID"] as? String, w.f.projectID)
             XCTAssertEqual(p["subjectID"] as? String, plan)
+            // The PWA route of exactly this plan (web/src/lib/routing.ts needs target and plan).
+            let url = try XCTUnwrap(p["url"] as? String)
+            let head = "/project/\(w.f.projectID)/deploy?target=", tail = "&plan=\(plan)"
+            XCTAssertTrue(url.hasPrefix(head) && url.hasSuffix(tail), url)
+            XCTAssertNotNil(UUID(uuidString: String(url.dropFirst(head.count).dropLast(tail.count))), url)
             // The Apple app opens the project for `comment` without a task (as for role requests).
             XCTAssertEqual(p["kind"] as? String, "comment")
             XCTAssertNil(p["taskID"])
