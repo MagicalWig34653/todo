@@ -8,6 +8,12 @@
 - Offen: Linos Antworten; danach Bau in PWA und Apple-Apps.
 - Für den Bau: Der Server muss je Nachricht den Absenderweg (API, Runner, Brain) und vorab den voraussichtlichen Antwortenden liefern; heute nennt `list_comments` bei Agenten `authorName` „Lino“. Dazu nötig: Agenten melden ihre Art (Brain oder Projekt-Agent), und der Karten-Chat braucht die Meldung, ob der Runner erreichbar ist.
 
+## 18.12.2026: Datei-Kacheln einer Review am Handy knapper (Karte `5E6CA66C`, f-9e948ef1; nur PWA, kein Deploy, keine Apple-App)
+
+- Handy: vier Kacheln samt PDF, dann „Alle n Dateien zeigen“ (Block im Beispiel mit 11 Dateien 411 statt 922 px hoch); Upload-Zeit einmal oben, wenn alle gleich; Bilder ganz. Regel: `tileSpots`, `sharedUploadTime` in `web/src/lib/attachments.ts`.
+- Tests zuerst rot, dann grün: `web/tests/reviewTiles.test.ts`, Block „file tiles“ in `web/e2e/review-attachments.spec.ts`.
+- Offen: nichts am Code; Auslieferung mit Linos nächstem Server-Deploy.
+
 ## 18.12.2026: Push für wartende Deploys (Karte `44C2DC50`, f-f5df1704; Server und PWA, kein Deploy, keine Apple-App)
 
 - Nachforderung Abnahme: Der Erinnerungs-Schalter steht eingerückt unter „Zur Prüfung und Freigabe“ und sagt, dass er davon abhängt; Schaltertest jetzt in `web/e2e/deploy-reminder.spec.ts` (läuft im E2E auf main, vorher nur `mail.spec.ts` von Hand). Lino hat 2285A601 am 18.12. beantwortet: wie gebaut; Tipp → Plan ist Folgekarte `5BD05C0D`.

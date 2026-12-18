@@ -59,6 +59,28 @@ export function formatUploadTime(iso: string | null | undefined): string {
 	return new Intl.DateTimeFormat('de-DE', { timeZone: 'Europe/Berlin', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(d);
 }
 
+/**
+ * The time once above a tile grid: "14.12., 18:10" (Berlin, with the year only when it is another one) when every file
+ * shows the same minute, else empty and each tile keeps its own line.
+ */
+export function sharedUploadTime(files: readonly { createdAt?: string | null }[], now = new Date()): string {
+	const full = formatUploadTime(files[0]?.createdAt);
+	if (!full || files.some((f) => formatUploadTime(f.createdAt) !== full)) return '';
+	const [day, month, year, time] = full.split(/[., ]+/);
+	const current = new Intl.DateTimeFormat('de-DE', { timeZone: 'Europe/Berlin', year: 'numeric' }).format(now);
+	return `${day}.${month}.${year === current ? '' : year}, ${time}`;
+}
+
+/**
+ * Which tiles of a review show before "Alle … Dateien zeigen" (card 5E6CA66C): 'open' on every screen, 'wide' only from
+ * 640 px screen width (not on a phone), 'folded' nowhere. A computer shows the first six files, a phone four places; what
+ * is no picture (the concept PDF) always shows and takes one of the phone's places.
+ */
+export function tileSpots(files: readonly { mediaType: string }[]): ('open' | 'wide' | 'folded')[] {
+	let places = 4 - files.filter((f) => !isImage(f.mediaType)).length;
+	return files.map((f, i) => (!isImage(f.mediaType) || places-- > 0 ? 'open' : i < 6 ? 'wide' : 'folded'));
+}
+
 /** Valid files first, superseded ones apart (shown greyed out and folded); the order within each stays. */
 export function splitSuperseded<T extends { supersededAt?: string | null }>(items: T[]): { current: T[]; superseded: T[] } {
 	return { current: items.filter((a) => !a.supersededAt), superseded: items.filter((a) => !!a.supersededAt) };
