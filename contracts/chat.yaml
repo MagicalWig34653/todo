@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Todolino Chat (Reiter „Chat“ im Projekt, Baukarte 10a)
-  version: 1.3.0
+  version: 1.4.0
   description: |
     Konzept `design/ux-konzept/konzept.md` §10 (Karte 8085EBED). Der Reiter zeigt zwei Arten von Gesprächen:
     den Projekt-Chat (die Projekt-Kommentare) und die Kartengespräche (die Kommentare der Karten). Nachrichten lesen und
@@ -27,6 +27,8 @@ info:
 
     1.3.0 (Karte A2D9D40E, ADR 0053): Die drei Mitteilungs-Schalter je Projekt sind eine Sicht auf die Wahl in `contracts/project-notify.yaml`
     (`GET/PUT chat/prefs` bleiben unverändert benutzbar; ein PUT schaltet das Projekt auf „Angepasst“). Die PWA benutzt sie nicht mehr.
+
+    1.4.0 (Karte 7BB1167B, additiv): `RoleAsk.id`, die ID der Anfrage (`subjectID` der Mitteilung `TODO_ROLE_REQUEST`).
 
     Rollen: Projekt-Chat schreiben ab `edit` (vorher `comment`; geändert mit 10a), Kartengespräche schreiben ab `comment`,
     mitlesen ab `read`. Offene Rückfragen sieht jede Rolle; beantworten ab `comment`.
@@ -110,8 +112,9 @@ components:
         canWrite: { type: boolean, description: 'false = „nur mitlesen“' }
     RoleAsk:
       type: object
-      required: [projectID, projectName, userID, userName, role]
+      required: [id, projectID, projectName, userID, userName, role]
       properties:
+        id: { type: string, format: uuid }
         projectID: { type: string, format: uuid }
         projectName: { type: string }
         userID: { type: string, format: uuid }
