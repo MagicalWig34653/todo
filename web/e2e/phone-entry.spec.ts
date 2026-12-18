@@ -149,12 +149,12 @@ test('a card with an open question has "Mit dem Brain sprechen" for exactly this
 	await admin.getByRole('button', { name: 'Fertig' }).click();
 });
 
-test('without the right: the entry stays, and says in plain words why and who can change it', async () => {
+test('without the right: the sidebar says why once, open questions offer no button', async () => {
 	await guest.setViewportSize({ width: 1280, height: 860 });
 	await guest.goto('/');
 	const nav = guest.getByRole('navigation', { name: 'Seitenleiste' });
 	await expect(nav.getByTestId('phone-entry')).toBeVisible();
-	await expect(nav.getByTestId('phone-entry-note')).toContainText('Nicht freigeschaltet');
+	await expect(nav.getByTestId('phone-entry-note')).toContainText('Dir fehlt die Freigabe für Gespräche.');
 	await nav.getByTestId('phone-entry').click();
 	await expect(explain(guest)).toBeVisible();
 	await expect(explain(guest)).toContainText('Gespräche sind für dich nicht freigeschaltet');
@@ -164,22 +164,32 @@ test('without the right: the entry stays, and says in plain words why and who ca
 	await shot(guest, 'entry-not-allowed', explain(guest));
 	await explain(guest).getByTestId('phone-entry-close').click();
 	await expect(explain(guest)).toHaveCount(0);
-	// The same on an open question inside the card window, which makes the page behind it inert: the explanation still works.
+	// Card 5D150E0E: an open question offers no second button that cannot start a conversation; the one warning line stays in the sidebar.
 	const ownProject = (await api<{ id: string }>(guest, 'post', '/v1/projects', { name: 'Eigenes' })).id;
 	const ownTask = (await api<{ id: string }>(guest, 'post', '/v1/tasks', { projectID: ownProject, title: 'Eigene Karte' })).id;
 	await api(guest, 'post', `/v1/tasks/${ownTask}/questions`, { prompt: 'Soll das rot sein?' });
+	const loaded = () => guest.waitForResponse((r) => r.url().endsWith('/v1/me/voice-conversation'));
+	for (const width of [1280, 390] as const) {
+		await guest.setViewportSize({ width, height: width === 390 ? 844 : 860 });
+		const settings = loaded();
+		await guest.goto('/');
+		await settings;
+		const question = guest.getByText('Soll das rot sein?').filter({ visible: true }).first();
+		await expect(question).toBeVisible();
+		await expect(guest.getByTestId('question-talk')).toHaveCount(0);
+		await expect(note(guest)).toHaveCount(width === 1280 ? 1 : 0);
+		await shot(guest, `foryou-not-allowed-${width === 1280 ? 'desktop' : 'phone'}`, question, [width]);
+	}
+	await guest.setViewportSize({ width: 1280, height: 860 });
+	const settings = loaded();
 	await guest.goto(`/project/${ownProject}?card=task:${ownTask}`);
-	const talk = guest.getByTestId('card-dialog').getByTestId('question-talk');
-	await expect(talk).toBeVisible();
-	await expect(guest.getByTestId('card-dialog').getByTestId('phone-entry-note')).toContainText('Nicht freigeschaltet');
-	await talk.click();
-	await expect(explain(guest)).toContainText('Gespräche sind für dich nicht freigeschaltet');
-	await explain(guest).getByTestId('phone-entry-close').click();
-	await expect(explain(guest)).toHaveCount(0);
+	await settings;
+	await expect(guest.getByTestId('card-dialog').getByTestId('question')).toBeVisible();
+	await expect(guest.getByTestId('card-dialog').getByTestId('question-talk')).toHaveCount(0);
 	await expectCall(guest, false);
 });
 
-test('monthly limit reached: text only, said at the entry and on the question', async () => {
+test('monthly limit reached: text only, said at the entry', async () => {
 	await api(admin, 'put', '/v1/voice/grants', { principalType: 'person', principalID: guestID, monthlyLimitCents: 0 });
 	await guest.setViewportSize({ width: 1280, height: 860 });
 	await guest.goto('/');
@@ -206,7 +216,7 @@ test('server without OpenAI: the entry stays, and names this one cause', async (
 	await guest.setViewportSize({ width: 1280, height: 860 });
 	await guest.goto('/');
 	const nav = guest.getByRole('navigation', { name: 'Seitenleiste' });
-	await expect(nav.getByTestId('phone-entry-note')).toContainText('Noch nicht eingerichtet');
+	await expect(nav.getByTestId('phone-entry-note')).toContainText('Der Server hat keinen Zugang zu OpenAI.');
 	await nav.getByTestId('phone-entry').click();
 	await expect(explain(guest)).toContainText('Auf dem Server fehlt der Zugang zu OpenAI.');
 	await expect(explain(guest)).not.toContainText('Monatslimit');

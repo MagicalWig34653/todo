@@ -382,8 +382,8 @@ struct PushDelivery: Sendable {
             var title = late ? (de ? "Deploy wartet noch" : "Deploy still waiting") : (de ? "Deploy wartet auf Freigabe" : "Deploy waiting for approval")
             var body = de ? "Ein Deploy wartet auf deine Freigabe." : "A deploy is waiting for your approval."
             if prefs.showContent {
-                title += ": " + PushContent.clip(project.name, 60)
-                body = "\(PushContent.clip(target.name, 80)) (\(target.stage == "prod" ? (de ? "Produktion" : "production") : "Test"))"
+                title += ": " + project.name.shortened(60, singleLine: true)
+                body = "\(target.name.shortened(80, singleLine: true)) (\(target.stage == "prod" ? (de ? "Produktion" : "production") : "Test"))"
             }
             return PushMessage(title: title, body: body, kind: "comment", taskID: nil, projectID: event.projectID, subjectID: event.subjectID,
                 badge: badge, threadID: event.projectID.uuidString, category: "TODO_DEPLOY", priority: 10, ttl: 12 * 3600,
