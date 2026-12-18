@@ -946,3 +946,13 @@ Schlägt die Buchung fehl, wird nur gewarnt (Betrag im Log), ohne Wiederholung; 
   - Empfänger: alle mit Projektrecht `edit` außer der Person, die selbst angefragt hat; Anfragen eines Agenten erreichen auch den Inhaber der Verbindung.
   - Nur APNs (ADR 0021), kein Web-Push. Die Nachricht trägt `kind: comment` ohne Karte, die Apple-App öffnet also das Projekt. Der Direktlink zum Plan in der PWA bleibt `/project/<id>/deploy?target=…&plan=…` („Für dich“, Karte 6F74579B).
 - Grund: Es gibt genau einen Mitteilungsweg und keine zweite Freigabe-Einstellung; die Apple-App ist nicht Teil der Karte.
+
+
+## 18.12.2026: Assistent mit Umschalter API / Runner, Absender sichtbar (Karten C7042994, 152C59C9)
+
+- Entscheidung (Lino 13.12.):
+  - Am Eingabefeld des Assistenten wählt man API oder Runner; die Wahl bleibt gespeichert. Das ersetzt die Entscheidung vom 3.12. „Der Assistent läuft nur über den Runner“.
+  - Keine fest eingebauten Sperren: Welche Projekte über die API laufen, entscheidet allein der Schalter unter Verwaltung › Claude-API.
+  - Jede Antwort zeigt Absender (Farbe, Name, Symbol) und Weg; nie still auf den anderen Weg wechseln.
+- Stand: nur Mockup (`design/ux-konzept/chat-absender/`), kein Produktcode. Farben, Wächter-Einordnung, API-Rechte je Konto, Voreinstellung und Geltungsbereich sind Empfehlungen im Review an C7042994 und erst mit Linos Antwort entschieden.
+- Grund: Lino will auf einen Blick sehen, wer antwortet, und den Weg selbst wählen.

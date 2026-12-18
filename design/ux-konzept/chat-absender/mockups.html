@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Todolino: Wer antwortet (Mockup)</title>
+<style>
+/* One board per ?board=…; render.mjs turns each into a PNG and all of them into one PDF. No product code. */
+*{box-sizing:border-box;margin:0;padding:0}
+body{font:14px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:#c9ccd2;color:#14161a}
+.board{display:inline-block;padding:20px;background:#c9ccd2;min-width:400px}
+.cap{background:#ffe680;color:#14161a;border-radius:10px;padding:12px 16px;margin-bottom:16px;font-size:17px;line-height:1.4;width:0;min-width:100%}
+.cap b{display:block;font-size:19px}
+.shots{display:flex;gap:24px;align-items:flex-start}
+.shots.col{flex-direction:column}
+.shot>.lbl{font-weight:700;font-size:15px;margin-bottom:6px}
+.n{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;background:#14161a;color:#fff;font-size:12px;font-weight:700;flex:none}
+/* theme tokens */
+.hell{--bg:#fff;--side:#f6f7f9;--ink:#14161a;--mut:#545b66;--line:#dfe2e7;--soft:#eef1f5;--acc:#1d5fd1;--acc-ink:#174ea8;--acc-soft:#e5eefd;--on-acc:#fff;
+ --me:#1d5fd1;--me-ink:#fff;--me-name:#fff;
+ --p:#eceef1;--p-name:#3f4550;--p-ic:#5b626e;
+ --api:#f0e9fd;--api-name:#5b21b6;--api-ic:#6d28d9;
+ --run:#daf2ee;--run-name:#0a5f56;--run-ic:#0f766e;
+ --brain:#fdeccd;--brain-name:#7c4300;--brain-ic:#9a5200;
+ --warn:#fff3d6;--warn-ink:#7a4b00;--on-ic:#fff}
+.dunkel{--bg:#0e1013;--side:#15181d;--ink:#eceef2;--mut:#a7aeb9;--line:#2b3038;--soft:#222731;--acc:#7aa7f7;--acc-ink:#9dbefa;--acc-soft:#1b2a47;--on-acc:#0b1220;
+ --me:#2458b8;--me-ink:#fff;--me-name:#fff;
+ --p:#262b34;--p-name:#cfd4dd;--p-ic:#b6bdc9;
+ --api:#2c2249;--api-name:#cbb2ff;--api-ic:#b794f6;
+ --run:#10332f;--run-name:#7ce0d0;--run-ic:#5fd0bf;
+ --brain:#3b2b0f;--brain-name:#ffc875;--brain-ic:#f2b155;
+ --warn:#3a2f14;--warn-ink:#ffd98a;--on-ic:#10131a}
+.ui{background:var(--bg);color:var(--ink);overflow:hidden;position:relative}
+.phone{width:390px;height:844px;border-radius:34px;border:6px solid #14161a;display:flex;flex-direction:column;width:402px;height:856px}
+.phone.short{height:760px}
+.desk{width:1180px;height:720px;border-radius:12px;border:1px solid #8b919b;display:flex}
+.hd{display:flex;align-items:center;gap:8px;padding:12px 14px;border-bottom:1px solid var(--line);flex:none}
+.hd h2{font-size:17px}
+.hd .r{margin-left:auto;display:flex;gap:8px}
+.btn{display:inline-flex;align-items:center;gap:6px;min-height:34px;padding:4px 12px;border:1px solid var(--line);border-radius:9px;font-weight:600;font-size:13px;white-space:nowrap;background:var(--bg)}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:var(--on-acc)}
+.sub{padding:8px 14px;border-bottom:1px solid var(--line);font-size:12px;color:var(--mut);flex:none}
+.chip{display:inline-block;border-radius:99px;padding:2px 10px;background:var(--acc-soft);color:var(--acc-ink);font-weight:700}
+.msgs{flex:1;min-height:0;display:flex;flex-direction:column;gap:9px;padding:12px;overflow:hidden}
+.msg{max-width:86%;display:flex;flex-direction:column;gap:3px;align-self:flex-start}
+.msg.me{align-self:flex-end;align-items:flex-end}
+.who{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:var(--mut)}
+.who .t{font-weight:400;color:var(--mut)}
+.ic{width:20px;height:20px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;flex:none;color:var(--on-ic);font-size:9px;font-weight:700}
+.ic svg{width:12px;height:12px;stroke:currentColor;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.bub{border-radius:18px;padding:8px 13px;border-bottom-left-radius:5px}
+.me .bub{background:var(--me);color:var(--me-ink);border-bottom-left-radius:18px;border-bottom-right-radius:5px}
+.person .bub{background:var(--p)} .person .who b{color:var(--p-name)} .person .ic{background:var(--p-ic)}
+.api .bub{background:var(--api)} .api .who b{color:var(--api-name)} .api .ic{background:var(--api-ic)}
+.run .bub{background:var(--run)} .run .who b{color:var(--run-name)} .run .ic{background:var(--run-ic)}
+.brain .bub{background:var(--brain)} .brain .who b{color:var(--brain-name)} .brain .ic{background:var(--brain-ic)}
+.old .bub{background:var(--p)} .old.soft .bub{background:var(--acc-soft)}
+.fwd{align-self:stretch;display:flex;align-items:center;gap:8px;font-size:12px;color:var(--mut);text-align:center}
+.fwd::before,.fwd::after{content:"";flex:1;border-top:1px dashed var(--line);min-width:12px}
+.fwd span{max-width:78%}
+.foot{flex:none;border-top:1px solid var(--line);padding:9px 12px 14px;display:flex;flex-direction:column;gap:6px;position:relative}
+.next{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--mut);padding:0 4px;flex-wrap:wrap}
+.next b.api{color:var(--api-name)} .next b.run{color:var(--run-name)} .next b.brain{color:var(--brain-name)} .next b.person{color:var(--p-name)}
+.next .ic.api{background:var(--api-ic)} .next .ic.run{background:var(--run-ic)} .next .ic.brain{background:var(--brain-ic)} .next .ic.person{background:var(--p-ic)}
+.field{display:flex;align-items:center;gap:8px;border:1.5px solid var(--line);border-radius:22px;padding:5px 6px 5px 14px;min-height:46px}
+.field.api{border-color:var(--api-ic)} .field.run{border-color:var(--run-ic)} .field.brain{border-color:var(--brain-ic)}
+.field .ph{flex:1;color:var(--mut)}
+.send{width:36px;height:36px;border-radius:50%;background:var(--acc);color:var(--on-acc);display:flex;align-items:center;justify-content:center;flex:none}
+.send.off{background:var(--soft);color:var(--mut)}
+.pick{display:inline-flex;align-items:center;gap:6px;min-height:34px;padding:3px 10px 3px 5px;border-radius:18px;font-weight:700;font-size:13px;flex:none}
+.pick.api{background:var(--api);color:var(--api-name)} .pick.run{background:var(--run);color:var(--run-name)}
+.pick.api .ic{background:var(--api-ic)} .pick.run .ic{background:var(--run-ic)}
+.menu{position:absolute;left:10px;right:10px;bottom:calc(100% - 6px);background:var(--bg);border:1px solid var(--line);border-radius:16px;box-shadow:0 10px 34px #0006;padding:6px;z-index:2}
+.menu.r{left:auto;right:12px;width:360px}
+.menu .h{font-size:12px;font-weight:700;color:var(--mut);padding:6px 10px 4px}
+.opt{display:flex;gap:10px;padding:9px 10px;border-radius:11px;align-items:flex-start}
+.opt.sel{background:var(--soft)}
+.opt .ic{width:28px;height:28px;margin-top:1px} .opt .ic svg{width:16px;height:16px}
+.opt.api .ic{background:var(--api-ic)} .opt.run .ic{background:var(--run-ic)}
+.opt b{display:block} .opt small{display:block;color:var(--mut);font-size:12px}
+.opt .no{color:var(--warn-ink);background:var(--warn);border-radius:7px;padding:2px 7px;margin-top:4px;display:inline-block;font-weight:700}
+.opt.dis .ic{background:var(--mut)}
+.check{margin-left:auto;font-weight:700;color:var(--acc-ink)}
+.note{font-size:12px;color:var(--mut);padding:0 4px}
+.box{border-radius:13px;background:var(--warn);padding:10px 13px;font-size:13px;display:flex;flex-direction:column;gap:7px;align-self:stretch}
+.box .row{display:flex;gap:8px;flex-wrap:wrap}
+/* desktop shell */
+.nav{width:210px;flex:none;background:var(--side);border-right:1px solid var(--line);padding:14px 10px;display:flex;flex-direction:column;gap:3px}
+.nav b.brand{padding:0 8px 10px}
+.nav span{padding:7px 10px;border-radius:8px;font-weight:500}
+.nav span.on{background:var(--acc-soft);color:var(--acc-ink);font-weight:700}
+.main{flex:1;min-width:0;display:flex;flex-direction:column;border-right:1px solid var(--line)}
+.side{width:440px;flex:none;display:flex;flex-direction:column;min-height:0}
+.pad{padding:22px 26px;display:flex;flex-direction:column;gap:10px}
+.pad h1{font-size:25px}
+.item{border:1px solid var(--line);border-radius:12px;padding:12px 14px;font-weight:600;display:flex;gap:10px;align-items:center}
+.item i{width:18px;height:18px;border:2px solid var(--mut);border-radius:50%;flex:none}
+.cardwin{flex:1;display:flex;flex-direction:column;min-height:0;width:680px;margin:0 auto;border-left:1px solid var(--line);border-right:1px solid var(--line)}
+/* apple */
+.ios .hd{justify-content:space-between;border:0;padding-top:4px}
+.ios .hd .btn{border-radius:20px;min-height:38px;padding:4px 16px;background:var(--side)}
+.status{display:flex;justify-content:space-between;padding:12px 26px 6px;font-weight:700;font-size:15px}
+.ios .field{border-radius:24px}
+.mac{width:860px;height:640px;border-radius:14px;border:1px solid #8b919b;display:flex;flex-direction:column}
+.lights{display:flex;gap:8px;align-items:center;padding:11px 14px;border-bottom:1px solid var(--line);background:var(--side)}
+.lights i{width:12px;height:12px;border-radius:50%;background:#ff5f57}.lights i+i{background:#febc2e}.lights i+i+i{background:#28c840}
+.lights b{margin-left:10px}
+.ios.hell,.mac.hell{--me:#bd3529;--acc:#bd3529;--acc-ink:#9b2c22;--acc-soft:#f9e9e7;--on-acc:#fff}
+.ios.dunkel,.mac.dunkel{--me:#ed6e5e;--me-ink:#1c0d0d;--acc:#ed6e5e;--acc-ink:#f2998f;--acc-soft:#3a201e;--on-acc:#1c0d0d}
+/* small state tiles */
+.tile{width:390px;border-radius:16px;border:1px solid #8b919b;overflow:hidden}
+.tile .foot{border-top:0}
+.tbl{border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.tr{display:grid;grid-template-columns:1fr 130px 90px 90px;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line);align-items:center}
+.tr:last-child{border-bottom:0}
+.tr.h{font-size:12px;font-weight:700;color:var(--mut);background:var(--side)}
+.cb{width:19px;height:19px;border-radius:5px;border:2px solid var(--mut);display:inline-flex;align-items:center;justify-content:center;font-size:13px;font-weight:700}
+.cb.on{background:var(--acc);border-color:var(--acc);color:var(--on-acc)}
+.legend{display:flex;gap:22px;background:#fff;border-radius:10px;padding:10px 16px;margin-bottom:16px;font-size:14px;flex-wrap:wrap;width:0;min-width:100%}
+.legend span{display:flex;align-items:center;gap:7px;font-weight:700}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+const ICON = {
+	cloud: '<svg viewBox="0 0 24 24"><path d="M17.5 19H9a7 7 0 1 1 6.7-9h1.8a4.5 4.5 0 1 1 0 9Z"/></svg>',
+	mac: '<svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="11" rx="2"/><path d="M2 20h20"/></svg>',
+	brain: '<svg viewBox="0 0 24 24"><path d="M12 5a3 3 0 0 0-6 .5A3 3 0 0 0 4 11a3 3 0 0 0 2 5.5A3 3 0 0 0 12 18Z"/><path d="M12 5a3 3 0 0 1 6 .5A3 3 0 0 1 20 11a3 3 0 0 1-2 5.5A3 3 0 0 1 12 18Z"/></svg>',
+	send: '<svg viewBox="0 0 24 24" width="18" height="18" style="stroke:currentColor;fill:none;stroke-width:2;stroke-linejoin:round"><path d="M4 20l17-8L4 4v6l11 2-11 2Z"/></svg>',
+};
+const SENDER = {
+	api: { name: 'Assistent · API', ic: ICON.cloud },
+	run: { name: 'Assistent · Runner', ic: ICON.mac },
+	brain: { name: 'Brain', ic: ICON.brain },
+	vaty: { name: 'Vaty', ic: 'V', cls: 'person' },
+};
+const ic = (k) => `<span class="ic ${SENDER[k]?.cls || k}">${(SENDER[k] || { ic: 'V' }).ic}</span>`;
+const me = (text, time) => `<div class="msg me"><div class="who">Du <span class="t">· ${time}</span></div><div class="bub">${text}</div></div>`;
+const msg = (k, text, time, name) => {
+	const s = SENDER[k];
+	return `<div class="msg ${s.cls || k}"><div class="who"><span class="ic">${s.ic}</span><b>${name || s.name}</b><span class="t">· ${time}</span></div><div class="bub">${text}</div></div>`;
+};
+const old = (who, text, soft) => `<div class="msg old ${soft ? 'soft' : ''}"><div class="who">${soft ? ICON.brain.replace('<svg', '<svg width="13" height="13" style="stroke:currentColor;fill:none;stroke-width:2"') : ''}<span>${who}</span></div><div class="bub">${text}</div></div>`;
+const fwd = (text) => `<div class="fwd"><span>↳ ${text}</span></div>`;
+const next = (k, label, extra = '') => `<div class="next">${extra || 'Es antwortet voraussichtlich'} ${ic(k)}<b class="${SENDER[k]?.cls || k}">${label || SENDER[k].name}</b></div>`;
+const field = (ph, k = '', pick = '', off = false) => `<div class="field ${k}">${pick}<span class="ph">${ph}</span><span class="send ${off ? 'off' : ''}">${ICON.send}</span></div>`;
+const pick = (k) => `<span class="pick ${k}">${ic(k)}${k === 'api' ? 'API' : 'Runner'} ▾</span>`;
+const opt = (k, o = {}) => `<div class="opt ${k} ${o.sel ? 'sel' : ''} ${o.no ? 'dis' : ''}"><span class="ic">${k === 'api' ? ICON.cloud : ICON.mac}</span><div><b>${k === 'api' ? 'API' : 'Runner'}</b><small>${k === 'api' ? 'Geht auch ohne Mac, kostet Guthaben.' : 'Über deinen Mac und dein Abo, ohne Zusatzkosten.'}</small>${o.info ? `<small>${o.info}</small>` : ''}${o.no ? `<small class="no">${o.no}</small>` : ''}</div>${o.sel ? '<span class="check">✓</span>' : ''}</div>`;
+const menu = (api, run, cls = '') => `<div class="menu ${cls}"><div class="h">Wer antwortet dir?</div>${opt('api', api)}${opt('run', run)}</div>`;
+
+const CARD = [
+	me('Wie ist der Stand beim Export?', '09:12'),
+	msg('api', 'Laut Karte ist der Export zur Hälfte fertig.', '09:12'),
+	msg('vaty', 'Ich brauche ihn bis Freitag.', '09:20'),
+	me('Was fehlt noch?', '09:21'),
+	fwd('Assistent · API gibt an den Runner weiter: Das steht nicht auf der Karte.'),
+	msg('run', 'Nur noch die PDF-Ansicht.', '09:22'),
+	me('Schaffen wir Freitag?', '09:23'),
+	fwd('Assistent · Runner gibt an das Brain weiter: Eine Zusage kann er nicht geben.'),
+	msg('brain', 'Ja. Die PDF-Ansicht ist heute dran, Freitag passt.', '09:34'),
+];
+const cardHead = '<div class="hd"><span class="btn">‹ Zurück</span><h2>Export als PDF</h2></div><div class="sub">Karten-Chat · Projekt Todolino</div>';
+const assistHead = (close = 'Fertig', project = 'Todolino') => `<div class="hd"><h2>Assistent</h2><div class="r"><span class="btn">Gespräche</span><span class="btn">+ Neu</span><span class="btn">${close}</span></div></div><div class="sub">Bezieht sich auf: <span class="chip">Projekt ${project} ✕</span><br>Nur du siehst dieses Gespräch.</div>`;
+const status = '<div class="status"><span>9:41</span><span>▮▮▮ ▰</span></div>';
+const phone = (theme, inner, cls = '') => `<div class="ui phone ${theme} ${cls}">${status}${inner}</div>`;
+const shot = (label, inner) => `<div class="shot"><div class="lbl">${label}</div>${inner}</div>`;
+const msgs = (list) => `<div class="msgs">${list.join('')}</div>`;
+const foot = (inner) => `<div class="foot">${inner}</div>`;
+
+const cardNew = (theme) => phone(theme, cardHead + msgs(CARD) + foot(next('api') + field('Nachricht schreiben …', 'api')));
+const cardOld = phone('hell', cardHead + msgs([
+	me('Wie ist der Stand beim Export?', '09:12'),
+	old('Todolino-Assistent', 'Laut Karte ist der Export zur Hälfte fertig.', true),
+	old('Vaty', 'Ich brauche ihn bis Freitag.'),
+	me('Was fehlt noch?', '09:21'),
+	old('Chat-Wächter', 'Nur noch die PDF-Ansicht.', true),
+	me('Schaffen wir Freitag?', '09:23'),
+	old('Claude Code', 'Ja. Die PDF-Ansicht ist heute dran, Freitag passt.', true),
+]) + foot(field('Nachricht schreiben …')));
+
+// Handy/PWA stehen auf „API“ (letzte Antwort: API), das Mac-Fenster auf „Runner“.
+const Q1 = me('Was braucht mich heute?', '09:40'), Q2 = me('Was ist mit dem Export?', '09:41');
+const ASSIST = [Q1, msg('run', 'Eine Rückfrage und ein Review warten auf dich.', '09:40'), Q2, msg('api', 'Die PDF-Ansicht fehlt noch, sonst ist alles fertig.', '09:42')];
+const ASSIST_MAC = [Q1, msg('api', 'Eine Rückfrage und ein Review warten auf dich.', '09:40'), fwd('Ab hier über den Runner, weil du umgeschaltet hast.'), Q2, msg('run', 'Die PDF-Ansicht fehlt noch, sonst ist alles fertig.', '09:42')];
+const assistPhone = (theme, open) => phone(theme, assistHead() + msgs(ASSIST) + foot((open ? menu({ sel: true, info: 'Diesen Monat 12 $ von 200 $.' }, {}) : '') + field('Frag etwas …', 'api', pick('api'))), 'ios-x');
+const assistDesk = (theme, open) => `<div class="ui desk ${theme}"><div class="nav"><b class="brand">Todolino</b><span class="on">✦ Assistent · geöffnet</span><span>Für dich</span><span>Aufgaben</span><span>Projekte</span><span>Suche</span></div><div class="main"><div class="pad"><h1>Todolino</h1><div class="item"><i></i>Export als PDF</div><div class="item"><i></i>Akzentfarbe je Nutzer</div></div></div><div class="side">${assistHead('Schließen')}${msgs(ASSIST)}${foot((open ? menu({ sel: true, info: 'Diesen Monat 12 $ von 200 $.' }, {}) : '') + field('Frag etwas …', 'api', pick('api')))}</div></div>`;
+
+const unavail = (theme, which) => {
+	const M = {
+		mac: { head: 'run', m: menu({ info: 'Diesen Monat 12 $ von 200 $.' }, { sel: true, no: 'Dein Mac ist gerade aus.' }), box: '<b>Dein Mac ist gerade aus.</b><span>Deine Frage ist gespeichert und wird beantwortet, sobald er wieder an ist. Von selbst wechselt nichts.</span><div class="row"><span class="btn">Jetzt über API fragen</span><span class="btn">Frage zurückziehen</span></div>' },
+		limit: { head: 'api', m: menu({ sel: true, no: 'Monatslimit erreicht (200 $ von 200 $).' }, {}), box: '<b>Monatslimit für die API erreicht.</b><span>Ab 1. Januar geht es wieder. Du kannst auf Runner wechseln oder das Limit ändern.</span><div class="row"><span class="btn">Auf Runner wechseln</span><span class="btn">Limit ändern</span></div>' },
+		key: { head: 'run', m: menu({ no: 'Kein API-Schlüssel hinterlegt.' }, { sel: true }), box: '' },
+		project: { head: 'api', m: menu({ sel: true, no: 'Projekt „Haushalt“ ist nicht für die API freigegeben.' }, {}), box: '<b>Dieses Projekt ist nicht für die API freigegeben.</b><span>Nichts davon geht an die API.</span><div class="row"><span class="btn">Auf Runner wechseln</span><span class="btn">Freigabe öffnen</span></div>' },
+	}[which];
+	return M;
+};
+const unavailPhone = (theme, which, showMenu) => {
+	const M = unavail(theme, which);
+	const k = M.head;
+	const list = showMenu ? [me('Was braucht mich heute?', '09:40')] : [me('Was braucht mich heute?', '09:40'), M.box ? `<div class="box">${M.box}</div>` : ''];
+	return phone(theme, assistHead('Fertig', which === 'project' ? 'Haushalt' : 'Todolino') + msgs(list) + foot((showMenu ? M.m : '') + field(showMenu && which !== 'limit' ? 'Frag etwas …' : (which === 'mac' ? 'Weitere Frage …' : 'API geht gerade nicht'), k, pick(k), which === 'limit' || which === 'project')), 'short');
+};
+
+const qaPhone = (theme, kind) => {
+	if (kind === 'q') return phone(theme, '<div class="hd"><span class="btn">‹ Zurück</span><h2>Rückfrage</h2></div><div class="sub">An der Karte „Export als PDF“</div>' + msgs([
+		msg('brain', '<b>Soll der Export A4 oder US-Letter sein?</b><br>Empfehlung: A4.', '08:50'),
+		me('Was spricht für Letter?', '08:55'),
+		msg('api', 'Nur nötig, wenn Empfänger in den USA drucken. Auf der Karte steht dazu nichts.', '08:55'),
+		msg('vaty', 'A4 reicht.', '09:01'),
+	]) + foot(next('api') + field('Zur Rückfrage schreiben …', 'api')), 'short');
+	return phone(theme, '<div class="hd"><span class="btn">‹ Zurück</span><h2>Review</h2></div><div class="sub">An der Karte „Export als PDF“</div>' + msgs([
+		msg('brain', 'Export ist fertig. Bitte die zwei Bilder ansehen.', '11:10'),
+		me('Die Fußzeile ist abgeschnitten.', '11:30'),
+		fwd('Assistent · API gibt an das Brain weiter: Hier muss jemand etwas ändern.'),
+		msg('brain', 'Angekommen, ich setze die Fußzeile höher.', '11:41'),
+	]) + foot(next('brain') + field('Zum Review schreiben …', 'brain')), 'short');
+};
+
+const ios = (theme, inner) => `<div class="ui phone ios ${theme}">${status}${inner}</div>`;
+const iosAssist = (theme) => ios(theme, '<div class="hd"><span class="btn">Gespräche</span><h2>Assistent</h2><span class="btn">Fertig</span></div><div class="sub">Bezieht sich auf: <span class="chip">Projekt Todolino ✕</span><br>Nur du siehst dieses Gespräch.</div>' + msgs(ASSIST) + foot(menu({ sel: true, info: 'Diesen Monat 12 $ von 200 $.' }, {}) + field('Frag etwas …', 'api', pick('api'))));
+const iosCard = (theme) => ios(theme, '<div class="hd"><span class="btn">‹ Karte</span><h2>Chat</h2><span class="btn">Fertig</span></div>' + msgs(CARD) + foot(next('api') + field('Nachricht …', 'api')));
+const macWin = (theme) => `<div class="ui mac ${theme}"><div class="lights"><i></i><i></i><i></i><b>Assistent</b></div><div class="sub">Bezieht sich auf: <span class="chip">Projekt Todolino ✕</span> · Nur du siehst dieses Gespräch.</div>${msgs(ASSIST_MAC)}${foot(menu({}, { sel: true }, 'r').replace('class="menu r"', 'class="menu r" style="right:auto;left:12px"') + field('Frag etwas …', 'run', pick('run')))}</div>`;
+
+const tile = (theme, label, inner) => shot(label, `<div class="ui tile ${theme}">${foot(inner)}</div>`);
+const assistField = (k) => field('Frag etwas …', k, pick(k));
+const tiles = (theme) => [
+	tile(theme, 'Karte: Projekt für die API freigegeben', next('api') + field('Nachricht schreiben …', 'api')),
+	tile(theme, 'Karte: nicht für die API freigegeben', next('run') + field('Nachricht schreiben …', 'run')),
+	tile(theme, 'Karte: kein Assistent (z. B. Team)', next('vaty', 'Vaty und 2 weitere', 'Es antworten nur Menschen:') + field('Nachricht schreiben …')),
+	tile(theme, 'Assistent: Antwort kommt gerade', `<div class="msg api"><div class="who">${ic('api')}<b>Assistent · API</b></div><div class="bub">schreibt …</div></div>` + assistField('api')),
+	tile(theme, 'Assistent: Fehler', '<div class="box"><b>Die API hat nicht geantwortet.</b><div class="row"><span class="btn">Nochmal versuchen</span><span class="btn">Auf Runner wechseln</span></div></div>' + assistField('api')),
+	tile(theme, 'Assistent: Frage über alle Projekte', '<div class="note">Die API sieht 3 von 8 Projekten: nur die freigegebenen.</div>' + assistField('api')),
+];
+const adminTable = (theme) => `<div class="ui desk ${theme}" style="height:auto;width:620px;flex-direction:column"><div class="pad"><h1 style="font-size:21px">Verwaltung › Claude-API</h1><div style="color:var(--mut)">Projekte für die API, Monatslimit (200 $) und Verbrauch stehen hier wie bisher. Neu:</div><b>Wer darf die API nutzen?</b><div class="tbl"><div class="tr h"><span>Konto</span><span>Diesen Monat</span><span>Runner</span><span>API</span></div><div class="tr"><span>Lino</span><span>11,40 $</span><span class="cb on">✓</span><span class="cb on">✓</span></div><div class="tr"><span>Vaty</span><span>0,60 $</span><span class="cb on">✓</span><span class="cb"></span></div></div><div style="color:var(--mut);font-size:13px">Das Monatslimit gilt gemeinsam für Assistent und Chat-Antworten. Ohne Haken zeigt der Umschalter bei API: „Für dein Konto nicht freigegeben.“</div></div></div>`;
+
+const legend = `<div class="legend"><span>Farben:</span><span class="hell" style="background:none"><span class="ic" style="background:#1d5fd1">Du</span>Du: deine Akzentfarbe</span>${[['person', 'V', 'Andere Person: Grau'], ['api', ICON.cloud, 'Assistent · API: Violett'], ['run', ICON.mac, 'Assistent · Runner: Türkis'], ['brain', ICON.brain, 'Brain: Orange']].map(([k, i, t]) => `<span class="hell" style="background:none"><span class="ic" style="background:var(--${k === 'person' ? 'p' : k}-ic)">${i}</span>${t}</span>`).join('')}</div>`;
+
+const BOARDS = {
+	'1-heute-neu': ['Karten-Chat am Handy: heute und neu', 'Hier prüfen: Sieht man auf einen Blick, wer geschrieben hat? Name, Symbol und Farbe gehören zusammen. Unten am Feld steht vorher, wer antwortet.', legend + `<div class="shots">${shot('Heute (hell)', cardOld)}${shot('Neu (hell)', cardNew('hell'))}${shot('Neu (dunkel)', cardNew('dunkel'))}</div>`],
+	'2-karte-rechner': ['Karten-Chat am Rechner (PWA)', 'Hier prüfen: Gleiche Farben wie am Handy, hell und dunkel. Die gestrichelte Zeile zeigt, wann und warum weitergegeben wurde.', `<div class="shots col">${['hell', 'dunkel'].map((t) => shot(t, `<div class="ui desk ${t}" style="height:700px"><div class="nav"><b class="brand">Todolino</b><span>Für dich</span><span>Aufgaben</span><span class="on">Projekte</span><span>Suche</span></div><div class="cardwin"><div class="hd"><h2>Export als PDF</h2><div class="r"><span class="btn">Schließen</span></div></div>${msgs(CARD)}${foot(next('api') + field('Nachricht schreiben …', 'api'))}</div></div>`)).join('')}</div>`],
+	'3-umschalter-handy': ['Umschalter API / Runner am Eingabefeld, Handy', 'Hier prüfen: Der Knopf links im Feld wählt, wer antwortet, wie die Modellwahl bei Claude. Die Wahl bleibt gespeichert. Jede Antwort zeigt ihren Weg.', `<div class="shots">${shot('Zu (hell)', assistPhone('hell', false))}${shot('Geöffnet (hell)', assistPhone('hell', true))}${shot('Geöffnet (dunkel)', assistPhone('dunkel', true))}</div>`],
+	'4-umschalter-rechner': ['Umschalter am Rechner (PWA)', 'Hier prüfen: Seitenleiste mit Umschalter, offen (hell) und geschlossen (dunkel).', `<div class="shots col">${shot('hell, geöffnet', assistDesk('hell', true))}${shot('dunkel, zu', assistDesk('dunkel', false))}</div>`],
+	'5-nicht-verfuegbar': ['Wenn ein Weg gerade nicht geht', 'Hier prüfen: Der Weg bleibt sichtbar und nennt den Grund. Es wird nie von selbst gewechselt, nur wenn du tippst.', `<div class="shots">${shot('Mac aus: im Umschalter', unavailPhone('hell', 'mac', true))}${shot('Mac aus: nach dem Senden', unavailPhone('hell', 'mac', false))}${shot('Monatslimit erreicht', unavailPhone('hell', 'limit', false))}</div><div class="shots" style="margin-top:18px">${shot('Kein Schlüssel', unavailPhone('dunkel', 'key', true))}${shot('Projekt nicht freigegeben', unavailPhone('dunkel', 'project', false))}${shot('Monatslimit: im Umschalter', unavailPhone('dunkel', 'limit', true))}</div>`],
+	'6-fragen-reviews': ['Rückfragen und Reviews', 'Hier prüfen: Auch hier dieselben Farben, Namen und Symbole. Das Brain steht nie unter deinem Namen.', `<div class="shots">${shot('Rückfrage (hell)', qaPhone('hell', 'q'))}${shot('Review (hell)', qaPhone('hell', 'r'))}${shot('Rückfrage (dunkel)', qaPhone('dunkel', 'q'))}${shot('Review (dunkel)', qaPhone('dunkel', 'r'))}</div>`],
+	'7-apple-iphone': ['iPhone-App', 'Hier prüfen: Absender mit gleichen Farben und Symbolen wie in der PWA („Du“ im Rot der App), Umschalter im Eingabefeld.', `<div class="shots">${shot('Karten-Chat (hell)', iosCard('hell'))}${shot('Assistent (hell)', iosAssist('hell'))}${shot('Karten-Chat (dunkel)', iosCard('dunkel'))}${shot('Assistent (dunkel)', iosAssist('dunkel'))}</div>`],
+	'8-apple-mac': ['Mac-App', 'Hier prüfen: Assistent-Fenster mit Umschalter. Nach dem Wechsel bleibt an jeder Antwort sichtbar, woher sie kam.', `<div class="shots">${shot('hell', macWin('hell'))}${shot('dunkel', macWin('dunkel'))}</div>`],
+	'9-zustaende-und-rechte': ['Vor und während der Antwort, und wer die API nutzen darf', 'Hier prüfen: Sagt die Stelle am Feld in jedem Fall klar, was passiert? Rechts mein Vorschlag, wo du festlegst, welche Konten die API nutzen dürfen.', `<div class="shots"><div class="shots col" style="gap:12px">${tiles('hell').join('')}</div><div class="shots col" style="gap:12px">${tiles('dunkel').join('')}</div><div class="shots col">${shot('Verwaltung (hell)', adminTable('hell'))}${shot('Verwaltung (dunkel)', adminTable('dunkel'))}</div></div>`],
+};
+const q = new URLSearchParams(location.search);
+const ids = q.get('board') ? [q.get('board')] : Object.keys(BOARDS);
+document.getElementById('app').innerHTML = ids.map((id) => { const [title, hint, body] = BOARDS[id]; return `<div class="board" data-board="${id}"><div class="cap"><b>${id[0]}. ${title}</b>${hint}</div>${body}</div>`; }).join('');
+window.BOARD_IDS = Object.keys(BOARDS);
+</script>
+</body>
+</html>
