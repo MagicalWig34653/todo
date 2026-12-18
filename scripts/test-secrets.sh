@@ -233,6 +233,7 @@ check "setup: half env file plus answers is completed, existing values are kept"
 
 # push key (.p8): pasted or given as text, never as a path question
 P8="$WORK/AuthKey.p8"; printf -- '-----BEGIN PRIVATE KEY-----\nMIGTAgEAMBMGByqGSM49\nAgEGCCqGSM49AwEHBHkw\n-----END PRIVATE KEY-----\n' > "$P8"
+check ".env.example: no file path is asked for (only the text of a key)" bash -c "! grep -qiE 'file path|Dateipfad|Pfad der' '$ROOT/.env.example'"
 check "setup: no question for a .p8 path and no APNS_KEY_SOURCE any more" bash -c "! grep -q -e 'Pfad der .p8' -e 'APNS_KEY_SOURCE' '$DIR/setup.sh'"
 fresh; rm -f "$ENVF"
 cat > "$ANS" <<EOF
