@@ -942,3 +942,8 @@ Schlägt die Buchung fehl, wird nur gewarnt (Betrag im Log), ohne Wiederholung; 
 
 - Entscheidung: Nie freigegebene, selbst registrierte OAuth-Clients werden nach 7 Tagen gelöscht (`ExpiredCleanup.unusedClientRetention`). `OAUTH_UNUSED_CLIENT_DAYS` gibt es nicht mehr; eine noch gesetzte Variable wird ignoriert (auch `0` = „nie löschen“).
 - Grund: Linos Server-Regel „interne Stellschrauben fest im Code“. Die Variable ließ sich im Swarm ohnehin nicht setzen. Ersetzt den früheren Plan, die Frist in die Verwaltung zu nehmen.
+
+## 18.12.2026: Text kürzen mit „…“ nur an einer Stelle (Karte 05A931DF)
+
+- Entscheidung: `String.shortened(_:singleLine:)` in `SharedHelpers.swift` ist die einzige Kürzung mit „…“. `limit` zählt das „…“ mit, Leerraum vor dem „…“ fällt weg, `singleLine` fasst jeden Leerraum samt Umbrüchen zu einem Leerzeichen zusammen. Ein Test (`ShortenedTextTests`) verbietet `prefix(…) + "…"` anderswo.
+- Grund: 15 Kopien (die Karte nannte 13) mit zufällig verschiedenen Längen. Sichtbar ändert sich nur: an vier Stellen ein Zeichen kürzer, und wo vorher nur `\n` ersetzt wurde (Push, Tagesbild), fallen nun auch doppelte Leerzeichen weg.

@@ -149,8 +149,7 @@ enum BrainResponder {
     private static func clip(_ text: String, _ limit: Int) -> String {
         let flat = text.split(whereSeparator: { $0.isNewline || $0 == "\t" }).joined(separator: " ")
             .trimmingCharacters(in: .whitespaces)
-        guard flat.count > limit else { return flat }
-        return String(flat.prefix(limit - 1)).trimmingCharacters(in: .whitespaces) + "…"
+        return flat.shortened(limit)
     }
 
     /// Plain text without Markdown (it is also spoken). Account scope, the rights of the person: the same services as

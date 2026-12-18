@@ -128,11 +128,6 @@ struct OverviewNowService: Sendable {
     /// Cards in progress read for `now` (the per-project `runningTasks` keep their limit of 300).
     static let nowCardLimit = 1000
 
-    /// One line of at most `max` characters; longer text ends with an ellipsis.
-    static func oneLine(_ text: String, max: Int) -> String {
-        let flat = text.split(whereSeparator: { $0.isWhitespace || $0.isNewline }).joined(separator: " ")
-        return flat.count > max ? String(flat.prefix(max - 1)) + "…" : flat
-    }
     /// Sentences such as "Beendet: fertig" mark a closed session; it is neither running nor silent.
     static func isEndedSentence(_ activity: String) -> Bool {
         activity.trimmingCharacters(in: .whitespacesAndNewlines).lowercased().hasPrefix("beendet")
@@ -209,7 +204,7 @@ struct OverviewNowService: Sendable {
             let sign = signOfLife[id], last = sign ?? since
             let row = OverviewNow.NowActive(
                 kind: "task", projectID: task.projectID, projectName: projectNames[task.projectID] ?? "", taskID: id, title: task.title,
-                text: Self.oneLine(lastNote[id]?.note ?? "", max: Self.nowTextLimit), worker: wf?.claimedLabel ?? wf?.claimedByType,
+                text: (lastNote[id]?.note ?? "").shortened(Self.nowTextLimit, singleLine: true), worker: wf?.claimedLabel ?? wf?.claimedByType,
                 since: iso(since), lastSignAt: iso(last), ageSeconds: max(0, Int(clock.timeIntervalSince(last))),
                 dueAt: planning[id]?.dueAt.map(iso), percent: lastPercent[id])
             if sign != nil, isRunning(last) {
@@ -233,7 +228,7 @@ struct OverviewNowService: Sendable {
             guard !Self.isEndedSentence(s.activity) else { continue }
             let row = OverviewNow.NowActive(
                 kind: "session", projectID: s.projectID, projectName: projectNames[s.projectID] ?? "", taskID: nil, title: s.sessionName,
-                text: Self.oneLine(s.activity, max: Self.nowTextLimit), worker: nil, since: nil, lastSignAt: iso(s.updatedAt), ageSeconds: age, dueAt: nil, percent: nil)
+                text: s.activity.shortened(Self.nowTextLimit, singleLine: true), worker: nil, since: nil, lastSignAt: iso(s.updatedAt), ageSeconds: age, dueAt: nil, percent: nil)
             if isRunning(s.updatedAt) { nowRunning.append((s.updatedAt, row)); runningAgents += 1 } else { nowSilent.append((s.updatedAt, row)) }
         }
 
@@ -255,7 +250,7 @@ struct OverviewNowService: Sendable {
                 id: try q.requireID(), taskID: q.taskID, taskTitle: task.title, text: String(q.prompt.prefix(200)), createdAt: iso(q.createdAt ?? clock)))
             waiting.append((q.createdAt ?? clock, OverviewNow.NowWaiting(
                 kind: "question", id: try q.requireID(), projectID: task.projectID, projectName: projectNames[task.projectID] ?? "", taskID: q.taskID,
-                taskTitle: task.title, text: Self.oneLine(q.prompt, max: Self.nowTextLimit), createdAt: iso(q.createdAt ?? clock))))
+                taskTitle: task.title, text: q.prompt.shortened(Self.nowTextLimit, singleLine: true), createdAt: iso(q.createdAt ?? clock))))
         }
         var reviewsByProject: [UUID: [OverviewNow.Open]] = [:]
         for r in try await TaskReview.query(on: db).join(TodoTask.self, on: \TaskReview.$taskID == \TodoTask.$id)
@@ -266,7 +261,7 @@ struct OverviewNowService: Sendable {
                 id: try r.requireID(), taskID: r.taskID, taskTitle: task.title, text: String(r.summary.prefix(200)), createdAt: iso(r.createdAt ?? clock)))
             waiting.append((r.createdAt ?? clock, OverviewNow.NowWaiting(
                 kind: "review", id: try r.requireID(), projectID: task.projectID, projectName: projectNames[task.projectID] ?? "", taskID: r.taskID,
-                taskTitle: task.title, text: Self.oneLine(r.summary, max: Self.nowTextLimit), createdAt: iso(r.createdAt ?? clock))))
+                taskTitle: task.title, text: r.summary.shortened(Self.nowTextLimit, singleLine: true), createdAt: iso(r.createdAt ?? clock))))
         }
         // The lists above stop at 200 each; the totals for `counts` come from their own queries.
         let questionTotal = try await TaskQuestion.query(on: db).join(TodoTask.self, on: \TaskQuestion.$taskID == \TodoTask.$id)
@@ -283,7 +278,7 @@ struct OverviewNowService: Sendable {
         let doneTotal = try await doneQuery().count()
         let doneRows = try await doneQuery().sort(\.$updatedAt, .descending).sort(\.$id).limit(cap).all()
 
-        let clip: (String) -> String = { compact ? Self.oneLine($0, max: Self.compactTextLimit) : $0 }
+        let clip: (String) -> String = { compact ? $0.shortened(Self.compactTextLimit, singleLine: true) : $0 }
         func ordered(_ rows: [(Date, OverviewNow.NowActive)]) -> [OverviewNow.NowActive] {
             rows.sorted { ($0.0, $0.1.title) > ($1.0, $1.1.title) }.prefix(cap).map { _, a in
                 OverviewNow.NowActive(kind: a.kind, projectID: a.projectID, projectName: clip(a.projectName), taskID: a.taskID, title: clip(a.title), text: clip(a.text),

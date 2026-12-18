@@ -13,14 +13,14 @@ enum CardLookup {
         let id = try task.requireID()
         let questions = try await TaskQuestion.query(on: db).filter(\.$taskID == id).filter(\.$state == "open").limit(3).all()
         var out: [String: JSONValue] = [
-            "id": .string(id.uuidString), "titel": .string(MCPController.short(task.title, 80)),
-            "projekt": .string(MCPController.short(project, 60)), "status": .string(status[task.status] ?? task.status),
-            "offeneFragen": .strings(questions.map { MCPController.short($0.prompt, 200) })]
+            "id": .string(id.uuidString), "titel": .string(task.title.shortened(80)),
+            "projekt": .string(project.shortened(60)), "status": .string(status[task.status] ?? task.status),
+            "offeneFragen": .strings(questions.map { $0.prompt.shortened(200) })]
         if let review = try await TaskReview.query(on: db).filter(\.$taskID == id).filter(\.$state == "pending").first() {
-            out["review"] = .string(MCPController.short(review.summary, 200))
+            out["review"] = .string(review.summary.shortened(200))
         }
         if let note = try await TaskProgressNote.query(on: db).filter(\.$taskID == id).sort(\.$createdAt, .descending).first() {
-            out["zuletzt"] = .string(MCPController.short(note.note, 300))
+            out["zuletzt"] = .string(note.note.shortened(300))
         }
         return out
     }
@@ -58,10 +58,10 @@ enum FreeQuestions {
             .first(where: { entry in wanted.allSatisfy { found($0, in: BrainResponder.words(entry.value)) } }) {
             let own = tasks.filter { $0.projectID == id }
             func titles(_ state: String) -> JSONValue {
-                .strings(own.filter { $0.status == state }.prefix(5).map { MCPController.short($0.title, 80) })
+                .strings(own.filter { $0.status == state }.prefix(5).map { $0.title.shortened(80) })
             }
             return ["project": .object([
-                "name": .string(MCPController.short(name, 60)),
+                "name": .string(name.shortened(60)),
                 "offen": .number(Double(own.filter { $0.status == "open" }.count)),
                 "inArbeit": titles("in_progress"), "wartetAufReview": titles("in_review"),
                 "erledigt": .number(Double(own.filter { $0.status == "done" }.count))])]
@@ -74,7 +74,7 @@ enum FreeQuestions {
         guard let first = hits.first else { return ["error": .string("not_found")] }
         if hits.count == 1 { return try await card(first) }
         return ["matches": .array(hits.prefix(5).map {
-            .object(["titel": .string(MCPController.short($0.title, 80)), "projekt": .string(MCPController.short(names[$0.projectID] ?? "", 60)),
+            .object(["titel": .string($0.title.shortened(80)), "projekt": .string(names[$0.projectID] ?? "".shortened(60)),
                      "status": .string(CardLookup.status[$0.status] ?? $0.status)])
         })]
     }
