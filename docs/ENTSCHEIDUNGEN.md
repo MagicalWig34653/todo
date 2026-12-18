@@ -930,3 +930,10 @@ Schlägt die Buchung fehl, wird nur gewarnt (Betrag im Log), ohne Wiederholung; 
 - Entscheidung: Jede E2E-Datei nimmt `test`/`expect` aus `web/e2e/support/systemprotokolle.ts` (Vorlage des Orchestrators); Wächter `web/tests/e2eSystemProtocols.test.ts`, Probe `web/e2e/system-protocols.spec.ts`. Eine erzeugte Adresse prüft ein Test über die Liste `systemprotokolle` und nimmt sie heraus.
 - Abweichung zur Vorlage: Die Fixture hängt an `browser.newContext` statt nur am Standard-Kontext, weil die meisten Specs ihre Seite selbst öffnen; sie reicht Playwright durch (`export *`), damit Specs nur den Importpfad ändern.
 - Grenze: `location`-Wechsel fängt nur Chromium (Navigation API). Die datierten Aufnahme-Specs unter `design/` laufen in keiner CI und sind nicht umgestellt.
+
+## 18.12.2026: Nachbesserung zu 2759A4CB / 0C5168EA nach der Abnahme (f-125e322f)
+
+- Entscheidung: „Geteilt“ (fremdes Projekt) hat keine eigene Lösung nötig, die Beschriftung „Mit mir geteilt“ ist unter 640 px wie „Meine Projekte“ ausgeblendet. Neu ist nur der Beleg: E2E „a shared project shows no label cut off either“ (Gastkonto, 320–1280 px) und Bilder `docs/screenshots/2759a4cb-nachbesserung/`.
+- Die 78 Belegbilder unter `docs/screenshots/1e22d7e9-nachbesserung/`, die 0874dc6d versehentlich neu geschrieben hatte (Aufnahme-Lauf des E2E), sind auf den Stand vor 0874dc6d zurückgesetzt.
+- Grund: Keine zweite Lösung für ein gelöstes Problem; Belege anderer Karten bleiben unverändert.
+
