@@ -57,28 +57,6 @@ test('notifications card: push status, test button and result per device', async
 	await expect(page.getByTestId('pref-reminders')).not.toBeChecked();
 	await page.getByTestId('pref-reminders').check();
 
-	// Card 44C2DC50: the reminder for a waiting deploy is on by default and can be switched off.
-	const late = page.getByTestId('pref-deploy_reminder');
-	await expect(late).toBeChecked();
-	await expect(page.getByTestId('notify-settings')).toContainText('Erinnerung, wenn ein Deploy nach 4 Stunden noch wartet');
-	await late.uncheck();
-	await page.reload();
-	await expect(page.getByTestId('pref-deploy_reminder')).not.toBeChecked();
-	await page.getByTestId('pref-deploy_reminder').check();
-	const shots = process.env.E2E_SHOTS;
-	if (shots) {
-		for (const [width, height] of [[1280, 900], [390, 844]] as const) {
-			await page.setViewportSize({ width, height });
-			for (const mode of ['light', 'dark'] as const) {
-				await page.emulateMedia({ colorScheme: mode });
-				const group = page.locator('fieldset', { has: page.getByTestId('pref-deploy_reminder') });
-				await group.screenshot({ path: `${shots}/einstellung-${width}-${mode === 'light' ? 'hell' : 'dunkel'}.png` });
-			}
-		}
-		await page.emulateMedia({ colorScheme: null });
-		await page.setViewportSize({ width: 1280, height: 900 });
-	}
-
 	// No device yet: nothing is sent and the card says so.
 	await page.getByTestId('push-test').click();
 	await expect(page.getByTestId('push-test-result')).toContainText('Kein Gerät registriert');

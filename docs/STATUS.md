@@ -2,6 +2,7 @@
 
 ## 18.12.2026: Push für wartende Deploys (Karte `44C2DC50`, f-f5df1704; Server und PWA, kein Deploy, keine Apple-App)
 
+- Nachforderung Abnahme: Der Erinnerungs-Schalter steht eingerückt unter „Zur Prüfung und Freigabe“ und sagt, dass er davon abhängt; Schaltertest jetzt in `web/e2e/deploy-reminder.spec.ts` (läuft im E2E auf main, vorher nur `mail.spec.ts` von Hand). Offen bleibt Tipp → Plan (Frage 2285A601).
 - Nachtrag (Antwort Brain, Frage 2285A601 an Lino offen): die Push-Nutzlast trägt `url` = `/project/<id>/deploy?target=<Ziel>&plan=<Plan>`; Tipp → Plan in der Apple-App ist eine Folgekarte.
 - Ein angefragter Deploy geht per APNs an alle mit Projektrecht `edit` (nicht an die Person, die selbst angefragt hat); nach 4 Stunden höchstens eine Erinnerung (`deploy_reminder`, in der PWA abschaltbar). `contracts/push.yaml` 1.7.0, keine Migration.
 - Tipp: Die Apple-App öffnet das Projekt (`kind: comment` ohne Karte). Den Plan selbst öffnet sie erst mit einem eigenen App-Schritt; in der PWA führt „Für dich“ → „Zum Plan“ dorthin. Web-Push gibt es nicht (ADR 0021).
