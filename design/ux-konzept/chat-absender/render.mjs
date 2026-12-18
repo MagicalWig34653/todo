@@ -1,4 +1,4 @@
-// Renders png/<board>.png and wer-antwortet-r1.pdf from mockups.html and reports contrast and clipping problems.
+// Renders png/<board>.png and wer-antwortet-r2.pdf from mockups.html and reports contrast and clipping problems.
 // Run from a web/ folder with installed dependencies (uses its Playwright): node ../design/ux-konzept/chat-absender/render.mjs
 import { createRequire } from 'node:module';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -48,7 +48,7 @@ const tmp = join(dir, 'png', '_pdf.html');
 writeFileSync(tmp, front.replace('<!--boards-->', imgs));
 const doc = await browser.newPage();
 await doc.goto(String(pathToFileURL(tmp)));
-await doc.pdf({ path: join(dir, 'wer-antwortet-r1.pdf'), format: 'A4', landscape: true, printBackground: true, preferCSSPageSize: true });
+await doc.pdf({ path: join(dir, 'wer-antwortet-r2.pdf'), format: 'A4', landscape: true, printBackground: true, preferCSSPageSize: true });
 const { rmSync } = await import('node:fs');
 rmSync(tmp);
 await browser.close();
