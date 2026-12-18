@@ -947,3 +947,12 @@ Schlägt die Buchung fehl, wird nur gewarnt (Betrag im Log), ohne Wiederholung; 
 
 - Entscheidung: `String.shortened(_:singleLine:)` in `SharedHelpers.swift` ist die einzige Kürzung mit „…“. `limit` zählt das „…“ mit, Leerraum vor dem „…“ fällt weg, `singleLine` fasst jeden Leerraum samt Umbrüchen zu einem Leerzeichen zusammen. Ein Test (`ShortenedTextTests`) verbietet `prefix(…) + "…"` anderswo.
 - Grund: 15 Kopien (die Karte nannte 13) mit zufällig verschiedenen Längen. Sichtbar ändert sich nur: an vier Stellen ein Zeichen kürzer, und wo vorher nur `\n` ersetzt wurde (Push, Tagesbild), fallen nun auch doppelte Leerzeichen weg.
+
+## 18.12.2026: Push für wartende Deploys (Karte 44C2DC50)
+
+- Entscheidung:
+  - Die erste Mitteilung läuft unter `agent_reviews` wie die Plan-Freigabe (kein neuer Schalter je Projekt); nur die Erinnerung hat einen eigenen Kontoschalter `deploy_reminder` (Standard an).
+  - Die Erinnerungsfrist ist fest 4 Stunden (`PushTriggers.deployReminderDelay`), einstellbar erst, wenn jemand eine andere braucht. Ein Plan verfällt nach 24 Stunden.
+  - Empfänger: alle mit Projektrecht `edit` außer der Person, die selbst angefragt hat; Anfragen eines Agenten erreichen auch den Inhaber der Verbindung.
+  - Nur APNs (ADR 0021), kein Web-Push. Die Nachricht trägt `kind: comment` ohne Karte, die Apple-App öffnet also das Projekt. Der Direktlink zum Plan in der PWA bleibt `/project/<id>/deploy?target=…&plan=…` („Für dich“, Karte 6F74579B).
+- Grund: Es gibt genau einen Mitteilungsweg und keine zweite Freigabe-Einstellung; die Apple-App ist nicht Teil der Karte.

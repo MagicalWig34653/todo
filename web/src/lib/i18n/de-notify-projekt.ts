@@ -11,7 +11,7 @@ export const deNotifyProject = {
 	'pnotify.mode.custom.help': 'Du wählst selbst, worüber du Bescheid bekommst.',
 	'pnotify.custom.group': 'Worüber du Bescheid bekommst',
 	'pnotify.switch.agent_questions': 'Fragen von Agenten',
-	'pnotify.switch.agent_reviews': 'Reviews',
+	'pnotify.switch.agent_reviews': 'Reviews und Freigaben',
 	'pnotify.switch.reminders': 'Erinnerungen',
 	'pnotify.switch.assignments': 'Zuweisungen an mich',
 	'pnotify.switch.comments': 'Kommentare von Personen',

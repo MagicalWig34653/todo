@@ -200,6 +200,7 @@ test('a waiting deploy shows up in Für dich, Überblick and Jetzt and in the co
 	await page.goto('/for-you');
 	await entry(ids.prod).getByTestId('waiting-plan-link').click();
 	await expect(page.locator(`[data-testid="deploy-plan"][data-plan-id="${ids.prod}"]`)).toHaveAttribute('aria-current', 'true', { timeout: 30_000 });
+	await shots('plan-aus-link', () => page.locator(`[data-testid="deploy-plan"][data-plan-id="${ids.prod}"]`));
 });
 
 test('approving a test deploy asks once and writes the files onto the server', async () => {
