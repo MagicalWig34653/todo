@@ -1,5 +1,10 @@
 # Status
 
+## 18.12.2026: `GET /v1/me/role-requests` nennt die ID der Anfrage (Karte `7BB1167B`, Branch `k1/rollen-anfrage-id`; kein Deploy)
+
+- **Stand:** `RoleAsk.id` (additiv, `chat.yaml` 1.4.0) = `subjectID` der Mitteilung `TODO_ROLE_REQUEST`; die Apple-App springt damit genau zu dieser Anfrage. PWA unverändert.
+- **Tests:** `RoleRequestPushTests.testOpenListCarriesTheSubjectOfTheNotification` zuerst rot (`[]`), dann grün; `RoleRequestPushTests|ChatTests|Contract` 67 Tests grün.
+
 ## 17.12.2026: Wacklige E2E `overview-filter` und `answer-no-jump` (Karten `C611B0B3`, `7C6E41EA`, f-8ac176f2; nur Doku, kein Deploy)
 
 - `overview-filter` („Filtern lädt nichts nach“): Ursache war die Zähler-Abfrage der Seitenleiste (`scope=account…limit=1`), die ein Live-Hinweis jederzeit auslöst (CI-Lauf `49729714353`, erster Versuch). Behoben seit `5e4b58b8` (#215).

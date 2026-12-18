@@ -43,6 +43,8 @@ struct RoleRequestDTO: Content { var role: String? }
 struct RoleRequestBody: Content { var role: String }
 
 struct RoleAskDTO: Content {
+    /// The request itself: `subjectID` of its push notification.
+    var id: UUID
     var projectID: UUID
     var projectName: String
     var userID: UUID
@@ -265,7 +267,7 @@ struct ChatService: Sendable {
             if manages[row.projectID] == nil { manages[row.projectID] = try await Self.manages(user, project, on: db) }
             guard manages[row.projectID] == true, try await Self.isUnanswered(userID: row.userID, asked: asked, project, on: db) else { continue }
             let name = try await displayNames([row.userID], on: db)[row.userID] ?? "?"
-            result.append(RoleAskDTO(projectID: row.projectID, projectName: project.name, userID: row.userID, userName: name,
+            result.append(RoleAskDTO(id: try row.requireID(), projectID: row.projectID, projectName: project.name, userID: row.userID, userName: name,
                                      role: row.role, createdAt: row.createdAt))
         }
         return result
