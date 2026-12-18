@@ -17,7 +17,7 @@ extension MCPController {
                           "glow": Schema.string("off, subtle, medium or strong.", values: ["off", "subtle", "medium", "strong"])],
              required: ["revision"]),
         Tool(name: "get_notification_prefs", scope: "account:read",
-             description: "Read your push notification preferences: {categories:{reminders, agent_questions, agent_reviews, assignments, comments, confirmations, daily_brief}, showContent, badge, dailyBriefHour}. daily_brief (default off) pushes the one-line daily brief once a day from dailyBriefHour (UTC, default 8)."),
+             description: "Read your push notification preferences: {categories:{reminders, agent_questions, agent_reviews, assignments, comments, confirmations, mentions, assistant, deploy_reminder, daily_brief}, showContent, badge, dailyBriefHour}. agent_reviews also covers plans and deploys waiting for approval; deploy_reminder announces a deploy once more after 4 hours. daily_brief (default off) pushes the one-line daily brief once a day from dailyBriefHour (UTC, default 8)."),
         Tool(name: "update_notification_prefs", scope: "account:write",
              description: "Change your push notification preferences (partial). Unknown categories fail with invalid_category. Returns the new preferences.",
              properties: ["categories": .object(["type": .string("object"), "description": .string("Category name to boolean, for example {\"comments\": true}."),

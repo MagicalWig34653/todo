@@ -937,3 +937,12 @@ Schlägt die Buchung fehl, wird nur gewarnt (Betrag im Log), ohne Wiederholung; 
 - Die 78 Belegbilder unter `docs/screenshots/1e22d7e9-nachbesserung/`, die 0874dc6d versehentlich neu geschrieben hatte (Aufnahme-Lauf des E2E), sind auf den Stand vor 0874dc6d zurückgesetzt.
 - Grund: Keine zweite Lösung für ein gelöstes Problem; Belege anderer Karten bleiben unverändert.
 
+
+## 18.12.2026: Push für wartende Deploys (Karte 44C2DC50)
+
+- Entscheidung:
+  - Die erste Mitteilung läuft unter `agent_reviews` wie die Plan-Freigabe (kein neuer Schalter je Projekt); nur die Erinnerung hat einen eigenen Kontoschalter `deploy_reminder` (Standard an).
+  - Die Erinnerungsfrist ist fest 4 Stunden (`PushTriggers.deployReminderDelay`), einstellbar erst, wenn jemand eine andere braucht. Ein Plan verfällt nach 24 Stunden.
+  - Empfänger: alle mit Projektrecht `edit` außer der Person, die selbst angefragt hat; Anfragen eines Agenten erreichen auch den Inhaber der Verbindung.
+  - Nur APNs (ADR 0021), kein Web-Push. Die Nachricht trägt `kind: comment` ohne Karte, die Apple-App öffnet also das Projekt. Der Direktlink zum Plan in der PWA bleibt `/project/<id>/deploy?target=…&plan=…` („Für dich“, Karte 6F74579B).
+- Grund: Es gibt genau einen Mitteilungsweg und keine zweite Freigabe-Einstellung; die Apple-App ist nicht Teil der Karte.

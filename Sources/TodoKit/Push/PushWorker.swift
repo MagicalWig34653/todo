@@ -226,7 +226,7 @@ struct PushTriggers: Sendable {
     }
 
     func run() async throws -> Int {
-        try await reminders() + assignments() + questions() + reviews() + plans() + comments() + projectChat() + roleRequests() + confirmations() + assistant() + dailyBriefs()
+        try await reminders() + assignments() + questions() + reviews() + plans() + comments() + projectChat() + roleRequests() + deploys() + confirmations() + assistant() + dailyBriefs()
     }
 
     /// Assistant (§10.7, §10.10): an open access request reaches the administrators, its result the person, and an answer
@@ -478,6 +478,32 @@ struct PushTriggers: Sendable {
                 guard await mayRead(c) else { continue }
                 let payload = String(decoding: try JSONEncoder().encode(PushChatEvent(projectID: projectID, subjectID: commentID, mention: false)), as: UTF8.self)
                 if try await enqueueRaw(c.id, .comments, payload, key: "chat:\(commentID)") { count += 1 }
+            }
+        }
+        return count
+    }
+
+    /// How long a requested deploy waits before everybody who may approve it hears about it once more.
+    static let deployReminderDelay: TimeInterval = 4 * 3600
+
+    /// A requested deploy (card 44C2DC50) reaches everybody with the deploy right (project role `edit`), except the person
+    /// who requested it themselves; an agent asking through somebody's connection is not that person. One row for the
+    /// request and at most one reminder per plan, only while it is still requested.
+    private func deploys() async throws -> Int {
+        guard !candidates.isEmpty else { return 0 }
+        var count = 0
+        let waiting = try await DeployPlan.query(on: db).filter(\.$state == "requested").filter(\.$expiresAt > now).limit(200).all()
+        for plan in waiting {
+            guard let planID = plan.id, let asked = plan.requestedAt, let target = try await DeployTarget.find(plan.targetID, on: db) else { continue }
+            let late = now.timeIntervalSince(asked) >= Self.deployReminderDelay
+            guard late || asked >= since else { continue }
+            let kind = late ? "deploy_reminder" : "deploy"
+            let payload = String(decoding: try JSONEncoder().encode(PushDeployEvent(kind: kind, projectID: target.projectID, subjectID: planID)), as: UTF8.self)
+            for c in candidates where !(plan.requestedLabel == nil && plan.requestedBy == c.id) {
+                if late, c.prefs.categories[PushCategory.deployReminder.rawValue] != true { continue }
+                guard try await allowed(c, .agentReviews, project: target.projectID, direct: false),
+                      (try? await ProjectAccess(user: c.user, db: db).project(target.projectID, role: .edit)) != nil else { continue }
+                if try await enqueueRaw(c.id, late ? .deployReminder : .agentReviews, payload, key: "\(kind):\(planID)") { count += 1 }
             }
         }
         return count
