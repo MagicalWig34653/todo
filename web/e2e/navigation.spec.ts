@@ -240,6 +240,52 @@ test('phone: the project header shows no label cut off (card 2759A4CB)', async (
 	await expect(page).toHaveURL(new RegExp(`/project/${projectID}`));
 });
 
+// Card 2759A4CB, finding B1: a project owned by someone else ("Geteilt") has its own label in the header. Needs a second
+// account that is only a guest; SHOTS_DIR (optional) receives the pictures for the card.
+test('phone: a shared project shows no label cut off either (card 2759A4CB, "Geteilt")', async ({ browser }) => {
+	const token = ((await (await page.request.post('/v1/invitations', json)).json()) as { token: string }).token;
+	const guest = await signedInPage(browser, 'Gast Geteilt', token);
+	try {
+		const guestID = ((await (await guest.request.get('/v1/me')).json()) as { id: string }).id;
+		const shared = (await (await page.request.post('/v1/projects', { ...json, data: { name: 'Dachausbau' } })).json()).id;
+		const sharedSub = (await (await page.request.post('/v1/projects', { ...json, data: { name: 'Gauben', parentID: shared } })).json()).id;
+		for (const id of [shared, sharedSub]) expect((await page.request.put(`/v1/projects/${id}/grants`, { ...json, data: { principalType: 'person', principalID: guestID, role: 'edit' } })).ok()).toBe(true);
+		const nav = guest.getByTestId('breadcrumb');
+		const cut = () =>
+			nav.evaluate((el) => {
+				const right = el.getBoundingClientRect().right;
+				return [...el.querySelectorAll<HTMLElement>('span, button')]
+					.filter((c) => c.offsetParent && (c.getBoundingClientRect().right > right + 0.5 || (c.tagName === 'BUTTON' && c.scrollWidth > c.clientWidth)))
+					.map((c) => c.textContent?.trim());
+			});
+		for (const width of [320, 360, 390, 430, 640, 1280]) {
+			await guest.setViewportSize({ width, height: 844 });
+			for (const id of [shared, sharedSub]) {
+				await guest.goto(`/project/${id}`);
+				await expect(guest.getByRole('button', { name: id === sharedSub ? 'Gauben' : 'Dachausbau' }).first()).toBeVisible();
+				expect(await cut(), `${width} px, ${id === sharedSub ? 'subproject' : 'project'}`).toEqual([]);
+				// Phone: no "Geteilt" label (it would be cut mid-word), from 640 px on "Mit mir geteilt" is there.
+				if (width < 640) expect((await nav.innerText()).trim(), `${width} px`).toBe('');
+				else await expect(nav.getByText('Mit mir geteilt', { exact: true })).toBeVisible();
+			}
+		}
+		const dir = process.env.SHOTS_DIR;
+		if (dir) {
+			await guest.setViewportSize(PHONE);
+			for (const scheme of ['light', 'dark'] as const) {
+				await guest.emulateMedia({ colorScheme: scheme });
+				for (const [name, id] of [['projekt', shared], ['unterprojekt', sharedSub]] as const) {
+					await guest.goto(`/project/${id}`);
+					await expect(guest.getByRole('button', { name: id === sharedSub ? 'Gauben' : 'Dachausbau' }).first()).toBeVisible();
+					await guest.screenshot({ path: `${dir}/geteilt-${name}-390-${scheme === 'light' ? 'hell' : 'dunkel'}.png` });
+				}
+			}
+		}
+	} finally {
+		await guest.context().close();
+	}
+});
+
 test('"Braucht dich" and "Weitere Ansichten" start at the same left edge (card 0C5168EA)', async () => {
 	const task = await (await page.request.post('/v1/tasks', { ...json, data: { projectID, title: 'Zaun streichen' } })).json();
 	expect((await page.request.post(`/v1/tasks/${task.id}/questions`, { ...json, data: { prompt: 'Welche Farbe für den Zaun?', options: ['Grün', 'Braun'] } })).status()).toBe(201);

@@ -11,6 +11,7 @@
 - Unter 640 px zeigt die Projekt-Kopfzeile nur einen Pfeil zum übergeordneten Projekt (sobald 32 px frei sind; Nachbesserung nach rotem E2E auf main bei 360 px unter Linux), keine abgeschnittenen Namen mehr (ENTSCHEIDUNGEN.md).
 - „Weitere Ansichten“ beginnt an derselben linken Kante wie „Braucht dich“.
 - Tests: zwei neue Fälle in `web/e2e/navigation.spec.ts`, zuerst rot (390 px: „Meine Projekte“ abgeschnitten; Kante 26 statt 16), dann `scripts/web-check.sh navigation for-you` grün, Vitest 1487/1487.
+- Nachbesserung nach Abnahme f-125e322f (18.12.): B1 „Geteilt“ per E2E (Gastkonto, 320–1280 px; mit sichtbarem Label gegengeprobt rot) und Bildern 390 px hell/dunkel; B2/B3 markierte Vorher/Nachher-Bilder „Weitere Ansichten“; B4 die 78 Bilder unter `1e22d7e9-nachbesserung` zurückgesetzt. Bilder: `docs/screenshots/2759a4cb-nachbesserung/`.
 
 ## 17.12.2026: E2E lösen nie mailto:/tel:/sms: aus (Karte `999CD341`, f-7e3cf45f; nur Testcode, kein Deploy)
 
