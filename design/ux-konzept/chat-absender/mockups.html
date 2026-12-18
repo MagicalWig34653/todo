@@ -95,6 +95,9 @@ body{font:14px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;backgr
 .item{border:1px solid var(--line);border-radius:12px;padding:12px 14px;font-weight:600;display:flex;gap:10px;align-items:center}
 .item i{width:18px;height:18px;border:2px solid var(--mut);border-radius:50%;flex:none}
 .cardwin{flex:1;display:flex;flex-direction:column;min-height:0;width:680px;margin:0 auto;border-left:1px solid var(--line);border-right:1px solid var(--line)}
+/* variant B: quiet bubbles, colour only on the rim, name and symbol */
+.calm .msg:not(.me) .bub{background:var(--p);border-left:4px solid var(--p-ic)}
+.calm .msg.api .bub{border-left-color:var(--api-ic)} .calm .msg.run .bub{border-left-color:var(--run-ic)} .calm .msg.brain .bub{border-left-color:var(--brain-ic)}
 /* apple */
 .ios .hd{justify-content:space-between;border:0;padding-top:4px}
 .ios .hd .btn{border-radius:20px;min-height:38px;padding:4px 16px;background:var(--side)}
@@ -230,6 +233,8 @@ const tiles = (theme) => [
 	tile(theme, 'Assistent: Antwort kommt gerade', `<div class="msg api"><div class="who">${ic('api')}<b>Assistent · API</b></div><div class="bub">schreibt …</div></div>` + assistField('api')),
 	tile(theme, 'Assistent: Fehler', '<div class="box"><b>Die API hat nicht geantwortet.</b><div class="row"><span class="btn">Nochmal versuchen</span><span class="btn">Auf Runner wechseln</span></div></div>' + assistField('api')),
 	tile(theme, 'Assistent: Frage über alle Projekte', '<div class="note">Die API sieht 3 von 8 Projekten: nur die freigegebenen.</div>' + assistField('api')),
+	tile(theme, 'Assistent: neues Gespräch (noch leer)', '<div class="note">Noch nichts gefragt. Frag etwas zu deinen Aufgaben, es antwortet der Runner.</div>' + assistField('run')),
+	tile(theme, 'Assistent: beide Wege gehen nicht', '<div class="box"><b>Gerade kann niemand sofort antworten.</b><span>API: Monatslimit erreicht. Runner: dein Mac ist aus.</span><span>Schick die Frage trotzdem, der Runner beantwortet sie, sobald der Mac an ist.</span></div>' + field('Frage für später …', 'run', pick('run'))),
 ];
 const adminTable = (theme) => `<div class="ui desk ${theme}" style="height:auto;width:620px;flex-direction:column"><div class="pad"><h1 style="font-size:21px">Verwaltung › Claude-API</h1><div style="color:var(--mut)">Projekte für die API, Monatslimit (200 $) und Verbrauch stehen hier wie bisher. Neu:</div><b>Wer darf die API nutzen?</b><div class="tbl"><div class="tr h"><span>Konto</span><span>Diesen Monat</span><span>Runner</span><span>API</span></div><div class="tr"><span>Lino</span><span>11,40 $</span><span class="cb on">✓</span><span class="cb on">✓</span></div><div class="tr"><span>Vaty</span><span>0,60 $</span><span class="cb on">✓</span><span class="cb"></span></div></div><div style="color:var(--mut);font-size:13px">Das Monatslimit gilt gemeinsam für Assistent und Chat-Antworten. Ohne Haken zeigt der Umschalter bei API: „Für dein Konto nicht freigegeben.“</div></div></div>`;
 
@@ -245,10 +250,11 @@ const BOARDS = {
 	'7-apple-iphone': ['iPhone-App', 'Hier prüfen: Absender mit gleichen Farben und Symbolen wie in der PWA („Du“ im Rot der App), Umschalter im Eingabefeld.', `<div class="shots">${shot('Karten-Chat (hell)', iosCard('hell'))}${shot('Assistent (hell)', iosAssist('hell'))}${shot('Karten-Chat (dunkel)', iosCard('dunkel'))}${shot('Assistent (dunkel)', iosAssist('dunkel'))}</div>`],
 	'8-apple-mac': ['Mac-App', 'Hier prüfen: Assistent-Fenster mit Umschalter. Nach dem Wechsel bleibt an jeder Antwort sichtbar, woher sie kam.', `<div class="shots">${shot('hell', macWin('hell'))}${shot('dunkel', macWin('dunkel'))}</div>`],
 	'9-zustaende-und-rechte': ['Vor und während der Antwort, und wer die API nutzen darf', 'Hier prüfen: Sagt die Stelle am Feld in jedem Fall klar, was passiert? Rechts mein Vorschlag, wo du festlegst, welche Konten die API nutzen dürfen.', `<div class="shots"><div class="shots col" style="gap:12px">${tiles('hell').join('')}</div><div class="shots col" style="gap:12px">${tiles('dunkel').join('')}</div><div class="shots col">${shot('Verwaltung (hell)', adminTable('hell'))}${shot('Verwaltung (dunkel)', adminTable('dunkel'))}</div></div>`],
+	'10-farben-zwei-moeglichkeiten': ['Farben: zwei Möglichkeiten', 'Hier prüfen: Was gefällt dir besser? A = gefärbte Blasen (meine Empfehlung), B = ruhige graue Blasen mit farbigem Rand. Name und Symbol sind bei beiden gleich.', `<div class="shots">${shot('A: gefärbt (hell)', cardNew('hell'))}${shot('B: ruhig (hell)', cardNew('hell calm'))}${shot('A: gefärbt (dunkel)', cardNew('dunkel'))}${shot('B: ruhig (dunkel)', cardNew('dunkel calm'))}</div>`],
 };
 const q = new URLSearchParams(location.search);
 const ids = q.get('board') ? [q.get('board')] : Object.keys(BOARDS);
-document.getElementById('app').innerHTML = ids.map((id) => { const [title, hint, body] = BOARDS[id]; return `<div class="board" data-board="${id}"><div class="cap"><b>${id[0]}. ${title}</b>${hint}</div>${body}</div>`; }).join('');
+document.getElementById('app').innerHTML = ids.map((id) => { const [title, hint, body] = BOARDS[id]; return `<div class="board" data-board="${id}"><div class="cap"><b>${id.split('-')[0]}. ${title}</b>${hint}</div>${body}</div>`; }).join('');
 window.BOARD_IDS = Object.keys(BOARDS);
 </script>
 </body>
