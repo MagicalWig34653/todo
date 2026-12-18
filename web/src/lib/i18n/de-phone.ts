@@ -8,8 +8,8 @@ export const dePhone = {
 	'phone.button.question.a11y': 'Mit dem Brain über diese Frage sprechen',
 	// Entry "Mit dem Brain sprechen" (card 18ADA170): always visible; what is missing is said, never hidden.
 	'phone.entry.note.macOffline': 'Mac offline: Das Brain liest deine Antworten, sobald der Mac wieder online ist.',
-	'phone.entry.note.notAllowed': 'Nicht freigeschaltet. Der Knopf erklärt, warum.',
-	'phone.entry.note.noRoute': 'Noch nicht eingerichtet. Der Knopf erklärt, warum.',
+	'phone.entry.note.notAllowed': 'Dir fehlt die Freigabe für Gespräche.',
+	'phone.entry.note.noRoute': 'Der Server hat keinen Zugang zu OpenAI.',
 	'phone.entry.note.limitReached': 'Monatslimit erreicht. Weiter mit Text.',
 	'phone.entry.write': 'Nachricht schreiben',
 	'phone.entry.close': 'Schließen',

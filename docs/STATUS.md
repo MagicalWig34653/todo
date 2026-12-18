@@ -1,5 +1,11 @@
 # Status
 
+## 18.12.2026: Pflege-Karten 3CBBE25C, 05A931DF, 5D150E0E (f-b4f4e99a)
+
+- OAuth-Aufräumfrist fest 7 Tage (`OAUTH_UNUSED_CLIENT_DAYS` entfällt); `.env.example` verlangt keinen Dateipfad mehr.
+- Text kürzen mit „…“ nur noch in `String.shortened(_:singleLine:)`.
+- Keine Repo-Pfade in PWA-Texten; Telefon-Warnzeile nur in der Seitenleiste, Rückfragen zeigen den Knopf nur, wenn ein Gespräch möglich ist (Bilder `docs/screenshots/5d150e0e/`). Apple-App nutzt noch die alten Wortlaute.
+
 ## 18.12.2026: Push für wartende Deploys (Karte `44C2DC50`, f-f5df1704; Server und PWA, kein Deploy, keine Apple-App)
 
 - Nachtrag (Antwort Brain, Frage 2285A601 an Lino offen): die Push-Nutzlast trägt `url` = `/project/<id>/deploy?target=<Ziel>&plan=<Plan>`; Tipp → Plan in der Apple-App ist eine Folgekarte.

@@ -956,3 +956,10 @@ Schlägt die Buchung fehl, wird nur gewarnt (Betrag im Log), ohne Wiederholung; 
   - Empfänger: alle mit Projektrecht `edit` außer der Person, die selbst angefragt hat; Anfragen eines Agenten erreichen auch den Inhaber der Verbindung.
   - Nur APNs (ADR 0021), kein Web-Push. Die Nachricht trägt `kind: comment` ohne Karte, die Apple-App öffnet also das Projekt. Der Direktlink zum Plan in der PWA bleibt `/project/<id>/deploy?target=…&plan=…` („Für dich“, Karte 6F74579B).
 - Grund: Es gibt genau einen Mitteilungsweg und keine zweite Freigabe-Einstellung; die Apple-App ist nicht Teil der Karte.
+
+## 18.12.2026: Telefon-Warnzeile nur einmal, keine Pfade in Oberflächentexten (Karte 5D150E0E)
+
+- Entscheidung:
+  - Warum ein Gespräch nicht geht, steht nur unter dem Knopf in der Seitenleiste („Dir fehlt die Freigabe für Gespräche.“, „Der Server hat keinen Zugang zu OpenAI.“, Monatslimit). An einer Rückfrage erscheint der Knopf nur, wenn ein Gespräch möglich ist, ohne eigene Zeile. **Ersetzt insoweit** „Sichtbare Zustände statt Verstecken … an jeder offenen Rückfrage“ (06.12., Karte 18ADA170); Seitenleiste und Handy-Kopfzeile bleiben immer sichtbar und erklären beim Antippen.
+  - Kein Text der PWA nennt einen Pfad im Repository (`docs/…`); Wächter `web/tests/i18nNoRepoPaths.test.ts`.
+- Grund: Auf „Für dich“ stand derselbe Knopf mit derselben Warnzeile zweimal; wer nur die App benutzt, hat keine Repository-Dateien.

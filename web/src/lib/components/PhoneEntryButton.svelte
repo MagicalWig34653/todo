@@ -9,8 +9,9 @@
 	/**
 	 * "Mit dem Brain sprechen" (card 18ADA170). `sidebar`: row above the areas with the state line below; `header`: phone head,
 	 * a pill with the words (`compact`: icon only when a project toolbar needs the room); `card`: on an open question, talks
-	 * about exactly that one (`focus`); `head`: head of #brain. Never hidden: what is missing stands in the line or in the
-	 * explanation behind the tap.
+	 * about exactly that one (`focus`); `head`: head of #brain. Only the sidebar says in a line what is missing. The entries of
+	 * sidebar, header and #brain are never hidden (the tap explains); a question offers the button only when a conversation
+	 * can start (card 5D150E0E).
 	 */
 	interface Props {
 		variant: 'sidebar' | 'header' | 'card' | 'head';
@@ -22,8 +23,9 @@
 	onMount(() => void phoneEntry.load());
 
 	const blocked = $derived(phoneEntry.state !== 'ready');
-	// Cards repeat in lists: they only say what blocks; the Mac line stays with the sidebar and the consent.
-	const showNote = $derived(variant === 'sidebar' ? phoneEntry.note !== null : variant === 'card' && blocked);
+	const showNote = $derived(variant === 'sidebar' && phoneEntry.note !== null);
+	// Unknown (still loading) is not "possible" here: the button must not appear and then vanish.
+	const hidden = $derived(variant === 'card' && (phoneEntry.settings === null || blocked));
 	const noteID = $derived(`phone-entry-note-${variant}-${focus?.id ?? 'x'}`);
 	const label = $derived(variant === 'card' ? t('phone.button.question.a11y') : t('phone.button.a11y'));
 	const classes = $derived(
@@ -62,7 +64,9 @@
 	</button>
 {/snippet}
 
-{#if variant === 'sidebar' || variant === 'card'}
+{#if hidden}
+	<!-- no second button that cannot start a conversation -->
+{:else if variant === 'sidebar' || variant === 'card'}
 	<div class={['flex min-w-0 flex-col gap-1', variant === 'sidebar' && 'w-full']}>
 		{@render button()}
 		{#if showNote}
