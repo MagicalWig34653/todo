@@ -105,6 +105,14 @@ struct PushChatEvent: Codable, Equatable, Sendable {
     var mention: Bool
 }
 
+/// Outbox payload for a requested deploy (`deploy`, category `agent_reviews`) and its reminder (`deploy_reminder`):
+/// `subjectID` is the deploy plan.
+struct PushDeployEvent: Codable, Equatable, Sendable {
+    var kind: String
+    var projectID: UUID
+    var subjectID: UUID
+}
+
 /// Outbox payload for a role request from the project chat (category `confirmations`). `subjectID` is the request row;
 /// `role` is the role asked for, so a request that changed in between is not announced with the old one.
 struct PushRoleEvent: Codable, Equatable, Sendable {
@@ -117,9 +125,11 @@ struct PushRoleEvent: Codable, Equatable, Sendable {
 enum PushCategory: String, CaseIterable, Sendable {
     case reminders, agentQuestions = "agent_questions", agentReviews = "agent_reviews", assignments, comments, confirmations, mentions, assistant
     case dailyBrief = "daily_brief"
+    /// The second notice about a deploy that still waits (card 44C2DC50); the first one counts as `agent_reviews`.
+    case deployReminder = "deploy_reminder"
     static let defaults: [String: Bool] = [
         "reminders": true, "agent_questions": true, "agent_reviews": true, "assignments": false, "comments": true, "confirmations": true,
-        "daily_brief": false, "mentions": true, "assistant": true,
+        "daily_brief": false, "mentions": true, "assistant": true, "deploy_reminder": true,
     ]
     static let defaultDailyBriefHour = 8
 }

@@ -14,6 +14,8 @@ struct PushMessage: Equatable, Sendable {
     var category: String
     var priority: Int
     var ttl: TimeInterval
+    /// Path in the PWA for exactly this entry (no host); only deploys have one so far.
+    var url: String? = nil
 
     func payload() throws -> Data {
         var aps: [String: Any] = ["alert": ["title": title, "body": body], "sound": "default", "mutable-content": 1, "category": category]
@@ -24,6 +26,7 @@ struct PushMessage: Equatable, Sendable {
         if let taskID { root["taskID"] = taskID.uuidString }
         if let projectID { root["projectID"] = projectID.uuidString }
         if let subjectID { root["subjectID"] = subjectID.uuidString }
+        if let url { root["url"] = url }
         return try JSONSerialization.data(withJSONObject: root, options: [.sortedKeys])
     }
 }
@@ -367,6 +370,31 @@ struct PushDelivery: Sendable {
         }
     }
 
+    /// A requested deploy (`PushDeployEvent`): still waiting, and the recipient may still approve it. Without the content
+    /// opt-in no project or target is named. The tap uses `kind: comment` without a task, which the app opens as the project.
+    private func deliverDeploy(_ row: PushOutbox, event: PushDeployEvent, user: User, prefs: PushPrefsDTO, policy: NotifyPolicy?) async throws -> Result {
+        guard let plan = try await DeployPlan.find(event.subjectID, on: db), plan.state == "requested", plan.expiresAt > clock(),
+              let target = try await DeployTarget.find(plan.targetID, on: db), target.projectID == event.projectID,
+              let project = try? await ProjectAccess(user: user, db: db).project(event.projectID, role: .edit),
+              policy?.allows(.agentReviews, direct: false) ?? true else { return Result(state: "skipped", error: "no_longer_relevant") }
+        let devices = try await PushDevice.query(on: db).filter(\.$userID == row.userID).filter(\.$revokedAt == nil).sort(\.$id).all()
+        guard !devices.isEmpty else { return Result(state: "skipped", error: "no_device") }
+        let badge = prefs.badge ? await badge(for: user) : nil
+        let late = event.kind == "deploy_reminder"
+        return try await fanOut(row, to: devices) { device in
+            let de = PushContent.isGerman(device.locale)
+            var title = late ? (de ? "Deploy wartet noch" : "Deploy still waiting") : (de ? "Deploy wartet auf Freigabe" : "Deploy waiting for approval")
+            var body = de ? "Ein Deploy wartet auf deine Freigabe." : "A deploy is waiting for your approval."
+            if prefs.showContent {
+                title += ": " + PushContent.clip(project.name, 60)
+                body = "\(PushContent.clip(target.name, 80)) (\(target.stage == "prod" ? (de ? "Produktion" : "production") : "Test"))"
+            }
+            return PushMessage(title: title, body: body, kind: "comment", taskID: nil, projectID: event.projectID, subjectID: event.subjectID,
+                badge: badge, threadID: event.projectID.uuidString, category: "TODO_DEPLOY", priority: 10, ttl: 12 * 3600,
+                url: "/project/\(event.projectID.uuidString)/deploy?target=\(plan.targetID.uuidString)&plan=\(event.subjectID.uuidString)")
+        }
+    }
+
     /// The project of a project-bound row (all payloads that name one) and the choice that applies in it.
     static func projectPolicy(_ row: PushOutbox, user: UUID, on db: any Database) async throws -> NotifyPolicy? {
         struct Ref: Decodable { var projectID: UUID? }
@@ -381,7 +409,8 @@ struct PushDelivery: Sendable {
         // switch of the kinds a project can set; the other kinds (brief, confirmations, assistant) stay with the account.
         let policy = try await Self.projectPolicy(row, user: row.userID, on: db)
         if policy?.mode == .muted { return Result(state: "skipped", error: "muted") }
-        let ownKinds: Set<String> = [PushCategory.confirmations.rawValue, PushCategory.dailyBrief.rawValue, PushCategory.assistant.rawValue]
+        let ownKinds: Set<String> = [PushCategory.confirmations.rawValue, PushCategory.dailyBrief.rawValue, PushCategory.assistant.rawValue,
+                                     PushCategory.deployReminder.rawValue]
         guard (policy != nil && !ownKinds.contains(row.category)) || prefs.categories[row.category] == true else {
             return Result(state: "skipped", error: "category_disabled")
         }
@@ -394,6 +423,10 @@ struct PushDelivery: Sendable {
             guard let data = row.payload.data(using: .utf8), let event = try? JSONDecoder().decode(PushAssistantEvent.self, from: data)
             else { return Result(state: "failed", error: "invalid_payload") }
             return try await deliverAssistant(row, event: event, user: user, prefs: prefs)
+        }
+        if let data = row.payload.data(using: .utf8), let deploy = try? JSONDecoder().decode(PushDeployEvent.self, from: data),
+           ["deploy", "deploy_reminder"].contains(deploy.kind) {
+            return try await deliverDeploy(row, event: deploy, user: user, prefs: prefs, policy: policy)
         }
         if let data = row.payload.data(using: .utf8), let chat = try? JSONDecoder().decode(PushChatEvent.self, from: data), chat.kind == "chat" {
             return try await deliverChat(row, event: chat, user: user, prefs: prefs, policy: policy)
