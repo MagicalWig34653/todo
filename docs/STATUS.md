@@ -2,10 +2,11 @@
 
 ## 18.12.2026: Mockup „Wer antwortet?“ und Umschalter API / Runner (Karten `C7042994`, `152C59C9`, f-6d969fbc; nur Entwurf, kein Produktcode)
 
-- `design/ux-konzept/chat-absender/`: zehn Tafeln (PNG, mit zweiter Farbvariante) und `wer-antwortet-r2.pdf`; PWA und Apple, hell und dunkel, Handy und Rechner. Bilder und Review mit sechs Fragen an Karte `C7042994`.
+- `design/ux-konzept/chat-absender/`: zwölf Tafeln (PNG) und `wer-antwortet-r3.pdf`; PWA und Apple, hell und dunkel, Handy und Rechner. Bilder und Review mit sieben Fragen an Karte `C7042994`.
+- Nachbesserung nach Abnahme (18.12.): Vorhersage im Review wie im Karten-Chat (jede neue Nachricht geht wieder zuerst an die API), „Projekt-Agent“ als Absender (Frage 7), Sicht eines Kontos ohne API-Recht, Karten-Chat mit nicht erreichbarem Runner.
 - Geprüft: `render.mjs` ohne Befund (Kontrast ≥ 4,5:1, nichts abgeschnitten); Tafeln und PDF angesehen. Keine Produkttests nötig.
 - Offen: Linos Antworten; danach Bau in PWA und Apple-Apps.
-- Für den Bau: Der Server muss je Nachricht den Absenderweg (API, Runner, Brain) und vorab den voraussichtlichen Antwortenden liefern; heute nennt `list_comments` bei Agenten `authorName` „Lino“.
+- Für den Bau: Der Server muss je Nachricht den Absenderweg (API, Runner, Brain) und vorab den voraussichtlichen Antwortenden liefern; heute nennt `list_comments` bei Agenten `authorName` „Lino“. Dazu nötig: Agenten melden ihre Art (Brain oder Projekt-Agent), und der Karten-Chat braucht die Meldung, ob der Runner erreichbar ist.
 
 ## 18.12.2026: Push für wartende Deploys (Karte `44C2DC50`, f-f5df1704; Server und PWA, kein Deploy, keine Apple-App)
 

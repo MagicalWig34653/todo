@@ -3,7 +3,8 @@
 ## Checkpoint 18.12.2026: Mockup Absender und Umschalter (`C7042994`, `152C59C9`, f-6d969fbc)
 
 - Stand: Mockup in `design/ux-konzept/chat-absender/`, Review an `C7042994`. Kein Produktcode, kein Deploy.
-- Nächstes: Linos Antworten zu den sechs Fragen; dann Vertrag (Absenderweg je Nachricht, voraussichtlicher Antwortender, API-Recht je Konto) und Bau in PWA und Apple-Apps.
+- Nachforderung der Abnahme (B1–B5) eingearbeitet, PDF r3, Tafeln 11 und 12 neu.
+- Nächstes: Linos Antworten zu den sieben Fragen; dann Vertrag (Absenderweg je Nachricht, voraussichtlicher Antwortender, API-Recht je Konto) und Bau in PWA und Apple-Apps.
 
 ## Checkpoint 17.12.2026: E2E-Systemprotokolle (`999CD341`, f-7e3cf45f)
 

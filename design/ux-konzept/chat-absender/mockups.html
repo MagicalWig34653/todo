@@ -129,12 +129,14 @@ const ICON = {
 	cloud: '<svg viewBox="0 0 24 24"><path d="M17.5 19H9a7 7 0 1 1 6.7-9h1.8a4.5 4.5 0 1 1 0 9Z"/></svg>',
 	mac: '<svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="11" rx="2"/><path d="M2 20h20"/></svg>',
 	brain: '<svg viewBox="0 0 24 24"><path d="M12 5a3 3 0 0 0-6 .5A3 3 0 0 0 4 11a3 3 0 0 0 2 5.5A3 3 0 0 0 12 18Z"/><path d="M12 5a3 3 0 0 1 6 .5A3 3 0 0 1 20 11a3 3 0 0 1-2 5.5A3 3 0 0 1 12 18Z"/></svg>',
+	code: '<svg viewBox="0 0 24 24"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5"/></svg>',
 	send: '<svg viewBox="0 0 24 24" width="18" height="18" style="stroke:currentColor;fill:none;stroke-width:2;stroke-linejoin:round"><path d="M4 20l17-8L4 4v6l11 2-11 2Z"/></svg>',
 };
 const SENDER = {
 	api: { name: 'Assistent · API', ic: ICON.cloud },
 	run: { name: 'Assistent · Runner', ic: ICON.mac },
 	brain: { name: 'Brain', ic: ICON.brain },
+	agent: { name: 'Projekt-Agent', ic: ICON.code, cls: 'brain' },
 	vaty: { name: 'Vaty', ic: 'V', cls: 'person' },
 };
 const ic = (k) => `<span class="ic ${SENDER[k]?.cls || k}">${(SENDER[k] || { ic: 'V' }).ic}</span>`;
@@ -148,7 +150,7 @@ const fwd = (text) => `<div class="fwd"><span>↳ ${text}</span></div>`;
 const next = (k, label, extra = '') => `<div class="next">${extra || 'Es antwortet voraussichtlich'} ${ic(k)}<b class="${SENDER[k]?.cls || k}">${label || SENDER[k].name}</b></div>`;
 const field = (ph, k = '', pick = '', off = false) => `<div class="field ${k}">${pick}<span class="ph">${ph}</span><span class="send ${off ? 'off' : ''}">${ICON.send}</span></div>`;
 const pick = (k) => `<span class="pick ${k}">${ic(k)}${k === 'api' ? 'API' : 'Runner'} ▾</span>`;
-const opt = (k, o = {}) => `<div class="opt ${k} ${o.sel ? 'sel' : ''} ${o.no ? 'dis' : ''}"><span class="ic">${k === 'api' ? ICON.cloud : ICON.mac}</span><div><b>${k === 'api' ? 'API' : 'Runner'}</b><small>${k === 'api' ? 'Geht auch ohne Mac, kostet Guthaben.' : 'Über deinen Mac und dein Abo, ohne Zusatzkosten.'}</small>${o.info ? `<small>${o.info}</small>` : ''}${o.no ? `<small class="no">${o.no}</small>` : ''}</div>${o.sel ? '<span class="check">✓</span>' : ''}</div>`;
+const opt = (k, o = {}) => `<div class="opt ${k} ${o.sel ? 'sel' : ''} ${o.no ? 'dis' : ''}"><span class="ic">${k === 'api' ? ICON.cloud : ICON.mac}</span><div><b>${k === 'api' ? 'API' : 'Runner'}</b><small>${o.text || (k === 'api' ? 'Geht auch ohne Mac, kostet Guthaben.' : 'Über deinen Mac und dein Abo, ohne Zusatzkosten.')}</small>${o.info ? `<small>${o.info}</small>` : ''}${o.no ? `<small class="no">${o.no}</small>` : ''}</div>${o.sel ? '<span class="check">✓</span>' : ''}</div>`;
 const menu = (api, run, cls = '') => `<div class="menu ${cls}"><div class="h">Wer antwortet dir?</div>${opt('api', api)}${opt('run', run)}</div>`;
 
 const CARD = [
@@ -206,23 +208,38 @@ const unavailPhone = (theme, which, showMenu) => {
 
 const qaPhone = (theme, kind) => {
 	if (kind === 'q') return phone(theme, '<div class="hd"><span class="btn">‹ Zurück</span><h2>Rückfrage</h2></div><div class="sub">An der Karte „Export als PDF“</div>' + msgs([
-		msg('brain', '<b>Soll der Export A4 oder US-Letter sein?</b><br>Empfehlung: A4.', '08:50'),
+		msg('agent', '<b>Soll der Export A4 oder US-Letter sein?</b><br>Empfehlung: A4.', '08:50'),
 		me('Was spricht für Letter?', '08:55'),
 		msg('api', 'Nur nötig, wenn Empfänger in den USA drucken. Auf der Karte steht dazu nichts.', '08:55'),
 		msg('vaty', 'A4 reicht.', '09:01'),
 	]) + foot(next('api') + field('Zur Rückfrage schreiben …', 'api')), 'short');
 	return phone(theme, '<div class="hd"><span class="btn">‹ Zurück</span><h2>Review</h2></div><div class="sub">An der Karte „Export als PDF“</div>' + msgs([
-		msg('brain', 'Export ist fertig. Bitte die zwei Bilder ansehen.', '11:10'),
+		msg('agent', 'Export ist fertig. Bitte die zwei Bilder ansehen.', '11:10'),
 		me('Die Fußzeile ist abgeschnitten.', '11:30'),
 		fwd('Assistent · API gibt an das Brain weiter: Hier muss jemand etwas ändern.'),
-		msg('brain', 'Angekommen, ich setze die Fußzeile höher.', '11:41'),
-	]) + foot(next('brain') + field('Zum Review schreiben …', 'brain')), 'short');
+		msg('brain', 'Angekommen. Der Projekt-Agent setzt die Fußzeile höher.', '11:41'),
+	]) + foot(next('api') + field('Zum Review schreiben …', 'api')), 'short');
 };
 
 const ios = (theme, inner) => `<div class="ui phone ios ${theme}">${status}${inner}</div>`;
 const iosAssist = (theme) => ios(theme, '<div class="hd"><span class="btn">Gespräche</span><h2>Assistent</h2><span class="btn">Fertig</span></div><div class="sub">Bezieht sich auf: <span class="chip">Projekt Todolino ✕</span><br>Nur du siehst dieses Gespräch.</div>' + msgs(ASSIST) + foot(menu({ sel: true, info: 'Diesen Monat 12 $ von 200 $.' }, {}) + field('Frag etwas …', 'api', pick('api'))));
 const iosCard = (theme) => ios(theme, '<div class="hd"><span class="btn">‹ Karte</span><h2>Chat</h2><span class="btn">Fertig</span></div>' + msgs(CARD) + foot(next('api') + field('Nachricht …', 'api')));
 const macWin = (theme) => `<div class="ui mac ${theme}"><div class="lights"><i></i><i></i><i></i><b>Assistent</b></div><div class="sub">Bezieht sich auf: <span class="chip">Projekt Todolino ✕</span> · Nur du siehst dieses Gespräch.</div>${msgs(ASSIST_MAC)}${foot(menu({}, { sel: true }, 'r').replace('class="menu r"', 'class="menu r" style="right:auto;left:12px"') + field('Frag etwas …', 'run', pick('run')))}</div>`;
+
+// Vaty: may use the assistant over Lino's shared runner, not over the API.
+const VATY_MENU = () => menu({ no: 'Für dein Konto nicht freigegeben. Frag Lino.' }, { sel: true, text: 'Über Linos Mac und Linos Abo, für dich ohne Kosten.' });
+const vatyHead = '<div class="hd"><h2>Assistent</h2><div class="r"><span class="btn">Gespräche</span><span class="btn">+ Neu</span><span class="btn">Fertig</span></div></div><div class="sub">Angemeldet als Vaty · Projekt Haushalt<br>Nur du siehst dieses Gespräch.</div>';
+const vatyChat = [me('Was steht diese Woche an?', '10:05'), msg('run', 'Zwei Aufgaben: Heizung ablesen und Termin beim Schornsteinfeger.', '10:06')];
+const vatyPhone = (theme) => phone(theme, vatyHead + msgs(vatyChat) + foot(VATY_MENU() + field('Frag etwas …', 'run', pick('run'))), 'short');
+const vatyOff = (theme) => phone(theme, vatyHead + msgs([me('Was steht diese Woche an?', '10:05'), '<div class="box"><b>Runner nicht erreichbar.</b><span>Deine Frage ist gespeichert. Sie wird beantwortet, sobald Linos Mac wieder an ist. Du musst nichts tun.</span><div class="row"><span class="btn">Frage zurückziehen</span></div></div>']) + foot(field('Weitere Frage …', 'run', pick('run'))), 'short');
+const vatyDesk = (theme) => `<div class="ui desk ${theme}" style="height:560px"><div class="nav"><b class="brand">Todolino</b><span class="on">✦ Assistent · geöffnet</span><span>Für dich</span><span>Aufgaben</span><span>Projekte</span></div><div class="main"><div class="pad"><h1>Haushalt</h1><div class="item"><i></i>Heizung ablesen</div><div class="item"><i></i>Schornsteinfeger anrufen</div></div></div><div class="side">${vatyHead}${msgs(vatyChat)}${foot(VATY_MENU() + field('Frag etwas …', 'run', pick('run')))}</div></div>`;
+
+// B5: card chat, the hand-over target is not reachable right now.
+const waitBox = '<div class="box"><b>Runner nicht erreichbar.</b><span>Deine Nachricht ist gespeichert. Sie wird beantwortet, sobald dein Mac wieder an ist. Du musst nichts tun.</span></div>';
+const WAIT = [me('Was fehlt noch?', '09:21'), fwd('Assistent · API gibt an den Runner weiter: Das steht nicht auf der Karte.'), waitBox];
+const waitPhone = (theme) => phone(theme, cardHead + msgs(WAIT) + foot(next('api') + field('Nachricht schreiben …', 'api')), 'short');
+const waitBefore = (theme) => phone(theme, '<div class="hd"><span class="btn">‹ Zurück</span><h2>Heizung ablesen</h2></div><div class="sub">Karten-Chat · Projekt Haushalt (nicht für die API freigegeben)</div>' + msgs([]) + foot(next('run') + '<div class="next">Er ist gerade nicht erreichbar, die Antwort kommt später.</div>' + field('Nachricht schreiben …', 'run')), 'short');
+const waitDesk = (theme) => `<div class="ui desk ${theme}" style="height:520px"><div class="nav"><b class="brand">Todolino</b><span>Für dich</span><span>Aufgaben</span><span class="on">Projekte</span><span>Suche</span></div><div class="cardwin"><div class="hd"><h2>Export als PDF</h2><div class="r"><span class="btn">Schließen</span></div></div>${msgs(WAIT)}${foot(next('api') + field('Nachricht schreiben …', 'api'))}</div></div>`;
 
 const tile = (theme, label, inner) => shot(label, `<div class="ui tile ${theme}">${foot(inner)}</div>`);
 const assistField = (k) => field('Frag etwas …', k, pick(k));
@@ -238,19 +255,21 @@ const tiles = (theme) => [
 ];
 const adminTable = (theme) => `<div class="ui desk ${theme}" style="height:auto;width:620px;flex-direction:column"><div class="pad"><h1 style="font-size:21px">Verwaltung › Claude-API</h1><div style="color:var(--mut)">Projekte für die API, Monatslimit (200 $) und Verbrauch stehen hier wie bisher. Neu:</div><b>Wer darf die API nutzen?</b><div class="tbl"><div class="tr h"><span>Konto</span><span>Diesen Monat</span><span>Runner</span><span>API</span></div><div class="tr"><span>Lino</span><span>11,40 $</span><span class="cb on">✓</span><span class="cb on">✓</span></div><div class="tr"><span>Vaty</span><span>0,60 $</span><span class="cb on">✓</span><span class="cb"></span></div></div><div style="color:var(--mut);font-size:13px">Das Monatslimit gilt gemeinsam für Assistent und Chat-Antworten. Ohne Haken zeigt der Umschalter bei API: „Für dein Konto nicht freigegeben.“</div></div></div>`;
 
-const legend = `<div class="legend"><span>Farben:</span><span class="hell" style="background:none"><span class="ic" style="background:#1d5fd1">Du</span>Du: deine Akzentfarbe</span>${[['person', 'V', 'Andere Person: Grau'], ['api', ICON.cloud, 'Assistent · API: Violett'], ['run', ICON.mac, 'Assistent · Runner: Türkis'], ['brain', ICON.brain, 'Brain: Orange']].map(([k, i, t]) => `<span class="hell" style="background:none"><span class="ic" style="background:var(--${k === 'person' ? 'p' : k}-ic)">${i}</span>${t}</span>`).join('')}</div>`;
+const legend = `<div class="legend"><span>Farben:</span><span class="hell" style="background:none"><span class="ic" style="background:#1d5fd1">Du</span>Du: deine Akzentfarbe</span>${[['person', 'V', 'Andere Person: Grau'], ['api', ICON.cloud, 'Assistent · API: Violett'], ['run', ICON.mac, 'Assistent · Runner: Türkis'], ['brain', ICON.brain, 'Brain: Orange'], ['brain', ICON.code, 'Projekt-Agent: Orange, eigenes Zeichen']].map(([k, i, t]) => `<span class="hell" style="background:none"><span class="ic" style="background:var(--${k === 'person' ? 'p' : k}-ic)">${i}</span>${t}</span>`).join('')}</div>`;
 
 const BOARDS = {
-	'1-heute-neu': ['Karten-Chat am Handy: heute und neu', 'Hier prüfen: Sieht man auf einen Blick, wer geschrieben hat? Name, Symbol und Farbe gehören zusammen. Unten am Feld steht vorher, wer antwortet.', legend + `<div class="shots">${shot('Heute (hell)', cardOld)}${shot('Neu (hell)', cardNew('hell'))}${shot('Neu (dunkel)', cardNew('dunkel'))}</div>`],
-	'2-karte-rechner': ['Karten-Chat am Rechner (PWA)', 'Hier prüfen: Gleiche Farben wie am Handy, hell und dunkel. Die gestrichelte Zeile zeigt, wann und warum weitergegeben wurde.', `<div class="shots col">${['hell', 'dunkel'].map((t) => shot(t, `<div class="ui desk ${t}" style="height:700px"><div class="nav"><b class="brand">Todolino</b><span>Für dich</span><span>Aufgaben</span><span class="on">Projekte</span><span>Suche</span></div><div class="cardwin"><div class="hd"><h2>Export als PDF</h2><div class="r"><span class="btn">Schließen</span></div></div>${msgs(CARD)}${foot(next('api') + field('Nachricht schreiben …', 'api'))}</div></div>`)).join('')}</div>`],
+	'1-heute-neu': ['Karten-Chat am Handy: heute und neu', 'Hier prüfen: Sieht man auf einen Blick, wer geschrieben hat? Name, Symbol und Farbe gehören zusammen. Unten am Feld steht vorher, wer antwortet. „Claude Code“ von heute heißt dann „Brain“ oder „Projekt-Agent“, je nachdem, wer schreibt (Frage 7).', legend + `<div class="shots">${shot('Heute (hell)', cardOld)}${shot('Neu (hell)', cardNew('hell'))}${shot('Neu (dunkel)', cardNew('dunkel'))}</div>`],
+	'2-karte-rechner': ['Karten-Chat am Rechner (PWA)', 'Hier prüfen: Gleiche Farben wie am Handy, hell und dunkel. Die gestrichelte Zeile zeigt, wann und warum weitergegeben wurde. Die nächste Nachricht geht wieder zuerst an die API.', `<div class="shots col">${['hell', 'dunkel'].map((t) => shot(t, `<div class="ui desk ${t}" style="height:700px"><div class="nav"><b class="brand">Todolino</b><span>Für dich</span><span>Aufgaben</span><span class="on">Projekte</span><span>Suche</span></div><div class="cardwin"><div class="hd"><h2>Export als PDF</h2><div class="r"><span class="btn">Schließen</span></div></div>${msgs(CARD)}${foot(next('api') + field('Nachricht schreiben …', 'api'))}</div></div>`)).join('')}</div>`],
 	'3-umschalter-handy': ['Umschalter API / Runner am Eingabefeld, Handy', 'Hier prüfen: Der Knopf links im Feld wählt, wer antwortet, wie die Modellwahl bei Claude. Die Wahl bleibt gespeichert. Jede Antwort zeigt ihren Weg.', `<div class="shots">${shot('Zu (hell)', assistPhone('hell', false))}${shot('Geöffnet (hell)', assistPhone('hell', true))}${shot('Geöffnet (dunkel)', assistPhone('dunkel', true))}</div>`],
-	'4-umschalter-rechner': ['Umschalter am Rechner (PWA)', 'Hier prüfen: Seitenleiste mit Umschalter, offen (hell) und geschlossen (dunkel).', `<div class="shots col">${shot('hell, geöffnet', assistDesk('hell', true))}${shot('dunkel, zu', assistDesk('dunkel', false))}</div>`],
+	'4-umschalter-rechner': ['Umschalter am Rechner (PWA)', 'Hier prüfen: Umschalter in der Seitenleiste. Oben ist die Auswahl offen (hell), unten ist sie zu (dunkel).', `<div class="shots col">${shot('hell, Auswahl offen', assistDesk('hell', true))}${shot('dunkel, Auswahl zu', assistDesk('dunkel', false))}</div>`],
 	'5-nicht-verfuegbar': ['Wenn ein Weg gerade nicht geht', 'Hier prüfen: Der Weg bleibt sichtbar und nennt den Grund. Es wird nie von selbst gewechselt, nur wenn du tippst.', `<div class="shots">${shot('Mac aus: im Umschalter', unavailPhone('hell', 'mac', true))}${shot('Mac aus: nach dem Senden', unavailPhone('hell', 'mac', false))}${shot('Monatslimit erreicht', unavailPhone('hell', 'limit', false))}</div><div class="shots" style="margin-top:18px">${shot('Kein Schlüssel', unavailPhone('dunkel', 'key', true))}${shot('Projekt nicht freigegeben', unavailPhone('dunkel', 'project', false))}${shot('Monatslimit: im Umschalter', unavailPhone('dunkel', 'limit', true))}</div>`],
-	'6-fragen-reviews': ['Rückfragen und Reviews', 'Hier prüfen: Auch hier dieselben Farben, Namen und Symbole. Das Brain steht nie unter deinem Namen.', `<div class="shots">${shot('Rückfrage (hell)', qaPhone('hell', 'q'))}${shot('Review (hell)', qaPhone('hell', 'r'))}${shot('Rückfrage (dunkel)', qaPhone('dunkel', 'q'))}${shot('Review (dunkel)', qaPhone('dunkel', 'r'))}</div>`],
+	'6-fragen-reviews': ['Rückfragen und Reviews', 'Hier prüfen: Gleiche Farben und Zeichen wie in der Karte; kein Agent steht unter deinem Namen. Die Zeile am Feld gilt für deine nächste Nachricht: Sie geht wieder zuerst an die API, auch wenn die letzte weitergegeben wurde.', `<div class="shots">${shot('Rückfrage (hell)', qaPhone('hell', 'q'))}${shot('Review (hell)', qaPhone('hell', 'r'))}${shot('Rückfrage (dunkel)', qaPhone('dunkel', 'q'))}${shot('Review (dunkel)', qaPhone('dunkel', 'r'))}</div>`],
 	'7-apple-iphone': ['iPhone-App', 'Hier prüfen: Absender mit gleichen Farben und Symbolen wie in der PWA („Du“ im Rot der App), Umschalter im Eingabefeld.', `<div class="shots">${shot('Karten-Chat (hell)', iosCard('hell'))}${shot('Assistent (hell)', iosAssist('hell'))}${shot('Karten-Chat (dunkel)', iosCard('dunkel'))}${shot('Assistent (dunkel)', iosAssist('dunkel'))}</div>`],
 	'8-apple-mac': ['Mac-App', 'Hier prüfen: Assistent-Fenster mit Umschalter. Nach dem Wechsel bleibt an jeder Antwort sichtbar, woher sie kam.', `<div class="shots">${shot('hell', macWin('hell'))}${shot('dunkel', macWin('dunkel'))}</div>`],
 	'9-zustaende-und-rechte': ['Vor und während der Antwort, und wer die API nutzen darf', 'Hier prüfen: Sagt die Stelle am Feld in jedem Fall klar, was passiert? Rechts mein Vorschlag, wo du festlegst, welche Konten die API nutzen dürfen.', `<div class="shots"><div class="shots col" style="gap:12px">${tiles('hell').join('')}</div><div class="shots col" style="gap:12px">${tiles('dunkel').join('')}</div><div class="shots col">${shot('Verwaltung (hell)', adminTable('hell'))}${shot('Verwaltung (dunkel)', adminTable('dunkel'))}</div></div>`],
 	'10-farben-zwei-moeglichkeiten': ['Farben: zwei Möglichkeiten', 'Hier prüfen: Was gefällt dir besser? A = gefärbte Blasen (meine Empfehlung), B = ruhige graue Blasen mit farbigem Rand. Name und Symbol sind bei beiden gleich.', `<div class="shots">${shot('A: gefärbt (hell)', cardNew('hell'))}${shot('B: ruhig (hell)', cardNew('hell calm'))}${shot('A: gefärbt (dunkel)', cardNew('dunkel'))}${shot('B: ruhig (dunkel)', cardNew('dunkel calm'))}</div>`],
+	'11-anderes-konto': ['Ein anderes Konto ohne API-Recht (Beispiel Vaty)', 'Hier prüfen: API bleibt sichtbar und sagt, warum sie nicht geht. Beim Runner steht, dass er über Linos Mac läuft. Unten rechts: Linos Mac ist aus.', `<div class="shots">${shot('Umschalter offen (hell)', vatyPhone('hell'))}${shot('Umschalter offen (dunkel)', vatyPhone('dunkel'))}${shot('Mac aus: nach dem Senden', vatyOff('hell'))}</div><div class="shots" style="margin-top:18px">${shot('Rechner (hell)', vatyDesk('hell'))}</div>`],
+	'12-weitergabe-wartet': ['Karten-Chat: der Runner ist gerade nicht erreichbar', 'Hier prüfen: Nach der Weitergabe steht sofort da, dass die Antwort wartet und warum. Die nächste Nachricht geht wieder zuerst an die API.', `<div class="shots">${shot('Nach der Weitergabe (hell)', waitPhone('hell'))}${shot('Nach der Weitergabe (dunkel)', waitPhone('dunkel'))}${shot('Schon vor dem Senden', waitBefore('hell'))}</div><div class="shots" style="margin-top:18px">${shot('Rechner (dunkel)', waitDesk('dunkel'))}</div>`],
 };
 const q = new URLSearchParams(location.search);
 const ids = q.get('board') ? [q.get('board')] : Object.keys(BOARDS);
