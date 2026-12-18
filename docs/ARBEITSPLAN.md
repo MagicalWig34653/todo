@@ -5,6 +5,10 @@
 - Stand: Mockup in `design/ux-konzept/chat-absender/`, Review an `C7042994`. Kein Produktcode, kein Deploy.
 - Nächstes: Linos Antworten zu den sechs Fragen; dann Vertrag (Absenderweg je Nachricht, voraussichtlicher Antwortender, API-Recht je Konto) und Bau in PWA und Apple-Apps.
 
+## Checkpoint 18.12.2026: Datei-Kacheln am Handy (`5E6CA66C`, f-9e948ef1)
+
+- Die drei angenommenen Vorschläge aus 55D37D41 sind gebaut (nur PWA), siehe STATUS und ENTSCHEIDUNGEN. Nächster Schritt: nichts; Deploy bleibt bei Lino.
+
 ## Checkpoint 17.12.2026: E2E-Systemprotokolle (`999CD341`, f-7e3cf45f)
 
 - Stand: umgesetzt (`10c81a74`), nur Testcode. Kein Deploy.

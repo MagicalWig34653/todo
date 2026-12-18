@@ -956,3 +956,12 @@ Schlägt die Buchung fehl, wird nur gewarnt (Betrag im Log), ohne Wiederholung; 
   - Jede Antwort zeigt Absender (Farbe, Name, Symbol) und Weg; nie still auf den anderen Weg wechseln.
 - Stand: nur Mockup (`design/ux-konzept/chat-absender/`), kein Produktcode. Farben, Wächter-Einordnung, API-Rechte je Konto, Voreinstellung und Geltungsbereich sind Empfehlungen im Review an C7042994 und erst mit Linos Antwort entschieden.
 - Grund: Lino will auf einen Blick sehen, wer antwortet, und den Weg selbst wählen.
+
+## 18.12.2026: Datei-Kacheln einer Review am Handy knapper (Karte 5E6CA66C, f-9e948ef1; Lino hat die drei Vorschläge an 55D37D41 angenommen)
+
+- Entscheidung (nur PWA, `ReviewFiles.svelte`, gilt überall, wo die Kacheln stehen, nicht nur auf „Für dich“):
+  - Vor „Alle n Dateien zeigen“ stehen am Handy (Bildschirm unter 640 px) vier Kacheln **einschließlich** PDF, sonst wie bisher sechs Bilder plus PDF, auch in schmalen Karten am Computer (angenommen war „am Handy“).
+  - Zeigen alle Dateien dieselbe Minute, steht die Upload-Zeit einmal neben „Zum Ansehen (n)“ („hochgeladen 14.12., 18:10“, Jahr nur, wenn es nicht das laufende ist); sonst wie bisher je Kachel.
+  - Vorschaubilder stehen ganz in der Kachel (`object-contain`); ein Rand darf frei bleiben. Zwei oder weniger Dateien (große Darstellung) bleiben unverändert.
+  - Die Apple-App zeigt an Reviews in „Für dich“ keine Datei-Kacheln; dort ändert sich nichts.
+- Grund: Lino (18.12., Review FF10BC74): am Handy füllte eine Anfrage mehr als den Bildschirm, die Zeit stand in jeder Kachel, die Schrift in den Bildern war angeschnitten.
