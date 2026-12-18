@@ -28,6 +28,7 @@ export const deNotify = {
 	'notify.prefs.agent_questions': 'Rückfragen von Agenten',
 	'notify.prefs.agent_reviews': 'Zur Prüfung und Freigabe (Reviews, Pläne, Deploys)',
 	'notify.prefs.deploy_reminder': 'Erinnerung, wenn ein Deploy nach 4 Stunden noch wartet',
+	'notify.prefs.deploy_reminder.hint': 'Kommt nur, wenn „Zur Prüfung und Freigabe“ an ist – hier oder im Projekt.',
 	'notify.prefs.assistant': 'Assistent (Antwort, Anfragen)',
 	'notify.prefs.assignments': 'Zuweisungen',
 	'notify.prefs.comments': 'Neue Kommentare',
