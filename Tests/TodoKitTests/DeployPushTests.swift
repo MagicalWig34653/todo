@@ -161,6 +161,15 @@ extension DeployTargetTests {
             _ = try await w.worker.tick(now: later(8))
             XCTAssertEqual(reached(w, since: mark), [], "at most once per deploy")
 
+            // The reminder depends on the notices about approvals: with them off it stays away, although it is switched on.
+            _ = try await send(w.f, .POST, "/v1/me/push-prefs", ["categories": ["agent_reviews": false]], token: w.editor.token)
+            _ = try await requested(w)
+            _ = try await w.worker.tick()
+            mark = w.mock.requests.count
+            _ = try await w.worker.tick(now: later(5))
+            XCTAssertFalse(reached(w, since: mark).contains("b"))
+            _ = try await send(w.f, .POST, "/v1/me/push-prefs", ["categories": ["agent_reviews": true]], token: w.editor.token)
+
             // Decided before the reminder is due: none.
             let second = try await requested(w)
             _ = try await w.worker.tick()

@@ -1,7 +1,7 @@
 import type { EmailStatus, PushTestResult } from '#lib/api.js';
 
 /** Preference categories in display order (keys match contracts/push.yaml). */
-export const PUSH_CATEGORIES = ['reminders', 'agent_questions', 'agent_reviews', 'assignments', 'comments', 'confirmations', 'assistant', 'deploy_reminder'] as const;
+export const PUSH_CATEGORIES = ['reminders', 'agent_questions', 'agent_reviews', 'deploy_reminder', 'assignments', 'comments', 'confirmations', 'assistant'] as const;
 export type PushCategory = (typeof PUSH_CATEGORIES)[number];
 
 /** Server defaults; used until the stored preferences arrive. */
