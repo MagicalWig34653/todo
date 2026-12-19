@@ -56,7 +56,7 @@ final class RealtimeProxyTests: XCTestCase {
         let id = try XCTUnwrap(UUID(uuidString: started.body?["id"] as? String ?? ""), "\(started.status) \(started.body ?? [:])")
         let wire = Wire()
         let session = RealtimeConversation(conversationID: id, owner: f.user, db: f.app.app.db, speech: config,
-                                           realtime: RealtimeConfig(), sendClient: { wire.toClient($0) }, sendUpstream: { wire.toUpstream($0) },
+                                           localOnly: { f.app.app.settings.voiceLocalOnlyProjects }, realtime: RealtimeConfig(), sendClient: { wire.toClient($0) }, sendUpstream: { wire.toUpstream($0) },
                                            now: { [clock] in clock.now })
         do { try await body(f, session, wire) } catch { await f.app.shutdown(); throw error }
         await f.app.shutdown()

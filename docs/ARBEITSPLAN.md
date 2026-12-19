@@ -1,5 +1,9 @@
 # Arbeitsplan
 
+## Checkpoint 20.12.2026 – Projekte „nur lokal“ fürs Sprechen (`1645237C`, f-ca1eb4be)
+
+Zweig `brain/1645237c-voice-local-only`: Backend, Oberfläche, MCP, Tests (`VoiceBrainReplyTests`, `MCPVoiceToolsTests`, E2E `voice-local-only*.spec.ts`). Weiter: Prüfläufe, PR, CI, Squash-Merge; kein Deploy.
+
 ## Checkpoint 19.12.2026 – E2E-Helfer und Handbuch-Abgleich (`86A64122`, `A413EDC9`, f-65458dd1)
 
 Künftige Python-E2E-Skripte und ihre Shell-Starter verwenden `scripts/e2e_lib.py` für Testkonten, HTTP, Prüfungen und Standard-OAuth. Den Handbuch-Abgleich betreut weiterhin `AgentManualTests.testEmbeddedManualIsCurrent` nach der Entscheidung zu `507937F2`. Tests und Belege stehen im aktuellen [Status](STATUS.md).

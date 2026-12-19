@@ -987,3 +987,11 @@ Schlägt die Buchung fehl, wird nur gewarnt (Betrag im Log), ohne Wiederholung; 
   - Warum ein Gespräch nicht geht, steht nur unter dem Knopf in der Seitenleiste („Dir fehlt die Freigabe für Gespräche.“, „Der Server hat keinen Zugang zu OpenAI.“, Monatslimit). An einer Rückfrage erscheint der Knopf nur, wenn ein Gespräch möglich ist, ohne eigene Zeile. **Ersetzt insoweit** „Sichtbare Zustände statt Verstecken … an jeder offenen Rückfrage“ (06.12., Karte 18ADA170); Seitenleiste und Handy-Kopfzeile bleiben immer sichtbar und erklären beim Antippen.
   - Kein Text der PWA nennt einen Pfad im Repository (`docs/…`); Wächter `web/tests/i18nNoRepoPaths.test.ts`.
 - Grund: Auf „Für dich“ stand derselbe Knopf mit derselben Warnzeile zweimal; wer nur die App benutzt, hat keine Repository-Dateien.
+
+## 20.12.2026: Projekte „nur lokal“ fürs Sprechen in der Verwaltung (Karte 1645237C)
+
+- Entscheidung:
+  - Die Liste ist eine Server-Einstellung `voice.localOnlyProjects` (ADR 0025): Variable vor Datenbank, gesetzte Variable sperrt, ohne Neustart. Ungültige IDs in der Variable sind ein Startfehler wie bei `TODO_ASSISTANT_PROJECTS`.
+  - Gewählt wird nach Projektnamen auf der Seite „OpenAI-Stimme“, mit derselben Liste wie beim Assistenten; kein Eingabefeld für IDs.
+  - MCP: eigener Scope `admin:write` (nicht `account:write`, das bestehende Verbindungen schon haben). Schützen wirkt sofort, Freigeben bestätigt die Person. Benannt werden nur Projekte der Verbindung.
+- Grund: Die Variable war im Swarm nicht setzbar, IDs tippt niemand ab; eine Freigabe an OpenAI darf kein Agent allein auslösen.

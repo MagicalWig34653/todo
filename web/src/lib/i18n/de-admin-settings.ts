@@ -8,6 +8,15 @@ export const deAdminSettings = {
 	'settings.verwaltung-limits': 'Limits',
 	'settings.verwaltung-apple': 'Apple-Apps',
 
+	'voiceLocalOnly.title': 'Projekte nur lokal',
+	'voiceLocalOnly.hint':
+		'Was in diesen Projekten steht, geht beim Sprechen nie an OpenAI: keine Antwort wird dort vorgelesen, und im Telefon-Gespräch kommt es nicht vor. Unterprojekte zählen mit. Projekte mit „Kubus“ im Namen sind immer dabei.',
+	'voiceLocalOnly.current': 'Nur lokal: {projects}',
+	'voiceLocalOnly.none': 'Noch kein Projekt ausgewählt.',
+	'voiceLocalOnly.reason.always': 'immer nur lokal (Kubus)',
+	'voiceLocalOnly.reason.parent': 'gehört zu einem ausgewählten Projekt',
+	'voiceLocalOnly.locked': 'Die Auswahl ist auf dem Server fest eingestellt (Variable {env}). Ändern kann sie, wer den Server betreibt.',
+	'voiceLocalOnly.failed': 'Die Projekte konnten nicht geladen werden.',
 	'admin.server.loading': 'Einstellungen werden geladen …',
 	'admin.server.noVoiceKey': 'Noch ohne Wirkung: Der Server hat keinen OpenAI-Schlüssel und spricht deshalb nicht selbst. Den Schlüssel richtet ein, wer den Server betreibt.',
 	'admin.server.noKey': 'Der Server hat keinen Verschlüsselungsschlüssel. Geheimnisse wie Passwörter und Schlüssel lassen sich hier deshalb nicht speichern; alle anderen Einstellungen funktionieren. Anleitung: Dokumentation „Konfiguration“.',

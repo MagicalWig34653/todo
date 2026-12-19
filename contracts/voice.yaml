@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Todolino Kanal #brain (Sprach- und Textnachrichten) und Sprachaufträge
-  version: 1.9.0
+  version: 1.10.0
   description: 'Telefon T1 (ADR 0030), Schritte 2 und 3 (1.1.0: Sprachaufträge, Runner-Fähigkeit sprache). Jedes Konto hat genau einen Kanal brain (beim ersten Gebrauch angelegt). Nur der Besitzer liest und
     schreibt; kein Teilen, kein Team, kein Projekt- oder Aufgabenbezug. Eine Nachricht hat eine Art (kind: text, voice_in, voice_out, status), einen
     Autor (author: person, agent), Text bzw. Transkript und optional einen Audio-Anhang (Rolle voice, contracts/attachments.yaml 1.1.0; der Anhang
@@ -481,6 +481,35 @@ paths:
                   brainReachable: {type: boolean, description: 'Ein Mac-Runner mit der Fähigkeit sprache hat in den letzten 90 s einen Heartbeat gesendet; sonst zeigt der Einstieg „Mac offline“'}
                   usage: {$ref: '#/components/schemas/ConversationUsage'}
                   limitManagedBy: {type: string, description: 'Name der Person, die die Grenze anhebt; fehlt, wenn die Person sie selbst verwaltet'}
+  /v1/admin/voice/local-only-projects:
+    get:
+      operationId: listVoiceLocalOnlyProjects
+      summary: 'Projekte, die fürs Sprechen nur lokal bleiben (Administratoren, 1.10.0, Karte 1645237C)'
+      description: 'Gespeichert wird über PUT/DELETE /v1/admin/settings/voice.localOnlyProjects (contracts/admin-settings.yaml); eine gesetzte TODO_VOICE_LOCAL_ONLY_PROJECTS sperrt (409 setting_locked). Projekte mit „kubus“ im Namen (always) bleiben immer lokal.'
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [locked, projects]
+                properties:
+                  locked: {type: boolean}
+                  projects:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, selected, always]
+                      properties:
+                        id: {type: string, format: uuid}
+                        name: {type: string}
+                        path: {type: string}
+                        owner: {type: string}
+                        parentID: {type: string, format: uuid}
+                        selected: {type: boolean}
+                        always: {type: boolean}
+        '403': {description: kein Administrator}
 components:
   securitySchemes:
     bearerAuth: {type: http, scheme: bearer}

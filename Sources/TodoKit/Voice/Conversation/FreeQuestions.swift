@@ -32,15 +32,15 @@ enum FreeQuestions {
         "projekt", "aufgabe"]
 
     /// Without a query: the Lage. With one: the card or project it names.
-    static func lookUp(_ query: String?, user: User, db: any Database) async throws -> [String: JSONValue] {
+    static func lookUp(_ query: String?, user: User, db: any Database, localOnly: Set<UUID>) async throws -> [String: JSONValue] {
         let asked = BrainResponder.words(query ?? "")
         guard !asked.isEmpty else {
-            return ["status": .string(try await BrainResponder.statusText(user: user, db: db, cloudOnly: true).text)]
+            return ["status": .string(try await BrainResponder.statusText(user: user, db: db, configured: localOnly, cloudOnly: true).text)]
         }
         var names: [UUID: String] = [:]
         for project in try await ProjectAccess(user: user, db: db).visibleProjects() {
             let id = try project.requireID()
-            if try await !VoicePrivacy.anyLocalOnly([id], db: db) { names[id] = project.name }
+            if try await !VoicePrivacy.anyLocalOnly([id], db: db, configured: localOnly) { names[id] = project.name }
         }
         let tasks = try await TodoTask.query(on: db).filter(\.$projectID ~~ Array(names.keys))
             .sort(\.$updatedAt, .descending).limit(2000).all()
