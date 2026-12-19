@@ -1,5 +1,12 @@
 # Status
 
+## 19.12.2026: Kartenpflege `0C5168EA` (f-3b3e3117; nur Belege, kein Code)
+
+- Einzug „Weitere Ansichten“ ist auf main (`92572592`, PR #218); E2E-Test `navigation.spec.ts` („same left edge“). Auf main `76a10bc1` sind CI und E2E grün.
+- Lokal gegen das Image `sha-76a10bc`: `scripts/e2e-ci.sh <image> navigation:chromium` 13/13; Kante bei 390 px 16/16, bei 1280 px 424/424 (hell und dunkel). Bilder: `docs/screenshots/0c5168ea/`.
+- Die 8 `ansichten-*`-Bilder hängen an Karte `0C5168EA`. Offen (Brain, ohne Todolino-Anmeldung): Kommentar mit den überholten Anhang-IDs an `2759A4CB`.
+- Kein TestFlight: nur PWA, keine Änderung an einer Apple-App.
+
 ## 19.12.2026: Gespeicherte Filter um Zuständigkeit, Meilenstein, Frist (`88FBA735`, f-7a560f15)
 
 - REST, `contracts/discovery.yaml` 1.2.0, `oauth-mcp.yaml` 1.47.0, Handbuch 1.101.0, PWA (Überblick und Suche). Kein Deploy.
