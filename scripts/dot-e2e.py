@@ -8,36 +8,35 @@ import asyncio
 import json
 import sys
 import urllib.parse
-import urllib.request
 
 from mcp import ClientSession
 from mcp.client.auth import OAuthClientProvider, TokenStorage
 from mcp.client.streamable_http import streamablehttp_client
 from mcp.shared.auth import OAuthClientMetadata
 
+from e2e_lib import Checks, HTTP, decode_json
+
 ORIGIN, ANNA, BEN = sys.argv[1:4]
 REDIRECT = "http://localhost:1455/callback"
 
 
+http_client = HTTP("", timeout=20, follow_redirects=True)
+
+
 def http(method, path, body=None, session=None):
-    req = urllib.request.Request(path if path.startswith("http") else ORIGIN + path, method=method,
-                                 data=None if body is None else json.dumps(body).encode())
-    req.add_header("Content-Type", "application/json")
-    req.add_header("Accept", "application/json")
-    if session:
-        req.add_header("Authorization", "Bearer " + session)
-    try:
-        with urllib.request.urlopen(req, timeout=20) as res:
-            return res.status, json.loads(res.read() or b"null")
-    except urllib.error.HTTPError as err:
-        return err.code, None
+    url = path if path.startswith("http") else ORIGIN + path
+    status, payload = http_client.bytes(method, url, body, session,
+                                   headers={"Content-Type": "application/json", "Accept": "application/json"})
+    return status, decode_json(payload) if status < 400 else None
+
+
+checks = Checks()
 
 
 def check(ok, what, detail=""):
-    print(("ok   " if ok else "FAIL ") + what)
+    checks(what, ok, detail)
     if not ok:
-        print(detail)
-        sys.exit(1)
+        raise SystemExit(1)
 
 
 class Memory(TokenStorage):

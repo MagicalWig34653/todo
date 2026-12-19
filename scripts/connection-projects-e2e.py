@@ -4,68 +4,34 @@ running backend: REST for the person (session), MCP over HTTP with real OAuth to
 a second account as the owner of a foreign connection.
 Usage: connection-projects-e2e.py BASE_URL SESSION_PERSON SESSION_STRANGER
 """
-import base64, hashlib, json, sys, urllib.error, urllib.parse, urllib.request
+import sys
+
+from functools import partial
+
+from e2e_lib import Checks, HTTP, call_tool, decode_json, named_connection, rpc as mcp_rpc
 
 base, sess, sess_other = sys.argv[1:4]
-failures = []
 
-def check(name, cond, detail=""):
-    print(("ok   " if cond else "FAIL ") + name + ("" if cond else f" {detail}"))
-    if not cond: failures.append(name)
+check = Checks()
 
-class NoRedirect(urllib.request.HTTPRedirectHandler):
-    def redirect_request(self, *a, **k): return None
-opener = urllib.request.build_opener(NoRedirect)
 
-def http(method, path, body=None, token=None, headers=None):
-    h = dict(headers or {})
-    if token: h["Authorization"] = f"Bearer {token}"
-    data = None
-    if body is not None: data = json.dumps(body).encode(); h["Content-Type"] = "application/json"
-    req = urllib.request.Request(base + path, method=method, data=data, headers=h)
-    try:
-        with opener.open(req) as r: return r.status, r.read()
-    except urllib.error.HTTPError as e: return e.code, e.read()
+http_client = HTTP(base)
+http = http_client.bytes
 
-def j(b):
-    try: return json.loads(b)
-    except Exception: return None
 
 def project(name, session):
     st, b = http("POST", "/v1/projects", {"name": name}, session)
     assert st in (200, 201), (st, b)
-    return j(b)["id"]
+    return decode_json(b)["id"]
 
 SCOPES = "projects:read projects:write tasks:read tasks:write comments:write"
-resource = j(http("GET", "/.well-known/oauth-protected-resource/mcp")[1])["resource"]
 
 def connect(session, name, project_ids, scope=SCOPES):
-    """Real OAuth: register, authorize, consent (with the connection name), PKCE token. Returns (access token, grant id)."""
-    st, b = http("POST", "/oauth/register", {"client_name": "Connection E2E", "redirect_uris": ["http://127.0.0.1:54321/callback"]})
-    client = j(b)["client_id"]
-    verifier = "a" * 64
-    challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).decode().rstrip("=")
-    q = urllib.parse.urlencode({"response_type": "code", "client_id": client, "redirect_uri": "http://127.0.0.1:54321/callback", "scope": scope,
-        "state": "s", "resource": resource, "code_challenge": challenge, "code_challenge_method": "S256"})
-    st, b = http("GET", "/oauth/authorize?" + q, token=session, headers={"Accept": "application/json"})
-    if st != 200: raise SystemExit(f"authorize failed: {st} {b[:200]}")
-    st, b = http("POST", "/oauth/consent", {"consent_token": j(b)["consent_token"], "approve": True, "project_ids": project_ids, "connection_name": name}, session)
-    code = urllib.parse.parse_qs(urllib.parse.urlparse(j(b)["redirect_uri"]).query)["code"][0]
-    st, b = http("POST", "/oauth/token", {"grant_type": "authorization_code", "client_id": client, "resource": resource, "code": code,
-        "redirect_uri": "http://127.0.0.1:54321/callback", "code_verifier": verifier})
-    token = j(b)["access_token"]
-    st, b = http("GET", "/oauth/grants", token=session)
-    grant = next(g["id"] for g in j(b) if g.get("name") == name)
-    return token, grant
+    return named_connection(http_client, session, project_ids, scope, "Connection E2E", name)
 
-def rpc(tok, method, params=None):
-    st, b = http("POST", "/mcp", {"jsonrpc": "2.0", "id": 1, "method": method, "params": params or {}}, tok)
-    return st, j(b)
+rpc = partial(mcp_rpc, http_client)
 
-def tool(tok, name, args):
-    st, body = rpc(tok, "tools/call", {"name": name, "arguments": args})
-    res = body["result"]; text = res["content"][0]["text"]
-    return res.get("isError", False), text, j(text)
+tool = partial(call_tool, http_client)
 
 p1, p2, p3 = project("E2E Eins", sess), project("E2E Zwei", sess), project("E2E Drei", sess)
 foreign_project = project("E2E Fremd", sess_other)
@@ -120,14 +86,14 @@ check("watcher lost the project again", project_ids(watcher) == {p1}, project_id
 
 # Audit and mandates.
 st, b = http("GET", "/v1/settings/brain-mandate/audit", token=sess)
-items = j(b)["items"]
+items = decode_json(b)["items"]
 kinds = [i["kind"] for i in items]
 check("audit lists both changes, newest first", kinds == ["connection.project_removed", "connection.project_added"], kinds)
 check("audit entry carries quote, acting and changed connection", items[1]["quote"] == "Lino: gib dem Waechter Projekt Zwei frei"
       and items[1]["grantID"].lower() == brain_grant.lower() and items[1]["subjectID"].lower() == watcher_grant.lower() and items[1].get("taskID") is None, items[1])
 st, mandates_after = http("GET", "/v1/settings/brain-mandate", token=sess)
-check("mandates are unchanged by all of this", [(m["grantID"], m["projectIDs"], m["active"]) for m in j(mandates_before)["mandates"]]
-      == [(m["grantID"], m["projectIDs"], m["active"]) for m in j(mandates_after)["mandates"]])
+check("mandates are unchanged by all of this", [(m["grantID"], m["projectIDs"], m["active"]) for m in decode_json(mandates_before)["mandates"]]
+      == [(m["grantID"], m["projectIDs"], m["active"]) for m in decode_json(mandates_after)["mandates"]])
 st, b = rpc(brain, "tools/list")
 names = [t["name"] for t in b["result"]["tools"]]
 check("no MCP tool changes a mandate", not [n for n in names if "mandate" in n], names)
@@ -139,5 +105,5 @@ err, text, _ = tool(brain, "set_connection_projects", {"grantID": watcher_grant,
 check("after the revoke the same token is refused", err and text == "brain_mandate_required", text)
 check("watcher stayed as it was", project_ids(watcher) == {p1})
 
-print("FAILURES: " + ", ".join(failures) if failures else "all checks passed")
-sys.exit(1 if failures else 0)
+print("FAILURES: " + ", ".join(check.failures) if check.failures else "all checks passed")
+sys.exit(1 if check.failures else 0)

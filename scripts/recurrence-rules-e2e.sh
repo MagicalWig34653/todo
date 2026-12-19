@@ -13,7 +13,6 @@ cleanup() { [ -n "${backend_pid:-}" ] && kill "$backend_pid" 2>/dev/null || true
 trap cleanup EXIT
 rm -rf "$scratch"; mkdir -p "$scratch"
 
-uuid_sql() { printf "'%s'" "$(printf '%s' "$1" | tr 'a-f' 'A-F')"; }
 "$native" migrate --yes >/dev/null
 before=$(sqlite3 "$scratch/e2e.sqlite" "SELECT count(*) FROM _fluent_migrations;")
 "$native" migrate --yes >/dev/null 2>&1
@@ -21,13 +20,5 @@ after=$(sqlite3 "$scratch/e2e.sqlite" "SELECT count(*) FROM _fluent_migrations;"
 if [ "$before" = "$after" ]; then echo "ok   second migrate is a no-op ($after migrations recorded)"; else echo "FAIL migrate changed the migration log ($before -> $after)"; exit 1; fi
 "$native" serve --hostname 127.0.0.1 --port "$port" >"$scratch/backend.log" 2>&1 & backend_pid=$!
 for i in $(seq 1 40); do curl -fs "http://127.0.0.1:$port/health/ready" >/dev/null 2>&1 && break; sleep 1; done
-now=$(date +%s); exp=$((now + 86400))
-mk() { # name -> prints the session token
-  s=$(openssl rand -hex 24); h=$(printf '%s' "$s" | openssl dgst -sha256 -r | cut -d' ' -f1)
-  u=$(uuidgen | tr 'A-Z' 'a-z'); i=$(uuidgen | tr 'A-Z' 'a-z')
-  sqlite3 "$scratch/e2e.sqlite" "INSERT INTO users (id, display_name, is_admin, created_at) VALUES ($(uuid_sql "$u"),'$1',0,$now);
-  INSERT INTO sessions (id, user_id, token_hash, expires_at, created_at) VALUES ($(uuid_sql "$i"),$(uuid_sql "$u"),'$h',$exp,$now);"
-  printf '%s' "$s"
-}
-a=$(mk "Recurrence A")
+a=$(python3 -I scripts/e2e_lib.py "Recurrence A")
 python3 scripts/recurrence-rules-e2e.py "http://localhost:$port" "$a" "$scratch/e2e.sqlite" "$native" "$scratch/backend.log"

@@ -965,3 +965,8 @@ Schlägt die Buchung fehl, wird nur gewarnt (Betrag im Log), ohne Wiederholung; 
   - Vorschaubilder stehen ganz in der Kachel (`object-contain`); ein Rand darf frei bleiben. Zwei oder weniger Dateien (große Darstellung) bleiben unverändert.
   - Die Apple-App zeigt an Reviews in „Für dich“ keine Datei-Kacheln; dort ändert sich nichts.
 - Grund: Lino (18.12., Review FF10BC74): am Handy füllte eine Anfrage mehr als den Bildschirm, die Zeit stand in jeder Kachel, die Schrift in den Bildern war angeschnitten.
+
+## 19.12.2026 – Gemeinsame Test-Fixtures für Python- und Shell-E2E (`86A64122`)
+
+- `scripts/e2e_lib.py` ist der gemeinsame Weg für Konto und Sitzung in wegwerfbaren SQLite- und MariaDB-Testdatenbanken. Szenarien nutzen denselben HTTP-, Prüf- und Standard-OAuth-Code. Spezifische OAuth-Prüfungen in Dot und Onboarding bleiben Teil des jeweiligen Szenarios.
+- 23 direkte Konto-Inserts banden die Skripte einzeln an das Schema. Der gemeinsame Helfer schreibt Konto und Sitzung atomar, der CI-Wächter verhindert neue direkte Konto-Inserts außerhalb des Helfers.
