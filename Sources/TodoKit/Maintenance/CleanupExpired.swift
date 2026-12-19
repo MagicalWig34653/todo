@@ -13,18 +13,12 @@ struct ExpiredCleanup: Sendable {
     /// Age after which change-log tombstones, superseded upserts and stored mutation results are purged (ADR 0019).
     /// nil keeps the sync log untouched.
     var syncRetention: TimeInterval?
-    /// Dynamically registered OAuth clients without any grant are removed after this age (default 7 days, env OAUTH_UNUSED_CLIENT_DAYS; nil keeps them).
     /// Live-view sessions and events are deleted this long after their card is done (ADR 0031).
     var liveSessionRetention: TimeInterval = 3 * 86_400
-    var unusedClientRetention: TimeInterval? = ExpiredCleanup.defaultClientRetention()
+    /// Dynamically registered OAuth clients without any grant are removed after this age. Fixed in code on purpose.
+    var unusedClientRetention: TimeInterval = 7 * 86_400
     /// Session statuses without a card (ADR 0034) are invisible after this long; the rows are deleted then.
     var sessionStatusRetention: TimeInterval = OverviewNowService.hiddenAfter
-
-    static func defaultClientRetention() -> TimeInterval? {
-        guard let raw = Environment.get("OAUTH_UNUSED_CLIENT_DAYS") else { return 7 * 86_400 }
-        guard let days = Int(raw), days > 0 else { return nil }
-        return TimeInterval(days) * 86_400
-    }
 
     struct Report: Sendable, Equatable {
         var sessions = 0, challenges = 0, invitations = 0, recoveries = 0
@@ -78,7 +72,7 @@ struct ExpiredCleanup: Sendable {
         _ = try await purge(DotCall.self, on: db) { $0.filter(\.$createdAt < now.addingTimeInterval(-90 * 86_400)) }
         let hiddenSince = now.addingTimeInterval(-sessionStatusRetention)
         r.sessionStatuses = try await purge(SessionStatus.self, on: db) { $0.filter(\.$updatedAt <= hiddenSince) }
-        if let age = unusedClientRetention { r.oauthClients = try await purgeUnusedClients(on: db, olderThan: now.addingTimeInterval(-age)) }
+        r.oauthClients = try await purgeUnusedClients(on: db, olderThan: now.addingTimeInterval(-unusedClientRetention))
         if let retention = syncRetention {
             let sync = try await SyncRetention(batchSize: batchSize).run(on: db, olderThan: now.addingTimeInterval(-retention))
             r.syncTombstones = sync.tombstones; r.syncSuperseded = sync.superseded; r.syncMutations = sync.mutations

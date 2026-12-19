@@ -80,18 +80,6 @@ In `.env`: `SETTINGS_KEY_ENABLED=true` (optional `SETTINGS_KEY_SECRET=<anderer N
 - **Webseiten auf demselben Server wie Todolino** (Abnahme f-6b118920, ADR 0039 Nachtrag 2): Die eigenen Adressen des Todolino-Servers (Netzwerkschnittstellen und die Namen aus `RP_ORIGIN`/`OAUTH_ISSUER`) sind ab Werk gesperrt (`deploy_target_own_server`). Wer den Server betreibt, öffnet sie mit der Umgebungsvariable `DEPLOY_ALLOW_OWN_SERVER=true` (nur Umgebung, wirkt im Image; Swarm: `settings.sh --set DEPLOY_ALLOW_OWN_SERVER=true`, dann Dienst neu starten). Loopback, Link-Local und Metadaten bleiben auch dann gesperrt.
 - Pull Requests mit Server-Änderungen (ADR 0042 und Nachtrag) brauchen **eine** GitHub-App des Betreibers: `GITHUB_APP_ID`, `GITHUB_APP_SLUG`, `GITHUB_APP_CLIENT_ID`, `GITHUB_APP_PRIVATE_KEY[_FILE]`, `GITHUB_APP_CLIENT_SECRET[_FILE]`, nur Umgebung bzw. Docker-Secret, nicht in der PWA; nichts je Nutzer (jede Person verbindet ihre Installation in der PWA). Übergang: `GITHUB_APP_INSTALLATION_ID` mit `GITHUB_APP_REPOSITORIES` (`<Projekt-ID>=owner/repo`, kommagetrennt) gilt weiter. `GITHUB_WEB_URL` nur für GitHub Enterprise. `GITHUB_API_URL` nur für Tests oder GitHub Enterprise (HTTPS). Ohne Angaben abgeschaltet. Anleitung: [GITHUB-APP-EINRICHTUNG.md](GITHUB-APP-EINRICHTUNG.md).
 
-## Ungenutzte OAuth-Clients aufräumen
-
-MCP-Clients dürfen sich selbst registrieren. Wurde ein so registrierter Client nie von einer Person freigegeben, löscht ihn das Aufräumen (`CLEANUP_INTERVAL_MINUTES`) nach `OAUTH_UNUSED_CLIENT_DAYS` Tagen ab der Registrierung. Clients mit Freigabe (auch widerrufener) bleiben.
-
-| Wert von `OAUTH_UNUSED_CLIENT_DAYS` | Wirkung |
-|---|---|
-| nicht gesetzt | 7 Tage |
-| ganze Zahl über 0 | so viele Tage |
-| `0`, negativ, leer oder keine Zahl | nie löschen |
-
-Nur per Umgebung. Die mitgelieferten Stack- und Compose-Dateien reichen die Variable nicht durch; wer sie ändert, trägt sie in einem eigenen Overlay beim Backend unter `environment` ein.
-
 ## Claude-API: Chat-Antworten des Servers (ADR 0049)
 
 - **Aus, solange kein Schlüssel da ist.** Der Server liest den Schlüssel nur aus `ANTHROPIC_API_KEY` oder `ANTHROPIC_API_KEY_FILE` (Docker-Secret). Er steht nie in der Datenbank, der PWA, Logs oder Git.

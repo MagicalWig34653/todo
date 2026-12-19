@@ -937,3 +937,63 @@ Schlägt die Buchung fehl, wird nur gewarnt (Betrag im Log), ohne Wiederholung; 
 - Die 78 Belegbilder unter `docs/screenshots/1e22d7e9-nachbesserung/`, die 0874dc6d versehentlich neu geschrieben hatte (Aufnahme-Lauf des E2E), sind auf den Stand vor 0874dc6d zurückgesetzt.
 - Grund: Keine zweite Lösung für ein gelöstes Problem; Belege anderer Karten bleiben unverändert.
 
+
+## 18.12.2026: Aufräumfrist für ungenutzte OAuth-Clients fest im Code (Karte 3CBBE25C)
+
+- Entscheidung: Nie freigegebene, selbst registrierte OAuth-Clients werden nach 7 Tagen gelöscht (`ExpiredCleanup.unusedClientRetention`). `OAUTH_UNUSED_CLIENT_DAYS` gibt es nicht mehr; eine noch gesetzte Variable wird ignoriert (auch `0` = „nie löschen“).
+- Grund: Linos Server-Regel „interne Stellschrauben fest im Code“. Die Variable ließ sich im Swarm ohnehin nicht setzen. Ersetzt den früheren Plan, die Frist in die Verwaltung zu nehmen.
+
+## 18.12.2026: Text kürzen mit „…“ nur an einer Stelle (Karte 05A931DF)
+
+- Entscheidung: `String.shortened(_:singleLine:)` in `SharedHelpers.swift` ist die einzige Kürzung mit „…“. `limit` zählt das „…“ mit, Leerraum vor dem „…“ fällt weg, `singleLine` fasst jeden Leerraum samt Umbrüchen zu einem Leerzeichen zusammen. Ein Test (`ShortenedTextTests`) verbietet `prefix(…) + "…"` anderswo.
+- Grund: 15 Kopien (die Karte nannte 13) mit zufällig verschiedenen Längen. Sichtbar ändert sich nur: an vier Stellen ein Zeichen kürzer, und wo vorher nur `\n` ersetzt wurde (Push, Tagesbild), fallen nun auch doppelte Leerzeichen weg.
+
+## 18.12.2026: Push für wartende Deploys (Karte 44C2DC50)
+
+- Entscheidung:
+  - Die erste Mitteilung läuft unter `agent_reviews` wie die Plan-Freigabe (kein neuer Schalter je Projekt); nur die Erinnerung hat einen eigenen Kontoschalter `deploy_reminder` (Standard an).
+  - Die Erinnerungsfrist ist fest 4 Stunden (`PushTriggers.deployReminderDelay`), einstellbar erst, wenn jemand eine andere braucht. Ein Plan verfällt nach 24 Stunden.
+  - Empfänger: alle mit Projektrecht `edit` außer der Person, die selbst angefragt hat; Anfragen eines Agenten erreichen auch den Inhaber der Verbindung.
+  - Nur APNs (ADR 0021), kein Web-Push. Die Nachricht trägt `kind: comment` ohne Karte, die Apple-App öffnet also das Projekt. Der Direktlink zum Plan in der PWA bleibt `/project/<id>/deploy?target=…&plan=…` („Für dich“, Karte 6F74579B).
+- Grund: Es gibt genau einen Mitteilungsweg und keine zweite Freigabe-Einstellung; die Apple-App ist nicht Teil der Karte.
+
+
+## 18.12.2026: Assistent mit Umschalter API / Runner, Absender sichtbar (Karten C7042994, 152C59C9)
+
+- Entscheidung (Lino 13.12.):
+  - Am Eingabefeld des Assistenten wählt man API oder Runner; die Wahl bleibt gespeichert. Das ersetzt die Entscheidung vom 3.12. „Der Assistent läuft nur über den Runner“.
+  - Keine fest eingebauten Sperren: Welche Projekte über die API laufen, entscheidet allein der Schalter unter Verwaltung › Claude-API.
+  - Jede Antwort zeigt Absender (Farbe, Name, Symbol) und Weg; nie still auf den anderen Weg wechseln.
+- Stand: nur Mockup (`design/ux-konzept/chat-absender/`), kein Produktcode. Farben, Wächter-Einordnung, API-Rechte je Konto, Voreinstellung und Geltungsbereich sind Empfehlungen im Review an C7042994 und erst mit Linos Antwort entschieden.
+- Grund: Lino will auf einen Blick sehen, wer antwortet, und den Weg selbst wählen.
+
+## 18.12.2026: Datei-Kacheln einer Review am Handy knapper (Karte 5E6CA66C, f-9e948ef1; Lino hat die drei Vorschläge an 55D37D41 angenommen)
+
+- Entscheidung (nur PWA, `ReviewFiles.svelte`, gilt überall, wo die Kacheln stehen, nicht nur auf „Für dich“):
+  - Vor „Alle n Dateien zeigen“ stehen am Handy (Bildschirm unter 640 px) vier Kacheln **einschließlich** PDF, sonst wie bisher sechs Bilder plus PDF, auch in schmalen Karten am Computer (angenommen war „am Handy“).
+  - Zeigen alle Dateien dieselbe Minute, steht die Upload-Zeit einmal neben „Zum Ansehen (n)“ („hochgeladen 14.12., 18:10“, Jahr nur, wenn es nicht das laufende ist); sonst wie bisher je Kachel.
+  - Vorschaubilder stehen ganz in der Kachel (`object-contain`); ein Rand darf frei bleiben. Zwei oder weniger Dateien (große Darstellung) bleiben unverändert.
+  - Die Apple-App zeigt an Reviews in „Für dich“ keine Datei-Kacheln; dort ändert sich nichts.
+- Grund: Lino (18.12., Review FF10BC74): am Handy füllte eine Anfrage mehr als den Bildschirm, die Zeit stand in jeder Kachel, die Schrift in den Bildern war angeschnitten.
+
+## 19.12.2026 – Gemeinsame Test-Fixtures für Python- und Shell-E2E (`86A64122`)
+
+- `scripts/e2e_lib.py` ist der gemeinsame Weg für Konto und Sitzung in wegwerfbaren SQLite- und MariaDB-Testdatenbanken. Szenarien nutzen denselben HTTP-, Prüf- und Standard-OAuth-Code. Spezifische OAuth-Prüfungen in Dot und Onboarding bleiben Teil des jeweiligen Szenarios.
+- 23 direkte Konto-Inserts banden die Skripte einzeln an das Schema. Der gemeinsame Helfer schreibt Konto und Sitzung atomar, der CI-Wächter verhindert neue direkte Konto-Inserts außerhalb des Helfers.
+
+## 18.12.2026: Telefon-Warnzeile nur einmal, keine Pfade in Oberflächentexten (Karte 5D150E0E)
+
+- Entscheidung:
+  - Warum ein Gespräch nicht geht, steht nur unter dem Knopf in der Seitenleiste („Dir fehlt die Freigabe für Gespräche.“, „Der Server hat keinen Zugang zu OpenAI.“, Monatslimit). An einer Rückfrage erscheint der Knopf nur, wenn ein Gespräch möglich ist, ohne eigene Zeile. **Ersetzt insoweit** „Sichtbare Zustände statt Verstecken … an jeder offenen Rückfrage“ (06.12., Karte 18ADA170); Seitenleiste und Handy-Kopfzeile bleiben immer sichtbar und erklären beim Antippen.
+  - Kein Text der PWA nennt einen Pfad im Repository (`docs/…`); Wächter `web/tests/i18nNoRepoPaths.test.ts`.
+- Grund: Auf „Für dich“ stand derselbe Knopf mit derselben Warnzeile zweimal; wer nur die App benutzt, hat keine Repository-Dateien.
+
+## 19.12.2026: Gespeicherte Filter kennen Zuständigkeit, Meilenstein und Frist (Karte 88FBA735)
+
+- Entscheidung:
+  - `DiscoveryCriteria` trägt `assignee` (`me`, `none`, Konto-ID, sonst Agentenname aus `claim_task`), `milestoneID` und `due` (`overdue`, `today`, `week`, `none`) mit derselben Bedeutung wie der Überblick-Filter (`overviewFilter.ts`); erledigte Karten zählen auch bei `overdue` mit. Kein zweiter Filterweg.
+  - Die Tagesgrenzen folgen `timeZone` der Abfrage (REST-Parameter, MCP `run_filter`), ohne Angabe UTC; die PWA schickt die Zone des Geräts.
+  - REST lehnt unbekannte Angaben in `criteria` mit `unknown_criteria` ab statt sie still zu verwerfen.
+  - PWA: „Gespeichert“ speichert alles, der Satz „Nicht mitgespeichert“ entfällt. Die Suche hat für die drei keine Menüs, zeigt sie als entfernbare Marken („Außerdem eingegrenzt“) und behält sie beim Überschreiben.
+- Ersetzt den Punkt „Gespeicherte Filter speichern nur, was `/v1/filters` kennt“ vom 13.12. (CAD98EE8).
+- Grund: Ein gespeicherter Filter zeigte sonst mehr Treffer als beim Speichern. Offen: Die Apple-Apps kennen die neuen Felder noch nicht (Rest auf der Karte).

@@ -442,8 +442,7 @@ struct SeatsService: Sendable {
         case nil, .null?: return nil
         case .string(let s)?:
             guard let cleaned = try LiveSessionService.clean(s, max: max, reason: "invalid_seats") else { return nil }
-            let flat = SecretFilter.redact(cleaned).text.split(whereSeparator: { $0.isWhitespace || $0.isNewline }).joined(separator: " ")
-            return flat.count > max ? String(flat.prefix(max - 1)) + "…" : flat
+            return SecretFilter.redact(cleaned).text.shortened(max, singleLine: true)
         default: throw invalid
         }
     }

@@ -4,36 +4,25 @@
 Real HTTP, a real voice attachment (M4A from afconvert/ffmpeg) and a real OAuth token for /mcp (register, authorize, consent, PKCE token).
 Usage: channel-brain-e2e.py BASE_URL SESSION_A SESSION_B SPEECH_M4A
 """
-import base64, hashlib, json, os, sys, urllib.error, urllib.parse, urllib.request, uuid
+import hashlib, sys, urllib.parse, uuid
+import re
+
+from functools import partial
+
+from e2e_lib import Checks, HTTP, access_token, call_tool, decode_json, rpc as mcp_rpc
 
 base, sess_a, sess_b, m4a_path = sys.argv[1:5]
-failures = []
 
-def check(name, cond, detail=""):
-    print(("ok   " if cond else "FAIL ") + name + ("" if cond else f" {detail}"))
-    if not cond: failures.append(name)
+check = Checks()
 
-class NoRedirect(urllib.request.HTTPRedirectHandler):
-    def redirect_request(self, *a, **k): return None
-opener = urllib.request.build_opener(NoRedirect)
 
-def http(method, path, body=None, token=None, raw=None, headers=None):
-    h = dict(headers or {})
-    if token: h["Authorization"] = f"Bearer {token}"
-    data = raw
-    if body is not None: data = json.dumps(body).encode(); h["Content-Type"] = "application/json"
-    req = urllib.request.Request(base + path, method=method, data=data, headers=h)
-    try:
-        with opener.open(req) as r: return r.status, r.read(), r.headers
-    except urllib.error.HTTPError as e: return e.code, e.read(), e.headers
+http_client = HTTP(base)
+http = http_client.response
 
-def j(b):
-    try: return json.loads(b)
-    except Exception: return None
 
 M = "/v1/channels/brain/messages"
-def post(body, tok=sess_a): st, b, _ = http("POST", M, body, tok); return st, j(b)
-def listing(query="", tok=sess_a): st, b, _ = http("GET", M + query, token=tok); return st, j(b)
+def post(body, tok=sess_a): st, b, _ = http("POST", M, body, tok); return st, decode_json(b)
+def listing(query="", tok=sess_a): st, b, _ = http("GET", M + query, token=tok); return st, decode_json(b)
 
 # Empty channel before any message
 st, body = listing()
@@ -64,12 +53,12 @@ for label, payload, want in (
     st, _ = post(payload)
     check(label, st == want, st)
 
-st, b, _ = http("POST", "/v1/projects", {"name": "Brain E2E"}, sess_a); project = j(b)["id"]  # the OAuth grant below needs a project
+st, b, _ = http("POST", "/v1/projects", {"name": "Brain E2E"}, sess_a); project = decode_json(b)["id"]  # the OAuth grant below needs a project
 # Real voice attachment without a task (since T1-3 a voice_in attachment must not belong to a task)
 data = open(m4a_path, "rb").read()
 st, b, _ = http("POST", "/v1/attachments/begin", {"filename": "memo.m4a", "role": "voice", "mediaType": "audio/mp4",
     "size": len(data), "checksum": hashlib.sha256(data).hexdigest()}, sess_a)
-cap = j(b)
+cap = decode_json(b)
 check("voice attachment begin 200", st == 200, (st, b))
 st, _, _ = http("PUT", cap["uploadURL"], token=cap["token"], raw=data, headers={"Content-Type": "application/octet-stream"})
 check("voice attachment PUT 204", st == 204, st)
@@ -114,31 +103,11 @@ check("since filter returns everything after the date", st == 200 and len(body["
 
 # MCP with a real OAuth token
 def oauth_token(scope):
-    st, b, _ = http("POST", "/oauth/register", {"client_name": "Channel E2E", "redirect_uris": ["http://127.0.0.1:54321/callback"]})
-    client = j(b)["client_id"]
-    verifier = "a" * 64
-    challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).decode().rstrip("=")
-    st, b, _ = http("GET", "/.well-known/oauth-protected-resource/mcp")
-    resource = j(b)["resource"]  # the audience the server binds grants to
-    q = urllib.parse.urlencode({"response_type": "code", "client_id": client, "redirect_uri": "http://127.0.0.1:54321/callback", "scope": scope,
-        "state": "s", "resource": resource, "code_challenge": challenge, "code_challenge_method": "S256"})
-    st, b, _ = http("GET", "/oauth/authorize?" + q, token=sess_a, headers={"Accept": "application/json"})
-    if st != 200: raise SystemExit(f"authorize failed: {st} {b[:200]}")
-    consent = j(b)["consent_token"]
-    st, b, _ = http("POST", "/oauth/consent", {"consent_token": consent, "approve": True, "project_ids": [project]}, sess_a)
-    code = urllib.parse.parse_qs(urllib.parse.urlparse(j(b)["redirect_uri"]).query)["code"][0]
-    st, b, _ = http("POST", "/oauth/token", {"grant_type": "authorization_code", "client_id": client, "resource": resource, "code": code,
-        "redirect_uri": "http://127.0.0.1:54321/callback", "code_verifier": verifier})
-    return j(b)["access_token"]
+    return access_token(http_client, sess_a, project, scope, "Channel E2E")
 
-def rpc(tok, method, params=None):
-    st, b, _ = http("POST", "/mcp", {"jsonrpc": "2.0", "id": 1, "method": method, "params": params or {}}, tok)
-    return st, j(b)
+rpc = partial(mcp_rpc, http_client)
 
-def tool(tok, name, args):
-    st, body = rpc(tok, "tools/call", {"name": name, "arguments": args})
-    res = body["result"]; text = res["content"][0]["text"]
-    return res.get("isError", False), text, j(text)
+tool = partial(call_tool, http_client)
 
 old = oauth_token("projects:read tasks:read")
 st, body = rpc(old, "tools/list")
@@ -172,7 +141,6 @@ st, body = listing(tok=sess_b)
 check("account B still sees only its own message", [m["text"] for m in body["items"]] == ["mine"], body)
 
 # createdAt carries milliseconds; two messages in the same second keep their order (REST and MCP)
-import re
 ms = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$")
 _, m1 = post({"kind": "text", "text": "ms one"})
 _, m2 = post({"kind": "text", "text": "ms two"})
@@ -184,5 +152,5 @@ check("REST list: newest first with ms createdAt", [m["id"] for m in body["items
 err, text, page = tool(full, "list_channel_messages", {"limit": 2})
 check("MCP list: newest first with ms createdAt", not err and [m["id"] for m in page["items"]] == [m2["id"], m1["id"]] and all(ms.match(m["createdAt"]) for m in page["items"]), text)
 
-print(f"\n{len(failures)} failure(s)" if failures else "\nall ok")
-sys.exit(1 if failures else 0)
+print(f"\n{len(check.failures)} failure(s)" if check.failures else "\nall ok")
+sys.exit(1 if check.failures else 0)

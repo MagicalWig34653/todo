@@ -5,6 +5,47 @@
 - **Stand:** `RoleAsk.id` (additiv, `chat.yaml` 1.4.0) = `subjectID` der Mitteilung `TODO_ROLE_REQUEST`; die Apple-App springt damit genau zu dieser Anfrage. PWA unverändert.
 - **Tests:** `RoleRequestPushTests.testOpenListCarriesTheSubjectOfTheNotification` zuerst rot (`[]`), dann grün; `RoleRequestPushTests|ChatTests|Contract` 67 Tests grün.
 
+## 19.12.2026: Gespeicherte Filter um Zuständigkeit, Meilenstein, Frist (`88FBA735`, f-7a560f15)
+
+- REST, `contracts/discovery.yaml` 1.2.0, `oauth-mcp.yaml` 1.47.0, Handbuch 1.101.0, PWA (Überblick und Suche). Kein Deploy.
+- Rot vor der Umsetzung: 3 Fehler in `DiscoveryTests`/`MCPDiscoveryToolsTests`, 2 in `web/tests/overviewFilter.test.ts`. Grün: 274 betroffene Swift-Tests (3 übersprungen), `scripts/web-check.sh overview-filter` (vitest 1500, Playwright 18/18). Volle Swift-Suite und MariaDB: CI.
+- Offen: Apple-Apps speichern und wenden die drei Angaben noch nicht an.
+
+## 18.12.2026: Pflege-Karten 3CBBE25C, 05A931DF, 5D150E0E (f-b4f4e99a)
+
+- OAuth-Aufräumfrist fest 7 Tage (`OAUTH_UNUSED_CLIENT_DAYS` entfällt); `.env.example` verlangt keinen Dateipfad mehr.
+- Text kürzen mit „…“ nur noch in `String.shortened(_:singleLine:)`.
+- Keine Repo-Pfade in PWA-Texten; Telefon-Warnzeile nur in der Seitenleiste, Rückfragen zeigen den Knopf nur, wenn ein Gespräch möglich ist (Bilder `docs/screenshots/5d150e0e/`). Apple-App nutzt noch die alten Wortlaute.
+- 19.12. (f-da677b54): origin/main eingemischt. Rot mit altem Produktcode: `OAuthRegistrationLimitTests` 2 Fehler, `ShortenedTextTests` 1 (15 Fundstellen), `scripts/test-secrets.sh` 67/68, `web/tests/i18nNoRepoPaths.test.ts` 1. Grün: test-secrets 68/68, vitest 1500, `scripts/web-check.sh phone-entry for-you`, betroffene Swift-Tests; Gesamtsuite in der CI.
+
+## 19.12.2026 – Gemeinsame E2E-Helfer (`86A64122`, `A413EDC9`, f-65458dd1)
+
+- `scripts/e2e_lib.py` bündelt HTTP, Prüfungen, OAuth/PKCE, MCP-Aufrufe und Testkonten. SQLite und MariaDB legen Konto und Sitzung in einer Transaktion an. Die Skripte für Dot und Onboarding behalten ihre eigenen OAuth-Prüfschritte, weil sie den offiziellen MCP-Client bzw. die Zustimmung ohne bestehendes Projekt testen.
+- `scripts/test-e2e-account-fixtures.sh` läuft im CI-Job für Deploy-Skripte. Vor der Umstellung Exit 1 mit 23 Fundstellen, danach Exit 0. Die 20 Backend-E2E-Skripte aus CI liefen lokal grün, dazu `assignment`, `usage` und `session-lifetime` gegen eine eigene MariaDB. PWA-Prüfung mit 1499 Vitest-Tests und den drei Chromium-Spezifikationen der CI grün. Die beiden lokalen SFTP-/FTPS-E2E und der Pipeline-Runner mit Testprogramm liefen ebenfalls grün.
+- `A413EDC9` nutzt den in `143a745c` eingeführten Abgleich. Die Probe mit `AgentManual.version = 1.101.0` ergab 1794 Tests, 42 übersprungen und genau einen Fehler in `AgentManualTests.testEmbeddedManualIsCurrent`. Anschließend wurde die Version zurückgestellt.
+
+## 18.12.2026: Mockup „Wer antwortet?“ und Umschalter API / Runner (Karten `C7042994`, `152C59C9`, f-6d969fbc; nur Entwurf, kein Produktcode)
+
+- `design/ux-konzept/chat-absender/`: zwölf Tafeln (PNG) und `wer-antwortet-r3.pdf`; PWA und Apple, hell und dunkel, Handy und Rechner. Bilder und Review mit sieben Fragen an Karte `C7042994`.
+- Nachbesserung nach Abnahme (18.12.): Vorhersage im Review wie im Karten-Chat (jede neue Nachricht geht wieder zuerst an die API), „Projekt-Agent“ als Absender (Frage 7), Sicht eines Kontos ohne API-Recht, Karten-Chat mit nicht erreichbarem Runner.
+- Geprüft: `render.mjs` ohne Befund (Kontrast ≥ 4,5:1, nichts abgeschnitten); Tafeln und PDF angesehen. Keine Produkttests nötig.
+- Offen: Linos Antworten; danach Bau in PWA und Apple-Apps.
+- Für den Bau: Der Server muss je Nachricht den Absenderweg (API, Runner, Brain) und vorab den voraussichtlichen Antwortenden liefern; heute nennt `list_comments` bei Agenten `authorName` „Lino“. Dazu nötig: Agenten melden ihre Art (Brain oder Projekt-Agent), und der Karten-Chat braucht die Meldung, ob der Runner erreichbar ist.
+
+## 18.12.2026: Datei-Kacheln einer Review am Handy knapper (Karte `5E6CA66C`, f-9e948ef1; nur PWA, kein Deploy, keine Apple-App)
+
+- Handy: vier Kacheln samt PDF, dann „Alle n Dateien zeigen“ (Block im Beispiel mit 11 Dateien 411 statt 922 px hoch); Upload-Zeit einmal oben, wenn alle gleich; Bilder ganz. Regel: `tileSpots`, `sharedUploadTime` in `web/src/lib/attachments.ts`.
+- Tests zuerst rot, dann grün: `web/tests/reviewTiles.test.ts`, Block „file tiles“ in `web/e2e/review-attachments.spec.ts`.
+- Offen: nichts am Code; Auslieferung mit Linos nächstem Server-Deploy.
+
+## 18.12.2026: Push für wartende Deploys (Karte `44C2DC50`, f-f5df1704; Server und PWA, kein Deploy, keine Apple-App)
+
+- Nachforderung Abnahme: Der Erinnerungs-Schalter steht eingerückt unter „Zur Prüfung und Freigabe“ und sagt, dass er davon abhängt; Schaltertest jetzt in `web/e2e/deploy-reminder.spec.ts` (läuft im E2E auf main, vorher nur `mail.spec.ts` von Hand). Lino hat 2285A601 am 18.12. beantwortet: wie gebaut; Tipp → Plan ist Folgekarte `5BD05C0D`.
+- Nachtrag (Antwort Brain, Frage 2285A601 von Lino beantwortet, Folgekarte 5BD05C0D): die Push-Nutzlast trägt `url` = `/project/<id>/deploy?target=<Ziel>&plan=<Plan>`; Tipp → Plan in der Apple-App ist eine Folgekarte.
+- Ein angefragter Deploy geht per APNs an alle mit Projektrecht `edit` (nicht an die Person, die selbst angefragt hat); nach 4 Stunden höchstens eine Erinnerung (`deploy_reminder`, in der PWA abschaltbar). `contracts/push.yaml` 1.7.0, keine Migration.
+- Tipp: Die Apple-App öffnet das Projekt (`kind: comment` ohne Karte). Den Plan selbst öffnet sie erst mit einem eigenen App-Schritt; in der PWA führt „Für dich“ → „Zum Plan“ dorthin. Web-Push gibt es nicht (ADR 0021).
+- Tests: `DeployPushTests` und Schalter in `web/e2e/mail.spec.ts` zuerst rot, dann grün; `swift test` 1794 Tests (sechs Teile parallel), vitest 1492, `svelte-check` 0 Fehler, `waiting-deploys.spec.ts` 7/7 gegen echten SFTP-Server.
+
 ## 17.12.2026: Wacklige E2E `overview-filter` und `answer-no-jump` (Karten `C611B0B3`, `7C6E41EA`, f-8ac176f2; nur Doku, kein Deploy)
 
 - `overview-filter` („Filtern lädt nichts nach“): Ursache war die Zähler-Abfrage der Seitenleiste (`scope=account…limit=1`), die ein Live-Hinweis jederzeit auslöst (CI-Lauf `49729714353`, erster Versuch). Behoben seit `5e4b58b8` (#215).

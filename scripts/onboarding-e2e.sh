@@ -45,29 +45,30 @@ wait_ready() { for i in $(seq 1 40); do curl -fs http://127.0.0.1:28921/health/r
 case "$mode" in
   compose)
     docker compose --profile app up -d --build --wait backend
-    sqlcmd() { docker compose exec -T db mariadb -uroot -pe2e-root-only todo -e "$1"; }
-    uuid_sql() { printf "UNHEX(REPLACE('%s','-',''))" "$1"; } ;;
+    ;;
   devdb)
     docker exec todo-dev-db-1 mariadb -uroot -pdev-root-only -e "CREATE DATABASE todo_onboard_e2e CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
     export DATABASE_DRIVER=mariadb DB_HOST=127.0.0.1 DB_PORT=23306 DB_NAME=todo_onboard_e2e DB_USER=root DB_PASSWORD=dev-root-only
     "$native" migrate --yes >/dev/null
     "$native" serve --hostname 127.0.0.1 --port 28921 >"$scratch/backend.log" 2>&1 & backend_pid=$!; wait_ready
-    sqlcmd() { docker exec -i todo-dev-db-1 mariadb -uroot -pdev-root-only todo_onboard_e2e -e "$1"; }
-    uuid_sql() { printf "UNHEX(REPLACE('%s','-',''))" "$1"; } ;;
+    ;;
   sqlite)
     export DATABASE_DRIVER=sqlite DB_NAME="$scratch/e2e.sqlite"
     "$native" migrate --yes >/dev/null
     "$native" serve --hostname 127.0.0.1 --port 28921 >"$scratch/backend.log" 2>&1 & backend_pid=$!; wait_ready
-    sqlcmd() { sqlite3 "$scratch/e2e.sqlite" "$1"; }
-    uuid_sql() { printf "'%s'" "$(printf '%s' "$1" | tr 'a-f' 'A-F')"; } ;;
+    ;;
   *) echo "unknown E2E_MODE $mode" >&2; exit 2 ;;
 esac
 
-# Test account + session straight in the database (the passkey ceremony needs a browser; OAuth below is the real flow).
-session=$(openssl rand -hex 24)
-hash=$(printf '%s' "$session" | openssl dgst -sha256 -r | cut -d' ' -f1)
-uid=$(uuidgen | tr 'A-Z' 'a-z'); sid=$(uuidgen | tr 'A-Z' 'a-z')
-if [ "$mode" = sqlite ]; then now=$(date +%s); exp=$((now + 86400)); else now="NOW()"; exp="DATE_ADD(NOW(), INTERVAL 1 DAY)"; fi
-sqlcmd "INSERT INTO users (id, display_name, is_admin, created_at) VALUES ($(uuid_sql "$uid"),'E2E User',1,$now);
-INSERT INTO sessions (id, user_id, token_hash, expires_at, created_at) VALUES ($(uuid_sql "$sid"),$(uuid_sql "$uid"),'$hash',$exp,$now);"
+# Seed the test login before exercising the real OAuth flow.
+case "$mode" in
+  compose)
+    container=$(docker compose ps -q db)
+    session=$(DATABASE_DRIVER=mariadb E2E_MARIADB_CONTAINER="$container" DB_PASSWORD="$DB_ROOT_PASSWORD" \
+      python3 -I scripts/e2e_lib.py --admin "E2E User") ;;
+  devdb)
+    session=$(E2E_MARIADB_CONTAINER=todo-dev-db-1 python3 -I scripts/e2e_lib.py --admin "E2E User") ;;
+  sqlite)
+    session=$(python3 -I scripts/e2e_lib.py --admin "E2E User") ;;
+esac
 python3 scripts/onboarding-e2e.py "http://127.0.0.1:28921" "$session" "$scratch/repo" "MODE=$mode SCRATCH=$scratch sh \"$PWD/scripts/onboarding-age.sh\""

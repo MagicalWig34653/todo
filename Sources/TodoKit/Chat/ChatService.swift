@@ -103,7 +103,7 @@ struct ChatService: Sendable {
     }
 
     private static func preview(_ body: String, name: String?, kind: String?, at: Date) -> ChatMessagePreview {
-        ChatMessagePreview(authorName: name, authorKind: kind, body: PushContent.clip(body, previewLength), createdAt: at)
+        ChatMessagePreview(authorName: name, authorKind: kind, body: body.shortened(previewLength, singleLine: true), createdAt: at)
     }
 
     // MARK: Thread list

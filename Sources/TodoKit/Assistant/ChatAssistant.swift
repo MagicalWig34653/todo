@@ -348,8 +348,6 @@ enum ChatAssistant {
 
     // MARK: Context
 
-    private static func clip(_ text: String, _ limit: Int) -> String { text.count > limit ? String(text.prefix(limit - 1)) + "…" : text }
-
     private static func iso(_ date: Date?) -> String { date.map { ISO8601DateFormatter().string(from: $0) } ?? "" }
 
     /// The JSON the model reads. Only what the chat needs; no person names, no ids.
@@ -363,18 +361,18 @@ enum ChatAssistant {
             .filter { $0.id != comment.id }
             .map { c -> [String: String] in
                 ["von": c.authorKind == "agent" ? "Agent \(c.authorLabel ?? "")".trimmingCharacters(in: .whitespaces) : "Person",
-                 "zeit": iso(c.createdAt), "text": clip(c.body, 2000)]
+                 "zeit": iso(c.createdAt), "text": c.body.shortened(2000)]
             }
         let notes = try await TaskProgressNote.query(on: db).filter(\.$taskID == task.id!).sort(\.$createdAt, .descending).limit(5).all()
-            .reversed().map { ["zeit": iso($0.createdAt), "text": clip($0.note, 1000)] }
+            .reversed().map { ["zeit": iso($0.createdAt), "text": $0.note.shortened(1000)] }
         var subject: [String: String] = [:]
         if let q = comment.questionID, let question = try await TaskQuestion.find(q, on: db) {
-            subject = ["art": "Frage", "text": clip(question.prompt, 2000), "stand": question.state]
-            if let answer = question.answer { subject["antwort"] = clip(answer, 1000) }
+            subject = ["art": "Frage", "text": question.prompt.shortened(2000), "stand": question.state]
+            if let answer = question.answer { subject["antwort"] = answer.shortened(1000) }
         } else if let r = comment.reviewID, let review = try await TaskReview.find(r, on: db) {
-            subject = ["art": "Review", "text": clip(review.summary, 2000), "stand": review.state]
+            subject = ["art": "Review", "text": review.summary.shortened(2000), "stand": review.state]
         }
-        let card: [String: String] = ["titel": task.title, "beschreibung": clip(task.details, 4000), "status": task.status]
+        let card: [String: String] = ["titel": task.title, "beschreibung": task.details.shortened(4000), "status": task.status]
         var input: [String: Any] = ["projekt": project?.name ?? "", "karte": card, "verlauf": Array(history), "fortschritt": Array(notes),
                                     "neue_nachricht": ["zeit": iso(comment.createdAt), "text": comment.body]]
         if !subject.isEmpty { input["chat_gegenstand"] = subject }
@@ -443,7 +441,7 @@ enum ChatAssistant {
             bearer = word.lowercased().hasSuffix("bearer")
             result += (secret || bearer || !isClean(word) || isPathOrLink(word) ? "…" : word) + separator
         }
-        return clip(result, limit)
+        return result.shortened(limit)
     }
 
     /// One pass over the word: two slashes, a slash that starts a path ("/etc", "../x") or one behind a domain ("a.de/x").

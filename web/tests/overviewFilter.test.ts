@@ -9,7 +9,6 @@ import {
 	matches,
 	needsDetails,
 	savableCriteria,
-	unsavedDimensions,
 	type Facts,
 	type OverviewFilter
 } from '../src/lib/overviewFilter';
@@ -125,17 +124,18 @@ describe('overview filter: link', () => {
 });
 
 describe('overview filter: saved filters of the account', () => {
-	it('saves q, label, status and the project; nothing to save without them', () => {
-		const filter = f({ text: ' login ', labelID: 'L-00000001', status: 'open', who: { kind: 'me' }, due: 'overdue' });
-		expect(savableCriteria(filter, 'P-00000001')).toEqual({ q: 'login', projectID: 'P-00000001', labelID: 'L-00000001', status: 'open' });
-		expect(savableCriteria(f({ who: { kind: 'me' } }), 'P-00000001')).toBeNull();
-		expect(savableCriteria(f({ due: 'week', milestoneID: 'M-00000001' }), 'P-00000001')).toBeNull();
+	it('saves every active dimension with the project; nothing to save without a filter', () => {
+		const filter = f({ text: ' login ', labelID: 'L-00000001', status: 'open', who: { kind: 'me' }, milestoneID: 'M-00000001', due: 'overdue' });
+		expect(savableCriteria(filter, 'P-00000001')).toEqual({ q: 'login', projectID: 'P-00000001', labelID: 'L-00000001', status: 'open', assignee: 'me', milestoneID: 'M-00000001', due: 'overdue' });
+		expect(savableCriteria(f({ who: { kind: 'nobody' } }), 'P-00000001')).toEqual({ projectID: 'P-00000001', assignee: 'none' });
+		expect(savableCriteria(EMPTY_FILTER, 'P-00000001')).toBeNull();
 	});
 
-	it('names what the server cannot store yet', () => {
-		expect(unsavedDimensions(f({ who: { kind: 'nobody' }, due: 'none', status: 'open' }))).toEqual(['who', 'due']);
-		expect(unsavedDimensions(f({ milestoneID: 'M-00000001' }))).toEqual(['milestone']);
-		expect(unsavedDimensions(EMPTY_FILTER)).toEqual([]);
+	it('keeps each kind of responsibility through saving and applying', () => {
+		for (const who of [{ kind: 'me' }, { kind: 'nobody' }, { kind: 'person', id: '0B0F1C2D-1111-2222-3333-444455556666' }, { kind: 'agent', name: 'claude-code@e2e' }] as const) {
+			const filter = f({ who, due: 'week', milestoneID: 'M-00000001' });
+			expect(filterFromCriteria(savableCriteria(filter, 'P-00000001')!)).toEqual(filter);
+		}
 	});
 
 	it('applying a saved filter replaces the whole filter', () => {

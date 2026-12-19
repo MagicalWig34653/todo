@@ -57,6 +57,19 @@ async function snap(name: string) {
 	await anna.emulateMedia({ colorScheme: 'light' });
 }
 
+async function snapPage(name: string) {
+	const shots = process.env.E2E_SHOTS;
+	if (!shots) return;
+	for (const [device, size, scheme] of [['desktop', { width: 1280, height: 860 }, 'light'], ['handy', { width: 390, height: 844 }, 'dark']] as const) {
+		await anna.setViewportSize(size);
+		await anna.emulateMedia({ colorScheme: scheme });
+		await waitForStableVisuals(anna);
+		await anna.screenshot({ animations: 'disabled', path: join(shots, `${name}-${device}-${scheme}.png`) });
+	}
+	await anna.setViewportSize({ width: 1280, height: 900 });
+	await anna.emulateMedia({ colorScheme: 'light' });
+}
+
 async function call<T>(method: 'get' | 'post' | 'put' | 'patch' | 'delete', url: string, data?: unknown): Promise<T> {
 	const r = await anna.request[method](url, method === 'get' ? undefined : { ...json, ...(method === 'delete' ? {} : { data: data ?? {} }) });
 	expect(r.ok(), `${method} ${url}: ${r.status()} ${await r.text()}`).toBeTruthy();
@@ -281,9 +294,8 @@ test('saved filters: save, apply, delete', async () => {
 	await select('Status').selectOption({ label: 'Offen' });
 	await select('Zuständig').selectOption({ label: 'Mir' });
 	await bar().getByTestId('of-saved').click();
-	// Responsibility cannot be stored on the server yet: the dialog says so
-	await expect(anna.getByTestId('of-save-note')).toContainText('Nicht mitgespeichert: Zuständigkeit');
-	await expect(anna.getByTestId('of-save-note')).not.toContainText(/Server|Link/);
+	// Everything that is set is saved: no note about something left out
+	await expect(anna.getByTestId('of-save-note')).toHaveCount(0);
 	await expect(anna.getByText('für alle Projekte')).toBeVisible();
 	await expect(anna.getByText(/ohne Projekt/)).toHaveCount(0);
 	await anna.getByLabel('Name des Filters').fill('Backend offen');
@@ -297,14 +309,14 @@ test('saved filters: save, apply, delete', async () => {
 	await anna.keyboard.press('Escape');
 	await reset();
 	await expectCards(...Object.values(CARDS));
-	// Applying replaces the whole filter (the responsibility of before is gone)
+	// Applying replaces the whole filter (the due date of before is gone)
 	await select('Frist').selectOption({ label: 'Überfällig' });
 	await bar().getByTestId('of-saved').click();
 	await anna.getByTestId('of-saved-item').filter({ hasText: 'Backend offen' }).getByRole('button', { name: 'Anwenden' }).click();
 	await expect(select('Label')).toHaveValue(/.+/);
 	await expect(select('Status')).toHaveValue('open');
 	await expect(select('Frist')).toHaveValue('');
-	await expect(select('Zuständig')).toHaveValue('');
+	await expect(select('Zuständig')).toHaveValue('me');
 	await expectCards(CARDS.login);
 	await anna.keyboard.press('Escape');
 	await bar().getByTestId('of-saved').click();
@@ -313,6 +325,86 @@ test('saved filters: save, apply, delete', async () => {
 	await expect(anna.getByText('Noch keine gespeicherten Filter')).toBeVisible();
 	await anna.keyboard.press('Escape');
 	await reset();
+});
+
+test('saved filters keep responsibility, milestone and due date: reopened they show the same cards', async () => {
+	const save = async (name: string) => {
+		await bar().getByTestId('of-saved').click();
+		await anna.getByLabel('Name des Filters').fill(name);
+		await anna.getByRole('button', { name: 'Aktuellen Filter speichern' }).click();
+		await expect(anna.getByTestId('of-saved-item').filter({ hasText: name })).toBeVisible();
+		await anna.keyboard.press('Escape');
+		await reset();
+	};
+	const apply = async (name: string) => {
+		await bar().getByTestId('of-saved').click();
+		await anna.getByTestId('of-saved-item').filter({ hasText: name }).getByRole('button', { name: 'anwenden' }).click();
+		await anna.keyboard.press('Escape');
+	};
+	await reset();
+	await select('Zuständig').selectOption({ label: 'Mir' });
+	await select('Meilenstein').selectOption({ label: 'Beta' });
+	await select('Frist').selectOption({ label: 'Überfällig' });
+	await expectCards(CARDS.login);
+	await save('Meine überfälligen in Beta');
+	await select('Zuständig').selectOption({ label: 'claude-code@e2e' });
+	await select('Frist').selectOption({ label: 'Nächste 7 Tage' });
+	await expectCards(CARDS.overview);
+	await save('Agent diese Woche');
+	await select('Zuständig').selectOption({ label: BEN });
+	await select('Frist').selectOption({ label: 'Ohne Frist' });
+	await expectCards(CARDS.bens);
+	await save('Ben ohne Frist');
+
+	await anna.goto(`/project/${projectID}/overview`);
+	await expect(bar()).toBeVisible();
+	await expectCards(...Object.values(CARDS));
+	await apply('Meine überfälligen in Beta');
+	await expectCards(CARDS.login);
+	await expect(select('Zuständig')).toHaveValue('me');
+	await expect(select('Meilenstein')).toHaveValue(milestoneID);
+	await expect(select('Frist')).toHaveValue('overdue');
+	await snap('gespeichert-angewendet');
+	await bar().getByTestId('of-saved').click();
+	await snap('gespeichert-liste');
+	await anna.keyboard.press('Escape');
+	await apply('Agent diese Woche');
+	await expectCards(CARDS.overview);
+	await apply('Ben ohne Frist');
+	await expectCards(CARDS.bens);
+
+	// The search page runs the same saved filter, says what narrows it and keeps that when overwriting
+	await anna.goto('/search');
+	await anna.getByRole('button', { name: 'Filter Meine überfälligen in Beta anwenden' }).click();
+	await expect(anna.getByTestId('search-hit')).toHaveCount(1);
+	await expect(anna.getByTestId('search-hit')).toContainText(CARDS.login);
+	const extras = anna.getByTestId('search-extra');
+	await expect(extras).toHaveText([/Zuständig: Mir/, /Meilenstein: Beta/, /Frist: Überfällig/]);
+	await snapPage('suche-filter');
+	await anna.getByRole('button', { name: 'Filter Meine überfälligen in Beta mit der aktuellen Suche überschreiben' }).click();
+	await expect
+		.poll(async () => (await call<{ items: { name: string; criteria: Record<string, string> }[] }>('get', '/v1/filters')).items.find((f) => f.name === 'Meine überfälligen in Beta')?.criteria)
+		.toMatchObject({ assignee: 'me', milestoneID, due: 'overdue', projectID });
+	// Removing one narrows less
+	await anna.getByRole('button', { name: 'Frist: Überfällig entfernen' }).click();
+	await expect(extras).toHaveCount(2);
+	await anna.getByRole('button', { name: 'Suchen', exact: true }).click();
+	await expect(anna.getByTestId('search-hit')).toContainText([CARDS.login]);
+	// A deleted milestone is named as such, and removing its chip brings the hits back
+	const gone = await call<{ id: string }>('post', '/v1/planning/milestones', { projectID, title: 'Alt', dueAt: null });
+	await call('post', '/v1/filters', { name: 'Altes Ziel', criteria: { projectID, milestoneID: gone.id } });
+	await call('delete', `/v1/planning/milestones/${gone.id}`);
+	await anna.goto('/search');
+	await anna.getByRole('button', { name: 'Filter Altes Ziel anwenden' }).click();
+	await expect(extras).toHaveText([/Meilenstein: Nicht mehr vorhanden/]);
+	await snapPage('suche-meilenstein-fehlt');
+	await anna.getByRole('button', { name: 'Meilenstein: Nicht mehr vorhanden entfernen' }).click();
+	await anna.getByRole('button', { name: 'Suchen', exact: true }).click();
+	await expect(anna.getByTestId('search-hit')).toHaveCount(Object.keys(CARDS).length + 1); // the cards and the project
+	problems.length = 0; // the refused run of the outdated filter is the expected 404
+	for (const f of (await call<{ items: { id: string }[] }>('get', '/v1/filters')).items) await call('delete', `/v1/filters/${f.id}`);
+	await anna.goto(`/project/${projectID}/overview`);
+	await expect(bar()).toBeVisible();
 });
 
 test('milestones that are loading or fail say so instead of showing wrong cards', async () => {

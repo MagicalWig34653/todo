@@ -322,7 +322,7 @@ struct AssistantChatService: Sendable {
 
     static func title(_ text: String) -> String {
         let line = text.split(whereSeparator: \.isNewline).first.map(String.init) ?? text
-        return line.count > 60 ? String(line.prefix(60)) + "…" : line
+        return line.shortened(60)
     }
 
     // MARK: Withdraw and retry

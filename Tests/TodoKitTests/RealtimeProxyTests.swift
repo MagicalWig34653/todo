@@ -96,6 +96,24 @@ final class RealtimeProxyTests: XCTestCase {
         return try XCTUnwrap(UUID(uuidString: q.body?["id"] as? String ?? ""))
     }
 
+    /// Card 05A931DF: several hits name their project shortened, like every other answer of the lookup.
+    func testLookUpMatchesShortenALongProjectName() async throws {
+        let long = String(repeating: "Langname ", count: 9) + "Ende"
+        try await run(prepare: { f in
+            let p = try await f.app.json(.POST, "/v1/projects", ["name": long], token: f.human)
+            let projectID = try XCTUnwrap(p.body?["id"] as? String)
+            for title in ["Zebra eins", "Zebra zwei"] {
+                _ = try await f.app.json(.POST, "/v1/tasks", ["projectID": projectID, "title": title], token: f.human)
+            }
+        }) { _, s, wire in
+            await s.open()
+            await say(s, "Was ist mit Zebra?")
+            await call(s, "look_up", ["query": "Zebra"], id: "m1")
+            let matches = try XCTUnwrap(output(wire, "m1")["matches"] as? [[String: Any]], "\(output(wire, "m1"))")
+            XCTAssertEqual(matches.map { $0["projekt"] as? String }, Array(repeating: long.shortened(60), count: 2))
+        }
+    }
+
     /// Card 46BB1215: a booking that fails is not swallowed; it is logged with the amount and the answer goes on.
     func testAFailedCostBookingIsLoggedAndTheAnswerGoesOn() async throws {
         let capture = LogCapture()
