@@ -105,6 +105,31 @@ extension MCPDiscoveryToolsTests {
         }
     }
 
+    func testRunFilterByAssigneeMilestoneAndDue() async throws {
+        try await fixture { f, access in
+            let db = f.test.app.db
+            let mine = TodoTask(ownerID: try f.user.requireID(), projectID: try f.project.requireID(), title: "Mine", details: "")
+            mine.assigneeID = try f.user.requireID(); try await mine.save(on: db)
+            try await TodoTask(ownerID: f.user.requireID(), projectID: f.project.requireID(), title: "Loose", details: "").save(on: db)
+            let planning = TaskPlanning(taskID: try mine.requireID()); planning.dueAt = Date().addingTimeInterval(-86400 * 2); try await planning.create(on: db)
+            let milestone = PlanningMilestone(projectID: try f.project.requireID(), title: "Beta", dueAt: nil); try await milestone.save(on: db)
+            try await PlanningMilestoneTask(milestone.requireID(), mine.requireID()).save(on: db)
+            let milestoneID = try milestone.requireID().uuidString
+            let query = ["assignee": "me", "milestoneID": milestoneID, "due": "overdue"]
+            let created = try await call(f, "create_filter", ["name": "Mine late", "query": query], access)
+            XCTAssertFalse(created.error, created.text)
+            let id = try XCTUnwrap((created.value as? [String: Any])?["id"] as? String)
+            let result = try await call(f, "run_filter", ["filterID": id, "timeZone": "Europe/Berlin"], access)
+            XCTAssertFalse(result.error, result.text)
+            let items = (result.value as? [String: Any])?["items"] as? [[String: Any]]
+            XCTAssertEqual(items?.map { $0["id"] as? String }, [mine.id?.uuidString])
+            let hidden = PlanningMilestone(projectID: try f.other.requireID(), title: "Secret", dueAt: nil); try await hidden.save(on: db)
+            let hiddenID = try hidden.requireID().uuidString
+            let denied = try await call(f, "create_filter", ["name": "x", "query": ["milestoneID": hiddenID]], access)
+            XCTAssertEqual(denied.text, "not_found")
+        }
+    }
+
     func testEveryToolRequiresItsScopeAndExistingConnectionsDoNotGainScopes() async throws {
         let f = try await OAuthFixture.make()
         do {

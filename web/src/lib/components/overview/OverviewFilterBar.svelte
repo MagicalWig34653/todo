@@ -10,7 +10,6 @@
 		filterFromCriteria,
 		isActive,
 		savableCriteria,
-		unsavedDimensions,
 		type DueKind,
 		type OverviewFilter,
 		type Who
@@ -93,7 +92,6 @@
 	const saved = $derived(workspace.filters.filter((f) => !f.criteria.projectID || f.criteria.projectID === projectID));
 	let savedName = $state('');
 	const criteria = $derived(savableCriteria(filter, projectID));
-	const unsaved = $derived(unsavedDimensions(filter).map((d) => t(`of.saved.dim.${d}` as MessageKey)));
 	async function saveCurrent() {
 		const name = savedName.trim();
 		if (!criteria || !name) return;
@@ -267,8 +265,6 @@
 							<Button type="submit" size="sm" disabled={!criteria || !savedName.trim()}>{t('of.saved.save')}</Button>
 							{#if !criteria}
 								<p class="text-muted-foreground text-xs" data-testid="of-save-note">{t('of.saved.nothing')}</p>
-							{:else if unsaved.length}
-								<p class="text-muted-foreground text-xs" data-testid="of-save-note">{t('of.saved.note', { what: unsaved.join(', ') })}</p>
 							{/if}
 						</form>
 					</div>
