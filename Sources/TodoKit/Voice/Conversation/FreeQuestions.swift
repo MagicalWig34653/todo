@@ -74,7 +74,7 @@ enum FreeQuestions {
         guard let first = hits.first else { return ["error": .string("not_found")] }
         if hits.count == 1 { return try await card(first) }
         return ["matches": .array(hits.prefix(5).map {
-            .object(["titel": .string($0.title.shortened(80)), "projekt": .string(names[$0.projectID] ?? "".shortened(60)),
+            .object(["titel": .string($0.title.shortened(80)), "projekt": .string((names[$0.projectID] ?? "").shortened(60)),
                      "status": .string(CardLookup.status[$0.status] ?? $0.status)])
         })]
     }
