@@ -6,24 +6,15 @@ Usage: voice-attachments-e2e.py BASE_URL SESSION_A SESSION_B FILES_DIR
 FILES_DIR contains: speech.m4a, speech.wav (real, short), and the boundary files written by the shell wrapper:
 m4a_120s.m4a, m4a_121s.m4a, wav_120s.wav, wav_121s.wav, m4a_5mib.m4a, m4a_5mib_plus1.m4a, fake.m4a (PNG bytes), tone.mp3 (real MP3).
 """
-import hashlib, json, os, sys, urllib.request, urllib.error
+import hashlib, json, os, sys
+
+from e2e_lib import Checks, HTTP
 
 base, sess_a, sess_b, files = sys.argv[1:5]
-failures = []
 
-def check(name, cond, detail=""):
-    print(("ok   " if cond else "FAIL ") + name + ("" if cond else f" {detail}"))
-    if not cond: failures.append(name)
+check = Checks()
 
-def http(method, path, body=None, token=None, raw=None, headers=None):
-    h = dict(headers or {})
-    if token: h["Authorization"] = f"Bearer {token}"
-    data = raw
-    if body is not None: data = json.dumps(body).encode(); h["Content-Type"] = "application/json"
-    req = urllib.request.Request(base + path, method=method, data=data, headers=h)
-    try:
-        with urllib.request.urlopen(req) as r: return r.status, r.read(), r.headers
-    except urllib.error.HTTPError as e: return e.code, e.read(), e.headers
+http = HTTP(base, follow_redirects=True).response
 
 def jsonb(b):
     try: return json.loads(b)
@@ -88,5 +79,5 @@ png = bytes.fromhex("89504e470d0a1a0a") + b"\0" * 20
 st, _ = upload("x.png", "image/png", role="result", data=png)
 check("existing image/result path unchanged", st == 200, st)
 
-print("FAILED: " + ", ".join(failures) if failures else "ALL OK")
-sys.exit(1 if failures else 0)
+print("FAILED: " + ", ".join(check.failures) if check.failures else "ALL OK")
+sys.exit(1 if check.failures else 0)

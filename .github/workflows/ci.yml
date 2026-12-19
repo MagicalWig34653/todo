@@ -137,6 +137,8 @@ jobs:
       # Every scripts/*-e2e.sh runs in a workflow or stands with a reason in scripts/e2e-ausnahmen.txt (card 55363CAD).
       - name: E2E scripts are registered
         run: scripts/test-e2e-registered.sh
+      - name: E2E accounts use the shared fixture helper
+        run: scripts/test-e2e-account-fixtures.sh
       - name: settings.sh (menu, CLI, secrets, atomic write)
         run: scripts/test-settings.sh
       - name: deploy branch file list (settings.sh runtime files)

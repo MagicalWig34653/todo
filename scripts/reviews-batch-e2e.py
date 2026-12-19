@@ -5,26 +5,20 @@ Real HTTP, three accounts (owner A, stranger B, read-only collaborator C), 12 re
 the rate limit, and the derived brainRecommended field (a real mandated OAuth connection comments over MCP; ADR 0032 addendum).
 Usage: reviews-batch-e2e.py BASE_URL SESSION_A SESSION_B SESSION_C USER_ID_C SQLITE_PATH
 """
-import base64, hashlib, json, subprocess, sys, urllib.error, urllib.parse, urllib.request, uuid
+import subprocess, sys, uuid
+
+from e2e_lib import Checks, HTTP, decode_json, named_connection
 
 base, tok_a, tok_b, tok_c, uid_c, db = sys.argv[1:7]
-failures = []
 
-def check(name, cond, detail=""):
-    print(("ok   " if cond else "FAIL ") + name + ("" if cond else f" {detail}"))
-    if not cond: failures.append(name)
+check = Checks()
+
+http_client = HTTP(base, follow_redirects=True)
+
 
 def http(method, path, body=None, token=None):
-    h = {}
-    if token: h["Authorization"] = f"Bearer {token}"
-    data = None
-    if body is not None: data = json.dumps(body).encode(); h["Content-Type"] = "application/json"
-    req = urllib.request.Request(base + path, method=method, data=data, headers=h)
-    try:
-        with urllib.request.urlopen(req) as r: raw, st, hd = r.read(), r.status, r.headers
-    except urllib.error.HTTPError as e: raw, st, hd = e.read(), e.code, e.headers
-    try: return st, json.loads(raw), hd
-    except Exception: return st, None, hd
+    status, payload, headers = http_client.response(method, path, body, token)
+    return status, decode_json(payload), headers
 
 def batch(ids, decision="accept", note=None, token=tok_a):
     body = {"decisions": [{"reviewID": i} for i in ids], "decision": decision}
@@ -96,24 +90,9 @@ check("3 review.changes_requested events", events("review.changes_requested") ==
 # given by the person over REST, comment written over MCP add_comment into the chat of the review.
 rid, tid = reviews[8], tasks[8]
 SCOPES = "projects:read tasks:read comments:write"
-resource = http("GET", "/.well-known/oauth-protected-resource/mcp")[1]["resource"]
 
 def connect(session, name, project_ids):
-    """Real OAuth: register, authorize, consent (with the connection name), PKCE token. Returns (access token, grant id)."""
-    st, b, _ = http("POST", "/oauth/register", {"client_name": "Reviews Batch E2E", "redirect_uris": ["http://127.0.0.1:54321/callback"]})
-    client = b["client_id"]
-    verifier = "a" * 64
-    challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).decode().rstrip("=")
-    q = urllib.parse.urlencode({"response_type": "code", "client_id": client, "redirect_uri": "http://127.0.0.1:54321/callback", "scope": SCOPES,
-        "state": "s", "resource": resource, "code_challenge": challenge, "code_challenge_method": "S256"})
-    st, b, _ = http("GET", "/oauth/authorize?" + q, token=session)
-    st, b, _ = http("POST", "/oauth/consent", {"consent_token": b["consent_token"], "approve": True, "project_ids": project_ids, "connection_name": name}, session)
-    code = urllib.parse.parse_qs(urllib.parse.urlparse(b["redirect_uri"]).query)["code"][0]
-    st, b, _ = http("POST", "/oauth/token", {"grant_type": "authorization_code", "client_id": client, "resource": resource, "code": code,
-        "redirect_uri": "http://127.0.0.1:54321/callback", "code_verifier": verifier})
-    token = b["access_token"]
-    st, b, _ = http("GET", "/oauth/grants", token=session)
-    return token, next(g["id"] for g in b if g.get("name") == name)
+    return named_connection(http_client, session, project_ids, SCOPES, "Reviews Batch E2E", name)
 
 brain, brain_grant = connect(tok_a, "Brain", [project])
 st, b, _ = http("PUT", "/v1/settings/brain-mandate", {"grantID": brain_grant, "projectIDs": [project]}, tok_a)
@@ -145,5 +124,5 @@ check("Retry-After header set", limited is not None and limited[1].get("Retry-Af
 st, b, _ = batch([reviews[0]], token=tok_b)
 check("limit is per account (B unaffected)", st == 200, st)
 
-print(f"\n{'FAILED: ' + ', '.join(failures) if failures else 'all checks passed'}")
-sys.exit(1 if failures else 0)
+print(f"\n{'FAILED: ' + ', '.join(check.failures) if check.failures else 'all checks passed'}")
+sys.exit(1 if check.failures else 0)

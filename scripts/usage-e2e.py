@@ -4,16 +4,17 @@
 Real HTTP, a real OAuth token for /mcp, SQLite or MariaDB (accounts are seeded with SQL, everything else goes through the API).
 Usage: usage-e2e.py BASE_URL sqlite|mariadb APP_BINARY   (environment as set by usage-e2e.sh)
 """
-import base64, concurrent.futures, hashlib, json, os, secrets, subprocess, sys, urllib.error, urllib.parse, urllib.request, uuid
+import concurrent.futures, json, os, subprocess, sys, urllib.error, uuid
 from datetime import datetime, timedelta, timezone
 
+from functools import partial
+
+from e2e_lib import Checks, HTTP, access_token, call_tool, seed_account
+
 base, db, native = sys.argv[1:4]
-failures = []
 
 
-def check(name, cond, detail=""):
-    print(("ok   " if cond else "FAIL ") + name + ("" if cond else f" {str(detail)[:400]}"))
-    if not cond: failures.append(name)
+check = Checks(400)
 
 
 def near(a, b): return isinstance(a, (int, float)) and abs(a - b) < 1e-9
@@ -32,38 +33,12 @@ def db_uuid(u): return f"'{u.upper()}'" if db == "sqlite" else f"UNHEX('{u.repla
 def db_time(t): return str(t.timestamp()) if db == "sqlite" else f"'{t.strftime('%Y-%m-%d %H:%M:%S')}'"
 
 
-def account(name):
-    user, token = str(uuid.uuid4()), secrets.token_hex(24)
-    now = datetime.now(timezone.utc)
-    sql(f"INSERT INTO users (id, display_name, is_admin, created_at) VALUES ({db_uuid(user)}, '{name}', 0, {db_time(now)});")
-    sql(f"INSERT INTO sessions (id, user_id, token_hash, expires_at, created_at) VALUES ({db_uuid(str(uuid.uuid4()))}, {db_uuid(user)}, "
-        f"'{hashlib.sha256(token.encode()).hexdigest()}', {db_time(now + timedelta(days=1))}, {db_time(now)});")
-    return user, token
+http_client = HTTP(base)
+http = http_client.json
 
 
-class NoRedirect(urllib.request.HTTPRedirectHandler):
-    def redirect_request(self, *a, **k): return None
-
-
-opener = urllib.request.build_opener(NoRedirect)
-
-
-def http(method, path, body=None, token=None, headers=None, raw=None):
-    h = dict(headers or {})
-    if token: h["Authorization"] = f"Bearer {token}"
-    data = raw
-    if body is not None: data = json.dumps(body).encode()
-    if data is not None: h["Content-Type"] = "application/json"
-    req = urllib.request.Request(base + path, method=method, data=data, headers=h)
-    try:
-        with opener.open(req) as r: status, out = r.status, r.read()
-    except urllib.error.HTTPError as e: status, out = e.code, e.read()
-    try: return status, json.loads(out)
-    except Exception: return status, out
-
-
-user_a, sess_a = account("Usage A")
-user_b, sess_b = account("Usage B")
+user_a, sess_a = seed_account("Usage A")
+user_b, sess_b = seed_account("Usage B")
 today = datetime.now(timezone.utc).date()
 day = lambda n: (today - timedelta(days=n)).isoformat()
 
@@ -164,7 +139,7 @@ big = [row(day(3), f"{i:0128d}", "m" * 80, i=10**12, o=10**12, w=10**12, r=10**1
 st, r = http("POST", "/v1/usage", {"rows": big}, sess_b)
 check("500 large rows fit", st == 200 and r["created"] == 500, r)
 try:
-    st, r = http("POST", "/v1/usage", token=sess_a, raw=b" " * (3 * 1024 * 1024))
+    st, r = http("POST", "/v1/usage", token=sess_a, headers={"Content-Type": "application/json"}, raw=b" " * (3 * 1024 * 1024))
 except (urllib.error.URLError, ConnectionError) as error:  # the server may close while the client still sends
     st, r = (413 if "Broken pipe" in str(error) or "reset" in str(error).lower() else 0), str(error)
 check("oversized body is 413", st == 413, r)
@@ -180,28 +155,10 @@ check("no duplicates after parallel reports", sql("SELECT COUNT(*) FROM usage_da
 
 # MCP with a real OAuth token; the grant lists only `project`.
 def oauth_token(scope):
-    st, b = http("POST", "/oauth/register", {"client_name": "Usage E2E", "redirect_uris": ["http://127.0.0.1:54321/callback"]})
-    client = b["client_id"]
-    verifier = "a" * 64
-    challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).decode().rstrip("=")
-    resource = http("GET", "/.well-known/oauth-protected-resource/mcp")[1]["resource"]
-    q = urllib.parse.urlencode({"response_type": "code", "client_id": client, "redirect_uri": "http://127.0.0.1:54321/callback", "scope": scope,
-                                "state": "s", "resource": resource, "code_challenge": challenge, "code_challenge_method": "S256"})
-    st, b = http("GET", "/oauth/authorize?" + q, token=sess_a, headers={"Accept": "application/json"})
-    if st != 200: raise SystemExit(f"authorize failed: {st} {b}")
-    st, b = http("POST", "/oauth/consent", {"consent_token": b["consent_token"], "approve": True, "project_ids": [project]}, sess_a)
-    code = urllib.parse.parse_qs(urllib.parse.urlparse(b["redirect_uri"]).query)["code"][0]
-    st, b = http("POST", "/oauth/token", {"grant_type": "authorization_code", "client_id": client, "resource": resource, "code": code,
-                                          "redirect_uri": "http://127.0.0.1:54321/callback", "code_verifier": verifier})
-    return b["access_token"]
+    return access_token(http_client, sess_a, project, scope, "Usage E2E")
 
 
-def tool(tok, name, args):
-    st, b = http("POST", "/mcp", {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": name, "arguments": args}}, tok)
-    res = b["result"]; text = res["content"][0]["text"]
-    try: parsed = json.loads(text)
-    except Exception: parsed = None
-    return res.get("isError", False), text, parsed
+tool = partial(call_tool, http_client)
 
 
 tok = oauth_token("projects:read tasks:read tasks:write")
@@ -229,6 +186,6 @@ subprocess.run([native, "delete-account", user_a, "--yes"], check=True, capture_
 check("account deletion removes rows and settings",
       sql("SELECT COUNT(*) FROM usage_daily;") == "500" and sql("SELECT COUNT(*) FROM usage_settings;") == "0")
 
-if failures:
-    print(f"\n{len(failures)} check(s) failed"); sys.exit(1)
+if check.failures:
+    print(f"\n{len(check.failures)} check(s) failed"); sys.exit(1)
 print("\nall checks passed")

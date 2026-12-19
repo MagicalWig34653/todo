@@ -6,27 +6,21 @@ it prints deterministic stream-json result lines and logs its argv, so every cla
 The validation and budget commands are local scripts configured with the runner CLI.
 Usage: pipeline-runner-e2e.py BASE_URL SESSION SCRATCH_DIR   (env E2E_RUNNER_BIN: the built todo-runner)
 """
-import json, os, re, signal, subprocess, sys, time, urllib.error, urllib.request
+import json, os, re, signal, subprocess, sys, time
+
+from e2e_lib import Checks, HTTP, decode_json
 
 base, sess, scratch = sys.argv[1:4]
 runner_bin = os.environ["E2E_RUNNER_BIN"]
-failures = []
 
-def check(name, cond, detail=""):
-    print(("ok   " if cond else "FAIL ") + name + ("" if cond else f" {detail}"))
-    if not cond: failures.append(name)
+check = Checks()
+
+http_client = HTTP(base, follow_redirects=True)
+
 
 def http(method, path, body=None, token=sess):
-    h = {}
-    if token: h["Authorization"] = f"Bearer {token}"
-    data = None
-    if body is not None: data = json.dumps(body).encode(); h["Content-Type"] = "application/json"
-    req = urllib.request.Request(base + path, method=method, data=data, headers=h)
-    try:
-        with urllib.request.urlopen(req) as r: raw = r.read(); status = r.status
-    except urllib.error.HTTPError as e: raw = e.read(); status = e.code
-    try: return status, json.loads(raw)
-    except Exception: return status, {}
+    status, payload = http_client.bytes(method, path, body, token)
+    return status, decode_json(payload, fallback={})
 
 def why(answer): return (answer[0], answer[1].get("reason"))
 
@@ -246,5 +240,5 @@ finally:
 
 log = open(os.path.join(scratch, "runner.out")).read()
 check("runner process printed no crash", "Fatal error" not in log and "Segmentation" not in log, log[-300:])
-print(f"{len(failures)} failure(s)" if failures else "all checks passed")
-sys.exit(1 if failures else 0)
+print(f"{len(check.failures)} failure(s)" if check.failures else "all checks passed")
+sys.exit(1 if check.failures else 0)
