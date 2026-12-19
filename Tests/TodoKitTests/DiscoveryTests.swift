@@ -139,6 +139,71 @@ final class DiscoveryTests: XCTestCase {
         XCTAssertEqual(badStatus.status, .badRequest)
     }
 
+    /// Card 88FBA735: saved filters keep responsibility, milestone and due date (same meaning as the PWA overview filter).
+    func testSavedFiltersByAssigneeMilestoneAndDue() async throws {
+        let t = try await TestApp.make()
+        defer { Task { await t.shutdown() } }
+        let (alice, a) = try await account(t, "Alice")
+        let (bob, b) = try await account(t, "Bob")
+        let p = try await project(t, alice, "Work")
+        let mine = try await task(t, alice, p, "Mine")
+        let bobs = try await task(t, alice, p, "Bobs")
+        let claimed = try await task(t, alice, p, "Claimed")
+        let loose = try await task(t, alice, p, "Loose")
+        mine.assigneeID = try alice.requireID(); try await mine.save(on: t.app.db)
+        bobs.assigneeID = try bob.requireID(); try await bobs.save(on: t.app.db)
+        let workflow = TaskWorkflow(taskID: try claimed.requireID())
+        workflow.claimedLabel = "claude-code@test"
+        try await workflow.create(on: t.app.db)
+        var calendar = Calendar(identifier: .gregorian); calendar.timeZone = TimeZone(identifier: "UTC")!
+        let today = calendar.startOfDay(for: Date())
+        for (task, due) in [(mine, today.addingTimeInterval(-3600)), (bobs, today.addingTimeInterval(86399)), (claimed, today.addingTimeInterval(3 * 86400))] {
+            let planning = TaskPlanning(taskID: try task.requireID()); planning.dueAt = due
+            try await planning.create(on: t.app.db)
+        }
+        let milestone = PlanningMilestone(projectID: try p.requireID(), title: "Beta", dueAt: nil)
+        try await milestone.save(on: t.app.db)
+        for task in [mine, claimed] { try await PlanningMilestoneTask(milestone.requireID(), task.requireID()).save(on: t.app.db) }
+        let mid = try milestone.requireID().uuidString
+
+        func titles(_ criteria: [String: Any]) async throws -> Set<String> {
+            let filter = try await t.json(.POST, "/v1/filters", ["name": "F", "criteria": criteria], token: a)
+            XCTAssertEqual(filter.status, .created, "\(criteria)")
+            XCTAssertEqual(filter.body?["criteria"] as? NSDictionary, criteria as NSDictionary)
+            let result = try await t.json(.GET, "/v1/filters/\(filter.body!["id"]!)/results?timeZone=UTC", token: a)
+            XCTAssertEqual(result.status, .ok, "\(criteria)")
+            return Set(items(result.body).compactMap { ($0["task"] as? [String: Any])?["title"] as? String })
+        }
+        let cases: [([String: Any], Set<String>)] = [
+            (["assignee": "me"], ["Mine"]),
+            (["assignee": "none"], ["Loose"]),
+            (["assignee": try bob.requireID().uuidString], ["Bobs"]),
+            (["assignee": "claude-code@test"], ["Claimed"]),
+            (["milestoneID": mid], ["Mine", "Claimed"]),
+            (["due": "overdue"], ["Mine"]),
+            (["due": "today"], ["Bobs"]),
+            (["due": "week"], ["Bobs", "Claimed"]),
+            (["due": "none"], ["Loose"]),
+            (["assignee": "me", "milestoneID": mid, "due": "overdue"], ["Mine"]),
+        ]
+        for (criteria, expected) in cases {
+            let found = try await titles(criteria)
+            XCTAssertEqual(found, expected, "\(criteria)")
+        }
+        let search = try await t.json(.GET, "/v1/search?assignee=me", token: a)
+        XCTAssertEqual(items(search.body).map { $0["kind"] as! String }, ["task"])
+
+        // Unknown or broken criteria are refused instead of being dropped silently.
+        for criteria: [String: Any] in [["priority": 1], ["due": "someday"], ["assignee": ""], ["milestoneID": "x"]] {
+            let response = try await t.json(.POST, "/v1/filters", ["name": "Bad", "criteria": criteria], token: a)
+            XCTAssertEqual(response.status, .badRequest, "\(criteria)")
+        }
+        let zone = try await t.json(.GET, "/v1/search?due=today&timeZone=Nowhere", token: a)
+        XCTAssertEqual(zone.status, .badRequest)
+        let foreign = try await t.json(.POST, "/v1/filters", ["name": "Hidden", "criteria": ["milestoneID": mid]], token: b)
+        XCTAssertEqual(foreign.status, .notFound)
+    }
+
     /// The choice without any input (instant seat, card 0812C8D9): what changed last comes first, not the internal ID.
     func testRecentSortOffersTheLastChangedTasksFirst() async throws {
         let t = try await TestApp.make()
