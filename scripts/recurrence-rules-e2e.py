@@ -4,43 +4,31 @@
 Real HTTP and a real OAuth token for /mcp. Completion happens through PATCH /v1/tasks/{id} (REST) and update_task (MCP).
 Usage: recurrence-rules-e2e.py BASE_URL SESSION_A SQLITE_FILE APP_BINARY BACKEND_LOG
 """
-import base64, hashlib, json, subprocess, sys, urllib.error, urllib.parse, urllib.request, uuid
+import json, subprocess, sys
 from datetime import datetime, timedelta, timezone
 
+from functools import partial
+
+from e2e_lib import Checks, HTTP, access_token, call_tool, decode_json
+
 base, sess, db_path, native, log_path = sys.argv[1:6]
-failures = []
 
-def check(name, cond, detail=""):
-    print(("ok   " if cond else "FAIL ") + name + ("" if cond else f" {detail}"))
-    if not cond: failures.append(name)
+check = Checks()
 
-class NoRedirect(urllib.request.HTTPRedirectHandler):
-    def redirect_request(self, *a, **k): return None
-opener = urllib.request.build_opener(NoRedirect)
 
-def http(method, path, body=None, token=None, headers=None):
-    h = dict(headers or {})
-    if token: h["Authorization"] = f"Bearer {token}"
-    data = None
-    if body is not None: data = json.dumps(body).encode(); h["Content-Type"] = "application/json"
-    req = urllib.request.Request(base + path, method=method, data=data, headers=h)
-    try:
-        with opener.open(req) as r: return r.status, r.read()
-    except urllib.error.HTTPError as e: return e.code, e.read()
+http_client = HTTP(base)
+http = http_client.bytes
 
-def j(b):
-    try: return json.loads(b)
-    except Exception: return None
 
 iso = lambda d: d.strftime("%Y-%m-%dT%H:%M:%SZ")
 
-st, b = http("POST", "/v1/projects", {"name": "Recurrence E2E"}, sess); project = j(b)["id"]
+st, b = http("POST", "/v1/projects", {"name": "Recurrence E2E"}, sess); project = decode_json(b)["id"]
 
 def new_task(title):
-    st, b = http("POST", "/v1/tasks", {"projectID": project, "title": title}, sess); return j(b)["id"]
+    st, b = http("POST", "/v1/tasks", {"projectID": project, "title": title}, sess); return decode_json(b)["id"]
 
 def planning(tid):
-    return j(http("GET", f"/v1/planning/tasks/{tid}", token=sess)[1])
+    return decode_json(http("GET", f"/v1/planning/tasks/{tid}", token=sess)[1])
 
 def put(tid, rule, due, reminders=(), planned=None):
     body = {"priority": 1, "dueAt": due, "reminders": list(reminders), "recurrence": rule}
@@ -146,40 +134,24 @@ bad_cases = [
     {"frequency": "monthly", "interval": 1, "timeZone": "UTC", "monthDay": 0},
     {"frequency": "daily", "interval": 1, "timeZone": "UTC", "basis": "yesterday"},
 ]
-codes = [(put(t_bad, r, "2030-01-07T09:00:00Z")[0], (j(put(t_bad, r, "2030-01-07T09:00:00Z")[1]) or {}).get("reason")) for r in bad_cases]
+codes = [(put(t_bad, r, "2030-01-07T09:00:00Z")[0], (decode_json(put(t_bad, r, "2030-01-07T09:00:00Z")[1]) or {}).get("reason")) for r in bad_cases]
 check("invalid rules: all 400 invalid_recurrence", all(c == (400, "invalid_recurrence") for c in codes), codes)
 check("invalid rules: nothing stored", planning(t_bad).get("recurrence") is None, planning(t_bad))
 
 # 6. Sync feed carries the new fields; the calendar drag keeps them.
 st, body = http("GET", "/v1/sync/changes?cursor=c0&limit=500", token=sess)
-mine = [x for x in j(body)["changes"] if x["entityType"] == "task" and x["entityID"].lower() == t_wd.lower() and x.get("planning")]
+mine = [x for x in decode_json(body)["changes"] if x["entityType"] == "task" and x["entityID"].lower() == t_wd.lower() and x.get("planning")]
 check("sync upsert carries weekdays", bool(mine) and (mine[-1]["planning"].get("recurrence") or {}).get("weekdays") == [4, 1], mine[-1:])
 t_dr = new_task("Drag")
 put(t_dr, {"frequency": "weekly", "interval": 1, "timeZone": "UTC", "weekdays": [2, 6], "basis": "completion"}, "2030-01-08T09:00:00Z")
 st, body = http("PATCH", f"/v1/tasks/{t_dr}/schedule", {"version": planning(t_dr)["task"]["version"], "plannedAt": "2030-01-08T07:00:00Z", "plannedMinutes": 30}, sess)
-check("calendar drag keeps weekdays and basis", st == 200 and j(body)["recurrence"] == {"frequency": "weekly", "interval": 1, "timeZone": "UTC", "weekdays": [2, 6], "basis": "completion"}, body)
+check("calendar drag keeps weekdays and basis", st == 200 and decode_json(body)["recurrence"] == {"frequency": "weekly", "interval": 1, "timeZone": "UTC", "weekdays": [2, 6], "basis": "completion"}, body)
 
 # 7. MCP with a real OAuth token.
 def oauth_token(scope):
-    st, b = http("POST", "/oauth/register", {"client_name": "Recurrence E2E", "redirect_uris": ["http://127.0.0.1:54321/callback"]})
-    client = j(b)["client_id"]
-    verifier = "a" * 64
-    challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).decode().rstrip("=")
-    resource = j(http("GET", "/.well-known/oauth-protected-resource/mcp")[1])["resource"]
-    q = urllib.parse.urlencode({"response_type": "code", "client_id": client, "redirect_uri": "http://127.0.0.1:54321/callback", "scope": scope,
-        "state": "s", "resource": resource, "code_challenge": challenge, "code_challenge_method": "S256"})
-    st, b = http("GET", "/oauth/authorize?" + q, token=sess, headers={"Accept": "application/json"})
-    if st != 200: raise SystemExit(f"authorize failed: {st} {b[:200]}")
-    st, b = http("POST", "/oauth/consent", {"consent_token": j(b)["consent_token"], "approve": True, "project_ids": [project]}, sess)
-    code = urllib.parse.parse_qs(urllib.parse.urlparse(j(b)["redirect_uri"]).query)["code"][0]
-    st, b = http("POST", "/oauth/token", {"grant_type": "authorization_code", "client_id": client, "resource": resource, "code": code,
-        "redirect_uri": "http://127.0.0.1:54321/callback", "code_verifier": verifier})
-    return j(b)["access_token"]
+    return access_token(http_client, sess, project, scope, "Recurrence E2E")
 
-def tool(tok, name, args):
-    st, b = http("POST", "/mcp", {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": name, "arguments": args}}, tok)
-    res = j(b)["result"]; text = res["content"][0]["text"]
-    return res.get("isError", False), text, j(text)
+tool = partial(call_tool, http_client)
 
 tok = oauth_token("projects:read tasks:read tasks:write")
 t_mcp = new_task("MCP rules")
@@ -209,6 +181,6 @@ check("MCP: old rule form answers with the old keys only", not err and set((data
 err, text, data = tool(tok, "update_task_planning", {"taskID": t_mcp2, "recurrence": None})
 check("MCP: recurrence null clears the rule", not err and "recurrence" not in data and planning(t_mcp2).get("recurrence") is None, text[:300])
 
-if failures:
-    print(f"\n{len(failures)} check(s) failed"); sys.exit(1)
+if check.failures:
+    print(f"\n{len(check.failures)} check(s) failed"); sys.exit(1)
 print("\nall checks passed")

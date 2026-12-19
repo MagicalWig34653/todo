@@ -4,35 +4,24 @@
 Usage: account-deletion-e2e.py BASE_URL SESSION_A USER_A SESSION_B USER_B SESSION_C USER_C SQLITE_FILE APP_BINARY
 A is deleted. B and C survive.
 """
-import json, os, sqlite3, subprocess, sys, urllib.error, urllib.request
+import os, sqlite3, subprocess, sys
+
+from e2e_lib import Checks, HTTP, decode_json
 
 base, sa, ua, sb, ub, sc, uc, db_path, native = sys.argv[1:10]
-failures = []
 
-def check(name, cond, detail=""):
-    print(("ok   " if cond else "FAIL ") + name + ("" if cond else f" {detail}"))
-    if not cond: failures.append(name)
+check = Checks()
 
-def http(method, path, body=None, token=None):
-    h = {"Authorization": f"Bearer {token}"} if token else {}
-    data = None
-    if body is not None: data = json.dumps(body).encode(); h["Content-Type"] = "application/json"
-    req = urllib.request.Request(base + path, method=method, data=data, headers=h)
-    try:
-        with urllib.request.urlopen(req) as r: return r.status, r.read()
-    except urllib.error.HTTPError as e: return e.code, e.read()
+http = HTTP(base, follow_redirects=True).bytes
 
-def j(b):
-    try: return json.loads(b)
-    except Exception: return None
 
 def must(st_body, what):
     st, body = st_body
     if st >= 300: print(f"FAIL setup {what}: {st} {body!r}"); sys.exit(1)
-    return j(body)
+    return decode_json(body)
 
 def projects(token):
-    data = j(http("GET", "/v1/projects", token=token)[1])
+    data = decode_json(http("GET", "/v1/projects", token=token)[1])
     items = data if isinstance(data, list) else (data or {}).get("projects") or (data or {}).get("items") or []
     return {p["id"].lower(): p for p in items}
 
@@ -64,12 +53,12 @@ check("P is gone", p.lower() not in after, after)
 check("S survives and moved to the top level", s.lower() in after and not after[s.lower()].get("parentID"), after.get(s.lower()))
 check("G survives below S", g.lower() in after and (after[g.lower()].get("parentID") or "").lower() == s.lower(), after.get(g.lower()))
 st, body = http("GET", "/v1/tasks", token=sb)
-tasks = j(body); tasks = tasks if isinstance(tasks, list) else (tasks or {}).get("tasks") or (tasks or {}).get("items") or []
+tasks = decode_json(body); tasks = tasks if isinstance(tasks, list) else (tasks or {}).get("tasks") or (tasks or {}).get("items") or []
 check("B's task in S survives", any(t.get("title") == "B Aufgabe" for t in tasks), body[:200])
 
-teams = {t["id"].lower(): t for t in j(http("GET", "/v1/teams", token=sb)[1]) or []}
+teams = {t["id"].lower(): t for t in decode_json(http("GET", "/v1/teams", token=sb)[1]) or []}
 check("T1 survives with C (admin) as founder", t1.lower() in teams and teams[t1.lower()]["founderID"].lower() == uc.lower(), teams.get(t1.lower()))
-members = j(http("GET", f"/v1/teams/{t1}/members", token=sc)[1]) or []
+members = decode_json(http("GET", f"/v1/teams/{t1}/members", token=sc)[1]) or []
 check("C is an accepted admin, A is no member", any(m["userID"].lower() == uc.lower() and m["isAdmin"] and m["accepted"] for m in members)
       and all(m["userID"].lower() != ua.lower() for m in members), members)
 con = sqlite3.connect(db_path)
@@ -80,5 +69,5 @@ check("no team references the deleted account", refs == 0, refs)
 check("A's user row is gone", con.execute("SELECT count(*) FROM users WHERE lower(id) = ?", (ua.lower(),)).fetchone()[0] == 0)
 check("no foreign-key violations", con.execute("PRAGMA foreign_key_check").fetchall() == [])
 
-print("\nFAILED: " + ", ".join(failures) if failures else "\nall checks passed")
-sys.exit(1 if failures else 0)
+print("\nFAILED: " + ", ".join(check.failures) if check.failures else "\nall checks passed")
+sys.exit(1 if check.failures else 0)

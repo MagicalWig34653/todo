@@ -4,38 +4,32 @@
 The waits must be answered at once, the process must end with status 0 and the log must not hold a fatal error.
 Usage: shutdown-e2e.py APP_BINARY SCRATCH_DIR PORT   (empty SQLite database in SCRATCH_DIR, nothing else is touched)
 """
-import hashlib, json, os, secrets, signal, sqlite3, subprocess, sys, threading, time, urllib.error, urllib.request, uuid
+import http.client, os, signal, subprocess, sys, threading, time, urllib.request
+
+from e2e_lib import Checks, HTTP, seed_account
 
 app, scratch, port = sys.argv[1], sys.argv[2], int(sys.argv[3])
 base = f"http://127.0.0.1:{port}"
 database = os.path.join(scratch, "e2e.sqlite")
 env = dict(os.environ, DATABASE_DRIVER="sqlite", DB_NAME=database, RP_ID="localhost", RP_ORIGIN=f"http://localhost:{port}",
            BOOTSTRAP_TOKEN="e2e-bootstrap-only")
-failures, passed = [], 0
 
 
-def check(name, cond, detail=""):
-    global passed
-    print(("ok   " if cond else "FAIL ") + name + ("" if cond else f" {str(detail)[:600]}"))
-    if cond: passed += 1
-    else: failures.append(name)
+check = Checks(600)
 
 
-def get(path, token, timeout=40):
-    request = urllib.request.Request(base + path, headers={"Authorization": f"Bearer {token}"})
+http_client = HTTP(base, timeout=40, follow_redirects=True)
+
+
+def get(path, token):
     try:
-        with urllib.request.urlopen(request, timeout=timeout) as response: return response.status, json.loads(response.read())
-    except urllib.error.HTTPError as error: return error.code, error.read()
-    except Exception as error: return -1, repr(error)
+        return http_client.json("GET", path, token=token)
+    except (OSError, http.client.HTTPException) as error:
+        return -1, repr(error)
 
 
 subprocess.run([app, "migrate", "--yes"], env=env, check=True, capture_output=True)
-token, user = secrets.token_hex(24), uuid.uuid4()
-with sqlite3.connect(database) as db:
-    now = time.time()
-    db.execute("INSERT INTO users (id, display_name, is_admin, created_at) VALUES (?, 'Shutdown E2E', 0, ?)", (str(user).upper(), now))
-    db.execute("INSERT INTO sessions (id, user_id, token_hash, expires_at, created_at) VALUES (?, ?, ?, ?, ?)",
-               (str(uuid.uuid4()).upper(), str(user).upper(), hashlib.sha256(token.encode()).hexdigest(), now + 3600, now))
+_, token = seed_account("Shutdown E2E", lifetime_seconds=3600, sqlite_path=database)
 
 for round_number in (1, 2, 3):
     log_path = os.path.join(scratch, f"backend-{round_number}.log")
@@ -70,5 +64,5 @@ for round_number in (1, 2, 3):
         if process.poll() is None:
             process.kill(); process.wait()
 
-print(f"{passed} ok, {len(failures)} failed")
-sys.exit(1 if failures else 0)
+print(f"{check.passed} ok, {len(check.failures)} failed")
+sys.exit(1 if check.failures else 0)

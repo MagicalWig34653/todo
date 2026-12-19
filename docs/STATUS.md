@@ -1,5 +1,11 @@
 # Status
 
+## 19.12.2026 – Gemeinsame E2E-Helfer (`86A64122`, `A413EDC9`, f-65458dd1)
+
+- `scripts/e2e_lib.py` bündelt HTTP, Prüfungen, OAuth/PKCE, MCP-Aufrufe und Testkonten. SQLite und MariaDB legen Konto und Sitzung in einer Transaktion an. Die Skripte für Dot und Onboarding behalten ihre eigenen OAuth-Prüfschritte, weil sie den offiziellen MCP-Client bzw. die Zustimmung ohne bestehendes Projekt testen.
+- `scripts/test-e2e-account-fixtures.sh` läuft im CI-Job für Deploy-Skripte. Vor der Umstellung Exit 1 mit 23 Fundstellen, danach Exit 0. Die 20 Backend-E2E-Skripte aus CI liefen lokal grün, dazu `assignment`, `usage` und `session-lifetime` gegen eine eigene MariaDB. PWA-Prüfung mit 1499 Vitest-Tests und den drei Chromium-Spezifikationen der CI grün. Die beiden lokalen SFTP-/FTPS-E2E und der Pipeline-Runner mit Testprogramm liefen ebenfalls grün.
+- `A413EDC9` nutzt den in `143a745c` eingeführten Abgleich. Die Probe mit `AgentManual.version = 1.101.0` ergab 1794 Tests, 42 übersprungen und genau einen Fehler in `AgentManualTests.testEmbeddedManualIsCurrent`. Anschließend wurde die Version zurückgestellt.
+
 ## 18.12.2026: Mockup „Wer antwortet?“ und Umschalter API / Runner (Karten `C7042994`, `152C59C9`, f-6d969fbc; nur Entwurf, kein Produktcode)
 
 - `design/ux-konzept/chat-absender/`: zwölf Tafeln (PNG) und `wer-antwortet-r3.pdf`; PWA und Apple, hell und dunkel, Handy und Rechner. Bilder und Review mit sieben Fragen an Karte `C7042994`.
