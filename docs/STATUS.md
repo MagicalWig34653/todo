@@ -1,5 +1,11 @@
 # Status
 
+## 19.12.2026: Gespeicherte Filter um Zuständigkeit, Meilenstein, Frist (`88FBA735`, f-7a560f15)
+
+- REST, `contracts/discovery.yaml` 1.2.0, `oauth-mcp.yaml` 1.47.0, Handbuch 1.101.0, PWA (Überblick und Suche). Kein Deploy.
+- Rot vor der Umsetzung: 3 Fehler in `DiscoveryTests`/`MCPDiscoveryToolsTests`, 2 in `web/tests/overviewFilter.test.ts`. Grün: 274 betroffene Swift-Tests (3 übersprungen), `scripts/web-check.sh overview-filter` (vitest 1500, Playwright 18/18). Volle Swift-Suite und MariaDB: CI.
+- Offen: Apple-Apps speichern und wenden die drei Angaben noch nicht an.
+
 ## 18.12.2026: Pflege-Karten 3CBBE25C, 05A931DF, 5D150E0E (f-b4f4e99a)
 
 - OAuth-Aufräumfrist fest 7 Tage (`OAUTH_UNUSED_CLIENT_DAYS` entfällt); `.env.example` verlangt keinen Dateipfad mehr.

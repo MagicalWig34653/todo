@@ -114,7 +114,8 @@ extension MCPDiscoveryToolsTests {
             let planning = TaskPlanning(taskID: try mine.requireID()); planning.dueAt = Date().addingTimeInterval(-86400 * 2); try await planning.create(on: db)
             let milestone = PlanningMilestone(projectID: try f.project.requireID(), title: "Beta", dueAt: nil); try await milestone.save(on: db)
             try await PlanningMilestoneTask(milestone.requireID(), mine.requireID()).save(on: db)
-            let query = ["assignee": "me", "milestoneID": try milestone.requireID().uuidString, "due": "overdue"]
+            let milestoneID = try milestone.requireID().uuidString
+            let query = ["assignee": "me", "milestoneID": milestoneID, "due": "overdue"]
             let created = try await call(f, "create_filter", ["name": "Mine late", "query": query], access)
             XCTAssertFalse(created.error, created.text)
             let id = try XCTUnwrap((created.value as? [String: Any])?["id"] as? String)
@@ -123,7 +124,8 @@ extension MCPDiscoveryToolsTests {
             let items = (result.value as? [String: Any])?["items"] as? [[String: Any]]
             XCTAssertEqual(items?.map { $0["id"] as? String }, [mine.id?.uuidString])
             let hidden = PlanningMilestone(projectID: try f.other.requireID(), title: "Secret", dueAt: nil); try await hidden.save(on: db)
-            let denied = try await call(f, "create_filter", ["name": "x", "query": ["milestoneID": try hidden.requireID().uuidString]], access)
+            let hiddenID = try hidden.requireID().uuidString
+            let denied = try await call(f, "create_filter", ["name": "x", "query": ["milestoneID": hiddenID]], access)
             XCTAssertEqual(denied.text, "not_found")
         }
     }

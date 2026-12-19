@@ -1,5 +1,9 @@
 # Arbeitsplan
 
+## Checkpoint 19.12.2026: Gespeicherte Filter (`88FBA735`, f-7a560f15)
+
+- Stand: Backend und PWA fertig, Branch `brain/88fba735-filter-criteria`, Merge nach grüner CI. Nächstes (Apple-Repo, eigener Auftrag): `SavedFilterCriteria` und `OverviewFilter.savableCriteria` um `assignee`, `milestoneID`, `due` ergänzen.
+
 ## Checkpoint 19.12.2026 – E2E-Helfer und Handbuch-Abgleich (`86A64122`, `A413EDC9`, f-65458dd1)
 
 Künftige Python-E2E-Skripte und ihre Shell-Starter verwenden `scripts/e2e_lib.py` für Testkonten, HTTP, Prüfungen und Standard-OAuth. Den Handbuch-Abgleich betreut weiterhin `AgentManualTests.testEmbeddedManualIsCurrent` nach der Entscheidung zu `507937F2`. Tests und Belege stehen im aktuellen [Status](STATUS.md).

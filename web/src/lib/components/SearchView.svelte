@@ -1,5 +1,7 @@
 <script lang="ts">
 	import { cardDetail } from '#lib/cardDetail.svelte.js';
+	import { directory } from '#lib/assignees.svelte.js';
+	import { whoFromAssignee } from '#lib/overviewFilter.js';
 	import { api, type Criteria, type Label, type Project, type SavedFilter, type SearchHit, type TaskStatus } from '#lib/api.js';
 	import { t, type MessageKey } from '#lib/i18n/index.js';
 	import { attempt } from '#lib/notice.svelte.js';
@@ -43,7 +45,41 @@
 	let renamingID = $state<string | null>(null);
 	let renameDraft = $state('');
 
+	/** Criteria without a menu here (they come from a saved filter): shown as removable chips and kept when saving. */
+	let extra = $state<Pick<Criteria, 'assignee' | 'milestoneID' | 'due'>>({});
+	let milestoneTitle = $state<string | null>(null);
+	const extraChips = $derived.by(() => {
+		const chips: { key: keyof typeof extra; text: string }[] = [];
+		if (extra.assignee) {
+			const who = whoFromAssignee(extra.assignee);
+			const name =
+				who.kind === 'me' ? t('of.who.me')
+				: who.kind === 'nobody' ? t('of.who.nobody')
+				: who.kind === 'agent' ? who.name
+				: (directory.people(projectID).find((p) => p.userID.toLowerCase() === who.id.toLowerCase())?.displayName ?? t('assign.otherPerson'));
+			chips.push({ key: 'assignee', text: `${t('of.who')}: ${name}` });
+		}
+		if (extra.milestoneID) chips.push({ key: 'milestoneID', text: `${t('of.milestone')}: ${milestoneTitle ?? t('search.extra.someMilestone')}` });
+		if (extra.due) chips.push({ key: 'due', text: `${t('of.due')}: ${t(`of.due.${extra.due}` as MessageKey)}` });
+		return chips;
+	});
+	function removeExtra(key: keyof typeof extra) {
+		delete extra[key];
+		activeFilter = null;
+	}
+	/** Names for the chips; without them the chips still say what narrows. */
+	async function nameExtra(c: Criteria) {
+		milestoneTitle = null;
+		if (!c.projectID) return;
+		if (c.assignee) void directory.load(c.projectID);
+		if (c.milestoneID) {
+			const list = await api.milestones(c.projectID).catch(() => []);
+			milestoneTitle = list.find((m) => m.milestone.id === c.milestoneID)?.milestone.title ?? null;
+		}
+	}
+
 	const criteria = $derived<Criteria>({
+		...extra,
 		...(q.trim() ? { q: q.trim() } : {}),
 		...(projectID ? { projectID } : {}),
 		...(labelID ? { labelID } : {}),
@@ -108,6 +144,9 @@
 		projectID = f.criteria.projectID ?? '';
 		labelID = f.criteria.labelID ?? '';
 		status = f.criteria.status ?? '';
+		const { assignee, milestoneID, due } = f.criteria;
+		extra = { ...(assignee ? { assignee } : {}), ...(milestoneID ? { milestoneID } : {}), ...(due ? { due } : {}) };
+		void nameExtra(f.criteria);
 		await attempt(() => run());
 	}
 	async function saveFilter(e: Event) {
@@ -168,6 +207,17 @@
 				{#each STATUSES as s (s)}<option value={s}>{t(`status.${s}` as MessageKey)}</option>{/each}
 			</Select>
 		</div>
+		{#if extraChips.length}
+			<div class="flex flex-wrap items-center gap-2 text-sm">
+				<span class="text-muted-foreground">{t('search.extra')}:</span>
+				{#each extraChips as chip (chip.key)}
+					<span class="bg-secondary inline-flex max-w-full items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs [overflow-wrap:anywhere]" data-testid="search-extra">
+						{chip.text}
+						<button type="button" class="text-muted-foreground -m-2 inline-flex size-11 items-center justify-center rounded-full sm:-m-1.5 sm:size-8" aria-label={t('search.extra.remove', { what: chip.text })} onclick={() => removeExtra(chip.key)}><X class="size-3.5" aria-hidden="true" /></button>
+					</span>
+				{/each}
+			</div>
+		{/if}
 	</form>
 
 	{#if activeFilter}<p class="text-muted-foreground text-sm">{t('search.activeFilter', { name: activeFilter.name })}</p>{/if}

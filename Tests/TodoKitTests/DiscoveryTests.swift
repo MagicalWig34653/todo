@@ -174,10 +174,11 @@ final class DiscoveryTests: XCTestCase {
             XCTAssertEqual(result.status, .ok, "\(criteria)")
             return Set(items(result.body).compactMap { ($0["task"] as? [String: Any])?["title"] as? String })
         }
+        let bobID = try bob.requireID().uuidString
         let cases: [([String: Any], Set<String>)] = [
             (["assignee": "me"], ["Mine"]),
             (["assignee": "none"], ["Loose"]),
-            (["assignee": try bob.requireID().uuidString], ["Bobs"]),
+            (["assignee": bobID], ["Bobs"]),
             (["assignee": "claude-code@test"], ["Claimed"]),
             (["milestoneID": mid], ["Mine", "Claimed"]),
             (["due": "overdue"], ["Mine"]),

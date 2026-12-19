@@ -987,3 +987,13 @@ Schlägt die Buchung fehl, wird nur gewarnt (Betrag im Log), ohne Wiederholung; 
   - Warum ein Gespräch nicht geht, steht nur unter dem Knopf in der Seitenleiste („Dir fehlt die Freigabe für Gespräche.“, „Der Server hat keinen Zugang zu OpenAI.“, Monatslimit). An einer Rückfrage erscheint der Knopf nur, wenn ein Gespräch möglich ist, ohne eigene Zeile. **Ersetzt insoweit** „Sichtbare Zustände statt Verstecken … an jeder offenen Rückfrage“ (06.12., Karte 18ADA170); Seitenleiste und Handy-Kopfzeile bleiben immer sichtbar und erklären beim Antippen.
   - Kein Text der PWA nennt einen Pfad im Repository (`docs/…`); Wächter `web/tests/i18nNoRepoPaths.test.ts`.
 - Grund: Auf „Für dich“ stand derselbe Knopf mit derselben Warnzeile zweimal; wer nur die App benutzt, hat keine Repository-Dateien.
+
+## 19.12.2026: Gespeicherte Filter kennen Zuständigkeit, Meilenstein und Frist (Karte 88FBA735)
+
+- Entscheidung:
+  - `DiscoveryCriteria` trägt `assignee` (`me`, `none`, Konto-ID, sonst Agentenname aus `claim_task`), `milestoneID` und `due` (`overdue`, `today`, `week`, `none`) mit derselben Bedeutung wie der Überblick-Filter (`overviewFilter.ts`); erledigte Karten zählen auch bei `overdue` mit. Kein zweiter Filterweg.
+  - Die Tagesgrenzen folgen `timeZone` der Abfrage (REST-Parameter, MCP `run_filter`), ohne Angabe UTC; die PWA schickt die Zone des Geräts.
+  - REST lehnt unbekannte Angaben in `criteria` mit `unknown_criteria` ab statt sie still zu verwerfen.
+  - PWA: „Gespeichert“ speichert alles, der Satz „Nicht mitgespeichert“ entfällt. Die Suche hat für die drei keine Menüs, zeigt sie als entfernbare Marken („Außerdem eingegrenzt“) und behält sie beim Überschreiben.
+- Ersetzt den Punkt „Gespeicherte Filter speichern nur, was `/v1/filters` kennt“ vom 13.12. (CAD98EE8).
+- Grund: Ein gespeicherter Filter zeigte sonst mehr Treffer als beim Speichern. Offen: Die Apple-Apps kennen die neuen Felder noch nicht (Rest auf der Karte).
