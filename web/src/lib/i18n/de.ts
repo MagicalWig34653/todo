@@ -374,6 +374,7 @@ export const de = {
 	'search.activeFilter': 'Filter: {name}',
 	'search.extra': 'Außerdem eingegrenzt',
 	'search.extra.remove': '{what} entfernen',
+	'search.missingMilestone': 'Den gespeicherten Meilenstein gibt es nicht mehr. Entferne die Marke „Meilenstein“ und suche neu.',
 	'search.extra.someMilestone': 'ein bestimmter',
 
 	'teams.empty': 'Du bist noch in keinem Team.',
