@@ -1,5 +1,12 @@
 # Status
 
+## 18.12.2026: Pflege-Karten 3CBBE25C, 05A931DF, 5D150E0E (f-b4f4e99a)
+
+- OAuth-Aufräumfrist fest 7 Tage (`OAUTH_UNUSED_CLIENT_DAYS` entfällt); `.env.example` verlangt keinen Dateipfad mehr.
+- Text kürzen mit „…“ nur noch in `String.shortened(_:singleLine:)`.
+- Keine Repo-Pfade in PWA-Texten; Telefon-Warnzeile nur in der Seitenleiste, Rückfragen zeigen den Knopf nur, wenn ein Gespräch möglich ist (Bilder `docs/screenshots/5d150e0e/`). Apple-App nutzt noch die alten Wortlaute.
+- 19.12. (f-da677b54): origin/main eingemischt. Rot mit altem Produktcode: `OAuthRegistrationLimitTests` 2 Fehler, `ShortenedTextTests` 1 (15 Fundstellen), `scripts/test-secrets.sh` 67/68, `web/tests/i18nNoRepoPaths.test.ts` 1. Grün: test-secrets 68/68, vitest 1500, `scripts/web-check.sh phone-entry for-you`, betroffene Swift-Tests; Gesamtsuite in der CI.
+
 ## 19.12.2026 – Gemeinsame E2E-Helfer (`86A64122`, `A413EDC9`, f-65458dd1)
 
 - `scripts/e2e_lib.py` bündelt HTTP, Prüfungen, OAuth/PKCE, MCP-Aufrufe und Testkonten. SQLite und MariaDB legen Konto und Sitzung in einer Transaktion an. Die Skripte für Dot und Onboarding behalten ihre eigenen OAuth-Prüfschritte, weil sie den offiziellen MCP-Client bzw. die Zustimmung ohne bestehendes Projekt testen.

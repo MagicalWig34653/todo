@@ -11,7 +11,7 @@ export const deNotify = {
 	'notify.title': 'Benachrichtigungen',
 	'notify.intro': 'Push-Benachrichtigungen erreichen dich in den Apple-Apps (iPhone, iPad, Mac), auch wenn die App geschlossen ist.',
 	'notify.server.on': 'Der Server sendet Push-Benachrichtigungen.',
-	'notify.server.off': 'Auf diesem Server ist Push nicht aktiviert. Einstellungen und Geräte werden gespeichert, es wird aber nichts gesendet. Die Einrichtung steht in docs/PUSH-EINRICHTUNG.md.',
+	'notify.server.off': 'Auf diesem Server ist Push nicht aktiviert. Einstellungen und Geräte werden gespeichert, es wird aber nichts gesendet. Das richtet ein, wer den Server betreibt.',
 	'notify.devices': 'Registrierte Geräte',
 	'notify.devices.empty': 'Noch kein Gerät registriert. Melde dich in der Todolino-App an und erlaube Benachrichtigungen, dann erscheint das Gerät hier.',
 	'notify.devices.platform.ios': 'iPhone/iPad',
@@ -47,7 +47,7 @@ export const deNotify = {
 
 	'email.title': 'E-Mail',
 	'email.intro': 'Mit einer bestätigten Adresse kann dir ein Administrator einen Wiederherstellungscode per E-Mail schicken. Mails enthalten nie Aufgabentitel.',
-	'email.server.off': 'Auf diesem Server ist der E-Mail-Versand nicht aktiviert (siehe docs/MAIL-EINRICHTUNG.md).',
+	'email.server.off': 'Auf diesem Server ist der E-Mail-Versand nicht aktiviert. Das richtet ein, wer den Server betreibt.',
 	'email.server.on': 'Der Server kann E-Mails senden.',
 	'email.current': 'Bestätigte Adresse',
 	'email.verifiedAt': 'Bestätigt {when}',

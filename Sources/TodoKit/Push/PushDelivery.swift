@@ -32,10 +32,6 @@ struct PushMessage: Equatable, Sendable {
 }
 
 enum PushContent {
-    static func clip(_ s: String, _ n: Int) -> String {
-        let t = s.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: "\n", with: " ")
-        return t.count <= n ? t : String(t.prefix(n - 1)) + "…"
-    }
 
     static func isGerman(_ locale: String?) -> Bool { (locale ?? "de").lowercased().hasPrefix("de") }
 
@@ -45,7 +41,7 @@ enum PushContent {
                         locale: String?, badge: Int?) -> PushMessage {
         let de = isGerman(locale)
         let title: String, body: String, cat: String, priority: Int, ttl: TimeInterval
-        let name = clip(task.title, 80)
+        let name = task.title.shortened(80, singleLine: true)
         switch event.kind {
         case "reminder":
             (cat, priority, ttl) = ("TODO_REMINDER", 10, 12 * 3600)
@@ -54,7 +50,7 @@ enum PushContent {
         case "question":
             (cat, priority, ttl) = ("TODO_QUESTION", 10, 24 * 3600)
             title = showContent ? (de ? "Rückfrage: " : "Question: ") + name : (de ? "Rückfrage vom Agenten" : "Question from the agent")
-            body = showContent ? clip(detail ?? "", 160) : (de ? "Eine Aufgabe wartet auf deine Antwort." : "A task is waiting for your answer.")
+            body = showContent ? (detail ?? "").shortened(160, singleLine: true) : (de ? "Eine Aufgabe wartet auf deine Antwort." : "A task is waiting for your answer.")
         case "assignment":
             // Fixed text; with the content opt-in the card title, never anything else of the card.
             (cat, priority, ttl) = ("TODO_ASSIGNMENT", 10, 24 * 3600)
@@ -69,7 +65,7 @@ enum PushContent {
         case "review":
             (cat, priority, ttl) = ("TODO_REVIEW", 10, 24 * 3600)
             title = showContent ? "Review: " + name : (de ? "Review bereit" : "Review ready")
-            body = showContent ? clip(detail ?? "", 160) : (de ? "Ein Ergebnis wartet auf deine Prüfung." : "A result is waiting for your review.")
+            body = showContent ? (detail ?? "").shortened(160, singleLine: true) : (de ? "Ein Ergebnis wartet auf deine Prüfung." : "A result is waiting for your review.")
         case "mention":
             (cat, priority, ttl) = ("TODO_MENTION", 10, 24 * 3600)
             title = showContent ? (de ? "Erwähnt: " : "Mentioned: ") + name : (de ? "Du wurdest erwähnt" : "You were mentioned")
@@ -266,7 +262,7 @@ struct PushDelivery: Sendable {
         let badge = prefs.badge ? await badge(for: user) : nil
         return try await fanOut(row, to: devices) { device in
             let de = PushContent.isGerman(device.locale)
-            let name = PushContent.clip(project.name, 80)
+            let name = project.name.shortened(80, singleLine: true)
             let title = event.mention ? (prefs.showContent ? (de ? "Erwähnt: " : "Mentioned: ") + name : (de ? "Du wurdest erwähnt" : "You were mentioned"))
                 : (prefs.showContent ? (de ? "Projekt-Chat: " : "Project chat: ") + name : (de ? "Neue Nachricht im Projekt-Chat" : "New project chat message"))
             let text = event.mention ? (de ? "Im Projekt-Chat hat dich jemand erwähnt." : "Somebody mentioned you in the project chat.")
@@ -324,7 +320,7 @@ struct PushDelivery: Sendable {
         let badge = prefs.badge ? await badge(for: user) : nil
         return try await fanOut(row, to: devices) { device in
             let de = PushContent.isGerman(device.locale)
-            let who = prefs.showContent ? name.map { PushContent.clip($0, 60) } : nil
+            let who = prefs.showContent ? name.map { $0.shortened(60, singleLine: true) } : nil
             let text: (title: String, body: String)
             switch event.event {
             case "answer": text = de ? ("Assistent", "Deine Antwort ist da.") : ("Assistant", "Your answer is ready.")
@@ -342,7 +338,7 @@ struct PushDelivery: Sendable {
     /// Who asks for which role in which project, only with `showContent`; without it just that a request waits.
     static func roleRequestText(name: String, project: String, role: ProjectRole, showContent: Bool, german de: Bool) -> (title: String, body: String) {
         guard showContent else { return (de ? "Eine Rollenanfrage wartet auf dich" : "A role request is waiting for you", "") }
-        let who = PushContent.clip(name, 60), where_ = PushContent.clip(project, 80)
+        let who = name.shortened(60, singleLine: true), where_ = project.shortened(80, singleLine: true)
         let asked = role == .edit ? (de ? "Bearbeiten" : "Edit") : (de ? "Kommentieren" : "Comment")
         return de ? ("Rollenanfrage: \(where_)", "\(who) fragt im Projekt „\(where_)“ die Rolle „\(asked)“ an.")
                   : ("Role request: \(where_)", "\(who) asks for the “\(asked)” role in the project “\(where_)”.")
@@ -386,8 +382,8 @@ struct PushDelivery: Sendable {
             var title = late ? (de ? "Deploy wartet noch" : "Deploy still waiting") : (de ? "Deploy wartet auf Freigabe" : "Deploy waiting for approval")
             var body = de ? "Ein Deploy wartet auf deine Freigabe." : "A deploy is waiting for your approval."
             if prefs.showContent {
-                title += ": " + PushContent.clip(project.name, 60)
-                body = "\(PushContent.clip(target.name, 80)) (\(target.stage == "prod" ? (de ? "Produktion" : "production") : "Test"))"
+                title += ": " + project.name.shortened(60, singleLine: true)
+                body = "\(target.name.shortened(80, singleLine: true)) (\(target.stage == "prod" ? (de ? "Produktion" : "production") : "Test"))"
             }
             return PushMessage(title: title, body: body, kind: "comment", taskID: nil, projectID: event.projectID, subjectID: event.subjectID,
                 badge: badge, threadID: event.projectID.uuidString, category: "TODO_DEPLOY", priority: 10, ttl: 12 * 3600,

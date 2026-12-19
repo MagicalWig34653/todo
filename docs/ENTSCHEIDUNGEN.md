@@ -938,6 +938,16 @@ Schlägt die Buchung fehl, wird nur gewarnt (Betrag im Log), ohne Wiederholung; 
 - Grund: Keine zweite Lösung für ein gelöstes Problem; Belege anderer Karten bleiben unverändert.
 
 
+## 18.12.2026: Aufräumfrist für ungenutzte OAuth-Clients fest im Code (Karte 3CBBE25C)
+
+- Entscheidung: Nie freigegebene, selbst registrierte OAuth-Clients werden nach 7 Tagen gelöscht (`ExpiredCleanup.unusedClientRetention`). `OAUTH_UNUSED_CLIENT_DAYS` gibt es nicht mehr; eine noch gesetzte Variable wird ignoriert (auch `0` = „nie löschen“).
+- Grund: Linos Server-Regel „interne Stellschrauben fest im Code“. Die Variable ließ sich im Swarm ohnehin nicht setzen. Ersetzt den früheren Plan, die Frist in die Verwaltung zu nehmen.
+
+## 18.12.2026: Text kürzen mit „…“ nur an einer Stelle (Karte 05A931DF)
+
+- Entscheidung: `String.shortened(_:singleLine:)` in `SharedHelpers.swift` ist die einzige Kürzung mit „…“. `limit` zählt das „…“ mit, Leerraum vor dem „…“ fällt weg, `singleLine` fasst jeden Leerraum samt Umbrüchen zu einem Leerzeichen zusammen. Ein Test (`ShortenedTextTests`) verbietet `prefix(…) + "…"` anderswo.
+- Grund: 15 Kopien (die Karte nannte 13) mit zufällig verschiedenen Längen. Sichtbar ändert sich nur: an vier Stellen ein Zeichen kürzer, und wo vorher nur `\n` ersetzt wurde (Push, Tagesbild), fallen nun auch doppelte Leerzeichen weg.
+
 ## 18.12.2026: Push für wartende Deploys (Karte 44C2DC50)
 
 - Entscheidung:
@@ -970,3 +980,10 @@ Schlägt die Buchung fehl, wird nur gewarnt (Betrag im Log), ohne Wiederholung; 
 
 - `scripts/e2e_lib.py` ist der gemeinsame Weg für Konto und Sitzung in wegwerfbaren SQLite- und MariaDB-Testdatenbanken. Szenarien nutzen denselben HTTP-, Prüf- und Standard-OAuth-Code. Spezifische OAuth-Prüfungen in Dot und Onboarding bleiben Teil des jeweiligen Szenarios.
 - 23 direkte Konto-Inserts banden die Skripte einzeln an das Schema. Der gemeinsame Helfer schreibt Konto und Sitzung atomar, der CI-Wächter verhindert neue direkte Konto-Inserts außerhalb des Helfers.
+
+## 18.12.2026: Telefon-Warnzeile nur einmal, keine Pfade in Oberflächentexten (Karte 5D150E0E)
+
+- Entscheidung:
+  - Warum ein Gespräch nicht geht, steht nur unter dem Knopf in der Seitenleiste („Dir fehlt die Freigabe für Gespräche.“, „Der Server hat keinen Zugang zu OpenAI.“, Monatslimit). An einer Rückfrage erscheint der Knopf nur, wenn ein Gespräch möglich ist, ohne eigene Zeile. **Ersetzt insoweit** „Sichtbare Zustände statt Verstecken … an jeder offenen Rückfrage“ (06.12., Karte 18ADA170); Seitenleiste und Handy-Kopfzeile bleiben immer sichtbar und erklären beim Antippen.
+  - Kein Text der PWA nennt einen Pfad im Repository (`docs/…`); Wächter `web/tests/i18nNoRepoPaths.test.ts`.
+- Grund: Auf „Für dich“ stand derselbe Knopf mit derselben Warnzeile zweimal; wer nur die App benutzt, hat keine Repository-Dateien.

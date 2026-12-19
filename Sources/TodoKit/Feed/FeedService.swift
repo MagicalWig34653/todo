@@ -189,7 +189,7 @@ struct FeedService: Sendable {
                         ranked.append((2, p.writtenAt, FeedNeedsYouDTO(
                             id: "plan:\(tid):\(p.version)", kind: "plan", projectID: task.projectID, projectName: name(task.projectID), taskID: tid,
                             taskTitle: task.title, taskVersion: task.version, title: "\(task.title) – Plan v\(p.version) wartet auf Freigabe",
-                            detail: first.map { PushContent.clip($0, 160) }, options: [], blocking: false, questionID: nil, reviewID: nil, dueAt: nil,
+                            detail: first.map { $0.shortened(160, singleLine: true) }, options: [], blocking: false, questionID: nil, reviewID: nil, dueAt: nil,
                             actor: FeedActorDTO(type: p.authorType, id: p.authorID, name: p.authorLabel ?? authors[p.authorID]),
                             createdAt: p.writtenAt, actions: [
                                 FeedActionDTO(key: "approve", label: "Plan freigeben", method: "POST", path: path,

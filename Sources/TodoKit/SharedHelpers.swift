@@ -41,3 +41,15 @@ extension Project {
         return result
     }
 }
+
+extension String {
+    /// At most `limit` characters; longer text ends with "…" (counted). The only place that shortens text this way.
+    /// `singleLine` first turns every run of whitespace and line breaks into one space and trims the ends.
+    func shortened(_ limit: Int, singleLine: Bool = false) -> String {
+        let text = singleLine ? split(whereSeparator: \.isWhitespace).joined(separator: " ") : self
+        guard text.count > limit else { return text }
+        var head = text.prefix(limit - 1)
+        while head.last?.isWhitespace == true { head.removeLast() }
+        return head + "…"
+    }
+}

@@ -41,7 +41,7 @@ enum AssistantPrompt {
     static func clean(_ text: String, _ limit: Int) -> String {
         let t = text.replacingOccurrences(of: "<", with: "‹").replacingOccurrences(of: ">", with: "›")
             .trimmingCharacters(in: .whitespacesAndNewlines)
-        return t.count > limit ? String(t.prefix(limit)) + "…" : t
+        return t.shortened(limit)
     }
 
     private static func oneLine(_ text: String, _ limit: Int) -> String {

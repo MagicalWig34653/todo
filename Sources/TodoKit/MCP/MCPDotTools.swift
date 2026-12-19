@@ -187,8 +187,8 @@ extension MCPController {
             let l = try await AgendaService.load(kind: item.kind, itemID: item.id, user: user, db: db)
             var entry: [String: JSONValue] = [
                 "art": .string(item.kind == "question" ? "frage" : "review"), "id": .string(item.id.uuidString),
-                "projekt": .string(Self.short(l.project, 60)), "karte": .string(Self.short(l.task.title, 80)),
-                "text": .string(Self.short(l.text, 200)), "optionen": .strings(l.options.map { "\($0.key): \(Self.short($0.label, 80))" }),
+                "projekt": .string(l.project.shortened(60)), "karte": .string(l.task.title.shortened(80)),
+                "text": .string(l.text.shortened(200)), "optionen": .strings(l.options.map { "\($0.key): \($0.label.shortened(80))" }),
                 "blockiert": .bool(item.blocking)]
             if let r = l.recommended { entry["empfehlung"] = .string(r) }
             entries.append(.object(entry))
@@ -212,8 +212,8 @@ extension MCPController {
                 var list: [JSONValue] = []
                 for hit in hits {
                     let owner = try await project(hit.projectID, user: user, grant: grant, db: db)
-                    list.append(.object(["id": .string(try hit.requireID().uuidString), "titel": .string(Self.short(hit.title, 80)),
-                                         "projekt": .string(Self.short(owner.name, 60))]))
+                    list.append(.object(["id": .string(try hit.requireID().uuidString), "titel": .string(hit.title.shortened(80)),
+                                         "projekt": .string(owner.name.shortened(60))]))
                 }
                 return .object(["treffer": .array(list)])
             }
@@ -222,8 +222,6 @@ extension MCPController {
         let owner = try await project(found.projectID, user: user, grant: grant, db: db)
         return .object(try await CardLookup.describe(found, project: owner.name, db: db))
     }
-
-    static func short(_ text: String, _ max: Int) -> String { text.count <= max ? text : String(text.prefix(max - 1)) + "…" }
 
     // MARK: Propose
 
@@ -250,7 +248,7 @@ extension MCPController {
         let all = try await Project.query(on: db).filter(\.$id ~~ Array(grant.effectiveProjects)).sort(\.$name).all()
         let name = wanted.trimmingCharacters(in: .whitespacesAndNewlines)
         let hits = all.filter { $0.id == UUID(uuidString: name) || $0.name.compare(name, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame }
-        guard hits.count == 1, let target = hits.first else { throw DotNoProject(names: all.prefix(20).map { Self.short($0.name, 60) }) }
+        guard hits.count == 1, let target = hits.first else { throw DotNoProject(names: all.prefix(20).map { $0.name.shortened(60) }) }
         let projectID = try target.requireID()
         _ = try await project(projectID, user: user, grant: grant, db: db, role: .edit)
         let text = details?.trimmingCharacters(in: .whitespacesAndNewlines)

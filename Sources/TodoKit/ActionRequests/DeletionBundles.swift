@@ -41,10 +41,10 @@ enum DeletionBundles {
             if let id = a.id { found[id] = (a.taskID, a.filename); media[id] = a.mediaType }
         }
         for c in try await TaskComment.query(on: db).filter(\.$id ~~ targets("delete_comment")).all() {
-            if let id = c.id { found[id] = (c.taskID, excerpt(c.body)) }
+            if let id = c.id { found[id] = (c.taskID, c.body.shortened(80, singleLine: true)) }
         }
         for c in try await AcceptanceCriterion.query(on: db).filter(\.$id ~~ targets("delete_criterion")).all() {
-            if let id = c.id { found[id] = (c.taskID, excerpt(c.text)) }
+            if let id = c.id { found[id] = (c.taskID, c.text.shortened(80, singleLine: true)) }
         }
 
         var groups: [String: [(request: ActionRequest, taskID: UUID, name: String)]] = [:]
@@ -94,8 +94,4 @@ enum DeletionBundles {
         return parts.bundles.count + parts.singles.count
     }
 
-    private static func excerpt(_ text: String) -> String {
-        let line = text.split(whereSeparator: \.isNewline).joined(separator: " ")
-        return line.count > 80 ? String(line.prefix(79)) + "…" : line
-    }
 }
