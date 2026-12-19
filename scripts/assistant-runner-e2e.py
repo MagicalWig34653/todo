@@ -6,23 +6,18 @@ Order: access (other account refused, asks Lino) -> question with no runner (wai
 rights only -> 10c: order to the brain proposed by the real claude, sent with one
 tap (env E2E_AFTER_SETUP: optional script `setup|read BASE SESSION PROJECT SCRATCH` for the receiving side)
 -> release off -> delete -> nothing of the contents is left on the runner's side (claude config, runner folder, log)."""
-import json, os, subprocess, sys, time, urllib.error, urllib.request, uuid
+import os, subprocess, sys, time, uuid
+
+from e2e_lib import Checks, HTTP, decode_json
 base, sess, other, scratch = sys.argv[1:5]
 runner_bin, claude = os.environ["E2E_RUNNER_BIN"], os.environ["E2E_CLAUDE"]
-failures = []
-def check(name, cond, detail=""):
-    print(("ok   " if cond else "FAIL ") + name + ("" if cond else f" {detail}"))
-    if not cond: failures.append(name)
+check = Checks()
+http_client = HTTP(base, follow_redirects=True)
+
+
 def http(method, path, body=None, token=sess):
-    h = {"Authorization": f"Bearer {token}"}
-    data = None
-    if body is not None: data = json.dumps(body).encode(); h["Content-Type"] = "application/json"
-    req = urllib.request.Request(base + path, method=method, data=data, headers=h)
-    try:
-        with urllib.request.urlopen(req) as r: raw, status = r.read(), r.status
-    except urllib.error.HTTPError as e: raw, status = e.read(), e.code
-    try: return status, json.loads(raw)
-    except Exception: return status, {}
+    status, payload = http_client.bytes(method, path, body, token)
+    return status, decode_json(payload, fallback={})
 def wait_for(cond, timeout=180, step=1.0):
     end = time.time() + timeout
     while time.time() < end:
@@ -150,5 +145,5 @@ hits = subprocess.run(["grep", "-rlsaF", marker, *roots], capture_output=True, t
 check("no content of the questions left in claude folders, runner folder or runner log", not hits, hits[:5])
 print("searched:", ", ".join(r.replace(os.path.expanduser("~"), "~") for r in roots))
 with open(os.path.join(scratch, "runner.log")) as f: print("runner.log:\n" + shown(f.read())[-1200:])
-print(f"\n{len(failures)} failure(s)")
-sys.exit(1 if failures else 0)
+print(f"\n{len(check.failures)} failure(s)")
+sys.exit(1 if check.failures else 0)

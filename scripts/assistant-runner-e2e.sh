@@ -20,21 +20,14 @@ export DATABASE_DRIVER=sqlite DB_NAME="$scratch/e2e.sqlite" RP_ID=localhost RP_O
 cleanup() { [ -n "${backend_pid:-}" ] && kill "$backend_pid" 2>/dev/null || true; [ "${E2E_KEEP:-}" = 1 ] || rm -rf "$scratch"; }
 trap cleanup EXIT
 rm -rf "$scratch"; mkdir -p "$scratch"
-uuid_sql() { printf "'%s'" "$(printf '%s' "$1" | tr 'a-f' 'A-F')"; }
 "$native" migrate --yes >/dev/null
 "$native" serve --hostname 127.0.0.1 --port "$port" >"$scratch/backend.log" 2>&1 & backend_pid=$!
 for i in $(seq 1 40); do curl -fs "http://127.0.0.1:$port/health/ready" >/dev/null 2>&1 && break; sleep 1; done
-now=$(date +%s); exp=$((now + 86400))
-mk() { # name admin
-  s=$(openssl rand -hex 24); h=$(printf '%s' "$s" | openssl dgst -sha256 -r | cut -d' ' -f1)
-  u=$(uuidgen | tr 'A-Z' 'a-z'); i=$(uuidgen | tr 'A-Z' 'a-z')
-  sqlite3 "$scratch/e2e.sqlite" "INSERT INTO users (id, display_name, is_admin, created_at) VALUES ($(uuid_sql "$u"),'$1',$2,$now);
-INSERT INTO sessions (id, user_id, token_hash, expires_at, created_at) VALUES ($(uuid_sql "$i"),$(uuid_sql "$u"),'$h',$exp,$now);"
-  echo "$s $u"
-}
-set -- $(mk "Lino E2E" 1); sess_admin=$1; id_admin=$2
-set -- $(mk "Vaty E2E" 0); sess_vaty=$1; id_vaty=$2
-set -- $(mk "Dritte Person" 0); sess_other=$1
+admin=$(python3 -I scripts/e2e_lib.py --admin --with-user-id "Lino E2E")
+vaty=$(python3 -I scripts/e2e_lib.py --with-user-id "Vaty E2E")
+sess_admin=${admin%% *}; id_admin=${admin#* }
+sess_vaty=${vaty%% *}; id_vaty=${vaty#* }
+sess_other=$(python3 -I scripts/e2e_lib.py "Dritte Person")
 export E2E_ID_ADMIN="$id_admin" E2E_ID_VATY="$id_vaty" E2E_SESSION_VATY="$sess_vaty"
 export E2E_RUNNER_BIN="$runner_bin" E2E_CLAUDE="$claude_bin"
 python3 scripts/assistant-runner-e2e.py "http://127.0.0.1:$port" "$sess_admin" "$sess_other" "$scratch"
