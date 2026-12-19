@@ -73,8 +73,8 @@
 		if (!c.projectID) return;
 		if (c.assignee) void directory.load(c.projectID);
 		if (c.milestoneID) {
-			const list = await api.milestones(c.projectID).catch(() => []);
-			milestoneTitle = list.find((m) => m.milestone.id === c.milestoneID)?.milestone.title ?? null;
+			const list = await api.milestones(c.projectID).catch(() => null);
+			if (list) milestoneTitle = list.find((m) => m.milestone.id === c.milestoneID)?.milestone.title ?? t('of.missing.option');
 		}
 	}
 

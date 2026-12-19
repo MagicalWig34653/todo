@@ -390,6 +390,18 @@ test('saved filters keep responsibility, milestone and due date: reopened they s
 	await expect(extras).toHaveCount(2);
 	await anna.getByRole('button', { name: 'Suchen', exact: true }).click();
 	await expect(anna.getByTestId('search-hit')).toContainText([CARDS.login]);
+	// A deleted milestone is named as such, and removing its chip brings the hits back
+	const gone = await call<{ id: string }>('post', '/v1/planning/milestones', { projectID, title: 'Alt', dueAt: null });
+	await call('post', '/v1/filters', { name: 'Altes Ziel', criteria: { projectID, milestoneID: gone.id } });
+	await call('delete', `/v1/planning/milestones/${gone.id}`);
+	await anna.goto('/search');
+	await anna.getByRole('button', { name: 'Filter Altes Ziel anwenden' }).click();
+	await expect(extras).toHaveText([/Meilenstein: Nicht mehr vorhanden/]);
+	await snapPage('suche-meilenstein-fehlt');
+	await anna.getByRole('button', { name: 'Meilenstein: Nicht mehr vorhanden entfernen' }).click();
+	await anna.getByRole('button', { name: 'Suchen', exact: true }).click();
+	await expect(anna.getByTestId('search-hit')).toHaveCount(Object.keys(CARDS).length + 1); // the cards and the project
+	problems.length = 0; // the refused run of the outdated filter is the expected 404
 	for (const f of (await call<{ items: { id: string }[] }>('get', '/v1/filters')).items) await call('delete', `/v1/filters/${f.id}`);
 	await anna.goto(`/project/${projectID}/overview`);
 	await expect(bar()).toBeVisible();
