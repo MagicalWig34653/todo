@@ -319,7 +319,7 @@ enum VoiceService {
         return AttachmentChecksum.sha256(Data(parts.joined(separator: "\u{1F}").utf8))
     }
 
-    static func result(device: RunnerDevice, id: UUID, body: VoiceResultBody, db: any Database) async throws -> VoiceJobDTO {
+    static func result(device: RunnerDevice, id: UUID, body: VoiceResultBody, db: any Database, localOnly: Set<UUID>) async throws -> VoiceJobDTO {
         func clean(_ value: String?) throws -> String? {
             guard let value else { return nil }
             let t = value.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -339,7 +339,7 @@ enum VoiceService {
            !job.isEnded, job.replyAttachmentID == nil, let owner = try await User.find(job.ownerID, on: db) {
             var spoken = transcript
             if spoken == nil { spoken = try await ChannelMessage.find(job.messageID, on: db)?.text }
-            if let spoken { serverAnswer = try await BrainResponder.reply(to: spoken, user: owner, db: db).replyText }
+            if let spoken { serverAnswer = try await BrainResponder.reply(to: spoken, user: owner, db: db, localOnly: localOnly).replyText }
         }
         let prepared = serverAnswer
         return try await db.transaction { tx in
@@ -394,7 +394,7 @@ enum VoiceService {
     /// The runner reports what was said. The transcript appears at once on the `voice_in` message (the brain session reads
     /// it with `list_channel_messages`); the answer text comes back for the runner to speak. Holder rules as everywhere:
     /// stale generation 409, ended job 410, another account or device 404. Repeatable; a later result still writes the answer.
-    static func transcript(device: RunnerDevice, id: UUID, generation: Int, text raw: String, db: any Database) async throws -> BrainReply {
+    static func transcript(device: RunnerDevice, id: UUID, generation: Int, text raw: String, db: any Database, localOnly: Set<UUID>) async throws -> BrainReply {
         let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty, text.count <= maxText else { throw Abort(.badRequest, reason: "invalid_text") }
         try await expireDue(owner: device.ownerID, db: db)
@@ -408,7 +408,7 @@ enum VoiceService {
             }
             return user
         }
-        let reply = try await BrainResponder.reply(to: text, user: user, db: db)
+        let reply = try await BrainResponder.reply(to: text, user: user, db: db, localOnly: localOnly)
         // What `/speech` may hand to OpenAI later: exactly this answer, and only this one.
         try await db.transaction { tx in
             try await lockRow(table: VoiceJob.schema, id: id, on: tx)

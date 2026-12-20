@@ -36,7 +36,8 @@ enum ConsentPage {
         Entry(scope: "channels:write", group: "channels", label: "In den Brain-Kanal schreiben", write: true, critical: false),
         Entry(scope: "account:read", group: "account", label: "Eigene Darstellungs- und Benachrichtigungseinstellungen lesen", write: false, critical: false),
         Entry(scope: "account:write", group: "account", label: "Eigene Darstellungs- und Benachrichtigungseinstellungen ändern", write: true, critical: false),
-        Entry(scope: "admin:read", group: "admin", label: "Als Administrator Konten und Einladungen lesen (nur lesend)", write: false, critical: true)]
+        Entry(scope: "admin:read", group: "admin", label: "Als Administrator Konten und Einladungen lesen (nur lesend)", write: false, critical: true),
+        Entry(scope: "admin:write", group: "admin", label: "Als Administrator festlegen, welche Projekte beim Sprechen nur lokal bleiben", write: true, critical: true)]
 
     /// Static catalog as JSON for the page script (only constants from this file, so the script hash stays stable).
     static var catalogJSON: String {

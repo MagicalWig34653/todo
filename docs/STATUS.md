@@ -4,6 +4,12 @@ Hier stehen nur die jüngsten Einträge (neueste oben), Ziel: unter 600 Zeilen. 
 
 Ältere Einträge: [01.–08.12.](archiv/STATUS-2026-12.md) · [November](archiv/STATUS-2026-11.md) · [Oktober](archiv/STATUS-2026-10.md). Offene Punkte daraus: [Arbeitsplan](ARBEITSPLAN.md#offene-punkte-aus-dem-status-archiv-stand-20122026).
 
+## 20.12.2026: Projekte „nur lokal“ fürs Sprechen wählbar (`1645237C`, f-ca1eb4be)
+
+- Verwaltung → OpenAI-Stimme: Projekte nach Namen; Variable `TODO_VOICE_LOCAL_ONLY_PROJECTS` sperrt (jetzt auch im Swarm-Stack); MCP `list_/set_voice_local_only_project` (Scope `admin:write`, Handbuch 1.102.0, `oauth-mcp.yaml` 1.48.0, `voice.yaml` 1.10.0). Kein Deploy.
+- Rot vor der Umsetzung: `VoiceBrainReplyTests` (4 Fälle). Grün: volle Suite in Portionen, vitest 1501, E2E `voice-local-only*`, `voice-settings`, `assistant*`, `oauth-consent`. Bilder `docs/screenshots/1645237c/`.
+- Offen: die beim Gesprächsstart festgelegte Fragenliste wird bei einer Änderung mitten im Gespräch nicht neu gefiltert; Nachfragen schon.
+
 ## 19.12.2026: Gespeicherte Filter um Zuständigkeit, Meilenstein, Frist (`88FBA735`, f-7a560f15)
 
 - REST, `contracts/discovery.yaml` 1.2.0, `oauth-mcp.yaml` 1.47.0, Handbuch 1.101.0, PWA (Überblick und Suche). Kein Deploy.

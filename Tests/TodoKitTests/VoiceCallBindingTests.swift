@@ -34,6 +34,7 @@ final class VoiceCallBindingTests: XCTestCase {
     private func instructions(_ f: AgentFixture, conversation: UUID) async throws -> String {
         let wire = Wire()
         let s = RealtimeConversation(conversationID: conversation, owner: f.user, db: f.app.app.db, speech: f.app.app.speechConfig,
+                                     localOnly: { f.app.app.settings.voiceLocalOnlyProjects },
                                      realtime: RealtimeConfig(), sendClient: { wire.toClient($0) }, sendUpstream: { wire.toUpstream($0) })
         await s.open()
         let session = (wire.upstream("session.update").first?["session"] as? [String: Any])?["instructions"] as? String

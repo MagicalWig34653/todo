@@ -501,19 +501,12 @@ enum ChatAssistant {
         calendar.timeZone = TimeZone(identifier: "UTC")!
         let parts = calendar.dateComponents([.year, .month], from: now)
         let models = Set(runs.flatMap { $0.models.split(separator: ",").map(String.init) }).sorted()
-        let all = try await Project.query(on: db).all()
-        let byID = Dictionary(all.compactMap { p in p.id.map { ($0, p) } }, uniquingKeysWith: { a, _ in a })
-        let owners = Dictionary(try await User.query(on: db).filter(\.$id ~~ Set(all.map(\.ownerID))).all().compactMap { u in u.id.map { ($0, u.displayName) } },
-                                uniquingKeysWith: { a, _ in a })
-        func path(_ p: Project) -> String {
-            var names = [p.name], seen: Set<UUID> = [], parent = p.parentID
-            while let id = parent, !seen.contains(id), let up = byID[id] { names.insert(up.name, at: 0); seen.insert(id); parent = up.parentID }
-            return names.joined(separator: " › ")
-        }
+        let index = try await AdminProjectIndex.load(on: db)
+        let byID = index.byID
         let released = Set(projects)
-        var list = all.compactMap { p -> AssistantProject? in
+        var list = index.projects.compactMap { p -> AssistantProject? in
             guard let id = p.id else { return nil }
-            return AssistantProject(id: id, name: p.name, path: path(p), owner: owners[p.ownerID], released: released.contains(id))
+            return AssistantProject(id: id, name: p.name, path: index.path(p), owner: index.owner(p), released: released.contains(id))
         }
         list += projects.filter { byID[$0] == nil }.map { AssistantProject(id: $0, name: nil, path: nil, owner: nil, released: true) }
         list.sort { ($0.released ? 0 : 1, ($0.path ?? "").lowercased()) < ($1.released ? 0 : 1, ($1.path ?? "").lowercased()) }

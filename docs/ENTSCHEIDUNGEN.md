@@ -1137,3 +1137,10 @@ Schlägt die Buchung fehl, wird nur gewarnt (Betrag im Log), ohne Wiederholung; 
 - Entscheidung: `docs/STATUS.md` hält nur die jüngsten Einträge (unter 600 Zeilen). Ältere wandern unverändert nach `docs/archiv/STATUS-JJJJ-MM.md`, noch geltende offene Punkte nach `ARBEITSPLAN.md`.
 - Grund: Die Datei ist Pflichtlektüre zu Sitzungsbeginn und war auf 4440 Zeilen (900 KB) gewachsen. Die Grenze geht vor der 14-Tage-Regel des Pflegeberichts: Schon die Einträge seit dem 06.12. wären länger als 600 Zeilen.
 
+## 20.12.2026: Projekte „nur lokal“ fürs Sprechen in der Verwaltung (Karte 1645237C)
+
+- Entscheidung:
+  - Die Liste ist eine Server-Einstellung `voice.localOnlyProjects` (ADR 0025): Variable vor Datenbank, gesetzte Variable sperrt, ohne Neustart. Ungültige IDs in der Variable sind ein Startfehler wie bei `TODO_ASSISTANT_PROJECTS`.
+  - Gewählt wird nach Projektnamen auf der Seite „OpenAI-Stimme“, mit derselben Liste wie beim Assistenten; kein Eingabefeld für IDs.
+  - MCP: eigener Scope `admin:write` (nicht `account:write`, das bestehende Verbindungen schon haben). Schützen wirkt sofort, Freigeben bestätigt die Person. Benannt werden nur Projekte der Verbindung.
+- Grund: Die Variable war im Swarm nicht setzbar, IDs tippt niemand ab; eine Freigabe an OpenAI darf kein Agent allein auslösen.

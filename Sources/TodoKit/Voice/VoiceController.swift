@@ -93,7 +93,8 @@ struct VoiceController: RouteCollection {
     @Sendable func transcript(_ req: Request) async throws -> BrainReply {
         let device = try await device(req)
         let body = try decode(VoiceTranscriptBody.self, req)
-        return try await VoiceService.transcript(device: device, id: id(req), generation: body.generation, text: body.transcript, db: req.db)
+        return try await VoiceService.transcript(device: device, id: id(req), generation: body.generation, text: body.transcript, db: req.db,
+                                                 localOnly: req.application.settings.voiceLocalOnlyProjects)
     }
 
     /// OpenAI speech of the answer to this job, as WAV (card E0D21E27).
@@ -112,7 +113,8 @@ struct VoiceController: RouteCollection {
 
     @Sendable func result(_ req: Request) async throws -> VoiceJobDTO {
         let device = try await device(req)
-        return try await VoiceService.result(device: device, id: id(req), body: decode(VoiceResultBody.self, req), db: req.db)
+        return try await VoiceService.result(device: device, id: id(req), body: decode(VoiceResultBody.self, req), db: req.db,
+                                             localOnly: req.application.settings.voiceLocalOnlyProjects)
     }
 
     private func decode<T: Content>(_ type: T.Type, _ req: Request) throws -> T {

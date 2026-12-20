@@ -93,7 +93,7 @@ enum AgendaService {
     }
 
     /// Everything open for the person, split into what OpenAI may hear and what stays local-only (Kubus).
-    private static func candidates(user: User, db: any Database) async throws -> (kept: [Candidate], localOnly: [Candidate]) {
+    private static func candidates(user: User, db: any Database, localOnly configured: Set<UUID>) async throws -> (kept: [Candidate], localOnly: [Candidate]) {
         let workflow = WorkflowService(user: user, db: db)
         var list: [Candidate] = []
         for q in try await workflow.questions(projectID: nil, taskID: nil, state: "open", limit: 200) {
@@ -109,15 +109,16 @@ enum AgendaService {
         var kept: [Candidate] = []
         var localOnly: [Candidate] = []
         for item in list {
-            if try await VoicePrivacy.anyLocalOnly([item.projectID], db: db) { localOnly.append(item) } else { kept.append(item) }
+            if try await VoicePrivacy.anyLocalOnly([item.projectID], db: db, configured: configured) { localOnly.append(item) } else { kept.append(item) }
         }
         return (kept, localOnly)
     }
 
     /// Open questions and pending reviews the person sees (same services as the app), blocking first, then by project name,
     /// then oldest first. Local-only (Kubus) entries are left out on the OpenAI route and only counted.
-    static func fix(_ c: VoiceConversation, user: User, db: any Database, focus: StartConversationRequest.Focus? = nil) async throws {
-        let all = try await candidates(user: user, db: db)
+    static func fix(_ c: VoiceConversation, user: User, db: any Database, focus: StartConversationRequest.Focus? = nil,
+                    localOnly configured: Set<UUID>) async throws {
+        let all = try await candidates(user: user, db: db, localOnly: configured)
         var kept = all.kept
         var skipped = all.localOnly.count
         if let focus {
@@ -310,8 +311,8 @@ enum AgendaService {
     }
 
     /// Number of open Kubus entries right now (the spoken sentence and the summary use the same moment).
-    static func localOnlyCount(user: User, db: any Database) async throws -> Int {
-        try await candidates(user: user, db: db).localOnly.count
+    static func localOnlyCount(user: User, db: any Database, localOnly: Set<UUID>) async throws -> Int {
+        try await candidates(user: user, db: db, localOnly: localOnly).localOnly.count
     }
 
     /// Fixed sentence for entries from Kubus projects, which never go to OpenAI: they are answered in Todolino on the card.
@@ -347,10 +348,10 @@ enum AgendaService {
 
     /// "Fragen per Telefon: 2 beantwortet, 1 auf später, 0 offen." plus one line per touched entry; nil without an agenda.
     /// Kubus entries left out on this route count as open and are named (they wait for the local route).
-    static func summary(_ c: VoiceConversation, user: User, db: any Database) async throws -> String? {
+    static func summary(_ c: VoiceConversation, user: User, db: any Database, localOnly: Set<UUID>) async throws -> String? {
         let all = try await steps(c, db: db)
         // Count and list of the Kubus entries from the same moment (the end), not the count from the start.
-        let kubusNow = try await candidates(user: user, db: db).localOnly
+        let kubusNow = try await candidates(user: user, db: db, localOnly: localOnly).localOnly
         let skipped = kubusNow.count
         guard !all.isEmpty || skipped > 0 else { return nil }
         let answered = all.filter { $0.status == "answered" }.count

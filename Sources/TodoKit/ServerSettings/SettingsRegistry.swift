@@ -182,6 +182,10 @@ enum SettingsRegistry {
         .init(key: "voice.ttsVoice", env: "TODO_TTS_VOICE", category: "voice", type: .enumeration, defaultValue: "alloy",
               label: "Stimme zum Vorlesen", help: "In dieser Stimme liest der Server seine Antworten vor.",
               options: ["alloy", "ash", "ballad", "coral", "echo", "fable", "nova", "onyx", "sage", "shimmer", "verse", "marin", "cedar"]),
+        .init(key: "voice.localOnlyProjects", env: "TODO_VOICE_LOCAL_ONLY_PROJECTS", category: "voice", type: .stringList,
+              label: "Projekte nur lokal",
+              help: "Inhalte dieser Projekte und ihrer Unterprojekte gehen beim Sprechen nie an OpenAI. Projekte mit „Kubus“ im Namen sind immer dabei.",
+              maxLength: 4096, lowercased: true),
         // Apple
         .init(key: "apple.appIds", env: "AASA_APP_IDS", category: "apple", type: .stringList,
               label: "App-IDs für Passkeys", help: "TeamID.BundleID, komma-getrennt, ausgeliefert unter /.well-known/apple-app-site-association.",

@@ -1,5 +1,9 @@
 # Arbeitsplan
 
+## Checkpoint 20.12.2026 – Projekte „nur lokal“ fürs Sprechen (`1645237C`, f-ca1eb4be)
+
+Zweig `brain/1645237c-voice-local-only`: Backend, Oberfläche, MCP, Tests (`VoiceBrainReplyTests`, `MCPVoiceToolsTests`, E2E `voice-local-only*.spec.ts`). Weiter: Prüfläufe, PR, CI, Squash-Merge; kein Deploy.
+
 ## Offene Punkte aus dem STATUS-Archiv (Stand 20.12.2026)
 
 Beim Aufteilen von `STATUS.md` (Karte 94D54719) aus den Einträgen bis 08.12. gesammelt. Datum = Eintrag im Archiv (`archiv/STATUS-2026-10.md`, `-11.md`, `-12.md`), dort steht der Zusammenhang. Weggelassen ist, was spätere Einträge oder der Code als erledigt zeigen. Stichproben gegen den Code; der Rest ist **nicht neu geprüft** und vor einem Auftrag kurz nachzusehen.
