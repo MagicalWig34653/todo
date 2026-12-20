@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { cardDetail } from '#lib/cardDetail.svelte.js';
+	import { tick } from 'svelte';
 	import { directory } from '#lib/assignees.svelte.js';
 	import { whoFromAssignee } from '#lib/overviewFilter.js';
 	import { api, type Criteria, type Label, type Project, type SavedFilter, type SearchHit, type TaskStatus } from '#lib/api.js';
@@ -48,6 +49,9 @@
 	/** Criteria without a menu here (they come from a saved filter): shown as removable chips and kept when saving. */
 	let extra = $state<Pick<Criteria, 'assignee' | 'milestoneID' | 'due'>>({});
 	let milestoneTitle = $state<string | null>(null);
+	/** The saved milestone was deleted: the server refuses such a search, so say what is missing. */
+	let milestoneMissing = $state(false);
+	let naming: Promise<void> = Promise.resolve();
 	const extraChips = $derived.by(() => {
 		const chips: { key: keyof typeof extra; text: string }[] = [];
 		if (extra.assignee) {
@@ -63,18 +67,29 @@
 		if (extra.due) chips.push({ key: 'due', text: `${t('of.due')}: ${t(`of.due.${extra.due}` as MessageKey)}` });
 		return chips;
 	});
-	function removeExtra(key: keyof typeof extra) {
+	let form = $state<HTMLFormElement>();
+	/** The removed chip takes the focus with it: hand it to the neighbouring chip, else to the search field. */
+	async function removeExtra(key: keyof typeof extra) {
+		const index = extraChips.findIndex((c) => c.key === key);
 		delete extra[key];
 		activeFilter = null;
+		await tick();
+		const rest = form?.querySelectorAll<HTMLButtonElement>('[data-testid="search-extra"] button');
+		(rest?.[Math.min(index, rest.length - 1)] ?? form?.querySelector('input'))?.focus();
 	}
 	/** Names for the chips; without them the chips still say what narrows. */
 	async function nameExtra(c: Criteria) {
 		milestoneTitle = null;
+		milestoneMissing = false;
 		if (!c.projectID) return;
 		if (c.assignee) void directory.load(c.projectID);
 		if (c.milestoneID) {
 			const list = await api.milestones(c.projectID).catch(() => null);
-			if (list) milestoneTitle = list.find((m) => m.milestone.id === c.milestoneID)?.milestone.title ?? t('of.missing.option');
+			// Another filter may have been applied in the meantime.
+			if (!list || extra.milestoneID !== c.milestoneID) return;
+			const found = list.find((m) => m.milestone.id === c.milestoneID);
+			milestoneMissing = !found;
+			milestoneTitle = found?.milestone.title ?? t('of.missing.option');
 		}
 	}
 
@@ -129,6 +144,16 @@
 			hits = more ? [...hits, ...page.items] : page.items;
 			next = page.nextCursor ?? null;
 			searched = true;
+		} catch (error) {
+			if (mine !== seq) return;
+			if (more) throw error;
+			// Hits of the search before would stand under the name of this one.
+			hits = [];
+			idHits = [];
+			next = null;
+			searched = false;
+			await naming;
+			if (!(milestoneMissing && extra.milestoneID)) throw error;
 		} finally {
 			if (mine === seq) searching = false;
 		}
@@ -146,7 +171,7 @@
 		status = f.criteria.status ?? '';
 		const { assignee, milestoneID, due } = f.criteria;
 		extra = { ...(assignee ? { assignee } : {}), ...(milestoneID ? { milestoneID } : {}), ...(due ? { due } : {}) };
-		void nameExtra(f.criteria);
+		naming = nameExtra(f.criteria);
 		await attempt(() => run());
 	}
 	async function saveFilter(e: Event) {
@@ -188,7 +213,7 @@
 <section class="flex flex-col gap-4">
 	<PageHeader title={t('search.title')} testid="view-heading" />
 
-	<form class="flex flex-col gap-3" onsubmit={submit}>
+	<form class="flex flex-col gap-3" bind:this={form} onsubmit={submit}>
 		<div class="flex gap-2">
 			<Input class="h-10" bind:value={q} placeholder={t('search.placeholder')} aria-label={t('search.placeholder')} />
 			<Button type="submit" class="h-10"><SearchIcon aria-hidden="true" />{t('search.submit')}</Button>
@@ -220,6 +245,7 @@
 		{/if}
 	</form>
 
+	{#if milestoneMissing && extra.milestoneID}<p class="text-sm" role="alert" data-testid="search-missing">{t('search.missingMilestone')}</p>{/if}
 	{#if activeFilter}<p class="text-muted-foreground text-sm">{t('search.activeFilter', { name: activeFilter.name })}</p>{/if}
 	{#if searching}<p class="text-muted-foreground text-sm" role="status" data-testid="search-status">{t('search.searching')}</p>{/if}
 	{#if idHits.length > 0}

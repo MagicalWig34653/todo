@@ -15,6 +15,7 @@ Hier stehen nur die jüngsten Einträge (neueste oben), Ziel: unter 600 Zeilen. 
 - REST, `contracts/discovery.yaml` 1.2.0, `oauth-mcp.yaml` 1.47.0, Handbuch 1.101.0, PWA (Überblick und Suche). Kein Deploy.
 - Rot vor der Umsetzung: 3 Fehler in `DiscoveryTests`/`MCPDiscoveryToolsTests`, 2 in `web/tests/overviewFilter.test.ts`. Grün: 274 betroffene Swift-Tests (3 übersprungen), `scripts/web-check.sh overview-filter` (vitest 1500, Playwright 18/18). Volle Swift-Suite und MariaDB: CI.
 - Offen: Apple-Apps speichern und wenden die drei Angaben noch nicht an.
+- Nachforderung der Abnahme (B1, B4, B6): Die Suche leert bei einem fehlgeschlagenen Filter die Treffer und benennt den gelöschten Meilenstein; nach dem Entfernen einer Marke bleibt der Tastaturfokus. Rot vorher je 1 Fehler in `overview-filter`, danach 18/18.
 
 ## 18.12.2026: Pflege-Karten 3CBBE25C, 05A931DF, 5D150E0E (f-b4f4e99a)
 

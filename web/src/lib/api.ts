@@ -1183,10 +1183,10 @@ export class ApiError extends Error {
 	}
 }
 
-/** Builds `?a=b&...` from defined, non-empty values only; returns '' when nothing is set. */
 /** Day borders of the due criterion follow the device. */
 const localTimeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 
+/** Builds `?a=b&...` from defined, non-empty values only; returns '' when nothing is set. */
 export function query(params: Record<string, string | number | null | undefined>): string {
 	const parts = Object.entries(params)
 		.filter(([, v]) => v !== undefined && v !== null && v !== '')
