@@ -30,7 +30,7 @@ cleanup() {
       docker config rm "${STACK}_deployment-lock" >/dev/null || result=1
     fi
   fi
-  docker rm -f "$EXT_DB" >/dev/null 2>&1 || true
+  docker rm -fv "$EXT_DB" >/dev/null 2>&1 || true
   if [[ $ext_created == 1 ]]; then
     for ((j=0; j<45; j++)); do
       docker network rm "$EXT_NET" >/dev/null 2>&1 || true

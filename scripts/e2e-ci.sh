@@ -43,13 +43,13 @@ SFTP="e2e-ci-sftp-$$"
 MOCK="e2e-ci-anthropic-$$"
 REALTIME="e2e-ci-realtime-$$"
 BACKEND_ENV=""
-cleanup() { docker rm -f "$MOCK" "$REALTIME" "$NAME" >/dev/null 2>&1 || true; }
-cleanup_all() { cleanup; docker rm -f "$SFTP" >/dev/null 2>&1 || true; }
+cleanup() { docker rm -fv "$MOCK" "$REALTIME" "$NAME" >/dev/null 2>&1 || true; }
+cleanup_all() { cleanup; docker rm -fv "$SFTP" >/dev/null 2>&1 || true; }
 trap cleanup_all EXIT INT TERM
 
 # deploy-private needs a real SFTP server on a private address: a second container on the same Docker network, no published port.
 start_private_sftp() {
-  docker rm -f "$SFTP" >/dev/null 2>&1 || true
+  docker rm -fv "$SFTP" >/dev/null 2>&1 || true
   docker run -d --name "$SFTP" atmoz/sftp:alpine "deploy:sftp-Geheim-41d9:1001::site" >/dev/null || return 1
   i=0
   until docker exec "$SFTP" sh -c 'test -d /home/deploy/site && pgrep sshd >/dev/null' 2>/dev/null; do

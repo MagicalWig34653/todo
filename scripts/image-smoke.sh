@@ -8,7 +8,7 @@ IMAGE="${1:?usage: image-smoke.sh <image> [platform]}"
 PLATFORM="${2:-}"
 TIMEOUT="${SMOKE_TIMEOUT:-60}"
 NAME="image-smoke-$$"
-cleanup() { docker rm -f "$NAME" >/dev/null 2>&1 || true; }
+cleanup() { docker rm -fv "$NAME" >/dev/null 2>&1 || true; }
 trap cleanup EXIT INT TERM
 
 if [ -n "$PLATFORM" ]; then

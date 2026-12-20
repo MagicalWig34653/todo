@@ -20,8 +20,8 @@ sftp_id=
 ftp_id=
 cleanup() {
   if [ "${KEEP:-0}" != 1 ]; then
-    if [ -n "$sftp_id" ]; then docker rm -f "$sftp_id" >/dev/null 2>&1 || true; fi
-    if [ -n "$ftp_id" ]; then docker rm -f "$ftp_id" >/dev/null 2>&1 || true; fi
+    if [ -n "$sftp_id" ]; then docker rm -fv "$sftp_id" >/dev/null 2>&1 || true; fi
+    if [ -n "$ftp_id" ]; then docker rm -fv "$ftp_id" >/dev/null 2>&1 || true; fi
   fi
   rm -rf "$DIR"
 }

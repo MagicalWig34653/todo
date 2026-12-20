@@ -24,9 +24,9 @@ owned_backend=
 cleanup() {
   if [ -n "$backend_pid" ]; then kill "$backend_pid" 2>/dev/null || true; wait "$backend_pid" 2>/dev/null || true; fi
   if [ -n "$github_pid" ]; then kill "$github_pid" 2>/dev/null || true; wait "$github_pid" 2>/dev/null || true; fi
-  if [ -n "$owned_backend" ]; then docker rm -f "$owned_backend" >/dev/null 2>&1 || true; fi
-  if [ -n "$owned_http" ]; then docker rm -f "$owned_http" >/dev/null 2>&1 || true; fi
-  if [ -n "$owned_sftp" ]; then docker rm -f "$owned_sftp" >/dev/null 2>&1 || true; fi
+  if [ -n "$owned_backend" ]; then docker rm -fv "$owned_backend" >/dev/null 2>&1 || true; fi
+  if [ -n "$owned_http" ]; then docker rm -fv "$owned_http" >/dev/null 2>&1 || true; fi
+  if [ -n "$owned_sftp" ]; then docker rm -fv "$owned_sftp" >/dev/null 2>&1 || true; fi
   if [ -n "$owned_volume" ]; then docker volume rm "$owned_volume" >/dev/null 2>&1 || true; fi
   rm -rf "$scratch"
 }
