@@ -75,9 +75,11 @@ enum PushContent {
             title = showContent ? (de ? "Kommentar: " : "Comment: ") + name : (de ? "Neuer Kommentar" : "New comment")
             body = showContent ? (de ? "Neuer Kommentar" : "New comment") : (de ? "Zu einer Aufgabe gibt es einen neuen Kommentar." : "A task has a new comment.")
         }
+        // Card comments and mentions are one conversation per card (the Chat tab); everything else stacks per project.
+        let thread = ["comment", "mention"].contains(event.kind) ? "task:\(event.taskID.uuidString)" : event.projectID.uuidString
         return PushMessage(title: title, body: body.isEmpty ? title : body, kind: event.kind, taskID: event.taskID,
                            projectID: event.projectID, subjectID: event.subjectID, badge: badge,
-                           threadID: event.projectID.uuidString, category: cat, priority: priority, ttl: ttl)
+                           threadID: thread, category: cat, priority: priority, ttl: ttl)
     }
 
     static func testMessage(locale: String?) -> PushMessage {
@@ -268,7 +270,7 @@ struct PushDelivery: Sendable {
             let text = event.mention ? (de ? "Im Projekt-Chat hat dich jemand erwähnt." : "Somebody mentioned you in the project chat.")
                 : (de ? "Im Projekt-Chat gibt es eine neue Nachricht." : "The project chat has a new message.")
             return PushMessage(title: title, body: text, kind: "chat", taskID: nil, projectID: event.projectID, subjectID: event.subjectID,
-                badge: badge, threadID: event.projectID.uuidString, category: "TODO_CHAT", priority: event.mention ? 10 : 5, ttl: 12 * 3600)
+                badge: badge, threadID: "chat:\(event.projectID.uuidString)", category: "TODO_CHAT", priority: event.mention ? 10 : 5, ttl: 12 * 3600)
         }
     }
 

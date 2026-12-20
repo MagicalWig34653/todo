@@ -27,3 +27,7 @@ Status: angenommen (Karte 1E22D7E9, Baukarte 10a; Konzept `design/ux-konzept/kon
 
 - Rollenanfragen sind für die Verwaltung eine eigene Liste (`GET /v1/me/role-requests`, nur Projekte mit Rolle „manage“, nur solange die Person noch eine niedrigere Rolle hat) und eine Karte in „Für dich › Braucht dich“. Erteilen läuft über den vorhandenen Grant-Weg, Ablehnen löscht die Anfrage (`DELETE /v1/projects/{id}/role-requests/{userID}`).
 - `ChatThreads.readerCount` (Personen mit Lesezugriff, `SyncRecorder.readers`) ersetzt die Personenzahl aus dem Zuständigen-Verzeichnis im Kopf.
+
+## Nachtrag: Stapel je Gespräch (Karte AA4E4FDE, 20.12.2026)
+
+`thread-id` der Chat-Mitteilungen ist das Gespräch statt des Projekts (`task:<taskID>`, `chat:<projectID>`). Begründung und Verhältnis zur Projekt-Gruppierung: `docs/ENTSCHEIDUNGEN.md`, 20.12.2026. `apns-collapse-id` bleibt je Ereignis, damit keine Nachricht eine andere ersetzt.

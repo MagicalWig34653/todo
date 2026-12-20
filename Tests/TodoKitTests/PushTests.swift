@@ -233,6 +233,43 @@ final class PushTests: XCTestCase {
 
     // MARK: Delivery
 
+    /// Card AA4E4FDE: every conversation (card conversation, project chat) is its own notification stack.
+    func testChatNotificationsUseOneThreadIDPerConversation() async throws {
+        let f = try await fixture(); defer { Task { await f.t.shutdown() } }
+        try await register(f, f.owner)
+        let second = try await f.t.json(.POST, "/v1/tasks", ["projectID": f.project, "title": "Second card"], token: f.owner.token)
+        let other = try XCTUnwrap(second.body?["id"] as? String)
+        let prefs = try await f.t.json(.PUT, "/v1/projects/\(f.project)/chat/prefs", ["notifyProjectChat": true], token: f.owner.token)
+        XCTAssertEqual(prefs.status, .ok)
+        func say(_ a: Account, _ path: String, _ text: String) async throws {
+            let r = try await f.t.json(.POST, "/v1/\(path)/comments", ["body": text], token: a.token)
+            XCTAssertLessThan(r.status.code, 300, "\(r.body ?? [:])")
+        }
+        // The owner takes part in both card conversations, so replies reach them.
+        try await say(f.owner, "tasks/\(f.task)", "first")
+        try await say(f.owner, "tasks/\(other)", "first")
+        _ = try await f.worker.tick()
+        try await say(f.guest, "tasks/\(f.task)", "reply one")
+        try await say(f.guest, "tasks/\(f.task)", "@[Owner](user:\(f.owner.id.uuidString)) look")
+        try await say(f.guest, "tasks/\(other)", "reply two")
+        try await say(f.guest, "projects/\(f.project)", "project note")
+        try await say(f.guest, "projects/\(f.project)", "@[Owner](user:\(f.owner.id.uuidString)) project mention")
+        _ = try await f.worker.tick()
+        let sent = try f.mock.requests.map { request -> String in
+            let body = try payload(request)
+            let aps = try XCTUnwrap(body["aps"] as? [String: Any])
+            let kind = body["kind"] as? String ?? "?"
+            return "\(kind) \(body["taskID"] as? String ?? "-") \(aps["thread-id"] as? String ?? "-")"
+        }
+        XCTAssertEqual(sent.sorted(), [
+            "chat - chat:\(f.project)",
+            "chat - chat:\(f.project)",
+            "comment \(f.task) task:\(f.task)",
+            "comment \(other) task:\(other)",
+            "mention \(f.task) task:\(f.task)",
+        ].sorted())
+    }
+
     func testReminderIsSentOnceWithDedupeAndGenericContent() async throws {
         let f = try await fixture(guestRole: nil); defer { Task { await f.t.shutdown() } }
         try await register(f, f.owner)
