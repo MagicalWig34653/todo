@@ -9,6 +9,12 @@ Hier stehen nur die jüngsten Einträge (neueste oben), Ziel: unter 600 Zeilen. 
 
 Ältere Einträge: [01.–08.12.](archiv/STATUS-2026-12.md) · [November](archiv/STATUS-2026-11.md) · [Oktober](archiv/STATUS-2026-10.md). Offene Punkte daraus: [Arbeitsplan](ARBEITSPLAN.md#offene-punkte-aus-dem-status-archiv-stand-20122026).
 
+## 20.12.2026: Abnahme-Nachbesserung „nur lokal“ (`1645237C`, f-83cf5c53)
+
+- **Sprechen:** Satz, Telefonhinweis, Zusammenfassung und Einwilligungstext sprechen von „Nur-lokal-Projekten“ statt „Kubus-Projekten“; gilt damit auch für selbst gewählte Projekte.
+- **Suche:** „lokal“, „nur lokal“ und „Kubus“ finden Verwaltung → OpenAI-Stimme.
+- **Tests:** zuerst rot (`RealtimeProxyTests` 6 Fehlschläge, `web/tests/settingsNav.test.ts` 4), E2E `voice-local-only` prüft Telefon und Suche. Kein Deploy.
+
 ## 20.12.2026: Projekte „nur lokal“ fürs Sprechen wählbar (`1645237C`, f-ca1eb4be)
 
 - Verwaltung → OpenAI-Stimme: Projekte nach Namen; Variable `TODO_VOICE_LOCAL_ONLY_PROJECTS` sperrt (jetzt auch im Swarm-Stack); MCP `list_/set_voice_local_only_project` (Scope `admin:write`, Handbuch 1.102.0, `oauth-mcp.yaml` 1.48.0, `voice.yaml` 1.10.0). Kein Deploy.

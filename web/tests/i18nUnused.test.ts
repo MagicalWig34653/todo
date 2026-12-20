@@ -40,5 +40,5 @@ describe('Textschlüssel ohne Verwendung', () => {
 	});
 	it('jeder Schlüssel hat eine Verwendung oder liegt unter einem dynamischen Präfix', () => {
 		expect(keys.filter((k) => !isUsed(k))).toEqual([]);
-	});
+	}, 30_000); // scans every key against every source file: over 5 s on a loaded machine
 });

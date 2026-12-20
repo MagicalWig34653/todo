@@ -44,6 +44,35 @@ async function shot(name: string) {
 	await admin.setViewportSize(size);
 }
 
+/** Phone view and search: what the person sees, at the current size, light and dark. */
+async function phoneShot(name: string) {
+	if (!SHOTS) return;
+	for (const scheme of ['light', 'dark'] as const) {
+		await admin.emulateMedia({ colorScheme: scheme });
+		await waitForStableVisuals(admin);
+		const size = admin.viewportSize()!;
+		await admin.screenshot({ path: join(SHOTS, `${name}-${scheme}-${size.width}.png`), animations: 'disabled' });
+	}
+	await admin.emulateMedia({ colorScheme: 'light' });
+}
+
+/** The assistant calls a tool; returns what the server answered to the provider. */
+async function tool(id: string, name: string): Promise<string> {
+	const events = [
+		{ type: 'response.created', response: {} },
+		{ type: 'response.function_call_arguments.done', call_id: id, name, arguments: '{}' },
+		{ type: 'response.done', response: {} }
+	];
+	const sent = await admin.request.post(`${MOCK}/send`, { ...json, data: events });
+	expect(sent.status(), await sent.text()).toBe(200);
+	const items = async () => (await (await admin.request.get(`${MOCK}/received?type=conversation.item.create`)).json()) as unknown[];
+	let answer = '';
+	await expect
+		.poll(async () => (answer = (await items()).map((i) => JSON.stringify(i)).find((i) => i.includes(`"${id}"`)) ?? ''))
+		.not.toBe('');
+	return answer;
+}
+
 /** The person says a sentence, the assistant looks it up; returns what the server handed to the provider for it. */
 async function lookUp(id: string, query: string): Promise<string> {
 	const events = [
@@ -64,7 +93,7 @@ async function lookUp(id: string, query: string): Promise<string> {
 	return answer;
 }
 
-async function startCall() {
+async function startCall(consentShot?: string) {
 	// The person is on the phone: the entry sits in the header of the narrow layout.
 	await admin.setViewportSize({ width: 390, height: 844 });
 	await admin.goto('/brain');
@@ -72,7 +101,11 @@ async function startCall() {
 	const consent = admin.getByTestId('phone-consent');
 	const status = admin.getByTestId('phone-status');
 	await expect(consent.or(status)).toBeVisible();
-	if (await consent.isVisible()) await consent.getByRole('button', { name: 'Einverstanden' }).click();
+	if (await consent.isVisible()) {
+		await expect(consent).toContainText('Projekten, die nur lokal bleiben (auch Kubus), werden nicht vorgelesen');
+		if (consentShot) await phoneShot(consentShot);
+		await consent.getByRole('button', { name: 'Einverstanden' }).click();
+	}
 	await expect(status).toHaveText('Ich höre zu', { timeout: 15_000 });
 }
 
@@ -114,8 +147,22 @@ test('the administrator chooses a project by name; the Kubus project is fixed', 
 	await shot('local-only-chosen');
 });
 
+test('the settings search finds the choice by its own words', async () => {
+	await admin.goto('/settings');
+	for (const words of ['lokal', 'nur lokal', 'Kubus']) {
+		await admin.getByTestId('settings-search').fill(words);
+		await expect(admin.getByTestId('settings-search-results').getByRole('link', { name: /OpenAI-Stimme/ }), words).toBeVisible();
+	}
+	await admin.getByTestId('settings-search').fill('lokal');
+	await phoneShot('search-local');
+	await admin.setViewportSize({ width: 390, height: 844 });
+	await phoneShot('search-local');
+	await admin.getByTestId('settings-search-results').getByRole('link', { name: /OpenAI-Stimme/ }).click();
+	await expect(panel()).toBeVisible();
+});
+
 test('on the phone nothing of the chosen project reaches OpenAI, the other project does', async () => {
-	await startCall();
+	await startCall('phone-consent');
 	const hidden = await lookUp('q1', 'Steuerbescheid');
 	expect(hidden).toContain('not_found');
 	expect(hidden).not.toContain('Frist');
@@ -123,6 +170,18 @@ test('on the phone nothing of the chosen project reaches OpenAI, the other proje
 	const all = await (await admin.request.get(`${MOCK}/received`)).text();
 	expect(all).not.toContain('Frist');
 	expect(all).not.toContain('Wer prüft');
+	await expect(admin.getByTestId('phone-hint-skipped')).toHaveText('Aus Nur-lokal-Projekten nicht vorgelesen: 2. Bitte in der App beantworten.');
+	await phoneShot('phone-skipped');
+	// The one open question of "Website" is put aside, then the fixed sentence names the two entries left out.
+	await tool('t1', 'next_item');
+	await tool('t2', 'later_item');
+	expect(await tool('t3', 'next_item')).toContain('2 Einträge aus Nur-lokal-Projekten lese ich über OpenAI nicht vor');
+	await tool('t4', 'end_conversation');
+	const summary = admin.getByTestId('phone-summary');
+	await expect(summary).toContainText('davon 2 aus Nur-lokal-Projekten');
+	await expect(summary).toContainText('Steuerbescheid (nur lokal)');
+	await summary.scrollIntoViewIfNeeded();
+	await phoneShot('phone-summary');
 });
 
 test('released again, the project is spoken about without a restart', async () => {

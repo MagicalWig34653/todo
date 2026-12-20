@@ -310,15 +310,15 @@ enum AgendaService {
         return ProposalDTO(kind: kind, id: id, status: s.status, confirm: choice.confirm)
     }
 
-    /// Number of open Kubus entries right now (the spoken sentence and the summary use the same moment).
+    /// Number of open local-only entries right now (the spoken sentence and the summary use the same moment).
     static func localOnlyCount(user: User, db: any Database, localOnly: Set<UUID>) async throws -> Int {
         try await candidates(user: user, db: db, localOnly: localOnly).localOnly.count
     }
 
-    /// Fixed sentence for entries from Kubus projects, which never go to OpenAI: they are answered in Todolino on the card.
-    static func kubusSentence(_ n: Int) -> String {
-        n == 1 ? "1 Eintrag aus Kubus-Projekten lese ich über OpenAI nicht vor. Welche Karte das ist, steht in der Zusammenfassung im Brain."
-               : "\(n) Einträge aus Kubus-Projekten lese ich über OpenAI nicht vor. Welche Karten das sind, steht in der Zusammenfassung im Brain."
+    /// Fixed sentence for entries from local-only projects (chosen ones and Kubus), which never go to OpenAI: they are answered in Todolino on the card.
+    static func localOnlySentence(_ n: Int) -> String {
+        n == 1 ? "1 Eintrag aus einem Nur-lokal-Projekt lese ich über OpenAI nicht vor. Welche Karte das ist, steht in der Zusammenfassung im Brain."
+               : "\(n) Einträge aus Nur-lokal-Projekten lese ich über OpenAI nicht vor. Welche Karten das sind, steht in der Zusammenfassung im Brain."
     }
 
     /// Saves the remembered proposal (only after the person's "Ja"), like answer_question / decide_review, with "per Telefon".
@@ -347,18 +347,19 @@ enum AgendaService {
     // MARK: Summary
 
     /// "Fragen per Telefon: 2 beantwortet, 1 auf später, 0 offen." plus one line per touched entry; nil without an agenda.
-    /// Kubus entries left out on this route count as open and are named (they wait for the local route).
+    /// Local-only entries left out on this route count as open and are named (they wait for the local route).
     static func summary(_ c: VoiceConversation, user: User, db: any Database, localOnly: Set<UUID>) async throws -> String? {
         let all = try await steps(c, db: db)
-        // Count and list of the Kubus entries from the same moment (the end), not the count from the start.
-        let kubusNow = try await candidates(user: user, db: db, localOnly: localOnly).localOnly
-        let skipped = kubusNow.count
+        // Count and list of the local-only entries from the same moment (the end), not the count from the start.
+        let localNow = try await candidates(user: user, db: db, localOnly: localOnly).localOnly
+        let skipped = localNow.count
         guard !all.isEmpty || skipped > 0 else { return nil }
         let answered = all.filter { $0.status == "answered" }.count
         let later = all.filter { $0.status == "later" }.count
         let open = all.count - answered - later + skipped
-        let kubus = skipped > 0 ? " (davon \(skipped) aus Kubus-Projekten, in Todolino an der Karte zu beantworten)" : ""
-        var lines = ["Fragen per Telefon: \(answered) beantwortet, \(later) auf später, \(open) offen\(kubus)."]
+        let source = skipped == 1 ? "einem Nur-lokal-Projekt" : "Nur-lokal-Projekten"
+        let note = skipped > 0 ? " (davon \(skipped) aus \(source), in Todolino an der Karte zu beantworten)" : ""
+        var lines = ["Fragen per Telefon: \(answered) beantwortet, \(later) auf später, \(open) offen\(note)."]
         for step in all where step.status == "answered" || step.status == "later" {
             let title: String
             let value: String
@@ -373,10 +374,10 @@ enum AgendaService {
             }
             lines.append("- \(title): \(String(value.prefix(200)))")
         }
-        // The Kubus cards by name: #brain stays on the server, only OpenAI never hears them.
+        // The local-only cards by name: #brain stays on the server, only OpenAI never hears them.
         if skipped > 0 {
-            for item in kubusNow {
-                let title = item.kind == "review" ? "\(item.taskTitle) (Review, Kubus)" : "\(item.taskTitle) (Kubus)"
+            for item in localNow {
+                let title = item.kind == "review" ? "\(item.taskTitle) (Review, nur lokal)" : "\(item.taskTitle) (nur lokal)"
                 lines.append("- \(title): in Todolino an der Karte beantworten")
             }
         }

@@ -89,7 +89,7 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
 				{ id: 'verwaltung-instanz', label: 'settings.verwaltung-instanz', keywords: 'instanz name darstellung branding' },
 				{ id: 'verwaltung-apple', label: 'settings.verwaltung-apple', keywords: 'apple app ids passkey aasa' },
 				{ id: 'verwaltung-claude-api', label: 'settings.verwaltung-claude-api', keywords: 'claude api anthropic assistent chat antworten haiku sonnet verbrauch kosten limit' },
-				{ id: 'verwaltung-stimme', label: 'settings.verwaltung-stimme', keywords: 'openai stimme sprache vorlesen telefon gespräch tts modell monatsgrenze limit kosten' }
+				{ id: 'verwaltung-stimme', label: 'settings.verwaltung-stimme', keywords: 'openai stimme sprache vorlesen telefon gespräch tts modell monatsgrenze limit kosten projekte nur lokal kubus' }
 			]),
 			page('verwaltung-zustellung', 'settings.page.adminDelivery', true, [
 				{ id: 'verwaltung-mail', label: 'settings.verwaltung-mail', keywords: 'mail smtp server versand passwort absender testmail' },

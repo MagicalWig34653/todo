@@ -50,18 +50,18 @@ info:
     stellen Admins auch in der PWA ein (Einstellungs-Kategorie voice, ADR 0025); eine gesetzte Umgebungsvariable sperrt das Feld.
     Fragen klären per Gespräch (1.6.0, Telefon T2 erster Ausbau, Karte 47829A7A, docs/telefon-t2/FRAGEN-PER-GESPRAECH.md): nur der Weg OpenAI Realtime vom Server
     (Wegwahl, Weg lokal und Rückfrage bei Mac-Ausfall folgen). POST /v1/voice/conversations legt die Tagesordnung fest: offene Fragen und wartende Reviews, die die Person sieht,
-    blockierend zuerst, dann nach Projektname, dann älteste zuerst; Einträge aus Kubus-Projekten (lokal-only wie VoicePrivacy) fehlen auf diesem Weg und werden als
+    blockierend zuerst, dann nach Projektname, dann älteste zuerst; Einträge aus Nur-lokal-Projekten (in der Verwaltung gewählte und Kubus) fehlen auf diesem Weg und werden als
     localOnlySkipped gezählt. Ohne Server-Schlüssel 409 no_route case openai_not_configured, an der Monatsgrenze 409 no_route case limit_reached, ohne Recht
     „Sprache nutzen“ 403 voice_not_allowed. Recht: Administratoren immer; sonst Freigabe für Person oder Team (GET/PUT /v1/voice/grants, DELETE /v1/voice/grants/{id},
     nur Administratoren; monthlyLimitCents je Person, sonst TODO_TTS_MONTHLY_LIMIT_CENTS). Ein Zähler und eine Grenze je Person für T1-Stimme und Gespräche.
     Optionen tragen Buchstaben (A, B, …); Empfehlung ist die Option mit „Empfehlung“ im Text, sonst die erste; Reviews: Annehmen (bzw. Varianten) und Änderungen anfordern.
     propose merkt einen Vorschlag (option und/oder text) und liefert den Satz zum Wiederholen; erst confirm speichert wie answer_question bzw. decide_review mit
     answeredVia telefon und Kommentar „Per Telefon beantwortet: …“ (über den Assistenten nur, wenn die Person nach dem Vorschlag zugestimmt hat; sonst no_consent) bzw. Notiz „Per Telefon: …“. later legt den Eintrag für dieses Gespräch zur Seite. end schreibt die
-    Zusammenfassung („Fragen per Telefon: n beantwortet, n auf später, n offen.“, Kubus-Einträge zählen als offen und werden genannt) und die Kopfzeile in #brain. WebSocket …/stream (nur Sitzung des Besitzers):
+    Zusammenfassung („Fragen per Telefon: n beantwortet, n auf später, n offen.“, Nur-lokal-Einträge zählen als offen und werden genannt) und die Kopfzeile in #brain. WebSocket …/stream (nur Sitzung des Besitzers):
     Telefon schickt {type: audio, audio: base64 PCM16 24 kHz}, {type: control, action: next|later|explain}, {type: mute, on}, {type: end}; Server schickt state, audio,
     stop (Wiedergabe sofort verwerfen), item, proposed, saved, later, answer (text: gesprochene Antwort auf eine freie Frage oder der feste Satz zu Auftrag bzw. Ablehnung; question: der gehörte Satz), usage, summary, error (code), ended (reason). Nach dem Verbinden schickt der Server einen kurzen Ton als audio und hört zu (Konzept Z1 → Z2); die Agenda beginnt erst auf Wunsch (gesprochen oder control next). Der Assistent nutzt die Werkzeuge next_item,
     explain_item, propose_answer, confirm_answer, later_item, look_up (freie Frage: ohne query die Lage, sonst Karte oder Projekt; nur was die Person sieht, lokal-only-Projekte nie; Frage und Antwort stehen danach in #brain), hand_to_brain (Auftrag als Nachricht der Person „Per Telefon: …“ in #brain mit Quittung forwarded; nur nach einem gesprochenen Satz, einmal je Satz, Klasse C nie), end_conversation, die der Server ausführt. Klasse C wird per Sprache abgelehnt („Das mache ich nicht
-    per Sprache. Du findest es in der Karte.“). kubusNotice und kubusNoticeText („Über OpenAI bitte keine Patientendaten nennen.“) für Personen mit Kubus-Projekten.
+    per Sprache. Du findest es in der Karte.“). kubusNotice und kubusNoticeText („Über OpenAI bitte keine Patientendaten nennen.“) für Personen mit Nur-lokal-Projekten.
     Messprotokoll ohne Inhalte: POST …/turns, GET /v1/voice/metrics/turns.csv und conversations.csv (eigene Zeilen, Administratoren alle), Aufbewahrung 90 Tage.'
 security:
 - bearerAuth: []
@@ -526,7 +526,7 @@ components:
         usage: {$ref: '#/components/schemas/ConversationUsage'}
         agenda: {type: object, description: 'total, open, localOnlySkipped'}
         streamPath: {type: string, description: 'fehlt nach dem Ende'}
-        kubusNotice: {type: boolean, description: 'fester Hinweis Szene 02 für Personen mit Kubus-Projekten'}
+        kubusNotice: {type: boolean, description: 'fester Hinweis Szene 02 für Personen mit Nur-lokal-Projekten'}
         kubusNoticeText: {type: string, description: 'Über OpenAI bitte keine Patientendaten nennen. (nur wenn kubusNotice)'}
     ConversationUsage:
       type: object
