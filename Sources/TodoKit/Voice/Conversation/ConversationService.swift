@@ -163,8 +163,7 @@ enum ConversationService {
         return "\(admin) kann ihn auf dem Server hinterlegen. Schreiben kannst du dem Brain jederzeit."
     }
 
-    static func hasKubusProjects(_ user: User, db: any Database) async throws -> Bool {
-        let configured = VoicePrivacy.configuredIDs()
+    static func hasKubusProjects(_ user: User, db: any Database, localOnly configured: Set<UUID>) async throws -> Bool {
         return try await Project.query(on: db).filter(\.$ownerID == user.requireID()).all()
             .contains { VoicePrivacy.isBlockedName($0.name) || configured.contains($0.id ?? UUID()) }
     }
@@ -191,7 +190,7 @@ enum ConversationService {
     /// The one route of the first stage: OpenAI Realtime from the server (docs/telefon-t2/FRAGEN-PER-GESPRAECH.md). The agenda
     /// is fixed here, in speaking order, without local-only (Kubus) entries.
     static func start(_ user: User, body: StartConversationRequest, config: SpeechConfig, db: any Database,
-                      now: Date = Date()) async throws -> ConversationDTO {
+                      localOnly: Set<UUID>, now: Date = Date()) async throws -> ConversationDTO {
         try await requireAvailable(user, config: config, db: db)
         let c = VoiceConversation()
         c.callID = try await ownCall(body.callID, user: user, db: db)
@@ -202,10 +201,10 @@ enum ConversationService {
         // Z0 -> Z1 (route is being chosen) -> Z2 (route chosen): the start answer already carries the route.
         c.state = ConversationState.z0.next(.start)!.next(.routeChosen)!.rawValue
         try await c.save(on: db)
-        do { try await AgendaService.fix(c, user: user, db: db, focus: body.focus) } catch { try? await c.delete(on: db); throw error }
+        do { try await AgendaService.fix(c, user: user, db: db, focus: body.focus, localOnly: localOnly) } catch { try? await c.delete(on: db); throw error }
         c.connectMs = Int(Date().timeIntervalSince(now) * 1000)
         try await c.save(on: db)
-        return try await dto(c, user: user, config: config, db: db)
+        return try await dto(c, user: user, config: config, db: db, localOnly: localOnly)
     }
 
     /// nil without a call; 404 unless it is an own one.
@@ -218,9 +217,10 @@ enum ConversationService {
 
     private static func clip(_ s: String?, _ n: Int) -> String? { s.map { String($0.prefix(n)) } }
 
-    static func dto(_ c: VoiceConversation, user: User, config: SpeechConfig, db: any Database) async throws -> ConversationDTO {
+    static func dto(_ c: VoiceConversation, user: User, config: SpeechConfig, db: any Database,
+                    localOnly: Set<UUID>) async throws -> ConversationDTO {
         let id = try c.requireID()
-        let notice = try await hasKubusProjects(user, db: db)
+        let notice = try await hasKubusProjects(user, db: db, localOnly: localOnly)
         return ConversationDTO(id: id, state: c.state, route: c.conversationState == .z8 ? "text" : c.route,
                                usage: try await usage(user, config: config, db: db),
                                agenda: try await AgendaService.counts(c, db: db),
@@ -229,10 +229,10 @@ enum ConversationService {
     }
 
     /// The conversation of this person; Z10 longer than 10 s ends it. 404 when foreign.
-    static func load(_ id: UUID, user: User, db: any Database, now: Date = Date()) async throws -> VoiceConversation {
+    static func load(_ id: UUID, user: User, db: any Database, localOnly: Set<UUID>, now: Date = Date()) async throws -> VoiceConversation {
         guard let c = try await VoiceConversation.find(id, on: db), c.ownerID == (try user.requireID()) else { throw Abort(.notFound) }
         if c.conversationState == .z10, let lost = c.lostAt, now.timeIntervalSince(lost) >= 10 {
-            try await finish(c, state: .z11, reason: "verbindung", user: user, db: db, now: now,
+            try await finish(c, state: .z11, reason: "verbindung", user: user, db: db, localOnly: localOnly, now: now,
                              status: "Das Gespräch wurde getrennt. Offene Fragen bleiben offen.")
         }
         return c
@@ -244,7 +244,7 @@ enum ConversationService {
 
     /// Ends the conversation (Z8 text only, Z11 ended): the summary of the agenda and the header line in #brain (concept 2.1).
     static func finish(_ c: VoiceConversation, state: ConversationState, reason: String, user: User, db: any Database,
-                       now: Date = Date(), status: String? = nil) async throws {
+                       localOnly: Set<UUID>, now: Date = Date(), status: String? = nil) async throws {
         guard !c.conversationState.isEnded else { return }
         accrue(c, until: now)
         c.state = state.rawValue; c.endedAt = now; c.endReason = reason
@@ -252,7 +252,7 @@ enum ConversationService {
         try await c.save(on: db)
         let channel = ChannelService(user: user, db: db)
         if let status { try await channel.appendBrainMessage(kind: "status", text: status) }
-        if let summary = try await AgendaService.summary(c, user: user, db: db) {
+        if let summary = try await AgendaService.summary(c, user: user, db: db, localOnly: localOnly) {
             try await channel.appendBrainMessage(kind: "text", text: summary)
         }
         let minutes = max(1, Int((now.timeIntervalSince(c.startedAt) / 60).rounded()))

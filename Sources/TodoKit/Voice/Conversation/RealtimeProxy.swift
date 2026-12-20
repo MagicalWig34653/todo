@@ -346,10 +346,15 @@ actor RealtimeConversation {
     private var lastActivity: Date
     private var longWarned = false
 
-    init(conversationID: UUID, owner: User, db: any Database, speech: SpeechConfig, realtime: RealtimeConfig,
+    /// The administrator's choice as it is right now: a change applies to a running conversation too.
+    private let localOnly: @Sendable () -> Set<UUID>
+
+    init(conversationID: UUID, owner: User, db: any Database, speech: SpeechConfig,
+         localOnly: @escaping @Sendable () -> Set<UUID>, realtime: RealtimeConfig,
          sendClient: @escaping @Sendable (String) async -> Void, sendUpstream: (@Sendable (String) async -> Void)?,
          now: @escaping @Sendable () -> Date = { Date() }) {
         self.conversationID = conversationID; self.owner = owner; self.db = db; self.speech = speech; self.realtime = realtime
+        self.localOnly = localOnly
         self.sendClient = sendClient; self.sendUpstream = sendUpstream; self.now = now
         lastActivity = now()
     }
@@ -394,7 +399,7 @@ actor RealtimeConversation {
         guard let id = c.callID, let call = try? await Call.find(id, on: db), call.calleeID == c.ownerID,
               let reason = call.reason, !reason.isEmpty else { return Self.instructions }
         // Fail closed: an unreadable project list also keeps the reason away from OpenAI.
-        guard (try? await VoicePrivacy.namesLocalOnly(reason, user: owner, db: db)) == false else {
+        guard (try? await VoicePrivacy.namesLocalOnly(reason, user: owner, db: db, configured: localOnly())) == false else {
             return Self.instructions + "\nDu hast die Person angerufen. Den Grund darfst du hier nicht nennen; fragt sie danach, "
                 + "sag, dass er in der App bei den Anrufen steht."
         }
@@ -603,7 +608,7 @@ actor RealtimeConversation {
             guard let item = try await AgendaService.next(c, after: current?.position, user: owner, db: db) else {
                 current = nil
                 // The count of now, like the summary at the end (a Kubus entry may have arrived during the call).
-                let kubus = try await AgendaService.localOnlyCount(user: owner, db: db)
+                let kubus = try await AgendaService.localOnlyCount(user: owner, db: db, localOnly: localOnly())
                 var done: [String: Any] = ["done": true, "localOnlySkipped": kubus]
                 if kubus > 0 { done["say"] = AgendaService.kubusSentence(kubus) }
                 return done
@@ -677,7 +682,7 @@ actor RealtimeConversation {
 
     private func lookUp(_ args: [String: Any]) async -> [String: Any] {
         do {
-            let found = try await FreeQuestions.lookUp(args["query"] as? String, user: owner, db: db)
+            let found = try await FreeQuestions.lookUp(args["query"] as? String, user: owner, db: db, localOnly: localOnly())
             asked = await lastHeard() ?? ""
             await updateTurn { $0.kind = "lagefrage" }
             let data = try JSONEncoder().encode(found)
@@ -931,8 +936,9 @@ actor RealtimeConversation {
     func finish(_ end: ConversationState, reason: String, status: String? = nil) async {
         guard !ended, let c = await load() else { return }
         state = end
-        try? await ConversationService.finish(c, state: end, reason: reason, user: owner, db: db, now: now(), status: status)
-        if let summary = try? await AgendaService.summary(c, user: owner, db: db) { await client(["type": "summary", "text": summary]) }
+        try? await ConversationService.finish(c, state: end, reason: reason, user: owner, db: db, localOnly: localOnly(), now: now(),
+                                               status: status)
+        if let summary = try? await AgendaService.summary(c, user: owner, db: db, localOnly: localOnly()) { await client(["type": "summary", "text": summary]) }
         await client(["type": "state", "state": end.rawValue])
         await client(["type": "ended", "reason": reason])
     }

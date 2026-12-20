@@ -10,6 +10,8 @@ public struct AppSettings: Sendable {
     var deployPrivateTargets = DeployPrivateTargets()
     /// Projects whose card chats the server answers through the Anthropic API (ADR 0049). Empty by default: nothing leaves the server.
     var assistantProjects: [UUID] = []
+    /// Projects whose content never goes to a cloud voice, chosen by an administrator (`voice.localOnlyProjects`).
+    var voiceLocalOnlyProjects: Set<UUID> = []
     /// Monthly limit of the chat assistant in US dollars; the PWA warns from 80 %, at 100 % the server stops asking the API.
     var assistantMonthlyLimitUSD = 200
     /// OpenAI voice values stored in the PWA; nil: the environment or the default applies (`Application.speechConfig`).

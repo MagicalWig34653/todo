@@ -1,11 +1,13 @@
 openapi: 3.1.0
 info:
   title: Todolino OAuth und MCP
-  version: 1.47.0
+  version: 1.48.0
   description: >-
     OAuth-Zustimmung als Browserseite und JSON-API.
     MCP Streamable HTTP mit Initialize-Profil bis 2025-11-25; keine vollständige
     Konformität mit 2026-07-28. Reale Clientkompatibilität separat prüfen.
+    1.48.0 (Karte 1645237C, additiv, Handbuch 1.102.0): list_voice_local_only_projects (admin:read) und
+    set_voice_local_only_project (neuer Scope admin:write; Freigeben ist Klasse C).
     1.46.0 (Karte 6F74579B, additiv, Handbuch 1.100.0): list_for_me liefert deploys, get_overview_now now.deploys und
     now.counts.deploys (deploy.yaml 1.23.0, WaitingDeploy). Keine neuen Werkzeuge und Scopes; entscheiden kann weiter nur eine Person.
     1.45.0 (Karte 0843D13A, additiv, Handbuch 1.99.0, contracts/connections.yaml 1.15.0): list_deletion_requests und decide_deletion_requests brauchen zusätzlich den Schalter „Löschanträge“ der Vollmacht (Standard aus); ohne ihn 403 deletion_requests_not_allowed.
@@ -463,6 +465,8 @@ x-mcp-tools:
   stop_agent_job: {scope: 'runs:write', required: [jobID], notes: 'Siehe docs/MCP-PARITAET.md, Stapel 7.'}
   list_runner_devices: {scope: 'runs:read', required: [], notes: 'Siehe docs/MCP-PARITAET.md, Stapel 7. Ohne Tokens.'}
   revoke_runner_binding: {scope: 'runs:write', required: [bindingID], notes: 'Karte 54374037: eine einzelne Runner-Bindung widerrufen; Gerät und andere Bindungen bleiben.'}
+  list_voice_local_only_projects: {scope: 'admin:read', required: [], notes: 'Karte 1645237C, nur Administratoren. {locked, projects:[{id,name,path,owner,parentID,selected,always}] der Verbindung, otherSelected}. Siehe contracts/voice.yaml 1.10.0.'}
+  set_voice_local_only_project: {scope: 'admin:write', required: [projectID, localOnly], notes: 'Karte 1645237C, nur Administratoren. localOnly true wirkt sofort, false ist eine Bestätigungsanfrage (Klasse C); setting_locked, wenn TODO_VOICE_LOCAL_ONLY_PROJECTS gesetzt ist.'}
   list_channel_messages: {scope: 'channels:read', required: [], notes: 'Siehe docs/MCP-PARITAET.md, Kanal #brain und contracts/voice.yaml. Kontobezogen, kein Projekt-Grant.'}
   post_channel_message: {scope: 'channels:write', required: [], notes: 'Siehe docs/MCP-PARITAET.md, Kanal #brain. Arten text, voice_out, status; voice_in nur durch die Person; Idempotenz über clientUUID.'}
   report_session_step: {scope: 'tasks:write', required: [taskID], notes: 'Siehe docs/MCP-PARITAET.md, Live-Ansicht und contracts/live-session.yaml. Rolle edit; Secrets werden vor dem Speichern maskiert.'}
