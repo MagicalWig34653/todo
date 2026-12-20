@@ -1,12 +1,12 @@
 openapi: 3.1.0
 info:
   title: Todolino OAuth und MCP
-  version: 1.47.0
+  version: 1.48.0
   description: >-
     OAuth-Zustimmung als Browserseite und JSON-API.
     MCP Streamable HTTP mit Initialize-Profil bis 2025-11-25; keine vollständige
     Konformität mit 2026-07-28. Reale Clientkompatibilität separat prüfen.
-    1.47.0 (Karte 1645237C, additiv, Handbuch 1.101.0): list_voice_local_only_projects (admin:read) und
+    1.48.0 (Karte 1645237C, additiv, Handbuch 1.102.0): list_voice_local_only_projects (admin:read) und
     set_voice_local_only_project (neuer Scope admin:write; Freigeben ist Klasse C).
     1.46.0 (Karte 6F74579B, additiv, Handbuch 1.100.0): list_for_me liefert deploys, get_overview_now now.deploys und
     now.counts.deploys (deploy.yaml 1.23.0, WaitingDeploy). Keine neuen Werkzeuge und Scopes; entscheiden kann weiter nur eine Person.
@@ -447,7 +447,7 @@ x-mcp-tools:
   list_filters: {scope: 'filters:read', required: [], notes: 'Siehe docs/MCP-PARITAET.md, Stapel 3; Löschungen nur confirmation_required.'}
   create_filter: {scope: 'filters:write', required: [name, query], notes: 'Siehe docs/MCP-PARITAET.md, Stapel 3; Löschungen nur confirmation_required.'}
   update_filter: {scope: 'filters:write', required: [filterID, version], notes: 'Siehe docs/MCP-PARITAET.md, Stapel 3; Löschungen nur confirmation_required.'}
-  run_filter: {scope: 'filters:read', required: [filterID], notes: 'Siehe docs/MCP-PARITAET.md, Stapel 3; Löschungen nur confirmation_required.'}
+  run_filter: {scope: 'filters:read', required: [filterID], notes: 'Optional timeZone; Kriterien wie contracts/discovery.yaml (auch assignee, milestoneID, due). Siehe docs/MCP-PARITAET.md, Stapel 3; Löschungen nur confirmation_required.'}
   delete_filter: {scope: 'filters:write', required: [filterID], notes: 'Siehe docs/MCP-PARITAET.md, Stapel 3; Löschungen nur confirmation_required.'}
   list_project_grants: {scope: 'sharing:read', required: [projectID], notes: 'Siehe docs/MCP-PARITAET.md, Stapel 5; Entzug und Fremdfreigaben nur confirmation_required.'}
   get_project_visibility: {scope: 'sharing:read', required: [projectID], notes: 'Siehe docs/MCP-PARITAET.md, Stapel 5; Entzug und Fremdfreigaben nur confirmation_required.'}

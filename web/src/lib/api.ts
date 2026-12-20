@@ -540,6 +540,10 @@ export interface Criteria {
 	projectID?: string;
 	labelID?: string;
 	status?: TaskStatus;
+	/** `me`, `none`, an account id or the name under which an agent claimed the card. */
+	assignee?: string;
+	milestoneID?: string;
+	due?: 'overdue' | 'today' | 'week' | 'none';
 }
 export interface SavedFilter {
 	id: string;
@@ -1180,6 +1184,9 @@ export class ApiError extends Error {
 }
 
 /** Builds `?a=b&...` from defined, non-empty values only; returns '' when nothing is set. */
+/** Day borders of the due criterion follow the device. */
+const localTimeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
+
 export function query(params: Record<string, string | number | null | undefined>): string {
 	const parts = Object.entries(params)
 		.filter(([, v]) => v !== undefined && v !== null && v !== '')
@@ -1816,7 +1823,7 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 		// Discovery (contracts/discovery.yaml)
 		/** `sort: 'recent'`: tasks only, last changed first, one page without a cursor. */
 		search: (criteria: Criteria & { sort?: 'recent' }, cursor?: string | null) =>
-			request<Page<SearchHit>>('GET', `/search${query({ ...criteria, cursor })}`),
+			request<Page<SearchHit>>('GET', `/search${query({ ...criteria, cursor, timeZone: criteria.due ? localTimeZone() : null })}`),
 		listLabels: (cursor?: string | null) => request<Page<Label>>('GET', `/labels${query({ cursor, limit: 100 })}`),
 		createLabel: (name: string) => request<Label>('POST', '/labels', { name }),
 		deleteLabel: (id: string) => request<void>('DELETE', `/labels/${id}`),
@@ -1831,7 +1838,7 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 			}),
 		deleteFilter: (id: string) => request<void>('DELETE', `/filters/${id}`),
 		filterResults: (id: string, cursor?: string | null) =>
-			request<Page<SearchHit>>('GET', `/filters/${id}/results${query({ cursor })}`),
+			request<Page<SearchHit>>('GET', `/filters/${id}/results${query({ cursor, timeZone: localTimeZone() })}`),
 		taskLabels: (taskID: string) => request<Page<Label>>('GET', `/tasks/${taskID}/labels${query({ limit: 100 })}`),
 		addTaskLabel: (taskID: string, labelID: string) => request<void>('PUT', `/tasks/${taskID}/labels/${labelID}`),
 		removeTaskLabel: (taskID: string, labelID: string) =>

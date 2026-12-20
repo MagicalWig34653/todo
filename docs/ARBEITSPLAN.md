@@ -4,6 +4,45 @@
 
 Zweig `brain/1645237c-voice-local-only`: Backend, Oberfläche, MCP, Tests (`VoiceBrainReplyTests`, `MCPVoiceToolsTests`, E2E `voice-local-only*.spec.ts`). Weiter: Prüfläufe, PR, CI, Squash-Merge; kein Deploy.
 
+## Offene Punkte aus dem STATUS-Archiv (Stand 20.12.2026)
+
+Beim Aufteilen von `STATUS.md` (Karte 94D54719) aus den Einträgen bis 08.12. gesammelt. Datum = Eintrag im Archiv (`archiv/STATUS-2026-10.md`, `-11.md`, `-12.md`), dort steht der Zusammenhang. Weggelassen ist, was spätere Einträge oder der Code als erledigt zeigen. Stichproben gegen den Code; der Rest ist **nicht neu geprüft** und vor einem Auftrag kurz nachzusehen.
+
+### Bei Lino oder am Live-System
+- Server-Deploys: viele Einträge enden mit „Deploy bei Lino“. Welcher Stand live ist, zeigt nur der Server; danach Clients neu verbinden bzw. Runner neu bauen, wo der Eintrag es verlangt.
+- 08.12. Sammel-Entscheiden mit HTTP 500: vor dem nächsten Deploy die Server-Logs ziehen (Befehl im Eintrag, nicht ins Repo); ob der Fix den gemeldeten Fall trifft, ist offen. Antworten des Live-Servers beim Auftrag-Holen des Runners: Ursache unbelegt.
+- 19.–22.11. Kommentarfehler `DA09D11A`: Lino nach Gerät und Fehlertext fragen oder Live-Logs lesen.
+- 05.12. „PWA mobil zu breit“: Bestätigung auf dem echten iPhone (Frage `1C9CF90B`); Ansicht mit 335 Deploy-Dateien ungeprüft.
+- Telefon: Live-Ursache „Verbindung nicht möglich“, Reverse Proxy mit WebSocket-Upgrade, `TODO_VOICE_LOCAL_ONLY_PROJECTS` in Produktion, Gespräch am Mac.
+- Deploy-Funktion: eigene GitHub-App anlegen und mit zwei echten Konten erproben (`CE1DAD7D`), Probelauf mit echtem Test-Server, `intern.brandt-vk.de` freigeben, danach Phase 4; ob die eigene Adresse ab Werk gesperrt bleibt.
+- 07.12. `/mcp/dot` (`51779C08`): öffentliche HTTPS-Adresse, Durchlauf mit ChatGPT (`AAA3A830`); ChatGPT als MCP-Client live bestätigen.
+- Entscheidungen offen: Berechtigungskonzept (elf Punkte, Umsetzung ab `EF38C247`), Verbindungen durchs Brain V1–V4 (`C316D5E1`, `63564342`, `F412FE38`, `6B72921B`), Kundenprojekt-Merkmal `C10D41E1`, Vorauswahl bei Projektgruppen in der Vollmacht, UX-Konzept §8.
+
+### Server und PWA
+- `settings rotate-key` verschlüsselt Deploy- und Webhook-Geheimnisse nicht neu (`KONFIGURATION.md`, am Code bestätigt).
+- `security.deployPrivateTargets` wird noch angenommen, wirkt aber nicht: entfernen oder als Sperrliste neu bauen (am Code bestätigt).
+- „Jetzt“, Warteliste: Tooltip zeigt die rohe ISO-Zeit (`NowWaitingList.svelte`, am Code bestätigt).
+- `scripts/swarm-smoke.sh` läuft nirgends; kein Lauf auf Test-Swarm, `PINNED_NODE` ungedeckt.
+- Grenzen/Schutz: keine Ratenbegrenzung für Deploy-Test/Abgleich und GitHub-Leseanfragen, keine je Projekt; FTPS-Rebinding zwischen Prüfung und Verbindung; Passwortwechsel und Passkey-Widerruf beenden keine Sitzungen; Rate-Limit hinter Reverse Proxy zählt dessen IP; kein Passkey-Step-up beim Erteilen der Brain-Vollmacht; Einwilligung (Datenschutz) wird nur in Clients durchgesetzt.
+- Daten: Listen (Planung, Teams) nicht seitenweise; Suche ohne Index; Kanban-/Aufgabenantworten groß; SyncRecorder vergleicht ganzen Baum; Sync ohne Tombstones bei Kontolöschung; Parser schneidet bei NUL ab, `%`-Zonen und führende Nullen ungeprüft; keine Malware-/Bild-/PDF-Prüfung bei Anhängen.
+- Plätze/Orchestrator: `08F8989E` (Sofort-Platz abholen), Felder `rank`/`priority`/`model`/`deadline` und `orders` melden, „wartet grundlos“ getrennt zählen, Knopf „Zugriff anfragen“, Hilfe-Seite zur Team-Sichtbarkeit.
+- PWA-Kleinkram: Projektseite bei 320 px und 200 % Schrift scrollt waagerecht; Fokus des Standard-`Button` nur als Glow; Knopf „Neu laden“ 28 px; Zähler-Abzeichen zwei-/dreistellig am Handy ungeprüft; Kalender am Handy (B11), Kopfzeile/Glocke (N6); Kalender Stufe B/C (Dauer ziehen, Tagesansicht, Projektfilter, „automatisch gestartet“); Varianten-Review ohne Pfeiltasten; Karten-Tabs Stufe 2 (Diff, Tests, Kosten); Konto-Sperren: Eigentümerwechsel aus der Verwaltung, Export ohne Anhänge.
+- Telefon/Kanal: vollständiger Gesprächstext zum Aufklappen, Aufbewahrung/Export der Kanaldaten, Live-Refresh bei Antworten, Verbrauch in Todolino sichtbar (`usage.yaml` kennt nur Tokens).
+- Fehlende Anbindung: `startOn` fehlt im Sync; Aktivitäts-Label für Brain-Handlungen ohne Karte; `import_plan` auf `done` ohne Folgeaufgabe.
+
+### Apple-App (Repo `todo-apple`)
+- Push des Assistenten (`F23E453D`), Rollenkarte und `TODO_ROLE_REQUEST` in „Für dich“, `TODO_PLAN`/`kind: assignment`, „überholt“-Stand, Reaktionen, Kanalherkunft, Blöcke holen, Seitenleisten-Hinweise (`652BCAD4`), Pipeline-Ausführung, Chat-Reiter (`9D7426AB`), Projektgruppen (`80738AEA`), Telefon (PushKit/CallKit, `4504D313`), `account_disabled`, Build-Status, `buildID` als Listen-ID (`21A79A08`), Neuanlage mit Verbindungsauswahl.
+- Gerätetests durch Lino: Assistent und Auftragsstart durchs Brain (`D4A31014`), Zuständigkeit, iPad-Pfeil und große Schrift, Icon.
+
+### Nie gegen echte Gegenstellen oder Umgebungen geprüft
+- Echter OpenAI-Aufruf/Realtime (`463CB8A9`), echtes APNs, SMTP, S3, GitHub-OAuth, Webhook-Empfänger mit TLS, Claude-CLI-Limitformat.
+- MariaDB-/Linux-Abnahme einzelner Stände (CI deckt SQLite und ausgewählte Läufe), Firefox/WebKit, Safari, `mobile-chrome`, echte Geräte, VoiceOver/Screenreader von Hand.
+- Unstete Tests beobachten: `phone-call`, `live-refresh`, `ui-lists`, `review-note-multiline`, `cold-start-requests`, „invited person“ (`188D611F`), Handy-CLS 0,040.
+
+## Checkpoint 19.12.2026: Gespeicherte Filter (`88FBA735`, f-7a560f15)
+
+- Stand: Backend und PWA fertig, Branch `brain/88fba735-filter-criteria`, Merge nach grüner CI. Nächstes (Apple-Repo, eigener Auftrag): `SavedFilterCriteria` und `OverviewFilter.savableCriteria` um `assignee`, `milestoneID`, `due` ergänzen.
+
 ## Checkpoint 19.12.2026 – E2E-Helfer und Handbuch-Abgleich (`86A64122`, `A413EDC9`, f-65458dd1)
 
 Künftige Python-E2E-Skripte und ihre Shell-Starter verwenden `scripts/e2e_lib.py` für Testkonten, HTTP, Prüfungen und Standard-OAuth. Den Handbuch-Abgleich betreut weiterhin `AgentManualTests.testEmbeddedManualIsCurrent` nach der Entscheidung zu `507937F2`. Tests und Belege stehen im aktuellen [Status](STATUS.md).

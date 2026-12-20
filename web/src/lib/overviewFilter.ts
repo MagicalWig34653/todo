@@ -128,18 +128,38 @@ export function filterFromQuery(p: URLSearchParams): OverviewFilter {
 
 // MARK: saved filters of the account (`/v1/filters`)
 
-/** The part a saved filter of the server can hold; null when there is nothing of that kind to save. */
+/** The filter as criteria of the server; null when nothing is set. */
 export function savableCriteria(f: OverviewFilter, projectID: string): Criteria | null {
-	if (!needle(f) && !f.status && !f.labelID) return null;
-	return { ...(needle(f) ? { q: needle(f) } : {}), projectID, ...(f.labelID ? { labelID: f.labelID } : {}), ...(f.status ? { status: f.status } : {}) };
+	if (!isActive(f)) return null;
+	const w = f.who;
+	return {
+		...(needle(f) ? { q: needle(f) } : {}),
+		projectID,
+		...(f.labelID ? { labelID: f.labelID } : {}),
+		...(f.status ? { status: f.status } : {}),
+		...(w ? { assignee: w.kind === 'me' ? 'me' : w.kind === 'nobody' ? 'none' : w.kind === 'person' ? w.id : w.name } : {}),
+		...(f.milestoneID ? { milestoneID: f.milestoneID } : {}),
+		...(f.due ? { due: f.due } : {})
+	};
 }
 
-/** Active dimensions the server cannot store yet (card 88FBA735); they stay in the link only. */
-export function unsavedDimensions(f: OverviewFilter): ('who' | 'milestone' | 'due')[] {
-	return [...(f.who ? (['who'] as const) : []), ...(f.milestoneID ? (['milestone'] as const) : []), ...(f.due ? (['due'] as const) : [])];
+const ACCOUNT_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Who the `assignee` of saved criteria means. */
+export function whoFromAssignee(assignee: string): Who {
+	if (assignee === 'me') return { kind: 'me' };
+	if (assignee === 'none') return { kind: 'nobody' };
+	return ACCOUNT_ID.test(assignee) ? { kind: 'person', id: assignee } : { kind: 'agent', name: assignee };
 }
 
 /** Applying a saved filter replaces the whole filter. */
 export function filterFromCriteria(c: Criteria): OverviewFilter {
-	return { text: c.q ?? '', ...(c.status ? { status: c.status } : {}), ...(c.labelID ? { labelID: c.labelID } : {}) };
+	return {
+		text: c.q ?? '',
+		...(c.status ? { status: c.status } : {}),
+		...(c.labelID ? { labelID: c.labelID } : {}),
+		...(c.assignee ? { who: whoFromAssignee(c.assignee) } : {}),
+		...(c.milestoneID ? { milestoneID: c.milestoneID } : {}),
+		...(c.due ? { due: c.due } : {})
+	};
 }

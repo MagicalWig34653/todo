@@ -372,6 +372,9 @@ export const de = {
 	'search.runFilter': 'Filter {name} anwenden',
 	'search.deleteFilter': 'Filter {name} löschen',
 	'search.activeFilter': 'Filter: {name}',
+	'search.extra': 'Außerdem eingegrenzt',
+	'search.extra.remove': '{what} entfernen',
+	'search.extra.someMilestone': 'ein bestimmter',
 
 	'teams.empty': 'Du bist noch in keinem Team.',
 	'teams.new': 'Neues Team',

@@ -48,9 +48,5 @@ export const deOverviewFilter = {
 	'of.saved.delete': '{name} löschen',
 	'of.saved.name': 'Name des Filters',
 	'of.saved.save': 'Aktuellen Filter speichern',
-	'of.saved.nothing': 'Zum Speichern erst Suchtext, Label oder Status wählen.',
-	'of.saved.note': 'Mitgespeichert werden Suchtext, Label und Status. Nicht mitgespeichert: {what}. Beim Anwenden musst du das neu wählen.',
-	'of.saved.dim.who': 'Zuständigkeit',
-	'of.saved.dim.milestone': 'Meilenstein',
-	'of.saved.dim.due': 'Frist'
+	'of.saved.nothing': 'Zum Speichern erst einen Filter wählen.'
 } as const;

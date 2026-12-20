@@ -1,4 +1,4 @@
-<!-- manual-version: 1.101.0 -->
+<!-- manual-version: 1.102.0 -->
 # Todolino agent manual
 
 This manual is written for coding agents (Claude Code and others) that work for a person through the Todolino MCP server. It is served by the MCP tool `get_manual`, the MCP resource `todo://manual` and `GET /v1/manual`. Fetch it once at the start of a session and re-read the section you need when unsure. The manual is versioned (see the first line); `get_manual` returns the version and a structured `conventions` object.
@@ -426,7 +426,7 @@ All tool arguments are JSON objects; unknown fields are rejected. Ids are UUID s
 | `list_filters` | filters:read | Your saved filters. |
 | `create_filter` | filters:write | New saved filter. |
 | `update_filter` | filters:write | Change name or query of a filter. |
-| `run_filter` | filters:read | Run a saved filter; results only from the projects of this connection. |
+| `run_filter` | filters:read | Run a saved filter; results only from the projects of this connection. Optional `timeZone` (IANA) for the day borders of `due`. |
 | `delete_filter` | filters:write | Class C: asks the person to confirm deleting a filter. |
 | `list_project_grants` | sharing:read | Shares of a project (needs manage). |
 | `get_project_visibility` | sharing:read | Effective role and inheritance of a project, optionally for another person. |
@@ -490,7 +490,9 @@ Prompts: `setup_project`, `sync_project`, `session_start` (see "Project onboardi
 
 Resources: `todo://manual` (this manual, Markdown), `todo://conventions` (JSON), and the template `todo://projects/{projectID}/structure`.
 
-**Changed in 1.101.0:** `list_voice_local_only_projects` and `set_voice_local_only_project` (new scope `admin:write`, reconnect to get it): choose which projects are never spoken about through the cloud voice.
+**Changed in 1.102.0:** `list_voice_local_only_projects` and `set_voice_local_only_project` (new scope `admin:write`, reconnect to get it): choose which projects are never spoken about through the cloud voice.
+
+**Changed in 1.101.0:** saved filters know responsibility, milestone and due date (card 88FBA735, `contracts/discovery.yaml` 1.2.0, `oauth-mcp.yaml` 1.47.0), additive, no new tool or scope. `create_filter` and `update_filter` take `assignee` (`me`, `none`, an account id or the name under which an agent claimed the card), `milestoneID` and `due` (`overdue`, `today`, `week`, `none`); `run_filter` takes an optional `timeZone`. REST refuses unknown criteria with `unknown_criteria` (400) instead of dropping them.
 
 **Changed in 1.100.0:** waiting deploys are visible (card 6F74579B, `contracts/deploy.yaml` 1.23.0, `session-status.yaml` 1.7.0, `assignments.yaml` 1.3.0, `oauth-mcp.yaml` 1.46.0), additive, no new tool or scope. `list_for_me` answers `deploys`, `get_overview_now` answers `now.deploys` and `now.counts.deploys`; a person who rejects a plan may give a reason, which arrives as their comment on the plan's cards. Both `deploys` lists stay empty for a connection without the scope `projects:read` (like `get_deploy`).
 

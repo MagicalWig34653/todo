@@ -49,9 +49,21 @@ struct DiscoveryCriteria: Content, Equatable {
     var projectID: UUID?
     var labelID: UUID?
     var status: String?
+    /// `me`, `none`, an account id or the name under which an agent claimed the card.
+    var assignee: String?
+    var milestoneID: UUID?
+    /// One of `dueKinds`; the day borders follow the `timeZone` of the request that runs the criteria.
+    var due: String?
+
+    static let keys: Set<String> = ["q", "projectID", "labelID", "status", "assignee", "milestoneID", "due"]
+    static let dueKinds = ["overdue", "today", "week", "none"]
+
+    /// These narrow to tasks; projects have none of them.
+    var isTaskOnly: Bool { labelID != nil || status != nil || assignee != nil || milestoneID != nil || due != nil }
 
     func validated() throws -> Self {
-        guard (q?.count ?? 0) <= 500, status.map(TaskStatus.all.contains) ?? true else {
+        guard (q?.count ?? 0) <= 500, status.map(TaskStatus.all.contains) ?? true,
+              assignee.map({ (1...200).contains($0.count) }) ?? true, due.map(Self.dueKinds.contains) ?? true else {
             throw Abort(.badRequest)
         }
         return self
