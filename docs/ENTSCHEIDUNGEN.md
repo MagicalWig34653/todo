@@ -1144,3 +1144,9 @@ Schlägt die Buchung fehl, wird nur gewarnt (Betrag im Log), ohne Wiederholung; 
   - Gewählt wird nach Projektnamen auf der Seite „OpenAI-Stimme“, mit derselben Liste wie beim Assistenten; kein Eingabefeld für IDs.
   - MCP: eigener Scope `admin:write` (nicht `account:write`, das bestehende Verbindungen schon haben). Schützen wirkt sofort, Freigeben bestätigt die Person. Benannt werden nur Projekte der Verbindung.
 - Grund: Die Variable war im Swarm nicht setzbar, IDs tippt niemand ab; eine Freigabe an OpenAI darf kein Agent allein auslösen.
+
+## 20.12.2026: Chat-Mitteilungen je Gespräch bündeln (Karte AA4E4FDE)
+
+- Entscheidung: `aps.thread-id` ist bei Chat-Mitteilungen das Gespräch, mit denselben Gesprächen wie im Reiter „Chat“: Karte `task:<Karten-ID>` (Kommentar und @-Erwähnung), Projekt-Chat `chat:<Projekt-ID>`. Alle anderen Mitteilungen (Rückfrage, Review, Plan, Erinnerung, Zuweisung, Deploy, Rollenanfrage) bleiben im Stapel des Projekts.
+- Verhältnis zur Projekt-Gruppierung der App: Eine Mitteilung liegt in genau einem Stapel. Die App nimmt die `thread-id` des Servers und fällt nur ohne sie auf das Projekt zurück (`PushGrouping`, Karte DF163B26); Gespräche bekommen also eigene Stapel neben dem Projektstapel, ohne App-Änderung. iOS kann Stapel nicht verschachteln.
+- Grund: Konzept 8085EBED §10.10 („Mehrere Nachrichten desselben Gesprächs werden zu einer Mitteilung gebündelt“). Die Projekt-Wahl (ADR 0053) bestimmt weiter, ob gesendet wird; sie hat mit dem Stapeln nichts zu tun.
