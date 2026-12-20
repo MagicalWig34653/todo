@@ -1,5 +1,11 @@
 # Status
 
+## 20.12.2026: Chat-Mitteilungen je Gespräch gebündelt (`AA4E4FDE`, f-e69cd764, PR #235; kein Deploy)
+
+- `aps.thread-id`: Kartengespräch `task:<Karte>` (Kommentar, @-Erwähnung), Projekt-Chat `chat:<Projekt>`; alles andere weiter im Projektstapel. Keine App-Änderung (die App übernimmt die `thread-id` des Servers), deshalb kein neuer TestFlight-Build; wirkt erst nach einem Server-Deploy.
+- Test: `PushTests.testChatNotificationsUseOneThreadIDPerConversation` rot (`7519a60c`), grün (`815feaac`); Push-/Chat-/Projektwahl-Tests 123, 1 übersprungen, 0 Fehler; PR-CI grün, Merge `5a756082`.
+- iPhone-Simulator mit den Server-Nutzlasten (`simctl push`): vorher ein Stapel, nachher je Gespräch einer. Nicht auf einem echten Gerät über APNs geprüft.
+
 ## 18.12.2026: `GET /v1/me/role-requests` nennt die ID der Anfrage (Karte `7BB1167B`, Branch `k1/rollen-anfrage-id`; kein Deploy)
 
 - **Stand:** `RoleAsk.id` (additiv, `chat.yaml` 1.4.0) = `subjectID` der Mitteilung `TODO_ROLE_REQUEST`; die Apple-App springt damit genau zu dieser Anfrage. PWA unverändert.
