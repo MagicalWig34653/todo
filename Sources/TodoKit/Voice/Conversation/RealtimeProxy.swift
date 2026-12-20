@@ -607,10 +607,10 @@ actor RealtimeConversation {
         do {
             guard let item = try await AgendaService.next(c, after: current?.position, user: owner, db: db) else {
                 current = nil
-                // The count of now, like the summary at the end (a Kubus entry may have arrived during the call).
-                let kubus = try await AgendaService.localOnlyCount(user: owner, db: db, localOnly: localOnly())
-                var done: [String: Any] = ["done": true, "localOnlySkipped": kubus]
-                if kubus > 0 { done["say"] = AgendaService.kubusSentence(kubus) }
+                // The count of now, like the summary at the end (a local-only entry may have arrived during the call).
+                let skipped = try await AgendaService.localOnlyCount(user: owner, db: db, localOnly: localOnly())
+                var done: [String: Any] = ["done": true, "localOnlySkipped": skipped]
+                if skipped > 0 { done["say"] = AgendaService.localOnlySentence(skipped) }
                 return done
             }
             current = (item.kind, item.id, item.position)

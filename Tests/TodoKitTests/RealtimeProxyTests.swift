@@ -759,9 +759,9 @@ final class RealtimeProxyTests: XCTestCase {
             await s.open()
             await call(s, "next_item", id: "k1")
             XCTAssertEqual(output(wire, "k1")["done"] as? Bool, true)
-            XCTAssertEqual(output(wire, "k1")["localOnlySkipped"] as? Int, 1, "the assistant can say that Kubus entries wait")
+            XCTAssertEqual(output(wire, "k1")["localOnlySkipped"] as? Int, 1, "the assistant can say that local-only entries wait")
             XCTAssertEqual(output(wire, "k1")["say"] as? String,
-                           "1 Eintrag aus Kubus-Projekten lese ich über OpenAI nicht vor. Welche Karte das ist, steht in der Zusammenfassung im Brain.",
+                           "1 Eintrag aus einem Nur-lokal-Projekt lese ich über OpenAI nicht vor. Welche Karte das ist, steht in der Zusammenfassung im Brain.",
                            "fixed sentence that names a way that exists")
             XCTAssertTrue((wire.upstream("session.update").first.map { String(describing: $0) } ?? "").contains("das Feld say"))
             XCTAssertFalse(wire.upstream.map { String(describing: $0) }.joined().contains("Termin verschieben"))
@@ -770,14 +770,34 @@ final class RealtimeProxyTests: XCTestCase {
             // Round 5, nit 4: the spoken count is the count of now, like the summary.
             await call(s, "next_item", id: "k3")
             XCTAssertEqual(output(wire, "k3")["say"] as? String,
-                           "2 Einträge aus Kubus-Projekten lese ich über OpenAI nicht vor. Welche Karten das sind, steht in der Zusammenfassung im Brain.")
+                           "2 Einträge aus Nur-lokal-Projekten lese ich über OpenAI nicht vor. Welche Karten das sind, steht in der Zusammenfassung im Brain.")
             await call(s, "end_conversation", id: "k2")
             await answerAudio(s)
             let summary = try XCTUnwrap(wire.client("summary").last?["text"] as? String)
             XCTAssertTrue(summary.hasPrefix(
-                "Fragen per Telefon: 0 beantwortet, 0 auf später, 2 offen (davon 2 aus Kubus-Projekten, in Todolino an der Karte zu beantworten)."), summary)
-            XCTAssertTrue(summary.contains("- Karte Kubus Praxis (Kubus): in Todolino an der Karte beantworten"), summary)
-            XCTAssertTrue(summary.contains("- Karte Kubus Labor (Kubus): in Todolino an der Karte beantworten"), summary)
+                "Fragen per Telefon: 0 beantwortet, 0 auf später, 2 offen (davon 2 aus Nur-lokal-Projekten, in Todolino an der Karte zu beantworten)."), summary)
+            XCTAssertTrue(summary.contains("- Karte Kubus Praxis (nur lokal): in Todolino an der Karte beantworten"), summary)
+            XCTAssertTrue(summary.contains("- Karte Kubus Labor (nur lokal): in Todolino an der Karte beantworten"), summary)
+        }
+    }
+
+    func testEntriesOfAChosenProjectAreNotCalledKubus() async throws {
+        try await run(prepare: { f in
+            _ = try await self.question(f, project: "Steuer", prompt: "Frist halten?", options: ["Ja", "Nein"])
+            let chosen = try await Project.query(on: f.app.app.db).filter(\.$name == "Steuer").first()
+            f.app.app.settings.voiceLocalOnlyProjects = [try XCTUnwrap(chosen?.id)]
+        }) { f, s, wire in
+            await s.open()
+            await call(s, "next_item", id: "c1")
+            XCTAssertEqual(output(wire, "c1")["say"] as? String,
+                           "1 Eintrag aus einem Nur-lokal-Projekt lese ich über OpenAI nicht vor. Welche Karte das ist, steht in der Zusammenfassung im Brain.")
+            await call(s, "end_conversation", id: "c2")
+            await answerAudio(s)
+            let summary = try XCTUnwrap(wire.client("summary").last?["text"] as? String)
+            XCTAssertTrue(summary.hasPrefix(
+                "Fragen per Telefon: 0 beantwortet, 0 auf später, 1 offen (davon 1 aus einem Nur-lokal-Projekt, in Todolino an der Karte zu beantworten)."), summary)
+            XCTAssertTrue(summary.contains("- Karte Steuer (nur lokal): in Todolino an der Karte beantworten"), summary)
+            XCTAssertFalse(summary.contains("Kubus"), summary)
         }
     }
 
