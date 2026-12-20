@@ -1,5 +1,10 @@
 # Status
 
+## 18.12.2026: `GET /v1/me/role-requests` nennt die ID der Anfrage (Karte `7BB1167B`, Branch `k1/rollen-anfrage-id`; kein Deploy)
+
+- **Stand:** `RoleAsk.id` (additiv, `chat.yaml` 1.4.0) = `subjectID` der Mitteilung `TODO_ROLE_REQUEST`; die Apple-App springt damit genau zu dieser Anfrage. PWA unverändert.
+- **Tests:** `RoleRequestPushTests.testOpenListCarriesTheSubjectOfTheNotification` zuerst rot (`[]`), dann grün; `RoleRequestPushTests|ChatTests|Contract` 67 Tests grün.
+
 Hier stehen nur die jüngsten Einträge (neueste oben), Ziel: unter 600 Zeilen. Wird die Datei länger, wandern die ältesten Einträge nach `archiv/` und noch geltende offene Punkte in den [Arbeitsplan](ARBEITSPLAN.md).
 
 Ältere Einträge: [01.–08.12.](archiv/STATUS-2026-12.md) · [November](archiv/STATUS-2026-11.md) · [Oktober](archiv/STATUS-2026-10.md). Offene Punkte daraus: [Arbeitsplan](ARBEITSPLAN.md#offene-punkte-aus-dem-status-archiv-stand-20122026).

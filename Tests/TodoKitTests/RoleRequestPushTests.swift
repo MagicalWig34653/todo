@@ -79,6 +79,17 @@ final class RoleRequestPushTests: XCTestCase {
         XCTAssertEqual(higher.sent, 2)
     }
 
+    /// Card 7BB1167B: the app finds the request a tapped notification is about by the id in the open list.
+    func testOpenListCarriesTheSubjectOfTheNotification() async throws {
+        let f = try await fixture(); defer { Task { await f.t.shutdown() } }
+        try await ask(f, "comment")
+        _ = try await f.worker.tick()
+        let subject = try XCTUnwrap(try payload(try XCTUnwrap(f.mock.requests.first))["subjectID"] as? String)
+        let list = try await f.t.app.testable().sendRequest(.GET, "/v1/me/role-requests", headers: ["Authorization": "Bearer \(f.manager.token)"])
+        let rows = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(list.body.readableBytesView)) as? [[String: Any]])
+        XCTAssertEqual(rows.compactMap { $0["id"] as? String }, [subject])
+    }
+
     func testTextNamesWhoProjectAndRoleAndTheTapOpensTheProject() async throws {
         let f = try await fixture(ownerLocale: "en-US"); defer { Task { await f.t.shutdown() } }
         for a in [f.owner, f.manager] {
