@@ -1340,6 +1340,7 @@ export const de = {
 	'scope.account:read': 'Eigene Darstellungs- und Benachrichtigungseinstellungen lesen',
 	'scope.account:write': 'Eigene Darstellungs- und Benachrichtigungseinstellungen ändern',
 	'scope.admin:read': 'Als Administrator Konten und Einladungen lesen (nur lesend)',
+	'scope.admin:write': 'Als Administrator festlegen, welche Projekte beim Sprechen nur lokal bleiben',
 	'scope.runs:read': 'Lokale Agentenläufe und Mac-Geräte lesen',
 	'scope.runs:write': 'Agentenläufe auf deinen Macs starten und stoppen',
 	'scope.channels:read': 'Den Brain-Kanal (Sprach- und Textnachrichten) lesen',

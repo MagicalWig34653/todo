@@ -52,6 +52,7 @@ public func routes(_ app: Application) throws {
     try app.register(collection: CallSettingsController())
     try app.register(collection: MailController())
     try app.register(collection: SettingsController())
+    try app.register(collection: VoiceLocalOnlyController())
     try app.register(collection: BrainMandateController())
     try app.register(collection: WebhookController())
     try app.register(collection: DeployController())

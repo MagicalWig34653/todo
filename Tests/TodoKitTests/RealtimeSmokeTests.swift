@@ -28,7 +28,7 @@ final class RealtimeSmokeTests: XCTestCase {
             let phone = Wire()
             let upstreamTypes = Wire()
             let session = RealtimeConversation(conversationID: id, owner: f.user, db: f.app.app.db, speech: config,
-                realtime: RealtimeConfig(), sendClient: { phone.toClient($0) }, sendUpstream: nil)
+                localOnly: { f.app.app.settings.voiceLocalOnlyProjects }, realtime: RealtimeConfig(), sendClient: { phone.toClient($0) }, sendUpstream: nil)
             let link = try await WebSocketRealtimeUpstream().connect(url: RealtimeConfig().url(base: config.baseURL), apiKey: key,
                 onText: { text in upstreamTypes.toUpstream(text); await session.fromUpstream(text) }, onClose: {})
             await session.setUpstream(link.send)

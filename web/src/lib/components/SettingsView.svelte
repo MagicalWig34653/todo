@@ -28,6 +28,7 @@
 	import ServerOverview from './settings/ServerOverview.svelte';
 	import ServerSettingsPage from './settings/ServerSettingsPage.svelte';
 	import AssistantUsage from './settings/AssistantUsage.svelte';
+	import VoiceLocalOnlyProjects from './settings/VoiceLocalOnlyProjects.svelte';
 	import ClaudeConnect from './help/ClaudeConnect.svelte';
 	import TeamsView from './TeamsView.svelte';
 	import AgentsView from './AgentsView.svelte';
@@ -169,6 +170,7 @@
 			<AssistantUsage />
 		{:else}
 			<ServerSettingsPage category={SERVER_CATEGORY_BY_ENTRY[id]} lastError={id === firstServerSection} />
+			{#if id === 'verwaltung-stimme'}<VoiceLocalOnlyProjects />{/if}
 		{/if}
 	{:else if id === 'verwaltung-system'}
 		<AdminInfo kind="system" />

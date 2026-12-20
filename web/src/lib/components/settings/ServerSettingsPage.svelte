@@ -15,6 +15,8 @@
 	 * Form of one server settings category, generated from GET /v1/admin/settings (ADR 0025). Saving sends only the
 	 * changed fields, each with the version it was loaded with; a conflict reloads and tells the admin.
 	 */
+	/** Settings with their own picker by project name instead of a field for ids. */
+	const CHOSEN_BY_NAME = new Set(['voice.localOnlyProjects']);
 	let { category, lastError = true }: { category: string; lastError?: boolean } = $props();
 
 	let overview = $state<ServerSettingsOverview | null>(null);
@@ -27,7 +29,7 @@
 	let testing = $state(false);
 	let result = $state<TestResult | null>(null);
 
-	const settings = $derived((overview?.settings ?? []).filter((s) => s.category === category));
+	const settings = $derived((overview?.settings ?? []).filter((s) => s.category === category && !CHOSEN_BY_NAME.has(s.key)));
 	const meta = $derived(overview?.categories.find((c) => c.id === category));
 	const dirty = $derived(settings.filter((s) => isDirty(s, drafts[s.key])));
 	// A field showing a hint would be left out of the save, which then answered „Gespeichert.“.

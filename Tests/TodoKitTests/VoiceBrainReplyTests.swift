@@ -187,16 +187,118 @@ final class VoiceBrainReplyTests: XCTestCase {
     func testConfiguredLocalOnlyProjectAndItsSubprojectsStayLocal() async throws {
         let f = try await AgentFixture.make()
         let praxis = try await project(f, "Praxis")
-        setenv("TODO_VOICE_LOCAL_ONLY_PROJECTS", "00000000-0000-0000-0000-000000000001, \(praxis.lowercased())", 1)
-        defer { unsetenv("TODO_VOICE_LOCAL_ONLY_PROJECTS") }
         try await run(f) {
-            let sub = try await project(f, "Termine", parent: praxis)
-            let id = try await task(f, "Erinnerungen", in: sub)
-            let asked = try await f.app.json(.POST, "/v1/tasks/\(id)/questions", ["prompt": "SMS oder Mail?"], token: f.human)
-            XCTAssertTrue([.ok, .created].contains(asked.status), "\(asked.status)")
-            let job = try await spokenJob(f)
-            let r = try await transcript(f, job, "Wie steht es?")
-            XCTAssertEqual(r.body?["cloudVoice"] as? Bool, false)
+            try await settingsRuntime(f, env: ["TODO_VOICE_LOCAL_ONLY_PROJECTS": "00000000-0000-0000-0000-000000000001, \(praxis.lowercased())"])
+            try await askAbout(f, parent: praxis)
+            let cloudVoice = try await statusUsesCloudVoice(f)
+            XCTAssertFalse(cloudVoice)
+        }
+    }
+
+    // MARK: Local-only projects chosen by an administrator (card 1645237C)
+
+    private static let settingPath = "/v1/admin/settings/voice.localOnlyProjects"
+
+    /// Like the startup of the server: the settings runtime with `env` as the process environment.
+    private func settingsRuntime(_ f: AgentFixture, env: [String: String] = [:]) async throws {
+        var all = env
+        all["SETTINGS_ENCRYPTION_KEY"] = String(repeating: "ab", count: 32)
+        let snapshot = all
+        let runtime = SettingsRuntime(app: f.app.app, env: { snapshot[$0] }, keyRing: try .fromEnvironment(get: { snapshot[$0] }))
+        f.app.app.settingsRuntime = runtime
+        try await runtime.bootstrap()
+        f.user.isAdmin = true
+        try await f.user.save(on: f.app.app.db)
+    }
+
+    private func askAbout(_ f: AgentFixture, parent: String) async throws {
+        let sub = try await project(f, "Termine", parent: parent)
+        let id = try await task(f, "Erinnerungen", in: sub)
+        let asked = try await f.app.json(.POST, "/v1/tasks/\(id)/questions", ["prompt": "SMS oder Mail?"], token: f.human)
+        XCTAssertTrue([.ok, .created].contains(asked.status), "\(asked.status)")
+    }
+
+    private func statusUsesCloudVoice(_ f: AgentFixture) async throws -> Bool {
+        let job = try await spokenJob(f)
+        let r = try await transcript(f, job, "Wie steht es?")
+        let cloudVoice = try XCTUnwrap(r.body?["cloudVoice"] as? Bool, "\(r.body ?? [:])")
+        let done = try await f.app.json(.POST, "/v1/runner/voice/jobs/\(job)/result", ["generation": 1, "transcript": "Wie steht es?"], token: f.runner)
+        XCTAssertEqual(done.status, .ok, "\(done.body ?? [:])")
+        return cloudVoice
+    }
+
+    private func pickerProjects(_ f: AgentFixture) async throws -> [String: [String: Any]] {
+        let r = try await f.app.json(.GET, "/v1/admin/voice/local-only-projects", token: f.human)
+        let rows = try XCTUnwrap(r.body?["projects"] as? [[String: Any]], "\(r.status) \(r.body ?? [:])")
+        return Dictionary(uniqueKeysWithValues: rows.map { (($0["id"] as? String ?? "").lowercased(), $0) })
+    }
+
+    func testAChosenProjectStaysLocalWithoutRestartAndCanBeReleasedAgain() async throws {
+        let f = try await AgentFixture.make()
+        try await run(f) {
+            try await settingsRuntime(f)
+            let praxis = try await project(f, "Praxis")
+            try await askAbout(f, parent: praxis)
+            let before = try await statusUsesCloudVoice(f)
+            XCTAssertTrue(before)
+
+            let saved = try await f.app.json(.PUT, Self.settingPath, ["value": praxis, "version": 0], token: f.human)
+            XCTAssertEqual(saved.status, .ok, "\(saved.body ?? [:])")
+            let chosen = try await statusUsesCloudVoice(f)
+            XCTAssertFalse(chosen, "the running server applies the choice")
+            let picked = try await pickerProjects(f)[praxis.lowercased()]
+            XCTAssertEqual(picked?["selected"] as? Bool, true)
+            XCTAssertEqual(picked?["always"] as? Bool, false)
+
+            let reset = try await f.app.json(.DELETE, Self.settingPath, token: f.human)
+            XCTAssertEqual(reset.status, .ok, "\(reset.body ?? [:])")
+            let released = try await statusUsesCloudVoice(f)
+            XCTAssertTrue(released)
+        }
+    }
+
+    func testTheEnvironmentVariableLocksTheChoice() async throws {
+        let f = try await AgentFixture.make()
+        try await run(f) {
+            let praxis = try await project(f, "Praxis")
+            try await settingsRuntime(f, env: ["TODO_VOICE_LOCAL_ONLY_PROJECTS": praxis])
+            let r = try await f.app.json(.PUT, Self.settingPath, ["value": praxis, "version": 0], token: f.human)
+            XCTAssertEqual(r.status, .conflict)
+            XCTAssertEqual(r.body?["reason"] as? String, "setting_locked")
+            let list = try await f.app.json(.GET, "/v1/admin/voice/local-only-projects", token: f.human)
+            XCTAssertEqual(list.body?["locked"] as? Bool, true)
+            let picked = try await pickerProjects(f)[praxis.lowercased()]
+            XCTAssertEqual(picked?["selected"] as? Bool, true)
+        }
+    }
+
+    func testKubusProjectsStayLocalWhateverIsChosen() async throws {
+        let f = try await AgentFixture.make()
+        try await run(f) {
+            try await settingsRuntime(f)
+            let kubus = try await project(f, "Kubus Website")
+            let other = try await project(f, "Garten")
+            try await askAbout(f, parent: kubus)
+            let saved = try await f.app.json(.PUT, Self.settingPath, ["value": other, "version": 0], token: f.human)
+            XCTAssertEqual(saved.status, .ok, "\(saved.body ?? [:])")
+            let cloudVoice = try await statusUsesCloudVoice(f)
+            XCTAssertFalse(cloudVoice)
+            let rows = try await pickerProjects(f)
+            XCTAssertEqual(rows[kubus.lowercased()]?["always"] as? Bool, true)
+            XCTAssertEqual(rows[other.lowercased()]?["always"] as? Bool, false)
+        }
+    }
+
+    func testOnlyProjectIDsAreStoredAndOnlyAdministratorsSeeTheList() async throws {
+        let f = try await AgentFixture.make()
+        try await run(f) {
+            try await settingsRuntime(f)
+            let typo = try await f.app.json(.PUT, Self.settingPath, ["value": "Praxis", "version": 0], token: f.human)
+            XCTAssertEqual(typo.status, .unprocessableEntity, "\(typo.body ?? [:])")
+            f.user.isAdmin = false
+            try await f.user.save(on: f.app.app.db)
+            let r = try await f.app.json(.GET, "/v1/admin/voice/local-only-projects", token: f.human)
+            XCTAssertEqual(r.status, .forbidden)
         }
     }
 

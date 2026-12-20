@@ -250,6 +250,15 @@ Stand 3.11.2026, Code `Sources/TodoKit/MCP/MCPAccountTools.swift`, Tests `MCPAcc
 - `update_settings` nutzt `PreferencesController.save` (dieselbe Validierung und Transaktion wie `PUT /v1/me/preferences`); die REST-Route hat keine Revisionsprüfung, das Tool prüft `revision` zusätzlich (409 `version_conflict`). Benachrichtigungen laufen über `PushService.update`.
 - Nicht umgesetzt: `list_notifications`, `mark_notification_read` (es gibt keinen gespeicherten Benachrichtigungs-Posteingang; der Feed "Für dich" ist abgeleitet, Push nur ein Zustellweg), `get_server_health`, `list_settings_audit` (Server-Einstellungen und Audit bleiben bewusst in der PWA). Geheimnisse, Passwörter, Passkeys, E-Mail-Adressen werden nie ausgegeben.
 
+## Umgesetzt: Projekte nur lokal fürs Sprechen (20.12.2026, Karte 1645237C)
+
+Code `Sources/TodoKit/MCP/MCPVoiceTools.swift`, Tests `MCPVoiceToolsTests`. Neuer Scope `admin:write` (bestehende Verbindungen neu verbinden).
+
+| Tool | Scope | Klasse | Parameter | Fehlercodes |
+| --- | --- | --- | --- | --- |
+| `list_voice_local_only_projects` | admin:read | A | keine | `forbidden` |
+| `set_voice_local_only_project` | admin:write | A (schützen), C (freigeben) | `projectID`, `localOnly` | `forbidden`, `setting_locked`, `confirmation_required` |
+
 ## Umgesetzt: Stapel 7 (Workflow und Runner)
 
 Sechs Tools in `MCPRunTools.swift`, Tests `MCPRunToolsTests` (12). Fachpfad wie REST: `WorkflowService.reviews`, `AgentController.jobPage`/`devices` (aus den REST-Routen extrahiert, REST nutzt sie weiter), `AgentService.release`/`humanTransition`. Neue Scopes `runs:read` und `runs:write` (Registry, Zustimmungsseite, `scope.*` in de.ts, Vertrag; bestehende Verbindungen bekommen sie nicht automatisch). Runner-Ausführung ist Eigentümerrecht (`startAgent`); Pairing und neue Bindungen bleiben in der PWA.

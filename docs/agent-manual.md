@@ -1,4 +1,4 @@
-<!-- manual-version: 1.101.0 -->
+<!-- manual-version: 1.102.0 -->
 # Todolino agent manual
 
 This manual is written for coding agents (Claude Code and others) that work for a person through the Todolino MCP server. It is served by the MCP tool `get_manual`, the MCP resource `todo://manual` and `GET /v1/manual`. Fetch it once at the start of a session and re-read the section you need when unsure. The manual is versioned (see the first line); `get_manual` returns the version and a structured `conventions` object.
@@ -475,6 +475,8 @@ All tool arguments are JSON objects; unknown fields are rejected. Ids are UUID s
 | `request_connection` | projects:write | Brain mandate only: ask the person to sign a service in again (`grantID` or `name` of an existing connection: renewed in place, never a duplicate) or to create a new one (`name`, `scopes`, `addProjectIDs` from your mandate); needs `quote`. Nothing changes before the person confirms with one tap; then the service fetches its tokens with the returned `deviceCode` at `/oauth/token`. |
 | `list_users` | admin:read | Administrators only: accounts, read-only. |
 | `list_invitations` | admin:read | Administrators only: invitations without codes. |
+| `list_voice_local_only_projects` | admin:read | Administrators only: which of this connection's projects never go to the cloud voice (OpenAI). |
+| `set_voice_local_only_project` | admin:write | Administrators only: keep a project and its subprojects local (at once) or release it (the person confirms). `setting_locked` when the server's environment fixes the list. |
 | `list_reviews` | tasks:read | Reviews including decided ones, filter by project and status. |
 | `list_progress_notes` | tasks:read | Progress notes of a task, newest first. |
 | `list_agent_jobs` | runs:read | Local agent jobs in your granted projects. |
@@ -487,6 +489,8 @@ All tool arguments are JSON objects; unknown fields are rejected. Ids are UUID s
 Prompts: `setup_project`, `sync_project`, `session_start` (see "Project onboarding and keeping Todolino current").
 
 Resources: `todo://manual` (this manual, Markdown), `todo://conventions` (JSON), and the template `todo://projects/{projectID}/structure`.
+
+**Changed in 1.102.0:** `list_voice_local_only_projects` and `set_voice_local_only_project` (new scope `admin:write`, reconnect to get it): choose which projects are never spoken about through the cloud voice.
 
 **Changed in 1.101.0:** saved filters know responsibility, milestone and due date (card 88FBA735, `contracts/discovery.yaml` 1.2.0, `oauth-mcp.yaml` 1.47.0), additive, no new tool or scope. `create_filter` and `update_filter` take `assignee` (`me`, `none`, an account id or the name under which an agent claimed the card), `milestoneID` and `due` (`overdue`, `today`, `week`, `none`); `run_filter` takes an optional `timeZone`. REST refuses unknown criteria with `unknown_criteria` (400) instead of dropping them.
 
@@ -686,7 +690,7 @@ Resources: `todo://manual` (this manual, Markdown), `todo://conventions` (JSON),
 
 **Changed in 1.8.0:** stacks 4 and 5. New scopes `sharing:read`/`sharing:write` and `teams:read`/`teams:write` (an existing connection must be reconnected to get them). `update_comment` only edits agent messages, not texts of people (`not_agent_comment`). Sharing never widens this connection: a share that reaches sub-projects outside the connection becomes a confirmation request.
 
-**Class C tools** (deleting or irreversible actions: `delete_comment`, `delete_project_comment`, `delete_attachment`, `delete_attachments`, `revoke_project_grant`, `delete_project`, `delete_task`, `delete_column`, `delete_criterion`, `delete_milestone`, `delete_label`, `delete_filter`, `transfer_project_owner`) never act directly. They answer `confirmation_required` with an action request ID; the person confirms in the app. Do not repeat the call; read the result with `get_action_request` or wait with `wait_for_events`.
+**Class C tools** (deleting or irreversible actions: `set_voice_local_only_project` with `localOnly:false`, `delete_comment`, `delete_project_comment`, `delete_attachment`, `delete_attachments`, `revoke_project_grant`, `delete_project`, `delete_task`, `delete_column`, `delete_criterion`, `delete_milestone`, `delete_label`, `delete_filter`, `transfer_project_owner`) never act directly. They answer `confirmation_required` with an action request ID; the person confirms in the app. Do not repeat the call; read the result with `get_action_request` or wait with `wait_for_events`.
 
 ## Errors and retries
 
