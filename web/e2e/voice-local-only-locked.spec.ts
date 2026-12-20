@@ -4,8 +4,8 @@ import { expect, test, type Page } from './support/systemprotokolle';
 import { signedInPage } from './support/session';
 import { waitForStableVisuals } from './support/visuals';
 
-// Card 1645237C: TODO_VOICE_LOCAL_ONLY_PROJECTS locks the choice (ADR 0025). The backend must run with that variable set to any
-// project id (scripts/web-check.sh and scripts/e2e-ci.sh do that). Fresh database, Chromium only (passkey).
+// Card 1645237C: TODO_VOICE_LOCAL_ONLY_PROJECTS locks the choice (ADR 0025). The backend must run with that variable set, here to an empty list
+// (",", scripts/web-check.sh and scripts/e2e-ci.sh do that). Fresh database, Chromium only (passkey).
 const SHOTS = process.env.E2E_SHOTS;
 test.describe.configure({ mode: 'serial' });
 const json = { headers: { 'Content-Type': 'application/json' } };

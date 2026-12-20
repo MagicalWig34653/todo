@@ -47,7 +47,7 @@ for spec in "$@"; do
   fi
   # voice-settings: a key (OpenAI is never called) and one voice variable, so that one field of the page is locked.
   [ "$spec" != voice-settings ] || export OPENAI_API_KEY=e2e-test-key TODO_TTS_VOICE=nova
-  [ "$spec" != voice-local-only-locked ] || export TODO_VOICE_LOCAL_ONLY_PROJECTS=00000000-0000-0000-0000-000000000001
+  [ "$spec" != voice-local-only-locked ] || export TODO_VOICE_LOCAL_ONLY_PROJECTS=,
   "$native" migrate --yes >/dev/null
   "$native" serve --hostname 127.0.0.1 --port "$port" >"$scratch/backend.log" 2>&1 & backend_pid=$!
   ready=

@@ -111,7 +111,7 @@ for entry in "$@"; do
     [ "$spec" = assistant-chat ] && BACKEND_ENV="-e ANTHROPIC_API_KEY=e2e-test-key -e ANTHROPIC_BASE_URL=http://127.0.0.1:18089"
     { [ "$spec" = phone-call ] || [ "$spec" = phone-entry ] || [ "$spec" = voice-local-only ]; } && BACKEND_ENV="-e OPENAI_API_KEY=e2e-test-key -e TODO_OPENAI_BASE_URL=http://127.0.0.1:18091 -p 127.0.0.1:18092:18092"
     [ "$spec" = voice-settings ] && BACKEND_ENV="-e OPENAI_API_KEY=e2e-test-key -e TODO_TTS_VOICE=nova"
-    [ "$spec" = voice-local-only-locked ] && BACKEND_ENV="-e TODO_VOICE_LOCAL_ONLY_PROJECTS=00000000-0000-0000-0000-000000000001"
+    [ "$spec" = voice-local-only-locked ] && BACKEND_ENV="-e TODO_VOICE_LOCAL_ONLY_PROJECTS=,"
     if ! start_backend; then failed="$failed $spec:$browser(start)"; continue; fi
     unset E2E_PRIVATE_SFTP_HOST E2E_OWN_SERVER_HOST
     if [ "$spec" = assistant-chat ]; then

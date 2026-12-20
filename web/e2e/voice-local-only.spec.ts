@@ -65,6 +65,8 @@ async function lookUp(id: string, query: string): Promise<string> {
 }
 
 async function startCall() {
+	// The person is on the phone: the entry sits in the header of the narrow layout.
+	await admin.setViewportSize({ width: 390, height: 844 });
 	await admin.goto('/brain');
 	await admin.getByTestId('app-header').getByTestId('phone-entry').click();
 	const consent = admin.getByTestId('phone-consent');
@@ -124,6 +126,7 @@ test('on the phone nothing of the chosen project reaches OpenAI, the other proje
 });
 
 test('released again, the project is spoken about without a restart', async () => {
+	// The call of the step before ends with leaving the page.
 	await admin.goto('/settings/admin-voice');
 	await box('Steuer').uncheck();
 	await panel().getByTestId('voice-local-only-save').click();
