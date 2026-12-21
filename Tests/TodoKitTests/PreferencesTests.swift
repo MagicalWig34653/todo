@@ -34,7 +34,7 @@ final class PreferencesTests: XCTestCase {
         var bad: [[String: Any]] = [
             doc(scheme: "sepia"), doc(accent: "chartreuse"), doc(glow: "blinding"),
             doc(accent: "custom"), doc(accent: "teal", hex: "#112233"), doc(accent: "custom", hex: "red"),
-            ["version": 2, "appearance": doc()["appearance"]!], ["version": 1], ["appearance": doc()["appearance"]!],
+            ["version": 3, "appearance": doc()["appearance"]!], ["version": 1], ["appearance": doc()["appearance"]!],
         ]
         var extra = doc(); extra["theme"] = "x"; bad.append(extra)
         var extraInner = doc(); var ap = extraInner["appearance"] as! [String: Any]; ap["density"] = "compact"; extraInner["appearance"] = ap; bad.append(extraInner)
@@ -87,5 +87,70 @@ final class PreferencesTests: XCTestCase {
         let doc = try PreferencesDocument.migrated(version: 1, document: stored)
         XCTAssertEqual(doc.appearance.glow, "off")
         XCTAssertThrowsError(try PreferencesDocument.migrated(version: 99, document: stored))
+    }
+
+    // MARK: Dashboard widgets (card 6D4BB1C9)
+
+    private let widgetIDs = ["greeting", "openTasks", "projects", "utilization", "dueThisWeek", "activity", "nextDone", "flow"]
+
+    private func dashboardDoc(_ widgets: [[String: Any]]) -> [String: Any] {
+        var d = doc(); d["version"] = 2; d["dashboard"] = ["widgets": widgets]; return d
+    }
+
+    func testDashboardDefaultsRoundTripAndOldClientsKeepIt() async throws {
+        let t = try await TestApp.make()
+        defer { Task { await t.shutdown() } }
+        let a = try await t.register(token: "bootstrap-secret", name: "Alice")
+        let first = try await t.json(.GET, "/v1/me/preferences", token: a.session)
+        let defaults = (first.body?["dashboard"] as? [String: Any])?["widgets"] as? [[String: Any]]
+        XCTAssertEqual(defaults?.compactMap { $0["id"] as? String }, widgetIDs)
+        XCTAssertTrue(defaults?.allSatisfy { $0["visible"] as? Bool == true } ?? false)
+        let mine: [[String: Any]] = [
+            ["id": "flow", "visible": true, "size": "large"], ["id": "greeting", "visible": true, "size": "small"],
+            ["id": "activity", "visible": false, "size": "medium"],
+        ]
+        let put = try await t.json(.PUT, "/v1/me/preferences", dashboardDoc(mine), token: a.session)
+        XCTAssertEqual(put.status, .ok)
+        XCTAssertEqual(put.body?["revision"] as? Int, 1)
+        // An older client that only knows the appearance part must not wipe the layout.
+        let old = try await t.json(.PUT, "/v1/me/preferences", doc(scheme: "light"), token: a.session)
+        XCTAssertEqual(old.status, .ok)
+        let got = try await t.json(.GET, "/v1/me/preferences", token: a.session)
+        let widgets = (got.body?["dashboard"] as? [String: Any])?["widgets"] as? [[String: Any]]
+        XCTAssertEqual(widgets?.compactMap { $0["id"] as? String }, ["flow", "greeting", "activity"])
+        XCTAssertEqual(widgets?.last?["visible"] as? Bool, false)
+        XCTAssertEqual((got.body?["appearance"] as? [String: Any])?["colorScheme"] as? String, "light")
+    }
+
+    func testDashboardValidationRejectsBadLayouts() async throws {
+        let t = try await TestApp.make()
+        defer { Task { await t.shutdown() } }
+        let a = try await t.register(token: "bootstrap-secret", name: "Alice")
+        let ok: [String: Any] = ["id": "flow", "visible": true, "size": "large"]
+        let bad: [[[String: Any]]] = [
+            [["id": "nope", "visible": true, "size": "small"]],
+            [["id": "flow", "visible": true, "size": "huge"]],
+            [["id": "flow", "visible": "yes", "size": "small"]],
+            [ok, ok],
+            [["id": "flow", "visible": true, "size": "small", "color": "red"]],
+            (0..<17).map { _ in ok },
+        ]
+        for (i, widgets) in bad.enumerated() {
+            let r = try await t.json(.PUT, "/v1/me/preferences", dashboardDoc(widgets), token: a.session)
+            XCTAssertEqual(r.status, .badRequest, "case \(i)")
+        }
+        var extra = dashboardDoc([ok]); extra["dashboard"] = ["widgets": [ok], "columns": 3]
+        let extraResponse = try await t.json(.PUT, "/v1/me/preferences", extra, token: a.session)
+        XCTAssertEqual(extraResponse.status, .badRequest)
+        let still = try await t.json(.GET, "/v1/me/preferences", token: a.session)
+        XCTAssertEqual(still.body?["revision"] as? Int, 0)
+    }
+
+    func testMigrationOfVersionOneAddsDashboardDefaults() throws {
+        let stored = #"{"version":1,"appearance":{"colorScheme":"dark","accent":"blue","glow":"off"}}"#
+        let doc = try PreferencesDocument.migrated(version: 1, document: stored)
+        XCTAssertNil(doc.dashboard)
+        XCTAssertEqual(PreferencesDocument.currentVersion, 2)
+        XCTAssertEqual(DashboardPreferences.defaults.widgets.map(\.id), widgetIDs)
     }
 }

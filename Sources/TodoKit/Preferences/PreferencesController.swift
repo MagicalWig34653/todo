@@ -16,20 +16,57 @@ struct AppearancePreferences: Content, Equatable {
     ]
 }
 
+/// One dashboard widget of the start page: its place in the list is its order, `visible` shows or hides it, `size` is how wide it is drawn.
+struct DashboardWidget: Content, Equatable {
+    var id: String
+    var visible: Bool
+    var size: String
+}
+
+/// Per-account dashboard layout (card 6D4BB1C9). Widgets missing from the list are appended by the client with their defaults,
+/// so a new widget in a later release appears without migrating stored rows.
+struct DashboardPreferences: Content, Equatable {
+    var widgets: [DashboardWidget]
+
+    static let widgetIDs = ["greeting", "openTasks", "projects", "utilization", "dueThisWeek", "activity", "nextDone", "flow"]
+    static let sizes: Set<String> = ["small", "medium", "large"]
+    static let defaults = DashboardPreferences(widgets: widgetIDs.map { id in
+        DashboardWidget(id: id, visible: true, size: id == "greeting" || id == "flow" ? "large" : "small")
+    })
+
+    /// Strict validation: known unique ids, known sizes, exact keys, at most one entry per widget.
+    static func validated(_ raw: Any) throws -> DashboardPreferences {
+        guard let d = raw as? [String: Any], Set(d.keys) == ["widgets"], let list = d["widgets"] as? [[String: Any]], list.count <= widgetIDs.count else {
+            throw Abort(.badRequest, reason: "invalid_preferences")
+        }
+        var seen = Set<String>()
+        var widgets: [DashboardWidget] = []
+        for item in list {
+            guard Set(item.keys) == ["id", "visible", "size"], let id = item["id"] as? String, widgetIDs.contains(id), seen.insert(id).inserted,
+                let visible = item["visible"] as? Bool, let size = item["size"] as? String, sizes.contains(size)
+            else { throw Abort(.badRequest, reason: "invalid_preferences") }
+            widgets.append(DashboardWidget(id: id, visible: visible, size: size))
+        }
+        return DashboardPreferences(widgets: widgets)
+    }
+}
+
 /// The stored document. Top-level sections are namespaced so later preference groups need no new endpoint.
 struct PreferencesDocument: Content, Equatable {
-    static let currentVersion = 1
+    static let currentVersion = 2
     var version: Int
     var appearance: AppearancePreferences
+    /// Absent in version 1 documents and in requests of older clients; an absent value keeps what is stored (see `put`).
+    var dashboard: DashboardPreferences?
 
-    static let defaults = PreferencesDocument(version: currentVersion, appearance: .defaults)
+    static let defaults = PreferencesDocument(version: currentVersion, appearance: .defaults, dashboard: nil)
 
     /// Strict validation of a client document: exact keys, known enum values, hex colour exactly for `custom`.
     static func validated(from data: Data) throws -> PreferencesDocument {
         guard let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
             throw Abort(.badRequest, reason: "invalid_preferences")
         }
-        guard Set(root.keys).isSubset(of: ["version", "appearance"]) else { throw Abort(.badRequest, reason: "unknown_preferences_key") }
+        guard Set(root.keys).isSubset(of: ["version", "appearance", "dashboard"]) else { throw Abort(.badRequest, reason: "unknown_preferences_key") }
         guard let version = root["version"] as? Int, version >= 1, version <= currentVersion else {
             throw Abort(.badRequest, reason: "unsupported_preferences_version")
         }
@@ -47,14 +84,16 @@ struct PreferencesDocument: Content, Equatable {
             hex = s.uppercased()
         }
         guard (accent == "custom") == (hex != nil) else { throw Abort(.badRequest, reason: "invalid_preferences") }
-        return PreferencesDocument(version: currentVersion, appearance: .init(colorScheme: scheme, accent: accent, accentCustomHex: hex, glow: glow))
+        var dashboard: DashboardPreferences?
+        if let raw = root["dashboard"] { dashboard = try DashboardPreferences.validated(raw) }
+        return PreferencesDocument(version: currentVersion, appearance: .init(colorScheme: scheme, accent: accent, accentCustomHex: hex, glow: glow), dashboard: dashboard)
     }
 
-    /// Upgrades a stored document of an older schema version. Only version 1 exists so far.
+    /// Upgrades a stored document of an older schema version: version 1 has no dashboard layout (defaults apply).
     static func migrated(version: Int, document: String) throws -> PreferencesDocument {
         guard let data = document.data(using: .utf8) else { throw Abort(.internalServerError) }
         switch version {
-        case 1: return try JSONDecoder().decode(PreferencesDocument.self, from: data)
+        case 1, 2: return try JSONDecoder().decode(PreferencesDocument.self, from: data)
         default: throw Abort(.internalServerError, reason: "unknown_stored_preferences_version")
         }
     }
@@ -63,6 +102,7 @@ struct PreferencesDocument: Content, Equatable {
 struct PreferencesResponse: Content {
     var version: Int
     var appearance: AppearancePreferences
+    var dashboard: DashboardPreferences
     /// 0 while nothing was stored (defaults apply).
     var revision: Int
     var updatedAt: Date?
@@ -76,10 +116,10 @@ struct PreferencesController: RouteCollection {
 
     static func response(_ row: UserPreferences?) throws -> PreferencesResponse {
         guard let row else {
-            return PreferencesResponse(version: PreferencesDocument.currentVersion, appearance: .defaults, revision: 0, updatedAt: nil)
+            return PreferencesResponse(version: PreferencesDocument.currentVersion, appearance: .defaults, dashboard: .defaults, revision: 0, updatedAt: nil)
         }
         let doc = try PreferencesDocument.migrated(version: row.version, document: row.document)
-        return PreferencesResponse(version: doc.version, appearance: doc.appearance, revision: row.revision, updatedAt: row.updatedAt)
+        return PreferencesResponse(version: doc.version, appearance: doc.appearance, dashboard: doc.dashboard ?? .defaults, revision: row.revision, updatedAt: row.updatedAt)
     }
 
     /// Shared by `PUT /v1/me/preferences` and the MCP tool `update_settings`. `expectedRevision` (MCP) makes a stale write fail with 409 `version_conflict`.
@@ -108,7 +148,11 @@ struct PreferencesController: RouteCollection {
     @Sendable func put(_ req: Request) async throws -> PreferencesResponse {
         let userID = try await req.requireUser().requireID()
         guard let buffer = req.body.data, buffer.readableBytes <= 4096 else { throw Abort(.badRequest, reason: "invalid_preferences") }
-        let doc = try PreferencesDocument.validated(from: Data(buffer.readableBytesView))
+        var doc = try PreferencesDocument.validated(from: Data(buffer.readableBytesView))
+        // Older clients only know the appearance part; they must not wipe a stored layout.
+        if doc.dashboard == nil, let stored = try await UserPreferences.query(on: req.db).filter(\.$userID == userID).first() {
+            doc.dashboard = try PreferencesDocument.migrated(version: stored.version, document: stored.document).dashboard
+        }
         let row = try await Self.save(doc, userID: userID, expectedRevision: nil, on: req.db)
         return try Self.response(row)
     }

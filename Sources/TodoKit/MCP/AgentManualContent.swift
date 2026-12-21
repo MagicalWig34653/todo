@@ -463,8 +463,8 @@ All tool arguments are JSON objects; unknown fields are rejected. Ids are UUID s
 | `set_project_favorite` | projects:write | Add, move or remove a favorite project (personal setting). |
 | `get_project_prefs` | projects:read | Your display settings for a project plus the revision. |
 | `update_project_prefs` | projects:write | Change your display settings for a project (pass the revision). |
-| `get_settings` | account:read | Your appearance settings plus the revision. |
-| `update_settings` | account:write | Change your appearance settings (pass the revision). |
+| `get_settings` | account:read | Your appearance settings and start-page widget layout plus the revision. |
+| `update_settings` | account:write | Change your appearance settings or the start-page widget layout `dashboardWidgets` (pass the revision). |
 | `get_notification_prefs` | account:read | Your push notification preferences. |
 | `update_notification_prefs` | account:write | Change your push notification preferences. |
 | `get_system_status` | account:read | Latest situation report of the Mac watcher: traffic lights for Claude quota, Codex and disk, per source with `reportedAt` and the server time `now` (older than 30 minutes = stale). |

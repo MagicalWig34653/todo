@@ -240,7 +240,7 @@ Stand 3.11.2026, Code `Sources/TodoKit/MCP/MCPAccountTools.swift`, Tests `MCPAcc
 | Tool | Scope | Klasse | Parameter | Fehlercodes |
 | --- | --- | --- | --- | --- |
 | `get_settings` | account:read | A | keine; Antwort wie `GET /v1/me/preferences` | |
-| `update_settings` | account:write | A | `revision` (Pflicht, aus `get_settings`), optional `colorScheme`, `accent`, `accentCustomHex` (oder null), `glow`; teilweise Änderung | `version_conflict`, `invalid_revision`, `invalid_preferences` |
+| `update_settings` | account:write | A | `revision` (Pflicht, aus `get_settings`), optional `colorScheme`, `accent`, `accentCustomHex` (oder null), `glow`, `dashboardWidgets` (ganze Liste `{id, visible, size}`, Layout der Übersicht, Karte 6D4BB1C9); teilweise Änderung | `version_conflict`, `invalid_revision`, `invalid_preferences` |
 | `get_notification_prefs` | account:read | A | keine; Push-Kategorien, `showContent`, `badge` | |
 | `update_notification_prefs` | account:write | A | optional `categories` (Name zu Bool), `showContent`, `badge` | `invalid_category`, `invalid_categories`, `invalid_arguments` |
 | `get_connection` | keiner | A | keine; `{client, name, scopes, projects:[{id,name}], brainMandate:{active, projectIDs}, refreshExpiresAt}`, nie Tokens; `brainMandate` nur lesend (1.29.0) | |
