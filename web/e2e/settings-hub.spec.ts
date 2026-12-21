@@ -131,7 +131,7 @@ test('help is a group of the settings (UX step 3), reached from the account', as
 	await admin.getByTestId('settings-link-hilfe').click();
 	await expect(admin).toHaveURL(/\/settings\/help$/);
 	await expect(admin.getByTestId('help-start')).toBeVisible();
-	const group = admin.getByTestId('settings-jump');
+	const group = admin.getByTestId('settings-sub');
 	for (const name of ['Erste Schritte', 'Tastaturkürzel', 'Agentenhandbuch', 'Über Todolino']) await expect(group.getByRole('link', { name })).toBeVisible();
 	await shot(admin, 'hilfe-in-einstellungen');
 });

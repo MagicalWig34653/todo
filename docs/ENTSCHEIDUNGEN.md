@@ -1150,3 +1150,12 @@ Schlägt die Buchung fehl, wird nur gewarnt (Betrag im Log), ohne Wiederholung; 
 - Entscheidung: `aps.thread-id` ist bei Chat-Mitteilungen das Gespräch, mit denselben Gesprächen wie im Reiter „Chat“: Karte `task:<Karten-ID>` (Kommentar und @-Erwähnung), Projekt-Chat `chat:<Projekt-ID>`. Alle anderen Mitteilungen (Rückfrage, Review, Plan, Erinnerung, Zuweisung, Deploy, Rollenanfrage) bleiben im Stapel des Projekts.
 - Verhältnis zur Projekt-Gruppierung der App: Eine Mitteilung liegt in genau einem Stapel. Die App nimmt die `thread-id` des Servers und fällt nur ohne sie auf das Projekt zurück (`PushGrouping`, Karte DF163B26); Gespräche bekommen also eigene Stapel neben dem Projektstapel, ohne App-Änderung. iOS kann Stapel nicht verschachteln.
 - Grund: Konzept 8085EBED §10.10 („Mehrere Nachrichten desselben Gesprächs werden zu einer Mitteilung gebündelt“). Die Projekt-Wahl (ADR 0053) bestimmt weiter, ob gesendet wird; sie hat mit dem Stapeln nichts zu tun.
+
+## 21.12.2026: Handy-Kalender als Tagesansicht, Brain-Knopf nur Symbol, Einstellungen mit einer Liste (Karte 79644CE4)
+
+- Entscheidung (Lino 20.12. an Karte AEA9F3EA, „Ja, alle drei“):
+  - Kalender am Handy (unter 640 px): die Ansicht „Woche“ heißt dort „Tag“ und zeigt einen Tag voll breit; die sieben Tage der Woche sind Knöpfe zum Antippen, Zurück/Weiter gehen einen Tag. Der Rechner zeigt unverändert die Woche, „Monat“ bleibt.
+  - Kopfzeile am Handy: „Mit dem Brain sprechen“ ist nur noch ein Symbol (Name und Tooltip bleiben, „Mac offline“ als Punkt mit Text für Screenreader). Das ersetzt die zweizeilige Pille aus dem Eintrag vom 07.12.2026; „Assistent“ behält das Wort.
+  - Einstellungen am Rechner (ab 1024 px): nur die linke Liste; die Abschnitte der offenen Seite stehen als Unterpunkte darunter (`settings-sub-*`), die Sprungzeile (`settings-jump`) gibt es nur am Handy.
+- Grund: Am Handy waren nur Mo–Do sichtbar und Termine abgeschnitten, die Pille brach um, am Rechner standen zwei Auswahllisten übereinander.
+- Nachweis: `web/e2e/phone-calendar.spec.ts`.

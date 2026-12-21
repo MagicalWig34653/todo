@@ -224,7 +224,7 @@ test('server without OpenAI: the entry stays, and names this one cause', async (
 	await guest.unroute(status);
 });
 
-test('phone: the header says "Mac offline" in the pill; "Für dich" has the button on a free-text question', async () => {
+test('phone: the header marks "Mac offline" at the symbol (text for screen readers); "Für dich" has the button on a free-text question', async () => {
 	await admin.setViewportSize({ width: 390, height: 844 });
 	await admin.goto('/');
 	await expect(admin.getByTestId('app-header').getByTestId('phone-entry-mac')).toHaveText('Mac offline');

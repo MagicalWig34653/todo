@@ -221,6 +221,16 @@
 										</span>
 										<ChevronRight class="text-muted-foreground size-4 shrink-0 lg:hidden" aria-hidden="true" />
 									</a>
+									<!-- Desktop: the sections of the open page are listed right under its entry, so there is only one list to choose from. -->
+									{#if entry?.id === e.id && e.sections.length > 1}
+										<ul class="mt-0.5 mb-1 ml-3 hidden flex-col gap-0.5 border-l pl-2 lg:flex" data-testid="settings-sub">
+											{#each e.sections as sec (sec.id)}
+												<li>
+													<a class="text-muted-foreground hover:text-foreground aria-[current=location]:text-ui-accent-ink flex min-h-8 items-center rounded-md px-2 text-[13px] aria-[current=location]:font-semibold" href={settingsPath(sec.id)} aria-current={target === sec.id ? 'location' : undefined} data-testid="settings-sub-{sec.id}" onclick={(ev) => open(ev, sec.id)}>{t(sec.label)}</a>
+												</li>
+											{/each}
+										</ul>
+									{/if}
 								</li>
 							{/each}
 						</ul>
@@ -259,7 +269,7 @@
 				</div>
 			{:else if entry}
 				{#if entry.sections.length > 1}
-					<nav class="flex flex-wrap gap-1.5" aria-label={t('settings.jump')} data-testid="settings-jump">
+					<nav class="flex flex-wrap gap-1.5 lg:hidden" aria-label={t('settings.jump')} data-testid="settings-jump">
 						{#each entry.sections as s (s.id)}
 							<a class="bg-card hover:bg-muted inline-flex min-h-9 items-center rounded-full border px-3 text-[13px] font-medium transition-colors aria-[current=location]:bg-ui-accent-soft aria-[current=location]:text-ui-accent-ink" href={settingsPath(s.id)} aria-current={target === s.id ? 'location' : undefined} data-testid="settings-jump-{s.id}" onclick={(ev) => open(ev, s.id)}>{t(s.label)}</a>
 						{/each}

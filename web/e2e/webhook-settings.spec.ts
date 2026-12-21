@@ -166,7 +166,7 @@ test('landing card and area: nothing is set up yet, the rest waits for an addres
 	await expect(card).toContainText('Agenten-Zugriff');
 	await card.click();
 	await expect(page).toHaveURL(/\/settings\/agent-access$/);
-	await page.getByTestId('settings-jump-webhook').click();
+	await page.getByTestId('settings-sub-webhook').click();
 	await expect(page).toHaveURL(/\/settings\/agent-access#webhook$/);
 	await expect(page.getByTestId('settings-section-webhook')).toContainText('Todolino ruft die hier hinterlegte Adresse auf');
 	await expect(page.getByTestId('wh-status')).toHaveText('Nicht eingerichtet');
@@ -179,7 +179,7 @@ test('landing card and area: nothing is set up yet, the rest waits for an addres
 	await expect(page.getByTestId('wh-delivery')).toHaveCount(0);
 	await noOverflow('empty page');
 	// The settings menu lists the area in the group of the connections.
-	await expect(page.getByTestId('settings-jump-webhook')).toBeVisible();
+	await expect(page.getByTestId('settings-sub-webhook')).toBeVisible();
 });
 
 test('state "no key": the server cannot store secrets, so the page says what to do and blocks saving (flag faked for this view)', async () => {

@@ -287,8 +287,8 @@
 				>
 					<Sparkles class={['size-4', projectToolbar ? 'hidden' : 'max-[374px]:hidden']} aria-hidden="true" />{t('assistantChat.open')}
 				</button>
-				<!-- Phone: "Mit dem Brain sprechen" on every screen (card 18ADA170); icon only where the project toolbar needs the room. -->
-				<PhoneEntryButton variant="header" compact={projectToolbar} />
+				<!-- Phone: "Mit dem Brain sprechen" on every screen (card 18ADA170), as a symbol only (card 79644CE4). -->
+				<PhoneEntryButton variant="header" />
 				<!-- Phone: "+" lives in the header (UX step 1), a floating button would cover cards, buttons and text. -->
 				<button
 					type="button"
