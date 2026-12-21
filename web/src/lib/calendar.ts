@@ -105,6 +105,13 @@ export function visibleRange(view: CalendarView, anchor: Date): VisibleRange {
 }
 
 /** Next/previous window; keeps the Berlin wall clock (and clamps the day for months). */
+/** Same wall-clock time one day earlier or later (phone day view). */
+export function shiftDay(anchor: Date, dir: 1 | -1): Date {
+	const p = berlinParts(anchor);
+	const c = addCivilDays(p, dir);
+	return berlinToDate(c.y, c.m, c.d, p.h, p.min);
+}
+
 export function shiftAnchor(view: CalendarView, anchor: Date, dir: 1 | -1): Date {
 	const p = berlinParts(anchor);
 	if (view === 'week') {
