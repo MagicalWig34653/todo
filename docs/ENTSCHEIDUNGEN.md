@@ -1151,10 +1151,11 @@ Schlägt die Buchung fehl, wird nur gewarnt (Betrag im Log), ohne Wiederholung; 
 - Verhältnis zur Projekt-Gruppierung der App: Eine Mitteilung liegt in genau einem Stapel. Die App nimmt die `thread-id` des Servers und fällt nur ohne sie auf das Projekt zurück (`PushGrouping`, Karte DF163B26); Gespräche bekommen also eigene Stapel neben dem Projektstapel, ohne App-Änderung. iOS kann Stapel nicht verschachteln.
 - Grund: Konzept 8085EBED §10.10 („Mehrere Nachrichten desselben Gesprächs werden zu einer Mitteilung gebündelt“). Die Projekt-Wahl (ADR 0053) bestimmt weiter, ob gesendet wird; sie hat mit dem Stapeln nichts zu tun.
 
-## 21.12.2026: Dashboard „Übersicht“ und Todolino-Gestaltung (Karte 6D4BB1C9, L-712e) – Konzept, Entwurf 1
+## 21.12.2026: Dashboard „Übersicht“ und Todolino-Gestaltung (Karte 6D4BB1C9, L-712e) – Konzept, Entwurf 2
 
 - Entscheidung (Lino, HITL 21.12. 09:22): Mullion (Theme Graphite) ist Hauptvorlage für das gesamte Design, Loadstar nur für Dashboard-Widgets; Punktraster-Optik gewünscht; nichts aus den Kits kopieren; Schriften nur mit offener Lizenz.
 - Vorschlag des Konzepts (`docs/konzepte/todolino-gestaltung/`), noch nicht von Lino bestätigt: Übersicht ersetzt „Überblick“ und wird Startseite, „Für dich“ bleibt für Rückfragen/Freigaben (Alternative: aufgehen lassen); Geist + Geist Mono + Doto (OFL); Mullion nicht kaufen (Extended 349 $ nur bei Kit-Einsatz nötig).
 - Technische Entscheidungen (selbst getroffen): Layout je Konto im vorhandenen Einstellungsdokument (`dashboard`, Version 2, keine neue Tabelle, Migration beim Lesen); ältere Clients überschreiben das Layout nicht; Zahlen als Block `summary.dashboard` in `get_command_center` statt eigenem Werkzeug (keine Doppelung); Pfeile statt Ziehen im ersten Wurf (Tastatur-tauglich).
 - Grund: Jede Funktion genau einmal (UI und MCP), Dokument-Muster der Darstellung wiederverwenden, Aussehen eigen statt Kit-Kopie (Lizenz: Extended nötig für verkaufte Apps, Weitergabe von Kit-Dateien nie erlaubt).
 - Vorarbeit im Branch `brain/6d4bb1c9-dashboard-concept`: Commit 75aeebd2 (Layout-Speicher, REST + MCP, Tests grün).
+- Entwurf 2 (nach Abnahme): Logo-Vorschläge A/B (Frage an Lino), eigene Beispieldaten, feste Plätze für Assistent, Brain-Anruf, Glocke, Anlegen, Einstellungen und Auswertungen, Ablauf am Handy als Liste, Kontrast hell ≥ 4,5:1 und kleinste Schrift 12 px, Zurücksetzen nur im Anpassen-Modus. Offene Fragen an Lino: „Für dich“ (A), Schrift, Mullion-Kauf (nein), Logo A oder B.

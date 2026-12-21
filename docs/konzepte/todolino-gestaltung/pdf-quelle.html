@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><title>Todolino-Gestaltung und Dashboard – Konzept (Entwurf 1)</title>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><title>Todolino-Gestaltung und Dashboard – Konzept (Entwurf 2)</title>
 <style>
 @font-face{font-family:Geist;src:url(prototype/fonts/geist.woff2);font-weight:100 900}
 @font-face{font-family:'Geist Mono';src:url(prototype/fonts/geist-mono.woff2);font-weight:100 900}
@@ -13,9 +13,9 @@ figure{margin:0} figure img{width:100%;display:block;border-radius:2mm;border:.3
 .g2{display:grid;grid-template-columns:1fr 1fr;gap:4mm} .g4{display:grid;grid-template-columns:repeat(4,1fr);gap:3mm} .g3{display:grid;grid-template-columns:repeat(3,1fr);gap:3mm}
 .box{background:#f1f2f5;border-radius:2.5mm;padding:3mm 4mm;margin:3mm 0} .q b{color:#2f5be0}
 .phone img{max-height:122mm;width:auto;margin:0 auto}
-.foot{font-size:8pt;color:#7f8490}
+.foot{font-size:8pt;color:#4f535e} .sl{width:56mm;height:122.5mm;background-repeat:no-repeat;background-size:56mm auto;border:.3mm solid #d9dade;border-radius:2mm} .row3{display:flex;gap:3mm;justify-content:center} .cap{color:#636874}
 </style></head><body>
-<section><div class="cap">Karte 6D4BB1C9 · Konzept, noch kein Bau · 21.12.2026 · Entwurf 1</div><h1>Todolino-Gestaltung und Dashboard</h1>
+<section><div class="cap">Karte 6D4BB1C9 · Konzept, noch kein Bau · 21.12.2026 · Entwurf 2</div><h1>Todolino-Gestaltung und Dashboard</h1>
 <p><b>Nutzen:</b> Eine neue Startseite „Übersicht“ zeigt auf einen Blick, was offen, überfällig, im Plan und unterwegs ist. Jede Person richtet sie selbst ein. Dazu bekommt ganz Todolino eine neue, einheitliche Gestaltung.</p>
 <ul>
 <li><b>Dashboard:</b> Widgets für Begrüßung, offene Aufgaben, Projekte im Plan, Auslastung (Agenten, Konten, Plätze), Fällig diese Woche, Aktivität, Als Nächstes fertig und – groß – der vorhandene Ablauf (Pipeline) statt einer Zeitleiste.</li>
@@ -23,11 +23,13 @@ figure{margin:0} figure img{width:100%;display:block;border-radius:2mm;border:.3
 <li><b>Gleiche Daten per MCP:</b> Zahlen über <i>get_command_center</i> (erweitert), Layout über <i>get_settings</i>/<i>update_settings</i>. Keine zweite Seite, kein zweiter Weg.</li>
 <li><b>Gestaltung:</b> Graphit-Flächen mit großen Rundungen, kleine Mono-Beschriftungen, <b>Punktraster-Ziffern und -Meter</b> (Schrift Doto, offene Lizenz). Eigene Farben, Schrift und Bausteine; nichts aus den Vorlagen kopiert.</li>
 <li><b>Vorarbeit ist schon gebaut:</b> Speicher für das Layout je Konto (Tests grün, eigener Branch, kein Merge vor deinem Ja).</li></ul>
-<div class="box q"><h3 style="margin-top:0">Drei Entscheidungen für dich</h3>
+<div class="box"><h3 style="margin-top:0">Neu in Entwurf 2 (nach Abnahme von Entwurf 1)</h3><ul><li>Ablauf am Handy lesbar (eine Spalte); Handy-Bilder jetzt in voller Länge.</li><li><b>Logo</b>: zwei Varianten, alle Größen, hell/dunkel, drei Akzente (Seite 12).</li><li>Alle Beispielinhalte erfunden (Hofladen, Kita-App, Vereinsfest), nichts mehr aus dem Vorbild.</li><li>Assistent, Brain-Anruf, Glocke, Anlegen, Einstellungen und Auswertungen haben festen Platz (Seite 11).</li><li>Anlegen und Zurücksetzen je nur einmal; „alles ausgeblendet“ und „neues Konto“ stimmig, mit Knöpfen; Kontrast hell ≥ 4,5:1, kleinste Schrift 12 px.</li></ul></div>
+<div class="box q"><h3 style="margin-top:0">Vier Entscheidungen für dich</h3>
 <ul><li><b>1. „Für dich“:</b> Empfehlung A – Übersicht wird Startseite, „Für dich“ bleibt für Rückfragen und Freigaben (Übersicht verlinkt nur). B – „Für dich“ geht ganz in der Übersicht auf (mehr Umbau).</li>
 <li><b>2. Schrift:</b> Empfehlung: Inter → Geist (Text) + Geist Mono (Beschriftungen) + Doto (nur Ziffern/Meter), alle SIL Open Font License.</li>
+<li><b>4. Logo:</b> Empfehlung Variante A (Haken aus 5–8 Punkten; bei 16 px noch ein Haken). B ist ein Punktraster mit hellem Haken, wirkt mehr nach Punktmatrix, ist klein aber nur eine Fläche. Dazu: Apple-Symbol folgt dem Erscheinungsbild (hell/dunkel) oder immer dunkel?</li>
 <li><b>3. Mullion kaufen?</b> Empfehlung: nein. Eigene Umsetzung braucht keine Lizenz. Kit-Einsatz in einer verkauften Web-App bräuchte „Extended“ (349 $).</li></ul></div>
-<p>Ansehen: Seiten 2–9 (Bilder). Alles Weitere (Datenquellen je Widget, Tests, Umbau-Reihenfolge) steht in <i>docs/konzepte/todolino-gestaltung/todolino-gestaltung.md</i>. Der Prototyp läuft im Browser (<i>prototype/index.html</i>).</p></section>
+<p>Ansehen: Seiten 2–12 (Bilder). Alles Weitere (Datenquellen je Widget, Tests, Umbau-Reihenfolge) steht in <i>docs/konzepte/todolino-gestaltung/todolino-gestaltung.md</i>. Der Prototyp läuft im Browser (<i>prototype/index.html</i>).</p></section>
 
 <section><h2>So sieht Todolino heute aus (echte Seiten)</h2>
 <p>Startseite „Für dich“ und die Seite „Überblick“ (Kanban, wird ersetzt). Beispieldaten, 21.12.2026.</p>
@@ -39,7 +41,7 @@ figure{margin:0} figure img{width:100%;display:block;border-radius:2mm;border:.3
 <table><tr><th>Beobachtung</th><th>Unsere eigene Regel</th></tr>
 <tr><td>Schwebende Flächen mit 12 px Abstand und Radien 22–28 px auf dunkler Leinwand</td><td>Leinwand → Fläche (24) → Karte (20) → Kachel (14), Abstand 12</td></tr>
 <tr><td>Graphit in kleinen Stufen, feine Linien, ein Akzent; helle Zweitstimmung</td><td>Eigene Graphit- und Papier-Skala, ein Akzent (bleibt wählbar)</td></tr>
-<tr><td>Geist + Geist Mono, enge Titel, Mini-Beschriftungen in Großbuchstaben</td><td>Gleiche Rangfolge mit offenen Schriften; Text mind. 12,5 px</td></tr>
+<tr><td>Geist + Geist Mono, enge Titel, Mini-Beschriftungen in Großbuchstaben</td><td>Gleiche Rangfolge mit offenen Schriften; Alle Texte mind. 12 px, Kontrast ≥ 4,5:1</td></tr>
 <tr><td>Große Punktziffern, Punkt-Diagramme</td><td>Doto für Kennzahlen, eigene Punkt-Meter und Ring; immer mit Textwert daneben</td></tr>
 <tr><td>Loadstar: Begrüßung + Kennzahl-Kacheln + ein großes Widget + Listen</td><td>Gleiches Prinzip; Ablauf statt Zeitleiste, Auslastung statt Teamstunden</td></tr></table>
 <p class="foot">Nicht übernommen: Dateien, CSS, SVG, Symbole, Bilder, Texte, Namen, Limettenakzent, Logo. Nur normale Seitenaufrufe, keine Scans.</p></section>
@@ -48,14 +50,14 @@ figure{margin:0} figure img{width:100%;display:block;border-radius:2mm;border:.3
 <figure><img src="bilder/nachher-dashboard-desktop-dark.png"><figcaption>Hier prüfen: Reihenfolge, Dichte, Lesbarkeit der Punktziffern. Das große Feld „Ablauf“ ersetzt die Zeitleiste.</figcaption></figure>
 </section><section><h2>Übersicht – Rechner, hell</h2><figure><img src="bilder/nachher-dashboard-desktop-light.png"><figcaption>Gleiche Übersicht in der hellen Stimmung („Papier“). Hier prüfen: Kontrast der Punkt-Meter und der Chips.</figcaption></figure></section>
 
-<section><h2>Übersicht – Handy, hell und dunkel</h2>
-<div class="g2 phone"><figure><img src="bilder/nachher-dashboard-phone-dark.png"><figcaption>Handy, dunkel (390 px)</figcaption></figure><figure><img src="bilder/nachher-dashboard-phone-light.png"><figcaption>Handy, hell. Eine Spalte, Tableiste unten mit „Übersicht“.</figcaption></figure></div>
-<div class="g2 phone" style="margin-top:3mm"><figure><img src="bilder/nachher-dashboard-anpassen-phone-dark.png"><figcaption>Anpassen am Handy</figcaption></figure><figure><img src="bilder/nachher-dashboard-leer-phone-dark.png"><figcaption>Neues Konto: Leerzustände in Klartext</figcaption></figure></div></section>
-
-<section><h2>Variabel: Anpassen, Leerzustand, Akzent</h2>
-<figure><img src="bilder/nachher-dashboard-anpassen-desktop-dark.png"><figcaption>Anpassen: je Feld Pfeile (verschieben), S·M·L (Größe), Auge (ausblenden). Hier ist „Aktivität“ ausgeblendet und der Ablauf nach oben geholt. Gespeichert wird automatisch, je Konto.</figcaption></figure>
-<div class="g2" style="margin-top:3mm"><figure><img src="bilder/nachher-dashboard-leer-desktop-light.png"><figcaption>Neues Konto ohne Daten (hell)</figcaption></figure><figure><img src="bilder/nachher-dashboard-akzent-desktop-dark.png"><figcaption>Anderer Akzent (Bernstein): die Auswahl der Einstellungen wirkt weiter</figcaption></figure></div></section>
-
+<section><h2>Übersicht – Handy, dunkel (oben) und hell (unten), in voller Länge</h2><p>Die ganze Seite in drei Abschnitten von links nach rechts. Oben die Kopfzeile mit Assistent, Brain-Anruf, Glocke, „+“ und Konto. Der <b>Ablauf</b> ist eine Liste: Name links, Zahl rechts, alle Namen lesbar.</p><div class="row3"><div class="sl" style="height:122.5mm;background-image:url(bilder/nachher-dashboard-phone-dark.png);background-position:0 -0.0mm"></div><div class="sl" style="height:122.5mm;background-image:url(bilder/nachher-dashboard-phone-dark.png);background-position:0 -122.5mm"></div><div class="sl" style="height:122.5mm;background-image:url(bilder/nachher-dashboard-phone-dark.png);background-position:0 -245.1mm"></div></div><p class="foot">Hier prüfen: Ablauf-Widget (zweiter Abschnitt, unten), Kopfzeile, Tableiste unten. Darunter dieselbe Seite hell.</p><div class="row3"><div class="sl" style="height:122.5mm;background-image:url(bilder/nachher-dashboard-phone-light.png);background-position:0 -0.0mm"></div><div class="sl" style="height:122.5mm;background-image:url(bilder/nachher-dashboard-phone-light.png);background-position:0 -122.5mm"></div><div class="sl" style="height:122.5mm;background-image:url(bilder/nachher-dashboard-phone-light.png);background-position:0 -245.1mm"></div></div><p class="foot">Hell: Beschriftungen und graue Texte gut lesbar (Kontrast ≥ 4,5:1).</p></section>
+<section><h2>Variabel: Anpassen, alles ausgeblendet, neues Konto</h2>
+<figure><img src="bilder/nachher-dashboard-anpassen-desktop-dark.png" style="max-height:88mm;width:auto;margin:0 auto"><figcaption>Anpassen: je Widget Pfeile (verschieben), S·M·L (Größe), Auge (ausblenden). Hier prüfen: die Leiste liegt über dem Widget, nichts wird verdeckt. Zurücksetzen gibt es nur hier.</figcaption></figure>
+<div class="g2" style="margin-top:3mm"><figure><img src="bilder/nachher-dashboard-alles-aus-desktop-light.png"><figcaption>Alles ausgeblendet (hell): Satz, was zu tun ist, Knopf „Anpassen“. Seitenleiste mit allen Wegen bleibt.</figcaption></figure><figure><img src="bilder/nachher-dashboard-leer-desktop-dark.png"><figcaption>Neues Konto (dunkel): Seitenleiste „Noch keine Projekte“ mit Knopf, jedes Widget nennt die Handlung als Knopf.</figcaption></figure></div>
+<div class="g4 phone" style="margin-top:3mm"><figure><img src="bilder/nachher-dashboard-alles-aus-phone-dark.png"><figcaption>Alles aus, Handy</figcaption></figure><figure><img src="bilder/nachher-menue-phone-dark.png"><figcaption>Konto-Menü am Handy: Auswertungen und Einstellungen</figcaption></figure><figure><img src="bilder/nachher-dashboard-akzent-desktop-dark.png"><figcaption>Anderer Akzent (Bernstein)</figcaption></figure></div></section>
+<section><h2>Anpassen am Handy und Prototyp-Durchlauf</h2><p>Der Prototyp (Datei <i>prototype/index.html</i>) wurde im Browser durchgespielt: Widgets ausblenden, verschieben, Größe ändern, Seite neu laden.</p>
+<div class="g2"><figure><img src="bilder/durchlauf-1-anpassen-dark.png"><figcaption><b>Schritt 1:</b> „Anpassen“ ist an, „Aktivität“ ausgeblendet, „Ablauf“ nach oben. Hier prüfen: Leiste an jedem Widget.</figcaption></figure><figure><img src="bilder/durchlauf-2-nach-neuladen-dark.png"><figcaption><b>Schritt 2:</b> Seite neu geladen, alles steht wie in Schritt 1. Hier prüfen: gleiche Reihenfolge und Ausblendung.</figcaption></figure></div>
+<div style="margin-top:3mm"><div class="row3"><div class="sl" style="height:128.8mm;background-image:url(bilder/nachher-dashboard-anpassen-phone-dark.png);background-position:0 -0.0mm"></div><div class="sl" style="height:128.8mm;background-image:url(bilder/nachher-dashboard-anpassen-phone-dark.png);background-position:0 -128.8mm"></div><div class="sl" style="height:128.8mm;background-image:url(bilder/nachher-dashboard-anpassen-phone-dark.png);background-position:0 -257.5mm"></div></div><p class="foot">Anpassen am Handy in voller Länge (dunkel).</p></div></section>
 <section><h2>Gestaltung für ganz Todolino: vorher / nachher</h2>
 <div class="g2"><figure><img src="bilder/vorher-board-desktop-light.png"><figcaption>Board vorher (hell)</figcaption></figure><figure><img src="bilder/nachher-board-desktop-light.png"><figcaption>Board nachher</figcaption></figure>
 <figure><img src="bilder/vorher-karte-desktop-dark.png"><figcaption>Karte vorher (dunkel)</figcaption></figure><figure><img src="bilder/nachher-karte-desktop-dark.png"><figcaption>Karte nachher</figcaption></figure>
@@ -65,6 +67,17 @@ figure{margin:0} figure img{width:100%;display:block;border-radius:2mm;border:.3
 <div class="g4 phone"><figure><img src="bilder/vorher-board-phone-dark.png"><figcaption>Board vorher</figcaption></figure><figure><img src="bilder/nachher-board-phone-dark.png"><figcaption>Board nachher</figcaption></figure><figure><img src="bilder/vorher-karte-phone-light.png"><figcaption>Karte vorher</figcaption></figure><figure><img src="bilder/nachher-karte-phone-light.png"><figcaption>Karte nachher</figcaption></figure></div>
 <div class="g4 phone" style="margin-top:3mm"><figure><img src="bilder/vorher-einstellungen-phone-dark.png"><figcaption>Einstellungen vorher</figcaption></figure><figure><img src="bilder/nachher-einstellungen-phone-dark.png"><figcaption>Einstellungen nachher</figcaption></figure><figure><img src="bilder/vorher-fuer-dich-phone-light.png"><figcaption>Für dich vorher</figcaption></figure><figure><img src="bilder/nachher-dashboard-phone-light.png"><figcaption>Übersicht (neu)</figcaption></figure></div></section>
 
+<section><h2>Wo sind Assistent, Brain-Anruf, Glocke, Anlegen, Einstellungen?</h2>
+<table><tr><th>Funktion</th><th>Rechner</th><th>Handy</th></tr>
+<tr><td>Aufgabe erstellen</td><td>Knopf oben in der Seitenleiste (einziger)</td><td>„+“ in der Kopfzeile</td></tr>
+<tr><td>Assistent</td><td>Eintrag unter dem Anlegen-Knopf</td><td>Knopf in der Kopfzeile</td></tr>
+<tr><td>Mit dem Brain sprechen</td><td>Eintrag darunter</td><td>Telefon-Knopf in der Kopfzeile</td></tr>
+<tr><td>Mitteilungen</td><td>Glocke neben dem Namen</td><td>Glocke in der Kopfzeile</td></tr>
+<tr><td>Pipeline, Aktivität, Plätze, Kosten</td><td>Gruppe „Auswertungen“, immer sichtbar</td><td>Konto-Menü (Avatar oben rechts)</td></tr>
+<tr><td>Einstellungen</td><td>Zahnrad in der Kontozeile</td><td>Konto-Menü</td></tr></table>
+<div class="g2 phone" style="margin-top:3mm"><figure><img src="bilder/nachher-dashboard-desktop-dark.png" style="max-height:none;width:100%"><figcaption>Rechner: Seitenleiste mit allen Wegen</figcaption></figure><figure><img src="bilder/nachher-menue-phone-light.png"><figcaption>Handy: Konto-Menü (hell)</figcaption></figure></div></section>
+<section><h2>Logo – Vorschlag A und B</h2><p>Dein Wunsch: Haken aus 6–10 Punkten, dunkler Grund, weiße Punkte, einige in der Akzentfarbe. Zwei Lesarten, alle Größen (180 bis 16 px), dunkel und hell, drei Akzentfarben. <b>Hier prüfen:</b> Welche Variante erkennst du bei 16 und 29 px noch als Haken? Empfehlung: A.</p>
+<figure><img src="bilder/logo-varianten-dark.png"><figcaption>Variante A (oben) und B (unten), dunkle Seite. Je Variante: dunkler Hintergrund, heller Hintergrund (iOS-Alternativsymbol), Akzent Blau, Grün, Bernstein.</figcaption></figure></section>
 <section><h2>Datenquellen, Speicherung, Lizenz, Umbau</h2>
 <table><tr><th>Widget</th><th>Datenquelle (REST = MCP)</th></tr>
 <tr><td>Begrüßung, Offene Aufgaben, Projekte im Plan, Fällig, Als Nächstes fertig</td><td><i>get_command_center</i> → neuer Block <i>summary.dashboard</i> (Zahlen und kurze Listen, nur sichtbare Projekte)</td></tr>

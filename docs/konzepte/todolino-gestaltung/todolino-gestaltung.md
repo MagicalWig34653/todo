@@ -1,8 +1,10 @@
 # Todolino-Gestaltung und Dashboard mit variablen Widgets
 
-Karte 6D4BB1C9 · Konzept, noch kein Bau · Stand 21.12.2026 · Entwurf 1
+Karte 6D4BB1C9 · Konzept, noch kein Bau · Stand 21.12.2026 · Entwurf 2
 
 ## 1. Kurzfassung
+
+**Neu in Entwurf 2 (nach der Abnahme von Entwurf 1):** (1) Das Ablauf-Widget ist am Handy lesbar (eine Spalte, eine Zeile je Station) und die Handy-Bilder zeigen jetzt die **ganze** Übersicht. (2) **Logo-Vorschläge** (Abschnitt 4.8) mit zwei Varianten, allen Größen, hell/dunkel und drei Akzentfarben; Frage an Lino. (3) Alle Beispielinhalte in den Bildern sind **eigene erfundene Daten** (Hofladen, Kita-App, Vereinsfest), nichts mehr aus dem Vorbild. (4) Navigation: Assistent, „Mit dem Brain sprechen“, Glocke, Anlegen, Einstellungen und die vier Auswertungsseiten haben einen festen Platz (Abschnitt 4.6). (5) Anlegen und Zurücksetzen gibt es je nur einmal. (6) Zustände „alles ausgeblendet“ und „neues Konto“ stimmig und mit Handlung. (7) Kontrast hell mind. 4,5:1 für alle Texte, kleinste Schrift 12 px.
 
 - **Neu:** Eine **Übersicht** ersetzt die bisherige Seite „Überblick“. Sie besteht aus Widgets (Begrüßung, offene Aufgaben, Projekte im Plan, Auslastung, Fällig diese Woche, Aktivität, Als Nächstes fertig, Ablauf). Jede Person blendet Widgets ein/aus, ordnet sie an und wählt die Größe (S, M, L). Die Wahl wird je Konto gespeichert und gilt auf jedem Gerät.
 - **Ablauf statt Gantt:** Die vorhandene Pipeline-Ansicht („Bereit → In Arbeit → Test → Abnahme → Einbau → Version → Im Einsatz“) ist das große Widget. Eine Zeitleiste wird nicht gebaut.
@@ -16,6 +18,7 @@ Karte 6D4BB1C9 · Konzept, noch kein Bau · Stand 21.12.2026 · Entwurf 1
 1. **Wohin mit „Für dich“?** Empfehlung A: Die Übersicht ist die neue Startseite, „Für dich“ bleibt als eigene Seite für das, was gerade deine Antwort braucht (Rückfragen, Freigaben). Die Übersicht zeigt nur die Zahl und verlinkt dorthin (keine Doppelung der Liste). Alternative B: „Für dich“ geht ganz in die Übersicht auf (größerer Umbau, mehr Risiko).
 2. **Schrift wechseln?** Empfehlung: Inter → **Geist** (Text) und **Geist Mono** (kleine Beschriftungen) plus **Doto** nur für Ziffern und Meter. Alle drei unter SIL Open Font License, dürfen mitgeliefert werden.
 3. **Mullion kaufen?** Empfehlung: nein, eigene Umsetzung. Kauf wäre nur sinnvoll, wenn wir Kit-Dateien (Figma, React) selbst einsetzen wollten; das ist ausdrücklich nicht der Plan.
+4. **Welches Logo?** Variante A (Haken aus 5–8 Punkten) oder B (Punktraster 6–10 Punkte je Kante mit hellem Haken). Empfehlung: **A**, weil sie bei 16 px noch ein Haken bleibt; B wirkt mehr nach Punktmatrix, ist aber klein nur noch eine Fläche (Bild `logo-varianten-dark.png`). Zusätzlich: Standard Akzent Blau, auswählbar Blau/Grün/Bernstein; iOS-Alternativsymbol hell.
 
 ## 2. Ausgangslage (Vorher, echte Todolino-Bilder)
 
@@ -46,8 +49,8 @@ Beide Seiten wurden einmal wie von einer Person geladen, angesehen und fotografi
 | Rahmen | Dunkle Leinwand, darauf **schwebende Flächen** (schmale Symbolleiste, Seitenleiste, Hauptfläche) mit 12 px Abstand und Radien 22–28 px | Drei Ebenen: Leinwand, Fläche, Karte. 12 px Abstand, Radien 24 (Fläche) / 20 (Karte) / 14 (Kachel) |
 | Farbe | Fast schwarzes Graphit (#08080A bis #24242B) in kleinen Stufen, feine weiße Linien mit 8 % und 16 % Deckkraft, **ein** Akzent | Eigene Graphit-Skala (Abschnitt 4), ein Akzent, vom Konto wählbar (bleibt wie heute) |
 | Hell | Zweite Stimmung „Frost“: kühles Hellgrau, weiße Karten, schwarze Hauptknöpfe | Eigene helle Skala „Papier“, gleiche Struktur |
-| Schrift | Geist (Text, 500/600, enge Laufweite −0,04 em bei Titeln), Geist Mono für Kleinstbeschriftungen in Großbuchstaben, 10–12 px | Geist + Geist Mono, gleiche Rangfolge (Titel 30, Kartentitel 14, Text 14, Beschriftung 10,5 Mono) |
-| Dichte | Viele kleine Informationen je Karte, 13–14 px Text, Zeilenabstand 1,4–1,5 | Dichte wie Vorlage, aber Mindestgröße Text 12,5 px (Lesbarkeit) |
+| Schrift | Geist (Text, 500/600, enge Laufweite −0,04 em bei Titeln), Geist Mono für Kleinstbeschriftungen in Großbuchstaben, 10–12 px (Vorlage) | Geist + Geist Mono, gleiche Rangfolge (Titel 30, Kartentitel 14, Text 14, Beschriftung 10,5 Mono) |
+| Dichte | Viele kleine Informationen je Karte, 13–14 px Text, Zeilenabstand 1,4–1,5 | Dichte wie Vorlage, aber Mindestgröße aller Texte 12 px (Lesbarkeit, auch Beschriftungen) |
 | Navigation | Seitenleiste mit Gruppen („WORKSPACE“, „LIVE“), Zähler rechts, aktiver Eintrag als helle Fläche | Gleiches Muster: Gruppen mit Mono-Überschrift, Zähler, aktiver Eintrag als angehobene Fläche |
 | Zahlen | **Große Punktraster-Ziffer**, Diagramm aus Punkten (Halftone), Punkt-Meter | Doto für Kennzahlen, Punkt-Meter für Fortschritt und Auslastung (Regeln in 4.5) |
 | Bewegung | 200–350 ms, weiche Kurve | 200 ms, `cubic-bezier(.2,.7,.2,1)`, aus bei „weniger Bewegung“ |
@@ -82,7 +85,9 @@ Regel: Farbe bedeutet etwas. Ein Akzent, Zustand nur in ok/warn/bad. Projektfarb
 
 ### 4.2 Schrift
 
-Geist 400/500/600 (Text), Geist Mono 500 (Beschriftungen, Zahlen in Tabellen, IDs), Doto 700 (Kennzahlen, nur Ziffern und kurze Zeichen). Titel 30/1,05 mit −0,035 em, Karten-Titel 14/600, Text 14/1,45, Kleinbeschriftung 10,5 Mono Großbuchstaben mit +0,09 em. Alle drei Schriften werden selbst ausgeliefert (kein Fremdserver), Lizenzdateien liegen bei.
+Geist 400/500/600 (Text), Geist Mono 500 (Beschriftungen, Zahlen in Tabellen, IDs), Doto 700 (Kennzahlen, nur Ziffern und kurze Zeichen). Titel 30/1,05 mit −0,035 em, Karten-Titel 14/600, Text 14/1,45, Kleinbeschriftung 12 Mono Großbuchstaben mit +0,08 em (kleinste Schrift überall: 12 px). Alle drei Schriften werden selbst ausgeliefert (kein Fremdserver), Lizenzdateien liegen bei.
+
+**Kontrast (nachgerechnet):** Hell: `text-3` #636874 hat 5,6:1 auf `raised`, 5,2:1 auf `panel`, 4,9:1 auf `sunken`; Dunkel: `text-3` #8B8F9B hat ≥ 5,3:1 auf allen Flächen. Damit erreichen alle Textstufen mindestens 4,5:1; `bad` hell #BD2F2F, `ok` hell #157A42 ebenso. Die Prototyp-Werte stehen in `prototype/tokens.css`.
 
 ### 4.3 Flächen und Abstände
 
@@ -90,7 +95,7 @@ Abstand zwischen Flächen 12 px, Karteninnenabstand 20 px (Handy 16), Kachel 14 
 
 ### 4.4 Bausteine
 
-Chip (Mono 11), Knöpfe (rund; Hauptknopf Akzent, zweiter Knopf Rand, „solid“ invertiert), Umschalter-Gruppe (Segment), Schalter, Feldzeile, Datumskachel (Tag in Doto, Wochentag Mono), Leerzustand (gestrichelter Rahmen, Satz in Klartext was fehlt und was man tut), Spalte/Karte für Board, Panel für Detailansichten. Alle Bausteine als Svelte-Komponenten mit Tokens, keine Einzel-CSS je Seite.
+Chip (Mono 12), Knöpfe (rund; Hauptknopf Akzent, zweiter Knopf Rand, „solid“ invertiert), Umschalter-Gruppe (Segment), Schalter, Feldzeile, Datumskachel (Tag in Doto, Wochentag Mono), Leerzustand (gestrichelter Rahmen, Satz in Klartext was fehlt und was man tut), Spalte/Karte für Board, Panel für Detailansichten. Alle Bausteine als Svelte-Komponenten mit Tokens, keine Einzel-CSS je Seite.
 
 ### 4.5 Punktraster-Regeln (Dot-Matrix)
 
@@ -101,11 +106,40 @@ Chip (Mono 11), Knöpfe (rund; Hauptknopf Akzent, zweiter Knopf Rand, „solid�
 
 ### 4.6 Navigation
 
-Seitenleiste (Rechner): Aufgabe erstellen, Übersicht, Für dich, Aufgaben, Projekte, Suche, dann „Meine Projekte“. Handy: schwebende Tableiste mit denselben fünf Einträgen. Die bisherigen „Weitere Ansichten“ (Aktivität, Pipeline, Plätze, Kosten) bleiben erreichbar über „Alle ansehen“ im jeweiligen Widget und über die Suche; es gibt dafür keine zweite Linkliste.
+**Jede heutige Funktion behält genau einen Platz** (Bilder `nachher-dashboard-desktop-dark.png`, `nachher-dashboard-phone-dark.png`, `nachher-menue-phone-dark.png`):
+
+| Funktion | Rechner (Seitenleiste) | Handy |
+|---|---|---|
+| Aufgabe erstellen | Knopf oben in der Seitenleiste (der einzige; legt im geöffneten Projekt an, sonst im Eingang) | runder „+“-Knopf in der Kopfzeile |
+| Assistent | Eintrag unter dem Anlegen-Knopf | Knopf „Assistent“ in der Kopfzeile |
+| Mit dem Brain sprechen | Eintrag darunter (Telefon-Symbol) | Telefon-Knopf in der Kopfzeile (nur Symbol, mit Bildschirmleser-Beschriftung) |
+| Mitteilungen (Glocke) | Glocke neben dem Namen, Zähler | Glocke in der Kopfzeile, Zähler |
+| Übersicht, Für dich, Aufgaben, Projekte, Suche | Hauptliste der Seitenleiste | schwebende Tableiste (5 Einträge) |
+| Pipeline, Aktivität, Plätze, Kosten | Gruppe „Auswertungen“ in der Seitenleiste, **immer** sichtbar, auch wenn das Widget ausgeblendet ist | Konto-Menü (Tipp auf das Avatar-Bild oben rechts, Bild `nachher-menue-phone-*.png`) |
+| Einstellungen | Zahnrad in der Kontozeile unten | Konto-Menü, letzter Eintrag |
+| Meine Projekte | Liste in der Seitenleiste (eine Ebene, Unterprojekte klappen auf) | Tab „Projekte“ |
+
+Zusätzlich führt in der Übersicht jedes Widget mit einem Link zu seiner Seite („Pipeline“, „Plätze und Kosten“, „Gesamte Aktivität“, „Alle Aufgaben“, „Alle Projekte“). Diese Links sind eine Abkürzung; der feste Platz oben ist der Hauptweg. Auf dem Handy ist die Suche weiter ein Tab (kein zweiter Weg).
 
 ### 4.7 Hell/Dunkel, Akzent, Bewegung
 
 Beide Stimmungen gleichwertig (kein „Dunkel ist Hauptsache“). Modus bleibt Hell/Dunkel/Automatisch, Akzent und „Leuchten“ der Einstellungen bleiben bestehen und wirken auf die neuen Tokens (Bild `nachher-dashboard-akzent-desktop-dark.png`).
+
+### 4.8 Logo (Wunsch von Lino, 21.12. 10:10/10:18)
+
+Wunsch: Haken aus etwa 6–10 Punkten, etwas höher aufgelöst, Punkte bleiben erkennbar; Hintergrund schwarz bzw. dunkelgrau (in der Apple-App je nach Erscheinungsbild); Punkte weiß, einige in der wählbaren Akzentfarbe; kleine Symbole dürfen weniger als 6 Punkte haben.
+
+| | Variante A „Haken aus Punkten“ | Variante B „Punktraster mit Haken“ |
+|---|---|---|
+| Aufbau | nur der Haken: 8 Punkte (groß), 6 (mittel), 5 (klein, 16 px) | Raster 10×10 (groß), 8×8 (mittel), 6×6 (klein); Haken hell, Rest gedämpft |
+| Akzent | die letzten 2–3 Punkte des langen Schenkels | gleich |
+| 16 px (Favicon) | lesbarer Haken aus 5 Punkten | nur noch eine helle Fläche, Haken kaum erkennbar |
+| 29–32 px | gut | gut |
+| Wirkung | ruhig, klarer Haken | deutlich „Punktmatrix“, passt zu den Punktziffern |
+
+Größenstufen gezeigt: 180 (Handy-Symbol), 120 (Mac-Programm), 60 (Seitenleiste groß), 32 (Browser-Tab), 29 (iOS-Einstellungen), 16 (Favicon). Hintergründe: **dunkel** (Standard, `#101114`) und **hell** (`#ECECEF`, als iOS-Alternativsymbol und für das helle Erscheinungsbild; Punkte dann dunkel). Akzentfarben: Blau (Standard), Grün, Bernstein, jeweils im dunklen und im hellen Zustand. Alle Varianten in `bilder/logo-varianten-dark.png` und `-light.png` (die Bilder unterscheiden sich nur im Rahmen der Seite).
+
+**Frage an Lino:** A oder B (Empfehlung A)? Soll das Symbol der Apple-App dem Erscheinungsbild folgen (dunkel/hell) oder immer dunkel sein? Das Logo wird erst nach der Wahl als Datei gezeichnet; der Bau (PWA-Favicon, App-Symbole, Alternativsymbole) ist ein eigener Auftrag nach dem Ja. Die Punkte sind eigene Geometrie, keine Vorlage.
 
 ## 5. Dashboard „Übersicht“
 
@@ -120,16 +154,18 @@ Beide Stimmungen gleichwertig (kein „Dunkel ist Hauptsache“). Modus bleibt H
 | Fällig diese Woche (`dueThisWeek`) | bis 5 Aufgaben mit Datumskachel, Zeile Projekt/Status, Chip „vor 4 Tagen“ | `dashboard.dueThisWeek[…]` (nur Aufgaben, die die Person sehen darf; gleiche Filter wie `list_tasks` mit `due=week`) | „Diese Woche ist frei“ | S |
 | Aktivität (`activity`) | letzte 4–6 Ereignisse (Fortschritt, Frage, erledigt) | vorhandener Feed `GET /v1/feed` (Seite „Aktivität“) | „Noch nichts passiert“ | S |
 | Als Nächstes fertig (`nextDone`) | das Projekt, das dem Ziel am nächsten ist: Ring, Name, Ziel-Datum, Resttage | `dashboard.nextDone` (höchster Fortschritt unter offenen Projekten mit Ziel) | „Noch kein Ziel in Sicht“ | S |
-| Ablauf (`flow`) | die Pipeline-Ansicht als Zähler je Station, aktive Station hervorgehoben | dieselbe Quelle wie die Seite „Pipeline“ (`PipelineOverview`), Handy als 2-Spalten-Raster | „Gerade ist nichts unterwegs“ | L |
+| Ablauf (`flow`) | die Pipeline-Ansicht als Zähler je Station, aktive Station hervorgehoben | dieselbe Quelle wie die Seite „Pipeline“ (`PipelineOverview`), Handy: eine Spalte, eine Zeile je Station (Name links, Zahl rechts; so bleiben alle Namen lesbar) | „Gerade ist nichts unterwegs“ | L |
 
 Grundsatz „jede Funktion genau einmal“: Die Listen „Braucht dich“ und „Reviews/Fragen“ bleiben **nur** auf „Für dich“. Das Widget „Offene Aufgaben“ und der Hinweis in „Auslastung“ führen mit einem Link dorthin. Das alte Kanban „Überblick“ entfällt; seine Funktion (was läuft, was wartet) ist im Ablauf-Widget und auf „Für dich“.
 
 ### 5.2 Variabel
 
-- **Anpassen** (Knopf oben rechts): Der Anpassen-Modus zeigt an jedem Widget eine kleine Leiste: Pfeil hoch, Pfeil runter, S · M · L, Auge. Ausgeblendete Widgets bleiben als gestrichelte Platzhalter sichtbar und lassen sich zurückholen. „Fertig“ beendet, „Zurücksetzen“ stellt den Standard her. Hinweiszeile in Klartext.
+- **Anpassen** (Knopf oben rechts): Der Anpassen-Modus zeigt an jedem Widget eine kleine Leiste: Pfeil hoch, Pfeil runter, S · M · L, Auge. Ausgeblendete Widgets bleiben als gestrichelte Platzhalter sichtbar und lassen sich zurückholen. „Fertig“ beendet, „Zurücksetzen“ stellt den Standard her (nur hier, nicht zusätzlich in den Einstellungen). Hinweiszeile in Klartext. Die Bedienknöpfe haben Beschriftungen für Bildschirmleser („Größe klein“, `aria-pressed`) und liegen über dem Widget-Inhalt, ohne ihn zu verdecken.
 - Reihenfolge = Reihenfolge der Liste (Pfeile, auch per Tastatur; Ziehen per Maus/Finger als spätere Ergänzung nach Linos Wunsch). Größe: S = 4 von 12 Spalten, M = 6, L = 12. Handy: eine Spalte; S zeigt die Kurzfassung, M/L die volle.
 - Neue Widgets späterer Versionen erscheinen automatisch am Ende (die gespeicherte Liste muss nicht alle IDs enthalten).
-- Leere Übersicht („alles ausgeblendet“) erklärt, wie man Felder zurückholt.
+- **Alles ausgeblendet:** Die Begrüßung bleibt. Darunter steht „Alle Widgets sind ausgeblendet“, ein Satz, wie man sie zurückholt, und der Knopf „Anpassen“ (Bilder `nachher-dashboard-alles-aus-*.png`).
+- **Neues Konto (leer):** Die Seitenleiste zeigt „Noch keine Projekte“ mit Knopf „Projekt anlegen“, keine Zähler. Jedes Widget nennt, was fehlt, **mit Knopf** zur passenden Handlung (Bilder `nachher-dashboard-leer-*.png`).
+- **Laden und Fehler:** Beim Laden zeigt jedes Widget einen grauen Platzhalter in seiner Größe (kein Springen). Schlägt die Abfrage fehl, steht in der Übersicht ein Hinweis „Die Zahlen konnten nicht geladen werden“ mit Knopf „Noch einmal versuchen“; das gespeicherte Layout bleibt sichtbar. Ein einzelnes Widget ohne Rechte zeigt „Dafür fehlt dir die Berechtigung“ statt Zahlen.
 
 ### 5.3 Speicherung je Benutzer (Datenmodell, Migration)
 
@@ -153,13 +189,14 @@ Grundsatz „jede Funktion genau einmal“: Die Listen „Braucht dich“ und �
 3. **Übersicht:** Widgets, Anpassen, Speicherung, `summary.dashboard`, `/overview` leitet auf `/` um, „Überblick“ aus „Weitere Ansichten“ entfernt, altes Kanban-Bauteil gelöscht.
 4. **Board und Listen** (Projektseite).
 5. **Karte** (Detailfenster).
-6. **Einstellungen** (inkl. Abschnitt „Übersicht“: Zurücksetzen, Hinweis auf Anpassen).
+6. **Einstellungen** (Abschnitt „Übersicht“ nur mit Hinweis und Link zu „Anpassen“; Zurücksetzen gibt es nur dort).
+8. **Logo** (nach Linos Wahl): Favicon, PWA-Symbole, Apple-Symbole inkl. Alternativsymbole.
 7. **Rest:** Für dich, Aufgaben, Suche, Kalender, Pipeline, Plätze, Kosten, Verwaltung.
 Jeder Schritt: hell/dunkel, 390 px und Desktop geprüft, volle Suite lokal grün, CI nach dem Push beobachten.
 
 ## 7. Mockups (Nachher, Prototyp im Repo)
 
-Alle Bilder in `bilder/`; erzeugt aus `prototype/index.html` (echte Schriften, deutsche Texte, Beispieldaten).
+Alle Bilder in `bilder/`; erzeugt aus `prototype/index.html` (echte Schriften, deutsche Texte, **eigene erfundene Beispieldaten**: Hofladen-Webshop, Kita-App, Vereinsfest, Herbstmarkt; Handy-Bilder der Übersicht in voller Länge).
 
 | Bild | Zeigt |
 |---|---|
@@ -167,7 +204,12 @@ Alle Bilder in `bilder/`; erzeugt aus `prototype/index.html` (echte Schriften, d
 | `nachher-dashboard-phone-dark.png` / `-light.png` | Übersicht, Handy (390 px) |
 | `nachher-dashboard-anpassen-desktop-dark.png` | Anpassen-Modus: Ablauf nach oben, Aktivität ausgeblendet |
 | `nachher-dashboard-anpassen-phone-dark.png` | Anpassen-Modus am Handy |
-| `nachher-dashboard-leer-desktop-light.png`, `…-phone-dark.png` | neues Konto ohne Daten (Leerzustände) |
+| `nachher-dashboard-leer-desktop-{dark,light}.png`, `…-phone-{dark,light}.png` | neues Konto ohne Daten (Leerzustände mit Knöpfen, Seitenleiste leer) |
+| `nachher-dashboard-alles-aus-desktop-{dark,light}.png`, `…-phone-…` | alle Widgets ausgeblendet |
+| `nachher-menue-phone-{dark,light}.png` | Handy: Konto-Menü mit Pipeline, Aktivität, Plätze, Kosten, Einstellungen |
+| `logo-varianten-{dark,light}.png` | Logo A und B, alle Größen, hell/dunkel, drei Akzente |
+| `durchlauf-1-anpassen-dark.png` | Prototyp-Durchlauf Schritt 1: „Anpassen“ an, Widget „Aktivität“ ausgeblendet, „Ablauf“ nach oben, Größen geändert (Hier prüfen: Leiste an jedem Widget) |
+| `durchlauf-2-nach-neuladen-dark.png` | Schritt 2: Seite neu geladen, Layout unverändert (Hier prüfen: gleiche Reihenfolge und Ausblendung wie in Schritt 1) |
 | `nachher-dashboard-akzent-desktop-dark.png` | anderer Akzent (Bernstein) |
 | `nachher-board-…`, `nachher-karte-…`, `nachher-einstellungen-…` | je Rechner/Handy, hell/dunkel |
 | `vorher-…` | die heutigen Seiten (Abschnitt 2) |
@@ -188,7 +230,7 @@ Prüffragen für Lino beim Ansehen: Ist die Dichte angenehm? Sind die Punktziffe
 - **Swift (Backend):** Einstellungsdokument v2 (Standard, Round-Trip, ältere Clients behalten Layout, strenge Validierung, Migration), MCP `get_settings`/`update_settings` mit `dashboardWidgets`; später `summary.dashboard` (Zahlen stimmen mit Daten, nur sichtbare Projekte, gleiche Zahlen in REST und MCP, MariaDB-Lauf).
 - **vitest (Web):** Zusammenführen gespeicherter Layouts mit neuen Widgets, Verschieben/Größe/Ausblenden, Standard-Zurücksetzen, Ableitung der Kennzahlen (Überfällig, im Plan, nächstes Ziel).
 - **E2E (Playwright, echter Server):** (1) Neue Person sieht Übersicht mit allen Widgets und Leerzuständen; (2) Daten anlegen → Zahlen, Fälligkeiten, Ablauf stimmen; (3) Anpassen: ausblenden, Größe, Reihenfolge → Neuladen und zweites Gerät zeigen dasselbe; (4) zweite Person hat eigenes Layout; (5) 390 px ohne waagerechtes Scrollen, hell und dunkel, Screenshots werden angesehen; (6) `/overview` leitet um; (7) per MCP `update_settings` geändertes Layout erscheint in der PWA (Parität).
-- **Gestaltung:** Kontrast-Test der Token-Paare (≥ 4,5:1), Umbruch je Textzeile bei 320/375/390 px, Tastaturbedienung des Anpassen-Modus.
+- **Gestaltung:** Kontrast-Test der Token-Paare (≥ 4,5:1 für alle Textstufen, hell und dunkel; Schriftgröße nie unter 12 px), Umbruch je Textzeile bei 320/375/390 px, Tastaturbedienung des Anpassen-Modus.
 
 ## 10. Offene Punkte und Risiken
 
