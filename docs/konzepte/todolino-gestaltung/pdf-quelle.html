@@ -1,0 +1,81 @@
+<!doctype html><html lang="de"><head><meta charset="utf-8"><title>Todolino-Gestaltung und Dashboard – Konzept (Entwurf 1)</title>
+<style>
+@font-face{font-family:Geist;src:url(prototype/fonts/geist.woff2);font-weight:100 900}
+@font-face{font-family:'Geist Mono';src:url(prototype/fonts/geist-mono.woff2);font-weight:100 900}
+@page{size:A4;margin:14mm 14mm 16mm}
+*{box-sizing:border-box} body{font:10pt/1.45 Geist,sans-serif;color:#14161a;margin:0}
+section{page-break-after:always;min-height:260mm} section:last-child{page-break-after:auto}
+h1{font-size:23pt;letter-spacing:-.03em;margin:0 0 4mm} h2{font-size:14pt;letter-spacing:-.02em;margin:0 0 3mm} h3{font-size:10.5pt;margin:4mm 0 1.5mm}
+.cap{font:600 7.5pt 'Geist Mono';letter-spacing:.1em;text-transform:uppercase;color:#7f8490}
+ul{margin:1mm 0 2mm 4.5mm;padding:0} li{margin:.8mm 0} p{margin:1.5mm 0}
+table{border-collapse:collapse;width:100%;font-size:8.6pt;margin:2mm 0} td,th{border-bottom:.3mm solid #dfe0e4;padding:1.4mm 2mm;text-align:left;vertical-align:top} th{font-weight:600;color:#4f535e}
+figure{margin:0} figure img{width:100%;display:block;border-radius:2mm;border:.3mm solid #d9dade} figcaption{font-size:8pt;color:#4f535e;margin-top:1mm}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:4mm} .g4{display:grid;grid-template-columns:repeat(4,1fr);gap:3mm} .g3{display:grid;grid-template-columns:repeat(3,1fr);gap:3mm}
+.box{background:#f1f2f5;border-radius:2.5mm;padding:3mm 4mm;margin:3mm 0} .q b{color:#2f5be0}
+.phone img{max-height:122mm;width:auto;margin:0 auto}
+.foot{font-size:8pt;color:#7f8490}
+</style></head><body>
+<section><div class="cap">Karte 6D4BB1C9 · Konzept, noch kein Bau · 21.12.2026 · Entwurf 1</div><h1>Todolino-Gestaltung und Dashboard</h1>
+<p><b>Nutzen:</b> Eine neue Startseite „Übersicht“ zeigt auf einen Blick, was offen, überfällig, im Plan und unterwegs ist. Jede Person richtet sie selbst ein. Dazu bekommt ganz Todolino eine neue, einheitliche Gestaltung.</p>
+<ul>
+<li><b>Dashboard:</b> Widgets für Begrüßung, offene Aufgaben, Projekte im Plan, Auslastung (Agenten, Konten, Plätze), Fällig diese Woche, Aktivität, Als Nächstes fertig und – groß – der vorhandene Ablauf (Pipeline) statt einer Zeitleiste.</li>
+<li><b>Variabel:</b> ein-/ausblenden, verschieben, Größe S/M/L; je Konto gespeichert, auf allen Geräten gleich.</li>
+<li><b>Gleiche Daten per MCP:</b> Zahlen über <i>get_command_center</i> (erweitert), Layout über <i>get_settings</i>/<i>update_settings</i>. Keine zweite Seite, kein zweiter Weg.</li>
+<li><b>Gestaltung:</b> Graphit-Flächen mit großen Rundungen, kleine Mono-Beschriftungen, <b>Punktraster-Ziffern und -Meter</b> (Schrift Doto, offene Lizenz). Eigene Farben, Schrift und Bausteine; nichts aus den Vorlagen kopiert.</li>
+<li><b>Vorarbeit ist schon gebaut:</b> Speicher für das Layout je Konto (Tests grün, eigener Branch, kein Merge vor deinem Ja).</li></ul>
+<div class="box q"><h3 style="margin-top:0">Drei Entscheidungen für dich</h3>
+<ul><li><b>1. „Für dich“:</b> Empfehlung A – Übersicht wird Startseite, „Für dich“ bleibt für Rückfragen und Freigaben (Übersicht verlinkt nur). B – „Für dich“ geht ganz in der Übersicht auf (mehr Umbau).</li>
+<li><b>2. Schrift:</b> Empfehlung: Inter → Geist (Text) + Geist Mono (Beschriftungen) + Doto (nur Ziffern/Meter), alle SIL Open Font License.</li>
+<li><b>3. Mullion kaufen?</b> Empfehlung: nein. Eigene Umsetzung braucht keine Lizenz. Kit-Einsatz in einer verkauften Web-App bräuchte „Extended“ (349 $).</li></ul></div>
+<p>Ansehen: Seiten 2–9 (Bilder). Alles Weitere (Datenquellen je Widget, Tests, Umbau-Reihenfolge) steht in <i>docs/konzepte/todolino-gestaltung/todolino-gestaltung.md</i>. Der Prototyp läuft im Browser (<i>prototype/index.html</i>).</p></section>
+
+<section><h2>So sieht Todolino heute aus (echte Seiten)</h2>
+<p>Startseite „Für dich“ und die Seite „Überblick“ (Kanban, wird ersetzt). Beispieldaten, 21.12.2026.</p>
+<div class="g2"><figure><img src="bilder/vorher-fuer-dich-desktop-dark.png"><figcaption>Für dich – Rechner, dunkel</figcaption></figure><figure><img src="bilder/vorher-ueberblick-desktop-light.png"><figcaption>Überblick – Rechner, hell. Hier prüfen: kaum Aussage, kein Fortschritt, keine Fälligkeiten.</figcaption></figure></div>
+<div class="g2" style="margin-top:3mm"><figure><img src="bilder/vorher-pipeline-desktop-light.png"><figcaption>Pipeline („Ablauf“) – wird großes Widget</figcaption></figure><figure><img src="bilder/vorher-board-desktop-dark.png"><figcaption>Projekt-Board – Rechner, dunkel</figcaption></figure></div></section>
+
+<section><h2>Was wir von den Vorlagen lernen – und was nicht</h2>
+<div class="g2"><figure><img src="quellen/mullion-graphite-desktop.png"><figcaption>Mullion, Theme Graphite (Hauptvorlage, nur Anregung)</figcaption></figure><figure><img src="quellen/loadstar-startseite.png"><figcaption>Loadstar (nur Dashboard-Aufbau, nur Anregung)</figcaption></figure></div>
+<table><tr><th>Beobachtung</th><th>Unsere eigene Regel</th></tr>
+<tr><td>Schwebende Flächen mit 12 px Abstand und Radien 22–28 px auf dunkler Leinwand</td><td>Leinwand → Fläche (24) → Karte (20) → Kachel (14), Abstand 12</td></tr>
+<tr><td>Graphit in kleinen Stufen, feine Linien, ein Akzent; helle Zweitstimmung</td><td>Eigene Graphit- und Papier-Skala, ein Akzent (bleibt wählbar)</td></tr>
+<tr><td>Geist + Geist Mono, enge Titel, Mini-Beschriftungen in Großbuchstaben</td><td>Gleiche Rangfolge mit offenen Schriften; Text mind. 12,5 px</td></tr>
+<tr><td>Große Punktziffern, Punkt-Diagramme</td><td>Doto für Kennzahlen, eigene Punkt-Meter und Ring; immer mit Textwert daneben</td></tr>
+<tr><td>Loadstar: Begrüßung + Kennzahl-Kacheln + ein großes Widget + Listen</td><td>Gleiches Prinzip; Ablauf statt Zeitleiste, Auslastung statt Teamstunden</td></tr></table>
+<p class="foot">Nicht übernommen: Dateien, CSS, SVG, Symbole, Bilder, Texte, Namen, Limettenakzent, Logo. Nur normale Seitenaufrufe, keine Scans.</p></section>
+
+<section><h2>Übersicht – Rechner, dunkel</h2>
+<figure><img src="bilder/nachher-dashboard-desktop-dark.png"><figcaption>Hier prüfen: Reihenfolge, Dichte, Lesbarkeit der Punktziffern. Das große Feld „Ablauf“ ersetzt die Zeitleiste.</figcaption></figure>
+</section><section><h2>Übersicht – Rechner, hell</h2><figure><img src="bilder/nachher-dashboard-desktop-light.png"><figcaption>Gleiche Übersicht in der hellen Stimmung („Papier“). Hier prüfen: Kontrast der Punkt-Meter und der Chips.</figcaption></figure></section>
+
+<section><h2>Übersicht – Handy, hell und dunkel</h2>
+<div class="g2 phone"><figure><img src="bilder/nachher-dashboard-phone-dark.png"><figcaption>Handy, dunkel (390 px)</figcaption></figure><figure><img src="bilder/nachher-dashboard-phone-light.png"><figcaption>Handy, hell. Eine Spalte, Tableiste unten mit „Übersicht“.</figcaption></figure></div>
+<div class="g2 phone" style="margin-top:3mm"><figure><img src="bilder/nachher-dashboard-anpassen-phone-dark.png"><figcaption>Anpassen am Handy</figcaption></figure><figure><img src="bilder/nachher-dashboard-leer-phone-dark.png"><figcaption>Neues Konto: Leerzustände in Klartext</figcaption></figure></div></section>
+
+<section><h2>Variabel: Anpassen, Leerzustand, Akzent</h2>
+<figure><img src="bilder/nachher-dashboard-anpassen-desktop-dark.png"><figcaption>Anpassen: je Feld Pfeile (verschieben), S·M·L (Größe), Auge (ausblenden). Hier ist „Aktivität“ ausgeblendet und der Ablauf nach oben geholt. Gespeichert wird automatisch, je Konto.</figcaption></figure>
+<div class="g2" style="margin-top:3mm"><figure><img src="bilder/nachher-dashboard-leer-desktop-light.png"><figcaption>Neues Konto ohne Daten (hell)</figcaption></figure><figure><img src="bilder/nachher-dashboard-akzent-desktop-dark.png"><figcaption>Anderer Akzent (Bernstein): die Auswahl der Einstellungen wirkt weiter</figcaption></figure></div></section>
+
+<section><h2>Gestaltung für ganz Todolino: vorher / nachher</h2>
+<div class="g2"><figure><img src="bilder/vorher-board-desktop-light.png"><figcaption>Board vorher (hell)</figcaption></figure><figure><img src="bilder/nachher-board-desktop-light.png"><figcaption>Board nachher</figcaption></figure>
+<figure><img src="bilder/vorher-karte-desktop-dark.png"><figcaption>Karte vorher (dunkel)</figcaption></figure><figure><img src="bilder/nachher-karte-desktop-dark.png"><figcaption>Karte nachher</figcaption></figure>
+<figure><img src="bilder/vorher-einstellungen-desktop-light.png"><figcaption>Einstellungen vorher (hell)</figcaption></figure><figure><img src="bilder/nachher-einstellungen-desktop-light.png"><figcaption>Einstellungen nachher (mit neuem Abschnitt „Übersicht“)</figcaption></figure></div></section>
+
+<section><h2>Gestaltung am Handy: vorher / nachher</h2>
+<div class="g4 phone"><figure><img src="bilder/vorher-board-phone-dark.png"><figcaption>Board vorher</figcaption></figure><figure><img src="bilder/nachher-board-phone-dark.png"><figcaption>Board nachher</figcaption></figure><figure><img src="bilder/vorher-karte-phone-light.png"><figcaption>Karte vorher</figcaption></figure><figure><img src="bilder/nachher-karte-phone-light.png"><figcaption>Karte nachher</figcaption></figure></div>
+<div class="g4 phone" style="margin-top:3mm"><figure><img src="bilder/vorher-einstellungen-phone-dark.png"><figcaption>Einstellungen vorher</figcaption></figure><figure><img src="bilder/nachher-einstellungen-phone-dark.png"><figcaption>Einstellungen nachher</figcaption></figure><figure><img src="bilder/vorher-fuer-dich-phone-light.png"><figcaption>Für dich vorher</figcaption></figure><figure><img src="bilder/nachher-dashboard-phone-light.png"><figcaption>Übersicht (neu)</figcaption></figure></div></section>
+
+<section><h2>Datenquellen, Speicherung, Lizenz, Umbau</h2>
+<table><tr><th>Widget</th><th>Datenquelle (REST = MCP)</th></tr>
+<tr><td>Begrüßung, Offene Aufgaben, Projekte im Plan, Fällig, Als Nächstes fertig</td><td><i>get_command_center</i> → neuer Block <i>summary.dashboard</i> (Zahlen und kurze Listen, nur sichtbare Projekte)</td></tr>
+<tr><td>Auslastung</td><td>Plätze/Konten aus <i>get_seats</i>; Aufträge aus dem Command Center</td></tr>
+<tr><td>Aktivität</td><td>vorhandener Feed (Seite „Aktivität“)</td></tr><tr><td>Ablauf</td><td>wie die Seite „Pipeline“ heute</td></tr></table>
+<ul><li><b>Speicherung:</b> kein neues Datenbankschema. Das vorhandene Einstellungsdokument je Konto bekommt <i>dashboard.widgets[{id, visible, size}]</i> (Version 1 → 2, beim Lesen migriert; ältere Apps überschreiben das Layout nicht). <b>Schon gebaut und getestet.</b></li>
+<li><b>Umbau je Bereich ein PR</b> (nach deinem Ja): 1 Grundlage (Farben, Schrift, Bausteine) · 2 Rahmen und Navigation · 3 Übersicht (alte „Überblick“-Seite entfällt) · 4 Board · 5 Karte · 6 Einstellungen · 7 übrige Seiten. Apple-App später als eigener Auftrag.</li>
+<li><b>Tests:</b> Backend (Layout, MCP, Zahlen), Web-Logik, E2E gegen echten Server (Anpassen bleibt nach Neuladen, eigenes Layout je Person, 390 px ohne Überlauf, hell/dunkel, MCP ändert Layout, <i>/overview</i> leitet um).</li></ul>
+<h3>Lizenz Mullion (nur Seitenaufruf, 21.12.)</h3>
+<ul><li>Preise: Personal 69 $, Commercial 149 $, <b>Extended 349 $</b> („Apps and SaaS you sell“), Team 599 $ (derzeit −30 % Aktion). Einmalzahlung, 14 Tage Rückgabe.</li>
+<li>Erlaubt je Stufe laut Bedingungen; <b>nie</b> Weitergabe oder Verkauf der Kit-Dateien als Vorlage/UI-Kit. Der volle Lizenztext liegt nur im Download.</li>
+<li><b>Bewertung:</b> Wir übernehmen nichts aus dem Kit, bauen Aussehen und Raster selbst → kein Kauf nötig. Kauf entscheidet Lino.</li></ul>
+<p class="foot">Offen: Regel „im Plan“ (Vorschlag: Fortschritt nicht hinter der verstrichenen Zeit bis zum Zieldatum), Ziehen per Maus später. Schriften: Geist, Geist Mono, Doto (SIL OFL 1.1).</p></section>
+</body></html>

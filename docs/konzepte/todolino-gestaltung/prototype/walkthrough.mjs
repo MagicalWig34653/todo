@@ -1,0 +1,25 @@
+// Walkthrough of the concept prototype: hide, resize, reorder, reload keeps the layout. Run: node walkthrough.mjs (needs @playwright/test from web/node_modules).
+import { chromium } from '../../../../web/node_modules/@playwright/test/index.mjs';
+import { fileURLToPath } from 'url'; import path from 'path'; import assert from 'assert';
+const dir = path.dirname(fileURLToPath(import.meta.url));
+const b = await chromium.launch(); const c = await b.newContext({ viewport: { width: 1440, height: 1180 } }); const p = await c.newPage();
+const url = 'file://' + dir + '/index.html?theme=dark';
+await p.goto(url); await p.evaluate(() => localStorage.clear()); await p.reload();
+const ids = () => p.$$eval('.grid > .w', (els) => els.map((e) => e.dataset.id));
+assert.deepEqual(await ids(), ['openTasks', 'projects', 'utilization', 'flow', 'dueThisWeek', 'activity', 'nextDone']);
+await p.getByRole('button', { name: 'Anpassen' }).click();
+await p.locator('[data-id=activity] button[aria-label=Ausblenden]').click();
+await p.locator('[data-id=projects] button[data-size=large]').click();
+await p.locator('[data-id=flow] button[aria-label="Nach oben"]').click();
+await p.screenshot({ path: dir + '/../bilder/durchlauf-1-anpassen-dark.png' });
+await p.getByRole('button', { name: 'Fertig' }).click();
+await p.reload();
+const after = await ids();
+assert.ok(!after.includes('activity'), 'hidden widget stays hidden after reload');
+assert.ok(after.indexOf('flow') < after.indexOf('utilization'), 'moved widget keeps its place after reload');
+assert.ok(await p.locator('[data-id=projects].s-large').count() === 1, 'size kept after reload');
+await p.screenshot({ path: dir + '/../bilder/durchlauf-2-nach-neuladen-dark.png' });
+await p.getByRole('button', { name: 'Anpassen' }).click(); await p.getByRole('button', { name: 'Zurücksetzen' }).click();
+assert.equal((await ids()).length, 7);
+console.log('walkthrough ok', JSON.stringify(after));
+await b.close();
