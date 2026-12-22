@@ -93,7 +93,7 @@
 			tabindex="-1"
 			data-testid={testid}
 			class={cn(
-				'motion-rise bg-popover text-popover-foreground shadow-pop relative w-full max-w-lg rounded-2xl border p-4 sm:p-5',
+				'motion-rise bg-popover text-popover-foreground shadow-pop relative w-full max-w-lg rounded-2xl border bg-[linear-gradient(180deg,var(--module-top),var(--module-bottom))] p-4 sm:p-5',
 				large && 'card-window flex max-w-none min-w-0 flex-col overflow-hidden rounded-none border-0 p-0 md:h-[min(88vh,840px)] md:max-w-[1080px] md:rounded-2xl md:border',
 				sheet && 'rounded-b-none pb-[max(1rem,env(safe-area-inset-bottom))] sm:rounded-b-2xl', className)
 			}
@@ -102,7 +102,7 @@
 			{#if !large}
 			<div class="mb-3 flex items-center justify-between gap-2">
 				<h2 class="min-w-0 text-base font-semibold [overflow-wrap:anywhere]">{title}</h2>
-				<button type="button" class="text-muted-foreground hover:bg-accent hit-area relative inline-flex size-8 shrink-0 items-center justify-center rounded-lg" aria-label={t('common.close')} onclick={() => (open = false)}>
+				<button type="button" class="text-muted-foreground hover:bg-accent tactile-flat hit-area relative inline-flex size-8 shrink-0 items-center justify-center rounded-lg" aria-label={t('common.close')} onclick={() => (open = false)}>
 					<X class="size-4" aria-hidden="true" />
 				</button>
 			</div>

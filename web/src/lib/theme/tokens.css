@@ -1,25 +1,55 @@
 /*
- * "Todolino Graphite" design tokens (docs/GESTALTUNG.md). Own values, nothing copied from third-party kits.
+ * Todolino design tokens, v2 "dots and device" (docs/GESTALTUNG.md). Own values, nothing copied from third-party kits.
  * Colours are plain hex so tests/design-tokens.test.ts can check the contrast of every ink on every surface.
  * Surfaces from back to front: canvas, panel (page), raised (cards), sunken (wells, columns), hover.
  */
 :root {
-	--canvas: #e6e7eb;
-	--panel: #f6f6f8;
-	--raised: #ffffff;
-	--sunken: #eeeff2;
-	--hover: #e3e5ea;
+	--canvas: #d6d6d2;
+	--panel: #e2e1dd;
+	--raised: #f4f4f0;
+	--sunken: #d9d8d3;
+	--hover: #ebeae6;
 	--line: rgb(12 13 16 / 8%);
 	--line-strong: rgb(12 13 16 / 20%);
-	--text: #14161a;
-	--text-2: #484c56;
-	--text-3: #5d626d;
-	--ok: #12703c;
-	--warn: #84520a;
-	--bad: #b32a2a;
-	--dot-off: rgb(12 13 16 / 16%);
+	--text: #161617;
+	--text-2: #3f4044;
+	--text-3: #4d4e52;
+	--ok: #0c5c30;
+	--warn: #6e4400;
+	--bad: #9c1f12;
+	--dot-off: rgb(0 0 0 / 13%);
 	--shadow-card: 0 0 0 1px rgb(12 13 16 / 4%), 0 1px 2px rgb(20 22 26 / 6%);
 	--shadow-pop: 0 12px 40px rgb(20 22 26 / 16%);
+	/* v2 device look: moulded surfaces, keys and the dot screen. */
+	--signal: #ffc81f;
+	--signal-ink: #1c1500;
+	--alert: #ff4f1f;
+	--module-top: #f8f8f5;
+	--module-bottom: #e9e8e4;
+	--well: #d3d2cd;
+	--well-shadow: inset 0 2px 4px rgb(0 0 0 / 20%), 0 1px 0 #ffffff;
+	--edge: inset 0 1px 0 #ffffff, inset 0 0 0 1px rgb(0 0 0 / 5%);
+	--card-rest: 0 5px 12px -7px var(--drop);
+	--card-lift: 0 18px 28px -14px var(--drop);
+	--card-pressed: 0 2px 4px -2px var(--drop);
+	--key-top: #ffffff;
+	--key-bottom: #ecebe7;
+	--key-rim: #b3b2ac;
+	--key-highlight: #ffffff;
+	--primary-top: #3d3e42;
+	--primary-bottom: #1d1e20;
+	--primary-text: #ffffff;
+	--primary-rim: #000000;
+	--drop: rgb(0 0 0 / 33%);
+	--drop-soft: rgb(0 0 0 / 16%);
+	--tick-on: #232325;
+	/* The dot screen is a dark glass in both modes. */
+	--screen-top: #17181a;
+	--screen-bottom: #0a0b0c;
+	--screen-ink: #f3f3f1;
+	--screen-ink-2: #a9aaad;
+	--screen-dot: #5d5e63;
+	--screen-glow: rgb(255 255 255 / 9%);
 	/* Floating navigation (device rail and side panel): solid moulded surfaces, a well for lists, raised keys. */
 	--device-top: #efefec;
 	--device-bottom: #e6e6e3;
@@ -35,22 +65,51 @@
 }
 
 .dark {
-	--canvas: #0b0c0f;
-	--panel: #131419;
-	--raised: #1a1c22;
-	--sunken: #0f1013;
-	--hover: #24262e;
+	--canvas: #070708;
+	--panel: #1d1e20;
+	--raised: #26272a;
+	--sunken: #0d0e0f;
+	--hover: #323337;
 	--line: rgb(255 255 255 / 8%);
 	--line-strong: rgb(255 255 255 / 16%);
-	--text: #f1f2f4;
-	--text-2: #b8bbc4;
-	--text-3: #959aa6;
+	--text: #f3f3f1;
+	--text-2: #bcbdc0;
+	--text-3: #9fa0a5;
 	--ok: #5fd08a;
-	--warn: #f0b34a;
-	--bad: #ff7b7b;
-	--dot-off: rgb(255 255 255 / 14%);
+	--warn: #ffc81f;
+	--bad: #ff8a73;
+	--dot-off: rgb(255 255 255 / 13%);
 	--shadow-card: 0 1px 0 rgb(255 255 255 / 4%) inset, 0 1px 2px rgb(0 0 0 / 30%);
 	--shadow-pop: 0 12px 40px rgb(0 0 0 / 50%);
+	--module-top: #2c2d30;
+	--module-bottom: #1f2022;
+	--well: #0d0e0f;
+	--well-shadow: inset 0 2px 5px #000000, 0 1px 0 rgb(255 255 255 / 8%);
+	--edge: inset 0 1px 0 rgb(255 255 255 / 13%), inset 0 0 0 1px rgb(255 255 255 / 5%);
+	--card-rest: 0 5px 12px -7px var(--drop);
+	--card-lift: 0 18px 28px -14px var(--drop);
+	--card-pressed: 0 2px 4px -2px var(--drop);
+	--key-top: #424348;
+	--key-bottom: #2d2e31;
+	--key-rim: #0a0a0b;
+	--key-highlight: rgb(255 255 255 / 22%);
+	--primary-top: #ffffff;
+	--primary-bottom: #dcdcd9;
+	--primary-text: #111111;
+	--primary-rim: #85858a;
+	--drop: rgb(0 0 0 / 80%);
+	--drop-soft: rgb(0 0 0 / 45%);
+	--tick-on: #ececea;
+	/* Same in both modes: signal colours and the dark glass of the dot screen. */
+	--signal: #ffc81f;
+	--signal-ink: #1c1500;
+	--alert: #ff4f1f;
+	--screen-top: #17181a;
+	--screen-bottom: #0a0b0c;
+	--screen-ink: #f3f3f1;
+	--screen-ink-2: #a9aaad;
+	--screen-dot: #5d5e63;
+	--screen-glow: rgb(255 255 255 / 9%);
 	--device-top: #232428;
 	--device-bottom: #18191c;
 	--device-hover: #2e3036;
