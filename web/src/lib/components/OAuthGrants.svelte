@@ -251,7 +251,7 @@
 	{@const signIn = signInNotice(g)}
 	{@const dup = duplicates.get(g.id)}
 	<li class="surface-well rounded-xl p-3 text-sm" data-testid="oauth-grant" data-grant-id={g.id}>
-		<div class="flex flex-wrap items-center gap-2">
+		<div class="mb-2 flex flex-wrap items-center gap-2">
 			<span class={['max-w-full shrink-0 grow break-words', g.revoked && 'text-muted-foreground line-through']} data-testid="oauth-name"><strong>{connectionName(g)}</strong>{#if g.client_name && g.client_name !== connectionName(g)} <span class="text-muted-foreground text-xs">({g.client_name})</span>{/if}</span>
 			{#if dup}
 				<Badge variant="warning" data-testid="oauth-duplicate">{t('account.oauth.duplicate')}</Badge>
