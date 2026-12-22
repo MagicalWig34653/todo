@@ -1,3 +1,4 @@
+import type { Locator } from '@playwright/test';
 import { expect, test, type Page } from './support/systemprotokolle';
 import { signedInPage } from './support/session';
 
@@ -19,10 +20,10 @@ test.beforeAll(async ({ browser }) => {
 	};
 	const project = await post('/v1/projects', { name: 'Hofladen-Webshop' });
 	projectPath = `/projects/${project.id}`;
-	const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
-	const task = await post('/v1/tasks', { projectID: project.id, title: 'Bezahlseite gestalten', dueOn: day(0) });
+	const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString();
+	const task = await post('/v1/tasks', { projectID: project.id, title: 'Bezahlseite gestalten', dueAt: day(0) });
 	taskID = task.id;
-	await post('/v1/tasks', { projectID: project.id, title: 'Versandregeln festlegen', dueOn: day(-1) });
+	await post('/v1/tasks', { projectID: project.id, title: 'Versandregeln festlegen', dueAt: day(-1) });
 	await post('/v1/tasks', { projectID: project.id, title: 'Produktfotos für das Herbstsortiment' });
 	await post(`/v1/tasks/${task.id}/progress-notes`, { note: 'Formular steht, Zahlungsarten fehlen noch', percent: 60 });
 	await post(`/v1/tasks/${task.id}/questions`, { prompt: 'Soll Vorkasse angeboten werden?', options: ['Ja', 'Nein'] });
@@ -36,17 +37,18 @@ for (const mode of ['light', 'dark'] as const) {
 		test(`every area shows the shared design (${mode}, ${width} px)`, async () => {
 			await page.emulateMedia({ colorScheme: mode });
 			await page.setViewportSize({ width, height });
-			const areas: [string, string][] = [
-				['for-you', '/for-you'],
-				['tasks', '/tasks'],
-				['board', projectPath],
-				['card', `/for-you?card=task:${taskID}`],
-				['settings', '/settings/appearance'],
-				['pipeline', '/pipeline']
+			// Per area: address and something that only shows once its data is there.
+			const areas: [string, string, () => Locator][] = [
+				['for-you', '/for-you', () => page.getByTestId('needs-card')],
+				['tasks', '/tasks/inbox', () => page.getByText('Bezahlseite gestalten')],
+				['board', projectPath, () => page.getByText('Versandregeln festlegen')],
+				['card', `/for-you?card=task:${taskID}`, () => page.getByTestId('card-dialog').getByTestId('card-title')],
+				['settings', '/settings/appearance', () => page.getByTestId('view-heading')],
+				['pipeline', '/pipeline', () => page.getByRole('heading', { name: /Pipeline/ })]
 			];
-			for (const [name, url] of areas) {
+			for (const [name, url, ready] of areas) {
 				await page.goto(url);
-				await expect(page.getByTestId(name === 'card' ? 'card-dialog' : 'view-heading').first()).toBeVisible();
+				await expect(ready().first(), name).toBeVisible({ timeout: 30_000 });
 				// No `networkidle`: the live long poll keeps a request open for good.
 				await expect(page.locator('.skeleton-wait')).toHaveCount(0);
 				const look = await page.evaluate(async () => {
