@@ -28,6 +28,7 @@
 - [Gegen Flackern: Daten zentral frisch halten statt je Ansicht (05.12.2026, Karte 82DC34E0)](#gegen-flackern-daten-zentral-frisch-halten-statt-je-ansicht-05122026-karte-82dc34e0)
 - [Nach einer Aktion stimmen Zähler und Name sofort (05.12.2026, Karte 82DC34E0, Nachforderung)](#nach-einer-aktion-stimmen-zähler-und-name-sofort-05122026-karte-82dc34e0-nachforderung)
 - [Exporte ohne Oberflächennutzung gelöscht, auch wenn Tests sie prüfen (05.12.2026, Karte F3B8C445)](#exporte-ohne-oberflächennutzung-gelöscht-auch-wenn-tests-sie-prüfen-05122026-karte-f3b8c445)
+- [Holen startet vom zuletzt hochgeladenen Stand und wartet nie auf das Hochladen (22.12.2026, Karte E5A5DEC2)](#22122026-holen-startet-vom-zuletzt-hochgeladenen-stand-und-wartet-nie-auf-das-hochladen-karte-e5a5dec2)
 - [UX-Umbau Schritt 6: Einstellungen in 10 Seiten (05.12.2026, Karte CA6A7FE4)](#ux-umbau-schritt-6-einstellungen-in-10-seiten-05122026-karte-ca6a7fe4)
 - [Rückgängig-Banner: 30 s, eine Zeile, Server-Fenster bleibt 5 min (05.12.2026, Karte 4411DBA1)](#rückgängig-banner-30-s-eine-zeile-server-fenster-bleibt-5-min-05122026-karte-4411dba1)
 - [Ein Vorschlag je Ziel, Sperre nur für Inhalt außerhalb des Git-Verlaufs (05.12.2026, Karte 6D52838B)](#ein-vorschlag-je-ziel-sperre-nur-für-inhalt-außerhalb-des-git-verlaufs-05122026-karte-6d52838b)
@@ -1177,3 +1178,11 @@ Schlägt die Buchung fehl, wird nur gewarnt (Betrag im Log), ohne Wiederholung; 
 - Technisch entschieden: Zahlen als `summary.dashboard` in `get_command_center` (kein eigenes Werkzeug); Auslastung aus `get_seats` und `get_system_status`; Anordnung im vorhandenen Einstellungsdokument je Konto (Vorarbeit `75aeebd2`); Pfeile statt Ziehen im ersten Wurf.
 - Grund: jede Funktion genau einmal (Oberfläche und MCP), keine neue Tabelle, keine zweite Seite.
 
+## 22.12.2026: Holen startet vom zuletzt hochgeladenen Stand und wartet nie auf das Hochladen (Karte E5A5DEC2)
+
+- **Basis des Pull Requests:** Der Branch `server/*` setzt auf dem Stand auf, den Todolino zuletzt für die geholten Dateien hochgeladen hat, nicht auf der Spitze von `main`. Git führt dann drei Stände zusammen: Neuere, noch nicht hochgeladene Änderungen in `main` bleiben erhalten oder erscheinen als Konflikt. Sie werden nie still zurückgesetzt.
+- **Ein Weg für alle:** Die Regel steckt im Server und gilt für PWA, Sperrkasten und MCP `open_server_changes_pr`. Ein mitgegebenes `baseCommit` bestimmt nur noch den Vergleichsinhalt (Abschnitte), nicht den Start des Branches.
+- **Ohne bekannten Upload** (nie hochgeladen, anderer Server, Stand nicht mehr in `main`) bleibt es bei der Spitze von `main`; der Commit nennt diese Dateien mit dem Hinweis, sie vor dem Zusammenführen zu prüfen.
+- **Grenze:** Teil-Uploads, die vor dieser Änderung liefen, sind nicht als Teil-Upload gekennzeichnet.
+- **Holen vor Hochladen:** Bei gemischter Auswahl öffnet die PWA zuerst den Pull Request. Das Hochladen bleibt eine eigene Rückfrage; Schließen oder Fehlschlag ändert am Pull Request nichts.
+- **Nicht geändert:** `pull_server_changes` (Holen ohne GitHub-App) nimmt ohne `baseCommit` weiter die Spitze des Standard-Branches.

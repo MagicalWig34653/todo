@@ -4,8 +4,16 @@
 
 - Vorher geprüft: Die Plätze-Seite war vorhanden (`/seats`), aber nur über „Für dich“ → „Weitere Ansichten“ erreichbar; „Jetzt“ nur über eine Zeile auf „Für dich“.
 - Neu: `web/src/lib/components/seats/SeatsSection.svelte` oben in `NowView`, Bereich `now` in `areas.ts`, `/seats` → `/now`, Zeile „Jetzt“ auf „Für dich“ entfernt (`NowEntry.svelte`). Nur PWA, kein Vertrag und keine Migration.
-- Tests: `web/e2e/now-seats.spec.ts` (Verhalten vorher rot, nachher grün), vitest 1498, svelte-check 0 Fehler, betroffene Playwright-Specs lokal grün; PR #243, Bilder `docs/screenshots/now-seats/`.
+- Tests: `web/e2e/now-seats.spec.ts` (Verhalten vorher rot, nachher grün), vitest 1498, svelte-check 0 Fehler, betroffene Playwright-Specs lokal grün (auch `pipeline-stage-one`, dessen alte Erwartung „kein Kartentitel auf den Plätzen“ durch den Kartenlink ersetzt ist); PR-CI auf `de8eb4ad` grün; PR #243, Bilder `docs/screenshots/now-seats/`.
 - Offen: Linos Blick auf die entfallene Zeile „Jetzt“ auf „Für dich“; Merge; Karte im Board nachtragen.
+
+## 22.12.2026: „Holen“ öffnet den Pull Request sofort und setzt nichts Neueres zurück (Karte `E5A5DEC2`, f-be13c562, Branch `brain/deploy-pull-edit-role`; kein Deploy)
+
+- **Ursache PWA:** Bei gemischter Auswahl (Holen und Hochladen) wurde erst nach Freigabe und geglücktem Hochladen geholt. Rückfrage geschlossen oder Upload fehlgeschlagen: kein Pull Request, keine Meldung. Jetzt: Holen läuft immer zuerst, Link sichtbar, Fehler benannt, Hochladen bleibt eigene Rückfrage.
+- **Ursache Basis:** Ohne bekannten Upload-Stand in der Anfrage nahm der Server die Spitze von `main`; der PR setzte neuere, nicht hochgeladene Änderungen zurück. Jetzt startet der Branch am zuletzt hochgeladenen Stand (`contracts/deploy.yaml` 1.24.0, Handbuch 1.103.0, [Entscheidung](ENTSCHEIDUNGEN.md)).
+- **Tests:** `DeployPullBaseTests` (Rolle Bearbeiten und Basis), `web/e2e/deploy-tab.spec.ts` (gemischte Auswahl), `web/e2e/deploy-targets.spec.ts` (echter SFTP-Server, GitHub-Nachbildung; `scripts/deploy-pwa-e2e.sh`).
+- **Offen:** Server-Log des Live-Systems lag nicht vor (ungeprüft). Teil-Uploads vor dieser Änderung sind nicht gekennzeichnet. `pull_server_changes` ohne `baseCommit` nimmt weiter die Spitze. Wirkt erst nach einem Server-Update (bei Lino).
+
 
 ## 20.12.2026: Chat-Mitteilungen je Gespräch gebündelt (`AA4E4FDE`, f-e69cd764, PR #235; kein Deploy)
 
