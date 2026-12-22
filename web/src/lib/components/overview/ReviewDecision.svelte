@@ -17,12 +17,12 @@
 	import ReviewFiles from './ReviewFiles.svelte';
 	import ReviewVariants from './ReviewVariants.svelte';
 	import { Badge } from '#lib/components/ui/badge/index.js';
+	import { Status } from '#lib/components/ui/status/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Card } from '#lib/components/ui/card/index.js';
 	import ChatField from '../card/ChatField.svelte';
 	import Markdown from '../card/Markdown.svelte';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
-	import ClipboardCheck from '@lucide/svelte/icons/clipboard-check';
 
 	/** A pending review: summary, optional note and the two decisions. */
 	interface Props {
@@ -109,7 +109,7 @@
 
 <Card class="flex flex-col gap-2 p-3 text-sm" data-testid="review" data-task-id={taskID}>
 	<div class="min-w-0">
-		<Badge variant="warning" class="mb-1.5"><ClipboardCheck aria-hidden="true" />{t('forYou.kind.review')}</Badge>
+		<Status state="waiting" class="mb-1.5">{t('forYou.kind.review')}</Status>
 		{#if context}<p class="text-muted-foreground mb-0.5 text-xs">{context}</p>{/if}
 			{#if requestedBy}<p class="text-muted-foreground text-xs">{t('cc.review.title', { who: requestedBy })}</p>{/if}
 			<p class="text-muted-foreground text-xs"><Timestamp value={createdAt} label="time.requested" />{#if decidedAt}{' · '}<Timestamp value={decidedAt} label="time.decided" />{/if}</p>

@@ -11,10 +11,9 @@
 	import PhoneEntryButton from '../PhoneEntryButton.svelte';
 	import Responsibility from '../Responsibility.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
-	import { Badge } from '#lib/components/ui/badge/index.js';
+	import { Status } from '#lib/components/ui/status/index.js';
 	import { Card } from '#lib/components/ui/card/index.js';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
-	import CircleHelp from '@lucide/svelte/icons/circle-help';
 
 	/** One open question with its answer controls: options become buttons, otherwise free text. */
 	interface Props {
@@ -68,7 +67,7 @@
 {#snippet content()}
 	{#if !bare}
 	<div class="min-w-0">
-		<Badge variant="warning" class="mb-1.5 max-w-full whitespace-normal [overflow-wrap:anywhere]"><CircleHelp aria-hidden="true" />{t('forYou.kind.question')}</Badge>
+		<Status state="waiting" class="mb-1.5">{t('forYou.kind.question')}</Status>
 		{#if context}<p class="text-muted-foreground mb-0.5 text-xs">{context}</p>{/if}
 		{#if askedBy}<p class="text-muted-foreground text-xs">{t('cc.question.title', { who: askedBy })}{blocking ? ` · ${t('cc.question.blocking')}` : ''}</p>{/if}
 		<p class="text-muted-foreground text-xs"><Timestamp value={createdAt} label="time.asked" />{#if answeredAt}{' · '}<Timestamp value={answeredAt} label="time.answered" />{/if}</p>

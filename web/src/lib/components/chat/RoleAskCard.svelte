@@ -2,7 +2,7 @@
 	import { api, type RoleAsk } from '#lib/api.js';
 	import { attempt } from '#lib/notice.svelte.js';
 	import { t } from '#lib/i18n/index.js';
-	import { Badge } from '#lib/components/ui/badge/index.js';
+	import { Status } from '#lib/components/ui/status/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Card } from '#lib/components/ui/card/index.js';
 
@@ -21,7 +21,7 @@
 
 <Card class="flex flex-wrap items-center gap-x-3 gap-y-2" data-testid="role-ask" data-project={item.projectID} data-user={item.userID}>
 	<div class="min-w-48 flex-1 basis-48">
-		<Badge variant="warning" class="mb-1">{t('chat.roleAsk.kind')}</Badge>
+		<Status state="waiting" class="mb-1">{t('chat.roleAsk.kind')}</Status>
 		<p class="text-sm font-semibold break-words">{t('chat.roleAsk.title', { name: item.userName, role })}</p>
 		<p class="text-muted-foreground text-xs">{t('chat.forYou.in', { project: item.projectName })}</p>
 	</div>

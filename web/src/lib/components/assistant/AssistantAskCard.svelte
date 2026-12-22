@@ -2,7 +2,7 @@
 	import { api, type AssistantAdminOverview } from '#lib/api.js';
 	import { attempt } from '#lib/notice.svelte.js';
 	import { t } from '#lib/i18n/index.js';
-	import { Badge } from '#lib/components/ui/badge/index.js';
+	import { Status } from '#lib/components/ui/status/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Card } from '#lib/components/ui/card/index.js';
 
@@ -20,7 +20,7 @@
 
 <Card class="flex flex-wrap items-center gap-x-3 gap-y-2" data-testid="assistant-ask">
 	<div class="min-w-48 flex-1 basis-48">
-		<Badge variant="warning" class="mb-1">{t('assistantChat.ask.kind')}</Badge>
+		<Status state="waiting" class="mb-1">{t('assistantChat.ask.kind')}</Status>
 		<p class="text-sm font-semibold break-words">{t('assistantChat.ask.title', { name: item.name })}</p>
 	</div>
 	<div class="flex flex-wrap gap-2">
