@@ -8,7 +8,12 @@ const read = (path: string) => readFileSync(new URL(path, src), 'utf8');
  * Pages rebuilt on the component catalog (lib/components/ui). Add a page here in the same change that rebuilds it: from then
  * on it may not draw its own controls or bring its own colours.
  */
-const REBUILT = ['routes/catalog/+page.svelte'];
+const REBUILT = [
+	'routes/catalog/+page.svelte',
+	...['AssigneeField', 'CardConversation', 'CardDetailBody', 'CardDetailDialog', 'CardDraft', 'CardExecution', 'CardHeader', 'CardPipeline', 'CardReport', 'CardSubtasks', 'CardTabEmpty', 'CardTabs', 'ChatField', 'ImageGallery', 'InlineEdit', 'Markdown', 'MarkdownInline', 'MarkdownTable', 'ReactionMarks', 'SideSection', 'TaskLive', 'TaskMilestone'].map((n) => `lib/components/card/${n}.svelte`),
+	...['FileViewer', 'FoldToggle', 'ZoomPane'].map((n) => `lib/components/files/${n}.svelte`),
+	...['TaskActivity', 'TaskAttachments', 'TaskComments', 'TaskCriteria', 'TaskDependencies', 'TaskLabels', 'TaskPanel', 'TaskPlanning'].map((n) => `lib/components/${n}.svelte`)
+];
 const OWN_CONTROL = /<(button|input|select|textarea|dialog)\b/;
 const FIXED_COLOUR = /#[0-9a-f]{3}(?:[0-9a-f]{3}(?:[0-9a-f]{2})?)?\b(?![\w-])|\b(?:rgba?|hsla?|oklch|oklab)\(|\b(?:bg|text|border|ring|fill|stroke|from|to)-(?:white|black|(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-\d{2,3})\b/i;
 
