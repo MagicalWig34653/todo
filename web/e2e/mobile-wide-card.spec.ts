@@ -278,7 +278,7 @@ for (const scheme of ['light', 'dark'] as const) {
 		for (const [path, name] of [['/', 'home'], ['/now', 'now'], ['/activity', 'activity'], [`/search?q=${NOBREAK.slice(0, 30)}`, 'search']]) {
 			await page.goto(path);
 			await expect(page.locator('main')).toBeVisible();
-			if (name === 'overview') await expect(page.getByTestId('cc-section-reviews')).toBeVisible();
+			if (name === 'home') await expect(page.getByTestId('dashboard')).toBeVisible();
 			else if (name === 'now') await expect(page.getByTestId('now-asof')).toBeVisible();
 			else if (name === 'activity') await expect(page.getByTestId('feed-item').first()).toBeVisible();
 			else await expect(page.getByTestId('label-item').filter({ hasText: NOBREAK.slice(0, 60) })).toBeVisible();

@@ -384,13 +384,13 @@
 
 	<!-- Phone: two floating bodies, the day strip and the bar with the talk key in its middle (accepted proposal, Lino 22.12.). -->
 	<nav
-		class="phone-dock fixed inset-x-2 bottom-[calc(0.5rem+var(--safe-bottom))] z-30 flex flex-col gap-2 menu:hidden"
+		class="phone-dock fixed inset-x-1 bottom-[calc(0.5rem+var(--safe-bottom))] z-30 flex flex-col gap-2 menu:hidden"
 		aria-label={t('nav.main')}
 	>
 		{#if !ui.wide}
 			<div class="device phone-dock-day p-1.5"><DayMeter strip /></div>
 		{/if}
-		<div class="device flex flex-col px-1 py-1.5">
+		<div class="device flex flex-col py-1.5">
 			{#if workspace.attentionStale}
 				<!-- Phone: what is wrong and "Neu laden" right above the tabs, without opening the menu (acceptance round 3). -->
 				<div class="text-muted-foreground flex h-11 items-center justify-center gap-1.5 border-b px-4 text-xs" data-testid="attention-stale-tab">

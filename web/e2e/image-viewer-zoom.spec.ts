@@ -250,7 +250,7 @@ test('share hands the file to the share sheet', async () => {
 test('desktop: a narrow picture at 100 % is not offered twice and the level shows only when no button does', async ({ browser }) => {
 	const ctx = await browser.newContext({ storageState: saved, viewport: { width: 1280, height: 900 } });
 	const desk = await ctx.newPage();
-	await desk.goto('/overview');
+	await desk.goto(overviewPath);
 	await desk.getByTestId('cc-section-reviews').click();
 	await desk.getByTestId('cc-reviews').getByTestId('review-row').filter({ hasText: title }).getByTestId('file-open').first().click();
 	const v = desk.getByTestId('file-viewer');

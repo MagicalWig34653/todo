@@ -106,7 +106,7 @@ test('widgets show the numbers of real work', async () => {
 	await expect(page.getByTestId('widget-dueThisWeek')).toContainText('Elternkonto');
 	await expect(page.getByTestId('widget-nextDone')).toContainText('Eröffnung');
 	await expect(page.getByTestId('widget-nextDone')).toContainText(/von 1 Aufgabe erledigt/);
-	await expect(page.getByTestId('widget-openTasks')).toContainText('In Arbeit1');
+	await expect(page.getByTestId('widget-openTasks')).toContainText(/In Arbeit\s*1/);
 	await expect(page.getByTestId('widget-activity').locator('li').first()).toBeVisible();
 	await shoot(page, 'voll-desktop');
 	await page.setViewportSize(PHONE);

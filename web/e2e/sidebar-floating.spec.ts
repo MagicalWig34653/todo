@@ -105,11 +105,11 @@ test('phone: the talk key sits in the bottom bar, the day gauge is a strip above
 	await page.setViewportSize({ width: 390, height: 844 });
 	await page.goto('/for-you');
 	const bar = page.getByRole('navigation', { name: 'Hauptnavigation' });
-	await expect(bar.getByRole('button')).toHaveText([/Für dich/, 'Aufgaben', /Sprechen/, 'Projekte', 'Suche']);
+	await expect(bar.getByRole('button')).toHaveText(['Übersicht', /Für dich/, 'Jetzt', /Sprechen/, 'Aufgaben', 'Projekte', 'Suche']);
 	const key = bar.getByTestId('phone-entry');
 	await expect(key).toHaveAccessibleName('Mit dem Brain sprechen');
 	await expect(page.getByTestId('phone-entry').filter({ visible: true })).toHaveCount(1);
-	await expect(page.getByRole('navigation', { name: 'Hauptnavigation' }).getByTestId('phone-entry')).toHaveCount(0);
+	await expect(page.getByTestId('app-header').getByTestId('phone-entry')).toHaveCount(0);
 	const gauge = bar.getByTestId('day-meter');
 	await expect(gauge).toHaveAccessibleName('Heute 1 von 3 erledigt');
 	const strip = (await gauge.boundingBox())!;

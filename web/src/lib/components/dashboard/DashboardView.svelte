@@ -212,7 +212,7 @@
 	{:else if id === 'openTasks'}
 		{#if numbers.open + numbers.done === 0}{@render empty(t('dash.open.empty'))}
 		{:else}
-			<Segmented class="self-start" label={t('dash.range.label')} options={rangeOptions} bind:value={range} />
+			<Segmented class="max-w-full self-start" label={t('dash.range.label')} options={rangeOptions} bind:value={range} />
 			{#if numbers.donePerDay}
 				{@const label = t(`dash.done.${range}`)}
 				<DotDisplay class="-mx-1" series={history.series} value={history.total} {label} summary={t('dash.chart.summary', { total: history.total, label })} />

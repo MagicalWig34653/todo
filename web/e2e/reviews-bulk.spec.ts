@@ -312,7 +312,8 @@ test('layout: 390 px mobile and dark mode (bar, confirmation, result); no horizo
 	await page.getByTestId('review-select-all').check();
 	await expect(bar()).toBeVisible();
 	await noOverflow('selection');
-	// The bar sits inside the viewport and its buttons are reachable (tap size).
+	// The bar sits inside the viewport and its buttons are reachable (tap size). On the project page it sticks once the list is in view.
+	await bar().scrollIntoViewIfNeeded();
 	const b = await bar().boundingBox();
 	expect(b!.y + b!.height).toBeLessThanOrEqual(844);
 	for (const id of ['review-bulk-accept', 'review-bulk-changes']) {

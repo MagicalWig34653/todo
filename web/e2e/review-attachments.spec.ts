@@ -352,7 +352,7 @@ for (const width of [390, 1280]) {
 				await place(manyRow(), 'top', phone ? 64 : 16);
 				await clear(heading, 'list heading');
 				await shot('liste');
-				await place(more, 'bottom', 96);
+				await place(more, 'bottom', phone ? 190 : 96);
 				await clear(pdfTile(), 'PDF tile');
 				await clear(more, '"Alle 11 Dateien zeigen"');
 				await shot('liste-pdf');
@@ -365,7 +365,7 @@ for (const width of [390, 1280]) {
 			}
 			await more.click();
 			await expect(manyRow().getByTestId('review-file')).toHaveCount(11);
-			await place(more, 'bottom', phone ? 96 : 24);
+			await place(more, 'bottom', phone ? 190 : 24);
 			await clear(pdfTile(), 'PDF tile after unfolding');
 			await clear(more, '"Weniger zeigen"');
 			await shot('liste-alle');
@@ -385,7 +385,7 @@ for (const width of [390, 1280]) {
 			const mine = page.getByTestId('review-files').filter({ hasText: 'entwurf-200.png' }).first();
 			await expect(mine.getByTestId('review-file')).toHaveCount(7);
 			const minePdf = mine.getByTestId('review-file').filter({ hasText: 'Konzept-Startseite.pdf' });
-			await place(mine.getByTestId('review-files-more'), 'bottom', phone ? 96 : 24);
+			await place(mine.getByTestId('review-files-more'), 'bottom', phone ? 190 : 24);
 			await clear(minePdf, 'PDF tile in "Für dich"');
 			await shot('fuer-dich');
 			// The overview card (board) of the same task: the whole card if it fits, else down to its PDF tile.
@@ -394,7 +394,7 @@ for (const width of [390, 1280]) {
 			await expect(oc.getByTestId('review-file')).toHaveCount(7);
 			const ocPdf = oc.getByTestId('review-file').filter({ hasText: 'Konzept-Startseite.pdf' });
 			await place(oc, 'top', phone ? 64 : 16);
-			if ((await oc.boundingBox())!.height > (phone ? 844 - 72 - 96 : 900 - 72 - 16)) await place(ocPdf, 'bottom', phone ? 96 : 16);
+			if ((await oc.boundingBox())!.height > (phone ? 844 - 72 - 96 : 900 - 72 - 16)) await place(ocPdf, 'bottom', phone ? 190 : 16);
 			await clear(ocPdf, 'PDF tile in the overview card');
 			await shot('uebersichtskarte');
 			// Card with 210 attachments: the 199 other ones unfolded, then the other files in the chat unfolded.
