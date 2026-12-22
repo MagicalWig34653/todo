@@ -670,7 +670,7 @@ export interface Passkey {
 export interface Preferences {
 	version: 1;
 	appearance: {
-		colorScheme: 'system' | 'light' | 'dark';
+		colorScheme: 'system' | 'light' | 'cream' | 'dark';
 		accent: string;
 		accentCustomHex?: string | null;
 		glow: string;

@@ -41,7 +41,7 @@
 			class={[
 				'tick block shrink rounded-[2px]',
 				vertical ? 'h-1 min-h-px w-6' : 'h-[17px] w-1',
-				loading ? 'busy-pending bg-dot-off' : marks[i] === 'signal' ? 'bg-signal' : marks[i] === 'alert' ? 'bg-alert' : i < filled ? ['bg-tick-on', vertical ? 'scale-x-[1.08]' : 'scale-y-[1.08]'] : 'bg-dot-off'
+				loading ? ['busy-pending bg-dot-off', vertical ? 'scale-x-50' : 'scale-y-50'] : marks[i] === 'signal' ? 'bg-signal' : marks[i] === 'alert' ? 'bg-alert' : i < filled ? ['bg-tick-on', vertical ? 'scale-x-[1.08]' : 'scale-y-[1.08]'] : 'bg-dot-off'
 			]}
 			style:--i={i}
 			data-on={!loading && i < filled ? '' : undefined}

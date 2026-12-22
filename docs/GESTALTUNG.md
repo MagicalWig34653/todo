@@ -38,7 +38,7 @@ Zustände und vergleicht die Bilder der Katalogseite.
 
 | Was | Datei (unter `web/src/`) |
 |---|---|
-| Farben, Flächen, Kanten, Schatten (hell und dunkel) | `lib/theme/tokens.css` |
+| Farben, Flächen, Kanten, Schatten (Hellgrau, Creme, Dunkel) | `lib/theme/tokens.css` |
 | Bewegung | `lib/theme/motion.css` |
 | Zuordnung zu Komponentennamen, Schriften, Radien, Flächen-Klassen (`surface-*`), `label-mono` | `routes/layout.css` |
 | Akzent je Konto | `lib/theme/accent.ts` |
@@ -50,6 +50,9 @@ Bewegung stehen ausschließlich in den vier Dateien oben und in `ui/`.
 
 - Von hinten nach vorn: `canvas` (hinter dem Gehäuse), `panel` (Seite, das Gehäuse), `raised` (Module und Karten,
   `surface-module`), `sunken`/`well` (eingelassene Mulden: Felder, Spalten, Umschalter, `surface-well`), `hover`.
+- **Designs:** Hellgrau ist das Standard-Hell (`:root`), Creme das zusätzliche helle Design (`:root.cream`, nur Abweichungen),
+  Dunkel `.dark`. Auswahl unter Einstellungen → Darstellung: Automatisch (tagsüber Hellgrau), Hellgrau, Creme, Dunkel.
+  Jede neue Farbe gehört in `tokens.css` und muss in allen dreien mindestens 4,5:1 erreichen.
 - Das Punkte-Display ist in hell und dunkel dunkles Glas (`surface-screen`).
 - **Text** in drei Stufen (`text`, `text-2`, `text-3`); jede erreicht auf jeder Fläche 4,5:1. Kleinste Schrift 12 px.
 - **Signalfarben:** Gelb (`signal`) = heute / wartet auf dich; Orange (`alert`) = zu spät. `ok`/`warn`/`bad` nur für
