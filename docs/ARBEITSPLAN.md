@@ -1,5 +1,9 @@
 # Arbeitsplan
 
+## Checkpoint 22.12.2026 – Plätze/Jetzt/Brain/Fluss/Agenten im neuen Stil (`6C4D0654`, f-72ded959)
+
+Zweig `brain/v2-seats` (enthält `brain/v2-catalog`). Weiter: betroffene E2E, volle E2E, PR, CI, Merge, E2E auf `main`; kein Deploy.
+
 ## Checkpoint 22.12.2026 – Design v2, Grundlage (`9C1AE0C6`, f-7c821217)
 
 Grundlage und Komponentenkatalog stehen (siehe STATUS). Nächster Schritt: Übersicht und Board auf den Katalog umbauen und in `web/tests/catalog-rules.test.ts` (`REBUILT`) eintragen.
