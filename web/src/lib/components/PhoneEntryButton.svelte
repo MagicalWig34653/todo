@@ -64,7 +64,7 @@
 				{#if hasNote}<span class="bg-warning ring-background absolute top-0 right-0 size-3 rounded-full ring-2" aria-hidden="true" data-testid="talk-key-warning"></span>{/if}
 			</span>
 			<span class="sr-only">{t('phone.button')}</span>
-			<span class="text-muted-foreground font-mono text-xs" aria-hidden="true">{t('phone.button.short')}</span>
+			<span class="text-muted-foreground font-mono text-[11px]" aria-hidden="true">{t('phone.button.short')}</span>
 		{:else}
 		<span class="relative shrink-0">
 			<Phone class="size-[18px]" aria-hidden="true" />

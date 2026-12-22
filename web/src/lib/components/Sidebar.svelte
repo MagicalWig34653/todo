@@ -73,11 +73,11 @@
 
 <nav
 	id="main-nav"
-	class="text-foreground fixed inset-y-2 left-2 z-30 hidden gap-2 menu:flex lg:inset-y-3 lg:left-3"
+	class="text-foreground fixed inset-y-2 left-2 z-30 hidden gap-1 menu:flex xl:gap-2"
 	aria-label={t('nav.sidebar')}
 >
-	<div class="device flex w-16 flex-col items-center gap-3 px-1.5 pt-3 pb-3 lg:w-[4.5rem]" data-testid="device-rail">
-		<img src="/favicon.svg?v=3" alt={t('app.name')} width="48" height="48" class="size-12 shrink-0 rounded-xl" />
+	<div class="device flex w-14 flex-col items-center gap-3 px-0.5 pt-3 pb-3" data-testid="device-rail">
+		<img src="/favicon.svg?v=3" alt={t('app.name')} width="48" height="48" class="size-12 shrink-0" />
 		<svg class="size-12 shrink-0 [@media(max-height:640px)]:hidden" viewBox="0 0 54 54" aria-hidden="true">
 			{#each holes as [x, y] (`${x}-${y}`)}
 				<circle cx={5 + x * 7.3} cy={5 + y * 7.3} r="2.1" fill="var(--device-hole)" />
@@ -91,8 +91,8 @@
 	</div>
 
 	{#if !ui.sidebarCollapsed}
-	<!-- With the assistant open the panel gives up some width below xl, so the page keeps about the room it had. -->
-	<div class={['device flex min-w-0 flex-col', sideAssistant.open ? 'w-52 xl:w-72' : 'w-60 lg:w-72']} data-testid="side-panel">
+	<!-- Below xl rail and panel together take what the old sidebar took (288 px), so the page keeps its width. -->
+	<div class="device flex w-[13.5rem] min-w-0 flex-col xl:w-70" data-testid="side-panel">
 	<!-- Who is signed in, notifications, sidebar toggle -->
 	<div class="flex items-center gap-2 px-3 pt-3 pb-2">
 		<Avatar name={auth.user?.displayName ?? '?'} />
@@ -129,7 +129,7 @@
 		</Button>
 	</div>
 
-	<div class="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-2 pt-1 pb-3">
+	<div class="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-1.5 pt-1 pb-3">
 		<button
 			type="button"
 			class="device-key text-ui-accent-ink flex min-h-11 w-full shrink-0 items-center gap-2.5 rounded-xl px-3 text-left text-sm font-semibold"
@@ -170,7 +170,7 @@
 			{/each}
 		</ul>
 
-		<div class="device-well flex flex-col gap-3 px-1 py-2">
+		<div class="device-well flex flex-col gap-3 px-0.5 py-2">
 			<ProjectSections selectedID={view === 'project' ? selectedID : null} {onproject} {onshare} onteams={onteam} emptyHint={view !== 'projects'} />
 		</div>
 	</div>
