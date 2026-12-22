@@ -187,7 +187,7 @@
 		}
 	}
 
-	const heading = 'text-muted-foreground text-xs font-semibold tracking-wide uppercase';
+	const heading = 'label-mono';
 	const fid = (name: string) => `deploy-f-${name}`;
 </script>
 

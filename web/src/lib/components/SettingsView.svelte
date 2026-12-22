@@ -210,7 +210,7 @@
 			{:else}
 				{#each groups as g (g.id)}
 					<section aria-label={t(g.label)} data-testid="settings-group-{g.id}">
-						<h3 class="text-muted-foreground px-2.5 pb-1 text-xs font-semibold tracking-wide uppercase">{t(g.label)}</h3>
+						<h3 class="label-mono px-2.5 pb-1">{t(g.label)}</h3>
 						<ul class="flex flex-col gap-0.5">
 							{#each g.entries as e (e.id)}
 								<li>
