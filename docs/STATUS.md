@@ -1,5 +1,16 @@
 # Status
 
+## Nachtrag 05.12.2026 – Konzept Regelwerk
+
+
+
+
+
+
+
+Karte `3C7CD471`, f-74f1adb9, Branch `k8/regelwerk-konzept`. Nur Konzept: `docs/konzept-regelwerk.md`, Prototyp, Bilder und PDF unter `design/regelwerk/` (Neubau: `PW_ROOT=<Checkout mit node_modules> node design/regelwerk/render.mjs`). Kein Produktcode. Stand 22.12.2026: Review `D0511D7D` von Lino angenommen, Konzept nach `main` übernommen (PR #66). Nächstes: Umsetzungsschritte aus Abschnitt 8 mit Variante A; noch nicht gebaut.
+
+
 ## Nachtrag 05.12.2026 – CI-Lärm (Karte `57A7D9C0`, f-cca8c600; Branch `k2/ci-laerm`, kein Deploy)
 
 
