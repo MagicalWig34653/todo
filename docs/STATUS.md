@@ -6,62 +6,40 @@
 - **Außerdem:** `image-viewer-shots.spec.ts` erwartete eine Zoomanzeige, die bei gedrücktem Knopf absichtlich fehlt.
 - **Tests:** neuer Fall in `image-viewer-zoom.spec.ts` zuerst rot, dann grün.
 
+## 22.12.2026: Schwebende Seitenleiste in Geräteform (Karte `2BBC71DF`, f-111eef72; Branch `brain/todolino-floating-sidebar`, kein Deploy)
+
+- Ab 768 px: schmale Geräteleiste (Zeichen, Lochgitter, Sprechtaste, Tagesanzeige, Einstellungen) und schwebende Tafel (Name, Glocke, Aufgabe, Assistent, Bereiche, Projekte). Eingeklappt bleibt die Geräteleiste.
+- Die Sprechtaste ersetzt den Zeilenknopf „Mit dem Brain sprechen“; Einstellungen gibt es nur noch über die Taste unten.
+- Bei offenem Assistenten wird die Tafel unter 1280 px schmaler; unter 520 px Fensterhöhe zeigt die Tagesanzeige nur die Zahlen. Schon vorher eng und unverändert offen: Assistent und Leiste nebeneinander bei 768 px (Inhalt unter 100 px).
+- Handy unverändert; dafür liegt Lino nur ein Vorschlagsbild vor, Entscheidung offen.
+- Prüfungen: `web/tests/day-progress.test.ts`, `web/tests/design-tokens.test.ts`, `web/e2e/sidebar-floating.spec.ts`.
+- Nicht Teil davon: `docs/GESTALTUNG.md`, Grundbausteine, Übersicht und Board (folgen); die Punkte-Optik bleibt.
+
 ## 22.12.2026: Überfahren wieder sichtbar (Karte `2BBC71DF`, f-111eef72; Branch `brain/todolino-sidebar-hover`, kein Deploy)
 
 - Behoben: Seitenleiste, Glocke, Projektliste und alle übrigen Zeilen heben sich beim Überfahren wieder ab, hell und dunkel. Prüfungen: `web/tests/design-tokens.test.ts`, `web/e2e/sidebar-hover.spec.ts`. Nächster Schritt: schwebende Seitenleiste (zweiter PR); die Punkte-Optik bleibt (Lino, 22.12. 16:13).
 
 ## 06.12.2026: Nachforderung Bildansicht (Karte `992DDF0D`, f-c7fc2b1a; Branch `k5/bildansicht-zoom`, kein Deploy)
 
-
-
-
-
-
-
 - Behoben: Blättern (Knöpfe, Zähler, Pfeiltasten, Wischen), Überblick-Vorschaubild und Galeriebild öffnen den Viewer, Doppeltipp Breite ↔ 100 %, Teilen, Desktop-Leiste (kein doppeltes „100 %“, keine doppelte Stufe), Fokus im Zoom-Feld nach dem Öffnen. ADR-Nachtrag in ENTSCHEIDUNGEN.
-
-
 
 - Rote Validierung von 8391de6: `scripts/test-mariadb.sh` scheiterte, weil der Docker-Daemon (colima) aus war, kein Codefehler.
 
-
-
 - Tests: E2E `image-viewer-zoom` (11), `build-status`, `passkey-flow`, `review-*`, `image-viewer-shots` grün; `npm run check` 0 Fehler; vitest grün. Bilder und ein Emulations-Video (kein echtes Gerät) in `docs/screenshots/992ddf0d/`.
-
-
 
 - Stand 22.12.2026: Review `839B2BBB` angenommen, `main` hineingeholt (PR #103). Offen: Handy-Video vom echten Gerät (hier nicht möglich), Deploy (Lino).
 
-
 ## Nachtrag 05.12.2026 – Konzept Regelwerk
-
-
-
-
-
-
 
 Karte `3C7CD471`, f-74f1adb9, Branch `k8/regelwerk-konzept`. Nur Konzept: `docs/konzept-regelwerk.md`, Prototyp, Bilder und PDF unter `design/regelwerk/` (Neubau: `PW_ROOT=<Checkout mit node_modules> node design/regelwerk/render.mjs`). Kein Produktcode. Stand 22.12.2026: Review `D0511D7D` von Lino angenommen, Konzept nach `main` übernommen (PR #66). Nächstes: Umsetzungsschritte aus Abschnitt 8 mit Variante A; noch nicht gebaut.
 
-
 ## Nachtrag 05.12.2026 – CI-Lärm (Karte `57A7D9C0`, f-cca8c600; Branch `k2/ci-laerm`, kein Deploy)
-
-
-
-
-
-
 
 - Entwurfs-PRs überspringen alle CI-Jobs; `ready_for_review` startet den vollen Lauf (`ci.yml`). Kein `schedule`, keine macOS-Runner vorhanden.
 
-
-
 - Rote Läufe in 24 h (29): CI 18 (10 Übersetzungsfehler, davon 5 gepushte Test-zuerst-Stände; 5 `RealtimeProxyTests`; 3 Handbuch/Verträge nicht nachgezogen), E2E 9 (4 `today-count`, 3 `review-variants`, 1 `recurrence-rules`, 1 `sidebar-attention`), Pages 2 (Artefakt, behoben mit `92FA980D`).
 
-
-
 - Offen: Flakes laufen unter `C1A4A15C`/`73582398`.
-
 
 ## 22.12.2026: Gemeinsame Gestaltungsgrundlage (f-7e01a5b0, Branch `brain/app-design-foundation`; kein Deploy)
 
