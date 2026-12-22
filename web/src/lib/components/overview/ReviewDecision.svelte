@@ -107,7 +107,7 @@
 	}
 </script>
 
-<Card class="flex flex-col gap-3 text-sm" data-testid="review" data-task-id={taskID}>
+<Card class="flex flex-col gap-2 p-3 text-sm" data-testid="review" data-task-id={taskID}>
 	<div class="min-w-0">
 		<Badge variant="warning" class="mb-1.5"><ClipboardCheck aria-hidden="true" />{t('forYou.kind.review')}</Badge>
 		{#if context}<p class="text-muted-foreground mb-0.5 text-xs">{context}</p>{/if}
@@ -172,7 +172,7 @@
 	</form>
 	{/if}
 	{#if onopen}
-		<div class="-mx-4 -mb-4 flex border-t px-2.5 py-1.5">
+		<div class="-mx-3 -mb-3 flex border-t px-2 py-1">
 			<Button variant="ghost" size="sm" class="text-ui-accent-ink ml-auto max-sm:w-full max-sm:justify-between" data-testid="card-open" onclick={onopen}>{t('cc.card.open')}<ChevronRight class="size-4" aria-hidden="true" /></Button>
 		</div>
 	{/if}

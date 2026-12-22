@@ -76,7 +76,7 @@
 					<Card class="flex h-full flex-col overflow-hidden rounded-xl p-0">
 					{#if isImage(a.mediaType)}
 						<Button variant="ghost" class="block h-auto w-full rounded-none p-0" tabindex={-1} aria-label={`${t('files.view')}: ${a.filename}`} onclick={() => (viewing = a)}>
-							<img src={api.attachmentPreviewURL(a.id)} alt={t('attachments.preview', { name: a.filename })} class={['bg-muted w-full', tiles ? 'aspect-[4/3]' : 'max-h-72', 'object-contain']} loading="lazy" />
+							<img src={api.attachmentPreviewURL(a.id)} alt={t('attachments.preview', { name: a.filename })} class={['bg-muted w-full', tiles ? 'aspect-[4/3]' : 'max-h-64', 'object-contain']} loading="lazy" />
 						</Button>
 					{:else if tiles}
 						<Button variant="ghost" class="bg-muted text-muted-foreground aspect-[4/3] h-auto w-full rounded-none" tabindex={-1} aria-label={`${t('files.view')}: ${a.filename}`} onclick={() => (viewing = a)}>
@@ -93,7 +93,7 @@
 							</span>
 						</div>
 					{:else}
-						<div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 px-2.5 py-2 text-xs">
+						<div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 px-2.5 py-1 text-xs">
 							<p class="flex min-w-0 flex-1 basis-40 items-center gap-2">
 								{#if !isImage(a.mediaType)}<FileText class="text-muted-foreground size-5 shrink-0" aria-hidden="true" />{/if}
 								<span class="min-w-0 [overflow-wrap:anywhere]"><span class="font-medium">{a.filename}</span> <span class="text-muted-foreground">· {formatSize(a.size)}{#if a.createdAt}{' · '}{t('attachments.uploadedAt', { time: formatUploadTime(a.createdAt) })}{/if}</span></span>
