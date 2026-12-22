@@ -13,6 +13,7 @@
 	import { rememberView, seenView, viewStamp } from '#lib/viewCache.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import SlidersHorizontal from '@lucide/svelte/icons/sliders-horizontal';
+	import DotMeter from '../ui/DotMeter.svelte';
 	import SystemStatusBar from '../overview/SystemStatusBar.svelte';
 	import DashboardWidget from './DashboardWidget.svelte';
 
@@ -128,7 +129,7 @@
 </script>
 
 {#snippet bar(done: number, total: number)}
-	<div class="bg-muted h-2 overflow-hidden rounded-full" aria-hidden="true"><div class="bg-primary h-full rounded-full" style="width: {percent(done, total)}%"></div></div>
+	<DotMeter percent={percent(done, total)} aria-hidden="true" />
 {/snippet}
 
 {#snippet skeleton()}
@@ -171,7 +172,7 @@
 				{#each stations as s (s.stage)}
 					<li class={['bg-muted/50 flex min-w-0 items-center justify-between gap-2 rounded-xl border px-3 py-2 sm:min-h-24 sm:flex-col sm:items-start', s.count > 0 && 'border-primary/50']} data-testid="flow-{s.stage}">
 						<span class="text-xs font-medium [overflow-wrap:anywhere]">{t(`pipelineOverview.${s.stage}` as MessageKey)}</span>
-						<span class="widget-number text-2xl">{s.count}</span>
+						<span class="widget-number font-dot text-2xl">{s.count}</span>
 					</li>
 				{/each}
 			</ol>
@@ -197,7 +198,7 @@
 	{:else if id === 'openTasks'}
 		{#if numbers.open === 0}{@render empty(t('dash.open.empty'))}
 		{:else}
-			<p class="widget-number text-5xl" data-testid="dash-open-count">{numbers.open}</p>
+			<p class="widget-number font-dot text-5xl" data-testid="dash-open-count">{numbers.open}</p>
 			{@render bar(numbers.done, numbers.open + numbers.done)}
 			<p class="text-muted-foreground text-xs">{t('dash.open.split', { done: numbers.done, inProgress: numbers.inProgress, open: numbers.open - numbers.inProgress })}</p>
 			<div>{#each numbers.nextOpen as task (task.taskID)}{@render taskRow(task.taskID, task.title, task.projectName)}{/each}</div>
@@ -205,7 +206,7 @@
 	{:else if id === 'projects'}
 		{#if numbers.projects.length === 0}{@render empty(t('dash.projects.empty'))}
 		{:else}
-			<p class="flex flex-wrap items-baseline gap-2" title={t('dash.projects.hint')}><span class="widget-number text-5xl" data-testid="dash-on-schedule">{onSchedule}</span><span class="text-muted-foreground text-sm">{t('dash.projects.summary', { total: numbers.projects.length })}</span></p>
+			<p class="flex flex-wrap items-baseline gap-2" title={t('dash.projects.hint')}><span class="widget-number font-dot text-5xl" data-testid="dash-on-schedule">{onSchedule}</span><span class="text-muted-foreground text-sm">{t('dash.projects.summary', { total: numbers.projects.length })}</span></p>
 			<ul>
 				{#each numbers.projects as p (p.projectID)}
 					<li>
@@ -241,7 +242,7 @@
 		{@const next = numbers.nextMilestone}
 		{#if !next}{@render empty(t('dash.next.empty'))}
 		{:else}
-			<p class="widget-number text-5xl">{percent(next.done, next.total)} %</p>
+			<p class="widget-number font-dot text-5xl">{percent(next.done, next.total)} %</p>
 			{@render bar(next.done, next.total)}
 			<button type="button" class="text-left text-sm font-medium underline-offset-2 hover:underline [overflow-wrap:anywhere]" onclick={() => onproject(next.projectID)}>{next.projectName}</button>
 			<p class="text-muted-foreground text-xs">

@@ -83,6 +83,8 @@ test('widgets show the numbers of real work', async () => {
 	await page.setViewportSize(DESKTOP);
 	await page.goto('/');
 	await expect(page.getByTestId('dash-open-count')).toHaveText('6');
+	await expect(page.getByTestId('dash-open-count')).toHaveCSS('font-family', /Doto/);
+	await expect(page.getByTestId('widget-projects').locator('.dot-meter').first()).toBeVisible();
 	await expect(page.getByTestId('dash-summary')).toContainText('1 überfällig');
 	await expect(page.getByTestId('dash-on-schedule')).toHaveText('2');
 	await expect(page.getByTestId('widget-dueThisWeek')).toContainText('Elternkonto');

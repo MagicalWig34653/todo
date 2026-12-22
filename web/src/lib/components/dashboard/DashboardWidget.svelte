@@ -33,7 +33,7 @@
 	data-size={widget.size}
 >
 	<div class="flex flex-wrap items-center justify-between gap-2">
-		<h3 class="text-sm font-semibold [overflow-wrap:anywhere]">{name}</h3>
+		<h3 class="label-mono [overflow-wrap:anywhere]">{name}</h3>
 		{#if editing}
 			<div class="flex flex-wrap items-center gap-1">
 				<Button variant="ghost" size="sm" class="size-9 px-0" aria-label={t('dash.moveUp', { name })} disabled={first} onclick={() => onmove(-1)} data-testid="widget-up-{widget.id}"><ArrowUp aria-hidden="true" /></Button>
