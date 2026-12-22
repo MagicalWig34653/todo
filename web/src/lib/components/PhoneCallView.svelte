@@ -337,7 +337,7 @@
 			type="button"
 			class={[
 				'focus-visible:ring-ring flex size-16 items-center justify-center rounded-full transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40',
-				danger ? 'bg-destructive hover:bg-destructive/90 text-white' : filled ? 'bg-foreground text-background' : 'bg-muted text-foreground hover:bg-muted/70'
+				danger ? 'bg-destructive hover:bg-destructive/90 text-white dark:text-background' : filled ? 'bg-foreground text-background' : 'bg-muted text-foreground hover:bg-muted/70'
 			]}
 			aria-label={label}
 			aria-pressed={danger ? undefined : filled}

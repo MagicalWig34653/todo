@@ -4,14 +4,60 @@
 
 
 
+
+
+
+
 - Behoben: Blättern (Knöpfe, Zähler, Pfeiltasten, Wischen), Überblick-Vorschaubild und Galeriebild öffnen den Viewer, Doppeltipp Breite ↔ 100 %, Teilen, Desktop-Leiste (kein doppeltes „100 %“, keine doppelte Stufe), Fokus im Zoom-Feld nach dem Öffnen. ADR-Nachtrag in ENTSCHEIDUNGEN.
+
+
 
 - Rote Validierung von 8391de6: `scripts/test-mariadb.sh` scheiterte, weil der Docker-Daemon (colima) aus war, kein Codefehler.
 
+
+
 - Tests: E2E `image-viewer-zoom` (11), `build-status`, `passkey-flow`, `review-*`, `image-viewer-shots` grün; `npm run check` 0 Fehler; vitest grün. Bilder und ein Emulations-Video (kein echtes Gerät) in `docs/screenshots/992ddf0d/`.
+
+
 
 - Stand 22.12.2026: Review `839B2BBB` angenommen, `main` hineingeholt (PR #103). Offen: Handy-Video vom echten Gerät (hier nicht möglich), Deploy (Lino).
 
+
+## Nachtrag 05.12.2026 – Konzept Regelwerk
+
+
+
+
+
+
+
+Karte `3C7CD471`, f-74f1adb9, Branch `k8/regelwerk-konzept`. Nur Konzept: `docs/konzept-regelwerk.md`, Prototyp, Bilder und PDF unter `design/regelwerk/` (Neubau: `PW_ROOT=<Checkout mit node_modules> node design/regelwerk/render.mjs`). Kein Produktcode. Stand 22.12.2026: Review `D0511D7D` von Lino angenommen, Konzept nach `main` übernommen (PR #66). Nächstes: Umsetzungsschritte aus Abschnitt 8 mit Variante A; noch nicht gebaut.
+
+
+## Nachtrag 05.12.2026 – CI-Lärm (Karte `57A7D9C0`, f-cca8c600; Branch `k2/ci-laerm`, kein Deploy)
+
+
+
+
+
+
+
+- Entwurfs-PRs überspringen alle CI-Jobs; `ready_for_review` startet den vollen Lauf (`ci.yml`). Kein `schedule`, keine macOS-Runner vorhanden.
+
+
+
+- Rote Läufe in 24 h (29): CI 18 (10 Übersetzungsfehler, davon 5 gepushte Test-zuerst-Stände; 5 `RealtimeProxyTests`; 3 Handbuch/Verträge nicht nachgezogen), E2E 9 (4 `today-count`, 3 `review-variants`, 1 `recurrence-rules`, 1 `sidebar-attention`), Pages 2 (Artefakt, behoben mit `92FA980D`).
+
+
+
+- Offen: Flakes laufen unter `C1A4A15C`/`73582398`.
+
+
+## 22.12.2026: Gemeinsame Gestaltungsgrundlage (f-7e01a5b0, Branch `brain/app-design-foundation`; kein Deploy)
+
+- Neue Farben, Schriften (Geist, Geist Mono, Doto, selbst ausgeliefert) und Grundbausteine wirken in allen Bereichen der PWA. Regeln: [GESTALTUNG.md](GESTALTUNG.md), Bereichsaufträge: [karten.md](konzepte/todolino-gestaltung/karten.md) (in Todolino noch anzulegen).
+- Tests: `web/tests/design-tokens.test.ts`, `dot-meter.test.ts` zuerst rot ([Beleg](belege/design-grundlage-rot.txt)), dann grün; E2E `web/e2e/design-foundation.spec.ts`.
+- Offen: Unterkarten je Bereich; Apple-App danach.
 
 ## 22.12.2026: „Holen“ öffnet den Pull Request sofort und setzt nichts Neueres zurück (Karte `E5A5DEC2`, f-be13c562, Branch `brain/deploy-pull-edit-role`; kein Deploy)
 

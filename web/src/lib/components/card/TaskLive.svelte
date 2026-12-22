@@ -130,7 +130,7 @@
 {/snippet}
 
 <section class="flex min-w-0 flex-col gap-3" aria-label={t('live.title')} aria-busy={!loaded && !failed} data-testid="card-live">
-	<h3 class="text-muted-foreground text-xs font-semibold tracking-wide uppercase">{t('live.title')}</h3>
+	<h3 class="label-mono">{t('live.title')}</h3>
 
 	{#if failed && !loaded}
 		<div class="flex flex-wrap items-center gap-2 text-sm" role="alert" data-testid="live-error">
@@ -160,7 +160,7 @@
 		{/if}
 
 		{#if items.length > 0}
-			<h4 class="text-muted-foreground mt-1 text-xs font-semibold tracking-wide uppercase">{t('live.history')}</h4>
+			<h4 class="label-mono mt-1">{t('live.history')}</h4>
 			<ol class="flex flex-col divide-y" data-testid="live-events">
 				{#each items as e (e.id)}
 					{@const key = liveKindKey(e.kind)}

@@ -1,11 +1,14 @@
 @import 'tailwindcss';
-@import '@fontsource-variable/inter';
+@import '@fontsource-variable/geist';
+@import '@fontsource-variable/geist-mono';
+@import '@fontsource-variable/doto';
+@import '../lib/theme/tokens.css';
 
 /* Dark mode is class based (`.dark` on <html>): follows the system by default, the user can pin light or dark (see lib/theme.svelte.ts). */
 @custom-variant dark (&:is(.dark *));
 
 /*
- * Design tokens (shadcn-svelte zinc scale in OKLCH plus one accent). Hand-maintained, see docs/STATUS.md for the toolchain workaround.
+ * The semantic names used by the components (shadcn-svelte) map to the Todolino tokens in lib/theme/tokens.css.
  * Accent = --ui-accent*, used for the active navigation entry, primary calls to action and focus.
  */
 /*
@@ -17,95 +20,72 @@ html {
 	--tabbar-extra: 0px;
 }
 :root {
-	--radius: 0.625rem;
-	--background: oklch(1 0 0);
-	--foreground: oklch(0.141 0.005 285.823);
-	--card: oklch(1 0 0);
-	--card-foreground: oklch(0.141 0.005 285.823);
-	--popover: oklch(1 0 0);
-	--popover-foreground: oklch(0.141 0.005 285.823);
-	--primary: oklch(0.21 0.006 285.885);
-	--primary-foreground: oklch(0.985 0 0);
-	--secondary: oklch(0.967 0.001 286.375);
-	--secondary-foreground: oklch(0.21 0.006 285.885);
-	--muted: oklch(0.967 0.001 286.375);
-	--muted-foreground: oklch(0.47 0.016 285.938);
-	--accent: oklch(0.967 0.001 286.375);
-	--accent-foreground: oklch(0.21 0.006 285.885);
-	--destructive: oklch(0.577 0.245 27.325);
-	--border: oklch(0.92 0.004 286.32);
-	--input: oklch(0.88 0.004 286.32);
+	--radius: 0.875rem;
+	--background: var(--panel);
+	--foreground: var(--text);
+	--card: var(--raised);
+	--card-foreground: var(--text);
+	--popover: var(--raised);
+	--popover-foreground: var(--text);
+	--primary: var(--text);
+	--primary-foreground: var(--raised);
+	--secondary: var(--sunken);
+	--secondary-foreground: var(--text);
+	--muted: var(--sunken);
+	--muted-foreground: var(--text-3);
+	--accent: var(--hover);
+	--accent-foreground: var(--text);
+	--destructive: var(--bad);
+	--border: var(--line);
+	--input: var(--line-strong);
 	--ring: oklch(0.62 0.17 262);
-	--sidebar: oklch(0.985 0 0);
-	--sidebar-foreground: oklch(0.141 0.005 285.823);
-	--sidebar-border: oklch(0.92 0.004 286.32);
+	--sidebar: var(--sunken);
+	--sidebar-foreground: var(--text);
+	--sidebar-border: var(--line);
 	--ui-accent: oklch(0.546 0.215 262.9);
 	--ui-accent-foreground: oklch(1 0 0);
 	--ui-accent-ink: oklch(0.488 0.215 264);
 	--ui-accent-soft: oklch(0.96 0.02 262);
 	/* Purple of the conversation (Telefon T2, concept 3.10): waveform and capsule symbol, never an error or a button. */
 	--call: oklch(0.5 0.2 300);
-	--success: oklch(0.52 0.13 150);
-	--success-soft: oklch(0.96 0.04 150);
-	--warning: oklch(0.55 0.13 70);
-	/* Warning text on light surfaces: --warning itself reaches only about 3.7:1 on the soft warning background (WCAG 1.4.3 needs 4.5:1). */
-	--warning-ink: oklch(0.46 0.12 65);
-	--warning-soft: oklch(0.97 0.05 85);
+	--success: var(--ok);
+	--success-soft: color-mix(in srgb, var(--ok) 10%, var(--raised));
+	--warning: var(--warn);
+	/* Warning text: the token reads at 4.5:1 on every surface, so ink and warning are one colour (tests/design-tokens.test.ts). */
+	--warning-ink: var(--warn);
+	--warning-soft: color-mix(in srgb, var(--warn) 10%, var(--raised));
 	/* Cost parts (page Kosteneffizienz): fixed categorical order, checked for colour vision deficiencies on both surfaces. */
 	--cost-input: #257de0;
 	--cost-cache-write: #f47230;
 	--cost-cache-read: #00b894;
 	--cost-output: #f2a600;
-	--shadow-card: 0 1px 2px oklch(0 0 0 / 5%);
-	--shadow-pop: 0 12px 40px oklch(0 0 0 / 14%);
 	color-scheme: light;
 }
 
 .dark {
-	--background: oklch(0.141 0.005 285.823);
-	--foreground: oklch(0.985 0 0);
-	--card: oklch(0.18 0.006 285.885);
-	--card-foreground: oklch(0.985 0 0);
-	--popover: oklch(0.21 0.006 285.885);
-	--popover-foreground: oklch(0.985 0 0);
-	--primary: oklch(0.92 0.004 286.32);
-	--primary-foreground: oklch(0.21 0.006 285.885);
-	--secondary: oklch(0.274 0.006 286.033);
-	--secondary-foreground: oklch(0.985 0 0);
-	--muted: oklch(0.255 0.006 286.033);
-	--muted-foreground: oklch(0.72 0.015 286.067);
-	--accent: oklch(0.274 0.006 286.033);
-	--accent-foreground: oklch(0.985 0 0);
-	--destructive: oklch(0.704 0.191 22.216);
-	--border: oklch(1 0 0 / 10%);
-	--input: oklch(1 0 0 / 16%);
 	--ring: oklch(0.65 0.17 262);
-	--sidebar: oklch(0.17 0.006 285.885);
-	--sidebar-foreground: oklch(0.985 0 0);
-	--sidebar-border: oklch(1 0 0 / 10%);
 	--ui-accent: oklch(0.62 0.19 262);
 	--ui-accent-foreground: oklch(0.141 0.005 285.823);
 	--ui-accent-ink: oklch(0.75 0.14 262);
 	--ui-accent-soft: oklch(0.27 0.06 262);
 	--call: oklch(0.74 0.15 300);
-	--success: oklch(0.75 0.15 150);
-	--success-soft: oklch(0.27 0.05 150);
-	--warning: oklch(0.8 0.14 80);
-	--warning-ink: var(--warning);
-	--warning-soft: oklch(0.29 0.05 80);
 	--cost-input: #338ced;
 	--cost-cache-write: #e76624;
 	--cost-cache-read: #00a888;
 	--cost-output: #d28e05;
-	--shadow-card: 0 1px 2px oklch(0 0 0 / 30%);
-	--shadow-pop: 0 12px 40px oklch(0 0 0 / 50%);
 	color-scheme: dark;
 }
 
 @theme inline {
-	--font-sans: 'Inter Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+	--font-sans: 'Geist Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+	--font-mono: 'Geist Mono Variable', ui-monospace, SFMono-Regular, Menlo, monospace;
+	/* Dot matrix: key figures and short signs only, never running text, titles or button labels. */
+	--font-dot: 'Doto Variable', 'Geist Mono Variable', monospace;
 	--breakpoint-menu: 768px;
 	--color-background: var(--background);
+	--color-canvas: var(--canvas);
+	--color-sunken: var(--sunken);
+	--color-text-2: var(--text-2);
 	--color-foreground: var(--foreground);
 	--color-card: var(--card);
 	--color-card-foreground: var(--card-foreground);
@@ -171,6 +151,7 @@ html {
 	h2,
 	h3 {
 		text-wrap: balance;
+		letter-spacing: -0.02em;
 	}
 	:focus-visible {
 		outline: 2px solid var(--ring);
@@ -183,6 +164,17 @@ html {
 	[data-tabular] {
 		font-variant-numeric: tabular-nums;
 	}
+}
+
+/* Small section label above a list or a group of fields (12 px is the smallest text anywhere). */
+@utility label-mono {
+	font-family: var(--font-mono);
+	font-size: 0.75rem;
+	line-height: 1rem;
+	font-weight: 500;
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+	color: var(--muted-foreground);
 }
 
 /*

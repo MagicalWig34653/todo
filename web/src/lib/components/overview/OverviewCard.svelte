@@ -1,4 +1,5 @@
 <script lang="ts">
+	import DotMeter from '#lib/components/ui/DotMeter.svelte';
 	import ViaMark from '../ViaMark.svelte';
 	import Timestamp from '../Timestamp.svelte';
 	import type { CommandCard } from '#lib/api.js';
@@ -63,9 +64,7 @@
 			<span class="font-medium" data-tabular>{percent} %</span>
 			<span class="text-muted-foreground truncate" title={sourceLabel}>{sourceLabel}</span>
 		</div>
-		<div class="bg-muted h-1.5 overflow-hidden rounded-full" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent} aria-label={t('cc.card.progress', { percent })}>
-			<div class={['h-full rounded-full', card.lane === 'done' ? 'bg-success' : 'bg-ui-accent']} style:width="{percent}%"></div>
-		</div>
+		<DotMeter class={card.lane === 'done' ? '[--dot-on:var(--success)]' : ''} percent={percent} aria-label={t('cc.card.progress', { percent })} />
 	</div>
 
 	{#if card.agent && (card.agent.claimedLabel || card.agent.jobState)}

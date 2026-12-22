@@ -108,7 +108,7 @@
 	const liveLook = { running: 'text-ui-accent-ink', waiting: 'text-muted-foreground', warning: 'text-warning' } as const;
 	const off = $derived(offSteps(data));
 
-	const heading = 'text-muted-foreground text-xs font-semibold tracking-wide uppercase';
+	const heading = 'label-mono';
 	const prose = '[overflow-wrap:anywhere] whitespace-pre-wrap';
 </script>
 

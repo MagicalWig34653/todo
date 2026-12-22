@@ -1,5 +1,16 @@
 # Arbeitsplan
 
+## Checkpoint 22.12.2026 – Gestaltung der ganzen App, Grundlage (f-7e01a5b0)
+
+Zweig `brain/app-design-foundation`: Tokens, Schriften, Bausteine, Tests ([GESTALTUNG.md](GESTALTUNG.md)). Weiter: PR, CI, Merge; danach die Unterkarten aus [karten.md](konzepte/todolino-gestaltung/karten.md) anlegen und parallel bauen.
+
+## Checkpoint 05.12.2026 – Konzept Regelwerk
+
+
+
+Karte `3C7CD471`, f-74f1adb9, Branch `k8/regelwerk-konzept`. Nur Konzept: `docs/konzept-regelwerk.md`, Prototyp, Bilder und PDF unter `design/regelwerk/` (Neubau: `PW_ROOT=<Checkout mit node_modules> node design/regelwerk/render.mjs`). Kein Produktcode. Stand 22.12.2026: Review `D0511D7D` von Lino angenommen, Konzept nach `main` übernommen (PR #66). Nächstes: Umsetzungsschritte aus Abschnitt 8 mit Variante A; noch nicht gebaut.
+
+
 ## Checkpoint 22.12.2026 – Holen: sofort, ohne Zurücksetzen (`E5A5DEC2`, f-be13c562)
 
 Zweig `brain/deploy-pull-edit-role`: PWA, Server, Vertrag, Handbuch, Tests (Stand in [STATUS](STATUS.md)). Weiter: PR, CI, Merge, E2E auf `main`, Version `v0.10.0` markieren, damit CI das Image baut; Update auf dem Server macht Lino.
