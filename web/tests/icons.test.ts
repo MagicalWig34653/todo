@@ -145,6 +145,15 @@ describe('PWA icons', () => {
 	});
 });
 
+describe('logo in the PWA', () => {
+	const source = (path: string) => readFileSync(new URL(`../src/lib/components/${path}`, import.meta.url), 'utf8');
+
+	it('shows B2 on the sign-in shell and the single-row B beside the name in the sidebar', () => {
+		expect(source('app/AuthShell.svelte')).toContain('src="/logo.svg?v=3"');
+		expect(source('Sidebar.svelte')).toContain('src="/favicon.svg?v=3"');
+	});
+});
+
 describe('Apple app icon design/icon/apple', () => {
 	type Entry = { filename: string; size: string; scale?: string; idiom: string; platform?: string; appearances?: { value: 'dark' | 'tinted' }[] };
 	const entries = (): Entry[] => JSON.parse(apple('AppIcon.appiconset/Contents.json').toString()).images;

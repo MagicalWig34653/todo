@@ -1,5 +1,7 @@
 # Todolino – vier Icon-Entwürfe (November 2026)
 
+> Archiv. Das Icon aus diesem Ordner wurde am 22.12.2026 durch das Logo B2 ersetzt ([`../README.md`](../README.md)); hier genannte Dateien außerhalb des Ordners stehen nur noch in der Git-Historie.
+
 Karte `75EAE344`. **Archiv.** Lino hat am 26.11.2026 Entwurf D gewählt; die fertige Fassung steht in
 [`design/icon/`](../README.md). Der Text unten beschreibt den Stand vor der Wahl.
 

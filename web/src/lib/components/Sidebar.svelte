@@ -72,6 +72,7 @@
 >
 	<!-- Notifications, sidebar toggle -->
 	<div class="flex items-center gap-1 px-3 pt-3 pb-1">
+		<img src="/favicon.svg?v=3" alt="" class="ml-1.5 size-5 shrink-0" />
 		<span class="flex-1 truncate px-1.5 text-sm font-semibold">{t('app.name')}</span>
 		<Popover
 			label={t('notifications.title')}

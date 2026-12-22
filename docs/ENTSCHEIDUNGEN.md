@@ -1199,6 +1199,14 @@ Schlägt die Buchung fehl, wird nur gewarnt (Betrag im Log), ohne Wiederholung; 
 - Technisch entschieden: Zahlen als `summary.dashboard` in `get_command_center` (kein eigenes Werkzeug); Auslastung aus `get_seats` und `get_system_status`; Anordnung im vorhandenen Einstellungsdokument je Konto (Vorarbeit `75aeebd2`); Pfeile statt Ziehen im ersten Wurf.
 - Grund: jede Funktion genau einmal (Oberfläche und MCP), keine neue Tabelle, keine zweite Seite.
 
+## 22.12.2026: Logo B2 eingebaut, kleine Icons B (Karte AB57FEDE)
+
+- Lino (Frage `32392F67`): „Ja B2 aber B wenn das Icon niedrig aufgelöst ist“.
+- Grenze: Icons bis 64 px zeigen B (5 × 5, eine Reihe), größere B2. Grund: darunter verschwimmt das 10er-Raster.
+- Apple: Asset-Katalog mit eigenem Bild je Größe statt Icon-Composer-Paket. Grund: `.icon` kennt nur eine Zeichnung für alle Größen. Preis: kein geschichteter Liquid-Glass-Effekt.
+- PWA-Installationsicons nutzen die helle Fassung (kein Hell/Dunkel im Manifest); Favicon und Logo folgen dem Farbschema.
+- Die Quellen des Icons „Bausteine“ (26.11.) sind entfernt, sie stehen in der Git-Historie.
+
 ## 22.12.2026: Logo, vier Punkt-Haken zur Wahl (Karte AB57FEDE)
 
 - Vorschlag, noch nicht gewählt (`design/icon/drafts-2026-12-22/`): A Haken aus Punkten, B Punktraster (beide aus 6D4BB1C9), neu C wachsender Haken und D zwei Punkte dicker Haken.
