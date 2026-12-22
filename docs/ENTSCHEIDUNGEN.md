@@ -1195,6 +1195,16 @@ Schlägt die Buchung fehl, wird nur gewarnt (Betrag im Log), ohne Wiederholung; 
 - Grund: Am Handy waren nur Mo–Do sichtbar und Termine abgeschnitten, die Pille brach um, am Rechner standen zwei Auswahllisten übereinander.
 - Nachweis: `web/e2e/phone-calendar.spec.ts`.
 
+## 22.12.2026: Plätze stehen oben in „Jetzt“, „Jetzt“ ist fester Eintrag der Navigation (Karte DF6045E5)
+
+- Entscheidung (Lino 5.12.):
+  - „Jetzt“ zeigt oben die Plätze, darunter den bisherigen Inhalt. Eine eigene Seite „Plätze“ gibt es nicht mehr; `/seats` führt auf `/now`.
+  - Hauptnavigation: Für dich · Jetzt · Aufgaben · Projekte · Suche (Seitenleiste und Tableiste). Ergänzt „UX-Umbau Schritt 3“.
+  - Die Zeile „Jetzt · n warten auf dich“ auf „Für dich“ entfällt (zweiter Weg zum selben Ziel). Das ersetzt „Die Zeile ‚Jetzt‘ bleibt“ (07.12., Frage 013114EF) und die Zähl-Entscheidung zu dieser Zeile; die Zahl steht an „Für dich“ in der Navigation. Zurücknehmbar, falls Lino die Zeile behalten will.
+  - Eigene Platz-Kacheln zeigen wieder, woran der Platz arbeitet (Projekt, Karte mit Link) und die Marken wie „Konto #4“; interne Auftragsnummern (`f-…`) werden dort nicht gezeigt. Das übrige Lagebild (Einschätzung, Rückfrage, Verlauf, Fristen) bleibt in der Pipeline (12.12.).
+- Grund: Linos Wunsch zur Karte („wer woran arbeitet, mit Link zur Karte“, „Jetzt wieder in die Seitenleiste“); Regel „jede Funktion genau einmal“ (18.12.).
+- Nachweis: `web/e2e/now-seats.spec.ts`, Bilder `docs/screenshots/now-seats/`.
+
 ## 22.12.2026: Übersicht mit Widgets, Konzept (Karte 6D4BB1C9)
 
 - Bestätigt (Lino 22.12.2026, `docs/konzepte/dashboard-widgets.md`, alle drei Empfehlungen): Übersicht ist die Startseite und ersetzt den kontoweiten „Überblick“; „Für dich“ bleibt eigene Seite; das Board über alle Projekte entfällt (Board je Projekt); „im Plan“ kommt aus Aufgaben- und Meilensteinterminen.

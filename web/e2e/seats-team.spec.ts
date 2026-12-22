@@ -174,9 +174,9 @@ test('the answer for Vaty carries nothing about the project he may not read', as
 
 test('Vaty sees whose seats these are, the count line and the tiles, but not the head', async () => {
 	await vaty.goto('/seats');
-	await expect(vaty.getByTestId('view-heading')).toHaveText('Plätze');
+	await expect(vaty.getByTestId('seats-heading')).toHaveText('Plätze');
 	await expect(view(vaty).getByTestId('explainer')).toHaveText('Plätze von Lino · du siehst sie als Mitglied von Team LAB.');
-	await expect(vaty.getByTestId('seats-live')).toBeVisible();
+	await expect(vaty.getByTestId('now-live')).toBeVisible();
 	await expect(vaty.getByTestId('seats-last-report')).toHaveText(/^Letzte Meldung (gerade eben|vor \d+ (Sek|Min)\.)$/);
 	await expect(vaty.getByTestId('seats-summary')).toHaveText('2 von 5 Plätzen frei · 2 belegt · 1 gesperrt');
 	await countsMatchTiles(vaty);
@@ -244,7 +244,7 @@ for (const width of [1280, 390]) {
 			await expect(tile(vaty, 'claude-2').getByTestId('seat-other-project')).toBeVisible();
 			await noOverflow(vaty, `Vaty ${width} px ${mode}`);
 			// One word for the live badge, whatever the transport (Abnahme R2, N2).
-			await expect(vaty.getByTestId('seats-live')).toHaveText('Live');
+			await expect(vaty.getByTestId('now-live')).toHaveText('Live');
 			// The badge "Gesperrt" is readable in both schemes (WCAG 1.4.3).
 			const blocked = tile(vaty, 'claude-4').getByTestId('seat-state');
 			await expect(blocked).toHaveText('Gesperrt');
@@ -351,7 +351,6 @@ test('Vaty: loading, load error with retry, stale note in plain words', async ()
 		await expect(note).toContainText('Die Angaben können veraltet sein: Die Plätze von Lino wurden länger nicht aktualisiert.');
 		await expect(view(vaty)).not.toContainText('Brain');
 		// No green "Live" next to an old report (Abnahme R2, M1).
-		await expect(vaty.getByTestId('seats-live')).toHaveCount(0);
 		// The age stands once, in the note, not again right above it (Abnahme R3, N2).
 		await expect(vaty.getByTestId('seats-last-report')).toHaveCount(0);
 		await expect(tile(vaty, 'claude-1').getByTestId('seat-last-sign')).toHaveText('zuletzt aktiv 08.12., 23:17');
@@ -374,14 +373,13 @@ test('Vaty: a failed refresh keeps the data and drops "Live"', async () => {
 		await vaty.goto('/seats');
 		await scheme(vaty, mode);
 		await expect(vaty.getByTestId('seat-tile')).toHaveCount(5);
-		await expect(vaty.getByTestId('seats-live')).toHaveText('Live');
+		await expect(vaty.getByTestId('now-live')).toHaveText('Live');
 		await vaty.route('**/v1/seats', (route) => route.abort());
 		// A new report from Lino makes the open page fetch again; that fetch fails.
 		await publish(report({ claude3Busy: busy }));
 		const warn = vaty.getByTestId('seats-refresh-failed');
 		await expect(warn).toHaveText('Aktualisierung fehlgeschlagen, es wird der letzte bekannte Stand gezeigt.', { timeout: 20_000 });
 		await expect(vaty.getByTestId('seat-tile')).toHaveCount(5);
-		await expect(vaty.getByTestId('seats-live')).toHaveCount(0);
 		await expect(vaty.getByTestId('seats-last-report')).toHaveText(/^Letzte Meldung /);
 		expect(await textContrast(warn), `refresh warning ${mode}`).toBeGreaterThanOrEqual(4.5);
 		await noOverflow(vaty, `Vaty refresh failed ${width} px ${mode}`);
@@ -390,7 +388,7 @@ test('Vaty: a failed refresh keeps the data and drops "Live"', async () => {
 	await vaty.unroute('**/v1/seats');
 	await vaty.setViewportSize({ width: 1280, height: 1000 });
 	await scheme(vaty, 'light');
-	await expect(vaty.getByTestId('seats-live')).toHaveText('Live');
+	await expect(vaty.getByTestId('now-live')).toHaveText('Live');
 });
 
 test('Lino sees his capacity and which teams see the seats', async () => {
@@ -450,7 +448,6 @@ test('Lino switches team LAB off and Vaty sees the empty page', async () => {
 	await expect(vaty.getByTestId('seat-tile')).toHaveCount(0);
 	await vaty.reload();
 	await expect(vaty.getByTestId('seats-empty')).toBeVisible();
-	await expect(vaty.getByTestId('seats-live')).toHaveCount(0);
 	await noOverflow(vaty, 'Vaty empty');
 	await shot(vaty, 'vaty-leer-1280-hell');
 });

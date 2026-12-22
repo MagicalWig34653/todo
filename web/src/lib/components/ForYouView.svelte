@@ -41,12 +41,11 @@
 	import Responsibility from './Responsibility.svelte';
 	import ReviewDecision from './overview/ReviewDecision.svelte';
 	import { buildEventHead, buildStatusOf } from '#lib/now.js';
-	import NowEntry from './NowEntry.svelte';
 	import WaitingDeploys from './deploy/WaitingDeploys.svelte';
 	import { waitingOf } from '#lib/waitingDeploys.js';
 	import Sparkles from '@lucide/svelte/icons/sparkles';
 
-	let { onnow, onview, onchat }: { onnow?: () => void; onview?: (v: RouteView) => void; onchat?: (projectID: string, key: string) => void } = $props();
+	let { onview, onchat }: { onview?: (v: RouteView) => void; onchat?: (projectID: string, key: string) => void } = $props();
 	const chatCount = $derived(workspace.chatUnread?.forYou.length ?? 0);
 
 	/** What this page showed last (`viewCache`): on screen at once on the next visit, replaced by the fresh answer (card 0923C344). */
@@ -390,7 +389,6 @@
 <section class="mx-auto flex w-full max-w-[720px] flex-col gap-4" data-testid="for-you">
 	<PageHeader title={t('forYou.title')} description={t('forYou.hint')} testid="view-heading" />
 	<WaitingDeploys />
-	{#if onnow}<NowEntry onopen={onnow} />{/if}
 	{#if unsupported}
 		<EmptyState title={t('forYou.unsupported')} icon={Sparkles} />
 		{#if onview}<ForYouMore {onview} />{/if}

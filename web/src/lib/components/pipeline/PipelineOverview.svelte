@@ -583,11 +583,11 @@
 			</div>
 		{/if}
 		{#if snapshot || seats.data?.shared?.length}
-			<Button href="/seats" variant="ghost" class="pipeline-places text-ui-accent-ink" onclick={(event) => {
+			<Button href="/now" variant="ghost" class="pipeline-places text-ui-accent-ink" onclick={(event) => {
 				if (event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
 				event.preventDefault();
-				navigate({ view: 'seats' });
-			}}>{t('nav.seats')}<ArrowUpRight aria-hidden="true" /></Button>
+				navigate({ view: 'now' });
+			}}>{t('area.now')}<ArrowUpRight aria-hidden="true" /></Button>
 		{/if}
 	</header>
 

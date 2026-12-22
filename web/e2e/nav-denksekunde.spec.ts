@@ -209,7 +209,7 @@ for (const [width, height] of [[390, 844], [1280, 800]] as const) {
 		page.on('request', logWrite);
 		await slowApi(page, SEEN_LATENCY_MS);
 		await page.goto('/for-you');
-		await expect(page.getByTestId('now-entry')).toBeVisible();
+		await expect(page.getByTestId('for-you-more')).toBeVisible();
 
 		const home = () => (wide ? page.getByTestId('area-forYou') : page.getByTestId('tab-forYou')).click();
 		const project = () => (wide ? page.locator('#main-nav [data-testid="project-item"]', { hasText: 'Gartenhaus' }).locator('button').first() : page.locator('main [data-testid="project-item"]', { hasText: 'Gartenhaus' }).locator('button').first());
@@ -233,7 +233,7 @@ for (const [width, height] of [[390, 844], [1280, 800]] as const) {
 			await settle();
 			await home();
 			await settle();
-			result[`Jetzt ${visit}`] = await tapUntilText(page, page.getByTestId('now-entry'), '[data-testid="now-view"]', 'Gartenhaus');
+			result[`Jetzt ${visit}`] = await tapUntilText(page, wide ? page.getByTestId('area-now') : page.getByTestId('tab-now'), '[data-testid="now-view"]', 'Gartenhaus');
 			await settle();
 			await toProjects();
 			await settle();
@@ -247,7 +247,6 @@ for (const [width, height] of [[390, 844], [1280, 800]] as const) {
 			result[`Für dich ${visit}`] = await tapUntilText(page, wide ? page.getByTestId('area-forYou') : page.getByTestId('tab-forYou'), '[data-testid="needs-you"]', 'Welche Farbe');
 			for (const [name, href, marker] of [
 				['Aktivität', '/activity', '[data-testid="activity-feed"]:has([data-testid="feed-item"])'],
-				['Plätze', '/seats', '[data-testid="seats-view"]:not(:has([data-testid="seats-loading"]))'],
 				['Kosten', '/costs', '[data-testid="costs-view"]:not(:has([data-testid="costs-loading"]))'],
 				['Brain', '/brain', '[data-testid="brain-view"]:not(:has(p[role="status"]))']
 			] as const) {

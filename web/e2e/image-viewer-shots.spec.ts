@@ -93,7 +93,7 @@ for (const width of [390, 1280]) {
 			await page.screenshot({ path: resolve(SHOTS, `${PREFIX}-${width}-${name}-breite.png`) });
 			if (PREFIX === 'nachher') {
 				await viewer.getByTestId('zoom-200').click();
-				await expect(viewer.getByTestId('zoom-level')).toHaveText('200 %');
+				await expect(viewer.getByTestId('zoom-200')).toHaveAttribute('aria-pressed', 'true');
 				await waitForStableVisuals(page);
 				await page.screenshot({ path: resolve(SHOTS, `${PREFIX}-${width}-${name}-200.png`) });
 			}
