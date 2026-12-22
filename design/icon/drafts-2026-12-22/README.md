@@ -14,4 +14,6 @@ SHARP_MODULE=/opt/homebrew/lib/node_modules/sharp node design/icon/drafts-2026-1
 node --test design/icon/drafts-2026-12-22/marks.test.mjs
 ```
 
+Stand: Frage `0E838879` an Karte `AB57FEDE` gestellt (A empfohlen), Bilder hängen dort.
+
 Nicht geprüft: echte Geräte, Xcode/Icon Composer, Markenrecherche.
