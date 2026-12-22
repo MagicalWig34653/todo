@@ -413,7 +413,31 @@ components:
       properties:
         version:
           type: integer
-          enum: [1]
+          enum: [1, 2]
+          description: Schema-Version; 2 kennt dashboard. Version 1 ohne dashboard wird weiter angenommen.
+        dashboard:
+          type: object
+          required: [widgets]
+          additionalProperties: false
+          description: Layout der Übersicht (Karte 6D4BB1C9). Fehlt der Abschnitt in einer Anfrage, bleibt der gespeicherte Stand; in Antworten steht immer ein Wert (Standard, wenn nichts gespeichert).
+          properties:
+            widgets:
+              type: array
+              maxItems: 8
+              items:
+                type: object
+                required: [id, visible, size]
+                additionalProperties: false
+                properties:
+                  id:
+                    type: string
+                    enum: [greeting, openTasks, projects, utilization, flow, dueThisWeek, activity, nextDone]
+                    description: Jede ID höchstens einmal; die Reihenfolge der Liste ist die Anzeigereihenfolge. Fehlende IDs ergänzt der Client mit Standardwerten.
+                  visible:
+                    type: boolean
+                  size:
+                    type: string
+                    enum: [small, medium, large]
         appearance:
           type: object
           required: [colorScheme, accent, glow]
