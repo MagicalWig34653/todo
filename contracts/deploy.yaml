@@ -1,9 +1,21 @@
 openapi: 3.0.3
 info:
   title: Todolino Deploy-Ziele (SFTP, FTP, FTPS) – Phase 1a bis 3 (Schreiben nur auf Test-Ziele, nur nach Freigabe)
-  version: 1.20.0
+  version: 1.24.0
   description: |
     Karte 354ADE12, ADR 0039, Konzept im Orchestrator docs/konzept-deploy-sftp.md (Abschnitt 8 vor 1–7).
+
+    1.24.0 (Karte E5A5DEC2, Verhalten geändert, keine neuen Felder): POST .../pull-request und MCP open_server_changes_pr setzen den
+    Branch auf den zuletzt hochgeladenen Stand der geholten Dateien (älteste gemeinsame Basis), nicht auf die Spitze des Standard-Branches.
+    Die Antwort nennt diesen Commit als baseCommit. Ein mitgegebenes baseCommit bestimmt nur den Vergleichsinhalt. Ohne bekannten
+    Upload bleibt es bei der Spitze; der Commit nennt die betroffenen Dateien.
+
+    1.23.0 (Karte 6F74579B, additiv): Wartend ist ein Plan mit state requested und expiresAt in der Zukunft; sehen dürfen ihn Konten mit
+    dem Deploy-Recht (edit). Gelistet in GET /v1/command-center summary.waitingDeploys (command-center.yaml 1.20.0), MCP list_for_me
+    deploys und get_overview_now now.deploys (Schema WaitingDeploy unten; ohne Host, Pfad und Dateiliste). Keine neuen Freigabewege:
+    bestätigt und abgelehnt wird nur über die Routen hier. reject nimmt optional {"reason": "..."} (bis 2000 Zeichen). Lehnt genau dieser
+    Aufruf ab, bekommt jede Karte des Plans einen Kommentar der Person „Deploy auf „<Ziel>“ abgelehnt: <Grund>“; Wiederholungen schreiben
+    nichts. Änderungen an Plänen (planen, beantragen, freigeben, ablehnen, ersetzen) lösen Live-Hinweise aus (ADR 0022).
 
     Phase 1a: Ziele mit verschlüsselten Zugangsdaten, Regeln (Ein-/Ausschlüsse, Vorgabe-Ausschlüsse, Pfadzuordnung), Verbindungstest
     und Abgleich nur lesen. Kein Hochladen, kein Holen, kein Löschen auf dem Server.
@@ -97,13 +109,13 @@ info:
     Aufrufer (scripts/deploy-pull-apply.py). Auf dem Server wird nichts geändert.
 
     Pull Request (1.2.0, Phase 2b, ADR 0042, docs/GITHUB-APP-EINRICHTUNG.md): POST .../pull-request legt dieselben Dateien als einen
-    Commit auf baseCommit (Commit des Standard-Branches, zu dem das Manifest gehört) in einem NEUEN Branch server/<a-z, 0-9, -> an
+    Commit auf dem zuletzt hochgeladenen Stand (1.24.0) in einem NEUEN Branch server/<a-z, 0-9, -> an
     (Vorgabe server/<ziel>-JJJJ-MM-TT, belegt: -2 bis -20) und öffnet einen Pull Request gegen den Standard-Branch, über die GitHub-App
     des Betreibers (GITHUB_APP_ID, GITHUB_APP_INSTALLATION_ID, GITHUB_APP_PRIVATE_KEY[_FILE], GITHUB_APP_REPOSITORIES =
     Projekt-ID=owner/repo). Nie main oder andere Refs (400 deploy_branch_forbidden, vor jedem Aufruf an GitHub oder den Zielserver); kein
     Ref wird verschoben oder gelöscht, nichts gemergt. Nur private Repositorys, nur für das Projekt freigegebene. Nie geschrieben werden
     Pipeline-Dateien (Jenkinsfile, .circleci/ u. a.) und Pfade, an denen im Repository ein Symlink, Submodul oder Datei/Ordner-Konflikt
-    steht (blocked_path); Dateien, die im baseCommit schon so sind, fallen weg. Höchstens 500 Dateien, davon 50 Binärdateien je Lauf
+    steht (blocked_path); Dateien, die im verglichenen Stand (baseCommit der Anfrage) schon so sind, fallen weg. Höchstens 500 Dateien, davon 50 Binärdateien je Lauf
     (Rest in remaining); maxBytes Vorgabe 4 MB (REST und MCP). Ohne Konfiguration ok=false deploy_github_not_configured. Schlüssel,
     JWT und Installations-Token der App stehen in keiner Antwort und keinem Log.
 
@@ -149,8 +161,18 @@ info:
     Sperre mit offenem Pull Request (1.20.0, Karte 6D52838B Abnahme R2, additiv): Ein Blocker `server_changed` eines offenen Plans
     (planned, requested) nennt `pullRequest` {number, url}, wenn genau dieser Serverstand (gleicher SHA-256 wie beim Holen, gleiches
     Repo) schon per .../pull-request geholt wurde. Dann ist der nächste Schritt: den Pull Request zusammenführen und neu vorschlagen;
-    ein zweites Holen desselben Stands antwortet weiter deploy_pull_already_open. Hat das Holen die Zeilenenden umgestellt, fehlt
-    `pullRequest` (anderer Hash); das Holen nennt den offenen Pull Request dann selbst.
+    ein zweites Holen desselben Stands antwortet weiter deploy_pull_already_open. Zeilenenden (CRLF/LF)
+    zählen beim Vergleich mit dem geholten Stand nicht (Karte DE32C0E7).
+
+    Geschlossener oder gemergter Server-PR (Karte DE32C0E7, additiv): Hält der geplante Commit die Änderung des Servers gegenüber
+    der Basis des Pull Requests, sperrt die Datei nicht; Plan-Dateien und Vergleichszeilen (`uploadState` older) nennen
+    `takenOverIn` (Nummer des Pull Requests, der sie gebracht hat; 0 unbekannt). Ohne Zusammenführen geschlossen und nicht
+    übernommen: Die Sperre bleibt, der Blocker nennt `closedPullRequest` {number, url} statt `pullRequest`. Den Zustand liest
+    der Server mit `pull_requests: read`.
+
+    Neuer Plan ersetzt geplante (1.22.0, Karte 378144D4, additiv): Schon das Anlegen eines Plans (auch Rückweg) setzt ältere Pläne
+    desselben Ziels, die nur `planned` sind, auf `superseded` mit `supersededBy`. Ein beantragter Plan bleibt bis zum nächsten
+    Beantragen. Damit warten höchstens ein beantragter und ein geplanter Plan je Ziel; 409 deploy_plan_limit entfällt.
 
     Ein Vorschlag je Ziel und Sperren aus dem Git-Verlauf (1.19.0, Karte 6D52838B, additiv): Wird ein Plan beantragt (.../request,
     MCP request_deploy, auch die Freigabe in der PWA beantragt zuerst), werden alle älteren offenen Pläne (planned, requested) desselben
@@ -212,7 +234,10 @@ info:
     Server erneut (jede Abweichung: deploy_plan_stale), sichert vor dem Schreiben und liest danach nach. Grenzen: 500 Dateien, 8 MB je
     Datei, 16 MB Inhalt, 64 MB Sicherung, 10 wartende Pläne je Ziel, 2 Planungen gleichzeitig (409 deploy_planning_busy), 24 Stunden
     Gültigkeit, Sicherungen der letzten 5 Läufe. Statisch erkennbare PHP-Voraussetzungen müssen vor dem ersten Schreiben vorhanden
-    oder im Plan enthalten sein. Todolino schreibt und prüft sie vor ihren Verbrauchern. Danach werden bis zu acht optionale
+    oder im Plan enthalten sein. Todolino schreibt und prüft sie vor ihren Verbrauchern. Keine Voraussetzung sind (1.21.0, Karte
+    3B419B1C, Abgleich requiredUploads und Lauf): ein include/require innerhalb von if (is_file|file_exists|is_readable(<gleicher Pfad>)
+    [&& …]), ein @include sowie Pfade, die kein Upload bringt (Ausschlüsse und Vorgabe-Ausschlüsse des Ziels, außerhalb der
+    Einschlüsse, *.local.php). Liegt eine bedingt geladene Datei im Plan, geht sie weiter vor ihrem Verbraucher. Danach werden bis zu acht optionale
     HTTPS-Adressen per GET geprüft, auch beim Rückweg. Ziele ohne Prüfadresse bleiben für Personen und Agenten nach denselben
     Freigaberegeln nutzbar. Es findet dann nur die Dateiüberprüfung statt. Pfade, in denen Unicode ein "/" mit dem Nachbarzeichen verbindet, sind ungültig
     (deploy_manifest_invalid, auch bei Abgleich, Holen und Pull Request). FTP-Links werden mit LIST -a geprüft.
@@ -257,7 +282,7 @@ paths:
         '401': {description: Keine Personen-Sitzung}
         '403': {description: Nur lesen am Projekt}
         '404': {description: Ziel unbekannt oder nicht sichtbar}
-        '409': {description: 'deploy_plan_limit, deploy_planning_busy'}
+        '409': {description: 'deploy_planning_busy'}
   /v1/deploy-plans/{planID}:
     parameters: [{name: planID, in: path, required: true, schema: {type: string, format: uuid}}]
     get:
@@ -288,17 +313,21 @@ paths:
     parameters: [{name: planID, in: path, required: true, schema: {type: string, format: uuid}}]
     post:
       summary: Ablehnen (Person, edit)
+      requestBody:
+        required: false
+        content: {application/json: {schema: {type: object, properties: {reason: {type: string, maxLength: 2000, description: 'Seit 1.23.0: Kommentar der Person an jeder Karte des Plans.'}}}}}}
       responses:
         '200': {description: Abgelehnt, content: {application/json: {schema: {$ref: '#/components/schemas/DeployPlan'}}}}
+        '400': {description: deploy_plan_invalid (Grund zu lang oder mit Steuerzeichen, Body kein JSON)}
         '409': {description: deploy_plan_decided}
   /v1/deploy-plans/{planID}/rollback:
     parameters: [{name: planID, in: path, required: true, schema: {type: string, format: uuid}}]
     post:
       summary: Rückweg des letzten schreibenden Laufs planen (Person, edit); schreibt nichts
       responses:
-        '200': {description: 'Ergebnis; ok=false mit Fehlercode der Verbindung. Ein neuer Rückweg ersetzt den früher geplanten desselben Laufs (nicht einen beantragten).', content: {application/json: {schema: {$ref: '#/components/schemas/DeployPlanResult'}}}}
+        '200': {description: 'Ergebnis; ok=false mit Fehlercode der Verbindung. Ein neuer Rückweg ersetzt wie jeder Plan die nur geplanten Pläne des Ziels (superseded, 1.22.0), nicht einen beantragten.', content: {application/json: {schema: {$ref: '#/components/schemas/DeployPlanResult'}}}}
         '400': {description: 'deploy_prod_unencrypted, deploy_plan_too_large'}
-        '409': {description: 'deploy_rollback_not_latest, deploy_backup_missing, deploy_plan_stale, deploy_plan_limit, deploy_target_busy, deploy_planning_busy'}
+        '409': {description: 'deploy_rollback_not_latest, deploy_backup_missing, deploy_plan_stale, deploy_target_busy, deploy_planning_busy'}
   /v1/projects/{id}/deploy-targets:
     parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
     get:
@@ -470,7 +499,7 @@ paths:
               type: object
               properties:
                 files: {type: array, maxItems: 50000, items: {$ref: '#/components/schemas/ManifestEntry'}, description: 'Manifest des Repo-Stands bei baseCommit; ohne files liest der Server GitHub'}
-                baseCommit: {type: string, description: 'volle Commit-ID (40 oder 64 Hex) auf dem Standard-Branch; Pflicht mit files, sonst Vorgabe Spitze des Standard-Branches'}
+                baseCommit: {type: string, description: 'verglichener Stand, volle Commit-ID (40 oder 64 Hex) auf dem Standard-Branch; Pflicht mit files, sonst Vorgabe Spitze. Der neue Branch startet am zuletzt hochgeladenen Stand (1.24.0)'}
                 paths: {type: array, maxItems: 5000, items: {type: string}}
                 maxBytes: {type: integer, minimum: 1, maximum: 16777216, description: Vorgabe 4194304}
                 eol: {type: string, enum: [lf, keep]}
@@ -561,6 +590,30 @@ paths:
         '404': {description: Unbekannt}
 components:
   schemas:
+    WaitingDeploy:
+      type: object
+      description: 'Seit 1.23.0: ein beantragter, nicht abgelaufener Plan, den dieses Konto entscheiden darf.'
+      required: [planID, targetID, targetName, stage, kind, projectID, projectName, upload, delete, blocked, ownProposal, expiresAt, cards]
+      properties:
+        planID: {type: string, format: uuid}
+        targetID: {type: string, format: uuid}
+        targetName: {type: string}
+        stage: {type: string, enum: [test, prod]}
+        kind: {type: string, enum: [upload, rollback]}
+        projectID: {type: string, format: uuid}
+        projectName: {type: string}
+        ref: {type: string}
+        refClaimed: {type: boolean, description: "ref is only the caller's claim (files sent with the plan), not read from GitHub"}
+        commitTitle: {type: string}
+        upload: {type: integer}
+        delete: {type: integer}
+        blocked: {type: boolean, description: 'Gesperrt (Serverstand geändert oder unklar): nur im vollen Plan entscheiden.'}
+        note: {type: string}
+        requestedAt: {type: string, format: date-time}
+        requestedBy: {type: string}
+        ownProposal: {type: boolean}
+        expiresAt: {type: string, format: date-time}
+        cards: {type: array, items: {type: object, properties: {taskID: {type: string, format: uuid}, title: {type: string}}}}
     DeployPlanResult:
       type: object
       required: [ok]
@@ -609,8 +662,8 @@ components:
         expiresAt: {type: string, format: date-time}
         overrideDrift: {type: boolean}
         summary: {type: object, properties: {upload: {type: integer}, delete: {type: integer}, unchanged: {type: integer}, serverOnly: {type: integer}, blocked: {type: integer}, skipped: {type: integer}}}
-        files: {type: array, maxItems: 500, items: {type: object, required: [path, serverPath, action, reason], properties: {path: {type: string}, serverPath: {type: string}, action: {type: string, enum: [upload, delete]}, reason: {type: string, enum: [new, changed, older, drift, restore, remove]}, oldSize: {type: integer}, newSize: {type: integer}}}}
-        blockers: {type: array, items: {type: object, required: [path, serverPath, reason, overridable], properties: {path: {type: string}, serverPath: {type: string}, reason: {type: string, enum: [unknown_server_state, server_newer, server_changed, server_deleted, symlink, unverified]}, overridable: {type: boolean}, serverModified: {type: string, format: date-time}, pullRequest: {type: object, required: [number, url], description: '1.20.0: server_changed, Serverstand liegt schon in diesem offenen Pull Request', properties: {number: {type: integer}, url: {type: string}}}}}}
+        files: {type: array, maxItems: 500, items: {type: object, required: [path, serverPath, action, reason], properties: {takenOverIn: {type: integer}, path: {type: string}, serverPath: {type: string}, action: {type: string, enum: [upload, delete]}, reason: {type: string, enum: [new, changed, older, drift, restore, remove]}, oldSize: {type: integer}, newSize: {type: integer}}}}
+        blockers: {type: array, items: {type: object, required: [path, serverPath, reason, overridable], properties: {closedPullRequest: {type: object, required: [number, url], properties: {number: {type: integer}, url: {type: string}}}, path: {type: string}, serverPath: {type: string}, reason: {type: string, enum: [unknown_server_state, server_newer, server_changed, server_deleted, symlink, unverified]}, overridable: {type: boolean}, serverModified: {type: string, format: date-time}, pullRequest: {type: object, required: [number, url], description: '1.20.0: server_changed, Serverstand liegt schon in diesem offenen Pull Request', properties: {number: {type: integer}, url: {type: string}}}}}}
         findings: {type: array, items: {type: object, required: [path, serverPath, reason], properties: {path: {type: string}, serverPath: {type: string}, reason: {type: string, enum: [secret_name, blocked_path, secret_content, excluded]}}}}
         blocked: {type: boolean}
         overridable: {type: boolean, description: gesperrt, aber jede Sperre ist übergehbar}
@@ -855,10 +908,11 @@ components:
               serverPath: {type: string}
               status: {type: string, enum: [same, new, changed, serverOnly, unverified]}
               uploadState: {type: string, enum: [new, changed, older, conflict, unverified], description: 'Einstufung für die Vorauswahl anhand des letzten bekannten Serverstands und Commit-Datums (1.13.0)'}
+              takenOverIn: {type: integer, description: 'Karte DE32C0E7: Änderung eines geschlossenen Server-PRs ist im Commit; Nummer, die sie brachte (0 unbekannt)'}
               repoSize: {type: integer}
               repoModified: {type: string, format: date-time, description: 'Letzter Git-Commit der Datei im verglichenen Stand, soweit im Vorschau-Budget ermittelbar'}
               serverSize: {type: integer}
-              requiredUploads: {type: array, items: {type: string}, description: 'Noch nicht auf dem Server vorhandene PHP-Voraussetzungen'}
+              requiredUploads: {type: array, items: {type: string}, description: 'Noch nicht auf dem Server vorhandene PHP-Voraussetzungen, die ein Upload bringen kann (1.21.0: ohne bedingte Includes, @include, Ausgeschlossenes und *.local.php)'}
               wasRolledBack: {type: boolean, description: 'Datei des gleichen Commits, die der letzte Rückweg nach einer fehlgeschlagenen HTTP-Prüfung zurückgenommen hat'}
               pullRequest:
                 type: object

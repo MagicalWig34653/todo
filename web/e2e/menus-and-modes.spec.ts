@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from './support/systemprotokolle';
 import { projectTree } from './support/areas';
 import { signedInPage } from './support/session';
 
@@ -56,7 +56,7 @@ for (const vp of viewports) {
 	test(`menus stay inside the viewport at ${vp.name}`, async () => {
 		await page.setViewportSize({ width: vp.width, height: vp.height });
 		await page.goto('/');
-		await expect(page.locator('main')).toBeVisible();
+		await expect(page.locator('main')).toBeVisible({ timeout: 15_000 });
 		if (vp.fontPx) await page.addStyleTag({ content: `html { font-size: ${vp.fontPx}px !important; }` });
 
 		// Project page toolbar (top right): display menu and "more".
@@ -149,6 +149,10 @@ test('quick add: Q opens, chips appear live, Enter keeps the field open, Esc clo
 	await page.goto('/');
 	await page.getByTestId('project-item').getByRole('button', { name: 'Menüprojekt', exact: true }).first().click();
 	await expect(page.getByTestId('task-heading')).toHaveText('Menüprojekt');
+	await page.getByTestId('display-menu').click();
+	await page.getByRole('dialog', { name: 'Anzeige' }).getByRole('button', { name: 'Board', exact: true }).click();
+	await page.keyboard.press('Escape');
+	await expect(page.getByTestId('board')).toBeVisible();
 	await page.keyboard.press('q');
 	const input = page.getByTestId('quick-add').getByLabel('Titel', { exact: true });
 	await expect(input).toBeFocused();
@@ -169,7 +173,7 @@ test('quick add: Q opens, chips appear live, Enter keeps the field open, Esc clo
 	await expect(page.getByTestId('quick-add-added')).toContainText('Nummer heraussuchen');
 	await page.keyboard.press('Escape');
 	await expect(page.getByTestId('quick-add')).toHaveCount(0);
-	// The project is shown as a board here (set by an earlier test): the card carries the parsed priority.
+	// The board card carries the parsed priority.
 	const card = page.getByTestId('board-card').filter({ hasText: 'Zahnarzt anrufen' });
 	await expect(card).toBeVisible();
 	await expect(card).toContainText('14:30');

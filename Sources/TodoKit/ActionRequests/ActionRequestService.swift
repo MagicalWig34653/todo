@@ -20,30 +20,20 @@ struct ConfirmableAction: Sendable {
 /// MCP error: the call was turned into a request, nothing happened yet.
 struct ConfirmationRequired: Error {
     let requestID: UUID
+    /// `delete_attachments`: one request per item.
+    var allIDs: [UUID]? = nil
 }
 
 enum ConfirmableActions {
-    static let all: [String: ConfirmableAction] = Dictionary(uniqueKeysWithValues: ([deleteProject, deleteTask, transferOwner, deleteColumn, deleteCriterion, deleteMilestone] + discoveryActions + sharingActions + activityActions + [ConnectionRequestService.action]).map { ($0.tool, $0) })
+    private static let single: [ConfirmableAction] = [deleteProject, deleteTask, transferOwner, deleteColumn, deleteCriterion, deleteMilestone,
+                                                      releaseVoiceProject, ConnectionRequestService.action]
+    static let all: [String: ConfirmableAction] = Dictionary(uniqueKeysWithValues: (single + discoveryActions + sharingActions + activityActions).map { ($0.tool, $0) })
 
     private static func id(_ args: [String: String], _ key: String) throws -> UUID {
         guard let raw = args[key], let id = UUID(uuidString: raw) else { throw Abort(.badRequest, reason: "invalid_\(key)") }
         return id
     }
     private static func plural(_ n: Int, _ one: String, _ many: String) -> String { "\(n) \(n == 1 ? one : many)" }
-
-    /// Project plus all descendants.
-    private static func subtree(of root: UUID, on db: any Database) async throws -> Set<UUID> {
-        var children: [UUID: [UUID]] = [:]
-        for p in try await Project.query(on: db).all() {
-            if let parent = p.parentID, let pid = p.id { children[parent, default: []].append(pid) }
-        }
-        var result: Set<UUID> = [root]
-        var queue = [root]
-        while let next = queue.popLast() {
-            for child in children[next] ?? [] where result.insert(child).inserted { queue.append(child) }
-        }
-        return result
-    }
 
     static let deleteProject = ConfirmableAction(
         tool: "delete_project",
@@ -53,7 +43,7 @@ enum ConfirmableActions {
             let project = try await access.project(projectID)
             try await access.requireDeletion(project)
             if let raw = args["version"], let v = Int(raw), v != project.version { throw Abort(.conflict, reason: "version_conflict") }
-            let ids = try await subtree(of: projectID, on: db)
+            let ids = try await Project.subtree(of: projectID, on: db)
             let tasks = try await TodoTask.query(on: db).filter(\.$projectID ~~ Array(ids)).count()
             let subs = ids.count - 1
             var text = "Projekt „\(project.name)“ mit \(plural(tasks, "Aufgabe", "Aufgaben"))"
@@ -128,12 +118,24 @@ enum ConfirmableActions {
         })
 }
 
+struct DecisionResult: Content {
+    let id: UUID
+    /// State after the call; nil when the request could not be decided at all (`code` says why).
+    let state: String?
+    let code: String
+}
+
+/// A decision by a connection instead of the person: checks under the decision's transaction and returns what to record
+/// once the decision stands (nothing is recorded when the action fails, because nothing happened).
+typealias AgentCheck = @Sendable (ActionRequest, any Database) async throws -> (@Sendable (any Database) async throws -> Void)
+
 struct ActionRequestService: Sendable {
     let user: User
     let db: any Database
 
+    /// The agent's `reason` is only shown to the person; the same deletion asked with another reason is the same request.
     static func fingerprint(grantID: UUID?, tool: String, args: [String: String]) -> String {
-        let canonical = args.keys.sorted().map { "\($0)=\(args[$0] ?? "")" }.joined(separator: "&")
+        let canonical = args.keys.filter { $0 != "reason" }.sorted().map { "\($0)=\(args[$0] ?? "")" }.joined(separator: "&")
         return AuthSupport.hash("\(grantID?.uuidString ?? "-")|\(tool)|\(canonical)")
     }
 
@@ -173,7 +175,7 @@ struct ActionRequestService: Sendable {
         case nil, "all": break
         case "pending": q = q.filter(\.$state == "pending").filter(\.$expiresAt > now)
         case let s?:
-            guard ["confirmed", "rejected", "expired", "executed", "failed"].contains(s) else { throw Abort(.badRequest, reason: "invalid_state") }
+            guard ["confirmed", "rejected", "expired", "executed", "failed", "withdrawn"].contains(s) else { throw Abort(.badRequest, reason: "invalid_state") }
             q = q.filter(\.$state == s)
         }
         return try await q.sort(\.$createdAt, .descending).sort(\.$id).limit(100).all()
@@ -181,16 +183,38 @@ struct ActionRequestService: Sendable {
 
     func get(_ id: UUID) async throws -> ActionRequest { try await owned(id) }
 
-    func reject(_ id: UUID) async throws -> ActionRequest {
+    /// MariaDB (snapshot isolation) gives up a whole transaction when another one wrote in between and asks for it again
+    /// (error 1020 "Record has changed since last read", 1213 "Deadlock found"). Card DCF70AB8.
+    private static func isConflict(_ error: any Error) -> Bool {
+        let text = String(reflecting: error)
+        return text.contains("Record has changed since last read") || text.contains("Deadlock found")
+    }
+
+    /// Runs `work` (one whole transaction) again after such a conflict; nothing of the failed attempt is committed.
+    private static func restarting<T>(_ work: () async throws -> T) async throws -> T {
+        for attempt in 1...4 {
+            do { return try await work() }
+            catch where isConflict(error) { try await Task.sleep(for: .milliseconds(50 * attempt)) }
+        }
+        return try await work()
+    }
+
+    func reject(_ id: UUID, agent: AgentCheck? = nil) async throws -> ActionRequest {
+        try await Self.restarting { try await rejectOnce(id, agent: agent) }
+    }
+
+    private func rejectOnce(_ id: UUID, agent: AgentCheck?) async throws -> ActionRequest {
         try await db.transaction { tx in
             try await lockRow(table: ActionRequest.schema, id: id, on: tx)
             let r = try await ActionRequestService(user: user, db: tx).owned(id)
             switch r.state {
             case "rejected": return r
             case "pending":
+                let record = try await agent?(r, tx)
                 guard r.expiresAt > Date() else { r.state = "expired"; try await r.save(on: tx); throw Abort(.gone, reason: "request_expired") }
                 r.state = "rejected"; r.decidedAt = Date(); try await r.save(on: tx)
                 try await ConnectionRequestService.recordRejection(r, on: tx)
+                try await record?(tx)
                 return r
             case "expired": throw Abort(.gone, reason: "request_expired")
             default: throw Abort(.conflict, reason: "already_decided")
@@ -198,8 +222,29 @@ struct ActionRequestService: Sendable {
         }
     }
 
+    /// Card 5E80AD8D: the asking connection takes back its own open request (MCP `withdraw_action_request`). Only `pending`
+    /// ones of this grant; asking again is harmless; every decided state stays as it is. Nothing ran, so nothing to undo.
+    static func withdraw(_ id: UUID, grantID: UUID, user: User, on db: any Database) async throws -> ActionRequest {
+        try await db.transaction { tx in
+            try await lockRow(table: ActionRequest.schema, id: id, on: tx)
+            let r = try await ActionRequestService(user: user, db: tx).owned(id)
+            guard r.grantID == grantID else { throw Abort(.notFound) }
+            switch r.state {
+            case "withdrawn": return r
+            case "pending" where r.expiresAt > Date():
+                r.state = "withdrawn"; r.decidedAt = Date(); try await r.save(on: tx)
+                return r
+            default: throw Abort(.conflict, reason: "not_pending")
+            }
+        }
+    }
+
     /// Confirm and run. A second confirmation returns the stored outcome without running anything again.
-    func confirm(_ id: UUID, drop: [UUID] = []) async throws -> ActionRequest {
+    func confirm(_ id: UUID, drop: [UUID] = [], agent: AgentCheck? = nil) async throws -> ActionRequest {
+        try await Self.restarting { try await confirmOnce(id, drop: drop, agent: agent) }
+    }
+
+    private func confirmOnce(_ id: UUID, drop: [UUID], agent: AgentCheck?) async throws -> ActionRequest {
         struct Failed: Error { let code: String }
         do {
             return try await db.transaction { tx in
@@ -208,7 +253,7 @@ struct ActionRequestService: Sendable {
                 let r = try await ActionRequestService(user: user, db: tx).owned(id)
                 switch r.state {
                 case "executed", "failed": return r
-                case "rejected": throw Abort(.conflict, reason: "already_decided")
+                case "rejected", "withdrawn": throw Abort(.conflict, reason: "already_decided")
                 case "expired": throw Abort(.gone, reason: "request_expired")
                 default: break
                 }
@@ -218,6 +263,8 @@ struct ActionRequestService: Sendable {
                     guard r.tool == ConnectionRequestService.tool else { throw Abort(.badRequest, reason: "cannot_drop_projects") }
                     try ConnectionRequestService.strike(drop, from: &r.args)
                 }
+                // Lock order of ADR 0032: mandate and grants before anything the action touches.
+                let record = try await agent?(r, tx)
                 guard let action = ConfirmableActions.all[r.tool] else { throw Failed(code: "unknown_action") }
                 // The connection's limits apply at execution time too.
                 guard let grantID = r.grantID, let grant = try await OAuthGrant.find(grantID, on: tx), !grant.revoked else { throw Failed(code: "connection_revoked") }
@@ -233,9 +280,11 @@ struct ActionRequestService: Sendable {
                     if !drop.isEmpty { r.summary = description.summary; r.impact = description.impact }
                     r.state = "executed"; r.result = ActionResult(ok: true, code: code)
                 } catch let e as Failed { throw e }
-                catch { throw Failed(code: Self.code(error)) }
+                // A conflict is no outcome of the action: roll back and run again instead of recording "failed" for good.
+                catch where !Self.isConflict(error) { throw Failed(code: Self.code(error)) }
                 r.decidedAt = Date(); r.executedAt = Date()
                 try await r.save(on: tx)
+                try await record?(tx)
                 return r
             }
         } catch let failure as Failed {
@@ -252,6 +301,29 @@ struct ActionRequestService: Sendable {
                 return r
             }
         }
+    }
+
+    /// Card E0BAE513: one tap decides a bundle. Every request runs on its own (same rights checks as the single route),
+    /// so one that cannot run does not stop the others.
+    func decide(_ decision: String, ids: [UUID], agent: AgentCheck? = nil) async throws -> [DecisionResult] {
+        guard ["confirm", "reject"].contains(decision) else { throw Abort(.badRequest, reason: "invalid_decision") }
+        guard (1...500).contains(ids.count) else { throw Abort(.badRequest, reason: "invalid_ids") }
+        var results: [DecisionResult] = []
+        for id in ids {
+            do {
+                let r = decision == "confirm" ? try await confirm(id, agent: agent) : try await reject(id, agent: agent)
+                results.append(DecisionResult(id: id, state: r.state, code: r.result?.code ?? r.state))
+            } catch let error as any AbortError {
+                results.append(DecisionResult(id: id, state: nil, code: Self.code(error)))
+            } catch {
+                // Card DCF70AB8: a database error on one entry must not answer 500 for the whole batch (what ran before
+                // would stay unreported). Its transaction rolled back, so it is still open.
+                // Fixed words, so a recurrence is found in the server log (docs/STATUS.md, card DCF70AB8).
+                db.logger.error("action_requests.decide_item_failed decision=\(decision) id=\(id): \(String(reflecting: error))")
+                results.append(DecisionResult(id: id, state: nil, code: "server_error"))
+            }
+        }
+        return results
     }
 
     static func code(_ error: any Error) -> String {
@@ -274,6 +346,7 @@ struct ActionRequestController: RouteCollection {
     func boot(routes: any RoutesBuilder) throws {
         let g = routes.grouped("v1", "action-requests")
         g.get(use: list)
+        g.post("decide", use: decide)
         g.get(":id", use: get)
         g.post(":id", "confirm", use: confirm)
         g.post(":id", "reject", use: reject)
@@ -294,6 +367,18 @@ struct ActionRequestController: RouteCollection {
     @Sendable func confirm(_ req: Request) async throws -> ActionRequestDTO {
         let drop = req.body.data == nil ? [] : (try req.content.decode(ConfirmBody.self).dropProjectIDs ?? [])
         return try ActionRequestDTO(try await service(req).confirm(id(req), drop: drop))
+    }
+    struct DecideBody: Content { var decision: String; var ids: [UUID] }
+    struct DecideResponse: Content { var results: [DecisionResult] }
+    @Sendable func decide(_ req: Request) async throws -> DecideResponse {
+        let body = try req.content.decode(DecideBody.self)
+        do {
+            return DecideResponse(results: try await service(req).decide(body.decision, ids: body.ids))
+        } catch let error where !(error is any AbortError) {
+            // What still answers 500 here (e.g. the session cannot be read) is marked too.
+            req.logger.error("action_requests.decide_failed ids=\(body.ids.count): \(String(reflecting: error))")
+            throw error
+        }
     }
     @Sendable func reject(_ req: Request) async throws -> ActionRequestDTO { try ActionRequestDTO(try await service(req).reject(id(req))) }
 }

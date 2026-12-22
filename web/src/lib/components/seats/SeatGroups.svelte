@@ -14,6 +14,7 @@
 		level = 3,
 		idPrefix = 'seats-group',
 		owner = '',
+		capacity = false,
 		instant,
 		me = null
 	}: {
@@ -22,6 +23,7 @@
 		level?: 3 | 4;
 		idPrefix?: string;
 		owner?: string;
+		capacity?: boolean;
 		/** Own seats only: the card waiting on the instant seat and what to do when it changes. */
 		me?: string | null;
 		instant?: { assignment: SeatInstant | null; onchange: (next: SeatInstant | null) => void; offer: boolean };
@@ -42,7 +44,7 @@
 						{#if instant && byHand(seat)}
 							<InstantSeatTile {seat} {ref} assignment={seat.assigned ? instant.assignment : null} onchange={instant.onchange} level={level === 3 ? 4 : 5} />
 						{:else}
-							<SeatTile {seat} {ref} {owner} {me} level={level === 3 ? 4 : 5} />
+							<SeatTile {seat} {ref} {owner} {me} {capacity} level={level === 3 ? 4 : 5} />
 						{/if}
 					{/each}
 			</ul>

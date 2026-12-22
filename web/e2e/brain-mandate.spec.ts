@@ -1,9 +1,10 @@
 import { mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { expect, request, test, type APIRequestContext, type Locator, type Page } from '@playwright/test';
+import { expect, request, test, type APIRequestContext, type Locator, type Page } from './support/systemprotokolle';
 import { connect as connectGrant, mcp as mcpTool, mcpCall, type Connection } from './support/oauth';
 import { signedInPage } from './support/session';
+import { waitForStableVisuals } from './support/visuals';
 
 // Needs a fresh backend database (first account via the bootstrap token):
 //   npx playwright test e2e/brain-mandate.spec.ts --project=chromium   (also --project=webkit)
@@ -85,13 +86,13 @@ const shot = async (name: string) => {
 	// the middle of the page. Instead the viewport is made as tall as the content, so one real frame shows everything in place.
 	const { width, height } = page.viewportSize()!;
 	await page.setViewportSize({ width, height: 4000 });
-	await page.waitForTimeout(300);
+	await waitForStableVisuals(page);
 	const bottom = await page.evaluate(() =>
 		Math.max(...['bm-intro', 'bm-list', 'bm-form-card', 'bm-audit'].map((id) => document.querySelector(`[data-testid="${id}"]`)?.getBoundingClientRect().bottom ?? 0))
 	);
 	// Room below the last card; on a phone the fixed bottom bar needs its own space.
 	await page.setViewportSize({ width, height: Math.ceil(bottom) + (width < 600 ? 110 : 40) });
-	await page.waitForTimeout(400);
+	await waitForStableVisuals(page);
 	await page.evaluate(() => window.scrollTo(0, 0));
 	await page.screenshot({ path: `${SHOTS}/${name}.png` });
 	await page.setViewportSize({ width, height });

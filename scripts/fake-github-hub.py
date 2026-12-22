@@ -9,6 +9,7 @@ suspend, uninstall). It deliberately does not restrict which branch may be writt
 
 Usage: fake-github-hub.py PORT CONFIG.json JOURNAL
 """
+import socketserver
 import html, importlib.util, json, os, secrets, sys, urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -133,6 +134,7 @@ class Handler(BaseHTTPRequestHandler):
         if len(parts) == 6 and parts[3] == "collaborators" and parts[5] == "permission":
             if parts[4] not in users: return self.answer(404, {"message": "Not Found"})
             return self.answer(200, {"permission": repo["permissions"].get(parts[4], "none"), "user": {"id": users[parts[4]], "login": parts[4]}})
+        if "/pulls" in url.path and "pull_requests" not in permissions: return self.answer(403, {"message": "Resource not accessible by integration"})
         if self.command != "GET" and permissions.get("contents") != "write": return self.answer(403, {"message": "Resource not accessible"})
         try:
             return self.answer(*api.git_route(repo["bare"], name, pulls.setdefault(name, []), self.command, rest, body, url.query))
@@ -142,4 +144,12 @@ class Handler(BaseHTTPRequestHandler):
     do_GET = do_POST = do_PATCH = do_PUT = do_DELETE = handle_request
 
 
-ThreadingHTTPServer(("127.0.0.1", int(port)), Handler).serve_forever()
+class Server(ThreadingHTTPServer):
+    def server_bind(self):
+        # HTTPServer.server_bind asks socket.getfqdn() for its own name before it listens; where that lookup is slow (35 s seen
+        # on a Mac) the browser meets a port that answers nothing yet. Nobody needs the name.
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
+
+
+Server(("127.0.0.1", int(port)), Handler).serve_forever()

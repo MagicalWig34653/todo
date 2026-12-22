@@ -17,6 +17,10 @@ Stand 05.12.2026, Karte D59716DA.
 
 Die Verbindung steht danach unter Einstellungen › Agenten-Zugriff › Verbundene Apps. Dort lassen sich Projekte ändern oder die Verbindung widerrufen.
 
+## Für Dot und Sprache: die schlanke Adresse
+
+Statt `…/mcp` die Server-URL **`…/mcp/dot`** eintragen. Dann sieht ChatGPT nur sechs Werkzeuge: Offenes vorlesen, Stand einer Karte, Frage beantworten, Review entscheiden, Karte anlegen, nach Ja speichern. Löschen, Deployen und Freigaben gibt es dort nicht. Was Dot aufgerufen hat: `GET /oauth/grants/{id}/calls` (angemeldet in Todolino).
+
 ## Was der Server erwartet (für Fehlersuche)
 
 | Schritt | Anfrage von ChatGPT | Antwort |

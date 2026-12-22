@@ -1,3 +1,5 @@
+import SQLKit
+import MySQLNIO
 import Fluent
 import NIOPosix
 import XCTVapor
@@ -25,10 +27,20 @@ private func event(_ object: [String: Any]) -> String {
     String(decoding: try! JSONSerialization.data(withJSONObject: object), as: UTF8.self)
 }
 
+/// The time of the proxy in a test: how much of the voice was heard follows from it.
+final class TestClock: @unchecked Sendable {
+    private let lock = NSLock()
+    private var _now = Date()
+    var now: Date { lock.withLock { _now } }
+    func pass(_ seconds: Double) { lock.withLock { _now += seconds } }
+}
+
 /// Realtime proxy to OpenAI, first stage "Fragen klären per Gespräch" (card 47829A7A): the server keeps the key, executes the
 /// agenda tools (save only after the confirmation), the buttons "Weiter", "Später", "Erklär genauer", stops the voice on
 /// barge-in, counts the cost per person (T1-5 counter), refuses class C and never hands Kubus entries to OpenAI.
 final class RealtimeProxyTests: XCTestCase {
+    private let clock = TestClock()
+
     private func run(prepare: (AgentFixture) async throws -> Void = { _ in },
                      _ body: (AgentFixture, RealtimeConversation, Wire) async throws -> Void,
                      configure: (inout SpeechConfig) -> Void = { _ in }) async throws {
@@ -44,7 +56,8 @@ final class RealtimeProxyTests: XCTestCase {
         let id = try XCTUnwrap(UUID(uuidString: started.body?["id"] as? String ?? ""), "\(started.status) \(started.body ?? [:])")
         let wire = Wire()
         let session = RealtimeConversation(conversationID: id, owner: f.user, db: f.app.app.db, speech: config,
-                                           realtime: RealtimeConfig(), sendClient: { wire.toClient($0) }, sendUpstream: { wire.toUpstream($0) })
+                                           localOnly: { f.app.app.settings.voiceLocalOnlyProjects }, realtime: RealtimeConfig(), sendClient: { wire.toClient($0) }, sendUpstream: { wire.toUpstream($0) },
+                                           now: { [clock] in clock.now })
         do { try await body(f, session, wire) } catch { await f.app.shutdown(); throw error }
         await f.app.shutdown()
     }
@@ -83,6 +96,50 @@ final class RealtimeProxyTests: XCTestCase {
         return try XCTUnwrap(UUID(uuidString: q.body?["id"] as? String ?? ""))
     }
 
+    /// Card 05A931DF: several hits name their project shortened, like every other answer of the lookup.
+    func testLookUpMatchesShortenALongProjectName() async throws {
+        let long = String(repeating: "Langname ", count: 9) + "Ende"
+        try await run(prepare: { f in
+            let p = try await f.app.json(.POST, "/v1/projects", ["name": long], token: f.human)
+            let projectID = try XCTUnwrap(p.body?["id"] as? String)
+            for title in ["Zebra eins", "Zebra zwei"] {
+                _ = try await f.app.json(.POST, "/v1/tasks", ["projectID": projectID, "title": title], token: f.human)
+            }
+        }) { _, s, wire in
+            await s.open()
+            await say(s, "Was ist mit Zebra?")
+            await call(s, "look_up", ["query": "Zebra"], id: "m1")
+            let matches = try XCTUnwrap(output(wire, "m1")["matches"] as? [[String: Any]], "\(output(wire, "m1"))")
+            XCTAssertEqual(matches.map { $0["projekt"] as? String }, Array(repeating: long.shortened(60), count: 2))
+        }
+    }
+
+    /// Card 46BB1215: a booking that fails is not swallowed; it is logged with the amount and the answer goes on.
+    func testAFailedCostBookingIsLoggedAndTheAnswerGoesOn() async throws {
+        let capture = LogCapture()
+        try await run(prepare: { f in
+            f.app.app.logger = Logger(label: "realtime-booking-test") { _ in CaptureLogHandler(capture: capture) }
+            let db = f.app.app.db
+            if let mysql = db as? any MySQLDatabase {
+                _ = try await mysql.simpleQuery("CREATE TRIGGER broken BEFORE INSERT ON voice_speech_usage FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'broken booking'").get()
+            } else {
+                let sql = try XCTUnwrap(db as? any SQLDatabase)
+                try await sql.raw("CREATE TRIGGER broken BEFORE INSERT ON voice_speech_usage BEGIN SELECT RAISE(ABORT, 'broken booking'); END").run()
+            }
+        }) { f, s, wire in
+            await s.open()
+            await answerAudio(s)
+            let micro = RealtimeConfig().costMicroEUR(audioIn: 1000, textIn: 100, cachedIn: 0, audioOut: 2000, textOut: 50)
+            let booked = try await VoiceSpeechUsage.query(on: f.app.app.db).count()
+            XCTAssertEqual(booked, 0, "the booking did fail")
+            XCTAssertTrue(capture.lines.contains { $0.hasPrefix("warning ") && $0.contains("cost not booked") && $0.contains("\(micro)") },
+                          "\(capture.lines)")
+            let conversation = try await VoiceConversation.query(on: f.app.app.db).first()
+            XCTAssertEqual(conversation?.costOpenAIMicroEUR, micro, "the answer is still processed")
+            XCTAssertNotNil(wire.client("usage").last, "the phone still gets the usage")
+        }
+    }
+
     func testSessionUsesTheAgendaToolsAndAudioIsRelayed() async throws {
         try await run { _, s, wire in
             await s.open()
@@ -102,14 +159,14 @@ final class RealtimeProxyTests: XCTestCase {
             XCTAssertEqual((audio["output"] as? [String: Any])?["voice"] as? String, "marin")
             XCTAssertNil(update["modalities"], "no beta field")
             let tools = (update["tools"] as? [[String: Any]])?.compactMap { $0["name"] as? String }
-            XCTAssertEqual(tools, ["next_item", "explain_item", "propose_answer", "confirm_answer", "later_item", "end_conversation"])
+            XCTAssertEqual(tools, ["next_item", "explain_item", "propose_answer", "confirm_answer", "later_item", "look_up", "hand_to_brain", "end_conversation"])
             XCTAssertTrue((update["instructions"] as? String)?.contains("Erst nach einem klaren Ja") == true)
-            XCTAssertEqual(wire.upstream("response.create").count, 1, "the assistant opens and fetches the first entry")
+            XCTAssertTrue(wire.upstream("response.create").isEmpty, "the person speaks first")
             XCTAssertEqual(wire.client("state").last?["state"] as? String, "Z2")
             await s.fromClient(event(["type": "audio", "audio": "AQID"]))
             XCTAssertEqual(wire.upstream("input_audio_buffer.append").first?["audio"] as? String, "AQID")
             await s.fromUpstream(event(["type": "response.audio.delta", "response_id": "x", "delta": "BBBB"]))
-            XCTAssertEqual(wire.client("audio").first?["audio"] as? String, "BBBB")
+            XCTAssertEqual(wire.client("audio").last?["audio"] as? String, "BBBB")
         }
     }
 
@@ -405,9 +462,10 @@ final class RealtimeProxyTests: XCTestCase {
             await s.fromUpstream(event(["type": "response.created", "response": ["id": "r1"]]))
             await s.fromUpstream(event(["type": "response.audio.delta", "response_id": "r1", "delta": "AAAA"]))
             do { let v = await s.state; XCTAssertEqual(v, .z5) }
+            let stopsBefore = wire.client("stop").count   // speech in Z2 already told the phone to stop (below)
             await s.fromUpstream(event(["type": "input_audio_buffer.speech_started", "item_id": "i2"]))
             XCTAssertEqual(wire.upstream("response.cancel").count, 1)
-            XCTAssertEqual(wire.client("stop").count, 1, "the phone drops its playback buffer")
+            XCTAssertEqual(wire.client("stop").count - stopsBefore, 1, "the phone drops its playback buffer")
             do { let v = await s.state; XCTAssertEqual(v, .z2) }
             XCTAssertTrue(wire.client("state").map { $0["state"] as? String }.contains("Z6"))
             let turn = try await VoiceTurn.query(on: f.app.app.db).first()
@@ -415,6 +473,156 @@ final class RealtimeProxyTests: XCTestCase {
             XCTAssertEqual(turn?.interruptedIn, "antwort")
             let c = try await VoiceConversation.find(s.conversationID, on: f.app.app.db)
             XCTAssertEqual(c?.interruptions, 1)
+        }
+    }
+
+    /// Abnahme f-d3f79340 B1: Z2 means „generated“, not „heard“. The phone may still hold seconds of voice, so speech in Z2
+    /// tells it to drop its playback as well (nothing to cancel upstream, no interruption to count).
+    func testSpeakingAfterTheAnswerIsGeneratedStillTellsThePhoneToStop() async throws {
+        try await run { f, s, wire in
+            await s.open()
+            await say(s, "Nimm A")
+            await answerAudio(s)
+            do { let v = await s.state; XCTAssertEqual(v, .z2) }
+            let stopsBefore = wire.client("stop").count   // the first sentence was spoken in Z2 as well
+            await s.fromUpstream(event(["type": "input_audio_buffer.speech_started", "item_id": "i3"]))
+            XCTAssertEqual(wire.client("stop").count - stopsBefore, 1, "the phone drops what it still plays")
+            XCTAssertEqual(wire.upstream("response.cancel").count, 0, "nothing runs upstream")
+            do { let v = await s.state; XCTAssertEqual(v, .z2) }
+            let c = try await VoiceConversation.find(s.conversationID, on: f.app.app.db)
+            XCTAssertEqual(c?.interruptions, 0, "not an interruption of a running answer")
+        }
+    }
+
+    // MARK: Barge-in: OpenAI keeps only what was heard (card A7BD2F61)
+
+    private func created(_ s: RealtimeConversation) async { await s.fromUpstream(event(["type": "response.created", "response": [String: Any]()])) }
+    private func done(_ s: RealtimeConversation) async { await s.fromUpstream(event(["type": "response.done", "response": [String: Any]()])) }
+    private func speech(_ s: RealtimeConversation) async {
+        await s.fromUpstream(event(["type": "input_audio_buffer.speech_started", "item_id": UUID().uuidString]))
+    }
+    /// One chunk of the voice, `ms` of silence: PCM16 24 kHz mono = 48 bytes per ms.
+    private func voice(_ s: RealtimeConversation, _ item: String, ms: Int) async {
+        await s.fromUpstream(event(["type": "response.output_audio.delta", "item_id": item, "content_index": 0,
+                                    "delta": Data(count: ms * 48).base64EncodedString()]))
+    }
+    /// `item_id/content_index/audio_end_ms` of every conversation.item.truncate sent to OpenAI.
+    private func cuts(_ wire: Wire) -> [String] {
+        wire.upstream("conversation.item.truncate").map {
+            "\($0["item_id"] as? String ?? "?")/\($0["content_index"] as? Int ?? -1)/\($0["audio_end_ms"] as? Int ?? -1)"
+        }
+    }
+
+    func testBargeInTellsOpenAIHowMuchOfTheAnswerWasHeard() async throws {
+        try await run { _, s, wire in
+            await s.open()
+            await speech(s)
+            XCTAssertEqual(cuts(wire), [], "no answer, nothing to cut")
+            await say(s, "Nimm A")
+            await created(s)
+            await voice(s, "m1", ms: 2000)
+            clock.pass(0.5)
+            await speech(s)
+            XCTAssertEqual(cuts(wire), ["m1/0/500"])
+            let types = wire.upstream.compactMap { $0["type"] as? String }
+            XCTAssertLessThan(try XCTUnwrap(types.lastIndex(of: "response.cancel")), try XCTUnwrap(types.lastIndex(of: "conversation.item.truncate")))
+            // A chunk that was still on its way neither reaches the phone nor moves the cut.
+            let played = wire.client("audio").count
+            await voice(s, "m1", ms: 1000)
+            XCTAssertEqual(wire.client("audio").count, played, "late chunk of the cut answer")
+            await speech(s)
+            XCTAssertEqual(cuts(wire), ["m1/0/500"], "cut once")
+        }
+    }
+
+    /// Z2: the answer is generated, the phone still plays it.
+    func testBargeInInZ2CutsWhatThePhoneStillHolds() async throws {
+        try await run { _, s, wire in
+            await s.open()
+            await say(s, "Nimm A")
+            await created(s)
+            await voice(s, "m1", ms: 2000)
+            await done(s)
+            do { let v = await s.state; XCTAssertEqual(v, .z2) }
+            clock.pass(0.8)
+            await speech(s)
+            XCTAssertEqual(cuts(wire), ["m1/0/800"])
+            await created(s)
+            await voice(s, "m2", ms: 1000)
+            await done(s)
+            clock.pass(5)
+            await speech(s)
+            XCTAssertEqual(cuts(wire), ["m1/0/800"], "heard to the end: nothing to cut")
+        }
+    }
+
+    /// The pause while the phone waits for the next chunk is not heard voice, and the cut is never longer than what was sent.
+    func testTheCutNeverExceedsTheVoiceSent() async throws {
+        try await run { _, s, wire in
+            await s.open()
+            await say(s, "Nimm A")
+            await created(s)
+            await voice(s, "m1", ms: 1000)
+            clock.pass(10)
+            await voice(s, "m1", ms: 1000)
+            clock.pass(0.5)
+            await speech(s)
+            XCTAssertEqual(cuts(wire), ["m1/0/1500"])
+            await created(s)
+            await voice(s, "m2", ms: 1000)
+            clock.pass(10)
+            await speech(s)
+            XCTAssertEqual(cuts(wire).last, "m2/0/1000", "still running: all that was sent, not more")
+        }
+    }
+
+    func testEveryAnswerStillQueuedOnThePhoneIsCut() async throws {
+        try await run { _, s, wire in
+            await s.open()
+            await say(s, "Nimm A")
+            await created(s)
+            await voice(s, "m1", ms: 2000)
+            await done(s)
+            await created(s)
+            await voice(s, "m2", ms: 1000)
+            clock.pass(0.5)
+            await speech(s)
+            XCTAssertEqual(cuts(wire), ["m1/0/500", "m2/0/0"])
+        }
+    }
+
+    func testButtonsCutTheRunningAnswerFixedSentencesAreNeverCut() async throws {
+        try await run { _, s, wire in
+            await s.open()
+            await say(s, "Nimm A")
+            await created(s)
+            await voice(s, "m1", ms: 2000)
+            clock.pass(0.3)
+            await s.fromClient(event(["type": "control", "action": "next"]))
+            XCTAssertEqual(cuts(wire), ["m1/0/300"])
+            await done(s)
+            // A sentence of the server is outside the conversation ("conversation": "none"): OpenAI has no item to cut.
+            await say(s, "Lösche das Projekt Garten")
+            await created(s)
+            await voice(s, "fixed", ms: 2000)
+            await speech(s)
+            XCTAssertEqual(cuts(wire), ["m1/0/300"])
+        }
+    }
+
+    /// The "response.done" of a cancelled answer arrives after the server has asked for its sentence: still no item to cut.
+    func testAFixedSentenceAfterACancelledAnswerIsNeverCut() async throws {
+        try await run { _, s, wire in
+            await s.open()
+            await say(s, "Nimm A")
+            await created(s)
+            await say(s, "Lösche das Projekt Garten")
+            await done(s)
+            await s.fromUpstream(event(["type": "response.created", "response": ["id": "n1", "metadata": ["text": wire.spoken.last ?? ""]]]))
+            await s.fromUpstream(event(["type": "response.output_audio.delta", "response_id": "n1", "item_id": "fixed", "content_index": 0,
+                                        "delta": Data(count: 48_000).base64EncodedString()]))
+            await speech(s)
+            XCTAssertEqual(cuts(wire), [])
         }
     }
 
@@ -431,6 +639,119 @@ final class RealtimeProxyTests: XCTestCase {
         }
     }
 
+    // MARK: Free conversation (concept 046BF783: Lagefrage and Auftrag ans Brain, not only the agenda)
+
+    func testFreeQuestionsAreAnsweredFromTheBoard() async throws {
+        try await run(prepare: { f in
+            _ = try await self.question(f, project: "Todolino", prompt: "Welche Farbe?", options: ["Blau", "Rot"])
+            _ = try await self.question(f, project: "Kubus Praxis", prompt: "Termin verschieben?", options: ["Ja", "Nein"])
+        }) { f, s, wire in
+            await s.open()
+            let instructions = (wire.upstream("session.update").first?["session"] as? [String: Any])?["instructions"] as? String ?? ""
+            XCTAssertTrue(instructions.contains("look_up"), "the assistant may be asked anything at any time")
+            XCTAssertTrue(instructions.contains("hand_to_brain"))
+            XCTAssertFalse(instructions.contains("Ist nichts mehr offen oder"), "an empty agenda does not end the call")
+            await answerAudio(s)
+
+            // "Welche Karten warten auf mich?"
+            await say(s, "Welche Karten warten auf mich?")
+            await call(s, "look_up", id: "l1")
+            let status = try XCTUnwrap(output(wire, "l1")["status"] as? String)
+            XCTAssertTrue(status.contains("Welche Farbe?"), status)
+            XCTAssertFalse(status.contains("Termin verschieben"), "Kubus lines never go to OpenAI")
+            await answerAudio(s)
+            await s.fromUpstream(event(["type": "response.created", "response": ["id": "a"]]))
+            await s.fromUpstream(event(["type": "response.output_audio_transcript.done", "transcript": "Auf dich wartet eine Frage zur Farbe."]))
+            XCTAssertEqual(wire.client("answer").last?["text"] as? String, "Auf dich wartet eine Frage zur Farbe.", "Z5: the answer is also text")
+            await s.fromUpstream(event(["type": "response.done", "response": ["id": "a", "status": "completed"]]))
+
+            // "Wie steht es um die Karte Todolino?"
+            await say(s, "Wie steht die Karte in Todolino?")
+            await call(s, "look_up", ["query": "Karte Todolino"], id: "l2")
+            let card = try XCTUnwrap(output(wire, "l2")["card"] as? [String: Any], "\(output(wire, "l2"))")
+            XCTAssertEqual(card["titel"] as? String, "Karte Todolino")
+            XCTAssertEqual(card["status"] as? String, "offen")
+            XCTAssertEqual(card["offeneFragen"] as? [String], ["Welche Farbe?"])
+
+            await call(s, "look_up", ["query": "Kubus Praxis"], id: "l3")
+            XCTAssertEqual(output(wire, "l3")["error"] as? String, "not_found", "local only projects do not exist for OpenAI")
+            XCTAssertFalse(wire.upstream.map { String(describing: $0) }.joined().contains("Termin verschieben"))
+
+            let channel = try await ChannelMessage.query(on: f.app.app.db).all().compactMap(\.text)
+            XCTAssertTrue(channel.contains { $0.contains("Welche Karten warten auf mich?") && $0.contains("Auf dich wartet eine Frage zur Farbe.") },
+                          "the full answer stays as text in #brain: \(channel)")
+            let kinds = try await VoiceTurn.query(on: f.app.app.db).all().map(\.kind)
+            XCTAssertTrue(kinds.contains("lagefrage"), "\(kinds)")
+        }
+    }
+
+    /// OpenAI events are handled concurrently: "response.done" can overtake a tool that is still looking something up.
+    func testTheAnswerIsRequestedEvenWhenTheResponseEndsBeforeTheTool() async throws {
+        try await run { _, s, wire in
+            await s.open()
+            await answerAudio(s)
+            await say(s, "Wie steht es?")
+            await s.fromUpstream(event(["type": "response.created", "response": ["id": "t"]]))
+            await s.fromUpstream(event(["type": "response.done", "response": ["id": "t", "status": "completed"]]))
+            let before = wire.upstream("response.create").count
+            await call(s, "look_up", id: "late")
+            XCTAssertEqual(wire.upstream("response.create").count, before + 1, "without it the call stays silent")
+        }
+    }
+
+    /// Concept Z1 → Z2: a short tone, then the person speaks first. No question is read out unasked (abnahme B1).
+    func testAfterConnectingTheCallListens() async throws {
+        try await run { _, s, wire in
+            await s.open()
+            XCTAssertTrue(wire.upstream("response.create").isEmpty, "the voice must not start talking")
+            XCTAssertEqual(wire.client("audio").count, 1, "short tone")
+            XCTAssertEqual(wire.client("state").last?["state"] as? String, "Z2")
+            XCTAssertTrue(wire.client("item").isEmpty)
+        }
+    }
+
+    /// The screen shows what was asked next to the answer, also for the two fixed sentences (concept Z5).
+    func testTheScreenShowsTheQuestionWithTheAnswer() async throws {
+        try await run { _, s, wire in
+            await s.open()
+            await say(s, "Wie steht es?")
+            await call(s, "look_up", id: "a1")
+            await s.fromUpstream(event(["type": "response.output_audio_transcript.done", "transcript": "Nichts wartet auf dich."]))
+            XCTAssertEqual(wire.client("answer").last?["question"] as? String, "Wie steht es?")
+            await say(s, "Leg eine Karte an: Impressum prüfen.")
+            await call(s, "hand_to_brain", ["text": "Karte anlegen: Impressum prüfen"], id: "a2")
+            XCTAssertEqual(wire.client("answer").last?["text"] as? String, RealtimeConversation.forwardedText)
+            XCTAssertEqual(wire.client("answer").last?["question"] as? String, "Leg eine Karte an: Impressum prüfen.")
+            await say(s, "Deploye den Server.")
+            await call(s, "hand_to_brain", ["text": "Server deployen"], id: "a3")
+            XCTAssertEqual(wire.client("answer").last?["text"] as? String, RealtimeConversation.refusedText)
+        }
+    }
+
+    func testOrdersAreHandedToTheBrain() async throws {
+        try await run { f, s, wire in
+            await s.open()
+            await answerAudio(s)
+            await call(s, "hand_to_brain", ["text": "Ohne Satz der Person"], id: "o0")
+            XCTAssertEqual(output(wire, "o0")["error"] as? String, "nothing_said")
+            await say(s, "Leg eine Karte an: Impressum prüfen.")
+            await call(s, "hand_to_brain", ["text": "Karte anlegen: Impressum prüfen"], id: "o1")
+            XCTAssertEqual(output(wire, "o1")["say"] as? String, "Verstanden, ich gebe das ans Brain.")
+            await call(s, "hand_to_brain", ["text": "Karte anlegen: Impressum prüfen"], id: "o2")
+            XCTAssertEqual(output(wire, "o2")["error"] as? String, "nothing_said", "one sentence, one order")
+            let messages = try await ChannelMessage.query(on: f.app.app.db).filter(\.$author == "person").all()
+            XCTAssertEqual(messages.map(\.text), ["Per Telefon: Karte anlegen: Impressum prüfen\n(gesagt: „Leg eine Karte an: Impressum prüfen.“)"])
+            await say(s, "Und dann noch das Alte.")
+            await call(s, "hand_to_brain", ["text": "Altes Projekt löschen"], id: "o3")
+            XCTAssertEqual(output(wire, "o3")["error"] as? String, "refused")
+            XCTAssertEqual(output(wire, "o3")["say"] as? String, RealtimeConversation.refusedText)
+            let count = try await ChannelMessage.query(on: f.app.app.db).filter(\.$author == "person").count()
+            XCTAssertEqual(count, 1, "class C is never handed on")
+            let kinds = try await VoiceTurn.query(on: f.app.app.db).all().map(\.kind)
+            XCTAssertTrue(kinds.contains("auftrag"), "\(kinds)")
+        }
+    }
+
     func testKubusEntriesNeverReachOpenAI() async throws {
         try await run(prepare: { f in
             _ = try await self.question(f, project: "Kubus Praxis", prompt: "Termin verschieben?", options: ["Ja", "Nein"])
@@ -438,9 +759,9 @@ final class RealtimeProxyTests: XCTestCase {
             await s.open()
             await call(s, "next_item", id: "k1")
             XCTAssertEqual(output(wire, "k1")["done"] as? Bool, true)
-            XCTAssertEqual(output(wire, "k1")["localOnlySkipped"] as? Int, 1, "the assistant can say that Kubus entries wait")
+            XCTAssertEqual(output(wire, "k1")["localOnlySkipped"] as? Int, 1, "the assistant can say that local-only entries wait")
             XCTAssertEqual(output(wire, "k1")["say"] as? String,
-                           "1 Eintrag aus Kubus-Projekten lese ich über OpenAI nicht vor. Welche Karte das ist, steht in der Zusammenfassung im Brain.",
+                           "1 Eintrag aus einem Nur-lokal-Projekt lese ich über OpenAI nicht vor. Welche Karte das ist, steht in der Zusammenfassung im Brain.",
                            "fixed sentence that names a way that exists")
             XCTAssertTrue((wire.upstream("session.update").first.map { String(describing: $0) } ?? "").contains("das Feld say"))
             XCTAssertFalse(wire.upstream.map { String(describing: $0) }.joined().contains("Termin verschieben"))
@@ -449,14 +770,34 @@ final class RealtimeProxyTests: XCTestCase {
             // Round 5, nit 4: the spoken count is the count of now, like the summary.
             await call(s, "next_item", id: "k3")
             XCTAssertEqual(output(wire, "k3")["say"] as? String,
-                           "2 Einträge aus Kubus-Projekten lese ich über OpenAI nicht vor. Welche Karten das sind, steht in der Zusammenfassung im Brain.")
+                           "2 Einträge aus Nur-lokal-Projekten lese ich über OpenAI nicht vor. Welche Karten das sind, steht in der Zusammenfassung im Brain.")
             await call(s, "end_conversation", id: "k2")
             await answerAudio(s)
             let summary = try XCTUnwrap(wire.client("summary").last?["text"] as? String)
             XCTAssertTrue(summary.hasPrefix(
-                "Fragen per Telefon: 0 beantwortet, 0 auf später, 2 offen (davon 2 aus Kubus-Projekten, in Todolino an der Karte zu beantworten)."), summary)
-            XCTAssertTrue(summary.contains("- Karte Kubus Praxis (Kubus): in Todolino an der Karte beantworten"), summary)
-            XCTAssertTrue(summary.contains("- Karte Kubus Labor (Kubus): in Todolino an der Karte beantworten"), summary)
+                "Fragen per Telefon: 0 beantwortet, 0 auf später, 2 offen (davon 2 aus Nur-lokal-Projekten, in Todolino an der Karte zu beantworten)."), summary)
+            XCTAssertTrue(summary.contains("- Karte Kubus Praxis (nur lokal): in Todolino an der Karte beantworten"), summary)
+            XCTAssertTrue(summary.contains("- Karte Kubus Labor (nur lokal): in Todolino an der Karte beantworten"), summary)
+        }
+    }
+
+    func testEntriesOfAChosenProjectAreNotCalledKubus() async throws {
+        try await run(prepare: { f in
+            _ = try await self.question(f, project: "Steuer", prompt: "Frist halten?", options: ["Ja", "Nein"])
+            let chosen = try await Project.query(on: f.app.app.db).filter(\.$name == "Steuer").first()
+            f.app.app.settings.voiceLocalOnlyProjects = [try XCTUnwrap(chosen?.id)]
+        }) { f, s, wire in
+            await s.open()
+            await call(s, "next_item", id: "c1")
+            XCTAssertEqual(output(wire, "c1")["say"] as? String,
+                           "1 Eintrag aus einem Nur-lokal-Projekt lese ich über OpenAI nicht vor. Welche Karte das ist, steht in der Zusammenfassung im Brain.")
+            await call(s, "end_conversation", id: "c2")
+            await answerAudio(s)
+            let summary = try XCTUnwrap(wire.client("summary").last?["text"] as? String)
+            XCTAssertTrue(summary.hasPrefix(
+                "Fragen per Telefon: 0 beantwortet, 0 auf später, 1 offen (davon 1 aus einem Nur-lokal-Projekt, in Todolino an der Karte zu beantworten)."), summary)
+            XCTAssertTrue(summary.contains("- Karte Steuer (nur lokal): in Todolino an der Karte beantworten"), summary)
+            XCTAssertFalse(summary.contains("Kubus"), summary)
         }
     }
 
@@ -471,21 +812,125 @@ final class RealtimeProxyTests: XCTestCase {
         }
     }
 
+    // MARK: Cancelling the running answer (card BE3D7421)
+
+    /// The cancelled answer still had a tool result to go on with. "Weiter" replaces it: one new response, and no second one
+    /// when the "response.done" of the cancelled answer arrives.
+    func testNextDuringAnAnswerAfterAToolCallAsksForOneResponse() async throws {
+        try await run { _, s, wire in
+            await s.open()
+            await say(s, "Wie steht es?")
+            await created(s)
+            await call(s, "look_up", id: "l1")
+            let before = wire.upstream("response.create").count
+            await s.fromClient(event(["type": "control", "action": "next"]))
+            await done(s)  // the cancelled answer
+            await created(s)
+            await done(s)  // the answer to "Weiter"
+            XCTAssertEqual(wire.upstream("response.create").count - before, 1)
+        }
+    }
+
+    /// The tool of the replaced answer is still running (here it waits for a transcript) when "Weiter" is pressed.
+    func testNextWhileTheToolStillRunsAsksForOneResponse() async throws {
+        try await run { _, s, wire in
+            await s.open()
+            await speech(s)  // its transcript is missing, so the tool waits for it
+            await created(s)
+            let toolCall = event(["type": "response.function_call_arguments.done", "call_id": "l1", "name": "look_up", "arguments": "{}"])
+            let tool = Task { await s.fromUpstream(toolCall) }
+            try await Task.sleep(nanoseconds: 500_000_000)
+            let before = wire.upstream("response.create").count
+            await s.fromClient(event(["type": "control", "action": "next"]))
+            XCTAssertNil(output(wire, "l1")["status"], "the tool is still running")
+            await done(s)  // the cancelled answer
+            await tool.value
+            await created(s)
+            await done(s)  // the answer to "Weiter"
+            XCTAssertNotNil(output(wire, "l1")["status"], "its result still reaches OpenAI")
+            XCTAssertEqual(wire.upstream("response.create").count - before, 1)
+        }
+    }
+
+    /// The server VAD answers the person itself: the tool result of the interrupted answer asks for nothing more.
+    func testBargeInAfterAToolCallAsksForNoResponse() async throws {
+        try await run { _, s, wire in
+            await s.open()
+            await say(s, "Wie steht es?")
+            await created(s)
+            await call(s, "look_up", id: "l1")
+            let before = wire.upstream("response.create").count
+            await speech(s)
+            await done(s)  // the cancelled answer
+            XCTAssertEqual(wire.upstream("response.create").count - before, 0)
+        }
+    }
+
     func testLimitReachedEndsWithTextAfterTheRunningAnswer() async throws {
         try await run({ f, s, wire in
             await s.open()
             await say(s, "Nimm A")
             await answerAudio(s, inputAudio: 20_000, outputAudio: 40_000)  // about 0.75 EUR, over the 0.10 EUR limit
-            XCTAssertEqual(wire.spoken.last, "Deine Monatsgrenze für OpenAI ist erreicht. Du kannst sie auf dem Server anheben.")
+            XCTAssertEqual(wire.spoken.last, "Dein Monatslimit für OpenAI ist erreicht. Du kannst es auf dem Server anheben.")
             await answerAudio(s, response: "r2")
             do { let v = await s.state; XCTAssertEqual(v, .z8) }
             XCTAssertEqual(wire.client("ended").last?["reason"] as? String, "grenze")
             let status = try await ChannelMessage.query(on: f.app.app.db).filter(\.$kind == "status").all().compactMap(\.text)
-            XCTAssertTrue(status.contains("Monatsgrenze für OpenAI erreicht. Weiter mit Text."), "\(status)")
+            XCTAssertTrue(status.contains("Monatslimit für OpenAI erreicht. Weiter mit Text."), "\(status)")
             // Nothing more goes to OpenAI.
             let before = wire.upstream("response.create").count
             await s.fromClient(event(["type": "control", "action": "next"]))
             XCTAssertEqual(wire.upstream("response.create").count, before)
+        }, configure: { $0.monthlyLimitCents = 10 })
+    }
+
+    /// The limit sentence is on its way (the phone plays it, state Z5) when the person cuts in: card CDC7222D.
+    private func limitSentencePlaying(_ s: RealtimeConversation, _ wire: Wire) async {
+        await s.open()
+        await say(s, "Nimm A")
+        await answerAudio(s, inputAudio: 20_000, outputAudio: 40_000)  // over the 0.10 EUR limit
+        XCTAssertEqual(wire.spoken.last, "Dein Monatslimit für OpenAI ist erreicht. Du kannst es auf dem Server anheben.")
+        await s.fromUpstream(event(["type": "response.created", "response": ["id": "limit", "metadata": ["text": "limit"]]]))
+        await s.fromUpstream(event(["type": "response.output_audio.delta", "response_id": "limit", "item_id": "limit-item", "content_index": 0,
+                                    "delta": Data(count: 4800).base64EncodedString()]))
+        do { let v = await s.state; XCTAssertEqual(v, .z5, "the limit sentence is heard") }
+    }
+
+    private func assertEndedAtTheLimit(_ f: AgentFixture, _ s: RealtimeConversation, _ wire: Wire, _ before: Int,
+                                       file: StaticString = #filePath, line: UInt = #line) async throws {
+        do { let v = await s.state; XCTAssertEqual(v, .z8, "the conversation ends at the limit", file: file, line: line) }
+        XCTAssertEqual(wire.client("ended").last?["reason"] as? String, "grenze", file: file, line: line)
+        let status = try await ChannelMessage.query(on: f.app.app.db).filter(\.$kind == "status").all().compactMap(\.text)
+        XCTAssertTrue(status.contains("Monatslimit für OpenAI erreicht. Weiter mit Text."), "\(status)", file: file, line: line)
+        // The cancelled sentence is over; nothing more is asked of OpenAI, not even by the late "response.done".
+        await done(s)
+        XCTAssertEqual(wire.upstream("response.create").count, before, file: file, line: line)
+    }
+
+    func testPersonCuttingInOnTheLimitSentenceStillEndsAtTheLimit() async throws {
+        try await run({ f, s, wire in
+            await limitSentencePlaying(s, wire)
+            let before = wire.upstream("response.create").count
+            await speech(s)
+            try await assertEndedAtTheLimit(f, s, wire, before)
+        }, configure: { $0.monthlyLimitCents = 10 })
+    }
+
+    func testButtonDuringTheLimitSentenceStillEndsAtTheLimit() async throws {
+        try await run({ f, s, wire in
+            await limitSentencePlaying(s, wire)
+            let before = wire.upstream("response.create").count
+            await s.fromClient(event(["type": "control", "action": "next"]))
+            try await assertEndedAtTheLimit(f, s, wire, before)
+        }, configure: { $0.monthlyLimitCents = 10 })
+    }
+
+    func testStopWordDuringTheLimitSentenceStillEndsAtTheLimit() async throws {
+        try await run({ f, s, wire in
+            await limitSentencePlaying(s, wire)
+            let before = wire.upstream("response.create").count
+            await say(s, "Stopp")
+            try await assertEndedAtTheLimit(f, s, wire, before)
         }, configure: { $0.monthlyLimitCents = 10 })
     }
 
@@ -496,7 +941,7 @@ final class RealtimeProxyTests: XCTestCase {
             try await row.save(on: f.app.app.db)
         }) { _, s, wire in
             await s.open()
-            XCTAssertEqual(wire.spoken.first, "Kurzer Hinweis: Deine Monatsgrenze für OpenAI ist fast erreicht.")
+            XCTAssertEqual(wire.spoken.first, "Kurzer Hinweis: Dein Monatslimit für OpenAI ist fast erreicht.")
             XCTAssertEqual(wire.client("usage").last?["warning"] as? Bool, true)
             await answerAudio(s)
             await say(s, "Nimm A")
@@ -508,12 +953,38 @@ final class RealtimeProxyTests: XCTestCase {
 
     // MARK: E2E over real sockets: phone -> server WebSocket -> stand-in for api.openai.com (WebSocket on loopback)
 
+    /// The real server on loopback with a stand-in for api.openai.com; `body` gets the URL of one conversation's stream.
+    private func overSockets(openAI handler: @escaping @Sendable (Request, WebSocket) -> Void,
+                             _ body: (AgentFixture, String) async throws -> Void) async throws {
+        let openAI = try await Application.make(.testing)
+        openAI.webSocket("v1", "realtime", onUpgrade: handler)
+        try await openAI.server.start(address: .hostname("127.0.0.1", port: 0))
+        let openAIPort = try XCTUnwrap(openAI.http.server.shared.localAddress?.port)
+
+        let f = try await AgentFixture.make()
+        f.user.isAdmin = true
+        try await f.user.save(on: f.app.app.db)
+        var config = try SpeechConfig.fromEnvironment(get: ["OPENAI_API_KEY": "sk-env-only", "TODO_OPENAI_BASE_URL": "http://127.0.0.1:\(openAIPort)"].get)
+        config.monthlyLimitCents = 500
+        f.app.app.speechConfig = config
+        do {
+            try await f.app.app.server.start(address: .hostname("127.0.0.1", port: 0))
+            let port = try XCTUnwrap(f.app.app.http.server.shared.localAddress?.port)
+            let started = try await f.app.json(.POST, "/v1/voice/conversations", ["client": "iphone"], token: f.human)
+            let path = try XCTUnwrap(started.body?["streamPath"] as? String, "\(started.body ?? [:])")
+            try await body(f, "ws://127.0.0.1:\(port)\(path)")
+        } catch { await f.app.app.server.shutdown(); await f.app.shutdown(); await openAI.server.shutdown(); try? await openAI.asyncShutdown(); throw error }
+        await f.app.app.server.shutdown()
+        await f.app.shutdown()
+        await openAI.server.shutdown()
+        try await openAI.asyncShutdown()
+    }
+
     func testEndToEndOverRealWebSocketsWithTheKeyFromTheEnvironmentOnly() async throws {
         // Stand-in for OpenAI Realtime: records the handshake headers and answers like the real service.
-        let openAI = try await Application.make(.testing)
         let seen = Wire()
         let headers = HeaderBox()
-        openAI.webSocket("v1", "realtime") { req, ws in
+        try await overSockets(openAI: { req, ws in
             headers.set(req.headers.first(name: .authorization), req.url.string)
             // Like the GA service: the beta header closes the socket (beta_api_shape_disabled).
             if req.headers.first(name: "OpenAI-Beta") != nil { ws.close(code: .unknown(4000), promise: nil); return }
@@ -533,48 +1004,73 @@ final class RealtimeProxyTests: XCTestCase {
                         "output_token_details": ["audio_tokens": 200, "text_tokens": 5]]]]))
                 }
             }
-        }
-        try await openAI.server.start(address: .hostname("127.0.0.1", port: 0))
-        let openAIPort = try XCTUnwrap(openAI.http.server.shared.localAddress?.port)
-
-        let f = try await AgentFixture.make()
-        f.user.isAdmin = true
-        try await f.user.save(on: f.app.app.db)
-        var config = try SpeechConfig.fromEnvironment(get: ["OPENAI_API_KEY": "sk-env-only", "TODO_OPENAI_BASE_URL": "http://127.0.0.1:\(openAIPort)"].get)
-        config.monthlyLimitCents = 500
-        f.app.app.speechConfig = config
-        do {
-            try await f.app.app.server.start(address: .hostname("127.0.0.1", port: 0))
-            let port = try XCTUnwrap(f.app.app.http.server.shared.localAddress?.port)
-            let started = try await f.app.json(.POST, "/v1/voice/conversations", ["client": "iphone"], token: f.human)
-            let path = try XCTUnwrap(started.body?["streamPath"] as? String, "\(started.body ?? [:])")
+        }) { f, url in
             let phone = Wire()
             let done = expectation(description: "audio and usage reached the phone")
             done.assertForOverFulfill = false
             var h = HTTPHeaders(); h.bearerAuthorization = .init(token: f.human)
-            try await WebSocket.connect(to: "ws://127.0.0.1:\(port)\(path)", headers: h, on: MultiThreadedEventLoopGroup.singleton) { ws in
+            try await WebSocket.connect(to: url, headers: h, on: MultiThreadedEventLoopGroup.singleton) { ws in
                 ws.onText { ws, text in
                     phone.toClient(text)
                     // The second usage message follows the booking of the answer.
-                    if !phone.client("audio").isEmpty, phone.client("usage").count >= 2 { done.fulfill(); ws.close(promise: nil) }
+                    if phone.client("audio").count >= 2, phone.client("usage").count >= 2 { done.fulfill(); ws.close(promise: nil) }
                 }
                 ws.send(event(["type": "audio", "audio": "AQID"]))
+                // The call only listens after connecting; the button makes the provider answer.
+                ws.send(event(["type": "control", "action": "next"]))
             }.get()
             await fulfillment(of: [done], timeout: 10)
             XCTAssertEqual(headers.authorization, "Bearer sk-env-only", "the one server key, from the environment")
             XCTAssertTrue(headers.query?.contains("model=gpt-realtime-mini") == true, "\(headers.query ?? "nil")")
-            XCTAssertEqual(phone.client("audio").first?["audio"] as? String, "UklGRg==")
+            XCTAssertEqual(phone.client("audio").last?["audio"] as? String, "UklGRg==")
             XCTAssertFalse(phone.client.map { String(describing: $0) }.joined().contains("sk-env-only"), "the key never reaches the phone")
             // Audio and usage can reach the phone via the greeting before the phone's append arrives upstream.
             for _ in 0..<50 where seen.upstream("input_audio_buffer.append").isEmpty { try await Task.sleep(nanoseconds: 100_000_000) }
             XCTAssertEqual(seen.upstream("input_audio_buffer.append").first?["audio"] as? String, "AQID")
             let rows = try await VoiceSpeechUsage.query(on: f.app.app.db).all()
             XCTAssertEqual(rows.count, 1)
-        } catch { await f.app.app.server.shutdown(); await f.app.shutdown(); await openAI.server.shutdown(); try? await openAI.asyncShutdown(); throw error }
-        await f.app.app.server.shutdown()
-        await f.app.shutdown()
-        await openAI.server.shutdown()
-        try await openAI.asyncShutdown()
+        }
+    }
+
+    /// The stand-in holds its first answer open after a tool call, the phone presses "Weiter" (card BE3D7421).
+    func testEndToEndNextDuringAnAnswerAfterAToolCall() async throws {
+        let seen = Wire()
+        try await overSockets(openAI: { _, ws in
+            ws.onText { ws, text in
+                seen.toUpstream(text)
+                let type = Wire.parse(text)["type"] as? String
+                if type == "response.cancel" { ws.send(event(["type": "response.done", "response": ["id": "r1", "status": "cancelled"]])) }
+                guard type == "response.create" else { return }
+                let n = seen.upstream("response.create").count
+                ws.send(event(["type": "response.created", "response": ["id": "r\(n)"]]))
+                if n == 1 {
+                    ws.send(event(["type": "response.function_call_arguments.done", "call_id": "l1", "name": "look_up", "arguments": "{}"]))
+                } else {
+                    ws.send(event(["type": "response.done", "response": ["id": "r\(n)", "status": "completed"]]))
+                }
+            }
+        }) { f, url in
+            let phone = SocketBox()
+            var h = HTTPHeaders(); h.bearerAuthorization = .init(token: f.human)
+            try await WebSocket.connect(to: url, headers: h, on: MultiThreadedEventLoopGroup.singleton) { phone.set($0) }.get()
+            func wait(_ done: () -> Bool) async throws {
+                for _ in 0..<100 where !done() { try await Task.sleep(nanoseconds: 100_000_000) }
+            }
+            func press() async throws {
+                let socket = try XCTUnwrap(phone.get())
+                try await socket.send(event(["type": "control", "action": "next"]))
+            }
+            try await wait { phone.get() != nil }  // the upgrade handler may run after `connect` returns
+            try await press()
+            try await wait { !seen.upstream("conversation.item.create").filter { ($0["item"] as? [String: Any])?["call_id"] != nil }.isEmpty }
+            try await Task.sleep(nanoseconds: 300_000_000)  // the server notes right after sending that it goes on
+            try await press()
+            try await wait { seen.upstream("response.create").count >= 2 }
+            try await Task.sleep(nanoseconds: 1_000_000_000)  // time for one too many
+            XCTAssertEqual(seen.upstream("response.cancel").count, 1)
+            XCTAssertEqual(seen.upstream("response.create").count, 2, "one for each press")
+            try await phone.get()?.close()
+        }
     }
 
     func testStreamRefusesOtherPeopleAndLocalConversations() async throws {

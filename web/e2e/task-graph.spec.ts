@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './support/systemprotokolle';
 import { createHash } from 'node:crypto';
 import { signedInPage } from './support/session';
 import { mkdirSync } from 'node:fs';
@@ -34,6 +34,7 @@ async function addBuild(taskID: string, buildID: string, label: string | undefin
 	expect(status).toBeLessThan(300);
 	await send('post', `/v1/attachments/${cap.attachmentID}/complete`, {});
 	await send('post', '/v1/builds', { attachmentID: cap.attachmentID, buildID, label, platform });
+	// Real server timestamps have second precision; browser clock advancement cannot order these builds.
 	await page.waitForTimeout(1100); // timestamps have second precision; keep "newest first" deterministic
 }
 const node = (id: string) => page.locator(`[data-testid="graph-node"][data-node="${id}"]`);

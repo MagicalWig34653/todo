@@ -6,6 +6,7 @@
 	import { PUSH_CATEGORIES, PUSH_DEFAULTS, summarizeTest } from '#lib/notify.js';
 	import { formatWhen } from '#lib/planning.js';
 	import { Button } from '#lib/components/ui/button/index.js';
+	import ProjectNotifyList from './ProjectNotifyList.svelte';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
 
 	// A settings page already heads the section: the card with the same title does not say it again.
@@ -100,9 +101,11 @@
 	<fieldset class="flex flex-col gap-2">
 		<legend class="mb-1 text-sm font-medium">{t('notify.prefs')}</legend>
 		{#each PUSH_CATEGORIES as key (key)}
-			<label class="flex min-h-9 items-center gap-2.5 text-sm">
-				<Checkbox checked={prefs.categories[key] ?? PUSH_DEFAULTS[key]} onchange={(e) => setCategory(key, e.currentTarget.checked)} data-testid="pref-{key}" />
-				<span>{t(`notify.prefs.${key}` as MessageKey)}</span>
+			{@const hint = key === 'deploy_reminder'}
+			<!-- The reminder only comes with the notices about approvals: indented under them, with a line that says so. -->
+			<label class={['flex min-h-9 gap-2.5 text-sm', hint ? 'ml-7 items-start' : 'items-center']}>
+				<Checkbox class={hint ? 'mt-0.5' : ''} checked={prefs.categories[key] ?? PUSH_DEFAULTS[key]} onchange={(e) => setCategory(key, e.currentTarget.checked)} data-testid="pref-{key}" aria-describedby={hint ? 'pref-deploy_reminder-hint' : undefined} />
+				<span>{t(`notify.prefs.${key}` as MessageKey)}{#if hint}<span id="pref-deploy_reminder-hint" class="text-muted-foreground block text-xs">{t('notify.prefs.deploy_reminder.hint')}</span>{/if}</span>
 			</label>
 		{/each}
 		<label class="flex min-h-9 items-start gap-2.5 text-sm">
@@ -140,4 +143,6 @@
 			{/if}
 		</div>
 	</div>
+
+	<ProjectNotifyList />
 </div>

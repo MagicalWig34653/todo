@@ -8,6 +8,7 @@
 	import { Input } from '#lib/components/ui/input/index.js';
 	import Dialog from '../app/Dialog.svelte';
 	import Panel from '../app/Panel.svelte';
+	import CallQuietHoursPanel from './CallQuietHoursPanel.svelte';
 	import VoicePrivacyPanel from './VoicePrivacyPanel.svelte';
 
 	// Long button texts wrap instead of pushing the page wider (320 px, 200 % text).
@@ -67,6 +68,7 @@
 		</div>
 	</Panel>
 	<VoicePrivacyPanel />
+	<CallQuietHoursPanel />
 	<Panel title={t('settings.data.lock.title')} description={t('settings.data.lock.text')}>
 		<div><Button variant="destructive" class={wrap} onclick={start} data-testid="data-lock-start">{t('settings.data.lock.button')}</Button></div>
 	</Panel>

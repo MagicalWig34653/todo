@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './support/systemprotokolle';
 import { readFileSync, existsSync } from 'node:fs';
 
 // Needs a fresh backend database and a local SMTP sink (web/scripts/smtp-sink.py). Run on its own:
@@ -69,7 +69,8 @@ test('notifications card: push status, test button and result per device', async
 	await page.goto('/settings/notifications');
 	await expect(page.getByTestId('notify-device')).toHaveCount(1);
 	await expect(page.getByTestId('notify-device')).not.toContainText('abab');
-	await page.waitForTimeout(10_500); // rate limit: one test per 10 s
+	// Real server-clock rate limit: one test per 10 s, with no readiness endpoint; the browser clock cannot advance it.
+	await page.waitForTimeout(10_500);
 	await page.getByTestId('push-test').click();
 	// Apple is not reachable with a fake key: the device is reported as failed, never with its token.
 	await expect(page.getByTestId('push-test-device')).toHaveAttribute('data-result', /failed|revoked/, { timeout: 40_000 });
@@ -127,13 +128,13 @@ test('email: double opt-in, test mail, recovery mail with link', async () => {
 	await page.getByTestId('recovery-issue').getByRole('button', { name: 'Code ausstellen' }).click();
 	await expect(page.getByTestId('recovery-mail-status')).toContainText('per E-Mail');
 	const code = (await page.getByTestId('recovery-code').textContent())!.trim();
-	const rec = await nextMail('Todolino: Recovery-Code', seen);
+	const rec = await nextMail('Todolino: Wiederherstellungscode', seen);
 	expect(rec.to).toEqual(['tester@example.org']);
 	expect(rec.text).toContain(code);
 	expect(rec.text).toContain('kein sicherer Kanal');
 	const recLink = new URL(rec.text.match(/https?:\/\/\S+\/recover#code=\S+/)![0]);
 	await page.goto(recLink.pathname + recLink.hash);
-	await expect(page.getByLabel('Recovery-Code')).toHaveValue(code);
+	await expect(page.getByLabel('Wiederherstellungscode')).toHaveValue(code);
 });
 
 test('mobile: cards fit at 390 px without horizontal scroll', async () => {

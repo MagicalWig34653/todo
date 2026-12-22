@@ -1,0 +1,82 @@
+openapi: 3.1.0
+info:
+  title: Todolino Mitteilungen je Projekt
+  version: 1.0.0
+  description: |
+    Karte A2D9D40E, ADR 0053. Je Konto und Projekt eine Wahl: `all` (Alles), `mine` (Nur was mich betrifft), `muted` (Stumm)
+    oder `custom` (Angepasst, je Art ein Schalter und ein eigener für Kommentare von Agenten). Ohne eigene Wahl erbt ein
+    Projekt die des nächsten Elternprojekts, sonst gilt die Konto-Einstellung (`/v1/me/push-prefs`) wie bisher. Jede Person
+    sieht und ändert nur ihre eigene Wahl; ein Projekt ohne Zugriff antwortet 404. Die Wahl gilt für Push-Mitteilungen
+    (Apple-App und PWA) beim Einreihen und beim Senden; „Für dich“, Karten und Zähler bleiben vollständig.
+
+    `GET/PUT /v1/projects/{id}/chat/prefs` (contracts/chat.yaml) bleibt als Sicht auf diese Wahl (`notifyProjectChat` =
+    Art `project_chat`, `notifyMentions` = `mentions`, `notifyReplies` = `comments`); ein PUT dort schaltet das Projekt auf `custom`.
+paths:
+  /v1/me/project-notifications:
+    get:
+      summary: Wahl aller für mich lesbaren Projekte (nach Name sortiert)
+      responses:
+        '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/ProjectNotifyList' } } } }
+  /v1/projects/{id}/notifications:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+    get:
+      responses:
+        '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/ProjectNotify' } } } }
+        '404': { description: unbekannt oder ohne Zugriff }
+    put:
+      summary: Eigene Wahl setzen; `custom` ohne `categories` startet mit den Werten, die gerade gelten
+      requestBody: { content: { application/json: { schema: { $ref: '#/components/schemas/NotifyChoicePatch' } } } }
+      responses:
+        '200': { description: neuer Stand, content: { application/json: { schema: { $ref: '#/components/schemas/ProjectNotify' } } } }
+        '400': { description: invalid_notify_choice oder invalid_notify_category }
+        '404': { description: unbekannt oder ohne Zugriff }
+    delete:
+      summary: Eigene Wahl löschen (es gilt wieder die geerbte, sonst das Konto)
+      responses:
+        '200': { description: neuer Stand, content: { application/json: { schema: { $ref: '#/components/schemas/ProjectNotify' } } } }
+components:
+  schemas:
+    NotifyChoice:
+      type: object
+      required: [mode, categories, agentComments]
+      properties:
+        mode: { type: string, enum: [all, mine, muted, custom] }
+        categories:
+          type: object
+          description: Nur bei `custom` maßgeblich; immer alle Schlüssel.
+          properties:
+            reminders: { type: boolean }
+            agent_questions: { type: boolean }
+            agent_reviews: { type: boolean }
+            assignments: { type: boolean }
+            comments: { type: boolean }
+            mentions: { type: boolean }
+            project_chat: { type: boolean }
+        agentComments: { type: boolean, description: Kommentare von Agenten auf Karten; nur bei `custom`, Standard an }
+    NotifyChoicePatch:
+      type: object
+      required: [mode]
+      properties:
+        mode: { type: string, enum: [all, mine, muted, custom] }
+        categories: { type: object, additionalProperties: { type: boolean } }
+        agentComments: { type: boolean }
+    ProjectNotify:
+      type: object
+      required: [projectID, name]
+      properties:
+        projectID: { type: string, format: uuid }
+        name: { type: string }
+        parentID: { type: [string, 'null'], format: uuid, description: nur ein für die Person sichtbares Elternprojekt }
+        own: { oneOf: [{ $ref: '#/components/schemas/NotifyChoice' }, { type: 'null' }] }
+        effective: { oneOf: [{ $ref: '#/components/schemas/NotifyChoice' }, { type: 'null' }], description: 'eigene, sonst geerbte Wahl; null = Konto-Einstellung wie bisher' }
+        inheritedFrom:
+          oneOf:
+            - type: object
+              required: [projectID, name]
+              properties: { projectID: { type: string, format: uuid }, name: { type: string } }
+            - type: 'null'
+    ProjectNotifyList:
+      type: object
+      required: [projects]
+      properties:
+        projects: { type: array, items: { $ref: '#/components/schemas/ProjectNotify' } }

@@ -1,4 +1,4 @@
-import { expect as playwrightExpect, test } from '@playwright/test';
+import { expect as playwrightExpect, test } from './support/systemprotokolle';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -47,7 +47,7 @@ test('testSelectedNewFileIsUploaded: transfer the selected PHP files and undo a 
 	await page.getByTestId('display-menu').click();
 	await page.getByTestId('mode-management').click();
 	await page.keyboard.press('Escape');
-	await expect(page.getByTestId('project-tabs').getByRole('tab')).toHaveText(['Aufgaben', 'Überblick', 'Deploy']);
+	await expect(page.getByTestId('project-tabs').getByRole('tab')).toHaveText(['Aufgaben', 'Überblick', 'Chat', 'Deploy']);
 	const view = page.getByTestId('deploy-tab');
 	const mainPage = page;
 	const transfer = view.getByTestId('deploy-transfer');
@@ -83,6 +83,56 @@ test('testSelectedNewFileIsUploaded: transfer the selected PHP files and undo a 
 			}
 		}
 	}
+	// Card 3B419B1C: a guarded and a silenced include are no prerequisite. Own project and folder, so nothing else is on screen.
+	{
+		const form = await (await api.post('/v1/projects', { data: { name: 'Website' } })).json();
+		const mappedForm = await api.post(`/v1/projects/${form.id}/github-repositories`, {
+			data: { connectionID: connections[0].id, repository: 'alice/site' }
+		});
+		expect(mappedForm.ok(), await mappedForm.text()).toBe(true);
+		const formPage = new URL('/formular/bewerbung-form/dialog.php', site).href;
+		const formTarget = await (await api.post(`/v1/projects/${form.id}/deploy-targets`, {
+			data: {
+				name: 'Test', stage: 'test', protocol: 'sftp', host: '127.0.0.1', port: Number(sftpPort),
+				basePath: 'site/formular', username: 'deploy', password: 'local-e2e-password', healthURLs: [formPage]
+			}
+		})).json();
+		const offered = await (await api.post(`/v1/deploy-targets/${formTarget.id}/test`, { data: {} })).json();
+		const trusted = await api.post(`/v1/deploy-targets/${formTarget.id}/host-key`, {
+			data: { fingerprint: offered.offeredHostKey.fingerprint }
+		});
+		expect(trusted.ok(), await trusted.text()).toBe(true);
+		// Without a limit a missing control hangs the whole run instead of naming itself.
+		page.setDefaultTimeout(60_000);
+		await page.goto(`/project/${form.id}`);
+		await page.getByTestId('display-menu').click();
+		await page.getByTestId('mode-management').click();
+		await page.keyboard.press('Escape');
+		await page.getByRole('tab', { name: 'Deploy' }).click();
+		// The first comparison (default branch) has to finish, or its arrival closes "Stand ändern" again.
+		await expect(view.getByTestId('deploy-sync-source')).toHaveText('Lokal: GitHub alice/site, main');
+		await expect(refresh).toBeEnabled();
+		await view.getByText('Stand ändern', { exact: true }).click();
+		await view.getByTestId('deploy-source-branch').selectOption('formular');
+		await refresh.click();
+		await expect(view.getByTestId('deploy-sync-source')).toHaveText('Lokal: GitHub alice/site, formular');
+		const row = view.locator('[data-testid="deploy-sync-file"][data-path="bewerbung-form/dialog.php"]');
+		await expect(row).toBeVisible();
+		await capture('formular-frei');
+		await expect(view).not.toContainText('Benötigt auf dem Server');
+		await expect(view).not.toContainText('jobs-quelle.local.php');
+		await expect(view.getByRole('alert')).toHaveCount(0);
+		await expect(transfer).toHaveText('1 Änderung mit Test synchronisieren');
+		await expect(transfer).toBeEnabled();
+		await transfer.click();
+		await expect(result.getByRole('status')).toContainText('Die geprüften Seiten sind erreichbar', { timeout: 75_000 });
+		expect(await (await request.get(formPage)).text()).toBe('Formular mit API');
+		await expect(refresh).toBeEnabled({ timeout: 30_000 });
+		await capture('formular-hochgeladen');
+	}
+	await page.goto(`/project/${project.id}`);
+	await expect(page.getByTestId('project-tabs').getByRole('tab')).toHaveText(['Aufgaben', 'Überblick', 'Chat', 'Deploy']);
+
 	// Hold the real compare request so the browser can inspect step 2 before the server answers.
 	const compareURL = `**/v1/deploy-targets/${id}/compare`;
 	const pendingCompare = Promise.withResolvers<void>();
@@ -210,6 +260,27 @@ test('testSelectedNewFileIsUploaded: transfer the selected PHP files and undo a 
 	await expect(view.getByTestId('deploy-approval')).toHaveCount(0);
 	expect(await (await request.get(site)).text()).toBe('ready');
 
+	// Card 2A6C8D83: really restore it. The result has to say „wiederhergestellt“ and offer „Rückgängig“, and one step further
+	// back it says „zurückgenommen“ again. `.ok` lets the restored page answer 200, only for this round trip.
+	const flag = (command: 'touch' | 'rm') => execFileSync('docker', ['exec', sftpContainer!, command, '/home/deploy/site/.ok']);
+	const approve = page.getByTestId('deploy-approval-confirm');
+	await view.getByRole('button', { name: 'Zurückgenommenen Stand wiederherstellen' }).click();
+	await expect(approve).toHaveText('Freigeben: auf Test wiederherstellen');
+	flag('touch');
+	await approve.click();
+	await expect(result.getByRole('status')).toContainText('Änderungen auf Test wiederhergestellt.', { timeout: 75_000 });
+	await expect(refresh).toBeEnabled({ timeout: 30_000 });
+	await expect(result.getByRole('button', { name: 'Zurückgenommenen Stand wiederherstellen' })).toHaveCount(0);
+	await capture('wiederhergestellt');
+	await result.getByRole('button', { name: 'Rückgängig', exact: true }).click();
+	await expect(view.getByTestId('deploy-approval')).not.toContainText('wiederherstellen?');
+	await approve.click();
+	await expect(result.getByRole('status')).toContainText('Änderungen auf Test zurückgenommen.', { timeout: 75_000 });
+	await expect(result.getByRole('button', { name: 'Zurückgenommenen Stand wiederherstellen' })).toBeVisible();
+	await expect(refresh).toBeEnabled({ timeout: 30_000 });
+	flag('rm');
+	expect(await (await request.get(site)).text()).toBe('ready');
+
 	await view.getByText('Stand ändern', { exact: true }).click();
 	await branch.selectOption('partial');
 	await refresh.click();
@@ -317,8 +388,8 @@ test('testSelectedNewFileIsUploaded: transfer the selected PHP files and undo a 
 		await expect(card.getByRole('button', { name: 'Vorschlag prüfen' })).toBeVisible();
 		// "Unterschied ansehen" is a button with a frame and a 44 px target on the phone (B5).
 		await page.setViewportSize({ width: 390, height: 844 });
-		const diffBox = await card.getByTestId('deploy-plan-diff').boundingBox();
-		expect(diffBox?.height ?? 0).toBeGreaterThanOrEqual(44);
+		// The phone layout needs a moment after the resize; measuring at once gave the desktop height (36 px) on a slow runner.
+		await expect.poll(async () => (await card.getByTestId('deploy-plan-diff').boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
 		expect(await card.getByTestId('deploy-plan-diff').evaluate((node) => getComputedStyle(node).borderTopWidth)).not.toBe('0px');
 		await capture('vorschlag-ueberholt-sperre');
 		await card.getByTestId('deploy-plan-diff').click();
@@ -363,7 +434,7 @@ test('testSelectedNewFileIsUploaded: transfer the selected PHP files and undo a 
 		await expect(prLock.getByTestId('deploy-plan-inpr')).toHaveAttribute('href', /\/pull\/2$/);
 		await expect(prLock.getByTestId('deploy-plan-fetch')).toHaveCount(0);
 		await expect(prLock.getByTestId('deploy-plan-explain-advice')).toHaveText('Nächster Schritt: Pull Request #2 auf GitHub zusammenführen. Das macht, wer im Repo schreiben darf. Danach hier „Neu vorschlagen“ (wer das Projekt bearbeiten darf): Der neue Vorschlag ist dann ohne Sperre.');
-		await expect(prLock.getByTestId('deploy-plan-repropose')).toHaveText('Neu vorschlagen');
+		await expect(prLock.getByTestId('deploy-plan-repropose')).toHaveText('Zusammengeführt? Neu vorschlagen');
 		// B2: the same chips as the history; B4: each button says what it does.
 		const approvalFiles = approvalBox.getByTestId('deploy-approval-file');
 		await expect(approvalFiles.filter({ has: page.getByText('index.php', { exact: true }) })).toContainText('Ersetzt alten Stand');
@@ -379,15 +450,51 @@ test('testSelectedNewFileIsUploaded: transfer the selected PHP files and undo a 
 		await expect(card.getByTestId('deploy-plan-repropose')).toBeVisible();
 		await capture('verlauf-pr-offen');
 
-		// Pull request #2 is merged (here: the server change lands in "historie"). "Neu vorschlagen" replaces the locked proposal
-		// with the same files from the same branch: no lock, approved, the merged state goes up and the server change stays.
+		// Card DE32C0E7: closed without merging, the old proposal says so instead of naming a request nobody can merge.
+		execFileSync('git', ['-C', bare, 'update-ref', 'refs/closed/2', 'main']);
+		await page.reload();
+		await view.getByRole('button', { name: 'Verlauf', exact: true }).click();
+		await expect(card.getByTestId('deploy-plan-inpr')).toHaveCount(0);
+		await expect(card.getByTestId('deploy-plan-closed-pr')).toContainText('Pull Request #2 wurde geschlossen');
+		await capture('verlauf-pr-geschlossen');
+		execFileSync('git', ['-C', bare, 'update-ref', '-d', 'refs/closed/2']);
+
+		// Look only (the decision itself is tested against the server in DeployProposalTests): the hint on a taken-over file.
+		await page.route('**/v1/deploy-targets/*/plans*', async (route) => {
+			const response = await route.fetch();
+			const body = await response.json();
+			for (const plan of body.items) for (const file of plan.files) file.takenOverIn = 3;
+			await route.fulfill({ response, json: body });
+		});
+		await page.reload();
+		await view.getByRole('button', { name: 'Verlauf', exact: true }).click();
+		await expect(card.getByTestId('deploy-taken-over').first()).toHaveText('Übernommen in #3');
+		await capture('verlauf-uebernommen');
+		// Wait for a handler still in route.fetch(): a plain unroute lets its request go on and the late fulfill throws.
+		await page.unrouteAll({ behavior: 'wait' });
+
+		// Pull request #2 is really merged into main (abnahme f-84961703 R3, N1): the request branch goes into main with a merge commit,
+		// and the feature branch "historie" has landed there too. The proposal came from "historie", the merge is only in main.
 		const merge = mkdtempSync(join(tmpdir(), 'merge-'));
 		const gitMerge = (...args: string[]) => execFileSync('git', ['-C', merge, '-c', 'user.name=E2E', '-c', 'user.email=e2e@example.invalid', ...args]);
-		execFileSync('git', ['clone', '-q', '-b', 'historie', bare, merge]);
-		writeFileSync(join(merge, 'dialog', 'index.php'), 'fremd vom Server\n');
-		gitMerge('commit', '-qam', 'Merge pull request #2');
-		gitMerge('push', '-q', 'origin', 'historie');
+		const requestBranch = execFileSync('git', ['-C', bare, 'for-each-ref', '--sort=-committerdate', '--format=%(refname:short)', 'refs/heads'])
+			.toString().split('\n').find((name) => name && name !== 'main' && name !== 'historie');
+		expect(requestBranch, 'the branch of pull request #2').toBeTruthy();
+		execFileSync('git', ['clone', '-q', '-b', 'main', bare, merge]);
+		gitMerge('merge', '-q', '--no-ff', '-m', 'Merge pull request #2', `origin/${requestBranch}`);
+		gitMerge('merge', '-q', '--no-ff', '-m', 'Merge branch historie', 'origin/historie');
+		gitMerge('push', '-q', 'origin', 'main');
 		rmSync(merge, { recursive: true, force: true });
+		// The merged request is not waiting any more: no link, no "Zusammenführen" line; the way on is "Neu vorschlagen" (N1).
+		await page.reload();
+		await view.getByRole('button', { name: 'Verlauf', exact: true }).click();
+		await expect(card.getByTestId('deploy-plan-inpr')).toHaveCount(0);
+		await expect(card.getByTestId('deploy-plan-explain-advice')).not.toContainText('zusammenführen');
+		await expect(card.getByTestId('deploy-plan-repropose')).toBeVisible();
+		await capture('nach-merge-verlauf');
+		await view.getByTestId('deploy-plans-back').click();
+		await expect(pending.getByTestId('deploy-pending-locked')).not.toContainText('Pull Request #2');
+		await view.getByRole('button', { name: 'Verlauf', exact: true }).click();
 		await card.getByTestId('deploy-plan-repropose').click();
 		await expect(approvalBox.getByRole('heading')).toBeFocused();
 		await expect(approvalBox.getByTestId('deploy-plan-locked')).toHaveCount(0);
@@ -401,6 +508,25 @@ test('testSelectedNewFileIsUploaded: transfer the selected PHP files and undo a 
 		await expect(freshCard.getByTestId('deploy-plan-state')).toHaveText('ausgeführt', { timeout: 60_000 });
 		expect(onServer('cat /home/deploy/site/dialog/index.php /home/deploy/site/index.php')).toBe("fremd vom Server\n<?php echo 'Designer und neu';\n");
 		await capture('nach-merge-hochgeladen');
+
+		// Card 378144D4: planning alone replaces the older planned proposal; the requested one waits for the next request.
+		onServer("cd /home/deploy/site && printf \"<?php echo 'Designer';\\n\" > index.php");
+		const planOnly = async (note: string) => {
+			const made = await api.post(`/v1/deploy-targets/${id}/plans`, { data: { repository: 'alice/site', ref: 'historie', note } });
+			expect(made.ok(), await made.text()).toBe(true);
+			return (await made.json()).plan.id as string;
+		};
+		const waiting = await propose('Wartet auf Freigabe');
+		const early = await planOnly('Erster Plan');
+		const late = await planOnly('Zweiter Plan');
+		await page.reload();
+		await view.getByRole('button', { name: 'Verlauf', exact: true }).click();
+		const planCard = (planID: string) => history.locator(`[data-plan-id="${planID}"]`);
+		await expect(planCard(early).getByTestId('deploy-plan-state')).toHaveText('überholt');
+		await expect(planCard(early).getByTestId('deploy-plan-superseded')).toHaveText(/^Ersetzt durch den neueren Vorschlag von Deploy Tester \(\d{2}\.\d{2}\.\d{2}, \d{2}:\d{2}\)\.$/);
+		await expect(planCard(late).getByTestId('deploy-plan-state')).toHaveText('geplant');
+		await expect(planCard(waiting.id).getByTestId('deploy-plan-state')).toHaveText('wartet auf Freigabe');
+		await capture('geplant-ersetzt-beantragt-bleibt');
 
 		// Without edit rights (role "Lesen"): no compare, no proposals, nothing to fetch; the tab names the missing right.
 		const { token } = await (await api.post('/v1/invitations', { data: {} })).json();

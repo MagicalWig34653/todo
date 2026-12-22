@@ -19,8 +19,30 @@ export interface AssistantStatus {
 	projects: AssistantProject[];
 	answered: number;
 	forwarded: number;
+	/** The latest messages the server did not answer itself, newest first (card ED91263D). */
+	recentForwarded?: AssistantForwarded[];
 	models: string[];
 }
+
+export interface AssistantForwarded {
+	at: string;
+	/** null for a project that no longer exists. */
+	project: string | null;
+	reason: string;
+}
+
+const forwardedKeys: Record<string, MessageKey> = {
+	model: 'assistant.reason.model',
+	limit_reached: 'assistant.reason.limit_reached',
+	filter: 'assistant.reason.filter',
+	api_error: 'assistant.reason.api_error',
+	refusal: 'assistant.reason.refusal',
+	incomplete: 'assistant.reason.incomplete',
+	parse: 'assistant.reason.incomplete'
+};
+
+/** Plain words for the reason code of a message the server did not answer itself. */
+export const forwardedReasonKey = (reason: string): MessageKey => forwardedKeys[reason] ?? 'assistant.reason.error';
 
 export interface AssistantProject {
 	id: string;

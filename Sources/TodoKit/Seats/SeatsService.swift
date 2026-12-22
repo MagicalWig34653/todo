@@ -102,7 +102,8 @@ struct SeatsService: Sendable {
     /// projects the reader (and an MCP connection) may read; anything else stays as reported.
     private func withCardTitles(_ snap: SeatsSnapshotDTO) async throws -> SeatsSnapshotDTO {
         let refs = Set(snap.orders.compactMap(Self.questionRef))
-        var ids = Set((snap.seats.map(\.taskID) + snap.orders.map(\.taskID)).compactMap { $0.flatMap(UUID.init(uuidString:)) })
+        let released = (snap.releases ?? []).flatMap { ($0.published?.cards ?? []) + ($0.pending?.cards ?? []) }.map(\.taskID)
+        var ids = Set((snap.seats.map(\.taskID) + snap.orders.map(\.taskID) + released).compactMap { $0.flatMap(UUID.init(uuidString:)) })
         guard !ids.isEmpty || !refs.isEmpty else { return snap }
         var questions: [String: TaskQuestion] = [:]
         if !refs.isEmpty {
@@ -137,7 +138,23 @@ struct SeatsService: Sendable {
             }
             return order
         }
-        return SeatsSnapshotDTO(updatedAt: snap.updatedAt, stale: snap.stale, header: snap.header, seats: seats, queue: snap.queue, orders: orders)
+        func titled(_ version: PipelineVersion?) -> PipelineVersion? {
+            guard var version, let cards = version.cards else { return version }
+            version.cards = cards.map { card in
+                var card = card
+                if let id = card.taskID.flatMap(UUID.init(uuidString:)), let task = tasks[id] { card.card = task.title }
+                return card
+            }
+            return version
+        }
+        let releases = snap.releases?.map { release -> PipelineRelease in
+            var release = release
+            release.published = titled(release.published)
+            release.pending = titled(release.pending)
+            return release
+        }
+        return SeatsSnapshotDTO(updatedAt: snap.updatedAt, stale: snap.stale, header: snap.header, seats: seats, queue: snap.queue, orders: orders,
+                                releases: releases, deployments: snap.deployments, jams: snap.jams)
     }
 
     private static var rateLimited: Abort { Abort(.tooManyRequests, headers: ["Retry-After": "5"], reason: "rate_limited") }
@@ -146,7 +163,7 @@ struct SeatsService: Sendable {
         let payload = try JSONDecoder().decode(SeatsPayload.self, from: Data(row.payload.utf8))
         return SeatsSnapshotDTO(updatedAt: LiveSessionService.iso(row.updatedAt), stale: now.timeIntervalSince(row.updatedAt) > staleAfter,
                                 header: payload.header, seats: payload.seats, queue: ordered(payload.queue ?? [], wishes: wishes),
-                                orders: payload.orders ?? [])
+                                orders: payload.orders ?? [], releases: payload.releases, deployments: payload.deployments, jams: payload.jams)
     }
 
     /// Entries waiting for a seat by the Brain's rank (reported order on ties), then the owner's "moveFirst" wishes, oldest first, so the
@@ -215,6 +232,8 @@ struct SeatsService: Sendable {
             seat.verdict = verdict(o["verdict"])
             seat.waitingFor = try waitingFor(o["waitingFor"])
             seat.history = history(o["history"])
+            seat.trail = pipelineTrail(o["trail"])
+            seat.rework = pipelineRework(o["rework"])
             switch o["tags"] {
             case nil, .null?: break
             case .array(let tags)?:
@@ -231,7 +250,8 @@ struct SeatsService: Sendable {
             orders = q.filter(isOrderEntry).map { linked(order(from: $0), seats: seats, queue: rest) }
             queue = rest
         }
-        return SeatsPayload(header: header, seats: seats, queue: queue, orders: orders)
+        return SeatsPayload(header: header, seats: seats, queue: queue, orders: orders, releases: pipelineReleases(top["releases"]),
+                            deployments: pipelineDeployments(top["deployments"]), jams: pipelineJams(top["jams"]))
     }
 
     // 1.5.0 (Abnahme f-4db85d4a B4): while the orchestrator reports the person's orders as queue entries ("Lino-Auftrag L-…",
@@ -393,6 +413,10 @@ struct SeatsService: Sendable {
                 e.priorityLabel = try text(o["priorityLabel"], max: 40)
                 e.model = try text(o["model"], max: 60)
                 e.reviewer = try text(o["reviewer"], max: 60)
+                e.station = pipelineStation(o["station"])
+                e.trail = pipelineTrail(o["trail"])
+                e.rework = pipelineRework(o["rework"])
+                e.stuck = pipelineStuck(o["stuck"])
                 switch o["tags"] {
                 case nil, .null?: break
                 case .array(let tags)?:
@@ -406,25 +430,24 @@ struct SeatsService: Sendable {
         }
     }
 
-    private static func integer(_ value: JSONValue?, _ range: ClosedRange<Int>) throws -> Int? {
+    static func integer(_ value: JSONValue?, _ range: ClosedRange<Int>) throws -> Int? {
         guard let n = try number(value, range: Double(range.lowerBound)...Double(range.upperBound)) else { return nil }
         guard n == n.rounded() else { throw invalid }
         return Int(n)
     }
 
     /// Length is checked on the input, then the filter runs, then whitespace is flattened to a single line.
-    private static func text(_ value: JSONValue?, max: Int) throws -> String? {
+    static func text(_ value: JSONValue?, max: Int) throws -> String? {
         switch value {
         case nil, .null?: return nil
         case .string(let s)?:
             guard let cleaned = try LiveSessionService.clean(s, max: max, reason: "invalid_seats") else { return nil }
-            let flat = SecretFilter.redact(cleaned).text.split(whereSeparator: { $0.isWhitespace || $0.isNewline }).joined(separator: " ")
-            return flat.count > max ? String(flat.prefix(max - 1)) + "…" : flat
+            return SecretFilter.redact(cleaned).text.shortened(max, singleLine: true)
         default: throw invalid
         }
     }
 
-    private static func enumValue(_ value: JSONValue?, _ allowed: [String]) throws -> String? {
+    static func enumValue(_ value: JSONValue?, _ allowed: [String]) throws -> String? {
         switch value {
         case nil, .null?: return nil
         case .string(let s)?: guard allowed.contains(s) else { throw invalid }; return s
@@ -442,13 +465,13 @@ struct SeatsService: Sendable {
         }
     }
 
-    private static func count(_ value: JSONValue?) throws -> Int? {
+    static func count(_ value: JSONValue?) throws -> Int? {
         guard let n = try number(value, range: 0...1000) else { return nil }
         guard n == n.rounded() else { throw invalid }
         return Int(n)
     }
 
-    private static func uuid(_ value: JSONValue?) throws -> String? {
+    static func uuid(_ value: JSONValue?) throws -> String? {
         switch value {
         case nil, .null?: return nil
         case .string(let s)?: guard let id = UUID(uuidString: s) else { throw invalid }; return id.uuidString
@@ -456,7 +479,7 @@ struct SeatsService: Sendable {
         }
     }
 
-    private static func date(_ value: JSONValue?) throws -> String? {
+    static func date(_ value: JSONValue?) throws -> String? {
         switch value {
         case nil, .null?: return nil
         case .string(let s)?:

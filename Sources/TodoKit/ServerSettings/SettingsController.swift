@@ -72,6 +72,7 @@ struct SettingDTO: Content {
     var max: Int?
     var options: [String]?
     var placeholder: String?
+    var unit: String?
 }
 
 struct SettingsOverview: Content {
@@ -180,7 +181,7 @@ struct SettingsController: RouteCollection {
             isSet: value != nil || unreadable, unreadable: unreadable,
             fingerprint: d.secret && resolved?.origin == .db ? row?.fingerprint : nil,
             version: row?.version ?? 0, updatedAt: row?.updatedAt, updatedBy: row?.updatedBy.flatMap { names[$0] },
-            min: d.min, max: d.max, options: d.options, placeholder: d.placeholder)
+            min: d.min, max: d.max, options: d.options, placeholder: d.placeholder, unit: d.unit)
     }
 
     private func singleDTO(_ key: String, _ req: Request) async throws -> SettingDTO {
@@ -225,6 +226,23 @@ struct SettingsController: RouteCollection {
         }
     }
 
+    /// tts-1 knows fewer voices than the newer model. Refused when saved, never at startup: a later environment value must
+    /// not make the server drop the stored settings.
+    private func requireVoiceFitsModel(_ rt: SettingsRuntime, current: SettingsRuntime.Loaded, changing key: String, to canonical: String) throws {
+        guard key == "voice.ttsModel" || key == "voice.ttsVoice" else { return }
+        var after = current.values
+        after[key] = canonical
+        let values = try SettingsResolver.resolve(env: rt.env, stored: after)
+        guard values.string("voice.ttsModel") == "tts-1", let voice = values.string("voice.ttsVoice"),
+              ["ballad", "verse", "marin", "cedar"].contains(voice) else { return }
+        // Never advise changing what the environment has fixed.
+        let locked = SettingsResolver.lockedKeys(env: rt.env)
+        let advice = locked.contains("voice.ttsModel") ? "Bitte eine andere Stimme wählen."
+            : locked.contains("voice.ttsVoice") ? "Bitte ein anderes Modell wählen."
+            : "Zuerst eine andere Stimme oder ein anderes Modell wählen."
+        throw SettingsProblem(code: "setting_dependency", key: key, message: "Das Modell tts-1 kennt die Stimme \(voice) nicht. \(advice)")
+    }
+
     /// Stored credentials stay bound to the destination they were saved for: changing the destination requires
     /// removing the credentials first, so they cannot be sent to a host the admin picks afterwards.
     private func requireCredentialsNotRebound(_ d: SettingDefinition, current: SettingsRuntime.Loaded, to canonical: String?) throws {
@@ -249,10 +267,18 @@ struct SettingsController: RouteCollection {
         let current = try await rt.load(on: req.db)
         try requireCredentialsNotRebound(d, current: current, to: canonical)
         try validate(rt, current: current, changing: d.key, to: canonical, app: req.application)
-        let expected = body.version ?? 0
+        try requireVoiceFitsModel(rt, current: current, changing: d.key, to: canonical)
+        try await Self.write(d, value: sealed?.blob ?? canonical, sealed: sealed, expectedVersion: body.version ?? 0, admin: admin, on: req.db)
+        await rt.refresh(force: true)
+        return try await singleDTO(d.key, req)
+    }
+
+    /// The one write path of a setting value: row lock, version check, audit. `value` nil means back to the default.
+    static func write(_ d: SettingDefinition, value: String?, sealed: (blob: String, keyID: String, fingerprint: String)?,
+                      expectedVersion expected: Int, admin: User, on database: any Database) async throws {
         let adminID = try admin.requireID()
         do {
-            try await req.db.transaction { db in
+            try await database.transaction { db in
                 let existing = try await ServerSetting.query(on: db).filter(\.$settingKey == d.key).first()
                 if let existing, let id = existing.id { try await lockRow(table: ServerSetting.schema, id: id, on: db) }
                 let row = try await ServerSetting.query(on: db).filter(\.$settingKey == d.key).first()
@@ -260,20 +286,18 @@ struct SettingsController: RouteCollection {
                 let target = row ?? ServerSetting()
                 target.settingKey = d.key
                 target.secret = d.secret
-                target.value = sealed?.blob ?? canonical
+                target.value = value
                 target.keyID = sealed?.keyID
                 target.fingerprint = sealed?.fingerprint
                 target.updatedBy = adminID
                 target.updatedAt = Date()
                 target.version = (row?.version ?? 0) + 1
                 try await target.save(on: db)
-                try await record(db, key: d.key, action: "set", admin: admin, version: target.version)
+                try await Self.record(db, key: d.key, action: value == nil ? "reset" : "set", admin: admin, version: target.version)
             }
         } catch let e as VersionConflict { throw e } catch let e as any DatabaseError where e.isConstraintFailure {
-            throw VersionConflict(key: d.key, currentVersion: try await ServerSetting.query(on: req.db).filter(\.$settingKey == d.key).first()?.version ?? 0)
+            throw VersionConflict(key: d.key, currentVersion: try await ServerSetting.query(on: database).filter(\.$settingKey == d.key).first()?.version ?? 0)
         }
-        await rt.refresh(force: true)
-        return try await singleDTO(d.key, req)
     }
 
     @Sendable func reset(_ req: Request) async throws -> Response {
@@ -297,13 +321,13 @@ struct SettingsController: RouteCollection {
             locked.value = nil; locked.keyID = nil; locked.fingerprint = nil
             locked.updatedBy = try admin.requireID(); locked.updatedAt = Date(); locked.version += 1
             try await locked.save(on: db)
-            try await record(db, key: d.key, action: "reset", admin: admin, version: locked.version)
+            try await Self.record(db, key: d.key, action: "reset", admin: admin, version: locked.version)
         }
         await rt.refresh(force: true)
         return try await singleDTO(d.key, req).encodeResponse(for: req)
     }
 
-    private func record(_ db: any Database, key: String, action: String, admin: User, version: Int?, detail: String? = nil) async throws {
+    private static func record(_ db: any Database, key: String, action: String, admin: User, version: Int?, detail: String? = nil) async throws {
         let e = ServerSettingAudit()
         e.settingKey = key; e.action = action; e.actorID = admin.id; e.actorName = admin.displayName
         e.detail = detail; e.version = version
@@ -337,7 +361,7 @@ struct SettingsController: RouteCollection {
         case "apns": result = try await testPush(req, admin: admin)
         default: result = try await testStorage(req)
         }
-        try await record(req.db, key: "test.\(kind)", action: "test", admin: admin, version: nil, detail: result.ok ? "ok" : "failed")
+        try await Self.record(req.db, key: "test.\(kind)", action: "test", admin: admin, version: nil, detail: result.ok ? "ok" : "failed")
         return result
     }
 
@@ -480,7 +504,7 @@ struct SettingsController: RouteCollection {
             }
             user.isAdmin = body.isAdmin
             try await user.save(on: db)
-            try await record(db, key: "admin.role", action: "admin", admin: actor, version: nil, detail: body.isAdmin ? "granted" : "revoked")
+            try await Self.record(db, key: "admin.role", action: "admin", admin: actor, version: nil, detail: body.isAdmin ? "granted" : "revoked")
             return user
         }
         return try AdminUserDTO(updated)

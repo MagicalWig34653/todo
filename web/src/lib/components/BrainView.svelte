@@ -10,15 +10,13 @@
 	import BrainAudio from './BrainAudio.svelte';
 	import ReactionMarks from './card/ReactionMarks.svelte';
 	import MessagesSquare from '@lucide/svelte/icons/messages-square';
-	import Phone from '@lucide/svelte/icons/phone';
-	import Dialog from './app/Dialog.svelte';
-	import PhoneCallView from './PhoneCallView.svelte';
-	import { auth } from '#lib/auth.svelte.js';
-	import { readJSON, writeJSON } from '#lib/localPrefs.js';
+	import { phoneEntry } from '#lib/phoneEntry.svelte.js';
+	import { rememberView, seenView, viewStamp } from '#lib/viewCache.js';
 
-	let items = $state<ChannelMessage[]>([]);
-	let nextCursor = $state<string | null>(null);
-	let loading = $state(true);
+	const seen = seenView<{ items: ChannelMessage[]; nextCursor?: string | null }>('brain');
+	let items = $state<ChannelMessage[]>(seen?.items ?? []);
+	let nextCursor = $state<string | null>(seen?.nextCursor ?? null);
+	let loading = $state(!seen);
 	let loadingOlder = $state(false);
 	let failed = $state(false);
 	let root = $state<HTMLElement>();
@@ -26,31 +24,22 @@
 
 	const messages = $derived(oldestFirst(items));
 
-	// Conversation (card C40D42B2): own consent once per account and device, because a call goes to OpenAI (Apple app: same rule).
-	const consentKey = $derived(`todo.phoneConsent.${auth.user?.id ?? ''}`);
-	let calling = $state(false);
-	let askConsent = $state(false);
-	function beginCall() {
-		if (readJSON<boolean>(consentKey, false)) calling = true;
-		else askConsent = true;
-	}
-	function acceptConsent() {
-		writeJSON(consentKey, true);
-		askConsent = false;
-		calling = true;
-	}
-	function endCall() {
-		calling = false;
-		void load();
-	}
+	// Conversation (cards C40D42B2, 18ADA170): the button, consent and screen live in the workspace (`PhoneEntryHost`); a finished
+	// conversation leaves its summary here, so the list reloads.
+	$effect(() => {
+		if (phoneEntry.ended > 0) void load();
+	});
 	const stamp = (iso: string) =>
 		new Intl.DateTimeFormat('de-DE', { timeZone: 'Europe/Berlin', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).format(new Date(iso));
 
 	async function load() {
+		const stamp = viewStamp();
 		try {
 			const page = await api.brainMessages();
-			const wasEmpty = items.length === 0;
-			items = mergePage(items, page.items);
+			rememberView('brain', page, stamp);
+			// The first answer replaces what was kept from the last visit, later ones are merged into the list.
+			const wasEmpty = firstLoad || items.length === 0;
+			items = wasEmpty ? mergePage([], page.items) : mergePage(items, page.items);
 			if (wasEmpty) nextCursor = page.nextCursor ?? null;
 			failed = false;
 		} catch {
@@ -61,8 +50,7 @@
 		if (firstLoad && !failed) {
 			firstLoad = false;
 			await tick();
-			// Newest message at the bottom: start there.
-			root?.querySelector('[data-testid="brain-message"]:last-child')?.scrollIntoView({ block: 'end' });
+			toNewest();
 		}
 	}
 	async function loadOlder() {
@@ -80,7 +68,10 @@
 		}
 	}
 
+	/** Newest message at the bottom: start there. */
+	const toNewest = () => root?.querySelector('[data-testid="brain-message"]:last-child')?.scrollIntoView({ block: 'end' });
 	onMount(() => {
+		if (seen) toNewest();
 		void load();
 		const unsubscribe = startLiveRefresh(load);
 		// `play` does not bubble: one recording at a time.
@@ -94,13 +85,7 @@
 </script>
 
 <section bind:this={root} data-testid="brain-view" aria-labelledby="brain-heading">
-	<PageHeader title={t('brain.title')} description={t('brain.hint')} testid="view-heading">
-		{#snippet actions()}
-			<Button variant="outline" aria-label={t('phone.button.a11y')} data-testid="brain-call" onclick={beginCall}>
-				<Phone class="text-ui-accent-ink size-4" aria-hidden="true" />{t('phone.button')}
-			</Button>
-		{/snippet}
-	</PageHeader>
+	<PageHeader title={t('brain.title')} description={t('brain.hint')} testid="view-heading" />
 	{#if loading}
 		<p class="text-muted-foreground text-sm" role="status">…</p>
 	{:else if failed && items.length === 0}
@@ -150,13 +135,3 @@
 		</ol>
 	{/if}
 </section>
-
-<Dialog bind:open={askConsent} title={t('phone.consent.title')} class="max-w-md" testid="phone-consent">
-	<p class="text-sm">{t('phone.consent.message')}</p>
-	<div class="mt-4 flex flex-wrap justify-end gap-2">
-		<Button variant="outline" onclick={() => (askConsent = false)}>{t('phone.consent.decline')}</Button>
-		<Button onclick={acceptConsent}>{t('phone.consent.accept')}</Button>
-	</div>
-</Dialog>
-
-{#if calling}<PhoneCallView onclose={endCall} />{/if}

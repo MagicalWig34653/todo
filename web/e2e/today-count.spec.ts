@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './support/systemprotokolle';
 import { signedInPage } from './support/session';
 
 // Card DCFF6097: the "Heute" counter and the "Heute" list must hold the same cards, overdue ones on top.

@@ -139,6 +139,7 @@ export interface CompareFile {
 	held?: string;
 	/** This server state already lies in this open pull request (card D784060E): no second fetch. */
 	pullRequest?: { number: number; url: string };
+	takenOverIn?: number;
 }
 
 export interface DeployCompareResult {
@@ -406,6 +407,8 @@ export interface DeployPlanFile {
 	reason: string;
 	oldSize?: number;
 	newSize?: number;
+	/** The change of a closed server pull request is in this state; the pull request that brought it (0: not known). */
+	takenOverIn?: number;
 }
 
 export interface DeployPlanBlocker {
@@ -418,9 +421,19 @@ export interface DeployPlanBlocker {
 	serverModified?: string;
 	/** `server_changed`: the open pull request that already holds exactly this server state (abnahme f-84961703 R2, B1). */
 	pullRequest?: { number: number; url: string };
+	/** `server_changed`: that pull request is closed and its change is not in this plan. */
+	closedPullRequest?: { number: number; url: string };
 }
 
 export type PulledRefs = Record<string, { number: number; url: string }>;
+
+/**
+ * Where "Neu vorschlagen" plans from: always the default branch, because "Als Pull Request holen" opens its pull request against it
+ * and that is where the merge lands. A proposal from another branch would not contain the merge (abnahme f-84961703 R3, N1).
+ */
+export function reproposeRef(source: DeploySource): string {
+	return source.defaultBranch;
+}
 
 /** The pull request that holds a blocker's server state: from the plan, or from a pull made in this view (`pulled` by server path). */
 export function blockerPullRequest(b: DeployPlanBlocker, pulled: PulledRefs = {}): { number: number; url: string } | undefined {
@@ -587,6 +600,11 @@ export const canApprove = (p: DeployPlan): boolean => isDecidable(p) && (!p.bloc
 export const isWritable = (target: Pick<DeployTarget, 'stage' | 'protocol'>): boolean => target.stage === 'test' || (target.stage === 'prod' && target.protocol !== 'ftp');
 
 /** The way back of this run is already waiting for a decision. */
+/** True when this rollback takes changes away; a rollback of such a rollback puts them back (`kind` is „rollback“ for both). */
+export const takesBack = (plans: DeployPlan[], plan: DeployPlan): boolean => {
+	const source = plans.find((p) => p.id === plan.sourcePlanID);
+	return plan.kind === 'rollback' && !(source && takesBack(plans, source));
+};
 export const hasOpenRollback = (plans: DeployPlan[], run: DeployPlan): boolean => plans.some((p) => p.kind === 'rollback' && p.sourcePlanID === run.id && isOpenPlan(p));
 
 /** Requests first (they wait for a person), then everything else newest first as the server sends it. */

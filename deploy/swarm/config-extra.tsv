@@ -1,6 +1,6 @@
-# Handgepflegt: Deploy-Variablen, die der Server selbst nicht liest (Stack-Dateien und Skripte). Gleiches Format wie config-registry.tsv.
+# Handgepflegt: Deploy-Variablen außerhalb des Einstellungs-Registers (Stack-Dateien, Skripte, reine Umgebungswerte des Servers). Gleiches Format wie config-registry.tsv.
 # Nicht hier eintragen, was SettingsRegistry.definitions als ENV-Namen kennt; deren Tabelle erzeugt SettingsRegistryTSVTests.
-# Typen: int, number, bool, choice, secret, text:<Regel> (Regel mit ? am Ende = leer erlaubt). Default einer in stack.env.example aktiven Zeile: der Wert der Vorlage.
+# Typen: int, number, bool, choice, secret, text:<Regel> (Regel mit ? am Ende = leer erlaubt). Default einer in .env.example aktiven Zeile: der Wert der Vorlage.
 #key	group	type	default	unit	min	max	choices	apply	secret	summary
 TODO_IMAGE_TAG	Image und Replikate	text:imagetag	edge			128		envOnly	0	Tag des Backend-Images (ghcr.io/magicalwig34653/todo-backend). Besser ein fester Tag (sha-<Commit>) als edge; update.sh setzt ihn.
 BACKEND_REPLICAS	Image und Replikate	int	3		1	50		envOnly	0	Anzahl der API-Replikate (stack.yaml).
@@ -45,4 +45,11 @@ BACKEND_PINNED_PORT	Platzierung	int			1	65535		envOnly	0	Zusätzlich veröffentl
 DEPLOY_ALLOW_OWN_SERVER	Sicherheit	bool	false					envOnly	0	Deploy-Ziele auf dem Todolino-Server selbst erlauben: true öffnet die eigenen Adressen (Netzwerkschnittstellen, RP_ORIGIN/OAUTH_ISSUER) als Deploy-Ziel, für Webseiten auf demselben Host. Loopback, Link-Local und Cloud-Metadaten bleiben gesperrt. Wirkt nach dem Neustart des Dienstes (ADR 0039 Nachtrag 2).
 OPENAI_TTS_ENABLED	Konfigurationsschlüssel	bool	false					envOnly	0	true bindet das Overlay stack.openai.yaml ein: der Server spricht Antworten über OpenAI (Secret OPENAI_KEY_SECRET).
 OPENAI_KEY_SECRET	Secret-Namen	text:secretname	todo_openai_key			64		envOnly	0	Name des Swarm-Secrets mit dem OpenAI-API-Schlüssel (nur mit OPENAI_TTS_ENABLED=true).
-TODO_TTS_MONTHLY_LIMIT_CENTS	Konfigurationsschlüssel	int			0	1000000		envOnly	0	Monatsgrenze der OpenAI-Stimme je Person in Cent (Standard 500).
+TODO_REALTIME_MODEL	OpenAI-Stimme	text:free?				64		envOnly	0	Realtime-Modell der Telefon-Gespräche. Leer: gpt-realtime-mini.
+TODO_REALTIME_VOICE	OpenAI-Stimme	text:free?				64		envOnly	0	Stimme der Telefon-Gespräche (nicht die Vorlese-Stimme aus der PWA). Leer: marin.
+TODO_REALTIME_TRANSCRIPTION_MODEL	OpenAI-Stimme	text:free?				64		envOnly	0	Erkennung der gesprochenen Sätze. Leer: gpt-4o-mini-transcribe.
+TODO_REALTIME_USD_PER_M_AUDIO_IN	OpenAI-Stimme	number		USD	0	10000		envOnly	0	Preis je Million Token zum Zählen, Audio-Eingabe. Leer: 10.
+TODO_REALTIME_USD_PER_M_AUDIO_OUT	OpenAI-Stimme	number		USD	0	10000		envOnly	0	Preis je Million Token zum Zählen, Audio-Ausgabe. Leer: 20.
+TODO_REALTIME_USD_PER_M_TEXT_IN	OpenAI-Stimme	number		USD	0	10000		envOnly	0	Preis je Million Token zum Zählen, Text-Eingabe. Leer: 0.6.
+TODO_REALTIME_USD_PER_M_CACHED_IN	OpenAI-Stimme	number		USD	0	10000		envOnly	0	Preis je Million Token zum Zählen, zwischengespeicherte Eingabe. Leer: 0.3.
+TODO_REALTIME_USD_PER_M_TEXT_OUT	OpenAI-Stimme	number		USD	0	10000		envOnly	0	Preis je Million Token zum Zählen, Text-Ausgabe. Leer: 2.4.

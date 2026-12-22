@@ -18,6 +18,18 @@ elif ! lock_acquire swarm-deploy.sh "${TODO_IMAGE_TAG:-edge}"; then
   exit 1
 fi
 migration_running=0
+# German explanation of a failed migration: what happened, the last log lines, and the next step.
+migration_failed_report() { # TASK-ID
+  local task="$1" lines
+  lines=$(docker service logs --tail 60 --no-task-ids "${STACK}_migrate" 2>&1 | grep -iE 'denied|access|error|fatal|refused|unknown|timed out|connect' | tail -n 3 || true)
+  {
+    echo "Die Datenbank-Migration ist fehlgeschlagen (Task $task). Es wurde nichts ausgerollt, die laufende Version bleibt unverändert."
+    [[ -z "$lines" ]] || { echo "Letzte Zeilen der Migration:"; printf '%s\n' "$lines" | sed 's/^/  /'; }
+    echo "Meist stimmt der Datenbank-Zugang nicht (Passwort, Host, Benutzerrechte) oder die Datenbank ist nicht erreichbar."
+    echo "Nächster Schritt: Passwort im Datenbankserver und im Secret auf denselben Wert bringen (ALTER USER ... IDENTIFIED BY ...;"
+    echo "deploy/swarm/settings.sh --secret DB_PASSWORD legt das Secret neu an), dann deploy/swarm/update.sh erneut starten."
+  } >&2
+}
 work_dir=$(mktemp -d "${TMPDIR:-/tmp}/${STACK}-deploy.XXXXXX")
 placement_overlay="$work_dir/placement.yaml"
 cleanup() {
@@ -66,14 +78,25 @@ if [[ -n "${PINNED_NODE:-}" ]]; then compose_args+=(-c stack.pinned.yaml); else 
 pinned_replicas=$BACKEND_PINNED_EFFECTIVE_REPLICAS
 for f in ${STACK_EXTRA_FILES:-}; do compose_args+=(-c "$f"); done
 # The DB is external: the one-shot migration below fails (without retry) if the DB is unreachable.
-# Required: DB_HOST and the external secrets (see deploy/swarm/stack.env.example). S3 is optional.
+# Required: DB_HOST and the external secrets (see .env.example). S3 is optional.
 replicas=${BACKEND_REPLICAS:-3}
+# True when an env variable names a secret (*_SECRET) that the migrate service does not carry yet: after a rotation the migration
+# would otherwise still log in with the old password, because the stack deploy only follows after it.
+migrate_secrets_stale() {
+  local carried v name
+  carried=" $(docker service inspect --format '{{range .Spec.TaskTemplate.ContainerSpec.Secrets}}{{.SecretName}} {{end}}' "${STACK}_migrate" 2>/dev/null || true)"
+  for v in $(compgen -A variable | grep '_SECRET$' || true); do
+    name=${!v:-}
+    [[ -n "$name" && "$carried" != *" $name "* ]] && return 0
+  done
+  return 1
+}
 if ! docker service inspect "${STACK}_backend" >/dev/null 2>&1; then
   # backend-pinned also starts only after the migration (final deploy below).
   BACKEND_REPLICAS=0 BACKEND_PINNED_EFFECTIVE_REPLICAS=0 docker stack deploy --resolve-image never "${compose_args[@]}" "$STACK"
-elif ! docker service inspect "${STACK}_migrate" >/dev/null 2>&1; then
-  # Backend runs but the one-shot migrate service is missing (removed by hand): recreate it
-  # without touching the running backend replica count.
+elif ! docker service inspect "${STACK}_migrate" >/dev/null 2>&1 || migrate_secrets_stale; then
+  # Backend runs but the one-shot migrate service is missing (removed by hand) or still holds an old secret (settings.sh
+  # --secret rotated it): recreate/update it without touching the running backend replica count or image.
   current=$(docker service inspect --format '{{.Spec.Mode.Replicated.Replicas}}' "${STACK}_backend")
   running_image=$(docker service inspect --format '{{.Spec.TaskTemplate.ContainerSpec.Image}}' "${STACK}_backend")
   running_tag=${running_image%%@*}; running_tag=${running_tag##*:}
@@ -95,11 +118,11 @@ for ((i=0; i<120; i++)); do
   state=$(docker inspect --format '{{.Status.State}}' "$task")
   case "$state" in
     complete) migration_running=0; break ;;
-    failed|rejected) migration_running=0; echo "Migration failed: $task" >&2; exit 1 ;;
+    failed|rejected) migration_running=0; migration_failed_report "$task"; exit 1 ;;
   esac
   sleep 2
 done
-[[ $i -lt 120 ]] || { echo 'Migration timeout' >&2; exit 1; }
+[[ $i -lt 120 ]] || { echo 'Die Migration wurde nach 4 Minuten nicht fertig. Prüfen: docker service ps --no-trunc '"${STACK}_migrate"'; danach deploy/swarm/update.sh erneut starten.' >&2; exit 1; }
 BACKEND_REPLICAS=$replicas BACKEND_PINNED_EFFECTIVE_REPLICAS=$pinned_replicas docker stack deploy --resolve-image never "${compose_args[@]}" "$STACK"
 # PINNED_NODE removed: drop the now empty backend-pinned service (stack deploy does not prune).
 placement_pinned_cleanup "$STACK" || exit 2

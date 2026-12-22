@@ -1,11 +1,23 @@
 openapi: 3.1.0
 info:
   title: Todolino OAuth und MCP
-  version: 1.39.0
+  version: 1.48.0
   description: >-
     OAuth-Zustimmung als Browserseite und JSON-API.
     MCP Streamable HTTP mit Initialize-Profil bis 2025-11-25; keine vollständige
     Konformität mit 2026-07-28. Reale Clientkompatibilität separat prüfen.
+    1.48.0 (Karte 1645237C, additiv, Handbuch 1.102.0): list_voice_local_only_projects (admin:read) und
+    set_voice_local_only_project (neuer Scope admin:write; Freigeben ist Klasse C).
+    1.46.0 (Karte 6F74579B, additiv, Handbuch 1.100.0): list_for_me liefert deploys, get_overview_now now.deploys und
+    now.counts.deploys (deploy.yaml 1.23.0, WaitingDeploy). Keine neuen Werkzeuge und Scopes; entscheiden kann weiter nur eine Person.
+    1.45.0 (Karte 0843D13A, additiv, Handbuch 1.99.0, contracts/connections.yaml 1.15.0): list_deletion_requests und decide_deletion_requests brauchen zusätzlich den Schalter „Löschanträge“ der Vollmacht (Standard aus); ohne ihn 403 deletion_requests_not_allowed.
+    1.44.0 (Karte 378144D4, additiv, Handbuch 1.98.0, contracts/deploy.yaml 1.22.0): plan_deploy und plan_deploy_rollback ersetzen
+    ältere nur geplante Pläne desselben Ziels (superseded mit supersededBy); beantragte bleiben bis zum nächsten request_deploy.
+    1.41.0 (Karte 29C9D538, additiv): Sprachprofil für Dots unter `/mcp/dot` als eigene Ressource mit eigenen Metadaten,
+    sechs Werkzeugen und höchstens `tasks:read tasks:write`; Protokoll `GET /oauth/grants/{id}/calls`.
+    1.40.0 (Karten E0BAE513 und 0843D13A, additiv, Handbuch 1.90.0, contracts/action-requests.yaml 1.4.0, contracts/connections.yaml 1.13.0):
+    neue Werkzeuge delete_attachments (attachments:write, eine gebündelte Löschanfrage, alle oder keine), list_deletion_requests (tasks:read)
+    und decide_deletion_requests (tasks:write, nur mit Brain-Vollmacht, Zitat Pflicht).
     1.39.0 (Karte 6D52838B Abnahme R2, additiv, Handbuch 1.89.0, contracts/deploy.yaml 1.20.0): get_deploy nennt an einem Blocker
     server_changed `pullRequest` {number, url}, wenn genau dieser Serverstand schon in einem offenen Pull Request liegt (zusammenführen,
     dann neu planen). Keine neuen Werkzeuge und Scopes.
@@ -121,6 +133,10 @@ info:
     klingelt per VoIP-Push nur auf den Geräten des eigenen Kontos) und list_calls (tasks:read, Anrufliste des Kontos). Keine neuen Scopes.
     1.33.0 (Abnahme f-035a0d1d, Handbuch 1.78.0, contracts/calls.yaml 1.1.0): start_call klingelt nie in der Nachtruhe (22:00 bis 07:00 Uhr
     Berliner Zeit); dann Fehler quiet_hours, kein Anruf angelegt. Keine neuen Werkzeuge oder Scopes.
+    1.42.0 (Karte 08E93117, Handbuch 1.96.0, contracts/calls.yaml 1.2.0): start_call lehnt mit voice_unavailable ab, wenn kein Gespräch zustande
+    kommen kann (Recht „Sprache nutzen“, OpenAI-Schlüssel, Monatslimit). Keine neuen Werkzeuge oder Scopes.
+    1.43.0 (Karte A9A5A6F2, Handbuch 1.97.0, contracts/calls.yaml 1.3.0): die Nachtruhe für start_call ist je Konto einstellbar (Standard
+    22:00 bis 07:00 Uhr Berliner Zeit); nur die Person ändert sie, kein Werkzeug. Keine neuen Werkzeuge oder Scopes.
 servers:
   - url: http://localhost:28080
 paths:
@@ -314,6 +330,41 @@ paths:
     get:
       responses:
         '405': {description: Kein SSE-Stream angeboten.}
+  /.well-known/oauth-protected-resource/mcp/dot:
+    get:
+      summary: Resource metadata of the Dot voice profile (resource `<issuer>/mcp/dot`, scopes tasks:read and tasks:write).
+      responses:
+        "200": { description: Metadata }
+  /mcp/dot:
+    post:
+      summary: >-
+        Voice profile for Dots (card 29C9D538). Same Streamable HTTP and OAuth as /mcp, but its own resource: tokens do not
+        cross. Tools: was_ist_offen, karte_stand (read only), frage_beantworten, review_entscheiden, karte_anlegen (proposal
+        only), ja_speichern (saves after the person's explicit yes, marked "per Dot"). Granted scopes are always limited to
+        tasks:read and tasks:write.
+      responses:
+        "200": { description: JSON-RPC result }
+        "401": { description: Missing, expired or foreign-resource token }
+  /oauth/grants/{id}/calls:
+    get:
+      summary: The person's log of tool calls of one Dot connection, newest first, at most 200.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: Calls
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [tool, outcome]
+                  properties:
+                    tool: { type: string }
+                    outcome: { type: string, description: "ok or an error code" }
+                    at: { type: string, format: date-time }
+        "404": { description: Not the person's connection }
 components:
   securitySchemes:
     userSession: {type: http, scheme: bearer, description: Bestehende Login-Session; alternativ SameSite-Sessioncookie mit JSON-/Origin-Prüfung.}
@@ -372,8 +423,9 @@ x-mcp-tools:
   react_to_comment: {scope: 'comments:write', notes: 'Karte 8727B0D2: kleine Reaktion statt Antwort (received, forwarded mit note = an wen, working, done); Argumente: commentID, reaction, note, agentName. Die Reaktionen stehen in list_comments als reactions.'}
   update_comment: {scope: 'comments:write', notes: 'Siehe docs/MCP-PARITAET.md, Stapel 4; Argumente: taskID, commentID, version, body; Löschungen nur als Bestätigungsanfrage.'}
   delete_comment: {scope: 'comments:write', notes: 'Siehe docs/MCP-PARITAET.md, Stapel 4; Argumente: taskID, commentID, version?; Löschungen nur als Bestätigungsanfrage.'}
+  list_chat_threads: {scope: 'projects:read', notes: 'Argumente: projectID, unreadOnly?; Gesprächsliste des Chat-Reiters, siehe contracts/chat.yaml.'}
   list_project_comments: {scope: 'projects:read', notes: 'Siehe docs/MCP-PARITAET.md, Stapel 4; Argumente: projectID, limit?; Löschungen nur als Bestätigungsanfrage.'}
-  add_project_comment: {scope: 'comments:write', notes: 'Siehe docs/MCP-PARITAET.md, Stapel 4; Argumente: projectID, body, idempotencyKey?; Löschungen nur als Bestätigungsanfrage.'}
+  add_project_comment: {scope: 'comments:write', notes: 'Siehe docs/MCP-PARITAET.md, Stapel 4; Argumente: projectID, body, idempotencyKey?; Rolle edit nötig; Löschungen nur als Bestätigungsanfrage.'}
   update_project_comment: {scope: 'comments:write', notes: 'Siehe docs/MCP-PARITAET.md, Stapel 4; Argumente: projectID, commentID, version, body; Löschungen nur als Bestätigungsanfrage.'}
   delete_project_comment: {scope: 'comments:write', notes: 'Siehe docs/MCP-PARITAET.md, Stapel 4; Argumente: projectID, commentID, version?; Löschungen nur als Bestätigungsanfrage.'}
   list_activity: {scope: 'tasks:read', notes: 'Eintraege tragen seit 1.25.0 via (app|web|mcp) und bei mcp viaName, viaConnectionID (ADR 0046); fehlt bei Altdaten. Siehe docs/MCP-PARITAET.md, Stapel 4; Argumente: projectID?, limit?, before?; Löschungen nur als Bestätigungsanfrage.'}
@@ -382,6 +434,9 @@ x-mcp-tools:
   begin_task_upload: {scope: 'attachments:write', notes: 'Siehe docs/MCP-PARITAET.md, Stapel 4; Argumente: taskID, filename, role, mediaType, size, checksum; Löschungen nur als Bestätigungsanfrage.'}
   complete_task_upload: {scope: 'attachments:write', notes: 'Siehe docs/MCP-PARITAET.md, Stapel 4; Argumente: attachmentID; Löschungen nur als Bestätigungsanfrage.'}
   delete_attachment: {scope: 'attachments:write', notes: 'Siehe docs/MCP-PARITAET.md, Stapel 4; Argumente: attachmentID; Löschungen nur als Bestätigungsanfrage.'}
+  delete_attachments: {scope: 'attachments:write', required: [attachmentIDs, reason], notes: 'Karte E0BAE513: 1 bis 200 Anhänge, ein Grund; eine Bestätigungsanfrage je Anhang, alle oder keine; Antwort confirmation_required mit allen IDs.'}
+  list_deletion_requests: {scope: 'tasks:read', required: [], notes: 'Karte 0843D13A: offene Löschanträge anderer Verbindungen, gebündelt; nur mit Brain-Vollmacht (sonst brain_mandate_required) und eingeschaltetem Schalter „Löschanträge“ (sonst deletion_requests_not_allowed).'}
+  decide_deletion_requests: {scope: 'tasks:write', required: [actionRequestIDs, decision], notes: 'Karte 0843D13A: confirm oder reject, quote = Worte der Person; nur Löscharten Anhang, Kommentar, Kriterium; Schalter „Löschanträge“ der Vollmacht nötig (sonst deletion_requests_not_allowed).'}
   mark_attachment_superseded: {scope: 'attachments:write', notes: 'Argumente: attachmentID, superseded? (Standard true); umkehrbar, ohne Bestätigung; gleiche Regel wie REST POST /v1/attachments/{id}/superseded.'}
   search_tasks: {scope: 'tasks:read', required: [query], notes: 'Siehe docs/MCP-PARITAET.md, Stapel 3; Löschungen nur confirmation_required.'}
   list_labels: {scope: 'labels:read', required: [], notes: 'Siehe docs/MCP-PARITAET.md, Stapel 3; Löschungen nur confirmation_required.'}
@@ -392,7 +447,7 @@ x-mcp-tools:
   list_filters: {scope: 'filters:read', required: [], notes: 'Siehe docs/MCP-PARITAET.md, Stapel 3; Löschungen nur confirmation_required.'}
   create_filter: {scope: 'filters:write', required: [name, query], notes: 'Siehe docs/MCP-PARITAET.md, Stapel 3; Löschungen nur confirmation_required.'}
   update_filter: {scope: 'filters:write', required: [filterID, version], notes: 'Siehe docs/MCP-PARITAET.md, Stapel 3; Löschungen nur confirmation_required.'}
-  run_filter: {scope: 'filters:read', required: [filterID], notes: 'Siehe docs/MCP-PARITAET.md, Stapel 3; Löschungen nur confirmation_required.'}
+  run_filter: {scope: 'filters:read', required: [filterID], notes: 'Optional timeZone; Kriterien wie contracts/discovery.yaml (auch assignee, milestoneID, due). Siehe docs/MCP-PARITAET.md, Stapel 3; Löschungen nur confirmation_required.'}
   delete_filter: {scope: 'filters:write', required: [filterID], notes: 'Siehe docs/MCP-PARITAET.md, Stapel 3; Löschungen nur confirmation_required.'}
   list_project_grants: {scope: 'sharing:read', required: [projectID], notes: 'Siehe docs/MCP-PARITAET.md, Stapel 5; Entzug und Fremdfreigaben nur confirmation_required.'}
   get_project_visibility: {scope: 'sharing:read', required: [projectID], notes: 'Siehe docs/MCP-PARITAET.md, Stapel 5; Entzug und Fremdfreigaben nur confirmation_required.'}
@@ -410,12 +465,14 @@ x-mcp-tools:
   stop_agent_job: {scope: 'runs:write', required: [jobID], notes: 'Siehe docs/MCP-PARITAET.md, Stapel 7.'}
   list_runner_devices: {scope: 'runs:read', required: [], notes: 'Siehe docs/MCP-PARITAET.md, Stapel 7. Ohne Tokens.'}
   revoke_runner_binding: {scope: 'runs:write', required: [bindingID], notes: 'Karte 54374037: eine einzelne Runner-Bindung widerrufen; Gerät und andere Bindungen bleiben.'}
+  list_voice_local_only_projects: {scope: 'admin:read', required: [], notes: 'Karte 1645237C, nur Administratoren. {locked, projects:[{id,name,path,owner,parentID,selected,always}] der Verbindung, otherSelected}. Siehe contracts/voice.yaml 1.10.0.'}
+  set_voice_local_only_project: {scope: 'admin:write', required: [projectID, localOnly], notes: 'Karte 1645237C, nur Administratoren. localOnly true wirkt sofort, false ist eine Bestätigungsanfrage (Klasse C); setting_locked, wenn TODO_VOICE_LOCAL_ONLY_PROJECTS gesetzt ist.'}
   list_channel_messages: {scope: 'channels:read', required: [], notes: 'Siehe docs/MCP-PARITAET.md, Kanal #brain und contracts/voice.yaml. Kontobezogen, kein Projekt-Grant.'}
   post_channel_message: {scope: 'channels:write', required: [], notes: 'Siehe docs/MCP-PARITAET.md, Kanal #brain. Arten text, voice_out, status; voice_in nur durch die Person; Idempotenz über clientUUID.'}
   report_session_step: {scope: 'tasks:write', required: [taskID], notes: 'Siehe docs/MCP-PARITAET.md, Live-Ansicht und contracts/live-session.yaml. Rolle edit; Secrets werden vor dem Speichern maskiert.'}
   report_seats: {scope: 'tasks:write', required: [seats], notes: 'Siehe contracts/seats.yaml. Argumente header?, seats (max. 24); Upsert je Konto, höchstens ein Schreibvorgang je 5 s (rate_limited), invalid_seats. REST PUT /v1/seats.'}
   get_seats: {scope: 'tasks:read', notes: 'Siehe contracts/seats.yaml. Ergebnis {serverTime, snapshot|null}; stale nach 15 Minuten. REST GET /v1/seats.'}
-  start_call: {scope: 'tasks:write', notes: 'Siehe contracts/calls.yaml. Argumente reason?, callerName?; klingelt nur auf den VoIP-Geräten des eigenen Kontos; missed, wenn kein Gerät erreichbar; call_in_progress. REST POST /v1/calls.'}
+  start_call: {scope: 'tasks:write', notes: 'Siehe contracts/calls.yaml. Argumente reason?, callerName?; klingelt nur auf den VoIP-Geräten des eigenen Kontos; missed, wenn kein Gerät erreichbar; call_in_progress; quiet_hours; voice_unavailable. REST POST /v1/calls.'}
   list_calls: {scope: 'tasks:read', notes: 'Siehe contracts/calls.yaml. Argumente status?, limit?; Ergebnis {items: [Call]}, neueste zuerst. REST GET /v1/calls.'}
   report_session_event: {scope: 'tasks:write', required: [taskID, kind, text], notes: 'Siehe docs/MCP-PARITAET.md, Live-Ansicht. Arten tool, note, question, progress; Text bis 280 Zeichen; Idempotenz über clientUUID.'}
   list_deploy_targets: {scope: 'projects:read', required: [projectID], notes: 'Siehe contracts/deploy.yaml. Ergebnis {targets: [DeployTargetSummary]}: id, name, stage, protocol, hostKeyConfirmed; nie Host oder Zugangsdaten.'}
@@ -423,7 +480,7 @@ x-mcp-tools:
   compare_deploy_target: {scope: 'projects:read', required: [targetID, files], notes: 'Siehe contracts/deploy.yaml. files = Repo-Manifest [{path, size, sha256}]; Ergebnis DeployCompareResult (same, new, changed, serverOnly, unverified). Nur lesen.'}
   pull_server_changes: {scope: 'projects:read', required: [targetID, files], notes: 'Siehe contracts/deploy.yaml. files = Repo-Manifest [{path, size, sha256, eol?}], optional paths, maxBytes (Vorgabe 262144), eol. Ergebnis DeployPullResult; Geheimnisse und Ausschlüsse nur als findings. Branch und Commit legt der Agent selbst an. Nur lesen.'}
   open_server_changes_pr: {scope: 'projects:write', required: [targetID, files, baseCommit], notes: 'Siehe contracts/deploy.yaml. Argumente und Antwort wie POST /v1/deploy-targets/{targetID}/pull-request (DeployPublishResult). Nur neue Branches server/*, nie main; Schlüssel und Token der GitHub-App nie in der Antwort.'}
-  plan_deploy: {scope: 'projects:write', required: [targetID, files], notes: 'Siehe contracts/deploy.yaml. Argumente und Antwort wie POST /v1/deploy-targets/{targetID}/plans (DeployPlanResult). Test- und Produktionsziele (Produktion nur verschlüsselt); schreibt nichts auf den Server.'}
+  plan_deploy: {scope: 'projects:write', required: [targetID, files], notes: 'Siehe contracts/deploy.yaml. Argumente und Antwort wie POST /v1/deploy-targets/{targetID}/plans (DeployPlanResult). Test- und Produktionsziele (Produktion nur verschlüsselt); schreibt nichts auf den Server. Ersetzt ältere nur geplante Pläne desselben Ziels (1.44.0).'}
   request_deploy: {scope: 'projects:write', required: [planID], notes: 'Siehe contracts/deploy.yaml. Optional note. Ergebnis DeployPlan mit state requested und replaced (IDs der älteren offenen Pläne desselben Ziels, die dadurch superseded wurden, 1.35.0); freigeben kann nur eine Person.'}
   get_deploy: {scope: 'projects:read', required: [], notes: 'Siehe contracts/deploy.yaml. planID (ein DeployPlan) oder targetID ({items}). Blocker server_changed mit pullRequest, wenn der Serverstand schon in einem offenen Pull Request liegt (1.39.0).'}
   plan_deploy_rollback: {scope: 'projects:write', required: [planID], notes: 'Siehe contracts/deploy.yaml. Plant den Rückweg des letzten Laufs; schreibt nichts.'}

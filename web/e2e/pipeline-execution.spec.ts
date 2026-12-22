@@ -1,8 +1,9 @@
-import { expect, request, test, type APIRequestContext, type Page } from '@playwright/test';
+import { expect, request, test, type APIRequestContext, type Page } from './support/systemprotokolle';
 import { signedInPage } from './support/session';
 import { mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { waitForStableVisuals } from './support/visuals';
 
 // Needs a fresh backend database. Run on its own:
 //   npx playwright test e2e/pipeline-execution.spec.ts --project=chromium   (also --project=firefox / webkit)
@@ -131,6 +132,7 @@ async function sent(suffix: string, action: () => Promise<unknown>): Promise<unk
 	};
 	page.on('request', listener);
 	await action();
+	// Deliberate negative observation window: also catch delayed or duplicate writes after the action.
 	await page.waitForTimeout(500);
 	page.off('request', listener);
 	return bodies;
@@ -270,9 +272,16 @@ test('a changed card pauses; "Fortsetzen" sends the plan version', async () => {
 	await pauseByChange(c);
 	await expect(state()).toHaveText('Angehalten', LIVE);
 	await expect(hint()).toContainText('Titel oder Beschreibung');
+	const continued = page.waitForResponse((response) =>
+		response.request().method() === 'POST' &&
+		new URL(response.url()).pathname === `/v1/tasks/${c.task}/pipeline/execution/continue`
+	);
 	const bodies = await sent('/pipeline/execution/continue', () => continueButton().click());
 	expect(bodies).toEqual([{ planVersion: 1 }]);
-	await expect(state()).toHaveText('Läuft');
+	const reply = await continued;
+	expect(reply.ok(), await reply.text()).toBe(true);
+	expect(await reply.json()).toMatchObject({ execution: { state: 'running' } });
+	await expect(state()).toHaveText('Läuft', LIVE);
 	await expect(execFeedback()).toHaveText('Ausführung fortgesetzt.');
 	await expect(liveLine('Entwickler')).toHaveText('Wartet auf den Runner');
 });
@@ -369,7 +378,7 @@ test('screenshots: every state, light and dark, wide and narrow, without horizon
 				await expect(section()).toHaveAttribute('data-state', expected);
 				await noOverflow(`${label} ${scheme} ${file}`);
 				await section().evaluate((el) => el.scrollIntoView({ block: 'start' }));
-				await page.waitForTimeout(300);
+				await waitForStableVisuals(page);
 				await page.screenshot({ path: `${SHOTS}/${file}-${label}-${scheme === 'light' ? 'hell' : 'dunkel'}.png` });
 			}
 		}

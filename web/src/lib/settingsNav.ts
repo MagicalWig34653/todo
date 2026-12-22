@@ -40,7 +40,7 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
 			page('konto', 'settings.page.account', [
 				{ id: 'profil', label: 'settings.profil', keywords: 'name konto id benutzername anzeigename' },
 				{ id: 'sitzungen', label: 'settings.sitzungen', keywords: 'sitzung abmelden geräte login' },
-				{ id: 'daten', label: 'settings.daten', keywords: 'export löschen datenschutz dsgvo auskunft download sperren anonymisieren konto' }
+				{ id: 'daten', label: 'settings.daten', keywords: 'export löschen datenschutz dsgvo auskunft download sperren anonymisieren konto nachtruhe anruf telefon sprache ruhezeit' }
 			]),
 			page('anmeldung', 'settings.page.signIn', [
 				{ id: 'passkeys', label: 'settings.passkeys', keywords: 'passkey anmeldung sicherheit schlüssel' },
@@ -80,14 +80,16 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
 		entries: [
 			page('verwaltung-konten', 'settings.page.adminAccounts', true, [
 				{ id: 'verwaltung-konten', label: 'settings.verwaltung-konten', keywords: 'konten benutzer recovery sperren admin' },
-				{ id: 'verwaltung-einladungen', label: 'settings.verwaltung-einladungen', keywords: 'einladung einladen registrierung token' }
+				{ id: 'verwaltung-einladungen', label: 'settings.verwaltung-einladungen', keywords: 'einladung einladen registrierung token' },
+					{ id: 'verwaltung-assistent', label: 'settings.verwaltung-assistent', keywords: 'assistent seitenleiste zugang freigeben anfrage anfragen vaty runner chat konten' }
 			]),
 			page('verwaltung-server', 'settings.page.adminServer', true, [
 				{ id: 'verwaltung-server', label: 'settings.verwaltung-server', keywords: 'server überblick schlüssel verschlüsselung protokoll änderungen audit umgebung' },
 				{ id: 'verwaltung-system', label: 'settings.verwaltung-system', keywords: 'system health status bereit datenbank wartung' },
 				{ id: 'verwaltung-instanz', label: 'settings.verwaltung-instanz', keywords: 'instanz name darstellung branding' },
 				{ id: 'verwaltung-apple', label: 'settings.verwaltung-apple', keywords: 'apple app ids passkey aasa' },
-				{ id: 'verwaltung-claude-api', label: 'settings.verwaltung-claude-api', keywords: 'claude api anthropic assistent chat antworten haiku sonnet verbrauch kosten limit' }
+				{ id: 'verwaltung-claude-api', label: 'settings.verwaltung-claude-api', keywords: 'claude api anthropic assistent chat antworten haiku sonnet verbrauch kosten limit' },
+				{ id: 'verwaltung-stimme', label: 'settings.verwaltung-stimme', keywords: 'openai stimme sprache vorlesen telefon gespräch tts modell monatsgrenze limit kosten projekte nur lokal kubus' }
 			]),
 			page('verwaltung-zustellung', 'settings.page.adminDelivery', true, [
 				{ id: 'verwaltung-mail', label: 'settings.verwaltung-mail', keywords: 'mail smtp server versand passwort absender testmail' },
@@ -117,7 +119,8 @@ export const SERVER_CATEGORY_BY_ENTRY: Record<string, string> = {
 	'verwaltung-aufraeumen': 'maintenance',
 	'verwaltung-instanz': 'branding',
 	'verwaltung-apple': 'apple',
-	'verwaltung-claude-api': 'assistant'
+	'verwaltung-claude-api': 'assistant',
+	'verwaltung-stimme': 'voice'
 };
 
 /** Page or section id -> English URL slug. Ids that are missing here are their own slug. */
@@ -144,6 +147,7 @@ export const SETTINGS_SLUGS: Record<string, string> = {
 	ueber: 'about',
 	'verwaltung-konten': 'admin-accounts',
 	'verwaltung-einladungen': 'admin-invitations',
+	'verwaltung-assistent': 'admin-assistant',
 	'verwaltung-server': 'admin-server',
 	'verwaltung-mail': 'admin-mail',
 	'verwaltung-push': 'admin-push',
@@ -156,6 +160,7 @@ export const SETTINGS_SLUGS: Record<string, string> = {
 	'verwaltung-instanz': 'admin-instance',
 	'verwaltung-apple': 'admin-apple',
 	'verwaltung-claude-api': 'admin-claude-api',
+	'verwaltung-stimme': 'admin-voice',
 	'verwaltung-system': 'admin-system'
 };
 const ID_OF_SLUG: Record<string, string> = Object.fromEntries(Object.entries(SETTINGS_SLUGS).map(([id, slug]) => [slug, id]));
@@ -192,10 +197,6 @@ const pages = () => SETTINGS_GROUPS.flatMap((g) => g.entries);
 export function findEntry(id: string | undefined): SettingsEntry | undefined {
 	if (!id) return undefined;
 	return pages().find((p) => p.id === id) ?? pages().find((p) => p.sections.some((s) => s.id === id));
-}
-
-export function findSection(id: string | undefined): SettingsSection | undefined {
-	return pages().flatMap((p) => p.sections).find((s) => s.id === id);
 }
 
 /** `/settings/<page>`, with `#<section>` for a section that is not named like its page. */

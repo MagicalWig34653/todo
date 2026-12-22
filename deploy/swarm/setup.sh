@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 # Setup wizard for a production Docker Swarm: asks for (or reads) all settings of the todo stack, validates them,
-# writes the env file (deploy/swarm/stack.env, mode 600, gitignored), creates the Swarm secrets, deploys
+# writes the env file (.env in the repository root, mode 600, gitignored), creates the Swarm secrets, deploys
 # (migration first, then rollout via scripts/swarm-deploy.sh) and verifies health and the AASA endpoint.
 #
 # Usage: deploy/swarm/setup.sh [options]
-#   --env-file FILE      env file to write and, when it exists, to read as defaults (default: deploy/swarm/stack.env)
+#   --env-file FILE      env file to write and, when it exists, to read as defaults (default: .env in the repository root)
 #   --answers-file FILE  KEY=VALUE answers (same names as in the env file, plus the secret values DB_PASSWORD,
 #                        BOOTSTRAP_TOKEN, only with ATTACHMENT_STORAGE=s3 also S3_ACCESS_KEY and S3_SECRET_KEY,
 #                        optionally APPLE_TEAM_ID/APPLE_BUNDLE_IDS, push: APNS_ENABLED=true, APNS_KEY_ID, APNS_TEAM_ID,
-#                        APNS_TOPIC, APNS_ENVIRONMENT and APNS_KEY_SOURCE (path of the .p8 file; only used to create the secret),
+#                        APNS_TOPIC, APNS_ENVIRONMENT and the secret value APNS_KEY (the .p8 text) or APNS_KEY_FILE (automation only),
 #                        settings key: SETTINGS_KEY_ENABLED=true, SETTINGS_KEY_SECRET and optionally the secret value SETTINGS_KEY (else random),
 #                        mail: MAIL_ENABLED=true, SMTP_HOST, SMTP_SECURITY, SMTP_PORT, SMTP_USER, MAIL_FROM, MAIL_FROM_NAME and the
 #                        secret value SMTP_PASSWORD (or SMTP_PASSWORD_FILE),
@@ -29,7 +29,7 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
-ENV_FILE="$SCRIPT_DIR/stack.env"
+ENV_FILE=""  # Standard: <Wurzel>/.env (siehe env_default_file)
 ANSWERS_FILE=""
 NONINTERACTIVE=0
 RECONFIGURE=0
@@ -41,14 +41,17 @@ NO_DEPLOY=0
 DRY=0
 YES=0
 
+# shellcheck source=secrets.sh
+. "$SCRIPT_DIR/secrets.sh"
+
 while [ $# -gt 0 ]; do
   case "$1" in
-    --env-file) ENV_FILE="${2:?missing value for --env-file}"; shift 2 ;;
-    --answers-file) ANSWERS_FILE="${2:?missing value for --answers-file}"; shift 2 ;;
+    --env-file) need_value "$@"; ENV_FILE="$2"; shift 2 ;;
+    --answers-file) need_value "$@"; ANSWERS_FILE="$2"; shift 2 ;;
     --non-interactive) NONINTERACTIVE=1; shift ;;
     --reconfigure) RECONFIGURE=1; shift ;;
-    --stack) STACK_ARG="${2:?missing value for --stack}"; shift 2 ;;
-    --tag) TAG_ARG="${2:?missing value for --tag}"; shift 2 ;;
+    --stack) need_value "$@"; STACK_ARG="$2"; shift 2 ;;
+    --tag) need_value "$@"; TAG_ARG="$2"; shift 2 ;;
     --swarm-init) SWARM_INIT=1; shift ;;
     --skip-checks) SKIP_CHECKS=1; shift ;;
     --no-deploy) NO_DEPLOY=1; shift ;;
@@ -58,6 +61,7 @@ while [ $# -gt 0 ]; do
     *) echo "unbekannte Option: $1 (siehe --help)" >&2; exit 64 ;;
   esac
 done
+if [ -z "$ENV_FILE" ]; then ENV_FILE="$(env_default_file "$REPO_ROOT")"; env_default_note "$REPO_ROOT" "$ENV_FILE"; fi
 
 START_TIME=$(date +%s)
 elapsed() { local t=$(( $(date +%s) - START_TIME )); printf '%02d:%02d' $((t / 60)) $((t % 60)); }
@@ -95,6 +99,11 @@ if [ -f "$ENV_FILE" ]; then HAVE_ENV=1; parse_kv "$ENV_FILE" E_; fi
 if [ -n "$ANSWERS_FILE" ]; then
   [ -f "$ANSWERS_FILE" ] || die "Antwortdatei nicht gefunden: $ANSWERS_FILE"
   parse_kv "$ANSWERS_FILE" A_
+fi
+if [ "$HAVE_ENV" = 1 ]; then
+  if ! incomplete_msg="$(env_incomplete_report "$ENV_FILE" 2>&1)"; then
+    echo "$incomplete_msg"; echo "Das Skript übernimmt die vorhandenen Werte und fragt nur nach den fehlenden."
+  fi
 fi
 REUSE=0
 if [ "$HAVE_ENV" = 1 ] && [ "$RECONFIGURE" = 0 ]; then REUSE=1; fi
@@ -179,9 +188,9 @@ valid_aasa() {
 }
 valid_keyid() { [[ "$1" =~ ^[A-Z0-9]{10}$ ]] || bad "Key-ID: 10 Zeichen A-Z0-9 (steht im Developer Portal neben dem Schlüssel)"; }
 valid_apnsenv() { [[ "$1" == production || "$1" == sandbox ]] || bad "production (TestFlight/App Store) oder sandbox (Debug-Builds)"; }
-valid_p8() {
-  if [ -n "$1" ] && [ -r "$1" ] && grep -q 'BEGIN PRIVATE KEY' "$1"; then return 0; fi
-  bad "lesbare .p8-Datei (beginnt mit -----BEGIN PRIVATE KEY-----) angeben"
+valid_p8() { # the pasted .p8 text
+  case "$1" in *"-----BEGIN PRIVATE KEY-----"*"-----END PRIVATE KEY-----"*) return 0 ;; esac
+  bad "der Text der .p8-Datei (von -----BEGIN PRIVATE KEY----- bis -----END PRIVATE KEY-----)"
 }
 valid_smtpsec() { [[ "$1" == starttls || "$1" == tls ]] || bad "starttls (Port 587) oder tls (Port 465); unverschlüsselt ist im Swarm nicht vorgesehen"; }
 valid_mailaddr() { [[ "$1" =~ ^[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$ ]] || bad "Absenderadresse wie todolino@example.org"; }
@@ -212,6 +221,21 @@ prompt_secret() {
     [ "$a" = "$b" ] && { SECRET_VALUE="$a"; return 0; }
     echo "  Eingaben stimmen nicht überein" >&2
   done
+}
+
+# paste_pem LABEL -> multi-line value in SECRET_VALUE: hidden paste, ends with the -----END line (or a line END, or Ctrl-D).
+paste_pem() {
+  PEM_PROMPT="$1 einfügen (Zeilen von -----BEGIN bis -----END).
+Die Eingabe wird nicht angezeigt; mit der END-Zeile geht es von selbst weiter (sonst einmal Strg-D):"
+  read_pem_input -
+  SECRET_VALUE="$PEM_INPUT"; PEM_INPUT=""
+}
+# Value of a multi-line secret (.p8) from the answers/environment: <KEY> or <KEY>_FILE; empty when none.
+provided_pem() {
+  local key="$1" v f
+  f="$(get "${key}_FILE" '')"; if [ -n "$f" ]; then [ -r "$f" ] || die "${key}_FILE nicht lesbar: $f"; cat "$f"; return; fi
+  v="A_$key"; if [ -n "${!v-}" ]; then printf '%s' "${!v}"; return; fi
+  v="SETUP_$key"; if [ -n "${!v-}" ]; then printf '%s' "${!v}"; return; fi
 }
 
 # ---------------------------------------------------------------- Step 1: preflight
@@ -341,7 +365,7 @@ ask DB_HOST "DB_HOST" "$(get DB_HOST '')" valid_host
 ask DB_PORT "DB_PORT" "3306" valid_port
 ask DB_NAME "DB_NAME" "todo" valid_ident
 ask DB_USER "DB_USER" "todo" valid_ident
-ask DB_PASSWORD_SECRET "Name des Swarm-Secrets für das DB-Passwort" "${TODO_STACK}_db_password" valid_ident
+DB_PASSWORD_SECRET="$(get DB_PASSWORD_SECRET "${TODO_STACK}_db_password")" # Secret-Namen werden nicht abgefragt; Rotation (settings.sh) hängt _v2, _v3 an
 
 # ---------------------------------------------------------------- Step 6: attachment storage (S3 optional)
 step "Speicher für Anhänge"
@@ -359,11 +383,11 @@ if [ "$ATTACHMENT_STORAGE" = s3 ]; then
   ask S3_ENDPOINT "S3_ENDPOINT" "$(get S3_ENDPOINT '')" valid_url
   ask S3_BUCKET "S3_BUCKET" "todo-attachments" valid_bucket
   ask S3_REGION "S3_REGION" "us-east-1" valid_region
-  ask S3_ACCESS_KEY_SECRET "Name des Secrets für den S3-Access-Key" "${TODO_STACK}_s3_access_key" valid_ident
-  ask S3_SECRET_KEY_SECRET "Name des Secrets für den S3-Secret-Key" "${TODO_STACK}_s3_secret_key" valid_ident
+  S3_ACCESS_KEY_SECRET="$(get S3_ACCESS_KEY_SECRET "${TODO_STACK}_s3_access_key")"
+  S3_SECRET_KEY_SECRET="$(get S3_SECRET_KEY_SECRET "${TODO_STACK}_s3_secret_key")"
 fi
-ask BOOTSTRAP_TOKEN_SECRET "Name des Secrets für das Bootstrap-Token" "${TODO_STACK}_bootstrap_token" valid_ident \
-  "Das Bootstrap-Token erlaubt einmalig das Anlegen des ersten Administrator-Kontos."
+BOOTSTRAP_TOKEN_SECRET="$(get BOOTSTRAP_TOKEN_SECRET "${TODO_STACK}_bootstrap_token")"
+echo "Das Bootstrap-Token (erstes Administrator-Konto) erzeugt dieses Skript zufällig; es wird nicht abgefragt."
 
 # ---------------------------------------------------------------- Step 6b: push notifications (APNs, optional)
 step "Push-Benachrichtigungen (APNs, optional)"
@@ -374,7 +398,7 @@ lookup APNS_ENABLED ''; push_src="$SRC"
 if [ "$NONINTERACTIVE" = 1 ] || [ "$push_src" = answer ] || [ "$push_src" = env ] || { [ "$REUSE" = 1 ] && [ "$push_src" = existing ]; }; then
   [ "$(get APNS_ENABLED 'false')" = true ] && APNS_ENABLED=true || APNS_ENABLED=false
 elif confirm "Push aktivieren?" "$APNS_ENABLED_DEFAULT"; then APNS_ENABLED=true; else APNS_ENABLED=false; fi
-APNS_KEY_ID=""; APNS_TEAM_ID=""; APNS_TOPIC=""; APNS_ENVIRONMENT=""; APNS_KEY_SECRET=""; APNS_KEY_SOURCE=""
+APNS_KEY_ID=""; APNS_TEAM_ID=""; APNS_TOPIC=""; APNS_ENVIRONMENT=""; APNS_KEY_SECRET=""; SV_APNS_KEY=""
 if [ "$APNS_ENABLED" = true ]; then
   ask APNS_KEY_ID "APNs Key-ID" "$(get APNS_KEY_ID '')" valid_keyid \
     "Developer Portal > Certificates, Identifiers & Profiles > Keys: die Key-ID des Schlüssels mit APNs-Berechtigung."
@@ -384,24 +408,30 @@ if [ "$APNS_ENABLED" = true ]; then
   ask APNS_TOPIC "Bundle-ID(s) für Push (kommagetrennt, die erste ist Standard)" "$topic_default" valid_bundles
   ask APNS_ENVIRONMENT "Standard-Umgebung für Geräte ohne Angabe (production/sandbox)" "production" valid_apnsenv \
     "TestFlight- und App-Store-Builds nutzen production, Xcode-Debug-Builds sandbox. Jedes Gerät meldet seine Umgebung selbst."
-  ask APNS_KEY_SECRET "Name des Swarm-Secrets für die .p8-Datei" "${TODO_STACK}_apns_key" valid_ident
+  APNS_KEY_SECRET="$(get APNS_KEY_SECRET "${TODO_STACK}_apns_key")"
   if secret_exists "$APNS_KEY_SECRET"; then
     SS_APNS=exists
     say "Secret '$APNS_KEY_SECRET' existiert bereits und bleibt unverändert."
   else
     SS_APNS=create
-    if [ "$DRY" = 1 ] && [ -z "$(get APNS_KEY_SOURCE '')" ]; then
-      APNS_KEY_SOURCE="(Trockenlauf: Pfad der .p8-Datei wird erst im echten Lauf abgefragt)"
+    SV_APNS_KEY="$(provided_pem APNS_KEY)"
+    if [ -n "$SV_APNS_KEY" ]; then valid_p8 "$SV_APNS_KEY" || die "APNS_KEY: ungültig"
+    elif [ "$DRY" = 1 ]; then SV_APNS_KEY="dry-run-placeholder"
+    elif [ "$NONINTERACTIVE" = 1 ]; then die "kein Wert für APNS_KEY (der Text der .p8-Datei; APNS_KEY oder APNS_KEY_FILE in der Antwortdatei)"
     else
-      ask APNS_KEY_SOURCE "Pfad der .p8-Datei (AuthKey_XXXXXXXXXX.p8)" "$(get APNS_KEY_SOURCE '')" valid_p8 \
-        "Die Datei wird nur in das Swarm-Secret übernommen, nicht kopiert. Danach aus Downloads/Backup-Ordnern entfernen und sicher (Passwortmanager) archivieren."
+      printf '\nÖffne die .p8-Datei von Apple in einem Editor, kopiere den ganzen Text und füge ihn gleich hier ein. Es wird kein Dateipfad gebraucht.\n'
+      while :; do
+        paste_pem "Der .p8-Schlüssel"
+        valid_p8 "$SECRET_VALUE" && break
+      done
+      SV_APNS_KEY="$SECRET_VALUE"; SECRET_VALUE=""
     fi
   fi
 fi
 
 # ---------------------------------------------------------------- Step 6c: outgoing mail (optional)
 step "E-Mail-Versand (optional)"
-echo "E-Mail für Recovery-Codes, Adressbestätigung und Test-Mail. Ohne Mail bleibt alles wie bisher; Anleitung: docs/MAIL-EINRICHTUNG.md."
+echo "E-Mail für Wiederherstellungscodes, Adressbestätigung und Test-Mail. Ohne Mail bleibt alles wie bisher; Anleitung: docs/MAIL-EINRICHTUNG.md."
 MAIL_ENABLED_DEFAULT=n
 [ "$(get MAIL_ENABLED 'false')" != true ] || MAIL_ENABLED_DEFAULT=y
 lookup MAIL_ENABLED ''; mail_src="$SRC"
@@ -420,23 +450,19 @@ if [ "$MAIL_ENABLED" = true ]; then
   ask MAIL_FROM "Absenderadresse" "$(get MAIL_FROM "$SMTP_USER")" valid_mailaddr \
     "Viele Anbieter verlangen, dass sie zum Konto gehört (SPF/DKIM)."
   ask MAIL_FROM_NAME "Absendername" "$(get MAIL_FROM_NAME 'Todolino')" valid_nonempty
-  ask SMTP_PASSWORD_SECRET "Name des Swarm-Secrets für das SMTP-Passwort" "${TODO_STACK}_smtp_password" valid_ident
+  SMTP_PASSWORD_SECRET="$(get SMTP_PASSWORD_SECRET "${TODO_STACK}_smtp_password")"
 fi
 
 # ---------------------------------------------------------------- Step 6d: settings encryption key (optional)
 step "Konfigurationsschlüssel (optional)"
 echo "Administratoren können Einstellungen in der PWA ändern (Einstellungen > Verwaltung). Geheimnisse wie SMTP-Passwort, APNs-Schlüssel oder S3-Schlüssel"
 echo "speichert der Server dann verschlüsselt in der Datenbank. Der Schlüssel liegt als Docker-Secret (zufällig erzeugt, 32 Byte). Anleitung: docs/KONFIGURATION.md."
-SETTINGS_KEY_DEFAULT=y
-[ -z "$(get SETTINGS_KEY_ENABLED '')" ] || [ "$(get SETTINGS_KEY_ENABLED '')" = true ] || SETTINGS_KEY_DEFAULT=n
-lookup SETTINGS_KEY_ENABLED ''; settings_src="$SRC"
-if [ "$NONINTERACTIVE" = 1 ] || [ "$settings_src" = answer ] || [ "$settings_src" = env ] || { [ "$REUSE" = 1 ] && [ "$settings_src" = existing ]; }; then
-  [ "$(get SETTINGS_KEY_ENABLED 'false')" = true ] && SETTINGS_KEY_ENABLED=true || SETTINGS_KEY_ENABLED=false
-elif confirm "Konfigurationsschlüssel anlegen (Geheimnisse in der PWA speichern)?" "$SETTINGS_KEY_DEFAULT"; then SETTINGS_KEY_ENABLED=true; else SETTINGS_KEY_ENABLED=false; fi
+# Der Schlüssel entsteht zufällig und wird nicht abgefragt; nur ein ausdrückliches SETTINGS_KEY_ENABLED=false (Antwort/Env-Datei) schaltet ihn ab.
+if [ "$(get SETTINGS_KEY_ENABLED true)" = false ]; then SETTINGS_KEY_ENABLED=false; else SETTINGS_KEY_ENABLED=true; fi
 SETTINGS_KEY_SECRET=""
 if [ "$SETTINGS_KEY_ENABLED" = true ]; then
-  ask SETTINGS_KEY_SECRET "Name des Swarm-Secrets für den Konfigurationsschlüssel" "$(get SETTINGS_KEY_SECRET "${TODO_STACK}_settings_key")" valid_ident \
-    "Der Schlüssel gehört nicht in dasselbe Backup wie die Datenbank. Ein vorhandenes Secret bleibt unverändert."
+  SETTINGS_KEY_SECRET="$(get SETTINGS_KEY_SECRET "${TODO_STACK}_settings_key")"
+  say "Konfigurationsschlüssel: wird zufällig erzeugt (Secret '$SETTINGS_KEY_SECRET'), nicht abgefragt; ein vorhandenes Secret bleibt unverändert."
 fi
 
 # ---------------------------------------------------------------- Step 7: secrets
@@ -474,14 +500,14 @@ for key in $SECRET_KEYS; do
   printf -v "SS_$key" '%s' create
   if [ "$key" = BOOTSTRAP_TOKEN ]; then
     SECRET_VALUE="$(provided_secret "$key")"
-    if [ -z "$SECRET_VALUE" ]; then SECRET_VALUE="$(openssl rand -hex 32)"; GENERATED_TOKEN=1; fi
+    if [ -z "$SECRET_VALUE" ]; then SECRET_VALUE="$(sec_random_hex)"; GENERATED_TOKEN=1; fi
   elif [ "$key" = SETTINGS_KEY ]; then
     SECRET_VALUE="$(provided_secret "$key")"
-    [ -n "$SECRET_VALUE" ] || SECRET_VALUE="$(openssl rand -base64 32 | tr -d '\n')"
+    [ -n "$SECRET_VALUE" ] || SECRET_VALUE="$(sec_random_b64)"
   elif [ "$DRY" = 1 ] && [ -z "$(provided_secret "$key")" ]; then
     SECRET_VALUE="dry-run-placeholder"
   else
-    prompt_secret "$key" "$(secret_label "$key") für Secret '$name'"
+    prompt_secret "$key" "$(secret_label "$key") für Secret '$name'" 
     [ -n "$SECRET_VALUE" ] || die "kein Wert für $key angegeben (${key} oder ${key}_FILE in der Antwortdatei)"
   fi
   printf -v "SV_$key" '%s' "$SECRET_VALUE"
@@ -536,7 +562,7 @@ fi
 # ---------------------------------------------------------------- Step 9: summary and confirmation
 step "Zusammenfassung"
 if [ "$DRY" = 1 ]; then
-  OUT_ENV="$(mktemp -d)/stack.env"
+  OUT_ENV="$(mktemp -d)/.env"
 else
   OUT_ENV="$ENV_FILE"
 fi
@@ -566,7 +592,7 @@ for key in $SECRET_KEYS; do
   printf 'Secret %-28s %s\n' "$(secret_name "$key")" "$st"
 done
 if [ "$APNS_ENABLED" = true ]; then
-  printf 'Secret %-28s %s\n' "$APNS_KEY_SECRET" "$([ "${SS_APNS:-}" = exists ] && echo 'vorhanden, bleibt unverändert' || echo 'wird aus der .p8-Datei angelegt')"
+  printf 'Secret %-28s %s\n' "$APNS_KEY_SECRET" "$([ "${SS_APNS:-}" = exists ] && echo 'vorhanden, bleibt unverändert' || echo 'wird aus dem eingefügten Schlüssel angelegt')"
 fi
 echo "Danach: Migration (scripts/swarm-deploy.sh), Rolling Update, Health- und AASA-Prüfung."
 echo "Sichern Sie vor einem Update einer bestehenden Installation die Datenbank (scripts/backup-db.sh)."
@@ -644,6 +670,24 @@ write_env() {
       echo "SMTP_PASSWORD_SECRET=$SMTP_PASSWORD_SECRET"
     fi
   } > "$tmp"
+  # Karte C880CA18: every other line of the old env file is kept (other settings, comments, export lines, any spelling).
+  # Keys setup.sh owns are not copied: if it left one out on purpose (feature off, default value) the old line must not come back.
+  if [ -f "$ENV_FILE" ]; then
+    local line key dropped=""
+    while IFS= read -r line || [ -n "$line" ]; do
+      case "$line" in "# Generated by deploy/swarm/setup.sh"*|"# Used by deploy/swarm/update.sh"*) continue ;; esac
+      if [[ "$line" =~ ^[[:space:]]*(export[[:space:]]+)?([A-Za-z_][A-Za-z0-9_]*)= ]]; then
+        key="${BASH_REMATCH[2]}"
+        case "$key" in
+          PASSWORD_LOGIN_ENABLED|ATTACHMENT_STORAGE|ATTACHMENT_MAX_BYTES|S3_*|APNS_*|SETTINGS_KEY_ENABLED|SETTINGS_KEY_SECRET|MAIL_*|SMTP_*)
+            grep -q "^${key}=" "$tmp" || dropped="$dropped $key"; continue ;;
+        esac
+        ! grep -q "^${key}=" "$tmp" || continue
+      fi
+      printf '%s\n' "$line" >> "$tmp"
+    done < "$ENV_FILE"
+    [ -z "$dropped" ] || say "Nicht übernommen (diese Werte verwaltet setup.sh selbst, die Funktion ist aus oder Standard):$dropped"
+  fi
   chmod 600 "$tmp"
   if [ -f "$target" ]; then
     if cmp -s "$tmp" "$target"; then rm -f "$tmp"; say "Env-Datei unverändert: $target"; return; fi
@@ -662,7 +706,7 @@ if [ "$DRY" = 1 ]; then
     [ "${!status}" = exists ] || echo "  docker secret create $(secret_name "$key") -   (Wert nicht angezeigt)"
   done
   if [ "$APNS_ENABLED" = true ] && [ "${SS_APNS:-}" != exists ]; then
-    echo "  docker secret create $APNS_KEY_SECRET <APNS_KEY_SOURCE>   (.p8-Inhalt nicht angezeigt)"
+    echo "  docker secret create $APNS_KEY_SECRET -   (.p8-Inhalt nicht angezeigt)"
   fi
   echo "  scripts/swarm-deploy.sh   (STACK=$TODO_STACK, Migration, danach Rollout mit $BACKEND_REPLICAS Replikaten)"
   echo "  Rollout abwarten, GET $RP_ORIGIN/health/ready und /.well-known/apple-app-site-association prüfen"
@@ -683,8 +727,8 @@ done
 if [ "$APNS_ENABLED" = true ] && [ "${SS_APNS:-}" = create ]; then
   if secret_exists "$APNS_KEY_SECRET"; then say "Secret '$APNS_KEY_SECRET' wurde inzwischen angelegt, unverändert gelassen."
   else
-    docker secret create "$APNS_KEY_SECRET" "$APNS_KEY_SOURCE" >/dev/null
-    say "Secret '$APNS_KEY_SECRET' angelegt. Die Datei $APNS_KEY_SOURCE kann jetzt aus Downloads/Backup-Ordnern entfernt werden."
+    printf '%s\n' "$SV_APNS_KEY" | docker secret create "$APNS_KEY_SECRET" - >/dev/null
+    say "Secret '$APNS_KEY_SECRET' angelegt. Die .p8-Datei von Apple kann jetzt aus Downloads/Backup-Ordnern entfernt und sicher (Passwortmanager) archiviert werden."
   fi
 fi
 if [ "$GENERATED_TOKEN" = 1 ]; then
@@ -700,6 +744,7 @@ if [ "$GENERATED_TOKEN" = 1 ]; then
 EOF
 fi
 for key in $SECRET_KEYS; do printf -v "SV_$key" '%s' ''; done
+SV_APNS_KEY=""
 
 if [ "$NO_DEPLOY" = 1 ]; then
   say "--no-deploy: Env-Datei und Secrets sind bereit. Deploy später mit: set -a; . $ENV_FILE; set +a; STACK=$TODO_STACK $REPO_ROOT/scripts/swarm-deploy.sh"
@@ -747,6 +792,9 @@ for base in "$RP_ORIGIN" "$LOCAL_URL"; do
   warn "GET $base/health/ready nicht erfolgreich"
 done
 if [ "$HEALTH_OK" = 1 ]; then
+  code="$(http_get "$VERIFY_BASE/")"
+  if [ "$code" = 200 ] && grep -qi '<html' "$BODY_FILE"; then say "Startadresse /: 200 mit Seite (Oberfläche erreichbar)."
+  else warn "Startadresse / liefert HTTP $code statt der Oberfläche (Image ohne PWA oder WEB_ROOT falsch?)."; fi
   code="$(http_get "$VERIFY_BASE/.well-known/apple-app-site-association")"
   if [ -n "$AASA_APP_IDS" ]; then
     if [ "$code" = 200 ] && grep -q webcredentials "$BODY_FILE"; then

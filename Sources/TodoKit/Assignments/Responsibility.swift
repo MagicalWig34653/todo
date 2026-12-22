@@ -56,8 +56,7 @@ actor ResponsibilityResolver {
             asked.formUnion(wanted)
             var parents = Set<UUID>()
             let level = Array(wanted)
-            for start in stride(from: 0, to: level.count, by: 500) {
-                let chunk = Array(level[start..<min(start + 500, level.count)])
+            for chunk in level.chunked(into: 500) {
                 let found = try await Project.query(on: db).filter(\.$id ~~ chunk).all()
                 rows += found
                 parents.formUnion(found.compactMap(\.parentID))

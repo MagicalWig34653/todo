@@ -74,8 +74,12 @@ func registerLiveMiddleware(_ app: Application) {
     use(TaskPlan.self); use(TaskPipelineStep.self); use(TaskPipelineExecution.self)
     // Sharing: invitations, membership changes, team projects and grants must reach the other account's open views.
     use(Team.self); use(TeamMembership.self); use(ProjectGrant.self)
+    // Assistant over the runner (ADR 0051): questions, answers, job states and the access list refresh the open sidebar.
+    use(AssistantMessage.self); use(AssistantJob.self); use(AssistantAccess.self); use(AssistantAccessRequest.self)
     // Repository bindings and their sync state (bind, unbind, threshold, record_sync): the open repository line and sync chip follow them.
     use(ProjectRepositoryBinding.self)
+    // Waiting deploys (card 6F74579B): request, decision and supersede move the counters of every open view.
+    use(DeployPlan.self)
 }
 
 enum LiveToken {

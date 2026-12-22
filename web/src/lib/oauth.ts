@@ -2,6 +2,7 @@ import type { BrainChange, OAuthGrant, Project, ProjectConnection, Role } from '
 import type { ActionRequest, ForYouConfirmation } from './forYou.js';
 import { de } from './i18n/de.js';
 import { formatWhen } from './planning.js';
+import { clockTime } from './clockTime.js';
 
 /** Localized label of an OAuth scope; unknown scopes are shown verbatim. */
 export function scopeLabel(scope: string): string {
@@ -10,7 +11,7 @@ export function scopeLabel(scope: string): string {
 }
 
 // Order of OAuthController.scopes: rights read the same on every connection, whatever order the server stored them in.
-const SCOPE_ORDER = ['projects:read', 'projects:write', 'tasks:read', 'tasks:write', 'comments:write', 'attachments:read', 'attachments:write', 'agents:read', 'labels:read', 'labels:write', 'filters:read', 'filters:write', 'sharing:read', 'sharing:write', 'teams:read', 'teams:write', 'account:read', 'account:write', 'admin:read', 'runs:read', 'runs:write', 'channels:read', 'channels:write'];
+const SCOPE_ORDER = ['projects:read', 'projects:write', 'tasks:read', 'tasks:write', 'comments:write', 'attachments:read', 'attachments:write', 'agents:read', 'labels:read', 'labels:write', 'filters:read', 'filters:write', 'sharing:read', 'sharing:write', 'teams:read', 'teams:write', 'account:read', 'account:write', 'admin:read', 'admin:write', 'runs:read', 'runs:write', 'channels:read', 'channels:write'];
 export function scopeLabels(scopes: string[]): string[] {
 	const rank = (s: string) => (SCOPE_ORDER.includes(s) ? SCOPE_ORDER.indexOf(s) : SCOPE_ORDER.length);
 	return [...scopes].sort((a, b) => rank(a) - rank(b)).map(scopeLabel);
@@ -191,10 +192,7 @@ export function signInNotice(g: OAuthGrant): SignInNotice | null {
 
 /** A deadline: only the time on the same day ("22:40"), else date and time; empty for an unreadable value. */
 export function untilLabel(iso: string, now = new Date()): string {
-	const d = new Date(iso);
-	if (Number.isNaN(d.getTime())) return '';
-	const sameDay = d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate();
-	return sameDay ? new Intl.DateTimeFormat('de-DE', { hour: '2-digit', minute: '2-digit' }).format(d) : formatWhen(iso);
+	return clockTime(iso, now, () => formatWhen(iso));
 }
 
 const lower = (id: string) => id.toLowerCase();

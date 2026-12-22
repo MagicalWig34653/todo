@@ -1,9 +1,10 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './support/systemprotokolle';
 import { signedInPage } from './support/session';
 import { clearMocks, installMocks, setMocks } from './support/fetchMock';
 import { mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { waitForStableVisuals } from './support/visuals';
 
 // Needs a fresh backend database. Run on its own:
 //   npx playwright test e2e/plan-approval.spec.ts --project=chromium   (also --project=firefox / webkit)
@@ -75,7 +76,7 @@ const confirmChanges = (version: number) => panel().getByRole('button', { name: 
 const open = async (id: string, slug: string | null = 'pipeline') => {
 	await page.goto(`/for-you?card=task:${id}${slug ? `&tab=${slug}` : ''}`);
 	await expect(dialog()).toBeVisible();
-	await expect(tab()).toBeVisible();
+	await expect(tab()).toBeVisible(LIVE);
 };
 /** Counts the decision requests the browser sends while `action` runs. */
 async function decisionsSent(action: () => Promise<unknown>): Promise<number> {
@@ -85,6 +86,7 @@ async function decisionsSent(action: () => Promise<unknown>): Promise<number> {
 	};
 	page.on('request', listener);
 	await action();
+	// Deliberate negative observation window: also catch delayed or duplicate writes after the action.
 	await page.waitForTimeout(500);
 	page.off('request', listener);
 	return count;
@@ -304,7 +306,7 @@ for (const [label, size] of [['desktop', { width: 1280, height: 900 }], ['mobile
 				await open(id);
 				await expect(plan()).toBeVisible();
 				await noOverflow(`${label} ${scheme} ${name}`);
-				await page.waitForTimeout(300);
+				await waitForStableVisuals(page);
 				await page.screenshot({ path: `${SHOTS}/${label}-${scheme}-${name}.png` });
 				const end = name === 'wartet' ? approve() : panel().getByTestId('pipeline-history');
 				await end.scrollIntoViewIfNeeded();

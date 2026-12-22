@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
-import { expect, test, type Cookie, type Page } from '@playwright/test';
+import { expect, test, type Cookie, type Page } from './support/systemprotokolle';
 import { signedInPage } from './support/session';
 
 // Real OAuth run against the running backend: dynamic client registration, logged-out authorize redirects to the
@@ -99,7 +99,8 @@ test('logged-out authorize redirects to login and returns to consent after passk
 test('hostile next values never leave the origin', async () => {
 	for (const next of ['//evil.example', 'https://evil.example/', '/\\evil.example', '/oauth/authorize%0d%0aX:1', '/v1/me']) {
 		await page.goto(`/login?next=${encodeURIComponent(next)}`);
-		await page.waitForTimeout(300);
+		// This account is already signed in: wait for the authenticated shell to finish rendering the address.
+		await expect(page.getByTestId('account-menu')).toBeVisible();
 		expect(new URL(page.url()).pathname, next).toBe('/login');
 	}
 	await page.goto(authorizeUrl);

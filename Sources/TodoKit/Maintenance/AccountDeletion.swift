@@ -143,6 +143,12 @@ struct AccountDeletion: Sendable {
             for grant in grants { try await grant.delete(on: db) }
             report.grants = grants.count
 
+            // Assistant conversations belong to the account (ADR 0051); the foreign keys cascade too, this is explicit.
+            try await AssistantJob.query(on: db).filter(\.$userID == userID).delete()
+            try await AssistantMessage.query(on: db).filter(\.$userID == userID).delete()
+            try await AssistantConversation.query(on: db).filter(\.$userID == userID).delete()
+            try await AssistantAccessRequest.query(on: db).filter(\.$userID == userID).delete()
+            try await AssistantAccess.query(on: db).filter(\.$userID == userID).delete()
             try await user.delete(on: db)
             try await SyncRecorder.recordVisibilityChanges(from: snapshot, on: db)
             // Frozen audiences naming the departed account (their own deletions) are useless now.

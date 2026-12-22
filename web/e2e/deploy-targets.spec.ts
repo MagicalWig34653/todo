@@ -1,10 +1,12 @@
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from './support/systemprotokolle';
 import { signedInPage } from './support/session.js';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdirSync, readFileSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { waitForStableVisuals } from './support/visuals';
 
 // Deploy targets in the PWA, phase 1b (card 354ADE12, contracts/deploy.yaml): persons create, edit and delete targets, confirm the
 // SFTP host key and look at the read-only sync view (file tree with status). The compared state comes from GitHub (card A291CAB7),
@@ -21,6 +23,8 @@ const FTPS_PORT = process.env.E2E_DEPLOY_FTPS_PORT;
 const FTPS_CERT = process.env.E2E_DEPLOY_FTPS_CERT;
 const GITHUB = process.env.E2E_GITHUB_URL;
 const SHOTS = process.env.E2E_SHOTS;
+/** The bare repository behind the GitHub stand-in, to commit to and to look at the pull request branch. */
+const BARE = process.env.E2E_GITHUB_BARE;
 test.describe.configure({ mode: 'serial' });
 let page: Page;
 const json = { headers: { 'Content-Type': 'application/json' } };
@@ -51,10 +55,17 @@ async function createProject(name: string) {
 
 async function openTargets(name: string) {
 	await page.goto('/');
-	await page.getByTestId('project-item').getByRole('button', { name, exact: true }).first().click();
-	await page.getByTestId('project-more').click();
-	await page.getByTestId('deploy-targets-open').click();
-	await expect(page.getByTestId('deploy-targets-dialog')).toBeVisible();
+	// A waiting deploy adds its counter to the button's name (card 6F74579B); without it the click waited for good.
+	await page.getByTestId('project-item').getByRole('button', { name: new RegExp(`^${name}( Deploys zur Bestätigung: \\d+)?$`) }).first().click();
+	// The project page applies its stored tab once the first reads are done (the long polls keep the network from ever being idle), and
+	// the dialog can be switched away under the test (the Deploy tab shows instead). So: open, check that it stays, otherwise open again.
+	await expect(async () => {
+		await page.getByTestId('project-more').click();
+		await page.getByTestId('deploy-targets-open').click();
+		await expect(page.getByTestId('deploy-targets-dialog')).toBeVisible({ timeout: 2000 });
+		await page.waitForTimeout(500);
+		await expect(page.getByTestId('deploy-targets-dialog')).toBeVisible({ timeout: 1000 });
+	}).toPass({ timeout: 20_000 });
 }
 
 const dialog = () => page.getByTestId('deploy-targets-dialog');
@@ -69,10 +80,10 @@ async function noOverflow(label: string) {
 /** For a picture of a state that a reload would lose: the theme as `theme`, applied to the open page at once. */
 async function liveTheme(mode: 'dark' | 'light') {
 	await theme(mode);
-	// The emulated media change reaches the app's theme a moment later and re-applies its stored mode; set the class after that.
-	await page.waitForTimeout(400);
+	// Render the media change before overriding the stored mode for this picture.
+	await waitForStableVisuals(page);
 	await page.evaluate((m) => document.documentElement.classList.toggle('dark', m === 'dark'), mode);
-	await page.waitForTimeout(400);
+	await waitForStableVisuals(page);
 	if (mode === 'dark') await expect(page.locator('html')).toHaveClass(/\bdark\b/);
 	else await expect(page.locator('html')).not.toHaveClass(/\bdark\b/);
 }
@@ -479,14 +490,14 @@ test('real SFTP server: a person sees the request, overrides the lock, uploads, 
 	await expect(planCard(unasked).getByTestId('deploy-plan-unasked')).toBeVisible();
 	await reviewPlan(unasked);
 	await expect(confirmPlan()).toHaveCount(0);
-	await approval().getByRole('button', { name: 'Vorschlag zurückziehen' }).click();
+	await approval().getByTestId('deploy-approval-cancel').click();
 	await expect(planCard(unasked).getByTestId('deploy-plan-state')).toHaveText('abgebrochen');
 
 	// A second request is rejected: nothing changes.
 	const second = await planUpload(target, { ...files, 'about.php': 'unerwünscht\n' }, 'Bitte nicht');
 	await plans().getByTestId('deploy-plans-reload').click();
 	await reviewPlan(second);
-	await approval().getByRole('button', { name: 'Abbrechen' }).click();
+	await approval().getByTestId('deploy-approval-cancel').click();
 	await expect(planCard(second).getByTestId('deploy-plan-state')).toHaveText('abgebrochen');
 	await expect(planCard(second).getByTestId('deploy-plan-review')).toHaveCount(0);
 	expect(onServer('about.php')).toBe('neu aus dem Repo\n');
@@ -619,7 +630,7 @@ test('real SFTP server and GitHub: a first upload over files PhpStorm put there 
 	await expect(card.getByTestId('deploy-plan-file').filter({ hasText: 'index.php' })).toContainText('Ersetzt alten Stand');
 	await expect(card.getByTestId('deploy-plan-file').filter({ hasText: 'about.php' })).toContainText('überschreibt die Server-Änderung');
 	await expect(card.getByTestId('deploy-plan-blocker')).toHaveCount(1);
-	await expect(card.getByTestId('deploy-plan-blocker')).toHaveText(/^about\.php: auf dem Server neuer als der Stand im Repo \(01\.01\.2099, \d{2}:00\)$/);
+	await expect(card.getByTestId('deploy-plan-blocker')).toHaveText(/^about\.php: auf dem Server neuer als der Stand im Repo \(01\.01\.2099, \d{2}:00\)\s*$/);
 	await expect(card.getByTestId('deploy-plan-locked')).toContainText('nach dem Stand im Repo geändert');
 	await reviewPlan(id);
 	await expect(approval().getByText('Ist mein alter Stand, überschreiben')).toBeVisible();
@@ -766,7 +777,7 @@ async function shotPlans(name: string, project: string, planID: string) {
 		// The project is opened on the desktop layout (the phone layout has no project list), then resized.
 		await page.setViewportSize({ width: 1280, height: 900 });
 		await openPlans(project);
-		await page.waitForTimeout(800); // the tab fades in
+		await waitForStableVisuals(page);
 		for (const [size, width, height] of [['', 1280, 900], ['-mobil', 390, 844]] as const) {
 			await page.setViewportSize({ width, height });
 			await planCard(planID).evaluate((e) => e.scrollIntoView({ block: 'start' }));
@@ -804,7 +815,7 @@ async function shotPage(p: Page, name: string, focus?: Locator) {
 		await p.evaluate((dark) => document.documentElement.classList.toggle('dark', dark), scheme === 'dark');
 		for (const [size, width, height] of [['', 1280, 900], ['-mobil', 390, 844]] as const) {
 			await p.setViewportSize({ width, height });
-			await p.waitForTimeout(400);
+			await waitForStableVisuals(p);
 			await focus?.evaluate((e) => e.scrollIntoView({ block: 'center' }));
 			await p.screenshot({ path: `${SHOTS}/${name}${size}-${mode}.png` });
 			const w = await p.evaluate(() => ({ doc: document.documentElement.scrollWidth, inner: window.innerWidth }));
@@ -983,4 +994,104 @@ test('real SFTP server that refuses to delete: test and run say „Löschen“, 
 	await expect(planCard(plan.id)).not.toContainText('Verbindungstest');
 	expect(serverFile('keinloeschen', 'designer.html')).toBe('<p>vom Designer</p>\n');
 	if (SHOTS) await shotPlans('loeschen-verweigert-lauf', 'Ohne Löschen', plan.id);
+});
+
+// Last on purpose: it moves the default branch of the shared repository.
+test('real SFTP and GitHub: a person with the role Bearbeiten fetches server changes, also conflicting ones, and newer commits are not undone (card E5A5DEC2)', async ({ browser }) => {
+	test.skip(!SFTP_PORT || !BARE, 'needs scripts/deploy-pwa-e2e.sh (real SFTP container and GitHub stand-in)');
+	test.setTimeout(300_000);
+	await page.setViewportSize({ width: 1280, height: 860 });
+	const sh = (script: string) => execFileSync('docker', ['exec', 'todo-deploy-test-sftp', 'sh', '-c', script]).toString();
+	const bare = (...args: string[]) => execFileSync('git', ['-C', BARE!, ...args]).toString().trim();
+	sh('rm -rf /home/deploy/holen && mkdir -p /home/deploy/holen && chown "$(stat -c %u:%g /home/deploy/site)" /home/deploy/holen');
+	const project = await createProject('Holen');
+	await mapRepository(project.id, 'alice', 'alice/site');
+	await openTargets('Holen');
+	await dialog().getByTestId('deploy-add').click();
+	await form().getByLabel('Name', { exact: true }).fill('Website Test');
+	await form().getByLabel('Host').fill('127.0.0.1');
+	await form().getByLabel('Port').fill(String(SFTP_PORT));
+	await form().getByLabel('Basispfad').fill('holen');
+	await form().getByLabel('Benutzer').fill('deploy');
+	await form().getByLabel('Passwort', { exact: true }).fill('sftp-Geheim-41d9');
+	await form().getByTestId('deploy-save').click();
+	await expect(rows()).toHaveCount(1);
+	await rows().first().getByTestId('deploy-test').click();
+	const offer = dialog().getByTestId('deploy-hostkey-offer');
+	await expect(offer.getByTestId('deploy-fingerprint')).toHaveText(/^SHA256:/, { timeout: 30_000 });
+	await offer.getByTestId('deploy-hostkey-confirm').click();
+	await expect(rows().first().getByTestId('deploy-hostkey')).toHaveText('Host-Schlüssel bestätigt', { timeout: 30_000 });
+	const target = (await rows().first().getAttribute('data-target-id'))!;
+	const ruled = await page.request.patch(`/v1/deploy-targets/${target}`, { ...json, data: { rules: { excludes: ['/vendor'] } } });
+	expect(ruled.ok(), await ruled.text()).toBeTruthy();
+
+	// Todolino uploads the default branch: this is the last uploaded state.
+	const made = await page.request.post(`/v1/deploy-targets/${target}/plans`, { ...json, data: { note: 'Stand hochladen' } });
+	const plan = (await made.json()) as { ok: boolean; plan: { id: string } };
+	expect(plan.ok, JSON.stringify(plan)).toBe(true);
+	expect((await page.request.post(`/v1/deploy-plans/${plan.plan.id}/request`, { ...json, data: {} })).ok()).toBe(true);
+	await openPlans('Holen');
+	await reviewPlan(plan.plan.id);
+	await confirmPlan().click();
+	await expect(planCard(plan.plan.id).getByTestId('deploy-plan-state')).toHaveText('ausgeführt', { timeout: 90_000 });
+	const uploaded = bare('rev-parse', 'main');
+
+	// Afterwards the repository moves on (not uploaded yet), and somebody edits two files directly on the server,
+	// one of them also changed in the repository: a conflict.
+	const work = mkdtempSync(join(tmpdir(), 'holen-'));
+	const git = (...args: string[]) => execFileSync('git', ['-C', work, '-c', 'user.name=E2E', '-c', 'user.email=e2e@example.invalid', '-c', 'core.autocrlf=false', ...args]);
+	execFileSync('git', ['clone', '-q', BARE!, work]);
+	writeFileSync(join(work, 'css/app.css'), 'a{}\nb{}\nneuer{}\n');
+	writeFileSync(join(work, 'kontakt.php'), '<?php echo "neu im Repository";\n');
+	git('commit', '-q', '-am', 'newer changes, not uploaded');
+	git('push', '-q', 'origin', 'main');
+	rmSync(work, { recursive: true, force: true });
+	const newer = bare('rev-parse', 'main');
+	sh("printf 'auf dem Server geaendert\\n' > /home/deploy/holen/about.php && printf '<?php echo \"vom Server\";\\n' > /home/deploy/holen/kontakt.php");
+
+	await page.goto('/settings/admin-invitations');
+	await page.getByTestId('invite-create').click();
+	const code = ((await page.getByTestId('invite-code').textContent()) ?? '').trim();
+	const person = await signedInPage(browser, 'Vaty Holen', code);
+	try {
+		await person.setViewportSize({ width: 1280, height: 900 });
+		const personID = ((await (await person.request.get('/v1/me')).json()) as { id: string }).id;
+		const grant = await page.request.put(`/v1/projects/${project.id}/grants`, { ...json, data: { principalType: 'person', principalID: personID, role: 'edit' } });
+		expect(grant.ok(), await grant.text()).toBeTruthy();
+
+		await person.goto(`/project/${project.id}/deploy`);
+		const tab = person.getByTestId('deploy-tab');
+		const file = (path: string) => tab.locator(`[data-testid="deploy-sync-file"][data-path="${path}"]`);
+		await expect(file('kontakt.php')).toBeVisible({ timeout: 90_000 });
+		await file('about.php').getByRole('combobox').selectOption('fetch');
+		await file('kontakt.php').getByRole('combobox').selectOption('fetch');
+		await tab.getByTestId('deploy-transfer').click();
+		// The pull request is there first; the upload of the newer files is its own question.
+		const result = tab.getByTestId('deploy-branch-result');
+		const link = result.getByRole('link', { name: 'Pull Request ansehen' });
+		await expect(link).toBeVisible({ timeout: 90_000 });
+		const question = tab.getByTestId('deploy-approval');
+		await expect(question).toBeVisible({ timeout: 60_000 });
+		if (SHOTS) await shotPage(person, 'holen-bearbeiter-rueckfrage', result);
+		await question.getByTestId('deploy-approval-cancel').click();
+		await expect(question).toHaveCount(0);
+		await expect(link).toBeVisible();
+		if (SHOTS) await shotPage(person, 'holen-bearbeiter-pr', result);
+	} finally {
+		await person.context().close();
+	}
+	// Nothing was written to the server.
+	expect(sh('cat /home/deploy/holen/about.php /home/deploy/holen/css/app.css')).toBe('auf dem Server geaendert\na{}\nb{}\n');
+	// The branch starts at the uploaded state and changes only the fetched files.
+	const branch = bare('for-each-ref', '--format=%(refname)', 'refs/heads/server/');
+	expect(branch.split('\n')).toHaveLength(1);
+	expect(bare('rev-parse', `${branch}~1`)).toBe(uploaded);
+	expect(bare('diff', '--name-only', uploaded, branch).split('\n')).toEqual(['about.php', 'kontakt.php']);
+	// Merging keeps the newer commit; the file changed on both sides is a conflict, not silently overwritten.
+	const merge = spawnSync('git', ['-C', BARE!, 'merge-tree', '--write-tree', '--name-only', newer, branch], { encoding: 'utf8' });
+	const [tree, ...conflicted] = merge.stdout.split('\n\n')[0].split('\n');
+	expect(merge.status).toBe(1);
+	expect(conflicted).toEqual(['kontakt.php']);
+	expect(bare('show', `${tree}:css/app.css`)).toBe('a{}\nb{}\nneuer{}');
+	expect(bare('show', `${tree}:about.php`)).toBe('auf dem Server geaendert');
 });

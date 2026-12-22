@@ -1,8 +1,9 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './support/systemprotokolle';
 import { signedInPage } from './support/session';
 import { mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { waitForStableVisuals } from './support/visuals';
 
 // Needs a fresh backend database. Run on its own:
 //   npx playwright test e2e/card-tabs.spec.ts --project=chromium   (also --project=webkit)
@@ -228,7 +229,7 @@ for (const [label, size] of [['desktop', { width: 1280, height: 800 }], ['mobile
 			expect(list0.y).toBeGreaterThanOrEqual(titleBox.y + titleBox.height - 1);
 			const panel0 = (await panel().boundingBox())!;
 			expect(panel0.y).toBeGreaterThanOrEqual(list0.y + list0.height - 1);
-			await page.waitForTimeout(300);
+			await waitForStableVisuals(page);
 			await page.screenshot({ path: `${SHOTS}/${label}-${scheme}-overview.png` });
 			for (const [i, name] of VISIBLE.entries()) {
 				await tab(name).click();
@@ -251,7 +252,7 @@ for (const [label, size] of [['desktop', { width: 1280, height: 800 }], ['mobile
 				expect(tb.x).toBeGreaterThanOrEqual(list.x - 1);
 				expect(tb.x + tb.width).toBeLessThanOrEqual(list.x + list.width + 1);
 				if (name === 'Verlauf') await expect(panel().getByTestId('activity').first()).toBeVisible();
-				if (name === 'Verlauf') await page.waitForTimeout(300); // colour transition of the tab
+				if (name === 'Verlauf') await waitForStableVisuals(page);
 				if (name === 'Verlauf') await page.screenshot({ path: `${SHOTS}/${label}-${scheme}-${SLUGS[i]}.png` });
 			}
 		}

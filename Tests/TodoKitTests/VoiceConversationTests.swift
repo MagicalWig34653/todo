@@ -97,8 +97,8 @@ final class VoiceConversationTests: XCTestCase {
             let s = try await start(f)
             XCTAssertEqual(s.status, .conflict)
             XCTAssertEqual(s.body["case"] as? String, "limit_reached")
-            XCTAssertEqual(s.body["title"] as? String, "Monatsgrenze erreicht")
-            XCTAssertEqual(s.body["text"] as? String, "Deine Monatsgrenze für OpenAI ist erreicht. Du kannst sie auf dem Server anheben.")
+            XCTAssertEqual(s.body["title"] as? String, "Monatslimit erreicht")
+            XCTAssertEqual(s.body["text"] as? String, "Dein Monatslimit für OpenAI ist erreicht. Du kannst es auf dem Server anheben.")
         }
     }
 
@@ -261,6 +261,40 @@ final class VoiceConversationTests: XCTestCase {
             let grantID = try XCTUnwrap(grant.body?["id"] as? String)
             do { let v = try await f.app.json(.DELETE, "/v1/voice/grants/\(grantID)", token: f.human).status; XCTAssertEqual(v, .noContent) }
             do { let v = try await start(f, token: vaty.token).status; XCTAssertEqual(v, .forbidden) }
+        }
+    }
+
+    /// Card 18ADA170 (entry "Mit dem Brain sprechen"): the card with an open question starts a conversation about exactly that question.
+    func testFocusedStartKeepsOnlyTheChosenQuestion() async throws {
+        try await run { f in
+            let a = try await task(f, project: "A-Projekt", title: "Karte A")
+            let z = try await task(f, project: "Z-Projekt", title: "Karte Z")
+            try await ask(f, a, "Frage A")
+            let wanted = try await ask(f, z, "Frage Z")
+            let r = try await f.app.json(.POST, "/v1/voice/conversations", ["client": "pwa", "focus": ["kind": "question", "id": wanted]], token: f.human)
+            XCTAssertEqual(r.status, .created, "\(r.body ?? [:])")
+            XCTAssertEqual((r.body?["agenda"] as? [String: Any])?["total"] as? Int, 1)
+            let id = try XCTUnwrap(r.body?["id"] as? String)
+            let agenda = try await f.app.json(.GET, "/v1/voice/conversations/\(id)/agenda", token: f.human)
+            XCTAssertEqual((agenda.body?["items"] as? [[String: Any]])?.map { $0["text"] as? String }, ["Frage Z"])
+            // A question that does not exist (or is not visible) is not silently replaced by the full agenda.
+            let missing = try await f.app.json(.POST, "/v1/voice/conversations",
+                                               ["focus": ["kind": "question", "id": UUID().uuidString]], token: f.human)
+            XCTAssertEqual(missing.status, .notFound)
+        }
+    }
+
+    /// Card 18ADA170: the entry shows why it cannot start (no right, limit, no key) and whether the Mac can read the answers.
+    func testSettingsTellTheEntryWhatItNeeds() async throws {
+        try await run(key: false) { f in
+            let me = try await f.app.json(.GET, "/v1/me/voice-conversation", token: f.human)
+            XCTAssertEqual(me.body?["allowed"] as? Bool, true)
+            XCTAssertEqual(me.body?["routeConfigured"] as? Bool, false, "no OpenAI key on the server")
+            XCTAssertEqual(me.body?["brainReachable"] as? Bool, false, "no Mac runner with the capability sprache")
+        }
+        try await run { f in
+            let me = try await f.app.json(.GET, "/v1/me/voice-conversation", token: f.human)
+            XCTAssertEqual(me.body?["routeConfigured"] as? Bool, true)
         }
     }
 

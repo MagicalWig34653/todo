@@ -102,6 +102,66 @@ extension DeployTargetTests {
         XCTAssertEqual(DeployPHPDependencies.requiredPaths(in: file), [["common/real.php"]])
     }
 
+    private func required(_ php: String, at path: String = "form/page.php") -> [[String]] {
+        DeployPHPDependencies.requiredPaths(in: DeployUploadFile(path: path, data: Data(("<?php\n" + php).utf8)))
+    }
+
+    /// Card 3B419B1C: an include that only happens when the file is there (or that stays silent) is no prerequisite.
+    func testGuardedAndSilencedIncludesAreNoPrerequisite() {
+        let cases = [
+            "$url = 'https://api.example.org/list';\nif (is_file(__DIR__ . '/source.local.php')) {\n    $url = (string)(include __DIR__ . '/source.local.php');\n}",
+            "if (is_file(__DIR__ . '/settings.php')) { require_once __DIR__ . '/settings.php'; }",
+            "if (file_exists(__DIR__ . '/settings.php')) include dirname(__FILE__) . '/settings.php';",
+            "IF (\\Is_Readable('settings.php')) { include 'settings.php'; }",
+            "if ($debug && is_file(__DIR__ . '/settings.php') && $ok) { if ($x) { include __DIR__ . '/settings.php'; } }",
+            "if ($a) {} elseif (file_exists(__DIR__ . '/settings.php')) { include __DIR__ . '/settings.php'; }",
+            "if (is_file(__DIR__ . '/settings.php')): include __DIR__ . '/settings.php'; endif;",
+            "@include __DIR__ . '/settings.php';",
+            "$s = @include_once('settings.php');"
+        ]
+        for php in cases { XCTAssertEqual(required(php), [], php) }
+    }
+
+    func testOnlyAGuardOnTheSamePathExcusesAnInclude() {
+        let cases = [
+            "if (is_file(__DIR__ . '/other.php')) { include __DIR__ . '/settings.php'; }",
+            "if (is_dir(__DIR__ . '/settings.php')) { include __DIR__ . '/settings.php'; }",
+            "if (!is_file(__DIR__ . '/settings.php')) { include __DIR__ . '/settings.php'; }",
+            "if (is_file(__DIR__ . '/settings.php') || $force) { include __DIR__ . '/settings.php'; }",
+            "if (is_file(__DIR__ . '/settings.php') === false) { include __DIR__ . '/settings.php'; }",
+            "if (is_file(__DIR__ . '/settings.php')) { $found = true; }\ninclude __DIR__ . '/settings.php';",
+            "if (is_file(__DIR__ . '/settings.php')) { $found = true; } else { include __DIR__ . '/settings.php'; }",
+            "if (is_file(__DIR__ . '/settings.php')) $found = true; include __DIR__ . '/settings.php';",
+            "@require __DIR__ . '/settings.php';"
+        ]
+        for php in cases { XCTAssertEqual(required(php), [["form/settings.php"]], php) }
+    }
+
+    /// An optional file that is part of the upload still goes first; one that is nowhere does not stop the run.
+    func testOptionalIncludesDoNotStopAnUploadButKeepTheOrder() async throws {
+        try await fixture { f in
+            let t = try await target(f)
+            let page = "<?php if (is_file(__DIR__ . '/source.local.php')) { include __DIR__ . '/source.local.php'; }\n"
+                + "if (is_file(__DIR__ . '/extra.php')) { include __DIR__ . '/extra.php'; }\n@include __DIR__ . '/nowhere.php';"
+            let made = try await plan(f, t, [Self.upload("form/page.php", page), Self.upload("form/extra.php", "<?php return 1;")])
+            let done = try await requestAndApprove(f, made)
+            XCTAssertEqual(done["state"] as? String, "succeeded", "\(done)")
+            XCTAssertEqual(f.transport.writes, [["form/extra.php"], ["form/page.php"]])
+        }
+    }
+
+    /// What the target's rules exclude is kept on the server by hand: never "needed", also not for the run.
+    func testExcludedPrerequisitesDoNotStopAnUpload() async throws {
+        try await fixture { f in
+            let t = try await target(f, ["rules": ["excludes": ["/form/secret-config.php"]]])
+            let made = try await plan(f, t, [
+                Self.upload("form/page.php", "<?php require __DIR__ . '/secret-config.php'; require 'source.local.php';")
+            ])
+            let done = try await requestAndApprove(f, made)
+            XCTAssertEqual(done["state"] as? String, "succeeded", "\(done)")
+        }
+    }
+
     func testMissingPHPDependencyStopsBeforeWriting() async throws {
         try await fixture { f in
             let t = try await target(f)
@@ -558,8 +618,9 @@ extension DeployTargetTests {
         try await fixture { f in
             let t = try await target(f)
             let a = try await plan(f, t, [Self.upload("a.txt", "a\n")])
-            let b = try await plan(f, t, [Self.upload("b.txt", "b\n")])
             _ = try await call(f, .POST, "/v1/deploy-plans/\(id(a))/request", [:])
+            // Planned after the request: a requested plan stays (card 378144D4).
+            let b = try await plan(f, t, [Self.upload("b.txt", "b\n")])
             let gate = DeployGate()
             f.transport.beforeWrite = { await gate.arrive() }
             let app = f.test, session = f.session, firstPath = "/v1/deploy-plans/\(id(a))/approve"
@@ -727,11 +788,11 @@ extension DeployTargetTests {
         }
     }
 
-    /// M4: parallel planning cannot exceed the limit of waiting plans, and only a few plans are read from servers at once.
-    func testTheLimitOfWaitingPlansHoldsUnderParallelCalls() async throws {
+    /// M4: only a few plans are read from servers at once, and parallel planning does not pile up open plans (card 378144D4).
+    func testParallelPlanningLeavesOnePlannedPlanAndIsBounded() async throws {
         try await fixture { f in
             let t = try await target(f)
-            for i in 0..<9 { _ = try await plan(f, t, [Self.upload("f\(i).txt", "\(i)\n")]) }
+            _ = try await plan(f, t, [Self.upload("f.txt", "f\n")])
             let gate = DeployGate()
             f.transport.beforeLinkCheck = { await gate.arrive() }
             let app = f.test, session = f.session, path = "/v1/deploy-targets/\(t)/plans"
@@ -742,11 +803,12 @@ extension DeployTargetTests {
             let third = try await call(f, .POST, "/v1/deploy-targets/\(t)/plans", ["files": [Self.upload("y.txt", "y\n")]])
             XCTAssertEqual(third.body["reason"] as? String, "deploy_planning_busy", third.text)
             await gate.open()
-            var texts: [String] = []
-            for c in calls { texts.append(try await c.value.text) }
-            XCTAssertEqual(texts.filter { $0.contains("deploy_plan_limit") }.count, 1, "\(texts)")
-            let waiting = try await DeployPlan.query(on: f.app.db).filter(\.$state == "planned").count()
-            XCTAssertEqual(waiting, 10)
+            for c in calls {
+                let text = try await c.value.text
+                XCTAssertTrue(text.contains("\"ok\":true"), text)
+            }
+            let all = try await DeployPlan.query(on: f.app.db).all()
+            XCTAssertEqual(all.map(\.state).sorted(), ["planned", "superseded", "superseded"])
         }
     }
 

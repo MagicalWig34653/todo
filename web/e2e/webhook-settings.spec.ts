@@ -3,8 +3,9 @@ import { lookup } from 'node:dns/promises';
 import { mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './support/systemprotokolle';
 import { signedInPage } from './support/session';
+import { waitForStableVisuals } from './support/visuals';
 
 // Needs a fresh backend database (first account via the bootstrap token) and a backend with SETTINGS_ENCRYPTION_KEY:
 //   SETTINGS_ENCRYPTION_KEY=$(openssl rand -base64 32) ... ; npx playwright test e2e/webhook-settings.spec.ts --project=chromium
@@ -135,10 +136,10 @@ async function shot(name: string) {
 	});
 	const { width, height } = page.viewportSize()!;
 	await page.setViewportSize({ width, height: 4000 });
-	await page.waitForTimeout(300);
+	await waitForStableVisuals(page);
 	const bottom = await page.evaluate(() => document.querySelector('[data-testid="webhook-page"]')?.getBoundingClientRect().bottom ?? 0);
 	await page.setViewportSize({ width, height: Math.ceil(bottom) + (width < 600 ? 110 : 40) });
-	await page.waitForTimeout(400);
+	await waitForStableVisuals(page);
 	await page.evaluate(() => window.scrollTo(0, 0));
 	await page.screenshot({ path: `${SHOTS}/${name}.png` });
 	await page.setViewportSize({ width, height });
@@ -165,7 +166,7 @@ test('landing card and area: nothing is set up yet, the rest waits for an addres
 	await expect(card).toContainText('Agenten-Zugriff');
 	await card.click();
 	await expect(page).toHaveURL(/\/settings\/agent-access$/);
-	await page.getByTestId('settings-jump-webhook').click();
+	await page.getByTestId('settings-sub-webhook').click();
 	await expect(page).toHaveURL(/\/settings\/agent-access#webhook$/);
 	await expect(page.getByTestId('settings-section-webhook')).toContainText('Todolino ruft die hier hinterlegte Adresse auf');
 	await expect(page.getByTestId('wh-status')).toHaveText('Nicht eingerichtet');
@@ -178,7 +179,7 @@ test('landing card and area: nothing is set up yet, the rest waits for an addres
 	await expect(page.getByTestId('wh-delivery')).toHaveCount(0);
 	await noOverflow('empty page');
 	// The settings menu lists the area in the group of the connections.
-	await expect(page.getByTestId('settings-jump-webhook')).toBeVisible();
+	await expect(page.getByTestId('settings-sub-webhook')).toBeVisible();
 });
 
 test('state "no key": the server cannot store secrets, so the page says what to do and blocks saving (flag faked for this view)', async () => {

@@ -8,6 +8,7 @@
 	import ChatField from '../card/ChatField.svelte';
 	import Markdown from '../card/Markdown.svelte';
 	import OptionButtons from './OptionButtons.svelte';
+	import PhoneEntryButton from '../PhoneEntryButton.svelte';
 	import Responsibility from '../Responsibility.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
@@ -87,6 +88,8 @@
 	>
 		<ChatField bind:value={text} enterSends={false} maxlength={10000} busy={busy} canSend={!!valid} onsend={() => send(text, true)} placeholder={options.length > 0 ? t('cc.question.ownAnswer') : t('cc.question.answerPlaceholder')} label={t('cc.question.answerLabel')} sendLabel={t('cc.question.send')} fieldTestid="question-answer" sendTestid="question-send" />
 	</form>
+	<!-- Card 18ADA170: a conversation about exactly this question. -->
+	<PhoneEntryButton variant="card" focus={{ kind: 'question', id }} />
 	{#if onopen}
 		<div class="-mx-2.5 -mb-2.5 flex border-t px-1.5 py-1">
 			<Button variant="ghost" size="sm" class="text-ui-accent-ink ml-auto max-w-full min-w-0 max-sm:w-full max-sm:justify-between" data-testid="card-open" onclick={onopen}><span class="min-w-0 truncate">{t('cc.card.open')}</span><ChevronRight class="size-4 shrink-0" aria-hidden="true" /></Button>

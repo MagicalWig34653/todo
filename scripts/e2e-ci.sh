@@ -43,13 +43,13 @@ SFTP="e2e-ci-sftp-$$"
 MOCK="e2e-ci-anthropic-$$"
 REALTIME="e2e-ci-realtime-$$"
 BACKEND_ENV=""
-cleanup() { docker rm -f "$MOCK" "$REALTIME" "$NAME" >/dev/null 2>&1 || true; }
-cleanup_all() { cleanup; docker rm -f "$SFTP" >/dev/null 2>&1 || true; }
+cleanup() { docker rm -fv "$MOCK" "$REALTIME" "$NAME" >/dev/null 2>&1 || true; }
+cleanup_all() { cleanup; docker rm -fv "$SFTP" >/dev/null 2>&1 || true; }
 trap cleanup_all EXIT INT TERM
 
 # deploy-private needs a real SFTP server on a private address: a second container on the same Docker network, no published port.
 start_private_sftp() {
-  docker rm -f "$SFTP" >/dev/null 2>&1 || true
+  docker rm -fv "$SFTP" >/dev/null 2>&1 || true
   docker run -d --name "$SFTP" atmoz/sftp:alpine "deploy:sftp-Geheim-41d9:1001::site" >/dev/null || return 1
   i=0
   until docker exec "$SFTP" sh -c 'test -d /home/deploy/site && pgrep sshd >/dev/null' 2>/dev/null; do
@@ -89,7 +89,7 @@ start_anthropic_mock() {
   done
 }
 
-# phone-call needs the OpenAI Realtime stand-in (scripts/realtime-mock.py, never a real call) in the backend's network namespace:
+# phone-call, phone-entry and voice-local-only need the OpenAI Realtime stand-in (scripts/realtime-mock.py, never a real call) in the backend's network namespace:
 # the backend reaches its WebSocket as 127.0.0.1:18091, the spec its control port 18092 (published with the backend container).
 start_realtime_mock() {
   docker run -d --name "$REALTIME" --network "container:$NAME" -v "$(cd "$(dirname "$0")" && pwd)/realtime-mock.py:/mock.py:ro" \
@@ -109,14 +109,16 @@ for entry in "$@"; do
     unset E2E_ASSISTANT
     BACKEND_ENV=""
     [ "$spec" = assistant-chat ] && BACKEND_ENV="-e ANTHROPIC_API_KEY=e2e-test-key -e ANTHROPIC_BASE_URL=http://127.0.0.1:18089"
-    [ "$spec" = phone-call ] && BACKEND_ENV="-e OPENAI_API_KEY=e2e-test-key -e TODO_OPENAI_BASE_URL=http://127.0.0.1:18091 -p 127.0.0.1:18092:18092"
+    { [ "$spec" = phone-call ] || [ "$spec" = phone-entry ] || [ "$spec" = voice-local-only ]; } && BACKEND_ENV="-e OPENAI_API_KEY=e2e-test-key -e TODO_OPENAI_BASE_URL=http://127.0.0.1:18091 -p 127.0.0.1:18092:18092"
+    [ "$spec" = voice-settings ] && BACKEND_ENV="-e OPENAI_API_KEY=e2e-test-key -e TODO_TTS_VOICE=nova"
+    [ "$spec" = voice-local-only-locked ] && BACKEND_ENV="-e TODO_VOICE_LOCAL_ONLY_PROJECTS=,"
     if ! start_backend; then failed="$failed $spec:$browser(start)"; continue; fi
     unset E2E_PRIVATE_SFTP_HOST E2E_OWN_SERVER_HOST
     if [ "$spec" = assistant-chat ]; then
       start_anthropic_mock || { failed="$failed $spec:$browser(mock)"; continue; }
       export E2E_ASSISTANT=1
     fi
-    if [ "$spec" = phone-call ] && ! start_realtime_mock; then failed="$failed $spec:$browser(mock)"; continue; fi
+    if { [ "$spec" = phone-call ] || [ "$spec" = phone-entry ] || [ "$spec" = voice-local-only ]; } && ! start_realtime_mock; then failed="$failed $spec:$browser(mock)"; continue; fi
     if [ "$spec" = deploy-private ] && ! start_private_sftp; then failed="$failed $spec:$browser(sftp)"; continue; fi
     # The backend container's own address: a target there is the Todolino server itself (deploy_target_own_server).
     if [ "$spec" = deploy-private ]; then

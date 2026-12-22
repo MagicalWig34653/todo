@@ -288,6 +288,10 @@ components:
         max: {type: integer}
         options: {type: array, items: {type: string}}
         placeholder: {type: string}
+        unit:
+          type: string
+          enum: [cent]
+          description: 'Nur für `int`: cent = Wert, Grenzen und Standard sind Cent; die PWA zeigt und nimmt Euro. API, Datenbank und Umgebungsvariable bleiben in Cent.'
     SettingsOverview:
       type: object
       required: [encryptionKeyConfigured, categories, settings, fixed]

@@ -9,8 +9,7 @@
 	import CircleHelp from '@lucide/svelte/icons/circle-help';
 
 	/** Top of the page: quota ampel, accounts free for the Brain, Codex share, next reset, the Brain's note and the seat summary. `ref` follows the server clock. */
-	/** `summary` false: the seat line stands in the situation head instead, beside the numbers it adds up to (Abnahme R2 N1). */
-	let { header, counts, ref, summary = true }: { header: SeatsHeader; counts: SeatCounts; ref: Date; summary?: boolean } = $props();
+	let { header, counts, ref }: { header: SeatsHeader; counts: SeatCounts; ref: Date } = $props();
 
 	const ampel = $derived(ampelInfo(header.ampel));
 	const free = $derived(freeForBrainText(header.freeForBrain));
@@ -55,5 +54,5 @@
 		{/if}
 	</dl>
 	{#if note}<p class="bg-muted/60 rounded-xl border px-3.5 py-2.5 text-sm [overflow-wrap:anywhere]" data-testid="seats-note">{note}</p>{/if}
-	{#if summary}<p class="text-sm font-medium" data-testid="seats-summary" aria-label="{t('seats.summaryLabel')}: {summaryText(counts)}">{summaryText(counts)}</p>{/if}
+	<p class="text-sm font-medium" data-testid="seats-summary" aria-label="{t('seats.summaryLabel')}: {summaryText(counts)}">{summaryText(counts)}</p>
 </section>

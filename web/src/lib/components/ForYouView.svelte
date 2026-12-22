@@ -3,7 +3,7 @@
 	import ForYouMore from './ForYouMore.svelte';
 	import Timestamp from './Timestamp.svelte';
 	import { onDestroy, onMount, tick } from 'svelte';
-	import { api, ApiError, type ForMe, type Question, type Review } from '#lib/api.js';
+	import { api, ApiError, type ForMe, type Question, type Review, type RoleAsk, type AssistantAdminOverview } from '#lib/api.js';
 	import { roleOf } from '#lib/access.js';
 	import { defaultSegment, forMeCount, MAX_LIST_LIMIT, mayDecideReview, minePlans, needResponsibility, settleForMe, type Segment } from '#lib/assignment.js';
 	import { auth } from '#lib/auth.svelte.js';
@@ -13,6 +13,7 @@
 	import { type MessageKey, t } from '#lib/i18n/index.js';
 	import { attempt, attemptLoad } from '#lib/notice.svelte.js';
 	import { startLiveRefresh, sameList } from '#lib/liveRefresh.js';
+	import { rememberView, seenView, viewStamp } from '#lib/viewCache.js';
 	import { formatWhen } from '#lib/planning.js';
 	import { previewText } from '#lib/previewText.js';
 	import { decisionLocked, hasReviewText, isReviewAccept } from '#lib/reviewNoteLock.js';
@@ -23,48 +24,97 @@
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import PageHeader from './app/PageHeader.svelte';
+	import ChatForYou from './chat/ChatForYou.svelte';
 	import EmptyState from './app/EmptyState.svelte';
 	import QuestionAnswer from './overview/QuestionAnswer.svelte';
 	import OptionButtons from './overview/OptionButtons.svelte';
 	import ConfirmationCard from './overview/ConfirmationCard.svelte';
+	import DeletionBundleCard from './overview/DeletionBundleCard.svelte';
+	import { bundleOutcome, stillOpen, type Decision, type DecisionResult, type DeletionBundle } from '#lib/deletionBundles.js';
 	import AccessRequestCard from './overview/AccessRequestCard.svelte';
+	import RoleAskCard from './chat/RoleAskCard.svelte';
+	import AssistantAskCard from './assistant/AssistantAskCard.svelte';
 	import Dialog from './app/Dialog.svelte';
 	import BuildStatusBadge from './BuildStatusBadge.svelte';
+	import PhoneEntryButton from './PhoneEntryButton.svelte';
 	import Responsibility from './Responsibility.svelte';
 	import ReviewDecision from './overview/ReviewDecision.svelte';
 	import { buildEventHead, buildStatusOf } from '#lib/now.js';
 	import NowEntry from './NowEntry.svelte';
+	import WaitingDeploys from './deploy/WaitingDeploys.svelte';
+	import { waitingOf } from '#lib/waitingDeploys.js';
 	import Sparkles from '@lucide/svelte/icons/sparkles';
 
-	let { onnow, onview }: { onnow?: () => void; onview?: (v: RouteView) => void } = $props();
+	let { onnow, onview, onchat }: { onnow?: () => void; onview?: (v: RouteView) => void; onchat?: (projectID: string, key: string) => void } = $props();
+	const chatCount = $derived(workspace.chatUnread?.forYou.length ?? 0);
 
-	let needs = $state<ForYouNeed[]>([]);
-	let needsTotal = $state(0);
-	let confirmations = $state<ForYouConfirmation[]>([]);
+	/** What this page showed last (`viewCache`): on screen at once on the next visit, replaced by the fresh answer (card 0923C344). */
+	type Shown = {
+		needs: ForYouNeed[]; needsTotal: number; confirmations: ForYouConfirmation[]; bundles: DeletionBundle[]; accessRequests: ForYouAccessRequest[];
+		posts: ForYouPost[]; next: string | null; mine: ForMe | null; questions: Question[]; reviews: Review[];
+	};
+	const seen = seenView<Shown>('forYou');
+	let needs = $state<ForYouNeed[]>(seen?.needs ?? []);
+	let needsTotal = $state(seen?.needsTotal ?? 0);
+	let confirmations = $state<ForYouConfirmation[]>(seen?.confirmations ?? []);
 	/** Requests decided on this page stay visible with their outcome until the page is left. */
 	let decided = $state<Record<string, { item: ForYouConfirmation; result: ActionRequest }>>({});
+	/** Card DCF70AB8: after a server error the open rest stays this bundle, instead of coming back as single cards. */
+	let failedBundles = $state<{ item: DeletionBundle; note: { decision: Decision; text: string } }[]>([]);
 	const confirmationCards = $derived([
-		...confirmations.filter((c) => !decided[c.id]).map((item) => ({ item, result: null as ActionRequest | null })),
+		...confirmations.filter((c) => !decided[c.id] && !failedBundles.some((f) => f.item.items.some((i) => i.id === c.id))).map((item) => ({ item, result: null as ActionRequest | null })),
 		...Object.values(decided).map((d) => ({ item: d.item, result: d.result as ActionRequest | null }))
 	]);
-	let accessRequests = $state<ForYouAccessRequest[]>([]);
-	let posts = $state<ForYouPost[]>([]);
+	let bundles = $state<DeletionBundle[]>(seen?.bundles ?? []);
+	/** Decided bundles stay with their outcome until the page is left; what was left open comes back as its own entry. */
+	let decidedBundles = $state<{ item: DeletionBundle; outcome: { decision: Decision; results: DecisionResult[] } }[]>([]);
+	const bundleCards = $derived([
+		...failedBundles.map((f) => ({ id: f.item.key, item: f.item, outcome: null, note: f.note })),
+		...bundles.filter((b) => !failedBundles.some((f) => f.item.key === b.key)).map((item) => ({ id: item.key, item, outcome: null, note: null })),
+		...decidedBundles.map((d) => ({ id: `${d.item.key}:${d.outcome.results[0]?.id}`, item: d.item, outcome: d.outcome, note: null }))
+	]);
+	let accessRequests = $state<ForYouAccessRequest[]>(seen?.accessRequests ?? []);
+	/** Role requests of people in projects this account manages (card Chat 10a, N1). */
+	let roleAsks = $state<RoleAsk[]>(seenView('forYou:roleAsks') ?? []);
+	const loadRoleAsks = () => {
+		const stamp = viewStamp();
+		return api.roleAsks().then((l) => { rememberView('forYou:roleAsks', l, stamp); if (!sameList(roleAsks, l)) roleAsks = l; }).catch(() => undefined);
+	};
+	onMount(() => void loadRoleAsks());
+	/** Open requests for the assistant (concept 10.7); only administrators may read them. */
+	let assistantAsks = $state<AssistantAdminOverview['requests']>(seenView('forYou:assistantAsks') ?? []);
+	const loadAssistantAsks = () => {
+		if (!auth.user?.isAdmin) return;
+		const stamp = viewStamp();
+		void api.assistantAdmin().then((o) => { rememberView('forYou:assistantAsks', o.requests, stamp); if (!sameList(assistantAsks, o.requests)) assistantAsks = o.requests; }).catch(() => undefined);
+	};
+	onMount(loadAssistantAsks);
+	function onAssistantAskDone(id: string) {
+		assistantAsks = assistantAsks.filter((a) => a.id !== id);
+		loadAssistantAsks();
+	}
+	function onRoleAskDone(item: RoleAsk) {
+		roleAsks = roleAsks.filter((a) => !(a.projectID === item.projectID && a.userID === item.userID));
+		void loadRoleAsks();
+		void attempt(() => workspace.refreshLive());
+	}
+	let posts = $state<ForYouPost[]>(seen?.posts ?? []);
 	/** "Für mich" (`GET /v1/for-me`); null on servers without it, then only "Alle" exists. */
-	let mine = $state<ForMe | null>(null);
+	let mine = $state<ForMe | null>(seen?.mine ?? null);
 	/** Waiting plans of own cards: the feed entry itself, `GET /v1/for-me` has no plans. */
 	const myPlans = $derived(minePlans(needs, mine));
 	const mineCount = $derived(forMeCount(mine, myPlans));
 	/** Chosen once the first answer is there and only changed by the person afterwards. */
-	let chosen = $state<Segment | null>(null);
+	let chosen = $state<Segment | null>(seen?.mine ? defaultSegment(forMeCount(seen.mine, minePlans(seen.needs, seen.mine))) : null);
 	const segment = $derived<Segment>(mine ? (chosen ?? 'all') : 'all');
 	/** The open questions and pending reviews behind the cards of "Alle": who they are for and who may decide. */
-	let questions = $state<Question[]>([]);
-	let reviews = $state<Review[]>([]);
+	let questions = $state<Question[]>(seen?.questions ?? []);
+	let reviews = $state<Review[]>(seen?.reviews ?? []);
 	const mineCards = $derived<CardRef[]>(
 		mine ? [...mine.questions.map((q) => ({ type: 'question' as const, id: q.id })), ...mine.reviews.map((r) => ({ type: 'review' as const, id: r.taskID })), ...myPlans.map(cardOfNeed), ...mine.tasks.map((x) => ({ type: 'task' as const, id: x.id }))] : []
 	);
 	/** The cards in display order: what the window's up/down arrows step through. */
-	const orderedCards = $derived(uniqueCards([...confirmationCards.map((c) => cardOfConfirmation(c.item)), ...(segment === 'mine' ? mineCards : needs.map(cardOfNeed)), ...posts.map(cardOfPost)]));
+	const orderedCards = $derived(uniqueCards([...confirmationCards.map((c) => cardOfConfirmation(c.item)), ...bundleCards.map((b) => ({ type: 'task' as const, id: b.item.taskID })), ...(segment === 'mine' ? mineCards : needs.map(cardOfNeed)), ...posts.map(cardOfPost)]));
 	const roleIn = (projectID: string) => {
 		const project = workspace.projects.find((p) => p.id === projectID);
 		return project ? roleOf(project) : 'read';
@@ -72,8 +122,8 @@
 	const responsibilityOf = (n: ForYouNeed) => needResponsibility(n, questions.find((q) => q.id === n.questionID), reviews.find((r) => r.id === n.reviewID));
 	const contextOf = (x: { taskTitle?: string | null; projectName?: string | null }) => t('cc.question.in', { task: x.taskTitle ?? '', project: x.projectName ?? '' });
 	const projectName = (id: string) => workspace.projects.find((p) => p.id === id)?.name ?? '';
-	let next = $state<string | null>(null);
-	let loaded = $state(false);
+	let next = $state<string | null>(seen?.next ?? null);
+	let loaded = $state(!!seen);
 	let unsupported = $state(false);
 	let loading = $state(false);
 	let busy = $state<Set<string>>(new Set());
@@ -89,10 +139,13 @@
 		if (!sameList(needs, page.needsYou)) needs = page.needsYou;
 		needsTotal = page.needsYouTotal;
 		if (!sameList(confirmations, page.confirmations ?? [])) confirmations = page.confirmations ?? [];
+		if (!sameList(bundles, page.confirmationBundles ?? [])) bundles = page.confirmationBundles ?? [];
 		if (!sameList(accessRequests, page.accessRequests ?? [])) accessRequests = page.accessRequests ?? [];
 		const merged = mergeFirstPage(posts, page.posts);
 		if (!sameList(posts, merged.posts)) posts = merged.posts;
 		if (!merged.keepCursor) next = page.nextCursor ?? null;
+		void loadRoleAsks();
+		loadAssistantAsks();
 		loaded = true;
 	}
 	/**
@@ -121,6 +174,7 @@
 	}
 	async function loadOnce() {
 		try {
+			const stamp = viewStamp();
 			const [page, { own, failure }] = await Promise.all([api.forYou({ limit: 30 }), settleForMe(api.forMe())]);
 			const needsKind = (kind: string) => page.needsYou.some((n) => n.kind === kind);
 			// Loaded before the cards are shown, so a decision somebody else has to take never flashes up.
@@ -128,12 +182,15 @@
 				needsKind('question') ? api.listQuestions({ state: 'open', limit: MAX_LIST_LIMIT }).catch(() => questions) : [],
 				needsKind('review') ? api.listReviews({ state: 'pending', limit: MAX_LIST_LIMIT }).catch(() => reviews) : []
 			]);
+			// A card decided while this was under way first finishes collapsing, else it vanishes and the next one jumps up.
+			await settle.collapsed();
 			if (!sameList(questions, qs)) questions = qs;
 			if (!sameList(reviews, rs)) reviews = rs;
 			if (own !== undefined && JSON.stringify(own && { ...own, generatedAt: '' }) !== JSON.stringify(mine && { ...mine, generatedAt: '' })) mine = own;
 			if (own) chosen ??= defaultSegment(forMeCount(own, minePlans(page.needsYou, own)));
 			adopt(page);
 			unsupported = false;
+			rememberView('forYou', { needs, needsTotal, confirmations, bundles, accessRequests, posts, next, mine, questions, reviews } satisfies Shown, stamp);
 			// Reported by the caller, after the feed is shown.
 			if (failure) throw failure;
 		} catch (e) {
@@ -245,6 +302,18 @@
 		void attempt(load);
 		void attempt(() => workspace.refreshLive());
 	}
+	function onBundleDecided(item: DeletionBundle, decision: Decision, results: DecisionResult[]) {
+		decidedBundles.push({ item, outcome: { decision, results } });
+		bundles = bundles.filter((b) => b.key !== item.key);
+		failedBundles = failedBundles.filter((f) => f.item.key !== item.key);
+		const rest = stillOpen(item, results);
+		if (rest) {
+			decidedBundles.pop();
+			failedBundles.push({ item: rest, note: { decision, text: bundleOutcome(decision, results).text } });
+		}
+		void attempt(load);
+		void attempt(() => workspace.refreshLive());
+	}
 	function onAccessDone(item: ForYouAccessRequest) {
 		accessRequests = accessRequests.filter((a) => a.id !== item.id);
 		void attempt(load);
@@ -284,6 +353,7 @@
 					<Input class="min-w-0 flex-1" placeholder={t('forYou.answerPlaceholder')} aria-label={t('forYou.answerPlaceholder')} bind:value={texts[item.id]} />
 					<Button type="submit" disabled={busy.has(item.id) || !(texts[item.id] ?? '').trim()}>{t('forYou.send')}</Button>
 				</form>
+				{#if item.kind === 'question' && item.questionID}<PhoneEntryButton variant="card" focus={{ kind: 'question', id: item.questionID }} />{/if}
 			{:else}
 				{@const locked = item.actions.some((a) => acceptLocked(item, a))}
 				<OptionButtons
@@ -315,18 +385,19 @@
 	</article>
 {/snippet}
 
-<section class="flex flex-col gap-4" data-testid="for-you">
+<!-- At the computer one column of at most 720 px (card 5F92BD16): long lines and far-apart buttons are hard to read. -->
+<section class="mx-auto flex w-full max-w-[720px] flex-col gap-4" data-testid="for-you">
 	<PageHeader title={t('forYou.title')} description={t('forYou.hint')} testid="view-heading" />
+	<WaitingDeploys />
 	{#if onnow}<NowEntry onopen={onnow} />{/if}
-
 	{#if unsupported}
 		<EmptyState title={t('forYou.unsupported')} icon={Sparkles} />
 		{#if onview}<ForYouMore {onview} />{/if}
-	{:else if loaded && needs.length === 0 && mineCount === 0 && posts.length === 0 && confirmationCards.length === 0 && accessRequests.length === 0}
+	{:else if loaded && needs.length === 0 && mineCount === 0 && posts.length === 0 && confirmationCards.length === 0 && bundleCards.length === 0 && accessRequests.length === 0 && assistantAsks.length === 0 && roleAsks.length === 0 && chatCount === 0 && waitingOf(workspace.attention).length === 0}
 		<EmptyState title={t('forYou.empty')} icon={Sparkles}><p>{t('forYou.emptyHint')}</p></EmptyState>
 		{#if onview}<ForYouMore {onview} />{/if}
 	{:else if loaded}
-		{#if needs.length > 0 || mineCount > 0 || confirmationCards.length > 0 || accessRequests.length > 0}
+		{#if needs.length > 0 || mineCount > 0 || confirmationCards.length > 0 || bundleCards.length > 0 || accessRequests.length > 0 || assistantAsks.length > 0 || roleAsks.length > 0 || (onchat && chatCount > 0)}
 			<div class="flex flex-col gap-2" data-testid="needs-you">
 				<div class="flex min-h-9 flex-wrap items-center justify-between gap-2">
 					<h3 class="text-muted-foreground flex items-baseline gap-2 text-xs font-semibold tracking-wide uppercase">
@@ -350,12 +421,21 @@
 				{#each confirmationCards as c (c.item.id)}
 					<ConfirmationCard item={c.item} outcome={c.result} ondecided={onDecided} onopen={() => cardDetail.open(cardOfConfirmation(c.item), orderedCards)} />
 				{/each}
+				{#each bundleCards as b (b.id)}
+					<DeletionBundleCard item={b.item} outcome={b.outcome} note={b.note} ondecided={onBundleDecided} onopen={() => cardDetail.open({ type: 'task', id: b.item.taskID }, orderedCards)} />
+				{/each}
 				{#each accessRequests as a (a.id)}
 					<AccessRequestCard item={a} ondone={onAccessDone} />
 				{/each}
+				{#each assistantAsks as a (a.id)}
+				<AssistantAskCard item={a} ondone={onAssistantAskDone} />
+			{/each}
+			{#each roleAsks as r (`${r.projectID}:${r.userID}`)}
+					<RoleAskCard item={r} ondone={onRoleAskDone} />
+				{/each}
 				{#if segment === 'mine' && mine}
 					<div class="flex flex-col gap-2" data-testid="for-me">
-						{#if mineCount === 0 && confirmationCards.length === 0 && accessRequests.length === 0}
+						{#if mineCount === 0 && confirmationCards.length === 0 && bundleCards.length === 0 && accessRequests.length === 0}
 							<p class="text-muted-foreground bg-card rounded-xl border p-4 text-center text-sm">{t('forYou.mineEmpty')}</p>
 						{/if}
 						{#each mine.questions as q (q.id)}
@@ -386,6 +466,8 @@
 				{#each segment === 'all' ? needs : [] as item (item.id)}
 					<SettleSlot keys={needKeys(item)}>{@render needCard(item)}</SettleSlot>
 				{/each}
+				<!-- Inside "Braucht dich" (concept 10.10), not above it. -->
+				{#if onchat}<ChatForYou onopen={onchat} />{/if}
 			</div>
 		{/if}
 		<!-- Further views below "Braucht dich", above the feed (B5). -->

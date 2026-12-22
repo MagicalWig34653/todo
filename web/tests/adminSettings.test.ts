@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { draftOf, hintFor, isDirty, refreshAfterRoleChange, saveOrder, toValue, TEST_FOR_CATEGORY, type ServerSetting } from '../src/lib/adminSettings.js';
+import { draftOf, hintFor, isDirty, refreshAfterRoleChange, saveOrder, shownValue, toValue, TEST_FOR_CATEGORY, type ServerSetting } from '../src/lib/adminSettings.js';
 import { SERVER_CATEGORY_BY_ENTRY, SETTINGS_GROUPS, slugOfEntry } from '../src/lib/settingsNav.js';
 import { de } from '../src/lib/i18n/de.js';
 
@@ -44,6 +44,13 @@ describe('server settings drafts', () => {
 		const host = s({ key: 'mail.smtpHost', type: 'string' });
 		expect(saveOrder([{ setting: enabled, value: true }, { setting: host, value: 'x' }]).map((c) => c.setting.key)).toEqual(['mail.smtpHost', 'mail.enabled']);
 		expect(saveOrder([{ setting: host, value: 'x' }, { setting: enabled, value: false }]).map((c) => c.setting.key)).toEqual(['mail.enabled', 'mail.smtpHost']);
+	});
+	it('switches to tts-1 after the new voice, and away from it before (the server refuses a voice tts-1 does not know)', () => {
+		const model = s({ key: 'voice.ttsModel', category: 'voice', type: 'enum' });
+		const voice = s({ key: 'voice.ttsVoice', category: 'voice', type: 'enum' });
+		const keys = (m: string) => saveOrder([{ setting: model, value: m }, { setting: voice, value: 'alloy' }]).map((c) => c.setting.key);
+		expect(keys('tts-1')).toEqual(['voice.ttsVoice', 'voice.ttsModel']);
+		expect(keys('gpt-4o-mini-tts')).toEqual(['voice.ttsModel', 'voice.ttsVoice']);
 	});
 });
 
@@ -127,5 +134,46 @@ describe('project transfer helpers', () => {
 		expect(transferReady({ type: 'person', id: 'a' }, new Set(['p']))).toBe(true);
 		expect(transferReady({ type: 'person', id: '' }, new Set(['p']))).toBe(false);
 		expect(transferReady({ type: 'team', id: 't' }, new Set())).toBe(false);
+	});
+});
+
+describe('amounts (unit cent) are shown and typed in euros', () => {
+	const limit = s({ key: 'voice.monthlyLimitCents', unit: 'cent', value: 500, defaultValue: 500, min: 0, max: 1_000_000 });
+
+	it('shows stored cents as euros', () => {
+		expect(draftOf(limit)).toBe('5');
+		expect(draftOf({ ...limit, value: 1250 })).toBe('12,50');
+		expect(draftOf({ ...limit, value: 5 })).toBe('0,05');
+		expect(draftOf({ ...limit, value: undefined })).toBe('');
+		expect(shownValue(limit, 1_000_000)).toBe('10000');
+	});
+
+	it('stores typed euros as cents, with comma or dot', () => {
+		expect(toValue(limit, '12')).toBe(1200);
+		expect(toValue(limit, ' 12,5 ')).toBe(1250);
+		expect(toValue(limit, '12.50')).toBe(1250);
+		expect(toValue(limit, '19,99')).toBe(1999);
+		expect(toValue(limit, '1.000')).toBeUndefined();
+		expect(toValue(limit, 'fünf')).toBeUndefined();
+	});
+
+	it('hints in euros', () => {
+		expect(hintFor(limit, '5')).toBeNull();
+		expect(hintFor(limit, 'fünf')).toEqual({ key: 'admin.server.hint.amount' });
+		expect(hintFor(limit, '-1')).toEqual({ key: 'admin.server.hint.min', params: { min: '0' } });
+		expect(hintFor(limit, '10000,01')).toEqual({ key: 'admin.server.hint.max', params: { max: '10000' } });
+		expect(de['admin.server.hint.amount']).toBeTruthy();
+	});
+
+	it('asks for a number when a stored one is cleared (nothing would be saved)', () => {
+		expect(hintFor(limit, ' ')).toEqual({ key: 'admin.server.hint.amount' });
+		expect(hintFor({ ...limit, unit: undefined }, '')).toEqual({ key: 'admin.server.hint.int' });
+		expect(hintFor({ ...limit, value: undefined }, '')).toBeNull();
+	});
+
+	it('counts another spelling of the same amount as unchanged', () => {
+		expect(isDirty(limit, '5,00')).toBe(false);
+		expect(isDirty(limit, '6')).toBe(true);
+		expect(isDirty(limit, 'fünf')).toBe(true);
 	});
 });

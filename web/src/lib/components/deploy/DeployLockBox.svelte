@@ -55,6 +55,11 @@
 						class="text-primary inline-flex min-h-11 items-center gap-1 font-medium underline underline-offset-2 sm:min-h-9">
 						<GitPullRequest class="size-3.5" aria-hidden="true" />{t('deploy.variant.inPr', { n: pr.number })}<ExternalLink class="size-3" aria-hidden="true" /></a>
 				{/if}
+				{#if b.closedPullRequest && !pr}
+					<a href={b.closedPullRequest.url} target="_blank" rel="noopener noreferrer" data-testid="deploy-plan-closed-pr"
+						class="border-destructive text-foreground inline-flex min-h-11 basis-full items-center gap-2 border-l-4 pl-2 font-semibold underline underline-offset-2 sm:min-h-9">
+						<span>{t('deploy.closedPr', { n: b.closedPullRequest.number })}</span><ExternalLink class="size-3 shrink-0" aria-hidden="true" /></a>
+				{/if}
 				{#if b.reason === 'server_changed' && plan.source}
 					<Button size="sm" variant="outline" class="bg-background min-h-11 sm:min-h-9" data-testid="deploy-plan-diff" aria-expanded={diffOf === b.serverPath}
 						onclick={() => (diffOf = diffOf === b.serverPath ? null : b.serverPath)}><FileDiff aria-hidden="true" />{t('deploy.plans.explain.diff')}</Button>
@@ -69,7 +74,9 @@
 		<div><Button size="sm" variant="outline" class="bg-background min-h-11 sm:min-h-9" data-testid="deploy-plan-fetch" disabled={busy}
 			onclick={() => onfetch(toFetch.map((b) => ({ path: b.path, serverPath: b.serverPath })), plan.source!.repository)}>
 			<GitPullRequest aria-hidden="true" />{t('deploy.plans.explain.fetch')}</Button></div>
-	{:else if onrepropose && plan.source && explain?.inPr}
+	{/if}
+	<!-- The merge is not visible here, so the button names the condition (abnahme R3, N2); it also helps once the request is closed. -->
+	{#if onrepropose && plan.source && explain}
 		<div><Button size="sm" variant="outline" class="bg-background min-h-11 sm:min-h-9" data-testid="deploy-plan-repropose" disabled={busy} onclick={onrepropose}>
 			<RefreshCw aria-hidden="true" />{t('deploy.plans.explain.repropose')}</Button></div>
 	{/if}

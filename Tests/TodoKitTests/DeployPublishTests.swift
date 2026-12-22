@@ -524,6 +524,7 @@ extension DeployTargetTests {
 /// In-memory GitHub REST API: just the calls the write path may use. Blob ids are real git ids; the JWT signature is verified.
 final class FakeGitHub: GitHubTransport, @unchecked Sendable {
     static let token = "ghs_INSTALLATIONTOKENgeheim0123456789abcd"
+    static let contentsToken = "ghs_INSTALLATIONTOKENnurinhalte0123456789"
 
     struct File: Equatable {
         let data: Data
@@ -532,7 +533,7 @@ final class FakeGitHub: GitHubTransport, @unchecked Sendable {
         init(data: Data, mode: String = "100644") { self.data = data; self.mode = mode }
     }
     struct Request { let method: String; let url: String; let json: [String: Any] }
-    struct Pull { let head: String; let base: String; let title: String; let body: String; var open = true }
+    struct Pull { let head: String; let base: String; let title: String; let body: String; var open = true; var merged = false; var baseSha = "" }
     private struct Commit { let files: [String: File]; let parents: [String]; let message: String; var date = Date(timeIntervalSince1970: 1_796_000_000) }
 
     private let lock = NSLock()
@@ -556,6 +557,18 @@ final class FakeGitHub: GitHubTransport, @unchecked Sendable {
     var pulls: [Pull] { lock.withLock { _pulls } }
     /// Closes pull request `number` (1-based, like GitHub's numbers here).
     func close(_ number: Int) { lock.withLock { _pulls[number - 1].open = false } }
+    /// Merges pull request `number` into its base branch like GitHub: the base gets the files of the head, the request is closed.
+    func merge(_ number: Int) {
+        lock.withLock {
+            let pull = _pulls[number - 1]
+            _pulls[number - 1].open = false
+            _pulls[number - 1].merged = true
+            guard let head = refs[pull.head], let base = refs[pull.base], let headFiles = commits[head]?.files else { return }
+            var all = commits[base]?.files ?? [:]
+            for (path, file) in headFiles { all[path] = file }
+            refs[pull.base] = store(Commit(files: all, parents: [base, head], message: "Merge pull request #\(number)"))
+        }
+    }
     var jwts: [String] { lock.withLock { _jwts } }
     var claims: [[String: Any]] { lock.withLock { _claims } }
     /// (URL suffix, status) to fail, or ("transport", 0) for a network error.
@@ -578,12 +591,12 @@ final class FakeGitHub: GitHubTransport, @unchecked Sendable {
     }
 
     /// A commit made outside Todolino (seed, or somebody else working in the repository).
-    func commit(on branch: String, files: [String: File]) -> String {
+    func commit(on branch: String, files: [String: File], message: String? = nil) -> String {
         lock.withLock {
             let parent = refs[branch] ?? refs["main"]
             var all = parent.flatMap { commits[$0]?.files } ?? [:]
             for (k, v) in files { all[k] = v }
-            let sha = store(Commit(files: all, parents: parent.map { [$0] } ?? [], message: "seed \(commits.count)"))
+            let sha = store(Commit(files: all, parents: parent.map { [$0] } ?? [], message: message ?? "seed \(commits.count)"))
             refs[branch] = sha
             return sha
         }
@@ -680,18 +693,27 @@ final class FakeGitHub: GitHubTransport, @unchecked Sendable {
             let jwt = String(authorization.dropFirst("Bearer ".count))
             guard let claims = verify(jwt) else { return answer(401, ["message": "bad jwt"]) }
             _jwts.append(jwt); _claims.append(claims)
-            return answer(201, ["token": Self.token])
+            // Like GitHub: a token only reaches pull requests when it asked for that permission.
+            let permissions = json["permissions"] as? [String: String] ?? [:]
+            return answer(201, ["token": permissions["pull_requests"] == nil ? Self.contentsToken : Self.token])
         }
-        guard authorization == "Bearer \(Self.token)" else { return answer(401, ["message": "bad token"]) }
+        guard authorization == "Bearer \(Self.token)" || authorization == "Bearer \(Self.contentsToken)" else { return answer(401, ["message": "bad token"]) }
         let repo = "\(api)/repos/\(repository)"
         guard url == repo || url.hasPrefix(repo + "/") else { return answer(404, ["message": "Not Found"]) }
         let path = String(url.dropFirst(repo.count))
+        if path.hasPrefix("/pulls") || path.hasSuffix("/pulls"), authorization != "Bearer \(Self.token)" {
+            return answer(403, ["message": "Resource not accessible by integration"])
+        }
         switch (method, path) {
         case ("GET", ""): return answer(200, ["default_branch": "main", "private": _isPrivate])
         case ("GET", _) where path.hasPrefix("/compare/"):
             let ends = path.dropFirst("/compare/".count).components(separatedBy: "...")
             guard ends.count == 2, commits[ends[0]] != nil, let head = refs[ends[1]] ?? (commits[ends[1]] != nil ? ends[1] : nil) else { return answer(404, ["message": "Not Found"]) }
-            return answer(200, ["status": ends[0] == head ? "identical" : isAncestor(ends[0], of: head) ? "ahead" : "diverged"])
+            // Like GitHub: the nearest commit both sides hold.
+            var queue = [ends[0]]
+            while !queue.isEmpty, queue[0] != head, !isAncestor(queue[0], of: head) { queue += commits[queue.removeFirst()]?.parents ?? [] }
+            return answer(200, ["status": ends[0] == head ? "identical" : isAncestor(ends[0], of: head) ? "ahead" : "diverged",
+                               "merge_base_commit": ["sha": queue.first ?? ""]])
         case ("GET", _) where path.hasPrefix("/git/commits/"):
             guard let c = commits[String(path.dropFirst("/git/commits/".count))] else { return answer(404, ["message": "Not Found"]) }
             return answer(200, ["sha": String(path.dropFirst("/git/commits/".count)), "tree": ["sha": treeSHA(c.files, "")],
@@ -700,6 +722,10 @@ final class FakeGitHub: GitHubTransport, @unchecked Sendable {
             let name = String(path.dropFirst("/git/ref/heads/".count)).removingPercentEncoding ?? ""
             guard let head = refs[name] else { return answer(404, ["message": "Not Found"]) }
             return answer(200, ["ref": "refs/heads/\(name)", "object": ["sha": head, "type": "commit"]])
+        case ("GET", _) where path.hasPrefix("/commits/") && path.hasSuffix("/pulls"):
+            let sha = String(path.dropFirst("/commits/".count).dropLast("/pulls".count))
+            let found = commits[sha]?.message.split(separator: "#").dropFirst().first.flatMap { Int($0.prefix { $0.isNumber }) }
+            return answer(200, found.map { [["number": $0, "html_url": "https://github.example/\(repository)/pull/\($0)"] as [String: Any]] } ?? [])
         case ("GET", _) where path.hasPrefix("/commits/"):
             let prefix = String(path.dropFirst("/commits/".count))
             guard prefix.count >= 7, let sha = commits.keys.first(where: { $0.hasPrefix(prefix) }) else { return answer(422, ["message": "No commit found"]) }
@@ -728,6 +754,7 @@ final class FakeGitHub: GitHubTransport, @unchecked Sendable {
             guard let sha = refs[ref] ?? (commits[ref] != nil ? ref : nil), let data = commits[sha]?.files[file]?.data else {
                 return answer(404, ["message": "Not Found"])
             }
+            blobs[Self.blobSHA(data)] = data
             return answer(200, ["type": "file", "path": file, "sha": Self.blobSHA(data), "size": data.count])
         case ("GET", "/branches"):
             return answer(200, refs.sorted { $0.key < $1.key }.map { ["name": $0.key, "commit": ["sha": $0.value]] as [String: Any] })
@@ -766,11 +793,12 @@ final class FakeGitHub: GitHubTransport, @unchecked Sendable {
             return answer(201, ["ref": ref])
         case ("GET", _) where path.hasPrefix("/pulls/"):
             guard let n = Int(path.dropFirst("/pulls/".count)), n >= 1, n <= _pulls.count else { return answer(404, ["message": "Not Found"]) }
-            return answer(200, ["number": n, "state": _pulls[n - 1].open ? "open" : "closed"])
+            return answer(200, ["number": n, "state": _pulls[n - 1].open ? "open" : "closed", "merged": _pulls[n - 1].merged,
+                               "base": ["sha": _pulls[n - 1].baseSha]])
         case ("POST", "/pulls"):
             guard let head = json["head"] as? String, let base = json["base"] as? String, let title = json["title"] as? String, let body = json["body"] as? String,
                   refs[head] != nil else { return answer(422, [:]) }
-            _pulls.append(Pull(head: head, base: base, title: title, body: body))
+            _pulls.append(Pull(head: head, base: base, title: title, body: body, baseSha: refs[base] ?? ""))
             return answer(201, ["number": _pulls.count, "html_url": "https://github.example/\(repository)/pull/\(_pulls.count)"])
         default: return answer(404, ["message": "Not Found"])
         }

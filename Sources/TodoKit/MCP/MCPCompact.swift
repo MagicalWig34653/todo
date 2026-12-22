@@ -22,7 +22,7 @@ enum MCPCompact {
 
     static func truncated(_ value: JSONValue, _ limit: Int) -> JSONValue {
         guard let s = value.string, s.count > limit else { return value }
-        return .string(String(s.prefix(limit)) + "…")
+        return .string(s.shortened(limit))
     }
 
     private static func keep(_ object: [String: JSONValue], _ fields: Set<String>?, always: Set<String>) -> [String: JSONValue] {

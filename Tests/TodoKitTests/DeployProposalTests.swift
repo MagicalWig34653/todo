@@ -5,7 +5,8 @@ import XCTVapor
 @testable import TodoKit
 
 /// Card 6D52838B (Lino 5.12.): one proposal per target and no lock for what the repository already knows.
-/// - A newly requested proposal supersedes the older open ones of the same target (`superseded`, `supersededBy`).
+/// - A new plan supersedes the older planned ones of the same target (card 378144D4), a new request also the older
+///   requested ones (`superseded`, `supersededBy`).
 /// - A server file whose content is a version from the git history of the uploaded commit is no change on the server
 ///   (ancestor, or pulled and merged); only content found nowhere in that history locks.
 extension DeployTargetTests {
@@ -31,60 +32,78 @@ extension DeployTargetTests {
         })
     }
 
-    func testANewRequestSupersedesTheOlderOpenProposalsOfTheSameTarget() async throws {
+    /// Card 378144D4: a new plan replaces the older plans of the target that are only planned; a requested one stays.
+    func testANewPlanSupersedesTheOlderPlannedOnesAndKeepsTheRequestedOne() async throws {
         try await fixture { f in
             let madeTarget = try await f.created(["protocol": "ftps", "port": 21])
             let madeOther = try await f.created(["protocol": "ftps", "port": 21, "name": "Zweites Ziel"])
             let t = try XCTUnwrap(madeTarget["id"] as? String)
             let other = try XCTUnwrap(madeOther["id"] as? String)
             let files: Obj = ["files": [Self.upload("index.php", "v1\n")]]
-            let first = try await proposal(f, t, files)
-            _ = try await proposalCall(f, .POST, "/v1/deploy-plans/\(first["id"] as! String)/request", [:])
-            let unasked = try await proposal(f, t, files)
-            let elsewhere = try await proposal(f, other, files)
-            _ = try await proposalCall(f, .POST, "/v1/deploy-plans/\(elsewhere["id"] as! String)/request", [:])
-            let newer = try await proposal(f, t, ["files": [Self.upload("index.php", "v2\n")]])
-            let later = try await proposal(f, t, files)
-            let ids = [first, unasked, newer, later].map { $0["id"] as! String }
+            let first = try await proposal(f, t, files)["id"] as! String
+            let elsewhere = try await proposal(f, other, files)["id"] as! String
+            let second = try await proposal(f, t, ["files": [Self.upload("index.php", "v2\n")]])["id"] as! String
 
-            let requested = try await proposalCall(f, .POST, "/v1/deploy-plans/\(ids[2])/request", [:])
-            XCTAssertEqual(requested.body["state"] as? String, "requested", requested.text)
-            XCTAssertEqual(Set(requested.body["replaced"] as? [String] ?? []), [ids[0], ids[1]], requested.text)
-            let now = try await states(f, t)
-            XCTAssertEqual(now[ids[0]]?.state, "superseded")
-            XCTAssertEqual(now[ids[0]]?.by, ids[2])
-            XCTAssertEqual(now[ids[1]]?.state, "superseded")
-            XCTAssertEqual(now[ids[2]]?.state, "requested")
-            XCTAssertEqual(now[ids[3]]?.state, "planned", "a proposal made after the requested one stays")
-            let otherStates = try await states(f, other)
-            XCTAssertEqual(otherStates[elsewhere["id"] as! String]?.state, "requested", "another target is untouched")
+            var now = try await states(f, t)
+            XCTAssertEqual(now[first]?.state, "superseded")
+            XCTAssertEqual(now[first]?.by, second)
+            XCTAssertEqual(now[second]?.state, "planned")
+            var otherStates = try await states(f, other)
+            XCTAssertEqual(otherStates[elsewhere]?.state, "planned", "another target is untouched")
 
-            // A superseded proposal is closed: no approval, its content is gone, rejecting changes nothing.
-            let approve = try await proposalCall(f, .POST, "/v1/deploy-plans/\(ids[0])/approve", ["overrideDrift": false])
-            XCTAssertEqual(approve.status, .conflict, approve.text)
-            XCTAssertEqual(approve.body["reason"] as? String, "deploy_plan_superseded")
-            let reject = try await proposalCall(f, .POST, "/v1/deploy-plans/\(ids[0])/reject", [:])
+            // A superseded proposal is closed: no request or approval, its content is gone, rejecting changes nothing.
+            for path in ["request", "approve"] {
+                let refused = try await proposalCall(f, .POST, "/v1/deploy-plans/\(first)/\(path)", ["overrideDrift": false])
+                XCTAssertEqual(refused.status, .conflict, refused.text)
+                XCTAssertEqual(refused.body["reason"] as? String, "deploy_plan_superseded", refused.text)
+            }
+            let reject = try await proposalCall(f, .POST, "/v1/deploy-plans/\(first)/reject", [:])
             XCTAssertEqual(reject.body["state"] as? String, "superseded", reject.text)
-            let blobs = try await DeployBlob.query(on: f.app.db).filter(\.$planID == UUID(uuidString: ids[0])!).count()
+            let blobs = try await DeployBlob.query(on: f.app.db).filter(\.$planID == UUID(uuidString: first)!).count()
             XCTAssertEqual(blobs, 0)
+
+            // A waiting request is not displaced by planning, only by the next request.
+            _ = try await proposalCall(f, .POST, "/v1/deploy-plans/\(second)/request", [:])
+            let third = try await proposal(f, t, files)["id"] as! String
+            let fourth = try await proposal(f, t, files)["id"] as! String
+            now = try await states(f, t)
+            XCTAssertEqual(now[second]?.state, "requested", "a probe plan leaves the waiting proposal alone")
+            XCTAssertEqual(now[third]?.state, "superseded")
+            XCTAssertEqual(now[third]?.by, fourth)
+            XCTAssertEqual(now[fourth]?.state, "planned")
+            let requested = try await proposalCall(f, .POST, "/v1/deploy-plans/\(fourth)/request", [:])
+            XCTAssertEqual(requested.body["replaced"] as? [String], [second], requested.text)
+            // Asking again for the same proposal replaces nothing more.
+            let again = try await proposalCall(f, .POST, "/v1/deploy-plans/\(fourth)/request", [:])
+            XCTAssertEqual(again.body["state"] as? String, "requested", again.text)
+            XCTAssertNil(again.body["replaced"], again.text)
             XCTAssertEqual(f.transport.writes, [])
 
-            // Asking again for the same proposal replaces nothing more.
-            let again = try await proposalCall(f, .POST, "/v1/deploy-plans/\(ids[2])/request", [:])
-            XCTAssertEqual(again.body["state"] as? String, "requested", again.text)
-
-            // An agent's request_deploy names what it withdrew; get_deploy shows where the old one went.
+            // The same rule for agents: plan_deploy replaces the planned one, request_deploy the requested one.
             let token = try await f.o.tokens(scope: CommandCenterTests.scopes + " projects:write").access
-            let agent = try await f.mcp(token, "plan_deploy", ["targetID": t, "ref": "abc123", "files": [Self.upload("index.php", "v3\n")]])
-            let agentPlan = try XCTUnwrap((agent.json?["plan"] as? Obj)?["id"] as? String, agent.text)
-            let asked = try await f.mcp(token, "request_deploy", ["planID": agentPlan])
-            XCTAssertEqual(Set(asked.json?["replaced"] as? [String] ?? []), [ids[2], ids[3]], asked.text)
-            let old = try await f.mcp(token, "get_deploy", ["planID": ids[2]])
-            XCTAssertEqual(old.json?["state"] as? String, "superseded", old.text)
-            XCTAssertEqual(old.json?["supersededBy"] as? String, agentPlan, old.text)
+            func agentPlan(_ content: String) async throws -> String {
+                let made = try await f.mcp(token, "plan_deploy", ["targetID": t, "ref": "abc123", "files": [Self.upload("index.php", content)]])
+                return try XCTUnwrap((made.json?["plan"] as? Obj)?["id"] as? String, made.text)
+            }
+            let early = try await agentPlan("v3\n")
+            let late = try await agentPlan("v4\n")
+            let gone = try await f.mcp(token, "get_deploy", ["planID": early])
+            XCTAssertEqual(gone.json?["state"] as? String, "superseded", gone.text)
+            XCTAssertEqual(gone.json?["supersededBy"] as? String, late, gone.text)
+            now = try await states(f, t)
+            XCTAssertEqual(now[fourth]?.state, "requested")
+            let asked = try await f.mcp(token, "request_deploy", ["planID": late])
+            XCTAssertEqual(asked.json?["replaced"] as? [String], [fourth], asked.text)
+            let old = try await f.mcp(token, "get_deploy", ["planID": fourth])
+            XCTAssertEqual(old.json?["supersededBy"] as? String, late, old.text)
+            otherStates = try await states(f, other)
+            XCTAssertEqual(otherStates[elsewhere]?.state, "planned")
             let tools = try await f.o.rpc("tools/list", [:], access: token)
-            let request = ((tools.body?["result"] as? Obj)?["tools"] as? [Obj] ?? []).first { $0["name"] as? String == "request_deploy" }
-            XCTAssertTrue((request?["description"] as? String ?? "").contains("superseded"), "the tool tells the agent")
+            let offered = (tools.body?["result"] as? Obj)?["tools"] as? [Obj] ?? []
+            for name in ["plan_deploy", "request_deploy"] {
+                let tool = offered.first { $0["name"] as? String == name }
+                XCTAssertTrue((tool?["description"] as? String ?? "").contains("superseded"), "\(name) tells the agent")
+            }
         }
     }
 
@@ -190,6 +209,104 @@ extension DeployTargetTests {
             let newer = try await proposal(f, t, [:])
             XCTAssertEqual(blockers(newer), ["index.php": "server_changed"])
             XCTAssertNil((newer["blockers"] as? [Obj])?.first?["pullRequest"], "a newer server state is not in the pull request")
+        }
+    }
+
+    /// (e) Abnahme f-84961703 (N1): once the pull request is merged into main (or closed), the lock no longer shows it as waiting.
+    func testAMergedPullRequestIsNoLongerShownAsWaiting() async throws {
+        try await historyFixture(["index.php": "v1\n"]) { f, github, t in
+            f.transport.files = [:]
+            try await uploadMain(f, t)
+            _ = github.commit(on: "main", files: ["index.php": .init("v2\n")])
+            f.transport.files["index.php"] = Data("Designer\n".utf8)
+            let locked = try await proposal(f, t, [:])
+            let id = try XCTUnwrap(locked["id"] as? String)
+            // Requested, so that the later plan leaves it open and its lock is still read (card 378144D4).
+            _ = try await proposalCall(f, .POST, "/v1/deploy-plans/\(id)/request", [:])
+            let pulled = try await proposalCall(f, .POST, "/v1/deploy-targets/\(t)/pull-request",
+                                                ["files": [Self.entry("index.php", "v2\n")], "baseCommit": github.head("main")])
+            XCTAssertEqual(pulled.body["ok"] as? Bool, true, pulled.text)
+            func reference() async throws -> Obj? {
+                let list = try await proposalCall(f, .GET, "/v1/deploy-targets/\(t)/plans")
+                let listed = (list.body["items"] as? [Obj] ?? []).first { $0["id"] as? String == id }
+                return (listed?["blockers"] as? [Obj])?.first?["pullRequest"] as? Obj
+            }
+            let open = try await reference()
+            XCTAssertEqual(open?["number"] as? Int, 1, "open: named")
+            github.merge(1)
+            XCTAssertEqual(github.files("main")["index.php"]?.data, Data("Designer\n".utf8), "merged into main for real")
+            let merged = try await reference()
+            XCTAssertNil(merged, "merged: not waiting any more")
+            let again = try await proposal(f, t, [:])
+            XCTAssertNil((again["blockers"] as? [Obj])?.first?["pullRequest"], "nor on a new proposal")
+            let old = try await proposalCall(f, .GET, "/v1/deploy-plans/\(id)")
+            XCTAssertNil((old.body["blockers"] as? [Obj])?.first?["closedPullRequest"], "merged is not closed without takeover: \(old.text)")
+        }
+    }
+
+    // MARK: Closed or merged server pull requests (card DE32C0E7)
+
+    /// Server (CRLF) holds a designer line that was pulled into pull request #1; main moved on meanwhile.
+    private func pulledServerChange(_ f: Fixture, _ github: FakeGitHub, _ t: String) async throws {
+        f.transport.files = [:]
+        try await uploadMain(f, t)
+        _ = github.commit(on: "main", files: ["index.php": .init("a\nb\nneu\n")])
+        f.transport.files["index.php"] = Data("a\r\nDesigner\r\nb\r\n".utf8)
+        let pulled = try await proposalCall(f, .POST, "/v1/deploy-targets/\(t)/pull-request",
+                                            ["files": [Self.entry("index.php", "a\nb\nneu\n")], "baseCommit": github.head("main")])
+        XCTAssertEqual(pulled.body["ok"] as? Bool, true, pulled.text)
+    }
+
+    private func file(_ plan: Obj) -> Obj? { (plan["files"] as? [Obj] ?? []).first { $0["serverPath"] as? String == "index.php" } }
+
+    /// Closed, but its change reached main through #2: nothing locks, the upload is proposed and says where it went.
+    func testAClosedPullRequestTakenOverElsewhereNoLongerLocks() async throws {
+        try await historyFixture(["index.php": "a\nb\n"]) { f, github, t in
+            try await pulledServerChange(f, github, t)
+            github.close(1)
+            _ = github.commit(on: "main", files: ["index.php": .init("a\nDesigner\nb\nneu\n")], message: "Serverstand uebernommen (#2)")
+            _ = github.commit(on: "main", files: ["index.php": .init("a\nDesigner\nb\nneu\nspaeter\n")], message: "Spaeteres (#3)")
+            let plan = try await proposal(f, t, [:])
+            XCTAssertEqual(blockers(plan), [:], "\(plan)")
+            XCTAssertEqual(file(plan)?["takenOverIn"] as? Int, 2, "\(plan)")
+
+            // The compare, where "Hochladen" is chosen, says the same.
+            let compared = try await proposalCall(f, .POST, "/v1/deploy-targets/\(t)/compare", [:])
+            let row = (compared.body["files"] as? [Obj] ?? []).first { $0["serverPath"] as? String == "index.php" }
+            XCTAssertEqual(row?["uploadState"] as? String, "older", compared.text)
+            XCTAssertEqual(row?["takenOverIn"] as? Int, 2, compared.text)
+            XCTAssertNil(row?["pullRequest"], compared.text)
+        }
+    }
+
+    /// Closed and nowhere taken over: it stays locked and says so instead of naming a request nobody can merge any more.
+    func testAClosedPullRequestWithoutTakeoverSaysSo() async throws {
+        try await historyFixture(["index.php": "a\nb\n"]) { f, github, t in
+            try await pulledServerChange(f, github, t)
+            let before = try await proposal(f, t, [:])
+            // Requested, so that the next plan leaves it open (card 378144D4).
+            _ = try await proposalCall(f, .POST, "/v1/deploy-plans/\(before["id"] as! String)/request", [:])
+            github.close(1)
+            for plan in [try await proposal(f, t, [:]), before] {
+                let id = try XCTUnwrap(plan["id"] as? String)
+                let now = try await proposalCall(f, .GET, "/v1/deploy-plans/\(id)")
+                XCTAssertEqual(blockers(now.body), ["index.php": "server_changed"], now.text)
+                let blocker = (now.body["blockers"] as? [Obj])?.first
+                XCTAssertNil(blocker?["pullRequest"], now.text)
+                XCTAssertEqual((blocker?["closedPullRequest"] as? Obj)?["number"] as? Int, 1, now.text)
+            }
+        }
+    }
+
+    /// Open: still locked and named, also when the server has CRLF and the pull wrote LF.
+    func testAnOpenPullRequestStillLocksACRLFServerFile() async throws {
+        try await historyFixture(["index.php": "a\nb\n"]) { f, github, t in
+            try await pulledServerChange(f, github, t)
+            let plan = try await proposal(f, t, [:])
+            XCTAssertEqual(blockers(plan), ["index.php": "server_changed"], "\(plan)")
+            let blocker = (plan["blockers"] as? [Obj])?.first
+            XCTAssertEqual((blocker?["pullRequest"] as? Obj)?["number"] as? Int, 1, "\(plan)")
+            XCTAssertNil(blocker?["closedPullRequest"])
         }
     }
 

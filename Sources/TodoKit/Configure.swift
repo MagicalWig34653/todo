@@ -86,6 +86,7 @@ public func configureMigrations(_ app: Application) {
     app.migrations.add(AddOAuthReuseAndRevocation())
     app.migrations.add(AddOAuthGrantLineage())
     app.migrations.add(AddOAuthRotatedFromIndex())
+    app.migrations.add(AddOAuthGrantRunID())
     configureConnections(app)
     configureIdentity(app)
     configurePreferences(app)
@@ -113,10 +114,13 @@ public func configureMigrations(_ app: Application) {
     app.migrations.add(AddSyncRetentionSchema())
     app.migrations.add(WidenLongTextColumns())
     configureProjectState(app)
+    configureChat(app)
     app.migrations.add(AddProjectActivityChannel())
     configureCommandCenter(app)
     configureProjectSync(app)
     configurePush(app)
+    // After chat and push: it folds `chat_prefs` into its own table and reads the account settings.
+    configureProjectNotify(app)
     configureMail(app)
     configureServerSettings(app)
     app.migrations.add(WidenServerSettingsValue())
@@ -140,10 +144,12 @@ public func configureMigrations(_ app: Application) {
     configurePipeline(app)
     configureUsage(app)
     configureAssistant(app)
+    configureAssistantChat(app)
     configureDeploy(app)
     app.migrations.add(AddRunnerBindingRevokedAt())
     // Last: appends label upserts to the change log (needs the sync tables and the discovery tables).
     app.migrations.add(BackfillLabelSync())
+    app.migrations.add(CreateDotCalls())
 }
 
 public func configureContent() {

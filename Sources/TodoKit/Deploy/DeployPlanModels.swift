@@ -14,8 +14,6 @@ enum DeployUploadLimits {
     static let maxContent = 16 * 1024 * 1024
     /// Server files one run may have to back up.
     static let maxBackup = 64 * 1024 * 1024
-    /// Plans of a target that still wait (planned or requested): bounds what a caller can store.
-    static let maxOpenPlans = 10
     /// Plans of a target that never ran (rejected, expired, stopped before writing) kept for the history.
     static let keptClosed = 20
     /// Plans a process reads from servers at the same time (each holds up to `DeployLimits.maxReadTotal` in memory).
@@ -67,6 +65,9 @@ struct DeployPlanItem: Codable, Sendable, Equatable {
     let newSize: Int?
     /// Manifest entry once this item is applied; nil = Todolino does not know the file any more.
     let after: DeployManifestState?
+    /// Card DE32C0E7: this server change left a server pull request and is in the planned commit; the pull request that brought it
+    /// (0: not known).
+    var takenOverIn: Int? = nil
 }
 
 struct DeployBlocker: Codable, Sendable, Equatable {
@@ -76,6 +77,8 @@ struct DeployBlocker: Codable, Sendable, Equatable {
     let reason: String
     /// `server_newer`: when the server file changed (ISO 8601), so the person can tell whether it is their old state.
     var serverModified: String? = nil
+    /// The hash under which this server file was pulled (line endings may differ from what the plan observed).
+    var pulledSha: String? = nil
     /// A person may overwrite a change made on the server; a link or a file nobody could check stays locked.
     var overridable: Bool { reason != "symlink" && reason != "unverified" }
 }
@@ -101,6 +104,8 @@ struct DeployPlanData: Codable, Sendable {
     var baseRun: Int
     var taskIDs: [UUID]
     var written: [String] = []
+    /// Server paths uploaded only in sections: no commit holds what the server got, so their run is no start of a pull request.
+    var partialPaths: [String]? = nil
     /// Card A6B8A6E0: the step a failed run stopped at (`login`, `read`, `backup`, `write`, `verify`) and, for a refused write, the
     /// folder (`""` = base path).
     var healthStatus: Int? = nil

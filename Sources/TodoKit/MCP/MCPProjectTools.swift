@@ -220,7 +220,7 @@ extension ConfirmableActions {
             guard let c = try await AcceptanceCriterion.find(id, on: db) else { throw Abort(.notFound) }
             let task = try await ProjectAccess(user: user, db: db).task(c.taskID, role: .edit)
             if let raw = args["version"], let v = Int(raw), v != c.version { throw Abort(.conflict, reason: "version_conflict") }
-            let short = c.text.count > 80 ? String(c.text.prefix(80)) + "…" : c.text
+            let short = c.text.shortened(80)
             return .init(summary: "Kriterium „\(short)“ der Aufgabe „\(task.title)“ löschen",
                          impact: ActionImpact(targetType: "criterion", targetID: id, targetName: short, destructive: true), projectIDs: [task.projectID])
         },

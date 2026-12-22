@@ -3,7 +3,9 @@
 import { describe, expect, it } from 'vitest';
 import { de } from '../src/lib/i18n/de.js';
 import { buildPath, parseRoute } from '../src/lib/routing.js';
-import { findEntry, findSection, searchSettings, settingsPath, visibleGroups, SETTINGS_GROUPS } from '../src/lib/settingsNav.js';
+import { findEntry, searchSettings, settingsPath, visibleGroups, SETTINGS_GROUPS } from '../src/lib/settingsNav.js';
+const findSection = (id: string) => SETTINGS_GROUPS.flatMap((g) => g.entries).flatMap((p) => p.sections).find((s) => s.id === id);
+
 
 /** Old address -> new address. */
 const MOVED: [string, string][] = [
@@ -74,7 +76,7 @@ describe('ten settings pages', () => {
 	it('every section has a title and lives on exactly one page', () => {
 		const sections = pages.flatMap((p) => p.sections);
 		expect(new Set(sections.map((s) => s.id)).size).toBe(sections.length);
-		expect(sections).toHaveLength(35);
+		expect(sections).toHaveLength(37);
 		for (const s of sections) {
 			expect(de[s.label], s.id).toBeTruthy();
 		}
@@ -94,6 +96,7 @@ describe('ten settings pages', () => {
 		const t = (k: keyof typeof de) => de[k];
 		expect(searchSettings(visibleGroups(false), 'vollmacht widerrufen', t).map((s) => s.id)).toEqual(['verbindungen']);
 		expect(searchSettings(visibleGroups(false), 'smtp', t)).toEqual([]);
+		for (const word of ['nachtruhe', 'anruf', 'telefon', 'sprache', 'ruhezeit']) expect(searchSettings(visibleGroups(false), word, t).map((s) => s.id), word).toContain('daten');
 		expect(searchSettings(visibleGroups(true), 'smtp', t).map((s) => s.id)).toEqual(['verwaltung-mail']);
 	});
 });

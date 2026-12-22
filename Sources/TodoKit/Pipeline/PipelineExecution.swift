@@ -429,34 +429,39 @@ struct ContinueExecutionRequest: Content {
 // MARK: - Person and integration entry points
 
 extension WorkflowService {
-    /// Device row first, then the task row: the same order as release, claim and the runner commands.
-    private func locked<T: Sendable>(_ taskID: UUID, deviceID: UUID?,
-                                     _ body: @escaping @Sendable (TodoTask, any Database) async throws -> T) async throws -> T {
-        let user = self.user, allowed = allowedProjects
-        return try await db.transaction { tx in
-            // Serialize with moving the card to another project (sharing lock before device and card, as in job release).
-            try await lockSharingGraph(on: tx)
-            if let deviceID { try await lockRow(table: RunnerDevice.schema, id: deviceID, on: tx) }
-            try await lockRow(table: TodoTask.schema, id: taskID, on: tx)
-            let access = ProjectAccess(user: user, db: tx)
-            let task = try await access.task(taskID, role: .read)
-            if let allowed, !allowed.contains(task.projectID) { throw Abort(.notFound) }
-            _ = try await access.startAgent(in: task.projectID)
-            return try await body(task, tx)
-        }
-    }
+    private struct ExecutionLocksChanged: Error {}
 
-    private func executionDevice(_ taskID: UUID) async throws -> UUID? {
-        guard let execution = try await PipelineExecution.find(taskID, on: db) else { return nil }
-        return try await ProjectRunnerBinding.find(execution.bindingID, on: db)?.deviceID
+    /// A mutation can queue work for the execution's original requester. Discover that account and the optional
+    /// device before starting the transaction, then verify both after the locks and retry if a new execution won.
+    func mutateCurrentExecution<T: Sendable>(_ taskID: UUID, role: ProjectRole, lockDevice: Bool = false,
+        _ body: @escaping @Sendable (TodoTask, TaskPipelineExecution?, any Database) async throws -> T
+    ) async throws -> T {
+        while true {
+            let initial = try await PipelineExecution.find(taskID, on: db)
+            let deviceID: UUID? = if lockDevice, let initial {
+                try await ProjectRunnerBinding.find(initial.bindingID, on: db)?.deviceID
+            } else { nil }
+            do {
+                return try await mutate(taskID, role: role, accountID: initial?.requestedBy, deviceID: deviceID) { task, tx in
+                    let current = try await PipelineExecution.find(taskID, on: tx)
+                    guard current?.requestedBy == initial?.requestedBy, current?.bindingID == initial?.bindingID else {
+                        throw ExecutionLocksChanged()
+                    }
+                    return try await body(task, current, tx)
+                }
+            } catch is ExecutionLocksChanged {
+                try Task.checkCancellation()
+            }
+        }
     }
 
     /// Needs the start right and an own, paired device bound to the card's project. A retry with the same id returns the state.
     func startExecution(_ taskID: UUID, _ request: StartExecutionRequest, actor: WorkflowActor) async throws -> PipelineDTO {
         let deviceID = try await ProjectRunnerBinding.find(request.bindingID, on: db)?.deviceID
         let user = self.user
-        return try await locked(taskID, deviceID: deviceID) { task, tx in
-            let userID = try user.requireID()
+        let userID = try user.requireID()
+        return try await mutate(taskID, role: .read, accountID: userID, deviceID: deviceID) { task, tx in
+            _ = try await ProjectAccess(user: user, db: tx).startAgent(in: task.projectID)
             guard let binding = try await ProjectRunnerBinding.find(request.bindingID, on: tx), binding.projectID == task.projectID,
                   binding.revokedAt == nil, let device = try await RunnerDevice.find(binding.deviceID, on: tx), device.ownerID == userID,
                   device.revokedAt == nil else { throw Abort(.notFound) }
@@ -500,8 +505,9 @@ extension WorkflowService {
     /// The person accepts the current plan (only the version they name) and the current card content.
     func continueExecution(_ taskID: UUID, _ request: ContinueExecutionRequest, actor: WorkflowActor) async throws -> PipelineDTO {
         let user = self.user
-        return try await locked(taskID, deviceID: try await executionDevice(taskID)) { task, tx in
-            guard let execution = try await PipelineExecution.find(taskID, on: tx), execution.isActive else {
+        return try await mutateCurrentExecution(taskID, role: .read, lockDevice: true) { task, current, tx in
+            _ = try await ProjectAccess(user: user, db: tx).startAgent(in: task.projectID)
+            guard let execution = current, execution.isActive else {
                 throw Abort(.conflict, reason: "no_execution")
             }
             let plan = try await TaskPlan.query(on: tx).filter(\.$taskID == taskID).first()
@@ -518,8 +524,9 @@ extension WorkflowService {
 
     func stopExecution(_ taskID: UUID, actor: WorkflowActor) async throws -> PipelineDTO {
         let user = self.user
-        return try await locked(taskID, deviceID: try await executionDevice(taskID)) { task, tx in
-            guard let execution = try await PipelineExecution.find(taskID, on: tx), execution.isActive else {
+        return try await mutateCurrentExecution(taskID, role: .read, lockDevice: true) { task, current, tx in
+            _ = try await ProjectAccess(user: user, db: tx).startAgent(in: task.projectID)
+            guard let execution = current, execution.isActive else {
                 throw Abort(.conflict, reason: "no_execution")
             }
             try await PipelineExecution.stop(execution, actor: actor, on: tx)

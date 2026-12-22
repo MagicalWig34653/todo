@@ -1,4 +1,4 @@
-import { expect, test, type CDPSession, type Page } from '@playwright/test';
+import { expect, test, type CDPSession, type Page } from './support/systemprotokolle';
 import { createHash } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
@@ -144,11 +144,13 @@ test('double tap goes between the width and 100 % on the spot; the page does not
 	const x = b.x + b.width / 2;
 	const y = b.y + b.height / 2;
 	await tap(x, y);
+	// Gesture timing: distinct taps 80 ms apart, inside the double-tap threshold (not an app-readiness wait).
 	await page.waitForTimeout(80);
 	await tap(x, y);
 	await expect(pane()).toHaveAttribute('data-zoom', '100');
 	await pageIsNotZoomed();
 	await tap(x, y);
+	// Gesture timing: distinct taps 80 ms apart, inside the double-tap threshold (not an app-readiness wait).
 	await page.waitForTimeout(80);
 	await tap(x, y);
 	await expect(pane()).toHaveAttribute('data-zoom', 'fit');

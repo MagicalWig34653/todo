@@ -56,10 +56,10 @@ final class MCPAccountToolsTests: XCTestCase {
     func testNotificationPrefs() async throws {
         try await fixture { f, access in
             let read = try await self.call(f, "get_notification_prefs", [:], access)
-            XCTAssertEqual(((read.json as? [String: Any])?["categories"] as? [String: Bool])?["comments"], false)
-            let w = try await self.call(f, "update_notification_prefs", ["categories": ["comments": true], "badge": false], access)
+            XCTAssertEqual(((read.json as? [String: Any])?["categories"] as? [String: Bool])?["comments"], true)
+            let w = try await self.call(f, "update_notification_prefs", ["categories": ["comments": false], "badge": false], access)
             XCTAssertFalse(w.isError, w.text)
-            XCTAssertEqual(((w.json as? [String: Any])?["categories"] as? [String: Bool])?["comments"], true)
+            XCTAssertEqual(((w.json as? [String: Any])?["categories"] as? [String: Bool])?["comments"], false)
             XCTAssertEqual((w.json as? [String: Any])?["badge"] as? Bool, false)
             let h1 = try await self.call(f, "update_notification_prefs", ["categories": ["nope": true]], access)
             XCTAssertEqual(h1.text, "invalid_category")

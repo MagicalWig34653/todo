@@ -85,7 +85,7 @@ Ports der Entwicklungsumgebung:
 | PWA (Vite-Dev-Server) | 25173 |
 
 ```sh
-cp .env.example .env                      # nur Dev-Platzhalter, keine echten Zugangsdaten
+# keine .env nötig: die Entwicklungswerte stehen als Standard in compose.yaml (.env.example ist die Vorlage für den Swarm-Server)
 docker compose up -d --wait db            # MariaDB (23306); S3 ist nicht nötig (optional: --profile s3)
 docker compose --profile app up -d --wait backend   # Backend im Container (28080)
 # alternativ lokal: swift run App serve --port 28081
@@ -142,7 +142,7 @@ npm run test:e2e                          # Playwright, braucht laufendes Backen
 
 Prüfbefehl für Web-Änderungen aus einem sauberen Checkout (Repository-Wurzel): `scripts/web-check.sh <spec> [spec …]`, z. B. `scripts/web-check.sh answer-no-jump for-you`. Er führt `npm ci`, `check`, Vitest, den Build und `swift build` aus und startet je Spec ein eigenes natives Backend mit leerer SQLite-Datenbank, das die gebaute PWA ausliefert (Chromium). Braucht Node, Swift und freien Port 25193 (`E2E_PORT`). `npx playwright test` allein startet kein Backend und scheitert an der Passkey-Anmeldung; gegen `vite dev` laden offene Seiten kurz nach dem Start neu, Läufe sind dort wackelig. Specs, die weitere Dienste brauchen (Mail, SFTP, GitHub-Ersatz), deckt `scripts/e2e-ci.sh` bzw. das jeweilige `scripts/*-e2e.sh` ab.
 
-Liegt der Checkout in einem File-Provider-Ordner (z. B. `~/Documents`), scheitert `swift test` am Codesigning; Workaround: `--scratch-path` auf einen Ordner außerhalb. Siehe [docs/STATUS.md](docs/STATUS.md).
+Liegt der Checkout in einem File-Provider-Ordner (z. B. `~/Documents`), scheitert `swift test` am Codesigning; Workaround: `--scratch-path` auf einen Ordner außerhalb.
 
 ## CI und Veröffentlichung
 
@@ -163,7 +163,7 @@ contracts/           OpenAPI-Verträge je Bereich
 docs/                Projektgedächtnis: Status, Arbeitsplan, Konzepte, ADRs
 docs-site/           Statische Projektseite (GitHub Pages): build.mjs, content/, screenshots/
 claude-plugin/       Claude-Code-Plugin (MCP-Server, Skills, Hooks); Marketplace unter .claude-plugin/
-deploy/swarm         Swarm-Stack (externe DB, optional S3, GHCR-Image) und stack.env.example
+deploy/swarm         Swarm-Stack (externe DB, optional S3, GHCR-Image) und .env.example
 scripts/             Test-, Backup- und Deploy-Skripte
 compose.yaml         Entwicklungsstack
 Dockerfile           Backend-Image

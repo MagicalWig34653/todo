@@ -1,17 +1,16 @@
-<script lang="ts" module>
-	import type { CommandCenter as CC, Question as Q, Review as R, UpdateItem } from '#lib/api.js';
-	/**
-	 * Last answers per scope and view, kept across visits of the page: leaving /overview and coming back (or switching
-	 * the tab) paints the previous data at once while the fresh data loads (stale-while-revalidate).
-	 */
-	const cache = new Map<string, { cc?: CC; questions?: Q[]; reviews?: R[]; moreUpdates?: UpdateItem[] }>();
-</script>
-
 <script lang="ts">
+	import WaitingDeploys from './deploy/WaitingDeploys.svelte';
+	import { descendantsOf } from '#lib/waitingDeploys.js';
+	import { MAX_LIST_LIMIT } from '#lib/assignment.js';
 	import Timestamp from './Timestamp.svelte';
-	import { onMount } from 'svelte';
-	import { api, ApiError, type CommandCard, type CommandCenter, type CommandCenterParams, type LaneKey, type Question, type Review } from '#lib/api.js';
+	import { onMount, untrack } from 'svelte';
+	import { rememberView, seenView, viewStamp } from '#lib/viewCache.js';
+	import { api, ApiError, type CommandCard, type CommandCenter, type UpdateItem, type CommandCenterParams, type LaneKey, type Question, type Review } from '#lib/api.js';
 	import { auth } from '#lib/auth.svelte.js';
+	import { directory } from '#lib/assignees.svelte.js';
+	import { OverviewData } from '#lib/overviewData.svelte.js';
+	import { overviewFilters } from '#lib/overviewFilters.svelte.js';
+	import { EMPTY_FILTER, isActive, matches, needsMilestones, type OverviewFilter } from '#lib/overviewFilter.js';
 	import {
 		attentionCount,
 		cardsOf,
@@ -36,6 +35,7 @@
 	import PageHeader from './app/PageHeader.svelte';
 	import AgentBriefPanel from './overview/AgentBriefPanel.svelte';
 	import OverviewCard from './overview/OverviewCard.svelte';
+	import OverviewFilterBar from './overview/OverviewFilterBar.svelte';
 	import QuestionAnswer from './overview/QuestionAnswer.svelte';
 	import SettleSlot from './SettleSlot.svelte';
 	import { settle, settleKey } from '#lib/settle.svelte.js';
@@ -48,6 +48,7 @@
 	import List from '@lucide/svelte/icons/list';
 	import RefreshCw from '@lucide/svelte/icons/refresh-cw';
 	import Gauge from '@lucide/svelte/icons/gauge';
+	import SearchX from '@lucide/svelte/icons/search-x';
 
 	/** Command center (ADR 0014): account-wide when `projectID` is absent, else one project with its sub-projects. */
 	interface Props {
@@ -60,20 +61,31 @@
 	const projectID = $derived(projectIDProp);
 
 	const PAGE = 50;
+	/** A project's overview can be filtered in the browser, so it asks for as many cards as the server hands out (200). */
+	const MAX_CARDS = 200;
+	const first = () => (projectID ? MAX_CARDS : PAGE);
 
 	let view = $state<OverviewView>(loadView());
 	let section = $state<OverviewSection>('board');
 	const cacheKey = (v: string, lane: string, kind: string, qf: boolean, srt: string, lim: number) => [projectID ?? 'account', v, lane, kind, qf, srt, lim].join('|');
-	const seed = cache.get(cacheKey(loadView(), '', '', false, 'attention', PAGE));
-	let cc = $state<CommandCenter | null>(seed?.cc ?? null);
-	let questions = $state<Question[]>(seed?.questions ?? []);
-	let reviews = $state<Review[]>(seed?.reviews ?? []);
-	let loaded = $state(!!seed?.cc);
+	// Last answers, kept across visits (`viewCache`): leaving /overview and coming back paints them at once.
+	const boardKey = () => `overview:${cacheKey(loadView(), '', '', false, 'attention', first())}`;
+	const listKey = (part: 'questions' | 'reviews' | 'updates') => `overview:${projectID ?? 'account'}:${part}`;
+	const seed = {
+		cc: seenView<CommandCenter>(boardKey()),
+		questions: seenView<Question[]>(listKey('questions')),
+		reviews: seenView<Review[]>(listKey('reviews')),
+		moreUpdates: seenView<UpdateItem[]>(listKey('updates'))
+	};
+	let cc = $state<CommandCenter | null>(seed.cc ?? null);
+	let questions = $state<Question[]>(seed.questions ?? []);
+	let reviews = $state<Review[]>(seed.reviews ?? []);
+	let loaded = $state(!!seed.cc);
 	/** The lists of the question and review tabs are only trusted once they were fetched (no "nothing here" flash while loading). */
-	let questionsLoaded = $state(!!seed?.questions);
-	let reviewsLoaded = $state(!!seed?.reviews);
+	let questionsLoaded = $state(!!seed.questions);
+	let reviewsLoaded = $state(!!seed.reviews);
 	/** The updates tab shows a longer feed than the board's 10 entries; it is fetched on its own (no lanes, small answer). */
-	let moreUpdates = $state<UpdateItem[] | null>(seed?.moreUpdates ?? null);
+	let moreUpdates = $state<UpdateItem[] | null>(seed.moreUpdates ?? null);
 	let refreshing = $state(false);
 	let showBrief = $state(false);
 	let showSync = $state(false);
@@ -82,11 +94,13 @@
 	let kindFilter = $state<'' | 'task' | 'feature'>('');
 	let questionFilter = $state(false);
 	let sort = $state<NonNullable<CommandCenterParams['sort']>>('attention');
-	let limit = $state(PAGE);
+	let limit = $state(untrack(first));
 	let seq = 0;
 
 	const scope = $derived(projectID ? 'project' : 'account');
 	const project = $derived(projectID ? workspace.projects.find((p) => p.id === projectID) : undefined);
+	/** Waiting deploys of this project and below; the account view shows all (card 6F74579B). */
+	const deployProjects = $derived(projectID ? descendantsOf(workspace.projects, projectID) : undefined);
 	/** Account scope lists only projects in the management view; classic projects are plain todo lists (per account). */
 	const shown = (projectID: string | null | undefined) => scope === 'project' || workspace.modeOf(projectID) === 'management';
 	const lanes = $derived(
@@ -97,15 +111,12 @@
 	);
 	const items = $derived((cc?.items ?? []).filter((c) => shown(c.project.id)));
 	const updates = $derived(sortUpdates((moreUpdates ?? cc?.updates ?? []).filter((u) => shown(u.projectID))));
-	/** One visible list per section drives cards, counters and empty states (management projects only in account scope). */
-	const visibleQuestions = $derived(questions.filter((q) => shown(q.projectID)));
-	const visibleReviews = $derived(reviews.filter((r) => shown(r.projectID)));
 	/**
 	 * An answered question or decided review leaves the list at once (settle) but the server counts only change with the next
 	 * reload: the counters subtract those entries meanwhile, so list and numbers agree (card 82DC34E0).
 	 */
-	const doneQuestions = $derived(visibleQuestions.filter((q) => settle.gone([settleKey.question(q.id)])).length);
-	const doneReviews = $derived(visibleReviews.filter((r) => settle.gone([settleKey.review(r.taskID)])).length);
+	const doneQuestions = $derived(questions.filter((q) => settle.gone([settleKey.question(q.id)])).length);
+	const doneReviews = $derived(reviews.filter((r) => settle.gone([settleKey.review(r.taskID)])).length);
 	const boardEmpty = $derived(lanes.every((l) => l.cards.length === 0) && updates.length === 0);
 	const summary = $derived(
 		cc?.summary && {
@@ -118,12 +129,49 @@
 	/** Project scope: the entry of the project itself (the response may also list its sub-projects). */
 	const ownSync = $derived(projectID ? syncEntries.find((e) => e.projectID === projectID) : undefined);
 
+	// Filter of the project tab (docs/UEBERBLICK-FILTER.md): narrows the cards that are loaded, never loads anything itself.
+	const data = new OverviewData();
+	const filter = $derived<OverviewFilter>(projectID ? overviewFilters.of(projectID) : EMPTY_FILTER);
+	const filterOn = $derived(scope === 'project' && isActive(filter));
+	const filterCards = $derived(scope === 'project' ? cardsOf(cc) : []);
+	/** What the active filter still waits for: then no card can be matched, so neither cards nor "no hit" are shown. */
+	const waiting = $derived<'details' | 'milestones' | null>(
+		!filterOn ? null : needsMilestones(filter) && data.milestonesState !== 'ready' ? 'milestones' : data.detailsFor(filter) !== 'ready' ? 'details' : null
+	);
+	const isHit = $derived.by(() => {
+		if (!filterOn || waiting) return null;
+		const facts = data.factsOf();
+		const ctx = { me: auth.user?.id, milestoneTasks: data.milestoneTasks(filter.milestoneID), now: new Date() };
+		return (c: CommandCard) => matches(filter, facts(c), ctx);
+	});
+	/** Kanban with a filter keeps only the lanes with hits; the counters count hits. */
+	const shownLanes = $derived(
+		!filterOn ? lanes : !isHit ? [] : lanes.map((l) => { const cards = l.cards.filter(isHit); return { ...l, cards, count: cards.length }; }).filter((l) => l.cards.length > 0)
+	);
+	const shownItems = $derived(!filterOn ? items : !isHit ? [] : items.filter(isHit));
+	const hitCount = $derived(!filterOn || !isHit ? null : view === 'kanban' ? shownLanes.reduce((n, l) => n + l.count, 0) : shownItems.length);
+	const incomplete = $derived(
+		!filterOn ? null : view === 'kanban' ? (lanes.some((l) => l.truncated) ? t('of.incompleteLanes', { max: MAX_CARDS }) : null) : (cc?.total ?? 0) > items.length ? t('of.incompleteList', { total: cc?.total ?? 0, shown: items.length }) : null
+	);
+	function setFilter(f: OverviewFilter) {
+		if (projectID) overviewFilters.set(projectID, f);
+	}
+	function retryData(what: 'details' | 'milestones' | 'meta' | 'people') {
+		if (!projectID) return;
+		if (what === 'people') return void directory.load(projectID, true);
+		if (what === 'milestones') void data.loadMilestones(projectID);
+		else if (what === 'meta') void data.loadMeta();
+		else void Promise.all([data.loadMeta(), data.loadTasks(cardProjects())]);
+	}
+	const cardProjects = () => [...new Set([...(projectID ? [projectID] : []), ...filterCards.map((c) => c.project.id)])];
+
 	function params(): CommandCenterParams {
 		const base: CommandCenterParams = {
 			scope: scope as 'account' | 'project',
 			projectID,
 			view,
-			updatesLimit: 10
+			updatesLimit: 10,
+			laneLimit: projectID ? MAX_CARDS : undefined
 		};
 		if (view === 'list') {
 			return {
@@ -138,10 +186,6 @@
 		return base;
 	}
 
-	const remember = (patch: { cc?: CC; questions?: Q[]; reviews?: R[]; moreUpdates?: UpdateItem[] }) => {
-		const key = cacheKey(view, laneFilter, kindFilter, questionFilter, sort, limit);
-		cache.set(key, { ...cache.get(key), ...patch });
-	};
 	let seqQuestions = 0;
 	let seqReviews = 0;
 
@@ -149,38 +193,43 @@
 	async function fetchCC() {
 		const my = ++seq;
 		const askedAt = Date.now();
+		const stamp = viewStamp();
+		const key = `overview:${cacheKey(view, laneFilter, kindFilter, questionFilter, sort, limit)}`;
 		const [center] = await Promise.all([api.commandCenter(params()), scope === 'account' ? workspace.refreshPrefs(5000) : undefined]);
 		if (my !== seq) return;
 		if (!sameList([cc], [center])) cc = center;
 		loaded = true;
-		remember({ cc: center });
+		rememberView(key, center, stamp);
 		if (scope === 'account') workspace.setAttention(center.summary, askedAt);
 	}
 	let seqUpdates = 0;
 	async function fetchUpdates() {
 		const my = ++seqUpdates;
 		const askedAt = Date.now();
+		const stamp = viewStamp();
 		const center = await api.commandCenter({ scope: scope as 'account' | 'project', projectID, view: 'list', limit: 1, updatesLimit: 50 });
 		if (my !== seqUpdates) return;
 		if (!sameList(moreUpdates ?? [], center.updates)) moreUpdates = center.updates;
-		remember({ moreUpdates: center.updates });
+		rememberView(listKey('updates'), center.updates, stamp);
 		if (scope === 'account') workspace.setAttention(center.summary, askedAt);
 	}
 	async function fetchQuestions() {
 		const my = ++seqQuestions;
-		const qs = await api.listQuestions({ projectID, includeSubprojects: true, state: 'open' });
+		const stamp = viewStamp();
+		const qs = await api.listQuestions({ projectID, includeSubprojects: true, state: 'open', limit: MAX_LIST_LIMIT });
 		if (my !== seqQuestions) return;
 		if (!sameList(questions, qs)) questions = qs;
 		questionsLoaded = true;
-		remember({ questions: qs });
+		rememberView(listKey('questions'), qs, stamp);
 	}
 	async function fetchReviews() {
 		const my = ++seqReviews;
-		const rs = await api.listReviews({ projectID, state: 'pending' });
+		const stamp = viewStamp();
+		const rs = await api.listReviews({ projectID, state: 'pending', limit: MAX_LIST_LIMIT });
 		if (my !== seqReviews) return;
 		if (!sameList(reviews, rs)) reviews = rs;
 		reviewsLoaded = true;
-		remember({ reviews: rs });
+		rememberView(listKey('reviews'), rs, stamp);
 	}
 	/** Everything the open tab shows, in parallel. */
 	function fetchAll() {
@@ -194,6 +243,10 @@
 
 	/** Visible reload (manual refresh): errors become a notice. */
 	function reload() {
+		if (projectID) {
+			void data.loadMilestones(projectID);
+			void data.loadTasks(cardProjects());
+		}
 		return attempt(() => fetchAll());
 	}
 	/** Background and post-action reload: never replaces a notice, only a lost session matters. */
@@ -214,7 +267,7 @@
 				do {
 					again = false;
 					try {
-						await fetchAll();
+						await Promise.all([projectID ? data.loadTasks(cardProjects()) : undefined, fetchAll()]);
 					} catch (e) {
 						if (e instanceof ApiError && e.isUnauthorized) auth.user = null;
 					}
@@ -251,16 +304,34 @@
 		if (section === 'updates') void attempt(fetchUpdates);
 	});
 
+	// Data the filter needs (project scope): loaded when the overview opens and on reload, never when a filter changes.
+	$effect(() => {
+		const id = projectID;
+		if (!id) return;
+		untrack(() => {
+			data.reset();
+			void data.loadMeta();
+			void data.loadMilestones(id);
+			void data.loadTasks([id]);
+			void directory.load(id);
+		});
+	});
+	// Cards of sub-projects are described by their own project's cards.
+	$effect(() => {
+		const ids = filterCards.map((c) => c.project.id);
+		if (projectID && ids.length) untrack(() => void data.loadTasks([...new Set(ids)]));
+	});
+
 	onMount(() => startLiveRefresh(refresh));
 
 	function setView(v: OverviewView) {
 		// The other layout has its own answer; show the one fetched last time right away.
-		const known = cache.get(cacheKey(v, laneFilter, kindFilter, questionFilter, sort, PAGE))?.cc ?? null;
+		const known = seenView<CommandCenter>(`overview:${cacheKey(v, laneFilter, kindFilter, questionFilter, sort, first())}`) ?? null;
 		cc = known;
 		loaded = !!known;
 		view = v;
 		saveView(v);
-		limit = PAGE;
+		limit = first();
 	}
 	/** Every card opens the shared large detail window. */
 	function openCard(card: CommandCard) {
@@ -276,16 +347,11 @@
 		{ id: 'reviews', key: 'cc.section.reviews' },
 		{ id: 'updates', key: 'cc.section.updates' }
 	];
-	const countOf = (id: OverviewSection) =>
-		id === 'questions'
-			? questionsLoaded && section === 'questions'
-				? visibleQuestions.length - doneQuestions
-				: summary?.openQuestions
-			: id === 'reviews'
-				? reviewsLoaded && section === 'reviews'
-					? visibleReviews.length - doneReviews
-					: summary?.pendingReviews
-				: undefined;
+	/**
+	 * Tab badges use the same numbers as the summary line: the server counts every open question and pending review of the
+	 * scope, so the lists below are not narrowed by the view mode either (card 8250F06C).
+	 */
+	const countOf = (id: OverviewSection) => (id === 'questions' ? summary?.openQuestions : id === 'reviews' ? summary?.pendingReviews : undefined);
 	/** Arrow keys, Home and End move between the tabs (roving tabindex); the focused tab is activated at once. */
 	function tabKey(e: KeyboardEvent) {
 		const i = sections.findIndex((s) => s.id === section);
@@ -304,6 +370,15 @@
 		{#each [0, 1, 2] as i (i)}
 			<div class={['bg-muted/60 motion-safe:animate-pulse rounded-xl border', wide ? 'h-48 w-72 shrink-0' : 'h-24 w-full']} aria-hidden="true"></div>
 		{/each}
+	</div>
+{/snippet}
+
+{#snippet noHit()}
+	<div data-testid="of-empty">
+		<EmptyState title={t('of.empty')} icon={SearchX}>
+			<p>{t('of.emptyHint')}</p>
+			<Button variant="outline" size="sm" onclick={() => setFilter(EMPTY_FILTER)}>{t('of.reset')}</Button>
+		</EmptyState>
 	</div>
 {/snippet}
 
@@ -340,6 +415,8 @@
 			{@render controls()}
 		</div>
 	{/if}
+
+	<WaitingDeploys projects={deployProjects} />
 
 	{#if scope === 'account'}<SystemStatusBar />{/if}
 
@@ -381,7 +458,7 @@
 		{/if}
 	</div>
 
-	{#if scope === 'account'}
+	{#if scope === 'account' && (section === 'board' || section === 'updates')}
 		<p class="text-muted-foreground text-xs" data-testid="cc-mode-filter">{t('mode.overviewFilter')}</p>
 	{/if}
 
@@ -427,12 +504,17 @@
 	{#if !loaded && section !== 'questions' && section !== 'reviews'}
 		{@render skeleton(true)}
 	{:else if section === 'board'}
+		{#if scope === 'project' && projectID}
+			<OverviewFilterBar {projectID} {filter} {data} cards={filterCards} count={hitCount} {waiting} {incomplete} onchange={setFilter} onretry={retryData} />
+		{/if}
 		{#if view === 'kanban'}
-			{#if boardEmpty}
+			{#if filterOn}
+				{#if !waiting && hitCount === 0}{@render noHit()}{/if}
+			{:else if boardEmpty}
 				<EmptyState title={t('cc.empty')} icon={Gauge}><p>{t('cc.emptyHint')}</p></EmptyState>
 			{/if}
 			<div class="-mx-4 flex snap-x snap-mandatory items-start gap-3 overflow-x-auto px-4 pb-3 menu:mx-0 menu:px-0" data-testid="cc-board">
-				{#each lanes as lane (lane.key)}
+				{#each shownLanes as lane (lane.key)}
 					<section class="bg-muted/40 flex w-[85vw] max-w-80 shrink-0 snap-start flex-col gap-2 rounded-xl border p-2 sm:w-72" aria-label={lane.title} data-testid="cc-lane" data-lane={lane.key}>
 						<h3 class="flex items-center justify-between px-1 pt-0.5 text-sm font-semibold">
 							{t(`cc.lane.${lane.key}` as MessageKey)}
@@ -472,16 +554,19 @@
 				</label>
 				<label class="flex min-h-9 items-center gap-2 text-sm"><input type="checkbox" bind:checked={questionFilter} />{t('cc.filter.question')}</label>
 			</div>
-			{#if items.length === 0}
+			{#if filterOn}
+				{#if !waiting && hitCount === 0}{@render noHit()}{/if}
+			{:else if items.length === 0}
 				<EmptyState title={t('cc.empty')} icon={Gauge}><p>{t('cc.emptyHint')}</p></EmptyState>
-			{:else}
-				<p class="text-muted-foreground text-xs" data-testid="cc-total">{t('cc.list.total', { count: cc?.total ?? items.length })}</p>
+			{/if}
+			{#if shownItems.length > 0}
+				{#if !filterOn}<p class="text-muted-foreground text-xs" data-testid="cc-total">{t('cc.list.total', { count: cc?.total ?? items.length })}</p>{/if}
 				<div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" data-testid="cc-list">
-					{#each items as c (c.task.id)}
+					{#each shownItems as c (c.task.id)}
 						{@render card(c, true)}
 					{/each}
 				</div>
-				{#if (cc?.total ?? 0) > items.length}
+				{#if (cc?.total ?? 0) > items.length && limit < MAX_CARDS}
 					<div><Button variant="outline" onclick={() => (limit += PAGE)}>{t('common.more')}</Button></div>
 				{/if}
 			{/if}
@@ -491,11 +576,11 @@
 	{:else if section === 'reviews' && !reviewsLoaded}
 		{@render skeleton(false)}
 	{:else if section === 'questions'}
-		{#if visibleQuestions.length === 0}
+		{#if questions.length === 0}
 			<EmptyState title={t('cc.question.empty')} icon={Gauge}><p>{t('cc.question.emptyHint')}</p></EmptyState>
 		{/if}
 		<ul class="flex max-w-3xl flex-col gap-3" data-testid="cc-questions">
-			{#each visibleQuestions as q (q.id)}
+			{#each questions as q (q.id)}
 				<SettleSlot as="li" keys={[settleKey.question(q.id)]}>
 					<QuestionAnswer
 						createdAt={q.createdAt}
@@ -517,7 +602,7 @@
 			{/each}
 		</ul>
 	{:else if section === 'reviews'}
-		<ReviewList reviews={visibleReviews} onopen={openTask} onrefresh={refresh} />
+		<ReviewList reviews={reviews} onopen={openTask} onrefresh={refresh} />
 	{:else if section === 'updates'}
 		{#if updates.length === 0}
 			<EmptyState title={t('cc.updates.empty')} icon={Gauge}><p>{t('cc.updates.emptyHint')}</p></EmptyState>

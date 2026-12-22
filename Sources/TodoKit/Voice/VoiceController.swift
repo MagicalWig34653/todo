@@ -24,14 +24,7 @@ struct VoiceController: RouteCollection {
         return id
     }
 
-    /// Paired, not revoked device of an account that is not locked.
-    private func device(_ req: Request) async throws -> RunnerDevice {
-        guard let token = req.headers.bearerAuthorization?.token,
-              let device = try await RunnerDevice.query(on: req.db).filter(\.$tokenHash == AuthSupport.hash(token)).first(),
-              device.revokedAt == nil, let owner = try await User.find(device.ownerID, on: req.db), !owner.isLocked
-        else { throw Abort(.unauthorized) }
-        return device
-    }
+    private func device(_ req: Request) async throws -> RunnerDevice { try await RunnerDevice.authenticated(req) }
 
     private func generation(_ req: Request) throws -> Int {
         guard let raw = req.query[String.self, at: "generation"], let value = Int(raw), value >= 0 else {
@@ -100,7 +93,8 @@ struct VoiceController: RouteCollection {
     @Sendable func transcript(_ req: Request) async throws -> BrainReply {
         let device = try await device(req)
         let body = try decode(VoiceTranscriptBody.self, req)
-        return try await VoiceService.transcript(device: device, id: id(req), generation: body.generation, text: body.transcript, db: req.db)
+        return try await VoiceService.transcript(device: device, id: id(req), generation: body.generation, text: body.transcript, db: req.db,
+                                                 localOnly: req.application.settings.voiceLocalOnlyProjects)
     }
 
     /// OpenAI speech of the answer to this job, as WAV (card E0D21E27).
@@ -119,7 +113,8 @@ struct VoiceController: RouteCollection {
 
     @Sendable func result(_ req: Request) async throws -> VoiceJobDTO {
         let device = try await device(req)
-        return try await VoiceService.result(device: device, id: id(req), body: decode(VoiceResultBody.self, req), db: req.db)
+        return try await VoiceService.result(device: device, id: id(req), body: decode(VoiceResultBody.self, req), db: req.db,
+                                             localOnly: req.application.settings.voiceLocalOnlyProjects)
     }
 
     private func decode<T: Content>(_ type: T.Type, _ req: Request) throws -> T {
@@ -157,6 +152,8 @@ final class VoiceExpiryWorker: LifecycleHandler, @unchecked Sendable {
                 guard !Task.isCancelled, let db = app.databases.database(logger: app.logger, on: app.eventLoopGroup.any()) else { continue }
                 do { try await VoiceService.expireDue(owner: nil, db: db) }
                 catch { app.logger.warning("voice expiry sweep failed (\(type(of: error)))") }
+                do { try await AssistantQueue.expireDue(owner: nil, db: db) }
+                catch { app.logger.warning("assistant expiry sweep failed (\(type(of: error)))") }
                 // Retention of audio (24 h / 7 days) is due only every few minutes; the sweep is idempotent on every replica.
                 if Date().timeIntervalSince(lastRetention) >= retentionEvery {
                     lastRetention = Date()

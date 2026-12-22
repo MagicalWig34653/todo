@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { BrainOrder, QueueEntry, Seat } from '../src/lib/api';
 import {
-	brainNote, historySteps, idleWithWorkText, ordersView, reviewWait, seatNow, orderQuestion, seatVerdictInfo, situationCounts, situationLine, visibleTags, waitingForMe, waitingForInfo, waitingRef
+	brainNote, historySteps, idleWithWorkText, ordersView, reviewWait, seatNow, orderQuestion, seatVerdictInfo, situationLine, visibleTags, waitsForMe, waitingForInfo, waitingRef
 } from '../src/lib/seatsSituation';
 import { lastSignText } from '../src/lib/seats';
 
@@ -31,38 +31,12 @@ describe('seatVerdictInfo', () => {
 	});
 });
 
-describe('situationCounts (Abnahme R2 N1: seats, not the Brain\'s job counts)', () => {
-	it('counts each seat once: working, waiting with reason, stuck (idle included), free; a busy tile without verdict is "ohne Einschätzung", the hidden busy seats are "ohne Kachel" (Abnahme R3 N1)', () => {
-		const seats = [
-			seat('a', { verdict: { kind: 'working' } }),
-			seat('b'),
-			seat('c', { verdict: { kind: 'waiting', text: 'Lino' } }),
-			seat('d', { waitingFor: { person: 'Lino', kind: 'question' } }),
-			seat('e', { verdict: { kind: 'stuck' } }),
-			seat('f', { verdict: { kind: 'idle' } }),
-			seat('g', { state: 'free' }),
-			seat('h', { state: 'blocked' })
-		];
-		expect(situationCounts(seats, { hiddenFree: 2, hiddenRunning: 1 })).toEqual({ working: 1, waiting: 2, stuck: 2, free: 3, unknown: 1, hidden: 1 });
-	});
-	it('ignores header.verdicts: tools/seats.py counts jobs there (25 + 14 for 23 seats), so the head would not match the tiles', () => {
-		const seats = [seat('a', { verdict: { kind: 'working' } }), seat('b', { verdict: { kind: 'idle' } }), seat('c', { state: 'free' })];
-		const counts = situationCounts(seats, { verdicts: { working: 25, waiting: 14, stuck: 0, free: 2 }, hiddenRunning: 19 });
-		expect(counts).toEqual({ working: 1, waiting: 0, stuck: 1, free: 1, unknown: 0, hidden: 19 });
-		// The head adds up to the seat line: busy = the cells' busy seats + those without verdict + those without tile.
-		expect(counts.working + counts.waiting + counts.stuck + counts.unknown + counts.hidden).toBe(2 + 19);
-	});
-	it('a report without any verdict (older reporter) counts busy tiles as working; the hidden ones stay "ohne Kachel"', () => {
-		expect(situationCounts([seat('a'), seat('b', { state: 'free' })], { hiddenRunning: 2 })).toEqual({ working: 1, waiting: 0, stuck: 0, free: 1, unknown: 0, hidden: 2 });
-	});
-});
-
 describe('brainNote (Abnahme R2 N1)', () => {
 	it('drops the parts that count again with another rule (jobs, signs of work) and the red line\'s text; the rest stays in order', () => {
 		const note = '1 Platz frei trotz bereiter Arbeit · Stand Wächter-Melder 04:21 · arbeitet 25, wartet 14, hängt 1, frei 1 · Belegt 42, 11 arbeiten (3 h Ø 37 % aktiv) · 1 wartet auf Prüfung · Warteschlange: 1';
-		expect(brainNote(note)).toBe('Stand Wächter-Melder 04:21 · 1 wartet auf Prüfung · Warteschlange: 1');
+		expect(brainNote(note)).toBe('Stand Wächter-Melder 04:21');
 		expect(brainNote('2 Plätze frei trotz bereiter Arbeit · arbeitet 3, wartet 0, hängt 0, frei 2')).toBe('');
-		expect(brainNote('Claude gesperrt (Wochenziel) · Warteschlange: 4')).toBe('Claude gesperrt (Wochenziel) · Warteschlange: 4');
+		expect(brainNote('Claude gesperrt (Wochenziel) · Warteschlange: 4')).toBe('Claude gesperrt (Wochenziel)');
 		expect(brainNote(null)).toBe('');
 	});
 });
@@ -101,9 +75,10 @@ describe('what runs now (Lino 4.12. 14:25)', () => {
 describe('waiting for a person (card 382D5679)', () => {
 	const w = { person: 'Lino', personID: LINO, kind: 'question' as const, refID: '22222222-2222-4222-8222-222222222222', since: ago(20), text: 'Welche Farbe?' };
 	it('counts the seats that wait for the signed-in person', () => {
-		expect(waitingForMe([seat('a', { waitingFor: w }), seat('b', { waitingFor: { ...w, personID: 'x' } }), seat('c')], LINO)).toBe(1);
-		expect(waitingForMe([seat('a', { waitingFor: w })], null)).toBe(0);
-		expect(waitingForMe([seat('a', { state: 'free', waitingFor: w })], LINO)).toBe(0);
+		expect(waitsForMe(seat('a', { waitingFor: w }), LINO)).toBe(true);
+		expect(waitsForMe(seat('b', { waitingFor: { ...w, personID: 'x' } }), LINO)).toBe(false);
+		expect(waitsForMe(seat('a', { waitingFor: w }), null)).toBe(false);
+		expect(waitsForMe(seat('a', { state: 'free', waitingFor: w }), LINO)).toBe(false);
 	});
 	it('says whom, what for and since when; "dich" for the signed-in person', () => {
 		expect(waitingForInfo(w, NOW, null)).toEqual({ title: 'Wartet auf Lino', what: 'Rückfrage: Welche Farbe?', since: 'seit 20 Min.', mine: false });

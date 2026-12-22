@@ -46,7 +46,8 @@ struct ConversationController: RouteCollection {
 
     private func load(_ req: Request) async throws -> (User, VoiceConversation) {
         let user = try await req.requireUser()
-        return (user, try await ConversationService.load(id(req), user: user, db: req.db))
+        return (user, try await ConversationService.load(id(req), user: user, db: req.db,
+                                                       localOnly: req.application.settings.voiceLocalOnlyProjects))
     }
 
     private func item(_ req: Request) throws -> (String, UUID) {
@@ -59,7 +60,8 @@ struct ConversationController: RouteCollection {
         let user = try await req.requireUser()
         let body = (try? req.content.decode(StartConversationRequest.self)) ?? StartConversationRequest()
         do {
-            let dto = try await ConversationService.start(user, body: body, config: req.application.speechConfig, db: req.db)
+            let dto = try await ConversationService.start(user, body: body, config: req.application.speechConfig, db: req.db,
+                                                          localOnly: req.application.settings.voiceLocalOnlyProjects)
             return try await dto.encodeResponse(status: .created, for: req)
         } catch is ConversationService.NotAllowed {
             let manager = try await ConversationService.limitManager(user, db: req.db) ?? "Die Verwaltung"
@@ -82,7 +84,8 @@ struct ConversationController: RouteCollection {
 
     @Sendable func show(_ req: Request) async throws -> ConversationDTO {
         let (user, c) = try await load(req)
-        return try await ConversationService.dto(c, user: user, config: req.application.speechConfig, db: req.db)
+        return try await ConversationService.dto(c, user: user, config: req.application.speechConfig, db: req.db,
+                                                 localOnly: req.application.settings.voiceLocalOnlyProjects)
     }
 
     @Sendable func agenda(_ req: Request) async throws -> AgendaDTO {
@@ -119,8 +122,10 @@ struct ConversationController: RouteCollection {
         let body = (try? req.content.decode(EndConversationRequest.self)) ?? EndConversationRequest()
         let reasons = ["person", "stille", "verbindung", "grenze", "hoechstdauer", "fehler"]
         try await ConversationService.finish(c, state: .z11, reason: reasons.contains(body.reason ?? "") ? body.reason! : "person",
-                                             user: user, db: req.db)
-        return try await ConversationService.dto(c, user: user, config: req.application.speechConfig, db: req.db)
+                                             user: user, db: req.db,
+                                             localOnly: req.application.settings.voiceLocalOnlyProjects)
+        return try await ConversationService.dto(c, user: user, config: req.application.speechConfig, db: req.db,
+                                                 localOnly: req.application.settings.voiceLocalOnlyProjects)
     }
 
     @Sendable func turn(_ req: Request) async throws -> TurnDTO {
@@ -199,7 +204,7 @@ struct ConversationController: RouteCollection {
         let ended = EndFlag()
         // Upstream messages wait in the session until OpenAI is connected and the session is set up (`open`).
         let session = RealtimeConversation(conversationID: id, owner: user, db: db, speech: app.speechConfig,
-            realtime: app.realtimeConfig, sendClient: { text in try? await ws.send(text) }, sendUpstream: nil)
+            localOnly: { app.settings.voiceLocalOnlyProjects }, realtime: app.realtimeConfig, sendClient: { text in try? await ws.send(text) }, sendUpstream: nil)
         await inbox.attach(session)
         let link: RealtimeLink
         do {
@@ -255,6 +260,7 @@ final class EndFlag: @unchecked Sendable {
 
 func configureVoiceConversations(_ app: Application) {
     app.migrations.add(CreateVoiceConversations())
+    app.migrations.add(AddVoiceConversationCall())
     do { app.realtimeConfig = try RealtimeConfig.fromEnvironment(get: { Environment.get($0) }, eurPerUSD: app.speechConfig.eurPerUSD) }
     catch {
         app.logger.error("OpenAI realtime prices are invalid, defaults apply: \(error)")

@@ -6,7 +6,7 @@
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 
 	/**
-	 * Until step 4 merges them into "Für dich", the pages Überblick, Aktivität, Brain, Plätze and Kosteneffizienz are
+	 * Until step 4 merges them into "Für dich", the pages Überblick, Aktivität, Brain, Pipeline, Plätze and Kosteneffizienz are
 	 * reached from here (UX concept §4 "nichts verschwindet ohne Ziel"). A list of links below the content, not a row of
 	 * filter-like chips above "Braucht dich" (B5). "Brain" only with a brain connection (§2): a mandate or channel messages.
 	 */
@@ -29,7 +29,7 @@
 </script>
 
 <nav aria-labelledby="for-you-more-heading" data-testid="for-you-more">
-	<h3 id="for-you-more-heading" class="text-muted-foreground px-2.5 pb-1 text-xs font-semibold tracking-wide uppercase">{t('forYou.more')}</h3>
+	<h3 id="for-you-more-heading" class="text-muted-foreground pb-1 text-xs font-semibold tracking-wide uppercase">{t('forYou.more')}</h3>
 	<ul class="bg-card divide-y rounded-xl border shadow-card">
 		{#each views as v (v)}
 			<li>

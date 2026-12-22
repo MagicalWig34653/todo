@@ -113,6 +113,15 @@ describe('protocol (finding 3)', () => {
 	it('says plainly which connection acted', () => {
 		expect(t('brainMandate.audit.via', { name: 'Brain' })).toBe('ausgeführt von der Verbindung „Brain“');
 	});
+	it('Abnahme f-dfa0a4ec: the auto-include hint says one thing per state and never contradicts itself', () => {
+		const on = t('brainMandate.auto.on'), off = t('brainMandate.auto.off');
+		expect(on).toMatch(/^Neue Projekte kommen von selbst dazu/);
+		expect(on).not.toContain('nicht von selbst');
+		expect(on).toContain('auch wenn die Vollmacht nur gewählte Projekte enthält');
+		expect(off).toMatch(/^Neue Projekte kommen nicht von selbst dazu/);
+		expect(off).not.toMatch(/kommen von selbst dazu/);
+		expect(t('brainMandate.audit.mandateOf', { name: 'Brain' })).toBe('Vollmacht der Verbindung „Brain“');
+	});
 	it('shows until when a change can be undone', () => {
 		expect(t('brainMandate.undo.until', { when: '02.01.2027' })).toBe('möglich bis 02.01.2027');
 	});

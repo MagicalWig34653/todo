@@ -1,14 +1,15 @@
 <script lang="ts">
 	import { t, type MessageKey } from '#lib/i18n/index.js';
-	import { changedAnywayText, doneText, supersededText, transferFailureText, hasOpenRollback, isDecidable, isOpenPlan, isWritable, planSource, sortPlans, stageLabel, type DeployPlan, type DeployTarget, type PulledRefs } from '#lib/deploy.js';
+	import { changedAnywayText, doneText, supersededText, transferFailureText, hasOpenRollback, takesBack, isDecidable, isOpenPlan, isWritable, planSource, sortPlans, stageLabel, type DeployPlan, type DeployTarget, type PulledRefs } from '#lib/deploy.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import DeployFileStatus from './DeployFileStatus.svelte';
 	import DeployLockBox from './DeployLockBox.svelte';
+	import DeployTakenOver from './DeployTakenOver.svelte';
 	import ArrowLeft from '@lucide/svelte/icons/arrow-left';
 	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
 
-	let { target, canDeploy, onback, onreload, plans, status, busy, onreview, onrollback, onfetch, onrepropose, pulled = {}, message }: {
+	let { target, canDeploy, onback, onreload, plans, status, busy, onreview, onrollback, onfetch, onrepropose, pulled = {}, message, focusPlan }: {
 		target: DeployTarget;
 		canDeploy: boolean;
 		onback: () => void;
@@ -24,11 +25,16 @@
 		onrepropose?: (plan: DeployPlan) => void;
 		pulled?: PulledRefs;
 		message: string;
+		/** The plan a link asked for (card 6F74579B): marked and scrolled to once. */
+		focusPlan?: string;
 	} = $props();
 
 	const prod = $derived(target.stage === 'prod');
 	const writable = $derived(isWritable(target));
 	const sorted = $derived(sortPlans(plans));
+	const focus = (node: HTMLElement, wanted: boolean) => {
+		if (wanted) requestAnimationFrame(() => node.scrollIntoView({ block: 'start' }));
+	};
 
 	const stateVariant = (state: string) => (state === 'succeeded' ? 'success' : state === 'failed' ? 'destructive' : state === 'requested' || state === 'running' ? 'warning' : 'outline');
 	const when = (iso: string) => new Date(iso).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' });
@@ -59,7 +65,7 @@
 	{:else}
 		<ul class="flex flex-col gap-3">
 			{#each sorted as plan (plan.id)}
-				<li class="bg-card flex min-w-0 flex-col gap-2 rounded-xl border p-3 text-sm" data-testid="deploy-plan" data-plan-id={plan.id} data-state={plan.state} data-kind={plan.kind}>
+				<li class={['bg-card flex min-w-0 scroll-mt-20 flex-col gap-2 rounded-xl border p-3 text-sm', plan.id === focusPlan && 'ring-ui-accent ring-2']} use:focus={plan.id === focusPlan} aria-current={plan.id === focusPlan ? 'true' : undefined} data-testid="deploy-plan" data-plan-id={plan.id} data-state={plan.state} data-kind={plan.kind}>
 					<div class="flex min-w-0 flex-wrap items-center gap-2">
 						<span class="font-medium">{t(`deploy.plans.kind.${plan.kind}` as MessageKey)}</span>
 						<Badge variant={stateVariant(plan.state)} data-testid="deploy-plan-state">{t(plan.state === 'rejected' && plan.ownProposal ? 'deploy.plans.cancelled' : `deploy.plans.state.${plan.state}` as MessageKey)}</Badge>
@@ -99,6 +105,7 @@
 									<li class="min-w-0 px-3 py-2.5 text-sm" data-testid="deploy-plan-file">
 										<DeployFileStatus status={f.reason} />
 										<span class="font-medium [overflow-wrap:anywhere]">{f.serverPath}</span>
+										<DeployTakenOver number={f.takenOverIn} />
 										{#if f.reason === 'drift'}
 											<p class="text-muted-foreground mt-1 text-xs">{t('deploy.plans.reason.drift')}</p>
 										{/if}
@@ -131,7 +138,7 @@
 								<Button size="sm" variant="outline" data-testid="deploy-plan-review" disabled={busy} onclick={() => onreview(plan)}>{t('deploy.variant.reviewPlan')}</Button>
 							{:else}
 								<Button size="sm" variant="outline" class="h-auto min-h-8 max-w-full whitespace-normal py-1.5 text-left [overflow-wrap:anywhere]" data-testid="deploy-plan-rollback" disabled={busy} onclick={() => onrollback(plan)}>
-									{t(plan.kind === 'rollback' ? 'deploy.plans.rollbackAgain' : 'deploy.plans.rollback')}
+									{t(takesBack(plans, plan) ? 'deploy.plans.rollbackAgain' : 'deploy.plans.rollback')}
 								</Button>
 							{/if}
 						</div>

@@ -14,7 +14,9 @@ import {
 	resolveScope,
 	type BrainMandate
 } from '../src/lib/brainMandate';
-import { findEntry, findSection, normalizeArea, settingsPath } from '../src/lib/settingsNav';
+import { findEntry, normalizeArea, settingsPath, SETTINGS_GROUPS } from '../src/lib/settingsNav';
+const findSection = (id: string) => SETTINGS_GROUPS.flatMap((g) => g.entries).flatMap((p) => p.sections).find((s) => s.id === id);
+
 
 const project = (id: string, name: string, parentID: string | null = null): Project => ({ id, name, parentID, version: 1 });
 const grant = (id: string, over: Partial<OAuthGrant> = {}): OAuthGrant => ({ id, client_id: `${id}-client-xyz`, scopes: [], project_ids: [], revoked: false, ...over });
@@ -139,6 +141,8 @@ describe('audit helpers', () => {
 		expect(auditKindKey('connection.project_removed')).toBe('brainMandate.audit.kind.projectRemoved');
 		expect(auditKindKey('plan.approved')).toBe('brainMandate.audit.kind.planApproved');
 		expect(auditKindKey('plan.changes_requested')).toBe('brainMandate.audit.kind.planChanges');
+		expect(auditKindKey('deletion.confirmed')).toBe('brainMandate.audit.kind.deletionConfirmed');
+		expect(auditKindKey('deletion.rejected')).toBe('brainMandate.audit.kind.deletionRejected');
 		expect(de[auditKindKey('plan.approved')]).toBe('Plan freigegeben');
 		expect(de[auditKindKey('plan.changes_requested')]).toBe('Änderungen am Plan verlangt');
 		expect(auditKindKey('unbekannt')).toBe('brainMandate.audit.kind.other');
@@ -173,13 +177,6 @@ describe('api', () => {
 		const some = recorder({ mandates: [mandate(), mandate({ grantID: 'G2' })] });
 		expect((await some.api.listBrainMandates()).map((m) => m.grantID)).toEqual(['G1', 'G2']);
 	});
-	it('puts exactly grantID and projectIDs', async () => {
-		const r = recorder(mandate());
-		await r.api.putBrainMandate('G1', ['P1', 'P2']);
-		expect(r.calls[0].url).toBe('/v1/settings/brain-mandate');
-		expect(r.calls[0].init?.method).toBe('PUT');
-		expect(JSON.parse(r.calls[0].init?.body as string)).toEqual({ grantID: 'G1', projectIDs: ['P1', 'P2'] });
-	});
 	it('revokes exactly one connection with DELETE and reads the audit items', async () => {
 		const del = recorder(null, 204);
 		await del.api.revokeBrainMandate('G 1/x');
@@ -187,5 +184,61 @@ describe('api', () => {
 		const audit = recorder({ items: [{ id: 'a', kind: 'review.accepted' }] });
 		expect(await audit.api.listBrainAudit()).toHaveLength(1);
 		expect(audit.calls[0].url).toBe('/v1/settings/brain-mandate/audit');
+	});
+});
+
+describe('card 23CF1A21: new projects join the mandate', () => {
+	it('names the protocol entries of the intake and recognises them', async () => {
+		const { auditKindKey, isAutoInclude } = await import('../src/lib/brainMandate.js');
+		expect(isAutoInclude('mandate.project_auto_added')).toBe(true);
+		expect(isAutoInclude('mandate.project_auto_skipped')).toBe(true);
+		expect(isAutoInclude('mandate.group_added')).toBe(false);
+		expect(auditKindKey('mandate.project_auto_added')).toBe('brainMandate.audit.kind.autoAdded');
+		expect(auditKindKey('mandate.project_auto_skipped')).toBe('brainMandate.audit.kind.autoSkipped');
+	});
+});
+
+describe('card 0843D13A: switch "Löschanträge"', () => {
+	function recorder(body: unknown) {
+		const calls: { url: string; init?: RequestInit }[] = [];
+		const fetchFn: FetchLike = async (url, init) => {
+			calls.push({ url, init });
+			return new Response(JSON.stringify(body), { status: 200 });
+		};
+		return { calls, api: createApi(fetchFn) };
+	}
+	const sent = (r: { calls: { init?: RequestInit }[] }) => JSON.parse(String(r.calls[0].init?.body)) as Record<string, unknown>;
+	const sel = { mode: 'explicit', projectIDs: ['P1'], groupIDs: [], excludedProjectIDs: [], excludedGroupIDs: [] } as unknown as Parameters<ReturnType<typeof createApi>['putBrainMandateSelection']>[1];
+
+	it('sends the switch only when it is given, next to the other switch', async () => {
+		const plain = recorder(mandate());
+		await plain.api.putBrainMandateSelection('G1', sel);
+		expect(sent(plain)).not.toHaveProperty('allowDeletionRequests');
+		const on = recorder(mandate());
+		await on.api.putBrainMandateSelection('G1', sel, { allowDeletionRequests: true });
+		expect(sent(on)).toMatchObject({ grantID: 'G1', allowDeletionRequests: true });
+		expect(sent(on)).not.toHaveProperty('autoIncludeNewProjects');
+		const both = recorder(mandate());
+		await both.api.putBrainMandateSelection('G1', sel, { autoIncludeNewProjects: false, allowDeletionRequests: false });
+		expect(sent(both)).toMatchObject({ autoIncludeNewProjects: false, allowDeletionRequests: false });
+	});
+	it('names the protocol entries of the switch and keeps them out of the "who decided" lines', async () => {
+		const { auditKindKey, isDeletionSwitch } = await import('../src/lib/brainMandate.js');
+		expect(isDeletionSwitch('mandate.deletions_allowed')).toBe(true);
+		expect(isDeletionSwitch('mandate.deletions_blocked')).toBe(true);
+		expect(isDeletionSwitch('deletion.confirmed')).toBe(false);
+		expect(auditKindKey('mandate.deletions_allowed')).toBe('brainMandate.audit.kind.deletionsAllowed');
+		expect(auditKindKey('mandate.deletions_blocked')).toBe('brainMandate.audit.kind.deletionsBlocked');
+		for (const k of ['deletionsAllowed', 'deletionsBlocked'] as const) expect(de[`brainMandate.audit.kind.${k}` as keyof typeof de]).toBeTruthy();
+	});
+	it('explains in plain German what the mandate may and may not do, per state', () => {
+		const text = (k: string) => String(de[k as keyof typeof de] ?? '');
+		expect(text('brainMandate.deletions.label')).toBe('Löschanträge');
+		expect(text('brainMandate.deletions.off')).toMatch(/nicht/);
+		expect(text('brainMandate.deletions.off')).toMatch(/Anhänge, Kommentare und Kriterien/);
+		expect(text('brainMandate.deletions.on')).toMatch(/bestätigen oder ablehnen/);
+		expect(text('brainMandate.deletions.on')).toMatch(/keine eigenen Anträge/);
+		expect(text('brainMandate.deletions.saved')).toContain('{name}');
+		expect(text('brainMandate.deletions.savedOff')).toContain('{name}');
 	});
 });

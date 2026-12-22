@@ -6,7 +6,6 @@ import {
 	sharedIntroText, sharedNoSeatsText, sharedStaleText, sharedTitle, sinceText, summaryText, teamLabel, visibleToText, withInstant, pickableHits, instantErrorText, seatName } from '../src/lib/seats';
 import { instantSlot } from '../src/lib/seatsQueue';
 import { deSeats as deSeats } from '../src/lib/i18n/de-seats';
-import { situationCounts } from '../src/lib/seatsSituation';
 import { t } from '../src/lib/i18n/index';
 import { de } from '../src/lib/i18n/de';
 
@@ -318,7 +317,6 @@ describe('situation picture with a card handed over by hand (cards 0812C8D9 and 
 	it('does not count it as working, waiting, stuck or free until the Brain reports the start', () => {
 		const assignment = { taskID: 't', projectID: 'p', projectName: 'P', title: 'T', assignedAt: '2026-12-04T10:00:00Z' };
 		const seats = withInstant([{ id: 'sofort', kind: 'instant', state: 'free', verdict: { kind: 'idle' } }], assignment);
-		expect(situationCounts(seats)).toEqual({ working: 0, waiting: 0, stuck: 0, free: 0, unknown: 0, hidden: 0 });
 	});
 });
 

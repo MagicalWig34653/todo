@@ -3,82 +3,36 @@
 FTPS servers in the test containers: plan, request, approval by a person, drift lock, backup, way back, links out of the base path.
 Usage: deploy-upload-e2e.py BASE_URL SCRATCH_DIR BACKEND_LOG   (environment as set by deploy-upload-e2e.sh)
 """
-import base64, hashlib, json, os, secrets, sqlite3, subprocess, sys, urllib.error, urllib.parse, urllib.request, uuid
-from datetime import datetime, timedelta, timezone
+import base64, hashlib, os, sqlite3, subprocess, sys
+
+from functools import partial
+
+from e2e_lib import Checks, HTTP, access_token, call_tool, seed_account
 
 base, scratch, backend_log = sys.argv[1:4]
 CERTS = os.environ["TODO_TEST_DEPLOY_DIR"]
 PORTS = {"sftp": int(os.environ["TODO_TEST_DEPLOY_SFTP_PORT"]), "ftps": int(os.environ["TODO_TEST_DEPLOY_FTP_PORT"])}
 CONTAINERS = {"sftp": "todo-deploy-test-sftp", "ftps": "todo-deploy-test-ftp"}
 PASSWORDS = {"sftp": "sftp-Geheim-41d9", "ftps": "ftp-Geheim-83c2"}
-failures, passed, transcript = [], 0, []
+transcript = []
 
 
-def check(name, cond, detail=""):
-    global passed
-    print(("ok   " if cond else "FAIL ") + name + ("" if cond else f" {str(detail)[:900]}"))
-    if cond: passed += 1
-    else: failures.append(name)
+check = Checks(900)
 
 
 def sql(statement, args=()):
     with sqlite3.connect(os.environ["DB_NAME"], timeout=10) as db: return db.execute(statement, args).fetchall()
 
 
-def account(name):
-    user, token = str(uuid.uuid4()).upper(), secrets.token_hex(24)
-    now = datetime.now(timezone.utc)
-    sql("INSERT INTO users (id, display_name, is_admin, created_at) VALUES (?, ?, 0, ?)", (user, name, now.timestamp()))
-    sql("INSERT INTO sessions (id, user_id, token_hash, expires_at, created_at) VALUES (?, ?, ?, ?, ?)",
-        (str(uuid.uuid4()).upper(), user, hashlib.sha256(token.encode()).hexdigest(), (now + timedelta(days=1)).timestamp(), now.timestamp()))
-    return user, token
-
-
-class NoRedirect(urllib.request.HTTPRedirectHandler):
-    def redirect_request(self, *a, **k): return None
-
-
-opener = urllib.request.build_opener(NoRedirect)
-
-
-def http(method, path, body=None, token=None, headers=None):
-    h = dict(headers or {})
-    if token: h["Authorization"] = f"Bearer {token}"
-    data = None
-    if body is not None: data, h["Content-Type"] = json.dumps(body).encode(), "application/json"
-    req = urllib.request.Request(base + path, method=method, data=data, headers=h)
-    try:
-        with opener.open(req, timeout=180) as r: status, out = r.status, r.read()
-    except urllib.error.HTTPError as e: status, out = e.code, e.read()
-    transcript.append(out.decode(errors="replace"))
-    try: return status, json.loads(out)
-    except Exception: return status, out
+http_client = HTTP(base, timeout=180, transcript=transcript)
+http = http_client.json
 
 
 def oauth_token(session, project, scope):
-    st, b = http("POST", "/oauth/register", {"client_name": "Upload E2E", "redirect_uris": ["http://127.0.0.1:54321/callback"]})
-    client = b["client_id"]
-    verifier = "b" * 64
-    challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).decode().rstrip("=")
-    resource = http("GET", "/.well-known/oauth-protected-resource/mcp")[1]["resource"]
-    q = urllib.parse.urlencode({"response_type": "code", "client_id": client, "redirect_uri": "http://127.0.0.1:54321/callback", "scope": scope,
-                                "state": "s", "resource": resource, "code_challenge": challenge, "code_challenge_method": "S256"})
-    st, b = http("GET", "/oauth/authorize?" + q, token=session, headers={"Accept": "application/json"})
-    if st != 200: raise SystemExit(f"authorize failed: {st} {b}")
-    st, b = http("POST", "/oauth/consent", {"consent_token": b["consent_token"], "approve": True, "project_ids": [project]}, session)
-    code = urllib.parse.parse_qs(urllib.parse.urlparse(b["redirect_uri"]).query)["code"][0]
-    st, b = http("POST", "/oauth/token", {"grant_type": "authorization_code", "client_id": client, "resource": resource, "code": code,
-                                          "redirect_uri": "http://127.0.0.1:54321/callback", "code_verifier": verifier})
-    return b["access_token"]
+    return access_token(http_client, session, project, scope, "Upload E2E")
 
 
-def tool(tok, name, args):
-    st, b = http("POST", "/mcp", {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": name, "arguments": args}}, tok)
-    if "result" not in b: return True, json.dumps(b), None   # JSON-RPC error, for example an unknown tool
-    res = b["result"]; text = res["content"][0]["text"]
-    try: parsed = json.loads(text)
-    except Exception: parsed = None
-    return res.get("isError", False), text, parsed
+tool = partial(call_tool, http_client)
 
 
 def server(kind, script):
@@ -125,7 +79,7 @@ def decide(token, plan_id, override=False):
     return http("POST", f"/v1/deploy-plans/{plan_id}/approve", {"overrideDrift": override}, token)
 
 
-owner_id, session = account("Upload E2E")
+owner_id, session = seed_account("Upload E2E")
 st, p = http("POST", "/v1/projects", {"name": "Upload E2E"}, session); project = p["id"]
 agent = oauth_token(session, project, "projects:read projects:write tasks:read")
 agent_texts = []
@@ -276,13 +230,17 @@ for kind in ("sftp", "ftps"):
     st, r = http("POST", f"/v1/deploy-targets/{target}/plans", {"files": files_of({escape: "raus\n"}, None)}, session)
     check(f"{kind}: a hidden '..' in a path is refused", st == 400 and r.get("reason") == "deploy_manifest_invalid" and snapshot(kind) == before, (st, r))
 
-    # 6. Production is refused.
+    # 6. Production needs the explicit confirmation (ADR 0045): a plan is made, an approval without confirmProd decides nothing.
+    before = snapshot(kind)
     st, r = http("PATCH", f"/v1/deploy-targets/{target}", {"stage": "prod"}, session)
     st, r = http("POST", f"/v1/deploy-targets/{target}/plans", {"files": files_of({"x.txt": "x\n"}, None)}, session)
-    check(f"{kind}: production is refused", st == 400 and r["reason"] == "deploy_stage_not_supported", (st, r))
+    check(f"{kind}: a production plan is made", st == 200, (st, r))
+    prod_plan = r.get("plan", r)
+    st, r = decide(session, prod_plan["id"])
+    check(f"{kind}: production without confirmProd is refused", st == 409 and r.get("reason") == "deploy_prod_confirm_required" and snapshot(kind) == before, (st, r))
     check(f"{kind}: no temporary files left on the server", not any(k.endswith(".todolino.tmp") or k.endswith(".partial") for k in snapshot(kind)), snapshot(kind))
 
-    stranger_id, stranger = account("Stranger " + kind)
+    stranger_id, stranger = seed_account("Stranger " + kind)
     for method, path in (("GET", f"/v1/deploy-plans/{first['id']}"), ("POST", f"/v1/deploy-plans/{first['id']}/rollback"),
                          ("POST", f"/v1/deploy-plans/{upload['id']}/approve"), ("GET", f"/v1/deploy-targets/{target}/plans")):
         st, r = http(method, path, {} if method == "POST" else None, stranger)
@@ -299,5 +257,5 @@ for secret in (*PASSWORDS.values(), "DESIGNER-INHALT-77", "zweite Fassung", "E2E
 check("agent answers carry no host, user or secret", not any(w in t for t in agent_texts for w in ("127.0.0.1", '"username"', "basePath", *PASSWORDS.values())))
 check("backend log has no fatal error", "Fatal error" not in log)
 
-print(f"{passed} ok, {len(failures)} failed")
-sys.exit(1 if failures else 0)
+print(f"{check.passed} ok, {len(check.failures)} failed")
+sys.exit(1 if check.failures else 0)

@@ -1,4 +1,5 @@
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from './support/systemprotokolle';
+import { waitingTotal } from './support/nowLine';
 import { signedInPage } from './support/session';
 
 // Card 82DC34E0, HITL 5.12. 18:20 on the deployed build: "with a card open large it takes forever until the question closes",
@@ -148,7 +149,7 @@ async function measure(name: string, text: string, inWindow: boolean, selector: 
 	let tap = 0;
 	await realNetwork(anna, log, () => tap);
 	const waiting = anna.getByTestId('now-entry-waiting');
-	const before = Number((await waiting.textContent())?.match(/\d+/)?.[0]);
+	const before = waitingTotal(await waiting.textContent());
 	await startTrace(anna, selector, traceText);
 	if (spotCheck) {
 		await startTrace(anna, spotCheck.area, spotCheck.areaText, 'area');
@@ -160,7 +161,7 @@ async function measure(name: string, text: string, inWindow: boolean, selector: 
 	await call(other, 'post', '/v1/tasks', { projectID, title: `Woanders ${Date.now()}` });
 	// "N warten auf dich" follows at once too, not only after the next reload.
 	// At 0 the line has no "warten auf dich" part at all.
-	const counter = await (before - 1 === 0 ? expect(waiting).toHaveCount(0, { timeout: GONE_WITHIN_MS }) : expect(waiting).toContainText(String(before - 1), { timeout: GONE_WITHIN_MS }))
+	const counter = await (before - 1 === 0 ? expect(waiting).toHaveCount(0, { timeout: GONE_WITHIN_MS }) : expect.poll(async () => waitingTotal(await waiting.textContent({ timeout: 500 }).catch(() => null)), { timeout: GONE_WITHIN_MS }).toBe(before - 1))
 		.then(() => `${before} → ${before - 1} in ≤ ${GONE_WITHIN_MS} ms`)
 		.catch(async () => `${before}, nach ${GONE_WITHIN_MS} ms noch „${(await waiting.textContent({ timeout: 500 }).catch(() => ''))?.trim()}“`);
 	await sleep(7000);
@@ -217,8 +218,8 @@ test('card window: handing a question over shows the new person at once', async 
 	await realNetwork(anna, log, () => tap);
 	await startTrace(anna, '[data-testid=card-decide] [data-testid=handover-line]', 'Anna Latenz');
 	tap = Date.now();
-	await decide.getByRole('button', { name: 'Weitergeben', exact: true }).click();
-	await decide.getByRole('combobox', { name: 'Weitergeben an' }).selectOption({ label: 'Ben Latenz' });
+	await decide.getByRole('button', { name: 'Jemand anderem geben', exact: true }).click();
+	await decide.getByRole('combobox', { name: 'Wem geben?' }).selectOption({ label: 'Ben Latenz' });
 	await call(other, 'post', '/v1/tasks', { projectID, title: `Woanders ${Date.now()}` });
 	await sleep(7000);
 	const trace = await stopTrace(anna);
@@ -257,8 +258,8 @@ test('list: accepting a review removes it at once', async () => {
 
 test('list: handing a question over removes it at once', async () => {
 	await measure('Liste: Frage weitergeben', 'Hell oder Dunkel?', false, '[data-testid=for-me-card]', 'Hell oder Dunkel?', async (s) => {
-		await s.getByRole('button', { name: 'Weitergeben', exact: true }).click();
-		await s.getByRole('combobox', { name: 'Weitergeben an' }).selectOption({ label: 'Ben Latenz' });
+		await s.getByRole('button', { name: 'Jemand anderem geben', exact: true }).click();
+		await s.getByRole('combobox', { name: 'Wem geben?' }).selectOption({ label: 'Ben Latenz' });
 	});
 });
 

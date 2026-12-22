@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './support/systemprotokolle';
 import { signedInPage } from './support/session';
 
 // Card 82DC34E0 (Lino 5.12.): after accepting a review, answering a question or handing a question over, the entry went away,
@@ -142,8 +142,8 @@ test('handing a question over: the entry goes away once', async () => {
 	await expect(card('Montag oder Dienstag?')).toBeVisible();
 	await startTrace(anna, 'Montag oder Dienstag?');
 	const c = card('Montag oder Dienstag?');
-	await c.getByRole('button', { name: 'Weitergeben', exact: true }).click();
-	await c.getByRole('combobox', { name: 'Weitergeben an' }).selectOption({ label: 'Ben Flacker' });
+	await c.getByRole('button', { name: 'Jemand anderem geben', exact: true }).click();
+	await c.getByRole('combobox', { name: 'Wem geben?' }).selectOption({ label: 'Ben Flacker' });
 	await expectGoneForGood('Montag oder Dienstag?');
 });
 
@@ -169,8 +169,8 @@ test('handing a question over while a refresh is loading: the entry goes away on
 	await refreshInFlightMine();
 	await startTrace(anna, 'Früh oder Spät?');
 	const c = card('Früh oder Spät?');
-	await c.getByRole('button', { name: 'Weitergeben', exact: true }).click();
-	await c.getByRole('combobox', { name: 'Weitergeben an' }).selectOption({ label: 'Ben Flacker' });
+	await c.getByRole('button', { name: 'Jemand anderem geben', exact: true }).click();
+	await c.getByRole('combobox', { name: 'Wem geben?' }).selectOption({ label: 'Ben Flacker' });
 	await expectGoneForGood('Früh oder Spät?');
 });
 
@@ -234,8 +234,8 @@ test('overview: handing a question over while a refresh is loading, the new pers
 	await expect(item.getByTestId('handover-line')).toContainText('Anna Flacker');
 	await refreshInFlight(/\/v1\/questions/);
 	await startTrace(anna, 'Hell oder Dunkel?', 'Ben Flacker');
-	await item.getByRole('button', { name: 'Weitergeben', exact: true }).click();
-	await item.getByRole('combobox', { name: 'Weitergeben an' }).selectOption({ label: 'Ben Flacker' });
+	await item.getByRole('button', { name: 'Jemand anderem geben', exact: true }).click();
+	await item.getByRole('combobox', { name: 'Wem geben?' }).selectOption({ label: 'Ben Flacker' });
 	// The new person shows at once, not only after the slow reload (reads take 2.5 s here).
 	await expect.soft(item.getByTestId('handover-line')).toContainText('Ben Flacker', { timeout: 1500 });
 	await sleep(9000);

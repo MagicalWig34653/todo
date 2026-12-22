@@ -1,8 +1,9 @@
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { expect, test, type APIRequestContext, type Locator, type Page } from '@playwright/test';
+import { expect, test, type APIRequestContext, type Locator, type Page } from './support/systemprotokolle';
 import { connect, mcp } from './support/oauth';
 import { signedInPage } from './support/session';
+import { waitForStableVisuals } from './support/visuals';
 
 // Card 8727B0D2: a pure receipt is a small mark on the message (arrived, passed on, working, done), not a reply. Real backend,
 // real OAuth connection, real MCP calls (react_to_comment); the person reacts in the browser. Marks sit under the message in the
@@ -28,7 +29,7 @@ async function shot(name: string, focus?: Locator) {
 		for (const scheme of ['light', 'dark'] as const) {
 			await page.emulateMedia({ colorScheme: scheme });
 			await focus?.scrollIntoViewIfNeeded();
-			await page.waitForTimeout(600);
+			await waitForStableVisuals(page);
 			await page.screenshot({ path: join(SHOTS, `${name}-${width}-${scheme}.png`), animations: 'disabled' });
 		}
 	}

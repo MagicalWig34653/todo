@@ -1,10 +1,11 @@
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from './support/systemprotokolle';
 import { readFileSync, mkdirSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { signedInPage } from './support/session';
 import { makePdf } from './support/pdf';
+import { waitForStableVisuals } from './support/visuals';
 
 // Card 4667F414: a review names the attachments to look at; the others stay reachable but folded away.
 // Against the real backend with a fresh database: scripts/web-check.sh review-attachments
@@ -51,7 +52,8 @@ async function openCard(title: string) {
 	await expect(dialog().getByTestId('card-decide')).toBeVisible();
 }
 async function loaded() {
-	await expect.poll(() => page.evaluate(() => [...document.querySelectorAll<HTMLImageElement>('[data-testid="review-file"] img')].every((i) => i.complete && i.naturalWidth > 0))).toBe(true);
+	// A tile a phone folds away is display:none, its lazy picture never loads.
+	await expect.poll(() => page.evaluate(() => [...document.querySelectorAll<HTMLImageElement>('[data-testid="review-file"] img')].filter((i) => i.checkVisibility()).every((i) => i.complete && i.naturalWidth > 0))).toBe(true);
 }
 async function noOverflow() {
 	const w = await page.evaluate(() => ({ doc: document.documentElement.scrollWidth, inner: window.innerWidth }));
@@ -192,6 +194,78 @@ test('card detail without a list stays as before', async () => {
 	await expect(dialog().getByTestId('comment-attachment')).toHaveCount(1);
 });
 
+// Card 5E6CA66C: four places on a phone, the upload time once above the grid, pictures shown whole.
+test.describe('file tiles', () => {
+	const elf = { title: 'Elf Entwürfe', id: '' };
+	const tiles = () => row(elf.title).getByTestId('review-file').filter({ visible: true });
+	const more = () => row(elf.title).getByTestId('review-files-more');
+	const heading = () => row(elf.title).getByTestId('review-files').getByRole('heading');
+	const times = () => row(elf.title).getByTestId('review-file-time');
+	/** The server stamps each upload itself and a run may cross a minute, so the list gets the times the test needs. */
+	async function stampUploads(of: (filename: string) => string) {
+		await page.route(`**/v1/tasks/${elf.id}/attachments`, async (route) => {
+			const response = await route.fetch();
+			const list = (await response.json()) as { filename: string; createdAt: string }[];
+			await route.fulfill({ response, json: list.map((a) => ({ ...a, createdAt: of(a.filename) })) });
+		});
+	}
+
+	test.beforeAll(async () => {
+		const projectID = (await (await page.request.get(`/v1/tasks/${named.id}/context`)).json()).task.projectID as string;
+		elf.id = (await post<{ id: string }>('/v1/tasks', { projectID, title: elf.title })).id;
+		const ids: string[] = [];
+		for (let n = 1; n <= 10; n++) ids.push(await upload(elf.id, `kachel-${n}.png`, 'image/png', Buffer.concat([image('windkarte'), Buffer.from(`#elf${n}`)])));
+		ids.push(await upload(elf.id, 'Konzept-Kacheln.pdf', 'application/pdf', PDF));
+		await post(`/v1/tasks/${elf.id}/review`, { summary: 'Zehn Kacheln und das Konzept.', agentName: 'Claude Code', attachmentIDs: ids });
+	});
+	test.afterAll(async () => {
+		await page.unrouteAll({ behavior: 'wait' });
+		await page.setViewportSize({ width: 1280, height: 900 });
+	});
+
+	test('a phone shows four tiles with the PDF, a computer six pictures and the PDF', async () => {
+		await page.setViewportSize({ width: 390, height: 844 });
+		await openReviews();
+		await expect(tiles()).toHaveCount(4);
+		await expect(tiles().nth(3)).toContainText('Konzept-Kacheln.pdf');
+		await expect(more()).toHaveText('Alle 11 Dateien zeigen');
+		await more().click();
+		await expect(tiles()).toHaveCount(11);
+		await expect(more()).toHaveText('Weniger zeigen');
+		await more().click();
+		await expect(tiles()).toHaveCount(4);
+		await page.setViewportSize({ width: 1280, height: 900 });
+		await expect(tiles()).toHaveCount(7);
+		await expect(more()).toBeVisible();
+		// The narrow card of the overview board on a computer is not a phone: it keeps its six pictures and the PDF.
+		await page.goto('/overview');
+		const card = page.getByTestId('oc-card').filter({ hasText: elf.title });
+		await expect(card.getByTestId('review-file').filter({ visible: true })).toHaveCount(7);
+		expect((await card.boundingBox())!.width, 'a narrow card, two columns').toBeLessThan(448);
+	});
+
+	test('pictures in the tiles show whole', async () => {
+		await openReviews();
+		await expect(tiles().first().locator('img')).toHaveCSS('object-fit', 'contain');
+	});
+
+	test('one upload time stands once above the grid', async () => {
+		await stampUploads(() => '2025-12-14T17:10:00Z');
+		await openReviews();
+		await expect(heading()).toHaveText('Zum Ansehen (11) · hochgeladen 14.12.2025, 18:10');
+		await expect(times()).toHaveCount(0);
+		await page.unrouteAll({ behavior: 'wait' });
+	});
+
+	test('differing upload times stay in the tiles', async () => {
+		await stampUploads((name) => (name === 'kachel-1.png' ? '2025-12-13T09:00:00Z' : '2025-12-14T17:10:00Z'));
+		await openReviews();
+		await expect(heading()).toHaveText('Zum Ansehen (11)');
+		await expect(times().first()).toHaveText('Hochgeladen 13.12.2025, 10:00');
+		await page.unrouteAll({ behavior: 'wait' });
+	});
+});
+
 // Pictures for the acceptance (B2, B4): the review list with several reviews (one names many files and a PDF), "Für dich",
 // a PDF opened in the app, a card with very many attachments (Lino's case: 209) unfolded, and the unfolded file chat.
 const many = { title: 'Startseite neu gestalten', id: '' };
@@ -245,7 +319,7 @@ for (const width of [390, 1280]) {
 			const phone = width === 390;
 			const size = phone ? 'handy' : 'computer';
 			const shot = async (scene: string) => {
-				await page.waitForTimeout(400);
+				await waitForStableVisuals(page);
 				await noOverflow();
 				await page.screenshot({ path: `${SHOTS}/${scene}-${size}-${name}.png` });
 			};

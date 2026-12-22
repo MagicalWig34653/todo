@@ -106,6 +106,8 @@ struct DeployCompareFile: Content, Equatable {
     var wasRolledBack: Bool? = nil
     /// The open pull request that holds this server state already (card D784060E): no second pull from the list.
     var pullRequest: DeployPullRequestRef? = nil
+    /// Card DE32C0E7: the server change of a closed server pull request is in the compared commit (0: request not known).
+    var takenOverIn: Int? = nil
 }
 
 extension DeployCompareFile {
@@ -513,9 +515,14 @@ struct DeployService: Sendable {
                     }
                 if !conflicts.isEmpty {
                     let contents = try await app.deployTransport.read(conn, paths: conflicts.map(\.serverPath))
-                    let known = await DeployHistory.known(conflicts.compactMap { f in contents[f.serverPath].map { (f.serverPath, f.path, $0) } },
-                                                          client: source.client, commit: source.info.commit)
-                    for i in files.indices where known.contains(files[i].serverPath) { files[i].uploadState = "older" }
+                    let read = conflicts.compactMap { f in contents[f.serverPath].map { (serverPath: f.serverPath, repoPath: f.path, data: $0) } }
+                    let known = await DeployHistory.known(read, client: source.client, commit: source.info.commit)
+                    // Card DE32C0E7: taken over from a closed server pull request is as good as known.
+                    let pulled = await pulledOutcome(id, projectID: t.projectID, repository: source.info.repository, commit: source.info.commit, uploaded: last, files: read)
+                    for i in files.indices where known.contains(files[i].serverPath) || pulled.takenIn[files[i].serverPath] != nil {
+                        files[i].uploadState = "older"
+                        files[i].takenOverIn = pulled.takenIn[files[i].serverPath]
+                    }
                     result.files = files
                 }
             }
@@ -548,7 +555,7 @@ struct DeployService: Sendable {
                         }
                         let file = DeployUploadFile(path: files[i].serverPath, data: content)
                         let missing = DeployPHPDependencies.requiredPaths(in: file).compactMap { candidates in
-                            candidates.contains(where: available.contains) ? nil : candidates.first
+                            candidates.contains(where: available.contains) || rules.keepsOut(candidates) ? nil : candidates.first
                         }
                         if !missing.isEmpty { files[i].requiredUploads = Array(Set(missing)).sorted() }
                     }
@@ -570,7 +577,7 @@ struct DeployService: Sendable {
                 }
             }
             if var files = result.files {
-                try await markPulled(id, files: &files)
+                try await markPulled(id, projectID: t.projectID, files: &files)
                 result.files = files
             }
             app.logger.info("deploy compare ok", metadata: ["target": .string(id.uuidString), "files": .stringConvertible(result.files?.count ?? 0)])

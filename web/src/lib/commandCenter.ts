@@ -1,5 +1,6 @@
 import type { CommandCard, CommandCenter, CommandLane, CommandSummary, LaneKey, Progress, UpdateItem } from './api.js';
 import { readJSON, writeJSON } from './localPrefs.js';
+import { waitingOf } from './waitingDeploys.js';
 
 /** Fixed lane order of ADR 0014; the server always returns the lanes in this order. */
 export const LANE_ORDER: LaneKey[] = ['running', 'question', 'review', 'ready', 'blocked', 'done'];
@@ -45,14 +46,17 @@ export function orderedLanes(lanes: CommandLane[] | null | undefined, titles: (k
  * Number that deserves attention in the sidebar: questions, reviews and plans that concern this account (own or not
  * assigned, ADR 0043; older servers only know the totals), plus confirmations and access requests.
  */
-export function attentionCount(s: Pick<CommandSummary, 'openQuestions' | 'pendingReviews'> & Partial<Pick<CommandSummary, 'pendingConfirmations' | 'pendingAccessRequests' | 'plansWaiting' | 'concerningQuestions' | 'concerningReviews' | 'concerningPlans'>> | null | undefined): number {
+export function attentionCount(s: Pick<CommandSummary, 'openQuestions' | 'pendingReviews'> & Partial<Pick<CommandSummary, 'pendingConfirmations' | 'pendingAccessRequests' | 'pendingRoleRequests' | 'pendingAssistantRequests' | 'plansWaiting' | 'concerningQuestions' | 'concerningReviews' | 'concerningPlans' | 'waitingDeploys'>> | null | undefined): number {
 	if (!s) return 0;
 	return (
+		waitingOf(s).length +
 		(s.concerningQuestions ?? s.openQuestions) +
 		(s.concerningReviews ?? s.pendingReviews) +
 		(s.concerningPlans ?? s.plansWaiting ?? 0) +
 		(s.pendingConfirmations ?? 0) +
-		(s.pendingAccessRequests ?? 0)
+		(s.pendingAccessRequests ?? 0) +
+		(s.pendingRoleRequests ?? 0) +
+		(s.pendingAssistantRequests ?? 0)
 	);
 }
 

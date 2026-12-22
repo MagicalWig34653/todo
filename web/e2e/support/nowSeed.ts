@@ -1,4 +1,4 @@
-import { expect, type APIRequestContext, type Page, type Route } from '@playwright/test';
+import { expect, type APIRequestContext, type Page, type Route } from './systemprotokolle';
 import { createHash } from 'node:crypto';
 
 /**

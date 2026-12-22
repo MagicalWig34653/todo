@@ -1,5 +1,208 @@
 # Arbeitsplan
 
+## Checkpoint 22.12.2026 – Holen: sofort, ohne Zurücksetzen (`E5A5DEC2`, f-be13c562)
+
+Zweig `brain/deploy-pull-edit-role`: PWA, Server, Vertrag, Handbuch, Tests (Stand in [STATUS](STATUS.md)). Weiter: PR, CI, Merge, E2E auf `main`, Version `v0.10.0` markieren, damit CI das Image baut; Update auf dem Server macht Lino.
+
+## Checkpoint 20.12.2026 – Projekte „nur lokal“ fürs Sprechen (`1645237C`, f-ca1eb4be)
+
+Zweig `brain/1645237c-voice-local-only`: Backend, Oberfläche, MCP, Tests (`VoiceBrainReplyTests`, `MCPVoiceToolsTests`, E2E `voice-local-only*.spec.ts`). Weiter: Prüfläufe, PR, CI, Squash-Merge; kein Deploy.
+
+## Offene Punkte aus dem STATUS-Archiv (Stand 20.12.2026)
+
+Beim Aufteilen von `STATUS.md` (Karte 94D54719) aus den Einträgen bis 08.12. gesammelt. Datum = Eintrag im Archiv (`archiv/STATUS-2026-10.md`, `-11.md`, `-12.md`), dort steht der Zusammenhang. Weggelassen ist, was spätere Einträge oder der Code als erledigt zeigen. Stichproben gegen den Code; der Rest ist **nicht neu geprüft** und vor einem Auftrag kurz nachzusehen.
+
+### Bei Lino oder am Live-System
+- Server-Deploys: viele Einträge enden mit „Deploy bei Lino“. Welcher Stand live ist, zeigt nur der Server; danach Clients neu verbinden bzw. Runner neu bauen, wo der Eintrag es verlangt.
+- 08.12. Sammel-Entscheiden mit HTTP 500: vor dem nächsten Deploy die Server-Logs ziehen (Befehl im Eintrag, nicht ins Repo); ob der Fix den gemeldeten Fall trifft, ist offen. Antworten des Live-Servers beim Auftrag-Holen des Runners: Ursache unbelegt.
+- 19.–22.11. Kommentarfehler `DA09D11A`: Lino nach Gerät und Fehlertext fragen oder Live-Logs lesen.
+- 05.12. „PWA mobil zu breit“: Bestätigung auf dem echten iPhone (Frage `1C9CF90B`); Ansicht mit 335 Deploy-Dateien ungeprüft.
+- Telefon: Live-Ursache „Verbindung nicht möglich“, Reverse Proxy mit WebSocket-Upgrade, `TODO_VOICE_LOCAL_ONLY_PROJECTS` in Produktion, Gespräch am Mac.
+- Deploy-Funktion: eigene GitHub-App anlegen und mit zwei echten Konten erproben (`CE1DAD7D`), Probelauf mit echtem Test-Server, `intern.brandt-vk.de` freigeben, danach Phase 4; ob die eigene Adresse ab Werk gesperrt bleibt.
+- 07.12. `/mcp/dot` (`51779C08`): öffentliche HTTPS-Adresse, Durchlauf mit ChatGPT (`AAA3A830`); ChatGPT als MCP-Client live bestätigen.
+- Entscheidungen offen: Berechtigungskonzept (elf Punkte, Umsetzung ab `EF38C247`), Verbindungen durchs Brain V1–V4 (`C316D5E1`, `63564342`, `F412FE38`, `6B72921B`), Kundenprojekt-Merkmal `C10D41E1`, Vorauswahl bei Projektgruppen in der Vollmacht, UX-Konzept §8.
+
+### Server und PWA
+- `settings rotate-key` verschlüsselt Deploy- und Webhook-Geheimnisse nicht neu (`KONFIGURATION.md`, am Code bestätigt).
+- `security.deployPrivateTargets` wird noch angenommen, wirkt aber nicht: entfernen oder als Sperrliste neu bauen (am Code bestätigt).
+- „Jetzt“, Warteliste: Tooltip zeigt die rohe ISO-Zeit (`NowWaitingList.svelte`, am Code bestätigt).
+- `scripts/swarm-smoke.sh` läuft nirgends; kein Lauf auf Test-Swarm, `PINNED_NODE` ungedeckt.
+- Grenzen/Schutz: keine Ratenbegrenzung für Deploy-Test/Abgleich und GitHub-Leseanfragen, keine je Projekt; FTPS-Rebinding zwischen Prüfung und Verbindung; Passwortwechsel und Passkey-Widerruf beenden keine Sitzungen; Rate-Limit hinter Reverse Proxy zählt dessen IP; kein Passkey-Step-up beim Erteilen der Brain-Vollmacht; Einwilligung (Datenschutz) wird nur in Clients durchgesetzt.
+- Daten: Listen (Planung, Teams) nicht seitenweise; Suche ohne Index; Kanban-/Aufgabenantworten groß; SyncRecorder vergleicht ganzen Baum; Sync ohne Tombstones bei Kontolöschung; Parser schneidet bei NUL ab, `%`-Zonen und führende Nullen ungeprüft; keine Malware-/Bild-/PDF-Prüfung bei Anhängen.
+- Plätze/Orchestrator: `08F8989E` (Sofort-Platz abholen), Felder `rank`/`priority`/`model`/`deadline` und `orders` melden, „wartet grundlos“ getrennt zählen, Knopf „Zugriff anfragen“, Hilfe-Seite zur Team-Sichtbarkeit.
+- PWA-Kleinkram: Projektseite bei 320 px und 200 % Schrift scrollt waagerecht; Fokus des Standard-`Button` nur als Glow; Knopf „Neu laden“ 28 px; Zähler-Abzeichen zwei-/dreistellig am Handy ungeprüft; Kalender am Handy (B11), Kopfzeile/Glocke (N6); Kalender Stufe B/C (Dauer ziehen, Tagesansicht, Projektfilter, „automatisch gestartet“); Varianten-Review ohne Pfeiltasten; Karten-Tabs Stufe 2 (Diff, Tests, Kosten); Konto-Sperren: Eigentümerwechsel aus der Verwaltung, Export ohne Anhänge.
+- Telefon/Kanal: vollständiger Gesprächstext zum Aufklappen, Aufbewahrung/Export der Kanaldaten, Live-Refresh bei Antworten, Verbrauch in Todolino sichtbar (`usage.yaml` kennt nur Tokens).
+- Fehlende Anbindung: `startOn` fehlt im Sync; Aktivitäts-Label für Brain-Handlungen ohne Karte; `import_plan` auf `done` ohne Folgeaufgabe.
+
+### Apple-App (Repo `todo-apple`)
+- Push des Assistenten (`F23E453D`), Rollenkarte und `TODO_ROLE_REQUEST` in „Für dich“, `TODO_PLAN`/`kind: assignment`, „überholt“-Stand, Reaktionen, Kanalherkunft, Blöcke holen, Seitenleisten-Hinweise (`652BCAD4`), Pipeline-Ausführung, Chat-Reiter (`9D7426AB`), Projektgruppen (`80738AEA`), Telefon (PushKit/CallKit, `4504D313`), `account_disabled`, Build-Status, `buildID` als Listen-ID (`21A79A08`), Neuanlage mit Verbindungsauswahl.
+- Gerätetests durch Lino: Assistent und Auftragsstart durchs Brain (`D4A31014`), Zuständigkeit, iPad-Pfeil und große Schrift, Icon.
+
+### Nie gegen echte Gegenstellen oder Umgebungen geprüft
+- Echter OpenAI-Aufruf/Realtime (`463CB8A9`), echtes APNs, SMTP, S3, GitHub-OAuth, Webhook-Empfänger mit TLS, Claude-CLI-Limitformat.
+- MariaDB-/Linux-Abnahme einzelner Stände (CI deckt SQLite und ausgewählte Läufe), Firefox/WebKit, Safari, `mobile-chrome`, echte Geräte, VoiceOver/Screenreader von Hand.
+- Unstete Tests beobachten: `phone-call`, `live-refresh`, `ui-lists`, `review-note-multiline`, `cold-start-requests`, „invited person“ (`188D611F`), Handy-CLS 0,040.
+
+## Checkpoint 19.12.2026: Gespeicherte Filter (`88FBA735`, f-7a560f15)
+
+- Stand: Backend und PWA fertig, Branch `brain/88fba735-filter-criteria`, Merge nach grüner CI. Nächstes (Apple-Repo, eigener Auftrag): `SavedFilterCriteria` und `OverviewFilter.savableCriteria` um `assignee`, `milestoneID`, `due` ergänzen.
+
+## Checkpoint 19.12.2026 – E2E-Helfer und Handbuch-Abgleich (`86A64122`, `A413EDC9`, f-65458dd1)
+
+Künftige Python-E2E-Skripte und ihre Shell-Starter verwenden `scripts/e2e_lib.py` für Testkonten, HTTP, Prüfungen und Standard-OAuth. Den Handbuch-Abgleich betreut weiterhin `AgentManualTests.testEmbeddedManualIsCurrent` nach der Entscheidung zu `507937F2`. Tests und Belege stehen im aktuellen [Status](STATUS.md).
+
+## Checkpoint 18.12.2026: Mockup Absender und Umschalter (`C7042994`, `152C59C9`, f-6d969fbc)
+
+- Stand: Mockup in `design/ux-konzept/chat-absender/`, Review an `C7042994`. Kein Produktcode, kein Deploy.
+- Nachforderung der Abnahme (B1–B5) eingearbeitet, PDF r3, Tafeln 11 und 12 neu.
+- Nächstes: Linos Antworten zu den sieben Fragen; dann Vertrag (Absenderweg je Nachricht, voraussichtlicher Antwortender, API-Recht je Konto) und Bau in PWA und Apple-Apps.
+
+## Checkpoint 18.12.2026: Datei-Kacheln am Handy (`5E6CA66C`, f-9e948ef1)
+
+- Die drei angenommenen Vorschläge aus 55D37D41 sind gebaut (nur PWA), siehe STATUS und ENTSCHEIDUNGEN. Nächster Schritt: nichts; Deploy bleibt bei Lino.
+
+## Checkpoint 17.12.2026: E2E-Systemprotokolle (`999CD341`, f-7e3cf45f)
+
+- Stand: umgesetzt (`10c81a74`), nur Testcode. Kein Deploy.
+- Voller E2E-Lauf lokal grün (STATUS). Nächstes: PR auf `main`, bei grüner CI mergen; danach E2E-Workflow auf `main` prüfen.
+
+## Checkpoint 17.12.2026 – Runner-Gerät nur an einer Stelle (`0549D080`, f-3662f547)
+
+- Stand: umgesetzt und auf `main`, volle Suite lokal grün (STATUS 17.12.). Kein Deploy.
+- Nächstes: CI auf `main` prüfen.
+
+## Checkpoint 17.12.2026: Wartende Deploys sichtbar (`6F74579B`, f-e2a81ec2)
+
+- Stand: erster Schnitt Web-App samt Server umgesetzt und lokal grün; Details in STATUS 17.12. Kein Deploy.
+- Nächster Schritt: Abnahme durch das Brain; danach `44C2DC50` (Push/Erinnerung) und `92516C58` (iOS); Server-Deploy bei Lino.
+
+## Checkpoint 16.12.2026 – Neuer Plan ersetzt ältere geplante (`378144D4`, f-a4f85327)
+
+- Gemergt als `df1e50ec` (#210); Server `DeployUpload.swift`, Tests `DeployProposalTests`, `DeployUploadTests`, E2E-Abschnitt in `web/e2e/deploy-variant-a.spec.ts`.
+- CI auf `main` grün (`f8a23eea`, `ac0cfb99`). Der Deploy-E2E-Schritt läuft in der CI erst, wenn die Browser-Specs davor grün sind; auf `main` waren zuletzt andere Specs rot (`overview-filter`, ab `ac0cfb99` `card-detail-latency` und `project-chat`, Karte 5F92BD16). Der neue Abschnitt lief lokal grün (`scripts/deploy-variant-a-e2e.sh`, Chromium, hell und dunkel angesehen).
+
+## Checkpoint 16.12.2026 – Abbrechen an einer Stelle (`BE3D7421`, f-1b4cd7b7)
+
+- Stand: auf Branch `t3/auftrag-be3d7421`, volle Suite lokal grün (STATUS 16.12.).
+- Nächstes: PR, CI, Merge. Kein Deploy.
+
+## Checkpoint 16.12.2026 – Listen-Verbesserungen (`1409132C`, f-aa9229ec)
+
+- Stand: ①–⑤ auf Branch `k/1409132c-listen`, `list-polish` grün (STATUS 16.12.).
+- Ganze Web-Suite lokal: bis auf die Bewegungsmessung `answer-no-jump` (Prüfkarte) grün, einzeln wiederholt.
+- Nächstes: PR, CI, Merge, Bilder an die Karte. Kein Deploy.
+
+## Checkpoint 16.12.2026 – Nachtruhe je Konto (`A9A5A6F2`, f-4cfe5e97)
+
+- Stand: auf `main` (PR #205, `600b6c23`), CI und E2E auf `main` grün (STATUS 16.12.).
+- Nächstes: nichts offen; Deploy (mit Migration `call_settings`) bleibt bei Lino.
+
+## Checkpoint 16.12.2026 – Realtime-Werte im Swarm (`A7C6AAEB`, f-11a7bae5)
+
+- Stand: `TODO_REALTIME_*` im Swarm setzbar, auf `main` (PR #206, `37607daf`), CI auf `main` grün (STATUS 16.12.).
+- Nächstes: nichts offen. Kein Deploy.
+
+## Checkpoint 16.12.2026 – Telefon, Dazwischenreden kürzt den Verlauf (`A7BD2F61`, f-f181c2b9)
+
+- Stand: `conversation.item.truncate` im `RealtimeProxy` auf `main` (PR #196, `574c63c5`), CI auf `main` grün (STATUS 16.12.).
+- Nächstes: nichts offen; gegen echtes OpenAI und am Gerät nicht gehört. Kein Deploy.
+
+## Checkpoint 16.12.2026 – Monatslimit in Euro (`1D81916E`, Nachforderung f-208958ab)
+
+- Stand: auf `main` (PR #198 `a2d66435`, PR #201 `bdd6b792`), Bilder an der Karte, neue Prüfanfrage gestellt (STATUS 16.12.).
+- E2E auf `main` wieder grün (`39733f17`, PR #204, Karte `12180897`).
+- Nächstes: Abnahme. Wackliger Test `overview-filter` (Karte `C611B0B3`) behoben seit `5e4b58b8`, belegt am 17.12. (STATUS). Kein Deploy.
+
+## Checkpoint 16.12.2026 – Stimm-Einstellungen (`1D81916E`, f-208958ab)
+
+- Stand: auf `main` (PR #195, `cef5317c`); Nachforderung siehe Checkpoint oben.
+- Nächstes: nichts offen. Kein Deploy.
+
+## Checkpoint 15.12.2026 – Lease der Hintergrund-Worker (`B0DC63E7`, f-a3a0f2fe)
+
+- Stand: gemeinsamer Typ `MaintenanceLease` auf `main` (PR #194, `ca7a68b4`), CI, E2E und Docker publish grün (STATUS oben).
+- Nächstes: nichts offen; der volle MariaDB-Lauf lief nicht (nur Worker- und Lease-Klassen). Kein Deploy.
+
+## Checkpoint 14.12.2026 – Doppelte Helfer, Rest (`090F504D`, f-583b8236)
+
+- Stand: Restpunkte auf `k6/parser-zusammenfuehren` erledigt (STATUS Nachtrag 14.12.).
+- Nächstes: PR, CI, Merge. Kein Deploy.
+
+## Checkpoint 12.12.2026 – Playwright-Wartezeiten (Karte `3A49755F`, f-cf6e78cf)
+
+- Ausgangsstand `6e9b83db` erfasst. Teil-Commits und gemeinsame Helfer sind in `ee2264ce` integriert. PWA 166 → 31 begründete Aufrufe, UX-Konzept 40 → 0. Die Pipeline-Stufe-1-Specs bleiben bei f-a05c103b.
+- PR #158 offen, CI grün. Zwei volle E2E-Läufe mit je 164/165; offen ist nur der schon auf `main` rote `pipeline-layout:chromium` (`B8B5E8F6`), siehe `docs/STATUS.md`.
+
+## Checkpoint 12.12.2026 – Pipeline Stufe 2 (`76496935`, f-f083e891)
+
+- Vertrag, Server und PWA auf `k1/pipeline-stufe2`, PR #159 (Nachweise in `STATUS.md`).
+- Nächste Schritte: Abnahme und Merge von #159; danach meldet der Orchestrator die neuen Felder an `report_seats`/`PUT /v1/seats`. Ein Server ohne 1.8.0 lehnt die neuen Schlüssel per MCP mit `invalid_arguments` ab, dann ohne sie melden.
+
+
+## Checkpoint 12.12.2026 – Pipeline Stufe 1 (`B8B5E8F6`, f-a05c103b)
+
+- Desktop-Nachforderung gemäß `A52CA658`, Produkt `c3639e1c`. Der Maßabgleich und die unabhängige Abnahme bestätigen das Ergebnis. Lino hat Review `70F8309E` mit vier vollständigen Desktopbildern angenommen. Der lokale Gesamtlauf mit 171 Browserkombinationen und der unabhängige Lauf mit drei Pipeline-Specs sind grün. Nach der Integration die Ergebnisse von GitHub-CI an `B8B5E8F6` dokumentieren. Kein Produkt-Deploy.
+- Die Nacharbeit liegt im Produktstand `96fc19fb` aus `t3/pipeline-stage-one-view` bereit. Gemeldete Belegung und „Brain“ bei Test sind lesbar, der Neu-Punkt sitzt in der Kachelecke. Review `D8FCC27E` Version 5 zeigt beide Vorlagenvergleiche und Platz 3 vor und nach dem Wechsel. Gesamtlauf mit 171 Browserkombinationen, 1393 Unit-Tests, drei unabhängige Pipeline-Specs und die Bildsichtung sind grün.
+- Bei Integration die GitHub-Läufe zum Commit prüfen und an `B8B5E8F6` belegen. Die offene Detailfrage bleibt als Hinweis an der Karte. Einbau, Version und Im Einsatz stehen in Stufe 1 auf „Noch keine Meldung“. Der getrennte Bau von Stufe 2 folgt seiner eigenen Karte. Kein Produkt-Deploy.
+- Bildprüfung zu `234cd781`: Kriterienzahlen, Wartezeiten, Uhrzeiten, zugewiesene Abnahme sowie Textabstände anhand vorhandener Daten ergänzt. Die Rückleitung ist Stufe 2. Browser-Test für den fehlenden Kriterienbalken zuerst rot. Gesamtlauf des vorangehenden Stands 168 Kombinationen grün, unabhängige Prüfung grün. Nächster Schritt: Tests, vollständige Bildbelege und Review für den ergänzten Stand, dann Integration und CI.
+- Zweites Review `C9A40770`: Vorlage erneut direkt abgeglichen. In der PWA liegen drei Platzkacheln am Handy nebeneinander, mit Leitungen über und unter der Reihe. Bildschirmkopf, Zahlen, Stauhinweis, Stationskästen, Abnahme-Raute, Übersichtsbereich und Position der Brain-Aufträge folgen der Vorlage. Layout-E2E rot auf `a767c75a`, nach der Angleichung in Chromium grün (390 und 320 px). Nächster Schritt: neue Gesamtaufnahmen und Review, alle Browser für die veröffentlichte Fassung prüfen.
+- Nachforderung: vollständige Zielansicht aus dem Prototyp (Review `A90E384E`). `235c313c` liegt auf `origin/main`. Nacharbeit im selben Worktree: verzweigtes Diagramm, Bewegung entlang der Linie, Projektfilter und Suche, vollständiger Vergleich beider Ansichten. Neuer Test auf dem ersten Stand rot (keine Verbindungen zwischen den belegten Plätzen und Test) und mit der Nacharbeit in Chromium grün. Voller Nachlauf und Bildsichtung vor dem neuen Review.
+- Konzept `bc352b6c` auf main (`993c47a5`). Neuer End-to-End-Test zuerst rot am fehlenden Einstieg.
+- Umgesetzt: eigene Meldung aus `seats` als Pipeline, „Plätze“ bleibt Kapazität und Verwaltung, Teamfreigaben bleiben beim bestehenden Mitgliederüberblick. Keine Vertrags- oder Datenbankänderung. Das Produkt verwendet die vorhandenen Stapel, Zustände und Rechte, der neu ergänzte PDF-Vergleich dokumentiert alle Bewegungen.
+- Lokal abgeschlossen: Build und 1393 PWA-Unit-Tests, Swift/SQLite mit 1692 Fällen (42 übersprungen), 165 Browserkombinationen einschließlich isolierter Nachläufe und neuer Pipeline in allen drei Browsern. Sechsseitiges PDF mit visuell geprüfter Seite 4. 15 Bildbelege mit Prüfzeilen liegen an `B8B5E8F6`.
+- Nächster Schritt: Nacharbeit lokal abnehmen, Bildbelege der gesamten Ansicht an Karte `B8B5E8F6` hängen, erneut Review anfragen, GitHub-CI und unabhängige Prüfung abgleichen. Kein Deploy.
+
+## Checkpoint 12.12.2026 – Konzept Pipeline als Ablaufdiagramm (`A7E53D50`, f-36cdba03)
+
+- Erledigt: Konzept, PDF und Skizzen (Details `docs/STATUS.md`, `docs/konzepte/pipeline-ablaufdiagramm.md`). Nichts gebaut.
+- Lino hat das Konzept am 12.12. freigegeben. Nächster Schritt: Karte `B8B5E8F6`, Pipeline-Seite mit vorhandenen Daten und Umzug der betreffenden Inhalte aus „Plätze“ im selben Schritt. Der Vertrag `seats.yaml` bleibt in Stufe 1 unverändert.
+
+## Checkpoint 11.12.2026 – Assistenz-Chat PWA und Server (`E3B9995F`, f-fcc24891)
+
+- Erledigt: Markdown in der PWA, Karten einmal benannt, 7-Tage-Verlauf, Vertraulichkeitstest (Details `docs/STATUS.md`).
+- Offen: Server-Deploy (Lino); `--safe-mode` im Mac-Runner (todo-apple).
+
+## Checkpoint 10.12.2026 – E2E an der Datumsgrenze (`F4DB7458`, f-e08991ac)
+
+- Beide CI-Fehler lokal reproduziert und mit korrigierten Testdaten grün, siehe `docs/STATUS.md`.
+- Nächster Schritt: PR-CI und vollständigen E2E-Lauf auf `main` gegen `sha-daea83b` belegen.
+
+## Checkpoint 08.12.2026 – Assistent-Runner (`ECBA4F15`, f-3127f9a2)
+
+- Erledigt: Ursache, Runner neu installiert, PWA-Meldung mit Tests (Details `docs/STATUS.md`).
+- App-Meldung gemergt, Build 57 in TestFlight, Assistent antwortet (`runner.log` 17:42:28Z `done`).
+- Offen: Server-Deploy der PWA-Meldung (Lino); HTTP 500 beim Auftrag-Holen mit Server-Logs untersuchen.
+
+## Checkpoint 08.12.2026 – Deploy-Fehlalarm „Benötigt auf dem Server“ (`3B419B1C`, f-b1e77d89)
+
+- Erledigt: Fix, Tests, E2E (Details in `docs/STATUS.md`).
+- Gemergt (`d0859bc9`), CI und E2E grün, Image `sha-d0859bc` geprüft. Offen nur: Server-Deploy (Lino).
+
+## Checkpoint 08.12.2026 – Chat 10c, Nachforderungen (`94781A2B`, f-14e4c3aa)
+
+- Erledigt: Nachforderungen 2–5 auf `k8/chat-10c` (PR #142, todo-apple #67), 6 als „keine App-CI“ gemeldet.
+- Nächste Schritte: Brain setzt Nachforderung 1 um (Kommentar „Auftrag ans Brain: …“ startet sofort) und belegt sie; neuer TestFlight-Build nach Sichtung; Abnahme, Merge, Server-Deploy bei Lino.
+
+## Checkpoint 08.12.2026 – Chat 10c, Kommentar und Auftrag ans Brain (`94781A2B`, f-14e4c3aa)
+
+- Erledigt: Server und PWA (todo PR #142), App (todo-apple PR #67), Build 54 archiviert (Details in `docs/STATUS.md`).
+- Nächster Schritt: PR #142 und todo-apple PR #67 mergen; Server-Deploy (Lino); danach Auftrag ans Brain am Live-Server prüfen.
+
+## Checkpoint 08.12.2026 – PWA ohne „Denksekunde“ (`0923C344`, f-7d9f1d65)
+
+- Erledigt: gemeinsamer Zwischenstand je Unterseite, Messung und Tests (siehe `docs/STATUS.md`, `ENTSCHEIDUNGEN.md`).
+- Nächster Schritt: PR auf `main`, CI und E2E prüfen; Auslieferung bleibt bei Lino.
+
+## Checkpoint 07.12.2026 – Handbuch-Version an einer Stelle (`507937F2`, f-edadc6dd)
+
+- Erledigt: Umsetzung und Probeläufe (siehe `docs/STATUS.md`). Offene PRs mit Handbuch-Änderung setzen beim Rebase zusätzlich `AgentManual.version` und streichen neue Versions-Abschriften in Tests.
+- Nächster Schritt: keiner für diese Karte.
+
+## Checkpoint 07.12.2026 – Chat 10b, Assistent über den Runner (`18182C9A`, f-958c4608)
+
+- Erledigt: Nachforderungen B1–B12 auf `k6/chat-10b-pwa` (PR #122) und `k6/runner-assistent` (todo-apple #49); echter Ablauf mit freigegebenem Runner belegt (`docs/belege/chat-10b-runner-e2e.md`).
+- Nächster Schritt: Abnahme und Merge; Server-Deploy und Runner-Installation bleiben bei Lino. Details in `docs/STATUS.md`.
+
 ## Checkpoint 05.12.2026 (27): Telefon T2-U, PWA-Gesprächsbildschirm (`C40D42B2`, f-c154d42a)
 
 - Erledigt: PR #42 (auf PR #35). Gesprächsbildschirm Variante A mit Kapsel, Fragen-Karte, Z0–Z11, Barge-in, Z10, Warnung und Grenze. E2E phone-call grün; Bilder hell/dunkel 390/1280 an der Karte.
@@ -161,6 +364,15 @@
 
 - Stand: gebaut und offline getestet (STATUS Nachtrag 23). Kein Deploy, kein Eingriff am Server.
 - **Nächster Schritt:** Lino führt `deploy/swarm/update.sh` auf dem Server aus, nachdem der Branch `deploy` neu geschrieben wurde. Hängt dort noch die alte Sperre ohne Angaben, meldet das Skript sie und bietet die Freigabe an, wenn sie verwaist ist.
+
+## Checkpoint 04.12.2026: Löschanträge gebündelt (`E0BAE513`, f-fcfb55d2)
+
+- Stand 12:20: Code fertig, Vitest 1105/1105 grün; Backend-Filterlauf 87/89 (2 Fehler im Testaufbau, behoben, Nachlauf offen); Backend-Gesamtlauf, svelte-check und E2E `deletion-bundles` warten auf einen freien Platz.
+- Nächster Schritt: Prüfungen, Bilder, Push, CI, Validierung, Apple-Branch prüfen, Upload-Tor.
+- Stand 14:12: `DeletionBundleTests` 6/6 und `swift build` grün. E2E 12:55 rot (Upload im neuen Spec ohne Upload-Token, behoben; `action-requests` blieb bei der Passkey-Einrichtung hängen, Ursache offen). Nachlauf und Apple-Tests warten seit über 1 h auf einen `sparsam`-Platz. Nicht gepusht. Apple: uncommittet in `/Users/linolaske/.t3/worktrees/todo/loeschbuendel`.
+- Stand 18:20: Backend und Apple auf `origin/main` rebast. Apple committet (`37d9ef0`, Branch `k1/loeschantraege-buendeln` im Apple-Repo, Worktree `~/.t3/worktrees/todo/loeschbuendel`): TodoCore 640 Tests, 0 Fehler (44 übersprungen), iOS- und Mac-Build grün, beides vor dem Rebase. Nach dem Rebase ist nichts gebaut oder getestet.
+- Blocker: Der Lauf (volle Swift-Suite, Build, E2E) wartete 16:15–18:15 vergeblich auf einen `sparsam`-Platz (rund 50 wartende Prozesse). Nächster Schritt in ruhiger Zeit: volle Suite, `scripts/web-check.sh deletion-bundles action-requests for-you`, Apple-UI-Test mit Bildern (`DeletionBundleUITests`), Push, CI, Validierung, Upload-Tor, TestFlight.
+
 
 ## Checkpoint 04.12.2026 (19): Plätze-Warteschlange gebaut (`15E7AF83` Teil 2, f-875cbf10)
 
@@ -826,7 +1038,33 @@ Siehe STATUS.md (gleicher Titel) und ADR 0025. Backend, Vertrag `contracts/admin
 - [ ] Lokaler Commit `Add MCP planning tools with shared REST operations`: blockiert durch Sandbox-Verbot von `index.lock` im gemeinsamen Git-Verzeichnis außerhalb des Worktrees. Hauptsession muss alle zwölf Dateien erneut explizit stagen (Index enthält drei neue Dateien in älterem Stand) und committen. Vollständiger Patch: `/private/tmp/codex-s2.patch`.
 - [ ] Hauptsession: Board-Fortschritt nachtragen (Werkzeuge fehlen); Merge/Review, Handbuch gesammelt einbetten und Dokumentationstest wieder vereinheitlichen; vollständige Suite außerhalb Socket-Sandbox sowie spätere Linux/MariaDB-Prüfung.
 
+### E0BAE513 Löschanträge gebündelt — Stand 04.12. 23:55 (Fortsetzung f-fcfb55d2, blockiert an Apple)
+- Backend/PWA: PR #44, CI grün; lokal swift test 1458 (1 veralteter Vertragstest, nachgezogen und grün), vitest 1146, web-check deletion-bundles/action-requests/for-you grün. Bilder: docs/screenshots/loeschbuendel/. Merge erst nach Abnahme.
+- Apple (Zweig k1/loeschantraege-buendeln, nur lokal, Worktree ~/.t3/worktrees/todo/loeschbuendel): Mac-Build grün; TodoCore nach Rebase nicht gelaufen; UI-Test nie gelaufen (erst fehlende OAUTH_ISSUER im Testserver, dann Seed-Fehler, beides korrigiert; Wiederholung bekam in 2 h keinen sparsam-Platz). Testserver braucht OAUTH_ISSUER=http://127.0.0.1:<Port>.
+- Offen: Apple-UI-Test und Bilder, Apple-Push, Selbstabnahme, TestFlight, Frage an Lino (überholte Agenten-Anhänge).
+- PWA prüfen: „Ablehnen“ wirkt in einigen Dunkel-Bildern wie deaktiviert; Ergebniskarte nennt weiter „5 Anhänge“, wenn 3 gelöscht wurden.
+
+### E0BAE513 Nachforderung f-fcfb55d2 — Stand 05.12. 03:30
+- PR #44 (a33a337e): CI grün, Konflikte gelöst (Merge von main). Apple-Zweig gepusht (4ce6fe8).
+- Behoben: Vorschau je Datei, sichtbare Anleitung, Titel nach Teilentscheidung, Kontrast „löschen“ hell, Bilder mit Gerät und „Hier prüfen“. „Ablehnen“ dunkel war ein Aufnahmefehler (Farbübergang), Aufnahme korrigiert.
+- Frage an Lino ans Brain gemeldet (Karte stellt das Brain).
+- Offen: iPad-Test/-Bilder, Mac-Build, Apple-Kontrast „löschen“ dunkel, „Claude Code möchte:“ ohne Begründung, TestFlight.
+
 ## Checkpoint 04.12.2026: Blöcke holen (`491F9845`, f-15fd813d)
 
 - Stand: gebaut (STATUS, Nachtrag „Blöcke holen“), PR auf `main`. Kein Deploy.
 - Nächster Schritt: Apple-Parität (Abschnitte holen) als Folgekarte.
+
+## Stand 05.12. mittags (f-e8ead477): Löschanträge gebündelt, Runde 3 und Vollmacht
+
+- E0BAE513: Apple-Befunde behoben (PR todo-apple#24); Bilder und Inventar in `docs/screenshots/loeschbuendel/`.
+- 0843D13A: Brain-Vollmacht entscheidet gebündelte Löschanträge (`list_deletion_requests`, `decide_deletion_requests`), PR #44, Handbuch 1.83.0. Kein Deploy.
+- Offen: Bilder an die Karte (Brain), TestFlight (braucht Sichtung durch das Brain; Build-Nummer erst auf aktuellem `main` reservieren), Mac-Bild des Löschknopfs im Vordergrundfenster.
+
+## Stand 06.12. mittags (f-d7172931): PR #44 auf main gebracht, mergefertig, nicht gemergt
+
+- main zweimal in `k1/loeschantraege-buendeln` gemergt (`abd0828b`, `65b3e143`), Konflikte fachlich gelöst: Handbuch **1.90.0** (main belegt 1.89.0), `oauth-mcp.yaml` **1.40.0** mit `delete_attachments`, `list_deletion_requests`, `decide_deletion_requests` (fehlten dort), `connections.yaml` 1.13.0, `feed.yaml` 1.4.0, `action-requests.yaml` 1.4.0 unverändert höher als main; ADR-Abschnitte beider Seiten behalten. Kopf `1bd0d132`.
+- Tests am Kopf `1bd0d132`: SQLite 1572 Tests, 0 Fehler; MariaDB (12.3, Dev-Container) 1572 Tests, 0 Fehler, 21 übersprungen; Vitest 1278, svelte-check 0 Fehler. CI grün (Run 47620013922).
+- Brain-Validierung `319382f9` rot war ein Umgebungsfehler: Colima-VM-Platte voll (0 Byte frei, MariaDB „No more room in record file“), die roten Tests begannen bei `AccountLockTests`. Nach Platzfreigabe läuft die Suite grün. Lehre: vor MariaDB-Läufen `docker exec todo-dev-db-1 df -h /var/lib/mysql` prüfen.
+- **Nicht gemergt:** Für Code- und Security-Review fehlt ein Beleg (PR ohne Reviews, keine Review-Sitzung zu diesem Branch, nur UX-Abnahmen). 0843D13A berührt Rechte. Rückfrage ans Brain gemeldet; Merge erst nach Beleg oder Freigabe.
+- Deploy-Plan: keine Migration, keine neue Umgebungsvariable; nach Merge Image von main, `deploy/swarm/update.sh --dry-run --tag sha-<neu>`, dann Update durch Lino. Prüfen: „Für dich“ zeigt Löschanträge gebündelt, `list_deletion_requests` ohne Vollmacht `brain_mandate_required`. Apple-Teil: PR todo-apple#24, TestFlight bei Lino.

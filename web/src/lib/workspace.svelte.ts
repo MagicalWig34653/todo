@@ -1,5 +1,7 @@
-import { api, type ProjectMode, type ProjectPrefsChange, type CommandSummary, type Label, type Project, type ProjectPrefs, type SavedFilter, type Task, type Team, type TeamMembership } from './api.js';
+import { api, type ChatUnread, type ProjectMode, type ProjectPrefsChange, type CommandSummary, type Label, type Criteria, type Project, type ProjectPrefs, type SavedFilter, type Task, type Team, type TeamMembership } from './api.js';
 import { directory } from './assignees.svelte.js';
+import { overviewFilters } from './overviewFilters.svelte.js';
+import { applyReadToUnread, forYouTotal, unreadOf } from './chat.js';
 import { attentionCount } from './commandCenter.js';
 import { settle } from './settle.svelte.js';
 import { attentionByProject, markOf } from './sidebarAttention.js';
@@ -9,6 +11,7 @@ import { KEYS, readJSON, writeJSON } from './localPrefs.js';
 import { collectAll } from './planning.js';
 import { sameList } from './liveRefresh.js';
 import { projectColor } from './boardLogic.js';
+import { forgetViews } from './viewCache.js';
 import { descendantIDs, modeOfPrefs, MAX_APPLY_SUBPROJECTS, defaultPrefs, displayChangeToPrefs, favoriteProjects, hasLegacyState, importLegacyState, prefsToDisplay, applyPrefsChange, savePrefs } from './projectState.js';
 
 /** Shared client state of the signed-in workspace: projects, all own tasks (for counts), teams, labels, filters. */
@@ -47,6 +50,8 @@ class Workspace {
 	}
 	/** The last reload of `attention` failed: the marks may be out of date (card 24F7DABC, acceptance round 1). */
 	attentionStale = $state(false);
+	/** "n neu" of the project chats over all visible projects (`GET /v1/me/chat/unread`); null until asked or on an older server. */
+	chatUnread = $state<ChatUnread | null>(null);
 	/** Device-local: collapsed tree nodes. */
 	collapsed = $state<Record<string, boolean>>(readJSON<Record<string, boolean>>(KEYS.collapsed, {}));
 
@@ -58,6 +63,24 @@ class Workspace {
 	/** Questions and reviews waiting for this account per project, blocking ones apart (card 24F7DABC). */
 	projectAttention = $derived(attentionByProject(this.attention));
 	blockingCount = $derived(markOf(this.projectAttention, this.projectAttention.keys()).blocking);
+	/** Number of "Für dich": waiting questions and reviews plus the conversations that concern this account. */
+	forYouCount = $derived(forYouTotal(this.attentionCount, this.chatUnread));
+	/** "n neu" of one project (project chat and card conversations). */
+	chatUnreadOf = (projectID: string | Iterable<string>): number =>
+		typeof projectID === 'string' ? unreadOf(this.chatUnread, projectID) : [...projectID].reduce((n, id) => n + unreadOf(this.chatUnread, id), 0);
+	/** A conversation was opened: its count leaves the account counter at once (no reload). */
+	noteChatRead(projectID: string, key: string, count: number) {
+		if (this.chatUnread) this.chatUnread = applyReadToUnread(this.chatUnread, projectID, key, count);
+	}
+	async reloadChatUnread() {
+		const gen = this.#gen;
+		try {
+			const next = await api.chatUnread();
+			if (gen === this.#gen && JSON.stringify(next) !== JSON.stringify(this.chatUnread)) this.chatUnread = next;
+		} catch {
+			/* keep the old numbers; an older server has no chat counters */
+		}
+	}
 
 	#saving = new Map<string, Promise<unknown>>();
 	#imported = false;
@@ -73,6 +96,8 @@ class Workspace {
 	reset() {
 		this.#gen++;
 		directory.reset();
+		overviewFilters.reset();
+		forgetViews();
 		this.projects = [];
 		this.tasks = [];
 		this.teams = [];
@@ -81,6 +106,7 @@ class Workspace {
 		this.filters = [];
 		this.prefs = {};
 		this.setAttention(null, 0);
+		this.chatUnread = null;
 		this.attentionStale = false;
 		this.projectsLoaded = false;
 		this.projectsFailed = false;
@@ -150,6 +176,21 @@ class Workspace {
 		[this.labels, this.filters] = [labels, filters];
 		this.#metaLoaded = true;
 	}
+	/** The one way to save, change and delete a saved filter: search and overview both call these, so both lists stay equal. */
+	async saveFilter(name: string, criteria: Criteria): Promise<SavedFilter> {
+		const created = await api.createFilter(name, criteria);
+		this.filters = [...this.filters, created];
+		return created;
+	}
+	async changeFilter(f: SavedFilter, changes: { name?: string; criteria?: Criteria }): Promise<SavedFilter> {
+		const updated = await api.updateFilter(f, changes);
+		this.filters = this.filters.map((x) => (x.id === updated.id ? updated : x));
+		return updated;
+	}
+	async removeFilter(id: string): Promise<void> {
+		await api.deleteFilter(id);
+		this.filters = this.filters.filter((x) => x.id !== id);
+	}
 	#metaLoaded = false;
 	#metaLoading: Promise<void> | null = null;
 	/** Labels are loaded after the first content; anything that needs them (quick add parses `@label`) waits for them here. */
@@ -188,7 +229,8 @@ class Workspace {
 			api.listTasks(),
 			Promise.all([api.listTeams(), api.teamInvitations()]),
 			api.commandCenter({ scope: 'account', view: 'list', limit: 1, updatesLimit: 1 }),
-			this.refreshPrefsIfChanged()
+			this.refreshPrefsIfChanged(),
+			this.reloadChatUnread()
 		]);
 		if (gen !== this.#gen) return;
 		if (projects.status === 'fulfilled' && this.projects === was.p && !sameList(this.projects, projects.value)) this.projects = projects.value;
@@ -261,7 +303,7 @@ class Workspace {
 		this.#deferredAt = gen;
 		await api.whenQuiet();
 		if (gen !== this.#gen) return;
-		await Promise.allSettled([this.reloadTeams(), this.ensureMeta(), this.reloadAttention()]);
+		await Promise.allSettled([this.reloadTeams(), this.ensureMeta(), this.reloadAttention(), this.reloadChatUnread()]);
 	}
 
 	/** Moves values that older PWA versions kept in localStorage to the server, once per start while any remain. */

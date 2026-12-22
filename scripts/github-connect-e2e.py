@@ -6,20 +6,19 @@ neither sees or uses the other one's installation. With a real SFTP server (E2E_
 also opens a pull request from their own server into their own repository, and revoked rights stop it.
 Usage: github-connect-e2e.py BASE_URL SCRATCH   (SCRATCH has config.json, github-journal.jsonl, backend.log, the bare repositories)
 """
-import hashlib, json, os, secrets, subprocess, sys, urllib.error, urllib.parse, urllib.request, uuid
-from datetime import datetime, timedelta, timezone
+import hashlib, json, os, subprocess, sys, urllib.parse
+
+from e2e_lib import Checks, HTTP, seed_account
 
 base, scratch = sys.argv[1:3]
 config = json.load(open(os.path.join(scratch, "config.json")))
 github = config["githubURL"]
 SFTP_PORT, SFTP_CONTAINER = os.environ.get("E2E_SFTP_PORT"), os.environ.get("E2E_SFTP_CONTAINER")
 SFTP_PASSWORD = "sftp-Geheim-41d9"
-failures, transcript = [], []
+transcript = []
 
 
-def check(name, cond, detail=""):
-    print(("ok   " if cond else "FAIL ") + name + ("" if cond else f" {str(detail)[:600]}"))
-    if not cond: failures.append(name)
+check = Checks(600)
 
 
 def run(*args, cwd=None):
@@ -31,36 +30,10 @@ def run(*args, cwd=None):
 def sql(statement): return run("sqlite3", "-cmd", ".timeout 5000", os.environ["DB_NAME"], statement).strip()
 
 
-def account(name):
-    user, token = str(uuid.uuid4()).upper(), secrets.token_hex(24)
-    now = datetime.now(timezone.utc)
-    sql(f"INSERT INTO users (id, display_name, is_admin, created_at) VALUES ('{user}', '{name}', 0, {now.timestamp()});")
-    sql(f"INSERT INTO sessions (id, user_id, token_hash, expires_at, created_at) VALUES ('{str(uuid.uuid4()).upper()}', '{user}', "
-        f"'{hashlib.sha256(token.encode()).hexdigest()}', {(now + timedelta(days=1)).timestamp()}, {now.timestamp()});")
-    return user, token
+raw = HTTP("", timeout=120).response
 
 
-class NoRedirect(urllib.request.HTTPRedirectHandler):
-    def redirect_request(self, *a, **k): return None
-
-
-opener = urllib.request.build_opener(NoRedirect)
-
-
-def raw(method, url, body=None, headers=None):
-    data = None
-    h = dict(headers or {})
-    if body is not None: data, h["Content-Type"] = json.dumps(body).encode(), "application/json"
-    try:
-        with opener.open(urllib.request.Request(url, method=method, data=data, headers=h), timeout=120) as r: return r.status, r.read(), r.headers
-    except urllib.error.HTTPError as e: return e.code, e.read(), e.headers
-
-
-def http(method, path, body=None, token=None):
-    status, out, _ = raw(method, base + path, body, {"Authorization": f"Bearer {token}"} if token else None)
-    transcript.append(out.decode(errors="replace"))
-    try: return status, json.loads(out)
-    except Exception: return status, out
+http = HTTP(base, timeout=120, transcript=transcript).json
 
 
 def query(url): return dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(url).query))
@@ -96,7 +69,7 @@ def refs(repo):
 class Person:
     def __init__(self, login, name):
         self.login, self.repo = login, f"{login}/site"
-        self.id, self.session = account(name)
+        self.id, self.session = seed_account(name)
         st, p = http("POST", "/v1/projects", {"name": f"Projekt {name}"}, self.session); self.project = p["id"]
         # The own repository: main equals the own server.
         work = os.path.join(scratch, f"work-{login}"); os.makedirs(os.path.join(work, "css"))
@@ -238,5 +211,5 @@ check("the database dump holds the connection of bob", "'bob'" in database, data
 for label, haystack in (("answer", "\n".join(transcript).replace("\\/", "/")), ("backend log", log), ("database", database)):
     found = [w[:12] for w in ["PRIVATE KEY", "ghs_E2E", "ghu_E2E", "eyJhbGciOi", config["clientSecret"], SFTP_PASSWORD, *key_lines] if w in haystack]
     check(f"no key, token, secret or password in any {label}", not found, found)
-print(f"github connect e2e: {len(failures)} failure(s)")
-sys.exit(1 if failures else 0)
+print(f"github connect e2e: {len(check.failures)} failure(s)")
+sys.exit(1 if check.failures else 0)

@@ -1,5 +1,141 @@
 # Entscheidungen und offene Punkte
 
+## Inhalt
+
+- [Bestätigte Nutzervorgaben](#bestätigte-nutzervorgaben)
+- [Arbeitsannahmen, noch keine endgültigen Nutzerentscheidungen](#arbeitsannahmen-noch-keine-endgültigen-nutzerentscheidungen)
+- [Früh zu klären oder technisch zu entscheiden](#früh-zu-klären-oder-technisch-zu-entscheiden)
+- [Referenzsichtung vom 25.10.2026](#referenzsichtung-vom-25102026)
+- [Konfiguration über die PWA (31.10.2026, ADR 0025)](#konfiguration-über-die-pwa-31102026-adr-0025)
+- [Deploy-Sperre mit Angaben und geführter Freigabe (04.12.2026, Karte 2A623F30)](#deploy-sperre-mit-angaben-und-geführter-freigabe-04122026-karte-2a623f30)
+- [Pages in zwei Jobs, E2E-Schleifen in CI (04.12.2026, Karten 92FA980D und EDE35954)](#pages-in-zwei-jobs-e2e-schleifen-in-ci-04122026-karten-92fa980d-und-ede35954)
+- [UX-Umbau Schritt 3: Navigation in Bereichen (04.12.2026, Karte BF97A6C6)](#ux-umbau-schritt-3-navigation-in-bereichen-04122026-karte-bf97a6c6)
+- [Genaues Datum auf Touch per Langdruck (04.12.2026, Karte 330C57F8)](#genaues-datum-auf-touch-per-langdruck-04122026-karte-330c57f8)
+- [Löschanträge gebündelt (4.12.2026, Karte E0BAE513, ADR 0026 Nachtrag)](#löschanträge-gebündelt-4122026-karte-e0bae513-adr-0026-nachtrag)
+- [Blöcke holen nutzt die Abschnitte des Teil-Uploads (04.12.2026, Karte 491F9845)](#blöcke-holen-nutzt-die-abschnitte-des-teil-uploads-04122026-karte-491f9845)
+- [Plätze-Seite als Lagebild (04.12.2026, Karten 42EBA1D0 und 382D5679)](#plätze-seite-als-lagebild-04122026-karten-42eba1d0-und-382d5679)
+- [„Heute“ enthält Überfälliges, in Zähler und Liste (04.12.2026, Karte DCFF6097)](#heute-enthält-überfälliges-in-zähler-und-liste-04122026-karte-dcff6097)
+- [Anrufe: eigene VoIP-Token-Tabelle, nur das eigene Konto (04.12.2026, Karte 385ECBD5)](#anrufe-eigene-voip-token-tabelle-nur-das-eigene-konto-04122026-karte-385ecbd5)
+- [Anrufe: Nachtruhe 22 bis 7 Uhr und Recht zum Anrufen (04.12.2026, Abnahme f-035a0d1d, Karte 385ECBD5)](#anrufe-nachtruhe-22-bis-7-uhr-und-recht-zum-anrufen-04122026-abnahme-f-035a0d1d-karte-385ecbd5)
+- [Telefon T2, erster Ausbau: Fragen klären per Gespräch (04.12.2026, Karte 47829A7A)](#telefon-t2-erster-ausbau-fragen-klären-per-gespräch-04122026-karte-47829a7a)
+- [Telefon T2-U, PWA-Anzeige (05.12.2026, Karte C40D42B2)](#telefon-t2-u-pwa-anzeige-05122026-karte-c40d42b2)
+- [Vollmacht entscheidet gebündelte Löschanträge (05.12.2026, Karte 0843D13A)](#vollmacht-entscheidet-gebündelte-löschanträge-05122026-karte-0843d13a)
+- [Anzusehende Anhänge am Review (05.12.2026, Karte 4667F414)](#anzusehende-anhänge-am-review-05122026-karte-4667f414)
+- [Lade-Effekte nennen ihre Abhängigkeiten selbst (05.12.2026, Karte 73582398)](#lade-effekte-nennen-ihre-abhängigkeiten-selbst-05122026-karte-73582398)
+- [Alte Sync-Baumansicht entfernt, Wächtertest statt Stehenlassen (05.12.2026, Karte F3B8C445)](#alte-sync-baumansicht-entfernt-wächtertest-statt-stehenlassen-05122026-karte-f3b8c445)
+- [Ein IP-Parser, drei Sperrregeln; gemeinsame Helfer je einmal (05.12.2026, Karte 090F504D)](#ein-ip-parser-drei-sperrregeln-gemeinsame-helfer-je-einmal-05122026-karte-090f504d)
+- [Anhänge: überholt markieren statt Kopien, Namen in der Mitte kürzen (05.12.2026, Karte 6E62CE6E)](#anhänge-überholt-markieren-statt-kopien-namen-in-der-mitte-kürzen-05122026-karte-6e62ce6e)
+- [Gegen Flackern: Daten zentral frisch halten statt je Ansicht (05.12.2026, Karte 82DC34E0)](#gegen-flackern-daten-zentral-frisch-halten-statt-je-ansicht-05122026-karte-82dc34e0)
+- [Nach einer Aktion stimmen Zähler und Name sofort (05.12.2026, Karte 82DC34E0, Nachforderung)](#nach-einer-aktion-stimmen-zähler-und-name-sofort-05122026-karte-82dc34e0-nachforderung)
+- [Exporte ohne Oberflächennutzung gelöscht, auch wenn Tests sie prüfen (05.12.2026, Karte F3B8C445)](#exporte-ohne-oberflächennutzung-gelöscht-auch-wenn-tests-sie-prüfen-05122026-karte-f3b8c445)
+- [Holen startet vom zuletzt hochgeladenen Stand und wartet nie auf das Hochladen (22.12.2026, Karte E5A5DEC2)](#22122026-holen-startet-vom-zuletzt-hochgeladenen-stand-und-wartet-nie-auf-das-hochladen-karte-e5a5dec2)
+- [UX-Umbau Schritt 6: Einstellungen in 10 Seiten (05.12.2026, Karte CA6A7FE4)](#ux-umbau-schritt-6-einstellungen-in-10-seiten-05122026-karte-ca6a7fe4)
+- [Rückgängig-Banner: 30 s, eine Zeile, Server-Fenster bleibt 5 min (05.12.2026, Karte 4411DBA1)](#rückgängig-banner-30-s-eine-zeile-server-fenster-bleibt-5-min-05122026-karte-4411dba1)
+- [Ein Vorschlag je Ziel, Sperre nur für Inhalt außerhalb des Git-Verlaufs (05.12.2026, Karte 6D52838B)](#ein-vorschlag-je-ziel-sperre-nur-für-inhalt-außerhalb-des-git-verlaufs-05122026-karte-6d52838b)
+- [Anhänge in der App ansehen: eine Ansicht, PDF mit pdf.js (05.12.2026, Karte 4667F414) — für Review-Varianten überholt am 15.12. (siehe unten)](#anhänge-in-der-app-ansehen-eine-ansicht-pdf-mit-pdfjs-05122026-karte-4667f414--für-review-varianten-überholt-am-1512-siehe-unten)
+- [Runner-Lauf bekommt ein kurzlebiges MCP-Token, Weg A (05.12.2026, Karte C68A66E3)](#runner-lauf-bekommt-ein-kurzlebiges-mcp-token-weg-a-05122026-karte-c68a66e3)
+- [Eingangsbestätigung ist eine Reaktion, keine Antwort (05.12.2026, Karte 8727B0D2)](#eingangsbestätigung-ist-eine-reaktion-keine-antwort-05122026-karte-8727b0d2)
+- [Einzelne Runner-Bindung widerrufen (05.12.2026, Karte 54374037)](#einzelne-runner-bindung-widerrufen-05122026-karte-54374037)
+- [ChatGPT als MCP-Client: Origin und Basic-Auth (05.12.2026, Karte D59716DA)](#chatgpt-als-mcp-client-origin-und-basic-auth-05122026-karte-d59716da)
+- [Bildansicht mit einem gemeinsamen Zoom-Bauteil; Review-Dateien eindeutig (05.12.2026, Karten 992DDF0D und BE8064D1)](#bildansicht-mit-einem-gemeinsamen-zoom-bauteil-review-dateien-eindeutig-05122026-karten-992ddf0d-und-be8064d1)
+- [06.12.2026: Konto-Schalter „Automatische Starts erlauben“ steht unter Einstellungen › Agenten & Runner (Karte 4418B02D)](#06122026-konto-schalter-automatische-starts-erlauben-steht-unter-einstellungen--agenten--runner-karte-4418b02d)
+- [„Neu vorschlagen“ plant vom Standard-Branch, gemergte PRs warten nicht mehr (06.12.2026, Karte 5CBCED96, Abnahme f-84961703 N1–N3)](#neu-vorschlagen-plant-vom-standard-branch-gemergte-prs-warten-nicht-mehr-06122026-karte-5cbced96-abnahme-f-84961703-n1n3)
+- [Agent zieht eigene Anfragen zurück (06.12.2026, Karte 5E80AD8D)](#agent-zieht-eigene-anfragen-zurück-06122026-karte-5e80ad8d)
+- [Flaky ProjectGroupTests: MariaDB-Sperrreihenfolge (06.12.2026, Karte 37502186)](#flaky-projectgrouptests-mariadb-sperrreihenfolge-06122026-karte-37502186)
+- [Telefon: Einstieg „Mit dem Brain sprechen“ (06.12.2026, Karte 18ADA170, Auftrag f-2fd85630)](#telefon-einstieg-mit-dem-brain-sprechen-06122026-karte-18ada170-auftrag-f-2fd85630)
+- [Telefon: Fehlerarten statt einer Sammelmeldung (06.12.2026, Karte AB95EE20)](#telefon-fehlerarten-statt-einer-sammelmeldung-06122026-karte-ab95ee20)
+- [Telefon: kein Neuversuch ohne Anmeldung, Titel je Fehlerart, keine Fachwörter (06.12.2026, Karte EC801178, Abnahme f-080b9ae2)](#telefon-kein-neuversuch-ohne-anmeldung-titel-je-fehlerart-keine-fachwörter-06122026-karte-ec801178-abnahme-f-080b9ae2)
+- [Reiter „Chat“ im Projekt (06.12.2026, Karte 1E22D7E9, Baukarte 10a PWA, ADR 0050)](#reiter-chat-im-projekt-06122026-karte-1e22d7e9-baukarte-10a-pwa-adr-0050)
+- [Rollenanfragen: Push an die Verwaltung (07.12.2026, Karte F62DE324, Frage F7C6CC0F)](#rollenanfragen-push-an-die-verwaltung-07122026-karte-f62de324-frage-f7c6cc0f)
+- [Chat 10a Nachbesserung 2. Runde (07.12.2026, Abnahme f-da2e60b0, N1–N7)](#chat-10a-nachbesserung-2-runde-07122026-abnahme-f-da2e60b0-n1n7)
+- [Chat 10a Nachbesserung (07.12.2026, Karte 1E22D7E9, Abnahme f-5270e5cd, ADR 0050 Nachtrag)](#chat-10a-nachbesserung-07122026-karte-1e22d7e9-abnahme-f-5270e5cd-adr-0050-nachtrag)
+- [Chat 10b: Assistent in der Seitenleiste über den Runner (07.12.2026, Karte 18182C9A, ADR 0051)](#chat-10b-assistent-in-der-seitenleiste-über-den-runner-07122026-karte-18182c9a-adr-0051)
+- [07.12.2026: Ein freigegebener Runner beantwortet auch Vatys Fragen (Karte 18182C9A, B1)](#07122026-ein-freigegebener-runner-beantwortet-auch-vatys-fragen-karte-18182c9a-b1)
+- [07.12.2026: Mitteilungen des Assistenten laufen über APNs, Anfragen stehen in „Für dich“ (Karte 18182C9A, B5)](#07122026-mitteilungen-des-assistenten-laufen-über-apns-anfragen-stehen-in-für-dich-karte-18182c9a-b5)
+- [Chat 10a Nachbesserung 4 (07.12.2026, Karte 1E22D7E9, Abnahme f-da2e60b0 Runde 3)](#chat-10a-nachbesserung-4-07122026-karte-1e22d7e9-abnahme-f-da2e60b0-runde-3)
+- [Telefon-Einstieg: am Mac reicht vorerst der Hinweis (07.12.2026, Karte 18ADA170, Auftrag f-9d040173)](#telefon-einstieg-am-mac-reicht-vorerst-der-hinweis-07122026-karte-18ada170-auftrag-f-9d040173)
+- [07.12.2026: Dot bekommt ein eigenes Sprachprofil unter `/mcp/dot` (Karte 29C9D538)](#07122026-dot-bekommt-ein-eigenes-sprachprofil-unter-mcpdot-karte-29c9d538)
+- [Telefon: gleiche zwei Knöpfe auf jeder Fehlerseite (07.12.2026, Karte EC801178, Abnahme f-1d429d18)](#telefon-gleiche-zwei-knöpfe-auf-jeder-fehlerseite-07122026-karte-ec801178-abnahme-f-1d429d18)
+- [07.12.2026: Handy-Kopfzeile mit „Assistent“ und „Mit dem Brain sprechen“ (Karten 18182C9A, 18ADA170)](#07122026-handy-kopfzeile-mit-assistent-und-mit-dem-brain-sprechen-karten-18182c9a-18ada170)
+- [07.12.2026: Assistenten-Mitteilungen, Apple-Teil ist eine eigene Karte (Brain, Entscheidung 7B4DCABF; Konzept §10.10)](#07122026-assistenten-mitteilungen-apple-teil-ist-eine-eigene-karte-brain-entscheidung-7b4dcabf-konzept-1010)
+- [07.12.2026: Version des Agentenhandbuchs ist eine Konstante mit genau einem Abgleichtest (Karte 507937F2)](#07122026-version-des-agentenhandbuchs-ist-eine-konstante-mit-genau-einem-abgleichtest-karte-507937f2)
+- [07.12.2026: E2E nach PR #122 (Karte 18182C9A, f-4b881c5b)](#07122026-e2e-nach-pr-122-karte-18182c9a-f-4b881c5b)
+- [08.12.2026: Telefon, nach dem Verbinden zuhören (Karte 691C652C, Abnahme f-728de967)](#08122026-telefon-nach-dem-verbinden-zuhören-karte-691c652c-abnahme-f-728de967)
+- [07.12.2026: Telefon, freies Gespräch (Karte 691C652C)](#07122026-telefon-freies-gespräch-karte-691c652c)
+- [Telefon-Einstieg in der App: kurzer Knopf im Brain-Kopf (08.12.2026, Karte 18ADA170, Auftrag f-f987e4b3)](#telefon-einstieg-in-der-app-kurzer-knopf-im-brain-kopf-08122026-karte-18ada170-auftrag-f-f987e4b3)
+- [08.12.2026: PWA fragt vor „Gespräch löschen“ in der Gesprächszeile (Karte 9D693C74, f-eed136c9)](#08122026-pwa-fragt-vor-gespräch-löschen-in-der-gesprächszeile-karte-9d693c74-f-eed136c9)
+- [08.12.2026: Chat 10c, Auftrag ans Brain läuft über den Kartenkommentar (Karte 94781A2B, ADR 0052)](#08122026-chat-10c-auftrag-ans-brain-läuft-über-den-kartenkommentar-karte-94781a2b-adr-0052)
+- [„Denksekunde“: ein gemeinsamer Zwischenstand für alle Unterseiten (06./08.12.2026, Karte 0923C344)](#denksekunde-ein-gemeinsamer-zwischenstand-für-alle-unterseiten-0608122026-karte-0923c344)
+- [08.12.2026: Beleg-PDF aus der Bildtabelle über `scripts/belege-pdf.py` (Karte 691C652C, f-f361a01b)](#08122026-beleg-pdf-aus-der-bildtabelle-über-scriptsbelege-pdfpy-karte-691c652c-f-f361a01b)
+- [Sammel-Entscheiden: je Eintrag melden, Datenbank-Konflikte wiederholen (08.12.2026, Karte DCF70AB8)](#sammel-entscheiden-je-eintrag-melden-datenbank-konflikte-wiederholen-08122026-karte-dcf70ab8)
+- [08.12.2026: todo-apple ohne App-CI, lokale Läufe genügen als Beleg (Karte 94781A2B, Brain, f-1367305d)](#08122026-todo-apple-ohne-app-ci-lokale-läufe-genügen-als-beleg-karte-94781a2b-brain-f-1367305d)
+- [08.12.2026: „Benötigt auf dem Server“ nur für unverzichtbare Dateien, die ein Upload bringen kann (Karte 3B419B1C, f-b1e77d89)](#08122026-benötigt-auf-dem-server-nur-für-unverzichtbare-dateien-die-ein-upload-bringen-kann-karte-3b419b1c-f-b1e77d89)
+- [Assistent: gekoppelter, aber ungeeigneter Runner (08.12.2026, Karte ECBA4F15)](#assistent-gekoppelter-aber-ungeeigneter-runner-08122026-karte-ecba4f15)
+- [Deploy-Vorlage: Geheimnisse eingeben statt Datei (10.12.2026, Karte 7F49288E)](#deploy-vorlage-geheimnisse-eingeben-statt-datei-10122026-karte-7f49288e)
+- [Deploy-Vorlage nachgebessert: kein Pfad mehr, ein Weg (11.12.2026, Karte 7F49288E, Abnahme f-abb8aa1e)](#deploy-vorlage-nachgebessert-kein-pfad-mehr-ein-weg-11122026-karte-7f49288e-abnahme-f-abb8aa1e)
+- [Assistenz-Chat: Markdown, Kartennamen, Verlauf (11.12.2026, Karte E3B9995F)](#assistenz-chat-markdown-kartennamen-verlauf-11122026-karte-e3b9995f)
+- [Vollmacht nimmt neue Projekte automatisch auf (11.12.2026, Karte 23CF1A21, f-dfa0a4ec)](#vollmacht-nimmt-neue-projekte-automatisch-auf-11122026-karte-23cf1a21-f-dfa0a4ec)
+- [Vollmacht-Aufnahme nachgebessert: ein Satz je Zustand, Person statt Verbindung (12.12.2026, Karte 23CF1A21, Abnahme f-dfa0a4ec)](#vollmacht-aufnahme-nachgebessert-ein-satz-je-zustand-person-statt-verbindung-12122026-karte-23cf1a21-abnahme-f-dfa0a4ec)
+- [Deploy-Vorlage: Schlüssel im echten Terminal einfügen (12.12.2026, Karte 7F49288E, Abnahme f-30044b8f Runde 2)](#deploy-vorlage-schlüssel-im-echten-terminal-einfügen-12122026-karte-7f49288e-abnahme-f-30044b8f-runde-2)
+- [Konzept Pipeline als Ablaufdiagramm: noch nichts entschieden, Plätze-Lagebild gilt weiter (12.12.2026, Karte A7E53D50, f-36cdba03)](#konzept-pipeline-als-ablaufdiagramm-noch-nichts-entschieden-plätze-lagebild-gilt-weiter-12122026-karte-a7e53d50-f-36cdba03)
+- [Pipeline als Ablaufdiagramm: Richtung A, vier Annahmen, Regeln für Bewegung (12.12.2026, Karte A7E53D50, f-1232c185)](#pipeline-als-ablaufdiagramm-richtung-a-vier-annahmen-regeln-für-bewegung-12122026-karte-a7e53d50-f-1232c185)
+- [Pipeline Stufe 1: Richtung A freigegeben (12.12.2026, Karte B8B5E8F6)](#pipeline-stufe-1-richtung-a-freigegeben-12122026-karte-b8b5e8f6)
+- [Playwright: auf Bedingungen warten (12.12.2026, Karte 3A49755F)](#playwright-auf-bedingungen-warten-12122026-karte-3a49755f)
+- [12.12.2026 – Pipeline Stufe 2: rechte Hälfte (`76496935`)](#12122026--pipeline-stufe-2-rechte-hälfte-76496935)
+- [Ein Fehler im Nachladen erreicht jeden Aufrufer (13.12.2026, Karte C1A4A15C)](#ein-fehler-im-nachladen-erreicht-jeden-aufrufer-13122026-karte-c1a4a15c)
+- [Rote Knöpfe: `dark:text-white` mitsetzen (13.12.2026, Karte 2A6C8D83)](#rote-knöpfe-darktext-white-mitsetzen-13122026-karte-2a6c8d83)
+- [Wiederherstellen ist eine Rücknahme der Rücknahme (13.12.2026, Karte 2A6C8D83)](#wiederherstellen-ist-eine-rücknahme-der-rücknahme-13122026-karte-2a6c8d83)
+- [Jedes E2E-Skript läuft in CI oder steht mit Grund auf der Ausnahmeliste (13.12.2026, Karte 55363CAD)](#jedes-e2e-skript-läuft-in-ci-oder-steht-mit-grund-auf-der-ausnahmeliste-13122026-karte-55363cad)
+- [13.12.2026: Server-Assistent bekommt den Projektstand des eigenen Projekts (Karte ED91263D, ADR 0049)](#13122026-server-assistent-bekommt-den-projektstand-des-eigenen-projekts-karte-ed91263d-adr-0049)
+- [Überblick-Filter der PWA filtert im Browser über geladene Karten (13.12.2026, Karte CAD98EE8)](#überblick-filter-der-pwa-filtert-im-browser-über-geladene-karten-13122026-karte-cad98ee8)
+- [Überblick-Filter auf dem Handy: Menüs hinter „Filter“, Trefferzahl oben (14.12.2026, Karte CAD98EE8)](#überblick-filter-auf-dem-handy-menüs-hinter-filter-trefferzahl-oben-14122026-karte-cad98ee8)
+- [14.12.2026: Eine Uhrzeit-Regel in der PWA (`clockTime`, Karte 02D3A49C)](#14122026-eine-uhrzeit-regel-in-der-pwa-clocktime-karte-02d3a49c)
+- [13.12.2026: Playwright-Belege nur 3 Tage (Pflege-Lauf f-5ae1d438)](#13122026-playwright-belege-nur-3-tage-pflege-lauf-f-5ae1d438)
+- [Deploy-Vorlage: eine Env-Vorlage im Wurzelordner, nur Startwerte (14.12.2026, Karte 7F49288E)](#deploy-vorlage-eine-env-vorlage-im-wurzelordner-nur-startwerte-14122026-karte-7f49288e)
+- [Mitteilungen je Projekt: eine Wahl je Konto und Projekt, Erbe vom Elternprojekt (14.12.2026, Karte A2D9D40E, ADR 0053)](#mitteilungen-je-projekt-eine-wahl-je-konto-und-projekt-erbe-vom-elternprojekt-14122026-karte-a2d9d40e-adr-0053)
+- [Eine Zählregel für offene Fragen und Reviews; fertige Karte lässt keine Frage offen (14.12.2026, Karte 8250F06C)](#eine-zählregel-für-offene-fragen-und-reviews-fertige-karte-lässt-keine-frage-offen-14122026-karte-8250f06c)
+- [15.12.2026: Mitteilungs-Wahl beim Zurückkehren in den Tab neu lesen (Karte B46A342F, ADR 0053 Nachtrag 3)](#15122026-mitteilungs-wahl-beim-zurückkehren-in-den-tab-neu-lesen-karte-b46a342f-adr-0053-nachtrag-3)
+- [Review-Dateien in der Apple-App: dieselbe Regel wie in der PWA (15.12.2026, Karte BE8064D1)](#review-dateien-in-der-apple-app-dieselbe-regel-wie-in-der-pwa-15122026-karte-be8064d1)
+- [Tote API-Aufrufe der PWA gelöscht, Wächter sucht selbst (15.12.2026, Karte A9CE47CF)](#tote-api-aufrufe-der-pwa-gelöscht-wächter-sucht-selbst-15122026-karte-a9ce47cf)
+- [15.12.2026: Karte 5483B935 ist die PWA-Stufe von CAD98EE8, keine zweite Lösung (Abnahme f-98b8d966)](#15122026-karte-5483b935-ist-die-pwa-stufe-von-cad98ee8-keine-zweite-lösung-abnahme-f-98b8d966)
+- [PDF einer Review-Variante öffnet in der PWA im neuen Tab (15.12.2026, Karte BE8064D1, Brain-Entscheidung)](#pdf-einer-review-variante-öffnet-in-der-pwa-im-neuen-tab-15122026-karte-be8064d1-brain-entscheidung)
+- [Gespeicherte Filter: ein Speicher- und Löschweg am workspace (15.12.2026, Karte 7943E900)](#gespeicherte-filter-ein-speicher--und-löschweg-am-workspace-15122026-karte-7943e900)
+- [Image-Tags erst nach grünem Stand, :latest dazu (16.12.2026, Karte E1CB7997)](#image-tags-erst-nach-grünem-stand-latest-dazu-16122026-karte-e1cb7997)
+- [Testdaten höchstens so lang wie die Spalte (15.12.2026, Karte C3F47D8E)](#testdaten-höchstens-so-lang-wie-die-spalte-15122026-karte-c3f47d8e)
+- [Eine Lease für alle Hintergrund-Jobs (15.12.2026, Karte B0DC63E7)](#eine-lease-für-alle-hintergrund-jobs-15122026-karte-b0dc63e7)
+- [Tote Textschlüssel und Test-only-Exporte löschen, Wächtertest (16.12.2026, Karte 8715C510)](#tote-textschlüssel-und-test-only-exporte-löschen-wächtertest-16122026-karte-8715c510)
+- [Stimm-Einstellungen in der PWA (16.12.2026, Karte 1D81916E)](#stimm-einstellungen-in-der-pwa-16122026-karte-1d81916e)
+- [Geschlossene Server-Pull-Requests sperren nicht still (15.12.2026, Karte DE32C0E7)](#geschlossene-server-pull-requests-sperren-nicht-still-15122026-karte-de32c0e7)
+- [Telefon: gehörte Länge rechnet der Server (16.12.2026, Karte A7BD2F61)](#telefon-gehörte-länge-rechnet-der-server-16122026-karte-a7bd2f61)
+- [setup.sh behält beim zweiten Lauf alle nicht abgefragten Zeilen (16.12.2026, Karte C880CA18)](#setupsh-behält-beim-zweiten-lauf-alle-nicht-abgefragten-zeilen-16122026-karte-c880ca18)
+- [Anruf nur, wenn ein Gespräch möglich ist (16.12.2026, Karte 08E93117)](#anruf-nur-wenn-ein-gespräch-möglich-ist-16122026-karte-08e93117)
+- [Telefon: Anruf an das Gespräch gebunden (16.12.2026, Karte 77FD6EFF)](#telefon-anruf-an-das-gespräch-gebunden-16122026-karte-77fd6eff)
+- [Web: ein Weg in die Zwischenablage (16.12.2026, Karte 1EA8F580)](#web-ein-weg-in-die-zwischenablage-16122026-karte-1ea8f580)
+- [Web: Listen in „Aufgaben“ und im Projekt sehen gleich aus (16.12.2026, Karte 1409132C)](#web-listen-in-aufgaben-und-im-projekt-sehen-gleich-aus-16122026-karte-1409132c)
+- [PWA: Rückfrage-Karte und Anmelden in klaren Worten (16.12.2026, Karte 5F92BD16, Review 2A8F520C)](#pwa-rückfrage-karte-und-anmelden-in-klaren-worten-16122026-karte-5f92bd16-review-2a8f520c)
+- [Neuer Plan ersetzt ältere geplante, beantragte erst beim nächsten Beantragen (16.12.2026, Karte 378144D4)](#neuer-plan-ersetzt-ältere-geplante-beantragte-erst-beim-nächsten-beantragen-16122026-karte-378144d4)
+- [Telefon: eine Stelle bricht die laufende Antwort ab (16.12.2026, Karte BE3D7421)](#telefon-eine-stelle-bricht-die-laufende-antwort-ab-16122026-karte-be3d7421)
+- [CI: Backend-Image über den Google-Spiegel (16.12.2026, Karte BE3D7421)](#ci-backend-image-über-den-google-spiegel-16122026-karte-be3d7421)
+- [Vollmacht: eigener Schalter „Löschanträge“, Standard aus (17.12.2026, Karte 0843D13A, f-95f70950)](#vollmacht-eigener-schalter-löschanträge-standard-aus-17122026-karte-0843d13a-f-95f70950)
+- [Telefon: Limit-Satz unterbrochen beendet das Gespräch sofort (17.12.2026, Karte CDC7222D, f-283cab2a)](#telefon-limit-satz-unterbrochen-beendet-das-gespräch-sofort-17122026-karte-cdc7222d-f-283cab2a)
+- [Entflechten und Aufräumen: je eine Funktion, keine toten Pfade (17.12.2026, Karten 7BA813D1 und 6F5DEB65, f-b947a81f)](#entflechten-und-aufräumen-je-eine-funktion-keine-toten-pfade-17122026-karten-7ba813d1-und-6f5deb65-f-b947a81f)
+- [Wartende Deploys sichtbar (17.12.2026, Karte 6F74579B, f-e2a81ec2)](#wartende-deploys-sichtbar-17122026-karte-6f74579b-f-e2a81ec2)
+- [Runner-Geräteprüfung an einer Stelle (17.12.2026, Karte 0549D080)](#runner-geräteprüfung-an-einer-stelle-17122026-karte-0549d080)
+- [17.12.2026: Brotkrumen am Handy nur als Zurück-Pfeil (Karte 2759A4CB)](#17122026-brotkrumen-am-handy-nur-als-zurück-pfeil-karte-2759a4cb)
+- [Telefon: Kostenbuchung nach der Antwort (17.12.2026, Karte 46BB1215)](#telefon-kostenbuchung-nach-der-antwort-17122026-karte-46bb1215)
+- [E2E lösen nie ein Programm aus (17.12.2026, Karte 999CD341)](#e2e-lösen-nie-ein-programm-aus-17122026-karte-999cd341)
+- [18.12.2026: Nachbesserung zu 2759A4CB / 0C5168EA nach der Abnahme (f-125e322f)](#18122026-nachbesserung-zu-2759a4cb--0c5168ea-nach-der-abnahme-f-125e322f)
+- [18.12.2026: Aufräumfrist für ungenutzte OAuth-Clients fest im Code (Karte 3CBBE25C)](#18122026-aufräumfrist-für-ungenutzte-oauth-clients-fest-im-code-karte-3cbbe25c)
+- [18.12.2026: Text kürzen mit „…“ nur an einer Stelle (Karte 05A931DF)](#18122026-text-kürzen-mit--nur-an-einer-stelle-karte-05a931df)
+- [18.12.2026: Push für wartende Deploys (Karte 44C2DC50)](#18122026-push-für-wartende-deploys-karte-44c2dc50)
+- [18.12.2026: Assistent mit Umschalter API / Runner, Absender sichtbar (Karten C7042994, 152C59C9)](#18122026-assistent-mit-umschalter-api--runner-absender-sichtbar-karten-c7042994-152c59c9)
+- [18.12.2026: Datei-Kacheln einer Review am Handy knapper (Karte 5E6CA66C, f-9e948ef1; Lino hat die drei Vorschläge an 55D37D41 angenommen)](#18122026-datei-kacheln-einer-review-am-handy-knapper-karte-5e6ca66c-f-9e948ef1-lino-hat-die-drei-vorschläge-an-55d37d41-angenommen)
+- [19.12.2026 – Gemeinsame Test-Fixtures für Python- und Shell-E2E (`86A64122`)](#19122026--gemeinsame-test-fixtures-für-python--und-shell-e2e-86a64122)
+- [18.12.2026: Telefon-Warnzeile nur einmal, keine Pfade in Oberflächentexten (Karte 5D150E0E)](#18122026-telefon-warnzeile-nur-einmal-keine-pfade-in-oberflächentexten-karte-5d150e0e)
+- [19.12.2026: Gespeicherte Filter kennen Zuständigkeit, Meilenstein und Frist (Karte 88FBA735)](#19122026-gespeicherte-filter-kennen-zuständigkeit-meilenstein-und-frist-karte-88fba735)
+- [STATUS.md bleibt kurz (20.12.2026, Karte 94D54719)](#statusmd-bleibt-kurz-20122026-karte-94d54719)
+- [22.12.2026: Übersicht mit Widgets, Konzept (Karte 6D4BB1C9)](#22122026-übersicht-mit-widgets-konzept-karte-6d4bb1c9)
+
 ## Bestätigte Nutzervorgaben
 
 1. Todo und Projektplanung in einer intuitiven Anwendung.
@@ -96,6 +232,11 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
 - Entscheidung: `Timestamp.svelte` ist die einzige Zeitanzeige. Auf Touch öffnet ein Langdruck (500 ms) eine Blase mit der genauen Berliner Zeit; mit Maus bleibt der Tooltip (`title`). Kurzes Tippen auf die Zeit öffnet wie bisher die Karte.
 - Nachtrag Abnahme R2 (04.12.2026): Die genaue Zeit endet auf MEZ/MESZ statt GMT+n. Board-Karten zeigen „erstellt … · geändert …“. Am Handy stehen die Aufgabenzeiten unter dem Titel statt hinter „Weitere Felder“.
 - Grund: Lino wollte „genaues Datum im Tooltip/Langdruck“. Touch-Geräte zeigen `title` nie. Ein Tippen zum Umschalten würde in klickbaren Karten das Öffnen stören.
+## Löschanträge gebündelt (4.12.2026, Karte E0BAE513, ADR 0026 Nachtrag)
+
+- 4.12.2026 – In „Für dich“ werden Löschanfragen je Verbindung, Karte und Art gebündelt; **ein Tipp** bestätigt oder lehnt ab (Einzelauswahl optional). Grund: Lino, „~150 Einzel-Löschanträge sind zu viele“.
+- 4.12.2026 – Gebündelt wird auf dem Server beim Lesen, je Ziel bleibt eine Anfrage. Grund: PWA und Apple-App gleich, bestehende Anfragen eingeschlossen, keine zweite Ausführung.
+- Offen (Lino): Dürfen Agenten eigene, überholte Anhänge ohne Bestätigung entfernen oder nur als „überholt“ markieren? Bis zur Antwort: nein, nur gebündelt bestätigen.
 
 ## Blöcke holen nutzt die Abschnitte des Teil-Uploads (04.12.2026, Karte 491F9845)
 
@@ -155,6 +296,12 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
   - Ein Anruf gehört zum Konto, nicht zu einem Projekt: Er verrät keine Projektdaten über den `reason` hinaus, den der Aufrufer selbst schreibt, und erreicht nur den eigenen Menschen. Ein zusätzliches Projektrecht schützt hier nichts. Die Freigabe ist der OAuth-Scope beim Verbinden; wer der Verbindung `tasks:write` nicht geben will, gibt nur `tasks:read`.
 - Rückweg: `QuietHours` anpassen oder `start_call` eine eigene Scope-Prüfung geben; beides betrifft nur `Calls.swift` und `MCPCallTools.swift`.
 
+### Nachtrag 16.12.2026: Nachtruhe je Konto (Karte A9A5A6F2)
+
+- Entscheidung: Jedes Konto stellt sein Fenster selbst ein (`GET`/`PUT /v1/me/call-settings`, nur Personensitzung), Standard bleibt 22:00 bis 07:00 Uhr. Eigene Tabelle `call_settings` statt des Einstellungs-Dokuments. Gleicher Beginn und Ende wird abgelehnt (`invalid_quiet_hours`). Die Zeitzone bleibt Europe/Berlin. Es gelten die Werte des angerufenen Kontos.
+- Grund: Das Einstellungs-Dokument ist über MCP `update_settings` beschreibbar; wer anruft, darf seine eigene Grenze nicht verschieben. Gleiche Zeiten wären mehrdeutig (nie oder immer Ruhe).
+- Rückweg: Zeile in `CallService.start` entfernen, dann gilt wieder `QuietHours`; Route und Tabelle können stehen bleiben (rein additiv).
+
 ## Telefon T2, erster Ausbau: Fragen klären per Gespräch (04.12.2026, Karte 47829A7A)
 
 - Entscheidung:
@@ -173,6 +320,11 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
   - Eigene Einwilligung fürs Gespräch, einmal je Konto und Gerät (localStorage), wie die App 48BD0E19. Sie unterscheidet sich von der Einwilligung für Sprachnachrichten.
   - E2E mit dem Stub `scripts/realtime-mock.py` (OpenAI Realtime, nie ein echter Aufruf). Der Stub ist wie der Anthropic-Stub in `web-check.sh` und `e2e-ci.sh` eingebunden.
 - Grund: Kein zweiter Weg neben dem Server. Der Weg lokal (7F1575D3) soll ohne Umbau an derselben Stelle erscheinen.
+
+## Vollmacht entscheidet gebündelte Löschanträge (05.12.2026, Karte 0843D13A)
+
+- Entscheidung: Eine Verbindung mit Brain-Vollmacht darf Löschanträge anderer Verbindungen (Anhänge, Kommentare, Kriterien) bestätigen oder ablehnen, mit Zitat, Protokoll und Notiz an der Karte; auf `action_requests` und `DeletionBundles`, kein zweites Datenmodell.
+- Grund: Linos Vorgabe vom 4.12. 18:30. Ändert ADR 0032 („keine Sammelentscheidung per MCP“) nur für diese drei Löscharten.
 
 ## Anzusehende Anhänge am Review (05.12.2026, Karte 4667F414)
 
@@ -258,19 +410,29 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
 
 - Entscheidung:
   - Wird ein Deploy-Plan beantragt (REST `.../request`, MCP `request_deploy`, auch die Freigabe in der PWA beantragt zuerst), werden alle älteren offenen Pläne desselben Ziels `superseded` mit `supersededBy`. Ihr Inhalt wird verworfen; Freigeben antwortet `deploy_plan_superseded`. Später angelegte Pläne bleiben. Kein eigenes Werkzeug zum Zurückziehen: Die Antwort nennt die überholten in `replaced`.
-  - Überholt wird beim Beantragen, nicht beim Planen: Ein Entwurf, den eine Person in der PWA gerade ansieht, oder ein Probeplan eines Agenten verdrängt keinen wartenden Vorschlag.
+  - Ersetzt am 16.12. (Karte 378144D4, siehe unten): Schon ein neuer Plan ersetzt die älteren nur geplanten.
   - Sperren mit Stand aus GitHub prüfen den Git-Verlauf statt nur den letzten Upload: Die Blob-ID des Serverinhalts (roh, LF, CRLF) wird im Verlauf der Datei im geplanten Commit gesucht (`commits?path` und `contents?ref`, je Datei die letzten 10 Fassungen, höchstens 60 Abfragen je Plan oder Abgleich). Treffer = bekannter alter Stand, Grund `older`, keine Sperre. Ohne Treffer, bei GitHub-Fehlern oder über der Grenze bleibt die Sperre (vorsichtig).
   - Gepullt, aber nur in einem Branch, sperrt weiter; erst gemergt (im Verlauf des hochgeladenen Commits) ist der Stand bekannt.
   - Die PWA erklärt `server_changed` in drei Sätzen (was, geht es verloren, Empfehlung) und bietet am Plan „Unterschied ansehen“ (vorhandenes Diff-Panel) und „Als Pull Request holen“ (vorhandener Holen-Weg). Keine zweite Diff- oder Holen-Logik.
 - Grund: Lino (5.12.): zwei Vorschläge für dieselbe Datei und eine Sperre für schon heruntergeladene Serveränderungen verwirren. Der Git-Verlauf ist die Quelle, was „bekannt“ ist; die Blob-ID lässt sich aus dem Serverinhalt selbst rechnen, ohne Dateien herunterzuladen.
 
-## Anhänge in der App ansehen: eine Ansicht, PDF mit pdf.js (05.12.2026, Karte 4667F414)
+## Anhänge in der App ansehen: eine Ansicht, PDF mit pdf.js (05.12.2026, Karte 4667F414) — für Review-Varianten überholt am 15.12. (siehe unten)
 
 - Entscheidung:
   - Alle Anhänge öffnen in einer Ansicht in der App (`FileViewer`), nicht mehr in einem neuen Tab. PDFs zeichnet pdf.js (`pdfjs-dist`, genau 4.10.38) Seite für Seite auf Canvas; das Paket lädt erst beim Öffnen.
   - Der Server bleibt unverändert: die Vorschau-Route liefert weiter nur Bilder, PDFs liest die PWA über `/download`.
   - Einklappen von Dateien geht überall über `FoldToggle` mit dem Wort „Übrige …“; gezählt werden nur Dateien, die die offene Review nicht nennt.
 - Grund: Am Handy laden Browser ein PDF herunter oder zeigen eingebettet nur die erste Seite; die Standalone-PWA verlässt man mit einem neuen Tab. Ein eingebettetes PDF bräuchte dazu eine gelockerte Sandbox-CSP an der Download-Route. Eine Einklapp-Bedienung statt zwei vermeidet widersprüchliche Zahlen (Abnahme B3).
+
+## Runner-Lauf bekommt ein kurzlebiges MCP-Token, Weg A (05.12.2026, Karte C68A66E3)
+
+- Entscheidung:
+  - Lino (18:22, Frage F4D0FDD9): Der Server stellt je Lauf ein MCP-Token aus; der Runner reicht es an Claude Code weiter. Kein dauerhaftes Token auf dem Mac, keine eigene Anmeldung von Claude.
+  - Das Token kommt einmalig in der Antwort auf den Claim (`Run.mcpToken`, `contracts/agents.yaml`). Technisch ein gewöhnliches Access-Token eines verborgenen `OAuthGrant` (`oauth_grants.run_id`, Client „Todolino Runner“): `/mcp` und alle Werkzeuge bleiben unverändert, kein zweiter Authentifizierungsweg.
+  - Reichweite: nur das Projekt des Auftrags (`explicitProjects`), Rechte der Person des Geräts, Scopes ohne `account:*`, `sharing:*`, `teams:*`, `admin:*`, `projects:write`, `filters:write`.
+  - Laufzeit: höchstens 12 h, ohne Refresh-Token; zusätzlich prüft jede `/mcp`-Anfrage den Lauf (`RunMCPToken.isLive`): Lauf beendet, Auftrag nicht mehr offen (Stopp, Abbruch, Eigentümerwechsel), Gerät gesperrt, Grant widerrufen (`OAuthRevocation.run`) oder Token abgelaufen ergibt 401.
+  - Run-Grants erscheinen nicht in der Verbindungsliste, im Teilen-Dialog und in der Brain-Verwaltung (`run_id` nicht leer wird gefiltert).
+- Grund: Lauf und Projekt als Bindung begrenzen den Schaden eines abgegriffenen Tokens; der vorhandene Grant-Pfad liefert Rechteprüfung, Projektbegrenzung und Widerruf ohne neue Logik. Der Runner-Teil (Token an Claude Code übergeben) folgt als eigene Karte im Apple-Repo.
 
 ## Eingangsbestätigung ist eine Reaktion, keine Antwort (05.12.2026, Karte 8727B0D2)
 
@@ -337,3 +499,700 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
 
 - Entscheidung: Der Schalter ist ein Block oben auf der bestehenden Seite (`AutoStartAccount.svelte`, vorhandene API und Texte), keine neue Seite. Hinweise auf Karten nennen diesen Ort und verlinken ihn.
 - Grund: Beim Zusammenlegen zu „Agenten & Runner“ (BF97A6C6 B3, `RunnerPage` entfernt) ging der Block verloren; seither ließ sich der automatische Start in der PWA nicht mehr einschalten.
+
+## „Neu vorschlagen“ plant vom Standard-Branch, gemergte PRs warten nicht mehr (06.12.2026, Karte 5CBCED96, Abnahme f-84961703 N1–N3)
+
+- Entscheidung:
+  - „Neu vorschlagen“ plant immer vom Standard-Branch (`reproposeRef`), nicht mehr vom Branch des alten Vorschlags. Das ersetzt die Zeile „vom selben Branch“ aus dem Status vom 05.12.
+  - `DeployUploadService.pulledBlockers` nennt einen Pull Request nur, solange er bei GitHub offen ist. Gemergt oder geschlossen: kein `pullRequest` am Blocker, die Zeilen in `deploy_pulled_files` dieser Nummer werden gelöscht (wie schon in `openPullHolding`). Ist GitHub nicht erreichbar, bleibt die Angabe stehen.
+  - Der Knopf in der Sperr-Box heißt „Zusammengeführt? Neu vorschlagen“ und steht bei jeder Sperre mit Server-Änderung, auch ohne offenen PR (nach dem Merge ist der Plan noch derselbe, der Knopf ist der Weg weiter). Keine zweite Lösung: derselbe `repropose`-Weg.
+- Grund: „Als Pull Request holen“ öffnet den PR gegen den Standard-Branch. Vom alten Branch geplant, fehlte der Merge im neuen Vorschlag, die Sperre kam wieder (N1).
+
+## Agent zieht eigene Anfragen zurück (06.12.2026, Karte 5E80AD8D)
+
+- Entscheidung:
+  - MCP `withdraw_action_request {id}`: nur Anfragen der eigenen Verbindung (fremde: `not_found`), nur `pending` (sonst `not_pending`), danach Zustand `withdrawn` (Textspalte, **keine Migration**, Rückwärtsweg: Wert bleibt harmlos). Erneutes Zurückziehen ist unschädlich; Bestätigen/Ablehnen danach ist `409 already_decided`. Verbindungs-Anmeldung wertet `withdrawn` wie abgelehnt. Kein REST-Pfad: die Person entscheidet über confirm/reject.
+  - **Keine zweite Sammelanfrage:** Die Bündelung gibt es seit Karte E0BAE513 (Löschanfragen je Verbindung, Karte und Art, `DeletionBundles`); ein erster Entwurf mit eigener Sammelzeile wurde deshalb verworfen. Bündel und Zähler zeigen nur `pending`, zurückgezogene verschwinden also von selbst.
+  - Keine Obergrenze offener Anfragen (im Auftrag optional): Das Bündel entschärft die Flut, ein hartes Limit würde Agenten Aufgaben verwehren.
+- Offen: Kartenübergreifendes Bündeln wäre eine Erweiterung von `DeletionBundles`, nur auf Wunsch des Brains.
+- Grund: Die Brain-Verbindung hatte 49 offene `delete_attachment`-Anfragen, die der Agent nicht zurücknehmen konnte.
+
+## Flaky ProjectGroupTests: MariaDB-Sperrreihenfolge (06.12.2026, Karte 37502186)
+
+- Entscheidung:
+  - `BrainMandateService.grant` liest das Mandat per `FOR UPDATE` (`lockedMandate`) statt plain lesen + sperren: ein plain Read öffnet den Snapshot, und die Grant-Zeile (bei jedem Aufruf der Verbindung `lastUsedAt` geändert) schlug danach mit Fehler 1020 fehl.
+  - `ConnectionService.record` sperrt erst die User-Zeile, dann die Grant-Zeile (wie Mandat/Zugriffsänderung); vorher Deadlock (Grant -> User-FK) gegen `PUT /v1/settings/brain-mandate`.
+- Grund: Test blieb rot unter Last; Ursache im Produktcode, Test unverändert. Belege: 20/20 grün auf MariaDB 13.1 (Snapshot-Isolation an), vorher 1020 reproduziert.
+
+## Telefon: Einstieg „Mit dem Brain sprechen“ (06.12.2026, Karte 18ADA170, Auftrag f-2fd85630)
+
+- Entscheidung:
+  - Eintritt in der PWA: fester Knopf in der Seitenleiste (Desktop), in der Kopfzeile (Handy, jede Ansicht) und an jeder offenen Rückfrage („nur diese Frage“). In der App: fester Knopf über dem Tab-Balken jeder Tab-Wurzel und an offenen Rückfragen.
+  - Sichtbare Zustände statt Verstecken, Reihenfolge: nicht freigeschaltet, Server nicht eingerichtet, Monatsgrenze erreicht, bereit. „Mac offline“ blockiert nicht: Hinweis neben dem Knopf (Brain liest die Antworten später). Konzept 046BF783 Variante A.
+  - Kopfzeile statt Tab: die Handy-Tab-Leiste hat vier feste Ziele; ein fünfter Tab würde Navigation und Gespräch vermischen.
+  - `POST /v1/voice/conversations` nimmt optional `focus {kind,id}`; die Tagesordnung enthält dann genau diese Frage (404 wenn nicht sichtbar, übersprungen bei lokalen Kubus-Fragen). `GET /v1/me/voice-conversation` meldet zusätzlich `routeConfigured` und `brainReachable`.
+  - Offene Karten (großer Dialog) setzen den Rest der Seite auf `inert`; Zustimmung, Erklärung und Gespräch werden deshalb spät eingehängt und per `portal.ts` an `body` gehängt (z-70).
+- Grund: Lino 6.12.: „Erstmal ist die Funktion komplett versteckt, auch in der PWA.“ Eine technische Frage, kein Konzeptentscheid, deshalb nicht als Rückfrage gestellt.
+
+## Telefon: Fehlerarten statt einer Sammelmeldung (06.12.2026, Karte AB95EE20)
+
+- Entscheidung: Beim Gesprächsstart unterscheiden App und PWA „nicht erreichbar“ (kein Netz), „Server lehnt ab“ (mit Code), „Kanal kommt nicht durch“ und „Server erreicht OpenAI nicht“. Der Code wird als „Technik: Code 502“ gezeigt, nie Serverantworttext.
+- Grund: Eine einzige Meldung machte die Ursache bei Linos Test unsichtbar. Der Live-Befund bleibt offen, bis eine Sitzung ihn zeigt.
+
+## Telefon: kein Neuversuch ohne Anmeldung, Titel je Fehlerart, keine Fachwörter (06.12.2026, Karte EC801178, Abnahme f-080b9ae2)
+
+- Entscheidung: Ein 401 beim Gesprächsstart heißt „Nicht mehr angemeldet“ und schickt zur Anmeldung. Ein Neuversuch wird nach jedem Fehler angeboten, außer ohne Recht, bei altem Server und ohne Anmeldung (PWA und App gleich). Die Fehlerseite hat je Fehlerart einen eigenen Titel; Fachwörter (WebSocket, Proxy, Vorschaltung) stehen nicht im Text, der Code bleibt als „Technik: Code …“.
+- Grund: Die Funktion ist für alle Nutzer, nicht für Betreiber. Ein 401 ist keine Serverstörung, ein Neuversuch hilft dort nicht.
+
+## Reiter „Chat“ im Projekt (06.12.2026, Karte 1E22D7E9, Baukarte 10a PWA, ADR 0050)
+
+- Entscheidung:
+  - Der Reiter „Chat“ ist der eine Ort für Projekt-Chat und Kartengespräche. Kopfknopf „Kommentare“ und Kommentar-Dialog entfallen; `/project/<id>/comments` leitet auf `/chat` um.
+  - Projekt-Chat schreiben ab „Bearbeiten“ (Linos Antwort 4.12.), Kartengespräche ab „Kommentieren“, Rückfragen sieht jede Rolle. Der Server erzwingt es (`ProjectCommentService.create`).
+  - Gelesen-Stand je Konto und Gespräch (`chat_reads`), Basis `chat_baseline`: beim Ausrollen ist nichts „neu“.
+  - Verweise im Text als `#[Titel](task:<id>)` und `@[Name](user:<id>)`; `@` löst die Mitteilung aus (Kategorie `mentions`, Standard an). Antworten in eigenen Kartengesprächen: Kategorie `comments` jetzt Standard an. Projekt-Chat je Projekt zuschaltbar (`chat_prefs`).
+  - Vertrag `contracts/chat.yaml`; MCP `list_chat_threads`.
+- Grund: Linos sieben Antworten vom 4.12. (Konzept §10.0). Eine Rechteprüfung auf dem Server, keine zweite in der PWA.
+- Offen: „Rolle ‚Bearbeiten‘/‚Kommentieren‘ anfragen“ fehlt; es gibt noch keinen Anfrageweg für Rollen im Server (nur der Hinweistext steht da).
+
+## Rollenanfragen: Push an die Verwaltung (07.12.2026, Karte F62DE324, Frage F7C6CC0F)
+
+- Entscheidung:
+  - Wer das Projekt verwaltet, bekommt eine Push-Mitteilung (nie die anfragende Person). Das ersetzt „keine Push-Mitteilung“ in den Chat-10a-Einträgen unten. Die Zeile „Jetzt“ bleibt (Frage 013114EF).
+  - Schalter ist die vorhandene Kategorie „Bestätigungen“.
+  - „Inhalte anzeigen“ gilt (07.12.2026, Frage B547FA58): aus = nur „Eine Rollenanfrage wartet auf dich“, an = Person, Projekt und Rolle. Grund: Linos Antwort; Sperrbildschirm und Apples Server sehen ohne Zustimmung keine Namen (ADR 0021).
+  - Tipp öffnet in der heutigen App das Projekt (dort „Freigaben“); „Für dich“ der App kennt die Rollenkarte noch nicht (ADR 0021 Nachtrag).
+- Grund: Linos Antwort 7.12.; kein neuer Schalter und kein neuer Rechteweg.
+
+## Chat 10a Nachbesserung 2. Runde (07.12.2026, Abnahme f-da2e60b0, N1–N7)
+
+- Rollenanfragen erscheinen der Verwaltung (Rolle „manage“) als Karte in „Für dich › Braucht dich“ mit „Rolle vergeben“ (bestehender Grant-Weg) und „Ablehnen“; weiter keine Push-Mitteilung (offen, wie bei Zugriffsanfragen); die Zahl am Eintrag „Für dich“ und „n warten auf dich“ zählen sie mit (`summary.pendingRoleRequests`, Nachbesserung 3).
+- Projektzeile: „n neu“ bleibt ausgeschrieben; wird es eng, werden die zwei Marken zu einer Summe, danach weicht der Eigentümername, dann die Aufgabenzahl. Der Projektname wird nie gekürzt (E2E-Zusicherung in der Bildserie).
+- Die Personenzahl im Kopf des Projekt-Chats kommt vom Server (`readerCount`), weil das Verzeichnis nur Personen mit Bearbeiten-Recht liefert.
+
+## Chat 10a Nachbesserung (07.12.2026, Karte 1E22D7E9, Abnahme f-5270e5cd, ADR 0050 Nachtrag)
+
+- Entscheidung:
+  - **Rollenanfrage** ohne neuen Freigabeweg: `POST /v1/projects/{id}/chat/role-request` legt eine offene Anfrage je Person und Projekt an (`chat_role_requests`) und schreibt `role.requested` ins Projektprotokoll. Wer das Projekt verwaltet, erteilt die Rolle im bestehenden Freigabedialog; die Anfrage zählt dann als beantwortet (kein eigener Zustand „angenommen/abgelehnt“). Es gibt keine zweite Rechteprüfung.
+  - **Mitteilungsschalter** `notifyMentions` und `notifyReplies` je Konto und Projekt (Standard an) in `chat_prefs`, neben `notifyProjectChat`. Die Push-Kategorien `mentions`/`comments` bleiben die globale Obergrenze; der Projektschalter schaltet nur ab.
+  - **„Deine Entscheidung“** nur, wenn die Rückfrage an die Person selbst gerichtet ist (`assigneeID == ich`); ohne Zuweisung „eine Entscheidung“. Der Fragesteller trägt „(Agent)“ nur, wenn er kein `Person` ist.
+  - **Ereigniszeilen** im Projekt-Chat kommen aus dem vorhandenen Projektprotokoll (`GET /v1/activity`), nur Review angefragt, Rückfrage gestellt und Karte erledigt (nur wenn die Karte jetzt erledigt ist); kein neuer Server-Speicher. **„Karte ohne Zugriff“** zeigt ein #-Verweis, dessen Karte `GET /v1/tasks/{id}` mit 403/404 beantwortet.
+  - „Für dich“ zeigt eine Summe (die Achtecke-Markierung sagt nur, dass etwas blockiert).
+- Grund: Befunde B1 bis B10 der Abnahme f-5270e5cd; keine zweite Lösung neben den vorhandenen Wegen (Protokoll, Freigabedialog, Push-Kategorien).
+- Offen: eine Push-Mitteilung an Verwalter bei einer Rollenanfrage gibt es nicht (nur das Projektprotokoll); wenn Lino das will, ist es ein eigener Schritt.
+
+
+## Chat 10b: Assistent in der Seitenleiste über den Runner (07.12.2026, Karte 18182C9A, ADR 0051)
+
+- Entscheidung:
+  - Eigener Warteschlangenweg `assistant_jobs` nach dem Vorbild der Sprachaufträge (Lease, Generation); kein Rückfall auf die Claude-API. ADR 0049 bleibt ein anderer Weg (Kommentar-Antworten des Servers).
+  - Der Server baut den ganzen Prompt aus dem, was die Person sehen darf; der Runner startet `claude` ohne Werkzeuge und ohne Projektordner. Damit gibt es keine zweite Rechteprüfung.
+  - Zugang: nur die Konten der Liste (Verwaltung), auch ein Administrator nur mit Eintrag; die Migration trägt den ältesten Administrator ein. Verwaltungspfad `/v1/admin/assistant-access`, weil `/v1/admin/assistant` schon der API-Assistent ist.
+  - Runner-Fähigkeit `assistent` im selben Heartbeat wie `sprache`; der Sprach-Worker hängt sie an seine Meldung an (der Server behält nur die letzte).
+  - Unter dem Eingabefeld steht immer „Läuft über den Runner · ohne Begrenzung“ (Konzept §10.7); „Runner nicht erreichbar“ steht im Zustandskasten.
+- Grund: Linos Entscheidungen vom 3./4.12. (nur Runner, kein API-Rückfall, nur Lino und Vaty, keine Kundenprojekt-Unterscheidung).
+
+## 07.12.2026: Ein freigegebener Runner beantwortet auch Vatys Fragen (Karte 18182C9A, B1)
+
+- Entscheidung: Ein Administrator der Assistentenliste gibt seinen Runner frei (Verwaltung › Assistent); dann beantwortet er alle Konten der Liste, jeweils nur mit deren Rechten, ohne Sitzungsdateien, Hooks oder Inhalts-Logs auf dem Rechner (`claude --safe-mode --no-session-persistence`). Kein eigener Runner für Vaty.
+- Grund: Konzept §10.6 und Entscheidung des Brain; ohne Freigabe bleibt es beim bisherigen „Runner beantwortet nur sein Konto“.
+
+## 07.12.2026: Mitteilungen des Assistenten laufen über APNs, Anfragen stehen in „Für dich“ (Karte 18182C9A, B5)
+
+- Entscheidung: Kategorie `assistant` im vorhandenen Push-Versand (Anfrage an Administratoren, Ergebnis an die Person, Antwort nach mehr als 20 s); die App verspricht eine Mitteilung nur, wenn `notify` wahr ist. Kein eigener Web-Push.
+- Grund: §10.7/§10.10; es gibt nur diesen Mitteilungsweg.
+
+## Chat 10a Nachbesserung 4 (07.12.2026, Karte 1E22D7E9, Abnahme f-da2e60b0 Runde 3)
+
+- Entscheidung: Die Zeile „Jetzt · n warten auf dich“ auf „Für dich“ zählt offene Rollenanfragen (`summary.pendingRoleRequests`) mit, damit Marke und Zeile dieselbe Zahl zeigen. Kein zweiter Zähler; Bestätigungen, Zugriffsanfragen und Pläne bleiben wie bisher nur an der Marke.
+- Entscheidung: `pendingRoleRequests` gehört im Vertrag `command-center.yaml` 1.17.0 zur Antwort von `getCommandCenter`, der Tagesbericht liefert es nicht.
+- Grund: Befunde R4 und R5 der Abnahme f-da2e60b0 (Runde 3).
+  - Nachtrag: Ohne gebauten Push-Weg versprechen die Texte keine Mitteilung (abweichend von §10.12). Mitteilungen und die Bestätigungsanfrage in „Für dich“ sind ein eigener Schritt.
+
+
+## Telefon-Einstieg: am Mac reicht vorerst der Hinweis (07.12.2026, Karte 18ADA170, Auftrag f-9d040173)
+
+- Entscheidung (Brain, Befund N2): In der Mac-App genügt der sichtbare Eintrag mit dem Hinweis „Am Mac noch nicht möglich“. Das Gespräch am Mac (und der Knopf an Mac-Rückfragen) ist die Folgekarte 1F4B74F6.
+- Grund: Der Einstieg soll jetzt auf main auffindbar sein; das Mac-Gespräch ist eigene Arbeit.
+
+## 07.12.2026: Dot bekommt ein eigenes Sprachprofil unter `/mcp/dot` (Karte 29C9D538)
+
+- Entscheidung:
+  - Eigene Adresse `/mcp/dot` als eigene OAuth-Ressource (RFC 8707). Ein Dot-Token erreicht die vollen Werkzeuge nicht, ein normales Token das Profil nicht. Kein Schema-Umbau: die Ressource steht schon an der Verbindung.
+  - Sechs deutsche Werkzeuge (`was_ist_offen`, `karte_stand`, `frage_beantworten`, `review_entscheiden`, `karte_anlegen`, `ja_speichern`); Rechte immer nur `tasks:read`/`tasks:write`, Projekte aus der Freigabeseite, Rolle der Person (ADR 0037). Keine eigene Rechtelogik.
+  - Speichern in zwei Schritten: Vorschlag (`OAuthSecret` Art `dot_proposal`, 10 Minuten, einmal, an die Verbindung gebunden), dann `ja_speichern` mit den Worten der Person; nur ein klares Ja zählt. Der Server kann nicht beweisen, dass die Person gesprochen hat: Die zweite Sicherung ist die Rückfrage von ChatGPT vor schreibenden Werkzeugen.
+  - Antworten und Review-Entscheidungen gelten als Entscheidung der Person (wie Telefon), `answeredVia` = `dot`, Kommentar „Per Dot …“; Karten mit „Per Dot angelegt.“. Darum zählt das Profil beim Webhook nicht als Agentenarbeit. Speichern und Vorschlag-Sätze sind mit dem Telefon gemeinsam (`AgendaService.choice`/`save`).
+  - Per Sprache gesperrt: Löschen, Deployen, Freigaben, Agentenläufe (kein Werkzeug); Fragen und Optionen, die so etwas verlangen (`BrainResponder.isCritical`); Fragen und Reviews laufender Agentenaufträge.
+  - Kundenprojekte: wie am 05.12. für ChatGPT keine eigene Sperre, es gilt die Freigabe der Verbindung. Die Telefon-Regel „Kubus nicht über OpenAI“ ist hier nicht übernommen.
+  - Jeder Werkzeugaufruf steht in `dot_calls`; die Person liest ihn unter `GET /oauth/grants/{id}/calls`. Aufbewahrung 90 Tage (vorhandene Aufräumroutine).
+- Grund: Lino (6.12.): „eine MCP Schnittstelle mit der ich Dot von OpenAI richtig anbinden kann“. 174 Werkzeuge sind für Sprache zu viele (ANBINDUNG L8/L9).
+
+## Telefon: gleiche zwei Knöpfe auf jeder Fehlerseite (07.12.2026, Karte EC801178, Abnahme f-1d429d18)
+
+- Entscheidung: PWA und App zeigen nach einem Fehler „Erneut versuchen“ (wo es helfen kann) und „Nachricht schreiben“. „Fertig“ steht nach einem normal beendeten Gespräch und bei „Nicht mehr angemeldet“ (abgemeldet lässt sich nichts schreiben). Der Code heißt „Für den Betreiber: Code …“. Ersetzt die Beschriftungen aus dem Eintrag vom 6.12.
+- Grund: Gleiche Störung, gleiches Verhalten; der Fehlertext bietet das Schreiben an, also gibt es dafür einen Knopf.
+
+## 07.12.2026: Handy-Kopfzeile mit „Assistent“ und „Mit dem Brain sprechen“ (Karten 18182C9A, 18ADA170)
+
+- Entscheidung: Beide Einstiege bleiben in der Kopfzeile. Am Handy steht „Mit dem Brain sprechen“ zweizeilig; „Assistent“ behält immer das Wort; in Projektansichten (Projektleiste) und unter 375 px entfällt sein Symbol (das Funkensymbol allein ist unten der Tab „Für dich“). Der Telefonknopf bleibt wie bisher in Projektansichten ein Symbol.
+- Grund: Einzeilig sind beide Wörter bei 390 px breiter als die Zeile (Browsertests rot nach dem Merge von PR #113). Der Telefonknopf soll sichtbar bleiben (Lino 6.12.), der Assistent-Knopf ist Konzept §10.4.
+- Nachweis: `web/e2e/assistant.spec.ts` prüft 390, 360 und 320 px auf Start und Projekt.
+
+## 07.12.2026: Assistenten-Mitteilungen, Apple-Teil ist eine eigene Karte (Brain, Entscheidung 7B4DCABF; Konzept §10.10)
+
+- Entscheidung (Brain, Befund B1/K18 der Abnahme f-958c4608): Der Apple-Teil ist Karte F23E453D (10b App) und nicht Teil der PWA-Karte 18182C9A. Wortlaut: Entscheidung 7B4DCABF an Karte 18182C9A.
+- Auswirkung auf `design/ux-konzept/konzept.md` §10.10 („der Tipp öffnet genau dieses Gespräch“): Mit PR #122 noch nicht erfüllt. Die Mitteilungen gehen als APNs an die Apple-App, die weder Assistent noch Anfrage kennt; ein Tipp öffnet sie nur allgemein. Antwort und Anfrage stehen in der PWA (Seitenleiste „Assistent“, „Für dich“). Der Fall „App im Hintergrund“ und Web-Push für diese Mitteilungen sind ebenfalls nicht gebaut.
+
+
+## 07.12.2026: Version des Agentenhandbuchs ist eine Konstante mit genau einem Abgleichtest (Karte 507937F2)
+
+- Entscheidung: Die Version steht im Produktcode als `AgentManual.version`. Tests lesen sie von dort; nur `AgentManualTests.testEmbeddedManualIsCurrent` vergleicht sie mit der Kopfzeile von `docs/agent-manual.md` und der eingebetteten Fassung. Bei einer neuen Version: Kopfzeile ändern, `scripts/embed-agent-manual.sh`, Konstante ändern. Keine Versionsnummer in andere Tests schreiben.
+- Grund: Die Abschrift stand 7-mal in 5 Testdateien und machte CI rot (`7c7e8298`). Das Auslesen der Kopfzeile zur Laufzeit entfällt (Bericht `docs/pflege/2026-12-04.md`, Vorschlag 3).
+
+## 07.12.2026: E2E nach PR #122 (Karte 18182C9A, f-4b881c5b)
+
+- Kopfzeile am Handy bleibt auch bei 320 px und 200 % Schrift einzeilig (kein Umbruch): Rahmen, Abstände und Avatar enden bei ihrer normalen Pixelgröße, nur das Wort „Assistent“ wächst mit. Grund: Eine mitlaufende dreizeilige Kopfzeile nahm gut 40 % der Höhe (Abnahme f-4b881c5b).
+- Vollbild-Assistent am Handy: Die Seite dahinter ist nicht scrollbar und reserviert keinen Scrollbalken. Grund: `scrollbar-gutter: stable` ließ in Browsern mit klassischem Scrollbalken 15 px Seite neben der Spalte stehen.
+- Verwaltung: eine gemeinsame Kontoliste (`web/src/lib/adminUsers.svelte.ts`) für „Konten“ und „Assistent“, immer über `loadAdminUsers` sortiert geladen. Grund: Die Assistent-Auswahl zeigte gesperrte und anonymisierte Konten noch mit altem Namen.
+
+## 08.12.2026: Telefon, nach dem Verbinden zuhören (Karte 691C652C, Abnahme f-728de967)
+
+- Der Server fordert beim Öffnen keine gesprochene Antwort mehr an; stattdessen ein kurzer Ton aus dem Server (beide Clients spielen ihn wie jede Audio-Meldung). Grund: Konzept Z1 → Z2 und Linos „arbeitet nur die Fragen ab“.
+- Damit die offenen Fragen ohne Sprechen erreichbar bleiben: Knopf „Offene Fragen durchgehen“ (nutzt das vorhandene `control next`).
+- Antwort und Fragekarte stehen nie gleichzeitig da (Platz am Handy, widersprüchliche Stände).
+
+## 07.12.2026: Telefon, freies Gespräch (Karte 691C652C)
+
+- Entscheidung:
+  - Im Gespräch kommen zum Abarbeiten zwei Werkzeuge dazu: `look_up` (Lage, Karte, Projekt) und `hand_to_brain` (Auftrag als „Per Telefon: …“ in #brain). Die Stimme legt selbst nichts an. Sie legt nicht mehr von selbst auf, wenn nichts offen ist.
+  - Keine zweite Lösung: Lage aus `BrainResponder.statusText` (T1), Kartenstand aus `CardLookup` (gemeinsam mit Dot), Quittung wie bei Sprachaufträgen.
+  - Lokal-only-Projekte (Kubus) gibt es für freie Fragen nicht, wie bei der Tagesordnung (fail closed). Die ältere Antwort E34C6945 („läuft normal weiter“) bleibt für diesen Ausbau durch den Eintrag vom 04.12. ersetzt.
+  - Neue Einwilligung einmal je Gerät, weil jetzt auch erfragte Kartenstände an OpenAI gehen.
+- Grund: Lino (7.12.): „arbeitet aber nur die Fragen ab“; Konzept 046BF783 sieht Lagefragen und Aufträge vor. Ist/Soll: `docs/telefon-t2/FREIES-GESPRAECH.md`.
+
+## Telefon-Einstieg in der App: kurzer Knopf im Brain-Kopf (08.12.2026, Karte 18ADA170, Auftrag f-f987e4b3)
+
+- Entscheidung: In der iPhone-App steht „Mit dem Brain sprechen“ über der Tab-Leiste und an Rückfragen; im Kopf des Brain-Verlaufs bleibt kurz „Gespräch“ (Vorlese-Text lang). Der fertige App-Einstieg ist jetzt auf dem App-main (Todo-Apple PR #64).
+- Grund: Der lange Titel verdrängte in der Titelzeile „Brain“ und den Knopf „Anrufe“ (8 UI-Tests rot).
+
+
+## 08.12.2026: PWA fragt vor „Gespräch löschen“ in der Gesprächszeile (Karte 9D693C74, f-eed136c9)
+
+- Entscheidung: „Löschen“ öffnet die Rückfrage in der Zeile, kein Dialog; Wortlaut wie App Build 52 („Gespräch löschen?“, „„Titel“ wird endgültig gelöscht.“, „Abbrechen“ / „Gespräch löschen“). Fokus auf „Abbrechen“, Escape bricht nur die Rückfrage ab.
+- Grund: Löschen ist endgültig; App und PWA verhalten sich gleich.
+
+## 08.12.2026: Chat 10c, Auftrag ans Brain läuft über den Kartenkommentar (Karte 94781A2B, ADR 0052)
+
+- Entscheidung: Das Modell schlägt nur vor (Block in der Antwort), gesendet wird mit dem Tipp der Person über `CommentService`. Ein Auftrag ans Brain ist ihr Kommentar `Auftrag ans Brain: …` an der Karte plus Eintrag in #brain; er braucht eine Karte. Keine Freigabe vor dem Start. Zurückziehen löscht einen Kommentar, bei einem Auftrag folgt eine zweite Zeile.
+- Grund: Webhook und Chat-Wächter melden Personen-Kommentare schon ans Brain; #brain allein liest niemand verlässlich. Keine zweite Warteschlange, keine zweite Rechteprüfung.
+
+## „Denksekunde“: ein gemeinsamer Zwischenstand für alle Unterseiten (06./08.12.2026, Karte 0923C344)
+
+- Entscheidung:
+  - Ein Speicher für die letzte Antwort je Unterseite (`web/src/lib/viewCache.ts`): Für dich, Aufgaben-Segmente, Überblick (Board, Fragen, Reviews, Updates), Jetzt, Projekt, Karte, Aktivität, Plätze, Kosten, Brain. Eine gesehene Seite steht sofort da, die frische Antwort ersetzt sie. Er ersetzt `planningCache.ts` und den eigenen Speicher des Überblicks (der beim Abmelden nie geleert wurde).
+  - Ein Stand wird nur gezeigt, solange seit seiner Anfrage keine eigene Änderung gesendet wurde (`api.writeStamp`) und er höchstens 10 Minuten alt ist. Sonst lädt die Seite wie beim ersten Besuch.
+  - Nur im Arbeitsspeicher; beim Abmelden und Kontowechsel geleert (`workspace.reset`).
+  - Abbruch oder Fehler: der Stand bleibt mit Hinweis stehen. Karte oder Projekt 403/404: der Stand wird verworfen, nicht weiter gezeigt.
+- Grund: Jede Seite startete bei jedem Besuch leer und wartete einen vollen Round-Trip (der Platzhalter ist 150 ms unsichtbar = leere Seite). Das Verfallen nach eigener Änderung verhindert, dass Erledigtes kurz wieder auftaucht (Karte 82DC34E0), ohne Sonderfälle je Ansicht.
+- Bewusst offen: erster Besuch (ein Round-Trip; „Für dich“ zwei, weil Zuständigkeiten vor den Karten da sein müssen), erster Besuch nach eigener Änderung oder nach 10 Minuten, Neuladen der App. Änderungen anderer erscheinen erst mit der frischen Antwort.
+- Messung/Test: `web/e2e/nav-denksekunde.spec.ts`, `web/tests/viewCache.test.ts`.
+- Nachtrag 12.12.2026 (f-09664d87): Der erste Besuch von „Für dich“ wird beim Zeigen/Berühren des Navigationspunkts vorgeladen (`web/src/lib/areaPrime.ts`, über das vorhandene `api.prime`, 4 s Lebensdauer; keine zweite Vorlade-Lösung). Es lädt auch Fragen und Reviews mit denselben Parametern, weil die Ansicht sie erst nach der ersten Antwort holt (zweiter Round-Trip). Aufgaben und Projekte brauchen nichts (Daten schon im Arbeitsbereich). Grund: erster Besuch war die größte verbliebene Wartezeit.
+
+## 08.12.2026: Beleg-PDF aus der Bildtabelle über `scripts/belege-pdf.py` (Karte 691C652C, f-f361a01b)
+
+- Entscheidung: PDFs mit Bildbelegen baut `scripts/belege-pdf.py` aus der Inventar-Tabelle. Es bricht Unterschriften um und prüft danach, dass jede vollständig auf ihrer Seite steht. Sätze des Realtime-Nachbaus in E2E-Bildern müssen zu dem passen, was die Ansicht anbietet, und „du“ verwenden (`web/e2e/phone-call.spec.ts` prüft das).
+- Grund: Das vorherige Wegwerfskript schrieb jede Unterschrift in eine Zeile (28 von 44 abgeschnitten); ein Nachbau-Satz widersprach dem Knopf „Zurück zur Frage“ (Abnahme f-728de967, B3/B4).
+
+## Sammel-Entscheiden: je Eintrag melden, Datenbank-Konflikte wiederholen (08.12.2026, Karte DCF70AB8)
+
+- Entscheidung: `POST /v1/action-requests/decide` antwortet auch bei einem Datenbankfehler mit 200 und meldet den Eintrag als `server_error` (bleibt offen). Bestätigen und Ablehnen wiederholen die ganze Transaktion bis zu viermal, wenn MariaDB sie wegen eines Konflikts abbricht („Record has changed since last read“, „Deadlock found“).
+- Grund: Ein Datenbankfehler bei einem Antrag darf nicht den ganzen Stapel zu 500 machen. Anlass ist Linos HTTP 500 vom 8.12.; **dessen Ursache ist nicht belegt**. Das Wiederholen behebt einen davon getrennten, lokal belegten Fehler (Antrag dauerhaft „failed“, HTTP 200). Wiederholen statt weiterer Sperr-Reihenfolgen, weil es jede Tabelle und jede Löschart abdeckt.
+- Nach Server- oder Netzfehler fragt die PWA den Stand der Anträge ab, bevor sie etwas behauptet; der offene Rest bleibt dasselbe Bündel mit Begründung. Serverfehler tragen im Log die feste Marke `action_requests.decide`.
+
+## 08.12.2026: todo-apple ohne App-CI, lokale Läufe genügen als Beleg (Karte 94781A2B, Brain, f-1367305d)
+
+- Entscheidung: Für todo-apple reichen lokale Testläufe, mit Befehl und Ergebnis als PR-Kommentar. Keine macOS-Runner anlegen.
+- Grund: Entscheidung des Brains; die Läufe sind am PR nachvollziehbar.
+
+## 08.12.2026: „Benötigt auf dem Server“ nur für unverzichtbare Dateien, die ein Upload bringen kann (Karte 3B419B1C, f-b1e77d89)
+
+- Entscheidung:
+  - Keine Voraussetzung: include/require in `if (is_file|file_exists|is_readable(<gleicher Pfad>) [&& …])`, `@include`, Ausschlüsse des Ziels (auch Vorgaben, außerhalb der Einschlüsse) und `*.local.php`. Gilt für den Abgleich und für den Lauf (`DeployPHPDependencies`, `DeployRules.keepsOut`).
+  - Kein grauer Hinweis „optional“: nichts anzeigen, weil es nichts zu tun gibt.
+  - Folge: Ein unbedingtes `require` einer ausgeschlossenen, von Hand gepflegten Datei meldet Todolino nicht mehr; dafür bleibt die Prüfadresse. In Kubus gibt es heute keinen solchen Fall.
+  - `DeployRealProjectTests` prüft den Abgleich gegen den echten Kubus-Checkout (nur lesend, sonst übersprungen).
+- Grund: Linos „Was ist das?“: Ein Test-Stub, den der Deploy ausschließt, sperrte den Upload von `dialog.php`.
+
+## Assistent: gekoppelter, aber ungeeigneter Runner (08.12.2026, Karte ECBA4F15)
+
+- Entscheidung:
+  - PWA und Apple-App leiten den Grund aus der vorhandenen Geräteliste `GET /v1/agents/devices` ab (`runnerGap`), nur wenn `/v1/assistant/status` `paired: false` meldet. Kein neues Serverfeld.
+  - Es gibt zwei Gründe: Das Gerät meldet `assistent` nicht (Runner auf dem Mac aktualisieren, `todo-runner doctor`), oder die Fähigkeit ist für das Gerät abgeschaltet (Runner neu koppeln; einen Schalter gibt es in den Oberflächen nicht).
+  - Den installierten Mac-Runner ersetzt `scripts/install-runner.sh` (Apple-Repository): fest signiert, damit die Schlüsselbund-Freigabe Neubauten übersteht.
+- Grund: Die Daten sind schon da, die Meldung wirkt ohne Server-Deploy. Linos Runner war veraltet, und „Noch kein Runner für dein Konto“ sagte das nicht. Ein ad-hoc signierter Neubau fragt jedes Mal neu am Mac nach dem Schlüsselbund.
+
+## Deploy-Vorlage: Geheimnisse eingeben statt Datei (10.12.2026, Karte 7F49288E)
+
+- Entscheidung:
+  - Geheimnisse werden im Skript eingegeben (verdeckt oder per stdin); das Skript legt das Swarm-Secret selbst an. Zufallswerte (Bootstrap-Token, Konfigurationsschlüssel) erzeugt `setup.sh` ohne Frage.
+  - Ändern rotiert: neues Secret mit versioniertem Namen (`_v2`, `_v3`), alter Name in `<env>.retire`, `update.sh` entfernt ihn erst nach erfolgreichem Rollout. Alte Namen aus dem Bestand bleiben lesbar.
+  - Mehrzeilige Schlüssel (`.pem`, `.p8`) werden eingefügt oder per stdin gegeben, nie als Pfad (Nachbesserung 11.12., siehe unten).
+  - Halb fertige Einrichtung meldet `Einrichtung unvollständig (X fehlt): zuerst deploy/swarm/setup.sh ausführen …` statt Bash-Fehlern.
+  - Secret-Namen werden nicht mehr abgefragt (ableitbar aus dem Stack-Namen).
+- Grund: Lino 9.12.: „Es geht mir um alle Secrets, auch Datenbank“; Vorlage für alle Projekte mit Deploy-Branch. Siehe `docs/DEPLOY-SECRETS.md`. Kein Widerspruch zu ADR 0013/0025 (Oberflächen-Einstellungen bleiben unverändert).
+- Nicht Teil der Vorlage: die Datenbank-Passwortänderung in der MariaDB selbst (Meldung weist darauf hin).
+
+## Deploy-Vorlage nachgebessert: kein Pfad mehr, ein Weg (11.12.2026, Karte 7F49288E, Abnahme f-abb8aa1e)
+
+- Entscheidung:
+  - `setup.sh` fragt die `.p8` nicht mehr als Pfad, sondern nimmt den eingefügten Text (verdeckt, Strg-D). Antwortdatei: `APNS_KEY` oder `APNS_KEY_FILE`. `APNS_KEY_SOURCE` entfällt.
+  - `settings.sh --secret-file`, `secret_from_file` und der Menüpunkt „GitHubSchluessel“ sind gelöscht. Es gibt einen Weg: Menü „Geheimnis“ oder `--secret KEY` (stdin, auch `< datei`).
+  - „Geheimnis“ ist der erste Eintrag des Menüs.
+  - `scripts/swarm-deploy.sh` erklärt eine gescheiterte Migration auf Deutsch (Ursache, letzte Zeilen, nächster Schritt).
+  - Die Übernahmeliste in `docs/DEPLOY-SECRETS.md` stammt aus dem Diff und nennt `scripts/swarm-deploy.sh`.
+- Grund: Abnahme f-abb8aa1e (Needs changes): Pfad-Abfragen widersprachen Linos „kein Pfad“ und waren ein zweiter Weg neben „Geheimnis“ (K2); ohne `swarm-deploy.sh` in der Liste scheitert jede Rotation an der Migration.
+
+## Assistenz-Chat: Markdown, Kartennamen, Verlauf (11.12.2026, Karte E3B9995F)
+
+- Entscheidung:
+  - Eine Markdown-Darstellung für die ganze PWA (`miniMarkdown.ts`, `card/Markdown.svelte`), erweitert statt Bibliothek; nie HTML, Links nur http, https und mailto.
+  - Der Server ersetzt Kurz-IDs je Zeile durch genau einen Titel; das Modell soll den Titel nicht selbst schreiben.
+  - Der Verlauf der letzten 7 Tage kommt aus `activity_events`, beschränkt auf dieselben Projekte bzw. die Karte wie der übrige Kontext (höchstens 60 Einträge). Keine eigene Rechteprüfung.
+- Grund: Linos „Die Nachrichten müssten noch Markdown Support bekommen“ (9.12.) und die Befunde 2 bis 4 der Karte F5347950; ADR 0051 (der Server baut den Prompt nur aus dem, was die Person sehen darf).
+
+## Vollmacht nimmt neue Projekte automatisch auf (11.12.2026, Karte 23CF1A21, f-dfa0a4ec)
+
+- Entscheidung:
+  - Schalter „Neue Projekte automatisch aufnehmen“ je Vollmacht (Spalte `auto_include`), nur durch die Person in der PWA (REST mit Sitzung), nie per MCP; Standard aus, bestehende Vollmachten bleiben aus, die PWA setzt das Häkchen bei neuen Vollmachten vor.
+  - Aufnahme beim Anlegen in `PlanningOperations.createProject` (ein Weg für REST, MCP, Sync), nur wenn alle übergeordneten Projekte von der Vollmacht abgedeckt sind (Ausschlüsse und nicht aufgenommene Projekte halten alles darunter draußen); Protokollzeile mit Grund `mandate.project_auto_added`.
+  - Der Grant der Verbindung bekommt neue Projekte weiterhin nicht von selbst (ADR 0037 Punkt 4 bleibt).
+- Grund: Lino 8.12. „Ich will mich nicht immer neu anmelden“; ADR 0032 Nachtrag 11.12. mit Sicherheitsprüfung. Kein zweiter Weg: dieselbe Vollmacht-Liste und dasselbe Protokoll wie bisher, keine neue Tabelle.
+
+## Vollmacht-Aufnahme nachgebessert: ein Satz je Zustand, Person statt Verbindung (12.12.2026, Karte 23CF1A21, Abnahme f-dfa0a4ec)
+
+- Entscheidung:
+  - Hilfetext der Aufnahme: ein Satz je Zustand (an/aus), kein fester Zusatzsatz; „an“ nennt auch „nur gewählte Projekte“.
+  - Protokoll nennt den Handelnden im Text („von dir in der App“, „von einem Agenten per MCP“); die PWA zeigt für diese Zeilen „Vollmacht der Verbindung …“ statt „ausgeführt von der Verbindung …“. Kein neues Feld, kein Schemawechsel.
+  - ADR 0037 verweist auf den Nachtrag in ADR 0032.
+- Grund: Abnahme f-dfa0a4ec, Befunde 1, 5, 6, 7, 9 (Linos Kritik K1: widersprüchlicher Satz). Kein zweiter Weg: dieselbe Protokollzeile, nur anderer Text.
+
+## Deploy-Vorlage: Schlüssel im echten Terminal einfügen (12.12.2026, Karte 7F49288E, Abnahme f-30044b8f Runde 2)
+
+- Entscheidung:
+  - Eine Funktion `read_pem_input` (`deploy/swarm/secrets.sh`) liest eingefügte Schlüssel für Menü und `setup.sh`; das Echo ist für die ganze Eingabe aus (`stty -echo` mit Trap), nicht je `read -s`. Der Hinweistext erscheint erst nach dem Abschalten des Echos.
+  - Die Eingabe endet an der Zeile `-----END …-----` (oder `END`, ein Strg-D). Geändert nach Abnahme f-b508cfdb: im Terminal wird Zeichen für Zeichen gelesen (`-icanon`), weil zeilenweise ein Strg-D nach einer Zeile ohne Umbruch wirkungslos bleibt; ein Schlussumbruch ist nicht nötig. Die Auswahlliste „Geheimnis“ bleibt nach Eingabe und Ablehnung offen.
+  - Belegt wird nur im echten Terminal (`scripts/test-secrets-tty.sh`, tmux, echtes whiptail), nicht aus einer Datei; der Dateitest (`SETTINGS_TTY`) bleibt für den Inhalt des Secrets.
+- Grund: Der Dateitest sah das Terminal-Echo nicht; die Abnahme fand 1 bis 9 Klartextzeilen in 6 von 6 Versuchen.
+
+## Konzept Pipeline als Ablaufdiagramm: noch nichts entschieden, Plätze-Lagebild gilt weiter (12.12.2026, Karte A7E53D50, f-36cdba03)
+
+- Entscheidung:
+  - Das Konzept (`docs/konzepte/pipeline-ablaufdiagramm.md`) schlägt vor, dass die Pipeline-Seite „was läuft, was hängt, was wartet auf mich“ übernimmt und die Plätze-Seite nur die Kapazität behält. Das würde „Plätze-Seite als Lagebild“ (04.12.) ablösen. Bis Lino Frage 1 beantwortet, gilt der Eintrag vom 04.12. unverändert; gebaut wird nichts.
+  - Wird gebaut, dann Umzug und Verschlankung im selben Schritt: kein Auftrag steht an zwei Orten.
+  - Technischer Weg (selbst entschieden): die bestehende Plätze-Meldung wird additiv erweitert (Station je Eintrag, Block je Projekt für Version und Einsatz), keine zweite Meldung; der Orchestrator liefert auch das Stau-Urteil, der Server rechnet nichts nach.
+- Grund: Lino 12.12. („soll die Pipeline abbilden … was gerade in der Pipeline ist und vor allen Wo … könnte auch die seats ansicht bisschen ablösen“); eine zweite Seite mit denselben Aufträgen wäre eine zweite Lösung (K4), eine zweite Meldung eine zweite Wahrheit.
+
+## Pipeline als Ablaufdiagramm: Richtung A, vier Annahmen, Regeln für Bewegung (12.12.2026, Karte A7E53D50, f-1232c185)
+
+- Entscheidung:
+  - Lino hat den Aufbau gewählt: Richtung A (Bereit, ein Kasten je Platz, Test, Abnahme mit Tor, Einbau, Version, Im Einsatz, gestrichelter Rückweg). Die übrigen vier Fragen der ersten Fassung sind als Annahme eingebaut und änderbar: Plätze behält nur die Kapazität; die Strecke endet bei „Im Einsatz“; eigene Seite unter „Für dich“ mit Hinweiszeile; zuerst nur ansehen.
+  - Zwei Sichten aus denselben Daten: Besitzer (alles) und Mitglied (nur freigegebene Projekte, Alltagswörter, keine Plätze, Konten, Kontingente).
+  - Ein Wort je Sache: „hängt“ gilt für einen Eintrag, „Stau“ für eine Station; beides kommt als Urteil vom Orchestrator. Oben zählt jeder Eintrag einmal (unterwegs = laufen + warten + hängen). Eine Warnfarbe (`--warning`).
+  - Bewegung nur mit Auslöser in den Daten; nach dem Öffnen kein Einflug; höchstens drei Karten zugleich; ab fünf aufgestauten Änderungen wird nichts nachgespielt (neuer Stand, Marken, Liste); im Hintergrund-Tab steht alles; `prefers-reduced-motion` ersetzt jede Bewegung durch einen direkten Wechsel. Nur `transform`, `opacity` und SVG.
+  - Keine geschätzte Fertigstellung, solange es keine gemessenen Durchlaufzeiten gibt; fehlende Angaben heißen „Noch keine Meldung“.
+  - Weiter gilt: „Plätze-Seite als Lagebild“ (04.12.) bis zum Bau; technischer Weg wie im Eintrag f-36cdba03 (Plätze-Meldung additiv erweitern, keine zweite Meldung).
+- Grund: Lino 12.12. („mehr und detaillierteren Überblick“ für ihn und Vaty; „special Features … Animationen, Bewegung“); Abnahme f-36cdba03 (widersprüchliche Stau-Zahlen, zwei Wörter für dasselbe). Prototyp und Tabellen: `docs/konzepte/pipeline-ablaufdiagramm.md`.
+
+## Pipeline Stufe 1: Richtung A freigegeben (12.12.2026, Karte B8B5E8F6)
+
+- Lino hat die Endfassung `bc352b6c` freigegeben. Pipeline erscheint unter „Für dich“ und übernimmt das Auftragslagebild für das eigene Konto. „Plätze“ behält die Kapazitäts- und Verwaltungsangaben. Diese Ablösung gilt mit der Auslieferung von Stufe 1.
+- Stufe 1 nutzt vorhandene Meldungen, einschließlich der vorhandenen Warteschlangen-Aktionen. Test und laufende Prüfung sind nur so weit getrennt, wie die Warteschlange sie benennt. Für Einbau, Version und Einsatz zeigt die App „Noch keine Meldung“. Weitere Meldungen und die eigene Pipeline-Sicht für Mitglieder folgen in späteren Stufen.
+- „Stau“ setzt in Stufe 1 einen gemeldeten hängenden Eintrag voraus. Wartende ohne dieses Urteil heißen nur „warten“. Ein eigenständiges Stationsurteil kommt frühestens mit Stufe 2.
+- Stufe 1 zählt gemeldete Karten einmal je `taskID`, ältere Meldungen über Projekt und Titel, sofern beides vorliegt. Eine Karte auf einem belegten Platz hat Vorrang vor ihrer Warteschlangenzeile. Plätze ohne Urteil werden als „ohne Einschätzung“ ausgewiesen. Prüfungen ohne benannten Prüfer warten in „Abnahme“. Die Kapazitätszahl für ausgelassene Plätze bleibt auf „Plätze“.
+- Die Markierung „Neu seit deinem Besuch“ verwendet je Konto im Browser gespeicherte Prüfsummen für die zuletzt als gesehen markierten Karten. Sie speichert keine Titel, Gründe oder Verläufe. Die erste Meldung bildet den Ausgangspunkt. Neuladen erhält offene Markierungen, „Alles als gesehen markieren“ setzt den Vergleichsstand neu.
+
+## Playwright: auf Bedingungen warten (12.12.2026, Karte 3A49755F)
+
+- Entscheidung: Specs warten auf Bedingungen (`expect`, `locator`, `waitForResponse`, gemeinsame Helfer in `web/e2e/support/`). Ein festes `waitForTimeout` bleibt nur, wo echte Zeit geprüft wird (Server-Ratenlimit, Zeitstempel in Sekunden, „nichts darf passieren“, Gesten, Messfenster) und trägt den Grund als Kommentar.
+- Grund: Feste Pausen waren mal zu kurz (flackernd), mal unnötig lang.
+
+## 12.12.2026 – Pipeline Stufe 2: rechte Hälfte (`76496935`)
+
+- Dieselbe Plätze-Meldung wird additiv erweitert (`seats.yaml` 1.8.0). Neue Werte werden nachsichtig gelesen: ein ungültiger Teil fällt weg, die Meldung bleibt gültig. Grund: Eine neue Angabe darf den laufenden Stand nie verlieren.
+- Server und PWA rechnen kein Stationsurteil aus Zeiten. Stau kommt aus einem hängenden Eintrag (`stuck`) oder aus `jams` des Orchestrators.
+- Kopfzahlen rechts (Abnahme f-f083e891, wie im freigegebenen Prototyp): eine sammelnde Version oder ein Entwurf zählt als „läuft“, mit Stau als „hängt“; ein Einsatz nur, wenn er hängt oder jemand den nächsten Schritt hat. Eine veröffentlichte Version zählt nicht, weil der Orchestrator sie dauerhaft meldet. Links zählen Karten, rechts Versionen.
+- `station` gilt nur an Einträgen vom Typ `pruefung`. Die Version in `contracts/oauth-mcp.yaml` bleibt unverändert, weil sich dort kein Vertrag ändert.
+
+## Ein Fehler im Nachladen erreicht jeden Aufrufer (13.12.2026, Karte C1A4A15C)
+
+- Entscheidung: Keine zweite Lösung aus PR #65 (verdrängter Aufruf wirft). „Für dich“ lädt seit `c08b02ae` nur einmal zur Zeit; wer währenddessen ruft, bekommt dasselbe Ergebnis samt Fehler.
+- Grund: Löst den Flake `assignment.spec.ts` „a failing "Für mich" …“ schon. Der Test hält das Nachladen fest und wäre mit dem alten Stand rot.
+
+## Rote Knöpfe: `dark:text-white` mitsetzen (13.12.2026, Karte 2A6C8D83)
+
+- Entscheidung: Wer die Variante `destructive` mit eigenem vollem Rot überschreibt, setzt auch `dark:text-white`.
+- Grund: `dark:text-destructive` der Variante überlebt ein bloßes `text-white` (2,89:1).
+
+## Wiederherstellen ist eine Rücknahme der Rücknahme (13.12.2026, Karte 2A6C8D83)
+
+- Entscheidung: Ob ein `rollback`-Plan Änderungen zurücknimmt oder wieder einspielt, entscheidet die Oberfläche nur über `takesBack` (Kette der `sourcePlanID`), nicht über `kind`.
+- Grund: `kind` ist in beiden Fällen `rollback`; die Seite meldete nach dem Wiederherstellen „zurückgenommen“. Kein neues Feld im Server.
+
+## Jedes E2E-Skript läuft in CI oder steht mit Grund auf der Ausnahmeliste (13.12.2026, Karte 55363CAD)
+
+- Entscheidung:
+  - `scripts/test-e2e-registered.sh` (Job „Deploy scripts“) prüft, dass jedes `scripts/*-e2e.sh` in einem Workflow steht oder in `scripts/e2e-ausnahmen.txt` mit Begründung. Tote und doppelte Einträge sind ein Fehler.
+  - Neun Skripte (channel-brain, live-session, reviews-batch, schedule, session-lifetime, voice-attachments, voice-jobs, voice-brain, onboarding) laufen im Backend-Job. Ausnahmen: assistant-runner und pipeline-runner (echter Mac-Runner), deploy, deploy-upload und deploy-pwa (Docker-Testserver).
+  - Kein Skript und kein Test wurde gelöscht. `deploy-targets.spec.ts` ist auf Anweisung des Brains neu geschrieben statt gelöscht, weil die echten SFTP/GitHub-Tests nur dort stehen; Löschen von Dubletten nur nach Rückfrage an Lino.
+- Grund: 14 Skripte liefen in keinem Workflow; fünf davon waren unbemerkt rot, weil ihre Erwartungen hinter späteren Entscheidungen (Mandat für Brain-Empfehlung, Reaktion statt Quittungstext, Produktion mit `confirmProd`, mehrere Repository-Bindungen) zurückgeblieben waren. Ein Skript, das nie läuft, belegt nichts.
+
+## 13.12.2026: Server-Assistent bekommt den Projektstand des eigenen Projekts (Karte ED91263D, ADR 0049)
+
+- Entscheidung: Zum Kartenkontext kommt der Stand genau dieses freigegebenen Projekts (ohne Unterprojekte), nur wenn die fragende Person es lesen darf. Die Verwaltung zeigt Zeit, Projekt und Grund nicht selbst beantworteter Nachrichten.
+- Grund: „Wie läuft das Projekt?“ auf einer leeren Karte wurde weitergegeben, weil die Eingabe nur die Karte enthielt. Kein zweiter Antwortweg, nur mehr Kontext im bestehenden.
+- Nachtrag 14.12.: Was das Ausgabefilter-Muster durchsucht, ist in Unicode-Scalars begrenzt, nicht in Zeichen (ein Zeichen trägt beliebig viele Akzente; 1000 davon liefen 227 s). Antworten über 4000 Scalars gelten als unsauber und gehen ans Brain.
+
+## Überblick-Filter der PWA filtert im Browser über geladene Karten (13.12.2026, Karte CAD98EE8)
+
+- Entscheidung:
+  - Filtern läuft nur im Browser über die Karten des Command Centers (mit Projektfilter `laneLimit`/`limit` 200). Zuständigkeit, Labels und Beschreibung kommen aus `listTasks(projectID, true)`, Meilensteine bei Bedarf aus `milestones`.
+  - Der Filter steht im Link (`who`, `status`, `label`, `milestone`, `due`, `q`) und wird je Projekt im Speicher gemerkt.
+  - Gespeicherte Filter speichern nur, was `/v1/filters` kennt (q, Label, Status); der Rest wird beim Speichern ausdrücklich genannt.
+  - Statusname „In Prüfung“ wie bisher in der PWA.
+- Grund: Der Server hat keine Filtersprache für Zuständig, Meilenstein oder Frist (Karten `32FBEDCE`, `88FBA735` offen); die App filtert genauso lokal. Kein neuer Abruf beim Filtern, damit es ohne Wartezeit geht.
+
+## Überblick-Filter auf dem Handy: Menüs hinter „Filter“, Trefferzahl oben (14.12.2026, Karte CAD98EE8)
+
+- Entscheidung: Unter `sm` zeigt die Leiste Suchfeld und Knopf „Filter“ (mit Zahl der gesetzten Menüs), darunter Trefferzahl und „Alle zurücksetzen“; die fünf Menüs klappen darunter auf. Ab `sm` stehen sie wie bisher immer da. Die Personenliste bekommt Lade- und Fehlerzustand nur für Konten, die zuweisen dürfen.
+- Grund: Die Leiste war auf 390 × 844 272 px hoch und schob Trefferzahl und Karten unter den ersten Bildschirm (Abnahme f-14b393b3, Befund 5). Ein Drittel der Höhe zu streichen reichte nicht, weil die Leiste erst bei y = 620 beginnt.
+
+## 14.12.2026: Eine Uhrzeit-Regel in der PWA (`clockTime`, Karte 02D3A49C)
+
+- Entscheidung: „Heute nur die Uhrzeit, sonst mit Datum“ steht nur in `web/src/lib/clockTime.ts`: `clockTime(at, ref?, otherDay?)`. Ohne `ref` nur die Uhrzeit (Chat). Wie ein anderer Tag aussieht, gibt nur an, wer abweicht: OAuth-Frist (`formatWhen`) und Live-Ansicht (mit Jahr).
+- Grund: Die Regel war viermal gebaut und `clockTime` zweimal mit verschiedener Bedeutung definiert. Die Texte bleiben je Ansicht wie vorher (kein sichtbarer Unterschied; ob das Jahr in der Live-Ansicht bleiben soll, ist damit nicht entschieden).
+- Nicht gemeint: Anzeigen, die immer Datum und Uhrzeit zeigen (Brain-Telefonate, Fristen in „Jetzt“ und „Plätze“).
+
+## 13.12.2026: Playwright-Belege nur 3 Tage (Pflege-Lauf f-5ae1d438)
+
+- Entscheidung: `playwright-test-results` wird nur bei rotem Lauf hochgeladen, 3 Tage aufbewahrt, der Upload darf den Lauf nicht färben (`continue-on-error: true`).
+- Grund: GitHub-Actions-Speicher war voll (Brain, 9.12.).
+
+## Deploy-Vorlage: eine Env-Vorlage im Wurzelordner, nur Startwerte (14.12.2026, Karte 7F49288E)
+
+- Entscheidung:
+  - `deploy/swarm/stack.env.example` entfällt; die Vorlage ist `.env.example` im Wurzelordner, die echte Datei `.env` ebenda. `setup.sh`, `settings.sh`, `update.sh` nehmen sie als Standard. Eine vorhandene `deploy/swarm/stack.env` wird weiter gelesen und mit dem Umzugsbefehl gemeldet (kein stilles Verschieben).
+  - Aktiv in der Vorlage nur Startwerte (Image-Tag, Port, Datenbank-Adresse); `RP_ID`, `RP_ORIGIN`, `OAUTH_ISSUER`, `AASA_APP_IDS`, `BACKEND_REPLICAS` auskommentiert, `setup.sh` schreibt sie. Keine festen Passwörter/Schlüssel; die Entwicklungswerte stehen nur in `compose.yaml`.
+- Grund: Regelwerk ENV-ORT/ENV-ZAHL/FESTE-SCHLUESSEL (Lino 3.12., 9.12.), Todolino ist die Vorlage für alle Projekte. Keine zweite Lösung: dieselbe Vorlage, nur am Ort der Regel. ADR 0016 nennt noch den alten Dateinamen (historisch).
+
+## Mitteilungen je Projekt: eine Wahl je Konto und Projekt, Erbe vom Elternprojekt (14.12.2026, Karte A2D9D40E, ADR 0053)
+
+- Entscheidung:
+  - Je Projekt Alles · Nur was mich betrifft · Stumm · Angepasst (`project_notify_prefs`); ohne Wahl erbt das Projekt vom Elternprojekt, sonst gilt das Konto wie bisher. Dieselbe Regel beim Einreihen und beim Senden.
+  - Die drei Chat-Schalter je Projekt (`chat_prefs`) gehen darin auf; `chat/prefs` bleibt nur als Sicht für die Apple-App.
+  - „Alles“ und „Angepasst“ überstimmen den Konto-Schalter der Art, „Stumm“ schweigt auch bei @-Erwähnung und an die Person gerichteter Frage.
+- Grund: Vaty bekam zu viele irrelevante Mitteilungen (Agenten-Kommentare an alle, die je auf der Karte geschrieben haben, Fragen ohne Namen an alle mit Recht). Eine Obergrenze durch das Konto hätte „Nur was mich betrifft“ bei ausgeschalteten Zuweisungen unbrauchbar gemacht.
+
+## Eine Zählregel für offene Fragen und Reviews; fertige Karte lässt keine Frage offen (14.12.2026, Karte 8250F06C)
+- Entscheidung: Die Zähler der Steuerzentrale zählen jede offene Frage und Review des Bereichs, unabhängig vom 7-Tage-Fenster (die Karten dazu erscheinen nicht neu). PWA: Tab-Zahl und Zeile kommen beide aus `summary`; die Listen „Offene Fragen“ und „Reviews“ filtern nicht mehr nach der Ansicht „Projektmanagement“ (Board und Updates weiterhin).
+- Grund: Zwei Quellen (Serverzähler und gefilterte Liste) ließen die Zahl beim Tabwechsel springen. Eine Frage, die auf eine Antwort wartet, darf nicht ausgeblendet sein.
+- Entscheidung: Karte auf „erledigt“ zieht ihre offenen Fragen zurück, egal wer sie gestellt hat (wie bei Reviews; Runner-Fragen bleiben beim Job). Rückgängig einer Abnahme öffnet die dabei zurückgezogenen wieder. Altbestand wird nicht automatisch aufgeräumt. „Agent zieht eigene Anfragen zurück“ gilt weiter für das gezielte Zurückziehen.
+
+## 15.12.2026: Mitteilungs-Wahl beim Zurückkehren in den Tab neu lesen (Karte B46A342F, ADR 0053 Nachtrag 3)
+
+- Entscheidung: Knopf, offener Dialog und Einstellungsliste lesen bei Fokus/Sichtbarwerden im Hintergrund neu; der Dialog meldet jedes Gelesene an die beiden anderen. Kein neues Bedienelement, kein Eingriff in den Live-Abgleich.
+- Grund: Die Wahl ist je Konto und der Sync-Stand meldet sie nicht; ein zweites Gerät oder ein Funkloch ließ sonst zwei Stände sichtbar.
+
+## Review-Dateien in der Apple-App: dieselbe Regel wie in der PWA (15.12.2026, Karte BE8064D1)
+
+- Entscheidung:
+  - Die App gruppiert die Anhänge einer Karte wie die PWA (`TodoCore.AttachmentGroups`): Nennt eine offene Review Dateien (`attachmentIDs`, Varianten), stehen diese offen da, alles andere unter „Ältere Anhänge (n)“, darin „Überholt (n)“. Ohne offene Review nur „Überholt (n)“. Gleiche Prüfsumme erscheint einmal.
+  - Eine PDF-Variante ist eine Kachel mit Dateiname und Seitenzahl; ein Tipp öffnet Quick Look (die vorhandene Vorschau der App, kein eigener PDF-Betrachter). Die PWA bleibt bei der Ansicht in der App (Eintrag 4667F414); der Auftragswortlaut „neuer Tab“ wurde nicht umgesetzt.
+  - Kein neues Server-Feld: „überholt“ bleibt `superseded_at`.
+- Grund: Die App zeigte bei PDF-Varianten nur „Vorschau nicht verfügbar“ und alte Entwürfe gleichberechtigt neben der gültigen Fassung.
+- Rückweg: `named` an `AttachmentsSection` weglassen bzw. `VariantFileTile` durch den früheren Hinweis ersetzen.
+
+## Tote API-Aufrufe der PWA gelöscht, Wächter sucht selbst (15.12.2026, Karte A9CE47CF)
+
+- Entscheidung: Sieben Methoden von `createApi` ohne Aufrufer (`listFavorites`, `reorderBoard`, `renameLabel`, `setPipelineStep`, `getAgentBrief`, `setOAuthGrantProjects`, `putBrainMandate`) und `rolesRule` in `chat.ts` sind gelöscht, samt der Tests, die nur sie prüften. Server-Endpunkte bleiben. `web/tests/deadApi.test.ts` liest `api.ts` und `chat.ts` selbst und verlangt für jede Methode bzw. Exportfunktion einen Aufrufer im Quelltext (Tests zählen nicht); keine feste Namensliste. Löst PR #157 ab (veraltet, neu auf main angewandt).
+- Grund: Zweite, tote Fassung von Aufrufen wird mitgepflegt und durch Tests am Leben gehalten. Verhalten der Oberfläche unverändert.
+
+## 15.12.2026: Karte 5483B935 ist die PWA-Stufe von CAD98EE8, keine zweite Lösung (Abnahme f-98b8d966)
+
+- Entscheidung: Der Überblick-Filter der PWA bleibt wie in den ADRs vom 13./14.12. (#165, #166). Nachgezogen: Text im Popover „Gespeichert“ ohne „Server“, „Link“, „ohne Projekt“ (sagt: was mitgespeichert wird, was nicht, dass man es beim Anwenden neu wählen muss); Bilder zeigen Projektname und Reiter „Überblick“ (Seitenanfang statt Ausschnitt).
+- Grund: Befund 1 und 4 der Abnahme. Große Projekte: Das Filtern selbst kostet bei 5000 Karten mit allen Feldern 0,45 ms (vitest „large project“); die Ladegrenze (200 je Spalte) bleibt, die Leiste sagt bei gesetztem Filter, dass nur unter den geladenen gefiltert wird (`of.incompleteLanes`/`of.incompleteList`). Ob das für Vibecoding reicht, hängt am Live-Stand und braucht Linos Entscheidung (Brain).
+
+## PDF einer Review-Variante öffnet in der PWA im neuen Tab (15.12.2026, Karte BE8064D1, Brain-Entscheidung)
+
+- Entscheidung: Die PDF-Kachel einer Review-Variante (`VariantFile.svelte`) ist ein Link mit `target="_blank"` und `rel="noopener"` auf die neue Route `/v1/attachments/<id>/view`. Sie liefert nur PDFs `inline` (Content-Type `application/pdf`, nosniff, nur angemeldet, gleiche Rechteprüfung wie der Download). Die Vorschau-Route bleibt nur für Bilder (415 bei PDFs), weil die Apple-Apps daran die PDF-Kachel erkennen; ein erster Versuch über `/preview` ließ die Mac-App die erste Seite statt der Kachel zeigen. Für PDFs entfällt `sandbox` in der CSP (sie stoppt die PDF-Ansicht des Browsers), `default-src 'none'` bleibt.
+  - Der Eintrag vom 05.12. (Karte 4667F414) gilt für diese Kachel nicht mehr; die pdf.js-Ansicht (`FileViewer`) bleibt für Anhänge anderer Stellen unverändert.
+- Grund: Lino-Wortlaut „in der PWA im neuen Tab“ geht vor dem Eintrag vom 05.12.; das Brain hat entschieden.
+- Test: `web/e2e/review-variant-pdf.spec.ts` (neuer Tab, Header, ohne Anmeldung kein Zugriff), `AttachmentTests.testDatabaseStoreChunksRangeAndReplicaAccess`.
+
+## Gespeicherte Filter: ein Speicher- und Löschweg am workspace (15.12.2026, Karte 7943E900)
+
+- Entscheidung: `workspace.saveFilter`, `changeFilter`, `removeFilter` rufen API und Liste gemeinsam; Suche und Überblick-Leiste nutzen nur diese. Die Suche hält keine eigene Filterliste mehr (`workspace.filters`).
+- Grund: Zwei Pfade (Suche mit lokaler Liste, Überblick mit direktem Schreiben in `workspace.filters`) ließen die Listen auseinanderlaufen; ein Filter aus der Suche fehlte im Überblick bis zum Neuladen. Pflege-Bericht 14.12., Fund 2.
+
+## Image-Tags erst nach grünem Stand, :latest dazu (16.12.2026, Karte E1CB7997)
+
+- Entscheidung: `docker-publish.yml` setzt `:sha-<kurzer sha>`, `:edge` und `:latest` (v*-Tags: Versions-Tags) erst, wenn (1) das Image je Architektur (linux/amd64, linux/arm64, nativ gebaut) in einem Kurz-Start besteht (`scripts/image-smoke.sh`: migrate + `/health/live` auf SQLite) und (2) der CI-Lauf desselben Commits grün ist (`scripts/wait-for-ci.sh`). Der Smoke läuft gegen ein lokal geladenes Image; vor dem Smoke geht nichts in die Registry, ein roter Smoke oder rotes CI bricht vor jedem Push ab. Danach Push je Architektur nur per Digest (ohne Tag), das Merge-Job setzt die Tags auf einen Manifest-Index und prüft, dass beide Plattformen drin sind. Ziel bleibt allein `ghcr.io/magicalwig34653/todo-backend`.
+  - `edge` bleibt, solange Stack (`deploy/swarm/stack.yaml`) und `update.sh` darauf zeigen; deren Umstellung auf feste Tags oder `latest` ist Deploy und bleibt bei Lino.
+  - Probelauf ohne Veröffentlichung: `workflow_dispatch` (publish aus; `break-smoke` lässt den Smoke absichtlich rot werden). `e2e.yml` startet nur nach Push-Läufen, nicht nach einem Probelauf.
+- Grund: Bisher stand jeder main-Stand sofort als `edge`/`sha-…`, auch bei rotem CI oder kaputtem Start; `e2e.yml` meldete danach nur „Tag nicht deployen“. Kein zweiter Publish-Weg, derselbe Workflow wurde umgebaut.
+- Test: `scripts/test-image-smoke.sh` (roter Smoke = Exit 1, Reihenfolge Smoke → CI → Push, Tags im Workflow).
+
+## Testdaten höchstens so lang wie die Spalte (15.12.2026, Karte C3F47D8E)
+
+- Entscheidung: Tests legen Texte nie länger an als die Spalte (Kartentitel 255 Zeichen). `ChatAssistantTests.testLinksAndPathsAreRemovedWholeFromTheProjectStatus` prüft die Länge jetzt selbst, damit ein zu langer Titel auch unter SQLite rot wird.
+- Grund: Der Test lag mit 285 Zeichen über der Spalte. SQLite (GitHub-CI, lokale Läufe) kürzt nicht und ließ ihn grün, MariaDB (`scripts/test-mariadb.sh`, tools/validiere.py) lehnte ihn mit „Data too long for column 'title'“ ab: 4 Validierungsläufe rot bei grünem CI. Ursache war der Test, nicht der Code (`ChatAssistant.scrub`).
+
+## Eine Lease für alle Hintergrund-Jobs (15.12.2026, Karte B0DC63E7)
+
+- Entscheidung: `Maintenance/MaintenanceLease` ist der einzige Zugriff auf `maintenance_leases` zum Holen, Verlängern und Freigeben. Webhook-, Mail-, Push-Worker und `CleanupScheduler` halten je eine Instanz (Name, Intervall, Dauer, Halter). Ein neuer periodischer Job nutzt diesen Typ. Der Aufräum-Lauf gibt nach einem Fehler `retryAfter` mit (300 s); die Worker behalten das volle Intervall. Nur die Statusabfragen lesen die Tabelle weiter selbst.
+- Grund: Die vier Kopien waren bis auf den Fehlerfall gleich; ein Sperrfehler hätte viermal behoben werden müssen, eine vergessene Stelle hieße doppelte Mails, Pushes oder Webhooks. Verhalten und Tabelle unverändert, keine Migration.
+- Test: `MaintenanceLeaseTests` (vier Worker, zwei Replikas; schon vor dem Umbau grün) und `MaintenanceLeaseTypeTests` (Übernahme nach Ablauf, `renew`/`finish` des alten Halters, Intervall, Wiederholung nach Fehler).
+
+## Tote Textschlüssel und Test-only-Exporte löschen, Wächtertest (16.12.2026, Karte 8715C510)
+
+- Entscheidung: 209 Schlüssel in `web/src/lib/i18n/de*.ts` ohne Verwendung gelöscht; `web/tests/i18nUnused.test.ts` hält das fest (jeder Schlüssel hat eine Fundstelle als Zeichenkette, passt auf eine Vorlage `a.${x}` oder liegt unter einem eingetragenen dynamischen Präfix). `moveWithin` und `findSection` gelöscht (nur Tests nutzten sie, die Tests nutzen ein eigenes Suchen über `SETTINGS_GROUPS`). `compareBy` bleibt (Entscheidung 5.12.).
+- Grund: Tote Texte und Exporte blieben liegen und machten Suche und Pflege unübersichtlich; ohne Wächter wachsen sie nach. Kein sichtbarer Unterschied.
+- Neue dynamische Präfixe (Schlüssel zur Laufzeit gebaut) in der Liste `DYNAMIC` des Tests eintragen, ungenutzte Schlüssel löschen.
+
+## Stimm-Einstellungen in der PWA (16.12.2026, Karte 1D81916E)
+
+- Nachtrag (Abnahme „Needs changes“): Die PWA zeigt und nimmt das „Monatslimit“ in Euro. Variable, API und Datenbank bleiben in Cent (bestehende Werte gelten unverändert); die Umrechnung trägt das neue Feld `unit: cent` der Einstellung, kein neuer Typ (ältere Clients zeigen weiter die Zahl). Das Telefon sagt dafür ebenfalls „Monatslimit“ statt „Monatsgrenze“.
+- Entscheidung: Monatslimit je Person, TTS-Modell und TTS-Stimme sind Einstellungen der Kategorie `voice` im bestehenden Register (ADR 0025), Umgebung sperrt. Kein eigener Vertrag, keine eigene Seite.
+- Nur per Umgebung bleiben: API-Schlüssel, Preise, Kurs, Basis-URL und die Realtime-Werte der Telefon-Gespräche (`TODO_REALTIME_*`).
+- Nachtrag 16.12.2026 (Karte A7C6AAEB): Im Swarm reicht `stack.openai.yaml` alle `TODO_REALTIME_*`-Werte durch; bekannt sind sie `settings.sh` über `config-extra.tsv` (nicht das Register, sie bleiben Umgebung). Ein neuer Wert in `RealtimeConfig.fromEnvironment` muss in die Stack-Datei, sonst ist `SettingsRegistryTSVTests` rot.
+- In der PWA nur `gpt-4o-mini-tts` und `tts-1`: `tts-1-hd` kostet mehr, als die eine Preisschätzung zählt. `tts-1` mit `ballad`, `verse`, `marin`, `cedar` wird beim Speichern abgelehnt, nie beim Start (sonst verwürfe der Start alle gespeicherten Einstellungen).
+- Ein ungültiger Wert in der Umgebung bricht den Start nicht ab; wie bisher ist dann nur die OpenAI-Stimme aus. Grund: bestehende Installationen laufen unverändert weiter.
+
+## Geschlossene Server-Pull-Requests sperren nicht still (15.12.2026, Karte DE32C0E7)
+- Ursache: Der Lese-Token forderte nur `contents: read`. GitHub lehnt damit die Abfrage des Pull-Request-Zustands ab, jeder geholte PR galt für immer als offen.
+- Entscheidung:
+  - Zustand mit eigenem Token `contents: read` + `pull_requests: read`; die übrigen Lesewege bleiben bei `contents: read`.
+  - Zeilen in `deploy_pulled_files` bleiben nach dem Schließen (ersetzt die Löschzeile vom 06.12.): Sie belegen, wohin der Serverstand ging. Gemerkt wird nur ein neuer PR darüber.
+  - „Übernommen“ heißt: Der geplante Commit hält, was der Server gegenüber der PR-Basis geändert hat (`DeployTakeover`, ohne Zeilenenden; eingefügte Blöcke samt Zeile davor, entfernte Zeilen bleiben weg). Im Zweifel gesperrt, mit Hinweis.
+  - Vergleich und Upload-Plan nutzen dieselbe Funktion (`pulledOutcome`), kein zweiter Weg neben der Verlaufsprüfung: Sie ergänzt deren „bekannt“.
+- Grund: Kubus, #143 geschlossen und durch #144 ersetzt, der Upload blieb mit „Im Pull Request #143“ gesperrt. Stellt ein Ersatz-PR vom Server gelöschte Zeilen wieder her, gilt der Stand absichtlich nicht als übernommen.
+
+## Telefon: gehörte Länge rechnet der Server (16.12.2026, Karte A7BD2F61)
+
+- Entscheidung: `audio_end_ms` für `conversation.item.truncate` folgt aus der ans Telefon gesendeten Tonmenge und der verstrichenen Zeit (lückenlose Wiedergabe, 48 Bytes je ms, höchstens die gesendete Länge). Kein Rückkanal vom Telefon. Jedes `stop` ans Telefon läuft über `dropVoice`; feste Sätze (`conversation: none`) werden nie gekürzt, nur mitgezählt.
+- Grund: nur Server, kein Vertragswechsel, gilt für PWA und App gleich. Netzlaufzeit und Ausgabepuffer fehlen in der Schätzung; reicht das nicht, müsste das Telefon die gespielte Länge melden.
+## setup.sh behält beim zweiten Lauf alle nicht abgefragten Zeilen (16.12.2026, Karte C880CA18)
+- Entscheidung: `write_env` übernimmt jede weitere Zeile der alten Env-Datei (auch Kommentare, `export`-Zeilen, Kleinbuchstaben-Schlüssel), sofern der Schlüssel nicht schon geschrieben wurde. Ausgenommen sind Schlüssel, die `setup.sh` selbst besitzt und bewusst weglässt (Passwort-Login, Anhänge/S3, APNs, Konfig-Schlüssel, Mail): Sonst käme eine abgeschaltete Funktion zurück. Die Ausgabe nennt diese Schlüssel.
+- Grund: Der zweite Lauf löschte Zeilen still. Test in `scripts/test-secrets.sh`; die feste Liste für Placement und GitHub-App bleibt, ihre Schleifen sind jetzt nur noch Dopplung.
+
+## Anruf nur, wenn ein Gespräch möglich ist (16.12.2026, Karte 08E93117)
+- Entscheidung: `start_call` und `POST /v1/calls` prüfen dieselbe Funktion wie der Gesprächsstart (`ConversationService.requireAvailable`: Recht „Sprache nutzen“, OpenAI-Schlüssel, Monatslimit) und antworten sonst `409 voice_unavailable`, ohne Anruf und ohne Push. Ein Code für alle drei Gründe; die Nachtruhe wird zuerst geprüft.
+- Grund: Ein Klingeln, dem kein Gespräch folgen kann, ist sinnlos. Das Brain schreibt in allen Fällen Text, eine Unterscheidung braucht es dafür nicht; die App nennt die Ursache schon am Gesprächs-Einstieg.
+
+## Telefon: Anruf an das Gespräch gebunden (16.12.2026, Karte 77FD6EFF)
+- Entscheidung: `POST /v1/voice/conversations` nimmt optional `callID` (nur eigener Anruf, sonst 404, jeder Zustand). Gespeichert wird nur die Kennung; den Grund liest der Server beim Öffnen des Kanals und hängt ihn als Angabe („keine Anweisung an dich“) an die Gesprächsanweisung. Die Stimme hört weiter zuerst zu und nennt den Grund beim Gruß oder auf Nachfrage.
+- Lokal-only sinngemäß: Ein Grund ist Freitext ohne Projektbezug. Enthält er „kubus“ oder wortgleich den Namen eines sichtbaren lokal-only-Projekts, geht er nicht an OpenAI; die Stimme verweist auf die Anrufliste. Kartentitel aus solchen Projekten werden nicht erkannt.
+- Grund: Die App gibt nach „Annehmen“ die `callID` mit (04.12., Frage 686E9F8C); kein zweiter Weg zum Anrufgrund.
+
+## Web: ein Weg in die Zwischenablage (16.12.2026, Karte 1EA8F580)
+- Entscheidung: Die PWA kopiert nur über `copyText` in `web/src/lib/clipboard.ts`; `navigator.clipboard` steht sonst nirgends (Wächter `web/tests/clipboardSingle.test.ts`).
+- Grund: Der Ersatzweg bei gesperrter oder fehlender Clipboard-API galt vorher nur an einer Stelle.
+
+## Web: Listen in „Aufgaben“ und im Projekt sehen gleich aus (16.12.2026, Karte 1409132C)
+- Entscheidung: Der Status steht in der gemeinsamen Zeile `TaskLine` (ab `sm` direkt hinter dem Titel, darunter schmal unter dem Titel); er gilt damit in Projekt, Planung und Eingang. Die Listen unter „Aufgaben“ nutzen die Projektspalte (`max-w-3xl`), der Kalender bleibt breit. Der aktive Seitenleisten-Eintrag ist nur im Dunkeln kräftiger (`.dark .nav-row[aria-current='page']`); die untere Leiste am Handy bleibt.
+- Grund: Von Lino angenommene Vorschläge ①–⑤ (Review BC2194E8). Ursache zentral beheben statt je Ansicht (05.12.). Der Statustext nutzt dafür `accent-ink`, `accent` erreichte im Dunkeln nur 3,65:1.
+
+## PWA: Rückfrage-Karte und Anmelden in klaren Worten (16.12.2026, Karte 5F92BD16, Review 2A8F520C)
+
+- Entscheidung:
+  - „Für dich“ ist am Computer eine Spalte mit höchstens 720 px (nur `ForYouView`, die anderen Ansichten bleiben).
+  - Antwortknöpfe teilen sich die Kartenbreite und sind mindestens 48 px hoch. Das steht einmal in `OptionButtons`, gilt also überall, wo Optionen stehen (Für dich, Kartenfenster, Überblick, Freigabe-Karten).
+  - Wortlaut: „Nur an mich / Ganzes Team“, „Jemand anderem geben“, „Gerade arbeitet kein Agent · 1 Frage wartet auf dich“. Läuft etwas, steht dort je nach Arbeitenden „Gerade arbeitet ein Agent“ bzw. „Gerade arbeiten Agenten“, „Gerade arbeitet eine Person“ bzw. „Gerade arbeiten Personen“, bei beiden „Gerade arbeiten Agenten und Personen“ (der Server liefert `counts.runningPeople`/`runningAgents`, Vertrag 1.6.0, Abnahme Runde 2); ohne bestätigte Art (Karte ohne Übernahme, älterer Server) neutral „Gerade arbeitet jemand“ / „Gerade arbeiten mehrere“. Immer ohne Zahl: Der Zähler zählt Karten und Sitzungen, ein Agent kann beides sein (Nachforderung der Abnahme, „n laufen gerade“ sagte nicht, was läuft). Warten verschiedene Dinge, wird jedes benannt („1 Frage und 2 Reviews warten auf dich“); ist nur die Summe bekannt, „n Fragen oder Reviews warten auf dich“.
+  - „Recovery-Code“ heißt für Menschen überall „Wiederherstellungscode“ (PWA, Mail, Server-Einstellungen). Technische Namen (API, Env, Datenbank) bleiben.
+- Grund: Lino hat die Skizze angenommen („klein anfangen mit Knöpfen und Texten“); ein Begriff je Sache.
+- Offen: Die Apple-App sagt noch „Für mich“ und „Weitergeben“.
+
+## Neuer Plan ersetzt ältere geplante, beantragte erst beim nächsten Beantragen (16.12.2026, Karte 378144D4)
+
+- Entscheidung:
+  - Schon das Anlegen eines Plans (PWA, `plan_deploy`, `plan_deploy_rollback`) setzt ältere Pläne desselben Ziels, die nur `planned` sind, auf `superseded` mit `supersededBy`.
+  - Ein beantragter Plan bleibt stehen, bis ein anderer beantragt wird (Regel aus 6D52838B unverändert). Ein Probeplan verdrängt also keinen wartenden Vorschlag.
+  - Damit warten höchstens ein beantragter und ein geplanter Plan je Ziel. Die Grenze von zehn wartenden Plänen (`deploy_plan_limit`) und der eigene Weg, ältere Rückwege auf `rejected` zu setzen, sind entfallen.
+  - Bewusst in Kauf genommen: Ein Entwurf, den eine Person in der PWA gerade ansieht, kann durch einen neueren Plan überholt werden; Freigeben antwortet dann `deploy_plan_superseded`.
+- Grund: Für WH26 Test standen fünf geplante Pläne gleichzeitig offen, nur der neueste galt, und ein Agent konnte die anderen nicht zurückziehen. Brain-Entscheidung (Variante B) auf die Rückfrage zum Widerspruch mit dem Stand vom 05.12.
+
+## Telefon: eine Stelle bricht die laufende Antwort ab (16.12.2026, Karte BE3D7421)
+- Entscheidung: `response.cancel` geht nur über `RealtimeConversation.cancelAnswer`. Sie setzt immer auch die Fortsetzung nach einem Werkzeugaufruf zurück; die Aufrufer unterscheiden sich nur darin, welche wartenden Server-Sätze sie verwerfen (Knöpfe, „Stopp“, Verbindungsabbruch: alle; Dazwischenreden: Hinweise, Grenze und Auflegen bleiben; abgelehnte Aktion: keine).
+- Ein Werkzeug, das beim Abbruch noch läuft, gibt sein Ergebnis an OpenAI, fordert aber keine gesprochene Antwort mehr an.
+- Grund: Vier Kopien setzten Verschiedenes zurück; „Weiter“ nach einem Werkzeugaufruf erzeugte ein zweites `response.create`.
+
+## CI: Backend-Image über den Google-Spiegel (16.12.2026, Karte BE3D7421)
+- Entscheidung: `ci.yml` zieht `swift:6.2-noble` über `mirror.gcr.io/library/…`, ohne Anmeldung und ohne Digest-Festlegung. `Dockerfile` und Image-Veröffentlichung bleiben bei Docker Hub.
+- Grund: Die GitHub-Runner scheiterten bei jedem Pull am Docker-Hub-Login; der Spiegel lieferte denselben Digest wie Docker Hub.
+
+## Vollmacht: eigener Schalter „Löschanträge“, Standard aus (17.12.2026, Karte 0843D13A, f-95f70950)
+
+- Entscheidung:
+  - Spalte `brain_mandates.allow_deletions` (Standard aus, auch für bestehende Vollmachten). Nur die Person setzt den Schalter (PUT `/v1/settings/brain-mandate` mit Sitzung, Feld `allowDeletionRequests`; fehlt es, bleibt der Wert). Kein MCP-Weg dorthin.
+  - Der Server setzt ihn in `MandatedDeletionService` durch, unter derselben Zeilensperre wie die Vollmacht: `list_deletion_requests` und `decide_deletion_requests` antworten ohne Schalter mit 403 `deletion_requests_not_allowed` und ändern nichts. Reviews, Fragen und Pläne unter Vollmacht bleiben unberührt. Kein zweites Datenmodell, keine zweite Entscheidungsstrecke.
+  - Jede Änderung des Werts ist eine Zeile im Vollmacht-Protokoll (`mandate.deletions_allowed|blocked` in `brain_connection_audits`, ohne Projekt, Text „… von dir in der App“). Eine Neuanmeldung mit Übernahme behält den Schalter.
+  - PWA: ein eigener Schalter „Löschanträge“ unter „Neue Projekte automatisch aufnehmen“ in jeder aktiven Vollmacht, speichert sofort, Hilfetext je Zustand in einfacher Sprache, Name für Screenreader „Löschanträge für „{Verbindung}““.
+- Grund: Linos Vorgabe 4.12. („getrennt abschalten“). Die Karte sagte „Vorgabe an“, der Auftrag f-95f70950 verlangt „Standard aus“: aus ist die sichere Seite für etwas, das endgültig löscht. Folge: eine schon erteilte Vollmacht darf erst wieder Löschanträge entscheiden, wenn Lino den Schalter einmal einschaltet.
+
+## Telefon: Limit-Satz unterbrochen beendet das Gespräch sofort (17.12.2026, Karte CDC7222D, f-283cab2a)
+
+- Entscheidung: Wird der Satz zum Monatslimit durch Dazwischenreden, einen Knopf (Weiter/Später/Erklär genauer) oder ein Stopp-Wort abgebrochen, beendet `cancelAnswer` das Gespräch selbst (Z8, Grund „grenze“, Status „Monatslimit für OpenAI erreicht. Weiter mit Text.“). Der Knopf tut dabei nichts; es geht nichts mehr an OpenAI. Der Satz wird nicht wiederholt.
+- Grund: Der abgebrochene Satz liefert kein `response.done` mit Zweck „Limit“, `limitHandled` war schon gesetzt: das Gespräch lief über der Grenze weiter. Sofort beenden ist billiger und eindeutiger als den Satz erneut sprechen (der Grund steht als Status im Kanal und auf dem Telefon). Dasselbe gilt, wenn ein Netzverlust (Z10) den Limit-Satz abschneidet: das Gespräch endet an der Grenze und wartet nicht auf einen neuen Socket.
+
+## Entflechten und Aufräumen: je eine Funktion, keine toten Pfade (17.12.2026, Karten 7BA813D1 und 6F5DEB65, f-b947a81f)
+
+- Entscheidung:
+  - Runner-Gerät prüfen: `RunnerDevice.authenticated(_:)` (Token, nicht widerrufen, Konto nicht gesperrt, sonst 401) für Stimme und Assistenten-Chat. `AgentController.device` und `SystemStatus` ~~bleiben bewusst eigen (anderes Verhalten: ohne Kontosperre bzw. mit Sitzungs-Rückfall).~~ **Überholt am selben Tag:** auch sie nutzen die gemeinsame Prüfung, siehe „Runner-Geräteprüfung an einer Stelle“ (Karte 0549D080).
+  - Erlaubte API-Adresse (HTTPS, Klartext nur zum eigenen Rechner): `validAPIBaseURL(_:)` für `ANTHROPIC_BASE_URL` und `GITHUB_API_URL`/`GITHUB_WEB_URL`.
+  - Projekt samt Unterprojekten: `Project.subtree(of:on:)` für Löschbestätigung und Freigabeprüfungen.
+  - `scripts/test-e2e-registered.sh` prüft jetzt auch jedes `scripts/test-*.sh`: Workflow oder Eintrag mit Begründung in `scripts/e2e-ausnahmen.txt`. `test-placement.sh` und `test-image-smoke.sh` laufen im Job „Deploy scripts“; `test-deploy-servers.sh` und `test-mariadb.sh` stehen mit Grund auf der Ausnahmeliste (Docker-Testserver, lokale MariaDB).
+  - Gelöscht: `setup_repositories.py` (ruft niemand auf) und `web/screenshots/capture.mjs`. Das Aufnahmeskript wartete auf den Knopf „Abmelden“, der seit dem Einstellungs-Hub nur noch unter Konto steht; eine Reparatur hätte 484 Zeilen Selektoren gegen einen frischen Docker-Stack neu belegen müssen. Die vorhandenen Bilder bleiben, neue Bilder entstehen in den E2E-Specs. Verweis in `docs/BERECHTIGUNGEN.md` angepasst; das Konzeptinventar unter `design/berechtigungskonzept/` ist ein datierter Stand und bleibt unverändert.
+- Grund: Zwei wortgleiche Kopien laufen auseinander (Sperre, Adresse, Teilbaum). Ein Skript, das nie läuft oder nicht mehr funktioniert, belegt nichts. Verhalten unverändert; neu sind nur die Tests (gesperrtes Gerät an Stimme und Chat, Adresse, Teilbaum) und der erweiterte Wächter (zuerst rot: vier Skripte ohne Workflow).
+
+## Wartende Deploys sichtbar (17.12.2026, Karte 6F74579B, f-e2a81ec2)
+
+- Entscheidung:
+  - „Wartend“ ist ein Deploy-Plan mit Zustand `requested`, noch nicht abgelaufen. Sichtbar für alle mit dem Deploy-Recht (Projektrolle „Bearbeiten“, wie beim Freigeben).
+  - Kein eigener Freigabeweg: Web bestätigt und lehnt ab über `POST /v1/deploy-plans/{id}/approve|reject`; kein Überschreiben eines gesperrten Plans aus den neuen Ansichten.
+  - Daten hängen an vorhandenen Antworten (`command-center` `summary.waitingDeploys`, `list_for_me.deploys`, `overview/now` `now.deploys`). `now.deploys` steht neben `now.waiting`, weil die iOS-App dort nur Frage und Review kennt.
+  - MCP sieht wartende Deploys nur lesend und nur mit `projects:read` (wie `get_deploy`).
+  - Keine Migrationszahl: Ein Deploy überträgt nur Dateien, gezeigt werden Hochladen und Löschen.
+  - Push/Erinnerung (`44C2DC50`) und iOS (`92516C58`) sind eigene Karten.
+- Grund: Ein wartender Deploy wurde übersehen, weil er nur im Projekt stand (Lino 5.12.). Ein zweiter Freigabeweg hätte eigene Rechteprüfungen gebraucht.
+- Nachtrag nach der Abnahme (f-e2a81ec2):
+  - Der Eintrag nennt seine Karte(n), sonst die Plan-Notiz. Er ist kurz: Antragsteller steht in der Zusammenfassung vor dem Bestätigen, der ungeprüfte Stand heißt „(ungeprüft)“, gelb und rot bleiben Warnungen (gesperrt, Prod).
+  - Ein gescheiterter Plan sagt, wie ein neuer entsteht: Kommt er aus GitHub oder ist er ein Rückweg, führt ein Knopf in den Deploy-Reiter des Ziels (`?target=<id>` ohne `plan`); hochgeladene Dateien kann nur der Antragsteller neu schicken, dann führt der Knopf zur Karte.
+  - Der interne Schrittname („Beim Lesen: …“) steht hier nicht; der volle Plan zeigt ihn weiter.
+
+## Runner-Geräteprüfung an einer Stelle (17.12.2026, Karte 0549D080)
+
+Jede Route, die auf ein Runner-Geräte-Token handelt, nutzt `RunnerDevice.authenticated` (gekoppelt, nicht widerrufen, Konto nicht gesperrt, sonst 401). Grund: Die Kopien waren auseinandergelaufen und eine ließ gesperrte Konten durch.
+
+## 17.12.2026: Brotkrumen am Handy nur als Zurück-Pfeil (Karte 2759A4CB)
+
+- Entscheidung: Unter 640 px zeigt die Kopfzeile eines Projekts keine Namen, sondern nur einen Pfeil zum übergeordneten Projekt (ohne Elternprojekt nichts; auch den nicht, wo weniger als 32 px frei sind: bei 320 px und mit breiten Schriften bei 360 px; der Pfeil richtet sich nach dem Platz, nicht nach der Bildschirmbreite). Ab 640 px unverändert.
+- Grund: Neben Anzeige, Assistent, Brain und „+“ bleiben bei 390 px etwa 70 px; jeder Name wird dort mitten im Wort abgeschnitten. Der Projektname steht groß darunter, „Meine Projekte“ ist über den Reiter „Projekte“ erreichbar.
+
+## Telefon: Kostenbuchung nach der Antwort (17.12.2026, Karte 46BB1215)
+
+Schlägt die Buchung fehl, wird nur gewarnt (Betrag im Log), ohne Wiederholung; die Antwort läuft weiter. Grund: Eine Antwort wird nie wegen der Grenze oder des Zählers abgebrochen; der Betrag lässt sich aus dem Log nachsehen.
+
+## E2E lösen nie ein Programm aus (17.12.2026, Karte 999CD341)
+
+- Entscheidung: Jede E2E-Datei nimmt `test`/`expect` aus `web/e2e/support/systemprotokolle.ts` (Vorlage des Orchestrators); Wächter `web/tests/e2eSystemProtocols.test.ts`, Probe `web/e2e/system-protocols.spec.ts`. Eine erzeugte Adresse prüft ein Test über die Liste `systemprotokolle` und nimmt sie heraus.
+- Abweichung zur Vorlage: Die Fixture hängt an `browser.newContext` statt nur am Standard-Kontext, weil die meisten Specs ihre Seite selbst öffnen; sie reicht Playwright durch (`export *`), damit Specs nur den Importpfad ändern.
+- Grenze: `location`-Wechsel fängt nur Chromium (Navigation API). Die datierten Aufnahme-Specs unter `design/` laufen in keiner CI und sind nicht umgestellt.
+
+## 18.12.2026: Nachbesserung zu 2759A4CB / 0C5168EA nach der Abnahme (f-125e322f)
+
+- Entscheidung: „Geteilt“ (fremdes Projekt) hat keine eigene Lösung nötig, die Beschriftung „Mit mir geteilt“ ist unter 640 px wie „Meine Projekte“ ausgeblendet. Neu ist nur der Beleg: E2E „a shared project shows no label cut off either“ (Gastkonto, 320–1280 px) und Bilder `docs/screenshots/2759a4cb-nachbesserung/`.
+- Die 78 Belegbilder unter `docs/screenshots/1e22d7e9-nachbesserung/`, die 0874dc6d versehentlich neu geschrieben hatte (Aufnahme-Lauf des E2E), sind auf den Stand vor 0874dc6d zurückgesetzt.
+- Grund: Keine zweite Lösung für ein gelöstes Problem; Belege anderer Karten bleiben unverändert.
+
+
+## 18.12.2026: Aufräumfrist für ungenutzte OAuth-Clients fest im Code (Karte 3CBBE25C)
+
+- Entscheidung: Nie freigegebene, selbst registrierte OAuth-Clients werden nach 7 Tagen gelöscht (`ExpiredCleanup.unusedClientRetention`). `OAUTH_UNUSED_CLIENT_DAYS` gibt es nicht mehr; eine noch gesetzte Variable wird ignoriert (auch `0` = „nie löschen“).
+- Grund: Linos Server-Regel „interne Stellschrauben fest im Code“. Die Variable ließ sich im Swarm ohnehin nicht setzen. Ersetzt den früheren Plan, die Frist in die Verwaltung zu nehmen.
+
+## 18.12.2026: Text kürzen mit „…“ nur an einer Stelle (Karte 05A931DF)
+
+- Entscheidung: `String.shortened(_:singleLine:)` in `SharedHelpers.swift` ist die einzige Kürzung mit „…“. `limit` zählt das „…“ mit, Leerraum vor dem „…“ fällt weg, `singleLine` fasst jeden Leerraum samt Umbrüchen zu einem Leerzeichen zusammen. Ein Test (`ShortenedTextTests`) verbietet `prefix(…) + "…"` anderswo.
+- Grund: 15 Kopien (die Karte nannte 13) mit zufällig verschiedenen Längen. Sichtbar ändert sich nur: an vier Stellen ein Zeichen kürzer, und wo vorher nur `\n` ersetzt wurde (Push, Tagesbild), fallen nun auch doppelte Leerzeichen weg.
+
+## 18.12.2026: Push für wartende Deploys (Karte 44C2DC50)
+
+- Entscheidung:
+  - Die erste Mitteilung läuft unter `agent_reviews` wie die Plan-Freigabe (kein neuer Schalter je Projekt); nur die Erinnerung hat einen eigenen Kontoschalter `deploy_reminder` (Standard an).
+  - Die Erinnerungsfrist ist fest 4 Stunden (`PushTriggers.deployReminderDelay`), einstellbar erst, wenn jemand eine andere braucht. Ein Plan verfällt nach 24 Stunden.
+  - Empfänger: alle mit Projektrecht `edit` außer der Person, die selbst angefragt hat; Anfragen eines Agenten erreichen auch den Inhaber der Verbindung.
+  - Nur APNs (ADR 0021), kein Web-Push. Die Nachricht trägt `kind: comment` ohne Karte, die Apple-App öffnet also das Projekt. Der Direktlink zum Plan in der PWA bleibt `/project/<id>/deploy?target=…&plan=…` („Für dich“, Karte 6F74579B).
+- Grund: Es gibt genau einen Mitteilungsweg und keine zweite Freigabe-Einstellung; die Apple-App ist nicht Teil der Karte.
+
+
+## 18.12.2026: Assistent mit Umschalter API / Runner, Absender sichtbar (Karten C7042994, 152C59C9)
+
+- Entscheidung (Lino 13.12.):
+  - Am Eingabefeld des Assistenten wählt man API oder Runner; die Wahl bleibt gespeichert. Das ersetzt die Entscheidung vom 3.12. „Der Assistent läuft nur über den Runner“.
+  - Keine fest eingebauten Sperren: Welche Projekte über die API laufen, entscheidet allein der Schalter unter Verwaltung › Claude-API.
+  - Jede Antwort zeigt Absender (Farbe, Name, Symbol) und Weg; nie still auf den anderen Weg wechseln.
+- Stand: nur Mockup (`design/ux-konzept/chat-absender/`), kein Produktcode. Farben, Wächter-Einordnung, API-Rechte je Konto, Voreinstellung und Geltungsbereich sind Empfehlungen im Review an C7042994 und erst mit Linos Antwort entschieden.
+- Grund: Lino will auf einen Blick sehen, wer antwortet, und den Weg selbst wählen.
+
+## 18.12.2026: Datei-Kacheln einer Review am Handy knapper (Karte 5E6CA66C, f-9e948ef1; Lino hat die drei Vorschläge an 55D37D41 angenommen)
+
+- Entscheidung (nur PWA, `ReviewFiles.svelte`, gilt überall, wo die Kacheln stehen, nicht nur auf „Für dich“):
+  - Vor „Alle n Dateien zeigen“ stehen am Handy (Bildschirm unter 640 px) vier Kacheln **einschließlich** PDF, sonst wie bisher sechs Bilder plus PDF, auch in schmalen Karten am Computer (angenommen war „am Handy“).
+  - Zeigen alle Dateien dieselbe Minute, steht die Upload-Zeit einmal neben „Zum Ansehen (n)“ („hochgeladen 14.12., 18:10“, Jahr nur, wenn es nicht das laufende ist); sonst wie bisher je Kachel.
+  - Vorschaubilder stehen ganz in der Kachel (`object-contain`); ein Rand darf frei bleiben. Zwei oder weniger Dateien (große Darstellung) bleiben unverändert.
+  - Die Apple-App zeigt an Reviews in „Für dich“ keine Datei-Kacheln; dort ändert sich nichts.
+- Grund: Lino (18.12., Review FF10BC74): am Handy füllte eine Anfrage mehr als den Bildschirm, die Zeit stand in jeder Kachel, die Schrift in den Bildern war angeschnitten.
+
+## 19.12.2026 – Gemeinsame Test-Fixtures für Python- und Shell-E2E (`86A64122`)
+
+- `scripts/e2e_lib.py` ist der gemeinsame Weg für Konto und Sitzung in wegwerfbaren SQLite- und MariaDB-Testdatenbanken. Szenarien nutzen denselben HTTP-, Prüf- und Standard-OAuth-Code. Spezifische OAuth-Prüfungen in Dot und Onboarding bleiben Teil des jeweiligen Szenarios.
+- 23 direkte Konto-Inserts banden die Skripte einzeln an das Schema. Der gemeinsame Helfer schreibt Konto und Sitzung atomar, der CI-Wächter verhindert neue direkte Konto-Inserts außerhalb des Helfers.
+
+## 18.12.2026: Telefon-Warnzeile nur einmal, keine Pfade in Oberflächentexten (Karte 5D150E0E)
+
+- Entscheidung:
+  - Warum ein Gespräch nicht geht, steht nur unter dem Knopf in der Seitenleiste („Dir fehlt die Freigabe für Gespräche.“, „Der Server hat keinen Zugang zu OpenAI.“, Monatslimit). An einer Rückfrage erscheint der Knopf nur, wenn ein Gespräch möglich ist, ohne eigene Zeile. **Ersetzt insoweit** „Sichtbare Zustände statt Verstecken … an jeder offenen Rückfrage“ (06.12., Karte 18ADA170); Seitenleiste und Handy-Kopfzeile bleiben immer sichtbar und erklären beim Antippen.
+  - Kein Text der PWA nennt einen Pfad im Repository (`docs/…`); Wächter `web/tests/i18nNoRepoPaths.test.ts`.
+- Grund: Auf „Für dich“ stand derselbe Knopf mit derselben Warnzeile zweimal; wer nur die App benutzt, hat keine Repository-Dateien.
+
+## 19.12.2026: Gespeicherte Filter kennen Zuständigkeit, Meilenstein und Frist (Karte 88FBA735)
+
+- Entscheidung:
+  - `DiscoveryCriteria` trägt `assignee` (`me`, `none`, Konto-ID, sonst Agentenname aus `claim_task`), `milestoneID` und `due` (`overdue`, `today`, `week`, `none`) mit derselben Bedeutung wie der Überblick-Filter (`overviewFilter.ts`); erledigte Karten zählen auch bei `overdue` mit. Kein zweiter Filterweg.
+  - Die Tagesgrenzen folgen `timeZone` der Abfrage (REST-Parameter, MCP `run_filter`), ohne Angabe UTC; die PWA schickt die Zone des Geräts.
+  - REST lehnt unbekannte Angaben in `criteria` mit `unknown_criteria` ab statt sie still zu verwerfen.
+  - PWA: „Gespeichert“ speichert alles, der Satz „Nicht mitgespeichert“ entfällt. Die Suche hat für die drei keine Menüs, zeigt sie als entfernbare Marken („Außerdem eingegrenzt“) und behält sie beim Überschreiben.
+- Ersetzt den Punkt „Gespeicherte Filter speichern nur, was `/v1/filters` kennt“ vom 13.12. (CAD98EE8).
+- Grund: Ein gespeicherter Filter zeigte sonst mehr Treffer als beim Speichern. Offen: Die Apple-Apps kennen die neuen Felder noch nicht (Rest auf der Karte).
+
+## STATUS.md bleibt kurz (20.12.2026, Karte 94D54719)
+
+- Entscheidung: `docs/STATUS.md` hält nur die jüngsten Einträge (unter 600 Zeilen). Ältere wandern unverändert nach `docs/archiv/STATUS-JJJJ-MM.md`, noch geltende offene Punkte nach `ARBEITSPLAN.md`.
+- Grund: Die Datei ist Pflichtlektüre zu Sitzungsbeginn und war auf 4440 Zeilen (900 KB) gewachsen. Die Grenze geht vor der 14-Tage-Regel des Pflegeberichts: Schon die Einträge seit dem 06.12. wären länger als 600 Zeilen.
+
+## 20.12.2026: Projekte „nur lokal“ fürs Sprechen in der Verwaltung (Karte 1645237C)
+
+- Entscheidung:
+  - Die Liste ist eine Server-Einstellung `voice.localOnlyProjects` (ADR 0025): Variable vor Datenbank, gesetzte Variable sperrt, ohne Neustart. Ungültige IDs in der Variable sind ein Startfehler wie bei `TODO_ASSISTANT_PROJECTS`.
+  - Gewählt wird nach Projektnamen auf der Seite „OpenAI-Stimme“, mit derselben Liste wie beim Assistenten; kein Eingabefeld für IDs.
+  - MCP: eigener Scope `admin:write` (nicht `account:write`, das bestehende Verbindungen schon haben). Schützen wirkt sofort, Freigeben bestätigt die Person. Benannt werden nur Projekte der Verbindung.
+- Grund: Die Variable war im Swarm nicht setzbar, IDs tippt niemand ab; eine Freigabe an OpenAI darf kein Agent allein auslösen.
+
+## 20.12.2026: Chat-Mitteilungen je Gespräch bündeln (Karte AA4E4FDE)
+
+- Entscheidung: `aps.thread-id` ist bei Chat-Mitteilungen das Gespräch, mit denselben Gesprächen wie im Reiter „Chat“: Karte `task:<Karten-ID>` (Kommentar und @-Erwähnung), Projekt-Chat `chat:<Projekt-ID>`. Alle anderen Mitteilungen (Rückfrage, Review, Plan, Erinnerung, Zuweisung, Deploy, Rollenanfrage) bleiben im Stapel des Projekts.
+- Verhältnis zur Projekt-Gruppierung der App: Eine Mitteilung liegt in genau einem Stapel. Die App nimmt die `thread-id` des Servers und fällt nur ohne sie auf das Projekt zurück (`PushGrouping`, Karte DF163B26); Gespräche bekommen also eigene Stapel neben dem Projektstapel, ohne App-Änderung. iOS kann Stapel nicht verschachteln.
+- Grund: Konzept 8085EBED §10.10 („Mehrere Nachrichten desselben Gesprächs werden zu einer Mitteilung gebündelt“). Die Projekt-Wahl (ADR 0053) bestimmt weiter, ob gesendet wird; sie hat mit dem Stapeln nichts zu tun.
+
+## 21.12.2026: Handy-Kalender als Tagesansicht, Brain-Knopf nur Symbol, Einstellungen mit einer Liste (Karte 79644CE4)
+
+- Entscheidung (Lino 20.12. an Karte AEA9F3EA, „Ja, alle drei“):
+  - Kalender am Handy (unter 640 px): die Ansicht „Woche“ heißt dort „Tag“ und zeigt einen Tag voll breit; die sieben Tage der Woche sind Knöpfe zum Antippen, Zurück/Weiter gehen einen Tag. Der Rechner zeigt unverändert die Woche, „Monat“ bleibt.
+  - Kopfzeile am Handy: „Mit dem Brain sprechen“ ist nur noch ein Symbol (Name und Tooltip bleiben; „Mac offline“ als gelber Punkt am Symbol, Screenreader lesen es als Beschreibung vor, der Tooltip nennt den ganzen Satz, und im Gespräch steht der Satz sichtbar). Das ersetzt die zweizeilige Pille aus dem Eintrag vom 07.12.2026; „Assistent“ behält das Wort.
+  - Einstellungen am Rechner (ab 1024 px): nur die linke Liste; die Abschnitte der offenen Seite stehen als Unterpunkte darunter (`settings-sub-*`), die Sprungzeile (`settings-jump`) gibt es nur am Handy.
+- Grund: Am Handy waren nur Mo–Do sichtbar und Termine abgeschnitten, die Pille brach um, am Rechner standen zwei Auswahllisten übereinander.
+- Nachweis: `web/e2e/phone-calendar.spec.ts`.
+
+## 22.12.2026: Übersicht mit Widgets, Konzept (Karte 6D4BB1C9)
+
+- Vorschlag, noch nicht bestätigt (`docs/konzepte/dashboard-widgets.md`): Übersicht wird Startseite und ersetzt den kontoweiten „Überblick“; Board bleibt je Projekt; „im Plan“ aus Aufgaben- und Meilensteinterminen.
+- Technisch entschieden: Zahlen als `summary.dashboard` in `get_command_center` (kein eigenes Werkzeug); Auslastung aus `get_seats` und `get_system_status`; Anordnung im vorhandenen Einstellungsdokument je Konto (Vorarbeit `75aeebd2`); Pfeile statt Ziehen im ersten Wurf.
+- Grund: jede Funktion genau einmal (Oberfläche und MCP), keine neue Tabelle, keine zweite Seite.
+
+## 22.12.2026: Holen startet vom zuletzt hochgeladenen Stand und wartet nie auf das Hochladen (Karte E5A5DEC2)
+
+- **Basis des Pull Requests:** Der Branch `server/*` setzt auf dem Stand auf, den Todolino zuletzt für die geholten Dateien hochgeladen hat, nicht auf der Spitze von `main`. Git führt dann drei Stände zusammen: Neuere, noch nicht hochgeladene Änderungen in `main` bleiben erhalten oder erscheinen als Konflikt. Sie werden nie still zurückgesetzt.
+- **Ein Weg für alle:** Die Regel steckt im Server und gilt für PWA, Sperrkasten und MCP `open_server_changes_pr`. Ein mitgegebenes `baseCommit` bestimmt nur noch den Vergleichsinhalt (Abschnitte), nicht den Start des Branches.
+- **Ohne bekannten Upload** (nie hochgeladen, anderer Server, Stand nicht mehr in `main`) bleibt es bei der Spitze von `main`; der Commit nennt diese Dateien mit dem Hinweis, sie vor dem Zusammenführen zu prüfen.
+- **Grenze:** Teil-Uploads, die vor dieser Änderung liefen, sind nicht als Teil-Upload gekennzeichnet.
+- **Holen vor Hochladen:** Bei gemischter Auswahl öffnet die PWA zuerst den Pull Request. Das Hochladen bleibt eine eigene Rückfrage; Schließen oder Fehlschlag ändert am Pull Request nichts.
+- **Nicht geändert:** `pull_server_changes` (Holen ohne GitHub-App) nimmt ohne `baseCommit` weiter die Spitze des Standard-Branches.

@@ -151,6 +151,7 @@ enum AccountLock {
         try await PushDevice.query(on: db).filter(\.$userID == uid).delete()
         try await VoIPDevice.query(on: db).filter(\.$userID == uid).delete()
         try await Call.query(on: db).filter(\.$calleeID == uid).delete()
+        try await CallSettings.query(on: db).filter(\.$userID == uid).delete()
         try await PushPrefs.query(on: db).filter(\.$userID == uid).delete()
         try await PushOutbox.query(on: db).filter(\.$userID == uid).delete()
         try await UsageDaily.query(on: db).filter(\.$userID == uid).delete()
@@ -240,6 +241,14 @@ struct AccountLockController: RouteCollection {
         let usageSettings: UsageOwnSettings
         /// OpenAI voice cost counted by the server, per month (card E0D21E27).
         let speechUsage: [ExportSpeechUsage]
+        /// Conversations with the assistant (ADR 0051): own questions and answers; withdrawn questions are not part of it.
+        let assistantConversations: [ExportAssistantConversation]
+        /// Night's rest for calls (card A9A5A6F2); the default with `updatedAt` null while nothing is stored.
+        let callSettings: CallSettingsDTO
+    }
+    struct ExportAssistantMessage: Content { let id: UUID, role: String, text: String, createdAt: Date; let action: AssistantAction? }
+    struct ExportAssistantConversation: Content {
+        let id: UUID, title: String, createdAt: Date, messages: [ExportAssistantMessage]
     }
     struct ExportSpeechUsage: Content { let month: String, characters: Int, costMicroEUR: Int }
     struct ExportUsage: Content {
@@ -279,8 +288,8 @@ struct AccountLockController: RouteCollection {
         let ownTaskComments = try await TaskComment.query(on: db).filter(\.$authorID == uid).sort(\.$id).all()
         var projectOfTask: [UUID: UUID] = [:]
         let taskIDs = Array(Set(ownTaskComments.map(\.taskID)))
-        for start in stride(from: 0, to: taskIDs.count, by: 500) {
-            for task in try await TodoTask.query(on: db).filter(\.$id ~~ Array(taskIDs[start..<min(start + 500, taskIDs.count)])).all() {
+        for chunk in taskIDs.chunked(into: 500) {
+            for task in try await TodoTask.query(on: db).filter(\.$id ~~ chunk).all() {
                 projectOfTask[try task.requireID()] = task.projectID
             }
         }
@@ -311,12 +320,21 @@ struct AccountLockController: RouteCollection {
         let speechUsage = try await VoiceSpeechUsage.query(on: db).filter(\.$ownerID == uid).sort(\.$month).all().map {
             ExportSpeechUsage(month: $0.month, characters: $0.characters, costMicroEUR: $0.costMicroEUR)
         }
+        let withdrawn = Set(try await AssistantJob.query(on: db).filter(\.$userID == uid).filter(\.$state == "cancelled").all(\.$messageID))
+        let assistantMessages = Dictionary(grouping: try await AssistantMessage.query(on: db).filter(\.$userID == uid).sort(\.$createdAt).sort(\.$id).all()
+            .filter { !withdrawn.contains($0.id ?? UUID()) }, by: \.conversationID)
+        let assistantConversations = try await AssistantConversation.query(on: db).filter(\.$userID == uid).sort(\.$createdAt).sort(\.$id).all().map { c in
+            ExportAssistantConversation(id: try c.requireID(), title: c.title, createdAt: c.createdAt,
+                messages: try (assistantMessages[try c.requireID()] ?? []).map { ExportAssistantMessage(id: try $0.requireID(), role: $0.role, text: $0.text, createdAt: $0.createdAt, action: $0.action) })
+        }
+        let callSettings = CallSettingsDTO(try await CallSettings.find(userID: uid, on: db), defaults: req.application.callQuietHours)
         let document = ExportDocument(
             exportedAt: Date(),
             account: ExportAccount(id: uid, displayName: user.displayName, username: user.username, isAdmin: user.isAdmin,
                                    createdAt: user.createdAt, email: email),
             projects: projects, tasks: tasks, comments: comments, labels: labels,
-            channelMessages: channelMessages, voicePrivacy: voicePrivacy, usage: usage, usageSettings: usageSettings, speechUsage: speechUsage)
+            channelMessages: channelMessages, voicePrivacy: voicePrivacy, usage: usage, usageSettings: usageSettings, speechUsage: speechUsage,
+            assistantConversations: assistantConversations, callSettings: callSettings)
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]

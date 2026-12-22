@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Einstellungen der Todolino-Env-Datei (stack.env) per Menü (whiptail/dialog) oder Kommandozeile bearbeiten.
+# Einstellungen der Todolino-Env-Datei (.env im Wurzelordner) per Menü (whiptail/dialog) oder Kommandozeile bearbeiten.
 #
 # Aufruf: deploy/swarm/settings.sh [Optionen]
 #   (ohne Aktion)     Menü starten (braucht whiptail oder dialog)
-#   --env PFAD        Env-Datei (Standard: deploy/swarm/stack.env)
+#   --env PFAD        Env-Datei (Standard: .env im Wurzelordner des Repositories)
 #   --list            alle Variablen mit Wert, Default und Quelle
 #   --get KEY         Wert einer Variablen ausgeben (Geheimnisse nie)
 #   --set KEY=VALUE   Wert prüfen und speichern (mit Sicherung); mehrfach möglich
@@ -11,18 +11,22 @@
 #   --info KEY        ausführliche Erklärung einer Variablen
 #   --generate KEY    nur SETTINGS_ENCRYPTION_KEY: legt das Swarm-Secret mit einem Zufallsschlüssel an, wenn es fehlt, und setzt
 #                     SETTINGS_KEY_ENABLED=true (ein vorhandenes Secret bleibt unverändert; der Wert wird nie angezeigt)
-#   --secret-file KEY=PFAD  GitHub-App: Swarm-Secret für GITHUB_APP_PRIVATE_KEY (.pem) oder GITHUB_APP_CLIENT_SECRET (eine Zeile)
-#                     aus der Datei anlegen, wenn es fehlt; Name aus GITHUB_APP_KEY_SECRET bzw. GITHUB_APP_CLIENT_SECRET_SECRET
+#   --secret KEY      Geheimnis eintippen: Wert von stdin (am Terminal verdeckt mit Wiederholung), z. B.
+#                     printf '%s' "$PASSWORT" | settings.sh --secret DB_PASSWORD. KEY: DB_PASSWORD, SMTP_PASSWORD, S3_ACCESS_KEY,
+#                     S3_SECRET_KEY, GITHUB_APP_CLIENT_SECRET, ANTHROPIC_KEY, OPENAI_KEY, BOOTSTRAP_TOKEN (PEM-Schlüssel
+#                     GITHUB_APP_PRIVATE_KEY und APNS_KEY: Dateiinhalt per stdin, z. B. `--secret APNS_KEY < AuthKey.p8`, oder im Menü einfügen). Das Skript legt das Swarm-Secret selbst an.
+#                     Gibt es es schon, entsteht ein neues Secret mit versioniertem Namen (name_v2); update.sh entfernt das alte erst
+#                     nach erfolgreichem Rollout. Es wird nie ein Wert angezeigt.
 #   --check           gesamte Datei prüfen (Typ, Grenzen, Konflikte, unbekannte Variablen, Geheimnisse)
 #   -h, --help        diese Hilfe
 #
 # Metadaten: config-registry.tsv (aus SettingsRegistry erzeugt, SettingsRegistryTSVTests), config-extra.tsv (Deploy-Variablen,
-# die der Server nicht liest), config-help.tsv (ausführliche Erklärungen, optional) und die Vorlage stack.env.example (Vorlagenwerte
+# die der Server nicht liest), config-help.tsv (ausführliche Erklärungen, optional) und die Vorlage .env.example (Wurzelordner) (Vorlagenwerte
 # sind der Default der Deploy-Variablen; Standardwerte der Server-Einstellungen stehen im Programm und kommen aus dem Register).
 # Geheimnisse (DB-Passwort, Bootstrap-Token, Konfigurationsschlüssel, SMTP-/APNs-/S3-Werte) werden nie angezeigt und nie in die
 # Datei geschrieben. Gespeichert wird atomar (temporäre Datei im selben Verzeichnis, dann mv) mit Modus 0600; vorher entsteht eine
 # Sicherung <Datei>.bak.JJJJMMTT-HHMMSS. Ausgerollt wird nur im Menü ("Anwenden") nach Bestätigung (update.sh);
-# --set, --unset, --generate und --secret-file rollen nie aus.
+# --set, --unset, --generate und --secret rollen nie aus.
 
 set -euo pipefail
 
@@ -35,12 +39,15 @@ if [ "$BASH_MAJOR" -lt 4 ] || { [ "$BASH_MAJOR" -eq 4 ] && [ "${BASH_MINOR:-0}" 
 fi
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-TEMPLATE="$SCRIPT_DIR/stack.env.example"
-DEFAULT_ENV="$SCRIPT_DIR/stack.env"
+REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
+TEMPLATE="$REPO_ROOT/.env.example"
+DEFAULT_ENV=""  # Standard: <Wurzel>/.env (env_default_file)
 TSV_REGISTRY="${SETTINGS_REGISTRY:-$SCRIPT_DIR/config-registry.tsv}"
 TSV_EXTRA="${SETTINGS_EXTRA:-$SCRIPT_DIR/config-extra.tsv}"
 TSV_HELP="${SETTINGS_HELP:-$SCRIPT_DIR/config-help.tsv}"
 UPDATE_SCRIPT="$SCRIPT_DIR/update.sh"
+# shellcheck source=secrets.sh
+. "$SCRIPT_DIR/secrets.sh"
 ENV_FILE=""
 BACKTITLE="Todolino (Swarm): Einstellungen"
 # Geheimnisse, die nie in der Datei stehen dürfen (Tabellen-Einträge mit secret=1 kommen dazu).
@@ -142,6 +149,7 @@ secret_ref() { # KEY -> Variable, die den Secret-Namen trägt
     SETTINGS_ENCRYPTION_KEY|SETTINGS_KEY) echo SETTINGS_KEY_SECRET ;;
     GITHUB_APP_PRIVATE_KEY) echo GITHUB_APP_KEY_SECRET ;;
     GITHUB_APP_CLIENT_SECRET) echo GITHUB_APP_CLIENT_SECRET_SECRET ;;
+    ANTHROPIC_KEY) echo ANTHROPIC_KEY_SECRET ;; OPENAI_KEY) echo OPENAI_KEY_SECRET ;;
     *) echo "" ;;
   esac
 }
@@ -150,13 +158,11 @@ secret_hint() {
   ref="$(secret_ref "$k")"
   printf '%s ist ein Geheimnis und steht nie in der Env-Datei.\n\n' "$k"
   if [ "$k" = SETTINGS_ENCRYPTION_KEY ] || [ "$k" = SETTINGS_KEY ]; then
-    printf 'Den Konfigurationsschlüssel legt settings.sh --generate SETTINGS_ENCRYPTION_KEY an (Menü: Schluessel). Er entsteht zufällig als Swarm-Secret und wird nie angezeigt.'
-  elif [ "$k" = GITHUB_APP_PRIVATE_KEY ] || [ "$k" = GITHUB_APP_CLIENT_SECRET ]; then
-    name="$(eff_value "$ref")"
-    printf 'Quelle ist das Swarm-Secret "%s". Aus einer Datei anlegen: settings.sh --secret-file %s=<Pfad> (Menü: GitHubSchluessel).\nEin Secret lässt sich nicht ändern: zum Ersetzen unter neuem Namen anlegen (%s) und ausrollen.' "$name" "$k" "$ref"
+    printf 'Den Konfigurationsschlüssel erzeugt setup.sh zufällig (nachträglich: settings.sh --generate SETTINGS_ENCRYPTION_KEY, Menü: Schluessel). Er wird nie angezeigt und nicht eingegeben.'
   elif [ -n "$ref" ]; then
     name="$(eff_value "$ref")"
-    printf 'Quelle ist das Swarm-Secret "%s": docker secret create %s -   (Wert über stdin, nie als Argument).\nEin Secret lässt sich nicht ändern: zum Ersetzen unter neuem Namen anlegen (%s) und ausrollen.' "$name" "$name" "$ref"
+    printf 'Quelle ist das Swarm-Secret "%s". Eingeben oder ändern: settings.sh --secret %s (Wert über stdin) oder Menü "Geheimnis".\nEine Änderung legt ein neues Secret mit neuem Namen an (%s) und rollt es mit "Anwenden" aus; das alte wird danach entfernt.' "$name" "$k" "$ref"
+    if secret_is_pem "$k"; then printf '\nMehrzeilig: Dateiinhalt über stdin (settings.sh --secret %s < Datei) oder im Menü "Geheimnis" einfügen.' "$k"; fi
     case "$k" in SMTP_PASSWORD|APNS_KEY|S3_ACCESS_KEY|S3_SECRET_KEY)
       printf '\nAlternativ kann ein Administrator den Wert in der PWA eintragen (braucht den Konfigurationsschlüssel).' ;;
     esac
@@ -542,46 +548,68 @@ secret_state() { # Name -> SS_STATE=exists|missing|error (SS_ERR bei error); än
   else SS_STATE=error; SS_ERR="Dieser Knoten ist kein Swarm-Manager; Secrets lassen sich nur auf einem Manager anlegen."; fi
   return 0
 }
-# GitHub-App (ADR 0042): Swarm-Secret aus einer Datei. Die Datei geht per stdin an docker; ihr Inhalt steht nie in Argumenten,
-# in der Env-Datei oder in Ausgaben. Ein vorhandenes Secret wird nie ersetzt.
-secret_from_file() { # KEY PFAD
-  local k="$1" path="$2" name size first last value="" lines err rc=0
-  GEN_MSG=""; GEN_ERR=""
-  case "$k" in
-    GITHUB_APP_PRIVATE_KEY|GITHUB_APP_CLIENT_SECRET) ;;
-    *) GEN_ERR="Aus einer Datei gehen nur GITHUB_APP_PRIVATE_KEY und GITHUB_APP_CLIENT_SECRET (nicht $k). Es wurde nichts angelegt."; return 2 ;;
-  esac
-  [ "$path" = "${path#"~/"}" ] || path="$HOME/${path#"~/"}"
-  if [ ! -f "$path" ] || [ ! -r "$path" ]; then GEN_ERR="Datei '$path' fehlt oder ist nicht lesbar. Es wurde nichts angelegt."; return 2; fi
-  size="$(wc -c < "$path" | tr -d ' ')"
-  if [ "$size" -lt 1 ] || [ "$size" -gt 16384 ]; then GEN_ERR="'$path' ist leer oder größer als 16 kB. Es wurde nichts angelegt."; return 2; fi
-  if [ "$k" = GITHUB_APP_PRIVATE_KEY ]; then
-    first="$(head -n 1 "$path" | tr -d '\r')"; last="$(grep -v '^[[:space:]]*$' "$path" | tail -n 1 | tr -d '\r')"
-    if ! [[ $first =~ ^-----BEGIN\ (RSA\ )?PRIVATE\ KEY-----$ && $last =~ ^-----END\ (RSA\ )?PRIVATE\ KEY-----$ ]]; then
-      GEN_ERR="'$path' ist kein privater Schlüssel (.pem von GitHub: BEGIN/END RSA PRIVATE KEY). Es wurde nichts angelegt."; return 2
+# Geheimnisse, die per --secret (stdin) oder im Menü eingegeben werden können. Mehrzeilig sind nur die PEM-Schlüssel.
+SECRET_INPUT_KEYS="DB_PASSWORD SMTP_PASSWORD S3_ACCESS_KEY S3_SECRET_KEY GITHUB_APP_CLIENT_SECRET GITHUB_APP_PRIVATE_KEY APNS_KEY ANTHROPIC_KEY OPENAI_KEY BOOTSTRAP_TOKEN"
+SEC_VALUE=""; SEC_FILE=""
+secret_is_pem() { [ "$1" = GITHUB_APP_PRIVATE_KEY ] || [ "$1" = APNS_KEY ]; }
+# Prüft SEC_VALUE (und SEC_FILE) für KEY; setzt GEN_ERR bei Fehler.
+secret_value_ok() { # KEY
+  local k="$1" first last text
+  GEN_ERR=""
+  if secret_is_pem "$k"; then
+    if [ -n "$SEC_FILE" ]; then text="$(cat "$SEC_FILE")"; else text="$SEC_VALUE"; fi
+    first="$(printf '%s\n' "$text" | head -n 1 | tr -d '\r')"; last="$(printf '%s\n' "$text" | grep -v '^[[:space:]]*$' | tail -n 1 | tr -d '\r')"
+    if [ "$k" = APNS_KEY ]; then
+      [[ $first == "-----BEGIN PRIVATE KEY-----" && $last == "-----END PRIVATE KEY-----" ]] || { GEN_ERR="Das ist kein APNs-Schlüssel (.p8 beginnt mit -----BEGIN PRIVATE KEY-----)."; return 1; }
+    else
+      [[ $first =~ ^-----BEGIN\ (RSA\ )?PRIVATE\ KEY-----$ && $last =~ ^-----END\ (RSA\ )?PRIVATE\ KEY-----$ ]] || { GEN_ERR="Das ist kein privater Schlüssel (.pem von GitHub: BEGIN/END RSA PRIVATE KEY)."; return 1; }
     fi
-  else
-    lines="$(grep -c '' "$path")"
-    IFS= read -r value < "$path" || true
-    value="${value%$'\r'}"
-    if [ "$lines" != 1 ] || ! [[ $value =~ ^[A-Za-z0-9_-]{16,200}$ ]]; then
-      value=""; GEN_ERR="'$path' enthält kein Client-Secret (genau eine Zeile, 16 bis 200 Buchstaben und Ziffern). Es wurde nichts angelegt."; return 2
-    fi
+    return 0
   fi
-  name="$(eff_value "$(secret_ref "$k")")"
-  if ! validate "$(secret_ref "$k")" "$name"; then value=""; GEN_ERR="$(secret_ref "$k") ($name): $V_ERR"; return 2; fi
-  command -v docker >/dev/null 2>&1 || { value=""; GEN_ERR="docker fehlt; auf einem Swarm-Manager ausführen. Es wurde nichts angelegt."; return 2; }
+  [ -n "$SEC_VALUE" ] || { GEN_ERR="Der Wert ist leer."; return 1; }
+  if [ "${#SEC_VALUE}" -gt 4096 ] || [[ $SEC_VALUE == *$'\n'* ]]; then GEN_ERR="Der Wert muss eine Zeile mit höchstens 4096 Zeichen sein."; return 1; fi
+  if [ "$k" = GITHUB_APP_CLIENT_SECRET ] && ! [[ $SEC_VALUE =~ ^[A-Za-z0-9_-]{16,200}$ ]]; then
+    GEN_ERR="Das ist kein Client-Secret (genau eine Zeile, 16 bis 200 Buchstaben und Ziffern)."; return 1
+  fi
+  return 0
+}
+# Legt das Swarm-Secret für KEY an oder rotiert es. Der Wert steht in SEC_VALUE (oder SEC_FILE) und geht per stdin an docker, nie in
+# Argumente, die Env-Datei oder Ausgaben. Gibt es das Secret schon, entsteht ein neues unter versioniertem Namen (name_v2, ...); die Env-Datei
+# nennt dann den neuen Namen (vorgemerkt, geschrieben wird vom Aufrufer) und der alte Name steht in <Env-Datei>.retire: update.sh entfernt ihn
+# erst, wenn das Rollout geklappt hat.
+secret_apply() { # KEY
+  local k="$1" ref name new err rc=0 msg
+  GEN_MSG=""; GEN_ERR=""
+  ref="$(secret_ref "$k")"
+  if [ -z "$ref" ] || [[ " $SECRET_INPUT_KEYS " != *" $k "* ]]; then
+    GEN_ERR="$k lässt sich so nicht eingeben. Möglich: ${SECRET_INPUT_KEYS// /, }. Es wurde nichts angelegt."; return 2
+  fi
+  if [ "$ENV_EXISTS" = 0 ]; then GEN_ERR="Env-Datei $ENV_FILE fehlt; zuerst setup.sh ausführen. Es wurde nichts angelegt."; return 2; fi
+  if [ -L "$ENV_FILE" ]; then GEN_ERR="Env-Datei darf kein Symlink sein. Es wurde nichts angelegt."; return 2; fi
+  msg="$(env_incomplete_report "$ENV_FILE" 2>&1)" || { GEN_ERR="$msg Es wurde nichts angelegt."; return 2; }
+  secret_value_ok "$k" || { GEN_ERR="$GEN_ERR Es wurde nichts angelegt."; return 2; }
+  name="$(eff_value "$ref")"
+  if ! validate "$ref" "$name"; then GEN_ERR="$ref ($name): $V_ERR"; return 2; fi
+  command -v docker >/dev/null 2>&1 || { GEN_ERR="docker fehlt; auf einem Swarm-Manager ausführen. Es wurde nichts angelegt."; return 2; }
   secret_state "$name"
   case "$SS_STATE" in
-    error) value=""; GEN_ERR="$SS_ERR Es wurde nichts angelegt."; return 2 ;;
-    exists) value=""
-      GEN_ERR="Secret '$name' existiert schon und bleibt unverändert. Zum Ersetzen einen neuen Namen wählen: --set $(secret_ref "$k")=<neuer Name> zusammen mit --secret-file, danach ausrollen."; return 2 ;;
+    error) GEN_ERR="$SS_ERR Es wurde nichts angelegt."; return 2 ;;
+    exists) new="$(sec_next_name "$name")" ;;
+    *) new="$name" ;;
   esac
-  if [ "$k" = GITHUB_APP_PRIVATE_KEY ]; then err="$(docker secret create "$name" - 2>&1 >/dev/null < "$path")" || rc=$?
-  else err="$(printf '%s' "$value" | docker secret create "$name" - 2>&1 >/dev/null)" || rc=$?; fi
-  value=""
-  if [ "$rc" != 0 ]; then GEN_ERR="docker secret create '$name' schlug fehl (${err%%$'\n'*})."; return 2; fi
-  GEN_MSG="Secret '$name' angelegt. Der Inhalt wird nicht angezeigt. Jetzt die Datei löschen: $path"
+  if [ -n "$SEC_FILE" ]; then err="$(docker secret create "$new" - 2>&1 >/dev/null < "$SEC_FILE")" || rc=$?
+  elif secret_is_pem "$k"; then err="$(printf '%s\n' "$SEC_VALUE" | docker secret create "$new" - 2>&1 >/dev/null)" || rc=$?
+  else err="$(printf '%s' "$SEC_VALUE" | docker secret create "$new" - 2>&1 >/dev/null)" || rc=$?; fi
+  SEC_VALUE=""; SEC_FILE=""
+  if [ "$rc" != 0 ]; then GEN_ERR="docker secret create '$new' schlug fehl (${err%%$'\n'*}). Es wurde nichts geändert."; return 2; fi
+  if [ "$new" = "$name" ]; then
+    GEN_MSG="Secret '$name' angelegt. Der Wert wird nicht angezeigt. Wirksam wird es beim nächsten Rollout (Menü \"Anwenden\" oder update.sh)."
+  else
+    queue_set "$ref" "$new"
+    sec_retire_add "$ENV_FILE" "$name"
+    GEN_MSG="Neuer Wert gespeichert als Secret '$new' (Env-Datei nennt jetzt dieses). Wirksam wird er beim nächsten Rollout (Menü \"Anwenden\" oder update.sh); das alte Secret '$name' wird danach automatisch entfernt. Es wurde nichts angezeigt."
+  fi
+  if [ "$k" = DB_PASSWORD ]; then GEN_MSG+=" Wichtig: das Passwort des Datenbankbenutzers in der MariaDB selbst gehört auf denselben Wert (ALTER USER ... IDENTIFIED BY ...). Beides direkt nacheinander: ab dem ALTER USER erreicht die laufende App die Datenbank nicht mehr, bis das Rollout (Anwenden oder update.sh) fertig ist. Danach sofort anwenden."; fi
   return 0
 }
 # Legt das Secret nur an, wenn es fehlt, und setzt SETTINGS_KEY_ENABLED=true (vorgemerkt, geschrieben wird vom Aufrufer).
@@ -623,7 +651,7 @@ ui_init() {
     cat >&2 <<'EOF'
 whiptail (oder dialog) fehlt; das Menü ist nicht verfügbar. Installieren mit: apt install whiptail
 Ohne Menü funktionieren: --list, --get KEY, --set KEY=VALUE, --unset KEY, --info KEY, --generate SETTINGS_ENCRYPTION_KEY,
---secret-file KEY=PFAD, --check, --help
+--check, --help
 EOF
     exit 1
   fi
@@ -660,11 +688,11 @@ fit_menu() { # Einträge Textzeilen
   FIT_H=$((FIT_LH + $2 + 6)); [ "$FIT_H" -le "$H" ] || FIT_H="$H"
   return 0
 }
-text_height() { # Zeilen eines Textes (mit Umbruch) + Rahmen
+text_height() { # Zeilen eines Textes (mit Umbruch) + Rahmen; whiptail bricht an Wortgrenzen um, deshalb großzügig (sonst fehlt die letzte Zeile)
   local text="$1" lines=0 line
   ui_size
-  while IFS= read -r line; do lines=$((lines + 1 + ${#line} / (W - 6))); done <<< "$text"
-  echo $((lines + 6))
+  while IFS= read -r line; do lines=$((lines + 1 + ${#line} / (W - 12))); done <<< "$text"
+  echo $((lines + 7))
 }
 fit_menu_text() { local th; th="$(text_height "$2")"; fit_menu "$1" $((th - 5)); }
 ui_msg() { # Titel Text
@@ -947,25 +975,61 @@ SETTINGS_KEY_ENABLED=true steht in der Datei. Wirksam nach 'Anwenden'."
   fi
   return 0
 }
-github_key_flow() { # Menü "GitHubSchluessel": Swarm-Secret der GitHub-App aus einer Datei
-  local k path
-  wt --title "$(crumb "GitHub-Schlüssel")" --menu "Welches Secret der GitHub-App aus einer Datei anlegen?" @H @W 2 \
-    GITHUB_APP_PRIVATE_KEY "Privater Schlüssel (.pem)" GITHUB_APP_CLIENT_SECRET "Client-Secret (Datei mit einer Zeile)" || return 0
-  k="$WT_OUT"
-  ui_input "$(crumb "GitHub-Schlüssel")" "Pfad der Datei (voller Pfad):" "" || return 0
-  path="$WT_OUT"
-  [ -n "$path" ] || return 0
-  if secret_from_file "$k" "$path"; then ui_msg "$(crumb "GitHub-Schlüssel")" "$GEN_MSG"
-  else ui_msg "$(crumb "GitHub-Schlüssel")" "$GEN_ERR"; fi
+# Menü "Geheimnis": Wert verdeckt eingeben (zweimal) oder PEM einfügen; das Skript legt das Swarm-Secret selbst an.
+secret_flow() {
+  local k="" k2 ctitle
+  local -a items=()
+  ctitle="$(crumb Geheimnis)"
+  if [ "$ENV_EXISTS" = 0 ]; then ui_msg "$ctitle" "Die Datei $ENV_FILE existiert nicht. Zuerst setup.sh ausführen."; return 0; fi
+  if [ "$(pending_count)" -gt 0 ]; then ui_msg "$ctitle" "Es gibt ungespeicherte Änderungen. Erst speichern oder verwerfen (der Name des neuen Secrets wird sofort in die Datei geschrieben)."; return 0; fi
+  # Die Liste bleibt offen (auch nach einer Ablehnung), die Auswahl steht auf dem zuletzt bearbeiteten Eintrag; Zurück verlässt sie.
+  while true; do
+    items=()
+    for k2 in $SECRET_INPUT_KEYS; do items+=("$k2" "Secret: $(eff_value "$(secret_ref "$k2")")"); done
+    wt --title "$ctitle" ${k:+--default-item "$k"} --menu "Welches Geheimnis eingeben oder ändern? Die Eingabe wird nie angezeigt." @H @W 10 "${items[@]}" || return 0
+    k="$WT_OUT"
+    secret_enter_one "$k" "$ctitle"
+  done
+}
+secret_enter_one() { # Schlüssel Titel: ein Geheimnis eingeben und als Swarm-Secret anlegen
+  local k="$1" ctitle="$2" a b rc=0
+  SEC_VALUE=""; SEC_FILE=""
+  if secret_is_pem "$k"; then
+    clear 2>/dev/null || true
+    PEM_PROMPT="Den Schlüssel jetzt einfügen (Zeilen von -----BEGIN bis -----END).
+Beim Einfügen erscheint nichts auf dem Bildschirm, das ist gewollt.
+Mit der END-Zeile geht es von selbst weiter, ein Tastendruck ist nicht nötig.
+Fehlt die END-Zeile: einmal Strg-D beendet die Eingabe."
+    read_pem_input "${SETTINGS_TTY:-/dev/tty}"
+    SEC_VALUE="$PEM_INPUT"; PEM_INPUT=""
+    echo "Eingabe erhalten (${#SEC_VALUE} Zeichen, nicht angezeigt)." >&2
+  else
+    wt --title "$ctitle" --passwordbox "$k eingeben (wird nicht angezeigt):" 10 @W || return 0
+    a="$WT_OUT"
+    wt --title "$ctitle" --passwordbox "$k noch einmal eingeben:" 10 @W || return 0
+    b="$WT_OUT"
+    if [ "$a" != "$b" ]; then a=""; b=""; ui_msg "$ctitle" "Die beiden Eingaben stimmen nicht überein. Es wurde nichts geändert."; return 0; fi
+    SEC_VALUE="$a"; a=""; b=""
+  fi
+  secret_apply "$k" || rc=$?
+  SEC_VALUE=""
+  if [ "$rc" = 0 ]; then
+    write_env
+    ui_msg "$ctitle" "$GEN_MSG${BACKUP_PATH:+
+Sicherung: $BACKUP_PATH}"
+  else
+    ui_msg "$ctitle" "$GEN_ERR"
+  fi
   return 0
 }
 apply_now() {
-  local choice tag
+  local choice tag msg
   if [ "$(pending_count)" -gt 0 ]; then
     ui_yesno "Anwenden" "Es gibt ungespeicherte Änderungen. Zuerst speichern?" || return 0
     save_flow || return 0
   fi
   if [ ! -f "$ENV_FILE" ]; then ui_msg "Anwenden" "Es gibt noch keine Env-Datei; zuerst setup.sh ausführen."; return 0; fi
+  if ! msg="$(env_incomplete_report "$ENV_FILE" 2>&1)"; then ui_msg "Anwenden" "$msg"; return 0; fi
   check_all
   if [ "${#CHK_ERR[@]}" -gt 0 ]; then
     ui_msg "Anwenden" "Die Prüfung meldet Fehler; zuerst beheben (Menü oder --check):
@@ -981,7 +1045,7 @@ $(printf '%s\n' "${CHK_ERR[@]}")"
   choice="$WT_OUT"
   case "$choice" in
     A)
-      ui_yesno "Ausrollen bestätigen" "update.sh führt aus: Migration der externen Datenbank, danach Rolling Update der API mit den Werten aus $ENV_FILE (Image-Tag bleibt $tag). Ist die Datenbank gesichert (scripts/backup-db.sh)? Jetzt ausrollen?" --defaultno || return 0
+      ui_yesno "Ausrollen bestätigen" "update.sh führt aus: Migration der externen Datenbank, danach Rolling Update der API mit den Werten aus $ENV_FILE (Image-Tag bleibt $tag). Ist die Datenbank gesichert (scripts/backup-db.sh)? Jetzt ausrollen?" --defaultno || { ui_msg "Anwenden" "Es wurde nichts ausgerollt. Mit Ja bestätigen oder später erneut Anwenden wählen."; return 0; }
       clear 2>/dev/null || true
       "$UPDATE_SCRIPT" --env-file "$ENV_FILE" --tag "$tag" --force --yes || echo "update.sh endete mit einem Fehler."
       read -r -p "Enter zum Zurückkehren ... " _ || true
@@ -1011,7 +1075,7 @@ main_menu() {
   if [ "$ENV_EXISTS" = 0 ]; then ui_msg "Hinweis" "Die Datei $ENV_FILE existiert noch nicht. Sie können Werte ansehen; Speichern und Anwenden gehen erst nach setup.sh."; fi
   while :; do
     ui_size; dw=$((W - 36 - 9))
-    items=()
+    items=("Geheimnis" "Passwort, Schlüssel, Token eingeben oder ändern")
     for i in "${!MENU_TITLES[@]}"; do
       [ -n "${GROUP_KEYS[$i]}" ] || continue
       d="($(group_summary "$i"))"
@@ -1019,8 +1083,8 @@ main_menu() {
       items+=("${MENU_TITLES[$i]}" "${d:0:dw}")
     done
     d="Prüfen, speichern ($(pending_count) offen)"
-    items+=("Suchen" "Filtern nach Text" "Hinweise" "live / Neustart / nur ENV" "Schluessel" "Konfigurationsschlüssel anlegen" "GitHubSchluessel" "GitHub-App-Secret aus Datei" \
-            "Speichern" "${d:0:dw}" "Anwenden" "Ausrollen (mit Bestätigung)")
+    items+=("Speichern" "${d:0:dw}" "Anwenden" "Ausrollen (mit Bestätigung)" \
+            "Suchen" "Filtern nach Text" "Hinweise" "live / Neustart / nur ENV" "Schluessel" "Konfigurationsschlüssel anlegen")
     t="Gruppe wählen (Enter), Esc beendet."
     if [ "$ROWS" -lt 24 ] || [ "$COLS" -lt 80 ]; then t+=$'\n'"Terminal ${COLS}x${ROWS}: empfohlen 80x24 oder größer."; fi
     fit_menu $(( ${#items[@]} / 2 )) "$(grep -c '' <<< "$t")"
@@ -1029,8 +1093,8 @@ main_menu() {
       case "$sel" in
         Suchen) search_menu ;;
         Hinweise) show_notes ;;
+        Geheimnis) secret_flow ;;
         Schluessel) key_flow ;;
-        GitHubSchluessel) github_key_flow ;;
         Speichern) save_flow || true ;;
         Anwenden) apply_now ;;
         *) for i in "${!MENU_TITLES[@]}"; do if [ "${MENU_TITLES[$i]}" = "$sel" ]; then group_menu "$i"; break; fi; done ;;
@@ -1075,10 +1139,22 @@ cli_generate() {
   echo "SETTINGS_KEY_ENABLED=true wird in die Env-Datei geschrieben."
   return 0
 }
-cli_secret_file() { # KEY=PFAD
-  local pair="$1" rc=0
-  if ! [[ $pair == ?*=?* ]]; then echo "Format: --secret-file KEY=PFAD" >&2; return 64; fi
-  secret_from_file "${pair%%=*}" "${pair#*=}" || rc=$?
+cli_secret() { # KEY; Wert von stdin (Terminal: verdeckt mit Wiederholung)
+  local k="$1" a b rc=0
+  if [ -t 0 ]; then
+    if secret_is_pem "$k"; then echo "$k ist mehrzeilig: --secret $k < datei oder im Menü einfügen." >&2; return 64; fi
+    printf '%s (Eingabe wird nicht angezeigt): ' "$k" >&2; IFS= read -rs a || a=""; echo >&2
+    printf 'Wiederholung: ' >&2; IFS= read -rs b || b=""; echo >&2
+    [ "$a" = "$b" ] || { echo "Die Eingaben stimmen nicht überein. Es wurde nichts angelegt." >&2; return 2; }
+    SEC_VALUE="$a"; a=""; b=""
+  elif secret_is_pem "$k"; then SEC_VALUE="$(cat)"
+  else
+    IFS= read -r SEC_VALUE || true
+    SEC_VALUE="${SEC_VALUE%$'\r'}"
+  fi
+  SEC_FILE=""
+  secret_apply "$k" || rc=$?
+  SEC_VALUE=""
   if [ "$rc" != 0 ]; then echo "$GEN_ERR" >&2; return "$rc"; fi
   echo "$GEN_MSG"
   return 0
@@ -1129,20 +1205,20 @@ main() {
   local want_menu=1 rc=0 act before="" after="" line mutate=0 new_err=""
   while [ $# -gt 0 ]; do
     case "$1" in
-      --env) ENV_FILE="${2:?--env braucht einen Pfad}"; shift 2 ;;
+      --env) need_value "$@"; ENV_FILE="$2"; shift 2 ;;
       --list) actions+=("list"); want_menu=0; shift ;;
-      --get) actions+=("get:${2:?--get braucht einen Namen}"); want_menu=0; shift 2 ;;
-      --set) actions+=("set:${2:?--set braucht KEY=VALUE}"); want_menu=0; shift 2 ;;
-      --unset) actions+=("unset:${2:?--unset braucht einen Namen}"); want_menu=0; shift 2 ;;
-      --info) actions+=("info:${2:?--info braucht einen Namen}"); want_menu=0; shift 2 ;;
-      --generate) actions+=("generate:${2:?--generate braucht SETTINGS_ENCRYPTION_KEY}"); want_menu=0; shift 2 ;;
-      --secret-file) actions+=("secretfile:${2:?--secret-file braucht KEY=PFAD}"); want_menu=0; shift 2 ;;
+      --get) need_value "$@"; actions+=("get:$2"); want_menu=0; shift 2 ;;
+      --set) need_value "$@"; actions+=("set:$2"); want_menu=0; shift 2 ;;
+      --unset) need_value "$@"; actions+=("unset:$2"); want_menu=0; shift 2 ;;
+      --info) need_value "$@"; actions+=("info:$2"); want_menu=0; shift 2 ;;
+      --generate) need_value "$@"; actions+=("generate:$2"); want_menu=0; shift 2 ;;
+      --secret) need_value "$@"; actions+=("secret:$2"); want_menu=0; shift 2 ;;
       --check) actions+=("check"); want_menu=0; shift ;;
       -h|--help) usage; exit 0 ;;
       *) echo "Unbekannte Option: $1 (siehe --help)" >&2; exit 64 ;;
     esac
   done
-  [ -n "$ENV_FILE" ] || ENV_FILE="$DEFAULT_ENV"
+  if [ -z "$ENV_FILE" ]; then ENV_FILE="$(env_default_file "$REPO_ROOT")"; env_default_note "$REPO_ROOT" "$ENV_FILE"; fi
   [[ $ENV_FILE == /* ]] || ENV_FILE="$PWD/$ENV_FILE"
   [ -d "$(dirname "$ENV_FILE")" ] || die "Verzeichnis der Env-Datei fehlt: $(dirname "$ENV_FILE")"
   load_tables
@@ -1158,14 +1234,14 @@ main() {
     return 0
   fi
 
-  for act in "${actions[@]}"; do case "$act" in set:*|unset:*|generate:*|secretfile:*) mutate=1 ;; esac; done
+  for act in "${actions[@]}"; do case "$act" in set:*|unset:*|generate:*|secret:*) mutate=1 ;; esac; done
   if [ "$mutate" = 1 ]; then check_all; before="$(print_check || true)"; fi
   for act in "${actions[@]}"; do
     case "$act" in
       list) cli_list ;;
       get:*) cli_get "${act#get:}" || rc=$? ;;
       generate:*) cli_generate "${act#generate:}" || { rc=$?; break; } ;;
-      secretfile:*) cli_secret_file "${act#secretfile:}" || { rc=$?; break; } ;;
+      secret:*) cli_secret "${act#secret:}" || { rc=$?; break; } ;;
       info:*) cli_info "${act#info:}" || rc=$? ;;
       set:*) cli_set "${act#set:}" || { rc=$?; break; } ;;
       unset:*) cli_unset "${act#unset:}" || { rc=$?; break; } ;;

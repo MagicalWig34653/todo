@@ -105,8 +105,11 @@ enum VoiceService {
         var query = VoiceJob.query(on: db).filter(\.$state ~~ ["queued", "claimed"]).filter(\.$expiresAt <= now)
         if let owner { query = query.filter(\.$ownerID == owner) }
         var count = 0
-        for id in try await query.field(\.$id).all().map({ try $0.requireID() }) {
+        for candidate in try await query.field(\.$id).field(\.$ownerID).all() {
+            let id = try candidate.requireID()
             let didExpire = try await db.transaction { tx -> Bool in
+                // The expiry notification references the owner, so take that lock before the job.
+                try await lockReferencedUser(candidate.ownerID, on: tx)
                 try await lockRow(table: VoiceJob.schema, id: id, on: tx)
                 guard let job = try await VoiceJob.find(id, on: tx), !job.isEnded, job.expiresAt <= now else { return false }
                 try await end(job, state: "expired", errorCode: nil, statusText: expiredMessage, db: tx)
@@ -198,13 +201,14 @@ enum VoiceService {
         return try await db.transaction { tx -> ClaimOutcome in
             // The account row serializes every claim of the account (two Macs, same queue).
             try await lockRow(table: User.schema, id: owner, on: tx)
-            let now = Date()
-            guard let current = try await RunnerDevice.find(device.requireID(), on: tx), current.revokedAt == nil,
+            // Lock the device before the first snapshot read, as in AssistantQueue.claim.
+            guard let current = try await lockedFirst(RunnerDevice.self, column: "id", equals: device.requireID(), on: tx), current.revokedAt == nil,
                   let user = try await User.find(owner, on: tx), !user.isLocked else { throw Abort(.unauthorized) }
             guard current.effectiveCapabilities.contains(VoiceCapabilities.voice) else {
                 if jobID == nil { return .none }
                 throw Abort(.forbidden, reason: "capability_missing")
             }
+            let now = Date()
             current.lastSeenAt = now
             try await current.save(on: tx)
 
@@ -315,7 +319,7 @@ enum VoiceService {
         return AttachmentChecksum.sha256(Data(parts.joined(separator: "\u{1F}").utf8))
     }
 
-    static func result(device: RunnerDevice, id: UUID, body: VoiceResultBody, db: any Database) async throws -> VoiceJobDTO {
+    static func result(device: RunnerDevice, id: UUID, body: VoiceResultBody, db: any Database, localOnly: Set<UUID>) async throws -> VoiceJobDTO {
         func clean(_ value: String?) throws -> String? {
             guard let value else { return nil }
             let t = value.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -335,10 +339,11 @@ enum VoiceService {
            !job.isEnded, job.replyAttachmentID == nil, let owner = try await User.find(job.ownerID, on: db) {
             var spoken = transcript
             if spoken == nil { spoken = try await ChannelMessage.find(job.messageID, on: db)?.text }
-            if let spoken { serverAnswer = try await BrainResponder.reply(to: spoken, user: owner, db: db).replyText }
+            if let spoken { serverAnswer = try await BrainResponder.reply(to: spoken, user: owner, db: db, localOnly: localOnly).replyText }
         }
         let prepared = serverAnswer
         return try await db.transaction { tx in
+            try await lockReferencedUser(device.ownerID, on: tx)
             try await lockRow(table: VoiceJob.schema, id: id, on: tx)
             if let job = try await VoiceJob.find(id, on: tx), job.ownerID == device.ownerID, job.state == "done" || job.state == "failed",
                job.deviceID == device.id, job.generation == body.generation,
@@ -389,7 +394,7 @@ enum VoiceService {
     /// The runner reports what was said. The transcript appears at once on the `voice_in` message (the brain session reads
     /// it with `list_channel_messages`); the answer text comes back for the runner to speak. Holder rules as everywhere:
     /// stale generation 409, ended job 410, another account or device 404. Repeatable; a later result still writes the answer.
-    static func transcript(device: RunnerDevice, id: UUID, generation: Int, text raw: String, db: any Database) async throws -> BrainReply {
+    static func transcript(device: RunnerDevice, id: UUID, generation: Int, text raw: String, db: any Database, localOnly: Set<UUID>) async throws -> BrainReply {
         let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty, text.count <= maxText else { throw Abort(.badRequest, reason: "invalid_text") }
         try await expireDue(owner: device.ownerID, db: db)
@@ -403,7 +408,7 @@ enum VoiceService {
             }
             return user
         }
-        let reply = try await BrainResponder.reply(to: text, user: user, db: db)
+        let reply = try await BrainResponder.reply(to: text, user: user, db: db, localOnly: localOnly)
         // What `/speech` may hand to OpenAI later: exactly this answer, and only this one.
         try await db.transaction { tx in
             try await lockRow(table: VoiceJob.schema, id: id, on: tx)

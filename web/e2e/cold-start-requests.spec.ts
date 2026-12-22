@@ -1,4 +1,4 @@
-import { expect, test, type Browser, type BrowserContext } from '@playwright/test';
+import { expect, test, type Browser, type BrowserContext } from './support/systemprotokolle';
 import { signedInPage } from './support/session';
 
 // Card 2DAB7BBE: a cold open (direct link, no cache) of a project list used to fire 16 API calls, 20 with 40 cards. Teams,
@@ -7,7 +7,7 @@ import { signedInPage } from './support/session';
 // visible, and still be requested afterwards (sidebar teams, label chips, live refresh keep working).
 //   scripts/web-check.sh cold-start-requests
 const json = { headers: { 'Content-Type': 'application/json' } };
-const DEFERRED = ['/v1/teams', '/v1/team-invitations', '/v1/labels', '/v1/filters', '/v1/command-center', '/v1/capabilities'];
+const DEFERRED = ['/v1/teams', '/v1/team-invitations', '/v1/labels', '/v1/filters', '/v1/command-center', '/v1/me/chat/unread', '/v1/capabilities'];
 // me, projects, project-prefs, preferences, tasks, project grants, project tasks, board and the one head read for the live-refresh
 // baseline (9); one more when a second reader asks for the project prefs after the primed answer was taken (timing, was 15 before).
 const FIRST_PAINT_LIMIT = 10;
@@ -57,7 +57,10 @@ async function coldOpen(browser: Browser, slow: Record<string, number> = {}) {
 	await expect
 		.poll(async () => page.evaluate(() => (window as unknown as { __log: string[] }).__log.filter((p) => p === '/v1/capabilities').length), { timeout: 15_000, message: 'live refresh starts after the first content' })
 		.toBeGreaterThan(0);
-	await page.waitForTimeout(1500);
+	await expect.poll(() => page.evaluate((paths) => {
+		const log = (window as unknown as { __log: string[] }).__log;
+		return paths.every((path) => log.includes(path)) && log.some((path) => path.endsWith('/deploy-targets'));
+	}, DEFERRED), { timeout: 15_000, message: 'all deferred reads have started' }).toBe(true);
 	const { log, atContent } = await page.evaluate(() => {
 		const w = window as unknown as { __log: string[]; __atContent: number };
 		return { log: w.__log, atContent: w.__atContent };
@@ -78,6 +81,9 @@ test('a cold project open defers everything the first content does not need', as
 	expect(early.length, `API calls before the first content: ${early.join(' ')}`).toBeLessThanOrEqual(FIRST_PAINT_LIMIT);
 	for (const path of DEFERRED) expect(log, `${path} is still loaded afterwards: ${log.join(' ')}`).toContain(path);
 	expect(log.some((p) => p.endsWith('/deploy-targets')), `deploy targets are still loaded afterwards: ${log.join(' ')}`).toBe(true);
+	// The chip "Mitteilungen" (card A2D9D40E) needs its read only after the first content, too.
+	expect(early.some((p) => p.endsWith('/notifications')), `notification choice read before the first content: ${early.join(' ')}`).toBe(false);
+	expect(log.some((p) => p.endsWith('/notifications')), `notification choice is still loaded afterwards: ${log.join(' ')}`).toBe(true);
 });
 
 // Card 73582398 (flake, 11 calls): with slow projects the prefs answer arrives before the project page mounts, so the page asked

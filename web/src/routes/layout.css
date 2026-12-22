@@ -152,6 +152,13 @@ html {
 		-webkit-text-size-adjust: 100%;
 		scrollbar-gutter: stable;
 	}
+	/* Phone: the assistant is full screen (concept 10.4). The page behind neither scrolls nor keeps its scrollbar strip beside it. */
+	@media (width < 768px) {
+		html:has(.assistant-panel) {
+			overflow: hidden;
+			scrollbar-gutter: auto;
+		}
+	}
 	body {
 		background: var(--background);
 		color: var(--foreground);
@@ -318,4 +325,20 @@ input[data-slot='checkbox']:checked {
 		width: max(100%, 44px);
 		height: max(100%, 44px);
 	}
+}
+
+/* Active sidebar entry in dark: the soft accent fill barely stands out there, so it is filled stronger and marked at its edge. */
+.dark .nav-row[aria-current='page'] {
+	position: relative;
+	background: color-mix(in srgb, var(--ui-accent) 40%, var(--sidebar));
+	color: var(--foreground);
+	font-weight: 600;
+}
+.dark .nav-row[aria-current='page']::before {
+	content: '';
+	position: absolute;
+	inset: 6px auto 6px 0;
+	width: 3px;
+	border-radius: 9999px;
+	background: var(--ui-accent-ink);
 }

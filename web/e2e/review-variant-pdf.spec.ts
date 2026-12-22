@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './support/systemprotokolle';
 import { readFileSync, mkdirSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { dirname, resolve } from 'node:path';
@@ -48,6 +48,21 @@ async function openReviews() {
 	await expect(page.getByTestId('review-toolbar')).toBeVisible();
 }
 
+/** The same view as the reviewer sees it: phone and desktop, light and dark (card BE8064D1). */
+async function shots(name: string, focus?: import('@playwright/test').Locator) {
+	for (const [width, height] of [[390, 844], [1280, 900]]) {
+		for (const scheme of ['light', 'dark'] as const) {
+			await page.setViewportSize({ width, height });
+			await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
+			await page.waitForTimeout(400); // colour transitions of the theme switch are real time
+			await focus?.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+			await page.screenshot({ animations: 'disabled', path: resolve(SHOTS, `${name}-${width}-${scheme === 'dark' ? 'dunkel' : 'hell'}.png`) });
+		}
+	}
+	await page.setViewportSize({ width: 390, height: 844 });
+	await page.emulateMedia({ colorScheme: 'light', reducedMotion: null });
+}
+
 test.beforeAll(async ({ browser }) => {
 	mkdirSync(SHOTS, { recursive: true });
 	page = await signedInPage(browser, 'Varianten Tester');
@@ -89,14 +104,31 @@ test('a PDF variant shows its file name and page count and opens the PDF with on
 	await expect(tiles.nth(0).getByTestId('review-variant-pages')).toHaveText('2 Seiten');
 	await expect(tiles.nth(1).getByTestId('review-variant-pages')).toHaveText('1 Seite');
 	await expect(row(variantTask.title)).not.toContainText('Vorschau nicht verfügbar');
-	await tiles.nth(0).getByTestId('review-variant-open').click();
-	const viewer = page.getByTestId('file-viewer');
-	await expect(viewer).toContainText('Konzept-A-Windkarte.pdf');
-	await expect(viewer.getByTestId('pdf-page')).toHaveCount(2);
-	await page.screenshot({ path: resolve(SHOTS, 'variante-pdf-geoeffnet-390.png') });
-	await page.keyboard.press('Escape');
-	await expect(viewer).toHaveCount(0);
-	await page.screenshot({ path: resolve(SHOTS, 'variante-kacheln-390.png') });
+	// Lino (15.12.): the PDF opens in a NEW TAB, as the browser's own PDF view of the same-origin preview route.
+	const tile = tiles.nth(0).getByTestId('review-variant-open');
+	await expect(tile).toHaveAttribute('target', '_blank');
+	await expect(tile).toHaveAttribute('rel', /noopener/);
+	const href = (await tile.getAttribute('href'))!;
+	expect(href).toMatch(/\/v1\/attachments\/[0-9a-f-]+\/view$/i);
+	// Headless Chromium turns a PDF navigation into a download (empty tab URL), so the new tab itself is the proof.
+	const [tab] = await Promise.all([page.waitForEvent('popup'), tile.click()]);
+	await expect(page.getByTestId('file-viewer')).toHaveCount(0);
+	const served = await page.request.get(href);
+	expect(served.status()).toBe(200);
+	expect(served.headers()['content-type']).toBe('application/pdf');
+	expect(served.headers()['content-disposition']).toMatch(/^inline/);
+	expect(served.headers()['content-security-policy'] ?? '').not.toContain('sandbox');
+	await tab.close();
+	await page.bringToFront();
+	await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur()); // a focus ring would look like a preselection
+	await shots('variante-pdf-kachel');
+	// Not signed in, the same route gives no file.
+	const anon = await page.context().browser()!.newContext({ baseURL: new URL(page.url()).origin });
+	expect((await anon.request.get(href)).status()).toBeGreaterThanOrEqual(400);
+	await anon.close();
+	// Escape hands the focus back to tile A; its ring would look like a preselection in the picture.
+	await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+	await shots('variante-kacheln', tiles.nth(0));
 });
 
 test('a review with variants marks the older result files superseded and keeps its own valid', async () => {
@@ -118,7 +150,8 @@ test('card: older files fold under "Ältere Anhänge (n)", equal files count onc
 	await fold.click();
 	await expect(dialog().getByTestId('attachment')).toHaveCount(2);
 	await expect(dialog().getByTestId('attachment').filter({ hasText: 'Konzept-' })).toHaveCount(0);
-	await page.screenshot({ path: resolve(SHOTS, 'aeltere-anhaenge-390.png') });
+	await dialog().getByTestId('attachments-superseded').locator('summary').click();
+	await shots('aeltere-anhaenge', dialog().getByTestId('card-attachments'));
 });
 
 test('a superseded file leaves the list of a card without review and folds under "Überholt (1)"', async () => {

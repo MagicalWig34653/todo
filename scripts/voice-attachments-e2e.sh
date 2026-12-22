@@ -24,17 +24,8 @@ fi
 ffmpeg -loglevel error -f lavfi -i "sine=frequency=440:duration=1" -c:a libmp3lame "$scratch/files/tone.mp3"
 python3 scripts/voice-fixtures.py "$scratch/files"
 
-uuid_sql() { printf "'%s'" "$(printf '%s' "$1" | tr 'a-f' 'A-F')"; }
 "$native" migrate --yes >/dev/null
 "$native" serve --hostname 127.0.0.1 --port "$port" >"$scratch/backend.log" 2>&1 & backend_pid=$!
 for i in $(seq 1 40); do curl -fs "http://127.0.0.1:$port/health/ready" >/dev/null 2>&1 && break; sleep 1; done
-now=$(date +%s); exp=$((now + 86400))
-mk() { # name -> prints session token
-  s=$(openssl rand -hex 24); h=$(printf '%s' "$s" | shasum -a 256 | cut -d' ' -f1)
-  u=$(uuidgen | tr 'A-Z' 'a-z'); i=$(uuidgen | tr 'A-Z' 'a-z')
-  sqlite3 "$scratch/e2e.sqlite" "INSERT INTO users (id, display_name, is_admin, created_at) VALUES ($(uuid_sql "$u"),'$1',0,$now);
-  INSERT INTO sessions (id, user_id, token_hash, expires_at, created_at) VALUES ($(uuid_sql "$i"),$(uuid_sql "$u"),'$h',$exp,$now);"
-  printf '%s' "$s"
-}
-a=$(mk "Voice A"); b=$(mk "Voice B")
+a=$(python3 -I scripts/e2e_lib.py "Voice A"); b=$(python3 -I scripts/e2e_lib.py "Voice B")
 python3 scripts/voice-attachments-e2e.py "http://127.0.0.1:$port" "$a" "$b" "$scratch/files"

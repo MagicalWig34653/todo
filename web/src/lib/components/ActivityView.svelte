@@ -16,6 +16,7 @@
 	import { Select } from '#lib/components/ui/select/index.js';
 	import PageHeader from './app/PageHeader.svelte';
 	import EmptyState from './app/EmptyState.svelte';
+	import { rememberView, seenView, viewStamp } from '#lib/viewCache.js';
 	import Activity from '@lucide/svelte/icons/activity';
 
 	let { onopen }: { onopen?: (projectID: string) => void } = $props();
@@ -39,12 +40,16 @@
 		const my = reset ? ++generation : generation;
 		if (!reset && next === null && loadedOnce) return;
 		loading = true;
+		const stamp = viewStamp();
+		// Only the first page of the unfiltered feed is kept for the next visit.
+		const first = reset && !projectID;
 		try {
 			const page = await api.feed({ projectID: projectID || undefined, before: reset ? null : next, limit: 30 });
 			if (my !== generation) return;
 			items = reset ? page.items : [...items, ...page.items];
 			next = page.nextCursor ?? null;
 			loadedOnce = true;
+			if (first) rememberView('activity', page, stamp);
 		} finally {
 			if (my === generation) loading = false;
 		}
@@ -80,9 +85,10 @@
 	$effect(() => {
 		void projectID;
 		pendingNew = [];
-		items = [];
-		next = null;
-		loadedOnce = false;
+		const seen = projectID ? undefined : seenView<{ items: FeedItem[]; nextCursor?: string | null }>('activity');
+		items = seen?.items ?? [];
+		next = seen?.nextCursor ?? null;
+		loadedOnce = !!seen;
 		attempt(() => untrack(() => load(true)));
 	});
 

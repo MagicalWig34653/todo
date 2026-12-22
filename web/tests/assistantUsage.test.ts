@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { de } from '../src/lib/i18n/de.js';
-import { usageView, type AssistantStatus } from '../src/lib/assistantUsage.js';
-import { findEntry, findSection, SERVER_CATEGORY_BY_ENTRY, settingsPath } from '../src/lib/settingsNav.js';
+import { forwardedReasonKey, usageView, type AssistantStatus } from '../src/lib/assistantUsage.js';
+import { findEntry, SERVER_CATEGORY_BY_ENTRY, settingsPath, SETTINGS_GROUPS } from '../src/lib/settingsNav.js';
+const findSection = (id: string) => SETTINGS_GROUPS.flatMap((g) => g.entries).flatMap((p) => p.sections).find((s) => s.id === id);
+
 import { showsDefault, type ServerSetting } from '../src/lib/adminSettings.js';
 import { modelName, releaseValue, releaseView } from '../src/lib/assistantUsage.js';
 import { deAssistant } from '../src/lib/i18n/de-assistant.js';
@@ -123,3 +125,12 @@ describe('assistant usage view (A3402FAD)', () => {
 	});
 });
 
+
+describe('reason of a message the server did not answer (card ED91263D)', () => {
+	it('has plain words for every server code, and a fallback', () => {
+		for (const code of ['model', 'limit_reached', 'filter', 'api_error', 'refusal', 'incomplete', 'parse', 'error', 'not_found', 'future_code']) {
+			expect(de[forwardedReasonKey(code)]).toBeTruthy();
+		}
+		expect(forwardedReasonKey('future_code')).toBe('assistant.reason.error');
+	});
+});

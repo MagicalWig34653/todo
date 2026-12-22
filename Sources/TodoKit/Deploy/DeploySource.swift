@@ -202,14 +202,14 @@ extension DeployService {
         return first
     }
 
-    func githubOpen(_ route: DeployGitHubRoute, config: GitHubAppConfig, projectID: UUID, readOnly: Bool) async throws
+    func githubOpen(_ route: DeployGitHubRoute, config: GitHubAppConfig, projectID: UUID, readOnly: Bool, pulls: Bool = false) async throws
         -> (client: GitHubRepoClient, info: (defaultBranch: String, isPrivate: Bool, id: Int?, fullName: String?)) {
         if let mapping = route.mapping, let connection = route.connection {
             // A person's own installation: GitHub and Todolino are asked again, every time (installation, repository, GitHub rights, project rights).
             return try await GitHubAccess.open(config: config, connection: connection, repository: route.repository, expectedRepositoryID: mapping.repositoryID,
-                                               project: projectID, assignedBy: mapping.assignedBy, app: app, readOnly: readOnly)
+                                               project: projectID, assignedBy: mapping.assignedBy, app: app, readOnly: readOnly, pulls: pulls)
         }
-        let client = try await GitHubRepoClient.open(config: config, repository: route.repository, transport: app.githubTransport, readOnly: readOnly)
+        let client = try await GitHubRepoClient.open(config: config, repository: route.repository, transport: app.githubTransport, readOnly: readOnly, pulls: pulls)
         return (client, try await client.info())
     }
 

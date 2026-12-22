@@ -44,9 +44,12 @@
 
 <AuthShell title={t('login.title')}>
 
-	<Button size="lg" class="h-11 w-full text-[15px]" disabled={busy} onclick={() => run(() => auth.loginWithPasskey())}>
-		<Fingerprint aria-hidden="true" />{t('login.passkey')}
-	</Button>
+	<div class="flex flex-col gap-2">
+		<Button size="lg" class="h-14 w-full gap-2.5 text-base [&_svg]:size-5" disabled={busy} aria-describedby="login-passkey-hint" onclick={() => run(() => auth.loginWithPasskey())}>
+			<Fingerprint aria-hidden="true" />{t('login.passkey')}
+		</Button>
+		<p id="login-passkey-hint" class="text-muted-foreground text-center text-sm text-balance">{t('login.passkeyHint')}</p>
+	</div>
 
 	{#if caps?.password}
 		<Button variant="ghost" class="w-full" onclick={() => (showOther = !showOther)}>
@@ -73,7 +76,7 @@
 		<p role="alert" class="text-destructive text-sm">{error}</p>
 	{/if}
 
-	<div class="text-muted-foreground flex flex-col gap-1 text-sm">
+	<div class="text-muted-foreground flex flex-col text-sm [&_a]:flex [&_a]:min-h-9 [&_a]:items-center">
 		{#if caps?.bootstrapOpen}
 			<p>{t('login.bootstrapHint')}</p>
 		{/if}

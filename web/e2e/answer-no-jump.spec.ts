@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from './support/systemprotokolle';
 import { signedInPage } from './support/session';
 
 // Card E6895483 (step 1): answering a question or deciding a review must not make the cards below jump. The answered card
@@ -44,27 +44,33 @@ async function upperAndLower(a: Locator, b: Locator): Promise<[Locator, Locator]
 	return ya < yb ? [a, b] : [b, a];
 }
 
-/** Records the watched card's top edge on every frame and every layout shift, from now on for `ms`. */
+/** Samples the card's position for `ms` and keeps the layout-shift observer open for a final 200 ms. */
 async function record(watched: Locator, ms = 2500) {
 	await watched.evaluate((el, ms) => {
-		const w = window as unknown as { __tops: number[]; __shifts: { value: number; recent: boolean }[] };
+		const w = window as unknown as { __recordingDone: boolean; __tops: number[]; __shifts: { value: number; recent: boolean }[] };
+		w.__recordingDone = false;
 		w.__tops = [];
 		w.__shifts = [];
-		new PerformanceObserver((list) => {
+		const shifts = new PerformanceObserver((list) => {
 			for (const e of list.getEntries() as unknown as { value: number; hadRecentInput: boolean }[]) w.__shifts.push({ value: e.value, recent: e.hadRecentInput });
-		}).observe({ type: 'layout-shift' });
+		});
+		shifts.observe({ type: 'layout-shift' });
 		const t0 = performance.now();
 		const step = () => {
 			w.__tops.push(el.getBoundingClientRect().top);
 			if (performance.now() - t0 < ms) requestAnimationFrame(step);
 		};
 		requestAnimationFrame(step);
+		setTimeout(() => {
+			shifts.disconnect();
+			w.__recordingDone = true;
+		}, ms + 200);
 	}, ms);
 }
 async function movement() {
-	await page.waitForTimeout(2700);
+	await page.waitForFunction(() => (window as unknown as { __recordingDone: boolean }).__recordingDone);
 	const { tops, shifts } = await page.evaluate(() => {
-		const w = window as unknown as { __tops: number[]; __shifts: { value: number; recent: boolean }[] };
+		const w = window as unknown as { __recordingDone: boolean; __tops: number[]; __shifts: { value: number; recent: boolean }[] };
 		return { tops: w.__tops, shifts: w.__shifts };
 	});
 	const steps = tops.slice(1).map((y, i) => Math.abs(y - tops[i]));
@@ -119,6 +125,37 @@ test('deciding a review: the card below glides up instead of jumping', async () 
 	await decided.getByRole('button', { name: 'Annehmen' }).click();
 	await expect(page.getByTestId('settle-status')).toBeVisible({ timeout: 300 });
 	const m = await movement();
+	await expect(decided).toHaveCount(0);
+	expect(m.total).toBeGreaterThan(40);
+	expect(m.maxStep).toBeLessThan(m.total * 0.5);
+});
+
+test('a list reload that arrives while a decided card still collapses does not make the card below jump', async () => {
+	await review('Reviewaufgabe C', 'Ergebnis C zum Ansehen.');
+	await review('Reviewaufgabe D', 'Ergebnis D zum Ansehen.');
+	await openAll();
+	const [decided, watched] = await upperAndLower(
+		page.getByTestId('needs-card').filter({ hasText: 'Reviewaufgabe C' }),
+		page.getByTestId('needs-card').filter({ hasText: 'Reviewaufgabe D' })
+	);
+	// Something changes on the server, so the live refresh asks for the list. Its answer is held until the decision is stored.
+	let release!: () => void;
+	const held = new Promise<void>((r) => (release = r));
+	let asked = false;
+	await page.route(/\/v1\/feed\?/, async (route) => {
+		asked = true;
+		await held;
+		await route.continue();
+	});
+	await task('Nebenbei');
+	await expect.poll(() => asked, { timeout: 15_000 }).toBe(true);
+	await record(watched);
+	const saved = page.waitForResponse((r) => r.request().method() === 'POST' && r.url().includes('/v1/') && r.url().includes('review'));
+	await decided.getByRole('button', { name: 'Annehmen' }).click();
+	await saved;
+	release();
+	const m = await movement();
+	await page.unroute(/\/v1\/feed\?/);
 	await expect(decided).toHaveCount(0);
 	expect(m.total).toBeGreaterThan(40);
 	expect(m.maxStep).toBeLessThan(m.total * 0.5);
