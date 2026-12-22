@@ -106,7 +106,7 @@
 
 {#if !hidden}
 	<section class="flex min-w-0 flex-col gap-3 border-t pt-4" aria-labelledby="github-repos-title" data-testid="github-repos">
-		<h3 class="text-muted-foreground text-xs font-semibold tracking-wide uppercase" id="github-repos-title">{t('github.repos.title')}</h3>
+		<h3 class="label-mono" id="github-repos-title">{t('github.repos.title')}</h3>
 		{#if status === 'loading'}
 			<p class="text-muted-foreground min-h-10 text-sm" role="status">{t('github.loading')}</p>
 		{:else if status === 'failed'}

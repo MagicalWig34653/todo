@@ -8,7 +8,7 @@
 	/** "Bericht" tab: completion summary, progress notes, questions with answers and the review decision of one card. */
 	let { report }: { report: Report } = $props();
 
-	const heading = 'text-muted-foreground text-xs font-semibold tracking-wide uppercase';
+	const heading = 'label-mono';
 	const review = $derived(report.review);
 </script>
 

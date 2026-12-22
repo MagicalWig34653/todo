@@ -1,4 +1,5 @@
 <script lang="ts">
+	import DotMeter from '#lib/components/ui/DotMeter.svelte';
 	import type { RouteView } from '#lib/routing.js';
 	import ForYouMore from './ForYouMore.svelte';
 	import Timestamp from './Timestamp.svelte';
@@ -400,7 +401,7 @@
 		{#if needs.length > 0 || mineCount > 0 || confirmationCards.length > 0 || bundleCards.length > 0 || accessRequests.length > 0 || assistantAsks.length > 0 || roleAsks.length > 0 || (onchat && chatCount > 0)}
 			<div class="flex flex-col gap-2" data-testid="needs-you">
 				<div class="flex min-h-9 flex-wrap items-center justify-between gap-2">
-					<h3 class="text-muted-foreground flex items-baseline gap-2 text-xs font-semibold tracking-wide uppercase">
+					<h3 class="label-mono flex items-baseline gap-2">
 						{t('forYou.needsYou')}
 						{#if segment === 'all' && needsTotal > needs.length}<span class="font-normal normal-case">{t('forYou.needsYouMore', { count: needsTotal - needs.length })}</span>{/if}
 					</h3>
@@ -475,7 +476,7 @@
 
 		{#if posts.length > 0}
 			<div class="flex flex-col gap-2" data-testid="posts">
-				<h3 class="text-muted-foreground text-xs font-semibold tracking-wide uppercase">{t('forYou.posts')}</h3>
+				<h3 class="label-mono">{t('forYou.posts')}</h3>
 				{#each posts as post (post.id)}
 					<!-- A new post (for example the one an answer creates) slides in instead of pushing the feed down at once (card E6895483). -->
 					<article class="bg-card flex flex-col gap-2 rounded-xl border p-3" data-testid="post-card" data-kind={post.kind} in:slide={{ duration: motionMs(200) }}>
@@ -488,9 +489,7 @@
 							<span id="post-d-{post.id}" class="text-muted-foreground text-xs">{[post.projectName, post.taskTitle].filter(Boolean).join(' · ')}{#if post.createdAt}{' · '}<Timestamp value={post.createdAt} />{/if}</span>
 						</button>
 						{#if post.percent != null}
-							<div class="bg-muted h-1.5 w-full overflow-hidden rounded-full" role="progressbar" aria-valuenow={post.percent} aria-valuemin="0" aria-valuemax="100">
-								<div class="bg-ui-accent h-full" style:width="{post.percent}%"></div>
-							</div>
+							<DotMeter percent={post.percent} />
 						{/if}
 						{#if post.images.length > 0}
 							<div class="flex gap-2 overflow-x-auto">

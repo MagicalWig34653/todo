@@ -1,4 +1,5 @@
 <script lang="ts">
+	import DotMeter from '#lib/components/ui/DotMeter.svelte';
 	import { copyText } from '#lib/clipboard.js';
 	import { onMount, tick, untrack } from 'svelte';
 	import { forgetView, rememberView, seenView, viewStamp } from '#lib/viewCache.js';
@@ -624,14 +625,14 @@
 						<InlineEdit {task} field="description" editable={canEdit} onchanged={changed} />
 					{:else if task.description}
 						<section class="flex flex-col gap-1.5">
-							<h3 class="text-muted-foreground text-xs font-semibold tracking-wide uppercase">{t('card.description')}</h3>
+							<h3 class="label-mono">{t('card.description')}</h3>
 							<div data-testid="card-description"><Markdown text={task.description} /></div>
 						</section>
 					{/if}
 
 					{#if images.length > 0 && named.length === 0}
 						<section class="flex flex-col gap-1.5">
-							<h3 class="text-muted-foreground text-xs font-semibold tracking-wide uppercase">{t('card.images')}</h3>
+							<h3 class="label-mono">{t('card.images')}</h3>
 							<ImageGallery {images} />
 						</section>
 					{/if}
@@ -640,7 +641,7 @@
 						<CardSubtasks {task} subtasks={ctx.subtasks} canAdd={canEdit && !ctx.workflow.parentTaskID} readOnlyReason={canEdit ? undefined : needEditText} onchanged={changed} />
 					{:else if ctx.subtasks.length > 0}
 						<section class="flex flex-col gap-1.5">
-							<h3 class="text-muted-foreground text-xs font-semibold tracking-wide uppercase">{t('cc.detail.subtasks')}</h3>
+							<h3 class="label-mono">{t('cc.detail.subtasks')}</h3>
 							<ul class="flex flex-col gap-1">
 								{#each ctx.subtasks as s (s.id)}
 									<li class={['flex items-center gap-2', s.status === 'done' && 'text-muted-foreground line-through']}>
@@ -653,14 +654,14 @@
 
 					{#if isTask && management}
 						<section class="flex flex-col gap-1.5" aria-label={t('card.criteria')} data-testid="card-criteria">
-							<h3 class="text-muted-foreground text-xs font-semibold tracking-wide uppercase">{t('card.criteria')}</h3>
+							<h3 class="label-mono">{t('card.criteria')}</h3>
 							<TaskCriteria taskID={task.id} readonly={!canEdit} />
 						</section>
 					{/if}
 
 					{#if task && (isTask || named.length > 0)}
 						<section class="flex flex-col gap-1.5" aria-label={t('card.attachments')} data-testid="card-attachments">
-							<h3 class="text-muted-foreground text-xs font-semibold tracking-wide uppercase">{t('card.attachments')}</h3>
+							<h3 class="label-mono">{t('card.attachments')}</h3>
 							{#key rev}<TaskAttachments taskID={task.id} folded={named} onchanged={changed} readOnlyReason={canEdit ? undefined : needEditText} />{/key}
 						</section>
 					{/if}
@@ -685,7 +686,7 @@
 							</section>
 						{/if}
 						<section class={['flex flex-col gap-1.5', report && !report.isEmpty && 'border-t pt-4']} aria-label={t('card.activity.all')} data-testid="card-activity-all">
-							<h3 class="text-muted-foreground text-xs font-semibold tracking-wide uppercase">{t('card.activity.all')}</h3>
+							<h3 class="label-mono">{t('card.activity.all')}</h3>
 							<p class="text-muted-foreground text-xs">{t('card.activity.hint')}</p>
 							<TaskActivity taskID={task.id} refreshKey={rev} {review} />
 						</section>
@@ -780,9 +781,7 @@
 					</dl>
 					{#if ctx}
 						<div class="flex items-center gap-2" data-testid="card-progress">
-							<div class="bg-muted h-1.5 flex-1 overflow-hidden rounded-full" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent} aria-label={t('cc.card.progress', { percent })}>
-								<div class="bg-ui-accent h-full rounded-full" style:width="{percent}%"></div>
-							</div>
+							<DotMeter class="flex-1" percent={percent} aria-label={t('cc.card.progress', { percent })} />
 							<span class="text-xs font-medium" data-tabular>{percent} %</span>
 						</div>
 					{/if}

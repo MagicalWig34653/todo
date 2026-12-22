@@ -110,6 +110,8 @@ Dieser Speicher ist bereits gebaut und getestet (Commit `75aeebd2` im Branch `br
 
 **Laden** zeigt Platzhalter in Widgetform. **Fehler:** „Die Zahlen konnten nicht geladen werden“ mit „Noch einmal versuchen“, je Widget, die übrigen bleiben nutzbar. **Ohne Rechte** zählt ein Projekt nicht mit und erscheint nirgends.
 
+Leerzustände: Jede Anlegen-Aktion steht je Seite genau einmal (Abnahme f-7df068aa B2); Regeln für Farben, Schrift und Bausteine: [GESTALTUNG.md](../GESTALTUNG.md).
+
 Bau in drei Schritten, je ein PR:
 
 1. Daten: Speicher aus `75aeebd2` übernehmen, `summary.dashboard`, Vertrag, Agentenhandbuch, `MCP-PARITAET.md`.
