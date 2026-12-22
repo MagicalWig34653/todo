@@ -2,8 +2,9 @@
 
 ## 22.12.2026: „Für dich“ im neuen Design (`5ED46CE1`, f-b9cde45b, Branch `brain/v2-for-you`; kein Deploy)
 
-- Seite samt Fragen, Reviews, Bestätigungen, Anfragen und Beiträgen nutzt nur Katalog-Bausteine (`Card`, `Button`, `Badge`, `Segmented`, `Ticks`); die Seite steht in `REBUILT` (`web/tests/catalog-rules.test.ts`). Keine Funktion entfällt. Nur PWA.
-- Offen: Katalog-Bausteine `Status` und neuer Seitenkopf (Katalog-Session, `92A55DE9`) noch nicht auf `main`; schraffierte Karte für „Ansehen“-Einträge fehlt im Katalog.
+- Seite samt Fragen, Reviews, Bestätigungen, Anfragen und Beiträgen nutzt nur Katalog-Bausteine (`Card`, `Button`, `Status`, `Badge`, `Segmented`, `Ticks`); die Seite steht in `REBUILT` (`web/tests/catalog-rules.test.ts`). Keine Funktion entfällt. Nur PWA.
+- Offen (Katalog, `92A55DE9`): schraffierte Karte für „Ansehen“-Einträge fehlt.
+- Bilder: `docs/screenshots/5ed46ce1/` (Vorlage neben Bau; Handy, Tablet, Rechner; Hellgrau und Dunkel).
 
 ## 22.12.2026: Fehlende Katalogbausteine (`92A55DE9`, f-04a811c8; Branch `brain/v2-catalog`, kein Deploy)
 
