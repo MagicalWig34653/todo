@@ -338,7 +338,7 @@
 						<div class="grid" style:grid-template-columns={cols}>
 							<div></div>
 							{#each shown as col (civilKey(col.day))}
-								<div class="border-l px-1.5 py-1 text-center" aria-current={todayAttr(col.day)} data-testid="calendar-day-head"><span class={['label-mono rounded-full px-2 py-0.5', sameDay(col.day, today) && 'bg-signal text-signal-ink']}>{heading(col.day)}</span></div>
+								<div class="border-l px-1.5 py-1 text-center" aria-current={todayAttr(col.day)} data-testid="calendar-day-head"><span class={['inline-block rounded-lg px-1.5 py-0.5 text-xs font-semibold', sameDay(col.day, today) && 'bg-signal text-signal-ink']}>{heading(col.day)}</span></div>
 							{/each}
 							<div class="text-muted-foreground px-1 py-1 text-[11px]">{t('calendar.allDay')}</div>
 							{#each shown as col (civilKey(col.day))}

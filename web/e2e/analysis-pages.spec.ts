@@ -51,17 +51,21 @@ test.beforeAll(async ({ browser }) => {
 		}
 	}
 	await send('post', '/v1/usage', { rows });
+	await page.goto(`/project/${projectID}`);
+	await page.getByTestId('display-menu').click();
+	await page.getByTestId('mode-management').click();
+	await expect(page.getByTestId('project-tabs')).toBeVisible();
 });
 test.afterAll(async () => {
 	await page?.context().close();
 });
 
-const PAGES = [
+const PAGES: { name: string; path: () => string; open?: () => Promise<void>; ready: string; catalog: string }[] = [
 	{ name: 'kosten', path: () => '/costs', ready: '[data-testid="costs-verdict"]', catalog: '[data-testid="costs-view"] [data-slot="card"]' },
 	{ name: 'aktivitaet', path: () => '/activity', ready: '[data-testid="feed-item"]', catalog: '[data-slot="card"] [data-testid="activity-feed"]' },
 	{ name: 'kalender', path: () => '/tasks/calendar', ready: '[data-testid="calendar-card"]', catalog: '[data-testid="calendar-view"] [data-slot="segmented"]' },
 	{ name: 'planung', path: () => '/tasks/upcoming', ready: '[data-testid="planning-item"]', catalog: '[data-testid="planning-item"]' },
-	{ name: 'meilensteine', path: () => `/project/${projectID}/milestones`, ready: '[data-testid="milestone"]', catalog: '[data-testid="milestone"] [data-slot="ticks"]' },
+	{ name: 'meilensteine', path: () => `/project/${projectID}`, open: async () => { await page.getByTestId('project-more').click(); await page.getByTestId('milestones-open').click(); }, ready: '[data-testid="milestone"]', catalog: '[data-testid="milestone"] [data-slot="ticks"]' },
 	{ name: 'abhaengigkeiten', path: () => `/project/${projectID}/graph`, ready: '[data-testid="graph-node"]', catalog: '[data-testid="graph-node"][data-slot="button"]' }
 ];
 
@@ -73,10 +77,11 @@ for (const view of PAGES) {
 			for (const scheme of ['light', 'dark'] as const) {
 				await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
 				await page.goto(view.path());
+				await view.open?.();
 				await expect(page.locator(view.ready).first()).toBeVisible();
 				await expect(page.locator(view.catalog).first()).toBeVisible();
 				expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), `${view.name} ${device}`).toBe(true);
-				if (SHOT_DIR) await page.screenshot({ path: `${SHOT_DIR}/${view.name}-${device}-${scheme === 'light' ? 'hellgrau' : 'dunkel'}.png`, animations: 'disabled' });
+				if (SHOT_DIR) await page.screenshot({ path: `${SHOT_DIR}/${view.name}-${device}-${scheme === 'light' ? 'hellgrau' : 'dunkel'}.png`, animations: 'disabled', fullPage: true, style: 'nav[aria-label="Hauptnavigation"] { position: static !important; }' });
 			}
 		}
 	});

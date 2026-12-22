@@ -30,7 +30,7 @@
 				<Card class="flex w-full flex-col gap-1.5">
 				<h4 class="text-muted-foreground text-[13px] font-medium">{tile.label}</h4>
 				<div class="flex flex-wrap items-center justify-between gap-2">
-					<span class="text-3xl leading-tight font-extralight tracking-tight" data-tabular>{tile.value}</span>
+					<span class="text-2xl leading-tight font-light tracking-tight" data-tabular>{tile.value}</span>
 					<Badge variant={LOOK[tile.rating].variant} data-testid="costs-rating"><Icon aria-hidden="true" />{tile.ratingLabel}</Badge>
 				</div>
 				<p class="text-muted-foreground text-[13px] leading-snug">{tile.why}</p>

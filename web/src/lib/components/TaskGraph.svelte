@@ -278,7 +278,7 @@
 									onmouseleave={() => (focusID = null)}
 									onkeydown={(e) => onkey(e, n)}
 								>
-									<span class="flex min-w-0 items-center gap-1.5 pr-3" style:padding-left="{gutter + 6}px">
+									<span class="flex min-w-0 items-center gap-1.5 overflow-hidden pr-3" style:padding-left="{gutter + 6}px">
 										{#if n.task.isFeature}
 											<span class="badge" style={pill(n.color)} data-testid="graph-badge-feature"><GitBranch class="size-3" aria-hidden="true" />{t('graph.feature')}</span>
 										{/if}

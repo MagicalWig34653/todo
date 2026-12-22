@@ -41,7 +41,7 @@
 					onpointerenter={() => (picked = bar.day)}
 					onclick={() => (picked = bar.day)}
 				>
-					<div class="dot-columns flex w-full max-w-12 flex-col-reverse overflow-hidden" style:height="{bar.height}%">
+					<div class="dot-columns flex w-full max-w-12 flex-col-reverse overflow-hidden" style="height: {bar.height}%; height: round(up, {bar.height}%, 8px)">
 						{#each bar.parts as part (part.key)}
 							<div class={['min-h-0', FILL[part.key]]} style:flex="{part.share} 1 0%"></div>
 						{/each}
