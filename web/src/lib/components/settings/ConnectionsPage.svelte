@@ -547,7 +547,7 @@
 				{/if}
 			</div>
 			{#if same(grantID, grant)}
-				<div class="surface-well flex flex-col gap-3 rounded-xl p-3" data-testid="bm-form-card">
+				<div class="surface-module flex flex-col gap-3 rounded-xl p-3" data-testid="bm-form-card">
 					<h4 class="font-semibold outline-none" tabindex="-1" bind:this={formHeading} data-testid="bm-form-title">{changing ? t('brainMandate.form.titleChange', { name: chosenName }) : t('brainMandate.form.titleGrant')}</h4>
 					<div data-testid="bm-intro">
 						<Explainer class="text-foreground" text="{t('brainMandate.intro.lead')} {t('brainMandate.intro.allows', { name: auth.user?.displayName ?? '…' })} {t('brainMandate.intro.limits')}" />
