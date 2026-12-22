@@ -6,7 +6,11 @@
 - Neu im Katalog: `count-screen`, `check-toggle`, `swatch`, `tabs`; `card`, `input`, `textarea`, `segmented` ergänzt.
 - Entscheidungen: `docs/entscheidungen.md` (22.12.2026).
 - Prüfungen: `web/tests/catalog-rules.test.ts`, `web/tests/board.test.ts`, `web/e2e/board-v2.spec.ts` (zuerst rot, Commit `74743995`).
-- Offen: Hellgrau kommt mit dem Übersicht-Auftrag; echte Geräte nicht geprüft.
+- **Stand 23.12. 00:25: nicht gepusht, kein PR.** Maschine überlastet (Last bis 290), kein Rechenplatz in `tools/sparsam`.
+  - Grün lokal: `npm run check`, vitest 1605/1605, E2E board-v2 8/8, card-detail, navigation, ui-nav, board-single-fetch, menus-and-modes, timestamps, task-graph, card-draft, notice-stability, motion-loading, board-columns-width.
+  - Offen: je ein roter Test in `passkey-flow` (Überblick lädt noch) und `assignment` („Für mich“), beide auf nicht geänderten Seiten, Wiederholung steht aus; Vergleichsbilder des Katalogs (Mac, Linux) neu erzeugen.
+  - Nächster Schritt: `origin/main` (ab `467e6b7a`, Katalog-PR #260) einmergen; Konflikte in `catalog/+page.svelte`, `catalog-rules.test.ts`, `GESTALTUNG.md`, `STATUS.md`, `ENTSCHEIDUNGEN.md`; dann prüfen, pushen, PR.
+- Farben: Hellgrau ist eingemergt; Akzent und Ampelfarben kommen über `tokens.css`. Echte Geräte nicht geprüft.
 
 ## 22.12.2026: Plätze oben in „Jetzt“, „Jetzt“ wieder in der Navigation (`DF6045E5`, f-16ebdb78, Branch `brain/df6045e5-jetzt-plaetze`; kein Deploy)
 
