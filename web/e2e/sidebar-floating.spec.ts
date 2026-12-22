@@ -94,3 +94,33 @@ test('collapsed: the panel goes, the rail with talk key and settings stays', asy
 	await page.getByRole('button', { name: 'Seitenleiste einblenden' }).click();
 	await expect(nav.getByTestId('side-panel')).toBeVisible();
 });
+
+test('rail and panel move with the shared motion block: keys lift and sink, rows give way, reduced motion stands still', async () => {
+	await page.setViewportSize({ width: 1280, height: 800 });
+	await page.emulateMedia({ reducedMotion: 'no-preference' });
+	await page.goto('/for-you');
+	const nav = page.locator('#main-nav');
+	const offset = (el: Element) => new DOMMatrix(getComputedStyle(el).transform === 'none' ? undefined : getComputedStyle(el).transform).m42;
+	const create = nav.getByRole('button', { name: 'Aufgabe erstellen', exact: true });
+	for (const key of [create, nav.getByTestId('account-menu'), nav.locator('.talk-cap')]) {
+		await page.mouse.move(700, 700);
+		await expect.poll(() => key.evaluate(offset)).toBe(0);
+		await key.hover();
+		await expect.poll(() => key.evaluate(offset)).toBe(-2);
+		await page.mouse.down();
+		await expect.poll(() => key.evaluate(offset)).toBe(3);
+		// Released elsewhere, so nothing is opened.
+		await page.mouse.move(700, 700);
+		await page.mouse.up();
+		expect(await key.evaluate((el) => parseFloat(getComputedStyle(el).transitionDuration))).toBeLessThanOrEqual(0.25);
+	}
+	const row = nav.getByTestId('area-tasks');
+	await row.hover();
+	await page.mouse.down();
+	await expect.poll(() => row.evaluate(offset)).toBe(1);
+	await page.mouse.move(700, 700);
+	await page.mouse.up();
+	await expect(page.getByTestId('day-meter').locator('i.tick')).toHaveCount(32);
+	await page.emulateMedia({ reducedMotion: 'reduce' });
+	expect(await create.evaluate((el) => getComputedStyle(el).transitionProperty)).toBe('none');
+});

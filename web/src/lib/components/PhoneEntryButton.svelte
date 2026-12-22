@@ -59,7 +59,7 @@
 		onclick={() => phoneEntry.open(focus)}
 	>
 		{#if variant === 'rail'}
-			<span class="talk-cap bg-ui-accent text-ui-accent-foreground relative inline-flex size-13 items-center justify-center rounded-full">
+			<span class="talk-cap tactile bg-ui-accent text-ui-accent-foreground relative inline-flex size-13 items-center justify-center rounded-full">
 				<Mic class="size-5" aria-hidden="true" />
 				{#if hasNote}<span class="bg-warning ring-background absolute top-0 right-0 size-3 rounded-full ring-2" aria-hidden="true" data-testid="talk-key-warning"></span>{/if}
 			</span>
