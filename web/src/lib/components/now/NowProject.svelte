@@ -1,4 +1,5 @@
 <script lang="ts">
+	import DotMeter from '#lib/components/ui/DotMeter.svelte';
 	import type { OverviewProject } from '#lib/api.js';
 	import { relativeWhen } from '#lib/cardRef.js';
 	import { cardDetail } from '#lib/cardDetail.svelte.js';
@@ -20,7 +21,7 @@
 	/** One project as a compact row; its sections appear when opened. The open state belongs to the page (stored per device). */
 	let { project: p, quiet, open, now, ontoggle }: { project: OverviewProject; quiet: boolean; open: boolean; now: Date; ontoggle: (e: Event) => void } = $props();
 
-	const sectionHead = 'text-muted-foreground mb-1 text-[11px] font-semibold tracking-wider uppercase';
+	const sectionHead = 'label-mono mb-1';
 	const s = $derived(projectStats(p));
 	const sessions = $derived(visibleSessions(p));
 	const builds = $derived(groupBuilds(p.builds));
@@ -71,9 +72,7 @@
 								<IdChip id={task.taskID} subtle />
 							</div>
 							{#if pct !== null}
-								<div class="bg-muted h-1.5 overflow-hidden rounded-full" role="progressbar" aria-valuenow={pct} aria-valuemin="0" aria-valuemax="100" aria-label={t('now.progress', { percent: pct })}>
-									<div class="bg-ui-accent h-full" style:width="{pct}%"></div>
-								</div>
+								<DotMeter percent={pct} aria-label={t('now.progress', { percent: pct })} />
 							{/if}
 							<p class="text-muted-foreground line-clamp-3 text-[13px] [overflow-wrap:anywhere]">
 								{#if pct !== null}{t('now.percent', { percent: pct }) + ' · '}{/if}{#if task.lastProgress}{@render time(task.lastProgress.at)}{' · „' + previewText(task.lastProgress.note) + '“'}{:else}{t('now.noNote')}{/if}

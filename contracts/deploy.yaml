@@ -1,9 +1,14 @@
 openapi: 3.0.3
 info:
   title: Todolino Deploy-Ziele (SFTP, FTP, FTPS) – Phase 1a bis 3 (Schreiben nur auf Test-Ziele, nur nach Freigabe)
-  version: 1.23.0
+  version: 1.24.0
   description: |
     Karte 354ADE12, ADR 0039, Konzept im Orchestrator docs/konzept-deploy-sftp.md (Abschnitt 8 vor 1–7).
+
+    1.24.0 (Karte E5A5DEC2, Verhalten geändert, keine neuen Felder): POST .../pull-request und MCP open_server_changes_pr setzen den
+    Branch auf den zuletzt hochgeladenen Stand der geholten Dateien (älteste gemeinsame Basis), nicht auf die Spitze des Standard-Branches.
+    Die Antwort nennt diesen Commit als baseCommit. Ein mitgegebenes baseCommit bestimmt nur den Vergleichsinhalt. Ohne bekannten
+    Upload bleibt es bei der Spitze; der Commit nennt die betroffenen Dateien.
 
     1.23.0 (Karte 6F74579B, additiv): Wartend ist ein Plan mit state requested und expiresAt in der Zukunft; sehen dürfen ihn Konten mit
     dem Deploy-Recht (edit). Gelistet in GET /v1/command-center summary.waitingDeploys (command-center.yaml 1.20.0), MCP list_for_me
@@ -104,13 +109,13 @@ info:
     Aufrufer (scripts/deploy-pull-apply.py). Auf dem Server wird nichts geändert.
 
     Pull Request (1.2.0, Phase 2b, ADR 0042, docs/GITHUB-APP-EINRICHTUNG.md): POST .../pull-request legt dieselben Dateien als einen
-    Commit auf baseCommit (Commit des Standard-Branches, zu dem das Manifest gehört) in einem NEUEN Branch server/<a-z, 0-9, -> an
+    Commit auf dem zuletzt hochgeladenen Stand (1.24.0) in einem NEUEN Branch server/<a-z, 0-9, -> an
     (Vorgabe server/<ziel>-JJJJ-MM-TT, belegt: -2 bis -20) und öffnet einen Pull Request gegen den Standard-Branch, über die GitHub-App
     des Betreibers (GITHUB_APP_ID, GITHUB_APP_INSTALLATION_ID, GITHUB_APP_PRIVATE_KEY[_FILE], GITHUB_APP_REPOSITORIES =
     Projekt-ID=owner/repo). Nie main oder andere Refs (400 deploy_branch_forbidden, vor jedem Aufruf an GitHub oder den Zielserver); kein
     Ref wird verschoben oder gelöscht, nichts gemergt. Nur private Repositorys, nur für das Projekt freigegebene. Nie geschrieben werden
     Pipeline-Dateien (Jenkinsfile, .circleci/ u. a.) und Pfade, an denen im Repository ein Symlink, Submodul oder Datei/Ordner-Konflikt
-    steht (blocked_path); Dateien, die im baseCommit schon so sind, fallen weg. Höchstens 500 Dateien, davon 50 Binärdateien je Lauf
+    steht (blocked_path); Dateien, die im verglichenen Stand (baseCommit der Anfrage) schon so sind, fallen weg. Höchstens 500 Dateien, davon 50 Binärdateien je Lauf
     (Rest in remaining); maxBytes Vorgabe 4 MB (REST und MCP). Ohne Konfiguration ok=false deploy_github_not_configured. Schlüssel,
     JWT und Installations-Token der App stehen in keiner Antwort und keinem Log.
 
@@ -494,7 +499,7 @@ paths:
               type: object
               properties:
                 files: {type: array, maxItems: 50000, items: {$ref: '#/components/schemas/ManifestEntry'}, description: 'Manifest des Repo-Stands bei baseCommit; ohne files liest der Server GitHub'}
-                baseCommit: {type: string, description: 'volle Commit-ID (40 oder 64 Hex) auf dem Standard-Branch; Pflicht mit files, sonst Vorgabe Spitze des Standard-Branches'}
+                baseCommit: {type: string, description: 'verglichener Stand, volle Commit-ID (40 oder 64 Hex) auf dem Standard-Branch; Pflicht mit files, sonst Vorgabe Spitze. Der neue Branch startet am zuletzt hochgeladenen Stand (1.24.0)'}
                 paths: {type: array, maxItems: 5000, items: {type: string}}
                 maxBytes: {type: integer, minimum: 1, maximum: 16777216, description: Vorgabe 4194304}
                 eol: {type: string, enum: [lf, keep]}
