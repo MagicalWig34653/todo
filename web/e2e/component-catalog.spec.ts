@@ -84,3 +84,12 @@ for (const mode of ['light', 'dark'] as const) {
 		});
 	}
 }
+
+test('with reduced motion a loading switch and loading ticks still look loading', async ({ page }) => {
+	await page.emulateMedia({ reducedMotion: 'reduce' });
+	await open(page);
+	await expect(page.getByTestId('block-segmented').locator('[aria-busy="true"] .busy-dot')).toHaveCount(3);
+	const ticks = page.getByTestId('block-ticks');
+	const height = (bar: string) => ticks.locator(bar).first().locator('i').last().evaluate((el) => el.getBoundingClientRect().height);
+	expect(await height('[role="progressbar"][aria-busy="true"]')).toBeLessThan(await height('[role="progressbar"]:not([aria-busy])'));
+});
