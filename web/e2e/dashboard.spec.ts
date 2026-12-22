@@ -29,7 +29,12 @@ async function shoot(p: Page, name: string) {
 	for (const scheme of ['light', 'dark'] as const) {
 		await p.emulateMedia({ colorScheme: scheme });
 		await p.evaluate(() => document.fonts.ready);
+		// Grow the window to the content: a full-page shot would leave the fixed phone tab bar in the middle of the picture.
+		const size = p.viewportSize()!;
+		const height = await p.evaluate(() => Math.ceil(document.querySelector('[data-testid="dashboard"]')!.getBoundingClientRect().bottom + window.scrollY) + 96);
+		await p.setViewportSize({ width: size.width, height: Math.max(size.height, height) });
 		await p.screenshot({ path: `${dir}/${name}-${scheme}.png`, fullPage: true });
+		await p.setViewportSize(size);
 	}
 	await p.emulateMedia({ colorScheme: null });
 }
@@ -58,7 +63,7 @@ test('the old overview address leads to the start page, and there is no second o
 	await page.goto('/for-you');
 	await expect(page.getByTestId('for-you-more')).toBeVisible();
 	await expect(page.getByTestId('for-you-more').getByRole('link', { name: /Überblick|Übersicht/ })).toHaveCount(0);
-	await page.getByRole('navigation', { name: 'Hauptnavigation' }).getByRole('button', { name: 'Übersicht' }).click();
+	await page.getByTestId('area-home').click();
 	await expect(page.getByTestId('dashboard')).toBeVisible();
 });
 
