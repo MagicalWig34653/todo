@@ -69,6 +69,8 @@ test('pictures: light and dark, desktop and phone', async () => {
 			for (const [path, view, ready] of PREFIX === 'before' ? ([['/for-you', 'start', 'for-you-more'], ['/now', 'now', 'now-asof']] as const) : ([['/now', 'now', 'seat-tile']] as const)) {
 				await page.goto(path);
 				await expect(page.getByTestId(ready).first()).toBeVisible(LIVE);
+				// The attention marks load on their own; a picture without them would look like a lost feature.
+				await expect(page.getByTestId(/^(nav-mark-forYou|tab-attention)$/).first()).toBeVisible(LIVE);
 				await waitForStableVisuals(page);
 				await page.screenshot({ path: `${SHOTS}/${PREFIX}-${view}-${name}-${suffix}.png` });
 				if (PREFIX === 'after') await page.screenshot({ path: `${SHOTS}/${PREFIX}-${view}-${name}-${suffix}-full.png`, fullPage: true });
@@ -88,7 +90,7 @@ test('the sidebar entry "Jetzt" shows the seats on top, the former content below
 	await expect(entry).toHaveAttribute('aria-current', 'page');
 	const seats = page.getByTestId('seats-view');
 	await expect(seats.getByRole('heading', { name: 'Plätze', exact: true })).toBeVisible();
-	await expect(seats.getByTestId('seat-tile')).toHaveCount(5);
+	await expect(seats.getByTestId('seat-tile')).toHaveCount(6);
 	await expect(page.getByTestId('now-block')).toBeVisible(LIVE);
 	const top = (await seats.boundingBox())!;
 	expect((await page.getByTestId('now-block').boundingBox())!.y, 'seats come first').toBeGreaterThanOrEqual(top.y + top.height);
@@ -106,7 +108,7 @@ test('on the phone the tab bar has "Jetzt" and nothing overflows', async () => {
 	await page.getByTestId('tab-now').click();
 	await expect(page).toHaveURL(/\/now$/);
 	await expect(page.getByTestId('tab-now')).toHaveAttribute('aria-current', 'page');
-	await expect(page.getByTestId('seat-tile')).toHaveCount(5);
+	await expect(page.getByTestId('seat-tile')).toHaveCount(6);
 	const w = await page.evaluate(() => ({ doc: document.documentElement.scrollWidth, inner: window.innerWidth }));
 	expect(w.doc).toBeLessThanOrEqual(w.inner);
 });
@@ -121,4 +123,18 @@ test('there is no second way: the old address leads to "Jetzt", "Für dich" has 
 	await expect(page.getByTestId('now-entry')).toHaveCount(0);
 	const more = page.getByRole('navigation', { name: 'Weitere Ansichten' });
 	await expect(more.getByRole('link', { name: 'Plätze', exact: true })).toHaveCount(0);
+});
+
+test('without seats, or when they cannot be loaded, the rest of "Jetzt" stays usable', async () => {
+	await page.setViewportSize({ width: 390, height: 844 });
+	const answer = async (name: 'empty' | 'error', reply: { status: number; body: string }) => {
+		await page.route('**/v1/seats', (route) => route.fulfill({ contentType: 'application/json', ...reply }));
+		await openNow();
+		await expect(page.getByTestId(`seats-${name}`)).toBeVisible();
+		await expect(page.getByTestId('now-block')).toBeVisible();
+		if (SHOTS) await page.screenshot({ path: `${SHOTS}/${PREFIX}-${name}-390-light.png` });
+		await page.unroute('**/v1/seats');
+	};
+	await answer('empty', { status: 200, body: JSON.stringify({ serverTime: at(0), snapshot: null }) });
+	await answer('error', { status: 500, body: '{"error":true,"reason":"test"}' });
 });

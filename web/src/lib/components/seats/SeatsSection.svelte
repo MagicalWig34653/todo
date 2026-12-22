@@ -38,7 +38,7 @@
 <section class="@container/seats" aria-labelledby="seats-heading" data-testid="seats-view">
 	<header class="mb-4 flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
 		<div class="min-w-0">
-			<h3 id="seats-heading" class="text-lg font-semibold">{t('seats.title')}</h3>
+			<h3 id="seats-heading" class="text-lg font-semibold" data-testid="seats-heading">{t('seats.title')}</h3>
 			<Explainer class="mt-1" text={primary ? sharedIntroText(primary) : t('seats.hint')} />
 			{#if visibleTo.length > 0}<SeatsVisibility list={visibleTo} onchange={setVisibleTo} />{/if}
 		</div>
