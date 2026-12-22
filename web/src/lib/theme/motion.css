@@ -85,6 +85,14 @@
 		transition: transform 0.34s cubic-bezier(0.3, 1.4, 0.5, 1);
 	}
 
+	/* Key of a switch. */
+	.switch {
+		transition: background-color 0.2s;
+	}
+	.switch::before {
+		transition: translate 0.34s cubic-bezier(0.3, 1.4, 0.5, 1);
+	}
+
 	/* Ticks of a progress bar, one after another (--i = position). */
 	.tick {
 		transition:
@@ -118,6 +126,8 @@
 	.tactile-flat,
 	.tactile-card,
 	.slide-thumb,
+	.switch,
+	.switch::before,
 	.tick,
 	.busy-pending,
 	.busy-dot {

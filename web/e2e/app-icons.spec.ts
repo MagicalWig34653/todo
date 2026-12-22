@@ -1,5 +1,6 @@
 import { expect, test, type Page } from './support/systemprotokolle';
 import { mkdirSync } from 'node:fs';
+import { expectWholeLogo } from './support/logo';
 
 // The built app served by the real backend: every icon the page and the manifest point to is a real image of the right
 // type and size, decoded by the browser itself, and favicon.svg follows the colour scheme. No account needed.
@@ -74,6 +75,7 @@ test('the sign-in page shows the logo B2 above the form', async ({ page }) => {
 	const logo = page.getByTestId('app-logo');
 	await expect(logo).toHaveAttribute('src', '/logo.svg?v=3');
 	expect(await decodedSize(page, '/logo.svg?v=3')).toEqual([100, 100]);
+	await expectWholeLogo(logo);
 });
 
 test('favicon.ico holds 16, 32 and 48 px images the browser can decode', async ({ page }) => {

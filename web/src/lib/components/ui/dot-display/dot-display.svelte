@@ -1,8 +1,8 @@
 <script lang="ts">
-	import { untrack } from 'svelte';
+	import { untrack, type Snippet } from 'svelte';
 	import { t } from '#lib/i18n/index.js';
 	import { cn } from '#lib/utils.js';
-	import { columnValues, dotRadius, REACH, ROWS, SPACING, springStep, type Dot } from './matrix.js';
+	import { columnValues, dotRadius, plannedFrom, REACH, ROWS, SPACING, springStep, type Dot } from './matrix.js';
 
 	/**
 	 * Dark dot screen: a key figure and its series as dots. Frames are only drawn while something moves (new data, pointer,
@@ -17,7 +17,12 @@
 		error,
 		loading = false,
 		highlight = 1,
-		class: className
+		planned = [],
+		late = [],
+		labels = [],
+		children,
+		class: className,
+		...rest
 	}: {
 		series?: number[];
 		value: number;
@@ -29,7 +34,16 @@
 		loading?: boolean;
 		/** How many of the latest series entries carry the signal colour. */
 		highlight?: number;
+		/** What is still to come, after the series: hollow dots behind a "today" line. */
+		planned?: number[];
+		/** Per series entry: how many of its items were late (diamonds, not only another colour). */
+		late?: number[];
+		/** Axis under the dots, evenly spread. */
+		labels?: string[];
+		/** More figures under the number (e.g. StatList). */
+		children?: Snippet;
 		class?: string;
+		'data-testid'?: string;
 	} = $props();
 
 	let canvas = $state<HTMLCanvasElement | null>(null);
@@ -41,6 +55,7 @@
 	let frame = 0;
 	let born = 0;
 	let calm = false;
+	let today = $state<number | null>(null);
 
 	function draw(now: number) {
 		frame = 0;
@@ -50,9 +65,13 @@
 		const ink = style.getPropertyValue('--screen-ink');
 		const signal = style.getPropertyValue('--signal');
 		const rest = style.getPropertyValue('--screen-dot');
+		const alert = style.getPropertyValue('--alert');
+		const hollow = style.getPropertyValue('--screen-ink-2');
 		const data = message ? [] : series;
-		const values = columnValues(data, columns);
-		const signalFrom = columns - Math.round((columns * highlight) / Math.max(1, data.length));
+		const ahead = message || loading ? [] : planned;
+		const values = columnValues([...data, ...ahead], columns);
+		const from = plannedFrom(data.length, ahead.length, columns);
+		const signalFrom = from - Math.round((from * highlight) / Math.max(1, data.length));
 		const width = canvas.clientWidth;
 		context.clearRect(0, 0, width, HEIGHT);
 		const age = now - born;
@@ -72,10 +91,32 @@
 			dots[i] = next;
 			if (!next.settled || (!calm && age < column * 9 + row * 22)) moving = true;
 			const filled = !loading && next.r > 1.7 && row < values[column];
-			context.fillStyle = filled ? (column >= signalFrom ? signal : ink) : rest;
+			const radius = Math.max(0.8, Math.min(6, next.r));
 			context.beginPath();
-			context.arc(x, y, Math.max(0.8, Math.min(6, next.r)), 0, Math.PI * 2);
+			if (filled && column >= from) {
+				context.strokeStyle = hollow;
+				context.lineWidth = 1.4;
+				context.arc(x, y, radius - 0.7, 0, Math.PI * 2);
+				context.stroke();
+				continue;
+			}
+			// Late items are the top dots of the first column of their entry.
+			const entry = Math.floor((column * (data.length + ahead.length)) / columns);
+			const first = column === Math.ceil((entry * columns) / (data.length + ahead.length));
+			const overdue = filled && first && row >= values[column] - (late[entry] ?? 0);
+			context.fillStyle = overdue ? alert : filled ? (column >= signalFrom ? signal : ink) : rest;
+			if (overdue) {
+				context.moveTo(x, y - radius * 1.2);
+				context.lineTo(x + radius * 1.2, y);
+				context.lineTo(x, y + radius * 1.2);
+				context.lineTo(x - radius * 1.2, y);
+			} else context.arc(x, y, radius, 0, Math.PI * 2);
 			context.fill();
+		}
+		today = ahead.length ? from * SPACING : null;
+		if (today !== null) {
+			context.fillStyle = signal;
+			context.fillRect(today - 0.75, 0, 1.5, HEIGHT);
 		}
 		canvas.dataset.moving = String(moving);
 		if (moving) kick();
@@ -110,7 +151,7 @@
 	});
 	$effect(() => {
 		// New data builds up column by column.
-		void [series.join(), loading, message];
+		void [series.join(), planned.join(), late.join(), loading, message];
 		untrack(() => {
 			born = performance.now();
 			kick();
@@ -133,13 +174,25 @@
 	data-slot="dot-display"
 	class={cn('surface-screen m-[5px] grid items-center gap-4 rounded-2xl px-4 py-3.5 sm:grid-cols-[auto_1fr]', className)}
 	aria-busy={loading || undefined}
+	{...rest}
 >
 	<figcaption class="min-w-[7.5rem]">
 		<span class="block text-[4.25rem] leading-none font-extralight tracking-[-0.05em] tabular-nums">{loading || error ? '–' : value}</span>
 		<span class="text-screen-ink-2 text-[0.8125rem]">{label}</span>
 		{#if loading}<span class="sr-only" role="status">{t('common.loading')}</span>{/if}
 		{#if message}<span class="text-screen-ink mt-1 block max-w-[16rem] text-[0.8125rem]" role={error ? 'alert' : undefined}>{message}</span>{/if}
+		{@render children?.()}
 	</figcaption>
-	<canvas bind:this={canvas} class="block w-full min-w-0 touch-pan-y" style:height={`${HEIGHT}px`} aria-hidden="true" onpointermove={move} onpointerleave={leave}></canvas>
+	<div class="relative min-w-0">
+		{#if today !== null}
+			<span class="bg-signal text-signal-ink mb-1 inline-block -translate-x-1/2 rounded-lg px-2 py-0.5 font-mono text-xs font-semibold" style:margin-left={`${today}px`}>{t('day.title')}</span>
+		{/if}
+		<canvas bind:this={canvas} class="block w-full min-w-0 touch-pan-y" style:height={`${HEIGHT}px`} aria-hidden="true" onpointermove={move} onpointerleave={leave}></canvas>
+		{#if labels.length}
+			<div class="text-screen-ink-2 mt-1 flex justify-between gap-2 font-mono text-xs">
+				{#each labels as tick (tick)}<span>{tick}</span>{/each}
+			</div>
+		{/if}
+	</div>
 	{#if summary}<p class="sr-only">{summary}</p>{/if}
 </figure>
