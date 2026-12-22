@@ -39,6 +39,8 @@
 	/** Entries whose short id was typed (client side: the server search does not know ids). */
 	let idHits = $state<IdHit[]>([]);
 	let labels = $state<Label[]>([]);
+	/** True once filters and labels came from the server: only then "none yet" is true. */
+	let metaLoaded = $state(false);
 	const filters = $derived(workspace.filters);
 	let activeFilter = $state<SavedFilter | null>(null);
 	let filterName = $state('');
@@ -105,6 +107,7 @@
 
 	async function loadMeta() {
 		[labels] = await Promise.all([collectAll((c) => api.listLabels(c)), workspace.reloadMeta()]);
+		metaLoaded = true;
 	}
 	$effect(() => {
 		attempt(async () => {
@@ -211,24 +214,24 @@
 		}, loadMeta);
 </script>
 
-<section class="flex flex-col gap-4">
+<section class="mx-auto flex w-full max-w-3xl flex-col gap-4">
 	<PageHeader title={t('search.title')} testid="view-heading" />
 
 	<form class="flex flex-col gap-3" bind:this={form} onsubmit={submit}>
 		<div class="flex gap-2">
-			<Input class="h-10" bind:value={q} placeholder={t('search.placeholder')} aria-label={t('search.placeholder')} />
-			<Button type="submit" class="h-10"><SearchIcon aria-hidden="true" />{t('search.submit')}</Button>
+			<Input class="h-11 menu:h-10" bind:value={q} placeholder={t('search.placeholder')} aria-label={t('search.placeholder')} />
+			<Button type="submit" class="h-11 menu:h-10"><SearchIcon aria-hidden="true" />{t('search.submit')}</Button>
 		</div>
-		<div class="flex flex-col gap-2 text-sm sm:flex-row sm:flex-wrap">
-			<Select class="w-full sm:w-auto sm:min-w-44" aria-label={t('search.project')} bind:value={projectID}>
+		<div class="grid grid-cols-2 gap-2 text-sm sm:grid-cols-3">
+			<Select class="w-full min-w-0 [&>select]:h-11 menu:[&>select]:h-9" aria-label={t('search.project')} bind:value={projectID}>
 				<option value="">{t('search.anyProject')}</option>
 				{#each projects as p (p.id)}<option value={p.id}>{p.name}</option>{/each}
 			</Select>
-			<Select class="w-full sm:w-auto sm:min-w-44" aria-label={t('search.label')} bind:value={labelID}>
+			<Select class="w-full min-w-0 [&>select]:h-11 menu:[&>select]:h-9" aria-label={t('search.label')} bind:value={labelID}>
 				<option value="">{t('search.anyLabel')}</option>
 				{#each labels as l (l.id)}<option value={l.id}>{l.name}</option>{/each}
 			</Select>
-			<Select class="w-full sm:w-auto sm:min-w-44" aria-label={t('search.status')} bind:value={status}>
+			<Select class="w-full min-w-0 [&>select]:h-11 menu:[&>select]:h-9" aria-label={t('search.status')} bind:value={status}>
 				<option value="">{t('search.anyStatus')}</option>
 				{#each STATUSES as s (s)}<option value={s}>{t(`status.${s}` as MessageKey)}</option>{/each}
 			</Select>
@@ -285,7 +288,7 @@
 	{/if}
 
 	<Panel title={t('search.filters')}>
-		{#if filters.length === 0}<p class="text-muted-foreground text-sm">{t('search.filters.empty')}</p>{/if}
+		{#if metaLoaded && filters.length === 0}<p class="text-muted-foreground text-sm">{t('search.filters.empty')}</p>{/if}
 		<ul class="flex flex-col gap-2">
 			{#each filters as f (f.id)}
 				<li class="surface-well flex flex-wrap items-center gap-1 rounded-2xl p-1.5" data-testid="saved-filter">
@@ -307,7 +310,7 @@
 	</Panel>
 
 	<Panel title={t('labels.manage')}>
-		{#if labels.length === 0}<p class="text-muted-foreground text-sm">{t('labels.empty')}</p>{/if}
+		{#if metaLoaded && labels.length === 0}<p class="text-muted-foreground text-sm">{t('labels.empty')}</p>{/if}
 		<ul class="flex flex-wrap gap-1.5">
 			{#each labels as l (l.id)}
 				<li class="surface-well flex max-w-full flex-wrap items-center gap-1.5 rounded-xl py-1 pr-1 pl-2.5 text-xs [overflow-wrap:anywhere]" data-testid="label-item">

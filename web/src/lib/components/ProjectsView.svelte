@@ -40,12 +40,19 @@
 	}
 </script>
 
-<section class="flex flex-col gap-4" data-testid="projects-view">
+<section class="mx-auto flex w-full max-w-3xl flex-col gap-4" data-testid="projects-view">
 	<PageHeader title={t('projects.title')} testid="view-heading" />
 
 	<!-- Phone and desktop alike (N2, round 2): without projects one hint with one labelled button; the big "+" in the
 	     phone header creates a task, so it is no first step for a project. -->
-	{#if workspace.projects.length === 0}
+	{#if workspace.projectsFailed && !workspace.projectsLoaded}
+		<div class="surface-well flex flex-wrap items-center gap-3 rounded-2xl px-4 py-3 text-sm" role="alert" data-testid="projects-failed">
+			<span>{t('common.loadFailed')}</span>
+			<Button variant="outline" size="sm" onclick={() => attempt(() => workspace.reloadProjects())}>{t('common.retry')}</Button>
+		</div>
+	{:else if !workspace.projectsLoaded && workspace.projects.length === 0}
+		<div class="skeleton-wait" role="status" aria-busy="true" aria-label={t('common.loading')} data-testid="projects-loading"><Card loading aria-hidden="true" /></div>
+	{:else if workspace.projects.length === 0}
 		<EmptyState title={t('projects.empty')} icon={FolderTree}>
 			<Button variant="outline" size="sm" onclick={() => sections?.openAdd()} data-testid="projects-add"><Plus aria-hidden="true" />{t('projects.addProject')}</Button>
 		</EmptyState>
@@ -58,7 +65,7 @@
 				<ul class="divide-border flex flex-col divide-y divide-dotted">
 					{#each recent as p (p.id)}
 						{@const state = progress(p.id)}
-						{@const summary = !state ? '' : state.total === 0 ? t('projects.noTasks') : t('projects.progress', { done: state.done, total: state.total })}
+						{@const summary = !state ? '\u00a0' : state.total === 0 ? t('projects.noTasks') : t('projects.progress', { done: state.done, total: state.total })}
 						<li class="py-0.5">
 							<Button variant="ghost" class="h-auto min-h-14 w-full justify-start gap-3 px-2.5 py-2 text-left whitespace-normal" onclick={() => onproject(p.id)}>
 								<span class="w-3.5 shrink-0 text-center text-[17px] leading-none font-semibold" style:color={workspace.colorOf(p.id)} aria-hidden="true">#</span>

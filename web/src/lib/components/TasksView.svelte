@@ -58,7 +58,7 @@
 					<Button
 						bind:ref={tabs[i]}
 						variant={on ? 'outline' : 'ghost'}
-						class="h-[38px] gap-1 px-2 text-[13px] menu:gap-1.5 menu:px-3.5 menu:text-sm"
+						class="h-11 gap-1 px-2 menu:h-[38px] text-[13px] menu:gap-1.5 menu:px-3.5 menu:text-sm"
 						role="tab"
 						id="tasks-tab-{s}"
 						aria-selected={on}

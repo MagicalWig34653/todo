@@ -30,7 +30,7 @@ test.beforeAll(async ({ browser }) => {
 		for (const [i, title] of titles.entries()) {
 			const task = await post<{ id: string; version: number }>('/v1/tasks', { projectID: project.id, title });
 			if (i === 0) {
-				const planned = await page.request.put(`/v1/planning/tasks/${task.id}`, { ...json, data: { priority: 2, dueAt: today.toISOString(), plannedAt: null, timeZone: null, allDay: false } });
+				const planned = await page.request.put(`/v1/planning/tasks/${task.id}`, { ...json, data: { priority: 2, dueAt: today.toISOString(), plannedAt: null, recurrence: null, reminders: [] } });
 				expect(planned.ok(), `planning ${planned.status()}`).toBe(true);
 			}
 			if (i === 1) {
