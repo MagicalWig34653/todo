@@ -146,7 +146,7 @@
 	function stationCounts(entries: PipelineItem[]) {
 		return pipelineStages.flatMap((stage) => {
 			const count = entries.filter((item) => item.stage === stage).length;
-			return count > 0 ? [t('pipelineOverview.atStation', { stage: stageName(stage), count })] : [];
+			return count > 0 ? [t('pipelineOverview.atStation', { stage: stageName(stage), count }).replaceAll(' ', '\u00a0')] : [];
 		}).join(' / ');
 	}
 	const workingBreakdown = $derived(stationCounts(scopedItems.filter((item) => item.status === 'working')));

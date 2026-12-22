@@ -214,7 +214,7 @@
 									<Button size="xs" variant="ghost" onclick={() => (confirmRevoke = null)}>{t('common.cancel')}</Button>
 								</span>
 							{:else}
-								<Button size="xs" variant="outline" data-testid="device-revoke" onclick={() => (confirmRevoke = d.id)}>{t('agents.revoke')}</Button>
+								<Button size="xs" variant="outline" class="ml-auto" data-testid="device-revoke" onclick={() => (confirmRevoke = d.id)}>{t('agents.revoke')}</Button>
 							{/if}
 						{/if}
 					</div>
@@ -236,7 +236,7 @@
 													<Button size="xs" variant="ghost" onclick={() => (confirmBinding = null)}>{t('common.cancel')}</Button>
 												</span>
 											{:else}
-												<Button size="xs" variant="ghost" class="ml-auto" data-testid="binding-revoke" onclick={() => (confirmBinding = b.id)}>{t('agents.bindingRevoke')}</Button>
+												<Button size="xs" variant="outline" class="ml-auto" data-testid="binding-revoke" onclick={() => (confirmBinding = b.id)}>{t('agents.bindingRevoke')}</Button>
 											{/if}
 										{/if}
 									</li>

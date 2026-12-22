@@ -60,7 +60,7 @@ test.afterAll(async () => {
 });
 
 const PAGES = [
-	{ name: 'jetzt', path: '/now', ready: 'seat-tile' },
+	{ name: 'jetzt', path: '/now', ready: 'now-tiles' },
 	{ name: 'fluss', path: '/pipeline', ready: 'pipeline-summary' },
 	{ name: 'brain', path: '/brain', ready: 'brain-message' },
 	{ name: 'agenten', path: '/agents', ready: 'job' }

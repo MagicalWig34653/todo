@@ -41,7 +41,7 @@
 		{#if reset}
 			<div class={cell} data-testid="seats-reset">
 				<dt class={label}>{t('seats.nextReset')}</dt>
-				<dd class={[value, 'm-0']}>{reset}</dd>
+				<dd class={[value, 'm-0 text-balance']}>{reset}</dd>
 			</div>
 		{/if}
 	</dl>
