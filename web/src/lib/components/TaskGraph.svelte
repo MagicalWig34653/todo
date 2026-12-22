@@ -264,7 +264,7 @@
 							<div role="listitem" class={['row', rowBg(i)]} style:height="var(--graph-row)">
 								<Button
 									variant="ghost"
-									class="hover:bg-ui-accent/10 focus-visible:ring-ring grid h-full w-full min-w-0 shrink grid-cols-[minmax(0,1fr)] items-center justify-normal gap-0 rounded-none border-0 px-0 text-left font-normal focus-visible:ring-2 focus-visible:ring-inset has-data-[icon=inline-start]:pl-0 sm:grid-cols-[minmax(0,1fr)_11rem_12rem_5rem]"
+									class="hover:bg-ui-accent/10 focus-visible:ring-ring grid h-full w-full min-w-0 shrink grid-cols-[minmax(0,1fr)] items-center justify-normal gap-0 rounded-none border-0 px-0 text-left font-normal focus-visible:ring-2 focus-visible:ring-inset sm:grid-cols-[minmax(0,1fr)_11rem_12rem_5rem]"
 									data-testid="graph-node"
 									data-node={n.task.id}
 									data-status={n.task.status}

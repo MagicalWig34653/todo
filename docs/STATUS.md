@@ -1,5 +1,11 @@
 # Status
 
+## 22.12.2026: Neues Design für Kosten, Aktivität, Kalender, Planung, Meilensteine, Abhängigkeiten (`06072E95`, f-e3ae8c78, Branch `brain/v2-reports`; kein Deploy)
+
+- Nur PWA: die Seiten nutzen Katalog-Bausteine und die neuen Flächen; `web/tests/catalog-rules.test.ts` prüft sie (vorher 18 Fälle rot).
+- E2E: `web/e2e/analysis-pages.spec.ts` (neu), Bilder mit `E2E_SHOT_DIR=<Ordner> scripts/web-check.sh analysis-pages`.
+- Offen: `TaskLine` (Zeilen in Planung), Kopfzeile `PageHeader` und `Explainer` gehören der Katalog-Session.
+
 ## 22.12.2026: Plätze oben in „Jetzt“, „Jetzt“ wieder in der Navigation (`DF6045E5`, f-16ebdb78, Branch `brain/df6045e5-jetzt-plaetze`; kein Deploy)
 
 - Vorher geprüft: Die Plätze-Seite war vorhanden (`/seats`), aber nur über „Für dich“ → „Weitere Ansichten“ erreichbar; „Jetzt“ nur über eine Zeile auf „Für dich“.
