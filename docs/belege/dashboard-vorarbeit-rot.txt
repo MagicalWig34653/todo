@@ -1,0 +1,20 @@
+/Volumes/S970evo/orchestrator-auslagerung/worktrees/todo/brain-6d4bb1c9-dashboard-concept/Tests/TodoKitTests/PreferencesTests.swift:143:34: error: 'async' call in an autoclosure that does not support concurrency
+/Volumes/S970evo/orchestrator-auslagerung/worktrees/todo/brain-6d4bb1c9-dashboard-concept/Tests/TodoKitTests/PreferencesTests.swift:151:26: error: value of type 'PreferencesDocument' has no member 'dashboard'
+/Volumes/S970evo/orchestrator-auslagerung/worktrees/todo/brain-6d4bb1c9-dashboard-concept/Tests/TodoKitTests/PreferencesTests.swift:153:24: error: cannot find 'DashboardPreferences' in scope
+/Volumes/S970evo/orchestrator-auslagerung/worktrees/todo/brain-6d4bb1c9-dashboard-concept/Tests/TodoKitTests/PreferencesTests.swift:153:66: error: cannot infer key path type from context; consider explicitly specifying a
+error: Build failed
+error: SwiftCompile normal arm64 /Volumes/S970evo/orchestrator-auslagerung/worktrees/todo/brain-6d4bb1c9-dashboard-concept/Tests/TodoKitTests/PerformanceTests.swift failed with a nonzero exit code. Command line:     cd /
+error: SwiftCompile normal arm64 /Volumes/S970evo/orchestrator-auslagerung/worktrees/todo/brain-6d4bb1c9-dashboard-concept/Tests/TodoKitTests/PipelineExecutionTests.swift failed with a nonzero exit code. Command line:   
+error: SwiftCompile normal arm64 /Volumes/S970evo/orchestrator-auslagerung/worktrees/todo/brain-6d4bb1c9-dashboard-concept/Tests/TodoKitTests/PipelineStage2NotificationTests.swift failed with a nonzero exit code. Command
+error: SwiftCompile normal arm64 /Volumes/S970evo/orchestrator-auslagerung/worktrees/todo/brain-6d4bb1c9-dashboard-concept/Tests/TodoKitTests/PipelineStage2Tests.swift failed with a nonzero exit code. Command line:     c
+error: SwiftCompile normal arm64 /Volumes/S970evo/orchestrator-auslagerung/worktrees/todo/brain-6d4bb1c9-dashboard-concept/Tests/TodoKitTests/PipelineTests.swift failed with a nonzero exit code. Command line:     cd /Vol
+error: SwiftCompile normal arm64 /Volumes/S970evo/orchestrator-auslagerung/worktrees/todo/brain-6d4bb1c9-dashboard-concept/Tests/TodoKitTests/PlanningExtTests.swift failed with a nonzero exit code. Command line:     cd /
+error: SwiftCompile normal arm64 /Volumes/S970evo/orchestrator-auslagerung/worktrees/todo/brain-6d4bb1c9-dashboard-concept/Tests/TodoKitTests/PlanningTests.swift failed with a nonzero exit code. Command line:     cd /Vol
+error: SwiftCompile normal arm64 /Volumes/S970evo/orchestrator-auslagerung/worktrees/todo/brain-6d4bb1c9-dashboard-concept/Tests/TodoKitTests/PreferencesTests.swift failed with a nonzero exit code. Command line:     cd /
+error: SwiftCompile normal arm64 /Volumes/S970evo/orchestrator-auslagerung/worktrees/todo/brain-6d4bb1c9-dashboard-concept/Tests/TodoKitTests/ProjectGroupMigrationTests.swift failed with a nonzero exit code. Command line
+error: SwiftCompile normal arm64 /Volumes/S970evo/orchestrator-auslagerung/worktrees/todo/brain-6d4bb1c9-dashboard-concept/Tests/TodoKitTests/ProjectGroupSecurityReviewTests.swift failed with a nonzero exit code. Command
+error: SwiftCompile normal arm64 /Volumes/S970evo/orchestrator-auslagerung/worktrees/todo/brain-6d4bb1c9-dashboard-concept/Tests/TodoKitTests/ProjectGroupTests.swift failed with a nonzero exit code. Command line:     cd 
+error: SwiftCompile normal arm64 /Volumes/S970evo/orchestrator-auslagerung/worktrees/todo/brain-6d4bb1c9-dashboard-concept/Tests/TodoKitTests/ProjectNotifyTests.swift failed with a nonzero exit code. Command line:     cd
+error: SwiftCompile normal arm64 /Volumes/S970evo/orchestrator-auslagerung/worktrees/todo/brain-6d4bb1c9-dashboard-concept/Tests/TodoKitTests/ProjectRepositoryBindingTests.swift failed with a nonzero exit code. Command l
+error: SwiftCompile normal arm64 /Volumes/S970evo/orchestrator-auslagerung/worktrees/todo/brain-6d4bb1c9-dashboard-concept/Tests/TodoKitTests/ProjectStateTests.swift failed with a nonzero exit code. Command line:     cd 
+error: fatalError

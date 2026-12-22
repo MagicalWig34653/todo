@@ -385,6 +385,14 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
 - Entscheidung: 23 Exporte in `web/src/lib` ohne Treffer außerhalb ihrer Definition und ihrer Tests sind gelöscht (Liste: `docs/pflege/2026-12-05.md`). Ihre Tests fallen mit weg, außer sie prüfen verbliebenes Verhalten (dann über die weiter genutzte Funktion). `web/tests/deadExports.test.ts` hält die Namen draußen.
 - Grund: Ein Test, der nur eine ungenutzte Funktion prüft, hält tote Logik am Leben. Verhalten der Oberfläche unverändert.
 
+## Entwurfs-PRs ohne CI (05.12.2026, Karte 57A7D9C0)
+
+- Entscheidung:
+  - Jeder Job in `ci.yml` überspringt Entwurfs-PRs; `ready_for_review` startet den vollen Lauf. Auch keine Schnellprüfung.
+  - Neue Jobs in `ci.yml` bekommen dieselbe `if`-Bedingung.
+  - Kein Workflow hat `schedule` oder macOS-Runner; so bleibt es. Die Läufe auf `main` bleiben unverändert.
+- Grund: Das Actions-Budget stand bei 90 %. 18 rote CI-Läufe in 24 h waren alle PR-Iterationen. Erst lokal grün, dann „Ready for review“.
+
 ## UX-Umbau Schritt 6: Einstellungen in 10 Seiten (05.12.2026, Karte CA6A7FE4)
 
 - Entscheidung:
@@ -1195,3 +1203,14 @@ Schlägt die Buchung fehl, wird nur gewarnt (Betrag im Log), ohne Wiederholung; 
 - **Grenze:** Teil-Uploads, die vor dieser Änderung liefen, sind nicht als Teil-Upload gekennzeichnet.
 - **Holen vor Hochladen:** Bei gemischter Auswahl öffnet die PWA zuerst den Pull Request. Das Hochladen bleibt eine eigene Rückfrage; Schließen oder Fehlschlag ändert am Pull Request nichts.
 - **Nicht geändert:** `pull_server_changes` (Holen ohne GitHub-App) nimmt ohne `baseCommit` weiter die Spitze des Standard-Branches.
+
+## Regelwerk in Todolino: Konzeptentscheidungen (05.12.2026, Karte 3C7CD471)
+
+Konzept `docs/konzept-regelwerk.md`, noch nicht gebaut; F1–F7 darin entscheidet Lino.
+
+- Entscheidung: Regeln hängen an einem Projekt und gelten im Teilbaum; Aufstieg wie bei Freigaben (ADR 0005), Speicherung mit `revision` und Verlauf wie Pipeline-Einstellungen. `inherits=false` beendet die Regeln nicht.
+- Grund: Kein Einstellungswert vererbt sich heute; so entsteht kein zweites Baum- oder Speichermuster. Der Freigabeschalter regelt Sichtbarkeit, nicht Geltung.
+- Entscheidung: Ein MCP-Lesewerkzeug `get_project_rules`; Prüflogik bleibt im Skript, das Skript meldet sich als eigene Nur-Lese-Verbindung an und hält einen datierten Zwischenspeicher.
+- Grund: Regeltexte vom Server werden nie ausgeführt; der geprüfte Agent kann seine Regel nicht ändern.
+
+- Nachtrag 22.12.2026: Lino hat das Konzept-Review `D0511D7D` angenommen, ohne zwischen Variante A und B zu wählen; gebaut wird Variante A (Reiter „Regeln“, Empfehlung). Grund: angenommene Empfehlung, keine zweite Lösung.
