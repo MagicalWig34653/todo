@@ -148,6 +148,8 @@ export const de = {
 	'tasks.list': 'Liste',
 	'tasks.calendar': 'Kalender',
 	'projects.recent': 'Zuletzt',
+	'projects.progress': '{done} von {total} erledigt',
+	'projects.noTasks': 'Noch keine Aufgaben',
 	'projects.inSidebar': 'Alle Projekte, Favoriten und Teams stehen links in der Seitenleiste.',
 	'forYou.more': 'Weitere Ansichten',
 	'nav.today': 'Heute',

@@ -14,6 +14,7 @@
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { Select } from '#lib/components/ui/select/index.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
+	import { Card } from '#lib/components/ui/card/index.js';
 	import PageHeader from './app/PageHeader.svelte';
 	import Panel from './app/Panel.svelte';
 	import EmptyState from './app/EmptyState.svelte';
@@ -236,9 +237,9 @@
 			<div class="flex flex-wrap items-center gap-2 text-sm">
 				<span class="text-muted-foreground">{t('search.extra')}:</span>
 				{#each extraChips as chip (chip.key)}
-					<span class="bg-secondary inline-flex max-w-full items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs [overflow-wrap:anywhere]" data-testid="search-extra">
+					<span class="surface-well inline-flex max-w-full items-center gap-1.5 rounded-xl py-1 pr-1 pl-2.5 text-xs [overflow-wrap:anywhere]" data-testid="search-extra">
 						{chip.text}
-						<button type="button" class="text-muted-foreground -m-2 inline-flex size-11 items-center justify-center rounded-full sm:-m-1.5 sm:size-8" aria-label={t('search.extra.remove', { what: chip.text })} onclick={() => removeExtra(chip.key)}><X class="size-3.5" aria-hidden="true" /></button>
+						<Button variant="ghost" size="icon-xs" class="hit-area relative" aria-label={t('search.extra.remove', { what: chip.text })} onclick={() => removeExtra(chip.key)}><X aria-hidden="true" /></Button>
 					</span>
 				{/each}
 			</div>
@@ -251,10 +252,12 @@
 	{#if idHits.length > 0}
 		<ul class="flex flex-col gap-2" aria-label={t('search.byId', { id: shortID(idHits[0]!.id) })} data-testid="search-id-hits">
 			{#each idHits as h (h.kind + h.id)}
-				<li class="bg-card border-ui-accent/40 flex flex-wrap items-center gap-2 rounded-xl border p-3 text-sm shadow-card" data-testid="search-id-hit">
-					<Badge variant="accent">{t(`search.hit.${h.kind}` as MessageKey)}</Badge>
-					<button class="min-w-0 flex-1 text-left font-medium hover:underline" onclick={() => openIdHit(h)}>{h.title}</button>
-					<IdChip id={h.id} subtle testid="search-hit-id" />
+				<li data-testid="search-id-hit">
+					<Card class="border-ui-accent/40 flex flex-wrap items-center gap-2 border p-3 text-sm">
+						<Badge variant="accent">{t(`search.hit.${h.kind}` as MessageKey)}</Badge>
+						<Button variant="ghost" class="h-auto min-h-8 min-w-0 flex-1 justify-start px-2 text-left whitespace-normal [overflow-wrap:anywhere]" onclick={() => openIdHit(h)}>{h.title}</Button>
+						<IdChip id={h.id} subtle testid="search-hit-id" />
+					</Card>
 				</li>
 			{/each}
 		</ul>
@@ -262,12 +265,13 @@
 	{#if searched && !searching && hits.length === 0 && idHits.length === 0}<EmptyState title={t('search.noResults')} icon={SearchIcon} />{/if}
 	<ul class="flex flex-col gap-2">
 		{#each hits as h (h.kind + h.id)}
-			<li class="bg-card flex flex-wrap items-center gap-2 rounded-xl border p-3 text-sm shadow-card" data-testid="search-hit">
-				<Badge variant={h.kind === 'task' ? 'accent' : 'default'}>{t(`search.hit.${h.kind}` as MessageKey)}</Badge>
-				<button class="min-w-0 flex-1 text-left font-medium hover:underline" onclick={() => (h.kind === 'task' && h.task ? cardDetail.open({ type: 'task', id: h.task.id }) : onopen(h.project.id))}>
-					{h.kind === 'task' ? h.task?.title : h.project.name}
-				</button>
-				{#if h.kind === 'task'}<span class="text-muted-foreground text-xs">{h.project.name}</span>{/if}
+			<li data-testid="search-hit">
+				<!-- The whole hit is one module that opens. -->
+				<Card class="flex flex-wrap items-center gap-2 p-3 text-sm" onclick={() => (h.kind === 'task' && h.task ? cardDetail.open({ type: 'task', id: h.task.id }) : onopen(h.project.id))}>
+					<Badge variant={h.kind === 'task' ? 'accent' : 'default'}>{t(`search.hit.${h.kind}` as MessageKey)}</Badge>
+					<span class="min-w-0 flex-1 font-medium [overflow-wrap:anywhere]">{h.kind === 'task' ? h.task?.title : h.project.name}</span>
+					{#if h.kind === 'task'}<span class="text-muted-foreground text-xs">{h.project.name}</span>{/if}
+				</Card>
 			</li>
 		{/each}
 	</ul>
@@ -282,20 +286,20 @@
 
 	<Panel title={t('search.filters')}>
 		{#if filters.length === 0}<p class="text-muted-foreground text-sm">{t('search.filters.empty')}</p>{/if}
-		<ul class="flex flex-wrap gap-1.5">
+		<ul class="flex flex-col gap-2">
 			{#each filters as f (f.id)}
-				<li class="bg-secondary flex flex-wrap items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs" data-testid="saved-filter">
+				<li class="surface-well flex flex-wrap items-center gap-1 rounded-2xl p-1.5" data-testid="saved-filter">
 					{#if renamingID === f.id}
-						<Input class="h-7 w-40 text-xs" bind:value={renameDraft} aria-label={t('search.renameFilter', { name: f.name })} />
-						<button onclick={() => renameFilter(f)}>{t('common.save')}</button>
-						<button onclick={() => (renamingID = null)}>{t('common.cancel')}</button>
+						<Input class="min-w-0 flex-1 basis-40" bind:value={renameDraft} aria-label={t('search.renameFilter', { name: f.name })} />
+						<Button size="sm" variant="outline" onclick={() => renameFilter(f)}>{t('common.save')}</Button>
+						<Button size="sm" variant="ghost" onclick={() => (renamingID = null)}>{t('common.cancel')}</Button>
 					{:else}
-						<button aria-label={t('search.runFilter', { name: f.name })} onclick={() => applyFilter(f)}>{f.name}</button>
-						<button class="text-muted-foreground" aria-label={t('search.renameFilter', { name: f.name })} onclick={() => ((renamingID = f.id), (renameDraft = f.name))}>{t('common.rename')}</button>
+						<Button variant="ghost" class="h-auto min-h-9 min-w-0 flex-1 basis-40 justify-start px-2.5 text-left whitespace-normal [overflow-wrap:anywhere]" aria-label={t('search.runFilter', { name: f.name })} onclick={() => applyFilter(f)}>{f.name}</Button>
+						<Button size="sm" variant="ghost" class="text-muted-foreground" aria-label={t('search.renameFilter', { name: f.name })} onclick={() => ((renamingID = f.id), (renameDraft = f.name))}>{t('common.rename')}</Button>
 						{#if hasCriteria}
-							<button class="text-muted-foreground" aria-label={t('search.overwriteFilter', { name: f.name })} onclick={() => overwriteFilter(f)}>{t('search.overwrite')}</button>
+							<Button size="sm" variant="ghost" class="text-muted-foreground" aria-label={t('search.overwriteFilter', { name: f.name })} onclick={() => overwriteFilter(f)}>{t('search.overwrite')}</Button>
 						{/if}
-						<button class="text-muted-foreground -m-2 inline-flex size-11 items-center justify-center rounded-full sm:-m-1.5 sm:size-8" aria-label={t('search.deleteFilter', { name: f.name })} onclick={() => deleteFilter(f)}><X class="size-3.5" aria-hidden="true" /></button>
+						<Button variant="ghost" size="icon-sm" class="hit-area relative text-muted-foreground" aria-label={t('search.deleteFilter', { name: f.name })} onclick={() => deleteFilter(f)}><X aria-hidden="true" /></Button>
 					{/if}
 				</li>
 			{/each}
@@ -306,14 +310,14 @@
 		{#if labels.length === 0}<p class="text-muted-foreground text-sm">{t('labels.empty')}</p>{/if}
 		<ul class="flex flex-wrap gap-1.5">
 			{#each labels as l (l.id)}
-				<li class="bg-secondary flex max-w-full items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs [overflow-wrap:anywhere]" data-testid="label-item">
+				<li class="surface-well flex max-w-full flex-wrap items-center gap-1.5 rounded-xl py-1 pr-1 pl-2.5 text-xs [overflow-wrap:anywhere]" data-testid="label-item">
 					{l.name}
 					{#if deletingLabelID === l.id}
 						<span>{t('labels.deleteConfirm', { name: l.name })}</span>
-						<button class="text-destructive" onclick={() => deleteLabel(l)}>{t('common.delete')}</button>
-						<button onclick={() => (deletingLabelID = null)}>{t('common.cancel')}</button>
+						<Button size="xs" variant="destructive" onclick={() => deleteLabel(l)}>{t('common.delete')}</Button>
+						<Button size="xs" variant="ghost" onclick={() => (deletingLabelID = null)}>{t('common.cancel')}</Button>
 					{:else}
-						<button class="text-muted-foreground -m-2 inline-flex size-11 items-center justify-center rounded-full sm:-m-1.5 sm:size-8" aria-label={t('labels.remove', { name: l.name })} onclick={() => (deletingLabelID = l.id)}><X class="size-3.5" aria-hidden="true" /></button>
+						<Button variant="ghost" size="icon-xs" class="hit-area relative" aria-label={t('labels.remove', { name: l.name })} onclick={() => (deletingLabelID = l.id)}><X aria-hidden="true" /></Button>
 					{/if}
 				</li>
 			{/each}
