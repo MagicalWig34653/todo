@@ -1,0 +1,37 @@
+
+ RUN  v5.0.5 /Volumes/S970evo/orchestrator-auslagerung/worktrees/todo/brain-app-design-foundation/web
+
+ ❯ tests/dot-meter.test.ts (0 test)
+ ❯ tests/design-tokens.test.ts (0 test)
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/design-tokens.test.ts [ tests/design-tokens.test.ts ]
+Error: ENOENT: no such file or directory, open '/Volumes/S970evo/orchestrator-auslagerung/worktrees/todo/brain-app-design-foundation/web/src/lib/theme/tokens.css'
+ ❯ tests/design-tokens.test.ts:5:13
+      3| import { ACCENT_PRESETS, accentTokens, contrast } from '../src/lib/the…
+      4|
+      5| const css = readFileSync(new URL('../src/lib/theme/tokens.css', import…
+       |             ^
+      6|
+      7| function tokens(selector: string): Record<string, string> {
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  tests/dot-meter.test.ts [ tests/dot-meter.test.ts ]
+Error: Cannot find module '../src/lib/dotMeter.js' imported from /Volumes/S970evo/orchestrator-auslagerung/worktrees/todo/brain-app-design-foundation/web/tests/dot-meter.test.ts
+ ❯ tests/dot-meter.test.ts:2:1
+      1| import { describe, expect, it } from 'vitest';
+      2| import { filledDots } from '../src/lib/dotMeter.js';
+       | ^
+      3|
+      4| describe('filledDots', () => {
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  2 failed (2)
+      Tests  no tests
+   Start at  11:24:26
+   Duration  709ms (worker 96%, environment 4%)
+

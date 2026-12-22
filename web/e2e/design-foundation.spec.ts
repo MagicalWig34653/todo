@@ -1,0 +1,70 @@
+import { expect, test, type Page } from './support/systemprotokolle';
+import { signedInPage } from './support/session';
+
+// The shared design (docs/GESTALTUNG.md) reaches every area: fonts, surfaces and the dot meter, light and dark,
+// desktop and phone. Needs a fresh backend database. SHOTS=<dir> also writes one picture per area, mode and width.
+test.describe.configure({ mode: 'serial', timeout: 180_000 });
+let page: Page;
+let projectPath = '';
+let taskID = '';
+const json = { headers: { 'Content-Type': 'application/json' } };
+const PANEL = { light: 'rgb(246, 246, 248)', dark: 'rgb(19, 20, 25)' };
+
+test.beforeAll(async ({ browser }) => {
+	page = await signedInPage(browser, 'Mara Sommer');
+	const post = async (url: string, data: object) => {
+		const response = await page.request.post(url, { ...json, data });
+		expect(response.ok(), `${url} ${response.status()}`).toBe(true);
+		return response.json();
+	};
+	const project = await post('/v1/projects', { name: 'Hofladen-Webshop' });
+	projectPath = `/projects/${project.id}`;
+	const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
+	const task = await post('/v1/tasks', { projectID: project.id, title: 'Bezahlseite gestalten', dueOn: day(0) });
+	taskID = task.id;
+	await post('/v1/tasks', { projectID: project.id, title: 'Versandregeln festlegen', dueOn: day(-1) });
+	await post('/v1/tasks', { projectID: project.id, title: 'Produktfotos für das Herbstsortiment' });
+	await post(`/v1/tasks/${task.id}/progress-notes`, { note: 'Formular steht, Zahlungsarten fehlen noch', percent: 60 });
+	await post(`/v1/tasks/${task.id}/questions`, { prompt: 'Soll Vorkasse angeboten werden?', options: ['Ja', 'Nein'] });
+});
+test.afterAll(async () => {
+	await page?.context().close();
+});
+
+for (const mode of ['light', 'dark'] as const) {
+	for (const [width, height] of [[1280, 800], [390, 844]]) {
+		test(`every area shows the shared design (${mode}, ${width} px)`, async () => {
+			await page.emulateMedia({ colorScheme: mode });
+			await page.setViewportSize({ width, height });
+			const areas: [string, string][] = [
+				['for-you', '/for-you'],
+				['tasks', '/tasks'],
+				['board', projectPath],
+				['card', `/for-you?card=task:${taskID}`],
+				['settings', '/settings/appearance'],
+				['pipeline', '/pipeline']
+			];
+			for (const [name, url] of areas) {
+				await page.goto(url);
+				await expect(page.getByTestId(name === 'card' ? 'card-dialog' : 'view-heading').first()).toBeVisible();
+				// No `networkidle`: the live long poll keeps a request open for good.
+				await expect(page.locator('.skeleton-wait')).toHaveCount(0);
+				const look = await page.evaluate(async () => {
+					await document.fonts.ready;
+					return {
+						font: getComputedStyle(document.body).fontFamily,
+						loaded: [...document.fonts].some((f) => f.family.replaceAll('"', '') === 'Geist Variable' && f.status === 'loaded'),
+						background: getComputedStyle(document.body).backgroundColor,
+						overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth
+					};
+				});
+				expect(look.font, name).toContain('Geist Variable');
+				expect(look.loaded, name).toBe(true);
+				expect(look.background, name).toBe(PANEL[mode]);
+				expect(look.overflow, name).toBeLessThanOrEqual(0);
+				if (name === 'card') await expect(page.getByTestId('card-dialog').locator('.dot-meter').first()).toBeVisible();
+				if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${name}-${width}-${mode}.png` });
+			}
+		});
+	}
+}

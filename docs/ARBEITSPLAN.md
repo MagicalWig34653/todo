@@ -1,5 +1,9 @@
 # Arbeitsplan
 
+## Checkpoint 22.12.2026 – Gestaltung der ganzen App, Grundlage (f-7e01a5b0)
+
+Zweig `brain/app-design-foundation`: Tokens, Schriften, Bausteine, Tests ([GESTALTUNG.md](GESTALTUNG.md)). Weiter: PR, CI, Merge; danach die Unterkarten aus [karten.md](konzepte/todolino-gestaltung/karten.md) anlegen und parallel bauen.
+
 ## Checkpoint 20.12.2026 – Projekte „nur lokal“ fürs Sprechen (`1645237C`, f-ca1eb4be)
 
 Zweig `brain/1645237c-voice-local-only`: Backend, Oberfläche, MCP, Tests (`VoiceBrainReplyTests`, `MCPVoiceToolsTests`, E2E `voice-local-only*.spec.ts`). Weiter: Prüfläufe, PR, CI, Squash-Merge; kein Deploy.
