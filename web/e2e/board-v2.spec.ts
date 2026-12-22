@@ -117,7 +117,7 @@ test('the due chip is short and shares its row with the ticks', async () => {
 	await page.setViewportSize({ width: 1440, height: 950 });
 	await page.goto(`/project/${projectID}/board`);
 	const due = boardCard('Warenkorb bauen').getByTestId('card-due');
-	await expect(due).toHaveText('28. Dez.');
+	await expect(due).toHaveText(/^28\. Dez\., \d\d:\d\d$/);
 	const chip = (await due.boundingBox())!;
 	const ticks = (await boardCard('Warenkorb bauen').getByRole('progressbar').boundingBox())!;
 	expect(Math.abs(chip.y + chip.height / 2 - (ticks.y + ticks.height / 2))).toBeLessThan(6);

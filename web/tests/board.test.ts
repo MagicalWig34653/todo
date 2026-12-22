@@ -83,12 +83,12 @@ describe('due date on a board card', () => {
 	const iso = (y: number, m: number, d: number) => new Date(y, m, d, 13, 0).toISOString();
 
 	it('is day and month, also across the turn of the year', () => {
-		expect(cardDate(iso(2026, 11, 28), now)).toBe('28. Dez.');
-		expect(cardDate(iso(2027, 0, 2), now)).toBe('2. Jan.');
+		expect(cardDate(iso(2026, 11, 28), now)).toBe('28. Dez., 13:00');
+		expect(cardDate(iso(2027, 0, 2), now)).toBe('2. Jan., 13:00');
 	});
-	it('names the time only for today and the year only when it is far off', () => {
+	it('says today in words and names the year only when it is far off', () => {
 		expect(cardDate(iso(2026, 11, 22), now)).toBe('Heute, 13:00');
-		expect(cardDate(iso(2027, 9, 3), now)).toBe('3. Okt. 2027');
-		expect(cardDate(iso(2025, 11, 2), now)).toBe('2. Dez. 2025');
+		expect(cardDate(iso(2027, 9, 3), now)).toBe('3. Okt. 2027, 13:00');
+		expect(cardDate(iso(2025, 11, 2), now)).toBe('2. Dez. 2025, 13:00');
 	});
 });
