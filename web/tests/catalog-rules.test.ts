@@ -8,7 +8,19 @@ const read = (path: string) => readFileSync(new URL(path, src), 'utf8');
  * Pages rebuilt on the component catalog (lib/components/ui). Add a page here in the same change that rebuilds it: from then
  * on it may not draw its own controls or bring its own colours.
  */
-const REBUILT = ['routes/catalog/+page.svelte'];
+const REBUILT = [
+	'routes/catalog/+page.svelte',
+	'lib/components/deploy/DeployComparison.svelte',
+	'lib/components/deploy/DeployDiffPanel.svelte',
+	'lib/components/deploy/DeployFileStatus.svelte',
+	'lib/components/deploy/DeployLockBox.svelte',
+	'lib/components/deploy/DeployPhpStorm.svelte',
+	'lib/components/deploy/DeployPlans.svelte',
+	'lib/components/deploy/DeployTab.svelte',
+	'lib/components/deploy/DeployTakenOver.svelte',
+	'lib/components/deploy/DeployTargets.svelte',
+	'lib/components/deploy/GitHubRepositories.svelte'
+];
 const OWN_CONTROL = /<(button|input|select|textarea|dialog)\b/;
 const FIXED_COLOUR = /#[0-9a-f]{3}(?:[0-9a-f]{3}(?:[0-9a-f]{2})?)?\b(?![\w-])|\b(?:rgba?|hsla?|oklch|oklab)\(|\b(?:bg|text|border|ring|fill|stroke|from|to)-(?:white|black|(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-\d{2,3})\b/i;
 

@@ -2,6 +2,7 @@
 	import { t } from '#lib/i18n/index.js';
 	import { stageLabel, type DeployTarget } from '#lib/deploy.js';
 	import { Button } from '#lib/components/ui/button/index.js';
+	import { Card } from '#lib/components/ui/card/index.js';
 	import { untrack } from 'svelte';
 	import DeployComparison from './DeployComparison.svelte';
 
@@ -27,22 +28,24 @@
 
 <section class="min-w-0" data-testid="deploy-tab" aria-label={t('deploy.tab.label')}>
 	{#if targetsFailed}
-		<p role="alert">{t('deploy.loadFailed')}</p>
-		<Button variant="outline" onclick={onretry}>{t('deploy.variant.refresh')}</Button>
+		<Card class="flex flex-col items-start gap-3 p-5">
+			<p class="text-destructive font-medium" role="alert">{t('deploy.loadFailed')}</p>
+			<Button variant="outline" onclick={onretry}>{t('deploy.variant.refresh')}</Button>
+		</Card>
 	{:else if targets === null}
-		<p role="status">{t('deploy.loading')}</p>
+		<Card class="p-5"><p class="text-muted-foreground busy-pending text-sm" role="status">{t('deploy.loading')}</p></Card>
 	{:else if target}
 		{#key target.id}
 			<DeployComparison {target} {focusPlan} {canEdit} {canDeploy} {canManage} {onmanage} historyOpen={historyTarget === target.id}
 				onhistory={() => { chosenID = target.id; historyTarget = historyTarget === target.id ? '' : target.id; }}>
 				{#snippet targetPicker(disabled: boolean)}
 					{#if targets?.length && targets.length > 1}
-						<div class="bg-muted flex flex-wrap gap-1 rounded-lg p-1" role="group" aria-label={t('deploy.tab.target')}>
+						<div class="surface-well flex flex-wrap gap-1.5 rounded-2xl p-1.5 pb-2" role="group" aria-label={t('deploy.tab.target')}>
 							{#each targets as option (option.id)}
-								<button type="button" class={['rounded-md px-3 py-1.5 text-sm font-medium [overflow-wrap:anywhere]', option.id === target.id ? 'bg-background shadow-sm' : 'text-muted-foreground hover:text-foreground']}
-									aria-pressed={option.id === target.id} {disabled} onclick={() => (chosenID = option.id)}>
-									{option.name}{option.name === stageLabel(option.stage) ? '' : ` · ${stageLabel(option.stage)}`}
-								</button>
+								<Button size="sm" variant={option.id === target.id ? 'secondary' : 'ghost'} class="h-auto min-h-9 max-w-full shrink whitespace-normal py-1.5 [overflow-wrap:anywhere]"
+								aria-pressed={option.id === target.id} {disabled} onclick={() => (chosenID = option.id)}>
+								{option.name}{option.name === stageLabel(option.stage) ? '' : ` · ${stageLabel(option.stage)}`}
+							</Button>
 							{/each}
 						</div>
 					{:else}
@@ -54,10 +57,10 @@
 			</DeployComparison>
 		{/key}
 	{:else}
-		<div class="bg-card flex flex-col items-start gap-3 rounded-xl border p-5">
+		<Card class="flex flex-col items-start gap-3 p-5">
 			<h2 class="text-xl font-semibold">{t('deploy.variant.start', { project: projectName })}</h2>
 			<p class="text-muted-foreground text-sm">{t(canManage ? 'deploy.variant.startHelp' : 'deploy.variant.askManager')}</p>
 			{#if canManage}<Button onclick={onmanage}>{t('deploy.variant.addTarget')}</Button>{/if}
-		</div>
+		</Card>
 	{/if}
 </section>

@@ -1,3 +1,4 @@
+- 23.12. Deploy-Reiter im neuen Design (Karte 1115D023, Branch brain/v2-deploy): Katalog-Bausteine, Punkte-Display mit den unterschiedlichen Dateien. Offen: Linos Blick auf die Bilder; `WaitingDeploys` wird mit „Für dich“/Übersicht umgebaut.
 # Status
 
 ## 22.12.2026: Plätze oben in „Jetzt“, „Jetzt“ wieder in der Navigation (`DF6045E5`, f-16ebdb78, Branch `brain/df6045e5-jetzt-plaetze`; kein Deploy)

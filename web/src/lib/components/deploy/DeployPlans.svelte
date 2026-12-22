@@ -52,7 +52,7 @@
 		<p class="text-muted-foreground text-sm">{t('deploy.variant.missingHealth')}</p>
 	{/if}
 	{#if !canDeploy}
-		<p class="bg-muted/60 rounded-xl border p-3 text-sm">{t('deploy.plans.needsDeploy')}</p>
+		<p class="surface-well rounded-2xl p-3 text-sm">{t('deploy.plans.needsDeploy')}</p>
 	{/if}
 	<p role="status" aria-live="polite" class="text-success text-sm font-medium empty:hidden" data-testid="deploy-plans-status">{message}</p>
 
@@ -61,11 +61,11 @@
 	{:else if status === 'failed'}
 		<p class="text-destructive text-sm font-medium" role="alert">{t('deploy.plans.loadFailed')}</p>
 	{:else if plans.length === 0}
-		<p class="text-muted-foreground rounded-xl border border-dashed p-4 text-center text-sm" data-testid="deploy-plans-empty">{t('deploy.plans.empty')}</p>
+		<p class="surface-well text-muted-foreground rounded-2xl p-5 text-center text-sm" data-testid="deploy-plans-empty">{t('deploy.plans.empty')}</p>
 	{:else}
 		<ul class="flex flex-col gap-3">
 			{#each sorted as plan (plan.id)}
-				<li class={['bg-card flex min-w-0 scroll-mt-20 flex-col gap-2 rounded-xl border p-3 text-sm', plan.id === focusPlan && 'ring-ui-accent ring-2']} use:focus={plan.id === focusPlan} aria-current={plan.id === focusPlan ? 'true' : undefined} data-testid="deploy-plan" data-plan-id={plan.id} data-state={plan.state} data-kind={plan.kind}>
+				<li class={['surface-module flex min-w-0 scroll-mt-20 flex-col gap-2 rounded-2xl p-4 text-sm', plan.id === focusPlan && 'ring-ui-accent ring-2']} use:focus={plan.id === focusPlan} aria-current={plan.id === focusPlan ? 'true' : undefined} data-testid="deploy-plan" data-plan-id={plan.id} data-state={plan.state} data-kind={plan.kind}>
 					<div class="flex min-w-0 flex-wrap items-center gap-2">
 						<span class="font-medium">{t(`deploy.plans.kind.${plan.kind}` as MessageKey)}</span>
 						<Badge variant={stateVariant(plan.state)} data-testid="deploy-plan-state">{t(plan.state === 'rejected' && plan.ownProposal ? 'deploy.plans.cancelled' : `deploy.plans.state.${plan.state}` as MessageKey)}</Badge>
@@ -100,7 +100,7 @@
 					{#if plan.files.length > 0}
 						<details open={isOpenPlan(plan) && plan.files.length <= 20}>
 							<summary class="min-h-9 cursor-pointer py-2 text-sm font-semibold">{t('deploy.plans.files', { n: plan.files.length })}</summary>
-							<ul class="bg-card divide-y overflow-hidden rounded-xl border">
+							<ul class="surface-well divide-y overflow-hidden rounded-2xl">
 								{#each plan.files as f (f.serverPath)}
 									<li class="min-w-0 px-3 py-2.5 text-sm" data-testid="deploy-plan-file">
 										<DeployFileStatus status={f.reason} />
