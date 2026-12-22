@@ -298,9 +298,12 @@
 										{#if n.task.status === 'in_progress' || n.task.status === 'in_review'}
 											<span class={['badge status', n.task.status]}>{statusLabel(n.task.status)}</span>
 										{/if}
-										<span class={['truncate', n.task.status === 'done' && 'text-muted-foreground']}>{n.task.title}</span>
-										{#if n.blocked}<span class="text-warning hidden shrink-0 truncate text-xs font-medium sm:inline" data-testid="graph-waiting">{waitingText(n)}</span>{/if}
-										{#if n.blocking}<span class="text-warning hidden shrink-0 text-xs md:inline">{t('graph.blocking')}</span>{/if}
+										<span class={['min-w-0 truncate', n.task.status === 'done' && 'text-muted-foreground']}>{n.task.title}</span>
+										<!-- The hints only get the space the title leaves (basis 0), so a long hint never hides the title. -->
+										<span class="text-warning hidden min-w-0 flex-1 basis-0 items-center gap-1.5 overflow-hidden text-xs sm:flex">
+											{#if n.blocked}<span class="truncate font-medium" data-testid="graph-waiting">{waitingText(n)}</span>{/if}
+											{#if n.blocking}<span class="hidden truncate md:inline">{t('graph.blocking')}</span>{/if}
+										</span>
 										{#if n.overdue}<span class="text-destructive shrink-0 text-xs font-medium">{t('graph.overdue')}</span>{/if}
 									</span>
 									<span class="text-muted-foreground hidden h-full min-w-0 items-center truncate border-l px-3 sm:flex">{n.task.agent ?? projectNames[n.task.projectID] ?? ''}</span>
