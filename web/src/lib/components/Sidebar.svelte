@@ -77,7 +77,7 @@
 	aria-label={t('nav.sidebar')}
 >
 	<div class="device flex w-16 flex-col items-center gap-3 px-1.5 pt-3 pb-3 lg:w-[4.5rem]" data-testid="device-rail">
-		<img src="/favicon.svg?v=3" alt={t('app.name')} width="48" height="48" class="size-12 shrink-0 rounded-xl" />
+		<img src="/favicon.svg?v=3" alt={t('app.name')} width="48" height="48" class="size-12 shrink-0" />
 		<svg class="size-12 shrink-0 [@media(max-height:640px)]:hidden" viewBox="0 0 54 54" aria-hidden="true">
 			{#each holes as [x, y] (`${x}-${y}`)}
 				<circle cx={5 + x * 7.3} cy={5 + y * 7.3} r="2.1" fill="var(--device-hole)" />
