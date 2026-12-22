@@ -26,7 +26,9 @@
 - PWA: neue Icons (`?v=3`), Logo auf Anmelde-/Einrichtungsseite (B2), in der Seitenleiste (B). App-Repo `brain/todolino-logo-b2`: Asset-Katalog statt `.icon`, Logo auf dem Anmeldebildschirm.
 - Prüfung: `icons.test.ts` rot (1e417175), dann grün; vitest 1529/1529, E2E `app-icons` und `icons` grün gegen echtes Backend (Anmeldelogo zuerst rot).
 - App-PR todo-apple #144 gemergt; TestFlight 0.1.1 (93) für iOS und macOS hochgeladen, intern, „Was testen“ gesetzt.
-- Offen: PR #249; echte Geräte nicht geprüft.
+- PR #249 gemergt (`2e15df3a`).
+- Nachbesserung nach Abnahme: Die neue Seitenleiste rundete das Logo ein zweites Mal ab und schnitt den oberen Punkt an; Rundung entfernt. Tests: `web/tests/icons.test.ts`, `web/e2e/sidebar-floating.spec.ts`, `web/e2e/support/logo.ts`.
+- Offen: echte Geräte nicht geprüft.
 
 ## 22.12.2026: Vier Logo-Entwürfe zur Wahl (`AB57FEDE`, f-f1ab632e, PR #242; kein Deploy)
 
@@ -47,7 +49,7 @@
 
 - Ab 768 px: schmale Geräteleiste (Zeichen, Lochgitter, Sprechtaste, Tagesanzeige, Einstellungen) und schwebende Tafel (Name, Glocke, Aufgabe, Assistent, Bereiche, Projekte). Eingeklappt bleibt die Geräteleiste.
 - Die Sprechtaste ersetzt den Zeilenknopf „Mit dem Brain sprechen“; Einstellungen gibt es nur noch über die Taste unten.
-- Bei offenem Assistenten wird die Tafel unter 1280 px schmaler; unter 520 px Fensterhöhe zeigt die Tagesanzeige nur die Zahlen. Schon vorher eng und unverändert offen: Assistent und Leiste nebeneinander bei 768 px (Inhalt unter 100 px).
+- Unter 1280 px sind Leiste und Tafel zusammen so breit wie die alte Seitenleiste (288 px), der Inhalt behält seine Breite; ab 1280 px 360 px. Dunkel ist der aktive Eintrag wieder mit Balken markiert. Schmale Board-Karten zeigen die Zeitangaben eine Stufe kleiner (Nachbesserung nach rotem E2E-Lauf auf main). Unter 520 px Fensterhöhe zeigt die Tagesanzeige nur die Zahlen. Schon vorher eng und unverändert offen: Assistent und Leiste nebeneinander bei 768 px (Inhalt unter 100 px).
 - Handy unverändert; dafür liegt Lino nur ein Vorschlagsbild vor, Entscheidung offen.
 - Prüfungen: `web/tests/day-progress.test.ts`, `web/tests/design-tokens.test.ts`, `web/e2e/sidebar-floating.spec.ts`.
 - Nicht Teil davon: `docs/GESTALTUNG.md`, Grundbausteine, Übersicht und Board (folgen); die Punkte-Optik bleibt.
