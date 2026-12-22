@@ -8,6 +8,29 @@
 - Abnahme-Nachbesserung (22.12.): Kontingent-Kästen auf schmalen Breiten zu zweit, damit die Plätze auf dem ersten Handy-Bildschirm stehen; Pipeline-Link heißt „Jetzt“ (`/now`, Schlüssel `nav.seats` entfällt); beim Laden Platzhalter statt Textzeilen (`LoadingPlaceholder.svelte`); Bilder neu gegen den Stand von `main` mit dem neuen Design. `now-seats`, `navigation`, `pipeline-stage-one`, `pipeline-overview`, `seats*`, `nav-denksekunde` lokal grün.
 - Offen: Linos Blick auf die entfallene Zeile „Jetzt“ auf „Für dich“; Merge; Karte im Board nachtragen.
 
+## 06.12.2026: Nachforderung Bildansicht (Karte `992DDF0D`, f-c7fc2b1a; Branch `k5/bildansicht-zoom`, kein Deploy)
+
+
+
+
+
+
+
+- Behoben: Blättern (Knöpfe, Zähler, Pfeiltasten, Wischen), Überblick-Vorschaubild und Galeriebild öffnen den Viewer, Doppeltipp Breite ↔ 100 %, Teilen, Desktop-Leiste (kein doppeltes „100 %“, keine doppelte Stufe), Fokus im Zoom-Feld nach dem Öffnen. ADR-Nachtrag in ENTSCHEIDUNGEN.
+
+
+
+- Rote Validierung von 8391de6: `scripts/test-mariadb.sh` scheiterte, weil der Docker-Daemon (colima) aus war, kein Codefehler.
+
+
+
+- Tests: E2E `image-viewer-zoom` (11), `build-status`, `passkey-flow`, `review-*`, `image-viewer-shots` grün; `npm run check` 0 Fehler; vitest grün. Bilder und ein Emulations-Video (kein echtes Gerät) in `docs/screenshots/992ddf0d/`.
+
+
+
+- Stand 22.12.2026: Review `839B2BBB` angenommen, `main` hineingeholt (PR #103). Offen: Handy-Video vom echten Gerät (hier nicht möglich), Deploy (Lino).
+
+
 ## Nachtrag 05.12.2026 – Konzept Regelwerk
 
 
@@ -43,6 +66,13 @@ Karte `3C7CD471`, f-74f1adb9, Branch `k8/regelwerk-konzept`. Nur Konzept: `docs/
 - Neue Farben, Schriften (Geist, Geist Mono, Doto, selbst ausgeliefert) und Grundbausteine wirken in allen Bereichen der PWA. Regeln: [GESTALTUNG.md](GESTALTUNG.md), Bereichsaufträge: [karten.md](konzepte/todolino-gestaltung/karten.md) (in Todolino noch anzulegen).
 - Tests: `web/tests/design-tokens.test.ts`, `dot-meter.test.ts` zuerst rot ([Beleg](belege/design-grundlage-rot.txt)), dann grün; E2E `web/e2e/design-foundation.spec.ts`.
 - Offen: Unterkarten je Bereich; Apple-App danach.
+
+
+
+## 22.12.2026: PWA-Projekt-Chat zeigt „erledigt“ nur einmal je Karte (Karte `6CE66748`, f-e04943fc, Branch `brain/chat-done-line-6ce66748`; kein Deploy)
+
+- **Stand:** nur der neueste Statuswechsel einer erledigten Karte wird zur Zeile (`web/src/lib/chat.ts`), wie in der Apple-App.
+- **Tests:** `web/tests/chat.test.ts` und `web/e2e/project-chat.spec.ts` („one done line“) zuerst rot, dann grün. Bilder: `docs/screenshots/6ce66748-done-line/`.
 
 
 ## 22.12.2026: „Holen“ öffnet den Pull Request sofort und setzt nichts Neueres zurück (Karte `E5A5DEC2`, f-be13c562, Branch `brain/deploy-pull-edit-role`; kein Deploy)

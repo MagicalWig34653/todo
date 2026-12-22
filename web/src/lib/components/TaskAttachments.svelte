@@ -211,4 +211,4 @@
 	{/if}
 	{#if problem}<p role="alert" class="text-destructive text-xs">{problem}</p>{/if}
 </div>
-<FileViewer bind:file={viewing} />
+<FileViewer bind:file={viewing} siblings={shown.filter((a) => isImage(a.mediaType))} />

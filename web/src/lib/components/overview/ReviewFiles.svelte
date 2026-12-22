@@ -110,4 +110,4 @@
 		{#if missing > 0}<p class="text-muted-foreground text-xs">{t('cc.review.files.missing', { count: missing })}</p>{/if}
 	{/if}
 </section>
-<FileViewer bind:file={viewing} />
+<FileViewer bind:file={viewing} siblings={(files ?? []).filter((a) => isImage(a.mediaType))} />

@@ -249,6 +249,35 @@ test('event lines in the project chat and "Karte ohne Zugriff" for a card of a f
 	await expect(a.getByTestId('chat-chip-denied')).toHaveCount(0);
 });
 
+test('a done card gets one done line after take over, review and accept (6CE66748)', async () => {
+	const project = ((await api(a, 'post', '/v1/projects', { name: 'Umzug' })) as { id: string }).id;
+	const card = ((await api(a, 'post', '/v1/tasks', { projectID: project, title: 'Kartons packen' })) as { id: string }).id;
+	await api(a, 'post', `/v1/projects/${project}/comments`, { body: 'Heute packen wir die Kartons für den Umzug.' });
+	// Event times have second precision: keep the steps apart, as they are in real use.
+	await api(a, 'post', `/v1/tasks/${card}/claim`, {});
+	await a.waitForTimeout(1100);
+	await api(a, 'post', `/v1/tasks/${card}/review`, { summary: 'Bitte ansehen' });
+	await a.waitForTimeout(1100);
+	await api(a, 'post', `/v1/tasks/${card}/review/decision`, { decision: 'accept' });
+	const out = resolve(dirname(fileURLToPath(import.meta.url)), '../../docs/screenshots/6ce66748-done-line');
+	mkdirSync(out, { recursive: true });
+	for (const [device, width, height] of [['desktop', 1280, 900], ['handy', 390, 844]] as const) {
+		await a.setViewportSize({ width, height });
+		await a.goto(`/project/${project}/chat`);
+		// The phone shows the list first.
+		if (width < 600) await thread(a, 'Projekt-Chat').click();
+		await expect(a.getByTestId('chat-event').filter({ hasText: 'hat ein Review angefragt' })).toBeVisible();
+		await expect(a.getByTestId('chat-event').filter({ hasText: 'hat die Karte erledigt: #Kartons packen' })).toHaveCount(1);
+		for (const [scheme, name] of [['light', 'hell'], ['dark', 'dunkel']] as const) {
+			await a.emulateMedia({ colorScheme: scheme });
+			await waitForStableVisuals(a);
+			await a.screenshot({ path: `${out}/eine-erledigt-zeile-${device}-${name}.png` });
+		}
+	}
+	await a.setViewportSize({ width: 1280, height: 900 });
+	await a.emulateMedia({ colorScheme: 'light' });
+});
+
 /** The number at "Für dich" (sidebar, phone tab bar) as the owner sees it after a reload; 0 when there is no mark. */
 async function forYouNumber(p: Page): Promise<number> {
 	const badgeInputs = Promise.all([
