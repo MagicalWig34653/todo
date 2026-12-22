@@ -41,7 +41,7 @@
 		{#if results}
 			<ul class="flex flex-col gap-2" data-testid="claude-check-results">
 				{#each results as r (r.id)}
-					<li class="flex items-start gap-2 rounded-lg border p-2.5 text-sm" data-state={r.state} data-testid="claude-check-{r.id}">
+					<li class="surface-well flex items-start gap-2 rounded-xl p-3 text-sm [overflow-wrap:anywhere]" data-state={r.state} data-testid="claude-check-{r.id}">
 						{#if r.state === 'ok'}<CircleCheck class="text-success mt-0.5 size-4 shrink-0" aria-hidden="true" />
 						{:else if r.state === 'warn'}<CircleAlert class="text-warning mt-0.5 size-4 shrink-0" aria-hidden="true" />
 						{:else}<CircleX class="text-destructive mt-0.5 size-4 shrink-0" aria-hidden="true" />{/if}
@@ -51,5 +51,5 @@
 			</ul>
 		{/if}
 	</Panel>
-	<p class="text-sm"><a class="text-ui-accent-ink underline underline-offset-2" href={DOCS_URL} target="_blank" rel="noopener noreferrer">{t('claude.docs')}</a></p>
+	<div><Button variant="outline" class="h-auto min-h-9 py-1.5 whitespace-normal" href={DOCS_URL} target="_blank" rel="noopener noreferrer">{t('claude.docs')}</Button></div>
 </div>

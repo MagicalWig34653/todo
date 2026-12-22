@@ -8,8 +8,10 @@
 	import { passkeysSupported, serializeRegistration, toCreationOptions } from '#lib/webauthn.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
+	import AuthNote from '#lib/components/app/AuthNote.svelte';
 	import AuthShell from '#lib/components/app/AuthShell.svelte';
 	import { Label } from '#lib/components/ui/label/index.js';
+	import { Ticks } from '#lib/components/ui/ticks/index.js';
 
 	let code = $state('');
 	let passkeyName = $state('');
@@ -76,22 +78,30 @@
 <AuthShell title={t('recovery.title')}>
 	<p class="text-muted-foreground text-sm">{t('recovery.intro')}</p>
 
+	{#if !done}
+		{@const step = t('recovery.step', { step: bearer ? '2' : '1' })}
+		<div class="flex items-center justify-between gap-3" data-testid="recovery-step">
+			<span class="label-mono">{step}</span>
+			<Ticks percent={bearer ? 100 : 50} aria-label={step} />
+		</div>
+	{/if}
+
 	{#if done}
-		<p role="status" class="text-sm" data-testid="recovery-done">{t('recovery.done')}</p>
+		<AuthNote role="status" data-testid="recovery-done">{t('recovery.done')}</AuthNote>
 	{:else if !bearer}
 		<form class="flex flex-col gap-3" onsubmit={redeem}>
 			<Label for="code">{t('recovery.code')}</Label>
 			<Input id="code" autocomplete="off" bind:value={code} />
-			<Button type="submit" disabled={busy || !code.trim()}>{t('recovery.redeem')}</Button>
+			<Button type="submit" size="lg" class="mt-1" disabled={busy || !code.trim()}>{t('recovery.redeem')}</Button>
 		</form>
 	{:else}
 		<form class="flex flex-col gap-3" onsubmit={create}>
 			<Label for="pk">{t('recovery.passkeyName')}</Label>
 			<Input id="pk" bind:value={passkeyName} />
-			<Button type="submit" disabled={busy}>{t('recovery.create')}</Button>
+			<Button type="submit" size="lg" class="mt-1" disabled={busy}>{t('recovery.create')}</Button>
 		</form>
 	{/if}
 
-	{#if error}<p role="alert" class="text-destructive text-sm">{error}</p>{/if}
-	<a class="text-muted-foreground text-sm underline" href="/">{t('recovery.toLogin')}</a>
+	{#if error}<AuthNote error role="alert">{error}</AuthNote>{/if}
+	<Button variant="ghost" href="/">{t('recovery.toLogin')}</Button>
 </AuthShell>

@@ -8,7 +8,23 @@ const read = (path: string) => readFileSync(new URL(path, src), 'utf8');
  * Pages rebuilt on the component catalog (lib/components/ui). Add a page here in the same change that rebuilds it: from then
  * on it may not draw its own controls or bring its own colours.
  */
-const REBUILT = ['routes/catalog/+page.svelte'];
+const REBUILT = [
+	'routes/catalog/+page.svelte',
+	'lib/components/LoginView.svelte',
+	'lib/components/app/AuthShell.svelte',
+	'lib/components/app/AuthNote.svelte',
+	'lib/components/app/GitHubReturnPage.svelte',
+	'routes/setup/+page.svelte',
+	'routes/recover/+page.svelte',
+	'routes/consent/+page.svelte',
+	'routes/confirm-email/+page.svelte',
+	'lib/components/help/AboutPage.svelte',
+	'lib/components/help/ClaudeConnect.svelte',
+	'lib/components/help/KeysPage.svelte',
+	'lib/components/help/ManualPage.svelte',
+	'lib/components/help/ShortcutList.svelte',
+	'lib/components/help/StartPage.svelte'
+];
 const OWN_CONTROL = /<(button|input|select|textarea|dialog)\b/;
 const FIXED_COLOUR = /#[0-9a-f]{3}(?:[0-9a-f]{3}(?:[0-9a-f]{2})?)?\b(?![\w-])|\b(?:rgba?|hsla?|oklch|oklab)\(|\b(?:bg|text|border|ring|fill|stroke|from|to)-(?:white|black|(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-\d{2,3})\b/i;
 

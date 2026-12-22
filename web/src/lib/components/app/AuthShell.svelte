@@ -1,21 +1,22 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
+	import { Card } from '#lib/components/ui/card/index.js';
 	import { t } from '#lib/i18n/index.js';
 	import { cn } from '#lib/utils.js';
 
-	/** Centered card for login, setup, recovery and consent. */
+	/** Frame of the pages outside the workspace (login, setup, recovery, consent): device casing, dot screen with the logo, one module. */
 	let { title, testid, wide = false, children }: { title: string; testid?: string; wide?: boolean; children?: Snippet } = $props();
 </script>
 
-<main class="from-ui-accent-soft/60 to-background flex min-h-dvh flex-col items-center justify-center bg-gradient-to-b px-4 py-10">
-	<div class={cn('flex w-full flex-col gap-6', wide ? 'max-w-xl' : 'max-w-sm')}>
-		<div class="flex items-center justify-center gap-2.5">
+<main class="bg-canvas flex min-h-dvh flex-col items-center justify-center px-3 py-6 sm:px-4 sm:py-10">
+	<div class={cn('device flex w-full min-w-0 flex-col gap-2 p-2.5 sm:p-3', wide ? 'max-w-xl' : 'max-w-sm')} data-testid="auth-casing">
+		<div class="surface-screen m-[5px] flex items-center justify-center gap-3 rounded-2xl px-4 py-3.5" data-testid="auth-screen">
 			<img src="/logo.svg?v=3" alt="" class="size-18" data-testid="app-logo" />
-			<span class="text-xl font-semibold tracking-tight">{t('app.name')}</span>
+			<span class="text-3xl font-extralight tracking-[-0.03em]">{t('app.name')}</span>
 		</div>
-		<div class="bg-card flex flex-col gap-5 rounded-2xl border p-6 shadow-pop">
-			<h1 class="text-2xl font-semibold tracking-tight" data-testid={testid}>{title}</h1>
+		<Card class="flex flex-col gap-5 p-5 sm:p-6">
+			<h1 class="text-[1.75rem] leading-tight font-light tracking-tight [overflow-wrap:anywhere]" data-testid={testid}>{title}</h1>
 			{@render children?.()}
-		</div>
+		</Card>
 	</div>
 </main>

@@ -7,6 +7,7 @@
 	import { loginRedirectTarget } from '#lib/routing.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
+	import AuthNote from '#lib/components/app/AuthNote.svelte';
 	import AuthShell from '#lib/components/app/AuthShell.svelte';
 	import Fingerprint from '@lucide/svelte/icons/fingerprint';
 	import { Label } from '#lib/components/ui/label/index.js';
@@ -43,7 +44,6 @@
 </script>
 
 <AuthShell title={t('login.title')}>
-
 	<div class="flex flex-col gap-2">
 		<Button size="lg" class="h-14 w-full gap-2.5 text-base [&_svg]:size-5" disabled={busy} aria-describedby="login-passkey-hint" onclick={() => run(() => auth.loginWithPasskey())}>
 			<Fingerprint aria-hidden="true" />{t('login.passkey')}
@@ -73,16 +73,14 @@
 	{/if}
 
 	{#if error}
-		<p role="alert" class="text-destructive text-sm">{error}</p>
+		<AuthNote error role="alert">{error}</AuthNote>
 	{/if}
 
-	<div class="text-muted-foreground flex flex-col text-sm [&_a]:flex [&_a]:min-h-9 [&_a]:items-center">
-		{#if caps?.bootstrapOpen}
-			<p>{t('login.bootstrapHint')}</p>
-		{/if}
-		<a class="hover:text-foreground underline" href="/recover">{t('login.recoveryLink')}</a>
-		<a class="hover:text-foreground underline" href="/setup">
-			{caps?.bootstrapOpen ? t('login.bootstrapLink') : t('login.inviteLink')}
-		</a>
+	{#if caps?.bootstrapOpen}
+		<AuthNote>{t('login.bootstrapHint')}</AuthNote>
+	{/if}
+	<div class="flex flex-col gap-2.5 [&_a]:h-auto [&_a]:min-h-11 [&_a]:text-center [&_a]:whitespace-normal">
+		<Button variant="outline" href="/recover">{t('login.recoveryLink')}</Button>
+		<Button variant="outline" href="/setup">{caps?.bootstrapOpen ? t('login.bootstrapLink') : t('login.inviteLink')}</Button>
 	</div>
 </AuthShell>

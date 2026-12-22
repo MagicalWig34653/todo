@@ -6,10 +6,13 @@
 	import { t } from '#lib/i18n/index.js';
 	import { redirectTarget, safeRedirect, scopeLabel } from '#lib/oauth.js';
 	import LoginView from '#lib/components/LoginView.svelte';
+	import AuthNote from '#lib/components/app/AuthNote.svelte';
 	import AuthShell from '#lib/components/app/AuthShell.svelte';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
+	import { Card } from '#lib/components/ui/card/index.js';
+	import { Label } from '#lib/components/ui/label/index.js';
 
 	let request = $state<ConsentRequest | null>(null);
 	let selected = $state<Record<string, boolean>>({});
@@ -65,45 +68,48 @@
 </script>
 
 {#if !auth.ready}
-	<p class="text-muted-foreground p-6 text-sm">{t('common.loading')}</p>
+	<AuthShell title={t('consent.title')} wide><Card loading /></AuthShell>
 {:else if !auth.user}
 	<LoginView />
 {:else}
 	<AuthShell title={t('consent.title')} testid="consent-heading" wide>
 		{#if invalid}
-			<p role="alert" data-testid="consent-invalid">{t('consent.invalid')}</p>
+			<AuthNote error role="alert" data-testid="consent-invalid">{t('consent.invalid')}</AuthNote>
 		{:else if !request}
-			<p class="text-muted-foreground text-sm">{t('common.loading')}</p>
+			<Card loading />
 		{:else}
 			<p>{t('consent.intro', { client: request.client_name })}</p>
-			<p class="text-muted-foreground text-sm" data-testid="consent-redirect">{t('consent.redirect', { target: redirectTarget(request.redirect_uri) })}</p>
-			<div class="flex flex-col gap-1">
-				<label for="consent-name" class="text-sm font-medium">{t('consent.name')}</label>
+			<AuthNote data-testid="consent-redirect">{t('consent.redirect', { target: redirectTarget(request.redirect_uri) })}</AuthNote>
+			<div class="flex flex-col gap-2">
+				<Label for="consent-name">{t('consent.name')}</Label>
 				<Input id="consent-name" bind:value={connectionName} maxlength={80} autocomplete="off" data-testid="consent-name" />
 				<p class="text-muted-foreground text-xs">{t('consent.nameHint')}</p>
 			</div>
-			<div>
-				<h2 class="text-sm font-medium">{t('consent.scopes')}</h2>
-				<ul class="list-disc pl-5 text-sm">
-					{#each uniqueKeys(request.scopes, (x) => x) as { item: s, key } (key)}<li>{scopeLabel(s)}</li>{/each}
+			<div class="flex flex-col gap-2">
+				<h2 class="label-mono">{t('consent.scopes')}</h2>
+				<ul class="surface-well rounded-2xl px-3.5 py-1 text-sm" data-testid="consent-scopes">
+					{#each uniqueKeys(request.scopes, (x) => x) as { item: s, key } (key)}<li class="border-b border-dotted py-2 last:border-0">{scopeLabel(s)}</li>{/each}
 				</ul>
 			</div>
-			<fieldset class="flex flex-col gap-1">
-				<legend class="text-sm font-medium">{t('consent.projects')}</legend>
+			<fieldset class="flex min-w-0 flex-col gap-2" data-testid="consent-projects">
+				<legend class="label-mono mb-2">{t('consent.projects')}</legend>
 				<p class="text-muted-foreground text-xs">{t('consent.projectsHint')}</p>
 				{#if request.projects.length === 0}
-					<p class="text-sm">{t('consent.noProjects')}</p>
+					<AuthNote>{t('consent.noProjects')}</AuthNote>
+				{:else}
+					<div class="surface-well rounded-2xl px-3.5 py-1">
+						{#each request.projects as p (p.id)}
+							<Label class="flex min-h-11 cursor-pointer items-center gap-3 border-b border-dotted py-2 leading-snug last:border-0">
+								<Checkbox bind:checked={selected[p.id]} />
+								<span class="min-w-0 [overflow-wrap:anywhere]">{p.name}</span>
+							</Label>
+						{/each}
+					</div>
 				{/if}
-				{#each request.projects as p (p.id)}
-					<label class="flex min-h-9 items-center gap-2.5 rounded-lg border px-3 text-sm">
-						<Checkbox bind:checked={selected[p.id]} />
-						<span>{p.name}</span>
-					</label>
-				{/each}
 			</fieldset>
-			{#if error}<p role="alert" class="text-destructive text-sm" data-testid="consent-error">{error}</p>{/if}
-			{#if leaving}<p class="text-sm" role="status">{t('consent.redirecting')}</p>{/if}
-			<div class="flex gap-2">
+			{#if error}<AuthNote error role="alert" data-testid="consent-error">{error}</AuthNote>{/if}
+			{#if leaving}<AuthNote role="status">{t('consent.redirecting')}</AuthNote>{/if}
+			<div class="flex gap-3 [&>*]:flex-1">
 				<Button size="lg" disabled={busy || leaving} onclick={() => decide(true)}>{t('consent.approve')}</Button>
 				<Button size="lg" variant="outline" disabled={busy || leaving} onclick={() => decide(false)}>{t('consent.deny')}</Button>
 			</div>
