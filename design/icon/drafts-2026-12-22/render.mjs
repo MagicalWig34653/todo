@@ -3,7 +3,7 @@
 import { writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
-import { ACCENTS, VARIANTS, iconBody } from './marks.mjs';
+import { ACCENTS, B2, VARIANTS, iconBody } from './marks.mjs';
 
 const sharp = createRequire(import.meta.url)(process.env.SHARP_MODULE ?? 'sharp');
 const here = (name) => fileURLToPath(new URL(name, import.meta.url));
@@ -22,16 +22,26 @@ const svg = (box, size, body, x = 0, y = 0) =>
 const text = (x, y, value, size, color, extra = '') =>
   `<text x="${x}" y="${y}" font-family="Helvetica Neue, Helvetica, Arial" font-size="${size}" fill="${color}" ${extra}>${value}</text>`;
 
-for (const mode of ['dark', 'light']) {
+const SHEETS = [
+  { file: 'sheet', variants: VARIANTS, title: 'Todolino-Logo', question: 'Hier prüfen: Welcher Haken gefällt dir, und erkennst du ihn auch klein?' },
+  {
+    file: 'sheet-b2',
+    variants: [VARIANTS.find((v) => v.id === 'b'), B2],
+    title: 'B mit zweiter Reihe',
+    question: 'Hier prüfen: Ist B2 mit der zweiten Punktreihe so, wie du es meinst?',
+  },
+];
+
+for (const sheet of SHEETS) for (const mode of ['dark', 'light']) {
   const c = PAGE[mode];
-  const height = HEADER + ROW * VARIANTS.length + 8;
+  const height = HEADER + ROW * sheet.variants.length + 8;
   const overlays = [];
   let body = `<rect width="${WIDTH}" height="${height}" fill="${c.page}"/>`;
-  body += text(32, 48, `Todolino-Logo · ${mode === 'dark' ? 'dunkel' : 'hell'}`, 30, c.text, 'font-weight="700"');
-  body += text(32, 80, 'Hier prüfen: Welcher Haken gefällt dir, und erkennst du ihn auch klein?', 18, c.text);
+  body += text(32, 48, `${sheet.title} · ${mode === 'dark' ? 'dunkel' : 'hell'}`, 30, c.text, 'font-weight="700"');
+  body += text(32, 80, sheet.question, 18, c.text);
   body += text(32, 108, 'Orange steht für die Akzentfarbe, die man selbst wählen kann.', 16, c.muted);
 
-  for (const [i, v] of VARIANTS.entries()) {
+  for (const [i, v] of sheet.variants.entries()) {
     const top = HEADER + i * ROW;
     const letter = v.id.toUpperCase();
     body += `<rect x="16" y="${top}" width="${WIDTH - 32}" height="${ROW - 14}" rx="18" fill="${c.card}"/>`;
@@ -73,5 +83,5 @@ for (const mode of ['dark', 'light']) {
       return { input, left: left * SCALE, top: top * SCALE };
     }),
   );
-  await sharp(Buffer.from(page)).composite(composites).png().toFile(here(`./sheet-${mode}.png`));
+  await sharp(Buffer.from(page)).composite(composites).png().toFile(here(`./${sheet.file}-${mode}.png`));
 }

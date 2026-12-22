@@ -1174,3 +1174,4 @@ Schlägt die Buchung fehl, wird nur gewarnt (Betrag im Log), ohne Wiederholung; 
 - Akzent im Vorschlag Orange, dazu Sonnengelb und Grün; Blau (bisheriger Vorschlag) entfällt im Logo.
 - Kleine Größen sind eigene Zeichnungen mit 4 bis 5 Punkten, der Akzentpunkt bleibt.
 - Grund: Linos Wunsch ohne Standard-KI-Farben (Blau/Violett); Kommentar 3F3DEAE0 verlangt Punkte, wählbaren Akzent und eigene kleine Fassungen.
+- Nachtrag 22.12. (Antwort Lino auf Frage 0E838879): weiter mit B, aber mit zweiter Punktreihe (B2). Zweite Reihe liegt unter dem Haken, Raster und Akzent wie B. Bestätigung von B2 offen.

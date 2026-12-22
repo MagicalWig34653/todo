@@ -101,6 +101,23 @@ export const VARIANTS = [
   },
 ];
 
+// Follow-up after the first choice: draft B with a second row of dots under the check.
+export const B2 = {
+  id: 'b2',
+  name: 'B mit zweiter Punktreihe',
+  note: 'Gleiches Raster wie B, der Haken ist zwei Punkte dick.',
+  large: {
+    resolution: 10,
+    dots: grid(10, thick([5, 6, 7, 8, 7, 6, 5, 4, 3, 2]), {
+      start: 17.6, pitch: 7.2, r: 2.7, faintR: 1.3, accentFrom: 7,
+    }),
+  },
+  small: {
+    resolution: 5,
+    dots: grid(5, thick([2, 3, 2, 1, 0]), { start: 2, pitch: 3, r: 1.45, faintR: 0.6, accentFrom: 3 }),
+  },
+};
+
 // The icon as SVG elements in a `box` x `box` coordinate system, rounded like an app icon.
 export function iconBody(mark, box, mode, accent = ACCENTS[0]) {
   const theme = THEMES[mode];

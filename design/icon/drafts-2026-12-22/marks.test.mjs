@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { test } from 'node:test';
-import { ACCENTS, VARIANTS } from './marks.mjs';
+import { ACCENTS, B2, VARIANTS } from './marks.mjs';
 
 const hue = (hex) => {
   const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
@@ -40,4 +40,16 @@ test('accent colors are not the usual blue or violet', () => {
 
 test('comparison sheets are rendered for dark and light', () => {
   for (const mode of ['dark', 'light']) assert.ok(existsSync(new URL(`./sheet-${mode}.png`, import.meta.url)), mode);
+});
+
+test('follow-up B2 is grid draft B with a second row of dots under the check', () => {
+  assert.equal(B2.id, 'b2');
+  const b = VARIANTS.find((v) => v.id === 'b');
+  for (const size of ['large', 'small']) {
+    const lit = (mark) => mark.dots.filter((d) => d.tone !== 'faint').length;
+    assert.equal(B2[size].dots.length, b[size].dots.length, size);
+    assert.equal(lit(B2[size]), 2 * lit(b[size]), size);
+    assert.ok(B2[size].dots.some((d) => d.tone === 'accent'), size);
+  }
+  for (const mode of ['dark', 'light']) assert.ok(existsSync(new URL(`./sheet-b2-${mode}.png`, import.meta.url)), mode);
 });
