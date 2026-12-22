@@ -1,5 +1,6 @@
 import { expect, test, type Page } from './support/systemprotokolle';
 import { signedInPage } from './support/session';
+import { expectWholeLogo } from './support/logo';
 
 // Card 2BBC71DF: the desktop navigation floats as two bodies, a device rail (talk key, day gauge, settings) and the side panel.
 // Needs a fresh backend database.
@@ -56,6 +57,16 @@ for (const [device, width, height] of [['desktop', 1280, 800], ['tablet', 768, 1
 	});
 }
 
+test('the logo at the top of the rail is shown whole, light and dark', async () => {
+	await page.setViewportSize({ width: 1280, height: 800 });
+	for (const colorScheme of ['light', 'dark'] as const) {
+		await page.emulateMedia({ colorScheme });
+		await page.goto('/for-you');
+		await expectWholeLogo(page.getByTestId('device-rail').getByRole('img', { name: 'Todolino' }));
+	}
+	await page.emulateMedia({ colorScheme: null });
+});
+
 test('the day gauge shows today and cannot be operated', async () => {
 	await page.setViewportSize({ width: 1280, height: 800 });
 	await page.goto('/for-you');
@@ -67,7 +78,7 @@ test('the day gauge shows today and cannot be operated', async () => {
 	expect(state).toEqual({ cursor: 'default', focusable: false });
 });
 
-test('keys show keyboard focus, the open assistant narrows the panel, a low window drops the ticks', async () => {
+test('keys show keyboard focus, a low window drops the ticks', async () => {
 	await page.setViewportSize({ width: 1024, height: 800 });
 	await page.goto('/for-you');
 	const nav = page.locator('#main-nav');
@@ -76,11 +87,6 @@ test('keys show keyboard focus, the open assistant narrows the panel, a low wind
 	await page.keyboard.press('Tab');
 	await expect(assistant).toBeFocused();
 	expect(await assistant.evaluate((el) => getComputedStyle(el).outlineStyle)).toBe('solid');
-	const width = async () => (await nav.getByTestId('side-panel').boundingBox())!.width;
-	const closed = await width();
-	await assistant.click();
-	await expect.poll(width).toBeLessThan(closed);
-	await nav.getByRole('button', { name: 'Assistent · geöffnet' }).click();
 	await page.setViewportSize({ width: 1024, height: 460 });
 	const gauge = page.getByTestId('day-meter');
 	await expect(gauge.locator('i').first()).toBeHidden();

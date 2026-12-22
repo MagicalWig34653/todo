@@ -53,6 +53,7 @@
 	import OAuthGrants from '../OAuthGrants.svelte';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
+	import { Switch } from '#lib/components/ui/switch/index.js';
 	import Explainer from '../app/Explainer.svelte';
 
 	/**
@@ -445,12 +446,10 @@
 				{#if orphan}<h4 class="min-w-0 font-semibold break-words" data-testid="bm-grant-name">{name}</h4>{/if}
 				<div class="flex flex-wrap items-center gap-x-3 gap-y-1">
 					{#if st === 'active' || (can && st !== 'recoverable')}
-						<Button variant="ghost" role="switch" aria-checked={st === 'active'} aria-label={t('brainMandate.switch', { name })} class="group h-auto min-h-11 gap-2 px-1.5 font-medium sm:min-h-8" disabled={busy} onclick={() => (st === 'active' ? askRevoke(grant) : same(grantID, grant) ? cancelForm() : edit(grant))} data-testid="bm-switch">
-							<span class="border-input bg-muted group-aria-checked:bg-ui-accent group-aria-checked:border-ui-accent relative h-6 w-10 shrink-0 rounded-full border transition-colors" aria-hidden="true">
-								<span class="bg-muted-foreground group-aria-checked:bg-ui-accent-foreground absolute top-0.5 left-0.5 size-[1.125rem] rounded-full transition-transform group-aria-checked:translate-x-4"></span>
-							</span>
+						<label class="flex min-h-11 cursor-pointer items-center gap-2 px-1.5 font-medium sm:min-h-8">
+							<Switch checked={st === 'active'} aria-checked={st === 'active'} aria-label={t('brainMandate.switch', { name })} disabled={busy} onclick={(e: MouseEvent) => { e.preventDefault(); if (st === 'active') askRevoke(grant); else if (same(grantID, grant)) cancelForm(); else edit(grant); }} data-testid="bm-switch" />
 							{t('brainMandate.switch.label')}
-						</Button>
+						</label>
 					{:else}
 						<span class="font-medium">{t('brainMandate.switch.label')}</span>
 					{/if}

@@ -4,6 +4,10 @@
 
 Code umgebaut, vitest und svelte-check grün. Nächste Schritte: betroffene Specs (`scripts/web-check.sh settings-pages settings-hub permissions …`, Bilder mit `SETTINGS_PAGES_SHOTS`), dann PR und volle E2E. `AppearanceSettings` nach dem Merge des Übersicht-Branches.
 
+## Checkpoint 22.12.2026 – Katalogbausteine (`92A55DE9`, f-04a811c8)
+
+Bausteine gebaut (siehe STATUS). Nächster Schritt: nach Merge von Board und Übersicht deren Bausteine (`check-toggle`, `count-screen`, `swatch`, `tabs`, `talk-key`) auf Katalogeintrag, Zustände und Zeile in GESTALTUNG prüfen.
+
 ## Checkpoint 22.12.2026 – Design v2, Grundlage (`9C1AE0C6`, f-7c821217)
 
 Grundlage und Komponentenkatalog stehen (siehe STATUS). Nächster Schritt: Übersicht und Board auf den Katalog umbauen und in `web/tests/catalog-rules.test.ts` (`REBUILT`) eintragen.
