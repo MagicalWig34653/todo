@@ -1,5 +1,10 @@
 # Arbeitsplan
 
+## Checkpoint 22.12.2026: Übersicht mit Widgets (`6D4BB1C9`, f-c493c7b0)
+
+- Branch `brain/6d4bb1c9-dashboard-build`: PR 1 Daten, PR 2 Oberfläche, PR 3 Gestaltung (Schriften und Punktziffern; mit `brain/app-design-foundation` abgleichen, das dieselben Schriften app-weit einführt).
+- Prüfen: `swift test --filter 'Dashboard|Preferences|MCPAccount|CommandCenter'`, `npx vitest run`, `scripts/web-check.sh dashboard`.
+
 ## Checkpoint 20.12.2026 – Projekte „nur lokal“ fürs Sprechen (`1645237C`, f-ca1eb4be)
 
 Zweig `brain/1645237c-voice-local-only`: Backend, Oberfläche, MCP, Tests (`VoiceBrainReplyTests`, `MCPVoiceToolsTests`, E2E `voice-local-only*.spec.ts`). Weiter: Prüfläufe, PR, CI, Squash-Merge; kein Deploy.

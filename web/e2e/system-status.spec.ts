@@ -18,9 +18,9 @@ test.afterAll(async () => {
 	await page?.context().close();
 });
 
-test('situation lights appear in the overview, update live and show the age', async () => {
+test('situation lights appear on the start page, update live and show the age', async () => {
 	await page.setViewportSize({ width: 1280, height: 800 });
-	await page.goto('/overview');
+	await page.goto('/');
 	await expect((await page.request.get('/v1/system-status')).json()).resolves.toMatchObject({ items: [] });
 	await expect(page.getByTestId('system-status-empty')).toContainText('noch keine Meldung vom Wächter');
 	await expect(page.getByTestId('system-status-setup')).toBeVisible();

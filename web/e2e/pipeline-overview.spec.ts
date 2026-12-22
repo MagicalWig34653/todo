@@ -196,7 +196,7 @@ test('the overview marks the card of a plan waiting for approval and counts it; 
 	expect(await (await savedMode).json()).toMatchObject({ mode: 'management' });
 	await page.keyboard.press('Escape');
 	await expect(page.getByTestId('project-tabs')).toBeVisible();
-	await page.goto('/overview');
+	await page.goto(`/project/${project.id}/overview`);
 	const card = page.locator('[data-testid="oc-card"]').filter({ hasText: 'Plan im Überblick' });
 	await expect(card).toBeVisible();
 	await expect(card.getByTestId('oc-plan-waiting')).toContainText('Plan wartet auf Freigabe');
@@ -223,7 +223,7 @@ test('once decided, the marker and the count are gone', async () => {
 	await page.goto('/for-you');
 	await approveBtn(needCard('Plan im Überblick')).click();
 	await expect(needCard('Plan im Überblick')).toHaveCount(0);
-	await page.goto('/overview');
+	await page.goto(`/project/${project.id}/overview`);
 	const card = page.locator('[data-testid="oc-card"]').filter({ hasText: 'Plan im Überblick' });
 	await expect(card).toBeVisible();
 	await expect(card.getByTestId('oc-plan-waiting')).toHaveCount(0);
@@ -273,7 +273,7 @@ for (const [label, size] of [['desktop', { width: 1280, height: 900 }], ['mobile
 			await noOverflow(`${label} ${scheme} for-you`);
 			await waitForStableVisuals(page);
 			await page.screenshot({ path: `${SHOTS}/fuer-dich-${label}-${name}.png` });
-			await page.goto('/overview');
+			await page.goto(`/project/${project.id}/overview`);
 			await expect(page.getByTestId('oc-plan-waiting').first()).toBeVisible();
 			// The marker sits in a lane that may be off screen: bring it into the picture.
 			await page.getByTestId('oc-plan-waiting').first().scrollIntoViewIfNeeded();

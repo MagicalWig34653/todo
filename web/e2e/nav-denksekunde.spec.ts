@@ -200,7 +200,7 @@ async function slowApi(p: Page, ms: number) {
 }
 
 for (const [width, height] of [[390, 844], [1280, 800]] as const) {
-	test(`Board, Jetzt, Fragen, Reviews, Projekt und Karte are on screen at once when seen before (${width} px)`, async () => {
+	test(`Übersicht, Jetzt, Projekt und Karte are on screen at once when seen before (${width} px)`, async () => {
 		test.setTimeout(180_000);
 		const wide = width >= 1000;
 		await page.setViewportSize({ width, height });
@@ -217,23 +217,19 @@ for (const [width, height] of [[390, 844], [1280, 800]] as const) {
 			await (wide ? page.getByTestId('area-projects') : page.getByTestId('tab-projects')).click();
 			await expect(project()).toBeVisible();
 		};
-		const overviewLink = page.locator('main a[href="/overview"]').first();
+		const moreLink = page.locator('main a[href="/activity"]').first();
 		const openOverviewHome = async () => {
 			await home();
 			await expect(page.getByTestId('for-you-more')).toBeVisible();
-			if (!(await overviewLink.isVisible())) await page.getByTestId('for-you-more').locator('summary, button').first().click();
+			if (!(await moreLink.isVisible())) await page.getByTestId('for-you-more').locator('summary, button').first().click();
 		};
 		const settle = () => sleep(SEEN_LATENCY_MS * 3);
 
 		const result: Record<string, { ms: number; placeholder: boolean }> = {};
 		for (const visit of ['erst', 'wieder']) {
-			await openOverviewHome();
+			await home();
 			await settle();
-			result[`Board ${visit}`] = await tapUntilText(page, overviewLink, '[data-testid="command-center"]', 'Gartenhaus Karte');
-			await settle();
-			result[`Fragen ${visit}`] = await tapUntilText(page, page.getByTestId('cc-section-questions'), '[data-testid="cc-questions"]', 'Welche Farbe');
-			await settle();
-			result[`Reviews ${visit}`] = await tapUntilText(page, page.getByTestId('cc-section-reviews'), '[data-testid="command-center"]', 'Dach ist gedeckt');
+			result[`Übersicht ${visit}`] = await tapUntilText(page, wide ? page.getByTestId('area-home') : page.getByTestId('tab-home'), '[data-testid="dashboard"]', 'Gartenhaus');
 			await settle();
 			await home();
 			await settle();
@@ -312,7 +308,9 @@ test('after an own change the kept page is not played back (answered question st
 	test.setTimeout(120_000);
 	await page.setViewportSize({ width: 1280, height: 800 });
 	await slowApi(page, SEEN_LATENCY_MS);
-	await page.goto('/overview');
+	await page.goto('/for-you');
+	await openProject('Gartenhaus');
+	await page.getByTestId('project-tab-overview').click();
 	await page.getByTestId('cc-section-questions').click();
 	await expect(page.getByTestId('cc-questions')).toContainText('Welche Farbe');
 	await page.getByTestId('area-forYou').click();
@@ -320,7 +318,8 @@ test('after an own change the kept page is not played back (answered question st
 	await need.getByRole('button', { name: 'Rot', exact: true }).click();
 	await expect(page.getByTestId('needs-card').filter({ hasText: 'Welche Farbe' })).toHaveCount(0, { timeout: 15_000 });
 	await sleep(SEEN_LATENCY_MS * 4);
-	await page.getByTestId('for-you-more').locator('a[href="/overview"]').click();
+	await openProject('Gartenhaus');
+	await page.getByTestId('project-tab-overview').click();
 	await watch(page, '[data-testid="cc-questions"]', 'Welche Farbe');
 	await page.getByTestId('cc-section-questions').click();
 	await sleep(SEEN_LATENCY_MS * 3);

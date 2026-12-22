@@ -1,5 +1,10 @@
 # Status
 
+## 22.12.2026: Übersicht mit Widgets ist die Startseite (`6D4BB1C9`, f-c493c7b0; kein Deploy)
+
+- Konzept PR #241 gemergt (`ac1a4195`). Bau in drei PRs: Daten (`command-center.yaml` 1.21.0, `identity.yaml` Layout je Konto, Handbuch 1.103.0), Oberfläche (`/` = Übersicht, `/overview` leitet um), Gestaltung.
+- `/overview` auf Kontoebene entfällt; Board, Fragen und Reviews je Projekt bleiben, Entscheidungen weiter unter „Für dich“. Entscheidungen: `ENTSCHEIDUNGEN.md` (22.12.2026).
+
 ## 20.12.2026: Chat-Mitteilungen je Gespräch gebündelt (`AA4E4FDE`, f-e69cd764, PR #235; kein Deploy)
 
 - `aps.thread-id`: Kartengespräch `task:<Karte>` (Kommentar, @-Erwähnung), Projekt-Chat `chat:<Projekt>`; alles andere weiter im Projektstapel. Keine App-Änderung (die App übernimmt die `thread-id` des Servers), deshalb kein neuer TestFlight-Build; wirkt erst nach einem Server-Deploy.

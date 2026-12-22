@@ -477,7 +477,7 @@ test('a failed reload marks the numbers as not current, readable, with "Neu lade
 	expect(await nav.evaluate((n) => parseFloat(getComputedStyle(n).paddingBottom))).toBe(34);
 	await expectBottomFree(anna);
 	// The undo notice follows a decision in the review list of the overview.
-	await anna.goto('/overview');
+	await anna.goto('/');
 	await anna.evaluate(() => document.documentElement.style.setProperty('--safe-bottom', '34px'));
 	await expect(anna.getByTestId('attention-stale-tab')).toBeVisible({ timeout: 15000 });
 	expect(await nav.evaluate((n) => parseFloat(getComputedStyle(n).paddingBottom))).toBe(34);

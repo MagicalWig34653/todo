@@ -4,10 +4,13 @@ import { ROUTE_TITLES, buildPath, loginRedirectTarget, parseRoute, safeRedirect 
 const id = '0DCBB03D-997B-4C08-80CB-9FBD69226644';
 describe('routing', () => {
 	it('maps simple views both ways', () => {
-		for (const p of ['/tasks', '/tasks/inbox', '/tasks/upcoming', '/tasks/up-next', '/tasks/calendar', '/projects', '/search', '/overview', '/now', '/activity', '/brain', '/costs', '/settings']) {
+		for (const p of ['/tasks', '/tasks/inbox', '/tasks/upcoming', '/tasks/up-next', '/tasks/calendar', '/projects', '/search', '/now', '/activity', '/brain', '/costs', '/settings']) {
 			expect(buildPath(parseRoute(p))).toBe(p);
 		}
-		expect(parseRoute('/')).toEqual({ view: 'forYou' });
+		expect(parseRoute('/')).toEqual({ view: 'home' });
+		// The former account overview is the start page now (card 6D4BB1C9).
+		expect(parseRoute('/overview')).toEqual({ view: 'home' });
+		expect(buildPath({ view: 'home' })).toBe('/');
 		expect(parseRoute('/for-you')).toEqual({ view: 'forYou' });
 	});
 	it('old ?task= links open the card window: the URL becomes ?card=task:<id> (UX step 2)', () => {
@@ -79,7 +82,7 @@ describe('legacy German paths redirect to English ones', () => {
 	it('top level views', () => {
 		const pairs: Record<string, string> = {
 			'/fuer-dich': '/for-you', '/heute': '/tasks', '/eingang': '/tasks/inbox', '/anstehend': '/tasks/upcoming', '/als-naechstes': '/tasks/up-next', '/suche': '/search',
-			'/ueberblick': '/overview', '/aktivitaet': '/activity', '/agenten': '/settings/agent-access#agents', '/einstellungen': '/settings', '/hilfe': '/settings/help#getting-started', '/konto': '/settings'
+			'/ueberblick': '/', '/overview': '/', '/aktivitaet': '/activity', '/agenten': '/settings/agent-access#agents', '/einstellungen': '/settings', '/hilfe': '/settings/help#getting-started', '/konto': '/settings'
 		};
 		for (const [old, now] of Object.entries(pairs)) expect(redirect(old), old).toBe(now);
 	});

@@ -11,6 +11,8 @@ import { waitForStableVisuals } from './support/visuals';
 // review and opened in the viewer; 390 and 1280 px wide, light and dark. With SHOTS_PREFIX=vorher the same flow runs against a
 // build of the old viewer (no zoom bar) and only takes the first picture.
 // Against the real backend with a fresh database: scripts/web-check.sh image-viewer-shots
+// Reviews are handled on the project's overview tab (the account-wide overview page is gone).
+let overviewPath = '';
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SHOTS = resolve(HERE, '../../docs/screenshots/992ddf0d');
 const PREFIX = process.env.SHOTS_PREFIX ?? 'nachher';
@@ -41,6 +43,7 @@ test.beforeAll(async ({ browser }) => {
 	const first = await signedInPage(browser, 'Bild Tester');
 	// A long page of the app itself, as a person would capture it on the phone: the review list with several reviews.
 	const projectID = (await post<{ id: string }>(first, '/v1/projects', { name: 'ShowerNow' })).id;
+	overviewPath = `/project/${projectID}/overview`;
 	await showManagementView(first, projectID);
 	const me = ((await (await first.request.get('/v1/me')).json()) as { id: string }).id;
 	const titles = [TITLE, 'Warnstufen prüfen', 'Regenkarte freigeben', 'Farbschema wählen', 'Onboarding-Text', 'Push-Hinweise', 'Kalenderansicht'];
@@ -56,7 +59,7 @@ test.beforeAll(async ({ browser }) => {
 	}
 	const phone = await browser.newContext({ storageState: await first.context().storageState(), viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
 	const page = await phone.newPage();
-	await page.goto('/overview');
+	await page.goto(overviewPath);
 	await page.getByTestId('cc-section-reviews').click();
 	await expect(page.getByTestId('review-toolbar')).toBeVisible();
 	await expect(page.getByTestId('review-row')).toHaveCount(titles.length);
@@ -80,7 +83,7 @@ for (const width of [390, 1280]) {
 		test(`viewer with a long screenshot, ${width} px, ${name}`, async ({ browser }) => {
 			test.setTimeout(120_000);
 			const { ctx, page } = await context(browser, width, scheme);
-			await page.goto('/overview');
+			await page.goto(overviewPath);
 			await page.getByTestId('cc-section-reviews').click();
 			await page.getByTestId('cc-reviews').getByTestId('review-row').filter({ hasText: 'Die Startseite als langer Screenshot' }).getByTestId('file-open').first().click();
 			const viewer = page.getByTestId('file-viewer');

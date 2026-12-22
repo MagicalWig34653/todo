@@ -1163,7 +1163,10 @@ Schlägt die Buchung fehl, wird nur gewarnt (Betrag im Log), ohne Wiederholung; 
 
 ## 22.12.2026: Übersicht mit Widgets, Konzept (Karte 6D4BB1C9)
 
-- Vorschlag, noch nicht bestätigt (`docs/konzepte/dashboard-widgets.md`): Übersicht wird Startseite und ersetzt den kontoweiten „Überblick“; Board bleibt je Projekt; „im Plan“ aus Aufgaben- und Meilensteinterminen.
+- Bestätigt (Lino 22.12.2026, `docs/konzepte/dashboard-widgets.md`, alle drei Empfehlungen): Übersicht ist die Startseite und ersetzt den kontoweiten „Überblick“; „Für dich“ bleibt eigene Seite; das Board über alle Projekte entfällt (Board je Projekt); „im Plan“ kommt aus Aufgaben- und Meilensteinterminen.
 - Technisch entschieden: Zahlen als `summary.dashboard` in `get_command_center` (kein eigenes Werkzeug); Auslastung aus `get_seats` und `get_system_status`; Anordnung im vorhandenen Einstellungsdokument je Konto (Vorarbeit `75aeebd2`); Pfeile statt Ziehen im ersten Wurf.
 - Grund: jede Funktion genau einmal (Oberfläche und MCP), keine neue Tabelle, keine zweite Seite.
-
+- Beim Bau (22.12.2026): Der Zahlenblock kommt nur auf Anfrage (`dashboard: true`, `timeZone`), damit Agenten ihn nicht bei jedem Aufruf bezahlen.
+- Beim Bau: Widgets haben keine Anlegen-Knöpfe und keine Links auf andere Seiten (Abnahme f-7df068aa: doppelte Knöpfe); nur Zeilen öffnen Karte oder Projekt.
+- Beim Bau: Die Lage-Zeile (Ampeln, Konten, Codex, Speicher) ist unverändert Teil des Widgets „Auslastung“, damit beim Ersetzen nichts verloren geht.
+- Folge: Sammelfreigabe von Reviews gibt es jetzt nur noch im Überblick eines Projekts, nicht mehr über alle Projekte.

@@ -668,7 +668,9 @@ export interface Passkey {
 	revokedAt?: string;
 }
 export interface Preferences {
-	version: 1;
+	version: 1 | 2;
+	/** Start page widgets in order; left out by writers that only change the appearance. */
+	dashboard?: { widgets: { id: string; visible: boolean; size: string }[] } | null;
 	appearance: {
 		colorScheme: 'system' | 'light' | 'dark';
 		accent: string;
@@ -945,6 +947,7 @@ export interface WaitingDeploy {
 }
 
 export interface CommandSummary {
+	dashboard?: DashboardSummary | null;
 	running: number;
 	question: number;
 	review: number;
@@ -1065,6 +1068,22 @@ export interface CommandCenterParams {
 	updatesLimit?: number;
 	limit?: number;
 	offset?: number;
+	/** Adds `summary.dashboard` (start page numbers); days follow `timeZone`. */
+	dashboard?: boolean;
+	timeZone?: string;
+}
+export interface DashboardTask { taskID: string; title: string; projectID: string; projectName: string; dueAt?: string | null; overdue: boolean; inProgress: boolean }
+export interface DashboardProject { projectID: string; name: string; done: number; total: number; onSchedule: boolean; stale: boolean }
+export interface DashboardMilestone { milestoneID: string; projectID: string; projectName: string; title: string; dueAt: string; done: number; total: number; daysLeft: number }
+export interface DashboardSummary {
+	open: number;
+	inProgress: number;
+	done: number;
+	overdue: number;
+	nextOpen: DashboardTask[];
+	projects: DashboardProject[];
+	dueThisWeek: { total: number; tasks: DashboardTask[] };
+	nextMilestone?: DashboardMilestone | null;
 }
 export interface Question {
 	id: string;
@@ -1956,7 +1975,9 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 					laneLimit: p.laneLimit,
 					updatesLimit: p.updatesLimit,
 					limit: p.limit,
-					offset: p.offset
+					offset: p.offset,
+					dashboard: p.dashboard ? 'true' : undefined,
+					timeZone: p.timeZone
 				})}`
 			),
 		listQuestions: (p: { projectID?: string; state?: 'open' | 'answered' | 'all'; includeSubprojects?: boolean; limit?: number } = {}) =>

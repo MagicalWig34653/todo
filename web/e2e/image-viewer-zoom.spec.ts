@@ -10,6 +10,8 @@ import { showManagementView } from './support/management';
 // Card 992DDF0D: a long screenshot is readable in the in-app viewer. It starts fitted to the width, has fixed zoom steps,
 // zooms with pinch and double tap, and only the picture zooms (never the page).
 // Against the real backend with a fresh database: scripts/web-check.sh image-viewer-zoom
+// Reviews are handled on the project's overview tab (the account-wide overview page is gone).
+let overviewPath = '';
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SHOTS = resolve(HERE, '../../docs/screenshots/992ddf0d');
 const NATURAL = { w: 600, h: 4000 };
@@ -32,7 +34,7 @@ const imgWidth = async () => (await img().boundingBox())!.width;
 const level = () => viewer().getByTestId('zoom-level');
 
 async function open() {
-	await page.goto('/overview');
+	await page.goto(overviewPath);
 	await page.getByTestId('cc-section-reviews').click();
 	await page.getByTestId('cc-reviews').getByTestId('review-row').filter({ hasText: title }).getByTestId('file-open').click();
 	await expect(img()).toBeVisible();
@@ -60,6 +62,7 @@ test.beforeAll(async ({ browser }) => {
 	page = await context.newPage();
 	cdp = await context.newCDPSession(page);
 	const projectID = (await post<{ id: string }>('/v1/projects', { name: 'Zoomprojekt' })).id;
+	overviewPath = `/project/${projectID}/overview`;
 	await showManagementView(page, projectID);
 	const taskID = (await post<{ id: string }>('/v1/tasks', { projectID, title })).id;
 	const bytes = longPng(NATURAL.w, NATURAL.h);

@@ -71,7 +71,7 @@ test('reloading a project page shows a skeleton, never "nicht gefunden"', async 
 });
 
 test('overview tabs: arrow keys, Home and End move between sections', async () => {
-	await page.goto('/overview');
+	await page.goto(`/project/${project.id}/overview`);
 	const tabs = page.getByRole('tab');
 	await tabs.first().focus();
 	await page.keyboard.press('ArrowRight');

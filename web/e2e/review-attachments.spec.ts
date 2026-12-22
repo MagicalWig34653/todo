@@ -9,6 +9,8 @@ import { waitForStableVisuals } from './support/visuals';
 
 // Card 4667F414: a review names the attachments to look at; the others stay reachable but folded away.
 // Against the real backend with a fresh database: scripts/web-check.sh review-attachments
+// Reviews are handled on the project's overview tab (the account-wide overview page is gone).
+let overviewPath = '';
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SHOTS = resolve(HERE, '../../docs/screenshots/4667f414');
 const IMAGES = resolve(HERE, '../../docs/screenshots/review-variants/entwurf/bilder');
@@ -42,7 +44,7 @@ const dialog = () => page.getByTestId('card-dialog');
 const row = (title: string) => page.getByTestId('cc-reviews').getByTestId('review-row').filter({ hasText: title });
 
 async function openReviews() {
-	await page.goto('/overview');
+	await page.goto(overviewPath);
 	await page.getByTestId('cc-section-reviews').click();
 	await expect(page.getByTestId('review-toolbar')).toBeVisible();
 }
@@ -65,6 +67,7 @@ test.beforeAll(async ({ browser }) => {
 	page = await signedInPage(browser, 'Anhang Tester');
 	await page.setViewportSize({ width: 1280, height: 900 });
 	const projectID = (await post<{ id: string }>('/v1/projects', { name: 'ShowerNow' })).id;
+	overviewPath = `/project/${projectID}/overview`;
 	await page.goto(`/project/${projectID}`);
 	if (!(await page.getByTestId('project-tabs').isVisible())) {
 		await page.getByTestId('display-menu').click();
@@ -238,7 +241,7 @@ test.describe('file tiles', () => {
 		await expect(tiles()).toHaveCount(7);
 		await expect(more()).toBeVisible();
 		// The narrow card of the overview board on a computer is not a phone: it keeps its six pictures and the PDF.
-		await page.goto('/overview');
+		await page.goto(overviewPath);
 		const card = page.getByTestId('oc-card').filter({ hasText: elf.title });
 		await expect(card.getByTestId('review-file').filter({ visible: true })).toHaveCount(7);
 		expect((await card.boundingBox())!.width, 'a narrow card, two columns').toBeLessThan(448);
@@ -386,7 +389,7 @@ for (const width of [390, 1280]) {
 			await clear(minePdf, 'PDF tile in "Für dich"');
 			await shot('fuer-dich');
 			// The overview card (board) of the same task: the whole card if it fits, else down to its PDF tile.
-			await page.goto('/overview');
+			await page.goto(overviewPath);
 			const oc = page.getByTestId('oc-card').filter({ hasText: many.title });
 			await expect(oc.getByTestId('review-file')).toHaveCount(7);
 			const ocPdf = oc.getByTestId('review-file').filter({ hasText: 'Konzept-Startseite.pdf' });

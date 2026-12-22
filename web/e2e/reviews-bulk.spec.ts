@@ -54,7 +54,7 @@ const box = (n: number) => row(n).getByTestId('review-select');
 const bar = () => page.getByTestId('review-bulk-bar');
 const count = () => page.getByTestId('review-bulk-count');
 async function openReviews() {
-	await page.goto('/overview');
+	await page.goto(`/project/${project.id}/overview`);
 	await page.getByTestId('cc-section-reviews').click();
 	await expect(page.getByTestId('review-toolbar')).toBeVisible();
 }
