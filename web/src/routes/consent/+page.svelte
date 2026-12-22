@@ -88,7 +88,7 @@
 			<div class="flex flex-col gap-2">
 				<h2 class="label-mono">{t('consent.scopes')}</h2>
 				<ul class="surface-well rounded-2xl px-3.5 py-1 text-sm" data-testid="consent-scopes">
-					{#each uniqueKeys(request.scopes, (x) => x) as { item: s, key } (key)}<li class="border-b border-dotted py-2 last:border-0">{scopeLabel(s)}</li>{/each}
+					{#each uniqueKeys(request.scopes, (x) => x) as { item: s, key } (key)}<li class="rule-dotted py-2 first:bg-none">{scopeLabel(s)}</li>{/each}
 				</ul>
 			</div>
 			<fieldset class="flex min-w-0 flex-col gap-2" data-testid="consent-projects">
@@ -99,7 +99,7 @@
 				{:else}
 					<div class="surface-well rounded-2xl px-3.5 py-1">
 						{#each request.projects as p (p.id)}
-							<Label class="flex min-h-11 cursor-pointer items-center gap-3 border-b border-dotted py-2 leading-snug last:border-0">
+							<Label class="flex min-h-11 cursor-pointer items-center gap-3 rule-dotted py-2 leading-snug first:bg-none">
 								<Checkbox bind:checked={selected[p.id]} />
 								<span class="min-w-0 [overflow-wrap:anywhere]">{p.name}</span>
 							</Label>
