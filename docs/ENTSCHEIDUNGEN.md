@@ -137,6 +137,7 @@
 - [22.12.2026: Übersicht mit Widgets, Konzept (Karte 6D4BB1C9)](#22122026-übersicht-mit-widgets-konzept-karte-6d4bb1c9)
 - [22.12.2026: Gestaltung der ganzen App, Grundlage (f-7e01a5b0)](#22122026-gestaltung-der-ganzen-app-grundlage-karte-gestaltung-der-ganzen-app-f-7e01a5b0)
 - [22.12.2026: Überfahren nutzt überall die Fläche `hover` (Karte 2BBC71DF)](#22122026-überfahren-nutzt-überall-die-fläche-hover-karte-2bbc71df)
+- [22.12.2026: Eine „erledigt“-Zeile je erledigter Karte im PWA-Projekt-Chat (Karte 6CE66748)](#22122026-eine-erledigt-zeile-je-erledigter-karte-im-pwa-projekt-chat-karte-6ce66748)
 
 ## Bestätigte Nutzervorgaben
 
@@ -1219,6 +1220,11 @@ Schlägt die Buchung fehl, wird nur gewarnt (Betrag im Log), ohne Wiederholung; 
 
 - Entscheidung: Jeder Überfahr- und Aufgeklappt-Zustand nutzt `bg-accent` (Token `hover`), nie `bg-muted`; `muted` ist die abgesenkte Fläche und auch die der Seitenleiste. Hell ist `hover` dafür etwas dunkler (`#e3e5ea`); `web/tests/design-tokens.test.ts` verlangt einen sichtbaren Abstand zu `panel`, `raised` und `sunken`.
 - Grund: Linos Meldung vom 22.12., der Überfahr-Effekt in der Seitenleiste fehlte.
+
+## 22.12.2026: Eine „erledigt“-Zeile je erledigter Karte im PWA-Projekt-Chat (Karte 6CE66748)
+
+- Entscheidung: `timeline` in `web/src/lib/chat.ts` zeigt „hat die Karte erledigt“ nur am neuesten Statuswechsel einer jetzt erledigten Karte (Zeitpunkt, bei Gleichstand Folgenummer), wie `ChatEvents.timeline` der Apple-App. Keine Serveränderung, kein neuer Speicher.
+- Grund: Übernehmen, Review und Annehmen schreiben je einen Statuswechsel (Abnahme f-d2bc91db, Befund 5). Eine wieder geöffnete und erneut erledigte Karte hat ebenfalls genau eine Zeile.
 
 ## Regelwerk in Todolino: Konzeptentscheidungen (05.12.2026, Karte 3C7CD471)
 
