@@ -1,5 +1,10 @@
 # Status
 
+## 22.12.2026: Prioliste der Projekte, Konzept (Karte 2A74BB01)
+
+- Nur Konzept und Mockups auf Branch `brain/project-priority-concept`: `docs/konzepte/projekt-prioliste.md` (Bilder neu erzeugen mit `projekt-prioliste/render.mjs`). Nichts gebaut.
+- Offen: Linos Konzept-Review mit vier Entscheidungsfragen; **vorher nicht nach `main` mergen**. Bau frühestens 26.12.
+
 ## 20.12.2026: Chat-Mitteilungen je Gespräch gebündelt (`AA4E4FDE`, f-e69cd764, PR #235; kein Deploy)
 
 - `aps.thread-id`: Kartengespräch `task:<Karte>` (Kommentar, @-Erwähnung), Projekt-Chat `chat:<Projekt>`; alles andere weiter im Projektstapel. Keine App-Änderung (die App übernimmt die `thread-id` des Servers), deshalb kein neuer TestFlight-Build; wirkt erst nach einem Server-Deploy.

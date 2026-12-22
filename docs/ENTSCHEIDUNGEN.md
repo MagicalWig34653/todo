@@ -1159,3 +1159,8 @@ Schlägt die Buchung fehl, wird nur gewarnt (Betrag im Log), ohne Wiederholung; 
   - Einstellungen am Rechner (ab 1024 px): nur die linke Liste; die Abschnitte der offenen Seite stehen als Unterpunkte darunter (`settings-sub-*`), die Sprungzeile (`settings-jump`) gibt es nur am Handy.
 - Grund: Am Handy waren nur Mo–Do sichtbar und Termine abgeschnitten, die Pille brach um, am Rechner standen zwei Auswahllisten übereinander.
 - Nachweis: `web/e2e/phone-calendar.spec.ts`.
+
+## 22.12.2026: Prioliste der Projekte, erst Konzept (Karte 2A74BB01)
+
+- Stand: **Vorschlag, von Lino noch nicht entschieden.** `docs/konzepte/projekt-prioliste.md` empfiehlt: eine Vorrangliste je Konto auf „Projekte“ mit vier Abschnitten, Todolino als einzige Quelle; Verschieben per MCP nur mit eigener Berechtigung `priorities:write`. Vier offene Fragen stehen am Ende des Konzepts.
+- Entschieden (Bau-Session): Mockups im Repository zeigen Beispielnamen. Grund: Das Repository ist öffentlich, Projekt- und Kundennamen samt Rangfolge gehören nicht hinein. Die Fassung mit echten Namen geht nur an die Karte.
