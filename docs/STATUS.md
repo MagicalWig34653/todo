@@ -1,5 +1,10 @@
 # Status
 
+## 22.12.2026: Übersicht im v2-Design (`6D4BB1C9`, f-5a71eaa0; kein Deploy)
+
+- Übersicht aus Katalogbausteinen (Punktschirm mit Woche/Monat/Jahr, Striche je Projekt, Ring), Handy/Tablet/Rechner; neu `ui/dial` und `donePerDay`.
+- Davor: Hellgrau als Standard-Hell (PR #254), Orange als Akzent mit fester Sprechtaste und Handy-Leiste.
+
 ## 22.12.2026: Logo B2 in PWA und App (`AB57FEDE`, f-c052435c; kein Deploy)
 
 ## 22.12.2026: Übersicht mit Widgets ist die Startseite (`6D4BB1C9`, f-c493c7b0; kein Deploy)

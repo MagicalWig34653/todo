@@ -80,6 +80,8 @@ Bewegung stehen ausschließlich in den vier Dateien oben und in `ui/`.
 - Im Ruhezustand bewegt sich nichts. Dauerbewegung gibt es nur, solange etwas lädt.
 - Wo möglich nur `transform` und `opacity` (Ausnahme: der Schatten der Taste, wie in der Vorlage).
 
+- **Ring** (`ui/dial`): Fortschritt bis zu einem Ziel, Punktkranz um einen geformten Knopf, Zahl in der Mitte; Zustände normal, leer, voll, lädt.
+
 ## Weitere Regeln
 
 - **Fortschritt** als `Ticks`; der Wert steht daneben oder im Namen. Striche tragen nie allein eine Information.
