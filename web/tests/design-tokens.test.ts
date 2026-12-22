@@ -47,6 +47,11 @@ describe.each([
 	it('hovering a raised key is visible', () => {
 		expect(contrast(t['device-key-hover'], t['device-key'])).toBeGreaterThanOrEqual(1.08);
 	});
+	it('the current entry stands out in dark', () => {
+		if (!dark) return;
+		expect(contrast(t['device-current'], t['device-bottom'])).toBeGreaterThanOrEqual(1.4);
+		expect(contrast(t['text'], t['device-current'])).toBeGreaterThanOrEqual(4.5);
+	});
 	it('text reads in the recessed well', () => {
 		for (const ink of ['text', 'text-2']) for (const surface of ['device-well', 'device-well-hover']) expect(contrast(t[ink], t[surface]), `${ink} on ${surface}`).toBeGreaterThanOrEqual(4.5);
 	});
