@@ -10,7 +10,7 @@
 	import Panel from './app/Panel.svelte';
 
 	const names = t('appearance.accent.names').split(',');
-	const modes: ThemeMode[] = ['system', 'light', 'dark'];
+	const modes: ThemeMode[] = ['system', 'light', 'cream', 'dark'];
 	let custom = $state(theme.accent);
 	let invalid = $state(false);
 

@@ -17,7 +17,9 @@
 	import { Textarea } from '#lib/components/ui/textarea/index.js';
 	import { Ticks } from '#lib/components/ui/ticks/index.js';
 
-	let mode = $state<'light' | 'dark'>('light');
+	type Look = 'light' | 'cream' | 'dark';
+	const look = (): Look => (document.documentElement.classList.contains('dark') ? 'dark' : document.documentElement.classList.contains('cream') ? 'cream' : 'light');
+	let mode = $state<Look>('light');
 	let range = $state<'week' | 'month' | 'year'>('week');
 	let view = $state<'board' | 'list'>('board');
 	let dialogOpen = $state(false);
@@ -38,12 +40,15 @@
 	const total = $derived(series[range].reduce((a, b) => a + b, 0));
 
 	onMount(() => {
-		mode = document.documentElement.classList.contains('dark') ? 'dark' : 'light';
-		const observer = new MutationObserver(() => (mode = document.documentElement.classList.contains('dark') ? 'dark' : 'light'));
+		mode = look();
+		const observer = new MutationObserver(() => (mode = look()));
 		observer.observe(document.documentElement, { attributeFilter: ['class'] });
 		return () => observer.disconnect();
 	});
-	const paint = (next: 'light' | 'dark') => document.documentElement.classList.toggle('dark', next === 'dark');
+	function paint(next: Look) {
+		document.documentElement.classList.toggle('dark', next === 'dark');
+		document.documentElement.classList.toggle('cream', next === 'cream');
+	}
 
 	/** Runs the loading state once, so it can be tried out. */
 	function load() {
@@ -76,7 +81,7 @@
 			<h1 class="text-3xl font-light tracking-tight">Komponentenkatalog</h1>
 			<p class="text-muted-foreground text-sm">Alle Bausteine der Oberfläche mit ihren Zuständen. Nur in der Entwicklung sichtbar.</p>
 		</div>
-		<Segmented label="Darstellung" value={mode} options={[{ value: 'light', label: 'Hell' }, { value: 'dark', label: 'Dunkel' }]} onchange={paint} />
+		<Segmented label="Darstellung" value={mode} options={[{ value: 'light', label: 'Hellgrau' }, { value: 'cream', label: 'Creme' }, { value: 'dark', label: 'Dunkel' }]} onchange={paint} />
 	</header>
 
 	{#snippet keys()}

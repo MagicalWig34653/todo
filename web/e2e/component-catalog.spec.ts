@@ -71,10 +71,12 @@ test.describe('touch', () => {
 	});
 });
 
-for (const mode of ['light', 'dark'] as const) {
+for (const mode of ['light', 'cream', 'dark'] as const) {
 	for (const [device, width, height] of [['desktop', 1280, 800], ['phone', 390, 844]] as const) {
 		test(`looks as approved (${mode}, ${device})`, async ({ page }) => {
-			await page.emulateMedia({ colorScheme: mode, reducedMotion: 'reduce' });
+			await page.emulateMedia({ colorScheme: mode === 'dark' ? 'dark' : 'light', reducedMotion: 'reduce' });
+			// cream is an account choice, not a system setting: the cached value the pre-paint script reads
+			if (mode === 'cream') await page.addInitScript(() => localStorage.setItem('todo.theme', 'cream'));
 			await page.setViewportSize({ width, height });
 			await open(page);
 			const canvas = page.getByTestId('display-normal').locator('canvas');
@@ -84,3 +86,12 @@ for (const mode of ['light', 'dark'] as const) {
 		});
 	}
 }
+
+test('with reduced motion a loading switch and loading ticks still look loading', async ({ page }) => {
+	await page.emulateMedia({ reducedMotion: 'reduce' });
+	await open(page);
+	await expect(page.getByTestId('block-segmented').locator('[aria-busy="true"] .busy-dot')).toHaveCount(3);
+	const ticks = page.getByTestId('block-ticks');
+	const height = (bar: string) => ticks.locator(bar).first().locator('i').last().evaluate((el) => el.getBoundingClientRect().height);
+	expect(await height('[role="progressbar"][aria-busy="true"]')).toBeLessThan(await height('[role="progressbar"]:not([aria-busy])'));
+});

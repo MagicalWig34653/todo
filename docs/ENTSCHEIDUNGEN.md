@@ -136,6 +136,7 @@
 - [STATUS.md bleibt kurz (20.12.2026, Karte 94D54719)](#statusmd-bleibt-kurz-20122026-karte-94d54719)
 - [22.12.2026: Übersicht mit Widgets, Konzept (Karte 6D4BB1C9)](#22122026-übersicht-mit-widgets-konzept-karte-6d4bb1c9)
 - [22.12.2026: Logo, vier Punkt-Haken zur Wahl (Karte AB57FEDE)](#22122026-logo-vier-punkt-haken-zur-wahl-karte-ab57fede)
+- [22.12.2026: Hellgrau als Standard-Hell](#22122026-hellgrau-als-standard-hell)
 - [22.12.2026: Gestaltung der ganzen App, Grundlage (f-7e01a5b0)](#22122026-gestaltung-der-ganzen-app-grundlage-karte-gestaltung-der-ganzen-app-f-7e01a5b0)
 - [22.12.2026: Überfahren nutzt überall die Fläche `hover` (Karte 2BBC71DF)](#22122026-überfahren-nutzt-überall-die-fläche-hover-karte-2bbc71df)
 - [22.12.2026: Eine „erledigt“-Zeile je erledigter Karte im PWA-Projekt-Chat (Karte 6CE66748)](#22122026-eine-erledigt-zeile-je-erledigter-karte-im-pwa-projekt-chat-karte-6ce66748)
@@ -1283,3 +1284,9 @@ Konzept `docs/konzept-regelwerk.md`, noch nicht gebaut; F1–F7 darin entscheide
 - Striche, „Frage beantworten“ und die Zeile „… Frage an dich“ kommen aus der vorhandenen Kommandozentrale (`/v1/command-center`, `view=list`), erst nach dem ersten Inhalt gelesen. Keine Serveränderung.
 - Karten behalten alles Vorhandene (ID, Zuständige, Fälligkeit mit Uhrzeit, Labels, „erstellt/geändert“, Menü), auch wo die Vorlage weniger zeigt. Grund: „alle vorhandenen Funktionen bleiben“.
 - Farben bleiben in `tokens.css` unangetastet; Hellgrau kommt mit dem Übersicht-Auftrag (Karte 6D4BB1C9).
+
+## 22.12.2026: Hellgrau als Standard-Hell
+
+- Bestätigt (Lino 22.12.2026): Hellgrau ist das Standard-Hell, die bisherigen Creme-Werte sind ein zusätzliches Design. Auswahl an der vorhandenen Stelle: Automatisch, Hellgrau, Creme, Dunkel.
+- Technisch entschieden: `colorScheme` bekommt den Wert `cream` (Kontoeinstellung, REST und MCP); `light` bedeutet ab jetzt Hellgrau, wer „Hell“ gewählt hatte, bekommt es ohne Umstellung.
+- Blasser Text ist dunkler als im Entwurf (`#505359` statt `#5a5d64`): auf dem Grau erreichte der Entwurf nur 4,31:1.
