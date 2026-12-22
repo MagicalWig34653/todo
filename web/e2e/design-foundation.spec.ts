@@ -19,11 +19,10 @@ test.beforeAll(async ({ browser }) => {
 		return response.json();
 	};
 	const project = await post('/v1/projects', { name: 'Hofladen-Webshop' });
-	projectPath = `/projects/${project.id}`;
-	const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString();
-	const task = await post('/v1/tasks', { projectID: project.id, title: 'Bezahlseite gestalten', dueAt: day(0) });
+	projectPath = `/project/${project.id}`;
+	const task = await post('/v1/tasks', { projectID: project.id, title: 'Bezahlseite gestalten' });
 	taskID = task.id;
-	await post('/v1/tasks', { projectID: project.id, title: 'Versandregeln festlegen', dueAt: day(-1) });
+	await post('/v1/tasks', { projectID: project.id, title: 'Versandregeln festlegen' });
 	await post('/v1/tasks', { projectID: project.id, title: 'Produktfotos für das Herbstsortiment' });
 	await post(`/v1/tasks/${task.id}/progress-notes`, { note: 'Formular steht, Zahlungsarten fehlen noch', percent: 60 });
 	await post(`/v1/tasks/${task.id}/questions`, { prompt: 'Soll Vorkasse angeboten werden?', options: ['Ja', 'Nein'] });
