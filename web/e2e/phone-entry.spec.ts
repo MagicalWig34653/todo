@@ -99,18 +99,18 @@ test('desktop: the sidebar has a fixed button "Mit dem Brain sprechen" and says 
 	await shot(admin, 'entry-sidebar-macoffline', button, [1280]);
 });
 
-test('phone: the header has the entry on every screen, labelled and finger-sized', async () => {
+test('phone: the bottom bar has the entry on every screen, labelled and finger-sized', async () => {
 	await admin.setViewportSize({ width: 390, height: 844 });
 	for (const path of ['/', '/projects', '/brain']) {
 		await admin.goto(path);
-		const button = admin.getByTestId('app-header').getByTestId('phone-entry');
+		const button = admin.getByRole('navigation', { name: 'Hauptnavigation' }).getByTestId('phone-entry');
 		await expect(button, path).toBeVisible();
 		await expect(button).toHaveAccessibleName(new RegExp(WORDING));
 		const box = (await button.boundingBox())!;
 		expect(box.height).toBeGreaterThanOrEqual(40);
 		await noOverflow(admin);
 	}
-	await shot(admin, 'entry-header-phone', admin.getByTestId('app-header').getByTestId('phone-entry'), [390]);
+	await shot(admin, 'entry-header-phone', admin.getByRole('navigation', { name: 'Hauptnavigation' }).getByTestId('phone-entry'), [390]);
 });
 
 test('the entry asks for consent once, then opens the conversation', async () => {
@@ -224,10 +224,10 @@ test('server without OpenAI: the entry stays, and names this one cause', async (
 	await guest.unroute(status);
 });
 
-test('phone: the header marks "Mac offline" at the symbol (text for screen readers); "Für dich" has the button on a free-text question', async () => {
+test('phone: the bar marks "Mac offline" at the symbol (text for screen readers); "Für dich" has the button on a free-text question', async () => {
 	await admin.setViewportSize({ width: 390, height: 844 });
 	await admin.goto('/');
-	await expect(admin.getByTestId('app-header').getByTestId('phone-entry-mac')).toHaveText('Mac offline');
+	await expect(admin.getByRole('navigation', { name: 'Hauptnavigation' }).getByTestId('phone-entry-mac')).toHaveText('Mac offline');
 	await expect(admin.getByTestId('brain-call')).toHaveCount(0);
 	// The question without options in "Für dich" (second question) has its own button for exactly this question.
 	await expect(admin.getByTestId('question-talk').first()).toBeVisible();
@@ -247,7 +247,7 @@ test('allowed again with room left: the entry is plain, only the Mac note remain
 	await api(admin, 'put', '/v1/voice/grants', { principalType: 'person', principalID: guestID, monthlyLimitCents: 500 });
 	await guest.setViewportSize({ width: 390, height: 844 });
 	await guest.goto('/');
-	const button = guest.getByTestId('app-header').getByTestId('phone-entry');
+	const button = guest.getByRole('navigation', { name: 'Hauptnavigation' }).getByTestId('phone-entry');
 	await expect(button).toBeVisible();
 	await button.click();
 	await guest.getByTestId('phone-consent').getByRole('button', { name: 'Einverstanden' }).click();
