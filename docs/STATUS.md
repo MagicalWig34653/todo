@@ -6,10 +6,12 @@
 - Neu im Katalog: `count-screen`, `check-toggle`, `swatch`, `tabs`; `card`, `input`, `textarea`, `segmented` ergänzt.
 - Entscheidungen: `docs/entscheidungen.md` (22.12.2026).
 - Prüfungen: `web/tests/catalog-rules.test.ts`, `web/tests/board.test.ts`, `web/e2e/board-v2.spec.ts` (zuerst rot, Commit `74743995`).
-- **Stand 23.12. 00:25: nicht gepusht, kein PR.** Maschine überlastet (Last bis 290), kein Rechenplatz in `tools/sparsam`.
-  - Grün lokal: `npm run check`, vitest 1605/1605, E2E board-v2 8/8, card-detail, navigation, ui-nav, board-single-fetch, menus-and-modes, timestamps, task-graph, card-draft, notice-stability, motion-loading, board-columns-width.
-  - Offen: je ein roter Test in `passkey-flow` (Überblick lädt noch) und `assignment` („Für mich“), beide auf nicht geänderten Seiten, Wiederholung steht aus; Vergleichsbilder des Katalogs (Mac, Linux) neu erzeugen.
-  - Nächster Schritt: `origin/main` (ab `467e6b7a`, Katalog-PR #260) einmergen; Konflikte in `catalog/+page.svelte`, `catalog-rules.test.ts`, `GESTALTUNG.md`, `STATUS.md`, `ENTSCHEIDUNGEN.md`; dann prüfen, pushen, PR.
+- **Stand 23.12. 00:37: blockiert, nicht gepusht, kein PR.** `tools/sparsam` hat 24 wartende Läufe (Last ~233), kein Rechenplatz.
+  - `06dd360c`: `origin/main` (`467e6b7a`) eingemergt, Abnahme-Befunde B2–B5, B7, B8 und Katalogzustände umgesetzt, B6 (Gehäuse um die Seite) dem Grundgerüst zugeordnet.
+  - Geprüft auf diesem Stand: nur `npm run check` (0 Fehler) und Unit-Tests `board`, `catalog-rules`, `design-tokens` (88 grün).
+  - Nicht geprüft: Build, ganze vitest-Suite, E2E (auch die fünf neuen Fälle in `board-v2.spec.ts`), Katalogbilder (Mac, Linux), Vergleichsbilder.
+  - Vor dem Merge (`a13587aa`) waren je ein Test in `passkey-flow` und `assignment` rot (vermutlich Last, nicht belegt).
+  - Nächster Schritt, ein Platz für alles: `~/Development/orchestrator/tools/sparsam bash ~/Development/orchestrator/berichte/todolino-board-v2/verify.sh`; Bilder ansehen, Katalog-Snapshots committen, dann `origin/main` einmergen, pushen, PR, CI, Merge, Abnahme.
 - Farben: Hellgrau ist eingemergt; Akzent und Ampelfarben kommen über `tokens.css`. Echte Geräte nicht geprüft.
 
 ## 22.12.2026: Fehlende Katalogbausteine (`92A55DE9`, f-04a811c8; Branch `brain/v2-catalog`, kein Deploy)
