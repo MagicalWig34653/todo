@@ -14,10 +14,12 @@ const SURFACES = ['canvas', 'panel', 'raised', 'sunken', 'hover'];
 const INKS = ['text', 'text-2', 'text-3', 'ok', 'warn', 'bad'];
 
 describe.each([
-	['light', ':root', false],
+	['grey', ':root', false],
+	['cream', ':root.cream', false],
 	['dark', '.dark', true]
 ])('design tokens, %s', (_name, selector, dark) => {
-	const t = tokens(selector);
+	// as in the browser: a light extra design only overrides what differs from the :root standard
+	const t = selector === ':root.cream' ? { ...tokens(':root'), ...tokens(selector) } : tokens(selector);
 
 	it('defines every surface and ink', () => {
 		for (const name of [...SURFACES, ...INKS]) expect(t[name], name).toMatch(/^#/);
@@ -75,4 +77,10 @@ it('no component marks hover with the sunken surface', () => {
 		.filter((file) => file.endsWith('.svelte'))
 		.filter((file) => /(hover|aria-expanded):bg-(muted|sunken)/.test(readFileSync(new URL(file, root), 'utf8')));
 	expect(offenders).toEqual([]);
+});
+
+/* Light grey is the standard light design (Lino 22.12.2026); the warm cream values stay as an extra choice. */
+it('light means grey, cream is the extra design', () => {
+	expect(tokens(':root').canvas).toBe('#cfd1d5');
+	expect(tokens(':root.cream').canvas).toBe('#d6d6d2');
 });

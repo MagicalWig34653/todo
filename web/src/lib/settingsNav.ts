@@ -47,7 +47,7 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
 				{ id: 'wiederherstellung', label: 'settings.wiederherstellung', keywords: 'recovery code verloren zugang' }
 			]),
 			page('darstellung', 'settings.page.appearance', [
-				{ id: 'darstellung', label: 'settings.darstellung', keywords: 'hell dunkel akzent farbe theme glow transparenz design' },
+				{ id: 'darstellung', label: 'settings.darstellung', keywords: 'hell hellgrau creme dunkel automatisch akzent farbe theme glow transparenz design' },
 				{ id: 'benachrichtigungen', label: 'settings.benachrichtigungen', keywords: 'push apns mitteilungen geräte erinnerung' },
 				{ id: 'email', label: 'settings.email', keywords: 'mail adresse bestätigung testmail' }
 			]),

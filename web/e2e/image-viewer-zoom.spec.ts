@@ -218,6 +218,19 @@ test('several pictures: counter, buttons, arrow keys and a swipe walk through th
 	await pageIsNotZoomed();
 });
 
+test('arrow keys keep working when the picture before the step was fully loaded', async () => {
+	await open();
+	const loaded = () => expect.poll(() => viewer().getByTestId('file-viewer-image').evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth > 0)).toBe(true);
+	const count = viewer().getByTestId('file-viewer-count');
+	await pane().focus();
+	for (const next of ['Bild 2 von 3', 'Bild 3 von 3', 'Bild 1 von 3']) {
+		await loaded();
+		await expect(pane()).toBeFocused();
+		await page.keyboard.press('ArrowRight');
+		await expect(count).toHaveText(next);
+	}
+});
+
 test('the keyboard works at once: the zoom pane has the focus after opening', async () => {
 	await open();
 	await expect(pane()).toBeFocused();

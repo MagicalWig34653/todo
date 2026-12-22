@@ -1,21 +1,18 @@
 <script lang="ts">
 	import type { SeatInstant, SeatsTeamVisibility } from '#lib/api.js';
 	import { t } from '#lib/i18n/index.js';
+	import LoadingPlaceholder from '../LoadingPlaceholder.svelte';
 	import { navigate } from '#lib/navigate.js';
 	import { useSeatsData } from '#lib/seatsData.svelte.js';
 	import { instantSlot } from '#lib/seatsQueue.js';
 	import { idleWithWorkText } from '#lib/seatsSituation.js';
 	import { groupSeats, isStale, lastReportText, seatCounts, seatsLayout, seatsView, sharedIntroText, withInstant } from '#lib/seats.js';
-	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
-	import PageHeader from '../app/PageHeader.svelte';
-	import EmptyState from '../app/EmptyState.svelte';
+	import Explainer from '../app/Explainer.svelte';
 	import SeatsHeader from './SeatsHeader.svelte';
 	import SeatGroups from './SeatGroups.svelte';
 	import SeatsVisibility from './SeatsVisibility.svelte';
 	import SharedSeatsBlock from './SharedSeatsBlock.svelte';
-	import Armchair from '@lucide/svelte/icons/armchair';
-	import Radio from '@lucide/svelte/icons/radio';
 	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
 	import OctagonAlert from '@lucide/svelte/icons/octagon-alert';
 	import Workflow from '@lucide/svelte/icons/workflow';
@@ -39,9 +36,18 @@
 	const byHand = $derived({ assignment, onchange: setAssignment, offer: !snapshot || !instantSlot(snapshot).starting });
 </script>
 
-<div class="@container/seats" data-testid="seats-view">
-	<PageHeader title={t('seats.title')} description={primary ? sharedIntroText(primary) : t('seats.hint')} testid="view-heading">
-		{#snippet actions()}
+<section class="@container/seats" aria-labelledby="seats-heading" data-testid="seats-view">
+	<header class="mb-4 flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+		<div class="min-w-0">
+			<h3 id="seats-heading" class="text-lg font-semibold" data-testid="seats-heading">{t('seats.title')}</h3>
+			<Explainer class="mt-1" text={primary ? sharedIntroText(primary) : t('seats.hint')} />
+			{#if visibleTo.length > 0}<SeatsVisibility list={visibleTo} onchange={setVisibleTo} />{/if}
+		</div>
+		<div class="flex shrink-0 flex-wrap items-center gap-2">
+			{#if reportedAt && !reportStale}
+				<!-- The page head already says "Live"; here only how old the Brain's report is. -->
+				<span class="text-muted-foreground text-[13px]" role="status" aria-live="polite" data-testid="seats-last-report">{lastReportText(reportedAt, ref)}</span>
+			{/if}
 			{#if snapshot}
 				<Button href="/pipeline" variant="outline" class="min-h-11" onclick={(event) => {
 					if (event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
@@ -51,21 +57,12 @@
 					<Workflow aria-hidden="true" />{t('nav.pipeline')}
 				</Button>
 			{/if}
-			{#if reportedAt && !reportStale}
-				<span class="inline-flex flex-wrap items-center gap-1.5" role="status" aria-live="polite">
-					<!-- A failed refresh shows the last known state: not "Live" (Abnahme R3, M1). -->
-					{#if !seats.failed}<Badge variant="success" data-testid="seats-live"><Radio class="size-3" aria-hidden="true" />{t('seats.live')}</Badge>{/if}
-					<span class="text-muted-foreground text-[13px]" data-testid="seats-last-report">{lastReportText(reportedAt, ref)}</span>
-				</span>
-			{/if}
-		{/snippet}
-		{#snippet below()}
-			{#if visibleTo.length > 0}<SeatsVisibility list={visibleTo} onchange={setVisibleTo} />{/if}
-		{/snippet}
-	</PageHeader>
+		</div>
+	</header>
 
 	{#if seats.loading && !seats.data}
-		<p class="text-muted-foreground text-sm" role="status" data-testid="seats-loading">{t('seats.loading')}</p>
+		<!-- Shape of the content: four quota boxes, then seat tiles. -->
+		<LoadingPlaceholder label={t('seats.loading')} testid="seats-loading" blocks={['h-16', 'h-16', 'h-16', 'h-16', 'col-span-2 h-28', 'col-span-2 h-28']} />
 	{:else if !seats.data}
 		<div role="alert" class="flex flex-col items-start gap-2" data-testid="seats-error">
 			<p class="text-sm">{t('seats.error')}</p>
@@ -75,7 +72,8 @@
 		{#if seats.failed}<p class="text-warning-ink mb-3 text-sm" role="alert" data-testid="seats-refresh-failed">{t('seats.errorStale')}</p>{/if}
 		{#if layout.empty}
 			<div data-testid="seats-empty">
-				<EmptyState title={t('seats.empty')} icon={Armchair}><p>{t('seats.emptyHint')}</p></EmptyState>
+				<p class="text-sm font-medium">{t('seats.empty')}</p>
+				<p class="text-muted-foreground text-sm">{t('seats.emptyHint')}</p>
 			</div>
 		{:else if primary}
 			<SharedSeatsBlock block={primary} {ref} primary />
@@ -111,4 +109,4 @@
 			</div>
 		{/if}
 	{/if}
-</div>
+</section>
