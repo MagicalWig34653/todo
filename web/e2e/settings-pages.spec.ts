@@ -426,7 +426,7 @@ test('pictures', async ({ browser }) => {
 			};
 			/** Pictures show content, so wait until no section is loading any more. */
 			const settled = async (p: Page = page) => {
-				await expect(p.getByTestId('settings-content')).toBeVisible();
+				await expect(p.getByTestId('settings-hub')).toBeVisible();
 				await waitForStableVisuals(p);
 				await expect(p.getByText(/^Wird geladen/)).toHaveCount(0, { timeout: 15_000 });
 				await waitForStableVisuals(p);
