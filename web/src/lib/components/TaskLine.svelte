@@ -115,8 +115,8 @@
 					onclick={(e) => { if (pressed) { pressed = false; e.preventDefault(); return; } openCard(); }}
 				>{task.title}</button>
 				{#if task.status === 'in_progress' || task.status === 'in_review'}
-					<!-- Traffic light with its word; it tells what is going on and is no control (the status sits in "⋯"). -->
-					<Status state={task.status === 'in_review' ? 'waiting' : 'progress'} class="self-start sm:self-auto" data-testid="task-status">{t(`status.${task.status}` as MessageKey)}</Status>
+					<!-- Traffic light with its word, as plain text: it is no control (the status sits in "⋯"). -->
+					<Status state={task.status === 'in_review' ? 'waiting' : 'progress'} plain class="self-start sm:self-auto" data-testid="task-status">{t(`status.${task.status}` as MessageKey)}</Status>
 				{/if}
 			</div>
 			<AssigneeChip {task} />

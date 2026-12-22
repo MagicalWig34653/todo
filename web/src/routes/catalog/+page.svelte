@@ -296,6 +296,11 @@
 			<Status state="done">Fertig</Status>
 			<Status state="late">4 Tage zu spät</Status>
 		</div>
+		<div class="flex flex-wrap items-center gap-4" data-testid="status-plain">
+			<span class="label-mono">In einer Zeile</span>
+			<Status state="progress" plain>In Arbeit</Status>
+			<Status state="waiting" plain>In Prüfung</Status>
+		</div>
 	{/snippet}
 	{@render block('status', 'Status', 'Ampel aus Grau, Gelb, Grün und Rot, immer mit Zeichen und Wort.', '<Status state="waiting">Wartet auf dich</Status>', statuses)}
 
