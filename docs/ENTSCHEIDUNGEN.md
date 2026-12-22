@@ -1172,6 +1172,7 @@ Schlägt die Buchung fehl, wird nur gewarnt (Betrag im Log), ohne Wiederholung; 
 - Beim Bau: Widgets haben keine Anlegen-Knöpfe und keine Links auf andere Seiten (Abnahme f-7df068aa: doppelte Knöpfe); nur Zeilen öffnen Karte oder Projekt.
 - Beim Bau: Die Lage-Zeile (Ampeln, Konten, Codex, Speicher) ist unverändert Teil des Widgets „Auslastung“, damit beim Ersetzen nichts verloren geht.
 - Folge: Sammelfreigabe von Reviews gibt es jetzt nur noch im Überblick eines Projekts, nicht mehr über alle Projekte.
+- Abgleich UX-Umbau (22.12.2026): Von `24840C75`, `733F32EF`, `CA6A7FE4`, `3FA84340`, `EDFD397E` ist nur `CA6A7FE4` (Einstellungen) gebaut; dort ändert die Übersicht nichts. Die anderen vier stehen seit 07.12. auf „blockiert“ und haben keinen Commit, es baut also keine Seite parallel um. UX-Schritt 4 („Für dich als Zentrale“) führt den „Überblick“ nicht mehr mit: der ist jetzt die Startseite. UX-Schritt 5 (Projektkopf) findet den Projekt-Überblick unverändert vor.
 
 
 ## 22.12.2026: Gestaltung der ganzen App, Grundlage (Karte „Gestaltung der ganzen App“, f-7e01a5b0)
