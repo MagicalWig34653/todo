@@ -74,7 +74,7 @@
 	const parents = $derived(flatten(fullTree));
 
 	const row =
-		'flex min-h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-sm font-medium text-foreground/85 transition-colors hover:bg-muted';
+		'flex min-h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-sm font-medium text-foreground/85 transition-colors hover:bg-accent';
 	const sectionHead = 'text-muted-foreground flex items-center justify-between px-2.5 pb-1 text-[13px] font-semibold';
 
 	export function openAdd(parentID = '') {
@@ -147,7 +147,7 @@
 </script>
 
 {#snippet sectionToggle(open: boolean, toggle: () => void, label: string)}
-	<button type="button" class="hit-area relative text-muted-foreground hover:bg-muted inline-flex size-6 items-center justify-center rounded" aria-label={t('common.toggleSection', { name: label })} aria-expanded={open} onclick={toggle}>
+	<button type="button" class="hit-area relative text-muted-foreground hover:bg-accent inline-flex size-6 items-center justify-center rounded" aria-label={t('common.toggleSection', { name: label })} aria-expanded={open} onclick={toggle}>
 		<ChevronDown class={['size-4 transition-transform', !open && '-rotate-90']} aria-hidden="true" />
 	</button>
 {/snippet}
@@ -173,7 +173,7 @@
 	<div class={sectionHead}>
 		<h2>{t('projects.mine')}</h2>
 		<span class="flex items-center gap-0.5">
-			<button type="button" class="hit-area relative hover:bg-muted inline-flex size-6 items-center justify-center rounded" aria-label={t('projects.addProject')} data-testid="add-project" onclick={() => openAdd()}>
+			<button type="button" class="hit-area relative hover:bg-accent inline-flex size-6 items-center justify-center rounded" aria-label={t('projects.addProject')} data-testid="add-project" onclick={() => openAdd()}>
 				<Plus class="size-4" aria-hidden="true" />
 			</button>
 			{@render sectionToggle(projectsOpen, () => (projectsOpen = !projectsOpen), t('projects.mine'))}

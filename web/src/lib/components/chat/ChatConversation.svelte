@@ -173,7 +173,7 @@
 <div class="flex h-full min-h-0 flex-col" data-testid="chat-conversation" data-thread={thread.key}>
 	<header class="flex items-center gap-2 border-b px-3 py-2.5">
 		{#if onback}
-			<button type="button" class="hover:bg-muted focus-visible:ring-ring/60 -ml-1 min-h-11 shrink-0 rounded-lg px-2 text-sm font-medium outline-none focus-visible:ring-2" aria-label={t('chat.backLabel')} data-testid="chat-back" onclick={onback}>{t('chat.back')}</button>
+			<button type="button" class="hover:bg-accent focus-visible:ring-ring/60 -ml-1 min-h-11 shrink-0 rounded-lg px-2 text-sm font-medium outline-none focus-visible:ring-2" aria-label={t('chat.backLabel')} data-testid="chat-back" onclick={onback}>{t('chat.back')}</button>
 		{/if}
 		<div class="min-w-0 flex-1">
 			<h3 class="truncate text-base font-bold" data-testid="chat-title">{title}</h3>

@@ -53,7 +53,7 @@
 
 <button
 	type="button"
-	class="hover:bg-muted focus-visible:ring-ring/40 inline-flex min-h-11 items-center gap-1.5 rounded-full border px-3 text-xs font-medium focus-visible:ring-2 focus-visible:outline-none sm:min-h-7 sm:px-2.5"
+	class="hover:bg-accent focus-visible:ring-ring/40 inline-flex min-h-11 items-center gap-1.5 rounded-full border px-3 text-xs font-medium focus-visible:ring-2 focus-visible:outline-none sm:min-h-7 sm:px-2.5"
 	onclick={() => (open = true)}
 	data-testid="project-notify-open"
 >

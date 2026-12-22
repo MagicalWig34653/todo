@@ -33,7 +33,7 @@
 	<ul class="bg-card divide-y rounded-xl border shadow-card">
 		{#each views as v (v)}
 			<li>
-				<a class="hover:bg-muted text-foreground/85 flex min-h-11 items-center gap-2 px-3 text-sm font-medium transition-colors first:rounded-t-xl last:rounded-b-xl" href={buildPath({ view: v })} onclick={(e) => open(e, v)}>
+				<a class="hover:bg-accent text-foreground/85 flex min-h-11 items-center gap-2 px-3 text-sm font-medium transition-colors first:rounded-t-xl last:rounded-b-xl" href={buildPath({ view: v })} onclick={(e) => open(e, v)}>
 					<span class="min-w-0 flex-1 truncate">{t(`nav.${v}` as MessageKey)}</span>
 					<ChevronRight class="text-muted-foreground size-4 shrink-0" aria-hidden="true" />
 				</a>

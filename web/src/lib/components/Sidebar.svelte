@@ -44,7 +44,7 @@
 	const current = $derived(areaOf(view));
 
 	const row =
-		'nav-row flex min-h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-sm font-medium text-foreground/85 transition-colors hover:bg-muted aria-[current=page]:bg-ui-accent-soft aria-[current=page]:text-ui-accent-ink aria-[current=page]:glow-accent';
+		'nav-row flex min-h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-sm font-medium text-foreground/85 transition-colors hover:bg-accent aria-[current=page]:bg-ui-accent-soft aria-[current=page]:text-ui-accent-ink aria-[current=page]:glow-accent';
 
 	const accept = (m: TeamMembership) =>
 		attempt(async () => {
@@ -78,7 +78,7 @@
 			align="end"
 			bind:open={bellOpen}
 			testid="notifications"
-			class="text-muted-foreground hover:bg-muted relative inline-flex size-8 shrink-0 items-center justify-center rounded-lg"
+			class="text-muted-foreground hover:bg-accent relative inline-flex size-8 shrink-0 items-center justify-center rounded-lg"
 			panelClass="w-72"
 		>
 			{#snippet trigger()}

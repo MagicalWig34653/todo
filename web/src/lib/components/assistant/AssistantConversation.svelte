@@ -202,7 +202,7 @@
 						<li>
 							<button
 								type="button"
-								class="hover:bg-muted focus-visible:ring-ring/60 min-h-11 w-full rounded-xl border px-3 py-2 text-sm font-semibold outline-none focus-visible:ring-2 [overflow-wrap:anywhere]"
+								class="hover:bg-accent focus-visible:ring-ring/60 min-h-11 w-full rounded-xl border px-3 py-2 text-sm font-semibold outline-none focus-visible:ring-2 [overflow-wrap:anywhere]"
 								data-testid="assistant-suggestion"
 								onclick={() => ask(s)}>{s}</button
 							>

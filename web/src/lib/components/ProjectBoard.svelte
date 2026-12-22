@@ -359,7 +359,7 @@
 			{needEdit}
 			onopen={() => onopen(task, visible(lane))}
 			onstatus={real ? undefined : (s) => setStatus(task, s)}
-			class="hit-area text-muted-foreground hover:bg-muted absolute top-1.5 right-1.5 inline-flex size-6 items-center justify-center rounded-md opacity-0 group-hover/card:opacity-100 group-focus-within/card:opacity-100 focus-visible:opacity-100 aria-expanded:opacity-100 [@media(hover:none)]:opacity-100"
+			class="hit-area text-muted-foreground hover:bg-accent absolute top-1.5 right-1.5 inline-flex size-6 items-center justify-center rounded-md opacity-0 group-hover/card:opacity-100 group-focus-within/card:opacity-100 focus-visible:opacity-100 aria-expanded:opacity-100 [@media(hover:none)]:opacity-100"
 		>
 			{#snippet extra(close)}
 				{#if real}
@@ -448,7 +448,7 @@
 					<Popover
 						label={t('board.columnMenu', { name: lane.name })}
 						align="end"
-						class="hit-area relative text-muted-foreground hover:bg-muted inline-flex size-7 shrink-0 items-center justify-center rounded-md"
+						class="hit-area relative text-muted-foreground hover:bg-accent inline-flex size-7 shrink-0 items-center justify-center rounded-md"
 					>
 						{#snippet trigger()}<Ellipsis class="size-4" aria-hidden="true" />{/snippet}
 						{#snippet children(close)}
@@ -470,7 +470,7 @@
 										onclick={() => { close(); setColor(lane, c); }}
 									></button>
 								{/each}
-								<button type="button" class="text-muted-foreground hover:bg-muted rounded-md px-1.5 text-xs" onclick={() => { close(); setColor(lane, ''); }}>{t('board.colorNone')}</button>
+								<button type="button" class="text-muted-foreground hover:bg-accent rounded-md px-1.5 text-xs" onclick={() => { close(); setColor(lane, ''); }}>{t('board.colorNone')}</button>
 							</div>
 							<MenuItem danger onclick={() => { close(); askDelete(lane); }}>{t('board.deleteColumn')}</MenuItem>
 						{/snippet}
@@ -516,7 +516,7 @@
 		{:else}
 			<button
 				type="button"
-				class="text-muted-foreground hover:bg-muted flex h-9 w-9 items-center justify-center gap-2 rounded-lg text-sm xl:w-auto xl:justify-start xl:px-2.5"
+				class="text-muted-foreground hover:bg-accent flex h-9 w-9 items-center justify-center gap-2 rounded-lg text-sm xl:w-auto xl:justify-start xl:px-2.5"
 				data-testid="add-column"
 				disabled={!canEdit}
 				title={needEdit ?? t('board.addColumn')}

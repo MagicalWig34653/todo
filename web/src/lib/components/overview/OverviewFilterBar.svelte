@@ -212,7 +212,7 @@
 		<div class="sm:ml-auto">
 			<Popover
 				label={t('of.saved.title')}
-				class="border-input bg-background hover:bg-muted inline-flex h-9 items-center gap-2 rounded-lg border px-3 text-sm shadow-xs"
+				class="border-input bg-background hover:bg-accent inline-flex h-9 items-center gap-2 rounded-lg border px-3 text-sm shadow-xs"
 				panelClass="w-80 max-w-[calc(100vw-1rem)]"
 				testid="of-saved"
 			>
@@ -235,7 +235,7 @@
 									<li class="flex items-center gap-1" data-testid="of-saved-item">
 										<button
 											type="button"
-											class="hover:bg-muted min-h-9 min-w-0 flex-1 rounded-lg px-2 text-left text-sm break-words"
+											class="hover:bg-accent min-h-9 min-w-0 flex-1 rounded-lg px-2 text-left text-sm break-words"
 											aria-label={t('of.saved.apply', { name: f.name })}
 											onclick={() => {
 												onchange(filterFromCriteria(f.criteria));
@@ -244,7 +244,7 @@
 										>
 											{f.name}
 										</button>
-										<button type="button" class="hover:bg-muted inline-flex size-9 shrink-0 items-center justify-center rounded-lg" aria-label={t('of.saved.delete', { name: f.name })} onclick={() => removeSaved(f)}>
+										<button type="button" class="hover:bg-accent inline-flex size-9 shrink-0 items-center justify-center rounded-lg" aria-label={t('of.saved.delete', { name: f.name })} onclick={() => removeSaved(f)}>
 											<X class="size-4" aria-hidden="true" />
 										</button>
 									</li>

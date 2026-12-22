@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { ACCENT_PRESETS, accentTokens, contrast } from '../src/lib/theme/accent.js';
 
@@ -27,10 +27,24 @@ describe.each([
 		for (const surface of SURFACES) expect(contrast(t[ink], t[surface]), `${ink} on ${surface}`).toBeGreaterThanOrEqual(4.5);
 	});
 
+	/* Card 2BBC71DF: a hovered row must differ visibly from the surface under it (sidebar, page, menu). */
+	it.each(['panel', 'raised', 'sunken'])('hover stands out from %s', (surface) => {
+		expect(contrast(t.hover, t[surface])).toBeGreaterThanOrEqual(1.08);
+	});
+
 	it('accent text of every preset reads on every surface', () => {
 		for (const preset of ACCENT_PRESETS) {
 			const { ink } = accentTokens(preset.hex, dark);
 			for (const surface of SURFACES) expect(contrast(ink, t[surface]), `${preset.id} on ${surface}`).toBeGreaterThanOrEqual(4.5);
 		}
 	});
+});
+
+/* `muted` is the sunken surface (also the sidebar), so it cannot mark hover; hovering uses `accent` (the hover token). */
+it('no component marks hover with the sunken surface', () => {
+	const root = new URL('../src/', import.meta.url);
+	const offenders = (readdirSync(root, { recursive: true }) as string[])
+		.filter((file) => file.endsWith('.svelte'))
+		.filter((file) => /(hover|aria-expanded):bg-(muted|sunken)/.test(readFileSync(new URL(file, root), 'utf8')));
+	expect(offenders).toEqual([]);
 });

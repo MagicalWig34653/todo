@@ -86,7 +86,7 @@
 							{#if a.createdAt && !uploaded}<p class="text-muted-foreground" data-testid="review-file-time">{t('attachments.uploadedAt', { time: formatUploadTime(a.createdAt) })}</p>{/if}
 							<span class="flex items-center justify-between gap-2">
 								<button type="button" class="text-ui-accent-ink font-semibold underline" aria-label={`${t('files.view')}: ${a.filename}`} data-testid="file-open" onclick={() => (viewing = a)}>{t('files.view')}</button>
-								<a class="text-muted-foreground hover:bg-muted -m-1 inline-flex size-7 items-center justify-center rounded-md" href={api.attachmentDownloadURL(a.id)} download={a.filename} aria-label={`${t('attachments.download')}: ${a.filename}`} title={t('attachments.download')}><Download class="size-4" aria-hidden="true" /></a>
+								<a class="text-muted-foreground hover:bg-accent -m-1 inline-flex size-7 items-center justify-center rounded-md" href={api.attachmentDownloadURL(a.id)} download={a.filename} aria-label={`${t('attachments.download')}: ${a.filename}`} title={t('attachments.download')}><Download class="size-4" aria-hidden="true" /></a>
 							</span>
 						</div>
 					{:else}
