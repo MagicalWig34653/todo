@@ -231,7 +231,7 @@
 				<option value="">{t('search.anyLabel')}</option>
 				{#each labels as l (l.id)}<option value={l.id}>{l.name}</option>{/each}
 			</Select>
-			<Select class="w-full min-w-0 [&>select]:h-11 menu:[&>select]:h-9" aria-label={t('search.status')} bind:value={status}>
+			<Select class="col-span-2 w-full min-w-0 sm:col-span-1 [&>select]:h-11 menu:[&>select]:h-9" aria-label={t('search.status')} bind:value={status}>
 				<option value="">{t('search.anyStatus')}</option>
 				{#each STATUSES as s (s)}<option value={s}>{t(`status.${s}` as MessageKey)}</option>{/each}
 			</Select>
