@@ -5,6 +5,14 @@
 - Branch `brain/6d4bb1c9-dashboard-build`: PR 1 Daten, PR 2 Oberfläche, PR 3 Gestaltung (Schriften und Punktziffern; mit `brain/app-design-foundation` abgleichen, das dieselben Schriften app-weit einführt).
 - Prüfen: `swift test --filter 'Dashboard|Preferences|MCPAccount|CommandCenter'`, `npx vitest run`, `scripts/web-check.sh dashboard`.
 
+## Checkpoint 22.12.2026 – Gestaltung der ganzen App, Grundlage (f-7e01a5b0)
+
+Zweig `brain/app-design-foundation`: Tokens, Schriften, Bausteine, Tests ([GESTALTUNG.md](GESTALTUNG.md)). Weiter: PR, CI, Merge; danach die Unterkarten aus [karten.md](konzepte/todolino-gestaltung/karten.md) anlegen und parallel bauen.
+
+## Checkpoint 22.12.2026 – Holen: sofort, ohne Zurücksetzen (`E5A5DEC2`, f-be13c562)
+
+Zweig `brain/deploy-pull-edit-role`: PWA, Server, Vertrag, Handbuch, Tests (Stand in [STATUS](STATUS.md)). Weiter: PR, CI, Merge, E2E auf `main`, Version `v0.10.0` markieren, damit CI das Image baut; Update auf dem Server macht Lino.
+
 ## Checkpoint 20.12.2026 – Projekte „nur lokal“ fürs Sprechen (`1645237C`, f-ca1eb4be)
 
 Zweig `brain/1645237c-voice-local-only`: Backend, Oberfläche, MCP, Tests (`VoiceBrainReplyTests`, `MCPVoiceToolsTests`, E2E `voice-local-only*.spec.ts`). Weiter: Prüfläufe, PR, CI, Squash-Merge; kein Deploy.

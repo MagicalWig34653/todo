@@ -576,12 +576,12 @@
 						<h4 id="bm-confirm-title" class="font-semibold">{t('brainMandate.confirm.titleScope', { name: chosenName })}</h4>
 						<div class="grid gap-2 sm:grid-cols-2">
 							<div class="bg-card rounded-lg border p-3" data-testid="bm-diff-before">
-								<p class="text-muted-foreground text-xs font-semibold uppercase">{t('brainMandate.confirm.before')}</p>
+								<p class="label-mono">{t('brainMandate.confirm.before')}</p>
 								<p class="font-medium break-words">{t(chosenMandate.projectIDs.length === 1 ? 'brainMandate.confirm.lineOne' : 'brainMandate.confirm.lineMany', { name: chosenName, count: chosenMandate.projectIDs.length })}</p>
 								<p class="text-muted-foreground mt-1 text-xs break-words">{listOf(chosenMandate.projectIDs)}</p>
 							</div>
 							<div class="bg-card rounded-lg border p-3" data-testid="bm-diff-after">
-								<p class="text-muted-foreground text-xs font-semibold uppercase">{t('brainMandate.confirm.after')}</p>
+								<p class="label-mono">{t('brainMandate.confirm.after')}</p>
 								<p class="font-medium break-words">{t(next.projectIDs.length === 1 ? 'brainMandate.confirm.lineOne' : 'brainMandate.confirm.lineMany', { name: chosenName, count: next.projectIDs.length })}</p>
 								<p class="text-muted-foreground mt-1 text-xs break-words">{listOf(next.projectIDs)}</p>
 							</div>

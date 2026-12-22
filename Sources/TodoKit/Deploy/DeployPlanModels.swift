@@ -104,6 +104,8 @@ struct DeployPlanData: Codable, Sendable {
     var baseRun: Int
     var taskIDs: [UUID]
     var written: [String] = []
+    /// Server paths uploaded only in sections: no commit holds what the server got, so their run is no start of a pull request.
+    var partialPaths: [String]? = nil
     /// Card A6B8A6E0: the step a failed run stopped at (`login`, `read`, `backup`, `write`, `verify`) and, for a refused write, the
     /// folder (`""` = base path).
     var healthStatus: Int? = nil
