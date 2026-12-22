@@ -20,6 +20,7 @@
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { Segmented } from '#lib/components/ui/segmented/index.js';
+	import { Status } from '#lib/components/ui/status/index.js';
 	import { Textarea } from '#lib/components/ui/textarea/index.js';
 	import { doneSummary, waitingForYou } from '#lib/projectHead.js';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
@@ -443,10 +444,10 @@
 					<p class="text-text-2 flex flex-wrap items-center gap-x-2 text-sm" data-testid="project-summary">
 						{#if done}<span>{done}</span>{/if}
 						{#if done && waiting}<span aria-hidden="true">·</span>{/if}
-						{#if waiting}<span class="inline-flex items-center gap-1.5"><i class="bg-signal size-2 rounded-full" aria-hidden="true"></i>{waiting}</span>{/if}
+						{#if waiting}<Status state="waiting" plain>{waiting}</Status>{/if}
 					</p>
 				{/if}
-				<h2 class="text-[32px] leading-tight font-light tracking-tight [overflow-wrap:anywhere] sm:text-[44px]" data-testid="task-heading">
+				<h2 class="text-[2rem] leading-[1.1] font-light tracking-[-0.035em] [overflow-wrap:anywhere] sm:text-[2.625rem]" data-testid="task-heading">
 					{#if editingTitle}
 						<Input
 							class="h-auto rounded-lg px-2 py-0.5 text-[28px] font-light sm:text-[36px]"
@@ -460,7 +461,7 @@
 							onblur={saveTitle}
 						/>
 					{:else}
-						<Button variant="link" class="text-foreground block h-auto max-w-full p-0 text-left text-[length:inherit] leading-tight font-light whitespace-normal [overflow-wrap:anywhere] hover:no-underline disabled:not-aria-busy:opacity-100" title={canEditProject ? t('project.renameHint') : needText('editProject')} disabled={!canEditProject} onclick={startTitle}>{project.name}</Button>
+						<Button variant="link" class="text-foreground block h-auto max-w-full p-0 text-left text-[length:inherit] leading-[1.1] font-light tracking-[-0.035em] whitespace-normal [overflow-wrap:anywhere] hover:no-underline disabled:not-aria-busy:opacity-100" title={canEditProject ? t('project.renameHint') : needText('editProject')} disabled={!canEditProject} onclick={startTitle}>{project.name}</Button>
 					{/if}
 				</h2>
 			</div>
