@@ -28,7 +28,7 @@
 	let takeBase = $state(false);
 	const added = $derived(result ? phpStormAdded(target, result) : []);
 	const fid = (name: string) => `deploy-ps-${name}`;
-	const heading = 'text-muted-foreground text-xs font-semibold tracking-wide uppercase';
+	const heading = 'label-mono';
 
 	async function preview(next: { xml: string } | { fromRepository: true }, server?: string) {
 		if (busy) return;

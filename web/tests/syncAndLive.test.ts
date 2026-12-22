@@ -78,16 +78,19 @@ describe('live refresh', () => {
 });
 
 describe('dark mode tokens', () => {
-	const css = readFileSync(join(__dirname, '../src/routes/layout.css'), 'utf8');
-	const block = (sel: string) => {
-		const start = css.indexOf(`${sel} {`);
-		const body = css.slice(start, css.indexOf('\n}', start));
-		return new Set([...body.matchAll(/^\s*(--[\w-]+):/gm)].map((m) => m[1]));
+	const read = (path: string) => readFileSync(join(__dirname, '..', path), 'utf8');
+	/* A name declared as an alias of another token (`var(..)`, `color-mix(..)`) follows the dark value by itself. */
+	const block = (css: string, sel: string, aliases: boolean) => {
+		const start = css.indexOf(`\n${sel} {`);
+		const body = css.slice(start, css.indexOf('\n}', start + 1));
+		return new Set(
+			[...body.matchAll(/^\s*(--[\w-]+):\s*(.*)$/gm)].filter((m) => aliases || !/^(var|color-mix)\(/.test(m[2])).map((m) => m[1])
+		);
 	};
-	it('defines every colour token of :root also in .dark', () => {
-		const light = block(':root');
-		const dark = block('.dark');
-		const missing = [...light].filter((k) => !dark.has(k) && !k.startsWith('--radius'));
+	it.each(['src/routes/layout.css', 'src/lib/theme/tokens.css'])('%s defines every colour token of :root also in .dark', (file) => {
+		const css = read(file);
+		const dark = block(css, '.dark', true);
+		const missing = [...block(css, ':root', false)].filter((k) => !dark.has(k) && !k.startsWith('--radius'));
 		expect(missing).toEqual([]);
 	});
 	it('board and overview components use theme tokens only (no fixed palette colours)', () => {

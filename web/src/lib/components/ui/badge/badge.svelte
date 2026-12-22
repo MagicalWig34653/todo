@@ -1,7 +1,7 @@
 <script lang="ts" module>
 	import { tv, type VariantProps } from 'tailwind-variants';
 	export const badgeVariants = tv({
-		base: 'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap [&_svg]:size-3',
+		base: 'inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-mono text-xs font-medium whitespace-nowrap [&_svg]:size-3',
 		variants: {
 			variant: {
 				default: 'bg-muted text-muted-foreground',

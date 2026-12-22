@@ -66,11 +66,10 @@ function mix(hex: string, share: number, base: string): string {
 }
 
 /**
- * Surfaces the ink must read on. Dark: the raised popover surface (oklch 0.21, about #1c1c20), which is lighter than the page
- * (#09090b) and the card (#111114); small accent text such as "Variante A" sits on cards, so measuring against the page alone
- * left it at 4.36:1.
+ * The surface the accent ink is measured against: the one with the least contrast, `--sunken` in light and `--hover` in
+ * dark (lib/theme/tokens.css). Text that reads there reads on the page and on cards too.
  */
-const BACKGROUND = { light: '#ffffff', dark: '#1c1c20' } as const;
+const BACKGROUND = { light: '#e6e7eb', dark: '#24262e' } as const;
 
 export interface AccentTokens {
 	primary: string;
