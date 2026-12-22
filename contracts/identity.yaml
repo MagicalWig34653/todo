@@ -445,7 +445,7 @@ components:
           properties:
             colorScheme:
               type: string
-              enum: [system, light, dark]
+              enum: [system, light, cream, dark]
             accent:
               type: string
               enum: [blue, teal, violet, green, orange, pink, graphite, indigo, navy, purple, magenta, crimson, forest, petrol, bronze, wine, slate, cocoa, olive, ocean, ink, custom]
