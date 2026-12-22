@@ -33,6 +33,7 @@
 	import AssigneeChip from './AssigneeChip.svelte';
 	import ViaMark from './ViaMark.svelte';
 	import CalendarDays from '@lucide/svelte/icons/calendar-days';
+	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
 	import Ellipsis from '@lucide/svelte/icons/ellipsis';
 	import GripVertical from '@lucide/svelte/icons/grip-vertical';
 	import Plus from '@lucide/svelte/icons/plus';
@@ -364,7 +365,13 @@
 		{#if pl?.dueAt || percent > 0}
 			<div class="mt-2 flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5">
 				{#if pl?.dueAt}
-					<Badge class={['surface-well max-w-full rounded-lg bg-none whitespace-normal', dueTone(pl.dueAt, task.status === 'done')]} data-testid="card-due"><CalendarDays aria-hidden="true" />{formatWhen(pl.dueAt)}</Badge>
+					<Badge class={['surface-well max-w-full rounded-lg bg-none whitespace-normal', dueTone(pl.dueAt, task.status === 'done')]} data-testid="card-due">{#if isOverdue(pl.dueAt, task.status === 'done')}
+							<!-- Never by colour alone: overdue has its own sign and word. -->
+							<TriangleAlert aria-hidden="true" />{t('planning.overdue')} ·
+						{:else}
+							<CalendarDays aria-hidden="true" />
+						{/if}
+						{formatWhen(pl.dueAt)}</Badge>
 				{/if}
 				{#if percent > 0}
 					<Ticks {percent} class="ml-auto" aria-label={t('board.progress', { percent })} data-testid="card-progress" />

@@ -6,7 +6,7 @@
 	import { api, ApiError, type BoardResponse, type CommandCard, type Project, type ProjectMode, type Task } from '#lib/api.js';
 	import type { DeployTarget } from '#lib/deploy.js';
 	import { type Display, type Grouping, type Sort } from '#lib/listLogic.js';
-	import { PROJECT_COLORS } from '#lib/boardLogic.js';
+	import { answerableQuestion, PROJECT_COLORS } from '#lib/boardLogic.js';
 	import { can, isOwner, missingRole, roleOf } from '#lib/access.js';
 	import RoleChip from './RoleChip.svelte';
 	import ShareButton from './ShareButton.svelte';
@@ -248,7 +248,7 @@
 		if (loaded && tab === 'tasks') untrack(() => void loadCards());
 	});
 	const doneCount = $derived(tasks.filter((x) => x.status === 'done').length);
-	const questionCount = $derived(Object.values(cards).reduce((n, c) => n + c.questions.filter((q) => !q.assigneeID || q.assigneeID === auth.user?.id).length, 0));
+	const questionCount = $derived(Object.values(cards).reduce((n, c) => n + c.questions.filter((q) => answerableQuestion(c.task, [q], auth.user?.id, roleOf(project))).length, 0));
 	const summary = $derived(
 		[
 			t('project.summary', { done: doneCount, total: tasks.length }),
@@ -485,12 +485,15 @@
 				{/if}
 			</h2>
 			<div class="flex flex-wrap items-center gap-3">
+				<!-- Only on the tasks tab: the overview has its own view switch. -->
+				{#if tab === 'tasks'}
 				<Segmented
 					label={t('display.view')}
 					value={shownView}
 					options={[{ value: 'board', label: t('view.board') }, { value: 'list', label: t('view.list') }, { value: 'graph', label: t('graph.view'), testid: 'view-graph' }]}
 					onchange={chooseView}
 				/>
+				{/if}
 			</div>
 		</div>
 		<Textarea

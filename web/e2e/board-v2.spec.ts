@@ -45,7 +45,7 @@ test('setup: a shop project with four columns, progress and an open question', a
 	const review = await column('In Prüfung');
 	const done = await column('Erledigt', true);
 	await card(open, 'Testbestellungen', '2027-01-02');
-	await card(open, 'Bezahlseite', '2026-12-26');
+	await card(open, 'Bezahlseite', '2026-12-18');
 	const cart = await card(doing, 'Warenkorb bauen', '2026-12-28', 'in_progress');
 	await card(review, 'Versandkosten', '2027-01-04', 'in_review');
 	await card(done, 'Sortiment erfassen', '2026-12-19', 'done');
@@ -103,3 +103,10 @@ for (const [device, width, height] of [['desktop', 1440, 950], ['tablet', 834, 1
 		}
 	});
 }
+
+test('an overdue card says so in words, not by colour alone', async () => {
+	await page.goto(`/project/${projectID}/board`);
+	await expect(boardCard('Bezahlseite').getByTestId('card-due')).toContainText('Überfällig');
+	await expect(boardCard('Testbestellungen').getByTestId('card-due')).not.toContainText('Überfällig');
+	await expect(boardCard('Sortiment erfassen').getByTestId('card-due')).not.toContainText('Überfällig');
+});
