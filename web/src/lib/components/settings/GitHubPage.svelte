@@ -104,7 +104,7 @@
 						<div class="flex flex-wrap items-center gap-1.5">
 							{#if safeGitHubURL(c.manageURL)}
 								<a
-									class="hover:bg-muted inline-flex min-h-9 items-center gap-1.5 rounded-lg border px-3 text-sm font-medium"
+									class="hover:bg-accent inline-flex min-h-9 items-center gap-1.5 rounded-lg border px-3 text-sm font-medium"
 									href={safeGitHubURL(c.manageURL)}
 									target="_blank"
 									rel="noopener noreferrer"

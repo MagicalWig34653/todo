@@ -159,7 +159,7 @@
 	<div
 		class={cn(
 			'group relative flex items-center gap-0.5 rounded-lg pr-1 transition-colors',
-			selectedID === project.id ? 'bg-ui-accent-soft text-ui-accent-ink glow-accent font-medium' : 'text-foreground/90 hover:bg-muted',
+			selectedID === project.id ? 'bg-ui-accent-soft text-ui-accent-ink glow-accent font-medium' : 'text-foreground/90 hover:bg-accent',
 			zone === 'before' && 'before:bg-ui-accent before:absolute before:inset-x-1 before:-top-px before:h-0.5 before:rounded',
 			zone === 'after' && 'after:bg-ui-accent after:absolute after:inset-x-1 after:-bottom-px after:h-0.5 after:rounded',
 			zone === 'into' && 'ring-ui-accent ring-2 ring-inset',

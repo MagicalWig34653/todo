@@ -299,7 +299,7 @@
 			{#each range.days as day (civilKey(day))}
 				<button
 					type="button"
-					class={['focus-visible:ring-ring/60 flex min-h-11 flex-col items-center justify-center rounded-lg border text-xs outline-none focus-visible:ring-2', civilKey(day) === selectedKey ? 'bg-ui-accent-soft text-ui-accent-ink border-ui-accent/50 font-semibold' : 'bg-card hover:bg-muted']}
+					class={['focus-visible:ring-ring/60 flex min-h-11 flex-col items-center justify-center rounded-lg border text-xs outline-none focus-visible:ring-2', civilKey(day) === selectedKey ? 'bg-ui-accent-soft text-ui-accent-ink border-ui-accent/50 font-semibold' : 'bg-card hover:bg-accent']}
 					aria-pressed={civilKey(day) === selectedKey}
 					aria-current={todayAttr(day)}
 					aria-label={heading(day)}

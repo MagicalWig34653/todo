@@ -99,7 +99,7 @@
 		);
 	});
 
-	const row = 'hover:bg-muted/50 flex min-h-10 cursor-pointer items-center gap-2.5 rounded-md px-2 text-sm';
+	const row = 'hover:bg-accent flex min-h-10 cursor-pointer items-center gap-2.5 rounded-md px-2 text-sm';
 	const box = 'flex max-h-64 flex-col overflow-auto rounded-lg border p-1';
 	const sub = 'text-sm font-medium';
 </script>

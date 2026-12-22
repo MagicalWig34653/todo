@@ -155,7 +155,7 @@
 				{#if usage?.warning && !hintClosed}
 					<button
 						type="button"
-						class="text-muted-foreground hover:bg-muted flex w-full items-start gap-2 rounded-lg px-2 py-1.5 text-left text-[13px]"
+						class="text-muted-foreground hover:bg-accent flex w-full items-start gap-2 rounded-lg px-2 py-1.5 text-left text-[13px]"
 						aria-label={`${t('phone.hint.limit', { rest: euro(rest) })} ${t('phone.hint.dismiss')}`}
 						data-testid="phone-hint-limit"
 						onclick={() => (hintClosed = true)}
@@ -262,7 +262,7 @@
 									<li>
 										<button
 											type="button"
-											class="hover:bg-muted focus-visible:ring-ring flex min-h-11 w-full items-baseline gap-2.5 rounded-xl border px-3.5 py-2.5 text-left text-sm focus-visible:ring-2 focus-visible:outline-none"
+											class="hover:bg-accent focus-visible:ring-ring flex min-h-11 w-full items-baseline gap-2.5 rounded-xl border px-3.5 py-2.5 text-left text-sm focus-visible:ring-2 focus-visible:outline-none"
 											data-testid={`phone-option-${option.key}`}
 											data-recommended={recommended ? 'true' : 'false'}
 											onclick={() => call.choose(option.key)}
@@ -337,7 +337,7 @@
 			type="button"
 			class={[
 				'focus-visible:ring-ring flex size-16 items-center justify-center rounded-full transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40',
-				danger ? 'bg-destructive hover:bg-destructive/90 text-white dark:text-background' : filled ? 'bg-foreground text-background' : 'bg-muted text-foreground hover:bg-muted/70'
+				danger ? 'bg-destructive hover:bg-destructive/90 text-white dark:text-background' : filled ? 'bg-foreground text-background' : 'bg-muted text-foreground hover:bg-accent'
 			]}
 			aria-label={label}
 			aria-pressed={danger ? undefined : filled}

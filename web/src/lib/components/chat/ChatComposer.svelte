@@ -110,7 +110,7 @@
 					<button
 						type="button"
 						tabindex="-1"
-						class={['flex min-h-9 w-full items-center rounded-lg px-2 text-left text-sm', i === active ? 'bg-muted' : 'hover:bg-muted/60']}
+						class={['flex min-h-9 w-full items-center rounded-lg px-2 text-left text-sm', i === active ? 'bg-accent' : 'hover:bg-accent']}
 						onmousedown={(e) => e.preventDefault()}
 						onclick={() => pick(i)}
 					>

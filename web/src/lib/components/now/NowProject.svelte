@@ -43,7 +43,7 @@
 {#snippet time(iso: string)}<time datetime={new Date(iso).toISOString()} title={iso}>{when(iso)}</time>{/snippet}
 
 <details class={['group rounded-xl border', quiet ? 'bg-transparent' : 'bg-card shadow-card']} {open} data-testid="now-project" data-project={p.projectID} data-quiet={quiet}>
-	<summary onclick={ontoggle} class="focus-visible:ring-ring/50 hover:bg-muted/50 flex min-h-11 cursor-pointer items-start gap-2 rounded-xl px-3 py-2.5 outline-none focus-visible:ring-2 [&::-webkit-details-marker]:hidden">
+	<summary onclick={ontoggle} class="focus-visible:ring-ring/50 hover:bg-accent flex min-h-11 cursor-pointer items-start gap-2 rounded-xl px-3 py-2.5 outline-none focus-visible:ring-2 [&::-webkit-details-marker]:hidden">
 		<ChevronRight class="text-muted-foreground mt-1 size-4 shrink-0 group-open:rotate-90" aria-hidden="true" />
 		<span class="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">
 			<span class="flex min-w-0 flex-1 basis-40 items-center gap-1.5">

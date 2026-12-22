@@ -38,12 +38,12 @@
 			{#if picking}
 				{#each PERSON_REACTIONS.filter((k) => !isMine(k)) as kind (kind)}
 					{@const Icon = icons[kind]}
-					<button type="button" title={t(`reactions.${kind}`)} aria-label={t(`reactions.${kind}`)} onclick={() => { picking = false; ontoggle(kind, true); }} data-testid="reaction-pick" data-kind={kind} class="text-muted-foreground hover:bg-muted inline-flex size-6 items-center justify-center rounded-full">
+					<button type="button" title={t(`reactions.${kind}`)} aria-label={t(`reactions.${kind}`)} onclick={() => { picking = false; ontoggle(kind, true); }} data-testid="reaction-pick" data-kind={kind} class="text-muted-foreground hover:bg-accent inline-flex size-6 items-center justify-center rounded-full">
 						<Icon class="size-3.5" aria-hidden="true" />
 					</button>
 				{/each}
 			{:else}
-				<button type="button" title={t('reactions.add')} aria-label={t('reactions.add')} onclick={() => (picking = true)} data-testid="reaction-add" class="text-muted-foreground hover:bg-muted inline-flex size-6 items-center justify-center rounded-full">
+				<button type="button" title={t('reactions.add')} aria-label={t('reactions.add')} onclick={() => (picking = true)} data-testid="reaction-add" class="text-muted-foreground hover:bg-accent inline-flex size-6 items-center justify-center rounded-full">
 					<SmilePlus class="size-3.5" aria-hidden="true" />
 				</button>
 			{/if}
