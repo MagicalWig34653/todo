@@ -3,6 +3,8 @@
 	import { t, type MessageKey } from '#lib/i18n/index.js';
 	import { WIDGET_SIZES, type WidgetPlacement, type WidgetSize } from '#lib/dashboard.js';
 	import { Button } from '#lib/components/ui/button/index.js';
+	import { Card } from '#lib/components/ui/card/index.js';
+	import { Segmented } from '#lib/components/ui/segmented/index.js';
 	import ArrowUp from '@lucide/svelte/icons/arrow-up';
 	import ArrowDown from '@lucide/svelte/icons/arrow-down';
 	import Eye from '@lucide/svelte/icons/eye';
@@ -21,33 +23,30 @@
 	} = $props();
 
 	const name = $derived(t(`dash.widget.${widget.id}` as MessageKey));
-	const SHORT: Record<WidgetSize, string> = { small: 'S', medium: 'M', large: 'L' };
+	const SIZES = WIDGET_SIZES.map((value) => ({ value, label: t(`dash.size.${value}`) }));
 	// Phone: one column. From 1024 px: third, half or full width.
 	const SPAN: Record<WidgetSize, string> = { small: 'lg:col-span-3 xl:col-span-2', medium: 'lg:col-span-3', large: 'lg:col-span-6' };
 </script>
 
-<section
-	class={['bg-card flex min-w-0 flex-col gap-3 rounded-2xl border p-4 shadow-card sm:p-5', SPAN[widget.size], !widget.visible && 'border-dashed opacity-60']}
+<Card
+	class={['flex min-w-0 flex-col gap-3 sm:p-5', SPAN[widget.size], !widget.visible && 'opacity-60']}
+	role="region"
 	aria-label={name}
 	data-testid="widget-{widget.id}"
 	data-size={widget.size}
 >
 	<div class="flex flex-wrap items-center justify-between gap-2">
-		<h3 class="label-mono [overflow-wrap:anywhere]">{name}</h3>
+		<h3 class="text-base font-semibold [overflow-wrap:anywhere]">{name}</h3>
 		{#if editing}
 			<div class="flex flex-wrap items-center gap-1">
-				<Button variant="ghost" size="sm" class="size-9 px-0" aria-label={t('dash.moveUp', { name })} disabled={first} onclick={() => onmove(-1)} data-testid="widget-up-{widget.id}"><ArrowUp aria-hidden="true" /></Button>
-				<Button variant="ghost" size="sm" class="size-9 px-0" aria-label={t('dash.moveDown', { name })} disabled={last} onclick={() => onmove(1)} data-testid="widget-down-{widget.id}"><ArrowDown aria-hidden="true" /></Button>
-				<div class="bg-muted flex rounded-lg p-0.5" role="group" aria-label={t('dash.sizeFor', { name })}>
-					{#each WIDGET_SIZES as size (size)}
-						<button type="button" class={['min-h-8 min-w-8 rounded-md text-xs font-medium', widget.size === size && 'bg-background shadow-sm']} aria-pressed={widget.size === size} title={t(`dash.size.${size}` as MessageKey)} onclick={() => onsize(size)} data-testid="widget-size-{widget.id}-{size}">{SHORT[size]}</button>
-					{/each}
-				</div>
-				<Button variant="ghost" size="sm" class="size-9 px-0" aria-label={t(widget.visible ? 'dash.hide' : 'dash.show', { name })} onclick={ontoggle} data-testid="widget-toggle-{widget.id}">
+				<Button variant="ghost" size="icon" aria-label={t('dash.moveUp', { name })} disabled={first} onclick={() => onmove(-1)} data-testid="widget-up-{widget.id}"><ArrowUp aria-hidden="true" /></Button>
+				<Button variant="ghost" size="icon" aria-label={t('dash.moveDown', { name })} disabled={last} onclick={() => onmove(1)} data-testid="widget-down-{widget.id}"><ArrowDown aria-hidden="true" /></Button>
+				<Segmented label={t('dash.sizeFor', { name })} options={SIZES} value={widget.size} onchange={onsize} />
+				<Button variant="ghost" size="icon" aria-label={t(widget.visible ? 'dash.hide' : 'dash.show', { name })} onclick={ontoggle} data-testid="widget-toggle-{widget.id}">
 					{#if widget.visible}<Eye aria-hidden="true" />{:else}<EyeOff aria-hidden="true" />{/if}
 				</Button>
 			</div>
 		{/if}
 	</div>
 	{#if widget.visible}{@render children()}{:else}<p class="text-muted-foreground text-sm">{t('dash.hidden')}</p>{/if}
-</section>
+</Card>

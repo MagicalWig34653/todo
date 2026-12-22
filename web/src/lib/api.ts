@@ -1084,6 +1084,8 @@ export interface DashboardSummary {
 	projects: DashboardProject[];
 	dueThisWeek: { total: number; tasks: DashboardTask[] };
 	nextMilestone?: DashboardMilestone | null;
+	/** Finished tasks per day, oldest first, today last; absent on older servers. */
+	donePerDay?: number[];
 }
 export interface Question {
 	id: string;

@@ -14,7 +14,23 @@ export interface WidgetPlacement {
 	size: WidgetSize;
 }
 
-export const DEFAULT_LAYOUT: WidgetPlacement[] = WIDGET_IDS.map((id) => ({ id, visible: true, size: id === 'flow' ? 'large' : 'small' }));
+/** Order and sizes of the approved design: the chart on top, projects and the next milestone below it. */
+const DEFAULTS: [WidgetID, WidgetSize][] = [['openTasks', 'large'], ['projects', 'medium'], ['nextDone', 'medium'], ['dueThisWeek', 'small'], ['activity', 'small'], ['utilization', 'small'], ['flow', 'large']];
+export const DEFAULT_LAYOUT: WidgetPlacement[] = DEFAULTS.map(([id, size]) => ({ id, visible: true, size }));
+
+export const RANGES = ['week', 'month', 'year'] as const;
+export type Range = (typeof RANGES)[number];
+
+/** Series of the chart for a range (days, or weeks for the year), its total and the change against the range before. */
+export function doneHistory(perDay: number[], range: Range): { series: number[]; total: number; change: number | null } {
+	const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);
+	const days = range === 'week' ? 7 : range === 'month' ? 30 : 364;
+	const window = perDay.slice(-days);
+	const series = range === 'year' ? Array.from({ length: 52 }, (_, i) => sum(window.slice(i * 7, i * 7 + 7))) : window;
+	const total = sum(window);
+	const before = range === 'year' ? 0 : sum(perDay.slice(-2 * days, -days));
+	return { series, total, change: before > 0 ? Math.round(((total - before) / before) * 100) : null };
+}
 
 const known = (id: string): id is WidgetID => (WIDGET_IDS as readonly string[]).includes(id);
 

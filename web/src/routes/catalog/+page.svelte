@@ -4,6 +4,7 @@
 	import { Card } from '#lib/components/ui/card/index.js';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
 	import { Dialog } from '#lib/components/ui/dialog/index.js';
+	import { Dial } from '#lib/components/ui/dial/index.js';
 	import { DotDisplay } from '#lib/components/ui/dot-display/index.js';
 	import { EmptyState } from '#lib/components/ui/empty-state/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
@@ -274,6 +275,20 @@
 		</div>
 	{/snippet}
 	{@render block('ticks', 'Striche', 'Fortschritt; der Wert steht immer auch im Namen oder daneben.', '<Ticks percent={66} marks={{ 7: "signal" }} aria-label="Fortschritt" />', bars)}
+
+	{#snippet dials()}
+		<div class="flex flex-wrap items-start gap-6">
+			{#snippet half()}<Dial class="w-32" percent={62} label="Fortschritt" />{/snippet}
+			{#snippet none()}<Dial class="w-32" percent={0} label="Noch nichts" />{/snippet}
+			{#snippet full()}<Dial class="w-32" percent={100} label="Fertig" />{/snippet}
+			{#snippet spinning()}<Dial class="w-32" percent={0} label="Lädt" loading />{/snippet}
+			{@render state('Normal', half)}
+			{@render state('Leer', none)}
+			{@render state('Voll', full)}
+			{@render state('Lädt', spinning)}
+		</div>
+	{/snippet}
+	{@render block('dial', 'Ring', 'Fortschritt bis zu einem Ziel, die Zahl steht in der Mitte.', '<Dial percent={62} label="Fortschritt" />', dials)}
 
 	{#snippet empties()}
 		<EmptyState title="Noch keine Aufgaben. Lege mit „Neue Aufgabe“ die erste an." />

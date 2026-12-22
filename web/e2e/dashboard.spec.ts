@@ -19,7 +19,7 @@ test.afterAll(async () => {
 	await page?.context().close();
 });
 
-const widgetOrder = (p: Page) => p.getByTestId('dash-grid').locator('section').evaluateAll((list) => list.map((s) => s.getAttribute('data-testid')!.replace('widget-', '')));
+const widgetOrder = (p: Page) => p.getByTestId('dash-grid').locator(':scope > [data-testid^="widget-"]').evaluateAll((list) => list.map((s) => s.getAttribute('data-testid')!.replace('widget-', '')));
 const noSideScroll = async (p: Page) => expect(await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
 
 async function shoot(p: Page, name: string) {
@@ -44,7 +44,7 @@ test('a new account starts on the overview; empty widgets explain without repeat
 	await page.setViewportSize(DESKTOP);
 	await page.goto('/');
 	const board = page.getByTestId('dashboard');
-	await expect(board.getByTestId('view-heading')).toContainText('Jonas Berger');
+	await expect(board.getByTestId('view-heading')).toContainText('Jonas');
 	await expect(board.getByTestId('dash-summary')).toContainText('noch keine Aufgaben');
 	await expect(board.getByTestId('widget-openTasks')).toContainText('Keine offenen Aufgaben');
 	await expect(board.getByTestId('widget-projects')).toContainText('Noch keine Projekte');
@@ -93,14 +93,20 @@ test('widgets show the numbers of real work', async () => {
 	await page.setViewportSize(DESKTOP);
 	await page.goto('/');
 	await expect(page.getByTestId('dash-open-count')).toHaveText('6');
-	await expect(page.getByTestId('dash-open-count')).toHaveCSS('font-family', /Doto/);
-	await expect(page.getByTestId('widget-projects').locator('.dot-meter').first()).toBeVisible();
+	// The v2 design: dot screen with the finished tasks, range switch, ticks per project and the ring of the next milestone.
+	const chart = page.getByTestId('widget-openTasks');
+	await expect(chart.locator('[data-slot="dot-display"]')).toContainText('1');
+	await expect(chart.locator('[data-slot="dot-display"]')).toContainText('erledigt in 30 Tagen');
+	await chart.getByRole('button', { name: 'Woche' }).click();
+	await expect(chart.locator('[data-slot="dot-display"]')).toContainText('erledigt in 7 Tagen');
+	await expect(page.getByTestId('widget-projects').locator('[data-slot="ticks"]').first()).toBeVisible();
+	await expect(page.getByTestId('widget-nextDone').getByRole('progressbar')).toHaveAttribute('aria-valuenow', '0');
 	await expect(page.getByTestId('dash-summary')).toContainText('1 überfällig');
 	await expect(page.getByTestId('dash-on-schedule')).toHaveText('2');
 	await expect(page.getByTestId('widget-dueThisWeek')).toContainText('Elternkonto');
 	await expect(page.getByTestId('widget-nextDone')).toContainText('Eröffnung');
 	await expect(page.getByTestId('widget-nextDone')).toContainText(/von 1 Aufgabe erledigt/);
-	await expect(page.getByTestId('widget-openTasks')).toContainText('1 erledigt · 1 in Arbeit');
+	await expect(page.getByTestId('widget-openTasks')).toContainText('In Arbeit1');
 	await expect(page.getByTestId('widget-activity').locator('li').first()).toBeVisible();
 	await shoot(page, 'voll-desktop');
 	await page.setViewportSize(PHONE);
@@ -113,7 +119,7 @@ test('hide, resize and reorder stay after a reload and on a second device', asyn
 	await page.goto('/');
 	await page.getByTestId('dash-customize').click();
 	await page.getByTestId('widget-toggle-activity').click();
-	await page.getByTestId('widget-size-projects-large').click();
+	await page.getByTestId('widget-projects').getByRole('button', { name: 'Groß' }).click();
 	await page.getByTestId('widget-up-flow').click();
 	await page.getByTestId('widget-up-flow').click();
 	await shoot(page, 'anpassen-desktop');
@@ -124,7 +130,7 @@ test('hide, resize and reorder stay after a reload and on a second device', asyn
 	await expect.poll(async () => ((await (await page.request.get('/v1/me/preferences')).json()) as { dashboard: { widgets: { id: string; visible: boolean }[] } }).dashboard.widgets.find((w) => w.id === 'activity')?.visible).toBe(false);
 	await page.getByTestId('dash-customize').click();
 
-	const expected = ['openTasks', 'flow', 'projects', 'utilization', 'dueThisWeek', 'nextDone'];
+	const expected = ['openTasks', 'projects', 'nextDone', 'dueThisWeek', 'flow', 'utilization'];
 	await page.reload();
 	await expect.poll(() => widgetOrder(page)).toEqual(expected);
 	await expect(page.getByTestId('widget-projects')).toHaveAttribute('data-size', 'large');
@@ -144,7 +150,7 @@ test('a second person has an own layout', async ({ browser }) => {
 	const invitation = (await (await page.request.post('/v1/invitations', { ...json, data: {} })).json()) as { token: string };
 	const second = await signedInPage(browser, 'Mira Holt', invitation.token);
 	await second.goto('/');
-	await expect.poll(() => widgetOrder(second)).toEqual(['openTasks', 'projects', 'utilization', 'flow', 'dueThisWeek', 'activity', 'nextDone']);
+	await expect.poll(() => widgetOrder(second)).toEqual(['openTasks', 'projects', 'nextDone', 'dueThisWeek', 'activity', 'utilization', 'flow']);
 	await expect(second.getByTestId('widget-projects')).not.toContainText('Hofladen-Webshop');
 	await second.context().close();
 });
