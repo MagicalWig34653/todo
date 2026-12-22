@@ -113,8 +113,9 @@ test('Overview card and task detail: long options wrap (320px, 200%)', async () 
 	await page.setViewportSize({ width: 320, height: 900 });
 	await page.goto(`/project/${projectID}/overview`);
 	await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
-	// Known and older than this page: the phone toolbar of a project is wider than 320 px at 200 % text. This test is about the options.
-	await page.addStyleTag({ content: '[data-testid="app-header"] { overflow: hidden; }' });
+	// Known and older than this page: the phone toolbar and the view tabs of a project are wider than 320 px at 200 % text.
+	// This test is about the options.
+	await page.addStyleTag({ content: '[data-testid="app-header"], [data-testid="project-tabs"] { overflow: hidden; }' });
 	await page.getByRole('tab', { name: /Offene Fragen/ }).click();
 	await expect(page.getByTestId('question').first()).toBeVisible();
 	for (const question of await page.getByTestId('question').all()) await expectContained(question);
