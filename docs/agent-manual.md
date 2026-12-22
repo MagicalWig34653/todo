@@ -1,4 +1,4 @@
-<!-- manual-version: 1.103.0 -->
+<!-- manual-version: 1.104.0 -->
 # Todolino agent manual
 
 This manual is written for coding agents (Claude Code and others) that work for a person through the Todolino MCP server. It is served by the MCP tool `get_manual`, the MCP resource `todo://manual` and `GET /v1/manual`. Fetch it once at the start of a session and re-read the section you need when unsure. The manual is versioned (see the first line); `get_manual` returns the version and a structured `conventions` object.
@@ -460,8 +460,8 @@ All tool arguments are JSON objects; unknown fields are rejected. Ids are UUID s
 | `set_project_favorite` | projects:write | Add, move or remove a favorite project (personal setting). |
 | `get_project_prefs` | projects:read | Your display settings for a project plus the revision. |
 | `update_project_prefs` | projects:write | Change your display settings for a project (pass the revision). |
-| `get_settings` | account:read | Your appearance settings plus the revision. |
-| `update_settings` | account:write | Change your appearance settings (pass the revision). |
+| `get_settings` | account:read | Your appearance settings and start-page widget layout plus the revision. |
+| `update_settings` | account:write | Change your appearance settings or the start-page widget layout `dashboardWidgets` (pass the revision). |
 | `get_notification_prefs` | account:read | Your push notification preferences. |
 | `update_notification_prefs` | account:write | Change your push notification preferences. |
 | `get_system_status` | account:read | Latest situation report of the Mac watcher: traffic lights for Claude quota, Codex and disk, per source with `reportedAt` and the server time `now` (older than 30 minutes = stale). |
@@ -489,6 +489,8 @@ All tool arguments are JSON objects; unknown fields are rejected. Ids are UUID s
 Prompts: `setup_project`, `sync_project`, `session_start` (see "Project onboarding and keeping Todolino current").
 
 Resources: `todo://manual` (this manual, Markdown), `todo://conventions` (JSON), and the template `todo://projects/{projectID}/structure`.
+
+**Changed in 1.104.0:** numbers of the start page (card 6D4BB1C9, `command-center.yaml` 1.21.0), additive, no new tool or scope. `get_command_center {dashboard: true, timeZone?}` (REST `GET /v1/command-center?dashboard=true&timeZone=`) adds `summary.dashboard`: open, in progress, done and overdue counts over every visible task, the next two open tasks, progress and "on schedule" per project, what is due until Sunday, and the next milestone. The person arranges the widgets that show these numbers; read and change that layout with `get_settings` / `update_settings {dashboardWidgets}`.
 
 **Changed in 1.103.0:** `open_server_changes_pr` starts its branch at the state last uploaded to the target, not at the head of the default branch (card E5A5DEC2, `contracts/deploy.yaml` 1.24.0), so newer commits are not undone. Same arguments and answer fields.
 

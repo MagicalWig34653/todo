@@ -168,6 +168,8 @@ struct SummaryDTO: Content {
     let activeAgents: Int
     /// Bound projects whose last repository sync is older than their threshold or missing (ADR 0018).
     let staleProjects: Int
+    /// Numbers of the start page; only filled when the request asks for them (`dashboard=true`).
+    var dashboard: DashboardSummary? = nil
     /// Pending confirmation requests of agents (ADR 0026); account scope of the signed-in user only, otherwise 0.
     var pendingConfirmations: Int = 0
     /// Open notices of connections that asked for a project outside their grant (ADR 0028); same scope rule as above.
@@ -257,6 +259,8 @@ struct CommandCenterQuery: Sendable {
     var sort = "attention"
     var limit = 50
     var offset = 0
+    var dashboard = false
+    var timeZone = TimeZone(identifier: "UTC")!
 
     init(projectID: UUID? = nil) { self.projectID = projectID }
 
@@ -288,6 +292,11 @@ struct CommandCenterQuery: Sendable {
         limit = try int("limit", 1...200) ?? 50
         offset = try int("offset", 0...1_000_000) ?? 0
         includeSubtasks = try bool("includeSubtasks") ?? false
+        dashboard = try bool("dashboard") ?? false
+        if let name = raw["timeZone"] {
+            guard let zone = TimeZone(identifier: name) else { throw Abort(.badRequest, reason: "invalid_time_zone") }
+            timeZone = zone
+        }
         hasQuestion = try bool("hasQuestion")
         orphaned = try bool("orphaned")
         if let lane = raw["lane"] {
@@ -568,7 +577,7 @@ struct CommandCenterService: Sendable {
         }
         func count(_ lane: String) -> Int { topCards.filter { $0.lane == lane }.count }
         let syncEntries = try await ProjectSyncService.entries(scope: scope, on: db, now: now, includeSummary: false)
-        let summary = SummaryDTO(running: count("running"), question: count("question"), review: count("review"), ready: count("ready"),
+        var summary = SummaryDTO(running: count("running"), question: count("question"), review: count("review"), ready: count("ready"),
             blocked: count("blocked"), done: count("done"), backlog: backlog,
             overdue: loaded.filter { $0.status != "done" && (planning[$0.id!]?.dueAt.map { $0 < now } ?? false) }.count,
             openQuestions: questions.count, pendingReviews: reviews.count, features: topCards.filter { $0.isFeature && $0.lane != "done" }.count,
@@ -582,6 +591,10 @@ struct CommandCenterService: Sendable {
             concerningReviews: concerningReviews, concerningPlans: concerningPlanTasks.count,
             concerningByProject: allowedProjects == nil ? attention.values.sorted { $0.projectID.uuidString < $1.projectID.uuidString } : nil,
             waitingDeploys: allowedProjects == nil ? try await DeployUploadService.waiting(user: user, on: db, projects: scope.projects, now: now) : nil)
+        if q.dashboard {
+            summary.dashboard = try await DashboardSummary.build(scope: scope, staleProjectIDs: Set(syncEntries.filter { $0.sync.bound && $0.sync.state != "fresh" }.map(\.projectID)),
+                timeZone: q.timeZone, now: now, on: db)
+        }
 
         let updates = q.updatesLimit == 0 ? [] : try await self.updates(scope: scope, limit: q.updatesLimit)
         let buildGroups = Self.groups(builds, limit: 10)
