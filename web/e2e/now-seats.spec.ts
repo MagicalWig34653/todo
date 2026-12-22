@@ -1,0 +1,124 @@
+import { expect, request, test, type APIRequestContext, type Page } from './support/systemprotokolle';
+import { mkdirSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { recordPageErrors } from './support/pageErrors';
+import { signedInPage } from './support/session';
+import { seedNow, type NowIds } from './support/nowSeed';
+import { waitForStableVisuals } from './support/visuals';
+
+// Card DF6045E5: "Jetzt" shows the seats on top and its former content below, and is a fixed entry of the navigation
+// (sidebar and phone tab bar). Needs a fresh backend database. Run: scripts/web-check.sh now-seats
+// Pictures: NOW_SEATS_SHOTS=docs/screenshots/now-seats NOW_SEATS_PREFIX=before|after (path from the repository root).
+const SHOTS = process.env.NOW_SEATS_SHOTS ? resolve(dirname(fileURLToPath(import.meta.url)), '../..', process.env.NOW_SEATS_SHOTS) : null;
+const PREFIX = process.env.NOW_SEATS_PREFIX ?? 'after';
+const LIVE = { timeout: 20_000 };
+const CARD = 'Anmeldebestätigung für den Newsletter verschicken';
+const at = (minutes: number) => new Date(Date.now() + minutes * 60_000).toISOString();
+
+test.describe.configure({ mode: 'serial' });
+test.use({ serviceWorkers: 'block' });
+let page: Page;
+let helper: APIRequestContext;
+let ids: NowIds;
+const problems: string[] = [];
+
+test.beforeAll(async ({ browser }) => {
+	test.setTimeout(180_000);
+	page = await signedInPage(browser, 'Lino');
+	await page.setViewportSize({ width: 1280, height: 900 });
+	helper = await request.newContext({ baseURL: test.info().project.use.baseURL, ignoreHTTPSErrors: test.info().project.use.ignoreHTTPSErrors });
+	ids = await seedNow(page, helper);
+	const card = await page.request.post('/v1/tasks', { data: { projectID: ids.projects.todolino, title: CARD } });
+	expect(card.ok(), await card.text()).toBeTruthy();
+	const taskID = ((await card.json()) as { id: string }).id;
+	const report = {
+		header: { ampel: 'gruen', freeForBrain: 1.5, codexUsedPct: 34, codexAllowedPct: 50, nextReset: at(180) },
+		seats: [
+			{ id: 'claude-1', kind: 'claude', state: 'running', project: 'Todolino', projectID: ids.projects.todolino, card: CARD, taskID, since: at(-40), lastSign: at(-2), tags: ['f-16ebdb78', 'Konto #4 (Pro)'] },
+			{ id: 'claude-2', kind: 'claude', state: 'free' },
+			{ id: 'claude-3', kind: 'claude', state: 'free', tags: ['Reserve'] },
+			{ id: 'claude-4', kind: 'claude', state: 'blocked', blockReason: 'Wochenziel erreicht' },
+			{ id: 'codex-1', kind: 'codex', state: 'free' }
+		]
+	};
+	const put = await page.request.put('/v1/seats', { data: report });
+	expect(put.status(), await put.text()).toBe(200);
+	recordPageErrors(page, problems);
+});
+test.afterAll(async () => {
+	await helper?.dispose();
+});
+test.afterEach(() => {
+	expect(problems, 'uncaught page errors').toEqual([]);
+});
+
+async function openNow() {
+	await page.goto('/now');
+	await expect(page.getByTestId('now-asof')).toBeVisible(LIVE);
+}
+
+test('pictures: light and dark, desktop and phone', async () => {
+	test.skip(!SHOTS, 'only with NOW_SEATS_SHOTS');
+	mkdirSync(SHOTS!, { recursive: true });
+	for (const [width, height, name] of [[1280, 900, '1280'], [390, 844, '390']] as const) {
+		await page.setViewportSize({ width, height });
+		for (const [scheme, suffix] of [['light', 'light'], ['dark', 'dark']] as const) {
+			await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
+			// Before the change the start page is where "Jetzt" and "Plätze" were found.
+			for (const [path, view, ready] of PREFIX === 'before' ? ([['/for-you', 'start', 'for-you-more'], ['/now', 'now', 'now-asof']] as const) : ([['/now', 'now', 'seat-tile']] as const)) {
+				await page.goto(path);
+				await expect(page.getByTestId(ready).first()).toBeVisible(LIVE);
+				await waitForStableVisuals(page);
+				await page.screenshot({ path: `${SHOTS}/${PREFIX}-${view}-${name}-${suffix}.png` });
+				if (PREFIX === 'after') await page.screenshot({ path: `${SHOTS}/${PREFIX}-${view}-${name}-${suffix}-full.png`, fullPage: true });
+			}
+		}
+	}
+	await page.emulateMedia({ colorScheme: 'light' });
+});
+
+test('the sidebar entry "Jetzt" shows the seats on top, the former content below, and leads to the card', async () => {
+	await page.setViewportSize({ width: 1280, height: 900 });
+	await page.goto('/for-you');
+	const entry = page.getByTestId('area-now');
+	await expect(entry).toHaveText('Jetzt');
+	await entry.click();
+	await expect(page).toHaveURL(/\/now$/);
+	await expect(entry).toHaveAttribute('aria-current', 'page');
+	const seats = page.getByTestId('seats-view');
+	await expect(seats.getByRole('heading', { name: 'Plätze', exact: true })).toBeVisible();
+	await expect(seats.getByTestId('seat-tile')).toHaveCount(5);
+	await expect(page.getByTestId('now-block')).toBeVisible(LIVE);
+	const top = (await seats.boundingBox())!;
+	expect((await page.getByTestId('now-block').boundingBox())!.y, 'seats come first').toBeGreaterThanOrEqual(top.y + top.height);
+	const busy = seats.locator('[data-seat="claude-1"]');
+	await expect(busy).toContainText('Konto #4 (Pro)');
+	await expect(busy).not.toContainText('f-16ebdb78');
+	await busy.getByRole('button', { name: `Karte „${CARD}“ öffnen` }).click();
+	await expect(page.getByTestId('card-dialog')).toHaveAttribute('aria-label', CARD);
+	await page.keyboard.press('Escape');
+});
+
+test('on the phone the tab bar has "Jetzt" and nothing overflows', async () => {
+	await page.setViewportSize({ width: 390, height: 844 });
+	await page.goto('/for-you');
+	await page.getByTestId('tab-now').click();
+	await expect(page).toHaveURL(/\/now$/);
+	await expect(page.getByTestId('tab-now')).toHaveAttribute('aria-current', 'page');
+	await expect(page.getByTestId('seat-tile')).toHaveCount(5);
+	const w = await page.evaluate(() => ({ doc: document.documentElement.scrollWidth, inner: window.innerWidth }));
+	expect(w.doc).toBeLessThanOrEqual(w.inner);
+});
+
+test('there is no second way: the old address leads to "Jetzt", "Für dich" has no line and no "Plätze" link', async () => {
+	await page.setViewportSize({ width: 1280, height: 900 });
+	await page.goto('/seats');
+	await expect(page).toHaveURL(/\/now$/);
+	await openNow();
+	await page.goto('/for-you');
+	await expect(page.getByTestId('for-you-more')).toBeVisible(LIVE);
+	await expect(page.getByTestId('now-entry')).toHaveCount(0);
+	const more = page.getByRole('navigation', { name: 'Weitere Ansichten' });
+	await expect(more.getByRole('link', { name: 'Plätze', exact: true })).toHaveCount(0);
+});

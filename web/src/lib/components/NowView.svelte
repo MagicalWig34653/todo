@@ -14,6 +14,7 @@
 	import EmptyState from './app/EmptyState.svelte';
 	import NowBlock from './now/NowBlock.svelte';
 	import NowProject from './now/NowProject.svelte';
+	import SeatsSection from './seats/SeatsSection.svelte';
 	import Radio from '@lucide/svelte/icons/radio';
 
 	const seen = seenView<NowAnswer>('now');
@@ -93,6 +94,8 @@
 			{/if}
 		{/snippet}
 	</PageHeader>
+	<!-- The seats come first, with their own loading, empty and error states; the former content follows (card DF6045E5). -->
+	<div class="mb-8 border-b pb-8"><SeatsSection /></div>
 	<div class="mb-4 empty:hidden"><WaitingDeploys /></div>
 
 	{#if loading && !data}

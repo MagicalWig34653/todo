@@ -1,5 +1,11 @@
 # Status
 
+## 22.12.2026: Plätze oben in „Jetzt“, „Jetzt“ wieder in der Navigation (`DF6045E5`, f-16ebdb78, Branch `brain/df6045e5-jetzt-plaetze`; kein Deploy)
+
+- Vorher geprüft: Die Plätze-Seite war vorhanden (`/seats`), aber nur über „Für dich“ → „Weitere Ansichten“ erreichbar; „Jetzt“ nur über eine Zeile auf „Für dich“.
+- Neu: `web/src/lib/components/seats/SeatsSection.svelte` oben in `NowView`, Bereich `now` in `areas.ts`, `/seats` → `/now`, Zeile „Jetzt“ auf „Für dich“ entfernt (`NowEntry.svelte`). Nur PWA, kein Vertrag und keine Migration.
+- Tests: `web/e2e/now-seats.spec.ts`, angepasste Specs; Ergebnis und CI im PR.
+
 ## 20.12.2026: Chat-Mitteilungen je Gespräch gebündelt (`AA4E4FDE`, f-e69cd764, PR #235; kein Deploy)
 
 - `aps.thread-id`: Kartengespräch `task:<Karte>` (Kommentar, @-Erwähnung), Projekt-Chat `chat:<Projekt>`; alles andere weiter im Projektstapel. Keine App-Änderung (die App übernimmt die `thread-id` des Servers), deshalb kein neuer TestFlight-Build; wirkt erst nach einem Server-Deploy.

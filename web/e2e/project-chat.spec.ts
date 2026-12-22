@@ -2,7 +2,6 @@ import { expect, test, type Page } from './support/systemprotokolle';
 import { mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { waitingTotal } from './support/nowLine';
 import { waitForStableVisuals } from './support/visuals';
 
 // Tab "Chat" of a project (card 1E22D7E9, concept 10.3). Needs a fresh backend database (bootstrap happens here); run on its own:
@@ -264,12 +263,7 @@ async function forYouNumber(p: Page): Promise<number> {
 	return (await mark.count()) === 0 ? 0 : Number(((await mark.innerText()).match(/\d+/) ?? ['0'])[0]);
 }
 
-/** The total in "Jetzt · n warten auf dich" (or "1 Frage und 2 Reviews warten auf dich") on the open page "Für dich"; 0 when the line is absent. */
-async function nowLineNumber(p: Page): Promise<number> {
-	const line = p.getByTestId('now-entry-waiting');
-	return (await line.count()) === 0 ? 0 : waitingTotal(await line.innerText());
-}
-/** R4: mark (sidebar / tab bar) and the "Jetzt" line of the open page show one number. */
+/** The number of the mark (sidebar / tab bar) on the open page; 0 when there is none. */
 async function markNumber(p: Page): Promise<number> {
 	const mark = p.getByTestId(/^(nav-mark-forYou|tab-attention)$/).first();
 	return (await mark.count()) === 0 ? 0 : Number(((await mark.innerText()).match(/\d+/) ?? ['0'])[0]);
@@ -295,7 +289,7 @@ test('a blocked role has a way forward: "Rolle anfragen" (B3)', async () => {
 	// The owner sees who asked in the project activity.
 	const feed = (await api(a, 'get', `/v1/activity?projectID=${projectID}`)) as { items: { kind: string; actorID: string }[] };
 	expect(feed.items.some((i) => i.kind === 'role.requested' && i.actorID.toLowerCase() === bID.toLowerCase())).toBeTruthy();
-	// R1: the open request counts at "Für dich" (sidebar / tab bar) and in "n warten auf dich", not only inside the list.
+	// R1: the open request counts at "Für dich" (sidebar / tab bar) and not only inside the list.
 	await expect.poll(() => forYouNumber(a), { message: 'number at "Für dich" with an open role request' }).toBeGreaterThan(before);
 	const counted = await forYouNumber(a);
 	expect(counted).toBe(before + 1);
@@ -304,15 +298,12 @@ test('a blocked role has a way forward: "Rolle anfragen" (B3)', async () => {
 	const ask = a.getByTestId('role-ask').filter({ hasText: 'Ben Gast bittet um die Rolle ‚Bearbeiten‘' });
 	await expect(ask).toBeVisible();
 	await expect(ask).toContainText('in Chatraum');
-	// R4: with the open request the mark and "Jetzt · n warten auf dich" on the same page show the same number.
-	await expect.poll(() => nowLineNumber(a), { message: 'Jetzt line counts the open request' }).toBe(counted);
-	expect(await markNumber(a)).toBe(counted);
+	// R4: the mark on the same page shows that number.
+	await expect.poll(() => markNumber(a), { message: 'the mark counts the open request' }).toBe(counted);
 	await ask.getByTestId('role-ask-grant').click();
 	await expect(a.getByTestId('role-ask')).toHaveCount(0);
 	// Granted: one less than with the open request (other numbers, e.g. read chats, may have moved in between).
 	await expect.poll(() => forYouNumber(a), { message: 'granted: the request no longer counts' }).toBeLessThan(counted);
-	await a.goto('/for-you');
-	await expect.poll(async () => (await nowLineNumber(a)) === (await markNumber(a)), { message: 'after the grant mark and Jetzt line agree' }).toBe(true);
 	const after = (await api(b, 'get', `/v1/projects/${projectID}/chat/role-request`)) as { role?: string | null };
 	expect(after.role ?? null).toBeNull();
 	// Granted: the button is gone and writing works.

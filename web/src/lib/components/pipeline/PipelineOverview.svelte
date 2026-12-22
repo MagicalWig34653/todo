@@ -586,7 +586,7 @@
 			<Button href="/seats" variant="ghost" class="pipeline-places text-ui-accent-ink" onclick={(event) => {
 				if (event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
 				event.preventDefault();
-				navigate({ view: 'seats' });
+				navigate({ view: 'now' });
 			}}>{t('nav.seats')}<ArrowUpRight aria-hidden="true" /></Button>
 		{/if}
 	</header>
