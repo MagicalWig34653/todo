@@ -1,5 +1,9 @@
 # Arbeitsplan
 
+## Checkpoint 22.12.2026 – Design v2, Einstellungen und Zugriff (`D4415A81`, f-db3e960b, Branch `brain/v2-settings`)
+
+Code umgebaut, vitest und svelte-check grün. Nächste Schritte: betroffene Specs (`scripts/web-check.sh settings-pages settings-hub permissions …`, Bilder mit `SETTINGS_PAGES_SHOTS`), dann PR und volle E2E. `AppearanceSettings` nach dem Merge des Übersicht-Branches.
+
 ## Checkpoint 22.12.2026 – Design v2, Grundlage (`9C1AE0C6`, f-7c821217)
 
 Grundlage und Komponentenkatalog stehen (siehe STATUS). Nächster Schritt: Übersicht und Board auf den Katalog umbauen und in `web/tests/catalog-rules.test.ts` (`REBUILT`) eintragen.
