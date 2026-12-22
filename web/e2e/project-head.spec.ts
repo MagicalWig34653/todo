@@ -1,0 +1,115 @@
+import { expect, test, type Page } from './support/systemprotokolle';
+import { mkdirSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { waitForStableVisuals } from './support/visuals';
+
+// Head of the project page, project chat and assistant in the v2 design (card BAF8C338). Needs a fresh backend database.
+// PROJECT_HEAD_SHOTS=1 writes the pictures to docs/screenshots/project-head.
+const BOOTSTRAP_TOKEN = process.env.BOOTSTRAP_TOKEN ?? 'dev-bootstrap-only';
+const shots = resolve(dirname(fileURLToPath(import.meta.url)), '../../docs/screenshots/project-head');
+
+test.describe.configure({ mode: 'serial' });
+let page: Page;
+let projectID = '';
+
+async function api(method: 'post' | 'patch', url: string, data: unknown) {
+	const res = await page.request[method](url, { data, headers: { 'Content-Type': 'application/json' } });
+	expect(res.ok(), `${method} ${url}: ${await res.text()}`).toBeTruthy();
+	return res.status() === 204 ? null : res.json();
+}
+
+test.beforeAll(async ({ browser }) => {
+	test.skip(browser.browserType().name() !== 'chromium', 'passkey needs the Chromium CDP virtual authenticator');
+	page = await (await browser.newContext({ viewport: { width: 1280, height: 860 } })).newPage();
+	const cdp = await page.context().newCDPSession(page);
+	await cdp.send('WebAuthn.enable');
+	await cdp.send('WebAuthn.addVirtualAuthenticator', {
+		options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true }
+	});
+	await page.goto('/setup');
+	await page.getByLabel('Einrichtungs- oder Einladungscode').fill(BOOTSTRAP_TOKEN);
+	await page.getByLabel('Anzeigename').fill('Jonas Berger');
+	await page.getByRole('button', { name: 'Passkey erstellen' }).click();
+	await expect(page.getByTestId('account-menu')).toBeVisible();
+	projectID = ((await api('post', '/v1/projects', { name: 'Hofladen-Webshop' })) as { id: string }).id;
+	const titles = ['Startseite', 'Produkttexte', 'Warenkorb bauen', 'Bezahlseite', 'Versandkosten'];
+	const ids: { id: string; version: number }[] = [];
+	for (const title of titles) ids.push((await api('post', '/v1/tasks', { projectID, title })) as { id: string; version: number });
+	for (const t of ids.slice(0, 2)) await api('patch', `/v1/tasks/${t.id}`, { status: 'done', version: t.version });
+	for (const body of ['Die Startseite ist online.', 'Sehr schön, dann kommt jetzt der Warenkorb.']) await api('post', `/v1/projects/${projectID}/comments`, { body });
+});
+test.afterAll(async () => {
+	await page?.context().close();
+});
+
+test('the head says how far the project is, next to a large name', async () => {
+	await page.goto(`/project/${projectID}`);
+	await expect(page.getByTestId('project-summary')).toContainText('2 von 5 Aufgaben erledigt');
+	await expect(page.getByTestId('task-heading')).toHaveText('Hofladen-Webshop');
+	await expect(page.getByTestId('task-heading')).toHaveCSS('font-weight', '300');
+});
+
+test('list, board and graph are one switch in the head, not in the menu', async () => {
+	const view = page.getByTestId('view-switch');
+	await view.getByRole('button', { name: 'Board', exact: true }).click();
+	await expect(page.getByTestId('board')).toBeVisible();
+	await view.getByRole('button', { name: 'Graph', exact: true }).click();
+	await expect(page.getByTestId('task-graph')).toBeVisible();
+	await view.getByRole('button', { name: 'Liste', exact: true }).click();
+	await expect(page.getByTestId('task-item').first()).toBeVisible();
+	await page.getByTestId('display-menu').click();
+	await expect(page.getByRole('dialog', { name: 'Anzeige' })).toBeVisible();
+	await expect(page.getByRole('dialog', { name: 'Anzeige' }).getByRole('button', { name: 'Board' })).toHaveCount(0);
+	await page.keyboard.press('Escape');
+});
+
+test('rename and description work as before', async () => {
+	await page.getByTestId('task-heading').getByRole('button').click();
+	await page.getByLabel('Projektname').fill('Hofladen-Shop');
+	await page.keyboard.press('Enter');
+	await expect(page.getByTestId('task-heading')).toHaveText('Hofladen-Shop');
+	await page.getByTestId('project-description').fill('Bestellungen aus dem Hofladen, Abholung am Freitag.');
+	await page.getByTestId('project-chat-tab-new').or(page.getByTestId('project-summary')).first().click();
+	await page.reload();
+	await expect(page.getByTestId('project-description')).toHaveValue('Bestellungen aus dem Hofladen, Abholung am Freitag.');
+});
+
+test('phone and tablet: nothing wider than the screen, chat and assistant reachable', async () => {
+	for (const [width, height] of [[390, 844], [820, 1180], [1280, 860]]) {
+		await page.setViewportSize({ width, height });
+		for (const path of ['', '/chat']) {
+			await page.goto(`/project/${projectID}${path}`);
+			await expect(page.getByTestId('project-content')).toBeVisible();
+			await waitForStableVisuals(page);
+			expect(await page.evaluate(() => document.documentElement.scrollWidth), `${path} @${width}`).toBeLessThanOrEqual(width);
+		}
+	}
+});
+
+test('pictures: light and dark, phone and desktop', async () => {
+	test.skip(!process.env.PROJECT_HEAD_SHOTS, 'only on request');
+	mkdirSync(shots, { recursive: true });
+	for (const scheme of ['light', 'dark'] as const) {
+		await page.emulateMedia({ colorScheme: scheme });
+		for (const [device, width, height] of [['desktop', 1280, 860], ['tablet', 820, 1180], ['phone', 390, 844]] as const) {
+			await page.setViewportSize({ width, height });
+			const shot = async (name: string) => {
+				await waitForStableVisuals(page);
+				await page.screenshot({ path: `${shots}/${name}-${device}-${scheme}.png` });
+			};
+			await page.goto(`/project/${projectID}`);
+			await expect(page.getByTestId('task-item').first()).toBeVisible();
+			await shot('project');
+			await page.goto(`/project/${projectID}/chat`);
+			if (device === 'phone') await page.getByTestId('chat-thread').first().click();
+			await expect(page.getByTestId('chat-message').first()).toBeVisible();
+			await shot('chat');
+			await page.goto(`/project/${projectID}`);
+			await page.getByTestId(width < 768 ? 'assistant-open-phone' : 'assistant-toggle').click();
+			await expect(page.getByTestId('assistant-panel')).toBeVisible();
+			await expect(page.getByTestId('assistant-panel').getByRole('status').filter({ hasText: 'wird geladen' })).toHaveCount(0);
+			await shot('assistant');
+		}
+	}
+});

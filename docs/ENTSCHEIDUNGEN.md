@@ -1265,3 +1265,11 @@ Konzept `docs/konzept-regelwerk.md`, noch nicht gebaut; F1–F7 darin entscheide
 - Haupttaste wie in v2 hell/dunkel statt Akzentfarbe; der Konto-Akzent bleibt für Verweise, Auswahlmarken und Fokus. Grund: die bestätigte Vorlage; in einer Stelle änderbar (`ui/button`).
 - Menüzeile, Dialog und leerer Zustand bleiben vorerst in `components/app/` und werden über `ui/` weitergereicht. Grund: ihre Nutzer gehören teils dem parallelen Seitenleisten-Auftrag (f-111eef72).
 - Bildvergleich der Katalogseite läuft gegen den Entwicklungsserver (eigener CI-Job im Playwright-Container), nicht gegen das Backend-Image; dort gibt es die Seite nicht.
+
+## 22.12.2026: Projektkopf, Projekt-Chat und Assistent im neuen Design (Karte BAF8C338)
+
+- Liste, Board und Graph sind ein Umschalter im Projektkopf und stehen nicht mehr im Menü „Anzeige“ (jede Funktion genau einmal). Grund: Vorlage v2 zeigt den Umschalter neben dem Projektnamen.
+- Kein eigener Knopf „Neue Aufgabe“ im Kopf, obwohl die Vorlage ihn zeigt: Anlegen gibt es schon (Kopfzeile „+“, Schnellzeile in Liste und Board). Grund: nichts doppelt.
+- Über dem Namen steht der Stand („2 von 5 Aufgaben erledigt“) und, was auf die Person wartet (dieselbe Zahl wie die Marke in der Seitenleiste).
+- Status als Ampel: Gelb für „wartet auf dich“ (offene Frage, Vorschlag des Assistenten), Rot für Fehler. In diesen Dateien keine Schrift in der Akzentfarbe (Prüfung in `web/tests/catalog-rules.test.ts`).
+- Reiter im Projekt bleiben echte Reiter (`role="tab"`, Zähler „n neu“): aus der Katalog-Taste in einer Mulde gebaut, weil der Katalog-Umschalter beides nicht kann.
