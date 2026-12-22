@@ -1,5 +1,11 @@
 # Status
 
+## 22.12.2026: Projektkopf, Projekt-Chat und Assistent im neuen Design (Karte `BAF8C338`, f-412741f9; Branch `brain/v2-project-head`, kein Deploy)
+
+- Neu: Projektkopf mit Stand-Zeile („13 von 20 Aufgaben erledigt · 1 Frage an dich“) und großem Titel; Ansicht Liste/Board/Graph als Umschalter im Kopf (nicht mehr im Menü „Anzeige“). Projekt-Chat und Assistent nutzen nur Katalog-Bausteine.
+- Prüfungen: `web/tests/project-head.test.ts`, `web/tests/catalog-rules.test.ts` (Seiten ergänzt), `web/e2e/project-head.spec.ts`; Rot-Belege `docs/belege/project-head-red.txt`, `project-head-e2e-red.txt`.
+- Offen: Farbwerte (Orange, Ampel) kommen mit `tokens.css` aus der Katalog-Session; `Segmented` kann noch keine Reiter mit Zähler (Projektreiter deshalb aus `Button`).
+
 ## 22.12.2026: Logo B2 in PWA und App (`AB57FEDE`, f-c052435c; kein Deploy)
 
 - Quelle `design/icon/logo.mjs` (B2, bis 64 px B); `web/scripts/build-icons.mjs` erzeugt `web/static` und `design/icon/apple`. Icon „Bausteine“ entfernt.

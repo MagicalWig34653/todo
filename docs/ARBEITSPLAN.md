@@ -1,5 +1,9 @@
 # Arbeitsplan
 
+## Checkpoint 22.12.2026 – Design v2: Projektkopf, Projekt-Chat, Assistent (`BAF8C338`, f-412741f9)
+
+- Branch `brain/v2-project-head`: Code und Tests committet; danach E2E, `origin/main` einmergen, PR, bei grüner CI mergen. Kein Deploy. Stand: `docs/STATUS.md`.
+
 ## Checkpoint 22.12.2026 – Design v2, Grundlage (`9C1AE0C6`, f-7c821217)
 
 Grundlage und Komponentenkatalog stehen (siehe STATUS). Nächster Schritt: Übersicht und Board auf den Katalog umbauen und in `web/tests/catalog-rules.test.ts` (`REBUILT`) eintragen.

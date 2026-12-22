@@ -119,8 +119,8 @@
 	{:else}
 		<div class={['surface-module overflow-hidden rounded-2xl', twoPane ? 'grid h-[min(46rem,calc(100dvh-23rem))] min-h-[22rem] grid-cols-[minmax(15rem,20rem)_1fr]' : '']}>
 			{#if twoPane || !opened}
-				<aside class={['flex min-h-0 flex-col gap-3 p-2', twoPane ? 'border-r' : 'overflow-y-auto']}>
-					<div class={['flex flex-col gap-3', twoPane && 'chat-scroll min-h-0 flex-1 overflow-y-auto']} data-testid="chat-thread-scroll">
+				<aside class={['bg-card flex min-h-0 flex-col gap-3 p-2', twoPane ? 'border-r' : 'overflow-y-auto']}>
+					<div class={['flex flex-col gap-3', twoPane && 'chat-scroll min-h-0 flex-1 overflow-y-auto px-1 pb-2']} data-testid="chat-thread-scroll">
 					<ChatThreadList threads={data.threads} selectedKey={selected.key} {filter} selfName={auth.user?.displayName} onfilter={(f) => (filter = f)} onpick={pick} />
 					</div>
 				</aside>

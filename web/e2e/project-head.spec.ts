@@ -102,7 +102,7 @@ test('pictures: light and dark, phone and desktop', async () => {
 			await expect(page.getByTestId('task-item').first()).toBeVisible();
 			await shot('project');
 			await page.goto(`/project/${projectID}/chat`);
-			if (device === 'phone') await page.getByTestId('chat-thread').first().click();
+			if (device !== 'desktop') await page.getByTestId('chat-thread').first().click();
 			await expect(page.getByTestId('chat-message').first()).toBeVisible();
 			await shot('chat');
 			await page.goto(`/project/${projectID}`);
