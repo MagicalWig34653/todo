@@ -133,6 +133,7 @@
 - [18.12.2026: Telefon-Warnzeile nur einmal, keine Pfade in Oberflächentexten (Karte 5D150E0E)](#18122026-telefon-warnzeile-nur-einmal-keine-pfade-in-oberflächentexten-karte-5d150e0e)
 - [19.12.2026: Gespeicherte Filter kennen Zuständigkeit, Meilenstein und Frist (Karte 88FBA735)](#19122026-gespeicherte-filter-kennen-zuständigkeit-meilenstein-und-frist-karte-88fba735)
 - [STATUS.md bleibt kurz (20.12.2026, Karte 94D54719)](#statusmd-bleibt-kurz-20122026-karte-94d54719)
+- [22.12.2026: Übersicht mit Widgets, Konzept (Karte 6D4BB1C9)](#22122026-übersicht-mit-widgets-konzept-karte-6d4bb1c9)
 
 ## Bestätigte Nutzervorgaben
 
@@ -1159,3 +1160,10 @@ Schlägt die Buchung fehl, wird nur gewarnt (Betrag im Log), ohne Wiederholung; 
   - Einstellungen am Rechner (ab 1024 px): nur die linke Liste; die Abschnitte der offenen Seite stehen als Unterpunkte darunter (`settings-sub-*`), die Sprungzeile (`settings-jump`) gibt es nur am Handy.
 - Grund: Am Handy waren nur Mo–Do sichtbar und Termine abgeschnitten, die Pille brach um, am Rechner standen zwei Auswahllisten übereinander.
 - Nachweis: `web/e2e/phone-calendar.spec.ts`.
+
+## 22.12.2026: Übersicht mit Widgets, Konzept (Karte 6D4BB1C9)
+
+- Vorschlag, noch nicht bestätigt (`docs/konzepte/dashboard-widgets.md`): Übersicht wird Startseite und ersetzt den kontoweiten „Überblick“; Board bleibt je Projekt; „im Plan“ aus Aufgaben- und Meilensteinterminen.
+- Technisch entschieden: Zahlen als `summary.dashboard` in `get_command_center` (kein eigenes Werkzeug); Auslastung aus `get_seats` und `get_system_status`; Anordnung im vorhandenen Einstellungsdokument je Konto (Vorarbeit `75aeebd2`); Pfeile statt Ziehen im ersten Wurf.
+- Grund: jede Funktion genau einmal (Oberfläche und MCP), keine neue Tabelle, keine zweite Seite.
+
