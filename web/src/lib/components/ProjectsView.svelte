@@ -25,7 +25,7 @@
 			.filter((p): p is Project => !!p)
 	);
 	let sections: ReturnType<typeof ProjectSections> | undefined = $state();
-	const row = 'flex min-h-11 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-sm font-medium text-foreground/85 transition-colors hover:bg-muted';
+	const row = 'flex min-h-11 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-sm font-medium text-foreground/85 transition-colors hover:bg-accent';
 </script>
 
 <section class="flex flex-col gap-4" data-testid="projects-view">

@@ -713,7 +713,7 @@
 						<div class={['contents', !moreFields && 'max-md:hidden']}>
 						<SideSection title={t('card.side.project')} testid="side-project">
 							{#if projectID}
-								<button type="button" class="hover:bg-muted -mx-1.5 flex min-h-8 min-w-0 items-center gap-2 rounded-lg px-1.5 text-left" data-testid="side-project-link" aria-label={t('card.side.openProject', { name: pathLabel || (project?.name ?? '') })} onclick={() => onopenproject(projectID)}>
+								<button type="button" class="hover:bg-accent -mx-1.5 flex min-h-8 min-w-0 items-center gap-2 rounded-lg px-1.5 text-left" data-testid="side-project-link" aria-label={t('card.side.openProject', { name: pathLabel || (project?.name ?? '') })} onclick={() => onopenproject(projectID)}>
 									<span class="shrink-0 font-semibold" style:color={workspace.colorOf(projectID)} aria-hidden="true">#</span>
 									<span class="min-w-0 [overflow-wrap:anywhere]">{pathLabel || project?.name || t('card.project')}</span>
 								</button>
@@ -790,7 +790,7 @@
 
 				{#if !isTask && projectID}
 					<SideSection title={t('card.side.project')} testid="side-project">
-						<button type="button" class="hover:bg-muted -mx-1.5 flex min-h-8 min-w-0 items-center gap-2 rounded-lg px-1.5 text-left" data-testid="side-project-link" onclick={() => onopenproject(projectID)}>
+						<button type="button" class="hover:bg-accent -mx-1.5 flex min-h-8 min-w-0 items-center gap-2 rounded-lg px-1.5 text-left" data-testid="side-project-link" onclick={() => onopenproject(projectID)}>
 							<span class="shrink-0 font-semibold" style:color={workspace.colorOf(projectID)} aria-hidden="true">#</span>
 							<span class="min-w-0 [overflow-wrap:anywhere]">{pathLabel || project?.name || t('card.project')}</span>
 						</button>

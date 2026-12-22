@@ -40,7 +40,7 @@
 
 <a
 	href="/now"
-	class="bg-card hover:bg-muted focus-visible:ring-ring/50 flex min-h-11 min-w-0 items-center gap-x-2.5 rounded-xl border px-3.5 py-2 text-sm shadow-card transition-colors outline-none focus-visible:ring-2"
+	class="bg-card hover:bg-accent focus-visible:ring-ring/50 flex min-h-11 min-w-0 items-center gap-x-2.5 rounded-xl border px-3.5 py-2 text-sm shadow-card transition-colors outline-none focus-visible:ring-2"
 	data-testid="now-entry"
 	onclick={open}
 >

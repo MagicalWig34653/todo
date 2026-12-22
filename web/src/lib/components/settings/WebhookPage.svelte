@@ -348,7 +348,7 @@
 					</div>
 				{/if}
 				<div class="flex flex-col gap-1">
-					<label class="hover:bg-muted/50 has-[:focus-visible]:ring-ring/50 flex min-h-10 w-fit cursor-pointer items-center gap-2.5 rounded-md pr-2 text-sm has-[:focus-visible]:ring-2">
+					<label class="hover:bg-accent has-[:focus-visible]:ring-ring/50 flex min-h-10 w-fit cursor-pointer items-center gap-2.5 rounded-md pr-2 text-sm has-[:focus-visible]:ring-2">
 						<Checkbox checked={settings?.enabled ?? false} disabled={!!busy} aria-describedby="wh-enabled-hint" onchange={(e) => setEnabled(e.currentTarget.checked, e.currentTarget)} data-testid="wh-enabled" />
 						<span>{t('webhook.enabled.label')}</span>
 					</label>
@@ -464,7 +464,7 @@
 				</div>
 				<form class="flex flex-col gap-3" onsubmit={saveExclusions} novalidate>
 					<div class="flex flex-col gap-1">
-						<label class="hover:bg-muted/50 has-[:focus-visible]:ring-ring/50 flex min-h-10 w-fit cursor-pointer items-center gap-2.5 rounded-md pr-2 text-sm has-[:focus-visible]:ring-2">
+						<label class="hover:bg-accent has-[:focus-visible]:ring-ring/50 flex min-h-10 w-fit cursor-pointer items-center gap-2.5 rounded-md pr-2 text-sm has-[:focus-visible]:ring-2">
 							<Checkbox bind:checked={withChildren} aria-describedby="wh-children-hint" data-testid="wh-with-children" />
 							<span>{t('webhook.exclusions.children')}</span>
 						</label>
@@ -475,7 +475,7 @@
 						<ul class="flex max-h-72 flex-col overflow-auto rounded-lg border p-1" data-testid="wh-project-list">
 							{#each rows as r (r.project.id)}
 								<li data-testid="wh-project" data-depth={r.depth}>
-									<label class="hover:bg-muted/50 has-[:focus-visible]:ring-ring/50 flex min-h-10 cursor-pointer items-center gap-2.5 rounded-md px-2 text-sm has-[:focus-visible]:ring-2" style:padding-inline-start="{0.5 + Math.min(r.depth, 6) * 1.25}rem">
+									<label class="hover:bg-accent has-[:focus-visible]:ring-ring/50 flex min-h-10 cursor-pointer items-center gap-2.5 rounded-md px-2 text-sm has-[:focus-visible]:ring-2" style:padding-inline-start="{0.5 + Math.min(r.depth, 6) * 1.25}rem">
 										<Checkbox checked={selected.has(r.project.id)} aria-label={r.label} onchange={() => toggle(r.project.id)} />
 										<span class="min-w-0 break-words">{r.project.name}</span>
 									</label>

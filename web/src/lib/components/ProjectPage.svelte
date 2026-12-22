@@ -323,7 +323,7 @@
 		     Where not even the arrow fits (320 px, wide fonts at 360 px) it goes: it follows the room, not the screen. -->
 		{#if trail.length}
 			{@const parent = trail[trail.length - 1]}
-			<button type="button" class="hit-area hover:bg-muted relative hidden size-8 shrink-0 items-center justify-center rounded-lg @min-[32px]:max-sm:inline-flex" aria-label={t('project.toParent', { name: parent.name })} onclick={() => onselect(parent.id)}>
+			<button type="button" class="hit-area hover:bg-accent relative hidden size-8 shrink-0 items-center justify-center rounded-lg @min-[32px]:max-sm:inline-flex" aria-label={t('project.toParent', { name: parent.name })} onclick={() => onselect(parent.id)}>
 				<ChevronLeft class="size-5" aria-hidden="true" />
 			</button>
 		{/if}
@@ -339,7 +339,7 @@
 			label={t('display.title')}
 			align="end"
 			testid="display-menu"
-			class="hover:bg-muted inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-[0.8rem] font-medium"
+			class="hover:bg-accent inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-[0.8rem] font-medium"
 			panelClass="w-72"
 		>
 			{#snippet trigger()}
@@ -413,7 +413,7 @@
 				</div>
 			{/snippet}
 		</Popover>
-		<Popover label={t('project.more')} align="end" class="hover:bg-muted inline-flex size-8 items-center justify-center rounded-lg" testid="project-more">
+		<Popover label={t('project.more')} align="end" class="hover:bg-accent inline-flex size-8 items-center justify-center rounded-lg" testid="project-more">
 			{#snippet trigger()}<Ellipsis class="size-4" aria-hidden="true" />{/snippet}
 			{#snippet children(close)}
 				<MenuItem onclick={() => { attempt(() => workspace.toggleFavorite(project.id)); close(); }}>
