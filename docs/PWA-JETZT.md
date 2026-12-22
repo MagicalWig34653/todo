@@ -1,8 +1,10 @@
-# PWA: Seite "Jetzt" und Schnellzugriff (Karten 692891DF, B0CF5F73)
+# PWA: Seite "Jetzt" (Karten 692891DF, B0CF5F73)
 
 Vertrag: `contracts/session-status.yaml` ab 1.4.0 (Feld `now`, `compact`), `projects[].builds[].id` ab 1.5.0, Entscheidung: ADR 0034 und Nachträge.
 
 ## Seite "Jetzt" (`/now`)
+
+Seit Karte DF6045E5 stehen oben die Plätze (`SeatsSection.svelte`, früher die Seite „Plätze“, `/seats` leitet weiter); darunter folgt der hier beschriebene Inhalt. „Jetzt“ ist ein Eintrag der Seitenleiste und der Tableiste; die frühere Kurzzeile auf „Für dich“ gibt es nicht mehr.
 
 Gestaltung "Leitstand" (Redesign 25.11.2026): erst die Zahlen, dann das Wichtige, Einzelheiten zugeklappt.
 
@@ -23,10 +25,6 @@ Kopf: Titel, Live-Zeichen, Stand. Darunter der Block aus `GET /v1/overview/now` 
 Sitzungen, deren Satz mit "Beendet" beginnt (Groß-/Kleinschreibung egal, nach Trim), erscheinen nirgends und zählen nicht. Relative Zeiten im Block richten sich nach `serverTime` (zwischen Abrufen mitgeführt). Aktualisierung über den zentralen Live-Dienst. Überschriften: `h2` Seite, `h3` Abschnitte, `h4` Karten und Projektabschnitte. Jede keyed `each` über Serverdaten nutzt eindeutige Schlüssel (`web/src/lib/keys.ts`, Absturz aus Karte B0CF5F73).
 
 Logik (rein): `web/src/lib/now.ts` (u. a. `nowTiles`, `groupBuilds`, `notListed`, `blockOf`, `isExpanded`) und `web/src/lib/previewText.ts`; Tests `web/tests/now.test.ts`, `now-block.test.ts`, `now-redesign.test.ts`. Texte: `web/src/lib/i18n/de-now.ts`.
-
-## Schnellzugriff vom Start
-
-Auf "Für dich" (`ForYouView.svelte`) steht unter der Überschrift ein schmaler Link "Jetzt · n laufen · m warten auf dich" (`NowEntry.svelte`, `data-testid="now-entry"`). Er lädt nur `GET /v1/overview/now?compact=true&limit=1` (Zähler aus `now.counts`, keine Projektdaten) beim Öffnen und bei Live-Hinweisen. Alter Server: der Link bleibt ohne Zähler.
 
 ## E2E
 

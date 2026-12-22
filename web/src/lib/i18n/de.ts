@@ -140,6 +140,7 @@ export const de = {
 	'nav.views': 'Ansichten',
 	'nav.areas': 'Bereiche',
 	'area.forYou': 'Für dich',
+	'area.now': 'Jetzt',
 	'area.tasks': 'Aufgaben',
 	'area.projects': 'Projekte',
 	'area.search': 'Suche',

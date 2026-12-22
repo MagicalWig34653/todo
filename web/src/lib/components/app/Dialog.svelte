@@ -27,8 +27,12 @@
 			(e) => !(e as HTMLInputElement).disabled && e.offsetParent !== null
 		);
 
+	// `open` may be a function binding (e.g. "file !== null"): without this, every change behind it would re-run the
+	// effect below and move the focus to the first button again.
+	const isOpen = $derived(open);
+
 	$effect(() => {
-		if (!open || !box) return;
+		if (!isOpen || !box) return;
 		returnTo = document.activeElement as HTMLElement | null;
 		// Large window (card detail): rendered at the end of <body>, everything else becomes inert so neither Tab nor a
 		// screen reader reaches the page behind the blurred backdrop. Moving and inerting happen before the focus moves in.
