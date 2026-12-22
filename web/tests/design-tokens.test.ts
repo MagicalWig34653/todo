@@ -32,6 +32,29 @@ describe.each([
 		expect(contrast(t.hover, t[surface])).toBeGreaterThanOrEqual(1.08);
 	});
 
+	/* The floating navigation (device rail and side panel) has its own surfaces. */
+	it.each(['device-top', 'device-bottom', 'device-hover'])('text reads on %s', (surface) => {
+		expect(t[surface]).toMatch(/^#/);
+		for (const ink of ['text', 'text-2']) expect(contrast(t[ink], t[surface]), ink).toBeGreaterThanOrEqual(4.5);
+	});
+	/* Accent text stands on the body itself (never on a hovered row). */
+	it.each(['device-top', 'device-bottom'])('accent text of every preset reads on %s', (surface) => {
+		for (const preset of ACCENT_PRESETS) expect(contrast(accentTokens(preset.hex, dark).ink, t[surface]), preset.id).toBeGreaterThanOrEqual(4.5);
+	});
+	it('accent text of every preset reads on the raised keys, also hovered', () => {
+		for (const preset of ACCENT_PRESETS) for (const surface of ['device-key', 'device-key-hover']) expect(contrast(accentTokens(preset.hex, dark).ink, t[surface]), `${preset.id} on ${surface}`).toBeGreaterThanOrEqual(4.5);
+	});
+	it('hovering a raised key is visible', () => {
+		expect(contrast(t['device-key-hover'], t['device-key'])).toBeGreaterThanOrEqual(1.08);
+	});
+	it('text reads in the recessed well', () => {
+		for (const ink of ['text', 'text-2']) for (const surface of ['device-well', 'device-well-hover']) expect(contrast(t[ink], t[surface]), `${ink} on ${surface}`).toBeGreaterThanOrEqual(4.5);
+	});
+	it('hovering in the navigation is visible', () => {
+		for (const surface of ['device-top', 'device-bottom']) expect(contrast(t['device-hover'], t[surface]), surface).toBeGreaterThanOrEqual(1.08);
+		expect(contrast(t['device-well-hover'], t['device-well'])).toBeGreaterThanOrEqual(1.08);
+	});
+
 	it('accent text of every preset reads on every surface', () => {
 		for (const preset of ACCENT_PRESETS) {
 			const { ink } = accentTokens(preset.hex, dark);
