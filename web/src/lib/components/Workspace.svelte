@@ -353,7 +353,7 @@
 			{:else}
 				<div class={['mx-auto', view === 'overview' || view === 'calendar' ? 'max-w-none' : view === 'pipeline' ? 'max-w-[1460px]' : view === 'costs' ? 'max-w-5xl' : 'max-w-4xl']}>
 					{#if view === 'forYou'}
-						<ForYouView onnow={() => go('now')} onview={go} onchat={openChat} />
+						<ForYouView onview={go} onchat={openChat} />
 					{:else if view === 'today' || view === 'upcoming' || view === 'upNext' || view === 'inbox' || view === 'calendar'}
 						<TasksView mode={view} onmode={go} />
 					{:else if view === 'projects'}
@@ -364,8 +364,6 @@
 						{#await import('./NowView.svelte')}{@render viewSkeleton()}{:then m}<m.default />{/await}
 					{:else if view === 'pipeline'}
 						{#await import('./pipeline/PipelineOverview.svelte')}{@render viewSkeleton()}{:then m}<m.default />{/await}
-					{:else if view === 'seats'}
-						{#await import('./seats/SeatsView.svelte')}{@render viewSkeleton()}{:then m}<m.default />{/await}
 					{:else if view === 'costs'}
 						{#await import('./CostsView.svelte')}{@render viewSkeleton()}{:then m}<m.default />{/await}
 					{:else if view === 'search'}
@@ -392,22 +390,24 @@
 		{#if !ui.wide}
 			<div class="device phone-dock-day p-1.5"><DayMeter strip /></div>
 		{/if}
-		<div class="device grid grid-cols-5 items-end px-1 py-1.5">
+		<div class="device flex flex-col px-1 py-1.5">
 			{#if workspace.attentionStale}
 				<!-- Phone: what is wrong and "Neu laden" right above the tabs, without opening the menu (acceptance round 3). -->
-				<div class="text-muted-foreground col-span-full flex h-11 items-center justify-center gap-1.5 border-b px-4 text-xs" data-testid="attention-stale-tab">
+				<div class="text-muted-foreground flex h-11 items-center justify-center gap-1.5 border-b px-4 text-xs" data-testid="attention-stale-tab">
 					<CloudOff class="size-3.5 shrink-0" aria-hidden="true" />
 					<span role="status" title={t('sidebar.attention.staleTitle')}>{t('sidebar.attention.stale')}</span>
 					<!-- Finger-sized (44 px, acceptance round 4). --><button type="button" class="text-ui-accent-ink min-h-11 min-w-11 px-2 font-medium hover:underline" onclick={() => workspace.reloadAttention()}>{t('sidebar.attention.reload')}</button>
 				</div>
 			{/if}
-			<!-- One tab per area (UX concept §3), the talk key between the second and the third. -->
-			{#each AREAS as a, i (a)}
-				{#if i === 2}
-					<div class="flex min-w-0 justify-center">{#if !ui.wide}<PhoneEntryButton variant="bar" />{/if}</div>
-				{/if}
-				{@render tabButton(a, a === 'forYou' ? { count: workspace.forYouCount, blocking: workspace.blockingCount, reviews: 0 } : undefined, a === 'projects' ? workspace.chatUnread?.total ?? 0 : 0)}
-			{/each}
+			<div class="grid auto-cols-fr grid-flow-col items-end">
+				<!-- One tab per area (UX concept §3), the talk key in the middle. -->
+				{#each AREAS as a, i (a)}
+					{#if i === Math.ceil(AREAS.length / 2)}
+						<div class="flex min-w-0 justify-center">{#if !ui.wide}<PhoneEntryButton variant="bar" />{/if}</div>
+					{/if}
+					{@render tabButton(a, a === 'forYou' ? { count: workspace.forYouCount, blocking: workspace.blockingCount, reviews: 0 } : undefined, a === 'projects' ? workspace.chatUnread?.total ?? 0 : 0)}
+				{/each}
+			</div>
 		</div>
 	</nav>
 	</div>
