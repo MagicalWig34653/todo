@@ -5,7 +5,8 @@
 - `design/icon/drafts-2026-12-22/`: A Haken aus Punkten, B Punktraster, C wachsender Haken, D zwei Punkte dick; hell/dunkel, eigene 16-px-Fassungen, ohne Blau/Violett.
 - Test `marks.test.mjs` rot (`docs/belege/logo-drafts-red.txt`), dann grün (`logo-drafts-green.txt`); PR-CI grün (Lauf 51026660984, `bc1d9ab6`).
 - Lino wählte B mit zweiter Punktreihe (Frage `0E838879`); B2 gebaut (`sheet-b2-*.png`, Test rot/grün `docs/belege/logo-drafts-b2-*.txt`).
-- Offen: Bestätigung von B2 (neue Frage an der Karte), danach Einbau in PWA und App.
+- Nach Abnahme: Bildzeile nennt die gezeichneten Punktzahlen, helle Akzentfarbe heißt „Ocker“, Belegbild mit Prüfhinweis; Test rot/grün `docs/belege/logo-drafts-abnahme-*.txt`. Gültige Anhänge: `3D49C371`, `478D8DD7` (A bis D), `A4BDB371`, `CE7B6291` (B/B2), `AD161C68` (Beleg).
+- Offen: Bestätigung von B2 (Frage `32392F67`), danach Einbau in PWA und App.
 
 ## 20.12.2026: Chat-Mitteilungen je Gespräch gebündelt (`AA4E4FDE`, f-e69cd764, PR #235; kein Deploy)
 
