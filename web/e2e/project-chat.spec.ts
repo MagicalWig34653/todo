@@ -253,9 +253,12 @@ test('event lines in the project chat and "Karte ohne Zugriff" for a card of a f
 test('a done card gets one done line after take over, review and accept (6CE66748)', async () => {
 	const project = ((await api(a, 'post', '/v1/projects', { name: 'Umzug' })) as { id: string }).id;
 	const card = ((await api(a, 'post', '/v1/tasks', { projectID: project, title: 'Kartons packen' })) as { id: string }).id;
-	await api(a, 'post', `/v1/projects/${project}/comments`, { body: 'Die Kartons sind gepackt, ich habe sie abgenommen.' });
+	await api(a, 'post', `/v1/projects/${project}/comments`, { body: 'Heute packen wir die Kartons für den Umzug.' });
+	// Event times have second precision: keep the steps apart, as they are in real use.
 	await api(a, 'post', `/v1/tasks/${card}/claim`, {});
+	await a.waitForTimeout(1100);
 	await api(a, 'post', `/v1/tasks/${card}/review`, { summary: 'Bitte ansehen' });
+	await a.waitForTimeout(1100);
 	await api(a, 'post', `/v1/tasks/${card}/review/decision`, { decision: 'accept' });
 	const out = resolve(dirname(fileURLToPath(import.meta.url)), '../../docs/screenshots/6ce66748-done-line');
 	mkdirSync(out, { recursive: true });
