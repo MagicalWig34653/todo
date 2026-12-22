@@ -81,12 +81,9 @@
 	{#if ui.wide && workspace.projects.length > 0}
 		<p class="text-muted-foreground px-2.5 text-sm" data-testid="projects-sidebar-hint">{t('projects.inSidebar')}</p>
 	{/if}
-	<!-- Phone: the tree is a module of its own. Desktop: only the dialog, the tree is the sidebar's. -->
-	{#if ui.wide || workspace.projects.length === 0}
+	<!-- Phone: the tree is a module of its own. One instance in every case, so its dialog survives the first project.
+	     Desktop: only the dialog, the tree is the sidebar's. -->
+	<div class={['flex flex-col gap-3', !ui.wide && workspace.projects.length > 0 && 'surface-module rounded-2xl p-2']}>
 		<ProjectSections bind:this={sections} selectedID={null} {onproject} {onshare} {onteams} dialogOnly={ui.wide} emptyHint={false} />
-	{:else}
-		<Card class="flex flex-col gap-3 p-2">
-			<ProjectSections bind:this={sections} selectedID={null} {onproject} {onshare} {onteams} emptyHint={false} />
-		</Card>
-	{/if}
+	</div>
 </section>
