@@ -246,8 +246,8 @@ test('the target can disable review cards, and a refused pull stays recoverable'
 	await row('kontakt.php').getByRole('combobox').selectOption('skip');
 	await row('about.php').getByRole('combobox').selectOption('fetch');
 	await view().getByTestId('deploy-transfer').click();
-	await expect(view().getByTestId('deploy-transfer-error')).toHaveText('GitHub ist gerade nicht erreichbar.');
-	expect(await textContrast(view().getByTestId('deploy-transfer-error').locator('p'))).toBeGreaterThanOrEqual(4.5);
+	await expect(view().getByTestId('deploy-fetch-error')).toHaveText('Holen ist fehlgeschlagen: GitHub ist gerade nicht erreichbar.');
+	expect(await textContrast(view().getByTestId('deploy-fetch-error').locator('p'))).toBeGreaterThanOrEqual(4.5);
 	await mockServer([pullRequestRule(branchPr)]);
 	await view().getByTestId('deploy-transfer').click();
 	await expect(view().getByTestId('deploy-branch-result')).toContainText('Pull Request #12');
@@ -352,41 +352,6 @@ test('a failed handover to the connection can be tried again from the result (ab
 	expect(await handed()).toBe(before + 1);
 });
 
-test('fetching together with a preselected upload asks first and can fetch only (Befund 4)', async () => {
-	const id = '896443cb-4d70-4c64-b527-ac2dcb554911';
-	const plan = { id, targetID, targetName: 'Beispiel Test', stage: 'test', kind: 'upload',
-		files: [{ action: 'upload', path: 'kontakt.php', serverPath: 'kontakt.php', reason: 'new' }],
-		written: [], summary: { upload: 1, delete: 0 }, blockers: [], blocked: false };
-	await mockServer([
-		pullRequestRule(branchPr),
-		{ url: `/v1/deploy-targets/${targetID}/plans`, method: 'POST', json: { ok: true, plan } },
-		{ url: `/v1/deploy-plans/${id}/reject`, method: 'POST', record: true, json: { ...plan, state: 'rejected' } },
-		{ url: `/v1/deploy-plans/${id}/approve`, method: 'POST', record: true, json: { ...plan, state: 'succeeded', written: ['kontakt.php'] } }
-	]);
-	await page.goto(`/project/${project.id}/deploy`);
-	// Only calls made in this test count (the record log lives for the whole session).
-	const before = (await sentBodies(page, '/pull-request')).length;
-	const fetched = async () => (await sentBodies(page, '/pull-request')).slice(before);
-	// kontakt.php stays on its preselected upload; only about.php is set to fetch.
-	await expect(row('kontakt.php').getByRole('combobox')).toHaveValue('upload');
-	await row('about.php').getByRole('combobox').selectOption('fetch');
-	await expect(view().getByTestId('deploy-transfer')).toHaveText('1 Änderung mit Beispiel Test synchronisieren, 1 Änderung holen (Pull Request)');
-	await view().getByTestId('deploy-transfer').click();
-	const approval = view().getByTestId('deploy-approval');
-	await expect(approval.getByRole('heading')).toHaveText('1 Änderung auf Beispiel Test hochladen und 1 Änderung als Pull Request holen?');
-	await expect(approval).toContainText('kontakt.php');
-	await expect(approval).toContainText('about.php');
-	await expect(approval).toContainText('Holen (Pull Request)');
-	// Nothing was written or fetched before the person decides.
-	expect(await sentBodies(page, `${id}/approve`)).toEqual([]);
-	expect(await fetched()).toEqual([]);
-	await approval.getByRole('button', { name: 'Nur holen, nichts hochladen' }).click();
-	await expect(view().getByTestId('deploy-branch-result')).toContainText('Pull Request #12 mit about.php');
-	expect(await fetched()).toEqual([{ repository: 'acme/example-site', paths: ['about.php'] }]);
-	expect(await sentBodies(page, `${id}/approve`)).toEqual([]);
-	expect(await sentBodies(page, `${id}/reject`)).toHaveLength(1);
-});
-
 test('single sections of a file are fetched: only they go into the pull request (Blöcke holen)', async () => {
 	await page.setViewportSize({ width: 1280, height: 900 });
 	await mockServer([
@@ -434,30 +399,88 @@ test('single sections of a file are fetched: only they go into the pull request 
 	await scheme('light');
 });
 
-test('chosen sections survive an upload that runs before the fetch (Blöcke holen)', async () => {
-	const id = '5d0b7f0a-3a52-4a0e-9d55-2b1a9f6c1e77';
-	const plan = { id, targetID, targetName: 'Beispiel Test', stage: 'test', kind: 'upload',
-		files: [{ action: 'upload', path: 'kontakt.php', serverPath: 'kontakt.php', reason: 'new' }],
-		written: [], summary: { upload: 1, delete: 0 }, blockers: [], blocked: false };
-	await mockServer([
-		pullRequestRule(branchPr),
-		{ url: `/v1/deploy-targets/${targetID}/plans`, method: 'POST', json: { ok: true, plan } },
-		{ url: `/v1/deploy-plans/${id}/request`, method: 'POST', json: { ...plan, state: 'requested' } },
-		{ url: `/v1/deploy-plans/${id}/approve`, method: 'POST', json: { ...plan, state: 'succeeded', written: ['kontakt.php'] } },
-		{ url: `/v1/deploy-targets/${targetID}/diff`, json: { ok: true, path: 'about.php', serverPath: 'about.php',
-			repoText: 'eins\n', serverText: 'EINS\n', repoSHA: 'r'.repeat(64), serverSHA: 's'.repeat(64), binary: false } }
-	]);
+const mixedID = '5d0b7f0a-3a52-4a0e-9d55-2b1a9f6c1e77';
+const mixedPlan = () => ({ id: mixedID, targetID, targetName: 'Beispiel Test', stage: 'test', kind: 'upload',
+	files: [{ action: 'upload', path: 'kontakt.php', serverPath: 'kontakt.php', reason: 'new' }],
+	written: [] as string[], summary: { upload: 1, delete: 0 }, blockers: [], blocked: false });
+
+/** about.php is chosen for "Holen", the preselected kontakt.php for the upload. */
+async function chooseMixed(extra: MockRule[]) {
+	await mockServer([pullRequestRule(branchPr), ...extra]);
 	await page.goto(`/project/${project.id}/deploy`);
 	const before = (await sentBodies(page, '/pull-request')).length;
-	await row('about.php').getByTestId('deploy-sync-open').click();
-	await view().getByTestId('deploy-diff-fetch-block').click();
+	await row('about.php').getByRole('combobox').selectOption('fetch');
 	await view().getByTestId('deploy-transfer').click();
+	return async () => (await sentBodies(page, '/pull-request')).slice(before);
+}
+
+test('mixed selection: the pull request exists even when the upload question is closed', async () => {
+	const fetched = await chooseMixed([
+		{ url: `/v1/deploy-targets/${targetID}/plans`, method: 'POST', json: { ok: true, plan: mixedPlan() } },
+		{ url: `/v1/deploy-plans/${mixedID}/reject`, method: 'POST', record: true, json: { ...mixedPlan(), state: 'rejected' } },
+		{ url: `/v1/deploy-plans/${mixedID}/approve`, method: 'POST', record: true, json: { ...mixedPlan(), state: 'succeeded', written: ['kontakt.php'] } }
+	]);
 	const approval = view().getByTestId('deploy-approval');
-	await expect(approval.getByTestId('deploy-approval-fetch')).toContainText('nur einzelne Abschnitte');
-	await approval.getByRole('button', { name: /hochladen.*holen/ }).click();
+	// The pull request is named above the upload question, and the question is about the upload only.
 	await expect(view().getByTestId('deploy-branch-result')).toContainText('Pull Request #12');
-	expect((await sentBodies(page, '/pull-request')).slice(before)).toEqual([expect.objectContaining({ baseCommit: commit,
-		blocks: [expect.objectContaining({ path: 'about.php' })] })]);
+	await expect(approval.getByRole('heading')).toHaveText('1 Änderung mit Beispiel Test synchronisieren?');
+	expect(await fetched()).toEqual([{ repository: 'acme/example-site', paths: ['about.php'] }]);
+	// Befund 4: nothing is written without the answer; closing the question rejects only the upload.
+	await approval.getByTestId('deploy-approval-cancel').click();
+	await expect(approval).toHaveCount(0);
+	expect(await sentBodies(page, `${mixedID}/approve`)).toEqual([]);
+	expect(await sentBodies(page, `${mixedID}/reject`)).toHaveLength(1);
+	await expect(view().getByTestId('deploy-branch-result').getByRole('link', { name: /Pull Request/ })).toHaveAttribute('href', branchPr.pullRequest.url);
+	await expect(row('about.php')).toContainText('Im Pull Request #12');
+	expect(await fetched()).toHaveLength(1);
+});
+
+test('mixed selection: the pull request exists when the upload fails', async () => {
+	const fetched = await chooseMixed([
+		{ url: `/v1/deploy-targets/${targetID}/plans`, method: 'POST', json: { ok: false, code: 'deploy_unreachable' } }
+	]);
+	await expect(view().getByTestId('deploy-transfer-error')).toHaveText('Hochladen hat nicht geklappt: Der Server ist nicht erreichbar.');
+	await expect(view().getByTestId('deploy-branch-result')).toContainText('Pull Request #12');
+	expect(await fetched()).toHaveLength(1);
+});
+
+test('mixed selection: a failed Holen is said plainly and the upload is still asked', async () => {
+	await mockServer([
+		pullRequestRule({ ok: false, code: 'deploy_github_failed' }),
+		{ url: `/v1/deploy-targets/${targetID}/plans`, method: 'POST', json: { ok: true, plan: mixedPlan() } }
+	]);
+	await page.goto(`/project/${project.id}/deploy`);
+	await row('about.php').getByRole('combobox').selectOption('fetch');
+	await view().getByTestId('deploy-transfer').click();
+	await expect(view().getByTestId('deploy-approval')).toBeVisible();
+	await expect(view().getByTestId('deploy-fetch-error')).toContainText('Holen ist fehlgeschlagen');
+	await expect(view().getByTestId('deploy-branch-result')).toHaveCount(0);
+});
+
+test('chosen sections are fetched before the upload is asked (Blöcke holen)', async () => {
+	const fetched = await (async () => {
+		await mockServer([
+			pullRequestRule(branchPr),
+			{ url: `/v1/deploy-targets/${targetID}/plans`, method: 'POST', json: { ok: true, plan: mixedPlan() } },
+			{ url: `/v1/deploy-plans/${mixedID}/request`, method: 'POST', json: { ...mixedPlan(), state: 'requested' } },
+			{ url: `/v1/deploy-plans/${mixedID}/approve`, method: 'POST', json: { ...mixedPlan(), state: 'succeeded', written: ['kontakt.php'] } },
+			{ url: `/v1/deploy-targets/${targetID}/diff`, json: { ok: true, path: 'about.php', serverPath: 'about.php',
+				repoText: 'eins\n', serverText: 'EINS\n', repoSHA: 'r'.repeat(64), serverSHA: 's'.repeat(64), binary: false } }
+		]);
+		await page.goto(`/project/${project.id}/deploy`);
+		const before = (await sentBodies(page, '/pull-request')).length;
+		await row('about.php').getByTestId('deploy-sync-open').click();
+		await view().getByTestId('deploy-diff-fetch-block').click();
+		await view().getByTestId('deploy-transfer').click();
+		return async () => (await sentBodies(page, '/pull-request')).slice(before);
+	})();
+	const approval = view().getByTestId('deploy-approval');
+	await expect(approval).toBeVisible();
+	expect(await fetched()).toEqual([expect.objectContaining({ baseCommit: commit, blocks: [expect.objectContaining({ path: 'about.php' })] })]);
+	await approval.getByTestId('deploy-approval-confirm').click();
+	await expect(view().getByTestId('deploy-result')).toContainText('Beispiel Test');
+	await expect(view().getByTestId('deploy-branch-result')).toContainText('Pull Request #12');
+	expect(await fetched()).toHaveLength(1);
 });
 
 test('on another branch Holen says it works from the default branch only (Befund 7)', async () => {
@@ -945,9 +968,20 @@ test('evidence: the review card goes to the agent connection (card D784060E), ph
 			await snap('gemischt-auswahl');
 			await view().getByTestId('deploy-transfer').click();
 			await unmark();
-			await expect(view().getByTestId('deploy-approval-fetch-only')).toBeVisible();
+			await expect(view().getByTestId('deploy-branch-result')).toContainText('Pull Request #12');
+			await expect(view().getByTestId('deploy-approval')).toBeVisible();
+			await mark('deploy-branch-result');
 			await mark('deploy-approval');
 			await snap('gemischt-rueckfrage');
+
+			// 4b. The upload cannot be prepared: the pull request is there all the same, both said plainly.
+			await open([pullRequestRule(branchPr), { url: `/v1/deploy-targets/${targetID}/plans`, method: 'POST', json: { ok: false, code: 'deploy_unreachable' } }], false);
+			await view().getByTestId('deploy-transfer').click();
+			await expect(view().getByTestId('deploy-branch-result')).toContainText('Pull Request #12');
+			await expect(view().getByTestId('deploy-transfer-error')).toBeVisible();
+			await mark('deploy-branch-result');
+			await mark('deploy-transfer-error');
+			await snap('gemischt-upload-fehler');
 
 			// 5. The switch in the target settings, on and off (not saved here).
 			await page.goto(route);
