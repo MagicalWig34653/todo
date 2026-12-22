@@ -8,7 +8,34 @@ const read = (path: string) => readFileSync(new URL(path, src), 'utf8');
  * Pages rebuilt on the component catalog (lib/components/ui). Add a page here in the same change that rebuilds it: from then
  * on it may not draw its own controls or bring its own colours.
  */
-const REBUILT = ['routes/catalog/+page.svelte'];
+const REBUILT = ['routes/catalog/+page.svelte',
+	// Seats, agents, Brain, "Now" and the flow view (card 6C4D0654).
+	'lib/components/AgentsView.svelte',
+	'lib/components/BrainView.svelte',
+	'lib/components/BrainAudio.svelte',
+	'lib/components/NowView.svelte',
+	'lib/components/now/NowActiveItem.svelte',
+	'lib/components/now/NowBlock.svelte',
+	'lib/components/now/NowProject.svelte',
+	'lib/components/now/NowTiles.svelte',
+	'lib/components/now/NowWaitingList.svelte',
+	'lib/components/now/ProjectMark.svelte',
+	'lib/components/pipeline/PipelineConnectors.svelte',
+	'lib/components/pipeline/PipelineDeployments.svelte',
+	'lib/components/pipeline/PipelineEntryFacts.svelte',
+	'lib/components/pipeline/PipelineOverview.svelte',
+	'lib/components/pipeline/PipelineVersions.svelte',
+	'lib/components/seats/BrainOrders.svelte',
+	'lib/components/seats/InstantSeatTile.svelte',
+	'lib/components/seats/QueueTile.svelte',
+	'lib/components/seats/SeatGroups.svelte',
+	'lib/components/seats/SeatTile.svelte',
+	'lib/components/seats/SeatsHeader.svelte',
+	'lib/components/seats/SeatsQueue.svelte',
+	'lib/components/seats/SeatsSection.svelte',
+	'lib/components/seats/SeatsVisibility.svelte',
+	'lib/components/seats/SharedSeatsBlock.svelte'
+];
 const OWN_CONTROL = /<(button|input|select|textarea|dialog)\b/;
 const FIXED_COLOUR = /#[0-9a-f]{3}(?:[0-9a-f]{3}(?:[0-9a-f]{2})?)?\b(?![\w-])|\b(?:rgba?|hsla?|oklch|oklab)\(|\b(?:bg|text|border|ring|fill|stroke|from|to)-(?:white|black|(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-\d{2,3})\b/i;
 
