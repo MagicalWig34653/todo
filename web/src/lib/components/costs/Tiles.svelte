@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { Card } from '#lib/components/ui/card/index.js';
 	import { t } from '#lib/i18n/index.js';
 	import { metricTile, type Metric, type Rating, type Thresholds } from '#lib/usage.js';
 	import { Badge, type BadgeVariant } from '#lib/components/ui/badge/index.js';
@@ -20,18 +21,20 @@
 </script>
 
 <section aria-labelledby="costs-metrics-title">
-	<h3 id="costs-metrics-title" class="mb-2 text-base font-semibold">{t('usage.metrics.title')}</h3>
+	<h3 id="costs-metrics-title" class="label-mono mb-2">{t('usage.metrics.title')}</h3>
 	<ul class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
 		{#each metrics as metric (metric.id)}
 			{@const tile = metricTile(metric, thresholds)}
 			{@const Icon = LOOK[tile.rating].icon}
-			<li class="bg-card flex min-w-0 flex-col gap-1.5 rounded-xl border p-3.5" data-testid="costs-tile" data-metric={tile.id} data-rating={tile.rating}>
+			<li class="flex min-w-0" data-testid="costs-tile" data-metric={tile.id} data-rating={tile.rating}>
+				<Card class="flex w-full flex-col gap-1.5">
 				<h4 class="text-muted-foreground text-[13px] font-medium">{tile.label}</h4>
 				<div class="flex flex-wrap items-center justify-between gap-2">
-					<span class="text-2xl leading-tight font-semibold">{tile.value}</span>
+					<span class="text-3xl leading-tight font-extralight tracking-tight" data-tabular>{tile.value}</span>
 					<Badge variant={LOOK[tile.rating].variant} data-testid="costs-rating"><Icon aria-hidden="true" />{tile.ratingLabel}</Badge>
 				</div>
 				<p class="text-muted-foreground text-[13px] leading-snug">{tile.why}</p>
+				</Card>
 			</li>
 		{/each}
 	</ul>
