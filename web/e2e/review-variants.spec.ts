@@ -571,7 +571,7 @@ test('dark scheme: texts, badge, variant cards, focus ring and the green choice 
 		const text: [string, Locator][] = [
 			['badge "Wahl nötig"', r.getByTestId('review-choice-badge')],
 			['hint line', r.getByTestId('review-variants-hint')],
-			['variant tag "Variante A"', card.locator('span.text-ui-accent-ink')],
+			['variant tag "Variante A"', card.locator('[data-slot="badge"]')],
 			['variant label', card.getByRole('heading', { level: 4 })],
 			['variant description', card.locator('p')],
 			['choose button text', card.getByTestId('review-variant-choose')],
@@ -583,9 +583,8 @@ test('dark scheme: texts, badge, variant cards, focus ring and the green choice 
 			report.push(`${name}: ${m.ratio} (${m.fg} on ${m.bg})`);
 			expect.soft(m.ratio, `dark text contrast: ${name}`).toBeGreaterThanOrEqual(4.5);
 		}
-		// The variant card against the row, and the focus indicators of the keyboard path (non-text contrast >= 3:1).
-		const cardBorder = await measure(card, 'border');
-		report.push(`card border: ${cardBorder.ratio}`);
+		// The focus indicators of the keyboard path (non-text contrast >= 3:1); the module card has no border, its ring is the outline.
+		const cardBaseline = await r.getByTestId('review-variant').nth(1).evaluate((el) => getComputedStyle(el).boxShadow);
 		const btn = choose(r, 'Wählen: Variante A, Eins A');
 		const baseline = await choose(r, 'Wählen: Variante B, Eins B').evaluate((el) => getComputedStyle(el).boxShadow);
 		await btn.focus();
@@ -595,8 +594,8 @@ test('dark scheme: texts, badge, variant cards, focus ring and the green choice 
 		await waitForStableVisuals(page);
 		const ring = await measure(btn, 'ring', baseline);
 		report.push(`focus ring of the button: ${ring.ratio} (${ring.fg} on ${ring.bg})`);
-		const focusedCard = await measure(card, 'border');
-		report.push(`card border while focused: ${focusedCard.ratio} (${focusedCard.fg} on ${focusedCard.bg})`);
+		const focusedCard = await measure(card, 'ring', cardBaseline);
+		report.push(`card ring while focused: ${focusedCard.ratio} (${focusedCard.fg} on ${focusedCard.bg})`);
 		expect.soft(Math.max(ring.ratio, focusedCard.ratio), 'a focus indicator reaches 3:1').toBeGreaterThanOrEqual(3);
 		expect.soft(focusedCard.ratio, 'focused card outline').toBeGreaterThanOrEqual(3);
 		expect.soft(ring.ratio, 'focus ring on the button').toBeGreaterThanOrEqual(3);
