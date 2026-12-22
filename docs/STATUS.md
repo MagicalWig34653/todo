@@ -4,7 +4,8 @@
 
 - Vorher geprüft: Die Plätze-Seite war vorhanden (`/seats`), aber nur über „Für dich“ → „Weitere Ansichten“ erreichbar; „Jetzt“ nur über eine Zeile auf „Für dich“.
 - Neu: `web/src/lib/components/seats/SeatsSection.svelte` oben in `NowView`, Bereich `now` in `areas.ts`, `/seats` → `/now`, Zeile „Jetzt“ auf „Für dich“ entfernt (`NowEntry.svelte`). Nur PWA, kein Vertrag und keine Migration.
-- Tests: `web/e2e/now-seats.spec.ts`, angepasste Specs; Ergebnis und CI im PR.
+- Tests: `web/e2e/now-seats.spec.ts` (Verhalten vorher rot, nachher grün), vitest 1498, svelte-check 0 Fehler, betroffene Playwright-Specs lokal grün; PR #243, Bilder `docs/screenshots/now-seats/`.
+- Offen: Linos Blick auf die entfallene Zeile „Jetzt“ auf „Für dich“; Merge; Karte im Board nachtragen.
 
 ## 20.12.2026: Chat-Mitteilungen je Gespräch gebündelt (`AA4E4FDE`, f-e69cd764, PR #235; kein Deploy)
 
