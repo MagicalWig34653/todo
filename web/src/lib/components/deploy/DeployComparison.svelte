@@ -74,10 +74,12 @@
 	let actions = $state<Record<string, Action>>({});
 	let transferring = $state(false);
 	let transferError = $state('');
+	/** Holen reports on its own: the upload that follows must not overwrite its message. */
+	let fetchError = $state('');
 	let verificationStale = $state(false);
 	let run = $state<DeployPlan | null>(null);
 	let pull = $state<BranchOutcome | null>(null);
-	let approval = $state<{ plan: DeployPlan; overwrite: boolean; fetch: FetchChoice; draft: boolean; own: boolean; restoresRemoved: boolean } | null>(null);
+	let approval = $state<{ plan: DeployPlan; overwrite: boolean; draft: boolean; own: boolean; restoresRemoved: boolean } | null>(null);
 	let plans = $state<DeployPlan[]>([]);
 	let plansStatus = $state<'loading' | 'failed' | 'ready'>('loading');
 	let plansMessage = $state('');
@@ -190,7 +192,7 @@
 		compareStep = 1;
 		cancelled = false;
 		compareError = '';
-		if (!preserveResult) { transferError = ''; alreadyOpen = undefined; }
+		if (!preserveResult) { transferError = ''; fetchError = ''; alreadyOpen = undefined; }
 		try {
 			if (!info?.ok || resetRepository) {
 				const next = await api.deployGitHub(target.id, repository || undefined, signal);
@@ -266,9 +268,16 @@
 		if (selected.length === 0) return;
 		retryFailed = false;
 		alreadyOpen = undefined;
-		pull = await fetchToBranch(api, {
-			target, repository: from, paths: selected.map(pathLabel), blocks, baseCommit: commit, reviewCard: target.reviewCardOnFetch !== false
-		});
+		fetchError = '';
+		const failed = (reason: unknown) => { fetchError = t('deploy.variant.fetchFailed', { reason: deployErrorText(reason) }); };
+		try {
+			pull = await fetchToBranch(api, {
+				target, repository: from, paths: selected.map(pathLabel), blocks, baseCommit: commit, reviewCard: target.reviewCardOnFetch !== false
+			});
+		} catch (error) {
+			failed(error);
+			return;
+		}
 		if (!pull.ok) {
 			const open = pull.pr?.pullRequest?.number;
 			if (pull.code === 'deploy_pull_already_open' && open) {
@@ -285,7 +294,7 @@
 				for (const file of selected) actions[key(file)] = 'skip';
 				return;
 			}
-			transferError = deployErrorText(pull.code);
+			failed(pull.code);
 			return;
 		}
 		const opened = pull.pr?.pullRequest;
@@ -382,7 +391,7 @@
 		onhistory();
 	}
 
-	async function approve(plan: DeployPlan, overwrite: boolean, toFetch: FetchChoice) {
+	async function approve(plan: DeployPlan, overwrite: boolean) {
 		if (plan.state === 'planned') await api.requestDeployPlan(plan.id);
 		run = await api.approveDeployPlan(plan.id, overwrite, plan.stage === 'prod');
 		if (historyOpen) {
@@ -397,13 +406,12 @@
 			return;
 		}
 		await readComparison(false, true);
-		await fetchFiles(toFetch);
 	}
 
-	async function showApproval(plan: DeployPlan, options: { overwrite?: boolean; fetch?: FetchChoice; draft?: boolean; restoresRemoved?: boolean } = {}) {
-		const { overwrite = false, fetch = fetchChoice([]), draft = false, restoresRemoved = false } = options;
+	async function showApproval(plan: DeployPlan, options: { overwrite?: boolean; draft?: boolean; restoresRemoved?: boolean } = {}) {
+		const { overwrite = false, draft = false, restoresRemoved = false } = options;
 		transferError = '';
-		approval = { plan, overwrite, fetch, draft, own: draft || plan.ownProposal === true, restoresRemoved };
+		approval = { plan, overwrite, draft, own: draft || plan.ownProposal === true, restoresRemoved };
 		await tick();
 		approvalHeading?.focus();
 	}
@@ -412,61 +420,63 @@
 		if (transferring || loading || verificationStale || compareError || missingPath || !source || !count) return;
 		transferring = true;
 		transferError = '';
+		fetchError = '';
 		run = null;
 		pull = null;
+		/** Next to a Holen the message must say which of the two failed. */
+		let withFetch = false;
+		const uploadFailed = (text: string) => (withFetch ? t('deploy.variant.uploadFailed', { reason: text }) : text);
 		try {
-			if (!uploads.length && !deletes.length) {
-				await fetchFiles(fetchChoice(fetches));
-				return;
-			}
 			const selected = new Map([...uploads.map((file) => [key(file), 'upload'] as const), ...deletes.map((file) => [key(file), 'delete'] as const)]);
 			const toFetch = fetchChoice([...fetches]);
+			// Card E5A5DEC2: Holen runs at once and first; it never waits for the upload or its approval.
+			withFetch = toFetch.files.length > 0;
+			await fetchFiles(toFetch);
+			if (!selected.size) return;
 			const overrides = new Set(uploads.filter((file) => action(file) === 'overwrite').map(key));
 			const result = await api.createDeployPlan(target.id, {
 				repository: source.repository, ref: source.commit, only: uploads.map(key), deletes: deletes.map(key),
 				...(uploads.some((file) => partial[key(file)]) ? { partial: uploads.flatMap((file) => partial[key(file)] ?? []) } : {})
 			});
 			if (!result.ok || !result.plan) {
-				transferError = deployErrorText(result.code);
+				transferError = uploadFailed(deployErrorText(result.code));
 				return;
 			}
 			const plan = result.plan;
 			if (plan.blocked && (!plan.overridable || plan.blockers.some((item) => !overrides.has(item.serverPath)))) {
 				transferError = t('deploy.variant.changedSinceCompare');
 				if (plan.blockers.length) transferError += ` ${blockerText(plan.blockers[0])}`;
+				transferError = uploadFailed(transferError);
 				return;
 			}
 			if (plan.files.length !== selected.size || plan.files.some((file) => selected.get(file.serverPath) !== file.action)) {
-				transferError = t('deploy.variant.skipped');
+				transferError = uploadFailed(t('deploy.variant.skipped'));
 				return;
 			}
 			const draft = { ...plan, state: 'planned' };
-			// Befund 4: fetching together with uploads asks first; nothing preselected is written silently.
+			// Befund 4: an upload next to a fetch asks first; nothing preselected is written silently.
 			if (plan.stage === 'prod' || target.stage === 'prod' || deletes.length || overrides.size || toFetch.files.length) {
-				await showApproval(draft, { overwrite: plan.blocked, fetch: toFetch, draft: true });
+				await showApproval(draft, { overwrite: plan.blocked, draft: true });
 			} else {
-				await approve(draft, false, toFetch);
+				await approve(draft, false);
 				await readPlans();
 			}
 		} catch (error) {
-			transferError = deployErrorText(error);
+			transferError = uploadFailed(deployErrorText(error));
 		} finally {
 			transferring = false;
 		}
 	}
 
-	async function settleApproval(action: 'approve' | 'cancel' | 'back' | 'fetchOnly') {
+	async function settleApproval(action: 'approve' | 'cancel' | 'back') {
 		if (!approval || transferring) return;
-		const { plan, overwrite, fetch, draft } = approval;
+		const { plan, overwrite, draft } = approval;
 		transferring = true;
 		transferError = '';
 		try {
 			if (action === 'cancel') await api.rejectDeployPlan(plan.id);
-			else if (action === 'fetchOnly') {
-				await api.rejectDeployPlan(plan.id);
-				await fetchFiles(fetch);
-			} else if (action === 'approve' && (draft ? !plan.blocked || plan.overridable : canApprove(plan))) {
-				await approve(plan, overwrite, fetch);
+			else if (action === 'approve' && (draft ? !plan.blocked || plan.overridable : canApprove(plan))) {
+				await approve(plan, overwrite);
 			}
 			if (action !== 'back') await readPlans();
 			approval = null;
@@ -500,7 +510,7 @@
 			} else if (plan.stage === 'prod' || plan.blocked || previous.kind === 'rollback') {
 				await showApproval(plan, { draft: true, restoresRemoved: takesBack(plans, previous) });
 			} else {
-				await approve(plan, false, fetchChoice([]));
+				await approve(plan, false);
 				await readPlans();
 			}
 		} catch (error) {
@@ -511,6 +521,50 @@
 	}
 </script>
 
+<!-- What Holen did: shown in the compare view and above the upload question. -->
+{#snippet fetchOutcome()}
+	{#if fetchError}
+		<div class="border-destructive/40 bg-destructive/5 rounded-xl border px-4 py-3 text-sm" data-testid="deploy-fetch-error" role="alert">
+			<p class="font-medium text-red-800 [overflow-wrap:anywhere] dark:text-red-300">{fetchError}</p>
+		</div>
+	{/if}
+	{#if alreadyOpen}
+		<div role="status" class="bg-card flex flex-wrap items-center gap-3 rounded-xl border px-4 py-3 text-sm" data-testid="deploy-pull-already-open">
+			<span class="[overflow-wrap:anywhere]">{t('deploy.branch.alreadyOpen', { n: alreadyOpen.number })}</span>
+			{#if alreadyOpen.url}<a class="text-ui-accent-ink underline" href={alreadyOpen.url} target="_blank" rel="noopener noreferrer">{t('deploy.sync.prLink')}</a>{/if}
+		</div>
+	{/if}
+	{#if githubOff}
+		<div class="border-destructive/40 bg-destructive/5 flex flex-col gap-1 rounded-xl border px-4 py-3 text-sm" data-testid="deploy-github-off" role="alert">
+			<p class="font-medium text-red-800 [overflow-wrap:anywhere] dark:text-red-300">{deployErrorText(githubOff)}</p>
+			<p class="[overflow-wrap:anywhere]">{t('deploy.branch.githubOffNext')}</p>
+			{#if conflicts}<p class="[overflow-wrap:anywhere]" data-testid="deploy-github-off-conflicts">{t(writeEnabled ? 'deploy.branch.githubOffConflicts' : 'deploy.branch.githubOffConflictsRead')}</p>{/if}
+		</div>
+	{/if}
+	{#if pull?.ok && pull.pr?.pullRequest}
+		<div role="status" class="bg-card flex flex-wrap items-center gap-3 rounded-xl border px-4 py-3 text-sm" data-testid="deploy-branch-result">
+			<span class="font-semibold">{t(pull.pr.files?.length === 1 ? 'deploy.branch.openedOne' : 'deploy.branch.opened', { n: pull.pr.pullRequest.number, count: pull.pr.files?.length ?? 0, path: pull.pr.files?.[0]?.serverPath ?? pull.pr.files?.[0]?.path ?? '' })}</span>
+			<a class="text-ui-accent-ink underline" href={pull.pr.pullRequest.url} target="_blank" rel="noopener noreferrer">{t('deploy.sync.prLink')}</a>
+			{#if pull.card}{@const cardID = pull.card.id}<a class="text-ui-accent-ink underline" href={buildPath({ view: 'project', projectID: target.projectID, sub: 'deploy', card: { type: 'task', id: cardID } })}
+				onclick={(e: MouseEvent) => {
+					// The shell applies routes on popstate only: a plain click opens the card window itself, a new tab keeps the link.
+					if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+					e.preventDefault();
+					cardDetail.open({ type: 'task', id: cardID });
+				}}>{t('deploy.branch.cardLink')}</a>{/if}
+			{#if pull.cardFailed}<span>{t('deploy.branch.cardFailed')}</span>{/if}
+			{#if pull.connection}<span data-testid="deploy-branch-connection">{t('deploy.branch.cardFor', { name: pull.connection.name })}</span>{/if}
+			{#if pull.noConnection}<span data-testid="deploy-branch-connection">{t('deploy.branch.cardNoConnection')}</span>{/if}
+			{#if pull.connectionFailed}
+				<span data-testid="deploy-branch-connection">{t('deploy.branch.cardConnectionFailed', { name: pull.retryConnection?.name ?? '' })}</span>
+				{#if pull.retryConnection}<Button size="sm" variant="outline" disabled={transferring} data-testid="deploy-branch-retry-connection" onclick={() => void retryHandover()}>{t('deploy.branch.retryConnection', { name: pull.retryConnection.name })}</Button>{/if}
+				{#if retryFailed}<span class="basis-full font-medium text-red-800 dark:text-red-300" role="alert" data-testid="deploy-branch-retry-failed">{t('deploy.branch.retryFailed')}</span>{/if}
+			{/if}
+			{#if pull.noCard}<span data-testid="deploy-branch-no-card">{t('deploy.branch.noCard')}</span>{/if}
+		</div>
+	{/if}
+{/snippet}
+
 {#if approval}
 	{@const plan = approval.plan}
 	{@const undoing = plan.kind === 'rollback'}
@@ -518,11 +572,10 @@
 	{@const red = plan.stage === 'prod' || plan.summary.delete > 0 || reapplying}
 	{@const mayConfirm = writeEnabled && (approval.draft ? !plan.blocked || plan.overridable : canApprove(plan))}
 	{@const origin = planSource(plan)}
-	{@const mixed = approval.draft && approval.fetch.files.length > 0 && !undoing}
+	{@render fetchOutcome()}
 	<div class="bg-card flex flex-col gap-4 rounded-xl border p-4 sm:p-5" data-testid="deploy-approval">
 		<h2 bind:this={approvalHeading} tabindex="-1" class="text-xl font-semibold">
 			{undoing ? t(reapplying ? 'deploy.variant.reapplyQuestion' : 'deploy.variant.undoQuestion', { target: plan.targetName })
-				: mixed ? t(plan.summary.delete ? 'deploy.variant.mixedSyncQuestion' : 'deploy.variant.mixedQuestion', { changes: changes(plan.files.length), target: plan.targetName, fetches: changes(approval.fetch.files.length) })
 				: t('deploy.variant.question', { changes: changes(plan.files.length), target: plan.targetName })}
 		</h2>
 		<p class="text-muted-foreground text-sm">{t('deploy.variant.backup')}</p>
@@ -553,14 +606,6 @@
 					</span>
 				</li>
 			{/each}
-			{#if mixed}
-				{#each approval.fetch.files as file (key(file))}
-					<li class="flex flex-wrap justify-between gap-2 px-3 py-2 text-sm [overflow-wrap:anywhere]" data-testid="deploy-approval-fetch">
-						<span class="font-medium">{pathLabel(file)}</span>
-						<span class="text-muted-foreground">{t('deploy.variant.fetchPr')}{#if approval.fetch.blocks.some((b) => b.path === file.serverPath)}{' · '}{t('deploy.variant.fetchSectionsOnly')}{/if}</span>
-					</li>
-				{/each}
-			{/if}
 		</ul>
 		{#if plan.blocked}
 			<!-- The same explanation, diff and pull request as on the history card, with the checkbox the text names (abnahme f-84961703, B1, B4). -->
@@ -586,14 +631,10 @@
 			{/if}
 			<Button variant="outline" disabled={transferring} data-testid="deploy-approval-cancel" onclick={() => void settleApproval('cancel')}>
 				{t(approval.draft ? 'common.cancel' : approval.own ? 'deploy.plans.withdraw' : 'deploy.plans.reject')}</Button>
-			{#if mixed}
-				<Button variant="outline" disabled={transferring} class="h-auto min-h-9 max-w-full whitespace-normal [overflow-wrap:anywhere]" data-testid="deploy-approval-fetch-only" onclick={() => void settleApproval('fetchOnly')}>{t('deploy.variant.fetchOnlyNoUpload')}</Button>
-			{/if}
 			{#if mayConfirm}
 				<Button variant={red ? 'destructive' : 'default'} disabled={transferring || (plan.blocked && !approval.overwrite)}
 					class={['h-auto min-h-9 max-w-full whitespace-normal px-3 py-2 [overflow-wrap:anywhere]', red && warningButton]} data-testid="deploy-approval-confirm" onclick={() => void settleApproval('approve')}>
 					{transferring ? t('deploy.variant.busy') : undoing ? t(reapplying ? 'deploy.variant.approveReapply' : 'deploy.variant.approveUndo', { target: plan.targetName })
-						: mixed ? t('deploy.variant.approveMixed', { changes: changes(plan.files.length), target: plan.targetName, fetches: changes(approval.fetch.files.length) })
 						: t('deploy.variant.approve', { changes: changes(plan.files.length), target: plan.targetName })}
 				</Button>
 			{/if}
@@ -687,19 +728,7 @@
 				<p class="font-medium text-red-800 [overflow-wrap:anywhere] dark:text-red-300">{transferError}</p>
 			</div>
 		{/if}
-		{#if alreadyOpen}
-			<div role="status" class="bg-card flex flex-wrap items-center gap-3 rounded-xl border px-4 py-3 text-sm" data-testid="deploy-pull-already-open">
-				<span class="[overflow-wrap:anywhere]">{t('deploy.branch.alreadyOpen', { n: alreadyOpen.number })}</span>
-				{#if alreadyOpen.url}<a class="text-ui-accent-ink underline" href={alreadyOpen.url} target="_blank" rel="noopener noreferrer">{t('deploy.sync.prLink')}</a>{/if}
-			</div>
-		{/if}
-		{#if githubOff}
-			<div class="border-destructive/40 bg-destructive/5 flex flex-col gap-1 rounded-xl border px-4 py-3 text-sm" data-testid="deploy-github-off" role="alert">
-				<p class="font-medium text-red-800 [overflow-wrap:anywhere] dark:text-red-300">{deployErrorText(githubOff)}</p>
-				<p class="[overflow-wrap:anywhere]">{t('deploy.branch.githubOffNext')}</p>
-				{#if conflicts}<p class="[overflow-wrap:anywhere]" data-testid="deploy-github-off-conflicts">{t(writeEnabled ? 'deploy.branch.githubOffConflicts' : 'deploy.branch.githubOffConflictsRead')}</p>{/if}
-			</div>
-		{/if}
+		{@render fetchOutcome()}
 		{#if run}
 			<div class="bg-card flex flex-wrap items-center gap-3 rounded-xl border px-4 py-3" data-testid="deploy-result">
 				<div class="min-w-0 basis-full text-sm [overflow-wrap:anywhere] sm:flex-1">
@@ -731,28 +760,6 @@
 				{#if canDeploy && run.canRollback}
 					<Button size="sm" variant="outline" disabled={transferring} onclick={() => run && void undo(run)}>{t(takesBack(plans, run) ? 'deploy.variant.returnToRemovedVersion' : 'deploy.variant.undo')}</Button>
 				{/if}
-			</div>
-		{/if}
-		{#if pull?.ok && pull.pr?.pullRequest}
-			<div role="status" class="bg-card flex flex-wrap items-center gap-3 rounded-xl border px-4 py-3 text-sm" data-testid="deploy-branch-result">
-				<span class="font-semibold">{t(pull.pr.files?.length === 1 ? 'deploy.branch.openedOne' : 'deploy.branch.opened', { n: pull.pr.pullRequest.number, count: pull.pr.files?.length ?? 0, path: pull.pr.files?.[0]?.serverPath ?? pull.pr.files?.[0]?.path ?? '' })}</span>
-				<a class="text-ui-accent-ink underline" href={pull.pr.pullRequest.url} target="_blank" rel="noopener noreferrer">{t('deploy.sync.prLink')}</a>
-				{#if pull.card}{@const cardID = pull.card.id}<a class="text-ui-accent-ink underline" href={buildPath({ view: 'project', projectID: target.projectID, sub: 'deploy', card: { type: 'task', id: cardID } })}
-					onclick={(e: MouseEvent) => {
-						// The shell applies routes on popstate only: a plain click opens the card window itself, a new tab keeps the link.
-						if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
-						e.preventDefault();
-						cardDetail.open({ type: 'task', id: cardID });
-					}}>{t('deploy.branch.cardLink')}</a>{/if}
-				{#if pull.cardFailed}<span>{t('deploy.branch.cardFailed')}</span>{/if}
-				{#if pull.connection}<span data-testid="deploy-branch-connection">{t('deploy.branch.cardFor', { name: pull.connection.name })}</span>{/if}
-				{#if pull.noConnection}<span data-testid="deploy-branch-connection">{t('deploy.branch.cardNoConnection')}</span>{/if}
-				{#if pull.connectionFailed}
-					<span data-testid="deploy-branch-connection">{t('deploy.branch.cardConnectionFailed', { name: pull.retryConnection?.name ?? '' })}</span>
-					{#if pull.retryConnection}<Button size="sm" variant="outline" disabled={transferring} data-testid="deploy-branch-retry-connection" onclick={() => void retryHandover()}>{t('deploy.branch.retryConnection', { name: pull.retryConnection.name })}</Button>{/if}
-					{#if retryFailed}<span class="basis-full font-medium text-red-800 dark:text-red-300" role="alert" data-testid="deploy-branch-retry-failed">{t('deploy.branch.retryFailed')}</span>{/if}
-				{/if}
-				{#if pull.noCard}<span data-testid="deploy-branch-no-card">{t('deploy.branch.noCard')}</span>{/if}
 			</div>
 		{/if}
 		{#if comparison}
