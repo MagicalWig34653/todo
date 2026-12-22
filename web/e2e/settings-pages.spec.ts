@@ -157,7 +157,7 @@ test('phone: an account row keeps the name whole and shows its action as a butto
 	const id = (await row.locator('code').boundingBox())!;
 	expect(id.height, 'the account ID takes at most two lines').toBeLessThan(40);
 	const toggle = row.locator('[data-testid^="admin-toggle-"]');
-	await expect(toggle).toHaveClass(/border-border/);
+	await expect(toggle).toHaveClass(/surface-key/);
 	await page.setViewportSize({ width: 1280, height: 800 });
 });
 
