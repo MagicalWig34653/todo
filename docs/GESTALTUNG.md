@@ -22,9 +22,17 @@ Design-Bibliothek; Farben, Schrift und Bewegung nur über die gemeinsamen Variab
 | Dialog | `dialog` |
 | Punkte-Display | `dot-display` |
 | Striche | `ticks` |
+| Marke (Zahl, Datum, Angabe) | `badge` |
+| Status als Ampel | `status` |
+| Legende | `legend` |
+| Schalter | `switch` |
+| Drehregler-Anzeige | `dial` |
+| Zahlenzeilen | `stat-list` |
+| Seitenkopf | `page-header` |
+| Kürzel | `avatar` |
 | Leerer Zustand | `empty-state` |
 
-`menu-item`, `dialog` und `empty-state` reichen noch auf die Dateien in `components/app/` weiter (eine Umsetzung, zwei
+`menu-item`, `dialog`, `empty-state`, `page-header` und `avatar` reichen noch auf die Dateien in `components/app/` weiter (eine Umsetzung, zwei
 Importwege). Sie ziehen beim Umbau der Seiten um.
 
 **Katalogseite:** `/catalog` im Entwicklungsserver (`npm run dev`), jeder Baustein mit seinen Zuständen und Beispielcode.
@@ -71,6 +79,7 @@ Bewegung stehen ausschließlich in den vier Dateien oben und in `ui/`.
 | Umschalter | | | | Taste gleitet in 340 ms |
 | Striche | | | | 300 ms, 28 ms je Strich versetzt |
 | Punkte-Display | steht | Punkte am Zeiger wachsen | | baut sich spaltenweise auf |
+| Schalter | | | | Taste gleitet in 340 ms |
 
 - Überfahren nur mit Zeiger (`hover: hover`); auf Touch gibt es nur das Drücken.
 - „Bewegung reduzieren“ schaltet alle Übergänge und Animationen ab.
