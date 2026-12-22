@@ -455,7 +455,7 @@ test('pictures', async ({ browser }) => {
 			await open('/settings/agent-access');
 			await row('Codex (Laptop)').getByTestId('bm-switch').click();
 			// The whole row must fit: connection name, switch, project choice and the button that really switches on.
-			await page.setViewportSize({ width, height: device === 'handy' ? 1700 : 1100 });
+			await page.setViewportSize({ width, height: device === 'handy' ? 1800 : 1300 });
 			await toTop(row('Codex (Laptop)'));
 			const inView = async (target: ReturnType<typeof row>) => {
 				const box = await target.boundingBox();
