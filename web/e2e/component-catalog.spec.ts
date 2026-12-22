@@ -13,7 +13,7 @@ const shift = (page: Page, testid: string) =>
 
 test('the catalog shows every building block', async ({ page }) => {
 	await open(page);
-	for (const id of ['button', 'card', 'segmented', 'menu-item', 'input', 'select', 'dialog', 'dot-display', 'ticks', 'empty-state'])
+	for (const id of ['button', 'card', 'segmented', 'menu-item', 'input', 'select', 'dialog', 'dot-display', 'ticks', 'empty-state', 'badge', 'status', 'legend', 'switch', 'dial', 'stat-list', 'page-header', 'avatar'])
 		await expect(page.getByTestId(`block-${id}`)).toBeVisible();
 });
 
@@ -61,6 +61,30 @@ test('the dot screen comes to rest and draws nothing while idle', async ({ page 
 	await expect(canvas).toHaveAttribute('data-moving', 'false', { timeout: 10_000 });
 });
 
+test('every status says its word and carries its own symbol', async ({ page }) => {
+	await open(page);
+	const chips = page.getByTestId('status-states').locator('[data-slot="status"]');
+	await expect(chips).toHaveText(['Offen', 'In Arbeit', 'Wartet auf dich', 'Fertig', '4 Tage zu spät']);
+	const symbols = await chips.locator('svg').evaluateAll((all) => all.map((svg) => svg.innerHTML));
+	expect(new Set(symbols).size).toBe(5);
+});
+
+test('a switch is flipped with the keyboard and takes no press while loading', async ({ page }) => {
+	await open(page);
+	const toggle = page.getByTestId('switch-try');
+	await expect(toggle).not.toBeChecked();
+	await toggle.focus();
+	await page.keyboard.press('Space');
+	await expect(toggle).toBeChecked();
+	await expect(page.getByTestId('switch-loading')).toBeDisabled();
+});
+
+test('the dial tells its value and the dot screen names what is planned and late', async ({ page }) => {
+	await open(page);
+	await expect(page.getByTestId('dial-normal')).toHaveAttribute('aria-valuenow', '80');
+	await expect(page.getByTestId('display-planned')).toContainText('Heute');
+});
+
 test.describe('touch', () => {
 	test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 	test('a tap leaves no hover behind and the page fits the phone', async ({ page }) => {
@@ -71,10 +95,12 @@ test.describe('touch', () => {
 	});
 });
 
-for (const mode of ['light', 'dark'] as const) {
+for (const mode of ['light', 'cream', 'dark'] as const) {
 	for (const [device, width, height] of [['desktop', 1280, 800], ['phone', 390, 844]] as const) {
 		test(`looks as approved (${mode}, ${device})`, async ({ page }) => {
-			await page.emulateMedia({ colorScheme: mode, reducedMotion: 'reduce' });
+			await page.emulateMedia({ colorScheme: mode === 'dark' ? 'dark' : 'light', reducedMotion: 'reduce' });
+			// cream is an account choice, not a system setting: the cached value the pre-paint script reads
+			if (mode === 'cream') await page.addInitScript(() => localStorage.setItem('todo.theme', 'cream'));
 			await page.setViewportSize({ width, height });
 			await open(page);
 			const canvas = page.getByTestId('display-normal').locator('canvas');
@@ -84,3 +110,12 @@ for (const mode of ['light', 'dark'] as const) {
 		});
 	}
 }
+
+test('with reduced motion a loading switch and loading ticks still look loading', async ({ page }) => {
+	await page.emulateMedia({ reducedMotion: 'reduce' });
+	await open(page);
+	await expect(page.getByTestId('block-segmented').locator('[aria-busy="true"] .busy-dot')).toHaveCount(3);
+	const ticks = page.getByTestId('block-ticks');
+	const height = (bar: string) => ticks.locator(bar).first().locator('i').last().evaluate((el) => el.getBoundingClientRect().height);
+	expect(await height('[role="progressbar"][aria-busy="true"]')).toBeLessThan(await height('[role="progressbar"]:not([aria-busy])'));
+});
