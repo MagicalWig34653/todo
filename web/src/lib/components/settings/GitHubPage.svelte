@@ -90,10 +90,10 @@
 		{/if}
 		{#if overview.connections.length === 0}
 			{#if overview.available}
-				<p class="text-muted-foreground rounded-xl border border-dashed p-4 text-center text-sm" data-testid="github-empty">{t('github.empty')}</p>
+				<p class="text-muted-foreground surface-well rounded-xl p-4 text-center text-sm" data-testid="github-empty">{t('github.empty')}</p>
 			{/if}
 		{:else}
-			<ul class="flex flex-col divide-y rounded-xl border" aria-label={t('github.list')}>
+			<ul class="surface-well flex flex-col divide-y divide-dotted rounded-xl px-3" aria-label={t('github.list')}>
 				{#each overview.connections as c (c.id)}
 					<li class="flex min-w-0 flex-col gap-2 px-3 py-3" data-testid="github-connection">
 						<div class="flex min-w-0 flex-wrap items-center gap-2">
@@ -103,12 +103,11 @@
 						<p class="text-muted-foreground text-xs">{t('github.asLogin', { login: c.githubLogin })}</p>
 						<div class="flex flex-wrap items-center gap-1.5">
 							{#if safeGitHubURL(c.manageURL)}
-								<a
-									class="hover:bg-accent inline-flex min-h-9 items-center gap-1.5 rounded-lg border px-3 text-sm font-medium"
+								<Button variant="outline" size="sm" class="min-h-9"
 									href={safeGitHubURL(c.manageURL)}
 									target="_blank"
 									rel="noopener noreferrer"
-									aria-label={t('github.manage.label', { account: c.accountLogin })}>{t('github.manage')}<ExternalLink class="size-3.5" aria-hidden="true" /></a>
+									aria-label={t('github.manage.label', { account: c.accountLogin })}>{t('github.manage')}<ExternalLink class="size-3.5" aria-hidden="true" /></Button>
 							{/if}
 							<Button size="sm" variant="ghost" class="text-destructive" aria-label={t('github.remove.label', { account: c.accountLogin })} data-testid="github-remove" onclick={() => void askRemove(c)}>{t('github.remove')}</Button>
 						</div>

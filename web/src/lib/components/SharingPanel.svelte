@@ -8,6 +8,7 @@
 	import { attempt } from '#lib/notice.svelte.js';
 	import { ui } from '#lib/ui.svelte.js';
 	import { workspace } from '#lib/workspace.svelte.js';
+	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
 	import Avatar from './app/Avatar.svelte';
@@ -207,31 +208,31 @@
 	{/if}
 
 	<div class="flex flex-col gap-2">
-		<h3 class="text-sm font-semibold">{t('share.people')}</h3>
+		<h3 class="label-mono">{t('share.people')}</h3>
 		<ul class="flex flex-col gap-1.5">
 			{#if owner}
-				<li class="flex flex-wrap items-center gap-2 rounded-lg border p-2.5 text-sm" data-testid="owner-row">
+				<li class="flex flex-wrap items-center gap-2 surface-well rounded-xl p-3 text-sm" data-testid="owner-row">
 					<Avatar name={owner.name} team={owner.type === 'team'} />
 					<span class="min-w-0 flex-1 truncate font-medium">{owner.name}{#if owner.type === 'person' && owner.id === myID}&nbsp;<span class="text-muted-foreground font-normal">({t('share.you')})</span>{/if}</span>
-					<span class="bg-ui-accent-soft text-ui-accent-ink rounded-full px-2 py-0.5 text-xs font-medium">{t('share.owner')}</span>
-					{#if owner.type === 'team'}<span class="bg-muted rounded-full px-2 py-0.5 text-xs">{t('share.teamBadge')}</span>{/if}
+					<Badge variant="accent">{t('share.owner')}</Badge>
+					{#if owner.type === 'team'}<Badge>{t('share.teamBadge')}</Badge>{/if}
 				</li>
 			{/if}
 			{#each rows as r (r.key)}
-				<li class="flex flex-wrap items-center gap-2 rounded-lg border p-2.5 text-sm" data-testid={r.inheritedFrom ? 'grant-inherited' : 'grant'}>
+				<li class="flex flex-wrap items-center gap-2 surface-well rounded-xl p-3 text-sm" data-testid={r.inheritedFrom ? 'grant-inherited' : 'grant'}>
 					<Avatar name={r.principal.name} team={r.principal.type === 'team'} />
 					<span class="min-w-0 flex-1 basis-32">
 						<span class="block truncate font-medium" data-testid="grant-name">{r.principal.name}{#if r.principal.type === 'person' && r.principal.id === myID}&nbsp;<span class="text-muted-foreground font-normal">({t('share.you')})</span>{/if}</span>
 						{#if r.inheritedFrom}
 							<span class="text-muted-foreground flex flex-wrap items-center gap-1 text-xs" title={t('share.inheritedHint')}>
 								{t('share.inheritedFrom')}
-								<button type="button" class="text-ui-accent-ink inline-flex items-center gap-0.5 underline underline-offset-2" data-testid="grant-parent-link" aria-label={t('share.openParent', { name: r.inheritedFrom.name })} onclick={() => openParent(r.inheritedFrom!.id)}>
+								<Button variant="link" size="xs" class="gap-0.5 px-0 underline" data-testid="grant-parent-link" aria-label={t('share.openParent', { name: r.inheritedFrom.name })} onclick={() => openParent(r.inheritedFrom!.id)}>
 									<CornerLeftUp class="size-3" aria-hidden="true" />{r.inheritedFrom.name}
-								</button>
+								</Button>
 							</span>
 						{/if}
 					</span>
-					{#if r.principal.type === 'team'}<span class="bg-muted rounded-full px-2 py-0.5 text-xs">{t('share.teamBadge')}</span>{/if}
+					{#if r.principal.type === 'team'}<Badge>{t('share.teamBadge')}</Badge>{/if}
 					{#if r.inheritedFrom}
 						<span class="text-sm" title={t('share.inheritedHint')} data-testid="grant-role-static">{roleName(r.role)}</span>
 					{:else}
@@ -252,13 +253,13 @@
 				</li>
 			{/each}
 			{#each connRows as c (c.grantID)}
-				<li class="flex flex-wrap items-center gap-2 rounded-lg border p-2.5 text-sm" data-testid="mcp-connection">
+				<li class="flex flex-wrap items-center gap-2 surface-well rounded-xl p-3 text-sm" data-testid="mcp-connection">
 					<span class="bg-muted text-muted-foreground inline-flex size-8 shrink-0 items-center justify-center rounded-full" aria-hidden="true"><Bot class="size-4" /></span>
 					<span class="min-w-0 flex-1 basis-40">
 						<span class="block font-medium [overflow-wrap:anywhere]" data-testid="mcp-connection-name">{t('share.conn.line', { name: c.name })}{#if !c.isOwn}&nbsp;<span class="text-muted-foreground font-normal">{t('share.conn.of', { owner: c.ownerName ?? '' })}</span>{/if}</span>
 						<span class="text-muted-foreground block text-xs [overflow-wrap:anywhere]">{scopeList(c.scopes)}</span>
 					</span>
-					<span class="bg-muted rounded-full px-2 py-0.5 text-xs font-medium" data-testid="mcp-badge">{t('share.conn.badge')}</span>
+					<Badge data-testid="mcp-badge">{t('share.conn.badge')}</Badge>
 					{#if c.role}<span class="text-sm" title={t('share.conn.capHint')} data-testid="mcp-role">{roleName(c.role)}</span>{/if}
 					<Button size="icon-sm" variant="ghost" aria-label={t('share.conn.removeTitle', { name: c.name })} title={t('share.remove')} data-testid="mcp-remove" onclick={() => (removingKey = `conn:${c.grantID}`)}>
 						<Trash2 aria-hidden="true" />
@@ -280,8 +281,8 @@
 	</div>
 
 	{#if canManage}
-		<form class="flex flex-col gap-2 rounded-xl border p-3" onsubmit={add} aria-label={t('share.addTitle')}>
-			<h3 class="text-sm font-semibold">{t('share.addTitle')}</h3>
+		<form class="surface-well flex flex-col gap-2 rounded-xl p-3" onsubmit={add} aria-label={t('share.addTitle')}>
+			<h3 class="label-mono">{t('share.addTitle')}</h3>
 			<div class="flex flex-wrap items-start gap-2">
 				<Select class="w-32" aria-label={t('sharing.principalType')} bind:value={type}>
 					<option value="person">{t('sharing.person')}</option>
@@ -324,7 +325,7 @@
 		</label>
 	{/if}
 
-	<details class="rounded-xl border p-3 text-sm" data-testid="role-explanations">
+	<details class="surface-well rounded-xl p-3 text-sm" data-testid="role-explanations">
 		<summary class="cursor-pointer font-semibold">{t('share.roleHelpTitle')}</summary>
 		<dl class="mt-2 flex flex-col gap-1.5">
 			{#each ROLES as r (r)}
@@ -335,7 +336,7 @@
 
 	{#if loaded}
 		<div class="flex flex-col gap-2" data-testid="who-can-see">
-			<h3 class="text-sm font-semibold">{t('share.visibilityTitle')}</h3>
+			<h3 class="label-mono">{t('share.visibilityTitle')}</h3>
 			<p class="text-muted-foreground text-xs">{t('share.visibilityHint')}</p>
 			{#if who.length === 0}
 				<p class="text-muted-foreground text-xs">{t('share.onlyYou')}</p>
@@ -345,7 +346,7 @@
 					<li class="flex flex-wrap items-center gap-2 text-sm" data-testid="who-row">
 						<Avatar name={p.name} size="sm" />
 						<span class="min-w-0 flex-1 basis-32 truncate">{p.name}{#if p.userID === myID}&nbsp;({t('share.you')}){/if}</span>
-						<span class="bg-muted rounded-full px-2 py-0.5 text-xs font-medium" data-testid="who-role">{roleName(p.role)}</span>
+						<Badge data-testid="who-role">{roleName(p.role)}</Badge>
 						<span class="text-muted-foreground basis-full pl-8 text-xs">{t('share.visibilityVia', { sources: p.via.join(', ') })}</span>
 					</li>
 				{/each}
@@ -360,7 +361,7 @@
 
 	{#if vis}
 		<div class="flex flex-col gap-2 text-sm" data-testid="ownership">
-			<h3 class="text-sm font-semibold">{t('share.ownerSection')}</h3>
+			<h3 class="label-mono">{t('share.ownerSection')}</h3>
 			<ul class="text-muted-foreground flex flex-wrap gap-x-4 gap-y-1 text-xs">
 				<li>{t('sharing.cap.canDelete')}: {vis.canDelete ? t('sharing.yes') : t('sharing.no')}</li>
 				<li>{t('sharing.cap.canTransferOwnership')}: {vis.canTransferOwnership ? t('sharing.yes') : t('sharing.no')}</li>
@@ -370,7 +371,7 @@
 				{#if !transferOpen}
 					<div><Button size="sm" variant="outline" data-testid="transfer-open" onclick={() => (transferOpen = true)}>{t('share.transfer')}</Button></div>
 				{:else}
-					<form class="flex flex-col gap-2 rounded-xl border p-3" onsubmit={transfer} data-testid="transfer-form">
+					<form class="surface-well flex flex-col gap-2 rounded-xl p-3" onsubmit={transfer} data-testid="transfer-form">
 						<p class="text-muted-foreground text-xs">{t('share.transferHint')}</p>
 						<div class="flex flex-wrap items-start gap-2">
 							<Select class="w-32" aria-label={t('share.transferTo')} bind:value={transferType}>

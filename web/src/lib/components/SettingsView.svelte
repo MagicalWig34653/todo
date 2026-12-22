@@ -1,4 +1,7 @@
 <script lang="ts">
+	import { Card } from '#lib/components/ui/card/index.js';
+	import { Button } from '#lib/components/ui/button/index.js';
+	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { setContext, untrack } from 'svelte';
 	import { auth } from '#lib/auth.svelte.js';
 	import { t } from '#lib/i18n/index.js';
@@ -120,7 +123,7 @@
 			if (getComputedStyle(n).overflowY !== 'visible') bottom = Math.min(bottom, n.getBoundingClientRect().bottom);
 		if (r.top < box.top || r.bottom > bottom) nav.scrollTop += r.top - box.top - (bottom - box.top - r.height) / 2;
 	});
-	const item = 'flex min-h-10 w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-sm transition-colors hover:bg-accent aria-[current=page]:bg-ui-accent-soft aria-[current=page]:text-ui-accent-ink aria-[current=page]:font-medium';
+	const item = 'flex min-h-10 w-full items-center gap-2 rounded-xl px-2.5 py-1.5 text-left text-sm transition-colors hover:bg-accent aria-[current=page]:surface-module aria-[current=page]:[&_svg]:text-ui-accent aria-[current=page]:font-medium';
 </script>
 
 {#snippet body(id: string)}
@@ -216,7 +219,7 @@
 								<li>
 									<a class={item} href={settingsPath(e.id)} aria-current={entry?.id === e.id ? 'page' : undefined} data-testid="settings-link-{e.id}" onclick={(ev) => open(ev, e.id)}>
 										<span class="flex min-w-0 flex-1 flex-col">
-											<span class="truncate">{t(e.label)}{#if e.id === 'teams' && workspace.invitations.length > 0} <span class="bg-ui-accent text-ui-accent-foreground ml-1 rounded-full px-1.5 text-xs font-semibold" data-testid="settings-teams-invitations"  title={t('user.invitations', { count: workspace.invitations.length })}><span aria-hidden="true">{workspace.invitations.length}</span><span class="sr-only">{t('user.invitations', { count: workspace.invitations.length })}</span></span>{/if}</span>
+											<span class="truncate">{t(e.label)}{#if e.id === 'teams' && workspace.invitations.length > 0} <Badge variant="warning" class="ml-1" data-testid="settings-teams-invitations" title={t('user.invitations', { count: workspace.invitations.length })}><span aria-hidden="true">{workspace.invitations.length}</span><span class="sr-only">{t('user.invitations', { count: workspace.invitations.length })}</span></Badge>{/if}</span>
 											<span class="text-muted-foreground text-xs font-normal lg:hidden">{t(e.description)}</span>
 										</span>
 										<ChevronRight class="text-muted-foreground size-4 shrink-0 lg:hidden" aria-hidden="true" />
@@ -226,7 +229,7 @@
 										<ul class="mt-0.5 mb-1 ml-3 hidden flex-col gap-0.5 border-l pl-2 lg:flex" data-testid="settings-sub">
 											{#each e.sections as sec (sec.id)}
 												<li>
-													<a class="text-muted-foreground hover:text-foreground aria-[current=location]:text-ui-accent-ink flex min-h-8 items-center rounded-md px-2 text-[13px] aria-[current=location]:font-semibold" href={settingsPath(sec.id)} aria-current={target === sec.id ? 'location' : undefined} data-testid="settings-sub-{sec.id}" onclick={(ev) => open(ev, sec.id)}>{t(sec.label)}</a>
+													<a class="text-muted-foreground hover:text-foreground aria-[current=location]:text-foreground flex min-h-8 items-center rounded-lg px-2 text-[13px] aria-[current=location]:font-semibold" href={settingsPath(sec.id)} aria-current={target === sec.id ? 'location' : undefined} data-testid="settings-sub-{sec.id}" onclick={(ev) => open(ev, sec.id)}>{t(sec.label)}</a>
 												</li>
 											{/each}
 										</ul>
@@ -253,14 +256,14 @@
 				<div class="grid gap-6" data-testid="settings-landing">
 					{#each groups as g (g.id)}
 						<section aria-label={t(g.label)}>
-							<h3 class="mb-2 text-sm font-semibold">{t(g.label)}</h3>
+							<h3 class="label-mono mb-2">{t(g.label)}</h3>
 							<ul class="grid gap-2 lg:grid-cols-2">
 								{#each g.entries as e (e.id)}
 									<li>
-										<a class="bg-card hover:bg-accent flex h-full flex-col gap-0.5 rounded-xl border p-3 shadow-card transition-colors" href={settingsPath(e.id)} data-testid="settings-card-{e.id}" onclick={(ev) => open(ev, e.id)}>
+										<Card class="flex h-full flex-col gap-0.5 p-3" href={settingsPath(e.id)} data-testid="settings-card-{e.id}" onclick={(ev) => open(ev, e.id)}>
 											<span class="text-sm font-medium">{t(e.label)}</span>
 											<span class="text-muted-foreground text-[13px]">{t(e.description)}</span>
-										</a>
+										</Card>
 									</li>
 								{/each}
 							</ul>
@@ -271,14 +274,14 @@
 				{#if entry.sections.length > 1}
 					<nav class="flex flex-wrap gap-1.5 lg:hidden" aria-label={t('settings.jump')} data-testid="settings-jump">
 						{#each entry.sections as s (s.id)}
-							<a class="bg-card hover:bg-accent inline-flex min-h-9 items-center rounded-full border px-3 text-[13px] font-medium transition-colors aria-[current=location]:bg-ui-accent-soft aria-[current=location]:text-ui-accent-ink" href={settingsPath(s.id)} aria-current={target === s.id ? 'location' : undefined} data-testid="settings-jump-{s.id}" onclick={(ev) => open(ev, s.id)}>{t(s.label)}</a>
+							<Button variant="outline" size="sm" class="min-h-9 aria-[current=location]:border-ui-accent" href={settingsPath(s.id)} aria-current={target === s.id ? 'location' : undefined} data-testid="settings-jump-{s.id}" onclick={(ev) => open(ev, s.id)}>{t(s.label)}</Button>
 						{/each}
 					</nav>
 				{/if}
 				{#each entry.sections as s (s.id)}
 					<section class="flex min-w-0 scroll-mt-20 flex-col gap-3 not-first-of-type:border-t not-first-of-type:pt-6" aria-labelledby="settings-title-{slugOfEntry(s.id)}" data-section={s.id} data-testid="settings-section-{s.id}">
 						<!-- Focused by a jump only, so without the glowing focus box. -->
-						<h3 id="settings-title-{slugOfEntry(s.id)}" class="text-lg font-semibold tracking-tight outline-none focus-visible:shadow-none!" tabindex="-1" data-testid="settings-section-title">{t(s.label)}</h3>
+						<h3 id="settings-title-{slugOfEntry(s.id)}" class="label-mono outline-none focus-visible:shadow-none!" tabindex="-1" data-testid="settings-section-title">{t(s.label)}</h3>
 						{@render body(s.id)}
 					</section>
 				{/each}

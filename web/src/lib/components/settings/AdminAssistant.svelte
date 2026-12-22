@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
+	import { Select } from '#lib/components/ui/select/index.js';
 	import { onMount, untrack } from 'svelte';
 	import { api, type AssistantAdminOverview } from '#lib/api.js';
 	import { statusOf } from '#lib/adminSettings.js';
@@ -55,13 +57,13 @@
 
 <Panel title={t('settings.verwaltung-assistent')} description={t('assistantChat.admin.hint')}>
 	{#if info && infoAt === 'accounts'}<p class="text-sm" role="status" data-testid="assistant-admin-info">{info}</p>{/if}
-	<h3 class="text-sm font-semibold">{t('assistantChat.admin.accounts')}</h3>
+	<h3 class="label-mono">{t('assistantChat.admin.accounts')}</h3>
 	{#if overview === null}
 		<p class="text-muted-foreground text-sm" role="status">{t('assistantChat.admin.loading')}</p>
 	{:else if overview.accounts.length === 0}
 		<p class="text-muted-foreground text-sm">{t('assistantChat.admin.accountsEmpty')}</p>
 	{:else}
-		<ul class="flex flex-col divide-y" data-testid="assistant-admin-accounts">
+		<ul class="flex flex-col divide-y divide-dotted" data-testid="assistant-admin-accounts">
 			{#each overview.accounts as a (a.userID)}
 				<li class="flex flex-wrap items-center gap-2 py-2 text-sm" data-testid="assistant-admin-account" data-id={a.userID}>
 					<span class="min-w-0 flex-1 [overflow-wrap:anywhere]">{a.name}</span>
@@ -83,10 +85,10 @@
 		>
 			<label class="flex min-w-0 flex-col gap-1 text-sm">
 				<span class="font-medium">{t('assistantChat.admin.pick')}</span>
-				<select class="bg-background h-9 max-w-full rounded-lg border px-2 text-sm" bind:value={pick} disabled={candidates.length === 0} data-testid="assistant-admin-pick">
+				<Select class="max-w-full" bind:value={pick} disabled={candidates.length === 0} data-testid="assistant-admin-pick">
 					<option value="">{candidates.length === 0 ? t('assistantChat.admin.noCandidates') : t('assistantChat.admin.pickPlaceholder')}</option>
 					{#each candidates as u (u.id)}<option value={u.id}>{u.displayName}</option>{/each}
-				</select>
+				</Select>
 			</label>
 			<Button type="submit" size="sm" disabled={busy || !pick} data-testid="assistant-admin-add">{t('assistantChat.admin.addButton')}</Button>
 		</form>
@@ -97,14 +99,12 @@
 	{#if overview && overview.runners.length === 0}
 		<p class="text-muted-foreground text-sm" data-testid="assistant-admin-runner-none">{gap ? t(gap.disabled ? 'assistantChat.disabled.body' : 'assistantChat.unfit.body', { name: gap.name }) : t('assistantChat.admin.runnerNone')}</p>
 	{:else if overview}
-		<ul class="flex flex-col divide-y" data-testid="assistant-admin-runners">
+		<ul class="flex flex-col divide-y divide-dotted" data-testid="assistant-admin-runners">
 			{#each overview.runners as r (r.deviceID)}
 				<li class="flex flex-col gap-1 py-2 text-sm" data-testid="assistant-admin-runner">
 					<span class="[overflow-wrap:anywhere]">{r.name} <span class="text-muted-foreground text-xs">· {t(r.online ? 'assistantChat.admin.runnerOnline' : 'assistantChat.admin.runnerOffline')}</span></span>
 					<label class="flex min-h-11 items-center gap-2 menu:min-h-8">
-						<input
-							type="checkbox"
-							class="accent-ui-accent size-4 shrink-0"
+						<Checkbox
 							checked={r.shared}
 							disabled={busy}
 							data-testid="assistant-admin-share"
@@ -126,7 +126,7 @@
 	{#if overview && overview.requests.length === 0}
 		<p class="text-muted-foreground text-sm" data-testid="assistant-admin-requests-empty">{t('assistantChat.admin.requestsEmpty')}</p>
 	{:else if overview}
-		<ul class="flex flex-col divide-y" data-testid="assistant-admin-requests">
+		<ul class="flex flex-col divide-y divide-dotted" data-testid="assistant-admin-requests">
 			{#each overview.requests as r (r.id)}
 				<li class="flex flex-wrap items-center gap-2 py-2 text-sm" data-testid="assistant-admin-request" data-id={r.id}>
 					<span class="min-w-0 flex-1 [overflow-wrap:anywhere]">{t('assistantChat.admin.requestFrom', { name: r.name, when: formatWhen(r.createdAt) })}</span>

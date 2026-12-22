@@ -266,8 +266,8 @@
 		action();
 	}
 
-	const card = 'bg-card flex flex-col gap-3 rounded-xl border p-4 shadow-card sm:p-5';
-	const heading = 'text-base font-semibold';
+	const card = 'surface-module flex flex-col gap-3 rounded-2xl p-4 sm:p-5';
+	const heading = 'label-mono';
 	const muted = 'text-muted-foreground text-sm';
 	const noteClass = 'rounded-lg px-3 py-2 text-sm';
 </script>
@@ -472,7 +472,7 @@
 					</div>
 					<fieldset class="flex min-w-0 flex-col gap-1" disabled={!!busy}>
 						<legend class="sr-only">{t('webhook.exclusions.list')}</legend>
-						<ul class="flex max-h-72 flex-col overflow-auto rounded-lg border p-1" data-testid="wh-project-list">
+						<ul class="surface-well flex max-h-72 flex-col overflow-auto rounded-xl p-2" data-testid="wh-project-list">
 							{#each rows as r (r.project.id)}
 								<li data-testid="wh-project" data-depth={r.depth}>
 									<label class="hover:bg-accent has-[:focus-visible]:ring-ring/50 flex min-h-10 cursor-pointer items-center gap-2.5 rounded-md px-2 text-sm has-[:focus-visible]:ring-2" style:padding-inline-start="{0.5 + Math.min(r.depth, 6) * 1.25}rem">
@@ -513,7 +513,7 @@
 			{/if}
 			{@render notice('deliveries')}
 			{#if deliveries.length === 0}
-				<div class="text-muted-foreground flex flex-col items-center gap-1 rounded-xl border border-dashed px-4 py-8 text-center text-sm" data-testid="wh-deliveries-empty">
+				<div class="text-muted-foreground flex flex-col items-center gap-1 surface-well rounded-xl px-4 py-8 text-center text-sm" data-testid="wh-deliveries-empty">
 					<p class="text-foreground font-medium">{t('webhook.deliveries.empty')}</p>
 					<p>{t('webhook.deliveries.emptyText')}</p>
 				</div>
@@ -521,7 +521,7 @@
 				<ul class="flex flex-col gap-2">
 					{#each deliveries as d (d.id)}
 						{@const row = deliveryRow(d)}
-						<li class="flex flex-col gap-1.5 rounded-lg border p-3 text-sm" data-testid="wh-delivery" data-state={row.state}>
+						<li class="surface-well flex flex-col gap-1.5 rounded-xl p-3 text-sm" data-testid="wh-delivery" data-state={row.state}>
 							<div class="flex flex-wrap items-center gap-x-2 gap-y-1">
 								<Badge variant={row.tone} data-testid="wh-delivery-state">{row.stateLabel}</Badge>
 								<strong class="min-w-0 break-words">{row.eventLabel}</strong>

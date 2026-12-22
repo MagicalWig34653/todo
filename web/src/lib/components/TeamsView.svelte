@@ -133,7 +133,7 @@
 	{#if invitations.length > 0}
 		<Panel title={t('teams.invitations')}>
 			{#each invitations as m (m.id)}
-				<div class="flex items-center gap-2 rounded-lg border p-2.5 text-sm" data-testid="team-invitation">
+				<div class="flex items-center gap-2 surface-well rounded-xl p-3 text-sm" data-testid="team-invitation">
 					<span class="flex-1">{t('teams.invitedTo', { name: m.teamName ?? teams.find((x) => x.id === m.teamID)?.name ?? t('teams.unknownTeam') })}</span>
 					<Button size="sm" onclick={() => accept(m)}>{t('teams.accept')}</Button>
 					<Button size="sm" variant="ghost" data-testid="team-decline" onclick={() => withdraw(m, t('teams.declined'))}>{t('teams.decline')}</Button>
@@ -160,7 +160,7 @@
 		<Panel title={t('teams.members', { name: selected.name })}>
 			<ul class="flex flex-col gap-2">
 				{#each members as m (m.id)}
-					<li class="flex flex-wrap items-center gap-2 rounded-lg border p-2.5 text-sm" data-testid="team-member">
+					<li class="flex flex-wrap items-center gap-2 surface-well rounded-xl p-3 text-sm" data-testid="team-member">
 						<span class="flex-1 break-all" title={m.userID}>{memberLabel(m, auth.user?.id, t('teams.you'))}</span>
 						{#if m.userID === selected.founderID}<Badge>{t('teams.founder')}</Badge>{/if}
 						{#if !m.accepted}<Badge variant="warning">{t('teams.pending')}</Badge>{/if}

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { onMount } from 'svelte';
 	import { adminUsers, loadAdminUsers } from '#lib/adminUsers.svelte.js';
 	import { auth } from '#lib/auth.svelte.js';
@@ -75,13 +76,10 @@
 			<div class="flex flex-wrap items-center gap-2 text-sm font-medium">
 				<span class="min-w-0 break-words" data-testid="admin-name">{u.displayName}</span>
 				{#if u.id === auth.user?.id}<span class="text-muted-foreground text-xs font-normal">({t('settings.admin.accounts.you')})</span>{/if}
-				{#if u.isAdmin}<span class="bg-muted rounded-full px-2 py-0.5 text-xs">{t('settings.admin.accounts.admin')}</span>{/if}
-				<span
-					class={['rounded-full px-2 py-0.5 text-xs', status === 'active' ? 'text-muted-foreground border' : 'bg-warning-soft text-foreground']}
-					data-testid="admin-status-{u.id}"
-				>
+				{#if u.isAdmin}<Badge>{t('settings.admin.accounts.admin')}</Badge>{/if}
+				<Badge variant={status === 'active' ? 'success' : 'warning'} data-testid="admin-status-{u.id}">
 					{t(`settings.admin.accounts.status.${status}` as MessageKey)}
-				</span>
+				</Badge>
 			</div>
 			{#if u.username}<div class="text-muted-foreground truncate text-xs">{u.username}</div>{/if}
 			<code class="text-muted-foreground block text-[11px] break-all">{u.id}</code>
@@ -119,13 +117,13 @@
 		{#if loaded && users.length === 0}
 			<p class="text-muted-foreground text-sm">{t('settings.admin.accounts.empty')}</p>
 		{/if}
-		<ul class="flex flex-col divide-y" data-testid="admin-accounts">
+		<ul class="flex flex-col divide-y divide-dotted" data-testid="admin-accounts">
 			{#each active as u (u.id)}{@render row(u)}{/each}
 		</ul>
 	</Panel>
 	{#if locked.length > 0}
 		<Panel title={t('settings.admin.accounts.locked.title')} description={t('settings.admin.accounts.locked.hint')} class="bg-muted/40">
-			<ul class="flex flex-col divide-y" data-testid="admin-accounts-locked">
+			<ul class="flex flex-col divide-y divide-dotted" data-testid="admin-accounts-locked">
 				{#each locked as u (u.id)}{@render row(u)}{/each}
 			</ul>
 		</Panel>

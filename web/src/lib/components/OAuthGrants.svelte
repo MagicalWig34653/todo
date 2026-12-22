@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { tick, untrack, type Snippet } from 'svelte';
 	import { api, ApiError, type OAuthGrant, type Project } from '#lib/api.js';
 	import { auth } from '#lib/auth.svelte.js';
@@ -249,11 +250,11 @@
 	{@const rule = describeRule(g.selection, groupName, projectName)}
 	{@const signIn = signInNotice(g)}
 	{@const dup = duplicates.get(g.id)}
-	<li class="rounded-lg border p-2.5 text-sm" data-testid="oauth-grant" data-grant-id={g.id}>
+	<li class="surface-well rounded-xl p-3 text-sm" data-testid="oauth-grant" data-grant-id={g.id}>
 		<div class="flex flex-wrap items-center gap-2">
 			<span class={['max-w-full shrink-0 grow break-words', g.revoked && 'text-muted-foreground line-through']} data-testid="oauth-name"><strong>{connectionName(g)}</strong>{#if g.client_name && g.client_name !== connectionName(g)} <span class="text-muted-foreground text-xs">({g.client_name})</span>{/if}</span>
 			{#if dup}
-				<span class="bg-warning-soft text-warning rounded-md px-1.5 py-0.5 text-xs font-medium" data-testid="oauth-duplicate">{t('account.oauth.duplicate')}</span>
+				<Badge variant="warning" data-testid="oauth-duplicate">{t('account.oauth.duplicate')}</Badge>
 			{/if}
 			{#if g.revoked}
 				<span class="text-muted-foreground text-xs" data-testid="oauth-revoked">{t(revocationKey(g))}</span>
@@ -352,7 +353,7 @@
 		{#if rule}<p class="text-xs font-medium break-words" data-testid="oauth-rule">{t(rule.key, { groups: rule.groups, excluded: rule.excluded })}</p>{/if}
 		<p class="text-muted-foreground text-xs break-words" data-testid="oauth-projects">
 			{#if entries.entries.some((e) => e.isNew)}
-				{t('account.oauth.projects', { names: '' })}{#each entries.entries as e, i (e.id)}{i > 0 ? ', ' : ''}{#if e.isNew}<strong class="text-foreground">{e.name}</strong> <span class="border-ui-accent/45 text-ui-accent-ink rounded border px-1 text-[10px] font-semibold" data-testid="oauth-project-new">{t('account.oauth.newProject')}</span>{:else}{e.name}{/if}{/each}
+				{t('account.oauth.projects', { names: '' })}{#each entries.entries as e, i (e.id)}{i > 0 ? ', ' : ''}{#if e.isNew}<strong class="text-foreground">{e.name}</strong> <Badge variant="outline" class="border-ui-accent px-1.5 py-0" data-testid="oauth-project-new">{t('account.oauth.newProject')}</Badge>{:else}{e.name}{/if}{/each}
 			{:else}
 				{t('account.oauth.projects', { names: entries.entries.map((e) => e.name).join(', ') || (entries.unknown > 0 ? '–' : t('account.oauth.noProjects')) })}
 			{/if}{#if entries.unknown > 0} ({t('account.oauth.unknownProjects', { count: entries.unknown })}){/if}
@@ -380,10 +381,10 @@
 	</li>
 {/snippet}
 
-<div class="bg-card flex flex-col gap-3 rounded-xl border p-4 shadow-card sm:p-5" data-testid="oauth-grants" bind:this={rootEl}>
+<div class="surface-module flex flex-col gap-3 rounded-2xl p-4 sm:p-5" data-testid="oauth-grants" bind:this={rootEl}>
 	{#if shownRequests.length > 0}
 		<section class="flex flex-col gap-2" aria-labelledby="oauth-requests-title" data-testid="oauth-requests">
-			<h4 id="oauth-requests-title" class="text-sm font-semibold" data-state={section}>{section === 'waiting' ? t('account.oauth.requests') : t('account.oauth.requests.decided')}</h4>
+			<h4 id="oauth-requests-title" class="label-mono" data-state={section}>{section === 'waiting' ? t('account.oauth.requests') : t('account.oauth.requests.decided')}</h4>
 			{#if section === 'waiting'}<p class="text-muted-foreground text-xs">{t('account.oauth.requests.hint')}</p>{/if}
 			{#each shownRequests as r (r.id)}
 				<ConfirmationCard item={asConfirmation(r)} outcome={decided[r.id] ?? null} ondecided={onDecided} />

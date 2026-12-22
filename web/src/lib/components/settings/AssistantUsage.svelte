@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { filledDots } from '#lib/dotMeter.js';
+	import { Ticks } from '#lib/components/ui/ticks/index.js';
 	import { t } from '#lib/i18n/index.js';
 	import { api } from '#lib/api.js';
 	import { attempt } from '#lib/notice.svelte.js';
@@ -75,9 +77,6 @@
 	const view = $derived(status ? usageView(status) : null);
 	const release = $derived(status ? releaseView(status.projects, t('assistant.project.gone')) : null);
 	const locked = $derived(!!settings['assistant.projects']?.locked || !!settings['assistant.monthlyLimitUSD']?.locked);
-	const barClass = $derived(
-		view?.tone === 'over' ? 'bg-destructive' : view?.tone === 'warning' ? 'bg-warning' : view?.tone === 'off' ? 'bg-muted-foreground' : 'bg-primary'
-	);
 </script>
 
 <Panel title={t('assistant.title')} description={t('assistant.hint')}>
@@ -92,22 +91,21 @@
 					<span class="text-lg font-semibold tabular-nums" data-testid="assistant-cost">{t('assistant.cost', { cost: view.cost, limit: view.limit })}</span>
 					<span class="text-muted-foreground text-sm tabular-nums">{Math.round(status.percent)} %</span>
 				</div>
-				<div
-					class="bg-muted h-2 w-full overflow-hidden rounded-full"
-					role="progressbar"
-					aria-valuemin={0}
-					aria-valuemax={100}
-					aria-valuenow={view.bar}
+				<Ticks
+					class="w-full justify-between"
+					count={24}
+					percent={view.bar}
+					marks={view.tone === 'over' || view.tone === 'warning'
+						? Object.fromEntries(Array.from({ length: filledDots(view.bar, 24) }, (_, i) => [i, view.tone === 'over' ? 'alert' : 'signal'] as const))
+						: {}}
 					aria-label={t('assistant.bar', { percent: view.bar })}
-				>
-					<div class="h-full rounded-full {barClass}" style="width: {view.bar}%"></div>
-				</div>
+				/>
 			</div>
 			{#if view.warningKey}
 				<p
 					role="status"
 					data-testid="assistant-warning"
-					class="rounded-lg border px-3 py-2 text-sm {view.tone === 'over'
+					class="rounded-xl border px-3 py-2 text-sm {view.tone === 'over'
 						? 'border-destructive/60 bg-destructive/10 text-foreground'
 						: 'border-warning/60 bg-warning-soft text-foreground'}"
 				>
@@ -128,8 +126,8 @@
 			</dl>
 			{#if status.recentForwarded?.length}
 				<div class="flex flex-col gap-2" data-testid="assistant-recent">
-					<h3 class="text-sm font-medium">{t('assistant.recent.title')}</h3>
-					<ul class="flex flex-col divide-y rounded-lg border text-sm">
+					<h3 class="label-mono">{t('assistant.recent.title')}</h3>
+					<ul class="surface-well flex flex-col divide-y divide-dotted rounded-xl px-3 text-sm">
 						{#each status.recentForwarded as item (item)}
 							<li class="flex flex-col gap-0.5 px-3 py-2 [overflow-wrap:anywhere]">
 								<span class="text-muted-foreground text-xs tabular-nums">{formatUploadTime(item.at)} · {item.project ?? t('assistant.project.gone')}</span>

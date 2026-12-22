@@ -8,7 +8,15 @@ const read = (path: string) => readFileSync(new URL(path, src), 'utf8');
  * Pages rebuilt on the component catalog (lib/components/ui). Add a page here in the same change that rebuilds it: from then
  * on it may not draw its own controls or bring its own colours.
  */
-const REBUILT = ['routes/catalog/+page.svelte'];
+// Settings, teams, sharing and access (card D4415A81). AppearanceSettings follows once the overview branch is merged.
+const SETTINGS_PAGES = [
+	'SettingsView', 'AccessOverview', 'TeamsView', 'SharingPanel', 'NotificationSettings', 'EmailSettings', 'OAuthGrants'
+]
+	.map((name) => `lib/components/${name}.svelte`)
+	.concat(
+		(readdirSync(new URL('lib/components/settings/', src)) as string[]).filter((f) => f.endsWith('.svelte')).map((f) => `lib/components/settings/${f}`)
+	);
+const REBUILT = ['routes/catalog/+page.svelte', ...SETTINGS_PAGES];
 const OWN_CONTROL = /<(button|input|select|textarea|dialog)\b/;
 const FIXED_COLOUR = /#[0-9a-f]{3}(?:[0-9a-f]{3}(?:[0-9a-f]{2})?)?\b(?![\w-])|\b(?:rgba?|hsla?|oklch|oklab)\(|\b(?:bg|text|border|ring|fill|stroke|from|to)-(?:white|black|(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-\d{2,3})\b/i;
 
@@ -19,6 +27,11 @@ describe('rebuilt pages use the catalog only', () => {
 	it.each(REBUILT)('%s has no fixed colours', (page) => {
 		expect(read(page)).not.toMatch(FIXED_COLOUR);
 	});
+});
+
+// Modules, wells and section labels come from the catalog and the surface utilities, not from a page's own box.
+it.each(SETTINGS_PAGES)('%s draws no card of its own and no orange text link', (page) => {
+	expect(read(page)).not.toMatch(/\bbg-card\b|\bshadow-card\b|\btext-ui-accent-ink\b/);
 });
 
 it('no catalog component carries a fixed colour', () => {

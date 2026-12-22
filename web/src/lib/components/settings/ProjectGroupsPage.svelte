@@ -172,7 +172,7 @@
 		});
 	}
 
-	const card = 'bg-card flex flex-col gap-3 rounded-xl border p-4 shadow-card sm:p-5';
+	const card = 'surface-module flex flex-col gap-3 rounded-2xl p-4 sm:p-5';
 </script>
 
 <div class="flex max-w-3xl flex-col gap-4" data-testid="project-groups">
@@ -215,9 +215,9 @@
 									<Input bind:value={name} maxlength={80} autocomplete="off" data-testid="pg-name" />
 								</label>
 								<fieldset class="flex min-w-0 flex-col gap-2" disabled={busy || !!pending}>
-									<legend class="text-sm font-medium">{t('projectGroups.members')}</legend>
+									<legend class="label-mono">{t('projectGroups.members')}</legend>
 									<Input type="search" bind:value={query} placeholder={t('projectGroups.selection.search')} aria-label={t('projectGroups.selection.search')} data-testid="pg-project-search" />
-									<ul class="flex max-h-64 flex-col overflow-auto rounded-lg border p-1">
+									<ul class="surface-well flex max-h-64 flex-col overflow-auto rounded-xl p-2">
 										{#each visible as p (p.id)}
 											<li>
 												<label class="hover:bg-accent flex min-h-10 cursor-pointer items-center gap-2.5 rounded-md px-2 text-sm">
@@ -247,7 +247,7 @@
 								{:else}
 									<ul class="flex flex-col gap-2">
 										{#each pending.changes as c (c.kind + c.grantID)}
-											<li class="bg-card rounded-lg border p-2" data-testid="pg-change" data-kind={c.kind}>
+											<li class="surface-module rounded-xl p-2" data-testid="pg-change" data-kind={c.kind}>
 												<p class="font-medium break-words">{t(c.kind === 'mandate' ? 'projectGroups.impact.mandate' : 'projectGroups.impact.connection', { name: c.name })}</p>
 												{#if c.added.length}<p class="text-success text-xs break-words">+ {t('projectGroups.impact.added', { projects: names(c.added) })}</p>{/if}
 												{#if c.removed.length}<p class="text-destructive text-xs break-words">− {t('projectGroups.impact.removed', { projects: names(c.removed) })}</p>{/if}
@@ -264,7 +264,7 @@
 					{/if}
 				</li>
 			{:else}
-				<li class="text-muted-foreground rounded-xl border border-dashed px-4 py-8 text-center text-sm" data-testid="pg-empty">{t('projectGroups.empty')}</li>
+				<li class="text-muted-foreground surface-well rounded-xl px-4 py-8 text-center text-sm" data-testid="pg-empty">{t('projectGroups.empty')}</li>
 			{/each}
 		</ul>
 	{/if}

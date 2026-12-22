@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
+	import { Segmented } from '#lib/components/ui/segmented/index.js';
 	import { onMount } from 'svelte';
 	import { adminSettings, expandSelection, followsParent, transferReady, type AdminUser, type OwnedProject, type TransferTeam } from '#lib/adminSettings.js';
 	import { t } from '#lib/i18n/index.js';
@@ -107,12 +109,11 @@
 					<Button size="sm" variant="ghost" onclick={() => pickAll(true)}>{t('settings.admin.transfer.selectAll')}</Button>
 					<Button size="sm" variant="ghost" onclick={() => pickAll(false)}>{t('settings.admin.transfer.selectNone')}</Button>
 				</div>
-				<ul class="flex max-h-60 flex-col divide-y overflow-auto rounded-md border" data-testid="admin-transfer-projects">
+				<ul class="surface-well flex max-h-60 flex-col divide-y divide-dotted overflow-auto rounded-xl px-3" data-testid="admin-transfer-projects">
 					{#each rows as r (r.id)}
 						{@const follows = followsParent(rows, r, selected)}
 						<li class="flex items-start gap-2 px-2 py-1.5">
-							<input
-								type="checkbox"
+							<Checkbox
 								class="mt-1"
 								checked={selected.has(r.id)}
 								disabled={follows}
@@ -132,16 +133,15 @@
 				</ul>
 				<fieldset class="flex flex-col gap-2">
 					<legend class="mb-1 font-medium">{t('settings.admin.transfer.target')}</legend>
-					<div class="flex gap-4">
-						<label class="flex items-center gap-1.5">
-							<input type="radio" bind:group={targetType} value="person" data-testid="admin-transfer-type-person" />
-							{t('settings.admin.transfer.targetPerson')}
-						</label>
-						<label class="flex items-center gap-1.5">
-							<input type="radio" bind:group={targetType} value="team" data-testid="admin-transfer-type-team" />
-							{t('settings.admin.transfer.targetTeam')}
-						</label>
-					</div>
+					<Segmented
+						class="self-start"
+						label={t('settings.admin.transfer.target')}
+						bind:value={targetType}
+						options={[
+							{ value: 'person', label: t('settings.admin.transfer.targetPerson') },
+							{ value: 'team', label: t('settings.admin.transfer.targetTeam') }
+						]}
+					/>
 					{#if targetType === 'person'}
 						<PersonPicker bind:value={personID} bind:name={personName} idLabel={t('settings.admin.transfer.personID')} />
 					{:else if teams.length === 0}
