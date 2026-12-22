@@ -67,6 +67,16 @@ Bewegung stehen ausschließlich in den vier Dateien oben und in `ui/`.
   Zustand. Die Haupttaste ist hell auf dunkel bzw. dunkel auf hell; der wählbare Akzent des Kontos bleibt für Verweise,
   Auswahlmarken und Fokus.
 
+### Akzent und Status (Lino 22.12.2026, 20:58)
+
+Gilt für alle Bausteine; die Werte kommen mit dem Übersicht-Auftrag in `tokens.css` (bis dahin stehen dort die alten).
+
+- **Akzent `#ff4f1f`** für Fokus, Auswahl, Schalter, Fortschritt und Sprechtaste; die Farbwahl des Kontos bleibt.
+  Schrift auf Orange ist dunkel.
+- **Hauptknöpfe** schwarz bzw. weiß, nicht in Akzentfarbe.
+- **Status als Ampel** Grün/Gelb/Rot/Grau, Rot kühler und dunkler als der Akzent, nie nur über Farbe: `ui/status`
+  trägt je Zustand Zeichen und Wort, `plain` in Zeilen (liest als Text, ist kein Knopf).
+
 ## Schrift und Formen
 
 - Geist für Text und große Kennzahlen (dünn), Geist Mono für Abschnittsbeschriftungen (`label-mono`), Chips und IDs.
