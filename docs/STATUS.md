@@ -1,5 +1,11 @@
 # Status
 
+## 22.12.2026: Einstellungen, Teams, Freigaben und Zugriff im neuen Design (`D4415A81`, f-db3e960b, Branch `brain/v2-settings`; kein Deploy)
+
+- `SettingsView`, `AccessOverview`, `TeamsView`, `SharingPanel`, `NotificationSettings`, `EmailSettings`, `OAuthGrants` und `components/settings/` nutzen Katalog-Bausteine; alle Funktionen und Testkennungen bleiben.
+- Test zuerst rot (`web/tests/catalog-rules.test.ts`, 16 Fälle), dann grün; svelte-check 0 Fehler.
+- Offen: `AppearanceSettings` (nach Merge des Übersicht-Branches); Auswahlpunkt und Schalter fehlen im Katalog; `app/Panel`-Titel noch nicht `label-mono` (Katalog-Sitzung).
+
 ## 22.12.2026: Plätze oben in „Jetzt“, „Jetzt“ wieder in der Navigation (`DF6045E5`, f-16ebdb78, Branch `brain/df6045e5-jetzt-plaetze`; kein Deploy)
 
 - Vorher geprüft: Die Plätze-Seite war vorhanden (`/seats`), aber nur über „Für dich“ → „Weitere Ansichten“ erreichbar; „Jetzt“ nur über eine Zeile auf „Für dich“.

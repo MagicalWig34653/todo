@@ -401,6 +401,11 @@ test('pictures', async ({ browser }) => {
 	await api('delete', `/v1/projects/${gone}`);
 	const token = (await api<{ token: string }>('post', '/v1/invitations', {})).token;
 	const other = await signedInPage(browser, 'Ben Benutzer', token);
+	// A team and a shared project, so that Teams, access and the share dialog have rows to show.
+	const ben = (await (await other.request.get('/v1/me')).json()) as { id: string };
+	const team = (await api<{ id: string }>('post', '/v1/teams', { name: 'Bauteam' })).id;
+	await api('put', `/v1/projects/${projectID}/grants`, { principalType: 'team', principalID: team, role: 'edit' });
+	await api('put', `/v1/projects/${projectID}/grants`, { principalType: 'person', principalID: ben.id, role: 'read' });
 
 	for (const [width, height, device] of [[1280, 800, 'computer'], [390, 844, 'handy']] as const) {
 		for (const scheme of ['light', 'dark'] as const) {
@@ -500,6 +505,15 @@ test('pictures', async ({ browser }) => {
 				await open(`/settings/${slug}`);
 				await picture(slug, view, check);
 			}
+			await open('/settings/teams');
+			await section('teams').getByTestId('team-item').filter({ hasText: 'Bauteam' }).click();
+			await settled();
+			await picture('team', 'Teams & Freigaben, Team gewählt', 'Team als gedrückte Taste, Mitglieder in eingelassenen Zeilen.');
+			await page.goto(`/project/${projectID}`);
+			await page.getByTestId('share-open').click();
+			await expect(page.getByTestId('share-dialog').getByTestId('grant').first()).toBeVisible();
+			await waitForStableVisuals(page);
+			await picture('freigeben', 'Projekt › Freigeben', 'Personen, Hinzufügen-Feld und Rollen im neuen Stil.');
 			await open('/settings/account#sessions');
 			await picture('abmelden', 'Konto › Sitzungen', '„Abmelden“ steht auf der Seite Konto.');
 
