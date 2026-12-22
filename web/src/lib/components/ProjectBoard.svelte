@@ -5,10 +5,11 @@
 	import { motionMs } from '#lib/settle.svelte.js';
 	import TaskTimes from './TaskTimes.svelte';
 	import { api, type BoardResponse, type CommandCard, type ProjectColumn, type Project, type Task, type TaskStatus } from '#lib/api.js';
-	import { answerableQuestion, applyMove, PROJECT_COLORS, reorderKeys, snippet, toLanes, type Lane } from '#lib/boardLogic.js';
+	import { answerableQuestion, applyMove, cardDate, PROJECT_COLORS, reorderKeys, snippet, toLanes, type Lane } from '#lib/boardLogic.js';
 	import { t, type MessageKey } from '#lib/i18n/index.js';
 	import { attempt } from '#lib/notice.svelte.js';
 	import { formatWhen, isOverdue, STATUSES } from '#lib/planning.js';
+	import { filledDots } from '#lib/dotMeter.js';
 	import { workspace } from '#lib/workspace.svelte.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
@@ -32,7 +33,6 @@
 	import TaskMenu from './TaskMenu.svelte';
 	import AssigneeChip from './AssigneeChip.svelte';
 	import ViaMark from './ViaMark.svelte';
-	import CalendarDays from '@lucide/svelte/icons/calendar-days';
 	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
 	import Ellipsis from '@lucide/svelte/icons/ellipsis';
 	import GripVertical from '@lucide/svelte/icons/grip-vertical';
@@ -365,16 +365,17 @@
 		{#if pl?.dueAt || percent > 0}
 			<div class="mt-2 flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5">
 				{#if pl?.dueAt}
-					<Badge class={['surface-well max-w-full rounded-lg bg-none whitespace-normal', dueTone(pl.dueAt, task.status === 'done')]} data-testid="card-due">{#if isOverdue(pl.dueAt, task.status === 'done')}
+					<Badge variant="chip" class={['max-w-full whitespace-normal', dueTone(pl.dueAt, task.status === 'done')]} title={formatWhen(pl.dueAt)} data-testid="card-due">
+						{#if isOverdue(pl.dueAt, task.status === 'done')}
 							<!-- Never by colour alone: overdue has its own sign and word. -->
-							<TriangleAlert aria-hidden="true" />{t('planning.overdue')} ·
+							<TriangleAlert aria-hidden="true" />{t('planning.overdue')} · <span class="whitespace-nowrap">{cardDate(pl.dueAt)}</span>
 						{:else}
-							<CalendarDays aria-hidden="true" />
+							<span class="whitespace-nowrap">{cardDate(pl.dueAt)}</span>
 						{/if}
-						{formatWhen(pl.dueAt)}</Badge>
+					</Badge>
 				{/if}
 				{#if percent > 0}
-					<Ticks {percent} class="ml-auto" aria-label={t('board.progress', { percent })} data-testid="card-progress" />
+					<Ticks {percent} class="ml-auto min-w-0" marks={question ? { [Math.min(filledDots(percent, 12), 11)]: 'signal' } : {}} aria-label={t('board.progress', { percent })} data-testid="card-progress" />
 				{/if}
 			</div>
 		{/if}
@@ -469,7 +470,7 @@
 				ondragend={endDrag}
 			>
 				{#snippet title()}
-					{#if lane.id && real}<GripVertical class="text-screen-ink-2 -ml-1.5 size-3.5 shrink-0 opacity-0 group-hover/head:opacity-100 [@media(hover:none)]:hidden" aria-hidden="true" />{/if}
+					{#if lane.id && real}<GripVertical class="text-screen-ink-2 absolute left-0 size-3.5 opacity-0 group-hover/head:opacity-100 [@media(hover:none)]:hidden" aria-hidden="true" />{/if}
 					{#if lane.color}<span class="size-2.5 shrink-0 rounded-full" style:background={lane.color} aria-hidden="true"></span>{/if}
 					{#if renamingID === lane.id && lane.id}
 						<Input
@@ -530,7 +531,7 @@
 					<Input
 						flat
 						class="h-8 min-w-0 flex-1 rounded-md px-1 text-ellipsis"
-						placeholder={t('board.addTask')}
+						placeholder={t('board.addTaskShort')}
 						aria-label={t('board.addTaskIn', { name: laneTitle(lane) })}
 						disabled={!canEdit}
 						title={needEdit}

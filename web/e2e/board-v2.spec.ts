@@ -13,6 +13,7 @@ test.describe.configure({ mode: 'serial' });
 
 let page: Page;
 let projectID = '';
+let openColumnID = '';
 
 async function post<T = { id: string; version: number }>(path: string, data: unknown): Promise<T> {
 	const r = await page.request.post(path, { ...json, data });
@@ -40,7 +41,7 @@ test('setup: a shop project with four columns, progress and an open question', a
 	await page.setViewportSize({ width: 1440, height: 950 });
 	projectID = (await post('/v1/projects', { name: 'Hofladen-Webshop' })).id;
 	const column = async (name: string, isDone = false) => (await post(`/v1/projects/${projectID}/columns`, { name, isDone })).id;
-	const open = await column('Offen');
+	const open = (openColumnID = await column('Offen'));
 	const doing = await column('In Arbeit');
 	const review = await column('In Prüfung');
 	const done = await column('Erledigt', true);
@@ -109,4 +110,89 @@ test('an overdue card says so in words, not by colour alone', async () => {
 	await expect(boardCard('Bezahlseite').getByTestId('card-due')).toContainText('Überfällig');
 	await expect(boardCard('Testbestellungen').getByTestId('card-due')).not.toContainText('Überfällig');
 	await expect(boardCard('Sortiment erfassen').getByTestId('card-due')).not.toContainText('Überfällig');
+});
+
+// Findings of the acceptance run (runtime/abnahmen/f-552dc071.md).
+test('the due chip is short and shares its row with the ticks', async () => {
+	await page.setViewportSize({ width: 1440, height: 950 });
+	await page.goto(`/project/${projectID}/board`);
+	const due = boardCard('Warenkorb bauen').getByTestId('card-due');
+	await expect(due).toHaveText('28. Dez.');
+	const chip = (await due.boundingBox())!;
+	const ticks = (await boardCard('Warenkorb bauen').getByRole('progressbar').boundingBox())!;
+	expect(Math.abs(chip.y + chip.height / 2 - (ticks.y + ticks.height / 2))).toBeLessThan(6);
+});
+
+test('a waiting card marks one tick in the signal colour, the column name lines up with its count', async () => {
+	await expect(boardCard('Warenkorb bauen').locator('[data-slot="ticks"] i.bg-signal')).toHaveCount(1);
+	await expect(boardCard('Sortiment erfassen').locator('[data-slot="ticks"] i.bg-signal')).toHaveCount(0);
+	const name = (await lane('Offen').getByTestId('lane-title').boundingBox())!;
+	const count = (await lane('Offen').getByTestId('lane-count').boundingBox())!;
+	// The column has a colour dot only when one was chosen; without it name and count start on one line.
+	expect(Math.abs(name.x - count.x)).toBeLessThan(3);
+});
+
+test('tablet: the count stands apart from its dots and the quick-add text is whole', async () => {
+	await page.setViewportSize({ width: 834, height: 1112 });
+	await page.goto(`/project/${projectID}/board`);
+	await expect(page.getByTestId('board-lane')).toHaveCount(4);
+	const gap = await lane('Offen').getByTestId('lane-screen').evaluate((screen) => {
+		const count = screen.querySelector('[data-testid="lane-count"]')!.getBoundingClientRect();
+		const lit = screen.querySelector('circle.fill-screen-ink')?.getBoundingClientRect();
+		return lit && lit.width > 0 ? lit.left - count.right : Infinity;
+	});
+	expect(gap).toBeGreaterThanOrEqual(20);
+	const spare = await lane('Offen').locator('form input').evaluate((input: HTMLInputElement) => {
+		const style = getComputedStyle(input);
+		const context = document.createElement('canvas').getContext('2d')!;
+		context.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+		return input.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) - context.measureText(input.placeholder).width;
+	});
+	expect(spare).toBeGreaterThanOrEqual(8);
+});
+
+test('a failed read of progress and questions is said and can be retried', async () => {
+	await page.setViewportSize({ width: 1440, height: 950 });
+	const list = /\/v1\/command-center\?.*view=list/;
+	await page.route(list, (r) => r.fulfill({ status: 500, json: { error: true, reason: 'boom' } }));
+	await page.goto(`/project/${projectID}/board`);
+	const notice = page.getByTestId('cards-failed');
+	await expect(notice).toContainText('Fortschritt und Fragen konnten nicht geladen werden.');
+	await page.unroute(list);
+	await notice.getByRole('button', { name: 'Erneut versuchen' }).click();
+	await expect(notice).toHaveCount(0);
+	await expect(boardCard('Warenkorb bauen').getByTestId('card-question')).toBeVisible();
+});
+
+test('pictures of the states: loading, empty, a full column, warm cream', async () => {
+	await page.setViewportSize({ width: 1440, height: 950 });
+	let release = () => {};
+	const gate = new Promise<void>((r) => (release = r));
+	await page.route(/\/v1\/projects\/[^/]+\/board/, async (r) => {
+		await gate;
+		await r.continue();
+	});
+	await page.goto(`/project/${projectID}/board`);
+	await expect(page.getByTestId('project-summary')).toBeAttached();
+	await page.screenshot({ path: join(SHOTS, 'state-loading.png') });
+	release();
+	await page.unrouteAll({ behavior: 'wait' });
+
+	await page.evaluate(() => document.documentElement.classList.add('cream'));
+	await expect(boardCard('Warenkorb bauen').getByTestId('card-question')).toBeVisible();
+	await waitForStableVisuals(page);
+	await page.screenshot({ path: join(SHOTS, 'state-cream.png'), animations: 'disabled' });
+
+	for (let i = 1; i <= 14; i++) await post('/v1/tasks', { projectID, title: `Lieferant ${i} anschreiben`, columnID: openColumnID });
+	await page.reload();
+	await expect(lane('Offen').getByTestId('lane-count')).toHaveText('16');
+	await waitForStableVisuals(page);
+	await page.screenshot({ path: join(SHOTS, 'state-full.png'), animations: 'disabled' });
+
+	const empty = (await post('/v1/projects', { name: 'Vereinsfest' })).id;
+	for (const name of ['Offen', 'Erledigt']) await post(`/v1/projects/${empty}/columns`, { name, isDone: name === 'Erledigt' });
+	await page.goto(`/project/${empty}/board`);
+	await expect(page.getByTestId('board-lane')).toHaveCount(2);
+	await waitForStableVisuals(page);
+	await page.screenshot({ path: join(SHOTS, 'state-empty.png'), animations: 'disabled' });
 });

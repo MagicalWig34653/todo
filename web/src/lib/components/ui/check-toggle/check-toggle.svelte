@@ -18,7 +18,7 @@
 	type="button"
 	data-slot="check-toggle"
 	class={cn(
-		'hit-area tactile-flat relative inline-flex size-[18px] shrink-0 items-center justify-center rounded-full border-2 disabled:opacity-50',
+		'hit-area tactile-flat relative inline-flex size-[18px] shrink-0 items-center justify-center rounded-full border-2 hover:bg-accent data-[state=hover]:bg-accent disabled:opacity-50',
 		ring,
 		checked && 'bg-ui-accent border-ui-accent text-ui-accent-foreground',
 		className

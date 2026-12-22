@@ -29,7 +29,7 @@ it('no catalog component carries a fixed colour', () => {
 });
 
 it('the catalog offers every building block', () => {
-	for (const name of ['button', 'card', 'segmented', 'menu-item', 'input', 'select', 'dialog', 'dot-display', 'ticks', 'empty-state', 'count-screen', 'check-toggle', 'swatch', 'tabs'])
+	for (const name of ['button', 'card', 'segmented', 'menu-item', 'input', 'select', 'dialog', 'dot-display', 'ticks', 'empty-state', 'count-screen', 'check-toggle', 'swatch', 'tabs', 'badge', 'status', 'legend', 'switch', 'dial', 'stat-list', 'page-header', 'avatar'])
 		expect(existsSync(new URL(`lib/components/ui/${name}/index.ts`, src)), name).toBe(true);
 });
 

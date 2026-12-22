@@ -9,7 +9,7 @@
 <button
 	type="button"
 	data-slot="swatch"
-	class={cn('tactile-flat size-9 rounded-full border-2', selected ? 'border-foreground' : 'border-transparent', className)}
+	class={cn('tactile-flat size-9 rounded-full border-2', selected ? 'border-foreground' : 'hover:border-muted-foreground data-[state=hover]:border-muted-foreground border-transparent', className)}
 	style:background-color={color}
 	aria-pressed={selected}
 	{...rest}

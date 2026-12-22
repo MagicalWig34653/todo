@@ -208,6 +208,7 @@
 		loadFailed = false;
 		tasks = seen?.tasks ?? [];
 		cards = {};
+		cardsFailed = false;
 		board = seen?.board ?? null;
 		labelsByTask = seen?.labelsByTask ?? {};
 		editingTitle = false;
@@ -229,6 +230,8 @@
 	/** Per task, from the command center; read after the first content and only for the task views. */
 	let cards = $state<Record<string, CommandCard>>({});
 	let seqCards = 0;
+	/** Said on the page: without this the board would look as if nothing waited. */
+	let cardsFailed = $state(false);
 	async function loadCards() {
 		const my = ++seqCards;
 		const id = project.id;
@@ -239,8 +242,9 @@
 			if (my !== seqCards || id !== project.id) return;
 			const next = Object.fromEntries((center.items ?? []).map((c) => [c.task.id, c]));
 			if (JSON.stringify(next) !== JSON.stringify(cards)) cards = next;
+			cardsFailed = false;
 		} catch {
-			// The cards only lose their ticks and question keys; the board itself has its own error handling.
+			if (my === seqCards && id === project.id) cardsFailed = true;
 		}
 	}
 	$effect(() => {
@@ -467,7 +471,7 @@
 	<header class="mb-4">
 		<p class="text-muted-foreground min-h-5 text-sm" data-testid="project-summary">{loaded ? summary : ''}</p>
 		<div class="flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
-			<h2 class="min-w-0 max-w-full flex-1 basis-64 text-[32px] leading-tight font-light tracking-[-0.035em] break-words sm:text-[42px]" data-testid="task-heading">
+			<h2 class="min-w-0 max-w-full flex-1 basis-80 text-[32px] leading-tight font-light tracking-[-0.035em] break-words sm:text-[42px]" data-testid="task-heading">
 				{#if editingTitle}
 					<Input
 						class="h-auto px-2 py-0.5 text-[32px] font-light sm:text-[42px]"
@@ -541,6 +545,12 @@
 			{#if id === 'chat'}<NewMark class="ml-1.5" count={workspace.chatUnreadOf(project.id)} testid="project-chat-tab-new" />{/if}
 		{/snippet}
 	</Tabs>
+	{#if cardsFailed && tab === 'tasks'}
+		<div class="text-muted-foreground mb-3 flex flex-wrap items-center gap-2 text-sm" role="status" data-testid="cards-failed">
+			<span>{t('project.cardsFailed')}</span>
+			<Button variant="outline" size="sm" onclick={() => void loadCards()}>{t('common.retry')}</Button>
+		</div>
+	{/if}
 	{/if}
 
 	{#key `${tab === 'deploy' ? 'deploy' : tab === 'chat' ? 'chat' : management && tab === 'overview' ? 'overview' : graphOpen ? 'graph' : display.view}`}

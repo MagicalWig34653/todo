@@ -1,3 +1,5 @@
+import { filledDots } from '../../../dotMeter.js';
+
 /** Geometry and movement of the dot screen (values of the approved motion draft, docs/GESTALTUNG.md). */
 
 export const ROWS = 11;
@@ -30,4 +32,15 @@ export function springStep(dot: Dot, goal: number): Dot & { settled: boolean } {
 	const v = (dot.v + (goal - dot.r) * 0.2) * 0.68;
 	const r = dot.r + v;
 	return { r, v, settled: Math.abs(v) <= 0.01 && Math.abs(goal - r) <= 0.02 };
+}
+
+/** First column of what is still planned: done and planned entries share the width. */
+export function plannedFrom(done: number, planned: number, columns: number): number {
+	return planned > 0 ? Math.ceil((done * columns) / (done + planned)) : columns;
+}
+
+/** Dots of a dial lit for a percentage, and the one that comes next (-1: none, nothing begun or all done). */
+export function dialDots(percent: number, count: number): { filled: number; next: number } {
+	const filled = filledDots(percent, count);
+	return { filled, next: filled > 0 && filled < count ? filled : -1 };
 }

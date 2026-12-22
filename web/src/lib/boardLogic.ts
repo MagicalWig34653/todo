@@ -1,4 +1,5 @@
 import { can } from './access.js';
+import { t } from './i18n/index.js';
 import type { BoardColumn, BoardResponse, Task, Role } from './api.js';
 
 /** A board lane: a real column, a virtual status column, or the "no column" bucket (`laneKey === 'none'`). */
@@ -91,4 +92,14 @@ export function answerableQuestion<Q extends { assigneeID?: string | null }>(
 ): Q | undefined {
 	if (task.status === 'done' || !can(role, 'comment')) return undefined;
 	return questions.find((q) => !q.assigneeID || q.assigneeID === userID);
+}
+
+/** Due date as a card shows it: day and month; the time only for today, the year only when it is more than half a year away. */
+export function cardDate(iso: string, now = new Date()): string {
+	const date = new Date(iso);
+	if (Number.isNaN(date.getTime())) return '';
+	const format = (options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('de-DE', options).format(date);
+	if (date.toDateString() === now.toDateString()) return t('board.dueToday', { time: format({ hour: '2-digit', minute: '2-digit' }) });
+	const far = date.getFullYear() !== now.getFullYear() && Math.abs(date.getTime() - now.getTime()) > 183 * 86_400_000;
+	return format({ day: 'numeric', month: 'short', ...(far ? { year: 'numeric' } : {}) });
 }

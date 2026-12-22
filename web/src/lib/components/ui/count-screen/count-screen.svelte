@@ -29,14 +29,14 @@
 	const fill = $derived(tone === 'signal' ? 'fill-signal' : tone === 'muted' ? 'fill-screen-ink-2' : 'fill-screen-ink');
 </script>
 
-<div data-slot="count-screen" class={cn('surface-screen-small flex flex-col gap-1 rounded-[13px] px-3 pt-2.5 pb-3', className)} aria-busy={loading || undefined} {...rest}>
+<div data-slot="count-screen" class={cn('surface-screen-small @container flex flex-col gap-1 rounded-[13px] px-3 pt-2.5 pb-3', className)} aria-busy={loading || undefined} {...rest}>
 	<div class="flex min-h-7 items-center gap-1.5">
 		<div class="flex min-w-0 flex-1 items-center gap-1.5 text-sm font-semibold">{@render title()}</div>
 		{@render actions?.()}
 	</div>
-	<div class="flex items-end justify-between gap-2">
+	<div class="flex items-end justify-between gap-6">
 		<span class="text-[3.125rem] leading-[0.85] font-extralight tracking-[-0.05em] tabular-nums" data-testid="lane-count">{loading ? '–' : count}</span>
-		<svg class="h-[52px] min-w-0 flex-1" viewBox="0 0 118 52" preserveAspectRatio="xMaxYMax meet" aria-hidden="true">
+		<svg class="hidden h-[52px] min-w-0 flex-1 @min-[9rem]:block" viewBox="0 0 118 52" preserveAspectRatio="xMaxYMax meet" aria-hidden="true">
 			{#each { length: COLUMNS } as _, x (x)}
 				{#each { length: ROWS } as _, y (y)}
 					{@const on = x * ROWS + y < lit}

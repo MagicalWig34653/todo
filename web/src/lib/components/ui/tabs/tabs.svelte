@@ -14,7 +14,8 @@
 		class: className,
 		...rest
 	}: Omit<HTMLAttributes<HTMLDivElement>, 'onchange'> & {
-		tabs: { value: T; label: string }[];
+		/** `state` shows a pointer state without a pointer (component catalog). */
+		tabs: { value: T; label: string; state?: 'hover' | 'pressed' | 'focus' }[];
 		value: T;
 		label: string;
 		testid?: string;
@@ -29,10 +30,11 @@
 			type="button"
 			role="tab"
 			aria-selected={value === tab.value}
+			data-state={tab.state}
 			data-testid={testid ? `${testid}-${tab.value}` : undefined}
 			class={[
 				'tactile-flat -mb-px min-h-9 border-b-2 px-1 text-sm font-medium',
-				value === tab.value ? 'border-ui-accent text-foreground' : 'text-muted-foreground hover:text-foreground border-transparent'
+				value === tab.value ? 'border-ui-accent text-foreground' : 'text-muted-foreground hover:text-foreground data-[state=hover]:text-foreground border-transparent'
 			]}
 			onclick={() => onchange(tab.value)}
 		>
