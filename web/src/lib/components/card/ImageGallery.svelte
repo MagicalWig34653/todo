@@ -41,7 +41,9 @@
 	<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 	<div class="flex min-w-0 flex-col gap-2" role="group" aria-label={t('card.gallery')} data-testid="card-gallery" {onkeydown}>
 		<div class="bg-muted relative flex min-h-48 items-center justify-center overflow-hidden rounded-xl border">
-			<img src={current.url} alt={current.label} class="max-h-[60vh] w-auto max-w-full object-contain" data-testid="gallery-image" />
+			<button type="button" class="block max-w-full" aria-label={t('cc.detail.buildOpen')} data-testid="gallery-image-open" onclick={enlarge}>
+				<img src={current.url} alt={current.label} class="max-h-[60vh] w-auto max-w-full object-contain" data-testid="gallery-image" />
+			</button>
 			{#if many}
 				<Button variant="secondary" size="icon" class="absolute top-1/2 left-2 -translate-y-1/2 rounded-full opacity-90" aria-label={t('card.gallery.prev')} data-testid="gallery-prev" onclick={() => step(-1)}>
 					<ChevronLeft aria-hidden="true" />
@@ -75,4 +77,4 @@
 		{/if}
 	</div>
 {/if}
-<FileViewer bind:file={viewing} />
+<FileViewer bind:file={viewing} siblings={images.map((i) => ({ id: i.id, filename: i.label, mediaType: 'image/png' }))} />

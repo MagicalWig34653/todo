@@ -24,8 +24,9 @@ describe('zoom steps of the file viewer', () => {
 		expect(clampScale(9, 0.4)).toBe(4);
 		expect(clampScale(1.7, 0.4)).toBe(1.7);
 	});
-	it('double tap goes from fit to 200 % and back', () => {
-		expect(toggleScale(0.5, 0.5)).toBe(2);
+	it('double tap goes from fit to 100 % (200 % if fit already is 100 %) and back', () => {
+		expect(toggleScale(0.5, 0.5)).toBe(1);
+		expect(toggleScale(1, 0.5)).toBe(0.5);
 		expect(toggleScale(2, 0.5)).toBe(0.5);
 		expect(toggleScale(1, 1)).toBe(2);
 	});

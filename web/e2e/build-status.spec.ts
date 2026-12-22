@@ -120,5 +120,16 @@ test('card detail shows status and short commit at the build screenshot', async 
 	}
 	await gallery.getByRole('button', { name: /Web 41/ }).click();
 	await expect(gallery.getByTestId('build-commit')).toHaveAttribute('title', COMMIT);
+	// A tap on the large picture opens the viewer (card 992DDF0D); with several builds it walks through them.
+	await gallery.getByTestId('gallery-image-open').click();
+	const viewer = page.getByTestId('file-viewer');
+	await expect(viewer.getByTestId('file-viewer-image')).toBeVisible();
+	const counter = viewer.getByTestId('file-viewer-count');
+	await expect(counter).toHaveText(/^Bild \d von 4$/);
+	const before = await counter.innerText();
+	await viewer.getByTestId('file-viewer-next').click();
+	await expect(counter).not.toHaveText(before);
+	await page.keyboard.press('Escape');
+	await expect(viewer).toHaveCount(0);
 	await page.screenshot({ path: `${SHOTS}/kartendetail-build-status-desktop.png` });
 });
