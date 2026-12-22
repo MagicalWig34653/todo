@@ -251,6 +251,10 @@ const WIDGETS = {
     </div>${emptyMode ? '<div class="empty"><b>Gerade ist nichts unterwegs</b>Sobald Aufgaben bereitstehen oder bearbeitet werden, erscheinen sie hier.</div>' : ''}` },
 };
 function step(name, n, hot = false, compact = 0) { return compact ? `<div class="step ${hot && n ? 'hot' : ''}"><span class="name">${name}</span><span class="dotnum sm">${n}</span></div>` : `<div class="step ${hot ? 'hot' : ''}"><span class="name">${name}</span><span class="dotnum" style="font-size:44px">${n}</span></div>`; }
+/* ?states=1: loading placeholders in widget shape and one failed widget next to working ones */
+const loading = (title) => `<div class="w-h"><h2>${title}</h2><span class="small faint">lädt …</span></div>${[70, 35, 90, 90, 60].map((w, i) => `<span style="display:block;height:${i < 1 ? 44 : 14}px;width:${w}%;border-radius:8px;background:var(--sunken)"></span>`).join('')}`;
+const failed = (title) => `<div class="w-h"><h2>${title}</h2></div>` + emptyBox('Die Zahlen konnten nicht geladen werden', 'Die anderen Widgets funktionieren weiter.', 'Noch einmal versuchen');
+const stateDemo = q.get('states') === '1' ? { openTasks: loading, projects: loading, utilization: failed } : {};
 function emptyBox(t, d, act) { return `<div class="empty" style="margin:auto 0"><b>${t}</b>${d}${act ? `<div><button class="btn sm">${act}</button></div>` : ''}</div>`; }
 
 const DEFAULT = [
@@ -293,7 +297,7 @@ function dashboard() {
     <div class="ctl"><button title="Nach oben" aria-label="Nach oben">${ICON.up}</button><button title="Nach unten" aria-label="Nach unten">${ICON.down}</button>
       <span class="sz">${['small', 'medium', 'large'].map((s) => `<button class="${x.size === s ? 'on' : ''}" data-size="${s}" aria-pressed="${x.size === s}" aria-label="Größe ${{ small: 'klein', medium: 'mittel', large: 'groß' }[s]}">${{ small: 'S', medium: 'M', large: 'L' }[s]}</button>`).join('')}</span>
       <button title="${x.visible ? 'Ausblenden' : 'Einblenden'}" aria-label="${x.visible ? 'Ausblenden' : 'Einblenden'}">${x.visible ? ICON.eye : ICON.eyeoff}</button></div>
-    ${x.visible ? WIDGETS[x.id].render(x.size) : `<div class="w-h"><h2>${WIDGETS[x.id].title}</h2><span class="chip">ausgeblendet</span></div>`}</section>`).join('');
+    ${x.visible ? (stateDemo[x.id] ? stateDemo[x.id](WIDGETS[x.id].title) : WIDGETS[x.id].render(x.size)) : `<div class="w-h"><h2>${WIDGETS[x.id].title}</h2><span class="chip">ausgeblendet</span></div>`}</section>`).join('');
   const emptyAll = !body.some((x) => x.visible) && !editing ? `<div style="grid-column:1/-1;display:flex;flex-direction:column;padding:32px 0">` + emptyBox('Alle Widgets sind ausgeblendet', 'Tippe auf „Anpassen“, um Widgets wieder einzublenden – oder setze die Übersicht zurück.', 'Anpassen') : '';
   return `<div class="main-in" id="dash" class="${editing ? 'editing' : ''}">${gHtml}${hint}<div class="grid">${cards}${emptyAll}</div></div>`;
 }

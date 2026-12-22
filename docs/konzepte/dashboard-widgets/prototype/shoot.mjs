@@ -35,6 +35,7 @@ for (const theme of ['light', 'dark']) {
 await shot('customize-desktop-dark', 'theme=dark&edit=1&hide=activity', false);
 await shot('customize-phone-light', 'theme=light&edit=1&hide=activity', true);
 await shot('empty-desktop-light', 'theme=light&empty=1', false);
+await shot('states-desktop-light', 'theme=light&states=1', false);
 
 // Hide, resize, move; the layout survives a reload; reset restores all widgets.
 const page = await open('theme=dark', false);

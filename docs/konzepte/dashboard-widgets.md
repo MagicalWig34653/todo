@@ -1,6 +1,6 @@
 # Übersicht mit Widgets (Karte 6D4BB1C9)
 
-Konzept, noch kein Bau. Stand 22.12.2026, geprüft gegen `origin/main` `9914bd4d`.
+Konzept, noch kein Bau. Stand 22.12.2026, geprüft gegen `origin/main` `9914bd4d`. [Als PDF](dashboard-widgets/dashboard-widgets.pdf).
 
 ## 1. Kurz
 
@@ -49,6 +49,10 @@ Die Bilder stammen aus dem [anklickbaren Prototyp](dashboard-widgets/prototype/i
 **Neues Konto** – jedes Widget sagt, was fehlt.
 
 ![Leere Übersicht](dashboard-widgets/empty-desktop-light.png)
+
+**Laden und Fehler** – links zwei Widgets beim Laden, rechts eines mit Fehler.
+
+![Laden und Fehler](dashboard-widgets/states-desktop-light.png)
 
 ## 4. Widgets, Daten, MCP
 
