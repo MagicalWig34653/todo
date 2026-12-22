@@ -1,9 +1,10 @@
-import { devices, expect, test, type Locator, type Page } from '@playwright/test';
+import { devices, expect, test, type Locator, type Page } from './support/systemprotokolle';
 import { readFileSync, mkdirSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { signedInPage } from './support/session';
+import { waitForStableVisuals } from './support/visuals';
 
 // Card 1D9C8B0C: example pictures of the real app for the owner's review (NOT part of the mandatory suite, it only produces images).
 // A realistic choice situation: project "ShowerNow", a map choice with three pictures and a text-only choice between two weather
@@ -43,7 +44,7 @@ const image = (name: string) => readFileSync(resolve(IMAGES, `${name}.png`));
 async function snap(page: Page, name: string, target?: Locator) {
 	for (const [scheme, suffix] of [['light', 'hell'], ['dark', 'dunkel']] as const) {
 		await page.emulateMedia({ colorScheme: scheme });
-		await page.waitForTimeout(500);
+		await waitForStableVisuals(page);
 		await (target ?? page).screenshot({ path: `${OUT}/${name}-${suffix}.png` });
 	}
 	await page.emulateMedia({ colorScheme: 'light' });

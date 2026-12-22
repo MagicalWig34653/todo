@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { SeatsHeader } from '#lib/api.js';
 	import { t } from '#lib/i18n/index.js';
+	import { brainNote } from '#lib/seatsSituation.js';
 	import { ampelInfo, codexLines, freeForBrainText, nextResetText, type SeatCounts, summaryText } from '#lib/seats.js';
 	import CircleCheck from '@lucide/svelte/icons/circle-check';
 	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
@@ -14,7 +15,7 @@
 	const free = $derived(freeForBrainText(header.freeForBrain));
 	const codex = $derived(codexLines(header));
 	const reset = $derived(nextResetText(header.nextReset, ref));
-	const note = $derived(header.note?.trim() || '');
+	const note = $derived(brainNote(header.note));
 	const tone = {
 		ok: 'bg-success-soft text-success border-success/40',
 		warn: 'bg-warning-soft text-warning-ink border-warning/40',

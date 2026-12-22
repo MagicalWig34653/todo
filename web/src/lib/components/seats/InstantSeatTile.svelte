@@ -38,21 +38,22 @@
 	let chooseButton = $state<HTMLElement | null>(null);
 	let withdrawButton = $state<HTMLElement | null>(null);
 	let box = $state<HTMLElement | null>(null);
-	const asked = $derived(q.trim().length >= 2);
+	/** From two characters on it is a search; before that the open cards are offered to choose from. Both: last changed first. */
+	const term = $derived(q.trim().length >= 2 ? q.trim() : '');
 	const blocked = $derived(seat.state === 'blocked');
 	const since = $derived(assignment ? sinceText({ since: assignment.assignedAt }, ref) : '');
 
 	$effect(() => {
-		const text = q.trim();
+		const text = term;
 		void attempt;
 		hits = null;
 		searchFailed = false;
 		more = false;
-		if (!picking || text.length < 2) return;
+		if (!picking) return;
 		let current = true;
 		const timer = setTimeout(async () => {
 			try {
-				const page = await api.search({ q: text });
+				const page = await api.search({ ...(text ? { q: text } : { status: 'open' }), sort: 'recent' });
 				if (!current) return;
 				const open = pickableHits(page.items);
 				hits = open.slice(0, 8);
@@ -60,7 +61,7 @@
 			} catch {
 				if (current) searchFailed = true;
 			}
-		}, 200);
+		}, text ? 200 : 0);
 		return () => {
 			current = false;
 			clearTimeout(timer);
@@ -173,18 +174,17 @@
 			<div aria-live="polite">
 				{#if error}
 					<p class="text-warning-ink text-sm [overflow-wrap:anywhere]" role="alert">{error}</p>
-				{:else if !asked}
-					<p class="text-muted-foreground text-[13px]">{t('seats.instant.searchHint')}</p>
 				{:else if searchFailed}
 					<p class="text-warning-ink text-sm">{t('seats.instant.searchFailed')}</p>
 					<Button variant="outline" class="max-menu:h-11 mt-1" onclick={retry}>{t('seats.instant.retry')}</Button>
 				{:else if hits === null}
-					<p class="text-muted-foreground text-sm">{t('seats.instant.searching')}</p>
+					<p class="text-muted-foreground text-sm">{t(term ? 'seats.instant.searching' : 'seats.instant.loading')}</p>
 				{:else if hits.length === 0 && !more}
 					<p class="text-muted-foreground text-sm">{t('seats.instant.noHit')}</p>
 				{/if}
+				{#if !term}<p class="text-muted-foreground text-[13px]">{t('seats.instant.searchHint')}</p>{/if}
 			</div>
-			{#if asked && hits?.length}
+			{#if hits?.length}
 				<ul class="flex flex-col gap-1" aria-label={t('seats.instant.results')}>
 					{#each hits as hit (hit.id)}
 						<li>
@@ -201,7 +201,7 @@
 					{/each}
 				</ul>
 			{/if}
-			{#if asked && more}<p class="text-muted-foreground text-[13px]">{t('seats.instant.more')}</p>{/if}
+			{#if more}<p class="text-muted-foreground text-[13px]">{t(term ? 'seats.instant.more' : 'seats.instant.moreOpen')}</p>{/if}
 			<Button variant="ghost" class="max-menu:h-11 self-start" onclick={close}>{t('seats.instant.cancel')}</Button>
 		</div>
 	{/if}

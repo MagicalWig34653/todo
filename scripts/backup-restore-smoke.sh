@@ -8,7 +8,7 @@ created=0
 cleanup() {
   local result=$?
   trap - EXIT
-  if [[ $created == 1 ]]; then docker rm -f "$name" >/dev/null || result=1; fi
+  if [[ $created == 1 ]]; then docker rm -fv "$name" >/dev/null || result=1; fi
   rm -rf "$work"
   exit "$result"
 }

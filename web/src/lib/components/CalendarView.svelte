@@ -4,7 +4,7 @@
 	import { can, roleOf } from '#lib/access.js';
 	import {
 		applyPatch, canDrag, civilKey, civilOf, commitSchedule, conflictLabels, dayEntries, dayStart, describeEntry, dropPlan, entryEnd, entryStart,
-		formatDayHeading, formatTime, keyPlan, layoutDay, monthTitle, sameDay, scheduleErrorKey, shiftAnchor, unscheduledEntry, visibleRange,
+		formatDayHeading, formatTime, keyPlan, layoutDay, monthTitle, sameDay, scheduleErrorKey, shiftAnchor, shiftDay, unscheduledEntry, visibleRange,
 		type CalendarView, type CivilDay, type DropTarget, type ScheduleEntry, type SchedulePatch, type UndoStep, monthGrid, berlinParts
 	} from '#lib/calendar.js';
 	import { autoStartMarks, revokedTitles } from '#lib/autoStart.js';
@@ -63,9 +63,29 @@
 		})
 	);
 	const monthWeeks = $derived(monthGrid(anchor).map((week) => week.map((day) => ({ day, ...dayEntries(entries, day) }))));
+	/** Phone: the week view is one day with the days of the week to tap; the data stays the week. */
+	let phone = $state(false);
+	const dayView = $derived(phone && view === 'week');
+	const selectedKey = $derived(civilKey(civilOf(anchor)));
+	const shown = $derived(dayView ? weekCols.filter((c) => civilKey(c.day) === selectedKey) : weekCols);
+	const cols = $derived(dayView ? '4rem minmax(0, 1fr)' : '3.5rem repeat(7, minmax(4.5rem, 1fr))');
+	const gridMin = $derived(dayView ? undefined : '36rem');
 	const title = $derived(
-		view === 'month' ? monthTitle(anchor) : `${formatDayHeading(range.days[0])} bis ${formatDayHeading(range.days[6])}`
+		view === 'month'
+			? monthTitle(anchor)
+			: dayView
+				? formatDayHeading(civilOf(anchor))
+				: `${formatDayHeading(range.days[0])} bis ${formatDayHeading(range.days[6])}`
 	);
+	const step = (dir: 1 | -1) => (anchor = dayView ? shiftDay(anchor, dir) : shiftAnchor(view, anchor, dir));
+	const dayName = (day: CivilDay) => new Intl.DateTimeFormat('de-DE', { timeZone: 'Europe/Berlin', weekday: 'short' }).format(dayStart(day));
+	onMount(() => {
+		const mq = window.matchMedia('(max-width: 639px)');
+		const sync = () => (phone = mq.matches);
+		sync();
+		mq.addEventListener('change', sync);
+		return () => mq.removeEventListener('change', sync);
+	});
 
 	let seq = 0;
 	let dragging = false;
@@ -263,16 +283,36 @@
 	<Explainer text={t('calendar.hint')} />
 
 	<div class="flex flex-wrap items-center gap-2" role="toolbar" aria-label={t('calendar.nav')}>
-		<Button variant="outline" size="icon-sm" aria-label={t('calendar.prev')} data-testid="calendar-prev" onclick={() => (anchor = shiftAnchor(view, anchor, -1))}><ChevronLeft aria-hidden="true" /></Button>
+		<Button variant="outline" size="icon-sm" aria-label={t('calendar.prev')} data-testid="calendar-prev" onclick={() => (step(-1))}><ChevronLeft aria-hidden="true" /></Button>
 		<Button variant="outline" size="sm" data-testid="calendar-today" onclick={() => (anchor = new Date())}>{t('calendar.today')}</Button>
-		<Button variant="outline" size="icon-sm" aria-label={t('calendar.next')} data-testid="calendar-next" onclick={() => (anchor = shiftAnchor(view, anchor, 1))}><ChevronRight aria-hidden="true" /></Button>
+		<Button variant="outline" size="icon-sm" aria-label={t('calendar.next')} data-testid="calendar-next" onclick={() => (step(1))}><ChevronRight aria-hidden="true" /></Button>
 		<h3 class="order-last min-w-0 basis-full text-base font-semibold sm:order-none sm:flex-1 sm:basis-auto" data-testid="calendar-title" aria-live="polite">{title}</h3>
 		<div class="flex gap-1" role="group" aria-label={t('calendar.views')}>
 			{#each ['week', 'month'] as const as v (v)}
-				<Button variant={view === v ? 'secondary' : 'outline'} size="sm" aria-pressed={view === v} data-testid="calendar-view-{v}" onclick={() => (view = v)}>{t(`calendar.view.${v}`)}</Button>
+				<Button variant={view === v ? 'secondary' : 'outline'} size="sm" aria-pressed={view === v} data-testid="calendar-view-{v}" onclick={() => (view = v)}>{t(v === 'week' && phone ? 'calendar.view.day' : `calendar.view.${v}`)}</Button>
 			{/each}
 		</div>
 	</div>
+
+	{#if dayView}
+		<div class="grid grid-cols-7 gap-1" role="group" aria-label={t('calendar.pickDay')} data-testid="calendar-day-strip">
+			{#each range.days as day (civilKey(day))}
+				<button
+					type="button"
+					class={['focus-visible:ring-ring/60 flex min-h-11 flex-col items-center justify-center rounded-lg border text-xs outline-none focus-visible:ring-2', civilKey(day) === selectedKey ? 'bg-ui-accent-soft text-ui-accent-ink border-ui-accent/50 font-semibold' : 'bg-card hover:bg-muted']}
+					aria-pressed={civilKey(day) === selectedKey}
+					aria-current={todayAttr(day)}
+					aria-label={heading(day)}
+					data-testid="calendar-day-pick"
+					data-day={civilKey(day)}
+					onclick={() => (anchor = dayStart(day))}
+				>
+					<span>{dayName(day)}</span>
+					<span class={['text-sm', sameDay(day, today) && 'underline underline-offset-2']} data-tabular>{day.d}</span>
+				</button>
+			{/each}
+		</div>
+	{/if}
 
 	<div class="min-h-6 text-sm" data-testid="calendar-status">
 		<p class="sr-only" role="status" aria-live="polite" data-testid="calendar-live">{status}</p>
@@ -293,14 +333,14 @@
 			{#if view === 'week'}
 				<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 				<div class="bg-card max-h-[70vh] overflow-auto rounded-xl border" bind:this={scroller} role="region" aria-label={t('calendar.gridLabel', { from: heading(range.days[0]), to: heading(range.days[6]) })} tabindex="0" data-testid="calendar-week">
-					<div class="bg-card sticky top-0 z-10 border-b" style="min-width: 36rem">
-						<div class="grid" style="grid-template-columns: 3.5rem repeat(7, minmax(4.5rem, 1fr))">
+					<div class="bg-card sticky top-0 z-10 border-b" style:min-width={gridMin}>
+						<div class="grid" style:grid-template-columns={cols}>
 							<div></div>
-							{#each weekCols as col (civilKey(col.day))}
+							{#each shown as col (civilKey(col.day))}
 								<div class="border-l px-1.5 py-1 text-center text-xs font-semibold" aria-current={todayAttr(col.day)} data-testid="calendar-day-head">{heading(col.day)}</div>
 							{/each}
 							<div class="text-muted-foreground px-1 py-1 text-[11px]">{t('calendar.allDay')}</div>
-							{#each weekCols as col (civilKey(col.day))}
+							{#each shown as col (civilKey(col.day))}
 								<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 								<div
 									role="group"
@@ -317,11 +357,11 @@
 							{/each}
 						</div>
 					</div>
-					<div class="grid" style="grid-template-columns: 3.5rem repeat(7, minmax(4.5rem, 1fr)); min-width: 36rem">
+					<div class="grid" style:grid-template-columns={cols} style:min-width={gridMin}>
 						<div aria-hidden="true">
 							{#each HOURS as h (h)}<div class="text-muted-foreground pr-1 text-right text-[11px]" style="height: {HOUR_H}px">{String(h).padStart(2, '0')}:00</div>{/each}
 						</div>
-						{#each weekCols as col (civilKey(col.day))}
+						{#each shown as col (civilKey(col.day))}
 							<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 							<div
 								role="group"

@@ -49,10 +49,12 @@
 		/** A review of a local runner job: it cannot be handed over. */
 		runner?: boolean;
 		ondecided: () => void | Promise<void>;
+		/** In a personal list the card leaves at once when it is handed to somebody else. */
+		handoverLeaves?: boolean;
 		/** Whether the note field holds text (false again when this entry goes away): the bulk bar locks with it. */
 		onnotetext?: (hasText: boolean) => void;
 	}
-	let { createdAt, decidedAt, taskID, summary, requestedBy, context, brainRecommended = false, markdown = false, onopen, variants: rawVariants, attachmentIDs, reviewID, projectID, reviewerID, assigneeName, runner = false, ondecided, onnotetext }: Props = $props();
+	let { createdAt, decidedAt, taskID, summary, requestedBy, context, brainRecommended = false, markdown = false, onopen, variants: rawVariants, attachmentIDs, reviewID, projectID, reviewerID, assigneeName, runner = false, ondecided, onnotetext, handoverLeaves = false }: Props = $props();
 
 	const uid = $props.id();
 	let note = $state('');
@@ -124,10 +126,10 @@
 		<ReviewFiles {taskID} ids={attachmentIDs} />
 	{/if}
 	{#if reviewID}
-		<Responsibility kind="review" id={reviewID} {projectID} assigneeID={reviewerID} {assigneeName} {runner} onchanged={ondecided} />
+		<Responsibility kind="review" id={reviewID} {projectID} assigneeID={reviewerID} {assigneeName} {runner} leaveKey={handoverLeaves ? settleKey.review(taskID) : undefined} onchanged={ondecided} />
 	{/if}
 	{#if variants.length > 0}
-		<ReviewVariants {variants} {busy} {choosing} {locked} readonly={!mayDecide} onchoose={(id) => decide('accept', id)} />
+		<ReviewVariants {taskID} {variants} {busy} {choosing} {locked} readonly={!mayDecide} onchoose={(id) => decide('accept', id)} />
 	{/if}
 	{#if mayDecide}
 	<form

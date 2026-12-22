@@ -19,6 +19,6 @@ struct FeedController: RouteCollection {
             limit = value
         }
         return try await FeedService(user: user, db: req.db).feed(projectID: projectID, mode: req.query[String.self, at: "mode"],
-            cursor: req.query[String.self, at: "cursor"], limit: limit)
+            cursor: req.query[String.self, at: "cursor"], limit: limit, bundled: req.query[String.self, at: "bundled"] == "true")
     }
 }

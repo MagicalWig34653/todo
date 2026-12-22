@@ -1,9 +1,10 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './support/systemprotokolle';
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { signedInPage } from './support/session';
+import { waitForStableVisuals } from './support/visuals';
 
 // Card T1-7 (privacy of voice messages): Settings -> Daten & Datenschutz -> "Sprachnachrichten (Kanal #brain)": consent, periods,
 // keep audio, counters, export, delete the voice history. Needs a fresh backend database (bootstrap happens here). Run on its own:
@@ -212,7 +213,7 @@ test('screenshots light and dark (1280, 390, 320, 320 at 200 % text) without ove
 	await noOverflow();
 	for (const scheme of ['light', 'dark'] as const) {
 		await page.emulateMedia({ colorScheme: scheme });
-		await page.waitForTimeout(400);
+		await waitForStableVisuals(page);
 		await page.screenshot({ path: join(SHOTS, `voice-privacy-dialog-${scheme}-390.png`) });
 	}
 	await page.getByTestId('voice-delete-cancel').click();

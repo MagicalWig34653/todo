@@ -36,7 +36,8 @@ enum ConsentPage {
         Entry(scope: "channels:write", group: "channels", label: "In den Brain-Kanal schreiben", write: true, critical: false),
         Entry(scope: "account:read", group: "account", label: "Eigene Darstellungs- und Benachrichtigungseinstellungen lesen", write: false, critical: false),
         Entry(scope: "account:write", group: "account", label: "Eigene Darstellungs- und Benachrichtigungseinstellungen ändern", write: true, critical: false),
-        Entry(scope: "admin:read", group: "admin", label: "Als Administrator Konten und Einladungen lesen (nur lesend)", write: false, critical: true)]
+        Entry(scope: "admin:read", group: "admin", label: "Als Administrator Konten und Einladungen lesen (nur lesend)", write: false, critical: true),
+        Entry(scope: "admin:write", group: "admin", label: "Als Administrator festlegen, welche Projekte beim Sprechen nur lokal bleiben", write: true, critical: true)]
 
     /// Static catalog as JSON for the page script (only constants from this file, so the script hash stays stable).
     static var catalogJSON: String {
@@ -73,6 +74,8 @@ enum ConsentPage {
       el('p', 'Prüfe die Berechtigungen und wähle, welche Projekte freigegeben werden. Du kannst den Zugriff jederzeit widerrufen.', head, 'muted');
       const back = el('p', 'Danach geht es zurück zu: ', head, 'back');
       el('span', d.redirect_uri, back, 'uri');
+      // Card 29C9D538: the voice profile saves in the person's name, so the page has to say it.
+      if (d.profile === 'dot') el('p', 'Sprachassistent: Er liest Offenes vor und kann Fragen beantworten, Reviews entscheiden und Karten anlegen, in deinem Namen und erst nach deinem Ja. Löschen, Deployen und Freigaben kann er nicht.', head, 'muted');
 
       // ADR 0036: what this sign-in would take over has to be readable before the click.
       const old = d.takeover;

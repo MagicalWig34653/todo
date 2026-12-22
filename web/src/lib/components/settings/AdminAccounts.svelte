@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { adminUsers, loadAdminUsers } from '#lib/adminUsers.svelte.js';
 	import { auth } from '#lib/auth.svelte.js';
 	import { adminSettings, canTransferProjects, lockActions, refreshAfterRoleChange, sortUsers, statusOf, type AdminUser, type LockAction } from '#lib/adminSettings.js';
 	import { t, type MessageKey } from '#lib/i18n/index.js';
@@ -11,7 +12,7 @@
 	import RecoveryIssue from '../RecoveryIssue.svelte';
 	import ProjectTransferDialog from './ProjectTransferDialog.svelte';
 
-	let users = $state<AdminUser[]>([]);
+	const users = $derived(adminUsers.list);
 	let loaded = $state(false);
 	let busyID = $state<string | null>(null);
 	// Lock action waiting for confirmation.
@@ -24,7 +25,7 @@
 
 	async function load() {
 		await attempt(async () => {
-			users = sortUsers(await adminSettings.users());
+			await loadAdminUsers();
 		});
 		loaded = true;
 	}
@@ -34,7 +35,7 @@
 		busyID = u.id;
 		await attempt(async () => {
 			const updated = await adminSettings.setAdmin(u.id, !u.isAdmin);
-			users = sortUsers(users.map((x) => (x.id === updated.id ? updated : x)));
+			adminUsers.list = sortUsers(users.map((x) => (x.id === updated.id ? updated : x)));
 			// Own role changed: navigation and admin pages read auth.user, so refresh it from the server.
 			await refreshAfterRoleChange(updated.id, auth.user?.id, () => auth.restore());
 		});
@@ -54,7 +55,7 @@
 		const ok = await attempt(async () => {
 			await adminSettings.lock(user.id, action);
 			// Reload: locked accounts carry the number of projects they still own (for "Projekte übertragen").
-			users = sortUsers(await adminSettings.users());
+			await loadAdminUsers();
 		});
 		busyID = null;
 		if (ok) dialogOpen = false;
@@ -67,11 +68,12 @@
 
 {#snippet row(u: AdminUser)}
 	{@const status = statusOf(u)}
-	<li class="flex flex-wrap items-center gap-3 py-2.5" data-testid="admin-account-{u.id}" data-status={status}>
+	<li class="flex flex-col gap-2 py-3 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3 sm:py-2.5" data-testid="admin-account-{u.id}" data-status={status}>
+		<div class="flex min-w-0 flex-1 items-start gap-3 sm:items-center">
 		<Avatar name={u.displayName} />
 		<div class="min-w-0 flex-1">
 			<div class="flex flex-wrap items-center gap-2 text-sm font-medium">
-				<span class="truncate">{u.displayName}</span>
+				<span class="min-w-0 break-words" data-testid="admin-name">{u.displayName}</span>
 				{#if u.id === auth.user?.id}<span class="text-muted-foreground text-xs font-normal">({t('settings.admin.accounts.you')})</span>{/if}
 				{#if u.isAdmin}<span class="bg-muted rounded-full px-2 py-0.5 text-xs">{t('settings.admin.accounts.admin')}</span>{/if}
 				<span
@@ -82,23 +84,25 @@
 				</span>
 			</div>
 			{#if u.username}<div class="text-muted-foreground truncate text-xs">{u.username}</div>{/if}
-			<code class="text-muted-foreground text-[11px] break-all">{u.id}</code>
+			<code class="text-muted-foreground block text-[11px] break-all">{u.id}</code>
+		</div>
 		</div>
 		<div class="flex flex-wrap items-center gap-1">
 			{#if status === 'active'}
-				<Button size="sm" variant="ghost" disabled={busyID === u.id} onclick={() => toggle(u)} data-testid="admin-toggle-{u.id}">
+				<Button size="sm" variant="outline" class="min-h-11 sm:min-h-8" disabled={busyID === u.id} onclick={() => toggle(u)} data-testid="admin-toggle-{u.id}">
 					{u.isAdmin ? t('settings.admin.accounts.revoke') : t('settings.admin.accounts.grant')}
 				</Button>
 			{/if}
 			{#if canTransferProjects(u)}
-				<Button size="sm" variant="outline" disabled={busyID === u.id} onclick={() => (transferFor = u)} data-testid="admin-transfer-{u.id}">
+				<Button size="sm" variant="outline" class="min-h-11 sm:min-h-8" disabled={busyID === u.id} onclick={() => (transferFor = u)} data-testid="admin-transfer-{u.id}">
 					{t('settings.admin.transfer.action')}
 				</Button>
 			{/if}
 			{#each lockActions(u, auth.user?.id) as action (action)}
 				<Button
 					size="sm"
-					variant={action === 'enable' ? 'ghost' : 'destructive'}
+					variant={action === 'enable' ? 'outline' : 'destructive'}
+					class="min-h-11 sm:min-h-8"
 					disabled={busyID === u.id}
 					onclick={() => ask(u, action)}
 					data-testid="admin-{action}-{u.id}"

@@ -15,8 +15,9 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 SRC="$ROOT/deploy/swarm"
 WORK="$(mktemp -d)"; trap 'rm -rf "$WORK"' EXIT
 DIR="$WORK/repo/deploy/swarm"; mkdir -p "$DIR" "$WORK/repo/scripts" "$WORK/bin" "$WORK/secrets" "$WORK/envdir"
-cp "$SRC"/settings.sh "$SRC"/config-registry.tsv "$SRC"/config-extra.tsv "$SRC"/stack.env.example "$SRC"/placement.sh "$SRC"/stack*.yaml "$DIR/" 2>/dev/null
+cp "$SRC"/settings.sh "$SRC"/secrets.sh "$SRC"/config-registry.tsv "$SRC"/config-extra.tsv  "$SRC"/placement.sh "$SRC"/stack*.yaml "$DIR/" 2>/dev/null
 [ -f "$SRC/config-help.tsv" ] && cp "$SRC/config-help.tsv" "$DIR/"
+cp "$ROOT/.env.example" "$WORK/repo/.env.example"
 chmod +x "$DIR/settings.sh" 2>/dev/null
 # Roll-out scripts are stubs that only log: --set/--unset/--generate must never call them.
 cat > "$DIR/update.sh" <<'EOF'
@@ -101,6 +102,8 @@ TODO_IMAGE_TAG=sha-abc1234
 RP_ID=todo.example.org
 RP_ORIGIN=https://todo.example.org
 DB_HOST=db.prod.internal
+DB_NAME=todo
+DB_USER=todo
 DB_PORT=3306
 BACKEND_PORT=38080
 BACKEND_REPLICAS=3
@@ -133,7 +136,7 @@ check "help prints usage" has "$(S --help 2>&1)" "--generate"
 check "usage: an unknown option exits with 64" bash -c "cd '$DIR' && ./settings.sh --env '$ENVF' --bogus >/dev/null 2>&1; [ \$? -eq 64 ]"
 printf 'SENTINEL-OLD-BACKUP\n' > "$ENVF.bak"
 S --set SYNC_RETENTION_DAYS=30 > "$WORK/out" 2>&1
-check "set: a commented #KEY= line is activated in place" eq "$(sed -n 13p "$ENVF")" "SYNC_RETENTION_DAYS=30"
+check "set: a commented #KEY= line is activated in place" eq "$(sed -n 15p "$ENVF")" "SYNC_RETENTION_DAYS=30"
 check "set: get returns the value" eq "$(S --get SYNC_RETENTION_DAYS)" 30
 check "set: comments and unknown lines stay" bash -c "grep -qx '# Kommentar oben, bleibt erhalten' '$ENVF' && grep -qx \"UNKNOWN_THING='keep me'\" '$ENVF' && grep -qx '#SMTP_PORT=587' '$ENVF' && grep -qx '# Ende' '$ENVF'"
 check "set: mode stays 0600" eq "$(mode_of "$ENVF")" 600
@@ -249,7 +252,7 @@ check "unset: nothing was rolled out" nolines "$WORK/log.rollout"
 fresh
 check "get: file value" eq "$(S --get DB_HOST)" db.prod.internal
 check "get: registry default" eq "$(S --get LIVE_POLL_MS)" 1500
-check "get: the template value is the default of a deploy variable" eq "$(S --get OAUTH_ISSUER)" "https://todo.linolaske.de"
+check "get: the template value is the default of a deploy variable" eq "$(S --get BACKEND_PORT)" "38080"
 check "get: the registry default wins over the template (application default)" eq "$(S --get AASA_APP_IDS)" ""
 check "get: unknown variable is refused" fails S --get NOPE_X
 out="$(S --info SMTP_SECURITY 2>&1)"
@@ -316,7 +319,7 @@ for pair in SMTP_PASSWORD=geheim123 APNS_KEY=geheim123 S3_SECRET_KEY=geheim123 S
   S --set "$pair" >"$WORK/out" 2>&1; rc=$?
   check "secret: $pair refused, file unchanged, value never echoed" bash -c "[ $rc -ne 0 ] && [ '$(sha)' = '$before' ] && ! grep -q geheim123 '$WORK/out'"
 done
-check "secret: the refusal points to docker secret" bash -c "cd '$DIR' && ./settings.sh --env '$ENVF' --set SMTP_PASSWORD=x 2>&1 | grep -q 'docker secret create todo_smtp_password'"
+check "secret: the refusal points to --secret (typed in, no docker secret by hand)" bash -c "cd '$DIR' && ./settings.sh --env '$ENVF' --set SMTP_PASSWORD=x 2>&1 | grep -q -e '--secret SMTP_PASSWORD' -e 'Swarm-Secret \"todo_smtp_password\"'"
 for k in SMTP_PASSWORD APNS_KEY S3_SECRET_KEY S3_ACCESS_KEY DB_PASSWORD SETTINGS_ENCRYPTION_KEY BOOTSTRAP_TOKEN; do
   check "secret: --get $k refuses" fails S --get "$k"
 done
@@ -415,7 +418,7 @@ menu '0|Live-Aktualisierung' '0|LIVE_POLL_MS' '0|2500' '1|' '1|' '0|V'
 check "menu: discard on exit changes nothing" bash -c "[ '$(sha)' = '$before' ] && [ $MENU_RC -eq 0 ]"
 fresh; before="$(sha)"
 menu '0|E-Mail' '0|SMTP_PASSWORD' '0|' '1|' '1|'
-check "menu: a secret setting shows a hint with docker secret, file unchanged" bash -c "grep -q 'docker secret create todo_smtp_password' '$WORK/log' && [ '$(sha)' = '$before' ]"
+check "menu: a secret setting shows a hint with --secret, file unchanged" bash -c "grep -q -e '--secret SMTP_PASSWORD' '$WORK/log' && [ '$(sha)' = '$before' ]"
 fresh
 menu '0|Suchen' '0|stagger' '1|' '1|'
 check "menu: search without hits says so" grep -q 'Keine Treffer' "$WORK/log"
@@ -426,6 +429,7 @@ fresh
 menu '0|Anwenden' '0|A' '1|' '1|'
 check "apply: without confirmation nothing is rolled out" nolines "$WORK/log.rollout"
 check "apply: the confirmation text names the database backup" grep -q 'Datenbank' "$WORK/log"
+check "apply: a No at the confirmation says that nothing was rolled out" grep -q 'nichts ausgerollt' "$WORK/log"
 menu '0|Anwenden' '0|A' '0|' '1|'
 check "apply: with confirmation update.sh runs with the env file, the current tag and --yes" bash -c "grep -q 'update.sh --env-file $ENVF --tag sha-abc1234 --force --yes' '$WORK/log.rollout'"
 check "apply: exactly one roll-out call" eq "$(grep -c . "$WORK/log.rollout")" 1
@@ -459,55 +463,74 @@ check "no whiptail/dialog: clear message, exit 1" bash -c "[ $rc -eq 1 ] && grep
 out="$( cd "$DIR" && PATH="$nowt" "$nowt/bash" ./settings.sh --env "$ENVF" --list 2>&1 )"; rc=$?
 check "no whiptail/dialog: the CLI still works" eq "$rc" 0
 
-# ------------------------------------------------------------- --secret-file (GitHub App: private key and client secret)
+# ------------------------------------------------------------- --secret via stdin (GitHub App: private key and client secret)
 PEMBODY="TESTPEMBODY$(printf 'B%.0s' $(seq 1 40))"
 PEM="$WORK/app.private-key.pem"
 printf -- '-----BEGIN RSA PRIVATE KEY-----\n%s\n-----END RSA PRIVATE KEY-----\n' "$PEMBODY" > "$PEM"
 CLIENTVALUE="clientsecret0123456789abcdef0123456789ab"
 printf '%s\n' "$CLIENTVALUE" > "$WORK/client-secret.txt"
 fresh; before="$(sha)"
-out="$(S --secret-file "GITHUB_APP_PRIVATE_KEY=$PEM" 2>&1)"; rc=$?
-check "secret-file key: exit 0" eq "$rc" 0
-check "secret-file key: the Swarm secret todo_github_app_key holds the file byte for byte" cmp -s "$WORK/secrets/todo_github_app_key" "$PEM"
-check "secret-file key: docker secret create reads stdin ('-')" grep -qx 'docker secret create todo_github_app_key -' "$WORK/log.docker"
-check "secret-file key: the key is neither in the output nor in a docker argument" bash -c "! grep -qF '$PEMBODY' <<< \"\$1\" && ! grep -qF '$PEMBODY' '$WORK/log.docker'" _ "$out"
-check "secret-file key: the env file is unchanged and nothing holds the key" bash -c "[ '$(sha)' = '$before' ] && ! grep -rqF '$PEMBODY' '$WORK/envdir'"
-check "secret-file key: says to delete the file, nothing rolled out" bash -c "grep -q 'löschen' <<< \"\$1\" && [ ! -s '$WORK/log.rollout' ] && [ -f '$PEM' ]" _ "$out"
+out="$(S --secret GITHUB_APP_PRIVATE_KEY < "$PEM" 2>&1)"; rc=$?
+check "secret via stdin key: exit 0" eq "$rc" 0
+check "secret via stdin key: the Swarm secret todo_github_app_key holds the file byte for byte" cmp -s "$WORK/secrets/todo_github_app_key" "$PEM"
+check "secret via stdin key: docker secret create reads stdin ('-')" grep -qx 'docker secret create todo_github_app_key -' "$WORK/log.docker"
+check "secret via stdin key: the key is neither in the output nor in a docker argument" bash -c "! grep -qF '$PEMBODY' <<< \"\$1\" && ! grep -qF '$PEMBODY' '$WORK/log.docker'" _ "$out"
+check "secret via stdin key: the env file is unchanged and nothing holds the key" bash -c "[ '$(sha)' = '$before' ] && ! grep -rqF '$PEMBODY' '$WORK/envdir'"
+check "secret via stdin key: nothing rolled out, the file is not touched" bash -c "[ ! -s '$WORK/log.rollout' ] && [ -f '$PEM' ]" _ "$out"
 : > "$WORK/log.docker"; printf -- '-----BEGIN PRIVATE KEY-----\nother\n-----END PRIVATE KEY-----\n' > "$WORK/other.pem"
-out="$(S --secret-file "GITHUB_APP_PRIVATE_KEY=$WORK/other.pem" 2>&1)"; rc=$?
-check "secret-file again: an existing secret is never replaced" bash -c "[ $rc -ne 0 ] && grep -q 'existiert schon' <<< \"\$1\" && grep -q 'GITHUB_APP_KEY_SECRET' <<< \"\$1\" && cmp -s '$WORK/secrets/todo_github_app_key' '$PEM' && ! grep -q 'secret create' '$WORK/log.docker'" _ "$out"
-out="$(S --set GITHUB_APP_KEY_SECRET=gh_key_v2 --secret-file "GITHUB_APP_PRIVATE_KEY=$WORK/other.pem" 2>&1)"; rc=$?
-check "secret-file with a new name in the same call: secret created and name saved" bash -c "[ $rc -eq 0 ] && cmp -s '$WORK/secrets/gh_key_v2' '$WORK/other.pem' && grep -qx 'GITHUB_APP_KEY_SECRET=gh_key_v2' '$ENVF'"
+out="$(S --secret GITHUB_APP_PRIVATE_KEY < "$WORK/other.pem" 2>&1)"; rc=$?
+check "secret via stdin again: an existing secret is rotated under a new versioned name, the old one stays" bash -c "[ $rc -eq 0 ] && cmp -s '$WORK/secrets/todo_github_app_key' '$PEM' && cmp -s '$WORK/secrets/todo_github_app_key_v2' '$WORK/other.pem' && grep -qx 'GITHUB_APP_KEY_SECRET=todo_github_app_key_v2' '$ENVF' && grep -qx todo_github_app_key '$ENVF.retire'"
+out="$(S --set GITHUB_APP_KEY_SECRET=gh_key_v2 --secret GITHUB_APP_PRIVATE_KEY < "$WORK/other.pem" 2>&1)"; rc=$?
+check "secret via stdin with a new name in the same call: secret created and name saved" bash -c "[ $rc -eq 0 ] && cmp -s '$WORK/secrets/gh_key_v2' '$WORK/other.pem' && grep -qx 'GITHUB_APP_KEY_SECRET=gh_key_v2' '$ENVF'"
 fresh
-out="$(S --secret-file "GITHUB_APP_CLIENT_SECRET=$WORK/client-secret.txt" 2>&1)"; rc=$?
-check "secret-file client secret: stored without the line break" bash -c "[ $rc -eq 0 ] && [ \"\$(cat '$WORK/secrets/todo_github_app_client_secret')\" = '$CLIENTVALUE' ] && [ \$(wc -c < '$WORK/secrets/todo_github_app_client_secret') -eq ${#CLIENTVALUE} ]"
-check "secret-file client secret: never printed or passed as argument" bash -c "! grep -qF '$CLIENTVALUE' <<< \"\$1\" && ! grep -qF '$CLIENTVALUE' '$WORK/log.docker'" _ "$out"
+out="$(S --secret GITHUB_APP_CLIENT_SECRET < "$WORK/client-secret.txt" 2>&1)"; rc=$?
+check "secret via stdin client secret: stored without the line break" bash -c "[ $rc -eq 0 ] && [ \"\$(cat '$WORK/secrets/todo_github_app_client_secret')\" = '$CLIENTVALUE' ] && [ \$(wc -c < '$WORK/secrets/todo_github_app_client_secret') -eq ${#CLIENTVALUE} ]"
+check "secret via stdin client secret: never printed or passed as argument" bash -c "! grep -qF '$CLIENTVALUE' <<< \"\$1\" && ! grep -qF '$CLIENTVALUE' '$WORK/log.docker'" _ "$out"
 fresh
 cp "$PEM" "$WORK/repo/rel.pem"
-( cd "$WORK/repo" && $TMO deploy/swarm/settings.sh --env "$ENVF" --secret-file "GITHUB_APP_PRIVATE_KEY=rel.pem" ) >"$WORK/out" 2>&1; rc=$?
-check "secret-file: a relative path is read from the caller's directory" bash -c "[ $rc -eq 0 ] && cmp -s '$WORK/secrets/todo_github_app_key' '$PEM'"
+( cd "$WORK/repo" && $TMO deploy/swarm/settings.sh --env "$ENVF" --secret GITHUB_APP_PRIVATE_KEY < "rel.pem" ) >"$WORK/out" 2>&1; rc=$?
+check "secret via stdin: a relative path is read from the caller's directory" bash -c "[ $rc -eq 0 ] && cmp -s '$WORK/secrets/todo_github_app_key' '$PEM'"
 fresh; before="$(sha)"
 printf -- '-----BEGIN PUBLIC KEY-----\nabc\n-----END PUBLIC KEY-----\n' > "$WORK/public.pem"
 : > "$WORK/empty"; printf 'line one\nline two\n' > "$WORK/two-lines"; printf 'with a space in the value here\n' > "$WORK/spaced"
 { cat "$PEM"; head -c 20000 /dev/zero | tr '\0' x; } > "$WORK/huge.pem"; mkdir -p "$WORK/adir"
 for bad in public.pem empty two-lines huge.pem nothing-here adir client-secret.txt; do
-  S --secret-file "GITHUB_APP_PRIVATE_KEY=$WORK/$bad" >"$WORK/out" 2>&1; rc=$?
-  check "secret-file key: $bad is refused, nothing created, file unchanged, content not echoed" bash -c "[ $rc -ne 0 ] && [ -z \"\$(ls '$WORK/secrets')\" ] && [ '$(sha)' = '$before' ] && ! grep -qF -e 'line two' -e '$CLIENTVALUE' -e '$PEMBODY' '$WORK/out'"
+  S --secret GITHUB_APP_PRIVATE_KEY < "$WORK/$bad" >"$WORK/out" 2>&1; rc=$?
+  check "secret via stdin key: $bad is refused, nothing created, file unchanged, content not echoed" bash -c "[ $rc -ne 0 ] && [ -z \"\$(ls '$WORK/secrets')\" ] && [ '$(sha)' = '$before' ] && ! grep -qF -e 'line two' -e '$CLIENTVALUE' -e '$PEMBODY' '$WORK/out'"
 done
 for bad in "$PEM" "$WORK/two-lines" "$WORK/spaced" "$WORK/empty"; do
-  S --secret-file "GITHUB_APP_CLIENT_SECRET=$bad" >"$WORK/out" 2>&1; rc=$?
-  check "secret-file client secret: ${bad##*/} is refused" bash -c "[ $rc -ne 0 ] && [ -z \"\$(ls '$WORK/secrets')\" ]"
+  S --secret GITHUB_APP_CLIENT_SECRET < "$bad" >"$WORK/out" 2>&1; rc=$?
+  check "secret via stdin client secret: ${bad##*/} is refused" bash -c "[ $rc -ne 0 ] && [ -z \"\$(ls '$WORK/secrets')\" ]"
 done
-S --secret-file "DB_PASSWORD=$WORK/client-secret.txt" >"$WORK/out" 2>&1; rc=$?
-check "secret-file: other keys are refused" bash -c "[ $rc -ne 0 ] && [ -z \"\$(ls '$WORK/secrets')\" ] && grep -q 'GITHUB_APP_PRIVATE_KEY' '$WORK/out'"
-STUB_SWARM=worker S --secret-file "GITHUB_APP_PRIVATE_KEY=$PEM" >"$WORK/out" 2>&1; rc=$?
-check "secret-file: not a swarm manager: error, nothing created" bash -c "[ $rc -ne 0 ] && [ -z \"\$(ls '$WORK/secrets')\" ] && grep -qi 'manager' '$WORK/out'"
-STUB_CREATE_FAIL=1 S --secret-file "GITHUB_APP_PRIVATE_KEY=$PEM" >"$WORK/out" 2>&1; rc=$?
-check "secret-file: docker secret create fails: error without the key" bash -c "[ $rc -ne 0 ] && ! grep -qF '$PEMBODY' '$WORK/out'"
-check "secret-file: help and the secret hint name it" bash -c "grep -q -- '--secret-file' <<< \"\$1\" && grep -q -- '--secret-file GITHUB_APP_PRIVATE_KEY' <<< \"\$2\"" _ "$(S --help 2>&1)" "$(S --set GITHUB_APP_PRIVATE_KEY=x 2>&1)"
+S --secret DB_PASSWORD < "$WORK/client-secret.txt" >"$WORK/out" 2>&1; rc=$?
 fresh
-menu "0|GitHubSchluessel" "0|GITHUB_APP_PRIVATE_KEY" "0|$PEM" "0|" "0|" "1|"
-check "menu: the GitHub key is created from the file" cmp -s "$WORK/secrets/todo_github_app_key" "$PEM"
+STUB_SWARM=worker S --secret GITHUB_APP_PRIVATE_KEY < "$PEM" >"$WORK/out" 2>&1; rc=$?
+check "secret via stdin: not a swarm manager: error, nothing created" bash -c "[ $rc -ne 0 ] && [ -z \"\$(ls '$WORK/secrets')\" ] && grep -qi 'manager' '$WORK/out'"
+STUB_CREATE_FAIL=1 S --secret GITHUB_APP_PRIVATE_KEY < "$PEM" >"$WORK/out" 2>&1; rc=$?
+check "secret via stdin: docker secret create fails: error without the key" bash -c "[ $rc -ne 0 ] && ! grep -qF '$PEMBODY' '$WORK/out'"
+fresh
+fresh
+menu "1|"
+check "menu: Geheimnis is the first entry of the first screen" bash -c "grep -m1 -n -o -E 'Geheimnis|Datenbank|Suchen' '$WORK/log' | head -1 | grep -q Geheimnis"
+check "menu: no entry asks for a file path (no GitHubSchluessel, no 'aus Datei')" bash -c "! grep -qiE 'GitHubSchluessel|aus Datei|Pfad der Datei' '$WORK/log' && ! grep -qE 'Pfad der Datei' '$DIR/settings.sh'"
+check "no second way: --secret-file is gone from the script" bash -c "! grep -q -- '--secret-file' '$DIR/settings.sh'"
+check "menu: a pasted key is read with echo off for the whole input (read_pem_input: stty -echo), never with cat or per-line read -s" bash -c "grep -q 'read_pem_input' '$DIR/settings.sh' && grep -q 'stty -echo' '$DIR/secrets.sh' && ! grep -q 'cat < /dev/tty' '$DIR/settings.sh'"
+fresh
+SETTINGS_TTY="$WORK/pasted.txt"; export SETTINGS_TTY; cp "$PEM" "$SETTINGS_TTY"
+menu "0|Geheimnis" "0|GITHUB_APP_PRIVATE_KEY" "0|" "1|"
+unset SETTINGS_TTY
+check "menu: a pasted key (terminal input) creates the secret byte for byte" bash -c "cmp -s '$WORK/secrets/todo_github_app_key' '$PEM'"
+check "menu: the pasted key is never shown, and the text before it says the input is hidden" bash -c "! grep -qF '$PEMBODY' '$WORK/menu.out' && ! grep -qF '$PEMBODY' '$WORK/log' && ! grep -qF '$PEMBODY' '$WORK/log.docker'"
+fresh
+menu "0|Geheimnis" "0|DB_PASSWORD" "0|Menue-Geheimnis-77" "0|Menue-Geheimnis-77" "0|" "1|"
+check "menu: after a DB password the text says the running app loses the database until the rollout" bash -c "grep -q 'Datenbank' '$WORK/log' && grep -qE 'sofort|direkt' '$WORK/log' && grep -q 'nicht mehr' '$WORK/log'"
+fresh
+menu "0|Geheimnis" "0|SMTP_PASSWORD" "0|Menue-Geheimnis-77" "0|Menue-Geheimnis-77" "0|" "1|"
+check "menu: Geheimnis (hidden input twice) creates the Swarm secret" bash -c "[ \"\$(cat '$WORK/secrets/todo_smtp_password')\" = 'Menue-Geheimnis-77' ]"
+check "menu: Geheimnis never shows the value or writes it to the env file" bash -c "! grep -rqF 'Menue-Geheimnis-77' '$WORK/envdir' && ! grep -qF 'Menue-Geheimnis-77' '$WORK/menu.out' && ! grep -qF 'Menue-Geheimnis-77' '$WORK/log.docker'"
+fresh
+menu "0|Geheimnis" "0|SMTP_PASSWORD" "0|erster-Wert" "0|anderer-Wert" "0|" "1|"
+check "menu: Geheimnis with two different entries creates nothing" bash -c "[ -z \"\$(ls '$WORK/secrets')\" ]"
 check "menu: the key is never shown" bash -c "! grep -qF '$PEMBODY' '$WORK/log' && ! grep -qF '$PEMBODY' '$WORK/menu.out'"
 
 # ------------------------------------------------------------- setup.sh keeps what settings.sh set
@@ -562,7 +585,7 @@ fi
 check "repo: config-registry.tsv is present (generated by SettingsRegistryTSVTests)" test -s "$SRC/config-registry.tsv"
 check "repo: every non-comment row has 11 columns" bash -c "awk -F'\t' '!/^#/ && NF != 11 { bad = 1 } END { exit bad }' '$SRC/config-registry.tsv' '$SRC/config-extra.tsv'"
 check "repo: settings.sh passes bash -n" bash -n "$SRC/settings.sh"
-check "repo: the shipped stack.env.example passes --check against the shipped tables" bash -c "cd '$DIR' && cp stack.env.example '$WORK/tpl.env' && chmod 600 '$WORK/tpl.env' && ./settings.sh --env '$WORK/tpl.env' --check >/dev/null 2>&1"
+check "repo: the shipped .env.example passes --check against the shipped tables" bash -c "cd '$DIR' && cp ../../.env.example '$WORK/tpl.env' && chmod 600 '$WORK/tpl.env' && ./settings.sh --env '$WORK/tpl.env' --check >/dev/null 2>&1"
 
 echo "---- $total checks, $fail failed"
 [ "$fail" = 0 ]

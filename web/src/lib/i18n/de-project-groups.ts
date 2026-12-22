@@ -1,9 +1,7 @@
 // German strings of project groups (ADR 0037, lib/projectGroups.ts, settings/ProjectGroupsPage.svelte, components/ProjectSelectionPicker.svelte).
 export const deProjectGroups = {
 	'settings.projektgruppen': 'Projektgruppen',
-	'settings.projektgruppen.description': 'Projekte bündeln und als Ganzes für Brain-Vollmacht und Verbindungen wählen.',
 
-	'projectGroups.page': 'Projektgruppen verwalten',
 	'projectGroups.intro': 'Eine Gruppe ist eine benannte Auswahl deiner Projekte. Wählst du bei einer Vollmacht oder Verbindung eine Gruppe, gilt sie für alle Projekte der Gruppe, auch für später hinzugefügte. Unterprojekte gehören nicht automatisch dazu. Gruppen kannst nur du ändern, Agenten können sie nur lesen.',
 	'projectGroups.empty': 'Du hast noch keine Projektgruppen.',
 	'projectGroups.new': 'Neue Gruppe',
@@ -13,7 +11,6 @@ export const deProjectGroups = {
 	'projectGroups.count': '{count} Projekte',
 	'projectGroups.countOne': '1 Projekt',
 	'projectGroups.edit': 'Bearbeiten',
-	'projectGroups.rename': 'Umbenennen',
 	'projectGroups.delete': 'Gruppe löschen',
 	'projectGroups.save': 'Änderung prüfen',
 	'projectGroups.confirm': 'Jetzt speichern',
@@ -49,8 +46,6 @@ export const deProjectGroups = {
 	'projectGroups.selection.effectiveOne': 'Wirksam jetzt: 1 Projekt',
 	'projectGroups.selection.effectiveNone': 'Wirksam jetzt: kein Projekt',
 	'projectGroups.selection.agentCreated': 'Nicht enthalten, weil von einem Agenten angelegt oder dir übertragen: {projects}',
-	'projectGroups.selection.before': 'Vorher',
-	'projectGroups.selection.after': 'Nachher',
 	'projectGroups.selection.addedList': 'Neu dabei: {projects}',
 	'projectGroups.selection.removedList': 'Fällt weg: {projects}',
 	'projectGroups.selection.excludedActive': 'Ausgenommen (Haken entfernen hebt den Ausschluss auf)',

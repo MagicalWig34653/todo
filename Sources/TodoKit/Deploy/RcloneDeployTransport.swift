@@ -334,8 +334,7 @@ struct RcloneDeployTransport: DeployTransport {
         // One curl run lists up to 50 directories over one connection (curl reuses it between the URLs of a run).
         var links: [String: Set<String>] = [:]
         let sorted = directories.sorted()
-        for start in stride(from: 0, to: sorted.count, by: 50) {
-            let batch = Array(sorted[start..<min(start + 50, sorted.count)])
+        for batch in sorted.chunked(into: 50) {
             // `-a`: servers like pure-ftpd leave names starting with a dot out of a plain LIST, and a hidden link is followed too.
             var arguments = ["-q", "-sS", "--globoff", "--connect-timeout", "15", "--max-time", "300", "--ftp-skip-pasv-ip", "--request", "LIST -a",
                              "-K", conf.path] + tls

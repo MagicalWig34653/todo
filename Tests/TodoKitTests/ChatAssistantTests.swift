@@ -117,6 +117,210 @@ final class ChatAssistantTests: XCTestCase, @unchecked Sendable {
         XCTAssertTrue(fake.requests.isEmpty)
     }
 
+    // MARK: Project status (card ED91263D)
+
+    /// Behaves like the system prompt demands: without the project status in the input, "Wie läuft das Projekt?" on an
+    /// empty card is not substantiated, so the model hands it over.
+    private final class StatusFake: AnthropicTransport, @unchecked Sendable {
+        private let lock = NSLock()
+        private var seen: [String] = []
+        var inputs: [String] { lock.lock(); defer { lock.unlock() }; return seen }
+        private func record(_ input: String) { lock.lock(); seen.append(input); lock.unlock() }
+        func messages(_ body: Data, config: AnthropicConfig) async throws -> AnthropicHTTPResponse {
+            let object = (try? JSONSerialization.jsonObject(with: body)) as? [String: Any] ?? [:]
+            let input = (object["messages"] as? [[String: Any]])?.first?["content"] as? String ?? ""
+            record(input)
+            return input.contains("\"projektstand\"")
+                ? FakeAnthropic.reply(model: "claude-haiku-5-5", art: "antwort", text: "Eine Karte läuft, eine Frage ist offen.")
+                : FakeAnthropic.reply(model: "claude-haiku-5-5", art: "brain")
+        }
+    }
+
+    private func emptyCard(_ f: AssistantFixture) async throws -> UUID {
+        let card = TodoTask(ownerID: f.userID, projectID: f.projectID, title: "Leere Karte")
+        try await card.save(on: f.app.db)
+        return try card.requireID()
+    }
+
+    private func ask(_ f: AssistantFixture, card: UUID, author: UUID? = nil) async throws -> (AssistantOutcome, StatusFake) {
+        let fake = StatusFake()
+        f.app.anthropicTransport = fake
+        let user = try await XCTUnwrapAsync(await User.find(f.userID, on: f.app.db))
+        let id = try await CommentService.create(taskID: card, user: user, body: "Wie läuft das Projekt?", idempotencyKey: nil, on: f.app.db).id
+        if let author {
+            let comment = try await XCTUnwrapAsync(await TaskComment.find(id, on: f.app.db))
+            comment.authorID = author
+            try await comment.update(on: f.app.db)
+        }
+        return (await ChatAssistant.handle(commentID: id, app: f.app), fake)
+    }
+
+    private func seedStatus(_ f: AssistantFixture) async throws {
+        let running = TodoTask(ownerID: f.userID, projectID: f.projectID, title: "Export als PDF", status: "in_progress")
+        try await running.save(on: f.app.db)
+        let done = TodoTask(ownerID: f.userID, projectID: f.projectID, title: "Alte Sache", status: "done")
+        try await done.save(on: f.app.db)
+        let note = TaskProgressNote()
+        note.taskID = try running.requireID(); note.note = "Erste Seite wird erzeugt (abc1234f)."
+        note.actorType = .run; note.actorID = UUID()
+        try await note.save(on: f.app.db)
+        let question = TaskQuestion()
+        question.taskID = try running.requireID(); question.askedByType = .run; question.askedByID = UUID()
+        question.prompt = "Hoch- oder Querformat?"; question.options = []; question.blocking = false
+        question.state = "open"; question.version = 1
+        try await question.save(on: f.app.db)
+
+        let other = Project(ownerID: f.userID, parentID: f.projectID, name: "Geheimprojekt")
+        try await other.save(on: f.app.db)
+        let secret = TodoTask(ownerID: f.userID, projectID: try other.requireID(), title: "Kundenangebot Muster GmbH", status: "in_progress")
+        try await secret.save(on: f.app.db)
+    }
+
+    func testHowIsTheProjectGoingOnAnEmptyCardIsAnsweredFromTheReleasedProjectOnly() async throws {
+        let (f, _) = try await fixture()
+        defer { Task { await f.test.shutdown() } }
+        try await seedStatus(f)
+        let (outcome, fake) = try await ask(f, card: try await emptyCard(f))
+        XCTAssertEqual(outcome, .answered(model: "claude-haiku-5-5"))
+        let input = try XCTUnwrap(fake.inputs.first)
+        for expected in ["Export als PDF", "Login-Seite", "Hoch- oder Querformat?", "Erste Seite wird erzeugt", "letzte_aktivitaet"] {
+            XCTAssertTrue(input.contains(expected), "missing: \(expected)")
+        }
+        // Not released (even as a subproject): neither its name nor its cards leave the server.
+        XCTAssertFalse(input.contains("Geheimprojekt"))
+        XCTAssertFalse(input.contains("Kundenangebot"))
+        // Commit ids in notes are not handed to the model, which could copy them into an answer the filter drops.
+        XCTAssertFalse(input.contains("abc1234f"))
+    }
+
+    /// Abnahme f-bf2c2548, finding 1: the freshly created empty card one asks on is not project activity.
+    func testTheNewEmptyCardAskedOnIsNeitherLastActivityNorCounted() async throws {
+        let (f, _) = try await fixture()
+        defer { Task { await f.test.shutdown() } }
+        let (_, fake) = try await ask(f, card: try await emptyCard(f))
+        let status = try projectStatus(fake)
+        XCTAssertEqual((status["anzahl_karten"] as? [String: Any])?["offen"] as? Int, 1)
+        XCTAssertEqual(status["offen"] as? [String], ["Login-Seite"])
+        let activity = try XCTUnwrap(status["letzte_aktivitaet"] as? [[String: Any]])
+        XCTAssertEqual(activity.first?["karte"] as? String, "Login-Seite")
+    }
+
+    /// A card with content is real work of the project, also when the question is asked on it.
+    func testTheCardAskedOnCountsWhenItHasContent() async throws {
+        let (f, _) = try await fixture()
+        defer { Task { await f.test.shutdown() } }
+        let (_, fake) = try await ask(f, card: f.taskID)
+        XCTAssertEqual(try projectStatus(fake)["offen"] as? [String], ["Login-Seite"])
+    }
+
+    /// Abnahme f-bf2c2548, finding 2: links and paths leave the texts whole, not just their beginning.
+    func testLinksAndPathsAreRemovedWholeFromTheProjectStatus() async throws {
+        let (f, _) = try await fixture()
+        defer { Task { await f.test.shutdown() } }
+        let title = "Siehe https://intern.example.com/frei?token=geheim123 und www.beispiel.de/kunde-77 und "
+            + "/Users/anna/angebot ; ~/Notizen/plan.txt ; /etc/geheim.env ; docs/intern/vertrag.md "
+            + "; intern.example.org/akte-9 ; [Akte](ablage-3) ; anna@example.com, und/oder später"
+        // The title column holds 255 characters: MariaDB rejects more ("Data too long"), SQLite takes any length and hides it.
+        XCTAssertLessThanOrEqual(title.count, 255, "title longer than the column")
+        try await TodoTask(ownerID: f.userID, projectID: f.projectID, title: title, status: "in_progress").save(on: f.app.db)
+        let (_, fake) = try await ask(f, card: f.taskID)
+        let sent = try XCTUnwrap((try projectStatus(fake)["in_arbeit"] as? [String])?.first)
+        for rest in ["intern.example", "geheim", "beispiel.de", "kunde-77", "anna", "angebot", "Notizen", "plan.txt", "/etc",
+                     "vertrag", "akte-9", "ablage-3"] {
+            XCTAssertFalse(sent.contains(rest), "left over: \(rest) in \(sent)")
+        }
+        XCTAssertTrue(sent.hasPrefix("Siehe … und … und"))
+        XCTAssertTrue(sent.hasSuffix("und/oder später"))
+    }
+
+    /// Abnahme f-bf2c2548 round 2: notes and questions hold up to 4000 characters; without a space they must not stall.
+    func testLongTextsWithoutSpacesAreScrubbedQuickly() {
+        let texts = [
+            "Punkte": String(repeating: ".", count: 4000),
+            "JSON": String(String(repeating: "{\"a\":\"b.c\",\"d\":[1,2]},", count: 200).prefix(4000)),
+            "Chinesisch": String(repeating: "项目进展顺利。", count: 572),
+        ]
+        for (name, text) in texts {
+            let start = Date()
+            _ = ChatAssistant.scrub(text, 500)
+            XCTAssertLessThan(Date().timeIntervalSince(start), 1, name)
+        }
+    }
+
+    /// The protection stays when the text is longer than what is searched.
+    func testNoRestOfALinkSurvivesInLongTexts() {
+        let shrinking = String(repeating: "https://intern.example.com/" + String(repeating: "a", count: 60) + " ", count: 8)
+            + String(repeating: "x", count: 250) + " anna@example.com"
+        let sent = ChatAssistant.scrub(shrinking, 500)
+        XCTAssertFalse(sent.contains("anna"), sent)
+        XCTAssertFalse(sent.contains("intern"), sent)
+        XCTAssertEqual(ChatAssistant.scrub("Token Bearer abc123def456 gilt", 500), "Token … … gilt")
+        XCTAssertEqual(ChatAssistant.scrub("(/etc) ../geheim\nfertig", 500), "… …\nfertig")
+    }
+
+    /// Abnahme f-bf2c2548, finding 1: a letter can carry any number of accents, so a limit in characters bounds nothing.
+    func testStackedAccentsDoNotStallScrubOrFilter() {
+        let text = String(repeating: "a" + String(repeating: "\u{301}", count: 120), count: 1000)
+        XCTAssertEqual(text.count, 1000)
+        var start = Date()
+        _ = ChatAssistant.scrub(text, 500)
+        XCTAssertLessThan(Date().timeIntervalSince(start), 1, "scrub")
+        start = Date()
+        XCTAssertFalse(ChatAssistant.isClean(text), "too long to search, so not passed on")
+        XCTAssertLessThan(Date().timeIntervalSince(start), 1, "isClean")
+    }
+
+    /// The cut inside such a word leaves no half address behind.
+    func testNoHalfAddressAtTheCutOfAnAccentedWord() {
+        let accented = String(repeating: "a" + String(repeating: "\u{301}", count: 98), count: 10)
+        let text = accented + "-anna@example.com"
+        XCTAssertEqual(text.unicodeScalars.prefix(1000).count, 1000)
+        let sent = ChatAssistant.scrub(text, 500)
+        XCTAssertFalse(sent.contains("anna"), sent)
+        XCTAssertEqual(ChatAssistant.scrub("https://intern.example.com/x " + text, 500), "… …")
+    }
+
+    /// Nit 4: dates are German local time, so a note shortly after midnight carries today's date.
+    func testActivityDatesAreGermanLocalTime() async throws {
+        let (f, _) = try await fixture()
+        defer { Task { await f.test.shutdown() } }
+        let note = TaskProgressNote()
+        note.taskID = f.taskID; note.note = "Nachts fertig."; note.actorType = .run; note.actorID = UUID()
+        try await note.save(on: f.app.db)
+        note.createdAt = ISO8601DateFormatter().date(from: "2030-01-05T23:30:00Z")
+        try await note.update(on: f.app.db)
+        let (_, fake) = try await ask(f, card: f.taskID)
+        let activity = try XCTUnwrap(try projectStatus(fake)["letzte_aktivitaet"] as? [[String: Any]])
+        XCTAssertEqual(activity.first?["datum"] as? String, "2030-01-06T00:30:00+01:00")
+    }
+
+    private func projectStatus(_ fake: StatusFake) throws -> [String: Any] {
+        let input = try XCTUnwrap(fake.inputs.first)
+        let object = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(input.utf8)) as? [String: Any])
+        return try XCTUnwrap(object["projektstand"] as? [String: Any])
+    }
+
+    func testAskerWithoutAccessToTheProjectGetsNoProjectStatus() async throws {
+        let (f, _) = try await fixture()
+        defer { Task { await f.test.shutdown() } }
+        try await seedStatus(f)
+        let stranger = User(displayName: "Fremd", isAdmin: false)
+        try await stranger.save(on: f.app.db)
+        let (outcome, fake) = try await ask(f, card: try await emptyCard(f), author: try stranger.requireID())
+        XCTAssertEqual(outcome, .brain("model"))
+        XCTAssertFalse(try XCTUnwrap(fake.inputs.first).contains("Export als PDF"))
+    }
+
+    func testStatusNamesTheReasonOfMessagesTheServerDidNotAnswer() async throws {
+        let (f, _) = try await fixture(responses: [FakeAnthropic.reply(model: "claude-haiku-5-5", art: "brain")])
+        defer { Task { await f.test.shutdown() } }
+        let id = try await personMessage(f, "Bitte baue das um.")
+        _ = await ChatAssistant.handle(commentID: id, app: f.app)
+        let status = try await ChatAssistant.status(app: f.app, db: f.app.db)
+        XCTAssertEqual(status.recentForwarded.map(\.reason), ["model"])
+        XCTAssertEqual(status.recentForwarded.first?.project, "Todolino")
+    }
+
     // MARK: Answers
 
     func testSimpleQuestionIsAnsweredWithHaikuAndCachedSystemPrompt() async throws {
@@ -277,6 +481,9 @@ final class ChatAssistantTests: XCTestCase, @unchecked Sendable {
         let limited = try await AssistantRun.query(on: f.app.db).filter(\.$commentID == id).first()
         XCTAssertEqual(limited?.outcome, "brain")
         XCTAssertEqual(limited?.reason, "limit_reached")
+        let marks = try await CommentReaction.query(on: f.app.db).filter(\.$targetID == id).all()
+        XCTAssertEqual(marks.map(\.kind), ["forwarded"], "the hand-over at the limit is a reaction on the message")
+        XCTAssertEqual(marks.first?.actorKind, "server")
         let after = try await ChatAssistant.status(app: f.app, db: f.app.db)
         XCTAssertTrue(after.limitReached)
         XCTAssertEqual(after.reason, "limit_reached")
@@ -389,6 +596,12 @@ final class ChatAssistantTests: XCTestCase, @unchecked Sendable {
         func state(_ id: UUID) -> String? { list.first { ($0["id"] as? String) == id.uuidString }?["assistantState"] as? String }
         XCTAssertEqual(state(answered), "answered")
         XCTAssertEqual(state(forwarded), "brain")
+        // Card 8727B0D2: the hand-over is a small mark on the message (server reaction), not a hint text.
+        func marks(_ id: UUID) -> [[String: Any]] { list.first { ($0["id"] as? String) == id.uuidString }?["reactions"] as? [[String: Any]] ?? [] }
+        XCTAssertEqual(marks(forwarded).first?["kind"] as? String, "forwarded")
+        XCTAssertEqual(marks(forwarded).first?["actorKind"] as? String, "server")
+        XCTAssertEqual(marks(forwarded).first?["note"] as? String, "Brain")
+        XCTAssertTrue(marks(answered).isEmpty, "an answered message gets no hand-over mark")
         XCTAssertNil(state(untouched), "a message the server never handled carries no state")
         let agentReply = try XCTUnwrap(list.first { ($0["authorKind"] as? String) == "agent" })
         XCTAssertNil(agentReply["assistantState"])

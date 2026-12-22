@@ -47,17 +47,6 @@ export function isOverdue(iso: string | null | undefined, done: boolean, now = n
 	return !!iso && !done && new Date(iso).getTime() < now.getTime();
 }
 
-/** Moves `id` by `delta` positions within `ids`; returns the same array when impossible. */
-export function moveWithin(ids: string[], id: string, delta: number): string[] {
-	const from = ids.indexOf(id);
-	const to = from + delta;
-	if (from < 0 || to < 0 || to >= ids.length) return ids;
-	const next = [...ids];
-	next.splice(from, 1);
-	next.splice(to, 0, id);
-	return next;
-}
-
 /** Board columns from the four column responses; keeps the server order inside each column. */
 export function columns(byStatus: Record<TaskStatus, PlanningTask[]>) {
 	return STATUSES.map((status) => ({ status, items: byStatus[status] ?? [] }));

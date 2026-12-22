@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './support/systemprotokolle';
 import { createHash } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 

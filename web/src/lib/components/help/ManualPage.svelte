@@ -1,7 +1,9 @@
 <script lang="ts">
 	import { t } from '#lib/i18n/index.js';
 	import { instance, type ManualDoc } from '#lib/instance.js';
-	import { parseMarkdown, type MdInline } from '#lib/miniMarkdown.js';
+	import { parseMarkdown } from '#lib/miniMarkdown.js';
+	import MarkdownInline from '#lib/components/card/MarkdownInline.svelte';
+	import MarkdownTable from '#lib/components/card/MarkdownTable.svelte';
 	import { Select } from '#lib/components/ui/select/index.js';
 
 	let doc = $state<ManualDoc | null>(null);
@@ -18,14 +20,6 @@
 	});
 	const blocks = $derived(doc ? parseMarkdown(doc.content) : []);
 </script>
-
-{#snippet inline(parts: MdInline[])}
-	{#each parts as p, i (i)}
-		{#if p.kind === 'code'}<code class="bg-muted rounded px-1 text-[0.85em]">{p.text}</code>
-		{:else if p.kind === 'strong'}<strong>{p.text}</strong>
-		{:else}{p.text}{/if}
-	{/each}
-{/snippet}
 
 <div class="flex flex-col gap-4" data-testid="agent-manual">
 	<p class="text-muted-foreground text-sm">{t('manual.intro')}</p>
@@ -46,11 +40,13 @@
 		<article class="bg-card flex min-w-0 flex-col gap-3 rounded-xl border p-4 text-sm shadow-card [overflow-wrap:anywhere] sm:p-5" data-testid="manual-content">
 			{#each blocks as b, i (i)}
 				{#if b.kind === 'heading'}
-					<h3 class={b.level === 1 ? 'text-lg font-semibold' : 'text-base font-semibold'}>{@render inline(b.inline)}</h3>
+					<h3 class={b.level === 1 ? 'text-lg font-semibold' : 'text-base font-semibold'}><MarkdownInline parts={b.inline} /></h3>
 				{:else if b.kind === 'paragraph'}
-					<p>{@render inline(b.inline)}</p>
+					<p><MarkdownInline parts={b.inline} /></p>
 				{:else if b.kind === 'list'}
-					<ul class="list-disc pl-5">{#each b.items as it, j (j)}<li>{@render inline(it)}</li>{/each}</ul>
+					<ul class="list-disc pl-5">{#each b.items as it, j (j)}<li><MarkdownInline parts={it} /></li>{/each}</ul>
+				{:else if b.kind === 'table'}
+					<MarkdownTable head={b.head} rows={b.rows} />
 				{:else}
 					<pre class="bg-muted overflow-x-auto rounded-lg p-3 text-xs"><code>{b.text}</code></pre>
 				{/if}

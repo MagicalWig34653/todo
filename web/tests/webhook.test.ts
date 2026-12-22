@@ -24,7 +24,9 @@ import {
 	type WebhookDelivery,
 	type WebhookSettings
 } from '../src/lib/webhook';
-import { findEntry, findSection, normalizeArea, searchSettings, settingsPath, visibleGroups } from '../src/lib/settingsNav';
+import { findEntry, normalizeArea, searchSettings, settingsPath, visibleGroups, SETTINGS_GROUPS } from '../src/lib/settingsNav';
+const findSection = (id: string) => SETTINGS_GROUPS.flatMap((g) => g.entries).flatMap((p) => p.sections).find((s) => s.id === id);
+
 import { t } from '../src/lib/i18n/index';
 import { KONFIGURATION_URL } from '../src/lib/helpNav';
 import { readFileSync } from 'node:fs';
@@ -310,13 +312,12 @@ describe('api', () => {
 });
 
 describe('settings entry', () => {
-	it('is the area "webhook" next to the brain mandate and the connections, with its own slug', () => {
+	it('is the area "webhook" next to the connections, with its own slug', () => {
 		const e = findSection('webhook');
 		expect(e).toBeDefined();
 		expect(t(e!.label)).toBe('Webhook');
-		expect(t(e!.description)).toBe('Weckruf bei Aktionen von dir');
 		expect(findEntry('webhook')?.id).toBe('agenten-zugriff');
-		expect(findEntry('webhook')?.sections.map((x) => x.id)).toContain('brain-vollmacht');
+		expect(findEntry('webhook')?.sections.map((x) => x.id)).toContain('verbindungen');
 		expect(settingsPath('webhook')).toBe('/settings/agent-access#webhook');
 		expect(normalizeArea('webhook')).toBe('webhook');
 	});

@@ -1,4 +1,4 @@
-import { expect, type Locator, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from './systemprotokolle';
 
 /**
  * Where the project tree is (UX step 3): the sidebar on wide screens, the area "Projekte" (tab bar) on phones, where the

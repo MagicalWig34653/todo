@@ -8,33 +8,21 @@ Voice privacy settings (consent, keep audio, delete voice history, export) are c
 Usage: voice-jobs-e2e.py BASE_URL DB_FILE SESSION_A SESSION_B SPEECH_M4A [APP_BINARY]
 APP_BINARY (the same App that serves) runs `cleanup-uploads` for the retention check (ADR 0030 step 7).
 """
-import hashlib, json, os, sqlite3, subprocess, sys, threading, time, urllib.error, urllib.request
+import hashlib, os, sqlite3, subprocess, sys, threading, time
+
+from e2e_lib import Checks, HTTP, decode_json
 
 base, dbfile, sess_a, sess_b, m4a_path = sys.argv[1:6]
 native = sys.argv[6] if len(sys.argv) > 6 else None
 audio = open(m4a_path, "rb").read()
-failures = []
 
-def check(name, cond, detail=""):
-    print(("ok   " if cond else "FAIL ") + name + ("" if cond else f" {detail}"))
-    if not cond: failures.append(name)
+check = Checks()
 
-def http(method, path, body=None, token=None, raw=None, headers=None):
-    h = dict(headers or {})
-    if token: h["Authorization"] = f"Bearer {token}"
-    data = raw
-    if body is not None: data = json.dumps(body).encode(); h["Content-Type"] = "application/json"
-    req = urllib.request.Request(base + path, method=method, data=data, headers=h)
-    try:
-        with urllib.request.urlopen(req) as r: return r.status, r.read()
-    except urllib.error.HTTPError as e: return e.code, e.read()
+http = HTTP(base, follow_redirects=True).bytes
 
-def j(b):
-    try: return json.loads(b)
-    except Exception: return None
 
 def reason(b):
-    d = j(b)
+    d = decode_json(b)
     return d.get("reason") if isinstance(d, dict) else None
 
 def db(sql, *args):
@@ -45,28 +33,28 @@ def db(sql, *args):
 
 def pair(session, label):
     st, b = http("POST", "/v1/agents/devices", {"label": label}, session)
-    d = j(b); st2, b2 = http("POST", "/v1/runner/pair", {"code": d["code"]})
-    return d["deviceID"], j(b2)["token"]
+    d = decode_json(b); st2, b2 = http("POST", "/v1/runner/pair", {"code": d["code"]})
+    return d["deviceID"], decode_json(b2)["token"]
 
 def upload_memo(session, data=audio, no_task=True):
     body = {"filename": "memo.m4a", "role": "voice", "mediaType": "audio/mp4", "size": len(data), "checksum": hashlib.sha256(data).hexdigest()}
     st, b = http("POST", "/v1/attachments/begin", body, session)
-    if st != 200: return None, st, j(b)
-    cap = j(b)
+    if st != 200: return None, st, decode_json(b)
+    cap = decode_json(b)
     st, _ = http("PUT", cap["uploadURL"], token=cap["token"], raw=data, headers={"Content-Type": "application/octet-stream"})
     if st != 204: return None, st, None
     st, b = http("POST", f"/v1/attachments/{cap['attachmentID']}/complete", token=session)
-    return (cap["attachmentID"] if st == 200 else None), st, j(b)
+    return (cap["attachmentID"] if st == 200 else None), st, decode_json(b)
 
 M = "/v1/channels/brain/messages"
 def speak(session, memo=None):
     memo = memo or upload_memo(session)[0]
     st, b = http("POST", M, {"kind": "voice_in", "attachmentID": memo}, session)
-    return st, j(b), memo
+    return st, decode_json(b), memo
 
 def messages(session):
     st, b = http("GET", M + "?limit=100", token=session)
-    return list(reversed(j(b)["items"])) if st == 200 else []
+    return list(reversed(decode_json(b)["items"])) if st == 200 else []
 
 def hb(token, caps=("sprache",)):
     return http("POST", "/v1/runner/voice/heartbeat", {"capabilities": list(caps)}, token)
@@ -85,9 +73,9 @@ dev1, run1 = pair(sess_a, "Mac 1")
 dev2, run2 = pair(sess_a, "Mac 2")
 devB, runB = pair(sess_b, "Mac von B")
 st, b = hb(run1, ["sprache", "sprache", "foo"])
-check("heartbeat 200, duplicates folded, capabilities effective", st == 200 and sorted(j(b)["capabilities"]) == ["foo", "sprache"], (st, b))
+check("heartbeat 200, duplicates folded, capabilities effective", st == 200 and sorted(decode_json(b)["capabilities"]) == ["foo", "sprache"], (st, b))
 st, b = http("GET", "/v1/agents/devices", token=sess_a)
-mine = {d["id"]: d for d in j(b)}
+mine = {d["id"]: d for d in decode_json(b)}
 check("device list shows capabilities and lastSeenAt", sorted(mine[dev1]["capabilities"]) == ["foo", "sprache"] and mine[dev1]["lastSeenAt"], mine.get(dev1))
 check("second Mac has none before its first heartbeat", mine[dev2]["capabilities"] == [], mine.get(dev2))
 st, b = hb(run1, ["Not Valid!"]); check("invalid capability name 400", st == 400, (st, b))
@@ -96,9 +84,9 @@ st, _ = http("POST", "/v1/runner/voice/heartbeat", {"capabilities": ["sprache"]}
 
 # ---- Only by text: no reachable device with sprache (Mac 1 reports it, but the owner switches it off)
 st, b = http("PUT", f"/v1/agents/devices/{dev1}/capabilities", {"disabled": ["sprache"]}, sess_a)
-check("owner switches sprache off for Mac 1", st == 200 and j(b)["disabledCapabilities"] == ["sprache"], (st, b))
+check("owner switches sprache off for Mac 1", st == 200 and decode_json(b)["disabledCapabilities"] == ["sprache"], (st, b))
 st, b = http("PUT", f"/v1/agents/devices/{dev1}/capabilities", {"disabled": ["sprache"]}, sess_b); check("another account cannot switch it: 404", st == 404, st)
-st, b = hb(run1); check("heartbeat after switch-off: effective capabilities exclude sprache", st == 200 and "sprache" not in j(b)["capabilities"], b)
+st, b = hb(run1); check("heartbeat after switch-off: effective capabilities exclude sprache", st == 200 and "sprache" not in decode_json(b)["capabilities"], b)
 st, msg, memo0 = speak(sess_a)
 check("voice_in accepted (201) although nobody can answer", st == 201 and msg["kind"] == "voice_in", (st, msg))
 log = messages(sess_a)
@@ -130,7 +118,7 @@ check("claim race: the other one gets 204 or 409 (or a busy SQLite 500)", loser_
 if loser_status == 500: print("note  loser got 500 (SQLite busy: single-writer test database, MariaDB serializes on the account row)")
 winner = "a" if results["a"][0] == 200 else "b"
 wtok, ltok = (run1, run2) if winner == "a" else (run2, run1)
-job = j(results[winner][1]); jid = job["id"]
+job = decode_json(results[winner][1]); jid = job["id"]
 check("claim answers generation 1, state claimed, audio info with SHA-256", job["generation"] == 1 and job["state"] == "claimed"
       and job["audio"]["checksum"] == hashlib.sha256(audio).hexdigest() and job["audio"]["size"] == len(audio), job)
 lease = db("SELECT lease_until FROM voice_jobs WHERE id = upper(?)", jid)[0][0]
@@ -156,16 +144,16 @@ db("UPDATE voice_jobs SET lease_until = ? WHERE id = upper(?)", past(), jid)
 st, b = cmd(wtok, jid, "heartbeat", {"generation": 1}); check("lapsed lease: heartbeat 410 lease_lost", st == 410 and reason(b) == "lease_lost", (st, b))
 st, _ = download(wtok, jid, 1); check("lapsed lease: download 410", st == 410, st)
 st, b = claim(ltok, jid)
-check("other runner takes over after lease expiry: generation 2", st == 200 and j(b)["generation"] == 2, (st, b))
+check("other runner takes over after lease expiry: generation 2", st == 200 and decode_json(b)["generation"] == 2, (st, b))
 st, b = cmd(wtok, jid, "heartbeat", {"generation": 1}); check("old holder, stale generation: heartbeat 409", st == 409 and reason(b) == "stale_generation", (st, b))
 st, b = cmd(wtok, jid, "result", {"generation": 1, "replyText": "late"}); check("old holder: result 409", st == 409, (st, b))
 st, _ = reply(wtok, jid, 1, audio); check("old holder: reply audio 409", st == 409, st)
 st, _ = download(wtok, jid, 1); check("old holder: download 409", st == 409, st)
 st, b = cmd(ltok, jid, "result", {"generation": 2}); check("result without answer or error: 400", st == 400, (st, b))
 st, b = reply(ltok, jid, 2, b"hello"); check("reply audio that is no audio: 415", st == 415, (st, b))
-st, b = reply(ltok, jid, 2, audio); rid = (j(b) or {}).get("attachmentID"); check("new holder uploads reply audio", st == 200 and rid, (st, b))
+st, b = reply(ltok, jid, 2, audio); rid = (decode_json(b) or {}).get("attachmentID"); check("new holder uploads reply audio", st == 200 and rid, (st, b))
 st, b = cmd(ltok, jid, "result", {"generation": 2, "transcript": "Wie ist die Lage?", "replyText": "Alles ruhig."})
-check("result accepted, job done", st == 200 and j(b)["state"] == "done", (st, b))
+check("result accepted, job done", st == 200 and decode_json(b)["state"] == "done", (st, b))
 log = messages(sess_a); voice_in = [m for m in log if m["kind"] == "voice_in"]
 check("transcript fills the voice_in message", any(m.get("text") == "Wie ist die Lage?" for m in voice_in), voice_in)
 check("answer is a voice_out message with the reply audio", log[-1]["kind"] == "voice_out" and log[-1].get("text") == "Alles ruhig." and log[-1]["attachmentID"].lower() == rid.lower(), log[-1])
@@ -177,7 +165,7 @@ st, b = cmd(ltok, jid, "heartbeat", {"generation": 2}); check("heartbeat after d
 
 # ---- Expiry after 10 minutes (timestamps moved)
 st, msg, memo2 = speak(sess_a)
-st, b = claim(run1); j2 = j(b); check("a second job is claimed", st == 200, (st, b))
+st, b = claim(run1); j2 = decode_json(b); check("a second job is claimed", st == 200, (st, b))
 created, expires = db("SELECT created_at, expires_at FROM voice_jobs WHERE id = upper(?)", j2["id"])[0]
 check("job lifetime is 10 minutes", abs((float(expires) - float(created)) - 600) < 2 if isinstance(created, (int, float)) else True, (created, expires))
 db("UPDATE voice_jobs SET expires_at = ? WHERE id = upper(?)", past(), j2["id"])
@@ -189,9 +177,9 @@ st, b = cmd(run1, j2["id"], "heartbeat", {"generation": 1}); check("expired job:
 check("sweeping again adds no second status message", [m["kind"] for m in messages(sess_a)].count("status") == 3, [m["kind"] for m in messages(sess_a)])
 
 # ---- Failure result
-st, msg, memo3 = speak(sess_a); st, b = claim(run2); j3 = j(b)
+st, msg, memo3 = speak(sess_a); st, b = claim(run2); j3 = decode_json(b)
 st, b = cmd(run2, j3["id"], "result", {"generation": 1, "errorCode": "stt_failed"})
-check("failure result: state failed, status message, recording deleted", st == 200 and j(b)["state"] == "failed" and messages(sess_a)[-1]["kind"] == "status"
+check("failure result: state failed, status message, recording deleted", st == 200 and decode_json(b)["state"] == "failed" and messages(sess_a)[-1]["kind"] == "status"
       and http("GET", f"/v1/attachments/{memo3}/download", token=sess_a)[0] == 404, (st, b))
 
 # ---- Limits (earlier recordings are moved out of the one-minute window first)
@@ -215,10 +203,10 @@ st2, b2 = http("POST", "/v1/attachments/begin", {"filename": "a.png", "role": "r
 check("only voice may omit the task: 400", st2 == 400, (st2, b2))
 
 # ---- Data protection (ADR 0030 step 7): input audio after processing, 24 h / 7 days, export, anonymizing. Account B, time moved in the database.
-st, b = http("GET", "/v1/me", token=sess_b); uid_b = (j(b) or {}).get("id")
+st, b = http("GET", "/v1/me", token=sess_b); uid_b = (decode_json(b) or {}).get("id")
 hb(runB)
-st, msg, memo_b = speak(sess_b); st, b = claim(runB); jb = j(b)
-st, b = reply(runB, jb["id"], jb["generation"], audio); reply_b = (j(b) or {}).get("attachmentID")
+st, msg, memo_b = speak(sess_b); st, b = claim(runB); jb = decode_json(b)
+st, b = reply(runB, jb["id"], jb["generation"], audio); reply_b = (decode_json(b) or {}).get("attachmentID")
 st, b = cmd(runB, jb["id"], "result", {"generation": jb["generation"], "transcript": "Privat-Transkript-B", "replyText": "Privat-Antwort-B"})
 check("processed job: input recording deleted at once, transcript stays", st == 200
       and db("SELECT count(*) FROM attachments WHERE id = upper(?)", memo_b)[0][0] == 0
@@ -243,14 +231,14 @@ if native:
     aged = [m for m in messages(sess_b) if m.get("text") == "Privat-Antwort-B" or m["id"].lower() == msg["id"].lower() or m.get("text") == "Privat-Transkript-B"]
     check("after retention the transcripts stay, the aged messages point to no audio", len(aged) == 3 and all(not m.get("attachmentID") for m in aged), aged)
 # ---- Voice privacy settings (ADR 0030 step 7, rest): consent, keep audio (30 days), delete voice history. Account B.
-st, b = http("GET", "/v1/me/voice-privacy", token=sess_b); d = j(b) or {}
+st, b = http("GET", "/v1/me/voice-privacy", token=sess_b); d = decode_json(b) or {}
 check("voice privacy default: no consent, no keepAudio, fixed retention", st == 200 and d.get("consent") is False and d.get("keepAudio") is False
       and d.get("retention") == {"inputHours": 24, "replyDays": 7, "keepDays": 30}, (st, b))
 st, b = http("PUT", "/v1/me/voice-privacy", {"keepAudio": True}, sess_b); check("keepAudio without consent: 409 consent_required", st == 409 and reason(b) == "consent_required", (st, b))
 st, b = http("PUT", "/v1/me/voice-privacy", {}, sess_b); check("empty body: 400 invalid_request", st == 400 and reason(b) == "invalid_request", (st, b))
-st, b = http("PUT", "/v1/me/voice-privacy", {"consent": True, "keepAudio": True}, sess_b); d = j(b) or {}
+st, b = http("PUT", "/v1/me/voice-privacy", {"consent": True, "keepAudio": True}, sess_b); d = decode_json(b) or {}
 check("PUT consent + keepAudio", st == 200 and d.get("consent") is True and d.get("keepAudio") is True and d.get("consentAt"), (st, b))
-st, b = http("GET", "/v1/me/voice-privacy", token=sess_a); check("account A's settings are untouched", st == 200 and j(b).get("consent") is False and j(b).get("keepAudio") is False, (st, b))
+st, b = http("GET", "/v1/me/voice-privacy", token=sess_a); check("account A's settings are untouched", st == 200 and decode_json(b).get("consent") is False and decode_json(b).get("keepAudio") is False, (st, b))
 if native:
     st, msg_k, memo_k = speak(sess_b)  # B's Mac is unreachable (stale heartbeat above): the recording stays, no job
     check("keepAudio: recording posted without a job", st == 201, (st, msg_k))
@@ -266,11 +254,11 @@ if native:
     db("UPDATE channel_messages SET created_at = created_at - ? WHERE id = upper(?)", 2 * 86400, msg_k2["id"])
     sweep()
     check("keepAudio: 2 days old stays", db("SELECT count(*) FROM attachments WHERE id = upper(?)", memo_k2)[0][0] == 1)
-    st, b = http("PUT", "/v1/me/voice-privacy", {"keepAudio": False}, sess_b); check("keepAudio switched off", st == 200 and j(b).get("keepAudio") is False, (st, b))
+    st, b = http("PUT", "/v1/me/voice-privacy", {"keepAudio": False}, sess_b); check("keepAudio switched off", st == 200 and decode_json(b).get("keepAudio") is False, (st, b))
     sweep()
     check("keepAudio off: the 24 h limit applies at the next sweep", db("SELECT count(*) FROM attachments WHERE id = upper(?)", memo_k2)[0][0] == 0)
     http("PUT", "/v1/me/voice-privacy", {"keepAudio": True}, sess_b)
-st, body = http("GET", "/v1/me/export", token=sess_b); doc = j(body) or {}
+st, body = http("GET", "/v1/me/export", token=sess_b); doc = decode_json(body) or {}
 texts = [m.get("text") for m in doc.get("channelMessages", [])]
 check("export contains the channel messages (texts, no audio)", st == 200 and "Privat-Transkript-B" in texts and "Privat-Antwort-B" in texts
       and b"attachments/" not in body and "Voice A" not in body.decode(), (st, texts))
@@ -279,15 +267,15 @@ check("export contains voicePrivacy (consent, consentAt, keepAudio)", isinstance
 # Delete voice history: messages, jobs and audio of B go; the channel and the settings stay; account A is untouched.
 memo_h = upload_memo(sess_b)[0]  # a loose recording nobody posted
 a_before = db("SELECT count(*) FROM channel_messages WHERE owner_id != upper(?)", uid_b)[0][0]
-st, b = http("GET", "/v1/me/voice-privacy", token=sess_b); before = j(b) or {}
-st, b = http("DELETE", M, token=sess_b); d = j(b) or {}
+st, b = http("GET", "/v1/me/voice-privacy", token=sess_b); before = decode_json(b) or {}
+st, b = http("DELETE", M, token=sess_b); d = decode_json(b) or {}
 check("DELETE Sprachverlauf: counts reported", st == 200 and d.get("deletedMessages") == before.get("messageCount") and d.get("deletedMessages", 0) > 0
       and isinstance(d.get("deletedAudio"), int), (st, b, before))
 left = {t: db(f"SELECT count(*) FROM {t} WHERE owner_id = upper(?)", uid_b)[0][0] for t in ("channel_messages", "voice_jobs", "attachments")}
 check("DELETE Sprachverlauf: messages, jobs and all voice audio of B are gone", all(v == 0 for v in left.values())
       and db("SELECT count(*) FROM attachments WHERE id = upper(?)", memo_h)[0][0] == 0
       and db("SELECT count(*) FROM attachment_blobs WHERE attachment_id = upper(?)", memo_h)[0][0] == 0, left)
-st, b = http("GET", "/v1/me/voice-privacy", token=sess_b); d = j(b) or {}
+st, b = http("GET", "/v1/me/voice-privacy", token=sess_b); d = decode_json(b) or {}
 check("DELETE Sprachverlauf: channel and settings stay", st == 200 and d.get("consent") is True and d.get("keepAudio") is True and d.get("messageCount") == 0
       and db("SELECT count(*) FROM channels WHERE owner_id = upper(?)", uid_b)[0][0] == 1, (st, b))
 check("DELETE Sprachverlauf: account A's messages are untouched", db("SELECT count(*) FROM channel_messages WHERE owner_id != upper(?)", uid_b)[0][0] == a_before)
@@ -296,5 +284,5 @@ left = {t: db(f"SELECT count(*) FROM {t} WHERE owner_id = upper(?)", uid_b)[0][0
 check("anonymizing removed channel, messages, jobs and all audio of B", all(v == 0 for v in left.values()), left)
 check("anonymizing B left the channel of A alone", db("SELECT count(*) FROM channel_messages WHERE owner_id != upper(?)", uid_b)[0][0] > 0)
 
-print("FAILURES: " + ", ".join(failures) if failures else "all checks passed")
-sys.exit(1 if failures else 0)
+print("FAILURES: " + ", ".join(check.failures) if check.failures else "all checks passed")
+sys.exit(1 if check.failures else 0)

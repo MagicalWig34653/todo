@@ -13,7 +13,7 @@ Seite (`appearance`, `teams`, `admin-accounts`, `admin-server`), bleibt sie ohne
 | **Konto** (`/settings/account`) | Profil | `/settings/profile` | `/settings/account#profile` |
 | | Sitzungen | `/settings/sessions` | `/settings/account#sessions` |
 | | Daten & Datenschutz | `/settings/data` | `/settings/account#data` |
-| | Abmelden | unten in der Einstellungsliste | unverändert |
+| | Abmelden (Knopf im Abschnitt Sitzungen) | unten in der Einstellungsliste | `/settings/account#sessions` |
 | **Anmeldung** (`/settings/sign-in`) | Passkeys | `/settings/passkeys` | `/settings/sign-in#passkeys` |
 | | Wiederherstellung | `/settings/recovery` | `/settings/sign-in#recovery` |
 | **Darstellung & Mitteilungen** (`/settings/appearance`) | Darstellung | `/settings/appearance` | `/settings/appearance` |
@@ -21,9 +21,9 @@ Seite (`appearance`, `teams`, `admin-accounts`, `admin-server`), bleibt sie ohne
 | | E-Mail | `/settings/email` | `/settings/appearance#email` |
 | **Teams & Freigaben** (`/settings/teams`) | Teams | `/settings/teams`, `/teams` | `/settings/teams` |
 | | Berechtigungen & Zugriff | `/settings/permissions` | `/settings/teams#permissions` |
-| **Agenten-Zugriff** (`/settings/agent-access`) | Verbundene Apps | `/settings/connections` | `/settings/agent-access#connections` |
+| **Agenten-Zugriff** (`/settings/agent-access`) | Verbundene Apps (heute „Verbindungen & Vollmacht“) | `/settings/connections` | `/settings/agent-access#connections` |
 | | Claude Code (MCP) | `/settings/mcp`, `/help/claude-code` | `/settings/agent-access#mcp` |
-| | Brain-Vollmacht | `/settings/brain-mandate` | `/settings/agent-access#brain-mandate` |
+| | Brain-Vollmacht (im Abschnitt „Verbindungen & Vollmacht“) | `/settings/brain-mandate` | `/settings/agent-access#connections` |
 | | Projektgruppen | `/settings/project-groups` | `/settings/agent-access#project-groups` |
 | | Webhook | `/settings/webhook` | `/settings/agent-access#webhook` |
 | | GitHub | `/settings/github` | `/settings/agent-access#github` |
@@ -54,8 +54,10 @@ Seite (`appearance`, `teams`, `admin-accounts`, `admin-server`), bleibt sie ohne
 - Zielschutz → Verwaltung › Regeln. Claude-API → Verwaltung › Server (externer Dienst des Servers samt Verbrauch).
 - Hilfe hat heute vier Seiten; die fünfte des Konzepts („Claude Code“) ist der Abschnitt „Claude Code (MCP)“.
 
-## Nicht in diesem Teilschritt
+## „Agenten-Zugriff“ ist verbindungszentriert
 
-„Agenten-Zugriff“ **verbindungszentriert** (eine Zeile je Verbindung mit Projekten/Gruppen und Schalter „Vollmacht“, Details
-klappen auf; Konzept §4, letzter Absatz) ist der zweite Teilschritt. In diesem Schritt stehen „Verbundene Apps“ und
-„Brain-Vollmacht“ als Abschnitte untereinander, mit unveränderten Komponenten und Bestätigungen.
+Der erste Abschnitt „Verbindungen & Vollmacht“ hat eine Zeile je Verbindung (Konzept §4): Rechte, Projekte und Gruppen,
+„Zugriff ändern“, Schalter **Vollmacht**, bei aktiver Vollmacht ihr Umfang mit „Vollmacht-Umfang ändern“; Daten und
+Zustimmungstext klappen unter „Details“ auf. Der Schalter öffnet das Formular in der Zeile. Erteilen, Verkleinern und
+Entziehen behalten Zustimmungstext, Vorher/Nachher-Vergleich und Rückfrage. Das Protokoll steht darunter.
+Code: `web/src/lib/components/settings/ConnectionsPage.svelte`, `OAuthGrants.svelte`.

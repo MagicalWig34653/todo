@@ -314,7 +314,8 @@ extension DeployService {
         return f.string(from: date)
     }
 
-    static func commitMessage(target: String, outcome: DeployPullOutcome, now: Date = Date()) -> String {
+    static func commitMessage(target: String, outcome: DeployPullOutcome, uploaded: String? = nil, unrecorded: [String] = [],
+                              now: Date = Date()) -> String {
         let changed = outcome.files.filter { $0.status == "changed" }, added = outcome.files.filter { $0.status == "serverOnly" }
         func name(_ f: DeployPullFile) -> String { "- \(f.path)" + (outcome.partial.contains(f.path) ? " (einzelne Abschnitte)" : "") }
         var lines = ["Server-Änderungen von „\(target)“ geholt (\(day(now)), \(outcome.files.count) \(outcome.files.count == 1 ? "Datei" : "Dateien"))", ""]
@@ -326,6 +327,13 @@ extension DeployService {
             lines.append("Nicht geholt:")
             lines += outcome.findings.prefix(20).map { "- \($0.path) (\(names[$0.reason] ?? $0.reason))" }
             if outcome.findings.count + outcome.droppedFindings > 20 { lines.append("- … und \(outcome.findings.count + outcome.droppedFindings - 20) weitere") }
+            lines.append("")
+        }
+        if let uploaded { lines += ["Ausgangsstand: der zuletzt hochgeladene Stand \(uploaded.prefix(8)).", ""] }
+        if !unrecorded.isEmpty {
+            lines.append("Ohne bekannten Upload-Stand – vor dem Zusammenführen prüfen, ob neuere Änderungen zurückgesetzt würden:")
+            lines += unrecorded.prefix(20).map { "- \($0)" }
+            if unrecorded.count > 20 { lines.append("- … und \(unrecorded.count - 20) weitere") }
             lines.append("")
         }
         lines.append("Geholt mit Todolino (nur gelesen, auf dem Server wurde nichts geändert). Vor dem Zusammenführen prüfen und nach Zweck gruppieren.")

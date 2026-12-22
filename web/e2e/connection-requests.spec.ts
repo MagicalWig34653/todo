@@ -3,9 +3,10 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { expect, request, test, type APIRequestContext, type Locator, type Page } from '@playwright/test';
+import { expect, request, test, type APIRequestContext, type Locator, type Page } from './support/systemprotokolle';
 import { connect, mcp, mcpCall, type Connection } from './support/oauth';
 import { signedInPage } from './support/session';
+import { waitForStableVisuals } from './support/visuals';
 
 // Card 5DE65616 (ADR 0032 addendum 3.12.2026), needs a fresh backend database (CI: scripts/e2e-ci.sh, Chromium, Firefox, WebKit):
 //   scripts/web-check.sh connection-requests   (Chromium; WebKit: E2E_BASE_URL=… npx playwright test e2e/connection-requests.spec.ts --project=webkit)
@@ -37,7 +38,7 @@ async function shot(name: string, small = false, scrollTo?: string | Locator, fu
 	if (small) {
 		// Resize only: a reload would drop decided cards, which are the subject of some pictures.
 		await page.setViewportSize({ width: 390, height: 844 });
-		await page.waitForTimeout(800);
+		await waitForStableVisuals(page);
 	}
 	const target = scrollTo ? (typeof scrollTo === 'string' ? page.getByTestId(scrollTo).first() : scrollTo.first()) : null;
 	if (target) {
@@ -47,7 +48,7 @@ async function shot(name: string, small = false, scrollTo?: string | Locator, fu
 	}
 	for (const scheme of ['light', 'dark'] as const) {
 		await page.emulateMedia({ colorScheme: scheme });
-		await page.waitForTimeout(600);
+		await waitForStableVisuals(page);
 		const path = join(SHOTS, `${name}${small ? '-390' : ''}-${scheme}.png`);
 		// `element`: the named element alone (R5 finding 3: at 1280 px the page cannot scroll the protocol to the top).
 		if (element && target) await target.screenshot({ path, animations: 'disabled' });
@@ -83,6 +84,7 @@ test.beforeAll(async ({ browser }) => {
 	brain = await connect(page, 'Brain', [heizung], BRAIN_SCOPES);
 	watcher = await connect(page, 'Wächter (Mac)', [heizung]);
 	// A second later, like a setup script run twice: the two entries differ in „Angelegt am …“ (same-second twins: vitest).
+	// Server timestamps have second precision; create the duplicate in a different second (same-second case covered by unit tests).
 	await page.waitForTimeout(1100);
 	twin = await connect(page, 'Wächter (Mac)', [heizung]);
 	const m = await page.request.put('/v1/settings/brain-mandate', { data: { grantID: brain.grantID, projectIDs: [heizung, newsletter] } });
@@ -300,7 +302,7 @@ test('confirming after the mandate lost the project fails with a readable messag
 	const card = page.getByTestId('oauth-requests').getByTestId('confirm-card');
 	await card.getByRole('button', { name: 'Anmeldung erlauben' }).click();
 	await expect(card).toHaveAttribute('data-state', 'failed');
-	await expect(card.getByTestId('confirm-outcome')).toHaveText('Nicht ausgeführt: Das Brain hat für Newsletter keine Vollmacht mehr. Es hat sich nichts geändert. Gib Newsletter unter „Brain-Vollmacht“ frei, dann kann das Brain neu beantragen.');
+	await expect(card.getByTestId('confirm-outcome')).toHaveText('Nicht ausgeführt: Das Brain hat für Newsletter keine Vollmacht mehr. Es hat sich nichts geändert. Nimm Newsletter unter „Agenten-Zugriff“ in die Vollmacht auf, dann kann das Brain neu beantragen.');
 	await shot('9-fehler', false, 'oauth-requests');
 	await shot('9-fehler', true, 'oauth-requests');
 	const m = await page.request.put('/v1/settings/brain-mandate', { data: { grantID: brain.grantID, projectIDs: [heizung, newsletter] } });

@@ -2,6 +2,7 @@
 	import type { Snippet } from 'svelte';
 	import type { Task, TaskStatus } from '#lib/api.js';
 	import { type MessageKey, t } from '#lib/i18n/index.js';
+	import { copyText } from '#lib/clipboard.js';
 	import { buildCardParam } from '#lib/cardRef.js';
 	import MenuItem from './app/MenuItem.svelte';
 	import FolderInput from '@lucide/svelte/icons/folder-input';
@@ -41,12 +42,7 @@
 		const url = new URL(location.href);
 		url.searchParams.set('card', buildCardParam({ type: 'task', id: task.id }));
 		url.searchParams.delete('tab');
-		try {
-			await navigator.clipboard.writeText(url.origin + url.pathname + url.search.replace(/%3A/gi, ':'));
-			copied = true;
-		} catch {
-			copied = false;
-		}
+		copied = await copyText(url.origin + url.pathname + url.search.replace(/%3A/gi, ':'));
 		setTimeout(() => {
 			copied = false;
 			close();

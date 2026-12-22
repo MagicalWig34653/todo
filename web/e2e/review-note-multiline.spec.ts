@@ -1,5 +1,6 @@
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from './support/systemprotokolle';
 import { signedInPage } from './support/session';
+import { waitForStableVisuals } from './support/visuals';
 
 // Bug DA09D11A: a person types a multi-line list ("- " lines) on a card and it is not saved. The card has three places that
 // look like a chat field: the card chat, the review chat and the note field of the pending review ("Änderungen anfordern").
@@ -47,7 +48,7 @@ async function pictures(target: Locator, name: string) {
 	for (const scheme of ['light', 'dark'] as const) {
 		await page.emulateMedia({ colorScheme: scheme });
 		await target.scrollIntoViewIfNeeded({ timeout: 2000 }).catch(() => undefined); // a notice may be re-rendered
-		await page.waitForTimeout(350);
+		await waitForStableVisuals(page);
 		await page.screenshot({ path: `${dir}/${name}-${test.info().project.name}-${scheme === 'light' ? 'hell' : 'dunkel'}.png` });
 	}
 	await page.emulateMedia({ colorScheme: null });
@@ -120,10 +121,11 @@ test('review note field: a refused note stays in the field and the reason stays 
 	const field = dialog().getByTestId('review-note');
 	await field.evaluate((el) => el.removeAttribute('maxlength'));
 	await field.fill(bad);
+	const reloaded = page.waitForResponse((r) => r.request().method() === 'GET' && r.url().endsWith(`/v1/tasks/${card.taskID}/context`));
 	const res = await sendAndRead(`/tasks/${card.taskID}/review/decision`, () => dialog().getByTestId('review-changes').click());
 	expect(res.status, res.body).toBe(400);
 	// The card reloads its sections after a failed decision; the message must survive that.
-	await page.waitForTimeout(1500);
+	await (await reloaded).finished();
 	const message = dialog().getByRole('alert').filter({ hasText: '4 000 Zeichen' });
 	await expect(message, `alerts: "${await alerts()}"`).toBeVisible();
 	await expect(field).toHaveValue(bad);

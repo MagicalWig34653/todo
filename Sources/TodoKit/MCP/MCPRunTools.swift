@@ -45,7 +45,11 @@ extension MCPController {
              properties: ["jobID": Schema.uuid("Agent job id (see list_agent_jobs).")],
              required: ["jobID"]),
         Tool(name: "list_runner_devices", scope: "runs:read",
-             description: "List your paired and revoked runner devices with label, paired flag, revokedAt, active run count and the bindings to projects in this connection's grant. No tokens or pairing codes.")
+             description: "List your paired and revoked runner devices with label, paired flag, revokedAt, active run count and the bindings to projects in this connection's grant. No tokens or pairing codes."),
+        Tool(name: "revoke_runner_binding", scope: "runs:write",
+             description: "Revoke one project binding of your own runner device: its open jobs are cancelled and it gets no more jobs. The device and its other bindings keep working.",
+             properties: ["bindingID": Schema.uuid("Binding id (see list_runner_devices).")],
+             required: ["bindingID"])
     ]
 
     func callRunTools(_ name: String, _ a: JSONValue, user: User, grant: OAuthGrant, db: any Database, settings: AppSettings) async throws -> JSONValue {
@@ -75,6 +79,10 @@ extension MCPController {
                 taskID: nil, state: status, limit: limit, cursor: nil))
         case "list_runner_devices":
             return try .encoded(try await AgentController.devices(user: user, db: db, allowed: allowed))
+        case "revoke_runner_binding":
+            let bindingID = try uuid(a["bindingID"])
+            try await AgentService.revokeBinding(bindingID, user: user, allowed: allowed, on: db)
+            return .object(["bindingID": .string(bindingID.uuidString), "revoked": .bool(true)])
         case "start_agent_job":
             let task = try await task(uuid(a["taskID"]), user: user, grant: grant, db: db)
             let mode = try optionalString(a, "mode") ?? "implement"

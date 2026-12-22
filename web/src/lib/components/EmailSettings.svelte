@@ -1,10 +1,14 @@
 <script lang="ts">
+	import { getContext } from 'svelte';
 	import { api, type EmailStatus } from '#lib/api.js';
 	import { t, type MessageKey } from '#lib/i18n/index.js';
 	import { attempt } from '#lib/notice.svelte.js';
 	import { formatWhen } from '#lib/planning.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
+
+	// A settings page already heads the section: the card with the same title does not say it again.
+	const headed = getContext<(() => string[]) | undefined>('settings.sectionTitles');
 
 	let status = $state<EmailStatus | null>(null);
 	let address = $state('');
@@ -54,8 +58,8 @@
 
 <div class="bg-card flex flex-col gap-3 rounded-xl border p-4 shadow-card sm:p-5" data-testid="email-settings">
 	<div>
-		<h3 class="text-base font-semibold">{t('email.title')}</h3>
-		<p class="text-muted-foreground mt-1 text-xs">{t('email.intro')}</p>
+		{#if !headed?.().includes(t('email.title'))}<h3 class="text-base font-semibold">{t('email.title')}</h3>{/if}
+		<p class="text-muted-foreground text-xs not-first:mt-1">{t('email.intro')}</p>
 	</div>
 
 	{#if status}

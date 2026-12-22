@@ -3,16 +3,19 @@ import { helpSettingsArea } from './helpNav.js';
 import { areaOfAddress, settingsPath } from './settingsNav.js';
 import { buildCardParam, parseCardParam, type CardRef } from './cardRef.js';
 import { DEFAULT_TAB, parseCardTab, type CardTab } from './cardTabs.js';
+import { filterFromQuery, filterToQuery, isActive } from './overviewFilter.js';
 
 export type RouteView =
-	| 'project' | 'projects' | 'forYou' | 'inbox' | 'overview' | 'now' | 'today' | 'upcoming' | 'upNext' | 'calendar' | 'search' | 'brain' | 'costs' | 'seats' | 'activity' | 'account';
+	| 'project' | 'projects' | 'forYou' | 'inbox' | 'overview' | 'now' | 'today' | 'upcoming' | 'upNext' | 'calendar' | 'search' | 'brain' | 'costs' | 'seats' | 'pipeline' | 'activity' | 'account';
 
-export type ProjectSub = 'list' | 'board' | 'overview' | 'comments' | 'graph' | 'pipeline' | 'deploy';
+export type ProjectSub = 'list' | 'board' | 'overview' | 'chat' | 'graph' | 'pipeline' | 'deploy';
 
 export interface Route {
 	view: RouteView | 'notfound';
 	projectID?: string;
 	sub?: ProjectSub;
+	/** `?thread=project|task:<id>` on `/chat`: the conversation to open (link from "Für dich"). */
+	thread?: string;
 	/** `?card=<type>:<id>`: the large detail window opened over the view. */
 	card?: CardRef;
 	/** `?card=` was present but is not a valid reference. */
@@ -21,13 +24,17 @@ export interface Route {
 	cardTab?: CardTab;
 	labelID?: string;
 	filterID?: string;
+	/** Filter of the project tab "Überblick" (`/project/<id>/overview?who=…&status=…`) as its query string; absent = no filter. */
+	overviewFilter?: string;
+	/** `?target=<id>&plan=<id>` on `/project/<id>/deploy`: show exactly this deploy plan (card 6F74579B); without `plan` the comparison of that target. */
+	deployPlan?: { target: string; plan?: string };
 	/** Settings page or section (`/settings/<page>#<section>`), old addresses included; holds the internal id. */
 	area?: string;
 }
 
 const SIMPLE: Record<string, RouteView> = {
 	'for-you': 'forYou', tasks: 'today', projects: 'projects', search: 'search',
-	overview: 'overview', now: 'now', activity: 'activity', brain: 'brain', costs: 'costs', seats: 'seats'
+	overview: 'overview', now: 'now', activity: 'activity', brain: 'brain', costs: 'costs', seats: 'seats', pipeline: 'pipeline'
 };
 /** `/tasks/<segment>`: the segments of "Aufgaben" and its calendar display (UX step 3). */
 const TASK_SUBS: Record<string, RouteView> = { upcoming: 'upcoming', 'up-next': 'upNext', inbox: 'inbox', calendar: 'calendar' };
@@ -44,11 +51,13 @@ const LEGACY_SIMPLE: Record<string, RouteView> = {
 const LEGACY_SETTINGS: Record<string, string> = { teams: 'teams', agents: 'agenten', agenten: 'agenten' };
 const PATH_OF: Partial<Record<RouteView, string>> = {
 	forYou: '/for-you', today: '/tasks', upcoming: '/tasks/upcoming', upNext: '/tasks/up-next', inbox: '/tasks/inbox', calendar: '/tasks/calendar',
-	projects: '/projects', search: '/search', overview: '/overview', now: '/now', activity: '/activity', brain: '/brain', costs: '/costs', seats: '/seats', account: '/settings'
+	projects: '/projects', search: '/search', overview: '/overview', now: '/now', activity: '/activity', brain: '/brain', costs: '/costs', seats: '/seats', pipeline: '/pipeline', account: '/settings'
 };
-const SUBS: ProjectSub[] = ['list', 'board', 'overview', 'comments', 'graph', 'pipeline', 'deploy'];
-const LEGACY_SUBS: Record<string, ProjectSub> = { liste: 'list', ueberblick: 'overview', kommentare: 'comments' };
+const SUBS: ProjectSub[] = ['list', 'board', 'overview', 'chat', 'graph', 'pipeline', 'deploy'];
+/** `comments`/`kommentare` were the project comment dialog; the tab "Chat" replaced it (card 1E22D7E9). */
+const LEGACY_SUBS: Record<string, ProjectSub> = { liste: 'list', ueberblick: 'overview', kommentare: 'chat', comments: 'chat' };
 const ID = /^[A-Za-z0-9-]{8,64}$/;
+const THREAD = /^(project|task:[A-Za-z0-9-]{8,64})$/;
 
 export function parseRoute(pathname: string, search = '', hash = ''): Route {
 	const seg = pathname.split('/').filter(Boolean).map((s) => { try { return decodeURIComponent(s); } catch { return '\0'; } });
@@ -57,7 +66,15 @@ export function parseRoute(pathname: string, search = '', hash = ''): Route {
 	// UX step 2: the old task window is gone; `?task=<id>` and `/task/<id>` open the card window (`?card=task:<id>`).
 	const taskParam = q.get('task');
 	const oldTask = taskParam && ID.test(taskParam) ? taskParam : undefined;
-	const { route, taskID } = parseSegments(seg, hash);
+	const { route: base, taskID } = parseSegments(seg, hash);
+	const wanted = q.get('thread');
+	let route: Route = base.sub === 'chat' && wanted && THREAD.test(wanted) ? { ...base, thread: wanted } : base;
+	if (route.view === 'project' && route.sub === 'overview') {
+		const filter = filterToQuery(filterFromQuery(q));
+		if (isActive(filterFromQuery(q))) route = { ...route, overviewFilter: filter.toString() };
+	}
+	const target = q.get('target'), plan = q.get('plan');
+	if (route.view === 'project' && route.sub === 'deploy' && target && ID.test(target) && (!plan || ID.test(plan))) route = { ...route, deployPlan: plan ? { target, plan } : { target } };
 	const legacyTask = taskID ?? oldTask;
 	const cardParam = q.get('card') ?? (legacyTask ? `task:${legacyTask}` : null);
 	const card = parseCardParam(cardParam);
@@ -100,13 +117,15 @@ export function buildPath(r: Route): string {
 		if (hash) hash = `#${hash}`;
 	}
 	else path = PATH_OF[r.view as RouteView] ?? '/tasks';
-	const params = [r.card ? `card=${buildCardParam(r.card)}` : '', r.card && r.cardTab && r.cardTab !== DEFAULT_TAB ? `tab=${r.cardTab}` : ''].filter(Boolean);
+	const filter = r.view === 'project' && r.sub === 'overview' ? r.overviewFilter : undefined;
+	const deploy = r.view === 'project' && r.sub === 'deploy' && r.deployPlan ? `target=${r.deployPlan.target}${r.deployPlan.plan ? `&plan=${r.deployPlan.plan}` : ''}` : '';
+	const params = [deploy, filter ? filter.replace(/%3A/gi, ':') : '', r.view === 'project' && r.sub === 'chat' && r.thread ? `thread=${r.thread}` : '', r.card ? `card=${buildCardParam(r.card)}` : '', r.card && r.cardTab && r.cardTab !== DEFAULT_TAB ? `tab=${r.cardTab}` : ''].filter(Boolean);
 	return `${path}${params.length ? `?${params.join('&')}` : ''}${hash}`;
 }
 
 export const ROUTE_TITLES: Record<RouteView | 'notfound', string> = {
 	project: 'Projekt', projects: 'Projekte', forYou: 'Für dich', inbox: 'Eingang', overview: 'Überblick', now: 'Jetzt', today: 'Heute', upcoming: 'Anstehend', upNext: 'Als Nächstes', calendar: 'Kalender',
-	search: 'Suche', brain: 'Brain', costs: 'Kosteneffizienz', seats: 'Plätze', activity: 'Aktivität', account: 'Einstellungen', notfound: 'Nicht gefunden'
+	search: 'Suche', brain: 'Brain', costs: 'Kosteneffizienz', seats: 'Plätze', pipeline: 'Pipeline', activity: 'Aktivität', account: 'Einstellungen', notfound: 'Nicht gefunden'
 };
 
 /** Same-origin, path-only redirect targets; everything else (absolute URLs, `//host`, backslashes, API paths) falls back. */

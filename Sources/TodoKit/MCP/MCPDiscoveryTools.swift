@@ -10,17 +10,17 @@ extension MCPController {
         Tool(name: "set_task_labels", scope: "labels:write", description: "Replace your private label assignments on a readable task in this connection. Other people's assignments are preserved.", properties: ["taskID": Schema.uuid("Allowed task."), "labelIDs": Schema.stringArray("Your label ids; empty removes your assignments.", maxItems: 100)], required: ["taskID", "labelIDs"]),
         Tool(name: "delete_label", scope: "labels:write", description: "Delete your private label and its assignments." + confirmationNote, properties: ["labelID": Schema.uuid("Your label id."), "version": Schema.integer("Optional current version.", min: 1)], required: ["labelID"]),
         Tool(name: "list_filters", scope: "filters:read", description: "List up to 100 private saved filters owned by your account, including their criteria and versions."),
-        Tool(name: "create_filter", scope: "filters:write", description: "Save a private task filter. query is search text or {q?, projectID?, labelID?, status?}.", properties: ["name": Schema.string("Filter name, 1 to 200 characters."), "query": discoveryQuerySchema], required: ["name", "query"]),
+        Tool(name: "create_filter", scope: "filters:write", description: "Save a private task filter. query is search text or {q?, projectID?, labelID?, status?, assignee?, milestoneID?, due?}.", properties: ["name": Schema.string("Filter name, 1 to 200 characters."), "query": discoveryQuerySchema], required: ["name", "query"]),
         Tool(name: "update_filter", scope: "filters:write", description: "Update a private saved filter using its current version.", properties: ["filterID": Schema.uuid("Your saved filter id."), "version": Schema.integer("Current version.", min: 1), "name": Schema.string("New name."), "query": discoveryQuerySchema], required: ["filterID", "version"]),
-        Tool(name: "run_filter", scope: "filters:read", description: "Run your saved task filter, restricted to readable projects allowed by this connection. Also requires tasks:read.", properties: ["filterID": Schema.uuid("Your saved filter id."), "limit": Schema.integer("Maximum results (default 50).", min: 1, max: 100)], required: ["filterID"]),
+        Tool(name: "run_filter", scope: "filters:read", description: "Run your saved task filter, restricted to readable projects allowed by this connection. Also requires tasks:read.", properties: ["filterID": Schema.uuid("Your saved filter id."), "limit": Schema.integer("Maximum results (default 50).", min: 1, max: 100), "timeZone": Schema.string("IANA time zone for the day borders of due (default UTC).", maxLength: 64)], required: ["filterID"]),
         Tool(name: "delete_filter", scope: "filters:write", description: "Delete your private saved filter." + confirmationNote, properties: ["filterID": Schema.uuid("Your saved filter id."), "version": Schema.integer("Optional current version.", min: 1)], required: ["filterID"]),
     ]
 
     static var discoveryQuerySchema: JSONValue {
-        .object(["description": .string("Search text or structured criteria {q?, projectID?, labelID?, status?}."), "oneOf": .array([
+        .object(["description": .string("Search text or structured criteria {q?, projectID?, labelID?, status?, assignee?, milestoneID?, due?}."), "oneOf": .array([
             Schema.string("Search text.", maxLength: 500),
             .object(["type": .string("object"), "additionalProperties": .bool(false), "properties": .object([
-                "q": Schema.string("Search text.", maxLength: 500), "projectID": Schema.uuid("Project id."), "labelID": Schema.uuid("Your label id."), "status": Schema.string("Task status.", values: TaskStatus.all.sorted())])])])])
+                "q": Schema.string("Search text.", maxLength: 500), "projectID": Schema.uuid("Project id."), "labelID": Schema.uuid("Your label id."), "status": Schema.string("Task status.", values: TaskStatus.all.sorted()), "assignee": Schema.string("me, none, an account id or an agent name.", maxLength: 200), "milestoneID": Schema.uuid("Milestone of an allowed project."), "due": Schema.string("Due date.", values: DiscoveryCriteria.dueKinds)])])])])
     }
 
     func callDiscovery(_ name: String, _ a: JSONValue, user: User, grant: OAuthGrant, db: any Database) async throws -> JSONValue {
@@ -37,10 +37,14 @@ extension MCPController {
             let c: DiscoveryCriteria
             if let q = value.string { c = DiscoveryCriteria(q: q) }
             else {
-                guard case .object(let keys) = value, Set(keys.keys).isSubset(of: ["q", "projectID", "labelID", "status"]) else { throw Abort(.badRequest, reason: "invalid_query") }
+                guard case .object(let keys) = value, Set(keys.keys).isSubset(of: DiscoveryCriteria.keys) else { throw Abort(.badRequest, reason: "invalid_query") }
                 c = try value.decode(DiscoveryCriteria.self)
             }
             if let p = c.projectID { _ = try await project(p, user: user, grant: grant, db: db) }
+            if let m = c.milestoneID {
+                let milestone = try await PlanningService(user: user, db: db).milestone(m)
+                _ = try await project(milestone.projectID, user: user, grant: grant, db: db)
+            }
             try await service.validate(c)
             return c
         }
@@ -48,7 +52,7 @@ extension MCPController {
             guard grant.scopes.contains("tasks:read") else { throw Abort(.forbidden, reason: "insufficient_scope") }
             let limit = try intArgument(a["limit"], reason: "invalid_limit") ?? 50
             guard (1...100).contains(limit) else { throw Abort(.badRequest, reason: "invalid_limit") }
-            return try .encoded(await service.search(c, page: DiscoveryPagination(limit: limit), projectIDs: Set(grant.effectiveProjects), tasksOnly: true))
+            return try .encoded(await service.search(c, page: DiscoveryPagination(limit: limit, timeZone: optionalString(a, "timeZone")), projectIDs: Set(grant.effectiveProjects), tasksOnly: true))
         }
         switch name {
         case "search_tasks":

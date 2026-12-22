@@ -92,7 +92,7 @@ enum GitHubAppSetup: Sendable {
             if let list = parseRepositories(value("GITHUB_APP_REPOSITORIES") ?? "") { repositories = list } else { wrong.append("GITHUB_APP_REPOSITORIES") }
         }
         var connect: GitHubConnectConfig?
-        let webURL = validAPIURL(value("GITHUB_WEB_URL") ?? "https://github.com")
+        let webURL = validAPIBaseURL(value("GITHUB_WEB_URL") ?? "https://github.com")
         if webURL == nil { wrong.append("GITHUB_WEB_URL") }
         if connectSet || !oldSet {
             let slug = word("GITHUB_APP_SLUG"), clientID = word("GITHUB_APP_CLIENT_ID", extra: "._")
@@ -100,7 +100,7 @@ enum GitHubAppSetup: Sendable {
             if secret.isEmpty || secret.count > 200 { wrong.append("GITHUB_APP_CLIENT_SECRET") }
             if let webURL, !slug.isEmpty, !clientID.isEmpty, !secret.isEmpty { connect = GitHubConnectConfig(slug: slug, clientID: clientID, clientSecret: secret, webURL: webURL) }
         }
-        let apiURL = validAPIURL(value("GITHUB_API_URL") ?? "https://api.github.com")
+        let apiURL = validAPIBaseURL(value("GITHUB_API_URL") ?? "https://api.github.com")
         if apiURL == nil { wrong.append("GITHUB_API_URL") }
         guard wrong.isEmpty, let key, let apiURL else { return .invalid(wrong) }
         return .enabled(GitHubAppConfig(appID: appID, installationID: installationID, key: key, apiURL: apiURL, repositories: repositories, connect: connect))
@@ -114,16 +114,6 @@ enum GitHubAppSetup: Sendable {
             if !(out[project] ?? []).contains(pair[1]) { out[project, default: []].append(pair[1]) }
         }
         return out.isEmpty ? nil : out
-    }
-
-    /// HTTPS only (the app JWT goes there); plain HTTP just to the own machine, for the tests.
-    private static func validAPIURL(_ s: String) -> String? {
-        guard let c = URLComponents(string: s), let scheme = c.scheme, let host = c.host, !host.isEmpty,
-              c.user == nil, c.password == nil, c.query == nil, c.fragment == nil,
-              scheme == "https" || (scheme == "http" && ["127.0.0.1", "localhost"].contains(host)) else { return nil }
-        var out = s
-        while out.hasSuffix("/") { out.removeLast() }
-        return out
     }
 }
 
@@ -224,18 +214,21 @@ struct GitHubRepoClient: Sendable {
     }
 
     /// With the operator's own installation (old per-instance variables).
-    static func open(config: GitHubAppConfig, repository: String, transport: any GitHubTransport, readOnly: Bool = false) async throws -> GitHubRepoClient {
+    static func open(config: GitHubAppConfig, repository: String, transport: any GitHubTransport, readOnly: Bool = false,
+                     pulls: Bool = false) async throws -> GitHubRepoClient {
         guard let installationID = config.installationID else { throw GitHubError(code: "deploy_github_not_configured", operation: "token") }
-        return try await open(config: config, installationID: installationID, repository: repository, transport: transport, readOnly: readOnly)
+        return try await open(config: config, installationID: installationID, repository: repository, transport: transport, readOnly: readOnly, pulls: pulls)
     }
 
     /// A token for one installation, limited to this one repository and to the rights the call needs: the write path of a pull
-    /// request, or `contents: read` for compare, pull and upload plan.
+    /// request, or `contents: read` for compare, pull and upload plan. `pulls`: also read pull requests (their state; card DE32C0E7 —
+    /// without it GitHub refuses, and every pull request used to count as open for ever).
     static func open(config: GitHubAppConfig, installationID: String, repository: String, transport: any GitHubTransport,
-                     readOnly: Bool = false) async throws -> GitHubRepoClient {
+                     readOnly: Bool = false, pulls: Bool = false) async throws -> GitHubRepoClient {
         let name = String(repository.split(separator: "/").last ?? "")
         let token = try await installationToken(config: config, installationID: installationID, repositories: [name],
-                                                permissions: readOnly ? ["contents": "read"] : ["contents": "write", "pull_requests": "write"],
+                                                permissions: readOnly ? (pulls ? ["contents": "read", "pull_requests": "read"] : ["contents": "read"])
+                                                    : ["contents": "write", "pull_requests": "write"],
                                                 transport: transport)
         return GitHubRepoClient(apiURL: config.apiURL, repository: repository, token: token, transport: transport)
     }
@@ -317,6 +310,16 @@ struct GitHubRepoClient: Sendable {
             let c = try await request(.GET, "/compare/\(commit)...\(head)?per_page=1&page=2", operation: "compare", as: Comparison.self)
             return c.status == "ahead" || c.status == "identical"
         } catch let e as GitHubError where e.status == 404 { return false }
+    }
+
+    /// The newest commit both hold: the older one when one contains the other.
+    func mergeBase(_ first: String, _ second: String) async throws -> String {
+        struct Comparison: Decodable {
+            struct Commit: Decodable { let sha: String }
+            let merge_base_commit: Commit
+        }
+        return try await request(.GET, "/compare/\(first)...\(second)?per_page=1&page=2", operation: "compare", as: Comparison.self)
+            .merge_base_commit.sha
     }
 
     func tree(ofCommit commit: String) async throws -> String { try await read(commit: commit).tree }

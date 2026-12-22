@@ -79,3 +79,7 @@ Dateigrößen, Medientypen und Vorschauen begrenzen; keine öffentlich dauerhaft
 Ein kurzer überschreibbarer Fortschrittsstand beantwortet „Wo steht die Aufgabe?“. Ein separater dauerhafter Verlauf dokumentiert wichtige Schritte. Keine Rohlogs als normale Kommentare. Prüfergebnisse unterscheiden selbst gemeldete Checks und tatsächlich durch den Runner beobachtete Ergebnisse.
 
 Screenshots, Branch-/Commit-/PR-Referenzen und offene Grenzen als Ergebnisartefakte speichern. Keine automatischen Commits, Pushes, Merges oder Deployments ohne entsprechende Projektfreigabe voraussetzen.
+
+## MCP-Token je Lauf
+
+Beim Claim eines Auftrags gibt der Server einmalig ein kurzlebiges MCP-Token aus (`mcpToken` in der Claim-Antwort). Der Runner startet Claude Code damit als Bearer für `/mcp`; es gilt nur für das Projekt des Auftrags, höchstens 12 Stunden und nur solange der Lauf offen ist (Ende, Stopp, Abbruch oder gesperrtes Gerät: 401). Es erscheint nicht in der Verbindungsliste der Person. Entscheidung: `docs/ENTSCHEIDUNGEN.md` (Karte C68A66E3).

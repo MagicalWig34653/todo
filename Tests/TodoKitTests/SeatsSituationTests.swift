@@ -135,9 +135,6 @@ final class SeatsSituationTests: XCTestCase {
                 ["seats": [runningSeat(["waitingFor": ["kind": "question"]])]],
                 ["seats": [runningSeat(["waitingFor": ["person": "Lino", "kind": "kaffee"]])]],
                 ["seats": [runningSeat(["waitingFor": ["person": "Lino", "kind": "review", "refID": "keine-uuid"]])]],
-                ["header": ["idleWithWork": ["free": -1, "ready": 2, "reason": "x"]], "seats": []],
-                ["header": ["idleWithWork": ["free": 1, "ready": 2]], "seats": []],
-                ["header": ["idleWithWork": 3], "seats": []],
                 ["seats": [], "orders": [order("H-1", "vielleicht")]],
                 ["seats": [], "orders": [order("H-1"), order("H-1")]],
                 ["seats": [], "orders": [["id": "H-1", "status": "open"]]],
@@ -229,7 +226,7 @@ final class SeatsSituationTests: XCTestCase {
                 ["id": "claude-1", "state": "running", "kind": "claude", "job": "Zug beendet 22:44, wartet auf die nächste Nachricht",
                  "lastSign": "2026-12-04T21:44:11Z", "verdict": ["code": "wartet_berechtigt", "text": "wartet: Rechenlauf", "since": "2026-12-04T22:05:09Z"],
                  "history": ["22:41 CI grün", "22:43 Commit", "22:43 Push"], "tags": ["f-7b3c1ef3", "wartet: Rechenlauf", "Wartet auf langen Lauf"],
-                 "since": "2026-12-04T12:52:23Z", "project": "Todolino", "taskID": task],
+                 "since": "2026-12-04T12:52:23Z", "project": "Todolino", "card": String(task.prefix(8)), "taskID": task],
                 ["id": "Newsletter", "state": "running", "kind": "claude", "job": "Testlauf im Hintergrund läuft seit 77 min, Zug beendet 22:57",
                  "lastSign": "2026-12-04T21:57:04Z", "verdict": ["code": "arbeitet", "text": "arbeitet", "since": "2026-12-04T22:05:09Z"],
                  "history": ["20:46 Hintergrund-Task fertig", "22:11 Tests grün", "22:12 Push", "22:12 Tests grün", "22:12 Testlauf gestartet"],
@@ -404,6 +401,62 @@ final class SeatsSituationTests: XCTestCase {
             let seats = try XCTUnwrap(snap["seats"] as? [[String: Any]])
             XCTAssertEqual(seats[0]["card"] as? String, "Plätze-Seite als Lagebild")
             XCTAssertEqual(seats[1]["card"] as? String, "1234ABCD", "unknown task: as reported")
+        }
+    }
+
+    /// Abnahme R2 N3: an order "vergeben: f-…" carries the card that job works on (the seat or queue entry with that f-ID in the same
+    /// report); "Frage 7F3A2B1C-0D" becomes the question's text and a jump to it, if the reader may read its project.
+    func testOrdersFromTheQueueCarryCardAndQuestion() async throws {
+        try await fixture { f, _ in
+            let db = f.test.app.db
+            let project = Project(ownerID: try f.user.requireID(), parentID: nil, name: "Todolino"); try await project.save(on: db)
+            let task = TodoTask(ownerID: try f.user.requireID(), projectID: try project.requireID(), title: "Fragen per Telefon klären"); try await task.save(on: db)
+            let taskID = try task.requireID().uuidString
+            let q = TaskQuestion(); q.taskID = try task.requireID(); q.askedByType = .integration; q.askedByID = UUID()
+            q.prompt = "Newsletter wie Todolino deployen?"; q.options = []; q.blocking = true; q.state = "open"; q.version = 1
+            try await q.save(on: db)
+            let questionID = try q.requireID().uuidString
+            var report = orchestratorReport(task: taskID)
+            var queue = try XCTUnwrap(report["queue"] as? [[String: Any]])
+            queue[1]["reason"] = "HITL 18:10: Newsletter-Deploy wie Todolino · wartet auf Linos Antwort, Frage \(questionID.prefix(11).lowercased())"
+            queue[2]["reason"] = "HITL 19:00: Plätze-Seite hell prüfen · wartet auf Linos Antwort, Frage 0000AAAA-00"
+            report["queue"] = queue
+            let saved = try await put(f, report)
+            XCTAssertEqual(saved.status, .ok, String(describing: saved.body))
+            let snap = try await snapshot(f)
+            let orders = try XCTUnwrap(snap["orders"] as? [[String: Any]])
+            XCTAssertEqual(orders[0]["job"] as? String, "f-7b3c1ef3")
+            XCTAssertEqual(orders[0]["taskID"] as? String, taskID, "card of the seat working on f-7b3c1ef3")
+            XCTAssertEqual(orders[0]["card"] as? String, "Fragen per Telefon klären")
+            XCTAssertEqual(orders[1]["status"] as? String, "question")
+            XCTAssertEqual(orders[1]["questionID"] as? String, questionID)
+            XCTAssertEqual(orders[1]["question"] as? String, "Newsletter wie Todolino deployen?")
+            XCTAssertEqual(orders[1]["taskID"] as? String, taskID)
+            XCTAssertEqual(orders[1]["card"] as? String, "Fragen per Telefon klären")
+            XCTAssertEqual(orders[2]["status"] as? String, "question")
+            XCTAssertNil(orders[2]["questionID"], "unknown question: no jump")
+            XCTAssertEqual(orders[2]["question"] as? String, "Frage 0000AAAA-00", "unknown question: the Brain's words stay")
+        }
+    }
+
+    /// Agreed with the orchestrator side (05.12.): it sends `idleWithWork` whenever seats lie free despite ready work, without `reason`
+    /// when the round named none. That must not refuse the report; an unreadable `idleWithWork` is dropped like the other decorations.
+    func testIdleWithWorkWithoutReasonIsKeptAndBadOnesAreDropped() async throws {
+        try await fixture { f, _ in
+            let saved = try await put(f, ["header": ["idleWithWork": ["free": 1, "ready": 2]], "seats": [runningSeat()]])
+            XCTAssertEqual(saved.status, .ok, String(describing: saved.body))
+            let first = try await snapshot(f)
+            let idle = try XCTUnwrap((first["header"] as? [String: Any])?["idleWithWork"] as? [String: Any])
+            XCTAssertEqual(idle["free"] as? Int, 1)
+            XCTAssertEqual(idle["ready"] as? Int, 2)
+            XCTAssertNil(idle["reason"])
+            for bad: Any in [["free": -1, "ready": 2, "reason": "x"], 3, ["free": 1, "ready": 2, "reason": 7]] {
+                try await backdate(f)
+                let r = try await put(f, ["header": ["idleWithWork": bad], "seats": [runningSeat()]])
+                XCTAssertEqual(r.status, .ok, String(describing: bad))
+                let again = try await snapshot(f)
+                XCTAssertNil((again["header"] as? [String: Any])?["idleWithWork"], String(describing: bad))
+            }
         }
     }
 }

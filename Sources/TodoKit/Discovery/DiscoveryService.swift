@@ -5,6 +5,8 @@ import Vapor
 struct DiscoveryPagination: Content {
     var limit: Int?
     var cursor: String?
+    /// IANA name for the day borders of `due`; UTC when missing.
+    var timeZone: String?
 
     func size() throws -> Int {
         let value = limit ?? 50
@@ -71,6 +73,38 @@ struct DiscoveryService {
         _ = try criteria.validated()
         if let id = criteria.projectID { _ = try await access.project(id) }
         if let id = criteria.labelID { _ = try await label(id) }
+        if let id = criteria.milestoneID { _ = try await PlanningService(user: user, db: db).milestone(id) }
+    }
+
+    /// Same meaning as the overview filter of the PWA (`web/src/lib/overviewFilter.ts`).
+    private func apply(_ criteria: DiscoveryCriteria, to query: QueryBuilder<TodoTask>, timeZone: TimeZone) throws {
+        if let assignee = criteria.assignee {
+            if assignee == "me" {
+                try query.filter(\.$assigneeID == user.requireID())
+            } else if assignee == "none" {
+                query.filter(\.$assigneeID == nil)
+                query.filter(.sql(embed: "tasks.id NOT IN (SELECT id FROM task_workflow WHERE claimed_label IS NOT NULL)"))
+            } else if let id = UUID(uuidString: assignee) {
+                query.filter(\.$assigneeID == id)
+            } else {
+                query.filter(.sql(embed: "tasks.id IN (SELECT id FROM task_workflow WHERE claimed_label = \(bind: assignee))"))
+            }
+        }
+        if let id = criteria.milestoneID {
+            query.filter(.sql(embed: "tasks.id IN (SELECT task_id FROM planning_milestone_tasks WHERE milestone_id = \(bind: id))"))
+        }
+        guard let due = criteria.due else { return }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        let now = Date(), start = calendar.startOfDay(for: now)
+        func end(days: Int) -> Date { calendar.date(byAdding: .day, value: days, to: start)! }
+        switch due {
+        case "none": query.filter(.sql(embed: "tasks.id NOT IN (SELECT id FROM task_planning WHERE due_at IS NOT NULL)"))
+        case "overdue": query.filter(.sql(embed: "tasks.id IN (SELECT id FROM task_planning WHERE due_at < \(bind: now))"))
+        default:
+            let limit = end(days: due == "today" ? 1 : 7)
+            query.filter(.sql(embed: "tasks.id IN (SELECT id FROM task_planning WHERE due_at >= \(bind: start) AND due_at < \(bind: limit))"))
+        }
     }
 
     /// Explicit ESCAPE '!' works in SQLite and MariaDB regardless of backslash SQL mode.
@@ -80,17 +114,20 @@ struct DiscoveryService {
             .replacingOccurrences(of: "_", with: "!_") + "%"
     }
 
-    func search(_ criteria: DiscoveryCriteria, page: DiscoveryPagination, projectIDs: Set<UUID>? = nil, tasksOnly: Bool = false) async throws -> DiscoveryPage<DiscoveryHit> {
+    /// `recent`: tasks only, last changed first (the choice without typing), one page and therefore no cursor.
+    func search(_ criteria: DiscoveryCriteria, page: DiscoveryPagination, projectIDs: Set<UUID>? = nil, tasksOnly: Bool = false, recent: Bool = false) async throws -> DiscoveryPage<DiscoveryHit> {
         if let id = criteria.projectID, let projectIDs, !projectIDs.contains(id) { throw Abort(.notFound) }
         try await validate(criteria)
         let size = try page.size()
+        guard let timeZone = TimeZone(identifier: page.timeZone ?? "UTC") else { throw Abort(.badRequest, reason: "invalid_time_zone") }
+        if recent, page.cursor != nil { throw Abort(.badRequest) }
         let ownerID = try user.requireID()
         let cursor = try DiscoveryCursor.decode(page.cursor, ownerID: ownerID, scope: "search", criteria: criteria)
         guard cursor.map({ ["project", "task"].contains($0.kind) }) ?? true else { throw Abort(.badRequest) }
         let pattern = Self.pattern(criteria.q ?? "")
         var hits: [DiscoveryHit] = []
         // Scan bounded batches: inaccessible candidates cannot consume the public page or leak counts.
-        if !tasksOnly, criteria.labelID == nil, criteria.status == nil, cursor?.kind != "task" {
+        if !tasksOnly, !recent, !criteria.isTaskOnly, cursor?.kind != "task" {
             var after = cursor?.id
             while hits.count <= size {
                 let query = Project.query(on: db)
@@ -112,6 +149,7 @@ struct DiscoveryService {
             }
         }
         var after = cursor?.kind == "task" ? cursor?.id : nil
+        var offset = 0
         while hits.count <= size {
             let query = TodoTask.query(on: db).filter(.sql(embed: """
                 (title LIKE \(bind: pattern) ESCAPE '!' OR description LIKE \(bind: pattern) ESCAPE '!'
@@ -124,10 +162,13 @@ struct DiscoveryService {
             if let id = criteria.labelID {
                 query.filter(.sql(embed: "tasks.id IN (SELECT task_id FROM discovery_task_labels WHERE label_id = \(bind: id))"))
             }
-            let candidates = try await query.sort(\.$id).range(0..<100).all()
+            try apply(criteria, to: query, timeZone: timeZone)
+            if recent { query.sort(\.$updatedAt, .descending) }
+            let candidates = try await query.sort(\.$id).range(offset..<(offset + 100)).all()
             for candidate in candidates {
                 let id = try candidate.requireID()
-                after = id
+                // The recent order has no key to continue after, so its batches are counted instead.
+                if !recent { after = id }
                 do {
                     let task = try await task(id)
                     // A task may have moved after the candidate query; recheck the reloaded project too.
@@ -138,10 +179,11 @@ struct DiscoveryService {
                 if hits.count > size { break }
             }
             if candidates.count < 100 { break }
+            if recent { offset += 100 }
         }
         let items = Array(hits.prefix(size))
         let next: String?
-        if hits.count > size, let last = items.last {
+        if !recent, hits.count > size, let last = items.last {
             next = try DiscoveryCursor(ownerID: ownerID, scope: "search", criteria: criteria, kind: last.kind, id: last.id).encoded()
         } else { next = nil }
         return DiscoveryPage(items: items, nextCursor: next)

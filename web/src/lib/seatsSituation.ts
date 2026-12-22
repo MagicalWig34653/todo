@@ -1,6 +1,5 @@
 /**
- * Seats page as a situation picture (card 42EBA1D0, card 382D5679; contracts/seats.yaml 1.3.0): verdict per seat, the four head numbers,
- * whom a seat waits for, the free seats despite ready cards, Lino's orders to the Brain and how long a check takes. Pure and testable.
+ * Seat details, reported capacity notices, and the Brain's orders and checks (contracts/seats.yaml 1.3.0).
  */
 import type { BrainOrder, QueueEntry, Seat, SeatsHeader, SeatVerdict, SeatVerdictKind, SeatWaitingFor } from './api.js';
 import type { CardRef } from './cardRef.js';
@@ -12,8 +11,6 @@ import { deadlineInfo } from './seats.js';
 /** ok green (arbeitet), wait blue (wartet berechtigt), warn orange (wartet grundlos), bad red (hängt). */
 export type VerdictTone = 'ok' | 'wait' | 'warn' | 'bad';
 export interface VerdictInfo { kind: SeatVerdictKind; text: string; tone: VerdictTone }
-export interface SituationCounts { working: number; waiting: number; stuck: number; free: number }
-
 /** A check that runs longer than this is marked yellow (card 42EBA1D0). */
 export const REVIEW_LONG_MS = 60 * 60 * 1000;
 
@@ -48,35 +45,39 @@ export function seatVerdictInfo(s: VerdictSeat, ref: Date): VerdictInfo | null {
 
 const whole = (n: number | null | undefined) => (typeof n === 'number' && Number.isInteger(n) && n > 0 ? n : 0);
 
-/**
- * Busy seats without a verdict count as working; "wartet grundlos" counts as stuck (it is not a justified wait). Blocked seats are not counted.
- * With the Brain's own numbers over all seats (`header.verdicts`, tools/seats.py) those win, because hidden seats have no tile; the Brain counts
- * "wartet grundlos" as waiting, so each visible one moves to stuck (Abnahme f-4db85d4a B4/B6). A number the Brain leaves out comes from the seats.
- */
-export function situationCounts(seats: readonly Seat[], header: Pick<SeatsHeader, 'hiddenRunning' | 'hiddenFree' | 'verdicts'> = {}): SituationCounts {
-	const c: SituationCounts = { working: whole(header.hiddenRunning), waiting: 0, stuck: 0, free: whole(header.hiddenFree) };
-	let idle = 0;
-	for (const s of seats) {
-		// A card handed over by hand that has not started is none of the four (the summary line counts it as "vergeben").
-		if ((s as { assigned?: boolean }).assigned) continue;
-		if (s.state === 'free') c.free += 1;
-		if (!busy(s)) continue;
-		const kind = s.verdict?.kind ?? (s.waitingFor ? 'waiting' : 'working');
-		if (kind === 'working') c.working += 1;
-		else if (kind === 'waiting') c.waiting += 1;
-		else c.stuck += 1;
-		if (kind === 'idle') idle += 1;
-	}
-	const v = header.verdicts;
-	if (!v) return c;
-	const pick = (n: number | null | undefined, own: number) => (typeof n === 'number' && Number.isInteger(n) && n >= 0 ? n : own);
-	const waiting = pick(v.waiting, -1);
-	return {
-		working: pick(v.working, c.working),
-		waiting: waiting < 0 ? c.waiting : Math.max(0, waiting - idle),
-		stuck: typeof v.stuck === 'number' && v.stuck >= 0 ? v.stuck + (waiting < 0 ? 0 : Math.min(idle, waiting)) : c.stuck,
-		free: pick(v.free, c.free)
-	};
+/** The parts after the seat line ("19 davon ohne Kachel", "2 ohne Einschätzung") and the muted sentence that explains them (Abnahme R3 N1). */
+export function situationLine(c: { unknown: number; hidden: number }): { parts: string[]; note: string } {
+	const parts: string[] = [];
+	if (c.hidden > 0) parts.push(t('seats.situation.hiddenPart', { count: c.hidden }));
+	if (c.unknown > 0) parts.push(t('seats.situation.unknownPart', { count: c.unknown }));
+	const rule = t('seats.situation.rule');
+	if (c.hidden <= 0) return { parts, note: rule };
+	return { parts, note: `${t(c.hidden === 1 ? 'seats.situation.hiddenNoteOne' : 'seats.situation.hiddenNote', { count: c.hidden })} ${rule}` };
+}
+
+/** An order's question: its text, or for a bare reference the server could not resolve ("Frage 7F3A2B1C-0D7": answered or not readable) a
+ * sentence instead of the code (Abnahme R3 N6). `gone` drops the "Das Brain fragt:" label. */
+export function orderQuestion(o: Pick<BrainOrder, 'question' | 'questionID'>): { text: string; gone: boolean } | null {
+	const q = o.question?.trim();
+	if (!q) return null;
+	if (!o.questionID && /^Frage [0-9A-F]{8}(-[0-9A-F]{1,4})?$/i.test(q)) return { text: t('seats.orders.questionGone'), gone: true };
+	return { text: q, gone: false };
+}
+
+/** Parts of the Brain's note that count again with another rule (jobs, signs of work) or repeat the red line; the head says it per seat. */
+const NOTE_DUPLICATES = [
+	/^arbeitet \d+, wartet \d+, hängt \d+, frei \d+$/,
+	/^\d+ (Platz|Plätze) frei trotz bereiter Arbeit$/,
+	/^Belegt \d+, \d+ arbeite[nt]\b/,
+	/^(\d+ warte[nt]+ auf Prüfung|Warteschlange: \d+)$/i
+];
+/** The Brain's note without those parts (Abnahme R2 N1); the rest in its order. Agreed with the orchestrator side to drop them there too. */
+export function brainNote(note: string | null | undefined): string {
+	return (note ?? '')
+		.split(' · ')
+		.map((part) => part.trim())
+		.filter((part) => part && !NOTE_DUPLICATES.some((re) => re.test(part)))
+		.join(' · ');
 }
 
 /** "gerade:" line (Lino 4.12. 14:25): the activity, else the Brain's job sentence (tools/seats.py writes it there); `job` only beside an activity. */
@@ -107,7 +108,6 @@ export function visibleTags(tags: readonly string[] | null | undefined, hasVerdi
 }
 
 export const waitsForMe = (s: Seat, userID: string | null | undefined): boolean => !!userID && busy(s) && s.waitingFor?.personID === userID;
-export const waitingForMe = (seats: readonly Seat[], userID: string | null | undefined): number => seats.filter((s) => waitsForMe(s, userID)).length;
 
 /** "Wartet auf Lino" (or "auf dich"), what for ("Rückfrage: …") and since when. */
 export function waitingForInfo(w: SeatWaitingFor, ref: Date, userID: string | null | undefined): { title: string; what: string; since: string; mine: boolean } {
@@ -141,12 +141,13 @@ export function idleWithWorkText(h: Pick<SeatsHeader, 'idleWithWork' | 'verdicts
 	const i = h?.idleWithWork;
 	if (!i) {
 		const n = whole(h?.verdicts?.freeDespiteReadyWork);
-		return n > 0 ? t('seats.idle.ready', { seats: n === 1 ? t('seats.idle.seatOne') : t('seats.idle.seats', { count: n }) }) : null;
+		return n > 0 ? t('seats.idle.noReason', { seats: n === 1 ? t('seats.idle.seatOne') : t('seats.idle.seats', { count: n }) }) : null;
 	}
 	if (i.free <= 0) return null;
 	const seats = i.free === 1 ? t('seats.idle.seatOne') : t('seats.idle.seats', { count: i.free });
 	const cards = i.ready === 1 ? t('seats.idle.cardOne') : t('seats.idle.cards', { count: i.ready });
-	return t('seats.idle.text', { seats, cards, reason: i.reason });
+	const reason = i.reason?.trim();
+	return reason ? t('seats.idle.text', { seats, cards, reason }) : t('seats.idle.textNoReason', { seats, cards });
 }
 
 export interface OrderRow { order: BrainOrder; overdue: boolean; status: string; deadline: string | null; label: string | null }

@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { createApi, type NowActive, type NowBlock, type NowDone, type NowWaiting, type OverviewNow, type OverviewProject } from '../src/lib/api';
 import {
-	NOW_DONE_LIMIT, blockOf, cleanBlock, dueInfo, durationText, isEmptyNow, isEndedText, isQuiet, lifeSignText, nowEntry, nowEntryLabel, projectStats, recentDone, serverClock,
+	NOW_DONE_LIMIT, blockOf, cleanBlock, dueInfo, durationText, isEmptyNow, isEndedText, isQuiet, lifeSignText, nowEntry, nowEntryLabel, nowEntryWaitingLabel, projectStats, recentDone, serverClock,
 	showEmptyPage, sinceText, visibleSessions, waitingCard
 } from '../src/lib/now';
+import { attentionCount } from '../src/lib/commandCenter';
 
 const REF = new Date('2026-11-24T12:00:00Z');
 const ago = (ms: number) => new Date(REF.getTime() - ms).toISOString();
@@ -159,18 +160,70 @@ describe('nowEntry (shortcut from the start page)', () => {
 	it('counts as waiting only what concerns the account when the summary says so', () => {
 		const b = block({ counts: { running: 2, waiting: 4, recentlyDone: 0, silent: 0 } });
 		const summary = { concerningQuestions: 1, concerningReviews: 2 };
-		expect(nowEntry(b, summary)).toEqual({ running: 2, waiting: 3 });
-		expect(nowEntry(b, { concerningQuestions: 0, concerningReviews: 0 })).toEqual({ running: 2, waiting: 0 });
+		expect(nowEntry(b, summary)).toEqual({ running: 2, waiting: 3, parts: { question: 1, review: 2, request: 0 } });
+		expect(nowEntry(b, { concerningQuestions: 0, concerningReviews: 0 })).toEqual({ running: 2, waiting: 0, parts: { question: 0, review: 0, request: 0 } });
 		// Older servers (no such counters, or not loaded yet) keep the number of the block.
 		expect(nowEntry(b, {})).toEqual({ running: 2, waiting: 4 });
 		expect(nowEntry(b, null)).toEqual({ running: 2, waiting: 4 });
 		expect(nowEntry(undefined, summary)).toEqual({ running: null, waiting: null });
 	});
+	it('R4: an open role request counts in the "Jetzt" line like at the mark of "Für dich"', () => {
+		const b = block({ counts: { running: 0, waiting: 3, recentlyDone: 0, silent: 0 } });
+		const base = { concerningQuestions: 1, concerningReviews: 2 };
+		expect(nowEntry(b, { ...base, pendingRoleRequests: 0 }).waiting).toBe(3);
+		expect(nowEntry(b, { ...base, pendingRoleRequests: 1 }).waiting).toBe(4);
+		expect(nowEntry(b, { ...base }).waiting).toBe(3);
+		expect(nowEntry(b, { ...base, pendingRoleRequests: 0 }).waiting).toBe(3);
+		// The same number the sidebar mark carries (attentionCount) when only questions, reviews and role requests exist.
+		const s = { openQuestions: 1, pendingReviews: 2, ...base, pendingRoleRequests: 1 };
+		expect(nowEntry(b, s).waiting).toBe(attentionCount(s));
+	});
 	it('labels running entries, singular and zero', () => {
 		expect(nowEntryLabel({ running: null, waiting: null })).toBe('');
-		expect(nowEntryLabel({ running: 0, waiting: 0 })).toBe('nichts läuft');
-		expect(nowEntryLabel({ running: 1, waiting: 0 })).toBe('1 läuft');
-		expect(nowEntryLabel({ running: 3, waiting: 0 })).toBe('3 laufen');
+		expect(nowEntryLabel({ running: 0, waiting: 0 })).toBe('Gerade arbeitet kein Agent');
+		expect(nowEntryLabel({ running: 1, waiting: 0, who: { people: 0, agents: 1 } })).toBe('Gerade arbeitet ein Agent');
+		expect(nowEntryLabel({ running: 3, waiting: 0, who: { people: 0, agents: 3 } })).toBe('Gerade arbeiten Agenten');
+	});
+	it('card 5F92BD16 round 2: a card a person took over is not called agent work', () => {
+		const label = (running: number, people: number, agents: number) => nowEntryLabel(nowEntry(block({ counts: { running, waiting: 0, recentlyDone: 0, silent: 0, runningPeople: people, runningAgents: agents } })));
+		expect(label(1, 1, 0)).toBe('Gerade arbeitet eine Person');
+		expect(label(2, 2, 0)).toBe('Gerade arbeiten Personen');
+		expect(label(2, 1, 1)).toBe('Gerade arbeiten Agenten und Personen');
+		expect(label(1, 0, 1)).toBe('Gerade arbeitet ein Agent');
+		expect(label(3, 0, 3)).toBe('Gerade arbeiten Agenten');
+		expect(label(0, 0, 0)).toBe('Gerade arbeitet kein Agent');
+		// A running card nobody claimed: neither word is confirmed, so the line stays neutral.
+		expect(label(1, 0, 0)).toBe('Gerade arbeitet jemand');
+		expect(label(3, 1, 1)).toBe('Gerade arbeiten mehrere');
+		// Old server without the two counters: neutral too, never "Agent".
+		expect(nowEntryLabel(nowEntry(block({ counts: { running: 1, waiting: 0, recentlyDone: 0, silent: 0 } })))).toBe('Gerade arbeitet jemand');
+		expect(nowEntryLabel(nowEntry(block({ counts: { running: 2, waiting: 0, recentlyDone: 0, silent: 0 } })))).toBe('Gerade arbeiten mehrere');
+	});
+	it('carries who works from the block into the entry', () => {
+		expect(nowEntry(block({ counts: { running: 2, waiting: 0, recentlyDone: 0, silent: 0, runningPeople: 1, runningAgents: 1 } })).who).toEqual({ people: 1, agents: 1 });
+		expect(nowEntry(block({ counts: { running: 2, waiting: 0, recentlyDone: 0, silent: 0 } })).who).toBeUndefined();
+	});
+	it('ended sessions also leave the agent count', () => {
+		const b = block({
+			counts: { running: 2, waiting: 0, recentlyDone: 0, silent: 0, runningPeople: 1, runningAgents: 1 },
+			running: [active({ kind: 'session', text: 'Beendet: fertig', taskID: undefined }), active({ title: 'Karte' })]
+		});
+		expect(cleanBlock(b).counts).toEqual({ running: 1, waiting: 0, recentlyDone: 0, silent: 0, runningPeople: 1, runningAgents: 0 });
+	});
+	it('names what waits, each kind by its own word', () => {
+		const b = block({ counts: { running: 0, waiting: 0, recentlyDone: 0, silent: 0 } });
+		const label = (s: Parameters<typeof nowEntry>[1]) => nowEntryWaitingLabel(nowEntry(b, s));
+		expect(label({ concerningQuestions: 0, concerningReviews: 0 })).toBe('');
+		expect(label({ concerningQuestions: 1, concerningReviews: 0 })).toBe('1 Frage wartet auf dich');
+		expect(label({ concerningQuestions: 3, concerningReviews: 0 })).toBe('3 Fragen warten auf dich');
+		expect(label({ concerningQuestions: 0, concerningReviews: 1 })).toBe('1 Review wartet auf dich');
+		expect(label({ concerningQuestions: 0, concerningReviews: 2 })).toBe('2 Reviews warten auf dich');
+		expect(label({ concerningQuestions: 1, concerningReviews: 2 })).toBe('1 Frage und 2 Reviews warten auf dich');
+		expect(label({ concerningQuestions: 2, concerningReviews: 1, pendingRoleRequests: 1 })).toBe('2 Fragen, 1 Review und 1 Anfrage warten auf dich');
+		expect(label({ concerningQuestions: 0, concerningReviews: 0, pendingRoleRequests: 1 })).toBe('1 Anfrage wartet auf dich');
+		// Without the summary (older server) only the total is known.
+		expect(nowEntryWaitingLabel(nowEntry(block({ counts: { running: 0, waiting: 2, recentlyDone: 0, silent: 0 } })))).toBe('2 Fragen oder Reviews warten auf dich');
+		expect(nowEntryWaitingLabel(nowEntry(block({ counts: { running: 0, waiting: 1, recentlyDone: 0, silent: 0 } })))).toBe('1 Frage oder Review wartet auf dich');
 	});
 });
 

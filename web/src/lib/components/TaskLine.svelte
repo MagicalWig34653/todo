@@ -105,18 +105,21 @@
 			onchange={toggle}
 		/>
 		<div class="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">
-			<button
-				type="button"
-				class={['min-h-6 min-w-0 flex-1 basis-40 text-left text-sm font-medium break-words hover:underline focus-visible:underline', done && 'text-muted-foreground line-through']}
-				data-testid="task-title"
-				onclick={(e) => { if (pressed) { pressed = false; e.preventDefault(); return; } openCard(); }}
-			>{task.title}</button>
-			{#if task.status === 'in_progress' || task.status === 'in_review'}
-				<!-- Plain text with a dot, not a chip: it tells what is going on and is no control (the status sits in "⋯"). -->
-				<span class={['inline-flex items-center gap-1.5 text-xs font-medium', task.status === 'in_review' ? 'text-warning' : 'text-ui-accent']} data-testid="task-status">
-					<span class="size-1.5 rounded-full bg-current" aria-hidden="true"></span>{t(`status.${task.status}` as MessageKey)}
-				</span>
-			{/if}
+			<!-- Title and status belong together: the status follows the title, on the phone it sits under it. -->
+			<div class="flex min-w-0 flex-1 basis-40 flex-col sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-2">
+				<button
+					type="button"
+					class={['min-h-6 max-w-full min-w-0 text-left text-sm font-medium break-words hover:underline focus-visible:underline', done && 'text-muted-foreground line-through']}
+					data-testid="task-title"
+					onclick={(e) => { if (pressed) { pressed = false; e.preventDefault(); return; } openCard(); }}
+				>{task.title}</button>
+				{#if task.status === 'in_progress' || task.status === 'in_review'}
+					<!-- Plain text with a dot, not a chip: it tells what is going on and is no control (the status sits in "⋯"). -->
+					<span class={['inline-flex items-center gap-1.5 text-xs font-medium', task.status === 'in_review' ? 'text-warning' : 'text-ui-accent-ink']} data-testid="task-status">
+						<span class="size-1.5 rounded-full bg-current" aria-hidden="true"></span>{t(`status.${task.status}` as MessageKey)}
+					</span>
+				{/if}
+			</div>
 			<AssigneeChip {task} />
 			<ViaMark via={task.createdVia} name={task.createdViaName} />
 			{#if hasChips && chips && !chipsBelow}<TaskChips pt={chips} status={task.status} />{/if}

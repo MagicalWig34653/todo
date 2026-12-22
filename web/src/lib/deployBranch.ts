@@ -10,11 +10,6 @@ import type { CompareFile, DeployPartialUpload, DeployPullRequestResult, DeployT
 /** Only files "nur auf dem Server" and "verschieden" can be fetched; held files (secrets, blocked paths) never. */
 export const branchPullable = (f: CompareFile): boolean => !f.held && (f.status === 'serverOnly' || f.status === 'changed' || f.status === 'unverified');
 
-/** Repo paths (the server path when the repo has none) of the picked files, in list order. `picked` is keyed by server path. */
-export function branchSelection(files: CompareFile[], picked: Record<string, boolean>): string[] {
-	return files.filter((f) => branchPullable(f) && picked[f.serverPath || f.path]).map((f) => f.path || f.serverPath);
-}
-
 const MAX_LISTED = 20;
 
 /**

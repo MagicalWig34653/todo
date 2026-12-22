@@ -1,5 +1,6 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './support/systemprotokolle';
 import { mkdirSync } from 'node:fs';
+import { waitForStableVisuals } from './support/visuals';
 
 // Page "Jetzt" (GET /v1/overview/now). Needs a fresh backend database (bootstrap happens here). Run on its own:
 //   npx playwright test e2e/now.spec.ts --project=chromium
@@ -271,7 +272,7 @@ test('screenshots of the block: light and dark, desktop and 375 px, without hori
 		await block().getByTestId('now-silent').locator('summary').click();
 		for (const [scheme, suffix] of [['light', 'hell'], ['dark', 'dunkel']] as const) {
 			await page.emulateMedia({ colorScheme: scheme });
-			await page.waitForTimeout(400);
+			await waitForStableVisuals(page);
 			const w = await page.evaluate(() => ({ doc: document.documentElement.scrollWidth, inner: window.innerWidth }));
 			expect(w.doc, `horizontal overflow at ${size.width}px (${scheme})`).toBeLessThanOrEqual(w.inner);
 			await page.evaluate(() => window.scrollTo(0, 0));
@@ -288,7 +289,7 @@ test('shortcut "Jetzt" on the start page shows the running count and leads to th
 	const entry = page.getByTestId('now-entry');
 	await expect(entry).toBeVisible();
 	await expect(entry).toContainText('Jetzt');
-	await expect(entry.getByTestId('now-entry-running')).toHaveText('3 laufen');
+	await expect(entry.getByTestId('now-entry-running')).toHaveText('Gerade arbeiten Agenten und Personen');
 	await expect(entry.getByTestId('now-entry-waiting')).toContainText('warten auf dich');
 	await entry.focus();
 	await page.keyboard.press('Enter');

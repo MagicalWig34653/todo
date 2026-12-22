@@ -23,12 +23,19 @@
 		fieldTestid?: string;
 		sendTestid?: string;
 		actions?: Snippet;
+		/** The field itself, e.g. for the caret position of a mention picker. */
+		textarea?: HTMLTextAreaElement | null;
+		/** Sees every key first; `preventDefault()` keeps ChatField from sending (an open picker takes Enter). */
+		onfield?: (e: KeyboardEvent) => void;
+		/** The caret may have moved (typing, click, arrow keys, focus). */
+		oncaret?: () => void;
 	}
-	let { value = $bindable(''), placeholder, label, sendLabel, onsend, busy = false, canSend, enterSends = true, maxlength, fieldTestid, sendTestid, actions }: Props = $props();
+	let { value = $bindable(''), placeholder, label, sendLabel, onsend, busy = false, canSend, enterSends = true, maxlength, fieldTestid, sendTestid, actions, textarea = $bindable(null), onfield, oncaret }: Props = $props();
 	const ready = $derived((canSend ?? value.trim().length > 0) && !busy);
 
 	function key(e: KeyboardEvent) {
-		if (e.key !== 'Enter' || e.isComposing) return;
+		onfield?.(e);
+		if (e.defaultPrevented || e.key !== 'Enter' || e.isComposing) return;
 		if (e.metaKey || e.ctrlKey || (enterSends && !e.shiftKey)) {
 			e.preventDefault();
 			if (ready) onsend();
@@ -46,7 +53,12 @@
 		aria-label={label}
 		disabled={busy}
 		data-testid={fieldTestid}
+		bind:this={textarea}
 		onkeydown={key}
+		oninput={oncaret}
+		onkeyup={oncaret}
+		onclick={oncaret}
+		onfocus={oncaret}
 	></textarea>
 	{@render actions?.()}
 	<button

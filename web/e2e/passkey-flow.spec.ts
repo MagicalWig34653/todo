@@ -1,4 +1,5 @@
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from './support/systemprotokolle';
+import { waitForStableVisuals } from './support/visuals';
 
 const BOOTSTRAP_TOKEN = process.env.BOOTSTRAP_TOKEN ?? 'dev-bootstrap-only';
 
@@ -35,7 +36,8 @@ async function nav(name: string) {
 const accountMenu = () => page.getByTestId('account-menu');
 async function logout(p: Page = page) {
 	await p.getByTestId('account-menu').click();
-	await p.getByRole('button', { name: 'Abmelden' }).click();
+	await p.getByTestId('settings-link-konto').click();
+	await p.getByTestId('settings-logout').click();
 }
 /** UX step 2: a card opens in the card window from its title (no inline details); planning lives in its sidebar. */
 const cardWin = (p: Page = page) => p.getByTestId('card-dialog');
@@ -170,7 +172,8 @@ function localToday(hour: number) {
 
 async function openProject(name: string) {
 	await closeDialogs();
-	await page.getByTestId('project-item').getByRole('button', { name, exact: true }).first().click();
+	// A project with unread chat messages is named "<name> n neu" (card 1E22D7E9).
+	await page.getByTestId('project-item').getByRole('button', { name: new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}( \\d+ neu)?$`) }).first().click();
 	await expect(page.getByTestId('task-heading')).toHaveText(name);
 }
 
@@ -731,23 +734,18 @@ test('sidebar order: drag and drop, move under a parent, menu alternatives, cycl
 	await page.getByTestId('notice').getByRole('button', { name: 'Schließen' }).click({ timeout: 5000 }).catch(() => undefined);
 });
 
-test('project comments panel', async () => {
+test('project chat tab (replaces the comment dialog)', async () => {
 	await openProject('Haushalt');
-	await page.getByTestId('project-comments-open').click();
-	const dlg = page.getByTestId('project-comments-dialog');
-	await expect(dlg).toBeVisible();
-	await expect(dlg).toContainText('Noch keine Projektkommentare');
-	await dlg.getByLabel('Kommentar zum Projekt schreiben').fill('Wochenplan bitte bis Freitag');
-	await dlg.getByRole('button', { name: 'Kommentieren' }).click();
-	const c = dlg.getByTestId('project-comment').filter({ hasText: 'Wochenplan bitte bis Freitag' });
+	await page.getByTestId('project-tab-chat').click();
+	await expect(page).toHaveURL(/\/chat$/);
+	await expect(page.getByTestId('chat-empty')).toContainText('Noch keine Nachrichten in diesem Projekt');
+	await page.getByTestId('chat-input').fill('Wochenplan bitte bis Freitag');
+	await page.getByTestId('chat-input').press('Enter');
+	const c = page.getByTestId('chat-message').filter({ hasText: 'Wochenplan bitte bis Freitag' });
 	await expect(c).toBeVisible();
-	await expect(c.getByTestId('comment-author')).toHaveText('Du');
-	await c.getByRole('button', { name: 'Bearbeiten' }).click();
-	await dlg.getByLabel('Bearbeiten', { exact: true }).fill('Wochenplan bitte bis Donnerstag');
-	await dlg.getByRole('button', { name: 'Speichern' }).click();
-	await expect(dlg.getByTestId('project-comment')).toContainText('bis Donnerstag');
+	await expect(c.getByTestId('chat-author')).toContainText('Du');
 
-	// A second account with comment rights: author name for the owner, no delete of foreign comments.
+	// A second account with the comment role reads the project chat but may not write there (writing starts at "Bearbeiten").
 	const invitation = await page.request.post('/v1/invitations', { data: {}, headers: { 'Content-Type': 'application/json' } });
 	const { token } = (await invitation.json()) as { token: string };
 	const guestCtx = await page.context().browser()!.newContext();
@@ -770,31 +768,13 @@ test('project comments panel', async () => {
 		expect(grant.ok(), await grant.text()).toBeTruthy();
 		await guest.reload();
 		await guest.getByTestId('project-item').getByRole('button', { name: /^Haushalt/ }).first().click();
-		await guest.getByTestId('project-comments-open').click();
-		const gd = guest.getByTestId('project-comments-dialog');
-		await expect(gd.getByTestId('comment-author').first()).toHaveText('Test Admin');
-		await expect(gd.getByRole('button', { name: 'Löschen' })).toHaveCount(0);
-		await gd.getByLabel('Kommentar zum Projekt schreiben').fill('Passt, mache ich');
-		await gd.getByRole('button', { name: 'Kommentieren' }).click();
-		await expect(gd.getByTestId('project-comment').filter({ hasText: 'Passt, mache ich' }).getByTestId('comment-author')).toHaveText('Du');
-
-		// The owner sees the guest by name and may delete the foreign comment (manage).
-		await page.reload();
-		// /comments in the URL reopens the dialog after a reload.
-		await expect(page.getByTestId('project-comments-dialog')).toBeVisible();
-		await closeDialogs();
-		await page.getByTestId('project-comments-open').click();
-		const again = page.getByTestId('project-comments-dialog');
-		const foreign = again.getByTestId('project-comment').filter({ hasText: 'Passt, mache ich' });
-		await expect(foreign.getByTestId('comment-author')).toHaveText('Carla Gast');
-		await foreign.getByRole('button', { name: 'Löschen' }).click();
-		await expect(foreign).toHaveCount(0);
-		await again.getByTestId('project-comment').getByRole('button', { name: 'Löschen' }).click();
-		await expect(again).toContainText('Noch keine Projektkommentare');
+		await guest.getByTestId('project-tab-chat').click();
+		await expect(guest.getByTestId('chat-message').first().getByTestId('chat-author')).toContainText('Test Admin');
+		await expect(guest.getByTestId('chat-hint')).toContainText('Im Projekt-Chat liest du mit');
+		await expect(guest.getByTestId('chat-input')).toHaveCount(0);
 	} finally {
 		await guestCtx.close();
 	}
-	await closeDialogs();
 });
 
 /** Drives the infinite list until more than one page (30) is shown: scroll to the end, click "more" when it is offered. */
@@ -976,7 +956,7 @@ test('command center: kanban, list, questions, reviews, updates, project scope, 
 		await nav('Überblick');
 		await expect(page.getByTestId('cc-board')).toBeVisible();
 		await expect(page.locator('html')).toHaveClass(/dark/);
-		await page.waitForTimeout(400);
+		await waitForStableVisuals(page);
 		await page.screenshot({ path: `${SHOTS}/ueberblick-kanban-dunkel.png` });
 		await page.evaluate(() => localStorage.removeItem('todo.theme'));
 		await page.reload();
@@ -1227,7 +1207,7 @@ test('account: passkeys, sessions and recovery', async () => {
 	const token = (await page.getByTestId('recovery-code').innerText()).trim();
 	expect(token.length).toBeGreaterThan(20);
 	await page.goto('/recover');
-	await page.getByLabel('Recovery-Code').fill(token);
+	await page.getByLabel('Wiederherstellungscode').fill(token);
 	await page.getByRole('button', { name: 'Code einlösen' }).click();
 	await page.getByLabel('Name des neuen Passkeys (optional)').fill('Wiederhergestellt');
 	await page.getByRole('button', { name: 'Neuen Passkey erstellen' }).click();
@@ -1284,10 +1264,11 @@ test('mobile 390px: tab bar, area "Projekte", board and no horizontal page scrol
 	await expect(page.getByTestId('board')).toBeVisible();
 	await expect(page.getByTestId('board-lane').first()).toBeVisible();
 	await noOverflow('board');
-	await page.getByTestId('project-comments-open').click();
-	await expect(page.getByTestId('project-comments-dialog')).toBeVisible();
-	await noOverflow('project comments');
-	await closeDialogs();
+	await page.getByTestId('project-tab-chat').click();
+	await expect(page.getByTestId('project-chat')).toBeVisible();
+	await noOverflow('project chat');
+	await page.getByTestId('project-tab-tasks').click();
+	await expect(page.getByTestId('board')).toBeVisible();
 	const scroller = await page.getByTestId('board').evaluate((e) => ({ sw: e.scrollWidth, cw: e.clientWidth, snap: getComputedStyle(e).scrollSnapType }));
 	expect(scroller.sw).toBeGreaterThan(scroller.cw);
 	expect(scroller.snap).toContain('x');
@@ -1297,9 +1278,10 @@ test('mobile 390px: tab bar, area "Projekte", board and no horizontal page scrol
 	// The tab bar reaches the areas directly; the task segments sit on "Aufgaben".
 	await expect(bottom).toBeVisible();
 	for (const view of ['Aufgaben', 'Suche', 'Projekte']) {
-		await bottom.getByRole('button', { name: view, exact: true }).click();
+		// "Projekte" may carry "n neu" (unread chat messages), the name then starts with the number.
+		await bottom.getByRole('button', { name: new RegExp(`^(\\d+ neu )?${view}$`) }).click();
 		await expect(page.getByTestId('view-heading')).toHaveText(view);
-		await page.waitForTimeout(300);
+		await waitForStableVisuals(page);
 		await noOverflow(view);
 	}
 	await bottom.getByRole('button', { name: 'Aufgaben', exact: true }).click();
@@ -1317,7 +1299,7 @@ test('mobile 390px: tab bar, area "Projekte", board and no horizontal page scrol
 	] as const) {
 		await open();
 		await expect(page.getByTestId('view-heading')).toHaveText(view);
-		await page.waitForTimeout(300);
+		await waitForStableVisuals(page);
 		await noOverflow(view);
 	}
 	await page.setViewportSize({ width: 1280, height: 720 });

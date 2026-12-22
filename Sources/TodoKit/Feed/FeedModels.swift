@@ -117,6 +117,8 @@ struct FeedResponse: Content {
     let needsYouTotal: Int
     /// Open confirmation requests (first page only, at most 20); absent on older servers.
     var confirmations: [FeedConfirmationDTO] = []
+    /// Card E0BAE513: deletion requests bundled per card (only with `bundled=true`; then not in `confirmations`).
+    var confirmationBundles: [DeletionBundleDTO] = []
     /// Connections that asked for a project outside their grant (ADR 0028); absent on older servers.
     var accessRequests: [FeedAccessRequestDTO] = []
     let posts: [FeedPostDTO]

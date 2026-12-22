@@ -6,12 +6,10 @@ import {
 	attentionCount,
 	cardsOf,
 	decisionNeedsNote,
-	isEmptyOverview,
 	loadView,
 	orderedLanes,
 	percentOf,
 	progressCounter,
-	questionsOf,
 	saveView,
 	sortUpdates,
 	updateKind,
@@ -67,13 +65,6 @@ describe('lanes and cards', () => {
 		expect(cardsOf(kanban).map((c) => c.task.id)).toEqual(['a']);
 		expect(cardsOf(list).map((c) => c.task.id)).toEqual(['b', 'c']);
 		expect(cardsOf(null)).toEqual([]);
-		expect(isEmptyOverview({ ...base, lanes: [] })).toBe(true);
-		expect(isEmptyOverview(kanban)).toBe(false);
-	});
-	it('collects open questions newest first without duplicates', () => {
-		const a = card('a', { questions: [q('q1', '2026-10-01T00:00:00Z'), q('q2', '2026-10-03T00:00:00Z')] });
-		const b = card('b', { questions: [q('q2', '2026-10-03T00:00:00Z'), q('q3', '2026-10-02T00:00:00Z')] });
-		expect(questionsOf([a, b]).map((x) => x.question.id)).toEqual(['q2', 'q3', 'q1']);
 	});
 	it('adds up the sidebar attention number', () => {
 		expect(attentionCount({ openQuestions: 2, pendingReviews: 3 })).toBe(5);

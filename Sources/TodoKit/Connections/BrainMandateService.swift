@@ -1,4 +1,5 @@
 import Fluent
+import SQLKit
 import Vapor
 
 struct BrainMandateDTO: Content {
@@ -20,6 +21,10 @@ struct BrainMandateDTO: Content {
     let grantRevokedReason: String?
     /// ADR 0036: set when this connection took the mandate over from an earlier one after a new sign-in.
     let takenOver: BrainTakeoverDTO?
+    /// Card 23CF1A21: new projects of the person join this mandate by themselves (unless excluded). Set by the person only.
+    let autoIncludeNewProjects: Bool
+    /// Card 0843D13A: the connection may decide the deletion requests of the person's other connections. Set by the person only.
+    let allowDeletionRequests: Bool
 }
 
 struct BrainTakeoverDTO: Content {
@@ -38,6 +43,10 @@ struct BrainMandateRequest: Content {
     let projectIDs: [UUID]
     /// ADR 0037: optional rule; absent replaces an existing rule by the plain list (older clients).
     var selection: SelectionInput?
+    /// Card 23CF1A21: absent keeps the stored switch (new mandates start switched off).
+    var autoIncludeNewProjects: Bool?
+    /// Card 0843D13A: absent keeps the stored switch (new mandates start switched off).
+    var allowDeletionRequests: Bool?
 }
 
 struct BrainAuditDTO: Content {
@@ -107,6 +116,8 @@ struct BrainAuditDTO: Content {
         grantID = a.grantID; quote = a.quote; note = nil; createdAt = a.createdAt
         undoneAt = a.undoneAt
         if a.kind.hasPrefix("connection.") { noProject = a.projectID == a.targetGrantID }
+        // Card 0843D13A: the switch of the mandate names no project (the row's project column holds the connection).
+        if a.kind.hasPrefix("mandate.deletions_") { noProject = true }
         // A rejected request keeps the requested name in `detail`; every other kind keeps the added scopes there.
         if a.kind == "connection.request_rejected" { subjectName = a.detail }
         else if let d = a.detail { addedScopes = d.split(separator: " ").map(String.init) }
@@ -138,7 +149,8 @@ enum BrainMandateService {
             projectIDs: try await resolver.resolve(explicit: m.explicitProjects, rule: rule), explicitProjectIDs: m.explicitProjects,
             selection: SelectionDTO(explicit: m.explicitProjects, rule: rule), active: m.revokedAt == nil && grant?.revoked == false,
             createdAt: m.createdAt, updatedAt: m.updatedAt, revokedAt: m.revokedAt, lastUsedAt: grant?.lastUsedAt,
-            grantRevokedReason: grant?.revoked == true ? grant?.revokedReason : nil, takenOver: takenOver)
+            grantRevokedReason: grant?.revoked == true ? grant?.revokedReason : nil, takenOver: takenOver,
+            autoIncludeNewProjects: m.autoIncludeNewProjects, allowDeletionRequests: m.allowDeletionRequests)
     }
 
     static func list(userID: UUID, db: any Database) async throws -> [BrainMandateDTO] {
@@ -158,9 +170,10 @@ enum BrainMandateService {
         let saved: BrainMandate = try await db.transaction { tx in
             try await lockSharingGraph(on: tx)
             try await lockRow(table: User.schema, id: userID, on: tx)
-            // Same order as the decision check: mandate row first, then the grant row.
-            let existing = try await BrainMandate.query(on: tx).filter(\.$userID == userID).filter(\.$grantID == request.grantID).first()
-            if let id = existing?.id { try await lockRow(table: BrainMandate.schema, id: id, on: tx) }
+            // Same order as the decision check: mandate row first, then the grant row. The mandate is read with FOR UPDATE, not
+            // with a plain read plus lock: a plain read opens the MariaDB snapshot, and the connection's grant row (touched by
+            // every call of that connection, `lastUsedAt`) would then fail the locking read below with error 1020.
+            let existing = try await lockedMandate(userID: userID, grantID: request.grantID, on: tx)
             try await lockRow(table: OAuthGrant.schema, id: request.grantID, on: tx)
             guard let g = try await OAuthGrant.find(request.grantID, on: tx), g.userID == userID else { throw Abort(.notFound) }
             guard !g.revoked else { throw Abort(.conflict, reason: "grant_revoked") }
@@ -174,7 +187,21 @@ enum BrainMandateService {
             let sorted = projects.sorted { $0.uuidString < $1.uuidString }
             let m = existing ?? BrainMandate(userID: userID, grantID: request.grantID, projects: sorted, now: now)
             m.explicitProjects = sorted; m.revokedAt = nil; m.updatedAt = now
+            if let auto = request.autoIncludeNewProjects { m.autoIncludeNewProjects = auto }
+            let hadDeletions = m.allowDeletionRequests
+            if let allow = request.allowDeletionRequests { m.allowDeletionRequests = allow }
             try await m.save(on: tx)
+            // Card 0843D13A: a change of the switch is a line of the mandate's protocol (nothing when the value stays).
+            if m.allowDeletionRequests != hadDeletions {
+                let row = BrainConnectionAudit()
+                row.mandateID = try m.requireID(); row.userID = userID; row.grantID = request.grantID; row.targetGrantID = request.grantID
+                row.kind = m.allowDeletionRequests ? "mandate.deletions_allowed" : "mandate.deletions_blocked"
+                row.projectID = request.grantID; row.createdAt = now
+                row.quote = m.allowDeletionRequests
+                    ? "Erlaubt von dir in der App: Diese Vollmacht darf Löschanträge anderer Verbindungen bestätigen oder ablehnen."
+                    : "Gesperrt von dir in der App: Diese Vollmacht darf keine Löschanträge mehr bestätigen oder ablehnen."
+                try await row.save(on: tx)
+            }
             try await resolver.store(rule, of: m.requireID())
             return m
         }
@@ -281,5 +308,60 @@ struct BrainMandateController: RouteCollection {
     }
     @Sendable func audit(_ req: Request) async throws -> BrainAuditResponse {
         try await BrainMandateService.audit(userID: req.requireUser().requireID(), db: req.db)
+    }
+}
+
+// MARK: Card 23CF1A21: new projects join the mandate
+
+extension BrainMandateService {
+    /// The person's active mandates that take new projects, read `FOR UPDATE` (MariaDB). Lock order: after the sharing graph and
+    /// the person, before any grant row (decisions lock mandate, then grant), so callers lock this before they lock a grant.
+    static func lockedAutoMandates(userID: UUID, on db: any Database) async throws -> [BrainMandate] {
+        guard let sql = db as? any SQLDatabase else { throw Abort(.internalServerError) }
+        let lock = sql.dialect.name == "sqlite" ? "" : " FOR UPDATE"
+        return try await sql.raw("SELECT * FROM \(ident: BrainMandate.schema) WHERE user_id = \(bind: userID) AND revoked_at IS NULL AND auto_include = \(bind: true)\(unsafeRaw: lock)")
+            .all().map { try $0.decode(fluentModel: BrainMandate.self) }
+    }
+
+    /// Called in the transaction that creates `project` (REST and MCP alike, `PlanningOperations.createProject`; the caller holds
+    /// the sharing graph). Every active mandate of the owner with the switch on takes the project as an explicit entry and writes a
+    /// `mandate.project_auto_added` row with the reason. Never taken: a project below one the mandate does not cover or excludes
+    /// (so nothing under "Privat", "FISI" or a customer's org gets in), and nothing beyond the mandate limit.
+    /// `via` names the way it was created ("per MCP", "in der App", "per Sync"); the protocol names who did it (the person or an
+    /// agent), never the connection holding the mandate: that connection did nothing here (Abnahme f-dfa0a4ec, Befund 5).
+    static func autoInclude(_ project: Project, via: String, on tx: any Database) async throws {
+        let userID = project.ownerID
+        let projectID = try project.requireID()
+        let mandates = try await lockedAutoMandates(userID: userID, on: tx)
+        guard !mandates.isEmpty else { return }
+        for m in mandates {
+            guard let grant = try await OAuthGrant.find(m.grantID, on: tx), !grant.revoked else { continue }
+            var resolver = ProjectSelectionResolver(userID: userID, db: tx, locking: true)
+            let covered = Set(try await resolver.projects(of: m))
+            // Every ancestor must be covered (explicit, group or "all", minus exclusions); a root project has none.
+            var parent = project.parentID, depth = 0, allowed = true
+            while let id = parent {
+                guard depth < 64, covered.contains(id), let up = try await Project.find(id, on: tx) else { allowed = false; break }
+                parent = up.parentID; depth += 1
+            }
+            guard allowed else { continue }
+            let by = via == "per MCP" ? "von einem Agenten per MCP angelegt" : via == "per Sync" ? "von dir per Sync angelegt" : "von dir in der App angelegt"
+            let full = m.explicitProjects.count >= BrainMandateLimits.maxProjects
+            if !full, !m.explicitProjects.contains(projectID) {
+                m.explicitProjects.append(projectID)
+                m.updatedAt = Date()
+                try await m.save(on: tx)
+            }
+            // A full mandate logs the refusal once a day, so an agent creating projects in a loop cannot flood the protocol.
+            if full, try await BrainConnectionAudit.query(on: tx).filter(\.$mandateID == m.requireID()).filter(\.$kind == "mandate.project_auto_skipped")
+                .filter(\.$createdAt > Date().addingTimeInterval(-86_400)).first() != nil { continue }
+            let row = BrainConnectionAudit()
+            row.mandateID = try m.requireID(); row.userID = userID; row.grantID = m.grantID; row.targetGrantID = m.grantID
+            row.kind = full ? "mandate.project_auto_skipped" : "mandate.project_auto_added"; row.projectID = projectID; row.createdAt = Date()
+            row.quote = full
+                ? "Nicht aufgenommen: Die Vollmacht nennt schon \(BrainMandateLimits.maxProjects) Projekte (neues Projekt, \(by))."
+                : "Automatisch aufgenommen: neues Projekt, \(by); die Aufnahme neuer Projekte ist für diese Vollmacht eingeschaltet."
+            try await row.save(on: tx)
+        }
     }
 }

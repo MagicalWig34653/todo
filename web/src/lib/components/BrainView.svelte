@@ -8,25 +8,38 @@
 	import PageHeader from './app/PageHeader.svelte';
 	import EmptyState from './app/EmptyState.svelte';
 	import BrainAudio from './BrainAudio.svelte';
+	import ReactionMarks from './card/ReactionMarks.svelte';
 	import MessagesSquare from '@lucide/svelte/icons/messages-square';
+	import { phoneEntry } from '#lib/phoneEntry.svelte.js';
+	import { rememberView, seenView, viewStamp } from '#lib/viewCache.js';
 
-	let items = $state<ChannelMessage[]>([]);
-	let nextCursor = $state<string | null>(null);
-	let loading = $state(true);
+	const seen = seenView<{ items: ChannelMessage[]; nextCursor?: string | null }>('brain');
+	let items = $state<ChannelMessage[]>(seen?.items ?? []);
+	let nextCursor = $state<string | null>(seen?.nextCursor ?? null);
+	let loading = $state(!seen);
 	let loadingOlder = $state(false);
 	let failed = $state(false);
 	let root = $state<HTMLElement>();
 	let firstLoad = true;
 
 	const messages = $derived(oldestFirst(items));
+
+	// Conversation (cards C40D42B2, 18ADA170): the button, consent and screen live in the workspace (`PhoneEntryHost`); a finished
+	// conversation leaves its summary here, so the list reloads.
+	$effect(() => {
+		if (phoneEntry.ended > 0) void load();
+	});
 	const stamp = (iso: string) =>
 		new Intl.DateTimeFormat('de-DE', { timeZone: 'Europe/Berlin', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).format(new Date(iso));
 
 	async function load() {
+		const stamp = viewStamp();
 		try {
 			const page = await api.brainMessages();
-			const wasEmpty = items.length === 0;
-			items = mergePage(items, page.items);
+			rememberView('brain', page, stamp);
+			// The first answer replaces what was kept from the last visit, later ones are merged into the list.
+			const wasEmpty = firstLoad || items.length === 0;
+			items = wasEmpty ? mergePage([], page.items) : mergePage(items, page.items);
 			if (wasEmpty) nextCursor = page.nextCursor ?? null;
 			failed = false;
 		} catch {
@@ -37,8 +50,7 @@
 		if (firstLoad && !failed) {
 			firstLoad = false;
 			await tick();
-			// Newest message at the bottom: start there.
-			root?.querySelector('[data-testid="brain-message"]:last-child')?.scrollIntoView({ block: 'end' });
+			toNewest();
 		}
 	}
 	async function loadOlder() {
@@ -56,7 +68,10 @@
 		}
 	}
 
+	/** Newest message at the bottom: start there. */
+	const toNewest = () => root?.querySelector('[data-testid="brain-message"]:last-child')?.scrollIntoView({ block: 'end' });
 	onMount(() => {
+		if (seen) toNewest();
 		void load();
 		const unsubscribe = startLiveRefresh(load);
 		// `play` does not bubble: one recording at a time.
@@ -79,7 +94,7 @@
 		</EmptyState>
 	{:else if items.length === 0}
 		<div data-testid="brain-empty">
-			<EmptyState title={t('brain.empty')} icon={MessagesSquare}><p>{t('brain.emptyHint')}</p></EmptyState>
+			<EmptyState title={t('brain.empty')} icon={MessagesSquare}><p>{t('brain.emptyHint')} {t('brain.emptyHintCall')}</p></EmptyState>
 		</div>
 	{:else}
 		{#if nextCursor}
@@ -114,6 +129,7 @@
 					{:else if src}
 						<p class="text-muted-foreground text-[13px]" data-testid="brain-transcript">{t('brain.noTranscript')}</p>
 					{/if}
+					<ReactionMarks reactions={m.reactions} />
 				</li>
 			{/each}
 		</ol>

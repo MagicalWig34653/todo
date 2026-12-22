@@ -113,8 +113,7 @@ struct LiveSessionService: Sendable {
     static func compactText(_ raw: String?, reason: String) throws -> String? {
         guard let value = try clean(raw, max: maxText, reason: reason) else { return nil }
         let filtered = SecretFilter.redact(value).text
-        let flat = filtered.split(whereSeparator: { $0.isNewline || $0.isWhitespace }).joined(separator: " ")
-        return flat.count > maxText ? String(flat.prefix(maxText - 1)) + "…" : flat
+        return filtered.shortened(maxText, singleLine: true)
     }
 
     static func sessionName(_ raw: String?) throws -> String {

@@ -1,7 +1,6 @@
 // German strings of the settings page "Webhook" (ADR 0035, lib/webhook.ts, settings/WebhookPage.svelte).
 export const deWebhook = {
 	'settings.webhook': 'Webhook',
-	'settings.webhook.description': 'Weckruf bei Aktionen von dir',
 
 	'webhook.intro.what': 'Todolino ruft die hier hinterlegte Adresse auf, sobald du selbst etwas tust: eine Frage beantworten, ein Review entscheiden, kommentieren oder eine Aufgabe anlegen, verschieben oder ihren Status ändern. So weiß ein wartender Empfänger, zum Beispiel das Brain, dass er nachsehen soll.',
 	'webhook.intro.limits': 'Der Aufruf enthält keine Texte, nur die Anzahl und die Art der Aktionen. Aktionen von Agenten und Verbindungen lösen nie einen Aufruf aus. Mehrere Aktionen innerhalb einer Minute ergeben einen Aufruf.',
@@ -23,7 +22,6 @@ export const deWebhook = {
 	'webhook.url.replace': 'Adresse ersetzen',
 	'webhook.url.saving': 'Wird gespeichert …',
 	'webhook.url.saved': 'Adresse gespeichert.',
-	'webhook.url.required': 'Gib zuerst eine Adresse ein.',
 	'webhook.url.lastDelivery': 'Letzte Zustellung',
 	'webhook.url.savedNext': 'Gespeichert. Jetzt Testaufruf senden',
 	'webhook.url.nokeyReason': 'Speichern geht erst, wenn der Server einen Verschlüsselungsschlüssel hat. Das Vorgehen steht oben auf der Seite.',
@@ -63,7 +61,6 @@ export const deWebhook = {
 	'webhook.signing.remove': 'Geheimnis entfernen',
 	'webhook.signing.saved': 'Signaturgeheimnis gespeichert.',
 	'webhook.signing.removed': 'Signaturgeheimnis entfernt.',
-	'webhook.signing.required': 'Gib zuerst ein Geheimnis ein.',
 
 	'webhook.exclusions.title': 'Ausgeschlossene Projekte',
 	'webhook.exclusions.hint': 'Aktionen in diesen Projekten lösen keinen Aufruf aus. Alle anderen Projekte, auf die du Zugriff hast, lösen aus. Unterprojekte erben die Auswahl nicht; gespeichert werden einzelne Projekte.',

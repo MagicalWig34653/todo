@@ -1,5 +1,6 @@
 import type { CommandCard, CommandCenter, CommandLane, CommandSummary, LaneKey, Progress, UpdateItem } from './api.js';
 import { readJSON, writeJSON } from './localPrefs.js';
+import { waitingOf } from './waitingDeploys.js';
 
 /** Fixed lane order of ADR 0014; the server always returns the lanes in this order. */
 export const LANE_ORDER: LaneKey[] = ['running', 'question', 'review', 'ready', 'blocked', 'done'];
@@ -8,9 +9,6 @@ export type OverviewView = 'kanban' | 'list';
 export type OverviewSection = 'board' | 'questions' | 'reviews' | 'updates';
 
 export const VIEW_KEY = 'todo.commandCenterView';
-/** Refetch interval while the page is visible (no sync feed for these objects). */
-export const REFRESH_MS = 30_000;
-
 export function loadView(): OverviewView {
 	return readJSON<string>(VIEW_KEY, 'kanban') === 'list' ? 'list' : 'kanban';
 }
@@ -48,29 +46,18 @@ export function orderedLanes(lanes: CommandLane[] | null | undefined, titles: (k
  * Number that deserves attention in the sidebar: questions, reviews and plans that concern this account (own or not
  * assigned, ADR 0043; older servers only know the totals), plus confirmations and access requests.
  */
-export function attentionCount(s: Pick<CommandSummary, 'openQuestions' | 'pendingReviews'> & Partial<Pick<CommandSummary, 'pendingConfirmations' | 'pendingAccessRequests' | 'plansWaiting' | 'concerningQuestions' | 'concerningReviews' | 'concerningPlans'>> | null | undefined): number {
+export function attentionCount(s: Pick<CommandSummary, 'openQuestions' | 'pendingReviews'> & Partial<Pick<CommandSummary, 'pendingConfirmations' | 'pendingAccessRequests' | 'pendingRoleRequests' | 'pendingAssistantRequests' | 'plansWaiting' | 'concerningQuestions' | 'concerningReviews' | 'concerningPlans' | 'waitingDeploys'>> | null | undefined): number {
 	if (!s) return 0;
 	return (
+		waitingOf(s).length +
 		(s.concerningQuestions ?? s.openQuestions) +
 		(s.concerningReviews ?? s.pendingReviews) +
 		(s.concerningPlans ?? s.plansWaiting ?? 0) +
 		(s.pendingConfirmations ?? 0) +
-		(s.pendingAccessRequests ?? 0)
+		(s.pendingAccessRequests ?? 0) +
+		(s.pendingRoleRequests ?? 0) +
+		(s.pendingAssistantRequests ?? 0)
 	);
-}
-
-/** Open questions of all cards, newest first, de-duplicated by id (feature cards repeat subtask questions). */
-export function questionsOf(cards: CommandCard[]): { card: CommandCard; question: CommandCard['questions'][number] }[] {
-	const seen = new Set<string>();
-	const out: { card: CommandCard; question: CommandCard['questions'][number] }[] = [];
-	for (const card of cards) {
-		for (const question of card.questions) {
-			if (seen.has(question.id)) continue;
-			seen.add(question.id);
-			out.push({ card, question });
-		}
-	}
-	return out.sort((a, b) => (b.question.createdAt ?? '').localeCompare(a.question.createdAt ?? ''));
 }
 
 /** A free-text answer is allowed only for questions without options; with options exactly one of them must be sent. */
@@ -135,12 +122,6 @@ export function updateKind(kind: string): UpdateGroup {
 
 export function sortUpdates(items: UpdateItem[]): UpdateItem[] {
 	return [...items].sort((a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? ''));
-}
-
-/** Backlog and other columns never appear as lanes; the overview is empty when nothing is active. */
-export function isEmptyOverview(cc: CommandCenter | null): boolean {
-	if (!cc) return false;
-	return cardsOf(cc).length === 0 && cc.updates.length === 0;
 }
 
 /** Heading shown above the agent brief when a project has none yet. */

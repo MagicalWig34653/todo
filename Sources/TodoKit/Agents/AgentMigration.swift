@@ -124,6 +124,16 @@ struct WidenLongTextColumns: AsyncMigration {
 /// `server_settings.value` was created with `.sql(.text)` (VARCHAR(255) on MariaDB), so an APNs key (.p8 PEM, about
 /// 250 to 300 characters after encryption and encoding) or an SMTP secret failed with "Data too long" (HTTP 500).
 /// Widens only; runs after `CreateServerSettings`.
+/// Card 54374037: a single project binding can be revoked.
+struct AddRunnerBindingRevokedAt: AsyncMigration {
+    func prepare(on db: any Database) async throws {
+        try await db.schema(ProjectRunnerBinding.schema).field("revoked_at", .datetime).update()
+    }
+    func revert(on db: any Database) async throws {
+        try await db.schema(ProjectRunnerBinding.schema).deleteField("revoked_at").update()
+    }
+}
+
 struct WidenServerSettingsValue: AsyncMigration {
     func prepare(on db: any Database) async throws {
         guard let sql = db as? any SQLDatabase, sql.dialect.name == "mysql" else { return }

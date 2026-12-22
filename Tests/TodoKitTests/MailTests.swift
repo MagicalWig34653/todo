@@ -139,6 +139,9 @@ final class MailTests: XCTestCase {
         XCTAssertTrue(r.html.contains("a&lt;b"))
         XCTAssertFalse(r.html.contains("<img")); XCTAssertFalse(r.html.contains("http://"))
         XCTAssertTrue(r.text.contains("kein sicherer Kanal"))
+        // Card 5F92BD16: the mail names the code like the PWA does.
+        XCTAssertEqual(r.subject, "Todolino: Wiederherstellungscode")
+        XCTAssertFalse((r.subject + r.text + r.html).contains("Recovery-Code"))
     }
 
     // MARK: Confirmation flow

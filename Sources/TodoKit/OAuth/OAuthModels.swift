@@ -38,6 +38,8 @@ final class OAuthGrant: Model, @unchecked Sendable {
     /// When the connection was created (card 5DE65616: tells two connections with the same name apart). Older rows are
     /// backfilled with the creation date of their client.
     @OptionalField(key: "created_at") var createdAt: Date?
+    /// Set for the hidden connection of one runner run (`RunMCPToken`); such a grant is no connection of the person.
+    @OptionalField(key: "run_id") var runID: UUID?
     init() {}
     init(userID: UUID, clientID: UUID, resource: String, scopes: [String], projects: [UUID], name: String? = nil) {
         self.userID = userID; self.clientID = clientID; self.resource = resource
@@ -66,6 +68,8 @@ enum OAuthRevocation: String {
     /// Ended by a mandated connection (`revoke_connection`, card 5DE65616); the person can restore it from the protocol.
     case brain
     case accountLocked = "account_locked"
+    /// The runner run this token belonged to ended (card C68A66E3).
+    case run
 }
 
 /// Codes and refresh tokens remain as consumed tombstones for replay detection.

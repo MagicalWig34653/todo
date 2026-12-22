@@ -1,5 +1,7 @@
 /** Channel #brain (contracts/voice.yaml, ADR 0030): pure helpers for the read-only history in the PWA. */
 
+import type { Reaction } from './reactions.js';
+
 export type ChannelMessageKind = 'text' | 'voice_in' | 'voice_out' | 'status';
 
 export interface ChannelMessage {
@@ -12,6 +14,8 @@ export interface ChannelMessage {
 	attachmentID: string | null;
 	clientUUID?: string | null;
 	createdAt: string;
+	/** Small marks such as the receipt "handed to the brain" (card 8727B0D2). */
+	reactions?: Reaction[] | null;
 }
 
 export interface ChannelMessagePage {

@@ -59,9 +59,13 @@ final class OAuthRegistrationLimitTests: XCTestCase {
         XCTAssertTrue(remaining.contains(try oldUsed.requireID()))
         XCTAssertTrue(remaining.contains(try fresh.requireID()))
 
-        var keep = ExpiredCleanup()
-        keep.unusedClientRetention = nil
-        let r2 = try await keep.run(on: t.app.db)
-        XCTAssertEqual(r2.oauthClients, 0)
+        // Card 3CBBE25C: the age is fixed in code; the former environment switch has no effect.
+        setenv("OAUTH_UNUSED_CLIENT_DAYS", "0", 1)
+        defer { unsetenv("OAUTH_UNUSED_CLIENT_DAYS") }
+        let again = try await client("old-unused-again", created: old)
+        let r2 = try await ExpiredCleanup().run(on: t.app.db)
+        XCTAssertEqual(r2.oauthClients, 1)
+        let gone = try await OAuthClient.find(again.requireID(), on: t.app.db)
+        XCTAssertNil(gone)
     }
 }

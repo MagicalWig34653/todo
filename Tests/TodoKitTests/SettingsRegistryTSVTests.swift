@@ -3,7 +3,7 @@ import XCTest
 @testable import TodoKit
 
 /// Keeps `deploy/swarm/config-registry.tsv` (read by `deploy/swarm/settings.sh`) in sync with `SettingsRegistry.definitions`
-/// and checks that the hand-maintained `deploy/swarm/config-extra.tsv`, `stack.env.example` and the stack files agree.
+/// and checks that the hand-maintained `deploy/swarm/config-extra.tsv`, `.env.example` and the stack files agree.
 /// Regenerate the table with: UPDATE_CONFIG_TSV=1 swift test --filter SettingsRegistryTSV
 final class SettingsRegistryTSVTests: XCTestCase {
     static let columns = ["key", "group", "type", "default", "unit", "min", "max", "choices", "apply", "secret", "summary"]
@@ -49,8 +49,11 @@ final class SettingsRegistryTSVTests: XCTestCase {
         }
         if d.secret { XCTAssertNil(d.defaultValue, "\(d.key): a secret must not export a default") }
         let category = SettingsRegistry.categories.first { $0.id == d.category }?.label ?? d.category
-        let summary = "\(d.label): \(d.help) (PWA: \(d.key))"
-        let cells = [d.env, category, type, d.secret ? "" : (d.defaultValue ?? ""), "", lo, hi, choices,
+        // settings.sh edits the variable: an amount is in cents there, although the PWA takes euros.
+        let inCent = d.unit == "cent"
+        let label = inCent ? d.label.replacingOccurrences(of: "(Euro)", with: "(in Cent, 500 = 5 Euro)") : d.label
+        let summary = "\(label): \(d.help) (PWA: \(d.key))"
+        let cells = [d.env, category, type, d.secret ? "" : (d.defaultValue ?? ""), inCent ? "Cent" : "", lo, hi, choices,
                      d.hotReload ? "live" : "restart", d.secret ? "1" : "0", summary]
         return cells.map(field).joined(separator: "\t")
     }
@@ -64,6 +67,14 @@ final class SettingsRegistryTSVTests: XCTestCase {
         let text = try String(contentsOf: swarmDirectory().appendingPathComponent(file), encoding: .utf8)
         return text.split(separator: "\n", omittingEmptySubsequences: true).filter { !$0.hasPrefix("#") }
             .map { $0.split(separator: "\t", omittingEmptySubsequences: false).map(String.init) }
+    }
+
+    /// settings.sh edits the variable, which stays in cents: it must not read "Euro" next to a value of 500.
+    func testAnAmountIsDescribedInTheUnitOfTheVariable() throws {
+        let limit = try XCTUnwrap(SettingsRegistry.byKey["voice.monthlyLimitCents"])
+        let cells = Self.row(limit).split(separator: "\t", omittingEmptySubsequences: false).map(String.init)
+        XCTAssertEqual(cells[4], "Cent")
+        XCTAssertTrue(cells[10].hasPrefix("Monatslimit je Person (in Cent, 500 = 5 Euro): "), cells[10])
     }
 
     func testTableMatchesRegistry() throws {
@@ -111,17 +122,17 @@ final class SettingsRegistryTSVTests: XCTestCase {
         }
     }
 
-    /// Every variable of stack.env.example (active or commented) is known to settings.sh, and no secret value is active there.
+    /// Every variable of .env.example (active or commented) is known to settings.sh, and no secret value is active there.
     func testTemplateOnlyNamesKnownVariablesAndNoSecretValues() throws {
         let known = Set(try Self.rows(of: "config-registry.tsv").map { $0[0] } + Self.rows(of: "config-extra.tsv").map { $0[0] })
         let secrets = Set(try (Self.rows(of: "config-registry.tsv") + Self.rows(of: "config-extra.tsv")).filter { $0[9] == "1" }.map { $0[0] })
-        let text = try String(contentsOf: Self.swarmDirectory().appendingPathComponent("stack.env.example"), encoding: .utf8)
+        let text = try String(contentsOf: Self.swarmDirectory().appendingPathComponent("../../.env.example"), encoding: .utf8)
         let pattern = try NSRegularExpression(pattern: "^(#\\s?)?([A-Z][A-Z0-9_]*)=", options: [.anchorsMatchLines])
         let range = NSRange(text.startIndex..., in: text)
         var count = 0
         for m in pattern.matches(in: text, range: range) {
             let name = String(text[Range(m.range(at: 2), in: text)!]); count += 1
-            XCTAssertTrue(known.contains(name), "stack.env.example names \(name), which is in neither config-registry.tsv nor config-extra.tsv")
+            XCTAssertTrue(known.contains(name), ".env.example names \(name), which is in neither config-registry.tsv nor config-extra.tsv")
             if m.range(at: 1).location == NSNotFound { XCTAssertFalse(secrets.contains(name), "\(name) is a secret and must not be active in the template") }
         }
         XCTAssertGreaterThan(count, 10)
@@ -143,6 +154,18 @@ final class SettingsRegistryTSVTests: XCTestCase {
                     XCTAssertTrue(known.contains(name) || Self.computed.contains(name), "\(file) uses ${\(name)}, unknown to settings.sh (add it to config-extra.tsv)")
                 }
             }
+        }
+    }
+
+    /// The phone's Realtime values stay environment-only: the Swarm overlay has to hand every one of them to the server.
+    func testOpenAIOverlayPassesEveryRealtimeVariable() throws {
+        var read: [String] = []
+        _ = try RealtimeConfig.fromEnvironment(get: { read.append($0); return nil }, eurPerUSD: 1)
+        XCTAssertGreaterThanOrEqual(read.count, 8)
+        let overlay = try String(contentsOf: Self.swarmDirectory().appendingPathComponent("stack.openai.yaml"), encoding: .utf8)
+        let lines = Set(overlay.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) })
+        for name in read {
+            XCTAssertTrue(lines.contains("\(name): ${\(name):-}"), "stack.openai.yaml does not pass \(name)")
         }
     }
 }

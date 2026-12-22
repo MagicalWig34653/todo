@@ -11,6 +11,24 @@ private struct FilterWrite: Content {
     let name: String
     let criteria: DiscoveryCriteria
     let version: Int?
+
+    private struct AnyKey: CodingKey {
+        let stringValue: String
+        var intValue: Int? { nil }
+        init(stringValue: String) { self.stringValue = stringValue }
+        init?(intValue: Int) { nil }
+    }
+
+    init(from decoder: any Decoder) throws {
+        let body = try decoder.container(keyedBy: AnyKey.self)
+        name = try body.decode(String.self, forKey: AnyKey(stringValue: "name"))
+        version = try body.decodeIfPresent(Int.self, forKey: AnyKey(stringValue: "version"))
+        let key = AnyKey(stringValue: "criteria")
+        // Saved criteria must not lose anything silently.
+        let unknown = try body.nestedContainer(keyedBy: AnyKey.self, forKey: key).allKeys.filter { !DiscoveryCriteria.keys.contains($0.stringValue) }
+        guard unknown.isEmpty else { throw Abort(.badRequest, reason: "unknown_criteria") }
+        criteria = try body.decode(DiscoveryCriteria.self, forKey: key)
+    }
 }
 
 struct DiscoveryController: RouteCollection {
@@ -41,7 +59,9 @@ struct DiscoveryController: RouteCollection {
     }
 
     @Sendable func search(_ req: Request) async throws -> DiscoveryPage<DiscoveryHit> {
-        try await service(req).search(req.query.decode(DiscoveryCriteria.self), page: req.query.decode(DiscoveryPagination.self))
+        let sort = req.query[String.self, at: "sort"]
+        guard sort == nil || sort == "recent" else { throw Abort(.badRequest) }
+        return try await service(req).search(req.query.decode(DiscoveryCriteria.self), page: req.query.decode(DiscoveryPagination.self), recent: sort == "recent")
     }
 
     @Sendable func listLabels(_ req: Request) async throws -> DiscoveryPage<DiscoveryLabelDTO> {

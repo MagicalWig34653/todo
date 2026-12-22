@@ -104,9 +104,16 @@ extension Application {
     private struct SpeechConfigKey: StorageKey { typealias Value = SpeechConfig }
     private struct SpeechTransportKey: StorageKey { typealias Value = any SpeechTransport }
 
-    /// Set once by `configureVoice` from the environment.
+    /// Set once by `configureVoice` from the environment; values stored in the PWA apply on top and at once (ADR 0025).
     var speechConfig: SpeechConfig {
-        get { storage[SpeechConfigKey.self] ?? SpeechConfig() }
+        get {
+            var c = storage[SpeechConfigKey.self] ?? SpeechConfig()
+            let stored = settings
+            c.monthlyLimitCents = stored.voiceMonthlyLimitCents ?? c.monthlyLimitCents
+            c.model = stored.voiceModel ?? c.model
+            c.voice = stored.voiceName ?? c.voice
+            return c
+        }
         set { storage[SpeechConfigKey.self] = newValue }
     }
     var speechTransport: any SpeechTransport {
@@ -204,7 +211,8 @@ enum SpeechService {
     }
 
     /// Books under the account row lock, so that parallel calls (several replicas) cannot pass the limit together.
-    private static func book(owner: UUID, month: String, characters: Int, cost: Int, limit: Int?, db: any Database) async throws {
+    /// Also used by the realtime conversations (T2): one counter and one limit per person for all OpenAI use.
+    static func book(owner: UUID, month: String, characters: Int, cost: Int, limit: Int?, db: any Database) async throws {
         try await db.transaction { tx in
             try await lockRow(table: User.schema, id: owner, on: tx)
             let row: VoiceSpeechUsage

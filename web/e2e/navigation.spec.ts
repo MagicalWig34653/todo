@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './support/systemprotokolle';
 import { signedInPage } from './support/session';
 
 // UX step 3 (card BF97A6C6, design/ux-konzept/konzept.md §2, §3, §7): areas instead of 15 menu targets, a tab bar on the
@@ -23,7 +23,8 @@ test.beforeAll(async ({ browser }) => {
 		const id = (await (await page.request.post('/v1/tasks', { ...json, data: { projectID, title } })).json()).id;
 		await page.request.put(`/v1/planning/tasks/${id}`, { ...json, data: { priority: 0, reminders: [], plannedAt: null, dueAt: new Date(at).toISOString() } });
 	};
-	await due('Heute fällig', Date.now() + 3600_000);
+	// In an hour, but never past today: from 23:00 on "+1 h" would already be tomorrow.
+	await due('Heute fällig', Math.min(Date.now() + 3600_000, new Date().setHours(23, 59, 59, 0)));
 	await due('Seit gestern überfällig', Date.now() - 86400_000);
 });
 test.afterAll(async () => {
@@ -92,22 +93,23 @@ test('tasks: the list shows a placeholder while it loads and a retry when it fai
 	release();
 	await expect(page.getByTestId('planning-loading')).toHaveCount(0);
 	await page.unroute('**/v1/planning/today**');
-	// Failure: a message with "Erneut versuchen" in the list, no false empty state; the retry loads the list.
-	await page.route('**/v1/planning/upcoming**', (r) => r.abort());
-	await page.getByRole('tab', { name: 'Anstehend' }).click();
+	// Failure of a list not seen yet (a list seen before stays on screen, card 0923C344): a message with "Erneut versuchen" in
+	// the list, no false empty state; the retry loads the list.
+	await page.route('**/v1/planning/up-next**', (r) => r.abort());
+	await page.getByRole('tab', { name: 'Als Nächstes' }).click();
 	const failed = page.getByTestId('planning-failed');
 	await expect(failed).toContainText('Konnte nicht geladen werden.');
-	await expect(page.getByText('Keine anstehenden Fälligkeiten.')).toHaveCount(0);
-	await page.unroute('**/v1/planning/upcoming**');
+	await expect(page.getByText('Nichts offen, das nicht blockiert ist.')).toHaveCount(0);
+	await page.unroute('**/v1/planning/up-next**');
 	await failed.getByRole('button', { name: 'Erneut versuchen' }).click();
 	await expect(failed).toHaveCount(0);
 });
 
-test('"Für dich" reaches overview, now, activity, brain, seats and costs until step 4', async () => {
+test('"Für dich" links to Pipeline and the other views', async () => {
 	await page.goto('/for-you');
 	const more = page.getByRole('navigation', { name: 'Weitere Ansichten' });
 	// "Brain" only with a brain connection (UX concept §2); this person has none.
-	await expect(more.getByRole('link')).toHaveText(['Überblick', 'Aktivität', 'Plätze', 'Kosteneffizienz']);
+	await expect(more.getByRole('link')).toHaveText(['Überblick', 'Aktivität', 'Pipeline', 'Plätze', 'Kosteneffizienz']);
 	// "Jetzt" keeps its own entry with live numbers; the list of further views sits below the content, not above "Braucht dich" (B5).
 	await expect(page.getByTestId('now-entry')).toBeVisible();
 	const below = await page.evaluate(() => {
@@ -148,6 +150,7 @@ test('desktop: name at the bottom opens the settings, a team row opens that team
 	await expect(page.getByTestId('menu-settings')).toHaveCount(0);
 	// What the old account popover held is in the settings: appearance, permissions, help, sign out.
 	for (const e of ['darstellung', 'teams', 'hilfe']) await expect(page.getByTestId(`settings-link-${e}`), e).toBeVisible();
+	await page.goto('/settings/account');
 	await expect(page.getByTestId('settings-logout')).toHaveText('Abmelden');
 	await page.getByTestId('sidebar-teams').getByRole('button', { name: 'Familie' }).click();
 	await expect(page).toHaveURL(/\/settings\/teams$/);
@@ -201,4 +204,102 @@ test('phone: tab bar with the areas, no drawer, "Projekte" shows recent projects
 	await expect(page).toHaveURL(/\/settings$/);
 	await expect(page.getByTestId('settings-link-teams')).toBeVisible();
 	await expect(page.getByTestId('settings-link-hilfe')).toBeVisible();
+});
+
+test('phone: the project header shows no label cut off (card 2759A4CB)', async () => {
+	const sub = (await (await page.request.post('/v1/projects', { ...json, data: { name: 'Beete', parentID: projectID } })).json()).id;
+	const nav = page.getByTestId('breadcrumb');
+	// Every visible part of the breadcrumb is whole: inside the bar and not clipped by its own box.
+	const cut = () =>
+		nav.evaluate((el) => {
+			const right = el.getBoundingClientRect().right;
+			return [...el.querySelectorAll<HTMLElement>('span, button')]
+				.filter((c) => c.offsetParent && (c.getBoundingClientRect().right > right + 0.5 || (c.tagName === 'BUTTON' && c.scrollWidth > c.clientWidth)))
+				.map((c) => c.textContent?.trim());
+		});
+	for (const width of [320, 360, 390, 430, 640, 1280]) {
+		await page.setViewportSize({ width, height: 844 });
+		for (const id of [projectID, sub]) {
+			await page.goto(`/project/${id}`);
+			await expect(page.getByRole('button', { name: id === sub ? 'Beete' : 'Gartenhaus' }).first()).toBeVisible();
+			// The way up stays: an arrow on the phone, the name from 640 px on.
+			if (id === sub && width >= 390) await expect(nav.getByRole('button', { name: width < 640 ? 'Zu Gartenhaus' : 'Gartenhaus', exact: true })).toBeVisible();
+			expect(await cut(), `${width} px`).toEqual([]);
+			if (width >= 640) await expect(nav.getByRole('button', { name: 'Zu Gartenhaus' })).toBeHidden();
+			if (width < 640) expect((await nav.innerText()).trim(), `${width} px`).toBe('');
+		}
+	}
+	// Wider system fonts (Linux in CI) leave less than the arrow needs at 360 px: it goes instead of being cut.
+	await page.setViewportSize({ width: 360, height: 844 });
+	await page.goto(`/project/${sub}`);
+	await page.addStyleTag({ content: '[data-testid="assistant-open-phone"] { min-width: 100px !important }' });
+	expect(await cut(), '360 px, wide fonts').toEqual([]);
+	await page.setViewportSize(PHONE);
+	await page.goto(`/project/${sub}`);
+	await nav.getByRole('button', { name: 'Zu Gartenhaus' }).click();
+	await expect(page).toHaveURL(new RegExp(`/project/${projectID}`));
+});
+
+// Card 2759A4CB, finding B1: a project owned by someone else ("Geteilt") has its own label in the header. Needs a second
+// account that is only a guest; SHOTS_DIR (optional) receives the pictures for the card.
+test('phone: a shared project shows no label cut off either (card 2759A4CB, "Geteilt")', async ({ browser }) => {
+	const token = ((await (await page.request.post('/v1/invitations', json)).json()) as { token: string }).token;
+	const guest = await signedInPage(browser, 'Gast Geteilt', token);
+	try {
+		const guestID = ((await (await guest.request.get('/v1/me')).json()) as { id: string }).id;
+		const shared = (await (await page.request.post('/v1/projects', { ...json, data: { name: 'Dachausbau' } })).json()).id;
+		const sharedSub = (await (await page.request.post('/v1/projects', { ...json, data: { name: 'Gauben', parentID: shared } })).json()).id;
+		for (const id of [shared, sharedSub]) expect((await page.request.put(`/v1/projects/${id}/grants`, { ...json, data: { principalType: 'person', principalID: guestID, role: 'edit' } })).ok()).toBe(true);
+		const nav = guest.getByTestId('breadcrumb');
+		const cut = () =>
+			nav.evaluate((el) => {
+				const right = el.getBoundingClientRect().right;
+				return [...el.querySelectorAll<HTMLElement>('span, button')]
+					.filter((c) => c.offsetParent && (c.getBoundingClientRect().right > right + 0.5 || (c.tagName === 'BUTTON' && c.scrollWidth > c.clientWidth)))
+					.map((c) => c.textContent?.trim());
+			});
+		for (const width of [320, 360, 390, 430, 640, 1280]) {
+			await guest.setViewportSize({ width, height: 844 });
+			for (const id of [shared, sharedSub]) {
+				await guest.goto(`/project/${id}`);
+				await expect(guest.getByRole('button', { name: id === sharedSub ? 'Gauben' : 'Dachausbau' }).first()).toBeVisible();
+				expect(await cut(), `${width} px, ${id === sharedSub ? 'subproject' : 'project'}`).toEqual([]);
+				// Phone: no "Geteilt" label (it would be cut mid-word), from 640 px on "Mit mir geteilt" is there.
+				if (width < 640) expect((await nav.innerText()).trim(), `${width} px`).toBe('');
+				else await expect(nav.getByText('Mit mir geteilt', { exact: true })).toBeVisible();
+			}
+		}
+		const dir = process.env.SHOTS_DIR;
+		if (dir) {
+			await guest.setViewportSize(PHONE);
+			for (const scheme of ['light', 'dark'] as const) {
+				await guest.emulateMedia({ colorScheme: scheme });
+				for (const [name, id] of [['projekt', shared], ['unterprojekt', sharedSub]] as const) {
+					await guest.goto(`/project/${id}`);
+					await expect(guest.getByRole('button', { name: id === sharedSub ? 'Gauben' : 'Dachausbau' }).first()).toBeVisible();
+					await guest.screenshot({ path: `${dir}/geteilt-${name}-390-${scheme === 'light' ? 'hell' : 'dunkel'}.png` });
+				}
+			}
+		}
+	} finally {
+		await guest.context().close();
+	}
+});
+
+test('"Braucht dich" and "Weitere Ansichten" start at the same left edge (card 0C5168EA)', async () => {
+	const task = await (await page.request.post('/v1/tasks', { ...json, data: { projectID, title: 'Zaun streichen' } })).json();
+	expect((await page.request.post(`/v1/tasks/${task.id}/questions`, { ...json, data: { prompt: 'Welche Farbe für den Zaun?', options: ['Grün', 'Braun'] } })).status()).toBe(201);
+	// Left edge of the letters, not of the box: a padding inside the heading must count.
+	const textLeft = (name: RegExp) =>
+		page.getByRole('heading', { name }).evaluate((el) => {
+			const range = document.createRange();
+			range.selectNodeContents(el);
+			return range.getBoundingClientRect().left;
+		});
+	for (const width of [390, 1280]) {
+		await page.setViewportSize({ width, height: 844 });
+		await page.goto('/for-you');
+		await expect(page.getByRole('heading', { name: /^Braucht dich/ })).toBeVisible();
+		expect(await textLeft(/^Weitere Ansichten$/), `${width} px`).toBeCloseTo(await textLeft(/^Braucht dich/), 0);
+	}
 });

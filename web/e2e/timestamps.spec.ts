@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from './support/systemprotokolle';
 import { signedInPage } from './support/session';
 
 // Card 330C57F8: creation/audit times on cards, questions, reviews, comments, board cards and the "Für dich" feed.
@@ -112,6 +112,7 @@ test('review card: requested, then decided after accepting', async () => {
 test('board card: dezent "erstellt" with the exact instant', async () => {
 	// "geändert" shows from one second after creation on: make sure the task changed later than that (fast runs finish
 	// the whole setup within a second), then compare with the fresh value.
+	// Real server timestamps have second precision; browser clock advancement cannot separate these writes.
 	await page.waitForTimeout(1100);
 	// A change to the task row itself (notes and comments do not touch it).
 	const before = ((await (await page.request.get(`/v1/tasks/${ids.task}/context`)).json()) as { task: { version: number } }).task;

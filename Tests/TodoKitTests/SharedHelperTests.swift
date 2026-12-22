@@ -122,4 +122,39 @@ final class SharedHelperTests: XCTestCase {
         var broken = PushTests.config(); broken.keyPEM = nil
         XCTAssertThrowsError(try APNsSender.configured(broken, client: t.app.client))
     }
+
+    /// One address check for Anthropic and GitHub (shared by `AnthropicConfig` and `GitHubAppConfig`).
+    func testValidAPIBaseURL() {
+        XCTAssertEqual(validAPIBaseURL("https://api.example.com"), "https://api.example.com")
+        XCTAssertEqual(validAPIBaseURL("https://api.example.com//"), "https://api.example.com", "trailing slashes are dropped")
+        XCTAssertEqual(validAPIBaseURL("http://127.0.0.1:8080"), "http://127.0.0.1:8080")
+        XCTAssertEqual(validAPIBaseURL("http://localhost"), "http://localhost")
+        for bad in ["http://api.example.com", "ftp://x.example.com", "https://", "https://u:p@x.example.com", "https://x.example.com?a=1",
+                    "https://x.example.com#f", "x.example.com", ""] {
+            XCTAssertNil(validAPIBaseURL(bad), bad)
+        }
+        XCTAssertEqual(AnthropicConfig.fromEnvironment(get: { ["ANTHROPIC_API_KEY": "k", "ANTHROPIC_BASE_URL": "http://evil.example.com"][$0] })?.baseURL, nil)
+        XCTAssertEqual(AnthropicConfig.fromEnvironment(get: { ["ANTHROPIC_API_KEY": "k", "ANTHROPIC_BASE_URL": "http://localhost:9/"][$0] })?.baseURL, "http://localhost:9")
+    }
+
+    /// One walk through the project tree for the delete confirmation and the sharing checks.
+    func testProjectSubtree() async throws {
+        let t = try await TestApp.make()
+        defer { Task { await t.shutdown() } }
+        let owner = User(displayName: "Anna", isAdmin: false)
+        try await owner.save(on: t.app.db)
+        let ownerID = try owner.requireID()
+        let root = Project(ownerID: ownerID, parentID: nil, name: "Wurzel")
+        try await root.save(on: t.app.db)
+        let child = Project(ownerID: ownerID, parentID: try root.requireID(), name: "Kind")
+        try await child.save(on: t.app.db)
+        let grandchild = Project(ownerID: ownerID, parentID: try child.requireID(), name: "Enkel")
+        try await grandchild.save(on: t.app.db)
+        let other = Project(ownerID: ownerID, parentID: nil, name: "Anderes")
+        try await other.save(on: t.app.db)
+        let all = try await Project.subtree(of: root.requireID(), on: t.app.db)
+        XCTAssertEqual(all, [try root.requireID(), try child.requireID(), try grandchild.requireID()])
+        let leaf = try await Project.subtree(of: grandchild.requireID(), on: t.app.db)
+        XCTAssertEqual(leaf, [try grandchild.requireID()])
+    }
 }

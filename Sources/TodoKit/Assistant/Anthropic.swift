@@ -19,18 +19,8 @@ struct AnthropicConfig: Sendable, Equatable {
         let raw = (try? RuntimeEnvironment.value("ANTHROPIC_API_KEY", get: get)) ?? nil
         guard let key = raw?.trimmingCharacters(in: .whitespacesAndNewlines), !key.isEmpty, key.count <= 500 else { return nil }
         let base = get("ANTHROPIC_BASE_URL").flatMap { $0.isEmpty ? nil : $0 } ?? "https://api.anthropic.com"
-        guard let url = validBaseURL(base) else { return nil }
+        guard let url = validAPIBaseURL(base) else { return nil }
         return AnthropicConfig(apiKey: key, baseURL: url)
-    }
-
-    /// HTTPS only; plain HTTP just to the own machine (the API double in tests and E2E).
-    static func validBaseURL(_ s: String) -> String? {
-        guard let c = URLComponents(string: s), let scheme = c.scheme, let host = c.host, !host.isEmpty,
-              c.user == nil, c.password == nil, c.query == nil, c.fragment == nil,
-              scheme == "https" || (scheme == "http" && ["127.0.0.1", "localhost"].contains(host)) else { return nil }
-        var out = s
-        while out.hasSuffix("/") { out.removeLast() }
-        return out
     }
 }
 

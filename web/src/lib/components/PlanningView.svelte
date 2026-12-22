@@ -5,6 +5,7 @@
 	import { startLiveRefresh, sameList } from '#lib/liveRefresh.js';
 	import { attempt } from '#lib/notice.svelte.js';
 	import { browserTimeZone } from '#lib/planning.js';
+	import { rememberView, seenView, viewStamp } from '#lib/viewCache.js';
 	import { ui } from '#lib/ui.svelte.js';
 	import { workspace } from '#lib/workspace.svelte.js';
 	import TaskLine from './TaskLine.svelte';
@@ -15,7 +16,9 @@
 	import CircleCheck from '@lucide/svelte/icons/circle-check';
 
 	/** A segment of "Aufgaben" (UX step 3): the page brings the heading, this view only its one-line hint. */
-	let { mode }: { mode: 'today' | 'upcoming' | 'upNext' } = $props();
+	let { mode, oninbox }: { mode: 'today' | 'upcoming' | 'upNext'; oninbox: () => void } = $props();
+	/** An empty day still leads on: tasks without a date wait in the inbox. */
+	const inboxHint = $derived(mode === 'today' ? workspace.inboxCount : 0);
 
 	let items = $state<PlanningTask[]>([]);
 	let loaded = $state(false);
@@ -27,8 +30,10 @@
 	async function fetchItems() {
 		const mine = ++seq;
 		const tz = browserTimeZone();
+		const asked = viewStamp();
 		const next = await (mode === 'today' ? api.today(tz) : mode === 'upcoming' ? api.upcoming(tz) : api.upNext(tz));
 		if (mine !== seq) return;
+		rememberView(`planning:${mode}`, next, asked);
 		if (!sameList(items, next)) items = next;
 		loaded = true;
 	}
@@ -42,8 +47,10 @@
 	$effect(() => {
 		void mode;
 		untrack(() => {
-			loaded = false;
-			items = [];
+			// A list seen before stays on screen while the fresh answer is on its way.
+			const seen = seenView<PlanningTask[]>(`planning:${mode}`);
+			loaded = !!seen;
+			items = seen ?? [];
 			void load();
 		});
 	});
@@ -78,7 +85,11 @@
 			<div class="bg-muted h-14 rounded-xl motion-safe:animate-pulse"></div>
 		</div>
 	{:else if items.length === 0}<EmptyState title={t(`planning.${mode}.empty` as MessageKey)} icon={CircleCheck}>
-			<Button variant="outline" size="sm" onclick={() => cardDetail.openDraft()} data-testid="planning-empty-add">{t('draft.open')}</Button>
+			{#if inboxHint > 0}<p data-testid="planning-inbox-hint">{inboxHint === 1 ? t('planning.today.inbox.one') : t('planning.today.inbox', { count: inboxHint })}</p>{/if}
+			<div class="flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
+				<Button variant="outline" size="sm" onclick={() => cardDetail.openDraft()} data-testid="planning-empty-add">{t('draft.open')}</Button>
+				{#if inboxHint > 0}<a href="/tasks/inbox" class="text-ui-accent-ink inline-flex min-h-9 items-center font-medium underline underline-offset-2" onclick={(e) => { e.preventDefault(); oninbox(); }}>{t('planning.today.openInbox')}</a>{/if}
+			</div>
 		</EmptyState>{/if}
 	<ul class="flex flex-col gap-2">
 		{#each items as pt (pt.task.id)}

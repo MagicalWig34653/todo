@@ -133,6 +133,9 @@ struct AccountDeletion: Sendable {
             try await GitHubProjectRepository.query(on: db).filter(\.$assignedBy == userID).delete()
             try await GitHubConnection.query(on: db).filter(\.$userID == userID).delete()
             try await GitHubConnectState.query(on: db).filter(\.$userID == userID).delete()
+            try await ReactionService.purge(target: .comment, ids: try await TaskComment.query(on: db).filter(\.$authorID == userID).all().compactMap(\.id), on: db)
+            try await ReactionService.purge(target: .channelMessage, ids: try await ChannelMessage.query(on: db).filter(\.$ownerID == userID).all().compactMap(\.id), on: db)
+            try await CommentReaction.query(on: db).filter(\.$actorKind == "person").filter(\.$actorID == userID).delete()
             try await TaskComment.query(on: db).filter(\.$authorID == userID).delete()
             try await ProjectComment.query(on: db).filter(\.$authorID == userID).delete()
             let grants = try await ProjectGrant.query(on: db).filter(\.$principalType == "person")
@@ -140,6 +143,12 @@ struct AccountDeletion: Sendable {
             for grant in grants { try await grant.delete(on: db) }
             report.grants = grants.count
 
+            // Assistant conversations belong to the account (ADR 0051); the foreign keys cascade too, this is explicit.
+            try await AssistantJob.query(on: db).filter(\.$userID == userID).delete()
+            try await AssistantMessage.query(on: db).filter(\.$userID == userID).delete()
+            try await AssistantConversation.query(on: db).filter(\.$userID == userID).delete()
+            try await AssistantAccessRequest.query(on: db).filter(\.$userID == userID).delete()
+            try await AssistantAccess.query(on: db).filter(\.$userID == userID).delete()
             try await user.delete(on: db)
             try await SyncRecorder.recordVisibilityChanges(from: snapshot, on: db)
             // Frozen audiences naming the departed account (their own deletions) are useless now.

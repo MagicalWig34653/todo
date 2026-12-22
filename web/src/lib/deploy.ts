@@ -139,6 +139,7 @@ export interface CompareFile {
 	held?: string;
 	/** This server state already lies in this open pull request (card D784060E): no second fetch. */
 	pullRequest?: { number: number; url: string };
+	takenOverIn?: number;
 }
 
 export interface DeployCompareResult {
@@ -406,6 +407,8 @@ export interface DeployPlanFile {
 	reason: string;
 	oldSize?: number;
 	newSize?: number;
+	/** The change of a closed server pull request is in this state; the pull request that brought it (0: not known). */
+	takenOverIn?: number;
 }
 
 export interface DeployPlanBlocker {
@@ -416,6 +419,33 @@ export interface DeployPlanBlocker {
 	overridable: boolean;
 	/** `server_newer`: when the server file changed (ISO 8601). */
 	serverModified?: string;
+	/** `server_changed`: the open pull request that already holds exactly this server state (abnahme f-84961703 R2, B1). */
+	pullRequest?: { number: number; url: string };
+	/** `server_changed`: that pull request is closed and its change is not in this plan. */
+	closedPullRequest?: { number: number; url: string };
+}
+
+export type PulledRefs = Record<string, { number: number; url: string }>;
+
+/**
+ * Where "Neu vorschlagen" plans from: always the default branch, because "Als Pull Request holen" opens its pull request against it
+ * and that is where the merge lands. A proposal from another branch would not contain the merge (abnahme f-84961703 R3, N1).
+ */
+export function reproposeRef(source: DeploySource): string {
+	return source.defaultBranch;
+}
+
+/** The pull request that holds a blocker's server state: from the plan, or from a pull made in this view (`pulled` by server path). */
+export function blockerPullRequest(b: DeployPlanBlocker, pulled: PulledRefs = {}): { number: number; url: string } | undefined {
+	return b.reason === 'server_changed' ? (b.pullRequest ?? pulled[b.serverPath]) : undefined;
+}
+
+/** Distinct pull requests that hold the server changes of a lock, and whether every server change is in one. */
+function pulledState(blockers: DeployPlanBlocker[], pulled: PulledRefs) {
+	const changed = blockers.filter((b) => b.reason === 'server_changed');
+	const refs = changed.map((b) => blockerPullRequest(b, pulled));
+	const numbers = [...new Set(refs.flatMap((r) => (r ? [r.number] : [])))].sort((a, b) => a - b);
+	return { changed, numbers, all: changed.length > 0 && refs.every(Boolean) };
 }
 
 /** Why one file locks; a file changed on the server after the commit says when (card 2A06456E). */
@@ -424,6 +454,52 @@ export function blockerText(b: DeployPlanBlocker): string {
 	const when = b.serverModified ? new Date(b.serverModified) : null;
 	if (!when || Number.isNaN(when.getTime())) return t('deploy.plans.block.server_newer');
 	return t('deploy.plans.block.server_newerAt', { date: when.toLocaleString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) });
+}
+
+/**
+ * Card 6D52838B: a change on the server that is nowhere in the repository (the server already checked the git history) in plain
+ * words: what differs, whether it gets lost, what to do. `override` names the way to overwrite where the text stands: `here` in the
+ * approval with its checkbox below, `review` on a plan card whose "Vorschlag prüfen" opens it (abnahme f-84961703, B4). `null`
+ * for every other kind of lock, which keeps its own text.
+ */
+/**
+ * The lock in plain words. Once every server change sits in a pull request the advice becomes the next step and who takes it
+ * (abnahme f-84961703 R2, B1).
+ */
+export function lockExplanation(blockers: DeployPlanBlocker[], overrideWay: 'here' | 'review' | null = null, pulled: PulledRefs = {})
+	: { what: string; loss: string; advice: string; override: string | null; inPr: boolean } | null {
+	const { changed, numbers, all } = pulledState(blockers, pulled);
+	if (changed.length === 0) return null;
+	const advice = all
+		? numbers.length === 1 ? t('deploy.plans.explain.nextInPr', { n: numbers[0] }) : t('deploy.plans.explain.nextInPrs', { list: numbers.map((n) => `#${n}`).join(', ') })
+		: t('deploy.plans.explain.advice');
+	return {
+		what: changed.length === 1 ? t('deploy.plans.explain.whatOne', { path: changed[0].serverPath }) : t('deploy.plans.explain.what', { n: changed.length }),
+		loss: t('deploy.plans.explain.loss'),
+		advice,
+		inPr: all,
+		override: overrideWay === 'here' ? t('deploy.plans.explain.overrideHere') : overrideWay === 'review' ? t('deploy.plans.explain.overrideReview') : null
+	};
+}
+
+/** The one line a waiting proposal shows when it is locked, so the compare view says it before anyone opens it (abnahme f-84961703, B1). */
+export function pendingLockText(plan: DeployPlan, pulled: PulledRefs = {}): string | null {
+	if (!plan.blocked) return null;
+	const { numbers, all } = pulledState(plan.blockers, pulled);
+	const changed = plan.blockers.filter((b) => b.reason === 'server_changed').length;
+	if (changed === 0) return t('deploy.variant.pendingLocked');
+	if (all) return numbers.length === 1 ? t('deploy.variant.pendingInPr', { n: numbers[0] }) : t('deploy.variant.pendingInPrs', { list: numbers.map((n) => `#${n}`).join(', ') });
+	return changed === 1 ? t('deploy.variant.pendingLockedOne') : t('deploy.variant.pendingLockedMany', { n: changed });
+}
+
+/** Where a superseded proposal went: the newer one, by whom and when, if the list still holds it. */
+export function supersededText(plan: DeployPlan, plans: DeployPlan[]): string | null {
+	if (plan.state !== 'superseded') return null;
+	const newer = plans.find((p) => p.id === plan.supersededBy);
+	if (!newer) return t('deploy.plans.supersededUnknown');
+	const when = new Date(newer.requestedAt ?? newer.createdAt).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' });
+	const by = newer.requestedBy ?? newer.createdBy;
+	return by ? t('deploy.plans.supersededBy', { name: by, date: when }) : t('deploy.plans.supersededAt', { date: when });
 }
 
 /** Every lock is a file Todolino never wrote: a first upload, where the person may say it is their old state. */
@@ -441,8 +517,10 @@ export interface DeployPlan {
 	kind: string;
 	/** For a way back: the run it undoes. */
 	sourcePlanID?: string;
-	/** `planned` | `requested` | `rejected` | `expired` | `running` | `succeeded` | `failed` */
+	/** `planned` | `requested` | `rejected` | `expired` | `superseded` | `running` | `succeeded` | `failed` */
 	state: string;
+	/** `superseded`: the newer proposal of the same target that replaced this one (card 6D52838B). */
+	supersededBy?: string;
 	/** Set when the server read the files from GitHub. */
 	source?: DeploySource | null;
 	ref?: string;
@@ -522,6 +600,11 @@ export const canApprove = (p: DeployPlan): boolean => isDecidable(p) && (!p.bloc
 export const isWritable = (target: Pick<DeployTarget, 'stage' | 'protocol'>): boolean => target.stage === 'test' || (target.stage === 'prod' && target.protocol !== 'ftp');
 
 /** The way back of this run is already waiting for a decision. */
+/** True when this rollback takes changes away; a rollback of such a rollback puts them back (`kind` is „rollback“ for both). */
+export const takesBack = (plans: DeployPlan[], plan: DeployPlan): boolean => {
+	const source = plans.find((p) => p.id === plan.sourcePlanID);
+	return plan.kind === 'rollback' && !(source && takesBack(plans, source));
+};
 export const hasOpenRollback = (plans: DeployPlan[], run: DeployPlan): boolean => plans.some((p) => p.kind === 'rollback' && p.sourcePlanID === run.id && isOpenPlan(p));
 
 /** Requests first (they wait for a person), then everything else newest first as the server sends it. */

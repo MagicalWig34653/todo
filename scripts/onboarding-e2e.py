@@ -7,25 +7,20 @@ records the sync and checks the command center. Staleness is simulated by moving
 database command given in --age-cmd. Usage: onboarding-e2e.py BASE_URL SESSION_TOKEN SAMPLE_REPO AGE_CMD
 (AGE_CMD is a shell command that receives the project id in $PROJECT_ID and ages the sync by 4 days.)
 """
-import base64, hashlib, json, os, re, secrets, subprocess, sys, urllib.parse, urllib.request
+import base64, hashlib, json, os, re, secrets, subprocess, sys, urllib.parse
+
+from e2e_lib import Checks, HTTP, decode_json, rpc as mcp_rpc
 
 base, session, repo, age_cmd = sys.argv[1:5]
-failures = []
 
-def check(name, cond, detail=""):
-    print(("ok   " if cond else "FAIL ") + name + ("" if cond else f" {detail}"))
-    if not cond: failures.append(name)
+check = Checks()
 
-def http(method, path, body=None, token=None, raw=False):
-    req = urllib.request.Request(base + path, method=method, data=json.dumps(body).encode() if body is not None else None,
-                                 headers={"Content-Type": "application/json", **({"Authorization": f"Bearer {token}"} if token else {})})
-    try:
-        with urllib.request.urlopen(req) as r: data = r.read()
-        return r.status, (data if raw else json.loads(data or b"null"))
-    except urllib.error.HTTPError as e:
-        data = e.read()
-        try: return e.code, json.loads(data)
-        except Exception: return e.code, data
+http_client = HTTP(base, follow_redirects=True)
+
+
+def http(method, path, body=None, token=None):
+    status, payload = http_client.bytes(method, path, body, token, headers={"Content-Type": "application/json"})
+    return status, decode_json(payload, fallback=payload) if payload else None
 
 # --- OAuth like an MCP client (RFC 7591 + PKCE) ---------------------------------------------------------------------
 redirect = "http://127.0.0.1:54321/callback"
@@ -50,9 +45,9 @@ access = tok["access_token"]
 
 n = 0
 def rpc(method, params=None):
-    global n; n += 1
-    st, r = http("POST", "/mcp", {"jsonrpc": "2.0", "id": n, "method": method, "params": params or {}}, token=access)
-    return r
+    global n
+    n += 1
+    return mcp_rpc(http_client, access, method, params, request_id=n)[1]
 def tool(name, args):
     r = rpc("tools/call", {"name": name, "arguments": args})["result"]
     text = r["content"][0]["text"]
@@ -115,9 +110,9 @@ def center():
 sync, summary = center()
 check("before record_sync the project is 'never' and counted stale", sync["state"] == "never" and summary["staleProjects"] == 1, (sync, summary))
 err, rec = tool("record_sync", {"projectID": pid, "summary": "Initial setup from ARBEITSPLAN.md", "repoRef": f"main@{head}", "agentName": "e2e-agent"})
-check("record_sync -> fresh", not err and rec["state"] == "fresh" and rec["repoRef"] == f"main@{head}", rec)
+check("record_sync -> fresh", not err and rec["state"] == "fresh" and rec["repoRef"] == f"main@{head}" and rec.get("lastSyncedBy") == "e2e-agent", rec)
 sync, summary = center()
-check("command center shows fresh and 0 stale", sync["state"] == "fresh" and summary["staleProjects"] == 0 and sync["lastSyncedBy"] == "e2e-agent", (sync, summary))
+check("command center shows fresh and 0 stale", sync["state"] == "fresh" and summary["staleProjects"] == 0, (sync, summary))
 
 subprocess.run(age_cmd, shell=True, check=True, env={**os.environ, "PROJECT_ID": pid})
 sync, summary = center()
@@ -132,5 +127,5 @@ check("a new record_sync makes it fresh again", sync["state"] == "fresh", sync)
 err, nf = tool("get_sync_status", {"projectID": "00000000-0000-4000-8000-000000000000"})
 check("unknown project -> not_found", err and nf == "not_found", nf)
 
-print("\nRESULT:", "FAILED " + ", ".join(failures) if failures else "all checks passed")
-sys.exit(1 if failures else 0)
+print("\nRESULT:", "FAILED " + ", ".join(check.failures) if check.failures else "all checks passed")
+sys.exit(1 if check.failures else 0)

@@ -14,8 +14,9 @@
 		class: className,
 		testid,
 		sheet = false,
-		large = false
-	}: { open?: boolean; title: string; children: Snippet; class?: string; testid?: string; sheet?: boolean; large?: boolean } = $props();
+		large = false,
+		beside = false
+	}: { open?: boolean; title: string; children: Snippet; class?: string; testid?: string; sheet?: boolean; large?: boolean; beside?: boolean } = $props();
 
 	let box = $state<HTMLDivElement | null>(null);
 	let overlay = $state<HTMLDivElement | null>(null);
@@ -35,7 +36,7 @@
 		if (large && overlay) {
 			document.body.appendChild(overlay);
 			for (const child of Array.from(document.body.children)) {
-				if (child === overlay || !(child instanceof HTMLElement) || child.hasAttribute('inert') || ['SCRIPT', 'STYLE', 'LINK'].includes(child.tagName)) continue;
+				if (child === overlay || !(child instanceof HTMLElement) || child.hasAttribute('inert') || child.hasAttribute('data-beside-dialog') || ['SCRIPT', 'STYLE', 'LINK'].includes(child.tagName)) continue;
 				child.setAttribute('inert', '');
 				inerted.push(child);
 			}
@@ -72,7 +73,7 @@
 		class={[
 			'motion-fade fixed inset-0 z-[60] flex justify-center',
 			large
-				? 'items-stretch bg-black/40 p-0 backdrop-blur-md md:items-center md:p-6 dark:bg-black/65'
+				? ['items-stretch bg-black/40 p-0 backdrop-blur-md md:items-center md:p-6 dark:bg-black/65', beside && 'menu:right-[380px]']
 				: ['overflow-y-auto bg-black/50 backdrop-blur-[2px]', sheet ? 'items-end p-0 sm:items-start sm:p-4 sm:pt-[12vh]' : 'items-start p-4 pt-[12vh]']
 		]}
 		data-large={large || undefined}
@@ -83,7 +84,7 @@
 		<div
 			bind:this={box}
 			role="dialog"
-			aria-modal="true"
+			aria-modal={!beside}
 			aria-label={title}
 			tabindex="-1"
 			data-testid={testid}
