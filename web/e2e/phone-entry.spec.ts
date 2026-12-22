@@ -91,7 +91,7 @@ test('desktop: the sidebar has a fixed button "Mit dem Brain sprechen" and says 
 	const nav = admin.getByRole('navigation', { name: 'Seitenleiste' });
 	const button = nav.getByTestId('phone-entry');
 	await expect(button).toBeVisible();
-	await expect(button).toHaveText(new RegExp(WORDING));
+	await expect(button).toHaveAccessibleName(new RegExp(WORDING));
 	await expect(button).toBeEnabled();
 	// No Mac runner reports the capability "sprache" in this stack: said next to the button, not hidden.
 	await expect(nav.getByTestId('phone-entry-note')).toContainText('Mac offline');
