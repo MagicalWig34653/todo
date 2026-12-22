@@ -1,0 +1,321 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Todolino – Übersicht mit Widgets (Konzept-Prototyp)</title>
+<link rel="stylesheet" href="tokens.css">
+<style>
+* { box-sizing: border-box; margin: 0; }
+html, body, #root { height: 100%; }
+body { background: var(--canvas); color: var(--text); font: 400 14px/1.45 var(--font-sans); -webkit-font-smoothing: antialiased; letter-spacing: -.005em; }
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+.app { display: grid; grid-template-columns: 248px 1fr; gap: var(--gap); padding: var(--gap); height: 100%; }
+.side { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-panel); padding: 14px 12px; display: flex; flex-direction: column; gap: 4px; box-shadow: var(--shadow); min-height: 0; overflow: hidden; }
+.brand { display: flex; align-items: center; gap: 10px; padding: 6px 8px 12px; font-weight: 600; font-size: 15px; letter-spacing: -.02em; }
+.logo { width: 28px; height: 28px; border-radius: 9px; background: var(--text); color: var(--panel); display: grid; place-items: center; font: 700 11px/1 var(--font-dot); letter-spacing: 0; }
+.btn-new { display: flex; align-items: center; gap: 8px; padding: 9px 12px; border-radius: var(--r-field); background: var(--accent); color: var(--accent-ink); font-weight: 600; margin-bottom: 8px; }
+.nav a { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 10px; color: var(--text-2); text-decoration: none; font-weight: 500; }
+.ico { width: 16px; height: 16px; flex: none; } .nav a .ico { opacity: .85; } .btn .ico, .btn-new .ico { width: 15px; height: 15px; } .w-h .chip .ico { width: 11px; height: 11px; }
+.nav a.on { background: var(--raised); color: var(--text); box-shadow: 0 0 0 1px var(--line); }
+.nav a .n { margin-left: auto; font: 500 12px var(--font-mono); background: var(--accent); color: var(--accent-ink); padding: 1px 7px; border-radius: 99px; }
+.cap { font: 500 12px/1 var(--font-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--text-3); }
+.side .cap { padding: 14px 10px 6px; }
+.proj { display: flex; align-items: center; gap: 9px; padding: 6px 10px; color: var(--text-2); font-weight: 500; border-radius: 9px; }
+.proj i { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+.proj.sub { padding-left: 26px; font-weight: 400; }
+.proj em { margin-left: auto; font: 400 12px var(--font-mono); color: var(--text-3); font-style: normal; }
+.me { margin-top: auto; display: flex; align-items: center; gap: 10px; padding: 8px; border-radius: 12px; background: var(--sunken); border: 1px solid var(--line); }
+.av { width: 28px; height: 28px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); display: grid; place-items: center; font: 600 12px var(--font-mono); flex: none; }
+.main { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-panel); box-shadow: var(--shadow); min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
+.main-in { padding: 26px 28px 28px; overflow: hidden; flex: 1; }
+.page-h { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 18px; flex-wrap: wrap; }
+.page-h .cap { margin-bottom: 8px; display: block; }
+h1 { font: 600 30px/1.05 var(--font-sans); letter-spacing: -.035em; }
+.sub { color: var(--text-2); margin-top: 8px; }
+.sub b { color: var(--text); font-weight: 500; } .sub .late { color: var(--bad); font-weight: 600; }
+.actions { display: flex; gap: 8px; align-items: center; }
+.btn { display: inline-flex; align-items: center; gap: 7px; padding: 8px 14px; border-radius: var(--r-pill); border: 1px solid var(--line-strong); font-weight: 500; background: transparent; }
+.btn.solid { background: var(--text); color: var(--panel); border-color: transparent; }
+.btn.accent { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
+.btn.sm { padding: 5px 11px; font-size: 12.5px; }
+.seg { display: inline-flex; padding: 3px; background: var(--sunken); border: 1px solid var(--line); border-radius: var(--r-pill); }
+.seg button { padding: 5px 12px; border-radius: var(--r-pill); font-size: 12.5px; color: var(--text-2); }
+.seg button.on { background: var(--raised); color: var(--text); box-shadow: 0 0 0 1px var(--line); }
+
+/* widget grid */
+.grid { display: grid; grid-template-columns: repeat(12, 1fr); gap: var(--gap); grid-auto-flow: row dense; }
+.w { grid-column: span 4; background: var(--raised); border: 1px solid var(--line); border-radius: var(--r-card); padding: var(--pad-card); position: relative; min-width: 0; display: flex; flex-direction: column; gap: 14px; }
+.w.s-small { grid-column: span 4; } .w.s-medium { grid-column: span 6; } .w.s-large { grid-column: span 12; }
+.w.greeting { grid-column: span 12; background: transparent; border: 0; padding: 0; }
+.w-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.w-h h2 { font: 600 14px/1.2 var(--font-sans); letter-spacing: -.01em; }
+.w-h .link { text-decoration: none; color: var(--text-2); font-size: 12.5px; color: var(--text-2); display: inline-flex; gap: 4px; align-items: center; border: 1px solid var(--line); border-radius: 99px; padding: 3px 10px; }
+.chip { display: inline-flex; align-items: center; gap: 6px; font: 500 12px var(--font-mono); padding: 3px 9px; border-radius: 99px; background: var(--sunken); border: 1px solid var(--line); color: var(--text-2); white-space: nowrap; }
+.chip.bad { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 40%, transparent); background: color-mix(in srgb, var(--bad) 10%, transparent); }
+.chip.ok { color: var(--ok); } .chip.accent { color: var(--accent); background: var(--accent-soft); border-color: transparent; }
+.dotnum { font: 700 76px/0.9 var(--font-dot); letter-spacing: 0; }
+.dotnum.sm { font-size: 40px; } .dotnum small { font-size: .42em; color: var(--text-3); margin-left: 4px; }
+.kpi { display: flex; align-items: flex-end; gap: 14px; }
+.muted { color: var(--text-2); } .faint { color: var(--text-3); } .mono { font-family: var(--font-mono); }
+.dots { display: flex; gap: 4px; align-items: center; }
+.dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--dot-off); flex: none; }
+.dots i.on { background: var(--text); } .dots i.acc { background: var(--accent); } .dots i.bad { background: var(--bad); } .dots i.ok { background: var(--ok); }
+.row { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.row + .row { border-top: 1px solid var(--line); }
+.rows .row { padding: 9px 0; }
+.rows .row:first-child { padding-top: 0; border-top: 0; } .rows .row:last-child { padding-bottom: 0; }
+.grow { flex: 1; min-width: 0; } .ell { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.t { font-weight: 500; } .small { font-size: 12.5px; }
+.date { width: 46px; height: 48px; border-radius: 10px; background: var(--sunken); border: 1px solid var(--line); display: grid; place-items: center; text-align: center; flex: none; line-height: 1; }
+.date b { font: 600 17px var(--font-dot); display: block; } .date span { font: 500 12px var(--font-mono); letter-spacing: .08em; color: var(--text-3); text-transform: uppercase; }
+.date.late { border-color: color-mix(in srgb, var(--bad) 45%, transparent); } .date.late b { color: var(--bad); }
+.pct { font: 500 12px var(--font-mono); width: 36px; text-align: right; flex: none; }
+.who { display: flex; align-items: center; gap: 10px; }
+.empty { border: 1px dashed var(--line-strong); border-radius: 14px; padding: 18px; text-align: center; color: var(--text-2); font-size: 13px; }
+.empty b { display: block; color: var(--text); margin-bottom: 3px; font-weight: 500; }
+.feed .row { align-items: flex-start; }
+.feed .ic { width: 30px; height: 30px; border-radius: 9px; background: var(--sunken); border: 1px solid var(--line); display: grid; place-items: center; font: 600 12px var(--font-mono); color: var(--text-2); flex: none; }
+.feed .ic.agent { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
+.flow { display: flex; align-items: stretch; gap: 0; overflow: hidden; flex: none; }
+.flow-stack { justify-content: space-between; }
+.step { flex: 1; min-width: 0; min-height: 120px; display: flex; flex-direction: column; justify-content: space-between; gap: 10px; padding: 14px; background: var(--sunken); border: 1px solid var(--line); border-radius: var(--r-tile); position: relative; }
+.step.hot { border-color: color-mix(in srgb, var(--accent) 55%, transparent); background: var(--accent-soft); }
+.step .name { font-weight: 500; font-size: 13px; }
+.link-d { flex: 0 0 22px; align-self: center; height: 2px; background: radial-gradient(circle, var(--text-3) 1px, transparent 1.4px) 0 50%/6px 2px repeat-x; }
+.flow-stack { display: flex; flex-direction: column; gap: 8px; flex: 1; }
+.flow-stack .step { min-height: 0; padding: 10px 14px; flex-direction: row; align-items: center; justify-content: space-between; }
+.later { opacity: .6; }
+.ring { position: relative; width: 84px; height: 84px; flex: none; }
+.ring svg { transform: rotate(-90deg); } .ring b { position: absolute; inset: 0; display: grid; place-items: center; font: 700 22px var(--font-dot); }
+/* edit mode */
+.w .ctl { display: none; position: absolute; top: 10px; right: 10px; gap: 6px; align-items: center; background: var(--panel); border: 1px solid var(--line-strong); border-radius: 99px; padding: 4px 6px; z-index: 3; box-shadow: var(--shadow); }
+.editing .w .ctl { display: flex; }
+.editing .w { outline: 1px dashed var(--line-strong); outline-offset: 3px; padding-top: 58px; } .editing .w.greeting { padding-top: 0; }
+.ctl button { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; color: var(--text-2); }
+.ctl button:hover { background: var(--sunken); color: var(--text); }
+.ctl .sz { display: inline-flex; background: var(--sunken); border-radius: 99px; padding: 2px; }
+.ctl .sz button { width: auto; height: 22px; padding: 0 8px; border-radius: 99px; font: 500 12px var(--font-mono); }
+.ctl .sz button.on { background: var(--raised); color: var(--text); box-shadow: 0 0 0 1px var(--line); }
+.w.hidden-w { opacity: .45; background: transparent; border-style: dashed; }
+.w.hidden-w > :not(.ctl):not(.w-h) { display: none; }
+.hint { display: none; margin-bottom: 14px; padding: 10px 14px; border-radius: var(--r-field); background: var(--accent-soft); color: var(--text); font-size: 13px; align-items: center; gap: 10px; }
+.editing .hint { display: flex; }
+/* phone */
+.phone .app { grid-template-columns: 1fr; padding: 8px 8px 0; gap: 8px; }
+.phone .side { display: none; }
+.phone .main { border-radius: 22px; }
+.phone .main-in { padding: 18px 14px 96px; }
+.phone h1 { font-size: 24px; }
+.phone .grid { grid-template-columns: 1fr; }
+.phone .w, .phone .w.s-small, .phone .w.s-medium, .phone .w.s-large { grid-column: 1 / -1; padding: 16px; }
+.phone .dotnum { font-size: 60px; }
+.phone .page-h { align-items: flex-start; }
+.tabbar { display: none; }
+.phone .tabbar { display: grid; grid-template-columns: repeat(5, 1fr); position: fixed; left: 8px; right: 8px; bottom: 8px; background: color-mix(in srgb, var(--raised) 92%, transparent); backdrop-filter: blur(14px); border: 1px solid var(--line-strong); border-radius: 22px; padding: 8px 4px 10px; box-shadow: var(--shadow); z-index: 10; }
+.tabbar a { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12px; color: var(--text-3); text-decoration: none; font-weight: 500; }
+.tabbar a.on { color: var(--text); } .tabbar a.on .ico { color: var(--accent); }
+.tabbar .ico { width: 20px; height: 20px; }
+.phone .flow { display: flex; flex-direction: column; gap: 8px; } .phone .link-d { display: none; } .phone .step { min-height: 0; flex: none; flex-direction: row; align-items: center; justify-content: space-between; padding: 10px 14px; } .phone .flow-stack, .phone .flow-stack.later { display: flex; flex-direction: column; gap: 8px; flex: none; } .phone .step .dotnum, .phone .step .dotnum.sm { font-size: 30px !important; }
+.phone .hide-phone { display: none !important; }
+/* board / card / settings */
+.cols { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--gap); }
+.phone .cols { grid-template-columns: 1fr; }
+.col { background: var(--sunken); border: 1px solid var(--line); border-radius: var(--r-card); padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+.col-h { display: flex; justify-content: space-between; align-items: center; padding: 2px 4px 4px; font-weight: 500; }
+.card { background: var(--raised); border: 1px solid var(--line); border-radius: var(--r-tile); padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; }
+.card .id { font: 500 12px var(--font-mono); color: var(--text-3); letter-spacing: .06em; }
+.card.q { border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
+.tabs { display: flex; gap: 22px; border-bottom: 1px solid var(--line); margin: 6px 0 18px; }
+.tabs a { padding: 8px 0 10px; color: var(--text-2); text-decoration: none; font-weight: 500; }
+.tabs a.on { color: var(--text); box-shadow: 0 2px 0 var(--accent); }
+.detail { display: grid; grid-template-columns: 1fr 300px; gap: 16px; }
+.phone .detail { grid-template-columns: 1fr; }
+.panel { background: var(--raised); border: 1px solid var(--line); border-radius: var(--r-card); padding: 18px; display: flex; flex-direction: column; gap: 14px; }
+.field { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 9px 0; border-top: 1px solid var(--line); }
+.field:first-of-type { border-top: 0; } .field .k { color: var(--text-2); }
+.btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.input { border: 1px solid var(--line-strong); background: var(--sunken); border-radius: var(--r-field); padding: 10px 14px; color: var(--text-3); display: flex; justify-content: space-between; }
+.set { display: grid; grid-template-columns: 230px 1fr; gap: 24px; }
+.phone .set { grid-template-columns: 1fr; }
+.setnav { display: flex; flex-direction: column; gap: 2px; }
+.setnav a { padding: 8px 12px; border-radius: 10px; color: var(--text-2); text-decoration: none; font-weight: 500; }
+.setnav a.on { background: var(--raised); color: var(--text); box-shadow: 0 0 0 1px var(--line); }
+.tiles { display: grid; grid-template-columns: 1fr 1fr; gap: var(--gap); }
+.phone .tiles { grid-template-columns: 1fr; }
+.tile { background: var(--raised); border: 1px solid var(--line); border-radius: var(--r-card); padding: 16px 18px; display: flex; flex-direction: column; gap: 4px; }
+.tile b { font-weight: 600; } .tile span { color: var(--text-2); font-size: 13px; }
+.sw { width: 38px; height: 22px; border-radius: 99px; background: var(--dot-off); position: relative; flex: none; }
+.sw::after { content: ''; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: var(--text); transition: .2s var(--ease); }
+.sw.on { background: var(--accent); } .sw.on::after { left: 19px; background: var(--accent-ink); }
+.swatches { display: flex; gap: 10px; } .swatches i { width: 22px; height: 22px; border-radius: 50%; display: block; box-shadow: 0 0 0 1px var(--line-strong); } .swatches i.on { box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--text); }
+
+.bellbtn { margin-left: auto; position: relative; width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; color: var(--text-2); border: 1px solid var(--line); }
+.bellbtn b { position: absolute; top: -4px; right: -4px; min-width: 16px; height: 16px; border-radius: 99px; background: var(--accent); color: var(--accent-ink); font: 600 12px/16px var(--font-mono); text-align: center; padding: 0 3px; }
+.side .pill { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: var(--r-field); border: 1px solid var(--line-strong); font-weight: 500; }
+.side .pill.call { border-color: color-mix(in srgb, var(--accent) 45%, transparent); color: var(--accent); }
+.side .pill.ai .ico { color: var(--accent); }
+.side .nav a { padding: 7px 10px; }
+.me .gear { margin-left: auto; color: var(--text-2); display: grid; place-items: center; width: 28px; height: 28px; }
+.empty .btn { margin-top: 10px; }
+.empty-side { margin: 4px 10px; padding: 12px; border: 1px dashed var(--line-strong); border-radius: 12px; color: var(--text-2); font-size: 13px; }
+.topbar { display: none; }
+.phone .topbar { display: flex; align-items: center; gap: 8px; padding: 2px 4px 0; }
+.phone .topbar .pill { display: inline-flex; align-items: center; gap: 7px; padding: 0 12px; height: 38px; border-radius: 99px; border: 1px solid var(--line-strong); font-weight: 500; }
+.phone .topbar .pill .ico { color: var(--accent); }
+.phone .topbar .round { width: 38px; height: 38px; border-radius: 50%; border: 1px solid var(--line-strong); display: grid; place-items: center; position: relative; }
+.phone .topbar .round.call { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
+.phone .topbar .round.plus { background: var(--accent); color: var(--accent-ink); border-color: transparent; margin-left: auto; }
+.phone .topbar .round b { position: absolute; top: -3px; right: -3px; min-width: 16px; height: 16px; border-radius: 99px; background: var(--accent); color: var(--accent-ink); font: 600 12px/16px var(--font-mono); text-align: center; padding: 0 3px; }
+.phone .topbar .av { width: 38px; height: 38px; font-size: 12px; }
+.phone .app { grid-template-rows: auto 1fr; }
+.full, .full body, .full #root { height: auto; } .full .app { height: auto; } .full .main { overflow: visible; } .full .main-in { overflow: visible; }
+.full .phone .tabbar { position: static; margin: 0 8px 8px; } .full .phone .main-in { padding-bottom: 20px; } .full .phone .app { padding-bottom: 8px; }
+.menu-list { display: flex; flex-direction: column; } .menu-list a { display: flex; align-items: center; gap: 12px; padding: 14px 4px; border-top: 1px solid var(--line); color: var(--text); text-decoration: none; font-weight: 500; } .menu-list a:first-child { border-top: 0; } .menu-list a span { margin-left: auto; color: var(--text-2); font-weight: 400; font-size: 12.5px; }
+.sheet { display: flex; flex-direction: column; gap: var(--gap); }
+.lrow { display: flex; align-items: flex-end; gap: 22px; flex-wrap: wrap; }
+.lcell { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; } .lcell .small { color: var(--text-2); max-width: 130px; }
+.phone .app.editing .w { padding-top: 58px; }
+.phone .editing .hint { flex-direction: column; align-items: flex-start; gap: 4px; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script>
+const q = new URLSearchParams(location.search);
+const theme = q.get('theme') || 'dark', device = q.get('device') || 'desktop', screen = 'dashboard';
+if (q.get('full') === '1') document.documentElement.classList.add('full');
+const edit = q.get('edit') === '1', emptyMode = q.get('empty') === '1', accentName = q.get('accent') || 'blue';
+document.documentElement.dataset.theme = theme;
+if (device === 'phone') document.body.classList.add('phone');
+if (accentName === 'amber') { const r = document.documentElement.style; r.setProperty('--accent', theme === 'dark' ? '#f2b65c' : '#b86a00'); r.setProperty('--accent-ink', theme === 'dark' ? '#14110a' : '#fff'); r.setProperty('--accent-soft', theme === 'dark' ? 'rgba(242,182,92,.15)' : 'rgba(184,106,0,.11)'); }
+
+const I = (d) => `<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+const ICON = {
+  home: I('<rect x="3" y="3" width="7" height="9" rx="2"/><rect x="14" y="3" width="7" height="5" rx="2"/><rect x="14" y="12" width="7" height="9" rx="2"/><rect x="3" y="16" width="7" height="5" rx="2"/>'),
+  you: I('<path d="M12 3l1.8 4.6L18.5 9l-4.7 1.4L12 15l-1.8-4.6L5.5 9l4.7-1.4z"/><path d="M19 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/>'),
+  task: I('<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M8.5 12.5l2.5 2.5 4.5-5"/>'),
+  proj: I('<path d="M4 5h6v5H4zM14 14h6v5h-6zM7 10v6.5a1.5 1.5 0 0 0 1.5 1.5H14"/>'),
+  search: I('<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4-4"/>'),
+  plus: I('<path d="M12 5v14M5 12h14"/>'), up: I('<path d="M6 14l6-6 6 6"/>'), down: I('<path d="M6 10l6 6 6-6"/>'),
+  bell: I('<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2H4.5z"/><path d="M10 21h4"/>'), call: I('<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/>'), gear: I('<circle cx="12" cy="12" r="3"/><path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M18.4 5.6l-1.8 1.8M7.4 16.6l-1.8 1.8"/>'), chart: I('<path d="M4 19V9M10 19V5M16 19v-7M21 19H3"/>'),
+  eye: I('<path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="2.6"/>'),
+  eyeoff: I('<path d="M3 3l18 18M10.6 6.2A9.8 9.8 0 0 1 12 6c6.4 0 10 6 10 6a17 17 0 0 1-3 3.6M6.4 7.8C3.8 9.6 2 12 2 12s3.6 6.5 10 6.5c1.5 0 2.9-.3 4.1-.9"/>'),
+  arrow: I('<path d="M7 17L17 7M9 7h8v8"/>'), sliders: I('<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>'),
+};
+
+const dot = (n, total, cls = 'on', len = 20) => { const f = Math.round(n / total * len); return `<span class="dots">${Array.from({ length: len }, (_, i) => `<i class="${i < f ? cls : ''}"></i>`).join('')}</span>`; };
+function ringDots(pct, n = 28, r = 36) { let out = ''; for (let k = 0; k < n; k++) { const a = (k / n) * Math.PI * 2, on = k < Math.round(n * pct / 100); out += `<circle cx="${(42 + r * Math.cos(a)).toFixed(1)}" cy="${(42 + r * Math.sin(a)).toFixed(1)}" r="${on ? 3 : 2.2}" fill="${on ? 'var(--accent)' : 'var(--dot-off)'}"/>`; } return `<svg width="84" height="84" viewBox="0 0 84 84">${out}</svg>`; }
+const COLORS = { Website: '#b07cf0', App: '#e9b23c', Marke: '#4ea1ff', Kampagne: '#ef6b6b' };
+const PROJECTS = [
+  ['Hofladen-Webshop', 65, '#b07cf0', 'Hofgut Linde'], ['Kita-App', 30, '#e9b23c', 'Kita Sonnenhügel'], ['Vereinsfest', 80, '#4ea1ff', 'Schützenverein'], ['Herbstmarkt', 15, '#ef6b6b', 'Stadtmarketing'],
+];
+const WIDGETS = {
+  greeting: { title: 'Begrüßung', render: () => `<div class="page-h" style="margin:0"><div><span class="cap">Übersicht</span><h1>Guten Morgen, Jonas</h1><p class="sub"><b>Montag, 21. Dezember</b> · ${emptyMode ? 'noch keine Aufgaben' : '11 offene Aufgaben · <span class="late">1 überfällig</span>'}</p></div></div>` },
+  openTasks: { title: 'Offene Aufgaben', render: (s) => emptyMode ? emptyBox('Keine offenen Aufgaben', 'Lege eine Aufgabe an – sie erscheint hier.', 'Aufgabe erstellen') : `
+    <div class="w-h"><h2>Offene Aufgaben</h2><a class="link" href="#">Alle Aufgaben ${ICON.arrow}</a></div>
+    <div class="kpi"><span class="dotnum">11</span></div>
+    ${s === 'small' && device === 'desktop' ? '' : `<div class="rows"><div class="row small"><span class="t grow ell">Flyer texten</span><span class="chip bad">vor 4 Tagen</span></div><div class="row small"><span class="t grow ell">Elternkonto</span><span class="chip">morgen</span></div></div>`}
+    <div class="dots" style="gap:3px">${dot(3, 14, 'acc', 26)}</div><div class="small muted" style="display:flex;gap:14px"><span>3 erledigt</span><span>4 in Arbeit</span><span>7 offen</span></div>` },
+  projects: { title: 'Projekte im Plan', render: () => emptyMode ? emptyBox('Noch keine Projekte', 'Sobald du ein Projekt anlegst, siehst du hier seinen Fortschritt.', 'Projekt anlegen') : `
+    <div class="w-h"><h2>Projekte im Plan</h2><a class="link" href="#">Alle Projekte ${ICON.arrow}</a></div>
+    <div class="kpi"><span class="dotnum">3<small>/4</small></span><span class="small muted" style="padding-bottom:6px">liegen im Zeitplan</span></div>
+    <div class="rows">${PROJECTS.map(([n, p, c]) => `<div class="row small"><i style="width:8px;height:8px;border-radius:50%;background:${c};flex:none"></i><span class="grow ell t">${n}</span>${dot(p, 100, p < 20 ? 'bad' : 'on', 10)}<span class="pct">${p}%</span></div>`).join('')}</div>
+    <div class="small" style="color:var(--bad)">Herbstmarkt hat Verzug</div>` },
+  utilization: { title: 'Auslastung', render: () => emptyMode ? emptyBox('Noch keine Meldung', 'Sobald dein Mac Plätze und Konten meldet, siehst du hier, wer gerade arbeitet.', 'Plätze einrichten') : `
+    <div class="w-h"><h2>Auslastung</h2><a class="link" href="#">Plätze ${ICON.arrow}</a></div>
+    <div class="rows">
+      <div class="row small"><span class="grow muted">Agenten im Einsatz</span><span class="mono"><b style="color:var(--text);font-weight:500">3</b></span></div>
+      <div style="display:flex;flex-direction:column;gap:7px" class="row"><div class="row" style="width:100%;border:0"><span class="grow muted small">Plätze belegt</span><span class="mono small"><b style="color:var(--text);font-weight:500">5</b> von 8</span></div>${dot(5, 8, 'acc', 24)}</div>
+      <div class="row small"><span class="grow muted">Nutzbare Claude-Konten</span><span class="mono">2 (Nr. 4 und 7)</span></div>
+      <div class="row small"><span class="grow muted">Codex-Kontingent</span><span class="mono">28 % von 40 %</span></div>
+      <div class="row small"><span class="grow muted">Freier Speicher am Mac</span><span class="mono">120 GB</span></div>
+    </div>
+    <div class="small faint">Stand vor 3 Minuten · Ein Agent wartet auf deine Antwort.</div>` },
+  dueThisWeek: { title: 'Fällig diese Woche', render: () => emptyMode ? emptyBox('Diese Woche ist frei', 'Aufgaben mit Termin erscheinen hier.', 'Aufgabe mit Termin erstellen') : `
+    <div class="w-h"><h2>Fällig diese Woche</h2><a class="link" href="#">Alle Aufgaben ${ICON.arrow}</a></div>
+    <div class="rows">${[['Do', '17', 'Flyer texten', 'Herbstmarkt · in Arbeit', 'vor 4 Tagen', 1], ['Di', '22', 'Elternkonto', 'Kita-App · in Arbeit', '', 0], ['Mi', '23', 'Warenkorb bauen', 'Hofladen-Webshop · in Arbeit', '', 0], ['Mi', '23', 'Programmheft', 'Vereinsfest · in Arbeit', '', 0], ['Do', '24', 'Schnittstelle Dienstplan', 'Kita-App · in Arbeit', '', 0]].map(([d, n, t, m, late, isLate]) => `<div class="row"><div class="date ${isLate ? 'late' : ''}"><div><b>${n}</b><span>${d}</span></div></div><div class="grow"><div class="t ell">${t}</div><div class="small muted ell">${m}</div></div>${late ? `<span class="chip bad">${late}</span>` : ''}</div>`).join('')}</div>` },
+  activity: { title: 'Aktivität', render: () => emptyMode ? emptyBox('Noch nichts passiert', 'Fortschritt, Fragen und Ergebnisse deiner Projekte erscheinen hier.', 'Zu den Projekten') : `
+    <div class="w-h"><h2>Aktivität</h2><a class="link" href="#">Gesamte Aktivität ${ICON.arrow}</a></div>
+    <div class="feed rows">${[['AG', 'Agent', 'Schnittstelle Dienstplan: 60 % erreicht', 'Kita-App · vor 12 Min.'], ['AG', 'Agent', 'Frage gestellt: Seitenfenster oder eigene Seite?', 'Hofladen-Webshop · vor 31 Min.'], ['JB', '', 'Sortiment erfasst', 'Hofladen-Webshop · gestern'], ['AG', 'Agent', 'Drei Layouts skizziert', 'Vereinsfest · gestern']].map(([i, a, t, m]) => `<div class="row"><span class="ic ${a ? 'agent' : ''}">${i}</span><div class="grow"><div class="t small">${t}</div><div class="small faint">${m}</div></div></div>`).join('')}</div>` },
+  nextDone: { title: 'Als Nächstes fertig', render: () => emptyMode ? emptyBox('Noch kein Meilenstein geplant', 'Lege in einem Projekt einen Meilenstein mit Datum an, dann steht er hier.', 'Zu den Projekten') : `
+    <div class="w-h"><h2>Als Nächstes fertig</h2></div>
+    <div class="row" style="gap:16px"><div class="ring">${ringDots(80)}<b>80</b></div><div class="grow"><div class="t">Vereinsfest</div><div class="small muted">8 von 10 Aufgaben erledigt</div><div class="small faint" style="margin-top:6px">Meilenstein „Eröffnung“ · 9. Januar · noch 19 Tage</div></div></div>` },
+  flow: { title: 'Ablauf', render: () => `
+    <div class="w-h"><h2>Ablauf</h2><span class="chip">${emptyMode ? 'nichts unterwegs' : '8 Aufgaben unterwegs'}</span><a class="link" href="#">Pipeline ${ICON.arrow}</a></div>
+    <div class="flow">
+      ${step('Bereit', emptyMode ? 0 : 3)}<span class="link-d"></span>
+      <div class="flow-stack">${step('In Arbeit', emptyMode ? 0 : 3, true, 1)}${step('Wartet auf dich', emptyMode ? 0 : 1, false, 1)}</div><span class="link-d"></span>
+      ${step('Test', emptyMode ? 0 : 1)}<span class="link-d"></span>${step('Abnahme', emptyMode ? 0 : 1)}<span class="link-d"></span>
+      <div class="flow-stack later">${step('Einbau', 0, false, 1)}${step('Version', 0, false, 1)}${step('Im Einsatz', 0, false, 1)}</div>
+    </div>${emptyMode ? '<div class="empty"><b>Gerade ist nichts unterwegs</b>Sobald Aufgaben bereitstehen oder bearbeitet werden, erscheinen sie hier.</div>' : ''}` },
+};
+function step(name, n, hot = false, compact = 0) { return compact ? `<div class="step ${hot && n ? 'hot' : ''}"><span class="name">${name}</span><span class="dotnum sm">${n}</span></div>` : `<div class="step ${hot ? 'hot' : ''}"><span class="name">${name}</span><span class="dotnum" style="font-size:44px">${n}</span></div>`; }
+function emptyBox(t, d, act) { return `<div class="empty" style="margin:auto 0"><b>${t}</b>${d}${act ? `<div><button class="btn sm">${act}</button></div>` : ''}</div>`; }
+
+const DEFAULT = [
+  { id: 'greeting', visible: true, size: 'large' }, { id: 'openTasks', visible: true, size: 'small' }, { id: 'projects', visible: true, size: 'small' }, { id: 'utilization', visible: true, size: 'small' },
+  { id: 'flow', visible: true, size: 'large' }, { id: 'dueThisWeek', visible: true, size: 'small' }, { id: 'activity', visible: true, size: 'small' }, { id: 'nextDone', visible: true, size: 'small' },
+];
+let layout = JSON.parse(localStorage.getItem('todolino.dashboard.proto') || 'null') || DEFAULT.map((x) => ({ ...x }));
+if (q.get('hide') === 'all') layout.forEach((x) => { if (x.id !== 'greeting') x.visible = false; });
+else if (q.get('hide')) q.get('hide').split(',').forEach((id) => { const w = layout.find((x) => x.id === id); if (w) w.visible = false; });
+if (q.get('order')) { const ids = q.get('order').split(','); layout = [...ids.map((id) => layout.find((x) => x.id === id)).filter(Boolean), ...layout.filter((x) => !ids.includes(x.id))]; }
+let editing = edit;
+const save = () => localStorage.setItem('todolino.dashboard.proto', JSON.stringify(layout));
+
+function side(active) {
+  const projs = emptyMode ? `<div class="empty-side">Noch keine Projekte.<div style="margin-top:8px"><button class="btn sm">${ICON.plus}Projekt anlegen</button></div></div>` : PROJECTS.map(([n, , c]) => `<div class="proj"><i style="background:${c}"></i>${n}<em>${n === 'Hofladen-Webshop' ? 4 : 3}</em></div>`).join('');
+  const tool = (k, i, l) => `<a class="${active === k ? 'on' : ''}" href="#">${ICON[i]}${l}</a>`;
+  return `<aside class="side"><div class="brand"><img src="../../../../web/static/favicon.svg" width="28" height="28" alt="">Todolino<a class="bellbtn" href="#" aria-label="Mitteilungen">${ICON.bell}${emptyMode ? '' : '<b>2</b>'}</a></div>
+    <div class="btn-new">${ICON.plus}Aufgabe erstellen</div>
+    <div class="pill ai">${ICON.you}Assistent</div><div class="pill call" style="margin-top:6px">${ICON.call}Mit dem Brain sprechen</div>
+    <nav class="nav" style="margin-top:8px">
+      <a class="${active === 'dashboard' ? 'on' : ''}" href="#">${ICON.home}Übersicht</a>
+      <a href="#">${ICON.you}Für dich${emptyMode ? '' : '<span class="n">1</span>'}</a><a href="#">${ICON.task}Aufgaben</a><a class="${active === 'board' || active === 'card' ? 'on' : ''}" href="#">${ICON.proj}Projekte</a><a href="#">${ICON.search}Suche</a>
+    </nav>
+    <div class="cap">Auswertungen</div>
+    <nav class="nav">${tool('pipeline', 'arrow', 'Pipeline')}${tool('activity', 'eye', 'Aktivität')}${tool('seats', 'sliders', 'Plätze')}${tool('costs', 'chart', 'Kosten')}</nav>
+    <div class="cap">Meine Projekte</div>
+    ${projs}
+    <div class="me"><span class="av">JB</span><div><div class="t small">Jonas Berger</div><div class="small faint">Team Hofgut</div></div><a class="gear" href="#" aria-label="Einstellungen">${ICON.gear}</a></div></aside>`;
+}
+function tabbar(active) { const t = [['dashboard', 'home', 'Übersicht'], ['you', 'you', 'Für dich'], ['task', 'task', 'Aufgaben'], ['board', 'proj', 'Projekte'], ['search', 'search', 'Suche']]; return `<nav class="tabbar">${t.map(([k, i, l]) => `<a class="${(active === k || (k === 'board' && active === 'card')) ? 'on' : ''}" href="#">${ICON[i]}${l}</a>`).join('')}</nav>`; }
+
+function topbar() { return `<div class="topbar"><span class="pill">${ICON.you}Assistent</span><span class="round call" aria-label="Mit dem Brain sprechen">${ICON.call}</span><span class="round" aria-label="Mitteilungen">${ICON.bell}${emptyMode ? '' : '<b>2</b>'}</span><span class="round plus" aria-label="Aufgabe erstellen">${ICON.plus}</span><span class="av" aria-label="Konto und Einstellungen">JB</span></div>`; }
+function dashboard() {
+  const g = layout.find((x) => x.id === 'greeting');
+  const body = layout.filter((x) => x.id !== 'greeting');
+  const gHtml = g && (g.visible || editing) ? `<div class="page-h"><div style="flex:1;min-width:0">${WIDGETS.greeting.render().replace('class="page-h" style="margin:0"', 'style="margin:0"')}</div>
+    <div class="actions">${editing ? `<button class="btn sm">Zurücksetzen</button><button class="btn accent sm">Fertig</button>` : `<button class="btn sm">${ICON.sliders}Anpassen</button>`}</div></div>` : '';
+  const hint = `<div class="hint"><b>Übersicht anpassen:</b> Mit dem Auge blendest du Widgets aus, mit S · M · L änderst du die Größe, mit den Pfeilen verschiebst du sie. Gespeichert wird automatisch.</div>`;
+  const cards = body.filter((x) => editing || x.visible).map((x) => `<section class="w s-${x.size} ${x.visible ? '' : 'hidden-w'} ${x.id}" data-id="${x.id}">
+    <div class="ctl"><button title="Nach oben" aria-label="Nach oben">${ICON.up}</button><button title="Nach unten" aria-label="Nach unten">${ICON.down}</button>
+      <span class="sz">${['small', 'medium', 'large'].map((s) => `<button class="${x.size === s ? 'on' : ''}" data-size="${s}" aria-pressed="${x.size === s}" aria-label="Größe ${{ small: 'klein', medium: 'mittel', large: 'groß' }[s]}">${{ small: 'S', medium: 'M', large: 'L' }[s]}</button>`).join('')}</span>
+      <button title="${x.visible ? 'Ausblenden' : 'Einblenden'}" aria-label="${x.visible ? 'Ausblenden' : 'Einblenden'}">${x.visible ? ICON.eye : ICON.eyeoff}</button></div>
+    ${x.visible ? WIDGETS[x.id].render(x.size) : `<div class="w-h"><h2>${WIDGETS[x.id].title}</h2><span class="chip">ausgeblendet</span></div>`}</section>`).join('');
+  const emptyAll = !body.some((x) => x.visible) && !editing ? `<div style="grid-column:1/-1;display:flex;flex-direction:column;padding:32px 0">` + emptyBox('Alle Widgets sind ausgeblendet', 'Tippe auf „Anpassen“, um Widgets wieder einzublenden – oder setze die Übersicht zurück.', 'Anpassen') : '';
+  return `<div class="main-in" id="dash" class="${editing ? 'editing' : ''}">${gHtml}${hint}<div class="grid">${cards}${emptyAll}</div></div>`;
+}
+const screens = { dashboard };
+
+// Working interactions (prototype): eye, size, move, edit toggle. Persisted in localStorage.
+const root = document.getElementById('root');
+function rerender() { root.innerHTML = `<div class="app ${editing ? 'editing' : ''}">${side(screen)}${topbar()}<main class="main">${screens[screen]()}</main></div>${tabbar(screen)}`; }
+rerender();
+root.addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  const sec = b.closest('.w'); const id = sec?.dataset.id; const i = layout.findIndex((x) => x.id === id);
+  if (b.dataset.size && i >= 0) layout[i].size = b.dataset.size;
+  else if (b.getAttribute('aria-label') === 'Nach oben' && i > 1) [layout[i - 1], layout[i]] = [layout[i], layout[i - 1]];
+  else if (b.getAttribute('aria-label') === 'Nach unten' && i >= 0 && i < layout.length - 1) [layout[i + 1], layout[i]] = [layout[i], layout[i + 1]];
+  else if (/ausblenden|einblenden/i.test(b.getAttribute('aria-label') || '') && i >= 0) layout[i].visible = !layout[i].visible;
+  else if (/Anpassen/.test(b.textContent)) editing = true;
+  else if (/Fertig/.test(b.textContent)) editing = false;
+  else if (/Zurücksetzen/.test(b.textContent) && screen === 'dashboard') layout = DEFAULT.map((x) => ({ ...x }));
+  else return;
+  save(); rerender();
+});
+</script>
+</body>
+</html>
