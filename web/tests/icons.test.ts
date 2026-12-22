@@ -3,12 +3,21 @@ import { inflateSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 
 const file = (name: string) => readFileSync(new URL(`../static/${name}`, import.meta.url));
-const design = (name: string) => readFileSync(new URL(`../../design/icon/${name}`, import.meta.url), 'utf8');
+const apple = (name: string) => readFileSync(new URL(`../../design/icon/apple/${name}`, import.meta.url));
 
 type Rgba = [number, number, number, number];
 const rgb = (hex: string): Rgba => [...[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)), 255] as Rgba;
-const NAVY = rgb('#1C2646');
-const RED = rgb('#E9412B');
+
+// Card AB57FEDE: B2 (dot grid, two rows under the check) is the logo, B (one row) replaces it at small sizes.
+const SMALL_MAX = 64; // pixels
+const COLOURS = {
+	light: { background: rgb('#ECEAE5'), dot: rgb('#1A1A1C'), accent: rgb('#C2410C') },
+	dark: { background: rgb('#121214'), dot: rgb('#F5F4F0'), accent: rgb('#FF6B35') },
+	tinted: { background: rgb('#000000'), dot: rgb('#FFFFFF'), accent: rgb('#A0A0A0') }
+};
+// Upper lit row of each grid column; B2 also lights the row below.
+const LARGE = { box: 100, start: 17.6, pitch: 7.2, rows: [5, 6, 7, 8, 7, 6, 5, 4, 3, 2], accentFrom: 7 };
+const SMALL = { box: 16, start: 2, pitch: 3, rows: [2, 3, 2, 1, 0], accentFrom: 3 };
 
 /** Decodes the 8 bit RGB/RGBA, non interlaced PNGs this project ships. */
 function png(buf: Buffer) {
@@ -58,8 +67,28 @@ function icoEntries() {
 	return Array.from({ length: ico.readUInt16LE(4) }, (_, i) => {
 		const at = 6 + i * 16;
 		const offset = ico.readUInt32LE(at + 12);
-		return { size: ico[at], image: png(ico.subarray(offset, offset + ico.readUInt32LE(at + 8))) };
+		return { size: ico[at], buf: ico.subarray(offset, offset + ico.readUInt32LE(at + 8)) };
 	});
+}
+
+/** Samples every grid cell of a shipped raster: the check must be B below SMALL_MAX and B2 above it. */
+function expectMark(buf: Buffer, label: string, size: number, scale = 1, theme: keyof typeof COLOURS = 'light') {
+	const image = png(buf);
+	expect(image, label).toMatchObject({ w: size, h: size });
+	const at = image.pixels();
+	const small = size <= SMALL_MAX;
+	const grid = small ? SMALL : LARGE;
+	const colours = COLOURS[theme];
+	const px = (unit: number) => Math.floor((unit / grid.box) * size * scale + (size * (1 - scale)) / 2);
+	for (let column = 0; column < grid.rows.length; column++)
+		for (let row = 0; row < grid.rows.length; row++) {
+			const lit = row === grid.rows[column] || (!small && row === grid.rows[column] + 1);
+			const pixel = at(px(grid.start + column * grid.pitch), px(grid.start + row * grid.pitch));
+			const expected = column >= grid.accentFrom ? colours.accent : colours.dot;
+			const where = `${label} column ${column} row ${row}: ${pixel}`;
+			if (lit) expect(distance(pixel, expected), where).toBeLessThan(50);
+			else expect(Math.min(distance(pixel, colours.dot), distance(pixel, colours.accent)), where).toBeGreaterThan(50);
+		}
 }
 
 describe('PWA icons', () => {
@@ -74,7 +103,7 @@ describe('PWA icons', () => {
 		expect(purposes).toEqual(new Set(['any', 'maskable']));
 		for (const icon of manifest.icons as { src: string; sizes: string; type: string }[]) {
 			// Chrome treats icon URLs as immutable: installed apps only notice new artwork under a new URL.
-			expect(icon.src).toMatch(/^\/[\w-]+\.png\?v=2$/);
+			expect(icon.src).toMatch(/^\/[\w-]+\.png\?v=3$/);
 			const buf = file(icon.src.slice(1).split('?')[0]);
 			expect(icon.type).toBe('image/png');
 			const [w, h] = icon.sizes.split('x').map(Number);
@@ -82,70 +111,32 @@ describe('PWA icons', () => {
 		}
 	});
 
-	it('ships opaque square PNGs showing the block check (apple-touch 180, 192, 512, maskable)', () => {
-		for (const [name, size] of [['apple-touch-icon.png', 180], ['icon-192.png', 192], ['icon-512.png', 512], ['maskable-512.png', 512]] as const) {
-			const image = png(file(name));
-			expect(image, name).toMatchObject({ w: size, h: size, opaque: true });
-			const at = image.pixels();
-			let navy = 0;
-			let red = 0;
-			for (let y = 0; y < size; y++)
-				for (let x = 0; x < size; x++) {
-					if (distance(at(x, y), NAVY) <= 4) navy++;
-					if (distance(at(x, y), RED) <= 4) red++;
-				}
-			// Three dark blocks and one red block, each well above a tenth of the canvas width.
-			expect(red / (size * size), name).toBeGreaterThan(0.025);
-			expect(navy / red, name).toBeGreaterThan(2.5);
+	it('shows B2 on the large app icons, opaque', () => {
+		for (const [name, size, scale] of [['apple-touch-icon.png', 180, 1], ['icon-192.png', 192, 1], ['icon-512.png', 512, 1], ['maskable-512.png', 512, 0.8]] as const) {
+			expect(png(file(name)).opaque, name).toBe(true);
+			expectMark(file(name), name, size, scale);
 		}
 	});
 
-	it('keeps the maskable motif inside the safe circle with reserve', () => {
-		const image = png(file('maskable-512.png'));
-		const at = image.pixels();
-		let farthest = 0;
-		for (let y = 0; y < 512; y++) {
-			const background = at(0, y); // full-bleed vertical gradient
-			for (let x = 0; x < 512; x++) if (distance(at(x, y), background) > 24) farthest = Math.max(farthest, Math.hypot(x + 0.5 - 256, y + 0.5 - 256));
-		}
-		expect(farthest).toBeGreaterThan(150);
-		expect(farthest / 512).toBeLessThanOrEqual(0.39); // safe zone is 0.40
-	});
-
-	it('ships a 16/32/48 favicon.ico drawn on the pixel grid', () => {
+	it('shows the single row B in favicon.ico 16/32/48', () => {
 		const entries = icoEntries();
 		expect(entries.map((e) => e.size)).toEqual([16, 32, 48]);
-		for (const { size, image } of entries) {
-			expect(image).toMatchObject({ w: size, h: size });
-			const at = image.pixels();
-			const k = size / 16;
-			// 16 px grid: four 4 × 4 blocks, 3 px apart, with the shared pixel left open as a gap.
-			const blocks = [[1, 6], [4, 9], [7, 6], [10, 3]];
-			const gaps = [[4, 9], [7, 9], [10, 6]];
-			for (let y = 3 * k; y < 13 * k; y++)
-				for (let x = k; x < 15 * k; x++) {
-					const gx = Math.floor(x / k);
-					const gy = Math.floor(y / k);
-					const gap = gaps.some(([px, py]) => px === gx && py === gy);
-					const block = gap ? -1 : blocks.findIndex(([bx, by]) => gx >= bx && gx < bx + 4 && gy >= by && gy < by + 4);
-					const pixel = at(x, y);
-					if (block >= 0) expect(pixel, `${size}px ${x},${y}`).toEqual(block === 3 ? RED : NAVY);
-					else expect(pixel[2] < 120 && pixel[0] > 240 && pixel[1] > 180, `${size}px yellow at ${x},${y}: ${pixel}`).toBe(true);
-				}
-		}
+		for (const { size, buf } of entries) expectMark(buf, `favicon.ico ${size}`, size);
 	});
 
-	it('draws favicon.svg in the colours of both schemes and keeps it equal to the design source', () => {
-		const svg = file('favicon.svg').toString();
-		expect(svg).toBe(design('favicon.svg'));
-		const [light, dark] = svg.split('@media (prefers-color-scheme:dark)');
-		for (const colour of ['#FFD94F', '#FFBC1C', '#1C2646', '#E9412B']) expect(light).toContain(colour);
-		for (const colour of ['#1E1C17', '#0D0C09', '#FFCB33', '#FF6549']) expect(dark).toContain(colour);
+	it('draws favicon.svg as B and logo.svg as B2, both following the colour scheme', () => {
+		for (const [name, lit] of [['favicon.svg', [3, 2]], ['logo.svg', [14, 6]]] as const) {
+			const svg = file(name).toString();
+			expect([svg.match(/<circle class="dot"/g)?.length, svg.match(/<circle class="accent"/g)?.length], name).toEqual(lit);
+			const [light, dark] = svg.split('@media (prefers-color-scheme:dark)');
+			for (const colour of ['#ECEAE5', '#1A1A1C', '#C2410C']) expect(light, name).toContain(colour);
+			for (const colour of ['#121214', '#F5F4F0', '#FF6B35']) expect(dark, name).toContain(colour);
+		}
 	});
 
 	it('links exactly these icons in app.html and nowhere else', () => {
 		const html = readFileSync(new URL('../src/app.html', import.meta.url), 'utf8');
-		for (const needle of ['favicon.svg?v=2', 'favicon.ico?v=2', 'sizes="16x16 32x32 48x48"', 'apple-touch-icon.png?v=2', 'prefers-color-scheme: light', 'prefers-color-scheme: dark']) {
+		for (const needle of ['favicon.svg?v=3', 'favicon.ico?v=3', 'sizes="16x16 32x32 48x48"', 'apple-touch-icon.png?v=3', 'prefers-color-scheme: light', 'prefers-color-scheme: dark']) {
 			expect(html).toContain(needle);
 		}
 		// The layout used to add the Svelte logo as a further tab icon.
@@ -154,25 +145,39 @@ describe('PWA icons', () => {
 	});
 });
 
-describe('Apple icon source design/icon/Todo.icon', () => {
-	type Node = { name?: string; fill?: unknown; 'fill-specializations'?: { appearance?: string; value: unknown }[]; 'image-name'?: string; layers?: Node[]; groups?: Node[] };
-	const icon: Node = JSON.parse(design('Todo.icon/icon.json'));
+describe('logo in the PWA', () => {
+	const source = (path: string) => readFileSync(new URL(`../src/lib/components/${path}`, import.meta.url), 'utf8');
 
-	it('lists the red block first, because the first group is drawn in front', () => {
-		expect(icon.groups?.map((g) => g.layers?.map((l) => l['image-name']))).toEqual([['block-next.svg'], ['blocks-done.svg']]);
+	it('shows B2 on the sign-in shell and the single-row B beside the name in the sidebar', () => {
+		expect(source('app/AuthShell.svelte')).toContain('src="/logo.svg?v=3"');
+		expect(source('Sidebar.svelte')).toContain('src="/favicon.svg?v=3"');
+	});
+});
+
+describe('Apple app icon design/icon/apple', () => {
+	type Entry = { filename: string; size: string; scale?: string; idiom: string; platform?: string; appearances?: { value: 'dark' | 'tinted' }[] };
+	const entries = (): Entry[] => JSON.parse(apple('AppIcon.appiconset/Contents.json').toString()).images;
+	const pixels = (e: Entry) => Number(e.size.split('x')[0]) * Number((e.scale ?? '1x').replace('x', ''));
+
+	it('covers iOS (light, dark, tinted), macOS and watchOS from 40/16/44 px to 1024', () => {
+		const sizes = (platform: string) => new Set(entries().filter((e) => (e.platform ?? e.idiom) === platform).map(pixels));
+		for (const [platform, needed] of [['ios', [40, 58, 60, 80, 87, 120, 180, 1024]], ['mac', [16, 32, 64, 128, 256, 512, 1024]], ['watchos', [48, 55, 58, 80, 88, 1024]]] as const)
+			for (const size of needed) expect(sizes(platform), `${platform} ${size}`).toContain(size);
+		expect(new Set(entries().filter((e) => e.platform === 'ios').map((e) => e.appearances?.[0].value))).toEqual(new Set([undefined, 'dark', 'tinted']));
 	});
 
-	it('never puts a plain fill beside the appearance variants, which would override them', () => {
-		const nodes = [icon, ...(icon.groups ?? []).flatMap((g) => [g, ...(g.layers ?? [])])];
-		for (const node of nodes) expect(node.fill, node.name ?? 'root').toBeUndefined();
-		for (const node of [icon, ...(icon.groups ?? []).flatMap((g) => g.layers ?? [])]) {
-			expect(node['fill-specializations']?.map((s) => s.appearance), node.name ?? 'root').toEqual([undefined, 'dark', 'tinted']);
+	it('draws B up to 64 px and B2 above, in every entry', () => {
+		for (const e of entries()) {
+			const size = pixels(e);
+			const small = size <= SMALL_MAX;
+			const scale = e.idiom === 'mac' ? (small ? 1 : 0.805) : e.platform === 'watchos' ? (small ? 0.88 : 0.95) : 1;
+			expectMark(apple(`AppIcon.appiconset/${e.filename}`), e.filename, size, scale, e.appearances?.[0].value);
 		}
 	});
 
-	it('references assets that exist and match the layer sources', () => {
-		for (const layer of icon.groups?.flatMap((g) => g.layers ?? []) ?? []) {
-			expect(design(`Todo.icon/Assets/${layer['image-name']}`)).toBe(design(layer['image-name']!));
-		}
+	it('ships the in-app logo as B2 in light and dark', () => {
+		const images = JSON.parse(apple('Logo.imageset/Contents.json').toString()).images as { filename: string }[];
+		expect(images).toHaveLength(2);
+		for (const { filename } of images) expect(apple(`Logo.imageset/${filename}`).toString().match(/<circle/g)?.length).toBe(100);
 	});
 });

@@ -135,6 +135,7 @@
 - [19.12.2026: Gespeicherte Filter kennen Zuständigkeit, Meilenstein und Frist (Karte 88FBA735)](#19122026-gespeicherte-filter-kennen-zuständigkeit-meilenstein-und-frist-karte-88fba735)
 - [STATUS.md bleibt kurz (20.12.2026, Karte 94D54719)](#statusmd-bleibt-kurz-20122026-karte-94d54719)
 - [22.12.2026: Übersicht mit Widgets, Konzept (Karte 6D4BB1C9)](#22122026-übersicht-mit-widgets-konzept-karte-6d4bb1c9)
+- [22.12.2026: Logo, vier Punkt-Haken zur Wahl (Karte AB57FEDE)](#22122026-logo-vier-punkt-haken-zur-wahl-karte-ab57fede)
 - [22.12.2026: Gestaltung der ganzen App, Grundlage (f-7e01a5b0)](#22122026-gestaltung-der-ganzen-app-grundlage-karte-gestaltung-der-ganzen-app-f-7e01a5b0)
 - [22.12.2026: Überfahren nutzt überall die Fläche `hover` (Karte 2BBC71DF)](#22122026-überfahren-nutzt-überall-die-fläche-hover-karte-2bbc71df)
 - [22.12.2026: Eine „erledigt“-Zeile je erledigter Karte im PWA-Projekt-Chat (Karte 6CE66748)](#22122026-eine-erledigt-zeile-je-erledigter-karte-im-pwa-projekt-chat-karte-6ce66748)
@@ -1208,6 +1209,22 @@ Schlägt die Buchung fehl, wird nur gewarnt (Betrag im Log), ohne Wiederholung; 
 - Vorschlag, noch nicht bestätigt (`docs/konzepte/dashboard-widgets.md`): Übersicht wird Startseite und ersetzt den kontoweiten „Überblick“; Board bleibt je Projekt; „im Plan“ aus Aufgaben- und Meilensteinterminen.
 - Technisch entschieden: Zahlen als `summary.dashboard` in `get_command_center` (kein eigenes Werkzeug); Auslastung aus `get_seats` und `get_system_status`; Anordnung im vorhandenen Einstellungsdokument je Konto (Vorarbeit `75aeebd2`); Pfeile statt Ziehen im ersten Wurf.
 - Grund: jede Funktion genau einmal (Oberfläche und MCP), keine neue Tabelle, keine zweite Seite.
+
+## 22.12.2026: Logo B2 eingebaut, kleine Icons B (Karte AB57FEDE)
+
+- Lino (Frage `32392F67`): „Ja B2 aber B wenn das Icon niedrig aufgelöst ist“.
+- Grenze: Icons bis 64 px zeigen B (5 × 5, eine Reihe), größere B2. Grund: darunter verschwimmt das 10er-Raster.
+- Apple: Asset-Katalog mit eigenem Bild je Größe statt Icon-Composer-Paket. Grund: `.icon` kennt nur eine Zeichnung für alle Größen. Preis: kein geschichteter Liquid-Glass-Effekt.
+- PWA-Installationsicons nutzen die helle Fassung (kein Hell/Dunkel im Manifest); Favicon und Logo folgen dem Farbschema.
+- Die Quellen des Icons „Bausteine“ (26.11.) sind entfernt, sie stehen in der Git-Historie.
+
+## 22.12.2026: Logo, vier Punkt-Haken zur Wahl (Karte AB57FEDE)
+
+- Vorschlag, noch nicht gewählt (`design/icon/drafts-2026-12-22/`): A Haken aus Punkten, B Punktraster (beide aus 6D4BB1C9), neu C wachsender Haken und D zwei Punkte dicker Haken.
+- Akzent im Vorschlag Orange, dazu Sonnengelb und Grün; Blau (bisheriger Vorschlag) entfällt im Logo.
+- Kleine Größen sind eigene Zeichnungen mit 4 bis 5 Punkten, der Akzentpunkt bleibt.
+- Grund: Linos Wunsch ohne Standard-KI-Farben (Blau/Violett); Kommentar 3F3DEAE0 verlangt Punkte, wählbaren Akzent und eigene kleine Fassungen.
+- Nachtrag 22.12. (Antwort Lino auf Frage 0E838879): weiter mit B, aber mit zweiter Punktreihe (B2). Zweite Reihe liegt unter dem Haken, Raster und Akzent wie B. Bestätigung von B2 offen.
 
 ## 22.12.2026: Gestaltung der ganzen App, Grundlage (Karte „Gestaltung der ganzen App“, f-7e01a5b0)
 
