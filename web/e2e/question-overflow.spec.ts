@@ -3,7 +3,6 @@ import { expect, test, type Locator, type Page } from './support/systemprotokoll
 // Needs a fresh backend database (bootstrap happens here). Run on its own:
 //   npx playwright test e2e/question-overflow.spec.ts --project=chromium
 // SHOT_DIR=<dir> additionally writes screenshots.
-let overviewPath = '';
 const BOOTSTRAP_TOKEN = process.env.BOOTSTRAP_TOKEN ?? 'dev-bootstrap-only';
 const SHOTS = process.env.SHOT_DIR;
 test.describe.configure({ mode: 'serial' });
@@ -34,7 +33,6 @@ test.afterAll(async () => {
 
 async function ask(title: string): Promise<{ projectID: string; taskID: string }> {
 	const project = await (await page.request.post('/v1/projects', { ...json, data: { name: `Projekt ${title}` } })).json();
-		overviewPath ||= `/project/${project.id}/overview`;
 	const task = await (await page.request.post('/v1/tasks', { ...json, data: { projectID: project.id, title } })).json();
 	const res = await page.request.post(`/v1/tasks/${task.id}/questions`, { ...json, data: { prompt: `Frage ${title}: ${LONG_WORD}`, options: OPTIONS, blocking: true } });
 	expect(res.status()).toBe(201);
@@ -113,7 +111,7 @@ test('Overview card and task detail: long options wrap (320px, 200%)', async () 
 	await expect(page.getByTestId('project-tabs')).toBeVisible();
 	await page.emulateMedia({ colorScheme: 'light' });
 	await page.setViewportSize({ width: 320, height: 900 });
-	await page.goto(overviewPath);
+	await page.goto(`/project/${projectID}/overview`);
 	await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
 	await page.getByRole('tab', { name: /Offene Fragen/ }).click();
 	await expect(page.getByTestId('question').first()).toBeVisible();

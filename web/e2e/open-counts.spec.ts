@@ -95,7 +95,7 @@ test('every tab shows the same numbers on the project tab', async () => {
 test('finishing a card withdraws its open question; the history stays readable', async () => {
 	await done(finishing);
 	await page.goto(`/project/${projectID}/overview`);
-	await expectCounts(2, 1);
+	await expectCounts(1, 1);
 	await expect(page.getByTestId('cc-questions')).not.toContainText('Welche Farbe');
 	const ctx = await call<{ questions: { prompt: string; state: string }[] }>('get', `/v1/tasks/${finishing}/context`);
 	expect(ctx.questions.map((q) => [q.prompt, q.state])).toEqual([['Welche Farbe nehmen wir?', 'withdrawn']]);

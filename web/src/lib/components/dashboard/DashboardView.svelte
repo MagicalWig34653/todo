@@ -3,7 +3,7 @@
 	import { api, type CommandCenter, type FeedItem, type Preferences } from '#lib/api.js';
 	import { auth } from '#lib/auth.svelte.js';
 	import { cardDetail } from '#lib/cardDetail.svelte.js';
-	import { DEFAULT_LAYOUT, mergeLayout, moveWidget, resizeWidget, toggleWidget, type WidgetID, type WidgetPlacement } from '#lib/dashboard.js';
+	import { DEFAULT_LAYOUT, doneTasksKey, mergeLayout, moveWidget, resizeWidget, toggleWidget, type WidgetID, type WidgetPlacement } from '#lib/dashboard.js';
 	import { de, type MessageKey } from '#lib/i18n/de.js';
 	import { t } from '#lib/i18n/index.js';
 	import { startLiveRefresh } from '#lib/liveRefresh.js';
@@ -246,7 +246,7 @@
 			{@render bar(next.done, next.total)}
 			<button type="button" class="text-left text-sm font-medium underline-offset-2 hover:underline [overflow-wrap:anywhere]" onclick={() => onproject(next.projectID)}>{next.projectName}</button>
 			<p class="text-muted-foreground text-xs">
-				{t('dash.next.tasks', { done: next.done, total: next.total })}<br />
+				{t(doneTasksKey(next.total), { done: next.done, total: next.total })}<br />
 				{t('dash.next.milestone', { title: next.title, date: shortDate(next.dueAt) })} · {next.daysLeft === 0 ? t('dash.next.today') : next.daysLeft === 1 ? t('dash.next.dayOne') : t('dash.next.days', { count: next.daysLeft })}
 			</p>
 		{/if}

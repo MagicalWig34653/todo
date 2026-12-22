@@ -52,6 +52,7 @@ export const deDashboard = {
 	'dash.activity.empty': 'Noch nichts passiert.',
 	'dash.next.empty': 'Noch kein Meilenstein geplant.',
 	'dash.next.tasks': '{done} von {total} Aufgaben erledigt',
+	'dash.next.tasksOne': '{done} von 1 Aufgabe erledigt',
 	'dash.next.milestone': 'Meilenstein „{title}“ · {date}',
 	'dash.next.today': 'heute fällig',
 	'dash.next.days': 'noch {count} Tage',

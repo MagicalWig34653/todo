@@ -42,3 +42,5 @@ export const resizeWidget = (layout: WidgetPlacement[], id: WidgetID, size: Widg
 
 export const toggleWidget = (layout: WidgetPlacement[], id: WidgetID): WidgetPlacement[] =>
 	layout.map((w) => (w.id === id ? { ...w, visible: !w.visible } : w));
+
+export const doneTasksKey = (total: number) => (total === 1 ? 'dash.next.tasksOne' : 'dash.next.tasks');

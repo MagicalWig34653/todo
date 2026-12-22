@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_LAYOUT, mergeLayout, moveWidget, resizeWidget, toggleWidget } from '../src/lib/dashboard.js';
+import { t } from '../src/lib/i18n/index.js';
+import { DEFAULT_LAYOUT, doneTasksKey, mergeLayout, moveWidget, resizeWidget, toggleWidget } from '../src/lib/dashboard.js';
 
 const ids = (layout: { id: string }[]) => layout.map((w) => w.id);
 
@@ -29,5 +30,12 @@ describe('dashboard layout', () => {
 		const hidden = toggleWidget(start, 'flow');
 		expect(hidden.find((w) => w.id === 'flow')?.visible).toBe(false);
 		expect(toggleWidget(hidden, 'flow')).toEqual(start);
+	});
+});
+
+describe('next milestone wording', () => {
+	it('names a single task in the singular', () => {
+		expect(t(doneTasksKey(1), { done: 0, total: 1 })).toBe('0 von 1 Aufgabe erledigt');
+		expect(t(doneTasksKey(3), { done: 2, total: 3 })).toBe('2 von 3 Aufgaben erledigt');
 	});
 });

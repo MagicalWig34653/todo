@@ -33,7 +33,8 @@ async function shoot(p: Page, name: string) {
 		const size = p.viewportSize()!;
 		const height = await p.evaluate(() => Math.ceil(document.querySelector('[data-testid="dashboard"]')!.getBoundingClientRect().bottom + window.scrollY) + 96);
 		await p.setViewportSize({ width: size.width, height: Math.max(size.height, height) });
-		await p.screenshot({ path: `${dir}/${name}-${scheme}.png`, fullPage: true });
+		// Finish colour transitions first, or a theme switch is captured half way (invisible buttons).
+		await p.screenshot({ path: `${dir}/${name}-${scheme}.png`, fullPage: true, animations: 'disabled' });
 		await p.setViewportSize(size);
 	}
 	await p.emulateMedia({ colorScheme: null });
@@ -83,6 +84,10 @@ test('widgets show the numbers of real work', async () => {
 		ids.push(task.id);
 		if (due !== null) expect((await page.request.put(`/v1/planning/tasks/${task.id}`, { ...json, data: { priority: 0, reminders: [], plannedAt: null, dueAt: day(due) } })).ok()).toBeTruthy();
 	}
+	// One card in work and one finished, so the meters show real progress.
+	const patch = async (id: string, status: string) => expect((await page.request.patch(`/v1/tasks/${id}`, { ...json, data: { version: 1, status } })).ok()).toBeTruthy();
+	await patch(ids[0], 'in_progress');
+	await patch((await post<{ id: string }>('/v1/tasks', { projectID: projects[0].id, title: 'Lieferzonen festlegen' })).id, 'done');
 	const milestone = await post<{ id: string }>('/v1/planning/milestones', { projectID: projects[2].id, title: 'Eröffnung', dueAt: day(19) });
 	expect((await page.request.put(`/v1/planning/milestones/${milestone.id}/tasks/${ids[4]}`, { ...json, data: {} })).ok()).toBeTruthy();
 	await page.setViewportSize(DESKTOP);
@@ -94,6 +99,8 @@ test('widgets show the numbers of real work', async () => {
 	await expect(page.getByTestId('dash-on-schedule')).toHaveText('2');
 	await expect(page.getByTestId('widget-dueThisWeek')).toContainText('Elternkonto');
 	await expect(page.getByTestId('widget-nextDone')).toContainText('Eröffnung');
+	await expect(page.getByTestId('widget-nextDone')).toContainText(/von 1 Aufgabe erledigt/);
+	await expect(page.getByTestId('widget-openTasks')).toContainText('1 erledigt · 1 in Arbeit');
 	await expect(page.getByTestId('widget-activity').locator('li').first()).toBeVisible();
 	await shoot(page, 'voll-desktop');
 	await page.setViewportSize(PHONE);
