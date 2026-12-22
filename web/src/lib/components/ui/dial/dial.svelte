@@ -40,7 +40,7 @@
 		{/each}
 	</svg>
 	<div class="surface-key absolute top-7 left-7 flex size-26 flex-col items-center justify-center rounded-full shadow-[inset_0_1px_0_var(--key-highlight),0_5px_0_var(--key-rim),0_14px_20px_-4px_var(--drop)]" aria-hidden="true">
-		<span class="text-[2.125rem] leading-none font-light tracking-[-0.04em] tabular-nums">{loading ? '–' : value}<small class="text-base"> %</small></span>
+		<span class="text-[2.125rem] leading-none font-light tracking-[-0.04em] tabular-nums">{#if loading}–{:else}{value}<small class="text-base"> %</small>{/if}</span>
 		{#if caption && !loading}<span class="text-muted-foreground mt-1 max-w-22 text-center font-mono text-xs leading-tight">{caption}</span>{/if}
 	</div>
 </div>
