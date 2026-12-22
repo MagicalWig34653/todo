@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildReport, CARD_TABS, DATA_TABS, parseCardTab, tabAfterKey } from '../src/lib/cardTabs';
+import { buildReport, CARD_TABS, parseCardTab, tabAfterKey } from '../src/lib/cardTabs';
 import type { Question, Review } from '../src/lib/api';
 import { buildPath, parseRoute } from '../src/lib/routing';
 
@@ -11,7 +11,6 @@ const review = (state: Review['state']): Review => ({ id: 'r', taskID: 't', stat
 describe('card tabs', () => {
 	it('knows the three tabs of UX step 2 in order, default first', () => {
 		expect(CARD_TABS).toEqual(['overview', 'history', 'tech']);
-		expect(DATA_TABS).toEqual(['tech']);
 	});
 	it('parses only known tab names and maps the six old names onto the three new tabs', () => {
 		expect(parseCardTab('history')).toBe('history');

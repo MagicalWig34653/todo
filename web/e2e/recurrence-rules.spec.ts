@@ -1,8 +1,9 @@
-import { expect, test, type Locator, type Page, type Request } from '@playwright/test';
+import { expect, test, type Locator, type Page, type Request } from './support/systemprotokolle';
 import { mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { signedInPage } from './support/session';
+import { waitForStableVisuals } from './support/visuals';
 
 // Card 21CF716D: recurrence rules with several weekdays, "from completion" and a day of the month, set in the card detail
 // sidebar. Needs a fresh backend database (bootstrap happens here) and, for the persistence and successor tests, a backend
@@ -111,16 +112,16 @@ async function pictures(name: string) {
 	await reveal();
 	for (const scheme of ['light', 'dark'] as const) {
 		await page.emulateMedia({ colorScheme: scheme });
-		await page.waitForTimeout(300);
+		await waitForStableVisuals(page);
 		await page.screenshot({ path: join(SHOTS, `${name}-${scheme === 'light' ? 'hell' : 'dunkel'}.png`) });
 	}
 	await page.setViewportSize({ width: 390, height: 844 });
-	await page.waitForTimeout(300);
+	await waitForStableVisuals(page);
 	await reveal();
 	expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${name}: page scrolls sideways at 390 px`).toBe(true);
 	for (const scheme of ['light', 'dark'] as const) {
 		await page.emulateMedia({ colorScheme: scheme });
-		await page.waitForTimeout(300);
+		await waitForStableVisuals(page);
 		await page.screenshot({ path: join(SHOTS, `${name}-390-${scheme === 'light' ? 'hell' : 'dunkel'}.png`) });
 	}
 	await page.setViewportSize({ width: 1280, height: 900 });
@@ -145,24 +146,30 @@ async function probeBackend(taskID: string) {
  * overlap is a matter of a few milliseconds). Done inside the page by wrapping `fetch`, because `page.route` does not see these
  * requests in every browser (WebKit). `held()` is how many answers wait.
  */
-async function holdPlanningAnswers() {
-	await page.evaluate(() => {
+async function holdPlanningAnswers(beforeSend = false) {
+	await page.evaluate((beforeSend) => {
 		const w = window as unknown as { __held: number; __gate?: () => void; __realFetch?: typeof fetch };
 		w.__held = 0;
 		w.__realFetch ??= window.fetch;
 		const real = w.__realFetch;
 		const gate = new Promise<void>((resolve) => (w.__gate = resolve));
 		window.fetch = async (input, init) => {
-			const response = await real(input, init);
 			const method = (init?.method ?? (input instanceof Request ? input.method : 'GET')).toUpperCase();
 			const url = typeof input === 'string' ? input : input instanceof Request ? input.url : String(input);
-			if (method === 'PUT' && /\/v1\/planning\/tasks\//.test(url)) {
+			const planningPut = method === 'PUT' && /\/v1\/planning\/tasks\//.test(url);
+			// beforeSend: the server has not seen the save yet while the page waits, so a refresh in between reads the old state.
+			if (planningPut && beforeSend) {
+				w.__held++;
+				await gate;
+			}
+			const response = await real(input, init);
+			if (planningPut && !beforeSend) {
 				w.__held++;
 				await gate;
 			}
 			return response;
 		};
-	});
+	}, beforeSend);
 	return {
 		held: () => page.evaluate(() => (window as unknown as { __held: number }).__held),
 		release: () => page.evaluate(() => {
@@ -272,8 +279,9 @@ test.describe('part 1', () => {
 		await expect.poll(() => held.held()).toBeGreaterThan(0); // the save is on its way: type now
 		await typeWithoutCommitting(interval, '3');
 		expect((await first).status()).toBe(200);
+		const adopted = page.waitForResponse((r) => r.request().method() === 'GET' && r.url().endsWith(`/v1/tasks/${id}/context`));
 		await held.release();
-		await page.waitForTimeout(300); // the answer is adopted now
+		await (await adopted).finished();
 		await expect(interval).toHaveValue('3');
 		await saving(() => interval.press('Tab'));
 		await expect.poll(async () => (await planning(id)).recurrence).toMatchObject({ frequency: 'daily', interval: 3 });
@@ -291,12 +299,37 @@ test.describe('part 1', () => {
 		await expect.poll(() => held.held()).toBeGreaterThan(0);
 		await typeWithoutCommitting(monthDay, '15');
 		expect((await first).status()).toBe(200);
+		const adopted = page.waitForResponse((r) => r.request().method() === 'GET' && r.url().endsWith(`/v1/tasks/${id}/context`));
 		await held.release();
-		await page.waitForTimeout(300); // the answer is adopted now
+		await (await adopted).finished();
 		await expect(monthDay).toHaveValue('15');
 		await saving(() => monthDay.press('Tab'));
 		await expect.poll(async () => (await planning(id)).recurrence?.frequency).toBe('monthly');
 		if (backendKnowsFields) await expect.poll(async () => (await planning(id)).recurrence?.monthDay).toBe(15);
+	});
+
+	test('a live refresh during a save does not turn the next weekday into a conflict', async () => {
+		// Card FA62133B (CI run 48030762520): a refresh that starts while a save is in flight used to keep the save's answer from
+		// moving the merge base. The next weekday tapped right after it was then reported as "changed meanwhile" and never sent.
+		const id = await card('Wochentag waehrend Auffrischen', at9(day(3)), { frequency: 'weekly', interval: 1, timeZone: 'Europe/Berlin', until: null });
+		await openCard(id);
+		await openEditor();
+		const held = await holdPlanningAnswers(true);
+		await weekdays().getByRole('button', { name: 'Montag' }).click();
+		await expect.poll(() => held.held()).toBeGreaterThan(0); // the save is on its way
+		const refreshed = page.waitForResponse((r) => r.request().method() === 'GET' && r.url().endsWith(`/v1/planning/tasks/${id}`));
+		await post('/v1/tasks', { projectID, title: 'Auffrischen ausloesen' }); // another change: the page's live refresh reads the planning again
+		await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+		await (await refreshed).finished();
+		// The completed fetch is merged in microtasks before the next browser render.
+		await waitForStableVisuals(page);
+		const adopted = page.waitForResponse((r) => r.request().method() === 'GET' && r.url().endsWith(`/v1/tasks/${id}/context`));
+		await held.release();
+		await expect.poll(async () => (await planning(id)).recurrence?.weekdays ?? []).toEqual([1]);
+		await (await adopted).finished();
+		await weekdays().getByRole('button', { name: 'Donnerstag' }).click();
+		if (backendKnowsFields) await expect.poll(async () => (await planning(id)).recurrence?.weekdays).toEqual([1, 4]);
+		await expect(dialog().getByText('zwischenzeitlich geändert')).toHaveCount(0);
 	});
 
 	test('a rule without the new fields is shown as before and saved without them', async () => {
@@ -348,9 +381,9 @@ test('a changed frequency drops the fields that no longer fit and keeps the basi
 test('Monday and Thursday are stored, shown after a reload and carried by the summary', async () => {
 	await openCard(ids.weekly);
 	await openEditor();
-	await frequency().selectOption('weekly');
-	await weekdays().getByRole('button', { name: 'Montag' }).click();
-	await weekdays().getByRole('button', { name: 'Donnerstag' }).click();
+	await saving(() => frequency().selectOption('weekly'));
+	await saving(() => weekdays().getByRole('button', { name: 'Montag' }).click());
+	await saving(() => weekdays().getByRole('button', { name: 'Donnerstag' }).click());
 	await expect.poll(async () => (await planning(ids.weekly)).recurrence?.weekdays).toEqual([1, 4]);
 	await expect(summary()).toHaveText('Wöchentlich · Mo, Do');
 	await pictures('wochentage-bearbeiten');

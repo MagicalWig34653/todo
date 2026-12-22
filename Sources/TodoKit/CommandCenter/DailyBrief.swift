@@ -112,7 +112,7 @@ struct DailyBriefService: Sendable {
         if s.running > 0 { activity.append("\(s.running) \(s.running == 1 ? "läuft" : "laufen")") }
         let head = attention.isEmpty ? "Alles ruhig: nichts wartet auf dich." : attention.joined(separator: ", ")
         let text = activity.isEmpty ? head : head + " · " + activity.joined(separator: ", ")
-        return text.count <= lineLimit ? text : String(text.prefix(lineLimit - 1)) + "…"
+        return text.shortened(lineLimit)
     }
 
     // MARK: Build
@@ -135,11 +135,6 @@ struct DailyBriefService: Sendable {
         return merged
     }
 
-    private static func clip(_ text: String) -> String {
-        let t = text.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: "\n", with: " ")
-        return t.count <= titleLimit ? t : String(t.prefix(titleLimit - 1)) + "…"
-    }
-
     func build(projectID: UUID? = nil, since requested: Date? = nil, format: String = "full") async throws -> DailyBriefResponse {
         let now = clock()
         let since = requested ?? Self.defaultSince(now: now)
@@ -155,7 +150,7 @@ struct DailyBriefService: Sendable {
             let rows = try await base().sort(TaskQuestion.self, \.$createdAt).sort(TaskQuestion.self, \.$id).limit(Self.itemLimit).all()
             return Part(count: try await base().count(), rows: try rows.map { q in
                 let task = try q.joined(TodoTask.self)
-                return Row(at: q.createdAt ?? .distantPast, item: DailyBriefItem(id: try q.requireID(), title: Self.clip(task.title), projectID: task.projectID, kind: "question"))
+                return Row(at: q.createdAt ?? .distantPast, item: DailyBriefItem(id: try q.requireID(), title: task.title.shortened(Self.titleLimit, singleLine: true), projectID: task.projectID, kind: "question"))
             })
         }
         let reviews = try await gather(ids) { chunk in
@@ -165,7 +160,7 @@ struct DailyBriefService: Sendable {
             let rows = try await base().sort(TaskReview.self, \.$createdAt).sort(TaskReview.self, \.$id).limit(Self.itemLimit).all()
             return Part(count: try await base().count(), rows: try rows.map { r in
                 let task = try r.joined(TodoTask.self)
-                return Row(at: r.createdAt ?? .distantPast, item: DailyBriefItem(id: try r.requireID(), title: Self.clip(task.title), projectID: task.projectID, kind: "review"))
+                return Row(at: r.createdAt ?? .distantPast, item: DailyBriefItem(id: try r.requireID(), title: task.title.shortened(Self.titleLimit, singleLine: true), projectID: task.projectID, kind: "review"))
             })
         }
         // Account-wide, like the command center: only without project narrowing and without an OAuth grant.
@@ -175,7 +170,7 @@ struct DailyBriefService: Sendable {
             let base = { ActionRequest.query(on: db).filter(\.$userID == userID).filter(\.$state == "pending").filter(\.$expiresAt > now) }
             let rows = try await base().sort(\.$createdAt).sort(\.$id).limit(Self.itemLimit).all()
             confirmations = Part(count: try await base().count(), rows: try rows.map {
-                Row(at: $0.createdAt ?? .distantPast, item: DailyBriefItem(id: try $0.requireID(), title: Self.clip($0.summary), projectID: nil, kind: "confirmation"))
+                Row(at: $0.createdAt ?? .distantPast, item: DailyBriefItem(id: try $0.requireID(), title: $0.summary.shortened(Self.titleLimit, singleLine: true), projectID: nil, kind: "confirmation"))
             })
         }
         let waitingRows = (questions.rows + reviews.rows + confirmations.rows).sorted { $0.at < $1.at }.prefix(Self.itemLimit).map(\.item)
@@ -189,7 +184,7 @@ struct DailyBriefService: Sendable {
             let rows = try await base().sort(TaskDecision.self, \.$createdAt, .descending).sort(TaskDecision.self, \.$id).limit(Self.itemLimit).all()
             return Part(count: try await base().count(), rows: try rows.map { d in
                 let task = try d.joined(TodoTask.self)
-                return Row(at: d.createdAt ?? .distantPast, item: DailyBriefItem(id: try d.requireID(), title: Self.clip(d.decision), projectID: task.projectID, kind: "decision"))
+                return Row(at: d.createdAt ?? .distantPast, item: DailyBriefItem(id: try d.requireID(), title: d.decision.shortened(Self.titleLimit, singleLine: true), projectID: task.projectID, kind: "decision"))
             })
         }
 
@@ -214,7 +209,7 @@ struct DailyBriefService: Sendable {
         var orphaned: [(at: Date, item: DailyBriefItem)] = [], running: [(at: Date, item: DailyBriefItem)] = []
         for entry in claimed {
             let id = entry.task.id!, last = signOfLife[id]
-            let item = DailyBriefItem(id: id, title: Self.clip(entry.task.title), projectID: entry.task.projectID, kind: "task")
+            let item = DailyBriefItem(id: id, title: entry.task.title.shortened(Self.titleLimit, singleLine: true), projectID: entry.task.projectID, kind: "task")
             if ClaimLiveness.isOrphaned(status: "in_progress", hasClaim: true, lastSignOfLife: last, now: now) { orphaned.append((last ?? .distantPast, item)) }
             else { running.append((last ?? .distantPast, item)) }
         }
@@ -235,7 +230,7 @@ struct DailyBriefService: Sendable {
             let base = { TodoTask.query(on: db).filter(\.$projectID ~~ chunk).filter(\.$status == "done").filter(\.$updatedAt >= since) }
             let rows = try await base().sort(\.$updatedAt, .descending).sort(\.$id).limit(Self.itemLimit).all()
             return Part(count: try await base().count(), rows: try rows.map {
-                Row(at: $0.updatedAt ?? .distantPast, item: DailyBriefItem(id: try $0.requireID(), title: Self.clip($0.title), projectID: $0.projectID, kind: "task"))
+                Row(at: $0.updatedAt ?? .distantPast, item: DailyBriefItem(id: try $0.requireID(), title: $0.title.shortened(Self.titleLimit, singleLine: true), projectID: $0.projectID, kind: "task"))
             })
         }
 
@@ -256,7 +251,7 @@ struct DailyBriefService: Sendable {
             section("decisions", "Entscheidungen zu prüfen", decisions.count, decisions.rows.map(\.item)),
             section("orphaned", "Verwaist", orphaned.count, orphaned.map(\.item)),
             section("stale", "Veraltete Projekte", stale.count,
-                    stale.map { DailyBriefItem(id: $0.projectID, title: Self.clip($0.name), projectID: $0.projectID, kind: "project") }),
+                    stale.map { DailyBriefItem(id: $0.projectID, title: $0.name.shortened(Self.titleLimit, singleLine: true), projectID: $0.projectID, kind: "project") }),
             section("running", "Läuft", running.count, running.map(\.item)),
             section("done", "Erledigt", done.count, done.rows.map(\.item)),
         ]

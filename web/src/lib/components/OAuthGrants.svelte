@@ -1,7 +1,8 @@
 <script lang="ts">
-	import { tick } from 'svelte';
+	import { tick, untrack, type Snippet } from 'svelte';
 	import { api, ApiError, type OAuthGrant, type Project } from '#lib/api.js';
 	import { auth } from '#lib/auth.svelte.js';
+	import { ui } from '#lib/ui.svelte.js';
 	import { t } from '#lib/i18n/index.js';
 	import { attempt } from '#lib/notice.svelte.js';
 	import {
@@ -30,12 +31,22 @@
 	import CircleAlert from '@lucide/svelte/icons/circle-alert';
 	import CircleCheck from '@lucide/svelte/icons/circle-check';
 	import Clock from '@lucide/svelte/icons/clock';
-	import { describeRule, emptySelection, namesSomething, selectionFrom, type ProjectGroup, type Selection } from '#lib/projectGroups.js';
+	import { describeRule, emptySelection, namesSomething, pruneSelection, selectionFrom, type ProjectGroup, type Selection } from '#lib/projectGroups.js';
 	import ProjectSelectionPicker from './ProjectSelectionPicker.svelte';
 	import { createKeyedGate, createLatest } from '#lib/serial.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { formatWhen } from '#lib/planning.js';
+
+	/** What the section adds to each connection (the brain mandate); `openRevoked` unfolds the revoked ones when one needs a look. */
+	let {
+		mandate,
+		openRevoked = false,
+		failed = $bindable(false),
+		onretry
+	}: { mandate?: Snippet<[OAuthGrant]>; openRevoked?: boolean; failed?: boolean; onretry?: () => void } = $props();
+	// Until the first answer an empty list must not read as "nothing is connected".
+	let answered = $state(false);
 
 	let grants = $state<OAuthGrant[]>([]);
 	// Card 5DE65616: sign-in requests of the brain waiting for one tap, and the outcome of those decided here.
@@ -76,6 +87,7 @@
 		if (done?.value) {
 			editID = null;
 			info = t('account.oauth.editProjects.done');
+			ui.accessTick++;
 		}
 	}
 
@@ -94,25 +106,53 @@
 		if (done?.value) {
 			renameID = null;
 			info = t('account.oauth.renamed');
+			ui.accessTick++;
 		}
 	}
 
 	async function load() {
 		const current = latest.begin();
-		const [g, p, pg, rq] = await Promise.all([api.listOAuthGrants(), api.listProjects(), api.listProjectGroups(), api.listActionRequests('pending').catch(() => [] as ActionRequest[])]);
+		let answer;
+		try {
+			answer = await Promise.all([api.listOAuthGrants(), api.listProjects(), api.listProjectGroups(), api.listActionRequests('pending').catch(() => [] as ActionRequest[])]);
+		} catch (e) {
+			// A failed first load must not read as "nothing is connected"; a failed reload keeps the list.
+			if (current() && untrack(() => !answered)) failed = true;
+			throw e;
+		}
+		const [g, p, pg, rq] = answer;
 		if (!current()) return;
+		failed = false;
+		answered = true;
 		requests = pendingConnectionRequests(rq);
 		grants = sortGrants(g);
 		projects = p;
 		groups = pg;
+		// A group or project deleted next door leaves the open editor's choice too.
+		if (editID) selection = pruneSelection(untrack(() => selection), p.map((x) => x.id), pg.map((x) => x.id));
 	}
+	// A failed first load is said in the list itself, not a second time as a general message.
+	const reload = () =>
+		attempt(() =>
+			load().catch((e) => {
+				if (!failed || (e instanceof ApiError && e.isUnauthorized)) throw e;
+			})
+		);
+	function retry() {
+		failed = false;
+		reload();
+		onretry?.();
+	}
+	// Also reloads when the mandate or a project group changed on the same page.
 	$effect(() => {
-		attempt(load);
+		void ui.accessTick;
+		untrack(reload);
 	});
 
 	async function onDecided(_: unknown, result: ActionRequest) {
 		decided = { ...decided, [result.id]: result };
 		await attempt(load);
+		ui.accessTick++;
 	}
 	const shownRequests = $derived([...requests, ...Object.values(decided).filter((d) => !requests.some((r) => r.id === d.id))]);
 	// Acceptance round 1: once nothing waits any more the section must not say "waiting" above the outcome.
@@ -122,6 +162,7 @@
 	let undoBusy = $state<string | null>(null);
 	let undoError = $state<{ auditID: string; kind: string; grantID: string; text: string; retry: boolean } | null>(null);
 	let infoEl = $state<HTMLElement | null>(null);
+	let rootEl = $state<HTMLElement | null>(null);
 	// Round 2 nit: the success of an undo stands at its connection, in the success colour.
 	let undone = $state<{ grantID: string; text: string } | null>(null);
 	// Shown at its connection while that still shows the change, else above the list.
@@ -134,13 +175,13 @@
 		if (!undoConfirmKey(kind)) return undo(auditID, kind, grantID);
 		undoAsk = auditID;
 		await tick();
-		(document.querySelector('[data-testid="oauth-undo-no"]') as HTMLElement | null)?.focus();
+		(rootEl?.querySelector('[data-testid="oauth-undo-no"]') as HTMLElement | null)?.focus();
 	}
 	async function cancelUndo() {
 		const id = undoAsk;
 		undoAsk = null;
 		await tick();
-		(document.querySelector(`[data-undo-for="${id}"]`) as HTMLElement | null)?.focus();
+		(rootEl?.querySelector(`[data-undo-for="${id}"]`) as HTMLElement | null)?.focus();
 	}
 	async function undo(auditID: string, kind: string, grantID: string) {
 		if (undoBusy) return;
@@ -156,9 +197,10 @@
 			// Next to its connection while that is in the main list; else (a created connection is now revoked) above the list.
 			if (split.active.some((g) => g.id === grantID)) undone = { grantID, text };
 			else info = text;
+			ui.accessTick++;
 			// The button is gone with the change it undid: the success line takes the focus.
 			await tick();
-			(document.querySelector('[data-testid="oauth-undo-done"]') as HTMLElement | null ?? infoEl)?.focus();
+			(rootEl?.querySelector('[data-testid="oauth-undo-done"]') as HTMLElement | null ?? infoEl)?.focus();
 		} catch (e) {
 			if (e instanceof ApiError && e.isUnauthorized) {
 				auth.user = null;
@@ -174,7 +216,7 @@
 		// The pressed button gave way to „Erneut versuchen“: the focus moves there.
 		if (undoError?.auditID === auditID && undoError.retry) {
 			await tick();
-			(document.querySelector('[data-testid="oauth-undo-retry"]') as HTMLElement | null)?.focus();
+			(rootEl?.querySelector('[data-testid="oauth-undo-retry"]') as HTMLElement | null)?.focus();
 		}
 	}
 
@@ -184,6 +226,7 @@
 		if (done?.value) {
 			confirmID = null;
 			info = t('account.oauth.revokedDone');
+			ui.accessTick++;
 		}
 	}
 </script>
@@ -311,7 +354,7 @@
 			{#if entries.entries.some((e) => e.isNew)}
 				{t('account.oauth.projects', { names: '' })}{#each entries.entries as e, i (e.id)}{i > 0 ? ', ' : ''}{#if e.isNew}<strong class="text-foreground">{e.name}</strong> <span class="border-ui-accent/45 text-ui-accent-ink rounded border px-1 text-[10px] font-semibold" data-testid="oauth-project-new">{t('account.oauth.newProject')}</span>{:else}{e.name}{/if}{/each}
 			{:else}
-				{t('account.oauth.projects', { names: entries.entries.map((e) => e.name).join(', ') || '–' })}
+				{t('account.oauth.projects', { names: entries.entries.map((e) => e.name).join(', ') || (entries.unknown > 0 ? '–' : t('account.oauth.noProjects')) })}
 			{/if}{#if entries.unknown > 0} ({t('account.oauth.unknownProjects', { count: entries.unknown })}){/if}
 		</p>
 		{#if editID === g.id}
@@ -333,12 +376,11 @@
 				<Button size="sm" variant="ghost" onclick={() => (confirmID = null)}>{t('common.cancel')}</Button>
 			</div>
 		{/if}
+		{@render mandate?.(g)}
 	</li>
 {/snippet}
 
-<div class="bg-card flex flex-col gap-3 rounded-xl border p-4 shadow-card sm:p-5" data-testid="oauth-grants">
-	<h3 class="text-base font-semibold">{t('account.oauth')}</h3>
-	<p class="text-muted-foreground text-xs">{t('account.oauth.hint')}</p>
+<div class="bg-card flex flex-col gap-3 rounded-xl border p-4 shadow-card sm:p-5" data-testid="oauth-grants" bind:this={rootEl}>
 	{#if shownRequests.length > 0}
 		<section class="flex flex-col gap-2" aria-labelledby="oauth-requests-title" data-testid="oauth-requests">
 			<h4 id="oauth-requests-title" class="text-sm font-semibold" data-state={section}>{section === 'waiting' ? t('account.oauth.requests') : t('account.oauth.requests.decided')}</h4>
@@ -351,14 +393,21 @@
 	<!-- Always present, so screen readers announce what an action did. -->
 	<p class={!info ? 'sr-only' : info === t('account.oauth.nameInvalid') ? 'text-destructive text-sm' : 'bg-success-soft text-success rounded-lg px-3 py-2 text-sm'} role="status" tabindex="-1" bind:this={infoEl} data-testid="oauth-info">{info ?? ''}</p>
 	{#if undoError && !undoErrorAtGrant}{@render undoError_(undoError.auditID)}{/if}
-	{#if grants.length === 0}
+	{#if failed}
+		<div class="flex flex-col items-start gap-2" data-testid="oauth-load-error">
+			<p class="text-destructive text-sm" role="alert">{t('account.oauth.loadFailed')}</p>
+			<Button size="sm" variant="outline" class="min-h-11 sm:min-h-8" onclick={retry}>{t('brainMandate.retry')}</Button>
+		</div>
+	{:else if !answered}
+		<p class="text-muted-foreground text-sm" role="status" data-testid="oauth-loading">{t('common.loading')}</p>
+	{:else if grants.length === 0}
 		<p class="text-muted-foreground text-sm">{t('account.oauth.empty')}</p>
 	{/if}
 	<ul class="flex flex-col gap-1">
 		{#each split.active as g (g.id)}{@render grant(g)}{/each}
 	</ul>
 	{#if split.revoked.length > 0}
-		<details class="text-sm" data-testid="oauth-revoked-list">
+		<details class="text-sm" open={openRevoked} data-testid="oauth-revoked-list">
 			<summary class="text-muted-foreground cursor-pointer text-xs">{split.revoked.length === 1 ? t('account.oauth.revokedCount.one') : t('account.oauth.revokedCount', { count: split.revoked.length })}</summary>
 			<ul class="mt-1 flex flex-col gap-1">
 				{#each split.revoked as g (g.id)}{@render grant(g)}{/each}

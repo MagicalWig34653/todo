@@ -3,14 +3,14 @@ version: '3.8'
 # MariaDB is EXTERNAL (not part of this stack). Attachments are stored in the database by default;
 # optional S3-compatible storage is added with the overlay file stack.s3.yaml (see scripts/swarm-deploy.sh).
 # The optional service backend-pinned lives only in the overlay stack.pinned.yaml (added when PINNED_NODE is set).
-# Configure via deploy/swarm/stack.env.example (copy, fill, `set -a; . file; set +a`)
+# Configure via .env.example (setup.sh writes the .env)
 # and the external Swarm secrets referenced at the bottom.
 x-backend: &backend
   image: ghcr.io/magicalwig34653/todo-backend:${TODO_IMAGE_TAG:-edge}
   networks: [internal]
   environment: &environment
     DATABASE_DRIVER: mariadb
-    DB_HOST: ${DB_HOST:?DB_HOST required}
+    DB_HOST: ${DB_HOST:?Einrichtung unvollständig, DB_HOST fehlt. Zuerst deploy/swarm/setup.sh ausführen}
     DB_PORT: ${DB_PORT:-3306}
     DB_NAME: ${DB_NAME:-todo}
     DB_USER: ${DB_USER:-todo}
@@ -33,6 +33,8 @@ x-backend: &backend
     DEPLOY_PRIVATE_TARGETS: ${DEPLOY_PRIVATE_TARGETS:-}
     # true: the server's own addresses may be deploy targets (sites on the same host; ADR 0039 addendum 2).
     DEPLOY_ALLOW_OWN_SERVER: ${DEPLOY_ALLOW_OWN_SERVER:-}
+    # Projects whose content never goes to the cloud voice (ids, comma separated). Empty: chosen in the PWA.
+    TODO_VOICE_LOCAL_ONLY_PROJECTS: ${TODO_VOICE_LOCAL_ONLY_PROJECTS:-}
   secrets: [db_password, bootstrap_token]
 # Shared deploy settings (backend-pinned in stack.pinned.yaml repeats them).
 x-backend-deploy: &backend-deploy

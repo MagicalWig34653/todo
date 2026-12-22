@@ -2,9 +2,8 @@ import Fluent
 import SQLKit
 import Vapor
 
-/// Table with one row per periodic job; the row is the lease (ADR 0019). No `GET_LOCK` (it is bound to one pooled
-/// connection and silently lost with it): acquiring is a single atomic `UPDATE` on the row, so only one replica
-/// wins, and an expired lease (crashed holder) is taken over automatically. Times use the database clock.
+/// Table with one row per periodic job; the row is the lease (ADR 0019, `MaintenanceLease`). No `GET_LOCK` (it is
+/// bound to one pooled connection and silently lost with it).
 struct CreateMaintenanceLeases: AsyncMigration {
     func prepare(on db: any Database) async throws {
         try await db.schema("maintenance_leases").id()
@@ -39,17 +38,16 @@ final class CleanupScheduler: LifecycleHandler, @unchecked Sendable {
     }
 
     let app: Application
-    let interval: TimeInterval
-    let leaseDuration: TimeInterval
+    let lease: MaintenanceLease
     let retention: TimeInterval?
-    let holder = UUID().uuidString
     /// Pause after a failed run before another attempt (instead of waiting a full interval).
     let retryAfterFailure: TimeInterval = 300
     private let lock = NSLock()
     private var task: Task<Void, Never>?
 
     init(app: Application, interval: TimeInterval, retention: TimeInterval?, leaseDuration: TimeInterval = 1800) {
-        self.app = app; self.interval = interval; self.retention = retention; self.leaseDuration = leaseDuration
+        self.app = app; self.retention = retention
+        lease = MaintenanceLease(jobName: Self.jobName, interval: interval, duration: leaseDuration)
     }
 
     // MARK: Lifecycle
@@ -73,7 +71,7 @@ final class CleanupScheduler: LifecycleHandler, @unchecked Sendable {
     func start(initialDelay: TimeInterval? = nil) {
         lock.lock(); defer { lock.unlock() }
         guard task == nil else { return }
-        let period = min(interval, 300)
+        let period = min(lease.interval, 300)
         let delay = initialDelay ?? Double.random(in: 20...60)
         task = Task.detached { [self] in
             try? await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000))
@@ -91,7 +89,7 @@ final class CleanupScheduler: LifecycleHandler, @unchecked Sendable {
         let db = app.db
         guard let sql = db as? any SQLDatabase else { return .skipped }
         do {
-            guard try await acquire(sql) else { return .skipped }
+            guard try await lease.acquire(sql) else { return .skipped }
         } catch {
             app.logger.warning("cleanup scheduler: lease check failed: \(String(reflecting: error))")
             return .failed("lease")
@@ -100,56 +98,20 @@ final class CleanupScheduler: LifecycleHandler, @unchecked Sendable {
             var cleanup = ExpiredCleanup()
             cleanup.syncRetention = retention
             let report = try await cleanup.run(on: db)
-            try await finish(sql, status: "ok", message: Self.summary(report), failed: false)
+            try await lease.finish(sql, status: "ok", message: Self.summary(report))
             app.logger.info("cleanup scheduler: \(Self.summary(report))")
             return .ran(report)
         } catch {
             let text = String(reflecting: error)
             app.logger.error("cleanup scheduler: run failed: \(text)")
-            try? await finish(sql, status: "error", message: String(text.prefix(200)), failed: true)
+            // After a failure the next attempt is due after `retryAfterFailure`, not after a full interval.
+            try? await lease.finish(sql, status: "error", message: String(text.prefix(200)), retryAfter: retryAfterFailure)
             return .failed(text)
         }
     }
 
     static func summary(_ r: ExpiredCleanup.Report) -> String {
         "removed \(r.total) rows (expired \(r.total - r.syncTotal - r.liveSessions), live sessions \(r.liveSessions), sync log \(r.syncTotal))"
-    }
-
-    private func databaseNow(_ sql: any SQLDatabase) async throws -> Int64 {
-        let query = sql.dialect.name == "sqlite" ? "SELECT CAST(strftime('%s', 'now') AS INTEGER) AS t" : "SELECT UNIX_TIMESTAMP() AS t"
-        guard let row = try await sql.raw(SQLQueryString(query)).first() else { throw Abort(.internalServerError) }
-        return try row.decode(column: "t", as: Int64.self)
-    }
-
-    /// Atomic take-over: only one `UPDATE` can match while the lease is free and the last run is old enough.
-    private func acquire(_ sql: any SQLDatabase) async throws -> Bool {
-        // Only the very first run ever needs the insert; checking first avoids concurrent duplicate-key locking.
-        if try await sql.raw("SELECT 1 AS x FROM maintenance_leases WHERE name = \(bind: Self.jobName)").first() == nil {
-            let verb = sql.dialect.name == "sqlite" ? "INSERT OR IGNORE" : "INSERT IGNORE"
-            try await sql.raw("""
-                \(unsafeRaw: verb) INTO maintenance_leases (id, name, holder, expires_at, last_run_at, last_status, last_message)
-                VALUES (\(bind: UUID()), \(bind: Self.jobName), '', 0, 0, 'never', '')
-                """).run()
-        }
-        let now = try await databaseNow(sql)
-        let due = now - Int64(interval)
-        let until = now + Int64(leaseDuration)
-        try await sql.raw("""
-            UPDATE maintenance_leases SET holder = \(bind: holder), expires_at = \(bind: until)
-            WHERE name = \(bind: Self.jobName) AND expires_at < \(bind: now) AND last_run_at <= \(bind: due)
-            """).run()
-        let row = try await sql.raw("SELECT holder FROM maintenance_leases WHERE name = \(bind: Self.jobName)").first()
-        return try row?.decode(column: "holder", as: String.self) == holder
-    }
-
-    private func finish(_ sql: any SQLDatabase, status: String, message: String, failed: Bool) async throws {
-        let now = try await databaseNow(sql)
-        // After a failure the next attempt is due after `retryAfterFailure`, not after a full interval.
-        let lastRun = failed ? now - max(0, Int64(interval) - Int64(retryAfterFailure)) : now
-        try await sql.raw("""
-            UPDATE maintenance_leases SET holder = '', expires_at = 0, last_run_at = \(bind: lastRun), last_status = \(bind: status),
-            last_message = \(bind: message) WHERE name = \(bind: Self.jobName) AND holder = \(bind: holder)
-            """).run()
     }
 
     // MARK: Status (best effort, for /health/ready)

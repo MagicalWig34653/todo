@@ -28,24 +28,30 @@ struct BrainReply: Content, Equatable {
 }
 
 /// Projects whose content never goes to a cloud voice: every project whose own name or the name of one of its parent
-/// projects contains "kubus" (case and accents ignored), every project listed in `TODO_VOICE_LOCAL_ONLY_PROJECTS`
-/// (comma separated ids) and all their subprojects. Content without a known project counts as local only (fail closed).
+/// projects contains "kubus" (case and accents ignored), every project an administrator chose (server setting
+/// `voice.localOnlyProjects`, passed in as `configured`) and all their subprojects. Content without a known project counts
+/// as local only (fail closed).
 enum VoicePrivacy {
     static let blockedTerms = ["kubus"]
-    static let configKey = "TODO_VOICE_LOCAL_ONLY_PROJECTS"
-
-    static func configuredIDs() -> Set<UUID> {
-        Set((Environment.get(configKey) ?? "").split(separator: ",").compactMap { UUID(uuidString: $0.trimmingCharacters(in: .whitespaces)) })
-    }
-
     static func isBlockedName(_ name: String) -> Bool {
         let folded = name.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
         return blockedTerms.contains { folded.contains($0) }
     }
 
+    /// Free text without a project reference (the reason of a call): local only when it says "kubus" or names a local-only
+    /// project the person sees, word for word.
+    static func namesLocalOnly(_ text: String, user: User, db: any Database, configured: Set<UUID>) async throws -> Bool {
+        if isBlockedName(text) { return true }
+        let words = " " + BrainResponder.words(text).joined(separator: " ") + " "
+        for project in try await ProjectAccess(user: user, db: db).visibleProjects() {
+            let name = BrainResponder.words(project.name).joined(separator: " ")
+            if !name.isEmpty, words.contains(" \(name) "), try await anyLocalOnly([project.requireID()], db: db, configured: configured) { return true }
+        }
+        return false
+    }
+
     /// True when any of `projectIDs` (nil = content without a project) is local only.
-    static func anyLocalOnly(_ projectIDs: [UUID?], db: any Database) async throws -> Bool {
-        let configured = configuredIDs()
+    static func anyLocalOnly(_ projectIDs: [UUID?], db: any Database, configured: Set<UUID>) async throws -> Bool {
         var cache: [UUID: Project] = [:]
         for case let id in projectIDs {
             guard var current = id else { return true }
@@ -95,6 +101,8 @@ enum BrainResponder {
         [["live"], ["schalt", "stell", "bring"]],
     ]
 
+    /// Whether a text asks for a class C action (also used by the Dot voice profile).
+    static func isCritical(_ text: String) -> Bool { isClassC(words(text)) }
     private static func isClassC(_ words: [String]) -> Bool {
         func has(_ stems: [String]) -> Bool { words.contains { word in stems.contains { word.hasPrefix($0) } } }
         return has(classCStems) || classCPairs.contains { $0.allSatisfy(has) }
@@ -120,12 +128,12 @@ enum BrainResponder {
 
     // MARK: Reply
 
-    static func reply(to transcript: String, user: User, db: any Database) async throws -> BrainReply {
+    static func reply(to transcript: String, user: User, db: any Database, localOnly configured: Set<UUID>) async throws -> BrainReply {
         switch classify(transcript) {
         case .refused: return BrainReply(intent: BrainIntent.refused.rawValue, replyText: refusedText, cloudVoice: true)
         case .forwarded: return BrainReply(intent: BrainIntent.forwarded.rawValue, replyText: forwardedText, cloudVoice: true)
         case .status:
-            let status = try await statusText(user: user, db: db)
+            let status = try await statusText(user: user, db: db, configured: configured)
             return BrainReply(intent: BrainIntent.status.rawValue, replyText: status.text, cloudVoice: status.cloudVoice)
         }
     }
@@ -135,14 +143,14 @@ enum BrainResponder {
     private static func clip(_ text: String, _ limit: Int) -> String {
         let flat = text.split(whereSeparator: { $0.isNewline || $0 == "\t" }).joined(separator: " ")
             .trimmingCharacters(in: .whitespaces)
-        guard flat.count > limit else { return flat }
-        return String(flat.prefix(limit - 1)).trimmingCharacters(in: .whitespaces) + "…"
+        return flat.shortened(limit)
     }
 
     /// Plain text without Markdown (it is also spoken). Account scope, the rights of the person: the same services as
     /// the app, nothing is read around the sharing rules. Always at most `maxText` characters. `cloudVoice` is false as soon
     /// as a line in the text comes from a local-only project (`VoicePrivacy`); the headline (counts only) never blocks.
-    static func statusText(user: User, db: any Database) async throws -> (text: String, cloudVoice: Bool) {
+    /// `cloudOnly` leaves such lines out instead (the conversation hands the text to OpenAI).
+    static func statusText(user: User, db: any Database, configured: Set<UUID>, cloudOnly: Bool = false) async throws -> (text: String, cloudVoice: Bool) {
         var query = CommandCenterQuery()
         query.updatesLimit = 1
         let center = try await CommandCenterService(user: user, db: db).build(query)
@@ -159,8 +167,14 @@ enum BrainResponder {
         if s.overdue > 0 { head += ", \(s.overdue) überfällig" }
         head += "."
 
+        var local: Set<UUID?> = []
+        if cloudOnly {
+            for id in Set(questions.map(\.projectID) as [UUID?] + reviews.map(\.projectID) + running.map(\.project.id))
+            where try await VoicePrivacy.anyLocalOnly([id], db: db, configured: configured) { local.insert(id) }
+        }
         var sections: [(lines: [String], projects: [UUID?])] = [([head], [])]
-        func section(_ title: String, total: Int, lines: [(String, UUID?)]) {
+        func section(_ title: String, total: Int, lines all: [(String, UUID?)]) {
+            let lines = all.filter { !local.contains($0.1) }
             guard !lines.isEmpty else { return }
             var block = [title] + lines.map(\.0)
             if total > lines.count { block.append("… und \(total - lines.count) weitere") }
@@ -188,7 +202,7 @@ enum BrainResponder {
             text = joined
             spokenProjects += block.projects
         }
-        let localOnly = try await VoicePrivacy.anyLocalOnly(spokenProjects, db: db)
+        let localOnly = try await VoicePrivacy.anyLocalOnly(spokenProjects, db: db, configured: configured)
         return (String(text.prefix(maxText)), !localOnly)
     }
 }

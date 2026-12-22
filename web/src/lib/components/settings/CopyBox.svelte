@@ -1,16 +1,15 @@
 <script lang="ts">
+	import { copyText } from '#lib/clipboard.js';
 	import { t } from '#lib/i18n/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 
-	/** Read-only command or value with a copy button (clipboard API, with a text-selection fallback). */
+	/** Read-only command or value with a copy button (copyText; selects the text if that fails). */
 	let { value, label, testid }: { value: string; label: string; testid?: string } = $props();
 	let copied = $state(false);
 	let timer: ReturnType<typeof setTimeout> | undefined;
 
 	async function copy() {
-		try {
-			await navigator.clipboard.writeText(value);
-		} catch {
+		if (!(await copyText(value))) {
 			const range = document.createRange();
 			const node = document.querySelector(`[data-copy-value="${CSS.escape(testid ?? label)}"]`);
 			if (node) {

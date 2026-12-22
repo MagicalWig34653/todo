@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { de } from '../src/lib/i18n/de.js';
 import {
-	ACTION_ROLE, accessRows, ancestors, can, hasRole, inheritedChain, initialsOf, isOwner, maxRole, missingRole, participants, roleOf, roleRank, ROLES, sharedWithMe, splitRoots, whoCanSee,
+	ACTION_ROLE, accessRows, ancestors, can, hasRole, inheritedChain, initialsOf, isOwner, missingRole, participants, roleOf, roleRank, ROLES, sharedWithMe, whoCanSee,
 	type AccessRow
 } from '../src/lib/access.js';
 import type { Project, ProjectGrant } from '../src/lib/api.js';
@@ -18,8 +18,6 @@ describe('roles', () => {
 		expect(hasRole('edit', 'comment')).toBe(true);
 		expect(hasRole('comment', 'edit')).toBe(false);
 		expect(hasRole(undefined, 'read')).toBe(false);
-		expect(maxRole('read', 'edit')).toBe('edit');
-		expect(maxRole(undefined, 'read')).toBe('read');
 	});
 	it('maps actions to the lowest sufficient role', () => {
 		expect(can('read', 'addTask')).toBe(false);
@@ -63,10 +61,7 @@ describe('shared projects', () => {
 		proj('theirs-sub', 'theirs', { isOwner: false }),
 		proj('orphan', 'hidden-parent', { isOwner: false })
 	];
-	it('splits visible roots by ownership; a project below an invisible parent is a root', () => {
-		const { mine, shared } = splitRoots(all);
-		expect(mine.map((p) => p.id)).toEqual(['mine']);
-		expect(shared.map((p) => p.id)).toEqual(['theirs', 'orphan']);
+	it('lists the projects of other people, a project below an invisible parent counts', () => {
 		expect(sharedWithMe(all).map((p) => p.id)).toEqual(['theirs', 'theirs-sub', 'orphan']);
 	});
 	it('lists visible ancestors nearest first and survives cycles', () => {

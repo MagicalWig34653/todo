@@ -1,5 +1,8 @@
 <script lang="ts">
 	import { cardDetail } from '#lib/cardDetail.svelte.js';
+	import { tick } from 'svelte';
+	import { directory } from '#lib/assignees.svelte.js';
+	import { whoFromAssignee } from '#lib/overviewFilter.js';
 	import { api, type Criteria, type Label, type Project, type SavedFilter, type SearchHit, type TaskStatus } from '#lib/api.js';
 	import { t, type MessageKey } from '#lib/i18n/index.js';
 	import { attempt } from '#lib/notice.svelte.js';
@@ -35,7 +38,7 @@
 	/** Entries whose short id was typed (client side: the server search does not know ids). */
 	let idHits = $state<IdHit[]>([]);
 	let labels = $state<Label[]>([]);
-	let filters = $state<SavedFilter[]>([]);
+	const filters = $derived(workspace.filters);
 	let activeFilter = $state<SavedFilter | null>(null);
 	let filterName = $state('');
 	let labelName = $state('');
@@ -43,7 +46,55 @@
 	let renamingID = $state<string | null>(null);
 	let renameDraft = $state('');
 
+	/** Criteria without a menu here (they come from a saved filter): shown as removable chips and kept when saving. */
+	let extra = $state<Pick<Criteria, 'assignee' | 'milestoneID' | 'due'>>({});
+	let milestoneTitle = $state<string | null>(null);
+	/** The saved milestone was deleted: the server refuses such a search, so say what is missing. */
+	let milestoneMissing = $state(false);
+	let naming: Promise<void> = Promise.resolve();
+	const extraChips = $derived.by(() => {
+		const chips: { key: keyof typeof extra; text: string }[] = [];
+		if (extra.assignee) {
+			const who = whoFromAssignee(extra.assignee);
+			const name =
+				who.kind === 'me' ? t('of.who.me')
+				: who.kind === 'nobody' ? t('of.who.nobody')
+				: who.kind === 'agent' ? who.name
+				: (directory.people(projectID).find((p) => p.userID.toLowerCase() === who.id.toLowerCase())?.displayName ?? t('assign.otherPerson'));
+			chips.push({ key: 'assignee', text: `${t('of.who')}: ${name}` });
+		}
+		if (extra.milestoneID) chips.push({ key: 'milestoneID', text: `${t('of.milestone')}: ${milestoneTitle ?? t('search.extra.someMilestone')}` });
+		if (extra.due) chips.push({ key: 'due', text: `${t('of.due')}: ${t(`of.due.${extra.due}` as MessageKey)}` });
+		return chips;
+	});
+	let form = $state<HTMLFormElement>();
+	/** The removed chip takes the focus with it: hand it to the neighbouring chip, else to the search field. */
+	async function removeExtra(key: keyof typeof extra) {
+		const index = extraChips.findIndex((c) => c.key === key);
+		delete extra[key];
+		activeFilter = null;
+		await tick();
+		const rest = form?.querySelectorAll<HTMLButtonElement>('[data-testid="search-extra"] button');
+		(rest?.[Math.min(index, rest.length - 1)] ?? form?.querySelector('input'))?.focus();
+	}
+	/** Names for the chips; without them the chips still say what narrows. */
+	async function nameExtra(c: Criteria) {
+		milestoneTitle = null;
+		milestoneMissing = false;
+		if (!c.projectID) return;
+		if (c.assignee) void directory.load(c.projectID);
+		if (c.milestoneID) {
+			const list = await api.milestones(c.projectID).catch(() => null);
+			// Another filter may have been applied in the meantime.
+			if (!list || extra.milestoneID !== c.milestoneID) return;
+			const found = list.find((m) => m.milestone.id === c.milestoneID);
+			milestoneMissing = !found;
+			milestoneTitle = found?.milestone.title ?? t('of.missing.option');
+		}
+	}
+
 	const criteria = $derived<Criteria>({
+		...extra,
 		...(q.trim() ? { q: q.trim() } : {}),
 		...(projectID ? { projectID } : {}),
 		...(labelID ? { labelID } : {}),
@@ -52,7 +103,7 @@
 	const hasCriteria = $derived(Object.keys(criteria).length > 0);
 
 	async function loadMeta() {
-		[labels, filters] = await Promise.all([collectAll((c) => api.listLabels(c)), collectAll((c) => api.listFilters(c))]);
+		[labels] = await Promise.all([collectAll((c) => api.listLabels(c)), workspace.reloadMeta()]);
 	}
 	$effect(() => {
 		attempt(async () => {
@@ -93,6 +144,16 @@
 			hits = more ? [...hits, ...page.items] : page.items;
 			next = page.nextCursor ?? null;
 			searched = true;
+		} catch (error) {
+			if (mine !== seq) return;
+			if (more) throw error;
+			// Hits of the search before would stand under the name of this one.
+			hits = [];
+			idHits = [];
+			next = null;
+			searched = false;
+			await naming;
+			if (!(milestoneMissing && extra.milestoneID)) throw error;
 		} finally {
 			if (mine === seq) searching = false;
 		}
@@ -108,32 +169,33 @@
 		projectID = f.criteria.projectID ?? '';
 		labelID = f.criteria.labelID ?? '';
 		status = f.criteria.status ?? '';
+		const { assignee, milestoneID, due } = f.criteria;
+		extra = { ...(assignee ? { assignee } : {}), ...(milestoneID ? { milestoneID } : {}), ...(due ? { due } : {}) };
+		naming = nameExtra(f.criteria);
 		await attempt(() => run());
 	}
 	async function saveFilter(e: Event) {
 		e.preventDefault();
 		const name = filterName.trim();
 		if (!name || !hasCriteria) return;
-		if (await attempt(async () => (filters = [...filters, await api.createFilter(name, criteria)]))) filterName = '';
+		if (await attempt(async () => (await workspace.saveFilter(name, criteria)))) filterName = '';
 	}
 	const deleteFilter = (f: SavedFilter) =>
 		attempt(async () => {
-			await api.deleteFilter(f.id);
-			filters = filters.filter((x) => x.id !== f.id);
+			await workspace.removeFilter(f.id);
 			if (activeFilter?.id === f.id) activeFilter = null;
 		});
 	const replaceFilter = (u: SavedFilter) => {
-		filters = filters.map((x) => (x.id === u.id ? u : x));
 		if (activeFilter?.id === u.id) activeFilter = u;
 	};
 	async function renameFilter(f: SavedFilter) {
 		const name = renameDraft.trim();
 		if (!name) return;
-		if (await attempt(async () => replaceFilter(await api.updateFilter(f, { name })), loadMeta)) renamingID = null;
+		if (await attempt(async () => replaceFilter(await workspace.changeFilter(f, { name })), loadMeta)) renamingID = null;
 	}
 	/** Overwrites the stored criteria with the ones currently in the form. */
 	const overwriteFilter = (f: SavedFilter) =>
-		attempt(async () => replaceFilter(await api.updateFilter(f, { criteria })), loadMeta);
+		attempt(async () => replaceFilter(await workspace.changeFilter(f, { criteria })), loadMeta);
 	async function addLabel(e: Event) {
 		e.preventDefault();
 		const name = labelName.trim();
@@ -151,7 +213,7 @@
 <section class="flex flex-col gap-4">
 	<PageHeader title={t('search.title')} testid="view-heading" />
 
-	<form class="flex flex-col gap-3" onsubmit={submit}>
+	<form class="flex flex-col gap-3" bind:this={form} onsubmit={submit}>
 		<div class="flex gap-2">
 			<Input class="h-10" bind:value={q} placeholder={t('search.placeholder')} aria-label={t('search.placeholder')} />
 			<Button type="submit" class="h-10"><SearchIcon aria-hidden="true" />{t('search.submit')}</Button>
@@ -170,8 +232,20 @@
 				{#each STATUSES as s (s)}<option value={s}>{t(`status.${s}` as MessageKey)}</option>{/each}
 			</Select>
 		</div>
+		{#if extraChips.length}
+			<div class="flex flex-wrap items-center gap-2 text-sm">
+				<span class="text-muted-foreground">{t('search.extra')}:</span>
+				{#each extraChips as chip (chip.key)}
+					<span class="bg-secondary inline-flex max-w-full items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs [overflow-wrap:anywhere]" data-testid="search-extra">
+						{chip.text}
+						<button type="button" class="text-muted-foreground -m-2 inline-flex size-11 items-center justify-center rounded-full sm:-m-1.5 sm:size-8" aria-label={t('search.extra.remove', { what: chip.text })} onclick={() => removeExtra(chip.key)}><X class="size-3.5" aria-hidden="true" /></button>
+					</span>
+				{/each}
+			</div>
+		{/if}
 	</form>
 
+	{#if milestoneMissing && extra.milestoneID}<p class="text-sm" role="alert" data-testid="search-missing">{t('search.missingMilestone')}</p>{/if}
 	{#if activeFilter}<p class="text-muted-foreground text-sm">{t('search.activeFilter', { name: activeFilter.name })}</p>{/if}
 	{#if searching}<p class="text-muted-foreground text-sm" role="status" data-testid="search-status">{t('search.searching')}</p>{/if}
 	{#if idHits.length > 0}
@@ -232,7 +306,7 @@
 		{#if labels.length === 0}<p class="text-muted-foreground text-sm">{t('labels.empty')}</p>{/if}
 		<ul class="flex flex-wrap gap-1.5">
 			{#each labels as l (l.id)}
-				<li class="bg-secondary flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs" data-testid="label-item">
+				<li class="bg-secondary flex max-w-full items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs [overflow-wrap:anywhere]" data-testid="label-item">
 					{l.name}
 					{#if deletingLabelID === l.id}
 						<span>{t('labels.deleteConfirm', { name: l.name })}</span>

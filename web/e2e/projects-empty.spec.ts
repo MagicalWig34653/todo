@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './support/systemprotokolle';
 import { signedInPage } from './support/session';
 
 // UX step 3, acceptance round 2 N2 (card BF97A6C6): without projects the area "Projekte" offers one labelled button

@@ -76,7 +76,7 @@
 {#if datetime}
 	{#if label}{t(label)}{' '}{/if}<time
 		bind:this={el}
-		class="pointer-coarse:select-none [-webkit-touch-callout:none]"
+		class="whitespace-nowrap pointer-coarse:select-none [-webkit-touch-callout:none]"
 		{datetime}
 		{title}
 		data-testid={testid}

@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { expect, request, test, type APIRequestContext, type Page } from '@playwright/test';
+import { expect, request, test, type APIRequestContext, type Page } from './support/systemprotokolle';
 import { mcp } from './support/oauth';
 import { signedInPage } from './support/session';
 
@@ -161,7 +161,7 @@ test('a group change shows its effect before it is saved', async () => {
 
 test('a brain mandate by group, then "all my projects except"', async () => {
 	await page.goto('/settings/brain-mandate');
-	await page.getByTestId('bm-grant-option').click();
+	await page.getByTestId('bm-switch').click();
 	await page.getByTestId('bm-group').check();
 	await expect(page.getByTestId('bm-effective-count')).toContainText('2 Projekte');
 	await page.getByTestId('bm-save').click();

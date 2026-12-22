@@ -1,5 +1,6 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './support/systemprotokolle';
 import { signedInPage } from './support/session';
+import { waitForStableVisuals } from './support/visuals';
 
 // Card E6895483 (step 2): loading placeholders in card size that only show after ~150 ms (no flicker on fast answers),
 // and short calm animations (150–250 ms) for dialogs, tab and view changes, expanding and a card changing its column.
@@ -99,6 +100,7 @@ test('slow load: card-sized placeholders appear only after about 150 ms and give
 
 test('fast load: no placeholder flashes up', async () => {
 	await openProject(page);
+	// Explicit negative observation window: sample frames for 300 ms after the fast answer to catch a late flash.
 	await page.waitForTimeout(300);
 	const s = await samples(page);
 	expect(Math.max(0, ...s.map((x) => x.opacity))).toBeLessThan(0.05);
@@ -117,10 +119,8 @@ test('failed load: the placeholder goes away and the message stays (list and boa
 			await expect(page.getByTestId('card-skeleton'), `${view}: no endless placeholder after the failure`).toHaveCount(0, { timeout: 3000 });
 			await expect(page.getByText('Erste Karte')).toHaveCount(0);
 		} finally {
-			await page.unroute('**/v1/tasks?**');
-			await page.unroute(`**/v1/projects/${project.id}/board`);
+			await page.unrouteAll({ behavior: 'wait' });
 		}
-		await page.waitForTimeout(500); // the delayed answers of this round are gone before the next one
 	}
 });
 
@@ -139,7 +139,7 @@ async function exercise(p: Page, mover: string) {
 	await p.locator('main').click({ position: { x: 5, y: 5 } });
 	await p.keyboard.press('?');
 	await expect(p.getByTestId('shortcuts-overlay')).toBeVisible();
-	await p.waitForTimeout(300);
+	await waitForStableVisuals(p);
 	seen.dialog = await longest(p, 'shortcuts-overlay');
 	seen.backdrop = await longest(p, 'dialog-backdrop');
 	await p.keyboard.press('Escape');
@@ -147,7 +147,7 @@ async function exercise(p: Page, mover: string) {
 	await clearMotions(p);
 	await viewAs(p, 'Board');
 	await expect(p.getByTestId('board')).toBeVisible();
-	await p.waitForTimeout(300);
+	await waitForStableVisuals(p);
 	seen.view = await longest(p, 'project-content');
 
 	await clearMotions(p);
@@ -156,7 +156,7 @@ async function exercise(p: Page, mover: string) {
 	await card.getByRole('button', { name: `Aktionen für „${mover}“` }).click();
 	await p.getByRole('menuitem', { name: 'In Arbeit' }).or(p.getByRole('button', { name: 'In Arbeit', exact: true })).last().click();
 	await expect(p.getByTestId('board-lane').filter({ hasText: 'In Arbeit' }).getByText(mover)).toBeVisible();
-	await p.waitForTimeout(300);
+	await waitForStableVisuals(p);
 	seen.column = await longest(p, 'board-card-motion');
 
 	await viewAs(p, 'Liste');

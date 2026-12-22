@@ -53,12 +53,33 @@ describe('costs page', () => {
 	});
 });
 
+describe('project chat address (card 1E22D7E9)', () => {
+	it('/chat is a project sub path and keeps ?thread=', () => {
+		expect(parseRoute(`/project/${id}/chat`)).toEqual({ view: 'project', projectID: id, sub: 'chat' });
+		expect(buildPath(parseRoute(`/project/${id}/chat`))).toBe(`/project/${id}/chat`);
+		expect(parseRoute(`/project/${id}/chat`, '?thread=project').thread).toBe('project');
+		expect(parseRoute(`/project/${id}/chat`, `?thread=task:${id}`).thread).toBe(`task:${id}`);
+		expect(buildPath({ view: 'project', projectID: id, sub: 'chat', thread: `task:${id}` })).toBe(`/project/${id}/chat?thread=task:${id}`);
+	});
+	it('drops a malformed thread key and ignores the key outside the chat', () => {
+		for (const bad of ['task:', 'task:a b', 'foo', 'task:../x', '<x>']) expect(parseRoute(`/project/${id}/chat`, `?thread=${encodeURIComponent(bad)}`).thread, bad).toBeUndefined();
+		expect(buildPath({ view: 'project', projectID: id, sub: 'list', thread: 'project' })).toBe(`/project/${id}/list`);
+	});
+	it('the old comment addresses lead to the tab', () => {
+		for (const old of ['comments', 'kommentare']) {
+			expect(parseRoute(`/project/${id}/${old}`).sub, old).toBe('chat');
+			expect(buildPath(parseRoute(`/projekt/${id}/${old}`)), old).toBe(`/project/${id}/chat`);
+		}
+		expect(buildPath(parseRoute(`/project/${id}/comments`, `?card=task:${id}`))).toBe(`/project/${id}/chat?card=task:${id}`);
+	});
+});
+
 describe('legacy German paths redirect to English ones', () => {
 	const redirect = (p: string) => buildPath(parseRoute(p));
 	it('top level views', () => {
 		const pairs: Record<string, string> = {
 			'/fuer-dich': '/for-you', '/heute': '/tasks', '/eingang': '/tasks/inbox', '/anstehend': '/tasks/upcoming', '/als-naechstes': '/tasks/up-next', '/suche': '/search',
-			'/ueberblick': '/overview', '/aktivitaet': '/activity', '/agenten': '/settings/agents', '/einstellungen': '/settings', '/hilfe': '/settings/getting-started', '/konto': '/settings'
+			'/ueberblick': '/overview', '/aktivitaet': '/activity', '/agenten': '/settings/agent-access#agents', '/einstellungen': '/settings', '/hilfe': '/settings/help#getting-started', '/konto': '/settings'
 		};
 		for (const [old, now] of Object.entries(pairs)) expect(redirect(old), old).toBe(now);
 	});
@@ -66,15 +87,15 @@ describe('legacy German paths redirect to English ones', () => {
 		expect(redirect(`/projekt/${id}`)).toBe(`/project/${id}`);
 		expect(redirect(`/projekt/${id}/liste`)).toBe(`/project/${id}/list`);
 		expect(redirect(`/projekt/${id}/ueberblick`)).toBe(`/project/${id}/overview`);
-		expect(parseRoute(`/projekt/${id}/kommentare`, `?task=${id}`)).toMatchObject({ view: 'project', sub: 'comments', card: { type: 'task', id } });
+		expect(parseRoute(`/projekt/${id}/kommentare`, `?task=${id}`)).toMatchObject({ view: 'project', sub: 'chat', card: { type: 'task', id } });
 		expect(redirect(`/aufgabe/${id}`)).toBe(`/tasks?card=task:${id}`);
 	});
 	it('settings and help areas', () => {
-		expect(redirect('/einstellungen/verwaltung-mail')).toBe('/settings/admin-mail');
-		expect(redirect('/einstellungen/benachrichtigungen')).toBe('/settings/notifications');
-		expect(redirect('/konto/berechtigungen')).toBe('/settings/permissions');
+		expect(redirect('/einstellungen/verwaltung-mail')).toBe('/settings/admin-delivery#admin-mail');
+		expect(redirect('/einstellungen/benachrichtigungen')).toBe('/settings/appearance#notifications');
+		expect(redirect('/konto/berechtigungen')).toBe('/settings/teams#permissions');
 		expect(parseRoute('/settings/admin-mail').area).toBe('verwaltung-mail');
-		expect(redirect('/hilfe/erste-schritte')).toBe('/settings/getting-started');
+		expect(redirect('/hilfe/erste-schritte')).toBe('/settings/help#getting-started');
 		expect(parseRoute('/help/agent-manual').area).toBe('agentenhandbuch');
 	});
 });

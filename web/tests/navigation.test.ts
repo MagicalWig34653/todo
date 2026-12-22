@@ -12,7 +12,7 @@ describe('areas', () => {
 		expect(AREAS).toEqual(['forYou', 'tasks', 'projects', 'search']);
 	});
 	it('every view belongs to one area', () => {
-		for (const v of ['forYou', 'overview', 'now', 'activity', 'brain', 'seats', 'costs'] as const) expect(areaOf(v)).toBe('forYou');
+		for (const v of ['forYou', 'overview', 'now', 'activity', 'brain', 'pipeline', 'seats', 'costs'] as const) expect(areaOf(v)).toBe('forYou');
 		for (const v of ['today', 'upcoming', 'upNext', 'inbox', 'calendar'] as const) expect(areaOf(v)).toBe('tasks');
 		for (const v of ['projects', 'project'] as const) expect(areaOf(v)).toBe('projects');
 		expect(areaOf('search')).toBe('search');
@@ -20,7 +20,7 @@ describe('areas', () => {
 	});
 	it('task segments and the views reached from "Für dich" until step 4', () => {
 		expect(TASK_SEGMENTS).toEqual(['today', 'upcoming', 'upNext', 'inbox']);
-		expect(FOR_YOU_MORE).toEqual(['overview', 'activity', 'brain', 'seats', 'costs']);
+		expect(FOR_YOU_MORE).toEqual(['overview', 'activity', 'brain', 'pipeline', 'seats', 'costs']);
 	});
 });
 
@@ -52,17 +52,17 @@ describe('old addresses redirect', () => {
 	});
 	it('teams, agents and help open the settings', () => {
 		expect(redirect('/teams')).toBe('/settings/teams');
-		expect(redirect('/agents')).toBe('/settings/agents');
-		expect(redirect('/agenten')).toBe('/settings/agents');
-		expect(redirect('/help')).toBe('/settings/getting-started');
-		expect(redirect('/hilfe')).toBe('/settings/getting-started');
-		expect(redirect('/help/getting-started')).toBe('/settings/getting-started');
-		expect(redirect('/hilfe/erste-schritte')).toBe('/settings/getting-started');
-		expect(redirect('/help/shortcuts')).toBe('/settings/shortcuts');
-		expect(redirect('/help/agent-manual')).toBe('/settings/agent-manual');
-		expect(redirect('/help/about')).toBe('/settings/about');
+		expect(redirect('/agents')).toBe('/settings/agent-access#agents');
+		expect(redirect('/agenten')).toBe('/settings/agent-access#agents');
+		expect(redirect('/help')).toBe('/settings/help#getting-started');
+		expect(redirect('/hilfe')).toBe('/settings/help#getting-started');
+		expect(redirect('/help/getting-started')).toBe('/settings/help#getting-started');
+		expect(redirect('/hilfe/erste-schritte')).toBe('/settings/help#getting-started');
+		expect(redirect('/help/shortcuts')).toBe('/settings/help#shortcuts');
+		expect(redirect('/help/agent-manual')).toBe('/settings/help#agent-manual');
+		expect(redirect('/help/about')).toBe('/settings/help#about');
 		// The help page "Claude Code" was the same page as the setting "Claude Code (MCP)".
-		expect(redirect('/help/claude-code')).toBe('/settings/mcp');
+		expect(redirect('/help/claude-code')).toBe('/settings/agent-access#mcp');
 		expect(parseRoute('/help/a/b').view).toBe('notfound');
 	});
 	it('filters and labels are part of the search', () => {
@@ -73,15 +73,15 @@ describe('old addresses redirect', () => {
 
 describe('settings gain teams, agents and help', () => {
 	it('entries exist for everybody', () => {
-		const ids = visibleGroups(false).flatMap((g) => g.entries.map((e) => e.id));
+		const ids = visibleGroups(false).flatMap((g) => g.entries.flatMap((p) => p.sections.map((s) => s.id)));
 		for (const e of ['teams', 'agenten', 'erste-schritte', 'tastaturkuerzel', 'agentenhandbuch', 'ueber']) expect(ids, e).toContain(e);
 		expect(findEntry('teams')?.adminOnly).toBeFalsy();
-		expect(visibleGroups(false).at(-1)?.id).toBe('help');
+		expect(findEntry('ueber')?.id).toBe('hilfe');
 	});
 	it('agents and runners are one entry, the old runner page leads there', () => {
 		expect(findEntry('runner')).toBeUndefined();
 		expect(normalizeArea('runner')).toBe('agenten');
-		expect(redirect('/settings/runner')).toBe('/settings/agents');
+		expect(redirect('/settings/runner')).toBe('/settings/agent-access#agents');
 	});
 });
 

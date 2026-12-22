@@ -61,7 +61,7 @@ class CardDetailState {
 		url.searchParams.set('card', buildCardParam(ref));
 		if (tab === DEFAULT_TAB) url.searchParams.delete('tab');
 		else url.searchParams.set('tab', tab);
-		history.pushState(null, '', url.pathname + url.search.replace(/%3A/gi, ':'));
+		history.pushState(null, '', url.pathname + url.search.replace(/%3A/gi, ':') + url.hash);
 		this.pushed = true;
 	}
 
@@ -73,7 +73,7 @@ class CardDetailState {
 		this.ref = target;
 		const url = new URL(location.href);
 		url.searchParams.set('card', buildCardParam(target));
-		history.replaceState(history.state, '', url.pathname + url.search.replace(/%3A/gi, ':'));
+		history.replaceState(history.state, '', url.pathname + url.search.replace(/%3A/gi, ':') + url.hash);
 	}
 
 	/** Shows another card in the open window without a new history entry (question/review card → its task card). */
@@ -86,7 +86,7 @@ class CardDetailState {
 		const url = new URL(location.href);
 		url.searchParams.set('card', buildCardParam(ref));
 		url.searchParams.delete('tab');
-		history.replaceState(history.state, '', url.pathname + url.search.replace(/%3A/gi, ':'));
+		history.replaceState(history.state, '', url.pathname + url.search.replace(/%3A/gi, ':') + url.hash);
 	}
 
 	/** Selects a tab of the open card; the URL changes in place (the back button still closes the window). */
@@ -97,7 +97,7 @@ class CardDetailState {
 		const url = new URL(location.href);
 		if (tab === DEFAULT_TAB) url.searchParams.delete('tab');
 		else url.searchParams.set('tab', tab);
-		history.replaceState(history.state, '', url.pathname + url.search.replace(/%3A/gi, ':'));
+		history.replaceState(history.state, '', url.pathname + url.search.replace(/%3A/gi, ':') + url.hash);
 	}
 
 	/** Applies the card of a route (page load, popstate) without touching the history. */
@@ -139,7 +139,7 @@ class CardDetailState {
 		if (url.searchParams.has('card')) {
 			url.searchParams.delete('card');
 			url.searchParams.delete('tab');
-			history.replaceState(null, '', url.pathname + url.search);
+			history.replaceState(null, '', url.pathname + url.search + url.hash);
 		}
 	}
 

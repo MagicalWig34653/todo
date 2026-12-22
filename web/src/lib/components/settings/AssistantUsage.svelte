@@ -2,12 +2,13 @@
 	import { t } from '#lib/i18n/index.js';
 	import { api } from '#lib/api.js';
 	import { attempt } from '#lib/notice.svelte.js';
-	import { modelName, releaseValue, releaseView, usageView, type AssistantStatus } from '#lib/assistantUsage.js';
+	import { forwardedReasonKey, modelName, releaseValue, releaseView, usageView, type AssistantStatus } from '#lib/assistantUsage.js';
+	import { formatUploadTime } from '#lib/attachments.js';
 	import { adminSettings, type ServerSetting } from '#lib/adminSettings.js';
 	import { Button } from '#lib/components/ui/button/index.js';
-	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import Panel from '../app/Panel.svelte';
+	import ProjectChecklist from './ProjectChecklist.svelte';
 
 	/**
 	 * Monthly usage of the server's Claude API connection with the 80 % warning, and the release of projects by name plus
@@ -125,6 +126,19 @@
 					<dd class="[overflow-wrap:anywhere]" data-testid="assistant-models">{status.models.map(modelName).join(', ')}</dd>
 				{/if}
 			</dl>
+			{#if status.recentForwarded?.length}
+				<div class="flex flex-col gap-2" data-testid="assistant-recent">
+					<h3 class="text-sm font-medium">{t('assistant.recent.title')}</h3>
+					<ul class="flex flex-col divide-y rounded-lg border text-sm">
+						{#each status.recentForwarded as item (item)}
+							<li class="flex flex-col gap-0.5 px-3 py-2 [overflow-wrap:anywhere]">
+								<span class="text-muted-foreground text-xs tabular-nums">{formatUploadTime(item.at)} · {item.project ?? t('assistant.project.gone')}</span>
+								<span>{t(forwardedReasonKey(item.reason))}</span>
+							</li>
+						{/each}
+					</ul>
+				</div>
+			{/if}
 		{:else if failed}
 			<p class="text-destructive text-sm">{t('assistant.error')}</p>
 			<div><Button size="sm" variant="outline" onclick={() => attempt(load)}>{t('assistant.retry')}</Button></div>
@@ -142,19 +156,12 @@
 			</p>
 			{#if locked}<p class="text-muted-foreground text-sm">{t('assistant.release.locked')}</p>{/if}
 			{#if release.rows.length}
-				<ul class="flex flex-col divide-y rounded-lg border">
-					{#each release.rows as row (row.id)}
-						<li>
-							<label class="flex min-h-11 cursor-pointer items-center gap-3 px-3 py-2" data-testid="assistant-project" data-name={row.label}>
-								<Checkbox checked={chosen.has(row.id)} disabled={locked || busy} onchange={() => flip(row.id)} />
-								<span class="flex min-w-0 flex-col">
-									<span class="text-sm [overflow-wrap:anywhere]">{row.label}</span>
-									{#if row.owner}<span class="text-muted-foreground text-xs">{t('assistant.release.owner', { owner: row.owner })}</span>{/if}
-								</span>
-							</label>
-						</li>
-					{/each}
-				</ul>
+				<ProjectChecklist
+					rows={release.rows.map((r) => ({ id: r.id, label: r.label, detail: r.owner ? t('assistant.release.owner', { owner: r.owner }) : null, checked: chosen.has(r.id), disabled: locked }))}
+					{busy}
+					onflip={flip}
+					testid="assistant-project"
+				/>
 			{:else}
 				<p class="text-muted-foreground text-sm">{t('assistant.release.empty')}</p>
 			{/if}

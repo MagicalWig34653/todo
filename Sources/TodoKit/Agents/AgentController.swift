@@ -98,6 +98,7 @@ struct AgentController: RouteCollection {
         human.post("devices", use: createPairing)
         human.delete("devices", ":id", use: revoke)
         human.post("bindings", use: bind)
+        human.delete("bindings", ":id", use: revokeBinding)
         human.post("jobs", use: release)
         human.get("jobs", ":id", use: detail)
         human.post("jobs", ":id", "stop", use: stop)
@@ -119,12 +120,7 @@ struct AgentController: RouteCollection {
         return id
     }
 
-    private func device(_ req: Request) async throws -> RunnerDevice {
-        guard let token = req.headers.bearerAuthorization?.token,
-              let device = try await RunnerDevice.query(on: req.db).filter(\.$tokenHash == AuthSupport.hash(token)).first(),
-              device.revokedAt == nil else { throw Abort(.unauthorized) }
-        return device
-    }
+    private func device(_ req: Request) async throws -> RunnerDevice { try await RunnerDevice.authenticated(req) }
 
     /// Own runner devices with their project bindings. Never exposes tokens, token hashes or pairing codes.
     @Sendable func listDevices(_ req: Request) async throws -> [RunnerDeviceDTO] {
@@ -137,7 +133,7 @@ struct AgentController: RouteCollection {
         var result: [RunnerDeviceDTO] = []
         for device in devices {
             let id = try device.requireID()
-            var bindings = try await ProjectRunnerBinding.query(on: db).filter(\.$deviceID == id).sort(\.$id).all()
+            var bindings = try await ProjectRunnerBinding.query(on: db).filter(\.$deviceID == id).filter(\.$revokedAt == nil).sort(\.$id).all()
             if let allowed { bindings = bindings.filter { allowed.contains($0.projectID) } }
             let active = try await AgentRun.query(on: db).filter(\.$deviceID == id).filter(\.$endedAt == nil).count()
             result.append(RunnerDeviceDTO(id: id, label: device.label, paired: device.tokenHash != nil,
@@ -228,11 +224,13 @@ struct AgentController: RouteCollection {
 
     @Sendable func createPairing(_ req: Request) async throws -> PairDeviceResponse {
         let user = try await req.requireUser()
+        let ownerID = try user.requireID()
         let body = try req.content.decode(PairDeviceRequest.self)
         let code = AuthSupport.randomToken(bytes: 24)
         let expires = Date().addingTimeInterval(600)
         return try await req.db.transaction { db in
-            let device = try RunnerDevice(ownerID: user.requireID(), label: AgentService.text(body.label, max: 100), tokenHash: nil, revokedAt: nil)
+            try await lockReferencedUser(ownerID, on: db)
+            let device = try RunnerDevice(ownerID: ownerID, label: AgentService.text(body.label, max: 100), tokenHash: nil, revokedAt: nil)
             try await device.save(on: db)
             try await RunnerPairing(deviceID: device.requireID(), codeHash: AuthSupport.hash(code), expiresAt: expires, usedAt: nil).save(on: db)
             return PairDeviceResponse(deviceID: try device.requireID(), code: code, expiresAt: expires)
@@ -303,6 +301,12 @@ struct AgentController: RouteCollection {
         }
     }
 
+    /// Revokes one project binding of an own device; the device and its other bindings stay (card 54374037).
+    @Sendable func revokeBinding(_ req: Request) async throws -> HTTPStatus {
+        try await AgentService.revokeBinding(id(req), user: req.requireUser(), allowed: nil, on: req.db)
+        return .noContent
+    }
+
     @Sendable func release(_ req: Request) async throws -> AgentJobDTO {
         try await AgentService.release(req.content.decode(ReleaseJobRequest.self), user: req.requireUser(), on: req.db)
     }
@@ -364,7 +368,7 @@ struct AgentController: RouteCollection {
     @Sendable func claim(_ req: Request) async throws -> AgentRunDTO {
         let device = try await device(req)
         let pipeline = try await pipelineRunner(req, device)
-        return try await AgentService.claim(jobID: id(req), deviceID: device.requireID(), pipeline: pipeline, on: req.db)
+        return try await AgentService.claim(jobID: id(req), device: device, pipeline: pipeline, settings: req.application.settings, on: req.db)
     }
 
     @Sendable func hold(_ req: Request) async throws -> AgentJobDTO {
@@ -375,7 +379,7 @@ struct AgentController: RouteCollection {
 
     @Sendable func command(_ req: Request) async throws -> AgentRunDTO {
         let device = try await device(req)
-        return try await AgentService.command(runID: id(req), deviceID: device.requireID(),
+        return try await AgentService.command(runID: id(req), device: device,
             action: req.parameters.get("action") ?? "", body: req.content.decode(AgentRunCommand.self), on: req.db)
     }
 

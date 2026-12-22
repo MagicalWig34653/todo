@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './support/systemprotokolle';
 
 // Needs a fresh backend database (bootstrap happens here). Run on its own:
 //   E2E_BASE_URL=... npx playwright test e2e/permissions.spec.ts --project=chromium
@@ -155,8 +155,8 @@ test('raising the role to "Bearbeiten" lets B create tasks', async () => {
 
 test('overview and teams show the sharing from both sides', async () => {
 	await b.goto('/konto/berechtigungen');
-	await expect(b).toHaveURL(/\/settings\/permissions$/);
-	await expect(b.getByTestId('settings-link-berechtigungen')).toHaveAttribute('aria-current', 'page');
+	await expect(b).toHaveURL(/\/settings\/teams#permissions$/);
+	await expect(b.getByTestId('settings-link-teams')).toHaveAttribute('aria-current', 'page');
 	const incoming = b.getByTestId('access-incoming').filter({ hasText: 'Hausbau' });
 	await expect(incoming).toContainText('von Anna Eigentum');
 	await expect(incoming).toContainText('Bearbeiten');

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createApi, type FetchLike, type OAuthGrant } from '../src/lib/api';
 import { failureKey, outcomeKey, type ActionRequest } from '../src/lib/forYou';
 import { de } from '../src/lib/i18n/de';
-import { asConfirmation, duplicateConnectionIDs, pendingConnectionRequests, scopeLabels, splitRevoked } from '../src/lib/oauth';
+import { asConfirmation, pendingConnectionRequests, scopeLabels, splitRevoked } from '../src/lib/oauth';
 
 // Card 5DE65616: connection requests of the brain wait in "Verbundene Apps" for one tap; duplicates by name are marked.
 const grant = (id: string, name: string, extra: Partial<OAuthGrant> = {}): OAuthGrant => ({
@@ -14,14 +14,6 @@ const req = (id: string, tool: string, state: ActionRequest['state'] = 'pending'
 });
 
 describe('connection requests', () => {
-	it('marks live connections that share a name, ignoring case and revoked ones', () => {
-		const ids = duplicateConnectionIDs([
-			grant('a', 'Wächter (Mac)'), grant('b', 'wächter (mac) '), grant('c', 'Brain'),
-			grant('d', 'Wächter (Mac)', { revoked: true }), grant('e', 'Codex'), grant('f', 'codex')
-		]);
-		expect([...ids].sort()).toEqual(['a', 'b', 'e', 'f']);
-	});
-
 	it('keeps only pending connection requests, oldest last', () => {
 		const list = pendingConnectionRequests([req('1', 'connect_service'), req('2', 'delete_project'), req('3', 'connect_service', 'rejected'), req('4', 'connect_service')]);
 		expect(list.map((r) => r.id)).toEqual(['1', '4']);

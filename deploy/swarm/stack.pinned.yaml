@@ -12,7 +12,7 @@ x-backend: &backend
   networks: [internal]
   environment: &environment
     DATABASE_DRIVER: mariadb
-    DB_HOST: ${DB_HOST:?DB_HOST required}
+    DB_HOST: ${DB_HOST:?Einrichtung unvollständig, DB_HOST fehlt. Zuerst deploy/swarm/setup.sh ausführen}
     DB_PORT: ${DB_PORT:-3306}
     DB_NAME: ${DB_NAME:-todo}
     DB_USER: ${DB_USER:-todo}
@@ -35,6 +35,8 @@ x-backend: &backend
     DEPLOY_PRIVATE_TARGETS: ${DEPLOY_PRIVATE_TARGETS:-}
     # true: the server's own addresses may be deploy targets (sites on the same host; ADR 0039 addendum 2).
     DEPLOY_ALLOW_OWN_SERVER: ${DEPLOY_ALLOW_OWN_SERVER:-}
+    # Projects whose content never goes to the cloud voice (ids, comma separated). Empty: chosen in the PWA.
+    TODO_VOICE_LOCAL_ONLY_PROJECTS: ${TODO_VOICE_LOCAL_ONLY_PROJECTS:-}
   secrets: [db_password, bootstrap_token]
 x-backend-deploy: &backend-deploy
   resources:
@@ -71,7 +73,7 @@ services:
       replicas: ${BACKEND_PINNED_EFFECTIVE_REPLICAS:-1}
       placement:
         constraints:
-          - ${BACKEND_PINNED_CONSTRAINT:?BACKEND_PINNED_CONSTRAINT required (set PINNED_NODE)}
+          - ${BACKEND_PINNED_CONSTRAINT:?PINNED_NODE ist nicht gesetzt. PINNED_NODE in der Env-Datei eintragen}
 configs:
   healthcheck:
     file: ./healthcheck.sh

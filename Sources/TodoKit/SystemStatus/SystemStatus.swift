@@ -133,8 +133,8 @@ struct SystemStatusController: RouteCollection {
         let source = req.query[String.self, at: "source"] ?? "default"
         let body = try req.content.decode(JSONValue.self)
         if let token = req.headers.bearerAuthorization?.token,
-           let device = try await RunnerDevice.query(on: req.db).filter(\.$tokenHash == AuthSupport.hash(token)).first() {
-            guard device.revokedAt == nil, let owner = try await User.find(device.ownerID, on: req.db), !owner.isLocked else { throw Abort(.unauthorized) }
+           try await RunnerDevice.query(on: req.db).filter(\.$tokenHash == AuthSupport.hash(token)).count() > 0 {
+            let device = try await RunnerDevice.authenticated(req)
             return try await SystemStatusService.report(userID: device.ownerID, source: source, label: device.label, body: body, on: req.db)
         }
         let user = try await req.requireUser()

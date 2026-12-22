@@ -10,14 +10,22 @@ public struct AppSettings: Sendable {
     var deployPrivateTargets = DeployPrivateTargets()
     /// Projects whose card chats the server answers through the Anthropic API (ADR 0049). Empty by default: nothing leaves the server.
     var assistantProjects: [UUID] = []
+    /// Projects whose content never goes to a cloud voice, chosen by an administrator (`voice.localOnlyProjects`).
+    var voiceLocalOnlyProjects: Set<UUID> = []
     /// Monthly limit of the chat assistant in US dollars; the PWA warns from 80 %, at 100 % the server stops asking the API.
     var assistantMonthlyLimitUSD = 200
+    /// OpenAI voice values stored in the PWA; nil: the environment or the default applies (`Application.speechConfig`).
+    var voiceMonthlyLimitCents: Int?
+    var voiceModel: String?
+    var voiceName: String?
     /// Public base URL of this server as seen by OAuth/MCP clients (issuer, endpoints, resource indicator, audience).
     /// OAUTH_ISSUER, else RP_ORIGIN when that is not a loopback address, else the dev default.
     public var oauthIssuer: String = AppSettings.defaultOAuthIssuer
     public static let defaultOAuthIssuer = "http://localhost:28080"
     /// RFC 8707 resource indicator of the MCP endpoint; also the audience every grant is bound to.
     public var oauthResource: String { oauthIssuer + "/mcp" }
+    /// Card 29C9D538: the voice profile for Dots is its own resource (RFC 8707), so its tokens reach nothing else.
+    public var dotResource: String { oauthIssuer + "/mcp/dot" }
     /// True when the issuer points to a loopback host (only sensible for development).
     public var oauthIssuerIsLoopback: Bool {
         guard let host = URLComponents(string: oauthIssuer)?.host?.lowercased() else { return true }

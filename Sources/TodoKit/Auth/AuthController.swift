@@ -204,6 +204,8 @@ struct AuthController: RouteCollection {
                 throw Abort(.forbidden, reason: "invalid_token")
             }
             do { try await user.save(on: db) } catch { throw Abort(.conflict, reason: "bootstrap_closed") }
+            // The assistant is a list (Verwaltung); on a fresh installation the first account starts it, like the migration does.
+            if first { try await AssistantAccess(userID: userID).save(on: db) }
             try await PasskeyCredential(
                 userID: userID, credentialID: body.credential.rawID.base64URLEncodedString().asString(),
                 publicKey: credential.publicKey.base64URLEncodedString().asString(),

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { SharedSeats } from '#lib/api.js';
-	import { groupSeats, isStale, lastReportText, ownerOnlyText, seatCounts, sharedIntroText, sharedNoSeatsText, sharedStaleText, sharedTitle, summaryText } from '#lib/seats.js';
+	import { groupSeats, isStale, lastReportText, ownerOnlyText, sharedIntroText, sharedNoSeatsText, sharedSeatCounts, sharedStaleText, sharedTitle, summaryText } from '#lib/seats.js';
+	import { situationLine } from '#lib/seatsSituation.js';
 	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
 	import SeatGroups from './SeatGroups.svelte';
 	import QueueTile from './QueueTile.svelte';
@@ -14,7 +15,11 @@
 	let { block, ref, primary = false }: { block: SharedSeats; ref: Date; primary?: boolean } = $props();
 
 	const groups = $derived(groupSeats(block.seats));
-	const summary = $derived(summaryText(seatCounts(block.seats)));
+	// Same line as the owner's (Abnahme f-4db85d4a R4 A1): seats the Brain reports only as a number count too, named "ohne Kachel".
+	const counts = $derived(sharedSeatCounts(block));
+	const summary = $derived(summaryText(counts));
+	const hiddenSeats = $derived(counts.hiddenRunning ?? 0);
+	const line = $derived(situationLine({ unknown: 0, hidden: hiddenSeats }));
 	const stale = $derived(isStale(block, ref));
 	const headingID = $derived(`seats-shared-${block.ownerID}`);
 	/** The owner's queue as the server filtered it (C10D41E1, chapter seats): numbers, type, priority, deadline; no buttons. */
@@ -48,7 +53,11 @@
 		</div>
 	{/if}
 	<p class="flex flex-wrap items-baseline gap-x-3 gap-y-0.5" data-testid="seats-shared-counts">
-		<span class="text-sm font-medium" data-testid="seats-summary">{summary}</span>
+		<span class="text-sm"
+			><span class="font-medium" data-testid="seats-summary">{summary}</span>{#if hiddenSeats > 0}<span class="font-medium" data-testid="situation-hidden" data-count={hiddenSeats}
+					>{' · '}{t('seats.situation.hiddenPart', { count: hiddenSeats })}</span
+				><span class="text-muted-foreground" data-testid="situation-note">. {line.note}</span>{/if}</span
+		>
 		<span class="text-muted-foreground text-xs" data-testid="seats-owner-only">{ownerOnlyText(block.ownerName)}</span>
 	</p>
 	<div class={['grid grid-cols-1 gap-8', hasQueue && '@4xl:grid-cols-[minmax(0,1fr)_minmax(18rem,20rem)] @4xl:gap-6']}>

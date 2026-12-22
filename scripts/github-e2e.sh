@@ -23,7 +23,7 @@ SETTINGS_ENCRYPTION_KEY="$(openssl rand -base64 32)"; export SETTINGS_ENCRYPTION
 cleanup() {
   [ -n "${backend_pid:-}" ] && kill "$backend_pid" 2>/dev/null || true
   [ -n "${github_pid:-}" ] && kill "$github_pid" 2>/dev/null || true
-  [ -n "${sftp_started:-}" ] && docker rm -f "$container" >/dev/null 2>&1 || true
+  [ -n "${sftp_started:-}" ] && docker rm -fv "$container" >/dev/null 2>&1 || true
   rm -rf "$scratch"
 }
 trap cleanup EXIT INT TERM

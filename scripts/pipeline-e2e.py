@@ -4,36 +4,24 @@
 Real HTTP and real OAuth tokens for /mcp: one connection plans and reports, a second one holds the brain mandate.
 Usage: pipeline-e2e.py BASE_URL SESSION SQLITE_FILE
 """
-import base64, hashlib, json, subprocess, sys, urllib.error, urllib.parse, urllib.request
+import json, subprocess, sys
+
+from functools import partial
+
+from e2e_lib import Checks, HTTP, access_token, call_tool, decode_json, rpc as mcp_rpc
 
 base, sess, db_path = sys.argv[1:4]
-failures = []
 
-def check(name, cond, detail=""):
-    print(("ok   " if cond else "FAIL ") + name + ("" if cond else f" {detail}"))
-    if not cond: failures.append(name)
+check = Checks()
 
-class NoRedirect(urllib.request.HTTPRedirectHandler):
-    def redirect_request(self, *a, **k): return None
-opener = urllib.request.build_opener(NoRedirect)
 
-def http(method, path, body=None, token=None, headers=None):
-    h = dict(headers or {})
-    if token: h["Authorization"] = f"Bearer {token}"
-    data = None
-    if body is not None: data = json.dumps(body).encode(); h["Content-Type"] = "application/json"
-    req = urllib.request.Request(base + path, method=method, data=data, headers=h)
-    try:
-        with opener.open(req) as r: return r.status, r.read()
-    except urllib.error.HTTPError as e: return e.code, e.read()
+http_client = HTTP(base)
+http = http_client.bytes
 
-def j(b):
-    try: return json.loads(b)
-    except Exception: return None
 
 def rest(method, path, body=None, token=sess):
     st, b = http(method, path, body, token)
-    return st, j(b) if j(b) is not None else {}
+    return st, decode_json(b) if decode_json(b) is not None else {}
 
 def reason(answer):
     return (answer[0], answer[1].get("reason"))
@@ -49,28 +37,12 @@ def card(tid):
     return {k: t.get(k) for k in ("status", "columnID", "version")}
 
 def oauth_token(scope, name):
-    st, b = http("POST", "/oauth/register", {"client_name": name, "redirect_uris": ["http://127.0.0.1:54321/callback"]})
-    client = j(b)["client_id"]
-    verifier = "a" * 64
-    challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).decode().rstrip("=")
-    resource = j(http("GET", "/.well-known/oauth-protected-resource/mcp")[1])["resource"]
-    q = urllib.parse.urlencode({"response_type": "code", "client_id": client, "redirect_uri": "http://127.0.0.1:54321/callback", "scope": scope,
-        "state": "s", "resource": resource, "code_challenge": challenge, "code_challenge_method": "S256"})
-    st, b = http("GET", "/oauth/authorize?" + q, token=sess, headers={"Accept": "application/json"})
-    if st != 200: raise SystemExit(f"authorize failed: {st} {b[:200]}")
-    st, b = http("POST", "/oauth/consent", {"consent_token": j(b)["consent_token"], "approve": True, "project_ids": [project]}, sess)
-    code = urllib.parse.parse_qs(urllib.parse.urlparse(j(b)["redirect_uri"]).query)["code"][0]
-    st, b = http("POST", "/oauth/token", {"grant_type": "authorization_code", "client_id": client, "resource": resource, "code": code,
-        "redirect_uri": "http://127.0.0.1:54321/callback", "code_verifier": verifier})
-    return j(b)["access_token"]
+    return access_token(http_client, sess, project, scope, name)
 
 def mcp(tok, method, params=None):
-    st, b = http("POST", "/mcp", {"jsonrpc": "2.0", "id": 1, "method": method, "params": params or {}}, tok)
-    return j(b)["result"]
+    return mcp_rpc(http_client, tok, method, params)[1]["result"]
 
-def tool(tok, name, args):
-    res = mcp(tok, "tools/call", {"name": name, "arguments": args}); text = res["content"][0]["text"]
-    return res.get("isError", False), text, j(text)
+tool = partial(call_tool, http_client)
 
 SCOPES = "projects:read projects:write tasks:read tasks:write"
 agent = oauth_token(SCOPES, "Pipeline Agent")
@@ -345,6 +317,13 @@ check("stage 3: migration", sql("SELECT count(*) FROM task_pipeline_executions")
       and sql("SELECT count(*) FROM pragma_table_info('agent_jobs') WHERE name LIKE 'pipeline_%'") == "3"
       and sql("SELECT count(*) FROM pragma_table_info('runner_devices') WHERE name = 'pipeline_seen_at'") == "1")
 
-if failures:
-    print(f"\n{len(failures)} check(s) failed"); sys.exit(1)
+# Card 0549D080: a locked account's paired device is turned away. Locking through the API also revokes the devices,
+# so only the lock itself is set here.
+check("locked account: runner accepted before the lock", rest("GET", "/v1/runner/jobs", token=runner)[0] == 200)
+sql("UPDATE users SET disabled_at = strftime('%s', 'now') WHERE display_name = 'Pipeline Person'")
+locked = rest("GET", "/v1/runner/jobs", token=runner)[0]
+check("locked account: runner turned away", locked == 401, locked)
+
+if check.failures:
+    print(f"\n{len(check.failures)} check(s) failed"); sys.exit(1)
 print("\nall checks passed")

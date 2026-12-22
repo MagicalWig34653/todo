@@ -4,70 +4,27 @@
 Real HTTP and a real OAuth token for /mcp, SQLite or MariaDB (accounts are seeded with SQL, everything else goes through the API).
 Usage: assignment-e2e.py BASE_URL sqlite|mariadb   (environment as set by assignment-e2e.sh)
 """
-import base64, hashlib, json, os, secrets, subprocess, sys, urllib.error, urllib.parse, urllib.request, uuid
-from datetime import datetime, timedelta, timezone
+import sys, uuid
+
+from functools import partial
+
+from e2e_lib import Checks, HTTP, access_token, call_tool, seed_account
 
 base, db = sys.argv[1:3]
-failures = []
-passed = 0
 
 
-def check(name, cond, detail=""):
-    global passed
-    print(("ok   " if cond else "FAIL ") + name + ("" if cond else f" {str(detail)[:400]}"))
-    if cond: passed += 1
-    else: failures.append(name)
+check = Checks(400)
 
 
-def sql(statement):
-    if db == "sqlite":
-        cmd = ["sqlite3", "-cmd", ".timeout 5000", os.environ["DB_NAME"], statement]
-    else:
-        cmd = ["docker", "exec", os.environ["E2E_MARIADB_CONTAINER"], "mariadb", "-uroot", "-p" + os.environ["DB_PASSWORD"], "-N", "-B",
-               os.environ["DB_NAME"], "-e", statement]
-    return subprocess.run(cmd, check=True, capture_output=True, text=True).stdout.strip()
+http_client = HTTP(base)
+http = http_client.json
 
 
-def db_uuid(u): return f"'{u.upper()}'" if db == "sqlite" else f"UNHEX('{u.replace('-', '')}')"
-def db_time(t): return str(t.timestamp()) if db == "sqlite" else f"'{t.strftime('%Y-%m-%d %H:%M:%S')}'"
-
-
-def account(name):
-    user, token = str(uuid.uuid4()), secrets.token_hex(24)
-    now = datetime.now(timezone.utc)
-    sql(f"INSERT INTO users (id, display_name, is_admin, created_at) VALUES ({db_uuid(user)}, '{name}', 0, {db_time(now)});")
-    sql(f"INSERT INTO sessions (id, user_id, token_hash, expires_at, created_at) VALUES ({db_uuid(str(uuid.uuid4()))}, {db_uuid(user)}, "
-        f"'{hashlib.sha256(token.encode()).hexdigest()}', {db_time(now + timedelta(days=1))}, {db_time(now)});")
-    return user.upper(), token
-
-
-class NoRedirect(urllib.request.HTTPRedirectHandler):
-    def redirect_request(self, *a, **k): return None
-
-
-opener = urllib.request.build_opener(NoRedirect)
-
-
-def http(method, path, body=None, token=None, headers=None):
-    h = dict(headers or {})
-    if token: h["Authorization"] = f"Bearer {token}"
-    data = None
-    if body is not None:
-        data = json.dumps(body).encode()
-        h["Content-Type"] = "application/json"
-    req = urllib.request.Request(base + path, method=method, data=data, headers=h)
-    try:
-        with opener.open(req) as r: status, out = r.status, r.read()
-    except urllib.error.HTTPError as e: status, out = e.code, e.read()
-    try: return status, json.loads(out)
-    except Exception: return status, out
-
-
-owner, owner_s = account("Owner E2E")
-designer, designer_s = account("Designer E2E")
-other, other_s = account("Other E2E")
-stranger, stranger_s = account("Stranger E2E")
-reader, reader_s = account("Reader E2E")
+owner, owner_s = seed_account("Owner E2E")
+designer, designer_s = seed_account("Designer E2E")
+other, other_s = seed_account("Other E2E")
+stranger, stranger_s = seed_account("Stranger E2E")
+reader, reader_s = seed_account("Reader E2E")
 
 st, p = http("POST", "/v1/projects", {"name": "Assignment E2E"}, owner_s); project = p["id"]
 st, p = http("POST", "/v1/projects", {"name": "Outside grant"}, owner_s); outside = p["id"]
@@ -87,28 +44,10 @@ def card(title):
 
 
 def oauth_token(session, scope):
-    st, b = http("POST", "/oauth/register", {"client_name": "Assignment E2E", "redirect_uris": ["http://127.0.0.1:54321/callback"]})
-    client = b["client_id"]
-    verifier = "a" * 64
-    challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).decode().rstrip("=")
-    resource = http("GET", "/.well-known/oauth-protected-resource/mcp")[1]["resource"]
-    q = urllib.parse.urlencode({"response_type": "code", "client_id": client, "redirect_uri": "http://127.0.0.1:54321/callback", "scope": scope,
-                                "state": "s", "resource": resource, "code_challenge": challenge, "code_challenge_method": "S256"})
-    st, b = http("GET", "/oauth/authorize?" + q, token=session, headers={"Accept": "application/json"})
-    if st != 200: raise SystemExit(f"authorize failed: {st} {b}")
-    st, b = http("POST", "/oauth/consent", {"consent_token": b["consent_token"], "approve": True, "project_ids": [project]}, session)
-    code = urllib.parse.parse_qs(urllib.parse.urlparse(b["redirect_uri"]).query)["code"][0]
-    st, b = http("POST", "/oauth/token", {"grant_type": "authorization_code", "client_id": client, "resource": resource, "code": code,
-                                          "redirect_uri": "http://127.0.0.1:54321/callback", "code_verifier": verifier})
-    return b["access_token"]
+    return access_token(http_client, session, project, scope, "Assignment E2E")
 
 
-def tool(tok, name, args):
-    st, b = http("POST", "/mcp", {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": name, "arguments": args}}, tok)
-    res = b["result"]; text = res["content"][0]["text"]
-    try: parsed = json.loads(text)
-    except Exception: parsed = None
-    return res.get("isError", False), text, parsed
+tool = partial(call_tool, http_client)
 
 
 # The agent works with the owner's connection.
@@ -246,5 +185,5 @@ check("the revoked person's connection sees nothing", not err and data["tasks"] 
 st, b = http("POST", f"/v1/questions/{free['id']}/answer", {"answer": "yes"}, owner_s)
 check("answering still works", st == 200, b)
 
-print(f"{passed} checks ok, {len(failures)} failed")
-sys.exit(1 if failures else 0)
+print(f"{check.passed} checks ok, {len(check.failures)} failed")
+sys.exit(1 if check.failures else 0)

@@ -4,17 +4,17 @@
 Real HTTP, a real OAuth sign-in for /mcp, SQLite or MariaDB (accounts and "time passed" are written with SQL).
 Usage: session-lifetime-e2e.py BASE_URL sqlite|mariadb BACKEND_LOG   (environment as set by session-lifetime-e2e.sh)
 """
-import base64, concurrent.futures, email.utils, hashlib, json, os, secrets, subprocess, sys, urllib.error, urllib.parse, urllib.request, uuid
+import concurrent.futures, email.utils, hashlib, json, os, subprocess, sys
 from datetime import datetime, timedelta, timezone
 
+from e2e_lib import Checks, HTTP, oauth_sign_in, rpc as mcp_rpc, seed_account, seed_session
+
 base, db, backend_log = sys.argv[1:4]
-failures, raw_tokens = [], []
+raw_tokens = []
 DAY = 86_400
 
 
-def check(name, cond, detail=""):
-    print(("ok   " if cond else "FAIL ") + name + ("" if cond else f" {str(detail)[:400]}"))
-    if not cond: failures.append(name)
+check = Checks(400)
 
 
 def sql(statement):
@@ -40,59 +40,26 @@ def left(table, column, raw):
     return float(sql(f"SELECT {expr} FROM {table} WHERE {column} = '{digest(raw)}';")) - now().timestamp()
 
 
-class NoRedirect(urllib.request.HTTPRedirectHandler):
-    def redirect_request(self, *a, **k): return None
-
-
-opener = urllib.request.build_opener(NoRedirect)
-
-
-def http(method, path, body=None, token=None, headers=None, with_headers=False):
-    h = dict(headers or {})
-    if token: h["Authorization"] = f"Bearer {token}"
-    data = None
-    if body is not None: data, h["Content-Type"] = json.dumps(body).encode(), "application/json"
-    try:
-        with opener.open(urllib.request.Request(base + path, method=method, data=data, headers=h), timeout=60) as r:
-            status, out, got = r.status, r.read(), r.headers
-    except urllib.error.HTTPError as e: status, out, got = e.code, e.read(), e.headers
-    try: out = json.loads(out)
-    except Exception: pass
-    return (status, out, got) if with_headers else (status, out)
+http_client = HTTP(base, timeout=60)
+http = http_client.json
 
 
 def session(user, lifetime):
-    raw = secrets.token_hex(24)
-    sql(f"INSERT INTO sessions (id, user_id, token_hash, expires_at, created_at) VALUES ({db_uuid(str(uuid.uuid4()))}, {db_uuid(user)}, "
-        f"'{digest(raw)}', {db_time(now() + timedelta(seconds=lifetime))}, {db_time(now())});")
+    raw = seed_session(user, lifetime_seconds=lifetime)
     raw_tokens.append(raw)
     return raw
 
 
-user = str(uuid.uuid4())
-sql(f"INSERT INTO users (id, display_name, is_admin, created_at) VALUES ({db_uuid(user)}, 'Session E2E', 0, {db_time(now())});")
-person = session(user, 40 * DAY)
+user, person = seed_account("Session E2E", lifetime_seconds=40 * DAY)
+raw_tokens.append(person)
 st, p = http("POST", "/v1/projects", {"name": "Sessions E2E"}, person); project = p["id"]
 resource = http("GET", "/.well-known/oauth-protected-resource/mcp")[1]["resource"]
 
 
 def sign_in(name):
-    st, b = http("POST", "/oauth/register", {"client_name": name, "redirect_uris": ["http://127.0.0.1:54321/callback"]})
-    client = b["client_id"]
-    verifier = "a" * 64
-    challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).decode().rstrip("=")
-    q = urllib.parse.urlencode({"response_type": "code", "client_id": client, "redirect_uri": "http://127.0.0.1:54321/callback",
-                                "scope": "projects:read tasks:read", "state": "s", "resource": resource,
-                                "code_challenge": challenge, "code_challenge_method": "S256"})
-    st, b = http("GET", "/oauth/authorize?" + q, token=person, headers={"Accept": "application/json"})
-    if st != 200: raise SystemExit(f"authorize failed: {st} {b}")
-    st, b = http("POST", "/oauth/consent", {"consent_token": b["consent_token"], "approve": True, "project_ids": [project]}, person)
-    code = urllib.parse.parse_qs(urllib.parse.urlparse(b["redirect_uri"]).query)["code"][0]
-    st, b = http("POST", "/oauth/token", {"grant_type": "authorization_code", "client_id": client, "resource": resource,
-                                          "code": code, "redirect_uri": "http://127.0.0.1:54321/callback", "code_verifier": verifier})
-    if st != 200: raise SystemExit(f"token failed: {st} {b}")
-    raw_tokens.extend([b["access_token"], b["refresh_token"]])
-    return client, b["access_token"], b["refresh_token"]
+    client_id, tokens = oauth_sign_in(http_client, person, [project], "projects:read tasks:read", name)
+    raw_tokens.extend([tokens["access_token"], tokens["refresh_token"]])
+    return client_id, tokens["access_token"], tokens["refresh_token"]
 
 
 def refresh(client, raw):
@@ -102,8 +69,7 @@ def refresh(client, raw):
 
 
 def mcp_ok(access):
-    st, b = http("POST", "/mcp", {"jsonrpc": "2.0", "id": 1, "method": "tools/call",
-                                  "params": {"name": "list_projects", "arguments": {}}}, access)
+    st, b = mcp_rpc(http_client, access, "tools/call", {"name": "list_projects", "arguments": {}})
     return st == 200 and not b["result"].get("isError", False) and "Sessions E2E" in b["result"]["content"][0]["text"]
 
 
@@ -177,5 +143,5 @@ text = open(backend_log, errors="replace").read()
 check("log names the replay reason", "oauth.replay_revoked" in text and "successor_used" in text)
 check("log counts repeats", "oauth.refresh_repeated" in text)
 check("no token value in the backend log", not any(t in text for t in raw_tokens))
-print(f"session lifetime e2e ({db}): {len(failures)} failure(s)")
-sys.exit(1 if failures else 0)
+print(f"session lifetime e2e ({db}): {len(check.failures)} failure(s)")
+sys.exit(1 if check.failures else 0)

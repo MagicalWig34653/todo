@@ -91,13 +91,6 @@ export function planStep(projects: Project[], id: string, direction: -1 | 1): Dr
 	return { parentID, index: to, reparent: false };
 }
 
-/** Plan for the menu "Verschieben nach…": to the end of the new parent's children. */
-export function planMoveTo(projects: Project[], id: string, parentID: string | null): DropPlan | null {
-	const p = projects.find((x) => x.id === id);
-	if (!p || visibleParent(projects, p) === parentID) return null;
-	return { parentID, index: siblingsOf(projects, parentID, id).length, reparent: true };
-}
-
 /** Projects a card of `currentID` may be moved to: every other one with edit right, as the tree shows them. */
 export function moveTargets(projects: Project[], currentID: string | null): { project: Project; depth: number }[] {
 	return flatten(buildTree(projects)).filter((x) => x.project.id !== currentID && can(roleOf(x.project), 'addTask'));

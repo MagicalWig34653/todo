@@ -5,69 +5,37 @@ Real HTTP and a real OAuth token for /mcp (register, authorize, consent, PKCE to
 updated_at back in the scratch SQLite and running the real `cleanup-expired` command (no waiting).
 Usage: live-session-e2e.py BASE_URL SESSION_A SESSION_B SQLITE_FILE APP_BINARY BACKEND_LOG
 """
-import base64, hashlib, json, os, re, sqlite3, subprocess, sys, time, urllib.error, urllib.parse, urllib.request, uuid
+import os, re, sqlite3, subprocess, sys, time, urllib.parse, uuid
+
+from functools import partial
+
+from e2e_lib import Checks, HTTP, access_token, call_tool, decode_json, rpc as mcp_rpc
 
 base, sess_a, sess_b, db_path, native, log_path = sys.argv[1:7]
-failures = []
 
-def check(name, cond, detail=""):
-    print(("ok   " if cond else "FAIL ") + name + ("" if cond else f" {detail}"))
-    if not cond: failures.append(name)
+check = Checks()
 
-class NoRedirect(urllib.request.HTTPRedirectHandler):
-    def redirect_request(self, *a, **k): return None
-opener = urllib.request.build_opener(NoRedirect)
 
-def http(method, path, body=None, token=None, headers=None):
-    h = dict(headers or {})
-    if token: h["Authorization"] = f"Bearer {token}"
-    data = None
-    if body is not None: data = json.dumps(body).encode(); h["Content-Type"] = "application/json"
-    req = urllib.request.Request(base + path, method=method, data=data, headers=h)
-    try:
-        with opener.open(req) as r: return r.status, r.read(), r.headers
-    except urllib.error.HTTPError as e: return e.code, e.read(), e.headers
+http_client = HTTP(base)
+http = http_client.response
 
-def j(b):
-    try: return json.loads(b)
-    except Exception: return None
 
 def live(task, query="", tok=sess_a):
-    st, b, _ = http("GET", f"/v1/tasks/{task}/live{query}", token=tok); return st, j(b), b
+    st, b, _ = http("GET", f"/v1/tasks/{task}/live{query}", token=tok); return st, decode_json(b), b
 
 # Cards: A owns a project and two tasks; B is a stranger.
-st, b, _ = http("POST", "/v1/projects", {"name": "Live E2E"}, sess_a); project = j(b)["id"]
+st, b, _ = http("POST", "/v1/projects", {"name": "Live E2E"}, sess_a); project = decode_json(b)["id"]
 def new_task(title):
-    st, b, _ = http("POST", "/v1/tasks", {"projectID": project, "title": title}, sess_a); return j(b)
+    st, b, _ = http("POST", "/v1/tasks", {"projectID": project, "title": title}, sess_a); return decode_json(b)
 t1, t2, t3 = new_task("Live card"), new_task("Done card"), new_task("Reopened card")
 
 # MCP with a real OAuth token
 def oauth_token(scope):
-    st, b, _ = http("POST", "/oauth/register", {"client_name": "Live E2E", "redirect_uris": ["http://127.0.0.1:54321/callback"]})
-    client = j(b)["client_id"]
-    verifier = "a" * 64
-    challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).decode().rstrip("=")
-    st, b, _ = http("GET", "/.well-known/oauth-protected-resource/mcp")
-    resource = j(b)["resource"]
-    q = urllib.parse.urlencode({"response_type": "code", "client_id": client, "redirect_uri": "http://127.0.0.1:54321/callback", "scope": scope,
-        "state": "s", "resource": resource, "code_challenge": challenge, "code_challenge_method": "S256"})
-    st, b, _ = http("GET", "/oauth/authorize?" + q, token=sess_a, headers={"Accept": "application/json"})
-    if st != 200: raise SystemExit(f"authorize failed: {st} {b[:200]}")
-    consent = j(b)["consent_token"]
-    st, b, _ = http("POST", "/oauth/consent", {"consent_token": consent, "approve": True, "project_ids": [project]}, sess_a)
-    code = urllib.parse.parse_qs(urllib.parse.urlparse(j(b)["redirect_uri"]).query)["code"][0]
-    st, b, _ = http("POST", "/oauth/token", {"grant_type": "authorization_code", "client_id": client, "resource": resource, "code": code,
-        "redirect_uri": "http://127.0.0.1:54321/callback", "code_verifier": verifier})
-    return j(b)["access_token"]
+    return access_token(http_client, sess_a, project, scope, "Live E2E")
 
-def rpc(tok, method, params=None):
-    st, b, _ = http("POST", "/mcp", {"jsonrpc": "2.0", "id": 1, "method": method, "params": params or {}}, tok)
-    return st, j(b)
+rpc = partial(mcp_rpc, http_client)
 
-def tool(tok, name, args):
-    st, body = rpc(tok, "tools/call", {"name": name, "arguments": args})
-    res = body["result"]; text = res["content"][0]["text"]
-    return res.get("isError", False), text, j(text)
+tool = partial(call_tool, http_client)
 
 readonly = oauth_token("projects:read tasks:read")
 agent = oauth_token("projects:read tasks:read tasks:write")
@@ -128,8 +96,8 @@ st, _, _ = live(t1["id"], tok=sess_b)
 check("foreign account GET live is 404", st == 404, st)
 st, _, _ = live(str(uuid.uuid4()))
 check("unknown card is 404", st == 404, st)
-st, b, _ = http("POST", "/v1/projects", {"name": "Foreign"}, sess_b); fproject = j(b)["id"]
-st, b, _ = http("POST", "/v1/tasks", {"projectID": fproject, "title": "B's card"}, sess_b); ftask = j(b)
+st, b, _ = http("POST", "/v1/projects", {"name": "Foreign"}, sess_b); fproject = decode_json(b)["id"]
+st, b, _ = http("POST", "/v1/tasks", {"projectID": fproject, "title": "B's card"}, sess_b); ftask = decode_json(b)
 err, text, _ = tool(agent, "report_session_step", {"taskID": ftask["id"], "step": "hack"})
 check("MCP report on a foreign card is not_found", err and text == "not_found", text)
 err, text, _ = tool(agent, "get_task_live", {"taskID": ftask["id"]})
@@ -153,9 +121,9 @@ err, text, de = tool(agent, "report_session_event", {"taskID": t1["id"], "kind":
 check("German password and CLI flag are masked", not err and "Geheim123x" not in text and "hunter2z" not in text and "[gefiltert]" in de["text"], text)
 
 # Live refresh: the token changes with a report
-st, b, _ = http("GET", "/v1/sync/head", token=sess_a); before = j(b)["token"]
+st, b, _ = http("GET", "/v1/sync/head", token=sess_a); before = decode_json(b)["token"]
 tool(agent, "report_session_event", {"taskID": t1["id"], "kind": "progress", "text": "50 Prozent"})
-st, b, _ = http("GET", "/v1/sync/head", token=sess_a); after = j(b)["token"]
+st, b, _ = http("GET", "/v1/sync/head", token=sess_a); after = decode_json(b)["token"]
 check("a report changes the live-refresh token", before != after, (before, after))
 
 # Retention: done card (t2) and a card that was done and reopened (t3), both with reports
@@ -166,9 +134,9 @@ t3now = None
 for t in (t2, t3):
     st, b, _ = http("PATCH", f"/v1/tasks/{t['id']}", {"version": t["version"], "status": "done"}, sess_a)
     check(f"task {t['title']} set to done", st == 200, (st, b))
-    if t is t3: t3now = j(b)
+    if t is t3: t3now = decode_json(b)
 st, b, _ = http("PATCH", f"/v1/tasks/{t3['id']}", {"version": t3now["version"], "status": "open"}, sess_a)
-check("reopened task is open again", st == 200 and j(b)["status"] == "open", (st, b))
+check("reopened task is open again", st == 200 and decode_json(b)["status"] == "open", (st, b))
 
 err, text, _ = tool(agent, "report_session_event", {"taskID": t2["id"], "kind": "note", "text": "zu spät"})
 check("report for a done card is refused (task_done)", err and "task_done" in text, text)
@@ -215,5 +183,5 @@ log = open(log_path, errors="replace").read()
 for needle in (secret, "Geheim123x", "hunter2z", "hunter2hunter2", "Soll der Filter Hex maskieren", "Lese die Karte"):
     check(f"backend log does not contain {needle[:20]!r}", needle not in log)
 
-print(f"\n{len(failures)} failure(s)" if failures else "\nall checks passed")
-sys.exit(1 if failures else 0)
+print(f"\n{len(check.failures)} failure(s)" if check.failures else "\nall checks passed")
+sys.exit(1 if check.failures else 0)

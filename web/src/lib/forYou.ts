@@ -1,4 +1,5 @@
 import { t, type MessageKey } from './i18n/index.js';
+import type { DeletionBundle } from './deletionBundles.js';
 import { splitLead } from './explainer.js';
 import { previewText } from './previewText.js';
 
@@ -84,7 +85,7 @@ export interface ActionImpact {
 export interface ActionRequest {
 	id: string;
 	tool: 'delete_project' | 'delete_task' | 'transfer_project_owner' | string;
-	state: 'pending' | 'confirmed' | 'rejected' | 'expired' | 'executed' | 'failed';
+	state: 'pending' | 'confirmed' | 'rejected' | 'expired' | 'executed' | 'failed' | 'withdrawn';
 	summary: string;
 	impact: ActionImpact;
 	agentLabel?: string | null;
@@ -125,6 +126,7 @@ export function nameMatches(typed: string, name: string): boolean {
 export function outcomeKey(r: Pick<ActionRequest, 'tool' | 'state' | 'result'>): string {
 	if (r.state === 'rejected') return r.tool === 'connect_service' ? 'confirm.done.rejected.connect' : 'confirm.done.rejected';
 	if (r.state === 'expired') return 'confirm.done.expired';
+	if (r.state === 'withdrawn') return 'confirm.done.withdrawn';
 	if (r.state === 'failed') return 'confirm.done.failed';
 	if (r.state === 'executed') {
 		return ({ delete_project: 'confirm.done.projectDeleted', delete_task: 'confirm.done.taskDeleted', transfer_project_owner: 'confirm.done.ownerChanged' } as Record<string, string>)[r.tool]
@@ -165,7 +167,7 @@ export function failureText(r: Pick<ActionRequest, 'tool' | 'result'>, name: str
 }
 /** i18n key of a failure reason (`result.code`); unknown codes fall back to a generic text. */
 export function failureKey(code: string | undefined): string {
-	return ({ forbidden: 'confirm.fail.forbidden', not_found: 'confirm.fail.notFound', version_conflict: 'confirm.fail.conflict', connection_revoked: 'confirm.fail.revoked', brain_mandate_required: 'confirm.fail.mandate', outside_brain_mandate: 'confirm.fail.mandate', connection_exists: 'confirm.fail.connectionExists', grant_revoked: 'confirm.fail.revoked' } as Record<string, string>)[code ?? ''] ?? 'confirm.fail.other';
+	return ({ forbidden: 'confirm.fail.forbidden', not_found: 'confirm.fail.notFound', version_conflict: 'confirm.fail.conflict', connection_revoked: 'confirm.fail.revoked', brain_mandate_required: 'confirm.fail.mandate', outside_brain_mandate: 'confirm.fail.mandate', connection_exists: 'confirm.fail.connectionExists', grant_revoked: 'confirm.fail.revoked', server_error: 'confirm.fail.server' } as Record<string, string>)[code ?? ''] ?? 'confirm.fail.other';
 }
 
 export interface ForYouPage {
@@ -176,6 +178,8 @@ export interface ForYouPage {
 	needsYouTotal: number;
 	/** Open confirmation requests of agents; absent on older servers. */
 	confirmations?: ForYouConfirmation[];
+	/** Card E0BAE513: deletion requests bundled per card; absent on older servers. */
+	confirmationBundles?: DeletionBundle[];
 	/** Connections that asked for a project outside their grant (ADR 0028); absent on older servers. */
 	accessRequests?: ForYouAccessRequest[];
 	posts: ForYouPost[];

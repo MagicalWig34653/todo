@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './support/systemprotokolle';
 import { signedInPage } from './support/session';
 
 // Card A7865053: the repository line of an open project must follow bindings changed elsewhere (another tab, an agent, MCP)

@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './support/systemprotokolle';
 import { readFileSync } from 'node:fs';
 import { signedInPage } from './support/session';
 

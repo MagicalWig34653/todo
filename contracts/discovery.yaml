@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Todolino Discovery
-  version: 1.0.0
+  version: 1.2.0
   description: |
     Persönliche Labels und gespeicherte Filter sowie autorisierte Teilstringsuche.
     Alle Zugriffe erfordern eine aktuelle Sitzung. Fremde Ressourcen ergeben 404.
@@ -10,7 +10,7 @@ info:
     Keine Trefferzähler oder Namen unberechtigter Objekte werden ausgegeben.
     Cursor gelten für Nutzer, Listenart und identische Kriterien. Rechte werden pro
     Anfrage neu geprüft. Reihenfolge der Suche ist Projekt vor Aufgabe, jeweils UUID
-    aufsteigend; Listen verwenden UUID aufsteigend. Keine Snapshot-Semantik:
+    aufsteigend (Ausnahme: `sort=recent`); Listen verwenden UUID aufsteigend. Keine Snapshot-Semantik:
     Löschungen/Rechteentzug verschwinden sofort, neue kleinere UUIDs erst nach Neustart.
     nextCursor fehlt am Listenende. Cursor sind opak und URL-sicher.
     Cookie-Schreibzugriffe erfordern application/json und eine erlaubte Origin,
@@ -29,6 +29,18 @@ paths:
         - $ref: '#/components/parameters/ProjectID'
         - $ref: '#/components/parameters/LabelID'
         - $ref: '#/components/parameters/Status'
+        - $ref: '#/components/parameters/Assignee'
+        - $ref: '#/components/parameters/MilestoneID'
+        - $ref: '#/components/parameters/Due'
+        - $ref: '#/components/parameters/TimeZone'
+        - name: sort
+          in: query
+          description: |
+            `recent` liefert nur Aufgaben, zuletzt geänderte zuerst (updatedAt absteigend, dann UUID),
+            höchstens `limit` Stück ohne nextCursor; zusammen mit `cursor` 400.
+          schema:
+            type: string
+            enum: [recent]
       responses:
         '200':
           description: Erfolgreich
@@ -256,6 +268,7 @@ paths:
         - $ref: '#/components/parameters/ID'
         - $ref: '#/components/parameters/Limit'
         - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/TimeZone'
       responses:
         '200':
           description: Erfolgreich
@@ -330,6 +343,27 @@ components:
       in: query
       required: false
       schema: {type: string, enum: [open, in_progress, in_review, done]}
+    Assignee:
+      name: assignee
+      in: query
+      required: false
+      schema: {type: string, minLength: 1, maxLength: 200}
+    MilestoneID:
+      name: milestoneID
+      in: query
+      required: false
+      schema: {type: string, format: uuid}
+    Due:
+      name: due
+      in: query
+      required: false
+      schema: {type: string, enum: [overdue, today, week, none]}
+    TimeZone:
+      name: timeZone
+      in: query
+      required: false
+      description: IANA-Name für die Tagesgrenzen von due (Standard UTC); unbekannt ergibt 400.
+      schema: {type: string}
   schemas:
     Criteria:
       type: object
@@ -338,14 +372,23 @@ components:
         und !), gesucht per LIKE mit ESCAPE '!' in Titel ODER Beschreibung ODER
         Projektname. Groß-/Kleinschreibung folgt der Datenbankkollation.
         projectID ist exakt, keine implizite Unterprojektsuche.
-        labelID und status begrenzen auf Aufgaben; sonst auch Projekttreffer.
-        Leeres q entspricht allen Texten. Fehlende/entzogene projectID oder labelID
-        ergeben 404, auch bei gespeicherten Kriterien. Keine gespeicherten Treffer.
+        labelID, status, assignee, milestoneID und due begrenzen auf Aufgaben; sonst
+        auch Projekttreffer. Leeres q entspricht allen Texten. Fehlende/entzogene
+        projectID, labelID oder milestoneID ergeben 404, auch bei gespeicherten
+        Kriterien. Keine gespeicherten Treffer. assignee ist `me`, `none` (keine
+        zuständige Person und kein Agent hat die Karte), eine Konto-ID oder der Name,
+        unter dem ein Agent die Karte übernommen hat. due: overdue (vor jetzt), today,
+        week (heute und die nächsten 6 Tage), none; erledigte Karten zählen mit.
+        Unbekannte Angaben in criteria ergeben beim Speichern 400.
       properties:
         q: {type: string, maxLength: 500}
         projectID: {type: string, format: uuid}
         labelID: {type: string, format: uuid}
         status: {type: string, enum: [open, in_progress, in_review, done]}
+        assignee: {type: string, minLength: 1, maxLength: 200}
+        milestoneID: {type: string, format: uuid}
+        due: {type: string, enum: [overdue, today, week, none]}
+      additionalProperties: false
     LabelCreate:
       type: object
       required: [name]

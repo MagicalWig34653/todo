@@ -43,6 +43,8 @@ html {
 	--ui-accent-foreground: oklch(1 0 0);
 	--ui-accent-ink: oklch(0.488 0.215 264);
 	--ui-accent-soft: oklch(0.96 0.02 262);
+	/* Purple of the conversation (Telefon T2, concept 3.10): waveform and capsule symbol, never an error or a button. */
+	--call: oklch(0.5 0.2 300);
 	--success: oklch(0.52 0.13 150);
 	--success-soft: oklch(0.96 0.04 150);
 	--warning: oklch(0.55 0.13 70);
@@ -85,6 +87,7 @@ html {
 	--ui-accent-foreground: oklch(0.141 0.005 285.823);
 	--ui-accent-ink: oklch(0.75 0.14 262);
 	--ui-accent-soft: oklch(0.27 0.06 262);
+	--call: oklch(0.74 0.15 300);
 	--success: oklch(0.75 0.15 150);
 	--success-soft: oklch(0.27 0.05 150);
 	--warning: oklch(0.8 0.14 80);
@@ -127,6 +130,7 @@ html {
 	--color-ui-accent-foreground: var(--ui-accent-foreground);
 	--color-ui-accent-ink: var(--ui-accent-ink);
 	--color-ui-accent-soft: var(--ui-accent-soft);
+	--color-call: var(--call);
 	--color-success: var(--success);
 	--color-success-soft: var(--success-soft);
 	--color-warning: var(--warning);
@@ -147,6 +151,13 @@ html {
 	html {
 		-webkit-text-size-adjust: 100%;
 		scrollbar-gutter: stable;
+	}
+	/* Phone: the assistant is full screen (concept 10.4). The page behind neither scrolls nor keeps its scrollbar strip beside it. */
+	@media (width < 768px) {
+		html:has(.assistant-panel) {
+			overflow: hidden;
+			scrollbar-gutter: auto;
+		}
 	}
 	body {
 		background: var(--background);
@@ -171,6 +182,19 @@ html {
 	time,
 	[data-tabular] {
 		font-variant-numeric: tabular-nums;
+	}
+}
+
+/*
+ * Card 0127E0DD: iOS Safari zooms into a text field under 16 px as soon as it is tapped (answer, comment, search) and stays
+ * zoomed, so the page is wider than the screen and moves sideways. On phones and touch screens every field gets at least
+ * 16 px. Outside the layers on purpose, so it also wins over text-sm/text-xs passed to single fields.
+ */
+@media (max-width: 47.999rem), (pointer: coarse) {
+	input:not([type='checkbox'], [type='radio'], [type='range'], [type='file'], [type='color'], [type='button'], [type='submit'], [type='reset'], [type='image'], [type='hidden']),
+	textarea,
+	select {
+		font-size: max(16px, 1rem);
 	}
 }
 
@@ -301,4 +325,20 @@ input[data-slot='checkbox']:checked {
 		width: max(100%, 44px);
 		height: max(100%, 44px);
 	}
+}
+
+/* Active sidebar entry in dark: the soft accent fill barely stands out there, so it is filled stronger and marked at its edge. */
+.dark .nav-row[aria-current='page'] {
+	position: relative;
+	background: color-mix(in srgb, var(--ui-accent) 40%, var(--sidebar));
+	color: var(--foreground);
+	font-weight: 600;
+}
+.dark .nav-row[aria-current='page']::before {
+	content: '';
+	position: absolute;
+	inset: 6px auto 6px 0;
+	width: 3px;
+	border-radius: 9999px;
+	background: var(--ui-accent-ink);
 }

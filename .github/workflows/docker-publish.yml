@@ -4,17 +4,33 @@ on:
   push:
     branches: [main]
     tags: ['v*']
+  # Dry run for the gates (card E1CB7997): builds and smokes both architectures, pushes nothing unless publish is set on main.
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Also push the tags (only honoured on main, and only after green CI like a normal push)
+        type: boolean
+        default: false
+      break-smoke:
+        description: Proof that a red smoke sets no tag - the smoke expects an impossible platform and must fail
+        type: boolean
+        default: false
 
 permissions:
   contents: read
   packages: write
+  actions: read # scripts/wait-for-ci.sh reads the CI run of the commit
 
 concurrency:
   group: docker-publish-${{ github.ref }}
   cancel-in-progress: false
 
-# Multi-arch (amd64 + arm64): each platform is built natively (no QEMU; the Swift static build would be far too slow),
-# pushed by digest only, then the merge job assembles the tags as one manifest index.
+# Multi-arch (amd64 + arm64): each platform is built natively (no QEMU; the Swift static build would be far too slow).
+# Gates (card E1CB7997): nothing reaches the registry before (1) the image of this architecture started in a short smoke
+# (scripts/image-smoke.sh: migrate + /health/live on SQLite) and (2) the CI run of the same commit is green. Only then the platform
+# is pushed by digest (untagged), and the merge job sets the tags :sha-<short sha>, :edge and :latest (main) or the version tags
+# (v*) on one manifest index. A red smoke or red CI stops the run before any push, so no tag moves. `edge` stays while stack
+# and deploy/swarm/update.sh follow it (switching them is a deploy, not part of this workflow).
 jobs:
   build:
     strategy:
@@ -37,17 +53,48 @@ jobs:
         run: echo "IMAGE_CHANGES=$(scripts/image-changes.sh --max 200 --label)" >> "$GITHUB_ENV"
       - name: Lowercase image name
         run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}-backend" >> "$GITHUB_ENV"
+      - name: Decide whether this run may publish
+        id: mode
+        run: |
+          if [ "${{ github.event_name }}" = push ] || { [ "${{ inputs.publish }}" = true ] && [ "$GITHUB_REF" = refs/heads/main ]; }; then
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+          fi
       - uses: docker/setup-buildx-action@e468171a9de216ec08956ac3ada2f0791b6bd435 # v3.11.1
-      - uses: docker/login-action@74a5d142397b4f367a81961eba4e8cd7edddf772 # v3.4.0
+      # Local build only (load, no push), then the start smoke for this architecture.
+      - name: Build for the smoke (not pushed)
+        uses: docker/build-push-action@263435318d21b8e681c14492fe198d362a7d2c83 # v6.18.0
+        with:
+          context: .
+          platforms: ${{ matrix.platform }}
+          load: true
+          tags: todo-smoke:${{ matrix.pair }}
+          provenance: false
+          sbom: false
+          cache-from: type=gha,scope=${{ matrix.pair }}
+          cache-to: type=gha,scope=${{ matrix.pair }},mode=max
+      - name: Start smoke (${{ matrix.platform }})
+        run: scripts/image-smoke.sh todo-smoke:${{ matrix.pair }} "${{ inputs.break-smoke && 'linux/s390x' || matrix.platform }}"
+      - name: Wait for green CI of this commit
+        if: steps.mode.outputs.publish == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/wait-for-ci.sh "$GITHUB_SHA"
+      - name: Log in to ghcr.io (only after the gates)
+        if: steps.mode.outputs.publish == 'true'
+        uses: docker/login-action@74a5d142397b4f367a81961eba4e8cd7edddf772 # v3.4.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
       - id: meta
+        if: steps.mode.outputs.publish == 'true'
         uses: docker/metadata-action@902fa8ec7d6ecbf8d84d538b9b233a880e428804 # v5.7.0
         with:
           images: ${{ env.IMAGE }}
       - id: build
+        if: steps.mode.outputs.publish == 'true'
         uses: docker/build-push-action@263435318d21b8e681c14492fe198d362a7d2c83 # v6.18.0
         with:
           context: .
@@ -61,11 +108,13 @@ jobs:
           cache-from: type=gha,scope=${{ matrix.pair }}
           cache-to: type=gha,scope=${{ matrix.pair }},mode=max
       - name: Export digest
+        if: steps.mode.outputs.publish == 'true'
         run: |
           mkdir -p "$RUNNER_TEMP/digests"
           digest="${{ steps.build.outputs.digest }}"
           touch "$RUNNER_TEMP/digests/${digest#sha256:}"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: steps.mode.outputs.publish == 'true'
         with:
           name: digests-${{ matrix.pair }}
           path: ${{ runner.temp }}/digests/*
@@ -73,7 +122,9 @@ jobs:
           retention-days: 1
 
   merge:
+    # Runs only when every platform passed smoke and CI (build is a matrix with fail-fast) and the run may publish.
     needs: build
+    if: github.event_name == 'push' || (inputs.publish && github.ref == 'refs/heads/main')
     runs-on: ubuntu-24.04
     steps:
       - name: Lowercase image name
@@ -93,16 +144,24 @@ jobs:
         uses: docker/metadata-action@902fa8ec7d6ecbf8d84d538b9b233a880e428804 # v5.7.0
         with:
           images: ${{ env.IMAGE }}
+          flavor: latest=false
           tags: |
             type=edge,branch=main
+            type=raw,value=latest,enable=${{ github.ref == 'refs/heads/main' }}
             type=sha
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
       - name: Create manifest index
         working-directory: ${{ runner.temp }}/digests
         run: |
+          # shellcheck disable=SC2046  # both substitutions are meant to split into one word per tag / digest
           docker buildx imagetools create \
             $(jq -cr '.tags | map("-t " + .) | join(" ")' <<< "$DOCKER_METADATA_OUTPUT_JSON") \
             $(printf "${IMAGE}@sha256:%s " *)
-      - name: Inspect
-        run: docker buildx imagetools inspect "${IMAGE}:${{ steps.meta.outputs.version }}"
+      - name: Inspect (both platforms must be in the index)
+        run: |
+          out="$(docker buildx imagetools inspect "${IMAGE}:${{ steps.meta.outputs.version }}")"
+          echo "$out"
+          echo "$out" | grep -q 'Platform: *linux/amd64' && echo "$out" | grep -q 'Platform: *linux/arm64'
+      - name: Tags set
+        run: jq -r '.tags[]' <<< "$DOCKER_METADATA_OUTPUT_JSON"

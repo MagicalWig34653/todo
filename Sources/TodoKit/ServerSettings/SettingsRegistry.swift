@@ -34,6 +34,9 @@ struct SettingDefinition: Sendable {
     /// Stored in lower case (host names).
     var lowercased = false
     var placeholder: String?
+    /// How the PWA shows and takes an `int` value: "cent" is stored in cents and typed in euros. API, database and
+    /// environment variable are unaffected.
+    var unit: String?
 }
 
 /// A problem with a value, reported with the setting key and a German message.
@@ -48,15 +51,16 @@ enum SettingsRegistry {
     static let categories: [SettingCategory] = [
         .init(id: "branding", label: "Darstellung", help: "Name der Instanz."),
         .init(id: "auth", label: "Anmeldung", help: "Anmeldearten dieses Servers."),
-        .init(id: "mail", label: "E-Mail", help: "Ausgehende Mail für Recovery-Codes, Adressbestätigung und Test-Mail."),
+        .init(id: "mail", label: "E-Mail", help: "Ausgehende Mail für Wiederherstellungscodes, Adressbestätigung und Test-Mail."),
         .init(id: "push", label: "Push (APNs)", help: "Push-Benachrichtigungen für die Apple-Apps."),
         .init(id: "attachments", label: "Anhänge", help: "Speicherort und Größe von Anhängen und Screenshots."),
         .init(id: "maintenance", label: "Aufräumen und Sync", help: "Periodisches Aufräumen und Aufbewahrung des Sync-Protokolls."),
         .init(id: "live", label: "Live-Aktualisierung", help: "Long-Polling, mit dem Clients Änderungen sofort sehen."),
-        .init(id: "limits", label: "Limits", help: "Ratenbegrenzung der Anmeldung und Gültigkeit von Recovery-Codes."),
+        .init(id: "limits", label: "Limits", help: "Ratenbegrenzung der Anmeldung und Gültigkeit von Wiederherstellungscodes."),
         .init(id: "apple", label: "Apple-Apps", help: "Eintrag für Passkeys in den nativen Apps."),
         .init(id: "security", label: "Sicherheit", help: "Schutz vor Verbindungen des Servers zu internen Zielen."),
         .init(id: "assistant", label: "Freigabe und Limit", help: "Den Zugangsschlüssel für Anthropic richtet ein, wer den Server betreibt."),
+        .init(id: "voice", label: "OpenAI-Stimme", help: "Antworten auf Sprachnachrichten vorlesen und Telefon-Gespräche, beides über OpenAI. Das Monatslimit gilt für beides, Modell und Stimme nur für das Vorlesen."),
     ]
 
     static let definitions: [SettingDefinition] = [
@@ -144,11 +148,11 @@ enum SettingsRegistry {
         .init(key: "limits.registerLimit", env: "IDENTITY_REGISTER_LIMIT", category: "limits", type: .int, defaultValue: "10",
               label: "Registrierungen je Fenster", help: "Versuche je Absender und Zeitfenster.", min: 1, max: 100_000, lenientEnv: true),
         .init(key: "limits.recoveryLimit", env: "IDENTITY_RECOVERY_LIMIT", category: "limits", type: .int, defaultValue: "5",
-              label: "Recovery-Versuche je Fenster", help: "Versuche je Absender und Zeitfenster.", min: 1, max: 100_000, lenientEnv: true),
+              label: "Wiederherstellungs-Versuche je Fenster", help: "Versuche je Absender und Zeitfenster.", min: 1, max: 100_000, lenientEnv: true),
         .init(key: "limits.recoverySeconds", env: "IDENTITY_RECOVERY_SECONDS", category: "limits", type: .int, defaultValue: "3600",
-              label: "Gültigkeit eines Recovery-Codes (Sekunden)", help: "Danach verfällt der Code.", min: 1, max: 2_592_000, lenientEnv: true),
+              label: "Gültigkeit eines Wiederherstellungscodes (Sekunden)", help: "Danach verfällt der Code.", min: 1, max: 2_592_000, lenientEnv: true),
         .init(key: "limits.recoverySessionSeconds", env: "IDENTITY_RECOVERY_SESSION_SECONDS", category: "limits", type: .int, defaultValue: "300",
-              label: "Gültigkeit der Recovery-Sitzung (Sekunden)", help: "Zeit, um nach dem Einlösen einen neuen Passkey anzulegen.", min: 1, max: 86_400, lenientEnv: true),
+              label: "Gültigkeit der Wiederherstellungs-Sitzung (Sekunden)", help: "Zeit, um nach dem Einlösen einen neuen Passkey anzulegen.", min: 1, max: 86_400, lenientEnv: true),
         // Security
         .init(key: "security.outboundProtection", env: "OUTBOUND_TARGET_PROTECTION", category: "security", type: .enumeration, defaultValue: "standard",
               label: "Zielschutz für Mail und S3",
@@ -167,6 +171,21 @@ enum SettingsRegistry {
               label: "Monatslimit (US-Dollar)",
               help: "Ab 80 % warnt die Verbrauchsanzeige, ab 100 % fragt der Server die API in diesem Monat nicht mehr und beantwortet keine Nachricht selbst. Zusätzlich das Limit in der Anthropic Console setzen.",
               min: 1, max: 100_000),
+        // OpenAI voice of the server (ADR 0030); the key stays environment-only.
+        .init(key: "voice.monthlyLimitCents", env: "TODO_TTS_MONTHLY_LIMIT_CENTS", category: "voice", type: .int, defaultValue: "500",
+              label: "Monatslimit je Person (Euro)",
+              help: "0 sperrt jeden Aufruf. Ein eigenes Limit für eine einzelne Person hat Vorrang.",
+              min: 0, max: 1_000_000, unit: "cent"),
+        .init(key: "voice.ttsModel", env: "TODO_TTS_MODEL", category: "voice", type: .enumeration, defaultValue: "gpt-4o-mini-tts",
+              label: "Modell zum Vorlesen", help: "tts-1 kennt die Stimmen ballad, verse, marin und cedar nicht.",
+              options: ["gpt-4o-mini-tts", "tts-1"]),
+        .init(key: "voice.ttsVoice", env: "TODO_TTS_VOICE", category: "voice", type: .enumeration, defaultValue: "alloy",
+              label: "Stimme zum Vorlesen", help: "In dieser Stimme liest der Server seine Antworten vor.",
+              options: ["alloy", "ash", "ballad", "coral", "echo", "fable", "nova", "onyx", "sage", "shimmer", "verse", "marin", "cedar"]),
+        .init(key: "voice.localOnlyProjects", env: "TODO_VOICE_LOCAL_ONLY_PROJECTS", category: "voice", type: .stringList,
+              label: "Projekte nur lokal",
+              help: "Inhalte dieser Projekte und ihrer Unterprojekte gehen beim Sprechen nie an OpenAI. Projekte mit „Kubus“ im Namen sind immer dabei.",
+              maxLength: 4096, lowercased: true),
         // Apple
         .init(key: "apple.appIds", env: "AASA_APP_IDS", category: "apple", type: .stringList,
               label: "App-IDs für Passkeys", help: "TeamID.BundleID, komma-getrennt, ausgeliefert unter /.well-known/apple-app-site-association.",
@@ -188,6 +207,7 @@ enum SettingsRegistry {
         .init(name: "RP_ORIGIN", label: "Browser-Adresse (RP_ORIGIN)", help: "Muss exakt zur Adresse im Browser passen. Nur per Umgebung.", showValue: true),
         .init(name: "OAUTH_ISSUER", label: "OAuth/MCP-Adresse (OAUTH_ISSUER)", help: "Bindet ausgegebene Tokens. Nur per Umgebung.", showValue: true),
         .init(name: "SETTINGS_ENCRYPTION_KEY", label: "Schlüssel für gespeicherte Geheimnisse", help: "Verschlüsselt Geheimnisse in der Datenbank; gehört nicht ins selbe Backup wie die Datenbank. Nur per Docker-Secret.", showValue: false),
+        .init(name: "OPENAI_API_KEY", label: "OpenAI-Schlüssel", help: "Für die OpenAI-Stimme. Nur per Umgebung oder Docker-Secret.", showValue: false),
         .init(name: "BOOTSTRAP_TOKEN", label: "Bootstrap-Token", help: "Erlaubt das Anlegen des ersten Kontos. Nur per Docker-Secret.", showValue: false),
     ]
 }

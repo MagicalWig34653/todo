@@ -295,7 +295,7 @@ struct SyncController: RouteCollection {
             try await requireFreshID()
             let project = try await PlanningOperations.createProject(
                 user: user, db: db, id: m.id,
-                body: CreateProjectRequest(name: name, parentID: m.parentID, description: m.description, color: m.color))
+                body: CreateProjectRequest(name: name, parentID: m.parentID, description: m.description, color: m.color), via: "per Sync")
             return try await result(.created, project: ProjectAccess(user: user, db: db).dto(project))
         case "project.update":
             let dto = try await PlanningOperations.updateProject(user: user, db: db, id: m.id,

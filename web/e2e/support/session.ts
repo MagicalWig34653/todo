@@ -1,4 +1,4 @@
-import { chromium, expect, test, type Browser, type Page } from '@playwright/test';
+import { chromium, expect, guardContext, test, type Browser, type Page } from './systemprotokolle';
 
 const BOOTSTRAP_TOKEN = process.env.BOOTSTRAP_TOKEN ?? 'dev-bootstrap-only';
 const VIRTUAL_AUTHENTICATOR = {
@@ -27,6 +27,7 @@ export async function signedInPage(browser: Browser, displayName: string, code =
 	const helper = await chromium.launch();
 	try {
 		const ctx = await helper.newContext({ baseURL, ignoreHTTPSErrors });
+		await guardContext(ctx);
 		const page = await ctx.newPage();
 		await addAuthenticator(page);
 		await register(page, displayName, code);

@@ -254,16 +254,16 @@ final class AssignmentViewDataTests: XCTestCase {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
         func read(_ name: String) -> String { (try? String(contentsOf: root.appendingPathComponent("contracts/\(name)"), encoding: .utf8)) ?? "" }
         let assignments = read("assignments.yaml")
-        XCTAssertTrue(assignments.contains("version: 1.2.0") && assignments.contains("assignee-connection"))
+        XCTAssertTrue(assignments.contains("version: 1.3.0") && assignments.contains("assignee-connection"))
         XCTAssertTrue(assignments.contains("assigneeName"))
         XCTAssertFalse(assignments.contains("assignmentNotification"))
         XCTAssertTrue(assignments.contains("commentResponsibility") && assignments.contains("reviewConsequence"))
         let push = read("push.yaml")
-        XCTAssertTrue(push.contains("version: 1.4.0") && push.contains("TODO_ASSIGNMENT"))
+        XCTAssertTrue(push.contains("version: 1.7.0") && push.contains("TODO_ASSIGNMENT"))
         let feed = read("feed.yaml")
-        XCTAssertTrue(feed.contains("version: 1.3.0") && feed.contains("concernsMe") && feed.contains("assigneeName"))
+        XCTAssertTrue(feed.contains("version: 1.4.0") && feed.contains("concernsMe") && feed.contains("assigneeName"))
         let center = read("command-center.yaml")
-        XCTAssertTrue(center.contains("version: 1.14.0"))
+        XCTAssertTrue(center.contains("version: 1.20.0"))
         for word in ["concerningQuestions", "concerningReviews", "concerningPlans", "assigneeName"] { XCTAssertTrue(center.contains(word), word) }
     }
 }

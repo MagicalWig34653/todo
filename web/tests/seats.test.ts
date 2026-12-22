@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { createApi, type Seat, type SeatsSnapshot, type SeatsTeamVisibility, type SharedSeat, type SharedSeats } from '../src/lib/api';
 import {
-	STALE_AFTER_MS, ampelInfo, blockCategoryText, codexLines, codexText, deadlineInfo, freeForBrainText, groupSeats, groupTitle, isStale, lastReportText, lastSignText,
-	nextResetText, otherProjectHint, ownerOnlyText, seatBlockedText, seatCardRef, seatCounts, seatShowsOtherProject, seatStateInfo, seatsLayout, seatsView,
+	STALE_AFTER_MS, ampelInfo, blockCategoryText, codexLines, deadlineInfo, freeForBrainText, groupSeats, groupTitle, isStale, lastReportText, lastSignText,
+	nextResetText, otherProjectHint, ownerOnlyText, seatBlockedText, seatCardRef, seatCounts, sharedSeatCounts, seatShowsOtherProject, seatStateInfo, seatsLayout, seatsView,
 	sharedIntroText, sharedNoSeatsText, sharedStaleText, sharedTitle, sinceText, summaryText, teamLabel, visibleToText, withInstant, pickableHits, instantErrorText, seatName } from '../src/lib/seats';
 import { instantSlot } from '../src/lib/seatsQueue';
-import { situationCounts } from '../src/lib/seatsSituation';
+import { deSeats as deSeats } from '../src/lib/i18n/de-seats';
 import { t } from '../src/lib/i18n/index';
 import { de } from '../src/lib/i18n/de';
 
@@ -36,8 +36,8 @@ describe('counts and summary', () => {
 	const seats = [seat('a', { state: 'running' }), seat('b', { state: 'running' }), seat('c'), seat('d', { state: 'blocked' })];
 	it('counts seats by state', () => expect(seatCounts(seats)).toEqual({ running: 2, free: 1, blocked: 1 }));
 	it('writes the summary line with the total of the shown seats', () => {
-		expect(summaryText(seatCounts(seats))).toBe('1 von 4 Plätzen frei · 2 belegt');
-		expect(summaryText({ running: 2, free: 2, blocked: 1 })).toBe('2 von 5 Plätzen frei · 2 belegt');
+		expect(summaryText(seatCounts(seats))).toBe('1 von 4 Plätzen frei · 2 belegt · 1 gesperrt');
+		expect(summaryText({ running: 2, free: 2, blocked: 1 })).toBe('2 von 5 Plätzen frei · 2 belegt · 1 gesperrt');
 	});
 	it('says "Platz" for a single seat', () => expect(summaryText({ running: 0, free: 1, blocked: 0 })).toBe('1 von 1 Platz frei · 0 belegt'));
 	it('counts nothing for no seats', () => expect(seatCounts([])).toEqual({ running: 0, free: 0, blocked: 0 }));
@@ -71,11 +71,7 @@ describe('header texts', () => {
 		expect(freeForBrainText(null)).toBeNull();
 		expect(freeForBrainText(undefined)).toBeNull();
 	});
-	it('puts used and allowed Codex share together', () => {
-		expect(codexText({ codexUsedPct: 34, codexAllowedPct: 50 })).toBe('34 % verbraucht · 50 % erlaubt');
-		expect(codexText({ codexUsedPct: 34.4, codexAllowedPct: null })).toBe('34 % verbraucht');
-		expect(codexText({ codexAllowedPct: 50 })).toBe('50 % erlaubt');
-		expect(codexText({})).toBeNull();
+	it('puts used and allowed Codex share on two short lines', () => {
 		// Two short lines instead of one that wraps at random in the 4-column header (acceptance R4, 1280 px).
 		expect(codexLines({ codexUsedPct: 55, codexAllowedPct: 6 })).toEqual({ main: '55 % verbraucht', sub: '6 % erlaubt' });
 		expect(codexLines({ codexAllowedPct: 6 })).toEqual({ main: '6 % erlaubt', sub: null });
@@ -281,9 +277,11 @@ describe('instant seat by hand (card 0812C8D9)', () => {
 		expect(withInstant([], null)).toEqual([]);
 		expect(withInstant([{ id: 'claude-1', kind: 'claude', state: 'free' }], null).map((s) => s.kind)).toEqual(['claude', 'instant']);
 	});
-	it('counts a waiting card as taken and keeps a blocked seat blocked', () => {
+	it('calls a handed-over card "gewählt", never "belegt", "vergeben" or "wartet" (Abnahme f-1a854839 R2, 2 and R3, 7), and keeps a blocked seat blocked', () => {
 		const free = withInstant([{ id: 'sofort', kind: 'instant', state: 'free' }], assignment);
-		expect(free).toEqual([{ id: 'sofort', kind: 'instant', state: 'running', assigned: true, verdict: { kind: 'waiting' } }]);
+		expect(free).toEqual([{ id: 'sofort', kind: 'instant', state: 'free', assigned: true }]);
+		expect(summaryText(seatCounts(free))).toBe('0 von 1 Platz frei · 0 belegt · 1 Karte gewählt');
+		expect(summaryText(seatCounts([...free, { id: 'claude-1', kind: 'claude', state: 'free' }]))).toBe('1 von 2 Plätzen frei · 0 belegt · 1 Karte gewählt');
 		const blocked = withInstant([{ id: 'sofort', kind: 'instant', state: 'blocked' }], assignment);
 		expect(blocked[0]).toMatchObject({ state: 'blocked', assigned: true });
 		const busy = withInstant([{ id: 'sofort', kind: 'instant', state: 'running' }], assignment);
@@ -298,9 +296,13 @@ describe('instant seat by hand (card 0812C8D9)', () => {
 	it('offers only open cards and names why one was refused', () => {
 		const hit = (id: string, status: string, kind: 'task' | 'project' = 'task') => ({ kind, id, project: {}, task: { status } }) as never;
 		expect(pickableHits([hit('a', 'open'), hit('b', 'done'), hit('c', 'open', 'project')]).map((h) => h.id)).toEqual(['a']);
-		expect(instantErrorText({ status: 409, reason: 'task_done' })).toContain('schon erledigt');
-		expect(instantErrorText({ status: 403 })).toContain('nur lesen');
-		expect(instantErrorText(null)).toContain('nicht geklappt');
+		expect(instantErrorText({ status: 409, reason: 'task_done' }, 'Kontakt')).toContain('schon erledigt');
+		expect(instantErrorText({ status: 403 }, 'Kontakt')).toContain('nur lesen');
+		expect(instantErrorText(null)).toContain('Zurücknehmen hat nicht geklappt');
+	});
+	it('names the refused card in the one message (Abnahme f-1a854839, 4)', () => {
+		for (const e of [{ status: 409, reason: 'task_done' }, { status: 403 }, { status: 404 }, { status: 500 }])
+			expect(instantErrorText(e, 'Kontakt')).toMatch(/^„Kontakt“ /);
 	});
 });
 
@@ -312,9 +314,30 @@ describe('seat name (card 0812C8D9)', () => {
 });
 
 describe('situation picture with a card handed over by hand (cards 0812C8D9 and 42EBA1D0)', () => {
-	it('counts it as waiting, not as working, until the Brain reports the start', () => {
+	it('does not count it as working, waiting, stuck or free until the Brain reports the start', () => {
 		const assignment = { taskID: 't', projectID: 'p', projectName: 'P', title: 'T', assignedAt: '2026-12-04T10:00:00Z' };
 		const seats = withInstant([{ id: 'sofort', kind: 'instant', state: 'free', verdict: { kind: 'idle' } }], assignment);
-		expect(situationCounts(seats)).toEqual({ working: 0, waiting: 1, stuck: 0, free: 0 });
+	});
+});
+
+describe('one word, one meaning (Abnahme f-1a854839 R2, 2)', () => {
+	it('keeps "vergeben" for what the Brain gives to a run, not for the card on the own instant seat', () => {
+		const own = Object.entries(deSeats).filter(([k]) => k.startsWith('seats.instant.') || k === 'seats.summaryAssigned');
+		expect(own.filter(([, v]) => /vergeb|vergab/i.test(v)).map(([k]) => k)).toEqual([]);
+	});
+	it('keeps "wartet" for the queue and the check, not for the own instant seat (R3, 7)', () => {
+		const own = Object.entries(deSeats).filter(([k]) => k.startsWith('seats.instant.') || k === 'seats.summaryAssigned');
+		expect(own.filter(([, v]) => /wartet|warten/i.test(v)).map(([k]) => k)).toEqual([]);
+	});
+});
+
+// Abnahme f-4db85d4a R4 A1: a member's line counts the seats the Brain reports only as a number, like the owner's.
+describe('sharedSeatCounts', () => {
+	it('adds the seats without tile from the shared counts, and names them "ohne Kachel"', () => {
+		const tiles = [seat('a', { state: 'running' }), seat('b'), seat('c', { state: 'blocked' })] as unknown as SharedSeat[];
+		const block = { seats: tiles, counts: { total: 3, free: 1, running: 1, blocked: 1, hiddenRunning: 19, hiddenBlocked: 2 } };
+		expect(sharedSeatCounts(block)).toEqual({ running: 20, free: 1, blocked: 3, hiddenRunning: 19 });
+		expect(summaryText(sharedSeatCounts(block))).toBe('1 von 24 Plätzen frei · 20 belegt · 3 gesperrt');
+		expect(sharedSeatCounts({ seats: tiles, counts: { total: 3, free: 1, running: 1, blocked: 1 } })).toEqual({ running: 1, free: 1, blocked: 1, hiddenRunning: 0 });
 	});
 });

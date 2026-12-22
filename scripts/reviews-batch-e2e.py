@@ -2,29 +2,23 @@
 """End-to-end check of the review bulk decision (POST /v1/reviews/decisions) against a running backend.
 
 Real HTTP, three accounts (owner A, stranger B, read-only collaborator C), 12 reviews, partial results, idempotency, the ceiling of 50,
-the rate limit, and the derived brainRecommended field (the agent comment is inserted into the scratch SQLite, as the MCP path would).
+the rate limit, and the derived brainRecommended field (a real mandated OAuth connection comments over MCP; ADR 0032 addendum).
 Usage: reviews-batch-e2e.py BASE_URL SESSION_A SESSION_B SESSION_C USER_ID_C SQLITE_PATH
 """
-import json, subprocess, sys, time, urllib.error, urllib.request, uuid
+import subprocess, sys, uuid
+
+from e2e_lib import Checks, HTTP, decode_json, named_connection
 
 base, tok_a, tok_b, tok_c, uid_c, db = sys.argv[1:7]
-failures = []
 
-def check(name, cond, detail=""):
-    print(("ok   " if cond else "FAIL ") + name + ("" if cond else f" {detail}"))
-    if not cond: failures.append(name)
+check = Checks()
+
+http_client = HTTP(base, follow_redirects=True)
+
 
 def http(method, path, body=None, token=None):
-    h = {}
-    if token: h["Authorization"] = f"Bearer {token}"
-    data = None
-    if body is not None: data = json.dumps(body).encode(); h["Content-Type"] = "application/json"
-    req = urllib.request.Request(base + path, method=method, data=data, headers=h)
-    try:
-        with urllib.request.urlopen(req) as r: raw, st, hd = r.read(), r.status, r.headers
-    except urllib.error.HTTPError as e: raw, st, hd = e.read(), e.code, e.headers
-    try: return st, json.loads(raw), hd
-    except Exception: return st, None, hd
+    status, payload, headers = http_client.response(method, path, body, token)
+    return status, decode_json(payload), headers
 
 def batch(ids, decision="accept", note=None, token=tok_a):
     body = {"decisions": [{"reviewID": i} for i in ids], "decision": decision}
@@ -92,11 +86,20 @@ st, t, _ = http("GET", f"/v1/tasks/{tasks[5]}/context", token=tok_a)
 check("task back in progress", t["task"]["status"] == "in_progress", t["task"]["status"])
 check("3 review.changes_requested events", events("review.changes_requested") == 3, events("review.changes_requested"))
 
-# brainRecommended: an agent comment labelled brain in the chat of the review (inserted like the MCP add_comment path stores it)
+# brainRecommended: only a comment of a connection with a brain mandate counts (ADR 0032 addendum). Real OAuth connection, mandate
+# given by the person over REST, comment written over MCP add_comment into the chat of the review.
 rid, tid = reviews[8], tasks[8]
-subprocess.check_call(["sqlite3", db,
-    f"INSERT INTO comments (id, task_id, author_id, body, version, review_id, author_kind, author_label, created_at) "
-    f"VALUES ('{str(uuid.uuid4()).upper()}', '{tid.upper()}', (SELECT user_id FROM sessions LIMIT 1), 'Empfehlung: annehmen', 1, '{rid.upper()}', 'agent', 'brain', {int(time.time())})"])
+SCOPES = "projects:read tasks:read comments:write"
+
+def connect(session, name, project_ids):
+    return named_connection(http_client, session, project_ids, SCOPES, "Reviews Batch E2E", name)
+
+brain, brain_grant = connect(tok_a, "Brain", [project])
+st, b, _ = http("PUT", "/v1/settings/brain-mandate", {"grantID": brain_grant, "projectIDs": [project]}, tok_a)
+check("person gives the brain mandate", st == 200, (st, b))
+st, b, _ = http("POST", "/mcp", {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "add_comment",
+    "arguments": {"taskID": tid, "reviewID": rid, "body": "Empfehlung: annehmen"}}}, brain)
+check("brain comments in the review chat", st == 200 and not b["result"].get("isError"), (st, b))
 st, lst, _ = http("GET", "/v1/reviews", token=tok_a)
 flags = {r["id"]: r["brainRecommended"] for r in lst}
 check("brainRecommended true only for the brain review", flags.get(rid) is True and sum(flags.values()) == 1, flags)
@@ -121,5 +124,5 @@ check("Retry-After header set", limited is not None and limited[1].get("Retry-Af
 st, b, _ = batch([reviews[0]], token=tok_b)
 check("limit is per account (B unaffected)", st == 200, st)
 
-print(f"\n{'FAILED: ' + ', '.join(failures) if failures else 'all checks passed'}")
-sys.exit(1 if failures else 0)
+print(f"\n{'FAILED: ' + ', '.join(check.failures) if check.failures else 'all checks passed'}")
+sys.exit(1 if check.failures else 0)

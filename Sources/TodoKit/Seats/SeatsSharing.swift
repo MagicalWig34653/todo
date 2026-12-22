@@ -38,7 +38,14 @@ struct SeatsTeamVisibility: Content, Equatable {
 
 struct SeatsVisibilityResponse: Content { let visibleTo: [SeatsTeamVisibility] }
 
-struct SharedSeatCounts: Content, Equatable { let total: Int; let free: Int; let running: Int; let blocked: Int }
+/// `total`/`free`/`running`/`blocked` count the shared tiles. 1.7.0 (Abnahme f-4db85d4a R4 A1): the seats the Brain reports only as a number
+/// (`header.hidden*`), as numbers only and left out when zero, so a member's seat line matches the owner's without naming any project.
+struct SharedSeatCounts: Content, Equatable {
+    let total: Int; let free: Int; let running: Int; let blocked: Int
+    var hiddenRunning: Int? = nil
+    var hiddenFree: Int? = nil
+    var hiddenBlocked: Int? = nil
+}
 
 /// A filtered seat. Optional fields are omitted when nil (synthesized Codable), so nothing is sent that a member may not see.
 struct SharedSeat: Content, Equatable {
@@ -91,13 +98,14 @@ struct SharedSeats: Content, Equatable {
 }
 
 extension SeatsService {
-    /// "Wochenziel", "5-h-Fenster", "Maschine belastet", "Platte"; anything else (and no reason) is "other".
+    /// "Wochenziel", "5-h-Fenster", "Maschine belastet", "Platte", "…Kontingent…"; anything else (and no reason) is "other".
     static func blockCategory(_ reason: String?) -> String {
         let r = (reason ?? "").trimmingCharacters(in: .whitespaces).lowercased()
         if r.hasPrefix("wochenziel") { return "weeklyGoal" }
         if r.hasPrefix("5-h-fenster") || r.hasPrefix("5h-fenster") || r.hasPrefix("5-h fenster") { return "timeWindow" }
         if r.hasPrefix("maschine belastet") { return "machineLoad" }
         if r.hasPrefix("platte") { return "disk" }
+        if r.contains("kontingent") { return "quota" }   // 1.6.0 (Abnahme R2 N5): Codex-Wochenkontingent, Kontingent gedeckelt
         return "other"
     }
 
@@ -201,8 +209,12 @@ extension SeatsService {
                 }
                 return out
             }
+            let header = block.payload.header
+            let positive = { (n: Int?) -> Int? in (n ?? 0) > 0 ? n : nil }
             let counts = SharedSeatCounts(total: seats.count, free: seats.filter { $0.state == "free" }.count,
-                                          running: seats.filter { $0.state == "running" }.count, blocked: seats.filter { $0.state == "blocked" }.count)
+                                          running: seats.filter { $0.state == "running" }.count, blocked: seats.filter { $0.state == "blocked" }.count,
+                                          hiddenRunning: positive(header.hiddenRunning), hiddenFree: positive(header.hiddenFree),
+                                          hiddenBlocked: positive(header.hiddenBlocked))
             let ownQueue = queues[block.owner] ?? []
             let queue = ownQueue.filter { $0.type != "pruefung" }.enumerated().map { index, entry -> SharedQueueEntry in
                 var out = SharedQueueEntry(position: index + 1, type: entry.type, otherProject: false, priority: entry.priority, deadline: entry.deadline)

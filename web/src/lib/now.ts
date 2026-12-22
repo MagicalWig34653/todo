@@ -12,6 +12,8 @@ export const EXPANDED_KEY = 'todo.nowExpanded';
 
 export interface NowStats { running: number; sessions: number; waiting: number; builds: number }
 export type ExpandedMap = Record<string, boolean>;
+/** The answer of "Jetzt" and the moment it arrived (the server clock keeps running from there). */
+export type NowAnswer = { data: OverviewNow; at: number };
 export interface StorageLike { getItem(key: string): string | null; setItem(key: string, value: string): void }
 
 /** Sentences that start with "Beendet" (case-insensitive, after trim) mean the session is over: never shown as running. */
@@ -241,13 +243,17 @@ export function cleanBlock(b: NowBlock): NowBlock {
 	const keep = (i: NowActive) => !(i.kind === 'session' && isEndedText(i.text));
 	const running = b.running.filter(keep);
 	const silent = b.silent.filter(keep);
+	// Ended sessions were agents: take them off that count too, so the line keeps adding up.
+	const endedRunning = b.running.length - running.length;
+	const { runningAgents } = b.counts;
 	return {
 		...b,
 		running,
 		silent,
 		counts: {
 			...b.counts,
-			running: Math.max(0, b.counts.running - (b.running.length - running.length)),
+			running: Math.max(0, b.counts.running - endedRunning),
+			...(typeof runningAgents === 'number' ? { runningAgents: Math.max(0, runningAgents - endedRunning) } : {}),
 			silent: Math.max(0, b.counts.silent - (b.silent.length - silent.length))
 		}
 	};
@@ -291,18 +297,39 @@ export function waitingCard(w: Pick<NowWaiting, 'kind' | 'id' | 'taskID'>): Card
 	return w.kind === 'review' ? { type: 'review', id: w.taskID } : { type: 'question', id: w.id };
 }
 
-export interface NowEntry { running: number | null; waiting: number | null }
+/** `of`: set when everything that waits is of one kind, so the shortcut can name it. */
+export interface NowEntry { running: number | null; waiting: number | null; parts?: Record<'question' | 'review' | 'request', number>; who?: { people: number; agents: number } }
 /**
  * Counters for the shortcut on the start page; null while unknown (old server, not loaded). "Waiting for you" counts what
- * concerns this account, like the navigation counter, when the command center summary says so (the page itself shows all).
+ * concerns this account, like the navigation counter (open role requests for the management included), when the command center summary says so (the page itself shows all).
  */
-export function nowEntry(block: NowBlock | undefined | null, summary?: Pick<CommandSummary, 'concerningQuestions' | 'concerningReviews'> | null): NowEntry {
+export function nowEntry(block: NowBlock | undefined | null, summary?: Pick<CommandSummary, 'concerningQuestions' | 'concerningReviews'> & Partial<Pick<CommandSummary, 'pendingRoleRequests' | 'pendingAssistantRequests'>> | null): NowEntry {
 	if (!block) return { running: null, waiting: null };
 	const { concerningQuestions: questions, concerningReviews: reviews } = summary ?? {};
-	return { running: block.counts.running, waiting: questions !== undefined && reviews !== undefined ? questions + reviews : block.counts.waiting };
+	const { running, runningPeople, runningAgents } = block.counts;
+	// Old servers do not say who works: then the line stays neutral.
+	const who = typeof runningPeople === 'number' && typeof runningAgents === 'number' ? { people: runningPeople, agents: runningAgents } : undefined;
+	if (questions === undefined || reviews === undefined) return { running, waiting: block.counts.waiting, who };
+	const requests = (summary?.pendingRoleRequests ?? 0) + (summary?.pendingAssistantRequests ?? 0);
+	return { running, waiting: questions + reviews + requests, parts: { question: questions, review: reviews, request: requests }, who };
+}
+export function nowEntryWaitingLabel({ waiting, parts }: NowEntry): string {
+	if (!waiting) return '';
+	// Without the summary only the total of the block is known, which holds questions and reviews.
+	if (!parts) return waiting === 1 ? t('now.entry.unknownOne') : t('now.entry.unknown', { count: waiting });
+	const list = (['question', 'review', 'request'] as const).filter((kind) => parts[kind])
+		.map((kind) => parts[kind] === 1 ? t(`now.entry.kind.${kind}One`) : t(`now.entry.kind.${kind}`, { count: parts[kind] }));
+	return t(waiting === 1 ? 'now.entry.waitsOne' : 'now.entry.waits', { list: new Intl.ListFormat('de').format(list) });
 }
 export function nowEntryLabel(e: NowEntry): string {
 	if (e.running === null) return '';
 	if (e.running === 0) return t('now.entry.none');
-	return e.running === 1 ? t('now.entry.runningOne') : t('now.entry.running', { count: e.running });
+	// The counter holds cards and sessions, one agent can be both: so no number of workers, only one or several.
+	// The line names only what the server confirmed: a card nobody claimed is neither person nor agent, then it stays neutral.
+	const one = e.running === 1;
+	const { people = 0, agents = 0 } = e.who ?? {};
+	if (!e.who || people + agents < e.running) return t(one ? 'now.entry.runningOneAny' : 'now.entry.runningAny');
+	if (people > 0 && agents > 0) return t('now.entry.runningBoth');
+	if (people > 0) return t(one ? 'now.entry.runningOnePerson' : 'now.entry.runningPeople');
+	return t(one ? 'now.entry.runningOne' : 'now.entry.running');
 }

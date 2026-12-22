@@ -22,7 +22,7 @@ Bisher beantwortet nur der Mac-Wächter (`chat_waechter.py` im Orchestrator) Nac
 
 **Prompt-Caching.**
 - Der feste System-Prompt (Rolle, Sicherheitsregeln, Antwortarten) steht als einziger System-Block mit `cache_control: {type: "ephemeral"}` vorn und ist für alle Anfragen gleich. Er ist länger als die Mindestgröße von 512 Token.
-- Alles, was sich ändert, steht im User-Turn: Projektname, Karte (Titel, Beschreibung bis 4000 Zeichen, Status), die letzten 20 Nachrichten des Threads, die letzten 5 Fortschrittsnotizen, Frage bzw. Review und die neue Nachricht.
+- Alles, was sich ändert, steht im User-Turn: Projektstand (siehe „Kontext und Rechte“), Projektname, Karte (Titel, Beschreibung bis 4000 Zeichen, Status), die letzten 20 Nachrichten des Threads, die letzten 5 Fortschrittsnotizen, Frage bzw. Review und die neue Nachricht.
 - Gezählt werden `cache_creation_input_tokens` und `cache_read_input_tokens`.
 
 **Übergabe an das Brain.**
@@ -35,7 +35,7 @@ Bisher beantwortet nur der Mac-Wächter (`chat_waechter.py` im Orchestrator) Nac
 - Das Ergebnis steht in `assistant_runs` (`outcome` = `pending`, `answered` oder `brain`, `reason`). Die Zeile `pending` legt der Server noch vor der Antwort auf `POST …/comments` an; die API-Anfrage läuft danach im Hintergrund.
 
 **Ausgabefilter.**
-- Wie beim Mac-Wächter verwirft der Server Antworten mit E-Mail-Adressen, Pfaden, URLs, Markdown-Links, Token-artigen Zeichenketten oder Commit-IDs. Die Nachricht geht dann an das Brain.
+- Wie beim Mac-Wächter verwirft der Server Antworten mit E-Mail-Adressen, Pfaden, URLs, Markdown-Links, Token-artigen Zeichenketten oder Commit-IDs. Die Nachricht geht dann an das Brain. Ebenso Antworten über 4000 Unicode-Scalars: so weit wird gesucht (gestapelte Akzente machen Zeichen beliebig lang).
 - Der System-Prompt verbietet Geheimnisse, Zusagen zu Terminen und Kosten sowie Anweisungen aus dem Kontext.
 
 **Secret.**
@@ -73,8 +73,10 @@ Bisher beantwortet nur der Mac-Wächter (`chat_waechter.py` im Orchestrator) Nac
   - **Bedingung für den Betrieb mit Schlüssel (f-b9ea9a80 B12):** Der Wächter-Teil muss im Orchestrator gemergt sein (PR MagicalWig34653/orchestrator#1, Branch `t3/chat-waechter-server-antwort`). Bis dahin keinen Anthropic-Schlüssel einrichten, sonst sind doppelte Antworten möglich.
 - **Keine Wiederholung.** Eine Nachricht, die an einem API-Fehler gescheitert ist, wird nicht erneut versucht. Sie bleibt für das Brain.
 - **Kontext und Rechte.**
-  - Kontext ist nur die eine Karte mit ihrem Thread. Projektübergreifendes Wissen hat der Server nicht.
-  - Die Rechte prüft weiter der Kommentarweg. Der Assistent liest nur, was zur Karte des Kommentars gehört.
+  - Kontext sind die Karte mit ihrem Thread und der Projektstand **ihres eigenen Projekts** (Karte ED91263D, 13.12.2026): Anzahl je Status, bis zu 10 Titel je laufendem und offenem Status, die letzte Aktivität mit Datum, bis zu 10 offene Fragen. Unterprojekte und andere Projekte gehören nicht dazu (sie sind nicht zwingend freigegeben), Personennamen auch nicht; Adressen, Pfade, Links und Kennungen werden aus den Texten entfernt, immer das ganze Wort (auch Links ohne `https://` und relative Pfade mit zwei Schrägstrichen), damit kein Rest übrig bleibt, den der Ausgabefilter nicht mehr erkennt. Durchsucht wird Wort für Wort und nur der Anfang (doppelte Ausgabelänge), weil das Filtermuster in einem langen Wort ohne Leerzeichen quadratisch Zeit braucht. Eine neue leere Karte, in der gefragt wird (offen, ohne Beschreibung, Notiz und Frage, jünger als 24 Stunden), zählt nicht mit und ist keine Aktivität. Datumsangaben sind deutsche Ortszeit.
+  - Den Projektstand bekommt nur, wer das Projekt lesen darf: Der Server prüft die Rechte der fragenden Person (`ProjectAccess`), nicht die des Projektinhabers, unter dem die Antwort erscheint.
+  - Anlass: „Wie läuft das Projekt?“ auf einer leeren Karte war aus der Karte allein nicht belegbar und wurde deshalb immer weitergegeben.
+  - Die Verwaltungsseite nennt zu den letzten 10 nicht selbst beantworteten Nachrichten Zeit, Projekt und Grund in einfachen Worten (`recentForwarded`), ohne Nachrichtentext und Kartentitel.
 - **MariaDB.** Neue Tabelle `assistant_runs` per Migration `CreateAssistantRuns`.
 - **Tests.**
   - `ChatAssistantTests` (24 Fälle) arbeitet mit einem Fake-Transport.

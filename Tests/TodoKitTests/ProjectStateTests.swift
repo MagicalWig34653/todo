@@ -328,7 +328,7 @@ final class ProjectStateTests: XCTestCase {
         let owner = try await account(t, "Olga"), commenter = try await account(t, "Cem"), reader = try await account(t, "Rita")
         let outsider = try await account(t, "Otto")
         let pid = try await project(t, owner.token)
-        try await grant(t, owner.token, pid, commenter.id, role: "comment")
+        try await grant(t, owner.token, pid, commenter.id, role: "edit")
         try await grant(t, owner.token, pid, reader.id, role: "read")
 
         func post(_ token: String, _ body: String, key: String? = nil) async throws -> (status: HTTPStatus, body: [String: Any]?) {
@@ -356,7 +356,7 @@ final class ProjectStateTests: XCTestCase {
         eq(try await post(commenter.token, "x", key: "bad key").status, .badRequest)
         eq(try await post(commenter.token, "   ").status, .badRequest)
         eq(try await post(commenter.token, String(repeating: "x", count: 10_001)).status, .badRequest)
-        // Roles: reader may read but not comment; outsiders get 404.
+        // Roles: reader may read but not write; outsiders get 404. (Writing needs edit since the chat tab, ADR 0050.)
         eq(try await post(reader.token, "no").status, .forbidden)
         eq(try await post(outsider.token, "no").status, .notFound)
         c = try await post(owner.token, "Second")

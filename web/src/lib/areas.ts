@@ -15,10 +15,10 @@ export type TaskSegment = (typeof TASK_SEGMENTS)[number];
  * Views that step 4 merges into "Für dich"; until then they are linked from there and count as part of it.
  * "Jetzt" has its own entry on "Für dich" already (NowEntry with live numbers), so it is not repeated here.
  */
-export const FOR_YOU_MORE = ['overview', 'activity', 'brain', 'seats', 'costs'] as const;
+export const FOR_YOU_MORE = ['overview', 'activity', 'brain', 'pipeline', 'seats', 'costs'] as const;
 
 const AREA_OF: Partial<Record<RouteView, Area>> = {
-	forYou: 'forYou', overview: 'forYou', now: 'forYou', activity: 'forYou', brain: 'forYou', seats: 'forYou', costs: 'forYou',
+	forYou: 'forYou', overview: 'forYou', now: 'forYou', activity: 'forYou', brain: 'forYou', pipeline: 'forYou', seats: 'forYou', costs: 'forYou',
 	today: 'tasks', upcoming: 'tasks', upNext: 'tasks', inbox: 'tasks', calendar: 'tasks',
 	projects: 'projects', project: 'projects',
 	search: 'search'

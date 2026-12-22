@@ -84,6 +84,27 @@ extension DeployManifestEntry {
 }
 
 extension GitHubRepoClient {
+    /// Commits in the history of `commit` that changed `path`, newest first (card 6D52838B).
+    func history(of path: String, at commit: String, limit: Int) async throws -> [String] {
+        struct Entry: Decodable { let sha: String }
+        var query = URLComponents()
+        query.queryItems = [.init(name: "sha", value: commit), .init(name: "path", value: path), .init(name: "per_page", value: String(limit))]
+        guard let encoded = query.percentEncodedQuery else { return [] }
+        let entries = try await request(.GET, "/commits?\(encoded.replacingOccurrences(of: "+", with: "%2B"))", operation: "file-history", as: [Entry].self)
+        return entries.map(\.sha).filter(Self.isObjectID)
+    }
+
+    /// The git blob id of `path` at `commit`; nil when it is no file there.
+    func blobID(of path: String, at commit: String) async throws -> String? {
+        struct Content: Decodable { let type: String; let sha: String }
+        let allowed = CharacterSet.urlPathAllowed.subtracting(CharacterSet(charactersIn: "/?#;"))
+        let escaped = path.split(separator: "/", omittingEmptySubsequences: false)
+            .map { String($0).addingPercentEncoding(withAllowedCharacters: allowed) ?? "" }.joined(separator: "/")
+        guard Self.isObjectID(commit) else { return nil }
+        let c = try await request(.GET, "/contents/\(escaped)?ref=\(commit)", operation: "file-read", as: Content.self)
+        return c.type == "file" && Self.isObjectID(c.sha) ? c.sha : nil
+    }
+
     static func blobID(_ data: Data) -> String {
         Insecure.SHA1.hash(data: Data("blob \(data.count)\0".utf8) + data).map { String(format: "%02x", $0) }.joined()
     }
@@ -181,14 +202,14 @@ extension DeployService {
         return first
     }
 
-    func githubOpen(_ route: DeployGitHubRoute, config: GitHubAppConfig, projectID: UUID, readOnly: Bool) async throws
+    func githubOpen(_ route: DeployGitHubRoute, config: GitHubAppConfig, projectID: UUID, readOnly: Bool, pulls: Bool = false) async throws
         -> (client: GitHubRepoClient, info: (defaultBranch: String, isPrivate: Bool, id: Int?, fullName: String?)) {
         if let mapping = route.mapping, let connection = route.connection {
             // A person's own installation: GitHub and Todolino are asked again, every time (installation, repository, GitHub rights, project rights).
             return try await GitHubAccess.open(config: config, connection: connection, repository: route.repository, expectedRepositoryID: mapping.repositoryID,
-                                               project: projectID, assignedBy: mapping.assignedBy, app: app, readOnly: readOnly)
+                                               project: projectID, assignedBy: mapping.assignedBy, app: app, readOnly: readOnly, pulls: pulls)
         }
-        let client = try await GitHubRepoClient.open(config: config, repository: route.repository, transport: app.githubTransport, readOnly: readOnly)
+        let client = try await GitHubRepoClient.open(config: config, repository: route.repository, transport: app.githubTransport, readOnly: readOnly, pulls: pulls)
         return (client, try await client.info())
     }
 

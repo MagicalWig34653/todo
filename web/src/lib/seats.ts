@@ -4,6 +4,7 @@ import type {
 } from './api.js';
 import type { ApiError } from './api.js';
 import type { CardRef } from './cardRef.js';
+import { clockTime } from './clockTime.js';
 import type { MessageKey } from './i18n/de.js';
 import { t } from './i18n/index.js';
 import { durationText } from './now.js';
@@ -15,7 +16,8 @@ const KIND_ORDER: SeatKind[] = ['claude', 'codex', 'instant'];
 /** An own seat or one a team member shares (filtered by the server). */
 export type AnySeat = Seat | SharedSeat;
 export interface SeatGroup<T extends AnySeat = Seat> { kind: SeatKind; seats: T[] }
-export interface SeatCounts { running: number; free: number; blocked: number }
+/** `hiddenRunning`: of `running`, the seats without tile (only in a member's counts, see sharedSeatCounts). */
+export interface SeatCounts { running: number; free: number; blocked: number; assigned?: number; hiddenRunning?: number }
 export type Tone = 'ok' | 'warn' | 'bad' | 'none';
 
 /** Claude seats, then the Codex seat, then the instant seat; seats stay in the reported order, empty groups are left out. */
@@ -23,7 +25,7 @@ export function groupSeats<T extends AnySeat>(seats: readonly T[]): SeatGroup<T>
 	return KIND_ORDER.map((kind) => ({ kind, seats: seats.filter((s) => s.kind === kind) })).filter((g) => g.seats.length > 0);
 }
 
-/** An own seat; `assigned` marks the instant seat that waits with a card handed to it by hand. */
+/** An own seat; `assigned` marks the instant seat with a card handed to it by hand that has not started: neither free nor taken by work. */
 export type OwnSeat = Seat & { assigned?: boolean };
 
 /** The person's own instant seat has one name in every state; the other seats are known by their id. */
@@ -31,27 +33,26 @@ export const seatName = (s: Pick<Seat, 'id' | 'kind' | 'state'>): string => (s.k
 
 /**
  * The own seats including the instant seat: it is always offered once seats are reported, even if the report has none.
- * With a card waiting it counts as taken, so the summary line matches the tiles; a blocked one stays blocked.
+ * With a card handed over it is marked `assigned` and counted as such; a blocked one stays blocked.
  */
 export function withInstant(seats: readonly Seat[], assignment: SeatInstant | null): OwnSeat[] {
 	if (seats.length === 0 && !assignment) return [];
 	const all: OwnSeat[] = seats.some((s) => s.kind === 'instant') ? [...seats] : [...seats, { id: 'sofort', kind: 'instant', state: 'free' }];
 	if (!assignment) return all;
 	const at = all.findIndex((s) => s.kind === 'instant' && s.state !== 'running');
-	// Handed over but not started: the situation picture counts it as waiting, not as working.
-	if (at >= 0) all[at] = { ...all[at], state: all[at].state === 'blocked' ? 'blocked' : 'running', assigned: true, verdict: { kind: 'waiting' } };
+	if (at >= 0) all[at] = { ...all[at], assigned: true };
 	return all;
 }
 
 /** Open cards among the search hits; the picker offers the first eight. */
 export const pickableHits = (hits: readonly SearchHit[]): SearchHit[] => hits.filter((h) => h.kind === 'task' && !!h.task && h.task.status !== 'done');
 
-export function instantErrorText(e: Pick<ApiError, 'status' | 'reason'> | null): string {
-	if (e?.reason === 'task_done') return t('seats.instant.error.done');
+/** One message per refusal, naming the card that was chosen (without a title: taking it back failed). */
+export function instantErrorText(e: Pick<ApiError, 'status' | 'reason'> | null, title?: string): string {
 	if (e?.reason === 'instant_busy') return t('seats.instant.error.busy');
-	if (e?.status === 403) return t('seats.instant.error.readOnly');
-	if (e?.status === 404) return t('seats.instant.error.gone');
-	return t('seats.instant.error.other');
+	if (!title) return t('seats.instant.error.withdraw');
+	const key = e?.reason === 'task_done' ? 'done' : e?.status === 403 ? 'readOnly' : e?.status === 404 ? 'gone' : 'other';
+	return t(`seats.instant.error.${key}`, { title });
 }
 
 export const groupTitle = (kind: SeatKind, count: number): string => t(`seats.group.${kind}${count === 1 ? 'One' : ''}` as MessageKey);
@@ -62,13 +63,25 @@ const hidden = (n: number | null | undefined): number => (typeof n === 'number' 
  * reported only as a number (`hidden*`, card 15E7AF83). Members never receive the instant seat. */
 export function seatCounts(seats: readonly AnySeat[], header: Pick<SeatsHeader, 'hiddenRunning' | 'hiddenFree' | 'hiddenBlocked'> = {}): SeatCounts {
 	const c: SeatCounts = { running: hidden(header.hiddenRunning), free: hidden(header.hiddenFree), blocked: hidden(header.hiddenBlocked) };
-	for (const s of seats) if (s.state in c) c[s.state] += 1;
+	for (const s of seats) {
+		if ((s as OwnSeat).assigned && s.state !== 'blocked') c.assigned = (c.assigned ?? 0) + 1;
+		else if (s.state in c) c[s.state] += 1;
+	}
 	return c;
 }
-/** "2 von 5 Plätzen frei · 2 belegt" (no count of blocked seats, card 15E7AF83: their tiles say why); the total is the number of seats shown. Same line for the owner and for members. */
+/** A member's counts (Abnahme f-4db85d4a R4 A1): the shared tiles plus the seats the owner's Brain reports only as a number, so the line
+ * matches the owner's; the server sends those as numbers only. */
+export function sharedSeatCounts(b: Pick<SharedSeats, 'seats' | 'counts'>): SeatCounts {
+	return { ...seatCounts(b.seats, b.counts), hiddenRunning: hidden(b.counts.hiddenRunning) };
+}
+/** "2 von 5 Plätzen frei · 2 belegt · 1 gesperrt": the total is the number of seats shown, and the parts add up to it (Abnahme f-4db85d4a R3 N1;
+ * card 15E7AF83 had left the blocked ones out, their tiles still say why). Same line for the owner and for members. */
 export function summaryText(c: SeatCounts): string {
-	const total = c.running + c.free + c.blocked;
-	return t(total === 1 ? 'seats.summaryOne' : 'seats.summary', { total, running: c.running, free: c.free, blocked: c.blocked });
+	const total = c.running + c.free + c.blocked + (c.assigned ?? 0);
+	const parts = [t(total === 1 ? 'seats.summaryOne' : 'seats.summary', { total, running: c.running, free: c.free, blocked: c.blocked })];
+	if (c.blocked > 0) parts.push(t('seats.summaryBlocked', { blocked: c.blocked }));
+	if (c.assigned) parts.push(t('seats.summaryAssigned', { assigned: c.assigned }));
+	return parts.join(' · ');
 }
 
 const isShared = (s: AnySeat): s is SharedSeat => 'otherProject' in s;
@@ -139,13 +152,6 @@ export function freeForBrainText(n: number | null | undefined): string | null {
 	return n === 1 ? t('seats.accountsOne') : t('seats.accounts', { count: accountFormat.format(n) });
 }
 
-export function codexText(h: Pick<SeatsHeader, 'codexUsedPct' | 'codexAllowedPct'>): string | null {
-	const parts: string[] = [];
-	if (finite(h.codexUsedPct)) parts.push(t('seats.codexUsed', { pct: Math.round(h.codexUsedPct) }));
-	if (finite(h.codexAllowedPct)) parts.push(t('seats.codexAllowed', { pct: Math.round(h.codexAllowedPct) }));
-	return parts.length ? parts.join(' · ') : null;
-}
-
 /** The same share as two lines for the header tile: one line wrapped at random in the 4-column grid at 1280 px. */
 export function codexLines(h: Pick<SeatsHeader, 'codexUsedPct' | 'codexAllowedPct'>): { main: string; sub: string | null } | null {
 	const used = finite(h.codexUsedPct) ? t('seats.codexUsed', { pct: Math.round(h.codexUsedPct) }) : null;
@@ -175,15 +181,10 @@ export function sinceText(s: Pick<Seat, 'since'>, ref: Date): string {
 	return age === null ? '' : t('now.block.since', { duration: durationText(age) });
 }
 
-const clock = new Intl.DateTimeFormat('de-DE', { hour: '2-digit', minute: '2-digit' });
-const dayClock = new Intl.DateTimeFormat('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
-
 /** "zuletzt aktiv 14:16" (another day: "zuletzt aktiv 03.12., 14:16") or ''. A clock time, not "vor 30 Min." (Lino 4.12. 14:25). */
 export function lastSignText(s: Pick<Seat, 'lastSign'>, ref: Date): string {
-	const ms = msOf(s.lastSign);
-	if (Number.isNaN(ms)) return '';
-	const at = new Date(ms);
-	return t('seats.lastActive', { time: at.toDateString() === ref.toDateString() ? clock.format(at) : dayClock.format(at) });
+	const time = clockTime(s.lastSign, ref);
+	return time && t('seats.lastActive', { time });
 }
 
 /** "Frist 03.12., 10:30" or "Überfällig seit 2 Std."; null without a valid deadline. */

@@ -30,8 +30,7 @@ struct SessionStatusService: Sendable {
               !name.unicodeScalars.contains(where: { CharacterSet.controlCharacters.contains($0) }) else { throw Abort(.badRequest, reason: "invalid_session") }
         if ended { return try await end(projectID: projectID, sessionName: SecretFilter.redact(name).text) }
         guard let cleaned = try LiveSessionService.clean(rawActivity, max: Self.maxActivity, reason: "invalid_activity") else { throw Abort(.badRequest, reason: "invalid_activity") }
-        let flat = SecretFilter.redact(cleaned).text.split(whereSeparator: { $0.isWhitespace || $0.isNewline }).joined(separator: " ")
-        let activity = flat.count > Self.maxActivity ? String(flat.prefix(Self.maxActivity - 1)) + "…" : flat
+        let activity = SecretFilter.redact(cleaned).text.shortened(Self.maxActivity, singleLine: true)
         let sessionName = SecretFilter.redact(name).text
 
         if let allowedProjects, !allowedProjects.contains(projectID) { throw Abort(.notFound) }

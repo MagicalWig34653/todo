@@ -30,13 +30,13 @@ final class OverviewNowBlockTests: XCTestCase {
     private func titles(_ block: [String: Any], _ key: String) -> [String] { list(block, key).compactMap { $0["title"] as? String } }
 
     @discardableResult
-    private func card(_ f: OAuthFixture, _ title: String, status: String = "in_progress", project: Project? = nil, claimedAgo: TimeInterval? = nil, label: String = "Claude Code") async throws -> UUID {
+    private func card(_ f: OAuthFixture, _ title: String, status: String = "in_progress", project: Project? = nil, claimedAgo: TimeInterval? = nil, label: String = "Claude Code", claimedBy: String = "Integration") async throws -> UUID {
         let db = f.test.app.db
         let t = TodoTask(ownerID: try f.user.requireID(), projectID: try (project ?? f.project).requireID(), title: title); t.status = status
         try await t.save(on: db)
         let id = try t.requireID()
         if let claimedAgo {
-            let wf = TaskWorkflow(taskID: id); wf.claimedByType = "integration"; wf.claimedByID = UUID(); wf.claimedLabel = label
+            let wf = TaskWorkflow(taskID: id); wf.claimedByType = claimedBy; wf.claimedByID = UUID(); wf.claimedLabel = label
             wf.claimedAt = Date().addingTimeInterval(-claimedAgo)
             try await wf.save(on: db)
         }
@@ -64,7 +64,7 @@ final class OverviewNowBlockTests: XCTestCase {
         try await fixture { f, access in
             let rest = try await f.test.json(.GET, "/v1/overview/now", token: f.session)
             let now = try XCTUnwrap(rest.body?["now"] as? [String: Any], String(describing: rest.body))
-            XCTAssertEqual(counts(now), ["running": 0, "waiting": 0, "recentlyDone": 0, "silent": 0])
+            XCTAssertEqual(counts(now), ["running": 0, "waiting": 0, "recentlyDone": 0, "silent": 0, "runningPeople": 0, "runningAgents": 0, "deploys": 0])
             for key in ["running", "waiting", "recentlyDone", "silent"] { XCTAssertNotNil(now[key] as? [Any], key); XCTAssertEqual(list(now, key).count, 0) }
             XCTAssertNotNil(rest.body?["projects"], "projects stays in the full answer")
             let mcp = obj(try await call(f, "get_overview_now", [:], access))
@@ -138,6 +138,31 @@ final class OverviewNowBlockTests: XCTestCase {
             XCTAssertEqual(Set(titles(mcp, "running")), ["Alpha", "Charlie", "Echo", "Foxtrot"], "project outside the grant stays out")
             let restNow = try await block(f)
             XCTAssertTrue(Set(titles(restNow, "running")).contains("Hotel"), "REST sees every readable project")
+        }
+    }
+
+    /// Card 5F92BD16: the status line says who works, so the server splits `running` into people and agents.
+    func testRunningCountsSplitPeopleAndAgents() async throws {
+        try await fixture { f, access in
+            let person = try await card(f, "Von Person", claimedAgo: 60, label: "Lino", claimedBy: "Person")
+            try await note(f, person, "ich arbeite", ago: 30)
+            let agent = try await card(f, "Von Agent", claimedAgo: 60)
+            try await note(f, agent, "agent arbeitet", ago: 30)
+            let run = try await card(f, "Von Lauf", claimedAgo: 60, claimedBy: "Run")
+            try await note(f, run, "lauf arbeitet", ago: 30)
+            // In progress and fresh, but nobody claimed it: counted in `running` only.
+            let unclaimed = try await card(f, "Ohne Besitzer")
+            try await note(f, unclaimed, "frisch", ago: 30)
+            // A person's card without any sign of life is silent and counted nowhere.
+            let quietPerson = try await card(f, "Person still", claimedAgo: 3 * 3600, label: "Lino", claimedBy: "Person")
+            try await note(f, quietPerson, "alt", ago: 2 * 3600)
+            try await report(f, access, session: "web-startseite", "baut die Startseite")
+
+            let c = counts(try await block(f))
+            XCTAssertEqual(c["running"], 5, "3 claimed cards + 1 unclaimed card + 1 session")
+            XCTAssertEqual(c["runningPeople"], 1)
+            XCTAssertEqual(c["runningAgents"], 3, "integration card, run card and the session")
+            XCTAssertEqual(c["silent"], 1)
         }
     }
 
@@ -239,7 +264,7 @@ final class OverviewNowBlockTests: XCTestCase {
             let d = TodoTask(ownerID: try stranger.requireID(), projectID: try foreign.requireID(), title: "Geheim fertig"); d.status = "done"; try await d.save(on: db)
             try await SessionStatus(userID: try stranger.requireID(), projectID: try foreign.requireID(), sessionName: "geheime Sitzung", activity: "x", updatedAt: Date()).save(on: db)
             var now = try await block(f)
-            XCTAssertEqual(counts(now), ["running": 0, "waiting": 0, "recentlyDone": 0, "silent": 0])
+            XCTAssertEqual(counts(now), ["running": 0, "waiting": 0, "recentlyDone": 0, "silent": 0, "runningPeople": 0, "runningAgents": 0, "deploys": 0])
             XCTAssertFalse(String(describing: now).contains("Geheim"))
             try await ProjectGrant(projectID: try foreign.requireID(), principalType: "person", principalID: try f.user.requireID(), role: .read).save(on: db)
             now = try await block(f)

@@ -61,6 +61,8 @@ struct ReviewBrief: Content {
     let createdAt: Date?
     /// Offered variants of a review with a choice (absent otherwise).
     var variants: [ReviewVariantDTO]? = nil
+    /// Attachments to look at (absent if none were named).
+    var attachmentIDs: [UUID]? = nil
     /// Same person as `reviewerID`.
     var assigneeID: UUID? = nil
     var assigneeName: String? = nil
@@ -170,6 +172,10 @@ struct SummaryDTO: Content {
     var pendingConfirmations: Int = 0
     /// Open notices of connections that asked for a project outside their grant (ADR 0028); same scope rule as above.
     var pendingAccessRequests: Int = 0
+    /// Open role requests of people in projects this account manages (card Chat 10a, R1); same scope rule as above.
+    var pendingRoleRequests: Int = 0
+    /// Open requests for the assistant (Chat 10b); only administrators decide them, 0 for everybody else.
+    var pendingAssistantRequests: Int = 0
     /// Readable in-progress tasks (incl. subtasks) whose claim has had no sign of life for more than 24 hours.
     var orphanedClaims: Int = 0
     /// Plans waiting for approval in the scope (pipeline stage 2; same rule as `CommandCard.planWaiting`).
@@ -182,6 +188,9 @@ struct SummaryDTO: Content {
     /// `concerningQuestions` and `concerningReviews` per project, `blocking` = blocking questions among them (card 24F7DABC,
     /// sidebar marks). Only for a person's own request (REST/PWA), absent for connections (MCP).
     var concerningByProject: [ProjectAttentionDTO]? = nil
+    /// Card 6F74579B: deploy plans of the scope that wait for this person's approval (deploy right only). Same rule as
+    /// `concerningByProject`: a person's own request, never a connection.
+    var waitingDeploys: [WaitingDeployDTO]? = nil
 }
 
 struct ProjectAttentionDTO: Content, Equatable {
@@ -376,8 +385,13 @@ struct CommandCenterService: Sendable {
         for key in Array(childrenOf.keys) { childrenOf[key]?.sort { ($0.createdAt ?? .distantPast, $0.id!.uuidString) < ($1.createdAt ?? .distantPast, $1.id!.uuidString) } }
         let allTaskIDs = Array(Set(byID.keys).union(childTasks.compactMap(\.id)))
 
-        let questions = try await batched(allTaskIDs, { try await TaskQuestion.query(on: db).filter(\.$taskID ~~ $0).filter(\.$state == "open").sort(\.$createdAt).all() })
-        let reviews = try await batched(allTaskIDs, { try await TaskReview.query(on: db).filter(\.$taskID ~~ $0).filter(\.$state == "pending").sort(\.$createdAt).all() })
+        // One counting rule with the lists (card 8250F06C): every open question and pending review of the scope, also on
+        // cards finished before the done window. Those are counted but do not become cards again.
+        let questions = projectIDs.isEmpty ? [] : try await TaskQuestion.query(on: db).join(TodoTask.self, on: \TaskQuestion.$taskID == \TodoTask.$id)
+            .filter(TodoTask.self, \.$projectID ~~ projectIDs).filter(\.$state == "open").sort(\.$createdAt).all()
+        let reviews = projectIDs.isEmpty ? [] : try await TaskReview.query(on: db).join(TodoTask.self, on: \TaskReview.$taskID == \TodoTask.$id)
+            .filter(TodoTask.self, \.$projectID ~~ projectIDs).filter(\.$state == "pending").sort(\.$createdAt).all()
+        let requestTasks = try questions.map { try $0.joined(TodoTask.self) } + reviews.map { try $0.joined(TodoTask.self) }
         let waitingPlans = try await PipelineSettingsStore.waitingPlans(taskIDs: allTaskIDs, projectOf: taskProject, on: db)
         let planWaitingIDs = Set(waitingPlans.map(\.taskID))
         let noteCutoff = now.addingTimeInterval(-30 * 86_400)
@@ -455,7 +469,7 @@ struct CommandCenterService: Sendable {
         // Responsibility (ADR 0043): one resolver for the whole answer, so each account and project is read once.
         let resolver = ResponsibilityResolver(db: db)
         let me = try user.requireID()
-        let tasksByID = Dictionary((loaded + childTasks).map { ($0.id!, $0) }, uniquingKeysWith: { first, _ in first })
+        let tasksByID = Dictionary((loaded + childTasks + requestTasks).map { ($0.id!, $0) }, uniquingKeysWith: { first, _ in first })
         let responsibleTaskIDs = questions.map(\.taskID) + reviews.map(\.taskID) + waitingPlans.map(\.taskID)
         try await resolver.load(projects: Set(responsibleTaskIDs.compactMap { tasksByID[$0]?.projectID }))
         var questionNames: [UUID: String] = [:]
@@ -526,7 +540,7 @@ struct CommandCenterService: Sendable {
                     blocking: $0.blocking, askedByType: $0.askedByType, askedByLabel: $0.askedByLabel, createdAt: $0.createdAt,
                     assigneeID: $0.assigneeID, assigneeName: questionNames[try $0.requireID()]) },
                 pendingReview: try review.map { ReviewBrief(id: try $0.requireID(), summary: $0.summary, requestedByType: $0.requestedByType,
-                    requestedByLabel: $0.requestedByLabel, reviewerID: $0.reviewerID, agentJobID: $0.agentJobID, createdAt: $0.createdAt, variants: $0.variants,
+                    requestedByLabel: $0.requestedByLabel, reviewerID: $0.reviewerID, agentJobID: $0.agentJobID, createdAt: $0.createdAt, variants: $0.variants, attachmentIDs: $0.attachmentIDs,
                     assigneeID: $0.reviewerID, assigneeName: reviewNames[try $0.requireID()]) },
                 blockedReason: s.wf?.blockedReason, blockedBy: s.blockedBy, latestUpdate: update,
                 builds: Array(sortedBuilds.prefix(3)), buildCount: sortedBuilds.count,
@@ -559,11 +573,15 @@ struct CommandCenterService: Sendable {
             overdue: loaded.filter { $0.status != "done" && (planning[$0.id!]?.dueAt.map { $0 < now } ?? false) }.count,
             openQuestions: questions.count, pendingReviews: reviews.count, features: topCards.filter { $0.isFeature && $0.lane != "done" }.count,
             activeAgents: activeAgents.count, staleProjects: syncEntries.filter { $0.sync.bound && $0.sync.state != "fresh" }.count,
-            pendingConfirmations: q.projectID == nil && allowedProjects == nil ? try await ActionRequestService.pending(of: user.requireID(), limit: 1, on: db).total : 0,
+            pendingConfirmations: q.projectID == nil && allowedProjects == nil ? try await DeletionBundles.entryCount(user: user, on: db) : 0,
             pendingAccessRequests: q.projectID == nil && allowedProjects == nil ? try await ConnectionService.openRequests(user: user, scopeProjects: scope.projects, db: db).count : 0,
+            pendingRoleRequests: q.projectID == nil && allowedProjects == nil ? try await ChatService(user: user, db: db).roleAsksForMe().count : 0,
+            pendingAssistantRequests: q.projectID == nil && allowedProjects == nil && user.isAdmin
+                ? try await AssistantAccessRequest.query(on: db).filter(\.$decidedAt == nil).count() : 0,
             orphanedClaims: orphanedIDs.count, plansWaiting: planWaitingIDs.count, concerningQuestions: concerningQuestions,
             concerningReviews: concerningReviews, concerningPlans: concerningPlanTasks.count,
-            concerningByProject: allowedProjects == nil ? attention.values.sorted { $0.projectID.uuidString < $1.projectID.uuidString } : nil)
+            concerningByProject: allowedProjects == nil ? attention.values.sorted { $0.projectID.uuidString < $1.projectID.uuidString } : nil,
+            waitingDeploys: allowedProjects == nil ? try await DeployUploadService.waiting(user: user, on: db, projects: scope.projects, now: now) : nil)
 
         let updates = q.updatesLimit == 0 ? [] : try await self.updates(scope: scope, limit: q.updatesLimit)
         let buildGroups = Self.groups(builds, limit: 10)

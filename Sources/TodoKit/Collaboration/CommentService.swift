@@ -133,6 +133,7 @@ enum CommentService {
             try await ensureMutable(c, integrationGrant: actor?.type == .integration ? actor?.id : nil, on: db)
             if let version, c.version != version { throw Abort(.conflict, reason: "version_conflict") }
             try await c.delete(on: db)
+            try await ReactionService.purge(target: .comment, ids: [commentID], on: db)
             try await appendActivity(taskID: taskID, actorType: actor?.type ?? .person, actorID: actor?.id ?? userID, kind: "comment.deleted", subjectID: c.id, on: db)
         }
     }

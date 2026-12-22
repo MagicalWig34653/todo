@@ -101,7 +101,7 @@ st, r = publish(baseCommit=feature_sha)
 check("a base outside main is refused without writing", r.get("code") == "deploy_github_base_unknown" and refs() == snapshot, r)
 err, text, r = tool(oauth_token("projects:read tasks:read"), "open_server_changes_pr", {"targetID": tid, "files": manifest, "baseCommit": main_sha})
 check("agent without projects:write is refused", err and "scope" in text and refs() == snapshot, text)
-stranger = account("Deploy C")
+_, stranger = seed_account("Deploy C")
 st, r = http("POST", f"/v1/deploy-targets/{tid}/pull-request", {"files": manifest, "baseCommit": main_sha}, stranger)
 check("another account sees 404", st == 404 and refs() == snapshot, (st, r))
 
@@ -112,6 +112,7 @@ err, text, r = tool(agent, "open_server_changes_pr", {"targetID": tid, "files": 
 check("agent: the same server state is refused and names the open pull request", not err and r.get("code") == "deploy_pull_already_open"
       and r.get("pullRequest", {}).get("number") == 1 and len(writes()) == count, text)
 on_server('S=/home/deploy/site; printf "a{color:blue}\\r\\nb{}\\r\\n" > $S/css/app.css')
+before = server_sums()  # the test itself changed the server file above; "only read" is measured from here
 err, text, r = tool(agent, "open_server_changes_pr", {"targetID": tid, "files": manifest, "baseCommit": main_sha})
 check("agent opens a second pull request on a new branch", not err and r["ok"] is True and r["branch"] == branch + "-2", text)
 check("the first branch was not moved, main unchanged", refs()["refs/heads/" + branch] == head and refs()["refs/heads/main"] == main_sha)
@@ -125,6 +126,8 @@ check("only creating requests, only server/* refs and pull request heads",
 check("every ref outside server/ is as before", {k: v for k, v in refs().items() if not k.startswith("refs/heads/server/")}
       == {"refs/heads/main": main_sha, "refs/heads/feature/designer": feature_sha}, refs())
 check("the server was only read", server_sums() == before)
+# Back to the state the following pull checks expect (the file the test changed for the second pull request).
+on_server('S=/home/deploy/site; printf "a{color:red}\\r\\nb{}\\r\\n" > $S/css/app.css')
 
 # --- The server reads the repository itself (card A291CAB7) --------------------------------------------------------------
 snapshot, count = refs(), len(journal())
@@ -167,7 +170,8 @@ check("pull on the checked commit", st == 200 and r.get("ok") is True and r.get(
       and {f["path"]: (f["encoding"], f["content"]) for f in r.get("files", [])}
       == {"css/app.css": ("utf-8", "a{color:red}\nb{}\n"), "neue seite.html": ("utf-8", "<p>@lino neu</p>\n")}, (st, r))
 tokens = [e for e in journal()[count:] if e["path"].endswith("/access_tokens")]
-check("reading asks for a token with contents: read only", tokens and all(e["permissions"] == {"contents": "read"} and e["repositories"] == ["kubus"] for e in tokens), tokens)
+# The state of a pulled request needs pull_requests: read (card DE32C0E7); nothing here asks to write.
+check("reading asks for read tokens only", tokens and all(e["permissions"] in ({"contents": "read"}, {"contents": "read", "pull_requests": "read"}) and e["repositories"] == ["kubus"] for e in tokens), tokens)
 check("reading wrote nothing to GitHub", refs() == snapshot and all(e["method"] == "GET" or e["path"].endswith("/access_tokens") for e in journal()[count:]), journal()[count:])
 
 st, r = http("POST", f"/v1/deploy-targets/{tid}/pull-request", {}, session)
@@ -213,4 +217,4 @@ for label, haystack in (("answer", "\n".join(transcript).replace("\\/", "/")), (
 check("the backend logged the pull request", "deploy pull request ok" in log, log[-600:])
 st, r = http("DELETE", f"/v1/deploy-targets/{tid}", token=session)
 check("delete target", st == 204, (st, r))
-print(f"deploy e2e github ({db}): {len(failures)} failure(s)")
+print(f"deploy e2e github ({db}): {len(check.failures)} failure(s)")

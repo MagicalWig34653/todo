@@ -1,0 +1,23 @@
+/* Todolino design tokens (concept). Own values; nothing copied from third-party kits. Fonts: Geist, Geist Mono, Doto (all SIL OFL 1.1). */
+@font-face { font-family: 'Geist'; src: url(fonts/geist.woff2) format('woff2'); font-weight: 100 900; font-display: block; }
+@font-face { font-family: 'Geist Mono'; src: url(fonts/geist-mono.woff2) format('woff2'); font-weight: 100 900; font-display: block; }
+@font-face { font-family: 'Doto'; src: url(fonts/doto.woff2) format('woff2'); font-weight: 100 900; font-display: block; }
+
+:root {
+  --font-sans: 'Geist', system-ui, sans-serif;
+  --font-mono: 'Geist Mono', ui-monospace, monospace;
+  --font-dot: 'Doto', 'Geist Mono', monospace;
+  --gap: 12px; --pad-card: 20px; --pad-tile: 14px;
+  --r-card: 20px; --r-panel: 24px; --r-tile: 14px; --r-field: 12px; --r-pill: 999px;
+  --ease: cubic-bezier(.2,.7,.2,1);
+}
+[data-theme='dark'] {
+  --canvas: #0b0c0f; --panel: #131419; --raised: #1a1c22; --sunken: #0f1013; --line: rgba(255,255,255,.07); --line-strong: rgba(255,255,255,.15);
+  --text: #f1f2f4; --text-2: #b8bbc4; --text-3: #8b8f9b; --accent: #7aa2ff; --accent-ink: #0b0c0f; --accent-soft: rgba(122,162,255,.14);
+  --ok: #5fd08a; --warn: #f0b34a; --bad: #ff6f6f; --dot-off: rgba(255,255,255,.14); --shadow: 0 1px 0 rgba(255,255,255,.04) inset, 0 12px 32px rgba(0,0,0,.35);
+}
+[data-theme='light'] {
+  --canvas: #e6e7eb; --panel: #f6f6f8; --raised: #ffffff; --sunken: #eeeff2; --line: rgba(12,13,16,.08); --line-strong: rgba(12,13,16,.2);
+  --text: #14161a; --text-2: #4f535e; --text-3: #636874; --accent: #2f5be0; --accent-ink: #ffffff; --accent-soft: rgba(47,91,224,.1);
+  --ok: #157a42; --warn: #8f5a0c; --bad: #bd2f2f; --dot-off: rgba(12,13,16,.16); --shadow: 0 1px 0 #fff inset, 0 8px 24px rgba(20,22,26,.08);
+}

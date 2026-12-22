@@ -4,6 +4,7 @@
 // real phone and is tapped, not hovered. Output: nachher/<ansicht>-<desktop|handy>-<hell|dunkel>.jpg.
 import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
+import { observeViewRequests, waitForView, waitForLayout } from '../../design/ux-konzept/readiness';
 import { signedInPage } from './support/session';
 import { seedNow } from './support/nowSeed';
 
@@ -64,31 +65,33 @@ test('Schritt 2 Abnahme-Bilder', async ({ browser, playwright }) => {
 		const c = await b.newContext(phone
 			? { storageState: state, viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, colorScheme: scheme, locale: 'de-DE' }
 			: { storageState: state, viewport: { width: 1280, height: 800 }, colorScheme: scheme, locale: 'de-DE' });
-		return { c, page: await c.newPage() };
+		const page = await c.newPage();
+		observeViewRequests(page);
+		return { c, page };
 	};
 	let dueDay = 10;
 	for (const phone of [false, true]) {
 		for (const scheme of ['light', 'dark'] as const) {
 			const tag = `${phone ? 'handy' : 'desktop'}-${scheme === 'light' ? 'hell' : 'dunkel'}`;
 			const { c, page } = await open(browser, ownerState, phone, scheme);
-			const shot = (name: string) => page.screenshot({ path: `${OUT}/${name}-${tag}.jpg`, type: 'jpeg', quality: 70 });
+			const shot = (name: string) => page.screenshot({ path: `${OUT}/${name}-${tag}.jpg`, animations: 'disabled', type: 'jpeg', quality: 70 });
 			const press = (l: ReturnType<Page['getByTestId']>) => (phone ? l.tap() : l.click());
 			const dialog = page.getByTestId('card-dialog');
 			const card = async (id: string, tab?: string) => {
 				await page.goto(`/project/${p}/list?card=task:${id}${tab ? `&tab=${tab}` : ''}`);
 				await dialog.waitFor();
 				await page.getByTestId('card-title').waitFor();
-				await page.waitForTimeout(1200);
+				await waitForView(page);
 			};
 			// 1 project list and 2 row menu ("⋯" visible without hover on touch, tapped).
 			await page.goto(`/project/${p}/list`);
 			const row = page.getByTestId('task-item').filter({ hasText: 'Passkey-Anmeldung absichern' }).first();
 			await row.waitFor();
-			await page.waitForTimeout(900);
+			await waitForLayout(page);
 			await shot('projekt-liste');
 			await press(row.getByTestId('task-menu'));
 			await page.getByTestId('task-menu-status-done').waitFor();
-			await page.waitForTimeout(400);
+			await waitForLayout(page);
 			await shot('zeilenmenue');
 			await page.keyboard.press('Escape');
 			// 3 first screen of the card window, 4 its menu with status.
@@ -96,18 +99,18 @@ test('Schritt 2 Abnahme-Bilder', async ({ browser, playwright }) => {
 			await shot('karte-uebersicht');
 			// Way to Verlauf: the tab right on the first screen (phone tapped).
 			await press(dialog.getByRole('tab', { name: 'Verlauf', exact: true }));
-			await dialog.getByTestId('card-activity-all').waitFor();
-			await page.waitForTimeout(900);
+			await dialog.getByTestId('card-activity-all').getByTestId('activity').first().waitFor();
+			await waitForLayout(page);
 			await shot('karte-verlauf');
 			await card(passkey);
 			await press(dialog.getByTestId('card-more'));
 			await page.getByTestId('task-menu-status-in_progress').waitFor();
-			await page.waitForTimeout(400);
+			await waitForLayout(page);
 			await shot('kartenmenue-status');
 			// 5 status changed in the card window (In Prüfung), state right after.
 			await press(page.getByTestId('task-menu-status-in_review'));
 			await expect(dialog.getByTestId('card-status')).toHaveText('In Prüfung');
-			await page.waitForTimeout(600);
+			await waitForLayout(page);
 			await shot('karte-status-geaendert');
 			await call('patch', `/v1/tasks/${passkey}`, { version: (await (await owner.request.get(`/v1/tasks/${passkey}/context`)).json()).task.version, status: 'in_progress' });
 			// 6 due date set in the side column, saved at once.
@@ -120,7 +123,7 @@ test('Schritt 2 Abnahme-Bilder', async ({ browser, playwright }) => {
 			expect(saved.status()).toBe(200);
 			await press(dialog.getByTestId('side-date-add'));
 			await dialog.getByTestId('side-due').waitFor();
-			await page.waitForTimeout(600);
+			await waitForLayout(page);
 			await dialog.getByTestId('side-date').scrollIntoViewIfNeeded();
 			await shot('faelligkeit-gespeichert');
 			// 7 delete confirmation and 8 move form, both from the shared menu.
@@ -128,43 +131,43 @@ test('Schritt 2 Abnahme-Bilder', async ({ browser, playwright }) => {
 			await press(page.getByTestId('task-menu-delete'));
 			await dialog.getByTestId('card-delete-confirm').waitFor();
 			await dialog.getByTestId('card-delete-confirm').scrollIntoViewIfNeeded();
-			await page.waitForTimeout(400);
+			await waitForLayout(page);
 			await shot('loeschen-rueckfrage');
 			await card(plain);
 			await press(dialog.getByTestId('card-more'));
 			await press(page.getByTestId('task-menu-move'));
 			await dialog.getByTestId('card-move').waitFor();
 			await dialog.getByTestId('card-move').scrollIntoViewIfNeeded();
-			await page.waitForTimeout(400);
+			await waitForLayout(page);
 			await shot('verschieben-formular');
 			// 9 tab Technik (pipeline).
 			await card(tech, 'tech');
 			await dialog.getByTestId('pipeline-step').first().waitFor();
 			await dialog.getByTestId('card-tabs').scrollIntoViewIfNeeded();
-			await page.waitForTimeout(600);
+			await waitForLayout(page);
 			await shot('karte-technik');
 			// Planning list Anstehend with the plain status hint.
 			await page.goto(`/project/${p}/list`);
 			await press(page.getByRole('navigation').getByRole('button', { name: /^Anstehend/ }).first());
 			await expect(page.getByTestId('view-heading')).toHaveText('Anstehend', { timeout: 30_000 });
 			await page.getByTestId('planning-item').first().waitFor({ timeout: 30_000 });
-			await page.waitForTimeout(1200);
+			await waitForLayout(page);
 			await shot('anstehend');
 			// 10 empty project.
 			await page.goto(`/project/${empty}/list`);
-			await page.waitForTimeout(1500);
+			await waitForView(page);
 			await shot('leer');
 			// 11 loading and 12 error of the card window (the card's context request held back or refused).
 			await page.route(`**/v1/tasks/${plain}/context*`, () => undefined);
 			await page.goto(`/project/${p}/list?card=task:${plain}`);
 			await page.getByTestId('card-detail').getByTestId('card-skeleton').waitFor();
-			await page.waitForTimeout(500);
+			await waitForLayout(page);
 			await shot('karte-laden');
 			await page.unroute(`**/v1/tasks/${plain}/context*`);
 			await page.route(`**/v1/tasks/${plain}/context*`, (r) => r.fulfill({ status: 500, contentType: 'application/json', body: '{"error":"internal"}' }));
 			await page.goto(`/project/${p}/list?card=task:${plain}`);
 			await page.getByTestId('card-error').waitFor();
-			await page.waitForTimeout(500);
+			await waitForLayout(page);
 			await shot('karte-fehler');
 			await c.close();
 			// 13 without edit rights: the guest's card window with the menu open.
@@ -172,26 +175,26 @@ test('Schritt 2 Abnahme-Bilder', async ({ browser, playwright }) => {
 			await g.page.goto(`/project/${shared}/list?card=task:${readCard}`);
 			await g.page.getByTestId('card-dialog').waitFor();
 			await g.page.getByTestId('side-readonly').waitFor();
-			await g.page.waitForTimeout(1200);
-			await g.page.screenshot({ path: `${OUT}/ohne-recht-karte-${tag}.jpg`, type: 'jpeg', quality: 70 });
+			await waitForLayout(g.page);
+			await g.page.screenshot({ path: `${OUT}/ohne-recht-karte-${tag}.jpg`, animations: 'disabled', type: 'jpeg', quality: 70 });
 			await g.page.getByTestId('comments-readonly').scrollIntoViewIfNeeded();
-			await g.page.waitForTimeout(500);
-			await g.page.screenshot({ path: `${OUT}/ohne-recht-anhaenge-${tag}.jpg`, type: 'jpeg', quality: 70 });
+			await waitForLayout(g.page);
+			await g.page.screenshot({ path: `${OUT}/ohne-recht-anhaenge-${tag}.jpg`, animations: 'disabled', type: 'jpeg', quality: 70 });
 			// Read role in a project with project management: prerequisite and milestone without removing.
 			// Read role: subtasks locked, the reason under the list.
 			await g.page.getByTestId('card-subtasks').evaluate((el) => el.scrollIntoView({ block: 'center' }));
-			await g.page.waitForTimeout(500);
-			await g.page.screenshot({ path: `${OUT}/ohne-recht-unteraufgaben-${tag}.jpg`, type: 'jpeg', quality: 70 });
+			await waitForLayout(g.page);
+			await g.page.screenshot({ path: `${OUT}/ohne-recht-unteraufgaben-${tag}.jpg`, animations: 'disabled', type: 'jpeg', quality: 70 });
 			if (phone) await g.page.getByTestId('side-more').tap();
 			await g.page.getByTestId('side-dependencies').evaluate((el) => el.scrollIntoView({ block: 'center' }));
-			await g.page.waitForTimeout(500);
-			await g.page.screenshot({ path: `${OUT}/ohne-recht-projektmanagement-${tag}.jpg`, type: 'jpeg', quality: 70 });
+			await waitForLayout(g.page);
+			await g.page.screenshot({ path: `${OUT}/ohne-recht-projektmanagement-${tag}.jpg`, animations: 'disabled', type: 'jpeg', quality: 70 });
 			if (phone) await g.page.getByTestId('side-more').tap();
 			await g.page.getByTestId('card-title').scrollIntoViewIfNeeded();
 			await (phone ? g.page.getByTestId('card-more').tap() : g.page.getByTestId('card-more').click());
 			await g.page.getByTestId('task-menu-readonly').waitFor();
-			await g.page.waitForTimeout(400);
-			await g.page.screenshot({ path: `${OUT}/ohne-recht-${tag}.jpg`, type: 'jpeg', quality: 70 });
+			await waitForLayout(g.page);
+			await g.page.screenshot({ path: `${OUT}/ohne-recht-${tag}.jpg`, animations: 'disabled', type: 'jpeg', quality: 70 });
 			await g.c.close();
 		}
 	}

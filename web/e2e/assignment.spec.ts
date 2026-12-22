@@ -1,4 +1,4 @@
-import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
+import { expect, test, type Browser, type Locator, type Page } from './support/systemprotokolle';
 import { signedInPage } from './support/session';
 
 // Needs a fresh backend database (bootstrap happens here) with the server additions of card E9300901
@@ -55,8 +55,8 @@ async function toggleMine(p: Page) {
 	await p.keyboard.press('Escape');
 }
 async function handOver(scope: Locator, name: string) {
-	await scope.getByRole('button', { name: 'Weitergeben', exact: true }).click();
-	await scope.getByRole('combobox', { name: 'Weitergeben an' }).selectOption({ label: name });
+	await scope.getByRole('button', { name: 'Jemand anderem geben', exact: true }).click();
+	await scope.getByRole('combobox', { name: 'Wem geben?' }).selectOption({ label: name });
 }
 
 test.beforeAll(async ({ browser }) => {
@@ -86,7 +86,7 @@ test.afterAll(async () => {
 	for (const p of [anna, ben, rita]) await p?.context().close();
 });
 
-test('"Für mich" is empty with a plain sentence when nothing concerns the account', async () => {
+test('"Nur an mich" is empty with a plain sentence when nothing concerns the account', async () => {
 	await ben.goto('/for-you');
 	// Nothing is assigned to Ben yet: "Alle" is preselected, "Für mich" says so.
 	await expect(ben.getByTestId('for-you-all')).toHaveAttribute('aria-pressed', 'true');
@@ -194,7 +194,7 @@ test('a review named for Anna: Ben sees who decides, no decision and no handover
 	await expect(review).toContainText(`Entscheidet: ${ANNA}`);
 	await expect(review.getByTestId('review-accept')).toHaveCount(0);
 	await expect(review.getByTestId('review-changes')).toHaveCount(0);
-	await expect(review.getByRole('button', { name: 'Weitergeben' })).toHaveCount(0);
+	await expect(review.getByRole('button', { name: 'Jemand anderem geben' })).toHaveCount(0);
 
 	// "Für dich": the feed never offers a review named for somebody else, neither under "Für mich" nor under "Alle".
 	await ben.goto('/for-you');
@@ -227,7 +227,7 @@ test('the owner (manage) still decides a review named for someone else', async (
 	const review = dialog(anna).getByTestId('review');
 	await expect(review).toContainText(`Für ${BEN}`);
 	await expect(review.getByTestId('review-accept')).toBeVisible();
-	await expect(review.getByRole('button', { name: 'Weitergeben' })).toBeVisible();
+	await expect(review.getByRole('button', { name: 'Jemand anderem geben' })).toBeVisible();
 });
 
 test('Ben decides one of his reviews and hands the other one over', async () => {
@@ -284,10 +284,10 @@ test('the shortcut "Jetzt" counts like the navigation: only what concerns the ac
 	// Three things wait in the project: two reviews Anna decides and one question for Ben.
 	await anna.goto('/for-you');
 	await expect(navCount(anna)).toHaveAttribute('data-count', '2');
-	await expect(anna.getByTestId('now-entry-waiting')).toHaveText('· 2 warten auf dich');
+	await expect(anna.getByTestId('now-entry-waiting')).toHaveText('· 2 Reviews warten auf dich');
 	await ben.goto('/for-you');
 	await expect(navCount(ben)).toHaveAttribute('data-count', '1');
-	await expect(ben.getByTestId('now-entry-waiting')).toHaveText('· 1 wartet auf dich');
+	await expect(ben.getByTestId('now-entry-waiting')).toHaveText('· 1 Frage wartet auf dich');
 	// The page "Jetzt" itself keeps showing everything.
 	await anna.goto('/now');
 	await expect(anna.getByTestId('now-block').getByTestId('now-waiting-item')).toHaveCount(3);
@@ -306,10 +306,10 @@ test('an entry the capped lists do not reach still says who it is for', async ()
 	await anna.getByTestId('for-you-all').click();
 	const question = needsCard(anna, 'Passt der Termin?');
 	await expect(question.getByTestId('handover-line')).toHaveText(`Für ${BEN}`);
-	await expect(question.getByRole('button', { name: 'Weitergeben' })).toBeVisible();
+	await expect(question.getByRole('button', { name: 'Jemand anderem geben' })).toBeVisible();
 	const review = needsCard(anna, 'Review von Anna');
 	await expect(review.getByTestId('handover-line')).toHaveText(`Für ${ANNA}`);
-	await expect(review.getByRole('button', { name: 'Weitergeben' })).toBeVisible();
+	await expect(review.getByRole('button', { name: 'Jemand anderem geben' })).toBeVisible();
 	expect(limits).toContain('questions 200');
 	expect(limits).toContain('reviews 200');
 	await anna.unroute('**/v1/questions?**');
@@ -350,8 +350,22 @@ test('a failing "Für mich" does not take the feed with it', async () => {
 	// Once shown, a later failure keeps "Für mich" as it was and still takes over the new feed.
 	await ben.goto('/for-you');
 	await expect(ben.getByTestId('for-you-mine')).toHaveAttribute('aria-pressed', 'true');
-	await fail();
+	// The reload after the answer is held until a live refresh (silent by design) has come in over it: its failure must
+	// still be reported (card C1A4A15C, the CI flake of PR #36).
+	let calls = 0;
+	let open = () => {};
+	const gate = new Promise<void>((r) => (open = r));
+	await ben.route(broken, async (r) => {
+		if (++calls === 1) await Promise.race([gate, new Promise((t) => setTimeout(t, 10_000))]);
+		await r.fulfill({ status: 500, json: { error: true, reason: 'boom' } });
+	});
 	await forMeCard(ben, 'Passt der Termin?').getByTestId('question-option').filter({ hasText: 'Ja' }).click();
+	await expect.poll(() => calls).toBe(1);
+	await createTask('Aenderung waehrend der Antwort');
+	// One load at a time: the live refresh joins the held one and starts no second request, so this waits the full 5 s.
+	// A load that replaces the held one would start it within a second.
+	for (let i = 0; i < 50 && calls < 2; i++) await ben.waitForTimeout(100);
+	open();
 	await expect(ben.getByTestId('notice')).toBeVisible();
 	await expect(forMeCard(ben, 'Karte zuweisen')).toBeVisible();
 	await ben.getByTestId('for-you-all').click();
@@ -401,15 +415,15 @@ test('older server without responsibility: no empty choices; a 404 for one proje
 	await probed;
 	await expect(dialog(anna).getByTestId('review-accept')).toBeVisible();
 	await expect(side(anna)).toHaveCount(0);
-	await expect(dialog(anna).getByRole('button', { name: 'Weitergeben' })).toHaveCount(0);
+	await expect(dialog(anna).getByRole('button', { name: 'Jemand anderem geben' })).toHaveCount(0);
 	await anna.goto('/for-you');
 	await expect(needsCard(anna, 'Review von Anna').getByTestId('handover-line')).toBeVisible();
-	await expect(anna.getByRole('button', { name: 'Weitergeben' })).toHaveCount(0);
+	await expect(anna.getByRole('button', { name: 'Jemand anderem geben' })).toHaveCount(0);
 
 	// `/for-me` answers again: the missing list now only means this project is gone.
 	await anna.unroute('**/v1/for-me');
 	await openCard(anna, task.annaReview);
 	await expect(side(anna).getByRole('combobox', { name: 'Zuständig' })).toBeVisible();
-	await expect(dialog(anna).getByRole('button', { name: 'Weitergeben' })).toBeVisible();
+	await expect(dialog(anna).getByRole('button', { name: 'Jemand anderem geben' })).toBeVisible();
 	await anna.unroute('**/v1/projects/*/assignees');
 });

@@ -35,7 +35,8 @@
 	const segTab = 'inline-flex min-h-9 items-center gap-1 rounded-md px-2 text-[13px] font-medium whitespace-nowrap transition-colors menu:gap-1.5 menu:px-3 menu:text-sm';
 </script>
 
-<section class="flex flex-col gap-3" data-testid="tasks-view">
+<!-- The lists share the column of the project view; the calendar takes the full width. -->
+<section class={['flex flex-col gap-3', mode !== 'calendar' && 'mx-auto w-full max-w-3xl']} data-testid="tasks-view">
 	<PageHeader title={t('tasks.title')} testid="view-heading">
 		{#snippet actions()}
 			<div class="bg-muted inline-flex rounded-lg p-0.5" role="group" aria-label={t('tasks.display')}>
@@ -79,7 +80,7 @@
 			</div>
 		</div>
 		<div id="tasks-panel" role="tabpanel" aria-labelledby="tasks-tab-{mode}">
-			{#if mode === 'inbox'}<InboxView />{:else}<PlanningView {mode} />{/if}
+			{#if mode === 'inbox'}<InboxView />{:else}<PlanningView {mode} oninbox={() => { onmode('inbox'); tabs[TASK_SEGMENTS.indexOf('inbox')]?.focus(); }} />{/if}
 		</div>
 	{:else}
 		{#await import('./CalendarView.svelte')}

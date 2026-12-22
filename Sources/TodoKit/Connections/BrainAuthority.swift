@@ -10,6 +10,8 @@ struct BrainAuthority: Sendable {
     let quote: String
     /// The projects of the mandate as read under lock (callers that change several projects need them).
     let mandateProjects: [UUID]
+    /// Card 0843D13A: the person's switch "Löschanträge", read with the mandate under lock.
+    let allowDeletionRequests: Bool
 }
 
 /// Reads a row with `SELECT ... FOR UPDATE` and decodes the model from that very result. A plain read after `lockRow` would
@@ -65,7 +67,8 @@ func lockedBrainAuthority(userID: UUID, grantID: UUID, projectIDs: [UUID], quote
     guard !quote.isEmpty else { throw Abort(.badRequest, reason: "quote_required") }
     guard quote.count <= BrainMandateLimits.maxQuote else { throw Abort(.badRequest, reason: "invalid_quote") }
     guard projectIDs.allSatisfy({ covered.contains($0) }) else { throw Abort(.notFound) }
-    return (BrainAuthority(mandateID: mandateID, grantID: grantID, quote: quote, mandateProjects: covered), locked)
+    return (BrainAuthority(mandateID: mandateID, grantID: grantID, quote: quote, mandateProjects: covered,
+                           allowDeletionRequests: mandate.allowDeletionRequests), locked)
 }
 
 extension WorkflowService {

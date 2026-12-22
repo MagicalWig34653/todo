@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onMount, tick } from 'svelte';
+	import { rememberView, seenView, viewStamp } from '#lib/viewCache.js';
 	import { api } from '#lib/api.js';
 	import { t } from '#lib/i18n/index.js';
 	import { localDate, pageState, partialHint, type UsageDays, type UsageSettings, type UsageSummary } from '#lib/usage.js';
@@ -17,9 +18,11 @@
 	const RANGES: UsageDays[] = [1, 7, 30];
 
 	let days = $state<UsageDays>(7);
-	let data = $state<UsageSummary | null>(null);
-	let loading = $state(true);
-	let settings = $state<UsageSettings | null>(null);
+	// Last answer of the range the page opens with (`viewCache`): on screen at once, replaced by the fresh one.
+	const seen = seenView<UsageSummary>('costs:7');
+	let data = $state<UsageSummary | null>(seen ?? null);
+	let loading = $state(!seen);
+	let settings = $state<UsageSettings | null>(seenView<UsageSettings>('costs:settings') ?? null);
 	let settingsFailed = $state(false);
 	let settingsPanel = $state<ReturnType<typeof Settings>>();
 	/** Only the answer to the latest request counts (quick range switches). */
@@ -30,9 +33,12 @@
 
 	async function load() {
 		const mine = ++sequence;
-		loading = true;
+		const range = days;
+		const stamp = viewStamp();
+		loading = data?.days !== range;
 		try {
-			const next = await api.usageSummary(days, localDate(new Date()));
+			const next = await api.usageSummary(range, localDate(new Date()));
+			rememberView(`costs:${range}`, next, stamp);
 			if (mine === sequence) data = next;
 		} catch {
 			// Never show the numbers of another range under the selected button.
@@ -43,8 +49,10 @@
 	}
 	async function loadSettings() {
 		settingsFailed = false;
+		const stamp = viewStamp();
 		try {
 			settings = await api.usageSettings();
+			rememberView('costs:settings', settings, stamp);
 		} catch {
 			settingsFailed = true;
 		}

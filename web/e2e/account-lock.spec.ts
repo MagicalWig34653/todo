@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './support/systemprotokolle';
 
 // Needs a fresh backend database (bootstrap happens here). Run on its own:
 //   E2E_BASE_URL=... npx playwright test e2e/account-lock.spec.ts --project=chromium
@@ -73,6 +73,8 @@ test('admin disables B: status chip, B is signed out and sees a clear message on
 	await b.getByRole('button', { name: 'Mit Passkey anmelden' }).click();
 	await expect(b.getByText('Dieses Konto ist gesperrt. Wende dich an einen Administrator.')).toBeVisible();
 	await expect(b.getByTestId('account-menu')).toHaveCount(0);
+	// The assistant panel on the same page drops the locked account at once (one shared account list).
+	await expect(a.getByTestId('assistant-admin-pick')).not.toContainText('Ben Gesperrt');
 });
 
 test('admin enables B again; B can sign in', async () => {
@@ -122,6 +124,26 @@ test('admin anonymizes B: irreversible, name replaced, no actions left', async (
 	await expect(a.getByText('Ben Gesperrt')).toHaveCount(0);
 	await expect(row.getByRole('button')).toHaveCount(0);
 	expect((await b.request.get('/v1/me')).status()).toBe(401);
+});
+
+test('accounts stay sorted whichever panel receives the account list last', async () => {
+	// Any server order, and the second request (the assistant panel's) answers last.
+	let calls = 0;
+	let completed = 0;
+	await a.route('**/v1/admin/users', async (route) => {
+		const nth = ++calls;
+		const res = await route.fetch();
+		const body = (await res.json()) as unknown[];
+		if (nth > 1) await new Promise((done) => setTimeout(done, 700));
+		await route.fulfill({ response: res, json: body.reverse() });
+		completed++;
+	});
+	await a.reload();
+	await expect.poll(() => calls).toBeGreaterThan(1);
+	await expect.poll(() => completed, { message: "both account list responses completed" }).toBeGreaterThan(1);
+	const rows = a.getByTestId('admin-accounts').locator('[data-testid^="admin-account-"]');
+	await expect(rows).toContainText(['Anna Admin', 'Cleo Selbst']);
+	await a.unroute('**/v1/admin/users');
 });
 
 test('the last administrator cannot anonymize their own account', async () => {

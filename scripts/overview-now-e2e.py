@@ -8,67 +8,38 @@ life and a session's updated_at are moved back by sqlite3, then the answer is re
 `cleanup-expired` command.
 Usage: overview-now-e2e.py BASE_URL SESSION_A SESSION_B SQLITE_FILE APP_BINARY BACKEND_LOG
 """
-import base64, hashlib, json, os, sqlite3, subprocess, sys, time, urllib.error, urllib.parse, urllib.request
+import json, os, sqlite3, subprocess, sys, time
+
+from functools import partial
+
+from e2e_lib import Checks, HTTP, access_token, call_tool, decode_json
 
 base, sess_a, sess_b, db_path, native, log_path = sys.argv[1:7]
-failures = []
 
-def check(name, cond, detail=""):
-    print(("ok   " if cond else "FAIL ") + name + ("" if cond else f" {detail}"))
-    if not cond: failures.append(name)
+check = Checks()
 
-class NoRedirect(urllib.request.HTTPRedirectHandler):
-    def redirect_request(self, *a, **k): return None
-opener = urllib.request.build_opener(NoRedirect)
 
-def http(method, path, body=None, token=None, headers=None):
-    h = dict(headers or {})
-    if token: h["Authorization"] = f"Bearer {token}"
-    data = None
-    if body is not None: data = json.dumps(body).encode(); h["Content-Type"] = "application/json"
-    req = urllib.request.Request(base + path, method=method, data=data, headers=h)
-    try:
-        with opener.open(req) as r: return r.status, r.read()
-    except urllib.error.HTTPError as e: return e.code, e.read()
+http_client = HTTP(base)
+http = http_client.bytes
 
-def j(b):
-    try: return json.loads(b)
-    except Exception: return None
 
-st, b = http("POST", "/v1/projects", {"name": "Now E2E"}, sess_a); project = j(b)["id"]
-st, b = http("POST", "/v1/projects", {"name": "Fremd E2E"}, sess_b); foreign = j(b)["id"]
+st, b = http("POST", "/v1/projects", {"name": "Now E2E"}, sess_a); project = decode_json(b)["id"]
+st, b = http("POST", "/v1/projects", {"name": "Fremd E2E"}, sess_b); foreign = decode_json(b)["id"]
 def new_task(title, proj=None, token=sess_a):
-    st, b = http("POST", "/v1/tasks", {"projectID": proj or project, "title": title}, token); return j(b)
+    st, b = http("POST", "/v1/tasks", {"projectID": proj or project, "title": title}, token); return decode_json(b)
 t_run, t_wait_q, t_wait_r, t_done = new_task("Laeuft"), new_task("Mit Frage"), new_task("Zur Pruefung"), new_task("Fertig")
 t_foreign = new_task("Geheimes Fremdes", foreign, sess_b)
 
 def oauth_token(scope):
-    st, b = http("POST", "/oauth/register", {"client_name": "Now E2E", "redirect_uris": ["http://127.0.0.1:54321/callback"]})
-    client = j(b)["client_id"]
-    verifier = "a" * 64
-    challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).decode().rstrip("=")
-    st, b = http("GET", "/.well-known/oauth-protected-resource/mcp")
-    resource = j(b)["resource"]
-    q = urllib.parse.urlencode({"response_type": "code", "client_id": client, "redirect_uri": "http://127.0.0.1:54321/callback", "scope": scope,
-        "state": "s", "resource": resource, "code_challenge": challenge, "code_challenge_method": "S256"})
-    st, b = http("GET", "/oauth/authorize?" + q, token=sess_a, headers={"Accept": "application/json"})
-    if st != 200: raise SystemExit(f"authorize failed: {st} {b[:200]}")
-    st, b = http("POST", "/oauth/consent", {"consent_token": j(b)["consent_token"], "approve": True, "project_ids": [project]}, sess_a)
-    code = urllib.parse.parse_qs(urllib.parse.urlparse(j(b)["redirect_uri"]).query)["code"][0]
-    st, b = http("POST", "/oauth/token", {"grant_type": "authorization_code", "client_id": client, "resource": resource, "code": code,
-        "redirect_uri": "http://127.0.0.1:54321/callback", "code_verifier": verifier})
-    return j(b)["access_token"]
+    return access_token(http_client, sess_a, project, scope, "Now E2E")
 
-def tool(tok, name, args):
-    st, b = http("POST", "/mcp", {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": name, "arguments": args}}, tok)
-    res = j(b)["result"]; text = res["content"][0]["text"]
-    return res.get("isError", False), text, j(text)
+tool = partial(call_tool, http_client)
 
 agent = oauth_token("projects:read tasks:read tasks:write")
 reader = oauth_token("projects:read tasks:read")
 
 def now(query="", tok=sess_a):
-    st, b = http("GET", "/v1/overview/now" + query, token=tok); return st, j(b), len(b)
+    st, b = http("GET", "/v1/overview/now" + query, token=tok); return st, decode_json(b), len(b)
 def block(query=""):
     st, body, _ = now(query); return body["now"]
 def titles(blk, key): return [x["title"] for x in blk[key]]
@@ -78,7 +49,7 @@ def session_rows(): return con.execute("SELECT session_name FROM session_statuse
 
 # Empty start: the block is there and empty.
 st, body, _ = now()
-check("fresh overview has the block now with zero counts", st == 200 and body["now"]["counts"] == {"running": 0, "waiting": 0, "recentlyDone": 0, "silent": 0} and "projects" in body, body)
+check("fresh overview has the block now with zero counts", st == 200 and body["now"]["counts"] == {"running": 0, "waiting": 0, "recentlyDone": 0, "silent": 0, "runningPeople": 0, "runningAgents": 0, "deploys": 0} and "projects" in body, body)
 st, _, _ = now(tok=None)
 check("anonymous overview is 401", st == 401, st)
 
@@ -92,6 +63,7 @@ row = next((x for x in blk["running"] if x.get("taskID") == t_run["id"]), None)
 check("claimed card with fresh progress is running", row is not None and row["kind"] == "task" and row["projectName"] == "Now E2E", blk)
 check("running row carries one-line text, worker and percent", row is not None and row["text"] == "Baue den Migrationstest" and row["worker"] == "Claude E2E" and row["percent"] == 40, row)
 check("counts match the lists", blk["counts"]["running"] == len(blk["running"]) == 1 and blk["counts"]["silent"] == 0, blk["counts"])
+check("a card claimed over MCP counts as agent work, not as a person", blk["counts"]["runningAgents"] == 1 and blk["counts"]["runningPeople"] == 0, blk["counts"])
 
 # 2. Session report -> running; "Beendet ..." -> neither running nor silent
 err, text, _ = tool(agent, "report_session_status", {"projectID": project, "sessionName": "Mac Studio", "activity": "Schreibe E2E"})
@@ -108,7 +80,7 @@ check("projects[].sessions still lists it (unchanged)", "Window 2" in names and 
 # 3. Ending a session deletes the row (REST and MCP, idempotent, no rate limit)
 check("both rows exist in the database", session_rows() == [("Mac Studio",), ("Window 2",)], session_rows())
 st, b = http("PUT", f"/v1/projects/{project}/session-status", {"sessionName": "Mac Studio", "ended": True}, sess_a)
-r = j(b)
+r = decode_json(b)
 check("ending right after the report is allowed (no 10 s limit)", st == 200 and r["ended"] is True and r["activity"] == "", (st, b))
 check("the row is gone", session_rows() == [("Window 2",)], session_rows())
 st, b = http("PUT", f"/v1/projects/{project}/session-status", {"sessionName": "Mac Studio", "ended": True}, sess_a)
@@ -118,7 +90,7 @@ check("MCP ended=true without activity deletes the other row", not err and r["en
 err, text, _ = tool(agent, "report_session_status", {"projectID": project, "sessionName": "Window 2", "ended": True})
 check("MCP ending an unknown name is fine", not err, text)
 st, b = http("PUT", f"/v1/projects/{project}/session-status", {"sessionName": "Mac Studio"}, sess_a)
-check("without ended the activity stays required (400 invalid_activity)", st == 400 and j(b).get("reason") == "invalid_activity", (st, b))
+check("without ended the activity stays required (400 invalid_activity)", st == 400 and decode_json(b).get("reason") == "invalid_activity", (st, b))
 blk = block()
 check("ended sessions are gone from now", not [x for x in blk["running"] + blk["silent"] if x["kind"] == "session"], blk)
 st, b = http("PUT", f"/v1/projects/{project}/session-status", {"sessionName": "Fremd", "ended": True}, sess_b)
@@ -209,5 +181,5 @@ log = open(log_path, errors="replace").read()
 for needle in ("Schreibe E2E", "Migrationstest", "Welche Farbe soll der Button haben"):
     check(f"backend log does not contain {needle!r}", needle not in log)
 
-print(f"\n{len(failures)} failure(s)" if failures else "\nall checks passed")
-sys.exit(1 if failures else 0)
+print(f"\n{len(check.failures)} failure(s)" if check.failures else "\nall checks passed")
+sys.exit(1 if check.failures else 0)

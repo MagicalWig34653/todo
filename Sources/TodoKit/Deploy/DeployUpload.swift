@@ -34,6 +34,8 @@ struct DeployPlanRequest: Decodable {
 }
 
 struct DeployNoteRequest: Content { var note: String? = nil }
+/// Card 6F74579B: an optional reason; it becomes the person's comment on the plan's cards.
+struct DeployRejectRequest: Content { var reason: String? = nil }
 struct DeployApproveRequest: Content {
     var overrideDrift: Bool? = nil
     /// Production targets only: the person confirms that this run writes to production.
@@ -47,6 +49,8 @@ struct DeployPlanFileDTO: Content {
     let reason: String
     let oldSize: Int?
     let newSize: Int?
+    /// Card DE32C0E7: the server change of a closed server pull request is in this state; the pull request that brought it (0: not known).
+    var takenOverIn: Int? = nil
 }
 
 struct DeployBlockerDTO: Content {
@@ -56,6 +60,11 @@ struct DeployBlockerDTO: Content {
     let overridable: Bool
     /// `server_newer`: when the server file changed (ISO 8601).
     var serverModified: String?
+    /// The pull request that already holds exactly this server state (abnahme f-84961703 R2, B1): merge it, then propose anew;
+    /// pulling the same state again is refused (`deploy_pull_already_open`).
+    var pullRequest: DeployPullRequestRef?
+    /// Card DE32C0E7: that pull request was closed without being merged and this plan does not hold its change.
+    var closedPullRequest: DeployPullRequestRef? = nil
 }
 
 struct DeployPlanDTO: Content {
@@ -99,6 +108,10 @@ struct DeployPlanDTO: Content {
     let canRollback: Bool
     /// Where the files come from, when the server read them from GitHub itself.
     let source: DeploySourceDTO?
+    /// `superseded`: the newer plan of the same target that replaced this one (card 6D52838B).
+    var supersededBy: UUID? = nil
+    /// Only in the answer of a request: the older open plans of the target this request superseded.
+    var replaced: [UUID]? = nil
 }
 
 struct DeployPlansResponse: Content { let items: [DeployPlanDTO] }
@@ -110,6 +123,41 @@ struct DeployPlanResult: Content {
     let missing: [String]?
     let plan: DeployPlanDTO?
     static func failure(_ code: String, missing: [String]? = nil) -> DeployPlanResult { DeployPlanResult(ok: false, code: code, missing: missing, plan: nil) }
+}
+
+/// Card 6F74579B: a plan that waits for a person who may decide it (state `requested`, not expired). Nothing about the server
+/// itself (host, path, user) and no file list: the full plan is one click away.
+struct WaitingDeployDTO: Content {
+    struct Card: Content { let taskID: UUID; let title: String }
+    let planID: UUID
+    let targetID: UUID
+    let targetName: String
+    let stage: String
+    let kind: String
+    let projectID: UUID
+    let projectName: String
+    let ref: String?
+    /// `ref` is only what the caller of the plan named (files sent by an agent), not a state read from GitHub.
+    let refClaimed: Bool
+    let commitTitle: String?
+    let upload: Int
+    let delete: Int
+    /// Locked by a server change or an unknown state: only the full plan can decide about it.
+    let blocked: Bool
+    let note: String?
+    let requestedAt: Date?
+    let requestedBy: String?
+    let ownProposal: Bool
+    let expiresAt: Date
+    let cards: [Card]
+
+    /// Compact MCP answers: every free text cut.
+    func shortened(_ clip: (String) -> String) -> WaitingDeployDTO {
+        WaitingDeployDTO(planID: planID, targetID: targetID, targetName: clip(targetName), stage: stage, kind: kind, projectID: projectID,
+            projectName: clip(projectName), ref: ref.map(clip), refClaimed: refClaimed, commitTitle: commitTitle.map(clip), upload: upload, delete: delete, blocked: blocked,
+            note: note.map(clip), requestedAt: requestedAt, requestedBy: requestedBy.map(clip), ownProposal: ownProposal, expiresAt: expiresAt,
+            cards: cards.map { Card(taskID: $0.taskID, title: clip($0.title)) })
+    }
 }
 
 // MARK: - Service
@@ -194,6 +242,64 @@ struct DeployUploadService: Sendable {
         return [:]
     }
 
+    /// The commit each server path was last uploaded from, and the commit of the newest upload of all. Runs that were rolled back
+    /// do not count, nor do files that only went up in sections. An older commit is always safe as the start of a pull request.
+    func uploadedCommits(_ targetID: UUID, endpoint: String) async throws -> (byPath: [String: String], latest: String?) {
+        let runs = try await DeployPlan.query(on: db).filter(\.$targetID == targetID).filter(\.$runNumber > 0).filter(\.$wrote == true)
+            .sort(\.$runNumber, .descending).limit(200).all()
+        var undone = Set<UUID>(), written: [String: String] = [:], seen: [String: String] = [:], latest: String?
+        // Newest first: a rollback is met before the run it took back, and a taken-back rollback takes nothing back.
+        for run in runs where !undone.contains(try run.requireID()) {
+            if run.kind == "rollback" {
+                if let source = run.sourcePlanID { undone.insert(source) }
+                continue
+            }
+            guard let ref = run.ref, GitHubRepoClient.isObjectID(ref), let data = try? run.planData(), data.endpointDigest == endpoint else { continue }
+            latest = latest ?? ref
+            let partial = Set(data.partialPaths ?? [])
+            for path in data.written where !partial.contains(path) && written[path] == nil { written[path] = ref }
+            // Never written because the server already held it: the oldest run that knew the file.
+            if let text = run.manifest, let stored = try? JSONDecoder().decode(DeployStoredManifest.self, from: Data(text.utf8)) {
+                for path in stored.files.keys where !partial.contains(path) { seen[path] = ref }
+            }
+        }
+        return (seen.merging(written) { _, last in last }, latest)
+    }
+
+    static let waitingLimit = 100
+
+    /// The waiting plans of these projects for `user`: only projects with the deploy right (role "edit", as in `approve`), oldest
+    /// request first. The sharing graph is read only when something waits at all. One list for every surface.
+    static func waiting(user: User, on db: any Database, projects: [UUID: Project], now: Date = Date()) async throws -> [WaitingDeployDTO] {
+        guard !projects.isEmpty else { return [] }
+        let found = try await DeployPlan.query(on: db).join(DeployTarget.self, on: \DeployPlan.$targetID == \DeployTarget.$id)
+            .filter(\.$state == "requested").filter(\.$expiresAt > now)
+            .filter(DeployTarget.self, \.$projectID ~~ Array(projects.keys))
+            .sort(\.$requestedAt).sort(\.$id).limit(Self.waitingLimit).all()
+        guard !found.isEmpty else { return [] }
+        let (snapshot, ordered) = try await SharingAccess(user: user, db: db).snapshot()
+        let deployable = Set(try ordered.filter { (try snapshot.visibility($0).role?.rank ?? -1) >= ProjectRole.edit.rank }.compactMap(\.id))
+        let rows = try found.map { (plan: $0, target: try $0.joined(DeployTarget.self)) }.filter { deployable.contains($0.target.projectID) }
+        guard !rows.isEmpty else { return [] }
+        let data = try rows.map { try $0.plan.planData() }
+        let cards = Dictionary(uniqueKeysWithValues: try await TodoTask.query(on: db).filter(\.$id ~~ Array(Set(data.flatMap(\.taskIDs)))).all()
+            .compactMap { task in task.id.map { ($0, task) } })
+        let names = try await displayNames(Array(Set(rows.compactMap(\.plan.requestedBy))), on: db)
+        let me = try user.requireID()
+        return try zip(rows, data).map { row, data in
+            let p = row.plan, t = row.target
+            return WaitingDeployDTO(planID: try p.requireID(), targetID: p.targetID, targetName: t.name, stage: t.stage, kind: p.kind,
+                projectID: t.projectID, projectName: projects[t.projectID]?.name ?? "", ref: p.ref,
+                refClaimed: p.ref != nil && data.github == nil && p.kind != "rollback", commitTitle: data.commitTitle,
+                upload: data.summary.upload, delete: data.summary.delete, blocked: !data.blockers.isEmpty, note: p.note,
+                requestedAt: p.requestedAt, requestedBy: p.requestedLabel ?? p.requestedBy.flatMap { names[$0] },
+                ownProposal: p.createdBy == me && p.createdLabel == nil && p.requestedLabel == nil && (p.requestedBy == nil || p.requestedBy == me),
+                expiresAt: p.expiresAt,
+                // A card that moved to another project since the plan was made is not named.
+                cards: data.taskIDs.compactMap { id in cards[id].flatMap { $0.projectID == t.projectID ? .init(taskID: id, title: $0.title) : nil } })
+        }
+    }
+
     private static func isExpired(_ p: DeployPlan) -> Bool { ["planned", "requested"].contains(p.state) && p.expiresAt <= Date() }
 
     func dto(_ p: DeployPlan, target: DeployTarget, latestWriting: Int? = nil) async throws -> DeployPlanDTO {
@@ -205,7 +311,8 @@ struct DeployUploadService: Sendable {
             guard let id else { return nil }
             return try await User.find(id, on: db)?.displayName
         }
-        return DeployPlanDTO(
+        let pulled = try await pulledBlockers(p, data, projectID: target.projectID)
+        var out = DeployPlanDTO(
             id: try p.requireID(), targetID: p.targetID, targetName: target.name, stage: target.stage, kind: p.kind,
             state: Self.isExpired(p) ? "expired" : p.state, ref: p.ref, commitTitle: data.commitTitle,
             note: p.note, sourcePlanID: p.sourcePlanID, taskIDs: data.taskIDs,
@@ -216,9 +323,10 @@ struct DeployUploadService: Sendable {
             decidedAt: p.decidedAt, decidedBy: try await name(p.decidedBy, nil), finishedAt: p.finishedAt, expiresAt: p.expiresAt,
             overrideDrift: p.overrideDrift, summary: data.summary,
             files: data.items.map { DeployPlanFileDTO(path: $0.path, serverPath: $0.serverPath, action: $0.action, reason: $0.reason,
-                                                      oldSize: $0.baseSize, newSize: $0.newSize) },
+                                                      oldSize: $0.baseSize, newSize: $0.newSize, takenOverIn: $0.takenOverIn) },
             blockers: data.blockers.prefix(DeployUploadLimits.maxListed).map {
-                DeployBlockerDTO(path: $0.path, serverPath: $0.serverPath, reason: $0.reason, overridable: $0.overridable, serverModified: $0.serverModified) },
+                DeployBlockerDTO(path: $0.path, serverPath: $0.serverPath, reason: $0.reason, overridable: $0.overridable, serverModified: $0.serverModified,
+                                 pullRequest: pulled.open[$0.serverPath], closedPullRequest: pulled.closed[$0.serverPath]) },
             findings: Array(data.findings.prefix(DeployUploadLimits.maxListed)),
             blocked: !data.blockers.isEmpty, overridable: !data.blockers.isEmpty && data.blockers.allSatisfy(\.overridable),
             written: data.written, code: p.code, healthStatus: data.healthStatus, failedHealthURL: label == nil ? data.failedHealthURL : nil,
@@ -226,6 +334,31 @@ struct DeployUploadService: Sendable {
             // Nothing written, nothing to take back (card A6B8A6E0).
             canRollback: p.wrote && !data.written.isEmpty && ["succeeded", "failed"].contains(p.state) && p.runNumber == latest,
             source: data.github)
+        out.supersededBy = p.supersededBy
+        return out
+    }
+
+    /// Server paths of an open locked plan whose observed server state was pulled into a pull request of the plan's repository:
+    /// still open (waiting) or closed without being merged.
+    private func pulledBlockers(_ p: DeployPlan, _ data: DeployPlanData, projectID: UUID) async throws
+        -> (open: [String: DeployPullRequestRef], closed: [String: DeployPullRequestRef]) {
+        let changed = data.blockers.filter { $0.reason == "server_changed" }
+        guard ["planned", "requested"].contains(p.state), !changed.isEmpty, let repository = data.github?.repository else { return ([:], [:]) }
+        let rows = try await DeployPulledFile.query(on: db).filter(\.$targetID == p.targetID).filter(\.$serverPath ~~ changed.map(\.serverPath)).all()
+        let held = Dictionary(changed.map { ($0.serverPath, $0.pulledSha ?? data.observed[$0.serverPath]) }, uniquingKeysWith: { a, _ in a })
+        let matching = rows.filter { $0.repository.lowercased() == repository.lowercased() && held[$0.serverPath] == $0.sha256 }
+        // Only a request that is still open is waiting (abnahme f-84961703 R3, N1); a closed one is named as closed.
+        let states = await targets.pullStates(Set(matching.map(\.number)), projectID: projectID, repository: repository)
+        var waiting: [String: DeployPullRequestRef] = [:], closed: [String: DeployPullRequestRef] = [:]
+        for row in matching {
+            let ref = DeployPullRequestRef(number: row.number, url: row.url)
+            switch states[row.number] {
+            case "open": waiting[row.serverPath] = ref
+            case "closed": closed[row.serverPath] = ref   // merged: nothing to say, "Neu vorschlagen" is the way on
+            default: break
+            }
+        }
+        return (waiting, closed)
     }
 
     func get(_ id: UUID) async throws -> DeployPlanDTO {
@@ -252,13 +385,9 @@ struct DeployUploadService: Sendable {
         guard t.stage != "prod" || t.protocolName != DeployProtocol.ftp.rawValue else { throw Abort(.badRequest, reason: "deploy_prod_unencrypted") }
     }
 
-    private func requireRoom(_ targetID: UUID) async throws {
+    private func expireOverdue(_ targetID: UUID) async throws {
         let open = try await DeployPlan.query(on: db).filter(\.$targetID == targetID).filter(\.$state ~~ ["planned", "requested"]).all()
-        var waiting = 0
-        for p in open {
-            if Self.isExpired(p) { try await expire(try p.requireID()) } else { waiting += 1 }
-        }
-        guard waiting < DeployUploadLimits.maxOpenPlans else { throw Abort(.conflict, reason: "deploy_plan_limit") }
+        for p in open where Self.isExpired(p) { try await expire(try p.requireID()) }
     }
 
     /// Conditional, so a decision taken at the same moment is never overwritten.
@@ -271,7 +400,7 @@ struct DeployUploadService: Sendable {
 
     private func prune(_ targetID: UUID) async throws {
         let old = try await DeployPlan.query(on: db).filter(\.$targetID == targetID).filter(\.$runNumber == 0)
-            .filter(\.$state ~~ ["rejected", "expired", "failed"]).sort(\.$createdAt, .descending).offset(DeployUploadLimits.keptClosed).limit(100).all()
+            .filter(\.$state ~~ ["rejected", "expired", "superseded", "failed"]).sort(\.$createdAt, .descending).offset(DeployUploadLimits.keptClosed).limit(100).all()
         for p in old {
             let id = try p.requireID()
             try await DeployBlob.query(on: db).filter(\.$planID == id).delete()
@@ -324,13 +453,13 @@ struct DeployUploadService: Sendable {
 
     private func store(_ t: DeployTarget, kind: String, outcome: DeployPlanOutcome, contents: [Int: Data], baseRun: Int,
                        source: UUID? = nil, ref: String? = nil, note: String? = nil, taskIDs: [UUID] = [],
-                       github: DeploySourceDTO? = nil, commitTitle: String? = nil) async throws -> DeployPlan {
+                       github: DeploySourceDTO? = nil, commitTitle: String? = nil, partialPaths: [String]? = nil) async throws -> DeployPlan {
         var summary = outcome.summary
         summary.blocked = outcome.blockers.count
         let data = DeployPlanData(items: outcome.items, blockers: outcome.blockers, findings: Array(outcome.findings.prefix(DeployUploadLimits.maxListed)),
                                   summary: summary, observed: outcome.observed, manifest: outcome.manifest,
                                   targetDigest: Self.targetDigest(t), endpointDigest: Self.endpointDigest(t), baseRun: baseRun, taskIDs: taskIDs,
-                                  github: github, commitTitle: commitTitle)
+                                  partialPaths: partialPaths, github: github, commitTitle: commitTitle)
         let p = DeployPlan()
         p.id = UUID(); p.targetID = try t.requireID(); p.kind = kind; p.state = "planned"; p.sourcePlanID = source; p.ref = ref; p.note = note
         try p.setData(data)
@@ -340,12 +469,13 @@ struct DeployUploadService: Sendable {
         let store = try blobs()
         let targetID = p.targetID
         try await db.transaction { tx in
-            // Counted again under the target's lock: parallel calls read from the server for a while.
+            // Under the target's lock: parallel calls read from the server for a while.
             try await lockRow(table: DeployTarget.schema, id: targetID, on: tx)
-            let waiting = try await DeployPlan.query(on: tx).filter(\.$targetID == targetID).filter(\.$state ~~ ["planned", "requested"])
-                .filter(\.$expiresAt > Date()).count()
-            guard waiting < DeployUploadLimits.maxOpenPlans else { throw Abort(.conflict, reason: "deploy_plan_limit") }
             try await p.create(on: tx)
+            // Card 378144D4: the new plan replaces the older ones that are only planned; a requested one waits for the next request.
+            let planned = try await DeployPlan.query(on: tx).filter(\.$targetID == targetID).filter(\.$state == "planned")
+                .filter(\.$id != p.requireID()).all()
+            try await Self.supersede(planned, by: try p.requireID(), on: tx)
             for (index, bytes) in contents {
                 try await store.put(bytes, plan: try p.requireID(), role: "content", item: index, serverPath: outcome.items[index].serverPath, on: tx)
             }
@@ -370,7 +500,7 @@ struct DeployUploadService: Sendable {
         }
         let rules = try DeployRulesDTO.decode(t.rules).rules()
         guard t.protocolName != DeployProtocol.sftp.rawValue || t.hostKey != nil else { return .failure("deploy_host_key_unconfirmed") }
-        try await requireRoom(targetID)
+        try await expireOverdue(targetID)
         try await closeInterrupted(targetID, on: db)
         return try await withPlanningSlot { try await readAndStore(t, targetID: targetID, request: request, repo: repo, rules: rules,
                                                                      ref: ref, note: note, taskIDs: taskIDs) }
@@ -428,6 +558,21 @@ struct DeployUploadService: Sendable {
             // A chosen selection checks only what it touches; the rest of Todolino's knowledge stays as it is.
             let checked = request.only == nil ? last : last.filter { selected.files[$0.key] != nil || deletes.contains($0.key) }
             var out = DeployPlanner.upload(wanted: selected.files, last: checked, states: states, modified: modified, since: source?.committedAt)
+            // Card 6D52838B: a locked file whose server content is a version from the history of the commit is known.
+            if let source {
+                let locked = DeployHistory.candidates(out.blockers, contents: onServer)
+                var known = await DeployHistory.known(locked, client: source.client, commit: source.info.commit)
+                // Card DE32C0E7: a closed or merged server pull request whose change this commit holds locks nothing any more.
+                let pulled = await targets.pulledOutcome(try t.requireID(), projectID: t.projectID, repository: source.info.repository,
+                                                         commit: source.info.commit, uploaded: last, files: locked)
+                known.formUnion(pulled.takenIn.keys)
+                if !known.isEmpty {
+                    out = DeployPlanner.upload(wanted: selected.files, last: checked, states: states, modified: modified,
+                                               since: source.committedAt, inHistory: known)
+                }
+                for i in out.blockers.indices { out.blockers[i].pulledSha = pulled.held[out.blockers[i].serverPath] }
+                for i in out.items.indices { out.items[i].takenOverIn = pulled.takenIn[out.items[i].serverPath] }
+            }
             if request.only != nil { out.manifest = last.filter { checked[$0.key] == nil }.merging(out.manifest) { _, new in new } }
             DeployPlanner.delete(deletes, states: states, rules: rules, into: &out)
             out.findings = selected.findings
@@ -465,7 +610,8 @@ struct DeployUploadService: Sendable {
             out.summary.upload = kept.filter { $0.action == "upload" }.count
             out.summary.skipped = out.findings.count
             let p = try await store(t, kind: "upload", outcome: out, contents: contents, baseRun: baseRun, ref: source?.info.commit ?? ref,
-                                    note: note, taskIDs: taskIDs, github: source?.info, commitTitle: source?.commitTitle)
+                                    note: note, taskIDs: taskIDs, github: source?.info, commitTitle: source?.commitTitle,
+                                    partialPaths: request.partial?.map(\.path))
             return DeployPlanResult(ok: true, code: nil, missing: nil, plan: try await dto(p, target: t))
         } catch let e as GitHubError {
             targets.logGitHub(t, e)
@@ -536,7 +682,7 @@ struct DeployUploadService: Sendable {
         let endpoint = Self.endpointDigest(t)
         guard sourceData.endpointDigest == endpoint else { throw Abort(.conflict, reason: "deploy_plan_stale") }
         guard t.protocolName != DeployProtocol.sftp.rawValue || t.hostKey != nil else { return .failure("deploy_host_key_unconfirmed") }
-        try await requireRoom(targetID)
+        try await expireOverdue(targetID)
         return try await withPlanningSlot { try await readAndStoreRollback(source, current: current, t, targetID: targetID, data: sourceData, endpoint: endpoint) }
     }
 
@@ -564,12 +710,6 @@ struct DeployUploadService: Sendable {
                       DeployService.sha256(bytes) == item.newSha else { throw Abort(.conflict, reason: "deploy_backup_missing") }
                 contents[index] = bytes
             }
-            // One planned way back per run: a newer look at the server replaces the earlier one (a requested one stays).
-            for old in try await DeployPlan.query(on: db).filter(\.$sourcePlanID == planID).filter(\.$state == "planned").all() {
-                let id = try old.requireID()
-                try await DeployPlan.query(on: db).filter(\.$id == id).filter(\.$state == "planned").set(\.$state, to: "rejected").update()
-                if try await DeployPlan.find(id, on: db)?.state == "rejected" { try await DeployBlobStore.delete(plan: id, role: "content", on: db) }
-            }
             let p = try await self.store(t, kind: "rollback", outcome: out, contents: contents, baseRun: baseRun,
                                          source: planID, ref: source.ref, commitTitle: sourceData.commitTitle)
             return DeployPlanResult(ok: true, code: nil, missing: nil, plan: try await dto(p, target: t))
@@ -591,6 +731,15 @@ struct DeployUploadService: Sendable {
         }
     }
 
+    /// One proposal per target: the replaced plans are closed and their content is dropped.
+    private static func supersede(_ plans: [DeployPlan], by planID: UUID, on db: any Database) async throws {
+        for p in plans {
+            p.state = "superseded"; p.supersededBy = planID; p.decidedAt = Date()
+            try await p.save(on: db)
+            try await DeployBlobStore.delete(plan: try p.requireID(), role: "content", on: db)
+        }
+    }
+
     private func requireNotExpired(_ p: DeployPlan) async throws {
         guard Self.isExpired(p) || p.state == "expired" else { return }
         if p.state != "expired" { try await expire(try p.requireID()) }
@@ -602,31 +751,49 @@ struct DeployUploadService: Sendable {
         let note = try Self.text(note, max: DeployUploadLimits.maxNote, reason: "deploy_plan_invalid")
         try await requireNotExpired(found)
         let userID = try user.requireID(), label = label
-        let p = try await locked(planID, targetID: found.targetID) { p, tx in
+        let (p, replaced): (DeployPlan, [UUID]) = try await locked(planID, targetID: found.targetID) { p, tx in
             switch p.state {
-            case "requested": return p
+            case "requested": return (p, [])
             case "planned":
                 p.state = "requested"; p.requestedBy = userID; p.requestedLabel = label; p.requestedAt = Date()
                 if let note { p.note = note }
                 try await p.save(on: tx)
-                return p
+                // Card 6D52838B: one proposal per target. The older open ones are replaced by this request; newer ones stay.
+                let older = try await DeployPlan.query(on: tx).filter(\.$targetID == p.targetID).filter(\.$state ~~ ["planned", "requested"])
+                    .filter(\.$createdAt < p.createdAt).filter(\.$id != planID).all()
+                try await Self.supersede(older, by: planID, on: tx)
+                return (p, try older.map { try $0.requireID() })
+            case "superseded": throw Abort(.conflict, reason: "deploy_plan_superseded")
             default: throw Abort(.conflict, reason: "deploy_plan_decided")
             }
         }
-        app.logger.info("deploy requested", metadata: ["plan": .string(planID.uuidString)])
-        return try await dto(p, target: t)
+        app.logger.info("deploy requested", metadata: ["plan": .string(planID.uuidString), "superseded": .stringConvertible(replaced.count)])
+        var out = try await dto(p, target: t)
+        if !replaced.isEmpty { out.replaced = replaced }
+        return out
     }
 
-    func reject(planID: UUID) async throws -> DeployPlanDTO {
+    /// `reason` (card 6F74579B): only the rejection that really happens writes it, in the same transaction, as the person's
+    /// comment on every card of the plan.
+    func reject(planID: UUID, reason: String? = nil) async throws -> DeployPlanDTO {
         let (found, t) = try await plan(planID, role: .edit)
+        let reason = try Self.text(reason, max: DeployUploadLimits.maxNote, reason: "deploy_plan_invalid")
+        let user = user, targetName = t.name, projectID = t.projectID
         let userID = try user.requireID()
         let p = try await locked(planID, targetID: found.targetID) { p, tx in
             switch p.state {
-            case "rejected": return p
+            case "rejected", "superseded": return p
             case "planned", "requested":
                 p.state = "rejected"; p.decidedBy = userID; p.decidedAt = Date()
                 try await p.save(on: tx)
                 try await DeployBlobStore.delete(plan: planID, role: "content", on: tx)
+                if let reason {
+                    for taskID in Set(try p.planData().taskIDs) {
+                        guard try await TodoTask.find(taskID, on: tx)?.projectID == projectID else { continue }
+                        _ = try await CommentService.create(taskID: taskID, user: user, body: "Deploy auf „\(targetName)“ abgelehnt: \(reason)",
+                                                            idempotencyKey: "deploy-reject-\(planID.uuidString)", on: tx)
+                    }
+                }
                 return p
             default: throw Abort(.conflict, reason: "deploy_plan_decided")
             }
@@ -649,6 +816,7 @@ struct DeployUploadService: Sendable {
             switch p.state {
             case "requested": break
             case "planned": throw Abort(.conflict, reason: "deploy_plan_not_requested")
+            case "superseded": throw Abort(.conflict, reason: "deploy_plan_superseded")
             default: throw Abort(.conflict, reason: "deploy_plan_decided")
             }
             guard !Self.isExpired(p) else { throw Abort(.gone, reason: "deploy_plan_expired") }
@@ -724,7 +892,8 @@ struct DeployUploadService: Sendable {
             let deletes = data.items.filter { $0.action == "delete" }.map(\.serverPath)
             stage = "dependencies"
             let available = Set(listed.map(\.path)).subtracting(deletes)
-            let waves = try DeployPHPDependencies.waves(uploads, existing: available)
+            let rules = try DeployRulesDTO.decode(t.rules).rules()
+            let waves = try DeployPHPDependencies.waves(uploads, existing: available, keptOut: rules.keepsOut)
             let items = Dictionary(uniqueKeysWithValues: data.items.map { ($0.serverPath, $0) })
             // 3. From here on the run counts as writing (also if the server goes down).
             // Only while the run still holds its target: one closed as interrupted writes nothing. The plan row stays locked until
@@ -918,6 +1087,14 @@ struct DeployUploadController: RouteCollection {
         let body = try req.content.decode(DeployApproveRequest.self)
         return try await s.approve(planID: try id(req, "planID"), overrideDrift: body.overrideDrift ?? false, confirmProd: body.confirmProd ?? false)
     }
-    @Sendable func reject(_ req: Request) async throws -> DeployPlanDTO { try await service(req).reject(planID: try id(req, "planID")) }
+    @Sendable func reject(_ req: Request) async throws -> DeployPlanDTO {
+        let s = try await service(req)
+        // The body is optional: older clients send none.
+        var reason: String?
+        if (req.body.data?.readableBytes ?? 0) > 0 {
+            do { reason = try req.content.decode(DeployRejectRequest.self).reason } catch { throw Abort(.badRequest, reason: "deploy_plan_invalid") }
+        }
+        return try await s.reject(planID: try id(req, "planID"), reason: reason)
+    }
     @Sendable func rollback(_ req: Request) async throws -> DeployPlanResult { try await service(req).rollback(planID: try id(req, "planID")) }
 }

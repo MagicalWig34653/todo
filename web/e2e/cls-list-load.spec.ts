@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './support/systemprotokolle';
 import { signedInPage } from './support/session.js';
 
 // Card FB89211B (follow-up, phone CLS): opening a long list on a phone must not shift the page when the cards arrive.
@@ -36,7 +36,8 @@ test('phone: the list does not shift while the cards load (CLS stays tiny, quick
 	await page.goto(`/project/${project.id}/list`);
 	await expect(page.getByTestId('card-skeleton')).toBeVisible({ timeout: 20_000 });
 	await expect(page.getByText('Karte 40', { exact: true })).toBeVisible({ timeout: 30_000 });
-	await page.waitForTimeout(1200); // late shifts count too
+	// Measurement window: include late layout shifts for 1.2 s after the cards appear.
+	await page.waitForTimeout(1200);
 	const cls = await page.evaluate(() => (window as unknown as { __cls: number }).__cls);
 	expect(cls, `layout shift while loading the list: ${cls}`).toBeLessThan(0.01);
 	// The quick-add row is there once the cards are, and usable.
