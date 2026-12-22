@@ -59,6 +59,11 @@ Karte `3C7CD471`, f-74f1adb9, Branch `k8/regelwerk-konzept`. Nur Konzept: `docs/
 - Tests: `web/tests/design-tokens.test.ts`, `dot-meter.test.ts` zuerst rot ([Beleg](belege/design-grundlage-rot.txt)), dann grün; E2E `web/e2e/design-foundation.spec.ts`.
 - Offen: Unterkarten je Bereich; Apple-App danach.
 
+## 22.12.2026: PWA-Projekt-Chat zeigt „erledigt“ nur einmal je Karte (Karte `6CE66748`, f-e04943fc, Branch `brain/chat-done-line-6ce66748`; kein Deploy)
+
+- **Stand:** nur der neueste Statuswechsel einer erledigten Karte wird zur Zeile (`web/src/lib/chat.ts`), wie in der Apple-App.
+- **Tests:** `web/tests/chat.test.ts` und `web/e2e/project-chat.spec.ts` („one done line“) zuerst rot, dann grün. Bilder: `docs/screenshots/6ce66748-done-line/`.
+
 ## 22.12.2026: „Holen“ öffnet den Pull Request sofort und setzt nichts Neueres zurück (Karte `E5A5DEC2`, f-be13c562, Branch `brain/deploy-pull-edit-role`; kein Deploy)
 
 - **Ursache PWA:** Bei gemischter Auswahl (Holen und Hochladen) wurde erst nach Freigabe und geglücktem Hochladen geholt. Rückfrage geschlossen oder Upload fehlgeschlagen: kein Pull Request, keine Meldung. Jetzt: Holen läuft immer zuerst, Link sichtbar, Fehler benannt, Hochladen bleibt eigene Rückfrage.

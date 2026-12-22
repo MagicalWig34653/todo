@@ -219,3 +219,25 @@ describe('B4 event lines in the project chat', () => {
 		expect(out.map((x) => (x.type === 'message' ? x.message.id : x.id))).toEqual(['m1', 'e-review.requested', 'm2']);
 	});
 });
+
+describe('done line in the project chat (card 6CE66748)', () => {
+	const change = (id: string, sequence: number, minute: number, taskID = 't1'): FeedItem => ({
+		id, source: 'task', projectID: 'p1', projectName: 'P', taskID, taskTitle: 'Packen', sequence,
+		actorType: 'Person', actorID: 'u1', actorName: 'Anna', kind: 'task.status_changed',
+		createdAt: `2026-12-22T10:0${minute}:00Z`
+	});
+	const ids = (events: FeedItem[], done = ['t1']) => timeline([], events, new Set(done)).map((e) => (e.type === 'event' ? e.id : ''));
+
+	it('shows one line after take over, review and accept, the newest change', () => {
+		// The feed answers newest first.
+		expect(ids([change('accept', 3, 3), change('review', 2, 2), change('claim', 1, 1)])).toEqual(['accept']);
+	});
+	it('takes the higher sequence when two changes share a time', () => {
+		expect(ids([change('claim', 1, 1), change('accept', 2, 1)])).toEqual(['accept']);
+		expect(ids([change('accept', 2, 1), change('claim', 1, 1)])).toEqual(['accept']);
+	});
+	it('keeps one line per done card and none for an open one', () => {
+		const events = [change('b', 1, 2, 't2'), change('a', 2, 3), change('open', 1, 4, 't3'), change('old', 1, 1)];
+		expect(ids(events, ['t1', 't2'])).toEqual(['b', 'a']);
+	});
+});
