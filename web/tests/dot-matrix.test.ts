@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { columnValues, dotRadius, springStep } from '../src/lib/components/ui/dot-display/matrix.js';
+import { columnValues, dialDots, dotRadius, plannedFrom, springStep } from '../src/lib/components/ui/dot-display/matrix.js';
 
 describe('dot matrix', () => {
 	it('spreads a series over all columns', () => {
@@ -17,6 +17,18 @@ describe('dot matrix', () => {
 		expect(dotRadius(0, 3)).toBe(4.6);
 		expect(dotRadius(3, 3)).toBe(2);
 		expect(dotRadius(4, 3)).toBe(1);
+	});
+
+	it('gives planned entries their share of the columns, after what is done', () => {
+		expect(plannedFrom(3, 1, 40)).toBe(30);
+		expect(plannedFrom(3, 0, 40)).toBe(40);
+		expect(plannedFrom(0, 0, 40)).toBe(40);
+	});
+
+	it('lights the dial up to the value and marks the dot that comes next', () => {
+		expect(dialDots(0, 31)).toEqual({ filled: 0, next: -1 });
+		expect(dialDots(80, 31)).toEqual({ filled: 25, next: 25 });
+		expect(dialDots(100, 31)).toEqual({ filled: 31, next: -1 });
 	});
 
 	it('springs towards the goal and comes to rest', () => {

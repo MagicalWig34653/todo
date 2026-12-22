@@ -9,7 +9,11 @@
 				destructive: 'bg-destructive/10 text-destructive',
 				success: 'bg-success-soft text-success',
 				warning: 'bg-warning-soft text-warning',
-				outline: 'border text-foreground'
+				outline: 'border text-foreground',
+				/* A count that waits for you ("2"). */
+				count: 'bg-signal text-signal-ink h-6 min-w-6 justify-center font-semibold',
+				/* A date or short fact, set into the card. */
+				chip: 'surface-well text-muted-foreground rounded-lg py-1'
 			}
 		},
 		defaultVariants: { variant: 'default' }
