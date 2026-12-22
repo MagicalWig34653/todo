@@ -1,0 +1,109 @@
+import { mkdirSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { expect, test, type Page } from './support/systemprotokolle';
+import { signedInPage } from './support/session.js';
+import { waitForStableVisuals } from './support/visuals';
+
+// Card 9E99565E: the project board in the v2 "dots and device" design. Against the real backend.
+// Needs a fresh backend database (bootstrap happens here): scripts/e2e-ci.sh <image> board-v2:chromium
+const SHOTS = join(process.env.SHOTS_DIR ?? tmpdir(), 'board-v2');
+const json = { headers: { 'Content-Type': 'application/json' } };
+test.describe.configure({ mode: 'serial' });
+
+let page: Page;
+let projectID = '';
+
+async function post<T = { id: string; version: number }>(path: string, data: unknown): Promise<T> {
+	const r = await page.request.post(path, { ...json, data });
+	expect(r.status(), `${path}: ${await r.text()}`).toBeLessThan(300);
+	return (await r.json()) as T;
+}
+
+async function card(columnID: string, title: string, due: string, status?: string) {
+	const task = await post<{ id: string; version: number }>('/v1/tasks', { projectID, title, columnID });
+	const planning = await page.request.put(`/v1/planning/tasks/${task.id}`, { ...json, data: { priority: 0, reminders: [], dueAt: `${due}T12:00:00Z`, plannedAt: null } });
+	expect(planning.ok(), await planning.text()).toBeTruthy();
+	if (status) {
+		const patch = await page.request.patch(`/v1/tasks/${task.id}`, { ...json, data: { version: task.version, status } });
+		expect(patch.ok(), await patch.text()).toBeTruthy();
+	}
+	return task.id;
+}
+
+const boardCard = (title: string) => page.getByTestId('board-card').filter({ hasText: title });
+const lane = (name: string) => page.locator(`[data-testid="board-lane"][data-name="${name}"]`);
+
+test('setup: a shop project with four columns, progress and an open question', async ({ browser }) => {
+	mkdirSync(SHOTS, { recursive: true });
+	page = await signedInPage(browser, 'Jonas Berger');
+	await page.setViewportSize({ width: 1440, height: 950 });
+	projectID = (await post('/v1/projects', { name: 'Hofladen-Webshop' })).id;
+	const column = async (name: string, isDone = false) => (await post(`/v1/projects/${projectID}/columns`, { name, isDone })).id;
+	const open = await column('Offen');
+	const doing = await column('In Arbeit');
+	const review = await column('In Prüfung');
+	const done = await column('Erledigt', true);
+	await card(open, 'Testbestellungen', '2027-01-02');
+	await card(open, 'Bezahlseite', '2026-12-26');
+	const cart = await card(doing, 'Warenkorb bauen', '2026-12-28', 'in_progress');
+	await card(review, 'Versandkosten', '2027-01-04', 'in_review');
+	await card(done, 'Sortiment erfassen', '2026-12-19', 'done');
+	await card(done, 'Farben festlegen', '2026-12-17', 'done');
+	await post(`/v1/tasks/${cart}/acceptance-criteria`, { text: 'Artikel lassen sich hineinlegen', completed: true });
+	await post(`/v1/tasks/${cart}/acceptance-criteria`, { text: 'Summe stimmt' });
+	await post(`/v1/tasks/${cart}/questions`, { prompt: 'Seitenfenster oder eigene Seite?', options: ['Seitenfenster', 'Eigene Seite'], blocking: true });
+	await page.goto(`/project/${projectID}/board`);
+	await expect(page.getByTestId('board-lane')).toHaveCount(4, { timeout: 20_000 });
+});
+
+test('every column has a dot screen with its name and count, the header sums up the project', async () => {
+	await expect(page.getByTestId('lane-screen')).toHaveCount(4);
+	await expect(lane('Offen').getByTestId('lane-screen').getByTestId('lane-count')).toHaveText('2');
+	await expect(lane('Erledigt').getByTestId('lane-screen')).toContainText('Erledigt');
+	await expect(page.getByTestId('project-summary')).toHaveText('2 von 6 Aufgaben erledigt · 1 Frage an dich');
+});
+
+test('cards show their progress as ticks and a waiting question with its key', async () => {
+	await expect(boardCard('Warenkorb bauen').getByRole('progressbar')).toHaveAttribute('aria-valuenow', '50');
+	await expect(boardCard('Sortiment erfassen').getByRole('progressbar')).toHaveAttribute('aria-valuenow', '100');
+	await expect(boardCard('Testbestellungen').getByRole('progressbar')).toHaveCount(0);
+	await expect(boardCard('Versandkosten')).toHaveAttribute('data-review', '');
+	const question = boardCard('Warenkorb bauen').getByTestId('card-question');
+	await expect(question).toContainText('Seitenfenster oder eigene Seite?');
+	await question.getByRole('button', { name: 'Frage beantworten' }).click();
+	await expect(page.getByTestId('card-window')).toBeVisible();
+	await page.keyboard.press('Escape');
+	await expect(page.getByTestId('card-window')).toHaveCount(0);
+});
+
+test('the view switch sits in the header only, "Neue Aufgabe" opens quick add', async () => {
+	const view = page.getByRole('group', { name: 'Ansicht' });
+	await expect(view.getByRole('button', { name: 'Board' })).toHaveAttribute('aria-pressed', 'true');
+	await view.getByRole('button', { name: 'Liste' }).click();
+	await expect(page.getByTestId('board')).toHaveCount(0);
+	await view.getByRole('button', { name: 'Board' }).click();
+	await expect(page.getByTestId('board')).toBeVisible();
+	await page.getByTestId('display-menu').click();
+	await expect(page.getByRole('dialog', { name: 'Anzeige' }).getByRole('button', { name: 'Board' })).toHaveCount(0);
+	await page.keyboard.press('Escape');
+	await page.getByTestId('new-task').click();
+	await expect(page.getByTestId('quick-add')).toBeVisible();
+	await page.keyboard.press('Escape');
+	await expect(page.getByTestId('quick-add')).toHaveCount(0);
+});
+
+for (const [device, width, height] of [['desktop', 1440, 950], ['tablet', 834, 1112], ['phone', 390, 844]] as const) {
+	test(`${device}: light and dark without page overflow`, async () => {
+		await page.setViewportSize({ width, height });
+		for (const colorScheme of ['light', 'dark'] as const) {
+			await page.emulateMedia({ colorScheme });
+			await page.goto(`/project/${projectID}/board`);
+			await expect(page.getByTestId('board-lane')).toHaveCount(4, { timeout: 20_000 });
+			await expect(boardCard('Warenkorb bauen').getByTestId('card-question')).toBeVisible();
+			await waitForStableVisuals(page);
+			expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), `${device} ${colorScheme}`).toBeLessThanOrEqual(0);
+			await page.screenshot({ path: join(SHOTS, `${device}-${colorScheme}.png`), animations: 'disabled' });
+		}
+	});
+}
