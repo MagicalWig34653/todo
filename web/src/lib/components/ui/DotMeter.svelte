@@ -24,12 +24,13 @@
 	.dot-meter {
 		display: flex;
 		align-items: center;
-		justify-content: space-between;
-		gap: 2px;
+		/* Compact from the left: wide columns must not pull the dots apart into a dotted line. */
+		justify-content: flex-start;
+		gap: 3px;
 	}
 	span {
-		width: 100%;
-		max-width: 8px;
+		flex: 0 1 6px;
+		min-width: 2px;
 		aspect-ratio: 1;
 		border-radius: 9999px;
 		background: var(--dot-off);

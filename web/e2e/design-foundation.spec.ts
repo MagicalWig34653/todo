@@ -63,7 +63,14 @@ for (const mode of ['light', 'dark'] as const) {
 				expect(look.loaded, name).toBe(true);
 				expect(look.background, name).toBe(PANEL[mode]);
 				expect(look.overflow, name).toBeLessThanOrEqual(0);
-				if (name === 'card') await expect(page.getByTestId('card-dialog').locator('.dot-meter').first()).toBeVisible();
+				if (name === 'card') {
+					// On phones the side fields sit behind "Mehr Angaben"; bring the meter into the picture.
+					const more = page.getByTestId('side-more');
+					if (await more.isVisible()) await more.click();
+					const meter = page.getByTestId('card-dialog').locator('.dot-meter').first();
+					await expect(meter).toBeVisible();
+					await meter.scrollIntoViewIfNeeded();
+				}
 				if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${name}-${width}-${mode}.png` });
 			}
 		});
