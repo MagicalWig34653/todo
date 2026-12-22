@@ -34,14 +34,14 @@
 	<h3 id="for-you-more-heading" class="label-mono pb-1">{t('forYou.more')}</h3>
 	<Card class="p-1.5">
 		<ul class="divide-y">
-		{#each views as v (v)}
-			<li>
-				<Button variant="ghost" class="h-auto min-h-11 w-full justify-start gap-2 px-3 text-left font-medium" href={buildPath({ view: v })} onclick={(e) => open(e, v)}>
-					<span class="min-w-0 flex-1 truncate">{t(`nav.${v}` as MessageKey)}</span>
-										<ChevronRight class="text-muted-foreground size-4 shrink-0" aria-hidden="true" />
-				</Button>
-			</li>
-		{/each}
-			</ul>
+			{#each views as v (v)}
+				<li>
+					<Button variant="ghost" class="h-auto min-h-11 w-full justify-start gap-2 px-3 text-left font-medium" href={buildPath({ view: v })} onclick={(e) => open(e, v)}>
+						<span class="min-w-0 flex-1 truncate">{t(`nav.${v}` as MessageKey)}</span>
+						<ChevronRight class="text-muted-foreground size-4 shrink-0" aria-hidden="true" />
+					</Button>
+				</li>
+			{/each}
+		</ul>
 	</Card>
 </nav>

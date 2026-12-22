@@ -476,31 +476,31 @@
 				{#each posts as post (post.id)}
 					<!-- A new post (for example the one an answer creates) slides in instead of pushing the feed down at once (card E6895483). -->
 					<div in:slide={{ duration: motionMs(200) }}>
-					<Card role="article" class="flex flex-col gap-2" data-testid="post-card" data-kind={post.kind}>
-						<Button variant="ghost" class="-m-1.5 h-auto w-[calc(100%+0.75rem)] min-w-0 flex-col items-start justify-start gap-1 p-1.5 text-left font-normal whitespace-normal [overflow-wrap:anywhere]" aria-labelledby="post-t-{post.id}" aria-describedby="post-d-{post.id}" onclick={() => cardDetail.open(cardOfPost(post), orderedCards, cardTabOfPost(post))}>
-							<span id="post-t-{post.id}" class="text-sm font-semibold">{actor(post)} {t(postTitleKey(post) as MessageKey)}</span>
-							{#if post.event === 'build.status_changed' && buildStatusOf(post.status)}
-								<span class="inline-flex flex-wrap items-center gap-1 text-sm" data-testid="post-build-status">{t(...buildEventHead(post.text))} <BuildStatusBadge status={post.status} /></span>
-							{:else if post.text}<span class="line-clamp-3 text-sm" data-testid="post-text">{previewText(post.text)}</span>{/if}
-							{#if post.detail}<span class="text-muted-foreground line-clamp-2 text-sm">→ {previewText(post.detail)}</span>{/if}
-							<span id="post-d-{post.id}" class="text-muted-foreground text-xs">{[post.projectName, post.taskTitle].filter(Boolean).join(' · ')}{#if post.createdAt}{' · '}<Timestamp value={post.createdAt} />{/if}</span>
-						</Button>
-						{#if post.percent != null}
-							<div class="flex items-center gap-3">
-								<Ticks percent={post.percent} count={20} aria-label={post.taskTitle ?? post.projectName} />
-								<span class="text-muted-foreground text-xs" data-tabular>{post.percent} %</span>
-							</div>
-						{/if}
-						{#if post.images.length > 0}
-							<div class="flex gap-2 overflow-x-auto">
-								{#each post.images as image (image.attachmentID)}
-									<Button variant="ghost" class="h-auto shrink-0 overflow-hidden rounded-xl border p-0" aria-label="{t('forYou.image')}: {image.label ?? image.filename}" onclick={() => { zoom = image; zoomOpen = true; }}>
-										<img src={image.previewURL} alt={image.label ?? image.filename} loading="lazy" class="h-48 w-auto max-w-[70vw] object-cover" />
-									</Button>
-								{/each}
-							</div>
-												{/if}
-					</Card>
+						<Card role="article" class="flex flex-col gap-2" data-testid="post-card" data-kind={post.kind}>
+							<Button variant="ghost" class="-m-1.5 h-auto w-[calc(100%+0.75rem)] min-w-0 flex-col items-start justify-start gap-1 p-1.5 text-left font-normal whitespace-normal [overflow-wrap:anywhere]" aria-labelledby="post-t-{post.id}" aria-describedby="post-d-{post.id}" onclick={() => cardDetail.open(cardOfPost(post), orderedCards, cardTabOfPost(post))}>
+								<span id="post-t-{post.id}" class="text-sm font-semibold">{actor(post)} {t(postTitleKey(post) as MessageKey)}</span>
+								{#if post.event === 'build.status_changed' && buildStatusOf(post.status)}
+									<span class="inline-flex flex-wrap items-center gap-1 text-sm" data-testid="post-build-status">{t(...buildEventHead(post.text))} <BuildStatusBadge status={post.status} /></span>
+								{:else if post.text}<span class="line-clamp-3 text-sm" data-testid="post-text">{previewText(post.text)}</span>{/if}
+								{#if post.detail}<span class="text-muted-foreground line-clamp-2 text-sm">→ {previewText(post.detail)}</span>{/if}
+								<span id="post-d-{post.id}" class="text-muted-foreground text-xs">{[post.projectName, post.taskTitle].filter(Boolean).join(' · ')}{#if post.createdAt}{' · '}<Timestamp value={post.createdAt} />{/if}</span>
+							</Button>
+							{#if post.percent != null}
+								<div class="flex items-center gap-3">
+									<Ticks percent={post.percent} count={20} aria-label={post.taskTitle ?? post.projectName} />
+									<span class="text-muted-foreground text-xs" data-tabular>{post.percent} %</span>
+								</div>
+							{/if}
+							{#if post.images.length > 0}
+								<div class="flex gap-2 overflow-x-auto">
+									{#each post.images as image (image.attachmentID)}
+										<Button variant="ghost" class="h-auto shrink-0 overflow-hidden rounded-xl border p-0" aria-label="{t('forYou.image')}: {image.label ?? image.filename}" onclick={() => { zoom = image; zoomOpen = true; }}>
+											<img src={image.previewURL} alt={image.label ?? image.filename} loading="lazy" class="h-48 w-auto max-w-[70vw] object-cover" />
+										</Button>
+									{/each}
+								</div>
+							{/if}
+						</Card>
 					</div>
 				{/each}
 				<div bind:this={sentinel} aria-hidden="true"></div>
