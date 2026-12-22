@@ -152,6 +152,12 @@ describe('logo in the PWA', () => {
 		expect(source('app/AuthShell.svelte')).toContain('src="/logo.svg?v=3"');
 		expect(source('Sidebar.svelte')).toContain('src="/favicon.svg?v=3"');
 	});
+
+	// The logo draws its own rounded tile; a second rounding on the image cuts off the tip of the check.
+	it('does not round the logo images a second time', () => {
+		for (const file of ['app/AuthShell.svelte', 'Sidebar.svelte'])
+			for (const tag of source(file).match(/<img [^>]*\.svg\?v=3[^>]*>/g) ?? []) expect(tag, file).not.toMatch(/rounded|clip-path/);
+	});
 });
 
 describe('Apple app icon design/icon/apple', () => {
