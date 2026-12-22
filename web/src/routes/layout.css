@@ -89,7 +89,6 @@ html {
 	--color-well: var(--well);
 	--color-screen-ink: var(--screen-ink);
 	--color-screen-ink-2: var(--screen-ink-2);
-	--color-tick-on: var(--tick-on);
 	--color-dot-off: var(--dot-off);
 	--color-canvas: var(--canvas);
 	--color-sunken: var(--sunken);
@@ -422,4 +421,17 @@ input[data-slot='checkbox']:checked {
 	.phone-dock-day {
 		display: none;
 	}
+}
+/* In dark a raised key alone barely stands out: lighter than the body and marked with a bar at its edge. */
+.dark .device .nav-row[aria-current='page'] {
+	position: relative;
+	background: var(--device-current);
+}
+.dark .device .nav-row[aria-current='page']::before {
+	content: '';
+	position: absolute;
+	inset: 6px auto 6px 0;
+	width: 3px;
+	border-radius: 9999px;
+	background: var(--ui-accent-ink);
 }

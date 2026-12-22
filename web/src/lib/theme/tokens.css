@@ -48,7 +48,6 @@
 	--primary-rim: #000000;
 	--drop: rgb(0 0 0 / 33%);
 	--drop-soft: rgb(0 0 0 / 16%);
-	--tick-on: #232325;
 	/* The dot screen is a dark glass in both modes. */
 	--screen-top: #17181a;
 	--screen-bottom: #0a0b0c;
@@ -134,7 +133,6 @@
 	--primary-rim: #85858a;
 	--drop: rgb(0 0 0 / 80%);
 	--drop-soft: rgb(0 0 0 / 45%);
-	--tick-on: #ececea;
 	/* Same in both modes: signal colours and the dark glass of the dot screen. */
 	--signal: #ffc81f;
 	--signal-ink: #1c1500;
@@ -156,6 +154,7 @@
 	--device-well-hover: #212329;
 	--device-key: #252629;
 	--device-key-hover: #1c1d21;
+	--device-current: #3a3b41;
 	--device-hole: #060708;
 	--device-edge: inset 0 1px 0 rgb(255 255 255 / 13%), 0 0 0 1px rgb(255 255 255 / 5%), 0 14px 30px -14px #000000, 0 2px 4px rgb(0 0 0 / 60%);
 	--device-well-shadow: inset 0 2px 5px #000000, 0 1px 0 rgb(255 255 255 / 8%);

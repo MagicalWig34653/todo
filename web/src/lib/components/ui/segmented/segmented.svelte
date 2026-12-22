@@ -55,7 +55,15 @@
 			disabled={disabled || loading || option.disabled}
 			onclick={() => choose(option.value)}
 		>
-			{option.label}
+			{#if loading && option.value === value}
+				<!-- Same three dots as a loading key: visible even when nothing may move. -->
+				<span class="opacity-0">{option.label}</span>
+				<span class="absolute inset-0 flex items-center justify-center gap-1" aria-hidden="true">
+					{#each { length: 3 }, i (i)}<i class="busy-dot size-1.5 rounded-full bg-current" style:--i={i}></i>{/each}
+				</span>
+			{:else}
+				{option.label}
+			{/if}
 		</button>
 	{/each}
 	{#if loading}<span class="sr-only" role="status">{t('common.loading')}</span>{/if}
