@@ -69,7 +69,7 @@ function mix(hex: string, share: number, base: string): string {
  * The surface the accent ink is measured against: the one with the least contrast, `--canvas` in light and `--hover` in
  * dark (lib/theme/tokens.css). Text that reads there reads on the page and on cards too.
  */
-const BACKGROUND = { light: '#d6d6d2', dark: '#323337' } as const;
+const BACKGROUND = { light: '#cfd1d5', dark: '#323337' } as const;
 
 export interface AccentTokens {
 	primary: string;

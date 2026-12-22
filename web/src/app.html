@@ -5,7 +5,7 @@
 		<link rel="icon" href="%sveltekit.assets%/favicon.svg?v=3" type="image/svg+xml" />
 		<link rel="icon" href="%sveltekit.assets%/favicon.ico?v=3" sizes="16x16 32x32 48x48" />
 		<link rel="apple-touch-icon" href="%sveltekit.assets%/apple-touch-icon.png?v=3" />
-		<meta name="theme-color" content="#f6f6f8" media="(prefers-color-scheme: light)" />
+		<meta name="theme-color" content="#e9eaed" media="(prefers-color-scheme: light)" />
 		<meta name="theme-color" content="#131419" media="(prefers-color-scheme: dark)" />
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -16,7 +16,8 @@
 			try {
 				var d = document.documentElement;
 				var m = localStorage.getItem('todo.theme');
-				if (m === 'dark' || (m !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches)) d.classList.add('dark');
+				if (m === 'dark' || (m !== 'light' && m !== 'cream' && matchMedia('(prefers-color-scheme: dark)').matches)) d.classList.add('dark');
+				if (m === 'cream') d.classList.add('cream');
 				var g = localStorage.getItem('todo.glow');
 				d.dataset.glow = g === 'off' || g === 'subtle' || g === 'medium' || g === 'strong' ? g : 'subtle';
 				if (localStorage.getItem('todo.transparency') === 'reduced') d.dataset.transparency = 'reduced';

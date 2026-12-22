@@ -98,6 +98,18 @@ describe('theme store', () => {
 		expect(dom.props.get('--ui-accent')).toBe('#aa0000');
 	});
 
+	it('offers cream as a light design of its own', async () => {
+		const { theme, dom } = await load(server('cream', 'blue', 'subtle'));
+		await theme.reconcile('u1');
+		expect(theme.mode).toBe('cream');
+		expect(theme.dark).toBe(false);
+		expect(dom.classes.has('cream')).toBe(true);
+		expect(dom.classes.has('dark')).toBe(false);
+		expect(dom.store.get('todo.theme')).toBe('cream');
+		theme.setMode('light'); // the former "light" choice is the grey design
+		expect(dom.classes.has('cream')).toBe(false);
+	});
+
 	it('adopts the account values when nothing is pending', async () => {
 		const { theme, dom } = await load(server('dark', 'teal', 'off'));
 		await theme.reconcile('u1');

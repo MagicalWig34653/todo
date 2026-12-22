@@ -12,7 +12,8 @@ import {
 	type PresetId
 } from './theme/accent.js';
 
-export type ThemeMode = 'system' | 'light' | 'dark';
+/** `light` is the grey standard design, `cream` the warm extra one; `system` picks grey by day and dark otherwise. */
+export type ThemeMode = 'system' | 'light' | 'cream' | 'dark';
 export type TransparencyMode = 'system' | 'reduced';
 /** idle: nothing to sync (signed out), pending: unsent local change, saving, saved: the account holds the value. */
 export type SyncState = 'idle' | 'pending' | 'saving' | 'saved';
@@ -70,7 +71,7 @@ class Theme {
 		if (this.started || typeof window === 'undefined') return;
 		this.started = true;
 		const mode = read(K.mode);
-		if (mode === 'light' || mode === 'dark') this.mode = mode;
+		if (mode === 'light' || mode === 'cream' || mode === 'dark') this.mode = mode;
 		const hex = normalizeHex(read(K.accent) ?? '');
 		if (hex) {
 			this.accent = hex;
@@ -98,7 +99,8 @@ class Theme {
 		this.changed();
 	}
 	cycle() {
-		this.setMode(this.mode === 'system' ? 'light' : this.mode === 'light' ? 'dark' : 'system');
+		const order: ThemeMode[] = ['system', 'light', 'cream', 'dark'];
+		this.setMode(order[(order.indexOf(this.mode) + 1) % order.length]);
 	}
 	setPreset(id: PresetId) {
 		this.accentId = id;
@@ -260,6 +262,9 @@ class Theme {
 		if (typeof document === 'undefined') return;
 		const root = document.documentElement;
 		root.classList.toggle('dark', this.dark);
+		root.classList.toggle('cream', this.mode === 'cream');
+		// the browser bar follows the light design (the dark one has its own tag in app.html)
+		document.querySelector?.('meta[name="theme-color"][media*="light"]')?.setAttribute('content', this.mode === 'cream' ? '#e2e1dd' : '#e9eaed');
 		root.dataset.glow = this.glow;
 		if (this.transparency === 'reduced') root.dataset.transparency = 'reduced';
 		else delete root.dataset.transparency;
