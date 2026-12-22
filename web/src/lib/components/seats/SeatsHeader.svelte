@@ -24,13 +24,14 @@
 	} as const;
 	const icon = { ok: CircleCheck, warn: TriangleAlert, bad: OctagonX, none: CircleHelp } as const;
 	const Icon = $derived(icon[ampel.tone]);
-	const cell = 'bg-card shadow-card flex min-w-0 flex-col gap-1 rounded-xl border px-3.5 py-3';
+	const cell = 'bg-card shadow-card flex min-w-0 flex-col gap-1 rounded-xl border px-3 py-2 @md:px-3.5 @md:py-3';
 	const label = 'text-muted-foreground text-xs font-medium';
 	const value = 'text-base font-semibold [overflow-wrap:anywhere]';
 </script>
 
+<!-- Two boxes per row on the phone, so the seats themselves stay on the first screen. -->
 <section class="mb-6 flex flex-col gap-3" aria-label={t('seats.header')} data-testid="seats-header">
-	<dl class={['grid grid-cols-1 gap-2 @md:grid-cols-2 @xl:gap-3', reset ? '@3xl:grid-cols-4' : '@3xl:grid-cols-3']}>
+	<dl class={['grid grid-cols-2 gap-2 @xl:gap-3', reset ? '@3xl:grid-cols-4' : '@3xl:grid-cols-3']}>
 		<div class={cell} data-testid="seats-ampel" data-tone={ampel.tone}>
 			<dt class={label}>{t('seats.ampel')}</dt>
 			<dd class="m-0"><span class={['inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-base font-semibold', tone[ampel.tone]]}><Icon class="size-4 shrink-0" aria-hidden="true" />{ampel.text}</span></dd>

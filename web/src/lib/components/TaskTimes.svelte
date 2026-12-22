@@ -10,6 +10,9 @@
 	const changed = $derived(!!created && !!updated && Date.parse(updated) - Date.parse(created) >= 1000);
 </script>
 
-<p class="text-muted-foreground flex min-w-0 flex-wrap gap-x-1 text-xs" data-tabular data-testid="board-card-times">
-	<span class="whitespace-nowrap"><Timestamp value={created} label="time.created" />{#if changed}{' ·'}{/if}</span>{#if changed}<span class="whitespace-nowrap"><Timestamp value={updated} label="time.changed" /></span>{/if}
-</p>
+<!-- A lane at its narrowest leaves about 116 px: a step smaller there, so "geändert gerade eben" stays whole. -->
+<div class="@container min-w-0">
+	<p class="text-muted-foreground flex min-w-0 flex-wrap gap-x-1 text-xs @max-[8rem]:text-[11px] @max-[8rem]:tracking-tight" data-tabular data-testid="board-card-times">
+		<span class="whitespace-nowrap"><Timestamp value={created} label="time.created" />{#if changed}{' ·'}{/if}</span>{#if changed}<span class="whitespace-nowrap"><Timestamp value={updated} label="time.changed" /></span>{/if}
+	</p>
+</div>

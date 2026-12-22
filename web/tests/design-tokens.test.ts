@@ -14,10 +14,12 @@ const SURFACES = ['canvas', 'panel', 'raised', 'sunken', 'hover'];
 const INKS = ['text', 'text-2', 'text-3', 'ok', 'warn', 'bad'];
 
 describe.each([
-	['light', ':root', false],
+	['grey', ':root', false],
+	['cream', ':root.cream', false],
 	['dark', '.dark', true]
 ])('design tokens, %s', (_name, selector, dark) => {
-	const t = tokens(selector);
+	// as in the browser: a light extra design only overrides what differs from the :root standard
+	const t = selector === ':root.cream' ? { ...tokens(':root'), ...tokens(selector) } : tokens(selector);
 
 	it('defines every surface and ink', () => {
 		for (const name of [...SURFACES, ...INKS]) expect(t[name], name).toMatch(/^#/);
@@ -47,6 +49,11 @@ describe.each([
 	it('hovering a raised key is visible', () => {
 		expect(contrast(t['device-key-hover'], t['device-key'])).toBeGreaterThanOrEqual(1.08);
 	});
+	it('the current entry stands out in dark', () => {
+		if (!dark) return;
+		expect(contrast(t['device-current'], t['device-bottom'])).toBeGreaterThanOrEqual(1.4);
+		expect(contrast(t['text'], t['device-current'])).toBeGreaterThanOrEqual(4.5);
+	});
 	it('text reads in the recessed well', () => {
 		for (const ink of ['text', 'text-2']) for (const surface of ['device-well', 'device-well-hover']) expect(contrast(t[ink], t[surface]), `${ink} on ${surface}`).toBeGreaterThanOrEqual(4.5);
 	});
@@ -70,4 +77,10 @@ it('no component marks hover with the sunken surface', () => {
 		.filter((file) => file.endsWith('.svelte'))
 		.filter((file) => /(hover|aria-expanded):bg-(muted|sunken)/.test(readFileSync(new URL(file, root), 'utf8')));
 	expect(offenders).toEqual([]);
+});
+
+/* Light grey is the standard light design (Lino 22.12.2026); the warm cream values stay as an extra choice. */
+it('light means grey, cream is the extra design', () => {
+	expect(tokens(':root').canvas).toBe('#cfd1d5');
+	expect(tokens(':root.cream').canvas).toBe('#d6d6d2');
 });

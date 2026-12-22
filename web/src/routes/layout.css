@@ -192,6 +192,11 @@ html {
 	background-image: linear-gradient(180deg, var(--key-top), var(--key-bottom));
 }
 
+/* Dotted rule above a row, in the colour of the text around it (module or dark screen). */
+@utility rule-dotted {
+	background: radial-gradient(circle, color-mix(in srgb, currentColor 35%, transparent) 0.9px, transparent 1.1px) 0 0 / 5px 2px repeat-x;
+}
+
 /* Small section label above a list or a group of fields (12 px is the smallest text anywhere). */
 @utility label-mono {
 	font-family: var(--font-mono);
@@ -395,4 +400,17 @@ input[data-slot='checkbox']:checked {
 }
 .device .nav-row[aria-current='page'] svg {
 	color: var(--ui-accent-ink);
+}
+/* In dark a raised key alone barely stands out: lighter than the body and marked with a bar at its edge. */
+.dark .device .nav-row[aria-current='page'] {
+	position: relative;
+	background: var(--device-current);
+}
+.dark .device .nav-row[aria-current='page']::before {
+	content: '';
+	position: absolute;
+	inset: 6px auto 6px 0;
+	width: 3px;
+	border-radius: 9999px;
+	background: var(--ui-accent-ink);
 }

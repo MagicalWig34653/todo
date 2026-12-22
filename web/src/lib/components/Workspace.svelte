@@ -257,7 +257,7 @@
 	{#if ui.wide}<Sidebar {view} {selectedID} onview={go} onproject={openProject} onshare={share} onsettings={openAccountArea} onteam={openTeam} />{/if}
 
 	<div>
-	<div class={['flex min-h-dvh min-w-0 flex-col', ui.sidebarCollapsed ? 'menu:pl-20 lg:pl-24' : sideAssistant.open ? 'menu:pl-[18.5rem] lg:pl-[19.5rem] xl:pl-[24.5rem]' : 'menu:pl-[20.5rem] lg:pl-[24.5rem]', sideAssistant.open && 'menu:pr-[380px]']}>
+	<div class={['flex min-h-dvh min-w-0 flex-col', ui.sidebarCollapsed ? 'menu:pl-[4.5rem]' : 'menu:pl-72 xl:pl-[22.5rem]', sideAssistant.open && 'menu:pr-[380px]']}>
 		<!-- Phone: "+" and the avatar. Desktop: only the project toolbar or "Seitenleiste einblenden"; otherwise no second head area (UX concept §3). -->
 		<header
 			class={['bg-background/85 sticky top-0 z-20 flex h-12 items-center gap-[min(0.25rem,4px)] border-b px-[min(0.75rem,12px)] backdrop-blur menu:px-5', !(projectToolbar || ui.sidebarCollapsed) && 'menu:hidden']}
@@ -354,7 +354,7 @@
 			{:else}
 				<div class={['mx-auto', view === 'overview' || view === 'calendar' ? 'max-w-none' : view === 'pipeline' ? 'max-w-[1460px]' : view === 'costs' ? 'max-w-5xl' : 'max-w-4xl']}>
 					{#if view === 'forYou'}
-						<ForYouView onnow={() => go('now')} onview={go} onchat={openChat} />
+						<ForYouView onview={go} onchat={openChat} />
 					{:else if view === 'today' || view === 'upcoming' || view === 'upNext' || view === 'inbox' || view === 'calendar'}
 						<TasksView mode={view} onmode={go} />
 					{:else if view === 'projects'}
@@ -365,8 +365,6 @@
 						{#await import('./NowView.svelte')}{@render viewSkeleton()}{:then m}<m.default />{/await}
 					{:else if view === 'pipeline'}
 						{#await import('./pipeline/PipelineOverview.svelte')}{@render viewSkeleton()}{:then m}<m.default />{/await}
-					{:else if view === 'seats'}
-						{#await import('./seats/SeatsView.svelte')}{@render viewSkeleton()}{:then m}<m.default />{/await}
 					{:else if view === 'costs'}
 						{#await import('./CostsView.svelte')}{@render viewSkeleton()}{:then m}<m.default />{/await}
 					{:else if view === 'search'}
@@ -386,7 +384,7 @@
 	</div>
 
 	<nav
-		class="bg-background/95 fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t pb-[var(--safe-bottom)] backdrop-blur menu:hidden"
+		class="bg-background/95 fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t pb-[var(--safe-bottom)] backdrop-blur menu:hidden"
 		aria-label={t('nav.main')}
 	>
 		{#if workspace.attentionStale}
@@ -397,7 +395,7 @@
 				<!-- Finger-sized (44 px, acceptance round 4). --><button type="button" class="text-ui-accent-ink min-h-11 min-w-11 px-2 font-medium hover:underline" onclick={() => workspace.reloadAttention()}>{t('sidebar.attention.reload')}</button>
 			</div>
 		{/if}
-		<!-- Phone tab bar (UX concept §3): one tab per area; grid-cols-4 follows AREAS (the timeline joins with step 8). -->
+		<!-- Phone tab bar (UX concept §3): one tab per area; grid-cols-5 follows AREAS (the timeline joins with step 8). -->
 		{#each AREAS as a (a)}
 			{@render tabButton(a, a === 'forYou' ? { count: workspace.forYouCount, blocking: workspace.blockingCount, reviews: 0 } : undefined, a === 'projects' ? workspace.chatUnread?.total ?? 0 : 0)}
 		{/each}

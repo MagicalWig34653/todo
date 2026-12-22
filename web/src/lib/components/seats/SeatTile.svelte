@@ -36,7 +36,8 @@
 	const lastSign = $derived(lastSignText(seat, ref));
 	/** Situation picture (card 42EBA1D0): own seats, and a member's seats in readable projects (1.4.0); never "Anderes Projekt". */
 	const verdict = $derived(other || capacity ? null : seatVerdictInfo(seat, ref));
-	const tags = $derived(capacity ? [] : visibleTags(own?.tags, !!verdict));
+	// On "Jetzt" the order id the Brain tags a seat with is an internal code; account and reserve marks stay.
+	const tags = $derived(visibleTags(own?.tags, !!verdict).filter((tag) => !capacity || !/^f-[0-9a-f]{6,}$/i.test(tag)));
 	/** "gerade:" what runs now; the activity, else the Brain's job sentence (tools/seats.py writes it into job). */
 	const current = $derived(other ? { now: '', job: '' } : seatNow({ state: seat.state, activity: seat.activity, job: own?.job }));
 	const steps = $derived(other || seat.state !== 'running' ? [] : historySteps(seat.history));
@@ -95,21 +96,21 @@
 				<span class="sr-only">{t('seats.project')}: </span><span class="min-w-0 [overflow-wrap:anywhere]">{seat.project}</span>
 			</p>
 		{/if}
+		{#if seat.card}
+			<p class="text-sm font-medium [overflow-wrap:anywhere]" data-testid="seat-card">
+				{#if card}
+					<button
+						type="button"
+						class="text-ui-accent-ink focus-visible:ring-ui-accent-ink max-menu:min-h-11 min-h-6 max-w-full rounded text-left underline underline-offset-2 outline-none focus-visible:ring-2"
+						onclick={() => cardDetail.open(card)}>{t('seats.openCard', { title: seat.card })}</button
+					>
+				{:else}
+					{t('seats.reportedCard', { title: seat.card })}
+					<span class="text-muted-foreground block text-xs font-normal">{t('seats.cardWithoutLink')}</span>
+				{/if}
+			</p>
+		{/if}
 		{#if !capacity}
-			{#if seat.card}
-				<p class="text-sm font-medium [overflow-wrap:anywhere]" data-testid="seat-card">
-					{#if card}
-						<button
-							type="button"
-							class="text-ui-accent-ink focus-visible:ring-ui-accent-ink max-menu:min-h-11 min-h-6 max-w-full rounded text-left underline underline-offset-2 outline-none focus-visible:ring-2"
-							onclick={() => cardDetail.open(card)}>{t('seats.openCard', { title: seat.card })}</button
-						>
-					{:else}
-						{t('seats.reportedCard', { title: seat.card })}
-						<span class="text-muted-foreground block text-xs font-normal">{t('seats.cardWithoutLink')}</span>
-					{/if}
-				</p>
-			{/if}
 			{#if current.now}
 				<p class="text-sm [overflow-wrap:anywhere]" data-testid={seat.activity?.trim() ? 'seat-activity' : 'seat-job'}>
 					<span class="text-muted-foreground font-medium">{t('seats.activity')}:</span>

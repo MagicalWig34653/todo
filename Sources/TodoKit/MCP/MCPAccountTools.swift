@@ -11,7 +11,7 @@ extension MCPController {
         Tool(name: "update_settings", scope: "account:write",
              description: "Change your personal appearance settings (partial: only the given fields change). Pass the current revision from get_settings; a stale revision fails with version_conflict. accentCustomHex is required exactly when accent is 'custom'.",
              properties: ["revision": Schema.integer("Current revision from get_settings (0 if never saved).", min: 0),
-                          "colorScheme": Schema.string("system, light or dark.", values: ["system", "light", "dark"]),
+                          "colorScheme": Schema.string("system, light (grey), cream or dark.", values: ["system", "light", "cream", "dark"]),
                           "accent": Schema.string("Accent name, for example blue, teal, violet or custom.", maxLength: 20),
                           "accentCustomHex": Schema.nullable("string", "Colour as #RRGGBB when accent is custom, otherwise null."),
                           "glow": Schema.string("off, subtle, medium or strong.", values: ["off", "subtle", "medium", "strong"]),

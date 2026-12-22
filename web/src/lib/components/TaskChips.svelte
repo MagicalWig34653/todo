@@ -8,6 +8,7 @@
 	import CalendarDays from '@lucide/svelte/icons/calendar-days';
 	import Repeat from '@lucide/svelte/icons/repeat';
 	import Bell from '@lucide/svelte/icons/bell';
+	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
 
 	/** Structural: works for `PlanningTask` entries and for task-list entries with a planning summary. */
 	interface Chips {
@@ -22,25 +23,23 @@
 </script>
 
 {#if pt.priority > 0}
-	<Badge variant={pt.priority === 3 ? 'destructive' : pt.priority === 2 ? 'warning' : 'default'} data-testid="chip-priority">
+	<Badge variant={pt.priority === 3 ? 'destructive' : pt.priority === 2 ? 'warning' : 'chip'} data-testid="chip-priority">
 		<Flag aria-hidden="true" />{t(`planning.priority.${pt.priority}` as MessageKey)}
 	</Badge>
 {/if}
 {#if pt.dueAt}
-	<Badge
-		variant={isOverdue(pt.dueAt, done) ? 'destructive' : 'default'}
-		data-testid="chip-due"
-		title={isOverdue(pt.dueAt, done) ? t('planning.overdue') : t('planning.due')}
-	>
-		<Clock aria-hidden="true" />{t('planning.due')} {formatWhen(pt.dueAt)}
+	{@const late = isOverdue(pt.dueAt, done)}
+	<!-- Late differs in symbol and word of the tooltip, not only in red. -->
+	<Badge variant="chip" class={late ? 'text-destructive' : undefined} data-testid="chip-due" title={late ? t('planning.overdue') : t('planning.due')}>
+		{#if late}<TriangleAlert aria-hidden="true" /><span class="sr-only">{t('planning.overdue')}: </span>{:else}<Clock aria-hidden="true" />{/if}{t('planning.due')} {formatWhen(pt.dueAt)}
 	</Badge>
 {/if}
 {#if pt.plannedAt}
-	<Badge variant="accent" data-testid="chip-planned"><CalendarDays aria-hidden="true" />{t('planning.planned')} {formatWhen(pt.plannedAt)}</Badge>
+	<Badge variant="chip" data-testid="chip-planned"><CalendarDays aria-hidden="true" />{t('planning.planned')} {formatWhen(pt.plannedAt)}</Badge>
 {/if}
 {#if pt.hasRecurrence}
-	<Badge data-testid="chip-recurrence"><Repeat aria-hidden="true" />{t('planning.chip.recurrence')}</Badge>
+	<Badge variant="chip" data-testid="chip-recurrence"><Repeat aria-hidden="true" />{t('planning.chip.recurrence')}</Badge>
 {/if}
 {#if pt.reminderCount}
-	<Badge data-testid="chip-reminders"><Bell aria-hidden="true" />{t('planning.chip.reminders', { count: pt.reminderCount })}</Badge>
+	<Badge variant="chip" data-testid="chip-reminders"><Bell aria-hidden="true" />{t('planning.chip.reminders', { count: pt.reminderCount })}</Badge>
 {/if}

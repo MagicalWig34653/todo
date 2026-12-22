@@ -275,17 +275,15 @@ test('phone: segments and handover fit without horizontal scrolling', async () =
 	await anna.setViewportSize({ width: 1280, height: 860 });
 });
 
-test('the shortcut "Jetzt" counts like the navigation: only what concerns the account', async () => {
+test('the navigation counts only what concerns the account, "Jetzt" shows everything', async () => {
 	const own = await createTask('Frage nur an Ben');
 	const question = await call<{ id: string }>(anna, 'post', `/v1/tasks/${own}/questions`, { prompt: 'Passt der Termin?', options: ['Ja', 'Nein'] });
 	await call(anna, 'put', `/v1/questions/${question.id}/assignee`, { assigneeID: benID });
 	// Three things wait in the project: two reviews Anna decides and one question for Ben.
 	await anna.goto('/for-you');
 	await expect(navCount(anna)).toHaveAttribute('data-count', '2');
-	await expect(anna.getByTestId('now-entry-waiting')).toHaveText('· 2 Reviews warten auf dich');
 	await ben.goto('/for-you');
 	await expect(navCount(ben)).toHaveAttribute('data-count', '1');
-	await expect(ben.getByTestId('now-entry-waiting')).toHaveText('· 1 Frage wartet auf dich');
 	// The page "Jetzt" itself keeps showing everything.
 	await anna.goto('/now');
 	await expect(anna.getByTestId('now-block').getByTestId('now-waiting-item')).toHaveCount(3);

@@ -22,9 +22,17 @@ Design-Bibliothek; Farben, Schrift und Bewegung nur über die gemeinsamen Variab
 | Dialog | `dialog` |
 | Punkte-Display | `dot-display` |
 | Striche | `ticks` |
+| Marke (Zahl, Datum, Angabe) | `badge` |
+| Status als Ampel | `status` |
+| Legende | `legend` |
+| Schalter | `switch` |
+| Drehregler-Anzeige | `dial` |
+| Zahlenzeilen | `stat-list` |
+| Seitenkopf | `page-header` |
+| Kürzel | `avatar` |
 | Leerer Zustand | `empty-state` |
 
-`menu-item`, `dialog` und `empty-state` reichen noch auf die Dateien in `components/app/` weiter (eine Umsetzung, zwei
+`menu-item`, `dialog`, `empty-state`, `page-header` und `avatar` reichen noch auf die Dateien in `components/app/` weiter (eine Umsetzung, zwei
 Importwege). Sie ziehen beim Umbau der Seiten um.
 
 **Katalogseite:** `/catalog` im Entwicklungsserver (`npm run dev`), jeder Baustein mit seinen Zuständen und Beispielcode.
@@ -38,7 +46,7 @@ Zustände und vergleicht die Bilder der Katalogseite.
 
 | Was | Datei (unter `web/src/`) |
 |---|---|
-| Farben, Flächen, Kanten, Schatten (hell und dunkel) | `lib/theme/tokens.css` |
+| Farben, Flächen, Kanten, Schatten (Hellgrau, Creme, Dunkel) | `lib/theme/tokens.css` |
 | Bewegung | `lib/theme/motion.css` |
 | Zuordnung zu Komponentennamen, Schriften, Radien, Flächen-Klassen (`surface-*`), `label-mono` | `routes/layout.css` |
 | Akzent je Konto | `lib/theme/accent.ts` |
@@ -50,11 +58,24 @@ Bewegung stehen ausschließlich in den vier Dateien oben und in `ui/`.
 
 - Von hinten nach vorn: `canvas` (hinter dem Gehäuse), `panel` (Seite, das Gehäuse), `raised` (Module und Karten,
   `surface-module`), `sunken`/`well` (eingelassene Mulden: Felder, Spalten, Umschalter, `surface-well`), `hover`.
+- **Designs:** Hellgrau ist das Standard-Hell (`:root`), Creme das zusätzliche helle Design (`:root.cream`, nur Abweichungen),
+  Dunkel `.dark`. Auswahl unter Einstellungen → Darstellung: Automatisch (tagsüber Hellgrau), Hellgrau, Creme, Dunkel.
+  Jede neue Farbe gehört in `tokens.css` und muss in allen dreien mindestens 4,5:1 erreichen.
 - Das Punkte-Display ist in hell und dunkel dunkles Glas (`surface-screen`).
 - **Text** in drei Stufen (`text`, `text-2`, `text-3`); jede erreicht auf jeder Fläche 4,5:1. Kleinste Schrift 12 px.
 - **Signalfarben:** Gelb (`signal`) = heute / wartet auf dich; Orange (`alert`) = zu spät. `ok`/`warn`/`bad` nur für
   Zustand. Die Haupttaste ist hell auf dunkel bzw. dunkel auf hell; der wählbare Akzent des Kontos bleibt für Verweise,
   Auswahlmarken und Fokus.
+
+### Akzent und Status (Lino 22.12.2026, 20:58)
+
+Gilt für alle Bausteine; die Werte kommen mit dem Übersicht-Auftrag in `tokens.css` (bis dahin stehen dort die alten).
+
+- **Akzent `#ff4f1f`** für Fokus, Auswahl, Schalter, Fortschritt und Sprechtaste; die Farbwahl des Kontos bleibt.
+  Schrift auf Orange ist dunkel.
+- **Hauptknöpfe** schwarz bzw. weiß, nicht in Akzentfarbe.
+- **Status als Ampel** Grün/Gelb/Rot/Grau, Rot kühler und dunkler als der Akzent, nie nur über Farbe: `ui/status`
+  trägt je Zustand Zeichen und Wort, `plain` in Zeilen (liest als Text, ist kein Knopf).
 
 ## Schrift und Formen
 
@@ -71,6 +92,7 @@ Bewegung stehen ausschließlich in den vier Dateien oben und in `ui/`.
 | Umschalter | | | | Taste gleitet in 340 ms |
 | Striche | | | | 300 ms, 28 ms je Strich versetzt |
 | Punkte-Display | steht | Punkte am Zeiger wachsen | | baut sich spaltenweise auf |
+| Schalter | | | | Taste gleitet in 340 ms |
 
 - Überfahren nur mit Zeiger (`hover: hover`); auf Touch gibt es nur das Drücken.
 - „Bewegung reduzieren“ schaltet alle Übergänge und Animationen ab.

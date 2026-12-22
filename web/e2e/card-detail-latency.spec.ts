@@ -1,6 +1,8 @@
 import { expect, test, type Locator, type Page } from './support/systemprotokolle';
-import { waitingTotal } from './support/nowLine';
 import { signedInPage } from './support/session';
+
+/** The number inside the attention mark. */
+const markTotal = (text: string | null) => Number(text?.match(/\d+/)?.[0] ?? 0);
 
 // Card 82DC34E0, HITL 5.12. 18:20 on the deployed build: "with a card open large it takes forever until the question closes",
 // and entries still come back. This spec acts inside the large card window (and then in the lists) on a phone (390 px) with a
@@ -148,8 +150,8 @@ async function measure(name: string, text: string, inWindow: boolean, selector: 
 	const log: string[] = [];
 	let tap = 0;
 	await realNetwork(anna, log, () => tap);
-	const waiting = anna.getByTestId('now-entry-waiting');
-	const before = waitingTotal(await waiting.textContent());
+	const waiting = anna.getByTestId(/^(nav-mark-forYou|tab-attention)$/).first();
+	const before = markTotal(await waiting.textContent());
 	await startTrace(anna, selector, traceText);
 	if (spotCheck) {
 		await startTrace(anna, spotCheck.area, spotCheck.areaText, 'area');
@@ -159,9 +161,9 @@ async function measure(name: string, text: string, inWindow: boolean, selector: 
 	tap = Date.now();
 	await act(scope);
 	await call(other, 'post', '/v1/tasks', { projectID, title: `Woanders ${Date.now()}` });
-	// "N warten auf dich" follows at once too, not only after the next reload.
-	// At 0 the line has no "warten auf dich" part at all.
-	const counter = await (before - 1 === 0 ? expect(waiting).toHaveCount(0, { timeout: GONE_WITHIN_MS }) : expect.poll(async () => waitingTotal(await waiting.textContent({ timeout: 500 }).catch(() => null)), { timeout: GONE_WITHIN_MS }).toBe(before - 1))
+	// The number at "Für dich" follows at once too, not only after the next reload.
+	// At 0 there is no mark at all.
+	const counter = await (before - 1 === 0 ? expect(waiting).toHaveCount(0, { timeout: GONE_WITHIN_MS }) : expect.poll(async () => markTotal(await waiting.textContent({ timeout: 500 }).catch(() => null)), { timeout: GONE_WITHIN_MS }).toBe(before - 1))
 		.then(() => `${before} → ${before - 1} in ≤ ${GONE_WITHIN_MS} ms`)
 		.catch(async () => `${before}, nach ${GONE_WITHIN_MS} ms noch „${(await waiting.textContent({ timeout: 500 }).catch(() => ''))?.trim()}“`);
 	await sleep(7000);

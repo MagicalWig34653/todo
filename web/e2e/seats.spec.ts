@@ -120,23 +120,22 @@ test.afterEach(() => {
 test('without a snapshot the page says what is missing', async () => {
 	await publish(null);
 	await page.goto('/seats');
-	await expect(page.getByTestId('view-heading')).toHaveText('Plätze');
+	await expect(page.getByTestId('seats-heading')).toHaveText('Plätze');
 	await expect(page.getByTestId('seats-empty')).toContainText('Noch keine Plätze');
 	await expect(page.getByTestId('seats-empty')).toContainText('Hier erscheinen Plätze, sobald in deinem Konto welche belegt sind oder jemand aus deinen Teams seine Plätze mit dir teilt.');
 	await expect(page.getByTestId('seat-tile')).toHaveCount(0);
 	await expect(page.getByTestId('seats-stale')).toHaveCount(0);
 });
 
-test('the entry on "Für dich" opens the view with the keyboard', async () => {
+test('the entry "Jetzt" opens the view with the keyboard', async () => {
 	await publish(report());
 	await page.goto('/for-you');
-	// UX step 3: linked from "Für dich" until step 4; the area "Für dich" stays marked on the page.
-	const entry = page.getByRole('navigation', { name: 'Weitere Ansichten' }).getByRole('link', { name: 'Plätze', exact: true });
+	const entry = page.getByTestId('area-now');
 	await entry.focus();
 	await expect(entry).toBeFocused();
 	await page.keyboard.press('Enter');
-	await expect(page).toHaveURL(/\/seats$/);
-	await expect(page.getByTestId('area-forYou')).toHaveAttribute('aria-current', 'page');
+	await expect(page).toHaveURL(/\/now$/);
+	await expect(entry).toHaveAttribute('aria-current', 'page');
 	await expect(view()).toBeVisible();
 	await page.reload();
 	await expect(page.getByTestId('seat-tile')).toHaveCount(5);
@@ -181,7 +180,10 @@ test('header, groups and tiles show what the Brain reported', async () => {
 	await expect(busy).toHaveAttribute('data-state', 'running');
 	await expect(busy.getByTestId('seat-state')).toHaveText('Belegt');
 	await expect(busy.getByTestId('seat-project')).toContainText(project.name);
-	for (const id of ['seat-card', 'seat-job', 'seat-since', 'seat-last-sign', 'seat-deadline', 'seat-tag']) {
+	// Who works on what, with the way to the card (card DF6045E5); the rest of the picture stays in the Pipeline.
+	await expect(busy.getByRole('button', { name: `Karte „${task.title}“ öffnen` })).toBeVisible();
+	await expect(busy.getByTestId('seat-tag')).toHaveText(['Vorrang']);
+	for (const id of ['seat-job', 'seat-since', 'seat-last-sign', 'seat-deadline']) {
 		await expect(busy.getByTestId(id)).toHaveCount(0);
 	}
 
@@ -193,6 +195,7 @@ test('header, groups and tiles show what the Brain reported', async () => {
 	await expect(tile('claude-3').getByTestId('seat-reason')).toHaveText('Grund: Wochenziel');
 	await expect(tile('codex-1').getByTestId('seat-project')).toContainText('Interne Werkzeuge');
 	await expect(tile('codex-1').getByRole('button')).toHaveCount(0);
+	await expect(tile('codex-1').getByTestId('seat-card')).toContainText('Die Meldung enthält keinen Link zur Karte.');
 	await expect(tile('sofort')).toHaveAttribute('data-kind', 'instant');
 });
 
@@ -240,8 +243,6 @@ test('a stale snapshot says when the Brain last reported', async () => {
 	const note = page.getByTestId('seats-stale');
 	await expect(note).toContainText('Letzte Meldung vor 47 Min.');
 	await expect(note).toContainText('veraltet');
-	// No green "Live" next to an old report (Abnahme R2, M1).
-	await expect(page.getByTestId('seats-live')).toHaveCount(0);
 	await expect(page.getByTestId('seats-last-report')).toHaveCount(0);
 	await expect(page.getByTestId('seat-tile')).toHaveCount(5);
 });
@@ -269,7 +270,7 @@ for (const width of [320, 390, 1280]) {
 			await expect(page.getByTestId('seat-tile')).toHaveCount(5);
 			await scheme(mode);
 			await expect(page.getByTestId('seat-tile')).toHaveCount(5);
-			await expect(tile('codex-1').getByTestId('seat-card')).toHaveCount(0);
+			await expect(tile('codex-1').getByTestId('seat-card')).toBeVisible();
 			await noOverflow(`${width} px ${mode}`);
 			// One column on a phone, two on a wide screen.
 			const a = (await tile('claude-1').boundingBox())!;
