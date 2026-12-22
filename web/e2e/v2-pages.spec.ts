@@ -70,7 +70,7 @@ const SIZES = [['rechner', 1280, 900], ['tablet', 820, 1100], ['handy', 390, 844
 test('the pages are built from catalog blocks', async () => {
 	await page.goto('/now');
 	await expect(page.getByTestId('seat-tile').first()).toBeVisible();
-	await expect(page.getByTestId('seat-verdict').first()).toHaveAttribute('data-slot', 'status');
+	await expect(page.getByTestId('seat-state').first()).toHaveAttribute('data-slot', 'status');
 	await expect(page.getByTestId('now-tiles').locator('[data-slot="card"]').first()).toBeVisible();
 	await expect(page.getByTestId('now-running-item').getByRole('progressbar').first()).toHaveAttribute('data-slot', 'ticks');
 	await page.goto('/pipeline');
