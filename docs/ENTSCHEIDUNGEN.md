@@ -1265,3 +1265,10 @@ Konzept `docs/konzept-regelwerk.md`, noch nicht gebaut; F1–F7 darin entscheide
 - Haupttaste wie in v2 hell/dunkel statt Akzentfarbe; der Konto-Akzent bleibt für Verweise, Auswahlmarken und Fokus. Grund: die bestätigte Vorlage; in einer Stelle änderbar (`ui/button`).
 - Menüzeile, Dialog und leerer Zustand bleiben vorerst in `components/app/` und werden über `ui/` weitergereicht. Grund: ihre Nutzer gehören teils dem parallelen Seitenleisten-Auftrag (f-111eef72).
 - Bildvergleich der Katalogseite läuft gegen den Entwicklungsserver (eigener CI-Job im Playwright-Container), nicht gegen das Backend-Image; dort gibt es die Seite nicht.
+
+## 22.12.2026: Listen, Projekte, Suche und Eingang im Design v2 (Karte EFFE3B3A, f-93ee7811)
+
+- Die Seiten `TasksView`, `PlanningView`, `InboxView`, `ProjectsView` und `SearchView` nehmen nur Bausteine aus dem Katalog und stehen in `REBUILT`. Aufgabenzeilen (`TaskLine`), Seitenkopf und Projektbaum gehören dem Katalog bzw. mehreren Seiten und bleiben dort.
+- Die Abschnitte Heute, Anstehend, Als Nächstes, Eingang sind Katalogtasten in einer Mulde statt `Segmented`. Grund: `Segmented` kennt keine Reiter-Rolle und keine Zähler; beides sollte nicht wegfallen. Liste/Kalender nutzt `Segmented`.
+- „Zuletzt“ auf der Projektseite zeigt je Projekt „x von y erledigt“ mit Strichen, wie die Projektliste der Vorlage. Grund: Vorlage v3; gezählt werden die Aufgaben des Projekts selbst, ohne Unterprojekte.
+- Der Kalender (`CalendarView`) ist noch nicht umgebaut. Grund: eigener Umfang, ein paralleler Zweig arbeitet am Handy-Kalender.
