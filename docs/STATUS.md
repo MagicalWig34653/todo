@@ -8,6 +8,7 @@
 - Prüfungen: `web/tests/catalog-rules.test.ts`, `web/tests/board.test.ts`, `web/e2e/board-v2.spec.ts` (zuerst rot, Commit `74743995`).
 - **Stand 23.12. 00:37: blockiert, nicht gepusht, kein PR.** `tools/sparsam` hat 24 wartende Läufe (Last ~233), kein Rechenplatz.
   - `06dd360c`: `origin/main` (`467e6b7a`) eingemergt, Abnahme-Befunde B2–B5, B7, B8 und Katalogzustände umgesetzt, B6 (Gehäuse um die Seite) dem Grundgerüst zugeordnet.
+  - 23.12. 00:58: B10 (`c62384f7`, Uhrzeit der Fälligkeit wieder auf der Karte) ohne Testlauf; zweiter Anlauf für `verify.sh` nach 10 min Warten beendet (Last ~450).
   - Geprüft auf diesem Stand: nur `npm run check` (0 Fehler) und Unit-Tests `board`, `catalog-rules`, `design-tokens` (88 grün).
   - Nicht geprüft: Build, ganze vitest-Suite, E2E (auch die fünf neuen Fälle in `board-v2.spec.ts`), Katalogbilder (Mac, Linux), Vergleichsbilder.
   - Vor dem Merge (`a13587aa`) waren je ein Test in `passkey-flow` und `assignment` rot (vermutlich Last, nicht belegt).
