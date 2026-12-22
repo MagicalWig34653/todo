@@ -71,6 +71,8 @@ for (const mode of ['light', 'dark'] as const) {
 					await expect(meter).toBeVisible();
 					await meter.scrollIntoViewIfNeeded();
 				}
+				// Pictures only after the view has faded in (endless animations have no end to wait for).
+				await page.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect?.getTiming().iterations !== Infinity).map((a) => a.finished.catch(() => {}))));
 				if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${name}-${width}-${mode}.png` });
 			}
 		});
