@@ -125,9 +125,7 @@ test('failed load: the placeholder goes away and the message stays (list and boa
 });
 
 async function viewAs(p: Page, name: 'Liste' | 'Board') {
-	await p.getByTestId('display-menu').click();
-	await p.getByRole('dialog', { name: 'Anzeige' }).getByRole('button', { name, exact: true }).click();
-	await p.keyboard.press('Escape');
+	await p.getByRole('group', { name: 'Ansicht' }).getByRole('button', { name, exact: true }).click();
 }
 
 /** Opens the shortcuts dialog, switches list → board and moves a card to another column (rows no longer expand, UX step 2). */

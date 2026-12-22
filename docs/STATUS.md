@@ -1,5 +1,13 @@
 # Status
 
+## 22.12.2026: Board im v2-Design (Karte `9E99565E`, f-552dc071; Branch `brain/todolino-v2-board`, kein Deploy)
+
+- Projektseite und Board nutzen nur Katalogbausteine: dunkle Spaltenköpfe mit Zahl und Punkten, Karten mit Strichen (Fortschritt), Schraffur (in Prüfung), Signalring mit „Frage beantworten“, Zeile „x von y Aufgaben erledigt“, Umschalter Board/Liste/Graph im Kopf.
+- Neu im Katalog: `count-screen`, `check-toggle`, `swatch`, `tabs`; `card`, `input`, `textarea`, `segmented` ergänzt.
+- Entscheidungen: `docs/entscheidungen.md` (22.12.2026).
+- Prüfungen: `web/tests/catalog-rules.test.ts`, `web/tests/board.test.ts`, `web/e2e/board-v2.spec.ts` (zuerst rot, Commit `74743995`).
+- Offen: Hellgrau kommt mit dem Übersicht-Auftrag; echte Geräte nicht geprüft.
+
 ## 22.12.2026: Logo B2 in PWA und App (`AB57FEDE`, f-c052435c; kein Deploy)
 
 - Quelle `design/icon/logo.mjs` (B2, bis 64 px B); `web/scripts/build-icons.mjs` erzeugt `web/static` und `design/icon/apple`. Icon „Bausteine“ entfernt.

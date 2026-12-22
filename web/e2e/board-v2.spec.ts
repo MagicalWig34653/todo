@@ -72,12 +72,12 @@ test('cards show their progress as ticks and a waiting question with its key', a
 	const question = boardCard('Warenkorb bauen').getByTestId('card-question');
 	await expect(question).toContainText('Seitenfenster oder eigene Seite?');
 	await question.getByRole('button', { name: 'Frage beantworten' }).click();
-	await expect(page.getByTestId('card-window')).toBeVisible();
+	await expect(page.getByTestId('card-dialog')).toBeVisible();
 	await page.keyboard.press('Escape');
-	await expect(page.getByTestId('card-window')).toHaveCount(0);
+	await expect(page.getByTestId('card-dialog')).toHaveCount(0);
 });
 
-test('the view switch sits in the header only, "Neue Aufgabe" opens quick add', async () => {
+test('the view switch sits in the header only, not in the display menu', async () => {
 	const view = page.getByRole('group', { name: 'Ansicht' });
 	await expect(view.getByRole('button', { name: 'Board' })).toHaveAttribute('aria-pressed', 'true');
 	await view.getByRole('button', { name: 'Liste' }).click();
@@ -87,10 +87,6 @@ test('the view switch sits in the header only, "Neue Aufgabe" opens quick add', 
 	await page.getByTestId('display-menu').click();
 	await expect(page.getByRole('dialog', { name: 'Anzeige' }).getByRole('button', { name: 'Board' })).toHaveCount(0);
 	await page.keyboard.press('Escape');
-	await page.getByTestId('new-task').click();
-	await expect(page.getByTestId('quick-add')).toBeVisible();
-	await page.keyboard.press('Escape');
-	await expect(page.getByTestId('quick-add')).toHaveCount(0);
 });
 
 for (const [device, width, height] of [['desktop', 1440, 950], ['tablet', 834, 1112], ['phone', 390, 844]] as const) {

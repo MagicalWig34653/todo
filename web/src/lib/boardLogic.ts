@@ -1,4 +1,5 @@
-import type { BoardColumn, BoardResponse, Task } from './api.js';
+import { can } from './access.js';
+import type { BoardColumn, BoardResponse, Task, Role } from './api.js';
 
 /** A board lane: a real column, a virtual status column, or the "no column" bucket (`laneKey === 'none'`). */
 export interface Lane extends BoardColumn {
@@ -79,4 +80,15 @@ export function projectColor(id: string | null | undefined, color?: string | nul
 export function snippet(text: string, max = 90): string {
 	const line = text.trim().split('\n')[0] ?? '';
 	return line.length > max ? line.slice(0, max - 1) + '…' : line;
+}
+
+/** The question a card offers to answer: mine or unassigned, not on done tasks, and only with the right to answer. */
+export function answerableQuestion<Q extends { assigneeID?: string | null }>(
+	task: Pick<Task, 'status'>,
+	questions: Q[],
+	userID: string | undefined,
+	role: Role
+): Q | undefined {
+	if (task.status === 'done' || !can(role, 'comment')) return undefined;
+	return questions.find((q) => !q.assigneeID || q.assigneeID === userID);
 }

@@ -54,9 +54,7 @@ async function closeCard(p: Page = page) {
 const isPlanningPut = (r: { url(): string; request(): { method(): string } }) => r.url().includes('/v1/planning/tasks/') && r.request().method() === 'PUT';
 async function setView(view: 'Liste' | 'Board') {
 	await closeDialogs();
-	await page.getByTestId('display-menu').click();
-	await page.getByRole('dialog', { name: 'Anzeige' }).getByRole('button', { name: view }).click();
-	await page.keyboard.press('Escape');
+	await page.getByRole('group', { name: 'Ansicht' }).getByRole('button', { name: view }).click();
 }
 /** HTML5 drag and drop with real mouse events: press on the card, move in steps, release on the target. */
 async function dragCard(source: Locator, target: Locator) {

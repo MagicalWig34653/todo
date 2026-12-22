@@ -2,6 +2,10 @@
 	import { onMount, type Snippet } from 'svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Card } from '#lib/components/ui/card/index.js';
+	import { CheckToggle } from '#lib/components/ui/check-toggle/index.js';
+	import { CountScreen } from '#lib/components/ui/count-screen/index.js';
+	import { Swatch } from '#lib/components/ui/swatch/index.js';
+	import { Tabs } from '#lib/components/ui/tabs/index.js';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
 	import { Dialog } from '#lib/components/ui/dialog/index.js';
 	import { DotDisplay } from '#lib/components/ui/dot-display/index.js';
@@ -104,7 +108,7 @@
 	{/snippet}
 	{@render block('button', 'Taste', 'Steht 4 px hoch, hebt sich beim Überfahren auf 6 px, sinkt beim Drücken auf 1 px.', '<Button loading={saving} onclick={save}>Neue Aufgabe</Button>\n<Button variant="secondary">Nebentaste</Button>', keys)}
 
-	{#snippet cards()}
+	{#snippet taskCards()}
 		<div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
 			{#snippet normal()}
 				<Card data-testid="card-normal" onclick={() => (done = !done)} aria-pressed={done}>
@@ -129,7 +133,7 @@
 			{@render state('Fehler', failed)}
 		</div>
 	{/snippet}
-	{@render block('card', 'Karte', 'Als Knopf oder Verweis hebt sie sich beim Überfahren und gibt beim Drücken nach.', '<Card onclick={open} loading={!task}>{task.title}</Card>', cards)}
+	{@render block('card', 'Karte', 'Als Knopf oder Verweis hebt sie sich beim Überfahren und gibt beim Drücken nach.', '<Card onclick={open} loading={!task}>{task.title}</Card>', taskCards)}
 
 	{#snippet switches()}
 		<div class="flex flex-wrap items-start gap-5">
@@ -250,6 +254,51 @@
 		</div>
 	{/snippet}
 	{@render block('ticks', 'Striche', 'Fortschritt; der Wert steht immer auch im Namen oder daneben.', '<Ticks percent={66} marks={{ 7: "signal" }} aria-label="Fortschritt" />', bars)}
+
+	{#snippet lanes()}
+		<div class="grid gap-4 sm:grid-cols-4">
+			{#snippet head()}Offen{/snippet}
+			<CountScreen count={3} title={head} />
+			{#snippet head2()}In Arbeit{/snippet}
+			<CountScreen count={2} tone="signal" title={head2} />
+			{#snippet head3()}Erledigt{/snippet}
+			<CountScreen count={13} tone="muted" title={head3} />
+			{#snippet head4()}Lädt{/snippet}
+			<CountScreen count={0} loading title={head4} />
+		</div>
+	{/snippet}
+	{@render block('count-screen', 'Spaltenkopf', 'Name und Anzahl auf dunklem Glas, die Anzahl auch als Punkte.', '<CountScreen count={2} tone="signal" title={name} />', lanes)}
+
+	{#snippet stateCards()}
+		<div class="grid gap-4 sm:grid-cols-3">
+			{#snippet waiting()}<Card lifts signal>Wartet auf deine Antwort</Card>{/snippet}
+			{#snippet checked()}<Card lifts hatched>Wird geprüft</Card>{/snippet}
+			{#snippet checks()}
+				<div class="flex items-center gap-3">
+					<CheckToggle checked={false} aria-label="Erledigen" />
+					<CheckToggle checked={false} priority={3} aria-label="Erledigen, hohe Priorität" />
+					<CheckToggle checked aria-label="Wieder öffnen" />
+					<CheckToggle checked={false} disabled aria-label="Nur lesen" />
+				</div>
+			{/snippet}
+			{@render state('Wartet auf dich', waiting)}
+			{@render state('In Prüfung', checked)}
+			{@render state('Haken', checks)}
+		</div>
+	{/snippet}
+	{@render block('task-card', 'Karte mit Zustand', 'Gelber Rand: wartet auf dich. Schraffiert: in Prüfung.', '<Card lifts signal hatched>…</Card>  <CheckToggle checked priority={2} />', stateCards)}
+
+	{#snippet picks()}
+		<div class="flex flex-col gap-4">
+			<div class="flex gap-2">
+				<Swatch color="var(--ui-accent)" selected aria-label="Akzent" />
+				<Swatch color="var(--signal)" aria-label="Gelb" />
+				<Swatch color="var(--alert)" aria-label="Orange" />
+			</div>
+			<Tabs label="Beispielreiter" value="tasks" tabs={[{ value: 'tasks', label: 'Aufgaben' }, { value: 'chat', label: 'Chat' }]} onchange={() => {}} />
+		</div>
+	{/snippet}
+	{@render block('swatch-tabs', 'Farbfeld und Reiter', 'Farben wählen; zwischen Bereichen einer Seite wechseln.', '<Swatch color={c} selected />  <Tabs tabs={…} value="tasks" />', picks)}
 
 	{#snippet empties()}
 		<EmptyState title="Noch keine Aufgaben. Lege mit „Neue Aufgabe“ die erste an." />

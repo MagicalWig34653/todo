@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { BoardResponse, Task } from '../src/lib/api';
-import { applyMove, projectColor, reorderKeys, snippet, toLanes } from '../src/lib/boardLogic';
+import { applyMove, projectColor, reorderKeys, snippet, toLanes, answerableQuestion } from '../src/lib/boardLogic';
 
 const task = (id: string, status: Task['status'] = 'open', columnID: string | null = null): Task => ({
 	id, projectID: 'p', title: id, description: '', status, version: 1, columnID, boardPosition: 0
@@ -58,5 +58,22 @@ describe('helpers', () => {
 	it('shortens descriptions to the first line', () => {
 		expect(snippet('eins\nzwei')).toBe('eins');
 		expect(snippet('x'.repeat(200), 10)).toHaveLength(10);
+	});
+});
+
+describe('question key on a board card', () => {
+	const open = { id: 'q1', assigneeID: null };
+	const mine = { id: 'q2', assigneeID: 'me' };
+	const other = { id: 'q3', assigneeID: 'someone' };
+	const task = { status: 'open' as const };
+
+	it('offers the first question that is mine or unassigned', () => {
+		expect(answerableQuestion(task, [other, mine], 'me', 'comment')?.id).toBe('q2');
+		expect(answerableQuestion(task, [open], 'me', 'edit')?.id).toBe('q1');
+	});
+	it('offers nothing to readers, on done tasks, or for another person', () => {
+		expect(answerableQuestion(task, [open], 'me', 'read')).toBeUndefined();
+		expect(answerableQuestion({ status: 'done' }, [open], 'me', 'manage')).toBeUndefined();
+		expect(answerableQuestion(task, [other], 'me', 'manage')).toBeUndefined();
 	});
 });
