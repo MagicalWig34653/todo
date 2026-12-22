@@ -25,7 +25,7 @@ Design-Bibliothek; Farben, Schrift und Bewegung nur über die gemeinsamen Variab
 | Leerer Zustand | `empty-state` |
 
 `menu-item`, `dialog` und `empty-state` reichen noch auf die Dateien in `components/app/` weiter (eine Umsetzung, zwei
-Importwege). Sie ziehen um, sobald der Umbau der Seitenleiste gemergt ist.
+Importwege). Sie ziehen beim Umbau der Seiten um.
 
 **Katalogseite:** `/catalog` im Entwicklungsserver (`npm run dev`), jeder Baustein mit seinen Zuständen und Beispielcode.
 In der gebauten App gibt es sie nicht, und nichts verlinkt dorthin.

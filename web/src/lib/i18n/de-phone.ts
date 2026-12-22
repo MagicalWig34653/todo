@@ -3,6 +3,7 @@
 export const dePhone = {
 	'brain.emptyHintCall': 'Zum Sprechen tippe oben auf „Mit dem Brain sprechen“.',
 	'phone.button': 'Mit dem Brain sprechen',
+	'phone.button.short': 'Sprechen',
 	'phone.button.a11y': 'Mit dem Brain sprechen',
 	'phone.button.question': 'Mit dem Brain sprechen',
 	'phone.button.question.a11y': 'Mit dem Brain über diese Frage sprechen',

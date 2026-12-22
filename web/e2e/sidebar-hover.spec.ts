@@ -72,7 +72,6 @@ for (const mode of ['light', 'dark'] as const) {
 		await hovered(nav.getByTestId('area-tasks'), 'area row');
 		await hovered(row, 'project row in the sidebar');
 		await hovered(nav.getByTestId('notifications'), 'bell');
-		await hovered(nav.getByTestId('account-menu'), 'account row');
 		// The list on the "Projekte" page ("Zuletzt") after a project was opened once.
 		await row.getByTestId('project-name').click();
 		await expect(page).toHaveURL(/\/project\//);

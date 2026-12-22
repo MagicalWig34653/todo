@@ -1,0 +1,101 @@
+import { expect, test, type Page } from './support/systemprotokolle';
+import { signedInPage } from './support/session';
+
+// Card 2BBC71DF: the desktop navigation floats as two bodies, a device rail (talk key, day gauge, settings) and the side panel.
+// Needs a fresh backend database.
+test.describe.configure({ mode: 'serial', timeout: 120_000 });
+let page: Page;
+const json = { headers: { 'Content-Type': 'application/json' } };
+
+test.beforeAll(async ({ browser }) => {
+	// Registration needs more than the hook's default 30 s on a busy machine.
+	test.setTimeout(120_000);
+	page = await signedInPage(browser, 'Mara Sommer');
+	const post = async (url: string, data: object) => {
+		const response = await page.request.post(url, { ...json, data });
+		expect(response.ok(), `${url} ${response.status()}`).toBe(true);
+		return response.json();
+	};
+	const project = await post('/v1/projects', { name: 'Hofladen-Webshop' });
+	const due = new Date();
+	due.setHours(23, 0, 0, 0);
+	for (const [title, status] of [['Testbestellungen', 'done'], ['Versandkosten', 'open'], ['Impressum', 'open']]) {
+		const task = await post('/v1/tasks', { projectID: project.id, title });
+		const planned = await page.request.put(`/v1/planning/tasks/${task.id}`, { ...json, data: { priority: 0, reminders: [], plannedAt: null, dueAt: due.toISOString() } });
+		expect(planned.ok(), `planning ${planned.status()}`).toBe(true);
+		if (status === 'done') {
+			const current = await (await page.request.get(`/v1/tasks/${task.id}/context`)).json();
+			const done = await page.request.patch(`/v1/tasks/${task.id}`, { ...json, data: { status, version: current.task.version } });
+			expect(done.ok(), `done ${done.status()}`).toBe(true);
+		}
+	}
+});
+test.afterAll(async () => {
+	await page?.context().close();
+});
+
+for (const [device, width, height] of [['desktop', 1280, 800], ['tablet', 768, 1024]] as const) {
+	test(`${device}: rail and side panel float, every control exists once`, async () => {
+		await page.setViewportSize({ width, height });
+		await page.goto('/for-you');
+		const nav = page.locator('#main-nav');
+		for (const part of ['device-rail', 'side-panel']) {
+			const box = (await nav.getByTestId(part).boundingBox())!;
+			expect(box.x, `${part} left gap`).toBeGreaterThanOrEqual(8);
+			expect(box.y, `${part} top gap`).toBeGreaterThanOrEqual(8);
+			expect(height - box.y - box.height, `${part} bottom gap`).toBeGreaterThanOrEqual(8);
+		}
+		// The page content starts beside the panel, not under it.
+		const panel = (await nav.getByTestId('side-panel').boundingBox())!;
+		expect((await page.locator('main').boundingBox())!.x).toBeGreaterThanOrEqual(panel.x + panel.width);
+		await expect(page.getByTestId('phone-entry').filter({ visible: true })).toHaveCount(1);
+		await expect(nav.getByTestId('device-rail').getByTestId('phone-entry')).toHaveAccessibleName('Mit dem Brain sprechen');
+		await expect(page.getByTestId('account-menu').filter({ visible: true })).toHaveCount(1);
+		for (const name of ['Assistent', 'Aufgabe erstellen', 'Benachrichtigungen']) await expect(nav.getByRole('button', { name, exact: true }), name).toBeVisible();
+		expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+	});
+}
+
+test('the day gauge shows today and cannot be operated', async () => {
+	await page.setViewportSize({ width: 1280, height: 800 });
+	await page.goto('/for-you');
+	const gauge = page.getByTestId('day-meter');
+	await expect(gauge).toHaveAccessibleName('Heute 1 von 3 erledigt');
+	await expect(gauge.getByTestId('day-done')).toHaveText('1');
+	await expect(gauge.locator('i[data-on]')).not.toHaveCount(0);
+	const state = await gauge.evaluate((el) => ({ cursor: getComputedStyle(el).cursor, focusable: el.matches('[tabindex], button, a, input') || !!el.querySelector('[tabindex], button, a, input') }));
+	expect(state).toEqual({ cursor: 'default', focusable: false });
+});
+
+test('keys show keyboard focus, the open assistant narrows the panel, a low window drops the ticks', async () => {
+	await page.setViewportSize({ width: 1024, height: 800 });
+	await page.goto('/for-you');
+	const nav = page.locator('#main-nav');
+	const assistant = nav.getByRole('button', { name: 'Assistent', exact: true });
+	await nav.getByRole('button', { name: 'Aufgabe erstellen', exact: true }).focus();
+	await page.keyboard.press('Tab');
+	await expect(assistant).toBeFocused();
+	expect(await assistant.evaluate((el) => getComputedStyle(el).outlineStyle)).toBe('solid');
+	const width = async () => (await nav.getByTestId('side-panel').boundingBox())!.width;
+	const closed = await width();
+	await assistant.click();
+	await expect.poll(width).toBeLessThan(closed);
+	await nav.getByRole('button', { name: 'Assistent · geöffnet' }).click();
+	await page.setViewportSize({ width: 1024, height: 460 });
+	const gauge = page.getByTestId('day-meter');
+	await expect(gauge.locator('i').first()).toBeHidden();
+	await expect(gauge.getByTestId('day-done')).toBeVisible();
+});
+
+test('collapsed: the panel goes, the rail with talk key and settings stays', async () => {
+	await page.setViewportSize({ width: 1280, height: 800 });
+	await page.goto('/for-you');
+	const nav = page.locator('#main-nav');
+	await nav.getByRole('button', { name: 'Seitenleiste ein- oder ausblenden' }).click();
+	await expect(nav.getByTestId('side-panel')).toHaveCount(0);
+	await expect(nav.getByTestId('phone-entry')).toBeVisible();
+	await nav.getByTestId('account-menu').click();
+	await expect(page).toHaveURL(/\/settings/);
+	await page.getByRole('button', { name: 'Seitenleiste einblenden' }).click();
+	await expect(nav.getByTestId('side-panel')).toBeVisible();
+});

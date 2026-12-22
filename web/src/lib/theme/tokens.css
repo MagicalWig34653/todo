@@ -50,6 +50,18 @@
 	--screen-ink-2: #a9aaad;
 	--screen-dot: #5d5e63;
 	--screen-glow: rgb(255 255 255 / 9%);
+	/* Floating navigation (device rail and side panel): solid moulded surfaces, a well for lists, raised keys. */
+	--device-top: #efefec;
+	--device-bottom: #e6e6e3;
+	--device-hover: #fcfcfa;
+	--device-well: #e0e0db;
+	--device-well-hover: #eeeeea;
+	--device-key: #ffffff;
+	--device-key-hover: #f0f0ec;
+	--device-hole: #85857e;
+	--device-edge: inset 0 1px 0 rgb(255 255 255 / 80%), 0 0 0 1px rgb(12 13 16 / 6%), 0 14px 30px -16px rgb(20 22 26 / 45%), 0 2px 4px rgb(20 22 26 / 10%);
+	--device-well-shadow: inset 0 2px 4px rgb(20 22 26 / 16%), 0 1px 0 #ffffff;
+	--device-key-shadow: inset 0 1px 0 #ffffff, 0 2px 0 #b9b9b3, 0 5px 10px -3px rgb(20 22 26 / 30%);
 }
 
 .dark {
@@ -98,4 +110,15 @@
 	--screen-ink-2: #a9aaad;
 	--screen-dot: #5d5e63;
 	--screen-glow: rgb(255 255 255 / 9%);
+	--device-top: #232428;
+	--device-bottom: #18191c;
+	--device-hover: #2e3036;
+	--device-well: #0e0f11;
+	--device-well-hover: #212329;
+	--device-key: #252629;
+	--device-key-hover: #1c1d21;
+	--device-hole: #060708;
+	--device-edge: inset 0 1px 0 rgb(255 255 255 / 13%), 0 0 0 1px rgb(255 255 255 / 5%), 0 14px 30px -14px #000000, 0 2px 4px rgb(0 0 0 / 60%);
+	--device-well-shadow: inset 0 2px 5px #000000, 0 1px 0 rgb(255 255 255 / 8%);
+	--device-key-shadow: inset 0 1px 0 rgb(255 255 255 / 18%), 0 2px 0 #0a0a0b, 0 6px 10px -3px rgb(0 0 0 / 70%);
 }
