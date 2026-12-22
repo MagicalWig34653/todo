@@ -1,5 +1,11 @@
 # Status
 
+## 22.12.2026: Anmeldung, Einrichtung, Wiederherstellung, Zustimmung und Hilfe im neuen Design (`C6A0549B`, f-797c2596, Branch `brain/v2-sign-in-help`; kein Deploy)
+
+- Neu: Rahmen der Seiten außerhalb des Arbeitsbereichs (`components/app/AuthShell.svelte`) als Gerät mit Punkte-Bildschirm und Logo, Meldungen in Mulden (`AuthNote.svelte`); Verweise als Tasten; Wiederherstellung zeigt „Schritt 1/2 von 2“; Hilfe mit nummerierten Schritten, Tastenkappen, Mulden und Status-Marke. Nur Katalog-Bausteine, keine Änderung an `tokens.css`, `motion.css` oder `ui/`. Nur PWA, kein Vertrag, keine Migration.
+- Tests: neue Spec `web/e2e/sign-in-help-design.spec.ts`; alle umgebauten Dateien stehen in `REBUILT` (`web/tests/catalog-rules.test.ts`).
+- Offen: `RecoveryIssue.svelte` (Konten-Verwaltung in den Einstellungen) hat noch ein eigenes Kontrollkästchen; gehört zum Umbau der Einstellungen.
+
 ## 22.12.2026: Plätze oben in „Jetzt“, „Jetzt“ wieder in der Navigation (`DF6045E5`, f-16ebdb78, Branch `brain/df6045e5-jetzt-plaetze`; kein Deploy)
 
 - Vorher geprüft: Die Plätze-Seite war vorhanden (`/seats`), aber nur über „Für dich“ → „Weitere Ansichten“ erreichbar; „Jetzt“ nur über eine Zeile auf „Für dich“.
