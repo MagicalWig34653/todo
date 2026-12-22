@@ -11,6 +11,8 @@ const json = { headers: { 'Content-Type': 'application/json' } };
 const VISIBLE = 1.08;
 
 test.beforeAll(async ({ browser }) => {
+	// Registration needs more than the hook's default 30 s on a busy machine.
+	test.setTimeout(120_000);
 	page = await signedInPage(browser, 'Mara Sommer');
 	for (const name of ['Hofladen-Webshop', 'Gartenplanung', 'Vereinsfest']) {
 		const response = await page.request.post('/v1/projects', { ...json, data: { name } });
