@@ -93,3 +93,11 @@ test('a text field is as tall as a choice field', async ({ page }) => {
 	const height = (slot: string) => page.locator(`[data-testid="block-${slot}"] [data-slot="${slot}"]`).first().evaluate((el) => el.getBoundingClientRect().height);
 	expect(await height('input')).toBe(await height('select'));
 });
+test('with reduced motion a loading switch and loading ticks still look loading', async ({ page }) => {
+	await page.emulateMedia({ reducedMotion: 'reduce' });
+	await open(page);
+	await expect(page.getByTestId('block-segmented').locator('[aria-busy="true"] .busy-dot')).toHaveCount(3);
+	const ticks = page.getByTestId('block-ticks');
+	const height = (bar: string) => ticks.locator(bar).first().locator('i').last().evaluate((el) => el.getBoundingClientRect().height);
+	expect(await height('[role="progressbar"][aria-busy="true"]')).toBeLessThan(await height('[role="progressbar"]:not([aria-busy])'));
+});

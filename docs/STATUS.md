@@ -33,6 +33,7 @@
 ## 22.12.2026: Neues Design v2, Grundlage und Komponentenkatalog (Karte `9C1AE0C6`, f-7c821217; Branch `brain/todolino-v2-foundation`, kein Deploy)
 
 - Fertig: Farben und Schrift v2 (ohne Doto), Bewegung in `lib/theme/motion.css`, Katalog in `lib/components/ui/`, Katalogseite `/catalog` (nur Entwicklungsserver), Regel in `docs/GESTALTUNG.md` und `CLAUDE.md` mit Prüftest.
+- Nachtrag aus der Teilprüfung (Branch `brain/todolino-v2-loading`): Umschalter (drei Punkte) und Striche (halbe Höhe) sind beim Laden auch mit „Bewegung reduzieren“ erkennbar; Test in `web/e2e/component-catalog.spec.ts`, 12 Tests auf Mac und Linux grün.
 - Als Nächstes: Übersicht und Board mit dem Katalog bauen; Menüzeile, Dialog, leeren Zustand beim Seitenumbau nach `ui/` verschieben; `DotMeter` und `DayMeter` durch `Ticks` ersetzen.
 - Vergleichsbilder der Katalogseite neu erzeugen: `npx playwright test e2e/component-catalog.spec.ts --update-snapshots` (Mac) und dasselbe im Container `mcr.microsoft.com/playwright:v1.65.0-noble` (Linux).
 
@@ -40,7 +41,7 @@
 
 - Ab 768 px: schmale Geräteleiste (Zeichen, Lochgitter, Sprechtaste, Tagesanzeige, Einstellungen) und schwebende Tafel (Name, Glocke, Aufgabe, Assistent, Bereiche, Projekte). Eingeklappt bleibt die Geräteleiste.
 - Die Sprechtaste ersetzt den Zeilenknopf „Mit dem Brain sprechen“; Einstellungen gibt es nur noch über die Taste unten.
-- Bei offenem Assistenten wird die Tafel unter 1280 px schmaler; unter 520 px Fensterhöhe zeigt die Tagesanzeige nur die Zahlen. Schon vorher eng und unverändert offen: Assistent und Leiste nebeneinander bei 768 px (Inhalt unter 100 px).
+- Unter 1280 px sind Leiste und Tafel zusammen so breit wie die alte Seitenleiste (288 px), der Inhalt behält seine Breite; ab 1280 px 360 px. Dunkel ist der aktive Eintrag wieder mit Balken markiert. Schmale Board-Karten zeigen die Zeitangaben eine Stufe kleiner (Nachbesserung nach rotem E2E-Lauf auf main). Unter 520 px Fensterhöhe zeigt die Tagesanzeige nur die Zahlen. Schon vorher eng und unverändert offen: Assistent und Leiste nebeneinander bei 768 px (Inhalt unter 100 px).
 - Handy unverändert; dafür liegt Lino nur ein Vorschlagsbild vor, Entscheidung offen.
 - Prüfungen: `web/tests/day-progress.test.ts`, `web/tests/design-tokens.test.ts`, `web/e2e/sidebar-floating.spec.ts`.
 - Nicht Teil davon: `docs/GESTALTUNG.md`, Grundbausteine, Übersicht und Board (folgen); die Punkte-Optik bleibt.
