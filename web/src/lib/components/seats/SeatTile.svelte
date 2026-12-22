@@ -108,7 +108,7 @@
 			{/if}
 			{#if waiting}
 				<div
-					class={['flex min-w-0 flex-col gap-1 rounded-xl px-3 py-2', waiting.mine ? 'surface-well border-l-4 border-signal' : 'surface-well']}
+					class={['flex min-w-0 flex-col gap-1 rounded-xl px-3 py-2', waiting.mine ? 'surface-well border-l-4 border-warning' : 'surface-well']}
 					data-testid="seat-waiting-for"
 					data-mine={waiting.mine || undefined}
 				>

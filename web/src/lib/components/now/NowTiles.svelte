@@ -39,7 +39,7 @@
 		<li data-testid="now-tile" data-tile={tile.id}>
 			{#if tile.count > 0}
 				<Card
-					class={base}
+					class={[base, 'cursor-pointer']}
 					aria-label={t('now.tile.label', { label: t(look[tile.id].label), count: tile.count })}
 					onclick={() => onpick(tile.id)}>{@render inner(tile.id, tile.count)}</Card>
 			{:else}

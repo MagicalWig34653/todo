@@ -103,7 +103,7 @@
 		<div
 			class={[
 				'surface-well relative flex flex-col gap-1.5 rounded-2xl border-2 border-dashed px-4 py-3 transition-colors',
-				over && dropAction ? 'border-ui-accent' : slot.state === 'free' ? 'border-ui-accent/60' : 'border-transparent'
+				over && dropAction ? 'border-ui-accent !bg-ui-accent-soft' : slot.state === 'free' ? 'border-ui-accent/60' : 'border-transparent'
 			]}
 			role="group"
 			aria-labelledby="seats-queue-slot"
@@ -124,7 +124,7 @@
 			{#if dragged}
 				<!-- Over the box, not instead of its text: the drop target keeps its size while a tile is dragged. -->
 				<p
-					class={['absolute inset-0 flex items-center justify-center rounded-[10px] px-3 text-center text-sm font-semibold', dropAction ? 'surface-module text-foreground' : 'surface-module text-muted-foreground']}
+					class={['absolute inset-0 flex items-center justify-center rounded-[10px] px-3 text-center text-sm font-semibold', 'surface-module', dropAction ? 'text-foreground' : 'text-muted-foreground']}
 					aria-live="polite"
 					data-testid="queue-drop-hint"
 				>

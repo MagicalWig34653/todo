@@ -78,7 +78,7 @@
 					<li class="flex gap-2.5 py-2 text-sm" data-testid="now-done-item">
 						<CircleCheck class="text-success mt-0.5 size-4 shrink-0 max-menu:mt-3" aria-hidden="true" />
 						<div class="flex min-w-0 flex-1 flex-col @lg:flex-row @lg:items-baseline @lg:justify-between @lg:gap-3">
-							<Button variant="link" class="h-auto w-full justify-start px-0 text-left text-foreground whitespace-normal [overflow-wrap:anywhere] max-menu:min-h-10 min-w-0 min-h-6 font-normal @lg:w-auto" onclick={() => cardDetail.open({ type: 'task', id: d.taskID })}>{d.title}</Button>
+							<Button variant="link" class="h-auto w-full justify-start px-0 text-left text-foreground whitespace-normal [overflow-wrap:anywhere] max-menu:min-h-10 min-w-0 min-h-6 font-normal shrink @lg:w-auto" onclick={() => cardDetail.open({ type: 'task', id: d.taskID })}>{d.title}</Button>
 							<span class="text-muted-foreground flex shrink-0 flex-wrap items-center gap-x-1 text-xs"><ProjectMark id={d.projectID} />{d.projectName} · {t('now.block.doneAgo', { time: relativeWhen(d.doneAt, now) })}</span>
 						</div>
 					</li>

@@ -553,7 +553,7 @@
 	{/if}
 {/snippet}
 
-<div class="pipeline-root @container/pipeline" data-testid="pipeline-view" data-pause={!animationActive || undefined}>
+<div class="@container/pipeline" data-testid="pipeline-view" data-pause={!animationActive || undefined}>
 	<header class="pipeline-head">
 		<div class="pipeline-title">
 			<h2 class="text-2xl leading-tight font-semibold tracking-tight sm:text-[28px]" data-testid="view-heading">{t('pipelineOverview.title')}</h2>
@@ -1081,6 +1081,12 @@
 	.station-preview :global(.preview-entry),
 	.pipeline-list :global(.preview-entry) { background: var(--well); }
 	.station-waiting .stage-title { font-size: 0.82rem; }
+	/* Plain heads sit inside a module: no second card around them, but the jam stack stays. */
+	.station-ready > :global(.stage-head:not([data-stack])),
+	.station-test > :global(.stage-head:not([data-stack])),
+	.station-review > :global(.stage-head:not([data-stack])),
+	.track-station > .station > :global(.stage-head:not([data-stack])) { box-shadow: none; }
+	.station > :global(button.stage-head):hover { border-color: var(--ui-accent); }
 	.review-diamond {
 		display: grid;
 		width: 1rem;
@@ -1501,7 +1507,7 @@
 		.station-work { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-start; }
 		.station-work > :global(.stage-head),
 		.station-waiting { flex: 1 1 128px; width: auto; }
-		.station-work > :global(.stage-head) { min-height: 36px; padding: 4px 2px; border-color: transparent; background: transparent; }
+		.station-work > :global(.stage-head) { min-height: 36px; padding: 4px 2px; border-color: transparent; background: transparent; box-shadow: none; }
 		.station-work > :global(.stage-head):hover { border-color: var(--ui-accent); }
 		.work-list { flex: 0 0 100%; gap: 9px; margin-top: 4px; min-width: 0; }
 		:global(.work-item) { gap: 9px; min-height: 58px; padding: 6px 10px; }
