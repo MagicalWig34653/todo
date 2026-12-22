@@ -1,0 +1,14 @@
+✔ offers three to four variants (0.541125ms)
+✔ large marks use 6 to 10 dots along the check or grid edge (0.060083ms)
+✔ small marks are redrawn with fewer dots and keep an accent dot (0.062583ms)
+✔ every dot stays inside the icon (3.123958ms)
+✔ accent colors are not the usual blue or violet (0.193459ms)
+✔ comparison sheets are rendered for dark and light (0.4ms)
+ℹ tests 6
+ℹ suites 0
+ℹ pass 6
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 436.761084
