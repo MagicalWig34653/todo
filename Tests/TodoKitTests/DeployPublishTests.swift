@@ -709,7 +709,11 @@ final class FakeGitHub: GitHubTransport, @unchecked Sendable {
         case ("GET", _) where path.hasPrefix("/compare/"):
             let ends = path.dropFirst("/compare/".count).components(separatedBy: "...")
             guard ends.count == 2, commits[ends[0]] != nil, let head = refs[ends[1]] ?? (commits[ends[1]] != nil ? ends[1] : nil) else { return answer(404, ["message": "Not Found"]) }
-            return answer(200, ["status": ends[0] == head ? "identical" : isAncestor(ends[0], of: head) ? "ahead" : "diverged"])
+            // Like GitHub: the nearest commit both sides hold.
+            var queue = [ends[0]]
+            while !queue.isEmpty, queue[0] != head, !isAncestor(queue[0], of: head) { queue += commits[queue.removeFirst()]?.parents ?? [] }
+            return answer(200, ["status": ends[0] == head ? "identical" : isAncestor(ends[0], of: head) ? "ahead" : "diverged",
+                               "merge_base_commit": ["sha": queue.first ?? ""]])
         case ("GET", _) where path.hasPrefix("/git/commits/"):
             guard let c = commits[String(path.dropFirst("/git/commits/".count))] else { return answer(404, ["message": "Not Found"]) }
             return answer(200, ["sha": String(path.dropFirst("/git/commits/".count)), "tree": ["sha": treeSHA(c.files, "")],

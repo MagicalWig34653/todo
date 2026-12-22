@@ -242,6 +242,30 @@ struct DeployUploadService: Sendable {
         return [:]
     }
 
+    /// The commit each server path was last uploaded from, and the commit of the newest upload of all. Runs that were rolled back
+    /// do not count, nor do files that only went up in sections. An older commit is always safe as the start of a pull request.
+    func uploadedCommits(_ targetID: UUID, endpoint: String) async throws -> (byPath: [String: String], latest: String?) {
+        let runs = try await DeployPlan.query(on: db).filter(\.$targetID == targetID).filter(\.$runNumber > 0).filter(\.$wrote == true)
+            .sort(\.$runNumber, .descending).limit(200).all()
+        var undone = Set<UUID>(), written: [String: String] = [:], seen: [String: String] = [:], latest: String?
+        // Newest first: a rollback is met before the run it took back, and a taken-back rollback takes nothing back.
+        for run in runs where !undone.contains(try run.requireID()) {
+            if run.kind == "rollback" {
+                if let source = run.sourcePlanID { undone.insert(source) }
+                continue
+            }
+            guard let ref = run.ref, GitHubRepoClient.isObjectID(ref), let data = try? run.planData(), data.endpointDigest == endpoint else { continue }
+            latest = latest ?? ref
+            let partial = Set(data.partialPaths ?? [])
+            for path in data.written where !partial.contains(path) && written[path] == nil { written[path] = ref }
+            // Never written because the server already held it: the oldest run that knew the file.
+            if let text = run.manifest, let stored = try? JSONDecoder().decode(DeployStoredManifest.self, from: Data(text.utf8)) {
+                for path in stored.files.keys where !partial.contains(path) { seen[path] = ref }
+            }
+        }
+        return (seen.merging(written) { _, last in last }, latest)
+    }
+
     static let waitingLimit = 100
 
     /// The waiting plans of these projects for `user`: only projects with the deploy right (role "edit", as in `approve`), oldest
@@ -429,13 +453,13 @@ struct DeployUploadService: Sendable {
 
     private func store(_ t: DeployTarget, kind: String, outcome: DeployPlanOutcome, contents: [Int: Data], baseRun: Int,
                        source: UUID? = nil, ref: String? = nil, note: String? = nil, taskIDs: [UUID] = [],
-                       github: DeploySourceDTO? = nil, commitTitle: String? = nil) async throws -> DeployPlan {
+                       github: DeploySourceDTO? = nil, commitTitle: String? = nil, partialPaths: [String]? = nil) async throws -> DeployPlan {
         var summary = outcome.summary
         summary.blocked = outcome.blockers.count
         let data = DeployPlanData(items: outcome.items, blockers: outcome.blockers, findings: Array(outcome.findings.prefix(DeployUploadLimits.maxListed)),
                                   summary: summary, observed: outcome.observed, manifest: outcome.manifest,
                                   targetDigest: Self.targetDigest(t), endpointDigest: Self.endpointDigest(t), baseRun: baseRun, taskIDs: taskIDs,
-                                  github: github, commitTitle: commitTitle)
+                                  partialPaths: partialPaths, github: github, commitTitle: commitTitle)
         let p = DeployPlan()
         p.id = UUID(); p.targetID = try t.requireID(); p.kind = kind; p.state = "planned"; p.sourcePlanID = source; p.ref = ref; p.note = note
         try p.setData(data)
@@ -586,7 +610,8 @@ struct DeployUploadService: Sendable {
             out.summary.upload = kept.filter { $0.action == "upload" }.count
             out.summary.skipped = out.findings.count
             let p = try await store(t, kind: "upload", outcome: out, contents: contents, baseRun: baseRun, ref: source?.info.commit ?? ref,
-                                    note: note, taskIDs: taskIDs, github: source?.info, commitTitle: source?.commitTitle)
+                                    note: note, taskIDs: taskIDs, github: source?.info, commitTitle: source?.commitTitle,
+                                    partialPaths: request.partial?.map(\.path))
             return DeployPlanResult(ok: true, code: nil, missing: nil, plan: try await dto(p, target: t))
         } catch let e as GitHubError {
             targets.logGitHub(t, e)
