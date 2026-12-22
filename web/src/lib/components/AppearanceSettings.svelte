@@ -24,7 +24,7 @@
 			invalid = false;
 		} else invalid = true;
 	}
-	const seg = 'min-h-9 flex-1 rounded-md px-3 text-sm font-medium transition-colors aria-checked:bg-ui-accent aria-checked:text-ui-accent-foreground aria-checked:glow-accent hover:bg-muted aria-checked:hover:bg-ui-accent';
+	const seg = 'min-h-9 flex-1 rounded-md px-3 text-sm font-medium transition-colors aria-checked:bg-ui-accent aria-checked:text-ui-accent-foreground aria-checked:glow-accent hover:bg-accent aria-checked:hover:bg-ui-accent';
 </script>
 
 <Panel title={t('appearance.title')} description={t('appearance.description')}>

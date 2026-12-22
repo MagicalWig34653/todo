@@ -58,7 +58,7 @@
 						{#each list as team (team.teamID)}
 							{@const id = `seats-visibility-${team.teamID}`}
 							<li>
-								<label class="hover:bg-muted max-menu:min-h-11 flex cursor-pointer items-center gap-2 rounded-lg px-1.5 py-1.5" for={id}>
+								<label class="hover:bg-accent max-menu:min-h-11 flex cursor-pointer items-center gap-2 rounded-lg px-1.5 py-1.5" for={id}>
 									<input
 										{id}
 										type="checkbox"

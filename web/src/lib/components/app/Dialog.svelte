@@ -98,7 +98,7 @@
 			{#if !large}
 			<div class="mb-3 flex items-center justify-between gap-2">
 				<h2 class="min-w-0 text-base font-semibold [overflow-wrap:anywhere]">{title}</h2>
-				<button type="button" class="text-muted-foreground hover:bg-muted hit-area relative inline-flex size-8 shrink-0 items-center justify-center rounded-lg" aria-label={t('common.close')} onclick={() => (open = false)}>
+				<button type="button" class="text-muted-foreground hover:bg-accent hit-area relative inline-flex size-8 shrink-0 items-center justify-center rounded-lg" aria-label={t('common.close')} onclick={() => (open = false)}>
 					<X class="size-4" aria-hidden="true" />
 				</button>
 			</div>

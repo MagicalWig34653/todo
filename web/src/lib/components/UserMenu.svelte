@@ -19,7 +19,7 @@
 
 <button
 	type="button"
-	class={['hover:bg-muted flex min-w-0 items-center gap-2 rounded-lg text-left aria-[current=page]:bg-ui-accent-soft', wide ? 'min-h-10 w-full p-1 px-1.5' : 'p-[min(0.25rem,4px)]']}
+	class={['hover:bg-accent flex min-w-0 items-center gap-2 rounded-lg text-left aria-[current=page]:bg-ui-accent-soft', wide ? 'min-h-10 w-full p-1 px-1.5' : 'p-[min(0.25rem,4px)]']}
 	aria-label={wide ? undefined : label}
 	title={label}
 	aria-current={active ? 'page' : undefined}

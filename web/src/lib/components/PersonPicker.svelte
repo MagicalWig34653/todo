@@ -61,7 +61,7 @@
 			<ul class="flex flex-col rounded-md border" data-testid="person-results">
 				{#each results as u (u.id)}
 					<li>
-						<button type="button" class="hover:bg-muted w-full px-2 py-1.5 text-left text-sm" onclick={() => pick(u)}>{u.displayName}</button>
+						<button type="button" class="hover:bg-accent w-full px-2 py-1.5 text-left text-sm" onclick={() => pick(u)}>{u.displayName}</button>
 					</li>
 				{/each}
 			</ul>

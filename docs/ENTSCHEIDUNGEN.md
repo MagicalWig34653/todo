@@ -136,6 +136,7 @@
 - [STATUS.md bleibt kurz (20.12.2026, Karte 94D54719)](#statusmd-bleibt-kurz-20122026-karte-94d54719)
 - [22.12.2026: Übersicht mit Widgets, Konzept (Karte 6D4BB1C9)](#22122026-übersicht-mit-widgets-konzept-karte-6d4bb1c9)
 - [22.12.2026: Gestaltung der ganzen App, Grundlage (f-7e01a5b0)](#22122026-gestaltung-der-ganzen-app-grundlage-karte-gestaltung-der-ganzen-app-f-7e01a5b0)
+- [22.12.2026: Überfahren nutzt überall die Fläche `hover` (Karte 2BBC71DF)](#22122026-überfahren-nutzt-überall-die-fläche-hover-karte-2bbc71df)
 
 ## Bestätigte Nutzervorgaben
 
@@ -1213,6 +1214,11 @@ Schlägt die Buchung fehl, wird nur gewarnt (Betrag im Log), ohne Wiederholung; 
 - **Grenze:** Teil-Uploads, die vor dieser Änderung liefen, sind nicht als Teil-Upload gekennzeichnet.
 - **Holen vor Hochladen:** Bei gemischter Auswahl öffnet die PWA zuerst den Pull Request. Das Hochladen bleibt eine eigene Rückfrage; Schließen oder Fehlschlag ändert am Pull Request nichts.
 - **Nicht geändert:** `pull_server_changes` (Holen ohne GitHub-App) nimmt ohne `baseCommit` weiter die Spitze des Standard-Branches.
+
+## 22.12.2026: Überfahren nutzt überall die Fläche `hover` (Karte 2BBC71DF)
+
+- Entscheidung: Jeder Überfahr- und Aufgeklappt-Zustand nutzt `bg-accent` (Token `hover`), nie `bg-muted`; `muted` ist die abgesenkte Fläche und auch die der Seitenleiste. Hell ist `hover` dafür etwas dunkler (`#e3e5ea`); `web/tests/design-tokens.test.ts` verlangt einen sichtbaren Abstand zu `panel`, `raised` und `sunken`.
+- Grund: Linos Meldung vom 22.12., der Überfahr-Effekt in der Seitenleiste fehlte.
 
 ## Regelwerk in Todolino: Konzeptentscheidungen (05.12.2026, Karte 3C7CD471)
 

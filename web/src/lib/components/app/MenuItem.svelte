@@ -32,7 +32,7 @@
 	aria-pressed={pressed}
 	data-testid={testid}
 	class={cn(
-		'flex min-h-9 w-full items-center gap-2 rounded-lg px-2.5 text-left text-sm transition-colors hover:bg-muted disabled:opacity-50',
+		'flex min-h-9 w-full items-center gap-2 rounded-lg px-2.5 text-left text-sm transition-colors hover:bg-accent disabled:opacity-50',
 		danger && 'text-destructive',
 		active && 'bg-muted font-medium'
 	)}

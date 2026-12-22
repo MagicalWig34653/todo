@@ -96,7 +96,7 @@
 	<textarea
 		bind:value={draft}
 		rows="1"
-		class="field-sizing-content hover:bg-muted/50 focus:bg-background focus:border-input w-full min-w-0 resize-none rounded-lg border border-transparent px-2 py-1 text-2xl leading-tight font-semibold tracking-tight [overflow-wrap:anywhere] outline-none focus-visible:ring-2 focus-visible:ring-ring/40 md:text-[1.7rem]"
+		class="field-sizing-content hover:bg-accent focus:bg-background focus:border-input w-full min-w-0 resize-none rounded-lg border border-transparent px-2 py-1 text-2xl leading-tight font-semibold tracking-tight [overflow-wrap:anywhere] outline-none focus-visible:ring-2 focus-visible:ring-ring/40 md:text-[1.7rem]"
 		aria-label={t('card.title.edit')}
 		readonly={!editable}
 		data-testid="card-title"
@@ -121,7 +121,7 @@
 {:else}
 	<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 	<div
-		class={['hover:bg-muted/50 -mx-2 flex min-h-9 shrink-0 items-start gap-3 rounded-lg px-2 py-1.5', editable && 'cursor-text']}
+		class={['hover:bg-accent -mx-2 flex min-h-9 shrink-0 items-start gap-3 rounded-lg px-2 py-1.5', editable && 'cursor-text']}
 		role={editable ? 'button' : undefined}
 		tabindex={editable ? 0 : undefined}
 		aria-label={editable ? t('card.description.edit') : undefined}
