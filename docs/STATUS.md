@@ -1,5 +1,14 @@
 # Status
 
+## 22.12.2026: Schwebende Seitenleiste in Geräteform (Karte `2BBC71DF`, f-111eef72; Branch `brain/todolino-floating-sidebar`, kein Deploy)
+
+- Ab 768 px: schmale Geräteleiste (Zeichen, Lochgitter, Sprechtaste, Tagesanzeige, Einstellungen) und schwebende Tafel (Name, Glocke, Aufgabe, Assistent, Bereiche, Projekte). Eingeklappt bleibt die Geräteleiste.
+- Die Sprechtaste ersetzt den Zeilenknopf „Mit dem Brain sprechen“; Einstellungen gibt es nur noch über die Taste unten.
+- Bei offenem Assistenten wird die Tafel unter 1280 px schmaler; unter 520 px Fensterhöhe zeigt die Tagesanzeige nur die Zahlen. Schon vorher eng und unverändert offen: Assistent und Leiste nebeneinander bei 768 px (Inhalt unter 100 px).
+- Handy unverändert; dafür liegt Lino nur ein Vorschlagsbild vor, Entscheidung offen.
+- Prüfungen: `web/tests/day-progress.test.ts`, `web/tests/design-tokens.test.ts`, `web/e2e/sidebar-floating.spec.ts`.
+- Nicht Teil davon: `docs/GESTALTUNG.md`, Grundbausteine, Übersicht und Board (folgen); die Punkte-Optik bleibt.
+
 ## 22.12.2026: Überfahren wieder sichtbar (Karte `2BBC71DF`, f-111eef72; Branch `brain/todolino-sidebar-hover`, kein Deploy)
 
 - Behoben: Seitenleiste, Glocke, Projektliste und alle übrigen Zeilen heben sich beim Überfahren wieder ab, hell und dunkel. Prüfungen: `web/tests/design-tokens.test.ts`, `web/e2e/sidebar-hover.spec.ts`. Nächster Schritt: schwebende Seitenleiste (zweiter PR); die Punkte-Optik bleibt (Lino, 22.12. 16:13).

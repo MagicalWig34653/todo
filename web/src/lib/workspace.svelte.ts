@@ -18,6 +18,8 @@ import { descendantIDs, modeOfPrefs, MAX_APPLY_SUBPROJECTS, defaultPrefs, displa
 class Workspace {
 	projects = $state<Project[]>([]);
 	tasks = $state<Task[]>([]);
+	/** True once `tasks` came from the server, so an empty list really means "no tasks". */
+	tasksLoaded = $state(false);
 	teams = $state<Team[]>([]);
 	/** Team to show when "Einstellungen › Teams" opens next (a team row in the project tree); TeamsView takes and clears it. */
 	focusTeamID = $state<string | null>(null);
@@ -112,6 +114,7 @@ class Workspace {
 		this.projectsFailed = false;
 		this.prefsLoaded = false;
 		this.#tasksAt = 0;
+		this.tasksLoaded = false;
 		this.#prefsAt = 0;
 		this.#metaLoaded = false;
 		this.#metaLoading = null;
@@ -141,6 +144,7 @@ class Workspace {
 		if (gen !== this.#gen) return;
 		this.tasks = tasks;
 		this.#tasksAt = Date.now();
+		this.tasksLoaded = true;
 	}
 	#tasksAt = 0;
 	/** Opening a list view: the live refresh keeps `tasks` current, so only a missing or old copy is fetched again. */
@@ -237,6 +241,7 @@ class Workspace {
 		if (tasks.status === 'fulfilled' && this.tasks === was.t) {
 			if (!sameList(this.tasks, tasks.value)) this.tasks = tasks.value;
 			this.#tasksAt = Date.now();
+		this.tasksLoaded = true;
 		}
 		if (teams.status === 'fulfilled' && this.teams === was.m && this.invitations === was.i) {
 			if (!sameList(this.teams, teams.value[0])) this.teams = teams.value[0];
