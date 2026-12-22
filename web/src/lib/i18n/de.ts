@@ -426,7 +426,7 @@ export const de = {
 	'appearance.mode.light': 'Hell',
 	'appearance.mode.dark': 'Dunkel',
 	'appearance.accent': 'Akzentfarbe',
-	'appearance.accent.hint': 'Für Schaltflächen, aktive Navigation und Fokus. Dunkle Farben tragen weißen Text.',
+	'appearance.accent.hint': 'Für Verweise, Auswahlmarken, aktive Navigation und Fokus. Dunkle Farben tragen weißen Text.',
 	'appearance.accent.names': 'Blau,Türkis,Violett,Grün,Orange,Pink,Graphit,Indigo,Marine,Purpur,Magenta,Karmesin,Waldgrün,Petrol,Bronze,Wein,Schiefer,Kakao,Olive,Ozean,Tinte',
 	'appearance.accent.custom': 'Eigene Farbe (#RRGGBB)',
 	'appearance.accent.apply': 'Übernehmen',

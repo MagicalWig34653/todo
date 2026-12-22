@@ -1257,3 +1257,11 @@ Konzept `docs/konzept-regelwerk.md`, noch nicht gebaut; F1–F7 darin entscheide
 - Grund: Regeltexte vom Server werden nie ausgeführt; der geprüfte Agent kann seine Regel nicht ändern.
 
 - Nachtrag 22.12.2026: Lino hat das Konzept-Review `D0511D7D` angenommen, ohne zwischen Variante A und B zu wählen; gebaut wird Variante A (Reiter „Regeln“, Empfehlung). Grund: angenommene Empfehlung, keine zweite Lösung.
+
+## 22.12.2026: Neues Design v2, Grundlage und Komponentenkatalog (Karte 9C1AE0C6, f-7c821217)
+
+- Optik v2 „Punkte und Gerät“ mit den Bewegungswerten aus `motion.html`; Doto entfällt. Grund: Linos Auftrag 22.12. 17:24.
+- Komponentenkatalog in `web/src/lib/components/ui/` nach dem Prinzip von shadcn, Katalogseite `/catalog` nur im Entwicklungsserver. Grund: Lino 22.12. 17:26, einheitlich und wiederverwendbar.
+- Haupttaste wie in v2 hell/dunkel statt Akzentfarbe; der Konto-Akzent bleibt für Verweise, Auswahlmarken und Fokus. Grund: die bestätigte Vorlage; in einer Stelle änderbar (`ui/button`).
+- Menüzeile, Dialog und leerer Zustand bleiben vorerst in `components/app/` und werden über `ui/` weitergereicht. Grund: ihre Nutzer gehören teils dem parallelen Seitenleisten-Auftrag (f-111eef72).
+- Bildvergleich der Katalogseite läuft gegen den Entwicklungsserver (eigener CI-Job im Playwright-Container), nicht gegen das Backend-Image; dort gibt es die Seite nicht.
