@@ -1,0 +1,15 @@
+✔ offers three to four variants (0.725167ms)
+✔ large marks use 6 to 10 dots along the check or grid edge (0.069125ms)
+✔ small marks are redrawn with fewer dots and keep an accent dot (0.088042ms)
+✔ every dot stays inside the icon (0.093541ms)
+✔ accent colors are not the usual blue or violet (0.086625ms)
+✔ comparison sheets are rendered for dark and light (0.098667ms)
+✔ follow-up B2 is grid draft B with a second row of dots under the check (0.110417ms)
+ℹ tests 7
+ℹ suites 0
+ℹ pass 7
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 856.575625
