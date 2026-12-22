@@ -1,5 +1,9 @@
 # Arbeitsplan
 
+## Checkpoint 22.12.2026 – „Für dich“ im neuen Design (`5ED46CE1`, f-b9cde45b)
+
+Zweig `brain/v2-for-you` (Stand in [STATUS](STATUS.md)). Weiter: betroffene und volle E2E, Bilder, PR, CI, Merge. Danach `Status` aus dem Katalog statt `Badge` für die Ampel, sobald auf `main`.
+
 ## Checkpoint 22.12.2026 – Design v2, Grundlage (`9C1AE0C6`, f-7c821217)
 
 Grundlage und Komponentenkatalog stehen (siehe STATUS). Nächster Schritt: Übersicht und Board auf den Katalog umbauen und in `web/tests/catalog-rules.test.ts` (`REBUILT`) eintragen.

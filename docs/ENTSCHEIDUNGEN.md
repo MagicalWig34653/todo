@@ -1283,3 +1283,10 @@ Konzept `docs/konzept-regelwerk.md`, noch nicht gebaut; F1–F7 darin entscheide
 - Technisch entschieden: `colorScheme` bekommt den Wert `cream` (Kontoeinstellung, REST und MCP); `light` bedeutet ab jetzt Hellgrau, wer „Hell“ gewählt hatte, bekommt es ohne Umstellung.
 - Blasser Text ist dunkler als im Entwurf (`#505359` statt `#5a5d64`): auf dem Grau erreichte der Entwurf nur 4,31:1.
 
+
+## 22.12.2026: „Für dich“ im neuen Design (Karte 5ED46CE1, f-b9cde45b)
+
+- Die erste Antwort einer Rückfrage (und die erste Aktion einer Karte) ist die dunkle bzw. helle Haupttaste, wie „Ja“ in der Vorlage. Grund: Agenten stellen die Empfehlung an den Anfang; Fragen sehen damit auf „Für dich“, im Kartenfenster und im Überblick gleich aus.
+- Status als Ampel mit Wort: „Überfällig“ und „Blockiert“ rot, wartet auf Entscheidung gelb, offene Aufgabe grau.
+- Die Antwort- und Review-Bausteine in `components/overview/` werden auch vom Kartenfenster und vom Projekt-Überblick genutzt und sehen dort jetzt genauso aus (eine Umsetzung).
+- Der Umschalter „Nur an mich / Ganzes Team“ ist der Katalog-Umschalter; Tests finden ihn über die Beschriftung statt über eigene Test-IDs.
