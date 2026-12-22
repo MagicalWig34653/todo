@@ -145,7 +145,7 @@
 </script>
 
 {#snippet sectionToggle(open: boolean, toggle: () => void, label: string)}
-	<Button variant="ghost" size="icon-xs" class="hit-area text-muted-foreground" aria-label={t('common.toggleSection', { name: label })} aria-expanded={open} onclick={toggle}>
+	<Button variant="ghost" size="icon-xs" class="hit-area text-muted-foreground aria-expanded:bg-transparent" aria-label={t('common.toggleSection', { name: label })} aria-expanded={open} onclick={toggle}>
 		<ChevronDown class={['size-4 transition-transform', !open && '-rotate-90']} aria-hidden="true" />
 	</Button>
 {/snippet}

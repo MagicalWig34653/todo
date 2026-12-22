@@ -28,3 +28,22 @@ describe('project head look', () => {
 		expect(source).toContain('sm:text-[2.625rem]');
 	});
 });
+
+describe('findings of the second reviewer', () => {
+	const read = (path: string) => readFileSync(new URL(`../src/lib/components/${path}`, import.meta.url), 'utf8');
+	it('frames what waits for the person with a border, since surface classes override a ring', () => {
+		for (const file of ['assistant/AssistantAction.svelte', 'chat/ChatQuestion.svelte']) {
+			expect(read(file)).toContain('border-signal border-2');
+			expect(read(file)).not.toContain('ring-signal');
+		}
+	});
+	it('keeps the description free of a border, so its measured height fits', () => {
+		expect(read('ProjectPage.svelte')).toMatch(/shadow-none! [^"]*border-0/);
+	});
+	it('still explains on hover why the name cannot be changed', () => {
+		expect(read('ProjectPage.svelte')).toContain('disabled:pointer-events-auto');
+	});
+	it('does not box the arrow of an open section', () => {
+		expect(read('ProjectSections.svelte')).toContain('aria-expanded:bg-transparent');
+	});
+});

@@ -102,7 +102,7 @@
 </script>
 
 <section
-	class={['flex flex-col gap-2 rounded-2xl p-3 text-sm', proposed ? 'surface-module ring-signal ring-2' : action.state === 'sent' ? 'bg-success-soft' : 'surface-well']}
+	class={['flex flex-col gap-2 rounded-2xl p-3 text-sm', proposed ? 'surface-module border-signal border-2' : action.state === 'sent' ? 'bg-success-soft' : 'surface-well']}
 	aria-label={view.title}
 	data-testid="assistant-action"
 	data-kind={action.kind}
@@ -123,7 +123,7 @@
 	{/if}
 	{#if picking && proposed}
 		<div class="surface-well flex flex-col gap-1 rounded-xl p-2" data-testid="assistant-action-picker">
-			<Input type="search" bind:value={query} class="surface-module min-h-11 text-base" placeholder={t('assistantChat.action.search')} aria-label={t('assistantChat.action.search')} />
+			<Input type="search" bind:value={query} class="bg-raised! min-h-11 text-base" placeholder={t('assistantChat.action.search')} aria-label={t('assistantChat.action.search')} />
 			<ul class="flex max-h-56 flex-col overflow-auto">
 				{#each matches as c (c.id)}
 					<li><Button variant="ghost" class="h-auto min-h-11 w-full justify-start px-2 text-left font-normal whitespace-normal" disabled={busy} data-testid="assistant-action-card" onclick={() => pick(c.id)}>{c.title}</Button></li>

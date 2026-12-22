@@ -461,7 +461,7 @@
 							onblur={saveTitle}
 						/>
 					{:else}
-						<Button variant="link" class="text-foreground block h-auto max-w-full p-0 text-left text-[length:inherit] leading-[1.1] font-light tracking-[-0.035em] whitespace-normal [overflow-wrap:anywhere] hover:no-underline disabled:not-aria-busy:opacity-100" title={canEditProject ? t('project.renameHint') : needText('editProject')} disabled={!canEditProject} onclick={startTitle}>{project.name}</Button>
+						<Button variant="link" class="text-foreground block h-auto max-w-full p-0 text-left text-[length:inherit] leading-[1.1] font-light tracking-[-0.035em] whitespace-normal [overflow-wrap:anywhere] hover:no-underline disabled:not-aria-busy:opacity-100 disabled:pointer-events-auto" title={canEditProject ? t('project.renameHint') : needText('editProject')} disabled={!canEditProject} onclick={startTitle}>{project.name}</Button>
 					{/if}
 				</h2>
 			</div>
@@ -476,7 +476,7 @@
 				descEl = el;
 			}}
 			rows={1}
-			class="bg-transparent! shadow-none! mt-1 min-h-0 max-w-3xl resize-none px-0 py-0.5 text-[15px] hover:border-transparent"
+			class="bg-transparent! shadow-none! border-0 mt-1 min-h-0 max-w-3xl resize-none px-0 py-0.5 text-[15px] hover:border-transparent"
 			placeholder={t('tasks.descriptionPlaceholder')}
 			aria-label={t('project.description')}
 			data-testid="project-description"

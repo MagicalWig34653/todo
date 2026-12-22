@@ -16,7 +16,7 @@
 	const head = $derived(questionHeadText(question.askedByName ?? question.askedByLabel, forMe, question.askedByType === 'Person'));
 </script>
 
-<section class={['surface-module rounded-2xl p-3', forMe && 'ring-signal ring-2']} aria-label={head} data-testid="chat-question">
+<section class={['surface-module rounded-2xl p-3', forMe && 'border-signal border-2']} aria-label={head} data-testid="chat-question">
 	<p class="flex items-center gap-1.5 text-xs font-semibold">{#if forMe}<i class="bg-signal size-2 shrink-0 rounded-full" aria-hidden="true"></i>{/if}{head}</p>
 	<p class="mt-1.5 text-sm font-semibold break-words">{question.prompt}</p>
 	<p class="text-muted-foreground mt-1 text-xs">{t('chat.question.hint')}</p>
