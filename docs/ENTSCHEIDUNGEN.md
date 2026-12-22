@@ -136,6 +136,7 @@
 - [STATUS.md bleibt kurz (20.12.2026, Karte 94D54719)](#statusmd-bleibt-kurz-20122026-karte-94d54719)
 - [22.12.2026: Übersicht mit Widgets, Konzept (Karte 6D4BB1C9)](#22122026-übersicht-mit-widgets-konzept-karte-6d4bb1c9)
 - [22.12.2026: Logo, vier Punkt-Haken zur Wahl (Karte AB57FEDE)](#22122026-logo-vier-punkt-haken-zur-wahl-karte-ab57fede)
+- [22.12.2026: Hellgrau als Standard-Hell](#22122026-hellgrau-als-standard-hell)
 - [22.12.2026: Gestaltung der ganzen App, Grundlage (f-7e01a5b0)](#22122026-gestaltung-der-ganzen-app-grundlage-karte-gestaltung-der-ganzen-app-f-7e01a5b0)
 - [22.12.2026: Überfahren nutzt überall die Fläche `hover` (Karte 2BBC71DF)](#22122026-überfahren-nutzt-überall-die-fläche-hover-karte-2bbc71df)
 - [22.12.2026: Eine „erledigt“-Zeile je erledigter Karte im PWA-Projekt-Chat (Karte 6CE66748)](#22122026-eine-erledigt-zeile-je-erledigter-karte-im-pwa-projekt-chat-karte-6ce66748)
@@ -1194,6 +1195,16 @@ Schlägt die Buchung fehl, wird nur gewarnt (Betrag im Log), ohne Wiederholung; 
 - Grund: Am Handy waren nur Mo–Do sichtbar und Termine abgeschnitten, die Pille brach um, am Rechner standen zwei Auswahllisten übereinander.
 - Nachweis: `web/e2e/phone-calendar.spec.ts`.
 
+## 22.12.2026: Plätze stehen oben in „Jetzt“, „Jetzt“ ist fester Eintrag der Navigation (Karte DF6045E5)
+
+- Entscheidung (Lino 5.12.):
+  - „Jetzt“ zeigt oben die Plätze, darunter den bisherigen Inhalt. Eine eigene Seite „Plätze“ gibt es nicht mehr; `/seats` führt auf `/now`.
+  - Hauptnavigation: Für dich · Jetzt · Aufgaben · Projekte · Suche (Seitenleiste und Tableiste). Ergänzt „UX-Umbau Schritt 3“.
+  - Die Zeile „Jetzt · n warten auf dich“ auf „Für dich“ entfällt (zweiter Weg zum selben Ziel). Das ersetzt „Die Zeile ‚Jetzt‘ bleibt“ (07.12., Frage 013114EF) und die Zähl-Entscheidung zu dieser Zeile; die Zahl steht an „Für dich“ in der Navigation. Zurücknehmbar, falls Lino die Zeile behalten will.
+  - Eigene Platz-Kacheln zeigen wieder, woran der Platz arbeitet (Projekt, Karte mit Link) und die Marken wie „Konto #4“; interne Auftragsnummern (`f-…`) werden dort nicht gezeigt. Das übrige Lagebild (Einschätzung, Rückfrage, Verlauf, Fristen) bleibt in der Pipeline (12.12.).
+- Grund: Linos Wunsch zur Karte („wer woran arbeitet, mit Link zur Karte“, „Jetzt wieder in die Seitenleiste“); Regel „jede Funktion genau einmal“ (18.12.).
+- Nachweis: `web/e2e/now-seats.spec.ts`, Bilder `docs/screenshots/now-seats/`.
+
 ## 22.12.2026: Übersicht mit Widgets, Konzept (Karte 6D4BB1C9)
 
 - Vorschlag, noch nicht bestätigt (`docs/konzepte/dashboard-widgets.md`): Übersicht wird Startseite und ersetzt den kontoweiten „Überblick“; Board bleibt je Projekt; „im Plan“ aus Aufgaben- und Meilensteinterminen.
@@ -1272,3 +1283,10 @@ Konzept `docs/konzept-regelwerk.md`, noch nicht gebaut; F1–F7 darin entscheide
 - Die Abschnitte Heute, Anstehend, Als Nächstes, Eingang sind Katalogtasten in einer Mulde statt `Segmented`. Grund: `Segmented` kennt keine Reiter-Rolle und keine Zähler; beides sollte nicht wegfallen. Liste/Kalender nutzt `Segmented`.
 - „Zuletzt“ auf der Projektseite zeigt je Projekt „x von y erledigt“ mit Strichen, wie die Projektliste der Vorlage. Grund: Vorlage v3; gezählt werden die Aufgaben des Projekts selbst, ohne Unterprojekte.
 - Der Kalender (`CalendarView`) ist noch nicht umgebaut. Grund: eigener Umfang, ein paralleler Zweig arbeitet am Handy-Kalender.
+
+## 22.12.2026: Hellgrau als Standard-Hell
+
+- Bestätigt (Lino 22.12.2026): Hellgrau ist das Standard-Hell, die bisherigen Creme-Werte sind ein zusätzliches Design. Auswahl an der vorhandenen Stelle: Automatisch, Hellgrau, Creme, Dunkel.
+- Technisch entschieden: `colorScheme` bekommt den Wert `cream` (Kontoeinstellung, REST und MCP); `light` bedeutet ab jetzt Hellgrau, wer „Hell“ gewählt hatte, bekommt es ohne Umstellung.
+- Blasser Text ist dunkler als im Entwurf (`#505359` statt `#5a5d64`): auf dem Grau erreichte der Entwurf nur 4,31:1.
+
