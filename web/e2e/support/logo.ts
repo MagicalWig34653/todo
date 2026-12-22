@@ -1,4 +1,5 @@
-import { expect, type Locator } from '@playwright/test';
+import type { Locator } from '@playwright/test';
+import { expect } from './systemprotokolle';
 
 /** The logo draws its own rounded tile: the page must not cut anything off it (radius, clip path). */
 export async function expectWholeLogo(logo: Locator) {
