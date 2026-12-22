@@ -100,7 +100,7 @@ test('Z0: the button "Mit dem Brain sprechen" sits in the head of #brain; the fi
 	await page.goto('/brain');
 	const button = page.getByTestId('app-header').getByTestId('phone-entry');
 	await expect(button).toBeVisible();
-	await expect(button).toHaveText(/Mit dem Brain sprechen/);
+	await expect(button).toHaveAccessibleName('Mit dem Brain sprechen');
 	await expect(page.getByTestId('brain-empty')).toContainText('Zum Sprechen tippe oben auf „Mit dem Brain sprechen“.');
 	await button.click();
 	const consent = page.getByTestId('phone-consent');

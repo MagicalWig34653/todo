@@ -120,6 +120,27 @@ test('phone: the header has the Brain entry as a symbol only, in one row', async
 	await shot('kopfzeile-390-hell');
 });
 
+test('phone: with the Mac offline the symbol says so (dot, tooltip, screen reader) and the conversation shows the sentence', async () => {
+	await page.route('**/v1/me/voice-conversation', (route) => route.fulfill({ json: { allowed: true, routeConfigured: true, brainReachable: false } }));
+	await page.setViewportSize({ width: 390, height: 844 });
+	await page.goto('/');
+	const entry = page.getByTestId('app-header').getByTestId('phone-entry');
+	await expect(entry).toHaveAccessibleName('Mit dem Brain sprechen');
+	await expect(entry).toHaveAccessibleDescription('Mac offline');
+	await expect(entry).toHaveAttribute('title', /Mac offline: Das Brain liest deine Antworten/);
+	await shot('kopfzeile-mac-offline-390-hell');
+	if (SHOTS) {
+		await page.goto('/settings/appearance');
+		await page.getByTestId('mode-dark').click();
+		await page.goto('/');
+		await expect(entry).toHaveAccessibleDescription('Mac offline');
+		await shot('kopfzeile-mac-offline-390-dunkel');
+		await page.goto('/settings/appearance');
+		await page.getByTestId('mode-light').click();
+	}
+	await page.unroute('**/v1/me/voice-conversation');
+});
+
 test('desktop settings: one list to choose from, the sections of a page sit under its entry', async () => {
 	await page.setViewportSize({ width: 1280, height: 900 });
 	await page.goto('/settings/agent-access');

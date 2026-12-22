@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { phoneEntry } from '#lib/phoneEntry.svelte.js';
 	import { onDestroy, onMount } from 'svelte';
 	import { t } from '#lib/i18n/index.js';
 	import { capsuleTone, euro, euroSpoken, phase, routeName, type PhoneFailure, type PhoneFocus } from '#lib/phoneCall.js';
@@ -212,6 +213,7 @@
 					/>
 					<p class="text-center text-base font-semibold" role="status" aria-live="polite" data-testid="phone-status">{status.text}</p>
 					<p class="text-muted-foreground text-center text-[13px]" data-testid="phone-hint-ask">{t('phone.hint.ask')}</p>
+					{#if phoneEntry.macOffline}<p class="text-muted-foreground text-center text-[13px]" data-testid="phone-hint-mac">{t('phone.entry.note.macOffline')}</p>{/if}
 				</div>
 
 				<!-- The region exists before the text, so a screen reader announces a new answer also when the voice is muted. -->
