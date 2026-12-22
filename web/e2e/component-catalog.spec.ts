@@ -13,7 +13,7 @@ const shift = (page: Page, testid: string) =>
 
 test('the catalog shows every building block', async ({ page }) => {
 	await open(page);
-	for (const id of ['button', 'card', 'segmented', 'menu-item', 'input', 'select', 'dialog', 'dot-display', 'ticks', 'talk-key', 'empty-state'])
+	for (const id of ['button', 'card', 'segmented', 'menu-item', 'input', 'select', 'dialog', 'dot-display', 'ticks', 'talk-key', 'empty-state', 'badge', 'status', 'legend', 'switch', 'dial', 'stat-list', 'page-header', 'avatar'])
 		await expect(page.getByTestId(`block-${id}`)).toBeVisible();
 });
 
@@ -59,6 +59,33 @@ test('the dot screen comes to rest and draws nothing while idle', async ({ page 
 	const canvas = page.getByTestId('display-normal').locator('canvas');
 	await canvas.scrollIntoViewIfNeeded();
 	await expect(canvas).toHaveAttribute('data-moving', 'false', { timeout: 10_000 });
+});
+
+test('every status says its word and carries its own symbol', async ({ page }) => {
+	await open(page);
+	const chips = page.getByTestId('status-states').locator('[data-slot="status"]');
+	await expect(chips).toHaveText(['Offen', 'In Arbeit', 'Wartet auf dich', 'Fertig', '4 Tage zu spät']);
+	const symbols = await chips.locator('svg').evaluateAll((all) => all.map((svg) => svg.innerHTML));
+	expect(new Set(symbols).size).toBe(5);
+	// In a row it reads as text, not as something to press.
+	const hint = page.getByTestId('status-plain').locator('[data-slot="status"]').first();
+	expect(await hint.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe('rgba(0, 0, 0, 0)');
+});
+
+test('a switch is flipped with the keyboard and takes no press while loading', async ({ page }) => {
+	await open(page);
+	const toggle = page.getByTestId('switch-try');
+	await expect(toggle).not.toBeChecked();
+	await toggle.focus();
+	await page.keyboard.press('Space');
+	await expect(toggle).toBeChecked();
+	await expect(page.getByTestId('switch-loading')).toBeDisabled();
+});
+
+test('the dial tells its value and the dot screen names what is planned and late', async ({ page }) => {
+	await open(page);
+	await expect(page.getByTestId('dial-normal')).toHaveAttribute('aria-valuenow', '80');
+	await expect(page.getByTestId('display-planned')).toContainText('Heute');
 });
 
 test.describe('touch', () => {
