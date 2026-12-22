@@ -1,5 +1,6 @@
 <script lang="ts">
-	import DotMeter from '#lib/components/ui/DotMeter.svelte';
+	import Ticks from '#lib/components/ui/ticks/ticks.svelte';
+	import { Card } from '#lib/components/ui/card/index.js';
 	import { copyText } from '#lib/clipboard.js';
 	import { onMount, tick, untrack } from 'svelte';
 	import { forgetView, rememberView, seenView, viewStamp } from '#lib/viewCache.js';
@@ -237,6 +238,8 @@
 					? request?.createdAt
 					: task?.createdAt
 	);
+	/** Traffic light: green done, yellow being worked on or waiting, grey open. */
+	const statusDot: Record<TaskStatus, string> = { open: 'bg-muted-foreground', in_progress: 'bg-signal', in_review: 'bg-signal', done: 'bg-success' };
 	const percent = $derived(ctx ? percentOf(ctx.progress) : 0);
 
 	const tab = $derived(cardDetail.tab);
@@ -441,11 +444,10 @@
 			{#if !error.missing}<Button variant="outline" onclick={() => { error = null; void load(); }}>{t('common.retry')}</Button>{/if}
 		</div>
 	{:else if !data}
-		<div class="flex h-72 flex-col gap-3 p-5 motion-safe:animate-pulse" role="status" aria-label={t('common.loading')} data-testid="card-skeleton">
-			<div class="bg-muted h-6 w-1/3 rounded-lg"></div>
-			<div class="bg-muted h-4 w-2/3 rounded-lg"></div>
-			<div class="bg-muted h-32 w-full rounded-xl"></div>
-			<div class="bg-muted h-4 w-1/2 rounded-lg"></div>
+		<div class="flex h-72 flex-col gap-3 p-5" role="status" aria-label={t('common.loading')} data-testid="card-skeleton">
+			<Card loading />
+			<Card loading />
+			<Card loading class="h-32" />
 		</div>
 	{:else}
 		<!-- Phone: the main column dissolves (display: contents) so the properties come right after the title, before the tabs
@@ -454,17 +456,17 @@
 			<!-- Main column -->
 			<div class="flex min-w-0 flex-col gap-5 max-md:contents md:overflow-y-auto md:px-8 md:py-6 md:overscroll-contain" data-testid="card-main">
 				{#if confirmDelete && task}
-					<div class="border-destructive/30 bg-destructive/5 flex flex-wrap items-center justify-between gap-2 rounded-xl border p-3" role="alert" data-testid="card-delete-confirm">
+					<Card class="ring-destructive/40 flex shrink-0 flex-wrap items-center justify-between gap-2 ring-2" role="alert" data-testid="card-delete-confirm">
 						<p class="min-w-0 font-medium [overflow-wrap:anywhere]">{t('card.deleteConfirm', { title: task.title })}</p>
 						<span class="flex gap-2">
 							<Button size="sm" variant="destructive" data-testid="card-delete-yes" onclick={deleteTask}>{t('common.delete')}</Button>
 							<Button size="sm" variant="ghost" onclick={() => (confirmDelete = false)}>{t('common.cancel')}</Button>
 						</span>
-					</div>
+					</Card>
 				{/if}
 
 				{#if moving && task && targets.length > 0}
-					<form class="bg-muted/40 flex flex-col gap-2 rounded-xl border p-3" onsubmit={moveCard} data-testid="card-move">
+					<form class="surface-module flex shrink-0 flex-col gap-2 rounded-2xl p-4" onsubmit={moveCard} data-testid="card-move">
 						<label class="flex min-w-0 flex-col gap-1 font-medium" bind:this={moveSelect}>
 							{t('card.move.target')}
 							<Select bind:value={moveTarget} class="w-full min-w-0 font-normal" data-testid="card-move-target">
@@ -486,28 +488,29 @@
 					</form>
 				{/if}
 				{#if movedTo}
-					<p class="bg-muted/40 rounded-xl border p-3 font-medium [overflow-wrap:anywhere] outline-none" role="status" tabindex="-1" bind:this={movedNote} data-testid="card-move-done">{t('card.move.done', { project: movedTo })}</p>
+					<p class="surface-module shrink-0 rounded-2xl p-4 font-medium [overflow-wrap:anywhere] outline-none" role="status" tabindex="-1" bind:this={movedNote} data-testid="card-move-done">{t('card.move.done', { project: movedTo })}</p>
 				{/if}
 
 				{#if task && isTask}
 					<div class="flex items-start gap-3" data-testid="card-title-row">
-						<button
-							type="button"
+						<Button
+							variant="outline"
+							size="icon-sm"
 							role="checkbox"
 							aria-checked={task.status === 'done'}
 							aria-label={task.status === 'done' ? t('tasks.reopen') : t('tasks.done')}
 							disabled={statusBusy || !canEdit}
 							data-testid="card-done"
-							class={['hit-area relative mt-2 inline-flex size-6 shrink-0 items-center justify-center rounded-full border-2 transition-colors disabled:opacity-60', task.status === 'done' ? 'bg-success border-success text-white' : 'border-muted-foreground/60 hover:border-foreground']}
+							class={['hit-area mt-2 rounded-full border-2', task.status === 'done' ? 'bg-success border-success text-card bg-none' : 'border-muted-foreground'].join(' ')}
 							onclick={toggleDone}
 						>
-							{#if task.status === 'done'}<Check class="size-3.5" aria-hidden="true" />{/if}
-						</button>
+							{#if task.status === 'done'}<Check class="size-4" aria-hidden="true" />{/if}
+						</Button>
 						<div class="min-w-0 flex-1"><InlineEdit {task} field="title" editable={canEdit} onchanged={changed} /></div>
 					</div>
 				{:else}
 					<div class="flex min-w-0 flex-col gap-1.5">
-						<h2 class="text-2xl leading-tight font-semibold tracking-tight [overflow-wrap:anywhere] md:text-[1.7rem]" data-testid="card-title-static">{task?.title ?? request?.summary ?? title}</h2>
+						<h2 class="text-[1.75rem] leading-tight font-normal tracking-tight [overflow-wrap:anywhere] md:text-[2.125rem]" data-testid="card-title-static">{task?.title ?? request?.summary ?? title}</h2>
 					</div>
 				{/if}
 
@@ -516,8 +519,8 @@
 						<IdChip id={task?.id ?? request?.id ?? ''} kind="id.kind.card" testid="id-card" />
 						{#if task && isTask}
 							<!-- The current status, right under the title: a change from the menu shows here at once. -->
-							<span class={['inline-flex items-center gap-1.5 text-sm font-medium', task.status === 'in_review' ? 'text-warning' : task.status === 'in_progress' ? 'text-ui-accent' : task.status === 'done' ? 'text-success' : 'text-muted-foreground']} role="status" data-testid="card-status-head">
-								<span class="size-2 rounded-full bg-current" aria-hidden="true"></span><span class="sr-only">{t('card.side.status')}: </span>{t(`status.${task.status}` as MessageKey)}
+							<span class="surface-well inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-sm font-medium" role="status" data-testid="card-status-head">
+								<span class={['size-2 rounded-full', statusDot[task.status]]} aria-hidden="true"></span><span class="sr-only">{t('card.side.status')}: </span>{t(`status.${task.status}` as MessageKey)}
 							</span>
 						{/if}
 						{#if card.type === 'question' && data.question}<IdChip id={data.question.id} kind="id.kind.question" testid="id-question" />{/if}
@@ -561,7 +564,7 @@
 					>
 					{#if tab === 'overview'}
 					{#if card.type === 'question' && data.question && data.question.state !== 'open'}
-						<section class="bg-muted/40 flex flex-col gap-2 rounded-xl border p-3" data-testid="card-answer">
+						<section class="surface-module flex shrink-0 flex-col gap-2 rounded-2xl p-4" data-testid="card-answer">
 							<p class="text-muted-foreground text-xs"><Timestamp value={data.question.createdAt} label="time.asked" /></p>
 							<div class="min-w-0" data-testid="question-prompt"><Markdown text={data.question.prompt} ordered /></div>
 							{#if data.question.state === 'answered'}
@@ -600,14 +603,14 @@
 					{/if}
 
 					{#each withdrawnQuestions as q (q.id)}
-						<section class="bg-muted/40 flex flex-col gap-1.5 rounded-xl border p-3" data-testid="question-withdrawn">
+						<section class="surface-module flex shrink-0 flex-col gap-1.5 rounded-2xl p-4" data-testid="question-withdrawn">
 							<p class="text-muted-foreground text-xs"><Timestamp value={q.createdAt} label="time.asked" /> · {t('card.withdrawn')}</p>
 							<div class="min-w-0 text-muted-foreground line-through" data-testid="question-prompt"><Markdown text={q.prompt} ordered /></div>
 						</section>
 					{/each}
 
 					{#if review && review.state !== 'pending'}
-						<section class="flex flex-col gap-2 rounded-xl border p-3" data-testid="card-review-result">
+						<section class="surface-module flex shrink-0 flex-col gap-2 rounded-2xl p-4" data-testid="card-review-result">
 							<h3 class="flex flex-wrap items-center gap-2 font-semibold">
 								{t(review.state === 'accepted' ? 'card.review.accepted' : review.state === 'changes_requested' ? 'card.review.changes' : 'card.review.withdrawn')}
 								{#if chosen}<Badge variant="success" data-testid="review-chosen-badge">{t('cc.review.variants.chosenBadge', { name: variantName(chosen.id) })}</Badge>{/if}
@@ -660,7 +663,7 @@
 					{/if}
 
 					{#if task && (isTask || named.length > 0)}
-						<section class="flex flex-col gap-1.5" aria-label={t('card.attachments')} data-testid="card-attachments">
+						<section class="surface-module flex shrink-0 flex-col gap-2 rounded-2xl p-4" aria-label={t('card.attachments')} data-testid="card-attachments">
 							<h3 class="label-mono">{t('card.attachments')}</h3>
 							{#key rev}<TaskAttachments taskID={task.id} folded={named} onchanged={changed} readOnlyReason={canEdit ? undefined : needEditText} />{/key}
 						</section>
@@ -668,14 +671,14 @@
 
 					<!-- Notes and answered questions live in Verlauf (one place, konzept.md §1); here only the newest note. -->
 					{#if latestNote}
-						<section class="bg-muted/40 flex flex-col gap-1 rounded-xl border p-3" aria-label={t('card.latestNote')} data-testid="card-latest-note">
+						<section class="surface-module flex shrink-0 flex-col gap-1 rounded-2xl p-4" aria-label={t('card.latestNote')} data-testid="card-latest-note">
 							<p class="text-muted-foreground text-xs" data-tabular>{t('card.latestNote')} · {latestNote.actorLabel || t('cc.update.anonymous')} · <Timestamp value={latestNote.createdAt} />{latestNote.percent != null ? ` · ${latestNote.percent} %` : ''}</p>
 							<p class="line-clamp-3 [overflow-wrap:anywhere] whitespace-pre-wrap">{latestNote.note}</p>
-							<button type="button" class="text-ui-accent self-start text-sm font-medium hover:underline" onclick={() => selectTab('history')}>{t('card.latestNote.all', { count: ctx.progressNotes.length })}</button>
+							<Button variant="link" size="sm" class="h-auto self-start p-0" onclick={() => selectTab('history')}>{t('card.latestNote.all', { count: ctx.progressNotes.length })}</Button>
 						</section>
 					{/if}
 
-					<div class="border-t pt-5">
+					<div class="surface-module shrink-0 rounded-2xl p-4">
 						<CardConversation taskID={task.id} foldFiles={named} readOnlyReason={canComment ? undefined : needCommentText} onchanged={() => onchanged?.()} onattached={changed} />
 					</div>
 
@@ -703,7 +706,8 @@
 			</div>
 
 			<!-- Properties sidebar -->
-			<aside class="bg-muted/50 flex min-w-0 flex-col border-t px-4 py-2 max-md:order-1 max-md:-mx-4 max-md:border-b md:overflow-y-auto md:overscroll-contain md:border-t-0 md:border-l md:px-5" aria-label={t('card.sidebar')} data-testid="card-side">
+			<aside class="flex min-w-0 flex-col max-md:order-1 md:overflow-y-auto md:overscroll-contain md:py-6 md:pr-5 md:pl-1" aria-label={t('card.sidebar')} data-testid="card-side">
+				<Card class="flex shrink-0 flex-col px-4 py-1">
 				{#if isTask && task}
 					{#if !canEdit}
 						<p class="text-muted-foreground flex items-start gap-2 pt-3 text-xs" data-testid="side-readonly"><Lock class="mt-px size-3.5 shrink-0" aria-hidden="true" />{needEditText}</p>
@@ -713,10 +717,10 @@
 						<div class={['contents', !moreFields && 'max-md:hidden']}>
 						<SideSection title={t('card.side.project')} testid="side-project">
 							{#if projectID}
-								<button type="button" class="hover:bg-accent -mx-1.5 flex min-h-8 min-w-0 items-center gap-2 rounded-lg px-1.5 text-left" data-testid="side-project-link" aria-label={t('card.side.openProject', { name: pathLabel || (project?.name ?? '') })} onclick={() => onopenproject(projectID)}>
+								<Button variant="ghost" size="sm" class="-mx-1.5 h-auto min-h-8 min-w-0 shrink justify-start px-1.5 text-left font-medium whitespace-normal" data-testid="side-project-link" aria-label={t('card.side.openProject', { name: pathLabel || (project?.name ?? '') })} onclick={() => onopenproject(projectID)}>
 									<span class="shrink-0 font-semibold" style:color={workspace.colorOf(projectID)} aria-hidden="true">#</span>
 									<span class="min-w-0 [overflow-wrap:anywhere]">{pathLabel || project?.name || t('card.project')}</span>
-								</button>
+								</Button>
 							{/if}
 						</SideSection>
 						</div>
@@ -741,9 +745,9 @@
 							</div>
 						{/if}
 					{/key}
-					<button type="button" class="text-ui-accent flex min-h-11 items-center gap-1.5 py-2 text-sm font-medium md:hidden" aria-expanded={moreFields} data-testid="side-more" onclick={() => (moreFields = !moreFields)}>
+					<Button variant="ghost" class="h-auto min-h-11 justify-start px-0 md:hidden" aria-expanded={moreFields} data-testid="side-more" onclick={() => (moreFields = !moreFields)}>
 						<ChevronDown class={['size-4 transition-transform', moreFields && 'rotate-180']} aria-hidden="true" />{moreFields ? t('card.side.fewer') : t('card.side.more')}
-					</button>
+					</Button>
 				{/if}
 
 				<div class={['contents', isTask && !moreFields && 'max-md:hidden']}>
@@ -781,7 +785,7 @@
 					</dl>
 					{#if ctx}
 						<div class="flex items-center gap-2" data-testid="card-progress">
-							<DotMeter class="flex-1" percent={percent} aria-label={t('cc.card.progress', { percent })} />
+							<Ticks class="min-w-0 flex-1" count={10} {percent} aria-label={t('cc.card.progress', { percent })} />
 							<span class="text-xs font-medium" data-tabular>{percent} %</span>
 						</div>
 					{/if}
@@ -790,10 +794,10 @@
 
 				{#if !isTask && projectID}
 					<SideSection title={t('card.side.project')} testid="side-project">
-						<button type="button" class="hover:bg-accent -mx-1.5 flex min-h-8 min-w-0 items-center gap-2 rounded-lg px-1.5 text-left" data-testid="side-project-link" onclick={() => onopenproject(projectID)}>
+						<Button variant="ghost" size="sm" class="-mx-1.5 h-auto min-h-8 min-w-0 shrink justify-start px-1.5 text-left font-medium whitespace-normal" data-testid="side-project-link" onclick={() => onopenproject(projectID)}>
 							<span class="shrink-0 font-semibold" style:color={workspace.colorOf(projectID)} aria-hidden="true">#</span>
 							<span class="min-w-0 [overflow-wrap:anywhere]">{pathLabel || project?.name || t('card.project')}</span>
-						</button>
+						</Button>
 					</SideSection>
 					{#if images.length > 0 && named.length === 0}
 						<SideSection title={t('card.side.attachments')} testid="side-attachments">
@@ -811,6 +815,7 @@
 						<Button variant="outline" size="sm" class="w-full" data-testid="card-open-task" onclick={() => onopentask(task.projectID, task.id)}>{t('card.openTask')}</Button>
 					</div>
 				{/if}
+				</Card>
 			</aside>
 		</div>
 	{/if}

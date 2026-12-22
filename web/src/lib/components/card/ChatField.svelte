@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { Button } from '#lib/components/ui/button/index.js';
+	import { Textarea } from '#lib/components/ui/textarea/index.js';
 	import type { Snippet } from 'svelte';
 	import SendHorizontal from '@lucide/svelte/icons/send-horizontal';
 
@@ -43,32 +45,27 @@
 	}
 </script>
 
-<div class="bg-background border-input focus-within:border-ring focus-within:ring-ring/40 flex min-w-0 flex-1 items-end gap-1 rounded-3xl border py-1 pr-1 pl-4 transition-colors focus-within:ring-2" data-testid="chat-field">
-	<textarea
+<div class="surface-well focus-within:border-ring focus-within:ring-ring/40 flex min-w-0 flex-1 items-end gap-1 rounded-3xl border border-transparent py-1 pr-1 pl-4 transition-colors focus-within:ring-2" data-testid="chat-field">
+	<Textarea
 		bind:value
-		rows="1"
+		rows={1}
 		{maxlength}
-		class="placeholder:text-muted-foreground field-sizing-content max-h-40 min-h-9 min-w-0 flex-1 resize-none bg-transparent py-2 text-sm shadow-none! outline-none"
+		class="field-sizing-content max-h-40 min-h-9 w-auto flex-1 resize-none rounded-none border-0 bg-transparent! px-0 py-2 shadow-none! hover:border-0 focus-visible:ring-0"
 		{placeholder}
 		aria-label={label}
 		disabled={busy}
 		data-testid={fieldTestid}
-		bind:this={textarea}
+		{@attach (node: HTMLTextAreaElement) => {
+			textarea = node;
+		}}
 		onkeydown={key}
 		oninput={oncaret}
 		onkeyup={oncaret}
 		onclick={oncaret}
 		onfocus={oncaret}
-	></textarea>
+	/>
 	{@render actions?.()}
-	<button
-		type="submit"
-		class="hit-area relative inline-flex size-9 shrink-0 items-center justify-center rounded-full transition-colors {ready ? 'bg-ui-accent text-ui-accent-foreground hover:opacity-90' : 'bg-muted text-muted-foreground'}"
-		aria-label={sendLabel}
-		title={sendLabel}
-		disabled={!ready}
-		data-testid={sendTestid}
-	>
-		<SendHorizontal class="size-4" aria-hidden="true" />
-	</button>
+	<Button type="submit" size="icon" class="hit-area rounded-full" aria-label={sendLabel} title={sendLabel} disabled={!ready} data-testid={sendTestid}>
+		<SendHorizontal aria-hidden="true" />
+	</Button>
 </div>
