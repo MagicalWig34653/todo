@@ -508,7 +508,7 @@ test('pictures', async ({ browser }) => {
 			await open('/settings/teams');
 			await section('teams').getByTestId('team-item').filter({ hasText: 'Bauteam' }).click();
 			await settled();
-			await picture('team', 'Teams & Freigaben, Team gewählt', 'Team als gedrückte Taste, Mitglieder in eingelassenen Zeilen.');
+			await picture('team', 'Teams & Freigaben, Team gewählt', 'gewähltes Team als gefüllte Taste, Mitglieder in eingelassenen Zeilen.');
 			await page.goto(`/project/${projectID}`);
 			await page.getByTestId('share-open').click();
 			await expect(page.getByTestId('share-dialog').getByTestId('grant').first()).toBeVisible();

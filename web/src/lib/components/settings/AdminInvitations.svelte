@@ -46,7 +46,7 @@
 <Panel title={t('settings.verwaltung-einladungen')} description={t('settings.admin.invite.hint')}>
 	<div><Button size="lg" disabled={busy} onclick={create} data-testid="invite-create">{t('settings.admin.invite.create')}</Button></div>
 	{#if issued}
-		<div class="surface-well flex flex-col gap-2 rounded-xl p-3" role="status" data-testid="invite-result" data-id={issued.id}>
+		<div class="surface-module flex flex-col gap-2 rounded-xl p-3" role="status" data-testid="invite-result" data-id={issued.id}>
 			<CopyBox value={issued.token} label={t('settings.admin.invite.code')} testid="invite-code" />
 			<CopyBox value={link} label={t('settings.admin.invite.link')} testid="invite-link" />
 			<p class="text-muted-foreground text-xs">{t('settings.admin.invite.expires', { when: formatWhen(issued.expiresAt) })}</p>

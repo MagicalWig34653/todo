@@ -76,7 +76,7 @@
 			<div class="flex flex-wrap items-center gap-2 text-sm font-medium">
 				<span class="min-w-0 break-words" data-testid="admin-name">{u.displayName}</span>
 				{#if u.id === auth.user?.id}<span class="text-muted-foreground text-xs font-normal">({t('settings.admin.accounts.you')})</span>{/if}
-				{#if u.isAdmin}<Badge>{t('settings.admin.accounts.admin')}</Badge>{/if}
+				{#if u.isAdmin}<Badge variant="outline">{t('settings.admin.accounts.admin')}</Badge>{/if}
 				<Badge variant={status === 'active' ? 'success' : 'warning'} data-testid="admin-status-{u.id}">
 					{t(`settings.admin.accounts.status.${status}` as MessageKey)}
 				</Badge>

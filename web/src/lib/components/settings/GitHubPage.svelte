@@ -93,7 +93,7 @@
 				<p class="text-muted-foreground surface-well rounded-xl p-4 text-center text-sm" data-testid="github-empty">{t('github.empty')}</p>
 			{/if}
 		{:else}
-			<ul class="surface-well flex flex-col divide-y divide-dotted rounded-xl px-3" aria-label={t('github.list')}>
+			<ul class="surface-well flex flex-col divide-y divide-dotted rounded-xl" aria-label={t('github.list')}>
 				{#each overview.connections as c (c.id)}
 					<li class="flex min-w-0 flex-col gap-2 px-3 py-3" data-testid="github-connection">
 						<div class="flex min-w-0 flex-wrap items-center gap-2">

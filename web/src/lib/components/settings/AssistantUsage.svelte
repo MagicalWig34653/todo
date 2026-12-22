@@ -127,7 +127,7 @@
 			{#if status.recentForwarded?.length}
 				<div class="flex flex-col gap-2" data-testid="assistant-recent">
 					<h3 class="label-mono">{t('assistant.recent.title')}</h3>
-					<ul class="surface-well flex flex-col divide-y divide-dotted rounded-xl px-3 text-sm">
+					<ul class="surface-well flex flex-col divide-y divide-dotted rounded-xl text-sm">
 						{#each status.recentForwarded as item (item)}
 							<li class="flex flex-col gap-0.5 px-3 py-2 [overflow-wrap:anywhere]">
 								<span class="text-muted-foreground text-xs tabular-nums">{formatUploadTime(item.at)} · {item.project ?? t('assistant.project.gone')}</span>

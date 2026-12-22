@@ -109,7 +109,7 @@
 					<Button size="sm" variant="ghost" onclick={() => pickAll(true)}>{t('settings.admin.transfer.selectAll')}</Button>
 					<Button size="sm" variant="ghost" onclick={() => pickAll(false)}>{t('settings.admin.transfer.selectNone')}</Button>
 				</div>
-				<ul class="surface-well flex max-h-60 flex-col divide-y divide-dotted overflow-auto rounded-xl px-3" data-testid="admin-transfer-projects">
+				<ul class="surface-well flex max-h-60 flex-col divide-y divide-dotted overflow-auto rounded-xl" data-testid="admin-transfer-projects">
 					{#each rows as r (r.id)}
 						{@const follows = followsParent(rows, r, selected)}
 						<li class="flex items-start gap-2 px-2 py-1.5">

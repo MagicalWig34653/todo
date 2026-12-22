@@ -162,7 +162,7 @@
 				{#each members as m (m.id)}
 					<li class="flex flex-wrap items-center gap-2 surface-well rounded-xl p-3 text-sm" data-testid="team-member">
 						<span class="flex-1 break-all" title={m.userID}>{memberLabel(m, auth.user?.id, t('teams.you'))}</span>
-						{#if m.userID === selected.founderID}<Badge>{t('teams.founder')}</Badge>{/if}
+						{#if m.userID === selected.founderID}<Badge variant="outline">{t('teams.founder')}</Badge>{/if}
 						{#if !m.accepted}<Badge variant="warning">{t('teams.pending')}</Badge>{/if}
 						{#if m.isAdmin}<Badge variant="accent">{t('teams.admin')}</Badge>{/if}
 						{#if iAmAdmin && m.userID === selected.founderID}

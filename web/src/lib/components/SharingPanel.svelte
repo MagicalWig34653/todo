@@ -215,7 +215,7 @@
 					<Avatar name={owner.name} team={owner.type === 'team'} />
 					<span class="min-w-0 flex-1 truncate font-medium">{owner.name}{#if owner.type === 'person' && owner.id === myID}&nbsp;<span class="text-muted-foreground font-normal">({t('share.you')})</span>{/if}</span>
 					<Badge variant="accent">{t('share.owner')}</Badge>
-					{#if owner.type === 'team'}<Badge>{t('share.teamBadge')}</Badge>{/if}
+					{#if owner.type === 'team'}<Badge variant="outline">{t('share.teamBadge')}</Badge>{/if}
 				</li>
 			{/if}
 			{#each rows as r (r.key)}
@@ -226,13 +226,13 @@
 						{#if r.inheritedFrom}
 							<span class="text-muted-foreground flex flex-wrap items-center gap-1 text-xs" title={t('share.inheritedHint')}>
 								{t('share.inheritedFrom')}
-								<Button variant="link" size="xs" class="gap-0.5 px-0 underline" data-testid="grant-parent-link" aria-label={t('share.openParent', { name: r.inheritedFrom.name })} onclick={() => openParent(r.inheritedFrom!.id)}>
+								<Button variant="link" size="xs" class="h-auto min-w-0 shrink justify-start gap-0.5 px-0 text-left whitespace-normal underline [overflow-wrap:anywhere]" data-testid="grant-parent-link" aria-label={t('share.openParent', { name: r.inheritedFrom.name })} onclick={() => openParent(r.inheritedFrom!.id)}>
 									<CornerLeftUp class="size-3" aria-hidden="true" />{r.inheritedFrom.name}
 								</Button>
 							</span>
 						{/if}
 					</span>
-					{#if r.principal.type === 'team'}<Badge>{t('share.teamBadge')}</Badge>{/if}
+					{#if r.principal.type === 'team'}<Badge variant="outline">{t('share.teamBadge')}</Badge>{/if}
 					{#if r.inheritedFrom}
 						<span class="text-sm" title={t('share.inheritedHint')} data-testid="grant-role-static">{roleName(r.role)}</span>
 					{:else}
@@ -259,7 +259,7 @@
 						<span class="block font-medium [overflow-wrap:anywhere]" data-testid="mcp-connection-name">{t('share.conn.line', { name: c.name })}{#if !c.isOwn}&nbsp;<span class="text-muted-foreground font-normal">{t('share.conn.of', { owner: c.ownerName ?? '' })}</span>{/if}</span>
 						<span class="text-muted-foreground block text-xs [overflow-wrap:anywhere]">{scopeList(c.scopes)}</span>
 					</span>
-					<Badge data-testid="mcp-badge">{t('share.conn.badge')}</Badge>
+					<Badge variant="outline" data-testid="mcp-badge">{t('share.conn.badge')}</Badge>
 					{#if c.role}<span class="text-sm" title={t('share.conn.capHint')} data-testid="mcp-role">{roleName(c.role)}</span>{/if}
 					<Button size="icon-sm" variant="ghost" aria-label={t('share.conn.removeTitle', { name: c.name })} title={t('share.remove')} data-testid="mcp-remove" onclick={() => (removingKey = `conn:${c.grantID}`)}>
 						<Trash2 aria-hidden="true" />
