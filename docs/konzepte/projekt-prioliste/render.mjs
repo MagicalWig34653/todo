@@ -112,9 +112,10 @@ const desktop = (flat) => `<div class="app" style="width:1200px"><aside>${tree()
 <p class="help">Das Wichtigste steht oben. Zieh am Griff ⋮⋮ oder nutze ▲ ▼. In dieser Reihenfolge arbeiten auch die Agenten.</p>
 ${list({ drag: !flat, flat })}${history()}</div></main></div>`;
 const phone = () => `<div class="phone"><main><h1>Projekte</h1><div class="seg"><div class="on">Vorrang</div><div>Ordner</div></div>
-<p class="help">Das Wichtigste steht oben.</p>${list({ phone: true, drag: true })}${history()}${moved()}</main>
+<p class="help">Das Wichtigste steht oben.</p>${list({ phone: true, drag: true })}${history()}</main>
 <div class="tabs"><div>Für dich</div><div>Aufgaben</div><div class="on">Projekte</div><div>Suche</div></div></div>`;
-const states = () => `<div class="panels" style="width:996px">
+const states = () => `<div class="panels" style="width:996px;flex-wrap:wrap">
+<div class="panel" style="width:616px"><h3>Nach dem Loslassen</h3>${moved()}</div>
 <div class="panel"><h3>Lädt</h3>${'<div class="skel"></div>'.repeat(5)}</div>
 <div class="panel"><h3>Noch keine Projekte</h3><p><b>Noch keine Projekte</b></p><p class="help">Leg eins an, dann kannst du es hier einordnen.</p><span class="button">+ Projekt hinzufügen</span></div>
 <div class="panel"><h3>Speichern schlägt fehl / ohne Verbindung</h3><div class="toast" style="margin-top:0"><span>Nicht gespeichert.</span><b>Noch einmal</b></div>

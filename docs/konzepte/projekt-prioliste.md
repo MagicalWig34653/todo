@@ -37,7 +37,7 @@ Weniger zu erklären, aber „pausiert“ und „läuft nur nebenbei“ sind nic
 - **Ziehen:** am Griff links. Eine Linie zeigt, wo das Projekt landet, auch in einem anderen Abschnitt.
 - **Knöpfe:** ▲ ▼ an jeder Zeile (Handy 44 px). Am Rand eines Abschnitts führen ▲ und ▼ in den Nachbarabschnitt. Tastatur: Tab auf den Knopf, Eingabetaste; der Fokus bleibt am Projekt.
 - **Name antippen** öffnet das Projekt.
-- **Wo:** Rechner: die Seite „Projekte“ ist die Liste. Handy: oben auf „Projekte“ umschalten zwischen **Vorrang** und **Ordner** (die heutige Ansicht). Keine neue Seite, kein neuer Menüpunkt.
+- **Wo:** Rechner: die Seite „Projekte“ ist die Liste. Handy: oben auf „Projekte“ umschalten zwischen **Vorrang** und **Ordner** (die heutige Ansicht). Keine neue Seite, kein neuer Menüpunkt. „Zuletzt“ steht am Handy weiter unter „Ordner“, am Rechner unter der Liste.
 - **Abschnitte** (Satz steht in der Liste darunter):
   - Zuerst: hat Vorrang vor allem anderen.
   - Wichtig: wird laufend bearbeitet.
