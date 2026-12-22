@@ -9,7 +9,7 @@ let page: Page;
 let projectPath = '';
 let taskID = '';
 const json = { headers: { 'Content-Type': 'application/json' } };
-const PANEL = { light: 'rgb(246, 246, 248)', dark: 'rgb(19, 20, 25)' };
+const PANEL = { light: 'rgb(226, 225, 221)', dark: 'rgb(29, 30, 32)' };
 
 test.beforeAll(async ({ browser }) => {
 	page = await signedInPage(browser, 'Mara Sommer');

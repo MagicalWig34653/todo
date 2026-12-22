@@ -1,8 +1,8 @@
 @import 'tailwindcss';
 @import '@fontsource-variable/geist';
 @import '@fontsource-variable/geist-mono';
-@import '@fontsource-variable/doto';
 @import '../lib/theme/tokens.css';
+@import '../lib/theme/motion.css';
 
 /* Dark mode is class based (`.dark` on <html>): follows the system by default, the user can pin light or dark (see lib/theme.svelte.ts). */
 @custom-variant dark (&:is(.dark *));
@@ -79,10 +79,16 @@ html {
 @theme inline {
 	--font-sans: 'Geist Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
 	--font-mono: 'Geist Mono Variable', ui-monospace, SFMono-Regular, Menlo, monospace;
-	/* Dot matrix: key figures and short signs only, never running text, titles or button labels. */
-	--font-dot: 'Doto Variable', 'Geist Mono Variable', monospace;
 	--breakpoint-menu: 768px;
 	--color-background: var(--background);
+	--color-signal: var(--signal);
+	--color-signal-ink: var(--signal-ink);
+	--color-alert: var(--alert);
+	--color-well: var(--well);
+	--color-screen-ink: var(--screen-ink);
+	--color-screen-ink-2: var(--screen-ink-2);
+	--color-tick-on: var(--tick-on);
+	--color-dot-off: var(--dot-off);
 	--color-canvas: var(--canvas);
 	--color-sunken: var(--sunken);
 	--color-text-2: var(--text-2);
@@ -164,6 +170,24 @@ html {
 	[data-tabular] {
 		font-variant-numeric: tabular-nums;
 	}
+}
+
+/* v2 surfaces: moulded module, recessed well and dark dot screen. */
+@utility surface-module {
+	background: linear-gradient(180deg, var(--module-top), var(--module-bottom)) var(--raised);
+	box-shadow: var(--edge), var(--card-rest);
+}
+@utility surface-well {
+	background: var(--well);
+	box-shadow: var(--well-shadow);
+}
+@utility surface-screen {
+	background: linear-gradient(170deg, var(--screen-top), var(--screen-bottom) 45%);
+	box-shadow: inset 0 2px 10px var(--screen-bottom), 0 0 0 5px var(--well);
+	color: var(--screen-ink);
+}
+@utility surface-key {
+	background: linear-gradient(180deg, var(--key-top), var(--key-bottom));
 }
 
 /* Small section label above a list or a group of fields (12 px is the smallest text anywhere). */

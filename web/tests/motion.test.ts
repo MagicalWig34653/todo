@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest';
 
 /* The movement values come word for word from the approved motion draft (docs/GESTALTUNG.md, "Bewegung"). */
 const css = readFileSync(new URL('../src/lib/theme/motion.css', import.meta.url), 'utf8');
-const squash = (s: string) => s.replace(/\s+/g, '');
+/* Compared without white space and without the leading zero of decimals. */
+const squash = (s: string) => s.replace(/\s+/g, '').replace(/(?<![\d.])0(?=\.)/g, '');
 const flat = squash(css);
 
 describe('shared motion', () => {
