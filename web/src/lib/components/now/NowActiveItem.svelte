@@ -1,4 +1,5 @@
 <script lang="ts">
+	import DotMeter from '#lib/components/ui/DotMeter.svelte';
 	import type { NowActive } from '#lib/api.js';
 	import { cardDetail } from '#lib/cardDetail.svelte.js';
 	import { t } from '#lib/i18n/index.js';
@@ -45,9 +46,7 @@
 	{/if}
 	{#if pct !== null}
 		<div class={['flex items-center gap-2', !compact && 'mt-auto pt-0.5']}>
-			<div class="bg-muted h-2 min-w-0 flex-1 overflow-hidden rounded-full" role="progressbar" aria-valuenow={pct} aria-valuemin="0" aria-valuemax="100" aria-label={t('now.progress', { percent: pct })}>
-				<div class={['h-full rounded-full', compact ? 'bg-muted-foreground/50' : 'bg-ui-accent']} style:width="{pct}%"></div>
-			</div>
+			<DotMeter class={['min-w-0 flex-1', compact && '[--dot-on:var(--muted-foreground)]'].filter(Boolean).join(' ')} percent={pct} aria-label={t('now.progress', { percent: pct })} />
 			<span class="text-xs font-semibold tabular-nums" aria-hidden="true">{t('now.percent', { percent: pct })}</span>
 		</div>
 	{/if}
