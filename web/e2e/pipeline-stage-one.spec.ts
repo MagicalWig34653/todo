@@ -230,7 +230,8 @@ test('the account pipeline, its live transitions, capacity handoff, states and a
 	const capacity = owner.getByTestId('seats-view');
 	await expect(capacity.getByTestId('seats-ampel')).toBeVisible();
 	await expect(capacity.getByText('Wochenziel erreicht.')).toBeVisible();
-	await expect(capacity.getByText(titles.running)).toHaveCount(0);
+	// Card DF6045E5: "Jetzt" names who works on which card, with a link. Queue and orders stay in the Pipeline.
+	await expect(capacity.getByTestId('seat-card').filter({ hasText: titles.running }).getByRole('button')).toBeVisible();
 	await expect(capacity.getByText(titles.queue)).toHaveCount(0);
 	await expect(capacity.getByText('Vorbereitung für den Wochenrückblick')).toHaveCount(0);
 	await shot(owner, 'plaetze-1280-dark');
