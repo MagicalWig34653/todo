@@ -50,11 +50,11 @@ test.afterAll(async () => {
 	await page?.context().close();
 });
 
-test('nothing open yet: the status line says that no agent is working, without a counter', async () => {
+test('nothing open yet: no counter at "Für dich"', async () => {
 	await page.setViewportSize(PHONE);
 	await page.goto('/for-you');
-	await expect(page.getByTestId('now-entry-running')).toHaveText('Gerade arbeitet kein Agent');
-	await expect(page.getByTestId('now-entry-waiting')).toHaveCount(0);
+	await expect(page.getByTestId('view-heading')).toBeVisible();
+	await expect(page.getByTestId('tab-attention')).toHaveCount(0);
 	await shoot(page, 'leer');
 
 	website = (await post<{ id: string }>('/v1/projects', { name: 'Website-Relaunch' })).id;
@@ -65,9 +65,7 @@ test('nothing open yet: the status line says that no agent is working, without a
 test('"Für dich" on the phone: plain words and answer buttons across the card', async () => {
 	await page.setViewportSize(PHONE);
 	await page.goto('/for-you');
-	const entry = page.getByTestId('now-entry');
-	await expect(entry.getByTestId('now-entry-running')).toHaveText('Gerade arbeitet kein Agent');
-	await expect(entry.getByTestId('now-entry-waiting')).toHaveText('· 1 Frage wartet auf dich');
+	await expect(page.getByTestId('tab-attention')).toHaveAttribute('data-count', '1');
 	await expect(page.getByTestId('for-you-mine')).toHaveText('Nur an mich');
 	await expect(page.getByTestId('for-you-all')).toHaveText('Ganzes Team');
 	await page.getByTestId('for-you-all').click();
@@ -84,55 +82,6 @@ test('"Für dich" on the phone: plain words and answer buttons across the card',
 	expect(Math.abs(options[0].w - options[1].w)).toBeLessThanOrEqual(2);
 	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(PHONE.width);
 	await shoot(page, 'fuer-dich');
-});
-
-test('while an agent works, the status line says who works', async () => {
-	const report = async (data: unknown) => {
-		const r = await page.request.put(`/v1/projects/${website}/session-status`, { ...json, data });
-		expect(r.ok(), await r.text()).toBeTruthy();
-	};
-	await report({ sessionName: 'web-startseite', activity: 'Baut die neue Startseite' });
-	await page.setViewportSize(PHONE);
-	await page.goto('/for-you');
-	const entry = page.getByTestId('now-entry');
-	await expect(entry.getByTestId('now-entry-running')).toHaveText('Gerade arbeitet ein Agent');
-	await expect(entry.getByTestId('now-entry-waiting')).toHaveText('· 1 Frage wartet auf dich');
-	await page.getByTestId('for-you-all').click();
-	await expect(page.getByTestId('needs-card').filter({ hasText: PROMPT })).toBeVisible();
-	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(PHONE.width);
-	await shoot(page, 'agent-arbeitet');
-
-	await report({ sessionName: 'web-anmeldung', activity: 'Prüft die Anmeldung' });
-	await page.reload();
-	await expect(entry.getByTestId('now-entry-running')).toHaveText('Gerade arbeiten Agenten');
-	await report({ sessionName: 'web-startseite', ended: true });
-	await report({ sessionName: 'web-anmeldung', ended: true });
-});
-
-test('while a person works on a card they took over, the line says a person works, not an agent', async () => {
-	const taskID = (await post<{ id: string }>('/v1/tasks', { projectID: website, title: 'Texte der Startseite überarbeiten' })).id;
-	await post(`/v1/tasks/${taskID}/claim`);
-	await page.setViewportSize(PHONE);
-	await page.goto('/for-you');
-	const entry = page.getByTestId('now-entry');
-	await expect(entry.getByTestId('now-entry-running')).toHaveText('Gerade arbeitet eine Person');
-	await expect(entry.getByTestId('now-entry-waiting')).toHaveText('· 1 Frage wartet auf dich');
-	await expect(entry).not.toContainText('Agent');
-	await page.getByTestId('for-you-all').click();
-	await expect(page.getByTestId('needs-card').filter({ hasText: PROMPT })).toBeVisible();
-	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(PHONE.width);
-	await shoot(page, 'person-arbeitet');
-
-	// A person and an agent at the same time: both are named.
-	const r = await page.request.put(`/v1/projects/${website}/session-status`, { ...json, data: { sessionName: 'web-startseite', activity: 'Baut die neue Startseite' } });
-	expect(r.ok(), await r.text()).toBeTruthy();
-	await page.reload();
-	await expect(entry.getByTestId('now-entry-running')).toHaveText('Gerade arbeiten Agenten und Personen');
-	await shoot(page, 'person-und-agent-arbeiten');
-	const end = await page.request.put(`/v1/projects/${website}/session-status`, { ...json, data: { sessionName: 'web-startseite', ended: true } });
-	expect(end.ok(), await end.text()).toBeTruthy();
-	const release = await page.request.delete(`/v1/tasks/${taskID}/claim`, { ...json, data: {} });
-	expect(release.ok(), await release.text()).toBeTruthy();
 });
 
 test('"Für dich" at the computer: the card is at most 720 px wide', async () => {
@@ -155,7 +104,7 @@ test('long answers wrap instead of overflowing; several waiting things are named
 	});
 	await page.setViewportSize(PHONE);
 	await page.goto('/for-you');
-	await expect(page.getByTestId('now-entry-waiting')).toHaveText('· 2 Fragen warten auf dich');
+	await expect(page.getByTestId('tab-attention')).toHaveAttribute('data-count', '2');
 	await page.getByTestId('for-you-all').click();
 	await expect(page.getByTestId('needs-card').filter({ hasText: 'Welcher Drucker?' })).toBeVisible();
 	for (const o of await boxes(page, 'question-option')) expect(o.right).toBeLessThanOrEqual(PHONE.width);
@@ -164,7 +113,7 @@ test('long answers wrap instead of overflowing; several waiting things are named
 
 	await post(`/v1/tasks/${taskID}/review`, { summary: 'Drucker ist eingerichtet.' });
 	await page.reload();
-	await expect(page.getByTestId('now-entry-waiting')).toHaveText('· 2 Fragen und 1 Review warten auf dich');
+	await expect(page.getByTestId('tab-attention')).toHaveAttribute('data-count', '3');
 });
 
 test('answering with one of the big buttons: a failure keeps the card, then it goes and the count drops', async () => {
@@ -184,13 +133,13 @@ test('answering with one of the big buttons: a failure keeps the card, then it g
 	await page.goto('/for-you');
 	await page.getByTestId('for-you-all').click();
 	// Tap like a person, after the page settled: a counter request still in flight at the tap takes the answer off twice.
-	await expect(page.getByTestId('now-entry-waiting')).toHaveText('· 2 Fragen und 1 Review warten auf dich');
+	await expect(page.getByTestId('tab-attention')).toHaveAttribute('data-count', '3');
 	await page.waitForTimeout(3_000);
 	await top.click();
 	await expect(card).toHaveCount(0);
-	await expect(page.getByTestId('now-entry-waiting')).toHaveText('· 1 Frage und 1 Review warten auf dich');
+	await expect(page.getByTestId('tab-attention')).toHaveAttribute('data-count', '2');
 	await shoot(page, 'nach-antwort');
-	await expect(page.getByTestId('now-entry-waiting')).toHaveText('· 1 Frage und 1 Review warten auf dich');
+	await expect(page.getByTestId('tab-attention')).toHaveAttribute('data-count', '2');
 });
 
 test('login: one line says what happens, the passkey button is big, the recovery code is named', async ({ browser }) => {

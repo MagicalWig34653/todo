@@ -2,7 +2,7 @@
 import type { MessageKey } from './i18n/de.js';
 import { t } from './i18n/index.js';
 import type { CardRef } from './cardRef.js';
-import type { BuildStatus, CommandSummary, NowActive, NowBlock, NowDone, NowWaiting, OverviewBuild, OverviewNow, OverviewProject, OverviewRunningTask, OverviewSession } from './api.js';
+import type { BuildStatus, NowActive, NowBlock, NowDone, NowWaiting, OverviewBuild, OverviewNow, OverviewProject, OverviewRunningTask, OverviewSession } from './api.js';
 
 export const QUIET_AFTER_MS = 24 * 3600 * 1000;
 export const ORPHAN_AFTER_SECONDS = 30 * 60;
@@ -295,41 +295,4 @@ export function showEmptyPage(data: OverviewNow, block: NowBlock | null): boolea
 /** Card detail target of a waiting entry, like the project lists: question to answer, review to look at. */
 export function waitingCard(w: Pick<NowWaiting, 'kind' | 'id' | 'taskID'>): CardRef {
 	return w.kind === 'review' ? { type: 'review', id: w.taskID } : { type: 'question', id: w.id };
-}
-
-/** `of`: set when everything that waits is of one kind, so the shortcut can name it. */
-export interface NowEntry { running: number | null; waiting: number | null; parts?: Record<'question' | 'review' | 'request', number>; who?: { people: number; agents: number } }
-/**
- * Counters for the shortcut on the start page; null while unknown (old server, not loaded). "Waiting for you" counts what
- * concerns this account, like the navigation counter (open role requests for the management included), when the command center summary says so (the page itself shows all).
- */
-export function nowEntry(block: NowBlock | undefined | null, summary?: Pick<CommandSummary, 'concerningQuestions' | 'concerningReviews'> & Partial<Pick<CommandSummary, 'pendingRoleRequests' | 'pendingAssistantRequests'>> | null): NowEntry {
-	if (!block) return { running: null, waiting: null };
-	const { concerningQuestions: questions, concerningReviews: reviews } = summary ?? {};
-	const { running, runningPeople, runningAgents } = block.counts;
-	// Old servers do not say who works: then the line stays neutral.
-	const who = typeof runningPeople === 'number' && typeof runningAgents === 'number' ? { people: runningPeople, agents: runningAgents } : undefined;
-	if (questions === undefined || reviews === undefined) return { running, waiting: block.counts.waiting, who };
-	const requests = (summary?.pendingRoleRequests ?? 0) + (summary?.pendingAssistantRequests ?? 0);
-	return { running, waiting: questions + reviews + requests, parts: { question: questions, review: reviews, request: requests }, who };
-}
-export function nowEntryWaitingLabel({ waiting, parts }: NowEntry): string {
-	if (!waiting) return '';
-	// Without the summary only the total of the block is known, which holds questions and reviews.
-	if (!parts) return waiting === 1 ? t('now.entry.unknownOne') : t('now.entry.unknown', { count: waiting });
-	const list = (['question', 'review', 'request'] as const).filter((kind) => parts[kind])
-		.map((kind) => parts[kind] === 1 ? t(`now.entry.kind.${kind}One`) : t(`now.entry.kind.${kind}`, { count: parts[kind] }));
-	return t(waiting === 1 ? 'now.entry.waitsOne' : 'now.entry.waits', { list: new Intl.ListFormat('de').format(list) });
-}
-export function nowEntryLabel(e: NowEntry): string {
-	if (e.running === null) return '';
-	if (e.running === 0) return t('now.entry.none');
-	// The counter holds cards and sessions, one agent can be both: so no number of workers, only one or several.
-	// The line names only what the server confirmed: a card nobody claimed is neither person nor agent, then it stays neutral.
-	const one = e.running === 1;
-	const { people = 0, agents = 0 } = e.who ?? {};
-	if (!e.who || people + agents < e.running) return t(one ? 'now.entry.runningOneAny' : 'now.entry.runningAny');
-	if (people > 0 && agents > 0) return t('now.entry.runningBoth');
-	if (people > 0) return t(one ? 'now.entry.runningOnePerson' : 'now.entry.runningPeople');
-	return t(one ? 'now.entry.runningOne' : 'now.entry.running');
 }
