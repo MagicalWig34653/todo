@@ -12,7 +12,6 @@ const read = (path: string) => readFileSync(new URL(path, src), 'utf8');
 const FOR_YOU = [
 	'ForYouView',
 	'ForYouMore',
-	'NowEntry',
 	'chat/ChatForYou',
 	'chat/RoleAskCard',
 	'assistant/AssistantAskCard',

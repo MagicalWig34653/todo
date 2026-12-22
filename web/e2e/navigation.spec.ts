@@ -37,9 +37,9 @@ const tabbar = () => page.getByRole('navigation', { name: 'Hauptnavigation' });
 test('desktop: the sidebar shows the areas only, account at the bottom', async () => {
 	await page.setViewportSize(DESKTOP);
 	await page.goto('/for-you');
-	await expect(sidebarAreas()).toHaveText([/^\s*Für dich/, 'Aufgaben', 'Projekte', 'Suche']);
+	await expect(sidebarAreas()).toHaveText([/^\s*Für dich/, 'Jetzt', 'Aufgaben', 'Projekte', 'Suche']);
 	const nav = page.locator('#main-nav');
-	for (const gone of ['Überblick', 'Jetzt', 'Plätze', 'Kosteneffizienz', 'Eingang', 'Heute', 'Anstehend', 'Kalender', 'Filter und Etiketten', 'Teams', 'Mehr'])
+	for (const gone of ['Überblick', 'Plätze', 'Kosteneffizienz', 'Eingang', 'Heute', 'Anstehend', 'Kalender', 'Filter und Etiketten', 'Teams', 'Mehr'])
 		await expect(nav.getByRole('button', { name: gone, exact: true }), gone).toHaveCount(0);
 	// No second head area with help and account menu: the account sits at the bottom of the sidebar.
 	await expect(page.getByTestId('app-header').getByTestId('help-menu')).toHaveCount(0);
@@ -109,14 +109,7 @@ test('"Für dich" links to Pipeline and the other views', async () => {
 	await page.goto('/for-you');
 	const more = page.getByRole('navigation', { name: 'Weitere Ansichten' });
 	// "Brain" only with a brain connection (UX concept §2); this person has none.
-	await expect(more.getByRole('link')).toHaveText(['Überblick', 'Aktivität', 'Pipeline', 'Plätze', 'Kosteneffizienz']);
-	// "Jetzt" keeps its own entry with live numbers; the list of further views sits below the content, not above "Braucht dich" (B5).
-	await expect(page.getByTestId('now-entry')).toBeVisible();
-	const below = await page.evaluate(() => {
-		const now = document.querySelector('[data-testid="now-entry"]')!, list = document.querySelector('[data-testid="for-you-more"]')!;
-		return !!(now.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING);
-	});
-	expect(below).toBe(true);
+	await expect(more.getByRole('link')).toHaveText(['Überblick', 'Aktivität', 'Pipeline', 'Kosteneffizienz']);
 	await more.getByRole('link', { name: 'Überblick' }).click();
 	await expect(page).toHaveURL(/\/overview$/);
 	await expect(sidebarAreas().filter({ hasText: 'Für dich' })).toHaveAttribute('aria-current', 'page');
@@ -183,7 +176,7 @@ test('phone: tab bar with the areas, no drawer, "Projekte" shows recent projects
 	await page.goto(`/project/${projectID}`);
 	await expect(page.getByRole('heading', { name: 'Gartenhaus' }).first()).toBeVisible();
 	await page.goto('/for-you');
-	await expect(tabbar().getByRole('button')).toHaveText([/Für dich/, 'Aufgaben', 'Projekte', 'Suche']);
+	await expect(tabbar().getByRole('button')).toHaveText([/Für dich/, 'Jetzt', 'Aufgaben', 'Projekte', 'Suche']);
 	await expect(page.getByRole('button', { name: 'Menü', exact: true })).toHaveCount(0);
 	await expect(page.getByRole('button', { name: 'Seitenleiste öffnen' })).toHaveCount(0);
 	await expect(page.getByTestId('app-header').getByTestId('fab')).toBeVisible();
