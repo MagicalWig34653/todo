@@ -159,6 +159,10 @@ test('phone: an account row keeps the name whole and shows its action as a butto
 	const toggle = row.locator('[data-testid^="admin-toggle-"]');
 	await expect(toggle).toHaveClass(/surface-key/);
 	await page.setViewportSize({ width: 1280, height: 800 });
+	// On the computer the actions move below rather than squeezing the name and the ID.
+	for (const code of await page.locator('li[data-testid^="admin-account-"] code').all()) {
+		expect((await code.boundingBox())!.height, 'the account ID takes at most two lines').toBeLessThan(40);
+	}
 });
 
 test('a mandate without any project left says so and offers the next step', async () => {
