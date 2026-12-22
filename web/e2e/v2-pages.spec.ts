@@ -44,7 +44,7 @@ test.beforeAll(async ({ browser }) => {
 			{ id: 'f-0002', type: 'wartet', kind: 'claude', project: 'Todolino', card: 'Wochenansicht auf dem iPad', priority: 2, since: at(-200), reason: 'Wartet auf einen freien Platz' }
 		]
 	});
-	await call('post', '/v1/channels/brain/messages', { kind: 'status', text: 'Nachtlauf beendet: 214 Tests grün.', clientUUID: crypto.randomUUID() });
+	await call('post', '/v1/channels/brain/messages', { kind: 'text', text: 'Nachtlauf beendet: 214 Tests grün.', clientUUID: crypto.randomUUID() });
 	await call('post', '/v1/channels/brain/messages', { kind: 'text', text: 'Bitte heute zuerst die Passkey-Anmeldung.', clientUUID: crypto.randomUUID() });
 	const device = await call<{ deviceID: string; code: string }>('post', '/v1/agents/devices', { label: 'Mac Studio' });
 	await call('post', '/v1/agents/devices', { label: 'Laptop' });

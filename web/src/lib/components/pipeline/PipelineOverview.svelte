@@ -941,8 +941,8 @@
 		overflow-wrap: anywhere;
 	}
 	.pipeline-summary strong {
-		font-size: 1.9rem;
-		font-weight: 200;
+		font-size: 1.4rem;
+		font-weight: 300;
 		font-variant-numeric: tabular-nums;
 		line-height: 1.1;
 	}
@@ -1480,6 +1480,7 @@
 		.skeleton-summary > div:first-child {
 			grid-column: auto;
 		}
+		.pipeline-summary strong { font-size: 1.9rem; font-weight: 200; }
 		.pipeline-key { min-height: 34px; margin-bottom: 0; padding-block: 4px; }
 		.pipeline-layout { gap: 20px; }
 		.orders-panel { margin: 12px 0 0; }
