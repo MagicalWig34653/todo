@@ -1,5 +1,11 @@
 # Status
 
+## 22.12.2026: Neues Design v2, Grundlage und Komponentenkatalog (Karte `9C1AE0C6`, f-7c821217; Branch `brain/todolino-v2-foundation`, kein Deploy)
+
+- Fertig: Farben und Schrift v2 (ohne Doto), Bewegung in `lib/theme/motion.css`, Katalog in `lib/components/ui/`, Katalogseite `/catalog` (nur Entwicklungsserver), Regel in `docs/GESTALTUNG.md` und `CLAUDE.md` mit Prüftest.
+- Als Nächstes: Übersicht und Board mit dem Katalog bauen; Menüzeile, Dialog, leeren Zustand nach dem Seitenleisten-Merge nach `ui/` verschieben; `DotMeter` und `DayMeter` durch `Ticks` ersetzen.
+- Vergleichsbilder der Katalogseite neu erzeugen: `npx playwright test e2e/component-catalog.spec.ts --update-snapshots` (Mac) und dasselbe im Container `mcr.microsoft.com/playwright:v1.65.0-noble` (Linux).
+
 ## 22.12.2026: Überfahren wieder sichtbar (Karte `2BBC71DF`, f-111eef72; Branch `brain/todolino-sidebar-hover`, kein Deploy)
 
 - Behoben: Seitenleiste, Glocke, Projektliste und alle übrigen Zeilen heben sich beim Überfahren wieder ab, hell und dunkel. Prüfungen: `web/tests/design-tokens.test.ts`, `web/e2e/sidebar-hover.spec.ts`. Nächster Schritt: schwebende Seitenleiste (zweiter PR); die Punkte-Optik bleibt (Lino, 22.12. 16:13).
