@@ -39,12 +39,12 @@
 			{#if picking}
 				{#each PERSON_REACTIONS.filter((k) => !isMine(k)) as kind (kind)}
 					{@const Icon = icons[kind]}
-					<Button variant="ghost" size="icon-xs" title={t(`reactions.${kind}`)} aria-label={t(`reactions.${kind}`)} onclick={() => { picking = false; ontoggle(kind, true); }} data-testid="reaction-pick" data-kind={kind} class="text-muted-foreground hit-area rounded-full">
+					<Button variant="ghost" size="icon-xs" title={t(`reactions.${kind}`)} aria-label={t(`reactions.${kind}`)} onclick={() => { picking = false; ontoggle(kind, true); }} data-testid="reaction-pick" data-kind={kind} class="text-muted-foreground rounded-full">
 						<Icon class="size-3.5" aria-hidden="true" />
 					</Button>
 				{/each}
 			{:else}
-				<Button variant="ghost" size="icon-xs" title={t('reactions.add')} aria-label={t('reactions.add')} onclick={() => (picking = true)} data-testid="reaction-add" class="text-muted-foreground hit-area rounded-full">
+				<Button variant="ghost" size="icon-xs" title={t('reactions.add')} aria-label={t('reactions.add')} onclick={() => (picking = true)} data-testid="reaction-add" class="text-muted-foreground rounded-full">
 					<SmilePlus class="size-3.5" aria-hidden="true" />
 				</Button>
 			{/if}

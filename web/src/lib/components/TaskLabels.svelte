@@ -55,7 +55,7 @@
 	{#each assigned as l (l.id)}
 		<span class="surface-well inline-flex max-w-full items-center gap-1 rounded-full px-2 py-0.5 text-xs [overflow-wrap:anywhere]" data-testid="task-label">
 			{l.name}
-			{#if !readonly}<Button variant="ghost" size="icon-xs" aria-label={t('labels.remove', { name: l.name })} class="text-muted-foreground hit-area -my-1 size-5" onclick={() => remove(l)}>×</Button>{/if}
+			{#if !readonly}<Button variant="ghost" size="icon-xs" aria-label={t('labels.remove', { name: l.name })} class="text-muted-foreground -my-1 size-5" onclick={() => remove(l)}>×</Button>{/if}
 		</span>
 	{/each}
 	{#if assigned.length === 0 && !compact}<span class="text-muted-foreground text-xs">{t('labels.none')}</span>{/if}

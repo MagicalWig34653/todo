@@ -347,7 +347,7 @@
 			<label class="flex min-h-8 items-center gap-2">
 				<Flag class={['size-4 shrink-0', priorityTone(priority)]} aria-hidden="true" />
 				<Select
-					class="min-w-0 flex-1 [&_select]:border-transparent [&_select]:bg-transparent [&_select]:px-1 [&_select]:shadow-none"
+					class="min-w-0 flex-1"
 					aria-label={t('planning.priority')}
 					disabled={!current || readonly}
 					value={priority}

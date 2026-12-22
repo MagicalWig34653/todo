@@ -198,6 +198,7 @@
 			{@attach (node: HTMLInputElement) => {
 				input = node;
 			}}
+			bind:value={() => '', () => {}}
 			type="file"
 			accept="image/png,image/jpeg,image/webp,application/pdf"
 			aria-label={t('attachments.choose')}

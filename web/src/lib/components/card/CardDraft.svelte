@@ -150,6 +150,7 @@
 						{@attach (node: HTMLInputElement) => {
 							fileInput = node;
 						}}
+						bind:value={() => '', () => {}}
 						type="file"
 						multiple
 						class="hidden"

@@ -179,7 +179,7 @@
 		<Avatar name={initials} class="mt-0.5 size-9 text-xs ring-0" />
 		<ChatField bind:value={body} placeholder={t('card.comment.placeholder')} label={t('comments.new')} sendLabel={t('comments.add')} busy={sending} onsend={() => add(new Event('submit'))} sendTestid="comment-send">
 			{#snippet actions()}
-				<Input {@attach (node: HTMLInputElement) => { fileInput = node; }} type="file" class="hidden" tabindex={-1} aria-hidden="true" accept="image/png,image/jpeg,image/webp,application/pdf" data-testid="comment-file" onchange={attach} />
+				<Input {@attach (node: HTMLInputElement) => { fileInput = node; }} bind:value={() => '', () => {}} type="file" class="hidden" tabindex={-1} aria-hidden="true" accept="image/png,image/jpeg,image/webp,application/pdf" data-testid="comment-file" onchange={attach} />
 				<Button variant="ghost" size="icon" class="text-muted-foreground hit-area rounded-full" aria-label={t('card.comment.attach')} title={t('card.comment.attach')} disabled={attaching} onclick={() => fileInput?.click()}>
 					<Paperclip class="size-4.5" aria-hidden="true" />
 				</Button>

@@ -1,7 +1,7 @@
 import { expect, test, type Page } from './support/systemprotokolle';
 import { signedInPage } from './support/session';
 import { waitForStableVisuals } from './support/visuals';
-import { mkdirSync, readFileSync } from 'node:fs';
+import { mkdirSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -10,7 +10,9 @@ import { fileURLToPath } from 'node:url';
 // Card 34E75D5A: the open card, its conversation, attachments and file viewer in the v2 design (catalog blocks only).
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SHOTS = resolve(HERE, '../../docs/screenshots/card-design');
-const image = readFileSync(resolve(HERE, '../../docs/screenshots/karten-tabs/uebersicht-1280-light.png'));
+let image: Buffer;
+// A drawn sketch as the uploaded picture: no repository screenshot of another page inside the viewer.
+const SKETCH = `<body style="margin:0;font:600 28px system-ui;background:#fff;color:#151619;padding:48px"><h1 style="margin:0 0 32px">Warenkorb · Entwurf</h1>${['Äpfel, 2 kg|5,80 €', 'Kartoffeln, 5 kg|7,50 €', 'Honig, 500 g|8,90 €'].map((row) => `<div style="display:flex;justify-content:space-between;border-bottom:2px solid #d9dade;padding:22px 0"><span>${row.split('|')[0]}</span><span>${row.split('|')[1]}</span></div>`).join('')}<div style="margin-top:40px;background:#151619;color:#fff;border-radius:16px;padding:22px;text-align:center">Zur Kasse</div></body>`;
 test.describe.configure({ mode: 'serial' });
 let page: Page;
 const json = { headers: { 'Content-Type': 'application/json' } };
@@ -40,6 +42,10 @@ const open = async () => {
 test.beforeAll(async ({ browser }) => {
 	mkdirSync(SHOTS, { recursive: true });
 	page = await signedInPage(browser, 'Jonas Berger');
+	const sketch = await browser.newPage({ viewport: { width: 640, height: 640 } });
+	await sketch.setContent(SKETCH);
+	image = await sketch.screenshot();
+	await sketch.close();
 	const project = await post<{ id: string }>('/v1/projects', { name: 'Hofladen-Webshop' });
 	const task = await post<{ id: string }>('/v1/tasks', { projectID: project.id, title: 'Warenkorb bauen', description: 'Der Warenkorb zeigt Menge, Preis und Versandkosten.\n\n- Menge ändern\n- Artikel entfernen' });
 	ids = { task: task.id };
@@ -58,7 +64,7 @@ test('the card window is built from catalog blocks', async () => {
 	await open();
 	await expect(dialog().getByTestId('card-progress').locator('[data-slot="ticks"]')).toBeVisible();
 	for (const id of ['card-done', 'card-tab-overview', 'card-close', 'comment-send']) {
-		await expect(dialog().getByTestId(id), id).toHaveAttribute('data-slot', 'button');
+		await expect(dialog().getByTestId(id).first(), id).toHaveAttribute('data-slot', 'button');
 	}
 	// The catalog Card carries every module of the window.
 	await expect(dialog().getByTestId('card-side').locator('[data-slot="card"]').first()).toBeVisible();

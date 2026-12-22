@@ -745,7 +745,7 @@
 							</div>
 						{/if}
 					{/key}
-					<Button variant="ghost" class="h-auto min-h-11 justify-start px-0 md:hidden" aria-expanded={moreFields} data-testid="side-more" onclick={() => (moreFields = !moreFields)}>
+					<Button variant="ghost" class="h-auto min-h-11 shrink justify-start px-0 text-start whitespace-normal md:hidden" aria-expanded={moreFields} data-testid="side-more" onclick={() => (moreFields = !moreFields)}>
 						<ChevronDown class={['size-4 transition-transform', moreFields && 'rotate-180']} aria-hidden="true" />{moreFields ? t('card.side.fewer') : t('card.side.more')}
 					</Button>
 				{/if}
