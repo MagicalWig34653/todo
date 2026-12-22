@@ -31,7 +31,7 @@
 
 	const chain = $derived(projectChain(workspace.projects, projectID, 2));
 	const nav = $derived(cardDetail.neighbors);
-	const btn = 'text-muted-foreground hover:bg-muted hover:text-foreground hit-area relative inline-flex size-8 shrink-0 items-center justify-center rounded-lg disabled:pointer-events-none disabled:opacity-35';
+	const btn = 'text-muted-foreground hover:bg-accent hover:text-foreground hit-area relative inline-flex size-8 shrink-0 items-center justify-center rounded-lg disabled:pointer-events-none disabled:opacity-35';
 
 	/** J/K and the arrow keys step through the list while focus is on the header (not inside a field). */
 	function onkeydown(e: KeyboardEvent) {

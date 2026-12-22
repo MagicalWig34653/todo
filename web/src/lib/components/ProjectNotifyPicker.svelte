@@ -126,7 +126,7 @@
 		<fieldset class="flex flex-col gap-1">
 			<legend class="sr-only">{t('pnotify.group')}</legend>
 			{#each NOTIFY_MODES as mode (mode)}
-				<label class={['hover:bg-muted/60 has-[:focus-visible]:ring-ring/40 flex cursor-pointer items-start gap-3 rounded-lg px-2 py-2 has-[:focus-visible]:ring-2', row]}>
+				<label class={['hover:bg-accent has-[:focus-visible]:ring-ring/40 flex cursor-pointer items-start gap-3 rounded-lg px-2 py-2 has-[:focus-visible]:ring-2', row]}>
 					<input
 						type="radio"
 						name="notify-{uid}"

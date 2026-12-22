@@ -21,7 +21,7 @@
 	import Paperclip from '@lucide/svelte/icons/paperclip';
 	import FileViewer from './files/FileViewer.svelte';
 	import FoldToggle from './files/FoldToggle.svelte';
-	import type { ViewedFile } from '#lib/attachments.js';
+	import { isImage, type ViewedFile } from '#lib/attachments.js';
 
 	/**
 	 * `chat` (card detail): message bubbles by author (you right, others and agents left), relative time, the rounded
@@ -70,6 +70,9 @@
 	const initials = $derived(auth.user?.displayName ?? '?');
 
 	let items = $state<Comment[]>([]);
+	/** What the chat shows now; the viewer walks through its pictures in this order (card 992DDF0D). */
+	const visible = $derived(items.filter((c) => showFiles || !folds(c)));
+	const chatImages = $derived(visible.flatMap((c) => c.attachments ?? []).filter((a) => isImage(a.mediaType)));
 	let body = $state('');
 	let editingID = $state<string | null>(null);
 	let draft = $state('');
@@ -176,7 +179,7 @@
 		<ChatField bind:value={body} placeholder={t('card.comment.placeholder')} label={t('comments.new')} sendLabel={t('comments.add')} busy={sending} onsend={() => add(new Event('submit'))} sendTestid="comment-send">
 			{#snippet actions()}
 				<input bind:this={fileInput} type="file" class="sr-only" tabindex="-1" aria-hidden="true" accept="image/png,image/jpeg,image/webp,application/pdf" data-testid="comment-file" onchange={attach} />
-				<button type="button" class="text-muted-foreground hover:bg-muted hover:text-foreground hit-area relative inline-flex size-9 shrink-0 items-center justify-center rounded-full disabled:opacity-50" aria-label={t('card.comment.attach')} title={t('card.comment.attach')} disabled={attaching} onclick={() => fileInput?.click()}>
+				<button type="button" class="text-muted-foreground hover:bg-accent hover:text-foreground hit-area relative inline-flex size-9 shrink-0 items-center justify-center rounded-full disabled:opacity-50" aria-label={t('card.comment.attach')} title={t('card.comment.attach')} disabled={attaching} onclick={() => fileInput?.click()}>
 					<Paperclip class="size-4.5" aria-hidden="true" />
 				</button>
 			{/snippet}
@@ -192,7 +195,7 @@
 		<FoldToggle bind:open={showFiles} label={t('cc.review.files.chatOthers', { count: fileCount })} testid="chat-files-toggle" />
 	{/if}
 	<ul class="flex max-h-80 min-h-0 flex-col gap-3 overflow-y-auto py-1" bind:this={scroller} {onscroll} data-testid="chat-history" aria-live="polite">
-		{#each showFiles ? items : items.filter((c) => !folds(c)) as c (c.id)}
+		{#each visible as c (c.id)}
 			{@const mine = isMine(c)}
 			{@const agent = c.authorKind === 'agent'}
 			<li class="flex max-w-[85%] flex-col gap-0.5 {mine ? 'items-end self-end' : 'items-start self-start'}" data-testid="comment" data-author-kind={agent ? 'agent' : 'person'} data-mine={mine}>
@@ -291,4 +294,4 @@
 	</form>
 </div>
 {/if}
-<FileViewer bind:file={viewing} />
+<FileViewer bind:file={viewing} siblings={chatImages} />

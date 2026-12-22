@@ -190,7 +190,7 @@
 						<li>
 							<button
 								type="button"
-								class="bg-background hover:bg-muted focus-visible:ring-ui-accent-ink border-border max-menu:min-h-11 flex min-h-10 w-full min-w-0 flex-col items-start rounded-lg border px-3 py-1.5 text-left outline-none focus-visible:ring-2"
+								class="bg-background hover:bg-accent focus-visible:ring-ui-accent-ink border-border max-menu:min-h-11 flex min-h-10 w-full min-w-0 flex-col items-start rounded-lg border px-3 py-1.5 text-left outline-none focus-visible:ring-2"
 								aria-disabled={busy}
 								onclick={() => assign(hit.id, hit.task?.title ?? '')}
 							>

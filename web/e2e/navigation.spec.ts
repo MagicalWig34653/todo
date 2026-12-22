@@ -183,7 +183,7 @@ test('phone: tab bar with the areas, no drawer, "Projekte" shows recent projects
 	await page.goto(`/project/${projectID}`);
 	await expect(page.getByRole('heading', { name: 'Gartenhaus' }).first()).toBeVisible();
 	await page.goto('/for-you');
-	await expect(tabbar().getByRole('button')).toHaveText([/Für dich/, 'Aufgaben', 'Projekte', 'Suche']);
+	await expect(tabbar().getByRole('button')).toHaveText([/Für dich/, 'Aufgaben', /Sprechen/, 'Projekte', 'Suche']);
 	await expect(page.getByRole('button', { name: 'Menü', exact: true })).toHaveCount(0);
 	await expect(page.getByRole('button', { name: 'Seitenleiste öffnen' })).toHaveCount(0);
 	await expect(page.getByTestId('app-header').getByTestId('fab')).toBeVisible();

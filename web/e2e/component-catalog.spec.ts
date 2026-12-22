@@ -1,0 +1,88 @@
+import { expect, test, type Page } from './support/systemprotokolle';
+
+// The component catalog (docs/GESTALTUNG.md): every building block with its states, movement and pictures. Runs against the
+// dev server only (the page does not exist in a built app) and needs no backend. SHOTS=<dir> also writes pictures to show.
+
+async function open(page: Page) {
+	await page.goto('/catalog');
+	await expect(page.getByRole('heading', { name: 'Komponentenkatalog' })).toBeVisible({ timeout: 30_000 });
+	await page.evaluate(() => document.fonts.ready);
+}
+const shift = (page: Page, testid: string) =>
+	page.getByTestId(testid).evaluate((el) => new DOMMatrix(getComputedStyle(el).transform === 'none' ? undefined : getComputedStyle(el).transform).m42);
+
+test('the catalog shows every building block', async ({ page }) => {
+	await open(page);
+	for (const id of ['button', 'card', 'segmented', 'menu-item', 'input', 'select', 'dialog', 'dot-display', 'ticks', 'talk-key', 'empty-state'])
+		await expect(page.getByTestId(`block-${id}`)).toBeVisible();
+});
+
+test('keys rise on hover, sink when pressed and spring back', async ({ page }) => {
+	await open(page);
+	const key = page.getByTestId('key-normal');
+	expect(await shift(page, 'key-normal')).toBe(0);
+	await key.hover();
+	await expect.poll(() => shift(page, 'key-normal')).toBe(-2);
+	await page.mouse.down();
+	await expect.poll(() => shift(page, 'key-normal')).toBe(3);
+	await page.mouse.up();
+	await page.mouse.move(0, 0);
+	await expect.poll(() => shift(page, 'key-normal')).toBe(0);
+});
+
+test('a card lifts on hover', async ({ page }) => {
+	await open(page);
+	await page.getByTestId('card-normal').hover();
+	await expect.poll(() => shift(page, 'card-normal')).toBeCloseTo(-3, 1);
+});
+
+test('loading keeps the width and takes no second press', async ({ page }) => {
+	await open(page);
+	const key = page.getByTestId('key-try');
+	const before = (await key.boundingBox())!.width;
+	await key.click();
+	await expect(key).toHaveAttribute('aria-busy', 'true');
+	await expect(key).toBeDisabled();
+	expect((await key.boundingBox())!.width).toBeCloseTo(before, 0);
+	await expect(key).toBeEnabled();
+});
+
+test('reduced motion switches the movement off', async ({ page }) => {
+	await page.emulateMedia({ reducedMotion: 'reduce' });
+	await open(page);
+	for (const id of ['key-normal', 'card-normal'])
+		expect(await page.getByTestId(id).evaluate((el) => parseFloat(getComputedStyle(el).transitionDuration))).toBeLessThan(0.001);
+});
+
+test('the dot screen comes to rest and draws nothing while idle', async ({ page }) => {
+	await open(page);
+	const canvas = page.getByTestId('display-normal').locator('canvas');
+	await canvas.scrollIntoViewIfNeeded();
+	await expect(canvas).toHaveAttribute('data-moving', 'false', { timeout: 10_000 });
+});
+
+test.describe('touch', () => {
+	test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+	test('a tap leaves no hover behind and the page fits the phone', async ({ page }) => {
+		await open(page);
+		await page.getByTestId('key-normal').tap();
+		await expect.poll(() => shift(page, 'key-normal')).toBe(0);
+		expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+	});
+});
+
+for (const mode of ['light', 'cream', 'dark'] as const) {
+	for (const [device, width, height] of [['desktop', 1280, 800], ['phone', 390, 844]] as const) {
+		test(`looks as approved (${mode}, ${device})`, async ({ page }) => {
+			await page.emulateMedia({ colorScheme: mode === 'dark' ? 'dark' : 'light', reducedMotion: 'reduce' });
+			// cream is an account choice, not a system setting: the cached value the pre-paint script reads
+			if (mode === 'cream') await page.addInitScript(() => localStorage.setItem('todo.theme', 'cream'));
+			await page.setViewportSize({ width, height });
+			await open(page);
+			const canvas = page.getByTestId('display-normal').locator('canvas');
+			await expect(canvas).toHaveAttribute('data-moving', 'false', { timeout: 10_000 });
+			if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/catalog-${device}-${mode}.png`, fullPage: true });
+			await expect(page).toHaveScreenshot(`catalog-${device}-${mode}.png`, { fullPage: true, maxDiffPixelRatio: 0.02 });
+		});
+	}
+}

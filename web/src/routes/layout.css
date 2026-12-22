@@ -1,8 +1,8 @@
 @import 'tailwindcss';
 @import '@fontsource-variable/geist';
 @import '@fontsource-variable/geist-mono';
-@import '@fontsource-variable/doto';
 @import '../lib/theme/tokens.css';
+@import '../lib/theme/motion.css';
 
 /* Dark mode is class based (`.dark` on <html>): follows the system by default, the user can pin light or dark (see lib/theme.svelte.ts). */
 @custom-variant dark (&:is(.dark *));
@@ -17,7 +17,9 @@
  */
 html {
 	--safe-bottom: env(safe-area-inset-bottom, 0px);
-	--tabbar-extra: 0px;
+	/* Phone: room the day strip and the floating bar take beyond a plain tab bar. */
+	--dock-extra: 5.25rem;
+	--tabbar-extra: var(--dock-extra);
 }
 :root {
 	--radius: 0.875rem;
@@ -38,14 +40,14 @@ html {
 	--destructive: var(--bad);
 	--border: var(--line);
 	--input: var(--line-strong);
-	--ring: oklch(0.62 0.17 262);
+	--ring: var(--ui-accent);
 	--sidebar: var(--sunken);
 	--sidebar-foreground: var(--text);
 	--sidebar-border: var(--line);
-	--ui-accent: oklch(0.546 0.215 262.9);
-	--ui-accent-foreground: oklch(1 0 0);
-	--ui-accent-ink: oklch(0.488 0.215 264);
-	--ui-accent-soft: oklch(0.96 0.02 262);
+	--ui-accent: #ff4f1f;
+	--ui-accent-foreground: #000000;
+	--ui-accent-ink: #15161a;
+	--ui-accent-soft: #ffe9e2;
 	/* Purple of the conversation (Telefon T2, concept 3.10): waveform and capsule symbol, never an error or a button. */
 	--call: oklch(0.5 0.2 300);
 	--success: var(--ok);
@@ -63,11 +65,11 @@ html {
 }
 
 .dark {
-	--ring: oklch(0.65 0.17 262);
-	--ui-accent: oklch(0.62 0.19 262);
-	--ui-accent-foreground: oklch(0.141 0.005 285.823);
-	--ui-accent-ink: oklch(0.75 0.14 262);
-	--ui-accent-soft: oklch(0.27 0.06 262);
+	--ring: var(--ui-accent);
+	--ui-accent: #ff4f1f;
+	--ui-accent-foreground: #000000;
+	--ui-accent-ink: #ff6a42;
+	--ui-accent-soft: #3a2019;
 	--call: oklch(0.74 0.15 300);
 	--cost-input: #338ced;
 	--cost-cache-write: #e76624;
@@ -79,10 +81,16 @@ html {
 @theme inline {
 	--font-sans: 'Geist Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
 	--font-mono: 'Geist Mono Variable', ui-monospace, SFMono-Regular, Menlo, monospace;
-	/* Dot matrix: key figures and short signs only, never running text, titles or button labels. */
-	--font-dot: 'Doto Variable', 'Geist Mono Variable', monospace;
 	--breakpoint-menu: 768px;
 	--color-background: var(--background);
+	--color-signal: var(--signal);
+	--color-signal-ink: var(--signal-ink);
+	--color-alert: var(--alert);
+	--color-well: var(--well);
+	--color-screen-ink: var(--screen-ink);
+	--color-screen-ink-2: var(--screen-ink-2);
+	--color-tick-on: var(--tick-on);
+	--color-dot-off: var(--dot-off);
 	--color-canvas: var(--canvas);
 	--color-sunken: var(--sunken);
 	--color-text-2: var(--text-2);
@@ -164,6 +172,26 @@ html {
 	[data-tabular] {
 		font-variant-numeric: tabular-nums;
 	}
+}
+
+/* v2 surfaces: moulded module, recessed well and dark dot screen. */
+@utility surface-module {
+	background: linear-gradient(180deg, var(--module-top), var(--module-bottom)) var(--raised);
+	box-shadow: var(--edge), var(--card-rest);
+}
+@utility surface-well {
+	background: var(--well);
+	box-shadow: var(--well-shadow);
+}
+@utility surface-screen {
+	background: linear-gradient(170deg, var(--screen-top), var(--screen-bottom) 45%);
+	box-shadow: inset 0 2px 10px var(--screen-bottom), 0 0 0 5px var(--well);
+	color: var(--screen-ink);
+}
+/* Colour and picture apart: the colour is what contrast checks and forced colours see, `bg-*` utilities stay free to set it. */
+@utility surface-key {
+	background-color: var(--key-bottom);
+	background-image: linear-gradient(180deg, var(--key-top), var(--key-bottom));
 }
 
 /* Small section label above a list or a group of fields (12 px is the smallest text anywhere). */
@@ -319,18 +347,79 @@ input[data-slot='checkbox']:checked {
 	}
 }
 
-/* Active sidebar entry in dark: the soft accent fill barely stands out there, so it is filled stronger and marked at its edge. */
-.dark .nav-row[aria-current='page'] {
-	position: relative;
-	background: color-mix(in srgb, var(--ui-accent) 40%, var(--sidebar));
-	color: var(--foreground);
+/*
+ * Floating navigation (card 2BBC71DF): rail and side panel as solid device bodies, so nothing shines through and there is
+ * no difference with reduced transparency. Inside them hover, quiet text and the current entry use the device surfaces.
+ */
+.device {
+	--accent: var(--device-hover);
+	--muted-foreground: var(--text-2);
+	background: linear-gradient(180deg, var(--device-top), var(--device-bottom)) var(--device-bottom);
+	box-shadow: var(--device-edge);
+	border-radius: 1.5rem;
+}
+.device-well {
+	--accent: var(--device-well-hover);
+	background: var(--device-well);
+	box-shadow: var(--device-well-shadow);
+	border-radius: 0.875rem;
+}
+.device-key {
+	background: var(--device-key);
+	box-shadow: var(--device-key-shadow);
+}
+.device-key:not([aria-current='page']):hover {
+	background: var(--device-key-hover);
+}
+/* An outline, not a ring: the key and well shadows would swallow a box-shadow ring. */
+.device button:focus-visible,
+.device a:focus-visible {
+	outline: 2px solid var(--ui-accent-ink);
+	outline-offset: 2px;
+}
+.device-key:active {
+	translate: 0 1px;
+}
+/* The talk key is a round push button in a fixed orange (components/ui/talk-key). */
+.talk-cap {
+	background: radial-gradient(circle at 50% 30%, var(--talk-top), var(--talk-bottom) 75%);
+	color: var(--talk-ink);
+	box-shadow: inset 0 1px 0 rgb(255 255 255 / 50%), 0 3px 0 var(--talk-rim), 0 8px 14px -2px rgb(0 0 0 / 45%);
+	transition: translate 0.12s, box-shadow 0.12s, filter 0.12s;
+}
+.talk-key:hover:not(:disabled) .talk-cap,
+.talk-key[data-state='hover'] .talk-cap {
+	filter: brightness(1.08);
+}
+.talk-key:active:not(:disabled) .talk-cap,
+.talk-key[data-state='pressed'] .talk-cap {
+	translate: 0 2px;
+	box-shadow: inset 0 1px 0 rgb(255 255 255 / 50%), 0 1px 0 var(--talk-rim);
+}
+.talk-key:focus-visible .talk-cap,
+.talk-key[data-state='focus'] .talk-cap {
+	outline: 2px solid var(--text);
+	outline-offset: 3px;
+}
+.talk-key:disabled .talk-cap {
+	filter: grayscale(1) opacity(0.6);
+}
+/* The current entry is a raised key; its symbol carries the accent. */
+.device .nav-row[aria-current='page'] {
+	background: var(--device-key);
+	box-shadow: var(--device-key-shadow);
 	font-weight: 600;
 }
-.dark .nav-row[aria-current='page']::before {
-	content: '';
-	position: absolute;
-	inset: 6px auto 6px 0;
-	width: 3px;
-	border-radius: 9999px;
-	background: var(--ui-accent-ink);
+.device .nav-row[aria-current='page'] svg {
+	color: var(--ui-accent-ink);
+}
+
+/* Phone: on a low screen (landscape) the day strip makes room for the page. */
+@media (max-height: 560px) {
+	:root {
+		--dock-extra: 1.5rem;
+	}
+	.phone-dock-day {
+		display: none;
+	}
 }

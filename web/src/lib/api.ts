@@ -672,7 +672,7 @@ export interface Preferences {
 	/** Start page widgets in order; left out by writers that only change the appearance. */
 	dashboard?: { widgets: { id: string; visible: boolean; size: string }[] } | null;
 	appearance: {
-		colorScheme: 'system' | 'light' | 'dark';
+		colorScheme: 'system' | 'light' | 'cream' | 'dark';
 		accent: string;
 		accentCustomHex?: string | null;
 		glow: string;

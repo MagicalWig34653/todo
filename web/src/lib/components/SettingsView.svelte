@@ -120,7 +120,7 @@
 			if (getComputedStyle(n).overflowY !== 'visible') bottom = Math.min(bottom, n.getBoundingClientRect().bottom);
 		if (r.top < box.top || r.bottom > bottom) nav.scrollTop += r.top - box.top - (bottom - box.top - r.height) / 2;
 	});
-	const item = 'flex min-h-10 w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-sm transition-colors hover:bg-muted aria-[current=page]:bg-ui-accent-soft aria-[current=page]:text-ui-accent-ink aria-[current=page]:font-medium';
+	const item = 'flex min-h-10 w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-sm transition-colors hover:bg-accent aria-[current=page]:bg-ui-accent-soft aria-[current=page]:text-ui-accent-ink aria-[current=page]:font-medium';
 </script>
 
 {#snippet body(id: string)}
@@ -257,7 +257,7 @@
 							<ul class="grid gap-2 lg:grid-cols-2">
 								{#each g.entries as e (e.id)}
 									<li>
-										<a class="bg-card hover:bg-muted flex h-full flex-col gap-0.5 rounded-xl border p-3 shadow-card transition-colors" href={settingsPath(e.id)} data-testid="settings-card-{e.id}" onclick={(ev) => open(ev, e.id)}>
+										<a class="bg-card hover:bg-accent flex h-full flex-col gap-0.5 rounded-xl border p-3 shadow-card transition-colors" href={settingsPath(e.id)} data-testid="settings-card-{e.id}" onclick={(ev) => open(ev, e.id)}>
 											<span class="text-sm font-medium">{t(e.label)}</span>
 											<span class="text-muted-foreground text-[13px]">{t(e.description)}</span>
 										</a>
@@ -271,7 +271,7 @@
 				{#if entry.sections.length > 1}
 					<nav class="flex flex-wrap gap-1.5 lg:hidden" aria-label={t('settings.jump')} data-testid="settings-jump">
 						{#each entry.sections as s (s.id)}
-							<a class="bg-card hover:bg-muted inline-flex min-h-9 items-center rounded-full border px-3 text-[13px] font-medium transition-colors aria-[current=location]:bg-ui-accent-soft aria-[current=location]:text-ui-accent-ink" href={settingsPath(s.id)} aria-current={target === s.id ? 'location' : undefined} data-testid="settings-jump-{s.id}" onclick={(ev) => open(ev, s.id)}>{t(s.label)}</a>
+							<a class="bg-card hover:bg-accent inline-flex min-h-9 items-center rounded-full border px-3 text-[13px] font-medium transition-colors aria-[current=location]:bg-ui-accent-soft aria-[current=location]:text-ui-accent-ink" href={settingsPath(s.id)} aria-current={target === s.id ? 'location' : undefined} data-testid="settings-jump-{s.id}" onclick={(ev) => open(ev, s.id)}>{t(s.label)}</a>
 						{/each}
 					</nav>
 				{/if}

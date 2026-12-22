@@ -9,7 +9,7 @@ let page: Page;
 let projectPath = '';
 let taskID = '';
 const json = { headers: { 'Content-Type': 'application/json' } };
-const PANEL = { light: 'rgb(246, 246, 248)', dark: 'rgb(19, 20, 25)' };
+const PANEL = { light: 'rgb(233, 234, 237)', dark: 'rgb(29, 30, 32)' };
 
 test.beforeAll(async ({ browser }) => {
 	page = await signedInPage(browser, 'Mara Sommer');
@@ -71,8 +71,28 @@ for (const mode of ['light', 'dark'] as const) {
 					await expect(meter).toBeVisible();
 					await meter.scrollIntoViewIfNeeded();
 				}
+				// Pictures only after the view has faded in (endless animations have no end to wait for).
+				await page.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect?.getTiming().iterations !== Infinity).map((a) => a.finished.catch(() => {}))));
 				if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${name}-${width}-${mode}.png` });
 			}
 		});
 	}
 }
+
+test('the appearance setting offers grey, cream, dark and automatic, and the choice stays', async () => {
+	await page.emulateMedia({ colorScheme: 'light' });
+	await page.setViewportSize({ width: 1280, height: 800 });
+	await page.goto('/settings/appearance');
+	const background = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+	const choice = page.getByTestId('appearance').getByRole('radiogroup', { name: 'Farbschema' });
+	await expect(choice.getByRole('radio')).toHaveText(['Automatisch', 'Hellgrau', 'Creme', 'Dunkel']);
+	expect(await background()).toBe(PANEL.light);
+	await page.getByTestId('mode-cream').click();
+	await expect.poll(background).toBe('rgb(226, 225, 221)');
+	await expect(page.getByTestId('appearance-sync')).toHaveAttribute('data-state', 'saved');
+	await page.reload();
+	await expect(page.getByTestId('mode-cream')).toHaveAttribute('aria-checked', 'true');
+	expect(await background()).toBe('rgb(226, 225, 221)');
+	await page.getByTestId('mode-light').click();
+	await expect.poll(background).toBe(PANEL.light);
+});

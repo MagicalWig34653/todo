@@ -135,7 +135,11 @@
 - [19.12.2026: Gespeicherte Filter kennen Zuständigkeit, Meilenstein und Frist (Karte 88FBA735)](#19122026-gespeicherte-filter-kennen-zuständigkeit-meilenstein-und-frist-karte-88fba735)
 - [STATUS.md bleibt kurz (20.12.2026, Karte 94D54719)](#statusmd-bleibt-kurz-20122026-karte-94d54719)
 - [22.12.2026: Übersicht mit Widgets, Konzept (Karte 6D4BB1C9)](#22122026-übersicht-mit-widgets-konzept-karte-6d4bb1c9)
+- [22.12.2026: Logo, vier Punkt-Haken zur Wahl (Karte AB57FEDE)](#22122026-logo-vier-punkt-haken-zur-wahl-karte-ab57fede)
+- [22.12.2026: Hellgrau als Standard-Hell](#22122026-hellgrau-als-standard-hell)
 - [22.12.2026: Gestaltung der ganzen App, Grundlage (f-7e01a5b0)](#22122026-gestaltung-der-ganzen-app-grundlage-karte-gestaltung-der-ganzen-app-f-7e01a5b0)
+- [22.12.2026: Überfahren nutzt überall die Fläche `hover` (Karte 2BBC71DF)](#22122026-überfahren-nutzt-überall-die-fläche-hover-karte-2bbc71df)
+- [22.12.2026: Eine „erledigt“-Zeile je erledigter Karte im PWA-Projekt-Chat (Karte 6CE66748)](#22122026-eine-erledigt-zeile-je-erledigter-karte-im-pwa-projekt-chat-karte-6ce66748)
 
 ## Bestätigte Nutzervorgaben
 
@@ -385,6 +389,14 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
 - Entscheidung: 23 Exporte in `web/src/lib` ohne Treffer außerhalb ihrer Definition und ihrer Tests sind gelöscht (Liste: `docs/pflege/2026-12-05.md`). Ihre Tests fallen mit weg, außer sie prüfen verbliebenes Verhalten (dann über die weiter genutzte Funktion). `web/tests/deadExports.test.ts` hält die Namen draußen.
 - Grund: Ein Test, der nur eine ungenutzte Funktion prüft, hält tote Logik am Leben. Verhalten der Oberfläche unverändert.
 
+## Entwurfs-PRs ohne CI (05.12.2026, Karte 57A7D9C0)
+
+- Entscheidung:
+  - Jeder Job in `ci.yml` überspringt Entwurfs-PRs; `ready_for_review` startet den vollen Lauf. Auch keine Schnellprüfung.
+  - Neue Jobs in `ci.yml` bekommen dieselbe `if`-Bedingung.
+  - Kein Workflow hat `schedule` oder macOS-Runner; so bleibt es. Die Läufe auf `main` bleiben unverändert.
+- Grund: Das Actions-Budget stand bei 90 %. 18 rote CI-Läufe in 24 h waren alle PR-Iterationen. Erst lokal grün, dann „Ready for review“.
+
 ## UX-Umbau Schritt 6: Einstellungen in 10 Seiten (05.12.2026, Karte CA6A7FE4)
 
 - Entscheidung:
@@ -475,6 +487,26 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
   - Der Eintrag „Anhänge in der App ansehen“ (4667F414) sagte „Übrige …“ für alle Einklapp-Zeilen: gilt jetzt für die Kartenanhänge als „Ältere Anhänge (n)“, der Chat bleibt bei „Übrige Dateien im Chat (n)“.
 - Grund: Lino (5.12.): lange Screenshots waren am Handy nicht lesbar, Zoomen zoomte die ganze Seite; PDF-Varianten zeigten „Vorschau nicht verfügbar“ ohne Weg zur Datei, und alte Entwürfe standen gleichberechtigt neben der gültigen Fassung. Ein Zoom-Bauteil für Bild und PDF verhindert zwei Fassungen derselben Bedienung.
 - Rückweg: `supersedeOlderResults` aus `requestReview` nehmen; die PWA-Teile sind einzelne Svelte-Dateien (`ZoomPane`, `VariantFile`).
+
+### Nachtrag 06.12.2026 (Abnahme f-c7fc2b1a, Nachforderung)
+
+- Entscheidung (dieselbe Lösung, keine zweite):
+  - Blättern im `FileViewer` über `siblings` (die Bilder desselben Eintrags): Zurück-/Weiter-Knöpfe, Zähler „Bild n von m“, Pfeiltasten und Wischen zur Seite, solange das Bild bei „Breite“ steht. Das nächste Bild startet wieder bei „Breite“ (`{#key file.id}`).
+  - Doppeltipp/Doppelklick wechselt Breite ↔ 100 % (nur wenn das Bild bei Breite schon 100 % erreicht, 200 %). Auf dem Desktop erscheint „100 %“ nur, wenn es sich von „Breite“ unterscheidet; die Stufe steht als Text nur, wenn keine Stufe gedrückt ist.
+  - Teilen (`navigator.share`, mit Datei wo möglich) im Kopf, nur wo die Schnittstelle existiert. Das Zoom-Feld nimmt nach dem Laden den Fokus, damit Tasten sofort wirken.
+  - Einstiege: Vorschaubilder im Überblick und das große Galeriebild öffnen den Viewer (kein neuer Tab).
+- Grund: Abnahme „Needs changes“: Blättern, Teilen, 100 %-Doppeltipp, Desktop-Leiste und Fokus fehlten oder waren falsch.
+
+### Nachtrag 06.12.2026 (Abnahme f-c7fc2b1a, Nachprüfung 1: Block)
+
+- Entscheidung (dieselbe Lösung, keine zweite):
+  - Kopf des Viewers am Handy: Dateiname, Teilen, Herunterladen und ✕ stehen in einer Zeile (Teilen/Herunterladen am Handy nur als Symbol mit Namen für Screenreader, ab `sm` mit Text); ✕ ist `shrink-0` und bleibt immer im Bild. Zurück/Zähler/Weiter stehen in einer eigenen Zeile darunter. Test: `image-viewer-zoom` „phone: … inside the 390 px screen“.
+  - Chat (`TaskComments`) gibt dem `FileViewer` die Bilder der gerade sichtbaren Chat-Einträge als `siblings`; kein eigener Viewer-Pfad.
+  - Wischen zum Schließen wird am Handy durch einen Griff (kleiner Balken) über dem Kopf angedeutet; ein Zug nach unten auf dem Griff schließt ebenfalls (sonst wäre der Hinweis gelogen). Am Desktop nicht sichtbar (`md:hidden`).
+- Grund: Abnahme „Block“: bei mehreren Bildern rutschte ✕ am Handy aus dem Bild, im Chat fehlte das Blättern.
+  - Teilen-Symbol: Kasten mit Pfeil nach oben (lucide `share`) statt drei verbundener Punkte, wie es iPhone-Nutzer vom Teilen-Blatt kennen (Abnahme f-9d506265, Befund 4).
+  - Playwright-E2E läuft nicht in der PR-CI, sondern im eigenen Workflow `e2e.yml` nach „Docker publish“ auf `main` (braucht ein Backend-Image mit frischer Datenbank je Spec); neue Specs wie `image-viewer-zoom` werden dort automatisch aufgenommen. Kein zweiter Weg in die PR-CI (Befund 3).
+- Grenze: Ein Video von einem echten iPhone mit echtem langem Screenshot kann diese Session nicht liefern (kein Gerät); belegt ist die Handy-Emulation (Chromium, Touch über CDP). Das echte Gerät bleibt bei Lino.
 
 ## 06.12.2026: Konto-Schalter „Automatische Starts erlauben“ steht unter Einstellungen › Agenten & Runner (Karte 4418B02D)
 
@@ -1175,6 +1207,22 @@ Schlägt die Buchung fehl, wird nur gewarnt (Betrag im Log), ohne Wiederholung; 
 - Abgleich UX-Umbau (22.12.2026): Von `24840C75`, `733F32EF`, `CA6A7FE4`, `3FA84340`, `EDFD397E` ist nur `CA6A7FE4` (Einstellungen) gebaut; dort ändert die Übersicht nichts. Die anderen vier stehen seit 07.12. auf „blockiert“ und haben keinen Commit, es baut also keine Seite parallel um. UX-Schritt 4 („Für dich als Zentrale“) führt den „Überblick“ nicht mehr mit: der ist jetzt die Startseite. UX-Schritt 5 (Projektkopf) findet den Projekt-Überblick unverändert vor.
 
 
+## 22.12.2026: Logo B2 eingebaut, kleine Icons B (Karte AB57FEDE)
+
+- Lino (Frage `32392F67`): „Ja B2 aber B wenn das Icon niedrig aufgelöst ist“.
+- Grenze: Icons bis 64 px zeigen B (5 × 5, eine Reihe), größere B2. Grund: darunter verschwimmt das 10er-Raster.
+- Apple: Asset-Katalog mit eigenem Bild je Größe statt Icon-Composer-Paket. Grund: `.icon` kennt nur eine Zeichnung für alle Größen. Preis: kein geschichteter Liquid-Glass-Effekt.
+- PWA-Installationsicons nutzen die helle Fassung (kein Hell/Dunkel im Manifest); Favicon und Logo folgen dem Farbschema.
+- Die Quellen des Icons „Bausteine“ (26.11.) sind entfernt, sie stehen in der Git-Historie.
+
+## 22.12.2026: Logo, vier Punkt-Haken zur Wahl (Karte AB57FEDE)
+
+- Vorschlag, noch nicht gewählt (`design/icon/drafts-2026-12-22/`): A Haken aus Punkten, B Punktraster (beide aus 6D4BB1C9), neu C wachsender Haken und D zwei Punkte dicker Haken.
+- Akzent im Vorschlag Orange, dazu Sonnengelb und Grün; Blau (bisheriger Vorschlag) entfällt im Logo.
+- Kleine Größen sind eigene Zeichnungen mit 4 bis 5 Punkten, der Akzentpunkt bleibt.
+- Grund: Linos Wunsch ohne Standard-KI-Farben (Blau/Violett); Kommentar 3F3DEAE0 verlangt Punkte, wählbaren Akzent und eigene kleine Fassungen.
+- Nachtrag 22.12. (Antwort Lino auf Frage 0E838879): weiter mit B, aber mit zweiter Punktreihe (B2). Zweite Reihe liegt unter dem Haken, Raster und Akzent wie B. Bestätigung von B2 offen.
+
 ## 22.12.2026: Gestaltung der ganzen App, Grundlage (Karte „Gestaltung der ganzen App“, f-7e01a5b0)
 
 - Die Grundlage ersetzt die Werte hinter den vorhandenen Komponentennamen (`--background`, `--card`, …) durch eigene Tokens, statt Seiten einzeln umzubauen. Grund: alle Bereiche bekommen Farben und Schrift sofort, die Unterkarten ändern nur noch Aufteilung und Bausteine. Regeln: `docs/GESTALTUNG.md`.
@@ -1191,3 +1239,48 @@ Schlägt die Buchung fehl, wird nur gewarnt (Betrag im Log), ohne Wiederholung; 
 - **Grenze:** Teil-Uploads, die vor dieser Änderung liefen, sind nicht als Teil-Upload gekennzeichnet.
 - **Holen vor Hochladen:** Bei gemischter Auswahl öffnet die PWA zuerst den Pull Request. Das Hochladen bleibt eine eigene Rückfrage; Schließen oder Fehlschlag ändert am Pull Request nichts.
 - **Nicht geändert:** `pull_server_changes` (Holen ohne GitHub-App) nimmt ohne `baseCommit` weiter die Spitze des Standard-Branches.
+
+## 22.12.2026: Überfahren nutzt überall die Fläche `hover` (Karte 2BBC71DF)
+
+- Entscheidung: Jeder Überfahr- und Aufgeklappt-Zustand nutzt `bg-accent` (Token `hover`), nie `bg-muted`; `muted` ist die abgesenkte Fläche und auch die der Seitenleiste. Hell ist `hover` dafür etwas dunkler (`#e3e5ea`); `web/tests/design-tokens.test.ts` verlangt einen sichtbaren Abstand zu `panel`, `raised` und `sunken`.
+- Grund: Linos Meldung vom 22.12., der Überfahr-Effekt in der Seitenleiste fehlte.
+
+## 22.12.2026: Eine „erledigt“-Zeile je erledigter Karte im PWA-Projekt-Chat (Karte 6CE66748)
+
+- Entscheidung: `timeline` in `web/src/lib/chat.ts` zeigt „hat die Karte erledigt“ nur am neuesten Statuswechsel einer jetzt erledigten Karte (Zeitpunkt, bei Gleichstand Folgenummer), wie `ChatEvents.timeline` der Apple-App. Keine Serveränderung, kein neuer Speicher.
+- Grund: Übernehmen, Review und Annehmen schreiben je einen Statuswechsel (Abnahme f-d2bc91db, Befund 5). Eine wieder geöffnete und erneut erledigte Karte hat ebenfalls genau eine Zeile.
+
+## 22.12.2026: Seitenleiste in Geräteform, schwebend (Karte 2BBC71DF)
+
+Vorgabe Lino (HITL 16:13/16:16): v2-Form (Geräteleiste und Tafel), eigene Umsetzung, Punkte bleiben. Eigene Entscheidungen beim Bau: Die Sprechtaste folgt der wählbaren Akzentfarbe (Vorlage: Orange). Die Flächen sind deckend wie in der Vorlage v2, nicht durchscheinend; „Transparenz reduzieren“ braucht darum keine Sonderform. Die Tagesanzeige ist reine Anzeige (kein Zeiger, kein Fokus) und zählt offene, heute fällige samt überfälliger Aufgaben plus die erledigten mit Fälligkeit heute; überfällige, die heute erledigt wurden, zählen mit (Aufgaben tragen keinen Erledigt-Zeitpunkt, darum gilt die letzte Änderung). Einstellungen und Konto liegen nur auf der Taste der Geräteleiste; der Name oben in der Tafel ist Anzeige. Keine Doto-Schrift in neuen Teilen. Das Handy bleibt bis zu Linos Entscheidung unverändert.
+
+## Regelwerk in Todolino: Konzeptentscheidungen (05.12.2026, Karte 3C7CD471)
+
+Konzept `docs/konzept-regelwerk.md`, noch nicht gebaut; F1–F7 darin entscheidet Lino.
+
+- Entscheidung: Regeln hängen an einem Projekt und gelten im Teilbaum; Aufstieg wie bei Freigaben (ADR 0005), Speicherung mit `revision` und Verlauf wie Pipeline-Einstellungen. `inherits=false` beendet die Regeln nicht.
+- Grund: Kein Einstellungswert vererbt sich heute; so entsteht kein zweites Baum- oder Speichermuster. Der Freigabeschalter regelt Sichtbarkeit, nicht Geltung.
+- Entscheidung: Ein MCP-Lesewerkzeug `get_project_rules`; Prüflogik bleibt im Skript, das Skript meldet sich als eigene Nur-Lese-Verbindung an und hält einen datierten Zwischenspeicher.
+- Grund: Regeltexte vom Server werden nie ausgeführt; der geprüfte Agent kann seine Regel nicht ändern.
+
+- Nachtrag 22.12.2026: Lino hat das Konzept-Review `D0511D7D` angenommen, ohne zwischen Variante A und B zu wählen; gebaut wird Variante A (Reiter „Regeln“, Empfehlung). Grund: angenommene Empfehlung, keine zweite Lösung.
+
+## 22.12.2026: Neues Design v2, Grundlage und Komponentenkatalog (Karte 9C1AE0C6, f-7c821217)
+
+- Optik v2 „Punkte und Gerät“ mit den Bewegungswerten aus `motion.html`; Doto entfällt. Grund: Linos Auftrag 22.12. 17:24.
+- Komponentenkatalog in `web/src/lib/components/ui/` nach dem Prinzip von shadcn, Katalogseite `/catalog` nur im Entwicklungsserver. Grund: Lino 22.12. 17:26, einheitlich und wiederverwendbar.
+- Haupttaste wie in v2 hell/dunkel statt Akzentfarbe; der Konto-Akzent bleibt für Verweise, Auswahlmarken und Fokus. Grund: die bestätigte Vorlage; in einer Stelle änderbar (`ui/button`).
+- Menüzeile, Dialog und leerer Zustand bleiben vorerst in `components/app/` und werden über `ui/` weitergereicht. Grund: ihre Nutzer gehören teils dem parallelen Seitenleisten-Auftrag (f-111eef72).
+- Bildvergleich der Katalogseite läuft gegen den Entwicklungsserver (eigener CI-Job im Playwright-Container), nicht gegen das Backend-Image; dort gibt es die Seite nicht.
+
+## 22.12.2026: Hellgrau als Standard-Hell
+
+- Bestätigt (Lino 22.12.2026): Hellgrau ist das Standard-Hell, die bisherigen Creme-Werte sind ein zusätzliches Design. Auswahl an der vorhandenen Stelle: Automatisch, Hellgrau, Creme, Dunkel.
+- Technisch entschieden: `colorScheme` bekommt den Wert `cream` (Kontoeinstellung, REST und MCP); `light` bedeutet ab jetzt Hellgrau, wer „Hell“ gewählt hatte, bekommt es ohne Umstellung.
+- Blasser Text ist dunkler als im Entwurf (`#505359` statt `#5a5d64`): auf dem Grau erreichte der Entwurf nur 4,31:1.
+
+## 22.12.2026: Orange als Akzent, Status als Ampel
+
+- Bestätigt (Lino 22.12.2026, 20:58): Hauptakzent ist `#ff4f1f` für alle, die eigene Wahl bleibt; Status als Ampel, das Rot kühler und dunkler als der Akzent. Sprechtaste orange.
+- Technisch entschieden: die Voreinstellung `orange` bekommt den Farbwert (kein neuer Wert im Vertrag). Gespeicherte Wahlen bleiben, auch ein gespeichertes Blau; ein nur zwischengespeichertes altes Standard-Blau gilt nicht als Wahl. Werte: `docs/GESTALTUNG.md`.
+

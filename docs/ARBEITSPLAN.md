@@ -1,5 +1,9 @@
 # Arbeitsplan
 
+## Checkpoint 22.12.2026 – Design v2, Grundlage (`9C1AE0C6`, f-7c821217)
+
+Grundlage und Komponentenkatalog stehen (siehe STATUS). Nächster Schritt: Übersicht und Board auf den Katalog umbauen und in `web/tests/catalog-rules.test.ts` (`REBUILT`) eintragen.
+
 ## Checkpoint 22.12.2026: Übersicht mit Widgets (`6D4BB1C9`, f-c493c7b0)
 
 - Branch `brain/6d4bb1c9-dashboard-build`: PR 1 Daten, PR 2 Oberfläche, PR 3 Gestaltung (Schriften und Punktziffern; mit `brain/app-design-foundation` abgleichen, das dieselben Schriften app-weit einführt).
@@ -8,6 +12,13 @@
 ## Checkpoint 22.12.2026 – Gestaltung der ganzen App, Grundlage (f-7e01a5b0)
 
 Zweig `brain/app-design-foundation`: Tokens, Schriften, Bausteine, Tests ([GESTALTUNG.md](GESTALTUNG.md)). Weiter: PR, CI, Merge; danach die Unterkarten aus [karten.md](konzepte/todolino-gestaltung/karten.md) anlegen und parallel bauen.
+
+## Checkpoint 05.12.2026 – Konzept Regelwerk
+
+
+
+Karte `3C7CD471`, f-74f1adb9, Branch `k8/regelwerk-konzept`. Nur Konzept: `docs/konzept-regelwerk.md`, Prototyp, Bilder und PDF unter `design/regelwerk/` (Neubau: `PW_ROOT=<Checkout mit node_modules> node design/regelwerk/render.mjs`). Kein Produktcode. Stand 22.12.2026: Review `D0511D7D` von Lino angenommen, Konzept nach `main` übernommen (PR #66). Nächstes: Umsetzungsschritte aus Abschnitt 8 mit Variante A; noch nicht gebaut.
+
 
 ## Checkpoint 22.12.2026 – Holen: sofort, ohne Zurücksetzen (`E5A5DEC2`, f-be13c562)
 
@@ -311,6 +322,11 @@ Künftige Python-E2E-Skripte und ihre Shell-Starter verwenden `scripts/e2e_lib.p
 - **Stand:** VoIP-Tokens, Anrufstart mit VoIP-Push und Anrufliste per REST und MCP auf `t3/telefon-t3-server` (PR #41). Details in STATUS „Nachtrag 04.12.2026 – Telefon T3“.
 - **Geprüft:** CI 47429690911 grün (1467 Tests, `CallTests` 8/8). Lokal kein sparsam-Platz, MariaDB offen.
 - **Nächster Schritt:** Merge PR #41. Danach App-Seite (PushKit-Token an `/v1/push/voip-devices`, CallKit meldet Ausgang an `/v1/calls/{id}/outcome`): nach „Annehmen“ startet die App das T2-U-Gespräch mit `callID` (Frage `686E9F8C`).
+
+## Checkpoint 06.12.2026: Nachforderung Bildansicht-Zoom (`992DDF0D`, f-c7fc2b1a)
+
+- Stand: alle sieben Punkte der Nachforderung umgesetzt und getestet (STATUS 06.12.2026), gepusht nach lokal grün.
+- **Nächster Schritt:** Abnahme mit Bildern und Handy-Video (echtes Gerät fehlt); danach 98722EC1 kann `ZoomPane` für die PDF-Ansicht nutzen.
 
 ## Checkpoint 05.12.2026: Bildansicht-Zoom und PDF-Varianten (`992DDF0D`, `BE8064D1`, f-c7fc2b1a)
 
@@ -754,7 +770,7 @@ Kartenkommentar E21246DA bei Lino beantragt, gelöscht ist nichts. Geprüft: Ren
 ## Checkpoint 26.11.2026 (08:05): Icon D fertig, PWA eingebaut (Karte `75EAE344`)
 
 - Lino wählte D (Kommentar 26.11. 07:46). `t3/icon-entwurf-d-bausteine`: `945e26a` rot, `cedf26a` grün; vitest 792/792, check 0, E2E `app-icons` 3 Browser grün. Nicht gepusht. Details: `docs/STATUS.md` (oberster Nachtrag).
-- Offen: Prüfung und Merge durch die Hauptsession; Apple-Einbau nach `design/icon/UEBERGABE-APPLE.md` (inkl. Watch-Icon, `actool`, Geräte; schließt Bug `950D1506`); Deploy durch Lino, danach installierte PWA neu hinzufügen.
+- Offen: Prüfung und Merge durch die Hauptsession; Apple-Einbau (am 22.12.2026 durch das Logo B2 ersetzt; inkl. Watch-Icon, `actool`, Geräte; schließt Bug `950D1506`); Deploy durch Lino, danach installierte PWA neu hinzufügen.
 - 26.11. 23:10: Apple-Einbau erledigt (Apple `7ec1154`, `actool` ohne Icon-Warnung); TestFlight 0.1.1 (25) iOS und macOS seit 23:20 `VALID` (Freigabe durch das Brain). Offen bleiben Icon-Composer-Oberfläche und Geräte (Lino).
 
 ## Checkpoint 26.11.2026: App-Icon-Entwürfe, Wahl offen (Karte `75EAE344`)

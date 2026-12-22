@@ -38,6 +38,7 @@
 	import AssistantPanel from './assistant/AssistantPanel.svelte';
 	import { sideAssistant } from '#lib/sideAssistant.svelte.js';
 	import PhoneEntryButton from './PhoneEntryButton.svelte';
+	import DayMeter from './DayMeter.svelte';
 	import PhoneEntryHost from './PhoneEntryHost.svelte';
 
 	// Start on the view named by the URL: mounting "Für dich" first (and fetching its feed) just to replace it was wasted work.
@@ -123,7 +124,7 @@
 	// Phone: the line "Zahlen nicht aktuell" above the tabs (44 px + border) also moves the page end, the undo notice and the
 	// review bar up, so nothing hides behind it (acceptance round 4). The notice lives outside this tree, hence the root.
 	$effect(() => {
-		document.documentElement.style.setProperty('--tabbar-extra', workspace.attentionStale ? 'calc(2.75rem + 1px)' : '0px');
+		document.documentElement.style.setProperty('--tabbar-extra', workspace.attentionStale ? 'calc(var(--dock-extra) + 2.75rem + 1px)' : 'var(--dock-extra)');
 		return () => document.documentElement.style.removeProperty('--tabbar-extra');
 	});
 	onMount(() => {
@@ -257,7 +258,7 @@
 	{#if ui.wide}<Sidebar {view} {selectedID} onview={go} onproject={openProject} onshare={share} onsettings={openAccountArea} onteam={openTeam} />{/if}
 
 	<div>
-	<div class={['flex min-h-dvh min-w-0 flex-col', !ui.sidebarCollapsed && 'menu:pl-72', sideAssistant.open && 'menu:pr-[380px]']}>
+	<div class={['flex min-h-dvh min-w-0 flex-col', ui.sidebarCollapsed ? 'menu:pl-20 lg:pl-24' : sideAssistant.open ? 'menu:pl-[18.5rem] lg:pl-[19.5rem] xl:pl-[24.5rem]' : 'menu:pl-[20.5rem] lg:pl-[24.5rem]', sideAssistant.open && 'menu:pr-[380px]']}>
 		<!-- Phone: "+" and the avatar. Desktop: only the project toolbar or "Seitenleiste einblenden"; otherwise no second head area (UX concept §3). -->
 		<header
 			class={['bg-background/85 sticky top-0 z-20 flex h-12 items-center gap-[min(0.25rem,4px)] border-b px-[min(0.75rem,12px)] backdrop-blur menu:px-5', !(projectToolbar || ui.sidebarCollapsed) && 'menu:hidden']}
@@ -287,8 +288,6 @@
 				>
 					<Sparkles class={['size-4', projectToolbar ? 'hidden' : 'max-[374px]:hidden']} aria-hidden="true" />{t('assistantChat.open')}
 				</button>
-				<!-- Phone: "Mit dem Brain sprechen" on every screen (card 18ADA170), as a symbol only (card 79644CE4). -->
-				<PhoneEntryButton variant="header" />
 				<!-- Phone: "+" lives in the header (UX step 1), a floating button would cover cards, buttons and text. -->
 				<button
 					type="button"
@@ -385,22 +384,33 @@
 		</main>
 	</div>
 
+	<!-- Phone: two floating bodies, the day strip and the bar with the talk key in its middle (accepted proposal, Lino 22.12.). -->
 	<nav
-		class="bg-background/95 fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t pb-[var(--safe-bottom)] backdrop-blur menu:hidden"
+		class="phone-dock fixed inset-x-2 bottom-[calc(0.5rem+var(--safe-bottom))] z-30 flex flex-col gap-2 menu:hidden"
 		aria-label={t('nav.main')}
 	>
-		{#if workspace.attentionStale}
-			<!-- Phone: what is wrong and "Neu laden" right above the tabs, without opening the menu (acceptance round 3). -->
-			<div class="text-muted-foreground col-span-full flex h-11 items-center justify-center gap-1.5 border-b px-4 text-xs" data-testid="attention-stale-tab">
-				<CloudOff class="size-3.5 shrink-0" aria-hidden="true" />
-				<span role="status" title={t('sidebar.attention.staleTitle')}>{t('sidebar.attention.stale')}</span>
-				<!-- Finger-sized (44 px, acceptance round 4). --><button type="button" class="text-ui-accent-ink min-h-11 min-w-11 px-2 font-medium hover:underline" onclick={() => workspace.reloadAttention()}>{t('sidebar.attention.reload')}</button>
-			</div>
+		{#if !ui.wide}
+			<div class="device phone-dock-day p-1.5"><DayMeter strip /></div>
 		{/if}
-		<!-- Phone tab bar (UX concept §3): one tab per area; grid-cols-4 follows AREAS (the timeline joins with step 8). -->
-		{#each AREAS as a (a)}
-			{@render tabButton(a, a === 'forYou' ? { count: workspace.forYouCount, blocking: workspace.blockingCount, reviews: 0 } : undefined, a === 'projects' ? workspace.chatUnread?.total ?? 0 : 0)}
-		{/each}
+		<div class="device flex flex-col px-1 py-1.5">
+			{#if workspace.attentionStale}
+				<!-- Phone: what is wrong and "Neu laden" right above the tabs, without opening the menu (acceptance round 3). -->
+				<div class="text-muted-foreground flex h-11 items-center justify-center gap-1.5 border-b px-4 text-xs" data-testid="attention-stale-tab">
+					<CloudOff class="size-3.5 shrink-0" aria-hidden="true" />
+					<span role="status" title={t('sidebar.attention.staleTitle')}>{t('sidebar.attention.stale')}</span>
+					<!-- Finger-sized (44 px, acceptance round 4). --><button type="button" class="text-ui-accent-ink min-h-11 min-w-11 px-2 font-medium hover:underline" onclick={() => workspace.reloadAttention()}>{t('sidebar.attention.reload')}</button>
+				</div>
+			{/if}
+			<!-- One tab per area (UX concept §3), the talk key in the middle. -->
+			<div class="grid auto-cols-fr grid-flow-col items-end">
+			{#each AREAS as a, i (a)}
+				{#if i === Math.ceil(AREAS.length / 2)}
+					<div class="flex min-w-0 justify-center">{#if !ui.wide}<PhoneEntryButton variant="bar" />{/if}</div>
+				{/if}
+				{@render tabButton(a, a === 'forYou' ? { count: workspace.forYouCount, blocking: workspace.blockingCount, reviews: 0 } : undefined, a === 'projects' ? workspace.chatUnread?.total ?? 0 : 0)}
+			{/each}
+			</div>
+		</div>
 	</nav>
 	</div>
 </div>

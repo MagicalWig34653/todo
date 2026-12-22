@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { ACCENT_PRESETS, accentTokens, contrast } from '../src/lib/theme/accent.js';
 
@@ -14,10 +14,12 @@ const SURFACES = ['canvas', 'panel', 'raised', 'sunken', 'hover'];
 const INKS = ['text', 'text-2', 'text-3', 'ok', 'warn', 'bad'];
 
 describe.each([
-	['light', ':root', false],
+	['grey', ':root', false],
+	['cream', ':root.cream', false],
 	['dark', '.dark', true]
 ])('design tokens, %s', (_name, selector, dark) => {
-	const t = tokens(selector);
+	// as in the browser: a light extra design only overrides what differs from the :root standard
+	const t = selector === ':root.cream' ? { ...tokens(':root'), ...tokens(selector) } : tokens(selector);
 
 	it('defines every surface and ink', () => {
 		for (const name of [...SURFACES, ...INKS]) expect(t[name], name).toMatch(/^#/);
@@ -27,10 +29,53 @@ describe.each([
 		for (const surface of SURFACES) expect(contrast(t[ink], t[surface]), `${ink} on ${surface}`).toBeGreaterThanOrEqual(4.5);
 	});
 
+	/* Card 2BBC71DF: a hovered row must differ visibly from the surface under it (sidebar, page, menu). */
+	it.each(['panel', 'raised', 'sunken'])('hover stands out from %s', (surface) => {
+		expect(contrast(t.hover, t[surface])).toBeGreaterThanOrEqual(1.08);
+	});
+
+	/* The floating navigation (device rail and side panel) has its own surfaces. */
+	it.each(['device-top', 'device-bottom', 'device-hover'])('text reads on %s', (surface) => {
+		expect(t[surface]).toMatch(/^#/);
+		for (const ink of ['text', 'text-2']) expect(contrast(t[ink], t[surface]), ink).toBeGreaterThanOrEqual(4.5);
+	});
+	/* Accent text stands on the body itself (never on a hovered row). */
+	it.each(['device-top', 'device-bottom'])('accent text of every preset reads on %s', (surface) => {
+		for (const preset of ACCENT_PRESETS) expect(contrast(accentTokens(preset.hex, dark).ink, t[surface]), preset.id).toBeGreaterThanOrEqual(4.5);
+	});
+	it('accent text of every preset reads on the raised keys, also hovered', () => {
+		for (const preset of ACCENT_PRESETS) for (const surface of ['device-key', 'device-key-hover']) expect(contrast(accentTokens(preset.hex, dark).ink, t[surface]), `${preset.id} on ${surface}`).toBeGreaterThanOrEqual(4.5);
+	});
+	it('hovering a raised key is visible', () => {
+		expect(contrast(t['device-key-hover'], t['device-key'])).toBeGreaterThanOrEqual(1.08);
+	});
+	it('text reads in the recessed well', () => {
+		for (const ink of ['text', 'text-2']) for (const surface of ['device-well', 'device-well-hover']) expect(contrast(t[ink], t[surface]), `${ink} on ${surface}`).toBeGreaterThanOrEqual(4.5);
+	});
+	it('hovering in the navigation is visible', () => {
+		for (const surface of ['device-top', 'device-bottom']) expect(contrast(t['device-hover'], t[surface]), surface).toBeGreaterThanOrEqual(1.08);
+		expect(contrast(t['device-well-hover'], t['device-well'])).toBeGreaterThanOrEqual(1.08);
+	});
+
 	it('accent text of every preset reads on every surface', () => {
 		for (const preset of ACCENT_PRESETS) {
 			const { ink } = accentTokens(preset.hex, dark);
 			for (const surface of SURFACES) expect(contrast(ink, t[surface]), `${preset.id} on ${surface}`).toBeGreaterThanOrEqual(4.5);
 		}
 	});
+});
+
+/* `muted` is the sunken surface (also the sidebar), so it cannot mark hover; hovering uses `accent` (the hover token). */
+it('no component marks hover with the sunken surface', () => {
+	const root = new URL('../src/', import.meta.url);
+	const offenders = (readdirSync(root, { recursive: true }) as string[])
+		.filter((file) => file.endsWith('.svelte'))
+		.filter((file) => /(hover|aria-expanded):bg-(muted|sunken)/.test(readFileSync(new URL(file, root), 'utf8')));
+	expect(offenders).toEqual([]);
+});
+
+/* Light grey is the standard light design (Lino 22.12.2026); the warm cream values stay as an extra choice. */
+it('light means grey, cream is the extra design', () => {
+	expect(tokens(':root').canvas).toBe('#cfd1d5');
+	expect(tokens(':root.cream').canvas).toBe('#d6d6d2');
 });

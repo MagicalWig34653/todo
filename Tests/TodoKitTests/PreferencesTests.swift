@@ -14,7 +14,7 @@ final class PreferencesTests: XCTestCase {
         XCTAssertEqual(first.status, .ok)
         XCTAssertEqual(first.body?["revision"] as? Int, 0)
         XCTAssertNil(first.body?["updatedAt"] as? String)
-        XCTAssertEqual((first.body?["appearance"] as? [String: Any])?["accent"] as? String, "blue")
+        XCTAssertEqual((first.body?["appearance"] as? [String: Any])?["accent"] as? String, "orange")
         let put = try await t.json(.PUT, "/v1/me/preferences", doc(), token: a.session)
         XCTAssertEqual(put.status, .ok)
         XCTAssertEqual(put.body?["revision"] as? Int, 1)
@@ -25,6 +25,15 @@ final class PreferencesTests: XCTestCase {
         XCTAssertEqual(ap["colorScheme"] as? String, "light")
         XCTAssertEqual(ap["accentCustomHex"] as? String, "#ABCDEF")
         XCTAssertNotNil(got.body?["updatedAt"] as? String)
+    }
+
+    func testCreamSchemeIsAccepted() async throws {
+        let t = try await TestApp.make()
+        defer { Task { await t.shutdown() } }
+        let a = try await t.register(token: "bootstrap-secret", name: "Alice")
+        let put = try await t.json(.PUT, "/v1/me/preferences", doc(scheme: "cream"), token: a.session)
+        XCTAssertEqual(put.status, .ok)
+        XCTAssertEqual((put.body?["appearance"] as? [String: Any])?["colorScheme"] as? String, "cream")
     }
 
     func testValidationRejectsBadDocuments() async throws {

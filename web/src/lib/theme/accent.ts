@@ -1,13 +1,15 @@
 /** Accent colour handling: presets (ids shared with the backend contract), validation and derived tokens. */
 
-export const DEFAULT_ACCENT = '#2563eb';
+/** The main accent for everyone until the person picks another one (Lino 22.12.2026). */
+export const DEFAULT_ACCENT = '#ff4f1f';
+export const DEFAULT_ACCENT_ID = 'orange';
 
 export const ACCENT_PRESETS = [
 	{ id: 'blue', hex: '#2563eb' },
 	{ id: 'teal', hex: '#0d9488' },
 	{ id: 'violet', hex: '#7c3aed' },
 	{ id: 'green', hex: '#16a34a' },
-	{ id: 'orange', hex: '#d97706' },
+	{ id: 'orange', hex: DEFAULT_ACCENT },
 	{ id: 'pink', hex: '#db2777' },
 	{ id: 'graphite', hex: '#52525b' },
 	{ id: 'indigo', hex: '#4338ca' },
@@ -66,10 +68,10 @@ function mix(hex: string, share: number, base: string): string {
 }
 
 /**
- * The surface the accent ink is measured against: the one with the least contrast, `--sunken` in light and `--hover` in
+ * The surface the accent ink is measured against: the one with the least contrast, `--canvas` in light and `--hover` in
  * dark (lib/theme/tokens.css). Text that reads there reads on the page and on cards too.
  */
-const BACKGROUND = { light: '#e6e7eb', dark: '#24262e' } as const;
+const BACKGROUND = { light: '#cfd1d5', dark: '#323337' } as const;
 
 export interface AccentTokens {
 	primary: string;
@@ -81,7 +83,8 @@ export interface AccentTokens {
 export function accentTokens(hex: string, dark: boolean): AccentTokens {
 	const background = BACKGROUND[dark ? 'dark' : 'light'];
 	const target = dark ? '#ffffff' : '#000000';
-	let ink = hex;
+	// The bright default orange is not used as small writing on light (dark ink instead).
+	let ink = !dark && hex.toLowerCase() === DEFAULT_ACCENT ? '#15161a' : hex;
 	for (let i = 1; i <= 10 && contrast(ink, background) < 4.5; i++) ink = mix(target, i / 10, hex);
 	return { primary: hex, foreground: contrast(hex, '#ffffff') >= contrast(hex, '#000000') ? '#ffffff' : '#000000', ink };
 }

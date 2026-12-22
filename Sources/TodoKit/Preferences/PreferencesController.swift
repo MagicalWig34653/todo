@@ -7,8 +7,8 @@ struct AppearancePreferences: Content, Equatable {
     var accentCustomHex: String?
     var glow: String
 
-    static let defaults = AppearancePreferences(colorScheme: "system", accent: "blue", accentCustomHex: nil, glow: "subtle")
-    static let colorSchemes: Set<String> = ["system", "light", "dark"]
+    static let defaults = AppearancePreferences(colorScheme: "system", accent: "orange", accentCustomHex: nil, glow: "subtle")
+    static let colorSchemes: Set<String> = ["system", "light", "cream", "dark"]
     static let glows: Set<String> = ["off", "subtle", "medium", "strong"]
     static let accents: Set<String> = [
         "blue", "teal", "violet", "green", "orange", "pink", "graphite", "indigo", "navy", "purple", "magenta",

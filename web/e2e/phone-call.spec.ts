@@ -98,10 +98,10 @@ test.afterAll(async () => {
 
 test('Z0: the button "Mit dem Brain sprechen" sits in the head of #brain; the first time asks for consent', async () => {
 	await page.goto('/brain');
-	const button = page.getByTestId('app-header').getByTestId('phone-entry');
+	const button = page.getByRole('navigation', { name: 'Hauptnavigation' }).getByTestId('phone-entry');
 	await expect(button).toBeVisible();
 	await expect(button).toHaveAccessibleName('Mit dem Brain sprechen');
-	await expect(page.getByTestId('brain-empty')).toContainText('Zum Sprechen tippe oben auf „Mit dem Brain sprechen“.');
+	await expect(page.getByTestId('brain-empty')).toContainText('Zum Sprechen tippe auf die orange Sprechtaste.');
 	await button.click();
 	const consent = page.getByTestId('phone-consent');
 	await expect(consent).toBeVisible();
@@ -292,7 +292,7 @@ test('limit reached: the limit sentence is the last one, the call ends with text
 });
 
 test('no route: at the limit the entry explains why instead of starting a call (scene 06, card 18ADA170)', async () => {
-	await page.getByTestId('app-header').getByTestId('phone-entry').click();
+	await page.getByRole('navigation', { name: 'Hauptnavigation' }).getByTestId('phone-entry').click();
 	const explain = page.getByTestId('phone-entry-explain');
 	await expect(explain).toContainText('Monatslimit');
 	await expect(explain).toContainText('Bis dahin kannst du schreiben');
@@ -308,7 +308,7 @@ async function beginCall() {
 	// The entry (card 18ADA170) is the only way in; the tests above used up the month, so the spec says "ready" here.
 	await page.route('**/v1/me/voice-conversation', (r) => r.fulfill({ status: 200, ...json, body: JSON.stringify({ allowed: true, routeConfigured: true, brainReachable: false }) }));
 	await page.goto('/brain');
-	await page.getByTestId('app-header').getByTestId('phone-entry').click();
+	await page.getByRole('navigation', { name: 'Hauptnavigation' }).getByTestId('phone-entry').click();
 	const consent = page.getByTestId('phone-consent');
 	if (await consent.isVisible().catch(() => false)) await consent.getByRole('button', { name: 'Einverstanden' }).click();
 }

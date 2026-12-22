@@ -1,5 +1,6 @@
 <script lang="ts">
 	import type { Component } from 'svelte';
+	import { auth } from '#lib/auth.svelte.js';
 	import { api, type Project, type TeamMembership } from '#lib/api.js';
 	import { t } from '#lib/i18n/index.js';
 	import { attempt } from '#lib/notice.svelte.js';
@@ -10,7 +11,9 @@
 	import { ui } from '#lib/ui.svelte.js';
 	import { workspace } from '#lib/workspace.svelte.js';
 	import { Button } from '#lib/components/ui/button/index.js';
+	import Avatar from './app/Avatar.svelte';
 	import Popover from './app/Popover.svelte';
+	import DayMeter from './DayMeter.svelte';
 	import AttentionMark from './AttentionMark.svelte';
 	import PhoneEntryButton from './PhoneEntryButton.svelte';
 	import ProjectSections from './ProjectSections.svelte';
@@ -25,8 +28,9 @@
 	type Icon = Component<{ class?: string; 'aria-hidden'?: 'true' | boolean }>;
 
 	/**
-	 * Desktop sidebar (UX concept §3, step 3): "Aufgabe erstellen", the areas, favourites and the project tree, the account
-	 * at the bottom. Phones use the tab bar of the workspace instead; the sidebar is not shown there.
+	 * Desktop navigation (UX concept §3; card 2BBC71DF): a narrow device rail (logo, speaker holes, talk key, day gauge,
+	 * settings) and beside it the floating side panel with "Aufgabe erstellen", the areas, favourites and the project tree.
+	 * Collapsing hides the panel, the rail stays. Phones use the tab bar of the workspace instead.
 	 */
 	interface Props {
 		view: RouteView | 'notfound';
@@ -44,7 +48,9 @@
 	const current = $derived(areaOf(view));
 
 	const row =
-		'nav-row flex min-h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-sm font-medium text-foreground/85 transition-colors hover:bg-muted aria-[current=page]:bg-ui-accent-soft aria-[current=page]:text-ui-accent-ink aria-[current=page]:glow-accent';
+		'nav-row flex min-h-10 w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-medium transition-colors hover:bg-accent';
+	/* Speaker holes of the rail: a round field of 7 x 7 dots. */
+	const holes = Array.from({ length: 49 }, (_, i) => [i % 7, Math.floor(i / 7)]).filter(([x, y]) => Math.hypot(x - 3, y - 3) < 3.7);
 
 	const accept = (m: TeamMembership) =>
 		attempt(async () => {
@@ -67,18 +73,36 @@
 
 <nav
 	id="main-nav"
-	class={['bg-sidebar text-sidebar-foreground hidden flex-col border-r', !ui.sidebarCollapsed && 'menu:fixed menu:inset-y-0 menu:left-0 menu:z-30 menu:flex menu:w-72']}
+	class="text-foreground fixed inset-y-2 left-2 z-30 hidden gap-2 menu:flex lg:inset-y-3 lg:left-3"
 	aria-label={t('nav.sidebar')}
 >
-	<!-- Notifications, sidebar toggle -->
-	<div class="flex items-center gap-1 px-3 pt-3 pb-1">
-		<span class="flex-1 truncate px-1.5 text-sm font-semibold">{t('app.name')}</span>
+	<div class="device flex w-16 flex-col items-center gap-3 px-1.5 pt-3 pb-3 lg:w-[4.5rem]" data-testid="device-rail">
+		<img src="/favicon.svg?v=3" alt={t('app.name')} width="48" height="48" class="size-12 shrink-0 rounded-xl" />
+		<svg class="size-12 shrink-0 [@media(max-height:640px)]:hidden" viewBox="0 0 54 54" aria-hidden="true">
+			{#each holes as [x, y] (`${x}-${y}`)}
+				<circle cx={5 + x * 7.3} cy={5 + y * 7.3} r="2.1" fill="var(--device-hole)" />
+			{/each}
+		</svg>
+		<PhoneEntryButton variant="rail" />
+		<DayMeter />
+		<div data-testid="sidebar-account">
+			<UserMenu {onsettings} active={view === 'account'} rail />
+		</div>
+	</div>
+
+	{#if !ui.sidebarCollapsed}
+	<!-- With the assistant open the panel gives up some width below xl, so the page keeps about the room it had. -->
+	<div class={['device flex min-w-0 flex-col', sideAssistant.open ? 'w-52 xl:w-72' : 'w-60 lg:w-72']} data-testid="side-panel">
+	<!-- Who is signed in, notifications, sidebar toggle -->
+	<div class="flex items-center gap-2 px-3 pt-3 pb-2">
+		<Avatar name={auth.user?.displayName ?? '?'} />
+		<span class="min-w-0 flex-1 truncate text-sm font-semibold" data-testid="signed-in-as">{auth.user?.displayName ?? ''}</span>
 		<Popover
 			label={t('notifications.title')}
 			align="end"
 			bind:open={bellOpen}
 			testid="notifications"
-			class="text-muted-foreground hover:bg-muted relative inline-flex size-8 shrink-0 items-center justify-center rounded-lg"
+			class="text-muted-foreground hover:bg-accent relative inline-flex size-8 shrink-0 items-center justify-center rounded-lg"
 			panelClass="w-72"
 		>
 			{#snippet trigger()}
@@ -105,35 +129,35 @@
 		</Button>
 	</div>
 
-	<div class="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-3 pt-1 pb-3">
+	<div class="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-2 pt-1 pb-3">
 		<button
 			type="button"
-			class="text-ui-accent-ink hover:bg-ui-accent-soft flex min-h-10 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-sm font-semibold"
+			class="device-key text-ui-accent-ink flex min-h-11 w-full shrink-0 items-center gap-2.5 rounded-xl px-3 text-left text-sm font-semibold"
 			data-testid="create-task-open"
 			title={t('draft.openHint')}
 			onclick={() => cardDetail.openDraft()}
 		>
-			<CirclePlus class="size-6 shrink-0" aria-hidden="true" />{t('draft.open')}
+			<CirclePlus class="size-5 shrink-0" aria-hidden="true" />{t('draft.open')}
 		</button>
 
 		<!-- A switch, not a place (concept 10.4): the project or area stays the marked place. -->
 		<button
 			type="button"
 			class={[
-				'focus-visible:ring-ring/60 hover:bg-ui-accent-soft flex min-h-10 w-full items-center gap-2.5 rounded-lg border px-2.5 text-left text-sm font-semibold outline-none focus-visible:ring-2',
-				sideAssistant.open ? 'border-ui-accent bg-ui-accent-soft text-ui-accent-ink' : 'text-foreground'
+				'focus-visible:ring-ring/60 flex min-h-11 w-full shrink-0 items-center gap-2.5 rounded-xl px-3 text-left text-sm font-semibold outline-none focus-visible:ring-2',
+				sideAssistant.open ? 'device-well' : 'device-key'
 			]}
 			aria-pressed={sideAssistant.open}
 			title={sideAssistant.open ? t('assistantChat.closeHint') : t('assistantChat.openHint')}
 			data-testid="assistant-toggle"
 			onclick={() => sideAssistant.toggle()}
 		>
-			<Sparkles class="size-5 shrink-0" aria-hidden="true" />{sideAssistant.open ? t('assistantChat.openNow') : t('assistantChat.open')}
+			<Sparkles class={['size-5 shrink-0', sideAssistant.open && 'text-ui-accent-ink']} aria-hidden="true" />{sideAssistant.open ? t('assistantChat.openNow') : t('assistantChat.open')}
 		</button>
-		<!-- Card 18ADA170: always there; what is missing (right, limit, Mac) stands right below it. -->
-		<PhoneEntryButton variant="sidebar" />
+		<!-- Card 18ADA170: what is missing for a conversation (right, limit, Mac); the talk key itself sits in the rail. -->
+		<PhoneEntryButton variant="note" />
 
-		<ul class="flex flex-col gap-0.5" aria-label={t('nav.areas')}>
+		<ul class="flex flex-col gap-1" aria-label={t('nav.areas')}>
 			{#each AREAS as a (a)}
 				{@render areaRow(a, AREA_ICONS[a])}
 				{#if a === 'forYou' && workspace.attentionStale}
@@ -146,11 +170,10 @@
 			{/each}
 		</ul>
 
-		<ProjectSections selectedID={view === 'project' ? selectedID : null} {onproject} {onshare} onteams={onteam} emptyHint={view !== 'projects'} />
+		<div class="device-well flex flex-col gap-3 px-1 py-2">
+			<ProjectSections selectedID={view === 'project' ? selectedID : null} {onproject} {onshare} onteams={onteam} emptyHint={view !== 'projects'} />
+		</div>
 	</div>
-
-	<!-- Account at the bottom (UX concept §3): name -> settings, appearance, sign out. -->
-	<div class="border-t px-3 py-2" data-testid="sidebar-account">
-		<UserMenu {onsettings} active={view === 'account'} wide />
 	</div>
+	{/if}
 </nav>
