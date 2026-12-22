@@ -56,7 +56,7 @@
 	<div class="bg-muted text-muted-foreground flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border px-2.5 py-1.5 text-xs" data-testid="{prefix === 'review-variant' ? 'review-variant-placeholder' : 'review-chosen-fallback'}">
 		<ImageOff class="size-4 shrink-0" aria-hidden="true" />
 		<span class="min-w-0 break-words"><span class="font-medium">{label}</span> · {t('cc.review.variants.noPreview')}</span>
-		<Button variant="outline" size="sm" href={api.attachmentDownloadURL(attachmentID)} download data-testid="{prefix}-download">{t('cc.review.variants.openFile')}</Button>
+		<Button variant="outline" size="sm" class="hit-area" href={api.attachmentDownloadURL(attachmentID)} download data-testid="{prefix}-download">{t('cc.review.variants.openFile')}</Button>
 	</div>
 {/snippet}
 

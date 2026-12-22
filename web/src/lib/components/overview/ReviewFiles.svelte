@@ -87,20 +87,20 @@
 						<div class="flex min-w-0 flex-col gap-1 px-2 py-1.5 text-xs">
 							<p class="font-medium [overflow-wrap:anywhere]" title={a.filename} data-testid="review-file-name">{short.get(a.id) ?? a.filename}</p>
 							{#if a.createdAt && !uploaded}<p class="text-muted-foreground" data-testid="review-file-time">{t('attachments.uploadedAt', { time: formatUploadTime(a.createdAt) })}</p>{/if}
-							<span class="flex items-center justify-between gap-2">
-								<Button variant="outline" size="sm" aria-label={`${t('files.view')}: ${a.filename}`} data-testid="file-open" onclick={() => (viewing = a)}>{t('files.view')}</Button>
-								<Button variant="ghost" size="icon-sm" href={api.attachmentDownloadURL(a.id)} download={a.filename} aria-label={`${t('attachments.download')}: ${a.filename}`} title={t('attachments.download')}><Download aria-hidden="true" /></Button>
+							<span class="flex flex-wrap items-center justify-between gap-2">
+								<Button variant="outline" size="sm" class="hit-area" aria-label={`${t('files.view')}: ${a.filename}`} data-testid="file-open" onclick={() => (viewing = a)}>{t('files.view')}</Button>
+								<Button variant="ghost" size="icon-sm" class="hit-area" href={api.attachmentDownloadURL(a.id)} download={a.filename} aria-label={`${t('attachments.download')}: ${a.filename}`} title={t('attachments.download')}><Download aria-hidden="true" /></Button>
 							</span>
 						</div>
 					{:else}
 						<div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 px-2.5 py-2 text-xs">
-							<p class="flex min-w-0 flex-1 items-center gap-2">
+							<p class="flex min-w-0 flex-1 basis-40 items-center gap-2">
 								{#if !isImage(a.mediaType)}<FileText class="text-muted-foreground size-5 shrink-0" aria-hidden="true" />{/if}
 								<span class="min-w-0 [overflow-wrap:anywhere]"><span class="font-medium">{a.filename}</span> <span class="text-muted-foreground">· {formatSize(a.size)}{#if a.createdAt}{' · '}{t('attachments.uploadedAt', { time: formatUploadTime(a.createdAt) })}{/if}</span></span>
 							</p>
 							<span class="flex shrink-0 items-center gap-3">
-								<Button variant="outline" size="sm" aria-label={`${t('files.view')}: ${a.filename}`} data-testid="file-open" onclick={() => (viewing = a)}>{t('files.view')}</Button>
-								<Button variant="ghost" size="sm" href={api.attachmentDownloadURL(a.id)} download={a.filename}>{t('attachments.download')}</Button>
+								<Button variant="outline" size="sm" class="hit-area" aria-label={`${t('files.view')}: ${a.filename}`} data-testid="file-open" onclick={() => (viewing = a)}>{t('files.view')}</Button>
+								<Button variant="ghost" size="sm" class="hit-area" href={api.attachmentDownloadURL(a.id)} download={a.filename}>{t('attachments.download')}</Button>
 							</span>
 						</div>
 										{/if}
@@ -109,7 +109,7 @@
 			{/each}
 		</ul>
 		{#if narrowFolds}
-			<Button variant="outline" size="sm" class={['self-start', !wideFolds && 'sm:hidden']} aria-expanded={all} data-testid="review-files-more" onclick={() => (all = !all)}>{all ? t('cc.review.files.fewer') : t('cc.review.files.all', { count: files.length })}</Button>
+			<Button variant="outline" size="sm" class={['hit-area self-start', !wideFolds && 'sm:hidden']} aria-expanded={all} data-testid="review-files-more" onclick={() => (all = !all)}>{all ? t('cc.review.files.fewer') : t('cc.review.files.all', { count: files.length })}</Button>
 		{/if}
 		{#if missing > 0}<p class="text-muted-foreground text-xs">{t('cc.review.files.missing', { count: missing })}</p>{/if}
 	{/if}

@@ -72,7 +72,7 @@
 		{#if context}<p class="text-muted-foreground mb-0.5 text-xs">{context}</p>{/if}
 		{#if askedBy}<p class="text-muted-foreground text-xs">{t('cc.question.title', { who: askedBy })}{blocking ? ` · ${t('cc.question.blocking')}` : ''}</p>{/if}
 		<p class="text-muted-foreground text-xs"><Timestamp value={createdAt} label="time.asked" />{#if answeredAt}{' · '}<Timestamp value={answeredAt} label="time.answered" />{/if}</p>
-		<div class="mt-1 min-w-0 text-base leading-snug font-semibold" data-testid="question-prompt"><Markdown text={prompt} ordered /></div>
+		<div class="mt-1 min-w-0 leading-snug font-semibold" data-testid="question-prompt"><Markdown class="text-base!" text={prompt} ordered /></div>
 	</div>
 	{/if}
 	<Responsibility kind="question" {id} {projectID} {assigneeID} {assigneeName} {runner} leaveKey={handoverLeaves ? settleKey.question(id) : undefined} onchanged={() => onanswered(true)} />
