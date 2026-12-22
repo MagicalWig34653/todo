@@ -95,10 +95,12 @@ test.describe('touch', () => {
 	});
 });
 
-for (const mode of ['light', 'dark'] as const) {
+for (const mode of ['light', 'cream', 'dark'] as const) {
 	for (const [device, width, height] of [['desktop', 1280, 800], ['phone', 390, 844]] as const) {
 		test(`looks as approved (${mode}, ${device})`, async ({ page }) => {
-			await page.emulateMedia({ colorScheme: mode, reducedMotion: 'reduce' });
+			await page.emulateMedia({ colorScheme: mode === 'dark' ? 'dark' : 'light', reducedMotion: 'reduce' });
+			// cream is an account choice, not a system setting: the cached value the pre-paint script reads
+			if (mode === 'cream') await page.addInitScript(() => localStorage.setItem('todo.theme', 'cream'));
 			await page.setViewportSize({ width, height });
 			await open(page);
 			const canvas = page.getByTestId('display-normal').locator('canvas');
