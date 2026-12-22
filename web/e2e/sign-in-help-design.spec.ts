@@ -4,11 +4,11 @@ import { expect, test, type Page } from './support/systemprotokolle';
 import { waitForStableVisuals } from './support/visuals';
 
 // Sign-in, setup, recovery, consent, e-mail confirmation, GitHub return and the help pages in the v2 design (card C6A0549B).
-// Needs a fresh backend database: scripts/web-check.sh sign-in-help-design. SIGN_IN_SHOTS=<dir> writes pictures (phone and
-// desktop, light grey and dark).
+// Needs a fresh backend database: scripts/web-check.sh sign-in-help-design. SIGN_IN_SHOTS=<dir> writes pictures (phone,
+// tablet and desktop, light grey and dark).
 const BOOTSTRAP_TOKEN = process.env.BOOTSTRAP_TOKEN ?? 'dev-bootstrap-only';
 const SHOTS = process.env.SIGN_IN_SHOTS;
-const SIZES = { desktop: { width: 1280, height: 860 }, phone: { width: 390, height: 844 } } as const;
+const SIZES = { desktop: { width: 1280, height: 860 }, tablet: { width: 820, height: 1180 }, phone: { width: 390, height: 844 } } as const;
 
 test.describe.configure({ mode: 'serial' });
 let page: Page;
@@ -30,7 +30,7 @@ async function authenticator() {
 	return () => cdp.send('WebAuthn.removeVirtualAuthenticator', { authenticatorId });
 }
 
-/** Both sizes: nothing scrolls sideways. With SIGN_IN_SHOTS also pictures in light grey and dark. */
+/** All sizes: nothing scrolls sideways. With SIGN_IN_SHOTS also pictures in light grey and dark. */
 async function check(name: string) {
 	for (const [size, viewport] of Object.entries(SIZES)) {
 		await page.setViewportSize(viewport);
