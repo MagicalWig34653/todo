@@ -226,7 +226,7 @@ test('the account pipeline, its live transitions, capacity handoff, states and a
 	await owner.keyboard.press('Escape');
 	await search.clear();
 
-	await pipeline.getByRole('link', { name: 'Plätze', exact: true }).click();
+	await pipeline.getByRole('link', { name: 'Jetzt', exact: true }).click();
 	const capacity = owner.getByTestId('seats-view');
 	await expect(capacity.getByTestId('seats-ampel')).toBeVisible();
 	await expect(capacity.getByText('Wochenziel erreicht.')).toBeVisible();

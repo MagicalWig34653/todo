@@ -78,6 +78,12 @@ test('pictures: light and dark, desktop and phone', async () => {
 		}
 	}
 	await page.emulateMedia({ colorScheme: 'light' });
+	// The Pipeline's way to the seats: its wording is part of this change.
+	await page.setViewportSize({ width: 1280, height: 900 });
+	await page.goto('/pipeline');
+	await expect(page.getByTestId('pipeline-view').locator('a.pipeline-places')).toBeVisible(LIVE);
+	await waitForStableVisuals(page);
+	await page.screenshot({ path: `${SHOTS}/${PREFIX}-pipeline-1280-light.png`, clip: { x: 0, y: 0, width: 1280, height: 420 } });
 });
 
 test('the sidebar entry "Jetzt" shows the seats on top, the former content below, and leads to the card', async () => {
@@ -111,6 +117,30 @@ test('on the phone the tab bar has "Jetzt" and nothing overflows', async () => {
 	await expect(page.getByTestId('seat-tile')).toHaveCount(6);
 	const w = await page.evaluate(() => ({ doc: document.documentElement.scrollWidth, inner: window.innerWidth }));
 	expect(w.doc).toBeLessThanOrEqual(w.inner);
+	// Who works on what is on the first screen, not behind the quota boxes or the tab bar.
+	const link = (await page.locator('[data-seat="claude-1"]').getByTestId('seat-card').boundingBox())!;
+	const bar = (await page.getByTestId('tab-now').boundingBox())!;
+	expect(link.y + link.height, 'card of the first busy seat above the tab bar').toBeLessThanOrEqual(bar.y);
+});
+
+test('while loading, placeholders stand where the content will be, without visible loading lines', async () => {
+	await page.setViewportSize({ width: 390, height: 844 });
+	let release = () => {};
+	const held = new Promise<void>((done) => (release = done));
+	await page.route(/\/v1\/(seats|overview\/now)(\?|$)/, async (route) => {
+		await held;
+		await route.continue();
+	});
+	await page.goto('/now');
+	for (const name of ['seats-loading', 'now-loading']) {
+		await expect(page.getByTestId(name).locator('[data-placeholder]').first()).toBeVisible();
+		// The words stay for screen readers only.
+		expect((await page.getByTestId(name).getByText(/geladen/).boundingBox())!.width).toBeLessThanOrEqual(1);
+	}
+	if (SHOTS) await page.screenshot({ path: `${SHOTS}/${PREFIX}-loading-390-light.png` });
+	release();
+	await expect(page.getByTestId('seat-tile')).toHaveCount(6, LIVE);
+	await page.unrouteAll({ behavior: 'wait' });
 });
 
 test('there is no second way: the old address leads to "Jetzt", "Für dich" has no line and no "Plätze" link', async () => {

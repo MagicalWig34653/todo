@@ -3,6 +3,7 @@
 	import { onDestroy, onMount } from 'svelte';
 	import { api, type OverviewNow, type OverviewProject } from '#lib/api.js';
 	import { t } from '#lib/i18n/index.js';
+	import LoadingPlaceholder from './LoadingPlaceholder.svelte';
 	import { liveRefresh, startLiveRefresh } from '#lib/liveRefresh.js';
 	import { rememberView, seenView, viewStamp } from '#lib/viewCache.js';
 	import type { NowAnswer } from '#lib/now.js';
@@ -99,7 +100,7 @@
 	<div class="mb-4 empty:hidden"><WaitingDeploys /></div>
 
 	{#if loading && !data}
-		<p class="text-muted-foreground text-sm" role="status" data-testid="now-loading">{t('now.loading')}</p>
+		<LoadingPlaceholder label={t('now.loading')} testid="now-loading" blocks={['col-span-2 h-16', 'col-span-2 h-16', 'col-span-2 h-16']} />
 	{:else if !data}
 		<div role="alert" class="flex flex-col items-start gap-2" data-testid="now-error">
 			<p class="text-sm">{t('now.error')}</p>

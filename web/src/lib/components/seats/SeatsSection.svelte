@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { SeatInstant, SeatsTeamVisibility } from '#lib/api.js';
 	import { t } from '#lib/i18n/index.js';
+	import LoadingPlaceholder from '../LoadingPlaceholder.svelte';
 	import { navigate } from '#lib/navigate.js';
 	import { useSeatsData } from '#lib/seatsData.svelte.js';
 	import { instantSlot } from '#lib/seatsQueue.js';
@@ -60,7 +61,8 @@
 	</header>
 
 	{#if seats.loading && !seats.data}
-		<p class="text-muted-foreground text-sm" role="status" data-testid="seats-loading">{t('seats.loading')}</p>
+		<!-- Shape of the content: four quota boxes, then seat tiles. -->
+		<LoadingPlaceholder label={t('seats.loading')} testid="seats-loading" blocks={['h-16', 'h-16', 'h-16', 'h-16', 'col-span-2 h-28', 'col-span-2 h-28']} />
 	{:else if !seats.data}
 		<div role="alert" class="flex flex-col items-start gap-2" data-testid="seats-error">
 			<p class="text-sm">{t('seats.error')}</p>
