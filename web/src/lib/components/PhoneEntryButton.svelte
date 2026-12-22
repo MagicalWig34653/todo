@@ -26,6 +26,7 @@
 	// Unknown (still loading) is not "possible" here: the button must not appear and then vanish.
 	const hidden = $derived(variant === 'card' && (phoneEntry.settings === null || blocked));
 	const noteID = $derived(`phone-entry-note-${variant}-${focus?.id ?? 'x'}`);
+	const macOfflineHeader = $derived(variant === 'header' && phoneEntry.state === 'ready' && phoneEntry.macOffline);
 	const label = $derived(variant === 'card' ? t('phone.button.question.a11y') : t('phone.button.a11y'));
 	const classes = $derived(
 		{
@@ -45,8 +46,8 @@
 		data-testid={variant === 'card' ? 'question-talk' : variant === 'head' ? 'brain-call' : 'phone-entry'}
 		data-state={phoneEntry.state}
 		aria-label={label}
-		aria-describedby={showNote ? noteID : undefined}
-		title={variant === 'header' ? t('phone.button') : undefined}
+		aria-describedby={showNote || macOfflineHeader ? noteID : undefined}
+		title={variant === 'header' ? (macOfflineHeader ? `${t('phone.button')}: ${t('phone.entry.note.macOffline')}` : t('phone.button')) : undefined}
 		onclick={() => phoneEntry.open(focus)}
 	>
 		<span class="relative shrink-0">
@@ -55,7 +56,7 @@
 		</span>
 		{#if variant === 'header'}
 			<!-- Symbol only: the words are the accessible name; "Mac offline" stays readable for screen readers beside the dot. -->
-			{#if phoneEntry.state === 'ready' && phoneEntry.macOffline}<span class="sr-only" data-testid="phone-entry-mac">{t('phone.entry.note.macOfflineShort')}</span>{/if}
+			{#if macOfflineHeader}<span id={noteID} class="sr-only" data-testid="phone-entry-mac">{t('phone.entry.note.macOfflineShort')}</span>{/if}
 		{:else}
 			<span class="flex min-w-0 flex-col items-start">
 				<span class="min-w-0 text-left [overflow-wrap:anywhere]">{t(variant === 'card' ? 'phone.button.question' : 'phone.button')}</span>

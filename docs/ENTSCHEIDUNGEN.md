@@ -1155,7 +1155,7 @@ Schlägt die Buchung fehl, wird nur gewarnt (Betrag im Log), ohne Wiederholung; 
 
 - Entscheidung (Lino 20.12. an Karte AEA9F3EA, „Ja, alle drei“):
   - Kalender am Handy (unter 640 px): die Ansicht „Woche“ heißt dort „Tag“ und zeigt einen Tag voll breit; die sieben Tage der Woche sind Knöpfe zum Antippen, Zurück/Weiter gehen einen Tag. Der Rechner zeigt unverändert die Woche, „Monat“ bleibt.
-  - Kopfzeile am Handy: „Mit dem Brain sprechen“ ist nur noch ein Symbol (Name und Tooltip bleiben, „Mac offline“ als Punkt mit Text für Screenreader). Das ersetzt die zweizeilige Pille aus dem Eintrag vom 07.12.2026; „Assistent“ behält das Wort.
+  - Kopfzeile am Handy: „Mit dem Brain sprechen“ ist nur noch ein Symbol (Name und Tooltip bleiben; „Mac offline“ als gelber Punkt am Symbol, Screenreader lesen es als Beschreibung vor, der Tooltip nennt den ganzen Satz, und im Gespräch steht der Satz sichtbar). Das ersetzt die zweizeilige Pille aus dem Eintrag vom 07.12.2026; „Assistent“ behält das Wort.
   - Einstellungen am Rechner (ab 1024 px): nur die linke Liste; die Abschnitte der offenen Seite stehen als Unterpunkte darunter (`settings-sub-*`), die Sprungzeile (`settings-jump`) gibt es nur am Handy.
 - Grund: Am Handy waren nur Mo–Do sichtbar und Termine abgeschnitten, die Pille brach um, am Rechner standen zwei Auswahllisten übereinander.
 - Nachweis: `web/e2e/phone-calendar.spec.ts`.
