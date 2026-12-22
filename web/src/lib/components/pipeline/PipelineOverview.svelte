@@ -897,6 +897,7 @@
 		font-size: 0.8rem;
 	}
 	.pipeline-actions :global(input) {
+		padding-inline: 0.65rem;
 		width: min(11rem, 100%);
 		min-height: 2.75rem;
 	}
@@ -1072,9 +1073,9 @@
 	.station-test > :global(.stage-head),
 	.station-review > :global(.stage-head) { border-color: transparent; background: transparent; }
 	/* A jam is yellow at every station, also where the head is otherwise plain. */
-	.station-ready > :global(.stage-head):global(.stage-jam),
-	.station-test > :global(.stage-head):global(.stage-jam),
-	.station-review > :global(.stage-head):global(.stage-jam) { border-color: var(--warning); background: var(--warning-soft); }
+	.station-ready > :global(.stage-head.stage-jam),
+	.station-test > :global(.stage-head.stage-jam),
+	.station-review > :global(.stage-head.stage-jam) { border-color: var(--warning); background: var(--warning-soft); }
 	.station-review:has(> :global(.stage-mine)) { border-color: var(--ui-accent); }
 	.station-preview { padding: 0 0.35rem 0.45rem; }
 	.station-preview :global(.preview-entry) { padding-inline: 0.4rem; }
