@@ -230,6 +230,7 @@ test('phone: the bar marks "Mac offline" at the symbol (text for screen readers)
 	await expect(admin.getByRole('navigation', { name: 'Hauptnavigation' }).getByTestId('phone-entry-mac')).toHaveText('Mac offline');
 	await expect(admin.getByTestId('brain-call')).toHaveCount(0);
 	// The question without options in "Für dich" (second question) has its own button for exactly this question.
+	await admin.goto('/for-you');
 	await expect(admin.getByTestId('question-talk').first()).toBeVisible();
 	const started = admin.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith('/v1/voice/conversations'));
 	await admin.getByTestId('question-talk').last().scrollIntoViewIfNeeded();

@@ -110,8 +110,8 @@ test('"Für dich" links to Pipeline and the other views', async () => {
 	const more = page.getByRole('navigation', { name: 'Weitere Ansichten' });
 	// "Brain" only with a brain connection (UX concept §2); this person has none.
 	await expect(more.getByRole('link')).toHaveText(['Aktivität', 'Pipeline', 'Kosteneffizienz']);
-	await more.getByRole('link', { name: 'Überblick' }).click();
-	await expect(page).toHaveURL(/\/overview$/);
+	await more.getByRole('link', { name: 'Pipeline' }).click();
+	await expect(page).toHaveURL(/\/pipeline$/);
 	await expect(sidebarAreas().filter({ hasText: 'Für dich' })).toHaveAttribute('aria-current', 'page');
 });
 
