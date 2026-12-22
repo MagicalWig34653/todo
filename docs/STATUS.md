@@ -39,6 +39,7 @@
 ## 22.12.2026: Neues Design v2, Grundlage und Komponentenkatalog (Karte `9C1AE0C6`, f-7c821217; Branch `brain/todolino-v2-foundation`, kein Deploy)
 
 - Fertig: Farben und Schrift v2 (ohne Doto), Bewegung in `lib/theme/motion.css`, Katalog in `lib/components/ui/`, Katalogseite `/catalog` (nur Entwicklungsserver), Regel in `docs/GESTALTUNG.md` und `CLAUDE.md` mit Prüftest.
+- Nachtrag aus der Teilprüfung (Branch `brain/todolino-v2-loading`): Umschalter (drei Punkte) und Striche (halbe Höhe) sind beim Laden auch mit „Bewegung reduzieren“ erkennbar; Test in `web/e2e/component-catalog.spec.ts`, 12 Tests auf Mac und Linux grün.
 - Als Nächstes: Übersicht und Board mit dem Katalog bauen; Menüzeile, Dialog, leeren Zustand beim Seitenumbau nach `ui/` verschieben; `DotMeter` und `DayMeter` durch `Ticks` ersetzen.
 - Vergleichsbilder der Katalogseite neu erzeugen: `npx playwright test e2e/component-catalog.spec.ts --update-snapshots` (Mac) und dasselbe im Container `mcr.microsoft.com/playwright:v1.65.0-noble` (Linux).
 

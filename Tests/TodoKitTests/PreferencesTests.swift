@@ -27,6 +27,15 @@ final class PreferencesTests: XCTestCase {
         XCTAssertNotNil(got.body?["updatedAt"] as? String)
     }
 
+    func testCreamSchemeIsAccepted() async throws {
+        let t = try await TestApp.make()
+        defer { Task { await t.shutdown() } }
+        let a = try await t.register(token: "bootstrap-secret", name: "Alice")
+        let put = try await t.json(.PUT, "/v1/me/preferences", doc(scheme: "cream"), token: a.session)
+        XCTAssertEqual(put.status, .ok)
+        XCTAssertEqual((put.body?["appearance"] as? [String: Any])?["colorScheme"] as? String, "cream")
+    }
+
     func testValidationRejectsBadDocuments() async throws {
         let t = try await TestApp.make()
         defer { Task { await t.shutdown() } }
