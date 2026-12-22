@@ -16,6 +16,7 @@ Gewählt von Lino am 26.11.2026 (Karte `75EAE344`, Entwurf D). Dieser Ordner ist
 | `png/` | `ictool`-Ansichten (Belege, nicht von Hand ändern) |
 | `tafel-d-final.png` | Vorschau-Tafel mit Vorher/Nachher bei 16 und 32 px |
 | `entwuerfe-2026-11/` | Archiv der Entwürfe A–D |
+| [`drafts-2026-12-22/`](drafts-2026-12-22/README.md) | Vier Punkt-Haken-Entwürfe für ein neues Logo, Wahl offen |
 | [`UEBERGABE-APPLE.md`](UEBERGABE-APPLE.md) | Einbau ins Apple-Repository |
 
 | Farbe | Hell | Dunkel | Getönt |
