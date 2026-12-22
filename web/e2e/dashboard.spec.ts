@@ -92,7 +92,7 @@ test('widgets show the numbers of real work', async () => {
 	expect((await page.request.put(`/v1/planning/milestones/${milestone.id}/tasks/${ids[4]}`, { ...json, data: {} })).ok()).toBeTruthy();
 	await page.setViewportSize(DESKTOP);
 	await page.goto('/');
-	await expect(page.getByTestId('dash-open-count')).toHaveText('6');
+	await expect(page.getByTestId('dash-split').locator('dd').first()).toHaveText('6');
 	// The v2 design: dot screen with the finished tasks, range switch, ticks per project and the ring of the next milestone.
 	const chart = page.getByTestId('widget-openTasks');
 	await expect(chart.locator('[data-slot="dot-display"]')).toContainText('1');

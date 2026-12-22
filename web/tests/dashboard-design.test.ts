@@ -8,7 +8,7 @@ const read = (name: string) => readFileSync(new URL(`../src/lib/components/dashb
 describe('overview design', () => {
 	it('is built from the catalog blocks of the v2 design', () => {
 		const view = read('DashboardView.svelte');
-		for (const block of ['<DotDisplay', '<Segmented', '<Ticks', '<Dial', '<Badge', '<EmptyState']) expect(view, block).toContain(block);
+		for (const block of ['<DotDisplay', '<Segmented', '<Ticks', '<Dial', '<Badge', '<EmptyState', '<PageHeader', '<StatList', '<Status']) expect(view, block).toContain(block);
 		expect(read('DashboardWidget.svelte')).toContain('<Card');
 	});
 

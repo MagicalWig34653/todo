@@ -48,6 +48,7 @@
 	--primary-rim: #000000;
 	--drop: rgb(0 0 0 / 33%);
 	--drop-soft: rgb(0 0 0 / 16%);
+	--tick-on: #232325;
 	/* The dot screen is a dark glass in both modes. */
 	--screen-top: #17181a;
 	--screen-bottom: #0a0b0c;
@@ -133,6 +134,7 @@
 	--primary-rim: #85858a;
 	--drop: rgb(0 0 0 / 80%);
 	--drop-soft: rgb(0 0 0 / 45%);
+	--tick-on: #ececea;
 	/* Same in both modes: signal colours and the dark glass of the dot screen. */
 	--signal: #ffc81f;
 	--signal-ink: #1c1500;

@@ -1,10 +1,17 @@
 <script lang="ts">
 	import { onMount, type Snippet } from 'svelte';
+	import { Avatar } from '#lib/components/ui/avatar/index.js';
+	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
+	import { Dial } from '#lib/components/ui/dial/index.js';
+	import { Legend } from '#lib/components/ui/legend/index.js';
+	import { PageHeader } from '#lib/components/ui/page-header/index.js';
+	import { StatList } from '#lib/components/ui/stat-list/index.js';
+	import { Status } from '#lib/components/ui/status/index.js';
+	import { Switch } from '#lib/components/ui/switch/index.js';
 	import { Card } from '#lib/components/ui/card/index.js';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
 	import { Dialog } from '#lib/components/ui/dialog/index.js';
-	import { Dial } from '#lib/components/ui/dial/index.js';
 	import { DotDisplay } from '#lib/components/ui/dot-display/index.js';
 	import { EmptyState } from '#lib/components/ui/empty-state/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
@@ -24,6 +31,7 @@
 	let answered = $state(false);
 	let done = $state(false);
 	let waiting = $state(false);
+	let switched = $state(false);
 
 	const ranges = [
 		{ value: 'week', label: 'Woche' },
@@ -253,7 +261,16 @@
 			{@render state('Normal (überfahren: Punkte wachsen)', normal)}
 			{@render state('Lädt', busy)}
 			{@render state('Leer', empty)}
+			{#snippet ahead()}
+				<div class="flex w-full flex-col gap-2">
+					<DotDisplay data-testid="display-planned" series={series.month} value={181} label="Erledigt" highlight={0} planned={[2, 1, 3, 1, 2]} late={[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]} labels={['1. Dez.', '8. Dez.', '15. Dez.', '22. Dez.', '29. Dez.']}>
+						<StatList class="mt-2" items={[{ label: 'Offen', value: 11 }, { label: 'In Arbeit', value: 4 }, { label: 'Überfällig', value: 1, alert: true }]} />
+					</DotDisplay>
+					<Legend items={[{ mark: 'done', label: 'Erledigt' }, { mark: 'planned', label: 'Geplant' }, { mark: 'late', label: 'Zu spät' }]} />
+				</div>
+			{/snippet}
 			{@render state('Fehler', failed)}
+			{@render state('Mit Geplantem und Verspätetem', ahead)}
 		</div>
 	{/snippet}
 	{@render block('dot-display', 'Punkte-Display', 'Kennzahl mit Verlauf als Punkten. Im Ruhezustand bewegt sich nichts.', '<DotDisplay series={perDay} value={done} label="Erledigt" loading={!stats} />', displays)}
@@ -276,19 +293,96 @@
 	{/snippet}
 	{@render block('ticks', 'Striche', 'Fortschritt; der Wert steht immer auch im Namen oder daneben.', '<Ticks percent={66} marks={{ 7: "signal" }} aria-label="Fortschritt" />', bars)}
 
-	{#snippet dials()}
+	{#snippet badges()}
 		<div class="flex flex-wrap items-start gap-6">
-			{#snippet half()}<Dial class="w-32" percent={62} label="Fortschritt" />{/snippet}
-			{#snippet none()}<Dial class="w-32" percent={0} label="Noch nichts" />{/snippet}
-			{#snippet full()}<Dial class="w-32" percent={100} label="Fertig" />{/snippet}
-			{#snippet spinning()}<Dial class="w-32" percent={0} label="Lädt" loading />{/snippet}
-			{@render state('Normal', half)}
-			{@render state('Leer', none)}
-			{@render state('Voll', full)}
-			{@render state('Lädt', spinning)}
+			{#snippet count()}<Badge variant="count">2</Badge>{/snippet}
+			{#snippet chip()}<Badge variant="chip">23. Dez.</Badge>{/snippet}
+			{#snippet plain()}<Badge>Wiederholt sich</Badge>{/snippet}
+			{#snippet toned()}<div class="flex flex-wrap gap-2"><Badge variant="accent">Geplant</Badge><Badge variant="success">Gesichert</Badge><Badge variant="warning">Mittel</Badge><Badge variant="destructive">Hoch</Badge><Badge variant="outline">Entwurf</Badge></div>{/snippet}
+			{@render state('Zahl, wartet auf dich', count)}
+			{@render state('Datum oder kurze Angabe', chip)}
+			{@render state('Normal', plain)}
+			{@render state('Getönt', toned)}
 		</div>
 	{/snippet}
-	{@render block('dial', 'Ring', 'Fortschritt bis zu einem Ziel, die Zahl steht in der Mitte.', '<Dial percent={62} label="Fortschritt" />', dials)}
+	{@render block('badge', 'Marke', 'Kurze Angabe an einer Karte oder Zeile; keine Taste.', '<Badge variant="count">2</Badge>\n<Badge variant="chip">23. Dez.</Badge>', badges)}
+
+	{#snippet statuses()}
+		<div class="flex flex-wrap items-center gap-3" data-testid="status-states">
+			<Status state="open">Offen</Status>
+			<Status state="progress">In Arbeit</Status>
+			<Status state="waiting">Wartet auf dich</Status>
+			<Status state="done">Fertig</Status>
+			<Status state="late">4 Tage zu spät</Status>
+		</div>
+		<div class="flex flex-wrap items-center gap-4" data-testid="status-plain">
+			<span class="label-mono">In einer Zeile</span>
+			<Status state="progress" plain>In Arbeit</Status>
+			<Status state="waiting" plain>In Prüfung</Status>
+		</div>
+	{/snippet}
+	{@render block('status', 'Status', 'Ampel aus Grau, Gelb, Grün und Rot, immer mit Zeichen und Wort.', '<Status state="waiting">Wartet auf dich</Status>', statuses)}
+
+	{#snippet legends()}
+		<Legend items={[{ mark: 'done', label: 'Erledigt' }, { mark: 'planned', label: 'Geplant' }, { mark: 'late', label: 'Zu spät' }, { mark: 'waiting', label: 'Wartet auf dich' }]} />
+	{/snippet}
+	{@render block('legend', 'Legende', 'Erklärt die Punkte einer Anzeige; jede Marke hat eine eigene Form.', '<Legend items={[{ mark: "done", label: "Erledigt" }]} />', legends)}
+
+	{#snippet toggles()}
+		<div class="flex flex-wrap items-start gap-6">
+			{#snippet normal()}<label class="flex items-center gap-3 text-sm"><Switch bind:checked={switched} data-testid="switch-try" />Mitteilungen</label>{/snippet}
+			{#snippet on()}<Switch checked aria-label="Eingeschaltet" />{/snippet}
+			{#snippet hover()}<Switch data-state="focus" aria-label="Fokus" />{/snippet}
+			{#snippet off()}<div class="flex gap-3"><Switch disabled aria-label="Aus, gesperrt" /><Switch disabled checked aria-label="Ein, gesperrt" /></div>{/snippet}
+			{#snippet busy()}<Switch loading aria-label="Wird gespeichert" data-testid="switch-loading" />{/snippet}
+			{#snippet failed()}<div class="flex flex-col gap-1"><Switch aria-invalid="true" aria-label="Autostart" /><span class="text-destructive text-xs" role="alert">Nicht gespeichert.</span></div>{/snippet}
+			{@render state('Aus', normal)}
+			{@render state('Ein', on)}
+			{@render state('Fokus', hover)}
+			{@render state('Gesperrt', off)}
+			{@render state('Lädt', busy)}
+			{@render state('Fehler', failed)}
+		</div>
+	{/snippet}
+	{@render block('switch', 'Schalter', 'Ein oder aus, wirkt sofort.', '<Switch bind:checked={enabled} loading={saving} />', toggles)}
+
+	{#snippet dials()}
+		<div class="flex flex-wrap items-start gap-6">
+			{#snippet normal()}<Dial percent={80} label="Vereinsfest" data-testid="dial-normal" />{/snippet}
+			{#snippet captioned()}<Dial percent={67} label="Warenkorb bauen" caption="2 von 3" />{/snippet}
+			{#snippet empty()}<Dial percent={0} label="Noch nicht begonnen" />{/snippet}
+			{#snippet full()}<Dial percent={100} label="Fertig" />{/snippet}
+			{#snippet busy()}<Dial percent={0} loading label="Fortschritt lädt" />{/snippet}
+			{@render state('Normal', normal)}
+			{@render state('Mit Unterzeile', captioned)}
+			{@render state('Leer', empty)}
+			{@render state('Voll', full)}
+			{@render state('Lädt', busy)}
+		</div>
+	{/snippet}
+	{@render block('dial', 'Drehregler-Anzeige', 'Fortschritt einer Sache als Knopf im Punktekranz. Nur Anzeige.', '<Dial percent={80} label="Vereinsfest" />', dials)}
+
+	{#snippet stats()}
+		<div class="grid gap-4 sm:grid-cols-2">
+			{#snippet normal()}<StatList class="w-full" items={[{ label: 'Offen', value: 11 }, { label: 'In Arbeit', value: 4 }, { label: 'Überfällig', value: 1, alert: true }]} />{/snippet}
+			{#snippet busy()}<StatList class="w-full" loading items={[{ label: 'Offen', value: 0 }, { label: 'In Arbeit', value: 0 }]} />{/snippet}
+			{@render state('Normal', normal)}
+			{@render state('Lädt', busy)}
+		</div>
+	{/snippet}
+	{@render block('stat-list', 'Zahlenzeilen', 'Kennzahlen untereinander, getrennt durch Punktlinien.', '<StatList items={[{ label: "Offen", value: 11 }]} />', stats)}
+
+	{#snippet heads()}
+		<PageHeader title="Hofladen-Webshop" overline="13 von 20 Aufgaben erledigt · 1 Frage an dich">
+			{#snippet actions()}<Button>Neue Aufgabe</Button>{/snippet}
+		</PageHeader>
+	{/snippet}
+	{@render block('page-header', 'Seitenkopf', 'Eine Zeile Lage, der Titel groß und dünn, die Haupttaste rechts.', '<PageHeader title={project.name} overline={summary}>…</PageHeader>', heads)}
+
+	{#snippet avatars()}
+		<div class="flex items-center gap-3"><Avatar name="Jonas Berger" /><Avatar name="Mara Lenz" size="sm" /><Avatar name="Team Hofgut" team /></div>
+	{/snippet}
+	{@render block('avatar', 'Kürzel', 'Person oder Team; der Name steht immer daneben.', '<Avatar name={person.name} />', avatars)}
 
 	{#snippet empties()}
 		<EmptyState title="Noch keine Aufgaben. Lege mit „Neue Aufgabe“ die erste an." />

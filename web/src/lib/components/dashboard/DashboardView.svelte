@@ -17,6 +17,9 @@
 	import { Dial } from '#lib/components/ui/dial/index.js';
 	import { DotDisplay } from '#lib/components/ui/dot-display/index.js';
 	import { EmptyState } from '#lib/components/ui/empty-state/index.js';
+	import { PageHeader } from '#lib/components/ui/page-header/index.js';
+	import { StatList } from '#lib/components/ui/stat-list/index.js';
+	import { Status } from '#lib/components/ui/status/index.js';
 	import { Segmented } from '#lib/components/ui/segmented/index.js';
 	import { Ticks } from '#lib/components/ui/ticks/index.js';
 	import SystemStatusBar from '../overview/SystemStatusBar.svelte';
@@ -221,11 +224,13 @@
 				{/if}
 			{/if}
 			<div class="grid gap-x-8 gap-y-3 md:grid-cols-2">
-				<dl class="text-sm" data-testid="dash-split">
-					<div class="flex justify-between gap-3 border-b border-dotted py-2"><dt class="text-muted-foreground">{t('dash.row.open')}</dt><dd class="font-mono font-medium tabular-nums" data-testid="dash-open-count">{numbers.open}</dd></div>
-					{@render statRow(t('dash.row.inProgress'), numbers.inProgress)}
-					{@render statRow(t('dash.row.overdue'), numbers.overdue, true)}
-				</dl>
+				<div data-testid="dash-split">
+					<StatList items={[
+						{ label: t('dash.row.open'), value: numbers.open },
+						{ label: t('dash.row.inProgress'), value: numbers.inProgress },
+						{ label: t('dash.row.overdue'), value: numbers.overdue, alert: numbers.overdue > 0 }
+					]} />
+				</div>
 				{#if numbers.nextOpen.length}
 					<div>
 						<p class="text-muted-foreground font-mono text-xs">{t('dash.row.next')}</p>
@@ -248,9 +253,9 @@
 							</span>
 							<Ticks count={20} percent={percent(p.done, p.total)} aria-hidden="true" />
 							<span class="flex min-w-28 flex-wrap justify-end gap-1">
-								{#if !p.onSchedule}<Badge variant="destructive"><i class="bg-alert size-2 rounded-full" aria-hidden="true"></i>{t('dash.projects.late')}</Badge>{/if}
-								{#if p.stale}<Badge variant="warning">{t('dash.projects.stale')}</Badge>{/if}
-								{#if p.onSchedule && !p.stale}<Badge><i class="bg-success size-2 rounded-full" aria-hidden="true"></i>{t('dash.projects.onTrack')}</Badge>{/if}
+								{#if !p.onSchedule}<Status state="late">{t('dash.projects.late')}</Status>{/if}
+								{#if p.stale}<Status state="waiting">{t('dash.projects.stale')}</Status>{/if}
+								{#if p.onSchedule && !p.stale}<Status state="done">{t('dash.projects.onTrack')}</Status>{/if}
 							</span>
 						</Button>
 					</li>
@@ -277,7 +282,7 @@
 		{@const next = numbers.nextMilestone}
 		{#if !next}{@render empty(t('dash.next.empty'))}
 		{:else}
-			<Dial percent={percent(next.done, next.total)} label={t('dash.next.ring')} />
+			<Dial class="mx-auto" percent={percent(next.done, next.total)} label={t('dash.next.ring')} />
 			<div class="flex flex-col items-center gap-1 text-center">
 				<Button variant="ghost" class="h-auto min-h-11 px-3 text-base whitespace-normal [overflow-wrap:anywhere]" onclick={() => onproject(next.projectID)}>{next.projectName}</Button>
 				<p class="text-muted-foreground text-xs">
@@ -290,21 +295,19 @@
 {/snippet}
 
 <div class="flex flex-col gap-4" data-testid="dashboard">
-	<header class="flex flex-wrap items-end justify-between gap-3">
-		<div class="min-w-0">
-			<p class="text-muted-foreground text-sm">{today}</p>
-			<h2 class="text-3xl leading-tight font-light tracking-tight [overflow-wrap:anywhere] sm:text-5xl" data-testid="view-heading">{greeting}</h2>
+	<PageHeader title={greeting} overline={today} testid="view-heading">
+		{#snippet below()}
 			<p class="text-muted-foreground mt-1 text-sm" data-testid="dash-summary">
 				{openText}{#if numbers?.overdue}{' · '}<span class="text-alert font-semibold">{t('dash.overdueCount', { count: numbers.overdue })}</span>{/if}
 			</p>
-		</div>
-		<div class="flex flex-wrap gap-2">
+		{/snippet}
+		{#snippet actions()}
 			{#if editing}<Button variant="ghost" size="sm" onclick={() => change(DEFAULT_LAYOUT)} data-testid="dash-reset">{t('dash.reset')}</Button>{/if}
 			<Button variant={editing ? 'default' : 'outline'} size="sm" aria-pressed={editing} onclick={() => (editing = !editing)} data-testid="dash-customize">
 				<SlidersHorizontal aria-hidden="true" />{t(editing ? 'dash.done' : 'dash.customize')}
 			</Button>
-		</div>
-	</header>
+		{/snippet}
+	</PageHeader>
 
 	{#if editing}<p class="surface-well rounded-xl px-4 py-2 text-sm">{t('dash.customizeHint')}</p>{/if}
 	{#if saveFailed}<p class="text-destructive text-sm" role="alert">{t('dash.saveFailed')}</p>{/if}
