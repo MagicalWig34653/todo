@@ -571,24 +571,27 @@
 				{/each}
 			</div>
 		{/if}
-		{#if hasContent}
-			<div class="pipeline-actions">
-				<label class="sr-only" for="pipeline-search">{t('pipelineOverview.search')}</label>
-				<input type="search" id="pipeline-search" bind:value={search} placeholder={t('pipelineOverview.search')} aria-controls="pipeline-search-results" />
-				{#if mine.length > 0 || onlyMine}
-					<Button variant="outline" class="pipeline-mine" aria-label={t('pipelineOverview.mineFilter')} aria-describedby={mine.length > 0 ? 'pipeline-mine-count' : undefined} aria-pressed={onlyMine} onclick={() => (onlyMine = !onlyMine)}>
-						<UserRound aria-hidden="true" />{t('pipelineOverview.mineFilter')}{#if mine.length > 0}<span id="pipeline-mine-count">· {mine.length}</span>{/if}
-					</Button>
-				{/if}
-			</div>
-		{/if}
-		{#if snapshot || seats.data?.shared?.length}
-			<Button href="/seats" variant="ghost" class="pipeline-places text-ui-accent-ink" onclick={(event) => {
-				if (event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-				event.preventDefault();
-				navigate({ view: 'seats' });
-			}}>{t('nav.seats')}<ArrowUpRight aria-hidden="true" /></Button>
-		{/if}
+		<!-- Search and "Plätze" wrap together, so neither is left alone on a second line. -->
+		<div class="pipeline-end">
+			{#if hasContent}
+				<div class="pipeline-actions">
+					<label class="sr-only" for="pipeline-search">{t('pipelineOverview.search')}</label>
+					<input type="search" id="pipeline-search" bind:value={search} placeholder={t('pipelineOverview.search')} aria-controls="pipeline-search-results" />
+					{#if mine.length > 0 || onlyMine}
+						<Button variant="outline" class="pipeline-mine" aria-label={t('pipelineOverview.mineFilter')} aria-describedby={mine.length > 0 ? 'pipeline-mine-count' : undefined} aria-pressed={onlyMine} onclick={() => (onlyMine = !onlyMine)}>
+							<UserRound aria-hidden="true" />{t('pipelineOverview.mineFilter')}{#if mine.length > 0}<span id="pipeline-mine-count">· {mine.length}</span>{/if}
+						</Button>
+					{/if}
+				</div>
+			{/if}
+			{#if snapshot || seats.data?.shared?.length}
+				<Button href="/seats" variant="ghost" class="pipeline-places text-ui-accent-ink" onclick={(event) => {
+					if (event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+					event.preventDefault();
+					navigate({ view: 'seats' });
+				}}>{t('nav.seats')}<ArrowUpRight aria-hidden="true" /></Button>
+			{/if}
+		</div>
 	</header>
 
 	{#if seats.failed}
@@ -865,6 +868,7 @@
 		margin-bottom: 0.85rem;
 	}
 	.pipeline-head :global(.pipeline-places) { margin-inline-start: auto; }
+	.pipeline-end { display: contents; }
 	.pipeline-head :global(.pipeline-chip[aria-pressed='true']) {
 		border-color: var(--foreground);
 		background: var(--foreground);
@@ -1434,6 +1438,7 @@
 	@container pipeline (min-width: 40rem) {
 		.pipeline-head { gap: 10px 14px; margin-bottom: 12px; }
 		.pipeline-title { gap: clamp(7px, calc(100cqw - 990px), 14px); }
+		.pipeline-end { display: flex; align-items: center; gap: 14px; margin-inline-start: auto; }
 		.pipeline-actions { gap: clamp(8px, calc(100cqw - 940px), 14px); margin-inline-start: auto; }
 		.pipeline-head:has(.pipeline-actions) :global(.pipeline-places) { margin-inline-start: 0; }
 		.project-filters { gap: 6px; }
