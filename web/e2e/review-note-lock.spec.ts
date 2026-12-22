@@ -73,7 +73,7 @@ async function openReviews() {
 const row = (card: Card) => page.getByTestId('review-row').filter({ hasText: card.title });
 async function openForYou(card: Card) {
 	await page.goto('/for-you');
-	const all = page.getByTestId('for-you-all');
+	const all = page.getByTestId('for-you').getByRole('button', { name: 'Ganzes Team' });
 	await expect(page.getByTestId('needs-you')).toBeVisible();
 	if (await all.isVisible()) await all.click();
 	const entry = page.getByTestId('needs-card').filter({ hasText: card.title });

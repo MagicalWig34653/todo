@@ -8,7 +8,21 @@ const read = (path: string) => readFileSync(new URL(path, src), 'utf8');
  * Pages rebuilt on the component catalog (lib/components/ui). Add a page here in the same change that rebuilds it: from then
  * on it may not draw its own controls or bring its own colours.
  */
-const REBUILT = ['routes/catalog/+page.svelte'];
+/** "Für dich" with its questions and reviews (card 5ED46CE1); the answer controls are shared with card detail and overview. */
+const FOR_YOU = [
+	'ForYouView',
+	'ForYouMore',
+	'NowEntry',
+	'chat/ChatForYou',
+	'chat/RoleAskCard',
+	'assistant/AssistantAskCard',
+	...['AccessRequestCard', 'ConfirmationCard', 'DeletionBundleCard', 'OptionButtons', 'QuestionAnswer', 'ReviewDecision', 'ReviewFiles', 'ReviewVariants', 'VariantFile'].map(
+		(name) => `overview/${name}`
+	)
+].map((name) => `lib/components/${name}.svelte`);
+const REBUILT = ['routes/catalog/+page.svelte', ...FOR_YOU];
+/** A module drawn by hand instead of `Card`. */
+const OWN_CARD = /\bbg-card\b/;
 const OWN_CONTROL = /<(button|input|select|textarea|dialog)\b/;
 const FIXED_COLOUR = /#[0-9a-f]{3}(?:[0-9a-f]{3}(?:[0-9a-f]{2})?)?\b(?![\w-])|\b(?:rgba?|hsla?|oklch|oklab)\(|\b(?:bg|text|border|ring|fill|stroke|from|to)-(?:white|black|(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-\d{2,3})\b/i;
 
@@ -18,6 +32,9 @@ describe('rebuilt pages use the catalog only', () => {
 	});
 	it.each(REBUILT)('%s has no fixed colours', (page) => {
 		expect(read(page)).not.toMatch(FIXED_COLOUR);
+	});
+	it.each(FOR_YOU)('%s draws no cards of its own', (page) => {
+		expect(read(page)).not.toMatch(OWN_CARD);
 	});
 });
 

@@ -12,6 +12,8 @@
 	import FileText from '@lucide/svelte/icons/file-text';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
+	import { Badge } from '#lib/components/ui/badge/index.js';
+	import { Card } from '#lib/components/ui/card/index.js';
 
 	/**
 	 * Card E0BAE513: all deletion requests of one agent for one card. One tap decides them (the button says how many);
@@ -75,17 +77,18 @@
 	}
 </script>
 
-<article class="bg-card flex min-w-0 flex-col gap-2 rounded-xl border p-3 [overflow-wrap:anywhere]" data-testid="bundle-card" data-tool={item.tool} data-state={outcome ? 'decided' : 'pending'}>
-	{#snippet head()}
-		<span class="text-destructive text-xs font-semibold">{t('bundle.kind')}</span>
-		<span class="text-muted-foreground text-xs">{t('confirm.by', { agent: item.agentLabel || t('confirm.agentFallback') })}</span>
-		<span id="bundle-t-{item.items[0]?.id}" class="text-sm font-semibold" data-testid="bundle-title">{bundleTitle(outcome ? decidedBundle(item, outcome.results) : item)}</span>
-		<span class="text-muted-foreground text-xs">{item.projectName}</span>
-	{/snippet}
+{#snippet head()}
+	<Badge variant="destructive">{t('bundle.kind')}</Badge>
+	<span class="text-muted-foreground text-xs">{t('confirm.by', { agent: item.agentLabel || t('confirm.agentFallback') })}</span>
+	<span id="bundle-t-{item.items[0]?.id}" class="text-base leading-snug font-semibold" data-testid="bundle-title">{bundleTitle(outcome ? decidedBundle(item, outcome.results) : item)}</span>
+	<span class="text-muted-foreground text-xs">{item.projectName}</span>
+{/snippet}
+
+<Card role="article" class="flex flex-col gap-3 [overflow-wrap:anywhere]" data-testid="bundle-card" data-tool={item.tool} data-state={outcome ? 'decided' : 'pending'}>
 	{#if onopen}
-		<button type="button" class="flex w-full min-w-0 flex-col items-start gap-0.5 text-left" aria-labelledby="bundle-t-{item.items[0]?.id}" onclick={onopen}>{@render head()}</button>
+		<Button variant="ghost" class="-m-1.5 h-auto w-[calc(100%+0.75rem)] min-w-0 flex-col items-start justify-start gap-1 p-1.5 text-left font-normal whitespace-normal" aria-labelledby="bundle-t-{item.items[0]?.id}" onclick={onopen}>{@render head()}</Button>
 	{:else}
-		<div class="flex w-full min-w-0 flex-col gap-0.5">{@render head()}</div>
+		<div class="flex w-full min-w-0 flex-col items-start gap-1">{@render head()}</div>
 	{/if}
 
 	{#if !outcome}
@@ -98,10 +101,10 @@
 		{#if item.reason}
 			<p class="border-l-2 pl-2 text-sm whitespace-pre-wrap" data-testid="bundle-reason"><span class="text-muted-foreground block text-xs">{t('confirm.reason')}</span>„{item.reason}“</p>
 		{/if}
-		<button type="button" class="hit-area text-ui-accent-ink relative flex min-h-8 items-center gap-1 self-start text-sm font-medium" aria-expanded={open} data-testid="bundle-toggle" onclick={() => (open = !open)}>
+		<Button variant="ghost" size="sm" class="hit-area self-start" aria-expanded={open} data-testid="bundle-toggle" onclick={() => (open = !open)}>
 			<ChevronRight class={['size-4 transition-transform', open && 'rotate-90']} aria-hidden="true" />
 			{open ? t('bundle.hideList') : t('bundle.showList', { count: item.count })}
-		</button>
+		</Button>
 		{#if open}
 			<p class="text-muted-foreground text-xs" data-testid="bundle-hint" aria-hidden="true">{t('bundle.listLegend')}</p>
 			<fieldset class="max-h-96 min-w-0 overflow-y-auto rounded-lg border" disabled={busy} data-testid="bundle-list">
@@ -149,4 +152,4 @@
 			<span class="min-w-0">{sendError}</span>
 		</p>
 	{/if}
-</article>
+</Card>

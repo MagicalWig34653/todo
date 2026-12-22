@@ -6,6 +6,7 @@
 	import { rememberView, seenView, viewStamp } from '#lib/viewCache.js';
 	import { nowEntry, nowEntryLabel, nowEntryWaitingLabel } from '#lib/now.js';
 	import { workspace } from '#lib/workspace.svelte.js';
+	import { Card } from '#lib/components/ui/card/index.js';
 	import Radio from '@lucide/svelte/icons/radio';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 
@@ -38,13 +39,13 @@
 	}
 </script>
 
-<a
+<Card
 	href="/now"
-	class="bg-card hover:bg-accent focus-visible:ring-ring/50 flex min-h-11 min-w-0 items-center gap-x-2.5 rounded-xl border px-3.5 py-2 text-sm shadow-card transition-colors outline-none focus-visible:ring-2"
+	class="flex min-h-11 items-center gap-x-2.5 px-4 py-2.5 text-sm"
 	data-testid="now-entry"
 	onclick={open}
 >
-	<Radio class="text-ui-accent size-4 shrink-0" aria-hidden="true" />
+	<Radio class="text-muted-foreground size-4 shrink-0" aria-hidden="true" />
 	<!-- Card 5F92BD16: on phones one sentence per line (no dot at a line start), the arrow stays at the end. -->
 	<span class="flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 gap-y-0.5 max-sm:flex-col max-sm:items-start">
 		<span class={label ? 'sr-only' : 'font-semibold'}>{t('now.entry.title')}</span>
@@ -52,4 +53,4 @@
 		{#if waitingLabel}<span class="text-muted-foreground" data-testid="now-entry-waiting"><span class="max-sm:hidden" aria-hidden="true">·</span> {waitingLabel}</span>{/if}
 	</span>
 	<ChevronRight class="text-muted-foreground size-4 shrink-0" aria-hidden="true" />
-</a>
+</Card>

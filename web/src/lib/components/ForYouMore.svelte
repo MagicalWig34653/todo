@@ -3,6 +3,8 @@
 	import { t, type MessageKey } from '#lib/i18n/index.js';
 	import { FOR_YOU_MORE } from '#lib/areas.js';
 	import { buildPath, type RouteView } from '#lib/routing.js';
+	import { Card } from '#lib/components/ui/card/index.js';
+	import { Button } from '#lib/components/ui/button/index.js';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 
 	/**
@@ -30,14 +32,16 @@
 
 <nav aria-labelledby="for-you-more-heading" data-testid="for-you-more">
 	<h3 id="for-you-more-heading" class="label-mono pb-1">{t('forYou.more')}</h3>
-	<ul class="bg-card divide-y rounded-xl border shadow-card">
+	<Card class="p-1.5">
+		<ul class="divide-y">
 		{#each views as v (v)}
 			<li>
-				<a class="hover:bg-accent text-foreground/85 flex min-h-11 items-center gap-2 px-3 text-sm font-medium transition-colors first:rounded-t-xl last:rounded-b-xl" href={buildPath({ view: v })} onclick={(e) => open(e, v)}>
+				<Button variant="ghost" class="h-auto min-h-11 w-full justify-start gap-2 px-3 text-left font-medium" href={buildPath({ view: v })} onclick={(e) => open(e, v)}>
 					<span class="min-w-0 flex-1 truncate">{t(`nav.${v}` as MessageKey)}</span>
-					<ChevronRight class="text-muted-foreground size-4 shrink-0" aria-hidden="true" />
-				</a>
+										<ChevronRight class="text-muted-foreground size-4 shrink-0" aria-hidden="true" />
+				</Button>
 			</li>
 		{/each}
-	</ul>
+			</ul>
+	</Card>
 </nav>

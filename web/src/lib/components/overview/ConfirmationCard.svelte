@@ -11,6 +11,8 @@
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
+	import { Badge } from '#lib/components/ui/badge/index.js';
+	import { Card } from '#lib/components/ui/card/index.js';
 	import OptionButtons from './OptionButtons.svelte';
 
 	/** Card of a confirmation request (ADR 0026): what would happen, two-step confirm for irreversible actions, outcome afterwards. */
@@ -75,24 +77,25 @@
 	const tone = $derived(outcome ? outcomeTone(outcome) : null);
 </script>
 
-<article class="bg-card flex min-w-0 flex-col gap-2 rounded-xl border p-3 [overflow-wrap:anywhere]" data-testid="confirm-card" data-tool={item.tool} data-state={outcome?.state ?? 'pending'}>
-	{#snippet head()}
-		<span class={['text-xs font-semibold', oneTap ? 'text-ui-accent-ink' : 'text-destructive']}>{t(kindKey as MessageKey)}</span>
-		<!-- A connection request already starts with "Das Brain möchte …"; the lead line would repeat it. -->
-		{#if item.tool !== 'connect_service'}<span class="text-muted-foreground text-xs" data-testid="confirm-by">{t('confirm.by', { agent: item.agentLabel || t('confirm.agentFallback') })}</span>{/if}
-		<span id="confirm-t-{item.id}" class="flex flex-col gap-1" data-testid="confirm-summary">
-			<span class="text-sm font-semibold">{parts.consequence}</span>
-			{#if parts.quote}
-				<!-- A span, not a blockquote: the header can be a button, which only takes phrasing content. -->
-				<span class="block border-l-2 pl-2 text-sm whitespace-pre-wrap" data-testid="confirm-quote"><span class="text-muted-foreground block text-xs">{t('confirm.reason')}</span>„{parts.quote}“</span>
-			{/if}
-		</span>
-		{#if !outcome}<span class="text-muted-foreground text-xs">{t('confirm.expires', { when: formatWhen(item.expiresAt) })}</span>{/if}
-	{/snippet}
+{#snippet head()}
+	<Badge variant={oneTap ? 'warning' : 'destructive'}>{t(kindKey as MessageKey)}</Badge>
+	<!-- A connection request already starts with "Das Brain möchte …"; the lead line would repeat it. -->
+	{#if item.tool !== 'connect_service'}<span class="text-muted-foreground text-xs" data-testid="confirm-by">{t('confirm.by', { agent: item.agentLabel || t('confirm.agentFallback') })}</span>{/if}
+	<span id="confirm-t-{item.id}" class="flex flex-col gap-1" data-testid="confirm-summary">
+		<span class="text-base leading-snug font-semibold">{parts.consequence}</span>
+		{#if parts.quote}
+			<!-- A span, not a blockquote: the header can be a button, which only takes phrasing content. -->
+			<span class="block border-l-2 pl-2 text-sm whitespace-pre-wrap" data-testid="confirm-quote"><span class="text-muted-foreground block text-xs">{t('confirm.reason')}</span>„{parts.quote}“</span>
+		{/if}
+	</span>
+	{#if !outcome}<span class="text-muted-foreground text-xs">{t('confirm.expires', { when: formatWhen(item.expiresAt) })}</span>{/if}
+{/snippet}
+
+<Card role="article" class="flex flex-col gap-3 [overflow-wrap:anywhere]" data-testid="confirm-card" data-tool={item.tool} data-state={outcome?.state ?? 'pending'}>
 	{#if onopen}
-		<button type="button" class="flex w-full min-w-0 flex-col items-start gap-0.5 text-left" aria-labelledby="confirm-t-{item.id}" onclick={onopen}>{@render head()}</button>
+		<Button variant="ghost" class="-m-1.5 h-auto w-[calc(100%+0.75rem)] min-w-0 flex-col items-start justify-start gap-1 p-1.5 text-left font-normal whitespace-normal" aria-labelledby="confirm-t-{item.id}" onclick={onopen}>{@render head()}</Button>
 	{:else}
-		<div class="flex w-full min-w-0 flex-col gap-0.5">{@render head()}</div>
+		<div class="flex w-full min-w-0 flex-col items-start gap-1">{@render head()}</div>
 	{/if}
 
 	{#if !outcome && projects.length > 0}
@@ -154,4 +157,4 @@
 			<span class="min-w-0">{sendError}</span>
 		</p>
 	{/if}
-</article>
+</Card>

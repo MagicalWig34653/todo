@@ -1,5 +1,8 @@
 <script lang="ts">
-	import DotMeter from '#lib/components/ui/DotMeter.svelte';
+	import { Ticks } from '#lib/components/ui/ticks/index.js';
+	import { Badge } from '#lib/components/ui/badge/index.js';
+	import { Card } from '#lib/components/ui/card/index.js';
+	import { Segmented } from '#lib/components/ui/segmented/index.js';
 	import type { RouteView } from '#lib/routing.js';
 	import ForYouMore from './ForYouMore.svelte';
 	import Timestamp from './Timestamp.svelte';
@@ -26,7 +29,7 @@
 	import { Input } from '#lib/components/ui/input/index.js';
 	import PageHeader from './app/PageHeader.svelte';
 	import ChatForYou from './chat/ChatForYou.svelte';
-	import EmptyState from './app/EmptyState.svelte';
+	import { EmptyState } from '#lib/components/ui/empty-state/index.js';
 	import QuestionAnswer from './overview/QuestionAnswer.svelte';
 	import OptionButtons from './overview/OptionButtons.svelte';
 	import ConfirmationCard from './overview/ConfirmationCard.svelte';
@@ -35,7 +38,7 @@
 	import AccessRequestCard from './overview/AccessRequestCard.svelte';
 	import RoleAskCard from './chat/RoleAskCard.svelte';
 	import AssistantAskCard from './assistant/AssistantAskCard.svelte';
-	import Dialog from './app/Dialog.svelte';
+	import { Dialog } from '#lib/components/ui/dialog/index.js';
 	import BuildStatusBadge from './BuildStatusBadge.svelte';
 	import PhoneEntryButton from './PhoneEntryButton.svelte';
 	import Responsibility from './Responsibility.svelte';
@@ -322,6 +325,8 @@
 	}
 	/** A feed entry hides with its own action and with the question or review it stands for. */
 	const needKeys = (item: ForYouNeed) => [settleKey.need(item.id), item.questionID && settleKey.question(item.questionID), item.kind === 'review' && item.taskID && settleKey.review(item.taskID)];
+	/** Traffic light: late or blocked is red, waiting for a decision yellow, an open task grey; always with its word. */
+	const kindTone = (kind: ForYouNeed['kind']) => (kind === 'overdue' || kind === 'blocked' ? 'destructive' : 'warning');
 	function actor(p: ForYouPost): string {
 		return p.actor.name ?? (p.actor.type === 'Person' ? '' : t('forYou.agent'));
 	}
@@ -332,16 +337,16 @@
 	{@const preview = previewParts(item.title)}
 	{@const detail = item.detail ? previewText(needDetailText(item)) : ''}
 	{@const who = responsibilityOf(item)}
-	<article class="bg-card flex min-w-0 flex-col gap-2 rounded-xl border p-3" data-testid="needs-card" data-kind={item.kind}>
-		<button type="button" class="flex w-full min-w-0 flex-col items-start gap-0.5 text-left [overflow-wrap:anywhere]" aria-labelledby="need-t-{item.id}" aria-describedby="need-r-{item.id} need-d-{item.id}" onclick={() => cardDetail.open(cardOfNeed(item), orderedCards, cardTabOfNeed(item))}>
-			<span class={['text-xs font-semibold', item.kind === 'overdue' || item.kind === 'blocked' ? 'text-destructive' : 'text-ui-accent']}>{t(needKindKey(item.kind))}</span>
-			<span id="need-t-{item.id}" class="line-clamp-2 text-sm font-semibold" data-testid="need-title">{preview.lead}</span>
+	<Card role="article" class="flex flex-col gap-3" data-testid="needs-card" data-kind={item.kind}>
+		<Button variant="ghost" class="-m-1.5 h-auto w-[calc(100%+0.75rem)] min-w-0 flex-col items-start justify-start gap-1 p-1.5 text-left font-normal whitespace-normal [overflow-wrap:anywhere]" aria-labelledby="need-t-{item.id}" aria-describedby="need-r-{item.id} need-d-{item.id}" onclick={() => cardDetail.open(cardOfNeed(item), orderedCards, cardTabOfNeed(item))}>
+			<Badge variant={kindTone(item.kind)}>{t(needKindKey(item.kind))}</Badge>
+			<span id="need-t-{item.id}" class="line-clamp-2 text-base leading-snug font-semibold" data-testid="need-title">{preview.lead}</span>
 			<span id="need-r-{item.id}" class={['text-muted-foreground line-clamp-3 text-sm', !preview.rest && !detail && 'hidden']} data-testid="need-preview">{[preview.rest, detail].filter(Boolean).join(' ')}</span>
 			<span id="need-d-{item.id}" class="text-muted-foreground text-xs">
 				{[item.projectName, item.kind === 'question' || item.kind === 'review' ? item.taskTitle : '', item.dueAt ? formatWhen(item.dueAt) : ''].filter(Boolean).join(' · ')}
 			</span>
 			<span class="text-muted-foreground h-4 w-full truncate text-xs" data-tabular><Timestamp value={item.createdAt} label={item.kind === 'question' ? 'time.asked' : item.kind === 'review' ? 'time.requested' : 'time.created'} /></span>
-		</button>
+		</Button>
 		{#if who}
 			<Responsibility kind={who.kind} id={who.id} projectID={item.projectID} assigneeID={who.assigneeID} assigneeName={who.assigneeName} runner={who.runner} onchanged={changed} />
 		{/if}
@@ -359,7 +364,7 @@
 				{@const locked = item.actions.some((a) => acceptLocked(item, a))}
 				<OptionButtons
 					class="gap-2"
-					items={item.actions.map((a, i) => ({ key: String(i), label: a.label, disabled: acceptLocked(item, a), describedby: acceptLocked(item, a) ? `need-l-${item.id}` : undefined }))}
+					items={item.actions.map((a, i) => ({ key: String(i), label: a.label, primary: i === 0, disabled: acceptLocked(item, a), describedby: acceptLocked(item, a) ? `need-l-${item.id}` : undefined }))}
 					disabled={busy.has(item.id)}
 					onpick={(i) => click(item, item.actions[Number(i)])}
 				/>
@@ -383,7 +388,7 @@
 				{/if}
 			{/if}
 		{/if}
-	</article>
+	</Card>
 {/snippet}
 
 <!-- At the computer one column of at most 720 px (card 5F92BD16): long lines and far-apart buttons are hard to read. -->
@@ -399,24 +404,19 @@
 		{#if onview}<ForYouMore {onview} />{/if}
 	{:else if loaded}
 		{#if needs.length > 0 || mineCount > 0 || confirmationCards.length > 0 || bundleCards.length > 0 || accessRequests.length > 0 || assistantAsks.length > 0 || roleAsks.length > 0 || (onchat && chatCount > 0)}
-			<div class="flex flex-col gap-2" data-testid="needs-you">
+			<div class="flex flex-col gap-3" data-testid="needs-you">
 				<div class="flex min-h-9 flex-wrap items-center justify-between gap-2">
 					<h3 class="label-mono flex items-baseline gap-2">
 						{t('forYou.needsYou')}
 						{#if segment === 'all' && needsTotal > needs.length}<span class="font-normal normal-case">{t('forYou.needsYouMore', { count: needsTotal - needs.length })}</span>{/if}
 					</h3>
 					{#if mine}
-						<div class="bg-muted flex gap-0.5 rounded-lg p-0.5" role="group" aria-label={t('forYou.segment')}>
-							{#each ['mine', 'all'] as const as id (id)}
-								<button
-									type="button"
-									class={['hit-area relative min-h-8 rounded-md px-3 text-xs font-medium', segment === id ? 'bg-background text-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground']}
-									aria-pressed={segment === id}
-									data-testid="for-you-{id}"
-									onclick={() => (chosen = id)}>{t(`forYou.segment.${id}`)}</button
-								>
-							{/each}
-						</div>
+						<Segmented
+							label={t('forYou.segment')}
+							options={(['mine', 'all'] as const).map((id) => ({ value: id, label: t(`forYou.segment.${id}`) }))}
+							value={segment}
+							onchange={(id) => (chosen = id)}
+						/>
 					{/if}
 				</div>
 				{#each confirmationCards as c (c.item.id)}
@@ -435,9 +435,9 @@
 					<RoleAskCard item={r} ondone={onRoleAskDone} />
 				{/each}
 				{#if segment === 'mine' && mine}
-					<div class="flex flex-col gap-2" data-testid="for-me">
+					<div class="flex flex-col gap-3" data-testid="for-me">
 						{#if mineCount === 0 && confirmationCards.length === 0 && bundleCards.length === 0 && accessRequests.length === 0}
-							<p class="text-muted-foreground bg-card rounded-xl border p-4 text-center text-sm">{t('forYou.mineEmpty')}</p>
+							<Card class="text-muted-foreground text-center text-sm">{t('forYou.mineEmpty')}</Card>
 						{/if}
 						{#each mine.questions as q (q.id)}
 							<SettleSlot keys={[settleKey.question(q.id)]}><div class="min-w-0" data-testid="for-me-card" data-kind="question">
@@ -453,13 +453,11 @@
 							<SettleSlot keys={needKeys(item)}>{@render needCard(item)}</SettleSlot>
 						{/each}
 						{#each mine.tasks as task (task.id)}
-							<article class="bg-card flex min-w-0 flex-col rounded-xl border p-3" data-testid="for-me-card" data-kind="task">
-								<button type="button" class="flex w-full min-w-0 flex-col items-start gap-0.5 text-left [overflow-wrap:anywhere]" onclick={() => cardDetail.open({ type: 'task', id: task.id }, orderedCards)}>
-									<span class="text-ui-accent text-xs font-semibold">{t('forYou.kind.task')}</span>
-									<span class="line-clamp-2 text-sm font-semibold">{task.title}</span>
+							<Card class="flex flex-col items-start gap-1 [overflow-wrap:anywhere]" data-testid="for-me-card" data-kind="task" onclick={() => cardDetail.open({ type: 'task', id: task.id }, orderedCards)}>
+									<Badge>{t('forYou.kind.task')}</Badge>
+									<span class="line-clamp-2 text-base leading-snug font-semibold">{task.title}</span>
 									<span class="text-muted-foreground text-xs">{[projectName(task.projectID), t(`status.${task.status}`), task.planning?.dueAt ? formatWhen(task.planning.dueAt) : ''].filter(Boolean).join(' · ')}</span>
-								</button>
-							</article>
+						</Card>
 						{/each}
 						{#if mine.truncated}<p class="text-muted-foreground text-xs">{t('forYou.mineTruncated')}</p>{/if}
 					</div>
@@ -475,32 +473,37 @@
 		{#if onview}<ForYouMore {onview} />{/if}
 
 		{#if posts.length > 0}
-			<div class="flex flex-col gap-2" data-testid="posts">
+			<div class="flex flex-col gap-3" data-testid="posts">
 				<h3 class="label-mono">{t('forYou.posts')}</h3>
 				{#each posts as post (post.id)}
 					<!-- A new post (for example the one an answer creates) slides in instead of pushing the feed down at once (card E6895483). -->
-					<article class="bg-card flex flex-col gap-2 rounded-xl border p-3" data-testid="post-card" data-kind={post.kind} in:slide={{ duration: motionMs(200) }}>
-						<button type="button" class="flex w-full min-w-0 flex-col items-start gap-0.5 text-left [overflow-wrap:anywhere]" aria-labelledby="post-t-{post.id}" aria-describedby="post-d-{post.id}" onclick={() => cardDetail.open(cardOfPost(post), orderedCards, cardTabOfPost(post))}>
+					<div in:slide={{ duration: motionMs(200) }}>
+					<Card role="article" class="flex flex-col gap-2" data-testid="post-card" data-kind={post.kind}>
+						<Button variant="ghost" class="-m-1.5 h-auto w-[calc(100%+0.75rem)] min-w-0 flex-col items-start justify-start gap-1 p-1.5 text-left font-normal whitespace-normal [overflow-wrap:anywhere]" aria-labelledby="post-t-{post.id}" aria-describedby="post-d-{post.id}" onclick={() => cardDetail.open(cardOfPost(post), orderedCards, cardTabOfPost(post))}>
 							<span id="post-t-{post.id}" class="text-sm font-semibold">{actor(post)} {t(postTitleKey(post) as MessageKey)}</span>
 							{#if post.event === 'build.status_changed' && buildStatusOf(post.status)}
 								<span class="inline-flex flex-wrap items-center gap-1 text-sm" data-testid="post-build-status">{t(...buildEventHead(post.text))} <BuildStatusBadge status={post.status} /></span>
 							{:else if post.text}<span class="line-clamp-3 text-sm" data-testid="post-text">{previewText(post.text)}</span>{/if}
 							{#if post.detail}<span class="text-muted-foreground line-clamp-2 text-sm">→ {previewText(post.detail)}</span>{/if}
 							<span id="post-d-{post.id}" class="text-muted-foreground text-xs">{[post.projectName, post.taskTitle].filter(Boolean).join(' · ')}{#if post.createdAt}{' · '}<Timestamp value={post.createdAt} />{/if}</span>
-						</button>
+						</Button>
 						{#if post.percent != null}
-							<DotMeter percent={post.percent} />
+							<div class="flex items-center gap-3">
+								<Ticks percent={post.percent} count={20} aria-label={post.taskTitle ?? post.projectName} />
+								<span class="text-muted-foreground text-xs" data-tabular>{post.percent} %</span>
+							</div>
 						{/if}
 						{#if post.images.length > 0}
 							<div class="flex gap-2 overflow-x-auto">
 								{#each post.images as image (image.attachmentID)}
-									<button type="button" class="shrink-0 overflow-hidden rounded-lg border" aria-label="{t('forYou.image')}: {image.label ?? image.filename}" onclick={() => { zoom = image; zoomOpen = true; }}>
+									<Button variant="ghost" class="h-auto shrink-0 overflow-hidden rounded-xl border p-0" aria-label="{t('forYou.image')}: {image.label ?? image.filename}" onclick={() => { zoom = image; zoomOpen = true; }}>
 										<img src={image.previewURL} alt={image.label ?? image.filename} loading="lazy" class="h-48 w-auto max-w-[70vw] object-cover" />
-									</button>
+									</Button>
 								{/each}
 							</div>
-						{/if}
-					</article>
+												{/if}
+					</Card>
+					</div>
 				{/each}
 				<div bind:this={sentinel} aria-hidden="true"></div>
 				{#if next}<Button variant="outline" class="self-center" onclick={() => attempt(more)} disabled={loading}>{t('forYou.loadMore')}</Button>{/if}

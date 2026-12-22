@@ -135,7 +135,7 @@ async function measure(name: string, text: string, inWindow: boolean, selector: 
 	// "N warten auf dich" is read from the account counters: wait for them, the first number on the page is a rough one.
 	const counters = anna.waitForResponse((r) => r.url().includes('/v1/command-center') && r.ok());
 	await anna.goto('/for-you');
-	await anna.getByTestId('for-you-mine').click();
+	await anna.getByTestId('for-you').getByRole('button', { name: 'Nur an mich' }).click();
 	await expect(forMe(text)).toBeVisible();
 	await counters;
 	await sleep(500);
@@ -209,7 +209,7 @@ test('card window: answering a question closes it at once', async () => {
 test('card window: handing a question over shows the new person at once', async () => {
 	await anna.unrouteAll({ behavior: 'ignoreErrors' });
 	await anna.goto('/for-you');
-	await anna.getByTestId('for-you-mine').click();
+	await anna.getByTestId('for-you').getByRole('button', { name: 'Nur an mich' }).click();
 	await forMe('Früh oder Spät?').getByTestId('card-open').click();
 	const decide = dialog().getByTestId('card-decide');
 	await expect(decide.getByTestId('handover-line')).toContainText('Anna Latenz');

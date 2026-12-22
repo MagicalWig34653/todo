@@ -320,7 +320,7 @@ test('pictures of the marks (only with E2E_SHOT_DIR)', async () => {
 
 test('answering the blocking question turns the mark quiet at once, deciding the rest removes it', async () => {
 	await anna.goto('/for-you');
-	await anna.getByTestId('for-you-all').click();
+	await anna.getByTestId('for-you').getByRole('button', { name: 'Ganzes Team' }).click();
 	const answered = anna.getByTestId('needs-card').filter({ hasText: 'Ziegel oder Blech?' });
 	await answered.getByRole('button', { name: 'Ziegel', exact: true }).click();
 	const mark = projectRow(anna, 'Gartenhaus').getByTestId('project-attention');
