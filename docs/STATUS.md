@@ -1,5 +1,18 @@
 # Status
 
+## 22.12.2026: Gemeinsame Gestaltungsgrundlage (f-7e01a5b0, Branch `brain/app-design-foundation`; kein Deploy)
+
+- Neue Farben, Schriften (Geist, Geist Mono, Doto, selbst ausgeliefert) und Grundbausteine wirken in allen Bereichen der PWA. Regeln: [GESTALTUNG.md](GESTALTUNG.md), Bereichsaufträge: [karten.md](konzepte/todolino-gestaltung/karten.md) (in Todolino noch anzulegen).
+- Tests: `web/tests/design-tokens.test.ts`, `dot-meter.test.ts` zuerst rot ([Beleg](belege/design-grundlage-rot.txt)), dann grün; E2E `web/e2e/design-foundation.spec.ts`.
+- Offen: Unterkarten je Bereich; Apple-App danach.
+
+## 22.12.2026: „Holen“ öffnet den Pull Request sofort und setzt nichts Neueres zurück (Karte `E5A5DEC2`, f-be13c562, Branch `brain/deploy-pull-edit-role`; kein Deploy)
+
+- **Ursache PWA:** Bei gemischter Auswahl (Holen und Hochladen) wurde erst nach Freigabe und geglücktem Hochladen geholt. Rückfrage geschlossen oder Upload fehlgeschlagen: kein Pull Request, keine Meldung. Jetzt: Holen läuft immer zuerst, Link sichtbar, Fehler benannt, Hochladen bleibt eigene Rückfrage.
+- **Ursache Basis:** Ohne bekannten Upload-Stand in der Anfrage nahm der Server die Spitze von `main`; der PR setzte neuere, nicht hochgeladene Änderungen zurück. Jetzt startet der Branch am zuletzt hochgeladenen Stand (`contracts/deploy.yaml` 1.24.0, Handbuch 1.103.0, [Entscheidung](ENTSCHEIDUNGEN.md)).
+- **Tests:** `DeployPullBaseTests` (Rolle Bearbeiten und Basis), `web/e2e/deploy-tab.spec.ts` (gemischte Auswahl), `web/e2e/deploy-targets.spec.ts` (echter SFTP-Server, GitHub-Nachbildung; `scripts/deploy-pwa-e2e.sh`).
+- **Offen:** Server-Log des Live-Systems lag nicht vor (ungeprüft). Teil-Uploads vor dieser Änderung sind nicht gekennzeichnet. `pull_server_changes` ohne `baseCommit` nimmt weiter die Spitze. Wirkt erst nach einem Server-Update (bei Lino).
+
 ## 20.12.2026: Chat-Mitteilungen je Gespräch gebündelt (`AA4E4FDE`, f-e69cd764, PR #235; kein Deploy)
 
 - `aps.thread-id`: Kartengespräch `task:<Karte>` (Kommentar, @-Erwähnung), Projekt-Chat `chat:<Projekt>`; alles andere weiter im Projektstapel. Keine App-Änderung (die App übernimmt die `thread-id` des Servers), deshalb kein neuer TestFlight-Build; wirkt erst nach einem Server-Deploy.

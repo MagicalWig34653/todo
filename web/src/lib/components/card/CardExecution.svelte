@@ -54,7 +54,7 @@
 		if (e.detail <= 1) void act(action, e.currentTarget);
 	};
 
-	const heading = 'text-muted-foreground text-xs font-semibold tracking-wide uppercase';
+	const heading = 'label-mono';
 	const wrap = '[overflow-wrap:anywhere]';
 	const button = 'h-auto min-h-9 whitespace-normal max-sm:w-full aria-disabled:opacity-60';
 </script>

@@ -43,7 +43,7 @@
 		if (outcome === 'invalid') form?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
 	}
 
-	const heading = 'text-muted-foreground text-xs font-semibold tracking-wide uppercase';
+	const heading = 'label-mono';
 	const sid = (name: string) => `pset-${name}`;
 </script>
 

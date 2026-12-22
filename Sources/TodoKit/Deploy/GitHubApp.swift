@@ -312,6 +312,16 @@ struct GitHubRepoClient: Sendable {
         } catch let e as GitHubError where e.status == 404 { return false }
     }
 
+    /// The newest commit both hold: the older one when one contains the other.
+    func mergeBase(_ first: String, _ second: String) async throws -> String {
+        struct Comparison: Decodable {
+            struct Commit: Decodable { let sha: String }
+            let merge_base_commit: Commit
+        }
+        return try await request(.GET, "/compare/\(first)...\(second)?per_page=1&page=2", operation: "compare", as: Comparison.self)
+            .merge_base_commit.sha
+    }
+
     func tree(ofCommit commit: String) async throws -> String { try await read(commit: commit).tree }
 
     /// Tree, committer date and subject from the same commit response.
