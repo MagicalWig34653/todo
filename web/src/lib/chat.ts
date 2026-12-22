@@ -100,8 +100,15 @@ const stamp = (iso: string | null | undefined) => (iso ? Date.parse(iso) || 0 : 
 /** Messages and event lines in time order; on a tie the message comes first. */
 export function timeline(messages: readonly ChatMessage[], events: readonly FeedItem[], doneTasks: ReadonlySet<string> = new Set()): TimelineEntry[] {
 	const lines: TimelineEntry[] = [];
+	// A card passes several status changes (take over, review, accept); only the newest one made it done.
+	const newest = new Map<string, FeedItem>();
 	for (const e of events) {
-		const text = eventLine(e, { done: !!e.taskID && doneTasks.has(e.taskID) });
+		if (e.kind !== 'task.status_changed' || !e.taskID) continue;
+		const known = newest.get(e.taskID);
+		if (!known || (stamp(e.createdAt) - stamp(known.createdAt) || e.sequence - known.sequence) > 0) newest.set(e.taskID, e);
+	}
+	for (const e of events) {
+		const text = eventLine(e, { done: !!e.taskID && doneTasks.has(e.taskID) && newest.get(e.taskID)?.id === e.id });
 		if (text) lines.push({ type: 'event', at: e.createdAt ?? null, id: e.id, text });
 	}
 	const all: TimelineEntry[] = [...messages.map((m) => ({ type: 'message' as const, at: m.createdAt, message: m })), ...lines];
