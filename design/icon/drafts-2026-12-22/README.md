@@ -1,7 +1,7 @@
 # Todolino – vier Logo-Entwürfe mit Punkt-Haken (22.12.2026)
 
-Karte `AB57FEDE`, Vorlauf `6D4BB1C9` (Kommentar `3F3DEAE0` mit Linos Wünschen). **Noch nichts gewählt**; das gültige
-App-Icon bleibt bis zur Wahl das in [`../README.md`](../README.md).
+Karte `AB57FEDE`, Vorlauf `6D4BB1C9` (Kommentar `3F3DEAE0` mit Linos Wünschen). Lino hat als Richtung **B mit zweiter Reihe** verlangt;
+ob B2 so passt, ist offen. Bis dahin gilt das App-Icon in [`../README.md`](../README.md).
 
 ![dunkel](sheet-dark.png)
 ![hell](sheet-light.png)

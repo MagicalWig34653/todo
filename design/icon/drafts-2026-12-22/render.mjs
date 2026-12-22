@@ -3,7 +3,7 @@
 import { writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
-import { ACCENTS, B2, VARIANTS, iconBody } from './marks.mjs';
+import { ACCENTS, B2, VARIANTS, accentLabel, iconBody, smallSizeNote } from './marks.mjs';
 
 const sharp = createRequire(import.meta.url)(process.env.SHARP_MODULE ?? 'sharp');
 const here = (name) => fileURLToPath(new URL(name, import.meta.url));
@@ -23,7 +23,7 @@ const text = (x, y, value, size, color, extra = '') =>
   `<text x="${x}" y="${y}" font-family="Helvetica Neue, Helvetica, Arial" font-size="${size}" fill="${color}" ${extra}>${value}</text>`;
 
 const SHEETS = [
-  { file: 'sheet', variants: VARIANTS, title: 'Todolino-Logo', question: 'Hier prüfen: Welcher Haken gefällt dir, und erkennst du ihn auch klein?' },
+  { file: 'sheet', variants: VARIANTS, title: 'Todolino-Logo', question: 'Zum Vergleich: die erste Auswahl A bis D. Offen ist nur noch die Frage zu B2.' },
   {
     file: 'sheet-b2',
     variants: [VARIANTS.find((v) => v.id === 'b'), B2],
@@ -66,9 +66,9 @@ for (const sheet of SHEETS) for (const mode of ['dark', 'light']) {
     ACCENTS.forEach((accent, n) => {
       const x = 268 + n * 100;
       body += svg(100, 84, iconBody(v.large, 100, mode, accent), x, top + 200);
-      body += text(x, top + 310, accent.label, 14, c.muted);
+      body += text(x, top + 310, accentLabel(accent, mode), 14, c.muted);
     });
-    body += text(36, top + 354, `Kleine Größe (vergrößert) mit weniger Punkten: ${v.small.resolution} statt ${v.large.resolution}.`, 14, c.muted);
+    body += text(36, top + 354, smallSizeNote(v), 14, c.muted);
 
     writeFileSync(here(`./${v.id}-${mode}.svg`), `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">${iconBody(v.large, 100, mode)}</svg>\n`);
     writeFileSync(here(`./${v.id}-small-${mode}.svg`), `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">${iconBody(v.small, 16, mode)}</svg>\n`);

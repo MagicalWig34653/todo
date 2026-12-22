@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { test } from 'node:test';
-import { ACCENTS, B2, VARIANTS } from './marks.mjs';
+import { ACCENTS, B2, VARIANTS, accentLabel, smallSizeNote } from './marks.mjs';
 
 const hue = (hex) => {
   const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
@@ -52,4 +52,15 @@ test('follow-up B2 is grid draft B with a second row of dots under the check', (
     assert.ok(B2[size].dots.some((d) => d.tone === 'accent'), size);
   }
   for (const mode of ['dark', 'light']) assert.ok(existsSync(new URL(`./sheet-b2-${mode}.png`, import.meta.url)), mode);
+});
+
+test('small size note counts the lit dots that are actually drawn', () => {
+  const counts = Object.fromEntries([...VARIANTS, B2].map((v) => [v.id, smallSizeNote(v).match(/\d+/g).join('/')]));
+  assert.deepEqual(counts, { a: '5/8', b: '5/10', c: '4/7', d: '10/16', b2: '10/20' });
+});
+
+test('every accent has a label that matches its color per mode', () => {
+  const sun = ACCENTS.find((a) => a.id === 'sun');
+  assert.equal(accentLabel(sun, 'dark'), 'Sonnengelb');
+  assert.equal(accentLabel(sun, 'light'), 'Ocker');
 });

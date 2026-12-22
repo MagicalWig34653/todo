@@ -3,7 +3,7 @@
 
 export const ACCENTS = [
   { id: 'orange', label: 'Orange', dark: '#FF6B35', light: '#C2410C' },
-  { id: 'sun', label: 'Sonnengelb', dark: '#FFC933', light: '#A16800' },
+  { id: 'sun', label: 'Sonnengelb', lightLabel: 'Ocker', dark: '#FFC933', light: '#A16800' },
   { id: 'green', label: 'Grün', dark: '#3DD68C', light: '#157F3C' },
 ];
 
@@ -11,6 +11,13 @@ export const THEMES = {
   dark: { background: '#121214', dot: '#F5F4F0', faint: '#3A3A3D' },
   light: { background: '#ECEAE5', dot: '#1A1A1C', faint: '#BDBAB3' },
 };
+
+export const accentLabel = (accent, mode) => (mode === 'light' && accent.lightLabel) || accent.label;
+
+const litDots = (mark) => mark.dots.filter((d) => d.tone !== 'faint').length;
+
+export const smallSizeNote = (v) =>
+  `Kleine Größe (vergrößert): Haken aus ${litDots(v.small)} statt ${litDots(v.large)} Punkten.`;
 
 // Draws one dot per [x, y] point; the last `accent` points use the accent color.
 const trail = (points, radius, accent) =>
