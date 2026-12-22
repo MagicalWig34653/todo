@@ -15,6 +15,7 @@
 	import { Textarea } from '#lib/components/ui/textarea/index.js';
 	import { Select } from '#lib/components/ui/select/index.js';
 	import Panel from './app/Panel.svelte';
+	import LoadingPlaceholder from './LoadingPlaceholder.svelte';
 	import AutoStartAccount from './AutoStartAccount.svelte';
 	import JobOriginNote from './JobOriginNote.svelte';
 
@@ -194,6 +195,7 @@
 	</Panel>
 
 	<Panel title={t('agents.devicesTitle')}>
+		{#if !devicesLoaded}<LoadingPlaceholder label={t('common.loading')} testid="devices-loading" blocks={['col-span-2 h-14']} />{/if}
 		{#if devicesLoaded && devices.length === 0}<p class="text-muted-foreground text-sm">{t('agents.devicesEmpty')}</p>{/if}
 		<ul class="flex flex-col gap-2" data-testid="device-list">
 			{#each devices as d (d.id)}
@@ -325,6 +327,7 @@
 				</Select>
 			</label>
 		{/snippet}
+		{#if !jobsLoaded}<LoadingPlaceholder label={t('common.loading')} testid="jobs-loading" blocks={['col-span-2 h-14']} />{/if}
 		{#if jobsLoaded && jobs.length === 0}<p class="text-muted-foreground text-sm">{t('agents.jobsEmpty')}</p>{/if}
 		<ul class="flex flex-col gap-2" data-testid="job-list">
 			{#each jobs as j (j.job.id)}

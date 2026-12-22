@@ -8,6 +8,7 @@
 	import PageHeader from './app/PageHeader.svelte';
 	import EmptyState from './app/EmptyState.svelte';
 	import BrainAudio from './BrainAudio.svelte';
+	import LoadingPlaceholder from './LoadingPlaceholder.svelte';
 	import ReactionMarks from './card/ReactionMarks.svelte';
 	import MessagesSquare from '@lucide/svelte/icons/messages-square';
 	import { phoneEntry } from '#lib/phoneEntry.svelte.js';
@@ -87,7 +88,7 @@
 <section bind:this={root} data-testid="brain-view" aria-labelledby="brain-heading">
 	<PageHeader title={t('brain.title')} description={t('brain.hint')} testid="view-heading" />
 	{#if loading}
-		<p class="text-muted-foreground text-sm" role="status">…</p>
+		<LoadingPlaceholder label={t('common.loading')} testid="brain-loading" blocks={['col-span-2 h-16', 'col-span-2 h-16', 'col-span-2 h-16']} />
 	{:else if failed && items.length === 0}
 		<EmptyState title={t('brain.loadFailed')} icon={MessagesSquare}>
 			<Button class="mt-2" variant="outline" onclick={load}>{t('brain.retry')}</Button>
