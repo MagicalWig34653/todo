@@ -385,6 +385,14 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
 - Entscheidung: 23 Exporte in `web/src/lib` ohne Treffer außerhalb ihrer Definition und ihrer Tests sind gelöscht (Liste: `docs/pflege/2026-12-05.md`). Ihre Tests fallen mit weg, außer sie prüfen verbliebenes Verhalten (dann über die weiter genutzte Funktion). `web/tests/deadExports.test.ts` hält die Namen draußen.
 - Grund: Ein Test, der nur eine ungenutzte Funktion prüft, hält tote Logik am Leben. Verhalten der Oberfläche unverändert.
 
+## Entwurfs-PRs ohne CI (05.12.2026, Karte 57A7D9C0)
+
+- Entscheidung:
+  - Jeder Job in `ci.yml` überspringt Entwurfs-PRs; `ready_for_review` startet den vollen Lauf. Auch keine Schnellprüfung.
+  - Neue Jobs in `ci.yml` bekommen dieselbe `if`-Bedingung.
+  - Kein Workflow hat `schedule` oder macOS-Runner; so bleibt es. Die Läufe auf `main` bleiben unverändert.
+- Grund: Das Actions-Budget stand bei 90 %. 18 rote CI-Läufe in 24 h waren alle PR-Iterationen. Erst lokal grün, dann „Ready for review“.
+
 ## UX-Umbau Schritt 6: Einstellungen in 10 Seiten (05.12.2026, Karte CA6A7FE4)
 
 - Entscheidung:
