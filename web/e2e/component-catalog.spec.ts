@@ -67,6 +67,9 @@ test('every status says its word and carries its own symbol', async ({ page }) =
 	await expect(chips).toHaveText(['Offen', 'In Arbeit', 'Wartet auf dich', 'Fertig', '4 Tage zu spät']);
 	const symbols = await chips.locator('svg').evaluateAll((all) => all.map((svg) => svg.innerHTML));
 	expect(new Set(symbols).size).toBe(5);
+	// In a row it reads as text, not as something to press.
+	const hint = page.getByTestId('status-plain').locator('[data-slot="status"]').first();
+	expect(await hint.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe('rgba(0, 0, 0, 0)');
 });
 
 test('a switch is flipped with the keyboard and takes no press while loading', async ({ page }) => {
