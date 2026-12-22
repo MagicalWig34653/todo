@@ -1,45 +1,94 @@
-# Gestaltung „Todolino Graphit“
+# Gestaltung „Todolino Punkte und Gerät“ (v2)
 
-Verbindlich für alle Bereiche der PWA und später der Apple-App. Eigene Werte, nichts aus Mullion, Loadstar oder anderen
-Vorlagen kopieren (keine Dateien, Texte, Symbole, Bilder). Stand 22.12.2026.
+Verbindlich für alle Bereiche der PWA und später der Apple-App. Die Oberfläche wirkt wie ein Gerät: Gehäuse, eingelassene
+Mulden, Tasten mit Höhe, ein dunkles Punkte-Display. Eigene Werte, nichts aus fremden Vorlagen kopieren. Vorlage: die von
+Lino bestätigten Entwürfe v2 und `motion.html` (22.12.2026). Stand 22.12.2026.
+
+## Regel: nur der Komponentenkatalog
+
+**Seiten nutzen nur Bausteine aus dem Katalog** (`web/src/lib/components/ui/`). Fehlt einer, kommt er zuerst dort hinein,
+mit allen Zuständen und einem Eintrag auf der Katalogseite. Eigene Tasten, Felder oder feste Farbwerte in Seiten sind
+nicht erlaubt. Der Katalog folgt dem Prinzip von shadcn: offener Quelltext je Baustein im Projekt, keine fremde
+Design-Bibliothek; Farben, Schrift und Bewegung nur über die gemeinsamen Variablen.
+
+| Baustein | Ordner unter `ui/` |
+|---|---|
+| Taste | `button` |
+| Karte | `card` |
+| Umschalter | `segmented` |
+| Menüzeile | `menu-item` |
+| Eingabefeld | `input`, `textarea` |
+| Auswahl | `select`, `checkbox` |
+| Dialog | `dialog` |
+| Punkte-Display | `dot-display` |
+| Striche | `ticks` |
+| Leerer Zustand | `empty-state` |
+
+`menu-item`, `dialog` und `empty-state` reichen noch auf die Dateien in `components/app/` weiter (eine Umsetzung, zwei
+Importwege). Sie ziehen beim Umbau der Seiten um.
+
+**Katalogseite:** `/catalog` im Entwicklungsserver (`npm run dev`), jeder Baustein mit seinen Zuständen und Beispielcode.
+In der gebauten App gibt es sie nicht, und nichts verlinkt dorthin.
+
+**Prüfung:** `web/tests/catalog-rules.test.ts`. Jede Seite, die auf den Katalog umgebaut wird, kommt dort in `REBUILT`;
+ab dann schlagen eigene Bedienelemente und feste Farben fehl. `web/e2e/component-catalog.spec.ts` prüft Bewegung,
+Zustände und vergleicht die Bilder der Katalogseite.
 
 ## Wo es liegt
 
-| Was | Datei |
+| Was | Datei (unter `web/src/`) |
 |---|---|
-| Farben, Flächen, Schatten (hell und dunkel) | `web/src/lib/theme/tokens.css` |
-| Zuordnung zu den Komponentennamen, Schriften, Radien, `label-mono` | `web/src/routes/layout.css` |
-| Grundbausteine | `web/src/lib/components/ui/` (Button, Badge, Input, Textarea, Select, Checkbox, Label, DotMeter) |
-| Akzent je Konto | `web/src/lib/theme/accent.ts` |
-| Prüfungen | `web/tests/design-tokens.test.ts`, `web/tests/dot-meter.test.ts`, `web/e2e/design-foundation.spec.ts` |
+| Farben, Flächen, Kanten, Schatten (hell und dunkel) | `lib/theme/tokens.css` |
+| Bewegung | `lib/theme/motion.css` |
+| Zuordnung zu Komponentennamen, Schriften, Radien, Flächen-Klassen (`surface-*`), `label-mono` | `routes/layout.css` |
+| Akzent je Konto | `lib/theme/accent.ts` |
 
-Schriften werden selbst ausgeliefert (Pakete `@fontsource-variable/geist`, `geist-mono`, `doto`, alle SIL OFL 1.1; Lizenztexte
-in `web/static/licenses/`).
+**Dateigrenzen:** Seiten und ihre Teile (`lib/components/*.svelte`) wählen nur Bausteine und ordnen sie an. Aussehen und
+Bewegung stehen ausschließlich in den vier Dateien oben und in `ui/`.
 
-## Regeln
+## Farben und Flächen
 
-- **Flächen** von hinten nach vorn: `canvas` (hinter schwebenden Flächen), `panel` (Seite), `raised` (Karten), `sunken`
-  (Spalten, Felder, Kacheln), `hover`.
+- Von hinten nach vorn: `canvas` (hinter dem Gehäuse), `panel` (Seite, das Gehäuse), `raised` (Module und Karten,
+  `surface-module`), `sunken`/`well` (eingelassene Mulden: Felder, Spalten, Umschalter, `surface-well`), `hover`.
+- Das Punkte-Display ist in hell und dunkel dunkles Glas (`surface-screen`).
 - **Text** in drei Stufen (`text`, `text-2`, `text-3`); jede erreicht auf jeder Fläche 4,5:1. Kleinste Schrift 12 px.
-- **Farbe bedeutet etwas:** ein Akzent (vom Konto wählbar), `ok`/`warn`/`bad` nur für Zustand. Keine festen Farbwerte
-  in Komponenten.
-- **Schrift:** Geist für Text, Geist Mono für Abschnittsbeschriftungen (`label-mono`), Chips und IDs, Doto (`font-dot`)
-  nur für große Kennzahlen.
-- **Formen:** Knöpfe und Chips rund, Karten `rounded-xl` (rund 20 px), Kacheln und Felder `rounded-md`/`rounded-lg`.
-  Kein Schlagschatten auf Karten.
-- **Fortschritt** immer als `DotMeter`; der Wert steht daneben oder im Namen der Anzeige. Punkte tragen nie allein eine
-  Information.
-- **Abschnittsüberschrift** immer `label-mono`, nie eigene Klassenkette.
-- **Leerzustand:** ein Satz, was fehlt und was man tut. Jede Anlegen-Aktion steht je Seite genau einmal; wenn der Knopf
-  schon in Kopf oder Seitenleiste sichtbar ist, verweist der Leerzustand darauf statt ihn zu wiederholen.
-- **Keine Einzelgestaltung je Seite:** Was zwei Seiten brauchen, wird ein Baustein in `components/ui/`.
+- **Signalfarben:** Gelb (`signal`) = heute / wartet auf dich; Orange (`alert`) = zu spät. `ok`/`warn`/`bad` nur für
+  Zustand. Die Haupttaste ist hell auf dunkel bzw. dunkel auf hell; der wählbare Akzent des Kontos bleibt für Verweise,
+  Auswahlmarken und Fokus.
+
+## Schrift und Formen
+
+- Geist für Text und große Kennzahlen (dünn), Geist Mono für Abschnittsbeschriftungen (`label-mono`), Chips und IDs.
+  Selbst ausgeliefert (`@fontsource-variable/geist`, `geist-mono`, SIL OFL 1.1; Lizenzen in `web/static/licenses/`).
+- Tasten `rounded-xl`, Module `rounded-2xl`, Mulden `rounded-xl`/`rounded-2xl`.
+
+## Bewegung (`lib/theme/motion.css`, Werte wörtlich aus `motion.html`)
+
+| Was | Ruhe | Überfahren | Gedrückt | Zurück |
+|---|---|---|---|---|
+| Taste | 4 px hoch | 6 px, etwas heller | 1 px in 50 ms | 220 ms, federnd |
+| Karte | flach aufliegend | 3 px höher, 1,006-fach | 1 px tiefer, 0,992-fach in 60 ms | 280 ms, federnd |
+| Umschalter | | | | Taste gleitet in 340 ms |
+| Striche | | | | 300 ms, 28 ms je Strich versetzt |
+| Punkte-Display | steht | Punkte am Zeiger wachsen | | baut sich spaltenweise auf |
+
+- Überfahren nur mit Zeiger (`hover: hover`); auf Touch gibt es nur das Drücken.
+- „Bewegung reduzieren“ schaltet alle Übergänge und Animationen ab.
+- Im Ruhezustand bewegt sich nichts. Dauerbewegung gibt es nur, solange etwas lädt.
+- Wo möglich nur `transform` und `opacity` (Ausnahme: der Schatten der Taste, wie in der Vorlage).
+
+## Weitere Regeln
+
+- **Fortschritt** als `Ticks`; der Wert steht daneben oder im Namen. Striche tragen nie allein eine Information.
+  `ui/DotMeter.svelte` (v1) und `DayMeter.svelte` (Seitenleiste) werden durch `Ticks` ersetzt, wenn ihre Seiten
+  umgebaut werden; neue Stellen nutzen nur `Ticks`.
+- **Laden:** Platzhalter in Inhaltsform (`Card loading`), bei Tasten drei Punkte (`Button loading`).
+- **Abschnittsüberschrift** immer `label-mono`.
+- **Leerzustand:** ein Satz, was fehlt und was man tut. Jede Anlegen-Aktion steht je Seite genau einmal.
 
 ## Zielbilder
 
-Entwurf mit erfundenen Daten, Ordner [konzepte/todolino-gestaltung/zielbilder](konzepte/todolino-gestaltung/zielbilder/):
-Board, Karte, Einstellungen und Menü, je hell und dunkel. Sie zeigen die Richtung (Aufteilung, Dichte), nicht neue
-Funktionen. Die Bereiche und ihre Aufträge stehen in [konzepte/todolino-gestaltung/karten.md](konzepte/todolino-gestaltung/karten.md).
-
-Die Übersicht mit Widgets hat ihr eigenes Konzept ([konzepte/dashboard-widgets.md](konzepte/dashboard-widgets.md)) und
-ersetzt den Übersichts-Teil des Entwurfs vom 21.12. (Commit `b6f8f6ce`, Branch `brain/6d4bb1c9-dashboard-concept`).
-Das Logo ist ein eigener Auftrag.
+Die bisherigen Entwürfe unter [konzepte/todolino-gestaltung/zielbilder](konzepte/todolino-gestaltung/zielbilder/) und
+[konzepte/todolino-gestaltung/karten.md](konzepte/todolino-gestaltung/karten.md) zeigen Aufteilung und Bereiche; Optik und
+Bausteine gelten nach diesem Dokument. Als Nächstes bauen Übersicht und Board mit dem Katalog. Die Übersicht mit Widgets
+hat ihr eigenes Konzept ([konzepte/dashboard-widgets.md](konzepte/dashboard-widgets.md)). Das Logo ist ein eigener Auftrag.

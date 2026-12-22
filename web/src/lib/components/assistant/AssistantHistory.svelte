@@ -55,7 +55,7 @@
 					<div class="flex items-start gap-2">
 						<button
 							type="button"
-							class="hover:bg-muted/60 focus-visible:ring-ring/60 flex min-h-11 min-w-0 flex-1 flex-col items-start rounded-xl px-2.5 py-2 text-left outline-none focus-visible:ring-2"
+							class="hover:bg-accent focus-visible:ring-ring/60 flex min-h-11 min-w-0 flex-1 flex-col items-start rounded-xl px-2.5 py-2 text-left outline-none focus-visible:ring-2"
 							aria-label={t('assistantChat.history.open', { title: c.title, line })}
 							data-testid="assistant-conversation-open"
 							onclick={() => onopen(c.id)}

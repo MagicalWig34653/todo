@@ -136,6 +136,7 @@
 - [STATUS.md bleibt kurz (20.12.2026, Karte 94D54719)](#statusmd-bleibt-kurz-20122026-karte-94d54719)
 - [22.12.2026: Übersicht mit Widgets, Konzept (Karte 6D4BB1C9)](#22122026-übersicht-mit-widgets-konzept-karte-6d4bb1c9)
 - [22.12.2026: Gestaltung der ganzen App, Grundlage (f-7e01a5b0)](#22122026-gestaltung-der-ganzen-app-grundlage-karte-gestaltung-der-ganzen-app-f-7e01a5b0)
+- [22.12.2026: Überfahren nutzt überall die Fläche `hover` (Karte 2BBC71DF)](#22122026-überfahren-nutzt-überall-die-fläche-hover-karte-2bbc71df)
 - [22.12.2026: Eine „erledigt“-Zeile je erledigter Karte im PWA-Projekt-Chat (Karte 6CE66748)](#22122026-eine-erledigt-zeile-je-erledigter-karte-im-pwa-projekt-chat-karte-6ce66748)
 
 ## Bestätigte Nutzervorgaben
@@ -1225,10 +1226,19 @@ Schlägt die Buchung fehl, wird nur gewarnt (Betrag im Log), ohne Wiederholung; 
 - **Holen vor Hochladen:** Bei gemischter Auswahl öffnet die PWA zuerst den Pull Request. Das Hochladen bleibt eine eigene Rückfrage; Schließen oder Fehlschlag ändert am Pull Request nichts.
 - **Nicht geändert:** `pull_server_changes` (Holen ohne GitHub-App) nimmt ohne `baseCommit` weiter die Spitze des Standard-Branches.
 
+## 22.12.2026: Überfahren nutzt überall die Fläche `hover` (Karte 2BBC71DF)
+
+- Entscheidung: Jeder Überfahr- und Aufgeklappt-Zustand nutzt `bg-accent` (Token `hover`), nie `bg-muted`; `muted` ist die abgesenkte Fläche und auch die der Seitenleiste. Hell ist `hover` dafür etwas dunkler (`#e3e5ea`); `web/tests/design-tokens.test.ts` verlangt einen sichtbaren Abstand zu `panel`, `raised` und `sunken`.
+- Grund: Linos Meldung vom 22.12., der Überfahr-Effekt in der Seitenleiste fehlte.
+
 ## 22.12.2026: Eine „erledigt“-Zeile je erledigter Karte im PWA-Projekt-Chat (Karte 6CE66748)
 
 - Entscheidung: `timeline` in `web/src/lib/chat.ts` zeigt „hat die Karte erledigt“ nur am neuesten Statuswechsel einer jetzt erledigten Karte (Zeitpunkt, bei Gleichstand Folgenummer), wie `ChatEvents.timeline` der Apple-App. Keine Serveränderung, kein neuer Speicher.
 - Grund: Übernehmen, Review und Annehmen schreiben je einen Statuswechsel (Abnahme f-d2bc91db, Befund 5). Eine wieder geöffnete und erneut erledigte Karte hat ebenfalls genau eine Zeile.
+
+## 22.12.2026: Seitenleiste in Geräteform, schwebend (Karte 2BBC71DF)
+
+Vorgabe Lino (HITL 16:13/16:16): v2-Form (Geräteleiste und Tafel), eigene Umsetzung, Punkte bleiben. Eigene Entscheidungen beim Bau: Die Sprechtaste folgt der wählbaren Akzentfarbe (Vorlage: Orange). Die Flächen sind deckend wie in der Vorlage v2, nicht durchscheinend; „Transparenz reduzieren“ braucht darum keine Sonderform. Die Tagesanzeige ist reine Anzeige (kein Zeiger, kein Fokus) und zählt offene, heute fällige samt überfälliger Aufgaben plus die erledigten mit Fälligkeit heute; überfällige, die heute erledigt wurden, zählen mit (Aufgaben tragen keinen Erledigt-Zeitpunkt, darum gilt die letzte Änderung). Einstellungen und Konto liegen nur auf der Taste der Geräteleiste; der Name oben in der Tafel ist Anzeige. Keine Doto-Schrift in neuen Teilen. Das Handy bleibt bis zu Linos Entscheidung unverändert.
 
 ## Regelwerk in Todolino: Konzeptentscheidungen (05.12.2026, Karte 3C7CD471)
 
@@ -1240,3 +1250,11 @@ Konzept `docs/konzept-regelwerk.md`, noch nicht gebaut; F1–F7 darin entscheide
 - Grund: Regeltexte vom Server werden nie ausgeführt; der geprüfte Agent kann seine Regel nicht ändern.
 
 - Nachtrag 22.12.2026: Lino hat das Konzept-Review `D0511D7D` angenommen, ohne zwischen Variante A und B zu wählen; gebaut wird Variante A (Reiter „Regeln“, Empfehlung). Grund: angenommene Empfehlung, keine zweite Lösung.
+
+## 22.12.2026: Neues Design v2, Grundlage und Komponentenkatalog (Karte 9C1AE0C6, f-7c821217)
+
+- Optik v2 „Punkte und Gerät“ mit den Bewegungswerten aus `motion.html`; Doto entfällt. Grund: Linos Auftrag 22.12. 17:24.
+- Komponentenkatalog in `web/src/lib/components/ui/` nach dem Prinzip von shadcn, Katalogseite `/catalog` nur im Entwicklungsserver. Grund: Lino 22.12. 17:26, einheitlich und wiederverwendbar.
+- Haupttaste wie in v2 hell/dunkel statt Akzentfarbe; der Konto-Akzent bleibt für Verweise, Auswahlmarken und Fokus. Grund: die bestätigte Vorlage; in einer Stelle änderbar (`ui/button`).
+- Menüzeile, Dialog und leerer Zustand bleiben vorerst in `components/app/` und werden über `ui/` weitergereicht. Grund: ihre Nutzer gehören teils dem parallelen Seitenleisten-Auftrag (f-111eef72).
+- Bildvergleich der Katalogseite läuft gegen den Entwicklungsserver (eigener CI-Job im Playwright-Container), nicht gegen das Backend-Image; dort gibt es die Seite nicht.

@@ -35,7 +35,7 @@
 	<li>
 		<button
 			type="button"
-			class={['hover:bg-muted/60 focus-visible:ring-ring/60 flex w-full min-w-0 flex-col gap-0.5 rounded-xl px-2.5 py-2 text-left outline-none focus-visible:ring-2', x.key === selectedKey && 'bg-ui-accent-soft']}
+			class={['hover:bg-accent focus-visible:ring-ring/60 flex w-full min-w-0 flex-col gap-0.5 rounded-xl px-2.5 py-2 text-left outline-none focus-visible:ring-2', x.key === selectedKey && 'bg-ui-accent-soft']}
 			aria-current={x.key === selectedKey ? 'true' : undefined}
 			aria-label={nameOf(x)}
 			data-testid="chat-thread"

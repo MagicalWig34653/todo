@@ -1,0 +1,258 @@
+<script lang="ts">
+	import { onMount, type Snippet } from 'svelte';
+	import { Button } from '#lib/components/ui/button/index.js';
+	import { Card } from '#lib/components/ui/card/index.js';
+	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
+	import { Dialog } from '#lib/components/ui/dialog/index.js';
+	import { DotDisplay } from '#lib/components/ui/dot-display/index.js';
+	import { EmptyState } from '#lib/components/ui/empty-state/index.js';
+	import { Input } from '#lib/components/ui/input/index.js';
+	import { MenuItem } from '#lib/components/ui/menu-item/index.js';
+	import { Segmented } from '#lib/components/ui/segmented/index.js';
+	import { Select } from '#lib/components/ui/select/index.js';
+	import { Textarea } from '#lib/components/ui/textarea/index.js';
+	import { Ticks } from '#lib/components/ui/ticks/index.js';
+
+	let mode = $state<'light' | 'dark'>('light');
+	let range = $state<'week' | 'month' | 'year'>('week');
+	let view = $state<'board' | 'list'>('board');
+	let dialogOpen = $state(false);
+	let answered = $state(false);
+	let done = $state(false);
+	let waiting = $state(false);
+
+	const ranges = [
+		{ value: 'week', label: 'Woche' },
+		{ value: 'month', label: 'Monat' },
+		{ value: 'year', label: 'Jahr' }
+	] as const;
+	const series = {
+		week: [3, 5, 2, 6, 8, 4, 7],
+		month: Array.from({ length: 22 }, (_, i) => Math.round(2 + i / 3 + 2.5 * Math.sin(i * 0.9))),
+		year: [4, 5, 7, 6, 8, 9, 7, 8, 10, 9, 11, 10]
+	};
+	const total = $derived(series[range].reduce((a, b) => a + b, 0));
+
+	onMount(() => {
+		mode = document.documentElement.classList.contains('dark') ? 'dark' : 'light';
+		const observer = new MutationObserver(() => (mode = document.documentElement.classList.contains('dark') ? 'dark' : 'light'));
+		observer.observe(document.documentElement, { attributeFilter: ['class'] });
+		return () => observer.disconnect();
+	});
+	const paint = (next: 'light' | 'dark') => document.documentElement.classList.toggle('dark', next === 'dark');
+
+	/** Runs the loading state once, so it can be tried out. */
+	function load() {
+		waiting = true;
+		setTimeout(() => (waiting = false), 1600);
+	}
+</script>
+
+{#snippet block(id: string, title: string, note: string, code: string, body: Snippet)}
+	<section class="flex min-w-0 flex-col gap-3" data-testid={`block-${id}`} {id}>
+		<div>
+			<h2 class="text-lg font-semibold">{title}</h2>
+			<p class="text-muted-foreground text-sm">{note}</p>
+		</div>
+		<Card class="flex flex-col gap-5">{@render body()}</Card>
+		<pre class="surface-well overflow-x-auto rounded-xl px-3 py-2 font-mono text-xs leading-relaxed">{code}</pre>
+	</section>
+{/snippet}
+
+{#snippet state(name: string, content: Snippet)}
+	<div class="flex min-w-0 flex-col items-start gap-2">
+		<span class="label-mono">{name}</span>
+		{@render content()}
+	</div>
+{/snippet}
+
+<main class="bg-background mx-auto flex max-w-5xl flex-col gap-9 px-4 py-6 sm:px-6">
+	<header class="flex flex-wrap items-end justify-between gap-3">
+		<div>
+			<h1 class="text-3xl font-light tracking-tight">Komponentenkatalog</h1>
+			<p class="text-muted-foreground text-sm">Alle Bausteine der Oberfläche mit ihren Zuständen. Nur in der Entwicklung sichtbar.</p>
+		</div>
+		<Segmented label="Darstellung" value={mode} options={[{ value: 'light', label: 'Hell' }, { value: 'dark', label: 'Dunkel' }]} onchange={paint} />
+	</header>
+
+	{#snippet keys()}
+		<div class="flex flex-wrap items-start gap-x-5 gap-y-4" data-testid="key-states">
+			{#snippet normal()}<Button data-testid="key-normal">Neue Aufgabe</Button>{/snippet}
+			{#snippet hover()}<Button data-state="hover">Neue Aufgabe</Button>{/snippet}
+			{#snippet pressed()}<Button data-state="pressed">Neue Aufgabe</Button>{/snippet}
+			{#snippet focus()}<Button data-state="focus">Neue Aufgabe</Button>{/snippet}
+			{#snippet off()}<Button disabled>Neue Aufgabe</Button>{/snippet}
+			{#snippet busy()}<Button loading>Neue Aufgabe</Button>{/snippet}
+			{#snippet failed()}<div class="flex flex-col gap-1"><Button variant="secondary" aria-invalid="true">Erneut senden</Button><span class="text-destructive text-xs" role="alert">Nicht gesendet.</span></div>{/snippet}
+			{@render state('Normal', normal)}
+			{@render state('Überfahren', hover)}
+			{@render state('Gedrückt', pressed)}
+			{@render state('Fokus', focus)}
+			{@render state('Gesperrt', off)}
+			{@render state('Lädt', busy)}
+			{@render state('Fehler', failed)}
+		</div>
+		<div class="flex flex-wrap items-center gap-3">
+			<Button onclick={load} loading={waiting} data-testid="key-try">Ausprobieren</Button>
+			<Button variant="secondary">Nebentaste</Button>
+			<Button variant="destructive">Löschen</Button>
+			<Button variant="ghost">Flach</Button>
+			<Button variant="link">Verweis</Button>
+			<Button size="sm" variant="secondary">Klein</Button>
+			<Button size="lg">Groß</Button>
+		</div>
+	{/snippet}
+	{@render block('button', 'Taste', 'Steht 4 px hoch, hebt sich beim Überfahren auf 6 px, sinkt beim Drücken auf 1 px.', '<Button loading={saving} onclick={save}>Neue Aufgabe</Button>\n<Button variant="secondary">Nebentaste</Button>', keys)}
+
+	{#snippet cards()}
+		<div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+			{#snippet normal()}
+				<Card data-testid="card-normal" onclick={() => (done = !done)} aria-pressed={done}>
+					<span class="block font-semibold">Warenkorb bauen</span>
+					<span class="mt-2 flex items-center justify-between gap-2"><span class="text-muted-foreground font-mono text-xs">23. Dez.</span><Ticks percent={done ? 100 : 66} aria-label="Fortschritt" /></span>
+				</Card>
+			{/snippet}
+			{#snippet hover()}<Card data-state="hover" onclick={() => {}}><span class="font-semibold">Produktbilder</span></Card>{/snippet}
+			{#snippet pressed()}<Card data-state="pressed" onclick={() => {}}><span class="font-semibold">Impressum</span></Card>{/snippet}
+			{#snippet focus()}<Card data-state="focus" onclick={() => {}}><span class="font-semibold">Versandkosten</span></Card>{/snippet}
+			{#snippet off()}<Card disabled onclick={() => {}}><span class="font-semibold">Archivierte Karte</span></Card>{/snippet}
+			{#snippet busy()}<Card loading data-testid="card-loading" class="w-full" />{/snippet}
+			{#snippet empty()}<Card class="w-full"><span class="text-muted-foreground text-sm">Noch keine Beschreibung.</span></Card>{/snippet}
+			{#snippet failed()}<Card class="w-full"><span class="text-destructive text-sm" role="alert">Die Karte konnte nicht geladen werden.</span></Card>{/snippet}
+			{@render state('Normal (anklickbar)', normal)}
+			{@render state('Überfahren', hover)}
+			{@render state('Gedrückt', pressed)}
+			{@render state('Fokus', focus)}
+			{@render state('Gesperrt', off)}
+			{@render state('Lädt', busy)}
+			{@render state('Leer', empty)}
+			{@render state('Fehler', failed)}
+		</div>
+	{/snippet}
+	{@render block('card', 'Karte', 'Als Knopf oder Verweis hebt sie sich beim Überfahren und gibt beim Drücken nach.', '<Card onclick={open} loading={!task}>{task.title}</Card>', cards)}
+
+	{#snippet switches()}
+		<div class="flex flex-wrap items-start gap-5">
+			{#snippet normal()}<Segmented label="Zeitraum" bind:value={range} options={[...ranges]} />{/snippet}
+			{#snippet two()}<Segmented label="Ansicht" bind:value={view} options={[{ value: 'board', label: 'Board' }, { value: 'list', label: 'Liste' }]} />{/snippet}
+			{#snippet off()}<Segmented label="Zeitraum, gesperrt" value="week" disabled options={[...ranges]} />{/snippet}
+			{#snippet busy()}<Segmented label="Zeitraum, lädt" value="month" loading options={[...ranges]} />{/snippet}
+			{@render state('Normal', normal)}
+			{@render state('Zwei Werte', two)}
+			{@render state('Gesperrt', off)}
+			{@render state('Lädt', busy)}
+		</div>
+	{/snippet}
+	{@render block('segmented', 'Umschalter', 'Die gewählte Stellung ist eine Taste, die hinübergleitet.', '<Segmented label="Zeitraum" bind:value={range} options={ranges} />', switches)}
+
+	{#snippet menu()}
+		<div class="surface-well flex max-w-xs flex-col gap-0.5 rounded-2xl p-1.5">
+			<MenuItem onclick={() => {}}>Umbenennen</MenuItem>
+			<MenuItem onclick={() => {}} state="hover">Überfahren</MenuItem>
+			<MenuItem onclick={() => {}} state="pressed">Gedrückt</MenuItem>
+			<MenuItem onclick={() => {}} pressed={true}>Ausgewählt</MenuItem>
+			<MenuItem onclick={() => {}} disabled title="Dir fehlt die Berechtigung.">Gesperrt</MenuItem>
+			<MenuItem onclick={() => {}} loading>Wird verschoben</MenuItem>
+			<MenuItem onclick={() => {}} danger>Löschen</MenuItem>
+		</div>
+	{/snippet}
+	{@render block('menu-item', 'Menüzeile', 'Flach; beim Drücken gibt sie 1 px nach.', '<MenuItem onclick={rename} loading={saving}>Umbenennen</MenuItem>', menu)}
+
+	{#snippet inputs()}
+		<div class="grid gap-4 sm:grid-cols-2">
+			{#snippet normal()}<Input aria-label="Titel" value="Bezahlseite gestalten" />{/snippet}
+			{#snippet empty()}<Input aria-label="Titel, leer" placeholder="Was ist zu tun?" />{/snippet}
+			{#snippet hover()}<Input aria-label="Titel, überfahren" data-state="hover" placeholder="Überfahren" />{/snippet}
+			{#snippet focus()}<Input aria-label="Titel, Fokus" data-state="focus" placeholder="Fokus" />{/snippet}
+			{#snippet off()}<Input aria-label="Titel, gesperrt" disabled value="Nur lesen" />{/snippet}
+			{#snippet busy()}<Input aria-label="Titel, lädt" loading />{/snippet}
+			{#snippet failed()}<div class="flex w-full flex-col gap-1"><Input aria-label="E-Mail" aria-invalid="true" value="mara@" /><span class="text-destructive text-xs" role="alert">Die Adresse ist unvollständig.</span></div>{/snippet}
+			{#snippet long()}<Textarea aria-label="Notiz" placeholder="Notiz" />{/snippet}
+			{@render state('Normal', normal)}
+			{@render state('Leer', empty)}
+			{@render state('Überfahren', hover)}
+			{@render state('Fokus', focus)}
+			{@render state('Gesperrt', off)}
+			{@render state('Lädt', busy)}
+			{@render state('Fehler', failed)}
+			{@render state('Mehrzeilig', long)}
+		</div>
+	{/snippet}
+	{@render block('input', 'Eingabefeld', 'Eine Mulde im Gehäuse.', '<Input bind:value={title} placeholder="Was ist zu tun?" aria-invalid={!valid} />', inputs)}
+
+	{#snippet selects()}
+		<div class="flex flex-wrap items-start gap-5">
+			{#snippet normal()}<Select aria-label="Spalte"><option>Offen</option><option>In Arbeit</option></Select>{/snippet}
+			{#snippet off()}<Select aria-label="Spalte, gesperrt" disabled><option>Erledigt</option></Select>{/snippet}
+			{#snippet busy()}<Select aria-label="Spalte, lädt" loading><option>Offen</option></Select>{/snippet}
+			{#snippet empty()}<Select aria-label="Projekt"><option value="">Kein Projekt</option></Select>{/snippet}
+			{#snippet failed()}<div class="flex flex-col gap-1"><Select aria-label="Zuständig" aria-invalid="true"><option value="">Bitte wählen</option></Select><span class="text-destructive text-xs" role="alert">Bitte eine Person wählen.</span></div>{/snippet}
+			{#snippet check()}<div class="flex items-center gap-3"><Checkbox aria-label="Offen" /><Checkbox aria-label="Erledigt" checked /><Checkbox aria-label="Gesperrt" disabled /></div>{/snippet}
+			{@render state('Normal', normal)}
+			{@render state('Gesperrt', off)}
+			{@render state('Lädt', busy)}
+			{@render state('Leer', empty)}
+			{@render state('Fehler', failed)}
+			{@render state('Häkchen', check)}
+		</div>
+	{/snippet}
+	{@render block('select', 'Auswahl', 'Eine flache Taste; die Liste kommt vom Gerät.', '<Select bind:value={column}><option value="open">Offen</option></Select>', selects)}
+
+	{#snippet dialogs()}
+		<div><Button variant="secondary" onclick={() => ((answered = false), (dialogOpen = true))} data-testid="dialog-open">Dialog öffnen</Button></div>
+		<Dialog bind:open={dialogOpen} title="Aufgabe löschen?" testid="catalog-dialog">
+			{#if answered}
+				<EmptyState title="Gelöscht." />
+			{:else}
+				<p class="text-sm">Die Aufgabe und ihre Kommentare gehen verloren.</p>
+				<div class="mt-4 flex justify-end gap-3">
+					<Button variant="secondary" onclick={() => (dialogOpen = false)}>Abbrechen</Button>
+					<Button variant="destructive" onclick={() => (answered = true)}>Löschen</Button>
+				</div>
+			{/if}
+		</Dialog>
+	{/snippet}
+	{@render block('dialog', 'Dialog', 'Schließt mit Escape und Klick daneben; der Fokus bleibt drin.', '<Dialog bind:open title="Aufgabe löschen?">…</Dialog>', dialogs)}
+
+	{#snippet displays()}
+		<div class="flex flex-col gap-5">
+			{#snippet normal()}
+				<div class="flex w-full flex-col gap-3" data-testid="display-normal">
+					<Segmented class="self-start" label="Zeitraum der Anzeige" bind:value={range} options={[...ranges]} />
+					<DotDisplay series={series[range]} value={total} label="Erledigt" summary={`${total} Aufgaben erledigt`} />
+				</div>
+			{/snippet}
+			{#snippet busy()}<DotDisplay class="w-full" value={0} label="Erledigt" loading />{/snippet}
+			{#snippet empty()}<DotDisplay class="w-full" value={0} label="Erledigt" series={[0, 0, 0]} empty="Noch nichts erledigt." />{/snippet}
+			{#snippet failed()}<DotDisplay class="w-full" value={0} label="Erledigt" error="Die Zahlen konnten nicht geladen werden." />{/snippet}
+			{@render state('Normal (überfahren: Punkte wachsen)', normal)}
+			{@render state('Lädt', busy)}
+			{@render state('Leer', empty)}
+			{@render state('Fehler', failed)}
+		</div>
+	{/snippet}
+	{@render block('dot-display', 'Punkte-Display', 'Kennzahl mit Verlauf als Punkten. Im Ruhezustand bewegt sich nichts.', '<DotDisplay series={perDay} value={done} label="Erledigt" loading={!stats} />', displays)}
+
+	{#snippet bars()}
+		<div class="flex flex-wrap items-start gap-6">
+			{#snippet normal()}<Ticks percent={66} aria-label="Fortschritt 66 Prozent" />{/snippet}
+			{#snippet signal()}<Ticks percent={66} marks={{ 7: 'signal' }} aria-label="Wartet auf dich" />{/snippet}
+			{#snippet late()}<Ticks percent={80} marks={{ 9: 'alert' }} aria-label="Zu spät" />{/snippet}
+			{#snippet empty()}<Ticks percent={0} aria-label="Noch nicht begonnen" />{/snippet}
+			{#snippet busy()}<Ticks percent={0} loading aria-label="Fortschritt lädt" />{/snippet}
+			{#snippet upright()}<div class="h-32"><Ticks percent={60} count={16} vertical aria-label="Heute 60 Prozent" /></div>{/snippet}
+			{@render state('Normal', normal)}
+			{@render state('Wartet auf dich', signal)}
+			{@render state('Zu spät', late)}
+			{@render state('Leer', empty)}
+			{@render state('Lädt', busy)}
+			{@render state('Senkrecht', upright)}
+		</div>
+	{/snippet}
+	{@render block('ticks', 'Striche', 'Fortschritt; der Wert steht immer auch im Namen oder daneben.', '<Ticks percent={66} marks={{ 7: "signal" }} aria-label="Fortschritt" />', bars)}
+
+	{#snippet empties()}
+		<EmptyState title="Noch keine Aufgaben. Lege mit „Neue Aufgabe“ die erste an." />
+	{/snippet}
+	{@render block('empty-state', 'Leerer Zustand', 'Ein Satz: was fehlt und was man tut.', '<EmptyState title="Noch keine Aufgaben. …" />', empties)}
+</main>

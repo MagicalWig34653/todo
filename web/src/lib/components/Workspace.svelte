@@ -257,7 +257,7 @@
 	{#if ui.wide}<Sidebar {view} {selectedID} onview={go} onproject={openProject} onshare={share} onsettings={openAccountArea} onteam={openTeam} />{/if}
 
 	<div>
-	<div class={['flex min-h-dvh min-w-0 flex-col', !ui.sidebarCollapsed && 'menu:pl-72', sideAssistant.open && 'menu:pr-[380px]']}>
+	<div class={['flex min-h-dvh min-w-0 flex-col', ui.sidebarCollapsed ? 'menu:pl-20 lg:pl-24' : sideAssistant.open ? 'menu:pl-[18.5rem] lg:pl-[19.5rem] xl:pl-[24.5rem]' : 'menu:pl-[20.5rem] lg:pl-[24.5rem]', sideAssistant.open && 'menu:pr-[380px]']}>
 		<!-- Phone: "+" and the avatar. Desktop: only the project toolbar or "Seitenleiste einblenden"; otherwise no second head area (UX concept §3). -->
 		<header
 			class={['bg-background/85 sticky top-0 z-20 flex h-12 items-center gap-[min(0.25rem,4px)] border-b px-[min(0.75rem,12px)] backdrop-blur menu:px-5', !(projectToolbar || ui.sidebarCollapsed) && 'menu:hidden']}

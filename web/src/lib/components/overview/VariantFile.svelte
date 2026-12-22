@@ -79,7 +79,7 @@
 		href={api.attachmentViewURL(file.id)}
 		target="_blank"
 		rel="noopener"
-		class="bg-muted/60 hover:bg-muted focus-visible:ring-ring flex w-full items-center gap-3 rounded-lg border px-3 py-3 text-start focus-visible:ring-2"
+		class="bg-muted/60 hover:bg-accent focus-visible:ring-ring flex w-full items-center gap-3 rounded-lg border px-3 py-3 text-start focus-visible:ring-2"
 		aria-label={`${t('files.view')}: ${file.filename}${pagesText ? `, ${pagesText}` : ''}`}
 		data-testid="{prefix}-open"
 	>

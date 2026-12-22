@@ -162,6 +162,26 @@ jobs:
           sudo apt-get update -qq && sudo apt-get install -y -qq tmux whiptail
           scripts/test-secrets-tty.sh 2
 
+  component-catalog:
+    name: Component catalog (movement, states, pictures)
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    runs-on: ubuntu-24.04
+    # Same image the committed Linux pictures were made in (web/e2e/component-catalog.spec.ts-snapshots).
+    container: mcr.microsoft.com/playwright:v1.65.0-noble
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - run: npm ci
+      # The catalog exists only on the dev server and needs no backend.
+      - run: npx playwright test e2e/component-catalog.spec.ts --project=chromium --reporter=line
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: failure()
+        with:
+          name: component-catalog-results
+          path: web/test-results
+
   web:
     name: PWA (check, build, vitest)
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft

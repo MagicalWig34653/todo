@@ -1,0 +1,50 @@
+<script lang="ts">
+	import type { HTMLAttributes } from 'svelte/elements';
+	import { filledDots } from '#lib/dotMeter.js';
+	import { cn } from '#lib/utils.js';
+
+	/**
+	 * Progress as a row (or column, bottom up) of ticks. The value is in the ARIA attributes, so the ticks are never the only
+	 * carrier. `marks` paints single ticks as a signal: today / waiting for you (`signal`), late (`alert`).
+	 */
+	let {
+		percent,
+		count = 12,
+		vertical = false,
+		loading = false,
+		marks = {},
+		class: className,
+		...rest
+	}: HTMLAttributes<HTMLDivElement> & {
+		percent: number;
+		count?: number;
+		vertical?: boolean;
+		loading?: boolean;
+		marks?: Record<number, 'signal' | 'alert'>;
+	} = $props();
+
+	const filled = $derived(filledDots(percent, count));
+</script>
+
+<div
+	data-slot="ticks"
+	class={cn('flex gap-[3px]', vertical ? 'h-full min-h-0 flex-col-reverse items-center' : 'items-center', className)}
+	role="progressbar"
+	aria-valuemin={0}
+	aria-valuemax={100}
+	aria-valuenow={loading ? undefined : percent}
+	aria-busy={loading || undefined}
+	{...rest}
+>
+	{#each { length: count }, i (i)}
+		<i
+			class={[
+				'tick block shrink rounded-[2px]',
+				vertical ? 'h-1 min-h-px w-6' : 'h-[17px] w-1',
+				loading ? 'busy-pending bg-dot-off' : marks[i] === 'signal' ? 'bg-signal' : marks[i] === 'alert' ? 'bg-alert' : i < filled ? ['bg-tick-on', vertical ? 'scale-x-[1.08]' : 'scale-y-[1.08]'] : 'bg-dot-off'
+			]}
+			style:--i={i}
+			data-on={!loading && i < filled ? '' : undefined}
+		></i>
+	{/each}
+</div>

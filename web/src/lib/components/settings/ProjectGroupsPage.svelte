@@ -220,7 +220,7 @@
 									<ul class="flex max-h-64 flex-col overflow-auto rounded-lg border p-1">
 										{#each visible as p (p.id)}
 											<li>
-												<label class="hover:bg-muted/50 flex min-h-10 cursor-pointer items-center gap-2.5 rounded-md px-2 text-sm">
+												<label class="hover:bg-accent flex min-h-10 cursor-pointer items-center gap-2.5 rounded-md px-2 text-sm">
 													<Checkbox checked={hasID(members, p.id)} onchange={() => toggle(p.id)} data-testid="pg-project" />
 													<span class="min-w-0 break-words">{label(p.id)}</span>
 												</label>

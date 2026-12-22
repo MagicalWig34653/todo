@@ -108,20 +108,20 @@
 		<header class="flex items-center gap-1.5 border-b px-3 py-2 md:px-5 md:pt-[max(0.5rem,env(safe-area-inset-top))]">
 			<h2 class="min-w-0 flex-1 truncate text-sm font-semibold" title={file.filename}>{file.filename}</h2>
 			{#if canShare}
-				<button type="button" class="text-ui-accent-ink hover:bg-muted inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg text-sm font-medium max-sm:w-9 sm:px-2.5" aria-label={t('files.viewer.share')} data-testid="file-viewer-share" onclick={share}><Share class="size-4" aria-hidden="true" /><span class="max-sm:sr-only">{t('files.viewer.share')}</span></button>
+				<button type="button" class="text-ui-accent-ink hover:bg-accent inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg text-sm font-medium max-sm:w-9 sm:px-2.5" aria-label={t('files.viewer.share')} data-testid="file-viewer-share" onclick={share}><Share class="size-4" aria-hidden="true" /><span class="max-sm:sr-only">{t('files.viewer.share')}</span></button>
 			{/if}
-			<a class="text-ui-accent-ink hover:bg-muted inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg text-sm font-medium max-sm:w-9 sm:px-2.5" href={api.attachmentDownloadURL(file.id)} download={file.filename} aria-label={t('attachments.download')} data-testid="file-viewer-download">
+			<a class="text-ui-accent-ink hover:bg-accent inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg text-sm font-medium max-sm:w-9 sm:px-2.5" href={api.attachmentDownloadURL(file.id)} download={file.filename} aria-label={t('attachments.download')} data-testid="file-viewer-download">
 				<Download class="size-4" aria-hidden="true" /><span class="max-sm:sr-only">{t('attachments.download')}</span>
 			</a>
-			<button type="button" class="text-muted-foreground hover:bg-muted inline-flex size-9 shrink-0 items-center justify-center rounded-lg" aria-label={t('common.close')} data-testid="file-viewer-close" onclick={() => (file = null)}>
+			<button type="button" class="text-muted-foreground hover:bg-accent inline-flex size-9 shrink-0 items-center justify-center rounded-lg" aria-label={t('common.close')} data-testid="file-viewer-close" onclick={() => (file = null)}>
 				<X class="size-5" aria-hidden="true" />
 			</button>
 		</header>
 		{#if walkable}
 			<div class="flex items-center justify-center gap-3 border-b px-3 py-1">
-				<button type="button" class="text-muted-foreground hover:bg-muted inline-flex size-9 items-center justify-center rounded-lg" aria-label={t('files.viewer.prev')} data-testid="file-viewer-prev" onclick={() => navigate(-1)}><ChevronLeft class="size-5" aria-hidden="true" /></button>
+				<button type="button" class="text-muted-foreground hover:bg-accent inline-flex size-9 items-center justify-center rounded-lg" aria-label={t('files.viewer.prev')} data-testid="file-viewer-prev" onclick={() => navigate(-1)}><ChevronLeft class="size-5" aria-hidden="true" /></button>
 				<span class="text-muted-foreground min-w-24 text-center text-xs tabular-nums whitespace-nowrap" aria-live="polite" data-testid="file-viewer-count">{t('files.viewer.count', { index: position + 1, total: siblings.length })}</span>
-				<button type="button" class="text-muted-foreground hover:bg-muted inline-flex size-9 items-center justify-center rounded-lg" aria-label={t('files.viewer.next')} data-testid="file-viewer-next" onclick={() => navigate(1)}><ChevronRight class="size-5" aria-hidden="true" /></button>
+				<button type="button" class="text-muted-foreground hover:bg-accent inline-flex size-9 items-center justify-center rounded-lg" aria-label={t('files.viewer.next')} data-testid="file-viewer-next" onclick={() => navigate(1)}><ChevronRight class="size-5" aria-hidden="true" /></button>
 			</div>
 		{/if}
 		{#if isImage(file.mediaType)}

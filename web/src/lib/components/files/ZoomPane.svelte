@@ -163,7 +163,7 @@
 
 	const stepClass = (on: boolean) => [
 		'inline-flex h-9 min-w-[3.25rem] items-center justify-center rounded-lg px-2.5 text-sm font-medium',
-		on ? 'bg-ui-accent-soft text-ui-accent-ink' : 'text-foreground hover:bg-muted'
+		on ? 'bg-ui-accent-soft text-ui-accent-ink' : 'text-foreground hover:bg-accent'
 	];
 	const at = (s: number) => naturalWidth > 0 && Math.abs(scale - s) < 0.005 && !isFit;
 	/** "100 %" is the same as "Breite" when the content is not wider than the pane; then the button is left out. */

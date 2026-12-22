@@ -74,7 +74,7 @@
 							type="button"
 							class={cn(
 								'hit-area relative inline-flex h-8 min-w-9 items-center justify-center rounded-lg border px-2 text-sm font-medium outline-none transition-colors focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40 disabled:opacity-50',
-								on ? 'border-ui-accent bg-ui-accent text-ui-accent-foreground' : 'border-border bg-background hover:bg-muted'
+								on ? 'border-ui-accent bg-ui-accent text-ui-accent-foreground' : 'border-border bg-background hover:bg-accent'
 							)}
 							aria-pressed={on}
 							aria-label={t(`planning.recurrence.weekdayLong.${day}` as MessageKey)}

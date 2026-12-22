@@ -24,7 +24,7 @@
 		{#if action}{@render action()}{:else if onadd}
 			<button
 				type="button"
-				class="text-muted-foreground hover:bg-muted hover:text-foreground hit-area relative -mr-1 inline-flex size-8 shrink-0 items-center justify-center rounded-lg"
+				class="text-muted-foreground hover:bg-accent hover:text-foreground hit-area relative -mr-1 inline-flex size-8 shrink-0 items-center justify-center rounded-lg"
 				aria-label={addLabel || title}
 				aria-expanded={active}
 				data-testid={testid ? `${testid}-add` : undefined}

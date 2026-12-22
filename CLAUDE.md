@@ -15,6 +15,10 @@ Keine Abhängigkeit von alten Claude-Sitzungen aufbauen. Die App selbst muss Auf
 **Verbindlich für die Entwicklung:** Sessions sind wegwerfbar; das Repository ist die Source of Truth. Dokumentation nach jedem abgeschlossenen Teilschritt aktualisieren, nicht erst am Sessionende. Neue Entscheidungen, tatsächlicher Stand, Testnachweise, offene Probleme und nächste Schritte müssen ohne alten Chat verständlich sein. Vor Kontextwechsel oder Übergabe einen vollständigen Checkpoint in Status und Arbeitsplan hinterlassen.
 
 <!-- todolino:begin -->
+## Oberfläche
+
+**Seiten nutzen nur Bausteine aus dem Katalog** (`web/src/lib/components/ui/`, Ansicht unter `/catalog` im Entwicklungsserver). Fehlt einer, kommt er zuerst dort hinein. Keine eigenen Tasten oder festen Farbwerte in Seiten; Regeln: `docs/GESTALTUNG.md`, Prüfung: `web/tests/catalog-rules.test.ts`.
+
 ## Todolino
 
 Dieses Projekt wird in Todolino geplant (Projekt-ID in `.todolino.json`). Todolino muss aktuell bleiben:

@@ -9,7 +9,7 @@ let page: Page;
 let projectPath = '';
 let taskID = '';
 const json = { headers: { 'Content-Type': 'application/json' } };
-const PANEL = { light: 'rgb(246, 246, 248)', dark: 'rgb(19, 20, 25)' };
+const PANEL = { light: 'rgb(226, 225, 221)', dark: 'rgb(29, 30, 32)' };
 
 test.beforeAll(async ({ browser }) => {
 	page = await signedInPage(browser, 'Mara Sommer');
@@ -71,6 +71,8 @@ for (const mode of ['light', 'dark'] as const) {
 					await expect(meter).toBeVisible();
 					await meter.scrollIntoViewIfNeeded();
 				}
+				// Pictures only after the view has faded in (endless animations have no end to wait for).
+				await page.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect?.getTiming().iterations !== Infinity).map((a) => a.finished.catch(() => {}))));
 				if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${name}-${width}-${mode}.png` });
 			}
 		});

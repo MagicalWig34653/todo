@@ -92,7 +92,7 @@
 				<button type="submit" class="bg-ui-accent text-ui-accent-foreground h-9 shrink-0 rounded-lg px-3 text-sm font-medium disabled:opacity-50" disabled={busy || !title.trim()}>{t('card.subtask.add')}</button>
 			</form>
 		{:else}
-			<button type="button" class="text-muted-foreground hover:text-foreground hover:bg-muted -ml-2 inline-flex min-h-9 w-fit items-center gap-2 rounded-lg px-2 text-sm font-medium" data-testid="card-subtask-add" onclick={startAdd}>
+			<button type="button" class="text-muted-foreground hover:text-foreground hover:bg-accent -ml-2 inline-flex min-h-9 w-fit items-center gap-2 rounded-lg px-2 text-sm font-medium" data-testid="card-subtask-add" onclick={startAdd}>
 				<Plus class="size-4" aria-hidden="true" />{t('card.subtask.addRow')}
 			</button>
 		{/if}

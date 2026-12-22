@@ -70,7 +70,7 @@
 	<ul class="grid grid-cols-1 gap-3 {columns}">
 		{#each variants as v, i (v.id)}
 			<li class="min-w-0">
-				<article class="bg-card focus-within:border-ui-accent focus-within:ring-ui-accent flex h-full flex-col gap-2 rounded-xl border p-2.5 shadow-xs focus-within:ring-1" aria-labelledby="{uid}-{v.id}-label" data-testid="review-variant" data-variant-id={v.id}>
+				<article class="bg-card focus-within:border-ui-accent-ink focus-within:ring-ui-accent-ink flex h-full flex-col gap-2 rounded-xl border p-2.5 shadow-xs focus-within:ring-1" aria-labelledby="{uid}-{v.id}-label" data-testid="review-variant" data-variant-id={v.id}>
 					{#if v.attachmentID}<VariantFile {taskID} attachmentID={v.attachmentID} variantID={v.id} label={v.label} prefix="review-variant" />{/if}
 					<div class="min-w-0">
 						<span class="text-ui-accent-ink text-xs font-semibold" aria-hidden="true">{t('cc.review.variants.tag', { name: variantName(v.id) })}</span>
