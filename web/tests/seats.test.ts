@@ -243,7 +243,6 @@ describe('one word for the live badge (Abnahme R3, N1)', () => {
 	it('no view says "Automatisch aktualisiert" instead of "Live"', () => {
 		expect(Object.values(de)).not.toContain('Automatisch aktualisiert');
 		expect(t('now.live')).toBe('Live');
-		expect(t('seats.live')).toBe('Live');
 	});
 });
 

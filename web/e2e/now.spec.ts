@@ -284,19 +284,6 @@ test('screenshots of the block: light and dark, desktop and 375 px, without hori
 	silentMode = 'off';
 });
 
-test('shortcut "Jetzt" on the start page shows the running count and leads to the page (mouse and keyboard)', async () => {
-	await page.goto('/for-you');
-	const entry = page.getByTestId('now-entry');
-	await expect(entry).toBeVisible();
-	await expect(entry).toContainText('Jetzt');
-	await expect(entry.getByTestId('now-entry-running')).toHaveText('Gerade arbeiten Agenten und Personen');
-	await expect(entry.getByTestId('now-entry-waiting')).toContainText('warten auf dich');
-	await entry.focus();
-	await page.keyboard.press('Enter');
-	await expect(page).toHaveURL(/\/now$/);
-	await expect(block()).toBeVisible();
-});
-
 test('screenshots desktop and mobile (light)', async () => {
 	mkdirSync(SHOTS, { recursive: true });
 	await page.goto('/now');

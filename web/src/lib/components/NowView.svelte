@@ -3,6 +3,7 @@
 	import { onDestroy, onMount } from 'svelte';
 	import { api, type OverviewNow, type OverviewProject } from '#lib/api.js';
 	import { t } from '#lib/i18n/index.js';
+	import LoadingPlaceholder from './LoadingPlaceholder.svelte';
 	import { liveRefresh, startLiveRefresh } from '#lib/liveRefresh.js';
 	import { rememberView, seenView, viewStamp } from '#lib/viewCache.js';
 	import type { NowAnswer } from '#lib/now.js';
@@ -14,6 +15,7 @@
 	import EmptyState from './app/EmptyState.svelte';
 	import NowBlock from './now/NowBlock.svelte';
 	import NowProject from './now/NowProject.svelte';
+	import SeatsSection from './seats/SeatsSection.svelte';
 	import Radio from '@lucide/svelte/icons/radio';
 
 	const seen = seenView<NowAnswer>('now');
@@ -93,10 +95,12 @@
 			{/if}
 		{/snippet}
 	</PageHeader>
+	<!-- The seats come first, with their own loading, empty and error states; the former content follows (card DF6045E5). -->
+	<div class="mb-8 border-b pb-8"><SeatsSection /></div>
 	<div class="mb-4 empty:hidden"><WaitingDeploys /></div>
 
 	{#if loading && !data}
-		<p class="text-muted-foreground text-sm" role="status" data-testid="now-loading">{t('now.loading')}</p>
+		<LoadingPlaceholder label={t('now.loading')} testid="now-loading" blocks={['col-span-2 h-16', 'col-span-2 h-16', 'col-span-2 h-16']} />
 	{:else if !data}
 		<div role="alert" class="flex flex-col items-start gap-2" data-testid="now-error">
 			<p class="text-sm">{t('now.error')}</p>
