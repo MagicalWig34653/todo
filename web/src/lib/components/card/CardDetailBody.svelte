@@ -456,7 +456,7 @@
 			<!-- Main column -->
 			<div class="flex min-w-0 flex-col gap-5 max-md:contents md:overflow-y-auto md:px-8 md:py-6 md:overscroll-contain" data-testid="card-main">
 				{#if confirmDelete && task}
-					<Card class="ring-destructive/40 flex shrink-0 flex-wrap items-center justify-between gap-2 ring-2" role="alert" data-testid="card-delete-confirm">
+					<Card class="border-destructive/50 flex shrink-0 flex-wrap items-center justify-between gap-2 border-2" role="alert" data-testid="card-delete-confirm">
 						<p class="min-w-0 font-medium [overflow-wrap:anywhere]">{t('card.deleteConfirm', { title: task.title })}</p>
 						<span class="flex gap-2">
 							<Button size="sm" variant="destructive" data-testid="card-delete-yes" onclick={deleteTask}>{t('common.delete')}</Button>

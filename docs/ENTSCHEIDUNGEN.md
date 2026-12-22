@@ -1265,3 +1265,9 @@ Konzept `docs/konzept-regelwerk.md`, noch nicht gebaut; F1–F7 darin entscheide
 - Haupttaste wie in v2 hell/dunkel statt Akzentfarbe; der Konto-Akzent bleibt für Verweise, Auswahlmarken und Fokus. Grund: die bestätigte Vorlage; in einer Stelle änderbar (`ui/button`).
 - Menüzeile, Dialog und leerer Zustand bleiben vorerst in `components/app/` und werden über `ui/` weitergereicht. Grund: ihre Nutzer gehören teils dem parallelen Seitenleisten-Auftrag (f-111eef72).
 - Bildvergleich der Katalogseite läuft gegen den Entwicklungsserver (eigener CI-Job im Playwright-Container), nicht gegen das Backend-Image; dort gibt es die Seite nicht.
+
+## 22.12.2026: Geöffnete Karte im Design v2 (Karte 34E75D5A, f-fbca1082)
+
+- Entscheidung: Die Reiter der Karte sind Katalog-Tasten mit `role="tab"` in einer Mulde; die gewählte Taste ist erhaben. Grund: Der Katalog hat noch keinen Reiter-Baustein, und `Segmented` trägt je Auswahl keine Prüfkennung.
+- Entscheidung: Eigene Beiträge der Unterhaltung sind wie die Haupttaste schwarz bzw. weiß, nicht in der Akzentfarbe. Grund: HITL 22.12. 20:58, Akzent nicht als kleiner Text auf Hell, Haupttasten schwarz/weiß.
+- Entscheidung: Der Status der Karte steht als Wort mit Ampelpunkt da. Grund: HITL 20:58, nie Farbe allein.
