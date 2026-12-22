@@ -104,7 +104,7 @@
 
 <div bind:clientWidth={width} class="flex flex-col gap-2" data-testid="project-chat">
 	{#if !online}
-		<p class="bg-muted/60 rounded-xl px-3 py-2 text-sm" role="status" data-testid="chat-offline">{t('chat.offline')}</p>
+		<p class="surface-well rounded-xl px-3 py-2 text-sm" role="status" data-testid="chat-offline">{t('chat.offline')}</p>
 	{/if}
 	{#if failed}
 		<div class="flex flex-col items-start gap-2 text-sm" role="alert" data-testid="chat-failed">
@@ -117,7 +117,7 @@
 			{#each [0, 1, 2] as i (i)}<div class="bg-muted h-14 rounded-xl motion-safe:animate-pulse"></div>{/each}
 		</div>
 	{:else}
-		<div class={['bg-background overflow-hidden rounded-xl border', twoPane ? 'grid h-[min(46rem,calc(100dvh-23rem))] min-h-[22rem] grid-cols-[minmax(15rem,20rem)_1fr]' : '']}>
+		<div class={['surface-module overflow-hidden rounded-2xl', twoPane ? 'grid h-[min(46rem,calc(100dvh-23rem))] min-h-[22rem] grid-cols-[minmax(15rem,20rem)_1fr]' : '']}>
 			{#if twoPane || !opened}
 				<aside class={['flex min-h-0 flex-col gap-3 p-2', twoPane ? 'border-r' : 'overflow-y-auto']}>
 					<div class={['flex flex-col gap-3', twoPane && 'chat-scroll min-h-0 flex-1 overflow-y-auto']} data-testid="chat-thread-scroll">
@@ -140,8 +140,8 @@
 	/* Scroll hint: a soft shadow at the edge that still has more entries behind it (R2); gone when everything fits. */
 	.chat-scroll {
 		background:
-			linear-gradient(var(--color-background) 30%, transparent) center top / 100% 2rem no-repeat local,
-			linear-gradient(transparent, var(--color-background) 70%) center bottom / 100% 2rem no-repeat local,
+			linear-gradient(var(--raised) 30%, transparent) center top / 100% 2rem no-repeat local,
+			linear-gradient(transparent, var(--raised) 70%) center bottom / 100% 2rem no-repeat local,
 			radial-gradient(farthest-side at 50% 0, color-mix(in oklab, var(--color-foreground) 22%, transparent), transparent) center top / 100% 0.6rem no-repeat scroll,
 			radial-gradient(farthest-side at 50% 100%, color-mix(in oklab, var(--color-foreground) 22%, transparent), transparent) center bottom / 100% 0.6rem no-repeat scroll;
 	}

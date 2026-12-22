@@ -2,6 +2,9 @@
 	import type { ChatThread } from '#lib/api.js';
 	import { chatTime, filterThreads, lastLine, orderThreads, questionsOpenText, unreadText, type ThreadFilter } from '#lib/chat.js';
 	import { t } from '#lib/i18n/index.js';
+	import { Badge } from '#lib/components/ui/badge/index.js';
+	import { Button } from '#lib/components/ui/button/index.js';
+	import { Segmented } from '#lib/components/ui/segmented/index.js';
 	import NewMark from './NewMark.svelte';
 
 	interface Props {
@@ -15,7 +18,10 @@
 	let { threads, selectedKey, filter, selfName, onfilter, onpick }: Props = $props();
 
 	const shown = $derived(orderThreads(filterThreads(threads, filter)));
-	const filters: ThreadFilter[] = ['all', 'unread'];
+	const filters: { value: ThreadFilter; label: string }[] = [
+		{ value: 'all', label: t('chat.filter.all') },
+		{ value: 'unread', label: t('chat.filter.unread') }
+	];
 
 	const titleOf = (x: ChatThread) => (x.kind === 'project' ? t('chat.projectChat') : x.title);
 	/** The whole row as one name for screen readers: title, last message, time, "n neu", question, reading only. */
@@ -33,9 +39,9 @@
 
 {#snippet row(x: ChatThread)}
 	<li>
-		<button
-			type="button"
-			class={['hover:bg-accent focus-visible:ring-ring/60 flex w-full min-w-0 flex-col gap-0.5 rounded-xl px-2.5 py-2 text-left outline-none focus-visible:ring-2', x.key === selectedKey && 'bg-ui-accent-soft']}
+		<Button
+			variant={x.key === selectedKey ? 'secondary' : 'ghost'}
+			class="h-auto w-full min-w-0 flex-col items-stretch justify-start gap-0.5 rounded-xl px-2.5 py-2 text-left font-normal whitespace-normal"
 			aria-current={x.key === selectedKey ? 'true' : undefined}
 			aria-label={nameOf(x)}
 			data-testid="chat-thread"
@@ -52,26 +58,16 @@
 			{/if}
 			{#if x.openQuestions > 0 || !x.canWrite}
 				<span class="mt-0.5 flex flex-wrap gap-1" aria-hidden="true">
-					{#if x.openQuestions > 0}<span class="bg-warning-soft text-foreground rounded-full px-2 py-0.5 text-xs font-medium" data-testid="chat-thread-question">{questionsOpenText(x.openQuestions)}</span>{/if}
-					{#if !x.canWrite}<span class="bg-muted text-muted-foreground rounded-full px-2 py-0.5 text-xs" data-testid="chat-thread-readonly">{t('chat.readOnly')}</span>{/if}
+					{#if x.openQuestions > 0}<Badge variant="warning" class="text-foreground" data-testid="chat-thread-question">{questionsOpenText(x.openQuestions)}</Badge>{/if}
+					{#if !x.canWrite}<Badge data-testid="chat-thread-readonly">{t('chat.readOnly')}</Badge>{/if}
 				</span>
 			{/if}
-		</button>
+		</Button>
 	</li>
 {/snippet}
 
 <div class="flex flex-col gap-2">
-	<div class="bg-muted inline-flex w-fit gap-0.5 rounded-xl p-0.5" role="group" aria-label={t('chat.filterLabel')}>
-		{#each filters as f (f)}
-			<button
-				type="button"
-				class={['focus-visible:ring-ring/60 min-h-9 rounded-lg px-3 text-sm font-medium outline-none focus-visible:ring-2', filter === f ? 'bg-background shadow-sm' : 'text-muted-foreground']}
-				aria-pressed={filter === f}
-				data-testid="chat-filter-{f}"
-				onclick={() => onfilter(f)}
-			>{t(f === 'all' ? 'chat.filter.all' : 'chat.filter.unread')}</button>
-		{/each}
-	</div>
+	<Segmented class="w-fit" options={filters} value={filter} label={t('chat.filterLabel')} onchange={onfilter} />
 	<nav aria-label={t('chat.listLabel')}>
 		<ul class="flex flex-col">
 			{#if shown.project}{@render row(shown.project)}{/if}

@@ -8,11 +8,24 @@ const read = (path: string) => readFileSync(new URL(path, src), 'utf8');
  * Pages rebuilt on the component catalog (lib/components/ui). Add a page here in the same change that rebuilds it: from then
  * on it may not draw its own controls or bring its own colours.
  */
-const REBUILT = ['routes/catalog/+page.svelte'];
+const files = (dir: string) => (readdirSync(new URL(dir, src)) as string[]).filter((f) => f.endsWith('.svelte')).map((f) => dir + f);
+const REBUILT = [
+	'routes/catalog/+page.svelte',
+	// Project page: head, project list, project chat and assistant (card BAF8C338).
+	'lib/components/ProjectPage.svelte',
+	'lib/components/ProjectSections.svelte',
+	'lib/components/ProjectChat.svelte',
+	...files('lib/components/chat/'),
+	...files('lib/components/assistant/')
+];
 const OWN_CONTROL = /<(button|input|select|textarea|dialog)\b/;
 const FIXED_COLOUR = /#[0-9a-f]{3}(?:[0-9a-f]{3}(?:[0-9a-f]{2})?)?\b(?![\w-])|\b(?:rgba?|hsla?|oklch|oklab)\(|\b(?:bg|text|border|ring|fill|stroke|from|to)-(?:white|black|(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-\d{2,3})\b/i;
 
 describe('rebuilt pages use the catalog only', () => {
+	// The accent is orange: not readable as small text on a light surface (HITL 22.12.).
+	it.each(REBUILT.slice(1))('%s writes no text in the accent colour', (page) => {
+		expect(read(page)).not.toContain('text-ui-accent-ink');
+	});
 	it.each(REBUILT)('%s has no controls of its own', (page) => {
 		expect(read(page)).not.toMatch(OWN_CONTROL);
 	});

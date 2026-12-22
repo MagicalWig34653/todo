@@ -18,6 +18,10 @@
 	import { ui } from '#lib/ui.svelte.js';
 	import { workspace } from '#lib/workspace.svelte.js';
 	import { Button } from '#lib/components/ui/button/index.js';
+	import { Input } from '#lib/components/ui/input/index.js';
+	import { Segmented } from '#lib/components/ui/segmented/index.js';
+	import { Textarea } from '#lib/components/ui/textarea/index.js';
+	import { doneSummary, waitingForYou } from '#lib/projectHead.js';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
 	import { Select } from '#lib/components/ui/select/index.js';
 	import { cardDetail } from '#lib/cardDetail.svelte.js';
@@ -123,6 +127,16 @@
 			void loadDeployTargets();
 		}
 	});
+	type View = 'list' | 'board' | 'graph';
+	const viewOptions: { value: View; label: string }[] = [
+		{ value: 'list', label: t('view.list') },
+		{ value: 'board', label: t('view.board') },
+		{ value: 'graph', label: t('graph.view') }
+	];
+	function setView(view: View) {
+		graphOpen = view === 'graph';
+		if (view !== 'graph') setDisplay({ view });
+	}
 	const tabs = $derived((['tasks', ...(management ? ['overview'] : []), 'chat', 'deploy'] as ProjectTab[]));
 
 	// ---- data -------------------------------------------------------------------------------------------------
@@ -216,6 +230,9 @@
 	}
 	const keepVisible = (id: string) => (added = new Set(added).add(id));
 	const mineOffered = $derived(onlyMine || tasks.some((x) => !!x.assigneeID));
+	/** The line above the name: how far the project is and what waits for the person. */
+	const done = $derived(loaded ? doneSummary(tasks) : '');
+	const waiting = $derived(waitingForYou(workspace.projectAttention.get(project.id)));
 	const listTasks = $derived(onlyMine ? mineOnly(tasks, auth.user?.id, added) : tasks);
 
 	// ---- display (per project and account, server-side via /v1/me/project-prefs) --------------------------------
@@ -323,14 +340,14 @@
 		     Where not even the arrow fits (320 px, wide fonts at 360 px) it goes: it follows the room, not the screen. -->
 		{#if trail.length}
 			{@const parent = trail[trail.length - 1]}
-			<button type="button" class="hit-area hover:bg-accent relative hidden size-8 shrink-0 items-center justify-center rounded-lg @min-[32px]:max-sm:inline-flex" aria-label={t('project.toParent', { name: parent.name })} onclick={() => onselect(parent.id)}>
-				<ChevronLeft class="size-5" aria-hidden="true" />
-			</button>
+			<Button variant="ghost" size="icon-sm" class="hit-area hidden shrink-0 @min-[32px]:max-sm:inline-flex" aria-label={t('project.toParent', { name: parent.name })} onclick={() => onselect(parent.id)}>
+					<ChevronLeft class="size-5" aria-hidden="true" />
+				</Button>
 		{/if}
 		<span class="hidden sm:inline shrink-0">{isOwner(project) ? t('projects.mine') : t('sidebar.shared')}</span>
 		{#each trail as a (a.id)}
 			<span class="hidden sm:inline" aria-hidden="true">/</span>
-			<button class="hover:text-foreground hidden truncate sm:block" onclick={() => onselect(a.id)}>{a.name}</button>
+			<Button variant="ghost" size="xs" class="text-muted-foreground hidden min-w-0 shrink px-1 text-sm font-normal sm:block sm:truncate" onclick={() => onselect(a.id)}>{a.name}</Button>
 		{/each}
 		<span class="hidden sm:inline" aria-hidden="true">/</span>
 	</nav>
@@ -345,7 +362,7 @@
 			{#snippet trigger()}
 				{#if graphOpen}<Workflow class="size-3.5" aria-hidden="true" />{:else if display.view === 'board'}<Columns3 class="size-3.5" aria-hidden="true" />{:else}<List class="size-3.5" aria-hidden="true" />{/if}
 				<span class="hidden sm:inline">{t('display.title')}</span>
-				{#if onlyMine && !graphOpen}<span class="bg-ui-accent-soft text-ui-accent-ink rounded-full px-1.5 text-xs" data-testid="filter-mine-on">{t('assign.mine')}</span>{/if}
+				{#if onlyMine && !graphOpen}<span class="bg-ui-accent-soft text-foreground rounded-full px-1.5 text-xs" data-testid="filter-mine-on">{t('assign.mine')}</span>{/if}
 			{/snippet}
 			{#snippet children()}
 				<div class="flex flex-col gap-3 p-1.5 text-sm">
@@ -361,26 +378,12 @@
 						</div>
 						<p class="text-muted-foreground mt-1 text-xs" data-testid="mode-hint">{t(mode === 'classic' ? 'mode.classic.hint' : 'mode.management.hint')}</p>
 						{#if subprojects && subprojects.length > 0}
-							<button type="button" class="text-ui-accent-ink mt-1 min-h-9 text-left text-xs underline underline-offset-2" data-testid="mode-apply-sub" onclick={applyModeToSubprojects}>
-								{t('mode.applySub', { count: subprojects.length })}
-							</button>
+							<Button variant="link" size="xs" class="text-foreground mt-1 h-auto min-h-9 justify-start p-0 text-left font-normal whitespace-normal underline" data-testid="mode-apply-sub" onclick={applyModeToSubprojects}>
+									{t('mode.applySub', { count: subprojects.length })}
+								</Button>
 						{/if}
 					</div>
-					<div role="group" aria-label={t('display.view')}>
-						<p class="text-muted-foreground mb-1 text-xs font-semibold">{t('display.view')}</p>
-						<div class="grid grid-cols-3 gap-1">
-							<Button size="sm" variant={!graphOpen && display.view === 'list' ? 'default' : 'outline'} aria-pressed={!graphOpen && display.view === 'list'} onclick={() => { graphOpen = false; tab = 'tasks'; setDisplay({ view: 'list' }); }}>
-								<List aria-hidden="true" />{t('view.list')}
-							</Button>
-							<Button size="sm" variant={!graphOpen && display.view === 'board' ? 'default' : 'outline'} aria-pressed={!graphOpen && display.view === 'board'} onclick={() => { graphOpen = false; tab = 'tasks'; setDisplay({ view: 'board' }); }}>
-								<Columns3 aria-hidden="true" />{t('view.board')}
-							</Button>
-							<Button size="sm" variant={graphOpen ? 'default' : 'outline'} aria-pressed={graphOpen} data-testid="view-graph" onclick={() => { graphOpen = true; tab = 'tasks'; }}>
-								<Workflow aria-hidden="true" />{t('graph.view')}
-							</Button>
-						</div>
-					</div>
-					{#if display.view === 'list'}
+										{#if display.view === 'list'}
 						<label class="flex flex-col gap-1 text-xs font-semibold">
 							<span class="text-muted-foreground">{t('display.sort')}</span>
 							<Select value={display.sort} onchange={(e) => setDisplay({ sort: e.currentTarget.value as Sort })}>
@@ -433,29 +436,46 @@
 {/snippet}
 
 <div class={display.view === 'board' || graphOpen || tab !== 'tasks' ? '' : 'mx-auto max-w-3xl'}>
-	<header class="mb-4 max-w-3xl">
-		<h2 class="text-[28px] leading-tight font-bold tracking-tight sm:text-[32px]" data-testid="task-heading">
-			{#if editingTitle}
-				<!-- svelte-ignore a11y_autofocus -->
-				<input
-					class="border-input bg-background w-full rounded-lg border px-2 py-0.5 text-[28px] font-bold sm:text-[32px]"
-					aria-label={t('project.title')}
-					bind:value={titleDraft}
-					autofocus
-					onkeydown={(e) => {
-						if (e.key === 'Enter') saveTitle();
-						else if (e.key === 'Escape') editingTitle = false;
-					}}
-					onblur={saveTitle}
-				/>
-			{:else}
-				<button class="text-left" title={canEditProject ? t('project.renameHint') : needText('editProject')} disabled={!canEditProject} onclick={startTitle}>{project.name}</button>
+	<header class="mb-4">
+		<div class="flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
+			<div class="min-w-0 flex-1 basis-64">
+				{#if done || waiting}
+					<p class="text-text-2 flex flex-wrap items-center gap-x-2 text-sm" data-testid="project-summary">
+						{#if done}<span>{done}</span>{/if}
+						{#if done && waiting}<span aria-hidden="true">·</span>{/if}
+						{#if waiting}<span class="inline-flex items-center gap-1.5"><i class="bg-signal size-2 rounded-full" aria-hidden="true"></i>{waiting}</span>{/if}
+					</p>
+				{/if}
+				<h2 class="text-[32px] leading-tight font-light tracking-tight [overflow-wrap:anywhere] sm:text-[44px]" data-testid="task-heading">
+					{#if editingTitle}
+						<Input
+							class="h-auto rounded-lg px-2 py-0.5 text-[28px] font-light sm:text-[36px]"
+							aria-label={t('project.title')}
+							bind:value={titleDraft}
+							autofocus
+							onkeydown={(e: KeyboardEvent) => {
+								if (e.key === 'Enter') saveTitle();
+								else if (e.key === 'Escape') editingTitle = false;
+							}}
+							onblur={saveTitle}
+						/>
+					{:else}
+						<Button variant="link" class="text-foreground block h-auto max-w-full p-0 text-left text-[length:inherit] leading-tight font-light whitespace-normal [overflow-wrap:anywhere] hover:no-underline disabled:not-aria-busy:opacity-100" title={canEditProject ? t('project.renameHint') : needText('editProject')} disabled={!canEditProject} onclick={startTitle}>{project.name}</Button>
+					{/if}
+				</h2>
+			</div>
+			{#if routeApplied && tab === 'tasks'}
+				<div data-testid="view-switch">
+					<Segmented options={viewOptions} value={graphOpen ? 'graph' : display.view} label={t('display.view')} onchange={setView} />
+				</div>
 			{/if}
-		</h2>
-		<textarea
-			bind:this={descEl}
-			rows="1"
-			class="placeholder:text-muted-foreground mt-1 block w-full resize-none rounded-md bg-transparent py-0.5 text-[15px] outline-none focus-visible:ring-2"
+		</div>
+		<Textarea
+			{@attach (el: HTMLTextAreaElement) => {
+				descEl = el;
+			}}
+			rows={1}
+			class="bg-transparent! shadow-none! mt-1 min-h-0 max-w-3xl resize-none px-0 py-0.5 text-[15px] hover:border-transparent"
 			placeholder={t('tasks.descriptionPlaceholder')}
 			aria-label={t('project.description')}
 			data-testid="project-description"
@@ -465,7 +485,7 @@
 			bind:value={descDraft}
 			onfocus={() => (descFocused = true)}
 			onblur={saveDescription}
-		></textarea>
+		/>
 		<div class="mt-2 flex flex-wrap items-center gap-2" data-testid="project-access">
 			<ShareButton {project} onshare={onshare} />
 			<RoleChip {project} />
@@ -474,7 +494,7 @@
 	</header>
 
 	{#if !canEditTasks}
-		<div class="bg-muted/60 mb-4 flex max-w-3xl items-start gap-2 rounded-xl border p-3 text-sm" data-testid="access-banner">
+		<div class="surface-well mb-4 flex max-w-3xl items-start gap-2 rounded-xl p-3 text-sm" data-testid="access-banner">
 			<Eye class="text-muted-foreground mt-0.5 size-4 shrink-0" aria-hidden="true" />
 			<p>
 				{t('access.banner', { role: t(`sharing.role.${role}` as MessageKey), help: t(`access.roleHelp.${role}` as MessageKey) })}
@@ -484,22 +504,19 @@
 	{/if}
 
 	{#if routeApplied}
-	<div class="mb-4 flex gap-4 border-b" role="tablist" aria-label={t('cc.projectTabs')} data-testid="project-tabs">
+	<div class="surface-well mb-4 flex w-full gap-1 rounded-2xl p-[5px] sm:w-fit" role="tablist" aria-label={t('cc.projectTabs')} data-testid="project-tabs">
 		{#each tabs as id (id)}
-			<button
-				type="button"
+			<Button
+				variant={tab === id ? 'secondary' : 'ghost'}
 				role="tab"
 				aria-selected={tab === id}
 				data-testid="project-tab-{id}"
-				class={[
-					'-mb-px min-h-9 border-b-2 px-1 text-sm font-medium transition-colors',
-					tab === id ? 'border-ui-accent text-foreground' : 'text-muted-foreground hover:text-foreground border-transparent'
-				]}
+				class={['h-[38px] min-w-0 flex-auto px-2 sm:flex-none sm:px-4', tab !== id && 'text-text-2 font-medium']}
 				onclick={() => selectTab(id)}
 			>
 				{t(id === 'tasks' ? 'cc.tab.tasks' : id === 'overview' ? 'cc.tab.overview' : id === 'chat' ? 'chat.tab' : 'cc.tab.deploy')}
-					{#if id === 'chat'}<NewMark class="ml-1.5" count={workspace.chatUnreadOf(project.id)} testid="project-chat-tab-new" />{/if}
-			</button>
+				{#if id === 'chat'}<NewMark class="ml-1.5" count={workspace.chatUnreadOf(project.id)} testid="project-chat-tab-new" />{/if}
+			</Button>
 		{/each}
 	</div>
 	{/if}
@@ -541,15 +558,16 @@
 <Dialog bind:open={colorOpen} title={t('project.colorTitle')} testid="project-color-dialog">
 	<div class="flex flex-wrap gap-2" role="group" aria-label={t('project.colorTitle')}>
 		{#each PROJECT_COLORS as c, i (c)}
-			<button
-				type="button"
-				class={['size-9 rounded-full border-2', project.color?.toUpperCase() === c ? 'border-foreground' : 'border-transparent']}
-				style:background-color={c}
+			<Button
+				variant="outline"
+				size="icon"
+				class={['rounded-full border-2', project.color?.toUpperCase() === c ? 'border-foreground' : 'border-transparent']}
+				style="background: {c}"
 				aria-label={t('project.colorPick', { name: t(`project.color.${i}` as MessageKey) })}
 				aria-pressed={project.color?.toUpperCase() === c}
 				data-testid="color-swatch"
 				onclick={() => { setColor(c); colorOpen = false; }}
-			></button>
+			/>
 		{/each}
 		<Button variant="outline" data-testid="color-auto" aria-pressed={!project.color} onclick={() => { setColor(''); colorOpen = false; }}>{t('project.colorAuto')}</Button>
 	</div>

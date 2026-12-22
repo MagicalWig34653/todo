@@ -4,6 +4,8 @@
 	import { errorMessage, t } from '#lib/i18n/index.js';
 	import { actionView, textTooLong } from '#lib/sideAssistant.js';
 	import { Button } from '#lib/components/ui/button/index.js';
+	import { Input } from '#lib/components/ui/input/index.js';
+	import { Textarea } from '#lib/components/ui/textarea/index.js';
 
 	interface Props {
 		message: AssistantChatMessage;
@@ -100,13 +102,13 @@
 </script>
 
 <section
-	class={['flex flex-col gap-2 rounded-2xl border p-3 text-sm', proposed ? 'border-ui-accent' : action.state === 'sent' ? 'bg-success-soft border-transparent' : 'bg-muted border-transparent']}
+	class={['flex flex-col gap-2 rounded-2xl p-3 text-sm', proposed ? 'surface-module ring-signal ring-2' : action.state === 'sent' ? 'bg-success-soft' : 'surface-well']}
 	aria-label={view.title}
 	data-testid="assistant-action"
 	data-kind={action.kind}
 	data-state={action.state}
 >
-	<p class={['font-bold', proposed && 'text-ui-accent-ink']} role="status" data-testid="assistant-action-title">{view.title}</p>
+	<p class="flex items-center gap-1.5 font-bold" role="status" data-testid="assistant-action-title">{#if proposed}<i class="bg-signal size-2 shrink-0 rounded-full" aria-hidden="true"></i>{/if}{view.title}</p>
 	{#if view.target}
 		<div class="flex items-start gap-2">
 			<p class="min-w-0 flex-1 [overflow-wrap:anywhere]" data-testid="assistant-action-target">
@@ -120,11 +122,11 @@
 		</div>
 	{/if}
 	{#if picking && proposed}
-		<div class="bg-muted flex flex-col gap-1 rounded-lg p-2" data-testid="assistant-action-picker">
-			<input type="search" bind:value={query} class="bg-background focus-visible:ring-ring/60 min-h-11 w-full rounded-lg border px-2 text-base outline-none focus-visible:ring-2" placeholder={t('assistantChat.action.search')} aria-label={t('assistantChat.action.search')} />
+		<div class="surface-well flex flex-col gap-1 rounded-xl p-2" data-testid="assistant-action-picker">
+			<Input type="search" bind:value={query} class="surface-module min-h-11 text-base" placeholder={t('assistantChat.action.search')} aria-label={t('assistantChat.action.search')} />
 			<ul class="flex max-h-56 flex-col overflow-auto">
 				{#each matches as c (c.id)}
-					<li><button type="button" class="hover:bg-background focus-visible:ring-ring/60 min-h-11 w-full rounded-lg px-2 text-left outline-none focus-visible:ring-2" disabled={busy} data-testid="assistant-action-card" onclick={() => pick(c.id)}>{c.title}</button></li>
+					<li><Button variant="ghost" class="h-auto min-h-11 w-full justify-start px-2 text-left font-normal whitespace-normal" disabled={busy} data-testid="assistant-action-card" onclick={() => pick(c.id)}>{c.title}</Button></li>
 				{/each}
 			</ul>
 			{#if cardsFailed}<p class="text-destructive text-xs" role="alert">{t('assistantChat.action.searchFailed')}</p>
@@ -133,12 +135,12 @@
 		</div>
 	{/if}
 	{#if draft !== null}
-		<textarea
+		<Textarea
 			bind:value={draft}
-			class="bg-background focus-visible:ring-ring/60 min-h-24 w-full rounded-lg border p-2 text-base outline-none focus-visible:ring-2"
+			class="min-h-24 rounded-lg p-2 text-base"
 			aria-label={t('assistantChat.action.field')}
 			data-testid="assistant-action-field"
-		></textarea>
+		/>
 	{:else}
 		<p class={['whitespace-pre-line text-base [overflow-wrap:anywhere]', proposed || action.state === 'sent' ? 'font-bold' : 'text-muted-foreground line-through']} data-testid="assistant-action-text">{view.wording}</p>
 	{/if}

@@ -175,7 +175,7 @@
 		{#if mode === 'history'}
 			<span class="flex-1"></span>
 		{:else}
-			<h3 bind:this={titleEl} tabindex="-1" class="min-w-0 flex-1 text-base font-bold outline-none" data-testid="assistant-title">{t('assistantChat.title')}</h3>
+			<h3 bind:this={titleEl} tabindex="-1" class="min-w-0 flex-1 text-lg font-medium outline-none" data-testid="assistant-title">{t('assistantChat.title')}</h3>
 		{/if}
 		{#if view === 'ready' && mode === 'chat'}
 			<Button variant="outline" size="sm" class="min-h-11 menu:min-h-8" data-testid="assistant-history-open" onclick={showHistory}>{t('assistantChat.history')}</Button>
@@ -189,19 +189,20 @@
 	{#if view === 'ready' && mode === 'chat'}
 		<div class="flex flex-col gap-0.5 border-b px-3 py-2 text-xs" data-testid="assistant-context">
 			<div class="flex flex-wrap items-center gap-1.5">
-				<span class="text-muted-foreground">{t('assistantChat.context.label')}</span>
+				<span class="label-mono">{t('assistantChat.context.label')}</span>
 				{#if chip && !detached}
-					<span class="bg-ui-accent-soft text-ui-accent-ink inline-flex max-w-full items-center gap-1 rounded-full pl-2.5 font-semibold" data-testid="assistant-context-chip">
+					<span class="surface-well inline-flex max-w-full items-center gap-1 rounded-full pl-2.5 font-semibold" data-testid="assistant-context-chip">
 						<span class="[overflow-wrap:anywhere]">{chip}</span>
-						<button
-							type="button"
-							class="hover:bg-ui-accent/15 focus-visible:ring-ring/60 inline-flex size-7 items-center justify-center rounded-full outline-none focus-visible:ring-2 menu:size-6"
+						<Button
+							variant="ghost"
+							size="icon-xs"
+							class="size-7 rounded-full menu:size-6"
 							aria-label={t('assistantChat.context.remove', { name: chip })}
 							data-testid="assistant-context-remove"
 							onclick={() => (detachedKey = contextKey(viewContext))}
 						>
 							<X class="size-3.5" aria-hidden="true" />
-						</button>
+						</Button>
 					</span>
 				{:else}
 					<span class="text-muted-foreground" data-testid="assistant-context-none">{t('assistantChat.context.none')}</span>

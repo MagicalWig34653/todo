@@ -173,10 +173,10 @@
 <div class="flex h-full min-h-0 flex-col" data-testid="chat-conversation" data-thread={thread.key}>
 	<header class="flex items-center gap-2 border-b px-3 py-2.5">
 		{#if onback}
-			<button type="button" class="hover:bg-accent focus-visible:ring-ring/60 -ml-1 min-h-11 shrink-0 rounded-lg px-2 text-sm font-medium outline-none focus-visible:ring-2" aria-label={t('chat.backLabel')} data-testid="chat-back" onclick={onback}>{t('chat.back')}</button>
+			<Button variant="ghost" class="-ml-1 min-h-11 shrink-0 px-2 font-medium" aria-label={t('chat.backLabel')} data-testid="chat-back" onclick={onback}>{t('chat.back')}</Button>
 		{/if}
 		<div class="min-w-0 flex-1">
-			<h3 class="truncate text-base font-bold" data-testid="chat-title">{title}</h3>
+			<h3 class="truncate text-lg font-medium" data-testid="chat-title">{title}</h3>
 			<p class="text-muted-foreground truncate text-xs">{sub}</p>
 		</div>
 		{#if taskID}<Button variant="outline" size="sm" data-testid="chat-open-card" onclick={openCard}>{t('chat.openCard')}</Button>{/if}
@@ -203,11 +203,11 @@
 		{/if}
 		{#each entries as entry (entry.type === 'message' ? entry.message.id : `event:${entry.id}`)}
 			{#if entry.type === 'event'}
-				<p class="text-muted-foreground self-center px-2 text-center text-xs [overflow-wrap:anywhere]" data-testid="chat-event">{entry.text}</p>
+				<p class="text-muted-foreground self-center px-2 text-center font-mono text-xs [overflow-wrap:anywhere]" data-testid="chat-event">{entry.text}</p>
 			{:else}
 				{@const m = entry.message}
 				{@const mine = m.authorID === selfID && m.authorKind === 'person'}
-				<div class={['flex max-w-[85%] flex-col gap-0.5 rounded-2xl px-3 py-2', mine ? 'bg-ui-accent-soft self-end' : 'bg-muted self-start']} data-testid="chat-message" data-mine={mine}>
+				<div class={['flex max-w-[85%] flex-col gap-0.5 rounded-2xl px-3 py-2', mine ? 'surface-well self-end' : 'surface-module self-start']} data-testid="chat-message" data-mine={mine}>
 					<span class="text-muted-foreground text-xs font-semibold" data-testid="chat-author">{senderLine(m, selfName, chatTime(m.createdAt))}</span>
 					<ChatBody body={m.body} />
 				</div>
@@ -218,7 +218,7 @@
 		{/each}
 		{#each outbox as o (o.id)}
 			<div class="flex max-w-[85%] flex-col gap-1 self-end" data-testid="chat-outgoing" data-state={o.state}>
-				<div class="bg-ui-accent-soft rounded-2xl px-3 py-2"><ChatBody body={o.text} /></div>
+				<div class="surface-well rounded-2xl px-3 py-2"><ChatBody body={o.text} /></div>
 				{#if o.state === 'waiting'}
 					<p class="text-muted-foreground text-xs" role="status">{t('chat.waiting')}</p>
 				{:else if o.state === 'sending'}
@@ -239,7 +239,7 @@
 
 	<div class="border-t p-3 pb-[max(0.75rem,var(--safe-bottom))]">
 		{#if hint}
-			<div class="bg-muted/60 flex flex-col items-start gap-2 rounded-xl p-3 text-sm">
+			<div class="surface-well flex flex-col items-start gap-2 rounded-xl p-3 text-sm">
 				<p data-testid="chat-hint">{hint}</p>
 				{#if ask}
 					{#if alreadyAsked && (alreadyAsked === 'edit' || alreadyAsked === ask)}

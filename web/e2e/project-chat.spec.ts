@@ -438,9 +438,9 @@ test('pictures: tab Chat in all states', async () => {
 			await expect(b.getByTestId('project-chat-tab-new')).toBeVisible();
 			await expect(b.getByTestId('chat-thread-new').first()).toBeVisible();
 			await shot(b, 'zaehler-am-reiter-und-gespraechen', scheme, size);
-			await b.getByTestId('chat-filter-unread').click();
+			await b.getByRole('button', { name: 'Ungelesen', exact: true }).click();
 			await shot(b, 'nur-neue', scheme, size);
-			await b.getByTestId('chat-filter-all').click();
+			await b.getByRole('button', { name: 'Alle', exact: true }).click();
 
 			// Owner: project chat with event lines, card conversation with the question, pickers.
 			await open(a, garden);
