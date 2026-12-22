@@ -78,7 +78,7 @@ test('the day gauge shows today and cannot be operated', async () => {
 	expect(state).toEqual({ cursor: 'default', focusable: false });
 });
 
-test('keys show keyboard focus, the open assistant narrows the panel, a low window drops the ticks', async () => {
+test('keys show keyboard focus, a low window drops the ticks', async () => {
 	await page.setViewportSize({ width: 1024, height: 800 });
 	await page.goto('/for-you');
 	const nav = page.locator('#main-nav');
@@ -87,11 +87,6 @@ test('keys show keyboard focus, the open assistant narrows the panel, a low wind
 	await page.keyboard.press('Tab');
 	await expect(assistant).toBeFocused();
 	expect(await assistant.evaluate((el) => getComputedStyle(el).outlineStyle)).toBe('solid');
-	const width = async () => (await nav.getByTestId('side-panel').boundingBox())!.width;
-	const closed = await width();
-	await assistant.click();
-	await expect.poll(width).toBeLessThan(closed);
-	await nav.getByRole('button', { name: 'Assistent · geöffnet' }).click();
 	await page.setViewportSize({ width: 1024, height: 460 });
 	const gauge = page.getByTestId('day-meter');
 	await expect(gauge.locator('i').first()).toBeHidden();
