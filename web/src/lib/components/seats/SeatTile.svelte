@@ -3,18 +3,15 @@
 	import { cardDetail } from '#lib/cardDetail.svelte.js';
 	import { t } from '#lib/i18n/index.js';
 	import { type AnySeat, deadlineInfo, lastSignText, otherProjectHint, seatBlockedText, seatCardRef, seatShowsOtherProject, seatStateInfo, sinceText, seatName } from '#lib/seats.js';
-	import { historySteps, seatNow, seatVerdictInfo, type VerdictTone, visibleTags, waitingForInfo, waitingOpenText, waitingRef } from '#lib/seatsSituation.js';
+	import { historySteps, seatNow, seatVerdictInfo, visibleTags, waitingForInfo, waitingOpenText, waitingRef } from '#lib/seatsSituation.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
+	import { Button } from '#lib/components/ui/button/index.js';
+	import { Status, type StatusState } from '#lib/components/ui/status/index.js';
 	import ProjectMark from '../now/ProjectMark.svelte';
 	import CalendarClock from '@lucide/svelte/icons/calendar-clock';
 	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
-	import Activity from '@lucide/svelte/icons/activity';
-	import CircleCheck from '@lucide/svelte/icons/circle-check';
-	import Ban from '@lucide/svelte/icons/ban';
 	import Tag from '@lucide/svelte/icons/tag';
 	import EyeOff from '@lucide/svelte/icons/eye-off';
-	import Hourglass from '@lucide/svelte/icons/hourglass';
-	import OctagonAlert from '@lucide/svelte/icons/octagon-alert';
 	import UserRound from '@lucide/svelte/icons/user-round';
 	import ArrowRight from '@lucide/svelte/icons/arrow-right';
 	import History from '@lucide/svelte/icons/history';
@@ -43,27 +40,23 @@
 	const steps = $derived(other || seat.state !== 'running' ? [] : historySteps(seat.history));
 	const waiting = $derived(!other && seat.state === 'running' && seat.waitingFor ? waitingForInfo(seat.waitingFor, ref, me) : null);
 	const jump = $derived(waiting ? waitingRef({ waitingFor: seat.waitingFor, taskID: seat.taskID }) : null);
-	const verdictPill: Record<VerdictTone, string> = {
-		ok: 'bg-success-soft text-success border-success/40',
-		wait: 'bg-ui-accent-soft text-ui-accent-ink border-ui-accent/40',
-		warn: 'bg-warning-soft text-warning-ink border-warning/50',
-		// Darker red than --destructive: 4.5:1 on the light tint (Abnahme B5).
-		bad: 'border-red-700/50 bg-red-700/10 text-red-700 dark:border-red-300/50 dark:bg-red-400/15 dark:text-red-300'
-	};
-	const verdictIcon = { ok: Activity, wait: Hourglass, warn: TriangleAlert, bad: OctagonAlert } as const;
-	const VerdictIcon = $derived(verdict ? verdictIcon[verdict.tone] : Activity);
-	// "Anderes Projekt" stays calm: the look of a free seat, no warning colour.
+	/* Traffic light of the catalog: yellow while working or waiting, signal yellow when it waits for you, red when it hangs. */
+	const verdictState = $derived<StatusState>(verdict?.tone === 'warn' || verdict?.tone === 'bad' ? 'late' : waiting?.mine ? 'waiting' : 'progress');
+	const seatStatus = $derived<StatusState>(other || seat.state === 'free' ? 'open' : 'progress');
+	// A busy seat is a raised module, a free one an empty recess; "Anderes Projekt" stays as calm as a free seat.
 	const box = $derived(
-		other ? 'bg-muted/40 border-dashed' : verdict?.tone === 'bad' ? 'bg-card shadow-card border-red-700/60 dark:border-red-300/60 border-l-4' : verdict?.tone === 'warn' ? 'bg-card shadow-card border-warning/60 border-l-4' : seat.state === 'running' ? 'bg-card shadow-card border-ui-accent/50' : seat.state === 'blocked' ? 'bg-warning-soft border-warning/40' : 'bg-muted/40 border-dashed'
+		other || seat.state === 'free'
+			? 'surface-well'
+			: verdict?.tone === 'bad' || verdict?.tone === 'warn'
+				? 'surface-module border-l-4 border-destructive'
+				: seat.state === 'blocked'
+					? 'surface-module border-l-4 border-warning'
+					: 'surface-module'
 	);
-	const pill = $derived(
-		other ? 'bg-muted text-muted-foreground' : seat.state === 'running' ? 'bg-ui-accent-soft text-ui-accent-ink' : seat.state === 'blocked' ? 'bg-warning/15 text-warning-ink' : 'bg-muted text-muted-foreground'
-	);
-	const Icon = $derived(seat.state === 'running' ? Activity : seat.state === 'blocked' ? Ban : CircleCheck);
 </script>
 
 <li
-	class={['flex min-w-0 flex-col gap-2 rounded-xl border p-3.5', box]}
+	class={['flex min-w-0 flex-col gap-2 rounded-2xl p-4', box]}
 	data-testid="seat-tile"
 	data-seat={seat.id}
 	data-state={seat.state}
@@ -75,12 +68,12 @@
 	<div class="flex min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-1">
 		<svelte:element this={`h${level}`} class="max-w-full shrink-0 text-base font-semibold [overflow-wrap:anywhere]" data-testid="seat-name">{seatName(seat)}</svelte:element>
 		{#if verdict}
-			<!-- Word first, colour only adds (card 42EBA1D0): arbeitet / wartet auf … / hängt seit … / wartet grundlos. -->
-			<Badge class={['shrink-0 border text-[13px] font-semibold', verdictPill[verdict.tone]]} data-testid="seat-verdict" data-tone={verdict.tone}
-				><VerdictIcon aria-hidden="true" /><span class="sr-only">{t('seats.verdict.label')}: </span>{verdict.text}</Badge
+			<!-- Symbol and word first, colour only adds (card 42EBA1D0): arbeitet / wartet auf … / hängt seit … / wartet grundlos. -->
+			<Status state={verdictState} class="shrink-0 text-[13px] font-semibold" data-testid="seat-verdict" data-tone={verdict.tone}
+				><span class="sr-only">{t('seats.verdict.label')}: </span>{verdict.text}</Status
 			>
 		{:else}
-			<Badge class={['shrink-0 text-[13px]', pill]} data-testid="seat-state"><Icon aria-hidden="true" />{state.text}</Badge>
+			<Status state={seatStatus} class="shrink-0 text-[13px]" data-testid="seat-state">{state.text}</Status>
 		{/if}
 	</div>
 
@@ -99,11 +92,7 @@
 		{#if seat.card}
 			<p class="text-sm font-medium [overflow-wrap:anywhere]" data-testid="seat-card">
 				{#if card}
-					<button
-						type="button"
-						class="text-ui-accent-ink focus-visible:ring-ui-accent-ink max-menu:min-h-11 min-h-6 max-w-full rounded text-left underline underline-offset-2 outline-none focus-visible:ring-2"
-						onclick={() => cardDetail.open(card)}>{t('seats.openCard', { title: seat.card })}</button
-					>
+					<Button variant="link" class="h-auto min-h-6 max-w-full justify-start px-0 text-left underline underline-offset-2 whitespace-normal [overflow-wrap:anywhere] max-menu:min-h-11" onclick={() => cardDetail.open(card)}>{t('seats.openCard', { title: seat.card })}</Button>
 				{:else}
 					{t('seats.reportedCard', { title: seat.card })}
 					<span class="text-muted-foreground block text-xs font-normal">{t('seats.cardWithoutLink')}</span>
@@ -119,19 +108,15 @@
 			{/if}
 			{#if waiting}
 				<div
-					class={['flex min-w-0 flex-col gap-1 rounded-lg border px-3 py-2', waiting.mine ? 'border-ui-accent bg-ui-accent-soft' : 'border-ui-accent/40 bg-ui-accent-soft/50']}
+					class={['flex min-w-0 flex-col gap-1 rounded-xl px-3 py-2', waiting.mine ? 'surface-well border-l-4 border-signal' : 'surface-well']}
 					data-testid="seat-waiting-for"
 					data-mine={waiting.mine || undefined}
 				>
-					<p class="text-ui-accent-ink flex items-center gap-1.5 text-sm font-semibold"><UserRound class="size-4 shrink-0" aria-hidden="true" />{waiting.title}</p>
+					<p class="flex items-center gap-1.5 text-sm font-semibold"><UserRound class="size-4 shrink-0" aria-hidden="true" />{waiting.title}</p>
 					<p class="text-sm [overflow-wrap:anywhere]" data-testid="seat-waiting-what">{waiting.what}{#if waiting.since}<span class="text-muted-foreground">{' · '}{waiting.since}</span>{/if}</p>
 					{#if jump}
-						<button
-							type="button"
-							class="text-ui-accent-ink focus-visible:ring-ui-accent-ink max-menu:min-h-11 inline-flex min-h-6 items-center gap-1 self-start rounded text-sm font-medium underline underline-offset-2 outline-none focus-visible:ring-2"
-							onclick={() => cardDetail.open(jump)}
-							data-testid="seat-waiting-jump"
-							data-ref-type={jump.type}>{waitingOpenText(jump)}<ArrowRight class="size-3.5" aria-hidden="true" /></button
+						<Button variant="link" class="h-auto min-h-6 gap-1 self-start px-0 underline underline-offset-2 max-menu:min-h-11" onclick={() => cardDetail.open(jump)} data-testid="seat-waiting-jump" data-ref-type={jump.type}
+							>{waitingOpenText(jump)}<ArrowRight class="size-3.5" aria-hidden="true" /></Button
 						>
 					{/if}
 				</div>
@@ -142,7 +127,7 @@
 				{#if lastSign}<span data-testid="seat-last-sign">{lastSign}</span>{/if}
 				{#if due}
 					<span
-						class={['inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-medium', due.overdue ? 'border-red-700/40 bg-red-700/10 font-semibold text-red-700 dark:border-red-300/40 dark:bg-red-400/15 dark:text-red-300' : 'text-foreground']}
+						class={['inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-medium', due.overdue ? 'border-destructive/40 bg-destructive/10 font-semibold text-destructive' : 'text-foreground']}
 						data-testid="seat-deadline"
 						data-overdue={due.overdue}
 					>
@@ -155,10 +140,10 @@
 				<!-- The last steps with clock time, folded (Lino 4.12. 14:25: "was hat der in den 30 min gemacht?"). -->
 				<details class="group text-sm" data-testid="seat-history">
 					<summary
-						class="text-ui-accent-ink focus-visible:ring-ui-accent-ink max-menu:min-h-11 inline-flex min-h-6 cursor-pointer list-none items-center gap-1.5 rounded text-[13px] font-medium outline-none focus-visible:ring-2 [&::-webkit-details-marker]:hidden"
+						class="focus-visible:ring-ring max-menu:min-h-11 inline-flex min-h-6 cursor-pointer list-none items-center gap-1.5 rounded text-[13px] font-medium outline-none focus-visible:ring-2 [&::-webkit-details-marker]:hidden"
 						><History class="size-3.5 shrink-0" aria-hidden="true" />{steps.length === 1 ? t('seats.historyOne') : t('seats.history', { count: steps.length })}</summary
 					>
-					<ol class="mt-1.5 flex flex-col gap-1 border-l-2 pl-3" aria-label={t('seats.historyLabel')}>
+					<ol class="surface-well mt-1.5 flex flex-col gap-1 rounded-xl px-3 py-2" aria-label={t('seats.historyLabel')}>
 						{#each steps as step, i (i)}
 							<li class="flex min-w-0 gap-2 [overflow-wrap:anywhere]" data-testid="seat-history-step">
 								{#if step.time}<time class="text-muted-foreground shrink-0 font-mono text-xs leading-5 tabular-nums">{step.time}</time>{/if}<span>{step.text}</span>

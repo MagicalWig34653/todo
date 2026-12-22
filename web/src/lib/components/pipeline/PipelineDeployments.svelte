@@ -18,7 +18,7 @@
 <ul class="grid gap-1.5">
 	{#each deployments as deployment (key(deployment))}
 		{@const time = clockTime(deployment.since, ref)}
-		<li class={['bg-background min-w-0 rounded-lg border p-2 text-xs [overflow-wrap:anywhere]', deployment.stuck && 'border-warning bg-warning-soft', arrived(deployment) && 'landed']}
+		<li class={['surface-well min-w-0 rounded-xl border border-transparent p-2.5 text-xs [overflow-wrap:anywhere]', deployment.stuck && 'border-l-warning border-l-4', arrived(deployment) && 'landed']}
 			data-testid="pipeline-deployment" data-landed={arrived(deployment) || undefined}>
 			<p class="text-sm font-semibold">{deployment.project} · {deployment.target}</p>
 			<p class="flex items-start gap-1.5">
