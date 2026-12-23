@@ -35,7 +35,7 @@ test('phone: the list does not shift while the cards load (CLS stays tiny, quick
 	});
 	await page.goto(`/project/${project.id}/list`);
 	await expect(page.getByTestId('card-skeleton')).toBeVisible({ timeout: 20_000 });
-	await expect(page.getByText('Karte 40', { exact: true })).toBeVisible({ timeout: 30_000 });
+	await expect(page.getByText('Karte 30', { exact: true })).toBeVisible({ timeout: 30_000 });
 	// Measurement window: include late layout shifts for 1.2 s after the cards appear.
 	await page.waitForTimeout(1200);
 	const cls = await page.evaluate(() => (window as unknown as { __cls: number }).__cls);

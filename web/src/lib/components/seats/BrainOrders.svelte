@@ -18,7 +18,7 @@
 	const view = $derived(ordersView(orders, ref));
 	let showDone = $state(false);
 	const red = 'border-destructive/40 bg-destructive/10 text-destructive';
-	const chip = 'inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium';
+	const chip = 'inline-flex items-center gap-1 rounded-tag border px-2 py-0.5 text-xs font-medium';
 	const statusChip = (r: OrderRow) =>
 		r.order.status === 'question'
 			? 'border-signal bg-signal text-signal-ink font-semibold'
@@ -31,7 +31,7 @@
 
 {#snippet row(r: OrderRow)}
 	<li
-		class={['flex min-w-0 flex-col gap-1.5 px-3.5 py-3', r.overdue && 'border-l-destructive bg-destructive/10 border-l-4']}
+		class={['flex min-w-0 flex-col gap-1.5 px-3.5 py-3', r.overdue && 'bg-destructive/10']}
 		data-testid="brain-order"
 		data-order={r.order.id}
 		data-status={r.order.status}

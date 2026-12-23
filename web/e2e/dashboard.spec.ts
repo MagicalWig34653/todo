@@ -46,7 +46,7 @@ test('a new account starts on the overview; empty widgets explain without repeat
 	const board = page.getByTestId('dashboard');
 	await expect(board.getByTestId('view-heading')).toContainText('Jonas');
 	await expect(board.getByTestId('dash-summary')).toContainText('Noch keine Aufgaben');
-	await expect(board.getByTestId('widget-openTasks')).toContainText('Keine offenen Aufgaben');
+	await expect(board.getByTestId('widget-openTasks')).toContainText('Noch nichts erledigt');
 	await expect(board.getByTestId('widget-projects')).toContainText('Noch keine Projekte');
 	await expect(board.getByTestId('widget-flow')).toContainText('Gerade ist nichts unterwegs');
 	await expect(board.getByRole('button', { name: /Aufgabe erstellen|Projekt anlegen|Projekt hinzufügen/ })).toHaveCount(0);

@@ -11,6 +11,7 @@
 	import { ui } from '#lib/ui.svelte.js';
 	import { workspace } from '#lib/workspace.svelte.js';
 	import { Button } from '#lib/components/ui/button/index.js';
+	import NewTaskKey from './app/NewTaskKey.svelte';
 	import Popover from './app/Popover.svelte';
 	import DayMeter from './DayMeter.svelte';
 	import AttentionMark from './AttentionMark.svelte';
@@ -25,9 +26,8 @@
 	type Icon = Component<{ class?: string; 'aria-hidden'?: 'true' | boolean }>;
 
 	/**
-	 * Desktop navigation (UX concept §3; card 2BBC71DF): a narrow device rail (logo, speaker holes, talk key, day gauge,
-	 * settings) and beside it the side panel: who is signed in, the search, a quiet list of areas and the projects. New tasks
-	 * start at the top right of a page. Collapsing hides the panel; the rail stays and takes the keys that bring back the panel
+	 * Desktop navigation (UX concept §3; card 2BBC71DF): a narrow device rail (logo, speaker holes, talk key, new
+	 * task, day gauge, settings) and beside it the side panel: who is signed in, the search, a quiet list of areas and the projects. Collapsing hides the panel; the rail stays and takes the keys that bring back the panel
 	 * and the assistant. Phones use the bar at the bottom instead (PhoneDock).
 	 */
 	interface Props {
@@ -50,7 +50,7 @@
 		tasks: { count: openCount, title: openCount === 1 ? t('sidebar.openTasks.one') : t('sidebar.openTasks', { count: openCount }) },
 		projects: { count: workspace.projects.length, title: t('nav.projectCount', { count: workspace.projects.length }) }
 	});
-	const row = 'nav-row tactile-row flex min-h-[42px] w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-medium hover:bg-accent';
+	const row = 'nav-row tactile-row flex min-h-[42px] w-full items-center gap-3 rounded-[0.75rem] px-3 text-left text-sm font-medium hover:bg-accent';
 	/** Controls that only matter on the way there: shown on hover and focus, always on touch screens. */
 	const quiet = 'opacity-0 transition-opacity group-hover/head:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100';
 	const railKey = 'surface-key tactile inline-flex size-11 shrink-0 items-center justify-center rounded-[0.8125rem]';
@@ -87,8 +87,8 @@
 	class="text-foreground fixed inset-y-2 left-2 z-30 hidden gap-1 menu:flex xl:inset-y-4 xl:left-4 xl:gap-3"
 	aria-label={t('nav.sidebar')}
 >
-	<div class="device flex w-14 flex-col items-center gap-3 px-0.5 pt-3 pb-3 xl:w-21 xl:gap-3.5 xl:px-2.5 xl:pt-3.5 xl:pb-4.5" data-testid="device-rail">
-		<img src="/favicon.svg?v=3" alt={t('app.name')} width="54" height="54" class="size-12 shrink-0 xl:size-[3.375rem]" />
+	<div class="device flex w-14 flex-col items-center gap-3 px-0.5 pt-3 pb-3 [@media(max-height:560px)]:gap-1.5! xl:w-21 xl:gap-3.5 xl:px-2.5 xl:pt-3.5 xl:pb-4.5" data-testid="device-rail">
+		<img src="/logo.svg?v=3" alt={t('app.name')} width="54" height="54" class="size-12 shrink-0 xl:size-[3.375rem]" />
 		{#if ui.sidebarCollapsed}
 			<button type="button" class={railKey} aria-label={t('nav.expandSidebar')} title={t('nav.expandSidebar')} onclick={() => ui.toggleSidebar()}>
 				<PanelLeft class="size-[18px]" aria-hidden="true" />
@@ -104,6 +104,7 @@
 			</svg>
 		{/if}
 		<PhoneEntryButton variant="rail" />
+		<NewTaskKey />
 		<DayMeter />
 		<div data-testid="sidebar-account">
 			<UserMenu {onsettings} active={view === 'account'} rail />
@@ -114,7 +115,7 @@
 	<!-- Below xl rail and panel together take what the old sidebar took (288 px); from xl the measures of the draft. -->
 	<div class="device flex w-[13.5rem] min-w-0 flex-col px-3 pt-3.5 pb-3 xl:w-[14.75rem]" data-testid="side-panel">
 	<!-- Who is signed in: the key opens the notifications. The panel key shows on hover. -->
-	<div class="group/head flex items-center gap-[11px] px-1.5 pt-[3px] pb-[17px]">
+	<div class="group/head relative flex items-center gap-[11px] px-1.5 pt-[3px] pb-[17px]">
 		<Popover
 			label={t('notifications.title')}
 			bind:open={bellOpen}
@@ -147,7 +148,7 @@
 				<button type="button" class="text-text-2 hover:text-foreground hit-area relative truncate text-left text-[13px]" title={t('sidebar.teamsOpen')} data-testid="sidebar-teams" onclick={() => (workspace.teams.length === 1 ? onteam(workspace.teams[0].id) : onsettings('teams'))}>{teams}</button>
 			{/if}
 		</span>
-		<Button variant="ghost" size="icon-sm" class={quiet} aria-label={t('nav.collapseSidebar')} aria-pressed={ui.sidebarCollapsed} onclick={() => ui.toggleSidebar()}>
+		<Button variant="ghost" size="icon-sm" class={[quiet, '[@media(hover:hover)]:bg-muted [@media(hover:hover)]:absolute [@media(hover:hover)]:right-0']} aria-label={t('nav.collapseSidebar')} aria-pressed={ui.sidebarCollapsed} onclick={() => ui.toggleSidebar()}>
 			<PanelLeft aria-hidden="true" />
 		</Button>
 	</div>

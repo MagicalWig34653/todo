@@ -52,7 +52,7 @@
 <div class="flex min-w-0 flex-1 flex-col gap-1" data-testid="person-picker">
 	{#if pickedName}
 		<div class="flex items-center gap-2 text-sm">
-			<span class="bg-secondary rounded-full px-2 py-0.5" data-testid="picked-person">{pickedName}</span>
+			<span class="bg-secondary rounded-tag px-2 py-0.5" data-testid="picked-person">{pickedName}</span>
 			<button type="button" class="text-muted-foreground text-xs underline" onclick={clear}>{t('people.change')}</button>
 		</div>
 	{:else}

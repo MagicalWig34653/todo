@@ -119,7 +119,7 @@
 			<span class={['size-2 shrink-0 rounded-full', s.status === 'active' && !isStale(s, now) ? 'bg-success-fill' : 'bg-muted-foreground/50']} aria-hidden="true"></span>
 			<span class="min-w-0 font-medium [overflow-wrap:anywhere]">{s.name}</span>
 			{#if isStale(s, now)}
-				<span class="bg-signal text-signal-ink rounded-full px-2 py-0.5 text-xs font-medium" data-testid="live-stale">{t('live.stale', { duration: duration(s.lastSeenAt) })}</span>
+				<span class="bg-signal text-signal-ink rounded-tag px-2 py-0.5 text-xs font-medium" data-testid="live-stale">{t('live.stale', { duration: duration(s.lastSeenAt) })}</span>
 			{/if}
 		</div>
 		<p class="text-muted-foreground text-xs [overflow-wrap:anywhere]">

@@ -13,7 +13,7 @@ const shift = (page: Page, testid: string) =>
 
 test('the catalog shows every building block', async ({ page }) => {
 	await open(page);
-	for (const id of ['button', 'card', 'segmented', 'menu-item', 'input', 'select', 'dialog', 'dot-display', 'ticks', 'talk-key', 'empty-state', 'badge', 'status', 'legend', 'switch', 'dial', 'stat-list', 'page-header', 'avatar', 'explainer', 'dot-text'])
+	for (const id of ['button', 'card', 'segmented', 'menu-item', 'input', 'select', 'dialog', 'dot-display', 'ticks', 'talk-key', 'empty-state', 'badge', 'status', 'legend', 'switch', 'dial', 'stat-list', 'page-header', 'avatar', 'explainer', 'dot-text', 'radio', 'tabs'])
 		await expect(page.getByTestId(`block-${id}`)).toBeVisible();
 });
 
@@ -156,6 +156,29 @@ test('a long title in the dot font wraps on a narrow phone', async ({ page }) =>
 	expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
 });
 
+test('the switch thumb follows the corner of its frame instead of turning into a pill', async ({ page }) => {
+	await open(page);
+	const well = page.getByTestId('block-segmented').locator('[data-slot="segmented"]').first();
+	const radius = (el: Element) => parseFloat(getComputedStyle(el).borderTopLeftRadius);
+	const padding = await well.evaluate((el) => parseFloat(getComputedStyle(el).paddingLeft));
+	const outer = await well.evaluate(radius);
+	for (const part of [well.locator('i').first(), well.getByRole('button').first()]) expect(await part.evaluate(radius)).toBeLessThanOrEqual(outer - padding);
+});
+
+test('one of several is picked with the keyboard', async ({ page }) => {
+	await open(page);
+	const options = page.getByTestId('radio-try').getByRole('radio');
+	await options.first().focus();
+	await page.keyboard.press('ArrowDown');
+	await expect(options.nth(1)).toBeChecked();
+});
+
+test('the dot screens of all states are as wide as their neighbours', async ({ page }) => {
+	await open(page);
+	const widths = await page.getByTestId('block-dot-display').locator('[data-slot="dot-display"]').evaluateAll((all) => all.map((el) => Math.round(el.getBoundingClientRect().width)));
+	expect(new Set(widths).size).toBe(1);
+});
+
 test.describe('touch', () => {
 	test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 	test('a tap leaves no hover behind and the page fits the phone', async ({ page }) => {
@@ -185,6 +208,12 @@ for (const mode of ['light', 'cream', 'dark'] as const) {
 	}
 }
 
+// Filter bars set both side by side, and on a phone every extra pixel pushes the result below the bottom navigation.
+test('a text field is as tall as a choice field', async ({ page }) => {
+	await open(page);
+	const height = (slot: string) => page.locator(`[data-testid="block-${slot}"] [data-slot="${slot}"]`).first().evaluate((el) => el.getBoundingClientRect().height);
+	expect(await height('input')).toBe(await height('select'));
+});
 test('with reduced motion a loading switch and loading ticks still look loading', async ({ page }) => {
 	await page.emulateMedia({ reducedMotion: 'reduce' });
 	await open(page);

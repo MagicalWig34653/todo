@@ -191,12 +191,12 @@
 			<div class="flex flex-wrap items-center gap-1.5">
 				<span class="label-mono">{t('assistantChat.context.label')}</span>
 				{#if chip && !detached}
-					<span class="surface-well inline-flex max-w-full items-center gap-1 rounded-full pl-2.5 font-semibold" data-testid="assistant-context-chip">
+					<span class="surface-well inline-flex max-w-full items-center gap-1 rounded-tag pl-2.5 font-semibold" data-testid="assistant-context-chip">
 						<span class="[overflow-wrap:anywhere]">{chip}</span>
 						<Button
 							variant="ghost"
 							size="icon-xs"
-							class="size-7 rounded-full menu:size-6"
+							class="rounded-tag size-7 menu:size-6"
 							aria-label={t('assistantChat.context.remove', { name: chip })}
 							data-testid="assistant-context-remove"
 							onclick={() => (detachedKey = contextKey(viewContext))}

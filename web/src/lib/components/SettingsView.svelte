@@ -123,7 +123,7 @@
 			if (getComputedStyle(n).overflowY !== 'visible') bottom = Math.min(bottom, n.getBoundingClientRect().bottom);
 		if (r.top < box.top || r.bottom > bottom) nav.scrollTop += r.top - box.top - (bottom - box.top - r.height) / 2;
 	});
-	const item = 'flex min-h-10 w-full items-center gap-2 rounded-xl px-2.5 py-1.5 text-left text-sm transition-colors hover:bg-accent aria-[current=page]:surface-module aria-[current=page]:[&_svg]:text-ui-accent aria-[current=page]:font-medium';
+	const item = 'flex min-h-10 w-full items-center gap-2 rounded-xl px-2.5 py-1.5 text-left text-sm transition-colors hover:bg-accent aria-[current=page]:surface-module aria-[current=page]:font-medium';
 </script>
 
 {#snippet body(id: string)}
@@ -193,7 +193,6 @@
 		title={entry && !denied ? t(entry.label) : t('settings.title')}
 		description={entry && !denied ? t(entry.description) : t('settings.landing.intro')}
 		testid="view-heading"
-		create={false}
 	/>
 
 	<div class="grid gap-6 lg:grid-cols-[15rem_minmax(0,1fr)]">
@@ -275,7 +274,7 @@
 				{#if entry.sections.length > 1}
 					<nav class="flex flex-wrap gap-1.5 lg:hidden" aria-label={t('settings.jump')} data-testid="settings-jump">
 						{#each entry.sections as s (s.id)}
-							<Button variant="outline" size="sm" class="h-auto min-h-9 max-w-full whitespace-normal py-1 aria-[current=location]:border-ui-accent" href={settingsPath(s.id)} aria-current={target === s.id ? 'location' : undefined} data-testid="settings-jump-{s.id}" onclick={(ev) => open(ev, s.id)}>{t(s.label)}</Button>
+							<Button variant="outline" size="sm" class="h-auto min-h-9 max-w-full whitespace-normal py-1 aria-[current=location]:border-foreground" href={settingsPath(s.id)} aria-current={target === s.id ? 'location' : undefined} data-testid="settings-jump-{s.id}" onclick={(ev) => open(ev, s.id)}>{t(s.label)}</Button>
 						{/each}
 					</nav>
 				{/if}

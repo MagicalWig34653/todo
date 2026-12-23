@@ -1,0 +1,900 @@
+{
+ "light": {
+  "listShownMs": 8909,
+  "spanMs": 9966,
+  "today": 1,
+  "requests": [
+   {
+    "at": 141,
+    "method": "GET",
+    "path": "/v1/me",
+    "ms": 22
+   },
+   {
+    "at": 182,
+    "method": "GET",
+    "path": "/v1/me/voice-conversation",
+    "ms": 67
+   },
+   {
+    "at": 187,
+    "method": "GET",
+    "path": "/v1/planning/today?timeZone=Europe%2FBerlin&includeOverdue=true",
+    "ms": 8555
+   },
+   {
+    "at": 187,
+    "method": "GET",
+    "path": "/v1/me/project-prefs?includeDefaults=true",
+    "ms": 195
+   },
+   {
+    "at": 189,
+    "method": "GET",
+    "path": "/v1/projects",
+    "ms": 153
+   },
+   {
+    "at": 189,
+    "method": "GET",
+    "path": "/v1/tasks",
+    "ms": 951
+   },
+   {
+    "at": 189,
+    "method": "GET",
+    "path": "/v1/sync/head",
+    "ms": 50
+   },
+   {
+    "at": 189,
+    "method": "GET",
+    "path": "/v1/me/preferences",
+    "ms": 84
+   },
+   {
+    "at": 3194,
+    "method": "GET",
+    "path": "/v1/capabilities",
+    "ms": 10
+   },
+   {
+    "at": 3205,
+    "method": "GET",
+    "path": "/v1/sync/head",
+    "ms": 32
+   },
+   {
+    "at": 3238,
+    "method": "GET",
+    "path": "/v1/sync/wait?since=l0.34.34&timeout=25&client=tab-b39f9f5f-b112-4d85-a53f-95b6e480ba83"
+   },
+   {
+    "at": 4187,
+    "method": "GET",
+    "path": "/v1/teams",
+    "ms": 21
+   },
+   {
+    "at": 4187,
+    "method": "GET",
+    "path": "/v1/team-invitations",
+    "ms": 21
+   },
+   {
+    "at": 4187,
+    "method": "GET",
+    "path": "/v1/labels?limit=100",
+    "ms": 22
+   },
+   {
+    "at": 4187,
+    "method": "GET",
+    "path": "/v1/filters?limit=100",
+    "ms": 22
+   },
+   {
+    "at": 4187,
+    "method": "GET",
+    "path": "/v1/command-center?scope=account&view=list&updatesLimit=1&limit=1",
+    "ms": 1367
+   },
+   {
+    "at": 4188,
+    "method": "GET",
+    "path": "/v1/me/chat/unread",
+    "ms": 117
+   }
+  ]
+ },
+ "dark": {
+  "listShownMs": 8894,
+  "spanMs": 9947,
+  "today": 1,
+  "requests": [
+   {
+    "at": 106,
+    "method": "GET",
+    "path": "/v1/me",
+    "ms": 27
+   },
+   {
+    "at": 174,
+    "method": "GET",
+    "path": "/v1/me/voice-conversation",
+    "ms": 70
+   },
+   {
+    "at": 177,
+    "method": "GET",
+    "path": "/v1/planning/today?timeZone=Europe%2FBerlin&includeOverdue=true",
+    "ms": 8406
+   },
+   {
+    "at": 178,
+    "method": "GET",
+    "path": "/v1/me/project-prefs?includeDefaults=true",
+    "ms": 132
+   },
+   {
+    "at": 178,
+    "method": "GET",
+    "path": "/v1/projects",
+    "ms": 115
+   },
+   {
+    "at": 178,
+    "method": "GET",
+    "path": "/v1/tasks",
+    "ms": 931
+   },
+   {
+    "at": 179,
+    "method": "GET",
+    "path": "/v1/sync/head",
+    "ms": 48
+   },
+   {
+    "at": 179,
+    "method": "GET",
+    "path": "/v1/me/preferences",
+    "ms": 71
+   },
+   {
+    "at": 3169,
+    "method": "GET",
+    "path": "/v1/capabilities",
+    "ms": 9
+   },
+   {
+    "at": 3179,
+    "method": "GET",
+    "path": "/v1/sync/head",
+    "ms": 32
+   },
+   {
+    "at": 3212,
+    "method": "GET",
+    "path": "/v1/sync/wait?since=l0.34.34&timeout=25&client=tab-c4d42ff6-356e-40be-a188-144d6fcbdf2e"
+   },
+   {
+    "at": 4157,
+    "method": "GET",
+    "path": "/v1/teams",
+    "ms": 28
+   },
+   {
+    "at": 4157,
+    "method": "GET",
+    "path": "/v1/team-invitations",
+    "ms": 28
+   },
+   {
+    "at": 4157,
+    "method": "GET",
+    "path": "/v1/labels?limit=100",
+    "ms": 28
+   },
+   {
+    "at": 4157,
+    "method": "GET",
+    "path": "/v1/filters?limit=100",
+    "ms": 27
+   },
+   {
+    "at": 4157,
+    "method": "GET",
+    "path": "/v1/command-center?scope=account&view=list&updatesLimit=1&limit=1",
+    "ms": 1323
+   },
+   {
+    "at": 4157,
+    "method": "GET",
+    "path": "/v1/me/chat/unread",
+    "ms": 121
+   }
+  ]
+ },
+ "busy": {
+  "listShownMs": 8896,
+  "spanMs": 23935,
+  "today": 3,
+  "requests": [
+   {
+    "at": 139,
+    "method": "GET",
+    "path": "/v1/me",
+    "ms": 23
+   },
+   {
+    "at": 184,
+    "method": "GET",
+    "path": "/v1/me/voice-conversation",
+    "ms": 55
+   },
+   {
+    "at": 191,
+    "method": "GET",
+    "path": "/v1/planning/today?timeZone=Europe%2FBerlin&includeOverdue=true",
+    "ms": 8566
+   },
+   {
+    "at": 192,
+    "method": "GET",
+    "path": "/v1/me/project-prefs?includeDefaults=true",
+    "ms": 122
+   },
+   {
+    "at": 192,
+    "method": "GET",
+    "path": "/v1/projects",
+    "ms": 104
+   },
+   {
+    "at": 192,
+    "method": "GET",
+    "path": "/v1/tasks",
+    "ms": 972
+   },
+   {
+    "at": 193,
+    "method": "GET",
+    "path": "/v1/sync/head",
+    "ms": 39
+   },
+   {
+    "at": 193,
+    "method": "GET",
+    "path": "/v1/me/preferences",
+    "ms": 62
+   },
+   {
+    "at": 3208,
+    "method": "GET",
+    "path": "/v1/capabilities",
+    "ms": 9
+   },
+   {
+    "at": 3219,
+    "method": "GET",
+    "path": "/v1/sync/head",
+    "ms": 34
+   },
+   {
+    "at": 3256,
+    "method": "GET",
+    "path": "/v1/projects",
+    "ms": 102
+   },
+   {
+    "at": 3256,
+    "method": "GET",
+    "path": "/v1/tasks",
+    "ms": 979
+   },
+   {
+    "at": 3256,
+    "method": "GET",
+    "path": "/v1/teams",
+    "ms": 26
+   },
+   {
+    "at": 3256,
+    "method": "GET",
+    "path": "/v1/team-invitations",
+    "ms": 26
+   },
+   {
+    "at": 3257,
+    "method": "GET",
+    "path": "/v1/command-center?scope=account&view=list&updatesLimit=1&limit=1",
+    "ms": 1512
+   },
+   {
+    "at": 3257,
+    "method": "GET",
+    "path": "/v1/me/project-prefs?includeDefaults=true",
+    "ms": 116
+   },
+   {
+    "at": 3257,
+    "method": "GET",
+    "path": "/v1/me/chat/unread",
+    "ms": 133
+   },
+   {
+    "at": 3257,
+    "method": "GET",
+    "path": "/v1/sync/wait?since=l0.40.40&timeout=25&client=tab-18b91519-dc17-4faa-92e5-6d0a806b2d47",
+    "ms": 1741
+   },
+   {
+    "at": 4225,
+    "method": "GET",
+    "path": "/v1/teams",
+    "ms": 23
+   },
+   {
+    "at": 4225,
+    "method": "GET",
+    "path": "/v1/team-invitations",
+    "ms": 23
+   },
+   {
+    "at": 4225,
+    "method": "GET",
+    "path": "/v1/labels?limit=100",
+    "ms": 43
+   },
+   {
+    "at": 4225,
+    "method": "GET",
+    "path": "/v1/filters?limit=100",
+    "ms": 43
+   },
+   {
+    "at": 4225,
+    "method": "GET",
+    "path": "/v1/me/chat/unread",
+    "ms": 98
+   },
+   {
+    "at": 5001,
+    "method": "GET",
+    "path": "/v1/projects",
+    "ms": 90
+   },
+   {
+    "at": 5001,
+    "method": "GET",
+    "path": "/v1/tasks",
+    "ms": 954
+   },
+   {
+    "at": 5001,
+    "method": "GET",
+    "path": "/v1/teams",
+    "ms": 23
+   },
+   {
+    "at": 5001,
+    "method": "GET",
+    "path": "/v1/team-invitations",
+    "ms": 22
+   },
+   {
+    "at": 5001,
+    "method": "GET",
+    "path": "/v1/command-center?scope=account&view=list&updatesLimit=1&limit=1",
+    "ms": 1480
+   },
+   {
+    "at": 5001,
+    "method": "GET",
+    "path": "/v1/me/project-prefs?includeDefaults=true",
+    "ms": 128
+   },
+   {
+    "at": 5001,
+    "method": "GET",
+    "path": "/v1/me/chat/unread",
+    "ms": 120
+   },
+   {
+    "at": 5001,
+    "method": "GET",
+    "path": "/v1/sync/wait?since=l0.42.42&timeout=25&client=tab-18b91519-dc17-4faa-92e5-6d0a806b2d47",
+    "ms": 1741
+   },
+   {
+    "at": 6744,
+    "method": "GET",
+    "path": "/v1/projects",
+    "ms": 94
+   },
+   {
+    "at": 6744,
+    "method": "GET",
+    "path": "/v1/tasks",
+    "ms": 988
+   },
+   {
+    "at": 6744,
+    "method": "GET",
+    "path": "/v1/teams",
+    "ms": 22
+   },
+   {
+    "at": 6744,
+    "method": "GET",
+    "path": "/v1/team-invitations",
+    "ms": 22
+   },
+   {
+    "at": 6744,
+    "method": "GET",
+    "path": "/v1/command-center?scope=account&view=list&updatesLimit=1&limit=1",
+    "ms": 1559
+   },
+   {
+    "at": 6744,
+    "method": "GET",
+    "path": "/v1/me/project-prefs?includeDefaults=true",
+    "ms": 128
+   },
+   {
+    "at": 6744,
+    "method": "GET",
+    "path": "/v1/me/chat/unread",
+    "ms": 121
+   },
+   {
+    "at": 6744,
+    "method": "GET",
+    "path": "/v1/sync/wait?since=l0.46.46&timeout=25&client=tab-18b91519-dc17-4faa-92e5-6d0a806b2d47",
+    "ms": 1703
+   },
+   {
+    "at": 8450,
+    "method": "GET",
+    "path": "/v1/projects",
+    "ms": 113
+   },
+   {
+    "at": 8451,
+    "method": "GET",
+    "path": "/v1/tasks",
+    "ms": 1172
+   },
+   {
+    "at": 8451,
+    "method": "GET",
+    "path": "/v1/teams",
+    "ms": 26
+   },
+   {
+    "at": 8451,
+    "method": "GET",
+    "path": "/v1/team-invitations",
+    "ms": 26
+   },
+   {
+    "at": 8451,
+    "method": "GET",
+    "path": "/v1/command-center?scope=account&view=list&updatesLimit=1&limit=1",
+    "ms": 1669
+   },
+   {
+    "at": 8451,
+    "method": "GET",
+    "path": "/v1/me/project-prefs?includeDefaults=true",
+    "ms": 167
+   },
+   {
+    "at": 8451,
+    "method": "GET",
+    "path": "/v1/me/chat/unread",
+    "ms": 155
+   },
+   {
+    "at": 8452,
+    "method": "GET",
+    "path": "/v1/sync/wait?since=l0.50.50&timeout=25&client=tab-18b91519-dc17-4faa-92e5-6d0a806b2d47",
+    "ms": 1799
+   },
+   {
+    "at": 8805,
+    "method": "GET",
+    "path": "/v1/planning/today?timeZone=Europe%2FBerlin&includeOverdue=true",
+    "ms": 8388
+   },
+   {
+    "at": 10255,
+    "method": "GET",
+    "path": "/v1/projects",
+    "ms": 97
+   },
+   {
+    "at": 10256,
+    "method": "GET",
+    "path": "/v1/tasks",
+    "ms": 961
+   },
+   {
+    "at": 10256,
+    "method": "GET",
+    "path": "/v1/teams",
+    "ms": 25
+   },
+   {
+    "at": 10256,
+    "method": "GET",
+    "path": "/v1/team-invitations",
+    "ms": 27
+   },
+   {
+    "at": 10256,
+    "method": "GET",
+    "path": "/v1/command-center?scope=account&view=list&updatesLimit=1&limit=1",
+    "ms": 1451
+   },
+   {
+    "at": 10256,
+    "method": "GET",
+    "path": "/v1/me/project-prefs?includeDefaults=true",
+    "ms": 130
+   },
+   {
+    "at": 10256,
+    "method": "GET",
+    "path": "/v1/me/chat/unread",
+    "ms": 123
+   },
+   {
+    "at": 10256,
+    "method": "GET",
+    "path": "/v1/sync/wait?since=l0.54.54&timeout=25&client=tab-18b91519-dc17-4faa-92e5-6d0a806b2d47",
+    "ms": 1767
+   },
+   {
+    "at": 12027,
+    "method": "GET",
+    "path": "/v1/projects",
+    "ms": 95
+   },
+   {
+    "at": 12027,
+    "method": "GET",
+    "path": "/v1/tasks",
+    "ms": 960
+   },
+   {
+    "at": 12027,
+    "method": "GET",
+    "path": "/v1/teams",
+    "ms": 23
+   },
+   {
+    "at": 12027,
+    "method": "GET",
+    "path": "/v1/team-invitations",
+    "ms": 24
+   },
+   {
+    "at": 12028,
+    "method": "GET",
+    "path": "/v1/command-center?scope=account&view=list&updatesLimit=1&limit=1",
+    "ms": 1470
+   },
+   {
+    "at": 12028,
+    "method": "GET",
+    "path": "/v1/me/project-prefs?includeDefaults=true",
+    "ms": 127
+   },
+   {
+    "at": 12028,
+    "method": "GET",
+    "path": "/v1/me/chat/unread",
+    "ms": 116
+   },
+   {
+    "at": 12028,
+    "method": "GET",
+    "path": "/v1/sync/wait?since=l0.56.56&timeout=25&client=tab-18b91519-dc17-4faa-92e5-6d0a806b2d47",
+    "ms": 1723
+   },
+   {
+    "at": 13755,
+    "method": "GET",
+    "path": "/v1/projects",
+    "ms": 99
+   },
+   {
+    "at": 13755,
+    "method": "GET",
+    "path": "/v1/tasks",
+    "ms": 1033
+   },
+   {
+    "at": 13755,
+    "method": "GET",
+    "path": "/v1/teams",
+    "ms": 24
+   },
+   {
+    "at": 13755,
+    "method": "GET",
+    "path": "/v1/team-invitations",
+    "ms": 24
+   },
+   {
+    "at": 13755,
+    "method": "GET",
+    "path": "/v1/command-center?scope=account&view=list&updatesLimit=1&limit=1",
+    "ms": 1589
+   },
+   {
+    "at": 13755,
+    "method": "GET",
+    "path": "/v1/me/project-prefs?includeDefaults=true",
+    "ms": 150
+   },
+   {
+    "at": 13755,
+    "method": "GET",
+    "path": "/v1/me/chat/unread",
+    "ms": 136
+   },
+   {
+    "at": 13755,
+    "method": "GET",
+    "path": "/v1/sync/wait?since=l0.60.60&timeout=25&client=tab-18b91519-dc17-4faa-92e5-6d0a806b2d47",
+    "ms": 1748
+   },
+   {
+    "at": 15507,
+    "method": "GET",
+    "path": "/v1/projects",
+    "ms": 103
+   },
+   {
+    "at": 15507,
+    "method": "GET",
+    "path": "/v1/tasks",
+    "ms": 1008
+   },
+   {
+    "at": 15507,
+    "method": "GET",
+    "path": "/v1/teams",
+    "ms": 24
+   },
+   {
+    "at": 15507,
+    "method": "GET",
+    "path": "/v1/team-invitations",
+    "ms": 25
+   },
+   {
+    "at": 15507,
+    "method": "GET",
+    "path": "/v1/command-center?scope=account&view=list&updatesLimit=1&limit=1",
+    "ms": 1530
+   },
+   {
+    "at": 15508,
+    "method": "GET",
+    "path": "/v1/me/project-prefs?includeDefaults=true",
+    "ms": 135
+   },
+   {
+    "at": 15508,
+    "method": "GET",
+    "path": "/v1/me/chat/unread",
+    "ms": 128
+   },
+   {
+    "at": 15509,
+    "method": "GET",
+    "path": "/v1/sync/wait?since=l0.64.64&timeout=25&client=tab-18b91519-dc17-4faa-92e5-6d0a806b2d47",
+    "ms": 1765
+   },
+   {
+    "at": 17199,
+    "method": "GET",
+    "path": "/v1/planning/today?timeZone=Europe%2FBerlin&includeOverdue=true"
+   },
+   {
+    "at": 17276,
+    "method": "GET",
+    "path": "/v1/projects",
+    "ms": 104
+   },
+   {
+    "at": 17277,
+    "method": "GET",
+    "path": "/v1/tasks",
+    "ms": 979
+   },
+   {
+    "at": 17277,
+    "method": "GET",
+    "path": "/v1/teams",
+    "ms": 25
+   },
+   {
+    "at": 17277,
+    "method": "GET",
+    "path": "/v1/team-invitations",
+    "ms": 24
+   },
+   {
+    "at": 17277,
+    "method": "GET",
+    "path": "/v1/command-center?scope=account&view=list&updatesLimit=1&limit=1",
+    "ms": 1473
+   },
+   {
+    "at": 17277,
+    "method": "GET",
+    "path": "/v1/me/project-prefs?includeDefaults=true",
+    "ms": 139
+   },
+   {
+    "at": 17277,
+    "method": "GET",
+    "path": "/v1/me/chat/unread",
+    "ms": 131
+   },
+   {
+    "at": 17277,
+    "method": "GET",
+    "path": "/v1/sync/wait?since=l0.68.68&timeout=25&client=tab-18b91519-dc17-4faa-92e5-6d0a806b2d47",
+    "ms": 1777
+   },
+   {
+    "at": 19057,
+    "method": "GET",
+    "path": "/v1/projects",
+    "ms": 98
+   },
+   {
+    "at": 19057,
+    "method": "GET",
+    "path": "/v1/tasks",
+    "ms": 871
+   },
+   {
+    "at": 19057,
+    "method": "GET",
+    "path": "/v1/teams",
+    "ms": 24
+   },
+   {
+    "at": 19058,
+    "method": "GET",
+    "path": "/v1/team-invitations",
+    "ms": 23
+   },
+   {
+    "at": 19058,
+    "method": "GET",
+    "path": "/v1/command-center?scope=account&view=list&updatesLimit=1&limit=1",
+    "ms": 1369
+   },
+   {
+    "at": 19058,
+    "method": "GET",
+    "path": "/v1/me/project-prefs?includeDefaults=true",
+    "ms": 139
+   },
+   {
+    "at": 19058,
+    "method": "GET",
+    "path": "/v1/me/chat/unread",
+    "ms": 132
+   },
+   {
+    "at": 19058,
+    "method": "GET",
+    "path": "/v1/sync/wait?since=l0.70.70&timeout=25&client=tab-18b91519-dc17-4faa-92e5-6d0a806b2d47",
+    "ms": 1765
+   },
+   {
+    "at": 20832,
+    "method": "GET",
+    "path": "/v1/projects",
+    "ms": 97
+   },
+   {
+    "at": 20832,
+    "method": "GET",
+    "path": "/v1/tasks",
+    "ms": 903
+   },
+   {
+    "at": 20834,
+    "method": "GET",
+    "path": "/v1/teams",
+    "ms": 26
+   },
+   {
+    "at": 20835,
+    "method": "GET",
+    "path": "/v1/team-invitations",
+    "ms": 26
+   },
+   {
+    "at": 20836,
+    "method": "GET",
+    "path": "/v1/command-center?scope=account&view=list&updatesLimit=1&limit=1",
+    "ms": 1462
+   },
+   {
+    "at": 20836,
+    "method": "GET",
+    "path": "/v1/me/project-prefs?includeDefaults=true",
+    "ms": 130
+   },
+   {
+    "at": 20836,
+    "method": "GET",
+    "path": "/v1/me/chat/unread",
+    "ms": 123
+   },
+   {
+    "at": 20837,
+    "method": "GET",
+    "path": "/v1/sync/wait?since=l0.74.74&timeout=25&client=tab-18b91519-dc17-4faa-92e5-6d0a806b2d47",
+    "ms": 1754
+   },
+   {
+    "at": 22598,
+    "method": "GET",
+    "path": "/v1/projects",
+    "ms": 97
+   },
+   {
+    "at": 22598,
+    "method": "GET",
+    "path": "/v1/tasks",
+    "ms": 938
+   },
+   {
+    "at": 22598,
+    "method": "GET",
+    "path": "/v1/teams",
+    "ms": 30
+   },
+   {
+    "at": 22599,
+    "method": "GET",
+    "path": "/v1/team-invitations",
+    "ms": 28
+   },
+   {
+    "at": 22599,
+    "method": "GET",
+    "path": "/v1/command-center?scope=account&view=list&updatesLimit=1&limit=1"
+   },
+   {
+    "at": 22599,
+    "method": "GET",
+    "path": "/v1/me/project-prefs?includeDefaults=true",
+    "ms": 137
+   },
+   {
+    "at": 22599,
+    "method": "GET",
+    "path": "/v1/me/chat/unread",
+    "ms": 134
+   },
+   {
+    "at": 22599,
+    "method": "GET",
+    "path": "/v1/sync/wait?since=l0.78.78&timeout=25&client=tab-18b91519-dc17-4faa-92e5-6d0a806b2d47"
+   }
+  ]
+ }
+}

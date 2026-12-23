@@ -9,9 +9,12 @@ import Vapor
 //   - The assistant walks the agenda with tools the server executes (`AgendaService`, same functions as REST): next_item,
 //     explain_item, propose_answer, confirm_answer, later_item, end_conversation. Saving needs a remembered proposal, so the
 //     assistant repeats and waits for the "Ja". The buttons "Weiter", "Später", "Erklär genauer" do the same on the server.
-//   - Barge-in: speech of the person while the brain speaks cancels the response and tells the phone to drop its playback
-//     (Z3/Z5 -> Z6 -> Z2). A stop word cancels the running answer. Whenever the phone drops its playback, OpenAI is told how
-//     much of the answer was heard (`dropVoice`, card A7BD2F61).
+//   - Barge-in: the server decides, not the provider (card 484EFAA9). Lasting speech (`BargeInGate`) or understandable words
+//     cancel the response and tell the phone to drop its playback (Z3/Z5 -> Z6 -> Z2); coughs, clicks, "mhm" and the echo of
+//     the own words do not. A reply is asked for only after understandable words; after an interruption without words the
+//     answer goes on where it stopped. Whenever the phone drops its playback, OpenAI is told how much of the answer was heard
+//     (`dropVoice`, card A7BD2F61).
+//   - Nothing goes to the brain without a yes of the person after the spoken question, and it can be taken back.
 //   - Class C is refused by speech (BrainResponder classification, sentence of the concept). Kubus entries never reach this
 //     route (agenda filter); persons with Kubus projects get the fixed notice of scene 02 in the start answer (`kubusNotice`).
 //   - Cost per person with the T1-5 counter (`SpeechService.book`), one monthly limit for all OpenAI use; warning from 80 %,
@@ -92,17 +95,22 @@ actor RealtimeConversation {
     static let longText = "Wir sprechen schon lange. In fünf Minuten lege ich auf."
     /// Concept 046BF783: the order was handed on, the sentence is the answer.
     static let forwardedText = "Verstanden, ich gebe das ans Brain."
+    static let notForwardedText = "Gut, ich gebe nichts ans Brain."
     static let instructions = """
-        Du bist die Stimme des Brains von Todolino. Du sprichst Deutsch, kurz und freundlich. Die Person kann dich jederzeit \
-        etwas fragen oder dir etwas auftragen; das geht immer vor, auch mitten in einem Eintrag. Danach bietest du an, bei den \
-        offenen Einträgen weiterzumachen. \
-        Fragen zum Stand (Lage, was wartet auf mich, wie steht es um eine Karte oder ein Projekt): rufe look_up auf, ohne query \
-        für die Lage, sonst mit den Namen aus der Frage. Antworte nur mit dem, was das Ergebnis enthält; findet es nichts, sag das. \
-        Dauert es, sag vorher kurz „Moment, ich schaue nach.“ \
-        Aufträge und Wünsche (etwas anlegen, ändern, prüfen, bauen) und Fragen, die look_up nicht beantworten kann und die die \
-        Person weitergeben will: rufe hand_to_brain auf und sprich genau den Satz aus dem Feld say. Du erledigst selbst nichts \
-        davon. \
-        Nach dem Verbinden hörst du zu; lies von dir aus nichts vor. \
+        Du bist die Stimme des Brains von Todolino. Du sprichst Deutsch, kurz und freundlich, in Alltagssprache. Die Person \
+        kann dich jederzeit etwas fragen oder dir etwas auftragen; das geht immer vor, auch mitten in einem Eintrag. Danach \
+        bietest du an, bei den offenen Einträgen weiterzumachen. \
+        Fragen zum Stand (Lage, was ist blockiert, was wartet auf mich, wie steht es um eine Karte oder ein Projekt) und \
+        Bitten wie „dann klären wir mal X“ oder „erklär das“: rufe look_up auf und erkläre selbst, was das Ergebnis enthält. \
+        Gib dafür nichts weiter. Ohne query kommt die Lage, sonst mit den Worten aus der Frage, auch „blockiert“ oder \
+        „erledigt“. Erledigte Karten nennst du nur, wenn die Person danach fragt. Liefert look_up Kandidaten, nimm den, der \
+        dem Sinn nach passt; passt keiner, sag das. Erfinde nichts. Dauert es, sag vorher kurz „Moment, ich schaue nach.“ \
+        Lies nie Kürzel, IDs, Kartencodes oder Nummern von Änderungen vor. \
+        Nur wenn die Person selbst etwas ans Brain geben will (etwas anlegen, ändern, prüfen, bauen): rufe hand_to_brain auf \
+        und sprich genau die Frage aus dem Feld say. Erst nach einem klaren Ja rufst du confirm_handover auf und sprichst den \
+        Satz aus say. Will die Person das zurücknehmen, rufe undo_handover auf. Du erledigst selbst nichts davon. \
+        Nach dem Verbinden hörst du zu; lies von dir aus nichts vor. Wiederhole nichts, was du schon gesagt hast, außer die \
+        Person bittet darum. \
         Offene Fragen und Reviews klärst du erst, wenn die Person danach fragt oder zustimmt (z. B. „offene Fragen“ oder \
         „gehen wir sie durch“): Hole dann mit next_item den nächsten Eintrag und lies Projekt, Karte, Frage und \
         die Optionen mit Buchstaben vor; nenne die Empfehlung. Ordne die Antwort der Person einer Option oder einem Freitext zu \
@@ -112,8 +120,12 @@ actor RealtimeConversation {
         explain_item, bei „weiter“ next_item. Liefert ein Werkzeug das Feld say, sprich genau diesen Satz. \
         Ist kein Eintrag mehr offen, sag das in einem Satz und frag, ob du etwas nachsehen sollst. end_conversation rufst du \
         erst auf, wenn die Person aufhören will; fasse dann kurz zusammen. \
-        Lösche, übertrage, deploye und entziehe nichts. Erfinde nichts.
+        Lösche, übertrage, deploye und entziehe nichts.
         """
+    static let withdrawnText = "Zurückgenommen. Ich habe dem Brain Bescheid gesagt."
+    /// Sounds that are no words; the transcription writes them down like words.
+    static let noiseWords: Set<String> = ["mhm", "mmhm", "mm", "mmm", "hm", "hmm", "hmhm", "mh", "aeh", "aehm", "ehm", "oh", "ah",
+                                          "aha", "uff", "pff", "tss", "psst"]
     static var tools: [[String: Any]] { [
         tool("next_item", "Nächsten offenen Eintrag der Tagesordnung holen (Frage oder Review mit Optionen und Empfehlung)."),
         tool("explain_item", "Einzelheiten zum aktuellen Eintrag: Beschreibung der Karte und letzte Kommentare."),
@@ -122,10 +134,12 @@ actor RealtimeConversation {
               "text": ["type": "string", "description": "Freitext oder Notiz der Person"]]),
         tool("confirm_answer", "Vorgemerkte Antwort speichern. Nur nach einem klaren Ja der Person."),
         tool("later_item", "Aktuellen Eintrag auf später legen; er bleibt offen."),
-        tool("look_up", "Stand vom Board lesen. Ohne query die Lage (laufende Karten, offene Fragen, Reviews), mit query eine Karte oder ein Projekt.",
-             ["query": ["type": "string", "description": "Name der Karte oder des Projekts, nur die Namenswörter"]]),
-        tool("hand_to_brain", "Auftrag oder Wunsch der Person ans Brain weitergeben.",
+        tool("look_up", "Stand vom Board lesen: Lage, Blockiertes und Wartendes, Projekte (Zweck, Fertiges, Laufendes, Nächstes) und Karten.",
+             ["query": ["type": "string", "description": "Worum es geht: Name der Karte oder des Projekts, ggf. mit „blockiert“ oder „erledigt“"]]),
+        tool("hand_to_brain", "Nachfragen, ob ein Auftrag der Person ans Brain soll. Sendet noch nichts, liefert die Frage.",
              ["text": ["type": "string", "description": "Der Auftrag mit dem nötigen Zusammenhang, ein bis zwei Sätze"]]),
+        tool("confirm_handover", "Den erfragten Auftrag ans Brain geben. Nur nach einem klaren Ja der Person."),
+        tool("undo_handover", "Den zuletzt ans Brain gegebenen Auftrag zurücknehmen."),
         tool("end_conversation", "Gespräch beenden; die Zusammenfassung geht in den Kanal #brain."),
     ] }
     /// 120 ms at 660 Hz, PCM 24 kHz mono 16 bit, faded at both ends: "connected, speak now".
@@ -316,6 +330,22 @@ actor RealtimeConversation {
         return nil
     }
     private var turnNr = 0
+    /// The question whether to hand an order to the brain, and the order handed on last (to take it back).
+    private var pendingOrder: (id: UUID, text: String, said: String)?
+    private var handed: String?
+    private var gate = BargeInGate()
+    /// Speech was reported and has not lasted long enough to stop the voice.
+    private var soundPending = false
+    /// An answer was cut off and no words have explained why yet: it goes on where it stopped.
+    private var cutOff = false
+    private var cutWhileSpeaking = false
+    private var heardBeforeCut = ""
+    private var answerTexts: [String: String] = [:]
+    private var lastAnswer = ""
+    /// What was said before the sound in progress; restored when it turns out to be no words.
+    private var before: (heard: String?, speech: String?, asked: String?) = (nil, nil, nil)
+    /// Speech ended and its transcript is missing.
+    private var replyDue: Date?
     /// Voice of an answer of the assistant on its way to the ear: the phone queues the chunks without gaps, so what was heard
     /// follows from the bytes sent and the time passed (PCM16 24 kHz mono = 48 bytes per ms). `done` = the answer is complete.
     private struct SentVoice {
@@ -412,10 +442,11 @@ actor RealtimeConversation {
         state = c.conversationState.isRunning ? c.conversationState : .z2
         // GA interface of OpenAI Realtime (the beta shape is switched off): PCM 24 kHz mono both ways.
         let pcm: [String: Any] = ["type": "audio/pcm", "rate": 24000]
-        let detection: [String: Any] = ["type": "server_vad", "create_response": true, "interrupt_response": true,
-                                        "silence_duration_ms": 500, "prefix_padding_ms": 300]
+        // Less sensitive than the defaults (0.5, 500 ms), and the server alone cancels and asks for replies (card 484EFAA9).
+        let detection: [String: Any] = ["type": "server_vad", "create_response": false, "interrupt_response": false,
+                                        "threshold": 0.7, "silence_duration_ms": 800, "prefix_padding_ms": 300]
         let input: [String: Any] = ["format": pcm, "transcription": ["model": realtime.transcriptionModel, "language": "de"],
-                                    "turn_detection": detection]
+                                    "noise_reduction": ["type": "far_field"], "turn_detection": detection]
         let instructions = await instructions(for: c)
         let setup: [String: Any] = [
             "type": "realtime", "output_modalities": ["audio"], "instructions": instructions,
@@ -458,7 +489,9 @@ actor RealtimeConversation {
 
     /// A chunk goes to the phone. Only the assistant's answers are items of the conversation ("conversation": "none" is not).
     private func queueVoice(_ delta: String, item: String?, content: Int) {
-        let bytes = Data(base64Encoded: delta)?.count ?? 0
+        let pcm = Data(base64Encoded: delta) ?? Data()
+        gate.played(pcm)
+        let bytes = pcm.count
         let t = now()
         let from = max(playbackEnds, t)
         playbackEnds = from.addingTimeInterval(Double(bytes) / 48_000)
@@ -477,6 +510,7 @@ actor RealtimeConversation {
     /// history holds only that. Never longer than what was sent: OpenAI rejects that.
     private func dropVoice() async {
         await client(["type": "stop"])
+        gate.dropped()
         let t = now()
         let dropped = voice
         voice = []
@@ -486,6 +520,14 @@ actor RealtimeConversation {
             let heard = min(sent, max(0, Int((t.timeIntervalSince(v.start) * 1000).rounded())))
             guard !v.done || heard < sent else { continue }
             cutItems.insert(v.item)
+            if sent > 0, let full = answerTexts[v.item] {
+                cutOff = true
+                let part = full.prefix(full.count * heard / sent)
+                // Only whole words.
+                let words = part.count < full.count ? part.prefix(upTo: part.lastIndex(of: " ") ?? part.startIndex) : part
+                if !words.isEmpty { heardBeforeCut += (heardBeforeCut.isEmpty ? "" : " ") + words }
+                lastAnswer = full
+            }
             await upstream(["type": "conversation.item.truncate", "item_id": v.item, "content_index": v.content, "audio_end_ms": heard])
         }
     }
@@ -552,6 +594,8 @@ actor RealtimeConversation {
         case "audio":
             guard !muted, !ended, let audio = o["audio"] as? String, audio.count <= 1_000_000 else { return }
             await upstream(["type": "input_audio_buffer.append", "audio": audio])
+            if let pcm = Data(base64Encoded: audio) { gate.feed(pcm) }
+            await stopForLastingSpeech()
         case "control":
             guard !ended, let action = o["action"] as? String else { return }
             lastActivity = now()
@@ -579,10 +623,21 @@ actor RealtimeConversation {
                 result = ["later": done, "next": next]
             } else { result = done }
         case "explain": result = await explainItem()
+        case "confirm_order":
+            // The button is the yes itself.
+            guard let order = pendingOrder else { return }
+            awaitingConsent = order.id; consentFor = order.id
+            result = await confirmHandover()
+        case "reject_order":
+            guard let order = pendingOrder else { return }
+            await dropOrder()
+            await client(["type": "answer", "text": Self.notForwardedText, "question": order.said])
+            result = ["handed": false, "say": Self.notForwardedText]
         default: return
         }
         await cancelAnswer()
-        let label = ["next": "Weiter", "later": "Später", "explain": "Erklär genauer"][action] ?? action
+        let label = ["next": "Weiter", "later": "Später", "explain": "Erklär genauer",
+                     "confirm_order": "Ja, weitergeben", "reject_order": "Nein"][action] ?? action
         await upstream(["type": "conversation.item.create", "item": ["type": "message", "role": "user", "content": [
             ["type": "input_text", "text": "Die Person hat „\(label)“ gedrückt. Ergebnis: \(json(result))"]]]])
         await respond()
@@ -618,7 +673,10 @@ actor RealtimeConversation {
             currentRecommended = item.recommended
             var event = agendaItem(item); event["type"] = "item"
             await client(event)
-            return agendaItem(item)
+            var spoken = agendaItem(item)
+            spoken["id"] = nil
+            for key in ["project", "task", "text"] { spoken[key] = PhoneText.spoken(spoken[key] as? String ?? "", limit: 1000) }
+            return spoken
         } catch { return failure(error) }
     }
 
@@ -626,7 +684,8 @@ actor RealtimeConversation {
         guard let c = await load(), let cur = current else { return ["error": "no_item"] }
         do {
             let d = try await AgendaService.details(c, kind: cur.kind, id: cur.id, user: owner, db: db)
-            return ["task": d.task, "project": d.project, "text": d.text, "details": d.details, "comments": d.comments]
+            let out: [String: Any] = ["task": d.task, "project": d.project, "text": d.text, "details": d.details, "comments": d.comments]
+            return PhoneText.spoken(out) as? [String: Any] ?? [:]
         } catch { return failure(error) }
     }
 
@@ -645,12 +704,7 @@ actor RealtimeConversation {
     private func confirmAnswer() async -> [String: Any] {
         guard let c = await load(), let cur = current else { return ["error": "no_item"] }
         guard awaitingConsent == cur.id else { return ["error": "no_proposal"] }
-        // The yes may still be on its way: the transcript of speech after the repetition can follow the tool call.
-        let step: UInt64 = 100_000_000
-        var waited: UInt64 = 0
-        while consentFor != cur.id, !pendingConsentItems.isEmpty, waited < Self.consentWait {
-            try? await Task.sleep(nanoseconds: step); waited += step
-        }
+        await waitForConsent(cur.id)
         guard current?.id == cur.id, awaitingConsent == cur.id else { return ["error": "no_proposal"] }
         guard consentFor == cur.id else { return ["error": "no_consent", "say": Self.noConsentText] }
         do {
@@ -659,6 +713,15 @@ actor RealtimeConversation {
             await client(["type": "saved", "kind": saved.kind, "id": saved.id.uuidString, "answer": saved.answer])
             return ["saved": true, "answer": saved.answer]
         } catch { return failure(error) }
+    }
+
+    /// The yes may still be on its way: the transcript of speech after the question can follow the tool call.
+    private func waitForConsent(_ id: UUID) async {
+        let step: UInt64 = 100_000_000
+        var waited: UInt64 = 0
+        while consentFor != id, !pendingConsentItems.isEmpty, waited < Self.consentWait {
+            try? await Task.sleep(nanoseconds: step); waited += step
+        }
     }
 
     private func laterItem() async -> [String: Any] {
@@ -682,15 +745,15 @@ actor RealtimeConversation {
 
     private func lookUp(_ args: [String: Any]) async -> [String: Any] {
         do {
-            let found = try await FreeQuestions.lookUp(args["query"] as? String, user: owner, db: db, localOnly: localOnly())
-            asked = await lastHeard() ?? ""
+            let said = await lastHeard()
+            let found = try await PhoneLookup.lookUp(args["query"] as? String, said: said, user: owner, db: db, localOnly: localOnly())
+            asked = said ?? ""
             await updateTurn { $0.kind = "lagefrage" }
-            let data = try JSONEncoder().encode(found)
-            return (try JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:]
+            return found
         } catch { return failure(error) }
     }
 
-    /// Only after something the person said, once per sentence; class C is never handed on.
+    /// Asks only; `confirmHandover` sends. Only after something the person said, once per sentence; class C is never handed on.
     private func handToBrain(_ args: [String: Any]) async -> [String: Any] {
         let order = (args["text"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         guard !order.isEmpty, let said = await lastHeard() else { return ["error": "nothing_said"] }
@@ -700,15 +763,52 @@ actor RealtimeConversation {
             return ["error": "refused", "say": Self.refusedText]
         }
         heard = nil; latestSpeech = nil
+        let id = UUID()
+        pendingOrder = (id, order, said)
+        awaitingConsent = id; consentFor = nil; consentItems = []; pendingConsentItems = []; proposedOption = nil
+        let question = "Soll ich dem Brain sagen: „\(order)“?"
+        await client(["type": "answer", "text": question, "question": said, "order": true])
+        return ["waiting_for_yes": true, "say": question]
+    }
+
+    /// The question about the brain is off the table; the phone takes its buttons away.
+    private func dropOrder() async {
+        pendingOrder = nil; awaitingConsent = nil; consentFor = nil; consentItems = []; pendingConsentItems = []
+        await client(["type": "order_closed"])
+    }
+
+    private func confirmHandover() async -> [String: Any] {
+        guard let order = pendingOrder, awaitingConsent == order.id else { return ["error": "no_proposal"] }
+        await waitForConsent(order.id)
+        guard pendingOrder?.id == order.id else { return ["error": "no_proposal"] }
+        guard consentFor == order.id else { return ["error": "no_consent"] }
+        pendingOrder = nil; awaitingConsent = nil; consentFor = nil; consentItems = []; pendingConsentItems = []
         do {
-            let text = String("Per Telefon: \(order)\n(gesagt: „\(said)“)".prefix(ChannelService.maxText))
-            let posted = try await ChannelService(user: owner, db: db)
-                .post(PostChannelMessageRequest(kind: "text", text: text, attachmentID: nil, clientUUID: UUID()), as: .person)
-            try await ReactionService.serverReceipt(target: .channelMessage, id: posted.message.id, kind: .forwarded, note: "Brain", on: db)
+            let text = String("Per Telefon: \(order.text)\n(gesagt: „\(order.said)“)".prefix(ChannelService.maxText))
+            let posted = try await postAsPerson(text)
+            try await ReactionService.serverReceipt(target: .channelMessage, id: posted, kind: .forwarded, note: "Brain", on: db)
+            handed = order.text
             await updateTurn { $0.kind = "auftrag" }
-            await client(["type": "answer", "text": Self.forwardedText, "question": said])
+            await client(["type": "answer", "text": Self.forwardedText, "question": order.said])
             return ["handed": true, "say": Self.forwardedText]
         } catch { return failure(error) }
+    }
+
+    /// The brain may have read the order already: it is told, the first message stays.
+    private func undoHandover() async -> [String: Any] {
+        guard let order = handed else { return ["error": "nothing_handed"] }
+        guard let said = await lastHeard() else { return ["error": "nothing_said"] }
+        do {
+            _ = try await postAsPerson(String("Per Telefon zurückgenommen, bitte nicht ausführen: \(order)".prefix(ChannelService.maxText)))
+            handed = nil
+            await client(["type": "answer", "text": Self.withdrawnText, "question": said])
+            return ["withdrawn": true, "say": Self.withdrawnText]
+        } catch { return failure(error) }
+    }
+
+    private func postAsPerson(_ text: String) async throws -> UUID {
+        try await ChannelService(user: owner, db: db)
+            .post(PostChannelMessageRequest(kind: "text", text: text, attachmentID: nil, clientUUID: UUID()), as: .person).message.id
     }
 
     private func answered(_ text: String) async {
@@ -732,6 +832,8 @@ actor RealtimeConversation {
         case "later_item": result = await laterItem()
         case "look_up": result = await lookUp(args)
         case "hand_to_brain": result = await handToBrain(args)
+        case "confirm_handover": result = await confirmHandover()
+        case "undo_handover": result = await undoHandover()
         case "end_conversation": endAfterResponse = true; result = ["ending": true]
         default: result = ["error": "unknown_tool"]
         }
@@ -751,20 +853,36 @@ actor RealtimeConversation {
         case "input_audio_buffer.speech_started":
             guard !ended else { return }
             lastActivity = now()
+            before = (heard, latestSpeech, asked)
             heard = nil; asked = nil; latestSpeech = o["item_id"] as? String
             if awaitingConsent != nil, let item = o["item_id"] as? String { consentItems.insert(item); pendingConsentItems.insert(item) }
-            await personSpeaks()
+            if state == .z4 || state == .z9 { await move(.personSpeaks) }
+            else {
+                soundPending = true
+                await stopForLastingSpeech()
+            }
         case "input_audio_buffer.speech_stopped":
             guard !ended else { return }
             speechStoppedAt = now(); lastActivity = now()
+            soundPending = false
+            replyDue = now()
             turnNr += 1
             await newTurn(kind: "antwort")
-            if state == .z2 { await move(.speechPause) }
         case "conversation.item.input_audio_transcription.completed":
             let item = o["item_id"] as? String
             if let item { pendingConsentItems.remove(item) }
-            guard !ended, let t = (o["transcript"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines), !t.isEmpty else { return }
-            await transcript(String(t.prefix(ChannelService.maxText)), item: item)
+            guard !ended else { return }
+            soundPending = false
+            let t = (o["transcript"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            if isNoise(t) { await noise(item: item) }
+            else { await transcript(String(t.prefix(ChannelService.maxText)), item: item) }
+        case "conversation.item.input_audio_transcription.failed":
+            if let item = o["item_id"] as? String { pendingConsentItems.remove(item) }
+            // The words are unknown, the assistant still hears the audio.
+            guard !ended else { return }
+            await reply()
+        case "response.output_audio_transcript.delta", "response.audio_transcript.delta":
+            if let item = o["item_id"] as? String, let delta = o["delta"] as? String { answerTexts[item, default: ""] += delta }
         case "response.created":
             guard !ended else { return }
             if let r = o["response"] as? [String: Any], r["metadata"] is [String: Any], let id = r["id"] as? String { fixedResponses.insert(id) }
@@ -800,28 +918,71 @@ actor RealtimeConversation {
         }
     }
 
+    private func stopForLastingSpeech() async {
+        guard soundPending, gate.sustained else { return }
+        soundPending = false
+        await personSpeaks()
+    }
+
+    /// The person talks: the running answer is cancelled and the phone drops what it still holds.
     private func personSpeaks() async {
-        switch state {
-        case .z3, .z5:
-            guard speaking != nil else { return }
-            let where_ = state == .z3 ? "sofort" : "antwort"
-            let wasAnswer = state == .z5
-            // The server VAD answers the person itself; the limit and hang-up sentences still have to come.
+        let interrupting: String? = state == .z3 ? "sofort" : state == .z5 ? "antwort" : nil
+        if speaking != nil {
+            if speaking == .assistant { cutOff = true }
+            // The limit and hang-up sentences still have to come.
             await cancelAnswer { $0 == .notice }
-            guard !ended else { return }
-            await move(.bargeIn)
-            if let c = conversation { c.interruptions += 1 }
-            await updateTurn { $0.interrupted = true; $0.interruptedIn = where_ }
-            if wasAnswer { await note(Self.interruptedNote, kind: "status") }
-            await move(.voiceStopped)
-        case .z4, .z9:
-            await move(.personSpeaks)
-        case .z2:
-            // Z2 means the answer is generated, not heard: the phone may still hold seconds of voice. Nothing runs upstream,
-            // so the phone drops its playback and OpenAI learns where (card 484EFAA9, Abnahme f-d3f79340 B1).
+        } else {
+            // The answer is generated, not heard: the phone may still hold seconds of voice. Nothing runs upstream, so the phone
+            // drops its playback and OpenAI learns where (card 484EFAA9, Abnahme f-d3f79340 B1).
             await dropVoice()
-        default: break
         }
+        guard !ended, let interrupting else { return }
+        cutWhileSpeaking = interrupting == "antwort"
+        await move(.bargeIn)
+        if let c = conversation { c.interruptions += 1 }
+        await updateTurn { $0.interrupted = true; $0.interruptedIn = interrupting }
+        await move(.voiceStopped)
+    }
+
+    private var audible: Bool { speaking == .assistant || playbackEnds > now() }
+
+    /// Nothing, a sound written down as a word, or the loudspeaker: the own words coming back.
+    private func isNoise(_ text: String) -> Bool {
+        let words = BrainResponder.words(text)
+        if words.allSatisfy(Self.noiseWords.contains) { return true }
+        guard words.count >= 3, audible || cutOff else { return false }
+        let own = " " + BrainResponder.words(answerTexts.values.joined(separator: " ") + " " + lastAnswer).joined(separator: " ") + " "
+        return own.contains(" " + words.joined(separator: " ") + " ")
+    }
+
+    /// No words: the sound leaves the history, and a cut-off answer goes on where it stopped.
+    private func noise(item: String?) async {
+        replyDue = nil
+        speechStoppedAt = nil
+        (heard, latestSpeech, asked) = before
+        await updateTurn { $0.kind = "unverstanden" }
+        if let item { await upstream(["type": "conversation.item.delete", "item_id": item]) }
+        guard cutOff else { return }
+        cutOff = false
+        var note = "Das war nur ein Geräusch, keine Frage. "
+        if heardBeforeCut.isEmpty {
+            note += "Du wurdest unterbrochen, bevor etwas zu hören war. Gib jetzt deine Antwort."
+        } else {
+            note += "Die Person hat von deiner Antwort bis hier gehört: „\(heardBeforeCut)“. "
+            if lastAnswer.count > heardBeforeCut.count { note += "Geplant war: „\(lastAnswer)“. " }
+            note += "Sprich genau dort weiter. Wiederhole nichts davon und fang nicht von vorn an."
+        }
+        await upstream(["type": "conversation.item.create",
+                        "item": ["type": "message", "role": "system", "content": [["type": "input_text", "text": note]]]])
+        await respond()
+    }
+
+    /// The person said something: the answer to it, once per sentence.
+    private func reply() async {
+        replyDue = nil
+        cutOff = false; heardBeforeCut = ""; lastAnswer = ""; answerTexts = [:]
+        if state == .z2 { await move(.speechPause) }
+        await respond()
     }
 
     private static let stopWords: [[String]] = [["stopp"], ["stop"], ["vergiss", "das"], ["abbrechen"]]
@@ -832,25 +993,38 @@ actor RealtimeConversation {
         if latestSpeech == nil || item == latestSpeech { heard = text }
         // Only speech that began after the repetition counts; a late transcript of an earlier sentence never does.
         if let waiting = awaitingConsent, let item, consentItems.contains(item) {
-            consentFor = Self.consent(text: text, proposed: proposedOption, options: currentOptions,
-                                       recommended: currentRecommended) == true ? waiting : nil
+            let order = pendingOrder?.id == waiting
+            consentFor = Self.consent(text: text, proposed: proposedOption, options: order ? [:] : currentOptions,
+                                      recommended: order ? nil : currentRecommended) == true ? waiting : nil
+            // The question about the brain is answered by the next sentence or not at all.
+            if order, consentFor == nil { await dropOrder() }
         }
+        // Understandable words stop the voice, however short they were.
+        if audible { await personSpeaks() }
+        guard !ended else { return }
+        if cutWhileSpeaking { cutWhileSpeaking = false; await note(Self.interruptedNote, kind: "status") }
         if Self.stopWords.contains(words) {
+            replyDue = nil; cutOff = false; heardBeforeCut = ""
             await cancelAnswer()
             guard !ended else { return }
             if state != .z2, state.isRunning { state = .z2; await client(["type": "state", "state": "Z2"]); await save() }
             await updateTurn { $0.kind = "abgebrochen" }
+            // "Vergiss das" after an order means: take it back.
+            if words.first == "vergiss", handed != nil { heard = text; await respond() }
             return
         }
         if case .refused = BrainResponder.classify(text) {
             // The assistant's own answer to it is cancelled; the server says the sentence of the concept.
+            replyDue = nil; cutOff = false; heardBeforeCut = ""
             await cancelAnswer { _ in false }
             guard !ended else { return }
             await updateTurn { $0.kind = "abgelehnt" }
             if state == .z2 { await move(.speechPause) }
             await note(Self.refusedText)
             await speak(Self.refusedText, .notice)
+            return
         }
+        await reply()
     }
 
     private func newTurn(kind: String) async {
@@ -875,8 +1049,10 @@ actor RealtimeConversation {
     }
 
     private func responseDone(_ r: [String: Any]) async {
-        let purpose = speaking
-        speaking = nil
+        // A cancelled answer was dealt with when it was cancelled; its late "done" must not end the one asked for since.
+        let cancelled = r["status"] as? String == "cancelled"
+        let purpose = cancelled ? nil : speaking
+        if !cancelled { speaking = nil }
         if purpose == .assistant { for i in voice.indices { voice[i].done = true } }
         lastActivity = now()
         if let usage = r["usage"] as? [String: Any] {
@@ -893,6 +1069,7 @@ actor RealtimeConversation {
             }
         }
         if ended { return }
+        if cancelled { await speakNext(); return }
         if purpose == .limit || purpose == .hangUp {
             await finish(purpose == .limit ? .z8 : .z11, reason: purpose == .limit ? "grenze" : (state == .z9 ? "stille" : "hoechstdauer"),
                          status: purpose == .limit ? ConversationService.limitStatus : nil)
@@ -924,6 +1101,8 @@ actor RealtimeConversation {
     func tick() async {
         guard !ended, let c = conversation else { return }
         let t = now()
+        // The transcript never came: answer what was heard anyway.
+        if let due = replyDue, t.timeIntervalSince(due) >= 5 { await reply() }
         if !longWarned, t.timeIntervalSince(c.startedAt) >= Self.warnAfter { longWarned = true; await speak(Self.longText, .notice) }
         if t.timeIntervalSince(c.startedAt) >= Self.maxDuration, speaking == nil { await speak(Self.hangUpText, .hangUp); return }
         guard speaking == nil, !muted, t.timeIntervalSince(lastActivity) >= Self.silenceAfter else { return }
