@@ -100,11 +100,10 @@ Karte `3C7CD471`, f-74f1adb9, Branch `k8/regelwerk-konzept`. Nur Konzept: `docs/
 - **Tests:** `web/tests/chat.test.ts` und `web/e2e/project-chat.spec.ts` („one done line“) zuerst rot, dann grün. Bilder: `docs/screenshots/6ce66748-done-line/`.
 
 
-## 23.12.2026: Holen ohne GitHub-App startet vom hochgeladenen Stand (Karte `C9EAE63B`, f-e75228b2, Branch `brain/pull-without-app-base-c9eae63b`; NICHT gemergt)
+## 23.12.2026: Holen ohne GitHub-App startet vom hochgeladenen Stand (Karte `C9EAE63B`, f-e75228b2, Branch `brain/pull-without-app-base-c9eae63b`; kein Deploy)
 
-- Skript fertig und lokal grün: `scripts/test-deploy-pull-apply.sh` (vorher rot: nicht hochgeladener Commit zurückgesetzt).
-- Serverteil (`startCommits`) und Test `testPullServerChangesNamesTheUploadedCommitAsStartOfTheBranch`: nur Syntax geprüft, **nie gebaut oder getestet** (kein `sparsam`-Platz bis 01:10).
-- Nächster Schritt: `sparsam swift test --filter 'DeployTargetTests|AgentManual|MCP'`, dann push, PR, bei grüner CI mergen. Kein Deploy.
+- `pull_server_changes` / `POST .../pull` nennen `startCommits`; `scripts/deploy-pull-apply.py` startet den Branch dort.
+- Geprüft: `scripts/test-deploy-pull-apply.sh` rot → grün; `testPullServerChangesNamesTheUploadedCommitAsStartOfTheBranch` rot → grün; `swift test --filter 'DeployTargetTests|AgentManual|MCP'` 306 Tests, 1 Fehler (Handbuchversion), danach `AgentManualTests` grün.
 
 ## 22.12.2026: „Holen“ öffnet den Pull Request sofort und setzt nichts Neueres zurück (Karte `E5A5DEC2`, f-be13c562, Branch `brain/deploy-pull-edit-role`; kein Deploy)
 
