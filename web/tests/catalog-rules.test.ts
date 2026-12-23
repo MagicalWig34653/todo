@@ -19,7 +19,33 @@ const REBUILT = [
 	'lib/components/SearchView.svelte',
 	...['ActivityView', 'CalendarScheduleDialog', 'CalendarView', 'CostsView', 'MilestonesPanel', 'PlanningView', 'TaskGraph', 'costs/Breakdown', 'costs/DayChart', 'costs/Settings', 'costs/Tiles', 'costs/Verdict'].map(
 		(name) => `lib/components/${name}.svelte`
-	)
+	),
+	// Seats, agents, Brain, "Now" and the flow view (card 6C4D0654).
+	'lib/components/AgentsView.svelte',
+	'lib/components/BrainView.svelte',
+	'lib/components/BrainAudio.svelte',
+	'lib/components/NowView.svelte',
+	'lib/components/now/NowActiveItem.svelte',
+	'lib/components/now/NowBlock.svelte',
+	'lib/components/now/NowProject.svelte',
+	'lib/components/now/NowTiles.svelte',
+	'lib/components/now/NowWaitingList.svelte',
+	'lib/components/now/ProjectMark.svelte',
+	'lib/components/pipeline/PipelineConnectors.svelte',
+	'lib/components/pipeline/PipelineDeployments.svelte',
+	'lib/components/pipeline/PipelineEntryFacts.svelte',
+	'lib/components/pipeline/PipelineOverview.svelte',
+	'lib/components/pipeline/PipelineVersions.svelte',
+	'lib/components/seats/BrainOrders.svelte',
+	'lib/components/seats/InstantSeatTile.svelte',
+	'lib/components/seats/QueueTile.svelte',
+	'lib/components/seats/SeatGroups.svelte',
+	'lib/components/seats/SeatTile.svelte',
+	'lib/components/seats/SeatsHeader.svelte',
+	'lib/components/seats/SeatsQueue.svelte',
+	'lib/components/seats/SeatsSection.svelte',
+	'lib/components/seats/SeatsVisibility.svelte',
+	'lib/components/seats/SharedSeatsBlock.svelte'
 ];
 const OWN_CONTROL = /<(button|input|select|textarea|dialog)\b/;
 /* The flat box of the old look: a rebuilt page takes Card or a surface class instead. */

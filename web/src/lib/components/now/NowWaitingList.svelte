@@ -22,11 +22,11 @@
 </script>
 
 {#if items.length > 0}
-	<ul class="bg-card shadow-card border-l-warning divide-y overflow-hidden rounded-xl border border-l-4">
+	<ul class="surface-module border-l-signal divide-y overflow-hidden rounded-2xl border-l-4">
 		{#each uniqueKeys(shown, (w) => w.kind + w.id) as { item: w, key } (key)}
 			<li class="flex flex-col gap-2 px-3 py-2.5 @lg:flex-row @lg:items-center @lg:gap-3" data-testid="now-waiting-item" data-kind={w.kind}>
 				<div class="flex min-w-0 flex-1 gap-2.5">
-					<span class="bg-warning-soft text-warning mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full">
+					<span class="bg-signal text-signal-ink mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full">
 						{#if w.kind === 'review'}<ClipboardCheck class="size-4" aria-hidden="true" />{:else}<MessageCircleQuestion class="size-4" aria-hidden="true" />{/if}
 					</span>
 					<div class="min-w-0 flex-1">
