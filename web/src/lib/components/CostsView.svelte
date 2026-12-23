@@ -96,7 +96,7 @@
 	<div class="flex flex-col gap-6">
 		{#if !data}
 			{#if loading}
-				<Card loading data-testid="costs-loading" />
+				<div class="flex flex-col gap-4" data-testid="costs-loading"><Card loading /><Card loading /><Card loading /></div>
 			{:else}
 				<div role="alert" class="flex flex-col items-start gap-2" data-testid="costs-error">
 					<p class="text-sm">{t('usage.error')}</p>

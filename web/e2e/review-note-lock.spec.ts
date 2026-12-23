@@ -66,7 +66,7 @@ async function openDetail(card: Card) {
 	return dialog().getByTestId('review');
 }
 async function openReviews() {
-	await page.goto('/overview');
+	await page.goto(`/project/${projectID}/overview`);
 	await page.getByTestId('cc-section-reviews').click();
 	await expect(page.getByTestId('review-toolbar')).toBeVisible();
 }

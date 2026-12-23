@@ -22,6 +22,8 @@ const FOR_YOU = [
 const REBUILT = [
 	'routes/catalog/+page.svelte',
 	...FOR_YOU,
+	'lib/components/dashboard/DashboardView.svelte',
+	'lib/components/dashboard/DashboardWidget.svelte',
 	...['AssigneeField', 'CardConversation', 'CardDetailBody', 'CardDetailDialog', 'CardDraft', 'CardExecution', 'CardHeader', 'CardPipeline', 'CardReport', 'CardSubtasks', 'CardTabEmpty', 'CardTabs', 'ChatField', 'ImageGallery', 'InlineEdit', 'Markdown', 'MarkdownInline', 'MarkdownTable', 'ReactionMarks', 'SideSection', 'TaskLive', 'TaskMilestone'].map((n) => `lib/components/card/${n}.svelte`),
 	...['FileViewer', 'FoldToggle', 'ZoomPane'].map((n) => `lib/components/files/${n}.svelte`),
 	...['TaskActivity', 'TaskAttachments', 'TaskComments', 'TaskCriteria', 'TaskDependencies', 'TaskLabels', 'TaskPanel', 'TaskPlanning'].map((n) => `lib/components/${n}.svelte`),
@@ -73,6 +75,9 @@ describe('rebuilt pages use the catalog only', () => {
 	it.each(REBUILT.slice(1))('%s draws no flat boxes of its own', (page) => {
 		expect(read(page)).not.toMatch(FLAT_BOX);
 	});
+	it.each(REBUILT.slice(1))('%s keeps every text at 12 px or more', (page) => {
+		expect(read(page)).not.toMatch(/\btext-\[(?:\d|1[01])px\]/);
+	});
 	it.each(REBUILT)('%s has no fixed colours', (page) => {
 		expect(read(page)).not.toMatch(FIXED_COLOUR);
 	});
@@ -102,4 +107,8 @@ it('the dot font is gone', () => {
 it.each(['docs/GESTALTUNG.md', 'CLAUDE.md'])('%s states the catalog rule', (file) => {
 	const text = readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8');
 	expect(text).toContain('Seiten nutzen nur Bausteine aus dem Katalog');
+});
+
+it('the calendar names a deadline by its date, not as an age (a deadline ahead read "just now")', () => {
+	expect(read('lib/components/CalendarView.svelte')).not.toMatch(/<Timestamp value=\{e\.dueAt\}/);
 });
