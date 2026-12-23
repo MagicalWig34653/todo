@@ -213,6 +213,7 @@ export const de = {
 	'calendar.more': '{count} weitere',
 	'calendar.loadFailed': 'Der Kalender konnte nicht geladen werden.',
 	'calendar.truncated': 'Es werden nicht alle Einträge gezeigt, das Limit wurde erreicht. Wähle einen kürzeren Zeitraum.',
+	'calendar.scrollHint': 'Weitere Tage: seitlich wischen oder scrollen.',
 	'calendar.keys': 'Tastatur: Pfeiltasten verschieben um 15 Minuten oder einen Tag, Umschalt plus Pfeil hoch oder runter ändert die Dauer, Eingabetaste öffnet „Start und Dauer“.',
 	'calendar.sidebar.title': 'Ohne Termin',
 	'calendar.sidebar.hint': 'Auf ein Zeitfenster ziehen oder mit der Eingabetaste einplanen. Zurückziehen entfernt den Termin.',

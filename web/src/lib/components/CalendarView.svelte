@@ -65,10 +65,12 @@
 	const monthWeeks = $derived(monthGrid(anchor).map((week) => week.map((day) => ({ day, ...dayEntries(entries, day) }))));
 	/** Phone: the week view is one day with the days of the week to tap; the data stays the week. */
 	let phone = $state(false);
-	/** Also one day where the seven columns (36rem) do not fit beside the sidebar, e.g. on a tablet: no day is cut off unseen. */
+	const dayView = $derived(phone && view === 'week');
 	let gridWidth = $state(0);
-	const narrow = $derived(phone || (gridWidth > 0 && gridWidth < 576));
-	const dayView = $derived(narrow && view === 'week');
+	/** The seven week columns (35.75rem) do not fit, e.g. on a tablet: the week scrolls sideways and says so. */
+	const weekScrolls = $derived(!phone && gridWidth > 0 && gridWidth < 572);
+	/** Seven month columns would cut the titles off: one row per day instead. */
+	const monthList = $derived(phone || (gridWidth > 0 && gridWidth < 576));
 	const selectedKey = $derived(civilKey(civilOf(anchor)));
 	const shown = $derived(dayView ? weekCols.filter((c) => civilKey(c.day) === selectedKey) : weekCols);
 	const cols = $derived(dayView ? '4rem minmax(0, 1fr)' : '4.25rem repeat(7, minmax(4.5rem, 1fr))');
@@ -263,7 +265,7 @@
 		onkeydown={(ev) => onKey(ev, e)}
 		onclick={() => openCard(e)}
 	>
-		<span class={['block truncate font-medium', e.status === 'done' && 'line-through']}>{e.title}</span>
+		<span class={['block font-medium', style ? 'truncate' : 'hyphens-auto [overflow-wrap:anywhere]', e.status === 'done' && 'line-through']}>{e.title}</span>
 		{@render marks(e)}
 	</div>
 {/snippet}
@@ -293,7 +295,7 @@
 		<Segmented
 			label={t('calendar.views')}
 			bind:value={view}
-			options={(['week', 'month'] as const).map((v) => ({ value: v, label: t(v === 'week' && narrow ? 'calendar.view.day' : `calendar.view.${v}`) }))}
+			options={(['week', 'month'] as const).map((v) => ({ value: v, label: t(v === 'week' && phone ? 'calendar.view.day' : `calendar.view.${v}`) }))}
 		/>
 	</div>
 
@@ -335,8 +337,9 @@
 		{/if}
 	</div>
 	<p class="text-muted-foreground text-xs max-sm:sr-only">{t('calendar.keys')}</p>
+	{#if view === 'week' && weekScrolls}<p class="text-muted-foreground text-xs" data-testid="calendar-scroll-hint">{t('calendar.scrollHint')}</p>{/if}
 
-	<div class="flex flex-col gap-4 lg:flex-row lg:items-start">
+	<div class="flex flex-col gap-4 xl:flex-row xl:items-start">
 		<div class="min-w-0 flex-1" bind:this={gridEl} bind:clientWidth={gridWidth} aria-busy={!loaded}>
 			{#if view === 'week'}
 				<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
@@ -396,8 +399,8 @@
 			{:else}
 				<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 				<div class="surface-module overflow-hidden rounded-2xl" data-testid="calendar-month" role="region" aria-label={title} tabindex="0">
-					<div class="grid grid-cols-7">
-						{#each range.days.slice(0, 7) as day (civilKey(day))}
+					<div class={['grid', monthList ? 'grid-cols-1' : 'grid-cols-7']}>
+						{#each monthList ? [] : range.days.slice(0, 7) as day (civilKey(day))}
 							<div class="label-mono border-b px-1.5 py-2 text-center">{new Intl.DateTimeFormat('de-DE', { timeZone: 'Europe/Berlin', weekday: 'short' }).format(dayStart(day))}</div>
 						{/each}
 						{#each monthWeeks as week (civilKey(week[0].day))}
@@ -407,22 +410,22 @@
 								<div
 									role="group"
 									aria-label={t('calendar.dropAllDay', { day: heading(cell.day) })}
-									class={['flex min-h-24 min-w-0 flex-col gap-0.5 border-t border-l p-1', other && 'bg-well', dropOver === `m${civilKey(cell.day)}` && 'bg-ui-accent-soft']}
+									class={['flex min-w-0 flex-col gap-0.5 border-t p-1', monthList ? (other ? 'hidden' : '') : 'min-h-24 border-l', other && 'bg-well', dropOver === `m${civilKey(cell.day)}` && 'bg-ui-accent-soft']}
 									data-testid="calendar-month-cell"
 									data-day={civilKey(cell.day)}
 									ondragover={(ev) => over(ev, `m${civilKey(cell.day)}`)}
 									ondragleave={() => (dropOver = null)}
 									ondrop={(ev) => drop(ev, { kind: 'allDay', day: cell.day })}
 								>
-									<span class={['self-start rounded-full px-1.5 font-mono text-xs', sameDay(cell.day, today) ? 'bg-signal text-signal-ink font-bold' : 'text-muted-foreground']} aria-current={todayAttr(cell.day)}>{cell.day.d}</span>
-									{#each [...cell.allDay, ...cell.timed].slice(0, MONTH_LIMIT) as e (e.taskID)}
+									<span class={['self-start rounded-full px-1.5 font-mono text-xs', sameDay(cell.day, today) ? 'bg-signal text-signal-ink font-bold' : 'text-muted-foreground']} aria-current={todayAttr(cell.day)}>{monthList ? heading(cell.day) : cell.day.d}</span>
+									{#each [...cell.allDay, ...cell.timed].slice(0, monthList ? undefined : MONTH_LIMIT) as e (e.taskID)}
 										{@render card(e, 'rounded px-1 py-0.5')}
 									{/each}
-									{#if cell.allDay.length + cell.timed.length > MONTH_LIMIT}
+									{#if !monthList && cell.allDay.length + cell.timed.length > MONTH_LIMIT}
 										<span class="text-muted-foreground text-xs">{t('calendar.more', { count: cell.allDay.length + cell.timed.length - MONTH_LIMIT })}</span>
 									{/if}
 									{#each cell.due as e (e.taskID)}
-										<span class="text-destructive truncate text-xs" data-testid="calendar-due" title={formatTimestamp(e.dueAt)}>{t('calendar.dueMark', { title: e.title })}</span>
+										<span class="text-destructive hyphens-auto text-xs [overflow-wrap:anywhere]" data-testid="calendar-due" title={formatTimestamp(e.dueAt)}>{t('calendar.dueMark', { title: e.title })}</span>
 									{/each}
 								</div>
 							{/each}
@@ -434,7 +437,7 @@
 
 		<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 		<aside
-			class={['surface-well w-full shrink-0 rounded-2xl p-3 lg:w-52', dropOver === 'side' && 'ring-ui-accent ring-2']}
+			class={['surface-well w-full shrink-0 rounded-2xl p-3 xl:w-52', dropOver === 'side' && 'ring-ui-accent ring-2']}
 			aria-labelledby="calendar-side-title"
 			data-testid="calendar-sidebar"
 			ondragover={(ev) => over(ev, 'side')}
