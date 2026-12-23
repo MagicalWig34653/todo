@@ -17,7 +17,7 @@
 	<select
 		data-slot="select"
 		bind:value
-		class="surface-key tactile tactile-sm aria-invalid:border-destructive focus-visible:ring-ring/40 h-9 w-full min-w-0 appearance-none rounded-xl border border-transparent py-1 pr-8 pl-3 text-sm font-medium outline-none focus-visible:ring-2 disabled:opacity-50"
+		class="surface-key tactile tactile-sm aria-invalid:border-destructive focus-visible:ring-ring/40 h-9 w-full min-w-0 appearance-none rounded-[0.75rem] border border-transparent py-1 pr-8 pl-3 text-sm font-medium outline-none focus-visible:ring-2 disabled:opacity-50"
 		disabled={disabled || loading}
 		aria-busy={loading || undefined}
 		{...rest}
