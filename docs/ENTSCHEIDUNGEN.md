@@ -1536,3 +1536,9 @@ Die Fortschrittsstriche standen unten in „Details“ und am Handy hinter „We
 
 - Textfeld (`ui/input`) und Auswahlfeld sind gleich hoch (36 px); `component-catalog.spec.ts` prüft das.
 - Grund: Filterleisten setzen beide nebeneinander, am Handy drückt jeder Pixel das Ergebnis unter die untere Leiste; Auftrag („Textfeld bleibt 36 px“). Auch die flache Form (`flat`, Board) ist 36 px.
+
+## 24.12.2026: Linos Anmerkungen zu EFFE3B3A gelten als erledigt, Umbau nicht gebaut (f-ec250545)
+
+- Technisch entschieden: Die Leiste oben und die untere Leiste bleiben wie in `main`. Ein fertiger Umbau (Kopf ganz weg, Assistent, „+“ und Konto unten; Commit `9db290a3`) ist zurückgenommen.
+- Grund: Bei Linos Anmerkung (23.12. 10:27) stand oben eine feste Leiste; die ist seit #290/#298 weg. Danach hat Lino die untere Leiste so behalten wollen (22:18, D20A6A81). Ob „weg“ auch den mitscrollenden Kopf meint, ist als Rückfrage offen.
+

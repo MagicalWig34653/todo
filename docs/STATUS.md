@@ -1,5 +1,11 @@
 # Status
 
+## 24.12.2026: Linos Anmerkungen zu Listen, Projekte, Suche, Eingang geprüft (Karte `EFFE3B3A`, f-ec250545; Branch `brain/v2-lists-rework-effe3b3a`; kein Deploy)
+
+- Kein neuer Oberflächencode: alle drei Anmerkungen vom 23.12. sind in `main`. Umschalter eckig (PR #290, #298), Handy-Leiste mit vier Bereichen und Suche (#290, #304; von Lino behalten, D20A6A81), die feste Leiste oben ist weg (#290, #298: der Kopf scrollt mit).
+- Prüfung: neuer Fall in `web/e2e/lists-design.spec.ts`.
+- Offen: Rückfrage, ob der mitscrollende Kopf reicht. Fertige Alternative „ganz ohne Kopf, Tasten unten“: Commit `9db290a3` (zurückgenommen).
+
 ## 23.12.2026: Nachbesserung „Ohne Ladezeiten“ nach der Abnahme (Karte `2ECC9F8C`, Branch `brain/pwa-instant-fix-2ecc9f8c`; kein Deploy)
 
 - Beantwortetes ist schon beim Abschicken überall weg; der Zähler springt nach einem Neuladen nicht zurück.
