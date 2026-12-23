@@ -9,6 +9,11 @@
 - Stand 23.12. 11:40: `board-v2` 15/15, `assignment` 18/18, `motion-loading` 5/5 und Katalogbilder (Mac, Linux je 18) lokal grün, die übrigen Board-nahen E2E grün im Lauf davor. `passkey-flow` (nur beratend) hängt unter Last bei „invited person“. Fälligkeit bricht neben den Strichen in Tag und Uhrzeit um und bleibt auch auf schmalen Karten im Feld. Danach `origin/main` (`c06598be`) eingemergt: 2132 Unit-Tests grün, 2 Laufzeit-Tests des Abhängigkeitsgraphen nur unter Last rot; E2E auf diesem Stand folgt nach dem Merge auf main.
 - Farben: Hellgrau ist eingemergt; Akzent und Ampelfarben kommen über `tokens.css`. Echte Geräte nicht geprüft.
 
+## 23.12.2026: Punktschrift Doto im Grundgerüst (`92A55DE9`, f-04a811c8, Branch `brain/v2-catalog-dotfont`; kein Deploy)
+
+- `--font-dot` / `type-dot` in `routes/layout.css`, neuer Baustein `ui/dot-text`; Seitenkopf, Punkte-Display und Drehregler nutzen Doto, Lizenz in `web/static/licenses/`.
+- Offen (nicht Teil des Katalogs): große Zahlen, die Seiten selbst setzen (`costs/Verdict`, `costs/Tiles`, `now/NowTiles`, `dashboard/DashboardView`), und die Projektüberschrift in `ProjectPage`.
+
 ## 23.12.2026: Nach „Holen“ stimmt die Übergabe auch für die Rolle Bearbeiten (Karte `D1F44114`, f-f452b05d, Branch `brain/pull-followups-d1f44114`; kein Deploy)
 
 - **Ursache:** Die PWA las zur Übergabe die Verbindungsliste (nur Verwalten) und deutete die Ablehnung als „keine Verbindung“.

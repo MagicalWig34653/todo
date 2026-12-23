@@ -33,6 +33,7 @@ Design-Bibliothek; Farben, Schrift und Bewegung nur über die gemeinsamen Variab
 | Drehregler-Anzeige | `dial` |
 | Zahlenzeilen | `stat-list` |
 | Seitenkopf | `page-header` |
+| Punktschrift mit Doppelpunkt | `dot-text` |
 | Kürzel | `avatar` |
 | Erklärung zu Seite oder Abschnitt | `explainer` |
 | Leerer Zustand | `empty-state` |
@@ -84,9 +85,14 @@ Gilt für alle Bausteine; die Werte kommen mit dem Übersicht-Auftrag in `tokens
 
 ## Schrift und Formen
 
-- Geist für Text und große Kennzahlen (dünn), Geist Mono für Abschnittsbeschriftungen (`label-mono`), Chips und IDs.
-  Selbst ausgeliefert (`@fontsource-variable/geist`, `geist-mono`, SIL OFL 1.1; Lizenzen in `web/static/licenses/`).
+- **Doto** (Punktschrift, `--font-dot`, Klasse `type-dot`: 800, `ROND` 100) nur für große Zahlen, Prozente, Timer und
+  Seitentitel ab etwa 32 px. Alles andere bleibt Geist, auch Aufgabentitel, Fragen, Knöpfe, Tabellen und Fließtext.
+  Fehlt ein Zeichen, greift Geist. Doppelpunkte nur über `ui/dot-text` (zwei runde Punkte, für Vorleser ein Doppelpunkt).
+- Geist für Text und kleinere Kennzahlen, Geist Mono für Abschnittsbeschriftungen (`label-mono`), Chips und IDs.
+- Alle Schriften liefert der eigene Server aus (`@fontsource-variable/doto` mit latin-ext, `geist`, `geist-mono`,
+  SIL OFL 1.1; Lizenzen in `web/static/licenses/`), kein Abruf bei Google oder einem CDN.
 - Tasten `rounded-xl`, Module `rounded-2xl`, Mulden `rounded-xl`/`rounded-2xl`.
+- Tastaturring auf Tasten: 3 px Umriss in der Textfarbe, 3 px Abstand (ein Schattenring verschwindet unter dem Tastenschatten).
 
 ## Bewegung (`lib/theme/motion.css`, Werte wörtlich aus `motion.html`)
 

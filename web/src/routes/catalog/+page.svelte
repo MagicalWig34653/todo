@@ -5,6 +5,7 @@
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Dial } from '#lib/components/ui/dial/index.js';
 	import { Legend } from '#lib/components/ui/legend/index.js';
+	import { DotText } from '#lib/components/ui/dot-text/index.js';
 	import { PageHeader } from '#lib/components/ui/page-header/index.js';
 	import { StatList } from '#lib/components/ui/stat-list/index.js';
 	import { Status } from '#lib/components/ui/status/index.js';
@@ -456,8 +457,14 @@
 		<PageHeader title="Hofladen-Webshop" overline="13 von 20 Aufgaben erledigt · 1 Frage an dich">
 			{#snippet actions()}<Button>Neue Aufgabe</Button>{/snippet}
 		</PageHeader>
+		<PageHeader title="Jahreshauptversammlungsvorbereitung Žilina–Łódź, Start 14:30" overline="Langer Titel" />
 	{/snippet}
-	{@render block('page-header', 'Seitenkopf', 'Eine Zeile Lage, der Titel groß und dünn, die Haupttaste rechts.', '<PageHeader title={project.name} overline={summary}>…</PageHeader>', heads)}
+	{@render block('page-header', 'Seitenkopf', 'Eine Zeile Lage, der Titel groß in Punktschrift, die Haupttaste rechts.', '<PageHeader title={project.name} overline={summary}>…</PageHeader>', heads)}
+
+	{#snippet dotTexts()}
+		<p class="type-dot text-[2.625rem] leading-none tabular-nums"><DotText text="14:30 · 67 %" /></p>
+	{/snippet}
+	{@render block('dot-text', 'Punktschrift', 'Nur große Zahlen und Seitentitel ab etwa 32 px. Uhrzeiten mit zwei runden Punkten.', '<p class="type-dot text-4xl"><DotText text={time} /></p>', dotTexts)}
 
 	{#snippet avatars()}
 		<div class="flex items-center gap-3"><Avatar name="Jonas Berger" /><Avatar name="Mara Lenz" size="sm" /><Avatar name="Team Hofgut" team /></div>
