@@ -1,5 +1,6 @@
 import { expect, test, type Page } from './support/systemprotokolle';
 import { signedInPage } from './support/session';
+import { expectWholeLogo } from './support/logo';
 
 // Card 2BBC71DF: the desktop navigation floats as two bodies, a device rail (talk key, day gauge, settings) and the side panel.
 // Needs a fresh backend database.
@@ -55,6 +56,16 @@ for (const [device, width, height] of [['desktop', 1280, 800], ['tablet', 768, 1
 		expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
 	});
 }
+
+test('the logo at the top of the rail is shown whole, light and dark', async () => {
+	await page.setViewportSize({ width: 1280, height: 800 });
+	for (const colorScheme of ['light', 'dark'] as const) {
+		await page.emulateMedia({ colorScheme });
+		await page.goto('/for-you');
+		await expectWholeLogo(page.getByTestId('device-rail').getByRole('img', { name: 'Todolino' }));
+	}
+	await page.emulateMedia({ colorScheme: null });
+});
 
 test('the day gauge shows today and cannot be operated', async () => {
 	await page.setViewportSize({ width: 1280, height: 800 });
