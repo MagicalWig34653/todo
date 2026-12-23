@@ -28,11 +28,11 @@ struct DashboardWidget: Content, Equatable {
 struct DashboardPreferences: Content, Equatable {
     var widgets: [DashboardWidget]
 
-    static let widgetIDs = ["greeting", "openTasks", "projects", "nextDone", "dueThisWeek", "activity", "utilization", "flow"]
+    static let widgetIDs = ["greeting", "openTasks", "projects", "forYou", "nextDone", "dueThisWeek", "activity", "utilization", "flow"]
     static let sizes: Set<String> = ["small", "medium", "large"]
     static let defaults = DashboardPreferences(widgets: widgetIDs.map { id in
         // Same order and sizes as the PWA's own defaults (web/src/lib/dashboard.ts).
-        DashboardWidget(id: id, visible: true, size: ["greeting", "openTasks", "flow"].contains(id) ? "large" : ["projects", "nextDone"].contains(id) ? "medium" : "small")
+        DashboardWidget(id: id, visible: true, size: ["greeting", "openTasks", "flow"].contains(id) ? "large" : id == "projects" ? "medium" : "small")
     })
 
     /// Strict validation: known unique ids, known sizes, exact keys, at most one entry per widget.

@@ -24,7 +24,7 @@ async function nav(name: string) {
 	if (['Heute', 'Anstehend', 'Als Nächstes', 'Eingang'].includes(name)) {
 		await area('Aufgaben');
 		await page.getByRole('tab', { name: new RegExp(`^${name}( \\d+)?$`) }).click();
-	} else if (name === 'Suche') await area('Suche');
+	} else if (name === 'Suche') await page.locator('[data-testid="area-search"]:visible, [data-testid="tab-search"]:visible').first().click();
 	else if (name === 'Aktivität') {
 		await area('Für dich');
 		await page.getByRole('navigation', { name: 'Weitere Ansichten' }).getByRole('link', { name, exact: true }).click();
@@ -1286,7 +1286,9 @@ test('mobile 390px: tab bar, area "Projekte", board and no horizontal page scrol
 	await expect(bottom).toBeVisible();
 	for (const view of ['Aufgaben', 'Suche', 'Projekte']) {
 		// "Projekte" may carry "n neu" (unread chat messages), the name then starts with the number.
-		await bottom.getByRole('button', { name: new RegExp(`^(\\d+ neu )?${view}$`) }).click();
+		// The search sits in the header, not in the bar.
+		if (view === 'Suche') await page.getByTestId('tab-search').click();
+		else await bottom.getByRole('button', { name: new RegExp(`^(\\d+ neu )?${view}$`) }).click();
 		await expect(page.getByTestId('view-heading')).toHaveText(view);
 		await waitForStableVisuals(page);
 		await noOverflow(view);
