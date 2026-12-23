@@ -4,7 +4,7 @@
 	import { api, type PlanningTask } from '#lib/api.js';
 	import { t, type MessageKey } from '#lib/i18n/index.js';
 	import { startLiveRefresh, sameList } from '#lib/liveRefresh.js';
-	import { attempt } from '#lib/notice.svelte.js';
+	import { attempt, notice } from '#lib/notice.svelte.js';
 	import { browserTimeZone } from '#lib/planning.js';
 	import { rememberView, seenView, viewStamp } from '#lib/viewCache.js';
 	import { ui } from '#lib/ui.svelte.js';
@@ -41,6 +41,8 @@
 	async function load() {
 		failed = false;
 		failed = !(await attempt(fetchItems)) && !loaded;
+		// One failure is said once: the list says it itself, so the message on top goes.
+		if (failed) notice.clear();
 	}
 	/** Background refresh: failures keep the shown list. */
 	const refresh = () => fetchItems().catch(() => undefined);
