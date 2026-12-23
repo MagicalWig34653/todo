@@ -1,7 +1,6 @@
 name: E2E branch (temporary, BAF8C338)
 
-# Temporary: full browser E2E and pictures for PR 276, removed before the merge. The branch changes only web/ and docs/,
-# so the backend image of the main commit it contains plus the web build of this commit is the final state.
+# Temporary: full browser E2E and pictures for PR 276 against an image built from this commit, removed before the merge.
 on:
   push:
     branches: [brain/v2-project-head]
@@ -15,12 +14,25 @@ concurrency:
   group: e2e-branch-baf8c338
   cancel-in-progress: true
 
-env:
-  BASE: '017aae8'
-
 jobs:
+  image:
+    name: image
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Build the image
+        run: docker build -t todo-backend:branch . && docker save -o "$RUNNER_TEMP/image.tar" todo-backend:branch
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: image
+          path: ${{ runner.temp }}/image.tar
+          retention-days: 1
+          compression-level: 1
+
   e2e:
     name: ${{ matrix.shard }}
+    needs: image
     strategy:
       fail-fast: false
       matrix:
@@ -31,18 +43,12 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           fetch-depth: 0
-      - name: Backend of the base commit equals this commit
-        run: git diff --exit-code --stat "$BASE" HEAD -- Sources Package.swift Package.resolved Dockerfile
-      - uses: docker/login-action@74a5d142397b4f367a81961eba4e8cd7edddf772 # v3.4.0
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-      - name: Pull the backend image of the base commit
-        run: |
-          echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}-backend:sha-$BASE" >> "$GITHUB_ENV"
-          for _ in $(seq 1 60); do docker pull -q "ghcr.io/${GITHUB_REPOSITORY,,}-backend:sha-$BASE" && exit 0; sleep 30; done
-          exit 1
+          name: image
+          path: ${{ runner.temp }}
+      - name: Load the image of this commit
+        run: docker load -i "$RUNNER_TEMP/image.tar" && echo "IMAGE=todo-backend:branch" >> "$GITHUB_ENV"
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
