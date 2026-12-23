@@ -357,10 +357,13 @@ struct PlanningService: Sendable {
     }
 
     /// All tasks in projects the actor may read (effective rights including teams).
-    func visibleTasks() async throws -> [TodoTask] {
+    /// `open`: only cards that are not done.
+    func visibleTasks(open: Bool = false) async throws -> [TodoTask] {
         let ids = try await access.visibleProjects().map { try $0.requireID() }
         guard !ids.isEmpty else { return [] }
-        return try await TodoTask.query(on: db).filter(\.$projectID ~~ ids).sort(\.$id).all()
+        let query = TodoTask.query(on: db).filter(\.$projectID ~~ ids).sort(\.$id)
+        if open { query.filter(\.$status != "done") }
+        return try await query.all()
     }
 }
 
