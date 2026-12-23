@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { prefetchTask } from '#lib/cardData.js';
+	import { firstOf, nearEnd, LANE_PAGE } from '#lib/longList.js';
 	import { uniqueKeys } from '#lib/keys.js';
 	import { tick } from 'svelte';
 	import { fade } from 'svelte/transition';
@@ -79,6 +81,10 @@
 		const open = showDone ? lane.tasks : lane.tasks.filter((x) => x.status !== 'done');
 		return onlyMine ? mineOnly(open, auth.user?.id, added) : open;
 	};
+	/** Cards drawn per lane so far (`longList`). */
+	let limits = $state<Record<string, number>>({});
+	const limitOf = (lane: Lane) => limits[lane.laneKey] ?? LANE_PAGE;
+	const showMore = (lane: Lane) => (limits[lane.laneKey] = limitOf(lane) + LANE_PAGE);
 	const laneTitle = (lane: Lane) => (lane.laneKey === 'none' ? t('board.noColumn') : lane.name);
 	const laneAdd = (lane: Lane) => real || lane.key === 'open';
 
@@ -384,6 +390,7 @@
 		data-review={inReview(task) ? '' : undefined}
 		data-late={late ? '' : undefined}
 		data-testid="board-card"
+		{@attach prefetchTask(task.id)}
 		draggable={real && canEdit}
 		ondragstart={(e: DragEvent) => { pressEnd(); startDrag(e, 'task', task.id); }}
 		ondragend={endDrag}
@@ -568,7 +575,7 @@
 
 			<!-- The list scrolls in its column; the negative margins leave room for rings and shadows of the cards. -->
 			<div class="flex min-h-12 flex-1 flex-col gap-3 menu:-mx-2.5 menu:-mt-1 menu:-mb-2.5 menu:gap-[11px] menu:scroll-fade menu:overflow-y-auto menu:rounded-b-[20px] menu:px-2.5 menu:pt-1 menu:pb-4 min-[85rem]:-mx-3 min-[85rem]:-mb-3 min-[85rem]:px-3" data-cards data-testid="lane-cards">
-				{#each visible(lane) as task (task.id)}
+				{#each firstOf(visible(lane), limitOf(lane), added) as task (task.id)}
 					<!-- svelte-ignore a11y_click_events_have_key_events -->
 					<div
 						animate:flip={{ duration: motionMs(200) }}
@@ -583,6 +590,14 @@
 					>{@render card(lane, task)}</div>
 				{/each}
 				{#if cardIndicatorEnd(lane)}<div class="bg-foreground h-0.5 rounded-full" aria-hidden="true"></div>{/if}
+				{#if visible(lane).length > limitOf(lane)}
+					<!-- Finished cards only on request; open ones follow while scrolling. -->
+					{#key limitOf(lane)}
+						<div class="flex shrink-0 justify-center" {@attach lane.isDone ? undefined : nearEnd(() => showMore(lane))}>
+							<Button variant="ghost" size="sm" onclick={() => showMore(lane)} data-testid="lane-more">{t('common.more')}</Button>
+						</div>
+					{/key}
+				{/if}
 				{#if visible(lane).length === 0 && !drag}<p class="text-text-2 px-1 text-xs">{t('board.empty')}</p>{/if}
 				{#if laneAdd(lane) && canEdit}
 					<form

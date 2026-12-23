@@ -298,6 +298,8 @@
 					</EmptyState>
 				</div>
 			{:else}
+				<!-- Its own box per layout: kept across them it would move with the new padding and count as a jump. -->
+				{#key taskLists}
 				<div class={['mx-auto', taskLists ? 'max-w-none' : view === 'home' ? 'max-w-[1460px]' : view === 'pipeline' ? 'max-w-[1460px]' : view === 'costs' ? 'max-w-5xl' : 'max-w-4xl']}>
 					{#if view === 'forYou'}
 						<ForYouView onview={go} onchat={openChat} />
@@ -325,6 +327,7 @@
 						{#await import('./SettingsView.svelte')}{@render viewSkeleton()}{:then m}<m.default area={routeArea} onarea={accountArea} onproject={openProject} />{/await}
 					{/if}
 				</div>
+				{/key}
 			{/if}
 		</main>
 		</div>

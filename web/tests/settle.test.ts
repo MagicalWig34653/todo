@@ -56,6 +56,17 @@ describe('settle', () => {
 		settle.forget('question:f');
 	});
 
+	it('goneProjects names the project of each done entry, so its mark in the sidebar drops too (card 2ECC9F8C)', async () => {
+		const asked = Date.now();
+		await vi.advanceTimersByTimeAsync(1);
+		const run = settle.run('question:p', 'Beantwortet', async () => true, undefined, 'project1');
+		await vi.advanceTimersByTimeAsync(CONFIRM_MS + COLLAPSE_MS);
+		expect(await run).toBe(true);
+		expect(settle.goneProjects('question:', asked)).toEqual(['project1']);
+		expect(settle.goneProjects('question:', Date.now())).toEqual([]);
+		settle.forget('question:p');
+	});
+
 	it('holds a done entry while a dialog is open: the list behind reloads only after it closes (card 82DC34E0)', async () => {
 		let open = true;
 		vi.stubGlobal('document', { querySelector: (sel: string) => (open && sel.includes('dialog') ? {} : null) });

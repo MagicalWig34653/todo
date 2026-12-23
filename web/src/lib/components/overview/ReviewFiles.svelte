@@ -76,7 +76,7 @@
 					<Card class="flex h-full flex-col overflow-hidden rounded-xl p-0">
 					{#if isImage(a.mediaType)}
 						<Button variant="ghost" class="block h-auto w-full rounded-none p-0" tabindex={-1} aria-label={`${t('files.view')}: ${a.filename}`} onclick={() => (viewing = a)}>
-							<img src={api.attachmentPreviewURL(a.id)} alt={t('attachments.preview', { name: a.filename })} class={['bg-muted w-full', tiles ? 'aspect-[4/3]' : 'max-h-64', 'object-contain']} loading="lazy" />
+							<img src={tiles ? api.attachmentThumbURL(a.id) : api.attachmentPreviewURL(a.id)} alt={t('attachments.preview', { name: a.filename })} class={['bg-muted w-full', tiles ? 'aspect-[4/3]' : 'max-h-64', 'object-contain']} loading="lazy" />
 						</Button>
 					{:else if tiles}
 						<Button variant="ghost" class="bg-muted text-muted-foreground aspect-[4/3] h-auto w-full rounded-none" tabindex={-1} aria-label={`${t('files.view')}: ${a.filename}`} onclick={() => (viewing = a)}>

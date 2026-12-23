@@ -178,8 +178,9 @@ test('on the phone nothing of the chosen project reaches OpenAI, the other proje
 	expect(await tool('t3', 'next_item')).toContain('2 Einträge aus Nur-lokal-Projekten lese ich über OpenAI nicht vor');
 	await tool('t4', 'end_conversation');
 	const summary = admin.getByTestId('phone-summary');
-	await expect(summary).toContainText('davon 2 aus Nur-lokal-Projekten');
-	await expect(summary).toContainText('Steuerbescheid (nur lokal)');
+	// Only the number, no list (card 484EFAA9).
+	await expect(summary).toContainText('2 Einträge aus Nur-lokal-Projekten warten in Todolino.');
+	await expect(summary).not.toContainText('Steuerbescheid');
 	await summary.scrollIntoViewIfNeeded();
 	await phoneShot('phone-summary');
 });
