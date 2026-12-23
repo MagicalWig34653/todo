@@ -33,12 +33,17 @@ let calls = 0;
 const numbers: Record<string, unknown> = {};
 
 async function post<T = { id: string }>(path: string, data: unknown): Promise<T> {
-	const r = await page.request.post(path, { ...json, data });
+	let r = await page.request.post(path, { ...json, data });
+	// SQLite answers 500 "database is locked" when many writes of the seeding meet; a busy write was not made.
+	for (let attempt = 0; r.status() === 500 && attempt < 5; attempt++) {
+		await page.waitForTimeout(300);
+		r = await page.request.post(path, { ...json, data });
+	}
 	expect(r.status(), `${path}: ${await r.text()}`).toBeLessThan(300);
 	return (await r.json()) as T;
 }
 /** Runs `work` for 0..n-1, `width` at a time (the server allows only a few uploads at once). */
-async function many(n: number, work: (i: number) => Promise<unknown>, width = 8) {
+async function many(n: number, work: (i: number) => Promise<unknown>, width = 4) {
 	let i = 0;
 	await Promise.all(Array.from({ length: width }, async () => {
 		while (i < n) await work(i++);
