@@ -325,30 +325,6 @@ input[data-slot='checkbox']:checked {
 	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 8.5l3 3 6-7'/%3E%3C/svg%3E");
 }
 
-/*
- * Glow ("Leuchteffekt"): <html data-glow="off|subtle|medium|strong">. --glow-color is set by lib/theme.svelte.ts from the accent.
- * Halos only decorate primary actions; they never change text or focus colours.
- */
-:root {
-	--glow-color: var(--ui-accent);
-	--glow-r: 0px;
-	--glow-a: 0%;
-}
-:root[data-glow='subtle'] {
-	--glow-r: 10px;
-	--glow-a: 24%;
-}
-:root[data-glow='medium'] {
-	--glow-r: 16px;
-	--glow-a: 38%;
-}
-:root[data-glow='strong'] {
-	--glow-r: 22px;
-	--glow-a: 50%;
-}
-:root:not([data-glow='off']) .glow-accent {
-	box-shadow: 0 0 var(--glow-r) color-mix(in srgb, var(--glow-color) var(--glow-a), transparent);
-}
 /* Keys carry shadows that swallow a ring: a strong outline in the text colour (element catalog). */
 .tactile:not(.talk-key):focus-visible,
 .tactile-flat:focus-visible,

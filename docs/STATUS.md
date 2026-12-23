@@ -67,6 +67,13 @@
 - Verbindungen (`DB_CONNECTIONS`), Kompression, ETag für Listen, Server-Timing, schlanke Listen (`compact`, `doneLimit`, `status=done&limit&offset`), schnellere Übersicht. Prüfungen: `ResponseDeliveryTests`.
 - Offen: CI-Grenzwerte nach der Nachmessung; die PWA nutzt `size=small`/`compact` noch nicht (Karte `2ECC9F8C`).
 
+## 23.12.2026: Linos Notizen zu Akzent und Seitenhülle, Nachforderung Katalog (`92A55DE9`, f-04a811c8, Branch `brain/v2-catalog-followup`; kein Deploy)
+
+- Fester Akzent ohne Leuchteffekt, eckige Umschalter-Taste; Farbschema am Handy zweizeilig statt über den Rahmen. Handy-Kopf, Handy-Leiste und der Ort von „Neue Aufgabe“ (seit #304 rundes „+“ unter der Sprechtaste) kommen aus der Politurrunde, deren Fassung beim Zusammenführen übernommen wurde.
+- `ui/tabs` („Reiter“) ist neu und in `TasksView` eingesetzt; die Projektreiter gibt es seit #290 nicht mehr (Menü im Projektkopf).
+- Neuer Baustein `ui/radio`; „Überfällig“ und Rauten auf dunklem Glas und dunklen Karten über die Farben aus #289 lesbar; Lädt/Leer/Fehler nicht mehr breiter als die Nachbarn.
+- Offen: `radio` noch auf keiner Seite (`ProjectSelectionPicker`), Abstände auf den Seiten selbst, Server/MCP nehmen `accent`/`glow` noch an.
+
 ## 22.12.2026: „Für dich“ im neuen Design (`5ED46CE1`, f-b9cde45b, Branch `brain/v2-for-you`; kein Deploy)
 
 - Seite samt Fragen, Reviews, Bestätigungen, Anfragen und Beiträgen nutzt nur Katalog-Bausteine (`Card`, `Button`, `Status`, `Badge`, `Segmented`, `Ticks`); die Seite steht in `REBUILT` (`web/tests/catalog-rules.test.ts`). Keine Funktion entfällt. Nur PWA.

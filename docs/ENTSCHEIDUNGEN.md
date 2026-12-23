@@ -1448,6 +1448,13 @@ Die Fortschrittsstriche standen unten in „Details“ und am Handy hinter „We
 - Eigene Variable `--font-dot` und Klasse `type-dot`; Dateien aus `@fontsource-variable/doto` (latin und latin-ext) im eigenen Build. Grund: austauschbar an einer Stelle, kein fremder Dienst.
 - Doppelpunkt: Das Zeichen bleibt im Text, zwei runde Punkte werden darüber gezeichnet (`ui/dot-text`). Grund: Vorlesen, Kopieren und Suchen bleiben unverändert. Gilt auch für Doppelpunkte in Seitentiteln.
 
+## 23.12.2026: Fester Akzent und Seitenhülle (Lino, Karte 92A55DE9, f-04a811c8)
+
+- Akzent fest orange, Ampelfarben als Statusfarben; Farbwahl und Leuchteffekt entfallen. PWA und Vorab-Skript ignorieren gespeicherte Werte und senden `orange`/`off`; Server und MCP nehmen die Felder weiter an (offen).
+- „Neue Aufgabe“ oben rechts ist durch Linos Entscheidung von 16:10 ersetzt (rundes „+“ unter der Sprechtaste, #304).
+- Am Handy bleibt oben keine Leiste stehen: der Kopf scrollt mit. Aufbau von Kopf und Handy-Leiste nach der Politurrunde (#290, Karte 3B035C44): Suche als runde Taste neben den vier Bereichen.
+- Die Taste in Umschaltern ist eckig wie ihr Rahmen.
+
 ## 23.12.2026: CI baut einmal, Tests in vier Gruppen (Karte 87DEF800, f-e43c1b9b)
 
 - Entscheidung: `ci.yml` baut App und Test-Binary in einem Job (`swift build --build-tests`) und gibt beides als Artefakt weiter. Vier Test-Jobs führen je einen Teil der Testklassen aus (`scripts/ci-test-shard.sh`), die Backend-E2E-Skripte laufen daneben in einem eigenen Job. Neue Testklassen verteilen sich von selbst; führt ein Teil weniger Tests aus als zugeteilt, ist er rot.

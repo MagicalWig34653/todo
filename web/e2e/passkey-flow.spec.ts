@@ -1337,32 +1337,27 @@ test('appearance settings persist locally and in the account', async () => {
 		await page.locator('section:has(> [data-testid="appearance"])').screenshot({ path: `${SHOTS}/darstellung-hell.png` });
 	}
 
+	// On a phone every colour scheme stays inside its frame.
+	const desktop = page.viewportSize()!;
+	await page.setViewportSize({ width: 360, height: 780 });
+	expect(await page.getByRole('radiogroup').filter({ has: page.getByTestId('mode-dark') }).evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+	await page.setViewportSize(desktop);
+
 	await page.getByTestId('mode-dark').click();
-	await page.getByTestId('accent-teal').click();
-	await page.getByTestId('glow-strong').click();
 	await page.getByTestId('transparency-toggle').check();
 	await expect(html).toHaveClass(/dark/);
-	await expect(html).toHaveAttribute('data-glow', 'strong');
 	await expect(html).toHaveAttribute('data-transparency', 'reduced');
-	await expect(page.getByTestId('accent-current')).toHaveText('Aktuell: #0D9488');
-	await expect(page.getByTestId('appearance-sync')).toHaveAttribute('data-state', 'saved');
-
-	await page.getByTestId('accent-hex').fill('zzz');
-	await page.getByTestId('accent-apply').click();
-	await expect(page.getByTestId('accent-invalid')).toBeVisible();
-	await page.getByTestId('accent-hex').fill('#B45309');
-	await page.getByTestId('accent-apply').click();
-	await expect(page.getByTestId('accent-current')).toHaveText('Aktuell: #B45309');
+	// The accent is fixed orange and there is no glow: nothing to pick.
+	await expect(page.locator('[data-testid^="accent-"], [data-testid^="glow-"]')).toHaveCount(0);
 	await expect(page.getByTestId('appearance-sync')).toHaveAttribute('data-state', 'saved');
 
 	// the account holds the values
 	const stored = await page.evaluate(async () => (await fetch('/v1/me/preferences')).json());
-	expect(stored.appearance).toMatchObject({ colorScheme: 'dark', accent: 'custom', accentCustomHex: '#B45309', glow: 'strong' });
+	expect(stored.appearance).toMatchObject({ colorScheme: 'dark', accent: 'orange', glow: 'off' });
 
 	// pre-paint: the cached choice is applied before the app starts
 	await page.reload();
 	await expect(html).toHaveClass(/dark/);
-	await expect(html).toHaveAttribute('data-glow', 'strong');
 
 	if (SHOTS) {
 		await page.goto('/settings/appearance');
@@ -1373,9 +1368,6 @@ test('appearance settings persist locally and in the account', async () => {
 	await page.evaluate(() => localStorage.clear());
 	await page.reload();
 	await expect(html).toHaveClass(/dark/, { timeout: 10_000 });
-	await expect(html).toHaveAttribute('data-glow', 'strong');
-	await page.goto('/settings/appearance');
-	await expect(page.getByTestId('accent-current')).toHaveText('Aktuell: #B45309');
 	await page.setViewportSize({ width: 1280, height: 720 });
 });
 
