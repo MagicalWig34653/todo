@@ -1299,7 +1299,7 @@ Konzept `docs/konzept-regelwerk.md`, noch nicht gebaut; F1–F7 darin entscheide
 
 ## 22.12.2026: Board im v2-Design (Karte 9E99565E)
 
-- Der Ansichtswechsel Board/Liste/Graph steht als Umschalter im Kopf der Projektseite und nicht mehr im Menü „Anzeige“. Grund: Vorlage v2, und jede Funktion genau einmal.
+- Kopf, Reiter und Ansichtswechsel der Projektseite kommen aus Karte BAF8C338 (Abschnitt „Projektkopf“): der Umschalter steht neben den Reitern. Die Board-Karte baut keinen eigenen Kopf.
 - Der Umschalter erscheint nur beim Reiter „Aufgaben“; die Übersicht hat ihren eigenen (Kanban/Liste), zwei übereinander wären verwirrend.
 - „Überfällig“ steht als Wort mit Warnzeichen auf der Karte, nie nur als rote Farbe (Vorgabe Ampelfarben 22.12. 20:58). Die Farbwerte dazu (Akzent `#ff4f1f`, Ampel) kommen mit dem Übersicht-Auftrag über `tokens.css`; das Board nutzt nur die Tokens.
 - Abweichung von der Vorlage: kein eigener Knopf „+ Neue Aufgabe“ im Kopf. Grund: Anlegen gibt es schon in der Seitenleiste („Aufgabe erstellen“, am Handy „+“); jede Aktion genau einmal.

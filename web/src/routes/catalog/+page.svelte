@@ -14,7 +14,6 @@
 	import { CheckToggle } from '#lib/components/ui/check-toggle/index.js';
 	import { CountScreen } from '#lib/components/ui/count-screen/index.js';
 	import { Swatch } from '#lib/components/ui/swatch/index.js';
-	import { Tabs } from '#lib/components/ui/tabs/index.js';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
 	import { Dialog } from '#lib/components/ui/dialog/index.js';
 	import { DotDisplay } from '#lib/components/ui/dot-display/index.js';
@@ -365,7 +364,6 @@
 				<Swatch color="var(--signal)" aria-label="Gelb" />
 				<Swatch color="var(--alert)" aria-label="Orange" />
 			</div>
-			<Tabs label="Beispielreiter" value="tasks" tabs={[{ value: 'tasks', label: 'Aufgaben' }, { value: 'chat', label: 'Chat' }]} onchange={() => {}} />
 			<div class="flex flex-wrap items-center gap-2" data-testid="swatch-states">
 				<span class="label-mono">Überfahren, gedrückt, Fokus, gesperrt</span>
 				<Swatch color="var(--signal)" data-state="hover" aria-label="Gelb, überfahren" />
@@ -373,13 +371,9 @@
 				<Swatch color="var(--signal)" data-state="focus" aria-label="Gelb, Fokus" />
 				<Swatch class="opacity-50" color="var(--signal)" disabled aria-label="Gelb, gesperrt" />
 			</div>
-			<div class="flex flex-wrap items-center gap-4" data-testid="tab-states">
-				<span class="label-mono">Reiter: überfahren, gedrückt, Fokus</span>
-				<Tabs label="Reiterzustände" value="none" tabs={[{ value: 'hover', label: 'Überfahren', state: 'hover' }, { value: 'pressed', label: 'Gedrückt', state: 'pressed' }, { value: 'focus', label: 'Fokus', state: 'focus' }]} onchange={() => {}} />
-			</div>
 		</div>
 	{/snippet}
-	{@render block('swatch-tabs', 'Farbfeld und Reiter', 'Farben wählen; zwischen Bereichen einer Seite wechseln.', '<Swatch color={c} selected />  <Tabs tabs={…} value="tasks" />', picks)}
+	{@render block('swatch-tabs', 'Farbfeld', 'Farben wählen.', '<Swatch color={c} selected />', picks)}
 
 	{#snippet badges()}
 		<div class="flex flex-wrap items-start gap-6">
