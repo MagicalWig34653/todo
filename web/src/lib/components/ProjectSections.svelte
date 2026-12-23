@@ -145,7 +145,7 @@
 </script>
 
 {#snippet sectionToggle(open: boolean, toggle: () => void, label: string)}
-	<Button variant="ghost" size="icon-xs" class="hit-area text-muted-foreground aria-expanded:bg-transparent" aria-label={t('common.toggleSection', { name: label })} aria-expanded={open} onclick={toggle}>
+	<Button variant="ghost" size="icon-xs" class="hit-area tactile-row text-muted-foreground aria-expanded:bg-transparent" aria-label={t('common.toggleSection', { name: label })} aria-expanded={open} onclick={toggle}>
 		<ChevronDown class={['size-4 transition-transform', !open && '-rotate-90']} aria-hidden="true" />
 	</Button>
 {/snippet}
@@ -171,7 +171,7 @@
 	<div class={sectionHead}>
 		<h2 class="label-mono">{t('projects.mine')}</h2>
 		<span class="flex items-center gap-0.5">
-			<Button variant="ghost" size="icon-xs" class="hit-area" aria-label={t('projects.addProject')} data-testid="add-project" onclick={() => openAdd()}>
+			<Button variant="ghost" size="icon-xs" class="hit-area tactile-row" aria-label={t('projects.addProject')} data-testid="add-project" onclick={() => openAdd()}>
 				<Plus class="size-4" aria-hidden="true" />
 			</Button>
 			{@render sectionToggle(projectsOpen, () => (projectsOpen = !projectsOpen), t('projects.mine'))}
@@ -215,7 +215,7 @@
 			<ul>
 				{#each workspace.teams as team (team.id)}
 					<li>
-						<Button variant="ghost" class="text-foreground/85 h-auto min-h-9 w-full justify-start gap-2.5 px-2.5 font-medium" onclick={() => onteams(team.id)}>
+						<Button variant="ghost" class="tactile-row text-foreground/85 h-auto min-h-9 w-full justify-start gap-2.5 px-2.5 font-medium" onclick={() => onteams(team.id)}>
 							<Users class="text-muted-foreground size-[18px] shrink-0" aria-hidden="true" /><span class="truncate">{team.name}</span>
 						</Button>
 					</li>

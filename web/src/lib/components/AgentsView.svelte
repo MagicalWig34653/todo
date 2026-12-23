@@ -25,6 +25,8 @@
 	let pairing = $state<Pairing | null>(null);
 	let devices = $state<RunnerDevice[]>([]);
 	let devicesLoaded = $state(false);
+	let devicesFailed = $state(false);
+	let jobsFailed = $state(false);
 	let jobs = $state<JobListItem[]>([]);
 	let jobsNext = $state<string | null>(null);
 	let jobsLoaded = $state(false);
@@ -58,12 +60,25 @@
 	const projectName = (id: string) => workspace.projects.find((p) => p.id === id)?.name ?? t('agents.unknownProject');
 
 	async function loadDevices() {
-		devices = await api.listDevices();
+		devicesFailed = false;
+		try {
+			devices = await api.listDevices();
+		} catch (e) {
+			devicesFailed = true;
+			throw e;
+		}
 		devicesLoaded = true;
 	}
 	async function loadJobs(more = false) {
 		const my = more ? generation : ++generation;
-		const page = await api.listJobs({ state: stateFilter, before: more ? jobsNext : null, limit: 20 });
+		jobsFailed = false;
+		let page;
+		try {
+			page = await api.listJobs({ state: stateFilter, before: more ? jobsNext : null, limit: 20 });
+		} catch (e) {
+			jobsFailed = true;
+			throw e;
+		}
 		if (my !== generation) return;
 		jobs = more ? [...jobs, ...page.items] : page.items;
 		jobsNext = page.nextCursor ?? null;
@@ -84,6 +99,7 @@
 				if (!sameList(jobs, page.items)) jobs = page.items;
 				jobsNext = page.nextCursor ?? null;
 			}
+			devicesLoaded = jobsLoaded = true;
 		});
 	});
 	$effect(() => {
@@ -195,7 +211,14 @@
 	</Panel>
 
 	<Panel title={t('agents.devicesTitle')}>
-		{#if !devicesLoaded}<LoadingPlaceholder label={t('common.loading')} testid="devices-loading" blocks={['col-span-2 h-14']} />{/if}
+		{#if !devicesLoaded && devicesFailed}
+			<div class="flex flex-wrap items-center gap-3 text-sm" role="alert" data-testid="devices-failed">
+				<p class="text-destructive">{t('common.loadFailed')}</p>
+				<Button variant="outline" size="sm" onclick={() => attempt(reload)}>{t('common.retry')}</Button>
+			</div>
+		{:else if !devicesLoaded}
+			<LoadingPlaceholder label={t('common.loading')} testid="devices-loading" blocks={['col-span-2 h-14']} />
+		{/if}
 		{#if devicesLoaded && devices.length === 0}<p class="text-muted-foreground text-sm">{t('agents.devicesEmpty')}</p>{/if}
 		<ul class="flex flex-col gap-2" data-testid="device-list">
 			{#each devices as d (d.id)}
@@ -327,7 +350,14 @@
 				</Select>
 			</label>
 		{/snippet}
-		{#if !jobsLoaded}<LoadingPlaceholder label={t('common.loading')} testid="jobs-loading" blocks={['col-span-2 h-14']} />{/if}
+		{#if !jobsLoaded && jobsFailed}
+			<div class="flex flex-wrap items-center gap-3 text-sm" role="alert" data-testid="jobs-failed">
+				<p class="text-destructive">{t('common.loadFailed')}</p>
+				<Button variant="outline" size="sm" onclick={() => attempt(reload)}>{t('common.retry')}</Button>
+			</div>
+		{:else if !jobsLoaded}
+			<LoadingPlaceholder label={t('common.loading')} testid="jobs-loading" blocks={['col-span-2 h-14']} />
+		{/if}
 		{#if jobsLoaded && jobs.length === 0}<p class="text-muted-foreground text-sm">{t('agents.jobsEmpty')}</p>{/if}
 		<ul class="flex flex-col gap-2" data-testid="job-list">
 			{#each jobs as j (j.job.id)}
