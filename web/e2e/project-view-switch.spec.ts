@@ -116,11 +116,21 @@ test('first visit: the switch appears once, already complete', async () => {
 		await held;
 		await route.continue();
 	});
+	// The loading state as three pictures: the page before, while the targets are read, afterwards.
+	const picture = async (name: string) => {
+		if (!shots) return;
+		mkdirSync(shots, { recursive: true });
+		await waitForStableVisuals(page);
+		await page.screenshot({ path: `${shots}/view-switch-loading-${name}.png` });
+	};
+	await picture('1-before');
 	await page.goto(`/project/${fresh}`);
 	await expect(page.getByTestId('project-content')).toBeVisible();
 	await expect(page.getByTestId('view-switch')).toBeHidden();
+	await picture('2-during');
 	release();
 	await expect(segments()).toHaveText(['Board', 'Liste', 'Chat', 'Deploy']);
+	await picture('3-after');
 	await page.unroute(targets);
 });
 
