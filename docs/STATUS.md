@@ -5,6 +5,13 @@
 - `--font-dot` / `type-dot` in `routes/layout.css`, neuer Baustein `ui/dot-text`; Seitenkopf, Punkte-Display und Drehregler nutzen Doto, Lizenz in `web/static/licenses/`.
 - Offen (nicht Teil des Katalogs): große Zahlen, die Seiten selbst setzen (`costs/Verdict`, `costs/Tiles`, `now/NowTiles`, `dashboard/DashboardView`), und die Projektüberschrift in `ProjectPage`.
 
+## 23.12.2026: Nach „Holen“ stimmt die Übergabe auch für die Rolle Bearbeiten (Karte `D1F44114`, f-f452b05d, Branch `brain/pull-followups-d1f44114`; kein Deploy)
+
+- **Ursache:** Die PWA las zur Übergabe die Verbindungsliste (nur Verwalten) und deutete die Ablehnung als „keine Verbindung“.
+- **Jetzt:** Der Server nennt die eine Verbindung (`contracts/connections.yaml` 1.16.0, [Entscheidung](ENTSCHEIDUNGEN.md)); ein Fehler beim Fragen wird als solcher gesagt.
+- **Tests:** `TaskConnectionAssigneeTests`, `web/tests/deploy-branch.test.ts`, `web/e2e/deploy-targets.spec.ts` (Rolle Bearbeiten, echter SFTP-Server).
+- **Offen:** wirkt erst nach einem Server-Update (bei Lino). `C9EAE63B` ist getrennt erledigt (PR #268).
+
 ## 23.12.2026: Einstellungen, Teams, Freigaben und Zugriff im neuen Design (`D4415A81`, f-55fc57ff, PR #264; kein Deploy)
 
 - `SettingsView`, `AccessOverview`, `TeamsView`, `SharingPanel`, `NotificationSettings`, `EmailSettings`, `OAuthGrants` und `components/settings/` nutzen Katalog-Bausteine; alle Funktionen und Testkennungen bleiben.
@@ -25,11 +32,18 @@
 - Neu: `web/e2e/v2-pages.spec.ts` (Bausteine, Breiten 1280/820/390, hell und dunkel; `V2_SHOTS` schreibt die Bilder).
 - Nachweis 23.12. (f-72ded959): vitest 1731/1731, svelte-check 0 Fehler; volle E2E lokal einmal (145 Specs, Chromium), Wiederholung der betroffenen nach dem Einmergen. Rot bleibt nur `settings-pages.spec.ts:150` (Taste in `AdminAccounts`, seit dem Katalog-Merge auch auf `main` rot, nicht Teil dieser Karte). Bilder: `docs/screenshots/v2-seiten/`.
 
+## 23.12.2026: Nacharbeit nach Abnahme zu `6C4D0654` (f-72ded959, Branch `brain/v2-seats`; kein Deploy)
+
+- Behoben: gelbes „Wartet auf dich“ und gleiche Seitenüberschrift in der Fluss-Ansicht, „läuft“ nicht mehr orange-rot, eigenes Zeichen für „Gesperrt“, „Live“ linksbündig auf dem Handy, Ladefehler bei Agenten mit „Erneut versuchen“.
+- Tests: `web/tests/v2-findings.test.ts` (vorher rot); `web/e2e/v2-pages.spec.ts` um Gespräch mit Brain-Antwort, unteren Teil von „Jetzt“, Geräte und Aufträge, Lade- und Fehlerzustand erweitert.
+- Nachweis: vitest 2118/2118, svelte-check 0 Fehler, betroffene E2E lokal (Chromium) grün bis auf `brain-channel.spec.ts:60` (Link „Überblick“ auf der Startseite, schon auf `main` rot). Bilder neu in `docs/screenshots/v2-seiten/`, dazu `jetzt-unten-*` und `zustaende-hellgrau.png`. Ungeprüft: 320 px und Tastatur für Brain/Agenten, Ansicht ohne Rechte.
+
 ## 23.12.2026: Aufgabenlisten, Projektübersicht, Suche und Eingang im neuen Design (`EFFE3B3A`, f-93ee7811, Branch `brain/v2-lists`; kein Deploy)
 
 - Nur PWA: `TasksView`, `ProjectsView`, `SearchView`, `InboxView` (und `PlanningView`) nutzen Katalog-Bausteine; alle Funktionen bleiben. Neu: „x von y erledigt“ mit Fortschrittsstrichen bei „Zuletzt“, sichtbare Lade- und Fehlerzustände in Eingang und Projekten.
 - E2E: `web/e2e/lists-design.spec.ts` (vorher rot), Bilder mit `SHOTS=<Ordner> sh scripts/e2e-ci.sh <Image> lists-design:chromium`.
-- Offen: `CalendarView` nicht Teil dieses Auftrags; `Segmented` im Katalog kennt keine Reiter-Rolle und keine Zähler (Segmente sind Katalog-Tasten); gespeicherte Filter löschen ohne Rückfrage (bestand schon vorher).
+- Nach der Abnahme (23.12., Branch `brain/v2-lists-findings`): Fokus der Projektzeilen sichtbar; Rechner ohne zuletzt geöffnetes Projekt zeigt „Deine Projekte“; Ladefehler nur einmal; gespeicherte Filter löschen mit Rückfrage; leerer Eingang und Suche ohne Treffer mit nächstem Schritt; leere Projekte am Handy mit genau einem Anlegen-Weg.
+- Offen: `CalendarView` nicht Teil dieses Auftrags; `Segmented` im Katalog kennt keine Reiter-Rolle und keine Zähler (Segmente sind Katalog-Tasten).
 
 ## 22.12.2026: Neues Design für Kosten, Aktivität, Kalender, Planung, Meilensteine, Abhängigkeiten (`06072E95`, f-e3ae8c78, Branch `brain/v2-reports`; kein Deploy)
 
