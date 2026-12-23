@@ -1,5 +1,11 @@
 # Status
 
+## 23.12.2026: Ohne Ladezeiten und ohne Springen (Karte `2ECC9F8C`, f-f07ce472, Branch `brain/pwa-instant-2ecc9f8c`; kein Deploy)
+
+- Nur PWA: letzter Stand sofort (auch nach Neustart, je Konto auf dem Gerät), Beantwortetes und Gelöschtes aus jeder Antwort entfernt, lange Boards, Listen und Anhänge zeichnen nur den Anfang, Karten werden beim Zeigen vorgelesen ([Entscheidungen](ENTSCHEIDUNGEN.md)).
+- CI-Grenzen in `web/e2e/speed.spec.ts` (25 Projekte, 1500 Karten, 50/200 Anhänge, 300 ms und 2 s): besuchte Seite ≤ 100 ms, keine Layout-Sprünge, ≤ 60 Anhang-Kacheln, Bildabstände beim Scrollen auf gedrosseltem Handy. `SPEED_REPORT=<Datei>` misst nur.
+- Offen (Server, Karte `0192C7E4`): Vorschaubilder und privates Zwischenspeichern der Anhänge; die PWA lädt noch die Originale.
+
 ## 23.12.2026: Punktschrift Doto im Grundgerüst (`92A55DE9`, f-04a811c8, Branch `brain/v2-catalog-dotfont`; kein Deploy)
 
 - `--font-dot` / `type-dot` in `routes/layout.css`, neuer Baustein `ui/dot-text`; Seitenkopf, Punkte-Display und Drehregler nutzen Doto, Lizenz in `web/static/licenses/`.
