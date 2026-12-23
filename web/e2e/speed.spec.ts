@@ -138,6 +138,9 @@ async function shifts(): Promise<() => Promise<number>> {
 		w.__obs = new PerformanceObserver((list) => {
 			type Shift = { value: number; sources?: { node: Node | null; previousRect: DOMRectReadOnly; currentRect: DOMRectReadOnly }[] };
 			for (const e of list.getEntries() as unknown as Shift[]) {
+				// The page container starts lower on a page with a header bar than on one without: a different page, not a
+				// jump. Anything moving inside it counts.
+				if (e.sources?.length && e.sources.every((s) => s.node instanceof Element && s.node.tagName === 'MAIN')) continue;
 				w.__cls += e.value;
 				// Which element moved, so a red run says what to fix.
 				for (const s of e.sources ?? []) {
@@ -284,17 +287,15 @@ test('an answered question never comes back, also with a reload under way', asyn
 	delayMs = 0;
 	await page.goto('/for-you');
 	await expect(page.getByTestId('needs-you')).toBeVisible({ timeout: 60_000 });
-	const all = page.getByTestId('for-you-all');
-	if (await all.isVisible()) await all.click();
 	await quiet();
 	delayMs = 2000;
-	const card = page.getByTestId('needs-you-item').filter({ hasText: 'Soll Variante 1 gebaut werden?' }).first();
+	const card = page.getByTestId('needs-card').filter({ hasText: 'Soll Variante 1 gebaut werden?' }).first();
 	// A change from elsewhere starts a reload of the list; the answer goes out while it is under way.
 	await post('/v1/tasks', { projectID: big, title: 'Änderung von anderswo' });
 	await page.waitForRequest((r) => r.url().includes('/v1/feed'), { timeout: 30_000 });
 	await card.getByRole('button', { name: 'Ja', exact: true }).click();
 	const seen = await page.evaluate(async () => {
-		const open = () => [...document.querySelectorAll<HTMLElement>('[data-testid="needs-you-item"]')].some((e) => e.textContent?.includes('Soll Variante 1 gebaut werden?') && e.getBoundingClientRect().height > 1 && !e.textContent.includes('Beantwortet'));
+		const open = () => [...document.querySelectorAll<HTMLElement>('[data-testid="needs-card"]')].some((e) => e.textContent?.includes('Soll Variante 1 gebaut werden?') && e.getBoundingClientRect().height > 1 && !e.textContent.includes('Beantwortet'));
 		let gone = false;
 		let returns = 0;
 		const end = performance.now() + 12_000;
