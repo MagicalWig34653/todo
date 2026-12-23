@@ -126,9 +126,9 @@ test('phone: the plus button sits in the header and covers no content', async ()
 			const box = (await fab.boundingBox())!;
 			expect(box.y, `${path}: inside the header`).toBeGreaterThanOrEqual(header.y - 1);
 			expect(box.y + box.height, `${path}: inside the header`).toBeLessThanOrEqual(header.y + header.height + 1);
-			// No bar stays on top (Lino 23.12.2026): scrolled down, the button leaves with the page and covers nothing.
-			const scrolled = await page.evaluate(() => (window.scrollTo(0, 400), window.scrollY));
-			if (scrolled > 0) expect((await fab.boundingBox())!.y).toBeCloseTo(box.y - scrolled, 0);
+			// The header belongs to the page and scrolls away with it: nothing stays lying over the content.
+			await page.evaluate(() => window.scrollTo(0, 400));
+			if (await page.evaluate(() => window.scrollY >= 200)) await expect(fab).not.toBeInViewport();
 			await page.evaluate(() => window.scrollTo(0, 0));
 			const nav = page.getByRole('navigation', { name: 'Hauptnavigation' });
 			if (await nav.count()) expect(await nav.locator('[data-testid="fab"]').count()).toBe(0);

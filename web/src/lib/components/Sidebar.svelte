@@ -7,10 +7,10 @@
 	import { AREAS, AREA_START, areaOf, type Area } from '#lib/areas.js';
 	import { primeArea } from '#lib/areaPrime.js';
 	import type { RouteView } from '#lib/routing.js';
+	import { initialsOf } from '#lib/access.js';
 	import { ui } from '#lib/ui.svelte.js';
 	import { workspace } from '#lib/workspace.svelte.js';
 	import { Button } from '#lib/components/ui/button/index.js';
-	import Avatar from './app/Avatar.svelte';
 	import Popover from './app/Popover.svelte';
 	import DayMeter from './DayMeter.svelte';
 	import AttentionMark from './AttentionMark.svelte';
@@ -18,7 +18,6 @@
 	import ProjectSections from './ProjectSections.svelte';
 	import UserMenu from './UserMenu.svelte';
 	import { AREA_ICONS } from './areaIcons.js';
-	import Bell from '@lucide/svelte/icons/bell';
 	import PanelLeft from '@lucide/svelte/icons/panel-left';
 	import Sparkles from '@lucide/svelte/icons/sparkles';
 	import { sideAssistant } from '#lib/sideAssistant.svelte.js';
@@ -27,8 +26,9 @@
 
 	/**
 	 * Desktop navigation (UX concept §3; card 2BBC71DF): a narrow device rail (logo, speaker holes, talk key, day gauge,
-	 * settings) and beside it the floating side panel with "Aufgabe erstellen", the areas, favourites and the project tree.
-	 * Collapsing hides the panel, the rail stays. Phones use the tab bar of the workspace instead.
+	 * settings) and beside it the side panel: who is signed in, the search, a quiet list of areas and the projects. New tasks
+	 * start at the top right of a page. Collapsing hides the panel; the rail stays and takes the keys that bring back the panel
+	 * and the assistant. Phones use the bar at the bottom instead (PhoneDock).
 	 */
 	interface Props {
 		view: RouteView | 'notfound';
@@ -45,10 +45,21 @@
 	let bellOpen = $state(false);
 	const current = $derived(areaOf(view));
 
-	const row =
-		'nav-row tactile-row flex min-h-10 w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-medium hover:bg-accent';
+	const openCount = $derived(workspace.tasks.filter((x) => x.status !== 'done').length);
+	const counts = $derived<Partial<Record<Area, { count: number; title: string }>>>({
+		tasks: { count: openCount, title: openCount === 1 ? t('sidebar.openTasks.one') : t('sidebar.openTasks', { count: openCount }) },
+		projects: { count: workspace.projects.length, title: t('nav.projectCount', { count: workspace.projects.length }) }
+	});
+	const row = 'nav-row tactile-row flex min-h-[42px] w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-medium hover:bg-accent';
+	/** Controls that only matter on the way there: shown on hover and focus, always on touch screens. */
+	const quiet = 'opacity-0 transition-opacity group-hover/head:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100';
+	const railKey = 'surface-key tactile inline-flex size-11 shrink-0 items-center justify-center rounded-[0.8125rem]';
+	const searchKey = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘K' : 'Strg K';
 	/* Speaker holes of the rail: a round field of 7 x 7 dots. */
 	const holes = Array.from({ length: 49 }, (_, i) => [i % 7, Math.floor(i / 7)]).filter(([x, y]) => Math.hypot(x - 3, y - 3) < 3.7);
+
+	const assistantHint = $derived(sideAssistant.open ? t('assistantChat.closeHint') : t('assistantChat.openHint'));
+	const teams = $derived(workspace.teams.length === 1 ? t('sidebar.team', { name: workspace.teams[0].name }) : workspace.teams.map((x) => x.name).join(', '));
 
 	const accept = (m: TeamMembership) =>
 		attempt(async () => {
@@ -60,10 +71,12 @@
 {#snippet areaRow(a: Area, Ic: Icon)}
 	<li>
 		<button class={row} aria-current={current === a ? 'page' : undefined} data-testid="area-{a}" onpointerenter={() => primeArea(a, api)} onfocus={() => primeArea(a, api)} onpointerdown={() => primeArea(a, api)} onclick={() => onview(AREA_START[a])}>
-			<Ic class="size-[18px] shrink-0 opacity-80" aria-hidden="true" />
+			<Ic class="size-[18px] shrink-0 [stroke-width:1.75]" aria-hidden="true" />
 			<span class="truncate">{t(`area.${a}`)}</span>
 			{#if a === 'forYou' && workspace.forYouCount > 0}
 				<AttentionMark class="ml-auto" mark={{ count: workspace.forYouCount, blocking: workspace.blockingCount, reviews: 0 }} testid="nav-mark-forYou" all />
+			{:else if counts[a]?.count}
+				<span class="text-text-2 ml-auto font-mono text-[13px]" title={counts[a].title} aria-hidden="true" data-testid="nav-count-{a}">{counts[a].count}</span>
 			{/if}
 		</button>
 	</li>
@@ -75,12 +88,21 @@
 	aria-label={t('nav.sidebar')}
 >
 	<div class="device flex w-14 flex-col items-center gap-3 px-0.5 pt-3 pb-3 xl:w-21 xl:gap-3.5 xl:px-2.5 xl:pt-3.5 xl:pb-4.5" data-testid="device-rail">
-		<img src="/favicon.svg?v=3" alt={t('app.name')} width="48" height="48" class="size-12 shrink-0" />
-		<svg class="size-12 shrink-0 [@media(max-height:640px)]:hidden" viewBox="0 0 54 54" aria-hidden="true">
-			{#each holes as [x, y] (`${x}-${y}`)}
-				<circle cx={5 + x * 7.3} cy={5 + y * 7.3} r="2.1" fill="var(--device-hole)" />
-			{/each}
-		</svg>
+		<img src="/favicon.svg?v=3" alt={t('app.name')} width="54" height="54" class="size-12 shrink-0 xl:size-[3.375rem]" />
+		{#if ui.sidebarCollapsed}
+			<button type="button" class={railKey} aria-label={t('nav.expandSidebar')} title={t('nav.expandSidebar')} onclick={() => ui.toggleSidebar()}>
+				<PanelLeft class="size-[18px]" aria-hidden="true" />
+			</button>
+			<button type="button" class={railKey} aria-label={t('assistantChat.open')} title={assistantHint} aria-pressed={sideAssistant.open} data-testid="assistant-toggle" onclick={() => sideAssistant.toggle()}>
+				<Sparkles class="size-[18px]" aria-hidden="true" />
+			</button>
+		{:else}
+			<svg class="size-12 shrink-0 xl:mt-2 xl:size-[3.375rem] [@media(max-height:640px)]:hidden" viewBox="0 0 54 54" aria-hidden="true">
+				{#each holes as [x, y] (`${x}-${y}`)}
+					<circle cx={5 + x * 7.3} cy={5 + y * 7.3} r="2.1" fill="var(--device-hole)" />
+				{/each}
+			</svg>
+		{/if}
 		<PhoneEntryButton variant="rail" />
 		<DayMeter />
 		<div data-testid="sidebar-account">
@@ -89,24 +111,21 @@
 	</div>
 
 	{#if !ui.sidebarCollapsed}
-	<!-- Below xl rail and panel together take what the old sidebar took (288 px); from xl the margins and rail of the design template; the panel stays 280 px (there 236), else project rows with a mark lose their task count. -->
-	<div class="device flex w-[13.5rem] min-w-0 flex-col xl:w-70" data-testid="side-panel">
-	<!-- Who is signed in, notifications, sidebar toggle -->
-	<div class="flex items-center gap-2 px-3 pt-3 pb-2">
-		<Avatar name={auth.user?.displayName ?? '?'} />
-		<span class="min-w-0 flex-1 truncate text-sm font-semibold" data-testid="signed-in-as">{auth.user?.displayName ?? ''}</span>
+	<!-- Below xl rail and panel together take what the old sidebar took (288 px); from xl the measures of the draft. -->
+	<div class="device flex w-[13.5rem] min-w-0 flex-col px-3 pt-3.5 pb-3 xl:w-[14.75rem]" data-testid="side-panel">
+	<!-- Who is signed in: the key opens the notifications. The panel key shows on hover. -->
+	<div class="group/head flex items-center gap-[11px] px-1.5 pt-[3px] pb-[17px]">
 		<Popover
 			label={t('notifications.title')}
-			align="end"
 			bind:open={bellOpen}
 			testid="notifications"
-			class="tactile-row text-muted-foreground hover:bg-accent relative inline-flex size-8 shrink-0 items-center justify-center rounded-lg"
+			class="surface-key tactile text-foreground relative inline-flex h-[38px] w-10 shrink-0 items-center justify-center rounded-[0.75rem] text-[13px] font-semibold"
 			panelClass="w-72"
 		>
 			{#snippet trigger()}
-				<Bell class="size-[18px]" aria-hidden="true" />
+				{initialsOf(auth.user?.displayName ?? '?')}
 				{#if workspace.invitations.length > 0}
-					<span class="bg-ui-accent absolute top-1 right-1 size-2 rounded-full" data-testid="notifications-dot"></span>
+					<span class="bg-signal ring-background absolute -top-1 -right-1 size-2.5 rounded-full ring-2" data-testid="notifications-dot"></span>
 				{/if}
 			{/snippet}
 			{#snippet children(close)}
@@ -122,45 +141,58 @@
 				{/each}
 			{/snippet}
 		</Popover>
-		<Button variant="ghost" size="icon-sm" aria-label={t('nav.collapseSidebar')} aria-pressed={ui.sidebarCollapsed} onclick={() => ui.toggleSidebar()}>
+		<span class="flex min-w-0 flex-1 flex-col leading-[1.4]">
+			<span class="truncate text-sm font-semibold" data-testid="signed-in-as">{auth.user?.displayName ?? ''}</span>
+			{#if teams}
+				<button type="button" class="text-text-2 hover:text-foreground hit-area relative truncate text-left text-[13px]" title={t('sidebar.teamsOpen')} data-testid="sidebar-teams" onclick={() => (workspace.teams.length === 1 ? onteam(workspace.teams[0].id) : onsettings('teams'))}>{teams}</button>
+			{/if}
+		</span>
+		<Button variant="ghost" size="icon-sm" class={quiet} aria-label={t('nav.collapseSidebar')} aria-pressed={ui.sidebarCollapsed} onclick={() => ui.toggleSidebar()}>
 			<PanelLeft aria-hidden="true" />
 		</Button>
 	</div>
 
-	<div class="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-1.5 pt-1 pb-3">
-		<!-- A switch, not a place (concept 10.4): the project or area stays the marked place. -->
-		<button
-			type="button"
-			class={[
-				'focus-visible:ring-ring/60 flex min-h-11 w-full shrink-0 items-center gap-2.5 rounded-xl px-3 text-left text-sm font-semibold outline-none focus-visible:ring-2',
-				sideAssistant.open ? 'device-well tactile-flat' : 'device-key tactile'
-			]}
-			aria-pressed={sideAssistant.open}
-			title={sideAssistant.open ? t('assistantChat.closeHint') : t('assistantChat.openHint')}
-			data-testid="assistant-toggle"
-			onclick={() => sideAssistant.toggle()}
-		>
-			<Sparkles class={['size-5 shrink-0', sideAssistant.open && 'text-ui-accent-ink']} aria-hidden="true" />{sideAssistant.open ? t('assistantChat.openNow') : t('assistantChat.open')}
-		</button>
-		<!-- Card 18ADA170: what is missing for a conversation (right, limit, Mac); the talk key itself sits in the rail. -->
-		<PhoneEntryButton variant="note" />
+	<!-- Looks like the field it opens: the search page has it with all its filters. -->
+	<button
+		type="button"
+		class="device-well text-text-2 mb-3 flex h-[42px] w-full shrink-0 items-center justify-between px-[13px] text-left text-sm font-medium hover:text-foreground aria-[current=page]:text-foreground"
+		aria-current={current === 'search' ? 'page' : undefined}
+		data-testid="area-search"
+		onpointerenter={() => primeArea('search', api)}
+		onfocus={() => primeArea('search', api)}
+		onclick={() => onview(AREA_START.search)}
+	>
+		{t('nav.searchField')}<kbd class="font-mono text-[13px]" aria-hidden="true">{searchKey}</kbd>
+	</button>
 
-		<ul class="flex flex-col gap-1" aria-label={t('nav.areas')}>
-			{#each AREAS as a (a)}
+	<div class="-mx-3 flex min-h-0 flex-1 flex-col overflow-y-auto px-3 pt-[3px] pb-3">
+		<ul class="flex flex-col gap-[3px]" aria-label={t('nav.areas')}>
+			{#each AREAS.filter((x) => x !== 'search') as a (a)}
 				{@render areaRow(a, AREA_ICONS[a])}
 				{#if a === 'forYou' && workspace.attentionStale}
 					<!-- Acceptance round 1: a failed reload is said quietly instead of leaving old marks without a word. -->
 					<li class="text-muted-foreground flex items-center gap-1.5 px-3 pb-1 pl-10 text-xs" data-testid="attention-stale">
 						<span role="status" title={t('sidebar.attention.staleTitle')}>{t('sidebar.attention.stale')}</span>
-						<button type="button" class="text-ui-accent-ink px-1 hover:underline" onclick={() => workspace.reloadAttention()}>{t('sidebar.attention.reload')}</button>
+						<button type="button" class="text-foreground px-1 underline underline-offset-2" onclick={() => workspace.reloadAttention()}>{t('sidebar.attention.reload')}</button>
 					</li>
 				{/if}
 			{/each}
+			<!-- A switch, not a place (concept 10.4): the project or area stays the marked place. -->
+			<li>
+				<button
+					type="button"
+					class={[row, 'aria-pressed:bg-accent']}
+					aria-pressed={sideAssistant.open}
+					title={assistantHint}
+					data-testid="assistant-toggle"
+					onclick={() => sideAssistant.toggle()}
+				>
+					<Sparkles class="size-[18px] shrink-0 [stroke-width:1.75]" aria-hidden="true" /><span class="truncate">{sideAssistant.open ? t('assistantChat.openNow') : t('assistantChat.open')}</span>
+				</button>
+			</li>
 		</ul>
 
-		<div class="device-well flex flex-col gap-3 px-0.5 py-2">
-			<ProjectSections selectedID={view === 'project' ? selectedID : null} {onproject} {onshare} onteams={onteam} emptyHint={view !== 'projects'} />
-		</div>
+		<ProjectSections selectedID={view === 'project' ? selectedID : null} {onproject} {onshare} onteams={onteam} emptyHint={view !== 'projects'} teams={false} />
 	</div>
 	</div>
 	{/if}

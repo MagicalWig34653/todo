@@ -81,6 +81,8 @@
 	.tactile-row:active,
 	.tactile-row[data-state='pressed'] {
 		top: 1px;
+		/* A flat key in a row would sink twice. */
+		transform: none;
 		box-shadow: none;
 		transition-duration: 0.05s;
 	}
@@ -107,6 +109,19 @@
 		transform: translateY(1px) scale(0.992);
 		box-shadow: var(--edge), var(--card-pressed);
 		transition-duration: 0.06s;
+	}
+
+	/* Rings of a card: waits for you, too late. Outside the box, so the content does not move, and kept while the card lifts. */
+	.card-ring-signal {
+		outline: 2px solid var(--signal);
+	}
+	.card-ring-late {
+		outline: 2px solid var(--alert);
+	}
+	.card-ring-signal:focus-visible,
+	.card-ring-late:focus-visible {
+		outline: 3px solid var(--text);
+		outline-offset: 3px;
 	}
 
 	/* Thumb of a segmented switch. */

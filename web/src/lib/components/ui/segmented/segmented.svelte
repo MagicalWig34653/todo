@@ -1,10 +1,11 @@
 <script lang="ts" generics="T extends string">
+	import type { Snippet } from 'svelte';
 	import { t } from '#lib/i18n/index.js';
 	import { cn } from '#lib/utils.js';
 
 	/**
 	 * Switch between a few views or values: the chosen one is a raised thumb that slides over. All segments are equally wide,
-	 * so the thumb needs no measuring.
+	 * so the thumb needs no measuring. `extra` adds a mark behind a label.
 	 */
 	let {
 		options,
@@ -12,6 +13,7 @@
 		label,
 		disabled = false,
 		loading = false,
+		extra,
 		class: className,
 		onchange
 	}: {
@@ -20,6 +22,7 @@
 		label: string;
 		disabled?: boolean;
 		loading?: boolean;
+		extra?: Snippet<[T]>;
 		class?: string;
 		onchange?: (value: T) => void;
 	} = $props();
@@ -34,14 +37,14 @@
 
 <div
 	data-slot="segmented"
-	class={cn('surface-well relative inline-grid auto-cols-fr grid-flow-col rounded-2xl p-[5px]', disabled && 'opacity-50', className)}
+	class={cn('surface-well relative inline-grid auto-cols-fr grid-flow-col rounded-[0.9375rem] p-[5px]', disabled && 'opacity-50', className)}
 	role="group"
 	aria-label={label}
 	aria-busy={loading || undefined}
 >
 	{#if index >= 0}
 		<i
-			class={['surface-key slide-thumb absolute inset-y-[5px] left-[5px] rounded-[0.6875rem] shadow-[inset_0_1px_0_var(--key-highlight),0_3px_0_var(--key-rim),0_6px_10px_-2px_var(--drop)]', loading && 'busy-pending']}
+			class={['surface-key slide-thumb absolute top-[5px] bottom-2 left-[5px] rounded-[0.6875rem] shadow-[inset_0_1px_0_var(--key-highlight),0_3px_0_var(--key-rim),0_6px_10px_-2px_var(--drop)]', loading && 'busy-pending']}
 			style:width={`calc((100% - 10px) / ${options.length})`}
 			style:transform={`translateX(${index * 100}%)`}
 			aria-hidden="true"
@@ -50,7 +53,7 @@
 	{#each options as option (option.value)}
 		<button
 			type="button"
-			class="text-text-2 hover:text-foreground data-[state=hover]:text-foreground aria-pressed:text-foreground tactile-flat relative h-[38px] pointer-coarse:h-11 min-w-0 truncate rounded-[0.6875rem] px-3 text-sm font-medium aria-pressed:font-semibold disabled:pointer-events-none"
+			class="text-text-2 hover:text-foreground data-[state=hover]:text-foreground aria-pressed:text-foreground tactile-flat relative h-[38px] pointer-coarse:h-11 min-w-0 truncate rounded-[0.6875rem] px-3.5 text-[0.84375rem] font-medium aria-pressed:pb-[3px] aria-pressed:font-semibold disabled:pointer-events-none"
 			aria-pressed={option.value === value}
 			data-testid={option.testid}
 			disabled={disabled || loading || option.disabled}
@@ -63,7 +66,7 @@
 					{#each { length: 3 }, i (i)}<i class="busy-dot size-1.5 rounded-full bg-current" style:--i={i}></i>{/each}
 				</span>
 			{:else}
-				{option.label}
+				{option.label}{@render extra?.(option.value)}
 			{/if}
 		</button>
 	{/each}

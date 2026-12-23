@@ -61,7 +61,7 @@ test('the API says which channel it was', async () => {
 	expect(entry(ids.agent, 'task.created')).toMatchObject({ via: 'mcp', viaName: CONNECTION });
 });
 
-test('the agent symbol sits on the card the agent created, in list, board and card window', async () => {
+test('the agent symbol sits on the card the agent created, in list and card window; the board stays without it', async () => {
 	const row = (id: string, title: string) => page.getByTestId(id).filter({ hasText: title });
 	for (const [view, id] of [['list', 'task-item'], ['board', 'board-card']]) {
 		await page.goto(`/project/${ids.project}/${view}`);
@@ -69,6 +69,10 @@ test('the agent symbol sits on the card the agent created, in list, board and ca
 		await expect(row(id, 'Selbst angelegt')).toBeVisible();
 		await shot(view);
 		const symbol = row(id, 'Vom Agenten angelegt').getByTestId('via-agent');
+		if (view === 'board') {
+			await expect.soft(symbol).toHaveCount(0);
+			continue;
+		}
 		await expect.soft(symbol).toBeVisible();
 		await expect.soft(symbol).toHaveAccessibleName(`Von einem Agenten angelegt (${CONNECTION})`);
 		await expect.soft(row(id, 'Selbst angelegt').getByTestId('via-agent')).toHaveCount(0);

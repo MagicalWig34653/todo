@@ -8,9 +8,7 @@
 	import { cardDetail } from '#lib/cardDetail.svelte.js';
 	import { attempt, notice } from '#lib/notice.svelte.js';
 	import { buildPath, parseRoute, ROUTE_TITLES, type ProjectSub, type Route, type RouteView } from '#lib/routing.js';
-	import CirclePlus from '@lucide/svelte/icons/circle-plus';
-	import { AREAS, PHONE_AREAS, AREA_START, areaOf, type Area } from '#lib/areas.js';
-	import { primeArea } from '#lib/areaPrime.js';
+	import { AREA_START } from '#lib/areas.js';
 	import { rememberRecent } from '#lib/recentProjects.js';
 	import { ui } from '#lib/ui.svelte.js';
 	import { workspace } from '#lib/workspace.svelte.js';
@@ -19,7 +17,6 @@
 	import EmptyState from './app/EmptyState.svelte';
 	import Sidebar from './Sidebar.svelte';
 	import TasksView from './TasksView.svelte';
-	import { AREA_ICONS } from './areaIcons.js';
 	import QuickAdd from './QuickAdd.svelte';
 	import ProjectPage from './ProjectPage.svelte';
 	import DashboardView from './dashboard/DashboardView.svelte';
@@ -27,20 +24,13 @@
 	import CardDetailDialog from './card/CardDetailDialog.svelte';
 	import ReviewUndoToast from './overview/ReviewUndoToast.svelte';
 	import UserMenu from './UserMenu.svelte';
-	import AttentionMark from './AttentionMark.svelte';
-	import NewMark from './chat/NewMark.svelte';
-	import type { Mark } from '#lib/sidebarAttention.js';
 	import ShortcutList from './help/ShortcutList.svelte';
-	import CloudOff from '@lucide/svelte/icons/cloud-off';
 	import FolderOpen from '@lucide/svelte/icons/folder-open';
-	import PanelLeft from '@lucide/svelte/icons/panel-left';
 	import Plus from '@lucide/svelte/icons/plus';
-	import Search from '@lucide/svelte/icons/search';
 	import Sparkles from '@lucide/svelte/icons/sparkles';
 	import AssistantPanel from './assistant/AssistantPanel.svelte';
 	import { sideAssistant } from '#lib/sideAssistant.svelte.js';
-	import PhoneEntryButton from './PhoneEntryButton.svelte';
-	import DayMeter from './DayMeter.svelte';
+	import PhoneDock from './PhoneDock.svelte';
 	import PhoneEntryHost from './PhoneEntryHost.svelte';
 
 	// Start on the view named by the URL: mounting "Für dich" first (and fetching its feed) just to replace it was wasted work.
@@ -61,7 +51,6 @@
 	let shortcutsOpen = $state(false);
 
 	const selected = $derived(workspace.projects.find((p) => p.id === selectedID) ?? null);
-	const projectToolbar = $derived(view === 'project' && !!selected && !!ui.toolbar);
 	/** Ancestors of the selected project, outermost first, for the breadcrumb. */
 	const trail = $derived.by(() => {
 		const out: { id: string; name: string }[] = [];
@@ -192,6 +181,8 @@
 		projectVisit++;
 		syncUrl(true);
 	}
+	/** "Aufgaben" uses the same column as the list of a project. */
+	const taskLists = $derived(['today', 'upcoming', 'upNext', 'inbox', 'calendar'].includes(view));
 	function openAccountArea(area?: string) {
 		view = 'account';
 		routeSub = undefined;
@@ -212,8 +203,14 @@
 		shareOpen = true;
 	}
 
-	/** `q` opens quick add unless the user is typing or a dialog is open. */
+	/** `q` opens quick add unless the user is typing or a dialog is open; ⌘K (Ctrl K) goes to the search from everywhere but a dialog. */
 	function onkeydown(e: KeyboardEvent) {
+		if (e.key.toLowerCase() === 'k' && (e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey) {
+			if (e.defaultPrevented || document.querySelector('[aria-modal="true"]')) return;
+			e.preventDefault();
+			go(AREA_START.search);
+			return;
+		}
 		if ((e.key !== 'q' && e.key !== '?') || e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return;
 		const el = e.target as HTMLElement | null;
 		if (el && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName))) return;
@@ -226,95 +223,33 @@
 
 <svelte:window {onkeydown} />
 
-{#snippet tabButton(a: Area, mark?: Mark, chatNew = 0)}
-	{@const active = areaOf(view) === a}
-	{@const Ic = AREA_ICONS[a]}
-	<button
-		type="button"
-		class={[
-			'flex min-h-15 flex-col items-center justify-center gap-1 px-1 text-[11px] font-medium transition-colors',
-			active ? 'text-ui-accent-ink' : 'text-muted-foreground'
-		]}
-		aria-current={active ? 'page' : undefined}
-		data-testid="tab-{a}"
-		onpointerdown={() => primeArea(a, api)}
-		onclick={() => go(AREA_START[a])}
-	>
-		<span class="relative">
-			<Ic class="size-5" aria-hidden="true" />
-			<!-- Beside the icon with a small gap, not on it (acceptance rounds 1 and 2). -->
-			{#if mark}
-				<!-- Numbers not current: the icon goes left of the tab icon, where there is room; on the right it would run into the next tab. -->
-				{#if workspace.attentionStale}<CloudOff class="text-muted-foreground absolute top-0 right-[calc(100%+3px)] size-3.5" aria-hidden="true" data-icon="stale" />{/if}
-				<AttentionMark class="absolute -top-2 left-[calc(100%+2px)]" {mark} testid="tab-attention" all small />
-			{/if}
-			<!-- "Projekte": the sum of the new chat messages over all projects (concept 10.10). -->
-			<NewMark class="absolute -top-2 left-[calc(100%+2px)]" count={chatNew} testid="tab-chat-new" compact />
-
-		</span>
-		<span>{t(`area.${a}`)}</span>
-	</button>
-{/snippet}
-
 <div class="min-h-dvh">
 	{#if ui.wide}<Sidebar {view} {selectedID} onview={go} onproject={openProject} onshare={share} onsettings={openAccountArea} onteam={openTeam} />{/if}
 
 	<div>
-	<div class={['flex min-h-dvh min-w-0 flex-col', ui.sidebarCollapsed ? 'menu:pl-[4.5rem] xl:pl-28' : 'menu:pl-72 xl:pl-[25.25rem]', sideAssistant.open && 'menu:pr-[380px]']}>
-		<!-- Phone: "+" and the avatar. Desktop: only the project toolbar or "Seitenleiste einblenden"; otherwise no second head area (UX concept §3). -->
-		<header
-			class={['flex h-12 items-center gap-[min(0.25rem,4px)] px-[min(0.75rem,12px)] menu:px-5', (projectToolbar || ui.sidebarCollapsed) && 'menu:bg-background/85 menu:sticky menu:top-0 menu:z-20 menu:border-b menu:backdrop-blur']}
-			data-testid="app-header"
-		>
-			{#if ui.sidebarCollapsed}
-				<Button variant="ghost" size="icon-sm" class="hidden menu:inline-flex" aria-label={t('nav.expandSidebar')} onclick={() => ui.toggleSidebar()}>
-					<PanelLeft aria-hidden="true" />
-				</Button>
-			{/if}
-			{#if projectToolbar && ui.toolbar}
-				{@render ui.toolbar()}
-			{:else}
-				<span class="flex-1"></span>
-			{/if}
-			<!-- Phone header, one line also at 320 px with 200 % text (a taller sticky header leaves no room for the page): frames and gaps
-			     stop at their normal pixel size, only the word "Assistent" grows with the text. -->
-			<div class="ml-auto flex shrink-0 items-center gap-[min(0.25rem,4px)]">
-				<!-- Phone: "Assistent" opens the column full screen (concept 10.4); desktop has the switch in the sidebar. Always with the word (the
-				     sparkles alone are "Für dich" in the tab bar): where the project toolbar or a screen below 375 px needs the room, the symbol goes. -->
-				<button
-					type="button"
-					class={['text-ui-accent-ink focus-visible:ring-ring/60 hover:bg-ui-accent-soft inline-flex min-h-[min(2.5rem,40px)] min-w-[min(2.5rem,40px)] items-center justify-center gap-1.5 rounded-full border text-sm font-semibold outline-none focus-visible:ring-2', projectToolbar ? 'px-[min(0.625rem,10px)]' : 'px-[min(0.75rem,12px)] max-[374px]:px-[min(0.625rem,8px)]', !ui.sidebarCollapsed && 'menu:hidden']}
-					data-testid="assistant-open-phone"
-					aria-pressed={sideAssistant.open}
-					onclick={() => sideAssistant.toggle()}
-				>
-					<Sparkles class={['size-4', projectToolbar ? 'hidden' : 'max-[374px]:hidden']} aria-hidden="true" />{t('assistantChat.open')}
-				</button>
-				<!-- Phone: the search has no place in the bar; the project toolbar needs the whole header. -->
-				{#if !projectToolbar}
-					<Button variant="ghost" size="icon" class="size-[min(2.5rem,40px)] menu:hidden" aria-label={t('area.search')} aria-current={view === 'search' ? 'page' : undefined} data-testid="tab-search" onclick={() => go(AREA_START.search)}>
-						<Search aria-hidden="true" />
+	<div class={['page-column flex min-h-dvh min-w-0 flex-col menu:pr-2', ui.sidebarCollapsed ? 'menu:pl-[4.5rem] xl:pl-28' : 'menu:pl-72 xl:pl-[22.5rem]', sideAssistant.open ? 'lg:pr-[388px] xl:pr-[396px]' : 'xl:pr-4']}>
+		<!-- Phone: the head of the device (logo, speaker holes, keys). It belongs to the page and scrolls away with it. -->
+		{#if !ui.wide}
+			<header class="flex items-center gap-3.5 px-4 pt-2.5" data-testid="app-header">
+				<img src="/favicon.svg?v=3" alt={t('app.name')} width="46" height="46" class="size-[min(2.875rem,46px)] shrink-0" />
+				<span class="speaker-holes h-9 min-w-0 flex-1" aria-hidden="true"></span>
+				<div class="flex shrink-0 items-center gap-2.5">
+					{#if !(view === 'project' && selected)}
+						<!-- The project has the assistant in its menu, where the head is short. -->
+						<Button variant="outline" class="size-[min(2.875rem,46px)] rounded-[0.875rem] p-0" aria-label={t('assistantChat.open')} aria-pressed={sideAssistant.open} data-testid="assistant-open-phone" onclick={() => sideAssistant.toggle()}>
+							<Sparkles class="size-5" aria-hidden="true" />
+						</Button>
+					{/if}
+					<!-- "+" lives in the head (UX step 1), a floating button would cover cards, buttons and text. -->
+					<Button variant="outline" class="size-[min(2.875rem,46px)] rounded-[0.875rem] p-0" aria-label={t('draft.open')} data-testid="fab" onclick={() => cardDetail.openDraft()}>
+						<Plus class="size-5" strokeWidth={2.4} aria-hidden="true" />
 					</Button>
-				{/if}
-				<!-- Phone: "+" lives in the header (UX step 1), a floating button would cover cards, buttons and text. -->
-				<button
-					type="button"
-					class="bg-ui-accent text-ui-accent-foreground focus-visible:ring-ring/60 inline-flex size-[min(2.5rem,40px)] items-center justify-center rounded-full outline-none focus-visible:ring-2 menu:hidden"
-					aria-label={t('draft.open')}
-					data-testid="fab"
-					onclick={() => cardDetail.openDraft()}
-				>
-					<Plus class="size-5" aria-hidden="true" />
-				</button>
-				<!-- Desktop: "Neue Aufgabe" top right of the page (Lino 23.12.). -->
-				<Button class="hidden menu:inline-flex" data-testid="create-task-open" title={t('draft.openHint')} onclick={() => cardDetail.openDraft()}>
-					<CirclePlus aria-hidden="true" />{t('draft.open')}
-				</Button>
-				<!-- Phone: help stays in the account menu, the header keeps "+" and the avatar (UX concept §3). -->
-				{#if !ui.wide}<UserMenu onsettings={openAccountArea} active={view === 'account'} />{/if}
-			</div>
-		</header>
+					<UserMenu onsettings={openAccountArea} active={view === 'account'} />
+				</div>
+			</header>
+		{/if}
 
+		<div data-testid="page-body" class="page-body flex min-h-0 min-w-0 flex-1 flex-col">
 		{#if notice.text && notice.dialogs === 0}
 			<div
 				role={notice.conflict ? 'status' : 'alert'}
@@ -329,41 +264,41 @@
 			</div>
 		{/if}
 
-		<main class={['w-full min-w-0 flex-1 px-4 pt-2 pb-[calc(6rem+var(--tabbar-extra)+var(--safe-bottom))] menu:pb-12', view === 'pipeline' ? 'menu:px-5 menu:pt-4' : 'menu:px-8 menu:pt-3']}>
+		<main class={['w-full min-w-0 flex-1 pb-[calc(6rem+var(--tabbar-extra)+var(--safe-bottom))]', view === 'project' ? 'flex min-h-0 flex-col px-3.5 pt-3.5 menu:px-5 menu:pt-[18px] menu:pb-[18px]' : view === 'pipeline' ? 'px-4 pt-3.5 menu:px-5 menu:pt-4 menu:pb-12' : taskLists ? 'px-4 pt-6 menu:px-5 menu:pt-[18px] menu:pb-12' : 'px-4 pt-6 menu:px-8 menu:pt-8 menu:pb-12']}>
 			{#if view === 'project'}
 				{#if selected}
 					{#key `${selected.id}:${projectVisit}`}
 						<ProjectPage project={selected} {trail} onselect={openProject} onshare={share} sub={routeSub} thread={routeThread} deployPlan={routeDeployPlan} onroute={projectRoute} />
 					{/key}
 				{:else if selectedID && !workspace.projectsLoaded && !workspace.projectsFailed}
-					<div class="skeleton-wait mx-auto flex max-w-3xl flex-col gap-3" data-testid="project-loading" role="status" aria-busy="true" aria-label={t('common.loading')}>
+					<div class="skeleton-wait mx-auto flex w-full max-w-3xl flex-col gap-3" data-testid="project-loading" role="status" aria-busy="true" aria-label={t('common.loading')}>
 						<div class="bg-muted h-9 w-1/2 animate-pulse rounded-lg"></div>
 						<div class="bg-muted h-24 animate-pulse rounded-xl"></div>
 						<div class="bg-muted h-24 animate-pulse rounded-xl"></div>
 					</div>
 				{:else if selectedID && workspace.projectsFailed && !workspace.projectsLoaded}
-					<div class="mx-auto max-w-3xl" data-testid="project-load-failed">
+					<div class="mx-auto w-full max-w-3xl" data-testid="project-load-failed">
 						<EmptyState title={t('route.loadFailed')} icon={FolderOpen}>
 							<p>{t('route.loadFailedHint')}</p>
 							<Button class="mt-3" onclick={() => attempt(() => workspace.reloadAll())}>{t('route.retry')}</Button>
 						</EmptyState>
 					</div>
 				{:else}
-					<div class="mx-auto max-w-3xl" data-testid="not-found">
+					<div class="mx-auto w-full max-w-3xl" data-testid="not-found">
 						<EmptyState title={selectedID && workspace.projects.length > 0 ? t('route.projectMissing') : t('nav.noProjectTitle')} icon={FolderOpen}>
 							<p>{selectedID && workspace.projects.length > 0 ? t('route.projectMissingHint') : t('nav.noProjectHint')}</p>
 						</EmptyState>
 					</div>
 				{/if}
 			{:else if view === 'notfound'}
-				<div class="mx-auto max-w-3xl" data-testid="not-found">
+				<div class="mx-auto w-full max-w-3xl" data-testid="not-found">
 					<EmptyState title={t('route.notFound')} icon={FolderOpen}>
 						<p>{t('route.notFoundHint')}</p>
 						<Button class="mt-3" onclick={() => go('today')}>{t('area.tasks')}</Button>
 					</EmptyState>
 				</div>
 			{:else}
-				<div class={['mx-auto', view === 'calendar' ? 'max-w-none' : view === 'home' ? 'max-w-[1460px]' : view === 'pipeline' ? 'max-w-[1460px]' : view === 'costs' ? 'max-w-5xl' : 'max-w-4xl']}>
+				<div class={['mx-auto', taskLists ? 'max-w-none' : view === 'home' ? 'max-w-[1460px]' : view === 'pipeline' ? 'max-w-[1460px]' : view === 'costs' ? 'max-w-5xl' : 'max-w-4xl']}>
 					{#if view === 'forYou'}
 						<ForYouView onview={go} onchat={openChat} />
 					{:else if view === 'today' || view === 'upcoming' || view === 'upNext' || view === 'inbox' || view === 'calendar'}
@@ -392,36 +327,10 @@
 				</div>
 			{/if}
 		</main>
+		</div>
 	</div>
 
-	<!-- Phone: two floating bodies, the day strip and the bar with the talk key in its middle (accepted proposal, Lino 22.12.). -->
-	<nav
-		class="phone-dock fixed inset-x-1 bottom-[calc(0.5rem+var(--safe-bottom))] z-30 flex flex-col gap-3 menu:hidden"
-		aria-label={t('nav.main')}
-	>
-		{#if !ui.wide}
-			<div class="device phone-dock-day p-1.5"><DayMeter strip /></div>
-		{/if}
-		<div class="device flex flex-col py-2">
-			{#if workspace.attentionStale}
-				<!-- Phone: what is wrong and "Neu laden" right above the tabs, without opening the menu (acceptance round 3). -->
-				<div class="text-muted-foreground flex h-11 items-center justify-center gap-1.5 border-b px-4 text-xs" data-testid="attention-stale-tab">
-					<CloudOff class="size-3.5 shrink-0" aria-hidden="true" />
-					<span role="status" title={t('sidebar.attention.staleTitle')}>{t('sidebar.attention.stale')}</span>
-					<!-- Finger-sized (44 px, acceptance round 4). --><button type="button" class="text-ui-accent-ink min-h-11 min-w-11 px-2 font-medium hover:underline" onclick={() => workspace.reloadAttention()}>{t('sidebar.attention.reload')}</button>
-				</div>
-			{/if}
-			<div class="grid auto-cols-fr grid-flow-col items-end">
-				<!-- One tab per area (UX concept §3), the talk key in the middle. -->
-				{#each PHONE_AREAS as a, i (a)}
-					{#if i === PHONE_AREAS.length / 2}
-						<div class="flex min-w-0 justify-center">{#if !ui.wide}<PhoneEntryButton variant="bar" />{/if}</div>
-					{/if}
-					{@render tabButton(a, a === 'forYou' ? { count: workspace.forYouCount, blocking: workspace.blockingCount, reviews: 0 } : undefined, a === 'projects' ? workspace.chatUnread?.total ?? 0 : 0)}
-				{/each}
-			</div>
-		</div>
-	</nav>
+	{#if !ui.wide}<PhoneDock {view} onview={go} />{/if}
 	</div>
 </div>
 

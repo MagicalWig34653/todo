@@ -1,9 +1,10 @@
 import { expect, test, type Locator, type Page } from './support/systemprotokolle';
 import { signedInPage } from './support/session';
+import { barNames, PHONE_BAR } from './support/areas';
 import { expectWholeLogo } from './support/logo';
 
 // Card 2BBC71DF: the desktop navigation floats as two bodies, a device rail (talk key, day gauge, settings) and the side panel.
-// Phones: the day gauge is a strip and the talk key sits in the middle of the floating bar at the bottom.
+// Phones: the day gauge is a strip with the talk key, below it the bar with the areas and the search (card 3B035C44).
 // Needs a fresh backend database.
 test.describe.configure({ mode: 'serial', timeout: 120_000 });
 let page: Page;
@@ -54,9 +55,6 @@ for (const [device, width, height] of [['desktop', 1280, 800], ['tablet', 768, 1
 		await expect(nav.getByTestId('device-rail').getByTestId('phone-entry')).toHaveAccessibleName('Mit dem Brain sprechen');
 		await expect(page.getByTestId('account-menu').filter({ visible: true })).toHaveCount(1);
 		for (const name of ['Assistent', 'Benachrichtigungen']) await expect(nav.getByRole('button', { name, exact: true }), name).toBeVisible();
-		// New task sits top right in the page, not in the sidebar (Lino 23.12.2026).
-		await expect(page.getByTestId('create-task-open').filter({ visible: true })).toHaveCount(1);
-		await expect(page.getByTestId('app-header').getByTestId('create-task-open')).toBeVisible();
 		expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
 	});
 }
@@ -79,8 +77,12 @@ test('wide screens: rail and panel have the measures of the design template, ope
 	const rail = await box(nav.getByTestId('device-rail'));
 	expect([rail.x, rail.y, rail.width]).toEqual([16, 16, 84]);
 	const panel = await box(nav.getByTestId('side-panel'));
-	expect([panel.x, panel.width]).toEqual([112, 280]);
-	expect((await box(page.locator('main'))).x).toBeGreaterThanOrEqual(404);
+	expect([panel.x, panel.width]).toEqual([112, 236]);
+	// The page is a raised body of its own, the same gap away and as high as the rail.
+	const body = await box(page.locator('.page-body'));
+	expect([body.x, body.y]).toEqual([360, 16]);
+	expect(await page.locator('.page-body').evaluate((el) => getComputedStyle(el).borderRadius)).toBe('26px');
+	expect(await page.locator('.page-body').evaluate((el) => getComputedStyle(el).boxShadow)).not.toBe('none');
 	await nav.getByRole('button', { name: 'Seitenleiste ein- oder ausblenden' }).click();
 	expect((await box(page.locator('main'))).x).toBeGreaterThanOrEqual(112);
 	await page.getByRole('button', { name: 'Seitenleiste einblenden' }).click();
@@ -97,20 +99,26 @@ test('the day gauge shows today and cannot be operated', async () => {
 	expect(state).toEqual({ cursor: 'default', focusable: false });
 });
 
-test('keys show keyboard focus, a low window drops the ticks', async () => {
+test('keys show keyboard focus, a low window shows fewer ticks', async () => {
 	await page.setViewportSize({ width: 1024, height: 800 });
 	await page.goto('/for-you');
 	const nav = page.locator('#main-nav');
 	const assistant = nav.getByRole('button', { name: 'Assistent', exact: true });
-	// Reached by keyboard: one step back and forth again.
-	await assistant.focus();
-	await page.keyboard.press('Shift+Tab');
+	await nav.getByTestId('area-now').focus();
 	await page.keyboard.press('Tab');
 	await expect(assistant).toBeFocused();
 	expect(await assistant.evaluate((el) => getComputedStyle(el).outlineStyle)).toBe('solid');
+	const ticks = await page.getByTestId('day-meter').locator('i').count();
+	expect(ticks).toBeGreaterThan(10);
 	await page.setViewportSize({ width: 1024, height: 460 });
 	const gauge = page.getByTestId('day-meter');
-	await expect(gauge.locator('i').first()).toBeHidden();
+	// As many ticks as fit: fewer than on the high window, none of them cut off.
+	await expect.poll(() => gauge.locator('i').count()).toBeLessThan(ticks);
+	const cut = await gauge.evaluate((el) => {
+		const box = el.getBoundingClientRect();
+		return [...el.querySelectorAll('i')].filter((i) => i.getBoundingClientRect().top < box.top || i.getBoundingClientRect().bottom > box.bottom).length;
+	});
+	expect(cut).toBe(0);
 	await expect(gauge.getByTestId('day-done')).toBeVisible();
 });
 
@@ -133,8 +141,8 @@ test('rail and panel move with the shared motion block: keys lift and sink, rows
 	await page.goto('/for-you');
 	const nav = page.locator('#main-nav');
 	const offset = (el: Element) => new DOMMatrix(getComputedStyle(el).transform === 'none' ? undefined : getComputedStyle(el).transform).m42;
-	const assistant = nav.getByRole('button', { name: 'Assistent', exact: true });
-	for (const key of [assistant, nav.getByTestId('account-menu'), nav.locator('.talk-cap')]) {
+	const create = page.getByRole('button', { name: 'Neue Aufgabe', exact: true });
+	for (const key of [create, nav.getByTestId('account-menu'), nav.getByRole('button', { name: 'Benachrichtigungen', exact: true }), nav.locator('.talk-cap')]) {
 		await page.mouse.move(700, 700);
 		await expect.poll(() => key.evaluate(offset)).toBe(0);
 		await key.hover();
@@ -146,9 +154,9 @@ test('rail and panel move with the shared motion block: keys lift and sink, rows
 		await page.mouse.up();
 		expect(await key.evaluate((el) => parseFloat(getComputedStyle(el).transitionDuration))).toBeLessThanOrEqual(0.25);
 	}
-	// Menu rows, project rows, the bell and the small keys of the project list: lift on hover, sink when pressed.
+	// Menu rows, project rows and the small keys of the project list: lift on hover, sink when pressed.
 	const top = async (el: Locator) => (await el.boundingBox())!.y;
-	for (const row of [nav.getByTestId('area-tasks'), nav.getByTestId('project-item').first().locator('> div').first(), nav.getByRole('button', { name: 'Benachrichtigungen', exact: true }), nav.getByTestId('add-project')]) {
+	for (const row of [nav.getByTestId('area-tasks'), nav.getByTestId('project-item').first().locator('> div').first(), nav.getByTestId('add-project')]) {
 		await page.mouse.move(700, 700);
 		await page.waitForTimeout(400);
 		const rest = await top(row);
@@ -160,25 +168,28 @@ test('rail and panel move with the shared motion block: keys lift and sink, rows
 		await page.mouse.move(700, 700);
 		await page.mouse.up();
 	}
-	await expect(page.getByTestId('day-meter').locator('i.tick')).toHaveCount(32);
+	const ticks = await page.getByTestId('day-meter').locator('i.tick').count();
+	expect(ticks).toBeGreaterThan(20);
+	expect(ticks).toBeLessThanOrEqual(44);
 	await page.emulateMedia({ reducedMotion: 'reduce' });
-	expect(await assistant.evaluate((el) => getComputedStyle(el).transitionProperty)).toBe('none');
+	expect(await create.evaluate((el) => getComputedStyle(el).transitionProperty)).toBe('none');
 });
 
-test('phone: the talk key sits in the bottom bar, the day gauge is a strip above it', async () => {
+test('phone: day strip with the talk key, below it four areas and the search; scrolling folds the bar', async () => {
 	await page.setViewportSize({ width: 390, height: 844 });
 	await page.goto('/for-you');
 	const bar = page.getByRole('navigation', { name: 'Hauptnavigation' });
-	await expect(bar.getByRole('button')).toHaveText(['Übersicht', /Für dich/, /Sprechen/, 'Aufgaben', 'Projekte']);
+	await expect.poll(() => barNames(bar)).toEqual(PHONE_BAR);
 	const key = bar.getByTestId('phone-entry');
 	await expect(key).toHaveAccessibleName('Mit dem Brain sprechen');
 	await expect(page.getByTestId('phone-entry').filter({ visible: true })).toHaveCount(1);
-	await expect(page.getByTestId('app-header').getByTestId('phone-entry')).toHaveCount(0);
 	const gauge = bar.getByTestId('day-meter');
 	await expect(gauge).toHaveAccessibleName('Heute 1 von 3 erledigt');
 	const strip = (await gauge.boundingBox())!;
 	expect(strip.width).toBeGreaterThan(strip.height * 4);
-	expect(strip.y + strip.height).toBeLessThanOrEqual((await key.boundingBox())!.y);
+	const talk = (await key.boundingBox())!;
+	expect(talk.x).toBeGreaterThan(strip.x + strip.width);
+	expect((await bar.getByTestId('tab-tasks').boundingBox())!.y).toBeGreaterThan(talk.y + talk.height);
 	for (const [width, height] of [[320, 640], [390, 844]]) {
 		await page.setViewportSize({ width, height });
 		expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `${width}`).toBeLessThanOrEqual(0);
@@ -186,4 +197,15 @@ test('phone: the talk key sits in the bottom bar, the day gauge is a strip above
 		const padding = await page.locator('main').evaluate((el) => parseFloat(getComputedStyle(el).paddingBottom));
 		expect(padding, `${width}`).toBeGreaterThanOrEqual(height - (await bar.boundingBox())!.y);
 	}
+	// Scrolling down folds the areas into one key beside the strip; that key and scrolling up bring them back.
+	await page.locator('main').evaluate((el) => (el.style.minHeight = '3000px'));
+	await page.evaluate(() => window.scrollTo(0, 600));
+	await expect(bar.getByTestId('tabs-open')).toBeVisible();
+	await expect(bar.getByTestId('tab-tasks')).toHaveCount(0);
+	await bar.getByTestId('tabs-open').click();
+	await expect(bar.getByTestId('tab-tasks')).toBeVisible();
+	await page.evaluate(() => window.scrollTo(0, 1200));
+	await expect(bar.getByTestId('tabs-open')).toBeVisible();
+	await page.evaluate(() => window.scrollTo(0, 900));
+	await expect(bar.getByTestId('tab-tasks')).toBeVisible();
 });
