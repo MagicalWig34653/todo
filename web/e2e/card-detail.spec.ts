@@ -3,6 +3,7 @@ import { mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test, type Page } from './support/systemprotokolle';
+import { chooseMode } from './support/project';
 
 // Needs a fresh backend database (bootstrap happens here). Run on its own:
 //   npx playwright test e2e/card-detail.spec.ts --project=chromium
@@ -516,10 +517,7 @@ test('composer: send button is always in the field, disabled when empty, Ctrl+En
 	await page.goto(`/project/${ids.project}`);
 	// Always switch explicitly: `isVisible()` is a snapshot, and until the preferences have loaded the app shows the management view
 	// that it then leaves again for a classic project (the tabs vanished after the check, 3 of 12 CPU-limited Linux runs).
-	await page.getByTestId('display-menu').click();
-	await page.getByTestId('mode-management').click();
-	await page.keyboard.press('Escape');
-	await expect(page.getByTestId('project-tabs')).toBeVisible();
+	await chooseMode(page, 'management');
 	await page.setViewportSize({ width: 390, height: 800 });
 	await page.goto(`/project/${ids.project}/overview`);
 	await page.locator('#cc-tab-questions').click();

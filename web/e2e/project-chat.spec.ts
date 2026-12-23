@@ -3,6 +3,7 @@ import { mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { waitForStableVisuals } from './support/visuals';
+import { inProjectMenu, openView } from './support/project';
 
 // Tab "Chat" of a project (card 1E22D7E9, concept 10.3). Needs a fresh backend database (bootstrap happens here); run on its own:
 //   E2E_BASE_URL=... npx playwright test e2e/project-chat.spec.ts --project=chromium
@@ -70,13 +71,12 @@ test.afterAll(async () => {
 	await b?.context().close();
 });
 
-test('the tab Chat is there in classic mode, the old header button is gone', async () => {
+test('the chat is there in classic mode, one entry for each view', async () => {
 	await a.goto(`/project/${projectID}`);
-	await expect(a.getByTestId('project-tab-chat')).toBeVisible();
-	const order = await a.getByRole('tab').allTextContents();
-	expect(order.map((x) => x.trim()).filter(Boolean).slice(0, 2).concat(order.at(-1)?.trim() ?? '')).toEqual(['Aufgaben', 'Chat', 'Deploy']);
-	await expect(a.getByTestId('project-comments-open')).toHaveCount(0);
-	await a.getByTestId('project-tab-chat').click();
+	await expect(await inProjectMenu(a, 'project-tab-chat')).toHaveText(/^\s*Chat\s*$/);
+	await expect(a.locator('[data-testid^="project-tab-"]')).toHaveText([/Graph/, /Chat/, /Deploy/]);
+	await a.keyboard.press('Escape');
+	await openView(a, 'chat');
 	await expect(a).toHaveURL(new RegExp(`/project/${projectID}/chat$`));
 	await expect(a.getByTestId('chat-empty')).toContainText('Noch keine Nachrichten in diesem Projekt');
 });
@@ -112,7 +112,7 @@ test('read state: B sees "2 neu" in the sidebar, opens the chat, the number goes
 	await expect(row).toHaveAttribute('data-count', '2');
 	await expect(row).toContainText('2 neu');
 	await b.getByRole('button', { name: /^Chatraum/ }).first().click();
-	await b.getByTestId('project-tab-chat').click();
+	await openView(b, 'chat');
 	await expect(b.getByTestId('chat-message')).toHaveCount(2);
 	await expect(b.getByTestId('project-chat-new')).toHaveCount(0);
 	await expect(b.getByTestId('project-chat-tab-new')).toHaveCount(0);
@@ -182,24 +182,24 @@ test('the chip in the project header stays at the chat tab and keeps its choice 
 	await openChatTab(a);
 	// One place only: the chat tab has no second copy of the choice (Abnahme B6).
 	await expect(a.getByTestId('chat-notify-details')).toHaveCount(0);
-	await expect(a.getByTestId('project-notify-open')).toContainText('Mitteilungen: Wie Konto');
-	await a.getByTestId('project-notify-open').click();
+	await expect(await inProjectMenu(a, 'project-notify-open')).toContainText('Mitteilungen: Wie Konto');
+	await (await inProjectMenu(a, 'project-notify-open')).click();
 	await expect(a.getByTestId('notify-status')).toContainText('wie bei deinem Konto');
 	await a.getByTestId('notify-mode-mine').check();
 	await expect(a.getByTestId('notify-status')).toContainText('Eigene Wahl');
 	await a.keyboard.press('Escape');
-	await expect(a.getByTestId('project-notify-open')).toContainText('Mitteilungen: Nur was mich betrifft');
+	await expect(await inProjectMenu(a, 'project-notify-open')).toContainText('Mitteilungen: Nur was mich betrifft');
 	await a.reload();
-	await a.getByTestId('project-notify-open').click();
+	await (await inProjectMenu(a, 'project-notify-open')).click();
 	await expect(a.getByTestId('notify-mode-mine')).toBeChecked();
 	await a.keyboard.press('Escape');
 	// Per project: another project of the same person keeps the account setting.
 	const otherID = ((await api(a, 'post', '/v1/projects', { name: 'Zweitraum' })) as { id: string }).id;
 	await a.goto(`/project/${otherID}/chat`);
-	await expect(a.getByTestId('project-notify-open')).toContainText('Mitteilungen: Wie Konto');
+	await expect(await inProjectMenu(a, 'project-notify-open')).toContainText('Mitteilungen: Wie Konto');
 	// Back to the account setting for the following steps.
 	await openChatTab(a);
-	await a.getByTestId('project-notify-open').click();
+	await (await inProjectMenu(a, 'project-notify-open')).click();
 	await a.getByTestId('notify-reset').click();
 	await expect(a.getByTestId('notify-status')).toContainText('wie bei deinem Konto');
 	await a.keyboard.press('Escape');

@@ -1,4 +1,5 @@
 import { expect, test, type Page, type Request } from './support/systemprotokolle';
+import { openView } from './support/project';
 
 // Needs a fresh backend database. Run on its own:
 //   npx playwright test e2e/board-single-fetch.spec.ts --project=chromium
@@ -59,7 +60,7 @@ test('a project list refresh fetches the board exactly once', async () => {
 		return url.pathname === '/v1/command-center' && url.searchParams.get('projectID') === project.id && url.searchParams.get('limit') !== '1' && response.ok();
 	});
 	await page.goto(`/project/${project.id}`);
-	await page.getByTestId('project-tab-overview').click();
+	await openView(page, 'overview');
 	await expect(page.getByTestId('cc-board')).toBeVisible();
 	// Finish the initial board response before counting background refreshes.
 	await (await initialBoard).finished();

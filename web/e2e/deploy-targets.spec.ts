@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { waitForStableVisuals } from './support/visuals';
+import { openView } from './support/project';
 
 // Deploy targets in the PWA, phase 1b (card 354ADE12, contracts/deploy.yaml): persons create, edit and delete targets, confirm the
 // SFTP host key and look at the read-only sync view (file tree with status). The compared state comes from GitHub (card A291CAB7),
@@ -334,7 +335,7 @@ test('real SFTP server and GitHub: confirm the host key, test, and compare with 
 	await expect(dialog().getByTestId('deploy-test-result')).toHaveText(/^Verbindung ok: \d+ Dateien im Basispfad\.$/, { timeout: 30_000 });
 
 	await page.keyboard.press('Escape');
-	await page.getByRole('tab', { name: 'Deploy' }).click();
+	await openView(page, 'deploy');
 	await expect(page.getByTestId('deploy-tab').getByRole('alert')).toContainText('zuordnen');
 	await mapRepository(project.id, 'alice', 'alice/site');
 	await page.goto(`/project/${project.id}/deploy`);

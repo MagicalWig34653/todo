@@ -5,6 +5,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { signedInPage } from './support/session';
 import { waitForStableVisuals } from './support/visuals';
+import { chooseMode } from './support/project';
 
 // Card 1D9C8B0C: example pictures of the real app for the owner's review (NOT part of the mandatory suite, it only produces images).
 // A realistic choice situation: project "ShowerNow", a map choice with three pictures and a text-only choice between two weather
@@ -78,12 +79,7 @@ test.beforeAll(async ({ browser }) => {
 	const projectID = (await post<{ id: string }>('/v1/projects', { name: 'ShowerNow' })).id;
 	overviewPath = `/project/${projectID}/overview`;
 	await desktop.goto(`/project/${projectID}`);
-	if (!(await desktop.getByTestId('project-tabs').isVisible())) {
-		await desktop.getByTestId('display-menu').click();
-		await desktop.getByTestId('mode-management').click();
-		await desktop.keyboard.press('Escape');
-	}
-	await expect(desktop.getByTestId('project-tabs')).toBeVisible();
+	await chooseMode(desktop, 'management');
 
 	// Review 1 (created first, so it lists below): two text-only variants (no pictures at all).
 	const providers = await post<{ id: string }>('/v1/tasks', { projectID, title: PROVIDERS });
