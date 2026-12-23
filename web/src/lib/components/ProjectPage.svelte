@@ -510,7 +510,8 @@
 				</Popover>
 			</div>
 		</div>
-		<div class="flex items-center gap-3 max-menu:w-full">
+		<!-- Wraps in very narrow windows: the key moves below the switch instead of squeezing it. -->
+		<div class="flex max-w-full flex-wrap items-center gap-3 max-menu:w-full">
 			{#if routeApplied}
 				<div class={['max-menu:flex-1', switchPending && 'invisible']} data-testid="view-switch">
 					<Segmented class="max-menu:w-full" label={t('display.view')} value={shownView} options={switchViews.map((v) => ({ value: v, label: t(VIEW_LABEL[v]) }))} extra={viewMark} onchange={chooseView} />
