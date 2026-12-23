@@ -24,6 +24,7 @@
 
 - Behoben: gelbes „Wartet auf dich“ und gleiche Seitenüberschrift in der Fluss-Ansicht, „läuft“ nicht mehr orange-rot, eigenes Zeichen für „Gesperrt“, „Live“ linksbündig auf dem Handy, Ladefehler bei Agenten mit „Erneut versuchen“.
 - Tests: `web/tests/v2-findings.test.ts` (vorher rot); `web/e2e/v2-pages.spec.ts` um Gespräch mit Brain-Antwort, unteren Teil von „Jetzt“, Geräte und Aufträge, Lade- und Fehlerzustand erweitert.
+- Nachweis: vitest 2118/2118, svelte-check 0 Fehler, betroffene E2E lokal (Chromium) grün bis auf `brain-channel.spec.ts:60` (Link „Überblick“ auf der Startseite, schon auf `main` rot). Bilder neu in `docs/screenshots/v2-seiten/`, dazu `jetzt-unten-*` und `zustaende-hellgrau.png`. Ungeprüft: 320 px und Tastatur für Brain/Agenten, Ansicht ohne Rechte.
 
 ## 23.12.2026: Aufgabenlisten, Projektübersicht, Suche und Eingang im neuen Design (`EFFE3B3A`, f-93ee7811, Branch `brain/v2-lists`; kein Deploy)
 
