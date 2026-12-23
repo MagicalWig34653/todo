@@ -22,6 +22,9 @@ Design-Bibliothek; Farben, Schrift und Bewegung nur über die gemeinsamen Variab
 | Dialog | `dialog` |
 | Punkte-Display | `dot-display` |
 | Striche | `ticks` |
+| Spaltenkopf (Name, Anzahl, Punkte) | `count-screen` |
+| Haken vor einer Aufgabe | `check-toggle` |
+| Farbfeld | `swatch` |
 | Marke (Zahl, Datum, Angabe) | `badge` |
 | Status als Ampel | `status` |
 | Legende | `legend` |
@@ -31,6 +34,7 @@ Design-Bibliothek; Farben, Schrift und Bewegung nur über die gemeinsamen Variab
 | Seitenkopf | `page-header` |
 | Punktschrift mit Doppelpunkt | `dot-text` |
 | Eins von mehreren | `radio` |
+| Reiter einer Seite (Zähler, Pfeiltasten) | `tabs` |
 | Kürzel | `avatar` |
 | Erklärung zu Seite oder Abschnitt | `explainer` |
 | Leerer Zustand | `empty-state` |
@@ -42,7 +46,7 @@ Importwege). Sie ziehen beim Umbau der Seiten um.
 In der gebauten App gibt es sie nicht, und nichts verlinkt dorthin.
 
 **Prüfung:** `web/tests/catalog-rules.test.ts`. Jede Seite, die auf den Katalog umgebaut wird, kommt dort in `REBUILT`;
-ab dann schlagen eigene Bedienelemente und feste Farben fehl. `web/e2e/component-catalog.spec.ts` prüft Bewegung,
+ab dann schlagen eigene Bedienelemente und feste Farben fehl. Umgebaut: Board und Kopf der Projektseite (`ProjectBoard`, `ProjectPage`). `web/e2e/component-catalog.spec.ts` prüft Bewegung,
 Zustände und vergleicht die Bilder der Katalogseite.
 
 ## Wo es liegt

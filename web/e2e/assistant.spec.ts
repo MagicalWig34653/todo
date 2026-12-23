@@ -199,7 +199,7 @@ test('the switch sits under "Aufgabe erstellen" and the first call is empty with
 	await expect(panel(a).getByTestId('assistant-new')).toHaveCount(0);
 	await expect(panel(a)).toContainText('Nur du siehst dieses Gespräch.');
 	// No runner is paired yet: the line under the field says so.
-	await expect(panel(a)).toContainText('Noch kein Runner für dein Konto · Fragen warten');
+	await expect(panel(a)).toContainText('Noch kein Mac verbunden · Fragen warten.');
 	await shots(a, 'assistent-leer-ohne-runner');
 });
 
@@ -229,7 +229,7 @@ test('a paired runner without the assistant: the app says what is missing and wh
 	const [device] = ((await api(a, 'get', '/v1/agents/devices')) as { id: string; label: string; revokedAt?: string }[]).filter((d) => d.label === 'Linos MacBook Pro' && !d.revokedAt);
 
 	await openPanel(a);
-	await expect(panel(a)).toContainText('Dein Runner kann den Assistenten noch nicht · Fragen warten');
+	await expect(panel(a)).toContainText('Dein Mac kann den Assistenten noch nicht · Fragen warten.');
 	await ask(a, 'Was steht heute an?');
 	const box = panel(a).getByTestId('assistant-runner-offline');
 	await expect(box).toContainText('„Linos MacBook Pro“ ist gekoppelt, meldet den Assistenten aber nicht.');
@@ -553,7 +553,7 @@ test('the paired runner is away: "Runner nicht erreichbar", the line under the f
 	const box = panel(a).getByTestId('assistant-runner-offline');
 	await expect(box).toContainText('Runner nicht erreichbar.');
 	await expect(box).toContainText('Deine Frage ist gespeichert. Sie wird beantwortet, sobald der Runner wieder da ist.');
-	await expect(panel(a)).toContainText('Runner nicht erreichbar · Fragen warten, bis er wieder da ist');
+	await expect(panel(a)).toContainText('Dein Mac ist nicht erreichbar · Fragen warten, bis er wieder da ist');
 	await expect(panel(a)).not.toContainText('ohne Begrenzung');
 	await expect(input(a)).toHaveAttribute('placeholder', 'Weitere Frage … sie wartet mit');
 	await shots(a, 'assistent-runner-aus');
