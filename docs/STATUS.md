@@ -1,5 +1,12 @@
 # Status
 
+## 23.12.2026: Anmelden, Einrichtung, Hilfe und Deploy-Seite im neuen Design (`C6A0549B`, `1115D023`, f-48e16229, PR #286 und #266; kein Deploy)
+
+- Anmelden, Einrichtung, Wiederherstellung, Zustimmung, E-Mail-Bestätigung und GitHub-Rückkehr stehen im Gerät-Rahmen (`app/AuthShell.svelte`, Meldungen in `app/AuthNote.svelte`); Hilfe mit nummerierten Schritten und Tastenkappen.
+- Deploy-Seite nutzt nur Katalog-Bausteine mit Punkte-Display; nach dem Maßstab der Board-Politur ohne Orange (nur die Sprechtaste bleibt orange).
+- Prüfungen: `web/e2e/sign-in-help-design.spec.ts`, `web/e2e/deploy-tab.spec.ts`, `web/tests/catalog-rules.test.ts`. CI-Jobs „Sign-in and help pages“ und „Deploy page“ legen die Bilder als Artefakte ab (3 Tage).
+- Offen: Linos Blick auf die Bilder. Die Zustimmung beim Verbinden von Claude Code ist weiter die Server-Seite `Sources/TodoKit/OAuth/ConsentPage.swift` (altes Design). `RecoveryIssue.svelte` und `WaitingDeploys.svelte` folgen mit Einstellungen bzw. „Für dich“.
+
 ## 23.12.2026: Ohne Ladezeiten und ohne Springen (Karte `2ECC9F8C`, f-f07ce472, Branch `brain/pwa-instant-2ecc9f8c`; kein Deploy)
 
 - Nur PWA: letzter Stand sofort (auch nach Neustart, je Konto auf dem Gerät), Beantwortetes und Gelöschtes aus jeder Antwort entfernt, lange Boards, Listen und Anhänge zeichnen nur den Anfang, Karten werden beim Zeigen vorgelesen ([Entscheidungen](ENTSCHEIDUNGEN.md)).
@@ -151,6 +158,13 @@
 - Lino wählte B mit zweiter Punktreihe (Frage `0E838879`); B2 gebaut (`sheet-b2-*.png`, Test rot/grün `docs/belege/logo-drafts-b2-*.txt`).
 - Nach Abnahme: Bildzeile nennt die gezeichneten Punktzahlen, helle Akzentfarbe heißt „Ocker“, Belegbild mit Prüfhinweis; Test rot/grün `docs/belege/logo-drafts-abnahme-*.txt`. Gültige Anhänge: `3D49C371`, `478D8DD7` (A bis D), `A4BDB371`, `CE7B6291` (B/B2), `AD161C68` (Beleg).
 - Offen: Bestätigung von B2 (Frage `32392F67`), danach Einbau in PWA und App.
+
+## 23.12.2026: Handy-Tests der v2-Grundlage, PR #258 (`9C1AE0C6`, f-19da4f06; kein Deploy)
+
+- Beide Handy-Tests (`overview-filter.spec.ts:598`, `settings-pages.spec.ts:151`, früher :150) waren schon vor #258 auf `main` grün (E2E-Läufe 51319756744, 51327371367, 51347915976); der Einstellungs-Test wurde mit `1f6a3c37` repariert.
+- Aus #258 fehlte nur noch: Textfeld 36 px wie das Auswahlfeld (`ui/input`, auch flache Form), Test dazu in `component-catalog.spec.ts`; Katalogbilder macOS und Linux neu.
+- Nachweis vor dem Push: vitest 2297/2297, svelte-check 0 Fehler, Katalog macOS und Linux nach dem Erneuern grün; `overview-filter` und `settings-pages` grün auf dem Stand vor dem letzten Merge.
+- Weitere rote E2E auf `main` (nicht Teil dieser Karte): `calendar.spec.ts:114` und `phone-calendar.spec.ts:97` (Tagesansicht am Rechner durch `8f5abd92`, behoben mit `1c3cfcab`, in 51347915976 grün); `pipeline-overview.spec.ts:162` (webkit, seit #250 wechselnd rot: Hinweis erscheint nicht, Ursache offen); in 51347915976 `mobile-wide-card.spec.ts:251` (30-s-Zeitlimit) und `sidebar-floating.spec.ts:125` (gedrückte Zeile 2 px statt 1 px tiefer).
 
 ## 22.12.2026: Neues Design v2, Grundlage und Komponentenkatalog (Karte `9C1AE0C6`, f-7c821217; Branch `brain/todolino-v2-foundation`, kein Deploy)
 
