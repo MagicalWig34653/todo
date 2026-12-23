@@ -10,7 +10,7 @@
 		base: "focus-visible:ring-ring/50 aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive relative rounded-xl border border-transparent text-sm font-semibold focus-visible:ring-3 aria-invalid:ring-3 [&_svg:not([class*='size-'])]:size-4 group/button inline-flex shrink-0 items-center justify-center whitespace-nowrap outline-none select-none disabled:pointer-events-none disabled:not-aria-busy:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0",
 		variants: {
 			variant: {
-				default: 'tactile bg-[var(--primary-bottom)] bg-[linear-gradient(180deg,var(--primary-top),var(--primary-bottom))] text-[var(--primary-text)] [--rim-color:var(--primary-rim)] [--key-glow:0_0_var(--glow-r)_color-mix(in_srgb,var(--glow-color)_var(--glow-a),transparent)]',
+				default: 'tactile bg-[var(--primary-bottom)] bg-[linear-gradient(180deg,var(--primary-top),var(--primary-bottom))] text-[var(--primary-text)] [--rim-color:var(--primary-rim)]',
 				outline: neutral,
 				secondary: neutral,
 				destructive: `${neutral} text-destructive`,

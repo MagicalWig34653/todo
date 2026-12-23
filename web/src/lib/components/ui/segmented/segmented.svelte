@@ -41,7 +41,7 @@
 >
 	{#if index >= 0}
 		<i
-			class={['surface-key slide-thumb absolute inset-y-[5px] left-[5px] rounded-xl shadow-[inset_0_1px_0_var(--key-highlight),0_3px_0_var(--key-rim),0_6px_10px_-2px_var(--drop)]', loading && 'busy-pending']}
+			class={['surface-key slide-thumb absolute inset-y-[5px] left-[5px] rounded-[0.6875rem] shadow-[inset_0_1px_0_var(--key-highlight),0_3px_0_var(--key-rim),0_6px_10px_-2px_var(--drop)]', loading && 'busy-pending']}
 			style:width={`calc((100% - 10px) / ${options.length})`}
 			style:transform={`translateX(${index * 100}%)`}
 			aria-hidden="true"
@@ -50,7 +50,7 @@
 	{#each options as option (option.value)}
 		<button
 			type="button"
-			class="text-text-2 hover:text-foreground data-[state=hover]:text-foreground aria-pressed:text-foreground tactile-flat relative h-[38px] pointer-coarse:h-11 min-w-0 truncate rounded-xl px-3 text-sm font-medium aria-pressed:font-semibold disabled:pointer-events-none"
+			class="text-text-2 hover:text-foreground data-[state=hover]:text-foreground aria-pressed:text-foreground tactile-flat relative h-[38px] pointer-coarse:h-11 min-w-0 truncate rounded-[0.6875rem] px-3 text-sm font-medium aria-pressed:font-semibold disabled:pointer-events-none"
 			aria-pressed={option.value === value}
 			disabled={disabled || loading || option.disabled}
 			onclick={() => choose(option.value)}

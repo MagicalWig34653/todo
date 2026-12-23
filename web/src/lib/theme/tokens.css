@@ -25,6 +25,8 @@
 	--signal: #ffc81f;
 	--signal-ink: #1c1500;
 	--alert: #b4123c;
+	/* Late on the dark screen: the light-mode red is too weak there. */
+	--screen-alert: #ff7a93;
 	/* The talk key: always the orange of the design template, whatever accent the account picks. */
 	--talk-top: #ff7d50;
 	--talk-bottom: #f0410f;
@@ -138,7 +140,8 @@
 	/* Same in both modes: signal colours and the dark glass of the dot screen. */
 	--signal: #ffc81f;
 	--signal-ink: #1c1500;
-	--alert: #f0476a;
+	--alert: #ff7a93;
+	--screen-alert: #ff7a93;
 	--talk-top: #ff7d50;
 	--talk-bottom: #f0410f;
 	--talk-rim: #9c2604;

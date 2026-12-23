@@ -30,6 +30,7 @@ Design-Bibliothek; Farben, Schrift und Bewegung nur über die gemeinsamen Variab
 | Zahlenzeilen | `stat-list` |
 | Seitenkopf | `page-header` |
 | Punktschrift mit Doppelpunkt | `dot-text` |
+| Eins von mehreren | `radio` |
 | Kürzel | `avatar` |
 | Erklärung zu Seite oder Abschnitt | `explainer` |
 | Leerer Zustand | `empty-state` |
@@ -51,7 +52,7 @@ Zustände und vergleicht die Bilder der Katalogseite.
 | Farben, Flächen, Kanten, Schatten (Hellgrau, Creme, Dunkel) | `lib/theme/tokens.css` |
 | Bewegung | `lib/theme/motion.css` |
 | Zuordnung zu Komponentennamen, Schriften, Radien, Flächen-Klassen (`surface-*`), `label-mono` | `routes/layout.css` |
-| Akzent je Konto | `lib/theme/accent.ts` |
+| Standard-Akzent und Kontrastrechnung | `lib/theme/accent.ts` |
 
 **Dateigrenzen:** Seiten und ihre Teile (`lib/components/*.svelte`) wählen nur Bausteine und ordnen sie an. Aussehen und
 Bewegung stehen ausschließlich in den vier Dateien oben und in `ui/`.
@@ -66,15 +67,15 @@ Bewegung stehen ausschließlich in den vier Dateien oben und in `ui/`.
 - Das Punkte-Display ist in hell und dunkel dunkles Glas (`surface-screen`).
 - **Text** in drei Stufen (`text`, `text-2`, `text-3`); jede erreicht auf jeder Fläche 4,5:1. Kleinste Schrift 12 px.
 - **Signalfarben:** Gelb (`signal`) = heute / wartet auf dich; Orange (`alert`) = zu spät. `ok`/`warn`/`bad` nur für
-  Zustand. Die Haupttaste ist hell auf dunkel bzw. dunkel auf hell; der wählbare Akzent des Kontos bleibt für Verweise,
-  Auswahlmarken und Fokus.
+  Zustand. Die Haupttaste ist hell auf dunkel bzw. dunkel auf hell; der Akzent ist fest orange. Auf dem dunklen Glas gilt
+  `--screen-alert`, `surface-screen` setzt `--alert` selbst darauf um.
 
 ### Akzent und Status (Lino 22.12.2026, 20:58)
 
 Gilt für alle Bausteine; die Werte kommen mit dem Übersicht-Auftrag in `tokens.css` (bis dahin stehen dort die alten).
 
-- **Akzent `#ff4f1f`** für Fokus, Auswahl, Schalter, Fortschritt und Sprechtaste; die Farbwahl des Kontos bleibt.
-  Schrift auf Orange ist dunkel.
+- **Akzent `#ff4f1f`** für Fokus, Auswahl, Schalter, Fortschritt und Sprechtaste; keine Farbwahl, kein
+  Leuchteffekt (Lino 23.12.2026). Schrift auf Orange ist dunkel.
 - **Hauptknöpfe** schwarz bzw. weiß, nicht in Akzentfarbe.
 - **Status als Ampel** Grün/Gelb/Rot/Grau, Rot kühler und dunkler als der Akzent, nie nur über Farbe: `ui/status`
   trägt je Zustand Zeichen und Wort, `plain` in Zeilen (liest als Text, ist kein Knopf).
@@ -88,6 +89,7 @@ Gilt für alle Bausteine; die Werte kommen mit dem Übersicht-Auftrag in `tokens
 - Alle Schriften liefert der eigene Server aus (`@fontsource-variable/doto` mit latin-ext, `geist`, `geist-mono`,
   SIL OFL 1.1; Lizenzen in `web/static/licenses/`), kein Abruf bei Google oder einem CDN.
 - Tasten `rounded-xl`, Module `rounded-2xl`, Mulden `rounded-xl`/`rounded-2xl`.
+- Umschalter mit eckigem Rahmen haben eine eckige Taste im selben Verlauf (`rounded-[0.6875rem]` in `rounded-xl`), keine Pille.
 - Tastaturring auf Tasten: 3 px Umriss in der Textfarbe, 3 px Abstand (ein Schattenring verschwindet unter dem Tastenschatten).
 
 ## Bewegung (`lib/theme/motion.css`, Werte wörtlich aus `motion.html`)
@@ -111,6 +113,8 @@ Gilt für alle Bausteine; die Werte kommen mit dem Übersicht-Auftrag in `tokens
 
 ## Weitere Regeln
 
+- **Seitenhülle** (Lino 23.12.2026): „Neue Aufgabe“ steht am Rechner oben rechts. Am Handy gibt es oben keine Leiste; Suche,
+  Assistent und Neue Aufgabe sitzen oben rechts und scrollen mit. Die Tableiste unten hat Luft und je Ziel mindestens 56 px.
 - **Fortschritt** als `Ticks`; der Wert steht daneben oder im Namen. Striche tragen nie allein eine Information.
   `ui/DotMeter.svelte` (v1) und `DayMeter.svelte` (Seitenleiste) werden durch `Ticks` ersetzt, wenn ihre Seiten
   umgebaut werden; neue Stellen nutzen nur `Ticks`.
@@ -127,10 +131,10 @@ hat ihr eigenes Konzept ([konzepte/dashboard-widgets.md](konzepte/dashboard-widg
 
 ## Akzent und Status (Lino 22.12.2026, 20:58)
 
-- **Akzent `#ff4f1f`** ist der Standard für alle (Voreinstellung `orange`), die Wahl je Konto bleibt: Fokus, Auswahl,
+- **Akzent `#ff4f1f`** gilt fest für alle (Lino 23.12.2026: keine Wahl je Konto, kein Leuchteffekt): Fokus, Auswahl,
   Schalter, Fortschritt. Schrift auf Orange ist dunkel; als kleine Schrift auf Hell steht statt Orange `#15161a`.
   Hauptknöpfe bleiben schwarz bzw. weiß.
-- **Sprechtaste** fest orange, unabhängig von der Wahl: `#ff7d50` → `#f0410f`, Kante `#9c2604`, Zeichen weiß.
+- **Sprechtaste** orange: `#ff7d50` → `#f0410f`, Kante `#9c2604`, Zeichen weiß.
 - **Status als Ampel**, nie nur über Farbe (immer Wort, Form oder Symbol):
 
 | Status | Hell und Creme | Dunkel |

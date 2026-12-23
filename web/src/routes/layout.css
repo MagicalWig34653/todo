@@ -19,7 +19,7 @@
 html {
 	--safe-bottom: env(safe-area-inset-bottom, 0px);
 	/* Phone: room the day strip and the floating bar take beyond a plain tab bar. */
-	--dock-extra: 5.25rem;
+	--dock-extra: 6rem;
 	--tabbar-extra: var(--dock-extra);
 	/* Dot font, only for large figures and page titles (from about 32 px). Missing characters fall back to Geist. */
 	--font-dot: 'Doto Variable', 'Geist Variable', ui-sans-serif, system-ui, sans-serif;
@@ -71,7 +71,7 @@ html {
 	--ring: var(--ui-accent);
 	--ui-accent: #ff4f1f;
 	--ui-accent-foreground: #000000;
-	--ui-accent-ink: #ff6a42;
+	--ui-accent-ink: #ff724c;
 	--ui-accent-soft: #3a2019;
 	--call: oklch(0.74 0.15 300);
 	--cost-input: #338ced;
@@ -195,6 +195,7 @@ html {
 	box-shadow: var(--well-shadow);
 }
 @utility surface-screen {
+	--alert: var(--screen-alert);
 	background: linear-gradient(170deg, var(--screen-top), var(--screen-bottom) 45%);
 	box-shadow: inset 0 2px 10px var(--screen-bottom), 0 0 0 5px var(--well);
 	color: var(--screen-ink);
@@ -301,40 +302,12 @@ input[data-slot='checkbox']:checked {
 	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 8.5l3 3 6-7'/%3E%3C/svg%3E");
 }
 
-/*
- * Glow ("Leuchteffekt"): <html data-glow="off|subtle|medium|strong">. --glow-color is set by lib/theme.svelte.ts from the accent.
- * Halos only decorate primary actions, the active navigation entry and keyboard focus; they never change text colours.
- */
-:root {
-	--glow-color: var(--ui-accent);
-	--glow-r: 0px;
-	--glow-a: 0%;
-}
-:root[data-glow='subtle'] {
-	--glow-r: 10px;
-	--glow-a: 24%;
-}
-:root[data-glow='medium'] {
-	--glow-r: 16px;
-	--glow-a: 38%;
-}
-:root[data-glow='strong'] {
-	--glow-r: 22px;
-	--glow-a: 50%;
-}
-:root:not([data-glow='off']) .glow-accent {
-	box-shadow: 0 0 var(--glow-r) color-mix(in srgb, var(--glow-color) var(--glow-a), transparent);
-}
-/* Keys carry shadows that swallow a ring: a strong outline in the text colour (element catalog). The glow setting may recolour it. */
+/* Keys carry shadows that swallow a ring: a strong outline in the text colour (element catalog). */
 .tactile:not(.talk-key):focus-visible,
 .tactile-flat:focus-visible,
 .tactile:not(input, .talk-key)[data-state='focus'] {
 	outline: 3px solid var(--text);
 	outline-offset: 3px;
-}
-:root:not([data-glow='off']) :focus-visible {
-	outline-color: var(--glow-color);
-	box-shadow: 0 0 calc(var(--glow-r) * 0.8) color-mix(in srgb, var(--glow-color) var(--glow-a), transparent);
 }
 
 /* Reduced transparency: in-app switch (data-transparency) or the system setting; blurred surfaces become opaque. */

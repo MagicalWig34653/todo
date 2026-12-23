@@ -8,6 +8,8 @@
 	import { cardDetail } from '#lib/cardDetail.svelte.js';
 	import { attempt, notice } from '#lib/notice.svelte.js';
 	import { buildPath, parseRoute, ROUTE_TITLES, type ProjectSub, type Route, type RouteView } from '#lib/routing.js';
+	import CirclePlus from '@lucide/svelte/icons/circle-plus';
+	import Search from '@lucide/svelte/icons/search';
 	import { AREAS, AREA_START, areaOf, type Area } from '#lib/areas.js';
 	import { primeArea } from '#lib/areaPrime.js';
 	import { rememberRecent } from '#lib/recentProjects.js';
@@ -220,6 +222,8 @@
 		if (e.key === '?') shortcutsOpen = true;
 		else ui.quickAdd = true;
 	}
+	/** Phone tab bar: without search, which sits top right (too tight with it). */
+	const PHONE_TABS = AREAS.filter((a) => a !== 'search');
 </script>
 
 <svelte:window {onkeydown} />
@@ -230,7 +234,7 @@
 	<button
 		type="button"
 		class={[
-			'flex min-h-14 flex-col items-center justify-center gap-0.5 px-1 text-[11px] font-medium transition-colors',
+			'flex min-h-15 flex-col items-center justify-center gap-1 px-1 text-[11px] font-medium transition-colors',
 			active ? 'text-ui-accent-ink' : 'text-muted-foreground'
 		]}
 		aria-current={active ? 'page' : undefined}
@@ -261,7 +265,7 @@
 	<div class={['flex min-h-dvh min-w-0 flex-col', ui.sidebarCollapsed ? 'menu:pl-[4.5rem] xl:pl-28' : 'menu:pl-72 xl:pl-[25.25rem]', sideAssistant.open && 'menu:pr-[380px]']}>
 		<!-- Phone: "+" and the avatar. Desktop: only the project toolbar or "Seitenleiste einblenden"; otherwise no second head area (UX concept §3). -->
 		<header
-			class={['bg-background/85 sticky top-0 z-20 flex h-12 items-center gap-[min(0.25rem,4px)] border-b px-[min(0.75rem,12px)] backdrop-blur menu:px-5', !(projectToolbar || ui.sidebarCollapsed) && 'menu:hidden']}
+			class={['flex h-12 items-center gap-[min(0.25rem,4px)] px-[min(0.75rem,12px)] menu:px-5', (projectToolbar || ui.sidebarCollapsed) && 'menu:bg-background/85 menu:sticky menu:top-0 menu:z-20 menu:border-b menu:backdrop-blur']}
 			data-testid="app-header"
 		>
 			{#if ui.sidebarCollapsed}
@@ -279,6 +283,17 @@
 			<div class="ml-auto flex shrink-0 items-center gap-[min(0.25rem,4px)]">
 				<!-- Phone: "Assistent" opens the column full screen (concept 10.4); desktop has the switch in the sidebar. Always with the word (the
 				     sparkles alone are "Für dich" in the tab bar): where the project toolbar or a screen below 375 px needs the room, the symbol goes. -->
+				<!-- Phone: search moved out of the tab bar, which was too tight (Lino 23.12.). -->
+				<button
+					type="button"
+					class="text-foreground focus-visible:ring-ring/60 hover:bg-accent inline-flex size-[min(2.5rem,40px)] items-center justify-center rounded-full outline-none focus-visible:ring-2 menu:hidden"
+					aria-label={t('area.search')}
+					aria-current={areaOf(view) === 'search' ? 'page' : undefined}
+					data-testid="header-search"
+					onclick={() => go(AREA_START.search)}
+				>
+					<Search class="size-5" aria-hidden="true" />
+				</button>
 				<button
 					type="button"
 					class={['text-ui-accent-ink focus-visible:ring-ring/60 hover:bg-ui-accent-soft inline-flex min-h-[min(2.5rem,40px)] min-w-[min(2.5rem,40px)] items-center justify-center gap-1.5 rounded-full border text-sm font-semibold outline-none focus-visible:ring-2', projectToolbar ? 'px-[min(0.625rem,10px)]' : 'px-[min(0.75rem,12px)] max-[374px]:px-[min(0.625rem,8px)]', !ui.sidebarCollapsed && 'menu:hidden']}
@@ -298,6 +313,10 @@
 				>
 					<Plus class="size-5" aria-hidden="true" />
 				</button>
+				<!-- Desktop: "Neue Aufgabe" top right of the page (Lino 23.12.). -->
+				<Button class="hidden menu:inline-flex" data-testid="create-task-open" title={t('draft.openHint')} onclick={() => cardDetail.openDraft()}>
+					<CirclePlus aria-hidden="true" />{t('draft.open')}
+				</Button>
 				<!-- Phone: help stays in the account menu, the header keeps "+" and the avatar (UX concept §3). -->
 				{#if !ui.wide}<UserMenu onsettings={openAccountArea} active={view === 'account'} />{/if}
 			</div>
@@ -317,7 +336,7 @@
 			</div>
 		{/if}
 
-		<main class={['w-full min-w-0 flex-1 px-4 pt-6 pb-[calc(6rem+var(--tabbar-extra)+var(--safe-bottom))] menu:pb-12', view === 'pipeline' ? 'menu:px-5 menu:pt-4' : 'menu:px-8 menu:pt-8']}>
+		<main class={['w-full min-w-0 flex-1 px-4 pt-2 pb-[calc(6rem+var(--tabbar-extra)+var(--safe-bottom))] menu:pb-12', view === 'pipeline' ? 'menu:px-5 menu:pt-1' : 'menu:px-8 menu:pt-3']}>
 			{#if view === 'project'}
 				{#if selected}
 					{#key `${selected.id}:${projectVisit}`}
@@ -384,13 +403,13 @@
 
 	<!-- Phone: two floating bodies, the day strip and the bar with the talk key in its middle (accepted proposal, Lino 22.12.). -->
 	<nav
-		class="phone-dock fixed inset-x-1 bottom-[calc(0.5rem+var(--safe-bottom))] z-30 flex flex-col gap-2 menu:hidden"
+		class="phone-dock fixed inset-x-1 bottom-[calc(0.5rem+var(--safe-bottom))] z-30 flex flex-col gap-3 menu:hidden"
 		aria-label={t('nav.main')}
 	>
 		{#if !ui.wide}
 			<div class="device phone-dock-day p-1.5"><DayMeter strip /></div>
 		{/if}
-		<div class="device flex flex-col py-1.5">
+		<div class="device flex flex-col py-2">
 			{#if workspace.attentionStale}
 				<!-- Phone: what is wrong and "Neu laden" right above the tabs, without opening the menu (acceptance round 3). -->
 				<div class="text-muted-foreground flex h-11 items-center justify-center gap-1.5 border-b px-4 text-xs" data-testid="attention-stale-tab">
@@ -401,8 +420,8 @@
 			{/if}
 			<div class="grid auto-cols-fr grid-flow-col items-end">
 				<!-- One tab per area (UX concept §3), the talk key in the middle. -->
-				{#each AREAS as a, i (a)}
-					{#if i === Math.ceil(AREAS.length / 2)}
+				{#each PHONE_TABS as a, i (a)}
+					{#if i === Math.ceil(PHONE_TABS.length / 2)}
 						<div class="flex min-w-0 justify-center">{#if !ui.wide}<PhoneEntryButton variant="bar" />{/if}</div>
 					{/if}
 					{@render tabButton(a, a === 'forYou' ? { count: workspace.forYouCount, blocking: workspace.blockingCount, reviews: 0 } : undefined, a === 'projects' ? workspace.chatUnread?.total ?? 0 : 0)}

@@ -189,8 +189,8 @@ test('the switch sits under "Aufgabe erstellen" and the first call is empty with
 	await openPanel(a);
 	await expect(a.getByTestId('assistant-toggle')).toHaveText(/Assistent · geöffnet/);
 	await expect(a.getByTestId('assistant-toggle')).toHaveAttribute('aria-pressed', 'true');
-	const order = await a.locator('[data-testid="create-task-open"], [data-testid="assistant-toggle"]').evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')));
-	expect(order).toEqual(['create-task-open', 'assistant-toggle']);
+	// "Neue Aufgabe" sits top right of the page (Lino 23.12.), the assistant switch in the sidebar.
+	await expect(a.getByTestId('app-header').getByTestId('create-task-open')).toBeVisible();
 	expect((await panel(a).boundingBox())?.width).toBe(380);
 	await expect(panel(a).getByTestId('assistant-empty')).toContainText('Frag deinen Assistenten.');
 	await expect(panel(a).getByTestId('assistant-empty')).toContainText('Er ändert nichts, bevor du es bestätigst.');

@@ -8,13 +8,11 @@
 	.tactile {
 		--h: 4px;
 		--rim-color: var(--key-rim);
-		--key-glow: 0 0 transparent;
 		transform: translateY(calc(4px - var(--h)));
 		box-shadow:
 			inset 0 1px 0 var(--key-highlight),
 			0 var(--h) 0 var(--rim-color),
-			0 calc(var(--h) * 2.2) calc(var(--h) * 3) -2px var(--drop),
-			var(--key-glow);
+			0 calc(var(--h) * 2.2) calc(var(--h) * 3) -2px var(--drop);
 		transition:
 			transform 0.22s cubic-bezier(0.2, 1.7, 0.4, 1),
 			box-shadow 0.22s cubic-bezier(0.2, 1.7, 0.4, 1),

@@ -6,6 +6,7 @@
 	import { Dial } from '#lib/components/ui/dial/index.js';
 	import { Legend } from '#lib/components/ui/legend/index.js';
 	import { DotText } from '#lib/components/ui/dot-text/index.js';
+	import { Radio } from '#lib/components/ui/radio/index.js';
 	import { PageHeader } from '#lib/components/ui/page-header/index.js';
 	import { StatList } from '#lib/components/ui/stat-list/index.js';
 	import { Status } from '#lib/components/ui/status/index.js';
@@ -268,9 +269,9 @@
 					<DotDisplay series={series[range]} value={total} label="Erledigt" summary={`${total} Aufgaben erledigt`} />
 				</div>
 			{/snippet}
-			{#snippet busy()}<DotDisplay class="w-full" value={0} label="Erledigt" loading />{/snippet}
-			{#snippet empty()}<DotDisplay class="w-full" value={0} label="Erledigt" series={[0, 0, 0]} empty="Noch nichts erledigt." />{/snippet}
-			{#snippet failed()}<DotDisplay class="w-full" value={0} label="Erledigt" error="Die Zahlen konnten nicht geladen werden." />{/snippet}
+			{#snippet busy()}<div class="flex w-full flex-col"><DotDisplay value={0} label="Erledigt" loading /></div>{/snippet}
+			{#snippet empty()}<div class="flex w-full flex-col"><DotDisplay value={0} label="Erledigt" series={[0, 0, 0]} empty="Noch nichts erledigt." /></div>{/snippet}
+			{#snippet failed()}<div class="flex w-full flex-col"><DotDisplay value={0} label="Erledigt" error="Die Zahlen konnten nicht geladen werden." /></div>{/snippet}
 			{@render state('Normal (überfahren: Punkte wachsen)', normal)}
 			{@render state('Lädt', busy)}
 			{@render state('Leer', empty)}
@@ -397,6 +398,19 @@
 		<p class="type-dot text-[2.625rem] leading-none tabular-nums"><DotText text="14:30 · 67 %" /></p>
 	{/snippet}
 	{@render block('dot-text', 'Punktschrift', 'Nur große Zahlen und Seitentitel ab etwa 32 px. Uhrzeiten mit zwei runden Punkten.', '<p class="type-dot text-4xl"><DotText text={time} /></p>', dotTexts)}
+
+	{#snippet radios()}
+		<div class="surface-well flex flex-col rounded-2xl px-3 py-1" role="radiogroup" aria-label="Erinnerung" data-testid="radio-try">
+			{#each ['Am Tag selbst', 'Einen Tag vorher', 'Nie'] as option, i (option)}
+				<label class="flex min-h-11 items-center gap-3 text-sm font-medium"><Radio name="reminder" checked={i === 1} />{option}</label>
+			{/each}
+		</div>
+		<div class="flex flex-wrap gap-4 text-sm">
+			<label class="flex min-h-11 items-center gap-3"><Radio name="locked" checked disabled />Gesperrt</label>
+			<label class="flex min-h-11 items-center gap-3"><Radio name="wrong" aria-invalid="true" />Fehler: bitte wählen</label>
+		</div>
+	{/snippet}
+	{@render block('radio', 'Eins von mehreren', 'Die orange Lampe zeigt die Wahl.', '<label><Radio name="reminder" bind:checked />Nie</label>', radios)}
 
 	{#snippet avatars()}
 		<div class="flex items-center gap-3"><Avatar name="Jonas Berger" /><Avatar name="Mara Lenz" size="sm" /><Avatar name="Team Hofgut" team /></div>

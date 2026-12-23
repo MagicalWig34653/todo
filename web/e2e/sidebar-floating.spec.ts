@@ -182,14 +182,3 @@ test('phone: the talk key sits in the bottom bar, the day gauge is a strip above
 		expect(padding, `${width}`).toBeGreaterThanOrEqual(height - (await bar.boundingBox())!.y);
 	}
 });
-
-test('the talk key stays orange whatever accent the account picks', async () => {
-	await page.setViewportSize({ width: 1280, height: 800 });
-	await page.goto('/settings/appearance');
-	await page.getByTestId('accent-teal').click();
-	for (const width of [1280, 390]) {
-		await page.setViewportSize({ width, height: 844 });
-		const paint = await page.getByTestId('phone-entry').filter({ visible: true }).locator('.talk-cap').evaluate((el) => getComputedStyle(el).backgroundImage);
-		expect(paint, `${width}`).toContain('rgb(240, 65, 15)');
-	}
-});

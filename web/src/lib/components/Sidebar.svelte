@@ -7,7 +7,6 @@
 	import { AREAS, AREA_START, areaOf, type Area } from '#lib/areas.js';
 	import { primeArea } from '#lib/areaPrime.js';
 	import type { RouteView } from '#lib/routing.js';
-	import { cardDetail } from '#lib/cardDetail.svelte.js';
 	import { ui } from '#lib/ui.svelte.js';
 	import { workspace } from '#lib/workspace.svelte.js';
 	import { Button } from '#lib/components/ui/button/index.js';
@@ -20,7 +19,6 @@
 	import UserMenu from './UserMenu.svelte';
 	import { AREA_ICONS } from './areaIcons.js';
 	import Bell from '@lucide/svelte/icons/bell';
-	import CirclePlus from '@lucide/svelte/icons/circle-plus';
 	import PanelLeft from '@lucide/svelte/icons/panel-left';
 	import Sparkles from '@lucide/svelte/icons/sparkles';
 	import { sideAssistant } from '#lib/sideAssistant.svelte.js';
@@ -130,16 +128,6 @@
 	</div>
 
 	<div class="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-1.5 pt-1 pb-3">
-		<button
-			type="button"
-			class="device-key tactile text-ui-accent-ink flex min-h-11 w-full shrink-0 items-center gap-2.5 rounded-xl px-3 text-left text-sm font-semibold"
-			data-testid="create-task-open"
-			title={t('draft.openHint')}
-			onclick={() => cardDetail.openDraft()}
-		>
-			<CirclePlus class="size-5 shrink-0" aria-hidden="true" />{t('draft.open')}
-		</button>
-
 		<!-- A switch, not a place (concept 10.4): the project or area stays the marked place. -->
 		<button
 			type="button"

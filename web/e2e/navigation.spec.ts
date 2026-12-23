@@ -34,6 +34,17 @@ test.afterAll(async () => {
 const sidebarAreas = () => page.getByRole('list', { name: 'Bereiche' }).getByRole('button');
 const tabbar = () => page.getByRole('navigation', { name: 'Hauptnavigation' });
 
+test('desktop: new task sits top right and exists once', async () => {
+	await page.setViewportSize(DESKTOP);
+	await page.goto('/tasks');
+	const create = page.getByTestId('create-task-open');
+	await expect(create).toHaveCount(1);
+	await expect(create).toHaveText('Neue Aufgabe');
+	const box = (await create.boundingBox())!;
+	expect(box.y).toBeLessThan(80);
+	expect(DESKTOP.width - (box.x + box.width)).toBeLessThanOrEqual(48);
+});
+
 test('desktop: the sidebar shows the areas only, account at the bottom', async () => {
 	await page.setViewportSize(DESKTOP);
 	await page.goto('/for-you');
@@ -177,11 +188,16 @@ test('phone: tab bar with the areas, no drawer, "Projekte" shows recent projects
 	await page.goto(`/project/${projectID}`);
 	await expect(page.getByRole('heading', { name: 'Gartenhaus' }).first()).toBeVisible();
 	await page.goto('/for-you');
-	await expect(tabbar().getByRole('button')).toHaveText(['Übersicht', /Für dich/, 'Jetzt', /Sprechen/, 'Aufgaben', 'Projekte', 'Suche']);
+	await expect(tabbar().getByRole('button')).toHaveText(['Übersicht', /Für dich/, 'Jetzt', /Sprechen/, 'Aufgaben', 'Projekte']);
 	await expect(page.getByRole('button', { name: 'Menü', exact: true })).toHaveCount(0);
 	await expect(page.getByRole('button', { name: 'Seitenleiste öffnen' })).toHaveCount(0);
 	await expect(page.getByTestId('app-header').getByTestId('fab')).toBeVisible();
 	await expect(page.getByTestId('app-header').getByTestId('account-menu')).toBeVisible();
+	// No bar on top (Lino 23.12.): the actions sit top right on the page and scroll away with it; search moved up to give the tabs air.
+	const top = page.getByTestId('app-header');
+	expect(await top.evaluate((el) => [getComputedStyle(el).position, getComputedStyle(el).borderBottomWidth, getComputedStyle(el).backgroundColor])).toEqual(['static', '0px', 'rgba(0, 0, 0, 0)']);
+	await expect(top.getByTestId('header-search')).toHaveAccessibleName('Suche');
+	for (const tab of await tabbar().locator('[data-testid^="tab-"]').all()) expect((await tab.boundingBox())!.width).toBeGreaterThanOrEqual(56);
 	await tabbar().getByRole('button', { name: 'Projekte' }).click();
 	await expect(page).toHaveURL(/\/projects$/);
 	await expect(page.getByTestId('view-heading')).toHaveText('Projekte');
