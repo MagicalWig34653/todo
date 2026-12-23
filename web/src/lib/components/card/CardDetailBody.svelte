@@ -109,17 +109,17 @@
 		const c = card;
 		const stamp = viewStamp();
 		try {
-			// Read ahead and still on its way: show it when it lands, then read once more, it may be older than the click.
+			// Read ahead and still on its way: take it when it lands. Started by an earlier pointing it may be older than the
+			// click, so it is only shown and the card is read once more.
 			const ahead = untrack(() => data) === null ? readingAhead(c) : undefined;
-			if (ahead) {
-				const early = await ahead;
-				if (my !== seq) return;
-				if (early) {
-					data = early;
-					kept = true;
-				}
+			let next = ahead ? await ahead.read : null;
+			if (my !== seq) return;
+			if (next && ahead?.old) {
+				data = next;
+				kept = true;
+				next = null;
 			}
-			const next = await fetchCard(c);
+			next ??= await fetchCard(c);
 			if (my !== seq) return;
 			rememberView(cardKeyOf(c), next, stamp);
 			kept = false;

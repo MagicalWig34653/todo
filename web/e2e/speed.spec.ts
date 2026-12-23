@@ -59,6 +59,8 @@ test.beforeAll(async ({ browser }) => {
 	mkdirSync(PICTURES, { recursive: true });
 	page = await signedInPage(browser, 'Speed Tester');
 	await page.setViewportSize({ width: 1280, height: 900 });
+	watchRequests();
+	page.on('console', (m) => m.text().startsWith('shift ') && console.log(m.text()));
 	big = (await post('/v1/projects', { name: 'Großprojekt' })).id;
 	const projects = [big];
 	for (let i = 1; i < SIZE.projects; i++) projects.push((await post('/v1/projects', { name: `Projekt ${i}`, parentID: i % 3 === 0 ? projects[i - 1] : null })).id);
@@ -129,20 +131,43 @@ async function shifts(): Promise<() => Promise<number>> {
 		w.__obs?.disconnect();
 		w.__cls = 0;
 		w.__obs = new PerformanceObserver((list) => {
-			for (const e of list.getEntries() as unknown as { value: number }[]) w.__cls += e.value;
+			type Shift = { value: number; sources?: { node: Node | null; previousRect: DOMRectReadOnly; currentRect: DOMRectReadOnly }[] };
+			for (const e of list.getEntries() as unknown as Shift[]) {
+				w.__cls += e.value;
+				// Which element moved, so a red run says what to fix.
+				for (const s of e.sources ?? []) {
+					const el = s.node instanceof Element ? s.node : s.node?.parentElement;
+					console.log(`shift ${e.value.toFixed(4)} ${el?.closest('[data-testid]')?.getAttribute('data-testid')} ${el?.tagName} "${el?.textContent?.slice(0, 40)}" y ${Math.round(s.previousRect.y)}->${Math.round(s.currentRect.y)} x ${Math.round(s.previousRect.x)}->${Math.round(s.currentRect.x)}`);
+				}
+			}
 		});
 		w.__obs.observe({ type: 'layout-shift' });
 	});
 	return () => page.evaluate(() => Number((window as unknown as { __cls: number }).__cls.toFixed(4)));
 }
-const quiet = () => page.waitForLoadState('networkidle', { timeout: 60_000 }).catch(() => undefined);
+/** Requests of the app still on their way (the long poll for changes never ends and does not count). */
+const open = new Set<unknown>();
+function watchRequests() {
+	page.on('request', (r) => r.url().includes('/v1/') && !r.url().includes('/v1/sync/wait') && open.add(r));
+	page.on('requestfinished', (r) => open.delete(r));
+	page.on('requestfailed', (r) => open.delete(r));
+}
+/** Nothing on its way for half a second. `networkidle` is no use here: with a long poll open it is never reached. */
+async function quiet() {
+	let since = Date.now();
+	const end = Date.now() + 60_000;
+	while (Date.now() < end && Date.now() - since < 500) {
+		if (open.size) since = Date.now();
+		await page.waitForTimeout(100);
+	}
+}
 function check(value: number, limit: number, what: string) {
 	if (!report) expect(value, what).toBeLessThanOrEqual(limit);
 }
 
 for (const delay of [300, 2000]) {
 	test(`pages at ${delay} ms: visited pages are there at once and nothing shifts`, async () => {
-		test.setTimeout(600_000);
+		test.setTimeout(900_000);
 		delayMs = 0;
 		await page.goto('/for-you');
 		await expect(page.getByTestId('needs-you')).toBeVisible({ timeout: 60_000 });
@@ -162,6 +187,7 @@ for (const delay of [300, 2000]) {
 		for (const p of PAGES) {
 			const measured = await shifts();
 			revisit[p.name] = await timeTo(p.open, p.ready);
+			console.log(`speed revisit ${delay}ms ${p.name} ${revisit[p.name]} at ${new Date().toISOString().slice(11, 19)}`);
 			await quiet();
 			await page.waitForTimeout(300);
 			shifted[p.name] = await measured();
@@ -189,6 +215,8 @@ for (const delay of [300, 2000]) {
 				await row.getByRole('button', { name: /^Karte/ }).click();
 			};
 			const n = SIZE.attachments[k];
+			// A long lane draws its first entries only; the card may stand further down.
+			for (let i = 0; i < 40 && !(await row.count()); i++) await page.getByTestId('lane-more').first().click();
 			result[`first ${n}`] = await timeTo(open, '[role="dialog"] [data-testid="attachment"]');
 			await quiet();
 			result[`tiles ${n}`] = await page.locator('[role="dialog"] [data-testid="attachment"]').count();

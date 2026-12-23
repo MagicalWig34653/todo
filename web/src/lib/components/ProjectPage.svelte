@@ -229,7 +229,8 @@
 		attempt(() => workspace.setModeWithSubprojects(project.id, mode));
 	}
 	function setDisplay(changes: Partial<Display>) {
-		if (changes.view) wantedView = null;
+		// A view picked by the person ends the second application of the link.
+		if (changes.view) again = null;
 		attempt(() => workspace.setDisplay(project.id, changes));
 	}
 
@@ -295,26 +296,34 @@
 	let groupsOpen = $state(false);
 	// ---- URL state: /project/<id>/<list|board|overview|chat> (cards open in the card window, ?card=) -------------------------------------
 	let routeApplied = $state(false);
-	/** The view named by the link while only the preferences restored from the device were known. */
-	let wantedView = $state<'board' | 'list' | null>(null);
+	/**
+	 * A link applied while only the preferences restored from the device were known is applied once more with the server's,
+	 * unless the person has chosen something else in the meantime.
+	 */
+	let again = $state<{ sub: ProjectSub | undefined; chosen: string } | null>(null);
+	const chosen = () => `${tab} ${pipelineOpen} ${graphOpen}`;
+	function applyRoute(wanted: ProjectSub | undefined) {
+		tab = initialProjectTab(tabScope(), management, wanted);
+		if (wanted === 'pipeline') pipelineOpen = true;
+		else if (wanted === 'deploy') tab = 'deploy';
+		else if (wanted === 'graph') graphOpen = true;
+		else if ((wanted === 'board' || wanted === 'list') && (wanted === 'board') !== (display.view === 'board')) setDisplay({ view: wanted });
+	}
 	$effect(() => {
 		if (routeApplied || !workspace.prefsLoaded) return;
 		routeApplied = true;
-		tab = initialProjectTab(tabScope(), management, sub);
-		if (sub === 'pipeline') pipelineOpen = true;
-		else if (sub === 'deploy') tab = 'deploy';
-		else if (sub === 'graph') graphOpen = true;
-		else if (sub === 'board' || sub === 'list') {
-			if ((sub === 'board') !== (display.view === 'board')) setDisplay({ view: sub });
-			if (!workspace.prefsFresh) wantedView = sub;
-		}
+		untrack(() => {
+			const wanted = sub;
+			applyRoute(wanted);
+			if (!workspace.prefsFresh) again = { sub: wanted, chosen: chosen() };
+		});
 	});
 	$effect(() => {
-		if (!wantedView || !workspace.prefsFresh) return;
-		const view = wantedView;
-		wantedView = null;
+		if (!again || !workspace.prefsFresh) return;
+		const pending = again;
+		again = null;
 		untrack(() => {
-			if ((view === 'board') !== (display.view === 'board')) setDisplay({ view });
+			if (pending.chosen === chosen()) applyRoute(pending.sub);
 		});
 	});
 	$effect(() => {

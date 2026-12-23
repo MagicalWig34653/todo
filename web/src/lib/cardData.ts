@@ -29,10 +29,15 @@ export async function fetchCard(c: CardRef): Promise<LoadedCard> {
 
 /** A mouse crossing a list must not read every card it passes. */
 const HOVER_MS = 100;
-const reading = new Map<string, Promise<LoadedCard | null>>();
+const reading = new Map<string, { read: Promise<LoadedCard | null>; at: number }>();
+/** When a card or line was last pressed: a read started before that may be older than the click. */
+let pressedAt = 0;
 
 /** The read started by pointing at the card, while it is still on its way. It may predate the click. */
-export const readingAhead = (c: CardRef) => reading.get(cardKeyOf(c));
+export function readingAhead(c: CardRef): { read: Promise<LoadedCard | null>; old: boolean } | undefined {
+	const entry = reading.get(cardKeyOf(c));
+	return entry && { read: entry.read, old: entry.at < pressedAt };
+}
 
 function readAhead(card: CardRef): void {
 	const key = cardKeyOf(card);
@@ -45,7 +50,7 @@ function readAhead(card: CardRef): void {
 		})
 		.catch(() => null)
 		.finally(() => reading.delete(key));
-	reading.set(key, read);
+	reading.set(key, { read, at: Date.now() });
 }
 
 /** `{@attach prefetchTask(id)}` on a card or line: pointing at it (or touching it) reads the card before the click. */
@@ -57,12 +62,16 @@ export function prefetchTask(id: string) {
 		const leave = () => clearTimeout(timer);
 		node.addEventListener('pointerenter', enter);
 		node.addEventListener('pointerleave', leave);
-		node.addEventListener('pointerdown', read);
+		const press = () => {
+			pressedAt = Date.now();
+			read();
+		};
+		node.addEventListener('pointerdown', press);
 		return () => {
 			leave();
 			node.removeEventListener('pointerenter', enter);
 			node.removeEventListener('pointerleave', leave);
-			node.removeEventListener('pointerdown', read);
+			node.removeEventListener('pointerdown', press);
 		};
 	};
 }

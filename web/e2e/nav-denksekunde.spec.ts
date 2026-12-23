@@ -379,7 +379,10 @@ test('"Für dich" opened for the first time is on screen at once after pointing 
 	await page.setViewportSize({ width: 1280, height: 900 });
 	await slowApi(page, SEEN_LATENCY_MS);
 	const visit = async (point: boolean) => {
-		await page.goto('/tasks'); // a fresh load: the memory of seen pages is empty
+		// A device that has not seen the page: the last state kept on the device (card 2ECC9F8C) goes, then a fresh load.
+		await page.goto('/favicon.svg');
+		await page.evaluate(() => new Promise((done) => (indexedDB.deleteDatabase('todolino-views').onsuccess = done)));
+		await page.goto('/tasks');
 		await expect(page.getByTestId('area-forYou')).toBeVisible();
 		await sleep(SEEN_LATENCY_MS * 3);
 		if (point) {
