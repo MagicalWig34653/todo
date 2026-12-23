@@ -130,3 +130,34 @@ test('pictures of the four pages', async () => {
 		}
 	}
 });
+
+// Lino, 23.12. 10:27 (card EFFE3B3A): square switch, roomy bottom bar, no bar that stays at the top of the phone.
+test('phone: square switch, roomy bottom bar and no bar that stays at the top', async () => {
+	await page.setViewportSize({ width: 390, height: 844 });
+	await page.goto('/tasks');
+	// The chosen side of "Liste / Kalender" is a square key, not a pill.
+	const thumb = page.getByRole('group', { name: 'Darstellung' }).locator('.slide-thumb');
+	expect(await thumb.evaluate((el) => parseFloat(getComputedStyle(el).borderTopLeftRadius))).toBeLessThanOrEqual(12);
+	for (const width of [390, 360, 320]) {
+		await page.setViewportSize({ width, height: 844 });
+		await expect(page.getByTestId('view-heading')).toBeVisible();
+		const tabs = page.getByRole('navigation', { name: 'Hauptnavigation' }).locator('[data-testid^="tab-"]:not([data-testid="tab-search"])');
+		await expect(tabs).toHaveCount(4);
+		for (const tab of await tabs.all()) {
+			// At 320 px the four tabs share what is left of the screen; the words must still be whole.
+			if (width >= 360) expect((await tab.boundingBox())!.width, `${width}`).toBeGreaterThanOrEqual(60);
+			expect(await tab.locator('span').last().evaluate((el) => el.scrollWidth - el.clientWidth), `${width}`).toBeLessThanOrEqual(0);
+		}
+		expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${width}`).toBe(true);
+	}
+	for (const path of ['/tasks', '/tasks/inbox', '/projects', '/search']) {
+		await page.setViewportSize({ width: 390, height: 400 });
+		await page.goto(path);
+		await expect(page.getByTestId('view-heading')).toBeVisible();
+		const head = page.getByTestId('app-header');
+		expect(await head.evaluate((el) => getComputedStyle(el).position), path).toBe('static');
+		await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+		const room = await page.evaluate(() => window.scrollY);
+		if (room > 80) await expect(head, path).not.toBeInViewport();
+	}
+});
