@@ -129,3 +129,52 @@ test('pictures: light and dark, phone and desktop', async () => {
 		}
 	}
 });
+
+/** Light and dark at phone, tablet and desktop width: `states/<name>-<device>-<scheme>.png`. */
+async function stateShots(name: string, open: () => Promise<void>) {
+	mkdirSync(`${shots}/states`, { recursive: true });
+	for (const scheme of ['light', 'dark'] as const) {
+		await page.emulateMedia({ colorScheme: scheme });
+		for (const [device, width, height] of [['desktop', 1280, 860], ['tablet', 820, 1180], ['phone', 390, 844]] as const) {
+			await page.setViewportSize({ width, height });
+			await open();
+			await waitForStableVisuals(page);
+			await page.screenshot({ path: `${shots}/states/${name}-${device}-${scheme}.png` });
+		}
+	}
+}
+
+test('states: a question waiting for you, an empty project, chat loading and failing', async () => {
+	const tasks = (await (await page.request.get(`/v1/tasks?projectID=${projectID}`)).json()) as { id: string; title: string }[] | { items: { id: string; title: string }[] };
+	const list = Array.isArray(tasks) ? tasks : tasks.items;
+	await api('post', `/v1/tasks/${list.find((t) => t.title === 'Bezahlseite')!.id}/questions`, { prompt: 'Welchen Bezahldienst nehmen wir?', options: ['Karte', 'Überweisung'] });
+	const open = async () => {
+		await page.goto(`/project/${projectID}`);
+		await expect(page.getByTestId('task-item').first()).toBeVisible();
+		await expect(page.getByTestId('project-summary')).toContainText('1 Frage an dich');
+	};
+	await open();
+	if (!process.env.PROJECT_HEAD_SHOTS) return;
+	await stateShots('head-question', open);
+	const empty = ((await api('post', '/v1/projects', { name: 'Herbstfest' })) as { id: string }).id;
+	await stateShots('head-empty', async () => {
+		await page.goto(`/project/${empty}`);
+		await expect(page.getByTestId('project-content')).toBeVisible();
+		await expect(page.getByTestId('task-heading')).toHaveText('Herbstfest');
+	});
+	const comments = `**/v1/projects/${projectID}/comments*`;
+	await page.route(comments, () => {});
+	await stateShots('chat-loading', async () => {
+		await page.goto(`/project/${projectID}/chat`);
+		if (page.viewportSize()!.width < 1280) await page.getByTestId('chat-thread').first().click();
+		await page.waitForTimeout(600);
+	});
+	await page.unroute(comments);
+	await page.route(comments, (r) => r.abort());
+	await stateShots('chat-failed', async () => {
+		await page.goto(`/project/${projectID}/chat`);
+		if (page.viewportSize()!.width < 1280) await page.getByTestId('chat-thread').first().click();
+		await page.waitForTimeout(600);
+	});
+	await page.unroute(comments);
+});
