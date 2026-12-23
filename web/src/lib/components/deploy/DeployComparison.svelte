@@ -551,7 +551,7 @@
 	{#if alreadyOpen}
 		<Card role="status" class="flex flex-wrap items-center gap-3 px-4 py-3 text-sm" data-testid="deploy-pull-already-open">
 			<span class="[overflow-wrap:anywhere]">{t('deploy.branch.alreadyOpen', { n: alreadyOpen.number })}</span>
-			{#if alreadyOpen.url}<a class="text-ui-accent-ink underline" href={alreadyOpen.url} target="_blank" rel="noopener noreferrer">{t('deploy.sync.prLink')}</a>{/if}
+			{#if alreadyOpen.url}<a class="text-foreground underline" href={alreadyOpen.url} target="_blank" rel="noopener noreferrer">{t('deploy.sync.prLink')}</a>{/if}
 		</Card>
 	{/if}
 	{#if githubOff}
@@ -564,8 +564,8 @@
 	{#if pull?.ok && pull.pr?.pullRequest}
 		<Card role="status" class="flex flex-wrap items-center gap-3 px-4 py-3 text-sm" data-testid="deploy-branch-result">
 			<span class="font-semibold">{t(pull.pr.files?.length === 1 ? 'deploy.branch.openedOne' : 'deploy.branch.opened', { n: pull.pr.pullRequest.number, count: pull.pr.files?.length ?? 0, path: pull.pr.files?.[0]?.serverPath ?? pull.pr.files?.[0]?.path ?? '' })}</span>
-			<a class="text-ui-accent-ink underline" href={pull.pr.pullRequest.url} target="_blank" rel="noopener noreferrer">{t('deploy.sync.prLink')}</a>
-			{#if pull.card}{@const cardID = pull.card.id}<a class="text-ui-accent-ink underline" href={buildPath({ view: 'project', projectID: target.projectID, sub: 'deploy', card: { type: 'task', id: cardID } })}
+			<a class="text-foreground underline" href={pull.pr.pullRequest.url} target="_blank" rel="noopener noreferrer">{t('deploy.sync.prLink')}</a>
+			{#if pull.card}{@const cardID = pull.card.id}<a class="text-foreground underline" href={buildPath({ view: 'project', projectID: target.projectID, sub: 'deploy', card: { type: 'task', id: cardID } })}
 				onclick={(e: MouseEvent) => {
 					// The shell applies routes on popstate only: a plain click opens the card window itself, a new tab keeps the link.
 					if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
@@ -775,7 +775,7 @@
 					{/if}
 				</div>
 				{#if siteLink && run.written.length}
-					<a class="text-ui-accent-ink text-sm font-medium underline underline-offset-2" href={siteLink} target="_blank" rel="noopener noreferrer">{t('deploy.variant.openSite')}</a>
+					<a class="text-foreground text-sm font-medium underline underline-offset-2" href={siteLink} target="_blank" rel="noopener noreferrer">{t('deploy.variant.openSite')}</a>
 				{/if}
 				{#if canDeploy && run.canRollback}
 					<Button size="sm" variant="outline" disabled={transferring} onclick={() => run && void undo(run)}>{t(takesBack(plans, run) ? 'deploy.variant.returnToRemovedVersion' : 'deploy.variant.undo')}</Button>
@@ -839,7 +839,7 @@
 					{@const choice = action(file)}
 					{@const uses = requiredFor.get(key(file))}
 					{@const needed = missingByFile.get(key(file)) ?? file.requiredUploads}
-					<div role="row" class={['files-grid grid items-center gap-x-2 gap-y-1 border-b px-3 py-2.5 last:border-b-0 sm:gap-x-4', opened === key(file) && 'bg-ui-accent/10']}
+					<div role="row" class={['files-grid grid items-center gap-x-2 gap-y-1 border-b px-3 py-2.5 last:border-b-0 sm:gap-x-4', opened === key(file) && 'bg-hover']}
 						data-testid="deploy-sync-file" data-path={file.path} data-status={file.status}>
 						<div role="cell" class="file-local min-w-0">
 							<DeployFileStatus status={shownState(file, !!prOf(file))} />
@@ -858,7 +858,7 @@
 							{#if file.wasRolledBack}<p class="text-warning text-xs">{t('deploy.variant.skippedAfterRollback')}</p>{/if}
 							{#if partial[key(file)]}<p class="text-muted-foreground text-xs">{t('deploy.variant.partialSelected')}</p>{/if}
 							{#if sectionsOf(file).length}{@const n = sectionsOf(file).length}<p class="text-muted-foreground text-xs" data-testid="deploy-fetch-sections">{t(n === 1 ? 'deploy.variant.fetchSectionOne' : 'deploy.variant.fetchSectionMany', { n })}</p>{/if}
-							{#if prRef(file)}{@const pr = prRef(file)!}<p class="text-ui-accent-ink text-xs font-medium" data-testid="deploy-in-pr">{#if pr.url}<a class="underline underline-offset-2" href={pr.url} target="_blank" rel="noopener noreferrer">{t('deploy.variant.inPr', { n: pr.number })}</a>{:else}{t('deploy.variant.inPr', { n: pr.number })}{/if}</p>{/if}
+							{#if prRef(file)}{@const pr = prRef(file)!}<p class="text-foreground text-xs font-medium" data-testid="deploy-in-pr">{#if pr.url}<a class="underline underline-offset-2" href={pr.url} target="_blank" rel="noopener noreferrer">{t('deploy.variant.inPr', { n: pr.number })}</a>{:else}{t('deploy.variant.inPr', { n: pr.number })}{/if}</p>{/if}
 							<DeployTakenOver number={file.takenOverIn} />
 							{#if prOf(file) && action(file) === 'fetch'}<p class="text-muted-foreground text-xs" data-testid="deploy-fetch-again-note">{t('deploy.variant.fetchAgainNote', { n: prOf(file)! })}</p>{/if}
 							{#if file.status !== 'serverOnly'}
@@ -873,7 +873,7 @@
 						<div role="cell" class="file-action justify-self-center">
 							{#if !file.held && state !== 'same' && (writeEnabled || canFetch(file))}
 								<Select class={['max-w-[11rem] sm:max-w-none [&_select]:h-9 [&_select]:text-xs [&_select]:font-semibold',
-									choice === 'upload' ? '[&_select]:border-ui-accent/40 [&_select]:bg-ui-accent/10 [&_select]:text-ui-accent-ink'
+									choice === 'upload' ? '[&_select]:border-foreground [&_select]:font-medium'
 									: choice === 'delete' || choice === 'overwrite' ? '[&_select]:border-destructive/40 [&_select]:text-destructive'
 									: state === 'conflict' && choice === 'skip' && !prOf(file) ? '[&_select]:border-warning/40 [&_select]:text-warning' : '']}
 									aria-label={t('deploy.variant.fileAction', { path: pathLabel(file) })}
@@ -964,8 +964,8 @@
 <style>
 	.comparison-progress { appearance: none; background: var(--muted); height: 0.5rem; overflow: hidden; }
 	.comparison-progress::-webkit-progress-bar { background: var(--muted); }
-	.comparison-progress::-webkit-progress-value { background: var(--ui-accent); }
-	.comparison-progress::-moz-progress-bar { background: var(--ui-accent); }
+	.comparison-progress::-webkit-progress-value { background: var(--text); }
+	.comparison-progress::-moz-progress-bar { background: var(--text); }
 	.files-grid {
 		grid-template-columns: minmax(0, 1fr) auto;
 		grid-template-areas: 'local action' 'server action';

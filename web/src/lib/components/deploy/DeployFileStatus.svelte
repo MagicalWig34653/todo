@@ -7,7 +7,7 @@
 	const muted: BadgeVariant = 'default';
 	const warning: BadgeVariant = 'warning';
 	const conflict: BadgeVariant = 'destructive';
-	const accent: BadgeVariant = 'accent';
+	const plain: BadgeVariant = 'outline';
 	const statuses: Record<string, { label: MessageKey; colors: BadgeVariant } | undefined> = {
 		held: { label: 'deploy.variant.held', colors: muted },
 		same: { label: 'deploy.variant.same', colors: muted },
@@ -16,9 +16,9 @@
 		unverified: { label: 'deploy.variant.unverified', colors: warning },
 		conflict: { label: 'deploy.variant.conflict', colors: conflict },
 		drift: { label: 'deploy.plans.chip.drift', colors: conflict },
-		serverOnly: { label: 'deploy.variant.serverOnly', colors: accent },
+		serverOnly: { label: 'deploy.variant.serverOnly', colors: plain },
 		older: { label: 'deploy.variant.older', colors: muted },
-		restore: { label: 'deploy.plans.reason.restore', colors: accent },
+		restore: { label: 'deploy.plans.reason.restore', colors: plain },
 		remove: { label: 'deploy.plans.reason.remove', colors: conflict }
 	};
 	const appearance = $derived(Object.hasOwn(statuses, status) ? statuses[status] : undefined);

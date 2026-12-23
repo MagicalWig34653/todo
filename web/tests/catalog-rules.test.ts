@@ -120,6 +120,11 @@ it.each(SETTINGS_PAGES)('%s draws no card of its own and no orange text link', (
 	expect(read(page)).not.toMatch(/\bbg-card\b|\bshadow-card\b|\btext-ui-accent-ink\b/);
 });
 
+// Orange belongs to the talk key alone (card 3B035C44). WaitingDeploys belongs to "Für dich" and the overview.
+it.each(REBUILT.filter((p) => /\/deploy\//.test(p)))('%s uses no accent colour', (page) => {
+	expect(read(page).match(/ui-accent[\w-]*|'accent'|variant="accent"/g) ?? []).toEqual([]);
+});
+
 it('no catalog component carries a fixed colour', () => {
 	const offenders = (readdirSync(new URL('lib/components/ui/', src), { recursive: true }) as string[])
 		.filter((file) => /\.(svelte|ts)$/.test(file))

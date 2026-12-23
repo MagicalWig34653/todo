@@ -362,7 +362,7 @@
 						<div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
 							<Server class="text-muted-foreground size-4 shrink-0" aria-hidden="true" />
 							<span class="min-w-0 font-medium [overflow-wrap:anywhere]" data-testid="deploy-name">{target.name}</span>
-							<Badge variant={target.stage === 'prod' ? 'warning' : 'accent'} data-testid="deploy-stage">{stageLabel(target.stage)}</Badge>
+							<Badge variant={target.stage === 'prod' ? 'warning' : 'outline'} data-testid="deploy-stage">{stageLabel(target.stage)}</Badge>
 							<Badge variant="outline" data-testid="deploy-protocol">{protocolLabel(target.protocol)}</Badge>
 							{#if target.protocol === 'ftp'}
 								<Badge variant="destructive" data-testid="deploy-ftp-badge"><ShieldAlert aria-hidden="true" />{t('deploy.ftpBadge')}</Badge>
