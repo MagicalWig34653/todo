@@ -553,7 +553,7 @@ test('the paired runner is away: "Runner nicht erreichbar", the line under the f
 	const box = panel(a).getByTestId('assistant-runner-offline');
 	await expect(box).toContainText('Runner nicht erreichbar.');
 	await expect(box).toContainText('Deine Frage ist gespeichert. Sie wird beantwortet, sobald der Runner wieder da ist.');
-	await expect(panel(a)).toContainText('Runner nicht erreichbar · Fragen warten, bis er wieder da ist');
+	await expect(panel(a)).toContainText('Dein Mac ist nicht erreichbar · Fragen warten, bis er wieder da ist');
 	await expect(panel(a)).not.toContainText('ohne Begrenzung');
 	await expect(input(a)).toHaveAttribute('placeholder', 'Weitere Frage … sie wartet mit');
 	await shots(a, 'assistent-runner-aus');
