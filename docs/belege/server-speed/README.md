@@ -61,5 +61,17 @@ Board oder Karte einzeln über 150 ms oder 150 kB, Fehlern, oder einem p95 über
 
 ## Seitenzeiten
 
-Vergleichsbilder mit Zeiten (1. und 2. Öffnen, bis zum ersten sichtbaren Inhalt): `docs/screenshots/0192c7e4/`.
+Lauf 51431614598 (echte PWA, Chromium auf dem Runner, ohne Netzwerkdrossel): sichtbarer Inhalt beim 1. / 2. Öffnen, Menge beim
+1. Öffnen. „Nachher“ enthält auch die neue Web-App aus Karte `2ECC9F8C`; die Verbesserung ist nicht allein der Server.
+
+| Seite | vorher | nachher |
+|---|---|---|
+| Großes Projekt, Liste, 1280 px | 2,0 / 1,9 s, 7,0 MB | 1,0 / 0,5 s, 1,3 MB |
+| Großes Projekt, Board, 1280 px | 2,7 / 2,8 s, 24,8 MB | 1,4 / 0,4 s, 1,7 MB |
+| Karte mit 200 Anhängen, 1280 px | 2,3 / 2,4 s, 41,8 MB | 1,8 / 1,2 s, 3,3 MB |
+| Großes Projekt, Liste, 390 px | 1,8 / 2,0 s, 7,0 MB | 0,9 / 0,5 s, 1,3 MB |
+| Großes Projekt, Board, 390 px | 2,9 / 2,6 s, 24,8 MB | 1,4 / 0,4 s, 1,7 MB |
+| Karte mit 200 Anhängen, 390 px | 1,8 / 1,3 s, 33,8 MB | 1,7 / 1,3 s, 2,8 MB |
+
+Vergleichsbilder: `docs/screenshots/0192c7e4/`.
 Deploy-Fälle: [deploy.md](deploy.md). Rote Tests: `red.txt`. `before*.json` sind frühere Werte vom Mac (colima, 2 Kerne).
