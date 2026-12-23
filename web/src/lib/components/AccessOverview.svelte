@@ -51,13 +51,13 @@
 </script>
 
 <section class="flex flex-col gap-4" data-testid="access-overview">
-	<p class="text-muted-foreground max-w-2xl text-sm">{t('access.intro')} <a class="text-ui-accent-ink underline underline-offset-2" href="https://magicalwig34653.github.io/todo/berechtigungen.html" target="_blank" rel="noopener noreferrer">{t('access.docs')}</a></p>
+	<p class="text-muted-foreground max-w-2xl text-sm">{t('access.intro')} <a class="text-foreground underline underline-offset-2" href="https://magicalwig34653.github.io/todo/berechtigungen.html" target="_blank" rel="noopener noreferrer">{t('access.docs')}</a></p>
 
 	{#if workspace.invitations.length > 0}
-		<div class="bg-card flex flex-col gap-2 rounded-xl border p-4 shadow-card sm:p-5" data-testid="access-invitations">
-			<h3 class="text-base font-semibold">{t('access.invitations')}</h3>
+		<div class="surface-module flex flex-col gap-2 rounded-2xl p-4 sm:p-5" data-testid="access-invitations">
+			<h3 class="label-mono">{t('access.invitations')}</h3>
 			{#each workspace.invitations as m (m.id)}
-				<div class="flex flex-wrap items-center gap-2 rounded-lg border p-2.5 text-sm">
+				<div class="flex flex-wrap items-center gap-2 surface-well rounded-xl p-3 text-sm">
 					<span class="flex-1">{t('teams.invitedTo', { name: m.teamName ?? t('teams.unknownTeam') })}</span>
 					<Button size="sm" onclick={() => accept(m.teamID)}>{t('teams.accept')}</Button>
 					<Button size="sm" variant="ghost" onclick={() => decline(m.teamID)}>{t('teams.decline')}</Button>
@@ -66,13 +66,13 @@
 		</div>
 	{/if}
 
-	<div class="bg-card flex flex-col gap-2 rounded-xl border p-4 shadow-card sm:p-5" data-testid="access-shared-with-me">
-		<h3 class="text-base font-semibold">{t('access.sharedWithMe')}</h3>
+	<div class="surface-module flex flex-col gap-2 rounded-2xl p-4 sm:p-5" data-testid="access-shared-with-me">
+		<h3 class="label-mono">{t('access.sharedWithMe')}</h3>
 		{#if incoming.length === 0}<p class="text-muted-foreground text-sm">{t('access.sharedWithMe.empty')}</p>{/if}
 		<ul class="flex flex-col gap-1.5">
 			{#each incoming as p (p.id)}
 				<li class="flex flex-wrap items-center gap-2 text-sm" data-testid="access-incoming">
-					<button type="button" class="text-ui-accent-ink min-w-0 flex-1 truncate text-left underline underline-offset-2" onclick={() => onproject(p.id)}>{p.name}</button>
+					<Button variant="link" class="h-auto min-h-8 min-w-0 flex-1 justify-start px-0 underline" onclick={() => onproject(p.id)}><span class="truncate">{p.name}</span></Button>
 					{#if p.ownerName}<span class="text-muted-foreground text-xs">{t('access.sharedWithMe.from', { name: p.ownerName })}</span>{/if}
 					<Badge variant="accent" title={t(`access.roleHelp.${roleOf(p)}` as MessageKey)}>{t(`sharing.role.${roleOf(p)}` as MessageKey)}</Badge>
 				</li>
@@ -80,22 +80,22 @@
 		</ul>
 	</div>
 
-	<div class="bg-card flex flex-col gap-2 rounded-xl border p-4 shadow-card sm:p-5" data-testid="access-shared-by-me">
-		<h3 class="text-base font-semibold">{t('access.sharedByMe')}</h3>
+	<div class="surface-module flex flex-col gap-2 rounded-2xl p-4 sm:p-5" data-testid="access-shared-by-me">
+		<h3 class="label-mono">{t('access.sharedByMe')}</h3>
 		{#if !grantsLoaded}<p class="text-muted-foreground text-sm">{t('access.sharedByMe.loading')}</p>
 		{:else if outgoing.length === 0}<p class="text-muted-foreground text-sm">{t('access.sharedByMe.empty')}</p>{/if}
 		<ul class="flex flex-col gap-1.5">
 			{#each outgoing as o (o.project.id)}
 				<li class="flex flex-wrap items-center gap-2 text-sm" data-testid="access-outgoing">
-					<button type="button" class="text-ui-accent-ink min-w-0 flex-1 basis-40 truncate text-left underline underline-offset-2" onclick={() => onproject(o.project.id)}>{o.project.name}</button>
+					<Button variant="link" class="h-auto min-h-8 min-w-0 flex-1 basis-40 justify-start px-0 underline" onclick={() => onproject(o.project.id)}><span class="truncate">{o.project.name}</span></Button>
 					<span class="text-muted-foreground basis-full text-xs sm:basis-auto">{t('access.sharedByMe.who', { names: names(o.grants).join(', ') })}</span>
 				</li>
 			{/each}
 		</ul>
 	</div>
 
-	<div class="bg-card flex flex-col gap-2 rounded-xl border p-4 shadow-card sm:p-5" data-testid="access-apps">
-		<h3 class="text-base font-semibold">{t('access.apps')}</h3>
+	<div class="surface-module flex flex-col gap-2 rounded-2xl p-4 sm:p-5" data-testid="access-apps">
+		<h3 class="label-mono">{t('access.apps')}</h3>
 		<p class="text-muted-foreground text-xs">{t('access.apps.hint')}</p>
 		<div class="flex flex-wrap items-center gap-2 text-sm">
 			<span class="flex-1">{t('access.apps.oauth')}: <strong>{activeOAuth.length === 0 ? t('access.apps.none') : t('access.apps.oauthCount', { count: activeOAuth.length })}</strong></span>
@@ -107,8 +107,8 @@
 		</div>
 	</div>
 
-	<div class="bg-card flex flex-col gap-2 rounded-xl border p-4 shadow-card sm:p-5" data-testid="access-security">
-		<h3 class="text-base font-semibold">{t('access.security')}</h3>
+	<div class="surface-module flex flex-col gap-2 rounded-2xl p-4 sm:p-5" data-testid="access-security">
+		<h3 class="label-mono">{t('access.security')}</h3>
 		<div class="flex flex-wrap items-center gap-2 text-sm">
 			<span class="flex-1">{t('access.security.passkeys')}: <strong>{activePasskeys.length}</strong> · {t('access.security.sessions')}: <strong>{sessions.length}</strong></span>
 			<Button size="sm" variant="outline" onclick={() => onopen('anmeldung')}>{t('access.security.manage')}</Button>
