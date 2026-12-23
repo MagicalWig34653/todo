@@ -4,7 +4,7 @@
 
 - Nur PWA: letzter Stand sofort (auch nach Neustart, je Konto auf dem Gerät), Beantwortetes und Gelöschtes aus jeder Antwort entfernt, lange Boards, Listen und Anhänge zeichnen nur den Anfang, Karten werden beim Zeigen vorgelesen ([Entscheidungen](ENTSCHEIDUNGEN.md)).
 - CI-Grenzen in `web/e2e/speed.spec.ts` (25 Projekte, 1500 Karten, 50/200 Anhänge, 300 ms und 2 s): besuchte Seite ≤ 100 ms, keine Layout-Sprünge, ≤ 60 Anhang-Kacheln, Bildabstände beim Scrollen auf gedrosseltem Handy. `SPEED_REPORT=<Datei>` misst nur.
-- Offen (Server, Karte `0192C7E4`): Vorschaubilder und privates Zwischenspeichern der Anhänge; die PWA lädt noch die Originale.
+- Kacheln laden die Vorschaubilder des Servers (`preview?size=small`, Karte `0192C7E4`); große Ansichten das Original.
 
 ## 23.12.2026: Schnellerer Server, Schritt 1: Anhänge (Karte `0192C7E4`, f-a3a0b527, Branch `brain/server-speed-0192c7e4`; kein Deploy)
 

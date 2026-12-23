@@ -238,6 +238,7 @@ for (const delay of [300, 2000]) {
 			await quiet();
 			result[`tiles ${n}`] = await page.locator('[role="dialog"] [data-testid="attachment"]').count();
 			check(result[`tiles ${n}`], TILE_LIMIT, `tiles drawn at once for a card with ${n} attachments`);
+			await expect(page.locator('[role="dialog"] [data-testid="attachment"] img').first()).toHaveAttribute('src', /size=small$/);
 			await page.keyboard.press('Escape');
 			await expect(page.getByTestId('card-dialog')).toHaveCount(0);
 			result[`again ${n}`] = await timeTo(open, '[role="dialog"] [data-testid="attachment"]');

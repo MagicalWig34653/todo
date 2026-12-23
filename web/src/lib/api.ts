@@ -1974,6 +1974,8 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 		setAttachmentSuperseded: (id: string, superseded: boolean) =>
 			request<Attachment>('POST', `/attachments/${id}/superseded`, { superseded }),
 		attachmentPreviewURL: (id: string) => `${base}/attachments/${id}/preview`,
+		/** The server's small JPEG for tiles (card 0192C7E4); an older server ignores the query and sends the original. */
+		attachmentThumbURL: (id: string) => `${base}/attachments/${id}/preview?size=small`,
 		attachmentViewURL: (id: string) => `${base}/attachments/${id}/view`,
 		attachmentDownloadURL: (id: string) => `${base}/attachments/${id}/download`,
 

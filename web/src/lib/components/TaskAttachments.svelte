@@ -153,7 +153,7 @@
 			<Card class="flex h-full flex-col rounded-xl p-1.5 text-xs">
 			<Button variant="ghost" class="block h-auto w-full p-0" tabindex={-1} aria-label={`${t('files.view')}: ${a.filename}`} onclick={() => (viewing = a)}>
 				{#if isImage(a.mediaType)}
-					<img src={api.attachmentPreviewURL(a.id)} alt={t('attachments.preview', { name: a.filename })} class="h-24 w-full rounded-lg object-cover" loading="lazy" />
+					<img src={api.attachmentThumbURL(a.id)} alt={t('attachments.preview', { name: a.filename })} class="h-24 w-full rounded-lg object-cover" loading="lazy" />
 				{:else}
 					<span class="surface-well text-muted-foreground flex h-24 items-center justify-center gap-1 rounded-lg"><FileText class="size-6" aria-hidden="true" /><span class="font-semibold">PDF</span></span>
 				{/if}
