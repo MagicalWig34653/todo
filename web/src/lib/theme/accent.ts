@@ -1,5 +1,5 @@
 /** The accent is the same orange for everyone (Lino 23.12.2026); its shades live in routes/layout.css. */
-export const DEFAULT_ACCENT = '#ff4f1f';
+export const DEFAULT_ACCENT = '#ff6a1a';
 
 /** WCAG contrast of two `#rrggbb` colours, used by the token tests. */
 export function contrast(a: string, b: string): number {

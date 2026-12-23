@@ -143,7 +143,7 @@
 		</div>
 	{/snippet}
 	{@render block('button', 'Taste', 'Steht 4 px hoch, hebt sich beim Überfahren auf 6 px, sinkt beim Drücken auf 1 px.', '<Button loading={saving} onclick={save}>Neue Aufgabe</Button>\n<Button variant="secondary">Nebentaste</Button>', keys)}
-	{@render block('talk-key', 'Sprechtaste', 'Immer orange, unabhängig von der gewählten Akzentfarbe.', '<TalkKey label="Mit dem Brain sprechen" short="Sprechen" />', talkKeys)}
+	{@render block('talk-key', 'Sprechtaste', 'Immer orange.', '<TalkKey label="Mit dem Brain sprechen" short="Sprechen" />', talkKeys)}
 
 	{#snippet taskCards()}
 		<div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

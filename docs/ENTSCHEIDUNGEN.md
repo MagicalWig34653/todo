@@ -1368,6 +1368,13 @@ Konzept `docs/konzept-regelwerk.md`, noch nicht gebaut; F1–F7 darin entscheide
 - Die Spurfarben des Abhängigkeitsgraphen liegen in `lib/taskGraph.ts`: Sie sind eine aus der Spurnummer erzeugte Datenpalette, keine Designfarbe.
 - Planung: Die Aufgabenzeile (`TaskLine`) ist von mehreren Seiten genutzt und gehört der Katalog-Session; hier nur Lade- und Fehlerzustand umgebaut. Grund: Auftrag (Dateigrenzen).
 
+## 22.12.2026: „Für dich“ im neuen Design (Karte 5ED46CE1, f-b9cde45b)
+
+- Die erste Antwort einer Rückfrage (und die erste Aktion einer Karte) ist die dunkle bzw. helle Haupttaste, wie „Ja“ in der Vorlage. Grund: Agenten stellen die Empfehlung an den Anfang; Fragen sehen damit auf „Für dich“, im Kartenfenster und im Überblick gleich aus.
+- Status als Ampel mit Wort: „Überfällig“ und „Blockiert“ rot, wartet auf Entscheidung gelb, offene Aufgabe grau.
+- Die Antwort- und Review-Bausteine in `components/overview/` werden auch vom Kartenfenster und vom Projekt-Überblick genutzt und sehen dort jetzt genauso aus (eine Umsetzung).
+- Der Umschalter „Nur an mich / Ganzes Team“ ist der Katalog-Umschalter; Tests finden ihn über die Beschriftung statt über eigene Test-IDs.
+
 ## 22.12.2026: Neue Katalogbausteine (Karte 92A55DE9, f-04a811c8)
 
 - Status ist ein eigener Baustein `ui/status` mit eigener Form je Zustand (Kreis, halber Kreis, Frage, Haken, Warndreieck) und Wort. Grund: Lino 22.12. 20:58, Status nie nur über Farbe.
@@ -1411,3 +1418,17 @@ Die Fortschrittsstriche standen unten in „Details“ und am Handy hinter „We
 - Entscheidung: `ci.yml` baut App und Test-Binary in einem Job (`swift build --build-tests`) und gibt beides als Artefakt weiter. Vier Test-Jobs führen je einen Teil der Testklassen aus (`scripts/ci-test-shard.sh`), die Backend-E2E-Skripte laufen daneben in einem eigenen Job. Neue Testklassen verteilen sich von selbst; führt ein Teil weniger Tests aus als zugeteilt, ist er rot.
 - `docker-publish.yml` bleibt unverändert: arm64 wird dort schon nativ gebaut, der Image-Lauf besteht fast ganz aus dem Warten auf die CI desselben Commits.
 - Grund: Der Backend-Job lief im Median 42 min am Stück (Tests 28,5 min, zweimal Bauen 7 min) und hielt damit auch das Image auf.
+- Der Build-Job hält `.build` im Actions-Cache, ein Eintrag je `Package.resolved` (rund 750 MB). Gemessen: Build-Job 3,5 min statt 8,7 min. Eigene Quellen werden weiter jedes Mal übersetzt.
+- Messung: vorher CI 44 min und Image 42 min (Median der letzten 30 erfolgreichen Läufe am 23.12.). Nachher mit Cache: CI 12,6 min (PR) und 18,0 min (`main`, mit Wartezeit in der GitHub-Schlange), Image 21,1 min. Testbestand unverändert: 1822 Tests, 43 übersprungen.
+
+## 23.12.2026: Toddler-Farben mit Display P3 (Karte 765AE306, f-dd716077)
+
+- Bestätigt (Lino 23.12.2026: „P3 sieht super aus. bitte so einbauen“): neue Werte für Orange, Sprechtaste, Rot, Grün,
+  Gelb; sRGB als Grundwert, P3 per `@media (color-gamut: p3)`; eine selbst gewählte Akzentfarbe bleibt. Werte: `docs/GESTALTUNG.md`.
+- Grüne Schrift auf Hell bleibt `#0c5c30`; `#17834a` gilt nur für Punkte, Haken und Flächen (`--ok-fill`). Grund: als
+  Schrift nur 3,1–4,8:1.
+- Zahlen „überfällig“ sind rote Schrift (`text-destructive`) statt Punktfarbe. Grund: `#d4213a` ist als Schrift auf
+  dunklen Flächen zu schwach (ab 2,4:1).
+- Das Punkte-Display setzt Rot und Grün selbst auf die Werte für Schwarz, auch im hellen Design.
+- Die Voreinstellung wird über `--accent-default` gemalt, nicht als fester Hex-Wert; nur so greift P3 trotz Inline-Stil.
+  Ein gespeicherter Vorgabe-Name zählt mehr als die zwischengespeicherte Farbe, damit das alte Orange nicht als eigene Wahl hängen bleibt.

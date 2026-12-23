@@ -17,11 +17,12 @@
 	import ReviewFiles from './ReviewFiles.svelte';
 	import ReviewVariants from './ReviewVariants.svelte';
 	import { Badge } from '#lib/components/ui/badge/index.js';
+	import { Status } from '#lib/components/ui/status/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
+	import { Card } from '#lib/components/ui/card/index.js';
 	import ChatField from '../card/ChatField.svelte';
 	import Markdown from '../card/Markdown.svelte';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
-	import ClipboardCheck from '@lucide/svelte/icons/clipboard-check';
 
 	/** A pending review: summary, optional note and the two decisions. */
 	interface Props {
@@ -106,11 +107,10 @@
 	}
 </script>
 
-<div class="bg-warning-soft/60 flex flex-col gap-2 rounded-lg border p-2.5 text-sm" data-testid="review" data-task-id={taskID}>
-	<div class="flex items-start gap-2">
-		<ClipboardCheck class="text-warning mt-0.5 size-4 shrink-0" aria-hidden="true" />
-		<div class="min-w-0 flex-1">
-			{#if context}<p class="text-muted-foreground mb-0.5 text-xs">{context}</p>{/if}
+<Card class="flex flex-col gap-2 p-3 text-sm" data-testid="review" data-task-id={taskID}>
+	<div class="min-w-0">
+		<Status state="waiting" class="mb-1.5">{t('forYou.kind.review')}</Status>
+		{#if context}<p class="text-muted-foreground mb-0.5 text-xs">{context}</p>{/if}
 			{#if requestedBy}<p class="text-muted-foreground text-xs">{t('cc.review.title', { who: requestedBy })}</p>{/if}
 			<p class="text-muted-foreground text-xs"><Timestamp value={createdAt} label="time.requested" />{#if decidedAt}{' · '}<Timestamp value={decidedAt} label="time.decided" />{/if}</p>
 			{#if brainRecommended}<Badge variant="accent" class="my-1" data-testid="review-brain-badge">{t('cc.review.brain')}</Badge>{/if}
@@ -121,7 +121,6 @@
 				<p class="break-words whitespace-pre-wrap" data-testid="review-summary">{summary}</p>
 			{/if}
 		</div>
-	</div>
 	{#if attachmentIDs?.length}
 		<ReviewFiles {taskID} ids={attachmentIDs} />
 	{/if}
@@ -159,7 +158,8 @@
 				<div class="flex flex-col items-end max-sm:w-full max-sm:items-center">
 					<Button
 						type="button"
-						class={['rounded-full max-sm:w-full', locked && LOCKED_BUTTON]}
+						class={['min-w-40 max-sm:w-full', locked && LOCKED_BUTTON]}
+						size="lg"
 						disabled={busy || locked}
 						aria-describedby={locked ? `${uid}-lock` : undefined}
 						data-testid="review-accept"
@@ -172,8 +172,8 @@
 	</form>
 	{/if}
 	{#if onopen}
-		<div class="-mx-2.5 -mb-2.5 flex border-t px-1.5 py-1">
+		<div class="-mx-3 -mb-3 flex border-t px-2 py-1">
 			<Button variant="ghost" size="sm" class="text-ui-accent-ink ml-auto max-sm:w-full max-sm:justify-between" data-testid="card-open" onclick={onopen}>{t('cc.card.open')}<ChevronRight class="size-4" aria-hidden="true" /></Button>
 		</div>
 	{/if}
-</div>
+</Card>

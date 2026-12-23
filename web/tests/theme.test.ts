@@ -63,6 +63,7 @@ describe('theme store', () => {
 		expect(document.documentElement.dataset.transparency).toBe('reduced');
 	});
 
+
 	it('offers cream as a light design of its own', async () => {
 		const { theme, dom } = await load(server('cream', 'blue', 'subtle'));
 		await theme.reconcile('u1');

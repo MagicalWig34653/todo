@@ -559,7 +559,7 @@
 			<h2 class="text-[2rem] leading-[1.1] font-light tracking-[-0.035em] sm:text-[2.625rem]" data-testid="view-heading">{t('pipelineOverview.title')}</h2>
 			{#if snapshot && !stale && !seats.failed}
 				<p class="label-mono inline-flex items-center gap-1.5" role="status">
-					<span class="bg-success size-1.5 rounded-full" aria-hidden="true"></span>{t('pipelineOverview.stand', { time: reportTime })}
+					<span class="bg-success-fill size-1.5 rounded-full" aria-hidden="true"></span>{t('pipelineOverview.stand', { time: reportTime })}
 				</p>
 			{/if}
 		</div>

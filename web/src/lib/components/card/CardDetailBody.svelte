@@ -239,7 +239,7 @@
 					: task?.createdAt
 	);
 	/** Traffic light: green done, yellow being worked on or waiting, grey open. */
-	const statusDot: Record<TaskStatus, string> = { open: 'bg-muted-foreground', in_progress: 'bg-signal', in_review: 'bg-signal', done: 'bg-success' };
+	const statusDot: Record<TaskStatus, string> = { open: 'bg-muted-foreground', in_progress: 'bg-signal', in_review: 'bg-signal', done: 'bg-success-fill' };
 	const percent = $derived(ctx ? percentOf(ctx.progress) : 0);
 
 	const tab = $derived(cardDetail.tab);
@@ -501,7 +501,7 @@
 							aria-label={task.status === 'done' ? t('tasks.reopen') : t('tasks.done')}
 							disabled={statusBusy || !canEdit}
 							data-testid="card-done"
-							class={['hit-area mt-2 rounded-full border-2', task.status === 'done' ? 'bg-success border-success text-card bg-none' : 'border-muted-foreground'].join(' ')}
+							class={['hit-area mt-2 rounded-full border-2', task.status === 'done' ? 'bg-success-fill border-success-fill text-card bg-none' : 'border-muted-foreground'].join(' ')}
 							onclick={toggleDone}
 						>
 							{#if task.status === 'done'}<Check class="size-4" aria-hidden="true" />{/if}
@@ -655,7 +655,7 @@
 							<ul class="flex flex-col gap-1">
 								{#each ctx.subtasks as s (s.id)}
 									<li class={['flex items-center gap-2', s.status === 'done' && 'text-muted-foreground line-through']}>
-										<span class={['size-1.5 shrink-0 rounded-full', s.status === 'done' ? 'bg-success' : 'bg-muted-foreground/50']} aria-hidden="true"></span>{s.title}
+										<span class={['size-1.5 shrink-0 rounded-full', s.status === 'done' ? 'bg-success-fill' : 'bg-muted-foreground/50']} aria-hidden="true"></span>{s.title}
 									</li>
 								{/each}
 							</ul>

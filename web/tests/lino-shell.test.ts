@@ -17,11 +17,17 @@ describe('fixed accent', () => {
 });
 
 describe('late stays readable', () => {
-	it('uses its own red on the dark screen', () => {
-		expect(read('routes/layout.css')).toMatch(/surface-screen \{[^}]*--alert: var\(--screen-alert\);/);
-		for (const surface of ['screen-top', 'screen-bottom']) expect(contrast(hex(':root', 'screen-alert'), hex(':root', surface)), surface).toBeGreaterThanOrEqual(4.5);
+	it('writes it in the red made for black on the dot screen, and the marks stay visible', () => {
+		const screen = read('routes/layout.css').match(/surface-screen \{[^}]*\}/)![0];
+		expect(screen).toContain('--destructive: var(--bad-screen);');
+		expect(screen).toContain('--alert: var(--alert-screen);');
+		for (const surface of ['screen-top', 'screen-bottom']) {
+			expect(contrast(hex(':root', 'bad-screen'), hex(':root', surface)), surface).toBeGreaterThanOrEqual(4.5);
+			// Diamonds are marks, not writing: 3:1.
+			expect(contrast(hex(':root', 'alert-screen'), hex(':root', surface)), surface).toBeGreaterThanOrEqual(3);
+		}
 	});
 	it('reads on the dark module', () => {
-		for (const surface of ['module-top', 'module-bottom', 'raised']) expect(contrast(hex('.dark', 'alert'), hex('.dark', surface)), surface).toBeGreaterThanOrEqual(4.5);
+		for (const surface of ['module-top', 'module-bottom', 'raised']) expect(contrast(hex('.dark', 'bad'), hex('.dark', surface)), surface).toBeGreaterThanOrEqual(4.5);
 	});
 });
