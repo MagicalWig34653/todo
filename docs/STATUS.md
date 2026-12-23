@@ -1,5 +1,11 @@
 # Status
 
+## 23.12.2026: Pillen eckig (Karte `BAF8C338`, f-821bb849; Branch `brain/square-pill-baf8c338`, kein Deploy)
+
+- Marken, Zahlen und Schilder nehmen überall `rounded-tag`; Regeltest in `web/tests/catalog-rules.test.ts`. Bilder des Projektkopfs, Chats und Assistenten und die Katalogbilder neu erzeugt.
+- Zeilen der Seitenleiste nehmen den Tastenradius. Geprüft: vitest; E2E auf VM132 (Projekt-Chat, Navigation, Seitenleiste, Review-Varianten, Katalog grün).
+- Offen: Die Handy-Leiste (`PhoneDock`) bleibt rund wie im iOS-Entwurf. `project-head` („states“) und `assistant` („phone: … full-screen column“) sind auch ohne diese Änderung rot; E2E auf `main` (84fbdda1) rot in `passkey-flow` und `sidebar-floating`.
+
 ## 23.12.2026: Anmelden, Einrichtung, Hilfe und Deploy-Seite im neuen Design (`C6A0549B`, `1115D023`, f-48e16229, PR #286 und #266; kein Deploy)
 
 - Anmelden, Einrichtung, Wiederherstellung, Zustimmung, E-Mail-Bestätigung und GitHub-Rückkehr stehen im Gerät-Rahmen (`app/AuthShell.svelte`, Meldungen in `app/AuthNote.svelte`); Hilfe mit nummerierten Schritten und Tastenkappen.

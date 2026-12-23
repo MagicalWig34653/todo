@@ -16,7 +16,7 @@
 
 {#if count > 0}
 	<span
-		class={['bg-foreground text-background inline-flex h-5 shrink-0 items-center justify-center rounded-full text-xs leading-none font-semibold whitespace-nowrap', compact ? 'min-w-5 px-1' : 'px-2', cls]}
+		class={['bg-foreground text-background inline-flex h-5 shrink-0 items-center justify-center rounded-tag text-xs leading-none font-semibold whitespace-nowrap', compact ? 'min-w-5 px-1' : 'px-2', cls]}
 		data-testid={testid}
 		data-count={count}
 		title={exact}
