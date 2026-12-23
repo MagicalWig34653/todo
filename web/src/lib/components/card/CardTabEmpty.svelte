@@ -3,7 +3,7 @@
 	let { title, text }: { title: string; text: string } = $props();
 </script>
 
-<div class="flex flex-col items-center gap-1.5 rounded-xl border border-dashed px-4 py-10 text-center" data-testid="tab-empty">
+<div class="flex flex-col items-center gap-1.5 surface-well rounded-2xl px-4 py-10 text-center" data-testid="tab-empty">
 	<h3 class="font-semibold">{title}</h3>
 	<p class="text-muted-foreground max-w-md">{text}</p>
 </div>

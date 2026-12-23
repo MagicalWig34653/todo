@@ -2,7 +2,11 @@
 
 ## Checkpoint 22.12.2026 – „Für dich“ im neuen Design (`5ED46CE1`, f-b9cde45b)
 
-Zweig `brain/v2-for-you` (Stand in [STATUS](STATUS.md)). Weiter: betroffene und volle E2E, Bilder, PR, CI, Merge. Danach `Status` aus dem Katalog statt `Badge` für die Ampel, sobald auf `main`.
+Zweig `brain/v2-for-you` (Stand in [STATUS](STATUS.md)). Die Ampel nutzt `Status` aus dem Katalog. Weiter: betroffene und volle E2E, Bilder neu, Merge von PR #256.
+
+## Checkpoint 22.12.2026 – Plätze/Jetzt/Brain/Fluss/Agenten im neuen Stil (`6C4D0654`, f-72ded959)
+
+Zweig `brain/v2-seats` (enthält `brain/v2-catalog`). Weiter: betroffene E2E, volle E2E, PR, CI, Merge, E2E auf `main`; kein Deploy.
 
 ## Checkpoint 22.12.2026 – Katalogbausteine (`92A55DE9`, f-04a811c8)
 
