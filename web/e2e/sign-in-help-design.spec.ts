@@ -10,7 +10,8 @@ const BOOTSTRAP_TOKEN = process.env.BOOTSTRAP_TOKEN ?? 'dev-bootstrap-only';
 const SHOTS = process.env.SIGN_IN_SHOTS;
 const SIZES = { desktop: { width: 1280, height: 860 }, tablet: { width: 820, height: 1180 }, phone: { width: 390, height: 844 } } as const;
 
-test.describe.configure({ mode: 'serial' });
+// Each check takes six pictures.
+test.describe.configure({ mode: 'serial', timeout: 180_000 });
 let page: Page;
 
 test.beforeAll(async ({ browser }) => {
@@ -30,8 +31,11 @@ async function authenticator() {
 	return () => cdp.send('WebAuthn.removeVirtualAuthenticator', { authenticatorId });
 }
 
-/** All sizes: nothing scrolls sideways. With SIGN_IN_SHOTS also pictures in light grey and dark. */
-async function check(name: string) {
+/**
+ * All sizes: nothing scrolls sideways. With SIGN_IN_SHOTS also pictures in light grey and dark: the whole page, or the screen
+ * from `section` on (the help page holds every section below one another and is far too long for one picture).
+ */
+async function check(name: string, section?: string) {
 	for (const [size, viewport] of Object.entries(SIZES)) {
 		await page.setViewportSize(viewport);
 		await waitForStableVisuals(page);
@@ -49,8 +53,9 @@ async function check(name: string) {
 		mkdirSync(SHOTS, { recursive: true });
 		for (const look of ['light', 'dark'] as const) {
 			await page.evaluate((dark) => document.documentElement.classList.toggle('dark', dark), look === 'dark');
+			if (section) await page.getByTestId(section).evaluate((el) => el.scrollIntoView({ block: 'start' }));
 			await waitForStableVisuals(page);
-			await page.screenshot({ path: `${SHOTS}/${name}-${size}-${look}.png`, fullPage: true });
+			await page.screenshot({ path: `${SHOTS}/${name}-${size}-${look}.png`, fullPage: !section });
 		}
 		await page.evaluate(() => document.documentElement.classList.remove('dark'));
 	}
@@ -111,20 +116,20 @@ test('setup with a passkey, then the help pages', async () => {
 
 	await page.goto('/settings/help');
 	await expect(page.getByTestId('help-step')).toHaveText(['01', '02', '03', '04']);
-	await check('help-start');
+	await check('help-start', 'help-start');
 	await page.goto('/settings/help#shortcuts');
 	await expect(page.getByTestId('shortcut-list').locator('kbd')).toHaveCount(3);
-	await check('help-shortcuts');
+	await check('help-shortcuts', 'shortcut-list');
 	await page.goto('/settings/help#agent-manual');
 	await expect(page.getByTestId('manual-content')).toHaveAttribute('data-slot', 'card');
-	await check('help-manual');
+	await check('help-manual', 'manual-content');
 	await page.goto('/settings/help#about');
 	await expect(page.getByTestId('about-status')).toHaveText('bereit');
-	await check('help-about');
+	await check('help-about', 'about');
 	await page.goto('/settings/agent-access#mcp');
 	await page.getByTestId('claude-check').click();
 	await expect(page.getByTestId('claude-check-results')).toBeVisible();
-	await check('help-claude');
+	await check('help-claude', 'claude-connect');
 });
 
 test('recovery code from the account leads to step 2 and a new passkey', async () => {
