@@ -1297,6 +1297,14 @@ Konzept `docs/konzept-regelwerk.md`, noch nicht gebaut; F1–F7 darin entscheide
 - Menüzeile, Dialog und leerer Zustand bleiben vorerst in `components/app/` und werden über `ui/` weitergereicht. Grund: ihre Nutzer gehören teils dem parallelen Seitenleisten-Auftrag (f-111eef72).
 - Bildvergleich der Katalogseite läuft gegen den Entwicklungsserver (eigener CI-Job im Playwright-Container), nicht gegen das Backend-Image; dort gibt es die Seite nicht.
 
+## 22.12.2026: Projektkopf, Projekt-Chat und Assistent im neuen Design (Karte BAF8C338)
+
+- Liste, Board und Graph sind ein Umschalter im Projektkopf und stehen nicht mehr im Menü „Anzeige“ (jede Funktion genau einmal). Grund: Vorlage v2 zeigt den Umschalter neben dem Projektnamen.
+- Kein eigener Knopf „Neue Aufgabe“ im Kopf, obwohl die Vorlage ihn zeigt: Anlegen gibt es schon (Kopfzeile „+“, Schnellzeile in Liste und Board). Grund: nichts doppelt.
+- Über dem Namen steht der Stand („2 von 5 Aufgaben erledigt“) und, was auf die Person wartet (dieselbe Zahl wie die Marke in der Seitenleiste).
+- Status als Ampel: Gelb für „wartet auf dich“ (offene Frage, Vorschlag des Assistenten), Rot für Fehler. In diesen Dateien keine Schrift in der Akzentfarbe (Prüfung in `web/tests/catalog-rules.test.ts`).
+- Reiter im Projekt bleiben echte Reiter (`role="tab"`, Zähler „n neu“): aus der Katalog-Taste in einer Mulde gebaut, weil der Katalog-Umschalter beides nicht kann.
+
 ## 22.12.2026: Einstellungen und Zugriff auf Katalog-Bausteinen (Karte D4415A81)
 
 - Entscheidung: Die Seiten nutzen Katalog-Bausteine und die Flächen `surface-module`/`surface-well`; die offene Seite der Liste ist eine erhabene Fläche, Abschnittsbeschriftungen sind `label-mono`, Verweise stehen in Textfarbe (kein Orange als kleine Schrift). Person/Team beim Übertragen ist ein `Segmented`, die Kosten des Assistenten sind `Ticks`.
@@ -1355,6 +1363,8 @@ Konzept `docs/konzept-regelwerk.md`, noch nicht gebaut; F1–F7 darin entscheide
 - Verspätete Punkte im Punkte-Display sind Rauten, geplante sind Ringe. Grund: auch ohne Farbe unterscheidbar.
 - Die große, dünne Seitenüberschrift gilt für alle Seiten (ein `PageHeader`, keine zweite Fassung). Grund: jede Sache gibt es in der Oberfläche einmal.
 
+- Nachtrag 23.12. (Abnahme f-412741f9): Liste/Board/Graph steht neben den Projektreitern statt im Kopf, weil es nur zum Reiter „Aufgaben“ gehört. Der Assistent nimmt unter 1024 px den ganzen Bildschirm ein; daneben blieben auf dem Tablet rund 90 px für das Projekt.
+
 ## 23.12.2026: Die Rolle Bearbeiten erfährt nur die Verbindung der Prüfkarte (Karte D1F44114)
 
 - **Entscheidung:** Die Übergabe entscheidet der Server. `GET /v1/projects/{id}/handover-connection` (Rolle Bearbeiten) nennt genau eine Verbindung (ID und Name): die zuletzt genutzte mit `tasks:write`. Die Liste `GET .../connections` bleibt bei Verwalten.
@@ -1367,3 +1377,12 @@ Konzept `docs/konzept-regelwerk.md`, noch nicht gebaut; F1–F7 darin entscheide
 - Die Sprungknöpfe am Handy dürfen umbrechen (`whitespace-normal`). Grund: „Daten & Datenschutz“ schob bei 320 px und 200 % Schrift die Seite seitlich (`voice-privacy` rot).
 - Volle E2E für PR #264 lief in GitHub Actions mit einem vorübergehenden Branch-Workflow, der vor dem Merge entfernt wurde. Grund: lokal kein Testplatz, und für main gab es kein veröffentlichtes Image.
 
+## 23.12.2026: Fortschritt der geöffneten Karte steht unter dem Titel (Abnahme f-fbca1082)
+
+Die Fortschrittsstriche standen unten in „Details“ und am Handy hinter „Weitere Felder“. Sie stehen jetzt nur noch unter dem Titel, ohne Scrollen sichtbar (Vorlage v2, Punkte-Stil).
+
+## 23.12.2026: Punktschrift Doto für große Zahlen und Seitentitel (Karte 92A55DE9, f-04a811c8)
+
+- Doto für große Zahlen, Prozente, Timer und Seitentitel ab etwa 32 px, sonst Geist. Grund: Lino 22.12. 22:36 („Deine Empfehlung passt“); ersetzt „Doto entfällt“ vom 22.12. 17:24.
+- Eigene Variable `--font-dot` und Klasse `type-dot`; Dateien aus `@fontsource-variable/doto` (latin und latin-ext) im eigenen Build. Grund: austauschbar an einer Stelle, kein fremder Dienst.
+- Doppelpunkt: Das Zeichen bleibt im Text, zwei runde Punkte werden darüber gezeichnet (`ui/dot-text`). Grund: Vorlesen, Kopieren und Suchen bleiben unverändert. Gilt auch für Doppelpunkte in Seitentiteln.

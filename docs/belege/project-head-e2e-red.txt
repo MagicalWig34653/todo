@@ -1,0 +1,39 @@
+
+Running 5 tests using 1 worker
+
+[1/5] [chromium] › e2e/project-head.spec.ts:46:1 › the head says how far the project is, next to a large name
+  1) [chromium] › e2e/project-head.spec.ts:46:1 › the head says how far the project is, next to a large name 
+
+    Error: expect(locator).toContainText(expected) failed
+
+    Locator: getByTestId('project-summary')
+    Expected substring: "2 von 5 Aufgaben erledigt"
+    Timeout: 5000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toContainText" getByTestId('project-summary') with timeout 5000ms
+      - waiting for getByTestId('project-summary')
+
+
+      46 | test('the head says how far the project is, next to a large name', async () => {
+      47 | 	await page.goto(`/project/${projectID}`);
+    > 48 | 	await expect(page.getByTestId('project-summary')).toContainText('2 von 5 Aufgaben erledigt');
+         | 	                                                  ^
+      49 | 	await expect(page.getByTestId('task-heading')).toHaveText('Hofladen-Webshop');
+      50 | 	await expect(page.getByTestId('task-heading')).toHaveCSS('font-weight', '300');
+      51 | });
+        at /Volumes/S970evo/orchestrator-auslagerung/worktrees/todo/brain-v2-project-head/web/e2e/project-head.spec.ts:48:52
+
+    Error Context: test-results/project-head-the-head-says-68a4d-ect-is-next-to-a-large-name-chromium/error-context.md
+
+    Error Context: test-results/project-head-the-head-says-68a4d-ect-is-next-to-a-large-name-chromium/error-context.md
+
+
+[2/5] [chromium] › e2e/project-head.spec.ts:53:1 › list, board and graph are one switch in the head, not in the menu
+[3/5] [chromium] › e2e/project-head.spec.ts:67:1 › rename and description work as before
+[4/5] [chromium] › e2e/project-head.spec.ts:78:1 › phone and tablet: nothing wider than the screen, chat and assistant reachable
+[5/5] [chromium] › e2e/project-head.spec.ts:90:1 › pictures: light and dark, phone and desktop
+  1 failed
+    [chromium] › e2e/project-head.spec.ts:46:1 › the head says how far the project is, next to a large name 
+  4 did not run

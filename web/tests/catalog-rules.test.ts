@@ -8,6 +8,7 @@ const read = (path: string) => readFileSync(new URL(path, src), 'utf8');
  * Pages rebuilt on the component catalog (lib/components/ui). Add a page here in the same change that rebuilds it: from then
  * on it may not draw its own controls or bring its own colours.
  */
+const files = (dir: string) => (readdirSync(new URL(dir, src)) as string[]).filter((f) => f.endsWith('.svelte')).map((f) => dir + f);
 // Settings, teams, sharing and access (card D4415A81). AppearanceSettings follows once the overview branch is merged.
 const SETTINGS_PAGES = [
 	'SettingsView', 'AccessOverview', 'TeamsView', 'SharingPanel', 'NotificationSettings', 'EmailSettings', 'OAuthGrants'
@@ -56,7 +57,13 @@ const REBUILT = [
 	'lib/components/seats/SeatsQueue.svelte',
 	'lib/components/seats/SeatsSection.svelte',
 	'lib/components/seats/SeatsVisibility.svelte',
-	'lib/components/seats/SharedSeatsBlock.svelte'
+	'lib/components/seats/SharedSeatsBlock.svelte',
+	// Project page: head, project list, project chat and assistant (card BAF8C338).
+	'lib/components/ProjectPage.svelte',
+	'lib/components/ProjectSections.svelte',
+	'lib/components/ProjectChat.svelte',
+	...files('lib/components/chat/'),
+	...files('lib/components/assistant/')
 ];
 const OWN_CONTROL = /<(button|input|select|textarea|dialog)\b/;
 /* The flat box of the old look: a rebuilt page takes Card or a surface class instead. */
@@ -64,6 +71,10 @@ const FLAT_BOX = /\bbg-card\b|\brounded-(?:md|lg|xl) border(?![-\w])/;
 const FIXED_COLOUR = /#[0-9a-f]{3}(?:[0-9a-f]{3}(?:[0-9a-f]{2})?)?\b(?![\w-])|\b(?:rgba?|hsla?|oklch|oklab)\(|\b(?:bg|text|border|ring|fill|stroke|from|to)-(?:white|black|(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-\d{2,3})\b/i;
 
 describe('rebuilt pages use the catalog only', () => {
+	// The accent is orange: not readable as small text on a light surface (HITL 22.12.).
+	it.each(REBUILT.filter((p) => /Project(Page|Sections|Chat)\.svelte$|\/(chat|assistant)\//.test(p)))('%s writes no text in the accent colour', (page) => {
+		expect(read(page)).not.toContain('text-ui-accent-ink');
+	});
 	it.each(REBUILT)('%s has no controls of its own', (page) => {
 		expect(read(page)).not.toMatch(OWN_CONTROL);
 	});
@@ -100,14 +111,31 @@ it.each(['bm-auto-switch', 'bm-deletions-switch'])('%s is a switch', (id) => {
 });
 
 it('the catalog offers every building block', () => {
-	for (const name of ['button', 'card', 'segmented', 'menu-item', 'input', 'select', 'dialog', 'dot-display', 'ticks', 'talk-key', 'empty-state', 'badge', 'status', 'legend', 'switch', 'dial', 'stat-list', 'page-header', 'avatar', 'explainer'])
+	for (const name of ['button', 'card', 'segmented', 'menu-item', 'input', 'select', 'dialog', 'dot-display', 'ticks', 'talk-key', 'empty-state', 'badge', 'status', 'legend', 'switch', 'dial', 'stat-list', 'page-header', 'avatar', 'explainer', 'dot-text'])
 		expect(existsSync(new URL(`lib/components/ui/${name}/index.ts`, src)), name).toBe(true);
 });
 
-it('the dot font is gone', () => {
-	const pkg = readFileSync(new URL('../package.json', import.meta.url), 'utf8');
-	expect(pkg).not.toContain('doto');
-	expect(read('routes/layout.css')).not.toMatch(/doto|--font-dot/i);
+// Dot font for large numbers and page titles (HITL 22.12. 22:36, docs/ENTSCHEIDUNGEN.md).
+describe('dot font', () => {
+	const css = () => read('routes/layout.css');
+
+	it('is one swappable variable that falls back to Geist, with round dots at weight 800', () => {
+		expect(css()).toMatch(/--font-dot: 'Doto Variable', 'Geist Variable'/);
+		expect(css()).toMatch(/@utility type-dot \{[^}]*font-family: var\(--font-dot\);[^}]*font-weight: 800;[^}]*'ROND' 100/);
+	});
+
+	it('is served by us, with latin-ext and its licence, and nothing is fetched from a font service', () => {
+		expect(css()).toContain("@import '@fontsource-variable/doto/full.css';");
+		const faces = readFileSync(new URL('../node_modules/@fontsource-variable/doto/full.css', import.meta.url), 'utf8');
+		expect(faces).toContain('doto-latin-ext-full-normal.woff2');
+		expect(readFileSync(new URL('../static/licenses/LICENSE-doto-OFL.txt', import.meta.url), 'utf8')).toContain('SIL Open Font License');
+		const files = (readdirSync(src, { recursive: true }) as string[]).filter((file) => /\.(svelte|ts|css|html)$/.test(file));
+		expect(files.filter((file) => /fonts\.(googleapis|gstatic)\.com|fonts\.bunny|use\.typekit/.test(read(file)))).toEqual([]);
+	});
+
+	it.each(['app/PageHeader.svelte', 'ui/dot-display/dot-display.svelte', 'ui/dial/dial.svelte'])('%s sets its large text in it', (file) => {
+		expect(read(`lib/components/${file}`)).toContain('type-dot');
+	});
 });
 
 it.each(['docs/GESTALTUNG.md', 'CLAUDE.md'])('%s states the catalog rule', (file) => {

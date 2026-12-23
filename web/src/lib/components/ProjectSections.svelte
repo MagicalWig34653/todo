@@ -73,9 +73,7 @@
 	const favorites = $derived(workspace.favorites);
 	const parents = $derived(flatten(fullTree));
 
-	const row =
-		'flex min-h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-sm font-medium text-foreground/85 transition-colors hover:bg-accent';
-	const sectionHead = 'text-muted-foreground flex items-center justify-between px-2.5 pb-1 text-[13px] font-semibold';
+	const sectionHead = 'flex items-center justify-between px-2.5 pb-1';
 
 	export function openAdd(parentID = '') {
 		addName = '';
@@ -147,16 +145,16 @@
 </script>
 
 {#snippet sectionToggle(open: boolean, toggle: () => void, label: string)}
-	<button type="button" class="hit-area relative text-muted-foreground hover:bg-accent inline-flex size-6 items-center justify-center rounded" aria-label={t('common.toggleSection', { name: label })} aria-expanded={open} onclick={toggle}>
+	<Button variant="ghost" size="icon-xs" class="hit-area tactile-row text-muted-foreground aria-expanded:bg-transparent" aria-label={t('common.toggleSection', { name: label })} aria-expanded={open} onclick={toggle}>
 		<ChevronDown class={['size-4 transition-transform', !open && '-rotate-90']} aria-hidden="true" />
-	</button>
+	</Button>
 {/snippet}
 
 {#if !dialogOnly}
 {#if favorites.length > 0}
 	<section aria-label={t('favorites.title')} data-testid="favorites">
 		<div class={sectionHead}>
-			<h2>{t('favorites.title')}</h2>
+			<h2 class="label-mono">{t('favorites.title')}</h2>
 			{@render sectionToggle(favOpen, () => (favOpen = !favOpen), t('favorites.title'))}
 		</div>
 		{#if favOpen}
@@ -171,11 +169,11 @@
 
 <section aria-label={t('projects.mine')}>
 	<div class={sectionHead}>
-		<h2>{t('projects.mine')}</h2>
+		<h2 class="label-mono">{t('projects.mine')}</h2>
 		<span class="flex items-center gap-0.5">
-			<button type="button" class="hit-area relative hover:bg-accent inline-flex size-6 items-center justify-center rounded" aria-label={t('projects.addProject')} data-testid="add-project" onclick={() => openAdd()}>
+			<Button variant="ghost" size="icon-xs" class="hit-area tactile-row" aria-label={t('projects.addProject')} data-testid="add-project" onclick={() => openAdd()}>
 				<Plus class="size-4" aria-hidden="true" />
-			</button>
+			</Button>
 			{@render sectionToggle(projectsOpen, () => (projectsOpen = !projectsOpen), t('projects.mine'))}
 		</span>
 	</div>
@@ -194,7 +192,7 @@
 {#if sharedTree.length > 0}
 	<section aria-label={t('sidebar.shared')} data-testid="sidebar-shared">
 		<div class={sectionHead}>
-			<h2>{t('sidebar.shared')}</h2>
+			<h2 class="label-mono">{t('sidebar.shared')}</h2>
 			{@render sectionToggle(sharedOpen, () => (sharedOpen = !sharedOpen), t('sidebar.shared'))}
 		</div>
 		{#if sharedOpen}
@@ -210,16 +208,16 @@
 {#if workspace.teams.length > 0}
 	<section aria-label={t('sidebar.teams')} data-testid="sidebar-teams">
 		<div class={sectionHead}>
-			<h2>{t('sidebar.teams')}</h2>
+			<h2 class="label-mono">{t('sidebar.teams')}</h2>
 			{@render sectionToggle(teamsOpen, () => (teamsOpen = !teamsOpen), t('sidebar.teams'))}
 		</div>
 		{#if teamsOpen}
 			<ul>
 				{#each workspace.teams as team (team.id)}
 					<li>
-						<button class={row} onclick={() => onteams(team.id)}>
-							<Users class="text-ui-accent-ink size-[18px] shrink-0" aria-hidden="true" /><span class="truncate">{team.name}</span>
-						</button>
+						<Button variant="ghost" class="tactile-row text-foreground/85 h-auto min-h-9 w-full justify-start gap-2.5 px-2.5 font-medium" onclick={() => onteams(team.id)}>
+							<Users class="text-muted-foreground size-[18px] shrink-0" aria-hidden="true" /><span class="truncate">{team.name}</span>
+						</Button>
 					</li>
 				{/each}
 			</ul>

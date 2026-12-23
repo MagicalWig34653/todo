@@ -158,7 +158,7 @@
 	<!-- svelte-ignore a11y_no_static_element_interactions -->
 	<div
 		class={cn(
-			'group relative flex items-center gap-0.5 rounded-lg pr-1 transition-colors',
+			'group tactile-row flex items-center gap-0.5 rounded-lg pr-1',
 			selectedID === project.id ? 'bg-ui-accent-soft text-ui-accent-ink glow-accent font-medium' : 'text-foreground/90 hover:bg-accent',
 			zone === 'before' && 'before:bg-ui-accent before:absolute before:inset-x-1 before:-top-px before:h-0.5 before:rounded',
 			zone === 'after' && 'after:bg-ui-accent after:absolute after:inset-x-1 after:-bottom-px after:h-0.5 after:rounded',
