@@ -97,7 +97,7 @@ async function startCall(consentShot?: string) {
 	// The person is on the phone: the entry sits in the header of the narrow layout.
 	await admin.setViewportSize({ width: 390, height: 844 });
 	await admin.goto('/brain');
-	await admin.getByTestId('app-header').getByTestId('phone-entry').click();
+	await admin.getByRole('navigation', { name: 'Hauptnavigation' }).getByTestId('phone-entry').click();
 	const consent = admin.getByTestId('phone-consent');
 	const status = admin.getByTestId('phone-status');
 	await expect(consent.or(status)).toBeVisible();
