@@ -5,7 +5,7 @@
 - Vorschaubilder (`preview?size=small`), ETag mit Rechteprüfung, Lesen in Abschnitten; Vertrag `contracts/attachments.yaml` 1.4.0, [Entscheidung](ENTSCHEIDUNGEN.md). Prüfungen: `AttachmentCachingTests`.
 - Messwerte vor der Änderung: `docs/belege/server-speed/before.json`, `before-load.json` (`scripts/perf-e2e.py`).
 - Verbindungen (`DB_CONNECTIONS`), Kompression, ETag für Listen, Server-Timing, schlanke Listen (`compact`, `doneLimit`, `status=done&limit&offset`), schnellere Übersicht. Prüfungen: `ResponseDeliveryTests`.
-- Offen: CI-Grenzwerte nach der Nachmessung; die PWA nutzt `size=small`/`compact` noch nicht (Karte `2ECC9F8C`).
+- Grenzwerte als CI-Prüfung nach dem Image-Bau (Job `speed-limits` in `docker-publish.yml`). Offen: die PWA nutzt `size=small`/`compact` noch nicht (Karte `2ECC9F8C`).
 
 ## 22.12.2026: „Für dich“ im neuen Design (`5ED46CE1`, f-b9cde45b, Branch `brain/v2-for-you`; kein Deploy)
 

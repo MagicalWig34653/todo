@@ -1,5 +1,9 @@
 # Arbeitsplan
 
+## Checkpoint 23.12.2026 – Schnellerer Server, Grenzwerte in der CI (`0192C7E4`, f-a3a0b527)
+
+PR #296 ist gemergt (`21cddca`). Folge-PR: `scripts/perf-e2e.sh` läuft nach jedem Image-Bau auf `main` (`docker-publish.yml`, Job `speed-limits`) und prüft die Grenzwerte aus `scripts/perf-e2e.py check` mit den schlanken Parametern (`compact`, `doneLimit`, `size=small`). Offen: Die PWA nutzt diese Parameter noch nicht (Karte `2ECC9F8C`); MCP `list_tasks` ist nicht verschlankt; die Apple-App leert ihren Zwischenspeicher beim Abmelden nicht über `Clear-Site-Data`. Vorher-Werte: `docs/belege/server-speed/`. Kein Deploy.
+
 ## Checkpoint 23.12.2026 – Abnahme-Nacharbeit Übersicht (`6D4BB1C9`, f-5a71eaa0)
 
 Befunde 1–12 der Abnahme bearbeitet (siehe STATUS, 22.12. „Übersicht im v2-Design“). Lokal grün: svelte-check, vitest, Build, gefilterte Swift-Tests, E2E der betroffenen Specs. Nächster Schritt: PR, CI, Merge; volle E2E auf `main` abwarten; Review durch Lino (Handy-Leiste mit fünf Plätzen). Kein Deploy.
