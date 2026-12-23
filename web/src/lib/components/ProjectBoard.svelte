@@ -380,7 +380,7 @@
 					</Badge>
 				{/if}
 				{#if percent > 0}
-					<Ticks {percent} class="ml-auto min-w-0" marks={question ? { [Math.min(filledDots(percent, 12), 11)]: 'signal' } : {}} aria-label={t('board.progress', { percent })} data-testid="card-progress" />
+					<Ticks {percent} class="min-w-14 flex-1 justify-end" marks={question ? { [Math.min(filledDots(percent, 12), 11)]: 'signal' } : {}} aria-label={t('board.progress', { percent })} data-testid="card-progress" />
 				{/if}
 			</div>
 		{/if}
