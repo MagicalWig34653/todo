@@ -2,7 +2,12 @@
 
 ## Checkpoint 22.12.2026 – Design v2, Einstellungen und Zugriff (`D4415A81`, f-db3e960b, Branch `brain/v2-settings`)
 
-Code umgebaut, vitest und svelte-check grün. Nächste Schritte: betroffene Specs (`scripts/web-check.sh settings-pages settings-hub permissions …`, Bilder mit `SETTINGS_PAGES_SHOTS`), dann PR und volle E2E. `AppearanceSettings` nach dem Merge des Übersicht-Branches.
+PR [#264](https://github.com/MagicalWig34653/todo/pull/264) offen, CI auf `9e048ef7` grün, vitest 1695, svelte-check 0 Fehler. **Nicht gemergt:** die betroffenen Browser-Tests sind nicht vollständig gelaufen, weil die `sparsam`-Warteschlange (23.12. ab ca. 00:00 über 20 Wartende) länger war als die 20 Minuten, die ein Vordergrundlauf der Headless-Sitzung lebt.
+
+- Vor dem Umstieg auf `ui/switch` gelaufen: `settings-hub` 11/11, `permissions` 8/8, `brain-mandate` 10/10, `settings-pages` 16/20 (Bildtest brach beim Handy ab, behoben; 3 Tests danach nicht gelaufen).
+- Offen, in dieser Reihenfolge: `settings-pages brain-mandate mandate-relogin readability project-groups`, dann `webhook-settings connections github-connect server-settings brain-mandate-auto brain-mandate-deletions`, dann volle E2E.
+- Bilder: `SETTINGS_PAGES_SHOTS=<Ordner> … scripts/web-check.sh settings-pages`. Am Rechner hell/dunkel vorhanden (Stand vor Schalter und Kontenzeile), Handy fehlt ganz.
+- Danach mergen (selbst, bei grüner CI) und E2E auf `main` ansehen. `AppearanceSettings` folgt nach dem Merge des Übersicht-Branches.
 
 ## Checkpoint 22.12.2026 – Katalogbausteine (`92A55DE9`, f-04a811c8)
 
