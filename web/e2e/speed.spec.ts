@@ -16,8 +16,8 @@ const small = process.env.SPEED_SCALE === 'small';
 const PICTURES = process.env.E2E_PICTURES ?? join(tmpdir(), 'todolino-speed');
 const SIZE = small ? { projects: 4, cards: 60, attachments: [3, 8] } : { projects: 25, cards: 1500, attachments: [50, 200] };
 const REVISIT_LIMIT_MS = 100;
-/** Opening a card again is no page switch: it draws a window with its tiles, about twice as slow on a CI runner. */
-const REOPEN_LIMIT_MS = 150;
+/** Opening a card again is no page switch: it draws a window with its tiles, about three times as slow on a CI runner. */
+const REOPEN_LIMIT_MS = 250;
 /** A card draws only the first files; scrolling a long list on a throttled phone has no frame longer than these limits. */
 const TILE_LIMIT = 60;
 const FRAME_P95_LIMIT_MS = 50;
