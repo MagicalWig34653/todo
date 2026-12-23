@@ -3,6 +3,7 @@
 	import { t } from '#lib/i18n/index.js';
 	import { deployErrorText, partialDiffSelection, sideBySide, type DeployDiffResult, type DeployPartialUpload } from '#lib/deploy.js';
 	import { Button } from '#lib/components/ui/button/index.js';
+	import { Card } from '#lib/components/ui/card/index.js';
 
 	/**
 	 * A read-only diff with the effect on the server. Desktop shows both sides and mobile uses a single column.
@@ -86,7 +87,7 @@
 	const localEffect = { same: '', changed: 'bg-success-soft', removed: 'bg-success-soft', added: 'bg-muted/60' };
 </script>
 
-<section class="flex min-w-0 flex-col gap-2 rounded-xl border p-3" data-testid="deploy-diff" aria-labelledby="deploy-diff-h" bind:this={panel}>
+<section class="surface-module flex min-w-0 flex-col gap-2 rounded-2xl p-4" data-testid="deploy-diff" aria-labelledby="deploy-diff-h" bind:this={panel}>
 	<div class="flex min-w-0 flex-wrap items-center gap-2">
 		<h4 id="deploy-diff-h" class="min-w-0 text-sm font-semibold [overflow-wrap:anywhere]">{t('deploy.sync.diff.title', { name: serverPath })}</h4>
 		<div class="ml-auto flex flex-wrap gap-2">
@@ -107,7 +108,7 @@
 	{#if error}
 		<p class="text-destructive text-sm font-medium" role="alert" data-testid="deploy-diff-error">{error}</p>
 	{:else if !result}
-		<p class="text-muted-foreground text-sm" role="status">{t('deploy.sync.diff.loading')}</p>
+		<Card loading aria-label={t('deploy.sync.diff.loading')} />
 	{:else if result.binary}
 		<p class="text-muted-foreground text-sm">{t('deploy.sync.diff.binary')}</p>
 	{:else}
@@ -119,7 +120,7 @@
 			<p class="text-muted-foreground text-sm">{t('deploy.sync.diff.tooLarge')}</p>
 		{:else}
 			<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-			<div class="bg-background max-h-96 overflow-auto rounded-lg border" bind:this={body} tabindex="0" role="region" aria-label={t('deploy.sync.diff.title', { name: serverPath })}>
+			<div class="surface-well max-h-96 overflow-auto rounded-xl" bind:this={body} tabindex="0" role="region" aria-label={t('deploy.sync.diff.title', { name: serverPath })}>
 				<table class="hidden w-full table-fixed border-collapse font-mono text-xs sm:table">
 					<colgroup><col class="w-10" /><col /><col class="w-10" /><col /></colgroup>
 					<thead class="bg-muted sticky top-0 text-left font-sans">

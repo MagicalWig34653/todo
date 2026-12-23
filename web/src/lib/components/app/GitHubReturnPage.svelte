@@ -5,6 +5,8 @@
 	import { auth } from '#lib/auth.svelte.js';
 	import { finishReturn, githubErrorText, parseGitHubReturn, type GitHubReturn } from '#lib/github.js';
 	import { t } from '#lib/i18n/index.js';
+	import { Button } from '#lib/components/ui/button/index.js';
+	import AuthNote from './AuthNote.svelte';
 	import AuthShell from './AuthShell.svelte';
 
 	/** `/github/setup` and `/github/callback`: the way back from GitHub (card E51E8B8C). The signed-in person finishes the connection. */
@@ -45,18 +47,18 @@
 
 <AuthShell title={t('github.return.title')} testid="github-return">
 	<div aria-live="polite" data-testid="github-return-status" data-phase={phase}>
-		{#if phase === 'working'}<p class="text-sm">{t('github.return.working')}</p>{/if}
-		{#if phase === 'done'}<p role="status" class="text-sm">{t('github.return.done')}</p>{/if}
-		{#if phase === 'denied'}<p class="text-sm">{t('github.return.denied')}</p>{/if}
-		{#if phase === 'requested'}<p class="text-sm">{t('github.return.requested')}</p>{/if}
-		{#if phase === 'updated'}<p class="text-sm">{t('github.return.updated')}</p>{/if}
-		{#if phase === 'missing'}<p role="alert" class="text-destructive text-sm">{t('github.return.missing')}</p>{/if}
-		{#if phase === 'signIn'}<p role="alert" class="text-sm">{t('github.return.signIn')}</p>{/if}
-		{#if phase === 'error'}<p role="alert" class="text-destructive text-sm">{error}</p>{/if}
+		{#if phase === 'working'}<AuthNote tone="waiting" class="busy-pending">{t('github.return.working')}</AuthNote>{/if}
+		{#if phase === 'done'}<AuthNote tone="ok" role="status">{t('github.return.done')}</AuthNote>{/if}
+		{#if phase === 'denied'}<AuthNote>{t('github.return.denied')}</AuthNote>{/if}
+		{#if phase === 'requested'}<AuthNote tone="waiting">{t('github.return.requested')}</AuthNote>{/if}
+		{#if phase === 'updated'}<AuthNote tone="ok">{t('github.return.updated')}</AuthNote>{/if}
+		{#if phase === 'missing'}<AuthNote tone="error" role="alert">{t('github.return.missing')}</AuthNote>{/if}
+		{#if phase === 'signIn'}<AuthNote tone="waiting" role="alert">{t('github.return.signIn')}</AuthNote>{/if}
+		{#if phase === 'error'}<AuthNote tone="error" role="alert">{error}</AuthNote>{/if}
 	</div>
 	{#if phase === 'signIn'}
-		<a class="text-muted-foreground text-sm underline" href="/">{t('github.return.toApp')}</a>
+		<Button variant="outline" href="/">{t('github.return.toApp')}</Button>
 	{:else if phase !== 'working'}
-		<a class="text-muted-foreground text-sm underline" href="/settings/github">{t('github.return.toSettings')}</a>
+		<Button variant="outline" href="/settings/github">{t('github.return.toSettings')}</Button>
 	{/if}
 </AuthShell>

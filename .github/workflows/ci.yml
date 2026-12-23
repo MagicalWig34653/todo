@@ -171,6 +171,77 @@ jobs:
           (cd web && npm ci --no-audit --no-fund && npx playwright install --with-deps chromium)
           E2E_NATIVE=.build/debug/App scripts/web-check.sh pipeline-stage-one pipeline-stage-two pipeline-layout
 
+  # Sign-in, setup, recovery, consent and help pages (card C6A0549B): this web build against the published backend image, with
+  # pictures of the pages.
+  sign-in-pages:
+    name: Sign-in and help pages (browser, pictures)
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: docker/login-action@74a5d142397b4f367a81961eba4e8cd7edddf772 # v3.4.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Build the PWA
+        working-directory: web
+        run: npm ci --no-audit --no-fund && npm run build && npx playwright install --with-deps chromium
+      - name: Run the spec
+        run: SIGN_IN_SHOTS="$RUNNER_TEMP/sign-in-shots" E2E_WEB_ROOT=web/build scripts/e2e-ci.sh "ghcr.io/${GITHUB_REPOSITORY,,}-backend:latest" sign-in-help-design:chromium
+      - name: Keep the sign-in and help pictures
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: sign-in-help-pictures
+          path: ${{ runner.temp }}/sign-in-shots
+          if-no-files-found: ignore
+          retention-days: 3
+
+  # Deploy tab (card 1115D023): this web build against the published backend image, with pictures of its states.
+  deploy-pages:
+    name: Deploy page (browser, pictures)
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: docker/login-action@74a5d142397b4f367a81961eba4e8cd7edddf772 # v3.4.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Build the PWA
+        working-directory: web
+        run: npm ci --no-audit --no-fund && npm run build && npx playwright install --with-deps chromium firefox webkit
+      - name: Run the Deploy specs
+        run: E2E_REVIEW_SHOTS="$RUNNER_TEMP/deploy-shots" E2E_WEB_ROOT=web/build scripts/e2e-ci.sh "ghcr.io/${GITHUB_REPOSITORY,,}-backend:latest" deploy-tab:chromium,firefox,webkit deploy-targets:chromium deploy-private:chromium deploy-reminder:chromium waiting-deploys:chromium
+      - name: Keep the Deploy pictures
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: deploy-pictures
+          path: ${{ runner.temp }}/deploy-shots
+          if-no-files-found: ignore
+          retention-days: 3
+
   deploy-scripts:
     name: Deploy scripts (settings.sh, offline)
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft

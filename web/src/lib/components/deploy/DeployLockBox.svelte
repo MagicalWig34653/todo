@@ -35,7 +35,7 @@
 	const toFetch = $derived(plan.blockers.filter((b) => b.reason === 'server_changed' && !blockerPullRequest(b, pulled)));
 </script>
 
-<div class="bg-warning-soft flex min-w-0 flex-col gap-2 rounded-lg p-3 text-sm" data-testid="deploy-plan-locked">
+<div class="bg-warning-soft flex min-w-0 flex-col gap-2 rounded-2xl p-3 text-sm" data-testid="deploy-plan-locked">
 	<p class="flex items-center gap-2 font-semibold"><Lock class="size-4 shrink-0" aria-hidden="true" />{t('deploy.plans.lockedTitle')}</p>
 	{#if explain}
 		<p data-testid="deploy-plan-explain-what">{explain.what}</p>
