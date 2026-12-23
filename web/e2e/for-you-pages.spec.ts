@@ -109,6 +109,8 @@ test('a slow first load shows placeholders, a failed one says so and can be repe
 
 test('every kind of entry is on the page', async () => {
 	test.setTimeout(180_000);
+	// Reviews assigned to me show up under "Nur an mich" as well.
+	const me = ((await (await page.request.get('/v1/me')).json()) as { id: string }).id;
 	const fest = await project('Vereinsfest');
 	const shop = await project('Hofladen-Webshop');
 	const hidden = await project('Buchhaltung');
@@ -123,11 +125,11 @@ test('every kind of entry is on the page', async () => {
 	const stage = await task(fest, 'Bühne planen');
 	await post(`/v1/tasks/${stage}/questions`, { prompt: 'Soll die Bühne auf den Hof?', options: ['Ja', 'Nein'], blocking: true });
 	const flyer = await task(fest, 'Flyer ansehen');
-	await post(`/v1/tasks/${flyer}/review`, { summary: 'Der Flyer für das Vereinsfest ist fertig.', agentName: 'Claude Code', attachmentIDs: [await upload(flyer, 'flyer-entwurf.png', 'radarkarte')] });
+	await post(`/v1/tasks/${flyer}/review`, { summary: 'Der Flyer für das Vereinsfest ist fertig.', agentName: 'Claude Code', reviewerID: me, attachmentIDs: [await upload(flyer, 'flyer-entwurf.png', 'radarkarte')] });
 	const poster = await task(fest, 'Plakat auswählen');
 	const first = await upload(poster, 'plakat-a.png', 'radarkarte');
 	const second = await upload(poster, 'plakat-b.png', 'radarkarte');
-	await post(`/v1/tasks/${poster}/review`, { summary: 'Zwei Entwürfe für das Plakat.', agentName: 'Claude Code', variants: [{ id: 'a', label: 'Variante A', attachmentID: first }, { id: 'b', label: 'Variante B', attachmentID: second }] });
+	await post(`/v1/tasks/${poster}/review`, { summary: 'Zwei Entwürfe für das Plakat.', agentName: 'Claude Code', reviewerID: me, variants: [{ id: 'a', label: 'Variante A', attachmentID: first }, { id: 'b', label: 'Variante B', attachmentID: second }] });
 
 	// The agent side is a real connection: it asks to delete files and a project, and knocks at a project it may not see.
 	const agent = await connect(page, 'Claude Code', [fest, shop, doomed], 'projects:read projects:write tasks:read tasks:write attachments:read attachments:write');
