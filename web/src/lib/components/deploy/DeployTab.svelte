@@ -43,9 +43,9 @@
 						<div class="surface-well flex flex-wrap gap-1.5 rounded-2xl p-1.5 pb-2" role="group" aria-label={t('deploy.tab.target')}>
 							{#each targets as option (option.id)}
 								<Button size="sm" variant={option.id === target.id ? 'secondary' : 'ghost'} class="h-auto min-h-9 max-w-full shrink whitespace-normal py-1.5 [overflow-wrap:anywhere]"
-								aria-pressed={option.id === target.id} {disabled} onclick={() => (chosenID = option.id)}>
-								{option.name}{option.name === stageLabel(option.stage) ? '' : ` · ${stageLabel(option.stage)}`}
-							</Button>
+									aria-pressed={option.id === target.id} {disabled} onclick={() => (chosenID = option.id)}>
+									{option.name}{option.name === stageLabel(option.stage) ? '' : ` · ${stageLabel(option.stage)}`}
+								</Button>
 							{/each}
 						</div>
 					{:else}
