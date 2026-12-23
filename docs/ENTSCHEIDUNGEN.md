@@ -1295,6 +1295,8 @@ Konzept `docs/konzept-regelwerk.md`, noch nicht gebaut; F1–F7 darin entscheide
 
 ## 22.12.2026: Board im v2-Design (Karte 9E99565E)
 
+Teilweise ersetzt durch „23.12.2026: Board und Rahmen nach dem Entwurf (Karte 3B035C44, f-df12ddf4)“ weiter unten: Projektkopf und Umschalter, der fehlende Knopf „Neue Aufgabe“ und die Angaben auf der Kartenvorderseite (Nummer, „erstellt/geändert“, Uhrzeit) gelten so nicht mehr. Bei Widerspruch zählt der spätere Abschnitt.
+
 - Kopf, Reiter und Ansichtswechsel der Projektseite kommen aus Karte BAF8C338 (Abschnitt „Projektkopf“): der Umschalter steht neben den Reitern. Die Board-Karte baut keinen eigenen Kopf.
 - Der Umschalter erscheint nur beim Reiter „Aufgaben“; die Übersicht hat ihren eigenen (Kanban/Liste), zwei übereinander wären verwirrend.
 - „Überfällig“ steht als Wort mit Warnzeichen auf der Karte, nie nur als rote Farbe (Vorgabe Ampelfarben 22.12. 20:58). Die Farbwerte dazu (Akzent `#ff4f1f`, Ampel) kommen mit dem Übersicht-Auftrag über `tokens.css`; das Board nutzt nur die Tokens.
