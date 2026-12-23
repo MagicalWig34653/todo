@@ -45,7 +45,7 @@ async function check(name: string, section?: string) {
 		expect(doc, `${name} ${size}: page scrolls sideways`).toBeLessThanOrEqual(inner);
 		if (size === 'phone') {
 			const low = await page.evaluate(() =>
-				[...document.querySelectorAll('[data-testid=auth-casing] :is([data-slot=button], input), :is([data-testid=help-start], [data-testid=about], [data-testid=claude-connect]) [data-slot=button]')]
+				[...document.querySelectorAll('[data-testid=auth-casing] :is([data-slot=button], input:not([type=checkbox]), label:has([type=checkbox])), :is([data-testid=help-start], [data-testid=about], [data-testid=claude-connect]) [data-slot=button]')]
 					.filter((el) => el.getBoundingClientRect().height > 0 && el.getBoundingClientRect().height < 43.5)
 					.map((el) => el.outerHTML.slice(0, 120))
 			);
