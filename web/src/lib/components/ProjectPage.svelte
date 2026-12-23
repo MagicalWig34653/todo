@@ -418,7 +418,7 @@
 
 <!-- The board fills the window (its columns scroll); every other view is as long as its content. -->
 <div class="flex min-h-0 flex-1 flex-col" data-fill={shownView === 'board' ? '' : undefined}>
-	<header data-testid="project-page-head" class="mb-3.5 flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
+	<header data-testid="project-page-head" class="mb-2 menu:mb-3.5 flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
 		<div class="min-w-0 flex-1 basis-64">
 			{#if trail.length || ui.wide}
 				{@const parent = trail[trail.length - 1]}
@@ -433,7 +433,7 @@
 				</p>
 			{/if}
 			<div class="flex items-center gap-1.5 menu:my-[3px]">
-				<h2 class="min-w-0 text-[2.25rem] leading-[1.1] font-light tracking-[-0.035em] [overflow-wrap:anywhere] menu:text-[2.625rem]" data-testid="task-heading">
+				<h2 class="min-w-0 text-[2.5rem] leading-[1.08] font-light tracking-[-0.035em] [overflow-wrap:anywhere] menu:text-[2.625rem] menu:leading-[1.1]" data-testid="task-heading">
 					{#if editingTitle}
 						<Input
 							class="h-auto rounded-lg px-2 py-0.5 text-[28px] font-light sm:text-[36px]"
@@ -447,7 +447,7 @@
 							onblur={saveTitle}
 						/>
 					{:else}
-						<Button variant="link" class="text-foreground block h-auto max-w-full border-0 p-0 text-left text-[length:inherit] leading-[1.1] font-light tracking-[-0.035em] whitespace-normal [overflow-wrap:anywhere] hover:no-underline disabled:not-aria-busy:opacity-100 disabled:pointer-events-auto" title={canEditProject ? t('project.renameHint') : needText('editProject')} disabled={!canEditProject} onclick={startTitle}>{project.name}</Button>
+						<Button variant="link" class="text-foreground block h-auto max-w-full border-0 p-0 text-left text-[length:inherit] leading-[inherit] font-light tracking-[-0.035em] whitespace-normal [overflow-wrap:anywhere] hover:no-underline disabled:not-aria-busy:opacity-100 disabled:pointer-events-auto" title={canEditProject ? t('project.renameHint') : needText('editProject')} disabled={!canEditProject} onclick={startTitle}>{project.name}</Button>
 					{/if}
 				</h2>
 				<Popover
