@@ -68,6 +68,16 @@ final class RealtimeProxyTests: XCTestCase {
         await s.fromUpstream(event(["type": "conversation.item.input_audio_transcription.completed", "item_id": item, "transcript": transcript]))
     }
 
+    /// Somebody talks over the voice: the provider reports sound and the phone's audio stays loud for 400 ms.
+    private func talkOver(_ s: RealtimeConversation, item: String = UUID().uuidString) async {
+        await s.fromUpstream(event(["type": "input_audio_buffer.speech_started", "item_id": item]))
+        for level: Int16 in [8000, 0] {
+            var pcm = Data(capacity: 19_200)
+            for i in 0..<9600 { withUnsafeBytes(of: (i % 2 == 0 ? level : -level).littleEndian) { pcm.append(contentsOf: $0) } }
+            await s.fromClient(event(["type": "audio", "audio": pcm.base64EncodedString()]))
+        }
+    }
+
     private func answerAudio(_ s: RealtimeConversation, response: String = "r1", inputAudio: Int = 1000, outputAudio: Int = 2000) async {
         await s.fromUpstream(event(["type": "response.created", "response": ["id": response]]))
         await s.fromUpstream(event(["type": "response.audio.delta", "response_id": response, "delta": "AAAA"]))
@@ -154,12 +164,13 @@ final class RealtimeProxyTests: XCTestCase {
             XCTAssertEqual(format["rate"] as? Int, 24000)
             XCTAssertEqual((input["transcription"] as? [String: Any])?["language"] as? String, "de")
             let detection = try XCTUnwrap(input["turn_detection"] as? [String: Any])
-            XCTAssertEqual(detection["create_response"] as? Bool, true, "the assistant answers and calls tools")
-            XCTAssertEqual(detection["interrupt_response"] as? Bool, true, "barge-in")
+            XCTAssertEqual(detection["create_response"] as? Bool, false, "the server asks for a reply after understandable words")
+            XCTAssertEqual(detection["interrupt_response"] as? Bool, false, "the server decides about barge-in")
             XCTAssertEqual((audio["output"] as? [String: Any])?["voice"] as? String, "marin")
             XCTAssertNil(update["modalities"], "no beta field")
             let tools = (update["tools"] as? [[String: Any]])?.compactMap { $0["name"] as? String }
-            XCTAssertEqual(tools, ["next_item", "explain_item", "propose_answer", "confirm_answer", "later_item", "look_up", "hand_to_brain", "end_conversation"])
+            XCTAssertEqual(tools, ["next_item", "explain_item", "propose_answer", "confirm_answer", "later_item", "look_up", "hand_to_brain", "confirm_handover", "undo_handover",
+                                   "end_conversation"])
             XCTAssertTrue((update["instructions"] as? String)?.contains("Erst nach einem klaren Ja") == true)
             XCTAssertTrue(wire.upstream("response.create").isEmpty, "the person speaks first")
             XCTAssertEqual(wire.client("state").last?["state"] as? String, "Z2")
@@ -463,7 +474,7 @@ final class RealtimeProxyTests: XCTestCase {
             await s.fromUpstream(event(["type": "response.audio.delta", "response_id": "r1", "delta": "AAAA"]))
             do { let v = await s.state; XCTAssertEqual(v, .z5) }
             let stopsBefore = wire.client("stop").count   // speech in Z2 already told the phone to stop (below)
-            await s.fromUpstream(event(["type": "input_audio_buffer.speech_started", "item_id": "i2"]))
+            await talkOver(s, item: "i2")
             XCTAssertEqual(wire.upstream("response.cancel").count, 1)
             XCTAssertEqual(wire.client("stop").count - stopsBefore, 1, "the phone drops its playback buffer")
             do { let v = await s.state; XCTAssertEqual(v, .z2) }
@@ -485,7 +496,7 @@ final class RealtimeProxyTests: XCTestCase {
             await answerAudio(s)
             do { let v = await s.state; XCTAssertEqual(v, .z2) }
             let stopsBefore = wire.client("stop").count   // the first sentence was spoken in Z2 as well
-            await s.fromUpstream(event(["type": "input_audio_buffer.speech_started", "item_id": "i3"]))
+            await talkOver(s, item: "i3")
             XCTAssertEqual(wire.client("stop").count - stopsBefore, 1, "the phone drops what it still plays")
             XCTAssertEqual(wire.upstream("response.cancel").count, 0, "nothing runs upstream")
             do { let v = await s.state; XCTAssertEqual(v, .z2) }
@@ -498,9 +509,6 @@ final class RealtimeProxyTests: XCTestCase {
 
     private func created(_ s: RealtimeConversation) async { await s.fromUpstream(event(["type": "response.created", "response": [String: Any]()])) }
     private func done(_ s: RealtimeConversation) async { await s.fromUpstream(event(["type": "response.done", "response": [String: Any]()])) }
-    private func speech(_ s: RealtimeConversation) async {
-        await s.fromUpstream(event(["type": "input_audio_buffer.speech_started", "item_id": UUID().uuidString]))
-    }
     /// One chunk of the voice, `ms` of silence: PCM16 24 kHz mono = 48 bytes per ms.
     private func voice(_ s: RealtimeConversation, _ item: String, ms: Int) async {
         await s.fromUpstream(event(["type": "response.output_audio.delta", "item_id": item, "content_index": 0,
@@ -516,13 +524,13 @@ final class RealtimeProxyTests: XCTestCase {
     func testBargeInTellsOpenAIHowMuchOfTheAnswerWasHeard() async throws {
         try await run { _, s, wire in
             await s.open()
-            await speech(s)
+            await talkOver(s)
             XCTAssertEqual(cuts(wire), [], "no answer, nothing to cut")
             await say(s, "Nimm A")
             await created(s)
             await voice(s, "m1", ms: 2000)
             clock.pass(0.5)
-            await speech(s)
+            await talkOver(s)
             XCTAssertEqual(cuts(wire), ["m1/0/500"])
             let types = wire.upstream.compactMap { $0["type"] as? String }
             XCTAssertLessThan(try XCTUnwrap(types.lastIndex(of: "response.cancel")), try XCTUnwrap(types.lastIndex(of: "conversation.item.truncate")))
@@ -530,7 +538,7 @@ final class RealtimeProxyTests: XCTestCase {
             let played = wire.client("audio").count
             await voice(s, "m1", ms: 1000)
             XCTAssertEqual(wire.client("audio").count, played, "late chunk of the cut answer")
-            await speech(s)
+            await talkOver(s)
             XCTAssertEqual(cuts(wire), ["m1/0/500"], "cut once")
         }
     }
@@ -545,13 +553,13 @@ final class RealtimeProxyTests: XCTestCase {
             await done(s)
             do { let v = await s.state; XCTAssertEqual(v, .z2) }
             clock.pass(0.8)
-            await speech(s)
+            await talkOver(s)
             XCTAssertEqual(cuts(wire), ["m1/0/800"])
             await created(s)
             await voice(s, "m2", ms: 1000)
             await done(s)
             clock.pass(5)
-            await speech(s)
+            await talkOver(s)
             XCTAssertEqual(cuts(wire), ["m1/0/800"], "heard to the end: nothing to cut")
         }
     }
@@ -566,12 +574,12 @@ final class RealtimeProxyTests: XCTestCase {
             clock.pass(10)
             await voice(s, "m1", ms: 1000)
             clock.pass(0.5)
-            await speech(s)
+            await talkOver(s)
             XCTAssertEqual(cuts(wire), ["m1/0/1500"])
             await created(s)
             await voice(s, "m2", ms: 1000)
             clock.pass(10)
-            await speech(s)
+            await talkOver(s)
             XCTAssertEqual(cuts(wire).last, "m2/0/1000", "still running: all that was sent, not more")
         }
     }
@@ -586,7 +594,7 @@ final class RealtimeProxyTests: XCTestCase {
             await created(s)
             await voice(s, "m2", ms: 1000)
             clock.pass(0.5)
-            await speech(s)
+            await talkOver(s)
             XCTAssertEqual(cuts(wire), ["m1/0/500", "m2/0/0"])
         }
     }
@@ -605,7 +613,7 @@ final class RealtimeProxyTests: XCTestCase {
             await say(s, "Lösche das Projekt Garten")
             await created(s)
             await voice(s, "fixed", ms: 2000)
-            await speech(s)
+            await talkOver(s)
             XCTAssertEqual(cuts(wire), ["m1/0/300"])
         }
     }
@@ -621,7 +629,7 @@ final class RealtimeProxyTests: XCTestCase {
             await s.fromUpstream(event(["type": "response.created", "response": ["id": "n1", "metadata": ["text": wire.spoken.last ?? ""]]]))
             await s.fromUpstream(event(["type": "response.output_audio.delta", "response_id": "n1", "item_id": "fixed", "content_index": 0,
                                         "delta": Data(count: 48_000).base64EncodedString()]))
-            await speech(s)
+            await talkOver(s)
             XCTAssertEqual(cuts(wire), [])
         }
     }
@@ -656,7 +664,7 @@ final class RealtimeProxyTests: XCTestCase {
             // "Welche Karten warten auf mich?"
             await say(s, "Welche Karten warten auf mich?")
             await call(s, "look_up", id: "l1")
-            let status = try XCTUnwrap(output(wire, "l1")["status"] as? String)
+            let status = String(describing: try XCTUnwrap(output(wire, "l1")["waiting"], "\(output(wire, "l1"))"))
             XCTAssertTrue(status.contains("Welche Farbe?"), status)
             XCTAssertFalse(status.contains("Termin verschieben"), "Kubus lines never go to OpenAI")
             await answerAudio(s)
@@ -720,6 +728,9 @@ final class RealtimeProxyTests: XCTestCase {
             XCTAssertEqual(wire.client("answer").last?["question"] as? String, "Wie steht es?")
             await say(s, "Leg eine Karte an: Impressum prüfen.")
             await call(s, "hand_to_brain", ["text": "Karte anlegen: Impressum prüfen"], id: "a2")
+            XCTAssertEqual(wire.client("answer").last?["text"] as? String, "Soll ich dem Brain sagen: „Karte anlegen: Impressum prüfen“?")
+            await say(s, "Ja")
+            await call(s, "confirm_handover", id: "a2y")
             XCTAssertEqual(wire.client("answer").last?["text"] as? String, RealtimeConversation.forwardedText)
             XCTAssertEqual(wire.client("answer").last?["question"] as? String, "Leg eine Karte an: Impressum prüfen.")
             await say(s, "Deploye den Server.")
@@ -736,9 +747,12 @@ final class RealtimeProxyTests: XCTestCase {
             XCTAssertEqual(output(wire, "o0")["error"] as? String, "nothing_said")
             await say(s, "Leg eine Karte an: Impressum prüfen.")
             await call(s, "hand_to_brain", ["text": "Karte anlegen: Impressum prüfen"], id: "o1")
-            XCTAssertEqual(output(wire, "o1")["say"] as? String, "Verstanden, ich gebe das ans Brain.")
+            XCTAssertEqual(output(wire, "o1")["say"] as? String, "Soll ich dem Brain sagen: „Karte anlegen: Impressum prüfen“?")
             await call(s, "hand_to_brain", ["text": "Karte anlegen: Impressum prüfen"], id: "o2")
             XCTAssertEqual(output(wire, "o2")["error"] as? String, "nothing_said", "one sentence, one order")
+            await say(s, "Ja")
+            await call(s, "confirm_handover", id: "o1y")
+            XCTAssertEqual(output(wire, "o1y")["say"] as? String, "Verstanden, ich gebe das ans Brain.")
             let messages = try await ChannelMessage.query(on: f.app.app.db).filter(\.$author == "person").all()
             XCTAssertEqual(messages.map(\.text), ["Per Telefon: Karte anlegen: Impressum prüfen\n(gesagt: „Leg eine Karte an: Impressum prüfen.“)"])
             await say(s, "Und dann noch das Alte.")
@@ -761,7 +775,7 @@ final class RealtimeProxyTests: XCTestCase {
             XCTAssertEqual(output(wire, "k1")["done"] as? Bool, true)
             XCTAssertEqual(output(wire, "k1")["localOnlySkipped"] as? Int, 1, "the assistant can say that local-only entries wait")
             XCTAssertEqual(output(wire, "k1")["say"] as? String,
-                           "1 Eintrag aus einem Nur-lokal-Projekt lese ich über OpenAI nicht vor. Welche Karte das ist, steht in der Zusammenfassung im Brain.",
+                           "1 Eintrag aus einem Nur-lokal-Projekt lese ich über OpenAI nicht vor. Du findest ihn in Todolino an der Karte.",
                            "fixed sentence that names a way that exists")
             XCTAssertTrue((wire.upstream("session.update").first.map { String(describing: $0) } ?? "").contains("das Feld say"))
             XCTAssertFalse(wire.upstream.map { String(describing: $0) }.joined().contains("Termin verschieben"))
@@ -770,14 +784,11 @@ final class RealtimeProxyTests: XCTestCase {
             // Round 5, nit 4: the spoken count is the count of now, like the summary.
             await call(s, "next_item", id: "k3")
             XCTAssertEqual(output(wire, "k3")["say"] as? String,
-                           "2 Einträge aus Nur-lokal-Projekten lese ich über OpenAI nicht vor. Welche Karten das sind, steht in der Zusammenfassung im Brain.")
+                           "2 Einträge aus Nur-lokal-Projekten lese ich über OpenAI nicht vor. Du findest sie in Todolino an den Karten.")
             await call(s, "end_conversation", id: "k2")
             await answerAudio(s)
             let summary = try XCTUnwrap(wire.client("summary").last?["text"] as? String)
-            XCTAssertTrue(summary.hasPrefix(
-                "Fragen per Telefon: 0 beantwortet, 0 auf später, 2 offen (davon 2 aus Nur-lokal-Projekten, in Todolino an der Karte zu beantworten)."), summary)
-            XCTAssertTrue(summary.contains("- Karte Kubus Praxis (nur lokal): in Todolino an der Karte beantworten"), summary)
-            XCTAssertTrue(summary.contains("- Karte Kubus Labor (nur lokal): in Todolino an der Karte beantworten"), summary)
+            XCTAssertEqual(summary, "Fragen per Telefon: 0 beantwortet, 0 auf später, 2 offen.\n2 Einträge aus Nur-lokal-Projekten warten in Todolino.")
         }
     }
 
@@ -790,14 +801,11 @@ final class RealtimeProxyTests: XCTestCase {
             await s.open()
             await call(s, "next_item", id: "c1")
             XCTAssertEqual(output(wire, "c1")["say"] as? String,
-                           "1 Eintrag aus einem Nur-lokal-Projekt lese ich über OpenAI nicht vor. Welche Karte das ist, steht in der Zusammenfassung im Brain.")
+                           "1 Eintrag aus einem Nur-lokal-Projekt lese ich über OpenAI nicht vor. Du findest ihn in Todolino an der Karte.")
             await call(s, "end_conversation", id: "c2")
             await answerAudio(s)
             let summary = try XCTUnwrap(wire.client("summary").last?["text"] as? String)
-            XCTAssertTrue(summary.hasPrefix(
-                "Fragen per Telefon: 0 beantwortet, 0 auf später, 1 offen (davon 1 aus einem Nur-lokal-Projekt, in Todolino an der Karte zu beantworten)."), summary)
-            XCTAssertTrue(summary.contains("- Karte Steuer (nur lokal): in Todolino an der Karte beantworten"), summary)
-            XCTAssertFalse(summary.contains("Kubus"), summary)
+            XCTAssertEqual(summary, "Fragen per Telefon: 0 beantwortet, 0 auf später, 1 offen.\n1 Eintrag aus einem Nur-lokal-Projekt wartet in Todolino.")
         }
     }
 
@@ -835,24 +843,24 @@ final class RealtimeProxyTests: XCTestCase {
     func testNextWhileTheToolStillRunsAsksForOneResponse() async throws {
         try await run { _, s, wire in
             await s.open()
-            await speech(s)  // its transcript is missing, so the tool waits for it
+            await talkOver(s)  // its transcript is missing, so the tool waits for it
             await created(s)
             let toolCall = event(["type": "response.function_call_arguments.done", "call_id": "l1", "name": "look_up", "arguments": "{}"])
             let tool = Task { await s.fromUpstream(toolCall) }
             try await Task.sleep(nanoseconds: 500_000_000)
             let before = wire.upstream("response.create").count
             await s.fromClient(event(["type": "control", "action": "next"]))
-            XCTAssertNil(output(wire, "l1")["status"], "the tool is still running")
+            XCTAssertTrue(output(wire, "l1").isEmpty, "the tool is still running")
             await done(s)  // the cancelled answer
             await tool.value
             await created(s)
             await done(s)  // the answer to "Weiter"
-            XCTAssertNotNil(output(wire, "l1")["status"], "its result still reaches OpenAI")
+            XCTAssertFalse(output(wire, "l1").isEmpty, "its result still reaches OpenAI")
             XCTAssertEqual(wire.upstream("response.create").count - before, 1)
         }
     }
 
-    /// The server VAD answers the person itself: the tool result of the interrupted answer asks for nothing more.
+    /// The words of the person get their own reply: the tool result of the interrupted answer asks for nothing more.
     func testBargeInAfterAToolCallAsksForNoResponse() async throws {
         try await run { _, s, wire in
             await s.open()
@@ -860,7 +868,7 @@ final class RealtimeProxyTests: XCTestCase {
             await created(s)
             await call(s, "look_up", id: "l1")
             let before = wire.upstream("response.create").count
-            await speech(s)
+            await talkOver(s)
             await done(s)  // the cancelled answer
             XCTAssertEqual(wire.upstream("response.create").count - before, 0)
         }
@@ -911,7 +919,7 @@ final class RealtimeProxyTests: XCTestCase {
         try await run({ f, s, wire in
             await limitSentencePlaying(s, wire)
             let before = wire.upstream("response.create").count
-            await speech(s)
+            await talkOver(s)
             try await assertEndedAtTheLimit(f, s, wire, before)
         }, configure: { $0.monthlyLimitCents = 10 })
     }
@@ -1016,8 +1024,6 @@ final class RealtimeProxyTests: XCTestCase {
                     if phone.client("audio").count >= 2, phone.client("usage").count >= 2 { done.fulfill(); ws.close(promise: nil) }
                 }
                 ws.send(event(["type": "audio", "audio": "AQID"]))
-                // The call only listens after connecting; the button makes the provider answer.
-                ws.send(event(["type": "control", "action": "next"]))
             }.get()
             await fulfillment(of: [done], timeout: 10)
             XCTAssertEqual(headers.authorization, "Bearer sk-env-only", "the one server key, from the environment")
