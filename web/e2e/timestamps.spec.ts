@@ -122,7 +122,7 @@ test('board card: dezent "erstellt" with the exact instant', async () => {
 	expect(Date.parse(api.task.updatedAt) - Date.parse(api.task.createdAt), 'task changed a second after creation').toBeGreaterThanOrEqual(1000);
 	await page.setViewportSize({ width: 1280, height: 800 });
 	await page.goto(`/project/${ids.project}`);
-	await page.getByRole('group', { name: 'Ansicht' }).getByRole('button', { name: 'Board' }).click();
+	await page.getByTestId('view-switch').getByRole('button', { name: 'Board', exact: true }).click();
 	const card = page.getByTestId('board-card').filter({ hasText: 'Zeitaufgabe' }).first();
 	await expect(card).toBeVisible();
 	await expect(card.getByText(/^erstellt/)).toBeVisible();

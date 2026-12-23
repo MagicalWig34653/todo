@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { Card } from '#lib/components/ui/card/index.js';
 	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
 	import { onDestroy, onMount, untrack } from 'svelte';
 	import { sameList, startLiveRefresh } from '#lib/liveRefresh.js';
@@ -7,7 +6,7 @@
 	import { api, ApiError, type BoardResponse, type CommandCard, type Project, type ProjectMode, type Task } from '#lib/api.js';
 	import type { DeployTarget } from '#lib/deploy.js';
 	import { type Display, type Grouping, type Sort } from '#lib/listLogic.js';
-	import { answerableQuestion, PROJECT_COLORS } from '#lib/boardLogic.js';
+	import { PROJECT_COLORS } from '#lib/boardLogic.js';
 	import { can, isOwner, missingRole, roleOf } from '#lib/access.js';
 	import RoleChip from './RoleChip.svelte';
 	import ShareButton from './ShareButton.svelte';
@@ -19,16 +18,15 @@
 	import { ui } from '#lib/ui.svelte.js';
 	import { workspace } from '#lib/workspace.svelte.js';
 	import { Button } from '#lib/components/ui/button/index.js';
+	import { Input } from '#lib/components/ui/input/index.js';
+	import { Segmented } from '#lib/components/ui/segmented/index.js';
+	import { Status } from '#lib/components/ui/status/index.js';
+	import { Textarea } from '#lib/components/ui/textarea/index.js';
+	import { doneSummary, waitingForYou } from '#lib/projectHead.js';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
 	import { Select } from '#lib/components/ui/select/index.js';
-	import { Input } from '#lib/components/ui/input/index.js';
-	import { Textarea } from '#lib/components/ui/textarea/index.js';
-	import { Segmented } from '#lib/components/ui/segmented/index.js';
-	import { Swatch } from '#lib/components/ui/swatch/index.js';
-	import { Tabs } from '#lib/components/ui/tabs/index.js';
-	import { MAX_LIST_LIMIT } from '#lib/assignment.js';
 	import { cardDetail } from '#lib/cardDetail.svelte.js';
-	import { mineOnly } from '#lib/assignment.js';
+	import { MAX_LIST_LIMIT, mineOnly } from '#lib/assignment.js';
 	import { auth } from '#lib/auth.svelte.js';
 	import Dialog from './app/Dialog.svelte';
 	import MenuItem from './app/MenuItem.svelte';
@@ -44,7 +42,8 @@
 	import TaskGraph from './TaskGraph.svelte';
 	import Workflow from '@lucide/svelte/icons/workflow';
 	import TaskPanel from './TaskPanel.svelte';
-	import SlidersHorizontal from '@lucide/svelte/icons/sliders-horizontal';
+	import Columns3 from '@lucide/svelte/icons/columns-3';
+	import List from '@lucide/svelte/icons/list';
 	import Ellipsis from '@lucide/svelte/icons/ellipsis';
 	import Eye from '@lucide/svelte/icons/eye';
 	import Star from '@lucide/svelte/icons/star';
@@ -129,6 +128,16 @@
 			void loadDeployTargets();
 		}
 	});
+	type View = 'list' | 'board' | 'graph';
+	const viewOptions: { value: View; label: string }[] = [
+		{ value: 'list', label: t('view.list') },
+		{ value: 'board', label: t('view.board') },
+		{ value: 'graph', label: t('graph.view') }
+	];
+	function setView(view: View) {
+		graphOpen = view === 'graph';
+		if (view !== 'graph') setDisplay({ view });
+	}
 	const tabs = $derived((['tasks', ...(management ? ['overview'] : []), 'chat', 'deploy'] as ProjectTab[]));
 
 	// ---- data -------------------------------------------------------------------------------------------------
@@ -225,9 +234,12 @@
 	}
 	const keepVisible = (id: string) => (added = new Set(added).add(id));
 	const mineOffered = $derived(onlyMine || tasks.some((x) => !!x.assigneeID));
+	/** The line above the name: how far the project is and what waits for the person. */
+	const done = $derived(loaded ? doneSummary(tasks) : '');
+	const waiting = $derived(waitingForYou(workspace.projectAttention.get(project.id)));
 	const listTasks = $derived(onlyMine ? mineOnly(tasks, auth.user?.id, added) : tasks);
 
-	// ---- progress, questions, reviews ----------------------------------------------------------------------------
+	// ---- progress and questions on the board cards ---------------------------------------------------------------
 	/** Per task, from the command center; read after the first content and only for the task views. */
 	let cards = $state<Record<string, CommandCard>>({});
 	let seqCards = 0;
@@ -252,14 +264,7 @@
 		void tasks;
 		if (loaded && tab === 'tasks') untrack(() => void loadCards());
 	});
-	const doneCount = $derived(tasks.filter((x) => x.status === 'done').length);
-	const questionCount = $derived(Object.values(cards).reduce((n, c) => n + c.questions.filter((q) => answerableQuestion(c.task, [q], auth.user?.id, roleOf(project))).length, 0));
-	const summary = $derived(
-		[
-			t('project.summary', { done: doneCount, total: tasks.length }),
-			questionCount === 1 ? t('project.summary.question') : questionCount > 1 ? t('project.summary.questions', { count: questionCount }) : ''
-		].filter(Boolean).join(' · ')
-	);
+
 	// ---- display (per project and account, server-side via /v1/me/project-prefs) --------------------------------
 	const display = $derived<Display>(workspace.displayOf(project.id));
 	/** Primitive on purpose: effects that depend on the view must not rerun when only the revision changes. */
@@ -272,14 +277,6 @@
 	}
 	function setDisplay(changes: Partial<Display>) {
 		attempt(() => workspace.setDisplay(project.id, changes));
-	}
-
-	type View = 'board' | 'list' | 'graph';
-	const shownView = $derived<View>(graphOpen ? 'graph' : display.view === 'board' ? 'board' : 'list');
-	function chooseView(next: View) {
-		graphOpen = next === 'graph';
-		tab = 'tasks';
-		if (next !== 'graph') setDisplay({ view: next });
 	}
 
 	// ---- title and description --------------------------------------------------------------------------------
@@ -306,12 +303,13 @@
 		if (!descFocused) descDraft = server;
 	});
 	let descEl = $state<HTMLTextAreaElement | null>(null);
+	function fitHeight(el: HTMLTextAreaElement) {
+		el.style.height = 'auto';
+		el.style.height = `${el.scrollHeight}px`;
+	}
 	$effect(() => {
 		void descDraft;
-		if (descEl) {
-			descEl.style.height = 'auto';
-			descEl.style.height = `${descEl.scrollHeight}px`;
-		}
+		if (descEl) fitHeight(descEl);
 	});
 	/** Saves on blur only when the text changed; an empty text clears the description. */
 	async function saveDescription() {
@@ -373,14 +371,14 @@
 		     Where not even the arrow fits (320 px, wide fonts at 360 px) it goes: it follows the room, not the screen. -->
 		{#if trail.length}
 			{@const parent = trail[trail.length - 1]}
-			<Button variant="ghost" size="icon-sm" class="hit-area relative hidden shrink-0 items-center justify-center rounded-lg border-0 @min-[32px]:max-sm:inline-flex" aria-label={t('project.toParent', { name: parent.name })} onclick={() => onselect(parent.id)}>
-				<ChevronLeft class="size-5" aria-hidden="true" />
-			</Button>
+			<Button variant="ghost" size="icon-sm" class="hit-area hidden shrink-0 border-0 @min-[32px]:max-sm:inline-flex" aria-label={t('project.toParent', { name: parent.name })} onclick={() => onselect(parent.id)}>
+					<ChevronLeft class="size-5" aria-hidden="true" />
+				</Button>
 		{/if}
 		<span class="hidden sm:inline shrink-0">{isOwner(project) ? t('projects.mine') : t('sidebar.shared')}</span>
 		{#each trail as a (a.id)}
 			<span class="hidden sm:inline" aria-hidden="true">/</span>
-			<Button variant="ghost" class="text-muted-foreground hidden h-auto min-w-0 rounded border-0 p-0 font-normal hover:bg-transparent sm:block sm:truncate" onclick={() => onselect(a.id)}>{a.name}</Button>
+			<Button variant="ghost" size="xs" class="text-muted-foreground hidden min-w-0 shrink px-1 text-sm font-normal sm:block sm:truncate" onclick={() => onselect(a.id)}>{a.name}</Button>
 		{/each}
 		<span class="hidden sm:inline" aria-hidden="true">/</span>
 	</nav>
@@ -393,9 +391,9 @@
 			panelClass="w-72"
 		>
 			{#snippet trigger()}
-				<SlidersHorizontal class="size-3.5" aria-hidden="true" />
+				{#if graphOpen}<Workflow class="size-3.5" aria-hidden="true" />{:else if display.view === 'board'}<Columns3 class="size-3.5" aria-hidden="true" />{:else}<List class="size-3.5" aria-hidden="true" />{/if}
 				<span class="hidden sm:inline">{t('display.title')}</span>
-				{#if onlyMine && !graphOpen}<span class="bg-ui-accent-soft text-ui-accent-ink rounded-full px-1.5 text-xs" data-testid="filter-mine-on">{t('assign.mine')}</span>{/if}
+				{#if onlyMine && !graphOpen}<span class="bg-ui-accent-soft text-foreground rounded-full px-1.5 text-xs" data-testid="filter-mine-on">{t('assign.mine')}</span>{/if}
 			{/snippet}
 			{#snippet children()}
 				<div class="flex flex-col gap-3 p-1.5 text-sm">
@@ -411,12 +409,12 @@
 						</div>
 						<p class="text-muted-foreground mt-1 text-xs" data-testid="mode-hint">{t(mode === 'classic' ? 'mode.classic.hint' : 'mode.management.hint')}</p>
 						{#if subprojects && subprojects.length > 0}
-							<Button variant="link" class="text-ui-accent-ink mt-1 h-auto min-h-9 justify-start border-0 p-0 text-left text-xs font-normal whitespace-normal underline" data-testid="mode-apply-sub" onclick={applyModeToSubprojects}>
-								{t('mode.applySub', { count: subprojects.length })}
-							</Button>
+							<Button variant="link" size="xs" class="text-foreground mt-1 h-auto min-h-9 justify-start p-0 text-left font-normal whitespace-normal underline" data-testid="mode-apply-sub" onclick={applyModeToSubprojects}>
+									{t('mode.applySub', { count: subprojects.length })}
+								</Button>
 						{/if}
 					</div>
-					{#if display.view === 'list'}
+										{#if display.view === 'list'}
 						<label class="flex flex-col gap-1 text-xs font-semibold">
 							<span class="text-muted-foreground">{t('display.sort')}</span>
 							<Select value={display.sort} onchange={(e) => setDisplay({ sort: e.currentTarget.value as Sort })}>
@@ -470,42 +468,44 @@
 
 <div class={display.view === 'board' || graphOpen || tab !== 'tasks' ? '' : 'mx-auto max-w-3xl'}>
 	<header class="mb-4">
-		<p class="text-muted-foreground min-h-5 text-sm" data-testid="project-summary">{loaded ? summary : ''}</p>
 		<div class="flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
-			<h2 class="min-w-0 max-w-full flex-1 basis-80 text-[32px] leading-tight font-light tracking-[-0.035em] break-words sm:text-[42px]" data-testid="task-heading">
-				{#if editingTitle}
-					<Input
-						class="h-auto px-2 py-0.5 text-[32px] font-light sm:text-[42px]"
-						aria-label={t('project.title')}
-						bind:value={titleDraft}
-						autofocus
-						onkeydown={(e) => {
-							if (e.key === 'Enter') saveTitle();
-							else if (e.key === 'Escape') editingTitle = false;
-						}}
-						onblur={saveTitle}
-					/>
-				{:else}
-					<Button variant="ghost" class="h-auto max-w-full justify-start rounded-lg border-0 p-0 text-left text-[length:inherit] font-light whitespace-normal hover:bg-transparent disabled:not-aria-busy:opacity-100" title={canEditProject ? t('project.renameHint') : needText('editProject')} disabled={!canEditProject} onclick={startTitle}>{project.name}</Button>
-				{/if}
-			</h2>
-			<div class="flex flex-wrap items-center gap-3">
-				<!-- Only on the tasks tab: the overview has its own view switch. -->
-				{#if tab === 'tasks'}
-				<Segmented
-					label={t('display.view')}
-					value={shownView}
-					options={[{ value: 'board', label: t('view.board') }, { value: 'list', label: t('view.list') }, { value: 'graph', label: t('graph.view'), testid: 'view-graph' }]}
-					onchange={chooseView}
-				/>
-				{/if}
+			<div class="min-w-0 flex-1 basis-64">
+				<!-- The line keeps its height while the cards load; appearing later would push the page down. -->
+				<p class="text-text-2 flex min-h-5 flex-wrap items-center gap-x-2 text-sm" data-testid="project-summary">
+					{#if done}<span>{done}</span>{/if}
+					{#if done && waiting}<span aria-hidden="true">·</span>{/if}
+					{#if waiting}<Status state="waiting" plain>{waiting}</Status>{/if}
+				</p>
+				<h2 class="text-[2rem] leading-[1.1] font-light tracking-[-0.035em] [overflow-wrap:anywhere] sm:text-[2.625rem]" data-testid="task-heading">
+					{#if editingTitle}
+						<Input
+							class="h-auto rounded-lg px-2 py-0.5 text-[28px] font-light sm:text-[36px]"
+							aria-label={t('project.title')}
+							bind:value={titleDraft}
+							autofocus
+							onkeydown={(e: KeyboardEvent) => {
+								if (e.key === 'Enter') saveTitle();
+								else if (e.key === 'Escape') editingTitle = false;
+							}}
+							onblur={saveTitle}
+						/>
+					{:else}
+						<Button variant="link" class="text-foreground block h-auto max-w-full p-0 text-left text-[length:inherit] leading-[1.1] font-light tracking-[-0.035em] whitespace-normal [overflow-wrap:anywhere] hover:no-underline disabled:not-aria-busy:opacity-100 disabled:pointer-events-auto" title={canEditProject ? t('project.renameHint') : needText('editProject')} disabled={!canEditProject} onclick={startTitle}>{project.name}</Button>
+					{/if}
+				</h2>
 			</div>
 		</div>
 		<Textarea
-			flat
-			bind:ref={descEl}
+			{@attach (el: HTMLTextAreaElement) => {
+				descEl = el;
+				// The lines change with the width (phone, rotation, assistant column) and once the font has loaded.
+				const observer = new ResizeObserver(() => fitHeight(el));
+				observer.observe(el);
+				void document.fonts.ready.then(() => fitHeight(el));
+				return () => observer.disconnect();
+			}}
 			rows={1}
-			class="mt-1 block max-w-3xl resize-none rounded-md border-0 px-0 py-0.5 text-[15px]"
+			class="bg-transparent! shadow-none! border-0 rounded-none mt-1 min-h-0 max-w-3xl resize-none px-0 py-0.5 text-[15px] hover:border-transparent"
 			placeholder={t('tasks.descriptionPlaceholder')}
 			aria-label={t('project.description')}
 			data-testid="project-description"
@@ -524,34 +524,46 @@
 	</header>
 
 	{#if !canEditTasks}
-		<Card class="mb-4 flex max-w-3xl items-start gap-2 p-3 text-sm" data-testid="access-banner">
+		<div class="surface-well mb-4 flex max-w-3xl items-start gap-2 rounded-xl p-3 text-sm" data-testid="access-banner">
 			<Eye class="text-muted-foreground mt-0.5 size-4 shrink-0" aria-hidden="true" />
 			<p>
 				{t('access.banner', { role: t(`sharing.role.${role}` as MessageKey), help: t(`access.roleHelp.${role}` as MessageKey) })}
 				{t('access.bannerShare')}
 			</p>
-		</Card>
+		</div>
 	{/if}
 
 	{#if routeApplied}
-	<Tabs
-		class="mb-4"
-		label={t('cc.projectTabs')}
-		testid="project-tab"
-		value={tab}
-		tabs={tabs.map((id) => ({ value: id, label: t(id === 'tasks' ? 'cc.tab.tasks' : id === 'overview' ? 'cc.tab.overview' : id === 'chat' ? 'chat.tab' : 'cc.tab.deploy') }))}
-		onchange={selectTab}
-	>
-		{#snippet extra(id)}
-			{#if id === 'chat'}<NewMark class="ml-1.5" count={workspace.chatUnreadOf(project.id)} testid="project-chat-tab-new" />{/if}
-		{/snippet}
-	</Tabs>
+	<div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+	<div class="surface-well flex w-full gap-1 rounded-2xl p-[5px] sm:w-fit" role="tablist" aria-label={t('cc.projectTabs')} data-testid="project-tabs">
+		{#each tabs as id (id)}
+			<Button
+				variant={tab === id ? 'secondary' : 'ghost'}
+				role="tab"
+				aria-selected={tab === id}
+				data-testid="project-tab-{id}"
+				class={['h-[38px] min-w-0 flex-auto px-2 sm:flex-none sm:px-4', tab !== id && 'text-text-2 font-medium']}
+				onclick={() => selectTab(id)}
+			>
+				{t(id === 'tasks' ? 'cc.tab.tasks' : id === 'overview' ? 'cc.tab.overview' : id === 'chat' ? 'chat.tab' : 'cc.tab.deploy')}
+				{#if id === 'chat'}<NewMark class="ml-1.5" count={workspace.chatUnreadOf(project.id)} testid="project-chat-tab-new" />{/if}
+			</Button>
+		{/each}
+	</div>
+		<!-- Belongs to the "Aufgaben" tab, so it follows the tabs. -->
+		{#if tab === 'tasks'}
+			<div data-testid="view-switch">
+				<Segmented options={viewOptions} value={graphOpen ? 'graph' : display.view} label={t('display.view')} onchange={setView} />
+			</div>
+		{/if}
+	</div>
+	{/if}
+
 	{#if cardsFailed && tab === 'tasks'}
 		<div class="text-muted-foreground mb-3 flex flex-wrap items-center gap-2 text-sm" role="status" data-testid="cards-failed">
 			<span>{t('project.cardsFailed')}</span>
 			<Button variant="outline" size="sm" onclick={() => void loadCards()}>{t('common.retry')}</Button>
 		</div>
-	{/if}
 	{/if}
 
 	{#key `${tab === 'deploy' ? 'deploy' : tab === 'chat' ? 'chat' : management && tab === 'overview' ? 'overview' : graphOpen ? 'graph' : display.view}`}
@@ -591,10 +603,13 @@
 <Dialog bind:open={colorOpen} title={t('project.colorTitle')} testid="project-color-dialog">
 	<div class="flex flex-wrap gap-2" role="group" aria-label={t('project.colorTitle')}>
 		{#each PROJECT_COLORS as c, i (c)}
-			<Swatch
-				color={c}
-				selected={project.color?.toUpperCase() === c}
+			<Button
+				variant="outline"
+				size="icon"
+				class={['rounded-full border-2', project.color?.toUpperCase() === c ? 'border-foreground' : 'border-transparent']}
+				style="background: {c}"
 				aria-label={t('project.colorPick', { name: t(`project.color.${i}` as MessageKey) })}
+				aria-pressed={project.color?.toUpperCase() === c}
 				data-testid="color-swatch"
 				onclick={() => { setColor(c); colorOpen = false; }}
 			/>

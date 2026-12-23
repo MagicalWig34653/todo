@@ -21,7 +21,7 @@ test('setup: project with two tasks, list view, detail of the first task open', 
 	await page.setViewportSize({ width: 1280, height: 900 });
 	const livePolling = waitForLivePolling(page);
 	await page.goto(`/project/${project.id}`);
-	await page.getByRole('group', { name: 'Ansicht' }).getByRole('button', { name: 'Liste' }).click();
+	await page.getByTestId('view-switch').getByRole('button', { name: 'Liste', exact: true }).click();
 	// UX step 2: the card opens in the card window (no inline details any more).
 	const labels = page.waitForResponse((r) => r.request().method() === 'GET' && new URL(r.url()).pathname === '/v1/labels');
 	await page.getByTestId('task-item').filter({ hasText: 'Aufgabe Eins' }).getByTestId('task-title').click();

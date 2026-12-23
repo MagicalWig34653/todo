@@ -54,9 +54,7 @@ async function closeCard(p: Page = page) {
 const isPlanningPut = (r: { url(): string; request(): { method(): string } }) => r.url().includes('/v1/planning/tasks/') && r.request().method() === 'PUT';
 async function setView(view: 'Liste' | 'Board') {
 	await closeDialogs();
-	// The switch belongs to the tasks tab.
-	await page.getByTestId('project-tab-tasks').click();
-	await page.getByRole('group', { name: 'Ansicht' }).getByRole('button', { name: view }).click();
+	await page.getByTestId('view-switch').getByRole('button', { name: view }).click();
 }
 /** HTML5 drag and drop with real mouse events: press on the card, move in steps, release on the target. */
 async function dragCard(source: Locator, target: Locator) {

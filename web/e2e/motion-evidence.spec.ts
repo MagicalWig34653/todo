@@ -43,7 +43,11 @@ test('film the loading and motion sequence', async ({ browser }) => {
 		await page.keyboard.press('Escape');
 		await expect(page.getByTestId('task-menu').first()).toHaveAttribute('aria-expanded', 'false');
 		await waitForStableVisuals(page);
-		await page.getByRole('group', { name: 'Ansicht' }).getByRole('button', { name: 'Board', exact: true }).click();
+		await page.getByTestId('display-menu').click(); // dialog opens
+		await expect(page.getByRole('dialog', { name: 'Anzeige' })).toBeVisible();
+		await waitForStableVisuals(page);
+		await page.keyboard.press('Escape');
+		await page.getByTestId('view-switch').getByRole('button', { name: 'Board', exact: true }).click();
 		await expect(page.getByTestId('board')).toBeVisible();
 		await waitForStableVisuals(page);
 		const card = page.getByTestId('board-card').filter({ hasText: 'Skelette bauen' });
