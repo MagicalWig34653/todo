@@ -8,8 +8,10 @@
 
 	let { children }: LayoutProps = $props();
 
+	// Derived, so a refreshed user object of the same account does not read the preferences again.
+	const accountID = $derived(auth.user?.id);
 	$effect(() => {
-		const id = auth.user?.id;
+		const id = accountID;
 		if (id) void theme.reconcile(id);
 		else theme.detach();
 	});

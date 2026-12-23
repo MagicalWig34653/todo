@@ -278,6 +278,8 @@
 		attempt(() => workspace.setModeWithSubprojects(project.id, mode));
 	}
 	function setDisplay(changes: Partial<Display>) {
+		// A view picked by the person ends the second application of the link.
+		if (changes.view) again = null;
 		attempt(() => workspace.setDisplay(project.id, changes));
 	}
 
@@ -352,14 +354,35 @@
 	let boardRef = $state<ReturnType<typeof ProjectBoard>>();
 	// ---- URL state: /project/<id>/<list|board|overview|chat> (cards open in the card window, ?card=) -------------------------------------
 	let routeApplied = $state(false);
+	/**
+	 * A link applied while only the preferences restored from the device were known is applied once more with the server's,
+	 * unless the person has chosen something else in the meantime.
+	 */
+	let again = $state<{ sub: ProjectSub | undefined; chosen: string } | null>(null);
+	const chosen = () => `${tab} ${pipelineOpen} ${graphOpen}`;
+	function applyRoute(wanted: ProjectSub | undefined) {
+		tab = initialProjectTab(tabScope(), management, wanted);
+		if (wanted === 'pipeline') pipelineOpen = true;
+		else if (wanted === 'deploy') tab = 'deploy';
+		else if (wanted === 'graph') graphOpen = true;
+		else if ((wanted === 'board' || wanted === 'list') && (wanted === 'board') !== (display.view === 'board')) setDisplay({ view: wanted });
+	}
 	$effect(() => {
 		if (routeApplied || !workspace.prefsLoaded) return;
 		routeApplied = true;
-		tab = initialProjectTab(tabScope(), management, sub);
-		if (sub === 'pipeline') pipelineOpen = true;
-		else if (sub === 'deploy') tab = 'deploy';
-		else if (sub === 'graph') graphOpen = true;
-		else if ((sub === 'board' || sub === 'list') && (sub === 'board') !== (display.view === 'board')) setDisplay({ view: sub === 'board' ? 'board' : 'list' });
+		untrack(() => {
+			const wanted = sub;
+			applyRoute(wanted);
+			if (!workspace.prefsFresh) again = { sub: wanted, chosen: chosen() };
+		});
+	});
+	$effect(() => {
+		if (!again || !workspace.prefsFresh) return;
+		const pending = again;
+		again = null;
+		untrack(() => {
+			if (pending.chosen === chosen()) applyRoute(pending.sub);
+		});
 	});
 	$effect(() => {
 		if (!routeApplied) return;

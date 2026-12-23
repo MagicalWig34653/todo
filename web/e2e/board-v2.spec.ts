@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test, type Page } from './support/systemprotokolle';
 import { signedInPage } from './support/session.js';
+import { forgetPages } from './support/device';
 import { waitForStableVisuals } from './support/visuals';
 import { inProjectMenu, openDisplay } from './support/project';
 
@@ -275,6 +276,8 @@ test('pictures of the states: loading, empty, a full column, warm cream', async 
 		await gate;
 		await r.continue();
 	});
+	// A device that has not seen the page: otherwise the last state is on screen without a placeholder.
+	await forgetPages(page);
 	await page.goto(`/project/${projectID}/board`);
 	// The placeholder waits 150 ms, then the columns stand where the board will be.
 	const waiting = page.getByTestId('card-skeleton');
