@@ -1450,3 +1450,8 @@ Die Fortschrittsstriche standen unten in „Details“ und am Handy hinter „We
 - Das Punkte-Display setzt Rot und Grün selbst auf die Werte für Schwarz, auch im hellen Design.
 - Die Voreinstellung wird über `--accent-default` gemalt, nicht als fester Hex-Wert; nur so greift P3 trotz Inline-Stil.
   Ein gespeicherter Vorgabe-Name zählt mehr als die zwischengespeicherte Farbe, damit das alte Orange nicht als eigene Wahl hängen bleibt.
+
+## 23.12.2026: Kalender-Monat: Raster ab 1280 px, „heute“ im Blick (Karte 06072E95, f-51ea3e18)
+
+- Ab 1280 px Fensterbreite ist der Monat immer ein Raster; die Umschaltung auf Tageszeilen nach Spaltenbreite (unter 576 px) gilt nur darunter. Grund: Ein sichtbarer Rollbalken nahm dem Raster die 12 px Reserve.
+- Unter 1280 px rückt beim Öffnen des Monats und nach „Heute“ der heutige Tag ins Bild, sobald die Einträge geladen sind, und zeigt alle seine Einträge (nicht nur drei). Am Rechner bleibt die Seite stehen.
