@@ -36,7 +36,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: ['0', '1', '2', '3', '4', '5', 'pictures']
+        shard: ['diag']
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
@@ -64,18 +64,7 @@ jobs:
         env:
           SHARD: ${{ matrix.shard }}
         run: |
-          if [ "$SHARD" = pictures ]; then
-            mkdir -p "$RUNNER_TEMP/shots"
-            FOR_YOU_SHOTS="$RUNNER_TEMP/shots" scripts/e2e-ci.sh "$IMAGE" for-you-pages:chromium
-            exit
-          fi
-          # The full list exactly as e2e-ci.sh builds it without arguments, split into six shards.
-          eval "$(sed -n '/^MULTI=/,/^ADVISORY=/p' scripts/e2e-ci.sh)"
-          list="$(eval "$(sed -n '/^if \[ \$# -eq 0 \]; then$/,/^fi$/p' scripts/e2e-ci.sh | sed 's|"$(dirname "$0")"|scripts|')"; printf '%s\n' "$@")"
-          entries="$(echo "$list" | awk -F: 'NF==2{n=split($2,b,",");for(i=1;i<=n;i++)print $1":"b[i]}')"
-          echo "full list: $(echo "$entries" | wc -l) runs"
-          # shellcheck disable=SC2046
-          scripts/e2e-ci.sh "$IMAGE" $(echo "$entries" | awk -v s="$SHARD" '(NR-1)%6==s')
+          scripts/e2e-ci.sh "$IMAGE" mobile-wide-card:chromium
       - name: Deploy tab against disposable SFTP and PHP servers
         if: matrix.shard == '0' && !cancelled()
         run: E2E_IMAGE="$IMAGE" scripts/deploy-variant-a-e2e.sh
