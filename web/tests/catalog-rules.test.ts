@@ -52,6 +52,15 @@ it('no catalog component carries a fixed colour', () => {
 	expect(offenders).toEqual([]);
 });
 
+it.each(SETTINGS_PAGES)('%s never shows loading as a bare text', (page) => {
+	expect(read(page)).not.toMatch(/>\s*\{t\('common\.loading'\)\}\s*</);
+});
+
+// An option that applies at once is a switch: the catalog checkbox looks like a choice dot at this radius.
+it.each(['bm-auto-switch', 'bm-deletions-switch'])('%s is a switch', (id) => {
+	expect(read('lib/components/settings/ConnectionsPage.svelte')).toMatch(new RegExp(`<Switch [^\\n]*data-testid="${id}"`));
+});
+
 it('the catalog offers every building block', () => {
 	for (const name of ['button', 'card', 'segmented', 'menu-item', 'input', 'select', 'dialog', 'dot-display', 'ticks', 'talk-key', 'empty-state', 'badge', 'status', 'legend', 'switch', 'dial', 'stat-list', 'page-header', 'avatar'])
 		expect(existsSync(new URL(`lib/components/ui/${name}/index.ts`, src)), name).toBe(true);

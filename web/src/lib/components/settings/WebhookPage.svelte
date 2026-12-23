@@ -26,6 +26,7 @@
 		type WebhookDelivery,
 		type WebhookSettings
 	} from '#lib/webhook.js';
+	import { Card } from '#lib/components/ui/card/index.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
@@ -313,7 +314,7 @@
 	<div role="status" aria-live="polite" class={message ? 'bg-success-soft text-success {noteClass}' : 'sr-only'} data-testid="wh-message">{message}</div>
 
 	{#if !loaded}
-		<p class={muted} role="status">{t('common.loading')}</p>
+		<Card loading />
 	{:else if loadError}
 		<div class={card} data-testid="wh-load-error">
 			<p class="text-sm" role="alert">{t('webhook.loadFailed')} {loadError}</p>

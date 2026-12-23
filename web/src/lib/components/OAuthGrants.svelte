@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { Card } from '#lib/components/ui/card/index.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { tick, untrack, type Snippet } from 'svelte';
 	import { api, ApiError, type OAuthGrant, type Project } from '#lib/api.js';
@@ -400,7 +401,7 @@
 			<Button size="sm" variant="outline" class="min-h-11 sm:min-h-8" onclick={retry}>{t('brainMandate.retry')}</Button>
 		</div>
 	{:else if !answered}
-		<p class="text-muted-foreground text-sm" role="status" data-testid="oauth-loading">{t('common.loading')}</p>
+		<Card loading data-testid="oauth-loading" />
 	{:else if grants.length === 0}
 		<p class="text-muted-foreground text-sm">{t('account.oauth.empty')}</p>
 	{/if}

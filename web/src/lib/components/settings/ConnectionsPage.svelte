@@ -478,7 +478,7 @@
 							{/if}
 					{#if st === 'active'}
 						<label class="flex min-h-11 items-start gap-3 sm:min-h-0" data-testid="bm-auto">
-							<Checkbox class="mt-1 size-5 sm:size-4" checked={m?.autoIncludeNewProjects === true} disabled={busy} onchange={() => m && toggleAuto(m)} aria-describedby="bm-auto-hint-{id}" data-testid="bm-auto-switch" />
+							<Switch class="mt-0.5" checked={m?.autoIncludeNewProjects === true} disabled={busy} onchange={() => m && toggleAuto(m)} aria-describedby="bm-auto-hint-{id}" data-testid="bm-auto-switch" />
 							<span class="min-w-0">
 								<span class="block font-medium">{t('brainMandate.auto.label')}</span>
 								<span class="text-muted-foreground block text-xs break-words" id="bm-auto-hint-{id}">{m?.autoIncludeNewProjects ? t('brainMandate.auto.on') : t('brainMandate.auto.off')}</span>
@@ -487,7 +487,7 @@
 					{/if}
 					{#if st === 'active'}
 						<label class="flex min-h-11 items-start gap-3 sm:min-h-0" data-testid="bm-deletions">
-							<Checkbox class="mt-1 size-5 sm:size-4" checked={m?.allowDeletionRequests === true} disabled={busy} onchange={() => m && toggleDeletions(m)} aria-label={t('brainMandate.deletions.aria', { name })} aria-describedby="bm-deletions-hint-{id}" data-testid="bm-deletions-switch" />
+							<Switch class="mt-0.5" checked={m?.allowDeletionRequests === true} disabled={busy} onchange={() => m && toggleDeletions(m)} aria-label={t('brainMandate.deletions.aria', { name })} aria-describedby="bm-deletions-hint-{id}" data-testid="bm-deletions-switch" />
 							<span class="min-w-0">
 								<span class="block font-medium">{t('brainMandate.deletions.label')}</span>
 								<span class="text-muted-foreground block text-xs break-words" id="bm-deletions-hint-{id}">{m?.allowDeletionRequests ? t('brainMandate.deletions.on') : t('brainMandate.deletions.off')}</span>

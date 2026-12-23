@@ -107,6 +107,7 @@ test('a section never repeats its own heading', async () => {
 		await page.goto(`/settings/${slug}`);
 		await expect(page.getByTestId('settings-content').locator('[data-testid^="settings-section-"]').first()).toBeVisible();
 		await expect(page.getByText(/^Wird geladen/)).toHaveCount(0, { timeout: 15_000 });
+		await expect(page.locator('[data-slot="card"][aria-busy="true"]')).toHaveCount(0, { timeout: 15_000 });
 		await waitForStableVisuals(page);
 		const twice = await page.evaluate(() =>
 			[...document.querySelectorAll('[data-section]')].flatMap((s) => {
@@ -372,7 +373,7 @@ test('connections: loading is named, a failed load offers to try again', async (
 	});
 	await page.goto('/settings/agent-access');
 	const apps = section('verbindungen');
-	await expect(apps.getByTestId('oauth-loading')).toHaveText('Wird geladen …');
+	await expect(apps.getByTestId('oauth-loading')).toHaveAttribute('aria-busy', 'true');
 	await expect(apps).not.toContainText('Keine Anwendung verbunden');
 	await expect(apps.getByTestId('oauth-load-error')).toContainText('Die Verbindungen konnten nicht geladen werden.');
 	await expect(apps).not.toContainText('Keine Anwendung verbunden');
@@ -433,6 +434,7 @@ test('pictures', async ({ browser }) => {
 				await expect(p.getByTestId('settings-hub')).toBeVisible();
 				await waitForStableVisuals(p);
 				await expect(p.getByText(/^Wird geladen/)).toHaveCount(0, { timeout: 15_000 });
+				await expect(p.locator('[data-slot="card"][aria-busy="true"]')).toHaveCount(0, { timeout: 15_000 });
 				await waitForStableVisuals(p);
 			};
 			const open = async (url: string, p: Page = page) => {
@@ -536,7 +538,7 @@ test('pictures', async ({ browser }) => {
 			await page.goto('/tasks');
 			await page.goto('/settings/agent-access');
 			await expect(section('verbindungen').getByTestId('oauth-loading')).toBeVisible();
-			await picture('laden', 'Agenten-Zugriff, Verbindungen laden', '„Wird geladen …“ statt „Keine Anwendung verbunden“.');
+			await picture('laden', 'Agenten-Zugriff, Verbindungen laden', 'Platzhalter-Karte statt „Keine Anwendung verbunden“.');
 			await expect(section('verbindungen').getByTestId('oauth-load-error')).toBeVisible({ timeout: 15_000 });
 			await waitForStableVisuals(page);
 			await picture('fehler', 'Agenten-Zugriff, Laden fehlgeschlagen', 'Meldung mit „Erneut versuchen“.');

@@ -7,6 +7,7 @@
 	import { describeError } from '#lib/errors.js';
 	import { t } from '#lib/i18n/index.js';
 	import { groupNameProblem, hasID, toggleID, type ProjectGroup, type SelectionChange } from '#lib/projectGroups.js';
+	import { Card } from '#lib/components/ui/card/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
@@ -191,7 +192,7 @@
 	{#if error}<p class="bg-destructive/10 text-destructive rounded-lg px-3 py-2 text-sm" role="alert" data-testid="pg-error">{error}</p>{/if}
 
 	{#if !loaded}
-		<p class="text-muted-foreground text-sm" role="status">{t('common.loading')}</p>
+		<Card loading />
 	{:else}
 		<ul class="flex flex-col gap-3" tabindex="-1" bind:this={listEl} data-testid="pg-list">
 			{#each groups as g (g.id)}
