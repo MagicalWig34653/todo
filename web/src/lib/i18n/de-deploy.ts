@@ -355,6 +355,8 @@ export const deDeploy = {
 	'deploy.branch.githubOffConflicts': 'Die Server-Änderung bleibt bis dahin erhalten, solange die Datei auf „Wählen“ steht. „→ Server überschreiben“ würde sie verwerfen (vorher gesichert); wähle das nur, wenn sie nicht ins Repository soll.',
 	'deploy.branch.githubOffConflictsRead': 'Die Server-Änderung bleibt bis dahin auf dem Server erhalten.',
 	'deploy.branch.alreadyOpen': 'Dieser Stand liegt schon im offenen Pull Request #{n}. Es wurde kein zweiter angelegt.',
+	'deploy.branch.cardConnectionUnknown': 'Die Prüfkarte steht, aber die Übergabe an einen Agenten hat nicht geklappt. Versuch es noch einmal; sonst kann ein Agent die Karte selbst übernehmen.',
+	'deploy.branch.retryHandover': 'Übergabe erneut versuchen',
 	'deploy.branch.retryFailed': 'Auch dieser Versuch hat nicht geklappt. Öffne die Prüfkarte und wähle unter „Zuständig“ die Verbindung selbst.',
 	'deploy.branch.retryConnection': 'Erneut an „{name}“ übergeben',
 	'deploy.branch.noCard': 'Ohne Prüfkarte: Am Ziel ist „Prüfkarte anlegen“ ausgeschaltet.',

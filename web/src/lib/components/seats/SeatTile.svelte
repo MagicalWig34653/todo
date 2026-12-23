@@ -4,9 +4,10 @@
 	import { t } from '#lib/i18n/index.js';
 	import { type AnySeat, deadlineInfo, lastSignText, otherProjectHint, seatBlockedText, seatCardRef, seatShowsOtherProject, seatStateInfo, sinceText, seatName } from '#lib/seats.js';
 	import { historySteps, seatNow, seatVerdictInfo, visibleTags, waitingForInfo, waitingOpenText, waitingRef } from '#lib/seatsSituation.js';
-	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Status, type StatusState } from '#lib/components/ui/status/index.js';
+	import { Badge } from '#lib/components/ui/badge/index.js';
+	import Ban from '@lucide/svelte/icons/ban';
 	import ProjectMark from '../now/ProjectMark.svelte';
 	import CalendarClock from '@lucide/svelte/icons/calendar-clock';
 	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
@@ -72,6 +73,8 @@
 			<Status state={verdictState} class="shrink-0 text-[13px] font-semibold" data-testid="seat-verdict" data-tone={verdict.tone}
 				><span class="sr-only">{t('seats.verdict.label')}: </span>{verdict.text}</Status
 			>
+		{:else if seat.state === 'blocked' && !other}
+			<Badge variant="warning" class="shrink-0 text-[13px]" data-testid="seat-state"><Ban aria-hidden="true" />{state.text}</Badge>
 		{:else}
 			<Status state={seatStatus} class="shrink-0 text-[13px]" data-testid="seat-state">{state.text}</Status>
 		{/if}

@@ -45,6 +45,12 @@ struct FeedAccessRequestDTO: Content {
     let ignorePath: String
 }
 
+/// The connection a review card goes to; all a person with the role "edit" learns about the connections (card D1F44114).
+struct HandoverConnectionDTO: Content {
+    struct Connection: Content { let grantID: UUID; let name: String }
+    let connection: Connection?
+}
+
 enum ConnectionService {
     /// Writes of `last_used_at` are throttled to this interval.
     static let usageInterval: TimeInterval = 300
@@ -85,6 +91,11 @@ enum ConnectionService {
                 ownerID: g.userID, ownerName: owner.displayName, isOwn: g.userID == actor.id, role: role, scopes: g.scopes, lastUsedAt: g.lastUsedAt))
         }
         return result.sorted { ($0.name.lowercased(), $0.grantID.uuidString) < ($1.name.lowercased(), $1.grantID.uuidString) }
+    }
+
+    /// Of the connections that may work on cards, the one used most recently.
+    static func handover(_ connections: [ConnectionDTO]) -> ConnectionDTO? {
+        connections.filter { $0.scopes.contains("tasks:write") }.min { ($0.lastUsedAt ?? .distantPast) > ($1.lastUsedAt ?? .distantPast) }
     }
 
     /// Live connections that may reach the project (ADR 0037: through the explicit list or a rule), still to be resolved.
@@ -217,6 +228,7 @@ struct ConnectionController: RouteCollection {
         let v1 = routes.grouped("v1")
         v1.get("projects", ":id", "connections", use: list)
         v1.put("projects", ":id", "connections", use: add)
+        v1.get("projects", ":id", "handover-connection", use: handover)
         v1.delete("projects", ":id", "connections", ":grantID", use: remove)
         v1.post("connection-access-requests", ":id", "allow", use: allow)
         v1.post("connection-access-requests", ":id", "ignore", use: ignore)
@@ -229,6 +241,12 @@ struct ConnectionController: RouteCollection {
         let user = try await req.requireUser()
         let project = try await ProjectAccess(user: user, db: req.db).project(uuid(req, "id"), role: .manage)
         return try await ConnectionService.list(project: project, actor: user, db: req.db)
+    }
+    @Sendable func handover(_ req: Request) async throws -> HandoverConnectionDTO {
+        let user = try await req.requireUser()
+        let project = try await ProjectAccess(user: user, db: req.db).project(uuid(req, "id"), role: .edit)
+        let found = ConnectionService.handover(try await ConnectionService.list(project: project, actor: user, db: req.db))
+        return HandoverConnectionDTO(connection: found.map { .init(grantID: $0.grantID, name: $0.name) })
     }
     @Sendable func add(_ req: Request) async throws -> [ConnectionDTO] {
         let user = try await req.requireUser(), input = try req.content.decode(AddInput.self)

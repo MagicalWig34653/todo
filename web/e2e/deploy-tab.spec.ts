@@ -352,6 +352,22 @@ test('a failed handover to the connection can be tried again from the result (ab
 	expect(await handed()).toBe(before + 1);
 });
 
+// Card D1F44114: a failed lookup is not "there is no connection", and the retry asks again.
+test('a connection that could not be looked up is said as such and can be tried again', async () => {
+	// The review card switch is still on from the test before.
+	await mockServer([pullRequestRule(branchPr), { url: '/handover-connection', method: 'GET', status: 500, json: { error: true, reason: 'internal' } }]);
+	await page.goto(`/project/${project.id}/deploy`);
+	await row('kontakt.php').getByRole('combobox').selectOption('skip');
+	await row('about.php').getByRole('combobox').selectOption('fetch');
+	await view().getByTestId('deploy-transfer').click();
+	const result = view().getByTestId('deploy-branch-result');
+	await expect(result.getByTestId('deploy-branch-connection')).toHaveText(/die Übergabe an einen Agenten hat nicht geklappt/);
+	await expect(result).not.toContainText('keine Verbindung');
+	await mockServer([pullRequestRule(branchPr)]);
+	await result.getByTestId('deploy-branch-retry-connection').click();
+	await expect(result.getByTestId('deploy-branch-connection')).toHaveText('Die Prüfkarte geht an die Verbindung „Claude Code (Agent)“.');
+});
+
 test('single sections of a file are fetched: only they go into the pull request (Blöcke holen)', async () => {
 	await page.setViewportSize({ width: 1280, height: 900 });
 	await mockServer([
