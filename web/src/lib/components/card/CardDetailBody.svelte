@@ -515,6 +515,13 @@
 							<Timestamp value={task.createdAt} label="time.created" />{#if task.createdAt && task.updatedAt}{' · '}{/if}<Timestamp value={task.updatedAt} label="time.updated" />
 						</p>
 					{/if}
+					{#if ctx}
+						<!-- Progress stands under the title, in view without scrolling or unfolding. -->
+						<div class="-mt-2 flex shrink-0 items-center gap-2" data-testid="card-progress">
+							<Ticks class="min-w-0 flex-1" count={10} {percent} aria-label={t('cc.card.progress', { percent })} />
+							<span class="text-xs font-medium" data-tabular>{percent} %</span>
+						</div>
+					{/if}
 				{/if}
 
 				{#if card.type === 'confirmation' && confirmation && request}
@@ -766,12 +773,6 @@
 							<dd class={[isTask && 'max-md:hidden']} data-tabular data-testid="card-updated"><Timestamp value={task.updatedAt} /></dd>
 						{/if}
 					</dl>
-					{#if ctx}
-						<div class="flex items-center gap-2" data-testid="card-progress">
-							<Ticks class="min-w-0 flex-1" count={10} {percent} aria-label={t('cc.card.progress', { percent })} />
-							<span class="text-xs font-medium" data-tabular>{percent} %</span>
-						</div>
-					{/if}
 				</SideSection>
 				</div>
 

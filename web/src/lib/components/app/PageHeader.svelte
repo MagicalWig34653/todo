@@ -1,5 +1,6 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
+	import { DotText } from '#lib/components/ui/dot-text/index.js';
 	import Explainer from './Explainer.svelte';
 
 	/**
@@ -13,7 +14,7 @@
 <header class="mb-5 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
 	<div class="min-w-0">
 		{#if overline}<p class="text-muted-foreground text-sm [overflow-wrap:anywhere]">{overline}</p>{/if}
-		<h2 class="text-[2rem] leading-[1.1] font-light tracking-[-0.035em] [overflow-wrap:anywhere] sm:text-[2.625rem]" data-testid={testid}>{title}</h2>
+		<h2 class="type-dot text-[2rem] leading-[1.1] hyphens-auto [overflow-wrap:anywhere] sm:text-[2.625rem]" data-testid={testid}><DotText text={title} /></h2>
 		{#if description}<Explainer class="mt-1" text={description} />{/if}
 		{@render below?.()}
 	</div>
