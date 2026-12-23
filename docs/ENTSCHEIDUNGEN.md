@@ -1229,6 +1229,7 @@ Schlägt die Buchung fehl, wird nur gewarnt (Betrag im Log), ohne Wiederholung; 
 - Apple: Asset-Katalog mit eigenem Bild je Größe statt Icon-Composer-Paket. Grund: `.icon` kennt nur eine Zeichnung für alle Größen. Preis: kein geschichteter Liquid-Glass-Effekt.
 - PWA-Installationsicons nutzen die helle Fassung (kein Hell/Dunkel im Manifest); Favicon und Logo folgen dem Farbschema.
 - Die Quellen des Icons „Bausteine“ (26.11.) sind entfernt, sie stehen in der Git-Historie.
+- Nachtrag 23.12.2026 (Karte C4A27C46): Seitenleiste und Handy-Kopf zeigen B2 (`logo.svg`), obwohl sie kleiner als 64 px sind. Grund: Lino „immer noch das falsche Icon in der PWA“; auf hochauflösenden Bildschirmen ist das Raster scharf. Das Browser-Tab (`favicon.svg`, `favicon.ico`) bleibt bei B.
 
 ## 22.12.2026: Logo, vier Punkt-Haken zur Wahl (Karte AB57FEDE)
 
@@ -1245,6 +1246,13 @@ Schlägt die Buchung fehl, wird nur gewarnt (Betrag im Log), ohne Wiederholung; 
 - Schrift Geist, Geist Mono, Doto (Linos Auftrag vom 22.12. 09:36, Gestaltung aus `b6f8f6ce`); Mullion wird nicht gekauft, weil nichts daraus verwendet wird.
 - Farbwerte weichen an drei Stellen vom Entwurf ab (`text-3`, `ok`, `warn`, `bad` etwas kräftiger), damit 4,5:1 auf allen Flächen gilt, auch auf Überfahr-Flächen (`web/tests/design-tokens.test.ts`).
 - Fließtext bleibt bei 15 px (Entwurf 14 px): keine Umbrüche auf allen Seiten auf einmal; die Unterkarten entscheiden je Bereich.
+
+## 23.12.2026: PWA liest Kartenlisten schlank (Karte 39D94974, f-8c147932)
+
+- Die Kartenliste des Kontos lädt ohne Beschreibungen und nur mit den 200 zuletzt geänderten erledigten Karten. Grund: Sie wird bei jedem Öffnen und bei jeder Änderung gelesen und war mit 2600 Karten 3,9 MB groß. Wer alle erledigten Karten braucht (Fortschritt unter „Projekte“, Suche), liest sie selbst.
+- Das Projektboard kommt ohne Beschreibungen; die Vorschau nimmt sie aus der Kartenliste des Projekts, die dieselbe Seite ohnehin liest.
+- Eine Planungsliste, die höchstens 500 ms vor der Kartenliste angefragt wurde, gilt als derselbe Lesevorgang und wird nicht noch einmal geholt, außer es gab dazwischen eine eigene Änderung.
+- Solange die Startseite offen ist, liest sie die Kennzahlen auch für die Seitenleiste; „Neu laden“ löst dort das Lesen der Startseite aus.
 
 ## 23.12.2026: „Aufgaben“ fragt die Datenbank nicht mehr je Karte (Karte 39D94974, f-8c147932)
 

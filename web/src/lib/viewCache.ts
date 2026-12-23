@@ -1,5 +1,6 @@
 import { api } from './api.js';
 import { forgetHandled, onWrite, withoutHandled } from './handled.js';
+import type { ReadStamp } from './planning.js';
 import { deviceViews, type ViewStore } from './viewStore.js';
 
 export type { ViewStore };
@@ -19,6 +20,7 @@ onWrite(() => void flushViews());
 
 /** Take this BEFORE the request whose answer is remembered: an answer from before an own change is not stored. */
 export const viewStamp = (): number => api.writeStamp();
+export const readStamp = (): ReadStamp => ({ at: Date.now(), writes: viewStamp() });
 
 export function seenView<T>(key: string): T | undefined {
 	const value = views.get(key);

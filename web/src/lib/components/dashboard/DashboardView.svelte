@@ -30,6 +30,7 @@
 	import { Ticks } from '#lib/components/ui/ticks/index.js';
 	import SystemStatusBar from '../overview/SystemStatusBar.svelte';
 	import DashboardWidget from './DashboardWidget.svelte';
+	import { workspace } from '#lib/workspace.svelte.js';
 	import ForYouWidget from './ForYouWidget.svelte';
 
 	/**
@@ -55,13 +56,17 @@
 
 	async function loadCenter() {
 		const stamp = viewStamp();
+		const take = workspace.attentionReader();
 		try {
 			const next = await api.commandCenter({ scope: 'account', dashboard: true, timeZone, updatesLimit: 0, laneLimit: 1 });
 			rememberView('dashboard', next, stamp);
 			center = next;
 			centerFailed = false;
+			// The same counters as in the sidebar: one read serves both.
+			take(next.summary);
 		} catch {
 			centerFailed = true;
+			take(null);
 		}
 	}
 	async function loadFeed() {
@@ -100,8 +105,13 @@
 	const loadAll = () => Promise.all([loadCenter(), loadFeed(), loadNeeds(), loadLayout()]).then(() => undefined);
 
 	onMount(() => {
+		const stopFeed = workspace.feedAttention(loadCenter);
 		void loadAll();
-		return startLiveRefresh(() => loadAll());
+		const stopLive = startLiveRefresh(() => loadAll());
+		return () => {
+			stopFeed();
+			stopLive();
+		};
 	});
 
 	/** Saves in order; the appearance part of the document is read fresh so that it is never overwritten. */

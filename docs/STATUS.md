@@ -37,10 +37,17 @@
 - Browsertests auf GitHub (vorübergehender Zweig): alle 194 Läufe am Stand `3c6870da`, zwei rote (`sidebar-attention`, `sidebar-floating`) danach behoben und mit zwölf weiteren grün (Lauf 51378459327 auf `44dd8f83`). Nach dem Zusammenführen mit #291 (Startseite) die 16 berührten Tests erneut (Läufe 51384577857, 51391947345): grün. `dashboard` war dort nur rot, solange das veröffentlichte Backend-Image älter als #291 war. `mobile-wide-card` konnte beim Warten auf nachladende Bilder hängen, die Messung lädt sie jetzt aktiv.
 - Offen: Alle übrigen Seiten erst nach Linos Ja zum Board. Einstellungen für Akzentfarbe und Leuchteffekt entfernt PR #298 (`92A55DE9`), das sich in Kopf, Seitenleiste und Projektseite mit diesem Stand überschneidet.
 
+## 23.12.2026: PWA liest Kartenlisten schlank und nichts doppelt (`39D94974`, f-8c147932, Branch `brain/pwa-lean-lists-39d94974`; kein Deploy)
+
+- Die Kartenliste für Seitenleiste und Listen kommt ohne Beschreibungen und mit den 200 zuletzt geänderten erledigten Karten (`compact`, `doneLimit`); „Projekte“ und „Suche“ lesen alle Karten ohne Beschreibungen.
+- „Aufgaben“ liest seine Liste beim Öffnen einmal statt zweimal, die Startseite die Kennzahlen einmal für Seite und Seitenleiste ([Entscheidungen](ENTSCHEIDUNGEN.md)).
+- Prüfungen: `web/tests/leanLists.test.ts` (zuerst rot), `web/e2e/cold-start-requests.spec.ts`.
+- Offen: `overview/now` wird von „Jetzt“ und Startseite weiter getrennt gelesen.
+
 ## 23.12.2026: „Aufgaben“ lädt ohne Einzelabfrage je Karte (`39D94974`, f-8c147932, Branch `brain/today-queries-39d94974`; kein Deploy)
 
 - Server: `today`, `upcoming`, `up-next`, `board` mit fester Zahl von Abfragen (`PlanningToolService`), Test `PlanningQueryCountTests` (zuerst rot).
-- Offen: `GET /v1/planning/unscheduled` (Kalenderleiste) fragt weiter je Karte; eigener Auftrag. PWA (`compact`, `doneLimit`, doppelte Aufrufe) folgt nach PR #294.
+- Offen: `GET /v1/planning/unscheduled` (Kalenderleiste) fragt weiter je Karte; eigener Auftrag.
 - Messung mit MariaDB und 2600 Karten: `docs/belege/today-queries/messung.md` („Heute“ 9,6 s vorher, 0,1 s nachher). `scripts/perf-e2e.py` misst die Endpunkte mit eigenen Grenzen; einen CI-Lauf dafür gibt es noch nicht (offen in Karte `0192C7E4`), die Abfragezahl prüft die CI über `PlanningQueryCountTests`.
 
 ## 23.12.2026: Schnellerer Server, Schritt 1: Anhänge (Karte `0192C7E4`, f-a3a0b527, Branch `brain/server-speed-0192c7e4`; kein Deploy)

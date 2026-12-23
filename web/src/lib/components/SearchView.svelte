@@ -127,11 +127,13 @@
 	async function lookupShortID(text: string): Promise<IdHit[]> {
 		const short = parseShortIdQuery(text);
 		if (!short) return [];
-		const [questions, reviews] = await Promise.all([
+		const [tasks, questions, reviews] = await Promise.all([
+			// All cards: the workspace list leaves out old finished ones.
+			api.listTasks(undefined, false, { compact: true }).catch(() => workspace.tasks),
 			api.listQuestions({ state: 'all' }).catch(() => []),
 			api.listReviews({ state: 'all' }).catch(() => [])
 		]);
-		return findByShortID(short, { tasks: workspace.tasks, questions, reviews });
+		return findByShortID(short, { tasks, questions, reviews });
 	}
 	const openIdHit = (h: IdHit) => cardDetail.open({ type: h.kind, id: h.cardID });
 
