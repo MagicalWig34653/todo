@@ -73,8 +73,9 @@ test.afterAll(async () => {
 
 test('the chat is there in classic mode, one entry for each view', async () => {
 	await a.goto(`/project/${projectID}`);
-	await expect(await inProjectMenu(a, 'project-tab-chat')).toHaveText(/^\s*Chat\s*$/);
-	await expect(a.locator('[data-testid^="project-tab-"]')).toHaveText([/Graph/, /Chat/, /Deploy/]);
+	await expect(a.getByTestId('view-switch').getByRole('button')).toHaveText(['Board', 'Liste', 'Chat']);
+	await expect(await inProjectMenu(a, 'project-tab-graph')).toBeVisible();
+	await expect(a.locator('[data-testid^="project-tab-"]')).toHaveText([/Graph/, /Deploy/]);
 	await a.keyboard.press('Escape');
 	await openView(a, 'chat');
 	await expect(a).toHaveURL(new RegExp(`/project/${projectID}/chat$`));

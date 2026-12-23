@@ -142,6 +142,7 @@
 - [22.12.2026: Gestaltung der ganzen App, Grundlage (f-7e01a5b0)](#22122026-gestaltung-der-ganzen-app-grundlage-karte-gestaltung-der-ganzen-app-f-7e01a5b0)
 - [22.12.2026: Überfahren nutzt überall die Fläche `hover` (Karte 2BBC71DF)](#22122026-überfahren-nutzt-überall-die-fläche-hover-karte-2bbc71df)
 - [22.12.2026: Eine „erledigt“-Zeile je erledigter Karte im PWA-Projekt-Chat (Karte 6CE66748)](#22122026-eine-erledigt-zeile-je-erledigter-karte-im-pwa-projekt-chat-karte-6ce66748)
+- [23.12.2026: Umschalter der Projektseite zeigt wieder alle Ansichten (Karte 021B3BA3)](#23122026-umschalter-der-projektseite-zeigt-wieder-alle-ansichten-karte-021b3ba3-f-dc90fda2)
 
 ## Bestätigte Nutzervorgaben
 
@@ -1469,3 +1470,9 @@ Die Fortschrittsstriche standen unten in „Details“ und am Handy hinter „We
 - Das Punkte-Display setzt Rot und Grün selbst auf die Werte für Schwarz, auch im hellen Design.
 - Die Voreinstellung wird über `--accent-default` gemalt, nicht als fester Hex-Wert; nur so greift P3 trotz Inline-Stil.
   Ein gespeicherter Vorgabe-Name zählt mehr als die zwischengespeicherte Farbe, damit das alte Orange nicht als eigene Wahl hängen bleibt.
+
+## 23.12.2026: Umschalter der Projektseite zeigt wieder alle Ansichten (Karte 021B3BA3, f-dc90fda2)
+
+- **Entscheidung:** Am Rechner stehen Board, Liste, Überblick (nur Projektmanagement), Chat und Deploy (nur mit Deploy-Ziel) im Umschalter, am Handy Board, Liste, Chat. Im Menü „⋯“ steht nur, was nicht im Umschalter steht. Grund: Lino 23.12. („da fehlt Überblick und Deploy … und Chat“). Ändert den Eintrag „Projektkopf ist eine Zeile“ (3B035C44): Umschalter mehr als Board und Liste.
+- **Schmales Fenster:** Die Zahl der Segmente richtet sich nach der Breite des Projektkopfs (92 px je Segment, mindestens 3); hintere fallen ins Menü, die offene Ansicht bleibt immer im Umschalter.
+- **Nichts springt:** Ob ein Projekt ein Deploy-Ziel hat, merkt sich das Gerät im Ansichtsspeicher. Beim allerersten Besuch wird der Umschalter erst gezeichnet, wenn die Ziele gelesen sind (kein zusätzlicher Aufruf vor dem ersten Inhalt, Karte 2DAB7BBE).

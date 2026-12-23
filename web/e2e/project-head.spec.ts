@@ -51,18 +51,18 @@ test('the head says how far the project is, next to a large name', async () => {
 	await expect(page.getByTestId('task-heading')).toHaveCSS('font-weight', '300');
 });
 
-test('one line: the switch has the everyday views, everything else is in the menu beside the name', async () => {
+test('one line: the switch has the views, everything else is in the menu beside the name', async () => {
 	const view = page.getByTestId('view-switch');
-	await expect(view.getByRole('button')).toHaveText(['Board', 'Liste']);
+	await expect(view.getByRole('button')).toHaveText(['Board', 'Liste', 'Chat']);
 	await expect(page.getByTestId('create-task-open')).toHaveText('Neue Aufgabe');
 	// Nothing else stands in the head: no tabs, no share key, no role, no description.
-	await expect(page.getByTestId('project-page-head').getByRole('button')).toHaveCount(5);
+	await expect(page.getByTestId('project-page-head').getByRole('button')).toHaveCount(6);
 	await view.getByRole('button', { name: 'Board', exact: true }).click();
 	await expect(page.getByTestId('board')).toBeVisible();
 	await openView(page, 'graph');
 	await expect(page.getByTestId('task-graph')).toBeVisible();
 	// The view that is open is always named in the switch.
-	await expect(view.getByRole('button')).toHaveText(['Board', 'Liste', 'Graph']);
+	await expect(view.getByRole('button')).toHaveText(['Board', 'Liste', 'Chat', 'Graph']);
 	await view.getByRole('button', { name: 'Liste', exact: true }).click();
 	await expect(page.getByTestId('task-item').first()).toBeVisible();
 	await openDisplay(page);
@@ -71,7 +71,7 @@ test('one line: the switch has the everyday views, everything else is in the men
 });
 
 test('the menu still has everything the crowded head had', async () => {
-	const rows = ['project-tab-graph', 'project-tab-chat', 'project-tab-deploy', 'display-menu', 'share-open', 'project-notify-open', 'project-description-open', 'project-color-open', 'project-groups-open', 'pipeline-settings-open', 'deploy-targets-open', 'role-chip'];
+	const rows = ['project-tab-graph', 'project-tab-deploy', 'display-menu', 'share-open', 'project-notify-open', 'project-description-open', 'project-color-open', 'project-groups-open', 'pipeline-settings-open', 'deploy-targets-open', 'role-chip'];
 	for (const row of rows) await expect(await inProjectMenu(page, row), row).toBeVisible();
 	await page.keyboard.press('Escape');
 	await expect(page.getByTestId('project-tab-graph')).toHaveCount(0);

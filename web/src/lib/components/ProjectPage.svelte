@@ -20,7 +20,7 @@
 	import { ui } from '#lib/ui.svelte.js';
 	import { workspace } from '#lib/workspace.svelte.js';
 	import { Button } from '#lib/components/ui/button/index.js';
-	import { doneSummary, waitingForYou } from '#lib/projectHead.js';
+	import { doneSummary, fitViews, waitingForYou } from '#lib/projectHead.js';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
 	import { Select } from '#lib/components/ui/select/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
@@ -113,10 +113,14 @@
 	let deployHistoryTarget = $state('');
 	let createDeployTarget = $state(false);
 	let deployAsked = '';
+	/** Whether the project had a target at the last visit, so the switch is complete before the targets are read again. */
+	const hasTargetKey = (id: string) => `deploy-targets:${id}`;
 	async function loadDeployTargets() {
 		const id = project.id;
+		const stamp = viewStamp();
 		try {
 			const items = await api.listDeployTargets(id);
+			rememberView(hasTargetKey(id), items.length > 0, stamp);
 			if (id === project.id) { deployTargets = items; deployTargetsFailed = false; }
 		} catch {
 			if (id === project.id) { deployTargets = []; deployTargetsFailed = true; }
@@ -286,16 +290,29 @@
 	}
 
 	/**
-	 * What the page shows. The switch in the head has the everyday views (board, list, on the phone the chat); the others are
-	 * in the menu beside the name and join the switch as long as one of them is open.
+	 * What the page shows. The switch in the head has board, list, overview (project management), chat and, with a deploy
+	 * target, deploy; on the phone board, list and chat (card 021B3BA3). What is not in the switch is in the menu beside the
+	 * name and joins the switch as long as it is open.
 	 */
 	type View = 'board' | 'list' | 'graph' | 'overview' | 'chat' | 'deploy';
 	const VIEW_LABEL: Record<View, MessageKey> = { board: 'view.board', list: 'view.list', graph: 'graph.view', overview: 'cc.tab.overview', chat: 'chat.tab', deploy: 'cc.tab.deploy' };
 	const VIEW_ICON = { graph: Workflow, overview: Gauge, chat: MessageSquare, deploy: Rocket };
 	const shownView = $derived<View>(tab !== 'tasks' ? tab : graphOpen ? 'graph' : display.view === 'board' ? 'board' : 'list');
-	const everyday = $derived<View[]>(ui.wide ? ['board', 'list'] : ['board', 'list', 'chat']);
-	const switchViews = $derived(everyday.includes(shownView) ? everyday : [...everyday, shownView]);
-	const menuViews = $derived((['graph', ...(management ? ['overview'] : []), 'chat', 'deploy'] as (keyof typeof VIEW_ICON)[]).filter((v) => !everyday.includes(v)));
+	/** `undefined` = not known yet (first visit of this project). */
+	const hasTarget = $derived(deployTargets && !deployTargetsFailed ? deployTargets.length > 0 : (seenView<boolean>(hasTargetKey(projectKey)) ?? (deployTargetsFailed ? false : undefined)));
+	/** Until that is known the switch keeps the place of deploy and is not drawn: it must not move under the pointer. */
+	const switchPending = $derived(ui.wide && hasTarget === undefined && !loadFailed);
+	const everyday = $derived<View[]>(
+		ui.wide
+			? ['board', 'list', ...(management ? (['overview'] as const) : []), 'chat', ...(hasTarget || switchPending ? (['deploy'] as const) : [])]
+			: ['board', 'list', 'chat']
+	);
+	/** Width of the head; the widest label ("Überblick") with its padding sets the width of every segment. */
+	let headWidth = $state(0);
+	const SEGMENT_WIDTH = 92;
+	const room = $derived(ui.wide && headWidth ? Math.max(3, Math.floor((headWidth - 10) / SEGMENT_WIDTH)) : Infinity);
+	const switchViews = $derived(fitViews(everyday, shownView, room));
+	const menuViews = $derived((['graph', ...(management ? ['overview'] : []), 'chat', 'deploy'] as (keyof typeof VIEW_ICON)[]).filter((v) => !switchViews.includes(v)));
 	function chooseView(next: View) {
 		if (next === 'overview' || next === 'chat' || next === 'deploy') return selectTab(next);
 		graphOpen = next === 'graph';
@@ -441,7 +458,7 @@
 
 <!-- The board fills the window (its columns scroll); every other view is as long as its content. -->
 <div class="flex min-h-0 flex-1 flex-col" data-fill={shownView === 'board' ? '' : undefined}>
-	<header data-testid="project-page-head" class="mb-2 menu:mb-3.5 flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
+	<header bind:clientWidth={headWidth} data-testid="project-page-head" class="mb-2 menu:mb-3.5 flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
 		<div class="min-w-0 flex-1 basis-64">
 			{#if trail.length || ui.wide}
 				{@const parent = trail[trail.length - 1]}
@@ -482,7 +499,7 @@
 				>
 					{#snippet trigger()}
 						<Ellipsis class="size-5" aria-hidden="true" />
-						{#if ui.wide && chatNew > 0 && shownView !== 'chat'}<span class="bg-signal absolute top-0.5 right-0.5 size-2.5 rounded-full" title={t('chat.tab')} data-testid="project-more-dot"></span>{/if}
+						{#if chatNew > 0 && menuViews.includes('chat')}<span class="bg-signal absolute top-0.5 right-0.5 size-2.5 rounded-full" title={t('chat.tab')} data-testid="project-more-dot"></span>{/if}
 					{/snippet}
 					{#snippet children(close)}{@render projectMenu(close)}{/snippet}
 				</Popover>
@@ -490,7 +507,7 @@
 		</div>
 		<div class="flex items-center gap-3 max-menu:w-full">
 			{#if routeApplied}
-				<div class="max-menu:flex-1" data-testid="view-switch">
+				<div class={['max-menu:flex-1', switchPending && 'invisible']} data-testid="view-switch">
 					<Segmented class="max-menu:w-full" label={t('display.view')} value={shownView} options={switchViews.map((v) => ({ value: v, label: t(VIEW_LABEL[v]) }))} extra={viewMark} onchange={chooseView} />
 				</div>
 			{/if}

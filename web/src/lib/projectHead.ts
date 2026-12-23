@@ -17,3 +17,14 @@ export function waitingForYou(mark: Mark | undefined): string {
 	if (mark.reviews === count) return t(count === 1 ? 'project.head.reviewOne' : 'project.head.reviews', { count });
 	return t(count === 1 ? 'project.head.thingOne' : 'project.head.things', { count });
 }
+
+/**
+ * The views the switch of the project head shows when it has `room` segments: the first ones of `wanted`, and always the open
+ * view. What is left over stays in the menu beside the project name (card 021B3BA3).
+ */
+export function fitViews<T>(wanted: readonly T[], shown: T, room: number): T[] {
+	const all = wanted.includes(shown) ? [...wanted] : [...wanted, shown];
+	if (all.length <= room) return all;
+	const head = all.slice(0, room);
+	return head.includes(shown) ? head : [...head.slice(0, -1), shown];
+}
