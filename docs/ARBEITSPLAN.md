@@ -1,5 +1,12 @@
 # Arbeitsplan
 
+## Checkpoint 22.12.2026 – „Für dich“ im neuen Design (`5ED46CE1`, f-b9cde45b)
+
+Zweig `brain/v2-for-you` (Stand in [STATUS](STATUS.md)). Die Ampel nutzt `Status` aus dem Katalog. Volle E2E in GitHub Actions gelaufen, Bilder neu, PR #256 bei grüner CI gemergt. Kein Deploy. Offen: Bilder an die Karte, erneute Abnahme.
+## Checkpoint 22.12.2026 – Design v2: Projektkopf, Projekt-Chat, Assistent (`BAF8C338`, f-412741f9)
+
+- PR #276 (`brain/v2-project-head`): Abnahme-Befunde behoben, volle E2E gelaufen; Merge bei grüner CI. Kein Deploy. Offen: Bilder an die Karte, erneute Abnahme. Stand: `docs/STATUS.md`.
+
 ## Checkpoint 23.12.2026 – Design v2, Einstellungen und Zugriff (`D4415A81`, f-55fc57ff)
 
 PR [#264](https://github.com/MagicalWig34653/todo/pull/264) mit main zusammengeführt und gemergt; kein Server-Deploy. Volle E2E (GitHub Actions, ubuntu-24.04, Image aus dem Branch, Stand `cd427ba6`, Lauf 51267757244): 190 Läufe, 9 rot; dieselben 9 sind auf main ohne den PR rot (Vergleichslauf 51274604865). `deploy-variant-a` grün.

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { Button } from '#lib/components/ui/button/index.js';
 	import { parseRefs } from '#lib/chatRefs.js';
 	import { mayReadCard } from '#lib/chatCardAccess.js';
 	import { cardDetail } from '#lib/cardDetail.svelte.js';
@@ -24,12 +25,13 @@
 
 <p class="text-sm break-words whitespace-pre-wrap [overflow-wrap:anywhere]" data-testid="chat-body">
 	{#each segments as s, i (i)}
-		{#if s.kind === 'text'}{s.text}{:else if s.kind === 'card' && denied.has(s.id)}<span class="{chip} bg-muted text-muted-foreground" data-testid="chat-chip-denied">{t('chat.cardNoAccess')}</span>{:else if s.kind === 'card'}<button
-				type="button"
-				class="{chip} bg-ui-accent-soft text-ui-accent-ink hover:bg-ui-accent-soft/70 focus-visible:ring-ring/60 min-h-6 text-left underline-offset-2 outline-none hover:underline focus-visible:ring-2"
+		{#if s.kind === 'text'}{s.text}{:else if s.kind === 'card' && denied.has(s.id)}<span class="{chip} bg-muted text-muted-foreground" data-testid="chat-chip-denied">{t('chat.cardNoAccess')}</span>{:else if s.kind === 'card'}<Button
+				variant="ghost"
+				size="xs"
+				class="{chip} surface-well text-foreground h-auto min-h-6 shrink text-left whitespace-normal underline-offset-2 hover:underline"
 				aria-label={t('chat.chip.card', { title: s.title })}
 				data-testid="chat-chip-card"
-				onclick={() => cardDetail.open({ type: 'task', id: s.id })}>#{s.title}</button
+				onclick={() => cardDetail.open({ type: 'task', id: s.id })}>#{s.title}</Button
 			>{:else}<span class="{chip} bg-muted text-foreground" data-testid="chat-chip-user">@{s.name}</span>{/if}
 	{/each}
 </p>
