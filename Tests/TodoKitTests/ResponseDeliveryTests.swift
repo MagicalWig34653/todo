@@ -12,10 +12,10 @@ final class ResponseDeliveryTests: AttachmentTestBase {
         func json() throws -> Any { try JSONSerialization.jsonObject(with: body) }
     }
 
-    private func get(_ t: TestApp, _ path: String, token: String?, headers: [(String, String)] = [], running: Bool = false) async throws -> Reply {
+    private func get(_ t: TestApp, _ path: String, token: String?, headers: [(String, String)] = [], running: Bool = false, method: HTTPMethod = .GET) async throws -> Reply {
         var reply = Reply()
         let tester = running ? try t.app.testable(method: .running(port: 0)) : try t.app.testable()
-        try await tester.test(.GET, path, beforeRequest: { req in
+        try await tester.test(method, path, beforeRequest: { req in
             if let token { req.headers.bearerAuthorization = .init(token: token) }
             for (name, value) in headers { req.headers.replaceOrAdd(name: name, value: value) }
         }, afterResponse: { res async in
@@ -50,8 +50,10 @@ final class ResponseDeliveryTests: AttachmentTestBase {
 
         let packed = try await get(t, "/v1/tasks?projectID=\(row.projectID)", token: a, headers: [("Accept-Encoding", "gzip")], running: true)
         XCTAssertEqual(packed.headers.first(name: .contentEncoding), "gzip")
-        let me = try await get(t, "/v1/auth/me", token: a, headers: [("Accept-Encoding", "gzip")], running: true)
-        XCTAssertNil(me.headers.first(name: .contentEncoding))
+        // Sign-in answers stay uncompressed even when the caller asks for it.
+        let signIn = try await get(t, "/v1/auth/login/begin", token: nil, headers: [("Accept-Encoding", "gzip")], running: true, method: .POST)
+        XCTAssertEqual(signIn.status, .ok)
+        XCTAssertNil(signIn.headers.first(name: .contentEncoding))
     }
 
     func testSlimListsAndBoardsPageFinishedTasks() async throws {

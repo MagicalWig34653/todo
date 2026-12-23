@@ -169,6 +169,8 @@ public func configureMigrations(_ app: Application) {
 public func configureContent() {
     let encoder = JSONEncoder()
     encoder.dateEncodingStrategy = .iso8601
+    // Same content, same bytes: the list validators hash the body, and dictionary order is otherwise random.
+    encoder.outputFormatting = [.sortedKeys]
     let decoder = JSONDecoder()
     decoder.dateDecodingStrategy = .iso8601
     ContentConfiguration.global.use(encoder: encoder, for: .json)
