@@ -155,6 +155,7 @@ export const de = {
 	'projects.progress': '{done} von {total} erledigt',
 	'projects.noTasks': 'Noch keine Aufgaben',
 	'projects.inSidebar': 'Alle Projekte, Favoriten und Teams stehen links in der Seitenleiste.',
+	'projects.inSidebarCollapsed': 'Alle Projekte, Favoriten und Teams stehen in der Seitenleiste. Die Taste „Seitenleiste einblenden“ holt sie zurück.',
 	'forYou.more': 'Weitere Ansichten',
 	'nav.today': 'Heute',
 	'nav.forYou': 'Für dich',

@@ -50,9 +50,9 @@
 				<ProjectMark id={p.projectID} />
 				<span class={['min-w-0 [overflow-wrap:anywhere]', quiet ? 'text-muted-foreground font-medium' : 'font-semibold']} data-testid="now-project-name">{p.projectName}</span>
 			</span>
-			{#if s.running > 0}<Badge variant="accent" data-testid="now-stat-running">{plural(s.running, 'now.stat.runningOne', 'now.stat.running')}</Badge>{/if}
+			{#if s.running > 0}<Badge variant="warning" data-testid="now-stat-running">{plural(s.running, 'now.stat.runningOne', 'now.stat.running')}</Badge>{/if}
 			{#if s.sessions > 0}<Badge variant="success" data-testid="now-stat-sessions">{plural(s.sessions, 'now.stat.sessionsOne', 'now.stat.sessions')}</Badge>{/if}
-			{#if s.waiting > 0}<Badge variant="warning" data-testid="now-stat-waiting">{plural(s.waiting, 'now.stat.waitingOne', 'now.stat.waiting')}</Badge>{/if}
+			{#if s.waiting > 0}<Badge variant="count" data-testid="now-stat-waiting">{plural(s.waiting, 'now.stat.waitingOne', 'now.stat.waiting')}</Badge>{/if}
 			{#if s.builds > 0}<Badge data-testid="now-stat-builds">{plural(s.builds, 'now.stat.buildsOne', 'now.stat.builds')}</Badge>{/if}
 			{#if s.running + s.sessions + s.waiting + s.builds === 0}<span class="text-muted-foreground text-xs">{t('now.nothingOpen')}</span>{/if}
 			<span class="text-muted-foreground text-xs">{t('now.lastActivity', { time: when(p.lastActivityAt) })}</span>
