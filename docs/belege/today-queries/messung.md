@@ -1,6 +1,6 @@
 # „Aufgaben“: Messung vorher und nachher (Karte 39D94974, 23.12.2026)
 
-MariaDB 12.3, 30 Projekte, 2600 Karten (1033 offen), 1540 mit Planungsdaten, 20 800 Ereignisse. Die Größe passt zu Linos Bestand: `overview/now` 274 kB (live 277 kB), Kartenliste 3,9 MB (live 3,2 MB). Mac unter hoher Last, Mittelwert (Median) aus mehreren Aufrufen.
+MariaDB 12.3, 30 Projekte, 2600 Karten (rund 1000 offen), 1540 mit Planungsdaten, 20 800 Ereignisse. Die Größe passt zu Linos Bestand: `overview/now` 274 kB (live 277 kB), Kartenliste 3,9 MB (live 3,2 MB). Mac unter hoher Last, Mittelwert (Median) aus mehreren Aufrufen.
 
 „Entfernte Datenbank“: Ein Zwischenprogramm verzögert jede Richtung um 1 ms, damit jede Abfrage etwa so lange braucht wie auf dem Server. Der alte Stand braucht damit 9,6 s, live waren es 8,9 und 11,2 s.
 
