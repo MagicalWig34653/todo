@@ -87,8 +87,11 @@ for (const vp of viewports) {
 			await page.keyboard.press('Escape');
 		}
 		const item = nav.getByTestId('project-item').filter({ hasText: 'Menüprojekt' }).first();
-		await item.hover();
-		await item.getByRole('button', { name: 'Projektmenü: Menüprojekt' }).click();
+		// The key shows while the pointer is on the row; scrolling it into view may move the row away, then point again.
+		await expect(async () => {
+			await item.hover();
+			await item.getByRole('button', { name: 'Projektmenü: Menüprojekt' }).click({ timeout: 2000 });
+		}).toPass({ timeout: 20_000 });
 		await expectInViewport(popover(), `project item menu @${vp.name}`);
 		await page.keyboard.press('Escape');
 	});
