@@ -3,6 +3,7 @@
 	import { changedAnywayText, doneText, supersededText, transferFailureText, hasOpenRollback, takesBack, isDecidable, isOpenPlan, isWritable, planSource, sortPlans, stageLabel, type DeployPlan, type DeployTarget, type PulledRefs } from '#lib/deploy.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
+	import { Card } from '#lib/components/ui/card/index.js';
 	import DeployFileStatus from './DeployFileStatus.svelte';
 	import DeployLockBox from './DeployLockBox.svelte';
 	import DeployTakenOver from './DeployTakenOver.svelte';
@@ -57,7 +58,7 @@
 	<p role="status" aria-live="polite" class="text-success text-sm font-medium empty:hidden" data-testid="deploy-plans-status">{message}</p>
 
 	{#if status === 'loading'}
-		<p class="text-muted-foreground min-h-16 text-sm" role="status">{t('deploy.plans.loading')}</p>
+		<Card loading aria-label={t('deploy.plans.loading')} />
 	{:else if status === 'failed'}
 		<p class="text-destructive text-sm font-medium" role="alert">{t('deploy.plans.loadFailed')}</p>
 	{:else if plans.length === 0}

@@ -8,11 +8,10 @@
 <script lang="ts">
 	import { onDestroy, onMount, tick, type Snippet } from 'svelte';
 	import { api } from '#lib/api.js';
-	import { t } from '#lib/i18n/index.js';
+	import { t, type MessageKey } from '#lib/i18n/index.js';
 	import {
 		blockerText, reproposeRef, canApprove, changedAnywayText, compareChoice, deployErrorText, endpointLabel, isDecidable, isFirstUploadLock, isOpenPlan, isWritable, pendingLockText, planSource, transferFailureText,
-		type CompareFile, type DeployPartialUpload, type DeployCompareResult, type DeployGitHubInfo, type DeployPlan, type DeployTarget, takesBack
-	} from '#lib/deploy.js';
+		type CompareFile, type DeployPartialUpload, type DeployCompareResult, type DeployGitHubInfo, type DeployPlan, type DeployTarget, takesBack, differenceBars, shownState } from '#lib/deploy.js';
 	import { cardDetail } from '#lib/cardDetail.svelte.js';
 	import { branchPullable, fetchToBranch, type BranchOutcome } from '#lib/deployBranch.js';
 	import { buildPath } from '#lib/routing.js';
@@ -115,14 +114,18 @@
 	/** Abnahme R2, Befund 3: GitHub is not set up for this Todolino; fetching cannot work until a person changes that. */
 	let githubOff = $state('');
 	// A conflict whose server side is already in a pull request is handled there, not open here.
-	/** One bar of dots per kind of difference; conflicts come last and carry the signal colour. */
-	const screen = $derived.by(() => {
-		const differing = files.filter((file) => belongs(file, 'different'));
-		const is = (...states: string[]) => differing.filter((file) => states.includes(stateOf(file))).length;
-		const counts = { new: is('new'), changed: is('changed', 'older', 'unverified'), serverOnly: is('serverOnly'), conflicts: is('conflict') };
-		return { total: differing.length, counts, series: Object.values(counts).flatMap((n) => [n, n, n, 0]).slice(0, -1) };
-	});
 	const conflicts = $derived(files.filter((file) => stateOf(file) === 'conflict' && action(file) === 'skip' && !prOf(file)).length);
+	/** One bar of dots per kind of difference, counted the way the rows below name them. */
+	const screen = $derived.by(() => {
+		const states = files.filter((file) => belongs(file, 'different')).map((file) => shownState(file, !!prOf(file)));
+		const bars = differenceBars(states).map((bar) => ({ ...bar, label: `${t(`deploy.variant.bar.${bar.kind}` as MessageKey)} ${bar.n}` }));
+		return {
+			total: states.length,
+			labels: bars.map((bar) => bar.label),
+			series: bars.flatMap(({ n }) => [n, n, n, 0]).slice(0, -1),
+			highlight: bars.at(-1)?.kind === 'conflict' ? 3 : 0
+		};
+	});
 	const chosenUploads = $derived(new Set(uploads.map(key)));
 	const shown = $derived(new Set(visible.slice(0, limit).map(key)));
 	const selectedOutsideView = $derived([...uploads, ...deletes, ...fetches].filter((file) => !shown.has(key(file))).length);
@@ -772,8 +775,6 @@
 			</Card>
 		{/if}
 		{#if comparison}
-			<DotDisplay series={screen.series} highlight={3} value={screen.total} empty={t('deploy.variant.none')}
-				label={t(screen.total === 1 ? 'deploy.variant.screenOne' : 'deploy.variant.screenMany')} summary={t('deploy.variant.screenSummary', screen.counts)} />
 			<Card class="sticky top-12 z-10 flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2.5 sm:static sm:px-4" data-testid="deploy-action-bar">
 				<div class="text-muted-foreground flex min-w-0 flex-1 flex-wrap gap-x-3 gap-y-1 text-sm">
 					<span>{t('deploy.variant.uploadCount', { n: uploads.length })}</span>
@@ -790,6 +791,9 @@
 					</Button>
 				{/if}
 			</Card>
+			<DotDisplay class="max-sm:[&_canvas]:hidden max-sm:[&_figcaption>span:first-child]:text-4xl" data-testid="deploy-screen" series={screen.series} labels={screen.labels}
+				highlight={screen.highlight} value={screen.total} empty={t('deploy.variant.none')}
+				label={t(screen.total === 1 ? 'deploy.variant.screenOne' : 'deploy.variant.screenMany')} />
 			{#if fetchDefaultOnly}<p class="text-muted-foreground text-sm" data-testid="deploy-fetch-default-only">{t('deploy.variant.prUnavailable', { branch: source?.defaultBranch ?? 'main' })}</p>{/if}
 			{#if fetchHint}<p class="text-muted-foreground text-sm" data-testid="deploy-fetch-hint">{t('deploy.variant.fetchHint')}</p>{/if}
 			{#if missingPath}<p class="text-destructive text-sm [overflow-wrap:anywhere]" role="alert">{t('deploy.variant.missingDependency', { path: missingPath })}</p>{/if}
@@ -830,7 +834,7 @@
 					<div role="row" class={['files-grid grid items-center gap-x-2 gap-y-1 border-b px-3 py-2.5 last:border-b-0 sm:gap-x-4', opened === key(file) && 'bg-ui-accent/10']}
 						data-testid="deploy-sync-file" data-path={file.path} data-status={file.status}>
 						<div role="cell" class="file-local min-w-0">
-							<DeployFileStatus status={state === 'conflict' && prOf(file) ? 'changed' : state} />
+							<DeployFileStatus status={shownState(file, !!prOf(file))} />
 							{#if !file.held}
 								<Button variant="link" class={['h-auto max-w-full shrink whitespace-normal p-0 text-sm font-medium text-foreground underline underline-offset-2 [overflow-wrap:anywhere] text-left', file.status === 'serverOnly' && 'sm:hidden']}
 									aria-label={`${pathLabel(file)} · ${t('deploy.variant.showDiff')}`} aria-expanded={opened === key(file)} data-testid="deploy-sync-open" onclick={() => (opened = opened === key(file) ? '' : key(file))}>

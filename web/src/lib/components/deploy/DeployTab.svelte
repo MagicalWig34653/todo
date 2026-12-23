@@ -33,7 +33,7 @@
 			<Button variant="outline" onclick={onretry}>{t('deploy.variant.refresh')}</Button>
 		</Card>
 	{:else if targets === null}
-		<Card class="p-5"><p class="text-muted-foreground busy-pending text-sm" role="status">{t('deploy.loading')}</p></Card>
+		<Card loading aria-label={t('deploy.loading')} />
 	{:else if target}
 		{#key target.id}
 			<DeployComparison {target} {focusPlan} {canEdit} {canDeploy} {canManage} {onmanage} historyOpen={historyTarget === target.id}

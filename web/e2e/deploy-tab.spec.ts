@@ -155,12 +155,15 @@ test('with a target Deploy is the last tab and compares without a separate dialo
 test('the Deploy tab counts the differing files on the dot screen, on a phone without sideways scrolling', async () => {
 	await mockServer();
 	await page.goto(`/project/${project.id}/deploy`);
-	const screen = view().locator('[data-slot="dot-display"]');
+	const screen = view().getByTestId('deploy-screen');
 	await expect(screen).toContainText('3');
 	await expect(screen).toContainText('Dateien unterschiedlich');
+	for (const bar of ['Neu 1', 'Nur Server 1', 'Konflikt 1']) await expect(screen.getByText(bar)).toBeVisible();
 	const size = page.viewportSize()!;
 	await page.setViewportSize({ width: 390, height: 844 });
 	await noOverflow('deploy tab 390');
+	await expect(view().getByTestId('deploy-transfer')).toBeInViewport({ ratio: 1 });
+	await expect(view().getByTestId('deploy-sync-file').first()).toBeInViewport();
 	await page.setViewportSize(size);
 });
 

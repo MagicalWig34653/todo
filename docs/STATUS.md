@@ -1,5 +1,6 @@
-- 23.12. Deploy-Reiter im neuen Design (Karte 1115D023, Branch brain/v2-deploy): Katalog-Bausteine, Punkte-Display mit den unterschiedlichen Dateien. Offen: Linos Blick auf die Bilder; `WaitingDeploys` wird mit „Für dich“/Übersicht umgebaut.
 # Status
+
+- 23.12. Deploy-Reiter im neuen Design (Karte 1115D023, Branch brain/v2-deploy): Katalog-Bausteine, Punkte-Display mit den unterschiedlichen Dateien. Offen: Linos Blick auf die Bilder; `WaitingDeploys` wird mit „Für dich“/Übersicht umgebaut.
 
 ## 22.12.2026: Neues Design für Kosten, Aktivität, Kalender, Planung, Meilensteine, Abhängigkeiten (`06072E95`, f-e3ae8c78, Branch `brain/v2-reports`; kein Deploy)
 

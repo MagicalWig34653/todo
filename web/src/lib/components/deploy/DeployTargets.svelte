@@ -26,6 +26,7 @@
 	} from '#lib/deploy.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
+	import { Card } from '#lib/components/ui/card/index.js';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { Select } from '#lib/components/ui/select/index.js';
@@ -193,7 +194,7 @@
 
 <div class="flex min-w-0 flex-col gap-4" data-testid="deploy-targets">
 	{#if status === 'loading'}
-		<p class="text-muted-foreground min-h-16 text-sm" role="status">{t('deploy.loading')}</p>
+		<Card loading aria-label={t('deploy.loading')} />
 	{:else if status === 'failed'}
 		<div class="flex flex-wrap items-center gap-2" role="alert">
 			<span>{t('deploy.loadFailed')}</span>

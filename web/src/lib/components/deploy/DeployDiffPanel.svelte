@@ -3,6 +3,7 @@
 	import { t } from '#lib/i18n/index.js';
 	import { deployErrorText, partialDiffSelection, sideBySide, type DeployDiffResult, type DeployPartialUpload } from '#lib/deploy.js';
 	import { Button } from '#lib/components/ui/button/index.js';
+	import { Card } from '#lib/components/ui/card/index.js';
 
 	/**
 	 * A read-only diff with the effect on the server. Desktop shows both sides and mobile uses a single column.
@@ -107,7 +108,7 @@
 	{#if error}
 		<p class="text-destructive text-sm font-medium" role="alert" data-testid="deploy-diff-error">{error}</p>
 	{:else if !result}
-		<p class="text-muted-foreground text-sm" role="status">{t('deploy.sync.diff.loading')}</p>
+		<Card loading aria-label={t('deploy.sync.diff.loading')} />
 	{:else if result.binary}
 		<p class="text-muted-foreground text-sm">{t('deploy.sync.diff.binary')}</p>
 	{:else}
