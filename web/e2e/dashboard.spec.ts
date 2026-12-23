@@ -97,7 +97,9 @@ test('widgets show the numbers of real work', async () => {
 	const chart = page.getByTestId('widget-openTasks');
 	await expect(chart.locator('[data-slot="dot-display"]')).toContainText('1');
 	await expect(chart.locator('[data-slot="dot-display"]')).toContainText('erledigt in 30 Tagen');
-	await chart.getByRole('button', { name: 'Woche' }).click();
+	await expect(chart.getByRole('list').filter({ hasText: 'Geplant' })).toContainText('Zu spät');
+	await expect(chart.locator('[data-slot="dot-display"]')).toContainText('Heute');
+	await page.getByRole('button', { name: 'Woche' }).click();
 	await expect(chart.locator('[data-slot="dot-display"]')).toContainText('erledigt in 7 Tagen');
 	await expect(page.getByTestId('widget-projects').locator('[data-slot="ticks"]').first()).toBeVisible();
 	await expect(page.getByTestId('widget-nextDone').getByRole('progressbar')).toHaveAttribute('aria-valuenow', '0');
@@ -105,13 +107,33 @@ test('widgets show the numbers of real work', async () => {
 	await expect(page.getByTestId('dash-on-schedule')).toHaveText('2');
 	await expect(page.getByTestId('widget-dueThisWeek')).toContainText('Elternkonto');
 	await expect(page.getByTestId('widget-nextDone')).toContainText('Eröffnung');
-	await expect(page.getByTestId('widget-nextDone')).toContainText(/von 1 Aufgabe erledigt/);
-	await expect(page.getByTestId('widget-openTasks')).toContainText(/In Arbeit\s*1/);
+	await expect(page.getByTestId('widget-nextDone')).toContainText(/von 1 Aufgabe im Meilenstein erledigt/);
+	await expect(chart.locator('[data-slot="dot-display"]')).toContainText(/In Arbeit\s*1/);
+	await expect(page.getByTestId('widget-projects')).toContainText('3 Tage zu spät');
 	await expect(page.getByTestId('widget-activity').locator('li').first()).toBeVisible();
 	await shoot(page, 'voll-desktop');
 	await page.setViewportSize(PHONE);
 	await noSideScroll(page);
 	await shoot(page, 'voll-phone');
+});
+
+test('a question is answered on the start page and the project row says it waits', async ({ playwright }) => {
+	const projects = (await (await page.request.get('/v1/projects')).json()) as { id: string; name: string }[];
+	const project = projects.find((p) => p.name === 'Vereinsfest')!;
+	const task = (await (await page.request.post('/v1/tasks', { ...json, data: { projectID: project.id, title: 'Bühne planen' } })).json()) as { id: string };
+	const { token } = await connect(page, 'Claude (Agent)', [project.id]);
+	const agent = await playwright.request.newContext({ baseURL: test.info().project.use.baseURL });
+	await mcp(agent, token, 'ask_question', { taskID: task.id, prompt: 'Soll die Bühne auf den Hof?', options: ['Ja', 'Nein'] });
+	await agent.dispose();
+	await page.setViewportSize(DESKTOP);
+	await page.goto('/');
+	const box = page.getByTestId('widget-forYou');
+	await expect(box).toContainText('Soll die Bühne auf den Hof?');
+	await expect(page.getByTestId('widget-projects')).toContainText('Wartet auf dich');
+	await shoot(page, 'fragen-desktop');
+	await box.getByRole('button', { name: 'Ja', exact: true }).click();
+	await expect(box).toContainText('Gerade wartet nichts auf dich.');
+	await expect(page.getByTestId('widget-projects')).not.toContainText('Wartet auf dich');
 });
 
 test('hide, resize and reorder stay after a reload and on a second device', async ({ browser }) => {
@@ -130,7 +152,7 @@ test('hide, resize and reorder stay after a reload and on a second device', asyn
 	await expect.poll(async () => ((await (await page.request.get('/v1/me/preferences')).json()) as { dashboard: { widgets: { id: string; visible: boolean }[] } }).dashboard.widgets.find((w) => w.id === 'activity')?.visible).toBe(false);
 	await page.getByTestId('dash-customize').click();
 
-	const expected = ['openTasks', 'projects', 'nextDone', 'dueThisWeek', 'flow', 'utilization'];
+	const expected = ['openTasks', 'projects', 'forYou', 'nextDone', 'dueThisWeek', 'flow', 'utilization'];
 	await page.reload();
 	await expect.poll(() => widgetOrder(page)).toEqual(expected);
 	await expect(page.getByTestId('widget-projects')).toHaveAttribute('data-size', 'large');
@@ -150,7 +172,7 @@ test('a second person has an own layout', async ({ browser }) => {
 	const invitation = (await (await page.request.post('/v1/invitations', { ...json, data: {} })).json()) as { token: string };
 	const second = await signedInPage(browser, 'Mira Holt', invitation.token);
 	await second.goto('/');
-	await expect.poll(() => widgetOrder(second)).toEqual(['openTasks', 'projects', 'nextDone', 'dueThisWeek', 'activity', 'utilization', 'flow']);
+	await expect.poll(() => widgetOrder(second)).toEqual(['openTasks', 'projects', 'forYou', 'nextDone', 'dueThisWeek', 'activity', 'utilization', 'flow']);
 	await expect(second.getByTestId('widget-projects')).not.toContainText('Hofladen-Webshop');
 	await second.context().close();
 });
@@ -160,7 +182,7 @@ test('an agent reads the same numbers and changes the layout over MCP; the page 
 	const { token } = await connect(page, 'Claude Code', projects.map((p) => p.id), 'projects:read tasks:read account:read account:write');
 	const agent = await playwright.request.newContext({ baseURL: test.info().project.use.baseURL });
 	const center = (await mcp(agent, token, 'get_command_center', { dashboard: true, scope: 'account' })) as { summary: { dashboard: { open: number } } };
-	expect(center.summary.dashboard.open).toBe(6);
+	expect(center.summary.dashboard.open).toBe(7);
 	const settings = (await mcp(agent, token, 'get_settings', {})) as { revision: number };
 	await mcp(agent, token, 'update_settings', { revision: settings.revision, dashboardWidgets: [{ id: 'nextDone', visible: true, size: 'large' }] });
 	await page.setViewportSize(DESKTOP);
@@ -173,7 +195,7 @@ test('everything hidden explains how to get it back', async () => {
 	await page.goto('/');
 	await page.getByTestId('dash-customize').click();
 	await page.getByTestId('dash-reset').click();
-	for (const id of ['openTasks', 'projects', 'utilization', 'flow', 'dueThisWeek', 'activity', 'nextDone']) await page.getByTestId(`widget-toggle-${id}`).click();
+	for (const id of ['openTasks', 'projects', 'forYou', 'utilization', 'flow', 'dueThisWeek', 'activity', 'nextDone']) await page.getByTestId(`widget-toggle-${id}`).click();
 	await page.getByTestId('dash-customize').click();
 	await expect(page.getByTestId('dash-all-hidden')).toContainText('Anpassen');
 });

@@ -11,7 +11,7 @@
 	import EyeOff from '@lucide/svelte/icons/eye-off';
 
 	/** Frame of one start page widget: title, content and, while customising, the arrange controls. */
-	let { widget, editing, first, last, onmove, onsize, ontoggle, children }: {
+	let { widget, editing, first, last, onmove, onsize, ontoggle, aside, children }: {
 		widget: WidgetPlacement;
 		editing: boolean;
 		first: boolean;
@@ -19,13 +19,15 @@
 		onmove: (step: -1 | 1) => void;
 		onsize: (size: WidgetSize) => void;
 		ontoggle: () => void;
+		/** Beside the title: a count or a legend. */
+		aside?: Snippet;
 		children: Snippet;
 	} = $props();
 
 	const name = $derived(t(`dash.widget.${widget.id}` as MessageKey));
 	const SIZES = WIDGET_SIZES.map((value) => ({ value, label: t(`dash.size.${value}`) }));
-	// Phone: one column. From 1024 px: third, half or full width.
-	const SPAN: Record<WidgetSize, string> = { small: 'lg:col-span-3 xl:col-span-2', medium: 'lg:col-span-3', large: 'lg:col-span-6' };
+	// Phone: one column. From 1024 px the boxes share the rows: a row is always filled, a medium box gets more of it.
+	const SPAN: Record<WidgetSize, string> = { small: 'lg:flex-[1_1_15rem]', medium: 'lg:flex-[2_1_24rem]', large: 'lg:basis-full' };
 </script>
 
 <Card
@@ -37,6 +39,7 @@
 >
 	<div class="flex flex-wrap items-center justify-between gap-2">
 		<h3 class="text-base font-semibold [overflow-wrap:anywhere]">{name}</h3>
+		{#if !editing && widget.visible}{@render aside?.()}{/if}
 		{#if editing}
 			<div class="flex flex-wrap items-center gap-1">
 				<Button variant="ghost" size="icon" aria-label={t('dash.moveUp', { name })} disabled={first} onclick={() => onmove(-1)} data-testid="widget-up-{widget.id}"><ArrowUp aria-hidden="true" /></Button>
