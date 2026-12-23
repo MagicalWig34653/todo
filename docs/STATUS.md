@@ -2,10 +2,11 @@
 
 ## 23.12.2026: Handy-Tests der v2-Grundlage, PR #258 noch offen (`9C1AE0C6`, f-576fa50f; kein Deploy)
 
-- Branch `brain/todolino-v2-phone-rows`, lokal (nicht gepusht): `origin/main` 7204dc29 eingemergt. Konflikt nur in den 12 Katalog-Vergleichsbildern; dort liegt der Stand von `main`, sie passen noch nicht zum 36-px-Textfeld.
-- Blocker: kein freier `sparsam`-Platz (02:25 bis 03:45, Nachbesserung 03:46 bis 04:30).
-- Nächster Schritt: `~/Development/orchestrator/tools/sparsam` mit einem Skript, das `component-catalog.spec.ts` mit `--update-snapshots=all` auf macOS und im Image `mcr.microsoft.com/playwright:v1.65.0-noble` ausführt; committen, pushen, bei grüner CI #258 mergen, E2E auf `main` prüfen.
-- Lokal nach dem ersten Merge: vitest 1638/1638 (erster Lauf unter Volllast 16 rot), svelte-check 0 Fehler. Nach dem zweiten Merge (#262) nicht wiederholt.
+- Branch `brain/todolino-v2-phone-rows`, lokal (nicht gepusht): `origin/main` mit #271 eingemergt. #265 hatte das Textfeld wieder auf 40 px (`h-10`) gesetzt; im Merge bleibt es bei 36 px (`h-9`) wie das Auswahlfeld.
+- Katalog-Vergleichsbilder: liegen auf dem Stand von `main` und müssen nach diesem letzten Merge neu erzeugt werden (ein Durchlauf davor war auf macOS und Linux mit je 18/18 grün).
+- Geprüft nach dem letzten Merge: vitest 1830/1830, svelte-check 0 Fehler. Nicht geprüft: Katalogtests, `overview-filter` und `settings-pages`.
+- Blocker: schwere Läufe kamen wegen der `sparsam`-Warteschlange (rund 20 Wartende) nicht dran; ein Wartender wird hier nach 20 Minuten beendet und verliert den Platz.
+- Nächster Schritt, in einem `sparsam`-Lauf: Katalogtests mit `--update-snapshots=all` (macOS; Linux im Image `mcr.microsoft.com/playwright:v1.65.0-noble`, Checkout per `tar` durch stdin, das externe Volume ist nicht einhängbar) und `E2E_NATIVE=<App> scripts/web-check.sh overview-filter settings-pages`. Dann committen, pushen, #258 bei grüner CI mergen, E2E auf `main` mit Laufnummer belegen.
 - `pipeline-overview.spec.ts:162` (webkit) gehört nicht zur Grundlage: schon rot in Lauf 51135708733 (76f5ebb2, #250, vor #252), grün in 51195380702 (467e6b7a).
 
 ## 22.12.2026: Plätze, „Jetzt“, Brain, Fluss-Ansicht und Agenten im Punkte- und Geräte-Stil (`6C4D0654`, f-72ded959, Branch `brain/v2-seats`; kein Deploy)
