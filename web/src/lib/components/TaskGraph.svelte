@@ -49,6 +49,8 @@
 	let hideDone = $state<string>('30');
 	let limit = $state(PAGE);
 	let loaded = $state(false);
+	/** The first load of this scope failed: say so and offer a retry instead of a skeleton that never ends. */
+	let failed = $state(false);
 	let rawTasks = $state<GraphTask[]>([]);
 	let extraTasks = $state<GraphTask[]>([]);
 	let edges = $state<GraphInput['edges']>([]);
@@ -68,6 +70,7 @@
 		milestones = snap.milestones;
 		projectNames = Object.fromEntries([[project.id, project.name], ...workspace.projects.map((p) => [p.id, p.name] as const)]);
 		loaded = true;
+		failed = false;
 	}
 	/** One request carries tasks, dependencies, kinds and milestones; an unchanged answer does not touch the layout. */
 	async function load() {
@@ -111,6 +114,10 @@
 		remember(key, snap);
 		apply(snap);
 	}
+	async function reload() {
+		failed = false;
+		failed = !(await attempt(load)) && !loaded;
+	}
 	// Scope change: show the remembered graph of that scope at once (and refresh it), else the skeleton.
 	$effect(() => {
 		const key = keyOf(projectKey, includeSub);
@@ -124,7 +131,7 @@
 				edges = [];
 			}
 			limit = PAGE;
-			attempt(load);
+			void reload();
 		});
 	});
 	// Any change elsewhere: refresh in the background.
@@ -209,7 +216,12 @@
 		</label>
 	</div>
 
-	{#if !loaded}
+	{#if failed && !loaded}
+		<Card class="flex flex-wrap items-center gap-3 text-sm" role="alert" data-testid="graph-failed">
+			<span>{t('common.loadFailed')}</span>
+			<Button variant="outline" size="sm" onclick={reload}>{t('common.retry')}</Button>
+		</Card>
+	{:else if !loaded}
 		<div class="surface-module flex flex-col overflow-hidden rounded-2xl py-1" role="status" aria-live="polite" data-testid="graph-loading">
 			<span class="sr-only">{t('graph.loading')}</span>
 			{#each [0, 1, 2, 3, 4, 5, 6, 7] as i (i)}
@@ -256,7 +268,7 @@
 					{#if r.kind === 'now'}
 						<div role="listitem" class="relative flex items-center" style:height="var(--graph-row)" data-testid="graph-now">
 							<div class="bg-ui-accent/60 absolute right-0 left-0 h-px" style:left="{gutter}px" aria-hidden="true"></div>
-							<span class="bg-background text-ui-accent relative rounded-full border px-2 py-0.5 text-xs font-medium" style:margin-left="{gutter + 8}px">{t('graph.now')}</span>
+							<span class="bg-background text-foreground border-ui-accent relative rounded-full border px-2 py-0.5 text-xs font-medium" style:margin-left="{gutter + 8}px">{t('graph.now')}</span>
 						</div>
 					{:else}
 						{@const n = nodeByID.get(r.id)}

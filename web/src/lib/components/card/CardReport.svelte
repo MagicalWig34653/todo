@@ -16,7 +16,7 @@
 	<CardTabEmpty title={t('card.report.empty')} text={t('card.report.emptyText')} />
 {:else}
 	{#if report.completion}
-		<section class="bg-success-soft flex flex-col gap-2 rounded-xl border p-3" data-testid="report-completion">
+		<section class="surface-module flex flex-col gap-2 rounded-2xl p-4" data-testid="report-completion">
 			<h3 class="font-semibold">{t('card.report.completion')}</h3>
 			<p class="text-muted-foreground text-xs" data-tabular>
 				{review?.requestedByLabel ?? ''} · <Timestamp value={report.completion.decidedAt ?? review?.createdAt} label={report.completion.decidedAt ? 'time.decided' : 'time.requested'} />{report.completion.lastPercent != null ? ` · ${t('card.report.completionPercent', { percent: report.completion.lastPercent })}` : ''}
@@ -65,7 +65,7 @@
 	{#if review}
 		<section class="flex flex-col gap-1.5" data-testid="report-review">
 			<h3 class={heading}>{t('card.report.review')}</h3>
-			<div class="flex flex-col gap-1.5 rounded-xl border p-3">
+			<div class="surface-module flex flex-col gap-1.5 rounded-2xl p-4">
 				<p class="text-muted-foreground text-xs" data-tabular>{review.requestedByLabel ?? ''} · <Timestamp value={review.createdAt} label="time.requested" />{#if review.decidedAt}{' · '}<Timestamp value={review.decidedAt} label="time.decided" />{/if}</p>
 				{#if review.state === 'pending'}
 					<p class="text-muted-foreground">{t('card.report.reviewPending')}</p>

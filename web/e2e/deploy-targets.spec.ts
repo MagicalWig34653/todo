@@ -1009,8 +1009,11 @@ test('real SFTP and GitHub: a person with the role Bearbeiten fetches server cha
 	await mapRepository(project.id, 'alice', 'alice/site');
 	// The owner's agent connection: the person with "Bearbeiten" may not read the connection list (card D1F44114).
 	const agent = await connect(page, 'Claude Code (Agent)', [project.id]);
-	await openTargets('Holen');
-	await dialog().getByTestId('deploy-add').click();
+	// A new project: its Deploy tab can still replace the dialog after `openTargets` found it, so both steps repeat together.
+	await expect(async () => {
+		await openTargets('Holen');
+		await dialog().getByTestId('deploy-add').click({ timeout: 3000 });
+	}).toPass({ timeout: 90_000 });
 	await form().getByLabel('Name', { exact: true }).fill('Website Test');
 	await form().getByLabel('Host').fill('127.0.0.1');
 	await form().getByLabel('Port').fill(String(SFTP_PORT));
@@ -1077,8 +1080,8 @@ test('real SFTP and GitHub: a person with the role Bearbeiten fetches server cha
 		const handover = result.getByTestId('deploy-branch-connection');
 		await expect(handover).toHaveText('Die Prüfkarte geht an die Verbindung „Claude Code (Agent)“.');
 		expect((await person.request.get(`/v1/projects/${project.id}/connections`)).status()).toBe(403);
-		const cards = ((await (await page.request.get(`/v1/projects/${project.id}/tasks`)).json()) as { title: string; assigneeConnectionID?: string }[])
-			.filter((c) => c.title === 'Server-Änderungen prüfen: Website Test');
+		const listed = (await (await page.request.get(`/v1/tasks?projectID=${project.id}`)).json()) as { items: { title: string; assigneeConnectionID?: string }[] };
+		const cards = listed.items.filter((c) => c.title === 'Server-Änderungen prüfen: Website Test');
 		expect(cards.map((c) => c.assigneeConnectionID?.toLowerCase())).toEqual([agent.grantID.toLowerCase()]);
 		const question = tab.getByTestId('deploy-approval');
 		await expect(question).toBeVisible({ timeout: 60_000 });

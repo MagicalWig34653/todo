@@ -3,6 +3,7 @@
 	import { cardDetail } from '#lib/cardDetail.svelte.js';
 	import { t } from '#lib/i18n/index.js';
 	import { clockTime } from '#lib/clockTime.js';
+	import { Button } from '#lib/components/ui/button/index.js';
 	import Archive from '@lucide/svelte/icons/archive';
 	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
 
@@ -24,7 +25,7 @@
 
 <ul class="grid gap-1.5">
 	{#each releases as release (release.projectID ?? release.project)}
-		<li class={['bg-background min-w-0 rounded-lg border p-2 text-xs [overflow-wrap:anywhere]', release.stuck && 'border-warning bg-warning-soft']} data-testid="pipeline-release">
+		<li class={['surface-well min-w-0 rounded-xl p-2.5 text-xs [overflow-wrap:anywhere]', release.stuck && 'border-warning border-l-4']} data-testid="pipeline-release">
 			<p class="text-sm font-semibold">{release.project}</p>
 			{#each [['published', release.published], ['collecting', release.pending]] as const as [kind, version] (kind)}
 				{#if version}
@@ -36,7 +37,7 @@
 						<ul class="mt-1 grid gap-1 pl-5">
 							{#each version.cards as card, index (card.taskID ?? index)}
 								<li>
-									{#if card.taskID}<button type="button" class="text-ui-accent-ink min-h-11 text-left underline underline-offset-2" onclick={() => cardDetail.open({ type: 'task', id: card.taskID! })}>{card.card}</button>
+									{#if card.taskID}<Button variant="link" class="text-foreground h-auto min-h-11 justify-start px-0 text-left text-xs underline underline-offset-2 whitespace-normal" onclick={() => cardDetail.open({ type: 'task', id: card.taskID! })}>{card.card}</Button>
 									{:else}{card.card}{/if}
 								</li>
 							{/each}

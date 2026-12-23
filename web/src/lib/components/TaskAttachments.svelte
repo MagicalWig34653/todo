@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { Card } from '#lib/components/ui/card/index.js';
+	import { Input } from '#lib/components/ui/input/index.js';
 	import Lock from '@lucide/svelte/icons/lock';
 	import { untrack } from 'svelte';
 	import { Select } from '#lib/components/ui/select/index.js';
@@ -124,44 +126,47 @@
 
 <div class="flex flex-col gap-2">
 	{#if !loaded}
-		<div class="bg-muted/60 h-24 animate-pulse rounded-md" role="status" aria-label={t('common.loading')} data-testid="attachments-loading"></div>
+		<div class="surface-well h-24 animate-pulse rounded-xl" role="status" aria-label={t('common.loading')} data-testid="attachments-loading"></div>
 	{:else if loadFailed && items.length === 0}
-		<p class="text-destructive text-xs" role="alert" data-testid="attachments-error">{t('common.loadFailed')} <button type="button" class="underline" onclick={() => attempt(load)}>{t('common.retry')}</button></p>
+		<p class="text-destructive text-xs" role="alert" data-testid="attachments-error">{t('common.loadFailed')} <Button variant="link" size="xs" class="h-auto p-0" onclick={() => attempt(load)}>{t('common.retry')}</Button></p>
 	{:else if items.length === 0}<p class="text-muted-foreground text-xs">{t('attachments.empty')}</p>{/if}
 	{#snippet tile(a: Attachment)}
 		{@const full = expanded.has(a.id) || names.get(a.id) === a.filename}
-		<li class={['w-40 rounded-md border p-1 text-xs', a.supersededAt && 'opacity-60 grayscale']} data-testid="attachment" data-superseded={a.supersededAt ? 'true' : undefined}>
-			<button type="button" class="block w-full" tabindex="-1" aria-label={`${t('files.view')}: ${a.filename}`} onclick={() => (viewing = a)}>
+		<li class={['w-40', a.supersededAt && 'opacity-60 grayscale']} data-testid="attachment" data-superseded={a.supersededAt ? 'true' : undefined}>
+			<Card class="flex h-full flex-col rounded-xl p-1.5 text-xs">
+			<Button variant="ghost" class="block h-auto w-full p-0" tabindex={-1} aria-label={`${t('files.view')}: ${a.filename}`} onclick={() => (viewing = a)}>
 				{#if isImage(a.mediaType)}
-					<img src={api.attachmentPreviewURL(a.id)} alt={t('attachments.preview', { name: a.filename })} class="h-24 w-full rounded object-cover" loading="lazy" />
+					<img src={api.attachmentPreviewURL(a.id)} alt={t('attachments.preview', { name: a.filename })} class="h-24 w-full rounded-lg object-cover" loading="lazy" />
 				{:else}
-					<span class="bg-muted text-muted-foreground flex h-24 items-center justify-center gap-1 rounded"><FileText class="size-6" aria-hidden="true" /><span class="font-semibold">PDF</span></span>
+					<span class="surface-well text-muted-foreground flex h-24 items-center justify-center gap-1 rounded-lg"><FileText class="size-6" aria-hidden="true" /><span class="font-semibold">PDF</span></span>
 				{/if}
-			</button>
+			</Button>
 			<!-- Shortened in the middle so -r2/-r3 and the extension stay visible; tapping shows the full name (card 6E62CE6E). -->
 			{#if full}
 				<p class="mt-1 [overflow-wrap:anywhere]" data-testid="attachment-name">{a.filename}</p>
 			{:else}
-				<button
-					type="button"
-					class="mt-1 block w-full text-left [overflow-wrap:anywhere]"
+				<Button
+					variant="ghost"
+					size="xs"
+					class="mt-1 block h-auto min-h-8 w-full shrink px-1 text-left font-medium whitespace-normal [overflow-wrap:anywhere]"
 					title={a.filename}
 					aria-label={t('attachments.showFullName', { name: a.filename })}
 					data-testid="attachment-name"
-					onclick={() => (expanded = new Set(expanded).add(a.id))}>{names.get(a.id)}</button
+					onclick={() => (expanded = new Set(expanded).add(a.id))}>{names.get(a.id)}</Button
 				>
 			{/if}
 			<p class="text-muted-foreground">{t(`attachments.role.${a.role}` as MessageKey)} · {formatSize(a.size)}</p>
 			{#if a.createdAt}<p class="text-muted-foreground" data-testid="attachment-time">{t('attachments.uploadedAt', { time: formatUploadTime(a.createdAt) })}</p>{/if}
-			<span class="flex flex-wrap gap-x-3">
-				<button type="button" class="text-ui-accent-ink font-semibold underline" aria-label={`${t('files.view')}: ${a.filename}`} data-testid="file-open" onclick={() => (viewing = a)}>{t('files.view')}</button>
-				<a class="underline" href={api.attachmentDownloadURL(a.id)} download={a.filename}>{t('attachments.download')}</a>
+			<span class="mt-auto flex flex-wrap items-center gap-x-3 gap-y-1 pt-1">
+				<Button variant="link" size="xs" class="text-foreground h-auto p-0 font-semibold underline" aria-label={`${t('files.view')}: ${a.filename}`} data-testid="file-open" onclick={() => (viewing = a)}>{t('files.view')}</Button>
+				<Button variant="link" size="xs" class="text-foreground h-auto p-0 font-medium underline" href={api.attachmentDownloadURL(a.id)} download={a.filename}>{t('attachments.download')}</Button>
 				{#if !readOnlyReason}
-					<button type="button" class="text-muted-foreground underline" data-testid="attachment-supersede" onclick={() => setSuperseded(a, !a.supersededAt)}
-						>{a.supersededAt ? t('attachments.markValid') : t('attachments.markSuperseded')}</button
+					<Button variant="link" size="xs" class="text-muted-foreground h-auto p-0 font-medium whitespace-normal underline" data-testid="attachment-supersede" onclick={() => setSuperseded(a, !a.supersededAt)}
+						>{a.supersededAt ? t('attachments.markValid') : t('attachments.markSuperseded')}</Button
 					>
 				{/if}
 			</span>
+			</Card>
 		</li>
 	{/snippet}
 	{#snippet list()}
@@ -169,7 +174,7 @@
 		{#each groups.current as a (a.id)}{@render tile(a)}{/each}
 	</ul>
 	{#if groups.superseded.length > 0}
-		<details class="rounded-md border" data-testid="attachments-superseded">
+		<details class="surface-well rounded-xl" data-testid="attachments-superseded">
 			<summary class="text-muted-foreground cursor-pointer px-2 py-1.5 text-xs font-medium">{t('attachments.supersededGroup', { count: groups.superseded.length })}</summary>
 			<ul class="flex flex-wrap gap-2 px-2 pb-2">
 				{#each groups.superseded as a (a.id)}{@render tile(a)}{/each}
@@ -189,8 +194,11 @@
 		<p class="text-muted-foreground flex items-start gap-2 text-xs" data-testid="attachments-readonly"><Lock class="mt-px size-3.5 shrink-0" aria-hidden="true" />{readOnlyReason}</p>
 	{:else}
 	<form class="flex flex-wrap items-center gap-2" onsubmit={upload}>
-		<input
-			bind:this={input}
+		<Input
+			{@attach (node: HTMLInputElement) => {
+				input = node;
+			}}
+			bind:value={() => '', () => {}}
 			type="file"
 			accept="image/png,image/jpeg,image/webp,application/pdf"
 			aria-label={t('attachments.choose')}

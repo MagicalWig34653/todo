@@ -1,5 +1,9 @@
 # Arbeitsplan
 
+## Checkpoint 22.12.2026 – Plätze/Jetzt/Brain/Fluss/Agenten im neuen Stil (`6C4D0654`, f-72ded959)
+
+Zweig `brain/v2-seats` (enthält `brain/v2-catalog`). Weiter: betroffene E2E, volle E2E, PR, CI, Merge, E2E auf `main`; kein Deploy.
+
 ## Checkpoint 22.12.2026 – Katalogbausteine (`92A55DE9`, f-04a811c8)
 
 Bausteine gebaut (siehe STATUS). Nächster Schritt: nach Merge von Board und Übersicht deren Bausteine (`check-toggle`, `count-screen`, `swatch`, `tabs`, `talk-key`) auf Katalogeintrag, Zustände und Zeile in GESTALTUNG prüfen.
@@ -18,6 +22,11 @@ Zweig `brain/app-design-foundation`: Tokens, Schriften, Bausteine, Tests ([GESTA
 
 Karte `3C7CD471`, f-74f1adb9, Branch `k8/regelwerk-konzept`. Nur Konzept: `docs/konzept-regelwerk.md`, Prototyp, Bilder und PDF unter `design/regelwerk/` (Neubau: `PW_ROOT=<Checkout mit node_modules> node design/regelwerk/render.mjs`). Kein Produktcode. Stand 22.12.2026: Review `D0511D7D` von Lino angenommen, Konzept nach `main` übernommen (PR #66). Nächstes: Umsetzungsschritte aus Abschnitt 8 mit Variante A; noch nicht gebaut.
 
+
+## Checkpoint 22.12.2026: Übersicht im v2-Design (`6D4BB1C9`, f-5a71eaa0)
+
+- Hellgrau (PR #254) und die orange Sprechtaste mit Handy-Leiste (PR #262) sind eigene PRs; die Übersicht liegt auf `brain/6d4bb1c9-dashboard-build`.
+- Weiter: PR der Übersicht, CI, Merge, E2E auf `main` abwarten; kein Deploy. Offen als Nebenbefund: Werkzeugleiste und Ansichts-Reiter eines Projekts sind am Handy bei 200 % Schrift breiter als 320 px.
 
 ## Checkpoint 22.12.2026 – Holen: sofort, ohne Zurücksetzen (`E5A5DEC2`, f-be13c562)
 

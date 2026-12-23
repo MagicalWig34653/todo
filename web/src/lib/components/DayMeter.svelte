@@ -43,7 +43,7 @@
 	<!-- Bottom up: the first tick is the lowest one; on a low window the ticks shrink together. -->
 	<span class="flex min-h-0 w-full flex-1 flex-col-reverse items-center gap-[3px] overflow-hidden [@media(max-height:520px)]:invisible" aria-hidden="true">
 		{#each { length: TICKS }, i (i)}
-			<i class={['block h-1 min-h-px w-6 shrink rounded-sm', i < filled ? 'bg-ui-accent' : i === filled && loaded && day.total > 0 ? 'bg-foreground' : 'bg-foreground/15']} data-on={i < filled ? '' : undefined}></i>
+			<i style:--i={i} class={['tick block h-1 min-h-px w-6 shrink rounded-sm', i < filled ? 'bg-ui-accent' : i === filled && loaded && day.total > 0 ? 'bg-foreground' : 'bg-foreground/15']} data-on={i < filled ? '' : undefined}></i>
 		{/each}
 	</span>
 	<span class="flex flex-col items-center text-center leading-tight" aria-hidden="true">

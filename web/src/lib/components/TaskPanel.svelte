@@ -86,10 +86,10 @@
 	{#each groups as group (group.key)}
 		<div class="flex flex-col gap-2" data-testid="task-group" data-group={group.key}>
 			{#if group.title || group.titleKey}
-				<h3 class="flex items-center gap-2 border-b pb-1 text-sm font-semibold">
+				<h3 class="label-mono flex items-center gap-2 pb-1">
 					{#if group.color}<span class="size-2.5 rounded-full" style:background={group.color} aria-hidden="true"></span>{/if}
 					{group.title ?? t(group.titleKey as MessageKey)}
-					<span class="text-muted-foreground font-normal" data-tabular>{group.tasks.length}</span>
+					<span data-tabular>{group.tasks.length}</span>
 				</h3>
 			{/if}
 			<ul class="flex flex-col gap-2">

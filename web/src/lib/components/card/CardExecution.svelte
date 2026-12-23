@@ -65,7 +65,7 @@
 		{#if execution}<Badge variant={stateBadge[execution.state] ?? 'default'} data-testid="pipeline-execution-state">{t(executionStateKey(execution.state))}</Badge>{/if}
 	</div>
 
-	<div class="bg-card flex min-w-0 flex-col gap-3 rounded-xl border p-3">
+	<div class="surface-module flex min-w-0 flex-col gap-3 rounded-2xl p-4">
 		{#if execution}
 			<dl class="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1" data-testid="pipeline-execution-status">
 				{#if active && stepName}

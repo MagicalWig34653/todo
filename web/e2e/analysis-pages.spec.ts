@@ -4,11 +4,11 @@ import { signedInPage } from './support/session';
 
 // Costs, activity, calendar, planning, milestones and dependencies in design v2 (card 06072E95). Needs a fresh backend:
 //   scripts/web-check.sh analysis-pages
-// Pictures (hellgrau and dunkel, phone and desktop) only with E2E_SHOT_DIR=<folder>.
+// Pictures (hellgrau and dunkel, phone, tablet and desktop) only with E2E_SHOT_DIR=<folder> (CI: E2E_PICTURES).
 test.describe.configure({ mode: 'serial' });
 
-const SHOT_DIR = process.env.E2E_SHOT_DIR;
-const SIZES = [['desktop', { width: 1280, height: 860 }], ['phone', { width: 390, height: 844 }]] as const;
+const SHOT_DIR = process.env.E2E_SHOT_DIR ?? process.env.E2E_PICTURES;
+const SIZES = [['desktop', { width: 1280, height: 860 }], ['tablet', { width: 768, height: 1024 }], ['phone', { width: 390, height: 844 }]] as const;
 const json = { headers: { 'Content-Type': 'application/json' } };
 let page: Page;
 let projectID = '';
@@ -84,5 +84,49 @@ for (const view of PAGES) {
 				if (SHOT_DIR) await page.screenshot({ path: `${SHOT_DIR}/${view.name}-${device}-${scheme === 'light' ? 'hellgrau' : 'dunkel'}.png`, animations: 'disabled', fullPage: true, style: 'nav[aria-label="Hauptnavigation"] { position: static !important; }' });
 			}
 		}
+	});
+}
+
+/** Width that a region hides to the right; 0 when everything is in view. */
+const hidden = (testid: string) => page.getByTestId(testid).evaluate((el) => el.scrollWidth - el.clientWidth);
+const shot = async (name: string) => {
+	if (SHOT_DIR) mkdirSync(SHOT_DIR, { recursive: true });
+	if (SHOT_DIR) await page.screenshot({ path: `${SHOT_DIR}/${name}.png`, animations: 'disabled' });
+};
+
+test('kalender: all seven days are in view, a deadline ahead shows its date', async () => {
+	await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
+	for (const [device, size] of SIZES) {
+		await page.setViewportSize(size);
+		await page.goto('/tasks/calendar');
+		await expect(page.getByTestId('calendar-card').first()).toBeVisible();
+		// Where the week does not fit, the view is one day with all seven days to tap.
+		await expect.poll(() => page.locator('[data-testid="calendar-day-head"], [data-testid="calendar-day-pick"]').count(), device).toBeGreaterThanOrEqual(7);
+		await expect.poll(() => hidden('calendar-week'), device).toBe(0);
+		await expect(page.getByTestId('calendar-sidebar')).toContainText(/Fällig \d{2}\.\d{2}\./);
+		await page.getByTestId('calendar-view').getByRole('button', { name: 'Monat', exact: true }).click();
+		await expect(page.getByTestId('calendar-month-cell').first()).toBeVisible();
+		await expect.poll(() => hidden('calendar-month'), device).toBe(0);
+		await shot(`kalender-monat-${device}-hellgrau`);
+	}
+});
+
+const BROKEN = [
+	{ name: 'aktivitaet', path: () => '/activity', url: '**/v1/feed*', failed: 'activity-failed', ready: 'feed-item' },
+	{ name: 'kalender', path: () => '/tasks/calendar', url: '**/v1/planning/schedule*', failed: 'calendar-load-failed', ready: 'calendar-card' },
+	{ name: 'abhaengigkeiten', path: () => `/project/${projectID}/graph`, url: '**/v1/planning/dependencies*', failed: 'graph-failed', ready: 'graph-node' }
+];
+
+for (const view of BROKEN) {
+	test(`${view.name}: a failed load says so and can be repeated`, async () => {
+		await page.setViewportSize(SIZES[0][1]);
+		await page.route(view.url, (route) => route.fulfill({ status: 500, json: {} }));
+		await page.goto(view.path());
+		await expect(page.getByTestId(view.failed)).toBeVisible();
+		await shot(`fehler-${view.name}-desktop-hellgrau`);
+		await page.unroute(view.url);
+		await page.getByTestId(view.failed).getByRole('button', { name: 'Erneut versuchen' }).click();
+		await expect(page.getByTestId(view.ready).first()).toBeVisible();
+		await expect(page.getByTestId(view.failed)).toHaveCount(0);
 	});
 }

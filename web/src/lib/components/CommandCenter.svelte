@@ -32,7 +32,6 @@
 	import { Select } from '#lib/components/ui/select/index.js';
 	import { cardDetail } from '#lib/cardDetail.svelte.js';
 	import EmptyState from './app/EmptyState.svelte';
-	import PageHeader from './app/PageHeader.svelte';
 	import AgentBriefPanel from './overview/AgentBriefPanel.svelte';
 	import OverviewCard from './overview/OverviewCard.svelte';
 	import OverviewFilterBar from './overview/OverviewFilterBar.svelte';
@@ -40,9 +39,7 @@
 	import SettleSlot from './SettleSlot.svelte';
 	import { settle, settleKey } from '#lib/settle.svelte.js';
 	import SyncChip from './overview/SyncChip.svelte';
-	import SystemStatusBar from './overview/SystemStatusBar.svelte';
 	import RepositoryLine from './overview/RepositoryLine.svelte';
-	import SyncList from './overview/SyncList.svelte';
 	import ReviewList from './overview/ReviewList.svelte';
 	import Columns3 from '@lucide/svelte/icons/columns-3';
 	import List from '@lucide/svelte/icons/list';
@@ -50,9 +47,9 @@
 	import Gauge from '@lucide/svelte/icons/gauge';
 	import SearchX from '@lucide/svelte/icons/search-x';
 
-	/** Command center (ADR 0014): account-wide when `projectID` is absent, else one project with its sub-projects. */
+	/** Command center (ADR 0014) of one project with its sub-projects. The account-wide view is the start page (6D4BB1C9). */
 	interface Props {
-		projectID?: string;
+		projectID: string;
 	}
 	let { projectID: projectIDProp }: Props = $props();
 	// The prop is a getter (`project.id` of an object found in the workspace list) that re-evaluates whenever the project list
@@ -63,14 +60,14 @@
 	const PAGE = 50;
 	/** A project's overview can be filtered in the browser, so it asks for as many cards as the server hands out (200). */
 	const MAX_CARDS = 200;
-	const first = () => (projectID ? MAX_CARDS : PAGE);
+	const first = () => MAX_CARDS;
 
 	let view = $state<OverviewView>(loadView());
 	let section = $state<OverviewSection>('board');
-	const cacheKey = (v: string, lane: string, kind: string, qf: boolean, srt: string, lim: number) => [projectID ?? 'account', v, lane, kind, qf, srt, lim].join('|');
+	const cacheKey = (v: string, lane: string, kind: string, qf: boolean, srt: string, lim: number) => [projectID, v, lane, kind, qf, srt, lim].join('|');
 	// Last answers, kept across visits (`viewCache`): leaving /overview and coming back paints them at once.
 	const boardKey = () => `overview:${cacheKey(loadView(), '', '', false, 'attention', first())}`;
-	const listKey = (part: 'questions' | 'reviews' | 'updates') => `overview:${projectID ?? 'account'}:${part}`;
+	const listKey = (part: 'questions' | 'reviews' | 'updates') => `overview:${projectID}:${part}`;
 	const seed = {
 		cc: seenView<CommandCenter>(boardKey()),
 		questions: seenView<Question[]>(listKey('questions')),
@@ -97,20 +94,17 @@
 	let limit = $state(untrack(first));
 	let seq = 0;
 
-	const scope = $derived(projectID ? 'project' : 'account');
-	const project = $derived(projectID ? workspace.projects.find((p) => p.id === projectID) : undefined);
+	const project = $derived(workspace.projects.find((p) => p.id === projectID));
 	/** Waiting deploys of this project and below; the account view shows all (card 6F74579B). */
-	const deployProjects = $derived(projectID ? descendantsOf(workspace.projects, projectID) : undefined);
-	/** Account scope lists only projects in the management view; classic projects are plain todo lists (per account). */
-	const shown = (projectID: string | null | undefined) => scope === 'project' || workspace.modeOf(projectID) === 'management';
+	const deployProjects = $derived(descendantsOf(workspace.projects, projectID));
 	const lanes = $derived(
 		orderedLanes(cc?.lanes, (k) => t(`cc.lane.${k}` as MessageKey)).map((l) => {
-			const cards = l.cards.filter((c) => shown(c.project.id));
+			const cards = l.cards;
 			return { ...l, cards, count: Math.max(cards.length, l.count - (l.cards.length - cards.length)) };
 		})
 	);
-	const items = $derived((cc?.items ?? []).filter((c) => shown(c.project.id)));
-	const updates = $derived(sortUpdates((moreUpdates ?? cc?.updates ?? []).filter((u) => shown(u.projectID))));
+	const items = $derived(cc?.items ?? []);
+	const updates = $derived(sortUpdates(moreUpdates ?? cc?.updates ?? []));
 	/**
 	 * An answered question or decided review leaves the list at once (settle) but the server counts only change with the next
 	 * reload: the counters subtract those entries meanwhile, so list and numbers agree (card 82DC34E0).
@@ -125,15 +119,15 @@
 			pendingReviews: Math.max(0, cc.summary.pendingReviews - doneReviews)
 		}
 	);
-	const syncEntries = $derived((cc?.projects ?? []).filter((e) => shown(e.projectID)));
-	/** Project scope: the entry of the project itself (the response may also list its sub-projects). */
-	const ownSync = $derived(projectID ? syncEntries.find((e) => e.projectID === projectID) : undefined);
+	const syncEntries = $derived(cc?.projects ?? []);
+	/** The entry of the project itself (the response may also list its sub-projects). */
+	const ownSync = $derived(syncEntries.find((e) => e.projectID === projectID));
 
 	// Filter of the project tab (docs/UEBERBLICK-FILTER.md): narrows the cards that are loaded, never loads anything itself.
 	const data = new OverviewData();
-	const filter = $derived<OverviewFilter>(projectID ? overviewFilters.of(projectID) : EMPTY_FILTER);
-	const filterOn = $derived(scope === 'project' && isActive(filter));
-	const filterCards = $derived(scope === 'project' ? cardsOf(cc) : []);
+	const filter = $derived<OverviewFilter>(overviewFilters.of(projectID));
+	const filterOn = $derived(isActive(filter));
+	const filterCards = $derived(cardsOf(cc));
 	/** What the active filter still waits for: then no card can be matched, so neither cards nor "no hit" are shown. */
 	const waiting = $derived<'details' | 'milestones' | null>(
 		!filterOn ? null : needsMilestones(filter) && data.milestonesState !== 'ready' ? 'milestones' : data.detailsFor(filter) !== 'ready' ? 'details' : null
@@ -163,15 +157,15 @@
 		else if (what === 'meta') void data.loadMeta();
 		else void Promise.all([data.loadMeta(), data.loadTasks(cardProjects())]);
 	}
-	const cardProjects = () => [...new Set([...(projectID ? [projectID] : []), ...filterCards.map((c) => c.project.id)])];
+	const cardProjects = () => [...new Set([projectID, ...filterCards.map((c) => c.project.id)])];
 
 	function params(): CommandCenterParams {
 		const base: CommandCenterParams = {
-			scope: scope as 'account' | 'project',
+			scope: 'project',
 			projectID,
 			view,
 			updatesLimit: 10,
-			laneLimit: projectID ? MAX_CARDS : undefined
+			laneLimit: MAX_CARDS
 		};
 		if (view === 'list') {
 			return {
@@ -192,26 +186,22 @@
 	/** Board data and counters. The prefs refresh (derived modes) runs beside it, not before it. */
 	async function fetchCC() {
 		const my = ++seq;
-		const askedAt = Date.now();
-		const stamp = viewStamp();
+			const stamp = viewStamp();
 		const key = `overview:${cacheKey(view, laneFilter, kindFilter, questionFilter, sort, limit)}`;
-		const [center] = await Promise.all([api.commandCenter(params()), scope === 'account' ? workspace.refreshPrefs(5000) : undefined]);
+		const center = await api.commandCenter(params());
 		if (my !== seq) return;
 		if (!sameList([cc], [center])) cc = center;
 		loaded = true;
 		rememberView(key, center, stamp);
-		if (scope === 'account') workspace.setAttention(center.summary, askedAt);
 	}
 	let seqUpdates = 0;
 	async function fetchUpdates() {
 		const my = ++seqUpdates;
-		const askedAt = Date.now();
-		const stamp = viewStamp();
-		const center = await api.commandCenter({ scope: scope as 'account' | 'project', projectID, view: 'list', limit: 1, updatesLimit: 50 });
+			const stamp = viewStamp();
+		const center = await api.commandCenter({ scope: 'project', projectID, view: 'list', limit: 1, updatesLimit: 50 });
 		if (my !== seqUpdates) return;
 		if (!sameList(moreUpdates ?? [], center.updates)) moreUpdates = center.updates;
 		rememberView(listKey('updates'), center.updates, stamp);
-		if (scope === 'account') workspace.setAttention(center.summary, askedAt);
 	}
 	async function fetchQuestions() {
 		const my = ++seqQuestions;
@@ -267,7 +257,7 @@
 				do {
 					again = false;
 					try {
-						await Promise.all([projectID ? data.loadTasks(cardProjects()) : undefined, fetchAll()]);
+						await Promise.all([data.loadTasks(cardProjects()), fetchAll()]);
 					} catch (e) {
 						if (e instanceof ApiError && e.isUnauthorized) auth.user = null;
 					}
@@ -404,21 +394,13 @@
 	<OverviewCard card={c} {showLane} onopen={openCard} onchanged={refresh} />
 {/snippet}
 
-<section class="flex flex-col gap-4" data-testid="command-center" data-scope={scope}>
-	{#if scope === 'account'}
-		<PageHeader title={t('cc.title')} description={t('cc.hint')} testid="view-heading">
-			{#snippet actions()}{@render controls()}{/snippet}
-		</PageHeader>
-	{:else}
-		<div class="flex flex-wrap items-center justify-between gap-2">
-			<p class="text-muted-foreground text-sm">{t('cc.hint')}</p>
-			{@render controls()}
-		</div>
-	{/if}
+<section class="flex flex-col gap-4" data-testid="command-center" data-scope="project">
+	<div class="flex flex-wrap items-center justify-between gap-2">
+		<p class="text-muted-foreground text-sm">{t('cc.hint')}</p>
+		{@render controls()}
+	</div>
 
 	<WaitingDeploys projects={deployProjects} />
-
-	{#if scope === 'account'}<SystemStatusBar />{/if}
 
 	<div class="flex flex-wrap items-center gap-x-4 gap-y-2">
 	<div class="flex flex-wrap items-center gap-x-4 gap-y-2" role="tablist" tabindex="-1" aria-label={t('cc.sections')} onkeydown={tabKey}>
@@ -445,7 +427,6 @@
 			</button>
 		{/each}
 	</div>
-		{#if scope === 'project'}
 			<button
 				type="button"
 				class={['-mb-px ml-auto inline-flex min-h-9 items-center gap-1.5 border-b-2 px-1 text-sm font-medium', showBrief ? 'border-ui-accent' : 'text-muted-foreground border-transparent']}
@@ -455,12 +436,7 @@
 			>
 				<Gauge class="size-4" aria-hidden="true" />{t('cc.section.brief')}
 			</button>
-		{/if}
 	</div>
-
-	{#if scope === 'account' && (section === 'board' || section === 'updates')}
-		<p class="text-muted-foreground text-xs" data-testid="cc-mode-filter">{t('mode.overviewFilter')}</p>
-	{/if}
 
 	{#if summary}
 		<p class="text-muted-foreground flex flex-wrap gap-x-4 gap-y-1 text-xs" data-testid="cc-summary" data-attention={attentionCount(summary)}>
@@ -471,12 +447,11 @@
 			{#if summary.plansWaiting}<span class="text-warning" data-testid="cc-plans-waiting">{t('cc.summary.plansWaiting', { count: summary.plansWaiting })}</span>{/if}
 			<span>{t('cc.summary.features', { count: summary.features })}</span>
 			<span>{t('cc.summary.backlog', { count: summary.backlog })}</span>
-			{#if scope === 'account' && summary.staleProjects}<span class="text-warning" data-testid="cc-stale-count">{t('sync.summary.stale', { count: summary.staleProjects })}</span>{/if}
 			{#if cc}<span>{t('cc.updatedAt', { when: formatWhen(cc.generatedAt) })}</span>{/if}
 		</p>
 	{/if}
 
-	{#if scope === 'project' && projectID && ownSync}
+	{#if ownSync}
 		<div class="flex flex-col gap-2" data-testid="cc-sync-head">
 			<div class="flex flex-wrap items-center gap-2">
 				<SyncChip sync={ownSync.sync} />
@@ -492,11 +467,9 @@
 			</div>
 			<RepositoryLine {projectID} showDetails={showSync} onchanged={refresh} />
 		</div>
-	{:else if scope === 'account' && section === 'board' && syncEntries.length > 0}
-		<SyncList entries={syncEntries} onchanged={refresh} />
 	{/if}
 
-	{#if scope === 'project' && showBrief && projectID}
+	{#if showBrief}
 		<AgentBriefPanel {projectID} onchanged={refresh} />
 	{/if}
 
@@ -504,9 +477,7 @@
 	{#if !loaded && section !== 'questions' && section !== 'reviews'}
 		{@render skeleton(true)}
 	{:else if section === 'board'}
-		{#if scope === 'project' && projectID}
-			<OverviewFilterBar {projectID} {filter} {data} cards={filterCards} count={hitCount} {waiting} {incomplete} onchange={setFilter} onretry={retryData} />
-		{/if}
+		<OverviewFilterBar {projectID} {filter} {data} cards={filterCards} count={hitCount} {waiting} {incomplete} onchange={setFilter} onretry={retryData} />
 		{#if view === 'kanban'}
 			{#if filterOn}
 				{#if !waiting && hitCount === 0}{@render noHit()}{/if}

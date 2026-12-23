@@ -270,7 +270,7 @@ test('red line with the Brain\'s reason; without one it says so (Abnahme R2 N2)'
 	await lino.goto('/seats');
 	const head = lino.getByTestId('seats-view');
 	await expect(head.getByTestId('seats-idle-with-work')).toHaveText(`1 Platz frei, obwohl 2 Karten bereit sind. Grund des Brain: ${REASON}`);
-	await expect(head.getByTestId('seats-idle-with-work')).toHaveClass(/text-red-700/);
+	await expect(head.getByTestId('seats-idle-with-work')).toHaveClass(/text-destructive/);
 	if (SHOTS) for (const mode of ['light', 'dark'] as const) {
 		await scheme(lino, mode);
 		await head.screenshot({ path: `${SHOTS}/grund-desktop-${mode}.png` });
@@ -317,7 +317,7 @@ test('a tile says what runs now, since when, last active as clock time, the verd
 	);
 
 	await expect(tile(lino, 'Konto #1 (extra 2)').getByTestId('seat-verdict')).toHaveText(/hängt seit 3\d Min\.$/);
-	await expect(tile(lino, 'Konto #1 (extra 2)').getByTestId('seat-verdict')).toHaveClass(/text-red-700/);
+	await expect(tile(lino, 'Konto #1 (extra 2)').getByTestId('seat-verdict')).toHaveClass(/text-destructive/);
 	await expect(tile(lino, 'Konto #8 (extra 4)').getByTestId('seat-verdict')).toHaveText(/wartet grundlos$/);
 	await expect(tile(lino, 'Newsletter').getByTestId('seat-history').locator('summary')).toHaveText('Verlauf (5 Schritte)');
 });
