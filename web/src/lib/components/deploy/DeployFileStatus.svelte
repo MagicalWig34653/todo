@@ -24,5 +24,5 @@
 </script>
 
 {#if appearance}
-	<span class={['mr-1 inline-block rounded-full px-2 py-0.5 text-xs font-medium', appearance.colors]}>{t(appearance.label)}</span>
+	<span class={['mr-1 inline-block rounded-tag px-2 py-0.5 text-xs font-medium', appearance.colors]}>{t(appearance.label)}</span>
 {/if}

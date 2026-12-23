@@ -610,7 +610,7 @@ test('dark scheme: texts, badge, variant cards, focus ring and the green choice 
 			['chosen tag "Variante B"', result.getByTestId('review-chosen').locator('p.text-ui-accent-ink')],
 			['chosen label', result.getByTestId('review-chosen').locator('p.font-semibold:not(.text-ui-accent-ink)')],
 			['chosen description', result.getByTestId('review-chosen').locator('p.text-sm')],
-			['"Nicht gewählt" chip', result.getByTestId('review-chosen').locator('span.rounded-full')]
+			['"Nicht gewählt" chip', result.getByTestId('review-chosen').locator('span.rounded-tag')]
 		];
 		for (const [name, loc] of after) {
 			await expect(loc.first(), name).toBeVisible();

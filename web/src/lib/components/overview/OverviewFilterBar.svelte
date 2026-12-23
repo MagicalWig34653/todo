@@ -134,7 +134,7 @@
 		onclick={() => (filtersOpen = !filtersOpen)}
 		data-testid="of-filters-toggle"
 	>
-		<SlidersHorizontal aria-hidden="true" />{t('of.filters')}{#if menusActive}<span class="bg-primary text-primary-foreground rounded-full px-1.5 text-xs">{menusActive}</span>{/if}
+		<SlidersHorizontal aria-hidden="true" />{t('of.filters')}{#if menusActive}<span class="bg-primary text-primary-foreground rounded-tag px-1.5 text-xs">{menusActive}</span>{/if}
 	</Button>
 	</div>
 
