@@ -16,7 +16,7 @@
 	import { cardOfConfirmation, cardOfNeed, cardOfPost, cardTabOfNeed, cardTabOfPost, uniqueCards, type CardRef } from '#lib/cardRef.js';
 	import { actionRequest, appendPosts, mergeFirstPage, needDetailText, needInputKind, previewParts, needKindKey, postTitleKey, type ActionRequest, type ForYouAccessRequest, type ForYouAction, type ForYouConfirmation, type ForYouImage, type ForYouNeed, type ForYouPage, type ForYouPost } from '#lib/forYou.js';
 	import { type MessageKey, t } from '#lib/i18n/index.js';
-	import { attempt, attemptLoad } from '#lib/notice.svelte.js';
+	import { attempt, attemptLoad, notice } from '#lib/notice.svelte.js';
 	import { startLiveRefresh, sameList } from '#lib/liveRefresh.js';
 	import { rememberView, seenView, viewStamp } from '#lib/viewCache.js';
 	import { formatWhen } from '#lib/planning.js';
@@ -221,7 +221,13 @@
 	/** Live refresh must not disturb a text being typed. */
 	const typing = () => busy.size > 0 || Object.values(texts).some((v) => v.trim() !== '');
 	onMount(() => startLiveRefresh(() => (typing() ? undefined : load())));
-	onMount(() => void attempt(load));
+	/** The first load failed: say so with a retry instead of placeholders that never end. */
+	let failed = $state(false);
+	async function firstLoad() {
+		failed = false;
+		failed = !(await attempt(load));
+	}
+	onMount(() => void firstLoad());
 
 	let observer: IntersectionObserver | null = null;
 	$effect(() => {
@@ -325,9 +331,8 @@
 	}
 	/** A feed entry hides with its own action and with the question or review it stands for. */
 	const needKeys = (item: ForYouNeed) => [settleKey.need(item.id), item.questionID && settleKey.question(item.questionID), item.kind === 'review' && item.taskID && settleKey.review(item.taskID)];
-	/** Traffic light: late or blocked is red, waiting for a decision yellow, an open task grey; always with its word. */
 	function actor(p: ForYouPost): string {
-		return p.actor.name ?? (p.actor.type === 'Person' ? '' : t('forYou.agent'));
+		return p.actor.name ?? t(p.actor.type === 'Person' ? 'forYou.someone' : 'forYou.agent');
 	}
 
 	/** Traffic light: red is late, yellow waits for your decision, grey is a task that is simply open. */
@@ -405,7 +410,18 @@
 	{:else if loaded && needs.length === 0 && mineCount === 0 && posts.length === 0 && confirmationCards.length === 0 && bundleCards.length === 0 && accessRequests.length === 0 && assistantAsks.length === 0 && roleAsks.length === 0 && chatCount === 0 && waitingOf(workspace.attention).length === 0}
 		<EmptyState title={t('forYou.empty')} icon={Sparkles}><p>{t('forYou.emptyHint')}</p></EmptyState>
 		{#if onview}<ForYouMore {onview} />{/if}
-	{:else if loaded}
+	{:else if !loaded && failed}
+		<div class="surface-well flex flex-wrap items-center gap-3 rounded-2xl px-4 py-3 text-sm" role="alert" data-testid="for-you-failed">
+			<!-- The page notice already names the reason; without it this sentence does. -->
+			{#if !notice.text}<span>{t('common.loadFailed')}</span>{/if}
+			<Button variant="outline" size="sm" onclick={firstLoad}>{t('common.retry')}</Button>
+		</div>
+	{:else if !loaded}
+		<div class="skeleton-wait flex flex-col gap-3" role="status" aria-busy="true" aria-label={t('common.loading')} data-testid="for-you-loading">
+			<Card loading aria-hidden="true" />
+			<Card loading aria-hidden="true" />
+		</div>
+	{:else}
 		{#if needs.length > 0 || mineCount > 0 || confirmationCards.length > 0 || bundleCards.length > 0 || accessRequests.length > 0 || assistantAsks.length > 0 || roleAsks.length > 0 || (onchat && chatCount > 0)}
 			<div class="flex flex-col gap-3" data-testid="needs-you">
 				<div class="flex min-h-9 flex-wrap items-center justify-between gap-2">
