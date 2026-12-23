@@ -3,6 +3,8 @@
  * are rendered; more follow as the end comes near. Entries in `keep` (just added) are always rendered.
  */
 export const PAGE = 60;
+/** A board lane shows about a dozen cards, and a card costs more than a line: several lanes of 60 took over 100 ms to draw. */
+export const LANE_PAGE = 30;
 
 export function firstOf<T extends { id: string }>(items: readonly T[], limit: number, keep?: ReadonlySet<string>): T[] {
 	if (items.length <= limit) return items as T[];

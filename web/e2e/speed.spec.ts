@@ -198,26 +198,7 @@ for (const delay of [300, 2000]) {
 		for (const round of [1, 2]) {
 			for (const p of PAGES) {
 				const measured = await shifts();
-				const prof = p.name === 'Großprojekt' ? await page.context().newCDPSession(page) : null;
-				if (prof) {
-					await prof.send('Profiler.enable');
-					await prof.send('Profiler.start');
-					await page.evaluate(() => new PerformanceObserver((l) => l.getEntries().forEach((e) => console.log(`PROF longtask ${Math.round(e.duration)} at ${Math.round(e.startTime - performance.now())}`))).observe({ type: 'longtask' }));
-					page.on('console', (m) => m.text().startsWith('PROF') && console.log(m.text()));
-				}
 				const ms = await timeTo(p.open, p.ready);
-				if (prof) {
-					const { profile } = await prof.send('Profiler.stop');
-					const self = new Map<string, number>();
-					const byID = new Map(profile.nodes.map((n) => [n.id, n]));
-					profile.samples?.forEach((id, i) => {
-						const f = byID.get(id)!.callFrame;
-						const key = `${f.functionName || '(anon)'} ${f.url.split('/').pop()}:${f.lineNumber}:${f.columnNumber}`;
-						self.set(key, (self.get(key) ?? 0) + (profile.timeDeltas![i] ?? 0) / 1000);
-					});
-					console.log(`PROF ${delayMs} ${[...self].sort((a, b) => b[1] - a[1]).slice(0, 14).map(([k, v]) => `${Math.round(v)}ms ${k}`).join(' | ')}`);
-					console.log('PROF dom', await page.evaluate(() => JSON.stringify({ board: document.querySelectorAll('[data-testid="board-card"]').length, lines: document.querySelectorAll('[data-testid="task-item"]').length, nodes: document.querySelectorAll('*').length })));
-				}
 				revisit[p.name] = Math.min(ms, revisit[p.name] ?? ms);
 				console.log(`speed revisit ${delay}ms ${p.name} ${ms} round ${round}`);
 				await quiet();

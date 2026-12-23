@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { prefetchTask } from '#lib/cardData.js';
-	import { firstOf, nearEnd, PAGE as LONG_PAGE } from '#lib/longList.js';
+	import { firstOf, nearEnd, LANE_PAGE } from '#lib/longList.js';
 	import { uniqueKeys } from '#lib/keys.js';
 	import { fade } from 'svelte/transition';
 	import { flip } from 'svelte/animate';
@@ -78,8 +78,8 @@
 	};
 	/** Cards drawn per lane so far (`longList`). */
 	let limits = $state<Record<string, number>>({});
-	const limitOf = (lane: Lane) => limits[lane.laneKey] ?? LONG_PAGE;
-	const showMore = (lane: Lane) => (limits[lane.laneKey] = limitOf(lane) + LONG_PAGE);
+	const limitOf = (lane: Lane) => limits[lane.laneKey] ?? LANE_PAGE;
+	const showMore = (lane: Lane) => (limits[lane.laneKey] = limitOf(lane) + LANE_PAGE);
 	const laneTitle = (lane: Lane) => (lane.laneKey === 'none' ? t('board.noColumn') : lane.name);
 	const laneAdd = (lane: Lane) => real || lane.key === 'open';
 
