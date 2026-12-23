@@ -197,7 +197,7 @@ jobs:
         working-directory: web
         run: npm ci --no-audit --no-fund && npm run build && npx playwright install --with-deps chromium
       - name: Run the spec
-        run: SIGN_IN_SHOTS="$RUNNER_TEMP/sign-in-shots" E2E_WEB_ROOT=web/build scripts/e2e-ci.sh "ghcr.io/${GITHUB_REPOSITORY,,}-backend:latest" sign-in-help-design:chromium
+        run: SIGN_IN_SHOTS="$RUNNER_TEMP/sign-in-shots" E2E_WEB_ROOT=web/build scripts/e2e-ci.sh "ghcr.io/${GITHUB_REPOSITORY,,}-backend:latest" sign-in-help-design:chromium passkey-flow:chromium oauth-consent:chromium invite-link:chromium mandate-relogin:chromium github-connect:chromium navigation:chromium pwa-verstaendlich:chromium account-lock:chromium settings-pages:chromium ui-nav:chromium
       - name: Keep the sign-in and help pictures
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
