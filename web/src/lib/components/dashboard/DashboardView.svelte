@@ -259,7 +259,7 @@
 	{:else if !numbers && !centerFailed}{@render skeleton()}
 	{:else if !numbers}{@render failed(loadCenter)}
 	{:else if id === 'openTasks'}
-		{#if numbers.open + numbers.done === 0}{@render empty(t('dash.open.empty'))}
+		{#if numbers.open + numbers.done === 0}{@render empty(t('dash.done.empty'))}
 		{:else}
 			{@const label = t(`dash.done.${range}`)}
 			<DotDisplay
