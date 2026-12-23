@@ -1246,6 +1246,12 @@ Schlägt die Buchung fehl, wird nur gewarnt (Betrag im Log), ohne Wiederholung; 
 - Farbwerte weichen an drei Stellen vom Entwurf ab (`text-3`, `ok`, `warn`, `bad` etwas kräftiger), damit 4,5:1 auf allen Flächen gilt, auch auf Überfahr-Flächen (`web/tests/design-tokens.test.ts`).
 - Fließtext bleibt bei 15 px (Entwurf 14 px): keine Umbrüche auf allen Seiten auf einmal; die Unterkarten entscheiden je Bereich.
 
+## 23.12.2026: „Aufgaben“ fragt die Datenbank nicht mehr je Karte (Karte 39D94974, f-8c147932)
+
+- `today`, `upcoming`, `up-next` und `board` (REST und MCP) lesen Termine und Abhängigkeiten gebündelt; die Fälligkeit filtert die Datenbank. Grund: rund 1000 Einzelabfragen bei 2600 Karten, live 8,9 bis 11,2 s für „Heute“. Inhalt und Reihenfolge bleiben gleich, das prüft ein Test gegen die alte Einzelabfrage.
+- Termine werden über das Projekt der Karte gelesen, nicht über Listen von Karten-IDs und nicht über den Status. Grund: eine Abfrage statt vieler Abschnitte, und eine Karte, die zwischen den beiden Lesevorgängen erledigt wird, verliert ihren Termin nicht.
+- `PlanningQueryCountTests` verlangt für `today`, `upcoming`, `up-next`, `board`, `now` und `feed` dieselbe Abfragezahl bei 35 und 175 Karten.
+
 ## 23.12.2026: Auch das Holen ohne GitHub-App startet vom zuletzt hochgeladenen Stand (Karte C9EAE63B)
 
 - Entscheidung: `pull_server_changes` und `POST .../pull` nennen `startCommits`; die älteste gemeinsame Basis bildet, wer den Branch anlegt (`scripts/deploy-pull-apply.py`, sonst der Agent von Hand). Auswahl der Commits wie beim Pull Request (eine Funktion). `baseCommit` bleibt der verglichene Stand.
