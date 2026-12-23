@@ -205,14 +205,14 @@ test('Z5 and barge-in: the brain speaks, the person talks over it, the voice sto
 	const cancelsBefore = (await receivedByMock('response.cancel')).length;
 	await talksOver('b1');
 	await expect(screen()).toHaveAttribute('data-playing', 'false', { timeout: 1_000 });
-	await expect(status()).toHaveText('Ich höre zu');
 	await expect.poll(count('response.cancel')).toBe(cancelsBefore + 1);
 	// OpenAI learns how much was heard (card A7BD2F61), so its history does not hold the rest.
 	const cut = async () => (await receivedByMock('conversation.item.truncate')).at(-1);
 	await expect.poll(cut).toMatchObject({ item_id: 'item_live', content_index: 0 });
 	expect((await cut())?.audio_end_ms).toBeLessThan(3000);
-	// The reply to those words.
+	// The reply to those words; after it the phone listens again.
 	await provider({ type: 'response.created', response: {} }, { type: 'response.done', response: {} });
+	await expect(status()).toHaveText('Ich höre zu');
 	// Z2: the answer is generated, the phone still plays it.
 	await provider(
 		{ type: 'response.created', response: {} },
