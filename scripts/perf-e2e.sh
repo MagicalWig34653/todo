@@ -38,8 +38,10 @@ done
 
 DATABASE_DRIVER=mariadb E2E_MARIADB_CONTAINER="$NAME-db" DB_PASSWORD="$PASSWORD" DB_NAME=todo \
   python3 "$ROOT/scripts/e2e_lib.py" "Perf" > "$WORK/session"
-python3 "$ROOT/scripts/perf-e2e.py" seed "$BASE" "$WORK/session" "$WORK/state.json"
-python3 "$ROOT/scripts/perf-e2e.py" measure "$BASE" "$WORK/session" "$WORK/state.json" "$WORK/measure.json" \
+SESSION="$(cat "$WORK/session")"
+export DB_ROOT_PASSWORD="$PASSWORD" # query counter of `measure`
+python3 "$ROOT/scripts/perf-e2e.py" seed "$BASE" "$SESSION" "$WORK/state.json"
+python3 "$ROOT/scripts/perf-e2e.py" measure "$BASE" "$SESSION" "$WORK/state.json" "$WORK/measure.json" \
   --compact --db-container "$NAME-db"
-python3 "$ROOT/scripts/perf-e2e.py" load "$BASE" "$WORK/session" "$WORK/state.json" "$WORK/load.json" --compact
+python3 "$ROOT/scripts/perf-e2e.py" load "$BASE" "$SESSION" "$WORK/state.json" "$WORK/load.json" --compact
 python3 "$ROOT/scripts/perf-e2e.py" check "$WORK/measure.json" "$WORK/load.json"
