@@ -57,9 +57,12 @@
 	let calm = false;
 	let today = $state<number | null>(null);
 
+	// Without the wide gamut colour space the canvas clips the Display P3 tokens to sRGB.
+	const context2d = () => canvas?.getContext('2d', { colorSpace: 'display-p3' });
+
 	function draw(now: number) {
 		frame = 0;
-		const context = canvas?.getContext('2d');
+		const context = context2d();
 		if (!canvas || !context) return;
 		const style = getComputedStyle(canvas);
 		const ink = style.getPropertyValue('--screen-ink');
@@ -131,7 +134,7 @@
 		const width = canvas.clientWidth;
 		canvas.width = width * ratio;
 		canvas.height = HEIGHT * ratio;
-		canvas.getContext('2d')?.setTransform(ratio, 0, 0, ratio, 0, 0);
+		context2d()?.setTransform(ratio, 0, 0, ratio, 0, 0);
 		columns = Math.floor(width / SPACING);
 		dots = Array.from({ length: columns * ROWS }, (_, i) => dots[i] ?? { r: 1, v: 0 });
 		kick();
