@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { createApi } from '../src/lib/api.js';
-import { forgetHandled } from '../src/lib/handled.js';
+import { forgetHandled, noteWrite, withoutHandled } from '../src/lib/handled.js';
 
 // Card 2ECC9F8C: what was answered or decided must never come back, however old the answer that still carries it is.
 const reply = (body: unknown) => Response.json(body);
@@ -30,6 +30,13 @@ function staleServer() {
 
 describe('handled things stay gone', () => {
 	afterEach(() => forgetHandled());
+
+	it('keeps the chat of an answered question and a decided review: a comment only refers to it', () => {
+		noteWrite('POST', '/v1/questions/q1/answer', {}, { id: 'q1' });
+		noteWrite('POST', '/v1/tasks/t1/review/decision', {}, { id: 'r1' });
+		const chat = [{ id: 'c1', body: 'Variante B gewählt', reviewID: 'r1' }, { id: 'c2', body: 'Ja', questionID: 'q1' }];
+		expect(withoutHandled(chat)).toEqual(chat);
+	});
 
 	it('drops an answered question from every later answer of the server', async () => {
 		const api = staleServer();

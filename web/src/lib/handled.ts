@@ -35,7 +35,7 @@ export function noteWrite(method: string, url: string, sent: unknown, result: un
 	if (p === '/reviews/decisions') for (const r of (sent as { reviewIDs?: string[] } | undefined)?.reviewIDs ?? []) reviews.add(r);
 }
 
-type Entry = { id?: unknown; version?: unknown; state?: unknown; questionID?: unknown; reviewID?: unknown; taskID?: unknown; task?: { id?: unknown } };
+type Entry = { id?: unknown; kind?: unknown; version?: unknown; state?: unknown; questionID?: unknown; reviewID?: unknown; taskID?: unknown; task?: { id?: unknown } };
 
 /** Whether a list entry still offers something that was dealt with. */
 function handled(value: unknown): boolean {
@@ -45,8 +45,9 @@ function handled(value: unknown): boolean {
 	if (removed.has(id) || removed.has(e.taskID as string) || removed.has(e.task?.id as string)) return true;
 	if (e.state === 'open' && questions.has(id)) return true;
 	if (e.state === 'pending' && reviews.has(id)) return true;
-	if (typeof e.questionID === 'string' && questions.has(e.questionID)) return true;
-	if (typeof e.reviewID === 'string' && reviews.has(e.reviewID)) return true;
+	// Only entries that offer the question or review: a chat line or an attachment merely refers to it and stays.
+	if (e.kind === 'question' && questions.has(e.questionID as string)) return true;
+	if (e.kind === 'review' && reviews.has(e.reviewID as string)) return true;
 	return (id.startsWith('question:') && questions.has(id.slice(9))) || (id.startsWith('review:') && reviews.has(id.slice(7)));
 }
 

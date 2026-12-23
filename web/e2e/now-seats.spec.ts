@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { recordPageErrors } from './support/pageErrors';
 import { signedInPage } from './support/session';
 import { seedNow, type NowIds } from './support/nowSeed';
+import { forgetPages } from './support/device';
 import { waitForStableVisuals } from './support/visuals';
 
 // Card DF6045E5: "Jetzt" shows the seats on top and its former content below, and is a fixed entry of the navigation
@@ -131,6 +132,7 @@ test('while loading, placeholders stand where the content will be, without visib
 		await held;
 		await route.continue();
 	});
+	await forgetPages(page);
 	await page.goto('/now');
 	for (const name of ['seats-loading', 'now-loading']) {
 		await expect(page.getByTestId(name).locator('[data-placeholder]').first()).toBeVisible();
