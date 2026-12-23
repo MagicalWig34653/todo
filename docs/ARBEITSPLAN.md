@@ -2,7 +2,7 @@
 
 ## Checkpoint 23.12.2026 – Politurrunde: zuerst das Board (`3B035C44`, f-df12ddf4)
 
-Board, Projektkopf, Seitenleiste und Handy-Leiste folgen dem Entwurf `v3-board-grey`/`ios-app-4`. Nächster Schritt nach Linos Ja: die übrigen Seiten gegen den Katalog vergleichen, dabei `ui-accent` in `tabs`, `switch`, `dial`, Kalender und Pipeline auf die Farbregel umstellen und den braunen Seitenstreifen in „Jetzt“ entfernen.
+Board, Projektkopf, Seitenleiste und Handy-Leiste folgen dem Entwurf `v3-board-grey`/`ios-app-4`. Nächster Schritt nach Linos Ja: die übrigen Seiten gegen den Katalog vergleichen, dabei `ui-accent` in `tabs`, `switch`, `dial`, Kalender und Pipeline auf die Farbregel umstellen. Die Befunde der ersten Abnahme sind mit PR #304 bearbeitet; offen bleibt Akzentauswahl und Leuchteffekt (PR #298, `92A55DE9`).
 
 ## Checkpoint 23.12.2026 – Abnahme-Nacharbeit Übersicht (`6D4BB1C9`, f-5a71eaa0)
 
