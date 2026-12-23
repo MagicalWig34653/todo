@@ -142,6 +142,7 @@
 - [22.12.2026: Gestaltung der ganzen App, Grundlage (f-7e01a5b0)](#22122026-gestaltung-der-ganzen-app-grundlage-karte-gestaltung-der-ganzen-app-f-7e01a5b0)
 - [22.12.2026: Überfahren nutzt überall die Fläche `hover` (Karte 2BBC71DF)](#22122026-überfahren-nutzt-überall-die-fläche-hover-karte-2bbc71df)
 - [22.12.2026: Eine „erledigt“-Zeile je erledigter Karte im PWA-Projekt-Chat (Karte 6CE66748)](#22122026-eine-erledigt-zeile-je-erledigter-karte-im-pwa-projekt-chat-karte-6ce66748)
+- [23.12.2026: Deploy-Reiter im neuen Design (Karte 1115D023)](#23122026-deploy-reiter-im-neuen-design-karte-1115d023)
 - [23.12.2026: Umschalter der Projektseite zeigt wieder alle Ansichten (Karte 021B3BA3)](#23122026-umschalter-der-projektseite-zeigt-wieder-alle-ansichten-karte-021b3ba3-f-dc90fda2)
 
 ## Bestätigte Nutzervorgaben
@@ -1353,6 +1354,16 @@ Konzept `docs/konzept-regelwerk.md`, noch nicht gebaut; F1–F7 darin entscheide
 - Die Tasten der Fluss-Ansicht sind Katalog-Tasten, ihre mehrzeilige Form steht weiter im Stil der Ansicht (global benannte Klassen). Grund: die Anordnung ist geprüft und soll gleich bleiben.
 - Der Zweig enthält die noch nicht gemergten Bausteine aus `brain/v2-catalog` (Status, Schalter, Ticks, Rundanzeige u. a.). Grund: ohne sie hätte die Seite eigene Teile gebraucht; die Dateien selbst wurden hier nicht geändert.
 
+## 23.12.2026: Deploy-Reiter im neuen Design (Karte 1115D023)
+
+- Entscheidung:
+  - Punkte-Display zwischen Übertragen-Leiste und Dateiliste: Zahl der unterschiedlichen Dateien, je ein beschrifteter Punktebalken (Neu, Geändert, Nur Server, Gesperrt, Konflikt in Gelb), gezählt wie die Zeilen. Am Handy ohne Punktefeld, damit Taste und erste Datei im ersten Bild bleiben.
+  - Zielwahl und Dateifilter sind Katalog-Tasten in einer Mulde, nicht der Baustein `segmented`: lange Zielnamen und fünf Filter mit Zahlen müssen umbrechen statt abzuschneiden.
+  - Die Taste zum Schreiben auf Produktiv bleibt gefüllt rot (aus den gemeinsamen Farbwerten).
+  - `WaitingDeploys` liegt zwar in `components/deploy/`, gehört aber zu „Für dich“, Übersicht und Zentrale und wird mit diesen Seiten umgebaut.
+  - Nachtrag (f-48e16229): Kein Orange auf der Deploy-Seite. Verweise stehen in der Textfarbe, „Nur Server“, „Wiederherstellen“ und „Test“ als umrandete Marke, Auswahl und Fokus neutral. Grund: Maßstab der Board-Politur (3B035C44, „Orange nur für die Sprechtaste“).
+- Grund: Vorlage v2 (Punkte und Gerät) bei unveränderten Funktionen.
+
 ## 22.12.2026: Orange als Akzent, Status als Ampel
 
 - Bestätigt (Lino 22.12.2026, 20:58): Hauptakzent ist `#ff4f1f` für alle, die eigene Wahl bleibt; Status als Ampel, das Rot kühler und dunkler als der Akzent. Sprechtaste orange.
@@ -1371,6 +1382,10 @@ Konzept `docs/konzept-regelwerk.md`, noch nicht gebaut; F1–F7 darin entscheide
 - Status als Ampel mit Wort: „Überfällig“ und „Blockiert“ rot, wartet auf Entscheidung gelb, offene Aufgabe grau.
 - Die Antwort- und Review-Bausteine in `components/overview/` werden auch vom Kartenfenster und vom Projekt-Überblick genutzt und sehen dort jetzt genauso aus (eine Umsetzung).
 - Der Umschalter „Nur an mich / Ganzes Team“ ist der Katalog-Umschalter; Tests finden ihn über die Beschriftung statt über eigene Test-IDs.
+
+## 22.12.2026: Seiten außerhalb des Arbeitsbereichs im neuen Design (`C6A0549B`)
+
+- Technisch entschieden: Für Anmeldung, Einrichtung, Wiederherstellung und Zustimmung gibt es keine Vorlage v2. Sie nutzen denselben Aufbau wie das Gerät: Gehäuse (`.device`), Punkte-Bildschirm (`surface-screen`) mit dem Logo, darunter ein Modul (`Card`). Kein neuer Schmuck außerhalb des Katalogs.
 
 ## 22.12.2026: Neue Katalogbausteine (Karte 92A55DE9, f-04a811c8)
 

@@ -4,6 +4,7 @@
 	import { parseMarkdown } from '#lib/miniMarkdown.js';
 	import MarkdownInline from '#lib/components/card/MarkdownInline.svelte';
 	import MarkdownTable from '#lib/components/card/MarkdownTable.svelte';
+	import { Card } from '#lib/components/ui/card/index.js';
 	import { Select } from '#lib/components/ui/select/index.js';
 
 	let doc = $state<ManualDoc | null>(null);
@@ -18,15 +19,16 @@
 			() => (failed = true)
 		);
 	});
-	const blocks = $derived(doc ? parseMarkdown(doc.content) : []);
+	// HTML comments (the version marker) are for agents; the version is shown above in words.
+	const blocks = $derived(doc ? parseMarkdown(doc.content.replace(/<!--[\s\S]*?-->/g, '')) : []);
 </script>
 
 <div class="flex flex-col gap-4" data-testid="agent-manual">
 	<p class="text-muted-foreground text-sm">{t('manual.intro')}</p>
 	{#if failed}
-		<p class="bg-muted/60 rounded-lg px-3 py-2 text-sm" role="alert">{t('manual.failed')}</p>
+		<p class="surface-well text-destructive rounded-xl px-3.5 py-3 text-sm" role="alert">{t('manual.failed')}</p>
 	{:else if !doc}
-		<p class="text-muted-foreground text-sm">{t('manual.loading')}</p>
+		<Card loading />
 	{:else}
 		<div class="flex flex-wrap items-center gap-3 text-sm">
 			<span class="text-muted-foreground" data-testid="manual-version">{t('manual.version', { version: String(doc.version) })}</span>
@@ -37,7 +39,7 @@
 				</Select>
 			</label>
 		</div>
-		<article class="bg-card flex min-w-0 flex-col gap-3 rounded-xl border p-4 text-sm shadow-card [overflow-wrap:anywhere] sm:p-5" data-testid="manual-content">
+		<Card class="flex flex-col gap-3 text-sm [overflow-wrap:anywhere] sm:p-5" data-testid="manual-content">
 			{#each blocks as b, i (i)}
 				{#if b.kind === 'heading'}
 					<h3 class={b.level === 1 ? 'text-lg font-semibold' : 'text-base font-semibold'}><MarkdownInline parts={b.inline} /></h3>
@@ -48,9 +50,9 @@
 				{:else if b.kind === 'table'}
 					<MarkdownTable head={b.head} rows={b.rows} />
 				{:else}
-					<pre class="bg-muted overflow-x-auto rounded-lg p-3 text-xs"><code>{b.text}</code></pre>
+					<pre class="surface-well overflow-x-auto rounded-xl p-3 font-mono text-xs"><code>{b.text}</code></pre>
 				{/if}
 			{/each}
-		</article>
+		</Card>
 	{/if}
 </div>
