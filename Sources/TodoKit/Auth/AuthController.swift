@@ -262,6 +262,8 @@ struct AuthController: RouteCollection {
             try await UserSession.query(on: req.db).filter(\.$tokenHash == AuthSupport.hash(token)).delete()
         }
         let response = Response(status: .noContent)
+        // Attachments the browser kept for this account must not outlive the session.
+        response.headers.replaceOrAdd(name: "Clear-Site-Data", value: "\"cache\"")
         response.cookies[AuthSupport.cookieName] = HTTPCookies.Value(
             string: "", expires: Date(timeIntervalSince1970: 0), maxAge: 0, path: "/",
             isSecure: req.application.settings.secureCookies, isHTTPOnly: true, sameSite: .strict)

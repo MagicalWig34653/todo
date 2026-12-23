@@ -5,6 +5,7 @@
 TODO_IMAGE_TAG	Image und Replikate	text:imagetag	edge			128		envOnly	0	Tag des Backend-Images (ghcr.io/magicalwig34653/todo-backend). Besser ein fester Tag (sha-<Commit>) als edge; update.sh setzt ihn.
 BACKEND_REPLICAS	Image und Replikate	int	3		1	50		envOnly	0	Anzahl der API-Replikate (stack.yaml).
 BACKEND_PORT	Image und Replikate	int	38080		1	65535		envOnly	0	Veröffentlichter Ingress-Port der API (davor gehört ein TLS-Reverse-Proxy).
+DB_CONNECTIONS	Datenbank	int			1	1000		envOnly	0	Datenbankverbindungen je API-Replikat (leer: 32). Replikate mal Wert muss unter max_connections der MariaDB bleiben.
 BACKEND_CPU_LIMIT	Image und Replikate	number	0	CPUs	0	256		envOnly	0	CPU-Limit je Replikat (0 = unbegrenzt).
 BACKEND_MEMORY_LIMIT	Image und Replikate	text:memlimit	0			16		envOnly	0	Speicher-Limit je Replikat, z. B. 512M (0 = unbegrenzt).
 TODO_STACK	Image und Replikate	text:stackname	todo			31		envOnly	0	Name des Swarm-Stacks (Dienste <name>_backend, <name>_migrate); setup.sh trägt ihn ein, update.sh liest ihn.

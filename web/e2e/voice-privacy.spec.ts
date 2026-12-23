@@ -178,7 +178,8 @@ test('export contains the channel messages and the voice privacy state', async (
 });
 
 test('screenshots light and dark (1280, 390, 320, 320 at 200 % text) without overflow', async () => {
-	const bg = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+	// Phone: the colour stands on the root, wider: on the body.
+	const bg = () => page.evaluate(() => [document.documentElement, document.body].map((el) => getComputedStyle(el).backgroundColor).join(' '));
 	const shoot = async (scheme: 'light' | 'dark', name: string) => {
 		await page.emulateMedia({ colorScheme: scheme });
 		await expect(page.getByTestId('voice-privacy')).toBeVisible();

@@ -181,6 +181,15 @@ struct AttachmentService: Sendable {
     }
 
     func complete(_ id: UUID, user: User, db: any Database) async throws -> AttachmentDTO {
+        let dto = try await finish(id, user: user, db: db)
+        // The small preview is ready when the file first shows up; a failure here only delays it to the first view.
+        if let a = try await Attachment.find(id, on: db) {
+            _ = try? await ThumbnailStore.thumbnail(for: a, service: self, db: db)
+        }
+        return dto
+    }
+
+    private func finish(_ id: UUID, user: User, db: any Database) async throws -> AttachmentDTO {
         try await db.transaction { db in
             try await lockRow(table: Attachment.schema, id: id, on: db)
             guard let a = try await Attachment.find(id, on: db) else { throw Abort(.notFound) }

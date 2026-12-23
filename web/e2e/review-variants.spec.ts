@@ -5,6 +5,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { signedInPage } from './support/session';
 import { waitForStableVisuals } from './support/visuals';
+import { chooseMode } from './support/project';
 
 // Card 1D9C8B0C, stage 2 (PWA): review with variants, against the real backend. Needs a fresh backend database
 // (bootstrap happens here). Run on its own, one project at a time:
@@ -109,12 +110,7 @@ test.beforeAll(async ({ browser }) => {
 	projectID = (await post<{ id: string }>('/v1/projects', { name: 'ShowerNow' })).id;
 	// The management view lists the project in the account overview (same preparation as reviews-bulk).
 	await page.goto(`/project/${projectID}`);
-	if (!(await page.getByTestId('project-tabs').isVisible())) {
-		await page.getByTestId('display-menu').click();
-		await page.getByTestId('mode-management').click();
-		await page.keyboard.press('Escape');
-	}
-	await expect(page.getByTestId('project-tabs')).toBeVisible();
+	await chooseMode(page, 'management');
 
 	// V1: two variants with images (the main flow).
 	const v1 = await post<{ id: string }>('/v1/tasks', { projectID, title: 'Kartenwahl Regenvorhersage' });
@@ -571,7 +567,7 @@ test('dark scheme: texts, badge, variant cards, focus ring and the green choice 
 		const text: [string, Locator][] = [
 			['badge "Wahl nötig"', r.getByTestId('review-choice-badge')],
 			['hint line', r.getByTestId('review-variants-hint')],
-			['variant tag "Variante A"', card.locator('span.text-ui-accent-ink')],
+			['variant tag "Variante A"', card.locator('[data-slot="badge"]')],
 			['variant label', card.getByRole('heading', { level: 4 })],
 			['variant description', card.locator('p')],
 			['choose button text', card.getByTestId('review-variant-choose')],
@@ -583,9 +579,8 @@ test('dark scheme: texts, badge, variant cards, focus ring and the green choice 
 			report.push(`${name}: ${m.ratio} (${m.fg} on ${m.bg})`);
 			expect.soft(m.ratio, `dark text contrast: ${name}`).toBeGreaterThanOrEqual(4.5);
 		}
-		// The variant card against the row, and the focus indicators of the keyboard path (non-text contrast >= 3:1).
-		const cardBorder = await measure(card, 'border');
-		report.push(`card border: ${cardBorder.ratio}`);
+		// The focus indicators of the keyboard path (non-text contrast >= 3:1); the module card has no border, its ring is the outline.
+		const cardBaseline = await r.getByTestId('review-variant').nth(1).evaluate((el) => getComputedStyle(el).boxShadow);
 		const btn = choose(r, 'Wählen: Variante A, Eins A');
 		const baseline = await choose(r, 'Wählen: Variante B, Eins B').evaluate((el) => getComputedStyle(el).boxShadow);
 		await btn.focus();
@@ -595,8 +590,8 @@ test('dark scheme: texts, badge, variant cards, focus ring and the green choice 
 		await waitForStableVisuals(page);
 		const ring = await measure(btn, 'ring', baseline);
 		report.push(`focus ring of the button: ${ring.ratio} (${ring.fg} on ${ring.bg})`);
-		const focusedCard = await measure(card, 'border');
-		report.push(`card border while focused: ${focusedCard.ratio} (${focusedCard.fg} on ${focusedCard.bg})`);
+		const focusedCard = await measure(card, 'ring', cardBaseline);
+		report.push(`card ring while focused: ${focusedCard.ratio} (${focusedCard.fg} on ${focusedCard.bg})`);
 		expect.soft(Math.max(ring.ratio, focusedCard.ratio), 'a focus indicator reaches 3:1').toBeGreaterThanOrEqual(3);
 		expect.soft(focusedCard.ratio, 'focused card outline').toBeGreaterThanOrEqual(3);
 		expect.soft(ring.ratio, 'focus ring on the button').toBeGreaterThanOrEqual(3);

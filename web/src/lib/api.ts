@@ -797,13 +797,13 @@ export interface BrainChange {
 	/** End of the time to undo (round 3); absent on older servers. */
 	undo_until?: string;
 }
-/** A connection as a participant of a project (`GET /v1/projects/{id}/connections`); its role is the owner's role. */
 /** The connection a review card is handed to; all a person with the role "edit" learns about it. */
 export interface HandoverConnection {
 	grantID: string;
 	name: string;
 }
 
+/** A connection as a participant of a project (`GET /v1/projects/{id}/connections`); its role is the owner's role. */
 export interface ProjectConnection {
 	grantID: string;
 	name: string;
@@ -1079,7 +1079,7 @@ export interface CommandCenterParams {
 	timeZone?: string;
 }
 export interface DashboardTask { taskID: string; title: string; projectID: string; projectName: string; dueAt?: string | null; overdue: boolean; inProgress: boolean }
-export interface DashboardProject { projectID: string; name: string; done: number; total: number; onSchedule: boolean; stale: boolean }
+export interface DashboardProject { projectID: string; name: string; done: number; total: number; onSchedule: boolean; stale: boolean; daysLate?: number }
 export interface DashboardMilestone { milestoneID: string; projectID: string; projectName: string; title: string; dueAt: string; done: number; total: number; daysLeft: number }
 export interface DashboardSummary {
 	open: number;
@@ -1092,6 +1092,10 @@ export interface DashboardSummary {
 	nextMilestone?: DashboardMilestone | null;
 	/** Finished tasks per day, oldest first, today last; absent on older servers. */
 	donePerDay?: number[];
+	/** Per entry of `donePerDay`: finished after the due date. */
+	latePerDay?: number[];
+	/** Open tasks due on each coming day, tomorrow first. */
+	plannedPerDay?: number[];
 }
 export interface Question {
 	id: string;

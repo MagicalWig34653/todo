@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from './support/systemprotokolle';
 import { projectTree } from './support/areas';
 import { signedInPage } from './support/session';
+import { chooseMode, inProjectMenu, openDisplay, openView } from './support/project';
 
 // Needs a fresh backend database (bootstrap happens here). Run on its own, in any project (chromium, firefox, webkit, mobile-safari):
 //   E2E_BASE_URL=... npx playwright test e2e/menus-and-modes.spec.ts --project=webkit
@@ -59,17 +60,18 @@ for (const vp of viewports) {
 		await expect(page.locator('main')).toBeVisible({ timeout: 15_000 });
 		if (vp.fontPx) await page.addStyleTag({ content: `html { font-size: ${vp.fontPx}px !important; }` });
 
-		// Project page toolbar (top right): display menu and "more".
+		// The menu beside the project name holds everything that is not an everyday key.
 		let nav = await openDrawerIfNeeded();
 		await nav.getByTestId('project-item').getByRole('button', { name: 'Menüprojekt', exact: true }).first().click();
 		await expect(page.getByTestId('task-heading')).toHaveText('Menüprojekt');
-		for (const id of ['display-menu', 'project-more']) {
-			await page.getByTestId(id).click();
-			await expectInViewport(popover(), `${id} @${vp.name}`);
-			await page.keyboard.press('Escape');
-			await expect(page.getByTestId(id)).toBeFocused();
-			await expect(page.locator('div[role="dialog"]:not([aria-modal])')).toHaveCount(0);
-		}
+		await page.getByTestId('project-more').click();
+		await expectInViewport(popover(), `project-more @${vp.name}`);
+		// Also its last row can be reached.
+		await popover().getByTestId('role-chip').scrollIntoViewIfNeeded();
+		await expect(popover().getByTestId('role-chip')).toBeInViewport();
+		await page.keyboard.press('Escape');
+		await expect(page.getByTestId('project-more')).toBeFocused();
+		await expect(page.locator('div[role="dialog"]:not([aria-modal])')).toHaveCount(0);
 
 		// Account: avatar in the header on phones, name at the bottom of the sidebar on wide screens; it opens the settings
 		// directly (no popover since the acceptance of UX step 3).
@@ -85,8 +87,11 @@ for (const vp of viewports) {
 			await page.keyboard.press('Escape');
 		}
 		const item = nav.getByTestId('project-item').filter({ hasText: 'Menüprojekt' }).first();
-		await item.hover();
-		await item.getByRole('button', { name: 'Projektmenü: Menüprojekt' }).click();
+		// The key shows while the pointer is on the row; scrolling it into view may move the row away, then point again.
+		await expect(async () => {
+			await item.hover();
+			await item.getByRole('button', { name: 'Projektmenü: Menüprojekt' }).click({ timeout: 2000 });
+		}).toPass({ timeout: 20_000 });
 		await expectInViewport(popover(), `project item menu @${vp.name}`);
 		await page.keyboard.press('Escape');
 	});
@@ -97,12 +102,11 @@ test('board card menu stays inside a small viewport', async () => {
 	await page.goto('/');
 	const n = await openDrawerIfNeeded();
 	await n.getByTestId('project-item').getByRole('button', { name: 'Menüprojekt', exact: true }).first().click();
-	await page.getByTestId('display-menu').click();
-	await page.getByRole('dialog', { name: 'Anzeige' }).getByRole('button', { name: 'Board' }).click();
-	await page.keyboard.press('Escape');
+	await page.getByTestId('view-switch').getByRole('button', { name: 'Board', exact: true }).click();
 	const card = page.getByTestId('board-card').filter({ hasText: 'Eine Aufgabe' });
 	await expect(card).toBeVisible();
-	await card.getByRole('button', { name: /^Aktionen für/ }).first().click();
+	// A right click (on touch screens a long press) opens the menu of the card.
+	await card.click({ button: 'right' });
 	await expectInViewport(popover(), 'board card menu');
 	await page.keyboard.press('Escape');
 });
@@ -114,34 +118,34 @@ test('mode switch: classic hides project-management UI, management shows it, cho
 	await expect(page.getByTestId('task-heading')).toHaveText('Menüprojekt');
 
 	// New project without agent relation defaults to classic: no overview tab (the Deploy tab is always there).
+	await expect(await inProjectMenu(page, 'project-tab-deploy')).toBeVisible();
 	await expect(page.getByTestId('project-tab-overview')).toHaveCount(0);
-	await page.getByTestId('project-more').click();
 	await expect(page.getByTestId('milestones-open')).toHaveCount(0);
 	await page.keyboard.press('Escape');
 
-	await page.getByTestId('display-menu').click();
+	await openDisplay(page);
 	await expect(page.getByTestId('mode-classic')).toHaveAttribute('aria-pressed', 'true');
 	await expect(page.getByTestId('mode-hint')).toContainText('Reine Aufgabenliste');
 	await page.getByTestId('mode-management').click();
 	await page.keyboard.press('Escape');
-	await expect(page.getByTestId('project-tabs')).toBeVisible();
-	await page.getByTestId('project-tab-overview').click();
+	await expect(page.getByTestId('view-switch')).toBeVisible();
+	await openView(page, 'overview');
 	await expect(page.getByTestId('command-center')).toBeVisible();
-	await page.getByTestId('project-tab-tasks').click();
+	await openView(page, 'list');
 
 	// Persisted on the server (survives reload) ...
 	await page.reload();
 	await page.getByTestId('project-item').getByRole('button', { name: 'Menüprojekt', exact: true }).first().click();
-	await expect(page.getByTestId('project-tabs')).toBeVisible();
+	await expect(page.getByTestId('view-switch')).toBeVisible();
 	const all = await page.evaluate(async () => (await fetch('/v1/me/project-prefs')).json());
 	const prefs = all.items.find((p: { mode: string }) => p.mode === 'management');
 	expect(prefs).toMatchObject({ mode: 'management', modeSource: 'user' });
 
 	// ... and back to classic.
-	await page.getByTestId('display-menu').click();
-	await page.getByTestId('mode-classic').click();
-	await page.keyboard.press('Escape');
+	await chooseMode(page, 'classic');
+	await expect(await inProjectMenu(page, 'project-tab-deploy')).toBeVisible();
 	await expect(page.getByTestId('project-tab-overview')).toHaveCount(0);
+	await page.keyboard.press('Escape');
 });
 
 test('quick add: Q opens, chips appear live, Enter keeps the field open, Esc closes', async () => {
@@ -149,9 +153,7 @@ test('quick add: Q opens, chips appear live, Enter keeps the field open, Esc clo
 	await page.goto('/');
 	await page.getByTestId('project-item').getByRole('button', { name: 'Menüprojekt', exact: true }).first().click();
 	await expect(page.getByTestId('task-heading')).toHaveText('Menüprojekt');
-	await page.getByTestId('display-menu').click();
-	await page.getByRole('dialog', { name: 'Anzeige' }).getByRole('button', { name: 'Board', exact: true }).click();
-	await page.keyboard.press('Escape');
+	await page.getByTestId('view-switch').getByRole('button', { name: 'Board', exact: true }).click();
 	await expect(page.getByTestId('board')).toBeVisible();
 	await page.keyboard.press('q');
 	const input = page.getByTestId('quick-add').getByLabel('Titel', { exact: true });
@@ -176,7 +178,8 @@ test('quick add: Q opens, chips appear live, Enter keeps the field open, Esc clo
 	// The board card carries the parsed priority.
 	const card = page.getByTestId('board-card').filter({ hasText: 'Zahnarzt anrufen' });
 	await expect(card).toBeVisible();
-	await expect(card).toContainText('14:30');
+	// The front shows the day; the time stands in its title and in the card window.
+	await expect(card.getByTestId('card-due')).toHaveAttribute('title', /14:30/);
 	await expect(card).toContainText('dringend');
 	const id = await card.getAttribute('data-id');
 	const planning = await page.evaluate(async (i) => (await fetch(`/v1/planning/tasks/${i}`)).json(), id);
@@ -190,9 +193,7 @@ test('url routing: reload keeps the view, deep link, back button, unknown ids', 
 	await expect(page.getByTestId('dashboard')).toBeVisible();
 	await page.getByTestId('project-item').getByRole('button', { name: 'Menüprojekt', exact: true }).first().click();
 	await expect(page).toHaveURL(/\/project\/[0-9A-Fa-f-]+\/(list|board)$/);
-	await page.getByTestId('display-menu').click();
-	await page.getByRole('dialog', { name: 'Anzeige' }).getByRole('button', { name: 'Board' }).click();
-	await page.keyboard.press('Escape');
+	await page.getByTestId('view-switch').getByRole('button', { name: 'Board', exact: true }).click();
 	await expect(page).toHaveURL(/\/board$/);
 	const boardURL = page.url();
 	await page.reload();

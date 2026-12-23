@@ -1,0 +1,6 @@
+     × frames what waits for the person with a border, since surface classes override a ring 4ms
+     × keeps the description free of a border, so its measured height fits 1ms
+     × still explains on hover why the name cannot be changed 1ms
+     × does not box the arrow of an open section 2ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  4 failed | 4 passed (8)

@@ -116,7 +116,7 @@ async function scheme(p: Page, mode: 'light' | 'dark') {
 async function shot(p: Page, name: string, opts: { fullPage?: boolean; top?: boolean } = {}) {
 	if (!SHOTS) return;
 	if (opts.top) await p.evaluate(() => window.scrollTo(0, 0));
-	if ((p.viewportSize()?.width ?? 0) >= 1024) await expect(p.getByText('LAB', { exact: true }).first()).toBeVisible();
+	if ((p.viewportSize()?.width ?? 0) >= 1024) await expect(p.getByTestId('sidebar-teams')).toHaveText('Team LAB');
 	await p.screenshot({ path: `${SHOTS}/${name}.png`, fullPage: opts.fullPage ?? false });
 }
 

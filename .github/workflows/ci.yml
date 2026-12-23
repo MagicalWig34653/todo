@@ -15,8 +15,10 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  backend:
-    name: Backend (swift build/test, SQLite)
+  # Card 87DEF800: one job builds the App and the test binary once; the tests (in shards) and the E2E scripts take that build
+  # and run side by side.
+  backend-build:
+    name: Backend build
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-24.04
     # Google's pull-through mirror of Docker Hub (same digest): the runners' Docker Hub login failed for every pull (16.12.2026).
@@ -27,72 +29,110 @@ jobs:
       # archive.ubuntu.com carries the same noble-security suite.
       - name: Fetch security updates from archive.ubuntu.com
         run: sed -i 's|//security.ubuntu.com/|//archive.ubuntu.com/|g' /etc/apt/sources.list.d/ubuntu.sources
-      - name: Build
-        run: swift build
+      # Compiled dependencies, one entry per Package.resolved; our own sources are rebuilt on every run.
+      - uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with:
+          path: .build
+          key: swift-6.2-noble-${{ hashFiles('Package.resolved') }}
+      - name: Build (App and tests)
+        run: swift build --build-tests
       - name: Third-party notices match the resolved BoringSSL copies
         run: scripts/check-third-party-notices.sh
-      - name: Test (SQLite; MariaDB-only tests are skipped)
-        run: swift test
+      - name: Pack the built binaries
+        working-directory: .build/debug
+        shell: bash
+        run: |
+          shopt -s nullglob
+          strip --strip-debug App TodoPackageTests.xctest
+          tar -I 'gzip -1' -cf "$RUNNER_TEMP/backend-build.tar.gz" App TodoPackageTests.xctest ./*.resources
+          du -h "$RUNNER_TEMP/backend-build.tar.gz"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: backend-build
+          path: ${{ runner.temp }}/backend-build.tar.gz
+          compression-level: 0
+          retention-days: 1
+
+  backend-tests:
+    name: Backend tests (SQLite, shard ${{ matrix.shard }}/4)
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    needs: backend-build
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    # Google's pull-through mirror of Docker Hub (same digest): the runners' Docker Hub login failed for every pull (16.12.2026).
+    container: mirror.gcr.io/library/swift:6.2-noble
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: backend-build
+          path: ${{ runner.temp }}
+      - name: Unpack the built binaries
+        run: mkdir -p .build/debug && tar -xzf "$RUNNER_TEMP/backend-build.tar.gz" -C .build/debug
+      # MariaDB-only tests are skipped.
+      - name: Test (shard ${{ matrix.shard }}/4)
+        run: scripts/ci-test-shard.sh ${{ matrix.shard }} 4
+
+  backend-e2e:
+    name: Backend E2E (native backend, SQLite)
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    needs: backend-build
+    runs-on: ubuntu-24.04
+    # Google's pull-through mirror of Docker Hub (same digest): the runners' Docker Hub login failed for every pull (16.12.2026).
+    container: mirror.gcr.io/library/swift:6.2-noble
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      # security.ubuntu.com answered 404 for packages its own index lists, so the apt steps below failed (16.12.2026).
+      # archive.ubuntu.com carries the same noble-security suite.
+      - name: Fetch security updates from archive.ubuntu.com
+        run: sed -i 's|//security.ubuntu.com/|//archive.ubuntu.com/|g' /etc/apt/sources.list.d/ubuntu.sources
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: backend-build
+          path: ${{ runner.temp }}
+      - name: Unpack the built binaries
+        run: mkdir -p .build/debug && tar -xzf "$RUNNER_TEMP/backend-build.tar.gz" -C .build/debug
+      - name: Tools for the E2E scripts
+        run: apt-get update -qq && apt-get install -y -qq sqlite3 python3 python3-venv curl openssl uuid-runtime git openssh-client ffmpeg
       # Real backend + operator command `delete-account` (cards BCA27B3D, 69439B31); the scratch SQLite lives in RUNNER_TEMP.
       - name: Account deletion E2E (native backend, REST, delete-account)
-        run: |
-          apt-get update -qq && apt-get install -y -qq sqlite3 python3 curl openssl uuid-runtime
-          scripts/account-deletion-e2e.sh "$RUNNER_TEMP/account-deletion-e2e"
+        run: scripts/account-deletion-e2e.sh "$RUNNER_TEMP/account-deletion-e2e"
       # Operator commands with --yes through the real binary (card 300B3A20): settings rotate-key, push-test.
       - name: Operator commands E2E (--yes)
-        run: |
-          apt-get install -y -qq uuid-runtime openssl
-          scripts/operator-commands-e2e.sh "$RUNNER_TEMP/operator-commands-e2e"
+        run: scripts/operator-commands-e2e.sh "$RUNNER_TEMP/operator-commands-e2e"
       # Dot voice profile (card 29C9D538): real backend, the official MCP client with its own OAuth flow against /mcp/dot.
       - name: Dot voice profile E2E (official MCP client)
-        run: |
-          apt-get update -qq && apt-get install -y -qq sqlite3 python3 python3-venv curl openssl uuid-runtime
-          scripts/dot-e2e.sh "$RUNNER_TEMP/dot-e2e"
+        run: scripts/dot-e2e.sh "$RUNNER_TEMP/dot-e2e"
       # Project lists of other connections changed by a mandated connection (card E71B0FF1): real backend, REST + MCP with OAuth tokens.
       - name: Connection projects E2E (brain mandate, MCP)
-        run: |
-          apt-get update -qq && apt-get install -y -qq sqlite3 python3 curl openssl uuid-runtime
-          scripts/connection-projects-e2e.sh "$RUNNER_TEMP/connection-projects-e2e"
+        run: scripts/connection-projects-e2e.sh "$RUNNER_TEMP/connection-projects-e2e"
       # Overview block now, compact answer and ending a session status (card 692891DF): real backend, REST + MCP with an OAuth token, time shift via sqlite3.
       - name: Overview now E2E (now block, compact, ended sessions)
-        run: |
-          apt-get update -qq && apt-get install -y -qq sqlite3 python3 curl openssl uuid-runtime
-          scripts/overview-now-e2e.sh "$RUNNER_TEMP/overview-now-e2e"
+        run: scripts/overview-now-e2e.sh "$RUNNER_TEMP/overview-now-e2e"
       # Extended recurrence rules (card 21CF716D): weekdays, basis completion, monthDay; real backend, REST + MCP with an OAuth token.
       - name: Recurrence rules E2E (weekdays, completion basis, month day)
-        run: |
-          apt-get update -qq && apt-get install -y -qq sqlite3 python3 curl openssl uuid-runtime
-          scripts/recurrence-rules-e2e.sh "$RUNNER_TEMP/recurrence-rules-e2e"
+        run: scripts/recurrence-rules-e2e.sh "$RUNNER_TEMP/recurrence-rules-e2e"
       # Card pipeline, stage 1 (card 74EC341D): plan, approval, step states, brain mandate; real backend, REST + MCP with OAuth tokens.
       - name: Pipeline E2E (plan approval, step states)
-        run: |
-          apt-get update -qq && apt-get install -y -qq sqlite3 python3 curl openssl uuid-runtime
-          scripts/pipeline-e2e.sh "$RUNNER_TEMP/pipeline-e2e"
+        run: scripts/pipeline-e2e.sh "$RUNNER_TEMP/pipeline-e2e"
       # Cost efficiency (card 71FD73CF): usage reports via REST and MCP, hand-calculated summary, settings, account deletion.
       - name: Usage E2E (cost efficiency, report_usage)
-        run: |
-          apt-get update -qq && apt-get install -y -qq sqlite3 python3 curl openssl uuid-runtime
-          scripts/usage-e2e.sh "$RUNNER_TEMP/usage-e2e"
+        run: scripts/usage-e2e.sh "$RUNNER_TEMP/usage-e2e"
       # GitHub per person (card E51E8B8C): two people connect their own installation of the operator's app against a GitHub stand-in
       # and never see or use each other's; real backend, REST. (Pull requests from a real SFTP server need Docker: run locally.)
       - name: GitHub connect E2E (two people, own installations)
-        run: |
-          apt-get update -qq && apt-get install -y -qq sqlite3 python3 curl openssl git openssh-client
-          E2E_NO_SFTP=1 scripts/github-e2e.sh api "$RUNNER_TEMP/github-e2e"
+        run: E2E_NO_SFTP=1 scripts/github-e2e.sh api "$RUNNER_TEMP/github-e2e"
       # Responsibility (card 8B4BAC2E, ADR 0043): an agent assigns over MCP, "for me" delivers it to that person only; real backend, OAuth token.
       - name: Assignment E2E (responsibility, for me, MCP)
-        run: |
-          apt-get update -qq && apt-get install -y -qq sqlite3 python3 curl openssl uuid-runtime
-          scripts/assignment-e2e.sh "$RUNNER_TEMP/assignment-e2e"
+        run: scripts/assignment-e2e.sh "$RUNNER_TEMP/assignment-e2e"
       # Card 395200D3: SIGTERM with open long polls (swarm update): the waits are answered, the process ends with status 0.
       - name: Shutdown E2E (SIGTERM with open long polls)
-        run: |
-          apt-get update -qq && apt-get install -y -qq python3
-          scripts/shutdown-e2e.sh "$RUNNER_TEMP/shutdown-e2e"
-      # Scripts that were never run in CI before (card 55363CAD). Same pattern as above: real backend binary from the build step,
+        run: scripts/shutdown-e2e.sh "$RUNNER_TEMP/shutdown-e2e"
+      # Scripts that were never run in CI before (card 55363CAD). Same pattern as above: real backend binary from the build job,
       # scratch SQLite in RUNNER_TEMP. The voice scripts make their audio with ffmpeg here (afconvert on a Mac).
-      - name: Tools for the remaining E2E scripts
-        run: apt-get update -qq && apt-get install -y -qq sqlite3 python3 curl openssl uuid-runtime git ffmpeg
       # ADR 0030 step 2: real backend, REST + MCP with an OAuth token, a real M4A (ffmpeg here, afconvert on a Mac).
       - name: Channel brain E2E (voice messages, REST + MCP)
         run: scripts/channel-brain-e2e.sh "$RUNNER_TEMP/channel-brain-e2e"
@@ -177,6 +217,8 @@ jobs:
       # Every scripts/*-e2e.sh runs in a workflow or stands with a reason in scripts/e2e-ausnahmen.txt (card 55363CAD).
       - name: E2E scripts are registered
         run: scripts/test-e2e-registered.sh
+      - name: Backend test shards cover every test
+        run: scripts/test-ci-test-shard.sh
       - name: E2E accounts use the shared fixture helper
         run: scripts/test-e2e-account-fixtures.sh
       - name: settings.sh (menu, CLI, secrets, atomic write)

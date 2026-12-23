@@ -173,7 +173,7 @@ final class AttachmentTests: AttachmentTestBase {
             }, afterResponse: { res async in
                 XCTAssertEqual(res.status, .ok)
                 XCTAssertEqual(Data(res.body.readableBytesView), self.png)
-                XCTAssertEqual(res.headers.first(name: .cacheControl), "private, no-store")
+                XCTAssertEqual(res.headers.first(name: .cacheControl), "private, no-cache")
             })
             let foreign = try await b.json(.GET, "/v1/attachments/\(id)/\(suffix)", token: foreignToken)
             XCTAssertEqual(foreign.status, .notFound)
@@ -312,7 +312,7 @@ final class AttachmentTests: AttachmentTestBase {
             XCTAssertEqual(res.status, .ok)
             XCTAssertEqual(Data(res.body.readableBytesView), data)
             XCTAssertEqual(res.headers.first(name: .acceptRanges), "bytes")
-            XCTAssertEqual(res.headers.first(name: .cacheControl), "private, no-store")
+            XCTAssertEqual(res.headers.first(name: .cacheControl), "private, no-cache")
         })
         let from = 1024 * 1024 - 5, to = 1024 * 1024 + 9  // crosses a chunk boundary
         try await b.app.test(.GET, "/v1/attachments/\(id)/download", beforeRequest: { req in

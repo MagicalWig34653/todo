@@ -119,11 +119,11 @@ test.afterAll(async () => {
 	await page.context().close();
 });
 
-test('the way there: "Jetzt" in the sidebar or the tab bar (card DF6045E5)', async () => {
+test('the way there: "Jetzt" in the sidebar, on the phone from "Für dich" (card DF6045E5)', async () => {
 	for (const width of [390, 1280]) {
 		await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
-		await page.goto('/');
-		await page.getByTestId(width < 1024 ? 'tab-now' : 'area-now').click();
+		await page.goto(width === 390 ? '/for-you' : '/');
+		await (width === 390 ? page.getByTestId('for-you-more').getByRole('link', { name: /Jetzt/ }) : page.getByTestId('area-now')).click();
 		await expect(tile()).toContainText('Frei');
 	}
 	await page.goto('/seats');

@@ -1,17 +1,17 @@
 <script lang="ts">
-	import Bell from '@lucide/svelte/icons/bell';
 	import { api, type ProjectNotify } from '#lib/api.js';
 	import { t } from '#lib/i18n/index.js';
 	import { chipText, NOTIFY_CHANGED, onTabReturn } from '#lib/projectNotify.js';
 	import Dialog from './app/Dialog.svelte';
 	import ProjectNotifyPicker from './ProjectNotifyPicker.svelte';
 
-	/** Chip at the project ("Mitteilungen: Alles") that opens the picker in a dialog. */
-	let { projectID, name }: { projectID: string; name: string } = $props();
+	/** Picker of the project's notifications in a dialog; `text` is the current choice for the row in the project menu. */
+	let { projectID, name, text = $bindable('…') }: { projectID: string; name: string; text?: string } = $props();
 	let item = $state<ProjectNotify | null>(null);
 	let open = $state(false);
+	export const show = () => (open = true);
 
-	// The chip belongs to the project shown: load again when the project changes, and when any choice changes (a parent's choice
+	// The choice belongs to the project shown: load again when the project changes, and when any choice changes (a parent's choice
 	// reaches this project, too).
 	$effect(() => {
 		const id = projectID;
@@ -48,18 +48,11 @@
 			window.removeEventListener(NOTIFY_CHANGED, changed);
 		};
 	});
-	const text = $derived(item ? chipText(item) : '…');
+	$effect(() => {
+		text = item ? chipText(item) : '…';
+	});
 </script>
 
-<button
-	type="button"
-	class="hover:bg-accent focus-visible:ring-ring/40 inline-flex min-h-11 items-center gap-1.5 rounded-full border px-3 text-xs font-medium focus-visible:ring-2 focus-visible:outline-none sm:min-h-7 sm:px-2.5"
-	onclick={() => (open = true)}
-	data-testid="project-notify-open"
->
-	<Bell class="size-3.5" aria-hidden="true" />
-	<span class="[overflow-wrap:anywhere]">{t('pnotify.button', { label: text })}</span>
-</button>
 <Dialog bind:open title={t('pnotify.dialog', { name })} testid="project-notify-dialog">
 	{#if open}<ProjectNotifyPicker {projectID} onchange={(n) => (item = n)} />{/if}
 </Dialog>
