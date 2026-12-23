@@ -1494,5 +1494,5 @@ Die Fortschrittsstriche standen unten in „Details“ und am Handy hinter „We
 ## 23.12.2026: Umschalter der Projektseite zeigt wieder alle Ansichten (Karte 021B3BA3, f-dc90fda2)
 
 - **Entscheidung:** Am Rechner stehen Board, Liste, Überblick (nur Projektmanagement), Chat und Deploy (nur mit Deploy-Ziel) im Umschalter, am Handy Board, Liste, Chat. Im Menü „⋯“ steht nur, was nicht im Umschalter steht. Grund: Lino 23.12. („da fehlt Überblick und Deploy … und Chat“). Ändert den Eintrag „Projektkopf ist eine Zeile“ (3B035C44): Umschalter mehr als Board und Liste.
-- **Schmales Fenster:** Die Zahl der Segmente richtet sich nach der Breite des Projektkopfs (92 px je Segment, mindestens 3); hintere fallen ins Menü, die offene Ansicht bleibt immer im Umschalter.
+- **Schmales Fenster:** Die Zahl der Segmente richtet sich nach der Breite des Projektkopfs abzüglich der Taste „Neue Aufgabe“ (92 px je Segment, mindestens 3); hintere fallen ins Menü, die offene Ansicht bleibt immer im Umschalter.
 - **Nichts springt:** Ob ein Projekt ein Deploy-Ziel hat, merkt sich das Gerät im Ansichtsspeicher. Beim allerersten Besuch wird der Umschalter erst gezeichnet, wenn die Ziele gelesen sind (kein zusätzlicher Aufruf vor dem ersten Inhalt, Karte 2DAB7BBE).

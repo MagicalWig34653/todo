@@ -307,10 +307,14 @@
 			? ['board', 'list', ...(management ? (['overview'] as const) : []), 'chat', ...(hasTarget || switchPending ? (['deploy'] as const) : [])]
 			: ['board', 'list', 'chat']
 	);
-	/** Width of the head; the widest label ("Überblick") with its padding sets the width of every segment. */
+	/**
+	 * Width of the head and of the key beside the switch; the widest label ("Überblick") with its padding sets the width of
+	 * every segment (10 px for the well around them, 12 px between switch and key).
+	 */
 	let headWidth = $state(0);
+	let keyWidth = $state(0);
 	const SEGMENT_WIDTH = 92;
-	const room = $derived(ui.wide && headWidth ? Math.max(3, Math.floor((headWidth - 10) / SEGMENT_WIDTH)) : Infinity);
+	const room = $derived(ui.wide && headWidth ? Math.max(3, Math.floor((headWidth - (keyWidth && keyWidth + 12) - 10) / SEGMENT_WIDTH)) : Infinity);
 	const switchViews = $derived(fitViews(everyday, shownView, room));
 	const menuViews = $derived((['graph', ...(management ? ['overview'] : []), 'chat', 'deploy'] as (keyof typeof VIEW_ICON)[]).filter((v) => !switchViews.includes(v)));
 	function chooseView(next: View) {
@@ -512,7 +516,9 @@
 					<Segmented class="max-menu:w-full" label={t('display.view')} value={shownView} options={switchViews.map((v) => ({ value: v, label: t(VIEW_LABEL[v]) }))} extra={viewMark} onchange={chooseView} />
 				</div>
 			{/if}
-			<NewTaskKey locked={canEditTasks ? undefined : needText('addTask')} />
+			<div class="flex-none empty:hidden" bind:clientWidth={keyWidth}>
+				<NewTaskKey locked={canEditTasks ? undefined : needText('addTask')} />
+			</div>
 		</div>
 	</header>
 
