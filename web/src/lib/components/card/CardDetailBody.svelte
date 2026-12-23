@@ -803,7 +803,7 @@
 						<SideSection title={t('card.side.attachments')} testid="side-attachments">
 							<ul class="flex flex-wrap gap-2">
 								{#each images as img (img.id)}
-									<li><a href={img.url} target="_blank" rel="noopener" class="block"><img src={img.url} alt={img.label} class="size-14 rounded-lg border object-cover" loading="lazy" /></a></li>
+									<li><a href={img.url} target="_blank" rel="noopener" class="block"><img src={img.url} alt={img.label} class="surface-well size-14 rounded-lg object-cover" loading="lazy" /></a></li>
 								{/each}
 							</ul>
 						</SideSection>

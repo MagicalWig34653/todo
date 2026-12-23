@@ -97,7 +97,7 @@
 	<Textarea
 		bind:value={draft}
 		rows={1}
-		class="field-sizing-content min-h-0 min-w-0 resize-none bg-transparent! px-2 py-1 !text-[1.75rem] leading-tight font-normal tracking-tight shadow-none! [overflow-wrap:anywhere] hover:bg-accent! focus:bg-card! md:!text-[2.125rem]"
+		class="field-sizing-content min-h-0 min-w-0 resize-none bg-transparent! px-2 py-1 !text-[1.75rem] leading-tight font-normal tracking-tight shadow-none! [overflow-wrap:anywhere] hover:bg-accent! focus:bg-background! md:!text-[2.125rem]"
 		aria-label={t('card.title.edit')}
 		readonly={!editable}
 		data-testid="card-title"

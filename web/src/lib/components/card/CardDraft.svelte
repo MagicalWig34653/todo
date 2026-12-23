@@ -132,7 +132,7 @@
 					</div>
 				</div>
 				{#if preview}
-					<div class="min-h-40 rounded-lg border px-3 py-2">
+					<div class="surface-well min-h-40 rounded-2xl px-3 py-2">
 						{#if draft.description.trim()}<Markdown text={draft.description} />{:else}<p class="text-muted-foreground">{t('draft.previewEmpty')}</p>{/if}
 					</div>
 				{:else}

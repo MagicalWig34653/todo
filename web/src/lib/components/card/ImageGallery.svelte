@@ -65,7 +65,7 @@
 				{#each images as image, i (image.id)}
 					<Button
 						variant="ghost"
-						class={['size-16 overflow-hidden rounded-lg border p-0', i === index && 'ring-ui-accent ring-2'].filter(Boolean).join(' ')}
+						class={['surface-well size-16 overflow-hidden rounded-lg p-0', i === index && 'ring-ui-accent ring-2'].filter(Boolean).join(' ')}
 						aria-label={t('card.gallery.show', { label: image.label })}
 						aria-current={i === index}
 						onclick={() => (index = i)}
