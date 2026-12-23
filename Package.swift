@@ -17,7 +17,10 @@ let package = Package(
         .package(url: "https://github.com/swift-server/webauthn-swift.git", from: "1.0.0-beta.1"),
     ],
     targets: [
+        // Attachment preview images (vendored stb, public domain; licenses/stb).
+        .target(name: "CThumbnail", exclude: ["stb"]),
         .target(name: "TodoKit", dependencies: [
+            "CThumbnail",
             .product(name: "Vapor", package: "vapor"),
             .product(name: "Fluent", package: "fluent"),
             .product(name: "FluentMySQLDriver", package: "fluent-mysql-driver"),

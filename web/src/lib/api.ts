@@ -798,13 +798,13 @@ export interface BrainChange {
 	/** End of the time to undo (round 3); absent on older servers. */
 	undo_until?: string;
 }
-/** A connection as a participant of a project (`GET /v1/projects/{id}/connections`); its role is the owner's role. */
 /** The connection a review card is handed to; all a person with the role "edit" learns about it. */
 export interface HandoverConnection {
 	grantID: string;
 	name: string;
 }
 
+/** A connection as a participant of a project (`GET /v1/projects/{id}/connections`); its role is the owner's role. */
 export interface ProjectConnection {
 	grantID: string;
 	name: string;

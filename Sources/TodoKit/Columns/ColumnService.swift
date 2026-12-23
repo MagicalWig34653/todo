@@ -43,14 +43,24 @@ struct ColumnService: Sendable {
         return try await q.sort(\.$boardPosition).sort(\.$id).all()
     }
 
-    func board(_ projectID: UUID) async throws -> BoardResponse {
+    func board(_ projectID: UUID, page: TaskPage = TaskPage()) async throws -> BoardResponse {
         _ = try await access.project(projectID, role: .read)
         let cols = try await columns(of: projectID)
         let all = try await TodoTask.query(on: db).filter(\.$projectID == projectID).all()
         let planning = Dictionary(uniqueKeysWithValues: try await TaskPlanning.query(on: db)
             .filter(\.$id ~~ all.map { try $0.requireID() }).all().map { (try $0.requireID(), $0) })
         func dto(_ t: TodoTask) throws -> TaskDTO {
-            var d = try TaskDTO(t); d.planning = TaskPlanningSummary(planning[d.id]); return d
+            var d = try TaskDTO(t, compact: page.compact); d.planning = TaskPlanningSummary(planning[d.id]); return d
+        }
+        /// With `doneLimit`, only the last changed finished tasks of a list stay (order unchanged) and all are counted.
+        func finished(_ list: [TodoTask]) -> (tasks: [TodoTask], doneTotal: Int?) {
+            guard let limit = page.doneLimit else { return (list, nil) }
+            let done = list.filter { $0.status == "done" }
+            guard done.count > limit else { return (list, done.count) }
+            let kept = Set(done.sorted {
+                ($0.updatedAt ?? .distantPast, $0.id!.uuidString) > ($1.updatedAt ?? .distantPast, $1.id!.uuidString)
+            }.prefix(limit).map { $0.id! })
+            return (list.filter { $0.status != "done" || kept.contains($0.id!) }, done.count)
         }
         if cols.isEmpty {
             let ordered = try all.sorted {
@@ -58,9 +68,10 @@ struct ColumnService: Sendable {
                 return a == b ? $0.id!.uuidString < $1.id!.uuidString : a < b
             }
             let virtual = try ["open", "in_progress", "in_review", "done"].enumerated().map { (i, key) in
-                BoardColumn(id: nil, key: key, name: ["open": "Offen", "in_progress": "In Arbeit", "in_review": "In Prüfung", "done": "Erledigt"][key]!,
-                    color: nil, isDone: key == "done", position: i, version: nil,
-                    tasks: try ordered.filter { $0.status == key }.map(dto))
+                let shown = finished(ordered.filter { $0.status == key })
+                return BoardColumn(id: nil, key: key, name: ["open": "Offen", "in_progress": "In Arbeit", "in_review": "In Prüfung", "done": "Erledigt"][key]!,
+                    color: nil, isDone: key == "done", position: i, version: nil, tasks: try shown.tasks.map(dto),
+                    doneTotal: key == "done" ? shown.doneTotal : nil)
             }
             return BoardResponse(projectID: projectID, mode: "status", columns: virtual, unassigned: [])
         }
@@ -70,10 +81,13 @@ struct ColumnService: Sendable {
             }
         }
         let result = try cols.map { c in
-            BoardColumn(id: try c.requireID(), key: nil, name: c.name, color: c.color, isDone: c.isDone, position: c.position,
-                version: c.version, tasks: try ordered(c.id).map(dto))
+            let shown = finished(ordered(c.id))
+            return BoardColumn(id: try c.requireID(), key: nil, name: c.name, color: c.color, isDone: c.isDone, position: c.position,
+                version: c.version, tasks: try shown.tasks.map(dto), doneTotal: shown.doneTotal)
         }
-        return BoardResponse(projectID: projectID, mode: "columns", columns: result, unassigned: try ordered(nil).map(dto))
+        let rest = finished(ordered(nil))
+        return BoardResponse(projectID: projectID, mode: "columns", columns: result, unassigned: try rest.tasks.map(dto),
+            unassignedDoneTotal: rest.doneTotal)
     }
 
     // MARK: Column writes
