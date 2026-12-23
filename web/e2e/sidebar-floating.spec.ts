@@ -142,7 +142,7 @@ test('rail and panel move with the shared motion block: keys lift and sink, rows
 	const nav = page.locator('#main-nav');
 	const offset = (el: Element) => new DOMMatrix(getComputedStyle(el).transform === 'none' ? undefined : getComputedStyle(el).transform).m42;
 	const create = page.getByRole('button', { name: 'Neue Aufgabe', exact: true });
-	for (const key of [create, nav.getByTestId('account-menu'), nav.locator('.talk-cap')]) {
+	for (const key of [create, nav.getByTestId('account-menu'), nav.getByRole('button', { name: 'Benachrichtigungen', exact: true }), nav.locator('.talk-cap')]) {
 		await page.mouse.move(700, 700);
 		await expect.poll(() => key.evaluate(offset)).toBe(0);
 		await key.hover();
@@ -154,9 +154,9 @@ test('rail and panel move with the shared motion block: keys lift and sink, rows
 		await page.mouse.up();
 		expect(await key.evaluate((el) => parseFloat(getComputedStyle(el).transitionDuration))).toBeLessThanOrEqual(0.25);
 	}
-	// Menu rows, project rows, the bell and the small keys of the project list: lift on hover, sink when pressed.
+	// Menu rows, project rows and the small keys of the project list: lift on hover, sink when pressed.
 	const top = async (el: Locator) => (await el.boundingBox())!.y;
-	for (const row of [nav.getByTestId('area-tasks'), nav.getByTestId('project-item').first().locator('> div').first(), nav.getByRole('button', { name: 'Benachrichtigungen', exact: true }), nav.getByTestId('add-project')]) {
+	for (const row of [nav.getByTestId('area-tasks'), nav.getByTestId('project-item').first().locator('> div').first(), nav.getByTestId('add-project')]) {
 		await page.mouse.move(700, 700);
 		await page.waitForTimeout(400);
 		const rest = await top(row);

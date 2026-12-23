@@ -93,20 +93,29 @@
 	 * does not flip the decision back.
 	 */
 	let crowded = $state(false);
+	/** Still no room without the count: "n neu" becomes the bare number, its words stay in the tooltip and for the screen reader. */
+	let tight = $state(false);
 	let countWidth = 0;
+	let newWidth = 0;
 	function fitRow(row: HTMLElement) {
 		const measure = () => {
 			const name = row.querySelector<HTMLElement>('[data-testid=project-name]');
 			const count = row.querySelector<HTMLElement>('[data-testid=project-count]');
-			if (!name || !count) return void (crowded = false);
+			if (!name) return;
 			const btn = name.parentElement!;
-			if (!crowded) countWidth = count.getBoundingClientRect().width + parseFloat(getComputedStyle(count).marginLeft || '0');
+			if (!count) countWidth = 0;
+			else if (!crowded) countWidth = count.getBoundingClientRect().width + parseFloat(getComputedStyle(count).marginLeft || '0');
 			const kids = [...btn.children] as HTMLElement[];
+			const fresh = kids.find((k) => k.dataset.testid === 'project-chat-new');
+			if (fresh && !tight) newWidth = fresh.getBoundingClientRect().width;
+			const width = (k: HTMLElement) => (k === name ? name.scrollWidth : k.dataset.testid === 'shared-marker' ? 14 : k === fresh ? newWidth : k.getBoundingClientRect().width);
 			const gap = parseFloat(getComputedStyle(btn).columnGap || '0') || 0;
 			// The owner may shrink to its icon (14 px), so it needs only that much.
-			const need = kids.reduce((w, k) => w + (k === name ? name.scrollWidth : k.dataset.testid === 'shared-marker' ? 14 : k.getBoundingClientRect().width), gap * (kids.length - 1));
-			const room = btn.clientWidth - parseFloat(getComputedStyle(btn).paddingLeft || '0');
-			crowded = need > room - (crowded ? countWidth : 0) + 0.5;
+			const need = kids.reduce((w, k) => w + width(k), gap * (kids.length - 1));
+			/** What is there when the count has gone. */
+			const room = btn.clientWidth - parseFloat(getComputedStyle(btn).paddingLeft || '0') + (crowded ? 0 : countWidth);
+			tight = need > room + 0.5;
+			crowded = need > room - countWidth + 0.5;
 		};
 		const ro = new ResizeObserver(() => measure());
 		ro.observe(row);
@@ -208,7 +217,7 @@
 			{/if}
 			<!-- Shared rows: the owner name already pushes it right (ml-auto); no extra margin, so name, mark and count fit in one line. -->
 			<AttentionMark class={!mine && depth === 0 ? '' : 'ml-auto'} {mark} sum={chatNew > 0} testid="project-attention" />
-			<NewMark class={mark.count === 0 && (mine || depth > 0) ? 'ml-auto' : ''} count={chatNew} testid="project-chat-new" />
+			<NewMark class={mark.count === 0 && (mine || depth > 0) ? 'ml-auto' : ''} count={chatNew} compact={tight} testid="project-chat-new" />
 		</button>
 		{#if count > 0}<span class={['text-text-2 group-hover:hidden group-focus-within:hidden shrink-0 font-mono text-[13px] font-medium', crowded ? 'max-w-0 overflow-hidden' : 'ml-2']} data-testid="project-count" data-gave-way={crowded ? 'true' : undefined} title={openTasks}><span aria-hidden="true">{capCount(count, 99)}</span><span class="sr-only">{openTasks}</span></span>{/if}
 		<Popover

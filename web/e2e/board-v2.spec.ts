@@ -247,7 +247,7 @@ test('phone: two columns side by side, menus by touch, the bar covers little', a
 		await context.close();
 	}
 	const added = ((await (await page.request.get(`/v1/tasks?projectID=${projectID}`)).json()) as { id: string; title: string }[]).find((x) => x.title === 'Etiketten drucken')!;
-	expect((await page.request.delete(`/v1/tasks/${added.id}`)).ok()).toBeTruthy();
+	expect((await page.request.delete(`/v1/tasks/${added.id}`, json)).ok()).toBeTruthy();
 });
 
 test('a failed read of progress and questions is said and can be retried', async () => {
