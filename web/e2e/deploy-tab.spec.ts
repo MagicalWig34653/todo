@@ -363,23 +363,6 @@ test('a connection that could not be looked up is said as such and can be tried 
 	const result = view().getByTestId('deploy-branch-result');
 	await expect(result.getByTestId('deploy-branch-connection')).toHaveText(/die Übergabe an einen Agenten hat nicht geklappt/);
 	await expect(result).not.toContainText('keine Verbindung');
-	const shots = process.env.DEPLOY_HANDOVER_SHOTS;
-	if (shots) {
-		mkdirSync(shots, { recursive: true });
-		for (const [width, height] of [[1280, 900], [390, 844]]) {
-			for (const scheme of ['light', 'dark'] as const) {
-				await page.emulateMedia({ colorScheme: scheme });
-				await page.evaluate((dark) => document.documentElement.classList.toggle('dark', dark), scheme === 'dark');
-				await page.setViewportSize({ width, height });
-				await waitForStableVisuals(page);
-				await result.evaluate((e) => e.scrollIntoView({ block: 'center' }));
-				await page.screenshot({ path: join(shots, `uebergabe-fehler-${width}-${scheme}.png`) });
-			}
-		}
-		await page.emulateMedia({ colorScheme: 'light' });
-		await page.evaluate(() => document.documentElement.classList.remove('dark'));
-		await page.setViewportSize({ width: 1280, height: 900 });
-	}
 	await mockServer([pullRequestRule(branchPr)]);
 	await result.getByTestId('deploy-branch-retry-connection').click();
 	await expect(result.getByTestId('deploy-branch-connection')).toHaveText('Die Prüfkarte geht an die Verbindung „Claude Code (Agent)“.');
