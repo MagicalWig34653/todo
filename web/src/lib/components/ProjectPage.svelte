@@ -342,7 +342,7 @@
 		     Where not even the arrow fits (320 px, wide fonts at 360 px) it goes: it follows the room, not the screen. -->
 		{#if trail.length}
 			{@const parent = trail[trail.length - 1]}
-			<Button variant="ghost" size="icon-sm" class="hit-area hidden shrink-0 @min-[32px]:max-sm:inline-flex" aria-label={t('project.toParent', { name: parent.name })} onclick={() => onselect(parent.id)}>
+			<Button variant="ghost" size="icon-sm" class="hit-area hidden shrink-0 border-0 @min-[32px]:max-sm:inline-flex" aria-label={t('project.toParent', { name: parent.name })} onclick={() => onselect(parent.id)}>
 					<ChevronLeft class="size-5" aria-hidden="true" />
 				</Button>
 		{/if}
@@ -441,13 +441,12 @@
 	<header class="mb-4">
 		<div class="flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
 			<div class="min-w-0 flex-1 basis-64">
-				{#if done || waiting}
-					<p class="text-text-2 flex flex-wrap items-center gap-x-2 text-sm" data-testid="project-summary">
-						{#if done}<span>{done}</span>{/if}
-						{#if done && waiting}<span aria-hidden="true">·</span>{/if}
-						{#if waiting}<Status state="waiting" plain>{waiting}</Status>{/if}
-					</p>
-				{/if}
+				<!-- The line keeps its height while the cards load; appearing later would push the page down. -->
+				<p class="text-text-2 flex min-h-5 flex-wrap items-center gap-x-2 text-sm" data-testid="project-summary">
+					{#if done}<span>{done}</span>{/if}
+					{#if done && waiting}<span aria-hidden="true">·</span>{/if}
+					{#if waiting}<Status state="waiting" plain>{waiting}</Status>{/if}
+				</p>
 				<h2 class="text-[2rem] leading-[1.1] font-light tracking-[-0.035em] [overflow-wrap:anywhere] sm:text-[2.625rem]" data-testid="task-heading">
 					{#if editingTitle}
 						<Input
