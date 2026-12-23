@@ -4,8 +4,9 @@
 
 - Neu: Projektkopf mit Stand-Zeile („13 von 20 Aufgaben erledigt · 1 Frage an dich“) und großem Titel; Ansicht Liste/Board/Graph als Umschalter im Kopf (nicht mehr im Menü „Anzeige“). Projekt-Chat und Assistent nutzen nur Katalog-Bausteine.
 - Prüfungen: `web/tests/project-head.test.ts`, `web/tests/catalog-rules.test.ts` (Seiten ergänzt), `web/e2e/project-head.spec.ts`; Rot-Belege `docs/belege/project-head-red.txt`, `project-head-e2e-red.txt`.
-- Stand 23.12. 08:45: PR #276 offen, CI grün, **nicht gemergt**. E2E grün vor dem letzten Einmergen von `main`: project-head, project-chat, assistant, assistant-chat, assistant-off, menus-and-modes, task-graph, project-tabs.
-- Offen vor dem Merge: E2E auf dem Stand nach dem letzten Einmergen, übrige Specs mit Projektseite und die volle Suite (Warteschlange für schwere Läufe ließ keinen Platz zu); Bilder neu erzeugen (die vorhandenen zeigen noch den blauen Akzent).
+- Abnahme-Befunde (23.12.) behoben: Assistent unter 1024 px als ganzer Bildschirm, Ansicht-Umschalter neben den Reitern, verständliche Hinweise ohne Verbindung, Beschreibung nicht mehr angeschnitten. Zusätzlich aus der vollen E2E: Pfeil im Handy-Kopf läuft nicht mehr über, die Stand-Zeile behält beim Laden ihre Höhe.
+- Volle E2E in GitHub Actions (vorübergehender Workflow, vor dem Merge entfernt; Läufe 51298083187, 51301354184, 51309315803): grün bis auf `pipeline-overview:webkit` (auch auf `main` rot). Einmalig rot und in anderen Läufen grün: `mobile-wide-card` (Zeitlimit), `project-chat` „Rolle anfragen“. `passkey-flow` (nur Hinweis) hatte ein Zeitlimit. Die danach eingemergten `main`-Commits sind nur durch Vitest, svelte-check und CI geprüft.
+- Bilder: `docs/screenshots/project-head/` und `states/`, Liste mit „Hier prüfen“ in `docs/belege/project-head-inventory.md`.
 - Katalog fehlt: `Segmented` kann keine Reiter mit Zähler (Projektreiter deshalb aus `Button`), `PageHeader` keinen umbenennbaren Titel.
 
 ## 23.12.2026: Nach „Holen“ stimmt die Übergabe auch für die Rolle Bearbeiten (Karte `D1F44114`, f-f452b05d, Branch `brain/pull-followups-d1f44114`; kein Deploy)
