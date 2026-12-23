@@ -110,6 +110,13 @@ test('an overdue card says so in words, not by colour alone', async () => {
 	await expect(boardCard('Bezahlseite').getByTestId('card-due')).toContainText('Überfällig');
 	await expect(boardCard('Testbestellungen').getByTestId('card-due')).not.toContainText('Überfällig');
 	await expect(boardCard('Sortiment erfassen').getByTestId('card-due')).not.toContainText('Überfällig');
+	// Also on the narrow tablet columns the words stay inside their chip.
+	await page.setViewportSize({ width: 834, height: 1112 });
+	const spill = await boardCard('Bezahlseite').getByTestId('card-due').evaluate((chip) => {
+		const right = chip.getBoundingClientRect().right;
+		return Math.max(...[...chip.querySelectorAll('*')].map((part) => part.getBoundingClientRect().right - right));
+	});
+	expect(spill).toBeLessThanOrEqual(0);
 });
 
 // Findings of the acceptance run (runtime/abnahmen/f-552dc071.md).
@@ -117,7 +124,7 @@ test('the due chip is short and shares its row with the ticks', async () => {
 	await page.setViewportSize({ width: 1440, height: 950 });
 	await page.goto(`/project/${projectID}/board`);
 	const due = boardCard('Warenkorb bauen').getByTestId('card-due');
-	await expect(due).toHaveText(/^28\. Dez\., \d\d:\d\d$/);
+	await expect(due).toHaveText(/^\s*28\. Dez\.,\s+\d\d:\d\d\s*$/);
 	const chip = (await due.boundingBox())!;
 	const ticks = (await boardCard('Warenkorb bauen').getByRole('progressbar').boundingBox())!;
 	expect(Math.abs(chip.y + chip.height / 2 - (ticks.y + ticks.height / 2))).toBeLessThan(6);
@@ -158,6 +165,7 @@ test('a failed read of progress and questions is said and can be retried', async
 	await page.goto(`/project/${projectID}/board`);
 	const notice = page.getByTestId('cards-failed');
 	await expect(notice).toContainText('Fortschritt und Fragen konnten nicht geladen werden.');
+	await page.screenshot({ path: join(SHOTS, 'state-error.png'), animations: 'disabled' });
 	await page.unroute(list);
 	await notice.getByRole('button', { name: 'Erneut versuchen' }).click();
 	await expect(notice).toHaveCount(0);
@@ -195,4 +203,41 @@ test('pictures of the states: loading, empty, a full column, warm cream', async 
 	await expect(page.getByTestId('board-lane')).toHaveCount(2);
 	await waitForStableVisuals(page);
 	await page.screenshot({ path: join(SHOTS, 'state-empty.png'), animations: 'disabled' });
+});
+
+test('pictures of the states: a card hovered and pressed', async () => {
+	await page.setViewportSize({ width: 1440, height: 950 });
+	await page.goto(`/project/${projectID}/board`);
+	const target = boardCard('Versandkosten');
+	await expect(target).toBeVisible();
+	await waitForStableVisuals(page);
+	const box = (await target.boundingBox())!;
+	const clip = { x: box.x - 24, y: box.y - 24, width: box.width + 48, height: box.height + 48 };
+	const shot = (name: string) => page.screenshot({ path: join(SHOTS, `state-${name}.png`), clip });
+	await shot('rest');
+	// Upper edge: no key of the card sits there.
+	await page.mouse.move(box.x + box.width / 2, box.y + 6);
+	await page.waitForTimeout(400);
+	await shot('hover');
+	await page.mouse.down();
+	await page.waitForTimeout(400);
+	await shot('pressed');
+	await page.mouse.move(0, 0);
+	await page.mouse.up();
+});
+
+test('a reader sees the board with the notice and without the keys to add', async ({ browser }) => {
+	const { token } = await post<{ token: string }>('/v1/invitations', {});
+	const reader = await signedInPage(browser, 'Mia Leserin', token);
+	const me = (await (await reader.request.get('/v1/me')).json()) as { id: string };
+	const grant = await page.request.put(`/v1/projects/${projectID}/grants`, { ...json, data: { principalType: 'user', principalID: me.id, role: 'read' } });
+	expect(grant.ok(), await grant.text()).toBeTruthy();
+	await reader.setViewportSize({ width: 1440, height: 950 });
+	await reader.goto(`/project/${projectID}/board`);
+	await expect(reader.getByTestId('access-banner')).toBeVisible({ timeout: 20_000 });
+	await expect(reader.getByTestId('board-lane')).toHaveCount(4);
+	await expect(reader.getByTestId('board-lane').locator('form input')).toHaveCount(0);
+	await waitForStableVisuals(reader);
+	await reader.screenshot({ path: join(SHOTS, 'state-reader.png'), animations: 'disabled' });
+	await reader.context().close();
 });

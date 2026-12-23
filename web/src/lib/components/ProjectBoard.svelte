@@ -365,13 +365,18 @@
 		{#if pl?.dueAt || percent > 0}
 			<div class="mt-2 flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5">
 				{#if pl?.dueAt}
+					{@const due = cardDate(pl.dueAt)}
+					{@const comma = due.lastIndexOf(', ')}
+					{@const cut = comma < 0 ? due.length : comma + 1}
+					<!-- Day and time may break apart: the narrow card holds them, beside the ticks they always stack. -->
 					<Badge variant="chip" class={['max-w-full whitespace-normal', dueTone(pl.dueAt, task.status === 'done')]} title={formatWhen(pl.dueAt)} data-testid="card-due">
-						{#if isOverdue(pl.dueAt, task.status === 'done')}
-							<!-- Never by colour alone: overdue has its own sign and word. -->
-							<TriangleAlert aria-hidden="true" />{t('planning.overdue')} · <span class="whitespace-nowrap">{cardDate(pl.dueAt)}</span>
-						{:else}
-							<span class="whitespace-nowrap">{cardDate(pl.dueAt)}</span>
-						{/if}
+						<!-- Never by colour alone: overdue has its own sign and word. -->
+						{#if isOverdue(pl.dueAt, task.status === 'done')}<TriangleAlert aria-hidden="true" />{/if}
+						<span class="min-w-0">
+							{#if isOverdue(pl.dueAt, task.status === 'done')}{t('planning.overdue')} ·{/if}
+							<span class={['whitespace-nowrap', percent > 0 && 'block']}>{due.slice(0, cut)}</span>
+							<span class={['whitespace-nowrap', percent > 0 && 'block']}>{due.slice(cut).trim()}</span>
+						</span>
 					</Badge>
 				{/if}
 				{#if percent > 0}
