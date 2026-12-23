@@ -103,6 +103,8 @@ test('answering a question: the card confirms at once and the card below glides 
 	// The mark of the project in the sidebar follows the answer at once, before any counter reload (card 2ECC9F8C).
 	const mark = page.getByTestId('project-item').filter({ hasText: 'Ruheprojekt' }).getByTestId('project-attention');
 	await expect(mark).toHaveAttribute('data-count', '2');
+	// One handover per card, not a second one from the shared question controls.
+	await expect(answered.getByText('Jemand anderem geben')).toHaveCount(1);
 	await record(watched);
 	await answered.getByRole('button', { name: 'Ja', exact: true }).click();
 	await expect(page.getByTestId('settle-status')).toContainText('Ja', { timeout: 300 });

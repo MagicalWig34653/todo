@@ -4,6 +4,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { connect, mcp } from './support/oauth';
 import { waitForStableVisuals } from './support/visuals';
+import { inProjectMenu, openView } from './support/project';
 
 // Assistant in the sidebar (chat step 10b, concept 10.4 and 10.12). Needs a fresh backend database (bootstrap happens here) WITH the assistant
 // routes of spec 10b (/v1/assistant/..., /v1/runner/assistant/...); run on its own:
@@ -68,7 +69,7 @@ const input = (p: Page) => panel(p).getByTestId('chat-input');
 async function openPanel(p: Page, wide = true) {
 	await p.goto(`/project/${projectID}`);
 	if (wide) await p.getByTestId('assistant-toggle').click();
-	else await p.getByTestId('assistant-open-phone').click();
+	else await (await inProjectMenu(p, 'assistant-open-phone')).click();
 	await expect(panel(p)).toBeVisible();
 }
 async function ask(p: Page, text: string) {
@@ -185,13 +186,14 @@ test.afterAll(async () => {
 	await c?.context().close();
 });
 
-test('the switch sits under "Aufgabe erstellen" and the first call is empty with three questions and the context', async () => {
+test('the switch sits in the sidebar, the panel beside the page, and the first call is empty with three questions and the context', async () => {
 	await openPanel(a);
 	await expect(a.getByTestId('assistant-toggle')).toHaveText(/Assistent · geöffnet/);
 	await expect(a.getByTestId('assistant-toggle')).toHaveAttribute('aria-pressed', 'true');
-	const order = await a.locator('[data-testid="create-task-open"], [data-testid="assistant-toggle"]').evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')));
-	expect(order).toEqual(['create-task-open', 'assistant-toggle']);
-	expect((await panel(a).boundingBox())?.width).toBe(380);
+	// It stands beside the page, not on top of it.
+	const [page, side] = [(await a.getByTestId('page-body').boundingBox())!, (await panel(a).boundingBox())!];
+	expect(side.width).toBeGreaterThanOrEqual(360);
+	expect(side.x).toBeGreaterThanOrEqual(page.x + page.width);
 	await expect(panel(a).getByTestId('assistant-empty')).toContainText('Frag deinen Assistenten.');
 	await expect(panel(a).getByTestId('assistant-empty')).toContainText('Er ändert nichts, bevor du es bestätigst.');
 	await expect(panel(a).getByTestId('assistant-suggestion')).toHaveCount(3);
@@ -379,7 +381,7 @@ test('the context can be detached, and the panel stays open when the view change
 	await openPanel(a);
 	await panel(a).getByTestId('assistant-context-remove').click();
 	await expect(panel(a).getByTestId('assistant-context-none')).toBeVisible();
-	await a.getByTestId('project-tab-chat').click();
+	await openView(a, 'chat');
 	await expect(panel(a)).toBeVisible();
 	await a.getByTestId('assistant-toggle').click();
 	await expect(panel(a)).toHaveCount(0);
@@ -395,28 +397,29 @@ test('phone: the button in the header opens the full-screen column, "Zurück" cl
 	await expect(panel(a)).toHaveCount(0);
 	// Card 18ADA170 shares this header: both entries, "+" and the avatar fit with and without the project toolbar.
 	for (const path of ['/', `/project/${projectID}`]) {
+		const keys = path === '/' ? ['assistant-open-phone', 'fab', 'account-menu'] : ['fab', 'account-menu'];
 		await a.goto(path);
 		await expect(a.getByRole('navigation', { name: 'Hauptnavigation' }).getByTestId('phone-entry')).toBeVisible();
 		for (const width of [390, 360, 320]) {
 			await a.setViewportSize({ width, height: 844 });
-			await expect(a.getByTestId('assistant-open-phone')).toHaveText('Assistent', { useInnerText: true });
-			for (const entry of [a.getByTestId('assistant-open-phone'), a.getByTestId('fab'), a.getByTestId('account-menu')]) {
+			if (path === '/') await expect(a.getByTestId('assistant-open-phone')).toHaveAccessibleName('Assistent');
+			for (const entry of keys.map((id) => a.getByTestId(id))) {
 				const box = (await entry.boundingBox())!;
 				expect(box.x, `${path} ${width}`).toBeGreaterThanOrEqual(0);
 				expect(box.x + box.width, `${path} ${width}`).toBeLessThanOrEqual(width);
 				expect(box.height, `${path} ${width}`).toBeGreaterThanOrEqual(32);
-				expect(box.y + box.height, `${path} ${width}`).toBeLessThanOrEqual(48);
+				expect(box.y + box.height, `${path} ${width}`).toBeLessThanOrEqual(64);
 			}
 			expect(await a.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${path} ${width}`).toBe(true);
 			if (process.env.HEADER_SHOTS) await a.screenshot({ path: `${process.env.HEADER_SHOTS}/head-${path === '/' ? 'start' : 'project'}-${width}.png`, clip: { x: 0, y: 0, width, height: 110 } });
 		}
 	}
-	// 200 % text at 320 px: the sticky header stays one line, so the page below keeps its room.
+	// 200 % text at 320 px: the header stays one line, so the page below keeps its room.
 	await a.setViewportSize({ width: 320, height: 640 });
 	await a.goto('/');
 	await expect(a.getByRole('navigation', { name: 'Hauptnavigation' }).getByTestId('phone-entry')).toBeVisible();
 	await a.addStyleTag({ content: 'html { font-size: 200% !important; }' });
-	await expect(a.getByTestId('assistant-open-phone')).toHaveText('Assistent', { useInnerText: true });
+	await expect(a.getByTestId('assistant-open-phone')).toHaveAccessibleName('Assistent');
 	expect((await a.getByTestId('app-header').boundingBox())!.height).toBeLessThanOrEqual(97);
 	for (const id of ['assistant-open-phone', 'fab', 'account-menu']) {
 		const box = (await a.getByTestId(id).boundingBox())!;

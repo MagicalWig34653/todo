@@ -109,17 +109,17 @@ test('the sidebar entry "Jetzt" shows the seats on top, the former content below
 	await page.keyboard.press('Escape');
 });
 
-test('on the phone "Jetzt" is one tap behind "Für dich" and nothing overflows', async () => {
+test('on the phone "Jetzt" is reached from "Für dich" and nothing overflows', async () => {
 	await page.setViewportSize({ width: 390, height: 844 });
 	await page.goto('/for-you');
-	await page.getByTestId('for-you-more').getByRole('link', { name: 'Jetzt' }).click();
+	await page.getByTestId('for-you-more').getByRole('link', { name: /Jetzt/ }).click();
 	await expect(page).toHaveURL(/\/now$/);
 	await expect(page.getByTestId('seat-tile')).toHaveCount(6);
 	const w = await page.evaluate(() => ({ doc: document.documentElement.scrollWidth, inner: window.innerWidth }));
 	expect(w.doc).toBeLessThanOrEqual(w.inner);
 	// Who works on what is on the first screen, not behind the quota boxes or the tab bar.
 	const link = (await page.locator('[data-seat="claude-1"]').getByTestId('seat-card').boundingBox())!;
-	const bar = (await page.getByTestId('tab-forYou').boundingBox())!;
+	const bar = (await page.getByTestId('phone-dock').boundingBox())!;
 	expect(link.y + link.height, 'card of the first busy seat above the tab bar').toBeLessThanOrEqual(bar.y);
 });
 

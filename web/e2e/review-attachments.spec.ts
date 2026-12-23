@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { signedInPage } from './support/session';
 import { makePdf } from './support/pdf';
 import { waitForStableVisuals } from './support/visuals';
+import { chooseMode } from './support/project';
 
 // Card 4667F414: a review names the attachments to look at; the others stay reachable but folded away.
 // Against the real backend with a fresh database: scripts/web-check.sh review-attachments
@@ -69,12 +70,7 @@ test.beforeAll(async ({ browser }) => {
 	const projectID = (await post<{ id: string }>('/v1/projects', { name: 'ShowerNow' })).id;
 	overviewPath = `/project/${projectID}/overview`;
 	await page.goto(`/project/${projectID}`);
-	if (!(await page.getByTestId('project-tabs').isVisible())) {
-		await page.getByTestId('display-menu').click();
-		await page.getByTestId('mode-management').click();
-		await page.keyboard.press('Escape');
-	}
-	await expect(page.getByTestId('project-tabs')).toBeVisible();
+	await chooseMode(page, 'management');
 
 	named.id = (await post<{ id: string }>('/v1/tasks', { projectID, title: named.title })).id;
 	await upload(named.id, 'alter-entwurf-wind.png', 'image/png', image('windkarte'));

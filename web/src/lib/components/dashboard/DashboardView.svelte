@@ -297,7 +297,7 @@
 								<span class="text-sm font-semibold [overflow-wrap:anywhere]">{p.name}</span>
 								<span class="text-muted-foreground text-xs font-normal">{p.total ? t('dash.projects.doneOf', { done: p.done, total: p.total }) : t('dash.projects.noTasks')}</span>
 							</span>
-							<Ticks class="order-3 basis-full @sm:order-2 @sm:basis-auto" count={20} percent={percent(p.done, p.total)} marks={projectMarks(p)} ink aria-hidden="true" />
+							<Ticks class="order-3 basis-full @sm:order-2 @sm:basis-auto" count={20} percent={percent(p.done, p.total)} marks={projectMarks(p)} aria-hidden="true" />
 							<span class="order-2 flex min-w-0 flex-wrap gap-1 @sm:order-3 @sm:min-w-28">
 								{#if waitingProjects.has(p.projectID)}<Status state="waiting">{t('dash.projects.waiting')}</Status>{/if}
 								{#if !p.onSchedule}<Status state="late">{!p.daysLate ? t('dash.projects.late') : p.daysLate === 1 ? t('dash.projects.dayLate') : t('dash.projects.daysLate', { count: p.daysLate })}</Status>{/if}

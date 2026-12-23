@@ -122,7 +122,7 @@ async function evenLines(p: Page) {
 
 async function shot(p: Page, name: string) {
 	// The sidebar loads on its own; on a desktop picture it must be complete (Abnahme R1 N4, R2 N3).
-	if ((p.viewportSize()?.width ?? 0) >= 1024) await expect(p.getByText('LAB', { exact: true }).first()).toBeVisible();
+	if ((p.viewportSize()?.width ?? 0) >= 1024) await expect(p.getByTestId('sidebar-teams')).toHaveText('Team LAB');
 	if (SHOTS) await p.screenshot({ path: `${SHOTS}/${name}.png`, fullPage: false });
 }
 

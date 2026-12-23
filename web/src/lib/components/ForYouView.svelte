@@ -370,7 +370,7 @@
 		{#if item.actions.length > 0 && (who?.kind !== 'review' || mayDecideReview(who.assigneeID, auth.user?.id, roleIn(item.projectID)))}
 			{@const free = item.actions.length === 1 && item.actions[0].requiresInput && item.actions[0].inputField === 'answer'}
 			{#if item.kind === 'question' && item.questionID && item.options.length > 0}
-				<QuestionAnswer bare id={item.questionID} projectID={item.projectID} prompt={item.title} options={item.options} onanswered={(ok) => answered(item, ok)} />
+				<QuestionAnswer bare id={item.questionID} countsIn={item.projectID} prompt={item.title} options={item.options} onanswered={(ok) => answered(item, ok)} />
 			{:else if free}
 				<form class="flex gap-2" onsubmit={(e) => { e.preventDefault(); void run(item, item.actions[0]); }}>
 					<Input class="min-w-0 flex-1" placeholder={t('forYou.answerPlaceholder')} aria-label={t('forYou.answerPlaceholder')} bind:value={texts[item.id]} />

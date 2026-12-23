@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { de } from '../src/lib/i18n/de.js';
 import {
-	ACTION_ROLE, accessRows, ancestors, can, hasRole, inheritedChain, initialsOf, isOwner, missingRole, participants, roleOf, roleRank, ROLES, sharedWithMe, whoCanSee,
+	ACTION_ROLE, accessRows, ancestors, can, hasRole, inheritedChain, initialsOf, isOwner, missingRole, newTaskProject, participants, roleOf, roleRank, ROLES, sharedWithMe, whoCanSee,
 	type AccessRow
 } from '../src/lib/access.js';
-import type { Project, ProjectGrant } from '../src/lib/api.js';
+import type { Project, ProjectGrant, Role } from '../src/lib/api.js';
 
 const proj = (id: string, parentID: string | null, extra: Partial<Project> = {}): Project => ({ id, parentID, name: id, version: 1, ...extra });
 const grant = (id: string, type: 'person' | 'team', pid: string, role: ProjectGrant['role'], name?: string): ProjectGrant => ({
@@ -143,5 +143,20 @@ describe('avatars', () => {
 			{ id: 'ann', name: 'Ann', team: false },
 			{ id: 't', name: 'Familie', team: true }
 		]);
+	});
+});
+
+describe('project a new task starts in', () => {
+	const p = (id: string, name: string, role: Role): Project => ({ id, name, role }) as Project;
+	it('is the open project when the person may add tasks there', () => {
+		expect(newTaskProject([p('i', 'Eingang', 'manage'), p('a', 'Shop', 'edit')], 'a')).toBe('a');
+	});
+	it('is never one the person may only read: inbox first, then the first writable one, else none', () => {
+		expect(newTaskProject([p('a', 'Shop', 'read'), p('b', 'Kita', 'edit'), p('i', 'Eingang', 'manage')], 'a')).toBe('i');
+		expect(newTaskProject([p('a', 'Shop', 'read'), p('b', 'Kita', 'edit')], 'a')).toBe('b');
+		expect(newTaskProject([p('a', 'Shop', 'comment')], 'a')).toBe('');
+	});
+	it('falls back to the inbox outside a project', () => {
+		expect(newTaskProject([p('b', 'Kita', 'edit'), p('i', 'Eingang', 'manage')], null)).toBe('i');
 	});
 });

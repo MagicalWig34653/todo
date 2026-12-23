@@ -33,6 +33,8 @@
 		/** Only the answer controls (options and own-answer field): the host card already shows the prompt. */
 		bare?: boolean;
 		projectID?: string | null;
+		/** Project whose sidebar mark the answer lowers, where the list offers the handover itself (no `projectID`). */
+		countsIn?: string;
 		assigneeID?: string | null;
 		assigneeName?: string | null;
 		/** A question of a local runner job: it cannot be handed over. */
@@ -42,7 +44,7 @@
 		/** In a personal list the card leaves at once when it is handed to somebody else. */
 		handoverLeaves?: boolean;
 	}
-	let { createdAt, answeredAt, id, prompt, options, blocking = false, askedBy, context, size = 'sm', onopen, bare = false, projectID, assigneeID, assigneeName, runner = false, onanswered, handoverLeaves = false }: Props = $props();
+	let { createdAt, answeredAt, id, prompt, options, blocking = false, askedBy, context, size = 'sm', onopen, bare = false, projectID, countsIn, assigneeID, assigneeName, runner = false, onanswered, handoverLeaves = false }: Props = $props();
 
 	let text = $state('');
 	let busy = $state(false);
@@ -55,7 +57,7 @@
 		busy = true;
 		// Confirmed at once, the card collapses while the server answers; a failure brings it back (card E6895483).
 		const key = settleKey.question(id);
-		const ok = await settle.run(key, t('settle.answered', { answer: value }), () => attempt(() => api.answerQuestion(id, value, own && options.length > 0)), undefined, projectID ?? undefined);
+		const ok = await settle.run(key, t('settle.answered', { answer: value }), () => attempt(() => api.answerQuestion(id, value, own && options.length > 0)), undefined, countsIn ?? projectID ?? undefined);
 		busy = false;
 		if (ok) text = '';
 		// Also after a conflict (answered elsewhere first): show the real state.
