@@ -9,7 +9,7 @@
 	{#each items as item (item.label)}
 		<div class="rule-dotted flex items-baseline justify-between gap-3 py-2">
 			<dt class="min-w-0 opacity-75 [overflow-wrap:anywhere]">{item.label}</dt>
-			<dd class={['font-mono font-medium tabular-nums', item.alert && 'text-alert']}>{loading ? '–' : item.value}</dd>
+			<dd class={['font-mono font-medium tabular-nums', item.alert && 'text-destructive']}>{loading ? '–' : item.value}</dd>
 		</div>
 	{/each}
 </dl>

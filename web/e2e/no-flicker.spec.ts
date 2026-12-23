@@ -103,7 +103,7 @@ test.afterAll(async () => {
 async function openMine() {
 	await anna.unrouteAll({ behavior: 'ignoreErrors' });
 	await anna.goto('/for-you');
-	await anna.getByTestId('for-you-mine').click();
+	await anna.getByTestId('for-you').getByRole('button', { name: 'Nur an mich' }).click();
 	await expect(anna.getByTestId('for-me')).toBeVisible();
 	await slowNetwork(anna);
 }
@@ -116,7 +116,7 @@ async function expectGoneForGood(text: string) {
 	expect(trace, `on screen over time for "${text}" (true = shown)`).toEqual([true, false]);
 	await anna.unrouteAll({ behavior: 'ignoreErrors' });
 	await anna.reload();
-	await anna.getByTestId('for-you-mine').click();
+	await anna.getByTestId('for-you').getByRole('button', { name: 'Nur an mich' }).click();
 	await expect(anna.getByTestId('for-me')).toBeVisible();
 	await expect(card(text)).toHaveCount(0);
 }

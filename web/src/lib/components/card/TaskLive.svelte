@@ -116,7 +116,7 @@
 {#snippet sessionBox(s: LiveSession)}
 	<li class="surface-module flex min-w-0 flex-col gap-1 rounded-2xl p-3" data-testid="live-session">
 		<div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
-			<span class={['size-2 shrink-0 rounded-full', s.status === 'active' && !isStale(s, now) ? 'bg-success' : 'bg-muted-foreground/50']} aria-hidden="true"></span>
+			<span class={['size-2 shrink-0 rounded-full', s.status === 'active' && !isStale(s, now) ? 'bg-success-fill' : 'bg-muted-foreground/50']} aria-hidden="true"></span>
 			<span class="min-w-0 font-medium [overflow-wrap:anywhere]">{s.name}</span>
 			{#if isStale(s, now)}
 				<span class="bg-signal text-signal-ink rounded-full px-2 py-0.5 text-xs font-medium" data-testid="live-stale">{t('live.stale', { duration: duration(s.lastSeenAt) })}</span>
