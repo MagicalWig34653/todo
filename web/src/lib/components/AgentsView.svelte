@@ -9,12 +9,13 @@
 	import { workspace } from '#lib/workspace.svelte.js';
 	import { cardDetail } from '#lib/cardDetail.svelte.js';
 	import { buildPath } from '#lib/routing.js';
-	import { Badge } from '#lib/components/ui/badge/index.js';
+	import { Status, type StatusState } from '#lib/components/ui/status/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { Textarea } from '#lib/components/ui/textarea/index.js';
 	import { Select } from '#lib/components/ui/select/index.js';
 	import Panel from './app/Panel.svelte';
+	import LoadingPlaceholder from './LoadingPlaceholder.svelte';
 	import AutoStartAccount from './AutoStartAccount.svelte';
 	import JobOriginNote from './JobOriginNote.svelte';
 
@@ -24,6 +25,8 @@
 	let pairing = $state<Pairing | null>(null);
 	let devices = $state<RunnerDevice[]>([]);
 	let devicesLoaded = $state(false);
+	let devicesFailed = $state(false);
+	let jobsFailed = $state(false);
 	let jobs = $state<JobListItem[]>([]);
 	let jobsNext = $state<string | null>(null);
 	let jobsLoaded = $state(false);
@@ -57,12 +60,25 @@
 	const projectName = (id: string) => workspace.projects.find((p) => p.id === id)?.name ?? t('agents.unknownProject');
 
 	async function loadDevices() {
-		devices = await api.listDevices();
+		devicesFailed = false;
+		try {
+			devices = await api.listDevices();
+		} catch (e) {
+			devicesFailed = true;
+			throw e;
+		}
 		devicesLoaded = true;
 	}
 	async function loadJobs(more = false) {
 		const my = more ? generation : ++generation;
-		const page = await api.listJobs({ state: stateFilter, before: more ? jobsNext : null, limit: 20 });
+		jobsFailed = false;
+		let page;
+		try {
+			page = await api.listJobs({ state: stateFilter, before: more ? jobsNext : null, limit: 20 });
+		} catch (e) {
+			jobsFailed = true;
+			throw e;
+		}
 		if (my !== generation) return;
 		jobs = more ? [...jobs, ...page.items] : page.items;
 		jobsNext = page.nextCursor ?? null;
@@ -83,6 +99,7 @@
 				if (!sameList(jobs, page.items)) jobs = page.items;
 				jobsNext = page.nextCursor ?? null;
 			}
+			devicesLoaded = jobsLoaded = true;
 		});
 	});
 	$effect(() => {
@@ -168,7 +185,12 @@
 	function status(d: RunnerDevice): 'revoked' | 'paired' | 'pending' {
 		return d.revokedAt ? 'revoked' : d.paired ? 'paired' : 'pending';
 	}
-	const tone = (s: JobState) => (s === 'failed' || s === 'cancelled' ? 'destructive' : s === 'succeeded' ? 'success' : 'default');
+	/* Traffic light of the catalog: green finished, yellow working or waiting for you, red failed, grey open. */
+	const DEVICE_STATE: Record<ReturnType<typeof status>, StatusState> = { paired: 'done', pending: 'waiting', revoked: 'open' };
+	const JOB_STATE: Record<JobState, StatusState> = {
+		queued: 'open', claimed: 'progress', running: 'progress', waiting_for_answer: 'waiting', awaiting_review: 'waiting',
+		succeeded: 'done', failed: 'late', cancelled: 'open'
+	};
 </script>
 
 <section class="flex flex-col gap-4" data-testid="agents-view">
@@ -181,22 +203,30 @@
 			<Button type="submit" disabled={!label.trim()}>{t('agents.pair')}</Button>
 		</form>
 		{#if pairing}
-			<div class="bg-muted/50 rounded-lg border p-3 text-sm" data-testid="pairing-code">
-				<p class="text-muted-foreground mb-1">{t('agents.codeOnce', { until: formatWhen(pairing.expiresAt) })}</p>
-				<code class="text-base font-semibold break-all">{pairing.code}</code>
+			<div class="surface-screen m-[5px] rounded-2xl p-4 text-sm" data-testid="pairing-code">
+				<p class="text-screen-ink-2 mb-1">{t('agents.codeOnce', { until: formatWhen(pairing.expiresAt) })}</p>
+				<code class="font-mono text-xl font-light tracking-wide break-all">{pairing.code}</code>
 			</div>
 		{/if}
 	</Panel>
 
 	<Panel title={t('agents.devicesTitle')}>
+		{#if !devicesLoaded && devicesFailed}
+			<div class="flex flex-wrap items-center gap-3 text-sm" role="alert" data-testid="devices-failed">
+				<p class="text-destructive">{t('common.loadFailed')}</p>
+				<Button variant="outline" size="sm" onclick={() => attempt(reload)}>{t('common.retry')}</Button>
+			</div>
+		{:else if !devicesLoaded}
+			<LoadingPlaceholder label={t('common.loading')} testid="devices-loading" blocks={['col-span-2 h-14']} />
+		{/if}
 		{#if devicesLoaded && devices.length === 0}<p class="text-muted-foreground text-sm">{t('agents.devicesEmpty')}</p>{/if}
-		<ul class="flex flex-col divide-y" data-testid="device-list">
+		<ul class="flex flex-col gap-2" data-testid="device-list">
 			{#each devices as d (d.id)}
 				{@const s = status(d)}
-				<li class="flex flex-col gap-1.5 py-3 first:pt-0 last:pb-0" data-testid="device" data-status={s}>
+				<li class="surface-well flex flex-col gap-1.5 rounded-2xl px-4 py-3" data-testid="device" data-status={s}>
 					<div class="flex flex-wrap items-center gap-2">
 						<span class="font-medium" data-testid="device-label">{d.label}</span>
-						<Badge variant={s === 'paired' ? 'success' : s === 'revoked' ? 'destructive' : 'default'} data-testid="device-status">{t(`agents.deviceStatus.${s}` as MessageKey)}</Badge>
+						<Status state={DEVICE_STATE[s]} data-testid="device-status">{t(`agents.deviceStatus.${s}` as MessageKey)}</Status>
 						{#if d.revokedAt}<span class="text-muted-foreground text-xs">{t('agents.revokedAt', { when: formatWhen(d.revokedAt) })}</span>{/if}
 						<span class="text-muted-foreground ml-auto text-xs" data-testid="device-active">{t('agents.activeRuns', { count: d.activeRunCount })}</span>
 						{#if !d.revokedAt}
@@ -207,12 +237,12 @@
 									<Button size="xs" variant="ghost" onclick={() => (confirmRevoke = null)}>{t('common.cancel')}</Button>
 								</span>
 							{:else}
-								<Button size="xs" variant="outline" data-testid="device-revoke" onclick={() => (confirmRevoke = d.id)}>{t('agents.revoke')}</Button>
+								<Button size="xs" variant="outline" class="ml-auto" data-testid="device-revoke" onclick={() => (confirmRevoke = d.id)}>{t('agents.revoke')}</Button>
 							{/if}
 						{/if}
 					</div>
 					<div class="text-sm">
-						<p class="text-muted-foreground mb-0.5 text-xs font-semibold">{t('agents.bindings')}</p>
+						<p class="label-mono mb-1">{t('agents.bindings')}</p>
 						{#if d.bindings.length === 0}
 							<p class="text-muted-foreground text-xs">{t('agents.noBindings')}</p>
 						{:else}
@@ -229,7 +259,7 @@
 													<Button size="xs" variant="ghost" onclick={() => (confirmBinding = null)}>{t('common.cancel')}</Button>
 												</span>
 											{:else}
-												<Button size="xs" variant="ghost" class="ml-auto" data-testid="binding-revoke" onclick={() => (confirmBinding = b.id)}>{t('agents.bindingRevoke')}</Button>
+												<Button size="xs" variant="outline" class="ml-auto" data-testid="binding-revoke" onclick={() => (confirmBinding = b.id)}>{t('agents.bindingRevoke')}</Button>
 											{/if}
 										{/if}
 									</li>
@@ -320,19 +350,27 @@
 				</Select>
 			</label>
 		{/snippet}
+		{#if !jobsLoaded && jobsFailed}
+			<div class="flex flex-wrap items-center gap-3 text-sm" role="alert" data-testid="jobs-failed">
+				<p class="text-destructive">{t('common.loadFailed')}</p>
+				<Button variant="outline" size="sm" onclick={() => attempt(reload)}>{t('common.retry')}</Button>
+			</div>
+		{:else if !jobsLoaded}
+			<LoadingPlaceholder label={t('common.loading')} testid="jobs-loading" blocks={['col-span-2 h-14']} />
+		{/if}
 		{#if jobsLoaded && jobs.length === 0}<p class="text-muted-foreground text-sm">{t('agents.jobsEmpty')}</p>{/if}
-		<ul class="flex flex-col divide-y" data-testid="job-list">
+		<ul class="flex flex-col gap-2" data-testid="job-list">
 			{#each jobs as j (j.job.id)}
-				<li class="flex flex-col gap-1 py-2.5 first:pt-0 last:pb-0" data-testid="job" data-state={j.job.state}>
+				<li class="surface-well flex flex-col gap-1 rounded-2xl px-4 py-3" data-testid="job" data-state={j.job.state}>
 					<div class="flex flex-wrap items-center gap-2">
 						{#if j.taskTitle}
-							<a class="text-ui-accent-ink font-medium underline-offset-2 hover:underline" data-testid="job-title" data-task-id={j.job.taskID}
+							<a class="font-medium underline underline-offset-2 [overflow-wrap:anywhere]" data-testid="job-title" data-task-id={j.job.taskID}
 								href={buildPath({ view: 'project', projectID: j.job.projectID, card: { type: 'task', id: j.job.taskID } })}
 								aria-label={t('agents.jobOpenCard', { title: j.taskTitle })} onclick={(e) => openCard(e, j)}>{j.taskTitle}</a>
 						{:else}
 							<span class="font-medium" data-testid="job-title">{j.taskTitle}</span>
 						{/if}
-						<Badge variant={tone(j.job.state)} data-testid="job-state">{t(`agents.job.${j.job.state}` as MessageKey)}</Badge>
+						<Status state={JOB_STATE[j.job.state]} data-testid="job-state">{t(`agents.job.${j.job.state}` as MessageKey)}</Status>
 						<span class="text-muted-foreground text-xs">{t(`agents.mode.${j.job.mode}` as MessageKey)}</span>
 						{#if j.createdAt}<span class="text-muted-foreground ml-auto text-xs" data-tabular>{formatWhen(j.createdAt)}</span>{/if}
 					</div>

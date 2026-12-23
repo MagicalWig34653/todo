@@ -1,4 +1,4 @@
-import { expect, test, type Page } from './support/systemprotokolle';
+import { expect, test, type Locator, type Page } from './support/systemprotokolle';
 import { signedInPage } from './support/session';
 import { expectWholeLogo } from './support/logo';
 
@@ -68,6 +68,21 @@ test('the logo at the top of the rail is shown whole, light and dark', async () 
 	await page.emulateMedia({ colorScheme: null });
 });
 
+test('wide screens: rail and panel have the measures of the design template, open and collapsed', async () => {
+	await page.setViewportSize({ width: 1440, height: 950 });
+	await page.goto('/for-you');
+	const nav = page.locator('#main-nav');
+	const box = async (el: Locator) => (await el.boundingBox())!;
+	const rail = await box(nav.getByTestId('device-rail'));
+	expect([rail.x, rail.y, rail.width]).toEqual([16, 16, 84]);
+	const panel = await box(nav.getByTestId('side-panel'));
+	expect([panel.x, panel.width]).toEqual([112, 280]);
+	expect((await box(page.locator('main'))).x).toBeGreaterThanOrEqual(404);
+	await nav.getByRole('button', { name: 'Seitenleiste ein- oder ausblenden' }).click();
+	expect((await box(page.locator('main'))).x).toBeGreaterThanOrEqual(112);
+	await page.getByRole('button', { name: 'Seitenleiste einblenden' }).click();
+});
+
 test('the day gauge shows today and cannot be operated', async () => {
 	await page.setViewportSize({ width: 1280, height: 800 });
 	await page.goto('/for-you');
@@ -107,11 +122,49 @@ test('collapsed: the panel goes, the rail with talk key and settings stays', asy
 	await expect(nav.getByTestId('side-panel')).toBeVisible();
 });
 
+test('rail and panel move with the shared motion block: keys lift and sink, rows give way, reduced motion stands still', async () => {
+	await page.setViewportSize({ width: 1280, height: 800 });
+	await page.emulateMedia({ reducedMotion: 'no-preference' });
+	await page.goto('/for-you');
+	const nav = page.locator('#main-nav');
+	const offset = (el: Element) => new DOMMatrix(getComputedStyle(el).transform === 'none' ? undefined : getComputedStyle(el).transform).m42;
+	const create = nav.getByRole('button', { name: 'Aufgabe erstellen', exact: true });
+	for (const key of [create, nav.getByTestId('account-menu'), nav.locator('.talk-cap')]) {
+		await page.mouse.move(700, 700);
+		await expect.poll(() => key.evaluate(offset)).toBe(0);
+		await key.hover();
+		await expect.poll(() => key.evaluate(offset)).toBe(-2);
+		await page.mouse.down();
+		await expect.poll(() => key.evaluate(offset)).toBe(3);
+		// Released elsewhere, so nothing is opened.
+		await page.mouse.move(700, 700);
+		await page.mouse.up();
+		expect(await key.evaluate((el) => parseFloat(getComputedStyle(el).transitionDuration))).toBeLessThanOrEqual(0.25);
+	}
+	// Menu rows, project rows, the bell and the small keys of the project list: lift on hover, sink when pressed.
+	const top = async (el: Locator) => (await el.boundingBox())!.y;
+	for (const row of [nav.getByTestId('area-tasks'), nav.getByTestId('project-item').first().locator('> div').first(), nav.getByRole('button', { name: 'Benachrichtigungen', exact: true }), nav.getByTestId('add-project')]) {
+		await page.mouse.move(700, 700);
+		await page.waitForTimeout(400);
+		const rest = await top(row);
+		await row.hover();
+		await expect.poll(async () => Math.round((await top(row)) - rest)).toBe(-2);
+		await page.mouse.down();
+		await expect.poll(async () => Math.round((await top(row)) - rest)).toBe(1);
+		// Released elsewhere, so nothing is opened.
+		await page.mouse.move(700, 700);
+		await page.mouse.up();
+	}
+	await expect(page.getByTestId('day-meter').locator('i.tick')).toHaveCount(32);
+	await page.emulateMedia({ reducedMotion: 'reduce' });
+	expect(await create.evaluate((el) => getComputedStyle(el).transitionProperty)).toBe('none');
+});
+
 test('phone: the talk key sits in the bottom bar, the day gauge is a strip above it', async () => {
 	await page.setViewportSize({ width: 390, height: 844 });
 	await page.goto('/for-you');
 	const bar = page.getByRole('navigation', { name: 'Hauptnavigation' });
-	await expect(bar.getByRole('button')).toHaveText([/Für dich/, 'Jetzt', 'Aufgaben', /Sprechen/, 'Projekte', 'Suche']);
+	await expect(bar.getByRole('button')).toHaveText(['Übersicht', /Für dich/, 'Jetzt', /Sprechen/, 'Aufgaben', 'Projekte', 'Suche']);
 	const key = bar.getByTestId('phone-entry');
 	await expect(key).toHaveAccessibleName('Mit dem Brain sprechen');
 	await expect(page.getByTestId('phone-entry').filter({ visible: true })).toHaveCount(1);

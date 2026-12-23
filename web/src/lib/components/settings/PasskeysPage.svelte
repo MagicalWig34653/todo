@@ -59,7 +59,7 @@
 <Panel title={t('account.passkeys')}>
 	<ul class="flex flex-col gap-2">
 		{#each passkeys as p (p.id)}
-			<li class="rounded-lg border p-2.5 text-sm" data-testid="passkey-item">
+			<li class="surface-well rounded-xl p-3 text-sm" data-testid="passkey-item">
 				<div class="flex flex-wrap items-center gap-2">
 					<span class={['flex-1', p.revokedAt && 'text-muted-foreground line-through']}>{p.name || t('account.passkeys.unnamed')}</span>
 					{#if p.createdAt}<span class="text-muted-foreground text-xs">{t('account.passkeys.created', { when: formatWhen(p.createdAt) })}</span>{/if}

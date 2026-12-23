@@ -71,8 +71,15 @@ test('reloading a project page shows a skeleton, never "nicht gefunden"', async 
 });
 
 test('overview tabs: arrow keys, Home and End move between sections', async () => {
-	await page.goto('/overview');
-	const tabs = page.getByRole('tab');
+	const [project] = (await (await page.request.get('/v1/projects')).json()) as { id: string }[];
+	// The project overview with its sections belongs to the "Projektmanagement" mode.
+	await page.goto(`/project/${project.id}`);
+	await page.getByTestId('display-menu').click();
+	await page.getByTestId('mode-management').click();
+	await page.keyboard.press('Escape');
+	await expect(page.getByTestId('project-tabs')).toBeVisible();
+	await page.goto(`/project/${project.id}/overview`);
+	const tabs = page.getByRole('tablist', { name: 'Bereiche des Überblicks' }).getByRole('tab');
 	await tabs.first().focus();
 	await page.keyboard.press('ArrowRight');
 	await expect(tabs.nth(1)).toHaveAttribute('aria-selected', 'true');

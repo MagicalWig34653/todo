@@ -381,9 +381,9 @@ input[data-slot='checkbox']:checked {
 	box-shadow: var(--device-well-shadow);
 	border-radius: 0.875rem;
 }
+/* Movement and shadow of the keys come from the shared motion block (`tactile`). */
 .device-key {
 	background: var(--device-key);
-	box-shadow: var(--device-key-shadow);
 }
 .device-key:not([aria-current='page']):hover {
 	background: var(--device-key-hover);
@@ -394,23 +394,25 @@ input[data-slot='checkbox']:checked {
 	outline: 2px solid var(--ui-accent-ink);
 	outline-offset: 2px;
 }
-.device-key:active {
-	translate: 0 1px;
-}
-/* The talk key is a round push button in a fixed orange (components/ui/talk-key). */
+/* The talk key is a round push button in a fixed orange (components/ui/talk-key); it moves like every key (`tactile`). */
 .talk-cap {
 	background: radial-gradient(circle at 50% 30%, var(--talk-top), var(--talk-bottom) 75%);
 	color: var(--talk-ink);
 	box-shadow: inset 0 1px 0 rgb(255 255 255 / 50%), 0 3px 0 var(--talk-rim), 0 8px 14px -2px rgb(0 0 0 / 45%);
-	transition: translate 0.12s, box-shadow 0.12s, filter 0.12s;
 }
-.talk-key:hover:not(:disabled) .talk-cap,
+@media (hover: hover) {
+	.talk-key:hover:not(:disabled) .talk-cap {
+		--h: 6px;
+		filter: brightness(1.08);
+	}
+}
 .talk-key[data-state='hover'] .talk-cap {
+	--h: 6px;
 	filter: brightness(1.08);
 }
 .talk-key:active:not(:disabled) .talk-cap,
 .talk-key[data-state='pressed'] .talk-cap {
-	translate: 0 2px;
+	--h: 1px;
 	box-shadow: inset 0 1px 0 rgb(255 255 255 / 50%), 0 1px 0 var(--talk-rim);
 }
 .talk-key:focus-visible .talk-cap,

@@ -18,12 +18,14 @@ import { dePipeline } from './de-pipeline.js';
 import { deUsage } from './de-usage.js';
 import { dePipelineOverview } from './de-pipeline-overview.js';
 import { deSeats } from './de-seats.js';
+import { deDashboard } from './de-dashboard.js';
 import { deAssistant } from './de-assistant.js';
 import { deAssistantChat } from './de-assistant-chat.js';
 import { dePhone } from './de-phone.js';
 import { deReactions } from './de-reactions.js';
 
 export const de = {
+	...deDashboard,
 	...deChat,
 	...deAssistant,
 	...deAssistantChat,
@@ -149,9 +151,11 @@ export const de = {
 	'tasks.list': 'Liste',
 	'tasks.calendar': 'Kalender',
 	'projects.recent': 'Zuletzt',
+	'projects.yours': 'Deine Projekte',
 	'projects.progress': '{done} von {total} erledigt',
 	'projects.noTasks': 'Noch keine Aufgaben',
 	'projects.inSidebar': 'Alle Projekte, Favoriten und Teams stehen links in der Seitenleiste.',
+	'projects.inSidebarCollapsed': 'Alle Projekte, Favoriten und Teams stehen in der Seitenleiste. Die Taste „Seitenleiste einblenden“ holt sie zurück.',
 	'forYou.more': 'Weitere Ansichten',
 	'nav.today': 'Heute',
 	'nav.forYou': 'Für dich',
@@ -379,6 +383,9 @@ export const de = {
 	'search.label': 'Label',
 	'search.status': 'Status',
 	'search.noResults': 'Keine Treffer.',
+	'search.noResults.hint': 'Versuche ein kürzeres oder anderes Wort.',
+	'search.noResults.narrowed': 'Die gewählten Filter grenzen die Suche ein.',
+	'search.reset': 'Ohne Einschränkung suchen',
 	'search.more': 'Mehr laden',
 	'search.hit.project': 'Projekt',
 	'search.hit.task': 'Aufgabe',
@@ -388,6 +395,7 @@ export const de = {
 	'search.filters.empty': 'Noch keine gespeicherten Filter.',
 	'search.runFilter': 'Filter {name} anwenden',
 	'search.deleteFilter': 'Filter {name} löschen',
+	'search.deleteFilterConfirm': 'Filter „{name}“ löschen?',
 	'search.activeFilter': 'Filter: {name}',
 	'search.extra': 'Außerdem eingegrenzt',
 	'search.extra.remove': '{what} entfernen',
@@ -810,7 +818,6 @@ export const de = {
 	'mode.classic.hint': 'Reine Aufgabenliste oder Board: Abschnitte, Fälligkeit, Priorität, Labels, Unteraufgaben und Kommentare.',
 	'mode.management.hint': 'Zusätzlich Überblick, Agenten, Sync-Zustand, Features, Abhängigkeiten und Meilensteine.',
 	'mode.applySub': 'Auf Unterprojekte anwenden ({count})',
-	'mode.overviewFilter': 'Nur Projekte in der Ansicht „Projektmanagement“. Andere Projekte stellst du im Menü „Anzeige“ um.',
 	'display.view': 'Ansicht',
 	'display.sort': 'Sortierung',
 	'display.sort.manual': 'Manuell',
@@ -873,7 +880,6 @@ export const de = {
 	'brain.loadFailed': 'Der Verlauf konnte nicht geladen werden.',
 	'brain.retry': 'Erneut versuchen',
 	'brain.list': 'Nachrichten im Kanal Brain, älteste zuerst',
-	'cc.title': 'Überblick',
 	'cc.hint': 'Laufende Features, Rückfragen, Reviews und Updates deiner Agenten an einem Ort.',
 	'cc.tab.tasks': 'Aufgaben',
 	'cc.tab.overview': 'Überblick',
@@ -904,8 +910,8 @@ export const de = {
 	'lage.ago': 'Stand vor {min} min',
 	'lage.agoNow': 'Stand gerade eben',
 	'lage.stale': 'veraltet',
-	'lage.none': 'Lage: noch keine Meldung vom Wächter.',
-	'lage.setup': 'Einrichten: unter Agenten ein Gerät „Wächter“ koppeln und sein Token im Schlüsselbund ablegen.',
+	'lage.none': 'Noch keine Meldung von deinem Rechner.',
+	'lage.setup': 'Dafür koppelst du unter Agenten ein Gerät mit dem Namen „Wächter“.',
 	'lage.setupLink': 'Zu den Agenten',
 	'lage.error': 'Lage: nicht abrufbar. Der Server kennt den Lage-Endpunkt womöglich noch nicht (Deploy fehlt).',
 	'cc.loading': 'Überblick wird geladen …',
@@ -1083,15 +1089,6 @@ export const de = {
 	'sync.thresholdSaved': 'Schwelle gespeichert.',
 	'sync.thresholdInvalid': 'Bitte eine ganze Zahl zwischen 1 und 365 eingeben.',
 	'sync.thresholdReadonly': 'Zum Ändern der Schwelle brauchst du das Recht zum Bearbeiten.',
-	'sync.listTitle': 'Abgleich der Projekte',
-	'sync.filter': 'Abgleich filtern',
-	'sync.filter.attention': 'Braucht Aufmerksamkeit',
-	'sync.filter.all': 'Alle',
-	'sync.filter.stale': 'Veraltet',
-	'sync.filter.never': 'Nie abgeglichen',
-	'sync.filter.fresh': 'Aktuell',
-	'sync.empty': 'Keine Projekte in dieser Auswahl.',
-	'sync.summary.stale': 'Veraltete Projekte: {count}',
 	'agents.revoke': 'Widerrufen',
 	'agents.revokeConfirm': 'Gerät „{label}“ widerrufen? Es verliert sofort den Zugriff; lokale Prozesse laufen weiter, bis sie beendet werden.',
 	'agents.revokeDone': 'Gerät widerrufen.',
