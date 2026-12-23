@@ -53,6 +53,8 @@
 	--screen-top: #17181a;
 	--screen-bottom: #0a0b0c;
 	--screen-ink: #f3f3f1;
+	/* Late on the dark screen, in every scheme. */
+	--screen-alert: #f0476a;
 	--screen-ink-2: #a9aaad;
 	--screen-dot: #5d5e63;
 	--screen-glow: rgb(255 255 255 / 9%);
@@ -146,6 +148,8 @@
 	--screen-top: #17181a;
 	--screen-bottom: #0a0b0c;
 	--screen-ink: #f3f3f1;
+	/* Late on the dark screen, in every scheme. */
+	--screen-alert: #f0476a;
 	--screen-ink-2: #a9aaad;
 	--screen-dot: #5d5e63;
 	--screen-glow: rgb(255 255 255 / 9%);

@@ -1,5 +1,9 @@
 # Arbeitsplan
 
+## Checkpoint 23.12.2026 – Abnahme-Nacharbeit Übersicht (`6D4BB1C9`, f-5a71eaa0)
+
+Befunde 1–12 der Abnahme bearbeitet (siehe STATUS, 22.12. „Übersicht im v2-Design“). Lokal grün: svelte-check, vitest, Build, gefilterte Swift-Tests, E2E der betroffenen Specs. Nächster Schritt: PR, CI, Merge; volle E2E auf `main` abwarten; Review durch Lino (Handy-Leiste mit fünf Plätzen). Kein Deploy.
+
 ## Checkpoint 23.12.2026 – Design v2, Einstellungen und Zugriff (`D4415A81`, f-55fc57ff)
 
 PR [#264](https://github.com/MagicalWig34653/todo/pull/264) mit main zusammengeführt und gemergt; kein Server-Deploy. Volle E2E (GitHub Actions, ubuntu-24.04, Image aus dem Branch, Stand `cd427ba6`, Lauf 51267757244): 190 Läufe, 9 rot; dieselben 9 sind auf main ohne den PR rot (Vergleichslauf 51274604865). `deploy-variant-a` grün.

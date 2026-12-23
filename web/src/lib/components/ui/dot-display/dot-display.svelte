@@ -172,7 +172,7 @@
 
 <figure
 	data-slot="dot-display"
-	class={cn('surface-screen m-[5px] grid items-center gap-4 rounded-2xl px-4 py-3.5 sm:grid-cols-[auto_1fr]', className)}
+	class={cn('surface-screen m-[5px] grid items-center gap-4 rounded-2xl px-4 py-3.5 grid-cols-[minmax(0,1fr)] sm:grid-cols-[auto_minmax(0,1fr)]', className)}
 	aria-busy={loading || undefined}
 	{...rest}
 >
@@ -183,7 +183,7 @@
 		{#if message}<span class="text-screen-ink mt-1 block max-w-[16rem] text-[0.8125rem]" role={error ? 'alert' : undefined}>{message}</span>{/if}
 		{@render children?.()}
 	</figcaption>
-	<div class="relative min-w-0">
+	<div class="relative min-w-0 overflow-x-clip">
 		{#if today !== null}
 			<span class="bg-signal text-signal-ink mb-1 inline-block -translate-x-1/2 rounded-lg px-2 py-0.5 font-mono text-xs font-semibold" style:margin-left={`${today}px`}>{t('day.title')}</span>
 		{/if}

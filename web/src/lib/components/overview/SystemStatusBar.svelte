@@ -5,6 +5,7 @@
 	import { startLiveRefresh } from '#lib/liveRefresh.js';
 	import { navigate } from '#lib/navigate.js';
 	import { ageMinutes, summarize, toneOf, type Ampel, panelState, type SystemStatusResponse } from '#lib/systemStatus.js';
+	import { Explainer } from '#lib/components/ui/explainer/index.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 
 	/** Situation lights of the watcher (Claude quota, Codex, disk). Live via the live token, plus a 60 s poll as fallback. */
@@ -76,10 +77,12 @@
 			</div>
 		{/each}
 		{#if panel === 'empty'}
-			<p class="text-muted-foreground text-xs" data-testid="system-status-empty">
-				{t('lage.none')} {t('lage.setup')}
+			<div class="text-muted-foreground text-xs" data-testid="system-status-empty">
+				<p>{t('lage.none')}</p>
+				<!-- The device name stays behind "Mehr erfahren": the start page shows no system names. -->
+				<Explainer class="text-xs" text="{t('lage.setup')} {t('lage.setupName')}" />
 				<button type="button" class="text-ui-accent-ink min-h-9 underline underline-offset-2" data-testid="system-status-setup" onclick={() => navigate({ view: 'account', area: 'agenten' })}>{t('lage.setupLink')}</button>
-			</p>
+			</div>
 		{:else if panel === 'error'}
 			<p class="text-muted-foreground text-xs" data-testid="system-status-error">{t('lage.error')}</p>
 		{/if}
