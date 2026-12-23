@@ -37,6 +37,7 @@ describe('account switch in the same SPA', () => {
 					listLabels: ok({ items: [] }),
 					listFilters: ok({ items: [] }),
 					listProjectPrefs: ok({ items: [] }),
+					writeStamp: () => 0,
 					commandCenter: ok({ summary: null }),
 					logout: async () => undefined,
 					passwordLogin: async () => ({ user: { id: 'b' } })

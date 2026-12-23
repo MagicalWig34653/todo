@@ -174,7 +174,7 @@
 	const openQuestionCard = (q: Question) => q.taskID && openCard(q.taskID);
 	const taskCandidates = async () => {
 		const projectID = context.kind === 'none' ? undefined : (context.projectID ?? undefined);
-		return projectID ? (await api.listTasks(projectID)).map((x) => ({ id: x.id, title: x.title })) : [];
+		return projectID ? (await api.listTasks(projectID, false, { compact: true })).map((x) => ({ id: x.id, title: x.title })) : [];
 	};
 	function ask(text: string) {
 		send(text);
@@ -231,12 +231,12 @@
 								<Button
 									variant="outline"
 									size="xs"
-									class="h-auto min-h-7 max-w-full shrink rounded-full py-0.5 text-left font-medium whitespace-normal [overflow-wrap:anywhere]"
+									class="h-auto min-h-7 max-w-full shrink rounded-tag py-0.5 text-left font-medium whitespace-normal [overflow-wrap:anywhere]"
 									data-testid="assistant-source"
 									onclick={() => openCard(s.id)}>{sourceLabel(s)}</Button
 								>
 							{:else}
-								<span class="bg-background max-w-full rounded-full border px-2 py-0.5 [overflow-wrap:anywhere]" data-testid="assistant-source">{sourceLabel(s)}</span>
+								<span class="bg-background max-w-full rounded-tag border px-2 py-0.5 [overflow-wrap:anywhere]" data-testid="assistant-source">{sourceLabel(s)}</span>
 							{/if}
 						{/each}
 					</p>

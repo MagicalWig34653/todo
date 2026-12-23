@@ -50,7 +50,7 @@
 		tasks: { count: openCount, title: openCount === 1 ? t('sidebar.openTasks.one') : t('sidebar.openTasks', { count: openCount }) },
 		projects: { count: workspace.projects.length, title: t('nav.projectCount', { count: workspace.projects.length }) }
 	});
-	const row = 'nav-row tactile-row flex min-h-[42px] w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-medium hover:bg-accent';
+	const row = 'nav-row tactile-row flex min-h-[42px] w-full items-center gap-3 rounded-[0.75rem] px-3 text-left text-sm font-medium hover:bg-accent';
 	/** Controls that only matter on the way there: shown on hover and focus, always on touch screens. */
 	const quiet = 'opacity-0 transition-opacity group-hover/head:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100';
 	const railKey = 'surface-key tactile inline-flex size-11 shrink-0 items-center justify-center rounded-[0.8125rem]';

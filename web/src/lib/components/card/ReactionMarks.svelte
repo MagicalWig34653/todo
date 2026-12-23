@@ -26,11 +26,11 @@
 			{@const title = reactionTitle(g, t)}
 			{@const mine = isMine(g.kind)}
 			{#if ontoggle && mine}
-				<Button variant="ghost" size="icon-xs" {title} aria-label={t('reactions.remove', { what: title })} onclick={() => ontoggle(g.kind, false)} data-testid="reaction" data-kind={g.kind} class="border-ui-accent bg-ui-accent-soft text-foreground w-auto min-w-6 gap-0.5 rounded-full px-1 text-xs">
+				<Button variant="ghost" size="icon-xs" {title} aria-label={t('reactions.remove', { what: title })} onclick={() => ontoggle(g.kind, false)} data-testid="reaction" data-kind={g.kind} class="border-ui-accent bg-ui-accent-soft text-foreground w-auto min-w-6 gap-0.5 rounded-tag px-1 text-xs">
 					<Icon class="size-3.5" aria-hidden="true" />{#if g.items.length > 1}<span>{g.items.length}</span>{/if}
 				</Button>
 			{:else}
-				<span {title} aria-label={title} role="img" data-testid="reaction" data-kind={g.kind} class="border-border bg-background text-foreground/80 inline-flex h-6 min-w-6 border items-center justify-center gap-0.5 rounded-full px-1 text-xs">
+				<span {title} aria-label={title} role="img" data-testid="reaction" data-kind={g.kind} class="border-border bg-background text-foreground/80 inline-flex h-6 min-w-6 border items-center justify-center gap-0.5 rounded-tag px-1 text-xs">
 					<Icon class="size-3.5" aria-hidden="true" />{#if g.items.length > 1}<span>{g.items.length}</span>{/if}
 				</span>
 			{/if}

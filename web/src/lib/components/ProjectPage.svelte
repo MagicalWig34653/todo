@@ -7,7 +7,7 @@
 	import { api, ApiError, type BoardResponse, type CommandCard, type Project, type ProjectMode, type Task } from '#lib/api.js';
 	import type { DeployTarget } from '#lib/deploy.js';
 	import { type Display, type Grouping, type Sort } from '#lib/listLogic.js';
-	import { PROJECT_COLORS } from '#lib/boardLogic.js';
+	import { PROJECT_COLORS, withDescriptions } from '#lib/boardLogic.js';
 	import { can, missingRole, roleOf } from '#lib/access.js';
 	import RoleChip from './RoleChip.svelte';
 	import ProjectNotifyDialog from './ProjectNotifyDialog.svelte';
@@ -173,7 +173,7 @@
 		}
 		if (my !== seq) return;
 		tasks = ts;
-		board = b;
+		board = withDescriptions(b, ts);
 		labelsByTask = withLabels ? labelsOf(ts) : {};
 		loaded = true;
 		keep(id, stamp);
@@ -191,8 +191,9 @@
 		const was = tasks;
 		const withLabels = wantLabels();
 		const stamp = viewStamp();
-		const [ts, b] = await Promise.all([api.listTasks(id, withLabels), api.projectBoard(id)]);
+		const [ts, lean] = await Promise.all([api.listTasks(id, withLabels), api.projectBoard(id)]);
 		if (my !== seq || id !== project.id || tasks !== was) return;
+		const b = withDescriptions(lean, ts);
 		if (!sameList(tasks, ts)) {
 			tasks = ts;
 			labelsByTask = withLabels ? labelsOf(ts) : {};
@@ -414,7 +415,7 @@
 	<div class="my-1 border-t"></div>
 	<MenuItem testid="display-menu" onclick={then(() => (displayOpen = true))}>
 		<SlidersHorizontal class="size-4" aria-hidden="true" />{t('display.title')}
-		{#if onlyMine && !graphOpen}<span class="bg-muted text-foreground ml-auto rounded-full px-1.5 text-xs" data-testid="filter-mine-on">{t('assign.mine')}</span>{/if}
+		{#if onlyMine && !graphOpen}<span class="bg-muted text-foreground ml-auto rounded-tag px-1.5 text-xs" data-testid="filter-mine-on">{t('assign.mine')}</span>{/if}
 	</MenuItem>
 	{#if shownView === 'board'}
 		<MenuItem testid="add-column" disabled={!canEditTasks} title={canEditTasks ? undefined : needText('addTask')} onclick={then(() => boardRef?.addColumnHere())}><Columns3 class="size-4" aria-hidden="true" />{t('board.addColumn')}</MenuItem>

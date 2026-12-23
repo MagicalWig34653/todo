@@ -219,7 +219,7 @@
 				{#if workspace.labels.length}
 					<div class="flex flex-wrap gap-1.5">
 						{#each workspace.labels as l (l.id)}
-							<label class="has-checked:border-ui-accent has-checked:bg-ui-accent-soft has-checked:text-ui-accent-ink surface-well inline-flex border-transparent min-h-8 items-center gap-1.5 rounded-full border px-2.5 text-xs font-medium">
+							<label class="has-checked:border-ui-accent has-checked:bg-ui-accent-soft has-checked:text-ui-accent-ink surface-well inline-flex border-transparent min-h-8 items-center gap-1.5 rounded-tag border px-2.5 text-xs font-medium">
 								<Checkbox class="size-4" value={l.id} checked={draft.labelIDs.includes(l.id)} onchange={(e) => pickLabel(l.id, e.currentTarget.checked)} />{l.name}
 							</label>
 						{/each}

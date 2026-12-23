@@ -58,7 +58,7 @@
 	const showReason = $derived(stuck ? !!own?.reason?.trim() : !other);
 	const stuckBadge = $derived(entry.type === 'wartet' && owner ? t('seats.queue.type.wartetOn', { owner }) : queueTypeText(entry.type));
 	const canDrag = $derived(!!action && !!ondragstart);
-	const chip = 'inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium';
+	const chip = 'inline-flex items-center gap-1 rounded-tag border px-2 py-0.5 text-xs font-medium';
 </script>
 
 <li

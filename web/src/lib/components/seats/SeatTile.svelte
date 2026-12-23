@@ -128,7 +128,7 @@
 				{#if lastSign}<span data-testid="seat-last-sign">{lastSign}</span>{/if}
 				{#if due}
 					<span
-						class={['inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-medium', due.overdue ? 'border-destructive/40 bg-destructive/10 font-semibold text-destructive' : 'text-foreground']}
+						class={['inline-flex items-center gap-1 rounded-tag border px-2 py-0.5 font-medium', due.overdue ? 'border-destructive/40 bg-destructive/10 font-semibold text-destructive' : 'text-foreground']}
 						data-testid="seat-deadline"
 						data-overdue={due.overdue}
 					>

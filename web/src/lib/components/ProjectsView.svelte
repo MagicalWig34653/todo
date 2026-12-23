@@ -1,5 +1,8 @@
 <script lang="ts">
-	import type { Project } from '#lib/api.js';
+	import { onMount, untrack } from 'svelte';
+	import { api, type Project } from '#lib/api.js';
+	import { sameRound, type ReadStamp } from '#lib/planning.js';
+	import { readStamp, rememberView, seenView } from '#lib/viewCache.js';
 	import { t } from '#lib/i18n/index.js';
 	import { readRecent } from '#lib/recentProjects.js';
 	import { workspace } from '#lib/workspace.svelte.js';
@@ -34,15 +37,33 @@
 	const treeHidden = $derived(ui.wide || (workspace.projects.length === 0 && workspace.teams.length === 0));
 	let sections: ReturnType<typeof ProjectSections> | undefined = $state();
 
-	$effect(() => {
-		attempt(() => workspace.ensureTasks());
-	});
-	/** Done and all tasks of a project; null until the tasks are there. */
-	function progress(projectID: string) {
-		if (!workspace.tasksLoaded) return null;
-		const own = workspace.tasks.filter((x) => x.projectID === projectID);
-		return { done: own.filter((x) => x.status === 'done').length, total: own.length };
+	/** Done and all tasks per project. The workspace list leaves out old finished cards, so this page reads them itself. */
+	type Counts = Record<string, { done: number; total: number }>;
+	let counts = $state<Counts | null>(seenView<Counts>('projects:progress') ?? null);
+	let asked: ReadStamp = { at: 0, writes: 0 };
+	async function loadCounts() {
+		const mine = (asked = readStamp());
+		const next: Counts = {};
+		for (const x of await api.listTasks(undefined, false, { compact: true })) {
+			const c = (next[x.projectID] ??= { done: 0, total: 0 });
+			c.total++;
+			if (x.status === 'done') c.done++;
+		}
+		if (mine !== asked) return; // a newer read is on its way
+		counts = next;
+		rememberView('projects:progress', next, mine.writes);
 	}
+	onMount(() => void attempt(loadCounts));
+	// Own changes and live hints both reach the workspace list; the progress is read again only when that list changed.
+	let seenTasks = workspace.tasks;
+	$effect(() => {
+		const tasks = workspace.tasks;
+		if (tasks === seenTasks) return;
+		seenTasks = tasks;
+		untrack(() => sameRound(asked, workspace.tasksAsked) || void loadCounts().catch(() => undefined));
+	});
+	/** null until the tasks are there. */
+	const progress = (projectID: string) => counts && (counts[projectID] ?? { done: 0, total: 0 });
 </script>
 
 <section class="mx-auto flex w-full max-w-3xl flex-col gap-4" data-testid="projects-view">

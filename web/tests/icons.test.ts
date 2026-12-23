@@ -148,14 +148,17 @@ describe('PWA icons', () => {
 describe('logo in the PWA', () => {
 	const source = (path: string) => readFileSync(new URL(`../src/lib/components/${path}`, import.meta.url), 'utf8');
 
-	it('shows B2 on the sign-in shell and in the device rail (Lino 23.12.), the single-row B stays in the browser tab', () => {
+	it('shows the double-row B2 on the sign-in shell, in the sidebar and in the phone head', () => {
 		expect(source('app/AuthShell.svelte')).toContain('src="/logo.svg?v=3"');
-		expect(source('Sidebar.svelte')).toContain('src="/logo.svg?v=3"');
+		for (const file of ['Sidebar.svelte', 'Workspace.svelte']) {
+			expect(source(file), file).toContain('src="/logo.svg?v=3"');
+			expect(source(file), file).not.toContain('favicon.svg');
+		}
 	});
 
 	// The logo draws its own rounded tile; a second rounding on the image cuts off the tip of the check.
 	it('does not round the logo images a second time', () => {
-		for (const file of ['app/AuthShell.svelte', 'Sidebar.svelte'])
+		for (const file of ['app/AuthShell.svelte', 'Sidebar.svelte', 'Workspace.svelte'])
 			for (const tag of source(file).match(/<img [^>]*\.svg\?v=3[^>]*>/g) ?? []) expect(tag, file).not.toMatch(/rounded|clip-path/);
 	});
 });
