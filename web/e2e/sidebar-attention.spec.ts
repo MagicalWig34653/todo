@@ -535,8 +535,9 @@ test('many waiting: big numbers are capped and still fit on the tab and in a sha
 	const row = projectRow(anna, 'Neubau Ost');
 	const mark = row.getByTestId('project-attention');
 	await expect(mark).toHaveAttribute('data-count', '124', { timeout: 15000 });
+	// No room for both numbers beside the name: one sum, the words keep both.
+	await expect(mark.locator('[data-part]')).toHaveCount(1);
 	await expect(mark.locator('[data-part=blocking]')).toHaveText('9+');
-	await expect(mark.locator('[data-part=open]')).toHaveText('9+');
 	await expect(mark).toHaveAttribute('title', 'Fragen und Reviews für dich: 124 offen, davon 12 blockierend');
 	await expect(row).toHaveAccessibleName(/Fragen und Reviews für dich: 124 offen, davon 12 blockierend/);
 	const count = row.locator('xpath=..').getByTestId('project-count');

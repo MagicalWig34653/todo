@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tick } from 'svelte';
 	import type { Project } from '#lib/api.js';
 	import { selfAndDescendants, type ProjectNode, flatten, buildTree, planDrop, planStep, type DropPlan, type DropZone } from '#lib/projectTree.js';
 	import { ui } from '#lib/ui.svelte.js';
@@ -93,10 +94,21 @@
 	 * does not flip the decision back.
 	 */
 	let crowded = $state(false);
-	/** Still no room without the count: "n neu" becomes the bare number (words in the tooltip) and the owner icon goes, the heading says "Mit mir geteilt". */
+	/** Still no room without the count: the two numbers of the mark become one and "n neu" the bare number (words in the tooltip). */
 	let tight = $state(false);
+	/** Not even then: the owner icon goes, the heading says "Mit mir geteilt". */
+	let bare = $state(false);
 	let countWidth = 0;
-	let newWidth = 0;
+	/** Widths of the marks as long as they are written out; needed to find the way back. */
+	const full: Record<string, number> = {};
+	let measureRow = () => {};
+	// Other numbers have other widths: start again written out. All of it happens before the next paint.
+	$effect(() => {
+		void [mark.count, mark.blocking, mark.deploys, chatNew];
+		tight = false;
+		bare = false;
+		void tick().then(() => measureRow());
+	});
 	function fitRow(row: HTMLElement) {
 		const measure = () => {
 			const name = row.querySelector<HTMLElement>('[data-testid=project-name]');
@@ -106,17 +118,23 @@
 			if (!count) countWidth = 0;
 			else if (!crowded) countWidth = count.getBoundingClientRect().width + parseFloat(getComputedStyle(count).marginLeft || '0');
 			const kids = [...btn.children] as HTMLElement[];
-			const fresh = kids.find((k) => k.dataset.testid === 'project-chat-new');
-			if (fresh && !tight) newWidth = fresh.getBoundingClientRect().width;
-			const width = (k: HTMLElement) => (k === name ? name.scrollWidth : k.dataset.testid === 'shared-marker' ? 14 : k === fresh ? newWidth : k.getBoundingClientRect().width);
+			const id = (k: HTMLElement) => k.dataset.testid ?? '';
+			const drawn = (k: HTMLElement) => k.getBoundingClientRect().width;
+			if (!tight) for (const k of kids) full[id(k)] = drawn(k);
 			const gap = parseFloat(getComputedStyle(btn).columnGap || '0') || 0;
 			// The owner may shrink to its icon (14 px), so it needs only that much.
-			const need = kids.reduce((w, k) => w + width(k), gap * (kids.length - 1));
+			const sum = (mark: (k: HTMLElement) => number) =>
+				kids.reduce((w, k) => w + (k === name ? name.scrollWidth : id(k) === 'shared-marker' ? 14 : mark(k)), gap * (kids.length - 1));
+			const need = sum((k) => full[id(k)] ?? drawn(k));
 			/** What is there when the count has gone. */
 			const room = btn.clientWidth - parseFloat(getComputedStyle(btn).paddingLeft || '0') + (crowded ? 0 : countWidth);
+			bare = tight && sum(drawn) > room + 0.5;
+			const shortened = tight;
 			tight = need > room + 0.5;
 			crowded = need > room - countWidth + 0.5;
+			if (tight && !shortened) void tick().then(measure);
 		};
+		measureRow = measure;
 		const ro = new ResizeObserver(() => measure());
 		ro.observe(row);
 		const mo = new MutationObserver(() => measure());
@@ -210,13 +228,13 @@
 			<span class="truncate" title={project.name} data-testid="project-name">{project.name}</span>
 			{#if !mine && depth === 0}
 				<!-- Crowded row (big numbers): the owner name gives way first, down to its icon (it wraps out of sight as a whole, never half a name; tooltip); then the task count (acceptance round 5). -->
-				<span class={['text-muted-foreground h-4 min-w-3.5 flex-1 basis-0 flex-wrap content-start items-center justify-end gap-x-1 gap-y-2 overflow-hidden text-xs', tight ? 'hidden' : 'flex']} title={t('sidebar.sharedIcon', { name: project.ownerName ?? '' })} data-testid="shared-marker">
+				<span class={['text-muted-foreground h-4 min-w-3.5 flex-1 basis-0 flex-wrap content-start items-center justify-end gap-x-1 gap-y-2 overflow-hidden text-xs', bare ? 'hidden' : 'flex']} title={t('sidebar.sharedIcon', { name: project.ownerName ?? '' })} data-testid="shared-marker">
 					<Users class="size-3.5 shrink-0" aria-hidden="true" />
 					{#if project.ownerName && !crowded}<span class="max-w-20 truncate">{project.ownerName}</span>{/if}
 				</span>
 			{/if}
 			<!-- Shared rows: the owner name already pushes it right (ml-auto); no extra margin, so name, mark and count fit in one line. -->
-			<AttentionMark class={!mine && depth === 0 ? '' : 'ml-auto'} {mark} sum={chatNew > 0} testid="project-attention" />
+			<AttentionMark class={!mine && depth === 0 ? '' : 'ml-auto'} {mark} sum={chatNew > 0 || tight} testid="project-attention" />
 			<NewMark class={mark.count === 0 && (mine || depth > 0) ? 'ml-auto' : ''} count={chatNew} compact={tight} testid="project-chat-new" />
 		</button>
 		{#if count > 0}<span class={['text-text-2 group-hover:hidden group-focus-within:hidden shrink-0 font-mono text-[13px] font-medium', crowded ? 'max-w-0 overflow-hidden' : 'ml-2']} data-testid="project-count" data-gave-way={crowded ? 'true' : undefined} title={openTasks}><span aria-hidden="true">{capCount(count, 99)}</span><span class="sr-only">{openTasks}</span></span>{/if}
