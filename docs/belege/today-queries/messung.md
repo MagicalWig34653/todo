@@ -15,3 +15,25 @@ MariaDB 12.3, 30 Projekte, 2600 Karten (rund 1000 offen), 1540 mit Planungsdaten
 - Abfragen nachher: aus `PlanningQueryCountTests` (gleich bei 35 und 175 Karten). Die Zahlen in den JSON-Dateien liest der Zähler der Datenbank, den sich mehrere Testserver teilen; sie liegen deshalb höher.
 - Inhalt: `today`, `upcoming`, `up-next` und die vier Board-Status liefern vor und nach der Änderung dieselben Karten in derselben Reihenfolge (JSON verglichen).
 - Rohwerte: `before.json`, `after.json`, `after-distant-database.json`.
+
+## Firefox, angemeldet, Seite „Aufgaben“ (entfernte Datenbank)
+
+| Lauf | Liste steht vorher | Liste steht nachher |
+|---|---|---|
+| hell | 8909 ms | 339 ms |
+| dunkel | 8894 ms | 327 ms |
+| ein Agent schreibt jede Sekunde einen Kommentar | 8896 ms | 358 ms |
+
+Bilder: `aufgaben-firefox-hell.png`, `aufgaben-firefox-dunkel.png` (je 2 s nach dem Öffnen). Beide Seiten liefen als Debug-Bau mit derselben PWA.
+
+## Woher die 30 Sekunden kommen können
+
+Das veröffentlichte Image `sha-bf7d654` mit entfernter Datenbank brauchte für „Heute“ bei freiem Rechner 7,6 s. Später, bei stark belastetem Rechner:
+
+| gleichzeitige Aufrufe von `today` | vorher | nachher |
+|---|---|---|
+| 1 | 30,5 s | 0,26 s |
+| 4 | 38,8 s | 0,23 s |
+| 8 | 45,9 s | 0,27 s |
+
+Rund 1000 Abfragen nacheinander machen jede Verzögerung der Datenbank tausendfach spürbar. 30 s sind damit nachgestellt; dass es auf dem Server am selben Tag genau diese Last war, ist nicht belegt (keine Messung auf dem Server). Die Rechnerlast war dabei nicht gesteuert, „vorher“ und „nachher“ liefen direkt nacheinander.

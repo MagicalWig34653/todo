@@ -17,7 +17,7 @@
 	const options = $derived(candidateTasks(projectTasks, task.id, prerequisites));
 
 	async function load() {
-		[prerequisites, projectTasks] = await Promise.all([api.dependencies(task.id), api.listTasks(task.projectID)]);
+		[prerequisites, projectTasks] = await Promise.all([api.dependencies(task.id), api.listTasks(task.projectID, false, { compact: true })]);
 	}
 	/** Primitive on purpose: a live refresh replaces the object, the effects below must only rerun for another id. */
 	const taskKey = $derived(task.id);
