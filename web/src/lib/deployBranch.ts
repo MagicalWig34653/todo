@@ -1,4 +1,4 @@
-import type { ProjectConnection } from './api.js';
+import type { HandoverConnection } from './api.js';
 import type { CompareFile, DeployPartialUpload, DeployPullRequestResult, DeployTarget } from './deploy.js';
 
 /**
@@ -11,16 +11,6 @@ import type { CompareFile, DeployPartialUpload, DeployPullRequestResult, DeployT
 export const branchPullable = (f: CompareFile): boolean => !f.held && (f.status === 'serverOnly' || f.status === 'changed' || f.status === 'unverified');
 
 const MAX_LISTED = 20;
-
-/**
- * The agent connection of the project that gets the review card (DoD 2): among the project's connections that may work on
- * cards (`tasks:write`), the one used most recently. None: the card stays open for any agent.
- */
-export function pickAgentConnection(connections: ProjectConnection[]): ProjectConnection | null {
-	const able = connections.filter((c) => c.scopes.includes('tasks:write'));
-	able.sort((a, b) => (b.lastUsedAt ?? '').localeCompare(a.lastUsedAt ?? ''));
-	return able[0] ?? null;
-}
 
 export function reviewCardDraft(a: {
 	target: Pick<DeployTarget, 'name' | 'stage'>;
@@ -62,7 +52,8 @@ export function reviewCardDraft(a: {
 export interface BranchApi {
 	deployPullRequest(targetID: string, body: { repository?: string; paths: string[]; blocks?: DeployPartialUpload[]; baseCommit?: string }): Promise<DeployPullRequestResult>;
 	createTask(projectID: string, title: string, extra?: { description?: string }): Promise<{ id: string }>;
-	listProjectConnections(projectID: string): Promise<ProjectConnection[]>;
+	/** The server picks it: a person with the role "edit" may not read the connection list (card D1F44114). */
+	getHandoverConnection(projectID: string): Promise<{ connection?: HandoverConnection | null }>;
 	setTaskConnection(taskID: string, connectionID: string | null): Promise<unknown>;
 }
 
@@ -77,7 +68,7 @@ export interface BranchOutcome {
 	connection?: { grantID: string; name: string };
 	/** The project has no connection that may work on cards: the card stays open for any agent. */
 	noConnection?: boolean;
-	/** Card and pull request exist, only handing the card to the connection failed. */
+	/** Card and pull request exist, only handing the card to a connection failed (also: the server could not be asked). */
 	connectionFailed?: boolean;
 	/** The connection the card should have gone to, for a second try (abnahme R2, Befund 4). */
 	retryConnection?: { grantID: string; name: string };
@@ -97,11 +88,12 @@ export async function fetchToBranch(
 	});
 	if (!pr.ok || !pr.pullRequest) return { ok: false, code: pr.code ?? 'deploy_failed', pr };
 	if (!a.reviewCard) return { ok: true, pr, noCard: true };
-	let agent: ProjectConnection | null = null;
+	let agent: HandoverConnection | null = null;
+	let unknown = false;
 	try {
-		agent = pickAgentConnection(await api.listProjectConnections(a.target.projectID));
+		agent = (await api.getHandoverConnection(a.target.projectID)).connection ?? null;
 	} catch {
-		agent = null;
+		unknown = true;
 	}
 	let card: { id: string };
 	try {
@@ -111,6 +103,8 @@ export async function fetchToBranch(
 	} catch {
 		return { ok: true, pr, cardFailed: true };
 	}
+	// Not knowing is not the same as having none: only the server's answer may say there is no connection.
+	if (unknown) return { ok: true, pr, card, connectionFailed: true };
 	if (!agent) return { ok: true, pr, card, noConnection: true };
 	try {
 		await api.setTaskConnection(card.id, agent.grantID);
