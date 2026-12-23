@@ -176,6 +176,8 @@ test('a failed read of progress and questions is said and can be retried', async
 
 test('pictures of the states: loading, empty, a full column, warm cream', async () => {
 	await page.setViewportSize({ width: 1440, height: 950 });
+	// The device pictures leave the dark scheme behind; cream on top of it would be a mix nobody can choose.
+	await page.emulateMedia({ colorScheme: 'light' });
 	let release = () => {};
 	const gate = new Promise<void>((r) => (release = r));
 	await page.route(/\/v1\/projects\/[^/]+\/board/, async (r) => {
@@ -196,6 +198,7 @@ test('pictures of the states: loading, empty, a full column, warm cream', async 
 	for (let i = 1; i <= 14; i++) await post('/v1/tasks', { projectID, title: `Lieferant ${i} anschreiben`, columnID: openColumnID });
 	await page.reload();
 	await expect(lane('Offen').getByTestId('lane-count')).toHaveText('16');
+	await expect(boardCard('Warenkorb bauen').getByRole('progressbar')).toBeVisible();
 	await waitForStableVisuals(page);
 	await page.screenshot({ path: join(SHOTS, 'state-full.png'), animations: 'disabled' });
 
