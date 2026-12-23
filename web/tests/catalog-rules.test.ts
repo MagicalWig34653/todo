@@ -100,6 +100,6 @@ it('the calendar week has room for its all-day label at 12 px ("Ganztägig" was 
 	expect(read('lib/components/CalendarView.svelte')).toContain("'4.25rem repeat(7,");
 });
 
-it('the costs heading gets the full width below 1024 px (it broke as "Kosteneffizi/enz" on a tablet)', () => {
-	expect(read('lib/components/CostsView.svelte')).toContain('sm:max-lg:[&_header]:flex-col');
+it.each(['CostsView', 'ActivityView'])('%s gives the heading the full width below 1024 px (a tablet broke it mid-word)', (name) => {
+	expect(read(`lib/components/${name}.svelte`)).toContain('sm:max-lg:[&_header]:flex-col');
 });

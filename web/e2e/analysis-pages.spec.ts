@@ -94,13 +94,15 @@ const shot = async (name: string) => {
 	if (SHOT_DIR) await page.screenshot({ path: `${SHOT_DIR}/${name}.png`, animations: 'disabled' });
 };
 
-test('kosten: the heading stays on one line on a tablet', async () => {
-	await page.setViewportSize({ width: 768, height: 1024 });
-	await page.goto('/costs');
-	const heading = page.getByTestId('view-heading');
-	await expect(heading).toBeVisible();
-	await expect.poll(() => heading.evaluate((e) => e.getBoundingClientRect().height / parseFloat(getComputedStyle(e).lineHeight))).toBeLessThan(1.5);
-});
+for (const path of ['/costs', '/activity']) {
+	test(`${path}: the heading stays on one line on a tablet`, async () => {
+		await page.setViewportSize({ width: 768, height: 1024 });
+		await page.goto(path);
+		const heading = page.getByTestId('view-heading');
+		await expect(heading).toBeVisible();
+		await expect.poll(() => heading.evaluate((e) => e.getBoundingClientRect().height / parseFloat(getComputedStyle(e).lineHeight))).toBeLessThan(1.5);
+	});
+}
 
 test('kalender: all seven days are in view, a deadline ahead shows its date', async () => {
 	await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });

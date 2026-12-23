@@ -135,7 +135,7 @@
 	}
 </script>
 
-<section class="flex flex-col gap-4">
+<section class="flex flex-col gap-4 sm:max-lg:[&_header]:flex-col sm:max-lg:[&_header]:items-start">
 	<PageHeader title={t('nav.activity')} description={t('activity.hint')} testid="view-heading">
 		{#snippet actions()}
 			<label class="flex items-center gap-2 text-sm">
