@@ -56,7 +56,11 @@ struct BargeInGate {
             let loudness = Self.rms(samples)
             heard.append(loudness)
             // 8 kHz is enough for a pitch of 60 to 400 Hz.
-            let low = stride(from: 0, to: samples.count, by: 3).map { (samples[$0] + samples[$0 + 1] + samples[$0 + 2]) / 3 }
+            var low = [Double]()
+            for i in stride(from: 0, to: samples.count, by: 3) {
+                let sum: Double = samples[i] + samples[i + 1] + samples[i + 2]
+                low.append(sum / 3.0)
+            }
             if loudness >= Self.level, Self.hasPitch(previous + low), !isEcho() {
                 voicedMs += 20
                 quietMs = 0

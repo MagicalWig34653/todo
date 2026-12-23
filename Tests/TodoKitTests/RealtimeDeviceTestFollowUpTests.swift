@@ -188,13 +188,23 @@ final class RealtimeDeviceTestFollowUpTests: XCTestCase {
         var seed: UInt64 = 7
         for rate in [5, 6, 8] {
             for click in [15, 40] {
-                let typing = (0..<(rate * 5)).flatMap { _ in noise(ms: click, seed: &seed) + silence(ms: 1000 / rate - click) }
+                var typing = [Double]()
+                for _ in 0..<(rate * 5) {
+                    typing += noise(ms: click, seed: &seed)
+                    typing += silence(ms: 1000 / rate - click)
+                }
                 XCTAssertFalse(stops(typing), "\(rate) keys a second, \(click) ms each")
             }
         }
-        XCTAssertFalse(stops(noise(ms: 450, seed: &seed) + silence(ms: 500)), "cough")
-        XCTAssertFalse(stops(noise(ms: 800, seed: &seed) + silence(ms: 500)), "long cough")
-        XCTAssertFalse(stops(noise(ms: 250, seed: &seed) + silence(ms: 150) + noise(ms: 250, seed: &seed)), "double cough")
+        for ms in [450, 800] {
+            var cough = noise(ms: ms, seed: &seed)
+            cough += silence(ms: 500)
+            XCTAssertFalse(stops(cough), "cough of \(ms) ms")
+        }
+        var double = noise(ms: 250, seed: &seed)
+        double += silence(ms: 150)
+        double += noise(ms: 250, seed: &seed)
+        XCTAssertFalse(stops(double), "double cough")
     }
 
     /// A voice-like 180 Hz tone whose loudness changes like syllables.
@@ -204,17 +214,24 @@ final class RealtimeDeviceTestFollowUpTests: XCTestCase {
             state ^= state << 13; state ^= state >> 7; state ^= state << 17
             return 2000 + Double(state % 12_000)
         }
-        return (0..<(seconds * 24_000)).map { sin(2 * Double.pi * 180 * Double($0) / 24_000) * levels[$0 / 2400] }
+        var samples = [Double]()
+        for i in 0..<(seconds * 24_000) {
+            let phase: Double = 2.0 * Double.pi * 180.0 * Double(i) / 24_000.0
+            samples.append(sin(phase) * levels[i / 2400])
+        }
+        return samples
     }
 
     func testTheLoudspeakerEchoDoesNotStopTheAnswerButTalkingOverItDoes() {
         let sent = voice(seconds: 6, seed: 11)
         for gain in [0.32, 0.2] {
-            let echo = silence(ms: 180) + sent.map { $0 * gain }
+            var echo = silence(ms: 180)
+            for v in sent { echo.append(v * gain) }
             XCTAssertFalse(stops(echo, voice: sent), "echo at \(gain)")
             XCTAssertTrue(stops(echo), "the same sound without a running answer is somebody talking")
         }
-        var mixed = silence(ms: 180) + sent.map { $0 * 0.2 }
+        var mixed = silence(ms: 180)
+        for v in sent { mixed.append(v * 0.2) }
         for (i, v) in voice(seconds: 2, seed: 99).enumerated() { mixed[48_000 + i] += v }
         XCTAssertTrue(stops(mixed, voice: sent))
     }
