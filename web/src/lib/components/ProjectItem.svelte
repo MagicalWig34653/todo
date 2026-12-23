@@ -93,7 +93,7 @@
 	 * does not flip the decision back.
 	 */
 	let crowded = $state(false);
-	/** Still no room without the count: "n neu" becomes the bare number, its words stay in the tooltip and for the screen reader. */
+	/** Still no room without the count: "n neu" becomes the bare number (words in the tooltip) and the owner icon goes, the heading says "Mit mir geteilt". */
 	let tight = $state(false);
 	let countWidth = 0;
 	let newWidth = 0;
@@ -210,7 +210,7 @@
 			<span class="truncate" title={project.name} data-testid="project-name">{project.name}</span>
 			{#if !mine && depth === 0}
 				<!-- Crowded row (big numbers): the owner name gives way first, down to its icon (it wraps out of sight as a whole, never half a name; tooltip); then the task count (acceptance round 5). -->
-				<span class="text-muted-foreground flex h-4 min-w-3.5 flex-1 basis-0 flex-wrap items-center justify-end gap-x-1 overflow-hidden text-xs" title={t('sidebar.sharedIcon', { name: project.ownerName ?? '' })} data-testid="shared-marker">
+				<span class={['text-muted-foreground h-4 min-w-3.5 flex-1 basis-0 flex-wrap items-center justify-end gap-x-1 overflow-hidden text-xs', tight ? 'hidden' : 'flex']} title={t('sidebar.sharedIcon', { name: project.ownerName ?? '' })} data-testid="shared-marker">
 					<Users class="size-3.5 shrink-0" aria-hidden="true" />
 					{#if project.ownerName && !crowded}<span class="max-w-20 truncate">{project.ownerName}</span>{/if}
 				</span>

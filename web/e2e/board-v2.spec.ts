@@ -275,7 +275,10 @@ test('pictures of the states: loading, empty, a full column, warm cream', async 
 		await r.continue();
 	});
 	await page.goto(`/project/${projectID}/board`);
-	await expect(page.getByTestId('project-summary')).toBeAttached();
+	// The placeholder waits 150 ms, then the columns stand where the board will be.
+	const waiting = page.getByTestId('card-skeleton');
+	await expect.poll(() => waiting.evaluate((e) => getComputedStyle(e).opacity)).toBe('1');
+	expect((await waiting.boundingBox())!.width).toBeGreaterThan(900);
 	await page.screenshot({ path: join(SHOTS, 'state-loading.png') });
 	release();
 	await page.unrouteAll({ behavior: 'wait' });
