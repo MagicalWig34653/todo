@@ -47,17 +47,11 @@ async function pictures(name: string, check: string, sizes: readonly (readonly [
 		for (const [schemeName, colorScheme] of SCHEMES) {
 			await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
 			await page.waitForTimeout(500);
-			console.log('PROBE', name, device, schemeName, await page.evaluate(() => {
-				const out: string[] = [];
-				for (const el of document.querySelectorAll('body *')) {
-					const st = getComputedStyle(el);
-					const r = el.getBoundingClientRect();
-					if (r.width > 250 && r.height > 100 && (st.opacity !== '1' || st.maskImage !== 'none' || (st.position === 'fixed') || el.getAnimations().length)) out.push(`${el.tagName} ${el.getAttribute('data-testid')} ${String(el.getAttribute('class')).slice(0, 70)} op=${st.opacity} pos=${st.position} anim=${el.getAnimations().length} ${Math.round(r.top)}/${Math.round(r.height)}`);
-				}
-				return JSON.stringify(out.slice(0, 12));
-			}));
-			await page.screenshot({ path: `${SHOTS}/viewport-${name}-${device.toLowerCase()}-${schemeName.toLowerCase()}.png` });
-			const png = await page.screenshot({ fullPage: true, animations: 'disabled', style: 'nav[aria-label="Hauptnavigation"] { position: static !important; }' });
+			// The window is pulled to the page's height: a `fullPage` shot renders the first screen of the phone faded.
+			const full = await page.evaluate(() => document.documentElement.scrollHeight);
+			await page.setViewportSize({ width, height: Math.max(height, full) });
+			await page.waitForTimeout(300);
+			const png = await page.screenshot({ animations: 'disabled', style: 'nav[aria-label="Hauptnavigation"] { position: static !important; }' });
 			const sheet = await page.context().newPage();
 			await sheet.setViewportSize({ width, height: 200 });
 			await sheet.setContent(`<body style="margin:0;font:14px sans-serif;background:#fff3c4;color:#111"><div style="padding:8px 10px"><b>Für dich · ${device} · ${schemeName}</b><br>Hier prüfen: ${check}</div><img style="display:block;width:${width}px" src="data:image/png;base64,${png.toString('base64')}">`);
