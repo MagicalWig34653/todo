@@ -146,9 +146,9 @@ describe('states and wording (concept 10.12)', () => {
 	it('the line under the field names the runner', () => {
 		expect(composerHint(status(), false)).toBe('Läuft über den Runner · ohne Begrenzung');
 		// B8: the line under the field never contradicts the box above it
-		expect(composerHint(status({ runner: 'offline' }), false)).toBe('Runner nicht erreichbar · Fragen warten, bis er wieder da ist');
-		expect(composerHint(status(), true)).toBe('Runner nicht erreichbar · Fragen warten, bis er wieder da ist');
-		expect(composerHint(status({ runner: 'offline', paired: false }), false)).toBe('Noch kein Runner für dein Konto · Fragen warten');
+		expect(composerHint(status({ runner: 'offline' }), false)).toBe('Dein Mac ist nicht erreichbar · Fragen warten, bis er wieder da ist');
+		expect(composerHint(status(), true)).toBe('Dein Mac ist nicht erreichbar · Fragen warten, bis er wieder da ist');
+		expect(composerHint(status({ runner: 'offline', paired: false }), false)).toBe('Noch kein Mac verbunden · Fragen warten. Verbinden: Einstellungen › Agenten & Runner');
 		// "Weitere Frage" only when one is already waiting, never in an empty conversation
 		expect(composerPlaceholder(false)).toBe('Frag etwas … # verknüpft eine Karte');
 		expect(composerPlaceholder(true)).toBe('Weitere Frage … sie wartet mit');
@@ -295,13 +295,13 @@ describe('a paired runner that cannot answer (ECBA4F15)', () => {
 	});
 	it('says what is missing and where to change it, instead of "no runner"', () => {
 		const s = status({ runner: 'offline', paired: false, gap: { name: 'Linos MacBook Pro', disabled: false } });
-		expect(composerHint(s, false)).toBe('Dein Runner kann den Assistenten noch nicht · Fragen warten');
+		expect(composerHint(s, false)).toBe('Dein Mac kann den Assistenten noch nicht · Fragen warten. Bitte den Runner auf dem Mac aktualisieren');
 		expect(runnerBox(s, true)).toEqual({
 			title: 'Dein Runner kann den Assistenten noch nicht.',
 			body: 'Deine Frage ist gespeichert. „Linos MacBook Pro“ ist gekoppelt, meldet den Assistenten aber nicht. Aktualisiere den Runner auf diesem Mac und starte ihn neu; „todo-runner doctor“ im Terminal sagt, was fehlt.'
 		});
 		const off = status({ runner: 'offline', paired: false, gap: { name: 'Mini', disabled: true } });
-		expect(composerHint(off, false)).toBe('Assistent für deinen Runner abgeschaltet · Fragen warten');
+		expect(composerHint(off, false)).toBe('Assistent auf deinem Mac abgeschaltet · Fragen warten. Einschalten: Runner neu koppeln');
 		expect(runnerBox(off, false)).toEqual({
 			title: 'Der Assistent ist für „Mini“ abgeschaltet.',
 			body: 'Deine Frage ist gespeichert. Koppel den Runner unter Einstellungen › Agenten & Runner neu, dann ist er wieder an.'

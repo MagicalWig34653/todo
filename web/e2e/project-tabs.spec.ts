@@ -2,6 +2,7 @@ import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { expect, test, type Page } from './support/systemprotokolle';
 import { signedInPage } from './support/session';
+import { chooseMode, inProjectMenu, isChosen, openView } from './support/project';
 
 async function createManagedProject(page: Page, name: string) {
 	await page.getByTestId('add-project').click();
@@ -9,15 +10,9 @@ async function createManagedProject(page: Page, name: string) {
 	await page.getByRole('button', { name: 'Projekt anlegen' }).click();
 	await expect(page.getByTestId('task-heading')).toHaveText(name);
 	await chooseMode(page, 'management');
-	await expect(page.getByTestId('project-tab-tasks')).toHaveAttribute('aria-selected', 'true');
+	await isChosen(page, 'list');
 	await expect(page).toHaveURL(/\/list$/);
 	return new URL(page.url()).pathname.replace(/\/list$/, '');
-}
-
-async function chooseMode(page: Page, mode: 'classic' | 'management') {
-	await page.getByTestId('display-menu').click();
-	await page.getByTestId(`mode-${mode}`).click();
-	await page.keyboard.press('Escape');
 }
 
 test('remembers each project tab across navigation and reload, with direct links taking precedence', async ({ browser }) => {
@@ -27,22 +22,20 @@ test('remembers each project tab across navigation and reload, with direct links
 		const alpha = 'Projekt Nord';
 		const beta = 'Projekt Süd';
 		const openProject = (name: string) => page.locator('#main-nav').getByTestId('project-item').getByRole('button', { name, exact: true }).click();
-		const tasks = page.getByTestId('project-tab-tasks');
-		const overview = page.getByTestId('project-tab-overview');
 		const alphaPath = await createManagedProject(page, alpha);
 		await createManagedProject(page, beta);
 
 		await openProject(alpha);
-		await overview.click();
+		await openView(page, 'overview');
 		await expect(page.getByTestId('command-center')).toBeVisible();
 
 		await openProject(beta);
-		await expect(tasks).toHaveAttribute('aria-selected', 'true');
+		await isChosen(page, 'list');
 		await openProject(alpha);
-		await expect(overview).toHaveAttribute('aria-selected', 'true');
+		await isChosen(page, 'overview');
 
 		await page.goto(alphaPath);
-		await expect(overview).toHaveAttribute('aria-selected', 'true');
+		await isChosen(page, 'overview');
 		await expect(page.getByTestId('command-center')).toBeVisible();
 
 		const shots = process.env.E2E_SHOTS;
@@ -57,22 +50,24 @@ test('remembers each project tab across navigation and reload, with direct links
 		}
 
 		await page.goto(`${alphaPath}/list`);
-		await expect(tasks).toHaveAttribute('aria-selected', 'true');
+		await isChosen(page, 'list');
 		await openProject(alpha);
-		await expect(overview).toHaveAttribute('aria-selected', 'true');
+		await isChosen(page, 'overview');
 		await page.goBack();
-		await expect(tasks).toHaveAttribute('aria-selected', 'true');
+		await isChosen(page, 'list');
 		await page.goForward();
-		await expect(overview).toHaveAttribute('aria-selected', 'true');
+		await isChosen(page, 'overview');
 
 		// In classic mode the saved overview tab is unavailable.
 		await chooseMode(page, 'classic');
+		await expect(await inProjectMenu(page, 'project-tab-graph')).toBeVisible();
 		await expect(page.getByTestId('project-tab-overview')).toHaveCount(0);
+		await page.keyboard.press('Escape');
 		await page.goto(alphaPath);
 		await expect(page).toHaveURL(/\/list$/);
 		await expect(page.getByTestId('command-center')).toHaveCount(0);
 		await chooseMode(page, 'management');
-		await expect(tasks).toHaveAttribute('aria-selected', 'true');
+		await isChosen(page, 'list');
 
 		// Accessing the storage object itself may throw (browser policy).
 		await page.addInitScript(() => {
@@ -81,8 +76,8 @@ test('remembers each project tab across navigation and reload, with direct links
 			});
 		});
 		await page.goto(alphaPath);
-		await expect(tasks).toHaveAttribute('aria-selected', 'true');
-		await overview.click();
+		await isChosen(page, 'list');
+		await openView(page, 'overview');
 		await expect(page.getByTestId('command-center')).toBeVisible();
 	} finally {
 		await page.context().close();

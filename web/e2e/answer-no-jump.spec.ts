@@ -34,7 +34,7 @@ async function review(title: string, summary: string) {
 async function openAll() {
 	await page.goto('/for-you');
 	await expect(page.getByTestId('needs-you')).toBeVisible();
-	const all = page.getByTestId('for-you-all');
+	const all = page.getByTestId('for-you').getByRole('button', { name: 'Ganzes Team' });
 	if (await all.isVisible()) await all.click();
 }
 

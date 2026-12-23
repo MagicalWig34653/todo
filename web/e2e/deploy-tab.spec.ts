@@ -6,6 +6,7 @@ import { textContrast } from './support/contrast';
 import { signedInPage } from './support/session';
 import { connect, mcp, type Connection } from './support/oauth';
 import { waitForStableVisuals } from './support/visuals';
+import { inProjectMenu, openDisplay, openView } from './support/project';
 
 // Browser coverage for the project Deploy tab. The authenticated project and its settings are real. GitHub and SFTP
 // responses are doubled here for three-browser coverage; deploy-variant-a.spec.ts uses a disposable SFTP and PHP server.
@@ -28,8 +29,8 @@ test.afterAll(async () => {
 	await page?.context().close();
 });
 
-const tabs = () => page.getByTestId('project-tabs');
-const deployTab = () => page.getByTestId('project-tab-deploy');
+/** The views in the project menu (without board and list, which stand in the head). */
+const menuViews = () => page.locator('[data-testid^="project-tab-"]');
 const view = () => page.getByTestId('deploy-tab');
 
 /** Answers of GitHub, compare and diff, inside the page (`page.route` does not reliably see the PWA's requests in WebKit). */
@@ -75,7 +76,7 @@ async function scheme(mode: 'light' | 'dark') {
 }
 
 async function setMode(mode: 'classic' | 'management') {
-	await page.getByTestId('display-menu').click();
+	await openDisplay(page);
 	await page.getByTestId(`mode-${mode}`).click();
 	await page.keyboard.press('Escape');
 	// Saved on the server before the next page load reads it.
@@ -86,8 +87,7 @@ async function setMode(mode: 'classic' | 'management') {
 
 test('a project without a target offers setup from Deploy', async () => {
 	await page.goto(`/project/${project.id}`);
-	await expect(deployTab()).toBeVisible();
-	await deployTab().click();
+	await openView(page, 'deploy');
 	await expect(view().getByRole('heading', { name: /Mit welchem Server.*synchronisiert werden/ })).toBeVisible();
 	await view().getByRole('button', { name: 'Ziel einrichten' }).click();
 	await expect(page.getByTestId('deploy-targets-dialog')).toBeVisible();
@@ -124,9 +124,9 @@ test('with a target Deploy is the last tab and compares without a separate dialo
 	await mockServer();
 
 	await page.goto(`/project/${project.id}`);
-	await expect(tabs().getByRole('tab')).toHaveText(['Aufgaben', 'Überblick', 'Chat', 'Deploy']);
-	await deployTab().click();
-	await expect(deployTab()).toHaveAttribute('aria-selected', 'true');
+	await expect(await inProjectMenu(page, 'project-tab-overview')).toBeVisible();
+	await expect(menuViews()).toHaveText([/Graph/, /Überblick/, /Chat/, /Deploy/]);
+	await openView(page, 'deploy');
 	await expect(page).toHaveURL(new RegExp(`/project/${project.id}/deploy$`));
 	await expect(view().getByTestId('deploy-tab-target')).toContainText('Beispiel Test');
 	await expect(view().getByTestId('deploy-sync-source')).toHaveText('Lokal: GitHub acme/example-site, main');
@@ -145,10 +145,12 @@ test('with a target Deploy is the last tab and compares without a separate dialo
 	await expect(row('index.php')).toHaveAttribute('data-status', 'same');
 
 	await setMode('classic');
-	await expect(tabs().getByRole('tab')).toHaveText(['Aufgaben', 'Chat', 'Deploy']);
+	await expect(await inProjectMenu(page, 'project-tab-chat')).toBeVisible();
+	await expect(menuViews()).toHaveText([/Graph/, /Chat/, /Deploy/]);
+	await page.keyboard.press('Escape');
 	await page.reload();
 	await expect(view().getByTestId('deploy-sync-file')).toHaveCount(3);
-	await page.getByTestId('project-tab-tasks').click();
+	await openView(page, 'list');
 	await expect(view()).toHaveCount(0);
 });
 
@@ -356,15 +358,31 @@ test('a failed handover to the connection can be tried again from the result (ab
 	await view().getByTestId('deploy-transfer').click();
 	const result = view().getByTestId('deploy-branch-result');
 	await expect(result.getByTestId('deploy-branch-connection')).toContainText('nicht an die Verbindung „Claude Code (Agent)“ übergeben');
-	// Abnahme R3, Nit 5: a retry that fails again says so and names the way in the card window.
+	// Abnahme R3, Nit 5: a retry that fails again says so and what happens to the card.
 	await result.getByTestId('deploy-branch-retry-connection').click();
-	await expect(result.getByTestId('deploy-branch-retry-failed')).toHaveText('Auch dieser Versuch hat nicht geklappt. Öffne die Prüfkarte und wähle unter „Zuständig“ die Verbindung selbst.');
+	await expect(result.getByTestId('deploy-branch-retry-failed')).toHaveText('Auch dieser Versuch hat nicht geklappt. Die Prüfkarte bleibt offen, ein Agent kann sie selbst übernehmen.');
 	// The real server takes the next try.
 	await mockServer([pullRequestRule(branchPr)]);
 	await result.getByTestId('deploy-branch-retry-connection').click();
 	await expect(result.getByTestId('deploy-branch-connection')).toHaveText('Die Prüfkarte geht an die Verbindung „Claude Code (Agent)“.');
 	await expect(result.getByTestId('deploy-branch-retry-connection')).toHaveCount(0);
 	expect(await handed()).toBe(before + 1);
+});
+
+// Card D1F44114: a failed lookup is not "there is no connection", and the retry asks again.
+test('a connection that could not be looked up is said as such and can be tried again', async () => {
+	// The review card switch is still on from the test before.
+	await mockServer([pullRequestRule(branchPr), { url: '/handover-connection', method: 'GET', status: 500, json: { error: true, reason: 'internal' } }]);
+	await page.goto(`/project/${project.id}/deploy`);
+	await row('kontakt.php').getByRole('combobox').selectOption('skip');
+	await row('about.php').getByRole('combobox').selectOption('fetch');
+	await view().getByTestId('deploy-transfer').click();
+	const result = view().getByTestId('deploy-branch-result');
+	await expect(result.getByTestId('deploy-branch-connection')).toHaveText(/die Übergabe an einen Agenten hat nicht geklappt/);
+	await expect(result).not.toContainText('keine Verbindung');
+	await mockServer([pullRequestRule(branchPr)]);
+	await result.getByTestId('deploy-branch-retry-connection').click();
+	await expect(result.getByTestId('deploy-branch-connection')).toHaveText('Die Prüfkarte geht an die Verbindung „Claude Code (Agent)“.');
 });
 
 test('single sections of a file are fetched: only they go into the pull request (Blöcke holen)', async () => {

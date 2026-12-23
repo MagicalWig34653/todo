@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { Button } from '#lib/components/ui/button/index.js';
+	import { Input } from '#lib/components/ui/input/index.js';
 	import { api, type Task } from '#lib/api.js';
 	import { cardDetail } from '#lib/cardDetail.svelte.js';
 	import { t } from '#lib/i18n/index.js';
@@ -59,19 +61,20 @@
 		<ul class="flex flex-col">
 			{#each subtasks as s (s.id)}
 				<li class="border-border/60 flex min-h-10 items-center gap-2.5 border-b py-1" data-testid="card-subtask">
-					<button
-						type="button"
+					<Button
+						variant="outline"
+						size="icon-xs"
 						role="checkbox"
 						aria-checked={s.status === 'done'}
 						aria-label={s.status === 'done' ? t('tasks.reopen') : t('tasks.done')}
 						disabled={!!readOnlyReason}
 						aria-describedby={readOnlyReason ? reasonID : undefined}
-						class={['hit-area relative inline-flex size-5 shrink-0 items-center justify-center rounded-full border-[1.5px] transition-colors disabled:cursor-not-allowed disabled:opacity-60', s.status === 'done' ? 'bg-success border-success text-white' : 'border-muted-foreground/60 enabled:hover:border-foreground']}
+						class={['hit-area rounded-full border-[1.5px]', s.status === 'done' ? 'bg-success-fill border-success-fill text-card bg-none' : 'border-muted-foreground'].join(' ')}
 						onclick={() => toggle(s)}
 					>
 						{#if s.status === 'done'}<Check class="size-3" aria-hidden="true" />{/if}
-					</button>
-					<button type="button" class={['min-w-0 flex-1 text-left text-sm [overflow-wrap:anywhere] hover:underline', s.status === 'done' && 'text-muted-foreground line-through']} onclick={() => cardDetail.open({ type: 'task', id: s.id }, subtasks.map((x) => ({ type: 'task' as const, id: x.id })))}>{s.title}</button>
+					</Button>
+					<Button variant="ghost" size="sm" class={['h-auto min-h-8 min-w-0 flex-1 shrink justify-start text-left text-sm font-medium whitespace-normal [overflow-wrap:anywhere]', s.status === 'done' && 'text-muted-foreground line-through'].filter(Boolean).join(' ')} onclick={() => cardDetail.open({ type: 'task', id: s.id }, subtasks.map((x) => ({ type: 'task' as const, id: x.id })))}>{s.title}</Button>
 				</li>
 			{/each}
 		</ul>
@@ -80,21 +83,23 @@
 	{#if canAdd}
 		{#if adding}
 			<form class="flex items-center gap-2 py-1" onsubmit={add}>
-				<input
-					bind:this={input}
+				<Input
+					{@attach (node: HTMLInputElement) => {
+						input = node;
+					}}
 					bind:value={title}
-					class="border-input bg-background focus-visible:border-ring focus-visible:ring-ring/40 h-9 min-w-0 flex-1 rounded-lg border px-3 text-sm outline-none focus-visible:ring-2"
+					class="h-9 flex-1"
 					placeholder={t('card.subtask.placeholder')}
 					aria-label={t('card.subtask.placeholder')}
 					disabled={busy}
 					onkeydown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); adding = false; title = ''; } }}
 				/>
-				<button type="submit" class="bg-ui-accent text-ui-accent-foreground h-9 shrink-0 rounded-lg px-3 text-sm font-medium disabled:opacity-50" disabled={busy || !title.trim()}>{t('card.subtask.add')}</button>
+				<Button type="submit" disabled={busy || !title.trim()}>{t('card.subtask.add')}</Button>
 			</form>
 		{:else}
-			<button type="button" class="text-muted-foreground hover:text-foreground hover:bg-accent -ml-2 inline-flex min-h-9 w-fit items-center gap-2 rounded-lg px-2 text-sm font-medium" data-testid="card-subtask-add" onclick={startAdd}>
+			<Button variant="ghost" class="text-muted-foreground -ml-2 w-fit" data-testid="card-subtask-add" onclick={startAdd}>
 				<Plus class="size-4" aria-hidden="true" />{t('card.subtask.addRow')}
-			</button>
+			</Button>
 		{/if}
 	{/if}
 </section>

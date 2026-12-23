@@ -1,5 +1,37 @@
 # Arbeitsplan
 
+## Checkpoint 23.12.2026 – Politurrunde: zuerst das Board (`3B035C44`, f-df12ddf4)
+
+Board, Projektkopf, Seitenleiste und Handy-Leiste folgen dem Entwurf `v3-board-grey`/`ios-app-4`. Nächster Schritt nach Linos Ja: die übrigen Seiten gegen den Katalog vergleichen, dabei `ui-accent` in `tabs`, `switch`, `dial`, Kalender und Pipeline auf die Farbregel umstellen und den braunen Seitenstreifen in „Jetzt“ entfernen.
+
+## Checkpoint 23.12.2026 – Abnahme-Nacharbeit Übersicht (`6D4BB1C9`, f-5a71eaa0)
+
+Befunde 1–12 der Abnahme bearbeitet (siehe STATUS, 22.12. „Übersicht im v2-Design“). Lokal grün: svelte-check, vitest, Build, gefilterte Swift-Tests, E2E der betroffenen Specs. Nächster Schritt: PR, CI, Merge; volle E2E auf `main` abwarten; Review durch Lino (Handy-Leiste mit fünf Plätzen). Kein Deploy.
+
+## Checkpoint 22.12.2026 – „Für dich“ im neuen Design (`5ED46CE1`, f-b9cde45b)
+
+Zweig `brain/v2-for-you` (Stand in [STATUS](STATUS.md)). Die Ampel nutzt `Status` aus dem Katalog. Volle E2E in GitHub Actions gelaufen, Bilder neu, PR #256 bei grüner CI gemergt. Kein Deploy. Offen: Bilder an die Karte, erneute Abnahme.
+
+## Checkpoint 22.12.2026 – Design v2: Projektkopf, Projekt-Chat, Assistent (`BAF8C338`, f-412741f9)
+
+- PR #276 (`brain/v2-project-head`): Abnahme-Befunde behoben, volle E2E gelaufen; Merge bei grüner CI. Kein Deploy. Offen: Bilder an die Karte, erneute Abnahme. Stand: `docs/STATUS.md`.
+
+## Checkpoint 23.12.2026 – Design v2, Einstellungen und Zugriff (`D4415A81`, f-55fc57ff)
+
+PR [#264](https://github.com/MagicalWig34653/todo/pull/264) mit main zusammengeführt und gemergt; kein Server-Deploy. Volle E2E (GitHub Actions, ubuntu-24.04, Image aus dem Branch, Stand `cd427ba6`, Lauf 51267757244): 190 Läufe, 9 rot; dieselben 9 sind auf main ohne den PR rot (Vergleichslauf 51274604865). `deploy-variant-a` grün.
+
+- Auf main offen (nicht Teil dieser Karte): `menus-and-modes` (3 Browser), `brain-channel`, `attachment-upload`, `for-you`, `sidebar-attention`, `analysis-pages` (Aktivität, Fehlerzustand), `pipeline-overview:webkit`. Die meisten erwarten noch `/for-you` als Startseite (seit PR #269).
+- „Docker publish“ auf main hat für die letzten Merges kein Image gebaut (CI-Läufe wurden durch schnelle Folge-Merges abgebrochen), daher lief auch `e2e.yml` dort nicht.
+- Folgt: `AppearanceSettings` (Karte `0CD494CB`; das Farbschema läuft am Handy seitlich über), runde Ankreuzfelder im Katalog (Karte `92A55DE9`), zwei Namen für die eigene Rolle beim Freigeben (B8).
+
+## Checkpoint 23.12.2026 – Abnahme-Nacharbeit v2-Seiten (`6C4D0654`, f-72ded959)
+
+Befunde behoben (siehe STATUS). Nächster Schritt: E2E der betroffenen Seiten, neue Bilder, PR, Merge; danach Abnahme und Review durch Lino.
+
+## Checkpoint 22.12.2026 – Plätze/Jetzt/Brain/Fluss/Agenten im neuen Stil (`6C4D0654`, f-72ded959)
+
+Erledigt: PR #271 gemergt (`a5b4cca0`), kein Deploy. CI auf `main` grün (`67d3364e`); voller E2E-Lauf dort (51265197134): alle Specs dieser Seiten grün. Rot sind `menus-and-modes`, `for-you`, `attachment-upload`, `brain-channel` (neue Startseite „Übersicht“, `6D4BB1C9`), `analysis-pages`, `assistant-chat`, `sidebar-attention`, `settings-pages` (andere Aufträge). Offen: Review durch Lino.
+
 ## Checkpoint 22.12.2026 – Katalogbausteine (`92A55DE9`, f-04a811c8)
 
 Bausteine gebaut (siehe STATUS). Nächster Schritt: nach Merge von Board und Übersicht deren Bausteine (`check-toggle`, `count-screen`, `swatch`, `tabs`, `talk-key`) auf Katalogeintrag, Zustände und Zeile in GESTALTUNG prüfen.
@@ -18,6 +50,11 @@ Zweig `brain/app-design-foundation`: Tokens, Schriften, Bausteine, Tests ([GESTA
 
 Karte `3C7CD471`, f-74f1adb9, Branch `k8/regelwerk-konzept`. Nur Konzept: `docs/konzept-regelwerk.md`, Prototyp, Bilder und PDF unter `design/regelwerk/` (Neubau: `PW_ROOT=<Checkout mit node_modules> node design/regelwerk/render.mjs`). Kein Produktcode. Stand 22.12.2026: Review `D0511D7D` von Lino angenommen, Konzept nach `main` übernommen (PR #66). Nächstes: Umsetzungsschritte aus Abschnitt 8 mit Variante A; noch nicht gebaut.
 
+
+## Checkpoint 22.12.2026: Übersicht im v2-Design (`6D4BB1C9`, f-5a71eaa0)
+
+- Hellgrau (PR #254) und die orange Sprechtaste mit Handy-Leiste (PR #262) sind eigene PRs; die Übersicht liegt auf `brain/6d4bb1c9-dashboard-build`.
+- Weiter: PR der Übersicht, CI, Merge, E2E auf `main` abwarten; kein Deploy. Offen als Nebenbefund: Werkzeugleiste und Ansichts-Reiter eines Projekts sind am Handy bei 200 % Schrift breiter als 320 px.
 
 ## Checkpoint 22.12.2026 – Holen: sofort, ohne Zurücksetzen (`E5A5DEC2`, f-be13c562)
 

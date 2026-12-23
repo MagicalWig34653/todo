@@ -80,7 +80,7 @@ test('today list: appears via live refresh, complete from the row, project link'
 test('search opens the task itself, also a completed one', async () => {
 	await page.goto('/search');
 	await page.getByPlaceholder('Suchen in Titeln, Beschreibungen und Projekten').fill('Heute fällig');
-	await page.getByRole('button', { name: 'Suchen', exact: true }).click();
+	await page.locator('main').getByRole('button', { name: 'Suchen', exact: true }).click();
 	const hit = page.getByTestId('search-hit').filter({ hasText: 'Heute fällig' });
 	await expect(hit).toBeVisible();
 	await hit.getByRole('button', { name: 'Heute fällig' }).click();

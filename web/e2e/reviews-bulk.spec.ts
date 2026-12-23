@@ -5,6 +5,7 @@ import { expect, request, test, type APIRequestContext, type Page } from './supp
 import { connect as connectGrant, mcp as mcpTool } from './support/oauth';
 import { signedInPage } from './support/session';
 import { waitForStableVisuals } from './support/visuals';
+import { chooseMode } from './support/project';
 
 // Needs a fresh backend database (first account via the bootstrap token):
 //   npx playwright test e2e/reviews-bulk.spec.ts --project=chromium   (also --project=webkit)
@@ -18,6 +19,7 @@ import { waitForStableVisuals } from './support/visuals';
 // review chat). The second connection ("other") has no mandate: its comment labelled "brain" must not count. A review that the
 // mandated connection requested itself is never recommended by it. No database access, everything goes through REST/OAuth/MCP.
 const SHOTS = resolve(dirname(fileURLToPath(import.meta.url)), '../../docs/screenshots/reviews-bulk');
+let overviewPath = '';
 test.describe.configure({ mode: 'serial' });
 let page: Page;
 let mcpApi: APIRequestContext;
@@ -54,7 +56,7 @@ const box = (n: number) => row(n).getByTestId('review-select');
 const bar = () => page.getByTestId('review-bulk-bar');
 const count = () => page.getByTestId('review-bulk-count');
 async function openReviews() {
-	await page.goto('/overview');
+	await page.goto(overviewPath);
 	await page.getByTestId('cc-section-reviews').click();
 	await expect(page.getByTestId('review-toolbar')).toBeVisible();
 }
@@ -75,6 +77,7 @@ test.beforeAll(async ({ browser }) => {
 	page = await signedInPage(browser, 'Sammel Tester');
 	mcpApi = await request.newContext({ baseURL: test.info().project.use.baseURL });
 	const project = await post<{ id: string }>('/v1/projects', { name: 'Sammelprojekt' });
+	overviewPath = `/project/${project.id}/overview`;
 	brain = await connect('Brain-Verbindung', project.id);
 	other = await connect('Andere Verbindung', project.id);
 	for (let n = 1; n <= N; n++) {
@@ -91,12 +94,7 @@ test.beforeAll(async ({ browser }) => {
 	tasks[OWN_REVIEW - 1].reviewID = listed.find((r) => r.taskID.toLowerCase() === tasks[OWN_REVIEW - 1].id.toLowerCase())!.id;
 	// The management view lists the project in the account overview.
 	await page.goto(`/project/${project.id}`);
-	if (!(await page.getByTestId('project-tabs').isVisible())) {
-		await page.getByTestId('display-menu').click();
-		await page.getByTestId('mode-management').click();
-		await page.keyboard.press('Escape');
-	}
-	await expect(page.getByTestId('project-tabs')).toBeVisible();
+	await chooseMode(page, 'management');
 	// The person gives the first connection the brain mandate for this project. Only comments written afterwards count.
 	const mandate = await page.request.put('/v1/settings/brain-mandate', { ...json, data: { grantID: brain.grantID, projectIDs: [project.id] } });
 	expect(mandate.status(), await mandate.text()).toBe(200);
@@ -310,7 +308,8 @@ test('layout: 390 px mobile and dark mode (bar, confirmation, result); no horizo
 	await page.getByTestId('review-select-all').check();
 	await expect(bar()).toBeVisible();
 	await noOverflow('selection');
-	// The bar sits inside the viewport and its buttons are reachable (tap size).
+	// The bar sits inside the viewport and its buttons are reachable (tap size). On the project page it sticks once the list is in view.
+	await bar().scrollIntoViewIfNeeded();
 	const b = await bar().boundingBox();
 	expect(b!.y + b!.height).toBeLessThanOrEqual(844);
 	for (const id of ['review-bulk-accept', 'review-bulk-changes']) {

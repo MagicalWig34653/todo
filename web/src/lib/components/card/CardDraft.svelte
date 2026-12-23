@@ -1,5 +1,7 @@
 <script lang="ts">
+	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
 	import { untrack } from 'svelte';
+	import { newTaskProject } from '#lib/access.js';
 	import { api, ApiError, type BoardColumn } from '#lib/api.js';
 	import { directory } from '#lib/assignees.svelte.js';
 	import { candidatesFor } from '#lib/assignment.js';
@@ -13,6 +15,7 @@
 	import { buildTree, flatten } from '#lib/projectTree.js';
 	import { ui } from '#lib/ui.svelte.js';
 	import { workspace } from '#lib/workspace.svelte.js';
+	import { Card } from '#lib/components/ui/card/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { Select } from '#lib/components/ui/select/index.js';
@@ -31,10 +34,8 @@
 	let { currentProjectID }: { currentProjectID: string | null } = $props();
 
 	const options = $derived(flatten(buildTree(workspace.projects)));
-	// Preselected once per draft: the open project, else "Eingang", else the first. Live refresh must not reset the choice.
-	const initialProject = untrack(
-		() => currentProjectID ?? workspace.projects.find((p) => p.name === 'Eingang')?.id ?? workspace.projects[0]?.id ?? ''
-	);
+	// Preselected once per draft. Live refresh must not reset the choice.
+	const initialProject = untrack(() => newTaskProject(workspace.projects, currentProjectID));
 	let draft = $state<CardDraft>({ title: '', description: '', projectID: initialProject, columnID: null, priority: 0, due: '', labelIDs: [], files: [], assigneeID: '' });
 	const people = $derived(candidatesFor(directory.people(draft.projectID), 'task'));
 	let preview = $state(false);
@@ -102,7 +103,8 @@
 	}
 
 	const tabClass = (active: boolean) =>
-		['rounded-md px-2 py-1 text-xs font-medium', active ? 'bg-background text-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground'];
+		active ? 'surface-key text-foreground shadow-[inset_0_1px_0_var(--key-highlight),0_2px_0_var(--key-rim)]' : 'text-muted-foreground';
+	const pickLabel = (id: string, on: boolean) => (draft.labelIDs = on ? [...draft.labelIDs, id] : draft.labelIDs.filter((x) => x !== id));
 </script>
 
 <form class="flex min-h-0 min-w-0 flex-1 flex-col text-sm" data-testid="card-draft" onsubmit={create}>
@@ -117,19 +119,19 @@
 				placeholder={t('draft.titlePlaceholder')}
 				autocomplete="off"
 				autocapitalize="sentences"
-				class="h-auto border-transparent bg-transparent px-0 py-1 text-2xl font-semibold tracking-tight shadow-none focus-visible:ring-0 md:text-[1.7rem]"
+				class="h-auto bg-transparent! px-0 py-1 !text-[1.75rem] font-normal tracking-tight shadow-none! hover:border-transparent focus-visible:ring-0 md:!text-[2.125rem]"
 			/>
 
 			<section class="flex flex-col gap-2">
 				<div class="flex items-center justify-between gap-2">
-					<h3 class="text-muted-foreground text-sm font-semibold" id="draft-description-label">{t('card.description')}</h3>
-					<div class="bg-muted flex gap-0.5 rounded-lg p-0.5" role="group" aria-label={t('card.description')}>
-						<button type="button" class={tabClass(!preview)} aria-pressed={!preview} onclick={() => (preview = false)}>{t('draft.write')}</button>
-						<button type="button" class={tabClass(preview)} aria-pressed={preview} data-testid="draft-preview" onclick={() => (preview = true)}>{t('draft.preview')}</button>
+					<h3 class="label-mono" id="draft-description-label">{t('card.description')}</h3>
+					<div class="surface-well flex gap-0.5 rounded-xl p-1" role="group" aria-label={t('card.description')}>
+						<Button variant="ghost" size="sm" class={tabClass(!preview)} aria-pressed={!preview} onclick={() => (preview = false)}>{t('draft.write')}</Button>
+						<Button variant="ghost" size="sm" class={tabClass(preview)} aria-pressed={preview} data-testid="draft-preview" onclick={() => (preview = true)}>{t('draft.preview')}</Button>
 					</div>
 				</div>
 				{#if preview}
-					<div class="min-h-40 rounded-lg border px-3 py-2">
+					<div class="surface-well min-h-40 rounded-2xl px-3 py-2">
 						{#if draft.description.trim()}<Markdown text={draft.description} />{:else}<p class="text-muted-foreground">{t('draft.previewEmpty')}</p>{/if}
 					</div>
 				{:else}
@@ -139,16 +141,19 @@
 
 			<section class="flex flex-col gap-2" aria-label={t('card.side.attachments')}>
 				<div class="flex items-center justify-between gap-2">
-					<h3 class="text-muted-foreground text-sm font-semibold">{t('card.side.attachments')}</h3>
+					<h3 class="label-mono">{t('card.side.attachments')}</h3>
 					<Button type="button" variant="outline" size="sm" onclick={() => fileInput?.click()}>
 						<Paperclip class="size-4" aria-hidden="true" />{t('draft.addFiles')}
 					</Button>
-					<input
-						bind:this={fileInput}
+					<Input
+						{@attach (node: HTMLInputElement) => {
+							fileInput = node;
+						}}
+						bind:value={() => '', () => {}}
 						type="file"
 						multiple
-						class="sr-only"
-						tabindex="-1"
+						class="hidden"
+						tabindex={-1}
 						aria-hidden="true"
 						accept="image/png,image/jpeg,image/webp,application/pdf"
 						data-testid="draft-files"
@@ -158,16 +163,17 @@
 				{#if draft.files.length}
 					<ul class="flex flex-col gap-1">
 						{#each draft.files as file, i (i)}
-							<li class="bg-muted/60 flex min-h-9 items-center justify-between gap-2 rounded-lg px-3" data-testid="draft-file">
+							<li class="surface-well flex min-h-9 items-center justify-between gap-2 rounded-lg px-3" data-testid="draft-file">
 								<span class="min-w-0 truncate">{file.name} <span class="text-muted-foreground">· {formatSize(file.size)}</span></span>
-								<button
-									type="button"
-									class="text-muted-foreground hover:text-foreground hit-area relative inline-flex size-7 shrink-0 items-center justify-center rounded-md"
+								<Button
+									variant="ghost"
+									size="icon-xs"
+									class="text-muted-foreground hit-area"
 									aria-label={t('draft.removeFile', { name: file.name })}
 									onclick={() => (draft.files = draft.files.filter((_, j) => j !== i))}
 								>
 									<X class="size-4" aria-hidden="true" />
-								</button>
+								</Button>
 							</li>
 						{/each}
 					</ul>
@@ -179,7 +185,8 @@
 		</div>
 
 		<!-- Properties, as in the stored card -->
-		<aside class="bg-muted/50 flex min-w-0 flex-col border-t px-4 py-2 md:overflow-y-auto md:overscroll-contain md:border-t-0 md:border-l md:px-5" aria-label={t('card.sidebar')}>
+		<aside class="flex min-w-0 flex-col px-4 py-3 md:overflow-y-auto md:overscroll-contain md:py-6 md:pr-5 md:pl-1" aria-label={t('card.sidebar')}>
+			<Card class="shrink-0 px-4 py-1">
 			<SideSection title={t('card.side.project')}>
 				<Select class="w-full" bind:value={draft.projectID} aria-label={t('card.side.project')}>
 					{#each options as o (o.project.id)}<option value={o.project.id}>{'  '.repeat(o.depth)}{o.project.name}</option>{/each}
@@ -212,8 +219,8 @@
 				{#if workspace.labels.length}
 					<div class="flex flex-wrap gap-1.5">
 						{#each workspace.labels as l (l.id)}
-							<label class="has-checked:border-ui-accent has-checked:bg-ui-accent-soft has-checked:text-ui-accent-ink bg-background inline-flex min-h-8 items-center gap-1.5 rounded-full border px-2.5 text-xs font-medium">
-								<input type="checkbox" class="accent-ui-accent" value={l.id} bind:group={draft.labelIDs} />{l.name}
+							<label class="has-checked:border-ui-accent has-checked:bg-ui-accent-soft has-checked:text-ui-accent-ink surface-well inline-flex border-transparent min-h-8 items-center gap-1.5 rounded-full border px-2.5 text-xs font-medium">
+								<Checkbox class="size-4" value={l.id} checked={draft.labelIDs.includes(l.id)} onchange={(e) => pickLabel(l.id, e.currentTarget.checked)} />{l.name}
 							</label>
 						{/each}
 					</div>
@@ -221,9 +228,10 @@
 					<p class="text-muted-foreground text-xs">{t('draft.noLabels')}</p>
 				{/if}
 			</SideSection>
+			</Card>
 		</aside>
 	</div>
-	<footer class="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t px-4 py-3 md:px-5">
+	<footer class="flex shrink-0 flex-wrap items-center justify-end gap-3 border-t px-4 py-4 md:px-5">
 		{#if error}<p role="alert" class="text-destructive mr-auto text-sm" data-testid="draft-error">{error}</p>{/if}
 		<Button type="button" variant="ghost" onclick={() => cardDetail.close()}>{t('common.cancel')}</Button>
 		<Button type="submit" disabled={busy} data-testid="draft-create">{busy ? t('draft.creating') : t('draft.create')}</Button>

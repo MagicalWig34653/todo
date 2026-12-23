@@ -1,5 +1,6 @@
 import { expect, test, type Page } from './support/systemprotokolle';
 import { signedInPage } from './support/session';
+import { barNames } from './support/areas';
 
 // Needs a fresh backend database (bootstrap happens here). Run on its own:
 //   npx playwright test e2e/for-you.spec.ts --project=chromium
@@ -17,7 +18,7 @@ test.afterAll(async () => {
 
 test('empty state, then needs-you card with options and a progress post; answering removes the card', async () => {
 	await page.setViewportSize({ width: 1280, height: 800 });
-	await page.goto('/');
+	await page.goto('/for-you');
 	await expect(page).toHaveURL(/\/for-you$/);
 	await expect(page.getByTestId('view-heading')).toHaveText('Für dich');
 	await expect(page.getByText('Alles ruhig')).toBeVisible();
@@ -31,6 +32,13 @@ test('empty state, then needs-you card with options and a progress post; answeri
 	const card = page.getByTestId('needs-card').filter({ hasText: 'Mobil zuerst?' });
 	await expect(card).toBeVisible();
 	await expect(page.getByTestId('post-card').filter({ hasText: 'Halbzeit erreicht' })).toBeVisible();
+	// Device look (card 5ED46CE1): catalog module, the first answer is the dark main key, progress as ticks with its number.
+	await expect(card).toHaveAttribute('data-slot', 'card');
+	await expect(card.getByRole('button', { name: 'Ja', exact: true })).not.toHaveClass(/surface-key/);
+	await expect(card.getByRole('button', { name: 'Nein', exact: true })).toHaveClass(/surface-key/);
+	const progress = page.getByTestId('post-card').filter({ hasText: 'Halbzeit erreicht' });
+	await expect(progress.locator('[data-slot="ticks"]')).toHaveAttribute('aria-valuenow', '50');
+	await expect(progress).toContainText('50 %');
 	await card.getByRole('button', { name: 'Ja', exact: true }).click();
 	await expect(card).toHaveCount(0);
 	await expect(page.getByTestId('post-card').filter({ hasText: 'Frage beantwortet' })).toBeVisible();
@@ -60,10 +68,11 @@ test('needs-you question with options also takes an own text answer (320 px, no 
 	await expect(page.getByTestId('post-card').filter({ hasText: 'Grün, bitte' })).toBeVisible();
 });
 
-test('mobile: Für dich is the first tab', async () => {
+test('mobile: Für dich follows the overview in the tab bar', async () => {
 	await page.setViewportSize({ width: 390, height: 844 });
-	await page.goto('/');
+	await page.goto('/for-you');
 	const tabs = page.getByRole('navigation', { name: 'Hauptnavigation' });
-	await expect(tabs.getByRole('button').first()).toHaveText('Für dich');
+	await expect.poll(async () => (await barNames(tabs)).slice(0, 3)).toEqual(['Mit dem Brain sprechen', 'Übersicht', 'Für dich']);
+	await expect(tabs.getByTestId('tab-forYou')).toHaveAttribute('aria-current', 'page');
 	await expect(page.getByTestId('view-heading')).toHaveText('Für dich');
 });

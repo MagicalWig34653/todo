@@ -1,14 +1,15 @@
 import { expect, test, type Page } from './support/systemprotokolle';
 import { mkdirSync } from 'node:fs';
 import { signedInPage } from './support/session';
+import { openDisplay } from './support/project';
 
 // Costs, activity, calendar, planning, milestones and dependencies in design v2 (card 06072E95). Needs a fresh backend:
 //   scripts/web-check.sh analysis-pages
-// Pictures (hellgrau and dunkel, phone and desktop) only with E2E_SHOT_DIR=<folder>.
+// Pictures (hellgrau and dunkel, phone, tablet and desktop) only with E2E_SHOT_DIR=<folder> (CI: E2E_PICTURES).
 test.describe.configure({ mode: 'serial' });
 
-const SHOT_DIR = process.env.E2E_SHOT_DIR;
-const SIZES = [['desktop', { width: 1280, height: 860 }], ['phone', { width: 390, height: 844 }]] as const;
+const SHOT_DIR = process.env.E2E_SHOT_DIR ?? process.env.E2E_PICTURES;
+const SIZES = [['desktop', { width: 1280, height: 860 }], ['tablet', { width: 768, height: 1024 }], ['phone', { width: 390, height: 844 }]] as const;
 const json = { headers: { 'Content-Type': 'application/json' } };
 let page: Page;
 let projectID = '';
@@ -52,9 +53,9 @@ test.beforeAll(async ({ browser }) => {
 	}
 	await send('post', '/v1/usage', { rows });
 	await page.goto(`/project/${projectID}`);
-	await page.getByTestId('display-menu').click();
+	await openDisplay(page);
 	await page.getByTestId('mode-management').click();
-	await expect(page.getByTestId('project-tabs')).toBeVisible();
+	await expect(page.getByTestId('view-switch')).toBeVisible();
 });
 test.afterAll(async () => {
 	await page?.context().close();
@@ -84,5 +85,69 @@ for (const view of PAGES) {
 				if (SHOT_DIR) await page.screenshot({ path: `${SHOT_DIR}/${view.name}-${device}-${scheme === 'light' ? 'hellgrau' : 'dunkel'}.png`, animations: 'disabled', fullPage: true, style: 'nav[aria-label="Hauptnavigation"] { position: static !important; }' });
 			}
 		}
+	});
+}
+
+/** Width that a region hides to the right; 0 when everything is in view. */
+const hidden = (testid: string) => page.getByTestId(testid).evaluate((el) => el.scrollWidth - el.clientWidth);
+const shot = async (name: string) => {
+	if (SHOT_DIR) mkdirSync(SHOT_DIR, { recursive: true });
+	if (SHOT_DIR) await page.screenshot({ path: `${SHOT_DIR}/${name}.png`, animations: 'disabled' });
+};
+
+for (const path of ['/costs', '/activity']) {
+	test(`${path}: the heading stays on one line on a tablet`, async () => {
+		await page.setViewportSize({ width: 768, height: 1024 });
+		await page.goto(path);
+		const heading = page.getByTestId('view-heading');
+		await expect(heading).toBeVisible();
+		await expect.poll(() => heading.evaluate((e) => e.getBoundingClientRect().height / parseFloat(getComputedStyle(e).lineHeight))).toBeLessThan(1.5);
+	});
+}
+
+/** Titles and deadline marks of the month that are cut off inside their day. */
+const clipped = () => page.getByTestId('calendar-month').evaluate((el) =>
+	[...el.querySelectorAll('[data-testid="calendar-card"] > span:first-child, [data-testid="calendar-due"]')].filter((n) => n.scrollWidth > n.clientWidth).map((n) => n.textContent?.trim()));
+
+test('kalender: the week stays a week beside the sidebar, the month names everything', async () => {
+	await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
+	const widths = [...SIZES, ['small', { width: 1024, height: 768 }] as const];
+	for (const [device, size] of widths) {
+		await page.setViewportSize(size);
+		await page.goto('/tasks/calendar');
+		await expect(page.getByTestId('calendar-card').first()).toBeVisible();
+		// The phone shows one day with the seven days to tap, every wider screen the week.
+		await expect(page.getByTestId(device === 'phone' ? 'calendar-day-pick' : 'calendar-day-head'), device).toHaveCount(7);
+		// Where seven columns do not fit, the week scrolls sideways and says so.
+		await expect(page.getByTestId('calendar-scroll-hint'), device).toHaveCount(device === 'tablet' ? 1 : 0);
+		if (device !== 'tablet') await expect.poll(() => hidden('calendar-week'), device).toBe(0);
+		expect(await page.getByText('Ganztägig', { exact: true }).evaluate((e) => e.scrollWidth - e.clientWidth), device).toBeLessThanOrEqual(0);
+		await expect(page.getByTestId('calendar-sidebar')).toContainText(/Fällig \d{2}\.\d{2}\./);
+		await shot(`kalender-${device}-hellgrau`);
+		await page.getByTestId('calendar-view').getByRole('button', { name: 'Monat', exact: true }).click();
+		await expect(page.getByTestId('calendar-month-cell').filter({ has: page.getByTestId('calendar-card') }).first()).toBeVisible();
+		await expect.poll(() => hidden('calendar-month'), device).toBe(0);
+		await expect.poll(clipped, device).toEqual([]);
+		await shot(`kalender-monat-${device}-hellgrau`);
+	}
+});
+
+const BROKEN = [
+	{ name: 'aktivitaet', path: () => '/activity', url: '**/v1/activity*', failed: 'activity-failed', ready: 'feed-item' },
+	{ name: 'kalender', path: () => '/tasks/calendar', url: '**/v1/planning/schedule*', failed: 'calendar-load-failed', ready: 'calendar-card' },
+	{ name: 'abhaengigkeiten', path: () => `/project/${projectID}/graph`, url: '**/v1/planning/dependencies*', failed: 'graph-failed', ready: 'graph-node' }
+];
+
+for (const view of BROKEN) {
+	test(`${view.name}: a failed load says so and can be repeated`, async () => {
+		await page.setViewportSize(SIZES[0][1]);
+		await page.route(view.url, (route) => route.fulfill({ status: 500, json: {} }));
+		await page.goto(view.path());
+		await expect(page.getByTestId(view.failed)).toBeVisible();
+		await shot(`fehler-${view.name}-desktop-hellgrau`);
+		await page.unroute(view.url);
+		await page.getByTestId(view.failed).getByRole('button', { name: 'Erneut versuchen' }).click();
+		await expect(page.getByTestId(view.ready).first()).toBeVisible();
+		await expect(page.getByTestId(view.failed)).toHaveCount(0);
 	});
 }

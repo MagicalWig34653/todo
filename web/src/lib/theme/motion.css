@@ -56,6 +56,39 @@
 		transition-duration: 0.05s;
 	}
 
+	/*
+	 * Menu and project rows and the small keys beside them: they lift on hover and sink when pressed. `top` instead of
+	 * `transform`, so a menu that opens from inside the row is neither clipped nor trapped under the next row.
+	 */
+	.tactile-row {
+		position: relative;
+		top: 0;
+		transition:
+			top 0.22s cubic-bezier(0.2, 1.7, 0.4, 1),
+			box-shadow 0.22s,
+			background-color 0.2s,
+			color 0.2s;
+		-webkit-tap-highlight-color: transparent;
+	}
+	@media (hover: hover) {
+		.tactile-row:hover {
+			top: -2px;
+			box-shadow: 0 4px 7px -4px var(--drop);
+		}
+	}
+	.tactile-row[data-state='hover'] {
+		top: -2px;
+		box-shadow: 0 4px 7px -4px var(--drop);
+	}
+	.tactile-row:active,
+	.tactile-row[data-state='pressed'] {
+		top: 1px;
+		/* A flat key in a row would sink twice. */
+		transform: none;
+		box-shadow: none;
+		transition-duration: 0.05s;
+	}
+
 	/* Card that can be opened. */
 	.tactile-card {
 		transition:
@@ -78,6 +111,19 @@
 		transform: translateY(1px) scale(0.992);
 		box-shadow: var(--edge), var(--card-pressed);
 		transition-duration: 0.06s;
+	}
+
+	/* Rings of a card: waits for you, too late. Outside the box, so the content does not move, and kept while the card lifts. */
+	.card-ring-signal {
+		outline: 2px solid var(--signal);
+	}
+	.card-ring-late {
+		outline: 2px solid var(--alert);
+	}
+	.card-ring-signal:focus-visible,
+	.card-ring-late:focus-visible {
+		outline: 3px solid var(--text);
+		outline-offset: 3px;
 	}
 
 	/* Thumb of a segmented switch. */
@@ -124,6 +170,7 @@
 @media (prefers-reduced-motion: reduce) {
 	.tactile,
 	.tactile-flat,
+	.tactile-row,
 	.tactile-card,
 	.slide-thumb,
 	.switch,

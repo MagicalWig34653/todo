@@ -1,0 +1,201 @@
+import { expect, test, type Page } from './support/systemprotokolle';
+import { signedInPage } from './support/session';
+import { connect, mcp } from './support/oauth';
+
+// Start page with widgets (card 6D4BB1C9). Needs a fresh backend database: scripts/web-check.sh dashboard
+// DASHBOARD_SHOTS=<dir> also writes the pictures for the card (light and dark, desktop and phone).
+test.describe.configure({ mode: 'serial' });
+
+const json = { headers: { 'Content-Type': 'application/json' } };
+const DESKTOP = { width: 1440, height: 900 };
+const PHONE = { width: 390, height: 844 };
+let page: Page;
+
+test.beforeAll(async ({ browser }) => {
+	test.skip(browser.browserType().name() !== 'chromium', 'passkey needs the Chromium CDP virtual authenticator');
+	page = await signedInPage(browser, 'Jonas Berger');
+});
+test.afterAll(async () => {
+	await page?.context().close();
+});
+
+const widgetOrder = (p: Page) => p.getByTestId('dash-grid').locator(':scope > [data-testid^="widget-"]').evaluateAll((list) => list.map((s) => s.getAttribute('data-testid')!.replace('widget-', '')));
+const noSideScroll = async (p: Page) => expect(await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+
+async function shoot(p: Page, name: string) {
+	const dir = process.env.DASHBOARD_SHOTS;
+	if (!dir) return;
+	await expect(p.getByTestId('widget-loading')).toHaveCount(0);
+	for (const scheme of ['light', 'dark'] as const) {
+		await p.emulateMedia({ colorScheme: scheme });
+		await p.evaluate(() => document.fonts.ready);
+		// Grow the window to the content: a full-page shot would leave the fixed phone tab bar in the middle of the picture.
+		const size = p.viewportSize()!;
+		const height = await p.evaluate(() => Math.ceil(document.querySelector('[data-testid="dashboard"]')!.getBoundingClientRect().bottom + window.scrollY) + 96);
+		await p.setViewportSize({ width: size.width, height: Math.max(size.height, height) });
+		// Finish colour transitions first, or a theme switch is captured half way (invisible buttons).
+		await p.screenshot({ path: `${dir}/${name}-${scheme}.png`, fullPage: true, animations: 'disabled' });
+		await p.setViewportSize(size);
+	}
+	await p.emulateMedia({ colorScheme: null });
+}
+
+test('a new account starts on the overview; empty widgets explain without repeating the create buttons', async () => {
+	await page.setViewportSize(DESKTOP);
+	await page.goto('/');
+	const board = page.getByTestId('dashboard');
+	await expect(board.getByTestId('view-heading')).toContainText('Jonas');
+	await expect(board.getByTestId('dash-summary')).toContainText('Noch keine Aufgaben');
+	await expect(board.getByTestId('widget-openTasks')).toContainText('Keine offenen Aufgaben');
+	await expect(board.getByTestId('widget-projects')).toContainText('Noch keine Projekte');
+	await expect(board.getByTestId('widget-flow')).toContainText('Gerade ist nichts unterwegs');
+	await expect(board.getByRole('button', { name: /Aufgabe erstellen|Projekt anlegen|Projekt hinzufügen/ })).toHaveCount(0);
+	await shoot(page, 'leer-desktop');
+	await page.setViewportSize(PHONE);
+	await noSideScroll(page);
+	await shoot(page, 'leer-phone');
+});
+
+test('the old overview address leads to the start page, and there is no second overview', async () => {
+	await page.setViewportSize(DESKTOP);
+	await page.goto('/overview');
+	await expect(page.getByTestId('dashboard')).toBeVisible();
+	await expect(page).toHaveURL(/\/$/);
+	await page.goto('/for-you');
+	await expect(page.getByTestId('for-you-more')).toBeVisible();
+	await expect(page.getByTestId('for-you-more').getByRole('link', { name: /Überblick|Übersicht/ })).toHaveCount(0);
+	await page.getByTestId('area-home').click();
+	await expect(page.getByTestId('dashboard')).toBeVisible();
+});
+
+test('widgets show the numbers of real work', async () => {
+	const post = async <T>(url: string, data: unknown) => {
+		const r = await page.request.post(url, { ...json, data });
+		expect(r.ok(), `${url}: ${await r.text()}`).toBeTruthy();
+		return (await r.json()) as T;
+	};
+	const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString();
+	const projects: { id: string }[] = [];
+	for (const name of ['Hofladen-Webshop', 'Kita-App', 'Vereinsfest']) projects.push(await post('/v1/projects', { name }));
+	const tasks: [number, string, number | null][] = [[0, 'Warenkorb bauen', 1], [0, 'Sortiment erfassen', null], [1, 'Elternkonto', -3], [1, 'Dienstplan anbinden', 2], [2, 'Programmheft', 20], [2, 'Plakat drucken', null]];
+	const ids: string[] = [];
+	for (const [project, title, due] of tasks) {
+		const task = await post<{ id: string }>('/v1/tasks', { projectID: projects[project].id, title });
+		ids.push(task.id);
+		if (due !== null) expect((await page.request.put(`/v1/planning/tasks/${task.id}`, { ...json, data: { priority: 0, reminders: [], plannedAt: null, dueAt: day(due) } })).ok()).toBeTruthy();
+	}
+	// One card in work and one finished, so the meters show real progress.
+	const patch = async (id: string, status: string) => expect((await page.request.patch(`/v1/tasks/${id}`, { ...json, data: { version: 1, status } })).ok()).toBeTruthy();
+	await patch(ids[0], 'in_progress');
+	await patch((await post<{ id: string }>('/v1/tasks', { projectID: projects[0].id, title: 'Lieferzonen festlegen' })).id, 'done');
+	const milestone = await post<{ id: string }>('/v1/planning/milestones', { projectID: projects[2].id, title: 'Eröffnung', dueAt: day(19) });
+	expect((await page.request.put(`/v1/planning/milestones/${milestone.id}/tasks/${ids[4]}`, { ...json, data: {} })).ok()).toBeTruthy();
+	await page.setViewportSize(DESKTOP);
+	await page.goto('/');
+	await expect(page.getByTestId('dash-split').locator('dd').first()).toHaveText('6');
+	// The v2 design: dot screen with the finished tasks, range switch, ticks per project and the ring of the next milestone.
+	const chart = page.getByTestId('widget-openTasks');
+	await expect(chart.locator('[data-slot="dot-display"]')).toContainText('1');
+	await expect(chart.locator('[data-slot="dot-display"]')).toContainText('erledigt in 30 Tagen');
+	await expect(chart.getByRole('list').filter({ hasText: 'Geplant' })).toContainText('Zu spät');
+	await expect(chart.locator('[data-slot="dot-display"]')).toContainText('Heute');
+	await page.getByRole('button', { name: 'Woche' }).click();
+	await expect(chart.locator('[data-slot="dot-display"]')).toContainText('erledigt in 7 Tagen');
+	await expect(page.getByTestId('widget-projects').locator('[data-slot="ticks"]').first()).toBeVisible();
+	await expect(page.getByTestId('widget-nextDone').getByRole('progressbar')).toHaveAttribute('aria-valuenow', '0');
+	await expect(page.getByTestId('dash-summary')).toContainText('1 überfällig');
+	await expect(page.getByTestId('dash-on-schedule')).toHaveText('2');
+	await expect(page.getByTestId('widget-dueThisWeek')).toContainText('Elternkonto');
+	await expect(page.getByTestId('widget-nextDone')).toContainText('Eröffnung');
+	await expect(page.getByTestId('widget-nextDone')).toContainText(/von 1 Aufgabe im Meilenstein erledigt/);
+	await expect(chart.locator('[data-slot="dot-display"]')).toContainText(/In Arbeit\s*1/);
+	await expect(page.getByTestId('widget-projects')).toContainText('3 Tage zu spät');
+	await expect(page.getByTestId('widget-activity').locator('li').first()).toBeVisible();
+	await shoot(page, 'voll-desktop');
+	await page.setViewportSize(PHONE);
+	await noSideScroll(page);
+	await shoot(page, 'voll-phone');
+});
+
+test('a question is answered on the start page and the project row says it waits', async ({ playwright }) => {
+	const projects = (await (await page.request.get('/v1/projects')).json()) as { id: string; name: string }[];
+	const project = projects.find((p) => p.name === 'Vereinsfest')!;
+	const task = (await (await page.request.post('/v1/tasks', { ...json, data: { projectID: project.id, title: 'Bühne planen' } })).json()) as { id: string };
+	const { token } = await connect(page, 'Claude (Agent)', [project.id]);
+	const agent = await playwright.request.newContext({ baseURL: test.info().project.use.baseURL });
+	await mcp(agent, token, 'ask_question', { taskID: task.id, prompt: 'Soll die Bühne auf den Hof?', options: ['Ja', 'Nein'] });
+	await agent.dispose();
+	await page.setViewportSize(DESKTOP);
+	await page.goto('/');
+	const box = page.getByTestId('widget-forYou');
+	await expect(box).toContainText('Soll die Bühne auf den Hof?');
+	await expect(page.getByTestId('widget-projects')).toContainText('Wartet auf dich');
+	await shoot(page, 'fragen-desktop');
+	await box.getByRole('button', { name: 'Ja', exact: true }).click();
+	await expect(box).toContainText('Gerade wartet nichts auf dich.');
+	await expect(page.getByTestId('widget-projects')).not.toContainText('Wartet auf dich');
+});
+
+test('hide, resize and reorder stay after a reload and on a second device', async ({ browser }) => {
+	await page.setViewportSize(DESKTOP);
+	await page.goto('/');
+	await page.getByTestId('dash-customize').click();
+	await page.getByTestId('widget-toggle-activity').click();
+	await page.getByTestId('widget-projects').getByRole('button', { name: 'Groß' }).click();
+	await page.getByTestId('widget-up-flow').click();
+	await page.getByTestId('widget-up-flow').click();
+	await shoot(page, 'anpassen-desktop');
+	await page.setViewportSize(PHONE);
+	await noSideScroll(page);
+	await shoot(page, 'anpassen-phone');
+	await page.setViewportSize(DESKTOP);
+	await expect.poll(async () => ((await (await page.request.get('/v1/me/preferences')).json()) as { dashboard: { widgets: { id: string; visible: boolean }[] } }).dashboard.widgets.find((w) => w.id === 'activity')?.visible).toBe(false);
+	await page.getByTestId('dash-customize').click();
+
+	const expected = ['openTasks', 'projects', 'forYou', 'nextDone', 'dueThisWeek', 'flow', 'utilization'];
+	await page.reload();
+	await expect.poll(() => widgetOrder(page)).toEqual(expected);
+	await expect(page.getByTestId('widget-projects')).toHaveAttribute('data-size', 'large');
+	await shoot(page, 'angepasst-desktop');
+
+	// Second device of the same account: a fresh context with the same session, nothing in local storage.
+	const cookies = await page.context().cookies();
+	const other = await browser.newContext({ viewport: PHONE });
+	await other.addCookies(cookies);
+	const phone = await other.newPage();
+	await phone.goto('/');
+	await expect.poll(() => widgetOrder(phone)).toEqual(expected);
+	await other.close();
+});
+
+test('a second person has an own layout', async ({ browser }) => {
+	const invitation = (await (await page.request.post('/v1/invitations', { ...json, data: {} })).json()) as { token: string };
+	const second = await signedInPage(browser, 'Mira Holt', invitation.token);
+	await second.goto('/');
+	await expect.poll(() => widgetOrder(second)).toEqual(['openTasks', 'projects', 'forYou', 'nextDone', 'dueThisWeek', 'activity', 'utilization', 'flow']);
+	await expect(second.getByTestId('widget-projects')).not.toContainText('Hofladen-Webshop');
+	await second.context().close();
+});
+
+test('an agent reads the same numbers and changes the layout over MCP; the page follows', async ({ playwright }) => {
+	const projects = (await (await page.request.get('/v1/projects')).json()) as { id: string }[];
+	const { token } = await connect(page, 'Claude Code', projects.map((p) => p.id), 'projects:read tasks:read account:read account:write');
+	const agent = await playwright.request.newContext({ baseURL: test.info().project.use.baseURL });
+	const center = (await mcp(agent, token, 'get_command_center', { dashboard: true, scope: 'account' })) as { summary: { dashboard: { open: number } } };
+	expect(center.summary.dashboard.open).toBe(7);
+	const settings = (await mcp(agent, token, 'get_settings', {})) as { revision: number };
+	await mcp(agent, token, 'update_settings', { revision: settings.revision, dashboardWidgets: [{ id: 'nextDone', visible: true, size: 'large' }] });
+	await page.setViewportSize(DESKTOP);
+	await page.goto('/');
+	await expect.poll(() => widgetOrder(page).then((o) => o[0])).toBe('nextDone');
+	await agent.dispose();
+});
+
+test('everything hidden explains how to get it back', async () => {
+	await page.goto('/');
+	await page.getByTestId('dash-customize').click();
+	await page.getByTestId('dash-reset').click();
+	for (const id of ['openTasks', 'projects', 'forYou', 'utilization', 'flow', 'dueThisWeek', 'activity', 'nextDone']) await page.getByTestId(`widget-toggle-${id}`).click();
+	await page.getByTestId('dash-customize').click();
+	await expect(page.getByTestId('dash-all-hidden')).toContainText('Anpassen');
+});

@@ -668,7 +668,9 @@ export interface Passkey {
 	revokedAt?: string;
 }
 export interface Preferences {
-	version: 1;
+	version: 1 | 2;
+	/** Start page widgets in order; left out by writers that only change the appearance. */
+	dashboard?: { widgets: { id: string; visible: boolean; size: string }[] } | null;
 	appearance: {
 		colorScheme: 'system' | 'light' | 'cream' | 'dark';
 		accent: string;
@@ -795,6 +797,12 @@ export interface BrainChange {
 	/** End of the time to undo (round 3); absent on older servers. */
 	undo_until?: string;
 }
+/** The connection a review card is handed to; all a person with the role "edit" learns about it. */
+export interface HandoverConnection {
+	grantID: string;
+	name: string;
+}
+
 /** A connection as a participant of a project (`GET /v1/projects/{id}/connections`); its role is the owner's role. */
 export interface ProjectConnection {
 	grantID: string;
@@ -945,6 +953,7 @@ export interface WaitingDeploy {
 }
 
 export interface CommandSummary {
+	dashboard?: DashboardSummary | null;
 	running: number;
 	question: number;
 	review: number;
@@ -1065,6 +1074,28 @@ export interface CommandCenterParams {
 	updatesLimit?: number;
 	limit?: number;
 	offset?: number;
+	/** Adds `summary.dashboard` (start page numbers); days follow `timeZone`. */
+	dashboard?: boolean;
+	timeZone?: string;
+}
+export interface DashboardTask { taskID: string; title: string; projectID: string; projectName: string; dueAt?: string | null; overdue: boolean; inProgress: boolean }
+export interface DashboardProject { projectID: string; name: string; done: number; total: number; onSchedule: boolean; stale: boolean; daysLate?: number }
+export interface DashboardMilestone { milestoneID: string; projectID: string; projectName: string; title: string; dueAt: string; done: number; total: number; daysLeft: number }
+export interface DashboardSummary {
+	open: number;
+	inProgress: number;
+	done: number;
+	overdue: number;
+	nextOpen: DashboardTask[];
+	projects: DashboardProject[];
+	dueThisWeek: { total: number; tasks: DashboardTask[] };
+	nextMilestone?: DashboardMilestone | null;
+	/** Finished tasks per day, oldest first, today last; absent on older servers. */
+	donePerDay?: number[];
+	/** Per entry of `donePerDay`: finished after the due date. */
+	latePerDay?: number[];
+	/** Open tasks due on each coming day, tomorrow first. */
+	plannedPerDay?: number[];
 }
 export interface Question {
 	id: string;
@@ -1956,7 +1987,9 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 					laneLimit: p.laneLimit,
 					updatesLimit: p.updatesLimit,
 					limit: p.limit,
-					offset: p.offset
+					offset: p.offset,
+					dashboard: p.dashboard ? 'true' : undefined,
+					timeZone: p.timeZone
 				})}`
 			),
 		listQuestions: (p: { projectID?: string; state?: 'open' | 'answered' | 'all'; includeSubprojects?: boolean; limit?: number } = {}) =>
@@ -2060,6 +2093,7 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 		renameOAuthGrant: (id: string, name: string) => request<OAuthGrant>('PATCH', `/oauth/grants/${id}`, { name }),
 		/** Connections that reach a project (needs manage); the role is capped by the connection's owner. */
 		listProjectConnections: (projectID: string) => request<ProjectConnection[]>('GET', `/projects/${projectID}/connections`),
+		getHandoverConnection: (projectID: string) => request<{ connection?: HandoverConnection | null }>('GET', `/projects/${projectID}/handover-connection`),
 		addProjectConnection: (projectID: string, grantID: string) => request<ProjectConnection[]>('PUT', `/projects/${projectID}/connections`, { grantID }),
 		removeProjectConnection: (projectID: string, grantID: string) => request<void>('DELETE', `/projects/${projectID}/connections/${grantID}`),
 		/** Notice "connection wanted a project": allow adds the project to the connection, ignore silences the notice. */

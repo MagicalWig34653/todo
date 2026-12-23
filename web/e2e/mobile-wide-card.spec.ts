@@ -141,7 +141,8 @@ async function expectNoSidewaysScroll(where: string) {
 				await new Promise((r) => requestAnimationFrame(() => r(null)));
 			}
 		}
-		await Promise.all([...document.images].map((img) => (img.complete ? null : new Promise((r) => { img.onload = img.onerror = r; }))));
+		// A lazy image that is off screen by now never loads and never reports back, so the wait would hang until the test times out.
+		await Promise.all([...document.images].map((img) => (img.complete ? null : new Promise((r) => { img.onload = img.onerror = r; img.loading = 'eager'; }))));
 		for (const box of boxes) box.scrollTop = 0;
 	});
 	const m = await page.evaluate(() => {
@@ -249,6 +250,8 @@ const shot = async (name: string, scheme: string) => {
 for (const scheme of ['light', 'dark'] as const) {
 	for (const card of ['nachbau', 'c13c4a58'] as const) {
 		test(`375 px ${scheme}: card window of ${card}, all tabs`, async () => {
+			// Three page loads, each scrolled through together with "Für dich" behind the window: 21 s in WebKit before the redesign of that page.
+			test.slow();
 			const id = card === 'nachbau' ? ids.task : ids.real;
 			await page.setViewportSize({ width: 375, height: 812 });
 			await page.emulateMedia({ colorScheme: scheme });
@@ -275,10 +278,10 @@ for (const scheme of ['light', 'dark'] as const) {
 		await expect(page.getByText(/Deploy fertig/).first()).toBeVisible();
 		await shot('fuer-dich', scheme);
 		await expectNoSidewaysScroll('for you');
-		for (const [path, name] of [['/overview', 'overview'], ['/now', 'now'], ['/activity', 'activity'], [`/search?q=${NOBREAK.slice(0, 30)}`, 'search']]) {
+		for (const [path, name] of [['/', 'home'], ['/now', 'now'], ['/activity', 'activity'], [`/search?q=${NOBREAK.slice(0, 30)}`, 'search']]) {
 			await page.goto(path);
 			await expect(page.locator('main')).toBeVisible();
-			if (name === 'overview') await expect(page.getByTestId('cc-section-reviews')).toBeVisible();
+			if (name === 'home') await expect(page.getByTestId('dashboard')).toBeVisible();
 			else if (name === 'now') await expect(page.getByTestId('now-asof')).toBeVisible();
 			else if (name === 'activity') await expect(page.getByTestId('feed-item').first()).toBeVisible();
 			else await expect(page.getByTestId('label-item').filter({ hasText: NOBREAK.slice(0, 60) })).toBeVisible();

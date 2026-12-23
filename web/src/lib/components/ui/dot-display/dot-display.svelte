@@ -57,9 +57,12 @@
 	let calm = false;
 	let today = $state<number | null>(null);
 
+	// Without the wide gamut colour space the canvas clips the Display P3 tokens to sRGB.
+	const context2d = () => canvas?.getContext('2d', { colorSpace: 'display-p3' });
+
 	function draw(now: number) {
 		frame = 0;
-		const context = canvas?.getContext('2d');
+		const context = context2d();
 		if (!canvas || !context) return;
 		const style = getComputedStyle(canvas);
 		const ink = style.getPropertyValue('--screen-ink');
@@ -131,7 +134,7 @@
 		const width = canvas.clientWidth;
 		canvas.width = width * ratio;
 		canvas.height = HEIGHT * ratio;
-		canvas.getContext('2d')?.setTransform(ratio, 0, 0, ratio, 0, 0);
+		context2d()?.setTransform(ratio, 0, 0, ratio, 0, 0);
 		columns = Math.floor(width / SPACING);
 		dots = Array.from({ length: columns * ROWS }, (_, i) => dots[i] ?? { r: 1, v: 0 });
 		kick();
@@ -172,18 +175,18 @@
 
 <figure
 	data-slot="dot-display"
-	class={cn('surface-screen m-[5px] grid items-center gap-4 rounded-2xl px-4 py-3.5 sm:grid-cols-[auto_1fr]', className)}
+	class={cn('surface-screen m-[5px] grid items-center gap-4 rounded-2xl px-4 py-3.5 grid-cols-[minmax(0,1fr)] sm:grid-cols-[auto_minmax(0,1fr)]', className)}
 	aria-busy={loading || undefined}
 	{...rest}
 >
-	<figcaption class="min-w-[7.5rem]">
-		<span class="block text-[4.25rem] leading-none font-extralight tracking-[-0.05em] tabular-nums">{loading || error ? '–' : value}</span>
+	<figcaption class="min-w-[min(7.5rem,100%)]">
+		<span class="type-dot block text-[4.25rem] leading-none tabular-nums">{loading || error ? '–' : value}</span>
 		<span class="text-screen-ink-2 text-[0.8125rem]">{label}</span>
 		{#if loading}<span class="sr-only" role="status">{t('common.loading')}</span>{/if}
 		{#if message}<span class="text-screen-ink mt-1 block max-w-[16rem] text-[0.8125rem]" role={error ? 'alert' : undefined}>{message}</span>{/if}
 		{@render children?.()}
 	</figcaption>
-	<div class="relative min-w-0">
+	<div class="relative min-w-0 overflow-x-clip">
 		{#if today !== null}
 			<span class="bg-signal text-signal-ink mb-1 inline-block -translate-x-1/2 rounded-lg px-2 py-0.5 font-mono text-xs font-semibold" style:margin-left={`${today}px`}>{t('day.title')}</span>
 		{/if}

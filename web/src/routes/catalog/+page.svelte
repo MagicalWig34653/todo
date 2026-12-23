@@ -5,15 +5,20 @@
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Dial } from '#lib/components/ui/dial/index.js';
 	import { Legend } from '#lib/components/ui/legend/index.js';
+	import { DotText } from '#lib/components/ui/dot-text/index.js';
 	import { PageHeader } from '#lib/components/ui/page-header/index.js';
 	import { StatList } from '#lib/components/ui/stat-list/index.js';
 	import { Status } from '#lib/components/ui/status/index.js';
 	import { Switch } from '#lib/components/ui/switch/index.js';
 	import { Card } from '#lib/components/ui/card/index.js';
+	import { CheckToggle } from '#lib/components/ui/check-toggle/index.js';
+	import { CountScreen } from '#lib/components/ui/count-screen/index.js';
+	import { Swatch } from '#lib/components/ui/swatch/index.js';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
 	import { Dialog } from '#lib/components/ui/dialog/index.js';
 	import { DotDisplay } from '#lib/components/ui/dot-display/index.js';
 	import { EmptyState } from '#lib/components/ui/empty-state/index.js';
+	import { Explainer } from '#lib/components/ui/explainer/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { MenuItem } from '#lib/components/ui/menu-item/index.js';
 	import { Segmented } from '#lib/components/ui/segmented/index.js';
@@ -102,8 +107,10 @@
 			{@render state('Überfahren', hover)}
 			{@render state('Gedrückt', pressed)}
 			{@render state('Fokus', focus)}
+			{#snippet small()}<TalkKey label="Mit dem Brain sprechen" small />{/snippet}
 			{@render state('Mit Hinweis', warn)}
 			{@render state('Gesperrt', off)}
+			{@render state('Klein, in der Handy-Leiste', small)}
 		</div>
 	{/snippet}
 
@@ -137,7 +144,7 @@
 	{@render block('button', 'Taste', 'Steht 4 px hoch, hebt sich beim Überfahren auf 6 px, sinkt beim Drücken auf 1 px.', '<Button loading={saving} onclick={save}>Neue Aufgabe</Button>\n<Button variant="secondary">Nebentaste</Button>', keys)}
 	{@render block('talk-key', 'Sprechtaste', 'Immer orange, unabhängig von der gewählten Akzentfarbe.', '<TalkKey label="Mit dem Brain sprechen" short="Sprechen" />', talkKeys)}
 
-	{#snippet cards()}
+	{#snippet taskCards()}
 		<div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
 			{#snippet normal()}
 				<Card data-testid="card-normal" onclick={() => (done = !done)} aria-pressed={done}>
@@ -162,7 +169,7 @@
 			{@render state('Fehler', failed)}
 		</div>
 	{/snippet}
-	{@render block('card', 'Karte', 'Als Knopf oder Verweis hebt sie sich beim Überfahren und gibt beim Drücken nach.', '<Card onclick={open} loading={!task}>{task.title}</Card>', cards)}
+	{@render block('card', 'Karte', 'Als Knopf oder Verweis hebt sie sich beim Überfahren und gibt beim Drücken nach.', '<Card onclick={open} loading={!task}>{task.title}</Card>', taskCards)}
 
 	{#snippet switches()}
 		<div class="flex flex-wrap items-start gap-5">
@@ -171,7 +178,10 @@
 			{#snippet off()}<Segmented label="Zeitraum, gesperrt" value="week" disabled options={[...ranges]} />{/snippet}
 			{#snippet busy()}<Segmented label="Zeitraum, lädt" value="month" loading options={[...ranges]} />{/snippet}
 			{@render state('Normal', normal)}
+			{#snippet mark(value: 'board' | 'list')}{#if value === 'list'}<Badge class="ml-1.5" variant="count">2</Badge>{/if}{/snippet}
+			{#snippet counted()}<Segmented label="Ansicht mit Zahl" bind:value={view} options={[{ value: 'board', label: 'Board' }, { value: 'list', label: 'Chat' }]} extra={mark} />{/snippet}
 			{@render state('Zwei Werte', two)}
+			{@render state('Mit Zahl', counted)}
 			{@render state('Gesperrt', off)}
 			{@render state('Lädt', busy)}
 		</div>
@@ -209,9 +219,20 @@
 			{@render state('Lädt', busy)}
 			{@render state('Fehler', failed)}
 			{@render state('Mehrzeilig', long)}
+			{#snippet file()}<Input type="file" aria-label="Datei" data-testid="file-try" />{/snippet}
+			{#snippet fileOff()}<Input type="file" aria-label="Datei, gesperrt" disabled />{/snippet}
+			{#snippet fileBusy()}<Input type="file" aria-label="Datei, lädt" loading />{/snippet}
+			{@render state('Datei', file)}
+			{@render state('Datei, gesperrt', fileOff)}
+			{@render state('Datei, lädt', fileBusy)}
 		</div>
 	{/snippet}
 	{@render block('input', 'Eingabefeld', 'Eine Mulde im Gehäuse.', '<Input bind:value={title} placeholder="Was ist zu tun?" aria-invalid={!valid} />', inputs)}
+
+	{#snippet explainers()}
+		<Explainer text="Hier stehen Aufgaben ohne Projekt. Zieh sie auf ein Projekt, um sie einzuordnen." />
+	{/snippet}
+	{@render block('explainer', 'Erklärung', 'Ein Satz zur Seite, der Rest hinter „Mehr erfahren“.', '<Explainer text={t(\'inbox.explainer\')} />', explainers)}
 
 	{#snippet selects()}
 		<div class="flex flex-wrap items-start gap-5">
@@ -292,6 +313,67 @@
 		</div>
 	{/snippet}
 	{@render block('ticks', 'Striche', 'Fortschritt; der Wert steht immer auch im Namen oder daneben.', '<Ticks percent={66} marks={{ 7: "signal" }} aria-label="Fortschritt" />', bars)}
+
+	{#snippet lanes()}
+		<div class="grid gap-4 sm:grid-cols-4">
+			{#snippet head()}Offen{/snippet}
+			<CountScreen count={3} title={head} />
+			{#snippet head2()}In Arbeit{/snippet}
+			<CountScreen count={2} tone="signal" title={head2} />
+			{#snippet head3()}Erledigt{/snippet}
+			<CountScreen count={13} tone="muted" title={head3} />
+			{#snippet head4()}Lädt{/snippet}
+			<CountScreen count={0} loading title={head4} />
+		</div>
+	{/snippet}
+	{@render block('count-screen', 'Spaltenkopf', 'Name und Anzahl auf dunklem Glas, die Anzahl auch als Punkte.', '<CountScreen count={2} tone="signal" title={name} />', lanes)}
+
+	{#snippet stateCards()}
+		<div class="grid gap-4 sm:grid-cols-3">
+			{#snippet waiting()}<Card lifts signal>Wartet auf deine Antwort</Card>{/snippet}
+			{#snippet checked()}<Card lifts hatched>Wird geprüft</Card>{/snippet}
+			{#snippet checks()}
+				<div class="flex items-center gap-3">
+					<CheckToggle checked={false} aria-label="Erledigen" />
+					<CheckToggle checked={false} priority={3} aria-label="Erledigen, hohe Priorität" />
+					<CheckToggle checked aria-label="Wieder öffnen" />
+					<CheckToggle checked={false} disabled aria-label="Nur lesen" />
+				</div>
+			{/snippet}
+			{@render state('Wartet auf dich', waiting)}
+			{#snippet late()}<Card lifts late>Zu spät</Card>{/snippet}
+			{@render state('In Prüfung', checked)}
+			{@render state('Zu spät', late)}
+			{@render state('Haken', checks)}
+			{#snippet checkStates()}
+				<div class="flex items-center gap-3">
+					<CheckToggle checked={false} data-state="hover" aria-label="Erledigen, überfahren" />
+					<CheckToggle checked={false} data-state="pressed" aria-label="Erledigen, gedrückt" />
+					<CheckToggle checked={false} data-state="focus" aria-label="Erledigen, Fokus" />
+				</div>
+			{/snippet}
+			{@render state('Haken: überfahren, gedrückt, Fokus', checkStates)}
+		</div>
+	{/snippet}
+	{@render block('task-card', 'Karte mit Zustand', 'Gelber Rand: wartet auf dich. Roter Rand: zu spät. Schraffiert: in Prüfung.', '<Card lifts signal hatched>…</Card>  <CheckToggle checked priority={2} />', stateCards)}
+
+	{#snippet picks()}
+		<div class="flex flex-col gap-4">
+			<div class="flex gap-2">
+				<Swatch color="var(--ui-accent)" selected aria-label="Akzent" />
+				<Swatch color="var(--signal)" aria-label="Gelb" />
+				<Swatch color="var(--alert)" aria-label="Orange" />
+			</div>
+			<div class="flex flex-wrap items-center gap-2" data-testid="swatch-states">
+				<span class="label-mono">Überfahren, gedrückt, Fokus, gesperrt</span>
+				<Swatch color="var(--signal)" data-state="hover" aria-label="Gelb, überfahren" />
+				<Swatch color="var(--signal)" data-state="pressed" aria-label="Gelb, gedrückt" />
+				<Swatch color="var(--signal)" data-state="focus" aria-label="Gelb, Fokus" />
+				<Swatch class="opacity-50" color="var(--signal)" disabled aria-label="Gelb, gesperrt" />
+			</div>
+		</div>
+	{/snippet}
+	{@render block('swatch-tabs', 'Farbfeld', 'Farben wählen.', '<Swatch color={c} selected />', picks)}
 
 	{#snippet badges()}
 		<div class="flex flex-wrap items-start gap-6">
@@ -376,8 +458,14 @@
 		<PageHeader title="Hofladen-Webshop" overline="13 von 20 Aufgaben erledigt · 1 Frage an dich">
 			{#snippet actions()}<Button>Neue Aufgabe</Button>{/snippet}
 		</PageHeader>
+		<PageHeader title="Jahreshauptversammlungsvorbereitung Žilina–Łódź, Start 14:30" overline="Langer Titel" />
 	{/snippet}
-	{@render block('page-header', 'Seitenkopf', 'Eine Zeile Lage, der Titel groß und dünn, die Haupttaste rechts.', '<PageHeader title={project.name} overline={summary}>…</PageHeader>', heads)}
+	{@render block('page-header', 'Seitenkopf', 'Eine Zeile Lage, der Titel groß in Punktschrift, die Haupttaste rechts.', '<PageHeader title={project.name} overline={summary}>…</PageHeader>', heads)}
+
+	{#snippet dotTexts()}
+		<p class="type-dot text-[2.625rem] leading-none tabular-nums"><DotText text="14:30 · 67 %" /></p>
+	{/snippet}
+	{@render block('dot-text', 'Punktschrift', 'Nur große Zahlen und Seitentitel ab etwa 32 px. Uhrzeiten mit zwei runden Punkten.', '<p class="type-dot text-4xl"><DotText text={time} /></p>', dotTexts)}
 
 	{#snippet avatars()}
 		<div class="flex items-center gap-3"><Avatar name="Jonas Berger" /><Avatar name="Mara Lenz" size="sm" /><Avatar name="Team Hofgut" team /></div>

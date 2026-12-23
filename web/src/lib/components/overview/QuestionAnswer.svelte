@@ -11,8 +11,9 @@
 	import PhoneEntryButton from '../PhoneEntryButton.svelte';
 	import Responsibility from '../Responsibility.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
+	import { Status } from '#lib/components/ui/status/index.js';
+	import { Card } from '#lib/components/ui/card/index.js';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
-	import CircleHelp from '@lucide/svelte/icons/circle-help';
 
 	/** One open question with its answer controls: options become buttons, otherwise free text. */
 	interface Props {
@@ -63,21 +64,19 @@
 	}
 </script>
 
-<div class={['flex min-w-0 flex-col gap-2 text-sm', !bare && 'bg-ui-accent-soft/50 rounded-lg border p-2.5']} data-testid="question" data-question-id={id}>
+{#snippet content()}
 	{#if !bare}
-	<div class="flex items-start gap-2">
-		<CircleHelp class="text-ui-accent-ink mt-0.5 size-4 shrink-0" aria-hidden="true" />
-		<div class="min-w-0 flex-1">
-			{#if context}<p class="text-muted-foreground mb-0.5 text-xs">{context}</p>{/if}
-			{#if askedBy}<p class="text-muted-foreground text-xs">{t('cc.question.title', { who: askedBy })}{blocking ? ` · ${t('cc.question.blocking')}` : ''}</p>{/if}
-			<p class="text-muted-foreground text-xs"><Timestamp value={createdAt} label="time.asked" />{#if answeredAt}{' · '}<Timestamp value={answeredAt} label="time.answered" />{/if}</p>
-			<div class="min-w-0" data-testid="question-prompt"><Markdown text={prompt} ordered /></div>
-		</div>
+	<div class="min-w-0">
+		<Status state="waiting" class="mb-1.5">{t('forYou.kind.question')}</Status>
+		{#if context}<p class="text-muted-foreground mb-0.5 text-xs">{context}</p>{/if}
+		{#if askedBy}<p class="text-muted-foreground text-xs">{t('cc.question.title', { who: askedBy })}{blocking ? ` · ${t('cc.question.blocking')}` : ''}</p>{/if}
+		<p class="text-muted-foreground text-xs"><Timestamp value={createdAt} label="time.asked" />{#if answeredAt}{' · '}<Timestamp value={answeredAt} label="time.answered" />{/if}</p>
+		<div class="mt-1 min-w-0 leading-snug font-semibold" data-testid="question-prompt"><Markdown class="text-base!" text={prompt} ordered /></div>
 	</div>
 	{/if}
 	<Responsibility kind="question" {id} {projectID} {assigneeID} {assigneeName} {runner} leaveKey={handoverLeaves ? settleKey.question(id) : undefined} onchanged={() => onanswered(true)} />
 	{#if options.length > 0}
-		<OptionButtons {size} items={options.map((o) => ({ key: o, label: o }))} onpick={(o) => send(o)} disabled={busy} label={t('cc.question.pick')} testid="question-option" />
+		<OptionButtons {size} items={options.map((o, i) => ({ key: o, label: o, primary: i === 0 }))} onpick={(o) => send(o)} disabled={busy} label={t('cc.question.pick')} testid="question-option" />
 	{/if}
 	<form
 		class="flex"
@@ -91,8 +90,15 @@
 	<!-- Card 18ADA170: a conversation about exactly this question. -->
 	<PhoneEntryButton variant="card" focus={{ kind: 'question', id }} />
 	{#if onopen}
-		<div class="-mx-2.5 -mb-2.5 flex border-t px-1.5 py-1">
+		<div class="-mx-4 -mb-4 flex border-t px-2.5 py-1.5">
 			<Button variant="ghost" size="sm" class="text-ui-accent-ink ml-auto max-w-full min-w-0 max-sm:w-full max-sm:justify-between" data-testid="card-open" onclick={onopen}><span class="min-w-0 truncate">{t('cc.card.open')}</span><ChevronRight class="size-4 shrink-0" aria-hidden="true" /></Button>
 		</div>
 	{/if}
-</div>
+{/snippet}
+
+<!-- `bare`: the host is already a card, so only the controls. -->
+{#if bare}
+	<div class="flex min-w-0 flex-col gap-2 text-sm" data-testid="question" data-question-id={id}>{@render content()}</div>
+{:else}
+	<Card class="flex flex-col gap-3 text-sm" data-testid="question" data-question-id={id}>{@render content()}</Card>
+{/if}

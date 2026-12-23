@@ -6,6 +6,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { waitForLiveChange, waitForLivePolling } from './support/liveRefresh';
 import { waitForStableVisuals } from './support/visuals';
+import { openDisplay } from './support/project';
 
 // Needs a fresh backend database. Run on its own:
 //   npx playwright test e2e/pipeline-overview.spec.ts --project=chromium   (also --project=firefox / webkit)
@@ -163,14 +164,10 @@ test('a plan rewritten before the click is not decided: the message names it, th
 	await page.goto('/for-you');
 	const card = needCard('Plan wird überholt');
 	await expect(card).toContainText('Plan v1');
-	// Freeze the list until the decision is sent, so the click is really based on the old version.
+	// Freeze the list until the decision is sent, so the click is really based on the old version. Not `page.route`: WebKit does
+	// not hand it these requests reliably (see fetchMock.ts), and a slow click then carried the new version.
 	const stale = await (await page.request.get('/v1/feed?limit=30')).json();
-	let frozen = true;
-	await page.route('**/v1/feed**', (r) => (frozen ? r.fulfill({ json: stale }) : r.continue()));
-	await page.route('**/plan/decision', (r) => {
-		frozen = false;
-		return r.continue();
-	});
+	await setMocks(page, [{ url: '/v1/feed', method: 'GET', json: stale, until: '/plan/decision' }]);
 	await writePlan(tasks.race, '1. Zweite Fassung');
 	const sent = await decisionsSent(() => approveBtn(card).click());
 	expect(sent.count).toBe(1);
@@ -179,15 +176,14 @@ test('a plan rewritten before the click is not decided: the message names it, th
 	await expect(page.getByTestId('notice')).not.toContainText('plan_changed');
 	expect((await read(tasks.race)).plan).toMatchObject({ version: 2, state: 'proposed' });
 	await expect(needCard('Plan wird überholt')).toContainText('Plan v2', LIVE);
-	await page.unroute('**/v1/feed**');
-	await page.unroute('**/plan/decision');
+	await clearMocks(page);
 });
 
 test('the overview marks the card of a plan waiting for approval and counts it; updates name the plan events', async () => {
 	await writePlan(tasks.cc, '1. Für den Überblick');
 	// The overview lists projects in the management view.
 	await page.goto(`/project/${project.id}`);
-	await page.getByTestId('display-menu').click();
+	await openDisplay(page);
 	const savedMode = page.waitForResponse((response) =>
 		response.ok() && response.request().method() === 'PATCH' &&
 		new URL(response.url()).pathname === `/v1/me/project-prefs/${project.id}`
@@ -195,8 +191,8 @@ test('the overview marks the card of a plan waiting for approval and counts it; 
 	await page.getByTestId('mode-management').click();
 	expect(await (await savedMode).json()).toMatchObject({ mode: 'management' });
 	await page.keyboard.press('Escape');
-	await expect(page.getByTestId('project-tabs')).toBeVisible();
-	await page.goto('/overview');
+	await expect(page.getByTestId('view-switch')).toBeVisible();
+	await page.goto(`/project/${project.id}/overview`);
 	const card = page.locator('[data-testid="oc-card"]').filter({ hasText: 'Plan im Überblick' });
 	await expect(card).toBeVisible();
 	await expect(card.getByTestId('oc-plan-waiting')).toContainText('Plan wartet auf Freigabe');
@@ -223,7 +219,7 @@ test('once decided, the marker and the count are gone', async () => {
 	await page.goto('/for-you');
 	await approveBtn(needCard('Plan im Überblick')).click();
 	await expect(needCard('Plan im Überblick')).toHaveCount(0);
-	await page.goto('/overview');
+	await page.goto(`/project/${project.id}/overview`);
 	const card = page.locator('[data-testid="oc-card"]').filter({ hasText: 'Plan im Überblick' });
 	await expect(card).toBeVisible();
 	await expect(card.getByTestId('oc-plan-waiting')).toHaveCount(0);
@@ -273,7 +269,7 @@ for (const [label, size] of [['desktop', { width: 1280, height: 900 }], ['mobile
 			await noOverflow(`${label} ${scheme} for-you`);
 			await waitForStableVisuals(page);
 			await page.screenshot({ path: `${SHOTS}/fuer-dich-${label}-${name}.png` });
-			await page.goto('/overview');
+			await page.goto(`/project/${project.id}/overview`);
 			await expect(page.getByTestId('oc-plan-waiting').first()).toBeVisible();
 			// The marker sits in a lane that may be off screen: bring it into the picture.
 			await page.getByTestId('oc-plan-waiting').first().scrollIntoViewIfNeeded();

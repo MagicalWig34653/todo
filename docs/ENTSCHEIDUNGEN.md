@@ -28,6 +28,8 @@
 - [Gegen Flackern: Daten zentral frisch halten statt je Ansicht (05.12.2026, Karte 82DC34E0)](#gegen-flackern-daten-zentral-frisch-halten-statt-je-ansicht-05122026-karte-82dc34e0)
 - [Nach einer Aktion stimmen Zähler und Name sofort (05.12.2026, Karte 82DC34E0, Nachforderung)](#nach-einer-aktion-stimmen-zähler-und-name-sofort-05122026-karte-82dc34e0-nachforderung)
 - [Exporte ohne Oberflächennutzung gelöscht, auch wenn Tests sie prüfen (05.12.2026, Karte F3B8C445)](#exporte-ohne-oberflächennutzung-gelöscht-auch-wenn-tests-sie-prüfen-05122026-karte-f3b8c445)
+- [Die Rolle Bearbeiten erfährt nur die Verbindung der Prüfkarte (23.12.2026, Karte D1F44114)](#23122026-die-rolle-bearbeiten-erfährt-nur-die-verbindung-der-prüfkarte-karte-d1f44114)
+- [Auch das Holen ohne GitHub-App startet vom zuletzt hochgeladenen Stand (23.12.2026, Karte C9EAE63B)](#23122026-auch-das-holen-ohne-github-app-startet-vom-zuletzt-hochgeladenen-stand-karte-c9eae63b)
 - [Holen startet vom zuletzt hochgeladenen Stand und wartet nie auf das Hochladen (22.12.2026, Karte E5A5DEC2)](#22122026-holen-startet-vom-zuletzt-hochgeladenen-stand-und-wartet-nie-auf-das-hochladen-karte-e5a5dec2)
 - [UX-Umbau Schritt 6: Einstellungen in 10 Seiten (05.12.2026, Karte CA6A7FE4)](#ux-umbau-schritt-6-einstellungen-in-10-seiten-05122026-karte-ca6a7fe4)
 - [Rückgängig-Banner: 30 s, eine Zeile, Server-Fenster bleibt 5 min (05.12.2026, Karte 4411DBA1)](#rückgängig-banner-30-s-eine-zeile-server-fenster-bleibt-5-min-05122026-karte-4411dba1)
@@ -1208,9 +1210,21 @@ Schlägt die Buchung fehl, wird nur gewarnt (Betrag im Log), ohne Wiederholung; 
 
 ## 22.12.2026: Übersicht mit Widgets, Konzept (Karte 6D4BB1C9)
 
-- Vorschlag, noch nicht bestätigt (`docs/konzepte/dashboard-widgets.md`): Übersicht wird Startseite und ersetzt den kontoweiten „Überblick“; Board bleibt je Projekt; „im Plan“ aus Aufgaben- und Meilensteinterminen.
+- Bestätigt (Lino 22.12.2026, `docs/konzepte/dashboard-widgets.md`, alle drei Empfehlungen): Übersicht ist die Startseite und ersetzt den kontoweiten „Überblick“; „Für dich“ bleibt eigene Seite; das Board über alle Projekte entfällt (Board je Projekt); „im Plan“ kommt aus Aufgaben- und Meilensteinterminen.
 - Technisch entschieden: Zahlen als `summary.dashboard` in `get_command_center` (kein eigenes Werkzeug); Auslastung aus `get_seats` und `get_system_status`; Anordnung im vorhandenen Einstellungsdokument je Konto (Vorarbeit `75aeebd2`); Pfeile statt Ziehen im ersten Wurf.
 - Grund: jede Funktion genau einmal (Oberfläche und MCP), keine neue Tabelle, keine zweite Seite.
+- Beim Bau (22.12.2026): Der Zahlenblock kommt nur auf Anfrage (`dashboard: true`, `timeZone`), damit Agenten ihn nicht bei jedem Aufruf bezahlen.
+- Beim Bau: Widgets haben keine Anlegen-Knöpfe und keine Links auf andere Seiten (Abnahme f-7df068aa: doppelte Knöpfe); nur Zeilen öffnen Karte oder Projekt.
+- Beim Bau: Die Lage-Zeile (Ampeln, Konten, Codex, Speicher) ist unverändert Teil des Widgets „Auslastung“, damit beim Ersetzen nichts verloren geht.
+- Folge: Sammelfreigabe von Reviews gibt es jetzt nur noch im Überblick eines Projekts, nicht mehr über alle Projekte.
+- Abgleich UX-Umbau (22.12.2026): Von `24840C75`, `733F32EF`, `CA6A7FE4`, `3FA84340`, `EDFD397E` ist nur `CA6A7FE4` (Einstellungen) gebaut; dort ändert die Übersicht nichts. Die anderen vier stehen seit 07.12. auf „blockiert“ und haben keinen Commit, es baut also keine Seite parallel um. UX-Schritt 4 („Für dich als Zentrale“) führt den „Überblick“ nicht mehr mit: der ist jetzt die Startseite. UX-Schritt 5 (Projektkopf) findet den Projekt-Überblick unverändert vor.
+
+## 22.12.2026: Übersicht im v2-Design (Karte 6D4BB1C9, f-5a71eaa0)
+
+- Vorlage v2 (`v2-overview-*.png`), gebaut nur aus Katalogbausteinen; neu im Katalog ist der Ring (`ui/dial`). Die Punktschrift und `DotMeter` sind aus der Übersicht entfernt.
+- Grafik „erledigte Aufgaben“: neues Feld `summary.dashboard.donePerDay` (365 Tage). Tag einer erledigten Aufgabe = letzter Statuswechsel, ohne Eintrag die letzte Änderung. Grund: ein Erledigt-Datum gibt es nicht, und eine neue Spalte hätte eine Migration gebraucht.
+- Abweichungen von der Vorlage, weil Funktion oder Daten fehlen: keine geplanten Punkte in der Zukunft und keine roten Verspätungs-Punkte in der Grafik (überfällige stehen als Zahl daneben); kein Widget „Für dich“ (eigene Seite, jede Funktion genau einmal); kein „Neue Aufgabe“-Knopf im Kopf (bestätigt: Widgets ohne Anlegen-Knöpfe).
+- Standardanordnung folgt der Vorlage: Grafik groß, darunter Projekte und „Als Nächstes fertig“. Gespeicherte Anordnungen bleiben.
 
 ## 22.12.2026: Logo B2 eingebaut, kleine Icons B (Karte AB57FEDE)
 
@@ -1236,6 +1250,12 @@ Schlägt die Buchung fehl, wird nur gewarnt (Betrag im Log), ohne Wiederholung; 
 - Farbwerte weichen an drei Stellen vom Entwurf ab (`text-3`, `ok`, `warn`, `bad` etwas kräftiger), damit 4,5:1 auf allen Flächen gilt, auch auf Überfahr-Flächen (`web/tests/design-tokens.test.ts`).
 - Fließtext bleibt bei 15 px (Entwurf 14 px): keine Umbrüche auf allen Seiten auf einmal; die Unterkarten entscheiden je Bereich.
 
+## 23.12.2026: Auch das Holen ohne GitHub-App startet vom zuletzt hochgeladenen Stand (Karte C9EAE63B)
+
+- Entscheidung: `pull_server_changes` und `POST .../pull` nennen `startCommits`; die älteste gemeinsame Basis bildet, wer den Branch anlegt (`scripts/deploy-pull-apply.py`, sonst der Agent von Hand). Auswahl der Commits wie beim Pull Request (eine Funktion). `baseCommit` bleibt der verglichene Stand.
+- Grund: Ohne GitHub-App kennt der Server die Git-Geschichte nicht, das lokale Repository schon.
+- Entscheidung: Fehlt ein genannter Commit in einem flachen Klon, verweigert das Skript (statt still von der Spitze zu starten).
+
 ## 22.12.2026: Holen startet vom zuletzt hochgeladenen Stand und wartet nie auf das Hochladen (Karte E5A5DEC2)
 
 - **Basis des Pull Requests:** Der Branch `server/*` setzt auf dem Stand auf, den Todolino zuletzt für die geholten Dateien hochgeladen hat, nicht auf der Spitze von `main`. Git führt dann drei Stände zusammen: Neuere, noch nicht hochgeladene Änderungen in `main` bleiben erhalten oder erscheinen als Konflikt. Sie werden nie still zurückgesetzt.
@@ -1243,7 +1263,7 @@ Schlägt die Buchung fehl, wird nur gewarnt (Betrag im Log), ohne Wiederholung; 
 - **Ohne bekannten Upload** (nie hochgeladen, anderer Server, Stand nicht mehr in `main`) bleibt es bei der Spitze von `main`; der Commit nennt diese Dateien mit dem Hinweis, sie vor dem Zusammenführen zu prüfen.
 - **Grenze:** Teil-Uploads, die vor dieser Änderung liefen, sind nicht als Teil-Upload gekennzeichnet.
 - **Holen vor Hochladen:** Bei gemischter Auswahl öffnet die PWA zuerst den Pull Request. Das Hochladen bleibt eine eigene Rückfrage; Schließen oder Fehlschlag ändert am Pull Request nichts.
-- **Nicht geändert:** `pull_server_changes` (Holen ohne GitHub-App) nimmt ohne `baseCommit` weiter die Spitze des Standard-Branches.
+- **Holen ohne GitHub-App:** seit C9EAE63B (unten) gilt dieselbe Regel.
 
 ## 22.12.2026: Überfahren nutzt überall die Fläche `hover` (Karte 2BBC71DF)
 
@@ -1278,11 +1298,64 @@ Konzept `docs/konzept-regelwerk.md`, noch nicht gebaut; F1–F7 darin entscheide
 - Menüzeile, Dialog und leerer Zustand bleiben vorerst in `components/app/` und werden über `ui/` weitergereicht. Grund: ihre Nutzer gehören teils dem parallelen Seitenleisten-Auftrag (f-111eef72).
 - Bildvergleich der Katalogseite läuft gegen den Entwicklungsserver (eigener CI-Job im Playwright-Container), nicht gegen das Backend-Image; dort gibt es die Seite nicht.
 
+## 22.12.2026: Board im v2-Design (Karte 9E99565E)
+
+- Kopf, Reiter und Ansichtswechsel der Projektseite kommen aus Karte BAF8C338 (Abschnitt „Projektkopf“): der Umschalter steht neben den Reitern. Die Board-Karte baut keinen eigenen Kopf.
+- Der Umschalter erscheint nur beim Reiter „Aufgaben“; die Übersicht hat ihren eigenen (Kanban/Liste), zwei übereinander wären verwirrend.
+- „Überfällig“ steht als Wort mit Warnzeichen auf der Karte, nie nur als rote Farbe (Vorgabe Ampelfarben 22.12. 20:58). Die Farbwerte dazu (Akzent `#ff4f1f`, Ampel) kommen mit dem Übersicht-Auftrag über `tokens.css`; das Board nutzt nur die Tokens.
+- Abweichung von der Vorlage: kein eigener Knopf „+ Neue Aufgabe“ im Kopf. Grund: Anlegen gibt es schon in der Seitenleiste („Aufgabe erstellen“, am Handy „+“); jede Aktion genau einmal.
+- Striche, „Frage beantworten“ und die Zeile „… Frage an dich“ kommen aus der vorhandenen Kommandozentrale (`/v1/command-center`, `view=list`), erst nach dem ersten Inhalt gelesen. Keine Serveränderung.
+- Nachtrag nach der Abnahme (23.12.): Die Karte zeigt das Fälligkeitsdatum ohne nahes Jahr, aber mit Uhrzeit („28. Dez., 14:00“): Am Handy und Tablet gibt es kein Überfahren (Abnahme-Befund B10). Das ersetzt die reine Kurzform der Vorlage („2. Jan.“); Neben den Strichen stehen Tag und Uhrzeit untereinander, damit beides in eine Zeile passt; auf sehr schmalen Karten (Tablet) rutschen die Striche darunter. Die Schnelleingabe heißt auf dem Board „Neue Aufgabe“, damit sie am Tablet nicht abgeschnitten wird.
+- Das erhabene Gehäuse um den Seiteninhalt aus der Vorlage ist nicht Teil dieser Karte: Es umschließt alle Seiten und gehört zum gemeinsamen Grundgerüst (wie die Punkteschrift Doto, Kartenkommentar 22.12. 22:36). Im Board nachgebaut entstünde es doppelt.
+- Karten behalten alles Vorhandene (ID, Zuständige, Fälligkeit mit Uhrzeit, Labels, „erstellt/geändert“, Menü), auch wo die Vorlage weniger zeigt. Grund: „alle vorhandenen Funktionen bleiben“.
+- Farben bleiben in `tokens.css` unangetastet; Hellgrau kommt mit dem Übersicht-Auftrag (Karte 6D4BB1C9).
+
+## 22.12.2026: Projektkopf, Projekt-Chat und Assistent im neuen Design (Karte BAF8C338)
+
+- Liste, Board und Graph sind ein Umschalter im Projektkopf und stehen nicht mehr im Menü „Anzeige“ (jede Funktion genau einmal). Grund: Vorlage v2 zeigt den Umschalter neben dem Projektnamen.
+- Kein eigener Knopf „Neue Aufgabe“ im Kopf, obwohl die Vorlage ihn zeigt: Anlegen gibt es schon (Kopfzeile „+“, Schnellzeile in Liste und Board). Grund: nichts doppelt.
+- Über dem Namen steht der Stand („2 von 5 Aufgaben erledigt“) und, was auf die Person wartet (dieselbe Zahl wie die Marke in der Seitenleiste).
+- Status als Ampel: Gelb für „wartet auf dich“ (offene Frage, Vorschlag des Assistenten), Rot für Fehler. In diesen Dateien keine Schrift in der Akzentfarbe (Prüfung in `web/tests/catalog-rules.test.ts`).
+- Reiter im Projekt bleiben echte Reiter (`role="tab"`, Zähler „n neu“): aus der Katalog-Taste in einer Mulde gebaut, weil der Katalog-Umschalter beides nicht kann.
+
+## 22.12.2026: Einstellungen und Zugriff auf Katalog-Bausteinen (Karte D4415A81)
+
+- Entscheidung: Die Seiten nutzen Katalog-Bausteine und die Flächen `surface-module`/`surface-well`; die offene Seite der Liste ist eine erhabene Fläche, Abschnittsbeschriftungen sind `label-mono`, Verweise stehen in Textfarbe (kein Orange als kleine Schrift). Person/Team beim Übertragen ist ein `Segmented`, die Kosten des Assistenten sind `Ticks`.
+- `ProjectSelectionPicker` behält seine zwei nativen Auswahlpunkte und steht nicht in `REBUILT`: Dem Katalog fehlt ein Auswahlpunkt; Schalter kommen aus `ui/switch`.
+- Grund: `tokens.css`, `motion.css`, `components/ui/` und `app/Panel` ändert nur die Katalog-Sitzung; `AppearanceSettings` folgt nach dem Merge des Übersicht-Branches (Auftrag).
+
+## 22.12.2026: Geöffnete Karte im Design v2 (Karte 34E75D5A, f-fbca1082)
+
+- Entscheidung: Die Reiter der Karte sind Katalog-Tasten mit `role="tab"` in einer Mulde; die gewählte Taste ist erhaben. Grund: Der Katalog hat noch keinen Reiter-Baustein, und `Segmented` trägt je Auswahl keine Prüfkennung.
+- Entscheidung: Eigene Beiträge der Unterhaltung sind wie die Haupttaste schwarz bzw. weiß, nicht in der Akzentfarbe. Grund: HITL 22.12. 20:58, Akzent nicht als kleiner Text auf Hell, Haupttasten schwarz/weiß.
+- Entscheidung: Der Status der Karte steht als Wort mit Ampelpunkt da. Grund: HITL 20:58, nie Farbe allein.
+
+## 22.12.2026: Listen, Projekte, Suche und Eingang im Design v2 (Karte EFFE3B3A, f-93ee7811)
+
+- Die Seiten `TasksView`, `PlanningView`, `InboxView`, `ProjectsView` und `SearchView` nehmen nur Bausteine aus dem Katalog und stehen in `REBUILT`. Aufgabenzeilen (`TaskLine`), Seitenkopf und Projektbaum gehören dem Katalog bzw. mehreren Seiten und bleiben dort.
+- Die Abschnitte Heute, Anstehend, Als Nächstes, Eingang sind Katalogtasten in einer Mulde statt `Segmented`. Grund: `Segmented` kennt keine Reiter-Rolle und keine Zähler; beides sollte nicht wegfallen. Liste/Kalender nutzt `Segmented`.
+- „Zuletzt“ auf der Projektseite zeigt je Projekt „x von y erledigt“ mit Strichen, wie die Projektliste der Vorlage. Grund: Vorlage v3; gezählt werden die Aufgaben des Projekts selbst, ohne Unterprojekte.
+- Der Kalender (`CalendarView`) ist noch nicht umgebaut. Grund: eigener Umfang, ein paralleler Zweig arbeitet am Handy-Kalender.
+
 ## 22.12.2026: Hellgrau als Standard-Hell
 
 - Bestätigt (Lino 22.12.2026): Hellgrau ist das Standard-Hell, die bisherigen Creme-Werte sind ein zusätzliches Design. Auswahl an der vorhandenen Stelle: Automatisch, Hellgrau, Creme, Dunkel.
 - Technisch entschieden: `colorScheme` bekommt den Wert `cream` (Kontoeinstellung, REST und MCP); `light` bedeutet ab jetzt Hellgrau, wer „Hell“ gewählt hatte, bekommt es ohne Umstellung.
 - Blasser Text ist dunkler als im Entwurf (`#505359` statt `#5a5d64`): auf dem Grau erreichte der Entwurf nur 4,31:1.
+
+## 23.12.2026: Abnahme-Befunde zu den v2-Seiten (Karte 6C4D0654, f-72ded959)
+
+- Fluss-Ansicht: „Wartet auf dich“ ist signalgelb, nicht Akzent; der Filterknopf „Wartet auf mich“ behält den Akzent, weil er eine Auswahl ist. Grund: Ampel-Vorgabe Lino 22.12. 20:58.
+- „Jetzt“: „läuft“ im Projektkopf gelb, „wartet“ als Signal-Zähler. Grund: der Akzent liest sich dort wie ein Fehler.
+- „Gesperrt“ hat ein eigenes Zeichen (Verbotsschild) statt des Zeichens von „Belegt“. Grund: Status nie nur über das Wort unterscheiden.
+- Agenten: Schlägt das Laden fehl, stehen „Konnte nicht geladen werden.“ und „Erneut versuchen“ statt endloser Platzhalter.
+
+## 22.12.2026: Plätze, „Jetzt“, Brain, Fluss-Ansicht, Agenten im neuen Stil (Karte 6C4D0654, f-72ded959)
+
+- Ampel je Platz: „arbeitet“ gelb (in Arbeit), „wartet“ auf dich signalgelb, „hängt“ und „wartet grundlos“ rot, frei grau. Aufträge: erfolgreich grün, fehlgeschlagen rot, wartend auf dich signalgelb, offen und abgebrochen grau. Grund: Farbvorgabe Lino 22.12. 20:58, immer mit Zeichen und Wort.
+- Zu spät und Fehler nutzen `destructive`, nie den orangen Akzent. Grund: dieselbe Vorgabe.
+- Die Tasten der Fluss-Ansicht sind Katalog-Tasten, ihre mehrzeilige Form steht weiter im Stil der Ansicht (global benannte Klassen). Grund: die Anordnung ist geprüft und soll gleich bleiben.
+- Der Zweig enthält die noch nicht gemergten Bausteine aus `brain/v2-catalog` (Status, Schalter, Ticks, Rundanzeige u. a.). Grund: ohne sie hätte die Seite eigene Teile gebraucht; die Dateien selbst wurden hier nicht geändert.
 
 ## 23.12.2026: Deploy-Reiter im neuen Design (Karte 1115D023)
 
@@ -1305,9 +1378,85 @@ Konzept `docs/konzept-regelwerk.md`, noch nicht gebaut; F1–F7 darin entscheide
 - Die Spurfarben des Abhängigkeitsgraphen liegen in `lib/taskGraph.ts`: Sie sind eine aus der Spurnummer erzeugte Datenpalette, keine Designfarbe.
 - Planung: Die Aufgabenzeile (`TaskLine`) ist von mehreren Seiten genutzt und gehört der Katalog-Session; hier nur Lade- und Fehlerzustand umgebaut. Grund: Auftrag (Dateigrenzen).
 
+## 22.12.2026: „Für dich“ im neuen Design (Karte 5ED46CE1, f-b9cde45b)
+
+- Die erste Antwort einer Rückfrage (und die erste Aktion einer Karte) ist die dunkle bzw. helle Haupttaste, wie „Ja“ in der Vorlage. Grund: Agenten stellen die Empfehlung an den Anfang; Fragen sehen damit auf „Für dich“, im Kartenfenster und im Überblick gleich aus.
+- Status als Ampel mit Wort: „Überfällig“ und „Blockiert“ rot, wartet auf Entscheidung gelb, offene Aufgabe grau.
+- Die Antwort- und Review-Bausteine in `components/overview/` werden auch vom Kartenfenster und vom Projekt-Überblick genutzt und sehen dort jetzt genauso aus (eine Umsetzung).
+- Der Umschalter „Nur an mich / Ganzes Team“ ist der Katalog-Umschalter; Tests finden ihn über die Beschriftung statt über eigene Test-IDs.
+
 ## 22.12.2026: Neue Katalogbausteine (Karte 92A55DE9, f-04a811c8)
 
 - Status ist ein eigener Baustein `ui/status` mit eigener Form je Zustand (Kreis, halber Kreis, Frage, Haken, Warndreieck) und Wort. Grund: Lino 22.12. 20:58, Status nie nur über Farbe.
 - In der Aufgabenzeile steht der Status als reiner Text mit Zeichen (`plain`), ohne Chipfläche. Grund: Er ist dort nicht anklickbar und darf nicht so aussehen (Abnahmekriterium B8 aus dem Kartenfenster).
 - Verspätete Punkte im Punkte-Display sind Rauten, geplante sind Ringe. Grund: auch ohne Farbe unterscheidbar.
 - Die große, dünne Seitenüberschrift gilt für alle Seiten (ein `PageHeader`, keine zweite Fassung). Grund: jede Sache gibt es in der Oberfläche einmal.
+
+- Nachtrag 23.12. (Abnahme f-412741f9): Liste/Board/Graph steht neben den Projektreitern statt im Kopf, weil es nur zum Reiter „Aufgaben“ gehört. Der Assistent nimmt unter 1024 px den ganzen Bildschirm ein; daneben blieben auf dem Tablet rund 90 px für das Projekt.
+
+## 23.12.2026: Die Rolle Bearbeiten erfährt nur die Verbindung der Prüfkarte (Karte D1F44114)
+
+- **Entscheidung:** Die Übergabe entscheidet der Server. `GET /v1/projects/{id}/handover-connection` (Rolle Bearbeiten) nennt genau eine Verbindung (ID und Name): die zuletzt genutzte mit `tasks:write`. Die Liste `GET .../connections` bleibt bei Verwalten.
+- **Grund:** Die PWA las als Bearbeiten die Liste (403) und meldete „keine Verbindung“. Nur den Text zu ändern hätte die Übergabe weiter verhindert; die Liste freizugeben hätte Besitzer und Rechte aller Verbindungen offengelegt. Der Name der Verbindung steht ohnehin auf der Karte.
+- **Kann die PWA nicht fragen** (Netz, Serverfehler), sagt sie, dass die Übergabe nicht geklappt hat, und bietet einen neuen Versuch. „Keine Verbindung“ steht nur da, wenn der Server das geantwortet hat.
+- **Kein MCP-Werkzeug:** Agenten legen ihre Karten selbst an und brauchen diese Auswahl nicht.
+
+## 23.12.2026: Sprungknöpfe der Einstellungen brechen um; E2E in Actions (Karte D4415A81, f-55fc57ff)
+
+- Die Sprungknöpfe am Handy dürfen umbrechen (`whitespace-normal`). Grund: „Daten & Datenschutz“ schob bei 320 px und 200 % Schrift die Seite seitlich (`voice-privacy` rot).
+- Volle E2E für PR #264 lief in GitHub Actions mit einem vorübergehenden Branch-Workflow, der vor dem Merge entfernt wurde. Grund: lokal kein Testplatz, und für main gab es kein veröffentlichtes Image.
+
+## 23.12.2026: Fortschritt der geöffneten Karte steht unter dem Titel (Abnahme f-fbca1082)
+
+Die Fortschrittsstriche standen unten in „Details“ und am Handy hinter „Weitere Felder“. Sie stehen jetzt nur noch unter dem Titel, ohne Scrollen sichtbar (Vorlage v2, Punkte-Stil).
+
+## 23.12.2026: Punktschrift Doto für große Zahlen und Seitentitel (Karte 92A55DE9, f-04a811c8)
+
+- Doto für große Zahlen, Prozente, Timer und Seitentitel ab etwa 32 px, sonst Geist. Grund: Lino 22.12. 22:36 („Deine Empfehlung passt“); ersetzt „Doto entfällt“ vom 22.12. 17:24.
+- Eigene Variable `--font-dot` und Klasse `type-dot`; Dateien aus `@fontsource-variable/doto` (latin und latin-ext) im eigenen Build. Grund: austauschbar an einer Stelle, kein fremder Dienst.
+- Doppelpunkt: Das Zeichen bleibt im Text, zwei runde Punkte werden darüber gezeichnet (`ui/dot-text`). Grund: Vorlesen, Kopieren und Suchen bleiben unverändert. Gilt auch für Doppelpunkte in Seitentiteln.
+
+## 23.12.2026: CI baut einmal, Tests in vier Gruppen (Karte 87DEF800, f-e43c1b9b)
+
+- Entscheidung: `ci.yml` baut App und Test-Binary in einem Job (`swift build --build-tests`) und gibt beides als Artefakt weiter. Vier Test-Jobs führen je einen Teil der Testklassen aus (`scripts/ci-test-shard.sh`), die Backend-E2E-Skripte laufen daneben in einem eigenen Job. Neue Testklassen verteilen sich von selbst; führt ein Teil weniger Tests aus als zugeteilt, ist er rot.
+- `docker-publish.yml` bleibt unverändert: arm64 wird dort schon nativ gebaut, der Image-Lauf besteht fast ganz aus dem Warten auf die CI desselben Commits.
+- Grund: Der Backend-Job lief im Median 42 min am Stück (Tests 28,5 min, zweimal Bauen 7 min) und hielt damit auch das Image auf.
+- Der Build-Job hält `.build` im Actions-Cache, ein Eintrag je `Package.resolved` (rund 750 MB). Gemessen: Build-Job 3,5 min statt 8,7 min. Eigene Quellen werden weiter jedes Mal übersetzt.
+- Messung: vorher CI 44 min und Image 42 min (Median der letzten 30 erfolgreichen Läufe am 23.12.). Nachher mit Cache: CI 12,6 min (PR) und 18,0 min (`main`, mit Wartezeit in der GitHub-Schlange), Image 21,1 min. Testbestand unverändert: 1822 Tests, 43 übersprungen.
+
+## 23.12.2026: Board und Rahmen nach dem Entwurf (Karte 3B035C44, f-df12ddf4)
+
+- **Projektkopf ist eine Zeile, der Rest steht im Menü „⋯“ neben dem Namen.** Grund: Lino 23.12. 13:45 („Kopf zu voll … Rest in ein Menü. Keine Funktion streichen“). Ersetzt die Projektreiter und den Nachtrag vom 23.12. (f-412741f9), der Liste/Board/Graph neben die Reiter setzte. Der Umschalter zeigt zusätzlich die gerade offene Ansicht aus dem Menü, damit immer sichtbar ist, wo man steht.
+- **Kartenvorderseite ohne Nummer, Zeiten und Agentenzeichen.** Grund: Lino 23.12. („Karten zu voll“). Alles davon steht in der geöffneten Karte; das Agentenzeichen bleibt zusätzlich in der Liste.
+- **Haken, Fokusring, Fortschritt und Tagesanzeige in der Textfarbe statt im Akzent.** Grund: Lino 23.12. („Orange nur für die Sprechtaste“). Der Leuchteffekt färbt den Fokusring nicht mehr.
+- **Handy-Leiste mit vier Bereichen und Suche.** Grund: Lino 23.12. („sieben Einträge sind zu viele“). „Jetzt“ ist am Handy ein Verweis unter „Für dich“, am Rechner bleibt es in der Seitenleiste. „Neue Aufgabe“ und Assistent sitzen im Kopf.
+- **Teams stehen am Rechner nur noch als Zeile unter dem eigenen Namen** und führen zu Einstellungen › Teams. Grund: Entwurf; die Liste stand doppelt da (Einstellungen und Seitenleiste).
+- **Am Handy öffnet langes Drücken das Kartenmenü, Tippen auf den Spaltenkopf das Spaltenmenü.** Grund: Der Entwurf zeigt dort keine Tasten; gelöscht werden sollte keine Funktion.
+
+## 23.12.2026: Kleine Vorschaubilder und Nachfragen statt Neuladen bei Anhängen (Karte 0192C7E4, f-a3a0b527)
+
+- `GET /v1/attachments/:id/preview?size=small` liefert ein JPEG bis 480×960 aus der Tabelle `attachment_thumbnails` (eine Zeile je Anhang, leer = nicht möglich). Erzeugt beim Abschluss des Hochladens, für Altbestand beim ersten Aufruf und in einem Hintergrundlauf nach dem Start (5 je Schritt). Ohne `size` bleibt die Antwort die Originaldatei. Grund: bestehende PWA und Apple-Apps brauchen keine Änderung, Vollbild bleibt scharf.
+- Verkleinern mit `stb` (C, im Repository unter `Sources/CThumbnail`), höchstens zwei Bilder gleichzeitig je Replikat, bis 40 Megapixel. Grund: läuft im Linux-Image ohne Systempakete. WebP und PDF bekommen keine Vorschau (stb liest kein WebP).
+- Sitzungsantworten von `download`, `preview`, `view` tragen `ETag` (Prüfsumme) und `private, no-cache` statt `private, no-store`: der Browser darf behalten, fragt aber jedes Mal nach, die Rechteprüfung läuft vor dem 304. Sprachaufnahmen bleiben `private, no-store`, signierte Links `no-store`. Abmelden sendet `Clear-Site-Data: "cache"`. Grund: HITL 23.12. („private Zwischenspeicherung per ETag mit Rechteprüfung“); entzogener Zugriff wirkt sofort.
+- Gespeicherte Inhalte werden in Abschnitten zu 1 MiB einzeln gelesen.
+
+## 23.12.2026: Auslieferung, Verbindungen und schlanke Listen (Karte 0192C7E4, f-a3a0b527)
+
+- `DB_CONNECTIONS` (Vorgabe 32 je Replikat, auf die Event-Loops verteilt, mindestens 1 je Loop). Vorher 1 je Loop (Fluent-Standard). Grund: 3 Replikate × 32 = 96 liegt unter `max_connections` 151.
+- Antworten in Textformaten werden komprimiert (gzip/deflate; Brotli kann der Vapor-Server nicht, die PWA-Dateien liegen weiter als `.br` bereit). `/oauth` und `/v1/auth` bleiben unkomprimiert (BREACH).
+- JSON-Antworten auf `GET /v1/...` tragen ein schwaches `ETag` und `private, no-cache`; 304 erst nach Route und Rechteprüfung. Jede Antwort trägt `Server-Timing`; im Log stehen Methode, Routenmuster, Status und Dauer, keine IDs oder Inhalte.
+- Schlanke Listen nur auf Wunsch: `compact=true` (Beschreibung leer), `doneLimit=N` (nur die zuletzt geänderten erledigten, Gesamtzahl in `doneTotal` bzw. `X-Done-Total`), `status=done&limit&offset` zum Blättern. Ohne Parameter bleibt alles wie bisher. Grund: ältere PWA-Stände und die Apple-Apps brechen nicht; MCP `list_tasks` ist unverändert.
+- Übersicht: Kalendertage werden einmal berechnet, Zählung liest nur die nötigen Spalten, Abschnitte zu 5000 IDs (Zahl der Abfragen wächst nicht mit der Zahl der Karten).
+- Index `attachments (task_id, status)`: einziger Fund per EXPLAIN mit Testdaten (Anhangliste las die ganze Tabelle). Die übrigen Volldurchläufe (Kriterien, Fortschrittsnotizen) betreffen Abfragen über fast alle Zeilen und haben ihren Index bereits.
+
+## 23.12.2026: Toddler-Farben mit Display P3 (Karte 765AE306, f-dd716077)
+
+- Bestätigt (Lino 23.12.2026: „P3 sieht super aus. bitte so einbauen“): neue Werte für Orange, Sprechtaste, Rot, Grün,
+  Gelb; sRGB als Grundwert, P3 per `@media (color-gamut: p3)`; eine selbst gewählte Akzentfarbe bleibt. Werte: `docs/GESTALTUNG.md`.
+- Grüne Schrift auf Hell bleibt `#0c5c30`; `#17834a` gilt nur für Punkte, Haken und Flächen (`--ok-fill`). Grund: als
+  Schrift nur 3,1–4,8:1.
+- Zahlen „überfällig“ sind rote Schrift (`text-destructive`) statt Punktfarbe. Grund: `#d4213a` ist als Schrift auf
+  dunklen Flächen zu schwach (ab 2,4:1).
+- Das Punkte-Display setzt Rot und Grün selbst auf die Werte für Schwarz, auch im hellen Design.
+- Die Voreinstellung wird über `--accent-default` gemalt, nicht als fester Hex-Wert; nur so greift P3 trotz Inline-Stil.
+  Ein gespeicherter Vorgabe-Name zählt mehr als die zwischengespeicherte Farbe, damit das alte Orange nicht als eigene Wahl hängen bleibt.

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from './support/systemprotokolle';
+import { chooseMode, inProjectMenu } from './support/project';
 
 // Needs a fresh backend database (bootstrap happens here). Run on its own:
 //   E2E_BASE_URL=... npx playwright test e2e/permissions.spec.ts --project=chromium
@@ -64,22 +65,20 @@ test('setup: A owns a project with a subproject', async () => {
 
 test('the share button is visible in both modes and explains the own role', async () => {
 	// Classic mode (default for new projects).
-	await expect(a.getByTestId('share-open')).toBeVisible();
-	await expect(a.getByTestId('share-count')).toHaveText('1');
-	await expect(a.getByTestId('role-chip').first()).toHaveText(/Du: Eigentümer/);
-	await a.getByTestId('display-menu').click();
-	await a.getByTestId('mode-management').click();
+	await expect(await inProjectMenu(a, 'share-open')).toBeVisible();
+	await expect(await inProjectMenu(a, 'share-count')).toHaveText(/^1\D/);
+	await expect(await inProjectMenu(a, 'role-chip')).toHaveText(/Du: Eigentümer/);
 	await a.keyboard.press('Escape');
-	await expect(a.getByTestId('project-tabs')).toBeVisible();
-	await expect(a.getByTestId('share-open')).toBeVisible();
-	await a.getByTestId('display-menu').click();
-	await a.getByTestId('mode-classic').click();
+	await chooseMode(a, 'management');
+	await expect(await inProjectMenu(a, 'share-open')).toBeVisible();
 	await a.keyboard.press('Escape');
-	await expect(a.getByTestId('share-open')).toBeVisible();
+	await chooseMode(a, 'classic');
+	await expect(await inProjectMenu(a, 'share-open')).toBeVisible();
+	await a.keyboard.press('Escape');
 });
 
 test('A shares read-only with B: shared section, disabled actions with explanation', async () => {
-	await a.getByTestId('share-open').click();
+	await (await inProjectMenu(a, 'share-open')).click();
 	const dialog = a.getByTestId('share-dialog');
 	await expect(dialog.getByTestId('owner-row')).toContainText('Anna Eigentum');
 	await expect(dialog.getByTestId('role-explanations')).toBeAttached();
@@ -91,7 +90,7 @@ test('A shares read-only with B: shared section, disabled actions with explanati
 	await expect(dialog.getByTestId('who-row').filter({ hasText: 'Ben Gast' })).toContainText('Lesen');
 	await expect(dialog.getByTestId('grant-role')).toHaveValue('read');
 	await a.keyboard.press('Escape');
-	await expect(a.getByTestId('share-count')).toHaveText('2');
+	await expect(await inProjectMenu(a, 'share-count')).toHaveText(/^2\D/);
 
 	await b.reload();
 	const shared = sidebar(b).getByTestId('sidebar-shared');
@@ -102,13 +101,14 @@ test('A shares read-only with B: shared section, disabled actions with explanati
 	await expect(sidebar(b).getByRole('region', { name: 'Meine Projekte' })).not.toContainText('Hausbau');
 	await shared.getByRole('button', { name: /^Hausbau/ }).click();
 	await expect(b.getByTestId('task-heading')).toHaveText('Hausbau');
-	await expect(b.getByTestId('project-access').getByTestId('role-chip')).toHaveText(/Du: Lesen/);
+	await expect(await inProjectMenu(b, 'role-chip')).toHaveText(/Du: Lesen/);
+	await b.keyboard.press('Escape');
 	await expect(b.getByTestId('access-banner')).toContainText('Lesen');
 	const add = b.getByLabel('Neue Aufgabe, Enter zum Anlegen');
 	await expect(add).toBeDisabled();
 	await expect(add).toHaveAttribute('title', 'Dafür brauchst du die Rolle Bearbeiten.');
 	// The share dialog opens for readers too, without management controls.
-	await b.getByTestId('share-open').click();
+	await (await inProjectMenu(b, 'share-open')).click();
 	await expect(b.getByTestId('no-manage')).toBeVisible();
 	await expect(b.getByTestId('share-dialog').getByRole('button', { name: 'Hinzufügen', exact: true })).toHaveCount(0);
 	await b.keyboard.press('Escape');
@@ -117,10 +117,11 @@ test('A shares read-only with B: shared section, disabled actions with explanati
 test('the subproject inherits the access and is shown as inherited', async () => {
 	await b.getByTestId('project-item').filter({ hasText: 'Keller' }).getByRole('button', { name: /^Keller/ }).click();
 	await expect(b.getByTestId('task-heading')).toHaveText('Keller');
-	await expect(b.getByTestId('project-access').getByTestId('role-chip')).toHaveText(/Du: Lesen/);
+	await expect(await inProjectMenu(b, 'role-chip')).toHaveText(/Du: Lesen/);
+	await b.keyboard.press('Escape');
 
 	await sidebar(a).getByTestId('project-item').filter({ hasText: 'Keller' }).getByRole('button', { name: /^Keller/ }).click();
-	await a.getByTestId('share-open').click();
+	await (await inProjectMenu(a, 'share-open')).click();
 	const dialog = a.getByTestId('share-dialog');
 	const inherited = dialog.getByTestId('grant-inherited').filter({ hasText: 'Ben Gast' });
 	await expect(inherited).toContainText('geerbt von');
@@ -134,7 +135,7 @@ test('the subproject inherits the access and is shown as inherited', async () =>
 });
 
 test('raising the role to "Bearbeiten" lets B create tasks', async () => {
-	await a.getByTestId('share-open').click();
+	await (await inProjectMenu(a, 'share-open')).click();
 	const dialog = a.getByTestId('share-dialog');
 	await dialog.getByTestId('grant-role').selectOption('edit');
 	await expect(dialog.getByTestId('who-row').filter({ hasText: 'Ben Gast' })).toContainText('Bearbeiten');
@@ -142,7 +143,8 @@ test('raising the role to "Bearbeiten" lets B create tasks', async () => {
 
 	await b.getByTestId('project-item').filter({ hasText: 'Hausbau' }).getByRole('button', { name: /^Hausbau/ }).click();
 	await b.reload();
-	await expect(b.getByTestId('project-access').getByTestId('role-chip')).toHaveText(/Du: Bearbeiten/);
+	await expect(await inProjectMenu(b, 'role-chip')).toHaveText(/Du: Bearbeiten/);
+	await b.keyboard.press('Escape');
 	await expect(b.getByTestId('access-banner')).toHaveCount(0);
 	const add = b.getByLabel('Neue Aufgabe, Enter zum Anlegen');
 	await expect(add).toBeEnabled();
@@ -175,7 +177,7 @@ test('overview and teams show the sharing from both sides', async () => {
 
 test('removing the grant hides the project from B', async () => {
 	await sidebar(a).getByRole('button', { name: 'Hausbau', exact: true }).click();
-	await a.getByTestId('share-open').click();
+	await (await inProjectMenu(a, 'share-open')).click();
 	const dialog = a.getByTestId('share-dialog');
 	await dialog.getByTestId('grant').filter({ hasText: 'Ben Gast' }).getByTestId('grant-remove').click();
 	await expect(dialog.getByTestId('grant-remove-confirm')).toContainText('Ben Gast den Zugriff auf „Hausbau“ entziehen?');

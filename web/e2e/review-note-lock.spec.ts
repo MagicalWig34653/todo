@@ -66,14 +66,14 @@ async function openDetail(card: Card) {
 	return dialog().getByTestId('review');
 }
 async function openReviews() {
-	await page.goto('/overview');
+	await page.goto(`/project/${projectID}/overview`);
 	await page.getByTestId('cc-section-reviews').click();
 	await expect(page.getByTestId('review-toolbar')).toBeVisible();
 }
 const row = (card: Card) => page.getByTestId('review-row').filter({ hasText: card.title });
 async function openForYou(card: Card) {
 	await page.goto('/for-you');
-	const all = page.getByTestId('for-you-all');
+	const all = page.getByTestId('for-you').getByRole('button', { name: 'Ganzes Team' });
 	await expect(page.getByTestId('needs-you')).toBeVisible();
 	if (await all.isVisible()) await all.click();
 	const entry = page.getByTestId('needs-card').filter({ hasText: card.title });

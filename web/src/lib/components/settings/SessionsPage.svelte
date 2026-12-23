@@ -35,7 +35,7 @@
 <Panel title={t('account.sessions')}>
 	<ul class="flex flex-col gap-2">
 		{#each sessions as s (s.id)}
-			<li class="flex flex-wrap items-center gap-2 rounded-lg border p-2.5 text-sm" data-testid="session-item">
+			<li class="flex flex-wrap items-center gap-2 surface-well rounded-xl p-3 text-sm" data-testid="session-item">
 				<span class="flex-1">
 					{#if s.current}<strong>{t('account.sessions.current')}</strong>{/if}
 					{#if s.createdAt}<span class="text-muted-foreground text-xs">{t('account.sessions.created', { when: formatWhen(s.createdAt) })}</span>{/if}

@@ -13,7 +13,7 @@ const shift = (page: Page, testid: string) =>
 
 test('the catalog shows every building block', async ({ page }) => {
 	await open(page);
-	for (const id of ['button', 'card', 'segmented', 'menu-item', 'input', 'select', 'dialog', 'dot-display', 'ticks', 'talk-key', 'empty-state', 'badge', 'status', 'legend', 'switch', 'dial', 'stat-list', 'page-header', 'avatar'])
+	for (const id of ['button', 'card', 'segmented', 'menu-item', 'input', 'select', 'dialog', 'dot-display', 'ticks', 'talk-key', 'empty-state', 'badge', 'status', 'legend', 'switch', 'dial', 'stat-list', 'page-header', 'avatar', 'explainer', 'dot-text'])
 		await expect(page.getByTestId(`block-${id}`)).toBeVisible();
 });
 
@@ -28,6 +28,15 @@ test('keys rise on hover, sink when pressed and spring back', async ({ page }) =
 	await page.mouse.up();
 	await page.mouse.move(0, 0);
 	await expect.poll(() => shift(page, 'key-normal')).toBe(0);
+});
+
+test('the keyboard ring is clearly visible on filled keys', async ({ page }) => {
+	await open(page);
+	await page.getByTestId('key-normal').focus();
+	await page.keyboard.press('Shift+Tab');
+	await page.keyboard.press('Tab');
+	const ring = await page.getByTestId('key-normal').evaluate((el) => ({ style: getComputedStyle(el).outlineStyle, width: getComputedStyle(el).outlineWidth, offset: getComputedStyle(el).outlineOffset }));
+	expect(ring).toEqual({ style: 'solid', width: '3px', offset: '3px' });
 });
 
 test('a card lifts on hover', async ({ page }) => {
@@ -88,12 +97,74 @@ test('the dial tells its value and the dot screen names what is planned and late
 	await expect(page.getByTestId('display-planned')).toContainText('Heute');
 });
 
+// The canvas has its own colour space: on a wide gamut screen it must be display-p3, or yellow and red are clipped to sRGB.
+for (const [screen, space, painted] of [
+	['srgb', 'srgb', { signal: [255, 200, 31], alert: [212, 33, 58] }],
+	['p3', 'display-p3', { signal: [253, 200, 2], alert: [209, 2, 49] }]
+] as const) {
+	test(`the dot screen paints its yellow and red in the approved colours (${screen})`, async ({ page }) => {
+		const session = await page.context().newCDPSession(page);
+		await session.send('Emulation.setEmulatedMedia', { features: [{ name: 'color-gamut', value: screen }, { name: 'prefers-reduced-motion', value: 'reduce' }] });
+		await open(page);
+		const canvas = page.getByTestId('display-planned').locator('canvas');
+		await canvas.scrollIntoViewIfNeeded();
+		await expect(canvas).toHaveAttribute('data-moving', 'false', { timeout: 10_000 });
+		// Pixels within one rounding step of each colour, read in the colour space of the screen.
+		const found = await canvas.evaluate((el: HTMLCanvasElement, [colorSpace, wanted]) => {
+			const { data } = el.getContext('2d')!.getImageData(0, 0, el.width, el.height, { colorSpace });
+			return Object.fromEntries(Object.entries(wanted).map(([name, rgb]) => {
+				let count = 0;
+				for (let i = 0; i < data.length; i += 4) if (data[i + 3] === 255 && rgb.every((c, k) => Math.abs(data[i + k] - c) <= 3)) count++;
+				return [name, count];
+			}));
+		}, [space, painted] as const);
+		expect(found.signal, 'yellow pixels').toBeGreaterThan(5);
+		expect(found.alert, 'red pixels').toBeGreaterThan(5);
+	});
+}
+
+test('the file field takes a file without an error', async ({ page }) => {
+	const errors: string[] = [];
+	page.on('pageerror', (error) => errors.push(error.message));
+	await open(page);
+	const field = page.getByTestId('file-try');
+	await field.setInputFiles({ name: 'angebot.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4') });
+	expect(await field.evaluate((el: HTMLInputElement) => el.files?.[0]?.name)).toBe('angebot.pdf');
+	expect(errors).toEqual([]);
+});
+
+test('large figures and titles use the dot font from our own server', async ({ page, baseURL }) => {
+	const fonts: string[] = [];
+	page.on('request', (request) => request.resourceType() === 'font' && fonts.push(request.url()));
+	await open(page);
+	const title = page.getByTestId('block-page-header').getByRole('heading', { level: 2 }).last();
+	await title.scrollIntoViewIfNeeded();
+	expect(await title.evaluate((el) => getComputedStyle(el).fontFamily)).toMatch(/^"?Doto Variable/);
+	await expect.poll(() => fonts.some((url) => url.includes('doto-latin-ext-full'))).toBe(true);
+	expect(fonts.some((url) => url.includes('doto-latin-full'))).toBe(true);
+	expect(fonts.filter((url) => new URL(url).origin !== new URL(baseURL!).origin)).toEqual([]);
+	// Doto's colon looks like a cross: two round dots are drawn, the text stays an ordinary colon.
+	await expect(title).toContainText('14:30');
+	await expect(title.locator('[data-slot="dot-colon"]')).toHaveCount(1);
+});
+
+test('a long title in the dot font wraps on a narrow phone', async ({ page }) => {
+	await page.setViewportSize({ width: 360, height: 780 });
+	await open(page);
+	for (const title of await page.getByTestId('block-page-header').getByRole('heading', { level: 2 }).all())
+		expect(await title.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+	expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+});
+
 test.describe('touch', () => {
 	test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 	test('a tap leaves no hover behind and the page fits the phone', async ({ page }) => {
 		await open(page);
 		await page.getByTestId('key-normal').tap();
 		await expect.poll(() => shift(page, 'key-normal')).toBe(0);
+		// A finger needs 44 px.
+		const segment = page.getByTestId('block-segmented').getByRole('button').first();
+		expect((await segment.boundingBox())!.height).toBeGreaterThanOrEqual(44);
 		expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
 	});
 });

@@ -19,5 +19,5 @@
 		<p class="text-sm font-medium" data-testid="recovery-passkey-count">{t('settings.recovery.passkeys', { count: active })}</p>
 	{/if}
 	<p class="text-muted-foreground text-sm">{t('settings.recovery.tip')}</p>
-	<p class="text-sm"><a class="text-ui-accent-ink underline underline-offset-2" href="/recover">{t('settings.recovery.open')}</a></p>
+	<p class="text-sm"><a class="text-foreground underline underline-offset-2" href="/recover">{t('settings.recovery.open')}</a></p>
 </Panel>

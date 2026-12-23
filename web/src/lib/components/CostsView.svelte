@@ -79,7 +79,7 @@
 	});
 </script>
 
-<div class="min-w-0" data-testid="costs-view">
+<div class="min-w-0 sm:max-lg:[&_header]:flex-col sm:max-lg:[&_header]:items-start" data-testid="costs-view">
 	<PageHeader title={t('usage.title')} description={t('usage.hint')} testid="view-heading">
 		{#snippet actions()}
 			<div data-testid="costs-range">
@@ -96,7 +96,7 @@
 	<div class="flex flex-col gap-6">
 		{#if !data}
 			{#if loading}
-				<Card loading data-testid="costs-loading" />
+				<div class="flex flex-col gap-4" data-testid="costs-loading"><Card loading /><Card loading /><Card loading /></div>
 			{:else}
 				<div role="alert" class="flex flex-col items-start gap-2" data-testid="costs-error">
 					<p class="text-sm">{t('usage.error')}</p>
