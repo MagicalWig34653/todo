@@ -1,5 +1,11 @@
 # Status
 
+## 23.12.2026: Nachbesserung „Ohne Ladezeiten“ nach der Abnahme (Karte `2ECC9F8C`, Branch `brain/pwa-instant-fix-2ecc9f8c`; kein Deploy)
+
+- Beantwortetes ist schon beim Abschicken überall weg; der Zähler springt nach einem Neuladen nicht zurück.
+- Erste Aufrufe werden mit leerem Speicher gemessen (`web/e2e/speed.spec.ts`), Ablauf in `web/e2e/answer-in-flight.spec.ts`.
+- Offen (Entscheidung Brain): Punktebildschirm der Übersicht springt weiter (`components/ui/dot-display`), Vorladen nie besuchter Reiter.
+
 ## 23.12.2026: Ohne Ladezeiten und ohne Springen (Karte `2ECC9F8C`, f-f07ce472, Branch `brain/pwa-instant-2ecc9f8c`; kein Deploy)
 
 - Nur PWA: letzter Stand sofort (auch nach Neustart, je Konto auf dem Gerät), Beantwortetes und Gelöschtes aus jeder Antwort entfernt, lange Boards, Listen und Anhänge zeichnen nur den Anfang, Karten werden beim Zeigen vorgelesen ([Entscheidungen](ENTSCHEIDUNGEN.md)).

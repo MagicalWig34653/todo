@@ -14,6 +14,8 @@
 	import { seatCounts } from '#lib/seats.js';
 	import { useSeatsData } from '#lib/seatsData.svelte.js';
 	import { rememberView, seenView, viewStamp } from '#lib/viewCache.js';
+	import { withoutHandled } from '#lib/handled.js';
+	import { workspace } from '#lib/workspace.svelte.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import SlidersHorizontal from '@lucide/svelte/icons/sliders-horizontal';
 	import { Badge } from '#lib/components/ui/badge/index.js';
@@ -121,6 +123,7 @@
 		});
 	}
 
+	const openNeeds = $derived(withoutHandled(needs ?? []));
 	const numbers = $derived(center?.summary.dashboard ?? null);
 	const shown = $derived(editing ? layout : layout.filter((w) => w.visible));
 
@@ -144,7 +147,7 @@
 		{ mark: 'planned' as const, label: t('dash.legend.planned') },
 		{ mark: 'late' as const, label: t('dash.legend.late') }
 	];
-	const waitingProjects = $derived(new Set((center?.summary.concerningByProject ?? []).filter((e) => e.questions + e.reviews > 0).map((e) => e.projectID)));
+	const waitingProjects = $derived(new Set((workspace.attention?.concerningByProject ?? center?.summary.concerningByProject ?? []).filter((e) => e.questions + e.reviews > 0).map((e) => e.projectID)));
 	/** The next tick after the finished ones carries the state, as in the approved design. */
 	const projectMarks = (p: DashboardProject): Record<number, 'signal' | 'alert'> => {
 		const mark = waitingProjects.has(p.projectID) ? 'signal' : !p.onSchedule ? 'alert' : null;
@@ -215,7 +218,7 @@
 	{:else if id === 'forYou'}
 		{#if needs === null && !needsFailed}{@render skeleton()}
 		{:else if needs === null}{@render failed(loadNeeds)}
-		{:else}<ForYouWidget items={needs} onchanged={loadAll} onall={() => navigate({ view: 'forYou' })} />{/if}
+		{:else}<ForYouWidget items={openNeeds} onchanged={loadAll} onall={() => navigate({ view: 'forYou' })} />{/if}
 	{:else if id === 'flow'}
 		{#if seats.loading && !seats.data}{@render skeleton()}
 		{:else if seats.failed && !seats.data}{@render failed(seats.load)}
@@ -366,7 +369,7 @@
 				>
 					{#snippet aside()}
 						{#if widget.id === 'openTasks' && chartShown}<Legend items={legend} />
-						{:else if widget.id === 'forYou' && needs?.length}<Badge variant="warning">{needs.length}</Badge>{/if}
+						{:else if widget.id === 'forYou' && openNeeds.length}<Badge variant="warning">{openNeeds.length}</Badge>{/if}
 					{/snippet}
 					{@render body(widget.id)}
 				</DashboardWidget>

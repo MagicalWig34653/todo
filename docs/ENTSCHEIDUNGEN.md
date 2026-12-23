@@ -1405,6 +1405,9 @@ Konzept `docs/konzept-regelwerk.md`, noch nicht gebaut; F1–F7 darin entscheide
 - CI-Grenzen: Seitenwechsel 100 ms (schnellerer von zwei Besuchen), Karte erneut öffnen 250 ms. Grund: Die GitHub-Rechner sind zwei- bis dreimal so langsam wie Linos Mac; 250 ms fängt ein Warten auf den Server weiter ab.
 - Die Sprung-Grenze lässt das Punkt-Diagramm (`components/ui/dot-display`) aus: Sein „Heute“-Schild erscheint erst nach dem ersten gezeichneten Bild und schiebt die eigenen Punkte 27 px nach unten. Grund: Der Katalog-Baustein gehört der laufenden Katalog-Runde (92A55DE9); der Fix (Platz für das Schild freihalten) ist dort offen.
 
+- Nachbesserung nach der Abnahme (23.12.2026): Eine Antwort oder Entscheidung gilt ab dem Abschicken (`noteSending` in `handled.ts`), bei Ablehnung des Servers wird die Marke zurückgenommen. Seiten, die schon gezeichnet sind („Jetzt“, Übersicht, Board), lesen über `withoutHandled` und ziehen von selbst nach. Der auf dem Gerät gespeicherte Zähler ist der angezeigte, nicht der zuletzt geholte.
+- Messregel: Ein „erster Aufruf“ zählt nur nach `forgetPages` (nichts auf dem Gerät, nichts im Speicher).
+
 ## 23.12.2026: Fortschritt der geöffneten Karte steht unter dem Titel (Abnahme f-fbca1082)
 
 Die Fortschrittsstriche standen unten in „Details“ und am Handy hinter „Weitere Felder“. Sie stehen jetzt nur noch unter dem Titel, ohne Scrollen sichtbar (Vorlage v2, Punkte-Stil).

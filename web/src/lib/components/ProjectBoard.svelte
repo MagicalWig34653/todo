@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { prefetchTask } from '#lib/cardData.js';
+	import { withoutHandled } from '#lib/handled.js';
 	import { firstOf, nearEnd, LANE_PAGE } from '#lib/longList.js';
 	import { uniqueKeys } from '#lib/keys.js';
 	import { tick } from 'svelte';
@@ -340,7 +341,7 @@
 		const progress = cards[task.id]?.progress;
 		return progress && progress.source !== 'none' ? Math.round(progress.percent) : 0;
 	};
-	const questionOf = (task: Task) => answerableQuestion(task, cards[task.id]?.questions ?? [], auth.user?.id, roleOf(project));
+	const questionOf = (task: Task) => answerableQuestion(task, withoutHandled(cards[task.id]?.questions ?? []), auth.user?.id, roleOf(project));
 	const inReview = (task: Task) => task.status === 'in_review' || (task.status !== 'done' && !!cards[task.id]?.pendingReview);
 	const toneOf = (lane: Lane) => (lane.isDone ? 'muted' : visible(lane).some((x) => x.status === 'in_progress') ? 'signal' : 'ink');
 
