@@ -55,7 +55,7 @@ const row = (m: Made) => rows().filter({ hasText: m.title });
 const dialog = () => page.getByTestId('card-dialog');
 const choose = (scope: Locator, name: string) => scope.getByRole('button', { name });
 async function openReviews() {
-	await page.goto('/overview');
+	await page.goto(`/project/${projectID}/overview`);
 	await page.getByTestId('cc-section-reviews').click();
 	await expect(page.getByTestId('review-toolbar')).toBeVisible();
 }

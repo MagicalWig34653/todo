@@ -12,7 +12,9 @@ export function columnValues(series: number[], columns: number, rows = ROWS): nu
 	const top = Math.max(0, ...series);
 	const scale = top > rows ? rows / top : 1;
 	return Array.from({ length: columns }, (_, i) => {
-		const value = series[Math.floor((i * series.length) / columns)] ?? 0;
+		// Fewer columns than entries: a column stands for several of them and shows the highest, so none disappears.
+		const from = Math.floor((i * series.length) / columns);
+		const value = Math.max(0, ...series.slice(from, Math.max(from + 1, Math.floor(((i + 1) * series.length) / columns))));
 		return value > 0 ? Math.max(1, Math.round(value * scale)) : 0;
 	});
 }
