@@ -125,19 +125,22 @@ Stellen anderer Seiten nutzen noch `ui-accent`; sie folgen mit dem Umbau dieser 
 
 - **Gehäuse:** Rand, Seitenleiste und Seiteninhalt sind drei erhabene Körper nebeneinander (`page-body`, ab 768 px). Am
   Handy ist der ganze Bildschirm das Gehäuse, der Kopf mit Logo und Lautsprecherlöchern rollt mit der Seite weg.
-- **Kopf einer Projektseite:** eine Zeile. Name mit „⋯“ daneben, rechts der Umschalter (Board, Liste, am Handy auch Chat)
-  und „Neue Aufgabe“. Alles andere steht im Menü „⋯“; eine dort geöffnete Ansicht erscheint im Umschalter.
+- **Kopf einer Projektseite:** eine Zeile. Name mit „⋯“ daneben, rechts der Umschalter (Board, Liste, am Handy auch Chat).
+  Alles andere steht im Menü „⋯“; eine dort geöffnete Ansicht erscheint im Umschalter.
 - **Board:** Spalten so hoch wie das Fenster, die Karten rollen in ihrer Spalte (`data-fill`). Am Handy zwei Spalten
   nebeneinander. Vorn auf der Karte stehen Titel, Tag, Fortschritt und, wer oder was wartet; Nummer, Zeiten und Herkunft
   stehen in der geöffneten Karte. Haken und „⋯“ erscheinen beim Überfahren, auf Touch öffnet langes Drücken das Menü.
+- **Neue Aufgabe:** rundes „+“ direkt unter der Sprechtaste, auf jeder Seite; am Handy „+“ im Kopf. Sonst nirgends als Taste.
+- **Logo:** im Gehäuse das doppelreihige (`logo.svg`); die vereinfachte Fassung nur im Browser-Tab.
+- **Keine farbigen Seitenstreifen** an Karten und Hinweisen: ganzer Rahmen oder Zeichen mit Wort.
 - **Handy-Leiste:** Tagesanzeige mit Sprechtaste, darunter vier Bereiche und die Suche als runde Taste. Beim
   Herunterrollen klappt sie zu einer Zeile zusammen. „Jetzt“ steht am Handy unter „Für dich“.
-- **Assistent:** ab 1024 px ein eigener Körper neben der Seite, darunter der ganze Bildschirm.
+- **Assistent:** am Handy eine Taste im Kopf jeder Seite, sonst in der Seitenleiste; ab 1024 px ein eigener Körper neben der Seite, darunter der ganze Bildschirm.
 
 ## Weitere Regeln
 
-- **Seitenhülle** (Lino 23.12.2026): „Neue Aufgabe“ steht am Rechner oben rechts (`PageHeader`). Am Handy bleibt oben keine
-  Leiste stehen: der Kopf scrollt mit. Aufbau der Handy-Leiste unten siehe oben.
+- **Seitenhülle** (Lino 23.12.2026): am Handy bleibt oben keine Leiste stehen, der Kopf scrollt mit. Wo „Neue Aufgabe“ sitzt,
+  steht oben unter „Neue Aufgabe“.
 - **Fortschritt** als `Ticks`; der Wert steht daneben oder im Namen. Striche tragen nie allein eine Information.
   `ui/DotMeter.svelte` (v1) wird durch `Ticks` ersetzt, wenn seine Seiten umgebaut werden; neue Stellen nutzen nur `Ticks`.
 - **Laden:** Platzhalter in Inhaltsform (`Card loading`), bei Tasten drei Punkte (`Button loading`).

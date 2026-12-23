@@ -1447,7 +1447,7 @@ Die Fortschrittsstriche standen unten in „Details“ und am Handy hinter „We
 ## 23.12.2026: Fester Akzent und Seitenhülle (Lino, Karte 92A55DE9, f-04a811c8)
 
 - Akzent fest orange, Ampelfarben als Statusfarben; Farbwahl und Leuchteffekt entfallen. PWA und Vorab-Skript ignorieren gespeicherte Werte und senden `orange`/`off`; Server und MCP nehmen die Felder weiter an (offen).
-- „Neue Aufgabe“ steht oben rechts statt in der Seitenleiste.
+- „Neue Aufgabe“ oben rechts ist durch Linos Entscheidung von 16:10 ersetzt (rundes „+“ unter der Sprechtaste, #304).
 - Am Handy bleibt oben keine Leiste stehen: der Kopf scrollt mit. Aufbau von Kopf und Handy-Leiste nach der Politurrunde (#290, Karte 3B035C44): Suche als runde Taste neben den vier Bereichen.
 - Die Taste in Umschaltern ist eckig wie ihr Rahmen.
 
@@ -1461,6 +1461,9 @@ Die Fortschrittsstriche standen unten in „Details“ und am Handy hinter „We
 
 ## 23.12.2026: Board und Rahmen nach dem Entwurf (Karte 3B035C44, f-df12ddf4)
 
+- **„Neue Aufgabe“ ist ein rundes „+“ unter der Sprechtaste, auf jeder Seite.** Grund: Lino 23.12. 16:10. Ersetzt die Taste oben rechts. In einem Projekt mit reinem Leserecht legt sie im „Eingang“ an, statt gesperrt zu sein.
+- **Doppelreihiges Logo in Geräteleiste und Handy-Kopf.** Grund: Lino 23.12. 16:10; das vereinfachte bleibt im Browser-Tab.
+- **Assistent am Handy überall im Kopf, wartende Frage mit Wort auf der Karte, fehlende Verbindung als Wort unter der Sprechtaste, Leiste fast deckend.** Grund: Abnahme 23.12. (ein Ort je Funktion, nicht nur Farbe, nichts scheint durch).
 - **Projektkopf ist eine Zeile, der Rest steht im Menü „⋯“ neben dem Namen.** Grund: Lino 23.12. 13:45 („Kopf zu voll … Rest in ein Menü. Keine Funktion streichen“). Ersetzt die Projektreiter und den Nachtrag vom 23.12. (f-412741f9), der Liste/Board/Graph neben die Reiter setzte. Der Umschalter zeigt zusätzlich die gerade offene Ansicht aus dem Menü, damit immer sichtbar ist, wo man steht.
 - **Kartenvorderseite ohne Nummer, Zeiten und Agentenzeichen.** Grund: Lino 23.12. („Karten zu voll“). Alles davon steht in der geöffneten Karte; das Agentenzeichen bleibt zusätzlich in der Liste.
 - **Haken, Fokusring, Fortschritt und Tagesanzeige in der Textfarbe statt im Akzent.** Grund: Lino 23.12. („Orange nur für die Sprechtaste“). Der Leuchteffekt färbt den Fokusring nicht mehr.
@@ -1505,6 +1508,16 @@ Die Fortschrittsstriche standen unten in „Details“ und am Handy hinter „We
 - Das Punkte-Display setzt Rot und Grün selbst auf die Werte für Schwarz, auch im hellen Design.
 - Die Voreinstellung wird über `--accent-default` gemalt, nicht als fester Hex-Wert; nur so greift P3 trotz Inline-Stil.
   Ein gespeicherter Vorgabe-Name zählt mehr als die zwischengespeicherte Farbe, damit das alte Orange nicht als eigene Wahl hängen bleibt.
+
+## 23.12.2026: Jeder Platz wird gemeldet, „wartet“ trägt seinen Beginn (Karte 7BBD6482, f-7ce16daa)
+
+- Bestätigt (Lino 23.12. 17:13, Frage AD0FBA8B): Die Grenze von 24 Plätzen fällt, damit jeder Platz im Agenten-Büro eine Figur hat.
+- Technisch entschieden: 500 bleibt als reine Schutzgrenze (Meldung und Server, `seats.yaml` 1.9.0); die Nutzlast-Spalte wird auf
+  MariaDB `MEDIUMTEXT` (38 echte Plätze sind rund 50 KB, `TEXT` endet bei 64 KB). Grund: eine abgelehnte Meldung friert die Seite ein.
+- Bis der Server ausgerollt ist, kürzt `tools/seats.py` nur nach einer Ablehnung wieder auf 24 und zählt die übrigen in `hidden*`.
+- „wartet“: der Orchestrator meldet `verdict.waitingSince`, der Server speichert es als `verdict.since`; so zeigt Mac-Build 99 die
+  Dauer ohne neue App. Die Zeit der Bewertung bleibt verworfen.
+- „Gerade“ (`job`) folgt dem Urteil in Alltagssprache; technische Begründungen der Bewertung werden nicht mehr als Satz gemeldet.
 
 ## 23.12.2026: Keine Pillen, ein Eckenradius (Karte BAF8C338, f-821bb849)
 

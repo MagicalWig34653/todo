@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Todolino Plätze-Übersicht (Brain meldet Plätze, PWA zeigt sie)
-  version: 1.8.0
+  version: 1.9.0
   description: 'Karte 2E48429F, ADR 0036. Erster Schritt, nur lesend. Der Orchestrator ("Brain") meldet den Zustand seiner Arbeitsplätze als einen
     Schnappschuss je Konto (Upsert, jeder Aufruf überschreibt); die PWA liest ihn. Schreiben: REST PUT /v1/seats (Sitzung/Bearer) oder MCP
     report_seats (Scope tasks:write). Lesen: REST GET /v1/seats und MCP get_seats (Scope tasks:read). Der Schnappschuss gehört dem Konto, das ihn
@@ -50,6 +50,9 @@ info:
     1.7.0 (Abnahme f-4db85d4a Runde 4, additiv): shared[].counts trägt hiddenRunning, hiddenFree, hiddenBlocked aus dem Kopf des Eigentümers,
     nur als Zahlen und nur wenn größer 0, damit die Platzzeile eines Mitglieds zu der des Eigentümers passt. total/free/running/blocked zählen
     weiter die geteilten Kacheln. Kein Projekt, keine Notiz.
+    1.9.0 (Karte 7BBD6482): keine 24er-Grenze mehr, seats bis 500 (reine Schutzgrenze), damit jeder Platz eine Figur hat. Neu
+    verdict.waitingSince (mit code gemeldet): seit wann gewartet wird, gespeichert als verdict.since. Ein Server vor 1.9.0 lehnt
+    mehr als 24 Plätze mit invalid_seats ab; dann auf 24 kürzen und hidden* im Kopf setzen.
     1.8.0 (Karte 76496935, Pipeline Stufe 2, additiv, Freigabe Lino 12.12.): rechte Hälfte der Pipeline, in DERSELBEN Meldung
     (report_seats bzw. PUT /v1/seats), keine zweite. Der Orchestrator urteilt, der Server rechnet nichts nach. Neu:
     queue[].station (wo ein fertiger Auftrag steht: test|review|merge mit Zustand, seit wann, Runde, Grund), trail an Plätzen und
@@ -79,7 +82,7 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/SeatsSnapshot'}
-        '400': {description: 'invalid_seats (Form oder Grenze verletzt, z. B. mehr als 24 Plätze, unbekannte kind/state)'}
+        '400': {description: 'invalid_seats (Form oder Grenze verletzt, z. B. mehr als 500 Plätze, unbekannte kind/state)'}
         '401': {description: nicht angemeldet}
         '429': {description: 'rate_limited (Retry-After 5)'}
     get:
@@ -193,7 +196,7 @@ components:
         header: {$ref: '#/components/schemas/SeatsHeader'}
         seats:
           type: array
-          maxItems: 24
+          maxItems: 500
           items: {$ref: '#/components/schemas/Seat'}
         queue:
           type: array
@@ -345,6 +348,8 @@ components:
             code: {type: string, enum: [arbeitet, wartet_berechtigt, wartet_grundlos, haengt, leiche], description: '1.5.0, nur beim Melden.'}
             text: {type: string, maxLength: 120, nullable: true, description: 'Bei waiting: worauf (z. B. "Lino"); bei stuck: warum.'}
             since: {type: string, format: date-time, nullable: true}
+            waitingSince: {type: string, format: date-time, nullable: true, description: '1.9.0, nur beim Melden mit code, bei
+              wartet_berechtigt und wartet_grundlos: Beginn des Wartens; gespeichert als since.'}
         waitingFor:
           type: object
           nullable: true

@@ -35,24 +35,13 @@ test.afterAll(async () => {
 const sidebarAreas = () => page.getByRole('list', { name: 'Bereiche' }).getByRole('button');
 const tabbar = () => page.getByRole('navigation', { name: 'Hauptnavigation' });
 
-test('desktop: new task sits top right and exists once', async () => {
-	await page.setViewportSize(DESKTOP);
-	await page.goto('/tasks');
-	const create = page.getByTestId('create-task-open');
-	await expect(create).toHaveCount(1);
-	await expect(create).toHaveText('Neue Aufgabe');
-	const box = (await create.boundingBox())!;
-	expect(box.y).toBeLessThan(80);
-	expect(DESKTOP.width - (box.x + box.width)).toBeLessThanOrEqual(64);
-});
-
 test('desktop: the sidebar shows the areas only, account at the bottom', async () => {
 	await page.setViewportSize(DESKTOP);
 	await page.goto('/for-you');
 	await expect(sidebarAreas()).toHaveText(['Übersicht', /^\s*Für dich/, /^\s*Aufgaben/, /^\s*Projekte/, 'Jetzt', 'Assistent']);
 	await expect(page.getByTestId('area-search')).toContainText('Suchen');
 	const nav = page.locator('#main-nav');
-	for (const gone of ['Überblick', 'Plätze', 'Kosteneffizienz', 'Eingang', 'Heute', 'Anstehend', 'Kalender', 'Filter und Etiketten', 'Teams', 'Mehr', 'Neue Aufgabe'])
+	for (const gone of ['Überblick', 'Plätze', 'Kosteneffizienz', 'Eingang', 'Heute', 'Anstehend', 'Kalender', 'Filter und Etiketten', 'Teams', 'Mehr'])
 		await expect(nav.getByRole('button', { name: gone, exact: true }), gone).toHaveCount(0);
 	// No second head area with help and account menu: the account sits at the bottom of the sidebar.
 	await expect(page.getByTestId('app-header').getByTestId('help-menu')).toHaveCount(0);

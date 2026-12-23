@@ -37,7 +37,7 @@
 
 <div
 	data-slot="segmented"
-	class={cn('surface-well relative inline-grid auto-cols-fr grid-flow-col rounded-[0.9375rem] p-[5px]', disabled && 'opacity-50', className)}
+	class={cn('surface-well relative inline-grid max-w-full min-w-0 auto-cols-fr grid-flow-col rounded-[0.9375rem] p-[5px]', disabled && 'opacity-50', className)}
 	role="group"
 	aria-label={label}
 	aria-busy={loading || undefined}
@@ -53,7 +53,7 @@
 	{#each options as option (option.value)}
 		<button
 			type="button"
-			class="text-text-2 hover:text-foreground data-[state=hover]:text-foreground aria-pressed:text-foreground tactile-flat relative h-[38px] pointer-coarse:h-11 min-w-0 truncate rounded-[0.625rem] px-3.5 text-[0.84375rem] font-medium aria-pressed:pb-[3px] aria-pressed:font-semibold disabled:pointer-events-none"
+			class="text-text-2 hover:text-foreground data-[state=hover]:text-foreground aria-pressed:text-foreground tactile-flat relative h-[38px] pointer-coarse:h-11 min-w-0 truncate rounded-[0.625rem] px-3.5 max-[22rem]:px-1 text-[0.84375rem] font-medium aria-pressed:pb-[3px] aria-pressed:font-semibold disabled:pointer-events-none"
 			aria-pressed={option.value === value}
 			data-testid={option.testid}
 			disabled={disabled || loading || option.disabled}
