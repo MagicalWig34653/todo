@@ -164,7 +164,7 @@ async function expectFingerSized(l: Locator) {
 	expect(b.width, JSON.stringify(b)).toBeGreaterThanOrEqual(44);
 }
 
-/** Shared row: owner name, mark and open-task count in one line, in this order, nothing cut off or overlapping. */
+/** Shared row: owner, mark and open-task count in one line, in this order, nothing cut off or overlapping. */
 async function expectSharedRowFits(p: Page, name: string) {
 	const box = await projectRow(p, name).evaluate((b) => {
 		const r = (s: string) => b.parentElement!.querySelector(s)!.getBoundingClientRect();
@@ -176,7 +176,8 @@ async function expectSharedRowFits(p: Page, name: string) {
 			mark: r('[data-testid=project-attention]'),
 			count: r('[data-testid=project-count]'),
 			nav: (document.getElementById('main-nav') ?? document.querySelector('[data-testid=projects-view]'))!.getBoundingClientRect().right,
-			ownerCut: nameEl ? nameEl.scrollWidth > nameEl.clientWidth : true
+			// Without room the name leaves as a whole (the icon with its tooltip stays); half a name never shows.
+			ownerCut: !!nameEl && nameEl.getBoundingClientRect().top < owner.getBoundingClientRect().bottom && nameEl.scrollWidth > nameEl.clientWidth
 		};
 	});
 	expect(box.row).toBeLessThanOrEqual(42);
