@@ -3,7 +3,15 @@
 ## 23.12.2026: „Aufgaben“ lädt ohne Einzelabfrage je Karte (`39D94974`, f-8c147932, Branch `brain/today-queries-39d94974`; kein Deploy)
 
 - Server: `today`, `upcoming`, `up-next`, `board` mit fester Zahl von Abfragen (`PlanningToolService`), Test `PlanningQueryCountTests` (zuerst rot).
-- Offen: `GET /v1/planning/unscheduled` (Kalenderleiste) fragt weiter je Karte; eigener Auftrag. PWA (`compact`, `doneLimit`, doppelte Aufrufe) und `scripts/perf-e2e.py` folgen nach PR #294 und #296.
+- Offen: `GET /v1/planning/unscheduled` (Kalenderleiste) fragt weiter je Karte; eigener Auftrag. PWA (`compact`, `doneLimit`, doppelte Aufrufe) folgt nach PR #294.
+- Messung mit MariaDB und 2600 Karten: `docs/belege/today-queries/messung.md` („Heute“ 9,6 s vorher, 0,1 s nachher). `scripts/perf-e2e.py` misst die Endpunkte mit eigenen Grenzen; einen CI-Lauf dafür gibt es noch nicht (offen in Karte `0192C7E4`), die Abfragezahl prüft die CI über `PlanningQueryCountTests`.
+
+## 23.12.2026: Schnellerer Server, Schritt 1: Anhänge (Karte `0192C7E4`, f-a3a0b527, Branch `brain/server-speed-0192c7e4`; kein Deploy)
+
+- Vorschaubilder (`preview?size=small`), ETag mit Rechteprüfung, Lesen in Abschnitten; Vertrag `contracts/attachments.yaml` 1.4.0, [Entscheidung](ENTSCHEIDUNGEN.md). Prüfungen: `AttachmentCachingTests`.
+- Messwerte vor der Änderung: `docs/belege/server-speed/before.json`, `before-load.json` (`scripts/perf-e2e.py`).
+- Verbindungen (`DB_CONNECTIONS`), Kompression, ETag für Listen, Server-Timing, schlanke Listen (`compact`, `doneLimit`, `status=done&limit&offset`), schnellere Übersicht. Prüfungen: `ResponseDeliveryTests`.
+- Offen: CI-Grenzwerte nach der Nachmessung; die PWA nutzt `size=small`/`compact` noch nicht (Karte `2ECC9F8C`).
 
 ## 22.12.2026: „Für dich“ im neuen Design (`5ED46CE1`, f-b9cde45b, Branch `brain/v2-for-you`; kein Deploy)
 

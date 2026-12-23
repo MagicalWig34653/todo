@@ -20,6 +20,9 @@ public func routes(_ app: Application) throws {
     app.routes.defaultMaxBodySize = "256kb"
     // Registered after the databases (configureDatabase runs first): on shutdown, requests end before the databases close.
     app.installShutdownDrain()
+    // Outermost: compression choice, list validators, duration header and log line (card 0192C7E4).
+    app.http.server.configuration.responseCompression = .enabledForCompressibleTypes
+    app.middleware.use(ResponseDeliveryMiddleware())
     app.middleware.use(SessionCookieRenewalMiddleware())
     try app.register(collection: OAuthController())
     try app.register(collection: AuthController())
