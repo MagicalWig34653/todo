@@ -7,7 +7,6 @@ export const deUsage = {
 	'usage.range.1': '24 h',
 	'usage.range.7': '7 T',
 	'usage.range.30': '30 T',
-	'usage.loading': 'Kosten werden geladen …',
 	'usage.error': 'Die Kosten konnten nicht geladen werden.',
 	'usage.retry': 'Erneut versuchen',
 	'usage.setup.title': 'Noch keine Daten, Sammler einrichten',
