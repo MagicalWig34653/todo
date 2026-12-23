@@ -23,6 +23,8 @@ struct DashboardSummary: Content {
         let onSchedule: Bool
         /// Repository bound, but the board has not been synced recently (ADR 0018).
         let stale: Bool
+        /// Calendar days since the oldest passed due date (open task or milestone with open tasks); 0 on schedule or due today.
+        let daysLate: Int
     }
     struct Week: Content {
         let total: Int
@@ -50,8 +52,13 @@ struct DashboardSummary: Content {
     let nextMilestone: Milestone?
     /// Finished tasks per calendar day of the requested time zone, `historyDays` entries, oldest first, today last.
     let donePerDay: [Int]
+    /// Per entry of `donePerDay`: how many of them were finished after their due date.
+    let latePerDay: [Int]
+    /// Open tasks due on each of the next `plannedDays` calendar days, tomorrow first.
+    let plannedPerDay: [Int]
 
     static let historyDays = 365
+    static let plannedDays = 63
 }
 
 // MARK: - Aggregate
@@ -89,10 +96,19 @@ extension DashboardSummary {
             }
         }
         var donePerDay = [Int](repeating: 0, count: historyDays)
+        var latePerDay = [Int](repeating: 0, count: historyDays)
         for task in doneTasks {
             guard let at = finishedAt[task.id!] ?? task.updatedAt else { continue }
             let age = calendar.dateComponents([.day], from: calendar.startOfDay(for: at), to: today).day ?? historyDays
-            if (0..<historyDays).contains(age) { donePerDay[historyDays - 1 - age] += 1 }
+            guard (0..<historyDays).contains(age) else { continue }
+            donePerDay[historyDays - 1 - age] += 1
+            if let dueAt = due[task.id!], at > dueAt { latePerDay[historyDays - 1 - age] += 1 }
+        }
+        var plannedPerDay = [Int](repeating: 0, count: plannedDays)
+        for task in tasks where task.status != "done" {
+            guard let dueAt = due[task.id!] else { continue }
+            let ahead = calendar.dateComponents([.day], from: today, to: calendar.startOfDay(for: dueAt)).day ?? 0
+            if (1...plannedDays).contains(ahead) { plannedPerDay[ahead - 1] += 1 }
         }
 
         func name(_ id: UUID) -> String { scope.projects[id]?.name ?? "" }
@@ -114,16 +130,23 @@ extension DashboardSummary {
         var members: [UUID: [TodoTask]] = [:]
         for link in links { if let task = taskByID[link.taskID] { members[link.milestoneID, default: []].append(task) } }
 
-        var lateProjects = Set(open.filter(isOverdue).map(\.projectID))
+        // The oldest passed due date of each project that is behind.
+        var lateSince: [UUID: Date] = [:]
+        func markLate(_ project: UUID, _ date: Date) { lateSince[project] = min(date, lateSince[project] ?? date) }
+        for task in open where isOverdue(task) { markLate(task.projectID, due[task.id!]!) }
         for milestone in milestones {
             if let dueAt = milestone.dueAt, dueAt < today, members[milestone.id!]?.contains(where: { $0.status != "done" }) == true {
-                lateProjects.insert(milestone.projectID)
+                markLate(milestone.projectID, dueAt)
             }
+        }
+        func daysLate(_ project: UUID) -> Int {
+            lateSince[project].map { calendar.dateComponents([.day], from: calendar.startOfDay(for: $0), to: today).day ?? 0 } ?? 0
         }
         let byProject = Dictionary(grouping: tasks, by: \.projectID)
         let projects = scope.projects.map { id, project in
             ProjectProgress(projectID: id, name: project.name, done: byProject[id]?.filter { $0.status == "done" }.count ?? 0,
-                            total: byProject[id]?.count ?? 0, onSchedule: !lateProjects.contains(id), stale: staleProjectIDs.contains(id))
+                            total: byProject[id]?.count ?? 0, onSchedule: lateSince[id] == nil, stale: staleProjectIDs.contains(id),
+                            daysLate: daysLate(id))
         }.sorted { ($0.name.lowercased(), $0.projectID.uuidString) < ($1.name.lowercased(), $1.projectID.uuidString) }
 
         let next = milestones.compactMap { milestone -> Milestone? in
@@ -138,6 +161,7 @@ extension DashboardSummary {
 
         return DashboardSummary(open: open.count, inProgress: open.filter { $0.status == "in_progress" }.count, done: tasks.count - open.count,
                                 overdue: open.filter(isOverdue).count, nextOpen: open.prefix(2).map(row), projects: projects,
-                                dueThisWeek: Week(total: week.count, tasks: week.prefix(5).map(row)), nextMilestone: next, donePerDay: donePerDay)
+                                dueThisWeek: Week(total: week.count, tasks: week.prefix(5).map(row)), nextMilestone: next, donePerDay: donePerDay,
+                                latePerDay: latePerDay, plannedPerDay: plannedPerDay)
     }
 }

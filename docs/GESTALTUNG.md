@@ -67,6 +67,7 @@ Bewegung stehen ausschließlich in den vier Dateien oben und in `ui/`.
   Dunkel `.dark`. Auswahl unter Einstellungen → Darstellung: Automatisch (tagsüber Hellgrau), Hellgrau, Creme, Dunkel.
   Jede neue Farbe gehört in `tokens.css` und muss in allen dreien mindestens 4,5:1 erreichen.
 - Das Punkte-Display ist in hell und dunkel dunkles Glas (`surface-screen`).
+- Wo die Farbe schon einen Zustand meint (Projektzeilen und Meilensteinring der Übersicht), sind Striche und Ring dunkel (`ink`) statt im Akzent.
 - **Text** in drei Stufen (`text`, `text-2`, `text-3`); jede erreicht auf jeder Fläche 4,5:1. Kleinste Schrift 12 px.
 - **Signalfarben:** Gelb (`signal`) = heute / wartet auf dich; Rot (`alert`) = zu spät. `ok`/`warn`/`bad` nur für
   Zustand. Die Haupttaste ist hell auf dunkel bzw. dunkel auf hell; der wählbare Akzent des Kontos bleibt für Verweise,

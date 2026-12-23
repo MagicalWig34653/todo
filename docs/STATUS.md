@@ -20,6 +20,7 @@
 - Entscheidungen: `docs/entscheidungen.md` (22.12.2026).
 - Prüfungen: `web/tests/catalog-rules.test.ts`, `web/tests/board.test.ts`, `web/e2e/board-v2.spec.ts` (zuerst rot, Commit `74743995`).
 - Stand 23.12. 15:00: PR #285, `origin/main` (mit Projektkopf, PR #276) eingemergt. Am Endstand lokal grün: `board-v2` 15/15, `card-detail` 15/15, `board-columns-width` 6/6, `motion-loading` 5/5, `assignment` 18/18, `navigation` 13/13, `menus-and-modes` 11/11, `timestamps` 8/8, `task-graph` 6/6, `card-draft` 6/6, `notice-stability` 2/2, Katalogbilder Mac und Linux je 21/21. Unit: 2235 grün, die eine rote Namensliste danach behoben (`catalog-rules` 601/601). `passkey-flow` (nur beratend) hing unter Last bei „invited person“. Fälligkeit steht neben den Strichen in zwei Zeilen; in schmalen Spalten rücken die Striche zusammen.
+- 23.12.: PR #285 gemergt (`98d9ae0c`); CI auf main grün. Folge-PR: nur das Ladebild im Test (`board-v2` 15/15). Kein Deploy.
 - Farben: Hellgrau ist eingemergt; Akzent und Ampelfarben kommen über `tokens.css`. Echte Geräte nicht geprüft.
 
 ## 22.12.2026: Projektkopf, Projekt-Chat und Assistent im neuen Design (Karte `BAF8C338`, f-412741f9; Branch `brain/v2-project-head`, kein Deploy)
@@ -101,6 +102,8 @@
 
 - Übersicht aus Katalogbausteinen (Punktschirm mit Woche/Monat/Jahr, Striche je Projekt, Ring), Handy/Tablet/Rechner; neu `ui/dial` und `donePerDay`.
 - Davor: Hellgrau als Standard-Hell (PR #254), Orange als Akzent mit fester Sprechtaste und Handy-Leiste.
+- Nacharbeit nach der Abnahme (23.12.): Diagramm mit Datumsachse, Legende, Heute-Marke, Geplant und Zu spät; Zahlen im Schirm, Zeitraum im Kopf; Kasten „Für dich“; Projektzeilen mit „Wartet auf dich“ und „N Tage zu spät“, Striche und Ring dunkel wie im Entwurf.
+- Handy-Leiste hat fünf Plätze: „Jetzt“ erreicht man über „Für dich“, die Suche über die Lupe oben. Offen: Linos Blick darauf (ändert die Lage aus `DF6045E5`).
 
 ## 22.12.2026: Bildansicht behält beim Blättern den Fokus; E2E auf `main` wieder grün (f-e04943fc; kein Deploy)
 

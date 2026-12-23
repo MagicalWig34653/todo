@@ -233,7 +233,9 @@ for (const [width, height] of [[390, 844], [1280, 800]] as const) {
 			await settle();
 			await home();
 			await settle();
-			result[`Jetzt ${visit}`] = await tapUntilText(page, wide ? page.getByTestId('area-now') : page.getByTestId('tab-now'), '[data-testid="now-view"]', 'Gartenhaus');
+			// Phone: "Jetzt" is linked from "Für dich".
+			if (!wide) await page.getByTestId('tab-forYou').click();
+			result[`Jetzt ${visit}`] = await tapUntilText(page, wide ? page.getByTestId('area-now') : page.getByTestId('for-you-more').getByRole('link', { name: 'Jetzt' }), '[data-testid="now-view"]', 'Gartenhaus');
 			await settle();
 			await toProjects();
 			await settle();
