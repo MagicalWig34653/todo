@@ -6,7 +6,7 @@
 - Neu im Katalog: `count-screen`, `check-toggle`, `swatch`, `tabs`; `card`, `input`, `textarea`, `segmented` ergänzt.
 - Entscheidungen: `docs/entscheidungen.md` (22.12.2026).
 - Prüfungen: `web/tests/catalog-rules.test.ts`, `web/tests/board.test.ts`, `web/e2e/board-v2.spec.ts` (zuerst rot, Commit `74743995`).
-- Stand 23.12. 11:40: `board-v2` 15/15, `assignment` 18/18, `motion-loading` 5/5 und Katalogbilder (Mac, Linux je 18) lokal grün, die übrigen Board-nahen E2E grün im Lauf davor. `passkey-flow` (nur beratend) hängt unter Last bei „invited person“. Fälligkeit bricht neben den Strichen in Tag und Uhrzeit um und bleibt auch auf schmalen Karten im Feld. Danach `origin/main` (`c06598be`) eingemergt: 2132 Unit-Tests grün, 2 Laufzeit-Tests des Abhängigkeitsgraphen nur unter Last rot; E2E auf diesem Stand folgt nach dem Merge auf main.
+- Stand 23.12. 13:30: PR #285. Am Endstand lokal grün: `board-v2` 15/15, `card-detail` 15/15, `board-columns-width` 6/6, Katalogbilder Mac und Linux je 21/21, 2137 Unit-Tests (1 Laufzeit-Test des Abhängigkeitsgraphen nur unter Last rot). Davor grün: `assignment` 18/18, `motion-loading` 5/5, `navigation` 13/13. `passkey-flow` (nur beratend) hängt unter Last bei „invited person“. Fälligkeit steht neben den Strichen in zwei Zeilen; in schmalen Spalten rücken die Striche zusammen.
 - Farben: Hellgrau ist eingemergt; Akzent und Ampelfarben kommen über `tokens.css`. Echte Geräte nicht geprüft.
 
 ## 23.12.2026: Punktschrift Doto im Grundgerüst (`92A55DE9`, f-04a811c8, Branch `brain/v2-catalog-dotfont`; kein Deploy)
