@@ -3,7 +3,7 @@ import { mkdirSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type APIRequestContext, type Page } from './support/systemprotokolle';
-import { connect, mcp, mcpCall } from './support/oauth';
+import { connect, mcpCall } from './support/oauth';
 
 // "Für dich" in design v2 (card 5ED46CE1): loading, failed load, empty and every kind of entry. Needs a fresh backend:
 //   scripts/e2e-ci.sh <image> for-you-pages:chromium
@@ -132,8 +132,8 @@ test('every kind of entry is on the page', async () => {
 	// The agent side is a real connection: it asks to delete files and a project, and knocks at a project it may not see.
 	const agent = await connect(page, 'Claude Code', [fest, shop, doomed], 'projects:read projects:write tasks:read tasks:write attachments:read attachments:write');
 	const old = [await upload(progress, 'warenkorb-alt-1.png', 'radarkarte'), await upload(progress, 'warenkorb-alt-2.png', 'radarkarte')];
-	await mcp(agentApi, agent.token, 'delete_attachments', { attachmentIDs: old, reason: 'Durch neue Bilder ersetzt.' });
-	await mcp(agentApi, agent.token, 'delete_project', { projectID: doomed });
+	await mcpCall(agentApi, agent.token, 'delete_attachments', { attachmentIDs: old, reason: 'Durch neue Bilder ersetzt.' });
+	await mcpCall(agentApi, agent.token, 'delete_project', { projectID: doomed });
 	await mcpCall(agentApi, agent.token, 'get_project_structure', { projectID: hidden });
 
 	await page.goto('/for-you');
