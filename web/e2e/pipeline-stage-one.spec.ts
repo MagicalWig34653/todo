@@ -2,6 +2,7 @@ import { expect, test, type Page, type Route } from './support/systemprotokolle'
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { recordPageErrors } from './support/pageErrors';
+import { forgetPages } from './support/device';
 import { signedInPage } from './support/session';
 
 test.use({ serviceWorkers: 'block' });
@@ -390,7 +391,9 @@ test('the account pipeline, its live transitions, capacity handoff, states and a
 		await paused;
 		await route.fulfill({ status: 503, body: '' });
 	}, { times: 1 });
-	await owner.reload({ waitUntil: 'domcontentloaded' });
+	// A device that has not seen the page: otherwise the last state is on screen at once instead of the placeholder.
+	const url = await forgetPages(owner);
+	await owner.goto(url, { waitUntil: 'domcontentloaded' });
 	await expect(pipeline.getByTestId('pipeline-loading')).toBeVisible();
 	await stateShots(owner, 'laden');
 	unblock();

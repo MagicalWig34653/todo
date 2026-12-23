@@ -48,3 +48,23 @@ describe('project preferences: late reads versus local writes', () => {
 		expect(workspace.prefs['p2'].revision).toBe(4);
 	});
 });
+
+describe('project preferences: a read started while a write is on its way', () => {
+	beforeEach(() => vi.resetModules());
+
+	it('keeps the written view (the state restored from the device allows a write before the first read)', async () => {
+		vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => undefined, removeItem: () => undefined });
+		const patch = deferred<never>();
+		vi.doMock('../src/lib/api', async () => {
+			const real = await vi.importActual<typeof import('../src/lib/api')>('../src/lib/api');
+			return { ...real, api: { listProjectPrefs: async () => ({ items: [prefs('list', 0)] }), patchProjectPrefs: () => patch.promise } };
+		});
+		const { workspace } = await import('../src/lib/workspace.svelte');
+		const writing = workspace.setDisplay('p1', { view: 'board' });
+		await workspace.reloadPrefs();
+		expect(workspace.prefs['p1'].view).toBe('board');
+		patch.resolve(prefs('board', 1));
+		await writing;
+		expect(workspace.prefs['p1'].view).toBe('board');
+	});
+});
