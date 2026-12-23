@@ -2,7 +2,7 @@
 
 ## Checkpoint 22.12.2026 – Plätze/Jetzt/Brain/Fluss/Agenten im neuen Stil (`6C4D0654`, f-72ded959)
 
-Zweig `brain/v2-seats` (enthält `brain/v2-catalog`). Weiter: betroffene E2E, volle E2E, PR, CI, Merge, E2E auf `main`; kein Deploy.
+Erledigt: PR #271 gemergt (`a5b4cca0`), kein Deploy. CI auf `main` grün (`67d3364e`); voller E2E-Lauf dort (51265197134): alle Specs dieser Seiten grün. Rot sind `menus-and-modes`, `for-you`, `attachment-upload`, `brain-channel` (neue Startseite „Übersicht“, `6D4BB1C9`), `analysis-pages`, `assistant-chat`, `sidebar-attention`, `settings-pages` (andere Aufträge). Offen: Review durch Lino.
 
 ## Checkpoint 22.12.2026 – Katalogbausteine (`92A55DE9`, f-04a811c8)
 
