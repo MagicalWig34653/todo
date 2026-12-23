@@ -1,5 +1,12 @@
 # Status
 
+## 23.12.2026: Nach „Holen“ stimmt die Übergabe auch für die Rolle Bearbeiten (Karte `D1F44114`, f-f452b05d, Branch `brain/pull-followups-d1f44114`; kein Deploy)
+
+- **Ursache:** Die PWA las zur Übergabe die Verbindungsliste (nur Verwalten) und deutete die Ablehnung als „keine Verbindung“.
+- **Jetzt:** Der Server nennt die eine Verbindung (`contracts/connections.yaml` 1.16.0, [Entscheidung](ENTSCHEIDUNGEN.md)); ein Fehler beim Fragen wird als solcher gesagt.
+- **Tests:** `TaskConnectionAssigneeTests`, `web/tests/deploy-branch.test.ts`, `web/e2e/deploy-targets.spec.ts` (Rolle Bearbeiten, echter SFTP-Server).
+- **Offen:** wirkt erst nach einem Server-Update (bei Lino). `C9EAE63B` ist getrennt erledigt (PR #268).
+
 ## 23.12.2026: Einstellungen, Teams, Freigaben und Zugriff im neuen Design (`D4415A81`, f-55fc57ff, PR #264; kein Deploy)
 
 - `SettingsView`, `AccessOverview`, `TeamsView`, `SharingPanel`, `NotificationSettings`, `EmailSettings`, `OAuthGrants` und `components/settings/` nutzen Katalog-Bausteine; alle Funktionen und Testkennungen bleiben.
