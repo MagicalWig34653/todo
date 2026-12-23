@@ -371,11 +371,8 @@ test('a card that is gone does not stay on screen from the last visit', async ()
 	// Another client deletes it; the open page has not heard of it yet (live updates held back).
 	await page.route(/\/v1\/(sync|events)/, (route) => route.abort());
 	expect((await page.request.delete(`/v1/tasks/${card.id}`, json)).ok()).toBe(true);
-	const log: string[] = [];
-	page.on('response', (r) => r.url().includes('/v1/') && log.push(`${r.status()} ${r.request().method()} ${new URL(r.url()).pathname}`));
-	page.on('request', (r) => r.url().includes('/v1/') && log.push(`> ${new URL(r.url()).pathname}`));
 	await open();
-	await expect(page.getByTestId('card-error')).toBeVisible().finally(() => console.log('DBG', card.id, JSON.stringify(log)));
+	await expect(page.getByTestId('card-error')).toBeVisible();
 });
 
 // First visit (card 0923C344): pointing at the entry starts its reads, so the click finds the answer already there. The
