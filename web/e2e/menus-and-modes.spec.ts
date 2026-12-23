@@ -97,9 +97,7 @@ test('board card menu stays inside a small viewport', async () => {
 	await page.goto('/');
 	const n = await openDrawerIfNeeded();
 	await n.getByTestId('project-item').getByRole('button', { name: 'Menüprojekt', exact: true }).first().click();
-	await page.getByTestId('display-menu').click();
-	await page.getByRole('dialog', { name: 'Anzeige' }).getByRole('button', { name: 'Board' }).click();
-	await page.keyboard.press('Escape');
+	await page.getByTestId('view-switch').getByRole('button', { name: 'Board', exact: true }).click();
 	const card = page.getByTestId('board-card').filter({ hasText: 'Eine Aufgabe' });
 	await expect(card).toBeVisible();
 	await card.getByRole('button', { name: /^Aktionen für/ }).first().click();
@@ -149,9 +147,7 @@ test('quick add: Q opens, chips appear live, Enter keeps the field open, Esc clo
 	await page.goto('/');
 	await page.getByTestId('project-item').getByRole('button', { name: 'Menüprojekt', exact: true }).first().click();
 	await expect(page.getByTestId('task-heading')).toHaveText('Menüprojekt');
-	await page.getByTestId('display-menu').click();
-	await page.getByRole('dialog', { name: 'Anzeige' }).getByRole('button', { name: 'Board', exact: true }).click();
-	await page.keyboard.press('Escape');
+	await page.getByTestId('view-switch').getByRole('button', { name: 'Board', exact: true }).click();
 	await expect(page.getByTestId('board')).toBeVisible();
 	await page.keyboard.press('q');
 	const input = page.getByTestId('quick-add').getByLabel('Titel', { exact: true });
@@ -190,9 +186,7 @@ test('url routing: reload keeps the view, deep link, back button, unknown ids', 
 	await expect(page.getByTestId('dashboard')).toBeVisible();
 	await page.getByTestId('project-item').getByRole('button', { name: 'Menüprojekt', exact: true }).first().click();
 	await expect(page).toHaveURL(/\/project\/[0-9A-Fa-f-]+\/(list|board)$/);
-	await page.getByTestId('display-menu').click();
-	await page.getByRole('dialog', { name: 'Anzeige' }).getByRole('button', { name: 'Board' }).click();
-	await page.keyboard.press('Escape');
+	await page.getByTestId('view-switch').getByRole('button', { name: 'Board', exact: true }).click();
 	await expect(page).toHaveURL(/\/board$/);
 	const boardURL = page.url();
 	await page.reload();
