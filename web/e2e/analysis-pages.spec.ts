@@ -105,20 +105,29 @@ for (const path of ['/costs', '/activity']) {
 	});
 }
 
-test('kalender: all seven days are in view, a deadline ahead shows its date', async () => {
+/** Titles and deadline marks of the month that are cut off inside their day. */
+const clipped = () => page.getByTestId('calendar-month').evaluate((el) =>
+	[...el.querySelectorAll('[data-testid="calendar-card"] > span:first-child, [data-testid="calendar-due"]')].filter((n) => n.scrollWidth > n.clientWidth).map((n) => n.textContent?.trim()));
+
+test('kalender: the week stays a week beside the sidebar, the month names everything', async () => {
 	await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
-	for (const [device, size] of SIZES) {
+	const widths = [...SIZES, ['small', { width: 1024, height: 768 }] as const];
+	for (const [device, size] of widths) {
 		await page.setViewportSize(size);
 		await page.goto('/tasks/calendar');
 		await expect(page.getByTestId('calendar-card').first()).toBeVisible();
-		// Where the week does not fit, the view is one day with all seven days to tap.
-		await expect.poll(() => page.locator('[data-testid="calendar-day-head"], [data-testid="calendar-day-pick"]').count(), device).toBeGreaterThanOrEqual(7);
-		await expect.poll(() => hidden('calendar-week'), device).toBe(0);
+		// The phone shows one day with the seven days to tap, every wider screen the week.
+		await expect(page.getByTestId(device === 'phone' ? 'calendar-day-pick' : 'calendar-day-head'), device).toHaveCount(7);
+		// Where seven columns do not fit, the week scrolls sideways and says so.
+		await expect(page.getByTestId('calendar-scroll-hint'), device).toHaveCount(device === 'tablet' ? 1 : 0);
+		if (device !== 'tablet') await expect.poll(() => hidden('calendar-week'), device).toBe(0);
 		expect(await page.getByText('Ganztägig', { exact: true }).evaluate((e) => e.scrollWidth - e.clientWidth), device).toBeLessThanOrEqual(0);
 		await expect(page.getByTestId('calendar-sidebar')).toContainText(/Fällig \d{2}\.\d{2}\./);
+		await shot(`kalender-${device}-hellgrau`);
 		await page.getByTestId('calendar-view').getByRole('button', { name: 'Monat', exact: true }).click();
-		await expect(page.getByTestId('calendar-month-cell').first()).toBeVisible();
+		await expect(page.getByTestId('calendar-month-cell').filter({ has: page.getByTestId('calendar-card') }).first()).toBeVisible();
 		await expect.poll(() => hidden('calendar-month'), device).toBe(0);
+		await expect.poll(clipped, device).toEqual([]);
 		await shot(`kalender-monat-${device}-hellgrau`);
 	}
 });
