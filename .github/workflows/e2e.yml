@@ -30,7 +30,7 @@ permissions:
   packages: read
 
 concurrency:
-  group: e2e-${{ github.event.workflow_run.head_sha || github.ref }}-${{ inputs.specs }}
+  group: e2e-${{ github.event.workflow_run.head_sha || (inputs.web == 'branch' && github.run_id) || github.ref }}
   cancel-in-progress: true
 
 jobs:
