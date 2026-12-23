@@ -224,7 +224,7 @@
 				{:else if o.state === 'sending'}
 					<p class="text-muted-foreground text-xs" role="status">{t('chat.sending')}</p>
 				{:else}
-					<div class="border-destructive/40 text-foreground flex flex-wrap items-center gap-2 rounded-lg border px-2 py-1.5 text-xs" role="alert">
+					<div class="bg-destructive/10 text-foreground flex flex-wrap items-center gap-2 rounded-lg px-2 py-1.5 text-xs" role="alert">
 						<span>{o.state === 'rejected' ? t('chat.rejected', { reason: o.reason ?? '' }) : t('chat.failed')}</span>
 						{#if o.state === 'failed'}<Button size="xs" variant="outline" data-testid="chat-resend" onclick={() => deliver(o)}>{t('chat.resend')}</Button>{/if}
 						<Button size="xs" variant="ghost" data-testid="chat-discard" onclick={() => discard(o)}>{t('chat.discard')}</Button>

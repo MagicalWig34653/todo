@@ -28,6 +28,7 @@
 - [Gegen Flackern: Daten zentral frisch halten statt je Ansicht (05.12.2026, Karte 82DC34E0)](#gegen-flackern-daten-zentral-frisch-halten-statt-je-ansicht-05122026-karte-82dc34e0)
 - [Nach einer Aktion stimmen Zähler und Name sofort (05.12.2026, Karte 82DC34E0, Nachforderung)](#nach-einer-aktion-stimmen-zähler-und-name-sofort-05122026-karte-82dc34e0-nachforderung)
 - [Exporte ohne Oberflächennutzung gelöscht, auch wenn Tests sie prüfen (05.12.2026, Karte F3B8C445)](#exporte-ohne-oberflächennutzung-gelöscht-auch-wenn-tests-sie-prüfen-05122026-karte-f3b8c445)
+- [Auch das Holen ohne GitHub-App startet vom zuletzt hochgeladenen Stand (23.12.2026, Karte C9EAE63B)](#23122026-auch-das-holen-ohne-github-app-startet-vom-zuletzt-hochgeladenen-stand-karte-c9eae63b)
 - [Holen startet vom zuletzt hochgeladenen Stand und wartet nie auf das Hochladen (22.12.2026, Karte E5A5DEC2)](#22122026-holen-startet-vom-zuletzt-hochgeladenen-stand-und-wartet-nie-auf-das-hochladen-karte-e5a5dec2)
 - [UX-Umbau Schritt 6: Einstellungen in 10 Seiten (05.12.2026, Karte CA6A7FE4)](#ux-umbau-schritt-6-einstellungen-in-10-seiten-05122026-karte-ca6a7fe4)
 - [Rückgängig-Banner: 30 s, eine Zeile, Server-Fenster bleibt 5 min (05.12.2026, Karte 4411DBA1)](#rückgängig-banner-30-s-eine-zeile-server-fenster-bleibt-5-min-05122026-karte-4411dba1)
@@ -1207,9 +1208,21 @@ Schlägt die Buchung fehl, wird nur gewarnt (Betrag im Log), ohne Wiederholung; 
 
 ## 22.12.2026: Übersicht mit Widgets, Konzept (Karte 6D4BB1C9)
 
-- Vorschlag, noch nicht bestätigt (`docs/konzepte/dashboard-widgets.md`): Übersicht wird Startseite und ersetzt den kontoweiten „Überblick“; Board bleibt je Projekt; „im Plan“ aus Aufgaben- und Meilensteinterminen.
+- Bestätigt (Lino 22.12.2026, `docs/konzepte/dashboard-widgets.md`, alle drei Empfehlungen): Übersicht ist die Startseite und ersetzt den kontoweiten „Überblick“; „Für dich“ bleibt eigene Seite; das Board über alle Projekte entfällt (Board je Projekt); „im Plan“ kommt aus Aufgaben- und Meilensteinterminen.
 - Technisch entschieden: Zahlen als `summary.dashboard` in `get_command_center` (kein eigenes Werkzeug); Auslastung aus `get_seats` und `get_system_status`; Anordnung im vorhandenen Einstellungsdokument je Konto (Vorarbeit `75aeebd2`); Pfeile statt Ziehen im ersten Wurf.
 - Grund: jede Funktion genau einmal (Oberfläche und MCP), keine neue Tabelle, keine zweite Seite.
+- Beim Bau (22.12.2026): Der Zahlenblock kommt nur auf Anfrage (`dashboard: true`, `timeZone`), damit Agenten ihn nicht bei jedem Aufruf bezahlen.
+- Beim Bau: Widgets haben keine Anlegen-Knöpfe und keine Links auf andere Seiten (Abnahme f-7df068aa: doppelte Knöpfe); nur Zeilen öffnen Karte oder Projekt.
+- Beim Bau: Die Lage-Zeile (Ampeln, Konten, Codex, Speicher) ist unverändert Teil des Widgets „Auslastung“, damit beim Ersetzen nichts verloren geht.
+- Folge: Sammelfreigabe von Reviews gibt es jetzt nur noch im Überblick eines Projekts, nicht mehr über alle Projekte.
+- Abgleich UX-Umbau (22.12.2026): Von `24840C75`, `733F32EF`, `CA6A7FE4`, `3FA84340`, `EDFD397E` ist nur `CA6A7FE4` (Einstellungen) gebaut; dort ändert die Übersicht nichts. Die anderen vier stehen seit 07.12. auf „blockiert“ und haben keinen Commit, es baut also keine Seite parallel um. UX-Schritt 4 („Für dich als Zentrale“) führt den „Überblick“ nicht mehr mit: der ist jetzt die Startseite. UX-Schritt 5 (Projektkopf) findet den Projekt-Überblick unverändert vor.
+
+## 22.12.2026: Übersicht im v2-Design (Karte 6D4BB1C9, f-5a71eaa0)
+
+- Vorlage v2 (`v2-overview-*.png`), gebaut nur aus Katalogbausteinen; neu im Katalog ist der Ring (`ui/dial`). Die Punktschrift und `DotMeter` sind aus der Übersicht entfernt.
+- Grafik „erledigte Aufgaben“: neues Feld `summary.dashboard.donePerDay` (365 Tage). Tag einer erledigten Aufgabe = letzter Statuswechsel, ohne Eintrag die letzte Änderung. Grund: ein Erledigt-Datum gibt es nicht, und eine neue Spalte hätte eine Migration gebraucht.
+- Abweichungen von der Vorlage, weil Funktion oder Daten fehlen: keine geplanten Punkte in der Zukunft und keine roten Verspätungs-Punkte in der Grafik (überfällige stehen als Zahl daneben); kein Widget „Für dich“ (eigene Seite, jede Funktion genau einmal); kein „Neue Aufgabe“-Knopf im Kopf (bestätigt: Widgets ohne Anlegen-Knöpfe).
+- Standardanordnung folgt der Vorlage: Grafik groß, darunter Projekte und „Als Nächstes fertig“. Gespeicherte Anordnungen bleiben.
 
 ## 22.12.2026: Logo B2 eingebaut, kleine Icons B (Karte AB57FEDE)
 
@@ -1235,6 +1248,12 @@ Schlägt die Buchung fehl, wird nur gewarnt (Betrag im Log), ohne Wiederholung; 
 - Farbwerte weichen an drei Stellen vom Entwurf ab (`text-3`, `ok`, `warn`, `bad` etwas kräftiger), damit 4,5:1 auf allen Flächen gilt, auch auf Überfahr-Flächen (`web/tests/design-tokens.test.ts`).
 - Fließtext bleibt bei 15 px (Entwurf 14 px): keine Umbrüche auf allen Seiten auf einmal; die Unterkarten entscheiden je Bereich.
 
+## 23.12.2026: Auch das Holen ohne GitHub-App startet vom zuletzt hochgeladenen Stand (Karte C9EAE63B)
+
+- Entscheidung: `pull_server_changes` und `POST .../pull` nennen `startCommits`; die älteste gemeinsame Basis bildet, wer den Branch anlegt (`scripts/deploy-pull-apply.py`, sonst der Agent von Hand). Auswahl der Commits wie beim Pull Request (eine Funktion). `baseCommit` bleibt der verglichene Stand.
+- Grund: Ohne GitHub-App kennt der Server die Git-Geschichte nicht, das lokale Repository schon.
+- Entscheidung: Fehlt ein genannter Commit in einem flachen Klon, verweigert das Skript (statt still von der Spitze zu starten).
+
 ## 22.12.2026: Holen startet vom zuletzt hochgeladenen Stand und wartet nie auf das Hochladen (Karte E5A5DEC2)
 
 - **Basis des Pull Requests:** Der Branch `server/*` setzt auf dem Stand auf, den Todolino zuletzt für die geholten Dateien hochgeladen hat, nicht auf der Spitze von `main`. Git führt dann drei Stände zusammen: Neuere, noch nicht hochgeladene Änderungen in `main` bleiben erhalten oder erscheinen als Konflikt. Sie werden nie still zurückgesetzt.
@@ -1242,7 +1261,7 @@ Schlägt die Buchung fehl, wird nur gewarnt (Betrag im Log), ohne Wiederholung; 
 - **Ohne bekannten Upload** (nie hochgeladen, anderer Server, Stand nicht mehr in `main`) bleibt es bei der Spitze von `main`; der Commit nennt diese Dateien mit dem Hinweis, sie vor dem Zusammenführen zu prüfen.
 - **Grenze:** Teil-Uploads, die vor dieser Änderung liefen, sind nicht als Teil-Upload gekennzeichnet.
 - **Holen vor Hochladen:** Bei gemischter Auswahl öffnet die PWA zuerst den Pull Request. Das Hochladen bleibt eine eigene Rückfrage; Schließen oder Fehlschlag ändert am Pull Request nichts.
-- **Nicht geändert:** `pull_server_changes` (Holen ohne GitHub-App) nimmt ohne `baseCommit` weiter die Spitze des Standard-Branches.
+- **Holen ohne GitHub-App:** seit C9EAE63B (unten) gilt dieselbe Regel.
 
 ## 22.12.2026: Überfahren nutzt überall die Fläche `hover` (Karte 2BBC71DF)
 
@@ -1285,12 +1304,43 @@ Konzept `docs/konzept-regelwerk.md`, noch nicht gebaut; F1–F7 darin entscheide
 - Status als Ampel: Gelb für „wartet auf dich“ (offene Frage, Vorschlag des Assistenten), Rot für Fehler. In diesen Dateien keine Schrift in der Akzentfarbe (Prüfung in `web/tests/catalog-rules.test.ts`).
 - Reiter im Projekt bleiben echte Reiter (`role="tab"`, Zähler „n neu“): aus der Katalog-Taste in einer Mulde gebaut, weil der Katalog-Umschalter beides nicht kann.
 
+## 22.12.2026: Geöffnete Karte im Design v2 (Karte 34E75D5A, f-fbca1082)
+
+- Entscheidung: Die Reiter der Karte sind Katalog-Tasten mit `role="tab"` in einer Mulde; die gewählte Taste ist erhaben. Grund: Der Katalog hat noch keinen Reiter-Baustein, und `Segmented` trägt je Auswahl keine Prüfkennung.
+- Entscheidung: Eigene Beiträge der Unterhaltung sind wie die Haupttaste schwarz bzw. weiß, nicht in der Akzentfarbe. Grund: HITL 22.12. 20:58, Akzent nicht als kleiner Text auf Hell, Haupttasten schwarz/weiß.
+- Entscheidung: Der Status der Karte steht als Wort mit Ampelpunkt da. Grund: HITL 20:58, nie Farbe allein.
+
+## 22.12.2026: Listen, Projekte, Suche und Eingang im Design v2 (Karte EFFE3B3A, f-93ee7811)
+
+- Die Seiten `TasksView`, `PlanningView`, `InboxView`, `ProjectsView` und `SearchView` nehmen nur Bausteine aus dem Katalog und stehen in `REBUILT`. Aufgabenzeilen (`TaskLine`), Seitenkopf und Projektbaum gehören dem Katalog bzw. mehreren Seiten und bleiben dort.
+- Die Abschnitte Heute, Anstehend, Als Nächstes, Eingang sind Katalogtasten in einer Mulde statt `Segmented`. Grund: `Segmented` kennt keine Reiter-Rolle und keine Zähler; beides sollte nicht wegfallen. Liste/Kalender nutzt `Segmented`.
+- „Zuletzt“ auf der Projektseite zeigt je Projekt „x von y erledigt“ mit Strichen, wie die Projektliste der Vorlage. Grund: Vorlage v3; gezählt werden die Aufgaben des Projekts selbst, ohne Unterprojekte.
+- Der Kalender (`CalendarView`) ist noch nicht umgebaut. Grund: eigener Umfang, ein paralleler Zweig arbeitet am Handy-Kalender.
+
 ## 22.12.2026: Hellgrau als Standard-Hell
 
 - Bestätigt (Lino 22.12.2026): Hellgrau ist das Standard-Hell, die bisherigen Creme-Werte sind ein zusätzliches Design. Auswahl an der vorhandenen Stelle: Automatisch, Hellgrau, Creme, Dunkel.
 - Technisch entschieden: `colorScheme` bekommt den Wert `cream` (Kontoeinstellung, REST und MCP); `light` bedeutet ab jetzt Hellgrau, wer „Hell“ gewählt hatte, bekommt es ohne Umstellung.
 - Blasser Text ist dunkler als im Entwurf (`#505359` statt `#5a5d64`): auf dem Grau erreichte der Entwurf nur 4,31:1.
 
+## 22.12.2026: Plätze, „Jetzt“, Brain, Fluss-Ansicht, Agenten im neuen Stil (Karte 6C4D0654, f-72ded959)
+
+- Ampel je Platz: „arbeitet“ gelb (in Arbeit), „wartet“ auf dich signalgelb, „hängt“ und „wartet grundlos“ rot, frei grau. Aufträge: erfolgreich grün, fehlgeschlagen rot, wartend auf dich signalgelb, offen und abgebrochen grau. Grund: Farbvorgabe Lino 22.12. 20:58, immer mit Zeichen und Wort.
+- Zu spät und Fehler nutzen `destructive`, nie den orangen Akzent. Grund: dieselbe Vorgabe.
+- Die Tasten der Fluss-Ansicht sind Katalog-Tasten, ihre mehrzeilige Form steht weiter im Stil der Ansicht (global benannte Klassen). Grund: die Anordnung ist geprüft und soll gleich bleiben.
+- Der Zweig enthält die noch nicht gemergten Bausteine aus `brain/v2-catalog` (Status, Schalter, Ticks, Rundanzeige u. a.). Grund: ohne sie hätte die Seite eigene Teile gebraucht; die Dateien selbst wurden hier nicht geändert.
+
+## 22.12.2026: Orange als Akzent, Status als Ampel
+
+- Bestätigt (Lino 22.12.2026, 20:58): Hauptakzent ist `#ff4f1f` für alle, die eigene Wahl bleibt; Status als Ampel, das Rot kühler und dunkler als der Akzent. Sprechtaste orange.
+- Technisch entschieden: die Voreinstellung `orange` bekommt den Farbwert (kein neuer Wert im Vertrag). Gespeicherte Wahlen bleiben, auch ein gespeichertes Blau; ein nur zwischengespeichertes altes Standard-Blau gilt nicht als Wahl. Werte: `docs/GESTALTUNG.md`.
+
+## 22.12.2026: Neues Design v2 für Kosten, Aktivität, Kalender, Planung, Meilensteine, Abhängigkeiten (Karte 06072E95, f-e3ae8c78)
+
+- Die Seiten nutzen Katalog-Bausteine und die Flächen-Klassen `surface-module`/`surface-well`; die Katalog-Prüfung verbietet dort jetzt auch eigene flache Kästen (`bg-card`, `rounded-… border`).
+- Die Tages-Säulen der Kosten sind als Punktspalten gezeichnet; genaue Zahlen stehen weiter in Ablesezeile und Tabelle. Grund: Punkte-Optik ohne neue Daten.
+- Die Spurfarben des Abhängigkeitsgraphen liegen in `lib/taskGraph.ts`: Sie sind eine aus der Spurnummer erzeugte Datenpalette, keine Designfarbe.
+- Planung: Die Aufgabenzeile (`TaskLine`) ist von mehreren Seiten genutzt und gehört der Katalog-Session; hier nur Lade- und Fehlerzustand umgebaut. Grund: Auftrag (Dateigrenzen).
 
 ## 22.12.2026: Neue Katalogbausteine (Karte 92A55DE9, f-04a811c8)
 

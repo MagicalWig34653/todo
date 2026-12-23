@@ -137,7 +137,7 @@
 					{t('pipeline.stepCount', { done: counts.done, total: counts.total })}{#if counts.off > 0}{', '}{t('pipeline.stepCount.off', { count: counts.off })}{/if}
 				</p>
 			</div>
-			<ol class="flex flex-col divide-y rounded-xl border" aria-label={t('pipeline.steps')}>
+			<ol class="surface-module flex flex-col divide-y rounded-2xl" aria-label={t('pipeline.steps')}>
 				{#each orderedSteps(data) as s (s.step)}
 					{@const on = stepOn(s)}
 					{@const look = on ? (stepLook[s.state] ?? stepLook.pending) : stepLook.skipped}
@@ -199,7 +199,7 @@
 				<p class="text-muted-foreground text-xs [overflow-wrap:anywhere]" data-tabular>
 					{t('pipeline.version', { version: plan.version })}{plan.authorLabel ? ` · ${t('pipeline.by', { who: plan.authorLabel })}` : ''}{#if plan.writtenAt}{' · '}{t('pipeline.written')}{' '}<Timestamp value={plan.writtenAt} />{/if}
 				</p>
-				<div class="bg-card rounded-xl border p-3" data-testid="pipeline-plan-body">
+				<div class="surface-module rounded-2xl p-4" data-testid="pipeline-plan-body">
 					<Markdown text={plan.body} ordered />
 				</div>
 

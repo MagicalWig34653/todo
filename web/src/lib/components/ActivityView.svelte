@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { Card } from '#lib/components/ui/card/index.js';
 	import ViaMark from './ViaMark.svelte';
 	import { onDestroy, onMount, tick, untrack } from 'svelte';
 	import { api, type FeedItem } from '#lib/api.js';
@@ -26,6 +27,8 @@
 	let projectID = $state('');
 	let loading = $state(false);
 	let loadedOnce = $state(false);
+	/** The first load failed: say so and offer a retry instead of an empty page. */
+	let failed = $state(false);
 	let sentinel = $state<HTMLElement | null>(null);
 	/** New entries found while the reader is scrolled down; shown on request so the list does not jump. */
 	let pendingNew = $state<FeedItem[]>([]);
@@ -89,8 +92,13 @@
 		items = seen?.items ?? [];
 		next = seen?.nextCursor ?? null;
 		loadedOnce = !!seen;
-		attempt(() => untrack(() => load(true)));
+		untrack(() => void reload());
 	});
+
+	async function reload() {
+		failed = false;
+		failed = !(await attempt(() => load(true))) && !loadedOnce;
+	}
 
 	// Infinite scroll: load the next page when the end marker comes near the viewport.
 	let observer: IntersectionObserver | null = null;
@@ -150,9 +158,18 @@
 		</div>
 	{/if}
 
-	<ol class="flex flex-col divide-y rounded-xl border" data-testid="activity-feed">
+	{#if !loadedOnce && loading}<Card loading />{/if}
+	{#if failed && !loading && !loadedOnce}
+		<Card class="flex flex-wrap items-center gap-3 text-sm" role="alert" data-testid="activity-failed">
+			<span>{t('common.loadFailed')}</span>
+			<Button variant="outline" size="sm" onclick={reload}>{t('common.retry')}</Button>
+		</Card>
+	{/if}
+
+	<Card class={['p-0', items.length === 0 && 'hidden']}>
+	<ol class="flex flex-col divide-y divide-dotted" data-testid="activity-feed">
 		{#each items as a (a.id)}
-			<li class="flex flex-col gap-0.5 px-3 py-2.5 text-sm" data-testid="feed-item" data-kind={a.kind} data-source={a.source}>
+			<li class="flex flex-col gap-0.5 px-4 py-3 text-sm" data-testid="feed-item" data-kind={a.kind} data-source={a.source}>
 				<div class="flex flex-wrap items-baseline gap-x-1.5">
 					<span class="font-medium" data-testid="feed-actor">{actor(a)}</span>
 					<span class="self-center empty:hidden"><ViaMark via={a.via} name={a.viaName} kind="event" /></span>
@@ -160,16 +177,17 @@
 				</div>
 				<div class="text-muted-foreground flex flex-wrap items-center gap-x-2 text-xs">
 					{#if a.taskTitle && a.taskID}
-						<button type="button" class="text-foreground/80 text-left underline-offset-2 hover:underline [overflow-wrap:anywhere]" data-testid="feed-task" onclick={() => cardDetail.open({ type: 'task', id: a.taskID! })}>{a.taskTitle}</button>
+						<Button variant="link" size="xs" class="text-foreground h-auto min-h-6 min-w-0 shrink justify-start px-0 text-left font-medium whitespace-normal [overflow-wrap:anywhere]" data-testid="feed-task" onclick={() => cardDetail.open({ type: 'task', id: a.taskID! })}>{a.taskTitle}</Button>
 					{:else if a.taskTitle}<span class="text-foreground/80" data-testid="feed-task">{a.taskTitle}</span>{/if}
-					<button type="button" class="hover:text-foreground underline-offset-2 hover:underline" data-testid="feed-project" onclick={() => onopen?.(a.projectID)}>
+					<Button variant="link" size="xs" class="text-muted-foreground h-auto min-h-6 min-w-0 shrink justify-start px-0 text-left font-normal whitespace-normal [overflow-wrap:anywhere]" data-testid="feed-project" onclick={() => onopen?.(a.projectID)}>
 						{t('activity.inProject', { name: a.projectName })}
-					</button>
+					</Button>
 					{#if a.createdAt}<span class="ml-auto" data-tabular>{formatWhen(a.createdAt)}</span>{/if}
 				</div>
 			</li>
 		{/each}
 	</ol>
+	</Card>
 
 	<div bind:this={sentinel} class="flex min-h-8 items-center justify-center">
 		{#if loading}

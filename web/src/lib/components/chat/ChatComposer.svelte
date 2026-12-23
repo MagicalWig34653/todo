@@ -103,7 +103,7 @@
 			id={listID}
 			role="listbox"
 			aria-label={trigger?.kind === 'card' ? t('chat.pick.card') : t('chat.pick.person')}
-			class="bg-popover text-popover-foreground absolute bottom-full left-0 z-10 mb-1 max-h-56 w-full max-w-sm overflow-auto rounded-xl border p-1 shadow-md"
+			class="surface-module text-popover-foreground absolute bottom-full left-0 z-10 mb-1 max-h-56 w-full max-w-sm overflow-auto rounded-xl p-1"
 			data-testid="chat-picker"
 		>
 			{#each options as o, i (o.id)}

@@ -61,3 +61,28 @@ extension DeployTargetTests {
         }
     }
 }
+
+/// Card C9EAE63B: the pull without the GitHub App write path names the uploaded commits; whoever makes the branch starts there.
+extension DeployTargetTests {
+    func testPullServerChangesNamesTheUploadedCommitAsStartOfTheBranch() async throws {
+        try await publishFixture(["about.php": .init("eins\n"), "kontakt.php": .init("kontakt\n")]) { f, github, id in
+            let before = try await f.test.json(.POST, "/v1/deploy-targets/\(id)/pull", [:], token: f.session)
+            XCTAssertEqual(before.body?["startCommits"] as? [String], [], String(describing: before.body))
+
+            let uploaded = github.head("main")
+            let made = try await f.test.json(.POST, "/v1/deploy-targets/\(id)/plans", ["ref": "main"], token: f.session)
+            let plan = try XCTUnwrap(made.body?["plan"] as? Obj, String(describing: made.body))
+            let planID = try XCTUnwrap(plan["id"] as? String)
+            _ = try await f.test.json(.POST, "/v1/deploy-plans/\(planID)/request", [:], token: f.session)
+            let done = try await f.test.json(.POST, "/v1/deploy-plans/\(planID)/approve", ["overrideDrift": false], token: f.session)
+            XCTAssertEqual(done.body?["state"] as? String, "succeeded", String(describing: done.body))
+            _ = github.commit(on: "main", files: ["kontakt.php": .init("kontakt neu\n")])
+            f.transport.files["about.php"] = Data("eins vom Designer\n".utf8)
+
+            let token = try await f.mcpToken()
+            let r = try await f.mcp(token, "pull_server_changes", ["targetID": id])
+            let body = try XCTUnwrap(r.json, r.text)
+            XCTAssertEqual(body["startCommits"] as? [String], [uploaded], r.text)
+        }
+    }
+}

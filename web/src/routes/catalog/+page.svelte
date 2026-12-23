@@ -14,11 +14,13 @@
 	import { Dialog } from '#lib/components/ui/dialog/index.js';
 	import { DotDisplay } from '#lib/components/ui/dot-display/index.js';
 	import { EmptyState } from '#lib/components/ui/empty-state/index.js';
+	import { Explainer } from '#lib/components/ui/explainer/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { MenuItem } from '#lib/components/ui/menu-item/index.js';
 	import { Segmented } from '#lib/components/ui/segmented/index.js';
 	import { Select } from '#lib/components/ui/select/index.js';
 	import { Textarea } from '#lib/components/ui/textarea/index.js';
+	import { TalkKey } from '#lib/components/ui/talk-key/index.js';
 	import { Ticks } from '#lib/components/ui/ticks/index.js';
 
 	type Look = 'light' | 'cream' | 'dark';
@@ -89,6 +91,23 @@
 		<Segmented label="Darstellung" value={mode} options={[{ value: 'light', label: 'Hellgrau' }, { value: 'cream', label: 'Creme' }, { value: 'dark', label: 'Dunkel' }]} onchange={paint} />
 	</header>
 
+	{#snippet talkKeys()}
+		<div class="flex flex-wrap items-start gap-x-6 gap-y-4" data-testid="talk-states">
+			{#snippet normal()}<TalkKey label="Mit dem Brain sprechen" short="Sprechen" />{/snippet}
+			{#snippet hover()}<TalkKey label="Mit dem Brain sprechen" short="Sprechen" data-state="hover" />{/snippet}
+			{#snippet pressed()}<TalkKey label="Mit dem Brain sprechen" short="Sprechen" data-state="pressed" />{/snippet}
+			{#snippet focus()}<TalkKey label="Mit dem Brain sprechen" short="Sprechen" data-state="focus" />{/snippet}
+			{#snippet warn()}<TalkKey label="Mit dem Brain sprechen: Mac offline" short="Sprechen" warning />{/snippet}
+			{#snippet off()}<TalkKey label="Mit dem Brain sprechen" short="Sprechen" disabled />{/snippet}
+			{@render state('Normal', normal)}
+			{@render state('Überfahren', hover)}
+			{@render state('Gedrückt', pressed)}
+			{@render state('Fokus', focus)}
+			{@render state('Mit Hinweis', warn)}
+			{@render state('Gesperrt', off)}
+		</div>
+	{/snippet}
+
 	{#snippet keys()}
 		<div class="flex flex-wrap items-start gap-x-5 gap-y-4" data-testid="key-states">
 			{#snippet normal()}<Button data-testid="key-normal">Neue Aufgabe</Button>{/snippet}
@@ -117,6 +136,7 @@
 		</div>
 	{/snippet}
 	{@render block('button', 'Taste', 'Steht 4 px hoch, hebt sich beim Überfahren auf 6 px, sinkt beim Drücken auf 1 px.', '<Button loading={saving} onclick={save}>Neue Aufgabe</Button>\n<Button variant="secondary">Nebentaste</Button>', keys)}
+	{@render block('talk-key', 'Sprechtaste', 'Immer orange, unabhängig von der gewählten Akzentfarbe.', '<TalkKey label="Mit dem Brain sprechen" short="Sprechen" />', talkKeys)}
 
 	{#snippet cards()}
 		<div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -190,9 +210,20 @@
 			{@render state('Lädt', busy)}
 			{@render state('Fehler', failed)}
 			{@render state('Mehrzeilig', long)}
+			{#snippet file()}<Input type="file" aria-label="Datei" data-testid="file-try" />{/snippet}
+			{#snippet fileOff()}<Input type="file" aria-label="Datei, gesperrt" disabled />{/snippet}
+			{#snippet fileBusy()}<Input type="file" aria-label="Datei, lädt" loading />{/snippet}
+			{@render state('Datei', file)}
+			{@render state('Datei, gesperrt', fileOff)}
+			{@render state('Datei, lädt', fileBusy)}
 		</div>
 	{/snippet}
 	{@render block('input', 'Eingabefeld', 'Eine Mulde im Gehäuse.', '<Input bind:value={title} placeholder="Was ist zu tun?" aria-invalid={!valid} />', inputs)}
+
+	{#snippet explainers()}
+		<Explainer text="Hier stehen Aufgaben ohne Projekt. Zieh sie auf ein Projekt, um sie einzuordnen." />
+	{/snippet}
+	{@render block('explainer', 'Erklärung', 'Ein Satz zur Seite, der Rest hinter „Mehr erfahren“.', '<Explainer text={t(\'inbox.explainer\')} />', explainers)}
 
 	{#snippet selects()}
 		<div class="flex flex-wrap items-start gap-5">

@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { Segmented } from '#lib/components/ui/segmented/index.js';
+	import { Card } from '#lib/components/ui/card/index.js';
 	import { onMount, tick } from 'svelte';
 	import { rememberView, seenView, viewStamp } from '#lib/viewCache.js';
 	import { api } from '#lib/api.js';
@@ -80,15 +82,13 @@
 <div class="min-w-0" data-testid="costs-view">
 	<PageHeader title={t('usage.title')} description={t('usage.hint')} testid="view-heading">
 		{#snippet actions()}
-			<div class="bg-muted inline-flex rounded-lg p-0.5" role="group" aria-label={t('usage.range')} data-testid="costs-range">
-				{#each RANGES as range (range)}
-					<button
-						type="button"
-						class="text-muted-foreground aria-pressed:bg-background aria-pressed:text-foreground aria-pressed:shadow-xs max-menu:min-h-10 min-h-8 min-w-14 rounded-md px-3 text-sm font-medium"
-						aria-pressed={days === range}
-						onclick={() => select(range)}>{t(`usage.range.${range}`)}</button
-					>
-				{/each}
+			<div data-testid="costs-range">
+				<Segmented
+					label={t('usage.range')}
+					value={String(days)}
+					options={RANGES.map((range) => ({ value: String(range), label: t(`usage.range.${range}`) }))}
+					onchange={(range) => select(Number(range) as (typeof RANGES)[number])}
+				/>
 			</div>
 		{/snippet}
 	</PageHeader>
@@ -96,7 +96,7 @@
 	<div class="flex flex-col gap-6">
 		{#if !data}
 			{#if loading}
-				<p class="text-muted-foreground text-sm" role="status" data-testid="costs-loading">{t('usage.loading')}</p>
+				<div class="flex flex-col gap-4" data-testid="costs-loading"><Card loading /><Card loading /><Card loading /></div>
 			{:else}
 				<div role="alert" class="flex flex-col items-start gap-2" data-testid="costs-error">
 					<p class="text-sm">{t('usage.error')}</p>
@@ -118,7 +118,7 @@
 						{#if partial}<p class="text-muted-foreground text-[13px]" data-testid="costs-partial">{partial}</p>{/if}
 						<Verdict summary={data} />
 						{#if data.unpricedModels.length > 0}
-							<div class="border-warning/40 bg-warning-soft flex flex-col gap-2 rounded-xl border px-4 py-3 text-sm" data-testid="costs-unpriced">
+							<Card class="bg-warning-soft flex flex-col gap-2 text-sm" data-testid="costs-unpriced">
 								<p class="flex items-start gap-2 font-medium">
 									<TriangleAlert class="text-warning mt-0.5 size-4 shrink-0" aria-hidden="true" />{t('usage.unpriced.title')}
 								</p>
@@ -131,7 +131,7 @@
 										</li>
 									{/each}
 								</ul>
-							</div>
+							</Card>
 						{/if}
 					</div>
 					<Tiles metrics={data.metrics} thresholds={settings?.thresholds ?? {}} />

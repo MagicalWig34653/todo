@@ -25,7 +25,7 @@ async function nav(name: string) {
 		await area('Aufgaben');
 		await page.getByRole('tab', { name: new RegExp(`^${name}( \\d+)?$`) }).click();
 	} else if (name === 'Suche') await area('Suche');
-	else if (name === 'Überblick' || name === 'Aktivität') {
+	else if (name === 'Aktivität') {
 		await area('Für dich');
 		await page.getByRole('navigation', { name: 'Weitere Ansichten' }).getByRole('link', { name, exact: true }).click();
 	} else if (name === 'Teams' || name === 'Agenten') {
@@ -920,11 +920,15 @@ test('command center: kanban, list, questions, reviews, updates, project scope, 
 	await post(`/v1/attachments/${cap.attachmentID}/complete`, {});
 	await post('/v1/builds', { attachmentID: cap.attachmentID, buildID: 'build-17', label: 'Build 17', platform: 'web' });
 
-	// ---- account scope: kanban is the default ---------------------------------------------------------------------
+	// ---- project overview: kanban is the default ---------------------------------------------------------------------
 	await page.setViewportSize({ width: 1360, height: 860 });
 	await page.reload();
-	await nav('Überblick');
-	await expect(page.getByTestId('view-heading')).toHaveText('Überblick');
+	// The command center lives on the project's overview tab; the account-wide page became the start page (6D4BB1C9).
+	const overview = async () => {
+		await openProject('Agentenlauf');
+		await page.getByTestId('project-tab-overview').click();
+	};
+	await overview();
 	await expect(page.getByTestId('cc-board')).toBeVisible();
 	await expect(page.getByTestId('cc-lane')).toHaveCount(6);
 	const lane = (k: string) => page.getByTestId('cc-lane').and(page.locator(`[data-lane="${k}"]`));
@@ -956,14 +960,14 @@ test('command center: kanban, list, questions, reviews, updates, project scope, 
 		// Real dark mode through the stored choice (pre-paint script), then back to the default.
 		await page.evaluate(() => localStorage.setItem('todo.theme', 'dark'));
 		await page.reload();
-		await nav('Überblick');
+		await overview();
 		await expect(page.getByTestId('cc-board')).toBeVisible();
 		await expect(page.locator('html')).toHaveClass(/dark/);
 		await waitForStableVisuals(page);
 		await page.screenshot({ path: `${SHOTS}/ueberblick-kanban-dunkel.png` });
 		await page.evaluate(() => localStorage.removeItem('todo.theme'));
 		await page.reload();
-		await nav('Überblick');
+		await overview();
 	}
 
 	// ---- all open questions: answer one with an option button ------------------------------------------------------
@@ -1017,7 +1021,7 @@ test('command center: kanban, list, questions, reviews, updates, project scope, 
 	await expect(page.getByTestId('cc-list')).toBeVisible();
 	await expect(page.getByTestId('cc-total')).toContainText('Einträge');
 	await page.reload();
-	await nav('Überblick');
+	await overview();
 	await expect(page.getByTestId('cc-view-list')).toHaveAttribute('aria-pressed', 'true');
 	await expect(page.getByTestId('cc-list')).toBeVisible();
 	if (SHOTS) await page.screenshot({ path: `${SHOTS}/ueberblick-liste.png` });
@@ -1083,7 +1087,7 @@ test('command center: kanban, list, questions, reviews, updates, project scope, 
 
 	// ---- phone: no horizontal page overflow, lanes scroll inside the board ---------------------------------------------
 	await page.setViewportSize({ width: 390, height: 844 });
-	await nav('Überblick');
+	await page.goto(`/project/${project.id}/overview`);
 	await expect(page.getByTestId('cc-board')).toBeVisible();
 	await noOverflow('overview kanban');
 	if (SHOTS) await page.screenshot({ path: `${SHOTS}/ueberblick-mobil.png` });
@@ -1393,10 +1397,6 @@ test('sync freshness chips, threshold edit, agent revoke/stop UI', async () => {
 		page.getByTestId('sync-threshold-save').click()
 	]);
 	await expect(page.getByTestId('sync-saved')).toBeVisible();
-	await nav('Überblick');
-	await expect(page.getByTestId('sync-list')).toBeVisible();
-	await page.getByTestId('sync-filter').selectOption({ label: 'Nie abgeglichen' });
-	await expect(page.getByTestId('sync-row').filter({ hasText: 'Küche' })).toBeVisible();
 	// Agents: revoke needs a second click (inline confirmation).
 	await nav('Agenten');
 	const device = page.getByTestId('device').filter({ hasText: 'Mac Studio' });

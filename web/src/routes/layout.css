@@ -17,7 +17,9 @@
  */
 html {
 	--safe-bottom: env(safe-area-inset-bottom, 0px);
-	--tabbar-extra: 0px;
+	/* Phone: room the day strip and the floating bar take beyond a plain tab bar. */
+	--dock-extra: 5.25rem;
+	--tabbar-extra: var(--dock-extra);
 }
 :root {
 	--radius: 0.875rem;
@@ -38,14 +40,14 @@ html {
 	--destructive: var(--bad);
 	--border: var(--line);
 	--input: var(--line-strong);
-	--ring: oklch(0.62 0.17 262);
+	--ring: var(--ui-accent);
 	--sidebar: var(--sunken);
 	--sidebar-foreground: var(--text);
 	--sidebar-border: var(--line);
-	--ui-accent: oklch(0.546 0.215 262.9);
-	--ui-accent-foreground: oklch(1 0 0);
-	--ui-accent-ink: oklch(0.488 0.215 264);
-	--ui-accent-soft: oklch(0.96 0.02 262);
+	--ui-accent: #ff4f1f;
+	--ui-accent-foreground: #000000;
+	--ui-accent-ink: #15161a;
+	--ui-accent-soft: #ffe9e2;
 	/* Purple of the conversation (Telefon T2, concept 3.10): waveform and capsule symbol, never an error or a button. */
 	--call: oklch(0.5 0.2 300);
 	--success: var(--ok);
@@ -63,11 +65,11 @@ html {
 }
 
 .dark {
-	--ring: oklch(0.65 0.17 262);
-	--ui-accent: oklch(0.62 0.19 262);
-	--ui-accent-foreground: oklch(0.141 0.005 285.823);
-	--ui-accent-ink: oklch(0.75 0.14 262);
-	--ui-accent-soft: oklch(0.27 0.06 262);
+	--ring: var(--ui-accent);
+	--ui-accent: #ff4f1f;
+	--ui-accent-foreground: #000000;
+	--ui-accent-ink: #ff6a42;
+	--ui-accent-soft: #3a2019;
 	--call: oklch(0.74 0.15 300);
 	--cost-input: #338ced;
 	--cost-cache-write: #e76624;
@@ -87,8 +89,8 @@ html {
 	--color-well: var(--well);
 	--color-screen-ink: var(--screen-ink);
 	--color-screen-ink-2: var(--screen-ink-2);
-	--color-tick-on: var(--tick-on);
 	--color-dot-off: var(--dot-off);
+	--color-tick-on: var(--tick-on);
 	--color-canvas: var(--canvas);
 	--color-sunken: var(--sunken);
 	--color-text-2: var(--text-2);
@@ -367,9 +369,9 @@ input[data-slot='checkbox']:checked {
 	box-shadow: var(--device-well-shadow);
 	border-radius: 0.875rem;
 }
+/* Movement and shadow of the keys come from the shared motion block (`tactile`). */
 .device-key {
 	background: var(--device-key);
-	box-shadow: var(--device-key-shadow);
 }
 .device-key:not([aria-current='page']):hover {
 	background: var(--device-key-hover);
@@ -380,17 +382,34 @@ input[data-slot='checkbox']:checked {
 	outline: 2px solid var(--ui-accent-ink);
 	outline-offset: 2px;
 }
-.device-key:active {
-	translate: 0 1px;
-}
-/* The talk key is a round push button in the account's accent colour. */
+/* The talk key is a round push button in a fixed orange (components/ui/talk-key); it moves like every key (`tactile`). */
 .talk-cap {
-	background-image: linear-gradient(180deg, rgb(255 255 255 / 22%), rgb(0 0 0 / 8%));
-	box-shadow: inset 0 1px 0 rgb(255 255 255 / 45%), 0 3px 0 color-mix(in srgb, var(--ui-accent) 55%, #000000), 0 8px 14px -3px rgb(0 0 0 / 45%);
+	background: radial-gradient(circle at 50% 30%, var(--talk-top), var(--talk-bottom) 75%);
+	color: var(--talk-ink);
+	box-shadow: inset 0 1px 0 rgb(255 255 255 / 50%), 0 3px 0 var(--talk-rim), 0 8px 14px -2px rgb(0 0 0 / 45%);
 }
-.talk-key:active .talk-cap {
-	translate: 0 2px;
-	box-shadow: inset 0 1px 0 rgb(255 255 255 / 45%), 0 1px 0 color-mix(in srgb, var(--ui-accent) 55%, #000000);
+@media (hover: hover) {
+	.talk-key:hover:not(:disabled) .talk-cap {
+		--h: 6px;
+		filter: brightness(1.08);
+	}
+}
+.talk-key[data-state='hover'] .talk-cap {
+	--h: 6px;
+	filter: brightness(1.08);
+}
+.talk-key:active:not(:disabled) .talk-cap,
+.talk-key[data-state='pressed'] .talk-cap {
+	--h: 1px;
+	box-shadow: inset 0 1px 0 rgb(255 255 255 / 50%), 0 1px 0 var(--talk-rim);
+}
+.talk-key:focus-visible .talk-cap,
+.talk-key[data-state='focus'] .talk-cap {
+	outline: 2px solid var(--text);
+	outline-offset: 3px;
+}
+.talk-key:disabled .talk-cap {
+	filter: grayscale(1) opacity(0.6);
 }
 /* The current entry is a raised key; its symbol carries the accent. */
 .device .nav-row[aria-current='page'] {
@@ -400,6 +419,16 @@ input[data-slot='checkbox']:checked {
 }
 .device .nav-row[aria-current='page'] svg {
 	color: var(--ui-accent-ink);
+}
+
+/* Phone: on a low screen (landscape) the day strip makes room for the page. */
+@media (max-height: 560px) {
+	:root {
+		--dock-extra: 1.5rem;
+	}
+	.phone-dock-day {
+		display: none;
+	}
 }
 /* In dark a raised key alone barely stands out: lighter than the body and marked with a bar at its edge. */
 .dark .device .nav-row[aria-current='page'] {

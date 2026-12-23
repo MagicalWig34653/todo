@@ -14,7 +14,7 @@ final class PreferencesTests: XCTestCase {
         XCTAssertEqual(first.status, .ok)
         XCTAssertEqual(first.body?["revision"] as? Int, 0)
         XCTAssertNil(first.body?["updatedAt"] as? String)
-        XCTAssertEqual((first.body?["appearance"] as? [String: Any])?["accent"] as? String, "blue")
+        XCTAssertEqual((first.body?["appearance"] as? [String: Any])?["accent"] as? String, "orange")
         let put = try await t.json(.PUT, "/v1/me/preferences", doc(), token: a.session)
         XCTAssertEqual(put.status, .ok)
         XCTAssertEqual(put.body?["revision"] as? Int, 1)
@@ -100,7 +100,7 @@ final class PreferencesTests: XCTestCase {
 
     // MARK: Dashboard widgets (card 6D4BB1C9)
 
-    private let widgetIDs = ["greeting", "openTasks", "projects", "utilization", "flow", "dueThisWeek", "activity", "nextDone"]
+    private let widgetIDs = ["greeting", "openTasks", "projects", "nextDone", "dueThisWeek", "activity", "utilization", "flow"]
 
     private func dashboardDoc(_ widgets: [[String: Any]]) -> [String: Any] {
         var d = doc(); d["version"] = 2; d["dashboard"] = ["widgets": widgets]; return d
@@ -114,6 +114,7 @@ final class PreferencesTests: XCTestCase {
         let defaults = (first.body?["dashboard"] as? [String: Any])?["widgets"] as? [[String: Any]]
         XCTAssertEqual(defaults?.compactMap { $0["id"] as? String }, widgetIDs)
         XCTAssertTrue(defaults?.allSatisfy { $0["visible"] as? Bool == true } ?? false)
+        XCTAssertEqual(defaults?.compactMap { $0["size"] as? String }, ["large", "large", "medium", "medium", "small", "small", "small", "large"], "same as the PWA")
         let mine: [[String: Any]] = [
             ["id": "flow", "visible": true, "size": "large"], ["id": "greeting", "visible": true, "size": "small"],
             ["id": "activity", "visible": false, "size": "medium"],

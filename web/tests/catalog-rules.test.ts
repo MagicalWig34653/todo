@@ -11,6 +11,44 @@ const read = (path: string) => readFileSync(new URL(path, src), 'utf8');
 const files = (dir: string) => (readdirSync(new URL(dir, src)) as string[]).filter((f) => f.endsWith('.svelte')).map((f) => dir + f);
 const REBUILT = [
 	'routes/catalog/+page.svelte',
+	'lib/components/dashboard/DashboardView.svelte',
+	'lib/components/dashboard/DashboardWidget.svelte',
+	...['AssigneeField', 'CardConversation', 'CardDetailBody', 'CardDetailDialog', 'CardDraft', 'CardExecution', 'CardHeader', 'CardPipeline', 'CardReport', 'CardSubtasks', 'CardTabEmpty', 'CardTabs', 'ChatField', 'ImageGallery', 'InlineEdit', 'Markdown', 'MarkdownInline', 'MarkdownTable', 'ReactionMarks', 'SideSection', 'TaskLive', 'TaskMilestone'].map((n) => `lib/components/card/${n}.svelte`),
+	...['FileViewer', 'FoldToggle', 'ZoomPane'].map((n) => `lib/components/files/${n}.svelte`),
+	...['TaskActivity', 'TaskAttachments', 'TaskComments', 'TaskCriteria', 'TaskDependencies', 'TaskLabels', 'TaskPanel', 'TaskPlanning'].map((n) => `lib/components/${n}.svelte`),
+	'lib/components/TasksView.svelte',
+	'lib/components/InboxView.svelte',
+	'lib/components/ProjectsView.svelte',
+	'lib/components/SearchView.svelte',
+	...['ActivityView', 'CalendarScheduleDialog', 'CalendarView', 'CostsView', 'MilestonesPanel', 'PlanningView', 'TaskGraph', 'costs/Breakdown', 'costs/DayChart', 'costs/Settings', 'costs/Tiles', 'costs/Verdict'].map(
+		(name) => `lib/components/${name}.svelte`
+	),
+	// Seats, agents, Brain, "Now" and the flow view (card 6C4D0654).
+	'lib/components/AgentsView.svelte',
+	'lib/components/BrainView.svelte',
+	'lib/components/BrainAudio.svelte',
+	'lib/components/NowView.svelte',
+	'lib/components/now/NowActiveItem.svelte',
+	'lib/components/now/NowBlock.svelte',
+	'lib/components/now/NowProject.svelte',
+	'lib/components/now/NowTiles.svelte',
+	'lib/components/now/NowWaitingList.svelte',
+	'lib/components/now/ProjectMark.svelte',
+	'lib/components/pipeline/PipelineConnectors.svelte',
+	'lib/components/pipeline/PipelineDeployments.svelte',
+	'lib/components/pipeline/PipelineEntryFacts.svelte',
+	'lib/components/pipeline/PipelineOverview.svelte',
+	'lib/components/pipeline/PipelineVersions.svelte',
+	'lib/components/seats/BrainOrders.svelte',
+	'lib/components/seats/InstantSeatTile.svelte',
+	'lib/components/seats/QueueTile.svelte',
+	'lib/components/seats/SeatGroups.svelte',
+	'lib/components/seats/SeatTile.svelte',
+	'lib/components/seats/SeatsHeader.svelte',
+	'lib/components/seats/SeatsQueue.svelte',
+	'lib/components/seats/SeatsSection.svelte',
+	'lib/components/seats/SeatsVisibility.svelte',
+	'lib/components/seats/SharedSeatsBlock.svelte',
 	// Project page: head, project list, project chat and assistant (card BAF8C338).
 	'lib/components/ProjectPage.svelte',
 	'lib/components/ProjectSections.svelte',
@@ -19,15 +57,23 @@ const REBUILT = [
 	...files('lib/components/assistant/')
 ];
 const OWN_CONTROL = /<(button|input|select|textarea|dialog)\b/;
+/* The flat box of the old look: a rebuilt page takes Card or a surface class instead. */
+const FLAT_BOX = /\bbg-card\b|\brounded-(?:md|lg|xl) border(?![-\w])/;
 const FIXED_COLOUR = /#[0-9a-f]{3}(?:[0-9a-f]{3}(?:[0-9a-f]{2})?)?\b(?![\w-])|\b(?:rgba?|hsla?|oklch|oklab)\(|\b(?:bg|text|border|ring|fill|stroke|from|to)-(?:white|black|(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-\d{2,3})\b/i;
 
 describe('rebuilt pages use the catalog only', () => {
 	// The accent is orange: not readable as small text on a light surface (HITL 22.12.).
-	it.each(REBUILT.slice(1))('%s writes no text in the accent colour', (page) => {
+	it.each(REBUILT.filter((p) => /Project(Page|Sections|Chat)\.svelte$|\/(chat|assistant)\//.test(p)))('%s writes no text in the accent colour', (page) => {
 		expect(read(page)).not.toContain('text-ui-accent-ink');
 	});
 	it.each(REBUILT)('%s has no controls of its own', (page) => {
 		expect(read(page)).not.toMatch(OWN_CONTROL);
+	});
+	it.each(REBUILT.slice(1))('%s draws no flat boxes of its own', (page) => {
+		expect(read(page)).not.toMatch(FLAT_BOX);
+	});
+	it.each(REBUILT.slice(1))('%s keeps every text at 12 px or more', (page) => {
+		expect(read(page)).not.toMatch(/\btext-\[(?:\d|1[01])px\]/);
 	});
 	it.each(REBUILT)('%s has no fixed colours', (page) => {
 		expect(read(page)).not.toMatch(FIXED_COLOUR);
@@ -42,7 +88,7 @@ it('no catalog component carries a fixed colour', () => {
 });
 
 it('the catalog offers every building block', () => {
-	for (const name of ['button', 'card', 'segmented', 'menu-item', 'input', 'select', 'dialog', 'dot-display', 'ticks', 'empty-state', 'badge', 'status', 'legend', 'switch', 'dial', 'stat-list', 'page-header', 'avatar'])
+	for (const name of ['button', 'card', 'segmented', 'menu-item', 'input', 'select', 'dialog', 'dot-display', 'ticks', 'talk-key', 'empty-state', 'badge', 'status', 'legend', 'switch', 'dial', 'stat-list', 'page-header', 'avatar', 'explainer'])
 		expect(existsSync(new URL(`lib/components/ui/${name}/index.ts`, src)), name).toBe(true);
 });
 
@@ -55,4 +101,8 @@ it('the dot font is gone', () => {
 it.each(['docs/GESTALTUNG.md', 'CLAUDE.md'])('%s states the catalog rule', (file) => {
 	const text = readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8');
 	expect(text).toContain('Seiten nutzen nur Bausteine aus dem Katalog');
+});
+
+it('the calendar names a deadline by its date, not as an age (a deadline ahead read "just now")', () => {
+	expect(read('lib/components/CalendarView.svelte')).not.toMatch(/<Timestamp value=\{e\.dueAt\}/);
 });

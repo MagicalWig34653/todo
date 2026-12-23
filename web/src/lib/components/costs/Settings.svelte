@@ -68,8 +68,8 @@
 	}
 </script>
 
-<details bind:this={root} bind:open class="bg-card min-w-0 rounded-xl border" data-testid="costs-settings">
-	<summary class="cursor-pointer px-4 py-3 text-base font-semibold">{t('usage.settings.title')}</summary>
+<details bind:this={root} bind:open class="surface-module min-w-0 rounded-2xl" data-testid="costs-settings">
+	<summary class="cursor-pointer rounded-2xl px-4 py-3 text-base font-semibold">{t('usage.settings.title')}</summary>
 	<div class="border-t p-4">
 		{#if failed}
 			<div role="alert" class="flex flex-col items-start gap-2">
@@ -80,7 +80,7 @@
 			<p class="text-muted-foreground text-sm" role="status">{t('common.loading')}</p>
 		{:else}
 			<h4 class="mb-1 text-sm font-semibold">{t('usage.settings.prices')}</h4>
-			<ul class="divide-border mb-5 flex flex-col divide-y">
+			<ul class="divide-border mb-5 flex flex-col divide-y divide-dotted">
 				{#each settings.prices as p (p.model)}
 					<li class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2">
 						<div class="min-w-0">
@@ -106,7 +106,7 @@
 				<p class="text-muted-foreground mb-2 text-[13px]">{t('usage.settings.ownHint')}</p>
 				{#if draft.prices.length === 0}<p class="text-muted-foreground mb-2 text-sm">{t('usage.settings.noOwn')}</p>{/if}
 				{#each draft.prices as row, i (i)}
-					<fieldset class="mb-3 min-w-0 rounded-lg border p-3" data-testid="costs-price-row" data-model={row.model}>
+					<fieldset class="border-border mb-3 min-w-0 rounded-2xl border border-dashed p-3" data-testid="costs-price-row" data-model={row.model}>
 						<div class="grid grid-cols-2 gap-2 sm:grid-cols-5">
 							<label class="col-span-2 flex min-w-0 flex-col gap-1 text-xs font-medium sm:col-span-5">
 								<span>{t('usage.settings.model')}</span>

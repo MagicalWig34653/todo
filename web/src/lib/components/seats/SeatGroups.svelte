@@ -36,8 +36,8 @@
 <div class="flex flex-col gap-6" data-testid="seats-groups">
 	{#each groups as g (g.kind)}
 		<section aria-labelledby="{idPrefix}-{g.kind}" data-testid="seats-group" data-kind={g.kind}>
-			<svelte:element this={`h${level}`} id="{idPrefix}-{g.kind}" class="mb-2 text-base font-semibold"
-				>{groupTitle(g.kind, g.seats.length)}<span class="text-muted-foreground ml-2 text-sm font-normal">({g.seats.length})</span></svelte:element
+			<svelte:element this={`h${level}`} id="{idPrefix}-{g.kind}" class="label-mono mb-2"
+				>{groupTitle(g.kind, g.seats.length)}<span class="ml-2">({g.seats.length})</span></svelte:element
 			>
 			<ul class="grid grid-cols-1 gap-3 @lg:grid-cols-2" aria-labelledby="{idPrefix}-{g.kind}">
 				{#each g.seats as seat (seat.id)}

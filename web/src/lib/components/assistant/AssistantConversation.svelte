@@ -289,7 +289,7 @@
 				{#if outgoing.state === 'sending'}
 					<p class="text-muted-foreground text-xs" role="status">{t('chat.sending')}</p>
 				{:else}
-					<div class="border-destructive/40 flex flex-wrap items-center gap-2 rounded-lg border px-2 py-1.5 text-xs" role="alert">
+					<div class="bg-destructive/10 flex flex-wrap items-center gap-2 rounded-lg px-2 py-1.5 text-xs" role="alert">
 						<span>{outgoing.state === 'rejected' ? t('assistantChat.sendRejected', { reason: outgoing.reason ?? '' }) : t('assistantChat.sendFailed')}</span>
 						{#if outgoing.state === 'failed'}<Button size="xs" variant="outline" data-testid="assistant-resend" onclick={() => outgoing && deliver(outgoing)}>{t('chat.resend')}</Button>{/if}
 						<Button size="xs" variant="ghost" data-testid="assistant-discard" onclick={discard}>{t('chat.discard')}</Button>
