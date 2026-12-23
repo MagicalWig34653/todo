@@ -1,10 +1,10 @@
 # Status
 
-## 23.12.2026: „Aufgaben“ lädt ohne Einzelabfrage je Karte (`39D94974`, f-8c147932, Branch `brain/today-queries-39d94974`; kein Deploy)
+## 23.12.2026: Ohne Ladezeiten und ohne Springen (Karte `2ECC9F8C`, f-f07ce472, Branch `brain/pwa-instant-2ecc9f8c`; kein Deploy)
 
-- Server: `today`, `upcoming`, `up-next`, `board` mit fester Zahl von Abfragen (`PlanningToolService`), Test `PlanningQueryCountTests` (zuerst rot).
-- Offen: `GET /v1/planning/unscheduled` (Kalenderleiste) fragt weiter je Karte; eigener Auftrag. PWA (`compact`, `doneLimit`, doppelte Aufrufe) folgt nach PR #294.
-- Messung mit MariaDB und 2600 Karten: `docs/belege/today-queries/messung.md` („Heute“ 9,6 s vorher, 0,1 s nachher). `scripts/perf-e2e.py` misst die Endpunkte mit eigenen Grenzen; einen CI-Lauf dafür gibt es noch nicht (offen in Karte `0192C7E4`), die Abfragezahl prüft die CI über `PlanningQueryCountTests`.
+- Nur PWA: letzter Stand sofort (auch nach Neustart, je Konto auf dem Gerät), Beantwortetes und Gelöschtes aus jeder Antwort entfernt, lange Boards, Listen und Anhänge zeichnen nur den Anfang, Karten werden beim Zeigen vorgelesen ([Entscheidungen](ENTSCHEIDUNGEN.md)).
+- CI-Grenzen in `web/e2e/speed.spec.ts` (25 Projekte, 1500 Karten, 50/200 Anhänge, 300 ms und 2 s): besuchte Seite ≤ 100 ms, keine Layout-Sprünge, ≤ 60 Anhang-Kacheln, Bildabstände beim Scrollen auf gedrosseltem Handy. `SPEED_REPORT=<Datei>` misst nur.
+- Kacheln laden die Vorschaubilder des Servers (`preview?size=small`, Karte `0192C7E4`); große Ansichten das Original.
 
 ## 23.12.2026: Board und Rahmen nach dem Entwurf, Politurrunde Schritt 1 (Karte `3B035C44`, f-df12ddf4; Branch `brain/pwa-polish-3b035c44`, kein Deploy)
 
@@ -15,6 +15,12 @@
 - Prüfungen: `web/e2e/board-v2.spec.ts`, `project-head.spec.ts`, `navigation.spec.ts`; Helfer für Kopf und Menü in `web/e2e/support/project.ts`.
 - Browsertests auf GitHub (vorübergehender Zweig): alle 194 Läufe am Stand `3c6870da`, zwei rote (`sidebar-attention`, `sidebar-floating`) danach behoben und mit zwölf weiteren grün (Lauf 51378459327 auf `44dd8f83`). Nach dem Zusammenführen mit #291 (Startseite) die 16 berührten Tests erneut (Läufe 51384577857, 51391947345): grün. `dashboard` war dort nur rot, solange das veröffentlichte Backend-Image älter als #291 war. `mobile-wide-card` konnte beim Warten auf nachladende Bilder hängen, die Messung lädt sie jetzt aktiv.
 - Offen: Alle übrigen Seiten erst nach Linos Ja zum Board. Einstellungen für Akzentfarbe und Leuchteffekt entfernt PR #298 (`92A55DE9`), das sich in Kopf, Seitenleiste und Projektseite mit diesem Stand überschneidet.
+
+## 23.12.2026: „Aufgaben“ lädt ohne Einzelabfrage je Karte (`39D94974`, f-8c147932, Branch `brain/today-queries-39d94974`; kein Deploy)
+
+- Server: `today`, `upcoming`, `up-next`, `board` mit fester Zahl von Abfragen (`PlanningToolService`), Test `PlanningQueryCountTests` (zuerst rot).
+- Offen: `GET /v1/planning/unscheduled` (Kalenderleiste) fragt weiter je Karte; eigener Auftrag. PWA (`compact`, `doneLimit`, doppelte Aufrufe) folgt nach PR #294.
+- Messung mit MariaDB und 2600 Karten: `docs/belege/today-queries/messung.md` („Heute“ 9,6 s vorher, 0,1 s nachher). `scripts/perf-e2e.py` misst die Endpunkte mit eigenen Grenzen; einen CI-Lauf dafür gibt es noch nicht (offen in Karte `0192C7E4`), die Abfragezahl prüft die CI über `PlanningQueryCountTests`.
 
 ## 23.12.2026: Schnellerer Server, Schritt 1: Anhänge (Karte `0192C7E4`, f-a3a0b527, Branch `brain/server-speed-0192c7e4`; kein Deploy)
 

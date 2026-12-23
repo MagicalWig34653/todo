@@ -5,9 +5,11 @@
 	import { groupTasks, type Display } from '#lib/listLogic.js';
 	import { workspace } from '#lib/workspace.svelte.js';
 	import { can, roleOf } from '#lib/access.js';
+	import { Button } from '#lib/components/ui/button/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { parseQuickAdd } from '#lib/quickAdd.js';
 	import { createQuickTask } from '#lib/quickAddCreate.js';
+	import { firstOf, nearEnd, PAGE } from '#lib/longList.js';
 	import TaskLine from './TaskLine.svelte';
 	import EmptyState from './app/EmptyState.svelte';
 	import CardSkeleton from './app/CardSkeleton.svelte';
@@ -31,6 +33,9 @@
 	let { project, tasks, board, display, loaded, failed = false, reload, emptyTitle, oncreated }: Props = $props();
 
 	let addTitles = $state<Record<string, string>>({});
+	/** Lines drawn per group so far (`longList`). */
+	let limits = $state<Record<string, number>>({});
+	const showMore = (key: string) => (limits[key] = (limits[key] ?? PAGE) + PAGE);
 
 	/** Roles below Bearbeiten may read and comment but not change tasks; the controls stay visible, disabled, with the reason. */
 	const canEdit = $derived(can(roleOf(project), 'addTask'));
@@ -93,10 +98,17 @@
 				</h3>
 			{/if}
 			<ul class="flex flex-col gap-2">
-				{#each group.tasks as task (task.id)}
+				{#each firstOf(group.tasks, limits[group.key] ?? PAGE) as task (task.id)}
 					<TaskLine {task} {canEdit} {needEdit} chipsBelow description siblings={() => groups.flatMap((g) => g.tasks).map((x) => ({ type: 'task' as const, id: x.id }))} onchanged={reload} />
 				{/each}
 			</ul>
+			{#if group.tasks.length > (limits[group.key] ?? PAGE)}
+				{#key limits[group.key]}
+					<div class="flex justify-center" {@attach nearEnd(() => showMore(group.key))}>
+						<Button variant="ghost" size="sm" onclick={() => showMore(group.key)} data-testid="list-more">{t('common.more')}</Button>
+					</div>
+				{/key}
+			{/if}
 			{#if realColumns && group.columnID !== undefined}
 				{@render addRow(group.key, group.columnID, t('board.addTaskIn', { name: group.title ?? t('board.noColumn') }))}
 			{/if}
