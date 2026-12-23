@@ -82,7 +82,7 @@
 				</Badge>
 			</div>
 			{#if u.username}<div class="text-muted-foreground truncate text-xs">{u.username}</div>{/if}
-			<code class="text-muted-foreground block text-[11px] break-all">{u.id}</code>
+			<code class="text-muted-foreground block text-xs break-all">{u.id}</code>
 		</div>
 		</div>
 		<div class="flex flex-wrap items-center gap-1">
