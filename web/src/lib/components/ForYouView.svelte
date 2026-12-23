@@ -269,7 +269,8 @@
 		if (!req || busy.has(item.id)) return;
 		busy = new Set(busy).add(item.id);
 		// Confirmed at once, the card collapses while the server works; a failure brings it back (card E6895483).
-		const key = settleKey.need(item.id);
+		// Keyed by what it settles, so the counters in the sidebar drop with it (card 2ECC9F8C).
+		const key = item.kind === 'question' && item.questionID ? settleKey.question(item.questionID) : item.kind === 'review' && item.taskID ? settleKey.review(item.taskID) : settleKey.need(item.id);
 		const ok = await settle.run(key, t('settle.action', { action: action.label }), () =>
 			attempt(async () => {
 				try {
@@ -279,7 +280,9 @@
 					b.delete(item.id);
 					busy = b;
 				}
-			})
+			}),
+			undefined,
+			item.projectID
 		);
 		if (ok) {
 			needs = needs.filter((n) => n.id !== item.id);
@@ -367,7 +370,7 @@
 		{#if item.actions.length > 0 && (who?.kind !== 'review' || mayDecideReview(who.assigneeID, auth.user?.id, roleIn(item.projectID)))}
 			{@const free = item.actions.length === 1 && item.actions[0].requiresInput && item.actions[0].inputField === 'answer'}
 			{#if item.kind === 'question' && item.questionID && item.options.length > 0}
-				<QuestionAnswer bare id={item.questionID} prompt={item.title} options={item.options} onanswered={(ok) => answered(item, ok)} />
+				<QuestionAnswer bare id={item.questionID} projectID={item.projectID} prompt={item.title} options={item.options} onanswered={(ok) => answered(item, ok)} />
 			{:else if free}
 				<form class="flex gap-2" onsubmit={(e) => { e.preventDefault(); void run(item, item.actions[0]); }}>
 					<Input class="min-w-0 flex-1" placeholder={t('forYou.answerPlaceholder')} aria-label={t('forYou.answerPlaceholder')} bind:value={texts[item.id]} />
