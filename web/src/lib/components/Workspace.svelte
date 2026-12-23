@@ -9,8 +9,7 @@
 	import { attempt, notice } from '#lib/notice.svelte.js';
 	import { buildPath, parseRoute, ROUTE_TITLES, type ProjectSub, type Route, type RouteView } from '#lib/routing.js';
 	import CirclePlus from '@lucide/svelte/icons/circle-plus';
-	import Search from '@lucide/svelte/icons/search';
-	import { AREAS, AREA_START, areaOf, type Area } from '#lib/areas.js';
+	import { AREAS, PHONE_AREAS, AREA_START, areaOf, type Area } from '#lib/areas.js';
 	import { primeArea } from '#lib/areaPrime.js';
 	import { rememberRecent } from '#lib/recentProjects.js';
 	import { ui } from '#lib/ui.svelte.js';
@@ -36,6 +35,7 @@
 	import FolderOpen from '@lucide/svelte/icons/folder-open';
 	import PanelLeft from '@lucide/svelte/icons/panel-left';
 	import Plus from '@lucide/svelte/icons/plus';
+	import Search from '@lucide/svelte/icons/search';
 	import Sparkles from '@lucide/svelte/icons/sparkles';
 	import AssistantPanel from './assistant/AssistantPanel.svelte';
 	import { sideAssistant } from '#lib/sideAssistant.svelte.js';
@@ -222,8 +222,6 @@
 		if (e.key === '?') shortcutsOpen = true;
 		else ui.quickAdd = true;
 	}
-	/** Phone tab bar: without search, which sits top right (too tight with it). */
-	const PHONE_TABS = AREAS.filter((a) => a !== 'search');
 </script>
 
 <svelte:window {onkeydown} />
@@ -283,17 +281,6 @@
 			<div class="ml-auto flex shrink-0 items-center gap-[min(0.25rem,4px)]">
 				<!-- Phone: "Assistent" opens the column full screen (concept 10.4); desktop has the switch in the sidebar. Always with the word (the
 				     sparkles alone are "Für dich" in the tab bar): where the project toolbar or a screen below 375 px needs the room, the symbol goes. -->
-				<!-- Phone: search moved out of the tab bar, which was too tight (Lino 23.12.). -->
-				<button
-					type="button"
-					class="text-foreground focus-visible:ring-ring/60 hover:bg-accent inline-flex size-[min(2.5rem,40px)] items-center justify-center rounded-full outline-none focus-visible:ring-2 menu:hidden"
-					aria-label={t('area.search')}
-					aria-current={areaOf(view) === 'search' ? 'page' : undefined}
-					data-testid="header-search"
-					onclick={() => go(AREA_START.search)}
-				>
-					<Search class="size-5" aria-hidden="true" />
-				</button>
 				<button
 					type="button"
 					class={['text-ui-accent-ink focus-visible:ring-ring/60 hover:bg-ui-accent-soft inline-flex min-h-[min(2.5rem,40px)] min-w-[min(2.5rem,40px)] items-center justify-center gap-1.5 rounded-full border text-sm font-semibold outline-none focus-visible:ring-2', projectToolbar ? 'px-[min(0.625rem,10px)]' : 'px-[min(0.75rem,12px)] max-[374px]:px-[min(0.625rem,8px)]', !ui.sidebarCollapsed && 'menu:hidden']}
@@ -303,6 +290,12 @@
 				>
 					<Sparkles class={['size-4', projectToolbar ? 'hidden' : 'max-[374px]:hidden']} aria-hidden="true" />{t('assistantChat.open')}
 				</button>
+				<!-- Phone: the search has no place in the bar; the project toolbar needs the whole header. -->
+				{#if !projectToolbar}
+					<Button variant="ghost" size="icon" class="size-[min(2.5rem,40px)] menu:hidden" aria-label={t('area.search')} aria-current={view === 'search' ? 'page' : undefined} data-testid="tab-search" onclick={() => go(AREA_START.search)}>
+						<Search aria-hidden="true" />
+					</Button>
+				{/if}
 				<!-- Phone: "+" lives in the header (UX step 1), a floating button would cover cards, buttons and text. -->
 				<button
 					type="button"
@@ -420,8 +413,8 @@
 			{/if}
 			<div class="grid auto-cols-fr grid-flow-col items-end">
 				<!-- One tab per area (UX concept §3), the talk key in the middle. -->
-				{#each PHONE_TABS as a, i (a)}
-					{#if i === Math.ceil(PHONE_TABS.length / 2)}
+				{#each PHONE_AREAS as a, i (a)}
+					{#if i === PHONE_AREAS.length / 2}
 						<div class="flex min-w-0 justify-center">{#if !ui.wide}<PhoneEntryButton variant="bar" />{/if}</div>
 					{/if}
 					{@render tabButton(a, a === 'forYou' ? { count: workspace.forYouCount, blocking: workspace.blockingCount, reviews: 0 } : undefined, a === 'projects' ? workspace.chatUnread?.total ?? 0 : 0)}

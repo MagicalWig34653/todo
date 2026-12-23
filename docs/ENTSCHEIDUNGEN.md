@@ -1410,7 +1410,7 @@ Die Fortschrittsstriche standen unten in „Details“ und am Handy hinter „We
 
 - Akzent fest orange, Ampelfarben als Statusfarben; Farbwahl und Leuchteffekt entfallen. PWA und Vorab-Skript ignorieren gespeicherte Werte und senden `orange`/`off`; Server und MCP nehmen die Felder weiter an (offen).
 - „Aufgabe erstellen“ steht oben rechts statt in der Seitenleiste.
-- Am Handy keine Leiste oben: die Tasten sitzen oben rechts und scrollen mit. Die Suche zog aus der Tableiste nach oben rechts, damit die Tabs Platz haben (Auslegung der Session zu „Tabbar zu gequetscht“).
+- Am Handy keine Leiste oben: die Tasten sitzen oben rechts und scrollen mit. Die Suche sitzt oben rechts statt in der Tableiste (#291, zusammen mit „Jetzt“), damit die Tabs Platz haben.
 - Die Taste in Umschaltern ist eckig wie ihr Rahmen.
 
 ## 23.12.2026: CI baut einmal, Tests in vier Gruppen (Karte 87DEF800, f-e43c1b9b)

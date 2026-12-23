@@ -188,7 +188,9 @@ test('phone: tab bar with the areas, no drawer, "Projekte" shows recent projects
 	await page.goto(`/project/${projectID}`);
 	await expect(page.getByRole('heading', { name: 'Gartenhaus' }).first()).toBeVisible();
 	await page.goto('/for-you');
-	await expect(tabbar().getByRole('button')).toHaveText(['Übersicht', /Für dich/, 'Jetzt', /Sprechen/, 'Aufgaben', 'Projekte']);
+	await expect(tabbar().getByRole('button')).toHaveText(['Übersicht', /Für dich/, /Sprechen/, 'Aufgaben', 'Projekte']);
+	// The search has no place in the bar and sits in the header.
+	await expect(page.getByTestId('app-header').getByRole('button', { name: 'Suche' })).toBeVisible();
 	await expect(page.getByRole('button', { name: 'Menü', exact: true })).toHaveCount(0);
 	await expect(page.getByRole('button', { name: 'Seitenleiste öffnen' })).toHaveCount(0);
 	await expect(page.getByTestId('app-header').getByTestId('fab')).toBeVisible();
@@ -196,7 +198,7 @@ test('phone: tab bar with the areas, no drawer, "Projekte" shows recent projects
 	// No bar on top (Lino 23.12.): the actions sit top right on the page and scroll away with it; search moved up to give the tabs air.
 	const top = page.getByTestId('app-header');
 	expect(await top.evaluate((el) => [getComputedStyle(el).position, getComputedStyle(el).borderBottomWidth, getComputedStyle(el).backgroundColor])).toEqual(['static', '0px', 'rgba(0, 0, 0, 0)']);
-	await expect(top.getByTestId('header-search')).toHaveAccessibleName('Suche');
+	await expect(top.getByTestId('tab-search')).toHaveAccessibleName('Suche');
 	for (const tab of await tabbar().locator('[data-testid^="tab-"]').all()) expect((await tab.boundingBox())!.width).toBeGreaterThanOrEqual(56);
 	await tabbar().getByRole('button', { name: 'Projekte' }).click();
 	await expect(page).toHaveURL(/\/projects$/);

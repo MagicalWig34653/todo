@@ -57,7 +57,7 @@ final class MCPAccountToolsTests: XCTestCase {
         try await fixture { f, access in
             let first = try await self.call(f, "get_settings", [:], access)
             let ids = (((first.json as? [String: Any])?["dashboard"] as? [String: Any])?["widgets"] as? [[String: Any]])?.compactMap { $0["id"] as? String }
-            XCTAssertEqual(ids?.first, "greeting"); XCTAssertEqual(ids?.count, 8)
+            XCTAssertEqual(ids?.first, "greeting"); XCTAssertEqual(ids?.count, 9)
             let layout: [[String: Any]] = [["id": "flow", "visible": true, "size": "large"], ["id": "activity", "visible": false, "size": "small"]]
             let u = try await self.call(f, "update_settings", ["revision": 0, "dashboardWidgets": layout], access)
             XCTAssertFalse(u.isError, u.text)

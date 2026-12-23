@@ -2,7 +2,7 @@
 
 ## 23.12.2026: Linos Notizen zu Akzent und Seitenhülle, Nachforderung Katalog (`92A55DE9`, f-04a811c8, Branch `brain/v2-catalog-followup`; kein Deploy)
 
-- Fester Akzent ohne Leuchteffekt, „Aufgabe erstellen“ oben rechts, am Handy keine obere Leiste, Suche oben rechts, eckige Umschalter-Taste.
+- Fester Akzent ohne Leuchteffekt, „Aufgabe erstellen“ oben rechts, am Handy keine obere Leiste, eckige Umschalter-Taste (Suche aus der Tableiste in den Kopf kam gleichzeitig aus #291 und wurde übernommen).
 - `ui/tabs` („Reiter“) ist neu aus dem Stand der Projektreiter gebaut und in `ProjectPage` und `TasksView` eingesetzt (eckige Taste, Pfeiltasten auch in den Projektreitern).
 - Neuer Baustein `ui/radio`; „Überfällig“ und Rauten auf dunklem Glas und dunklen Karten über die Farben aus #289 lesbar; Lädt/Leer/Fehler nicht mehr breiter als die Nachbarn.
 - Offen: `radio` noch auf keiner Seite (`ProjectSelectionPicker`), Abstände auf den Seiten selbst, Server/MCP nehmen `accent`/`glow` noch an.
@@ -104,6 +104,8 @@
 
 - Übersicht aus Katalogbausteinen (Punktschirm mit Woche/Monat/Jahr, Striche je Projekt, Ring), Handy/Tablet/Rechner; neu `ui/dial` und `donePerDay`.
 - Davor: Hellgrau als Standard-Hell (PR #254), Orange als Akzent mit fester Sprechtaste und Handy-Leiste.
+- Nacharbeit nach der Abnahme (23.12.): Diagramm mit Datumsachse, Legende, Heute-Marke, Geplant und Zu spät; Zahlen im Schirm, Zeitraum im Kopf; Kasten „Für dich“; Projektzeilen mit „Wartet auf dich“ und „N Tage zu spät“, Striche und Ring dunkel wie im Entwurf.
+- Handy-Leiste hat fünf Plätze: „Jetzt“ erreicht man über „Für dich“, die Suche über die Lupe oben. Offen: Linos Blick darauf (ändert die Lage aus `DF6045E5`).
 
 ## 22.12.2026: Bildansicht behält beim Blättern den Fokus; E2E auf `main` wieder grün (f-e04943fc; kein Deploy)
 
