@@ -13,7 +13,7 @@ const shift = (page: Page, testid: string) =>
 
 test('the catalog shows every building block', async ({ page }) => {
 	await open(page);
-	for (const id of ['button', 'card', 'segmented', 'menu-item', 'input', 'select', 'dialog', 'dot-display', 'ticks', 'talk-key', 'empty-state', 'badge', 'status', 'legend', 'switch', 'dial', 'stat-list', 'page-header', 'avatar', 'explainer'])
+	for (const id of ['button', 'card', 'segmented', 'menu-item', 'input', 'select', 'dialog', 'dot-display', 'ticks', 'talk-key', 'empty-state', 'badge', 'status', 'legend', 'switch', 'dial', 'stat-list', 'page-header', 'avatar', 'explainer', 'dot-text'])
 		await expect(page.getByTestId(`block-${id}`)).toBeVisible();
 });
 
@@ -96,6 +96,29 @@ test('the file field takes a file without an error', async ({ page }) => {
 	await field.setInputFiles({ name: 'angebot.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4') });
 	expect(await field.evaluate((el: HTMLInputElement) => el.files?.[0]?.name)).toBe('angebot.pdf');
 	expect(errors).toEqual([]);
+});
+
+test('large figures and titles use the dot font from our own server', async ({ page, baseURL }) => {
+	const fonts: string[] = [];
+	page.on('request', (request) => request.resourceType() === 'font' && fonts.push(request.url()));
+	await open(page);
+	const title = page.getByTestId('block-page-header').getByRole('heading', { level: 2 }).last();
+	await title.scrollIntoViewIfNeeded();
+	expect(await title.evaluate((el) => getComputedStyle(el).fontFamily)).toMatch(/^"?Doto Variable/);
+	await expect.poll(() => fonts.some((url) => url.includes('doto-latin-ext-full'))).toBe(true);
+	expect(fonts.some((url) => url.includes('doto-latin-full'))).toBe(true);
+	expect(fonts.filter((url) => new URL(url).origin !== new URL(baseURL!).origin)).toEqual([]);
+	// Doto's colon looks like a cross: two round dots are drawn, the text stays an ordinary colon.
+	await expect(title).toContainText('14:30');
+	await expect(title.locator('[data-slot="dot-colon"]')).toHaveCount(1);
+});
+
+test('a long title in the dot font wraps on a narrow phone', async ({ page }) => {
+	await page.setViewportSize({ width: 360, height: 780 });
+	await open(page);
+	for (const title of await page.getByTestId('block-page-header').getByRole('heading', { level: 2 }).all())
+		expect(await title.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+	expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
 });
 
 test.describe('touch', () => {
