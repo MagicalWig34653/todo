@@ -5,7 +5,7 @@ export const deDashboard = {
 	'dash.evening': 'Guten Abend, {name}',
 	'dash.openCount': '{count} offene Aufgaben',
 	'dash.openCountOne': '1 offene Aufgabe',
-	'dash.noTasks': 'noch keine Aufgaben',
+	'dash.noTasks': 'Noch keine Aufgaben',
 	'dash.overdueCount': '{count} überfällig',
 	'dash.customize': 'Anpassen',
 	'dash.done': 'Fertig',
