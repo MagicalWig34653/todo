@@ -12,6 +12,8 @@ import { waitForStableVisuals } from './support/visuals';
 //   DEMO_SHOTS=1 npx playwright test e2e/review-variants-demo.spec.ts --project=chromium
 // The pictures are the invented example graphics of the design draft (docs/screenshots/review-variants/entwurf/bilder); they go
 // through the real attachment upload. Output: docs/screenshots/review-variants/beispiele/.
+// Reviews are handled on the project's overview tab (the account-wide overview page is gone).
+let overviewPath = '';
 const HERE = dirname(fileURLToPath(import.meta.url));
 const OUT = resolve(HERE, '../../docs/screenshots/review-variants/beispiele');
 const IMAGES = resolve(HERE, '../../docs/screenshots/review-variants/entwurf/bilder');
@@ -51,7 +53,7 @@ async function snap(page: Page, name: string, target?: Locator) {
 }
 const rowOf = (page: Page, title: string) => page.getByTestId('cc-reviews').getByTestId('review-row').filter({ hasText: title });
 async function openReviews(page: Page) {
-	await page.goto('/overview');
+	await page.goto(overviewPath);
 	await page.getByTestId('cc-section-reviews').click();
 	await expect(page.getByTestId('review-toolbar')).toBeVisible();
 }
@@ -74,6 +76,7 @@ test.beforeAll(async ({ browser }) => {
 	desktop = await signedInPage(browser, 'Lino');
 	await desktop.setViewportSize({ width: 1280, height: 1000 });
 	const projectID = (await post<{ id: string }>('/v1/projects', { name: 'ShowerNow' })).id;
+	overviewPath = `/project/${projectID}/overview`;
 	await desktop.goto(`/project/${projectID}`);
 	if (!(await desktop.getByTestId('project-tabs').isVisible())) {
 		await desktop.getByTestId('display-menu').click();
@@ -144,7 +147,7 @@ test('desktop: list with three picture variants, card detail, text variants', as
 });
 
 test('phone: list and text variants', async () => {
-	await phone.goto('/overview');
+	await phone.goto(overviewPath);
 	await phone.getByTestId('cc-section-reviews').click();
 	await expect(phone.getByTestId('review-toolbar')).toBeVisible();
 	const maps = rowOf(phone, MAPS);
@@ -172,7 +175,7 @@ test('desktop: after the choice (picture variant), with the undo bar', async () 
 });
 
 test('phone: after the choice (text variant), with the undo bar', async () => {
-	await phone.goto('/overview');
+	await phone.goto(overviewPath);
 	await phone.getByTestId('cc-section-reviews').click();
 	await expect(phone.getByTestId('review-toolbar')).toBeVisible();
 	const text = rowOf(phone, PROVIDERS);

@@ -147,7 +147,7 @@ test('bulk review bar: one multi-line note for the selected reviews is saved', a
 	const prefs = (await (await page.request.get(url)).json()) as { revision: number };
 	const switched = await page.request.patch(url, { data: { revision: prefs.revision, mode: 'management' } });
 	expect(switched.status(), await switched.text()).toBe(200);
-	await page.goto('/overview');
+	await page.goto(`/project/${projectID}/overview`);
 	await page.getByTestId('cc-section-reviews').click();
 	const row = page.getByTestId('cc-reviews').getByTestId('review-row').filter({ hasText: 'Sammelnotiz' });
 	await row.getByTestId('review-select').check();

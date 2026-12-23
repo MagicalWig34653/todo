@@ -18,6 +18,7 @@ import { waitForStableVisuals } from './support/visuals';
 // review chat). The second connection ("other") has no mandate: its comment labelled "brain" must not count. A review that the
 // mandated connection requested itself is never recommended by it. No database access, everything goes through REST/OAuth/MCP.
 const SHOTS = resolve(dirname(fileURLToPath(import.meta.url)), '../../docs/screenshots/reviews-bulk');
+let overviewPath = '';
 test.describe.configure({ mode: 'serial' });
 let page: Page;
 let mcpApi: APIRequestContext;
@@ -54,7 +55,7 @@ const box = (n: number) => row(n).getByTestId('review-select');
 const bar = () => page.getByTestId('review-bulk-bar');
 const count = () => page.getByTestId('review-bulk-count');
 async function openReviews() {
-	await page.goto('/overview');
+	await page.goto(overviewPath);
 	await page.getByTestId('cc-section-reviews').click();
 	await expect(page.getByTestId('review-toolbar')).toBeVisible();
 }
@@ -75,6 +76,7 @@ test.beforeAll(async ({ browser }) => {
 	page = await signedInPage(browser, 'Sammel Tester');
 	mcpApi = await request.newContext({ baseURL: test.info().project.use.baseURL });
 	const project = await post<{ id: string }>('/v1/projects', { name: 'Sammelprojekt' });
+	overviewPath = `/project/${project.id}/overview`;
 	brain = await connect('Brain-Verbindung', project.id);
 	other = await connect('Andere Verbindung', project.id);
 	for (let n = 1; n <= N; n++) {
@@ -310,7 +312,8 @@ test('layout: 390 px mobile and dark mode (bar, confirmation, result); no horizo
 	await page.getByTestId('review-select-all').check();
 	await expect(bar()).toBeVisible();
 	await noOverflow('selection');
-	// The bar sits inside the viewport and its buttons are reachable (tap size).
+	// The bar sits inside the viewport and its buttons are reachable (tap size). On the project page it sticks once the list is in view.
+	await bar().scrollIntoViewIfNeeded();
 	const b = await bar().boundingBox();
 	expect(b!.y + b!.height).toBeLessThanOrEqual(844);
 	for (const id of ['review-bulk-accept', 'review-bulk-changes']) {
