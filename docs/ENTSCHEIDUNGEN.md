@@ -1346,3 +1346,9 @@ Konzept `docs/konzept-regelwerk.md`, noch nicht gebaut; F1–F7 darin entscheide
 - In der Aufgabenzeile steht der Status als reiner Text mit Zeichen (`plain`), ohne Chipfläche. Grund: Er ist dort nicht anklickbar und darf nicht so aussehen (Abnahmekriterium B8 aus dem Kartenfenster).
 - Verspätete Punkte im Punkte-Display sind Rauten, geplante sind Ringe. Grund: auch ohne Farbe unterscheidbar.
 - Die große, dünne Seitenüberschrift gilt für alle Seiten (ein `PageHeader`, keine zweite Fassung). Grund: jede Sache gibt es in der Oberfläche einmal.
+
+## 23.12.2026: Sprungknöpfe der Einstellungen brechen um; E2E in Actions (Karte D4415A81, f-55fc57ff)
+
+- Die Sprungknöpfe am Handy dürfen umbrechen (`whitespace-normal`). Grund: „Daten & Datenschutz“ schob bei 320 px und 200 % Schrift die Seite seitlich (`voice-privacy` rot).
+- Volle E2E für PR #264 lief in GitHub Actions mit einem vorübergehenden Branch-Workflow, der vor dem Merge entfernt wurde. Grund: lokal kein Testplatz, und für main gab es kein veröffentlichtes Image.
+

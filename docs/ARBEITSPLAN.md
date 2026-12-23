@@ -1,14 +1,12 @@
 # Arbeitsplan
 
-## Checkpoint 22.12.2026 – Design v2, Einstellungen und Zugriff (`D4415A81`, f-db3e960b, Branch `brain/v2-settings`)
+## Checkpoint 23.12.2026 – Design v2, Einstellungen und Zugriff (`D4415A81`, f-55fc57ff)
 
-PR [#264](https://github.com/MagicalWig34653/todo/pull/264) offen, CI auf `9e048ef7` grün, vitest 1695, svelte-check 0 Fehler. **Nicht gemergt:** die betroffenen Browser-Tests sind nicht vollständig gelaufen, weil die `sparsam`-Warteschlange (23.12. ab ca. 00:00 über 20 Wartende) länger war als die 20 Minuten, die ein Vordergrundlauf der Headless-Sitzung lebt.
+PR [#264](https://github.com/MagicalWig34653/todo/pull/264) mit main zusammengeführt und gemergt; kein Server-Deploy. Volle E2E (GitHub Actions, ubuntu-24.04, Image aus dem Branch, Stand `cd427ba6`, Lauf 51267757244): 190 Läufe, 9 rot; dieselben 9 sind auf main ohne den PR rot (Vergleichslauf 51274604865). `deploy-variant-a` grün.
 
-- Vor dem Umstieg auf `ui/switch` gelaufen: `settings-hub` 11/11, `permissions` 8/8, `brain-mandate` 10/10, `settings-pages` 16/20 (Bildtest brach beim Handy ab, behoben; 3 Tests danach nicht gelaufen).
-- Offen, in dieser Reihenfolge: `settings-pages brain-mandate mandate-relogin readability project-groups`, dann `webhook-settings connections github-connect server-settings brain-mandate-auto brain-mandate-deletions`, dann volle E2E.
-- Bilder: `SETTINGS_PAGES_SHOTS=<Ordner> … scripts/web-check.sh settings-pages`. Am Rechner hell/dunkel vorhanden (Stand vor Schalter und Kontenzeile), Handy fehlt ganz.
-- Abnahme (23.12., `Needs changes`): Ladeplatzhalter (B6) und Schalter für die beiden Vollmacht-Optionen (B5, Rest im Katalog-Baustein `ui/checkbox`) sind umgesetzt, main mit Akzent `#ff4f1f` eingemergt (B4). Im Browser noch ungeprüft. Alle Bilder neu aufnehmen (Handy, Rechner; der Bildtest nimmt jetzt auch Tablet 820 px auf) und neben die Vorlage stellen (B2, B3).
-- Danach mergen (selbst, bei grüner CI) und E2E auf `main` ansehen. `AppearanceSettings` folgt nach dem Merge des Übersicht-Branches.
+- Auf main offen (nicht Teil dieser Karte): `menus-and-modes` (3 Browser), `brain-channel`, `attachment-upload`, `for-you`, `sidebar-attention`, `analysis-pages` (Aktivität, Fehlerzustand), `pipeline-overview:webkit`. Die meisten erwarten noch `/for-you` als Startseite (seit PR #269).
+- „Docker publish“ auf main hat für die letzten Merges kein Image gebaut (CI-Läufe wurden durch schnelle Folge-Merges abgebrochen), daher lief auch `e2e.yml` dort nicht.
+- Folgt: `AppearanceSettings` (Karte `0CD494CB`; das Farbschema läuft am Handy seitlich über), runde Ankreuzfelder im Katalog (Karte `92A55DE9`), zwei Namen für die eigene Rolle beim Freigeben (B8).
 
 ## Checkpoint 22.12.2026 – Plätze/Jetzt/Brain/Fluss/Agenten im neuen Stil (`6C4D0654`, f-72ded959)
 
