@@ -164,14 +164,10 @@ test('a plan rewritten before the click is not decided: the message names it, th
 	await page.goto('/for-you');
 	const card = needCard('Plan wird überholt');
 	await expect(card).toContainText('Plan v1');
-	// Freeze the list until the decision is sent, so the click is really based on the old version.
+	// Freeze the list until the decision is sent, so the click is really based on the old version. Not `page.route`: WebKit does
+	// not hand it these requests reliably (see fetchMock.ts), and a slow click then carried the new version.
 	const stale = await (await page.request.get('/v1/feed?limit=30')).json();
-	let frozen = true;
-	await page.route('**/v1/feed**', (r) => (frozen ? r.fulfill({ json: stale }) : r.continue()));
-	await page.route('**/plan/decision', (r) => {
-		frozen = false;
-		return r.continue();
-	});
+	await setMocks(page, [{ url: '/v1/feed', method: 'GET', json: stale, until: '/plan/decision' }]);
 	await writePlan(tasks.race, '1. Zweite Fassung');
 	const sent = await decisionsSent(() => approveBtn(card).click());
 	expect(sent.count).toBe(1);
@@ -180,8 +176,7 @@ test('a plan rewritten before the click is not decided: the message names it, th
 	await expect(page.getByTestId('notice')).not.toContainText('plan_changed');
 	expect((await read(tasks.race)).plan).toMatchObject({ version: 2, state: 'proposed' });
 	await expect(needCard('Plan wird überholt')).toContainText('Plan v2', LIVE);
-	await page.unroute('**/v1/feed**');
-	await page.unroute('**/plan/decision');
+	await clearMocks(page);
 });
 
 test('the overview marks the card of a plan waiting for approval and counts it; updates name the plan events', async () => {
