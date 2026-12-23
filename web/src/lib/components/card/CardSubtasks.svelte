@@ -69,7 +69,7 @@
 						aria-label={s.status === 'done' ? t('tasks.reopen') : t('tasks.done')}
 						disabled={!!readOnlyReason}
 						aria-describedby={readOnlyReason ? reasonID : undefined}
-						class={['hit-area rounded-full border-[1.5px]', s.status === 'done' ? 'bg-success border-success text-card bg-none' : 'border-muted-foreground'].join(' ')}
+						class={['hit-area rounded-full border-[1.5px]', s.status === 'done' ? 'bg-success-fill border-success-fill text-card bg-none' : 'border-muted-foreground'].join(' ')}
 						onclick={() => toggle(s)}
 					>
 						{#if s.status === 'done'}<Check class="size-3" aria-hidden="true" />{/if}

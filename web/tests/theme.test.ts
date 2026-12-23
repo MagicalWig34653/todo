@@ -98,6 +98,16 @@ describe('theme store', () => {
 		expect(dom.props.get('--ui-accent')).toBe('#aa0000');
 	});
 
+	it('moves a cached former default orange to the new one and paints it through the token', async () => {
+		const { theme, dom } = await load(server('system', 'orange', 'subtle', 0));
+		dom.store.set('todo.accent', '#ff4f1f');
+		dom.store.set('todo.accentId', 'orange');
+		theme.init();
+		expect(theme.accentId).toBe('orange');
+		expect(theme.accent).toBe('#ff6a1a');
+		expect(dom.props.get('--ui-accent')).toBe('var(--accent-default)');
+	});
+
 	it('offers cream as a light design of its own', async () => {
 		const { theme, dom } = await load(server('cream', 'blue', 'subtle'));
 		await theme.reconcile('u1');
@@ -117,7 +127,7 @@ describe('theme store', () => {
 		dom.store.set('todo.prefsOwner', 'u1');
 		await theme.reconcile('u1');
 		expect(calls.some((c) => c.method === 'PUT')).toBe(false);
-		expect(theme.accent).toBe('#ff4f1f');
+		expect(theme.accent).toBe('#ff6a1a');
 	});
 
 	it('adopts the account values when nothing is pending', async () => {
