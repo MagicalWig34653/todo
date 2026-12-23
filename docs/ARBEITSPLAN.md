@@ -1,9 +1,5 @@
 # Arbeitsplan
 
-## Checkpoint 24.12.2026 – Linos Anmerkungen zu Listen und Handy-Leiste (`EFFE3B3A`, f-ec250545)
-
-Obere Handy-Leiste entfernt, ihre Tasten stehen unten (siehe STATUS 24.12.). Nächster Schritt: Linos Blick auf die Bilder an der Karte.
-
 ## Checkpoint 23.12.2026 – Politurrunde: zuerst das Board (`3B035C44`, f-df12ddf4)
 
 Board, Projektkopf, Seitenleiste und Handy-Leiste folgen dem Entwurf `v3-board-grey`/`ios-app-4`. Nächster Schritt nach Linos Ja: die übrigen Seiten gegen den Katalog vergleichen, dabei `ui-accent` in `tabs`, `switch`, `dial`, Kalender und Pipeline auf die Farbregel umstellen. Die Befunde der ersten Abnahme sind mit PR #304 bearbeitet; offen bleibt Akzentauswahl und Leuchteffekt (PR #298, `92A55DE9`).

@@ -1523,11 +1523,3 @@ Die Fortschrittsstriche standen unten in „Details“ und am Handy hinter „We
 
 - Textfeld (`ui/input`) und Auswahlfeld sind gleich hoch (36 px); `component-catalog.spec.ts` prüft das.
 - Grund: Filterleisten setzen beide nebeneinander, am Handy drückt jeder Pixel das Ergebnis unter die untere Leiste; Auftrag („Textfeld bleibt 36 px“). Auch die flache Form (`flat`, Board) ist 36 px.
-
-## 24.12.2026: Am Handy keine Leiste oben (Karte EFFE3B3A, f-ec250545)
-
-- Bestätigt (Lino 23.12. 10:27, Review CAB3B25F): „Mobile Leiste ganz oben für Assistenten und neue Aufgabe etc soll weg“.
-- Umsetzung: Assistent, „+“ und Konto stehen in der unteren Leiste neben der Sprechtaste; die Zeile oben mit Logo und Lautsprecherlöchern entfällt. Eingeklappt (beim Herunterrollen) zeigt die Leiste wie bisher Bereich, Tagesanzeige mit Sprechtaste und Suche.
-- Ersetzt aus dem Eintrag 23.12. „Board und Rahmen nach dem Entwurf“ (3B035C44): „Assistent am Handy überall im Kopf“, „‚Neue Aufgabe‘ und Assistent sitzen im Kopf“ und das Logo im Handy-Kopf. Grund: Diese Sätze stammen aus der Abnahme und vom Entwurf und widersprechen Linos Anmerkung; am Rechner bleibt alles.
-- Schon vorher erledigt und nicht neu gebaut: eckiger Umschalter Liste/Kalender (PR #290, #305), entzerrte Handy-Leiste mit vier Bereichen und Suche (PR #290, #298, #304).
-

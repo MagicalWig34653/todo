@@ -4,7 +4,7 @@ import { readJSON, writeJSON } from './localPrefs.js';
 import { entryState, type EntryState, type PhoneFocus, type PhoneSettings } from './phoneCall.js';
 
 /**
- * The visible entry "Mit dem Brain sprechen" (card 18ADA170): one state for the sidebar, the phone bar, every open question
+ * The visible entry "Mit dem Brain sprechen" (card 18ADA170): one state for the sidebar, the phone header, every open question
  * and the head of #brain. It decides what a tap does: consent (once per account and device), the conversation screen, or an
  * explanation of what is missing. The conversation itself is `PhoneCallView`; the server decides everything it shows.
  */

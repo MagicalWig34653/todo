@@ -6,7 +6,7 @@
 	import { initialsOf } from '#lib/access.js';
 
 	/**
-	 * The account: the settings key at the bottom of the device rail (`rail`) or the key with the initials in the bottom bar of the phone. One click
+	 * The account: the settings key at the bottom of the device rail (`rail`) or the key with the initials in the phone header. One click
 	 * opens the settings (UX concept §3/§4, no account popover). What the popover held lives there: appearance,
 	 * permissions, administration, help, team invitations and "Abmelden".
 	 */

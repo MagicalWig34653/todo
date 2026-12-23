@@ -5,13 +5,10 @@ const read = (path: string) => readFileSync(new URL(`../src/${path}`, import.met
 const parts = 'lib/components';
 
 // Acceptance of the board and the frame around every page (card 3B035C44, Lino 23.12. 16:10).
-describe('rail and phone bar', () => {
-	it('the rail shows the two-row logo, not the simplified tab icon', () => {
-		expect(read(`${parts}/Sidebar.svelte`)).toContain('src="/logo.svg?v=3"');
-		expect(read(`${parts}/Sidebar.svelte`)).not.toContain('favicon.svg');
-	});
-	it('the phone has no bar at the top (Lino 23.12. 10:27)', () => {
-		expect(read(`${parts}/Workspace.svelte`)).not.toContain('<header');
+describe('rail and phone head', () => {
+	it.each(['Sidebar', 'Workspace'])('%s shows the two-row logo, not the simplified tab icon', (name) => {
+		expect(read(`${parts}/${name}.svelte`)).toContain('src="/logo.svg?v=3"');
+		expect(read(`${parts}/${name}.svelte`)).not.toContain('favicon.svg');
 	});
 	it('a new task starts right below the talk key, and nowhere else on a wide screen', () => {
 		expect(read(`${parts}/Sidebar.svelte`)).toMatch(/<PhoneEntryButton variant="rail" \/>\s*<NewTaskKey \/>/);
@@ -20,9 +17,9 @@ describe('rail and phone bar', () => {
 	it('the talk key says in a word what is missing, not only with a dot', () => {
 		expect(read(`${parts}/PhoneEntryButton.svelte`)).toMatch(/short=\{hasNote \? t\(`phone\.button\.short\.\$\{/);
 	});
-	it('the assistant has one place on the phone: the bottom bar, on every page', () => {
-		for (const page of ['ProjectPage.svelte', 'Workspace.svelte']) expect(read(`${parts}/${page}`), page).not.toContain('assistant-open-phone');
-		expect(read(`${parts}/PhoneDock.svelte`)).toContain('assistant-open-phone');
+	it('the assistant has one place on the phone: the head, on every page', () => {
+		expect(read(`${parts}/ProjectPage.svelte`)).not.toContain('assistant-open-phone');
+		expect(read(`${parts}/Workspace.svelte`)).toContain('assistant-open-phone');
 	});
 });
 

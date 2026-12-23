@@ -114,22 +114,25 @@ test('explanations: one sentence, the rest behind "Mehr erfahren" (Brain-Vollmac
 	await expect(head).toContainText('Ziehen verschiebt den Start');
 });
 
-test('phone: the plus button sits in the bottom bar and covers no content', async () => {
+test('phone: the plus button sits in the header and covers no content', async () => {
 	await page.setViewportSize(PHONE);
 	for (const scheme of ['light', 'dark'] as const) {
 		await page.emulateMedia({ colorScheme: scheme });
 		for (const path of ['/for-you', `/project/${ids.project}/list`]) {
 			await page.goto(path);
-			const fab = page.getByRole('navigation', { name: 'Hauptnavigation' }).getByTestId('fab');
+			const fab = page.getByTestId('fab');
 			await expect(fab).toBeVisible();
-			// At the end of the page the content ends above the bar.
-			await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-			await expect
-				.poll(() => page.evaluate(() => document.querySelector('main')!.getBoundingClientRect().bottom - document.querySelector('[data-testid="phone-dock"]')!.getBoundingClientRect().top - parseFloat(getComputedStyle(document.querySelector('main')!).paddingBottom)))
-				.toBeLessThanOrEqual(1);
+			const header = (await page.getByTestId('app-header').boundingBox())!;
+			const box = (await fab.boundingBox())!;
+			expect(box.y, `${path}: inside the header`).toBeGreaterThanOrEqual(header.y - 1);
+			expect(box.y + box.height, `${path}: inside the header`).toBeLessThanOrEqual(header.y + header.height + 1);
+			// The header belongs to the page and scrolls away with it: nothing stays lying over the content.
+			await page.evaluate(() => window.scrollTo(0, 400));
+			if (await page.evaluate(() => window.scrollY >= 200)) await expect(fab).not.toBeInViewport();
 			await page.evaluate(() => window.scrollTo(0, 0));
+			const nav = page.getByRole('navigation', { name: 'Hauptnavigation' });
+			if (await nav.count()) expect(await nav.locator('[data-testid="fab"]').count()).toBe(0);
 		}
-		await page.goto('/for-you');
 		await fabOpensQuickAdd();
 	}
 	await page.emulateMedia({ colorScheme: 'light' });

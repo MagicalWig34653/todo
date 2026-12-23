@@ -94,7 +94,7 @@ async function lookUp(id: string, query: string): Promise<string> {
 }
 
 async function startCall(consentShot?: string) {
-	// The person is on the phone: the entry sits in the bottom bar of the narrow layout.
+	// The person is on the phone: the entry sits in the header of the narrow layout.
 	await admin.setViewportSize({ width: 390, height: 844 });
 	await admin.goto('/brain');
 	await admin.getByRole('navigation', { name: 'Hauptnavigation' }).getByTestId('phone-entry').click();
