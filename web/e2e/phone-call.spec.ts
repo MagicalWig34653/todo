@@ -139,6 +139,13 @@ async function ask(id: string, said: string, tool: string, args: Record<string, 
 	);
 	await expect.poll(async () => JSON.stringify(await receivedByMock('conversation.item.create'))).toContain(`"${id}"`);
 }
+/** The person says something while the voice plays: the words stop it (a sound alone does not). */
+const talksOver = (id: string) =>
+	provider(
+		{ type: 'input_audio_buffer.speech_started', item_id: id },
+		{ type: 'input_audio_buffer.speech_stopped', item_id: id },
+		{ type: 'conversation.item.input_audio_transcription.completed', item_id: id, transcript: 'Moment, ich habe eine Frage.' }
+	);
 const speaks = (transcript: string) =>
 	provider({ type: 'response.created', response: {} }, { type: 'response.output_audio_transcript.done', transcript }, { type: 'response.done', response: {} });
 
@@ -149,7 +156,12 @@ test('first of all a free question: question and answer stand together, orders a
 	await expect(page.getByTestId('phone-asked')).toHaveText('Du: „Wie steht es um die Startseite?“');
 	await expect(answer).toContainText('Welche Farbe bekommt der Kopf?');
 	await shot('phone-answer');
+	// Nothing goes to the brain unasked: first the question, then the yes of the person (card 484EFAA9).
 	await ask('q2', 'Leg eine Karte an: Fußzeile prüfen.', 'hand_to_brain', { text: 'Karte anlegen: Fußzeile prüfen' });
+	await expect(answer).toContainText('Soll ich dem Brain sagen: „Karte anlegen: Fußzeile prüfen“?');
+	await shot('phone-order-question');
+	await speaks('Soll ich dem Brain sagen: „Karte anlegen: Fußzeile prüfen“?');
+	await ask('q2y', 'Ja, mach das.', 'confirm_handover', {});
 	await expect(answer).toContainText('Verstanden, ich gebe das ans Brain.');
 	await expect(page.getByTestId('phone-asked')).toContainText('Fußzeile prüfen');
 	await shot('phone-order');
@@ -191,14 +203,16 @@ test('Z5 and barge-in: the brain speaks, the person talks over it, the voice sto
 	await expect(screen()).toHaveAttribute('data-playing', 'true');
 	await shot('phone-speaking');
 	const cancelsBefore = (await receivedByMock('response.cancel')).length;
-	await provider({ type: 'input_audio_buffer.speech_started' });
+	await talksOver('b1');
 	await expect(screen()).toHaveAttribute('data-playing', 'false', { timeout: 1_000 });
-	await expect(status()).toHaveText('Ich höre zu');
 	await expect.poll(count('response.cancel')).toBe(cancelsBefore + 1);
 	// OpenAI learns how much was heard (card A7BD2F61), so its history does not hold the rest.
 	const cut = async () => (await receivedByMock('conversation.item.truncate')).at(-1);
 	await expect.poll(cut).toMatchObject({ item_id: 'item_live', content_index: 0 });
 	expect((await cut())?.audio_end_ms).toBeLessThan(3000);
+	// The reply to those words; after it the phone listens again.
+	await provider({ type: 'response.created', response: {} }, { type: 'response.done', response: {} });
+	await expect(status()).toHaveText('Ich höre zu');
 	// Z2: the answer is generated, the phone still plays it.
 	await provider(
 		{ type: 'response.created', response: {} },
@@ -207,10 +221,11 @@ test('Z5 and barge-in: the brain speaks, the person talks over it, the voice sto
 	);
 	await expect(status()).toHaveText('Ich höre zu');
 	await expect(screen()).toHaveAttribute('data-playing', 'true');
-	await provider({ type: 'input_audio_buffer.speech_started' });
+	await talksOver('b2');
 	await expect(screen()).toHaveAttribute('data-playing', 'false', { timeout: 1_000 });
 	await expect.poll(cut).toMatchObject({ item_id: 'item_z2', content_index: 0 });
 	expect((await cut())?.audio_end_ms).toBeLessThan(3000);
+	await provider({ type: 'response.created', response: {} }, { type: 'response.done', response: {} });
 });
 
 test('answer by button: option A, the sentence to repeat, "Ja, speichern" saves with the note "per Telefon"', async () => {
