@@ -1,14 +1,12 @@
 import { expect, test, type Page } from './support/systemprotokolle';
 import { mkdirSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { waitForStableVisuals } from './support/visuals';
 import { chooseMode, inProjectMenu, isChosen, openView } from './support/project';
 
 // The view switch of the project page: board, list, overview, chat and deploy beside each other (card 021B3BA3).
-// Needs a fresh backend database. VIEW_SWITCH_SHOTS=1 writes the pictures to docs/screenshots/view-switch.
+// Needs a fresh backend database. Pictures only with E2E_SHOT_DIR=<folder> (CI: E2E_PICTURES).
 const BOOTSTRAP_TOKEN = process.env.BOOTSTRAP_TOKEN ?? 'dev-bootstrap-only';
-const shots = resolve(dirname(fileURLToPath(import.meta.url)), '../../docs/screenshots/view-switch');
+const shots = process.env.E2E_SHOT_DIR ?? process.env.E2E_PICTURES;
 
 test.describe.configure({ mode: 'serial' });
 let page: Page;
@@ -162,8 +160,8 @@ test('phone: board, list and chat in the switch, the rest in the menu', async ()
 });
 
 test('pictures: light and dark at four widths, with and without a deploy target', async () => {
-	test.skip(!process.env.VIEW_SWITCH_SHOTS, 'only on request');
-	mkdirSync(shots, { recursive: true });
+	test.skip(!shots, 'only on request');
+	mkdirSync(shots!, { recursive: true });
 	for (const scheme of ['light', 'dark'] as const) {
 		await page.emulateMedia({ colorScheme: scheme });
 		for (const [width, height] of [[390, 844], [768, 1000], [1280, 800], [1600, 900]]) {
@@ -172,7 +170,7 @@ test('pictures: light and dark at four widths, with and without a deploy target'
 				await open(projectID);
 				await expect(page.getByTestId('task-item').first()).toBeVisible();
 				await waitForStableVisuals(page);
-				await page.screenshot({ path: `${shots}/${name}-${width}-${scheme}.png` });
+				await page.screenshot({ path: `${shots}/view-switch-${name}-${width}-${scheme}.png` });
 			}
 		}
 	}
