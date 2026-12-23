@@ -1,7 +1,7 @@
 /** Accent colour handling: presets (ids shared with the backend contract), validation and derived tokens. */
 
 /** The main accent for everyone until the person picks another one (Lino 22.12.2026). */
-export const DEFAULT_ACCENT = '#ff4f1f';
+export const DEFAULT_ACCENT = '#ff6a1a';
 export const DEFAULT_ACCENT_ID = 'orange';
 
 export const ACCENT_PRESETS = [
@@ -44,6 +44,14 @@ export function normalizeHex(input: string): string | null {
 	if (/^#[0-9a-f]{6}$/i.test(v)) return v.toLowerCase();
 	const m = /^#([0-9a-f])([0-9a-f])([0-9a-f])$/i.exec(v);
 	return m ? `#${m[1]}${m[1]}${m[2]}${m[2]}${m[3]}${m[3]}`.toLowerCase() : null;
+}
+
+/**
+ * What CSS paints: the default orange goes through its token, which has a Display P3 value (tokens.css). A colour the
+ * person picked stays exactly as it is. Contrast maths keeps using the sRGB hex.
+ */
+export function accentCss(hex: string): string {
+	return hex === DEFAULT_ACCENT ? 'var(--accent-default)' : hex;
 }
 
 type Rgb = [number, number, number];

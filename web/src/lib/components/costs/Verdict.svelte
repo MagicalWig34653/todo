@@ -14,7 +14,7 @@
 	const LAMPS = [
 		{ rating: 'bad', on: 'bg-destructive', icon: X },
 		{ rating: 'medium', on: 'bg-warning', icon: Minus },
-		{ rating: 'good', on: 'bg-success', icon: Check }
+		{ rating: 'good', on: 'bg-success-fill', icon: Check }
 	] as const;
 </script>
 
