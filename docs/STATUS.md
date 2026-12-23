@@ -87,6 +87,7 @@
   - Leiste und Tafel nutzen den gemeinsamen Baustein `web/src/lib/theme/motion.css`: Tasten heben beim Überfahren an, senken beim Drücken ab und federn zurück; Zeilen geben beim Drücken nach; die Tagesanzeige füllt sich beim Laden Strich für Strich. „Bewegung reduzieren“ schaltet alles ab, auf Touch gibt es nur das Drücken.
   - Die eigene Tasten-Bewegung aus `layout.css` entfällt, damit es nur einen Baustein gibt. Die orange Sprechtaste (`ui/talk-key`, Karte `6D4BB1C9`) bewegt sich mit demselben Baustein, auch auf dem Handy.
   - Prüfung: `web/e2e/sidebar-floating.spec.ts` (Bewegungsfall zuerst rot, dann grün).
+- Nachbesserung nach Abnahme (23.12., Branch `brain/todolino-sidebar-abnahme`): Menü- und Projektzeilen, Glocke und die kleinen Tasten bei „Meine Projekte“ heben sich beim Überfahren und sinken beim Drücken (`tactile-row`); überfahrene Zeilen sind in Hell dunkler; ab 1280 px Geräteleiste 84 px mit 16 px Rand wie in der Vorlage, Tafel wie bisher 280 px (Vorlage 236: bei 236 und 256 fiel die Aufgabenzahl in Projektzeilen mit Markierung weg), Inhalt beginnt deshalb bei 404 px statt 360. Prüfungen: `web/tests/design-tokens.test.ts`, `web/e2e/sidebar-floating.spec.ts` (vorher rot).
 
 ## 22.12.2026: Überfahren wieder sichtbar (Karte `2BBC71DF`, f-111eef72; Branch `brain/todolino-sidebar-hover`, kein Deploy)
 

@@ -21,5 +21,5 @@
 		<Mic class="size-5" aria-hidden="true" />
 		{#if warning}<span class="bg-signal ring-background absolute top-0 right-0 size-3 rounded-full ring-2" aria-hidden="true" data-testid="talk-key-warning"></span>{/if}
 	</span>
-	<span class="text-muted-foreground font-mono text-[11px]" aria-hidden="true">{short}</span>
+	<span class="text-muted-foreground font-mono text-[12px]/[16.5px]" aria-hidden="true">{short}</span>
 </button>

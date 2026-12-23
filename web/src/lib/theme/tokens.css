@@ -59,9 +59,9 @@
 	/* Floating navigation (device rail and side panel): solid moulded surfaces, a well for lists, raised keys. */
 	--device-top: #f1f2f4;
 	--device-bottom: #e4e5e8;
-	--device-hover: #fbfbfc;
+	--device-hover: #cbccd0;
 	--device-well: #dadce0;
-	--device-well-hover: #eaebee;
+	--device-well-hover: #c0c2c7;
 	--device-key: #ffffff;
 	--device-key-hover: #eff0f2;
 	--device-hole: #7b7e85;
@@ -91,9 +91,9 @@
 	--primary-top: #3d3e42;
 	--device-top: #efefec;
 	--device-bottom: #e6e6e3;
-	--device-hover: #fcfcfa;
+	--device-hover: #cacac6;
 	--device-well: #e0e0db;
-	--device-well-hover: #eeeeea;
+	--device-well-hover: #c4c4be;
 	--device-key-hover: #f0f0ec;
 	--device-hole: #85857e;
 	--device-key-shadow: inset 0 1px 0 #ffffff, 0 2px 0 #b9b9b3, 0 5px 10px -3px rgb(20 22 26 / 30%);

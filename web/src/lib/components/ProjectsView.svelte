@@ -86,7 +86,7 @@
 	{/if}
 
 	{#if ui.wide && workspace.projects.length > 0}
-		<p class="text-muted-foreground px-2.5 text-sm" data-testid="projects-sidebar-hint">{t('projects.inSidebar')}</p>
+		<p class="text-muted-foreground px-2.5 text-sm" data-testid="projects-sidebar-hint">{t(ui.sidebarCollapsed ? 'projects.inSidebarCollapsed' : 'projects.inSidebar')}</p>
 	{/if}
 	<!-- Phone: the tree is a module of its own. One instance in every case, so its dialog survives the first project.
 	     Desktop: only the dialog, the tree is the sidebar's. -->

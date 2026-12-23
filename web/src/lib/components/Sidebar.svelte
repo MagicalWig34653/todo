@@ -48,7 +48,7 @@
 	const current = $derived(areaOf(view));
 
 	const row =
-		'nav-row tactile-flat flex min-h-10 w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-medium hover:bg-accent';
+		'nav-row tactile-row flex min-h-10 w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-medium hover:bg-accent';
 	/* Speaker holes of the rail: a round field of 7 x 7 dots. */
 	const holes = Array.from({ length: 49 }, (_, i) => [i % 7, Math.floor(i / 7)]).filter(([x, y]) => Math.hypot(x - 3, y - 3) < 3.7);
 
@@ -73,10 +73,10 @@
 
 <nav
 	id="main-nav"
-	class="text-foreground fixed inset-y-2 left-2 z-30 hidden gap-1 menu:flex xl:gap-2"
+	class="text-foreground fixed inset-y-2 left-2 z-30 hidden gap-1 menu:flex xl:inset-y-4 xl:left-4 xl:gap-3"
 	aria-label={t('nav.sidebar')}
 >
-	<div class="device flex w-14 flex-col items-center gap-3 px-0.5 pt-3 pb-3" data-testid="device-rail">
+	<div class="device flex w-14 flex-col items-center gap-3 px-0.5 pt-3 pb-3 xl:w-21 xl:gap-3.5 xl:px-2.5 xl:pt-3.5 xl:pb-4.5" data-testid="device-rail">
 		<img src="/favicon.svg?v=3" alt={t('app.name')} width="48" height="48" class="size-12 shrink-0" />
 		<svg class="size-12 shrink-0 [@media(max-height:640px)]:hidden" viewBox="0 0 54 54" aria-hidden="true">
 			{#each holes as [x, y] (`${x}-${y}`)}
@@ -91,7 +91,7 @@
 	</div>
 
 	{#if !ui.sidebarCollapsed}
-	<!-- Below xl rail and panel together take what the old sidebar took (288 px), so the page keeps its width. -->
+	<!-- Below xl rail and panel together take what the old sidebar took (288 px); from xl the margins and rail of the design template; the panel stays 280 px (there 236), else project rows with a mark lose their task count. -->
 	<div class="device flex w-[13.5rem] min-w-0 flex-col xl:w-70" data-testid="side-panel">
 	<!-- Who is signed in, notifications, sidebar toggle -->
 	<div class="flex items-center gap-2 px-3 pt-3 pb-2">
@@ -102,7 +102,7 @@
 			align="end"
 			bind:open={bellOpen}
 			testid="notifications"
-			class="text-muted-foreground hover:bg-accent relative inline-flex size-8 shrink-0 items-center justify-center rounded-lg"
+			class="tactile-row text-muted-foreground hover:bg-accent relative inline-flex size-8 shrink-0 items-center justify-center rounded-lg"
 			panelClass="w-72"
 		>
 			{#snippet trigger()}
