@@ -12,6 +12,7 @@
 	export interface GalleryImage {
 		id: string;
 		url: string;
+		thumb?: string;
 		label: string;
 		status?: string;
 		commit?: string;
@@ -70,7 +71,7 @@
 						aria-current={i === index}
 						onclick={() => (index = i)}
 					>
-						<img src={image.url} alt="" loading="lazy" class="size-full object-cover object-top" />
+						<img src={image.thumb ?? image.url} alt="" loading="lazy" class="size-full object-cover object-top" />
 					</Button>
 				{/each}
 			</div>

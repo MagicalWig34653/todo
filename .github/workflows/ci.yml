@@ -258,6 +258,8 @@ jobs:
         run: scripts/test-e2e-account-fixtures.sh
       - name: settings.sh (menu, CLI, secrets, atomic write)
         run: scripts/test-settings.sh
+      - name: Speed gate (offline)
+        run: python3 scripts/test-perf-gate.py
       - name: deploy branch file list (settings.sh runtime files)
         run: scripts/test-deploy-branch.sh
       - name: deploy-pull-apply.py starts the branch at the uploaded state

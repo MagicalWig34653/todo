@@ -19,7 +19,10 @@ let package = Package(
     targets: [
         // Attachment preview images (vendored stb, public domain; licenses/stb).
         .target(name: "CThumbnail", exclude: ["stb"]),
+        // Fast gzip for JSON answers (the server's built-in compressor has no level).
+        .target(name: "CGzip", linkerSettings: [.linkedLibrary("z")]),
         .target(name: "TodoKit", dependencies: [
+            "CGzip",
             "CThumbnail",
             .product(name: "Vapor", package: "vapor"),
             .product(name: "Fluent", package: "fluent"),
