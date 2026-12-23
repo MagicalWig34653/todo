@@ -97,7 +97,9 @@ test('tablet: the assistant takes the whole screen and closing it brings the pro
 	await page.getByTestId('assistant-open-phone').or(page.getByTestId('assistant-toggle')).filter({ visible: true }).first().click();
 	const panel = page.getByTestId('assistant-panel');
 	await expect(panel).toBeVisible();
-	expect((await panel.boundingBox())!.width).toBeGreaterThanOrEqual(819);
+	// The whole visible page: Linux browsers reserve a scrollbar gutter beside the 820px viewport.
+	const pageWidth = await page.evaluate(() => document.documentElement.clientWidth);
+	expect((await panel.boundingBox())!.width).toBeGreaterThanOrEqual(pageWidth - 1);
 	await panel.getByTestId('assistant-back').click();
 	await expect(panel).toHaveCount(0);
 	expect((await page.getByTestId('project-content').boundingBox())!.width).toBeGreaterThan(400);
