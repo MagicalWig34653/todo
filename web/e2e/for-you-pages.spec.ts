@@ -149,7 +149,8 @@ test('every kind of entry is on the page', async () => {
 	await expect(page.getByTestId('post-card').first()).toBeVisible();
 	for (const [device, width, height] of SIZES) {
 		await page.setViewportSize({ width, height });
-		expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), `${device}: sideways scrolling`).toBeLessThanOrEqual(0);
+		// Polled: after a resize the layout switches between sidebar and bottom bar a frame later.
+		await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), { message: `${device}: sideways scrolling` }).toBeLessThanOrEqual(0);
 	}
 	await pictures('alle-eintraege', 'Löschantrag, Löschbündel, Zugriffsanfrage, Rückfrage, Reviews, „Überfällig“ und „Blockiert“ (rot, mit Wort), darunter Neuigkeiten.');
 
