@@ -28,6 +28,15 @@ struct CreateSeatSnapshots: AsyncMigration {
     func revert(on db: any Database) async throws { try await db.schema(SeatSnapshot.schema).delete() }
 }
 
+/// MariaDB's TEXT ends at 64 KB; a report with every seat is larger (card 7BBD6482). SQLite has no such limit.
+struct WidenSeatSnapshotPayload: AsyncMigration {
+    func prepare(on db: any Database) async throws {
+        guard let sql = db as? any SQLDatabase, sql.dialect.name == "mysql" else { return }
+        try await sql.raw("ALTER TABLE seat_snapshots MODIFY payload MEDIUMTEXT NOT NULL").run()
+    }
+    func revert(on db: any Database) async throws {}
+}
+
 /// The owner's wish for one queue entry (card 15E7AF83 part 2): "startNow" (instant seat) or "moveFirst" (to the front, priority 1 stays
 /// in front). One row per entry; the Brain reads it with get_seats and the next report drops it once the entry left the queue.
 final class SeatWish: Model, @unchecked Sendable {
@@ -61,6 +70,7 @@ func configureSeats(_ app: Application) {
     app.migrations.add(CreateSeatVisibility())
     app.migrations.add(CreateSeatAssignments())
     app.migrations.add(CreateSeatWishes())
+    app.migrations.add(WidenSeatSnapshotPayload())
 }
 
 struct SeatsHeader: Content, Equatable {

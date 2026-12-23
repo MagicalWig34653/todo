@@ -123,7 +123,7 @@
 
 <li
 	bind:this={box}
-	class={['flex min-w-0 flex-col gap-2 rounded-2xl p-4', blocked ? 'surface-module border-l-4 border-warning' : assignment ? 'surface-module' : 'surface-well']}
+	class={['flex min-w-0 flex-col gap-2 rounded-2xl p-4', blocked || assignment ? 'surface-module' : 'surface-well']}
 	data-testid="seat-tile"
 	data-seat={seat.id}
 	data-state={assignment && !blocked ? 'assigned' : seat.state}

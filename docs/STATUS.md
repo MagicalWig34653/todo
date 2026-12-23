@@ -6,6 +6,15 @@
 - Geschwindigkeitsschranke in `docker-publish.yml` **vor** dem Push (amd64), Offline-Test `scripts/test-perf-gate.py`.
 - Messwerte, Deploy-Fälle und Bilder: `docs/belege/server-speed/`. Offen: vier Leseziele unter Last (Board, große Liste, beide Übersichten; Übersichten brauchen einen Zwischenspeicher), WebP ohne Vorschaubild. Die PWA fragt Listen und Board seit PR #306 schlank; die Seitenzeiten wurden davor gemessen.
 
+## 23.12.2026: Jeder Platz hat im Agenten-Büro eine Figur (Karte `7BBD6482`, f-7ce16daa, PR #310; kein Deploy)
+
+- Server nimmt bis zu 500 Plätze (vorher 24), Nutzlast auf MariaDB `MEDIUMTEXT`, `verdict.waitingSince` wird zu `since`
+  (`contracts/seats.yaml` 1.9.0, Handbuch 1.106.0). Orchestrator auf main (`e0bd69ca`): meldet alle Plätze, „Gerade“ in
+  Alltagssprache; solange der Server alt ist, kürzt er nach Ablehnung auf 24.
+- Prüfungen: `SeatsTests.testEverySeatBeyond24IsStored`, `SeatsSituationTests.testWaitingVerdictKeepsWhenTheWaitBegan`,
+  `web/e2e/now-seats.spec.ts` (mehr als 24 Plätze).
+- Offen: Server-Deploy (Lino). Erst danach zeigt die installierte Mac-App alle Figuren.
+
 ## 23.12.2026: Pillen eckig (Karte `BAF8C338`, f-821bb849; Branch `brain/square-pill-baf8c338`, kein Deploy)
 
 - Marken, Zahlen und Schilder nehmen überall `rounded-tag`; Regeltest in `web/tests/catalog-rules.test.ts`. Bilder des Projektkopfs, Chats und Assistenten und die Katalogbilder neu erzeugt.
@@ -33,6 +42,7 @@
 - Katalogbilder für Linux sind neu; die für den Mac (`*-darwin.png`) zeigen noch den alten Stand (lokale Warteschlange voll), CI prüft nur Linux.
 - Prüfungen: `web/e2e/board-v2.spec.ts`, `project-head.spec.ts`, `navigation.spec.ts`; Helfer für Kopf und Menü in `web/e2e/support/project.ts`.
 - Browsertests auf GitHub (vorübergehender Zweig): alle 194 Läufe am Stand `3c6870da`, zwei rote (`sidebar-attention`, `sidebar-floating`) danach behoben und mit zwölf weiteren grün (Lauf 51378459327 auf `44dd8f83`). Nach dem Zusammenführen mit #291 (Startseite) die 16 berührten Tests erneut (Läufe 51384577857, 51391947345): grün. `dashboard` war dort nur rot, solange das veröffentlichte Backend-Image älter als #291 war. `mobile-wide-card` konnte beim Warten auf nachladende Bilder hängen, die Messung lädt sie jetzt aktiv.
+- Nacharbeit nach der Abnahme (PR #304): doppelreihiges Logo, „+“ unter der Sprechtaste statt „Neue Aufgabe“ oben rechts, Assistent am Handy im Kopf, „Wartet auf dich“ auf der Handy-Karte, „Mac aus“ unter der Sprechtaste, keine Seitenstreifen mehr in „Jetzt“, Einstellungen ohne Orange, unter der Handy-Leiste scheint kein Text mehr durch. Die Startseite lief seit #291 bei 320 px und doppelter Schrift seitlich über und ist behoben. Gesperrte Projekte sind bei einer neuen Aufgabe nicht mehr wählbar. Prüfungen: `web/tests/device-frame.test.ts`, `web/e2e/sidebar-floating.spec.ts`, `web/e2e/assistant.spec.ts`; Browsertests der berührten Seiten: Lauf 51422553815.
 - Offen: Alle übrigen Seiten erst nach Linos Ja zum Board. Einstellungen für Akzentfarbe und Leuchteffekt entfernt PR #298 (`92A55DE9`), das sich in Kopf, Seitenleiste und Projektseite mit diesem Stand überschneidet.
 
 ## 23.12.2026: PWA liest Kartenlisten schlank und nichts doppelt (`39D94974`, f-8c147932, Branch `brain/pwa-lean-lists-39d94974`; kein Deploy)
@@ -77,6 +87,7 @@
 
 - Weniger empfindlich, keine Wiederholungen, ans Brain nur nach Ja, Auskunft aus dem Board-Stand, Zusammenfassung nennt bei Nur-lokal nur die Zahl (`docs/telefon-t2/FREIES-GESPRAECH.md`).
 - Offen: Deploy (Lino), danach neuer Anruf; nicht am echten OpenAI-Dienst gemessen (kein Testschlüssel).
+- Nach der Abnahme (Branch `brain/telefon-abnahme-484efaa9`): `BargeInGate` zählt nur stimmhaften Klang und zieht das eigene Echo ab; „Ja, weitergeben“/„Nein“ zur Rückfrage am Bildschirm; Browsertest zu „Was ist blockiert?“. Messung mit 25 künstlichen Proben: vorher stoppten Tippen, Husten ab 450 ms, „Hm“ und Echo bei −10 dB die Stimme, nachher keine Geräuschprobe; Dazwischenreden weiter nach 420–620 ms. Offen: echter OpenAI-Dienst und echtes Gerät.
 
 ## 22.12.2026: Projektkopf, Projekt-Chat und Assistent im neuen Design (Karte `BAF8C338`, f-412741f9; Branch `brain/v2-project-head`, kein Deploy)
 

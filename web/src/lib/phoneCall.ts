@@ -111,6 +111,8 @@ export interface PhoneView {
 	answer: string | null;
 	/** What was asked for that answer, as the server heard it. */
 	question: string;
+	/** The answer asks whether something should go to the brain: buttons for yes and no. */
+	orderPending: boolean;
 	endReason: string | null;
 	/** The server asked to drop playback (barge-in); a counter so every `stop` is a new event. */
 	stops: number;
@@ -132,6 +134,7 @@ export const initialView = (): PhoneView => ({
 	summary: null,
 	answer: null,
 	question: '',
+	orderPending: false,
 	endReason: null,
 	stops: 0,
 	failure: null,
@@ -175,7 +178,9 @@ export function reduce(view: PhoneView, msg: Record<string, unknown>): PhoneView
 		case 'later':
 			return { ...view, laterCount: view.laterCount + 1 };
 		case 'answer':
-			return typeof msg.text === 'string' ? { ...view, answer: msg.text, question: typeof msg.question === 'string' ? msg.question : '' } : view;
+			return typeof msg.text === 'string' ? { ...view, answer: msg.text, question: typeof msg.question === 'string' ? msg.question : '', orderPending: msg.order === true } : view;
+		case 'order_closed':
+			return { ...view, orderPending: false };
 		case 'summary':
 			return typeof msg.text === 'string' ? { ...view, summary: msg.text } : view;
 		case 'ended': {

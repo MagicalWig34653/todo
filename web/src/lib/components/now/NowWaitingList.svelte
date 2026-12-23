@@ -22,7 +22,7 @@
 </script>
 
 {#if items.length > 0}
-	<ul class="surface-module border-l-signal divide-y overflow-hidden rounded-2xl border-l-4">
+	<ul class="surface-module divide-y overflow-hidden rounded-2xl">
 		{#each uniqueKeys(shown, (w) => w.kind + w.id) as { item: w, key } (key)}
 			<li class="flex flex-col gap-2 px-3 py-2.5 @lg:flex-row @lg:items-center @lg:gap-3" data-testid="now-waiting-item" data-kind={w.kind}>
 				<div class="flex min-w-0 flex-1 gap-2.5">

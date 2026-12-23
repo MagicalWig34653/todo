@@ -512,10 +512,10 @@ input[data-slot='checkbox']:checked {
 
 /* Speaker holes of the device head, a row of dots that fills whatever width is left. */
 .speaker-holes {
-	background: radial-gradient(circle, var(--device-hole) 2.3px, transparent 2.8px) 0 0 / 9px 9px round;
+	background: radial-gradient(circle, var(--device-hole) 2.3px, transparent 2.8px) 0 0 / 9px 9px space;
 }
 
-/* Phone: strip and bar float as glass; the page fades out behind them. */
+/* Phone: strip and bar float as nearly solid glass, so no text shines through; the page fades out behind them. */
 .dock-glass {
 	background: var(--dock-glass);
 	box-shadow: var(--dock-edge);
@@ -524,7 +524,7 @@ input[data-slot='checkbox']:checked {
 	content: '';
 	position: absolute;
 	inset: -1.625rem -1.125rem calc(-0.75rem - var(--safe-bottom));
-	background: linear-gradient(transparent, color-mix(in srgb, var(--device-bottom) 95%, transparent) 45%);
+	background: linear-gradient(transparent, var(--device-bottom) 1.625rem);
 	pointer-events: none;
 }
 .phone-dock > * {
