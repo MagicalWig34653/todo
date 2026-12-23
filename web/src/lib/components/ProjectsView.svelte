@@ -42,15 +42,16 @@
 	let counts = $state<Counts | null>(seenView<Counts>('projects:progress') ?? null);
 	let asked: ReadStamp = { at: 0, writes: 0 };
 	async function loadCounts() {
-		const stamp = (asked = readStamp()).writes;
+		const mine = (asked = readStamp());
 		const next: Counts = {};
 		for (const x of await api.listTasks(undefined, false, { compact: true })) {
 			const c = (next[x.projectID] ??= { done: 0, total: 0 });
 			c.total++;
 			if (x.status === 'done') c.done++;
 		}
+		if (mine !== asked) return; // a newer read is on its way
 		counts = next;
-		rememberView('projects:progress', next, stamp);
+		rememberView('projects:progress', next, mine.writes);
 	}
 	onMount(() => void attempt(loadCounts));
 	// Own changes and live hints both reach the workspace list; the progress is read again only when that list changed.
