@@ -187,15 +187,15 @@ test('kalender: phone and tablet show today and its entries when the month opens
 
 test('kalender: from 1280 px the month is a grid, also with a visible scrollbar', async () => {
 	await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
-	for (const [width, scrollbar] of [[1280, 0], [1280, 17], [1440, 17]] as const) {
+	for (const [width, scrollbar] of [[1280, 0], [1280, 17], [1280, 60], [1440, 17]] as const) {
 		await page.setViewportSize({ width, height: 900 });
 		await page.goto('/tasks/calendar');
-		// Headless browsers hide the scrollbar; a classic one takes this much from the calendar while media queries keep the width.
+		// Headless browsers hide the scrollbar; a classic one (17 px) takes this from the calendar while media queries keep the width.
+		// 60 px stands for a scrollbar plus a wider side column: the month then has less than the 576 px below which it became a list.
 		await page.addStyleTag({ content: `[data-testid="calendar-view"] { padding-right: ${scrollbar}px; }` });
 		await expect(page.getByTestId('calendar-card').first()).toBeVisible();
 		await openMonth();
-		// The case that broke: at 1280 px the scrollbar leaves the month less than the 576 px below which it turns into a list.
-		if (width === 1280 && scrollbar) await expect.poll(async () => (await page.getByTestId('calendar-month').boundingBox())!.width).toBeLessThan(576);
+		if (scrollbar === 60) await expect.poll(async () => (await page.getByTestId('calendar-month').boundingBox())!.width).toBeLessThan(576);
 		const cells = page.getByTestId('calendar-month-cell');
 		await expect.poll(async () => new Set(await cells.evaluateAll((els) => els.slice(0, 7).map((e) => e.getBoundingClientRect().top))).size, `${width}/${scrollbar}: first week in one row`).toBe(1);
 		await expect.poll(clipped, `${width}/${scrollbar}`).toEqual([]);

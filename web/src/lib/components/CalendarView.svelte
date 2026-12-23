@@ -73,6 +73,8 @@
 	let wide = $state(false);
 	/** Below that, where seven columns would cut the titles off: one row per day instead. */
 	const monthList = $derived(phone || (!wide && gridWidth > 0 && gridWidth < 576));
+	/** Today is never cut to "+n more" on phone and tablet. */
+	const showsAll = (day: CivilDay) => monthList || (!wide && sameDay(day, today));
 	const selectedKey = $derived(civilKey(civilOf(anchor)));
 	const shown = $derived(dayView ? weekCols.filter((c) => civilKey(c.day) === selectedKey) : weekCols);
 	const cols = $derived(dayView ? '4rem minmax(0, 1fr)' : '4.25rem repeat(7, minmax(4.5rem, 1fr))');
@@ -446,11 +448,10 @@
 									ondrop={(ev) => drop(ev, { kind: 'allDay', day: cell.day })}
 								>
 									<span class={['self-start rounded-full px-1.5 font-mono text-xs', sameDay(cell.day, today) ? 'bg-signal text-signal-ink font-bold' : 'text-muted-foreground']} aria-current={todayAttr(cell.day)}>{monthList ? heading(cell.day) : cell.day.d}</span>
-									{@const all = monthList || (!wide && sameDay(cell.day, today))}
-									{#each [...cell.allDay, ...cell.timed].slice(0, all ? undefined : MONTH_LIMIT) as e (e.taskID)}
+									{#each [...cell.allDay, ...cell.timed].slice(0, showsAll(cell.day) ? undefined : MONTH_LIMIT) as e (e.taskID)}
 										{@render card(e, 'rounded px-1 py-0.5')}
 									{/each}
-									{#if !all && cell.allDay.length + cell.timed.length > MONTH_LIMIT}
+									{#if !showsAll(cell.day) && cell.allDay.length + cell.timed.length > MONTH_LIMIT}
 										<span class="text-muted-foreground text-xs">{t('calendar.more', { count: cell.allDay.length + cell.timed.length - MONTH_LIMIT })}</span>
 									{/if}
 									{#each cell.due as e (e.taskID)}
