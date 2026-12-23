@@ -121,7 +121,7 @@
 		<ul class="flex flex-col gap-0.5 text-xs" aria-label={t('cc.card.subtasks')} data-testid="oc-subtasks">
 			{#each card.subtasks as s (s.id)}
 				<li class="flex items-center gap-1.5">
-					<span class={['size-1.5 shrink-0 rounded-full', s.status === 'done' ? 'bg-success' : 'bg-muted-foreground/50']} aria-hidden="true"></span>
+					<span class={['size-1.5 shrink-0 rounded-full', s.status === 'done' ? 'bg-success-fill' : 'bg-muted-foreground/50']} aria-hidden="true"></span>
 					<span class={['min-w-0 flex-1 truncate', s.status === 'done' && 'text-muted-foreground line-through']}>{s.title}</span>
 					<span class="text-muted-foreground" data-tabular>{s.progressPercent} %</span>
 				</li>

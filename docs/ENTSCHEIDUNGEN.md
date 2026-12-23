@@ -1376,3 +1376,15 @@ Die Fortschrittsstriche standen unten in „Details“ und am Handy hinter „We
 - Doto für große Zahlen, Prozente, Timer und Seitentitel ab etwa 32 px, sonst Geist. Grund: Lino 22.12. 22:36 („Deine Empfehlung passt“); ersetzt „Doto entfällt“ vom 22.12. 17:24.
 - Eigene Variable `--font-dot` und Klasse `type-dot`; Dateien aus `@fontsource-variable/doto` (latin und latin-ext) im eigenen Build. Grund: austauschbar an einer Stelle, kein fremder Dienst.
 - Doppelpunkt: Das Zeichen bleibt im Text, zwei runde Punkte werden darüber gezeichnet (`ui/dot-text`). Grund: Vorlesen, Kopieren und Suchen bleiben unverändert. Gilt auch für Doppelpunkte in Seitentiteln.
+
+## 23.12.2026: Toddler-Farben mit Display P3 (Karte 765AE306, f-dd716077)
+
+- Bestätigt (Lino 23.12.2026: „P3 sieht super aus. bitte so einbauen“): neue Werte für Orange, Sprechtaste, Rot, Grün,
+  Gelb; sRGB als Grundwert, P3 per `@media (color-gamut: p3)`; eine selbst gewählte Akzentfarbe bleibt. Werte: `docs/GESTALTUNG.md`.
+- Grüne Schrift auf Hell bleibt `#0c5c30`; `#17834a` gilt nur für Punkte, Haken und Flächen (`--ok-fill`). Grund: als
+  Schrift nur 3,1–4,8:1.
+- Zahlen „überfällig“ sind rote Schrift (`text-destructive`) statt Punktfarbe. Grund: `#d4213a` ist als Schrift auf
+  dunklen Flächen zu schwach (ab 2,4:1).
+- Das Punkte-Display setzt Rot und Grün selbst auf die Werte für Schwarz, auch im hellen Design.
+- Die Voreinstellung wird über `--accent-default` gemalt, nicht als fester Hex-Wert; nur so greift P3 trotz Inline-Stil.
+  Ein gespeicherter Vorgabe-Name zählt mehr als die zwischengespeicherte Farbe, damit das alte Orange nicht als eigene Wahl hängen bleibt.

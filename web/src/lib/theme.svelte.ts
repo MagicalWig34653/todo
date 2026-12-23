@@ -3,6 +3,7 @@ import {
 	DEFAULT_ACCENT,
 	DEFAULT_ACCENT_ID,
 	DEFAULT_GLOW,
+	accentCss,
 	accentTokens,
 	isGlow,
 	isPresetId,
@@ -75,9 +76,10 @@ class Theme {
 		if (mode === 'light' || mode === 'cream' || mode === 'dark') this.mode = mode;
 		const hex = normalizeHex(read(K.accent) ?? '');
 		if (hex) {
-			this.accent = hex;
+			// A stored preset id wins over the cached colour: the preset's value may have changed since (default orange).
 			const id = read(K.accentId);
-			this.accentId = isPresetId(id) && presetHex(id) === hex ? id : 'custom';
+			this.accentId = isPresetId(id) ? id : 'custom';
+			this.accent = isPresetId(id) ? presetHex(id) : hex;
 		}
 		const glow = read(K.glow);
 		if (isGlow(glow)) this.glow = glow;
@@ -271,11 +273,12 @@ class Theme {
 		if (this.transparency === 'reduced') root.dataset.transparency = 'reduced';
 		else delete root.dataset.transparency;
 		const t = accentTokens(this.accent, this.dark);
-		root.style.setProperty('--ui-accent', t.primary);
+		const primary = accentCss(t.primary);
+		root.style.setProperty('--ui-accent', primary);
 		root.style.setProperty('--ui-accent-foreground', t.foreground);
-		root.style.setProperty('--ui-accent-ink', t.ink);
-		root.style.setProperty('--ui-accent-soft', `color-mix(in srgb, ${t.primary} ${this.dark ? 18 : 9}%, var(--background))`);
-		root.style.setProperty('--glow-color', t.ink === t.primary ? t.primary : t.ink);
+		root.style.setProperty('--ui-accent-ink', accentCss(t.ink));
+		root.style.setProperty('--ui-accent-soft', `color-mix(in srgb, ${primary} ${this.dark ? 18 : 9}%, var(--background))`);
+		root.style.setProperty('--glow-color', accentCss(t.ink));
 	}
 }
 

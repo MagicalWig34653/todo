@@ -656,7 +656,7 @@
 			{@render targetPicker(transferring)}
 			<div class="min-w-0 flex-1 text-sm [overflow-wrap:anywhere] max-sm:basis-full">
 				{#if comparison}
-					<p class="flex items-center gap-2 font-semibold"><span class="bg-success size-2 shrink-0 rounded-full" aria-hidden="true"></span>
+					<p class="flex items-center gap-2 font-semibold"><span class="bg-success-fill size-2 shrink-0 rounded-full" aria-hidden="true"></span>
 						{t('deploy.variant.connection', { host: target.host + (target.basePath ? `/${target.basePath.replace(/^\//, '')}` : '') })}
 					</p>
 					{#if source}
