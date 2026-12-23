@@ -14,7 +14,7 @@ final class PreferencesTests: XCTestCase {
         XCTAssertEqual(first.status, .ok)
         XCTAssertEqual(first.body?["revision"] as? Int, 0)
         XCTAssertNil(first.body?["updatedAt"] as? String)
-        XCTAssertEqual((first.body?["appearance"] as? [String: Any])?["accent"] as? String, "blue")
+        XCTAssertEqual((first.body?["appearance"] as? [String: Any])?["accent"] as? String, "orange")
         let put = try await t.json(.PUT, "/v1/me/preferences", doc(), token: a.session)
         XCTAssertEqual(put.status, .ok)
         XCTAssertEqual(put.body?["revision"] as? Int, 1)

@@ -561,3 +561,7 @@ export function neighbourNode(layout: GraphLayout, id: string, dir: 'up' | 'down
 	if (dir === 'last') return byRow.at(-1)!.task.id;
 	return byRow[dir === 'up' ? i - 1 : i + 1]?.task.id ?? null;
 }
+
+/* Categorical palette of the graph lanes: data colour, generated from the lane index, not a theme colour. */
+const LANE_HUES = [45, 150, 205, 335, 95, 285, 20, 250];
+export const laneColor = (index: number) => `oklch(0.68 0.17 ${LANE_HUES[index % LANE_HUES.length]})`;
