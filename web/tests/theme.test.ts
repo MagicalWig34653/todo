@@ -110,6 +110,16 @@ describe('theme store', () => {
 		expect(dom.classes.has('cream')).toBe(false);
 	});
 
+	it('does not push the former blue default as a choice of the person', async () => {
+		const { theme, dom } = await load(server('system', 'orange', 'subtle', 0));
+		dom.store.set('todo.accent', '#2563eb');
+		dom.store.set('todo.accentId', 'blue');
+		dom.store.set('todo.prefsOwner', 'u1');
+		await theme.reconcile('u1');
+		expect(calls.some((c) => c.method === 'PUT')).toBe(false);
+		expect(theme.accent).toBe('#ff4f1f');
+	});
+
 	it('adopts the account values when nothing is pending', async () => {
 		const { theme, dom } = await load(server('dark', 'teal', 'off'));
 		await theme.reconcile('u1');

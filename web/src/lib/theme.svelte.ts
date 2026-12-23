@@ -1,6 +1,7 @@
 import { api, ApiError, type Preferences } from './api.js';
 import {
 	DEFAULT_ACCENT,
+	DEFAULT_ACCENT_ID,
 	DEFAULT_GLOW,
 	accentTokens,
 	isGlow,
@@ -53,7 +54,7 @@ function write(key: string, value: string | null) {
  */
 class Theme {
 	mode = $state<ThemeMode>('system');
-	accentId = $state<AccentId>('blue');
+	accentId = $state<AccentId>(DEFAULT_ACCENT_ID);
 	accent = $state(DEFAULT_ACCENT);
 	glow = $state<GlowLevel>(DEFAULT_GLOW);
 	transparency = $state<TransparencyMode>('system');
@@ -136,7 +137,7 @@ class Theme {
 		write(K.mode, null);
 		this.glow = DEFAULT_GLOW;
 		write(K.glow, DEFAULT_GLOW);
-		this.setPreset('blue');
+		this.setPreset(DEFAULT_ACCENT_ID);
 	}
 	private storeAccent() {
 		write(K.accent, this.accent);
@@ -193,7 +194,8 @@ class Theme {
 		}
 	}
 	private isDefault() {
-		return this.mode === 'system' && this.accentId === 'blue' && this.glow === DEFAULT_GLOW;
+		// 'blue' was the default before orange: a cache holding it is not a choice to push to an account that never stored anything
+		return this.mode === 'system' && (this.accentId === DEFAULT_ACCENT_ID || this.accentId === 'blue') && this.glow === DEFAULT_GLOW;
 	}
 	/** Called when a session is known. Never throws; offline keeps the cache. */
 	async reconcile(accountID: string) {
@@ -248,7 +250,7 @@ class Theme {
 			this.accentId = 'custom';
 			this.accent = custom;
 		} else {
-			const id = isPresetId(a.accent) ? a.accent : 'blue';
+			const id = isPresetId(a.accent) ? a.accent : DEFAULT_ACCENT_ID;
 			this.accentId = id;
 			this.accent = presetHex(id);
 		}
