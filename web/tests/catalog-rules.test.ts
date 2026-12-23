@@ -8,6 +8,14 @@ const read = (path: string) => readFileSync(new URL(path, src), 'utf8');
  * Pages rebuilt on the component catalog (lib/components/ui). Add a page here in the same change that rebuilds it: from then
  * on it may not draw its own controls or bring its own colours.
  */
+/** "Für dich" with its questions and reviews (card 5ED46CE1); the answer controls are shared with card detail and overview; chat/ and assistant/ are listed below. */
+const FOR_YOU = [
+	'ForYouView',
+	'ForYouMore',
+	...['AccessRequestCard', 'ConfirmationCard', 'DeletionBundleCard', 'OptionButtons', 'QuestionAnswer', 'ReviewDecision', 'ReviewFiles', 'ReviewVariants', 'VariantFile'].map(
+		(name) => `overview/${name}`
+	)
+].map((name) => `lib/components/${name}.svelte`);
 const files = (dir: string) => (readdirSync(new URL(dir, src)) as string[]).filter((f) => f.endsWith('.svelte')).map((f) => dir + f);
 // Settings, teams, sharing and access (card D4415A81). AppearanceSettings follows once the overview branch is merged.
 const SETTINGS_PAGES = [
@@ -19,7 +27,10 @@ const SETTINGS_PAGES = [
 	);
 const REBUILT = [
 	'routes/catalog/+page.svelte',
+	'lib/components/ProjectBoard.svelte',
+	'lib/components/ProjectPage.svelte',
 	...SETTINGS_PAGES,
+	...FOR_YOU,
 	'lib/components/dashboard/DashboardView.svelte',
 	'lib/components/dashboard/DashboardWidget.svelte',
 	...['AssigneeField', 'CardConversation', 'CardDetailBody', 'CardDetailDialog', 'CardDraft', 'CardExecution', 'CardHeader', 'CardPipeline', 'CardReport', 'CardSubtasks', 'CardTabEmpty', 'CardTabs', 'ChatField', 'ImageGallery', 'InlineEdit', 'Markdown', 'MarkdownInline', 'MarkdownTable', 'ReactionMarks', 'SideSection', 'TaskLive', 'TaskMilestone'].map((n) => `lib/components/card/${n}.svelte`),
@@ -65,6 +76,8 @@ const REBUILT = [
 	...files('lib/components/chat/'),
 	...files('lib/components/assistant/')
 ];
+/** A module drawn by hand instead of `Card`. */
+const OWN_CARD = /\bbg-card\b/;
 const OWN_CONTROL = /<(button|input|select|textarea|dialog)\b/;
 /* The flat box of the old look: a rebuilt page takes Card or a surface class instead. */
 const FLAT_BOX = /\bbg-card\b|\brounded-(?:md|lg|xl) border(?![-\w])/;
@@ -86,6 +99,9 @@ describe('rebuilt pages use the catalog only', () => {
 	});
 	it.each(REBUILT)('%s has no fixed colours', (page) => {
 		expect(read(page)).not.toMatch(FIXED_COLOUR);
+	});
+	it.each(FOR_YOU)('%s draws no cards of its own', (page) => {
+		expect(read(page)).not.toMatch(OWN_CARD);
 	});
 });
 
@@ -111,7 +127,7 @@ it.each(['bm-auto-switch', 'bm-deletions-switch'])('%s is a switch', (id) => {
 });
 
 it('the catalog offers every building block', () => {
-	for (const name of ['button', 'card', 'segmented', 'menu-item', 'input', 'select', 'dialog', 'dot-display', 'ticks', 'talk-key', 'empty-state', 'badge', 'status', 'legend', 'switch', 'dial', 'stat-list', 'page-header', 'avatar', 'explainer', 'dot-text'])
+	for (const name of ['button', 'card', 'segmented', 'menu-item', 'input', 'select', 'dialog', 'dot-display', 'ticks', 'talk-key', 'empty-state', 'badge', 'status', 'legend', 'switch', 'dial', 'stat-list', 'page-header', 'avatar', 'explainer', 'dot-text', 'count-screen', 'check-toggle', 'swatch'])
 		expect(existsSync(new URL(`lib/components/ui/${name}/index.ts`, src)), name).toBe(true);
 });
 

@@ -1,4 +1,6 @@
-import type { BoardColumn, BoardResponse, Task } from './api.js';
+import { can } from './access.js';
+import { t } from './i18n/index.js';
+import type { BoardColumn, BoardResponse, Task, Role } from './api.js';
 
 /** A board lane: a real column, a virtual status column, or the "no column" bucket (`laneKey === 'none'`). */
 export interface Lane extends BoardColumn {
@@ -79,4 +81,25 @@ export function projectColor(id: string | null | undefined, color?: string | nul
 export function snippet(text: string, max = 90): string {
 	const line = text.trim().split('\n')[0] ?? '';
 	return line.length > max ? line.slice(0, max - 1) + '…' : line;
+}
+
+/** The question a card offers to answer: mine or unassigned, not on done tasks, and only with the right to answer. */
+export function answerableQuestion<Q extends { assigneeID?: string | null }>(
+	task: Pick<Task, 'status'>,
+	questions: Q[],
+	userID: string | undefined,
+	role: Role
+): Q | undefined {
+	if (task.status === 'done' || !can(role, 'comment')) return undefined;
+	return questions.find((q) => !q.assigneeID || q.assigneeID === userID);
+}
+
+/** Due date as a card shows it: day, month and time; "today" in words, the year only when it is more than half a year away. */
+export function cardDate(iso: string, now = new Date()): string {
+	const date = new Date(iso);
+	if (Number.isNaN(date.getTime())) return '';
+	const format = (options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('de-DE', options).format(date);
+	if (date.toDateString() === now.toDateString()) return t('board.dueToday', { time: format({ hour: '2-digit', minute: '2-digit' }) });
+	const far = date.getFullYear() !== now.getFullYear() && Math.abs(date.getTime() - now.getTime()) > 183 * 86_400_000;
+	return format({ day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', ...(far ? { year: 'numeric' } : {}) });
 }

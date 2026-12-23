@@ -1,5 +1,8 @@
 # Arbeitsplan
 
+## Checkpoint 22.12.2026 – „Für dich“ im neuen Design (`5ED46CE1`, f-b9cde45b)
+
+Zweig `brain/v2-for-you` (Stand in [STATUS](STATUS.md)). Die Ampel nutzt `Status` aus dem Katalog. Volle E2E in GitHub Actions gelaufen, Bilder neu, PR #256 bei grüner CI gemergt. Kein Deploy. Offen: Bilder an die Karte, erneute Abnahme.
 ## Checkpoint 22.12.2026 – Design v2: Projektkopf, Projekt-Chat, Assistent (`BAF8C338`, f-412741f9)
 
 - PR #276 (`brain/v2-project-head`): Abnahme-Befunde behoben, volle E2E gelaufen; Merge bei grüner CI. Kein Deploy. Offen: Bilder an die Karte, erneute Abnahme. Stand: `docs/STATUS.md`.
