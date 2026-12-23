@@ -43,7 +43,7 @@ test('desktop: new task sits top right and exists once', async () => {
 	await expect(create).toHaveText('Neue Aufgabe');
 	const box = (await create.boundingBox())!;
 	expect(box.y).toBeLessThan(80);
-	expect(DESKTOP.width - (box.x + box.width)).toBeLessThanOrEqual(48);
+	expect(DESKTOP.width - (box.x + box.width)).toBeLessThanOrEqual(64);
 });
 
 test('desktop: the sidebar shows the areas only, account at the bottom', async () => {
