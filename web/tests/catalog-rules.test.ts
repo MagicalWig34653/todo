@@ -106,3 +106,11 @@ it.each(['docs/GESTALTUNG.md', 'CLAUDE.md'])('%s states the catalog rule', (file
 it('the calendar names a deadline by its date, not as an age (a deadline ahead read "just now")', () => {
 	expect(read('lib/components/CalendarView.svelte')).not.toMatch(/<Timestamp value=\{e\.dueAt\}/);
 });
+
+it('the calendar week has room for its all-day label at 12 px ("Ganztägig" was cut off)', () => {
+	expect(read('lib/components/CalendarView.svelte')).toContain("'4.25rem repeat(7,");
+});
+
+it('the costs heading gets the full width below 1024 px (it broke as "Kosteneffizi/enz" on a tablet)', () => {
+	expect(read('lib/components/CostsView.svelte')).toContain('sm:max-lg:[&_header]:flex-col');
+});

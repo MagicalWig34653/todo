@@ -71,8 +71,8 @@
 	const dayView = $derived(narrow && view === 'week');
 	const selectedKey = $derived(civilKey(civilOf(anchor)));
 	const shown = $derived(dayView ? weekCols.filter((c) => civilKey(c.day) === selectedKey) : weekCols);
-	const cols = $derived(dayView ? '4rem minmax(0, 1fr)' : '3.5rem repeat(7, minmax(4.5rem, 1fr))');
-	const gridMin = $derived(dayView ? undefined : '35rem');
+	const cols = $derived(dayView ? '4rem minmax(0, 1fr)' : '4.25rem repeat(7, minmax(4.5rem, 1fr))');
+	const gridMin = $derived(dayView ? undefined : '35.75rem');
 	const title = $derived(
 		view === 'month'
 			? monthTitle(anchor)
