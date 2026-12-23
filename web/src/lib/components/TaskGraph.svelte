@@ -268,7 +268,7 @@
 					{#if r.kind === 'now'}
 						<div role="listitem" class="relative flex items-center" style:height="var(--graph-row)" data-testid="graph-now">
 							<div class="bg-ui-accent/60 absolute right-0 left-0 h-px" style:left="{gutter}px" aria-hidden="true"></div>
-							<span class="bg-background text-foreground border-ui-accent relative rounded-full border px-2 py-0.5 text-xs font-medium" style:margin-left="{gutter + 8}px">{t('graph.now')}</span>
+							<span class="bg-background text-foreground border-ui-accent relative rounded-tag border px-2 py-0.5 text-xs font-medium" style:margin-left="{gutter + 8}px">{t('graph.now')}</span>
 						</div>
 					{:else}
 						{@const n = nodeByID.get(r.id)}

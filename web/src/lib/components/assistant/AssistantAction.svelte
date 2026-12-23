@@ -35,7 +35,7 @@
 		query = '';
 		cardsFailed = false;
 		try {
-			cards = action.projectID ? (await api.listTasks(action.projectID)).map((c) => ({ id: c.id, title: c.title })) : [];
+			cards = action.projectID ? (await api.listTasks(action.projectID, false, { compact: true })).map((c) => ({ id: c.id, title: c.title })) : [];
 		} catch {
 			cardsFailed = true;
 		}
