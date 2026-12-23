@@ -3,6 +3,7 @@
 	import { changedAnywayText, doneText, supersededText, transferFailureText, hasOpenRollback, takesBack, isDecidable, isOpenPlan, isWritable, planSource, sortPlans, stageLabel, type DeployPlan, type DeployTarget, type PulledRefs } from '#lib/deploy.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
+	import { Card } from '#lib/components/ui/card/index.js';
 	import DeployFileStatus from './DeployFileStatus.svelte';
 	import DeployLockBox from './DeployLockBox.svelte';
 	import DeployTakenOver from './DeployTakenOver.svelte';
@@ -44,7 +45,7 @@
 	<div><Button size="sm" variant="ghost" data-testid="deploy-plans-back" onclick={onback}><ArrowLeft aria-hidden="true" />{t('deploy.variant.backToCompare')}</Button></div>
 	<div class="flex min-w-0 flex-wrap items-center gap-2">
 		<h3 id="deploy-plans-title" class="min-w-0 font-semibold [overflow-wrap:anywhere]">{t('deploy.plans.title', { name: target.name })}</h3>
-		<Badge variant={target.stage === 'prod' ? 'warning' : 'accent'}>{stageLabel(target.stage)}</Badge>
+		<Badge variant={target.stage === 'prod' ? 'warning' : 'outline'}>{stageLabel(target.stage)}</Badge>
 		<Button size="sm" variant="outline" class="ml-auto" data-testid="deploy-plans-reload" onclick={onreload}>{t('deploy.plans.reload')}</Button>
 	</div>
 	<p class="text-muted-foreground text-sm">{prod ? (writable ? t('deploy.plans.prod') : t('deploy.prod.plain')) : t('deploy.plans.intro')}</p>
@@ -52,20 +53,20 @@
 		<p class="text-muted-foreground text-sm">{t('deploy.variant.missingHealth')}</p>
 	{/if}
 	{#if !canDeploy}
-		<p class="bg-muted/60 rounded-xl border p-3 text-sm">{t('deploy.plans.needsDeploy')}</p>
+		<p class="surface-well rounded-2xl p-3 text-sm">{t('deploy.plans.needsDeploy')}</p>
 	{/if}
 	<p role="status" aria-live="polite" class="text-success text-sm font-medium empty:hidden" data-testid="deploy-plans-status">{message}</p>
 
 	{#if status === 'loading'}
-		<p class="text-muted-foreground min-h-16 text-sm" role="status">{t('deploy.plans.loading')}</p>
+		<Card loading aria-label={t('deploy.plans.loading')} />
 	{:else if status === 'failed'}
 		<p class="text-destructive text-sm font-medium" role="alert">{t('deploy.plans.loadFailed')}</p>
 	{:else if plans.length === 0}
-		<p class="text-muted-foreground rounded-xl border border-dashed p-4 text-center text-sm" data-testid="deploy-plans-empty">{t('deploy.plans.empty')}</p>
+		<p class="surface-well text-muted-foreground rounded-2xl p-5 text-center text-sm" data-testid="deploy-plans-empty">{t('deploy.plans.empty')}</p>
 	{:else}
 		<ul class="flex flex-col gap-3">
 			{#each sorted as plan (plan.id)}
-				<li class={['bg-card flex min-w-0 scroll-mt-20 flex-col gap-2 rounded-xl border p-3 text-sm', plan.id === focusPlan && 'ring-ui-accent ring-2']} use:focus={plan.id === focusPlan} aria-current={plan.id === focusPlan ? 'true' : undefined} data-testid="deploy-plan" data-plan-id={plan.id} data-state={plan.state} data-kind={plan.kind}>
+				<li class={['surface-module flex min-w-0 scroll-mt-20 flex-col gap-2 rounded-2xl p-4 text-sm', plan.id === focusPlan && 'ring-ring ring-2']} use:focus={plan.id === focusPlan} aria-current={plan.id === focusPlan ? 'true' : undefined} data-testid="deploy-plan" data-plan-id={plan.id} data-state={plan.state} data-kind={plan.kind}>
 					<div class="flex min-w-0 flex-wrap items-center gap-2">
 						<span class="font-medium">{t(`deploy.plans.kind.${plan.kind}` as MessageKey)}</span>
 						<Badge variant={stateVariant(plan.state)} data-testid="deploy-plan-state">{t(plan.state === 'rejected' && plan.ownProposal ? 'deploy.plans.cancelled' : `deploy.plans.state.${plan.state}` as MessageKey)}</Badge>
@@ -100,7 +101,7 @@
 					{#if plan.files.length > 0}
 						<details open={isOpenPlan(plan) && plan.files.length <= 20}>
 							<summary class="min-h-9 cursor-pointer py-2 text-sm font-semibold">{t('deploy.plans.files', { n: plan.files.length })}</summary>
-							<ul class="bg-card divide-y overflow-hidden rounded-xl border">
+							<ul class="surface-well divide-y overflow-hidden rounded-2xl">
 								{#each plan.files as f (f.serverPath)}
 									<li class="min-w-0 px-3 py-2.5 text-sm" data-testid="deploy-plan-file">
 										<DeployFileStatus status={f.reason} />
