@@ -25,6 +25,12 @@ export const missingRole = (role: Role | null | undefined, action: Action): Role
 export const roleOf = (p: Pick<Project, 'role'>): Role => p.role ?? 'manage';
 export const isOwner = (p: Pick<Project, 'isOwner'>): boolean => p.isOwner ?? true;
 
+/** Project a new task starts in: the open one, else "Eingang", else the first; only where the person may add tasks ('' = nowhere). */
+export function newTaskProject(projects: Project[], currentID: string | null): string {
+	const open = projects.filter((p) => can(roleOf(p), 'addTask'));
+	return (open.find((p) => p.id === currentID) ?? open.find((p) => p.name === 'Eingang') ?? open[0])?.id ?? '';
+}
+
 export const sharedWithMe = (projects: Project[]): Project[] => projects.filter((p) => !isOwner(p));
 
 /** Ancestor chain (nearest first) as far as it is visible. */

@@ -67,19 +67,23 @@ Bewegung stehen ausschließlich in den vier Dateien oben und in `ui/`.
   Dunkel `.dark`. Auswahl unter Einstellungen → Darstellung: Automatisch (tagsüber Hellgrau), Hellgrau, Creme, Dunkel.
   Jede neue Farbe gehört in `tokens.css` und muss in allen dreien mindestens 4,5:1 erreichen.
 - Das Punkte-Display ist in hell und dunkel dunkles Glas (`surface-screen`).
-- Wo die Farbe schon einen Zustand meint (Projektzeilen und Meilensteinring der Übersicht), sind Striche und Ring dunkel (`ink`) statt im Akzent.
+- Striche (`ticks`) sind immer dunkel. Der Ring (`dial`) ist es mit `ink`, wo Farbe schon einen Zustand meint (Meilenstein der Übersicht).
 - **Text** in drei Stufen (`text`, `text-2`, `text-3`); jede erreicht auf jeder Fläche 4,5:1. Kleinste Schrift 12 px.
 - **Signalfarben:** Gelb (`signal`) = heute / wartet auf dich; Rot (`alert`) = zu spät. `ok`/`warn`/`bad` nur für
-  Zustand. Die Haupttaste ist hell auf dunkel bzw. dunkel auf hell; der wählbare Akzent des Kontos bleibt für Verweise,
-  Auswahlmarken und Fokus.
+  Zustand. Die Haupttaste ist hell auf dunkel bzw. dunkel auf hell.
 
-### Akzent und Status (Lino 22.12.2026, 20:58)
+### Wo Farbe steht (Lino 23.12.2026, Karte 3B035C44)
 
-Gilt für alle Bausteine; die Werte kommen mit dem Übersicht-Auftrag in `tokens.css` (bis dahin stehen dort die alten).
+Schwarz, Weiß und Grau tragen die Oberfläche. Farbe hat je genau eine Bedeutung:
 
-- **Akzent `#ff6a1a`** für Fokus, Auswahl, Schalter und Fortschritt; die Farbwahl des Kontos bleibt.
-  Schrift auf Orange ist dunkel.
-- **Hauptknöpfe** schwarz bzw. weiß, nicht in Akzentfarbe.
+- **Orange** nur auf der Sprechtaste (dazu die zwei Punkte im Logo).
+- **Gelb** nur für heute und für alles, was auf dich wartet.
+- **Rot** nur für zu spät und Fehler.
+- **Projektfarbe** nur als kleiner Punkt vor dem Projektnamen.
+- Fortschritt, Tagesanzeige, Haken, Auswahl und Fokusring stehen in der Textfarbe (`tick-on`, `ring`).
+
+Umgesetzt für Rahmen, Projektseite und Board sowie Haken und Fokusring überall. `tabs`, `switch`, `dial` und einzelne
+Stellen anderer Seiten nutzen noch `ui-accent`; sie folgen mit dem Umbau dieser Seiten.
 - **Status als Ampel** Grün/Gelb/Rot/Grau, Rot kühler und dunkler als der Akzent, nie nur über Farbe: `ui/status`
   trägt je Zustand Zeichen und Wort, `plain` in Zeilen (liest als Text, ist kein Knopf).
 
@@ -113,11 +117,23 @@ Gilt für alle Bausteine; die Werte kommen mit dem Übersicht-Auftrag in `tokens
 
 - **Ring** (`ui/dial`): Fortschritt bis zu einem Ziel, Punktkranz um einen geformten Knopf, Zahl in der Mitte; Zustände normal, leer, voll, lädt.
 
+## Seite und Rahmen
+
+- **Gehäuse:** Rand, Seitenleiste und Seiteninhalt sind drei erhabene Körper nebeneinander (`page-body`, ab 768 px). Am
+  Handy ist der ganze Bildschirm das Gehäuse, der Kopf mit Logo und Lautsprecherlöchern rollt mit der Seite weg.
+- **Kopf einer Projektseite:** eine Zeile. Name mit „⋯“ daneben, rechts der Umschalter (Board, Liste, am Handy auch Chat)
+  und „Neue Aufgabe“. Alles andere steht im Menü „⋯“; eine dort geöffnete Ansicht erscheint im Umschalter.
+- **Board:** Spalten so hoch wie das Fenster, die Karten rollen in ihrer Spalte (`data-fill`). Am Handy zwei Spalten
+  nebeneinander. Vorn auf der Karte stehen Titel, Tag, Fortschritt und, wer oder was wartet; Nummer, Zeiten und Herkunft
+  stehen in der geöffneten Karte. Haken und „⋯“ erscheinen beim Überfahren, auf Touch öffnet langes Drücken das Menü.
+- **Handy-Leiste:** Tagesanzeige mit Sprechtaste, darunter vier Bereiche und die Suche als runde Taste. Beim
+  Herunterrollen klappt sie zu einer Zeile zusammen. „Jetzt“ steht am Handy unter „Für dich“.
+- **Assistent:** ab 1024 px ein eigener Körper neben der Seite, darunter der ganze Bildschirm.
+
 ## Weitere Regeln
 
 - **Fortschritt** als `Ticks`; der Wert steht daneben oder im Namen. Striche tragen nie allein eine Information.
-  `ui/DotMeter.svelte` (v1) und `DayMeter.svelte` (Seitenleiste) werden durch `Ticks` ersetzt, wenn ihre Seiten
-  umgebaut werden; neue Stellen nutzen nur `Ticks`.
+  `ui/DotMeter.svelte` (v1) wird durch `Ticks` ersetzt, wenn seine Seiten umgebaut werden; neue Stellen nutzen nur `Ticks`.
 - **Laden:** Platzhalter in Inhaltsform (`Card loading`), bei Tasten drei Punkte (`Button loading`).
 - **Abschnittsüberschrift** immer `label-mono`.
 - **Leerzustand:** ein Satz, was fehlt und was man tut. Jede Anlegen-Aktion steht je Seite genau einmal.
@@ -131,9 +147,9 @@ hat ihr eigenes Konzept ([konzepte/dashboard-widgets.md](konzepte/dashboard-widg
 
 ## Akzent und Status (Lino 22.12.2026, 20:58; Toddler-Farben mit P3 23.12.2026)
 
-- **Akzent `#ff6a1a`** ist der Standard für alle (Voreinstellung `orange`), die Wahl je Konto bleibt: Fokus, Auswahl,
-  Schalter, Fortschritt. Schrift auf Orange ist dunkel; als kleine Schrift auf Hell steht statt Orange `#15161a`.
-  Hauptknöpfe bleiben schwarz bzw. weiß.
+- **Akzent `#ff6a1a`** ist der Standard für alle (Voreinstellung `orange`). Wo er noch gilt, steht oben unter „Wo Farbe
+  steht“. Schrift auf Orange ist dunkel; als kleine Schrift auf Hell steht statt Orange `#15161a`. Hauptknöpfe bleiben
+  schwarz bzw. weiß.
 - **Sprechtaste** fest orange, unabhängig von der Wahl: `#ff9152` → `#f25408`, Kante `#9a3603`, Zeichen weiß.
 - **Status als Ampel**, nie nur über Farbe (immer Wort, Form oder Symbol):
 

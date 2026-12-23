@@ -9,7 +9,7 @@ const redirect = (p: string, q = '') => buildPath(parseRoute(p, q));
 
 describe('areas', () => {
 	it('main navigation has the areas of the concept (timeline follows with step 8)', () => {
-		expect(AREAS).toEqual(['home', 'forYou', 'now', 'tasks', 'projects', 'search']);
+		expect(AREAS).toEqual(['home', 'forYou', 'tasks', 'projects', 'now', 'search']);
 		expect(areaOf('home')).toBe('home');
 	});
 	it('every view belongs to one area', () => {

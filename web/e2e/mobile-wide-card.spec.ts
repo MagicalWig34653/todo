@@ -141,7 +141,8 @@ async function expectNoSidewaysScroll(where: string) {
 				await new Promise((r) => requestAnimationFrame(() => r(null)));
 			}
 		}
-		await Promise.all([...document.images].map((img) => (img.complete ? null : new Promise((r) => { img.onload = img.onerror = r; }))));
+		// A lazy image that is off screen by now never loads and never reports back, so the wait would hang until the test times out.
+		await Promise.all([...document.images].map((img) => (img.complete ? null : new Promise((r) => { img.onload = img.onerror = r; img.loading = 'eager'; }))));
 		for (const box of boxes) box.scrollTop = 0;
 	});
 	const m = await page.evaluate(() => {

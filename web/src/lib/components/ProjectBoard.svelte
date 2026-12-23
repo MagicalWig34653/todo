@@ -1,16 +1,17 @@
 <script lang="ts">
 	import { uniqueKeys } from '#lib/keys.js';
+	import { tick } from 'svelte';
 	import { fade } from 'svelte/transition';
 	import { flip } from 'svelte/animate';
 	import { motionMs } from '#lib/settle.svelte.js';
-	import TaskTimes from './TaskTimes.svelte';
 	import { api, type BoardResponse, type CommandCard, type ProjectColumn, type Project, type Task, type TaskStatus } from '#lib/api.js';
-	import { answerableQuestion, applyMove, cardDate, PROJECT_COLORS, reorderKeys, snippet, toLanes, type Lane } from '#lib/boardLogic.js';
+	import { answerableQuestion, applyMove, cardDate, PROJECT_COLORS, reorderKeys, toLanes, type Lane } from '#lib/boardLogic.js';
 	import { t, type MessageKey } from '#lib/i18n/index.js';
 	import { attempt } from '#lib/notice.svelte.js';
 	import { formatWhen, isOverdue, STATUSES } from '#lib/planning.js';
 	import { filledDots } from '#lib/dotMeter.js';
 	import { workspace } from '#lib/workspace.svelte.js';
+	import { ui } from '#lib/ui.svelte.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { Select } from '#lib/components/ui/select/index.js';
@@ -29,13 +30,17 @@
 	import { parseQuickAdd } from '#lib/quickAdd.js';
 	import { createQuickTask } from '#lib/quickAddCreate.js';
 	import Popover from './app/Popover.svelte';
-	import IdChip from './IdChip.svelte';
 	import TaskMenu from './TaskMenu.svelte';
 	import AssigneeChip from './AssigneeChip.svelte';
-	import ViaMark from './ViaMark.svelte';
 	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
+	import ArrowDown from '@lucide/svelte/icons/arrow-down';
+	import ArrowLeft from '@lucide/svelte/icons/arrow-left';
+	import ArrowRight from '@lucide/svelte/icons/arrow-right';
+	import ArrowUp from '@lucide/svelte/icons/arrow-up';
+	import Check from '@lucide/svelte/icons/check';
 	import Ellipsis from '@lucide/svelte/icons/ellipsis';
-	import GripVertical from '@lucide/svelte/icons/grip-vertical';
+	import Pencil from '@lucide/svelte/icons/pencil';
+	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import Plus from '@lucide/svelte/icons/plus';
 	import Repeat from '@lucide/svelte/icons/repeat';
 	import Tag from '@lucide/svelte/icons/tag';
@@ -184,6 +189,14 @@
 
 	let addingColumn = $state(false);
 	let columnName = $state('');
+	let columnForm = $state<HTMLFormElement | null>(null);
+	/** "Spalte hinzufügen" sits in the project menu; the form opens as a new column at the end of the board. */
+	export async function addColumnHere() {
+		addingColumn = true;
+		await tick();
+		columnForm?.scrollIntoView({ inline: 'end', block: 'nearest' });
+		columnForm?.querySelector('input')?.focus();
+	}
 	async function addColumn(e: Event) {
 		e.preventDefault();
 		const name = columnName.trim();
@@ -200,6 +213,13 @@
 
 	// ---- tasks in lanes ---------------------------------------------------------------------------------------
 	let addTitles = $state<Record<string, string>>({});
+	/** Touch screens have no hover: there the quick-add line of a column comes from its menu. */
+	let addingIn = $state<string | null>(null);
+	async function addHere(lane: Lane) {
+		addingIn = lane.laneKey;
+		await tick();
+		boardEl?.querySelector<HTMLInputElement>(`[data-add="${CSS.escape(lane.laneKey)}"]`)?.focus();
+	}
 	async function addTask(e: Event, lane: Lane) {
 		e.preventDefault();
 		const title = (addTitles[lane.laneKey] ?? '').trim();
@@ -317,118 +337,136 @@
 	const questionOf = (task: Task) => answerableQuestion(task, cards[task.id]?.questions ?? [], auth.user?.id, roleOf(project));
 	const inReview = (task: Task) => task.status === 'in_review' || (task.status !== 'done' && !!cards[task.id]?.pendingReview);
 	const toneOf = (lane: Lane) => (lane.isDone ? 'muted' : visible(lane).some((x) => x.status === 'in_progress') ? 'signal' : 'ink');
-	const dueTone = (iso: string, done: boolean) => {
-		if (isOverdue(iso, done)) return 'text-destructive';
-		const d = new Date(iso);
-		const now = new Date();
-		return d.toDateString() === now.toDateString() ? 'text-success' : 'text-muted-foreground';
-	};
+
+	// ---- a card as one surface ----------------------------------------------------------------------------------
+	/** Card whose menu is open: from its key, a right click or a long press. */
+	let menuFor = $state<string | null>(null);
+	let pressTimer: ReturnType<typeof setTimeout> | null = null;
+	/** The click that ends a long press must not open the card behind its menu. */
+	let pressed = false;
+	function pressStart(e: PointerEvent, task: Task) {
+		pressed = false;
+		if (e.pointerType !== 'touch') return;
+		pressTimer = setTimeout(() => {
+			pressed = true;
+			menuFor = task.id;
+		}, 550);
+	}
+	function pressEnd() {
+		if (pressTimer) clearTimeout(pressTimer);
+		pressTimer = null;
+	}
+	function openCard(e: MouseEvent, task: Task, lane: Lane) {
+		if (pressed) return void (pressed = false);
+		// The keys on the card do their own thing; its title is the key that opens it.
+		if ((e.target as Element).closest('button, a, input')?.hasAttribute('data-title') === false) return;
+		onopen(task, visible(lane));
+	}
 </script>
 
 {#snippet card(lane: Lane, task: Task)}
 	{@const pl = planningOf(task)}
 	{@const labels = labelsByTask[task.id] ?? []}
-	{#if cardIndicatorBefore(lane, task)}<div class="bg-ui-accent -mt-1 mb-1 h-0.5 rounded-full" aria-hidden="true"></div>{/if}
+	{@const done = task.status === 'done'}
+	{@const late = isOverdue(pl?.dueAt, done)}
 	{@const percent = percentOfTask(task)}
 	{@const question = questionOf(task)}
+	{@const steps = ui.wide ? 12 : 8}
+	{#if cardIndicatorBefore(lane, task)}<div class="bg-foreground -mt-1 mb-1 h-0.5 rounded-full" aria-hidden="true"></div>{/if}
 	<Card
 		lifts
 		hatched={inReview(task)}
 		signal={!!question}
-		class={['group/card relative rounded-2xl p-2.5 text-sm', drag?.id === task.id && 'opacity-40']}
+		{late}
+		class={['group/card relative flex cursor-pointer flex-col gap-[9px] px-3.5 py-[13px] menu:max-[85rem]:px-3', drag?.id === task.id && 'opacity-40']}
 		data-card
 		data-id={task.id}
 		data-review={inReview(task) ? '' : undefined}
+		data-late={late ? '' : undefined}
 		data-testid="board-card"
 		draggable={real && canEdit}
-		ondragstart={(e: DragEvent) => startDrag(e, 'task', task.id)}
+		ondragstart={(e: DragEvent) => { pressEnd(); startDrag(e, 'task', task.id); }}
 		ondragend={endDrag}
 	>
-		<div class="flex items-start gap-2">
+		<Button variant="ghost" data-title class={['block h-auto w-full rounded-md border-0 p-0 text-left text-[15px] leading-[1.35] font-semibold whitespace-normal [overflow-wrap:anywhere] hyphens-auto hover:bg-transparent', done && 'text-text-2']}>{task.title}</Button>
+		{#if pl?.dueAt || percent > 0 || task.assigneeID || pl?.hasRecurrence}
+			<div class="flex flex-wrap items-center justify-between gap-x-1.5 gap-y-1.5">
+				<span class="flex min-w-0 items-center gap-1.5 empty:hidden">
+					{#if pl?.dueAt}
+						<!-- Never by colour alone: too late has its own sign and word. -->
+						<Badge variant="chip" class={late ? 'text-destructive' : ''} title={formatWhen(pl.dueAt)} data-testid="card-due">
+							{#if late}<TriangleAlert aria-hidden="true" /><span class="sr-only">{t('planning.overdue')}: </span>{/if}{cardDate(pl.dueAt)}
+						</Badge>
+					{/if}
+					{#if pl?.hasRecurrence}<Repeat class="text-text-2 size-3.5" aria-label={t('planning.chip.recurrence')} />{/if}
+					<AssigneeChip {task} />
+				</span>
+				{#if percent > 0}
+					<Ticks {percent} count={steps} marks={question ? { [Math.min(filledDots(percent, steps), steps - 1)]: 'signal' } : {}} aria-label={t('board.progress', { percent })} data-testid="card-progress" />
+				{/if}
+			</div>
+		{/if}
+		{#if labels.length > 0}
+			<div class="flex flex-wrap gap-1.5">
+				{#each uniqueKeys(labels, (x) => x) as { item: l, key } (key)}
+					<Badge class="max-w-full font-sans font-normal whitespace-normal [overflow-wrap:anywhere]" data-testid="card-label"><Tag class="shrink-0" aria-hidden="true" /><span class="min-w-0">{l}</span></Badge>
+				{/each}
+			</div>
+		{/if}
+		{#if question}
+			{#if ui.wide}
+				<p class="text-text-2 line-clamp-3 text-[13px] break-words" data-testid="card-question">{question.prompt}</p>
+				<Button size="lg" class="mb-[3px] h-auto min-h-11 w-full px-2 py-1.5 whitespace-normal" onclick={() => cardDetail.open({ type: 'question', id: question.id })}>{t('board.answerQuestion')}</Button>
+			{:else}
+				<span class="sr-only" data-testid="card-question">{t('board.waitsForYou')}</span>
+			{/if}
+		{/if}
+		<!-- Quiet until the pointer or the keyboard is on the card; touch screens open the menu with a long press. -->
+		<div class="bg-well absolute top-2 right-2 flex items-center gap-1 rounded-lg p-0.5 opacity-0 group-focus-within/card:opacity-100 group-hover/card:opacity-100 has-aria-expanded:opacity-100 [@media(hover:none)]:pointer-events-none [@media(hover:none)]:opacity-0!">
 			<CheckToggle
-				class="mt-0.5"
-				checked={task.status === 'done'}
+				class="m-1"
+				checked={done}
 				priority={pl?.priority ?? 0}
-				aria-label={task.status === 'done' ? t('tasks.reopen') : t('tasks.done')}
+				aria-label={done ? t('tasks.reopen') : t('tasks.done')}
 				data-testid="board-card-check"
 				disabled={!canEdit}
 				title={needEdit}
 				onclick={() => toggleTask(task)}
 			/>
-			<div class="min-w-0 flex-1 pr-4">
-				<Button variant="ghost" class={['block h-auto w-full rounded-md border-0 p-0 text-left text-sm whitespace-normal break-words hyphens-auto hover:bg-transparent', task.status === 'done' && 'text-muted-foreground font-medium']} onclick={() => onopen(task, visible(lane))}>{task.title}</Button>
-			</div>
+			<TaskMenu
+				{task}
+				bind:open={() => menuFor === task.id, (open) => (menuFor = open ? task.id : null)}
+				{canEdit}
+				{needEdit}
+				onopen={() => onopen(task, visible(lane))}
+				onstatus={real ? undefined : (s) => setStatus(task, s)}
+				class="hit-area text-text-2 hover:bg-accent hover:text-foreground relative inline-flex size-6 items-center justify-center rounded-md"
+			>
+				{#snippet extra(close)}
+					{#if real}
+						<div class="[@media(hover:hover)]:hidden">
+							<MenuItem testid="task-menu-done" disabled={!canEdit} title={needEdit} onclick={() => { close(); toggleTask(task); }}><Check class="size-4" aria-hidden="true" />{done ? t('tasks.reopen') : t('tasks.done')}</MenuItem>
+						</div>
+						<MenuItem disabled={!canEdit} title={needEdit} onclick={() => { close(); moveByMenu(task, lane, -1); }}><ArrowUp class="size-4" aria-hidden="true" />{t('board.moveUp')}</MenuItem>
+						<MenuItem disabled={!canEdit} title={needEdit} onclick={() => { close(); moveByMenu(task, lane, 1); }}><ArrowDown class="size-4" aria-hidden="true" />{t('board.moveDown')}</MenuItem>
+						<p class="text-muted-foreground px-2.5 pt-2 pb-1 text-xs font-semibold" id="move-{task.id}">{t('board.moveTo')}</p>
+						<div role="group" aria-labelledby="move-{task.id}">
+							{#each lanes.filter((l) => l.laneKey !== lane.laneKey) as target (target.laneKey)}
+								<MenuItem disabled={!canEdit} title={needEdit} onclick={() => { close(); moveTask(task.id, target.laneKey, visible(target).filter((x) => x.id !== task.id).length); }}>{laneTitle(target)}</MenuItem>
+							{/each}
+							{#if lane.id && !lanes.some((l) => l.laneKey === 'none')}
+								<MenuItem onclick={() => { close(); moveToNoColumn(task); }}>{t('board.noColumn')}</MenuItem>
+							{/if}
+						</div>
+					{/if}
+				{/snippet}
+			</TaskMenu>
 		</div>
-		{#if task.description.trim()}
-			<p class="text-muted-foreground mt-0.5 line-clamp-2 text-[13px] break-words">{snippet(task.description, 120)}</p>
-		{/if}
-		{#if pl?.dueAt || percent > 0}
-			<div class="mt-2 flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5">
-				{#if pl?.dueAt}
-					{@const due = cardDate(pl.dueAt)}
-					{@const comma = due.lastIndexOf(', ')}
-					{@const cut = comma < 0 ? due.length : comma + 1}
-					<!-- Day and time may break apart: the narrow card holds them, beside the ticks they always stack. -->
-					<Badge variant="chip" class={['max-w-full whitespace-normal', dueTone(pl.dueAt, task.status === 'done')]} title={formatWhen(pl.dueAt)} data-testid="card-due">
-						<!-- Never by colour alone: overdue has its own sign and word. -->
-						{#if isOverdue(pl.dueAt, task.status === 'done')}<TriangleAlert aria-hidden="true" />{/if}
-						<span class="min-w-0">
-							{#if isOverdue(pl.dueAt, task.status === 'done')}{t('planning.overdue')} ·{/if}
-							<span class={['whitespace-nowrap', percent > 0 && 'block']}>{due.slice(0, cut)}</span>
-							<span class={['whitespace-nowrap', percent > 0 && 'block']}>{due.slice(cut).trim()}</span>
-						</span>
-					</Badge>
-				{/if}
-				{#if percent > 0}
-					<Ticks {percent} class="min-w-14 flex-1 justify-end" marks={question ? { [Math.min(filledDots(percent, 12), 11)]: 'signal' } : {}} aria-label={t('board.progress', { percent })} data-testid="card-progress" />
-				{/if}
-			</div>
-		{/if}
-		<div class="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs empty:hidden">
-			<IdChip id={task.id} subtle testid="board-card-id" />
-			<AssigneeChip {task} />
-			<ViaMark via={task.createdVia} name={task.createdViaName} />
-			{#if pl?.hasRecurrence}<Repeat class="text-muted-foreground size-3.5" aria-label={t('planning.chip.recurrence')} />{/if}
-			{#each uniqueKeys(labels, (x) => x) as { item: l, key } (key)}
-				<Badge class="max-w-full font-sans font-normal whitespace-normal [overflow-wrap:anywhere]" data-testid="card-label"><Tag class="shrink-0" aria-hidden="true" /><span class="min-w-0">{l}</span></Badge>
-			{/each}
-		</div>
-		{#if question}
-			<div class="mt-2 flex flex-col gap-2" data-testid="card-question">
-				<p class="text-muted-foreground line-clamp-3 text-[13px] break-words">{question.prompt}</p>
-				<Button class="mb-1 h-auto min-h-9 w-full py-1.5 whitespace-normal" onclick={() => cardDetail.open({ type: 'question', id: question.id })}>{t('board.answerQuestion')}</Button>
-			</div>
-		{/if}
-		<TaskMenu
-			{task}
-			{canEdit}
-			{needEdit}
-			onopen={() => onopen(task, visible(lane))}
-			onstatus={real ? undefined : (s) => setStatus(task, s)}
-			class="hit-area text-muted-foreground hover:bg-accent absolute top-2 right-1.5 inline-flex size-6 items-center justify-center rounded-md opacity-0 group-hover/card:opacity-100 group-focus-within/card:opacity-100 focus-visible:opacity-100 aria-expanded:opacity-100 [@media(hover:none)]:opacity-100"
-		>
-			{#snippet extra(close)}
-				{#if real}
-					<MenuItem disabled={!canEdit} title={needEdit} onclick={() => { close(); moveByMenu(task, lane, -1); }}>{t('board.moveUp')}</MenuItem>
-					<MenuItem disabled={!canEdit} title={needEdit} onclick={() => { close(); moveByMenu(task, lane, 1); }}>{t('board.moveDown')}</MenuItem>
-					<p class="text-muted-foreground px-2.5 pt-2 pb-1 text-xs font-semibold" id="move-{task.id}">{t('board.moveTo')}</p>
-					<div role="group" aria-labelledby="move-{task.id}">
-						{#each lanes.filter((l) => l.laneKey !== lane.laneKey) as target (target.laneKey)}
-							<MenuItem disabled={!canEdit} title={needEdit} onclick={() => { close(); moveTask(task.id, target.laneKey, visible(target).filter((x) => x.id !== task.id).length); }}>{laneTitle(target)}</MenuItem>
-						{/each}
-						{#if lane.id && !lanes.some((l) => l.laneKey === 'none')}
-							<MenuItem onclick={() => { close(); moveToNoColumn(task); }}>{t('board.noColumn')}</MenuItem>
-						{/if}
-					</div>
-				{/if}
-			{/snippet}
-		</TaskMenu>
-		<div class="mt-1"><TaskTimes created={task.createdAt} updated={task.updatedAt} /></div>
 	</Card>
 {/snippet}
 
 {#if !real}
-	<Card class="mb-4 flex max-w-3xl flex-col gap-2 p-3 text-sm" data-testid="board-status-hint">
+	<Card class="mb-3.5 flex max-w-3xl shrink-0 flex-col gap-2 p-3.5 text-sm" data-testid="board-status-hint">
 		<p class="font-medium">{t('board.statusMode.title')}</p>
 		<p class="text-muted-foreground">{t('board.statusMode.hint')}</p>
 		<div class="flex flex-wrap items-center gap-2">
@@ -445,18 +483,19 @@
 {/if}
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
+<!-- Two columns side by side on the phone; from the menu breakpoint on all of them, as high as the window. -->
 <div
 	bind:this={boardEl}
-	class="-mx-4 flex snap-x snap-mandatory items-stretch gap-3 overflow-x-auto px-4 pt-1 pb-6 menu:-mx-8 menu:snap-none menu:gap-3 menu:px-4 xl:px-8"
+	class="-mx-3.5 flex min-h-0 flex-1 scroll-px-3.5 snap-x snap-mandatory items-stretch gap-3 overflow-x-auto px-3.5 pt-1 pb-6 menu:-mx-5 menu:-mb-[18px] menu:snap-none menu:px-5 menu:pt-0 menu:pb-[18px]"
 	data-testid="board"
 	data-mode={board.mode}
 	ondragover={overBoard}
 	ondrop={dropOnBoard}
 >
 	{#each lanes as lane (lane.laneKey)}
-		{#if columnIndicatorBefore(lane)}<div class="bg-ui-accent h-40 w-0.5 shrink-0 self-stretch rounded-full" aria-hidden="true"></div>{/if}
+		{#if columnIndicatorBefore(lane)}<div class="bg-foreground h-40 w-0.5 shrink-0 self-stretch rounded-full" aria-hidden="true"></div>{/if}
 		<section
-			class="surface-module flex min-h-[55vh] w-[82vw] max-w-80 shrink-0 snap-start flex-col gap-2.5 rounded-[20px] p-2 menu:w-80 menu:min-w-40 menu:shrink"
+			class="group/lane menu:surface-module flex w-[calc(50vw-20px)] shrink-0 snap-start flex-col gap-3 menu:min-h-0 menu:w-auto menu:max-w-96 menu:min-w-48 menu:flex-1 menu:gap-[11px] menu:rounded-[20px] menu:p-2.5 min-[85rem]:p-3"
 			aria-label={laneTitle(lane)}
 			data-testid="board-lane"
 			data-name={laneTitle(lane)}
@@ -466,7 +505,7 @@
 			ondrop={(e) => dropOnLane(e, lane)}
 		>
 			<CountScreen
-				class={['group/head relative', lane.id && real && 'cursor-grab']}
+				class={['group/head shrink-0', lane.id && real && canEdit && 'cursor-grab']}
 				count={visible(lane).length}
 				tone={toneOf(lane)}
 				data-testid="lane-screen"
@@ -475,11 +514,10 @@
 				ondragend={endDrag}
 			>
 				{#snippet title()}
-					{#if lane.id && real}<GripVertical class="text-screen-ink-2 absolute left-0 size-3.5 opacity-0 group-hover/head:opacity-100 [@media(hover:none)]:hidden" aria-hidden="true" />{/if}
 					{#if lane.color}<span class="size-2.5 shrink-0 rounded-full" style:background={lane.color} aria-hidden="true"></span>{/if}
 					{#if renamingID === lane.id && lane.id}
 						<Input
-							class="text-foreground h-7 min-w-0 flex-1 rounded-md px-2 font-semibold"
+							class="text-foreground h-7 min-w-0 flex-1 rounded-md px-2 font-sans font-semibold"
 							aria-label={t('board.renameColumn')}
 							bind:value={renameText}
 							autofocus
@@ -494,20 +532,25 @@
 					{/if}
 				{/snippet}
 				{#snippet actions()}
-					{#if lane.id && real}
+					{#if lane.id && real && renamingID !== lane.id}
+						<!-- With a pointer a key in the corner; on touch screens the whole screen opens the menu. -->
 						<Popover
 							label={t('board.columnMenu', { name: lane.name })}
 							align="end"
-							class="hit-area relative text-screen-ink-2 hover:text-screen-ink inline-flex size-7 shrink-0 items-center justify-center rounded-md"
+							testid="column-menu"
+							class="text-screen-ink-2 hover:text-screen-ink absolute top-1.5 right-1.5 inline-flex size-8 items-center justify-center rounded-lg opacity-0 group-hover/head:opacity-100 focus-visible:opacity-100 aria-expanded:opacity-100 [@media(hover:none)]:inset-0 [@media(hover:none)]:size-full [@media(hover:none)]:items-start [@media(hover:none)]:justify-end [@media(hover:none)]:rounded-[inherit] [@media(hover:none)]:p-3"
 						>
 							{#snippet trigger()}<Ellipsis class="size-4" aria-hidden="true" />{/snippet}
 							{#snippet children(close)}
-								<MenuItem onclick={() => { close(); startRename(lane); }}>{t('common.rename')}</MenuItem>
+								<div class="[@media(hover:hover)]:hidden">
+									<MenuItem testid="column-add-task" disabled={!canEdit} title={needEdit} onclick={() => { close(); void addHere(lane); }}><Plus class="size-4" aria-hidden="true" />{t('board.addTask')}</MenuItem>
+								</div>
+								<MenuItem onclick={() => { close(); startRename(lane); }}><Pencil class="size-4" aria-hidden="true" />{t('common.rename')}</MenuItem>
 								<MenuItem onclick={() => { close(); toggleDone(lane); }}>
-									{lane.isDone ? t('board.unsetDone') : t('board.setDone')}
+									<Check class="size-4" aria-hidden="true" />{lane.isDone ? t('board.unsetDone') : t('board.setDone')}
 								</MenuItem>
-								<MenuItem onclick={() => { close(); shiftColumn(lane, -1); }} disabled={realLanes[0]?.id === lane.id}>{t('board.moveLeft')}</MenuItem>
-								<MenuItem onclick={() => { close(); shiftColumn(lane, 1); }} disabled={realLanes[realLanes.length - 1]?.id === lane.id}>{t('board.moveRight')}</MenuItem>
+								<MenuItem onclick={() => { close(); shiftColumn(lane, -1); }} disabled={realLanes[0]?.id === lane.id}><ArrowLeft class="size-4" aria-hidden="true" />{t('board.moveLeft')}</MenuItem>
+								<MenuItem onclick={() => { close(); shiftColumn(lane, 1); }} disabled={realLanes[realLanes.length - 1]?.id === lane.id}><ArrowRight class="size-4" aria-hidden="true" />{t('board.moveRight')}</MenuItem>
 								<p class="text-muted-foreground px-2.5 pt-2 pb-1 text-xs font-semibold">{t('board.color')}</p>
 								<div class="flex flex-wrap items-center gap-1.5 px-2.5 pb-2" role="group" aria-label={t('board.color')}>
 									{#each PROJECT_COLORS as c (c)}
@@ -515,63 +558,63 @@
 									{/each}
 									<Button variant="ghost" size="xs" onclick={() => { close(); setColor(lane, ''); }}>{t('board.colorNone')}</Button>
 								</div>
-								<MenuItem danger onclick={() => { close(); askDelete(lane); }}>{t('board.deleteColumn')}</MenuItem>
+								<div class="my-1 border-t"></div>
+								<MenuItem danger onclick={() => { close(); askDelete(lane); }}><Trash2 class="size-4" aria-hidden="true" />{t('board.deleteColumn')}</MenuItem>
 							{/snippet}
 						</Popover>
 					{/if}
 				{/snippet}
 			</CountScreen>
 
-			<div class="flex min-h-12 flex-col gap-2" data-cards>
+			<!-- The list scrolls in its column; the negative margins leave room for rings and shadows of the cards. -->
+			<div class="flex min-h-12 flex-1 flex-col gap-3 menu:-mx-2.5 menu:-mt-1 menu:-mb-2.5 menu:gap-[11px] menu:scroll-fade menu:overflow-y-auto menu:rounded-b-[20px] menu:px-2.5 menu:pt-1 menu:pb-4 min-[85rem]:-mx-3 min-[85rem]:-mb-3 min-[85rem]:px-3" data-cards data-testid="lane-cards">
 				{#each visible(lane) as task (task.id)}
-					<div animate:flip={{ duration: motionMs(200) }} in:fade={{ duration: motionMs(200) }} data-testid="board-card-motion">{@render card(lane, task)}</div>
+					<!-- svelte-ignore a11y_click_events_have_key_events -->
+					<div
+						animate:flip={{ duration: motionMs(200) }}
+						in:fade={{ duration: motionMs(200) }}
+						data-testid="board-card-motion"
+						onclick={(e) => openCard(e, task, lane)}
+						oncontextmenu={(e) => { e.preventDefault(); menuFor = task.id; }}
+						onpointerdown={(e) => pressStart(e, task)}
+						onpointerup={pressEnd}
+						onpointercancel={pressEnd}
+						onpointermove={(e) => { if (e.pointerType === 'touch' && (Math.abs(e.movementX) > 4 || Math.abs(e.movementY) > 4)) pressEnd(); }}
+					>{@render card(lane, task)}</div>
 				{/each}
-				{#if cardIndicatorEnd(lane)}<div class="bg-ui-accent h-0.5 rounded-full" aria-hidden="true"></div>{/if}
-				{#if visible(lane).length === 0 && !drag}<p class="text-muted-foreground px-1 text-xs">{t('board.empty')}</p>{/if}
+				{#if cardIndicatorEnd(lane)}<div class="bg-foreground h-0.5 rounded-full" aria-hidden="true"></div>{/if}
+				{#if visible(lane).length === 0 && !drag}<p class="text-text-2 px-1 text-xs">{t('board.empty')}</p>{/if}
+				{#if laneAdd(lane) && canEdit}
+					<form
+						class={['flex shrink-0 items-center gap-1.5 px-1 opacity-0 group-hover/lane:opacity-100 focus-within:opacity-100', addingIn === lane.laneKey ? 'opacity-100' : '[@media(hover:none)]:hidden']}
+						data-testid="lane-add"
+						onsubmit={(e) => addTask(e, lane)}
+					>
+						<Plus class="text-text-2 size-4 shrink-0" aria-hidden="true" />
+						<Input
+							flat
+							class="h-9 min-w-0 flex-1 rounded-md px-1 text-ellipsis"
+							placeholder={t('board.addTaskShort')}
+							aria-label={t('board.addTaskIn', { name: laneTitle(lane) })}
+							data-add={lane.laneKey}
+							value={addTitles[lane.laneKey] ?? ''}
+							oninput={(e) => (addTitles[lane.laneKey] = e.currentTarget.value)}
+							onblur={() => { if (addingIn === lane.laneKey && !(addTitles[lane.laneKey] ?? '').trim()) addingIn = null; }}
+						/>
+					</form>
+				{/if}
 			</div>
-
-			{#if laneAdd(lane)}
-				<form class="flex items-center gap-1.5" onsubmit={(e) => addTask(e, lane)}>
-					<Plus class="text-muted-foreground ml-1 size-4 shrink-0" aria-hidden="true" />
-					<Input
-						flat
-						class="h-8 min-w-0 flex-1 rounded-md px-1 text-ellipsis"
-						placeholder={t('board.addTaskShort')}
-						aria-label={t('board.addTaskIn', { name: laneTitle(lane) })}
-						disabled={!canEdit}
-						title={needEdit}
-						value={addTitles[lane.laneKey] ?? ''}
-						oninput={(e) => (addTitles[lane.laneKey] = e.currentTarget.value)}
-					/>
-				</form>
-			{/if}
 		</section>
 	{/each}
-	{#if columnIndicatorEnd()}<div class="bg-ui-accent h-40 w-0.5 shrink-0 self-stretch rounded-full" aria-hidden="true"></div>{/if}
+	{#if columnIndicatorEnd()}<div class="bg-foreground h-40 w-0.5 shrink-0 self-stretch rounded-full" aria-hidden="true"></div>{/if}
 
-	<div class="flex w-[82vw] max-w-72 shrink-0 snap-start flex-col gap-2 menu:w-44 menu:min-w-9 menu:shrink menu:overflow-hidden" data-testid="board-add-column">
-		{#if addingColumn}
-			<form class="flex flex-col gap-2" onsubmit={addColumn}>
-				<Input data-autofocus bind:value={columnName} placeholder={t('board.columnName')} aria-label={t('board.columnName')} />
-				<div class="flex gap-1.5">
-					<Button type="submit" size="sm" disabled={!columnName.trim()}>{t('board.addColumnSubmit')}</Button>
-					<Button type="button" size="sm" variant="ghost" onclick={() => { addingColumn = false; columnName = ''; }}>{t('common.cancel')}</Button>
-				</div>
-			</form>
-		{:else}
-			<Button
-				variant="ghost"
-				class="text-muted-foreground h-9 w-9 rounded-lg px-0 font-normal 2xl:w-auto 2xl:justify-start 2xl:px-2.5"
-				data-testid="add-column"
-				disabled={!canEdit}
-				title={needEdit ?? t('board.addColumn')}
-				aria-label={t('board.addColumn')}
-				onclick={() => (addingColumn = true)}
-			>
-				<Plus class="shrink-0" aria-hidden="true" /><span class="hidden truncate 2xl:inline">{t('board.addColumn')}</span>
-			</Button>
-		{/if}
-	</div>
+	{#if addingColumn}
+		<form bind:this={columnForm} class="menu:surface-module flex w-[calc(50vw-20px)] shrink-0 snap-start flex-col gap-2.5 self-start menu:w-56 menu:rounded-[20px] menu:p-3" data-testid="board-add-column" onsubmit={addColumn}>
+			<Input bind:value={columnName} placeholder={t('board.columnName')} aria-label={t('board.columnName')} />
+			<Button type="submit" size="sm" class="w-full" disabled={!columnName.trim()}>{t('board.addColumnSubmit')}</Button>
+			<Button type="button" size="sm" variant="ghost" class="w-full" onclick={() => { addingColumn = false; columnName = ''; }}>{t('common.cancel')}</Button>
+		</form>
+	{/if}
 </div>
 
 <Dialog bind:open={deleteOpen} title={t('board.deleteColumn')} testid="delete-column-dialog">

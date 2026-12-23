@@ -3,6 +3,7 @@ import { mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test, type Page } from './support/systemprotokolle';
+import { inProjectMenu } from './support/project';
 
 // Needs a fresh backend database (bootstrap happens here). Run on its own:
 //   npx playwright test e2e/connections.spec.ts --project=chromium
@@ -104,7 +105,7 @@ test('settings: rename, last used, scopes and projects of the connection', async
 
 test('share dialog: the connection appears next to people and teams and can be added and removed', async () => {
 	await page.goto(`/project/${open.id}`);
-	await page.getByTestId('share-open').click();
+	await (await inProjectMenu(page, 'share-open')).click();
 	const row = page.getByTestId('mcp-connection').filter({ hasText: 'Build-Mac' });
 	await expect(row).toContainText('Verbindung Build-Mac');
 	await expect(row.getByTestId('mcp-badge')).toHaveText('MCP');
@@ -112,7 +113,7 @@ test('share dialog: the connection appears next to people and teams and can be a
 	await page.keyboard.press('Escape');
 
 	await page.goto(`/project/${locked.id}`);
-	await page.getByTestId('share-open').click();
+	await (await inProjectMenu(page, 'share-open')).click();
 	await expect(page.getByTestId('mcp-connection')).toHaveCount(0);
 	await page.getByLabel('Empfänger').selectOption('connection');
 	await page.getByTestId('connection-pick').selectOption({ label: 'Build-Mac' });
@@ -167,7 +168,7 @@ test('screenshots at 390 px, light and dark', async () => {
 		await expect(page.getByTestId('access-card')).toBeVisible();
 		await page.screenshot({ path: `${SHOTS}/for-you-${scheme}.png` });
 		await page.goto(`/project/${open.id}`);
-		await page.getByTestId('share-open').click();
+		await (await inProjectMenu(page, 'share-open')).click();
 		await expect(page.getByTestId('mcp-connection')).toBeVisible();
 		await page.screenshot({ path: `${SHOTS}/share-${scheme}.png` });
 		await page.keyboard.press('Escape');

@@ -48,5 +48,5 @@
 >
 	{@render children()}
 	{#if loading}<i class="busy-dot ml-auto size-1.5 rounded-full bg-current" aria-hidden="true"></i>{/if}
-	{#if pressed}<Check class="text-ui-accent ml-auto size-4" aria-hidden="true" />{/if}
+	{#if pressed}<Check class="text-foreground ml-auto size-4" aria-hidden="true" />{/if}
 </button>

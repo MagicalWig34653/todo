@@ -193,6 +193,7 @@
 		title={entry && !denied ? t(entry.label) : t('settings.title')}
 		description={entry && !denied ? t(entry.description) : t('settings.landing.intro')}
 		testid="view-heading"
+		create={false}
 	/>
 
 	<div class="grid gap-6 lg:grid-cols-[15rem_minmax(0,1fr)]">
