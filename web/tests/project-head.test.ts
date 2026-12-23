@@ -21,11 +21,24 @@ describe('line above the project name', () => {
 });
 
 describe('project head look', () => {
-	it('shows what waits for you with the catalog status, and the large title like every page head', () => {
-		const source = readFileSync(new URL('../src/lib/components/ProjectPage.svelte', import.meta.url), 'utf8');
-		expect(source).toContain('<Status state="waiting" plain>');
-		expect(source).toContain('text-[2rem] leading-[1.1] font-light tracking-[-0.035em]');
-		expect(source).toContain('sm:text-[2.625rem]');
+	const page = readFileSync(new URL('../src/lib/components/ProjectPage.svelte', import.meta.url), 'utf8');
+	const head = page.slice(page.indexOf('<header'), page.indexOf('</header>'));
+	it('is a line, the large name, the view switch and one key; everything else is in the menu beside the name', () => {
+		expect(head).toContain('text-[clamp(2.25rem,9.95vw,2.5rem)] leading-[1.08] font-light tracking-[-0.035em]');
+		expect(head).toContain('menu:text-[2.625rem]');
+		for (const inHead of ['view-switch', 'project-more', '<NewTaskKey', 'project-summary']) expect(head).toContain(inHead);
+		for (const inMenu of ['<ShareItem', 'RoleChip', 'project-notify-open', 'project-description', 'display-menu']) {
+			expect(head).not.toContain(inMenu);
+			expect(page).toContain(inMenu);
+		}
+	});
+});
+
+describe('the key for a new task in a project somebody may only read', () => {
+	const read = (path: string) => readFileSync(new URL(`../src/lib/components/${path}`, import.meta.url), 'utf8');
+	it('is locked and says why, like every other change there', () => {
+		expect(read('ProjectPage.svelte')).toContain("<NewTaskKey locked={canEditTasks ? undefined : needText('addTask')} />");
+		expect(read('app/NewTaskKey.svelte')).toContain('disabled={!!locked}');
 	});
 });
 
@@ -36,9 +49,6 @@ describe('findings of the second reviewer', () => {
 			expect(read(file)).toContain('border-signal border-2');
 			expect(read(file)).not.toContain('ring-signal');
 		}
-	});
-	it('keeps the description free of a border, so its measured height fits', () => {
-		expect(read('ProjectPage.svelte')).toMatch(/shadow-none! [^"]*border-0/);
 	});
 	it('still explains on hover why the name cannot be changed', () => {
 		expect(read('ProjectPage.svelte')).toContain('disabled:pointer-events-auto');
@@ -52,16 +62,11 @@ describe('findings of the acceptance run', () => {
 	const read = (path: string) => readFileSync(new URL(`../src/lib/components/${path}`, import.meta.url), 'utf8');
 	it('gives the assistant the whole screen below the desktop width, so the page beside it is never crushed', () => {
 		const panel = read('assistant/AssistantPanel.svelte');
-		expect(panel).toContain('lg:left-auto lg:w-[380px] lg:border-l');
-		expect(panel).not.toMatch(/menu:(left-auto|w-\[380px\]|hidden|inline-flex|border-l)/);
+		expect(panel).toContain('lg:left-auto lg:w-[372px]');
+		expect(panel).not.toMatch(/menu:(left-auto|w-\[|hidden|inline-flex|border-l)/);
+		// From the desktop width on the page makes room for it, also where the wide margin starts (xl).
+		expect(read('Workspace.svelte')).toContain("sideAssistant.open ? 'lg:pr-[388px] xl:pr-[396px]' : 'xl:pr-4'");
 		expect(panel + read('assistant/AssistantConversation.svelte')).not.toContain('min-width: 768px');
-	});
-	it('does not round the corners of the description, which cut off the first letters', () => {
-		expect(read('ProjectPage.svelte')).toMatch(/shadow-none! [^"]*rounded-none/);
-	});
-	it('offers the view of the tasks after choosing the tab, not above it', () => {
-		const page = read('ProjectPage.svelte');
-		expect(page.indexOf('data-testid="view-switch"')).toBeGreaterThan(page.indexOf('data-testid="project-tabs"'));
 	});
 	it('names no empty list of card conversations', () => {
 		expect(read('chat/ChatThreadList.svelte')).toContain("{#if shown.cards.length > 0 || filter === 'unread'}");

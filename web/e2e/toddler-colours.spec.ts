@@ -82,7 +82,16 @@ for (const screen of ['srgb', 'p3'] as const) {
 			await gamut(screen, scheme);
 			await overview();
 			await expect(page.locator('html')).toHaveClass(scheme === 'dark' ? /dark/ : /^(?!.*dark)/);
-			await expect(page.getByTestId('widget-projects').locator('.bg-ui-accent').first()).toHaveCSS('background-color', expected.accent);
+			// Progress is black or white (orange belongs to the talk key), so the accent is read from the token itself.
+			const accent = await page.evaluate(() => {
+				const probe = document.body.appendChild(document.createElement('i'));
+				probe.style.backgroundColor = 'var(--ui-accent)';
+				const colour = getComputedStyle(probe).backgroundColor;
+				probe.remove();
+				return colour;
+			});
+			expect(accent).toBe(expected.accent);
+			await expect(page.getByTestId('widget-projects').locator('.bg-tick-on').first()).toHaveCSS('background-color', scheme === 'dark' ? 'rgb(236, 236, 234)' : 'rgb(35, 35, 37)');
 			const talk = await page.locator('.talk-cap:visible').first().evaluate((el) => getComputedStyle(el).backgroundImage);
 			for (const colour of expected.talk) expect(talk).toContain(colour);
 			await expect(page.getByTestId('dash-summary').locator('.text-destructive')).toHaveCSS('color', expected.late);

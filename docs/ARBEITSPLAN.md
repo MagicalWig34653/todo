@@ -1,8 +1,8 @@
 # Arbeitsplan
 
-## Checkpoint 23.12.2026 – Schnellerer Server, Grenzwerte in der CI (`0192C7E4`, f-a3a0b527)
+## Checkpoint 23.12.2026 – Politurrunde: zuerst das Board (`3B035C44`, f-df12ddf4)
 
-PR #296 ist gemergt (`21cddca`). Folge-PR #302 (**offen, nicht mergen, solange die Lastgrenzen verfehlt werden**, sonst ist jeder Image-Lauf rot; Zahlen in `docs/belege/server-speed/README.md`): `scripts/perf-e2e.sh` läuft nach jedem Image-Bau auf `main` (`docker-publish.yml`, Job `speed-limits`) und prüft die Grenzwerte aus `scripts/perf-e2e.py check` mit den schlanken Parametern (`compact`, `doneLimit`, `size=small`). Offen: Die PWA nutzt diese Parameter noch nicht (Karte `2ECC9F8C`); MCP `list_tasks` ist nicht verschlankt; die Apple-App leert ihren Zwischenspeicher beim Abmelden nicht über `Clear-Site-Data`. Nächste Schritte: Übersicht (108 → 56 Abfragen, aber 0,5 s je Aufruf) und Board serverseitig beschleunigen, Kosten von Kompression und Schlüsselfolge messen. Kein Deploy.
+Board, Projektkopf, Seitenleiste und Handy-Leiste folgen dem Entwurf `v3-board-grey`/`ios-app-4`. Nächster Schritt nach Linos Ja: die übrigen Seiten gegen den Katalog vergleichen, dabei `ui-accent` in `tabs`, `switch`, `dial`, Kalender und Pipeline auf die Farbregel umstellen und den braunen Seitenstreifen in „Jetzt“ entfernen.
 
 ## Checkpoint 23.12.2026 – Abnahme-Nacharbeit Übersicht (`6D4BB1C9`, f-5a71eaa0)
 
@@ -11,6 +11,7 @@ Befunde 1–12 der Abnahme bearbeitet (siehe STATUS, 22.12. „Übersicht im v2-
 ## Checkpoint 22.12.2026 – „Für dich“ im neuen Design (`5ED46CE1`, f-b9cde45b)
 
 Zweig `brain/v2-for-you` (Stand in [STATUS](STATUS.md)). Die Ampel nutzt `Status` aus dem Katalog. Volle E2E in GitHub Actions gelaufen, Bilder neu, PR #256 bei grüner CI gemergt. Kein Deploy. Offen: Bilder an die Karte, erneute Abnahme.
+
 ## Checkpoint 22.12.2026 – Design v2: Projektkopf, Projekt-Chat, Assistent (`BAF8C338`, f-412741f9)
 
 - PR #276 (`brain/v2-project-head`): Abnahme-Befunde behoben, volle E2E gelaufen; Merge bei grüner CI. Kein Deploy. Offen: Bilder an die Karte, erneute Abnahme. Stand: `docs/STATUS.md`.

@@ -5,8 +5,8 @@ import type { RouteView } from './routing.js';
  * "Zeitleiste" joins with step 8, when its view exists (until then it would be an empty page).
  */
 export type Area = 'home' | 'forYou' | 'now' | 'tasks' | 'projects' | 'search';
-export const AREAS: Area[] = ['home', 'forYou', 'now', 'tasks', 'projects', 'search'];
-/** The phone bar keeps five places with the talk key; "Jetzt" is linked from "Für dich", "Suche" sits in the header. */
+export const AREAS: Area[] = ['home', 'forYou', 'tasks', 'projects', 'now', 'search'];
+/** Tabs of the phone bar; the search is the round key beside them, "Jetzt" is linked from "Für dich". */
 export const PHONE_AREAS: Area[] = ['home', 'forYou', 'tasks', 'projects'];
 
 /** Segments of "Aufgaben"; the calendar is a second display next to the list. */

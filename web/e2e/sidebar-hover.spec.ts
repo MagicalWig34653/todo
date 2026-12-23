@@ -2,7 +2,7 @@ import type { Locator } from '@playwright/test';
 import { expect, test, type Page } from './support/systemprotokolle';
 import { signedInPage } from './support/session';
 
-// Card 2BBC71DF: hovering a row must be visible against what lies under it (sidebar, bell, project list), light and dark.
+// Card 2BBC71DF: hovering a row must be visible against what lies under it (sidebar, project list), light and dark.
 // Needs a fresh backend database. SHOTS=<dir> also writes one picture per mode with a hovered sidebar row.
 test.describe.configure({ mode: 'serial', timeout: 120_000 });
 let page: Page;
@@ -71,7 +71,6 @@ for (const mode of ['light', 'dark'] as const) {
 		await expect(row).toBeVisible();
 		await hovered(nav.getByTestId('area-tasks'), 'area row');
 		await hovered(row, 'project row in the sidebar');
-		await hovered(nav.getByTestId('notifications'), 'bell');
 		// The list on the "Projekte" page ("Zuletzt") after a project was opened once.
 		await row.getByTestId('project-name').click();
 		await expect(page).toHaveURL(/\/project\//);

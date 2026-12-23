@@ -4,6 +4,7 @@ import { mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { waitForStableVisuals } from './support/visuals';
+import { openView } from './support/project';
 
 // Needs a fresh backend database. Run on its own:
 //   npx playwright test e2e/repo-line-stability.spec.ts --project=chromium   (also --project=firefox / webkit)
@@ -103,7 +104,7 @@ for (const vp of [
 		REPOS = BASE.map((r) => r.replace(/^([^/]+\/)/, `$1${vp.name}-`));
 		const project = await createProject(`Stabil ${vp.name}`);
 		await page.goto(`/project/${project.id}`);
-		await page.getByTestId('project-tab-overview').click();
+		await openView(page, 'overview');
 		await expect(page.getByTestId('repo-row')).toHaveCount(REPOS.length);
 		await expect(page.getByTestId('cc-lane').first()).toBeVisible();
 		mkdirSync(SHOTS, { recursive: true });

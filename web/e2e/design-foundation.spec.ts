@@ -9,7 +9,8 @@ let page: Page;
 let projectPath = '';
 let taskID = '';
 const json = { headers: { 'Content-Type': 'application/json' } };
-const PANEL = { light: 'rgb(233, 234, 237)', dark: 'rgb(29, 30, 32)' };
+/** The table around the page on wide screens, the page's own ground on the phone (tokens --canvas and --device-bottom). */
+const GROUND = { light: { wide: 'rgb(207, 209, 213)', phone: 'rgb(228, 229, 232)' }, dark: { wide: 'rgb(7, 7, 8)', phone: 'rgb(24, 25, 28)' } };
 
 test.beforeAll(async ({ browser }) => {
 	page = await signedInPage(browser, 'Mara Sommer');
@@ -55,13 +56,13 @@ for (const mode of ['light', 'dark'] as const) {
 					return {
 						font: getComputedStyle(document.body).fontFamily,
 						loaded: [...document.fonts].some((f) => f.family.replaceAll('"', '') === 'Geist Variable' && f.status === 'loaded'),
-						background: getComputedStyle(document.body).backgroundColor,
+						background: getComputedStyle(innerWidth < 768 ? document.documentElement : document.body).backgroundColor,
 						overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth
 					};
 				});
 				expect(look.font, name).toContain('Geist Variable');
 				expect(look.loaded, name).toBe(true);
-				expect(look.background, name).toBe(PANEL[mode]);
+				expect(look.background, name).toBe(GROUND[mode][width < 768 ? 'phone' : 'wide']);
 				expect(look.overflow, name).toBeLessThanOrEqual(0);
 				if (name === 'card') {
 					// On phones the side fields sit behind "Mehr Angaben"; bring the meter into the picture.
@@ -86,13 +87,13 @@ test('the appearance setting offers grey, cream, dark and automatic, and the cho
 	const background = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
 	const choice = page.getByTestId('appearance').getByRole('radiogroup', { name: 'Farbschema' });
 	await expect(choice.getByRole('radio')).toHaveText(['Automatisch', 'Hellgrau', 'Creme', 'Dunkel']);
-	expect(await background()).toBe(PANEL.light);
+	expect(await background()).toBe(GROUND.light.wide);
 	await page.getByTestId('mode-cream').click();
-	await expect.poll(background).toBe('rgb(226, 225, 221)');
+	await expect.poll(background).toBe('rgb(214, 214, 210)');
 	await expect(page.getByTestId('appearance-sync')).toHaveAttribute('data-state', 'saved');
 	await page.reload();
 	await expect(page.getByTestId('mode-cream')).toHaveAttribute('aria-checked', 'true');
-	expect(await background()).toBe('rgb(226, 225, 221)');
+	expect(await background()).toBe('rgb(214, 214, 210)');
 	await page.getByTestId('mode-light').click();
-	await expect.poll(background).toBe(PANEL.light);
+	await expect.poll(background).toBe(GROUND.light.wide);
 });

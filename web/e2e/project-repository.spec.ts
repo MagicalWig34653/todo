@@ -1,4 +1,5 @@
 import { expect, test, type Page } from './support/systemprotokolle';
+import { openView } from './support/project';
 
 // Needs a fresh backend database. Run on its own:
 //   npx playwright test e2e/project-repository.spec.ts --project=chromium
@@ -42,7 +43,7 @@ async function createProject(name: string, repository?: string) {
 async function openOverview(name: string) {
 	await page.goto('/');
 	await page.getByTestId('project-item').getByRole('button', { name, exact: true }).first().click();
-	await page.getByTestId('project-tab-overview').click();
+	await openView(page, 'overview');
 }
 
 test('shows the bound repository as a link and the empty state for an unbound project', async () => {
