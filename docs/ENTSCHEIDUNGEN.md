@@ -1454,6 +1454,9 @@ Die Fortschrittsstriche standen unten in „Details“ und am Handy hinter „We
 
 ## 23.12.2026: Board und Rahmen nach dem Entwurf (Karte 3B035C44, f-df12ddf4)
 
+- **„Neue Aufgabe“ ist ein rundes „+“ unter der Sprechtaste, auf jeder Seite.** Grund: Lino 23.12. 16:10. Ersetzt die Taste oben rechts. In einem Projekt mit reinem Leserecht legt sie im „Eingang“ an, statt gesperrt zu sein.
+- **Doppelreihiges Logo in Geräteleiste und Handy-Kopf.** Grund: Lino 23.12. 16:10; das vereinfachte bleibt im Browser-Tab.
+- **Assistent am Handy überall im Kopf, wartende Frage mit Wort auf der Karte, fehlende Verbindung als Wort unter der Sprechtaste, Leiste fast deckend.** Grund: Abnahme 23.12. (ein Ort je Funktion, nicht nur Farbe, nichts scheint durch).
 - **Projektkopf ist eine Zeile, der Rest steht im Menü „⋯“ neben dem Namen.** Grund: Lino 23.12. 13:45 („Kopf zu voll … Rest in ein Menü. Keine Funktion streichen“). Ersetzt die Projektreiter und den Nachtrag vom 23.12. (f-412741f9), der Liste/Board/Graph neben die Reiter setzte. Der Umschalter zeigt zusätzlich die gerade offene Ansicht aus dem Menü, damit immer sichtbar ist, wo man steht.
 - **Kartenvorderseite ohne Nummer, Zeiten und Agentenzeichen.** Grund: Lino 23.12. („Karten zu voll“). Alles davon steht in der geöffneten Karte; das Agentenzeichen bleibt zusätzlich in der Liste.
 - **Haken, Fokusring, Fortschritt und Tagesanzeige in der Textfarbe statt im Akzent.** Grund: Lino 23.12. („Orange nur für die Sprechtaste“). Der Leuchteffekt färbt den Fokusring nicht mehr.

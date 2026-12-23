@@ -195,6 +195,7 @@ test('tablet: the count stands apart from its dots and the quick-add text is who
 	await page.setViewportSize({ width: 834, height: 1112 });
 	await page.goto(`/project/${projectID}/board`);
 	await expect(page.getByTestId('board-lane')).toHaveCount(4);
+	expect((await page.getByTestId('task-heading').boundingBox())!.height, 'the name stays on one line').toBeLessThan(60);
 	const gap = await lane('Offen').getByTestId('lane-screen').evaluate((screen) => {
 		const count = screen.querySelector('[data-testid="lane-count"]')!.getBoundingClientRect();
 		const lit = screen.querySelector('circle.fill-screen-ink')?.getBoundingClientRect();
@@ -350,10 +351,21 @@ test('a reader sees the board with the notice and without a line to add tasks', 
 	await expect(reader.getByTestId('access-banner')).toBeVisible({ timeout: 20_000 });
 	await expect(reader.getByTestId('board-lane')).toHaveCount(4);
 	await expect(reader.getByTestId('lane-add')).toHaveCount(0);
-	// The key at the top right is locked and says why; the notice promises that.
-	await expect(reader.getByTestId('create-task-open')).toBeDisabled();
-	await expect(reader.getByTestId('create-task-open')).toHaveAttribute('title', /Rolle Bearbeiten/);
+	// The key for a new task is on every page; here it must not offer the project that is locked for this person.
+	await reader.getByTestId('create-task-open').click();
+	await expect(reader.getByTestId('card-draft')).toBeVisible();
+	await expect(reader.getByTestId('card-draft').locator(`option[value="${projectID}"]`)).toBeDisabled();
+	await expect(reader.getByTestId('card-draft').locator('select').filter({ has: reader.locator(`option[value="${projectID}"]`) })).not.toHaveValue(projectID);
+	await reader.keyboard.press('Escape');
+	await expect(reader.getByTestId('card-draft')).toHaveCount(0);
 	await waitForStableVisuals(reader);
 	await reader.screenshot({ path: join(SHOTS, 'state-reader.png'), animations: 'disabled' });
+	for (const colorScheme of ['light', 'dark'] as const) {
+		await reader.emulateMedia({ colorScheme });
+		await reader.setViewportSize({ width: 390, height: 844 });
+		await expect(reader.getByTestId('access-banner')).toBeVisible();
+		await waitForStableVisuals(reader);
+		await reader.screenshot({ path: join(SHOTS, `state-reader-phone-${colorScheme}.png`), animations: 'disabled' });
+	}
 	await reader.context().close();
 });
