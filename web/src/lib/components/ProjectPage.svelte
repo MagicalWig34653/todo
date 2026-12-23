@@ -372,7 +372,7 @@
 </script>
 
 {#snippet viewMark(view: View)}
-	{#if view === 'chat' && !ui.wide}<NewMark class="ml-1" count={chatNew} testid="project-chat-tab-new" compact />{/if}
+	{#if view === 'chat'}<NewMark class="ml-1" count={chatNew} testid="project-chat-tab-new" compact />{/if}
 {/snippet}
 
 {#snippet projectMenu(close: () => void)}
@@ -458,7 +458,7 @@
 				>
 					{#snippet trigger()}
 						<Ellipsis class="size-5" aria-hidden="true" />
-						{#if ui.wide && chatNew > 0}<span class="bg-signal absolute top-0.5 right-0.5 size-2.5 rounded-full" title={t('chat.tab')} data-testid="project-more-dot"></span>{/if}
+						{#if ui.wide && chatNew > 0 && shownView !== 'chat'}<span class="bg-signal absolute top-0.5 right-0.5 size-2.5 rounded-full" title={t('chat.tab')} data-testid="project-more-dot"></span>{/if}
 					{/snippet}
 					{#snippet children(close)}{@render projectMenu(close)}{/snippet}
 				</Popover>

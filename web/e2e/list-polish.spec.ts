@@ -97,7 +97,7 @@ test('"Aufgaben" uses the same column as a project', async () => {
 	}
 });
 
-/** Fill of the active sidebar entry against the sidebar itself, and the marker bar at its left edge. */
+/** Fill of the active sidebar entry against the sidebar itself; a bar at its left edge was given up (HITL 23.12.). */
 const activeEntry = () =>
 	page.getByTestId('area-tasks').evaluate((el) => {
 		const ctx = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d')!;
@@ -119,14 +119,14 @@ const activeEntry = () =>
 		return { ratio: (fill + 0.05) / (base + 0.05), bar: bar.content === 'none' ? 0 : parseFloat(bar.width) };
 	});
 
-test('active menu entry: clearly filled with a marker bar in dark, unchanged in light', async () => {
+test('active menu entry: a clearly raised key in dark and light, without a marker bar', async () => {
 	await page.setViewportSize({ width: 1280, height: 800 });
 	await page.emulateMedia({ colorScheme: 'dark' });
 	await page.goto('/tasks');
 	const active = page.getByTestId('area-tasks');
 	await expect(active).toHaveAttribute('aria-current', 'page');
 	await expect.poll(async () => (await activeEntry()).ratio).toBeGreaterThanOrEqual(1.4);
-	expect((await activeEntry()).bar).toBe(3);
+	expect((await activeEntry()).bar).toBe(0);
 	await expect.poll(() => textContrast(active)).toBeGreaterThanOrEqual(4.5);
 	await page.emulateMedia({ colorScheme: 'light' });
 	await expect(page.locator('html')).not.toHaveClass(/\bdark\b/);

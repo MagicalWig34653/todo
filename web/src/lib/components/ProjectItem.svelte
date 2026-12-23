@@ -209,8 +209,8 @@
 		<button class={['flex min-h-[42px] min-w-0 flex-1 items-center py-1 pl-3 text-left text-sm', 'gap-1.5']} aria-current={selectedID === project.id ? 'page' : undefined} onclick={() => onselect(project.id)}>
 			<span class="truncate" title={project.name} data-testid="project-name">{project.name}</span>
 			{#if !mine && depth === 0}
-				<!-- Crowded row (big numbers): the owner name gives way first, down to its icon (name in the tooltip); then the task count (acceptance round 5). -->
-				<span class="text-muted-foreground flex min-w-3.5 flex-1 basis-0 items-center justify-end gap-1 overflow-hidden text-xs" title={t('sidebar.sharedIcon', { name: project.ownerName ?? '' })} data-testid="shared-marker">
+				<!-- Crowded row (big numbers): the owner name gives way first, down to its icon (it wraps out of sight as a whole, never half a name; tooltip); then the task count (acceptance round 5). -->
+				<span class="text-muted-foreground flex h-4 min-w-3.5 flex-1 basis-0 flex-wrap items-center justify-end gap-x-1 overflow-hidden text-xs" title={t('sidebar.sharedIcon', { name: project.ownerName ?? '' })} data-testid="shared-marker">
 					<Users class="size-3.5 shrink-0" aria-hidden="true" />
 					{#if project.ownerName && !crowded}<span class="max-w-20 truncate">{project.ownerName}</span>{/if}
 				</span>

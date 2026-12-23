@@ -1281,7 +1281,7 @@ test('mobile 390px: tab bar, area "Projekte", board and no horizontal page scrol
 	await openView(page, 'chat');
 	await expect(page.getByTestId('project-chat')).toBeVisible();
 	await noOverflow('project chat');
-	await openView(page, 'list');
+	await openView(page, 'board');
 	await expect(page.getByTestId('board')).toBeVisible();
 	const scroller = await page.getByTestId('board').evaluate((e) => ({ sw: e.scrollWidth, cw: e.clientWidth, snap: getComputedStyle(e).scrollSnapType }));
 	expect(scroller.sw).toBeGreaterThan(scroller.cw);
