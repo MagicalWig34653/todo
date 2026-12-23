@@ -78,6 +78,10 @@
 - Handy unverändert; dafür liegt Lino nur ein Vorschlagsbild vor, Entscheidung offen.
 - Prüfungen: `web/tests/day-progress.test.ts`, `web/tests/design-tokens.test.ts`, `web/e2e/sidebar-floating.spec.ts`.
 - Nicht Teil davon: `docs/GESTALTUNG.md`, Grundbausteine, Übersicht und Board (folgen); die Punkte-Optik bleibt.
+- Nachtrag Bewegung und Tiefe (Branch `brain/todolino-sidebar-motion`, PR 261):
+  - Leiste und Tafel nutzen den gemeinsamen Baustein `web/src/lib/theme/motion.css`: Tasten heben beim Überfahren an, senken beim Drücken ab und federn zurück; Zeilen geben beim Drücken nach; die Tagesanzeige füllt sich beim Laden Strich für Strich. „Bewegung reduzieren“ schaltet alles ab, auf Touch gibt es nur das Drücken.
+  - Die eigene Tasten-Bewegung aus `layout.css` entfällt, damit es nur einen Baustein gibt. Die orange Sprechtaste (`ui/talk-key`, Karte `6D4BB1C9`) bewegt sich mit demselben Baustein, auch auf dem Handy.
+  - Prüfung: `web/e2e/sidebar-floating.spec.ts` (Bewegungsfall zuerst rot, dann grün).
 
 ## 22.12.2026: Überfahren wieder sichtbar (Karte `2BBC71DF`, f-111eef72; Branch `brain/todolino-sidebar-hover`, kein Deploy)
 
