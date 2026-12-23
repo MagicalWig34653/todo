@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { prefetchTask } from '#lib/cardData.js';
 	import { firstOf, nearEnd, PAGE as LONG_PAGE } from '#lib/longList.js';
 	import { uniqueKeys } from '#lib/keys.js';
 	import { fade } from 'svelte/transition';
@@ -322,6 +323,7 @@
 		data-card
 		data-id={task.id}
 		data-testid="board-card"
+		{@attach prefetchTask(task.id)}
 		draggable={real && canEdit}
 		ondragstart={(e) => startDrag(e, 'task', task.id)}
 		ondragend={endDrag}

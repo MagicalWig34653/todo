@@ -3,6 +3,7 @@
 	import { Card } from '#lib/components/ui/card/index.js';
 	import { copyText } from '#lib/clipboard.js';
 	import { onMount, tick, untrack } from 'svelte';
+	import { cardKeyOf, fetchCard, type LoadedCard } from '#lib/cardData.js';
 	import { forgetView, rememberView, seenView, viewStamp } from '#lib/viewCache.js';
 	import { can, isOwner, roleOf } from '#lib/access.js';
 	import { api, ApiError, type Attachment, type Question, type TaskContext, type TaskStatus } from '#lib/api.js';
@@ -80,15 +81,7 @@
 	}
 	let { card, title = $bindable(''), onopentask, onopenproject, onchanged }: Props = $props();
 
-	interface Loaded {
-		ctx: TaskContext | null;
-		question: Question | null;
-		request: ActionRequest | null;
-		attachments: Attachment[];
-	}
-	let data = $state<Loaded | null>(null);
-	/** Last answer of each card (`viewCache`, card 0923C344): a card seen before is on screen at once. */
-	const keyOf = (c: CardRef) => `card:${c.type}:${c.id}`;
+	let data = $state<LoadedCard | null>(null);
 	/** What is on screen is from the last visit and no fresh answer has replaced it yet. */
 	let kept = false;
 	let error = $state<{ text: string; missing: boolean } | null>(null);
@@ -111,26 +104,14 @@
 	let movedNote = $state<HTMLElement | null>(null);
 	let copied = $state(false);
 
-	async function fetchAll(c: CardRef): Promise<Loaded> {
-		if (c.type === 'confirmation') return { ctx: null, question: null, request: await api.actionRequest(c.id), attachments: [] };
-		let taskID = c.id;
-		let question: Question | null = null;
-		if (c.type === 'question') {
-			question = await api.question(c.id);
-			taskID = question.taskID;
-		}
-		const [ctx, attachments] = await Promise.all([api.taskContext(taskID), api.listAttachments(taskID).catch(() => [] as Attachment[])]);
-		if (question) question = ctx.questions.find((q) => q.id === question!.id) ?? question;
-		return { ctx, question, request: null, attachments };
-	}
 	async function load() {
 		const my = ++seq;
 		const c = card;
 		const stamp = viewStamp();
 		try {
-			const next = await fetchAll(c);
+			const next = await fetchCard(c);
 			if (my !== seq) return;
-			rememberView(keyOf(c), next, stamp);
+			rememberView(cardKeyOf(c), next, stamp);
 			kept = false;
 			// Assign only on a real change: an identical live refresh must not re-render fields people are typing into.
 			if (JSON.stringify(next) !== JSON.stringify(untrack(() => data))) data = next;
@@ -139,7 +120,7 @@
 			if (my !== seq) return;
 			// Deleted or access gone: what was kept from the last visit must not stay on screen.
 			const missing = e instanceof ApiError && (e.status === 404 || e.status === 403);
-			if (missing) forgetView(keyOf(c));
+			if (missing) forgetView(cardKeyOf(c));
 			if (untrack(() => data) === null || (kept && missing)) {
 				data = null;
 				error = { text: describeError(e), missing };
@@ -153,7 +134,7 @@
 	$effect(() => {
 		void card.type;
 		void card.id;
-		data = untrack(() => seenView<Loaded>(keyOf(card))) ?? null;
+		data = untrack(() => seenView<LoadedCard>(cardKeyOf(card))) ?? null;
 		kept = untrack(() => data) !== null;
 		error = null;
 		decided = null;
@@ -182,6 +163,7 @@
 		await onchanged?.();
 	}
 
+	const listed = $derived(card.type === 'task' ? workspace.tasks.find((x) => x.id === card.id) : undefined);
 	const ctx = $derived(data?.ctx ?? null);
 	const task = $derived(ctx?.task ?? null);
 	const request = $derived(decided ?? data?.request ?? null);
@@ -445,6 +427,7 @@
 		</div>
 	{:else if !data}
 		<div class="flex h-72 flex-col gap-3 p-5" role="status" aria-label={t('common.loading')} data-testid="card-skeleton">
+			{#if listed}<p class="text-lg font-semibold break-words" data-testid="card-known-title">{listed.title}</p>{/if}
 			<Card loading />
 			<Card loading />
 			<Card loading class="h-32" />

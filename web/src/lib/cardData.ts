@@ -1,0 +1,62 @@
+/** What the card window reads for a card, and reading it ahead when a person points at a card (card 2ECC9F8C). */
+import { api, type Attachment, type Question, type TaskContext } from './api.js';
+import type { CardRef } from './cardRef.js';
+import type { ActionRequest } from './forYou.js';
+import { rememberView, seenView, viewStamp } from './viewCache.js';
+
+export interface LoadedCard {
+	ctx: TaskContext | null;
+	question: Question | null;
+	request: ActionRequest | null;
+	attachments: Attachment[];
+}
+
+/** Last answer of each card (`viewCache`, card 0923C344): a card seen before is on screen at once. */
+export const cardKeyOf = (c: CardRef) => `card:${c.type}:${c.id}`;
+
+export async function fetchCard(c: CardRef): Promise<LoadedCard> {
+	if (c.type === 'confirmation') return { ctx: null, question: null, request: await api.actionRequest(c.id), attachments: [] };
+	let taskID = c.id;
+	let question: Question | null = null;
+	if (c.type === 'question') {
+		question = await api.question(c.id);
+		taskID = question.taskID;
+	}
+	const [ctx, attachments] = await Promise.all([api.taskContext(taskID), api.listAttachments(taskID).catch(() => [] as Attachment[])]);
+	if (question) question = ctx.questions.find((q) => q.id === question!.id) ?? question;
+	return { ctx, question, request: null, attachments };
+}
+
+/** A mouse crossing a list must not read every card it passes. */
+const HOVER_MS = 100;
+const reading = new Set<string>();
+
+function readAhead(card: CardRef): void {
+	const key = cardKeyOf(card);
+	if (reading.has(key) || seenView(key)) return;
+	reading.add(key);
+	const stamp = viewStamp();
+	fetchCard(card)
+		.then((loaded) => rememberView(key, loaded, stamp))
+		.catch(() => undefined)
+		.finally(() => reading.delete(key));
+}
+
+/** `{@attach prefetchTask(id)}` on a card or line: pointing at it (or touching it) reads the card before the click. */
+export function prefetchTask(id: string) {
+	return (node: Element) => {
+		let timer: ReturnType<typeof setTimeout> | undefined;
+		const read = () => readAhead({ type: 'task', id });
+		const enter = () => (timer = setTimeout(read, HOVER_MS));
+		const leave = () => clearTimeout(timer);
+		node.addEventListener('pointerenter', enter);
+		node.addEventListener('pointerleave', leave);
+		node.addEventListener('pointerdown', read);
+		return () => {
+			leave();
+			node.removeEventListener('pointerenter', enter);
+			node.removeEventListener('pointerleave', leave);
+			node.removeEventListener('pointerdown', read);
+		};
+	};
+}
