@@ -2,7 +2,7 @@
 
 ## Checkpoint 23.12.2026 – Schnellerer Server, Grenzwerte in der CI (`0192C7E4`, f-a3a0b527)
 
-PR #296 ist gemergt (`21cddca`). Folge-PR: `scripts/perf-e2e.sh` läuft nach jedem Image-Bau auf `main` (`docker-publish.yml`, Job `speed-limits`) und prüft die Grenzwerte aus `scripts/perf-e2e.py check` mit den schlanken Parametern (`compact`, `doneLimit`, `size=small`). Offen: Die PWA nutzt diese Parameter noch nicht (Karte `2ECC9F8C`); MCP `list_tasks` ist nicht verschlankt; die Apple-App leert ihren Zwischenspeicher beim Abmelden nicht über `Clear-Site-Data`. Vorher-Werte: `docs/belege/server-speed/`. Kein Deploy.
+PR #296 ist gemergt (`21cddca`). Folge-PR #302 (**offen, nicht mergen, solange die Lastgrenzen verfehlt werden**, sonst ist jeder Image-Lauf rot; Zahlen in `docs/belege/server-speed/README.md`): `scripts/perf-e2e.sh` läuft nach jedem Image-Bau auf `main` (`docker-publish.yml`, Job `speed-limits`) und prüft die Grenzwerte aus `scripts/perf-e2e.py check` mit den schlanken Parametern (`compact`, `doneLimit`, `size=small`). Offen: Die PWA nutzt diese Parameter noch nicht (Karte `2ECC9F8C`); MCP `list_tasks` ist nicht verschlankt; die Apple-App leert ihren Zwischenspeicher beim Abmelden nicht über `Clear-Site-Data`. Nächste Schritte: Übersicht (108 → 56 Abfragen, aber 0,5 s je Aufruf) und Board serverseitig beschleunigen, Kosten von Kompression und Schlüsselfolge messen. Kein Deploy.
 
 ## Checkpoint 23.12.2026 – Abnahme-Nacharbeit Übersicht (`6D4BB1C9`, f-5a71eaa0)
 
