@@ -341,9 +341,9 @@ test('a failed handover to the connection can be tried again from the result (ab
 	await view().getByTestId('deploy-transfer').click();
 	const result = view().getByTestId('deploy-branch-result');
 	await expect(result.getByTestId('deploy-branch-connection')).toContainText('nicht an die Verbindung „Claude Code (Agent)“ übergeben');
-	// Abnahme R3, Nit 5: a retry that fails again says so and names the way in the card window.
+	// Abnahme R3, Nit 5: a retry that fails again says so and what happens to the card.
 	await result.getByTestId('deploy-branch-retry-connection').click();
-	await expect(result.getByTestId('deploy-branch-retry-failed')).toHaveText('Auch dieser Versuch hat nicht geklappt. Öffne die Prüfkarte und wähle unter „Zuständig“ die Verbindung selbst.');
+	await expect(result.getByTestId('deploy-branch-retry-failed')).toHaveText('Auch dieser Versuch hat nicht geklappt. Die Prüfkarte bleibt offen, ein Agent kann sie selbst übernehmen.');
 	// The real server takes the next try.
 	await mockServer([pullRequestRule(branchPr)]);
 	await result.getByTestId('deploy-branch-retry-connection').click();
