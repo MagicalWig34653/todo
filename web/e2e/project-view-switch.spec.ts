@@ -100,8 +100,10 @@ test('nothing jumps while the deploy targets are still loading', async () => {
 	await open(withTarget);
 	await expect(segments()).toHaveText(['Board', 'Liste', 'Überblick', 'Chat', 'Deploy']);
 	const before = await segments().first().boundingBox();
+	// The held read arrives now (the page keeps a live connection, so "network idle" never comes).
+	const answered = page.waitForResponse((r) => r.url().endsWith('/deploy-targets'));
 	release();
-	await page.waitForLoadState('networkidle').catch(() => {});
+	await answered;
 	await waitForStableVisuals(page);
 	expect(await segments().first().boundingBox()).toEqual(before);
 	await page.unroute(targets);
@@ -147,6 +149,8 @@ test('narrow windows: what does not fit is in the menu, nothing overflows or is 
 			await waitForStableVisuals(page);
 			const at = `${width}${assistant ? ' with assistant' : ''}`;
 			await nothingSquashed(at);
+			const name = await page.getByTestId('task-heading').boundingBox();
+			if (width >= 1280) expect(name!.height, at).toBeLessThan(60);
 			// Every view is reachable exactly once: in the switch or in the menu.
 			const inSwitch = await segments().allInnerTexts();
 			await inProjectMenu(page, 'project-tab-graph');

@@ -459,7 +459,8 @@
 <!-- The board fills the window (its columns scroll); every other view is as long as its content. -->
 <div class="flex min-h-0 flex-1 flex-col" data-fill={shownView === 'board' ? '' : undefined}>
 	<header bind:clientWidth={headWidth} data-testid="project-page-head" class="mb-2 menu:mb-3.5 flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
-		<div class="min-w-0 flex-1 basis-64">
+		<!-- Its own width first: the switch moves below the name before the name breaks. -->
+		<div class="min-w-0 flex-auto">
 			{#if trail.length || ui.wide}
 				{@const parent = trail[trail.length - 1]}
 				<!-- The line keeps its height while the cards load; appearing later would push the page down. -->
