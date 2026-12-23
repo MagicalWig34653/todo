@@ -388,7 +388,7 @@ test('connections: loading is named, a failed load offers to try again', async (
 
 test('pictures', async ({ browser }) => {
 	test.skip(!SHOTS, 'set SETTINGS_PAGES_SHOTS');
-	test.setTimeout(900_000);
+	test.setTimeout(1_200_000);
 	const api = async <T>(method: 'post' | 'put' | 'delete' | 'get', url: string, data?: unknown): Promise<T> => {
 		const r = await page.request[method](url, { headers: { 'Content-Type': 'application/json' }, ...(data ? { data } : {}) });
 		expect(r.ok(), `${url}: ${await r.text()}`).toBeTruthy();
@@ -412,7 +412,7 @@ test('pictures', async ({ browser }) => {
 	await api('put', `/v1/projects/${projectID}/grants`, { principalType: 'team', principalID: team, role: 'edit' });
 	await api('put', `/v1/projects/${projectID}/grants`, { principalType: 'person', principalID: ben.id, role: 'read' });
 
-	for (const [width, height, device] of [[1280, 800, 'computer'], [390, 844, 'handy']] as const) {
+	for (const [width, height, device] of [[1280, 800, 'computer'], [820, 1180, 'tablet'], [390, 844, 'handy']] as const) {
 		for (const scheme of ['light', 'dark'] as const) {
 			const look = `${device}-${scheme === 'light' ? 'hell' : 'dunkel'}`;
 			for (const p of [page, other]) {
@@ -423,7 +423,7 @@ test('pictures', async ({ browser }) => {
 			const picture = async (what: string, view: string, check: string, from: Page = page, address?: string) => {
 				const png = (await from.screenshot()).toString('base64');
 				const frame = await (await browser.newContext({ viewport: { width, height: 200 } })).newPage();
-				const lines = [`${view} · ${device === 'handy' ? 'Handy 390 px' : 'Computer 1280 px'} · ${scheme === 'light' ? 'hell' : 'dunkel'}`, `Hier prüfen: ${check}`, ...(address ? [address] : [])];
+				const lines = [`${view} · ${{ computer: 'Computer 1280 px', tablet: 'Tablet 820 px', handy: 'Handy 390 px' }[device]} · ${scheme === 'light' ? 'hell' : 'dunkel'}`, `Hier prüfen: ${check}`, ...(address ? [address] : [])];
 				await frame.setContent(`<body style="margin:0"><div style="font:14px/1.4 system-ui;background:#fde68a;color:#111;padding:8px 12px">${lines.map((l, i) => `<div style="font-weight:${i === 1 ? 700 : 400}">${l}</div>`).join('')}</div><img style="display:block;width:${width}px" src="data:image/png;base64,${png}"></body>`);
 				await frame.locator('img').evaluate((i: HTMLImageElement) => i.decode());
 				await frame.screenshot({ path: `${SHOTS}/${what}-${look}.png`, fullPage: true });
