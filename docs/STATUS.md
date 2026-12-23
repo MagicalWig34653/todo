@@ -7,6 +7,7 @@
 - Vergleichsbilder und Abweichungsliste: Orchestrator, `berichte/todolino-board-politur/`.
 - Katalogbilder für Linux sind neu; die für den Mac (`*-darwin.png`) zeigen noch den alten Stand (lokale Warteschlange voll), CI prüft nur Linux.
 - Prüfungen: `web/e2e/board-v2.spec.ts`, `project-head.spec.ts`, `navigation.spec.ts`; Helfer für Kopf und Menü in `web/e2e/support/project.ts`.
+- Browsertests auf GitHub (vorübergehender Zweig): alle 194 Läufe am Stand `3c6870da`, zwei rote (`sidebar-attention`, `sidebar-floating`) danach behoben und mit zwölf weiteren grün (Lauf 51378459327 auf `44dd8f83`). Nach dem Zusammenführen mit #291 (Startseite) laufen die 16 berührten Tests erneut: Lauf 51384577857.
 - Offen: Alle übrigen Seiten erst nach Linos Ja zum Board. Einstellungen für Akzentfarbe und Leuchteffekt danach entfernen (`765AE306` hat nur die Farbwerte gebracht).
 
 ## 22.12.2026: „Für dich“ im neuen Design (`5ED46CE1`, f-b9cde45b, Branch `brain/v2-for-you`; kein Deploy)
