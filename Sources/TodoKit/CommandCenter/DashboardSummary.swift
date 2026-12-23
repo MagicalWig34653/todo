@@ -74,33 +74,37 @@ extension DashboardSummary {
 
         var tasks: [TodoTask] = []
         var milestones: [PlanningMilestone] = []
-        for chunk in scope.projectIDs.chunked(into: 400) {
-            tasks += try await TodoTask.query(on: db).filter(\.$projectID ~~ chunk).all()
+        for chunk in scope.projectIDs.chunked(into: 5000) {
+            // Only the columns used below: descriptions of thousands of cards are not read for counting.
+            tasks += try await TodoTask.query(on: db).filter(\.$projectID ~~ chunk)
+                .field(\.$id).field(\.$projectID).field(\.$title).field(\.$status).field(\.$createdAt).field(\.$updatedAt).all()
             milestones += try await PlanningMilestone.query(on: db).filter(\.$projectID ~~ chunk).all()
         }
         var due: [UUID: Date] = [:]
-        for chunk in tasks.compactMap(\.id).chunked(into: 400) {
+        for chunk in tasks.compactMap(\.id).chunked(into: 5000) {
             for planning in try await TaskPlanning.query(on: db).filter(\.$id ~~ chunk).all() { due[planning.id!] = planning.dueAt }
         }
         var links: [PlanningMilestoneTask] = []
-        for chunk in milestones.compactMap(\.id).chunked(into: 400) {
+        for chunk in milestones.compactMap(\.id).chunked(into: 5000) {
             links += try await PlanningMilestoneTask.query(on: db).filter(\.$milestoneID ~~ chunk).all()
         }
 
         // A done task was finished with its last status change; without such an entry its last write counts.
         let doneTasks = tasks.filter { $0.status == "done" }
         var finishedAt: [UUID: Date] = [:]
-        for chunk in doneTasks.compactMap(\.id).chunked(into: 400) {
-            for event in try await ActivityEvent.query(on: db).filter(\.$taskID ~~ chunk).filter(\.$kind == "task.status_changed").all() {
+        for chunk in doneTasks.compactMap(\.id).chunked(into: 5000) {
+            for event in try await ActivityEvent.query(on: db).filter(\.$taskID ~~ chunk).filter(\.$kind == "task.status_changed")
+                .field(\.$id).field(\.$taskID).field(\.$createdAt).all() {
                 if let at = event.createdAt { finishedAt[event.taskID] = max(at, finishedAt[event.taskID] ?? .distantPast) }
             }
         }
         var donePerDay = [Int](repeating: 0, count: historyDays)
+        // Day starts once, newest first: calendar arithmetic per finished card was most of this request's time.
+        let dayStarts = (0..<historyDays).map { calendar.startOfDay(for: calendar.date(byAdding: .day, value: -$0, to: today) ?? today) }
+        let tomorrow = calendar.date(byAdding: .day, value: 1, to: today) ?? today.addingTimeInterval(86_400)
         var latePerDay = [Int](repeating: 0, count: historyDays)
         for task in doneTasks {
-            guard let at = finishedAt[task.id!] ?? task.updatedAt else { continue }
-            let age = calendar.dateComponents([.day], from: calendar.startOfDay(for: at), to: today).day ?? historyDays
-            guard (0..<historyDays).contains(age) else { continue }
+            guard let at = finishedAt[task.id!] ?? task.updatedAt, at < tomorrow, let age = dayIndex(of: at, in: dayStarts) else { continue }
             donePerDay[historyDays - 1 - age] += 1
             if let dueAt = due[task.id!], at > dueAt { latePerDay[historyDays - 1 - age] += 1 }
         }
@@ -163,5 +167,15 @@ extension DashboardSummary {
                                 overdue: open.filter(isOverdue).count, nextOpen: open.prefix(2).map(row), projects: projects,
                                 dueThisWeek: Week(total: week.count, tasks: week.prefix(5).map(row)), nextMilestone: next, donePerDay: donePerDay,
                                 latePerDay: latePerDay, plannedPerDay: plannedPerDay)
+    }
+
+    /// Index of the first day that starts at or before `date`; `dayStarts` is ordered newest first. nil = older.
+    static func dayIndex(of date: Date, in dayStarts: [Date]) -> Int? {
+        var low = 0, high = dayStarts.count
+        while low < high {
+            let middle = (low + high) / 2
+            if dayStarts[middle] <= date { high = middle } else { low = middle + 1 }
+        }
+        return low < dayStarts.count ? low : nil
     }
 }

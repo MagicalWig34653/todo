@@ -179,6 +179,9 @@ der Sprechtaste und eine selbst gewählte Akzentfarbe bleiben sRGB.
 | Grün hell / dunkel | `#17834a` / `#33b06c` | 0.195 0.516 0.290 / 0.303 0.693 0.423 |
 | Gelb | `#ffc81f` | 0.994 0.783 0.008 |
 
+Zeichenflächen (`canvas`) sind ohne Angabe sRGB und kappen diese Werte; das Punkte-Display fordert deshalb
+`colorSpace: 'display-p3'` an (Pixeltest in `web/e2e/component-catalog.spec.ts`).
+
 ### Gemessene Kontraste (23.12.2026, niedrigster bis höchster Wert über alle Flächen)
 
 | Farbe | Hellgrau | Creme | Dunkel |
