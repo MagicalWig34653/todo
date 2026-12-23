@@ -126,6 +126,7 @@ export const deSettings = {
 	'help.start.s4.text': 'Verbinde Claude Code (Einstellungen › Agenten-Zugriff › Claude Code verbinden). Agenten stellen Rückfragen, melden Fortschritt und hängen Screenshots direkt an Aufgaben.',
 	'help.start.go': 'Zu den Einstellungen',
 	'help.keys.q': 'Aufgabe schnell hinzufügen',
+	'help.keys.search': 'Suche öffnen',
 	'help.keys.esc': 'Dialog oder Menü schließen',
 	'help.keys.question': 'Diese Übersicht der Kürzel öffnen',
 	'help.keys.note': 'Weitere Kürzel (zum Beispiel G-Kombinationen zum Wechseln der Ansicht) gibt es noch nicht.',

@@ -7,10 +7,10 @@
 	const neutral = 'tactile surface-key text-foreground';
 
 	export const buttonVariants = tv({
-		base: "focus-visible:ring-ring/50 aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive relative rounded-xl border border-transparent text-sm font-semibold focus-visible:ring-3 aria-invalid:ring-3 [&_svg:not([class*='size-'])]:size-4 group/button inline-flex shrink-0 items-center justify-center whitespace-nowrap outline-none select-none disabled:pointer-events-none disabled:not-aria-busy:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0",
+		base: "focus-visible:ring-ring/50 aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive relative rounded-[0.75rem] border border-transparent bg-origin-border text-sm font-semibold focus-visible:ring-3 aria-invalid:ring-3 [&_svg:not([class*='size-'])]:size-4 group/button inline-flex shrink-0 items-center justify-center whitespace-nowrap outline-none select-none disabled:pointer-events-none disabled:not-aria-busy:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0",
 		variants: {
 			variant: {
-				default: 'tactile bg-[var(--primary-bottom)] bg-[linear-gradient(180deg,var(--primary-top),var(--primary-bottom))] text-[var(--primary-text)] [--rim-color:var(--primary-rim)] [--key-glow:0_0_var(--glow-r)_color-mix(in_srgb,var(--glow-color)_var(--glow-a),transparent)]',
+				default: 'tactile bg-[var(--primary-bottom)] bg-[linear-gradient(180deg,var(--primary-top),var(--primary-bottom))] text-[var(--primary-text)] [--rim-color:var(--primary-rim)]',
 				outline: neutral,
 				secondary: neutral,
 				destructive: `${neutral} text-destructive`,
@@ -19,13 +19,13 @@
 			},
 			size: {
 				default: 'h-9 gap-1.5 px-3.5 has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2',
-				xs: "tactile-sm h-6 gap-1 rounded-lg px-2 text-xs has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&_svg:not([class*='size-'])]:size-3",
-				sm: "tactile-sm h-8 gap-1 rounded-[0.625rem] px-2.5 text-[0.8rem] has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&_svg:not([class*='size-'])]:size-3.5",
+				xs: "tactile-sm h-6 gap-1 rounded-[0.4375rem] px-2 text-xs has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&_svg:not([class*='size-'])]:size-3",
+				sm: "tactile-sm h-8 gap-1 rounded-[0.5625rem] px-2.5 text-[0.8rem] has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&_svg:not([class*='size-'])]:size-3.5",
 				lg: 'h-11 gap-2 px-4',
 				icon: 'size-9',
-				'icon-xs': "tactile-sm size-6 rounded-lg [&_svg:not([class*='size-'])]:size-3",
-				'icon-sm': 'tactile-sm size-8 rounded-[0.625rem]',
-				'icon-lg': 'size-9'
+				'icon-xs': "tactile-sm size-6 rounded-[0.4375rem] [&_svg:not([class*='size-'])]:size-3",
+				'icon-sm': 'tactile-sm size-8 rounded-[0.5625rem]',
+				'icon-lg': 'size-11'
 			}
 		},
 		defaultVariants: {

@@ -95,21 +95,15 @@ test('question and review cards label the id of their own entry next to the card
 	expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(ids.review);
 });
 
-test('board card shows a discreet id; copying does not open the card', async () => {
+test('the board card itself carries no id; the opened card has it', async () => {
 	await page.goto(`/project/${ids.project}/board`);
 	const card = page.getByTestId('board-card').filter({ hasText: 'Aufgabe mit ID' });
 	await expect(card).toBeVisible();
-	const chip = card.getByTestId('board-card-id');
-	await expect(chip).toContainText(short(ids.task));
+	await expect(card).not.toContainText(short(ids.task));
 	await page.screenshot({ path: `${SHOTS}/board-hell-desktop.png` });
-	await chip.click();
-	expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(ids.task);
-	await expect(dialog()).toHaveCount(0);
-	await expect(page).not.toHaveURL(/card=/);
-	// Reachable by keyboard and does not open the card on Enter either.
-	await chip.focus();
-	await expect(chip).toBeFocused();
-	await page.keyboard.press('Enter');
+	await card.click();
+	await expect(dialog().getByTestId('id-card')).toContainText(short(ids.task));
+	await page.keyboard.press('Escape');
 	await expect(dialog()).toHaveCount(0);
 });
 

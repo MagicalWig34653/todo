@@ -5,6 +5,7 @@ import { expect, request, test, type APIRequestContext, type Page } from './supp
 import { connect as connectGrant, mcp as mcpTool } from './support/oauth';
 import { signedInPage } from './support/session';
 import { waitForStableVisuals } from './support/visuals';
+import { chooseMode } from './support/project';
 
 // Needs a fresh backend database (first account via the bootstrap token):
 //   npx playwright test e2e/reviews-bulk.spec.ts --project=chromium   (also --project=webkit)
@@ -93,12 +94,7 @@ test.beforeAll(async ({ browser }) => {
 	tasks[OWN_REVIEW - 1].reviewID = listed.find((r) => r.taskID.toLowerCase() === tasks[OWN_REVIEW - 1].id.toLowerCase())!.id;
 	// The management view lists the project in the account overview.
 	await page.goto(`/project/${project.id}`);
-	if (!(await page.getByTestId('project-tabs').isVisible())) {
-		await page.getByTestId('display-menu').click();
-		await page.getByTestId('mode-management').click();
-		await page.keyboard.press('Escape');
-	}
-	await expect(page.getByTestId('project-tabs')).toBeVisible();
+	await chooseMode(page, 'management');
 	// The person gives the first connection the brain mandate for this project. Only comments written afterwards count.
 	const mandate = await page.request.put('/v1/settings/brain-mandate', { ...json, data: { grantID: brain.grantID, projectIDs: [project.id] } });
 	expect(mandate.status(), await mandate.text()).toBe(200);

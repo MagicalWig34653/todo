@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { expect, test, type Page } from './support/systemprotokolle';
 import { signedInPage } from './support/session';
 import { waitForStableVisuals } from './support/visuals';
+import { openView } from './support/project';
 
 // Card 8250F06C: tab badge, summary line and list show the same number of open questions and reviews on every tab, also
 // for a project set to "classic" and for cards finished long ago; finishing a card withdraws its open questions.
@@ -88,7 +89,7 @@ test.afterAll(async () => {
 
 test('every tab shows the same numbers on the project tab', async () => {
 	await page.goto(`/project/${projectID}`);
-	await page.getByTestId('project-tab-overview').click();
+	await openView(page, 'overview');
 	await expectCounts(2, 1);
 });
 

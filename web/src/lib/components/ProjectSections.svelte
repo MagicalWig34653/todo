@@ -33,8 +33,10 @@
 		emptyHint?: boolean;
 		/** Only the dialog "Projekt anlegen" (the desktop page "Projekte", whose tree is the sidebar's). */
 		dialogOnly?: boolean;
+		/** The teams as a section of their own (the desktop sidebar names them under the person instead). */
+		teams?: boolean;
 	}
-	let { selectedID, onproject, onshare, onteams, emptyHint = true, dialogOnly = false }: Props = $props();
+	let { selectedID, onproject, onshare, onteams, emptyHint = true, dialogOnly = false, teams = true }: Props = $props();
 
 	let favOpen = $state(true);
 	let projectsOpen = $state(true);
@@ -73,7 +75,10 @@
 	const favorites = $derived(workspace.favorites);
 	const parents = $derived(flatten(fullTree));
 
-	const sectionHead = 'flex items-center justify-between px-2.5 pb-1';
+	const sectionHead = 'group/section flex min-h-8 items-center justify-between px-3 pt-[15px] pb-1.5';
+	/** Small keys of a heading: on hover and focus, always on touch screens; a folded section keeps its arrow. */
+	const quiet = 'opacity-0 transition-opacity group-hover/section:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100';
+	const list = 'device-well p-[5px]';
 
 	export function openAdd(parentID = '') {
 		addName = '';
@@ -145,7 +150,7 @@
 </script>
 
 {#snippet sectionToggle(open: boolean, toggle: () => void, label: string)}
-	<Button variant="ghost" size="icon-xs" class="hit-area tactile-row text-muted-foreground aria-expanded:bg-transparent" aria-label={t('common.toggleSection', { name: label })} aria-expanded={open} onclick={toggle}>
+	<Button variant="ghost" size="icon-xs" class="hit-area tactile-row text-muted-foreground aria-expanded:bg-transparent {open ? quiet : ''}" aria-label={t('common.toggleSection', { name: label })} aria-expanded={open} onclick={toggle}>
 		<ChevronDown class={['size-4 transition-transform', !open && '-rotate-90']} aria-hidden="true" />
 	</Button>
 {/snippet}
@@ -158,7 +163,7 @@
 			{@render sectionToggle(favOpen, () => (favOpen = !favOpen), t('favorites.title'))}
 		</div>
 		{#if favOpen}
-			<ul>
+			<ul class={list}>
 				{#each favorites as p (p.id)}
 					<ProjectItem node={{ project: p, children: [] }} all={workspace.projects} flat {selectedID} onselect={onproject} onrename={rename} onadd={addSub} onmove={move} ondelete={remove} {onshare} onfavorite={favorite} onreorder={reorder} />
 				{/each}
@@ -171,7 +176,7 @@
 	<div class={sectionHead}>
 		<h2 class="label-mono">{t('projects.mine')}</h2>
 		<span class="flex items-center gap-0.5">
-			<Button variant="ghost" size="icon-xs" class="hit-area tactile-row" aria-label={t('projects.addProject')} data-testid="add-project" onclick={() => openAdd()}>
+			<Button variant="ghost" size="icon-xs" class="hit-area tactile-row {tree.length ? quiet : ''}" aria-label={t('projects.addProject')} data-testid="add-project" onclick={() => openAdd()}>
 				<Plus class="size-4" aria-hidden="true" />
 			</Button>
 			{@render sectionToggle(projectsOpen, () => (projectsOpen = !projectsOpen), t('projects.mine'))}
@@ -181,7 +186,7 @@
 		{#if tree.length === 0 && emptyHint}
 			<p class="text-muted-foreground px-2.5 text-sm">{t('projects.empty')}</p>
 		{/if}
-		<ul>
+		<ul class={tree.length ? list : ''}>
 			{#each tree as node (node.project.id)}
 				<ProjectItem {node} all={workspace.projects} {selectedID} onselect={onproject} onrename={rename} onadd={addSub} onmove={move} ondelete={remove} {onshare} onfavorite={favorite} onreorder={reorder} />
 			{/each}
@@ -196,7 +201,7 @@
 			{@render sectionToggle(sharedOpen, () => (sharedOpen = !sharedOpen), t('sidebar.shared'))}
 		</div>
 		{#if sharedOpen}
-			<ul>
+			<ul class={list}>
 				{#each sharedTree as node (node.project.id)}
 					<ProjectItem {node} all={workspace.projects} {selectedID} onselect={onproject} onrename={rename} onadd={addSub} onmove={move} ondelete={remove} {onshare} onfavorite={favorite} onreorder={reorder} />
 				{/each}
@@ -205,17 +210,17 @@
 	</section>
 {/if}
 
-{#if workspace.teams.length > 0}
+{#if teams && workspace.teams.length > 0}
 	<section aria-label={t('sidebar.teams')} data-testid="sidebar-teams">
 		<div class={sectionHead}>
 			<h2 class="label-mono">{t('sidebar.teams')}</h2>
 			{@render sectionToggle(teamsOpen, () => (teamsOpen = !teamsOpen), t('sidebar.teams'))}
 		</div>
 		{#if teamsOpen}
-			<ul>
+			<ul class={list}>
 				{#each workspace.teams as team (team.id)}
 					<li>
-						<Button variant="ghost" class="tactile-row text-foreground/85 h-auto min-h-9 w-full justify-start gap-2.5 px-2.5 font-medium" onclick={() => onteams(team.id)}>
+						<Button variant="ghost" class="tactile-row h-auto min-h-[42px] w-full justify-start gap-3 px-[9px] font-medium" onclick={() => onteams(team.id)}>
 							<Users class="text-muted-foreground size-[18px] shrink-0" aria-hidden="true" /><span class="truncate">{team.name}</span>
 						</Button>
 					</li>

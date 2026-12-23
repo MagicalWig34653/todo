@@ -109,7 +109,7 @@ test('review card: requested, then decided after accepting', async () => {
 	await expectInstant(dialog().locator(`time[datetime="${new Date(api.review.decidedAt).toISOString()}"]`).first(), api.review.decidedAt, 'review decided');
 });
 
-test('board card: dezent "erstellt" with the exact instant', async () => {
+test('board card: no times on the front, created and changed in the card window', async () => {
 	// "geändert" shows from one second after creation on: make sure the task changed later than that (fast runs finish
 	// the whole setup within a second), then compare with the fresh value.
 	// Real server timestamps have second precision; browser clock advancement cannot separate these writes.
@@ -125,17 +125,12 @@ test('board card: dezent "erstellt" with the exact instant', async () => {
 	await page.getByTestId('view-switch').getByRole('button', { name: 'Board', exact: true }).click();
 	const card = page.getByTestId('board-card').filter({ hasText: 'Zeitaufgabe' }).first();
 	await expect(card).toBeVisible();
-	await expect(card.getByText(/^erstellt/)).toBeVisible();
-	await expectInstant(card.locator('time').first(), api.task.createdAt, 'board card created');
-	// The comment, question and review came later: the card also says when it last changed.
-	// Short form "geändert" (the details say "zuletzt geändert"; the long form does not fit a narrow column).
-	await expect(card.getByText(/geändert/)).toBeVisible();
-	await expectInstant(card.locator('time').nth(1), api.task.updatedAt, 'board card updated');
-	expect(await card.getByTestId('board-card-times').evaluate((el) => [...el.children].every((c) => c.scrollWidth <= c.clientWidth + 1) && el.scrollWidth <= el.clientWidth), 'times not cut off').toBe(true);
-	// Quiet design: at most two short lines (a narrow column wraps "geändert …" onto the second), nothing cut off.
-	const times = card.getByTestId('board-card-times');
-	const lines = await times.evaluate((el) => Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight)));
-	expect(lines).toBeLessThanOrEqual(2);
+	// The front stays quiet; both times stand in the card window.
+	await expect(card.locator('time')).toHaveCount(0);
+	await card.click();
+	await expectInstant(dialog().getByTestId('card-time').locator('time').first(), api.task.createdAt, 'card created');
+	await expectInstant(dialog().getByTestId('card-updated').locator('time').first(), api.task.updatedAt, 'card updated');
+	await page.keyboard.press('Escape');
 });
 
 test('"Für dich": an open question shows "gestellt" with the instant, no horizontal overflow at 320 px', async () => {
