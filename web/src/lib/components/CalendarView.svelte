@@ -417,7 +417,7 @@
 									ondragleave={() => (dropOver = null)}
 									ondrop={(ev) => drop(ev, { kind: 'allDay', day: cell.day })}
 								>
-									<span class={['self-start rounded-full px-1.5 font-mono text-xs', sameDay(cell.day, today) ? 'bg-signal text-signal-ink font-bold' : 'text-muted-foreground']} aria-current={todayAttr(cell.day)}>{monthList ? heading(cell.day) : cell.day.d}</span>
+									<span class={['self-start rounded-tag px-1.5 font-mono text-xs', sameDay(cell.day, today) ? 'bg-signal text-signal-ink font-bold' : 'text-muted-foreground']} aria-current={todayAttr(cell.day)}>{monthList ? heading(cell.day) : cell.day.d}</span>
 									{#each [...cell.allDay, ...cell.timed].slice(0, monthList ? undefined : MONTH_LIMIT) as e (e.taskID)}
 										{@render card(e, 'rounded px-1 py-0.5')}
 									{/each}

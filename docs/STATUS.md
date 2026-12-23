@@ -6,6 +6,12 @@
 - Erste Aufrufe werden mit leerem Speicher gemessen (`web/e2e/speed.spec.ts`), Ablauf in `web/e2e/answer-in-flight.spec.ts`.
 - Offen (Entscheidung Brain): Punktebildschirm der Übersicht springt weiter (`components/ui/dot-display`), Vorladen nie besuchter Reiter.
 
+## 23.12.2026: Pillen eckig (Karte `BAF8C338`, f-821bb849; Branch `brain/square-pill-baf8c338`, kein Deploy)
+
+- Marken, Zahlen und Schilder nehmen überall `rounded-tag`; Regeltest in `web/tests/catalog-rules.test.ts`. Bilder des Projektkopfs, Chats und Assistenten und die Katalogbilder neu erzeugt.
+- Zeilen der Seitenleiste nehmen den Tastenradius. Geprüft: vitest; E2E auf VM132 (Projekt-Chat, Navigation, Seitenleiste, Review-Varianten, Katalog grün).
+- Offen: Die Handy-Leiste (`PhoneDock`) bleibt rund wie im iOS-Entwurf. `project-head` („states“) und `assistant` („phone: … full-screen column“) sind auch ohne diese Änderung rot; E2E auf `main` (84fbdda1) rot in `passkey-flow` und `sidebar-floating`.
+
 ## 23.12.2026: Anmelden, Einrichtung, Hilfe und Deploy-Seite im neuen Design (`C6A0549B`, `1115D023`, f-48e16229, PR #286 und #266; kein Deploy)
 
 - Anmelden, Einrichtung, Wiederherstellung, Zustimmung, E-Mail-Bestätigung und GitHub-Rückkehr stehen im Gerät-Rahmen (`app/AuthShell.svelte`, Meldungen in `app/AuthNote.svelte`); Hilfe mit nummerierten Schritten und Tastenkappen.
@@ -28,6 +34,12 @@
 - Prüfungen: `web/e2e/board-v2.spec.ts`, `project-head.spec.ts`, `navigation.spec.ts`; Helfer für Kopf und Menü in `web/e2e/support/project.ts`.
 - Browsertests auf GitHub (vorübergehender Zweig): alle 194 Läufe am Stand `3c6870da`, zwei rote (`sidebar-attention`, `sidebar-floating`) danach behoben und mit zwölf weiteren grün (Lauf 51378459327 auf `44dd8f83`). Nach dem Zusammenführen mit #291 (Startseite) die 16 berührten Tests erneut (Läufe 51384577857, 51391947345): grün. `dashboard` war dort nur rot, solange das veröffentlichte Backend-Image älter als #291 war. `mobile-wide-card` konnte beim Warten auf nachladende Bilder hängen, die Messung lädt sie jetzt aktiv.
 - Offen: Alle übrigen Seiten erst nach Linos Ja zum Board. Einstellungen für Akzentfarbe und Leuchteffekt entfernt PR #298 (`92A55DE9`), das sich in Kopf, Seitenleiste und Projektseite mit diesem Stand überschneidet.
+
+## 23.12.2026: „Aufgaben“ lädt ohne Einzelabfrage je Karte (`39D94974`, f-8c147932, Branch `brain/today-queries-39d94974`; kein Deploy)
+
+- Server: `today`, `upcoming`, `up-next`, `board` mit fester Zahl von Abfragen (`PlanningToolService`), Test `PlanningQueryCountTests` (zuerst rot).
+- Offen: `GET /v1/planning/unscheduled` (Kalenderleiste) fragt weiter je Karte; eigener Auftrag. PWA (`compact`, `doneLimit`, doppelte Aufrufe) folgt nach PR #294.
+- Messung mit MariaDB und 2600 Karten: `docs/belege/today-queries/messung.md` („Heute“ 9,6 s vorher, 0,1 s nachher). `scripts/perf-e2e.py` misst die Endpunkte mit eigenen Grenzen; einen CI-Lauf dafür gibt es noch nicht (offen in Karte `0192C7E4`), die Abfragezahl prüft die CI über `PlanningQueryCountTests`.
 
 ## 23.12.2026: Schnellerer Server, Schritt 1: Anhänge (Karte `0192C7E4`, f-a3a0b527, Branch `brain/server-speed-0192c7e4`; kein Deploy)
 

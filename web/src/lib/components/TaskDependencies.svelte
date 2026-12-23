@@ -49,7 +49,7 @@
 	<ul class="flex flex-col gap-1">
 		{#each prerequisites as p (p.id)}
 			<li class="flex items-center gap-2 text-sm" data-testid="dependency">
-				<span class="bg-muted text-muted-foreground rounded-full px-2 py-0.5 text-xs font-medium">{t(`status.${p.status}` as MessageKey)}</span>
+				<span class="bg-muted text-muted-foreground rounded-tag px-2 py-0.5 text-xs font-medium">{t(`status.${p.status}` as MessageKey)}</span>
 				<span class={['flex-1 break-words', p.status === 'done' && 'text-muted-foreground line-through']}>{p.title}</span>
 				{#if !readonly}<Button size="xs" variant="ghost" aria-label={t('dependencies.remove', { title: p.title })} onclick={() => remove(p)}>
 					{t('dependencies.removeShort')}
