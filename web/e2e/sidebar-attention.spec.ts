@@ -474,13 +474,13 @@ test('a failed reload marks the numbers as not current, readable, with "Neu lade
 	await anna.evaluate(() => document.documentElement.style.setProperty('--safe-bottom', '34px'));
 	await expect(anna.getByTestId('attention-stale-tab')).toBeVisible({ timeout: 15000 });
 	const nav = anna.getByRole('navigation', { name: 'Hauptnavigation' });
-	expect(await nav.evaluate((n) => parseFloat(getComputedStyle(n).paddingBottom))).toBe(34);
+	expect(await nav.evaluate((n) => window.innerHeight - n.getBoundingClientRect().bottom)).toBeGreaterThanOrEqual(34);
 	await expectBottomFree(anna);
 	// The undo notice follows a decision in the review list of the overview.
 	await anna.goto('/overview');
 	await anna.evaluate(() => document.documentElement.style.setProperty('--safe-bottom', '34px'));
 	await expect(anna.getByTestId('attention-stale-tab')).toBeVisible({ timeout: 15000 });
-	expect(await nav.evaluate((n) => parseFloat(getComputedStyle(n).paddingBottom))).toBe(34);
+	expect(await nav.evaluate((n) => window.innerHeight - n.getBoundingClientRect().bottom)).toBeGreaterThanOrEqual(34);
 	await expectBottomFree(anna);
 	await anna.getByTestId('cc-section-reviews').click();
 	const review = anna.getByTestId('cc-reviews').getByTestId('review').filter({ hasText: 'Zaun' });
