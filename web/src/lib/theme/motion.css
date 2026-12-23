@@ -111,6 +111,19 @@
 		transition-duration: 0.06s;
 	}
 
+	/* Rings of a card: waits for you, too late. Outside the box, so the content does not move, and kept while the card lifts. */
+	.card-ring-signal {
+		outline: 2px solid var(--signal);
+	}
+	.card-ring-late {
+		outline: 2px solid var(--alert);
+	}
+	.card-ring-signal:focus-visible,
+	.card-ring-late:focus-visible {
+		outline: 3px solid var(--text);
+		outline-offset: 3px;
+	}
+
 	/* Thumb of a segmented switch. */
 	.slide-thumb {
 		transition: transform 0.34s cubic-bezier(0.3, 1.4, 0.5, 1);

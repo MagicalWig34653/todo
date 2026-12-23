@@ -6,6 +6,8 @@ import type { RouteView } from './routing.js';
  */
 export type Area = 'home' | 'forYou' | 'now' | 'tasks' | 'projects' | 'search';
 export const AREAS: Area[] = ['home', 'forYou', 'now', 'tasks', 'projects', 'search'];
+/** Tabs of the phone bar; the search is the round key beside them, "Jetzt" is linked from "Für dich". */
+export const PHONE_AREAS: Area[] = ['home', 'forYou', 'tasks', 'projects'];
 
 /** Segments of "Aufgaben"; the calendar is a second display next to the list. */
 export const TASK_SEGMENTS = ['today', 'upcoming', 'upNext', 'inbox'] as const;

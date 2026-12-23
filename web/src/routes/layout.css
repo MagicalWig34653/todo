@@ -19,7 +19,7 @@
 html {
 	--safe-bottom: env(safe-area-inset-bottom, 0px);
 	/* Phone: room the day strip and the floating bar take beyond a plain tab bar. */
-	--dock-extra: 5.25rem;
+	--dock-extra: 4.9rem;
 	--tabbar-extra: var(--dock-extra);
 	/* Dot font, only for large figures and page titles (from about 32 px). Missing characters fall back to Geist. */
 	--font-dot: 'Doto Variable', 'Geist Variable', ui-sans-serif, system-ui, sans-serif;
@@ -228,8 +228,7 @@ html {
 	font-size: 0.75rem;
 	line-height: 1rem;
 	font-weight: 500;
-	letter-spacing: 0.08em;
-	text-transform: uppercase;
+	letter-spacing: 0.04em;
 	color: var(--muted-foreground);
 }
 
@@ -391,7 +390,7 @@ input[data-slot='checkbox']:checked {
 	--muted-foreground: var(--text-2);
 	background: linear-gradient(180deg, var(--device-top), var(--device-bottom)) var(--device-bottom);
 	box-shadow: var(--device-edge);
-	border-radius: 1.5rem;
+	border-radius: 1.625rem;
 }
 .device-well {
 	--accent: var(--device-well-hover);
@@ -441,35 +440,79 @@ input[data-slot='checkbox']:checked {
 .talk-key:disabled .talk-cap {
 	filter: grayscale(1) opacity(0.6);
 }
-/* The current entry is a raised key; its symbol carries the accent. */
+/* The current entry is a raised key, symbol and word in text colour (orange belongs to the talk key alone). */
 .device .nav-row[aria-current='page'] {
 	background: var(--device-key);
 	box-shadow: var(--device-key-shadow);
 	font-weight: 600;
 }
-.device .nav-row[aria-current='page'] svg {
-	color: var(--ui-accent-ink);
-}
-
-/* Phone: on a low screen (landscape) the day strip makes room for the page. */
-@media (max-height: 560px) {
-	:root {
-		--dock-extra: 1.5rem;
-	}
-	.phone-dock-day {
-		display: none;
-	}
-}
-/* In dark a raised key alone barely stands out: lighter than the body and marked with a bar at its edge. */
 .dark .device .nav-row[aria-current='page'] {
-	position: relative;
 	background: var(--device-current);
 }
-.dark .device .nav-row[aria-current='page']::before {
+
+/*
+ * The page sits on a raised body beside rail and side panel (draft "Punkte und Gerät"); on the phone the screen itself is
+ * that body. A page marked `data-fill` (the board) takes exactly the window: its columns scroll, not the page.
+ */
+.page-column {
+	--shell-gap: 0.5rem;
+}
+@media (width >= 80rem) {
+	.page-column {
+		--shell-gap: 1rem;
+	}
+}
+@media (width < 768px) {
+	html {
+		background: var(--device-bottom);
+	}
+	body {
+		background: linear-gradient(180deg, var(--device-top), var(--device-bottom));
+	}
+}
+@media (width >= 768px) {
+	body {
+		background: var(--canvas);
+	}
+	.page-column {
+		padding-block: var(--shell-gap);
+	}
+	.page-body {
+		background: linear-gradient(180deg, var(--device-top), var(--device-bottom)) var(--device-bottom);
+		box-shadow: var(--device-edge);
+		border-radius: 1.625rem;
+	}
+}
+@media (width >= 768px) and (height >= 560px) {
+	.page-column:has([data-fill]) {
+		height: 100dvh;
+	}
+}
+
+/* Speaker holes of the device head, a row of dots that fills whatever width is left. */
+.speaker-holes {
+	background: radial-gradient(circle, var(--device-hole) 2.3px, transparent 2.8px) 0 0 / 9px 9px round;
+}
+
+/* Phone: strip and bar float as glass; the page fades out behind them. */
+.dock-glass {
+	background: var(--dock-glass);
+	box-shadow: var(--dock-edge);
+}
+.phone-dock::before {
 	content: '';
 	position: absolute;
-	inset: 6px auto 6px 0;
-	width: 3px;
-	border-radius: 9999px;
-	background: var(--ui-accent-ink);
+	inset: -1.625rem -1.125rem calc(-0.75rem - var(--safe-bottom));
+	background: linear-gradient(transparent, color-mix(in srgb, var(--device-bottom) 95%, transparent) 45%);
+	pointer-events: none;
+}
+.phone-dock > * {
+	position: relative;
+}
+
+/* Phone: on a low screen (landscape) the bar is one row (components/PhoneDock.svelte) and needs less room. */
+@media (max-height: 560px) {
+	:root {
+		--dock-extra: 1rem;
+	}
 }

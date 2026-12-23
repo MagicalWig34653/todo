@@ -1,9 +1,8 @@
 <script lang="ts">
 	import type { Project } from '#lib/api.js';
 	import { selfAndDescendants, type ProjectNode, flatten, buildTree, planDrop, planStep, type DropPlan, type DropZone } from '#lib/projectTree.js';
-		import { ui } from '#lib/ui.svelte.js';
+	import { ui } from '#lib/ui.svelte.js';
 	import { workspace } from '#lib/workspace.svelte.js';
-	import ListTodo from '@lucide/svelte/icons/list-todo';
 	import { t } from '#lib/i18n/index.js';
 	import { cn } from '#lib/utils.js';
 	import { Button } from '#lib/components/ui/button/index.js';
@@ -158,11 +157,11 @@
 	<!-- svelte-ignore a11y_no_static_element_interactions -->
 	<div
 		class={cn(
-			'group tactile-row flex items-center gap-0.5 rounded-lg pr-1',
-			selectedID === project.id ? 'bg-ui-accent-soft text-ui-accent-ink glow-accent font-medium' : 'text-foreground/90 hover:bg-accent',
-			zone === 'before' && 'before:bg-ui-accent before:absolute before:inset-x-1 before:-top-px before:h-0.5 before:rounded',
-			zone === 'after' && 'after:bg-ui-accent after:absolute after:inset-x-1 after:-bottom-px after:h-0.5 after:rounded',
-			zone === 'into' && 'ring-ui-accent ring-2 ring-inset',
+			'group tactile-row flex items-center rounded-xl pr-[9px] pl-[9px] font-medium',
+			selectedID === project.id ? 'bg-accent font-semibold' : 'hover:bg-accent',
+			zone === 'before' && 'before:bg-foreground before:absolute before:inset-x-1 before:-top-px before:h-0.5 before:rounded',
+			zone === 'after' && 'after:bg-foreground after:absolute after:inset-x-1 after:-bottom-px after:h-0.5 after:rounded',
+			zone === 'into' && 'ring-foreground ring-2 ring-inset',
 			ui.dragProjectID === project.id && 'opacity-50'
 		)}
 		use:fitRow
@@ -182,21 +181,22 @@
 			if (!(e.currentTarget as HTMLElement).contains(e.relatedTarget as Node | null)) zone = null;
 		}}
 		ondrop={drop}
-		style:padding-left="{depth * 14 + 2}px"
+		style:padding-left="{depth * 14 + 9}px"
 	>
+		<!-- One place for the colour: a dot, or the arrow of a project with sub-projects. -->
 		{#if !flat && node.children.length > 0}
 			<button
-				class="hit-area relative text-muted-foreground inline-flex size-6 shrink-0 items-center justify-center rounded"
+				class="hit-area relative -mx-1 inline-flex size-[17px] shrink-0 items-center justify-center rounded"
+				style:color={workspace.colorOf(project.id)}
 				aria-label={collapsed ? t('projects.expand') : t('projects.collapse')}
 				aria-expanded={!collapsed}
 				onclick={() => workspace.toggleCollapsed(project.id)}
-				><ChevronRight class={['size-3.5 transition-transform', !collapsed && 'rotate-90']} aria-hidden="true" /></button
+				><ChevronRight class={['size-4 transition-transform', !collapsed && 'rotate-90']} strokeWidth={3} aria-hidden="true" /></button
 			>
 		{:else}
-			<span class="size-6 shrink-0"></span>
+			<span class="size-[9px] shrink-0 rounded-full" style:background-color={workspace.colorOf(project.id)} aria-hidden="true"></span>
 		{/if}
-		<button class={['flex min-h-9 min-w-0 flex-1 items-center py-1 text-left text-sm', !mine && depth === 0 ? 'gap-1.5' : 'gap-2']} aria-current={selectedID === project.id ? 'page' : undefined} onclick={() => onselect(project.id)}>
-			<span class="w-3.5 shrink-0 text-center text-[17px] leading-none font-semibold" style:color={workspace.colorOf(project.id)} aria-hidden="true">#</span>
+		<button class={['flex min-h-[42px] min-w-0 flex-1 items-center py-1 pl-3 text-left text-sm', !mine && depth === 0 ? 'gap-1.5' : 'gap-2']} aria-current={selectedID === project.id ? 'page' : undefined} onclick={() => onselect(project.id)}>
 			<span class="truncate" title={project.name} data-testid="project-name">{project.name}</span>
 			{#if !mine && depth === 0}
 				<!-- Crowded row (big numbers): the owner name gives way first, down to its icon (name in the tooltip); then the task count (acceptance round 5). -->
@@ -209,7 +209,7 @@
 			<AttentionMark class={!mine && depth === 0 ? '' : 'ml-auto'} {mark} sum={chatNew > 0} testid="project-attention" />
 			<NewMark class={mark.count === 0 && (mine || depth > 0) ? 'ml-auto' : ''} count={chatNew} testid="project-chat-new" />
 		</button>
-		{#if count > 0}<span class={['text-muted-foreground group-hover:hidden group-focus-within:hidden inline-flex shrink-0 items-center gap-px text-xs', crowded ? 'max-w-0 overflow-hidden' : 'ml-1.5 pr-1']} data-tabular data-testid="project-count" data-gave-way={crowded ? 'true' : undefined} title={openTasks}><!-- Task icon: the count is visibly not another mark, also on the phone without a tooltip (acceptance round 3). --><ListTodo class="size-3 shrink-0" aria-hidden="true" data-icon="tasks" /><span aria-hidden="true">{capCount(count, 99)}</span><span class="sr-only">{openTasks}</span></span>{/if}
+		{#if count > 0}<span class={['text-text-2 group-hover:hidden group-focus-within:hidden shrink-0 font-mono text-[13px] font-medium', crowded ? 'max-w-0 overflow-hidden' : 'ml-2']} data-testid="project-count" data-gave-way={crowded ? 'true' : undefined} title={openTasks}><span aria-hidden="true">{capCount(count, 99)}</span><span class="sr-only">{openTasks}</span></span>{/if}
 		<Popover
 			label={t('projects.menu', { name: project.name })}
 			align="end"

@@ -1,17 +1,18 @@
 <script lang="ts">
 	import { Card } from '#lib/components/ui/card/index.js';
 	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
-	import { onDestroy, onMount, untrack } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	import { sameList, startLiveRefresh } from '#lib/liveRefresh.js';
 	import { forgetView, rememberView, seenView, viewStamp } from '#lib/viewCache.js';
 	import { api, ApiError, type BoardResponse, type CommandCard, type Project, type ProjectMode, type Task } from '#lib/api.js';
 	import type { DeployTarget } from '#lib/deploy.js';
 	import { type Display, type Grouping, type Sort } from '#lib/listLogic.js';
-	import { answerableQuestion, PROJECT_COLORS } from '#lib/boardLogic.js';
-	import { can, isOwner, missingRole, roleOf } from '#lib/access.js';
+	import { PROJECT_COLORS } from '#lib/boardLogic.js';
+	import { can, missingRole, roleOf } from '#lib/access.js';
 	import RoleChip from './RoleChip.svelte';
-	import ShareButton from './ShareButton.svelte';
-	import ProjectNotifyButton from './ProjectNotifyButton.svelte';
+	import ProjectNotifyDialog from './ProjectNotifyDialog.svelte';
+	import ShareItem from './ShareItem.svelte';
+	import { sideAssistant } from '#lib/sideAssistant.svelte.js';
 	import { t, type MessageKey } from '#lib/i18n/index.js';
 	import { attempt, attemptLoad, notice } from '#lib/notice.svelte.js';
 	import type { ProjectSub } from '#lib/routing.js';
@@ -19,7 +20,6 @@
 	import { ui } from '#lib/ui.svelte.js';
 	import { workspace } from '#lib/workspace.svelte.js';
 	import { Button } from '#lib/components/ui/button/index.js';
-	import { Status } from '#lib/components/ui/status/index.js';
 	import { doneSummary, waitingForYou } from '#lib/projectHead.js';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
 	import { Select } from '#lib/components/ui/select/index.js';
@@ -27,12 +27,12 @@
 	import { Textarea } from '#lib/components/ui/textarea/index.js';
 	import { Segmented } from '#lib/components/ui/segmented/index.js';
 	import { Swatch } from '#lib/components/ui/swatch/index.js';
-	import { Tabs } from '#lib/components/ui/tabs/index.js';
 	import { MAX_LIST_LIMIT } from '#lib/assignment.js';
 	import { cardDetail } from '#lib/cardDetail.svelte.js';
 	import { mineOnly } from '#lib/assignment.js';
 	import { auth } from '#lib/auth.svelte.js';
 	import Dialog from './app/Dialog.svelte';
+	import NewTaskKey from './app/NewTaskKey.svelte';
 	import MenuItem from './app/MenuItem.svelte';
 	import Popover from './app/Popover.svelte';
 	import CardSkeleton from './app/CardSkeleton.svelte';
@@ -44,13 +44,24 @@
 	import ProjectGroupsDialog from './ProjectGroupsDialog.svelte';
 	import ProjectBoard from './ProjectBoard.svelte';
 	import TaskGraph from './TaskGraph.svelte';
-	import Workflow from '@lucide/svelte/icons/workflow';
 	import TaskPanel from './TaskPanel.svelte';
-	import SlidersHorizontal from '@lucide/svelte/icons/sliders-horizontal';
+	import Bell from '@lucide/svelte/icons/bell';
+	import Columns3 from '@lucide/svelte/icons/columns-3';
 	import Ellipsis from '@lucide/svelte/icons/ellipsis';
 	import Eye from '@lucide/svelte/icons/eye';
+	import Flag from '@lucide/svelte/icons/flag';
+	import Folder from '@lucide/svelte/icons/folder';
+	import Gauge from '@lucide/svelte/icons/gauge';
+	import MessageSquare from '@lucide/svelte/icons/message-square';
+	import Palette from '@lucide/svelte/icons/palette';
+	import Pencil from '@lucide/svelte/icons/pencil';
+	import Rocket from '@lucide/svelte/icons/rocket';
+	import Server from '@lucide/svelte/icons/server';
+	import SlidersHorizontal from '@lucide/svelte/icons/sliders-horizontal';
+	import Sparkles from '@lucide/svelte/icons/sparkles';
 	import Star from '@lucide/svelte/icons/star';
-	import PanelLeft from '@lucide/svelte/icons/panel-left';
+	import Text from '@lucide/svelte/icons/text-align-start';
+	import Workflow from '@lucide/svelte/icons/workflow';
 
 	interface Props {
 		/** URL state (see routing.ts): sub path and open task, reported back through `onroute`. */
@@ -131,7 +142,6 @@
 			void loadDeployTargets();
 		}
 	});
-	const tabs = $derived((['tasks', ...(management ? ['overview'] : []), 'chat', 'deploy'] as ProjectTab[]));
 
 	// ---- data -------------------------------------------------------------------------------------------------
 	let tasks = $state<Task[]>([]);
@@ -230,6 +240,8 @@
 	/** The line above the name: how far the project is and what waits for the person. */
 	const done = $derived(loaded ? doneSummary(tasks) : '');
 	const waiting = $derived(waitingForYou(workspace.projectAttention.get(project.id)));
+	const summary = $derived([done, waiting].filter(Boolean).join(' · '));
+	const chatNew = $derived(workspace.chatUnreadOf(project.id));
 	const listTasks = $derived(onlyMine ? mineOnly(tasks, auth.user?.id, added) : tasks);
 
 	// ---- progress, questions, reviews ----------------------------------------------------------------------------
@@ -257,14 +269,6 @@
 		void tasks;
 		if (loaded && tab === 'tasks') untrack(() => void loadCards());
 	});
-	const doneCount = $derived(tasks.filter((x) => x.status === 'done').length);
-	const questionCount = $derived(Object.values(cards).reduce((n, c) => n + c.questions.filter((q) => answerableQuestion(c.task, [q], auth.user?.id, roleOf(project))).length, 0));
-	const summary = $derived(
-		[
-			t('project.summary', { done: doneCount, total: tasks.length }),
-			questionCount === 1 ? t('project.summary.question') : questionCount > 1 ? t('project.summary.questions', { count: questionCount }) : ''
-		].filter(Boolean).join(' · ')
-	);
 	// ---- display (per project and account, server-side via /v1/me/project-prefs) --------------------------------
 	const display = $derived<Display>(workspace.displayOf(project.id));
 	/** Primitive on purpose: effects that depend on the view must not rerun when only the revision changes. */
@@ -279,11 +283,21 @@
 		attempt(() => workspace.setDisplay(project.id, changes));
 	}
 
-	type View = 'board' | 'list' | 'graph';
-	const shownView = $derived<View>(graphOpen ? 'graph' : display.view === 'board' ? 'board' : 'list');
+	/**
+	 * What the page shows. The switch in the head has the everyday views (board, list, on the phone the chat); the others are
+	 * in the menu beside the name and join the switch as long as one of them is open.
+	 */
+	type View = 'board' | 'list' | 'graph' | 'overview' | 'chat' | 'deploy';
+	const VIEW_LABEL: Record<View, MessageKey> = { board: 'view.board', list: 'view.list', graph: 'graph.view', overview: 'cc.tab.overview', chat: 'chat.tab', deploy: 'cc.tab.deploy' };
+	const VIEW_ICON = { graph: Workflow, overview: Gauge, chat: MessageSquare, deploy: Rocket };
+	const shownView = $derived<View>(tab !== 'tasks' ? tab : graphOpen ? 'graph' : display.view === 'board' ? 'board' : 'list');
+	const everyday = $derived<View[]>(ui.wide ? ['board', 'list'] : ['board', 'list', 'chat']);
+	const switchViews = $derived(everyday.includes(shownView) ? everyday : [...everyday, shownView]);
+	const menuViews = $derived((['graph', ...(management ? ['overview'] : []), 'chat', 'deploy'] as (keyof typeof VIEW_ICON)[]).filter((v) => !everyday.includes(v)));
 	function chooseView(next: View) {
+		if (next === 'overview' || next === 'chat' || next === 'deploy') return selectTab(next);
 		graphOpen = next === 'graph';
-		tab = 'tasks';
+		selectTab('tasks');
 		if (next !== 'graph') setDisplay({ view: next });
 	}
 
@@ -303,35 +317,21 @@
 			workspace.projects = workspace.projects.map((p) => (p.id === updated.id ? updated : p));
 		}, () => workspace.reloadProjects());
 	}
+	let descOpen = $state(false);
 	let descDraft = $state('');
-	let descFocused = $state(false);
-	$effect(() => {
-		// Follow the server value (other device, reload) unless the user is typing.
-		const server = project.description ?? '';
-		if (!descFocused) descDraft = server;
-	});
-	let descEl = $state<HTMLTextAreaElement | null>(null);
-	function fitHeight(el: HTMLTextAreaElement) {
-		el.style.height = 'auto';
-		el.style.height = `${el.scrollHeight}px`;
+	function openDescription() {
+		descDraft = project.description ?? '';
+		descOpen = true;
 	}
-	$effect(() => {
-		void descDraft;
-		if (descEl) fitHeight(descEl);
-	});
-	/** Saves on blur only when the text changed; an empty text clears the description. */
-	async function saveDescription() {
-		descFocused = false;
+	async function saveDescription(e: Event) {
+		e.preventDefault();
 		const text = descDraft.trim();
-		if (text === (project.description ?? '').trim()) {
-			descDraft = project.description ?? '';
-			return;
-		}
+		if (text === (project.description ?? '').trim()) return void (descOpen = false);
 		const ok = await attempt(async () => {
 			const updated = await api.updateProject(project, { description: text });
 			workspace.projects = workspace.projects.map((x) => (x.id === updated.id ? updated : x));
 		}, () => workspace.reloadProjects());
-		if (!ok) descDraft = project.description ?? '';
+		if (ok) descOpen = false;
 	}
 	async function setColor(color: string) {
 		await attempt(async () => {
@@ -348,6 +348,10 @@
 	let deployOpen = $state(false);
 	let colorOpen = $state(false);
 	let groupsOpen = $state(false);
+	let displayOpen = $state(false);
+	let notifyDialog = $state<ReturnType<typeof ProjectNotifyDialog>>();
+	let notifyText = $state('…');
+	let boardRef = $state<ReturnType<typeof ProjectBoard>>();
 	// ---- URL state: /project/<id>/<list|board|overview|chat> (cards open in the card window, ?card=) -------------------------------------
 	let routeApplied = $state(false);
 	$effect(() => {
@@ -365,172 +369,113 @@
 		onroute?.(current);
 	});
 	const fav = $derived(!!project.isFavorite);
-
-	// The header toolbar belongs to this page.
-	$effect(() => {
-		ui.toolbar = toolbar;
-	});
-	onDestroy(() => (ui.toolbar = null));
 </script>
 
-{#snippet toolbar()}
-	<nav class="text-muted-foreground @container flex min-w-0 flex-1 items-center gap-1 overflow-hidden text-sm" aria-label={t('project.breadcrumb')} data-testid="breadcrumb">
-		<!-- Phone: about 70 px are left here, every name would be cut off mid-word (card 2759A4CB): only the way up, as an arrow.
-		     Where not even the arrow fits (320 px, wide fonts at 360 px) it goes: it follows the room, not the screen. -->
-		{#if trail.length}
-			{@const parent = trail[trail.length - 1]}
-			<Button variant="ghost" size="icon-sm" class="hit-area relative hidden shrink-0 items-center justify-center rounded-lg border-0 @min-[32px]:max-sm:inline-flex" aria-label={t('project.toParent', { name: parent.name })} onclick={() => onselect(parent.id)}>
-				<ChevronLeft class="size-5" aria-hidden="true" />
-			</Button>
-		{/if}
-		<span class="hidden sm:inline shrink-0">{isOwner(project) ? t('projects.mine') : t('sidebar.shared')}</span>
-		{#each trail as a (a.id)}
-			<span class="hidden sm:inline" aria-hidden="true">/</span>
-			<Button variant="ghost" class="text-muted-foreground hidden h-auto min-w-0 rounded border-0 p-0 font-normal hover:bg-transparent sm:block sm:truncate" onclick={() => onselect(a.id)}>{a.name}</Button>
-		{/each}
-		<span class="hidden sm:inline" aria-hidden="true">/</span>
-	</nav>
-	<div class="flex shrink-0 items-center gap-0.5">
-		<Popover
-			label={t('display.title')}
-			align="end"
-			testid="display-menu"
-			class="hover:bg-accent inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-[0.8rem] font-medium"
-			panelClass="w-72"
-		>
-			{#snippet trigger()}
-				<SlidersHorizontal class="size-3.5" aria-hidden="true" />
-				<span class="hidden sm:inline">{t('display.title')}</span>
-				{#if onlyMine && !graphOpen}<span class="bg-ui-accent-soft text-foreground rounded-full px-1.5 text-xs" data-testid="filter-mine-on">{t('assign.mine')}</span>{/if}
-			{/snippet}
-			{#snippet children()}
-				<div class="flex flex-col gap-3 p-1.5 text-sm">
-					<div role="group" aria-label={t('mode.title')} data-testid="mode-switch">
-						<p class="text-muted-foreground mb-1 text-xs font-semibold">{t('mode.title')}</p>
-						<div class="grid grid-cols-2 gap-1">
-							<Button size="sm" variant={mode === 'classic' ? 'default' : 'outline'} aria-pressed={mode === 'classic'} data-testid="mode-classic" onclick={() => setMode('classic')}>
-								{t('mode.classic')}
-							</Button>
-							<Button size="sm" variant={mode === 'management' ? 'default' : 'outline'} aria-pressed={mode === 'management'} data-testid="mode-management" onclick={() => setMode('management')}>
-								{t('mode.management')}
-							</Button>
-						</div>
-						<p class="text-muted-foreground mt-1 text-xs" data-testid="mode-hint">{t(mode === 'classic' ? 'mode.classic.hint' : 'mode.management.hint')}</p>
-						{#if subprojects && subprojects.length > 0}
-							<Button variant="link" class="text-ui-accent-ink mt-1 h-auto min-h-9 justify-start border-0 p-0 text-left text-xs font-normal whitespace-normal underline" data-testid="mode-apply-sub" onclick={applyModeToSubprojects}>
-								{t('mode.applySub', { count: subprojects.length })}
-							</Button>
-						{/if}
-					</div>
-					{#if display.view === 'list'}
-						<label class="flex flex-col gap-1 text-xs font-semibold">
-							<span class="text-muted-foreground">{t('display.sort')}</span>
-							<Select value={display.sort} onchange={(e) => setDisplay({ sort: e.currentTarget.value as Sort })}>
-								<option value="manual">{t('display.sort.manual')}</option>
-								<option value="title">{t('display.sort.title')}</option>
-								<option value="due">{t('display.sort.due')}</option>
-								<option value="priority">{t('display.sort.priority')}</option>
-							</Select>
-						</label>
-						<label class="flex flex-col gap-1 text-xs font-semibold">
-							<span class="text-muted-foreground">{t('display.group')}</span>
-							<Select value={display.grouping} onchange={(e) => setDisplay({ grouping: e.currentTarget.value as Grouping })}>
-								<option value="none">{t('display.group.none')}</option>
-								<option value="column">{t('display.group.column')}</option>
-								<option value="priority">{t('display.group.priority')}</option>
-								<option value="due">{t('display.group.due')}</option>
-							</Select>
-						</label>
-					{/if}
-					{#if mineOffered && !graphOpen}
-						<label class="flex items-center gap-2">
-							<Checkbox checked={onlyMine} onchange={(e) => { setOnlyMine(e.currentTarget.checked); tab = 'tasks'; }} data-testid="filter-mine" />
-							{t('assign.mine')}
-						</label>
-					{/if}
-					<label class="flex items-center gap-2">
-						<Checkbox checked={display.showDone} onchange={(e) => setDisplay({ showDone: e.currentTarget.checked })} data-testid="show-done" />
-						{t('display.showDone')}
-					</label>
-				</div>
-			{/snippet}
-		</Popover>
-		<Popover label={t('project.more')} align="end" class="hover:bg-accent inline-flex size-8 items-center justify-center rounded-lg" testid="project-more">
-			{#snippet trigger()}<Ellipsis class="size-4" aria-hidden="true" />{/snippet}
-			{#snippet children(close)}
-				<MenuItem onclick={() => { attempt(() => workspace.toggleFavorite(project.id)); close(); }}>
-					<Star class="size-4" aria-hidden="true" />{fav ? t('projects.unfavorite') : t('projects.favorite')}
-				</MenuItem>
-				<MenuItem disabled={!canEditProject} title={canEditProject ? undefined : needText('editProject')} onclick={() => { close(); startTitle(); }}>{t('common.rename')}</MenuItem>
-				<MenuItem testid="project-color-open" disabled={!canEditProject} title={canEditProject ? undefined : needText('editProject')} onclick={() => { close(); colorOpen = true; }}>{t('project.color')}</MenuItem>
-				{#if management}
-					<MenuItem testid="milestones-open" onclick={() => { close(); milestonesOpen = true; }}>{t('view.milestones')}</MenuItem>
-				{/if}
-				<MenuItem testid="project-groups-open" onclick={() => { close(); groupsOpen = true; }}>{t('projectGroups.ofProject')}</MenuItem>
-				<MenuItem testid="pipeline-settings-open" onclick={() => { close(); pipelineOpen = true; }}>{t('pipeline.settings.title')}</MenuItem>
-				<MenuItem testid="deploy-targets-open" onclick={() => { close(); createDeployTarget = false; deployOpen = true; }}>{t('deploy.title')}</MenuItem>
-			{/snippet}
-		</Popover>
-	</div>
+{#snippet viewMark(view: View)}
+	{#if view === 'chat' && !ui.wide}<NewMark class="ml-1" count={chatNew} testid="project-chat-tab-new" compact />{/if}
 {/snippet}
 
-<div class={display.view === 'board' || graphOpen || tab !== 'tasks' ? '' : 'mx-auto max-w-3xl'}>
-	<header class="mb-4">
-		<p class="text-muted-foreground min-h-5 text-sm" data-testid="project-summary">{loaded ? summary : ''}</p>
-		<div class="flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
-			<h2 class="min-w-0 max-w-full flex-1 basis-80 text-[32px] leading-tight font-light tracking-[-0.035em] break-words sm:text-[42px]" data-testid="task-heading">
-				{#if editingTitle}
-					<Input
-						class="h-auto px-2 py-0.5 text-[32px] font-light sm:text-[42px]"
-						aria-label={t('project.title')}
-						bind:value={titleDraft}
-						autofocus
-						onkeydown={(e) => {
-							if (e.key === 'Enter') saveTitle();
-							else if (e.key === 'Escape') editingTitle = false;
-						}}
-						onblur={saveTitle}
-					/>
-				{:else}
-					<Button variant="ghost" class="h-auto max-w-full justify-start rounded-lg border-0 p-0 text-left text-[length:inherit] font-light whitespace-normal hover:bg-transparent disabled:not-aria-busy:opacity-100" title={canEditProject ? t('project.renameHint') : needText('editProject')} disabled={!canEditProject} onclick={startTitle}>{project.name}</Button>
-				{/if}
-			</h2>
-			<div class="flex flex-wrap items-center gap-3">
-				<!-- Only on the tasks tab: the overview has its own view switch. -->
-				{#if tab === 'tasks'}
-				<Segmented
-					label={t('display.view')}
-					value={shownView}
-					options={[{ value: 'board', label: t('view.board') }, { value: 'list', label: t('view.list') }, { value: 'graph', label: t('graph.view'), testid: 'view-graph' }]}
-					onchange={chooseView}
-				/>
-				{/if}
+{#snippet projectMenu(close: () => void)}
+	{@const then = (fn: () => void) => () => { close(); fn(); }}
+	{@const manage = canEditProject ? undefined : needText('editProject')}
+	{#if !ui.wide}
+		{#if summary}<p class="text-muted-foreground px-2.5 pt-1 pb-2 text-xs" data-testid="project-menu-summary">{summary}</p>{/if}
+		<MenuItem testid="assistant-open-phone" onclick={then(() => sideAssistant.toggle())}><Sparkles class="size-4" aria-hidden="true" />{t('assistantChat.open')}</MenuItem>
+	{/if}
+	<div role="group" aria-label={t('nav.views')}>
+		{#each menuViews as v (v)}
+			{@const Icon = VIEW_ICON[v]}
+			<MenuItem testid="project-tab-{v}" active={shownView === v} onclick={then(() => chooseView(v))}>
+				<Icon class="size-4" aria-hidden="true" />{t(VIEW_LABEL[v])}
+				{#if v === 'chat'}<NewMark class="ml-auto" count={chatNew} testid="project-chat-tab-new" />{/if}
+			</MenuItem>
+		{/each}
+	</div>
+	<div class="my-1 border-t"></div>
+	<MenuItem testid="display-menu" onclick={then(() => (displayOpen = true))}>
+		<SlidersHorizontal class="size-4" aria-hidden="true" />{t('display.title')}
+		{#if onlyMine && !graphOpen}<span class="bg-muted text-foreground ml-auto rounded-full px-1.5 text-xs" data-testid="filter-mine-on">{t('assign.mine')}</span>{/if}
+	</MenuItem>
+	{#if shownView === 'board'}
+		<MenuItem testid="add-column" disabled={!canEditTasks} title={canEditTasks ? undefined : needText('addTask')} onclick={then(() => boardRef?.addColumnHere())}><Columns3 class="size-4" aria-hidden="true" />{t('board.addColumn')}</MenuItem>
+	{/if}
+	<div class="my-1 border-t"></div>
+	<ShareItem {project} onshare={then(() => onshare(project))} />
+	<MenuItem testid="project-notify-open" onclick={then(() => notifyDialog?.show())}><Bell class="size-4" aria-hidden="true" />{t('pnotify.button', { label: notifyText })}</MenuItem>
+	<MenuItem testid="project-description-open" onclick={then(openDescription)}><Text class="size-4" aria-hidden="true" />{t('card.description')}</MenuItem>
+	<div class="my-1 border-t"></div>
+	<MenuItem onclick={then(() => attempt(() => workspace.toggleFavorite(project.id)))}><Star class="size-4" aria-hidden="true" />{fav ? t('projects.unfavorite') : t('projects.favorite')}</MenuItem>
+	<MenuItem disabled={!canEditProject} title={manage} onclick={then(startTitle)}><Pencil class="size-4" aria-hidden="true" />{t('common.rename')}</MenuItem>
+	<MenuItem testid="project-color-open" disabled={!canEditProject} title={manage} onclick={then(() => (colorOpen = true))}><Palette class="size-4" aria-hidden="true" />{t('project.color')}</MenuItem>
+	{#if management}
+		<MenuItem testid="milestones-open" onclick={then(() => (milestonesOpen = true))}><Flag class="size-4" aria-hidden="true" />{t('view.milestones')}</MenuItem>
+	{/if}
+	<MenuItem testid="project-groups-open" onclick={then(() => (groupsOpen = true))}><Folder class="size-4" aria-hidden="true" />{t('projectGroups.ofProject')}</MenuItem>
+	<MenuItem testid="pipeline-settings-open" onclick={then(() => (pipelineOpen = true))}><Workflow class="size-4" aria-hidden="true" />{t('pipeline.settings.title')}</MenuItem>
+	<MenuItem testid="deploy-targets-open" onclick={then(() => { createDeployTarget = false; deployOpen = true; })}><Server class="size-4" aria-hidden="true" />{t('deploy.title')}</MenuItem>
+	<div class="px-2.5 pt-2 pb-1"><RoleChip {project} /></div>
+{/snippet}
+
+<!-- The board fills the window (its columns scroll); every other view is as long as its content. -->
+<div class="flex min-h-0 flex-1 flex-col" data-fill={shownView === 'board' ? '' : undefined}>
+	<header class="mb-3.5 flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
+		<div class="min-w-0 flex-1 basis-64">
+			{#if trail.length || ui.wide}
+				{@const parent = trail[trail.length - 1]}
+				<!-- The line keeps its height while the cards load; appearing later would push the page down. -->
+				<p class="text-text-2 flex min-h-5 flex-wrap items-center gap-x-2 text-[13px] font-medium">
+					{#if parent}
+						<Button variant="link" size="xs" class="text-text-2 hit-area h-5 min-w-0 shrink px-0 text-[13px] font-medium" aria-label={t('project.toParent', { name: parent.name })} data-testid="project-parent" onclick={() => onselect(parent.id)}>
+							<ChevronLeft class="size-4" aria-hidden="true" /><span class="truncate">{parent.name}</span>
+						</Button>
+					{/if}
+					{#if ui.wide}<span data-testid="project-summary">{summary}</span>{/if}
+				</p>
+			{/if}
+			<div class="flex items-center gap-1.5 menu:my-[3px]">
+				<h2 class="min-w-0 text-[2.25rem] leading-[1.1] font-light tracking-[-0.035em] [overflow-wrap:anywhere] menu:text-[2.625rem]" data-testid="task-heading">
+					{#if editingTitle}
+						<Input
+							class="h-auto rounded-lg px-2 py-0.5 text-[28px] font-light sm:text-[36px]"
+							aria-label={t('project.title')}
+							bind:value={titleDraft}
+							autofocus
+							onkeydown={(e: KeyboardEvent) => {
+								if (e.key === 'Enter') saveTitle();
+								else if (e.key === 'Escape') editingTitle = false;
+							}}
+							onblur={saveTitle}
+						/>
+					{:else}
+						<Button variant="link" class="text-foreground block h-auto max-w-full p-0 text-left text-[length:inherit] leading-[1.1] font-light tracking-[-0.035em] whitespace-normal [overflow-wrap:anywhere] hover:no-underline disabled:not-aria-busy:opacity-100 disabled:pointer-events-auto" title={canEditProject ? t('project.renameHint') : needText('editProject')} disabled={!canEditProject} onclick={startTitle}>{project.name}</Button>
+					{/if}
+				</h2>
+				<Popover
+					label={t('project.more')}
+					testid="project-more"
+					class="hit-area tactile-flat text-text-2 hover:bg-accent hover:text-foreground relative inline-flex size-8 shrink-0 items-center justify-center rounded-lg"
+					panelClass="w-72"
+				>
+					{#snippet trigger()}
+						<Ellipsis class="size-5" aria-hidden="true" />
+						{#if ui.wide && chatNew > 0}<span class="bg-signal absolute top-0.5 right-0.5 size-2.5 rounded-full" title={t('chat.tab')} data-testid="project-more-dot"></span>{/if}
+					{/snippet}
+					{#snippet children(close)}{@render projectMenu(close)}{/snippet}
+				</Popover>
 			</div>
 		</div>
-		<Textarea
-			flat
-			bind:ref={descEl}
-			rows={1}
-			class="mt-1 block max-w-3xl resize-none rounded-md border-0 px-0 py-0.5 text-[15px]"
-			placeholder={t('tasks.descriptionPlaceholder')}
-			aria-label={t('project.description')}
-			data-testid="project-description"
-			maxlength={10000}
-			readonly={!canEditProject}
-			title={canEditProject ? undefined : needText('editProject')}
-			bind:value={descDraft}
-			onfocus={() => (descFocused = true)}
-			onblur={saveDescription}
-		/>
-		<div class="mt-2 flex flex-wrap items-center gap-2" data-testid="project-access">
-			<ShareButton {project} onshare={onshare} />
-			<RoleChip {project} />
-			<ProjectNotifyButton projectID={project.id} name={project.name} />
+		<div class="flex items-center gap-3 max-menu:w-full">
+			{#if routeApplied}
+				<div class="max-menu:flex-1" data-testid="view-switch">
+					<Segmented class="max-menu:w-full" label={t('display.view')} value={shownView} options={switchViews.map((v) => ({ value: v, label: t(VIEW_LABEL[v]) }))} extra={viewMark} onchange={chooseView} />
+				</div>
+			{/if}
+			<NewTaskKey />
 		</div>
 	</header>
 
 	{#if !canEditTasks}
-		<Card class="mb-4 flex max-w-3xl items-start gap-2 p-3 text-sm" data-testid="access-banner">
+		<Card class="mb-3.5 flex max-w-3xl items-start gap-2 p-3 text-sm" data-testid="access-banner">
 			<Eye class="text-muted-foreground mt-0.5 size-4 shrink-0" aria-hidden="true" />
 			<p>
 				{t('access.banner', { role: t(`sharing.role.${role}` as MessageKey), help: t(`access.roleHelp.${role}` as MessageKey) })}
@@ -539,29 +484,15 @@
 		</Card>
 	{/if}
 
-	{#if routeApplied}
-	<Tabs
-		class="mb-4"
-		label={t('cc.projectTabs')}
-		testid="project-tab"
-		value={tab}
-		tabs={tabs.map((id) => ({ value: id, label: t(id === 'tasks' ? 'cc.tab.tasks' : id === 'overview' ? 'cc.tab.overview' : id === 'chat' ? 'chat.tab' : 'cc.tab.deploy') }))}
-		onchange={selectTab}
-	>
-		{#snippet extra(id)}
-			{#if id === 'chat'}<NewMark class="ml-1.5" count={workspace.chatUnreadOf(project.id)} testid="project-chat-tab-new" />{/if}
-		{/snippet}
-	</Tabs>
 	{#if cardsFailed && tab === 'tasks'}
 		<div class="text-muted-foreground mb-3 flex flex-wrap items-center gap-2 text-sm" role="status" data-testid="cards-failed">
 			<span>{t('project.cardsFailed')}</span>
 			<Button variant="outline" size="sm" onclick={() => void loadCards()}>{t('common.retry')}</Button>
 		</div>
 	{/if}
-	{/if}
 
 	{#key `${tab === 'deploy' ? 'deploy' : tab === 'chat' ? 'chat' : management && tab === 'overview' ? 'overview' : graphOpen ? 'graph' : display.view}`}
-	<div class="motion-view" data-testid="project-content">
+	<div class={['motion-view', shownView === 'board' && 'flex min-h-0 flex-1 flex-col', shownView === 'list' && 'w-full max-w-4xl']} data-testid="project-content">
 	{#if tab === 'chat'}
 			<ProjectChat {project} {thread} />
 		{:else if tab === 'deploy'}
@@ -572,7 +503,7 @@
 		<TaskGraph {project} />
 	{:else if display.view === 'board'}
 		{#if board}
-			<ProjectBoard {project} {board} {tasks} {cards} {onlyMine} {added} oncreated={keepVisible} {labelsByTask} showDone={display.showDone} {reload} onopen={(task, siblings) => cardDetail.open({ type: 'task', id: task.id }, (siblings ?? [task]).map((x) => ({ type: 'task' as const, id: x.id })))} />
+			<ProjectBoard bind:this={boardRef} {project} {board} {tasks} {cards} {onlyMine} {added} oncreated={keepVisible} {labelsByTask} showDone={display.showDone} {reload} onopen={(task, siblings) => cardDetail.open({ type: 'task', id: task.id }, (siblings ?? [task]).map((x) => ({ type: 'task' as const, id: x.id })))} />
 		{:else}
 			{#if !loadFailed}<CardSkeleton variant="board" />{/if}
 		{/if}
@@ -583,6 +514,70 @@
 	{/key}
 </div>
 
+<ProjectNotifyDialog bind:this={notifyDialog} bind:text={notifyText} projectID={project.id} name={project.name} />
+<Dialog bind:open={displayOpen} title={t('display.title')} testid="display-dialog">
+	<div class="flex flex-col gap-4 text-sm">
+		<div data-testid="mode-switch">
+			<p class="mb-1.5 font-medium">{t('mode.title')}</p>
+			<Segmented
+				class="w-full"
+				label={t('mode.title')}
+				value={mode}
+				options={[{ value: 'classic', label: t('mode.classic'), testid: 'mode-classic' }, { value: 'management', label: t('mode.management'), testid: 'mode-management' }]}
+				onchange={(next: ProjectMode) => setMode(next)}
+			/>
+			<p class="text-muted-foreground mt-2 text-xs" data-testid="mode-hint">{t(mode === 'classic' ? 'mode.classic.hint' : 'mode.management.hint')}</p>
+			{#if subprojects && subprojects.length > 0}
+				<Button variant="outline" size="sm" class="mt-2 h-auto min-h-9 text-left whitespace-normal" data-testid="mode-apply-sub" onclick={applyModeToSubprojects}>
+					{t('mode.applySub', { count: subprojects.length })}
+				</Button>
+			{/if}
+		</div>
+		{#if display.view === 'list'}
+			<label class="flex flex-col gap-1.5 font-medium">
+				{t('display.sort')}
+				<Select value={display.sort} onchange={(e) => setDisplay({ sort: e.currentTarget.value as Sort })}>
+					<option value="manual">{t('display.sort.manual')}</option>
+					<option value="title">{t('display.sort.title')}</option>
+					<option value="due">{t('display.sort.due')}</option>
+					<option value="priority">{t('display.sort.priority')}</option>
+				</Select>
+			</label>
+			<label class="flex flex-col gap-1.5 font-medium">
+				{t('display.group')}
+				<Select value={display.grouping} onchange={(e) => setDisplay({ grouping: e.currentTarget.value as Grouping })}>
+					<option value="none">{t('display.group.none')}</option>
+					<option value="column">{t('display.group.column')}</option>
+					<option value="priority">{t('display.group.priority')}</option>
+					<option value="due">{t('display.group.due')}</option>
+				</Select>
+			</label>
+		{/if}
+		{#if mineOffered && !graphOpen}
+			<label class="flex min-h-9 items-center gap-2">
+				<Checkbox checked={onlyMine} onchange={(e) => { setOnlyMine(e.currentTarget.checked); tab = 'tasks'; }} data-testid="filter-mine" />
+				{t('assign.mine')}
+			</label>
+		{/if}
+		<label class="flex min-h-9 items-center gap-2">
+			<Checkbox checked={display.showDone} onchange={(e) => setDisplay({ showDone: e.currentTarget.checked })} data-testid="show-done" />
+			{t('display.showDone')}
+		</label>
+	</div>
+</Dialog>
+<Dialog bind:open={descOpen} title={t('card.description')} testid="project-description-dialog">
+	<form class="flex flex-col gap-3" onsubmit={saveDescription}>
+		<Textarea class="min-h-32" bind:value={descDraft} readonly={!canEditProject} title={canEditProject ? undefined : needText('editProject')} aria-label={t('card.description')} placeholder={t('project.descriptionPlaceholder')} data-testid="project-description" />
+		{#if canEditProject}
+			<div class="flex justify-end gap-2">
+				<Button type="button" variant="ghost" onclick={() => (descOpen = false)}>{t('common.cancel')}</Button>
+				<Button type="submit" data-testid="project-description-save">{t('common.save')}</Button>
+			</div>
+		{:else}
+			<p class="text-muted-foreground text-xs">{needText('editProject')}</p>
+		{/if}
+	</form>
+</Dialog>
 <Dialog bind:open={pipelineOpen} title={t('pipeline.settings.title')} class="max-w-2xl" testid="pipeline-settings-dialog">
 	<ProjectPipelineSettings {project} />
 </Dialog>

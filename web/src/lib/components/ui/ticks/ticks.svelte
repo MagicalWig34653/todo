@@ -4,7 +4,7 @@
 	import { cn } from '#lib/utils.js';
 
 	/**
-	 * Progress as a row (or column, bottom up) of ticks. The value is in the ARIA attributes, so the ticks are never the only
+	 * Progress as a row (or column, bottom up) of ticks in ink; colour is kept for today, waiting and late. The value is in the ARIA attributes, so the ticks are never the only
 	 * carrier. `marks` paints single ticks as a signal: today / waiting for you (`signal`), late (`alert`).
 	 */
 	let {
@@ -41,7 +41,7 @@
 			class={[
 				'tick block shrink rounded-[2px]',
 				vertical ? 'h-1 min-h-px w-6' : 'h-[17px] w-1',
-				loading ? ['busy-pending bg-dot-off', vertical ? 'scale-x-50' : 'scale-y-50'] : marks[i] === 'signal' ? 'bg-signal' : marks[i] === 'alert' ? 'bg-alert' : i < filled ? ['bg-ui-accent', vertical ? 'scale-x-[1.08]' : 'scale-y-[1.08]'] : 'bg-dot-off'
+				loading ? ['busy-pending bg-dot-off', vertical ? 'scale-x-50' : 'scale-y-50'] : marks[i] === 'signal' ? 'bg-signal' : marks[i] === 'alert' ? 'bg-alert' : i < filled ? ['bg-tick-on', vertical ? 'scale-x-[1.08]' : 'scale-y-[1.08]'] : 'bg-dot-off'
 			]}
 			style:--i={i}
 			data-on={!loading && i < filled ? '' : undefined}
