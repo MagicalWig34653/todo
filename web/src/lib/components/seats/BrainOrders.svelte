@@ -18,7 +18,7 @@
 	const view = $derived(ordersView(orders, ref));
 	let showDone = $state(false);
 	const red = 'border-destructive/40 bg-destructive/10 text-destructive';
-	const chip = 'inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium';
+	const chip = 'inline-flex items-center gap-1 rounded-tag border px-2 py-0.5 text-xs font-medium';
 	const statusChip = (r: OrderRow) =>
 		r.order.status === 'question'
 			? 'border-signal bg-signal text-signal-ink font-semibold'

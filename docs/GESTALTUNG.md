@@ -25,7 +25,7 @@ Design-Bibliothek; Farben, Schrift und Bewegung nur über die gemeinsamen Variab
 | Spaltenkopf (Name, Anzahl, Punkte) | `count-screen` |
 | Haken vor einer Aufgabe | `check-toggle` |
 | Farbfeld | `swatch` |
-| Marke (Zahl, Datum, Angabe) | `badge` |
+| Marke (Zahl, Datum, Angabe) | `badge` (eckig, `rounded-tag`; nie eine Pille) |
 | Status als Ampel | `status` |
 | Legende | `legend` |
 | Schalter | `switch` |

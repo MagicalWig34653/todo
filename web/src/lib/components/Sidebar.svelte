@@ -50,7 +50,7 @@
 		tasks: { count: openCount, title: openCount === 1 ? t('sidebar.openTasks.one') : t('sidebar.openTasks', { count: openCount }) },
 		projects: { count: workspace.projects.length, title: t('nav.projectCount', { count: workspace.projects.length }) }
 	});
-	const row = 'nav-row tactile-row flex min-h-[42px] w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-medium hover:bg-accent';
+	const row = 'nav-row tactile-row flex min-h-[42px] w-full items-center gap-3 rounded-[0.75rem] px-3 text-left text-sm font-medium hover:bg-accent';
 	/** Controls that only matter on the way there: shown on hover and focus, always on touch screens. */
 	const quiet = 'opacity-0 transition-opacity group-hover/head:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100';
 	const railKey = 'surface-key tactile inline-flex size-11 shrink-0 items-center justify-center rounded-[0.8125rem]';
@@ -88,7 +88,7 @@
 	aria-label={t('nav.sidebar')}
 >
 	<div class="device flex w-14 flex-col items-center gap-3 px-0.5 pt-3 pb-3 xl:w-21 xl:gap-3.5 xl:px-2.5 xl:pt-3.5 xl:pb-4.5" data-testid="device-rail">
-		<img src="/favicon.svg?v=3" alt={t('app.name')} width="54" height="54" class="size-12 shrink-0 xl:size-[3.375rem]" />
+		<img src="/logo.svg?v=3" alt={t('app.name')} width="54" height="54" class="size-12 shrink-0 xl:size-[3.375rem]" />
 		{#if ui.sidebarCollapsed}
 			<button type="button" class={railKey} aria-label={t('nav.expandSidebar')} title={t('nav.expandSidebar')} onclick={() => ui.toggleSidebar()}>
 				<PanelLeft class="size-[18px]" aria-hidden="true" />

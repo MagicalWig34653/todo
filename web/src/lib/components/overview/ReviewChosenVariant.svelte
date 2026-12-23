@@ -29,7 +29,7 @@
 		<div class="flex flex-wrap items-center gap-1.5 text-xs">
 			<span class="text-muted-foreground">{t('cc.review.variants.others')}</span>
 			{#each others as v (v.id)}
-				<span class="bg-muted text-muted-foreground rounded-full px-2 py-0.5 break-words">{t('cc.review.variants.other', { name: variantName(v.id), label: v.label })}</span>
+				<span class="bg-muted text-muted-foreground rounded-tag px-2 py-0.5 break-words">{t('cc.review.variants.other', { name: variantName(v.id), label: v.label })}</span>
 			{/each}
 		</div>
 	{/if}

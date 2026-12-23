@@ -8,10 +8,12 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 BIG = ("board_big", "tasks_of_big_project", "card_context", "card_attachments", "card_comments")
+OWN = ("planning_today", "planning_upcoming", "planning_up_next", "planning_board", "overview_now", "feed")
 
 
 def check(single_ms=100, size=30_000, load=None, errors=0):
     measured = {name: {"status": 200, "p95": single_ms, "bytes": size} for name in BIG}
+    measured |= {name: {"status": 200, "p95": 100, "queries": 10} for name in OWN}
     loaded = {"endpoints": {name: {"p95": ms} for name, ms in (load or {}).items()}, "errors": errors}
     with tempfile.TemporaryDirectory() as work:
         Path(work, "measure.json").write_text(json.dumps(measured))
@@ -37,6 +39,10 @@ code, out = check(load={"board_big": 210, "command_center_account": 700})
 expect("a known miss under load passes and is named", code == 0 and out.count("target missed") == 2, out)
 code, out = check(load={"board_big": 900})
 expect("a regression under load fails", code == 1 and "board_big" in out, out)
+code, out = check(load={"overview_now": 900, "planning_today": 280})
+expect("an endpoint with its own limit is judged by it", code == 0 and "target missed" not in out, out)
+code, out = check(load={"planning_today": 400})
+expect("an endpoint over its own limit fails", code == 1, out)
 code, out = check(load={"create_task": 500})
 expect("a slow write fails", code == 1, out)
 code, out = check(single_ms=200)

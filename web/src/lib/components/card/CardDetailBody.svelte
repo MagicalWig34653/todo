@@ -512,7 +512,7 @@
 						<IdChip id={task?.id ?? request?.id ?? ''} kind="id.kind.card" testid="id-card" />
 						{#if task && isTask}
 							<!-- The current status, right under the title: a change from the menu shows here at once. -->
-							<span class="surface-well inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-sm font-medium" role="status" data-testid="card-status-head">
+							<span class="surface-well inline-flex items-center gap-1.5 rounded-tag px-2.5 py-0.5 text-sm font-medium" role="status" data-testid="card-status-head">
 								<span class={['size-2 rounded-full', statusDot[task.status]]} aria-hidden="true"></span><span class="sr-only">{t('card.side.status')}: </span>{t(`status.${task.status}` as MessageKey)}
 							</span>
 						{/if}

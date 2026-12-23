@@ -185,7 +185,7 @@
 	<!-- svelte-ignore a11y_no_static_element_interactions -->
 	<div
 		class={cn(
-			'group tactile-row flex items-center rounded-xl pr-[9px] pl-[9px] font-medium',
+			'group tactile-row flex items-center rounded-[0.75rem] pr-[9px] pl-[9px] font-medium',
 			selectedID === project.id ? 'bg-accent font-semibold' : 'hover:bg-accent',
 			zone === 'before' && 'before:bg-foreground before:absolute before:inset-x-1 before:-top-px before:h-0.5 before:rounded',
 			zone === 'after' && 'after:bg-foreground after:absolute after:inset-x-1 after:-bottom-px after:h-0.5 after:rounded',
