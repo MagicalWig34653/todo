@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { Button } from '#lib/components/ui/button/index.js';
 	import { CARD_TABS, tabAfterKey, type CardTab } from '#lib/cardTabs.js';
 	import { type MessageKey, t } from '#lib/i18n/index.js';
 	import Hourglass from '@lucide/svelte/icons/hourglass';
@@ -42,20 +43,20 @@
 <!-- Sticky so the tab bar stays reachable while a long panel scrolls; full width of the column through negative margins.
      Sticky offsets count from inside the scroll container's padding: on desktop the column scrolls with `md:py-6`, so the
      negative top pins the bar to its upper edge and nothing shows through above it. On phones the scroller has no padding. -->
-<div class="bg-popover sticky -top-5 z-10 -mx-4 border-b px-4 md:-top-6 md:-mx-8 md:px-8" data-testid="card-tabs">
+<div class="bg-background sticky -top-5 z-10 -mx-4 px-4 py-1.5 md:-top-6 md:-mx-8 md:px-8" data-testid="card-tabs">
 	<div
 		bind:this={list}
 		role="tablist"
 		aria-label={t('card.tabs.label')}
 		aria-orientation="horizontal"
 		tabindex="-1"
-		class="-mx-1 flex overflow-x-auto overscroll-x-contain px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+		class="surface-well inline-flex max-w-full gap-1 overflow-x-auto overscroll-x-contain rounded-2xl p-[5px] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
 		{onkeydown}
 	>
 		{#each tabs as tab (tab)}
 			{@const selected = tab === value}
-			<button
-				type="button"
+			<Button
+				variant="ghost"
 				role="tab"
 				id="card-tab-{tab}"
 				aria-selected={selected}
@@ -64,16 +65,16 @@
 				tabindex={selected ? 0 : -1}
 				data-testid="card-tab-{tab}"
 				class={[
-					'focus-visible:ring-ring/60 relative inline-flex min-h-11 shrink-0 items-center rounded-t-lg px-3 text-sm font-medium whitespace-nowrap outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset',
+					'h-10 px-4 focus-visible:ring-inset',
 					selected
-						? 'text-foreground after:bg-ui-accent after:absolute after:inset-x-2 after:bottom-0 after:h-0.5 after:rounded-full'
-						: 'text-muted-foreground hover:text-foreground'
-				]}
+						? 'surface-key text-foreground shadow-[inset_0_1px_0_var(--key-highlight),0_3px_0_var(--key-rim),0_6px_10px_-2px_var(--drop)]'
+						: 'text-text-2 font-medium'
+				].join(' ')}
 				onclick={() => onchange(tab)}
 			>
 				{t(`card.tab.${tab}` as MessageKey)}
-				{#if hints[tab]}<span class="text-warning ml-1.5 inline-flex" data-testid="card-tab-hint-{tab}"><Hourglass class="size-3.5" aria-hidden="true" /></span>{/if}
-			</button>
+				{#if hints[tab]}<span class="bg-signal text-signal-ink ml-1.5 inline-flex rounded-full p-0.5" data-testid="card-tab-hint-{tab}"><Hourglass class="size-3.5" aria-hidden="true" /></span>{/if}
+			</Button>
 		{/each}
 	</div>
 </div>

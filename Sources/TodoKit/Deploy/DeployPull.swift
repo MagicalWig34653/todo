@@ -73,6 +73,8 @@ struct DeployPullResult: Content {
     /// The repository state when the manifest was read from GitHub.
     var baseCommit: String? = nil
     var repository: String? = nil
+    /// Card C9EAE63B: the commits last uploaded for these files; whoever makes the branch starts at their common base, not at the head.
+    var startCommits: [String] = []
 
     static func failure(_ code: String) -> DeployPullResult {
         DeployPullResult(ok: false, code: code, branch: nil, commitMessage: nil, summary: nil, files: nil, findings: nil, findingsTotal: nil, remaining: nil, remainingTotal: nil)
@@ -360,12 +362,16 @@ extension DeployService {
                                               repoBytes: source.map { Self.blobBytes(of: $0.client) }) { paths in
                 try await app.deployTransport.read(conn, paths: paths)
             }
+            let uploaded = try await DeployUploadService(app: app, user: user).uploadedCommits(id, endpoint: DeployUploadService.endpointDigest(t))
+            let chosen = sections.selection.map { Set($0.compactMap { rules.serverPath(forRepo: $0) }) }
+            let unrecorded = outcome.files.filter { $0.status == "changed" && uploaded.byPath[$0.serverPath] == nil }.map(\.path)
             app.logger.info("deploy pull ok", metadata: ["target": .string(id.uuidString), "files": .stringConvertible(outcome.files.count),
                                                          "withheld": .stringConvertible(outcome.summary.withheld)])
-            return DeployPullResult(ok: true, code: nil, branch: Self.branchName(target: t.name), commitMessage: Self.commitMessage(target: t.name, outcome: outcome),
+            return DeployPullResult(ok: true, code: nil, branch: Self.branchName(target: t.name), commitMessage: Self.commitMessage(target: t.name, outcome: outcome, unrecorded: unrecorded),
                                     summary: outcome.summary, files: outcome.files, findings: outcome.findings,
                                     findingsTotal: outcome.findings.count + outcome.droppedFindings, remaining: outcome.remaining, remainingTotal: outcome.remainingTotal,
-                                    baseCommit: source?.info.commit, repository: source?.info.repository)
+                                    baseCommit: source?.info.commit, repository: source?.info.repository,
+                                    startCommits: Self.uploadedRefs(uploaded, serverPaths: chosen).sorted())
         } catch let e as GitHubError {
             logGitHub(t, e)
             return .failure(e.code)
