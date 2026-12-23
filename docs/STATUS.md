@@ -3,7 +3,7 @@
 ## 23.12.2026: Handy-Tests der v2-Grundlage, PR #258 noch offen (`9C1AE0C6`, f-576fa50f; kein Deploy)
 
 - Branch `brain/todolino-v2-phone-rows`, lokal (nicht gepusht): `origin/main` 7204dc29 eingemergt. Konflikt nur in den 12 Katalog-Vergleichsbildern; dort liegt der Stand von `main`, sie passen noch nicht zum 36-px-Textfeld.
-- Blocker: kein freier `sparsam`-Platz (02:25 bis 03:45).
+- Blocker: kein freier `sparsam`-Platz (02:25 bis 03:45, Nachbesserung 03:46 bis 04:30).
 - Nächster Schritt: `~/Development/orchestrator/tools/sparsam` mit einem Skript, das `component-catalog.spec.ts` mit `--update-snapshots=all` auf macOS und im Image `mcr.microsoft.com/playwright:v1.65.0-noble` ausführt; committen, pushen, bei grüner CI #258 mergen, E2E auf `main` prüfen.
 - Lokal nach dem ersten Merge: vitest 1638/1638 (erster Lauf unter Volllast 16 rot), svelte-check 0 Fehler. Nach dem zweiten Merge (#262) nicht wiederholt.
 - `pipeline-overview.spec.ts:162` (webkit) gehört nicht zur Grundlage: schon rot in Lauf 51135708733 (76f5ebb2, #250, vor #252), grün in 51195380702 (467e6b7a).
