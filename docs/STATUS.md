@@ -4,7 +4,9 @@
 
 - Seite samt Fragen, Reviews, Bestätigungen, Anfragen und Beiträgen nutzt nur Katalog-Bausteine (`Card`, `Button`, `Status`, `Badge`, `Segmented`, `Ticks`); die Seite steht in `REBUILT` (`web/tests/catalog-rules.test.ts`). Keine Funktion entfällt. Nur PWA.
 - Offen (Katalog, `92A55DE9`): schraffierte Karte für „Ansehen“-Einträge fehlt.
-- Bilder: `docs/screenshots/5ed46ce1/` (Vorlage neben Bau; Handy, Tablet, Rechner; Hellgrau und Dunkel).
+- Bilder: `docs/screenshots/5ed46ce1/` (Vorlage neben Bau; Handy, Tablet, Rechner; Hellgrau und Dunkel). Stand vor der Umstellung auf `Status` und `surface-*`, also vor dem Merge neu aufzunehmen.
+- Stand 23.12. 06:00: PR #256 offen, nicht gemergt. Auf dem Endstand fehlen die betroffenen und die volle lokale E2E (kein `sparsam`-Platz: 20 Wartende, Headless-Lauf bricht nach 20 min ab). Frühere Läufe auf älteren Ständen: siehe Schlussmeldung f-b9cde45b; `readability` war dort rot, Korrektur noch nicht per E2E bestätigt.
+- Nächster Schritt: E2E (`for-you readability answer-no-jump no-flicker sidebar-attention review-variants question-overflow review-attachments deletion-bundles action-requests assistant project-chat lists-design card-design v2-pages`), danach volle E2E, Bilder neu, Merge.
 
 ## 22.12.2026: Plätze, „Jetzt“, Brain, Fluss-Ansicht und Agenten im Punkte- und Geräte-Stil (`6C4D0654`, f-72ded959, Branch `brain/v2-seats`; kein Deploy)
 
