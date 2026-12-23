@@ -125,6 +125,8 @@ test('the due chip is short and shares its row with the ticks', async () => {
 	await page.goto(`/project/${projectID}/board`);
 	const due = boardCard('Warenkorb bauen').getByTestId('card-due');
 	await expect(due).toHaveText(/^\s*28\. Dez\.,\s+\d\d:\d\d\s*$/);
+	// The ticks arrive with the second read; measuring before that would see the one-line chip.
+	await expect(boardCard('Warenkorb bauen').getByRole('progressbar')).toBeVisible();
 	const chip = (await due.boundingBox())!;
 	const ticks = (await boardCard('Warenkorb bauen').getByRole('progressbar').boundingBox())!;
 	expect(Math.abs(chip.y + chip.height / 2 - (ticks.y + ticks.height / 2))).toBeLessThan(6);
@@ -230,7 +232,7 @@ test('a reader sees the board with the notice and without the keys to add', asyn
 	const { token } = await post<{ token: string }>('/v1/invitations', {});
 	const reader = await signedInPage(browser, 'Mia Leserin', token);
 	const me = (await (await reader.request.get('/v1/me')).json()) as { id: string };
-	const grant = await page.request.put(`/v1/projects/${projectID}/grants`, { ...json, data: { principalType: 'user', principalID: me.id, role: 'read' } });
+	const grant = await page.request.put(`/v1/projects/${projectID}/grants`, { ...json, data: { principalType: 'person', principalID: me.id, role: 'read' } });
 	expect(grant.ok(), await grant.text()).toBeTruthy();
 	await reader.setViewportSize({ width: 1440, height: 950 });
 	await reader.goto(`/project/${projectID}/board`);
