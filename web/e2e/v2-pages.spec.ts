@@ -41,8 +41,8 @@ test.beforeAll(async ({ browser }) => {
 			{ id: 'codex-1', kind: 'codex', state: 'blocked', blockReason: 'Wochenkontingent verbraucht' }
 		],
 		queue: [
-			{ id: 'f-0001', type: 'pruefung', kind: 'claude', project: 'Todolino', card: 'Freigaben je Unterprojekt', since: at(-38), reviewer: 'Abnahme-Agent', reason: 'Fertig gemeldet, Abnahme läuft' },
-			{ id: 'f-0002', type: 'wartet', kind: 'claude', project: 'Todolino', card: 'Wochenansicht auf dem iPad', priority: 2, since: at(-200), reason: 'Wartet auf einen freien Platz' }
+			{ id: 'f-0001', type: 'pruefung', kind: 'claude', project: 'Todolino', projectID: ids.projects.todolino, card: 'Freigaben je Unterprojekt', since: at(-38), reviewer: 'Abnahme-Agent', reason: 'Fertig gemeldet, Abnahme läuft' },
+			{ id: 'f-0002', type: 'wartet', kind: 'claude', project: 'Todolino', projectID: ids.projects.todolino, card: 'Wochenansicht auf dem iPad', priority: 2, since: at(-200), reason: 'Wartet auf einen freien Platz' }
 		]
 	});
 	// A conversation in both directions: the person writes in the app, the Brain answers through its own agent connection.
@@ -160,6 +160,8 @@ test('Brain and agents say that they are loading, and offer a retry when loading
 		await page.goto(view.path);
 		const waiting = page.getByTestId(view.loading);
 		await expect(waiting).toBeVisible();
+		// The blocks appear after a short delay, so that a fast answer never flashes them.
+		await expect(waiting.locator('[data-placeholder]').first()).toBeVisible();
 		if (SHOTS) {
 			await waiting.scrollIntoViewIfNeeded();
 			await page.screenshot({ path: `${SHOTS}/${view.name}-laedt.png` });
