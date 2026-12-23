@@ -27,6 +27,6 @@ echo "shard $index/$count: $expected of $total tests, classes: $classes"
 # tee keeps the output live; the status file keeps the binary's exit code through the pipe.
 { rc=0; "$bin" "$classes" 2>&1 || rc=$?; echo "$rc" > "$work/status"; } | tee "$work/log"
 [ "$(cat "$work/status")" = 0 ] || exit 1
-executed="$(grep -oE 'Executed [0-9]+ tests?' "$work/log" | tail -1 | awk '{print $2}')"
+executed="$(grep -aoE 'Executed [0-9]+ tests?' "$work/log" | tail -1 | awk '{print $2}')"
 [ "$executed" = "$expected" ] || { echo "FAIL shard $index/$count executed ${executed:-no} tests, expected $expected" >&2; exit 1; }
 echo "shard $index/$count executed all $expected tests"

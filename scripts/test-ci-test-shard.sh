@@ -21,6 +21,7 @@ for class in $(echo "$1" | tr , ' '); do
   n=$((n + c)); echo "$class" >> "$RAN"
 done
 [ -z "${SWALLOW:-}" ] || n=$((n - 1))
+printf 'a log line with a zero byte \0 in it\n'
 echo "	 Executed $n tests, with 0 failures (0 unexpected) in 0.1 (0.1) seconds"
 STUB
 chmod +x "$tmp/bin"
