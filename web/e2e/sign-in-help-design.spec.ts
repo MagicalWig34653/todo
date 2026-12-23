@@ -120,7 +120,7 @@ test('setup with a passkey, then the help pages', async () => {
 	await expect(page.getByTestId('help-step')).toHaveText(['01', '02', '03', '04']);
 	await check('help-start', 'help-start');
 	await page.goto('/settings/help#shortcuts');
-	await expect(page.getByTestId('shortcut-list').locator('kbd')).toHaveCount(3);
+	await expect(page.getByTestId('shortcut-list').locator('kbd')).toHaveCount(4);
 	await check('help-shortcuts', 'shortcut-list');
 	await page.goto('/settings/help#agent-manual');
 	await expect(page.getByTestId('manual-content')).toHaveAttribute('data-slot', 'card');
