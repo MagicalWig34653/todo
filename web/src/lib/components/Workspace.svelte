@@ -21,7 +21,7 @@
 	import { AREA_ICONS } from './areaIcons.js';
 	import QuickAdd from './QuickAdd.svelte';
 	import ProjectPage from './ProjectPage.svelte';
-	import CommandCenter from './CommandCenter.svelte';
+	import DashboardView from './dashboard/DashboardView.svelte';
 	import ForYouView from './ForYouView.svelte';
 	import CardDetailDialog from './card/CardDetailDialog.svelte';
 	import ReviewUndoToast from './overview/ReviewUndoToast.svelte';
@@ -258,7 +258,7 @@
 	{#if ui.wide}<Sidebar {view} {selectedID} onview={go} onproject={openProject} onshare={share} onsettings={openAccountArea} onteam={openTeam} />{/if}
 
 	<div>
-	<div class={['flex min-h-dvh min-w-0 flex-col', ui.sidebarCollapsed ? 'menu:pl-[4.5rem]' : 'menu:pl-72 xl:pl-[22.5rem]', sideAssistant.open && 'menu:pr-[380px]']}>
+	<div class={['flex min-h-dvh min-w-0 flex-col', ui.sidebarCollapsed ? 'menu:pl-[4.5rem] xl:pl-28' : 'menu:pl-72 xl:pl-[25.25rem]', sideAssistant.open && 'menu:pr-[380px]']}>
 		<!-- Phone: "+" and the avatar. Desktop: only the project toolbar or "Seitenleiste einblenden"; otherwise no second head area (UX concept §3). -->
 		<header
 			class={['bg-background/85 sticky top-0 z-20 flex h-12 items-center gap-[min(0.25rem,4px)] border-b px-[min(0.75rem,12px)] backdrop-blur menu:px-5', !(projectToolbar || ui.sidebarCollapsed) && 'menu:hidden']}
@@ -351,15 +351,15 @@
 					</EmptyState>
 				</div>
 			{:else}
-				<div class={['mx-auto', view === 'overview' || view === 'calendar' ? 'max-w-none' : view === 'pipeline' ? 'max-w-[1460px]' : view === 'costs' ? 'max-w-5xl' : 'max-w-4xl']}>
+				<div class={['mx-auto', view === 'calendar' ? 'max-w-none' : view === 'home' ? 'max-w-[1460px]' : view === 'pipeline' ? 'max-w-[1460px]' : view === 'costs' ? 'max-w-5xl' : 'max-w-4xl']}>
 					{#if view === 'forYou'}
 						<ForYouView onview={go} onchat={openChat} />
 					{:else if view === 'today' || view === 'upcoming' || view === 'upNext' || view === 'inbox' || view === 'calendar'}
 						<TasksView mode={view} onmode={go} />
 					{:else if view === 'projects'}
 						{#await import('./ProjectsView.svelte')}{@render viewSkeleton()}{:then m}<m.default onproject={openProject} onshare={share} onteams={openTeam} />{/await}
-					{:else if view === 'overview'}
-						<CommandCenter />
+					{:else if view === 'home'}
+						<DashboardView onproject={openProject} />
 					{:else if view === 'now'}
 						{#await import('./NowView.svelte')}{@render viewSkeleton()}{:then m}<m.default />{/await}
 					{:else if view === 'pipeline'}
@@ -384,13 +384,13 @@
 
 	<!-- Phone: two floating bodies, the day strip and the bar with the talk key in its middle (accepted proposal, Lino 22.12.). -->
 	<nav
-		class="phone-dock fixed inset-x-2 bottom-[calc(0.5rem+var(--safe-bottom))] z-30 flex flex-col gap-2 menu:hidden"
+		class="phone-dock fixed inset-x-1 bottom-[calc(0.5rem+var(--safe-bottom))] z-30 flex flex-col gap-2 menu:hidden"
 		aria-label={t('nav.main')}
 	>
 		{#if !ui.wide}
 			<div class="device phone-dock-day p-1.5"><DayMeter strip /></div>
 		{/if}
-		<div class="device flex flex-col px-1 py-1.5">
+		<div class="device flex flex-col py-1.5">
 			{#if workspace.attentionStale}
 				<!-- Phone: what is wrong and "Neu laden" right above the tabs, without opening the menu (acceptance round 3). -->
 				<div class="text-muted-foreground flex h-11 items-center justify-center gap-1.5 border-b px-4 text-xs" data-testid="attention-stale-tab">

@@ -48,6 +48,10 @@ struct DashboardSummary: Content {
     /// Overdue and due until the end of the current week (Monday start) in the requested time zone.
     let dueThisWeek: Week
     let nextMilestone: Milestone?
+    /// Finished tasks per calendar day of the requested time zone, `historyDays` entries, oldest first, today last.
+    let donePerDay: [Int]
+
+    static let historyDays = 365
 }
 
 // MARK: - Aggregate
@@ -74,6 +78,21 @@ extension DashboardSummary {
         var links: [PlanningMilestoneTask] = []
         for chunk in milestones.compactMap(\.id).chunked(into: 400) {
             links += try await PlanningMilestoneTask.query(on: db).filter(\.$milestoneID ~~ chunk).all()
+        }
+
+        // A done task was finished with its last status change; without such an entry its last write counts.
+        let doneTasks = tasks.filter { $0.status == "done" }
+        var finishedAt: [UUID: Date] = [:]
+        for chunk in doneTasks.compactMap(\.id).chunked(into: 400) {
+            for event in try await ActivityEvent.query(on: db).filter(\.$taskID ~~ chunk).filter(\.$kind == "task.status_changed").all() {
+                if let at = event.createdAt { finishedAt[event.taskID] = max(at, finishedAt[event.taskID] ?? .distantPast) }
+            }
+        }
+        var donePerDay = [Int](repeating: 0, count: historyDays)
+        for task in doneTasks {
+            guard let at = finishedAt[task.id!] ?? task.updatedAt else { continue }
+            let age = calendar.dateComponents([.day], from: calendar.startOfDay(for: at), to: today).day ?? historyDays
+            if (0..<historyDays).contains(age) { donePerDay[historyDays - 1 - age] += 1 }
         }
 
         func name(_ id: UUID) -> String { scope.projects[id]?.name ?? "" }
@@ -119,6 +138,6 @@ extension DashboardSummary {
 
         return DashboardSummary(open: open.count, inProgress: open.filter { $0.status == "in_progress" }.count, done: tasks.count - open.count,
                                 overdue: open.filter(isOverdue).count, nextOpen: open.prefix(2).map(row), projects: projects,
-                                dueThisWeek: Week(total: week.count, tasks: week.prefix(5).map(row)), nextMilestone: next)
+                                dueThisWeek: Week(total: week.count, tasks: week.prefix(5).map(row)), nextMilestone: next, donePerDay: donePerDay)
     }
 }

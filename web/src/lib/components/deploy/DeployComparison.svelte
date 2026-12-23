@@ -357,11 +357,15 @@
 	}
 
 	async function retryHandover() {
-		const agent = pull?.retryConnection;
-		if (!pull?.card || !agent || transferring) return;
+		if (!pull?.card || transferring) return;
 		transferring = true;
 		retryFailed = false;
 		try {
+			const agent = pull.retryConnection ?? (await api.getHandoverConnection(target.projectID)).connection;
+			if (!agent) {
+				pull = { ...pull, connectionFailed: false, noConnection: true };
+				return;
+			}
 			await api.setTaskConnection(pull.card.id, agent.grantID);
 			pull = { ...pull, connectionFailed: false, retryConnection: undefined, connection: agent };
 		} catch {
@@ -556,8 +560,8 @@
 			{#if pull.connection}<span data-testid="deploy-branch-connection">{t('deploy.branch.cardFor', { name: pull.connection.name })}</span>{/if}
 			{#if pull.noConnection}<span data-testid="deploy-branch-connection">{t('deploy.branch.cardNoConnection')}</span>{/if}
 			{#if pull.connectionFailed}
-				<span data-testid="deploy-branch-connection">{t('deploy.branch.cardConnectionFailed', { name: pull.retryConnection?.name ?? '' })}</span>
-				{#if pull.retryConnection}<Button size="sm" variant="outline" disabled={transferring} data-testid="deploy-branch-retry-connection" onclick={() => void retryHandover()}>{t('deploy.branch.retryConnection', { name: pull.retryConnection.name })}</Button>{/if}
+				<span data-testid="deploy-branch-connection">{pull.retryConnection ? t('deploy.branch.cardConnectionFailed', { name: pull.retryConnection.name }) : t('deploy.branch.cardConnectionUnknown')}</span>
+				<Button size="sm" variant="outline" disabled={transferring} data-testid="deploy-branch-retry-connection" onclick={() => void retryHandover()}>{pull.retryConnection ? t('deploy.branch.retryConnection', { name: pull.retryConnection.name }) : t('deploy.branch.retryHandover')}</Button>
 				{#if retryFailed}<span class="basis-full font-medium text-red-800 dark:text-red-300" role="alert" data-testid="deploy-branch-retry-failed">{t('deploy.branch.retryFailed')}</span>{/if}
 			{/if}
 			{#if pull.noCard}<span data-testid="deploy-branch-no-card">{t('deploy.branch.noCard')}</span>{/if}

@@ -17,7 +17,7 @@ test.afterAll(async () => {
 
 test('empty state, then needs-you card with options and a progress post; answering removes the card', async () => {
 	await page.setViewportSize({ width: 1280, height: 800 });
-	await page.goto('/');
+	await page.goto('/for-you');
 	await expect(page).toHaveURL(/\/for-you$/);
 	await expect(page.getByTestId('view-heading')).toHaveText('Für dich');
 	await expect(page.getByText('Alles ruhig')).toBeVisible();
@@ -60,10 +60,10 @@ test('needs-you question with options also takes an own text answer (320 px, no 
 	await expect(page.getByTestId('post-card').filter({ hasText: 'Grün, bitte' })).toBeVisible();
 });
 
-test('mobile: Für dich is the first tab', async () => {
+test('mobile: Für dich follows the overview in the tab bar', async () => {
 	await page.setViewportSize({ width: 390, height: 844 });
-	await page.goto('/');
+	await page.goto('/for-you');
 	const tabs = page.getByRole('navigation', { name: 'Hauptnavigation' });
-	await expect(tabs.getByRole('button').first()).toHaveText('Für dich');
+	await expect(tabs.getByRole('button').nth(1)).toHaveText(/Für dich/);
 	await expect(page.getByTestId('view-heading')).toHaveText('Für dich');
 });

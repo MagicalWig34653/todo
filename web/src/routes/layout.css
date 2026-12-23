@@ -1,6 +1,7 @@
 @import 'tailwindcss';
 @import '@fontsource-variable/geist';
 @import '@fontsource-variable/geist-mono';
+@import '@fontsource-variable/doto/full.css';
 @import '../lib/theme/tokens.css';
 @import '../lib/theme/motion.css';
 
@@ -20,6 +21,8 @@ html {
 	/* Phone: room the day strip and the floating bar take beyond a plain tab bar. */
 	--dock-extra: 5.25rem;
 	--tabbar-extra: var(--dock-extra);
+	/* Dot font, only for large figures and page titles (from about 32 px). Missing characters fall back to Geist. */
+	--font-dot: 'Doto Variable', 'Geist Variable', ui-sans-serif, system-ui, sans-serif;
 }
 :root {
 	--radius: 0.875rem;
@@ -76,6 +79,14 @@ html {
 	--cost-cache-read: #00a888;
 	--cost-output: #d28e05;
 	color-scheme: dark;
+}
+
+/* Round dots at weight 800. Size and line height stay with the caller. */
+@utility type-dot {
+	font-family: var(--font-dot);
+	font-weight: 800;
+	font-variation-settings: 'ROND' 100;
+	letter-spacing: -0.06em;
 }
 
 @theme inline {
@@ -314,6 +325,13 @@ input[data-slot='checkbox']:checked {
 :root:not([data-glow='off']) .glow-accent {
 	box-shadow: 0 0 var(--glow-r) color-mix(in srgb, var(--glow-color) var(--glow-a), transparent);
 }
+/* Keys carry shadows that swallow a ring: a strong outline in the text colour (element catalog). The glow setting may recolour it. */
+.tactile:not(.talk-key):focus-visible,
+.tactile-flat:focus-visible,
+.tactile:not(input, .talk-key)[data-state='focus'] {
+	outline: 3px solid var(--text);
+	outline-offset: 3px;
+}
 :root:not([data-glow='off']) :focus-visible {
 	outline-color: var(--glow-color);
 	box-shadow: 0 0 calc(var(--glow-r) * 0.8) color-mix(in srgb, var(--glow-color) var(--glow-a), transparent);
@@ -369,9 +387,9 @@ input[data-slot='checkbox']:checked {
 	box-shadow: var(--device-well-shadow);
 	border-radius: 0.875rem;
 }
+/* Movement and shadow of the keys come from the shared motion block (`tactile`). */
 .device-key {
 	background: var(--device-key);
-	box-shadow: var(--device-key-shadow);
 }
 .device-key:not([aria-current='page']):hover {
 	background: var(--device-key-hover);
@@ -382,23 +400,25 @@ input[data-slot='checkbox']:checked {
 	outline: 2px solid var(--ui-accent-ink);
 	outline-offset: 2px;
 }
-.device-key:active {
-	translate: 0 1px;
-}
-/* The talk key is a round push button in a fixed orange (components/ui/talk-key). */
+/* The talk key is a round push button in a fixed orange (components/ui/talk-key); it moves like every key (`tactile`). */
 .talk-cap {
 	background: radial-gradient(circle at 50% 30%, var(--talk-top), var(--talk-bottom) 75%);
 	color: var(--talk-ink);
 	box-shadow: inset 0 1px 0 rgb(255 255 255 / 50%), 0 3px 0 var(--talk-rim), 0 8px 14px -2px rgb(0 0 0 / 45%);
-	transition: translate 0.12s, box-shadow 0.12s, filter 0.12s;
 }
-.talk-key:hover:not(:disabled) .talk-cap,
+@media (hover: hover) {
+	.talk-key:hover:not(:disabled) .talk-cap {
+		--h: 6px;
+		filter: brightness(1.08);
+	}
+}
 .talk-key[data-state='hover'] .talk-cap {
+	--h: 6px;
 	filter: brightness(1.08);
 }
 .talk-key:active:not(:disabled) .talk-cap,
 .talk-key[data-state='pressed'] .talk-cap {
-	translate: 0 2px;
+	--h: 1px;
 	box-shadow: inset 0 1px 0 rgb(255 255 255 / 50%), 0 1px 0 var(--talk-rim);
 }
 .talk-key:focus-visible .talk-cap,

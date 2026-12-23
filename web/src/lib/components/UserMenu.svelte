@@ -22,7 +22,7 @@
 	type="button"
 	class={[
 		'relative flex shrink-0 items-center justify-center',
-		rail ? 'device-key aria-[current=page]:text-ui-accent-ink size-12 rounded-xl' : 'hover:bg-accent min-w-0 rounded-lg p-[min(0.25rem,4px)] aria-[current=page]:bg-ui-accent-soft'
+		rail ? 'device-key tactile aria-[current=page]:text-ui-accent-ink size-12 rounded-xl' : 'hover:bg-accent min-w-0 rounded-lg p-[min(0.25rem,4px)] aria-[current=page]:bg-ui-accent-soft'
 	]}
 	aria-label={label}
 	title={label}

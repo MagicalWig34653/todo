@@ -416,7 +416,7 @@
 					</span>
 				{/if}
 				{#if item.rework}<span class="rework-mark">{t('pipelineOverview.rework', { round: item.rework.round })}</span>{/if}
-				{#if item.mine}<span class="text-ui-accent-ink mt-1 flex items-center gap-1 text-xs font-semibold"><UserRound class="size-3" aria-hidden="true" />{t('pipelineOverview.mine')}</span>{/if}
+				{#if item.mine}<span class="text-warning-ink mt-1 flex items-center gap-1 text-xs font-semibold"><UserRound class="size-3" aria-hidden="true" />{t('pipelineOverview.mine')}</span>{/if}
 			{/if}
 		</span>
 		{#if recentIDs.has(item.id)}<span class="new-dot" role="img" aria-label={t('pipelineOverview.legendNew')}></span>{/if}
@@ -475,7 +475,7 @@
 					{#if jam.reason && id !== 'work' && id !== 'release' && id !== 'use'}<span class="text-warning-ink">{jam.reason}</span>
 					{:else if jam.reason && (id === 'release' || id === 'use') && jam.count === 0}<span class="text-warning-ink">{jam.reason}</span>{/if}
 				{/if}
-				{#if hasMine}<span class="text-ui-accent-ink flex items-center gap-1 font-semibold"><UserRound class="size-3 shrink-0" aria-hidden="true" />{t('pipelineOverview.mine')}</span>{/if}
+				{#if hasMine}<span class="text-warning-ink flex items-center gap-1 font-semibold"><UserRound class="size-3 shrink-0" aria-hidden="true" />{t('pipelineOverview.mine')}</span>{/if}
 			</span>
 		</Button>
 		{#if id === 'work'}
@@ -556,7 +556,7 @@
 <div class="@container/pipeline" data-testid="pipeline-view" data-pause={!animationActive || undefined}>
 	<header class="pipeline-head">
 		<div class="pipeline-title">
-			<h2 class="text-2xl leading-tight font-semibold tracking-tight sm:text-[28px]" data-testid="view-heading">{t('pipelineOverview.title')}</h2>
+			<h2 class="text-[2rem] leading-[1.1] font-light tracking-[-0.035em] sm:text-[2.625rem]" data-testid="view-heading">{t('pipelineOverview.title')}</h2>
 			{#if snapshot && !stale && !seats.failed}
 				<p class="label-mono inline-flex items-center gap-1.5" role="status">
 					<span class="bg-success size-1.5 rounded-full" aria-hidden="true"></span>{t('pipelineOverview.stand', { time: reportTime })}
@@ -681,7 +681,7 @@
 					<div class="pipeline-key">
 						<span><span class="new-dot" aria-hidden="true"></span>{t('pipelineOverview.legendNew')}</span>
 						<span><TriangleAlert class="text-warning-ink size-3.5" aria-hidden="true" />{t('pipelineOverview.legendStuck')}</span>
-						<span><UserRound class="text-ui-accent-ink size-3.5" aria-hidden="true" />{t('pipelineOverview.legendMine')}</span>
+						<span><UserRound class="text-warning-ink size-3.5" aria-hidden="true" />{t('pipelineOverview.legendMine')}</span>
 					</div>
 				{/if}
 				{#if !ui.wide}{@render brainOrders()}{/if}
@@ -727,7 +727,7 @@
 				<aside class="pipeline-aside" aria-labelledby="pipeline-overview-title">
 					<h2 id="pipeline-overview-title">{t('pipelineOverview.overview')}</h2>
 					<section class="pipeline-list">
-						<h3><UserRound aria-hidden="true" />{t('pipelineOverview.mine')}</h3>
+						<h3 class="mine-heading"><UserRound aria-hidden="true" />{t('pipelineOverview.mine')}</h3>
 						{#if mine.length === 0}<p>{t('pipelineOverview.noMine')}</p>
 						{:else}<ul>
 							{#each mine as item (item.id)}
@@ -735,7 +735,7 @@
 								{@const age = sinceText({ since: waitingAt }, ref)}
 								<li><Button variant="ghost" class="preview-entry" onclick={(event) => openItem(item, event.currentTarget)}>
 									<span class="block font-semibold">{projectTitle(item)}</span>
-									<span class="text-ui-accent-ink block text-xs font-medium">{stageName(item.stage)}{#if age}{' · '}<time datetime={waitingAt}>{age}</time>{/if}</span>
+									<span class="text-warning-ink block text-xs font-medium">{stageName(item.stage)}{#if age}{' · '}<time datetime={waitingAt}>{age}</time>{/if}</span>
 									{#if item.seat?.waitingFor}<span class="text-muted-foreground block text-xs">{waitingForInfo(item.seat.waitingFor, ref, me).what}</span>
 									{:else if item.activity}<span class="text-muted-foreground block text-xs">{item.activity}</span>{/if}
 								</Button></li>
@@ -964,9 +964,13 @@
 	:global(.summary-link) {
 		color: var(--warning-ink);
 	}
-	.mine-summary .summary-label,
+	.mine-summary .summary-label { color: var(--warning-ink); }
 	.mine-summary strong {
-		color: var(--ui-accent-ink);
+		width: fit-content;
+		padding-inline: 0.35em;
+		border-radius: 0.5rem;
+		background: var(--signal);
+		color: var(--signal-ink);
 	}
 	.summary-new-short,
 	.mobile-jam { display: none; }
@@ -1080,7 +1084,7 @@
 	.station-ready > :global(.stage-head.stage-jam),
 	.station-test > :global(.stage-head.stage-jam),
 	.station-review > :global(.stage-head.stage-jam) { border-color: var(--warning); background: var(--warning-soft); }
-	.station-review:has(> :global(.stage-mine)) { border-color: var(--ui-accent); }
+	.station-review:has(> :global(.stage-mine)) { border-color: var(--signal); }
 	.station-preview { padding: 0 0.35rem 0.45rem; }
 	.station-preview :global(.preview-entry) { padding-inline: 0.4rem; }
 	.station-preview :global(.preview-entry),
@@ -1103,7 +1107,7 @@
 		color: var(--background);
 		transform: rotate(45deg);
 	}
-	:global(.stage-mine) .review-diamond { background: var(--ui-accent-ink); }
+	:global(.stage-mine) .review-diamond { background: var(--signal); }
 	.review-diamond :global(svg) { transform: rotate(-45deg); }
 	:global(button.stage-head),
 	:global(.work-item),
@@ -1137,8 +1141,8 @@
 		background: var(--warning-soft);
 	}
 	:global(.stage-mine) {
-		border-color: var(--ui-accent);
-		background: var(--ui-accent-soft);
+		border-color: var(--signal);
+		background: color-mix(in srgb, var(--signal) 22%, transparent);
 	}
 	.station-waiting :global(.stage-head) {
 		border-style: dashed;
@@ -1152,7 +1156,7 @@
 	}
 	.track-station > .station > :global(.stage-head) { border-color: transparent; background: transparent; }
 	.track-station > .station > :global(.stage-jam) { border-color: var(--warning); background: var(--warning-soft); }
-	.track-station > .station > :global(.stage-mine):not(:global(.stage-jam)) { border-color: var(--ui-accent); background: var(--ui-accent-soft); }
+	.track-station > .station > :global(.stage-mine):not(:global(.stage-jam)) { border-color: var(--signal); background: color-mix(in srgb, var(--signal) 22%, transparent); }
 	.gate { display: inline-flex; width: 1.1rem; height: 0.75rem; justify-content: space-between; border-block-end: 2px solid currentColor; }
 	.gate i { width: 0.45rem; border-inline: 2px solid currentColor; transform-origin: left; transition: transform 0.3s; }
 	.gate i + i { transform-origin: right; }
@@ -1311,6 +1315,7 @@
 		height: 1rem;
 		color: var(--ui-accent-ink);
 	}
+	.pipeline-list h3.mine-heading :global(svg) { color: var(--warning-ink); }
 	.pipeline-list p {
 		color: var(--muted-foreground);
 		font-size: 0.8rem;

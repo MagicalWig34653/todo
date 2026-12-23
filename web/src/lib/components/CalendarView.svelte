@@ -12,10 +12,9 @@
 	import { cardDetail } from '#lib/cardDetail.svelte.js';
 	import { t } from '#lib/i18n/index.js';
 	import { startLiveRefresh } from '#lib/liveRefresh.js';
-	import { formatTimestamp } from '#lib/planning.js';
+	import { formatTimestamp, formatWhen } from '#lib/planning.js';
 	import { workspace } from '#lib/workspace.svelte.js';
 	import Explainer from './app/Explainer.svelte';
-	import Timestamp from './Timestamp.svelte';
 	import CalendarScheduleDialog from './CalendarScheduleDialog.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
@@ -66,11 +65,14 @@
 	const monthWeeks = $derived(monthGrid(anchor).map((week) => week.map((day) => ({ day, ...dayEntries(entries, day) }))));
 	/** Phone: the week view is one day with the days of the week to tap; the data stays the week. */
 	let phone = $state(false);
-	const dayView = $derived(phone && view === 'week');
+	/** Also one day where the seven columns (36rem) do not fit beside the sidebar, e.g. on a tablet: no day is cut off unseen. */
+	let gridWidth = $state(0);
+	const narrow = $derived(phone || (gridWidth > 0 && gridWidth < 576));
+	const dayView = $derived(narrow && view === 'week');
 	const selectedKey = $derived(civilKey(civilOf(anchor)));
 	const shown = $derived(dayView ? weekCols.filter((c) => civilKey(c.day) === selectedKey) : weekCols);
-	const cols = $derived(dayView ? '4rem minmax(0, 1fr)' : '3.5rem repeat(7, minmax(4.5rem, 1fr))');
-	const gridMin = $derived(dayView ? undefined : '36rem');
+	const cols = $derived(dayView ? '4rem minmax(0, 1fr)' : '4.25rem repeat(7, minmax(4.5rem, 1fr))');
+	const gridMin = $derived(dayView ? undefined : '35.75rem');
 	const title = $derived(
 		view === 'month'
 			? monthTitle(anchor)
@@ -291,7 +293,7 @@
 		<Segmented
 			label={t('calendar.views')}
 			bind:value={view}
-			options={(['week', 'month'] as const).map((v) => ({ value: v, label: t(v === 'week' && phone ? 'calendar.view.day' : `calendar.view.${v}`) }))}
+			options={(['week', 'month'] as const).map((v) => ({ value: v, label: t(v === 'week' && narrow ? 'calendar.view.day' : `calendar.view.${v}`) }))}
 		/>
 	</div>
 
@@ -325,12 +327,17 @@
 			</p>
 		{/if}
 		{#if truncated}<p class="text-warning" role="status">{t('calendar.truncated')}</p>{/if}
-		{#if loadFailed}<p class="text-destructive" role="alert">{t('calendar.loadFailed')}</p>{/if}
+		{#if loadFailed}
+			<p class="text-destructive flex flex-wrap items-center gap-2" role="alert" data-testid="calendar-load-failed">
+				<span>{t('calendar.loadFailed')}</span>
+				<Button size="xs" variant="outline" onclick={load}>{t('common.retry')}</Button>
+			</p>
+		{/if}
 	</div>
-	<p class="text-muted-foreground text-xs">{t('calendar.keys')}</p>
+	<p class="text-muted-foreground text-xs max-sm:sr-only">{t('calendar.keys')}</p>
 
 	<div class="flex flex-col gap-4 lg:flex-row lg:items-start">
-		<div class="min-w-0 flex-1" bind:this={gridEl} aria-busy={!loaded}>
+		<div class="min-w-0 flex-1" bind:this={gridEl} bind:clientWidth={gridWidth} aria-busy={!loaded}>
 			{#if view === 'week'}
 				<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 				<div class="surface-module max-h-[70vh] overflow-auto rounded-2xl" bind:this={scroller} role="region" aria-label={t('calendar.gridLabel', { from: heading(range.days[0]), to: heading(range.days[6]) })} tabindex="0" data-testid="calendar-week">
@@ -340,7 +347,7 @@
 							{#each shown as col (civilKey(col.day))}
 								<div class="border-l px-1.5 py-1 text-center" aria-current={todayAttr(col.day)} data-testid="calendar-day-head"><span class={['inline-block rounded-lg px-1.5 py-0.5 text-xs font-semibold', sameDay(col.day, today) && 'bg-signal text-signal-ink']}>{heading(col.day)}</span></div>
 							{/each}
-							<div class="text-muted-foreground px-1 py-1 text-[11px]">{t('calendar.allDay')}</div>
+							<div class="text-muted-foreground px-1 py-1 text-xs">{t('calendar.allDay')}</div>
 							{#each shown as col (civilKey(col.day))}
 								<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 								<div
@@ -360,7 +367,7 @@
 					</div>
 					<div class="grid" style:grid-template-columns={cols} style:min-width={gridMin}>
 						<div aria-hidden="true">
-							{#each HOURS as h (h)}<div class="text-muted-foreground pr-1 text-right text-[11px]" style="height: {HOUR_H}px">{String(h).padStart(2, '0')}:00</div>{/each}
+							{#each HOURS as h (h)}<div class="text-muted-foreground pr-1 text-right text-xs" style="height: {HOUR_H}px">{String(h).padStart(2, '0')}:00</div>{/each}
 						</div>
 						{#each shown as col (civilKey(col.day))}
 							<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
@@ -377,7 +384,7 @@
 							>
 								{#each col.due as e (e.taskID)}
 									{@const m = berlinParts(new Date(e.dueAt!))}
-									<div class="border-destructive text-destructive pointer-events-none absolute inset-x-0 z-[1] border-t border-dashed text-[10px] leading-none" style="top: {((m.h * 60 + m.min) / 60) * HOUR_H}px" data-testid="calendar-due" title={formatTimestamp(e.dueAt)}>{t('calendar.dueMark', { title: e.title })}</div>
+									<div class="border-destructive text-destructive pointer-events-none absolute inset-x-0 z-[1] border-t border-dashed truncate text-xs leading-4" style="top: {((m.h * 60 + m.min) / 60) * HOUR_H}px" data-testid="calendar-due" title={formatTimestamp(e.dueAt)}>{t('calendar.dueMark', { title: e.title })}</div>
 								{/each}
 								{#each col.placed as p (p.entry.taskID)}
 									{@render card(p.entry, 'absolute overflow-hidden rounded px-1 py-0.5 z-[2]', `top: ${(p.startMin / 60) * HOUR_H}px; height: ${Math.max(p.entry.conflicts.length || !p.entry.canEdit || p.entry.autoStart || p.entry.autoStartedAt ? MIN_H_MARKED : MIN_H, ((p.endMin - p.startMin) / 60) * HOUR_H - 1)}px; left: ${(p.col / p.cols) * 100}%; width: calc(${100 / p.cols}% - 2px)`)}
@@ -388,8 +395,8 @@
 				</div>
 			{:else}
 				<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-				<div class="surface-module overflow-x-auto rounded-2xl" data-testid="calendar-month" role="region" aria-label={title} tabindex="0">
-					<div class="grid grid-cols-7" style="min-width: 40rem">
+				<div class="surface-module overflow-hidden rounded-2xl" data-testid="calendar-month" role="region" aria-label={title} tabindex="0">
+					<div class="grid grid-cols-7">
 						{#each range.days.slice(0, 7) as day (civilKey(day))}
 							<div class="label-mono border-b px-1.5 py-2 text-center">{new Intl.DateTimeFormat('de-DE', { timeZone: 'Europe/Berlin', weekday: 'short' }).format(dayStart(day))}</div>
 						{/each}
@@ -400,7 +407,7 @@
 								<div
 									role="group"
 									aria-label={t('calendar.dropAllDay', { day: heading(cell.day) })}
-									class={['flex min-h-24 flex-col gap-0.5 border-t border-l p-1', other && 'bg-well', dropOver === `m${civilKey(cell.day)}` && 'bg-ui-accent-soft']}
+									class={['flex min-h-24 min-w-0 flex-col gap-0.5 border-t border-l p-1', other && 'bg-well', dropOver === `m${civilKey(cell.day)}` && 'bg-ui-accent-soft']}
 									data-testid="calendar-month-cell"
 									data-day={civilKey(cell.day)}
 									ondragover={(ev) => over(ev, `m${civilKey(cell.day)}`)}
@@ -412,10 +419,10 @@
 										{@render card(e, 'rounded px-1 py-0.5')}
 									{/each}
 									{#if cell.allDay.length + cell.timed.length > MONTH_LIMIT}
-										<span class="text-muted-foreground text-[11px]">{t('calendar.more', { count: cell.allDay.length + cell.timed.length - MONTH_LIMIT })}</span>
+										<span class="text-muted-foreground text-xs">{t('calendar.more', { count: cell.allDay.length + cell.timed.length - MONTH_LIMIT })}</span>
 									{/if}
 									{#each cell.due as e (e.taskID)}
-										<span class="text-destructive truncate text-[11px]" data-testid="calendar-due" title={formatTimestamp(e.dueAt)}>{t('calendar.dueMark', { title: e.title })}</span>
+										<span class="text-destructive truncate text-xs" data-testid="calendar-due" title={formatTimestamp(e.dueAt)}>{t('calendar.dueMark', { title: e.title })}</span>
 									{/each}
 								</div>
 							{/each}
@@ -427,7 +434,7 @@
 
 		<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 		<aside
-			class={['surface-well w-full shrink-0 rounded-2xl p-3 lg:w-72', dropOver === 'side' && 'ring-ui-accent ring-2']}
+			class={['surface-well w-full shrink-0 rounded-2xl p-3 lg:w-52', dropOver === 'side' && 'ring-ui-accent ring-2']}
 			aria-labelledby="calendar-side-title"
 			data-testid="calendar-sidebar"
 			ondragover={(ev) => over(ev, 'side')}
@@ -436,12 +443,12 @@
 		>
 			<h3 id="calendar-side-title" class="label-mono">{t('calendar.sidebar.title')} <span class="text-muted-foreground font-normal" data-tabular>({unscheduled.length})</span></h3>
 			<p class="text-muted-foreground mt-1 mb-2 text-xs">{t('calendar.sidebar.hint')}</p>
-			{#if loaded && unscheduled.length === 0}<p class="text-muted-foreground text-sm">{t('calendar.sidebar.empty')}</p>{/if}
+			{#if loaded && !loadFailed && unscheduled.length === 0}<p class="text-muted-foreground text-sm">{t('calendar.sidebar.empty')}</p>{/if}
 			<ul class="flex max-h-[60vh] flex-col gap-1.5 overflow-y-auto">
 				{#each unscheduled as e (e.taskID)}
 					<li>
 						{@render card(e, 'rounded-lg px-2 py-1.5')}
-						{#if e.dueAt}<span class="text-muted-foreground block px-2 text-[11px]"><Timestamp value={e.dueAt} label="planning.due" /></span>{/if}
+						{#if e.dueAt}<span class="text-muted-foreground block px-2 text-xs">{t('planning.due')} {formatWhen(e.dueAt)}</span>{/if}
 					</li>
 				{/each}
 			</ul>
