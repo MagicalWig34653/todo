@@ -40,7 +40,7 @@ test('desktop: new task sits top right and exists once', async () => {
 	await page.goto('/tasks');
 	const create = page.getByTestId('create-task-open');
 	await expect(create).toHaveCount(1);
-	await expect(create).toHaveText('Aufgabe erstellen');
+	await expect(create).toHaveText('Neue Aufgabe');
 	const box = (await create.boundingBox())!;
 	expect(box.y).toBeLessThan(80);
 	expect(DESKTOP.width - (box.x + box.width)).toBeLessThanOrEqual(48);
