@@ -7,6 +7,7 @@ PR [#264](https://github.com/MagicalWig34653/todo/pull/264) offen, CI auf `9e048
 - Vor dem Umstieg auf `ui/switch` gelaufen: `settings-hub` 11/11, `permissions` 8/8, `brain-mandate` 10/10, `settings-pages` 16/20 (Bildtest brach beim Handy ab, behoben; 3 Tests danach nicht gelaufen).
 - Offen, in dieser Reihenfolge: `settings-pages brain-mandate mandate-relogin readability project-groups`, dann `webhook-settings connections github-connect server-settings brain-mandate-auto brain-mandate-deletions`, dann volle E2E.
 - Bilder: `SETTINGS_PAGES_SHOTS=<Ordner> … scripts/web-check.sh settings-pages`. Am Rechner hell/dunkel vorhanden (Stand vor Schalter und Kontenzeile), Handy fehlt ganz.
+- Abnahme (23.12., `Needs changes`): Ladeplatzhalter (B6) und Schalter für die beiden Vollmacht-Optionen (B5, Rest im Katalog-Baustein `ui/checkbox`) sind umgesetzt, main mit Akzent `#ff4f1f` eingemergt (B4). Im Browser noch ungeprüft. Alle Bilder neu aufnehmen (Handy, Rechner; Tablet fehlt im Bildtest) und neben die Vorlage stellen (B2, B3).
 - Danach mergen (selbst, bei grüner CI) und E2E auf `main` ansehen. `AppearanceSettings` folgt nach dem Merge des Übersicht-Branches.
 
 ## Checkpoint 22.12.2026 – Katalogbausteine (`92A55DE9`, f-04a811c8)

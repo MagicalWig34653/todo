@@ -498,15 +498,15 @@ test('pictures', async ({ browser }) => {
 			await picture('alte-adresse', 'Altes Lesezeichen geöffnet', 'der Abschnitt „Webhook“ steht oben.', page, `Aufgerufen: /settings/webhook → Adresse danach: ${new URL(page.url()).pathname}${new URL(page.url()).hash}`);
 
 			for (const [slug, view, check] of [
-				['account', 'Konto', 'jede Überschrift nur einmal.'],
-				['sign-in', 'Anmeldung', 'jede Überschrift nur einmal.'],
-				['appearance', 'Darstellung & Mitteilungen', 'jede Überschrift nur einmal, eine Erklärung je Karte.'],
-				['teams', 'Teams & Freigaben', 'keine doppelte Teamliste.'],
-				['help', 'Hilfe', 'Abschnitte untereinander.'],
-				['admin-accounts', 'Verwaltung › Konten', 'Name ganz lesbar, Kennung höchstens zwei Zeilen, Aktionen als Knöpfe.'],
-				['admin-server', 'Verwaltung › Server', 'jede Überschrift nur einmal.'],
-				['admin-delivery', 'Verwaltung › Zustellung', 'jede Überschrift nur einmal.'],
-				['admin-rules', 'Verwaltung › Regeln', 'jede Überschrift nur einmal.']
+				['account', 'Konto', 'Karten, Felder und Knöpfe wie in der Vorlage.'],
+				['sign-in', 'Anmeldung', 'Passkeys und Sitzungen als Zeilen in Karten, Knöpfe als Tasten.'],
+				['appearance', 'Darstellung & Mitteilungen', 'Karten im neuen Stil; die Auswahlleisten folgen später.'],
+				['teams', 'Teams & Freigaben', 'Teams als Tasten, Zugriff in Karten.'],
+				['help', 'Hilfe', 'Abschnitte als Karten.'],
+				['admin-accounts', 'Verwaltung › Konten', 'Konten als Zeilen, Aktionen als Tasten, Namen gut lesbar.'],
+				['admin-server', 'Verwaltung › Server', 'Felder eingelassen, Hauptknopf dunkel bzw. hell.'],
+				['admin-delivery', 'Verwaltung › Zustellung', 'Felder eingelassen, Hauptknopf dunkel bzw. hell.'],
+				['admin-rules', 'Verwaltung › Regeln', 'Felder und Häkchen im neuen Stil.']
 			]) {
 				await open(`/settings/${slug}`);
 				await picture(slug, view, check);
