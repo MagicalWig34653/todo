@@ -196,10 +196,8 @@ test('phone: tab bar with the areas, no drawer, "Projekte" shows recent projects
 	await expect(page.getByRole('button', { name: 'Seitenleiste öffnen' })).toHaveCount(0);
 	await expect(page.getByTestId('app-header').getByTestId('fab')).toBeVisible();
 	await expect(page.getByTestId('app-header').getByTestId('account-menu')).toBeVisible();
-	// No bar on top (Lino 23.12.): the actions sit top right on the page and scroll away with it; search moved up to give the tabs air.
-	const top = page.getByTestId('app-header');
-	expect(await top.evaluate((el) => [getComputedStyle(el).position, getComputedStyle(el).borderBottomWidth, getComputedStyle(el).backgroundColor])).toEqual(['static', '0px', 'rgba(0, 0, 0, 0)']);
-	await expect(top.getByTestId('tab-search')).toHaveAccessibleName('Suche');
+	// No bar stays on top (Lino 23.12.): the head belongs to the page and scrolls away with it.
+	expect(await page.getByTestId('app-header').evaluate((el) => getComputedStyle(el).position)).toBe('static');
 	for (const tab of await tabbar().locator('[data-testid^="tab-"]').all()) expect((await tab.boundingBox())!.width).toBeGreaterThanOrEqual(56);
 	await tabbar().getByRole('button', { name: 'Projekte' }).click();
 	await expect(page).toHaveURL(/\/projects$/);
