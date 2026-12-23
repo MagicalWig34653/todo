@@ -110,7 +110,8 @@ function handledIn(list: string, value: unknown): boolean {
 	const e = (value ?? {}) as Entry;
 	const answered = questions.has(e.id as string);
 	const decided = reviews.has(e.id as string) || deciding.has(e.taskID as string);
-	if (list === 'openQuestions') return answered;
+	// `questions` also holds the history of a card (with a state, kept); without a state it is the short form on a board card.
+	if (list === 'openQuestions' || (list === 'questions' && !('state' in e))) return answered;
 	if (list === 'pendingReviews') return decided;
 	if (list === 'waiting') return (e.kind === 'question' && answered) || (e.kind === 'review' && decided);
 	return false;
@@ -152,8 +153,11 @@ function strip(value: unknown, list = ''): unknown {
 		if (!Array.isArray(child)) continue;
 		const gone = child.length - (next as unknown[]).length;
 		if (typeof copy[total] === 'number') copy[total] = (copy[total] as number) - gone;
+		if (key === 'questions' && typeof copy.openQuestionCount === 'number') copy.openQuestionCount -= gone;
 		const counts = copy.counts as { waiting?: unknown } | undefined;
 		if (key === 'waiting' && typeof counts?.waiting === 'number') copy.counts = { ...counts, waiting: counts.waiting - gone };
 	}
+	const card = (copy ?? value) as { pendingReview?: { id?: string } | null; task?: { id?: string } };
+	if (card.pendingReview && (reviews.has(card.pendingReview.id ?? '') || deciding.has(card.task?.id ?? ''))) return { ...card, pendingReview: null };
 	return copy ?? value;
 }

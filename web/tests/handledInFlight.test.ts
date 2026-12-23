@@ -70,4 +70,19 @@ describe('an action counts while it is on its way', () => {
 		noteWrite('POST', '/v1/questions/q1/answer', {}, { id: 'q1' });
 		expect(withoutHandled(held).now.counts.waiting).toBe(2);
 	});
+
+	// The board and the project view: short entries without state on the card itself.
+	it('takes it off the card of the command center, with its counter', async () => {
+		const center = () => ({ lanes: [{ cards: [{ task: { id: 't1' }, openQuestionCount: 2, questions: [{ id: 'q1' }, { id: 'q9' }], pendingReview: { id: 'r1' } }] }] });
+		const api = createApi(async (_path, init) => (init?.method === 'POST' ? new Promise<Response>(() => {}) : Response.json(center())));
+		void api.answerQuestion('q1', 'Ja');
+		void api.decideReview('t1', 'accept');
+		const card = withoutHandled(center()).lanes[0].cards[0];
+		expect([card.questions.map((q) => q.id), card.openQuestionCount, card.pendingReview]).toEqual([['q9'], 1, null]);
+	});
+
+	it('keeps the answered question in the history of its card', () => {
+		noteWrite('POST', '/v1/questions/q1/answer', {}, { id: 'q1' });
+		expect(withoutHandled({ questions: [{ id: 'q1', state: 'answered' }] }).questions).toHaveLength(1);
+	});
 });
