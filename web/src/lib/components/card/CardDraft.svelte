@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
 	import { untrack } from 'svelte';
+	import { newTaskProject } from '#lib/access.js';
 	import { api, ApiError, type BoardColumn } from '#lib/api.js';
 	import { directory } from '#lib/assignees.svelte.js';
 	import { candidatesFor } from '#lib/assignment.js';
@@ -33,10 +34,8 @@
 	let { currentProjectID }: { currentProjectID: string | null } = $props();
 
 	const options = $derived(flatten(buildTree(workspace.projects)));
-	// Preselected once per draft: the open project, else "Eingang", else the first. Live refresh must not reset the choice.
-	const initialProject = untrack(
-		() => currentProjectID ?? workspace.projects.find((p) => p.name === 'Eingang')?.id ?? workspace.projects[0]?.id ?? ''
-	);
+	// Preselected once per draft. Live refresh must not reset the choice.
+	const initialProject = untrack(() => newTaskProject(workspace.projects, currentProjectID));
 	let draft = $state<CardDraft>({ title: '', description: '', projectID: initialProject, columnID: null, priority: 0, due: '', labelIDs: [], files: [], assigneeID: '' });
 	const people = $derived(candidatesFor(directory.people(draft.projectID), 'task'));
 	let preview = $state(false);

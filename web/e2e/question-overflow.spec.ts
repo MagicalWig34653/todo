@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from './support/systemprotokolle';
+import { chooseMode } from './support/project';
 
 // Needs a fresh backend database (bootstrap happens here). Run on its own:
 //   npx playwright test e2e/question-overflow.spec.ts --project=chromium
@@ -106,10 +107,7 @@ test('Overview card and task detail: long options wrap (320px, 200%)', async () 
 	// The overview only lists projects in "Projektmanagement" mode.
 	await page.setViewportSize({ width: 1280, height: 800 });
 	await page.goto(`/project/${projectID}`);
-	await page.getByTestId('display-menu').click();
-	await page.getByTestId('mode-management').click();
-	await page.keyboard.press('Escape');
-	await expect(page.getByTestId('project-tabs')).toBeVisible();
+	await chooseMode(page, 'management');
 	await page.emulateMedia({ colorScheme: 'light' });
 	await page.setViewportSize({ width: 320, height: 900 });
 	await page.goto(`/project/${projectID}/overview`);

@@ -1,5 +1,6 @@
 import { expect, test, type Page } from './support/systemprotokolle';
 import { signedInPage } from './support/session';
+import { openView } from './support/project';
 
 // Card A7865053: the repository line of an open project must follow bindings changed elsewhere (another tab, an agent, MCP)
 // without a reload and without flashing the loading state (that flicker was card A9796ED2). Needs a fresh backend database. Run on its own:
@@ -20,7 +21,7 @@ test('setup: management project with one binding, overview open', async ({ brows
 	await page.setViewportSize({ width: 1280, height: 800 });
 	await page.goto('/');
 	await page.getByTestId('project-item').getByRole('button', { name: 'Nachladen', exact: true }).first().click();
-	await page.getByTestId('project-tab-overview').click();
+	await openView(page, 'overview');
 	const head = page.getByTestId('cc-sync-head');
 	await expect(head.getByTestId('repo-row')).toHaveCount(1);
 	await expect(head.getByTestId('repo-name')).toHaveText('github.com/example/eins');

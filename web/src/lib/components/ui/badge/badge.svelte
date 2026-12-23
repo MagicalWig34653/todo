@@ -13,7 +13,7 @@
 				/* A count that waits for you ("2"). */
 				count: 'bg-signal text-signal-ink h-6 min-w-6 justify-center font-semibold',
 				/* A date or short fact, set into the card. */
-				chip: 'surface-well text-muted-foreground rounded-lg py-1'
+				chip: 'bg-well text-muted-foreground rounded-[0.5rem] px-[9px] py-1 leading-[1.05rem]'
 			}
 		},
 		defaultVariants: { variant: 'default' }

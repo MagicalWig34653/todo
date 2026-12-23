@@ -5,6 +5,7 @@ import { signedInPage } from './support/session';
 import { recordPageErrors } from './support/pageErrors';
 import { forgetPages } from './support/device';
 import { waitForStableVisuals } from './support/visuals';
+import { chooseMode, openView } from './support/project';
 
 // Card CAD98EE8 (PWA part of 5483B935): the project tab "Überblick" can be filtered by responsibility, status, label, milestone,
 // due date and text; the filters combine, live in the link, apply saved filters and never load anything while changing.
@@ -122,12 +123,8 @@ test.beforeAll(async ({ browser }: { browser: Browser }) => {
 
 	// The overview lists only projects of the management view.
 	await anna.goto(`/project/${projectID}`);
-	if (!(await anna.getByTestId('project-tabs').isVisible())) {
-		await anna.getByTestId('display-menu').click();
-		await anna.getByTestId('mode-management').click();
-		await anna.keyboard.press('Escape');
-	}
-	await anna.getByTestId('project-tab-overview').click();
+	await chooseMode(anna, 'management');
+	await openView(anna, 'overview');
 	await expect(anna.getByTestId('command-center')).toBeVisible();
 });
 
@@ -391,7 +388,7 @@ test('saved filters keep responsibility, milestone and due date: reopened they s
 	await anna.getByRole('button', { name: 'Frist: Überfällig entfernen' }).press('Enter');
 	await expect(extras).toHaveCount(2);
 	await expect(anna.getByRole('button', { name: 'Meilenstein: Beta entfernen' })).toBeFocused();
-	await anna.getByRole('button', { name: 'Suchen', exact: true }).click();
+	await anna.locator('main').getByRole('button', { name: 'Suchen', exact: true }).click();
 	await expect(anna.getByTestId('search-hit')).toContainText([CARDS.login]);
 	// A deleted milestone is named as such, and removing its chip brings the hits back
 	const gone = await call<{ id: string }>('post', '/v1/planning/milestones', { projectID, title: 'Alt', dueAt: null });
@@ -410,7 +407,7 @@ test('saved filters keep responsibility, milestone and due date: reopened they s
 	await anna.getByRole('button', { name: 'Meilenstein: Nicht mehr vorhanden entfernen' }).press('Enter');
 	await expect(anna.getByRole('textbox', { name: 'Suchen in Titeln, Beschreibungen und Projekten' })).toBeFocused();
 	await expect(anna.getByTestId('search-missing')).toHaveCount(0);
-	await anna.getByRole('button', { name: 'Suchen', exact: true }).click();
+	await anna.locator('main').getByRole('button', { name: 'Suchen', exact: true }).click();
 	await expect(anna.getByTestId('search-hit')).toHaveCount(Object.keys(CARDS).length + 1); // the cards and the project
 	problems.length = 0; // the refused run of the outdated filter is the expected 404
 	for (const f of (await call<{ items: { id: string }[] }>('get', '/v1/filters')).items) await call('delete', `/v1/filters/${f.id}`);

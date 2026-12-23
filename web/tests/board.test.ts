@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { BoardResponse, Task } from '../src/lib/api';
-import { applyMove, projectColor, reorderKeys, snippet, toLanes, answerableQuestion, cardDate } from '../src/lib/boardLogic';
+import { applyMove, projectColor, reorderKeys, toLanes, answerableQuestion, cardDate } from '../src/lib/boardLogic';
 
 const task = (id: string, status: Task['status'] = 'open', columnID: string | null = null): Task => ({
 	id, projectID: 'p', title: id, description: '', status, version: 1, columnID, boardPosition: 0
@@ -55,10 +55,6 @@ describe('helpers', () => {
 		expect(projectColor('abc')).toBe(projectColor('abc'));
 		expect(projectColor('abc')).toMatch(/^#[0-9A-F]{6}$/);
 	});
-	it('shortens descriptions to the first line', () => {
-		expect(snippet('eins\nzwei')).toBe('eins');
-		expect(snippet('x'.repeat(200), 10)).toHaveLength(10);
-	});
 });
 
 describe('question key on a board card', () => {
@@ -82,13 +78,13 @@ describe('due date on a board card', () => {
 	const now = new Date(2026, 11, 22, 9, 0);
 	const iso = (y: number, m: number, d: number) => new Date(y, m, d, 13, 0).toISOString();
 
-	it('is day and month, also across the turn of the year', () => {
-		expect(cardDate(iso(2026, 11, 28), now)).toBe('28. Dez., 13:00');
-		expect(cardDate(iso(2027, 0, 2), now)).toBe('2. Jan., 13:00');
+	it('is day and month in one line without the time, also across the turn of the year', () => {
+		expect(cardDate(iso(2026, 11, 28), now)).toBe('28. Dez.');
+		expect(cardDate(iso(2027, 0, 2), now)).toBe('2. Jan.');
 	});
 	it('says today in words and names the year only when it is far off', () => {
-		expect(cardDate(iso(2026, 11, 22), now)).toBe('Heute, 13:00');
-		expect(cardDate(iso(2027, 9, 3), now)).toBe('3. Okt. 2027, 13:00');
-		expect(cardDate(iso(2025, 11, 2), now)).toBe('2. Dez. 2025, 13:00');
+		expect(cardDate(iso(2026, 11, 22), now)).toBe('Heute');
+		expect(cardDate(iso(2027, 9, 3), now)).toBe('3. Okt. 2027');
+		expect(cardDate(iso(2025, 11, 2), now)).toBe('2. Dez. 2025');
 	});
 });

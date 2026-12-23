@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { expect, test, type Locator, type Page, type Request } from './support/systemprotokolle';
 import { forgetPages } from './support/device';
 import { signedInPage } from './support/session';
+import { openView } from './support/project';
 
 // Card 0923C344: "Denksekunde" when opening any PWA sub page. Measures click → content on screen (no placeholder, no busy
 // marker) for every area on a phone with a realistic network (API 120 ms late, throttled CPU) and demands the first visit of
@@ -82,7 +83,7 @@ test('project, its tabs and settings pages open within the budget (desktop)', as
 	const result: Record<string, number> = {};
 	const steps: [string, string][] = [
 		['project Gartenhaus', '#main-nav [data-testid="project-item"] button'],
-		['project tab overview', '[data-testid="project-tab-overview"]'],
+		['project as list', '[data-testid="view-switch"] button:not([aria-pressed="true"])'],
 		['settings', '[data-testid="sidebar-account"] button'],
 	];
 	for (const [name, sel] of steps) {
@@ -234,9 +235,7 @@ for (const [width, height] of [[390, 844], [1280, 800]] as const) {
 			await settle();
 			await home();
 			await settle();
-			// Phone: "Jetzt" is linked from "Für dich".
-			if (!wide) await page.getByTestId('tab-forYou').click();
-			result[`Jetzt ${visit}`] = await tapUntilText(page, wide ? page.getByTestId('area-now') : page.getByTestId('for-you-more').getByRole('link', { name: 'Jetzt' }), '[data-testid="now-view"]', 'Gartenhaus');
+			result[`Jetzt ${visit}`] = await tapUntilText(page, wide ? page.getByTestId('area-now') : page.getByTestId('for-you-more').locator('a[href="/now"]'), '[data-testid="now-view"]', 'Gartenhaus');
 			await settle();
 			await toProjects();
 			await settle();
@@ -312,7 +311,7 @@ test('after an own change the kept page is not played back (answered question st
 	await slowApi(page, SEEN_LATENCY_MS);
 	await page.goto('/for-you');
 	await openProject('Gartenhaus');
-	await page.getByTestId('project-tab-overview').click();
+	await openView(page, 'overview');
 	await page.getByTestId('cc-section-questions').click();
 	await expect(page.getByTestId('cc-questions')).toContainText('Welche Farbe');
 	await page.getByTestId('area-forYou').click();
@@ -321,7 +320,7 @@ test('after an own change the kept page is not played back (answered question st
 	await expect(page.getByTestId('needs-card').filter({ hasText: 'Welche Farbe' })).toHaveCount(0, { timeout: 15_000 });
 	await sleep(SEEN_LATENCY_MS * 4);
 	await openProject('Gartenhaus');
-	await page.getByTestId('project-tab-overview').click();
+	await openView(page, 'overview');
 	await watch(page, '[data-testid="cc-questions"]', 'Welche Farbe');
 	await page.getByTestId('cc-section-questions').click();
 	await sleep(SEEN_LATENCY_MS * 3);
