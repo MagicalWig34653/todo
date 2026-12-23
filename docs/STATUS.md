@@ -152,6 +152,13 @@
 - Nach Abnahme: Bildzeile nennt die gezeichneten Punktzahlen, helle Akzentfarbe heißt „Ocker“, Belegbild mit Prüfhinweis; Test rot/grün `docs/belege/logo-drafts-abnahme-*.txt`. Gültige Anhänge: `3D49C371`, `478D8DD7` (A bis D), `A4BDB371`, `CE7B6291` (B/B2), `AD161C68` (Beleg).
 - Offen: Bestätigung von B2 (Frage `32392F67`), danach Einbau in PWA und App.
 
+## 23.12.2026: Handy-Tests der v2-Grundlage, PR #258 (`9C1AE0C6`, f-19da4f06; kein Deploy)
+
+- Beide Handy-Tests (`overview-filter.spec.ts:598`, `settings-pages.spec.ts:151`, früher :150) waren schon vor #258 auf `main` grün (E2E-Läufe 51319756744, 51327371367, 51347915976); der Einstellungs-Test wurde mit `1f6a3c37` repariert.
+- Aus #258 fehlte nur noch: Textfeld 36 px wie das Auswahlfeld (`ui/input`, auch flache Form), Test dazu in `component-catalog.spec.ts`; Katalogbilder macOS und Linux neu.
+- Nachweis vor dem Push: vitest 2297/2297, svelte-check 0 Fehler, Katalog macOS und Linux nach dem Erneuern grün; `overview-filter` und `settings-pages` grün auf dem Stand vor dem letzten Merge.
+- Weitere rote E2E auf `main` (nicht Teil dieser Karte): `calendar.spec.ts:114` und `phone-calendar.spec.ts:97` (Tagesansicht am Rechner durch `8f5abd92`, behoben mit `1c3cfcab`, in 51347915976 grün); `pipeline-overview.spec.ts:162` (webkit, seit #250 wechselnd rot: Hinweis erscheint nicht, Ursache offen); in 51347915976 `mobile-wide-card.spec.ts:251` (30-s-Zeitlimit) und `sidebar-floating.spec.ts:125` (gedrückte Zeile 2 px statt 1 px tiefer).
+
 ## 22.12.2026: Neues Design v2, Grundlage und Komponentenkatalog (Karte `9C1AE0C6`, f-7c821217; Branch `brain/todolino-v2-foundation`, kein Deploy)
 
 - Fertig: Farben und Schrift v2 (ohne Doto), Bewegung in `lib/theme/motion.css`, Katalog in `lib/components/ui/`, Katalogseite `/catalog` (nur Entwicklungsserver), Regel in `docs/GESTALTUNG.md` und `CLAUDE.md` mit Prüftest.
