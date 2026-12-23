@@ -39,7 +39,7 @@ jobs:
         run: |
           shopt -s nullglob
           strip --strip-debug App TodoPackageTests.xctest
-          tar -I 'gzip -1' -cf "$RUNNER_TEMP/backend-build.tar.gz" App TodoPackageTests.xctest *.resources
+          tar -I 'gzip -1' -cf "$RUNNER_TEMP/backend-build.tar.gz" App TodoPackageTests.xctest ./*.resources
           du -h "$RUNNER_TEMP/backend-build.tar.gz"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
