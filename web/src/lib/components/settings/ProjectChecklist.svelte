@@ -24,7 +24,7 @@
 {#if rows.length > 8}
 	<Input type="search" bind:value={query} placeholder={t('projectGroups.selection.search')} aria-label={t('projectGroups.selection.search')} data-testid="{testid}-search" />
 {/if}
-<ul class="flex flex-col divide-y rounded-lg border">
+<ul class="surface-well flex flex-col divide-y divide-dotted rounded-xl">
 	{#each shown as row (row.id)}
 		<li>
 			<label class={['flex min-h-11 items-center gap-3 px-3 py-2', !row.disabled && 'cursor-pointer']} data-testid={testid} data-name={row.label}>
