@@ -6,6 +6,13 @@
 - Ladefehler in Aktivität, Abhängigkeiten und Kalender mit „Erneut versuchen“; Schrift im Kalender mindestens 12 px.
 - E2E in CI: Zeitgrenze 100 statt 60 Minuten (voller Lauf wurde abgeschnitten); `analysis-pages` legt Bilder als Artefakt `playwright-pictures` ab.
 
+## 22.12.2026: Plätze, „Jetzt“, Brain, Fluss-Ansicht und Agenten im Punkte- und Geräte-Stil (`6C4D0654`, f-72ded959, Branch `brain/v2-seats`; kein Deploy)
+
+- Nur PWA. `components/seats/`, `now/`, `pipeline/`, `AgentsView`, `BrainView`, `BrainAudio`, `NowView` nutzen die Katalog-Bausteine; keine eigenen Tasten, Eingaben oder festen Farbwerte (`web/tests/catalog-rules.test.ts`, vorher 17 rot, jetzt grün).
+- Module statt Randkarten, dunkles Anzeigefeld für das Kontingent, Status als Ampel mit Zeichen und Wort, Teilstriche statt Punktreihe beim Fortschritt.
+- Neu: `web/e2e/v2-pages.spec.ts` (Bausteine, Breiten 1280/820/390, hell und dunkel; `V2_SHOTS` schreibt die Bilder).
+- Nachweis 23.12. (f-72ded959): vitest 1731/1731, svelte-check 0 Fehler; volle E2E lokal einmal (145 Specs, Chromium), Wiederholung der betroffenen nach dem Einmergen. Rot bleibt nur `settings-pages.spec.ts:150` (Taste in `AdminAccounts`, seit dem Katalog-Merge auch auf `main` rot, nicht Teil dieser Karte). Bilder: `docs/screenshots/v2-seiten/`.
+
 ## 23.12.2026: Aufgabenlisten, Projektübersicht, Suche und Eingang im neuen Design (`EFFE3B3A`, f-93ee7811, Branch `brain/v2-lists`; kein Deploy)
 
 - Nur PWA: `TasksView`, `ProjectsView`, `SearchView`, `InboxView` (und `PlanningView`) nutzen Katalog-Bausteine; alle Funktionen bleiben. Neu: „x von y erledigt“ mit Fortschrittsstrichen bei „Zuletzt“, sichtbare Lade- und Fehlerzustände in Eingang und Projekten.
@@ -111,6 +118,11 @@ Karte `3C7CD471`, f-74f1adb9, Branch `k8/regelwerk-konzept`. Nur Konzept: `docs/
 - **Stand:** nur der neueste Statuswechsel einer erledigten Karte wird zur Zeile (`web/src/lib/chat.ts`), wie in der Apple-App.
 - **Tests:** `web/tests/chat.test.ts` und `web/e2e/project-chat.spec.ts` („one done line“) zuerst rot, dann grün. Bilder: `docs/screenshots/6ce66748-done-line/`.
 
+
+## 23.12.2026: Holen ohne GitHub-App startet vom hochgeladenen Stand (Karte `C9EAE63B`, f-e75228b2, Branch `brain/pull-without-app-base-c9eae63b`; kein Deploy)
+
+- `pull_server_changes` / `POST .../pull` nennen `startCommits`; `scripts/deploy-pull-apply.py` startet den Branch dort.
+- Geprüft: `scripts/test-deploy-pull-apply.sh` rot → grün; `testPullServerChangesNamesTheUploadedCommitAsStartOfTheBranch` rot → grün; `swift test --filter 'DeployTargetTests|AgentManual|MCP'` 306 Tests, 1 Fehler (Handbuchversion), danach `AgentManualTests` grün.
 
 ## 22.12.2026: „Holen“ öffnet den Pull Request sofort und setzt nichts Neueres zurück (Karte `E5A5DEC2`, f-be13c562, Branch `brain/deploy-pull-edit-role`; kein Deploy)
 
@@ -574,17 +586,6 @@ Hier stehen nur die jüngsten Einträge (neueste oben), Ziel: unter 600 Zeilen. 
 - Befund 3, 4, 8 (Bilder): neue Bilder in `docs/screenshots/vollmacht-auto/`, beschriftet mit Vorgeschichte und „Hier prüfen“ in `beschriftet/` (aus: 390 px und Desktop, hell und dunkel; Vorher/Nachher Hilfetext aus und an; Protokoll mit Person).
 - Befund 9: ADR 0037 verweist auf den Nachtrag in ADR 0032 (dort Nachtrag 12.12.2026).
 - Kein TestFlight-Build: nur Server und PWA geändert, die App ist unverändert (wie bisher bei reinen Serveränderungen).
-
-## 12.12.2026: Deploy-Vorlage, Nachbesserung 3 (Karte `7F49288E`, f-b508cfdb, Abnahme f-30044b8f Runde 2 „Needs changes“)
-
-- Befund 1 (Hoch): Der Schlüssel erschien beim Einfügen teilweise im Klartext, weil zwischen zwei `read -rs` das Terminal-Echo wieder an war. Neu: `read_pem_input` in `deploy/swarm/secrets.sh` schaltet das Echo für die ganze Eingabe aus (`stty -echo`, Trap stellt es bei Abbruch wieder her), gibt den Hinweis erst danach aus (sonst Rennen bei sofortigem Einfügen) und leert den Eingabepuffer. `settings.sh` (Menü) und `setup.sh` (`paste_pem`) nutzen dieselbe Funktion.
-- Beleg: neuer Test `scripts/test-secrets-tty.sh` im echten Terminal (tmux 100x40, echtes `whiptail`, frisch erzeugter RSA-2048-Schlüssel, 27 Zeilen). Rot vorher (bis 30 sichtbare Zeilen, 1 von 9 ok), grün nachher: je Fall 6 von 6 Versuchen (schnell, langsam, stockend, mit Strg-D, ohne Schlussumbruch mit Strg-D bzw. Enter) ohne sichtbare Zeile im Bildschirm und Scrollback, Secret Byte für Byte gleich. Läufe: `docs/belege/deploy-secrets-tty-test.log`.
-- Befund 2: Ohne Schlussumbruch geht die END-Zeile nicht mehr verloren; die END-Zeile beendet die Eingabe von selbst, ein Strg-D oder Enter genügt sonst (Hinweis steht in der Aufforderung).
-- Befund 3: Mitschrift `docs/belege/deploy-secrets-menue-mitschrift.md` mit dem echten Schlüssel neu aufgenommen (Kopf, Abschnitte 5b, 6, 7); „nichts sichtbar“ steht nur dort, wo es gemessen ist.
-- Befund 4: Hinweis nach dem DB-Passwort beim ersten Anlegen bei 100x40 vollständig („… Danach sofort anwenden.“): `text_height` in `settings.sh` rechnet den Umbruch an Wortgrenzen großzügiger; Test im tmux-Skript.
-- Befund 5/6 (Nits): englische Restzeilen in `update.sh` deutsch (Tests angepasst); die Geheimnis-Liste bleibt nach einer Eingabe oder Ablehnung offen und steht auf dem bearbeiteten Eintrag (Zurück verlässt sie).
-- Tests lokal grün: `test-secrets.sh` 62/62, `test-settings.sh` 272/0, `test-update.sh`, `test-secrets-tty.sh` 11/11. Rotation, Update, Rollback im Swarm unverändert (`swarm-deploy.sh` und `secret_apply` nicht angefasst).
-- CI: neuer Schritt „Key paste in a real terminal“ (tmux, whiptail, 2 Versuche je Fall).
 
 ## Hinweise zur PWA-Werkzeugkette
 - `shadcn-svelte init` ist ohne TTY nicht nutzbar (fragt Preset) und `svelte-kit` 3 erzeugt kein `tsconfig` für die CLI (`$app/tsconfig`). Workaround: `components.json` von Hand, `add` mit temporär vereinfachter `tsconfig.json`; `src/lib/utils.ts` (cn) von Hand. Neue Komponenten ebenso hinzufügen und Importe auf `.../index.js` setzen.

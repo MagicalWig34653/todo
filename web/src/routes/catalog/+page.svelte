@@ -14,6 +14,7 @@
 	import { Dialog } from '#lib/components/ui/dialog/index.js';
 	import { DotDisplay } from '#lib/components/ui/dot-display/index.js';
 	import { EmptyState } from '#lib/components/ui/empty-state/index.js';
+	import { Explainer } from '#lib/components/ui/explainer/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { MenuItem } from '#lib/components/ui/menu-item/index.js';
 	import { Segmented } from '#lib/components/ui/segmented/index.js';
@@ -209,9 +210,20 @@
 			{@render state('Lädt', busy)}
 			{@render state('Fehler', failed)}
 			{@render state('Mehrzeilig', long)}
+			{#snippet file()}<Input type="file" aria-label="Datei" data-testid="file-try" />{/snippet}
+			{#snippet fileOff()}<Input type="file" aria-label="Datei, gesperrt" disabled />{/snippet}
+			{#snippet fileBusy()}<Input type="file" aria-label="Datei, lädt" loading />{/snippet}
+			{@render state('Datei', file)}
+			{@render state('Datei, gesperrt', fileOff)}
+			{@render state('Datei, lädt', fileBusy)}
 		</div>
 	{/snippet}
 	{@render block('input', 'Eingabefeld', 'Eine Mulde im Gehäuse.', '<Input bind:value={title} placeholder="Was ist zu tun?" aria-invalid={!valid} />', inputs)}
+
+	{#snippet explainers()}
+		<Explainer text="Hier stehen Aufgaben ohne Projekt. Zieh sie auf ein Projekt, um sie einzuordnen." />
+	{/snippet}
+	{@render block('explainer', 'Erklärung', 'Ein Satz zur Seite, der Rest hinter „Mehr erfahren“.', '<Explainer text={t(\'inbox.explainer\')} />', explainers)}
 
 	{#snippet selects()}
 		<div class="flex flex-wrap items-start gap-5">

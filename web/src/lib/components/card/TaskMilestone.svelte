@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { Button } from '#lib/components/ui/button/index.js';
 	import { untrack } from 'svelte';
 	import { Select } from '#lib/components/ui/select/index.js';
 	import { api, type MilestoneWithTasks } from '#lib/api.js';
@@ -46,7 +47,7 @@
 	{#each mine as m (m.milestone.id)}
 		<div class="flex items-center justify-between gap-2" data-testid="task-milestone">
 			<span class="min-w-0 [overflow-wrap:anywhere]">{m.milestone.title}{#if m.milestone.dueAt}<span class="text-muted-foreground" data-tabular> · {formatWhen(m.milestone.dueAt)}</span>{/if}</span>
-			{#if !readonly}<button type="button" class="text-muted-foreground hover:text-foreground hit-area relative inline-flex size-6 shrink-0 items-center justify-center" aria-label={t('milestones.unassign', { title: m.milestone.title })} onclick={() => unassign(m.milestone.id)}><X class="size-3.5" aria-hidden="true" /></button>{/if}
+			{#if !readonly}<Button variant="ghost" size="icon-xs" class="text-muted-foreground hit-area" aria-label={t('milestones.unassign', { title: m.milestone.title })} onclick={() => unassign(m.milestone.id)}><X class="size-3.5" aria-hidden="true" /></Button>{/if}
 		</div>
 	{/each}
 	{#if readonly}
