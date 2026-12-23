@@ -6,7 +6,7 @@ Board, Projektkopf, Seitenleiste und Handy-Leiste folgen dem Entwurf `v3-board-g
 
 ## Checkpoint 23.12.2026 – Abnahme-Nacharbeit Übersicht (`6D4BB1C9`, f-5a71eaa0)
 
-Befunde 1–12 der Abnahme bearbeitet (siehe STATUS, 22.12. „Übersicht im v2-Design“). Lokal grün: svelte-check, vitest, Build, gefilterte Swift-Tests, E2E der betroffenen Specs. PR #291 gemergt (`ffd650ca`), kein Deploy. Offen: auf dem zusammengeführten Stand lokal rot sind `sidebar-floating` (Menüzeile sinkt 2 statt 1 px) und `passkey-flow` (Board-Test, Umschalter „Liste“ nicht gefunden), Ursache nicht geklärt, nicht in geänderten Dateien; voller E2E-Lauf auf `main` fehlt. Danach Review durch Lino (Handy-Leiste mit fünf Plätzen).
+Befunde 1–12 der Abnahme bearbeitet (siehe STATUS, 22.12. „Übersicht im v2-Design“). Lokal grün: svelte-check, vitest, Build, gefilterte Swift-Tests, E2E der betroffenen Specs. PR #291 gemergt (`ffd650ca`), kein Deploy. E2E bei GitHub (Image `sha-8a79467`): `dashboard` 8/8 grün; rot `sidebar-floating` (Bewegung der Menüzeile, 2 statt 1 px, Lauf 51411845804) und `passkey-flow` (Kartenseitenleiste). Beide genauso rot ohne diesen Auftrag (`64f16dfb`, Lauf 51414328901). Voller E2E-Lauf auf `main` fehlt. Danach Review durch Lino (Handy-Leiste mit fünf Plätzen).
 
 ## Checkpoint 22.12.2026 – „Für dich“ im neuen Design (`5ED46CE1`, f-b9cde45b)
 
