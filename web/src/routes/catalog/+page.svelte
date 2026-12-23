@@ -19,6 +19,7 @@
 	import { Segmented } from '#lib/components/ui/segmented/index.js';
 	import { Select } from '#lib/components/ui/select/index.js';
 	import { Textarea } from '#lib/components/ui/textarea/index.js';
+	import { TalkKey } from '#lib/components/ui/talk-key/index.js';
 	import { Ticks } from '#lib/components/ui/ticks/index.js';
 
 	type Look = 'light' | 'cream' | 'dark';
@@ -89,6 +90,23 @@
 		<Segmented label="Darstellung" value={mode} options={[{ value: 'light', label: 'Hellgrau' }, { value: 'cream', label: 'Creme' }, { value: 'dark', label: 'Dunkel' }]} onchange={paint} />
 	</header>
 
+	{#snippet talkKeys()}
+		<div class="flex flex-wrap items-start gap-x-6 gap-y-4" data-testid="talk-states">
+			{#snippet normal()}<TalkKey label="Mit dem Brain sprechen" short="Sprechen" />{/snippet}
+			{#snippet hover()}<TalkKey label="Mit dem Brain sprechen" short="Sprechen" data-state="hover" />{/snippet}
+			{#snippet pressed()}<TalkKey label="Mit dem Brain sprechen" short="Sprechen" data-state="pressed" />{/snippet}
+			{#snippet focus()}<TalkKey label="Mit dem Brain sprechen" short="Sprechen" data-state="focus" />{/snippet}
+			{#snippet warn()}<TalkKey label="Mit dem Brain sprechen: Mac offline" short="Sprechen" warning />{/snippet}
+			{#snippet off()}<TalkKey label="Mit dem Brain sprechen" short="Sprechen" disabled />{/snippet}
+			{@render state('Normal', normal)}
+			{@render state('Überfahren', hover)}
+			{@render state('Gedrückt', pressed)}
+			{@render state('Fokus', focus)}
+			{@render state('Mit Hinweis', warn)}
+			{@render state('Gesperrt', off)}
+		</div>
+	{/snippet}
+
 	{#snippet keys()}
 		<div class="flex flex-wrap items-start gap-x-5 gap-y-4" data-testid="key-states">
 			{#snippet normal()}<Button data-testid="key-normal">Neue Aufgabe</Button>{/snippet}
@@ -117,6 +135,7 @@
 		</div>
 	{/snippet}
 	{@render block('button', 'Taste', 'Steht 4 px hoch, hebt sich beim Überfahren auf 6 px, sinkt beim Drücken auf 1 px.', '<Button loading={saving} onclick={save}>Neue Aufgabe</Button>\n<Button variant="secondary">Nebentaste</Button>', keys)}
+	{@render block('talk-key', 'Sprechtaste', 'Immer orange, unabhängig von der gewählten Akzentfarbe.', '<TalkKey label="Mit dem Brain sprechen" short="Sprechen" />', talkKeys)}
 
 	{#snippet cards()}
 		<div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

@@ -6,6 +6,12 @@
 - Module statt Randkarten, dunkles Anzeigefeld für das Kontingent, Status als Ampel mit Zeichen und Wort, Teilstriche statt Punktreihe beim Fortschritt.
 - Neu: `web/e2e/v2-pages.spec.ts` (Bausteine, Breiten 1280/820/390, hell und dunkel; `V2_SHOTS` schreibt die Bilder).
 
+## 22.12.2026: Neues Design für Kosten, Aktivität, Kalender, Planung, Meilensteine, Abhängigkeiten (`06072E95`, f-e3ae8c78, Branch `brain/v2-reports`; kein Deploy)
+
+- Nur PWA: die Seiten nutzen Katalog-Bausteine und die neuen Flächen; `web/tests/catalog-rules.test.ts` prüft sie (vorher 18 Fälle rot).
+- E2E: `web/e2e/analysis-pages.spec.ts` (neu), Bilder mit `E2E_SHOT_DIR=<Ordner> scripts/web-check.sh analysis-pages`.
+- Offen: `TaskLine` (Zeilen in Planung), Kopfzeile `PageHeader` und `Explainer` gehören der Katalog-Session.
+
 ## 22.12.2026: Fehlende Katalogbausteine (`92A55DE9`, f-04a811c8; Branch `brain/v2-catalog`, kein Deploy)
 
 - Neu in `ui/`: `status`, `legend`, `switch`, `dial`, `stat-list`, `page-header`, `avatar`; Badge `count`/`chip`; Punkte-Display mit Geplantem, Verspätetem und „Heute“. Aufgabenzeile und Seitenkopf nutzen die neuen Formen.

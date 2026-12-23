@@ -3,6 +3,7 @@ import { signedInPage } from './support/session';
 import { expectWholeLogo } from './support/logo';
 
 // Card 2BBC71DF: the desktop navigation floats as two bodies, a device rail (talk key, day gauge, settings) and the side panel.
+// Phones: the day gauge is a strip and the talk key sits in the middle of the floating bar at the bottom.
 // Needs a fresh backend database.
 test.describe.configure({ mode: 'serial', timeout: 120_000 });
 let page: Page;
@@ -104,4 +105,38 @@ test('collapsed: the panel goes, the rail with talk key and settings stays', asy
 	await expect(page).toHaveURL(/\/settings/);
 	await page.getByRole('button', { name: 'Seitenleiste einblenden' }).click();
 	await expect(nav.getByTestId('side-panel')).toBeVisible();
+});
+
+test('phone: the talk key sits in the bottom bar, the day gauge is a strip above it', async () => {
+	await page.setViewportSize({ width: 390, height: 844 });
+	await page.goto('/for-you');
+	const bar = page.getByRole('navigation', { name: 'Hauptnavigation' });
+	await expect(bar.getByRole('button')).toHaveText([/Für dich/, 'Jetzt', 'Aufgaben', /Sprechen/, 'Projekte', 'Suche']);
+	const key = bar.getByTestId('phone-entry');
+	await expect(key).toHaveAccessibleName('Mit dem Brain sprechen');
+	await expect(page.getByTestId('phone-entry').filter({ visible: true })).toHaveCount(1);
+	await expect(page.getByTestId('app-header').getByTestId('phone-entry')).toHaveCount(0);
+	const gauge = bar.getByTestId('day-meter');
+	await expect(gauge).toHaveAccessibleName('Heute 1 von 3 erledigt');
+	const strip = (await gauge.boundingBox())!;
+	expect(strip.width).toBeGreaterThan(strip.height * 4);
+	expect(strip.y + strip.height).toBeLessThanOrEqual((await key.boundingBox())!.y);
+	for (const [width, height] of [[320, 640], [390, 844]]) {
+		await page.setViewportSize({ width, height });
+		expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `${width}`).toBeLessThanOrEqual(0);
+		// The end of the page stays reachable above the bar.
+		const padding = await page.locator('main').evaluate((el) => parseFloat(getComputedStyle(el).paddingBottom));
+		expect(padding, `${width}`).toBeGreaterThanOrEqual(height - (await bar.boundingBox())!.y);
+	}
+});
+
+test('the talk key stays orange whatever accent the account picks', async () => {
+	await page.setViewportSize({ width: 1280, height: 800 });
+	await page.goto('/settings/appearance');
+	await page.getByTestId('accent-teal').click();
+	for (const width of [1280, 390]) {
+		await page.setViewportSize({ width, height: 844 });
+		const paint = await page.getByTestId('phone-entry').filter({ visible: true }).locator('.talk-cap').evaluate((el) => getComputedStyle(el).backgroundImage);
+		expect(paint, `${width}`).toContain('rgb(240, 65, 15)');
+	}
 });
