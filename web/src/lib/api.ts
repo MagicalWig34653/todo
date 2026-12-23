@@ -8,6 +8,7 @@ import type { BatchResponse } from './reviewBulk.js';
 import type { ReviewVariant } from './reviewVariants.js';
 import type { BrainAuditItem, BrainMandate } from './brainMandate.js';
 import type { PipelineStepName, PlanDecisionInput, RetryInput, TaskPipeline } from './pipeline.js';
+import { noteWrite, withoutHandled } from './handled.js';
 import type { PipelineSettings, SettingsPatch } from './pipelineSettings.js';
 import type { ContinueInput, StartInput } from './pipelineExecution.js';
 import type { UpdateWebhook, WebhookDelivery, WebhookSettings } from './webhook.js';
@@ -1510,17 +1511,22 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 		if (method !== 'GET') {
 			shared.clear();
 			writes++;
-			return send<T>(method, path, body, bearer, extraHeaders, signal).finally(() => {
-				writes++;
-				shared.clear();
-			});
+			return send<T>(method, path, body, bearer, extraHeaders, signal)
+				.then((result) => {
+					noteWrite(method, path, body, result);
+					return result;
+				})
+				.finally(() => {
+					writes++;
+					shared.clear();
+				});
 		}
-		if (bearer || extraHeaders || signal) return send<T>(method, path, body, bearer, extraHeaders, signal);
+		if (bearer || extraHeaders || signal) return send<T>(method, path, body, bearer, extraHeaders, signal).then(withoutHandled);
 		const hit = shared.get(path);
 		if (hit && hit.expires > Date.now()) {
 			hit.primed = false;
 			if (hit.expires !== Infinity) shared.delete(path);
-			return hit.promise.then((v) => copy(v as T));
+			return hit.promise.then((v) => withoutHandled(copy(v as T)));
 		}
 		const entry = { promise: undefined as unknown as Promise<unknown>, primed: priming, expires: Infinity };
 		entry.promise = freshRead<T>(path).finally(() => {
@@ -1530,7 +1536,7 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 		});
 		shared.set(path, entry);
 		if (priming) entry.promise.catch(() => shared.get(path) === entry && shared.delete(path));
-		return entry.promise as Promise<T>;
+		return (entry.promise as Promise<T>).then(withoutHandled);
 	}
 
 	async function send<T>(
@@ -1771,7 +1777,19 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 			t: Task,
 			/** `projectID` moves the card; `withSubtasks` takes its subtasks along (contracts/openapi.yaml). */
 			changes: Partial<Pick<Task, 'title' | 'description' | 'status' | 'projectID'>> & { withSubtasks?: boolean }
-		) => request<Task>('PATCH', `/tasks/${t.id}`, { version: t.version, ...changes }),
+		) => {
+			const write = (version: number) => request<Task>('PATCH', `/tasks/${t.id}`, { version, ...changes });
+			return write(t.version).catch(async (e: unknown) => {
+				// The card on screen may be the last state seen (card 2ECC9F8C): older version, edited fields untouched.
+				// Typed text only: a move or a status change on an outdated card stays a conflict the person sees.
+				const typed = Object.keys(changes).every((k) => k === 'title' || k === 'description');
+				if (!typed || !(e instanceof ApiError && e.isConflict)) throw e;
+				const current = (await request<TaskContext>('GET', `/tasks/${t.id}/context`)).task;
+				const untouched = (Object.keys(changes) as ('title' | 'description')[]).every((k) => (current[k] ?? null) === (t[k] ?? null));
+				if (!untouched) throw e;
+				return write(current.version);
+			});
+		},
 		deleteTask: (id: string) => request<void>('DELETE', `/tasks/${id}`),
 
 		// Project columns and board (contracts/project-columns.yaml)
@@ -1956,6 +1974,8 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 		setAttachmentSuperseded: (id: string, superseded: boolean) =>
 			request<Attachment>('POST', `/attachments/${id}/superseded`, { superseded }),
 		attachmentPreviewURL: (id: string) => `${base}/attachments/${id}/preview`,
+		/** The server's small JPEG for tiles (card 0192C7E4); an older server ignores the query and sends the original. */
+		attachmentThumbURL: (id: string) => `${base}/attachments/${id}/preview?size=small`,
 		attachmentViewURL: (id: string) => `${base}/attachments/${id}/view`,
 		attachmentDownloadURL: (id: string) => `${base}/attachments/${id}/download`,
 

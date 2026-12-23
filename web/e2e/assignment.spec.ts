@@ -1,4 +1,5 @@
 import { expect, test, type Browser, type Locator, type Page } from './support/systemprotokolle';
+import { forgetPages } from './support/device';
 import { signedInPage } from './support/session';
 import { chooseMode, openDisplay, openView } from './support/project';
 
@@ -334,6 +335,8 @@ test('a failing "Für mich" does not take the feed with it', async () => {
 	const broken = '**/v1/for-me';
 	const fail = () => ben.route(broken, (r) => r.fulfill({ status: 500, json: { error: true, reason: 'boom' } }));
 	await fail();
+	// A device that has not seen the page: otherwise the last "Für mich" is on screen.
+	await forgetPages(ben);
 	await ben.goto('/for-you');
 	await expect(needsCard(ben, 'Passt der Termin?')).toBeVisible();
 	await expect(ben.getByTestId('notice')).toBeVisible();

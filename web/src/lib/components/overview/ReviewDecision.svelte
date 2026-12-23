@@ -93,7 +93,9 @@
 		const ok = await settle.run(key, confirmation, () =>
 			attempt(async () => {
 				decided = await api.decideReview(taskID, decision, note.trim(), variantID);
-			})
+			}),
+			undefined,
+			projectID ?? undefined
 		);
 		busy = false;
 		choosing = null;
