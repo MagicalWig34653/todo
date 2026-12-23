@@ -132,7 +132,7 @@ jobs:
           E2E_NATIVE=.build/debug/App scripts/web-check.sh pipeline-stage-one pipeline-stage-two pipeline-layout
 
   # Sign-in, setup, recovery, consent and help pages (card C6A0549B): this web build against the published backend image, with
-  # pictures of the pages. The specs after the first are the ones this change touches and run only on its pull request.
+  # pictures of the pages.
   sign-in-pages:
     name: Sign-in and help pages (browser, pictures)
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
