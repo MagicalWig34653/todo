@@ -114,7 +114,6 @@ extension DashboardSummary {
             let ahead = calendar.dateComponents([.day], from: today, to: calendar.startOfDay(for: dueAt)).day ?? 0
             if (1...plannedDays).contains(ahead) { plannedPerDay[ahead - 1] += 1 }
         }
-        }
 
         func name(_ id: UUID) -> String { scope.projects[id]?.name ?? "" }
         func isOverdue(_ task: TodoTask) -> Bool { task.status != "done" && (due[task.id!].map { $0 < now } ?? false) }
