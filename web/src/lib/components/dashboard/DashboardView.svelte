@@ -200,7 +200,7 @@
 {#snippet statRow(label: string, value: number, late?: boolean)}
 	<div class="flex justify-between gap-3 border-b border-dotted py-2 last:border-0">
 		<dt class="text-muted-foreground">{label}</dt>
-		<dd class={['font-mono font-medium tabular-nums', late && value > 0 && 'text-alert']}>{value}</dd>
+		<dd class={['font-mono font-medium tabular-nums', late && value > 0 && 'text-destructive']}>{value}</dd>
 	</div>
 {/snippet}
 
@@ -306,7 +306,7 @@
 			<ul class="divide-y divide-dotted">
 				{#each numbers.dueThisWeek.tasks as task (task.taskID)}
 					<li class="flex items-center gap-3 py-1">
-						<span class={['surface-well flex size-11 shrink-0 flex-col items-center justify-center rounded-xl leading-none', task.overdue && 'text-alert']} aria-hidden="true">
+						<span class={['surface-well flex size-11 shrink-0 flex-col items-center justify-center rounded-xl leading-none', task.overdue && 'text-destructive']} aria-hidden="true">
 							<span class="text-sm font-semibold">{dayOfMonth(task.dueAt!)}</span><span class="text-xs">{weekday(task.dueAt!)}</span>
 						</span>
 						<div class="min-w-0 flex-1">{@render taskRow(task.taskID, task.title, task.overdue ? `${task.projectName} · ${t('dash.due.overdue')}` : task.projectName)}</div>
@@ -335,7 +335,7 @@
 	<PageHeader title={greeting} overline={today} testid="view-heading">
 		{#snippet below()}
 			<p class="text-muted-foreground mt-1 text-sm" data-testid="dash-summary">
-				{openText}{#if numbers?.overdue}{' · '}<span class="text-alert font-semibold">{t('dash.overdueCount', { count: numbers.overdue })}</span>{/if}
+				{openText}{#if numbers?.overdue}{' · '}<span class="text-destructive font-semibold">{t('dash.overdueCount', { count: numbers.overdue })}</span>{/if}
 			</p>
 		{/snippet}
 		{#snippet actions()}

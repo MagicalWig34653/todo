@@ -7,6 +7,7 @@
 	import { pdfPageCount } from '#lib/pdfPages.js';
 	import { attachmentsOf } from '#lib/taskAttachments.js';
 	import { variantName } from '#lib/reviewVariants.js';
+	import { Button } from '#lib/components/ui/button/index.js';
 	import FileViewer from '../files/FileViewer.svelte';
 
 	/**
@@ -52,42 +53,43 @@
 </script>
 
 {#snippet fallback()}
-	<div class="bg-muted text-muted-foreground flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border px-2.5 py-1.5 text-xs" data-testid="{prefix === 'review-variant' ? 'review-variant-placeholder' : 'review-chosen-fallback'}">
+	<div class="surface-well text-muted-foreground flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg px-2.5 py-1.5 text-xs" data-testid="{prefix === 'review-variant' ? 'review-variant-placeholder' : 'review-chosen-fallback'}">
 		<ImageOff class="size-4 shrink-0" aria-hidden="true" />
 		<span class="min-w-0 break-words"><span class="font-medium">{label}</span> · {t('cc.review.variants.noPreview')}</span>
-		<a class="text-ui-accent-ink font-semibold underline" href={api.attachmentDownloadURL(attachmentID)} download data-testid="{prefix}-download">{t('cc.review.variants.openFile')}</a>
+		<Button variant="outline" size="sm" class="hit-area" href={api.attachmentDownloadURL(attachmentID)} download data-testid="{prefix}-download">{t('cc.review.variants.openFile')}</Button>
 	</div>
 {/snippet}
 
 {#if file === undefined}
-	<div class="bg-muted/60 aspect-video w-full animate-pulse rounded-lg border" role="status" aria-label={t('common.loading')}></div>
+	<div class="bg-muted/60 aspect-video w-full animate-pulse rounded-lg" role="status" aria-label={t('common.loading')}></div>
 {:else if file === null || (file && isImage(file.mediaType) && imageFailed)}
 	{@render fallback()}
 {:else if isImage(file.mediaType)}
-	<button type="button" class="block w-full rounded-lg" aria-label={`${t('files.view')}: ${file.filename}`} data-testid="{prefix}-open" onclick={() => open(file as Attachment)}>
+	<Button variant="ghost" class="block h-auto w-full rounded-lg p-0" aria-label={`${t('files.view')}: ${file.filename}`} data-testid="{prefix}-open" onclick={() => open(file as Attachment)}>
 		<img
 			src={api.attachmentPreviewURL(file.id)}
 			alt={t('cc.review.variants.imageAlt', { name, label })}
 			loading="lazy"
-			class="bg-muted aspect-video w-full rounded-lg border object-cover"
+			class="surface-well aspect-video w-full rounded-lg object-cover"
 			data-testid="{prefix}-image"
 			onerror={() => (imageFailed = true)}
 		/>
-	</button>
+	</Button>
 {:else}
-	<a
+		<Button
+		variant="outline"
 		href={api.attachmentViewURL(file.id)}
 		target="_blank"
 		rel="noopener"
-		class="bg-muted/60 hover:bg-accent focus-visible:ring-ring flex w-full items-center gap-3 rounded-lg border px-3 py-3 text-start focus-visible:ring-2"
+		class="h-auto w-full justify-start gap-3 p-3 text-start font-normal whitespace-normal"
 		aria-label={`${t('files.view')}: ${file.filename}${pagesText ? `, ${pagesText}` : ''}`}
 		data-testid="{prefix}-open"
 	>
-		<span class="bg-background text-ui-accent-ink flex size-11 shrink-0 items-center justify-center rounded-md border"><FileText class="size-6" aria-hidden="true" /></span>
+		<span class="surface-module text-ui-accent-ink flex size-11 shrink-0 items-center justify-center rounded-md"><FileText class="size-6" aria-hidden="true" /></span>
 		<span class="flex min-w-0 flex-col">
 			<span class="text-sm font-medium [overflow-wrap:anywhere]" data-testid="{prefix}-file">{file.filename}</span>
 			<span class="text-muted-foreground text-xs"><span data-testid="{prefix}-pages">{pagesText}</span>{pagesText ? ' · ' : ''}<span class="text-ui-accent-ink font-semibold">{t('cc.review.variants.openPdf')}</span></span>
-		</span>
-	</a>
+				</span>
+	</Button>
 {/if}
 <FileViewer bind:file={viewing} />

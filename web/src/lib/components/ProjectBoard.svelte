@@ -4,15 +4,23 @@
 	import { flip } from 'svelte/animate';
 	import { motionMs } from '#lib/settle.svelte.js';
 	import TaskTimes from './TaskTimes.svelte';
-	import { api, type BoardResponse, type ProjectColumn, type Project, type Task, type TaskStatus } from '#lib/api.js';
-	import { applyMove, PROJECT_COLORS, reorderKeys, snippet, toLanes, type Lane } from '#lib/boardLogic.js';
+	import { api, type BoardResponse, type CommandCard, type ProjectColumn, type Project, type Task, type TaskStatus } from '#lib/api.js';
+	import { answerableQuestion, applyMove, cardDate, PROJECT_COLORS, reorderKeys, snippet, toLanes, type Lane } from '#lib/boardLogic.js';
 	import { t, type MessageKey } from '#lib/i18n/index.js';
 	import { attempt } from '#lib/notice.svelte.js';
 	import { formatWhen, isOverdue, STATUSES } from '#lib/planning.js';
+	import { filledDots } from '#lib/dotMeter.js';
 	import { workspace } from '#lib/workspace.svelte.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { Select } from '#lib/components/ui/select/index.js';
+	import { Badge } from '#lib/components/ui/badge/index.js';
+	import { Card } from '#lib/components/ui/card/index.js';
+	import { CheckToggle } from '#lib/components/ui/check-toggle/index.js';
+	import { CountScreen } from '#lib/components/ui/count-screen/index.js';
+	import { Swatch } from '#lib/components/ui/swatch/index.js';
+	import { Ticks } from '#lib/components/ui/ticks/index.js';
+	import { cardDetail } from '#lib/cardDetail.svelte.js';
 	import { can, roleOf } from '#lib/access.js';
 	import { mineOnly } from '#lib/assignment.js';
 	import { auth } from '#lib/auth.svelte.js';
@@ -25,8 +33,7 @@
 	import TaskMenu from './TaskMenu.svelte';
 	import AssigneeChip from './AssigneeChip.svelte';
 	import ViaMark from './ViaMark.svelte';
-	import CalendarDays from '@lucide/svelte/icons/calendar-days';
-	import Check from '@lucide/svelte/icons/check';
+	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
 	import Ellipsis from '@lucide/svelte/icons/ellipsis';
 	import GripVertical from '@lucide/svelte/icons/grip-vertical';
 	import Plus from '@lucide/svelte/icons/plus';
@@ -47,9 +54,11 @@
 		/** A card was added through a quick-add line (told before the reload). */
 		oncreated?: (taskID: string) => void;
 		reload: () => Promise<void>;
+		/** Progress, questions and reviews per task (command center); empty until it has loaded. */
+		cards?: Record<string, CommandCard>;
 		onopen: (task: Task, siblings?: Task[]) => void;
 	}
-	let { project, board, tasks, labelsByTask, showDone, onlyMine = false, added, oncreated, reload, onopen }: Props = $props();
+	let { project, board, tasks, labelsByTask, showDone, onlyMine = false, added, oncreated, reload, onopen, cards = {} }: Props = $props();
 	const canEdit = $derived(can(roleOf(project), 'addTask'));
 	const needEdit = $derived(canEdit ? undefined : t('access.need', { role: t('sharing.role.edit') }));
 
@@ -299,7 +308,15 @@
 	const cardIndicatorEnd = (lane: Lane) =>
 		drag?.kind === 'task' && taskDrop?.laneKey === lane.laneKey && taskDrop.index >= visible(lane).filter((x) => x.id !== drag!.id).length;
 
-	const priorityRing = (p: number) => (p >= 3 ? 'border-destructive' : p === 2 ? 'border-warning' : p === 1 ? 'border-ui-accent' : 'border-muted-foreground/50');
+	/** Done counts as full; otherwise what the server derived (criteria, subtasks, agent), nothing when it knows nothing. */
+	const percentOfTask = (task: Task) => {
+		if (task.status === 'done') return 100;
+		const progress = cards[task.id]?.progress;
+		return progress && progress.source !== 'none' ? Math.round(progress.percent) : 0;
+	};
+	const questionOf = (task: Task) => answerableQuestion(task, cards[task.id]?.questions ?? [], auth.user?.id, roleOf(project));
+	const inReview = (task: Task) => task.status === 'in_review' || (task.status !== 'done' && !!cards[task.id]?.pendingReview);
+	const toneOf = (lane: Lane) => (lane.isDone ? 'muted' : visible(lane).some((x) => x.status === 'in_progress') ? 'signal' : 'ink');
 	const dueTone = (iso: string, done: boolean) => {
 		if (isOverdue(iso, done)) return 'text-destructive';
 		const d = new Date(iso);
@@ -312,54 +329,83 @@
 	{@const pl = planningOf(task)}
 	{@const labels = labelsByTask[task.id] ?? []}
 	{#if cardIndicatorBefore(lane, task)}<div class="bg-ui-accent -mt-1 mb-1 h-0.5 rounded-full" aria-hidden="true"></div>{/if}
-	<article
-		class={['bg-card hover:border-foreground/25 group/card relative rounded-xl border p-2.5 pr-8 text-sm shadow-card transition-colors', drag?.id === task.id && 'opacity-40']}
+	{@const percent = percentOfTask(task)}
+	{@const question = questionOf(task)}
+	<Card
+		lifts
+		hatched={inReview(task)}
+		signal={!!question}
+		class={['group/card relative rounded-2xl p-2.5 text-sm', drag?.id === task.id && 'opacity-40']}
 		data-card
 		data-id={task.id}
+		data-review={inReview(task) ? '' : undefined}
 		data-testid="board-card"
 		draggable={real && canEdit}
-		ondragstart={(e) => startDrag(e, 'task', task.id)}
+		ondragstart={(e: DragEvent) => startDrag(e, 'task', task.id)}
 		ondragend={endDrag}
 	>
 		<div class="flex items-start gap-2">
-			<button
-				type="button"
-				class={['hit-area relative mt-0.5 inline-flex size-[18px] shrink-0 items-center justify-center rounded-full border-2 transition-colors', priorityRing(pl?.priority ?? 0), task.status === 'done' && 'bg-ui-accent border-ui-accent text-ui-accent-foreground']}
+			<CheckToggle
+				class="mt-0.5"
+				checked={task.status === 'done'}
+				priority={pl?.priority ?? 0}
 				aria-label={task.status === 'done' ? t('tasks.reopen') : t('tasks.done')}
-				aria-pressed={task.status === 'done'}
 				data-testid="board-card-check"
 				disabled={!canEdit}
 				title={needEdit}
 				onclick={() => toggleTask(task)}
-			>
-				{#if task.status === 'done'}<Check class="size-3" aria-hidden="true" />{/if}
-			</button>
-			<div class="min-w-0 flex-1">
-				<button type="button" class={['block w-full text-left break-words', task.status === 'done' && 'text-muted-foreground line-through']} onclick={() => onopen(task, visible(lane))}>{task.title}</button>
-				{#if task.description.trim()}
-					<p class="text-muted-foreground mt-0.5 line-clamp-2 text-[13px] break-words">{snippet(task.description, 120)}</p>
-				{/if}
-				<div class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
-					<IdChip id={task.id} subtle testid="board-card-id" />
-					<AssigneeChip {task} />
-					<ViaMark via={task.createdVia} name={task.createdViaName} />
-					{#if pl?.dueAt}
-						<span class={['inline-flex items-center gap-1', dueTone(pl.dueAt, task.status === 'done')]} data-testid="card-due"><CalendarDays class="size-3.5" aria-hidden="true" />{formatWhen(pl.dueAt)}</span>
-					{/if}
-					{#if pl?.hasRecurrence}<Repeat class="text-muted-foreground size-3.5" aria-label={t('planning.chip.recurrence')} />{/if}
-					{#each uniqueKeys(labels, (x) => x) as { item: l, key } (key)}
-						<span class="bg-muted text-muted-foreground inline-flex max-w-full items-center gap-1 rounded-full px-2 py-0.5 [overflow-wrap:anywhere]" data-testid="card-label"><Tag class="size-3 shrink-0" aria-hidden="true" /><span class="min-w-0">{l}</span></span>
-					{/each}
-				</div>
+			/>
+			<div class="min-w-0 flex-1 pr-4">
+				<Button variant="ghost" class={['block h-auto w-full rounded-md border-0 p-0 text-left text-sm whitespace-normal break-words hyphens-auto hover:bg-transparent', task.status === 'done' && 'text-muted-foreground font-medium']} onclick={() => onopen(task, visible(lane))}>{task.title}</Button>
 			</div>
 		</div>
+		{#if task.description.trim()}
+			<p class="text-muted-foreground mt-0.5 line-clamp-2 text-[13px] break-words">{snippet(task.description, 120)}</p>
+		{/if}
+		{#if pl?.dueAt || percent > 0}
+			<div class="mt-2 flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5">
+				{#if pl?.dueAt}
+					{@const due = cardDate(pl.dueAt)}
+					{@const comma = due.lastIndexOf(', ')}
+					{@const cut = comma < 0 ? due.length : comma + 1}
+					<!-- Day and time may break apart: the narrow card holds them, beside the ticks they always stack. -->
+					<Badge variant="chip" class={['max-w-full whitespace-normal', dueTone(pl.dueAt, task.status === 'done')]} title={formatWhen(pl.dueAt)} data-testid="card-due">
+						<!-- Never by colour alone: overdue has its own sign and word. -->
+						{#if isOverdue(pl.dueAt, task.status === 'done')}<TriangleAlert aria-hidden="true" />{/if}
+						<span class="min-w-0">
+							{#if isOverdue(pl.dueAt, task.status === 'done')}{t('planning.overdue')} ·{/if}
+							<span class={['whitespace-nowrap', percent > 0 && 'block']}>{due.slice(0, cut)}</span>
+							<span class={['whitespace-nowrap', percent > 0 && 'block']}>{due.slice(cut).trim()}</span>
+						</span>
+					</Badge>
+				{/if}
+				{#if percent > 0}
+					<Ticks {percent} class="min-w-14 flex-1 justify-end" marks={question ? { [Math.min(filledDots(percent, 12), 11)]: 'signal' } : {}} aria-label={t('board.progress', { percent })} data-testid="card-progress" />
+				{/if}
+			</div>
+		{/if}
+		<div class="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs empty:hidden">
+			<IdChip id={task.id} subtle testid="board-card-id" />
+			<AssigneeChip {task} />
+			<ViaMark via={task.createdVia} name={task.createdViaName} />
+			{#if pl?.hasRecurrence}<Repeat class="text-muted-foreground size-3.5" aria-label={t('planning.chip.recurrence')} />{/if}
+			{#each uniqueKeys(labels, (x) => x) as { item: l, key } (key)}
+				<Badge class="max-w-full font-sans font-normal whitespace-normal [overflow-wrap:anywhere]" data-testid="card-label"><Tag class="shrink-0" aria-hidden="true" /><span class="min-w-0">{l}</span></Badge>
+			{/each}
+		</div>
+		{#if question}
+			<div class="mt-2 flex flex-col gap-2" data-testid="card-question">
+				<p class="text-muted-foreground line-clamp-3 text-[13px] break-words">{question.prompt}</p>
+				<Button class="mb-1 h-auto min-h-9 w-full py-1.5 whitespace-normal" onclick={() => cardDetail.open({ type: 'question', id: question.id })}>{t('board.answerQuestion')}</Button>
+			</div>
+		{/if}
 		<TaskMenu
 			{task}
 			{canEdit}
 			{needEdit}
 			onopen={() => onopen(task, visible(lane))}
 			onstatus={real ? undefined : (s) => setStatus(task, s)}
-			class="hit-area text-muted-foreground hover:bg-accent absolute top-1.5 right-1.5 inline-flex size-6 items-center justify-center rounded-md opacity-0 group-hover/card:opacity-100 group-focus-within/card:opacity-100 focus-visible:opacity-100 aria-expanded:opacity-100 [@media(hover:none)]:opacity-100"
+			class="hit-area text-muted-foreground hover:bg-accent absolute top-2 right-1.5 inline-flex size-6 items-center justify-center rounded-md opacity-0 group-hover/card:opacity-100 group-focus-within/card:opacity-100 focus-visible:opacity-100 aria-expanded:opacity-100 [@media(hover:none)]:opacity-100"
 		>
 			{#snippet extra(close)}
 				{#if real}
@@ -377,12 +423,12 @@
 				{/if}
 			{/snippet}
 		</TaskMenu>
-		<TaskTimes created={task.createdAt} updated={task.updatedAt} />
-	</article>
+		<div class="mt-1"><TaskTimes created={task.createdAt} updated={task.updatedAt} /></div>
+	</Card>
 {/snippet}
 
 {#if !real}
-	<div class="bg-muted/60 mb-4 flex max-w-3xl flex-col gap-2 rounded-xl border p-3 text-sm" data-testid="board-status-hint">
+	<Card class="mb-4 flex max-w-3xl flex-col gap-2 p-3 text-sm" data-testid="board-status-hint">
 		<p class="font-medium">{t('board.statusMode.title')}</p>
 		<p class="text-muted-foreground">{t('board.statusMode.hint')}</p>
 		<div class="flex flex-wrap items-center gap-2">
@@ -395,13 +441,13 @@
 				<Button size="sm" variant="outline" disabled={!copySource} onclick={copyColumns}>{t('board.template.copy')}</Button>
 			{/if}
 		</div>
-	</div>
+	</Card>
 {/if}
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div
 	bind:this={boardEl}
-	class="-mx-4 flex snap-x snap-mandatory items-start gap-3 overflow-x-auto px-4 pb-6 menu:-mx-8 menu:snap-none menu:gap-3 menu:px-8 xl:gap-4"
+	class="-mx-4 flex snap-x snap-mandatory items-stretch gap-3 overflow-x-auto px-4 pt-1 pb-6 menu:-mx-8 menu:snap-none menu:gap-3 menu:px-4 xl:px-8"
 	data-testid="board"
 	data-mode={board.mode}
 	ondragover={overBoard}
@@ -410,7 +456,7 @@
 	{#each lanes as lane (lane.laneKey)}
 		{#if columnIndicatorBefore(lane)}<div class="bg-ui-accent h-40 w-0.5 shrink-0 self-stretch rounded-full" aria-hidden="true"></div>{/if}
 		<section
-			class="flex w-[82vw] max-w-72 shrink-0 snap-start flex-col gap-2 menu:w-72 menu:min-w-40 menu:shrink"
+			class="surface-module flex min-h-[55vh] w-[82vw] max-w-80 shrink-0 snap-start flex-col gap-2.5 rounded-[20px] p-2 menu:w-80 menu:min-w-40 menu:shrink"
 			aria-label={laneTitle(lane)}
 			data-testid="board-lane"
 			data-name={laneTitle(lane)}
@@ -419,64 +465,62 @@
 			ondragover={(e) => overLane(e, lane, e.currentTarget.querySelector('[data-cards]') as HTMLElement)}
 			ondrop={(e) => dropOnLane(e, lane)}
 		>
-			<header
-				class={['group/head relative flex items-center gap-1.5 px-1', lane.id && real && 'cursor-grab']}
+			<CountScreen
+				class={['group/head relative', lane.id && real && 'cursor-grab']}
+				count={visible(lane).length}
+				tone={toneOf(lane)}
+				data-testid="lane-screen"
 				draggable={!!lane.id && real && canEdit && renamingID !== lane.id}
-				ondragstart={(e) => lane.id && startDrag(e, 'column', lane.id)}
+				ondragstart={(e: DragEvent) => lane.id && startDrag(e, 'column', lane.id)}
 				ondragend={endDrag}
 			>
-				{#if lane.id && real}<GripVertical class="text-muted-foreground absolute -left-3.5 size-3.5 opacity-0 group-hover/head:opacity-100 [@media(hover:none)]:hidden" aria-hidden="true" />{/if}
-				{#if lane.color}<span class="size-2.5 shrink-0 rounded-full" style:background={lane.color} aria-hidden="true"></span>{/if}
-				{#if renamingID === lane.id && lane.id}
-					<!-- svelte-ignore a11y_autofocus -->
-					<input
-						class="border-input bg-background h-8 min-w-0 flex-1 rounded-md border px-2 text-sm font-semibold"
-						aria-label={t('board.renameColumn')}
-						bind:value={renameText}
-						autofocus
-						onkeydown={(e) => {
-							if (e.key === 'Enter') finishRename(lane, true);
-							else if (e.key === 'Escape') finishRename(lane, false);
-						}}
-						onblur={() => finishRename(lane, true)}
-					/>
-				{:else}
-					<h3 class="min-w-0 flex-1 truncate text-[15px] font-semibold" data-testid="lane-title">{laneTitle(lane)}</h3>
-				{/if}
-				<span class="text-muted-foreground text-sm" data-tabular data-testid="lane-count">{visible(lane).length}</span>
-				{#if lane.id && real}
-					<Popover
-						label={t('board.columnMenu', { name: lane.name })}
-						align="end"
-						class="hit-area relative text-muted-foreground hover:bg-accent inline-flex size-7 shrink-0 items-center justify-center rounded-md"
-					>
-						{#snippet trigger()}<Ellipsis class="size-4" aria-hidden="true" />{/snippet}
-						{#snippet children(close)}
-							<MenuItem onclick={() => { close(); startRename(lane); }}>{t('common.rename')}</MenuItem>
-							<MenuItem onclick={() => { close(); toggleDone(lane); }}>
-								{lane.isDone ? t('board.unsetDone') : t('board.setDone')}
-							</MenuItem>
-							<MenuItem onclick={() => { close(); shiftColumn(lane, -1); }} disabled={realLanes[0]?.id === lane.id}>{t('board.moveLeft')}</MenuItem>
-							<MenuItem onclick={() => { close(); shiftColumn(lane, 1); }} disabled={realLanes[realLanes.length - 1]?.id === lane.id}>{t('board.moveRight')}</MenuItem>
-							<p class="text-muted-foreground px-2.5 pt-2 pb-1 text-xs font-semibold">{t('board.color')}</p>
-							<div class="flex flex-wrap gap-1.5 px-2.5 pb-2" role="group" aria-label={t('board.color')}>
-								{#each PROJECT_COLORS as c (c)}
-									<button
-										type="button"
-										class={['size-6 rounded-full border-2', lane.color === c ? 'border-foreground' : 'border-transparent']}
-										style:background={c}
-										aria-label={t('board.colorOption', { hex: c })}
-										aria-pressed={lane.color === c}
-										onclick={() => { close(); setColor(lane, c); }}
-									></button>
-								{/each}
-								<button type="button" class="text-muted-foreground hover:bg-accent rounded-md px-1.5 text-xs" onclick={() => { close(); setColor(lane, ''); }}>{t('board.colorNone')}</button>
-							</div>
-							<MenuItem danger onclick={() => { close(); askDelete(lane); }}>{t('board.deleteColumn')}</MenuItem>
-						{/snippet}
-					</Popover>
-				{/if}
-			</header>
+				{#snippet title()}
+					{#if lane.id && real}<GripVertical class="text-screen-ink-2 absolute left-0 size-3.5 opacity-0 group-hover/head:opacity-100 [@media(hover:none)]:hidden" aria-hidden="true" />{/if}
+					{#if lane.color}<span class="size-2.5 shrink-0 rounded-full" style:background={lane.color} aria-hidden="true"></span>{/if}
+					{#if renamingID === lane.id && lane.id}
+						<Input
+							class="text-foreground h-7 min-w-0 flex-1 rounded-md px-2 font-semibold"
+							aria-label={t('board.renameColumn')}
+							bind:value={renameText}
+							autofocus
+							onkeydown={(e) => {
+								if (e.key === 'Enter') finishRename(lane, true);
+								else if (e.key === 'Escape') finishRename(lane, false);
+							}}
+							onblur={() => finishRename(lane, true)}
+						/>
+					{:else}
+						<h3 class="min-w-0 flex-1 truncate" data-testid="lane-title">{laneTitle(lane)}</h3>
+					{/if}
+				{/snippet}
+				{#snippet actions()}
+					{#if lane.id && real}
+						<Popover
+							label={t('board.columnMenu', { name: lane.name })}
+							align="end"
+							class="hit-area relative text-screen-ink-2 hover:text-screen-ink inline-flex size-7 shrink-0 items-center justify-center rounded-md"
+						>
+							{#snippet trigger()}<Ellipsis class="size-4" aria-hidden="true" />{/snippet}
+							{#snippet children(close)}
+								<MenuItem onclick={() => { close(); startRename(lane); }}>{t('common.rename')}</MenuItem>
+								<MenuItem onclick={() => { close(); toggleDone(lane); }}>
+									{lane.isDone ? t('board.unsetDone') : t('board.setDone')}
+								</MenuItem>
+								<MenuItem onclick={() => { close(); shiftColumn(lane, -1); }} disabled={realLanes[0]?.id === lane.id}>{t('board.moveLeft')}</MenuItem>
+								<MenuItem onclick={() => { close(); shiftColumn(lane, 1); }} disabled={realLanes[realLanes.length - 1]?.id === lane.id}>{t('board.moveRight')}</MenuItem>
+								<p class="text-muted-foreground px-2.5 pt-2 pb-1 text-xs font-semibold">{t('board.color')}</p>
+								<div class="flex flex-wrap items-center gap-1.5 px-2.5 pb-2" role="group" aria-label={t('board.color')}>
+									{#each PROJECT_COLORS as c (c)}
+										<Swatch class="size-6" color={c} selected={lane.color === c} aria-label={t('board.colorOption', { hex: c })} onclick={() => { close(); setColor(lane, c); }} />
+									{/each}
+									<Button variant="ghost" size="xs" onclick={() => { close(); setColor(lane, ''); }}>{t('board.colorNone')}</Button>
+								</div>
+								<MenuItem danger onclick={() => { close(); askDelete(lane); }}>{t('board.deleteColumn')}</MenuItem>
+							{/snippet}
+						</Popover>
+					{/if}
+				{/snippet}
+			</CountScreen>
 
 			<div class="flex min-h-12 flex-col gap-2" data-cards>
 				{#each visible(lane) as task (task.id)}
@@ -489,9 +533,10 @@
 			{#if laneAdd(lane)}
 				<form class="flex items-center gap-1.5" onsubmit={(e) => addTask(e, lane)}>
 					<Plus class="text-muted-foreground ml-1 size-4 shrink-0" aria-hidden="true" />
-					<input
-						class="placeholder:text-muted-foreground h-8 min-w-0 flex-1 text-ellipsis rounded-md bg-transparent px-1 text-sm outline-none focus-visible:ring-2"
-						placeholder={t('board.addTask')}
+					<Input
+						flat
+						class="h-8 min-w-0 flex-1 rounded-md px-1 text-ellipsis"
+						placeholder={t('board.addTaskShort')}
 						aria-label={t('board.addTaskIn', { name: laneTitle(lane) })}
 						disabled={!canEdit}
 						title={needEdit}
@@ -504,7 +549,7 @@
 	{/each}
 	{#if columnIndicatorEnd()}<div class="bg-ui-accent h-40 w-0.5 shrink-0 self-stretch rounded-full" aria-hidden="true"></div>{/if}
 
-	<div class="flex w-[82vw] max-w-72 shrink-0 snap-start flex-col gap-2 menu:w-72 menu:min-w-9 menu:shrink menu:overflow-hidden" data-testid="board-add-column">
+	<div class="flex w-[82vw] max-w-72 shrink-0 snap-start flex-col gap-2 menu:w-44 menu:min-w-9 menu:shrink menu:overflow-hidden" data-testid="board-add-column">
 		{#if addingColumn}
 			<form class="flex flex-col gap-2" onsubmit={addColumn}>
 				<Input data-autofocus bind:value={columnName} placeholder={t('board.columnName')} aria-label={t('board.columnName')} />
@@ -514,17 +559,17 @@
 				</div>
 			</form>
 		{:else}
-			<button
-				type="button"
-				class="text-muted-foreground hover:bg-accent flex h-9 w-9 items-center justify-center gap-2 rounded-lg text-sm xl:w-auto xl:justify-start xl:px-2.5"
+			<Button
+				variant="ghost"
+				class="text-muted-foreground h-9 w-9 rounded-lg px-0 font-normal 2xl:w-auto 2xl:justify-start 2xl:px-2.5"
 				data-testid="add-column"
 				disabled={!canEdit}
 				title={needEdit ?? t('board.addColumn')}
 				aria-label={t('board.addColumn')}
 				onclick={() => (addingColumn = true)}
 			>
-				<Plus class="size-4 shrink-0" aria-hidden="true" /><span class="hidden truncate xl:inline">{t('board.addColumn')}</span>
-			</button>
+				<Plus class="shrink-0" aria-hidden="true" /><span class="hidden truncate 2xl:inline">{t('board.addColumn')}</span>
+			</Button>
 		{/if}
 	</div>
 </div>

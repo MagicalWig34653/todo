@@ -13,7 +13,7 @@
 		open: { icon: Circle, chip: 'surface-well text-muted-foreground', symbol: 'text-muted-foreground', text: 'text-muted-foreground' },
 		progress: { icon: Contrast, chip: 'surface-well text-foreground', symbol: 'text-warning', text: 'text-foreground' },
 		waiting: { icon: CircleHelp, chip: 'bg-signal text-signal-ink font-semibold', symbol: 'text-signal-ink', text: 'text-warning' },
-		done: { icon: CircleCheck, chip: 'surface-well text-foreground', symbol: 'text-success', text: 'text-success' },
+		done: { icon: CircleCheck, chip: 'surface-well text-foreground', symbol: 'text-success-fill', text: 'text-success' },
 		late: { icon: TriangleAlert, chip: 'surface-well text-destructive', symbol: 'text-destructive', text: 'text-destructive' }
 	};
 </script>
