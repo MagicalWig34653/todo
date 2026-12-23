@@ -1456,3 +1456,4 @@ Die Fortschrittsstriche standen unten in „Details“ und am Handy hinter „We
 - Bestätigt (Lino 23.12.2026): „Die Pille in den Buttons muss noch eckig“.
 - Technisch entschieden: Alles mit Text (Marke, Zahl, Status- und Auswahlschild, auch in Tasten) nimmt `rounded-tag` (`--radius-tag: 0.5rem` in `web/src/routes/layout.css`, der Wert der Datumsmarke im Entwurf). `rounded-full` bleibt Punkten, runden Tasten und Balken; die Handy-Leiste folgt ihrem eigenen Entwurf. Regel in `web/tests/catalog-rules.test.ts`.
 - Grund: Auf den geprüften Bildern (cb7d4865) war die gewählte Taste in den Umschaltern eine Pille (`rounded-xl` auf 38 px). Das hat die Board-Politur (PR #290) im gemeinsamen Tasten-Baustein schon auf 12 px bzw. 11 px gesetzt; übrig waren die kleinen Pillen, die jede Stelle selbst zeichnete.
+- Auch die markierten Zeilen der Seitenleiste (Navigation, Projekte) waren Pillen (`rounded-xl` = 19,6 px auf 42 px) und nehmen jetzt den Tastenradius 0.75rem.

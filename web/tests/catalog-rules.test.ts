@@ -189,4 +189,10 @@ describe('no pills', () => {
 		expect(badge).not.toContain('rounded-full');
 		expect(read('routes/layout.css')).toMatch(/--radius-tag:\s*0\.5rem/);
 	});
+	// rounded-xl is 19.6 px: on a 42 px row that is a pill. Rows that act as keys take the radius of the keys.
+	it.each(['lib/components/Sidebar.svelte', 'lib/components/ProjectItem.svelte'])('%s: rows have the radius of the keys', (path) => {
+		const rows = read(path).split('\n').filter((line) => line.includes('tactile-row'));
+		expect(rows.length).toBeGreaterThan(0);
+		for (const row of rows) expect(row).toContain('rounded-[0.75rem]');
+	});
 });
