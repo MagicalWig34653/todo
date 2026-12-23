@@ -472,6 +472,7 @@ export const de = {
 	'account.sessions.revokeOthersDone': 'Alle anderen Sitzungen wurden abgemeldet.',
 	'account.added': 'Der Passkey wurde hinzugefügt.',
 
+	'recovery.step': 'Schritt {step} von 2',
 	'recovery.title': 'Konto wiederherstellen',
 	'recovery.intro': 'Löse den einmaligen Wiederherstellungscode ein, den dir eine Administration ausgestellt hat, und lege einen neuen Passkey an.',
 	'recovery.code': 'Wiederherstellungscode',
