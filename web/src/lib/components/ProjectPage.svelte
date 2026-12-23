@@ -417,7 +417,7 @@
 	<div class="my-1 border-t"></div>
 	<MenuItem testid="display-menu" onclick={then(() => (displayOpen = true))}>
 		<SlidersHorizontal class="size-4" aria-hidden="true" />{t('display.title')}
-		{#if onlyMine && !graphOpen}<span class="bg-muted text-foreground ml-auto rounded-full px-1.5 text-xs" data-testid="filter-mine-on">{t('assign.mine')}</span>{/if}
+		{#if onlyMine && !graphOpen}<span class="bg-muted text-foreground ml-auto rounded-tag px-1.5 text-xs" data-testid="filter-mine-on">{t('assign.mine')}</span>{/if}
 	</MenuItem>
 	{#if shownView === 'board'}
 		<MenuItem testid="add-column" disabled={!canEditTasks} title={canEditTasks ? undefined : needText('addTask')} onclick={then(() => boardRef?.addColumnHere())}><Columns3 class="size-4" aria-hidden="true" />{t('board.addColumn')}</MenuItem>

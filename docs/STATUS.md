@@ -1,11 +1,19 @@
 # Status
 
+<<<<<<< HEAD
 ## 23.12.2026: Endstand-Belege zum Board blockiert (Karte `9E99565E`, f-2cb60c1e; Branch `brain/todolino-v2-board`)
 
 - Board ist in main; offen sind nur Belege: Board-Bilder aller Größen und Zustände, Katalogbilder, Vergleichsblätter, Review.
 - Blocker: Die Bilder sollen von einem main mit PR #304 (Karte `3B035C44`) kommen; #304 war um 22:27 noch offen (CI in der GitHub-Warteschlange).
 - Nach dem Merge: `origin/main` einmergen, `tools/sparsam bash ~/Development/orchestrator/berichte/todolino-board-v2-endstand/capture.sh`, dann Vergleichsblätter (Rechner hell `v3-board-grey.png`, dunkel `v2-board-dark.png`, Handy: Entwurfshälfte der Blätter in `berichte/todolino-board-politur/`). Weichen die Mac-Katalogbilder ab, neu erzeugen und mit committen.
 - Erledigt: Verweis am alten Board-Abschnitt in `docs/ENTSCHEIDUNGEN.md` (nur im Branch, noch nicht in main).
+=======
+## 23.12.2026: Pillen eckig (Karte `BAF8C338`, f-821bb849; Branch `brain/square-pill-baf8c338`, kein Deploy)
+
+- Marken, Zahlen und Schilder nehmen überall `rounded-tag`; Regeltest in `web/tests/catalog-rules.test.ts`. Bilder des Projektkopfs, Chats und Assistenten und die Katalogbilder neu erzeugt.
+- Zeilen der Seitenleiste nehmen den Tastenradius. Geprüft: vitest; E2E auf VM132 (Projekt-Chat, Navigation, Seitenleiste, Review-Varianten, Katalog grün).
+- Offen: Die Handy-Leiste (`PhoneDock`) bleibt rund wie im iOS-Entwurf. `project-head` („states“) und `assistant` („phone: … full-screen column“) sind auch ohne diese Änderung rot; E2E auf `main` (84fbdda1) rot in `passkey-flow` und `sidebar-floating`.
+>>>>>>> origin/main
 
 ## 23.12.2026: Anmelden, Einrichtung, Hilfe und Deploy-Seite im neuen Design (`C6A0549B`, `1115D023`, f-48e16229, PR #286 und #266; kein Deploy)
 
@@ -29,6 +37,12 @@
 - Prüfungen: `web/e2e/board-v2.spec.ts`, `project-head.spec.ts`, `navigation.spec.ts`; Helfer für Kopf und Menü in `web/e2e/support/project.ts`.
 - Browsertests auf GitHub (vorübergehender Zweig): alle 194 Läufe am Stand `3c6870da`, zwei rote (`sidebar-attention`, `sidebar-floating`) danach behoben und mit zwölf weiteren grün (Lauf 51378459327 auf `44dd8f83`). Nach dem Zusammenführen mit #291 (Startseite) die 16 berührten Tests erneut (Läufe 51384577857, 51391947345): grün. `dashboard` war dort nur rot, solange das veröffentlichte Backend-Image älter als #291 war. `mobile-wide-card` konnte beim Warten auf nachladende Bilder hängen, die Messung lädt sie jetzt aktiv.
 - Offen: Alle übrigen Seiten erst nach Linos Ja zum Board. Einstellungen für Akzentfarbe und Leuchteffekt entfernt PR #298 (`92A55DE9`), das sich in Kopf, Seitenleiste und Projektseite mit diesem Stand überschneidet.
+
+## 23.12.2026: „Aufgaben“ lädt ohne Einzelabfrage je Karte (`39D94974`, f-8c147932, Branch `brain/today-queries-39d94974`; kein Deploy)
+
+- Server: `today`, `upcoming`, `up-next`, `board` mit fester Zahl von Abfragen (`PlanningToolService`), Test `PlanningQueryCountTests` (zuerst rot).
+- Offen: `GET /v1/planning/unscheduled` (Kalenderleiste) fragt weiter je Karte; eigener Auftrag. PWA (`compact`, `doneLimit`, doppelte Aufrufe) folgt nach PR #294.
+- Messung mit MariaDB und 2600 Karten: `docs/belege/today-queries/messung.md` („Heute“ 9,6 s vorher, 0,1 s nachher). `scripts/perf-e2e.py` misst die Endpunkte mit eigenen Grenzen; einen CI-Lauf dafür gibt es noch nicht (offen in Karte `0192C7E4`), die Abfragezahl prüft die CI über `PlanningQueryCountTests`.
 
 ## 23.12.2026: Schnellerer Server, Schritt 1: Anhänge (Karte `0192C7E4`, f-a3a0b527, Branch `brain/server-speed-0192c7e4`; kein Deploy)
 
