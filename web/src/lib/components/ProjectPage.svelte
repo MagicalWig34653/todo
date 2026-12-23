@@ -524,8 +524,14 @@
 				// The lines change with the width (phone, rotation, assistant column) and once the font has loaded.
 				const observer = new ResizeObserver(() => fitHeight(el));
 				observer.observe(el);
+				// A project painted from the last view can be on screen before its font is even asked for (card 2ECC9F8C).
 				void document.fonts.ready.then(() => fitHeight(el));
-				return () => observer.disconnect();
+				const refit = () => fitHeight(el);
+				document.fonts.addEventListener('loadingdone', refit);
+				return () => {
+					observer.disconnect();
+					document.fonts.removeEventListener('loadingdone', refit);
+				};
 			}}
 			rows={1}
 			class="bg-transparent! shadow-none! border-0 rounded-none mt-1 min-h-0 max-w-3xl resize-none px-0 py-0.5 text-[15px] hover:border-transparent"

@@ -1407,6 +1407,7 @@ Konzept `docs/konzept-regelwerk.md`, noch nicht gebaut; F1–F7 darin entscheide
 - Wird eine Karte aus dem letzten Stand bearbeitet, bevor der frische da ist, und meldet der Server einen Versionskonflikt, schreibt die PWA einmal auf der aktuellen Fassung, sofern das bearbeitete Feld unverändert ist; sonst bleibt es beim Konflikt. Grund: Die alte Fassung sichtbar zu machen, darf keine Eingabe kosten.
 - Die volle Browser-Testreihe läuft auf Wunsch auch für einen Zweig (`e2e.yml`, Eingabe `web: branch`). Grund: Nach dem Zusammenführen ist zu spät.
 - CI-Grenzen: Seitenwechsel 100 ms (schnellerer von zwei Besuchen), Karte erneut öffnen 250 ms. Grund: Die GitHub-Rechner sind zwei- bis dreimal so langsam wie Linos Mac; 250 ms fängt ein Warten auf den Server weiter ab.
+- Die Sprung-Grenze lässt das Punkt-Diagramm (`components/ui/dot-display`) aus: Sein „Heute“-Schild erscheint erst nach dem ersten gezeichneten Bild und schiebt die eigenen Punkte 27 px nach unten. Grund: Der Katalog-Baustein gehört der laufenden Katalog-Runde (92A55DE9); der Fix (Platz für das Schild freihalten) ist dort offen.
 
 ## 23.12.2026: Fortschritt der geöffneten Karte steht unter dem Titel (Abnahme f-fbca1082)
 

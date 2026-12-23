@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test, type Page } from './support/systemprotokolle';
 import { signedInPage } from './support/session.js';
+import { forgetPages } from './support/device';
 import { waitForStableVisuals } from './support/visuals';
 
 // Card 9E99565E: the project board in the v2 "dots and device" design. Against the real backend.
@@ -184,6 +185,8 @@ test('pictures of the states: loading, empty, a full column, warm cream', async 
 		await gate;
 		await r.continue();
 	});
+	// A device that has not seen the page: otherwise the last state is on screen without a placeholder.
+	await forgetPages(page);
 	await page.goto(`/project/${projectID}/board`);
 	// The placeholder stays invisible for its first 150 ms; a picture taken before that shows an empty page.
 	await expect.poll(() => page.getByTestId('card-skeleton').evaluate((el) => Number(getComputedStyle(el).opacity))).toBe(1);
