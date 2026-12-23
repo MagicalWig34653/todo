@@ -4,9 +4,10 @@
 
 - Seite samt Fragen, Reviews, Bestätigungen, Anfragen und Beiträgen nutzt nur Katalog-Bausteine (`Card`, `Button`, `Status`, `Badge`, `Segmented`, `Ticks`); die Seite steht in `REBUILT` (`web/tests/catalog-rules.test.ts`). Keine Funktion entfällt. Nur PWA.
 - Offen (Katalog, `92A55DE9`): schraffierte Karte für „Ansehen“-Einträge fehlt.
-- Bilder: `docs/screenshots/5ed46ce1/` (Vorlage neben Bau; Handy, Tablet, Rechner; Hellgrau und Dunkel). Stand vor der Umstellung auf `Status` und `surface-*`, also vor dem Merge neu aufzunehmen.
-- Stand 23.12. 06:00: PR #256 offen, nicht gemergt. Auf dem Endstand fehlen die betroffenen und die volle lokale E2E (kein `sparsam`-Platz: 20 Wartende, Headless-Lauf bricht nach 20 min ab). Frühere Läufe auf älteren Ständen: siehe Schlussmeldung f-b9cde45b; `readability` war dort rot, Korrektur noch nicht per E2E bestätigt.
-- Nächster Schritt: E2E (`for-you readability answer-no-jump no-flicker sidebar-attention review-variants question-overflow review-attachments deletion-bundles action-requests assistant project-chat lists-design card-design v2-pages`), danach volle E2E, Bilder neu, Merge.
+- Laden und Ladefehler zeigen Platzhalter bzw. Hinweis mit „Erneut versuchen“ (`web/tests/for-you-states.test.ts`, `web/e2e/for-you-pages.spec.ts`).
+- Volle E2E in GitHub Actions über einen vorübergehenden Workflow (vor dem Merge entfernt). `mobile-wide-card` (Kartenfenster vor „Für dich“, WebKit) hatte das 30-s-Limit überschritten und läuft jetzt mit `test.slow()`.
+- Bilder: `docs/screenshots/5ed46ce1/` (Vergleich mit der Vorlage, „Nur an mich“, Laden, Ladefehler, leer).
+
 ## 22.12.2026: Projektkopf, Projekt-Chat und Assistent im neuen Design (Karte `BAF8C338`, f-412741f9; Branch `brain/v2-project-head`, kein Deploy)
 
 - Neu: Projektkopf mit Stand-Zeile („13 von 20 Aufgaben erledigt · 1 Frage an dich“) und großem Titel; Ansicht Liste/Board/Graph als Umschalter im Kopf (nicht mehr im Menü „Anzeige“). Projekt-Chat und Assistent nutzen nur Katalog-Bausteine.
