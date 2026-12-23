@@ -1,5 +1,11 @@
 # Status
 
+## 23.12.2026: Nachbesserung nach Abnahme zu `06072E95` (f-e3ae8c78, Branch `brain/v2-reports`; kein Deploy)
+
+- Kostendiagramm auf dem dunklen Display; Kalender zeigt alle sieben Tage (eng: ein Tag mit Tagesleiste); Frist mit Datum statt „gerade eben“.
+- Ladefehler in Aktivität, Abhängigkeiten und Kalender mit „Erneut versuchen“; Schrift im Kalender mindestens 12 px.
+- E2E in CI: Zeitgrenze 100 statt 60 Minuten (voller Lauf wurde abgeschnitten); `analysis-pages` legt Bilder als Artefakt `playwright-pictures` ab.
+
 ## 23.12.2026: Aufgabenlisten, Projektübersicht, Suche und Eingang im neuen Design (`EFFE3B3A`, f-93ee7811, Branch `brain/v2-lists`; kein Deploy)
 
 - Nur PWA: `TasksView`, `ProjectsView`, `SearchView`, `InboxView` (und `PlanningView`) nutzen Katalog-Bausteine; alle Funktionen bleiben. Neu: „x von y erledigt“ mit Fortschrittsstrichen bei „Zuletzt“, sichtbare Lade- und Fehlerzustände in Eingang und Projekten.
@@ -579,14 +585,6 @@ Hier stehen nur die jüngsten Einträge (neueste oben), Ziel: unter 600 Zeilen. 
 - Befund 5/6 (Nits): englische Restzeilen in `update.sh` deutsch (Tests angepasst); die Geheimnis-Liste bleibt nach einer Eingabe oder Ablehnung offen und steht auf dem bearbeiteten Eintrag (Zurück verlässt sie).
 - Tests lokal grün: `test-secrets.sh` 62/62, `test-settings.sh` 272/0, `test-update.sh`, `test-secrets-tty.sh` 11/11. Rotation, Update, Rollback im Swarm unverändert (`swarm-deploy.sh` und `secret_apply` nicht angefasst).
 - CI: neuer Schritt „Key paste in a real terminal“ (tmux, whiptail, 2 Versuche je Fall).
-
-## 11.12.2026: Deploy-Vorlage, Nachbesserung 2 (Karte `7F49288E`, Abnahme f-30044b8f „Needs changes“)
-
-- Befund 1 (Hoch): Menü „Geheimnis“ zeigte den eingefügten `.pem`/`.p8`-Schlüssel im Klartext → Einlesen mit `read -rs` (verdeckt), Rückmeldung nur „Eingabe erhalten (N Zeichen, nicht angezeigt)“; Tests in `scripts/test-settings.sh` (rot, dann grün).
-- Befund 2: Mitschrift neu aufgenommen (Abschnitte 5–7, Kopf, Abschnitt 8) in `docs/belege/deploy-secrets-menue-mitschrift.md`; der Schlüsseltext erscheint nirgends.
-- Befund 3: Hinweis nach der DB-Passworteingabe nennt, dass die laufende App ab `ALTER USER` bis zum Rollout ohne Datenbank ist; beides direkt nacheinander.
-- Nits: „Nein“ beim Anwenden meldet „nichts ausgerollt“; Gegenprobe der Übernahmeliste auf die Deploy-Pfade und `b9a89ca4` begrenzt; `update.sh` Schritte und Schluss auf Deutsch.
-- Rotation, Update, Fehlschlag, Rollback im Swarm unverändert (`swarm-deploy.sh`, `secret_apply` nicht angefasst), im Bericht der Abnahme belegt.
 
 ## Hinweise zur PWA-Werkzeugkette
 - `shadcn-svelte init` ist ohne TTY nicht nutzbar (fragt Preset) und `svelte-kit` 3 erzeugt kein `tsconfig` für die CLI (`$app/tsconfig`). Workaround: `components.json` von Hand, `add` mit temporär vereinfachter `tsconfig.json`; `src/lib/utils.ts` (cn) von Hand. Neue Komponenten ebenso hinzufügen und Importe auf `.../index.js` setzen.
