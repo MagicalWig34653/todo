@@ -1221,6 +1221,8 @@ Schlägt die Buchung fehl, wird nur gewarnt (Betrag im Log), ohne Wiederholung; 
 - Grafik „erledigte Aufgaben“: neues Feld `summary.dashboard.donePerDay` (365 Tage). Tag einer erledigten Aufgabe = letzter Statuswechsel, ohne Eintrag die letzte Änderung. Grund: ein Erledigt-Datum gibt es nicht, und eine neue Spalte hätte eine Migration gebraucht.
 - Abweichungen von der Vorlage, weil Funktion oder Daten fehlen: keine geplanten Punkte in der Zukunft und keine roten Verspätungs-Punkte in der Grafik (überfällige stehen als Zahl daneben); kein Widget „Für dich“ (eigene Seite, jede Funktion genau einmal); kein „Neue Aufgabe“-Knopf im Kopf (bestätigt: Widgets ohne Anlegen-Knöpfe).
 - Standardanordnung folgt der Vorlage: Grafik groß, darunter Projekte und „Als Nächstes fertig“. Gespeicherte Anordnungen bleiben.
+- 24.12.2026 (f-41fcbef6): Der Kasten „Erledigte Aufgaben“ ohne jede Aufgabe sagt „Noch nichts erledigt.“ (vorher „Keine offenen Aufgaben.“). Grund: Abnahme f-5a71eaa0, Befund 2: Text passend zur Überschrift und zum Kopf „Noch keine Aufgaben“.
+- 24.12.2026: Die Handy-Leiste bleibt wie in `main` (Sprechtaste im Tagesstreifen, vier Bereiche und Suche). Grund: Lino 23.12. 22:18, Rückfrage D20A6A81: „Die heutige Leiste behalten (Empfehlung: luftiger, Übersicht und Suche passen beide)“; der Vorschlag mit der Sprechtaste in der Mitte ist verworfen.
 
 ## 22.12.2026: Logo B2 eingebaut, kleine Icons B (Karte AB57FEDE)
 
@@ -1427,12 +1429,16 @@ Konzept `docs/konzept-regelwerk.md`, noch nicht gebaut; F1–F7 darin entscheide
 - Jede Seite wird zuerst aus dem letzten Stand gezeichnet (`viewCache`), auch nach eigenen Aktionen; der frische Stand ersetzt nur Geändertes. Grund: Bisher verwarf jede Aktion alle Seiten, danach lud jeder Klick von vorn.
 - Beantwortete Fragen, entschiedene Reviews und Gelöschtes werden aus jeder Serverantwort herausgenommen (`handled.ts`), ältere Fassungen von Aufgaben und Projekten per `version` aktualisiert. Grund: Eine vor der Aktion begonnene Antwort holte Beantwortetes zurück.
 - Der letzte Stand liegt je Konto auf dem Gerät (IndexedDB), erscheint beim Start vor der Sitzungsprüfung und wird bei Abmeldung, abgelaufener Sitzung und Kontowechsel gelöscht. Folge: Nach abgelaufener Sitzung ist der eigene letzte Stand für einen Moment sichtbar, dann kommt die Anmeldung.
-- Lange Boards zeichnen 30 Karten je Spalte, lange Listen 60 Zeilen je Gruppe, weitere beim Scrollen, in Erledigt-Spalten erst auf Knopfdruck (keine Virtualisierungs-Bibliothek).
+- Lange Boards zeichnen 30 Karten je Spalte, lange Listen 30 Zeilen je Gruppe, weitere beim Scrollen, in Erledigt-Spalten erst auf Knopfdruck (keine Virtualisierungs-Bibliothek).
 - Die Sprung-Grenze in der CI zählt nicht, dass der Seitenrahmen (`main`) beim Seitenwechsel unter eine Kopfzeile rückt (48 px zwischen Start und Projekt): Dort erscheint eine andere Seite, nichts Sichtbares springt. Alles, was sich darin bewegt, zählt.
 - Wird eine Karte aus dem letzten Stand bearbeitet, bevor der frische da ist, und meldet der Server einen Versionskonflikt, schreibt die PWA einmal auf der aktuellen Fassung, sofern das bearbeitete Feld unverändert ist; sonst bleibt es beim Konflikt. Grund: Die alte Fassung sichtbar zu machen, darf keine Eingabe kosten.
 - Die volle Browser-Testreihe läuft auf Wunsch auch für einen Zweig (`e2e.yml`, Eingabe `web: branch`). Grund: Nach dem Zusammenführen ist zu spät.
 - CI-Grenzen: Seitenwechsel 100 ms (schnellerer von zwei Besuchen), Karte erneut öffnen 250 ms. Grund: Die GitHub-Rechner sind zwei- bis dreimal so langsam wie Linos Mac; 250 ms fängt ein Warten auf den Server weiter ab.
 - Die Sprung-Grenze lässt das Punkt-Diagramm (`components/ui/dot-display`) aus: Sein „Heute“-Schild erscheint erst nach dem ersten gezeichneten Bild und schiebt die eigenen Punkte 27 px nach unten. Grund: Der Katalog-Baustein gehört der laufenden Katalog-Runde (92A55DE9); der Fix (Platz für das Schild freihalten) ist dort offen.
+
+- Nachbesserung nach der Abnahme (23.12.2026): Eine Antwort oder Entscheidung gilt ab dem Abschicken (`noteSending` in `handled.ts`), bei Ablehnung des Servers wird die Marke zurückgenommen. Seiten, die schon gezeichnet sind („Jetzt“, Übersicht, Board), lesen über `withoutHandled` und ziehen von selbst nach. Der auf dem Gerät gespeicherte Zähler ist der angezeigte, nicht der zuletzt geholte.
+- Messregel: Ein „erster Aufruf“ zählt nur nach `forgetPages` (nichts auf dem Gerät, nichts im Speicher).
+- Nachlade-Schritt der Listen 30 statt 60: 60 Zeilen auf einmal kosteten am gedrosselten Handy 233 bis 267 ms in einem Einzelbild (Grenze 250), mit 30 gemessen 200 bis 233.
 
 ## 23.12.2026: Fortschritt der geöffneten Karte steht unter dem Titel (Abnahme f-fbca1082)
 
@@ -1443,6 +1449,13 @@ Die Fortschrittsstriche standen unten in „Details“ und am Handy hinter „We
 - Doto für große Zahlen, Prozente, Timer und Seitentitel ab etwa 32 px, sonst Geist. Grund: Lino 22.12. 22:36 („Deine Empfehlung passt“); ersetzt „Doto entfällt“ vom 22.12. 17:24.
 - Eigene Variable `--font-dot` und Klasse `type-dot`; Dateien aus `@fontsource-variable/doto` (latin und latin-ext) im eigenen Build. Grund: austauschbar an einer Stelle, kein fremder Dienst.
 - Doppelpunkt: Das Zeichen bleibt im Text, zwei runde Punkte werden darüber gezeichnet (`ui/dot-text`). Grund: Vorlesen, Kopieren und Suchen bleiben unverändert. Gilt auch für Doppelpunkte in Seitentiteln.
+
+## 23.12.2026: Fester Akzent und Seitenhülle (Lino, Karte 92A55DE9, f-04a811c8)
+
+- Akzent fest orange, Ampelfarben als Statusfarben; Farbwahl und Leuchteffekt entfallen. PWA und Vorab-Skript ignorieren gespeicherte Werte und senden `orange`/`off`; Server und MCP nehmen die Felder weiter an (offen).
+- „Neue Aufgabe“ oben rechts ist durch Linos Entscheidung von 16:10 ersetzt (rundes „+“ unter der Sprechtaste, #304).
+- Am Handy bleibt oben keine Leiste stehen: der Kopf scrollt mit. Aufbau von Kopf und Handy-Leiste nach der Politurrunde (#290, Karte 3B035C44): Suche als runde Taste neben den vier Bereichen.
+- Die Taste in Umschaltern ist eckig wie ihr Rahmen.
 
 ## 23.12.2026: CI baut einmal, Tests in vier Gruppen (Karte 87DEF800, f-e43c1b9b)
 

@@ -3,6 +3,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test, type Page } from './support/systemprotokolle';
+import { forgetPages } from './support/device';
 import { signedInPage } from './support/session';
 
 // Card 2ECC9F8C: no waiting and no jumping, with a lot of data and a slow server.
@@ -99,6 +100,22 @@ test.afterAll(async () => {
 	await page?.context().close();
 });
 
+/**
+ * A start of the app that has seen nothing: no page kept on the device, none in memory, every answer slow from the first
+ * request on. Without this the run at 2 s would read the pages of the run at 300 ms, and a "first call" would be a return.
+ */
+async function freshStart(path: string, ready: string, delay: number): Promise<number> {
+	await quiet();
+	await forgetPages(page);
+	delayMs = delay;
+	const t0 = Date.now();
+	await page.goto(path);
+	await expect(page.locator(ready).first()).toBeVisible({ timeout: 60_000 });
+	const ms = Date.now() - t0;
+	await quiet();
+	return ms;
+}
+
 /** The main pages: how a person gets there and what has to be on screen. */
 const PAGES = [
 	{ name: 'Für dich', open: () => page.getByTestId('area-forYou').click(), ready: '[data-testid="needs-you"]' },
@@ -181,14 +198,10 @@ function check(value: number, limit: number, what: string) {
 for (const delay of [300, 2000]) {
 	test(`pages at ${delay} ms: visited pages are there at once and nothing shifts`, async () => {
 		test.setTimeout(900_000);
-		delayMs = 0;
-		await page.goto('/for-you');
-		await expect(page.getByTestId('needs-you')).toBeVisible({ timeout: 60_000 });
-		await quiet();
-		delayMs = delay;
-		const first: Record<string, number> = {};
+		// "Für dich" is the page the app starts on: its first call is the start itself.
+		const first: Record<string, number> = { 'App-Start („Für dich“)': await freshStart('/for-you', '[data-testid="needs-you"]', delay) };
 		const requests: Record<string, number> = {};
-		for (const p of PAGES) {
+		for (const p of PAGES.slice(1)) {
 			const before = calls;
 			first[p.name] = await timeTo(p.open, p.ready);
 			console.log(`speed first ${delay}ms ${p.name} ${first[p.name]}`);
@@ -219,11 +232,7 @@ for (const delay of [300, 2000]) {
 
 	test(`cards with many attachments at ${delay} ms`, async () => {
 		test.setTimeout(300_000);
-		delayMs = 0;
-		await page.goto(`/project/${big}/board`);
-		await expect(page.getByTestId('board-card').first()).toBeVisible({ timeout: 60_000 });
-		await quiet();
-		delayMs = delay;
+		await freshStart(`/project/${big}/board`, '[data-testid="board-card"]', delay);
 		const result: Record<string, number> = {};
 		for (let k = 0; k < heavy.length; k++) {
 			const row = page.locator(`[data-testid="board-card"][data-id="${heavy[k]}"]`);

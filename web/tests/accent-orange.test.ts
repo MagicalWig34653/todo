@@ -1,30 +1,25 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_ACCENT, accentCss, accentTokens, contrast, presetHex } from '../src/lib/theme/accent';
+import { DEFAULT_ACCENT, contrast } from '../src/lib/theme/accent';
 
 const css = readFileSync(new URL('../src/lib/theme/tokens.css', import.meta.url), 'utf8');
+const layout = readFileSync(new URL('../src/routes/layout.css', import.meta.url), 'utf8');
 /* Everything from the wide gamut query on. */
 const p3 = css.slice(css.indexOf('@media (color-gamut: p3)'));
 
-/* Lino 22.12.2026 20:58: orange is the accent for everyone until they pick another one; status follows traffic lights. */
+/* Lino 22.12.2026 20:58 and 23.12.2026: orange is the accent for everyone; status follows traffic lights. */
 describe('orange accent', () => {
-	it('is the default', () => {
+	it('is fixed in the style sheet, with Display P3 on wide screens', () => {
 		expect(DEFAULT_ACCENT).toBe('#ff6a1a');
-		expect(presetHex('orange')).toBe('#ff6a1a');
-	});
-	it('paints the default orange through the token, so wide screens get Display P3', () => {
-		expect(accentCss(DEFAULT_ACCENT)).toBe('var(--accent-default)');
+		expect(layout).toContain('--ui-accent: var(--accent-default);');
 		expect(css).toContain('--accent-default: #ff6a1a;');
 		expect(p3).toContain('--accent-default: color(display-p3 0.979 0.401 0.006);');
 	});
-	it('leaves a colour the person picked alone', () => {
-		expect(accentCss('#aa0000')).toBe('#aa0000');
-		expect(accentCss(presetHex('teal'))).toBe('#0d9488');
-	});
 	it('carries dark writing and is no small text on light', () => {
-		expect(accentTokens(DEFAULT_ACCENT, false).foreground).toBe('#000000');
-		expect(accentTokens(DEFAULT_ACCENT, false).ink).toBe('#15161a');
-		expect(contrast(accentTokens(DEFAULT_ACCENT, true).ink, '#323337')).toBeGreaterThanOrEqual(4.5);
+		expect(layout).toContain('--ui-accent-foreground: #000000;');
+		expect(layout).toContain('--ui-accent-ink: #15161a;');
+		expect(layout).toContain('--ui-accent-ink: #ff7931;');
+		expect(contrast('#ff7931', '#323337')).toBeGreaterThanOrEqual(4.5);
 	});
 	it('keeps "late" apart from the accent: a darker red', () => {
 		expect(css).toContain('--alert: #a30f22;');

@@ -1,5 +1,13 @@
 # Status
 
+## 23.12.2026: Nachbesserung „Ohne Ladezeiten“ nach der Abnahme (Karte `2ECC9F8C`, Branch `brain/pwa-instant-fix-2ecc9f8c`; kein Deploy)
+
+- Beantwortetes ist schon beim Abschicken überall weg; der Zähler springt nach einem Neuladen nicht zurück.
+- Erste Aufrufe werden mit leerem Speicher gemessen (`web/e2e/speed.spec.ts`), Ablauf in `web/e2e/answer-in-flight.spec.ts`.
+- Messung auf `f5d080e7` (Lauf 51450732615): Besuchtes 13–62 ms bei 2 s, Sprünge 0, längstes Einzelbild beim Scrollen 200 ms; nie besuchte Reiter warten weiter die Serverzeit.
+- Volle E2E-Liste auf dem Zweig: rot nur `voice-local-only`, `phone-call` und `assistant` (Handy „Zurück“); die ersten zwei sind auf `main` (`1506126`, Lauf 51440096535) genauso rot.
+- Offen (Entscheidung Brain): Punktebildschirm der Übersicht springt weiter (`components/ui/dot-display`), Vorladen nie besuchter Reiter.
+
 ## 23.12.2026: Jeder Platz hat im Agenten-Büro eine Figur (Karte `7BBD6482`, f-7ce16daa, PR #310; kein Deploy)
 
 - Server nimmt bis zu 500 Plätze (vorher 24), Nutzlast auf MariaDB `MEDIUMTEXT`, `verdict.waitingSince` wird zu `since`
@@ -58,6 +66,13 @@
 - Messwerte vor der Änderung: `docs/belege/server-speed/before.json`, `before-load.json` (`scripts/perf-e2e.py`).
 - Verbindungen (`DB_CONNECTIONS`), Kompression, ETag für Listen, Server-Timing, schlanke Listen (`compact`, `doneLimit`, `status=done&limit&offset`), schnellere Übersicht. Prüfungen: `ResponseDeliveryTests`.
 - Offen: CI-Grenzwerte nach der Nachmessung; die PWA nutzt `size=small`/`compact` noch nicht (Karte `2ECC9F8C`).
+
+## 23.12.2026: Linos Notizen zu Akzent und Seitenhülle, Nachforderung Katalog (`92A55DE9`, f-04a811c8, Branch `brain/v2-catalog-followup`; kein Deploy)
+
+- Fester Akzent ohne Leuchteffekt, eckige Umschalter-Taste; Farbschema am Handy zweizeilig statt über den Rahmen. Handy-Kopf, Handy-Leiste und der Ort von „Neue Aufgabe“ (seit #304 rundes „+“ unter der Sprechtaste) kommen aus der Politurrunde, deren Fassung beim Zusammenführen übernommen wurde.
+- `ui/tabs` („Reiter“) ist neu und in `TasksView` eingesetzt; die Projektreiter gibt es seit #290 nicht mehr (Menü im Projektkopf).
+- Neuer Baustein `ui/radio`; „Überfällig“ und Rauten auf dunklem Glas und dunklen Karten über die Farben aus #289 lesbar; Lädt/Leer/Fehler nicht mehr breiter als die Nachbarn.
+- Offen: `radio` noch auf keiner Seite (`ProjectSelectionPicker`), Abstände auf den Seiten selbst, Server/MCP nehmen `accent`/`glow` noch an.
 
 ## 22.12.2026: „Für dich“ im neuen Design (`5ED46CE1`, f-b9cde45b, Branch `brain/v2-for-you`; kein Deploy)
 

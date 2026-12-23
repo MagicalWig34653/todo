@@ -252,14 +252,3 @@ test('phone: day strip with the talk key, below it four areas and the search; sc
 	await page.evaluate(() => window.scrollTo(0, 900));
 	await expect(bar.getByTestId('tab-tasks')).toBeVisible();
 });
-
-test('the talk key stays orange whatever accent the account picks', async () => {
-	await page.setViewportSize({ width: 1280, height: 800 });
-	await page.goto('/settings/appearance');
-	await page.getByTestId('accent-teal').click();
-	for (const width of [1280, 390]) {
-		await page.setViewportSize({ width, height: 844 });
-		const paint = await page.getByTestId('phone-entry').filter({ visible: true }).locator('.talk-cap').evaluate((el) => getComputedStyle(el).backgroundImage);
-		expect(paint, `${width}`).toContain('rgb(242, 84, 8)');
-	}
-});
