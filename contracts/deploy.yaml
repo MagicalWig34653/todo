@@ -1,9 +1,14 @@
 openapi: 3.0.3
 info:
   title: Todolino Deploy-Ziele (SFTP, FTP, FTPS) – Phase 1a bis 3 (Schreiben nur auf Test-Ziele, nur nach Freigabe)
-  version: 1.24.0
+  version: 1.25.0
   description: |
     Karte 354ADE12, ADR 0039, Konzept im Orchestrator docs/konzept-deploy-sftp.md (Abschnitt 8 vor 1–7).
+
+    1.25.0 (Karte C9EAE63B, additiv): POST .../pull und MCP pull_server_changes nennen `startCommits`, die zuletzt hochgeladenen Commits
+    der geholten Dateien (leer ohne bekannten Upload). Wer den Branch selbst anlegt, startet bei der ältesten gemeinsamen Basis seines
+    Stands und dieser Commits (scripts/deploy-pull-apply.py tut das), bei mehreren Seiten mit den `startCommits` aller Seiten. Der
+    commitMessage nennt geänderte Dateien ohne bekannten Upload. `baseCommit` der Antwort bleibt der verglichene Stand.
 
     1.24.0 (Karte E5A5DEC2, Verhalten geändert, keine neuen Felder): POST .../pull-request und MCP open_server_changes_pr setzen den
     Branch auf den zuletzt hochgeladenen Stand der geholten Dateien (älteste gemeinsame Basis), nicht auf die Spitze des Standard-Branches.
@@ -727,6 +732,7 @@ components:
         commitMessage: {type: string}
         baseCommit: {type: string, description: 'nur beim Stand aus GitHub'}
         repository: {type: string, description: 'nur beim Stand aus GitHub'}
+        startCommits: {type: array, items: {type: string}, description: '1.25.0: zuletzt hochgeladene Commits der geholten Dateien, leer ohne bekannten Upload'}
         summary: {type: object, properties: {changed: {type: integer}, serverOnly: {type: integer}, onlyInRepo: {type: integer}, same: {type: integer}, withheld: {type: integer}, unverified: {type: integer}}}
         files:
           type: array

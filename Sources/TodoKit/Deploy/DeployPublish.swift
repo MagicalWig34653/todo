@@ -138,15 +138,17 @@ extension DeployService {
         return changes
     }
 
+    /// The uploaded commits that count for these files (`serverPaths` nil = all files).
+    static func uploadedRefs(_ uploaded: (byPath: [String: String], latest: String?), serverPaths: Set<String>?) -> Set<String> {
+        guard let serverPaths else { return Set(uploaded.byPath.values).union(uploaded.latest.map { [$0] } ?? []) }
+        return Set(serverPaths.compactMap { uploaded.byPath[$0] ?? uploaded.latest })
+    }
+
     /// Card E5A5DEC2: where the pull request starts. Never newer than what was uploaded: a server file that is merely older than
     /// `main` would otherwise set the newer changes of `main` back. `upload` = the upload commit that decided it.
     private func pullStart(wanted: String, uploaded: (byPath: [String: String], latest: String?), serverPaths: Set<String>?,
                            branch: String, client: GitHubRepoClient) async throws -> (base: String, upload: String?) {
-        let refs: Set<String> = if let serverPaths {
-            Set(serverPaths.compactMap { uploaded.byPath[$0] ?? uploaded.latest })
-        } else {
-            Set(uploaded.byPath.values).union(uploaded.latest.map { [$0] } ?? [])
-        }
+        let refs = Self.uploadedRefs(uploaded, serverPaths: serverPaths)
         var base = wanted, upload: String?
         for ref in refs.sorted() where ref != base {
             // An upload from another branch or repository says nothing about this default branch.
