@@ -13,6 +13,8 @@ const SIZES = { desktop: { width: 1280, height: 860 }, tablet: { width: 820, hei
 // Each check takes six pictures.
 test.describe.configure({ mode: 'serial', timeout: 180_000 });
 let page: Page;
+// Chrome allows one internal authenticator at a time.
+let removeAuthenticator: () => Promise<unknown>;
 
 test.beforeAll(async ({ browser }) => {
 	test.skip(browser.browserType().name() !== 'chromium', 'passkey needs the Chromium CDP virtual authenticator');
@@ -55,7 +57,7 @@ async function check(name: string, section?: string) {
 			await page.evaluate((dark) => document.documentElement.classList.toggle('dark', dark), look === 'dark');
 			if (section) await page.getByTestId(section).evaluate((el) => el.scrollIntoView({ block: 'start' }));
 			await waitForStableVisuals(page);
-			await page.screenshot({ path: `${SHOTS}/${name}-${size}-${look}.png`, fullPage: !section });
+			await page.screenshot({ path: `${SHOTS}/${name}-${size}-${look}.png`, fullPage: !section, animations: 'disabled' });
 		}
 		await page.evaluate(() => document.documentElement.classList.remove('dark'));
 	}
@@ -107,7 +109,7 @@ test('recovery shows its two steps and a readable error', async () => {
 });
 
 test('setup with a passkey, then the help pages', async () => {
-	await authenticator();
+	removeAuthenticator = await authenticator();
 	await page.goto('/setup#code=' + encodeURIComponent(BOOTSTRAP_TOKEN));
 	await expect(page.getByTestId('setup-code-prefilled').getByTestId('note-lamp')).toHaveAttribute('data-tone', 'ok');
 	await page.getByLabel('Anzeigename').fill('Jonas Berger');
@@ -122,6 +124,7 @@ test('setup with a passkey, then the help pages', async () => {
 	await check('help-shortcuts', 'shortcut-list');
 	await page.goto('/settings/help#agent-manual');
 	await expect(page.getByTestId('manual-content')).toHaveAttribute('data-slot', 'card');
+	await expect(page.getByTestId('manual-content')).not.toContainText('<!--');
 	await check('help-manual', 'manual-content');
 	await page.goto('/settings/help#about');
 	await expect(page.getByTestId('about-status')).toHaveText('bereit');
@@ -147,6 +150,7 @@ test('recovery code from the account leads to step 2 and a new passkey', async (
 	await check('recover-step2');
 	// The first authenticator already holds a passkey of this account: register on a second one.
 	await page.context().clearCookies();
+	await removeAuthenticator();
 	await authenticator();
 	await page.getByRole('button', { name: 'Neuen Passkey erstellen' }).click();
 	await expect(page.getByTestId('recovery-done')).toBeVisible();

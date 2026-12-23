@@ -19,7 +19,8 @@
 			() => (failed = true)
 		);
 	});
-	const blocks = $derived(doc ? parseMarkdown(doc.content) : []);
+	// HTML comments (the version marker) are for agents; the version is shown above in words.
+	const blocks = $derived(doc ? parseMarkdown(doc.content.replace(/<!--[\s\S]*?-->/g, '')) : []);
 </script>
 
 <div class="flex flex-col gap-4" data-testid="agent-manual">
