@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { expect, request, test, type APIRequestContext, type Page } from './support/systemprotokolle';
 import { connect as connectGrant, mcp as mcpTool } from './support/oauth';
 import { signedInPage } from './support/session';
+import { forgetPages } from './support/device';
 import { waitForStableVisuals } from './support/visuals';
 import { chooseMode } from './support/project';
 
@@ -338,6 +339,8 @@ test('layout: 390 px mobile and dark mode (bar, confirmation, result); no horizo
 
 test('single decision is unchanged, and the empty state follows the last review', async () => {
 	await page.setViewportSize({ width: 1280, height: 900 });
+	// Count what the server has now, not the list as last seen on this device.
+	await forgetPages(page);
 	await openReviews();
 	const left = await rows().count();
 	expect(left).toBeGreaterThan(0);

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { prefetchTask } from '#lib/cardData.js';
 	import type { ComponentProps, Snippet } from 'svelte';
 	import { api, type Task, type TaskStatus } from '#lib/api.js';
 	import { type MessageKey, t } from '#lib/i18n/index.js';
@@ -88,6 +89,7 @@
 </script>
 
 <li
+	{@attach prefetchTask(task.id)}
 	class="group/row surface-module relative min-w-0 rounded-xl border border-transparent p-3 transition-colors hover:border-foreground/20"
 	data-testid={testid}
 	oncontextmenu={(e) => { e.preventDefault(); menuOpen = true; }}

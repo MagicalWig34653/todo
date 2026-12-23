@@ -1,5 +1,6 @@
 import { expect, test, type Page } from './support/systemprotokolle';
 import { mkdirSync } from 'node:fs';
+import { forgetPages } from './support/device';
 import { waitForStableVisuals } from './support/visuals';
 
 // Page "Jetzt" (GET /v1/overview/now). Needs a fresh backend database (bootstrap happens here). Run on its own:
@@ -303,6 +304,8 @@ test('empty state and error state are announced in words', async () => {
 	await expect(page.getByTestId('now-empty')).toContainText('Gerade passiert nichts');
 	await page.unroute('**/v1/overview/now');
 	await page.route('**/v1/overview/now', (route) => route.fulfill({ status: 500, json: { reason: 'boom' } }));
+	// A device that has not seen the page: otherwise the last state stays on screen.
+	await forgetPages(page);
 	await page.goto('/now');
 	await expect(page.getByTestId('now-error')).toContainText('Der Stand konnte nicht geladen werden.');
 	await expect(page.getByRole('button', { name: 'Erneut versuchen' })).toBeVisible();
