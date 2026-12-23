@@ -4,6 +4,9 @@
 
 - Neu: Rahmen der Seiten außerhalb des Arbeitsbereichs (`components/app/AuthShell.svelte`) als Gerät mit Punkte-Bildschirm und Logo, Meldungen in Mulden (`AuthNote.svelte`); Verweise als Tasten; Wiederherstellung zeigt „Schritt 1/2 von 2“; Hilfe mit nummerierten Schritten, Tastenkappen, Mulden und Status-Marke. Nur Katalog-Bausteine, keine Änderung an `tokens.css`, `motion.css` oder `ui/`. Nur PWA, kein Vertrag, keine Migration.
 - Tests: neue Spec `web/e2e/sign-in-help-design.spec.ts`; alle umgebauten Dateien stehen in `REBUILT` (`web/tests/catalog-rules.test.ts`).
+- Abgleich Elementkatalog Toddler (23.12.): Meldungen mit Lampe (rot Fehler, grün Erfolg, sonst gelb), Tasten und Felder dieser Seiten mindestens 44 px.
+- **Stand 23.12. 11:00, blockiert:** nicht gepusht, kein PR. `npm run check` 0 Fehler, vitest 2169/2169. Die Browser-Spec ist **nie gelaufen** (weder rot noch grün, keine Bilder), weil in der `sparsam`-Warteschlange kein Platz frei wurde.
+- Nächster Schritt: `~/Development/orchestrator/tools/sparsam sh ~/.cache/f-797c2596/run.sh` (rot gegen den alten Stand, Bau, grün mit Bildern, betroffene Specs, Vergleich mit der Vorlage; überspringt Fertiges). Danach volle E2E, `origin/main` einpflegen, pushen, PR (Text: `~/.cache/f-797c2596/pr.md`). `E2E_WEB_ROOT` muss unter `$HOME` liegen (colima).
 - Offen: `RecoveryIssue.svelte` (Konten-Verwaltung in den Einstellungen) hat noch ein eigenes Kontrollkästchen; gehört zum Umbau der Einstellungen.
 
 ## 23.12.2026: Einstellungen, Teams, Freigaben und Zugriff im neuen Design (`D4415A81`, f-55fc57ff, PR #264; kein Deploy)
