@@ -95,6 +95,7 @@ actor RealtimeConversation {
     static let longText = "Wir sprechen schon lange. In fünf Minuten lege ich auf."
     /// Concept 046BF783: the order was handed on, the sentence is the answer.
     static let forwardedText = "Verstanden, ich gebe das ans Brain."
+    static let notForwardedText = "Gut, ich gebe nichts ans Brain."
     static let instructions = """
         Du bist die Stimme des Brains von Todolino. Du sprichst Deutsch, kurz und freundlich, in Alltagssprache. Die Person \
         kann dich jederzeit etwas fragen oder dir etwas auftragen; das geht immer vor, auch mitten in einem Eintrag. Danach \
@@ -488,7 +489,9 @@ actor RealtimeConversation {
 
     /// A chunk goes to the phone. Only the assistant's answers are items of the conversation ("conversation": "none" is not).
     private func queueVoice(_ delta: String, item: String?, content: Int) {
-        let bytes = Data(base64Encoded: delta)?.count ?? 0
+        let pcm = Data(base64Encoded: delta) ?? Data()
+        gate.played(pcm)
+        let bytes = pcm.count
         let t = now()
         let from = max(playbackEnds, t)
         playbackEnds = from.addingTimeInterval(Double(bytes) / 48_000)
@@ -507,6 +510,7 @@ actor RealtimeConversation {
     /// history holds only that. Never longer than what was sent: OpenAI rejects that.
     private func dropVoice() async {
         await client(["type": "stop"])
+        gate.dropped()
         let t = now()
         let dropped = voice
         voice = []
@@ -619,10 +623,21 @@ actor RealtimeConversation {
                 result = ["later": done, "next": next]
             } else { result = done }
         case "explain": result = await explainItem()
+        case "confirm_order":
+            // The button is the yes itself.
+            guard let order = pendingOrder else { return }
+            awaitingConsent = order.id; consentFor = order.id
+            result = await confirmHandover()
+        case "reject_order":
+            guard let order = pendingOrder else { return }
+            await dropOrder()
+            await client(["type": "answer", "text": Self.notForwardedText, "question": order.said])
+            result = ["handed": false, "say": Self.notForwardedText]
         default: return
         }
         await cancelAnswer()
-        let label = ["next": "Weiter", "later": "Später", "explain": "Erklär genauer"][action] ?? action
+        let label = ["next": "Weiter", "later": "Später", "explain": "Erklär genauer",
+                     "confirm_order": "Ja, weitergeben", "reject_order": "Nein"][action] ?? action
         await upstream(["type": "conversation.item.create", "item": ["type": "message", "role": "user", "content": [
             ["type": "input_text", "text": "Die Person hat „\(label)“ gedrückt. Ergebnis: \(json(result))"]]]])
         await respond()
@@ -752,8 +767,14 @@ actor RealtimeConversation {
         pendingOrder = (id, order, said)
         awaitingConsent = id; consentFor = nil; consentItems = []; pendingConsentItems = []; proposedOption = nil
         let question = "Soll ich dem Brain sagen: „\(order)“?"
-        await client(["type": "answer", "text": question, "question": said])
+        await client(["type": "answer", "text": question, "question": said, "order": true])
         return ["waiting_for_yes": true, "say": question]
+    }
+
+    /// The question about the brain is off the table; the phone takes its buttons away.
+    private func dropOrder() async {
+        pendingOrder = nil; awaitingConsent = nil; consentFor = nil; consentItems = []; pendingConsentItems = []
+        await client(["type": "order_closed"])
     }
 
     private func confirmHandover() async -> [String: Any] {
@@ -976,7 +997,7 @@ actor RealtimeConversation {
             consentFor = Self.consent(text: text, proposed: proposedOption, options: order ? [:] : currentOptions,
                                       recommended: order ? nil : currentRecommended) == true ? waiting : nil
             // The question about the brain is answered by the next sentence or not at all.
-            if order, consentFor == nil { pendingOrder = nil; awaitingConsent = nil; consentItems = []; pendingConsentItems = [] }
+            if order, consentFor == nil { await dropOrder() }
         }
         // Understandable words stop the voice, however short they were.
         if audible { await personSpeaks() }

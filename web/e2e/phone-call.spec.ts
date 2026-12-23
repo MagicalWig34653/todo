@@ -166,6 +166,25 @@ test('first of all a free question: question and answer stand together, orders a
 	await expect(page.getByTestId('phone-asked')).toContainText('Fußzeile prüfen');
 	await shot('phone-order');
 	await speaks('Verstanden, ich gebe das ans Brain.');
+	await ask('q2u', 'Nimm das zurück.', 'undo_handover', {});
+	await expect(answer).toContainText('Zurückgenommen. Ich habe dem Brain Bescheid gesagt.');
+	await shot('phone-order-undone');
+	await speaks('Zurückgenommen. Ich habe dem Brain Bescheid gesagt.');
+	// The same question answered on the screen: no, then yes (card 484EFAA9, for whoever cannot speak right now).
+	const no = page.getByTestId('phone-order-no');
+	await ask('q2b', 'Sag dem Brain, es soll die Kopfzeile prüfen.', 'hand_to_brain', { text: 'Kopfzeile prüfen' });
+	await expect(page.getByTestId('phone-hint-ask')).toHaveText('Sag „Ja“ oder „Nein“, oder tippe unten.');
+	await speaks('Soll ich dem Brain sagen: „Kopfzeile prüfen“?');
+	await no.click();
+	await expect(answer).toContainText('Gut, ich gebe nichts ans Brain.');
+	await expect(no).toHaveCount(0);
+	await speaks('Gut, ich gebe nichts ans Brain.');
+	await ask('q2c', 'Sag dem Brain, es soll die Bilder prüfen.', 'hand_to_brain', { text: 'Bilder prüfen' });
+	await speaks('Soll ich dem Brain sagen: „Bilder prüfen“?');
+	await page.getByTestId('phone-order-yes').click();
+	await expect(answer).toContainText('Verstanden, ich gebe das ans Brain.');
+	await expect(page.getByTestId('phone-order-yes')).toHaveCount(0);
+	await speaks('Verstanden, ich gebe das ans Brain.');
 	await ask('q3', 'Deploye den Server.', 'hand_to_brain', { text: 'Server deployen' });
 	await expect(answer).toContainText('Das mache ich nicht per Sprache.');
 	await shot('phone-refused');
@@ -178,9 +197,27 @@ test('first of all a free question: question and answer stand together, orders a
 	await brain.setViewportSize({ width: 390, height: 844 });
 	await brain.goto('/brain');
 	await expect(brain.getByText('Per Telefon: Karte anlegen: Fußzeile prüfen')).toBeVisible();
+	await expect(brain.getByText('Per Telefon: Bilder prüfen')).toBeVisible();
+	await expect(brain.getByText('Per Telefon: Kopfzeile prüfen')).toHaveCount(0);
 	await expect(brain.getByText('Per Telefon gefragt: „Wie steht es um die Startseite?“')).toBeVisible();
 	await shot('phone-inbrain', brain);
 	await brain.close();
+});
+
+test('"Was ist blockiert?": the server answers from the real state of the board', async () => {
+	const task = await call<{ id: string }>('post', '/v1/tasks', { projectID, title: 'Newsletter' });
+	const r = await page.request.put(`/v1/tasks/${task.id}/structure`, { ...json, data: { blockedReason: 'Wartet auf das Angebot des Lieferanten.' } });
+	expect(r.ok(), await r.text()).toBeTruthy();
+	await ask('b0', 'Was ist gerade blockiert?', 'look_up', { query: 'blockiert' });
+	// What the model gets to speak from: the blocker and the open questions, nothing else is invented by the stand-in.
+	const items = (await (await page.request.get(`${MOCK}/received?type=conversation.item.create`)).json()) as { item: { call_id?: string; output?: string } }[];
+	const output = items.find((i) => i.item.call_id === 'b0')?.item.output ?? '';
+	expect(output).toContain('Wartet auf das Angebot des Lieferanten.');
+	expect(output).toContain('Welche Farbe bekommt der Kopf?');
+	await speaks('Blockiert ist der Newsletter: Er wartet auf das Angebot des Lieferanten. Auf dich warten zwei Fragen, zur Startseite und zum Impressum.');
+	await expect(page.getByTestId('phone-asked')).toHaveText('Du: „Was ist gerade blockiert?“');
+	await expect(page.getByTestId('phone-answer')).toContainText('wartet auf das Angebot des Lieferanten');
+	await shot('phone-blocked');
 });
 
 test('"Offene Fragen durchgehen": the first agenda entry as question card with options and recommendation', async () => {
