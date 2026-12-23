@@ -1,5 +1,12 @@
 # Status
 
+## 23.12.2026: Endstand-Belege zum Board blockiert (Karte `9E99565E`, f-2cb60c1e; Branch `brain/todolino-v2-board`)
+
+- Board ist in main; offen sind nur Belege: Board-Bilder aller Größen und Zustände, Katalogbilder, Vergleichsblätter, Review.
+- Blocker: Die Bilder sollen von einem main mit PR #304 (Karte `3B035C44`) kommen; #304 war um 22:27 noch offen (CI in der GitHub-Warteschlange).
+- Nach dem Merge: `origin/main` einmergen, `tools/sparsam bash ~/Development/orchestrator/berichte/todolino-board-v2-endstand/capture.sh`, dann Vergleichsblätter (Rechner hell `v3-board-grey.png`, dunkel `v2-board-dark.png`, Handy: Entwurfshälfte der Blätter in `berichte/todolino-board-politur/`). Weichen die Mac-Katalogbilder ab, neu erzeugen und mit committen.
+- Erledigt: Verweis am alten Board-Abschnitt in `docs/ENTSCHEIDUNGEN.md` (nur im Branch, noch nicht in main).
+
 ## 23.12.2026: Anmelden, Einrichtung, Hilfe und Deploy-Seite im neuen Design (`C6A0549B`, `1115D023`, f-48e16229, PR #286 und #266; kein Deploy)
 
 - Anmelden, Einrichtung, Wiederherstellung, Zustimmung, E-Mail-Bestätigung und GitHub-Rückkehr stehen im Gerät-Rahmen (`app/AuthShell.svelte`, Meldungen in `app/AuthNote.svelte`); Hilfe mit nummerierten Schritten und Tastenkappen.
