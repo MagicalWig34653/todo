@@ -93,7 +93,7 @@
 <section class="flex min-w-0 flex-col gap-4" aria-label={t('seats.queue.title')} data-testid="seats-queue">
 	{#if done}<p class="text-success flex items-start gap-1.5 text-sm font-medium" role="status" data-testid="queue-done"><CircleCheck class="mt-0.5 size-4 shrink-0" aria-hidden="true" />{done}</p>{/if}
 	{#if failure}
-		<div class="border-destructive/40 bg-destructive/10 flex flex-col items-start gap-2 rounded-xl border px-3.5 py-2.5 text-sm" role="alert" data-testid="queue-error">
+		<div class="surface-module border-destructive text-destructive flex flex-col items-start gap-2 rounded-2xl border-l-4 px-4 py-2.5 text-sm" role="alert" data-testid="queue-error">
 			<p class="flex items-start gap-1.5"><TriangleAlert class="text-destructive mt-0.5 size-4 shrink-0" aria-hidden="true" />{failure.text}</p>
 			<Button variant="outline" size="sm" class="max-menu:h-10" disabled={!!pending} onclick={() => failure && wish(failure.entry, failure.action)}>{t('seats.queue.retry')}</Button>
 		</div>
