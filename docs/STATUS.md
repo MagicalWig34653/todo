@@ -35,7 +35,8 @@
 
 - Neu in `ui/`: `status`, `legend`, `switch`, `dial`, `stat-list`, `page-header`, `avatar`; Badge `count`/`chip`; Punkte-Display mit Geplantem, Verspätetem und „Heute“. Aufgabenzeile und Seitenkopf nutzen die neuen Formen.
 - Prüfung: neue Tests zuerst rot, dann grün (`catalog-rules`, `dot-matrix`, `component-catalog.spec.ts`).
-- Offen: Bausteine aus den parallelen Board- und Übersicht-Aufträgen nach deren Merge im Katalog prüfen.
+- PR #260 und #265 gemergt (zweiter: Dateifeld in `Input`, `explainer`, Umschalter 44 px auf Touch-Geräten).
+- Offen (23.12.): `tabs`, `check-toggle`, `count-screen`, `swatch` und die schraffierte Karte kommen erst mit `brain/todolino-v2-board`; danach im Katalog prüfen.
 
 ## 22.12.2026: Plätze oben in „Jetzt“, „Jetzt“ wieder in der Navigation (`DF6045E5`, f-16ebdb78, Branch `brain/df6045e5-jetzt-plaetze`; kein Deploy)
 
