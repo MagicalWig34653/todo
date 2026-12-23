@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { Card } from '#lib/components/ui/card/index.js';
 	import { onMount, untrack } from 'svelte';
 	import { api, type PlanningTask } from '#lib/api.js';
 	import { t, type MessageKey } from '#lib/i18n/index.js';
@@ -13,7 +14,6 @@
 	import EmptyState from './app/EmptyState.svelte';
 	import { cardDetail } from '#lib/cardDetail.svelte.js';
 	import { Button } from '#lib/components/ui/button/index.js';
-	import { Card } from '#lib/components/ui/card/index.js';
 	import CircleCheck from '@lucide/svelte/icons/circle-check';
 
 	/** A segment of "Aufgaben" (UX step 3): the page brings the heading, this view only its one-line hint. */
@@ -76,14 +76,14 @@
 <section class="flex flex-col gap-3">
 	<Explainer text={t(`planning.${mode}.hint` as MessageKey)} />
 	{#if failed}
-		<div class="surface-well flex flex-wrap items-center gap-3 rounded-2xl px-4 py-3 text-sm" role="alert" data-testid="planning-failed">
+		<Card class="flex flex-wrap items-center gap-3 text-sm" role="alert" data-testid="planning-failed">
 			<span>{t('common.loadFailed')}</span>
 			<Button variant="outline" size="sm" onclick={load}>{t('common.retry')}</Button>
-		</div>
+		</Card>
 	{:else if !loaded}
 		<div class="skeleton-wait flex flex-col gap-2" role="status" aria-busy="true" aria-label={t('common.loading')} data-testid="planning-loading">
-			<Card loading aria-hidden="true" />
-			<Card loading aria-hidden="true" />
+			<Card loading />
+			<Card loading />
 		</div>
 	{:else if items.length === 0}<EmptyState title={t(`planning.${mode}.empty` as MessageKey)} icon={CircleCheck}>
 			{#if inboxHint > 0}<p data-testid="planning-inbox-hint">{inboxHint === 1 ? t('planning.today.inbox.one') : t('planning.today.inbox', { count: inboxHint })}</p>{/if}

@@ -769,6 +769,7 @@ export const de = {
 	'activity.kind.task.status_changed': 'Status geändert',
 	'activity.kind.task.moved': 'Aufgabe verschoben',
 	'activity.kind.task.planning_updated': 'Planung geändert',
+	'activity.kind.task.scheduled': 'Termin geändert',
 	'activity.kind.agent.claimed': 'Auftrag vom Runner übernommen',
 	'activity.kind.agent.released': 'Auftrag für den Runner freigegeben',
 	'activity.kind.agent.question': 'Runner hat eine Rückfrage gestellt',

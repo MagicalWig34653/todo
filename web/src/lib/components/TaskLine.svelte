@@ -9,6 +9,7 @@
 	import type { CardRef } from '#lib/cardRef.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
+	import { Status } from '#lib/components/ui/status/index.js';
 	import AssigneeChip from './AssigneeChip.svelte';
 	import TaskChips from './TaskChips.svelte';
 	import TaskMenu from './TaskMenu.svelte';
@@ -87,7 +88,7 @@
 </script>
 
 <li
-	class="group/row bg-card relative min-w-0 rounded-xl border p-3 shadow-card transition-colors hover:border-foreground/20"
+	class="group/row surface-module relative min-w-0 rounded-xl border border-transparent p-3 transition-colors hover:border-foreground/20"
 	data-testid={testid}
 	oncontextmenu={(e) => { e.preventDefault(); menuOpen = true; }}
 	onpointerdown={pressStart}
@@ -114,10 +115,8 @@
 					onclick={(e) => { if (pressed) { pressed = false; e.preventDefault(); return; } openCard(); }}
 				>{task.title}</button>
 				{#if task.status === 'in_progress' || task.status === 'in_review'}
-					<!-- Plain text with a dot, not a chip: it tells what is going on and is no control (the status sits in "⋯"). -->
-					<span class={['inline-flex items-center gap-1.5 text-xs font-medium', task.status === 'in_review' ? 'text-warning' : 'text-ui-accent-ink']} data-testid="task-status">
-						<span class="size-1.5 rounded-full bg-current" aria-hidden="true"></span>{t(`status.${task.status}` as MessageKey)}
-					</span>
+					<!-- Traffic light with its word, as plain text: it is no control (the status sits in "⋯"). -->
+					<Status state={task.status === 'in_review' ? 'waiting' : 'progress'} plain class="self-start sm:self-auto" data-testid="task-status">{t(`status.${task.status}` as MessageKey)}</Status>
 				{/if}
 			</div>
 			<AssigneeChip {task} />

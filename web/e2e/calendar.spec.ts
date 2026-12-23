@@ -221,12 +221,12 @@ test('version conflict (409) shows a German message and reloads', async () => {
 });
 
 test('month view lists the cards of the day', async () => {
-	await page.getByTestId('calendar-view-month').click();
+	await page.getByTestId('calendar-view').getByRole('button', { name: 'Monat', exact: true }).click();
 	await expect(page.getByTestId('calendar-month')).toBeVisible();
 	const cell = page.locator(`[data-testid="calendar-month-cell"][data-day="${berlinToday()}"]`);
 	await expect(cell.getByTestId('calendar-card').filter({ hasText: 'Geplante Karte' })).toBeVisible();
 	await page.screenshot({ path: `${SHOTS}/monat-1280.png` });
-	await page.getByTestId('calendar-view-week').click();
+	await page.getByTestId('calendar-view').getByRole('button', { name: 'Woche', exact: true }).click();
 });
 
 test('mobile layout stays usable', async () => {
