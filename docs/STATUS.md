@@ -39,6 +39,11 @@
 - Abnahme-Nachbesserung (22.12.): Kontingent-Kästen auf schmalen Breiten zu zweit, damit die Plätze auf dem ersten Handy-Bildschirm stehen; Pipeline-Link heißt „Jetzt“ (`/now`, Schlüssel `nav.seats` entfällt); beim Laden Platzhalter statt Textzeilen (`LoadingPlaceholder.svelte`); Bilder neu gegen den Stand von `main` mit dem neuen Design. `now-seats`, `navigation`, `pipeline-stage-one`, `pipeline-overview`, `seats*`, `nav-denksekunde` lokal grün.
 - Offen: Linos Blick auf die entfallene Zeile „Jetzt“ auf „Für dich“; Merge; Karte im Board nachtragen.
 
+## 22.12.2026: Übersicht im v2-Design (`6D4BB1C9`, f-5a71eaa0; kein Deploy)
+
+- Übersicht aus Katalogbausteinen (Punktschirm mit Woche/Monat/Jahr, Striche je Projekt, Ring), Handy/Tablet/Rechner; neu `ui/dial` und `donePerDay`.
+- Davor: Hellgrau als Standard-Hell (PR #254), Orange als Akzent mit fester Sprechtaste und Handy-Leiste.
+
 ## 22.12.2026: Bildansicht behält beim Blättern den Fokus; E2E auf `main` wieder grün (f-e04943fc; kein Deploy)
 
 - **Ursache:** `Dialog.svelte` führte seinen Öffnen-Effekt bei jedem Bildwechsel neu aus (`open` als Funktion `file !== null`), der Fokus sprang auf „Teilen“ und die Pfeiltasten taten nichts mehr (aus PR #103).

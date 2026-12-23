@@ -176,7 +176,7 @@
 	aria-busy={loading || undefined}
 	{...rest}
 >
-	<figcaption class="min-w-[7.5rem]">
+	<figcaption class="min-w-[min(7.5rem,100%)]">
 		<span class="block text-[4.25rem] leading-none font-extralight tracking-[-0.05em] tabular-nums">{loading || error ? '–' : value}</span>
 		<span class="text-screen-ink-2 text-[0.8125rem]">{label}</span>
 		{#if loading}<span class="sr-only" role="status">{t('common.loading')}</span>{/if}
