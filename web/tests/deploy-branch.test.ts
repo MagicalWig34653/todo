@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { deDeploy } from '../src/lib/i18n/de-deploy.js';
 import { branchPullable, fetchToBranch, reviewCardDraft, type BranchApi } from '../src/lib/deployBranch.js';
 import type { CompareFile } from '../src/lib/deploy.js';
 
@@ -167,6 +168,14 @@ describe('the agent connection of the project', () => {
 		await fetchToBranch(api, { target, repository: 'acme/beispiel', paths: ['about.php'], reviewCard: false });
 		expect(api.getHandoverConnection).not.toHaveBeenCalled();
 		expect(api.setTaskConnection).not.toHaveBeenCalled();
+	});
+});
+
+// Card D1F44114: no screen lets a person choose a connection on a card, so no message may send them there.
+describe('when the second try fails too', () => {
+	it('names only a way that exists', () => {
+		expect(deDeploy['deploy.branch.retryFailed']).not.toContain('Zuständig');
+		expect(deDeploy['deploy.branch.retryFailed']).toContain('ein Agent kann sie selbst übernehmen');
 	});
 });
 

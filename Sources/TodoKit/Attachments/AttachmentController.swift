@@ -115,6 +115,16 @@ struct AttachmentController: RouteCollection {
         do { return try await fileCore(req, preview: false) }
         catch { return Response(status: (error as? any AbortError)?.status ?? .internalServerError) }
     }
+    /// Session responses may be kept by the browser but are revalidated every time, so every use passes the
+    /// permission check; voice recordings and signed links are not kept at all (card 0192C7E4).
+    private static func matches(_ req: Request, _ tag: String) -> Bool {
+        req.headers.first(name: .ifNoneMatch)?.split(separator: ",").contains {
+            var value = $0.trimmingCharacters(in: .whitespaces)
+            if value.hasPrefix("W/") { value.removeFirst(2) }
+            return value == tag
+        } ?? false
+    }
+
     private func fileCore(_ req: Request, preview: Bool, view: Bool = false) async throws -> Response {
         // Signed agent link (get_attachment_download): no session, valid for this attachment until `exp`, GET only.
         var signed = false
@@ -130,13 +140,39 @@ struct AttachmentController: RouteCollection {
         guard !preview || a.mediaType.hasPrefix("image/") else { throw Abort(.unsupportedMediaType) }
         guard !view || a.mediaType == "application/pdf" else { throw Abort(.unsupportedMediaType) }
         let service = service(req)
-        let data = try await service.store(for: a).get(key: a.objectKey, db: req.db)
-        try service.validate(data, for: a)
+        let cacheable = !signed && !a.mediaType.hasPrefix("audio/")
+        let small = preview && req.query[String.self, at: "size"] == "small"
+        var headers = HTTPHeaders()
+        headers.replaceOrAdd(name: .cacheControl, value: signed ? "no-store" : cacheable ? "private, no-cache" : "private, no-store")
+        // The content of a completed attachment never changes, so its checksum is the validator.
+        let originalTag = "\"\(a.checksum)\""
+        let smallTag = "\"\(a.checksum)-s1\""
+        if cacheable {
+            let tag = small ? smallTag : originalTag
+            headers.replaceOrAdd(name: .eTag, value: tag)
+            if Self.matches(req, tag) { return Response(status: .notModified, headers: headers) }
+        }
+        var mediaType = a.mediaType
+        let data: Data
+        if small, let thumbnail = try await ThumbnailStore.thumbnail(for: a, service: service, db: req.db) {
+            data = thumbnail
+            mediaType = "image/jpeg"
+        } else {
+            // The original stands in for a missing small preview, under its own validator: a preview made later
+            // must not be hidden behind it.
+            if cacheable, small {
+                headers.replaceOrAdd(name: .eTag, value: originalTag)
+                if Self.matches(req, originalTag) {
+                    if let user { try await AttachmentService.authorize(a, user: user, db: req.db) }
+                    return Response(status: .notModified, headers: headers)
+                }
+            }
+            data = try await service.store(for: a).get(key: a.objectKey, db: req.db)
+            try service.validate(data, for: a)
+        }
         // Recheck after storage I/O so revoked access cannot reuse an earlier authorization.
         if let user { try await AttachmentService.authorize(a, user: user, db: req.db) }
-        var headers = HTTPHeaders()
-        headers.replaceOrAdd(name: .contentType, value: a.mediaType)
-        headers.replaceOrAdd(name: .cacheControl, value: signed ? "no-store" : "private, no-store")
+        headers.replaceOrAdd(name: .contentType, value: mediaType)
         if signed { headers.replaceOrAdd(name: "Referrer-Policy", value: "no-referrer") }
         headers.replaceOrAdd(name: "X-Content-Type-Options", value: "nosniff")
         // The sandbox CSP stops the browser's own PDF view; a PDF is no script carrier, nosniff and default-src 'none' stay.
@@ -176,6 +212,9 @@ func configureAttachments(_ app: Application) {
     app.migrations.add(CreateAttachmentSchema())
     app.migrations.add(AddAttachmentBlobStorage())
     app.migrations.add(AddAttachmentSuperseded())
+    app.migrations.add(CreateAttachmentThumbnails())
+    app.migrations.add(AddAttachmentTaskIndex())
+    app.lifecycle.use(ThumbnailBackfill())
     app.asyncCommands.use(AttachmentsCommandGroup(), as: "attachments")
     app.asyncCommands.use(CleanupAttachmentsCommand(), as: "cleanup-uploads")
 }
