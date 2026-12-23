@@ -1,5 +1,10 @@
 # Status
 
+## 23.12.2026: Punktschrift Doto im Grundgerüst (`92A55DE9`, f-04a811c8, Branch `brain/v2-catalog-dotfont`; kein Deploy)
+
+- `--font-dot` / `type-dot` in `routes/layout.css`, neuer Baustein `ui/dot-text`; Seitenkopf, Punkte-Display und Drehregler nutzen Doto, Lizenz in `web/static/licenses/`.
+- Offen (nicht Teil des Katalogs): große Zahlen, die Seiten selbst setzen (`costs/Verdict`, `costs/Tiles`, `now/NowTiles`, `dashboard/DashboardView`), und die Projektüberschrift in `ProjectPage`.
+
 ## 23.12.2026: Nach „Holen“ stimmt die Übergabe auch für die Rolle Bearbeiten (Karte `D1F44114`, f-f452b05d, Branch `brain/pull-followups-d1f44114`; kein Deploy)
 
 - **Ursache:** Die PWA las zur Übergabe die Verbindungsliste (nur Verwalten) und deutete die Ablehnung als „keine Verbindung“.
@@ -109,6 +114,7 @@
   - Leiste und Tafel nutzen den gemeinsamen Baustein `web/src/lib/theme/motion.css`: Tasten heben beim Überfahren an, senken beim Drücken ab und federn zurück; Zeilen geben beim Drücken nach; die Tagesanzeige füllt sich beim Laden Strich für Strich. „Bewegung reduzieren“ schaltet alles ab, auf Touch gibt es nur das Drücken.
   - Die eigene Tasten-Bewegung aus `layout.css` entfällt, damit es nur einen Baustein gibt. Die orange Sprechtaste (`ui/talk-key`, Karte `6D4BB1C9`) bewegt sich mit demselben Baustein, auch auf dem Handy.
   - Prüfung: `web/e2e/sidebar-floating.spec.ts` (Bewegungsfall zuerst rot, dann grün).
+- Nachbesserung nach Abnahme (23.12., Branch `brain/todolino-sidebar-abnahme`): Menü- und Projektzeilen, Glocke und die kleinen Tasten bei „Meine Projekte“ heben sich beim Überfahren und sinken beim Drücken (`tactile-row`); überfahrene Zeilen sind in Hell dunkler; ab 1280 px Geräteleiste 84 px mit 16 px Rand wie in der Vorlage, Tafel wie bisher 280 px (Vorlage 236: bei 236 und 256 fiel die Aufgabenzahl in Projektzeilen mit Markierung weg), Inhalt beginnt deshalb bei 404 px statt 360. Prüfungen: `web/tests/design-tokens.test.ts`, `web/e2e/sidebar-floating.spec.ts` (vorher rot).
 
 ## 22.12.2026: Überfahren wieder sichtbar (Karte `2BBC71DF`, f-111eef72; Branch `brain/todolino-sidebar-hover`, kein Deploy)
 

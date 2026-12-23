@@ -62,6 +62,13 @@ describe.each([
 		expect(contrast(t['device-well-hover'], t['device-well'])).toBeGreaterThanOrEqual(1.08);
 	});
 
+	/* Design template v2: in light a hovered row is darker than the body, clearly apart from the raised current row. */
+	it('a hovered row is clearly darker in light', () => {
+		if (dark) return;
+		for (const surface of ['device-top', 'device-bottom', 'device-key']) expect(contrast(t['device-hover'], t[surface] ?? tokens(':root')[surface]), surface).toBeGreaterThanOrEqual(1.25);
+		expect(contrast(t['device-well-hover'], t['device-well'])).toBeGreaterThanOrEqual(1.25);
+	});
+
 	it('accent text of every preset reads on every surface', () => {
 		for (const preset of ACCENT_PRESETS) {
 			const { ink } = accentTokens(preset.hex, dark);
