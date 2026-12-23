@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { firstOf, nearEnd, PAGE as LONG_PAGE } from '#lib/longList.js';
 	import { uniqueKeys } from '#lib/keys.js';
 	import { fade } from 'svelte/transition';
 	import { flip } from 'svelte/animate';
@@ -65,6 +66,10 @@
 		const open = showDone ? lane.tasks : lane.tasks.filter((x) => x.status !== 'done');
 		return onlyMine ? mineOnly(open, auth.user?.id, added) : open;
 	};
+	/** Cards drawn per lane so far (`longList`). */
+	let limits = $state<Record<string, number>>({});
+	const limitOf = (lane: Lane) => limits[lane.laneKey] ?? LONG_PAGE;
+	const showMore = (lane: Lane) => (limits[lane.laneKey] = limitOf(lane) + LONG_PAGE);
 	const laneTitle = (lane: Lane) => (lane.laneKey === 'none' ? t('board.noColumn') : lane.name);
 	const laneAdd = (lane: Lane) => real || lane.key === 'open';
 
@@ -479,10 +484,18 @@
 			</header>
 
 			<div class="flex min-h-12 flex-col gap-2" data-cards>
-				{#each visible(lane) as task (task.id)}
+				{#each firstOf(visible(lane), limitOf(lane), added) as task (task.id)}
 					<div animate:flip={{ duration: motionMs(200) }} in:fade={{ duration: motionMs(200) }} data-testid="board-card-motion">{@render card(lane, task)}</div>
 				{/each}
 				{#if cardIndicatorEnd(lane)}<div class="bg-ui-accent h-0.5 rounded-full" aria-hidden="true"></div>{/if}
+				{#if visible(lane).length > limitOf(lane)}
+					<!-- Finished cards only on request; open ones follow while scrolling. -->
+					{#key limitOf(lane)}
+						<div class="flex justify-center" {@attach lane.isDone ? undefined : nearEnd(() => showMore(lane))}>
+							<Button variant="ghost" size="sm" onclick={() => showMore(lane)} data-testid="lane-more">{t('common.more')}</Button>
+						</div>
+					{/key}
+				{/if}
 				{#if visible(lane).length === 0 && !drag}<p class="text-muted-foreground px-1 text-xs">{t('board.empty')}</p>{/if}
 			</div>
 
