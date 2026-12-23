@@ -6,7 +6,7 @@
 	import { api, ApiError, type BoardResponse, type CommandCard, type Project, type ProjectMode, type Task } from '#lib/api.js';
 	import type { DeployTarget } from '#lib/deploy.js';
 	import { type Display, type Grouping, type Sort } from '#lib/listLogic.js';
-	import { PROJECT_COLORS } from '#lib/boardLogic.js';
+	import { PROJECT_COLORS, withDescriptions } from '#lib/boardLogic.js';
 	import { can, isOwner, missingRole, roleOf } from '#lib/access.js';
 	import RoleChip from './RoleChip.svelte';
 	import ShareButton from './ShareButton.svelte';
@@ -172,7 +172,7 @@
 		}
 		if (my !== seq) return;
 		tasks = ts;
-		board = b;
+		board = withDescriptions(b, ts);
 		labelsByTask = withLabels ? labelsOf(ts) : {};
 		loaded = true;
 		keep(id, stamp);
@@ -190,8 +190,9 @@
 		const was = tasks;
 		const withLabels = wantLabels();
 		const stamp = viewStamp();
-		const [ts, b] = await Promise.all([api.listTasks(id, withLabels), api.projectBoard(id)]);
+		const [ts, lean] = await Promise.all([api.listTasks(id, withLabels), api.projectBoard(id)]);
 		if (my !== seq || id !== project.id || tasks !== was) return;
+		const b = withDescriptions(lean, ts);
 		if (!sameList(tasks, ts)) {
 			tasks = ts;
 			labelsByTask = withLabels ? labelsOf(ts) : {};

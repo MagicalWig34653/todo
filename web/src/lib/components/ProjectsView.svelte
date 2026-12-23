@@ -1,5 +1,8 @@
 <script lang="ts">
-	import type { Project } from '#lib/api.js';
+	import { onMount } from 'svelte';
+	import { api, type Project } from '#lib/api.js';
+	import { startLiveRefresh } from '#lib/liveRefresh.js';
+	import { rememberView, seenView, viewStamp } from '#lib/viewCache.js';
 	import { t } from '#lib/i18n/index.js';
 	import { readRecent } from '#lib/recentProjects.js';
 	import { workspace } from '#lib/workspace.svelte.js';
@@ -34,15 +37,26 @@
 	const treeHidden = $derived(ui.wide || (workspace.projects.length === 0 && workspace.teams.length === 0));
 	let sections: ReturnType<typeof ProjectSections> | undefined = $state();
 
-	$effect(() => {
-		attempt(() => workspace.ensureTasks());
-	});
-	/** Done and all tasks of a project; null until the tasks are there. */
-	function progress(projectID: string) {
-		if (!workspace.tasksLoaded) return null;
-		const own = workspace.tasks.filter((x) => x.projectID === projectID);
-		return { done: own.filter((x) => x.status === 'done').length, total: own.length };
+	/** Done and all tasks per project. The workspace list leaves out old finished cards, so this page reads them itself. */
+	type Counts = Record<string, { done: number; total: number }>;
+	let counts = $state<Counts | null>(seenView<Counts>('projects:progress') ?? null);
+	async function loadCounts() {
+		const stamp = viewStamp();
+		const next: Counts = {};
+		for (const x of await api.listTasks(undefined, false, { compact: true })) {
+			const c = (next[x.projectID] ??= { done: 0, total: 0 });
+			c.total++;
+			if (x.status === 'done') c.done++;
+		}
+		counts = next;
+		rememberView('projects:progress', next, stamp);
 	}
+	onMount(() => {
+		void attempt(loadCounts);
+		return startLiveRefresh(loadCounts);
+	});
+	/** null until the tasks are there. */
+	const progress = (projectID: string) => counts && (counts[projectID] ?? { done: 0, total: 0 });
 </script>
 
 <section class="mx-auto flex w-full max-w-3xl flex-col gap-4" data-testid="projects-view">

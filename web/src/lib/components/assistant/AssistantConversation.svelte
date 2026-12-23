@@ -174,7 +174,7 @@
 	const openQuestionCard = (q: Question) => q.taskID && openCard(q.taskID);
 	const taskCandidates = async () => {
 		const projectID = context.kind === 'none' ? undefined : (context.projectID ?? undefined);
-		return projectID ? (await api.listTasks(projectID)).map((x) => ({ id: x.id, title: x.title })) : [];
+		return projectID ? (await api.listTasks(projectID, false, { compact: true })).map((x) => ({ id: x.id, title: x.title })) : [];
 	};
 	function ask(text: string) {
 		send(text);

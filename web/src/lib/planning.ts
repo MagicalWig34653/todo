@@ -1,6 +1,11 @@
 import type { Page, PlanningTask, Recurrence, Task, TaskStatus } from './api.js';
 import { extrasPayload, NO_EXTRAS, type RecurrenceExtras } from './recurrence.js';
 
+/** Reads started this close together belong to one round (page opened, live hint). */
+const SAME_ROUND_MS = 500;
+/** The planning list read at `listAt` already covers the cards asked for at `cardsAt`: no second read is needed. */
+export const sameRound = (listAt: number, cardsAt: number): boolean => cardsAt - listAt < SAME_ROUND_MS;
+
 export const STATUSES: TaskStatus[] = ['open', 'in_progress', 'in_review', 'done'];
 export const PRIORITIES = [0, 1, 2, 3] as const;
 

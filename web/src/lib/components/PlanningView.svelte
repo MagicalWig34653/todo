@@ -5,7 +5,7 @@
 	import { t, type MessageKey } from '#lib/i18n/index.js';
 	import { startLiveRefresh, sameList } from '#lib/liveRefresh.js';
 	import { attempt, notice } from '#lib/notice.svelte.js';
-	import { browserTimeZone } from '#lib/planning.js';
+	import { browserTimeZone, sameRound } from '#lib/planning.js';
 	import { rememberView, seenView, viewStamp } from '#lib/viewCache.js';
 	import { ui } from '#lib/ui.svelte.js';
 	import { workspace } from '#lib/workspace.svelte.js';
@@ -26,10 +26,13 @@
 	/** The first load failed: the list says so (with "Erneut versuchen") instead of a false empty state. */
 	let failed = $state(false);
 	let seq = 0;
+	/** When the newest read of this list started. */
+	let askedAt = 0;
 
 	/** Only the newest answer counts; unchanged lists are not re-assigned (open details and drafts stay untouched). */
 	async function fetchItems() {
 		const mine = ++seq;
+		askedAt = Date.now();
 		const tz = browserTimeZone();
 		const asked = viewStamp();
 		const next = await (mode === 'today' ? api.today(tz) : mode === 'upcoming' ? api.upcoming(tz) : api.upNext(tz));
@@ -64,7 +67,8 @@
 		const tasks = workspace.tasks;
 		if (tasks === seenTasks) return;
 		seenTasks = tasks;
-		untrack(() => void refresh());
+		// Page opening and live hints read both at the same time; only cards asked for later can carry something new.
+		untrack(() => sameRound(askedAt, workspace.tasksAskedAt) || void refresh());
 	});
 	let seenTick = ui.changeTick;
 	$effect(() => {

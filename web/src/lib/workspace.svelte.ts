@@ -21,6 +21,9 @@ type Snapshot = {
 	prefs: Record<string, ProjectPrefs>; attention: CommandSummary | null; chatUnread: ChatUnread | null;
 };
 
+/** The account-wide list feeds counters and short lists: no descriptions, and finished cards only as far as "today" needs them. */
+const LEAN = { compact: true, doneLimit: 200 };
+
 /** Shared client state of the signed-in workspace: projects, all own tasks (for counts), teams, labels, filters. */
 class Workspace {
 	projects = $state<Project[]>([]);
@@ -60,6 +63,12 @@ class Workspace {
 	setAttention(summary: CommandSummary | null, askedAt = Date.now()) {
 		this.#attention = summary;
 		this.#attentionAskedAt = askedAt;
+	}
+	/** Pages that read the counters themselves (the start page); meanwhile the workspace does not ask for the same numbers. */
+	#attentionFeeds = 0;
+	feedAttention(): () => void {
+		this.#attentionFeeds++;
+		return () => void this.#attentionFeeds--;
 	}
 	/** The last reload of `attention` failed: the marks may be out of date (card 24F7DABC, acceptance round 1). */
 	attentionStale = $state(false);
@@ -168,13 +177,17 @@ class Workspace {
 	}
 	async reloadTasks() {
 		const gen = this.#gen;
-		const tasks = await api.listTasks();
+		const askedAt = Date.now();
+		const tasks = await api.listTasks(undefined, false, LEAN);
 		if (gen !== this.#gen) return;
+		this.tasksAskedAt = askedAt;
 		if (!sameList(this.tasks, tasks)) this.tasks = tasks;
 		this.#tasksAt = Date.now();
 		this.tasksLoaded = true;
 	}
 	#tasksAt = 0;
+	/** When the request behind `tasks` started; not reactive. */
+	tasksAskedAt = 0;
 	/** Opening a list view: the live refresh keeps `tasks` current, so only a missing or old copy is fetched again. */
 	async ensureTasks(maxAgeMs = 30_000) {
 		if (this.#tasksAt > 0 && Date.now() - this.#tasksAt < maxAgeMs) return;
@@ -193,7 +206,7 @@ class Workspace {
 	}
 	/** The big list starts only once the session is confirmed, so it does not slow down that answer on a thin connection. */
 	primeTasks() {
-		api.prime([() => api.listTasks()]);
+		api.prime([() => api.listTasks(undefined, false, LEAN)]);
 	}
 	async reloadTeams() {
 		const gen = this.#gen;
@@ -236,6 +249,7 @@ class Workspace {
 	}
 	/** Cheap list-view call: only the summary is used. A failure keeps the old marks but says so (`attentionStale`). */
 	async reloadAttention() {
+		if (this.#attentionFeeds > 0) return;
 		const gen = this.#gen;
 		const askedAt = Date.now();
 		try {
@@ -256,18 +270,20 @@ class Workspace {
 		const gen = this.#gen;
 		const askedAt = Date.now();
 		const stamp = viewStamp();
+		const feeds = this.#attentionFeeds > 0;
 		const was = { p: this.projects, t: this.tasks, m: this.teams, i: this.invitations };
 		const [projects, tasks, teams, summary] = await Promise.allSettled([
 			api.listProjects(),
-			api.listTasks(),
+			api.listTasks(undefined, false, LEAN),
 			Promise.all([api.listTeams(), api.teamInvitations()]),
-			api.commandCenter({ scope: 'account', view: 'list', limit: 1, updatesLimit: 1 }),
+			feeds ? null : api.commandCenter({ scope: 'account', view: 'list', limit: 1, updatesLimit: 1 }),
 			this.refreshPrefsIfChanged(),
 			this.reloadChatUnread()
 		]);
 		if (gen !== this.#gen) return;
 		if (projects.status === 'fulfilled' && this.projects === was.p && !sameList(this.projects, projects.value)) this.projects = projects.value;
 		if (tasks.status === 'fulfilled' && this.tasks === was.t) {
+			this.tasksAskedAt = askedAt;
 			if (!sameList(this.tasks, tasks.value)) this.tasks = tasks.value;
 			this.#tasksAt = Date.now();
 		this.tasksLoaded = true;
@@ -276,11 +292,11 @@ class Workspace {
 			if (!sameList(this.teams, teams.value[0])) this.teams = teams.value[0];
 			if (!sameList(this.invitations, teams.value[1])) this.invitations = teams.value[1];
 		}
-		if (summary.status === 'fulfilled') {
+		if (summary.status === 'fulfilled' && summary.value) {
 			if (JSON.stringify(this.#attention) !== JSON.stringify(summary.value.summary)) this.#attention = summary.value.summary;
 			this.#attentionAskedAt = askedAt;
 		}
-		if (this.attentionStale !== (summary.status === 'rejected')) this.attentionStale = summary.status === 'rejected';
+		if (!feeds && this.attentionStale !== (summary.status === 'rejected')) this.attentionStale = summary.status === 'rejected';
 		this.remember(stamp);
 	}
 	private async refreshPrefsIfChanged() {

@@ -10,6 +10,13 @@ export interface Lane extends BoardColumn {
 
 export const NO_COLUMN_KEY = 'none';
 
+/** The board is read without descriptions; its cards take them from the card list of the same read. */
+export function withDescriptions(board: BoardResponse, tasks: Task[]): BoardResponse {
+	const text = new Map(tasks.map((x) => [x.id, x.description]));
+	const fill = (list: Task[]) => list.map((x) => ({ ...x, description: text.get(x.id) ?? x.description }));
+	return { ...board, columns: board.columns.map((c) => ({ ...c, tasks: fill(c.tasks) })), unassigned: fill(board.unassigned) };
+}
+
 export function toLanes(board: BoardResponse): Lane[] {
 	const lanes: Lane[] = board.columns.map((c) => ({ ...c, laneKey: c.id ?? `status:${c.key ?? c.position}` }));
 	if (board.mode === 'columns' && board.unassigned.length > 0) {
