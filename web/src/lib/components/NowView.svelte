@@ -93,7 +93,7 @@
 			{#if data}
 				<span class="inline-flex flex-col items-start gap-1 @3xl:flex-row @3xl:items-center @3xl:gap-1.5" role="status" aria-live="polite">
 					<Badge variant="success" data-testid="now-live"><Radio class="size-3" aria-hidden="true" />{t('now.live')}</Badge>
-					<span class="text-muted-foreground text-[13px]" data-testid="now-asof">{t('now.asOf', { time: asOf })}</span>
+					<span class="text-muted-foreground text-[13px] tabular-nums" data-testid="now-asof">{t('now.asOf', { time: asOf })}</span>
 				</span>
 			{/if}
 		{/snippet}
