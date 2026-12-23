@@ -1,5 +1,5 @@
 <script lang="ts">
-	import DotMeter from '#lib/components/ui/DotMeter.svelte';
+	import { Ticks } from '#lib/components/ui/ticks/index.js';
 	import type { OverviewProject } from '#lib/api.js';
 	import { relativeWhen } from '#lib/cardRef.js';
 	import { cardDetail } from '#lib/cardDetail.svelte.js';
@@ -42,8 +42,8 @@
 
 {#snippet time(iso: string)}<time datetime={new Date(iso).toISOString()} title={iso}>{when(iso)}</time>{/snippet}
 
-<details class={['group rounded-xl border', quiet ? 'bg-transparent' : 'bg-card shadow-card']} {open} data-testid="now-project" data-project={p.projectID} data-quiet={quiet}>
-	<summary onclick={ontoggle} class="focus-visible:ring-ring/50 hover:bg-accent flex min-h-11 cursor-pointer items-start gap-2 rounded-xl px-3 py-2.5 outline-none focus-visible:ring-2 [&::-webkit-details-marker]:hidden">
+<details class={['group rounded-2xl', quiet ? 'surface-well' : 'surface-module']} {open} data-testid="now-project" data-project={p.projectID} data-quiet={quiet}>
+	<summary onclick={ontoggle} class="focus-visible:ring-ring/50 hover:bg-accent flex min-h-11 cursor-pointer items-start gap-2 rounded-2xl px-3 py-2.5 outline-none focus-visible:ring-2 [&::-webkit-details-marker]:hidden">
 		<ChevronRight class="text-muted-foreground mt-1 size-4 shrink-0 group-open:rotate-90" aria-hidden="true" />
 		<span class="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">
 			<span class="flex min-w-0 flex-1 basis-40 items-center gap-1.5">
@@ -67,12 +67,12 @@
 						{@const pct = percentOf(task)}
 						<li class="flex flex-col gap-1 py-2" data-testid="now-running-item">
 							<div class="flex flex-wrap items-center gap-2">
-								<button type="button" class="focus-visible:ring-ring/50 max-menu:min-h-10 rounded text-left text-sm font-semibold outline-none hover:underline focus-visible:ring-2 [overflow-wrap:anywhere]" onclick={() => cardDetail.open({ type: 'task', id: task.taskID })}>{task.title}</button>
+								<Button variant="link" class="h-auto max-w-full justify-start px-0 text-left text-foreground whitespace-normal [overflow-wrap:anywhere] max-menu:min-h-10" onclick={() => cardDetail.open({ type: 'task', id: task.taskID })}>{task.title}</Button>
 								<Badge class="max-w-full"><span class="truncate">{task.worker || t('now.noWorker')}</span></Badge>
 								<IdChip id={task.taskID} subtle />
 							</div>
 							{#if pct !== null}
-								<DotMeter percent={pct} aria-label={t('now.progress', { percent: pct })} />
+								<Ticks percent={pct} count={20} aria-label={t('now.progress', { percent: pct })} />
 							{/if}
 							<p class="text-muted-foreground line-clamp-3 text-[13px] [overflow-wrap:anywhere]">
 								{#if pct !== null}{t('now.percent', { percent: pct }) + ' · '}{/if}{#if task.lastProgress}{@render time(task.lastProgress.at)}{' · „' + previewText(task.lastProgress.note) + '“'}{:else}{t('now.noNote')}{/if}

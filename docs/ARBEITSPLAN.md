@@ -10,6 +10,10 @@ PR [#264](https://github.com/MagicalWig34653/todo/pull/264) offen, CI auf `9e048
 - Abnahme (23.12., `Needs changes`): Ladeplatzhalter (B6) und Schalter für die beiden Vollmacht-Optionen (B5, Rest im Katalog-Baustein `ui/checkbox`) sind umgesetzt, main mit Akzent `#ff4f1f` eingemergt (B4). Im Browser noch ungeprüft. Alle Bilder neu aufnehmen (Handy, Rechner; der Bildtest nimmt jetzt auch Tablet 820 px auf) und neben die Vorlage stellen (B2, B3).
 - Danach mergen (selbst, bei grüner CI) und E2E auf `main` ansehen. `AppearanceSettings` folgt nach dem Merge des Übersicht-Branches.
 
+## Checkpoint 22.12.2026 – Plätze/Jetzt/Brain/Fluss/Agenten im neuen Stil (`6C4D0654`, f-72ded959)
+
+Zweig `brain/v2-seats` (enthält `brain/v2-catalog`). Weiter: betroffene E2E, volle E2E, PR, CI, Merge, E2E auf `main`; kein Deploy.
+
 ## Checkpoint 22.12.2026 – Katalogbausteine (`92A55DE9`, f-04a811c8)
 
 Bausteine gebaut (siehe STATUS). Nächster Schritt: nach Merge von Board und Übersicht deren Bausteine (`check-toggle`, `count-screen`, `swatch`, `tabs`, `talk-key`) auf Katalogeintrag, Zustände und Zeile in GESTALTUNG prüfen.

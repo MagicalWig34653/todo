@@ -40,10 +40,10 @@
 {#if current}
 	<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 	<div class="flex min-w-0 flex-col gap-2" role="group" aria-label={t('card.gallery')} data-testid="card-gallery" {onkeydown}>
-		<div class="bg-muted relative flex min-h-48 items-center justify-center overflow-hidden rounded-xl border">
-			<button type="button" class="block max-w-full" aria-label={t('cc.detail.buildOpen')} data-testid="gallery-image-open" onclick={enlarge}>
+		<div class="surface-well relative flex min-h-48 items-center justify-center overflow-hidden rounded-xl">
+			<Button variant="ghost" class="block h-auto max-w-full shrink p-0" aria-label={t('cc.detail.buildOpen')} data-testid="gallery-image-open" onclick={enlarge}>
 				<img src={current.url} alt={current.label} class="max-h-[60vh] w-auto max-w-full object-contain" data-testid="gallery-image" />
-			</button>
+			</Button>
 			{#if many}
 				<Button variant="secondary" size="icon" class="absolute top-1/2 left-2 -translate-y-1/2 rounded-full opacity-90" aria-label={t('card.gallery.prev')} data-testid="gallery-prev" onclick={() => step(-1)}>
 					<ChevronLeft aria-hidden="true" />
@@ -63,15 +63,15 @@
 		{#if many}
 			<div class="flex gap-2 overflow-x-auto pb-1">
 				{#each images as image, i (image.id)}
-					<button
-						type="button"
-						class={['relative size-16 shrink-0 overflow-hidden rounded-lg border', i === index && 'ring-ui-accent ring-2']}
+					<Button
+						variant="ghost"
+						class={['surface-well size-16 overflow-hidden rounded-lg p-0', i === index && 'ring-ui-accent ring-2'].filter(Boolean).join(' ')}
 						aria-label={t('card.gallery.show', { label: image.label })}
 						aria-current={i === index}
 						onclick={() => (index = i)}
 					>
 						<img src={image.url} alt="" loading="lazy" class="size-full object-cover object-top" />
-					</button>
+					</Button>
 				{/each}
 			</div>
 		{/if}

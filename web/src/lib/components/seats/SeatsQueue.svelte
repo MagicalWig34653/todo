@@ -93,7 +93,7 @@
 <section class="flex min-w-0 flex-col gap-4" aria-label={t('seats.queue.title')} data-testid="seats-queue">
 	{#if done}<p class="text-success flex items-start gap-1.5 text-sm font-medium" role="status" data-testid="queue-done"><CircleCheck class="mt-0.5 size-4 shrink-0" aria-hidden="true" />{done}</p>{/if}
 	{#if failure}
-		<div class="border-destructive/40 bg-destructive/10 flex flex-col items-start gap-2 rounded-xl border px-3.5 py-2.5 text-sm" role="alert" data-testid="queue-error">
+		<div class="surface-module border-destructive text-destructive flex flex-col items-start gap-2 rounded-2xl border-l-4 px-4 py-2.5 text-sm" role="alert" data-testid="queue-error">
 			<p class="flex items-start gap-1.5"><TriangleAlert class="text-destructive mt-0.5 size-4 shrink-0" aria-hidden="true" />{failure.text}</p>
 			<Button variant="outline" size="sm" class="max-menu:h-10" disabled={!!pending} onclick={() => failure && wish(failure.entry, failure.action)}>{t('seats.queue.retry')}</Button>
 		</div>
@@ -102,8 +102,8 @@
 	{#if view.ranked.length > 0 || slot.state === 'starting'}
 		<div
 			class={[
-				'relative flex flex-col gap-1.5 rounded-xl border-2 border-dashed px-3.5 py-3 transition-colors',
-				over && dropAction ? 'border-ui-accent bg-ui-accent-soft' : slot.state === 'free' ? 'border-ui-accent/60 bg-ui-accent-soft/40' : 'border-border bg-muted/40'
+				'surface-well relative flex flex-col gap-1.5 rounded-2xl border-2 border-dashed px-4 py-3 transition-colors',
+				over && dropAction ? 'border-ui-accent !bg-ui-accent-soft' : slot.state === 'free' ? 'border-ui-accent/60' : 'border-transparent'
 			]}
 			role="group"
 			aria-labelledby="seats-queue-slot"
@@ -114,7 +114,7 @@
 			ondrop={drop}
 		>
 			<div class="flex flex-wrap items-center gap-2">
-				<Zap class="text-ui-accent-ink size-4 shrink-0" aria-hidden="true" />
+				<Zap class="text-ui-accent size-4 shrink-0" aria-hidden="true" />
 				<h3 id="seats-queue-slot" class="text-base font-semibold">{t('seats.queue.slot')}</h3>
 				{#if slot.state === 'free'}<Badge variant="success">{t('seats.queue.slotFree')}</Badge>
 				{:else if assignment && slot.state === 'busy'}<Badge variant="accent">{t('seats.instant.assigned')}</Badge>
@@ -124,7 +124,7 @@
 			{#if dragged}
 				<!-- Over the box, not instead of its text: the drop target keeps its size while a tile is dragged. -->
 				<p
-					class={['absolute inset-0 flex items-center justify-center rounded-[10px] px-3 text-center text-sm font-semibold', dropAction ? 'bg-ui-accent-soft/95 text-ui-accent-ink' : 'bg-muted/95 text-muted-foreground']}
+					class={['absolute inset-0 flex items-center justify-center rounded-[10px] px-3 text-center text-sm font-semibold', 'surface-module', dropAction ? 'text-foreground' : 'text-muted-foreground']}
 					aria-live="polite"
 					data-testid="queue-drop-hint"
 				>

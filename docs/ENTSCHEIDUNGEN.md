@@ -1290,6 +1290,12 @@ Konzept `docs/konzept-regelwerk.md`, noch nicht gebaut; F1–F7 darin entscheide
 - `ProjectSelectionPicker` behält seine zwei nativen Auswahlpunkte und steht nicht in `REBUILT`: Dem Katalog fehlt ein Auswahlpunkt; Schalter kommen aus `ui/switch`.
 - Grund: `tokens.css`, `motion.css`, `components/ui/` und `app/Panel` ändert nur die Katalog-Sitzung; `AppearanceSettings` folgt nach dem Merge des Übersicht-Branches (Auftrag).
 
+## 22.12.2026: Geöffnete Karte im Design v2 (Karte 34E75D5A, f-fbca1082)
+
+- Entscheidung: Die Reiter der Karte sind Katalog-Tasten mit `role="tab"` in einer Mulde; die gewählte Taste ist erhaben. Grund: Der Katalog hat noch keinen Reiter-Baustein, und `Segmented` trägt je Auswahl keine Prüfkennung.
+- Entscheidung: Eigene Beiträge der Unterhaltung sind wie die Haupttaste schwarz bzw. weiß, nicht in der Akzentfarbe. Grund: HITL 22.12. 20:58, Akzent nicht als kleiner Text auf Hell, Haupttasten schwarz/weiß.
+- Entscheidung: Der Status der Karte steht als Wort mit Ampelpunkt da. Grund: HITL 20:58, nie Farbe allein.
+
 ## 22.12.2026: Listen, Projekte, Suche und Eingang im Design v2 (Karte EFFE3B3A, f-93ee7811)
 
 - Die Seiten `TasksView`, `PlanningView`, `InboxView`, `ProjectsView` und `SearchView` nehmen nur Bausteine aus dem Katalog und stehen in `REBUILT`. Aufgabenzeilen (`TaskLine`), Seitenkopf und Projektbaum gehören dem Katalog bzw. mehreren Seiten und bleiben dort.
@@ -1302,6 +1308,13 @@ Konzept `docs/konzept-regelwerk.md`, noch nicht gebaut; F1–F7 darin entscheide
 - Bestätigt (Lino 22.12.2026): Hellgrau ist das Standard-Hell, die bisherigen Creme-Werte sind ein zusätzliches Design. Auswahl an der vorhandenen Stelle: Automatisch, Hellgrau, Creme, Dunkel.
 - Technisch entschieden: `colorScheme` bekommt den Wert `cream` (Kontoeinstellung, REST und MCP); `light` bedeutet ab jetzt Hellgrau, wer „Hell“ gewählt hatte, bekommt es ohne Umstellung.
 - Blasser Text ist dunkler als im Entwurf (`#505359` statt `#5a5d64`): auf dem Grau erreichte der Entwurf nur 4,31:1.
+
+## 22.12.2026: Plätze, „Jetzt“, Brain, Fluss-Ansicht, Agenten im neuen Stil (Karte 6C4D0654, f-72ded959)
+
+- Ampel je Platz: „arbeitet“ gelb (in Arbeit), „wartet“ auf dich signalgelb, „hängt“ und „wartet grundlos“ rot, frei grau. Aufträge: erfolgreich grün, fehlgeschlagen rot, wartend auf dich signalgelb, offen und abgebrochen grau. Grund: Farbvorgabe Lino 22.12. 20:58, immer mit Zeichen und Wort.
+- Zu spät und Fehler nutzen `destructive`, nie den orangen Akzent. Grund: dieselbe Vorgabe.
+- Die Tasten der Fluss-Ansicht sind Katalog-Tasten, ihre mehrzeilige Form steht weiter im Stil der Ansicht (global benannte Klassen). Grund: die Anordnung ist geprüft und soll gleich bleiben.
+- Der Zweig enthält die noch nicht gemergten Bausteine aus `brain/v2-catalog` (Status, Schalter, Ticks, Rundanzeige u. a.). Grund: ohne sie hätte die Seite eigene Teile gebraucht; die Dateien selbst wurden hier nicht geändert.
 
 ## 22.12.2026: Orange als Akzent, Status als Ampel
 

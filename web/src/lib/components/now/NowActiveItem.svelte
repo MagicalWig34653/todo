@@ -1,11 +1,12 @@
 <script lang="ts">
-	import DotMeter from '#lib/components/ui/DotMeter.svelte';
+	import { Ticks } from '#lib/components/ui/ticks/index.js';
 	import type { NowActive } from '#lib/api.js';
 	import { cardDetail } from '#lib/cardDetail.svelte.js';
 	import { t } from '#lib/i18n/index.js';
 	import { dueInfo, lifeSignText, percentOf, sinceText } from '#lib/now.js';
 	import { previewText } from '#lib/previewText.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
+	import { Button } from '#lib/components/ui/button/index.js';
 	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
 	import CalendarClock from '@lucide/svelte/icons/calendar-clock';
 	import Terminal from '@lucide/svelte/icons/terminal';
@@ -22,7 +23,7 @@
 </script>
 
 <li
-	class={['flex min-w-0 flex-col', compact ? 'gap-1 py-2.5' : 'bg-card shadow-card gap-2 rounded-xl border p-3.5']}
+	class={['flex min-w-0 flex-col', compact ? 'gap-1 py-2.5' : 'surface-module gap-2 rounded-2xl p-4']}
 	data-testid={testid}
 	data-kind={item.kind}
 >
@@ -34,9 +35,9 @@
 	<h4 class={['font-semibold [overflow-wrap:anywhere]', compact ? 'text-sm' : 'text-base leading-snug']}>
 		{#if item.kind === 'task' && item.taskID}
 			{@const id = item.taskID}
-			<button type="button" class="focus-visible:ring-ring/50 max-menu:min-h-10 w-full rounded text-left outline-none hover:underline focus-visible:ring-2" onclick={() => cardDetail.open({ type: 'task', id })}>
-				<span class="line-clamp-3">{item.title}</span>
-			</button>
+			<Button variant="link" class="h-auto w-full justify-start px-0 text-left text-foreground whitespace-normal [overflow-wrap:anywhere] max-menu:min-h-10 text-[length:inherit] leading-snug" onclick={() => cardDetail.open({ type: 'task', id })}>
+				<span class="line-clamp-3 min-w-0">{item.title}</span>
+			</Button>
 		{:else}
 			<span class="line-clamp-3">{item.title}</span>
 		{/if}
@@ -46,7 +47,7 @@
 	{/if}
 	{#if pct !== null}
 		<div class={['flex items-center gap-2', !compact && 'mt-auto pt-0.5']}>
-			<DotMeter class={['min-w-0 flex-1', compact && '[--dot-on:var(--muted-foreground)]'].filter(Boolean).join(' ')} percent={pct} aria-label={t('now.progress', { percent: pct })} />
+			<Ticks class="min-w-0 flex-1" percent={pct} count={20} aria-label={t('now.progress', { percent: pct })} />
 			<span class="text-xs font-semibold tabular-nums" aria-hidden="true">{t('now.percent', { percent: pct })}</span>
 		</div>
 	{/if}
@@ -56,7 +57,7 @@
 		<span>{lifeSignText(item, ref)}</span>
 		{#if due}
 			<span
-				class={['inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-medium', due.overdue ? 'border-red-700/40 bg-red-700/10 font-semibold text-red-700 dark:border-red-300/40 dark:bg-red-400/15 dark:text-red-300' : 'text-foreground']}
+				class={['inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-medium', due.overdue ? 'border-destructive/40 bg-destructive/10 font-semibold text-destructive' : 'text-foreground']}
 				data-testid="{testid}-due"
 				data-overdue={due.overdue}
 			>
