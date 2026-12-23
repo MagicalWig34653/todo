@@ -1,0 +1,50 @@
+# Temporary: red and green proof for card 06072E95 (no free test slot on the Mac). Removed before the merge.
+name: Temporary calendar month check
+on:
+  push:
+    branches: [brain/calendar-month-06072e95]
+permissions:
+  contents: read
+  packages: read
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      E2E_WEB_ROOT: ${{ github.workspace }}/web/build
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 0
+      - uses: docker/login-action@74a5d142397b4f367a81961eba4e8cd7edddf772 # v3.4.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      - run: cd web && npm ci && npx playwright install --with-deps chromium
+      - name: The new tests fail against the calendar on main
+        run: |
+          git checkout origin/main -- web/src
+          (cd web && npm run build)
+          for t in 'kalender: phone and tablet' 'kalender: from 1280'; do
+            if E2E_GREP="$t" scripts/e2e-ci.sh ghcr.io/magicalwig34653/todo-backend:edge analysis-pages:chromium; then
+              echo "expected a red run for: $t"; exit 1
+            fi
+          done
+          git checkout HEAD -- web/src
+      - name: Unit tests, type check and build with the change
+        run: cd web && npm run check && npx vitest run && npm run build
+      - name: Affected specs with the change
+        env:
+          E2E_PICTURES: ${{ runner.temp }}/pictures
+        run: scripts/e2e-ci.sh ghcr.io/magicalwig34653/todo-backend:edge analysis-pages:chromium calendar:chromium phone-calendar:chromium
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: pictures
+          path: ${{ runner.temp }}/pictures
+          if-no-files-found: ignore
+          retention-days: 3
