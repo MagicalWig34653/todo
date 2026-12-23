@@ -181,8 +181,10 @@ test('pictures: light and dark at four widths, with and without a deploy target'
 		for (const [width, height] of [[390, 844], [768, 1000], [1280, 800], [1600, 900]]) {
 			await page.setViewportSize({ width, height });
 			for (const [name, projectID] of [['with-target', withTarget], ['without-target', without]]) {
-				await open(projectID);
-				await expect(page.getByTestId('task-item').first()).toBeVisible();
+				// By address: the project remembers the view chosen last.
+				await page.goto(`/project/${projectID}/board`);
+				await expect(page.getByTestId('board')).toBeVisible();
+				await expect(page.getByTestId('view-switch')).toBeVisible();
 				await waitForStableVisuals(page);
 				await page.screenshot({ path: `${shots}/view-switch-${name}-${width}-${scheme}.png` });
 			}
