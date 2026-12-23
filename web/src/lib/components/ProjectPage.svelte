@@ -418,7 +418,7 @@
 
 <!-- The board fills the window (its columns scroll); every other view is as long as its content. -->
 <div class="flex min-h-0 flex-1 flex-col" data-fill={shownView === 'board' ? '' : undefined}>
-	<header class="mb-3.5 flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
+	<header data-testid="project-page-head" class="mb-3.5 flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
 		<div class="min-w-0 flex-1 basis-64">
 			{#if trail.length || ui.wide}
 				{@const parent = trail[trail.length - 1]}
