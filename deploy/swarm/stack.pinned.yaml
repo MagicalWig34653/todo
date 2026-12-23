@@ -17,6 +17,8 @@ x-backend: &backend
     DB_NAME: ${DB_NAME:-todo}
     DB_USER: ${DB_USER:-todo}
     DB_PASSWORD_FILE: /run/secrets/db_password
+    # Database connections per replica (empty: 32). Replicas x this value must stay below MariaDB max_connections.
+    DB_CONNECTIONS: ${DB_CONNECTIONS:-}
     BOOTSTRAP_TOKEN_FILE: /run/secrets/bootstrap_token
     ATTACHMENT_STORAGE: ${ATTACHMENT_STORAGE:-}
     ATTACHMENT_MAX_BYTES: ${ATTACHMENT_MAX_BYTES:-}

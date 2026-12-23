@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Todolino API
-  version: 0.2.0
+  version: 0.3.0
   description: 'Implemented health, AuthController and PlanningController API. Other areas are maintained
     in separate contracts/<area>.yaml files.
 
@@ -513,7 +513,12 @@ paths:
       tags:
         - Planning
       description: Unpaginated, ordered by createdAt then id. A valid projectID filters results after
-        visibility validation. An invalid UUID query value is ignored by the current backend.
+        visibility validation. An invalid UUID query value is ignored by the current backend. 0.3.0 (card 0192C7E4,
+        additive, all optional) - compact=true sends description as an empty string (read the card for it);
+        doneLimit=N keeps only the N last changed finished tasks and sends their total in X-Done-Total;
+        status=done&limit&offset pages finished tasks, last changed first (limit and offset are only valid with
+        status=done, otherwise 400 invalid_limit). JSON GET answers carry a weak ETag (If-None-Match, 304),
+        Cache-Control private, no-cache, Server-Timing, and are compressed on request (not /v1/auth, /oauth).
       responses:
         '200':
           description: Success
@@ -530,6 +535,11 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
       parameters:
+        - { name: compact, in: query, required: false, schema: { type: boolean } }
+        - { name: doneLimit, in: query, required: false, schema: { type: integer, minimum: 0, maximum: 500 } }
+        - { name: status, in: query, required: false, schema: { type: string, enum: [open, in_progress, in_review, done] } }
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 500 } }
+        - { name: offset, in: query, required: false, schema: { type: integer, minimum: 0 } }
         - name: projectID
           in: query
           required: false
