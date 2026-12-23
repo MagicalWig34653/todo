@@ -28,6 +28,7 @@
 - [Gegen Flackern: Daten zentral frisch halten statt je Ansicht (05.12.2026, Karte 82DC34E0)](#gegen-flackern-daten-zentral-frisch-halten-statt-je-ansicht-05122026-karte-82dc34e0)
 - [Nach einer Aktion stimmen Zähler und Name sofort (05.12.2026, Karte 82DC34E0, Nachforderung)](#nach-einer-aktion-stimmen-zähler-und-name-sofort-05122026-karte-82dc34e0-nachforderung)
 - [Exporte ohne Oberflächennutzung gelöscht, auch wenn Tests sie prüfen (05.12.2026, Karte F3B8C445)](#exporte-ohne-oberflächennutzung-gelöscht-auch-wenn-tests-sie-prüfen-05122026-karte-f3b8c445)
+- [Die Rolle Bearbeiten erfährt nur die Verbindung der Prüfkarte (23.12.2026, Karte D1F44114)](#23122026-die-rolle-bearbeiten-erfährt-nur-die-verbindung-der-prüfkarte-karte-d1f44114)
 - [Auch das Holen ohne GitHub-App startet vom zuletzt hochgeladenen Stand (23.12.2026, Karte C9EAE63B)](#23122026-auch-das-holen-ohne-github-app-startet-vom-zuletzt-hochgeladenen-stand-karte-c9eae63b)
 - [Holen startet vom zuletzt hochgeladenen Stand und wartet nie auf das Hochladen (22.12.2026, Karte E5A5DEC2)](#22122026-holen-startet-vom-zuletzt-hochgeladenen-stand-und-wartet-nie-auf-das-hochladen-karte-e5a5dec2)
 - [UX-Umbau Schritt 6: Einstellungen in 10 Seiten (05.12.2026, Karte CA6A7FE4)](#ux-umbau-schritt-6-einstellungen-in-10-seiten-05122026-karte-ca6a7fe4)
@@ -1356,6 +1357,13 @@ Konzept `docs/konzept-regelwerk.md`, noch nicht gebaut; F1–F7 darin entscheide
 - Die große, dünne Seitenüberschrift gilt für alle Seiten (ein `PageHeader`, keine zweite Fassung). Grund: jede Sache gibt es in der Oberfläche einmal.
 
 - Nachtrag 23.12. (Abnahme f-412741f9): Liste/Board/Graph steht neben den Projektreitern statt im Kopf, weil es nur zum Reiter „Aufgaben“ gehört. Der Assistent nimmt unter 1024 px den ganzen Bildschirm ein; daneben blieben auf dem Tablet rund 90 px für das Projekt.
+
+## 23.12.2026: Die Rolle Bearbeiten erfährt nur die Verbindung der Prüfkarte (Karte D1F44114)
+
+- **Entscheidung:** Die Übergabe entscheidet der Server. `GET /v1/projects/{id}/handover-connection` (Rolle Bearbeiten) nennt genau eine Verbindung (ID und Name): die zuletzt genutzte mit `tasks:write`. Die Liste `GET .../connections` bleibt bei Verwalten.
+- **Grund:** Die PWA las als Bearbeiten die Liste (403) und meldete „keine Verbindung“. Nur den Text zu ändern hätte die Übergabe weiter verhindert; die Liste freizugeben hätte Besitzer und Rechte aller Verbindungen offengelegt. Der Name der Verbindung steht ohnehin auf der Karte.
+- **Kann die PWA nicht fragen** (Netz, Serverfehler), sagt sie, dass die Übergabe nicht geklappt hat, und bietet einen neuen Versuch. „Keine Verbindung“ steht nur da, wenn der Server das geantwortet hat.
+- **Kein MCP-Werkzeug:** Agenten legen ihre Karten selbst an und brauchen diese Auswahl nicht.
 
 ## 23.12.2026: Sprungknöpfe der Einstellungen brechen um; E2E in Actions (Karte D4415A81, f-55fc57ff)
 
