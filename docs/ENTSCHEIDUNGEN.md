@@ -1315,6 +1315,13 @@ Konzept `docs/konzept-regelwerk.md`, noch nicht gebaut; F1–F7 darin entscheide
 - Technisch entschieden: `colorScheme` bekommt den Wert `cream` (Kontoeinstellung, REST und MCP); `light` bedeutet ab jetzt Hellgrau, wer „Hell“ gewählt hatte, bekommt es ohne Umstellung.
 - Blasser Text ist dunkler als im Entwurf (`#505359` statt `#5a5d64`): auf dem Grau erreichte der Entwurf nur 4,31:1.
 
+## 22.12.2026: Plätze, „Jetzt“, Brain, Fluss-Ansicht, Agenten im neuen Stil (Karte 6C4D0654, f-72ded959)
+
+- Ampel je Platz: „arbeitet“ gelb (in Arbeit), „wartet“ auf dich signalgelb, „hängt“ und „wartet grundlos“ rot, frei grau. Aufträge: erfolgreich grün, fehlgeschlagen rot, wartend auf dich signalgelb, offen und abgebrochen grau. Grund: Farbvorgabe Lino 22.12. 20:58, immer mit Zeichen und Wort.
+- Zu spät und Fehler nutzen `destructive`, nie den orangen Akzent. Grund: dieselbe Vorgabe.
+- Die Tasten der Fluss-Ansicht sind Katalog-Tasten, ihre mehrzeilige Form steht weiter im Stil der Ansicht (global benannte Klassen). Grund: die Anordnung ist geprüft und soll gleich bleiben.
+- Der Zweig enthält die noch nicht gemergten Bausteine aus `brain/v2-catalog` (Status, Schalter, Ticks, Rundanzeige u. a.). Grund: ohne sie hätte die Seite eigene Teile gebraucht; die Dateien selbst wurden hier nicht geändert.
+
 ## 22.12.2026: Orange als Akzent, Status als Ampel
 
 - Bestätigt (Lino 22.12.2026, 20:58): Hauptakzent ist `#ff4f1f` für alle, die eigene Wahl bleibt; Status als Ampel, das Rot kühler und dunkler als der Akzent. Sprechtaste orange.

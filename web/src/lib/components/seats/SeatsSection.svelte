@@ -79,7 +79,7 @@
 			<SharedSeatsBlock block={primary} {ref} primary />
 		{:else if snapshot}
 			{#if mode === 'stale'}
-				<div class="bg-warning-soft text-warning-ink border-warning/40 mb-4 flex items-start gap-2 rounded-xl border px-3.5 py-2.5 text-sm" role="status" data-testid="seats-stale">
+				<div class="surface-module text-warning-ink border-warning mb-4 flex items-start gap-2 rounded-2xl border-l-4 px-4 py-2.5 text-sm" role="status" data-testid="seats-stale">
 					<TriangleAlert class="mt-0.5 size-4 shrink-0" aria-hidden="true" />
 					<p><span class="font-semibold">{lastReportText(snapshot.updatedAt, ref)}</span> {t('seats.staleNote')}</p>
 				</div>
@@ -91,7 +91,7 @@
 				</p>
 			{/if}
 			{#if idle}
-				<p class="border-red-700/40 bg-red-700/10 text-red-700 dark:border-red-300/40 dark:bg-red-400/15 dark:text-red-300 mb-4 flex items-start gap-2 rounded-xl border p-3 text-sm [overflow-wrap:anywhere]" role="status" data-testid="seats-idle-with-work">
+				<p class="surface-module text-destructive border-destructive mb-4 flex items-start gap-2 rounded-2xl border-l-4 px-4 py-3 text-sm [overflow-wrap:anywhere]" role="status" data-testid="seats-idle-with-work">
 					<OctagonAlert class="size-4 shrink-0" aria-hidden="true" />{idle}
 				</p>
 			{/if}

@@ -1,9 +1,8 @@
 # Arbeitsplan
 
-## Checkpoint 22.12.2026: Übersicht im v2-Design (`6D4BB1C9`, f-5a71eaa0)
+## Checkpoint 22.12.2026 – Plätze/Jetzt/Brain/Fluss/Agenten im neuen Stil (`6C4D0654`, f-72ded959)
 
-- Hellgrau (PR #254) und die orange Sprechtaste mit Handy-Leiste (PR #262) sind eigene PRs; die Übersicht liegt auf `brain/6d4bb1c9-dashboard-build`.
-- Weiter: PR der Übersicht, CI, Merge, E2E auf `main` abwarten; kein Deploy. Offen als Nebenbefund: Werkzeugleiste und Ansichts-Reiter eines Projekts sind am Handy bei 200 % Schrift breiter als 320 px.
+Zweig `brain/v2-seats` (enthält `brain/v2-catalog`). Weiter: betroffene E2E, volle E2E, PR, CI, Merge, E2E auf `main`; kein Deploy.
 
 ## Checkpoint 22.12.2026 – Katalogbausteine (`92A55DE9`, f-04a811c8)
 
@@ -12,11 +11,6 @@ Bausteine gebaut (siehe STATUS). Nächster Schritt: nach Merge von Board und Üb
 ## Checkpoint 22.12.2026 – Design v2, Grundlage (`9C1AE0C6`, f-7c821217)
 
 Grundlage und Komponentenkatalog stehen (siehe STATUS). Nächster Schritt: Übersicht und Board auf den Katalog umbauen und in `web/tests/catalog-rules.test.ts` (`REBUILT`) eintragen.
-
-## Checkpoint 22.12.2026: Übersicht mit Widgets (`6D4BB1C9`, f-c493c7b0)
-
-- Branch `brain/6d4bb1c9-dashboard-build`: PR 1 Daten, PR 2 Oberfläche, PR 3 Gestaltung (Schriften und Punktziffern; mit `brain/app-design-foundation` abgleichen, das dieselben Schriften app-weit einführt).
-- Prüfen: `swift test --filter 'Dashboard|Preferences|MCPAccount|CommandCenter'`, `npx vitest run`, `scripts/web-check.sh dashboard`.
 
 ## Checkpoint 22.12.2026 – Gestaltung der ganzen App, Grundlage (f-7e01a5b0)
 
@@ -28,6 +22,11 @@ Zweig `brain/app-design-foundation`: Tokens, Schriften, Bausteine, Tests ([GESTA
 
 Karte `3C7CD471`, f-74f1adb9, Branch `k8/regelwerk-konzept`. Nur Konzept: `docs/konzept-regelwerk.md`, Prototyp, Bilder und PDF unter `design/regelwerk/` (Neubau: `PW_ROOT=<Checkout mit node_modules> node design/regelwerk/render.mjs`). Kein Produktcode. Stand 22.12.2026: Review `D0511D7D` von Lino angenommen, Konzept nach `main` übernommen (PR #66). Nächstes: Umsetzungsschritte aus Abschnitt 8 mit Variante A; noch nicht gebaut.
 
+
+## Checkpoint 22.12.2026: Übersicht im v2-Design (`6D4BB1C9`, f-5a71eaa0)
+
+- Hellgrau (PR #254) und die orange Sprechtaste mit Handy-Leiste (PR #262) sind eigene PRs; die Übersicht liegt auf `brain/6d4bb1c9-dashboard-build`.
+- Weiter: PR der Übersicht, CI, Merge, E2E auf `main` abwarten; kein Deploy. Offen als Nebenbefund: Werkzeugleiste und Ansichts-Reiter eines Projekts sind am Handy bei 200 % Schrift breiter als 320 px.
 
 ## Checkpoint 22.12.2026 – Holen: sofort, ohne Zurücksetzen (`E5A5DEC2`, f-be13c562)
 
