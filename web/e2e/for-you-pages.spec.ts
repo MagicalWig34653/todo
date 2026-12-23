@@ -84,7 +84,7 @@ test('a slow first load shows placeholders, a failed one says so and can be repe
 	await page.setViewportSize({ width: 390, height: 844 });
 	let release = () => {};
 	const gate = new Promise<void>((done) => (release = done));
-	await page.route('**/v1/for-you?*', async (route) => {
+	await page.route('**/v1/feed?*', async (route) => {
 		await gate;
 		await route.continue();
 	});
@@ -93,14 +93,14 @@ test('a slow first load shows placeholders, a failed one says so and can be repe
 	await pictures('laden', 'Während des Ladens stehen Platzhalter unter der Überschrift.', [SIZES[2]]);
 	release();
 	await expect(page.getByTestId('for-you-loading')).toHaveCount(0);
-	await page.unroute('**/v1/for-you?*');
+	await page.unroute('**/v1/feed?*');
 
-	await page.route('**/v1/for-you?*', (route) => route.fulfill({ status: 500, json: {} }));
+	await page.route('**/v1/feed?*', (route) => route.fulfill({ status: 500, json: {} }));
 	await page.goto('/for-you');
 	const failed = page.getByTestId('for-you-failed');
 	await expect(failed).toBeVisible();
 	await pictures('ladefehler', 'Der Ladefehler wird gesagt, „Erneut versuchen“ lädt neu.', [SIZES[2]]);
-	await page.unroute('**/v1/for-you?*');
+	await page.unroute('**/v1/feed?*');
 	await failed.getByRole('button', { name: 'Erneut versuchen' }).click();
 	await expect(page.getByText('Alles ruhig')).toBeVisible();
 	await expect(failed).toHaveCount(0);
