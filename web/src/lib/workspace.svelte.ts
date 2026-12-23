@@ -11,8 +11,15 @@ import { KEYS, readJSON, writeJSON } from './localPrefs.js';
 import { collectAll } from './planning.js';
 import { sameList } from './liveRefresh.js';
 import { projectColor } from './boardLogic.js';
-import { forgetViews } from './viewCache.js';
+import { forgetViews, rememberView, seenView, viewStamp } from './viewCache.js';
+import { forgetHandled } from './handled.js';
 import { descendantIDs, modeOfPrefs, MAX_APPLY_SUBPROJECTS, defaultPrefs, displayChangeToPrefs, favoriteProjects, hasLegacyState, importLegacyState, prefsToDisplay, applyPrefsChange, savePrefs } from './projectState.js';
+
+/** The sidebar and list data as last seen, painted at once on the next start (card 2ECC9F8C). */
+type Snapshot = {
+	projects: Project[]; tasks: Task[]; teams: Team[]; invitations: TeamMembership[]; labels: Label[]; filters: SavedFilter[];
+	prefs: Record<string, ProjectPrefs>; attention: CommandSummary | null; chatUnread: ChatUnread | null;
+};
 
 /** Shared client state of the signed-in workspace: projects, all own tasks (for counts), teams, labels, filters. */
 class Workspace {
@@ -100,6 +107,7 @@ class Workspace {
 		directory.reset();
 		overviewFilters.reset();
 		forgetViews();
+		forgetHandled();
 		this.projects = [];
 		this.tasks = [];
 		this.teams = [];
@@ -125,12 +133,28 @@ class Workspace {
 		this.#inflight = 0;
 	}
 
+	/** Paints the workspace from the device copy; every part is still fetched again. */
+	restore() {
+		const s = seenView<Snapshot>('workspace');
+		if (!s) return;
+		[this.projects, this.tasks, this.teams, this.invitations, this.labels, this.filters] = [s.projects, s.tasks, s.teams, s.invitations, s.labels, s.filters];
+		this.prefs = s.prefs;
+		this.chatUnread = s.chatUnread;
+		this.setAttention(s.attention, 0);
+		this.projectsLoaded = this.tasksLoaded = this.prefsLoaded = true;
+	}
+	private remember(stamp: number) {
+		if (!this.projectsLoaded || !this.tasksLoaded) return;
+		const { projects, tasks, teams, invitations, labels, filters, prefs, chatUnread } = this;
+		rememberView('workspace', { projects, tasks, teams, invitations, labels, filters, prefs, attention: this.#attention, chatUnread } satisfies Snapshot, stamp);
+	}
+
 	async reloadProjects() {
 		const gen = this.#gen;
 		try {
 			const projects = await api.listProjects();
 			if (gen !== this.#gen) return;
-			this.projects = projects;
+			if (!sameList(this.projects, projects)) this.projects = projects;
 			this.projectsLoaded = true;
 			this.projectsFailed = false;
 		} catch (e) {
@@ -142,7 +166,7 @@ class Workspace {
 		const gen = this.#gen;
 		const tasks = await api.listTasks();
 		if (gen !== this.#gen) return;
-		this.tasks = tasks;
+		if (!sameList(this.tasks, tasks)) this.tasks = tasks;
 		this.#tasksAt = Date.now();
 		this.tasksLoaded = true;
 	}
@@ -227,6 +251,7 @@ class Workspace {
 	async refreshLive() {
 		const gen = this.#gen;
 		const askedAt = Date.now();
+		const stamp = viewStamp();
 		const was = { p: this.projects, t: this.tasks, m: this.teams, i: this.invitations };
 		const [projects, tasks, teams, summary] = await Promise.allSettled([
 			api.listProjects(),
@@ -252,6 +277,7 @@ class Workspace {
 			this.#attentionAskedAt = askedAt;
 		}
 		if (this.attentionStale !== (summary.status === 'rejected')) this.attentionStale = summary.status === 'rejected';
+		this.remember(stamp);
 	}
 	private async refreshPrefsIfChanged() {
 		if (this.#inflight > 0) return;
@@ -308,7 +334,9 @@ class Workspace {
 		this.#deferredAt = gen;
 		await api.whenQuiet();
 		if (gen !== this.#gen) return;
+		const stamp = viewStamp();
 		await Promise.allSettled([this.reloadTeams(), this.ensureMeta(), this.reloadAttention(), this.reloadChatUnread()]);
+		if (gen === this.#gen) this.remember(stamp);
 	}
 
 	/** Moves values that older PWA versions kept in localStorage to the server, once per start while any remain. */

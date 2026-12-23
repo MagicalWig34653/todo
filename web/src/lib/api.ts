@@ -8,6 +8,7 @@ import type { BatchResponse } from './reviewBulk.js';
 import type { ReviewVariant } from './reviewVariants.js';
 import type { BrainAuditItem, BrainMandate } from './brainMandate.js';
 import type { PipelineStepName, PlanDecisionInput, RetryInput, TaskPipeline } from './pipeline.js';
+import { noteWrite, withoutHandled } from './handled.js';
 import type { PipelineSettings, SettingsPatch } from './pipelineSettings.js';
 import type { ContinueInput, StartInput } from './pipelineExecution.js';
 import type { UpdateWebhook, WebhookDelivery, WebhookSettings } from './webhook.js';
@@ -1506,17 +1507,22 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 		if (method !== 'GET') {
 			shared.clear();
 			writes++;
-			return send<T>(method, path, body, bearer, extraHeaders, signal).finally(() => {
-				writes++;
-				shared.clear();
-			});
+			return send<T>(method, path, body, bearer, extraHeaders, signal)
+				.then((result) => {
+					noteWrite(method, path, body, result);
+					return result;
+				})
+				.finally(() => {
+					writes++;
+					shared.clear();
+				});
 		}
-		if (bearer || extraHeaders || signal) return send<T>(method, path, body, bearer, extraHeaders, signal);
+		if (bearer || extraHeaders || signal) return send<T>(method, path, body, bearer, extraHeaders, signal).then(withoutHandled);
 		const hit = shared.get(path);
 		if (hit && hit.expires > Date.now()) {
 			hit.primed = false;
 			if (hit.expires !== Infinity) shared.delete(path);
-			return hit.promise.then((v) => copy(v as T));
+			return hit.promise.then((v) => withoutHandled(copy(v as T)));
 		}
 		const entry = { promise: undefined as unknown as Promise<unknown>, primed: priming, expires: Infinity };
 		entry.promise = freshRead<T>(path).finally(() => {
@@ -1526,7 +1532,7 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 		});
 		shared.set(path, entry);
 		if (priming) entry.promise.catch(() => shared.get(path) === entry && shared.delete(path));
-		return entry.promise as Promise<T>;
+		return (entry.promise as Promise<T>).then(withoutHandled);
 	}
 
 	async function send<T>(
