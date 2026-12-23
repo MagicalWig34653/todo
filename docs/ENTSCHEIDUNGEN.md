@@ -1423,3 +1423,8 @@ Die Fortschrittsstriche standen unten in „Details“ und am Handy hinter „We
 - Das Punkte-Display setzt Rot und Grün selbst auf die Werte für Schwarz, auch im hellen Design.
 - Die Voreinstellung wird über `--accent-default` gemalt, nicht als fester Hex-Wert; nur so greift P3 trotz Inline-Stil.
   Ein gespeicherter Vorgabe-Name zählt mehr als die zwischengespeicherte Farbe, damit das alte Orange nicht als eigene Wahl hängen bleibt.
+
+## 23.12.2026: Textfeld bleibt 36 px hoch (Karte 9C1AE0C6, f-19da4f06)
+
+- Textfeld (`ui/input`) und Auswahlfeld sind gleich hoch (36 px); `component-catalog.spec.ts` prüft das.
+- Grund: Filterleisten setzen beide nebeneinander, am Handy drückt jeder Pixel das Ergebnis unter die untere Leiste; Auftrag („Textfeld bleibt 36 px“). Auch die flache Form (`flat`, Board) ist 36 px.

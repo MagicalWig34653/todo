@@ -1,13 +1,11 @@
 # Status
 
-## 23.12.2026: Handy-Tests der v2-Grundlage, PR #258 noch offen (`9C1AE0C6`, f-576fa50f; kein Deploy)
+## 23.12.2026: Handy-Tests der v2-Grundlage, PR #258 (`9C1AE0C6`, f-19da4f06; kein Deploy)
 
-- Branch `brain/todolino-v2-phone-rows`, lokal (nicht gepusht): `origin/main` mit #271 eingemergt. #265 hatte das Textfeld wieder auf 40 px (`h-10`) gesetzt; im Merge bleibt es bei 36 px (`h-9`) wie das Auswahlfeld.
-- Katalog-Vergleichsbilder: liegen auf dem Stand von `main` und müssen nach diesem letzten Merge neu erzeugt werden (ein Durchlauf davor war auf macOS und Linux mit je 18/18 grün).
-- Geprüft nach dem letzten Merge: vitest 1830/1830, svelte-check 0 Fehler. Nicht geprüft: Katalogtests, `overview-filter` und `settings-pages`.
-- Blocker: schwere Läufe kamen wegen der `sparsam`-Warteschlange (rund 20 Wartende) nicht dran; ein Wartender wird hier nach 20 Minuten beendet und verliert den Platz.
-- Nächster Schritt, in einem `sparsam`-Lauf: Katalogtests mit `--update-snapshots=all` (macOS; Linux im Image `mcr.microsoft.com/playwright:v1.65.0-noble`, Checkout per `tar` durch stdin, das externe Volume ist nicht einhängbar) und `E2E_NATIVE=<App> scripts/web-check.sh overview-filter settings-pages`. Dann committen, pushen, #258 bei grüner CI mergen, E2E auf `main` mit Laufnummer belegen.
-- `pipeline-overview.spec.ts:162` (webkit) gehört nicht zur Grundlage: schon rot in Lauf 51135708733 (76f5ebb2, #250, vor #252), grün in 51195380702 (467e6b7a).
+- Beide Handy-Tests (`overview-filter.spec.ts:598`, `settings-pages.spec.ts:151`, früher :150) waren schon vor #258 auf `main` grün (E2E-Läufe 51319756744, 51327371367, 51347915976); der Einstellungs-Test wurde mit `1f6a3c37` repariert.
+- Aus #258 fehlte nur noch: Textfeld 36 px wie das Auswahlfeld (`ui/input`, auch flache Form), Test dazu in `component-catalog.spec.ts`; Katalogbilder macOS und Linux neu.
+- Nachweis vor dem Push: vitest 2297/2297, svelte-check 0 Fehler, Katalog macOS und Linux nach dem Erneuern grün; `overview-filter` und `settings-pages` grün auf dem Stand vor dem letzten Merge.
+- Weitere rote E2E auf `main` (nicht Teil dieser Karte): `calendar.spec.ts:114` und `phone-calendar.spec.ts:97` (Tagesansicht am Rechner durch `8f5abd92`, behoben mit `1c3cfcab`, in 51347915976 grün); `pipeline-overview.spec.ts:162` (webkit, seit #250 wechselnd rot: Hinweis erscheint nicht, Ursache offen); in 51347915976 `mobile-wide-card.spec.ts:251` (30-s-Zeitlimit) und `sidebar-floating.spec.ts:125` (gedrückte Zeile 2 px statt 1 px tiefer).
 
 ## 22.12.2026: „Für dich“ im neuen Design (`5ED46CE1`, f-b9cde45b, Branch `brain/v2-for-you`; kein Deploy)
 
