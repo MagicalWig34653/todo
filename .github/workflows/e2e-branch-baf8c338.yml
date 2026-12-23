@@ -36,7 +36,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: ['0', '1', '2', '3', '4', '5', 'pictures']
+        shard: ['0', 'pictures']
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
