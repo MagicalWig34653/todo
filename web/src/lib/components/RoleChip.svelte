@@ -13,6 +13,6 @@
 	const title = $derived(owner ? t('access.youOwnerTitle') : t('access.youRoleTitle', { role: roleName, help: t(`access.roleHelp.${role}` as MessageKey) }));
 </script>
 
-<span class="bg-muted text-foreground/80 inline-flex h-6 items-center gap-1 rounded-full px-2 text-xs font-medium" {title} data-testid="role-chip">
+<span class="bg-muted text-foreground/80 inline-flex h-6 items-center gap-1 rounded-tag px-2 text-xs font-medium" {title} data-testid="role-chip">
 	<ShieldCheck class="size-3.5" aria-hidden="true" />{label}
 </span>

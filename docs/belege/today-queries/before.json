@@ -1,0 +1,65 @@
+{
+ "today": {
+  "p50_ms": 482.3,
+  "max_ms": 597.9,
+  "bytes": 53776,
+  "queries": 1033,
+  "sha256": "6c4f48e6b54e"
+ },
+ "upcoming": {
+  "p50_ms": 353.2,
+  "max_ms": 443.4,
+  "bytes": 254457,
+  "queries": 1033,
+  "sha256": "bcd67ec70155"
+ },
+ "up_next": {
+  "p50_ms": 1022.9,
+  "max_ms": 1513.9,
+  "bytes": 1425810,
+  "queries": 2260,
+  "sha256": "5559cb7d9cec"
+ },
+ "board": {
+  "p50_ms": 197.9,
+  "max_ms": 394.4,
+  "bytes": 380489,
+  "queries": 268,
+  "sha256": "7ca7e9a0b0dc"
+ },
+ "overview_now": {
+  "p50_ms": 569.8,
+  "max_ms": 800.7,
+  "bytes": 273616,
+  "queries": 118,
+  "sha256": "b2a47fb88170"
+ },
+ "feed": {
+  "p50_ms": 58.0,
+  "max_ms": 168.1,
+  "bytes": 26838,
+  "queries": 36,
+  "sha256": "fb432a4a47f3"
+ },
+ "tasks": {
+  "p50_ms": 195.7,
+  "max_ms": 220.6,
+  "bytes": 3884880,
+  "queries": 17,
+  "sha256": "d97c7960eddd"
+ },
+ "command_center": {
+  "p50_ms": 487.7,
+  "max_ms": 535.6,
+  "bytes": 19699,
+  "queries": 82,
+  "sha256": "782a7f7c686d"
+ },
+ "opened_together_ms": {
+  "tasks": 410,
+  "command_center": 832,
+  "overview_now": 641,
+  "today": 1309,
+  "today_again": 1171
+ }
+}
