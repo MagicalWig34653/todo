@@ -34,9 +34,10 @@ Design-Bibliothek; Farben, Schrift und Bewegung nur über die gemeinsamen Variab
 | Zahlenzeilen | `stat-list` |
 | Seitenkopf | `page-header` |
 | Kürzel | `avatar` |
+| Erklärung zu Seite oder Abschnitt | `explainer` |
 | Leerer Zustand | `empty-state` |
 
-`menu-item`, `dialog`, `empty-state`, `page-header` und `avatar` reichen noch auf die Dateien in `components/app/` weiter (eine Umsetzung, zwei
+`menu-item`, `dialog`, `empty-state`, `page-header`, `avatar` und `explainer` reichen noch auf die Dateien in `components/app/` weiter (eine Umsetzung, zwei
 Importwege). Sie ziehen beim Umbau der Seiten um.
 
 **Katalogseite:** `/catalog` im Entwicklungsserver (`npm run dev`), jeder Baustein mit seinen Zuständen und Beispielcode.
@@ -118,3 +119,19 @@ Die bisherigen Entwürfe unter [konzepte/todolino-gestaltung/zielbilder](konzept
 [konzepte/todolino-gestaltung/karten.md](konzepte/todolino-gestaltung/karten.md) zeigen Aufteilung und Bereiche; Optik und
 Bausteine gelten nach diesem Dokument. Als Nächstes bauen Übersicht und Board mit dem Katalog. Die Übersicht mit Widgets
 hat ihr eigenes Konzept ([konzepte/dashboard-widgets.md](konzepte/dashboard-widgets.md)). Das Logo ist ein eigener Auftrag.
+
+## Akzent und Status (Lino 22.12.2026, 20:58)
+
+- **Akzent `#ff4f1f`** ist der Standard für alle (Voreinstellung `orange`), die Wahl je Konto bleibt: Fokus, Auswahl,
+  Schalter, Fortschritt. Schrift auf Orange ist dunkel; als kleine Schrift auf Hell steht statt Orange `#15161a`.
+  Hauptknöpfe bleiben schwarz bzw. weiß.
+- **Sprechtaste** fest orange, unabhängig von der Wahl: `#ff7d50` → `#f0410f`, Kante `#9c2604`, Zeichen weiß.
+- **Status als Ampel**, nie nur über Farbe (immer Wort, Form oder Symbol):
+
+| Status | Hell und Creme | Dunkel |
+|---|---|---|
+| Grün: fertig, läuft gut (`--ok`) | `#0c5c30` | `#5fd08a` |
+| Gelb: in Arbeit, wartet auf dich (Fläche `--signal`, Schrift `--warn`) | `#ffc81f`, `#6e4400` | `#ffc81f` |
+| Rot: zu spät, Fehler (Schrift `--bad`, Punkte `--alert`) | `#9f1239`, `#b4123c` | `#ff7a93`, `#f0476a` |
+| Grau: offen (`--text-3`, `--dot-off`) | `#505359` (Creme `#4d4e52`) | `#9fa0a5` |
+

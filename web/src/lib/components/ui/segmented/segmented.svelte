@@ -50,7 +50,7 @@
 	{#each options as option (option.value)}
 		<button
 			type="button"
-			class="text-text-2 hover:text-foreground data-[state=hover]:text-foreground aria-pressed:text-foreground tactile-flat relative h-[38px] min-w-0 truncate rounded-xl px-3 text-sm font-medium aria-pressed:font-semibold disabled:pointer-events-none"
+			class="text-text-2 hover:text-foreground data-[state=hover]:text-foreground aria-pressed:text-foreground tactile-flat relative h-[38px] pointer-coarse:h-11 min-w-0 truncate rounded-xl px-3 text-sm font-medium aria-pressed:font-semibold disabled:pointer-events-none"
 			aria-pressed={option.value === value}
 			data-testid={option.testid}
 			disabled={disabled || loading || option.disabled}

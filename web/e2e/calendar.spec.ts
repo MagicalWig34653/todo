@@ -114,7 +114,7 @@ test.beforeAll(async ({ browser }) => {
 test('week view shows planned, due and conflict cards with text', async () => {
 	// UX step 3: the calendar is the display "Kalender" of "Aufgaben".
 	await expect(page.getByTestId('view-heading')).toHaveText('Aufgaben');
-	await expect(page.getByTestId('tasks-display-calendar')).toHaveAttribute('aria-pressed', 'true');
+	await expect(page.getByRole('group', { name: 'Darstellung' }).getByRole('button', { name: 'Kalender' })).toHaveAttribute('aria-pressed', 'true');
 	await expect(page.getByTestId('calendar-day-head')).toHaveCount(7);
 	await expect(column().getByTestId('calendar-due')).toContainText('Frist: Karte nach Frist');
 	await expect(card('Karte nach Frist').getByTestId('calendar-conflict')).toHaveText('Nach der Frist');

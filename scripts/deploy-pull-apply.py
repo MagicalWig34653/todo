@@ -5,7 +5,9 @@ or the agent runs this (or does the same by hand), then pushes and opens the PR.
 
   deploy-pull-apply.py REPO [--author "Name <mail>"] [--base REF] < answer.json
 
-The answer may be a merged one (the `files` of all pages, the last `branch` and `commitMessage`). The script refuses an answer with
+The answer may be a merged one (the `files` of all pages, the last `branch` and `commitMessage`). The branch starts at what was last uploaded (`startCommits` of the answer), so that
+commits of the base that were never uploaded are not set back; for a merged answer keep the `startCommits` of all pages together.
+The script refuses an answer with
 ok=false, paths that leave the repo or touch .git, symlinks on the way, a dirty working tree and a branch name outside server/*.
 An existing branch name gets -2, -3, ... Exit code 0: JSON {"branch", "commit", "files"} on stdout; 2: refused; 3: nothing to commit.
 """
@@ -36,6 +38,19 @@ def safe_relative(path):
     return all(p not in ("", ".", "..") for p in parts) and parts[0].lower() != ".git" and ".git" not in [p.lower() for p in parts]
 
 
+def start_of(repo, base, uploaded):
+    """Card C9EAE63B, the rule of the pull request route (E5A5DEC2): the oldest common base of `base` and the uploaded commits.
+    A commit that is not part of `base` says nothing about it; in a shallow clone that cannot be told, so it is refused."""
+    start = base
+    shallow = run(repo, "rev-parse", "--is-shallow-repository").strip() == "true"
+    for ref in uploaded:
+        if git(repo, "cat-file", "-e", ref + "^{commit}").returncode != 0:
+            if shallow: refuse(f"uploaded commit {ref[:8]} is missing in this shallow clone: run git fetch --unshallow first")
+        elif git(repo, "merge-base", "--is-ancestor", ref, base).returncode == 0:
+            start = run(repo, "merge-base", start, ref).strip()
+    return start
+
+
 def main(argv):
     args, author, base = [], None, None
     it = iter(argv)
@@ -58,6 +73,9 @@ def main(argv):
     branch, message = answer.get("branch") or "", answer.get("commitMessage") or ""
     if not re.fullmatch(r"server/[a-z0-9][a-z0-9-]{0,60}-\d{4}-\d{2}-\d{2}", branch): refuse("unexpected branch name")
     if not message.strip(): refuse("empty commit message")
+    uploaded = answer.get("startCommits") or []
+    if not isinstance(uploaded, list) or not all(isinstance(c, str) and re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", c) for c in uploaded):
+        refuse("startCommits must be full commit ids")
     # Everything is checked and decoded before the repo is touched.
     decoded = []
     for f in files:
@@ -70,6 +88,7 @@ def main(argv):
     if base and git(repo, "rev-parse", "--verify", "--quiet", "--end-of-options", base + "^{commit}").returncode != 0: refuse("unknown base")
     base_sha = run(repo, "rev-parse", "--verify", "--end-of-options", base + "^{commit}").strip() if base else None
     if run(repo, "status", "--porcelain").strip(): refuse("the working tree is not clean")
+    start_sha = start_of(repo, base_sha or run(repo, "rev-parse", "--verify", "HEAD").strip(), uploaded) if uploaded else base_sha
     ignored = git(repo, "check-ignore", "--no-index", "--stdin", "-z", input="\0".join(p for p, _ in decoded).encode() + b"\0")
     if ignored.stdout.strip(b"\0"): refuse("a path is ignored by git: " + ignored.stdout.split(b"\0")[0].decode(errors="replace"))
     name, n = branch, 1
@@ -77,7 +96,7 @@ def main(argv):
         n += 1; name = f"{branch}-{n}"
     previous = run(repo, "rev-parse", "--abbrev-ref", "HEAD").strip()
     if previous == "HEAD": previous = run(repo, "rev-parse", "HEAD").strip()
-    run(repo, "switch", "-c", name, *([base_sha] if base_sha else []))
+    run(repo, "switch", "-c", name, *([start_sha] if start_sha else []))
     written, created_dirs = [], []
     try:
         for path, data in decoded:
