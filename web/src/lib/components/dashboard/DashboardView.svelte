@@ -30,7 +30,6 @@
 	import { Ticks } from '#lib/components/ui/ticks/index.js';
 	import SystemStatusBar from '../overview/SystemStatusBar.svelte';
 	import DashboardWidget from './DashboardWidget.svelte';
-	import { workspace } from '#lib/workspace.svelte.js';
 	import ForYouWidget from './ForYouWidget.svelte';
 
 	/**
