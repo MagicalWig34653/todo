@@ -41,6 +41,16 @@ const REBUILT = [
 	'lib/components/help/ManualPage.svelte',
 	'lib/components/help/ShortcutList.svelte',
 	'lib/components/help/StartPage.svelte',
+	'lib/components/deploy/DeployComparison.svelte',
+	'lib/components/deploy/DeployDiffPanel.svelte',
+	'lib/components/deploy/DeployFileStatus.svelte',
+	'lib/components/deploy/DeployLockBox.svelte',
+	'lib/components/deploy/DeployPhpStorm.svelte',
+	'lib/components/deploy/DeployPlans.svelte',
+	'lib/components/deploy/DeployTab.svelte',
+	'lib/components/deploy/DeployTakenOver.svelte',
+	'lib/components/deploy/DeployTargets.svelte',
+	'lib/components/deploy/GitHubRepositories.svelte',
 	'lib/components/ProjectBoard.svelte',
 	'lib/components/ProjectPage.svelte',
 	...SETTINGS_PAGES,
@@ -122,6 +132,11 @@ describe('rebuilt pages use the catalog only', () => {
 // Modules, wells and section labels come from the catalog and the surface utilities, not from a page's own box.
 it.each(SETTINGS_PAGES)('%s draws no card of its own and no orange text link', (page) => {
 	expect(read(page)).not.toMatch(/\bbg-card\b|\bshadow-card\b|\btext-ui-accent-ink\b/);
+});
+
+// Orange belongs to the talk key alone (card 3B035C44). WaitingDeploys belongs to "Für dich" and the overview.
+it.each(REBUILT.filter((p) => /\/deploy\//.test(p)))('%s uses no accent colour', (page) => {
+	expect(read(page).match(/ui-accent[\w-]*|'accent'|variant="accent"/g) ?? []).toEqual([]);
 });
 
 it('no catalog component carries a fixed colour', () => {

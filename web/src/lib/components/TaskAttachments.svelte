@@ -14,6 +14,11 @@
 	import FileText from '@lucide/svelte/icons/file-text';
 	import FileViewer from './files/FileViewer.svelte';
 	import FoldToggle from './files/FoldToggle.svelte';
+	import { firstOf, nearEnd } from '#lib/longList.js';
+	import { rememberView, seenView, viewStamp } from '#lib/viewCache.js';
+
+	/** A card may carry hundreds of files; only the first tiles are drawn, more follow as the end comes near (card 2ECC9F8C). */
+	const TILES = 24;
 
 	/** `readOnlyReason`: without edit rights the list stays, the upload is replaced by this reason. */
 	/**
@@ -42,6 +47,8 @@
 	/** IDs whose full name was tapped open. */
 	let expanded = $state(new Set<string>());
 	const groups = $derived(splitSuperseded(shown));
+	let limit = $state(TILES);
+	const more = () => (limit += TILES);
 	/** Shortened per list, so two names that would look alike stay in full (card 6E62CE6E). */
 	const names = $derived.by(() => {
 		const short = shortNames(items.map((a) => a.filename), 22);
@@ -56,9 +63,14 @@
 		if (ok) await onchanged?.();
 	}
 
+	/** The list as last seen is on screen at once; the fresh answer replaces it only when it differs. */
+	const viewKey = () => `attachments:${taskID}`;
 	async function load() {
+		const stamp = viewStamp();
 		try {
-			items = await api.listAttachments(taskID);
+			const next = await api.listAttachments(taskID);
+			rememberView(viewKey(), next, stamp);
+			if (!sameList(items, next)) items = next;
 			loadFailed = false;
 		} catch (e) {
 			loadFailed = true;
@@ -71,8 +83,13 @@
 	const taskKey = $derived(taskID);
 	$effect(() => {
 		void taskKey;
-		loaded = false;
-		untrack(() => attemptLoad(load));
+		untrack(() => {
+			const seen = seenView<Attachment[]>(viewKey());
+			items = seen ?? [];
+			loaded = seen !== undefined;
+			limit = TILES;
+			attemptLoad(load);
+		});
 	});
 	onMount(() =>
 		startLiveRefresh(async () => {
@@ -136,7 +153,7 @@
 			<Card class="flex h-full flex-col rounded-xl p-1.5 text-xs">
 			<Button variant="ghost" class="block h-auto w-full p-0" tabindex={-1} aria-label={`${t('files.view')}: ${a.filename}`} onclick={() => (viewing = a)}>
 				{#if isImage(a.mediaType)}
-					<img src={api.attachmentPreviewURL(a.id)} alt={t('attachments.preview', { name: a.filename })} class="h-24 w-full rounded-lg object-cover" loading="lazy" />
+					<img src={api.attachmentThumbURL(a.id)} alt={t('attachments.preview', { name: a.filename })} class="h-24 w-full rounded-lg object-cover" loading="lazy" />
 				{:else}
 					<span class="surface-well text-muted-foreground flex h-24 items-center justify-center gap-1 rounded-lg"><FileText class="size-6" aria-hidden="true" /><span class="font-semibold">PDF</span></span>
 				{/if}
@@ -171,8 +188,13 @@
 	{/snippet}
 	{#snippet list()}
 	<ul class="flex flex-wrap gap-2" data-testid="attachments-list">
-		{#each groups.current as a (a.id)}{@render tile(a)}{/each}
+		{#each firstOf(groups.current, limit) as a (a.id)}{@render tile(a)}{/each}
 	</ul>
+	{#if groups.current.length > limit}
+		<div {@attach nearEnd(more)}>
+			<Button variant="outline" size="sm" data-testid="attachments-more" onclick={more}>{t('common.more')}</Button>
+		</div>
+	{/if}
 	{#if groups.superseded.length > 0}
 		<details class="surface-well rounded-xl" data-testid="attachments-superseded">
 			<summary class="text-muted-foreground cursor-pointer px-2 py-1.5 text-xs font-medium">{t('attachments.supersededGroup', { count: groups.superseded.length })}</summary>

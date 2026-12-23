@@ -142,6 +142,7 @@
 - [22.12.2026: Gestaltung der ganzen App, Grundlage (f-7e01a5b0)](#22122026-gestaltung-der-ganzen-app-grundlage-karte-gestaltung-der-ganzen-app-f-7e01a5b0)
 - [22.12.2026: Überfahren nutzt überall die Fläche `hover` (Karte 2BBC71DF)](#22122026-überfahren-nutzt-überall-die-fläche-hover-karte-2bbc71df)
 - [22.12.2026: Eine „erledigt“-Zeile je erledigter Karte im PWA-Projekt-Chat (Karte 6CE66748)](#22122026-eine-erledigt-zeile-je-erledigter-karte-im-pwa-projekt-chat-karte-6ce66748)
+- [23.12.2026: Deploy-Reiter im neuen Design (Karte 1115D023)](#23122026-deploy-reiter-im-neuen-design-karte-1115d023)
 
 ## Bestätigte Nutzervorgaben
 
@@ -1356,6 +1357,16 @@ Konzept `docs/konzept-regelwerk.md`, noch nicht gebaut; F1–F7 darin entscheide
 - Die Tasten der Fluss-Ansicht sind Katalog-Tasten, ihre mehrzeilige Form steht weiter im Stil der Ansicht (global benannte Klassen). Grund: die Anordnung ist geprüft und soll gleich bleiben.
 - Der Zweig enthält die noch nicht gemergten Bausteine aus `brain/v2-catalog` (Status, Schalter, Ticks, Rundanzeige u. a.). Grund: ohne sie hätte die Seite eigene Teile gebraucht; die Dateien selbst wurden hier nicht geändert.
 
+## 23.12.2026: Deploy-Reiter im neuen Design (Karte 1115D023)
+
+- Entscheidung:
+  - Punkte-Display zwischen Übertragen-Leiste und Dateiliste: Zahl der unterschiedlichen Dateien, je ein beschrifteter Punktebalken (Neu, Geändert, Nur Server, Gesperrt, Konflikt in Gelb), gezählt wie die Zeilen. Am Handy ohne Punktefeld, damit Taste und erste Datei im ersten Bild bleiben.
+  - Zielwahl und Dateifilter sind Katalog-Tasten in einer Mulde, nicht der Baustein `segmented`: lange Zielnamen und fünf Filter mit Zahlen müssen umbrechen statt abzuschneiden.
+  - Die Taste zum Schreiben auf Produktiv bleibt gefüllt rot (aus den gemeinsamen Farbwerten).
+  - `WaitingDeploys` liegt zwar in `components/deploy/`, gehört aber zu „Für dich“, Übersicht und Zentrale und wird mit diesen Seiten umgebaut.
+  - Nachtrag (f-48e16229): Kein Orange auf der Deploy-Seite. Verweise stehen in der Textfarbe, „Nur Server“, „Wiederherstellen“ und „Test“ als umrandete Marke, Auswahl und Fokus neutral. Grund: Maßstab der Board-Politur (3B035C44, „Orange nur für die Sprechtaste“).
+- Grund: Vorlage v2 (Punkte und Gerät) bei unveränderten Funktionen.
+
 ## 22.12.2026: Orange als Akzent, Status als Ampel
 
 - Bestätigt (Lino 22.12.2026, 20:58): Hauptakzent ist `#ff4f1f` für alle, die eigene Wahl bleibt; Status als Ampel, das Rot kühler und dunkler als der Akzent. Sprechtaste orange.
@@ -1399,6 +1410,19 @@ Konzept `docs/konzept-regelwerk.md`, noch nicht gebaut; F1–F7 darin entscheide
 
 - Die Sprungknöpfe am Handy dürfen umbrechen (`whitespace-normal`). Grund: „Daten & Datenschutz“ schob bei 320 px und 200 % Schrift die Seite seitlich (`voice-privacy` rot).
 - Volle E2E für PR #264 lief in GitHub Actions mit einem vorübergehenden Branch-Workflow, der vor dem Merge entfernt wurde. Grund: lokal kein Testplatz, und für main gab es kein veröffentlichtes Image.
+
+
+## 23.12.2026: Ohne Ladezeiten und ohne Springen (Karte 2ECC9F8C, f-f07ce472)
+
+- Jede Seite wird zuerst aus dem letzten Stand gezeichnet (`viewCache`), auch nach eigenen Aktionen; der frische Stand ersetzt nur Geändertes. Grund: Bisher verwarf jede Aktion alle Seiten, danach lud jeder Klick von vorn.
+- Beantwortete Fragen, entschiedene Reviews und Gelöschtes werden aus jeder Serverantwort herausgenommen (`handled.ts`), ältere Fassungen von Aufgaben und Projekten per `version` aktualisiert. Grund: Eine vor der Aktion begonnene Antwort holte Beantwortetes zurück.
+- Der letzte Stand liegt je Konto auf dem Gerät (IndexedDB), erscheint beim Start vor der Sitzungsprüfung und wird bei Abmeldung, abgelaufener Sitzung und Kontowechsel gelöscht. Folge: Nach abgelaufener Sitzung ist der eigene letzte Stand für einen Moment sichtbar, dann kommt die Anmeldung.
+- Lange Boards zeichnen 30 Karten je Spalte, lange Listen 60 Zeilen je Gruppe, weitere beim Scrollen, in Erledigt-Spalten erst auf Knopfdruck (keine Virtualisierungs-Bibliothek).
+- Die Sprung-Grenze in der CI zählt nicht, dass der Seitenrahmen (`main`) beim Seitenwechsel unter eine Kopfzeile rückt (48 px zwischen Start und Projekt): Dort erscheint eine andere Seite, nichts Sichtbares springt. Alles, was sich darin bewegt, zählt.
+- Wird eine Karte aus dem letzten Stand bearbeitet, bevor der frische da ist, und meldet der Server einen Versionskonflikt, schreibt die PWA einmal auf der aktuellen Fassung, sofern das bearbeitete Feld unverändert ist; sonst bleibt es beim Konflikt. Grund: Die alte Fassung sichtbar zu machen, darf keine Eingabe kosten.
+- Die volle Browser-Testreihe läuft auf Wunsch auch für einen Zweig (`e2e.yml`, Eingabe `web: branch`). Grund: Nach dem Zusammenführen ist zu spät.
+- CI-Grenzen: Seitenwechsel 100 ms (schnellerer von zwei Besuchen), Karte erneut öffnen 250 ms. Grund: Die GitHub-Rechner sind zwei- bis dreimal so langsam wie Linos Mac; 250 ms fängt ein Warten auf den Server weiter ab.
+- Die Sprung-Grenze lässt das Punkt-Diagramm (`components/ui/dot-display`) aus: Sein „Heute“-Schild erscheint erst nach dem ersten gezeichneten Bild und schiebt die eigenen Punkte 27 px nach unten. Grund: Der Katalog-Baustein gehört der laufenden Katalog-Runde (92A55DE9); der Fix (Platz für das Schild freihalten) ist dort offen.
 
 ## 23.12.2026: Fortschritt der geöffneten Karte steht unter dem Titel (Abnahme f-fbca1082)
 

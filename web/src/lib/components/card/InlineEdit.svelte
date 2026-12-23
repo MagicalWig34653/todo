@@ -34,11 +34,13 @@
 	let box = $state<HTMLTextAreaElement | null>(null);
 	let saving = false;
 
-	// Follow the stored value (live refresh) unless the person is typing.
+	// Follow the stored value (live refresh) unless the person is typing: a focused field nobody has typed in follows too.
+	let followed = '';
 	$effect(() => {
 		const v = stored;
 		untrack(() => {
-			if (!focused && !editing) draft = v;
+			if (!editing && (!focused || draft === followed)) draft = v;
+			followed = v;
 		});
 	});
 

@@ -118,7 +118,7 @@
 						{#if entry.attachmentID}
 							<a class="mr-2 my-1 shrink-0" href={api.attachmentPreviewURL(entry.attachmentID)} target="_blank" rel="noopener" aria-label={t('bundle.preview', { name: entry.name })} data-testid="bundle-preview">
 								{#if entry.mediaType?.startsWith('image/')}
-									<img class="surface-well h-11 w-16 rounded-md object-cover" src={api.attachmentPreviewURL(entry.attachmentID)} alt="" loading="lazy" />
+									<img class="surface-well h-11 w-16 rounded-md object-cover" src={api.attachmentThumbURL(entry.attachmentID)} alt="" loading="lazy" />
 								{:else}
 									<span class="surface-well flex h-11 w-16 items-center justify-center rounded-md"><FileText class="size-5" aria-hidden="true" /></span>
 								{/if}

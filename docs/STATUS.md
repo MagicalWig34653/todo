@@ -1,5 +1,18 @@
 # Status
 
+## 23.12.2026: Anmelden, Einrichtung, Hilfe und Deploy-Seite im neuen Design (`C6A0549B`, `1115D023`, f-48e16229, PR #286 und #266; kein Deploy)
+
+- Anmelden, Einrichtung, Wiederherstellung, Zustimmung, E-Mail-Bestätigung und GitHub-Rückkehr stehen im Gerät-Rahmen (`app/AuthShell.svelte`, Meldungen in `app/AuthNote.svelte`); Hilfe mit nummerierten Schritten und Tastenkappen.
+- Deploy-Seite nutzt nur Katalog-Bausteine mit Punkte-Display; nach dem Maßstab der Board-Politur ohne Orange (nur die Sprechtaste bleibt orange).
+- Prüfungen: `web/e2e/sign-in-help-design.spec.ts`, `web/e2e/deploy-tab.spec.ts`, `web/tests/catalog-rules.test.ts`. CI-Jobs „Sign-in and help pages“ und „Deploy page“ legen die Bilder als Artefakte ab (3 Tage).
+- Offen: Linos Blick auf die Bilder. Die Zustimmung beim Verbinden von Claude Code ist weiter die Server-Seite `Sources/TodoKit/OAuth/ConsentPage.swift` (altes Design). `RecoveryIssue.svelte` und `WaitingDeploys.svelte` folgen mit Einstellungen bzw. „Für dich“.
+
+## 23.12.2026: Ohne Ladezeiten und ohne Springen (Karte `2ECC9F8C`, f-f07ce472, Branch `brain/pwa-instant-2ecc9f8c`; kein Deploy)
+
+- Nur PWA: letzter Stand sofort (auch nach Neustart, je Konto auf dem Gerät), Beantwortetes und Gelöschtes aus jeder Antwort entfernt, lange Boards, Listen und Anhänge zeichnen nur den Anfang, Karten werden beim Zeigen vorgelesen ([Entscheidungen](ENTSCHEIDUNGEN.md)).
+- CI-Grenzen in `web/e2e/speed.spec.ts` (25 Projekte, 1500 Karten, 50/200 Anhänge, 300 ms und 2 s): besuchte Seite ≤ 100 ms, keine Layout-Sprünge, ≤ 60 Anhang-Kacheln, Bildabstände beim Scrollen auf gedrosseltem Handy. `SPEED_REPORT=<Datei>` misst nur.
+- Kacheln laden die Vorschaubilder des Servers (`preview?size=small`, Karte `0192C7E4`); große Ansichten das Original.
+
 ## 23.12.2026: Board und Rahmen nach dem Entwurf, Politurrunde Schritt 1 (Karte `3B035C44`, f-df12ddf4; Branch `brain/pwa-polish-3b035c44`, kein Deploy)
 
 - Neu: erhabener Seitenkörper, Projektkopf in einer Zeile mit Menü „⋯“, ruhige Karten, Spalten über die volle Höhe (Handy: zwei nebeneinander), Seitenleiste mit Suchfeld und ruhiger Liste, Handy-Leiste mit vier Bereichen und Suche. Regeln: `docs/GESTALTUNG.md` („Seite und Rahmen“, „Wo Farbe steht“).
@@ -25,7 +38,6 @@
 - Volle E2E in GitHub Actions über einen vorübergehenden Workflow (vor dem Merge entfernt). `mobile-wide-card` (Kartenfenster vor „Für dich“, WebKit) hatte das 30-s-Limit überschritten und läuft jetzt mit `test.slow()`.
 - Bilder: `docs/screenshots/5ed46ce1/` (Vergleich mit der Vorlage, „Nur an mich“, Laden, Ladefehler, leer).
 
-
 ## 22.12.2026: Board im v2-Design (Karte `9E99565E`, f-552dc071; Branch `brain/todolino-v2-board`, kein Deploy)
 
 - Projektseite und Board nutzen nur Katalogbausteine: dunkle Spaltenköpfe mit Zahl und Punkten, Karten mit Strichen (Fortschritt), Schraffur (in Prüfung), Signalring mit „Frage beantworten“. Kopf, Reiter und Umschalter Liste/Board/Graph stammen aus Karte `BAF8C338`.
@@ -44,15 +56,6 @@
 - Volle E2E in GitHub Actions (vorübergehender Workflow, vor dem Merge entfernt; Läufe 51298083187, 51301354184, 51309315803): grün bis auf `pipeline-overview:webkit` (auch auf `main` rot). Einmalig rot und in anderen Läufen grün: `mobile-wide-card` (Zeitlimit), `project-chat` „Rolle anfragen“. `passkey-flow` (nur Hinweis) hatte ein Zeitlimit. Die danach eingemergten `main`-Commits sind nur durch Vitest, svelte-check und CI geprüft.
 - Bilder: `docs/screenshots/project-head/` und `states/`, Liste mit „Hier prüfen“ in `docs/belege/project-head-inventory.md`.
 - Katalog fehlt: `Segmented` kann keine Reiter mit Zähler (Projektreiter deshalb aus `Button`), `PageHeader` keinen umbenennbaren Titel.
-
-## 22.12.2026: Anmeldung, Einrichtung, Wiederherstellung, Zustimmung und Hilfe im neuen Design (`C6A0549B`, f-797c2596, Branch `brain/v2-sign-in-help`; kein Deploy)
-
-- Neu: Rahmen der Seiten außerhalb des Arbeitsbereichs (`components/app/AuthShell.svelte`) als Gerät mit Punkte-Bildschirm und Logo, Meldungen in Mulden (`AuthNote.svelte`); Verweise als Tasten; Wiederherstellung zeigt „Schritt 1/2 von 2“; Hilfe mit nummerierten Schritten, Tastenkappen, Mulden und Status-Marke. Nur Katalog-Bausteine, keine Änderung an `tokens.css`, `motion.css` oder `ui/`. Nur PWA, kein Vertrag, keine Migration.
-- Tests: neue Spec `web/e2e/sign-in-help-design.spec.ts`; alle umgebauten Dateien stehen in `REBUILT` (`web/tests/catalog-rules.test.ts`).
-- Abgleich Elementkatalog Toddler (23.12.): Meldungen mit Lampe (rot Fehler, grün Erfolg, sonst gelb), Tasten und Felder dieser Seiten mindestens 44 px.
-- Stand 23.12. abends, PR #286: Browser-Lauf in GitHub Actions (eigener Job „Sign-in and help pages“, Lauf 51330807042): Spec 5/5 und die 12 betroffenen Specs (107/107) grün. Bilder Handy/Tablet/Rechner, Hellgrau und Dunkel: Artefakt `sign-in-help-pictures` (3 Tage), Kopie in `~/.cache/f-797c2596/shots/`. Der Lauf fand: Kopier-Tasten unter 44 px, sichtbaren Versions-Kommentar im Handbuch, gestreckte Häkchenfelder; alle behoben. `npm run check` 0 Fehler. Die betroffenen Specs liefen einmalig im PR; im Job bleibt `sign-in-help-design`.
-- Offen: die Zustimmung, die man beim Verbinden von Claude Code sieht, ist die Server-Seite `Sources/TodoKit/OAuth/ConsentPage.swift` (noch altes Design). Umgebaut ist die PWA-Route `/consent`, die nur direkt aufrufbar ist.
-- Offen: `RecoveryIssue.svelte` (Konten-Verwaltung in den Einstellungen) hat noch ein eigenes Kontrollkästchen; gehört zum Umbau der Einstellungen.
 
 ## 23.12.2026: Punktschrift Doto im Grundgerüst (`92A55DE9`, f-04a811c8, Branch `brain/v2-catalog-dotfont`; kein Deploy)
 
@@ -204,13 +207,10 @@ Karte `3C7CD471`, f-74f1adb9, Branch `k8/regelwerk-konzept`. Nur Konzept: `docs/
 - Tests: `web/tests/design-tokens.test.ts`, `dot-meter.test.ts` zuerst rot ([Beleg](belege/design-grundlage-rot.txt)), dann grün; E2E `web/e2e/design-foundation.spec.ts`.
 - Offen: Unterkarten je Bereich; Apple-App danach.
 
-
-
 ## 22.12.2026: PWA-Projekt-Chat zeigt „erledigt“ nur einmal je Karte (Karte `6CE66748`, f-e04943fc, Branch `brain/chat-done-line-6ce66748`; kein Deploy)
 
 - **Stand:** nur der neueste Statuswechsel einer erledigten Karte wird zur Zeile (`web/src/lib/chat.ts`), wie in der Apple-App.
 - **Tests:** `web/tests/chat.test.ts` und `web/e2e/project-chat.spec.ts` („one done line“) zuerst rot, dann grün. Bilder: `docs/screenshots/6ce66748-done-line/`.
-
 
 ## 23.12.2026: Holen ohne GitHub-App startet vom hochgeladenen Stand (Karte `C9EAE63B`, f-e75228b2, Branch `brain/pull-without-app-base-c9eae63b`; kein Deploy)
 
@@ -223,7 +223,6 @@ Karte `3C7CD471`, f-74f1adb9, Branch `k8/regelwerk-konzept`. Nur Konzept: `docs/
 - **Ursache Basis:** Ohne bekannten Upload-Stand in der Anfrage nahm der Server die Spitze von `main`; der PR setzte neuere, nicht hochgeladene Änderungen zurück. Jetzt startet der Branch am zuletzt hochgeladenen Stand (`contracts/deploy.yaml` 1.24.0, Handbuch 1.103.0, [Entscheidung](ENTSCHEIDUNGEN.md)).
 - **Tests:** `DeployPullBaseTests` (Rolle Bearbeiten und Basis), `web/e2e/deploy-tab.spec.ts` (gemischte Auswahl), `web/e2e/deploy-targets.spec.ts` (echter SFTP-Server, GitHub-Nachbildung; `scripts/deploy-pwa-e2e.sh`).
 - **Offen:** Server-Log des Live-Systems lag nicht vor (ungeprüft). Teil-Uploads vor dieser Änderung sind nicht gekennzeichnet. `pull_server_changes` ohne `baseCommit` nimmt weiter die Spitze. Wirkt erst nach einem Server-Update (bei Lino).
-
 
 ## 20.12.2026: Chat-Mitteilungen je Gespräch gebündelt (`AA4E4FDE`, f-e69cd764, PR #235; kein Deploy)
 
