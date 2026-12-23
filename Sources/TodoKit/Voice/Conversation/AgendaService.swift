@@ -317,8 +317,8 @@ enum AgendaService {
 
     /// Fixed sentence for entries from local-only projects (chosen ones and Kubus), which never go to OpenAI: they are answered in Todolino on the card.
     static func localOnlySentence(_ n: Int) -> String {
-        n == 1 ? "1 Eintrag aus einem Nur-lokal-Projekt lese ich über OpenAI nicht vor. Welche Karte das ist, steht in der Zusammenfassung im Brain."
-               : "\(n) Einträge aus Nur-lokal-Projekten lese ich über OpenAI nicht vor. Welche Karten das sind, steht in der Zusammenfassung im Brain."
+        n == 1 ? "1 Eintrag aus einem Nur-lokal-Projekt lese ich über OpenAI nicht vor. Du findest ihn in Todolino an der Karte."
+               : "\(n) Einträge aus Nur-lokal-Projekten lese ich über OpenAI nicht vor. Du findest sie in Todolino an den Karten."
     }
 
     /// Saves the remembered proposal (only after the person's "Ja"), like answer_question / decide_review, with "per Telefon".
@@ -347,19 +347,16 @@ enum AgendaService {
     // MARK: Summary
 
     /// "Fragen per Telefon: 2 beantwortet, 1 auf später, 0 offen." plus one line per touched entry; nil without an agenda.
-    /// Local-only entries left out on this route count as open and are named (they wait for the local route).
+    /// Local-only entries left out on this route count as open and only their number is named.
     static func summary(_ c: VoiceConversation, user: User, db: any Database, localOnly: Set<UUID>) async throws -> String? {
         let all = try await steps(c, db: db)
-        // Count and list of the local-only entries from the same moment (the end), not the count from the start.
-        let localNow = try await candidates(user: user, db: db, localOnly: localOnly).localOnly
-        let skipped = localNow.count
+        // Count of the local-only entries from the same moment (the end), not the count from the start.
+        let skipped = try await localOnlyCount(user: user, db: db, localOnly: localOnly)
         guard !all.isEmpty || skipped > 0 else { return nil }
         let answered = all.filter { $0.status == "answered" }.count
         let later = all.filter { $0.status == "later" }.count
         let open = all.count - answered - later + skipped
-        let source = skipped == 1 ? "einem Nur-lokal-Projekt" : "Nur-lokal-Projekten"
-        let note = skipped > 0 ? " (davon \(skipped) aus \(source), in Todolino an der Karte zu beantworten)" : ""
-        var lines = ["Fragen per Telefon: \(answered) beantwortet, \(later) auf später, \(open) offen\(note)."]
+        var lines = ["Fragen per Telefon: \(answered) beantwortet, \(later) auf später, \(open) offen."]
         for step in all where step.status == "answered" || step.status == "later" {
             let title: String
             let value: String
@@ -374,12 +371,10 @@ enum AgendaService {
             }
             lines.append("- \(title): \(String(value.prefix(200)))")
         }
-        // The local-only cards by name: #brain stays on the server, only OpenAI never hears them.
+        // Only the number: a list of every such card buried the rest (card 484EFAA9).
         if skipped > 0 {
-            for item in localNow {
-                let title = item.kind == "review" ? "\(item.taskTitle) (Review, nur lokal)" : "\(item.taskTitle) (nur lokal)"
-                lines.append("- \(title): in Todolino an der Karte beantworten")
-            }
+            lines.append(skipped == 1 ? "1 Eintrag aus einem Nur-lokal-Projekt wartet in Todolino."
+                                      : "\(skipped) Einträge aus Nur-lokal-Projekten warten in Todolino.")
         }
         return lines.joined(separator: "\n")
     }
