@@ -1404,6 +1404,8 @@ Konzept `docs/konzept-regelwerk.md`, noch nicht gebaut; F1–F7 darin entscheide
 - Der letzte Stand liegt je Konto auf dem Gerät (IndexedDB), erscheint beim Start vor der Sitzungsprüfung und wird bei Abmeldung, abgelaufener Sitzung und Kontowechsel gelöscht. Folge: Nach abgelaufener Sitzung ist der eigene letzte Stand für einen Moment sichtbar, dann kommt die Anmeldung.
 - Lange Boards und Listen zeichnen 60 Einträge je Spalte bzw. Gruppe, weitere beim Scrollen, in Erledigt-Spalten erst auf Knopfdruck (keine Virtualisierungs-Bibliothek).
 - Die Sprung-Grenze in der CI zählt nicht, dass der Seitenrahmen (`main`) beim Seitenwechsel unter eine Kopfzeile rückt (48 px zwischen Start und Projekt): Dort erscheint eine andere Seite, nichts Sichtbares springt. Alles, was sich darin bewegt, zählt.
+- Wird eine Karte aus dem letzten Stand bearbeitet, bevor der frische da ist, und meldet der Server einen Versionskonflikt, schreibt die PWA einmal auf der aktuellen Fassung, sofern das bearbeitete Feld unverändert ist; sonst bleibt es beim Konflikt. Grund: Die alte Fassung sichtbar zu machen, darf keine Eingabe kosten.
+- Die volle Browser-Testreihe läuft auf Wunsch auch für einen Zweig (`e2e.yml`, Eingabe `web: branch`). Grund: Nach dem Zusammenführen ist zu spät.
 
 ## 23.12.2026: Fortschritt der geöffneten Karte steht unter dem Titel (Abnahme f-fbca1082)
 
