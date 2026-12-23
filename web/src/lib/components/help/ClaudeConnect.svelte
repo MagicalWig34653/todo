@@ -51,5 +51,5 @@
 			</ul>
 		{/if}
 	</Panel>
-	<p class="text-sm"><a class="text-ui-accent-ink underline underline-offset-2" href={DOCS_URL} target="_blank" rel="noopener noreferrer">{t('claude.docs')}</a></p>
+	<p class="text-sm"><a class="text-foreground underline underline-offset-2" href={DOCS_URL} target="_blank" rel="noopener noreferrer">{t('claude.docs')}</a></p>
 </div>

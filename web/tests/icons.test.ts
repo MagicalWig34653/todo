@@ -148,9 +148,9 @@ describe('PWA icons', () => {
 describe('logo in the PWA', () => {
 	const source = (path: string) => readFileSync(new URL(`../src/lib/components/${path}`, import.meta.url), 'utf8');
 
-	it('shows B2 on the sign-in shell and the single-row B beside the name in the sidebar', () => {
+	it('shows B2 on the sign-in shell and in the device rail (Lino 23.12.), the single-row B stays in the browser tab', () => {
 		expect(source('app/AuthShell.svelte')).toContain('src="/logo.svg?v=3"');
-		expect(source('Sidebar.svelte')).toContain('src="/favicon.svg?v=3"');
+		expect(source('Sidebar.svelte')).toContain('src="/logo.svg?v=3"');
 	});
 
 	// The logo draws its own rounded tile; a second rounding on the image cuts off the tip of the check.

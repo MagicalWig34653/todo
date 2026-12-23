@@ -32,7 +32,6 @@
 	import { mineOnly } from '#lib/assignment.js';
 	import { auth } from '#lib/auth.svelte.js';
 	import Dialog from './app/Dialog.svelte';
-	import NewTaskKey from './app/NewTaskKey.svelte';
 	import MenuItem from './app/MenuItem.svelte';
 	import Popover from './app/Popover.svelte';
 	import CardSkeleton from './app/CardSkeleton.svelte';
@@ -58,7 +57,6 @@
 	import Rocket from '@lucide/svelte/icons/rocket';
 	import Server from '@lucide/svelte/icons/server';
 	import SlidersHorizontal from '@lucide/svelte/icons/sliders-horizontal';
-	import Sparkles from '@lucide/svelte/icons/sparkles';
 	import Star from '@lucide/svelte/icons/star';
 	import Text from '@lucide/svelte/icons/text-align-start';
 	import Workflow from '@lucide/svelte/icons/workflow';
@@ -380,7 +378,6 @@
 	{@const manage = canEditProject ? undefined : needText('editProject')}
 	{#if !ui.wide}
 		{#if summary}<p class="text-muted-foreground px-2.5 pt-1 pb-2 text-xs" data-testid="project-menu-summary">{summary}</p>{/if}
-		<MenuItem testid="assistant-open-phone" onclick={then(() => sideAssistant.toggle())}><Sparkles class="size-4" aria-hidden="true" />{t('assistantChat.open')}</MenuItem>
 	{/if}
 	<div role="group" aria-label={t('nav.views')}>
 		{#each menuViews as v (v)}
@@ -471,7 +468,6 @@
 					<Segmented class="max-menu:w-full" label={t('display.view')} value={shownView} options={switchViews.map((v) => ({ value: v, label: t(VIEW_LABEL[v]) }))} extra={viewMark} onchange={chooseView} />
 				</div>
 			{/if}
-			<NewTaskKey locked={canEditTasks ? undefined : needText('addTask')} />
 		</div>
 	</header>
 
