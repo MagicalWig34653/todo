@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from './support/systemprotokolle';
+import { connect } from './support/oauth';
 import { signedInPage } from './support/session.js';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -1006,6 +1007,8 @@ test('real SFTP and GitHub: a person with the role Bearbeiten fetches server cha
 	sh('rm -rf /home/deploy/holen && mkdir -p /home/deploy/holen && chown "$(stat -c %u:%g /home/deploy/site)" /home/deploy/holen');
 	const project = await createProject('Holen');
 	await mapRepository(project.id, 'alice', 'alice/site');
+	// The owner's agent connection: the person with "Bearbeiten" may not read the connection list (card D1F44114).
+	const agent = await connect(page, 'Claude Code (Agent)', [project.id]);
 	await openTargets('Holen');
 	await dialog().getByTestId('deploy-add').click();
 	await form().getByLabel('Name', { exact: true }).fill('Website Test');
@@ -1070,6 +1073,13 @@ test('real SFTP and GitHub: a person with the role Bearbeiten fetches server cha
 		const result = tab.getByTestId('deploy-branch-result');
 		const link = result.getByRole('link', { name: 'Pull Request ansehen' });
 		await expect(link).toBeVisible({ timeout: 90_000 });
+		// The review card goes to the connection, and nothing claims there is none.
+		const handover = result.getByTestId('deploy-branch-connection');
+		await expect(handover).toHaveText('Die Prüfkarte geht an die Verbindung „Claude Code (Agent)“.');
+		expect((await person.request.get(`/v1/projects/${project.id}/connections`)).status()).toBe(403);
+		const cards = ((await (await page.request.get(`/v1/projects/${project.id}/tasks`)).json()) as { title: string; assigneeConnectionID?: string }[])
+			.filter((c) => c.title === 'Server-Änderungen prüfen: Website Test');
+		expect(cards.map((c) => c.assigneeConnectionID?.toLowerCase())).toEqual([agent.grantID.toLowerCase()]);
 		const question = tab.getByTestId('deploy-approval');
 		await expect(question).toBeVisible({ timeout: 60_000 });
 		if (SHOTS) await shotPage(person, 'holen-bearbeiter-rueckfrage', result);

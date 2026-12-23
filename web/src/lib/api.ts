@@ -796,6 +796,12 @@ export interface BrainChange {
 	undo_until?: string;
 }
 /** A connection as a participant of a project (`GET /v1/projects/{id}/connections`); its role is the owner's role. */
+/** The connection a review card is handed to; all a person with the role "edit" learns about it. */
+export interface HandoverConnection {
+	grantID: string;
+	name: string;
+}
+
 export interface ProjectConnection {
 	grantID: string;
 	name: string;
@@ -2060,6 +2066,7 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 		renameOAuthGrant: (id: string, name: string) => request<OAuthGrant>('PATCH', `/oauth/grants/${id}`, { name }),
 		/** Connections that reach a project (needs manage); the role is capped by the connection's owner. */
 		listProjectConnections: (projectID: string) => request<ProjectConnection[]>('GET', `/projects/${projectID}/connections`),
+		getHandoverConnection: (projectID: string) => request<{ connection?: HandoverConnection | null }>('GET', `/projects/${projectID}/handover-connection`),
 		addProjectConnection: (projectID: string, grantID: string) => request<ProjectConnection[]>('PUT', `/projects/${projectID}/connections`, { grantID }),
 		removeProjectConnection: (projectID: string, grantID: string) => request<void>('DELETE', `/projects/${projectID}/connections/${grantID}`),
 		/** Notice "connection wanted a project": allow adds the project to the connection, ignore silences the notice. */

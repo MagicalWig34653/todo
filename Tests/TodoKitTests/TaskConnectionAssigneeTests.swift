@@ -58,6 +58,40 @@ final class TaskConnectionAssigneeTests: XCTestCase {
         }
     }
 
+    /// Card D1F44114: a person with "edit" may not read the connection list, but learns the one connection a review card goes to.
+    func testAnEditorGetsOnlyTheConnectionTheReviewCardGoesTo() async throws {
+        try await with { f, access, grant in
+            func session(_ role: ProjectRole) async throws -> String {
+                let person = User(displayName: role.rawValue, isAdmin: false)
+                try await person.save(on: f.test.app.db)
+                let token = AuthSupport.randomToken()
+                try await UserSession(userID: person.requireID(), tokenHash: AuthSupport.hash(token), expiresAt: Date().addingTimeInterval(3600)).save(on: f.test.app.db)
+                try await ProjectGrant(projectID: try f.project.requireID(), principalType: "person", principalID: person.requireID(), role: role).save(on: f.test.app.db)
+                return token
+            }
+            let path = "/v1/projects/\(try f.project.requireID())/handover-connection"
+            let editor = try await session(.edit)
+            let list = try await f.test.json(.GET, "/v1/projects/\(try f.project.requireID())/connections", token: editor)
+            XCTAssertEqual(list.status, .forbidden)
+
+            let found = try await f.test.json(.GET, path, token: editor)
+            XCTAssertEqual(found.status, .ok, String(describing: found.body))
+            let connection = try XCTUnwrap(found.body?["connection"] as? [String: Any], String(describing: found.body))
+            XCTAssertEqual((connection["grantID"] as? String)?.uppercased(), grant.uuidString)
+            XCTAssertEqual(connection["name"] as? String, "Test Client")
+            XCTAssertEqual(Set(connection.keys), ["grantID", "name"], "nothing about the owner or the rights")
+
+            let reader = try await f.test.json(.GET, path, token: try await session(.read))
+            XCTAssertEqual(reader.status, .forbidden)
+
+            // No connection that may work on cards: empty, not an error.
+            try await OAuthGrant.query(on: f.test.app.db).set(\.$revoked, to: true).update()
+            let none = try await f.test.json(.GET, path, token: editor)
+            XCTAssertEqual(none.status, .ok)
+            XCTAssertNil(none.body?["connection"] as? [String: Any])
+        }
+    }
+
     func testOnlyConnectionsOfTheProjectAndAnExplicitKeyAreAccepted() async throws {
         try await with { f, access, grant in
             // The grant lists only f.project: a card elsewhere cannot go to it.
