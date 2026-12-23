@@ -26,5 +26,11 @@
 	/* The dot grid of the screen, in the dot colour of the theme. */
 	.dots {
 		background: radial-gradient(circle, var(--screen-dot) 1.3px, transparent 1.6px) 50% 50% / 9px 9px;
+		/* The dots fade out behind logo and name, so the name stays easy to read. */
+		mask-image: radial-gradient(ellipse 62% 100% at 50% 50%, transparent 62%, var(--screen-dot) 100%);
+	}
+	/* A visible scrollbar reserves a strip beside the page: give it the same ground. */
+	:global(html:has([data-testid='auth-casing'])) {
+		background: var(--canvas);
 	}
 </style>

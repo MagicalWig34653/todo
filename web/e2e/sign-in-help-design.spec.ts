@@ -62,6 +62,9 @@ async function framed() {
 	await expect(page.getByTestId('auth-casing')).toBeVisible();
 	await expect(page.getByTestId('auth-screen').getByTestId('app-logo')).toBeVisible();
 	await expect(page.getByTestId('auth-dots')).toHaveCSS('background-image', /radial-gradient/);
+	await expect(page.getByTestId('auth-dots')).toHaveCSS('mask-image', /radial-gradient/);
+	const ground = await page.locator('main').evaluate((el) => getComputedStyle(el).backgroundColor);
+	await expect(page.locator('html')).toHaveCSS('background-color', ground);
 }
 
 test('sign-in, setup, confirm e-mail and the way back from GitHub stand in the device casing', async () => {
@@ -78,7 +81,7 @@ test('sign-in, setup, confirm e-mail and the way back from GitHub stand in the d
 
 	await page.goto('/confirm-email');
 	await framed();
-	await expect(page.getByTestId('auth-status')).toContainText('Der Link');
+	await expect(page.getByTestId('auth-status')).toContainText('Bestätigungslink');
 	await check('confirm-email-missing');
 
 	await page.goto('/github/callback');
