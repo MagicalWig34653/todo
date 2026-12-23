@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { Button } from '#lib/components/ui/button/index.js';
 	import { flushSync, type Snippet } from 'svelte';
 	import Minus from '@lucide/svelte/icons/minus';
 	import Plus from '@lucide/svelte/icons/plus';
@@ -161,10 +162,8 @@
 		};
 	});
 
-	const stepClass = (on: boolean) => [
-		'inline-flex h-9 min-w-[3.25rem] items-center justify-center rounded-lg px-2.5 text-sm font-medium',
-		on ? 'bg-ui-accent-soft text-ui-accent-ink' : 'text-foreground hover:bg-accent'
-	];
+	const stepClass = (on: boolean) =>
+		['min-w-[3.25rem] px-2.5', on ? 'surface-key text-foreground shadow-[inset_0_1px_0_var(--key-highlight),0_2px_0_var(--key-rim)]' : 'text-foreground'].join(' ');
 	const at = (s: number) => naturalWidth > 0 && Math.abs(scale - s) < 0.005 && !isFit;
 	/** "100 %" is the same as "Breite" when the content is not wider than the pane; then the button is left out. */
 	const showHundred = $derived(fit < 0.995);
@@ -192,7 +191,7 @@
 		role="region"
 		tabindex="0"
 		aria-label={t('files.zoom.region', { name: label, level: text })}
-		class="bg-muted/50 focus-visible:ring-ring min-h-0 flex-1 overflow-auto overscroll-contain outline-none focus-visible:ring-2 focus-visible:ring-inset"
+		class="bg-well focus-visible:ring-ring min-h-0 flex-1 overflow-auto overscroll-contain outline-none focus-visible:ring-2 focus-visible:ring-inset"
 		style="scrollbar-gutter: stable; touch-action: pan-x pan-y"
 		data-testid="zoom-pane"
 		data-zoom={isFit ? 'fit' : Math.round(scale * 100)}
@@ -206,11 +205,11 @@
 		{/if}
 	</div>
 	<div class="bg-background flex items-center justify-center gap-1 border-t px-2 py-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))]" role="group" aria-label={t('files.zoom.group')} data-testid="zoom-bar">
-		<button type="button" class={stepClass(false)} aria-label={t('files.zoom.out')} data-testid="zoom-out" onclick={() => step(-1)}><Minus class="size-4" aria-hidden="true" /></button>
-		<button type="button" class={stepClass(isFit)} aria-label={t('files.zoom.fitAria')} aria-pressed={isFit} data-testid="zoom-fit" onclick={() => zoomTo(fit)}>{t('files.zoom.fit')}</button>
-		{#if showHundred}<button type="button" class={stepClass(at(1))} aria-pressed={at(1)} data-testid="zoom-100" onclick={() => zoomTo(1)}>100 %</button>{/if}
-		<button type="button" class={stepClass(at(2))} aria-pressed={at(2)} data-testid="zoom-200" onclick={() => zoomTo(2)}>200 %</button>
-		<button type="button" class={stepClass(false)} aria-label={t('files.zoom.in')} data-testid="zoom-in" onclick={() => step(1)}><Plus class="size-4" aria-hidden="true" /></button>
+		<Button variant="ghost" class={stepClass(false)} aria-label={t('files.zoom.out')} data-testid="zoom-out" onclick={() => step(-1)}><Minus class="size-4" aria-hidden="true" /></Button>
+		<Button variant="ghost" class={stepClass(isFit)} aria-label={t('files.zoom.fitAria')} aria-pressed={isFit} data-testid="zoom-fit" onclick={() => zoomTo(fit)}>{t('files.zoom.fit')}</Button>
+		{#if showHundred}<Button variant="ghost" class={stepClass(at(1))} aria-pressed={at(1)} data-testid="zoom-100" onclick={() => zoomTo(1)}>100 %</Button>{/if}
+		<Button variant="ghost" class={stepClass(at(2))} aria-pressed={at(2)} data-testid="zoom-200" onclick={() => zoomTo(2)}>200 %</Button>
+		<Button variant="ghost" class={stepClass(false)} aria-label={t('files.zoom.in')} data-testid="zoom-in" onclick={() => step(1)}><Plus class="size-4" aria-hidden="true" /></Button>
 		{#if showLevel}<span class="text-muted-foreground ms-2 min-w-14 text-xs tabular-nums" aria-hidden="true" data-testid="zoom-level">{text}</span>{/if}
 		<span class="sr-only" role="status">{t('files.zoom.status', { level: text })}</span>
 	</div>

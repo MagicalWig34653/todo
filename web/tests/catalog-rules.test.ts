@@ -12,6 +12,9 @@ const REBUILT = [
 	'routes/catalog/+page.svelte',
 	'lib/components/dashboard/DashboardView.svelte',
 	'lib/components/dashboard/DashboardWidget.svelte',
+	...['AssigneeField', 'CardConversation', 'CardDetailBody', 'CardDetailDialog', 'CardDraft', 'CardExecution', 'CardHeader', 'CardPipeline', 'CardReport', 'CardSubtasks', 'CardTabEmpty', 'CardTabs', 'ChatField', 'ImageGallery', 'InlineEdit', 'Markdown', 'MarkdownInline', 'MarkdownTable', 'ReactionMarks', 'SideSection', 'TaskLive', 'TaskMilestone'].map((n) => `lib/components/card/${n}.svelte`),
+	...['FileViewer', 'FoldToggle', 'ZoomPane'].map((n) => `lib/components/files/${n}.svelte`),
+	...['TaskActivity', 'TaskAttachments', 'TaskComments', 'TaskCriteria', 'TaskDependencies', 'TaskLabels', 'TaskPanel', 'TaskPlanning'].map((n) => `lib/components/${n}.svelte`),
 	'lib/components/TasksView.svelte',
 	'lib/components/InboxView.svelte',
 	'lib/components/ProjectsView.svelte',
@@ -45,7 +48,7 @@ it('no catalog component carries a fixed colour', () => {
 });
 
 it('the catalog offers every building block', () => {
-	for (const name of ['button', 'card', 'segmented', 'menu-item', 'input', 'select', 'dialog', 'dot-display', 'ticks', 'talk-key', 'empty-state', 'badge', 'status', 'legend', 'switch', 'dial', 'stat-list', 'page-header', 'avatar'])
+	for (const name of ['button', 'card', 'segmented', 'menu-item', 'input', 'select', 'dialog', 'dot-display', 'ticks', 'talk-key', 'empty-state', 'badge', 'status', 'legend', 'switch', 'dial', 'stat-list', 'page-header', 'avatar', 'explainer'])
 		expect(existsSync(new URL(`lib/components/ui/${name}/index.ts`, src)), name).toBe(true);
 });
 

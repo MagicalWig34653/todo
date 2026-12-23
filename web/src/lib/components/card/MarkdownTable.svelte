@@ -11,7 +11,7 @@
 </script>
 
 <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-<div class="bg-background focus-visible:ring-ring/60 max-w-full shrink-0 overflow-x-auto rounded-lg border outline-none focus-visible:ring-2" role="region" aria-label={t('markdown.table')} tabindex="0">
+<div class="surface-module focus-visible:ring-ring/60 max-w-full shrink-0 overflow-x-auto rounded-2xl outline-none focus-visible:ring-2" role="region" aria-label={t('markdown.table')} tabindex="0">
 	<table class="w-full border-collapse text-left text-[0.8125rem] [overflow-wrap:anywhere]">
 		<thead>
 			<tr class="border-b">

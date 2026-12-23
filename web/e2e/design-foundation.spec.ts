@@ -67,7 +67,7 @@ for (const mode of ['light', 'dark'] as const) {
 					// On phones the side fields sit behind "Mehr Angaben"; bring the meter into the picture.
 					const more = page.getByTestId('side-more');
 					if (await more.isVisible()) await more.click();
-					const meter = page.getByTestId('card-dialog').locator('.dot-meter').first();
+					const meter = page.getByTestId('card-dialog').locator('[data-slot="ticks"]').first();
 					await expect(meter).toBeVisible();
 					await meter.scrollIntoViewIfNeeded();
 				}

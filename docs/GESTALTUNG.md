@@ -30,9 +30,10 @@ Design-Bibliothek; Farben, Schrift und Bewegung nur über die gemeinsamen Variab
 | Zahlenzeilen | `stat-list` |
 | Seitenkopf | `page-header` |
 | Kürzel | `avatar` |
+| Erklärung zu Seite oder Abschnitt | `explainer` |
 | Leerer Zustand | `empty-state` |
 
-`menu-item`, `dialog`, `empty-state`, `page-header` und `avatar` reichen noch auf die Dateien in `components/app/` weiter (eine Umsetzung, zwei
+`menu-item`, `dialog`, `empty-state`, `page-header`, `avatar` und `explainer` reichen noch auf die Dateien in `components/app/` weiter (eine Umsetzung, zwei
 Importwege). Sie ziehen beim Umbau der Seiten um.
 
 **Katalogseite:** `/catalog` im Entwicklungsserver (`npm run dev`), jeder Baustein mit seinen Zuständen und Beispielcode.
