@@ -306,6 +306,8 @@
 	});
 	let descEl = $state<HTMLTextAreaElement | null>(null);
 	function fitHeight(el: HTMLTextAreaElement) {
+		// Where the browser sizes a field by its content itself, a measured height would only go stale.
+		if (CSS.supports('field-sizing', 'content')) return;
 		el.style.height = 'auto';
 		el.style.height = `${el.scrollHeight}px`;
 	}
@@ -534,7 +536,7 @@
 				};
 			}}
 			rows={1}
-			class="bg-transparent! shadow-none! border-0 rounded-none mt-1 min-h-0 max-w-3xl resize-none px-0 py-0.5 text-[15px] hover:border-transparent"
+			class="field-sizing-content bg-transparent! shadow-none! border-0 rounded-none mt-1 min-h-0 max-w-3xl resize-none px-0 py-0.5 text-[15px] hover:border-transparent"
 			placeholder={t('tasks.descriptionPlaceholder')}
 			aria-label={t('project.description')}
 			data-testid="project-description"
