@@ -1300,6 +1300,13 @@ Konzept `docs/konzept-regelwerk.md`, noch nicht gebaut; F1–F7 darin entscheide
 - Bestätigt (Lino 22.12.2026, 20:58): Hauptakzent ist `#ff4f1f` für alle, die eigene Wahl bleibt; Status als Ampel, das Rot kühler und dunkler als der Akzent. Sprechtaste orange.
 - Technisch entschieden: die Voreinstellung `orange` bekommt den Farbwert (kein neuer Wert im Vertrag). Gespeicherte Wahlen bleiben, auch ein gespeichertes Blau; ein nur zwischengespeichertes altes Standard-Blau gilt nicht als Wahl. Werte: `docs/GESTALTUNG.md`.
 
+## 22.12.2026: Neues Design v2 für Kosten, Aktivität, Kalender, Planung, Meilensteine, Abhängigkeiten (Karte 06072E95, f-e3ae8c78)
+
+- Die Seiten nutzen Katalog-Bausteine und die Flächen-Klassen `surface-module`/`surface-well`; die Katalog-Prüfung verbietet dort jetzt auch eigene flache Kästen (`bg-card`, `rounded-… border`).
+- Die Tages-Säulen der Kosten sind als Punktspalten gezeichnet; genaue Zahlen stehen weiter in Ablesezeile und Tabelle. Grund: Punkte-Optik ohne neue Daten.
+- Die Spurfarben des Abhängigkeitsgraphen liegen in `lib/taskGraph.ts`: Sie sind eine aus der Spurnummer erzeugte Datenpalette, keine Designfarbe.
+- Planung: Die Aufgabenzeile (`TaskLine`) ist von mehreren Seiten genutzt und gehört der Katalog-Session; hier nur Lade- und Fehlerzustand umgebaut. Grund: Auftrag (Dateigrenzen).
+
 ## 22.12.2026: Neue Katalogbausteine (Karte 92A55DE9, f-04a811c8)
 
 - Status ist ein eigener Baustein `ui/status` mit eigener Form je Zustand (Kreis, halber Kreis, Frage, Haken, Warndreieck) und Wort. Grund: Lino 22.12. 20:58, Status nie nur über Farbe.

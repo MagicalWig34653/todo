@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
+	import { Input } from '#lib/components/ui/input/index.js';
 	import { t } from '#lib/i18n/index.js';
 	import { berlinParts, entryMinutes, formPatch, toBerlinInput, type ScheduleEntry, type SchedulePatch } from '#lib/calendar.js';
 	import type { PlanningTask } from '#lib/api.js';
@@ -51,21 +53,20 @@
 			open = false;
 		}
 	}
-	const field = 'border-input bg-background focus-visible:ring-ring mt-1 block min-h-9 w-full rounded-lg border px-2.5 text-sm focus-visible:ring-2 focus-visible:outline-none';
 </script>
 
 <Dialog bind:open title={t('calendar.dialog.title')} class="max-w-md" testid="calendar-dialog">
 	<form class="flex flex-col gap-3" onsubmit={save}>
 		<p class="text-sm font-medium break-words">{entry.title}</p>
 		<label class="text-sm" for="cal-start">{t('calendar.dialog.start')}
-			<input id="cal-start" type="datetime-local" class={field} bind:value={start} required />
+			<Input id="cal-start" type="datetime-local" class="mt-1" bind:value={start} required />
 		</label>
 		<label class="flex items-center gap-2 text-sm" for="cal-allday">
-			<input id="cal-allday" type="checkbox" class="size-4" bind:checked={allDay} />{t('calendar.dialog.allDay')}
+			<Checkbox id="cal-allday" bind:checked={allDay} />{t('calendar.dialog.allDay')}
 		</label>
 		{#if !allDay}
 			<label class="text-sm" for="cal-minutes">{t('calendar.dialog.minutes')}
-				<input id="cal-minutes" type="number" min="5" max="1440" step="5" class={field} bind:value={minutes} />
+				<Input id="cal-minutes" type="number" min="5" max="1440" step="5" class="mt-1" bind:value={minutes} />
 			</label>
 		{/if}
 		<AutoStartToggle
