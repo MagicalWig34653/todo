@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { Card } from '#lib/components/ui/card/index.js';
 	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
 	import { onDestroy, onMount, untrack } from 'svelte';
 	import { sameList, startLiveRefresh } from '#lib/liveRefresh.js';
@@ -523,13 +524,13 @@
 	</header>
 
 	{#if !canEditTasks}
-		<div class="bg-muted/60 mb-4 flex max-w-3xl items-start gap-2 rounded-xl border p-3 text-sm" data-testid="access-banner">
+		<Card class="mb-4 flex max-w-3xl items-start gap-2 p-3 text-sm" data-testid="access-banner">
 			<Eye class="text-muted-foreground mt-0.5 size-4 shrink-0" aria-hidden="true" />
 			<p>
 				{t('access.banner', { role: t(`sharing.role.${role}` as MessageKey), help: t(`access.roleHelp.${role}` as MessageKey) })}
 				{t('access.bannerShare')}
 			</p>
-		</div>
+		</Card>
 	{/if}
 
 	{#if routeApplied}

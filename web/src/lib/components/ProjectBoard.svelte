@@ -423,7 +423,7 @@
 {/snippet}
 
 {#if !real}
-	<div class="bg-muted/60 mb-4 flex max-w-3xl flex-col gap-2 rounded-xl border p-3 text-sm" data-testid="board-status-hint">
+	<Card class="mb-4 flex max-w-3xl flex-col gap-2 p-3 text-sm" data-testid="board-status-hint">
 		<p class="font-medium">{t('board.statusMode.title')}</p>
 		<p class="text-muted-foreground">{t('board.statusMode.hint')}</p>
 		<div class="flex flex-wrap items-center gap-2">
@@ -436,7 +436,7 @@
 				<Button size="sm" variant="outline" disabled={!copySource} onclick={copyColumns}>{t('board.template.copy')}</Button>
 			{/if}
 		</div>
-	</div>
+	</Card>
 {/if}
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
