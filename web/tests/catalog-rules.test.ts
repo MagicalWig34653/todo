@@ -73,6 +73,9 @@ describe('rebuilt pages use the catalog only', () => {
 	it.each(REBUILT.slice(1))('%s draws no flat boxes of its own', (page) => {
 		expect(read(page)).not.toMatch(FLAT_BOX);
 	});
+	it.each(REBUILT.slice(1))('%s keeps every text at 12 px or more', (page) => {
+		expect(read(page)).not.toMatch(/\btext-\[(?:\d|1[01])px\]/);
+	});
 	it.each(REBUILT)('%s has no fixed colours', (page) => {
 		expect(read(page)).not.toMatch(FIXED_COLOUR);
 	});
@@ -99,4 +102,8 @@ it('the dot font is gone', () => {
 it.each(['docs/GESTALTUNG.md', 'CLAUDE.md'])('%s states the catalog rule', (file) => {
 	const text = readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8');
 	expect(text).toContain('Seiten nutzen nur Bausteine aus dem Katalog');
+});
+
+it('the calendar names a deadline by its date, not as an age (a deadline ahead read "just now")', () => {
+	expect(read('lib/components/CalendarView.svelte')).not.toMatch(/<Timestamp value=\{e\.dueAt\}/);
 });
