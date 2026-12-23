@@ -14,7 +14,7 @@
 		small = false,
 		class: className,
 		...rest
-	}: HTMLButtonAttributes & { label: string; short: string; warning?: boolean; small?: boolean } = $props();
+	}: HTMLButtonAttributes & { label: string; short?: string; warning?: boolean; small?: boolean } = $props();
 </script>
 
 <button type="button" data-slot="talk-key" class={cn('talk-key flex flex-col items-center gap-1.5 rounded-2xl outline-none', className)} aria-label={label} {...rest}>

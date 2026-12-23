@@ -108,8 +108,10 @@
 			{@render state('Überfahren', hover)}
 			{@render state('Gedrückt', pressed)}
 			{@render state('Fokus', focus)}
+			{#snippet small()}<TalkKey label="Mit dem Brain sprechen" small />{/snippet}
 			{@render state('Mit Hinweis', warn)}
 			{@render state('Gesperrt', off)}
+			{@render state('Klein, in der Handy-Leiste', small)}
 		</div>
 	{/snippet}
 
@@ -177,7 +179,10 @@
 			{#snippet off()}<Segmented label="Zeitraum, gesperrt" value="week" disabled options={[...ranges]} />{/snippet}
 			{#snippet busy()}<Segmented label="Zeitraum, lädt" value="month" loading options={[...ranges]} />{/snippet}
 			{@render state('Normal', normal)}
+			{#snippet mark(value: 'board' | 'list')}{#if value === 'list'}<Badge class="ml-1.5" variant="count">2</Badge>{/if}{/snippet}
+			{#snippet counted()}<Segmented label="Ansicht mit Zahl" bind:value={view} options={[{ value: 'board', label: 'Board' }, { value: 'list', label: 'Chat' }]} extra={mark} />{/snippet}
 			{@render state('Zwei Werte', two)}
+			{@render state('Mit Zahl', counted)}
 			{@render state('Gesperrt', off)}
 			{@render state('Lädt', busy)}
 		</div>
@@ -337,7 +342,9 @@
 				</div>
 			{/snippet}
 			{@render state('Wartet auf dich', waiting)}
+			{#snippet late()}<Card lifts late>Zu spät</Card>{/snippet}
 			{@render state('In Prüfung', checked)}
+			{@render state('Zu spät', late)}
 			{@render state('Haken', checks)}
 			{#snippet checkStates()}
 				<div class="flex items-center gap-3">
@@ -349,7 +356,7 @@
 			{@render state('Haken: überfahren, gedrückt, Fokus', checkStates)}
 		</div>
 	{/snippet}
-	{@render block('task-card', 'Karte mit Zustand', 'Gelber Rand: wartet auf dich. Schraffiert: in Prüfung.', '<Card lifts signal hatched>…</Card>  <CheckToggle checked priority={2} />', stateCards)}
+	{@render block('task-card', 'Karte mit Zustand', 'Gelber Rand: wartet auf dich. Roter Rand: zu spät. Schraffiert: in Prüfung.', '<Card lifts signal hatched>…</Card>  <CheckToggle checked priority={2} />', stateCards)}
 
 	{#snippet picks()}
 		<div class="flex flex-col gap-4">

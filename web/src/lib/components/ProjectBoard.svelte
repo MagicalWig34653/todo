@@ -378,7 +378,7 @@
 		hatched={inReview(task)}
 		signal={!!question}
 		{late}
-		class={['group/card relative flex cursor-pointer flex-col gap-[9px] px-3.5 py-[13px]', drag?.id === task.id && 'opacity-40']}
+		class={['group/card relative flex cursor-pointer flex-col gap-[9px] px-3.5 py-[13px] menu:max-[85rem]:px-3', drag?.id === task.id && 'opacity-40']}
 		data-card
 		data-id={task.id}
 		data-review={inReview(task) ? '' : undefined}
