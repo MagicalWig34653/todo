@@ -2,6 +2,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { expect, test, type Locator, type Page, type Request } from './support/systemprotokolle';
+import { forgetPages } from './support/device';
 import { signedInPage } from './support/session';
 
 // Card 0923C344: "Denksekunde" when opening any PWA sub page. Measures click → content on screen (no placeholder, no busy
@@ -380,8 +381,7 @@ test('"Für dich" opened for the first time is on screen at once after pointing 
 	await slowApi(page, SEEN_LATENCY_MS);
 	const visit = async (point: boolean) => {
 		// A device that has not seen the page: the last state kept on the device (card 2ECC9F8C) goes, then a fresh load.
-		await page.goto('/favicon.svg');
-		await page.evaluate(() => new Promise((done) => (indexedDB.deleteDatabase('todolino-views').onsuccess = done)));
+		await forgetPages(page);
 		await page.goto('/tasks');
 		await expect(page.getByTestId('area-forYou')).toBeVisible();
 		await sleep(SEEN_LATENCY_MS * 3);

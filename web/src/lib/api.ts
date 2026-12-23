@@ -1773,7 +1773,17 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 			t: Task,
 			/** `projectID` moves the card; `withSubtasks` takes its subtasks along (contracts/openapi.yaml). */
 			changes: Partial<Pick<Task, 'title' | 'description' | 'status' | 'projectID'>> & { withSubtasks?: boolean }
-		) => request<Task>('PATCH', `/tasks/${t.id}`, { version: t.version, ...changes }),
+		) => {
+			const write = (version: number) => request<Task>('PATCH', `/tasks/${t.id}`, { version, ...changes });
+			return write(t.version).catch(async (e: unknown) => {
+				// The card on screen may be the last state seen (card 2ECC9F8C): older version, edited fields untouched.
+				if (!(e instanceof ApiError && e.isConflict)) throw e;
+				const current = (await request<TaskContext>('GET', `/tasks/${t.id}/context`)).task;
+				const untouched = (Object.keys(changes) as (keyof typeof changes)[]).every((k) => k === 'withSubtasks' || (current[k] ?? null) === (t[k] ?? null));
+				if (!untouched) throw e;
+				return write(current.version);
+			});
+		},
 		deleteTask: (id: string) => request<void>('DELETE', `/tasks/${id}`),
 
 		// Project columns and board (contracts/project-columns.yaml)
