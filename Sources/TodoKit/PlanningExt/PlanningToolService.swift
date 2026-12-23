@@ -26,6 +26,15 @@ extension PlanningService {
         }
     }
 
+    /// One status column of a project in board order.
+    func boardTasks(projectID: UUID, status: String) async throws -> [PlanningTaskDTO] {
+        var result: [PlanningTaskDTO] = []
+        for task in try await visibleTasks() where task.projectID == projectID && task.status == status {
+            result.append(try await PlanningTaskDTO(task, TaskPlanning.find(task.requireID(), on: db)))
+        }
+        return result.sorted { $0.position == $1.position ? $0.task.id.uuidString < $1.task.id.uuidString : $0.position < $1.position }
+    }
+
     func removeDependency(_ id: UUID, prerequisite: UUID) async throws {
         // The prerequisite may have become unreadable; the edge must stay removable or the task stays blocked for good.
         try await lock(); _ = try await task(id, role: .edit)
