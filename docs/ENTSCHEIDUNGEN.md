@@ -1221,6 +1221,8 @@ Schlägt die Buchung fehl, wird nur gewarnt (Betrag im Log), ohne Wiederholung; 
 - Grafik „erledigte Aufgaben“: neues Feld `summary.dashboard.donePerDay` (365 Tage). Tag einer erledigten Aufgabe = letzter Statuswechsel, ohne Eintrag die letzte Änderung. Grund: ein Erledigt-Datum gibt es nicht, und eine neue Spalte hätte eine Migration gebraucht.
 - Abweichungen von der Vorlage, weil Funktion oder Daten fehlen: keine geplanten Punkte in der Zukunft und keine roten Verspätungs-Punkte in der Grafik (überfällige stehen als Zahl daneben); kein Widget „Für dich“ (eigene Seite, jede Funktion genau einmal); kein „Neue Aufgabe“-Knopf im Kopf (bestätigt: Widgets ohne Anlegen-Knöpfe).
 - Standardanordnung folgt der Vorlage: Grafik groß, darunter Projekte und „Als Nächstes fertig“. Gespeicherte Anordnungen bleiben.
+- 24.12.2026 (f-41fcbef6): Der Kasten „Erledigte Aufgaben“ ohne jede Aufgabe sagt „Noch nichts erledigt.“ (vorher „Keine offenen Aufgaben.“). Grund: Abnahme f-5a71eaa0, Befund 2: Text passend zur Überschrift und zum Kopf „Noch keine Aufgaben“.
+- 24.12.2026: Die Handy-Leiste bleibt wie in `main` (Sprechtaste im Tagesstreifen, vier Bereiche und Suche). Grund: Lino 23.12. 22:18, Rückfrage D20A6A81: „Die heutige Leiste behalten (Empfehlung: luftiger, Übersicht und Suche passen beide)“; der Vorschlag mit der Sprechtaste in der Mitte ist verworfen.
 
 ## 22.12.2026: Logo B2 eingebaut, kleine Icons B (Karte AB57FEDE)
 
@@ -1447,6 +1449,13 @@ Die Fortschrittsstriche standen unten in „Details“ und am Handy hinter „We
 - Doto für große Zahlen, Prozente, Timer und Seitentitel ab etwa 32 px, sonst Geist. Grund: Lino 22.12. 22:36 („Deine Empfehlung passt“); ersetzt „Doto entfällt“ vom 22.12. 17:24.
 - Eigene Variable `--font-dot` und Klasse `type-dot`; Dateien aus `@fontsource-variable/doto` (latin und latin-ext) im eigenen Build. Grund: austauschbar an einer Stelle, kein fremder Dienst.
 - Doppelpunkt: Das Zeichen bleibt im Text, zwei runde Punkte werden darüber gezeichnet (`ui/dot-text`). Grund: Vorlesen, Kopieren und Suchen bleiben unverändert. Gilt auch für Doppelpunkte in Seitentiteln.
+
+## 23.12.2026: Fester Akzent und Seitenhülle (Lino, Karte 92A55DE9, f-04a811c8)
+
+- Akzent fest orange, Ampelfarben als Statusfarben; Farbwahl und Leuchteffekt entfallen. PWA und Vorab-Skript ignorieren gespeicherte Werte und senden `orange`/`off`; Server und MCP nehmen die Felder weiter an (offen).
+- „Neue Aufgabe“ oben rechts ist durch Linos Entscheidung von 16:10 ersetzt (rundes „+“ unter der Sprechtaste, #304).
+- Am Handy bleibt oben keine Leiste stehen: der Kopf scrollt mit. Aufbau von Kopf und Handy-Leiste nach der Politurrunde (#290, Karte 3B035C44): Suche als runde Taste neben den vier Bereichen.
+- Die Taste in Umschaltern ist eckig wie ihr Rahmen.
 
 ## 23.12.2026: CI baut einmal, Tests in vier Gruppen (Karte 87DEF800, f-e43c1b9b)
 
