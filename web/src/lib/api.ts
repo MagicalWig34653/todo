@@ -1080,7 +1080,7 @@ export interface CommandCenterParams {
 	timeZone?: string;
 }
 export interface DashboardTask { taskID: string; title: string; projectID: string; projectName: string; dueAt?: string | null; overdue: boolean; inProgress: boolean }
-export interface DashboardProject { projectID: string; name: string; done: number; total: number; onSchedule: boolean; stale: boolean }
+export interface DashboardProject { projectID: string; name: string; done: number; total: number; onSchedule: boolean; stale: boolean; daysLate?: number }
 export interface DashboardMilestone { milestoneID: string; projectID: string; projectName: string; title: string; dueAt: string; done: number; total: number; daysLeft: number }
 export interface DashboardSummary {
 	open: number;
@@ -1093,6 +1093,10 @@ export interface DashboardSummary {
 	nextMilestone?: DashboardMilestone | null;
 	/** Finished tasks per day, oldest first, today last; absent on older servers. */
 	donePerDay?: number[];
+	/** Per entry of `donePerDay`: finished after the due date. */
+	latePerDay?: number[];
+	/** Open tasks due on each coming day, tomorrow first. */
+	plannedPerDay?: number[];
 }
 export interface Question {
 	id: string;

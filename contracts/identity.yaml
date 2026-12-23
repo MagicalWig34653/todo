@@ -431,7 +431,7 @@ components:
                 properties:
                   id:
                     type: string
-                    enum: [greeting, openTasks, projects, utilization, flow, dueThisWeek, activity, nextDone]
+                    enum: [greeting, openTasks, projects, forYou, utilization, flow, dueThisWeek, activity, nextDone]
                     description: Jede ID höchstens einmal; die Reihenfolge der Liste ist die Anzeigereihenfolge. Fehlende IDs ergänzt der Client mit Standardwerten.
                   visible:
                     type: boolean

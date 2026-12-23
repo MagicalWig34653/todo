@@ -97,6 +97,32 @@ test('the dial tells its value and the dot screen names what is planned and late
 	await expect(page.getByTestId('display-planned')).toContainText('Heute');
 });
 
+// The canvas has its own colour space: on a wide gamut screen it must be display-p3, or yellow and red are clipped to sRGB.
+for (const [screen, space, painted] of [
+	['srgb', 'srgb', { signal: [255, 200, 31], alert: [212, 33, 58] }],
+	['p3', 'display-p3', { signal: [253, 200, 2], alert: [209, 2, 49] }]
+] as const) {
+	test(`the dot screen paints its yellow and red in the approved colours (${screen})`, async ({ page }) => {
+		const session = await page.context().newCDPSession(page);
+		await session.send('Emulation.setEmulatedMedia', { features: [{ name: 'color-gamut', value: screen }, { name: 'prefers-reduced-motion', value: 'reduce' }] });
+		await open(page);
+		const canvas = page.getByTestId('display-planned').locator('canvas');
+		await canvas.scrollIntoViewIfNeeded();
+		await expect(canvas).toHaveAttribute('data-moving', 'false', { timeout: 10_000 });
+		// Pixels within one rounding step of each colour, read in the colour space of the screen.
+		const found = await canvas.evaluate((el: HTMLCanvasElement, [colorSpace, wanted]) => {
+			const { data } = el.getContext('2d')!.getImageData(0, 0, el.width, el.height, { colorSpace });
+			return Object.fromEntries(Object.entries(wanted).map(([name, rgb]) => {
+				let count = 0;
+				for (let i = 0; i < data.length; i += 4) if (data[i + 3] === 255 && rgb.every((c, k) => Math.abs(data[i + k] - c) <= 3)) count++;
+				return [name, count];
+			}));
+		}, [space, painted] as const);
+		expect(found.signal, 'yellow pixels').toBeGreaterThan(5);
+		expect(found.alert, 'red pixels').toBeGreaterThan(5);
+	});
+}
+
 test('the file field takes a file without an error', async ({ page }) => {
 	const errors: string[] = [];
 	page.on('pageerror', (error) => errors.push(error.message));

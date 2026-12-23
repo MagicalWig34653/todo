@@ -67,6 +67,7 @@ Bewegung stehen ausschließlich in den vier Dateien oben und in `ui/`.
   Dunkel `.dark`. Auswahl unter Einstellungen → Darstellung: Automatisch (tagsüber Hellgrau), Hellgrau, Creme, Dunkel.
   Jede neue Farbe gehört in `tokens.css` und muss in allen dreien mindestens 4,5:1 erreichen.
 - Das Punkte-Display ist in hell und dunkel dunkles Glas (`surface-screen`).
+- Wo die Farbe schon einen Zustand meint (Projektzeilen und Meilensteinring der Übersicht), sind Striche und Ring dunkel (`ink`) statt im Akzent.
 - **Text** in drei Stufen (`text`, `text-2`, `text-3`); jede erreicht auf jeder Fläche 4,5:1. Kleinste Schrift 12 px.
 - **Signalfarben:** Gelb (`signal`) = heute / wartet auf dich; Rot (`alert`) = zu spät. `ok`/`warn`/`bad` nur für
   Zustand. Die Haupttaste ist hell auf dunkel bzw. dunkel auf hell; der wählbare Akzent des Kontos bleibt für Verweise,
@@ -161,6 +162,9 @@ der Sprechtaste und eine selbst gewählte Akzentfarbe bleiben sRGB.
 | Rot hell / Rot auf Schwarz | `#a30f22` / `#d4213a` | 0.622 0.003 0.112 / 0.819 0.008 0.193 |
 | Grün hell / dunkel | `#17834a` / `#33b06c` | 0.195 0.516 0.290 / 0.303 0.693 0.423 |
 | Gelb | `#ffc81f` | 0.994 0.783 0.008 |
+
+Zeichenflächen (`canvas`) sind ohne Angabe sRGB und kappen diese Werte; das Punkte-Display fordert deshalb
+`colorSpace: 'display-p3'` an (Pixeltest in `web/e2e/component-catalog.spec.ts`).
 
 ### Gemessene Kontraste (23.12.2026, niedrigster bis höchster Wert über alle Flächen)
 
