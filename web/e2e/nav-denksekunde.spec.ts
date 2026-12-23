@@ -82,7 +82,7 @@ test('project, its tabs and settings pages open within the budget (desktop)', as
 	const result: Record<string, number> = {};
 	const steps: [string, string][] = [
 		['project Gartenhaus', '#main-nav [data-testid="project-item"] button'],
-		['project tab overview', '[data-testid="project-tab-overview"]'],
+		['project as list', '[data-testid="view-switch"] button:not([aria-pressed="true"])'],
 		['settings', '[data-testid="sidebar-account"] button'],
 	];
 	for (const [name, sel] of steps) {
@@ -234,7 +234,7 @@ for (const [width, height] of [[390, 844], [1280, 800]] as const) {
 			await settle();
 			await home();
 			await settle();
-			result[`Jetzt ${visit}`] = await tapUntilText(page, wide ? page.getByTestId('area-now') : page.getByTestId('tab-now'), '[data-testid="now-view"]', 'Gartenhaus');
+			result[`Jetzt ${visit}`] = await tapUntilText(page, wide ? page.getByTestId('area-now') : page.getByTestId('for-you-more').locator('a[href="/now"]'), '[data-testid="now-view"]', 'Gartenhaus');
 			await settle();
 			await toProjects();
 			await settle();

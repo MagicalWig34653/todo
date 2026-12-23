@@ -54,8 +54,10 @@ describe('findings of the acceptance run', () => {
 	const read = (path: string) => readFileSync(new URL(`../src/lib/components/${path}`, import.meta.url), 'utf8');
 	it('gives the assistant the whole screen below the desktop width, so the page beside it is never crushed', () => {
 		const panel = read('assistant/AssistantPanel.svelte');
-		expect(panel).toContain('lg:left-auto lg:w-[380px] lg:border-l');
-		expect(panel).not.toMatch(/menu:(left-auto|w-\[380px\]|hidden|inline-flex|border-l)/);
+		expect(panel).toContain('lg:left-auto lg:w-[372px]');
+		expect(panel).not.toMatch(/menu:(left-auto|w-\[|hidden|inline-flex|border-l)/);
+		// From the desktop width on the page makes room for it, also where the wide margin starts (xl).
+		expect(read('Workspace.svelte')).toContain("sideAssistant.open ? 'lg:pr-[388px] xl:pr-[396px]' : 'xl:pr-4'");
 		expect(panel + read('assistant/AssistantConversation.svelte')).not.toContain('min-width: 768px');
 	});
 	it('names no empty list of card conversations', () => {

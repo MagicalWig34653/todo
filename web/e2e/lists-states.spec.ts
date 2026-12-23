@@ -48,7 +48,7 @@ for (const { area, path, endpoint } of [
 		await expect(page.getByTestId(`${area}-loading`)).toBeHidden();
 		// An empty page offers exactly one next step.
 		const main = page.getByRole('main');
-		await expect(main.getByRole('button', { name: area === 'inbox' ? 'Aufgabe erstellen' : /Projekt hinzufügen/ })).toHaveCount(1);
+		await expect(main.getByRole('button', { name: area === 'inbox' ? 'Neue Aufgabe' : /Projekt hinzufügen/ })).toHaveCount(1);
 		await shot(`${area}-empty`);
 	});
 }

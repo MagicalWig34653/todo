@@ -225,7 +225,7 @@
 	{#if ui.wide}<Sidebar {view} {selectedID} onview={go} onproject={openProject} onshare={share} onsettings={openAccountArea} onteam={openTeam} />{/if}
 
 	<div>
-	<div class={['page-column flex min-h-dvh min-w-0 flex-col menu:pr-2 xl:pr-4', ui.sidebarCollapsed ? 'menu:pl-[4.5rem] xl:pl-28' : 'menu:pl-72 xl:pl-[22.5rem]', sideAssistant.open && 'lg:pr-[388px]']}>
+	<div class={['page-column flex min-h-dvh min-w-0 flex-col menu:pr-2', ui.sidebarCollapsed ? 'menu:pl-[4.5rem] xl:pl-28' : 'menu:pl-72 xl:pl-[22.5rem]', sideAssistant.open ? 'lg:pr-[388px] xl:pr-[396px]' : 'xl:pr-4']}>
 		<!-- Phone: the head of the device (logo, speaker holes, keys). It belongs to the page and scrolls away with it. -->
 		{#if !ui.wide}
 			<header class="flex items-center gap-3.5 px-4 pt-2.5" data-testid="app-header">
@@ -247,7 +247,7 @@
 			</header>
 		{/if}
 
-		<div class="page-body flex min-h-0 min-w-0 flex-1 flex-col">
+		<div data-testid="page-body" class="page-body flex min-h-0 min-w-0 flex-1 flex-col">
 		{#if notice.text && notice.dialogs === 0}
 			<div
 				role={notice.conflict ? 'status' : 'alert'}

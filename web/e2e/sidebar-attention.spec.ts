@@ -250,8 +250,8 @@ test('open questions and reviews mark the project and "Für dich", blocking ones
 	const count = row.locator('xpath=..').getByTestId('project-count');
 	await expect(count).toHaveAttribute('title', '2 offene Aufgaben');
 	await expect(count.locator('.sr-only')).toHaveText('2 offene Aufgaben');
-	// Visibly different from the mark too, also on the phone without a tooltip (acceptance round 3): a task icon before it.
-	await expect(count.locator('[data-icon=tasks]')).toBeVisible();
+	// Visibly different from the mark: the mark is a yellow label with its symbol, the count a plain grey number.
+	await expect(count).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
 	await expectReadable(anna, 'project-attention', false);
 	await expectReadable(anna, 'nav-mark-forYou', false);
 	await expect(sidebar(anna).getByTestId('nav-mark-forYou')).toHaveAttribute('data-blocking', 'true');

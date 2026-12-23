@@ -6,7 +6,7 @@ import { textContrast } from './support/contrast';
 import { signedInPage } from './support/session';
 import { connect, mcp, type Connection } from './support/oauth';
 import { waitForStableVisuals } from './support/visuals';
-import { openDisplay, openView } from './support/project';
+import { inProjectMenu, openDisplay, openView } from './support/project';
 
 // Browser coverage for the project Deploy tab. The authenticated project and its settings are real. GitHub and SFTP
 // responses are doubled here for three-browser coverage; deploy-variant-a.spec.ts uses a disposable SFTP and PHP server.
@@ -29,8 +29,8 @@ test.afterAll(async () => {
 	await page?.context().close();
 });
 
-const tabs = () => page.getByTestId('project-tabs');
-const deployTab = () => page.getByTestId('project-tab-deploy');
+/** The views in the project menu (without board and list, which stand in the head). */
+const menuViews = () => page.locator('[data-testid^="project-tab-"]');
 const view = () => page.getByTestId('deploy-tab');
 
 /** Answers of GitHub, compare and diff, inside the page (`page.route` does not reliably see the PWA's requests in WebKit). */
@@ -87,8 +87,7 @@ async function setMode(mode: 'classic' | 'management') {
 
 test('a project without a target offers setup from Deploy', async () => {
 	await page.goto(`/project/${project.id}`);
-	await expect(deployTab()).toBeVisible();
-	await deployTab().click();
+	await openView(page, 'deploy');
 	await expect(view().getByRole('heading', { name: /Mit welchem Server.*synchronisiert werden/ })).toBeVisible();
 	await view().getByRole('button', { name: 'Ziel einrichten' }).click();
 	await expect(page.getByTestId('deploy-targets-dialog')).toBeVisible();
@@ -125,9 +124,9 @@ test('with a target Deploy is the last tab and compares without a separate dialo
 	await mockServer();
 
 	await page.goto(`/project/${project.id}`);
-	await expect(tabs().getByRole('tab')).toHaveText(['Aufgaben', 'Überblick', 'Chat', 'Deploy']);
-	await deployTab().click();
-	await expect(deployTab()).toHaveAttribute('aria-selected', 'true');
+	await expect(await inProjectMenu(page, 'project-tab-overview')).toBeVisible();
+	await expect(menuViews()).toHaveText([/Graph/, /Überblick/, /Chat/, /Deploy/]);
+	await openView(page, 'deploy');
 	await expect(page).toHaveURL(new RegExp(`/project/${project.id}/deploy$`));
 	await expect(view().getByTestId('deploy-tab-target')).toContainText('Beispiel Test');
 	await expect(view().getByTestId('deploy-sync-source')).toHaveText('Lokal: GitHub acme/example-site, main');
@@ -146,7 +145,9 @@ test('with a target Deploy is the last tab and compares without a separate dialo
 	await expect(row('index.php')).toHaveAttribute('data-status', 'same');
 
 	await setMode('classic');
-	await expect(tabs().getByRole('tab')).toHaveText(['Aufgaben', 'Chat', 'Deploy']);
+	await expect(await inProjectMenu(page, 'project-tab-chat')).toBeVisible();
+	await expect(menuViews()).toHaveText([/Graph/, /Chat/, /Deploy/]);
+	await page.keyboard.press('Escape');
 	await page.reload();
 	await expect(view().getByTestId('deploy-sync-file')).toHaveCount(3);
 	await openView(page, 'list');

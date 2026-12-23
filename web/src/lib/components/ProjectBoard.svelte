@@ -390,7 +390,7 @@
 	>
 		<Button variant="ghost" data-title class={['block h-auto w-full rounded-md border-0 p-0 text-left text-[15px] leading-[1.35] font-semibold whitespace-normal [overflow-wrap:anywhere] hyphens-auto hover:bg-transparent', done && 'text-text-2']}>{task.title}</Button>
 		{#if pl?.dueAt || percent > 0 || task.assigneeID || pl?.hasRecurrence}
-			<div class="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5">
+			<div class="flex flex-wrap items-center justify-between gap-x-1.5 gap-y-1.5">
 				<span class="flex min-w-0 items-center gap-1.5 empty:hidden">
 					{#if pl?.dueAt}
 						<!-- Never by colour alone: too late has its own sign and word. -->
@@ -416,7 +416,7 @@
 		{#if question}
 			{#if ui.wide}
 				<p class="text-text-2 line-clamp-3 text-[13px] break-words" data-testid="card-question">{question.prompt}</p>
-				<Button size="lg" class="mb-[3px] h-auto min-h-11 w-full py-1.5 whitespace-normal" onclick={() => cardDetail.open({ type: 'question', id: question.id })}>{t('board.answerQuestion')}</Button>
+				<Button size="lg" class="mb-[3px] h-auto min-h-11 w-full px-2 py-1.5 whitespace-normal" onclick={() => cardDetail.open({ type: 'question', id: question.id })}>{t('board.answerQuestion')}</Button>
 			{:else}
 				<span class="sr-only" data-testid="card-question">{t('board.waitsForYou')}</span>
 			{/if}
@@ -495,7 +495,7 @@
 	{#each lanes as lane (lane.laneKey)}
 		{#if columnIndicatorBefore(lane)}<div class="bg-foreground h-40 w-0.5 shrink-0 self-stretch rounded-full" aria-hidden="true"></div>{/if}
 		<section
-			class="group/lane menu:surface-module flex w-[calc(50vw-20px)] shrink-0 snap-start flex-col gap-3 menu:min-h-0 menu:w-auto menu:max-w-96 menu:min-w-48 menu:flex-1 menu:gap-[11px] menu:rounded-[20px] menu:p-3"
+			class="group/lane menu:surface-module flex w-[calc(50vw-20px)] shrink-0 snap-start flex-col gap-3 menu:min-h-0 menu:w-auto menu:max-w-96 menu:min-w-48 menu:flex-1 menu:gap-[11px] menu:rounded-[20px] menu:p-2.5 min-[85rem]:p-3"
 			aria-label={laneTitle(lane)}
 			data-testid="board-lane"
 			data-name={laneTitle(lane)}
@@ -567,7 +567,7 @@
 			</CountScreen>
 
 			<!-- The list scrolls in its column; the negative margins leave room for rings and shadows of the cards. -->
-			<div class="flex min-h-12 flex-1 flex-col gap-3 menu:-mx-3 menu:-mt-1 menu:-mb-3 menu:gap-[11px] menu:scroll-fade menu:overflow-y-auto menu:rounded-b-[20px] menu:px-3 menu:pt-1 menu:pb-4" data-cards data-testid="lane-cards">
+			<div class="flex min-h-12 flex-1 flex-col gap-3 menu:-mx-2.5 menu:-mt-1 menu:-mb-2.5 menu:gap-[11px] menu:scroll-fade menu:overflow-y-auto menu:rounded-b-[20px] menu:px-2.5 menu:pt-1 menu:pb-4 min-[85rem]:-mx-3 min-[85rem]:-mb-3 min-[85rem]:px-3" data-cards data-testid="lane-cards">
 				{#each visible(lane) as task (task.id)}
 					<!-- svelte-ignore a11y_click_events_have_key_events -->
 					<div

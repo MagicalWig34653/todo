@@ -53,6 +53,10 @@ async function closeCard(p: Page = page) {
 	await expect(cardWin(p)).toHaveCount(0);
 }
 const isPlanningPut = (r: { url(): string; request(): { method(): string } }) => r.url().includes('/v1/planning/tasks/') && r.request().method() === 'PUT';
+async function openDescription() {
+	await (await inProjectMenu(page, 'project-description-open')).click();
+	return page.getByTestId('project-description');
+}
 async function setView(view: 'Liste' | 'Board') {
 	await closeDialogs();
 	await page.getByTestId('view-switch').getByRole('button', { name: view }).click();
@@ -252,7 +256,7 @@ test('board: status mode, columns, tasks, drag and menu moves, delete column', a
 	await expect(page.getByTestId('board')).toHaveAttribute('data-mode', 'columns');
 	const lane = (name: string) => page.getByTestId('board-lane').filter({ has: page.getByRole('heading', { name, exact: true }) });
 	await expect(lane('Offen').getByTestId('board-card')).toHaveCount(2);
-	await page.getByTestId('add-column').click();
+	await (await inProjectMenu(page, 'add-column')).click();
 	await page.getByLabel('Name der Spalte').fill('Ideen');
 	await page.getByRole('button', { name: 'Spalte anlegen' }).click();
 	await expect(lane('Ideen')).toBeVisible();
@@ -611,31 +615,33 @@ test('project state on the server: legacy import, favorites, description, colour
 	const gp = await page.evaluate(async (id) => (await fetch(`/v1/me/project-prefs/${id}`)).json(), garten);
 	expect(gp).toMatchObject({ view: 'board', sort: 'title', grouping: 'none', showCompleted: false });
 	await openProject('Garten');
-	await expect(page.getByTestId('project-description')).toHaveValue('Beete, Hecke und Rasen');
+	await expect(await openDescription()).toHaveValue('Beete, Hecke und Rasen');
+	await page.keyboard.press('Escape');
 	await expect(page.getByTestId('board')).toBeVisible();
 
-	// Description: inline edit saves on blur through PATCH and survives a reload.
+	// Description: from the project menu, saved through PATCH, survives a reload.
 	await openProject('Küche');
-	const desc = page.getByTestId('project-description');
-	await desc.fill('Alles rund um die Küche');
-	await desc.evaluate((e) => (e as HTMLTextAreaElement).blur());
-	await expect.poll(async () => (await apiProjects()).find((p) => p.name === 'Küche')!.description).toBe('Alles rund um die Küche');
+	const description = async () => (await apiProjects()).find((p) => p.name === 'Küche')!.description ?? '';
+	const describe = async (text: string) => {
+		await (await openDescription()).fill(text);
+		await page.getByTestId('project-description-save').click();
+		await expect(page.getByTestId('project-description-dialog')).toHaveCount(0);
+		await expect.poll(description).toBe(text);
+	};
+	await describe('Alles rund um die Küche');
 	await page.reload();
 	await openProject('Küche');
-	await expect(page.getByTestId('project-description')).toHaveValue('Alles rund um die Küche');
-	await desc.fill('');
-	await desc.evaluate((e) => (e as HTMLTextAreaElement).blur());
-	await expect.poll(async () => (await apiProjects()).find((p) => p.name === 'Küche')!.description ?? '').toBe('');
-	await desc.fill('Alles rund um die Küche');
-	await desc.evaluate((e) => (e as HTMLTextAreaElement).blur());
-	await expect.poll(async () => (await apiProjects()).find((p) => p.name === 'Küche')!.description).toBe('Alles rund um die Küche');
+	await expect(await openDescription()).toHaveValue('Alles rund um die Küche');
+	await page.keyboard.press('Escape');
+	await describe('');
+	await describe('Alles rund um die Küche');
 
 	// Colour picker replaces the ID-derived colour.
 	await page.getByTestId('project-more').click();
 	await page.getByTestId('project-color-open').click();
 	await page.getByRole('button', { name: 'Farbe Blau' }).click();
 	await expect.poll(async () => (await apiProjects()).find((p) => p.name === 'Küche')!.color).toBe('#2470E0');
-	await expect(page.getByTestId('project-item').getByRole('button', { name: 'Küche', exact: true }).first().locator('span').first()).toHaveCSS('color', 'rgb(36, 112, 224)');
+	await expect(page.getByTestId('project-item').filter({ hasText: 'Küche' }).first().locator('[style*="color"]').first()).toHaveAttribute('style', /rgb\(36, 112, 224\)|#2470e0/i);
 	await page.getByTestId('project-more').click();
 	await page.getByTestId('project-color-open').click();
 	await page.getByTestId('color-auto').click();

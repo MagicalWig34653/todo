@@ -71,12 +71,11 @@ test.afterAll(async () => {
 	await b?.context().close();
 });
 
-test('the tab Chat is there in classic mode, the old header button is gone', async () => {
+test('the chat is there in classic mode, one entry for each view', async () => {
 	await a.goto(`/project/${projectID}`);
-	await expect(a.getByTestId('project-tab-chat')).toBeVisible();
-	const order = await a.getByRole('tab').allTextContents();
-	expect(order.map((x) => x.trim()).filter(Boolean).slice(0, 2).concat(order.at(-1)?.trim() ?? '')).toEqual(['Aufgaben', 'Chat', 'Deploy']);
-	await expect(a.getByTestId('project-comments-open')).toHaveCount(0);
+	await expect(await inProjectMenu(a, 'project-tab-chat')).toHaveText(/^\s*Chat\s*$/);
+	await expect(a.locator('[data-testid^="project-tab-"]')).toHaveText([/Graph/, /Chat/, /Deploy/]);
+	await a.keyboard.press('Escape');
 	await openView(a, 'chat');
 	await expect(a).toHaveURL(new RegExp(`/project/${projectID}/chat$`));
 	await expect(a.getByTestId('chat-empty')).toContainText('Noch keine Nachrichten in diesem Projekt');

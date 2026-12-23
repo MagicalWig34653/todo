@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { textContrast } from './support/contrast';
 import { signedInPage } from './support/session';
-import { chooseMode } from './support/project';
+import { chooseMode, inProjectMenu, openView } from './support/project';
 
 const sftpPort = process.env.E2E_VARIANT_SFTP_PORT;
 const site = process.env.E2E_VARIANT_SITE;
@@ -46,7 +46,9 @@ test('testSelectedNewFileIsUploaded: transfer the selected PHP files and undo a 
 
 	await page.goto(`/project/${project.id}`);
 	await chooseMode(page, 'management');
-	await expect(page.getByTestId('project-tabs').getByRole('tab')).toHaveText(['Aufgaben', 'Überblick', 'Chat', 'Deploy']);
+	await expect(await inProjectMenu(page, 'project-tab-overview')).toBeVisible();
+	await expect(page.locator('[data-testid^="project-tab-"]')).toHaveText([/Graph/, /Überblick/, /Chat/, /Deploy/]);
+	await page.keyboard.press('Escape');
 	const view = page.getByTestId('deploy-tab');
 	const mainPage = page;
 	const transfer = view.getByTestId('deploy-transfer');
@@ -105,7 +107,7 @@ test('testSelectedNewFileIsUploaded: transfer the selected PHP files and undo a 
 		page.setDefaultTimeout(60_000);
 		await page.goto(`/project/${form.id}`);
 		await chooseMode(page, 'management');
-		await page.getByRole('tab', { name: 'Deploy' }).click();
+		await openView(page, 'deploy');
 		// The first comparison (default branch) has to finish, or its arrival closes "Stand ändern" again.
 		await expect(view.getByTestId('deploy-sync-source')).toHaveText('Lokal: GitHub alice/site, main');
 		await expect(refresh).toBeEnabled();
@@ -128,7 +130,9 @@ test('testSelectedNewFileIsUploaded: transfer the selected PHP files and undo a 
 		await capture('formular-hochgeladen');
 	}
 	await page.goto(`/project/${project.id}`);
-	await expect(page.getByTestId('project-tabs').getByRole('tab')).toHaveText(['Aufgaben', 'Überblick', 'Chat', 'Deploy']);
+	await expect(await inProjectMenu(page, 'project-tab-overview')).toBeVisible();
+	await expect(page.locator('[data-testid^="project-tab-"]')).toHaveText([/Graph/, /Überblick/, /Chat/, /Deploy/]);
+	await page.keyboard.press('Escape');
 
 	// Hold the real compare request so the browser can inspect step 2 before the server answers.
 	const compareURL = `**/v1/deploy-targets/${id}/compare`;
@@ -137,7 +141,7 @@ test('testSelectedNewFileIsUploaded: transfer the selected PHP files and undo a 
 		await pendingCompare.promise;
 		await route.continue();
 	}, { times: 1 });
-	await page.getByRole('tab', { name: 'Deploy' }).click();
+	await openView(page, 'deploy');
 	const loading = view.getByTestId('deploy-compare-loading');
 	try {
 		await expect(loading).toContainText('Schritt 2 von 2');

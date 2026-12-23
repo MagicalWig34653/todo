@@ -237,19 +237,19 @@ const deadSpot = () =>
 test('dead spot: what the dialog reads afterwards also shows at the header and in the list (Abnahme N2, case A)', async () => {
 	await changeElsewhere('muted'); // same start, also when run alone (E2E_GREP)
 	await page.goto(`/project/${parentID}`);
-	const head = page.getByTestId('project-notify-open');
-	await expect(head).toContainText('Mitteilungen: Stumm');
-	await head.click();
+	const head = () => inProjectMenu(page, 'project-notify-open');
+	await expect(await head()).toContainText('Mitteilungen: Stumm');
+	await (await head()).click();
 	await expect(page.getByTestId('notify-mode-muted')).toBeChecked();
 	await deadSpot();
 	await page.getByTestId('notify-mode-mine').click();
 	await expect(page.getByTestId('notice')).toBeVisible();
 	await page.keyboard.press('Escape');
 	await page.unroute('**/v1/projects/*/notifications');
-	await head.click(); // back online: the dialog reads again
+	await (await head()).click(); // back online: the dialog reads again
 	await expect(page.getByTestId('notify-mode-mine')).toBeChecked();
 	await page.keyboard.press('Escape');
-	await expect(head).toContainText('Nur was mich betrifft');
+	await expect(await head()).toContainText('Nur was mich betrifft');
 
 	// The same in the settings list: opening the row again reads the server.
 	await openSettings();
@@ -271,38 +271,38 @@ test('dead spot: what the dialog reads afterwards also shows at the header and i
 test('dead spot: reading via „Erneut versuchen“ also reaches the header (Abnahme f-039cab3f, finding 1)', async () => {
 	await changeElsewhere('muted');
 	await page.goto(`/project/${parentID}`);
-	const head = page.getByTestId('project-notify-open');
-	await expect(head).toContainText('Mitteilungen: Stumm');
+	const head = () => inProjectMenu(page, 'project-notify-open');
+	await expect(await head()).toContainText('Mitteilungen: Stumm');
 	// The dialog is opened while there is no connection; meanwhile the choice has changed on the server.
 	await changeElsewhere('all');
 	await page.route('**/v1/projects/*/notifications', (route) => route.abort('internetdisconnected'));
-	await head.click();
+	await (await head()).click();
 	await expect(page.getByTestId('project-notify-failed')).toBeVisible();
 	await page.unroute('**/v1/projects/*/notifications');
 	await page.getByTestId('project-notify-failed').getByRole('button').click();
 	await expect(page.getByTestId('notify-mode-all')).toBeChecked();
 	await page.keyboard.press('Escape');
-	await expect(head).toContainText('Alles');
+	await expect(await head()).toContainText('Alles');
 	await changeElsewhere('muted');
 });
 
 test('second device: header, open dialog and list follow (Abnahme N2, case B)', async () => {
 	await changeElsewhere('muted'); // same start, also when run alone (E2E_GREP)
 	await page.goto(`/project/${parentID}`);
-	const head = page.getByTestId('project-notify-open');
-	await expect(head).toContainText('Mitteilungen: Stumm');
+	const head = () => inProjectMenu(page, 'project-notify-open');
+	await expect(await head()).toContainText('Mitteilungen: Stumm');
 	// Returning to the tab is enough, nothing has to be opened.
 	await changeElsewhere('mine');
 	await returnToTab();
-	await expect(head).toContainText('Nur was mich betrifft');
+	await expect(await head()).toContainText('Nur was mich betrifft');
 	// An open dialog follows too.
-	await head.click();
+	await (await head()).click();
 	await expect(page.getByTestId('notify-mode-mine')).toBeChecked();
 	await changeElsewhere('all');
 	await returnToTab();
 	await expect(page.getByTestId('notify-mode-all')).toBeChecked();
 	await page.keyboard.press('Escape');
-	await expect(head).toContainText('Alles');
+	await expect(await head()).toContainText('Alles');
 	// The settings list as well.
 	await openSettings();
 	await expect(chip(parentID)).toHaveText('Alles');

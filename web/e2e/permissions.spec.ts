@@ -67,11 +67,14 @@ test('the share button is visible in both modes and explains the own role', asyn
 	// Classic mode (default for new projects).
 	await expect(await inProjectMenu(a, 'share-open')).toBeVisible();
 	await expect(await inProjectMenu(a, 'share-count')).toHaveText('1');
-	await expect(a.getByTestId('role-chip').first()).toHaveText(/Du: Eigentümer/);
+	await expect(await inProjectMenu(a, 'role-chip')).toHaveText(/Du: Eigentümer/);
+	await a.keyboard.press('Escape');
 	await chooseMode(a, 'management');
 	await expect(await inProjectMenu(a, 'share-open')).toBeVisible();
+	await a.keyboard.press('Escape');
 	await chooseMode(a, 'classic');
 	await expect(await inProjectMenu(a, 'share-open')).toBeVisible();
+	await a.keyboard.press('Escape');
 });
 
 test('A shares read-only with B: shared section, disabled actions with explanation', async () => {
@@ -98,7 +101,8 @@ test('A shares read-only with B: shared section, disabled actions with explanati
 	await expect(sidebar(b).getByRole('region', { name: 'Meine Projekte' })).not.toContainText('Hausbau');
 	await shared.getByRole('button', { name: /^Hausbau/ }).click();
 	await expect(b.getByTestId('task-heading')).toHaveText('Hausbau');
-	await expect(b.getByTestId('project-access').getByTestId('role-chip')).toHaveText(/Du: Lesen/);
+	await expect(await inProjectMenu(b, 'role-chip')).toHaveText(/Du: Lesen/);
+	await b.keyboard.press('Escape');
 	await expect(b.getByTestId('access-banner')).toContainText('Lesen');
 	const add = b.getByLabel('Neue Aufgabe, Enter zum Anlegen');
 	await expect(add).toBeDisabled();
@@ -113,7 +117,8 @@ test('A shares read-only with B: shared section, disabled actions with explanati
 test('the subproject inherits the access and is shown as inherited', async () => {
 	await b.getByTestId('project-item').filter({ hasText: 'Keller' }).getByRole('button', { name: /^Keller/ }).click();
 	await expect(b.getByTestId('task-heading')).toHaveText('Keller');
-	await expect(b.getByTestId('project-access').getByTestId('role-chip')).toHaveText(/Du: Lesen/);
+	await expect(await inProjectMenu(b, 'role-chip')).toHaveText(/Du: Lesen/);
+	await b.keyboard.press('Escape');
 
 	await sidebar(a).getByTestId('project-item').filter({ hasText: 'Keller' }).getByRole('button', { name: /^Keller/ }).click();
 	await (await inProjectMenu(a, 'share-open')).click();
@@ -138,7 +143,8 @@ test('raising the role to "Bearbeiten" lets B create tasks', async () => {
 
 	await b.getByTestId('project-item').filter({ hasText: 'Hausbau' }).getByRole('button', { name: /^Hausbau/ }).click();
 	await b.reload();
-	await expect(b.getByTestId('project-access').getByTestId('role-chip')).toHaveText(/Du: Bearbeiten/);
+	await expect(await inProjectMenu(b, 'role-chip')).toHaveText(/Du: Bearbeiten/);
+	await b.keyboard.press('Escape');
 	await expect(b.getByTestId('access-banner')).toHaveCount(0);
 	const add = b.getByLabel('Neue Aufgabe, Enter zum Anlegen');
 	await expect(add).toBeEnabled();

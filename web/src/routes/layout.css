@@ -10,7 +10,7 @@
 
 /*
  * The semantic names used by the components (shadcn-svelte) map to the Todolino tokens in lib/theme/tokens.css.
- * Accent = --ui-accent*, used for the active navigation entry, primary calls to action and focus.
+ * Accent = --ui-accent*: orange belongs to the talk key; keys, checks and focus use the text colour.
  */
 /*
  * Layout, not colour: the phone's home bar and the extra height of the line above the tab bar when the numbers are not
@@ -43,7 +43,7 @@ html {
 	--destructive: var(--bad);
 	--border: var(--line);
 	--input: var(--line-strong);
-	--ring: var(--ui-accent);
+	--ring: var(--text);
 	--sidebar: var(--sunken);
 	--sidebar-foreground: var(--text);
 	--sidebar-border: var(--line);
@@ -68,7 +68,7 @@ html {
 }
 
 .dark {
-	--ring: var(--ui-accent);
+	--ring: var(--text);
 	--ui-accent: #ff4f1f;
 	--ui-accent-foreground: #000000;
 	--ui-accent-ink: #ff6a42;
@@ -319,7 +319,7 @@ input[data-slot='checkbox']:checked {
 
 /*
  * Glow ("Leuchteffekt"): <html data-glow="off|subtle|medium|strong">. --glow-color is set by lib/theme.svelte.ts from the accent.
- * Halos only decorate primary actions, the active navigation entry and keyboard focus; they never change text colours.
+ * Halos only decorate primary actions; they never change text or focus colours.
  */
 :root {
 	--glow-color: var(--ui-accent);
@@ -341,16 +341,12 @@ input[data-slot='checkbox']:checked {
 :root:not([data-glow='off']) .glow-accent {
 	box-shadow: 0 0 var(--glow-r) color-mix(in srgb, var(--glow-color) var(--glow-a), transparent);
 }
-/* Keys carry shadows that swallow a ring: a strong outline in the text colour (element catalog). The glow setting may recolour it. */
+/* Keys carry shadows that swallow a ring: a strong outline in the text colour (element catalog). */
 .tactile:not(.talk-key):focus-visible,
 .tactile-flat:focus-visible,
 .tactile:not(input, .talk-key)[data-state='focus'] {
 	outline: 3px solid var(--text);
 	outline-offset: 3px;
-}
-:root:not([data-glow='off']) :focus-visible {
-	outline-color: var(--glow-color);
-	box-shadow: 0 0 calc(var(--glow-r) * 0.8) color-mix(in srgb, var(--glow-color) var(--glow-a), transparent);
 }
 
 /* Reduced transparency: in-app switch (data-transparency) or the system setting; blurred surfaces become opaque. */
@@ -413,7 +409,7 @@ input[data-slot='checkbox']:checked {
 /* An outline, not a ring: the key and well shadows would swallow a box-shadow ring. */
 .device button:focus-visible,
 .device a:focus-visible {
-	outline: 2px solid var(--ui-accent-ink);
+	outline: 2px solid var(--text);
 	outline-offset: 2px;
 }
 /* The talk key is a round push button in a fixed orange (components/ui/talk-key); it moves like every key (`tactile`). */
@@ -483,6 +479,14 @@ input[data-slot='checkbox']:checked {
 		padding-block: var(--shell-gap);
 	}
 	.page-body {
+		background: linear-gradient(180deg, var(--device-top), var(--device-bottom)) var(--device-bottom);
+		box-shadow: var(--device-edge);
+		border-radius: 1.625rem;
+	}
+}
+/* Beside the page the assistant is a body of its own. */
+@media (width >= 64rem) {
+	.assistant-panel {
 		background: linear-gradient(180deg, var(--device-top), var(--device-bottom)) var(--device-bottom);
 		box-shadow: var(--device-edge);
 		border-radius: 1.625rem;
