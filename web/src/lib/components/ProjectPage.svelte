@@ -19,6 +19,8 @@
 	import { ui } from '#lib/ui.svelte.js';
 	import { workspace } from '#lib/workspace.svelte.js';
 	import { Button } from '#lib/components/ui/button/index.js';
+	import { Status } from '#lib/components/ui/status/index.js';
+	import { doneSummary, waitingForYou } from '#lib/projectHead.js';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
 	import { Select } from '#lib/components/ui/select/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
@@ -225,6 +227,9 @@
 	}
 	const keepVisible = (id: string) => (added = new Set(added).add(id));
 	const mineOffered = $derived(onlyMine || tasks.some((x) => !!x.assigneeID));
+	/** The line above the name: how far the project is and what waits for the person. */
+	const done = $derived(loaded ? doneSummary(tasks) : '');
+	const waiting = $derived(waitingForYou(workspace.projectAttention.get(project.id)));
 	const listTasks = $derived(onlyMine ? mineOnly(tasks, auth.user?.id, added) : tasks);
 
 	// ---- progress, questions, reviews ----------------------------------------------------------------------------
@@ -306,12 +311,13 @@
 		if (!descFocused) descDraft = server;
 	});
 	let descEl = $state<HTMLTextAreaElement | null>(null);
+	function fitHeight(el: HTMLTextAreaElement) {
+		el.style.height = 'auto';
+		el.style.height = `${el.scrollHeight}px`;
+	}
 	$effect(() => {
 		void descDraft;
-		if (descEl) {
-			descEl.style.height = 'auto';
-			descEl.style.height = `${descEl.scrollHeight}px`;
-		}
+		if (descEl) fitHeight(descEl);
 	});
 	/** Saves on blur only when the text changed; an empty text clears the description. */
 	async function saveDescription() {
@@ -395,7 +401,7 @@
 			{#snippet trigger()}
 				<SlidersHorizontal class="size-3.5" aria-hidden="true" />
 				<span class="hidden sm:inline">{t('display.title')}</span>
-				{#if onlyMine && !graphOpen}<span class="bg-ui-accent-soft text-ui-accent-ink rounded-full px-1.5 text-xs" data-testid="filter-mine-on">{t('assign.mine')}</span>{/if}
+				{#if onlyMine && !graphOpen}<span class="bg-ui-accent-soft text-foreground rounded-full px-1.5 text-xs" data-testid="filter-mine-on">{t('assign.mine')}</span>{/if}
 			{/snippet}
 			{#snippet children()}
 				<div class="flex flex-col gap-3 p-1.5 text-sm">

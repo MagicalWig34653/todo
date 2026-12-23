@@ -45,7 +45,7 @@ async function account(browser: Browser, name: string, token: string): Promise<{
 	return { page, id: (await call<{ id: string }>(page, 'get', '/v1/me')).id };
 }
 async function view(p: Page, name: 'Liste' | 'Board') {
-	await p.getByRole('group', { name: 'Ansicht' }).getByRole('button', { name, exact: true }).click();
+	await p.getByTestId('view-switch').getByRole('button', { name, exact: true }).click();
 }
 async function toggleMine(p: Page) {
 	await p.getByTestId('display-menu').click();

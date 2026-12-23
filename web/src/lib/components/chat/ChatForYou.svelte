@@ -4,6 +4,7 @@
 	import { t } from '#lib/i18n/index.js';
 	import { workspace } from '#lib/workspace.svelte.js';
 	import { Button } from '#lib/components/ui/button/index.js';
+	import { Card } from '#lib/components/ui/card/index.js';
 	import NewMark from './NewMark.svelte';
 
 	/** "Neue Nachrichten an dich (n)": conversations where the person was named or takes part (concept 10.10). */
@@ -13,10 +14,10 @@
 
 {#if items.length > 0}
 	<section class="mt-2 flex flex-col gap-2" aria-labelledby="chat-for-you-title" data-testid="chat-for-you">
-		<h4 id="chat-for-you-title" class="text-sm font-semibold">{t('chat.forYou.title', { count: items.length })}</h4>
+		<h4 id="chat-for-you-title" class="label-mono">{t('chat.forYou.title', { count: items.length })}</h4>
 		<p class="text-muted-foreground -mt-1 text-xs">{t('chat.forYou.explain')}</p>
 		{#each items as e (`${e.projectID}:${e.key}`)}
-			<div class="bg-card flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border p-3" data-testid="chat-for-you-item">
+			<Card class="flex flex-wrap items-center gap-x-3 gap-y-2 p-3" data-testid="chat-for-you-item">
 				<div class="min-w-0 flex-1">
 					<p class="flex flex-wrap items-center gap-2 text-sm font-semibold">
 						<span class="min-w-0 break-words">{e.title}</span>
@@ -28,7 +29,7 @@
 					{/if}
 				</div>
 				<Button size="sm" variant="outline" aria-label={t('chat.forYou.openNamed', { title: e.title, project: e.projectName })} data-testid="chat-for-you-open" onclick={() => onopen(e.projectID, e.key)}>{t('chat.forYou.open')}</Button>
-			</div>
+			</Card>
 		{/each}
 	</section>
 {/if}

@@ -156,7 +156,7 @@ test('phone: the "+" in the header opens the same draft', async () => {
 test('quick add stays: Enter in the list creates a task, `q` still opens the quick-add dialog', async () => {
 	await page.goto('/');
 	await openProject();
-	await page.getByRole('group', { name: 'Ansicht' }).getByRole('button', { name: 'Liste' }).click();
+	await page.getByTestId('view-switch').getByRole('button', { name: 'Liste', exact: true }).click();
 	const row = page.getByRole('textbox', { name: 'Aufgabe hinzufügen in In Arbeit' });
 	await row.fill('Schnell per Enter');
 	await row.press('Enter');

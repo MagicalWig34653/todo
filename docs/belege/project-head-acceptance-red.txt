@@ -1,0 +1,9 @@
+     × gives the assistant the whole screen below the desktop width, so the page beside it is never crushed 60ms
+     × does not round the corners of the description, which cut off the first letters 2ms
+     × offers the view of the tasks after choosing the tab, not above it 0ms
+     × names no empty list of card conversations 2ms
+     × the line under the field names the runner 4ms
+     × says what is missing and where to change it, instead of "no runner" 1ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 6 ⎯⎯⎯⎯⎯⎯⎯
++ 	/** A context the person detached with × stays detached until the view changes. */
+      Tests  6 failed | 40 passed (46)
