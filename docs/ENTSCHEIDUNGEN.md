@@ -1284,6 +1284,12 @@ Konzept `docs/konzept-regelwerk.md`, noch nicht gebaut; F1–F7 darin entscheide
 - Menüzeile, Dialog und leerer Zustand bleiben vorerst in `components/app/` und werden über `ui/` weitergereicht. Grund: ihre Nutzer gehören teils dem parallelen Seitenleisten-Auftrag (f-111eef72).
 - Bildvergleich der Katalogseite läuft gegen den Entwicklungsserver (eigener CI-Job im Playwright-Container), nicht gegen das Backend-Image; dort gibt es die Seite nicht.
 
+## 22.12.2026: Geöffnete Karte im Design v2 (Karte 34E75D5A, f-fbca1082)
+
+- Entscheidung: Die Reiter der Karte sind Katalog-Tasten mit `role="tab"` in einer Mulde; die gewählte Taste ist erhaben. Grund: Der Katalog hat noch keinen Reiter-Baustein, und `Segmented` trägt je Auswahl keine Prüfkennung.
+- Entscheidung: Eigene Beiträge der Unterhaltung sind wie die Haupttaste schwarz bzw. weiß, nicht in der Akzentfarbe. Grund: HITL 22.12. 20:58, Akzent nicht als kleiner Text auf Hell, Haupttasten schwarz/weiß.
+- Entscheidung: Der Status der Karte steht als Wort mit Ampelpunkt da. Grund: HITL 20:58, nie Farbe allein.
+
 ## 22.12.2026: Listen, Projekte, Suche und Eingang im Design v2 (Karte EFFE3B3A, f-93ee7811)
 
 - Die Seiten `TasksView`, `PlanningView`, `InboxView`, `ProjectsView` und `SearchView` nehmen nur Bausteine aus dem Katalog und stehen in `REBUILT`. Aufgabenzeilen (`TaskLine`), Seitenkopf und Projektbaum gehören dem Katalog bzw. mehreren Seiten und bleiben dort.
