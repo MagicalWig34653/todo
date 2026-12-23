@@ -92,6 +92,19 @@ final class TaskConnectionAssigneeTests: XCTestCase {
         }
     }
 
+    func testTheReviewCardGoesToTheMostRecentlyUsedConnectionThatMayWorkOnCards() {
+        func connection(_ name: String, _ scopes: [String], _ used: TimeInterval?) -> ConnectionDTO {
+            ConnectionDTO(grantID: UUID(), name: name, clientName: nil, ownerID: UUID(), ownerName: "Owner", isOwn: true, role: .manage,
+                          scopes: scopes, lastUsedAt: used.map { Date(timeIntervalSince1970: $0) })
+        }
+        let old = connection("Codex", ["tasks:write"], 100), recent = connection("Claude", ["tasks:write"], 200)
+        let reader = connection("Reader", ["tasks:read"], 300), never = connection("Never", ["tasks:write"], nil)
+        XCTAssertEqual(ConnectionService.handover([old, reader, recent, never])?.name, "Claude")
+        XCTAssertEqual(ConnectionService.handover([never])?.name, "Never")
+        XCTAssertNil(ConnectionService.handover([reader]))
+        XCTAssertNil(ConnectionService.handover([]))
+    }
+
     func testOnlyConnectionsOfTheProjectAndAnExplicitKeyAreAccepted() async throws {
         try await with { f, access, grant in
             // The grant lists only f.project: a card elsewhere cannot go to it.
