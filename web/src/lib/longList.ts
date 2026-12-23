@@ -3,8 +3,8 @@
  * are rendered; more follow as the end comes near. Entries in `keep` (just added) are always rendered.
  */
 /**
- * Small enough that drawing the next step is no visible stall: 60 lines at once took a throttled phone 233 to 267 ms in one
- * frame, and several board lanes of 60 took over 100 ms. 30 still fill more than the screen and the margin ahead of it.
+ * Small steps keep the longest frame of a throttled phone under the 250 ms limit of e2e/speed.spec.ts: measured 233 to
+ * 267 ms with 60 lines per step, 200 to 233 ms with 30. A small gain; 30 still fill more than the screen and the margin.
  */
 export const PAGE = 30;
 export const LANE_PAGE = PAGE;

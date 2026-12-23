@@ -4,6 +4,8 @@
 
 - Beantwortetes ist schon beim Abschicken überall weg; der Zähler springt nach einem Neuladen nicht zurück.
 - Erste Aufrufe werden mit leerem Speicher gemessen (`web/e2e/speed.spec.ts`), Ablauf in `web/e2e/answer-in-flight.spec.ts`.
+- Messung auf `f5d080e7` (Lauf 51450732615): Besuchtes 13–62 ms bei 2 s, Sprünge 0, längstes Einzelbild beim Scrollen 200 ms; nie besuchte Reiter warten weiter die Serverzeit.
+- Volle E2E-Liste auf dem Zweig: rot nur `voice-local-only`, `phone-call` und `assistant` (Handy „Zurück“); die ersten zwei sind auf `main` (`1506126`, Lauf 51440096535) genauso rot.
 - Offen (Entscheidung Brain): Punktebildschirm der Übersicht springt weiter (`components/ui/dot-display`), Vorladen nie besuchter Reiter.
 
 ## 23.12.2026: Pillen eckig (Karte `BAF8C338`, f-821bb849; Branch `brain/square-pill-baf8c338`, kein Deploy)
