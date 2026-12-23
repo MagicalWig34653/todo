@@ -8,6 +8,12 @@
 - Lokal nach dem ersten Merge: vitest 1638/1638 (erster Lauf unter Volllast 16 rot), svelte-check 0 Fehler. Nach dem zweiten Merge (#262) nicht wiederholt.
 - `pipeline-overview.spec.ts:162` (webkit) gehört nicht zur Grundlage: schon rot in Lauf 51135708733 (76f5ebb2, #250, vor #252), grün in 51195380702 (467e6b7a).
 
+## 23.12.2026: Aufgabenlisten, Projektübersicht, Suche und Eingang im neuen Design (`EFFE3B3A`, f-93ee7811, Branch `brain/v2-lists`; kein Deploy)
+
+- Nur PWA: `TasksView`, `ProjectsView`, `SearchView`, `InboxView` (und `PlanningView`) nutzen Katalog-Bausteine; alle Funktionen bleiben. Neu: „x von y erledigt“ mit Fortschrittsstrichen bei „Zuletzt“, sichtbare Lade- und Fehlerzustände in Eingang und Projekten.
+- E2E: `web/e2e/lists-design.spec.ts` (vorher rot), Bilder mit `SHOTS=<Ordner> sh scripts/e2e-ci.sh <Image> lists-design:chromium`.
+- Offen: `CalendarView` nicht Teil dieses Auftrags; `Segmented` im Katalog kennt keine Reiter-Rolle und keine Zähler (Segmente sind Katalog-Tasten); gespeicherte Filter löschen ohne Rückfrage (bestand schon vorher).
+
 ## 22.12.2026: Neues Design für Kosten, Aktivität, Kalender, Planung, Meilensteine, Abhängigkeiten (`06072E95`, f-e3ae8c78, Branch `brain/v2-reports`; kein Deploy)
 
 - Nur PWA: die Seiten nutzen Katalog-Bausteine und die neuen Flächen; `web/tests/catalog-rules.test.ts` prüft sie (vorher 18 Fälle rot).

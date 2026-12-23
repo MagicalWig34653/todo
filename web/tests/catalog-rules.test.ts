@@ -10,6 +10,10 @@ const read = (path: string) => readFileSync(new URL(path, src), 'utf8');
  */
 const REBUILT = [
 	'routes/catalog/+page.svelte',
+	'lib/components/TasksView.svelte',
+	'lib/components/InboxView.svelte',
+	'lib/components/ProjectsView.svelte',
+	'lib/components/SearchView.svelte',
 	...['ActivityView', 'CalendarScheduleDialog', 'CalendarView', 'CostsView', 'MilestonesPanel', 'PlanningView', 'TaskGraph', 'costs/Breakdown', 'costs/DayChart', 'costs/Settings', 'costs/Tiles', 'costs/Verdict'].map(
 		(name) => `lib/components/${name}.svelte`
 	)
