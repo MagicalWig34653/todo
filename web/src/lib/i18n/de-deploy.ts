@@ -357,7 +357,7 @@ export const deDeploy = {
 	'deploy.branch.alreadyOpen': 'Dieser Stand liegt schon im offenen Pull Request #{n}. Es wurde kein zweiter angelegt.',
 	'deploy.branch.cardConnectionUnknown': 'Die Prüfkarte steht, aber die Übergabe an einen Agenten hat nicht geklappt. Versuch es noch einmal; sonst kann ein Agent die Karte selbst übernehmen.',
 	'deploy.branch.retryHandover': 'Übergabe erneut versuchen',
-	'deploy.branch.retryFailed': 'Auch dieser Versuch hat nicht geklappt. Öffne die Prüfkarte und wähle unter „Zuständig“ die Verbindung selbst.',
+	'deploy.branch.retryFailed': 'Auch dieser Versuch hat nicht geklappt. Die Prüfkarte bleibt offen, ein Agent kann sie selbst übernehmen.',
 	'deploy.branch.retryConnection': 'Erneut an „{name}“ übergeben',
 	'deploy.branch.noCard': 'Ohne Prüfkarte: Am Ziel ist „Prüfkarte anlegen“ ausgeschaltet.',
 	'deploy.branch.githubOffNext': 'Was tun: Bitte die Person, die Todolino betreibt oder dieses Projekt verwaltet, GitHub einzurichten (Deploy-Ziele → GitHub). Ein neuer Versuch hilft bis dahin nicht; Holen ist deshalb ausgeschaltet.',
