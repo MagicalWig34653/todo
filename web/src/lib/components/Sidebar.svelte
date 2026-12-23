@@ -59,7 +59,7 @@
 	const holes = Array.from({ length: 49 }, (_, i) => [i % 7, Math.floor(i / 7)]).filter(([x, y]) => Math.hypot(x - 3, y - 3) < 3.7);
 
 	const assistantHint = $derived(sideAssistant.open ? t('assistantChat.closeHint') : t('assistantChat.openHint'));
-	const teams = $derived(workspace.teams.map((x) => x.name).join(', '));
+	const teams = $derived(workspace.teams.length === 1 ? t('sidebar.team', { name: workspace.teams[0].name }) : workspace.teams.map((x) => x.name).join(', '));
 
 	const accept = (m: TeamMembership) =>
 		attempt(async () => {
@@ -114,7 +114,7 @@
 	<!-- Below xl rail and panel together take what the old sidebar took (288 px); from xl the measures of the draft. -->
 	<div class="device flex w-[13.5rem] min-w-0 flex-col px-3 pt-3.5 pb-3 xl:w-[14.75rem]" data-testid="side-panel">
 	<!-- Who is signed in: the key opens the notifications. The panel key shows on hover. -->
-	<div class="group/head flex items-center gap-[11px] px-1.5 pt-[3px] pb-3.5">
+	<div class="group/head flex items-center gap-[11px] px-1.5 pt-[3px] pb-[17px]">
 		<Popover
 			label={t('notifications.title')}
 			bind:open={bellOpen}
@@ -143,7 +143,9 @@
 		</Popover>
 		<span class="flex min-w-0 flex-1 flex-col leading-[1.4]">
 			<span class="truncate text-sm font-semibold" data-testid="signed-in-as">{auth.user?.displayName ?? ''}</span>
-			{#if teams}<span class="text-text-2 truncate text-[13px]" title={teams}>{teams}</span>{/if}
+			{#if teams}
+				<button type="button" class="text-text-2 hover:text-foreground hit-area relative truncate text-left text-[13px]" title={t('sidebar.teamsOpen')} data-testid="sidebar-teams" onclick={() => (workspace.teams.length === 1 ? onteam(workspace.teams[0].id) : onsettings('teams'))}>{teams}</button>
+			{/if}
 		</span>
 		<Button variant="ghost" size="icon-sm" class={quiet} aria-label={t('nav.collapseSidebar')} aria-pressed={ui.sidebarCollapsed} onclick={() => ui.toggleSidebar()}>
 			<PanelLeft aria-hidden="true" />
@@ -163,7 +165,7 @@
 		{t('nav.searchField')}<kbd class="font-mono text-[13px]" aria-hidden="true">{searchKey}</kbd>
 	</button>
 
-	<div class="-mx-3 flex min-h-0 flex-1 flex-col overflow-y-auto px-3 pt-0.5 pb-3">
+	<div class="-mx-3 flex min-h-0 flex-1 flex-col overflow-y-auto px-3 pt-[3px] pb-3">
 		<ul class="flex flex-col gap-[3px]" aria-label={t('nav.areas')}>
 			{#each AREAS.filter((x) => x !== 'search') as a (a)}
 				{@render areaRow(a, AREA_ICONS[a])}
@@ -190,7 +192,7 @@
 			</li>
 		</ul>
 
-		<ProjectSections selectedID={view === 'project' ? selectedID : null} {onproject} {onshare} onteams={onteam} emptyHint={view !== 'projects'} />
+		<ProjectSections selectedID={view === 'project' ? selectedID : null} {onproject} {onshare} onteams={onteam} emptyHint={view !== 'projects'} teams={false} />
 	</div>
 	</div>
 	{/if}

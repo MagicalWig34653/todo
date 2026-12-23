@@ -4,7 +4,6 @@
 	import { ui } from '#lib/ui.svelte.js';
 	import { workspace } from '#lib/workspace.svelte.js';
 	import { initialsOf } from '#lib/access.js';
-	import SlidersHorizontal from '@lucide/svelte/icons/sliders-horizontal';
 
 	/**
 	 * The account: the settings key at the bottom of the device rail (`rail`) or the key with the initials in the phone header. One click
@@ -31,7 +30,8 @@
 	onclick={() => onsettings()}
 >
 	{#if rail}
-		<SlidersHorizontal class="size-[18px]" aria-hidden="true" />
+		<!-- Two sliders, the symbol of the draft. -->
+		<svg class="size-[18px]" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M3 6h7M13 6h2M3 12h2M8 12h7M10 4v4M5 10v4" /></svg>
 		<!-- Panel collapsed means no bell: open team invitations then show on the key. -->
 		{#if invitations > 0 && ui.sidebarCollapsed}<span class="bg-signal absolute top-1 right-1 size-2.5 rounded-full" data-testid="account-invitations-dot"></span>{/if}
 	{:else}

@@ -732,6 +732,8 @@ export const de = {
 	'project.color.8': 'Pink',
 	'project.color.9': 'Grau',
 	'sidebar.teams': 'Teams',
+	'sidebar.team': 'Team {name}',
+	'sidebar.teamsOpen': 'Teams öffnen',
 	'help.docs': 'Dokumentation',
 	'inbox.hint': 'Offene Aufgaben ohne Fälligkeit aus allen Projekten.',
 	'inbox.empty': 'Der Eingang ist leer.',

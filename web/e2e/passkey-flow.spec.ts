@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from './support/systemprotokolle';
 import { waitForStableVisuals } from './support/visuals';
+import { inProjectMenu, openDisplay, openView } from './support/project';
 
 const BOOTSTRAP_TOKEN = process.env.BOOTSTRAP_TOKEN ?? 'dev-bootstrap-only';
 
@@ -68,7 +69,7 @@ async function dragCard(source: Locator, target: Locator) {
 	await page.mouse.up();
 }
 async function openShare() {
-	await page.getByTestId('share-open').click();
+	await (await inProjectMenu(page, 'share-open')).click();
 	await expect(page.getByTestId('share-dialog')).toBeVisible();
 }
 
@@ -655,12 +656,12 @@ test('project state on the server: legacy import, favorites, description, colour
 	await setView('Liste'); // the page still holds the old revision -> conflict -> retry with the fresh one
 	await expect(page.getByTestId('notice')).toHaveCount(0);
 	await expect.poll(async () => page.evaluate(async (id) => (await fetch(`/v1/me/project-prefs/${id}`)).json(), kitchen)).toMatchObject({ view: 'list', sort: 'priority', revision: before.revision + 2 });
-	await page.getByTestId('display-menu').click();
+	await openDisplay(page);
 	await page.getByTestId('show-done').uncheck();
 	await page.keyboard.press('Escape');
 	await expect.poll(async () => (await page.evaluate(async (id) => (await fetch(`/v1/me/project-prefs/${id}`)).json(), kitchen)).showCompleted).toBe(false);
 	expect(await page.evaluate(() => localStorage.getItem('todo.projectDisplay'))).toBeNull();
-	await page.getByTestId('display-menu').click();
+	await openDisplay(page);
 	await page.getByTestId('show-done').check();
 	await page.keyboard.press('Escape');
 });
@@ -734,7 +735,7 @@ test('sidebar order: drag and drop, move under a parent, menu alternatives, cycl
 
 test('project chat tab (replaces the comment dialog)', async () => {
 	await openProject('Haushalt');
-	await page.getByTestId('project-tab-chat').click();
+	await openView(page, 'chat');
 	await expect(page).toHaveURL(/\/chat$/);
 	await expect(page.getByTestId('chat-empty')).toContainText('Noch keine Nachrichten in diesem Projekt');
 	await page.getByTestId('chat-input').fill('Wochenplan bitte bis Freitag');
@@ -766,7 +767,7 @@ test('project chat tab (replaces the comment dialog)', async () => {
 		expect(grant.ok(), await grant.text()).toBeTruthy();
 		await guest.reload();
 		await guest.getByTestId('project-item').getByRole('button', { name: /^Haushalt/ }).first().click();
-		await guest.getByTestId('project-tab-chat').click();
+		await openView(guest, 'chat');
 		await expect(guest.getByTestId('chat-message').first().getByTestId('chat-author')).toContainText('Test Admin');
 		await expect(guest.getByTestId('chat-hint')).toContainText('Im Projekt-Chat liest du mit');
 		await expect(guest.getByTestId('chat-input')).toHaveCount(0);
@@ -926,7 +927,7 @@ test('command center: kanban, list, questions, reviews, updates, project scope, 
 	// The command center lives on the project's overview tab; the account-wide page became the start page (6D4BB1C9).
 	const overview = async () => {
 		await openProject('Agentenlauf');
-		await page.getByTestId('project-tab-overview').click();
+		await openView(page, 'overview');
 	};
 	await overview();
 	await expect(page.getByTestId('cc-board')).toBeVisible();
@@ -1055,7 +1056,7 @@ test('command center: kanban, list, questions, reviews, updates, project scope, 
 
 	// ---- project scope: tab on the project page ------------------------------------------------------------------------
 	await openProject('Agentenlauf');
-	await page.getByTestId('project-tab-overview').click();
+	await openView(page, 'overview');
 	await expect(page.getByTestId('command-center')).toHaveAttribute('data-scope', 'project');
 	await expect(page.getByTestId('oc-card').filter({ hasText: 'Login-Seite bauen' })).toBeVisible();
 	await expect(page.getByTestId('cc-count-questions')).toHaveCount(0);
@@ -1080,7 +1081,7 @@ test('command center: kanban, list, questions, reviews, updates, project scope, 
 
 	await page.reload();
 	await openProject('Agentenlauf');
-	await page.getByTestId('project-tab-overview').click();
+	await openView(page, 'overview');
 	await page.getByTestId('cc-brief-toggle').click();
 	await expect(page.getByTestId('brief-text')).toHaveValue(/Immer Screenshots anhängen/);
 	await expect(page.getByTestId('columns-complete')).toBeVisible();
@@ -1169,7 +1170,7 @@ test('oauth consent page and grant management', async () => {
 
 	// The share dialog lists the connection next to people and teams: see it, remove its access, add it again.
 	await openProject('Haushalt');
-	await page.getByTestId('share-open').click();
+	await (await inProjectMenu(page, 'share-open')).click();
 	const connection = page.getByTestId('mcp-connection').filter({ hasText: 'Test-Assistent' });
 	await expect(connection).toContainText('MCP');
 	await connection.getByTestId('mcp-remove').click();
@@ -1271,10 +1272,10 @@ test('mobile 390px: tab bar, area "Projekte", board and no horizontal page scrol
 	await expect(page.getByTestId('board')).toBeVisible();
 	await expect(page.getByTestId('board-lane').first()).toBeVisible();
 	await noOverflow('board');
-	await page.getByTestId('project-tab-chat').click();
+	await openView(page, 'chat');
 	await expect(page.getByTestId('project-chat')).toBeVisible();
 	await noOverflow('project chat');
-	await page.getByTestId('project-tab-tasks').click();
+	await openView(page, 'list');
 	await expect(page.getByTestId('board')).toBeVisible();
 	const scroller = await page.getByTestId('board').evaluate((e) => ({ sw: e.scrollWidth, cw: e.clientWidth, snap: getComputedStyle(e).scrollSnapType }));
 	expect(scroller.sw).toBeGreaterThan(scroller.cw);
@@ -1378,7 +1379,7 @@ test('sync freshness chips, threshold edit, agent revoke/stop UI', async () => {
 	const kitchen = projects.find((p) => p.name === 'Küche')!;
 	// Never synced -> chip in the project overview tab and in the account overview.
 	await openProject('Küche');
-	await page.getByTestId('project-tab-overview').click();
+	await openView(page, 'overview');
 	await expect(page.getByTestId('cc-sync-head').getByTestId('sync-chip')).toHaveAttribute('data-state', 'never');
 	// The threshold can only be saved for a bound project (400 repository_required otherwise).
 	const bound = await page.request.put(`/v1/projects/${kitchen.id}/sync`, {

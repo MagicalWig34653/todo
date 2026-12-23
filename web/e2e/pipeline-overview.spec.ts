@@ -6,6 +6,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { waitForLiveChange, waitForLivePolling } from './support/liveRefresh';
 import { waitForStableVisuals } from './support/visuals';
+import { openDisplay } from './support/project';
 
 // Needs a fresh backend database. Run on its own:
 //   npx playwright test e2e/pipeline-overview.spec.ts --project=chromium   (also --project=firefox / webkit)
@@ -187,7 +188,7 @@ test('the overview marks the card of a plan waiting for approval and counts it; 
 	await writePlan(tasks.cc, '1. Für den Überblick');
 	// The overview lists projects in the management view.
 	await page.goto(`/project/${project.id}`);
-	await page.getByTestId('display-menu').click();
+	await openDisplay(page);
 	const savedMode = page.waitForResponse((response) =>
 		response.ok() && response.request().method() === 'PATCH' &&
 		new URL(response.url()).pathname === `/v1/me/project-prefs/${project.id}`
@@ -195,7 +196,7 @@ test('the overview marks the card of a plan waiting for approval and counts it; 
 	await page.getByTestId('mode-management').click();
 	expect(await (await savedMode).json()).toMatchObject({ mode: 'management' });
 	await page.keyboard.press('Escape');
-	await expect(page.getByTestId('project-tabs')).toBeVisible();
+	await expect(page.getByTestId('view-switch')).toBeVisible();
 	await page.goto(`/project/${project.id}/overview`);
 	const card = page.locator('[data-testid="oc-card"]').filter({ hasText: 'Plan im Überblick' });
 	await expect(card).toBeVisible();

@@ -229,7 +229,7 @@
 		<!-- Phone: the head of the device (logo, speaker holes, keys). It belongs to the page and scrolls away with it. -->
 		{#if !ui.wide}
 			<header class="flex items-center gap-3.5 px-4 pt-2.5" data-testid="app-header">
-				<img src="/favicon.svg?v=3" alt={t('app.name')} width="46" height="46" class="size-[min(2.875rem,46px)] shrink-0 rounded-[13px]" />
+				<img src="/favicon.svg?v=3" alt={t('app.name')} width="46" height="46" class="size-[min(2.875rem,46px)] shrink-0" />
 				<span class="speaker-holes h-9 min-w-0 flex-1" aria-hidden="true"></span>
 				<div class="flex shrink-0 items-center gap-2.5">
 					{#if !(view === 'project' && selected)}
@@ -239,7 +239,7 @@
 						</Button>
 					{/if}
 					<!-- "+" lives in the head (UX step 1), a floating button would cover cards, buttons and text. -->
-					<Button class="size-[min(2.875rem,46px)] rounded-[0.875rem] p-0" aria-label={t('draft.open')} data-testid="fab" onclick={() => cardDetail.openDraft()}>
+					<Button variant="outline" class="size-[min(2.875rem,46px)] rounded-[0.875rem] p-0" aria-label={t('draft.open')} data-testid="fab" onclick={() => cardDetail.openDraft()}>
 						<Plus class="size-5" strokeWidth={2.4} aria-hidden="true" />
 					</Button>
 					<UserMenu onsettings={openAccountArea} active={view === 'account'} />

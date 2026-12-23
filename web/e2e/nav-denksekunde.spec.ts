@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { expect, test, type Locator, type Page, type Request } from './support/systemprotokolle';
 import { signedInPage } from './support/session';
+import { openView } from './support/project';
 
 // Card 0923C344: "Denksekunde" when opening any PWA sub page. Measures click → content on screen (no placeholder, no busy
 // marker) for every area on a phone with a realistic network (API 120 ms late, throttled CPU) and demands the first visit of
@@ -309,7 +310,7 @@ test('after an own change the kept page is not played back (answered question st
 	await slowApi(page, SEEN_LATENCY_MS);
 	await page.goto('/for-you');
 	await openProject('Gartenhaus');
-	await page.getByTestId('project-tab-overview').click();
+	await openView(page, 'overview');
 	await page.getByTestId('cc-section-questions').click();
 	await expect(page.getByTestId('cc-questions')).toContainText('Welche Farbe');
 	await page.getByTestId('area-forYou').click();
@@ -318,7 +319,7 @@ test('after an own change the kept page is not played back (answered question st
 	await expect(page.getByTestId('needs-card').filter({ hasText: 'Welche Farbe' })).toHaveCount(0, { timeout: 15_000 });
 	await sleep(SEEN_LATENCY_MS * 4);
 	await openProject('Gartenhaus');
-	await page.getByTestId('project-tab-overview').click();
+	await openView(page, 'overview');
 	await watch(page, '[data-testid="cc-questions"]', 'Welche Farbe');
 	await page.getByTestId('cc-section-questions').click();
 	await sleep(SEEN_LATENCY_MS * 3);

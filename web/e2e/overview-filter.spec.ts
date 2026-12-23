@@ -4,6 +4,7 @@ import { expect, test, type Browser, type Page } from './support/systemprotokoll
 import { signedInPage } from './support/session';
 import { recordPageErrors } from './support/pageErrors';
 import { waitForStableVisuals } from './support/visuals';
+import { chooseMode, openView } from './support/project';
 
 // Card CAD98EE8 (PWA part of 5483B935): the project tab "Überblick" can be filtered by responsibility, status, label, milestone,
 // due date and text; the filters combine, live in the link, apply saved filters and never load anything while changing.
@@ -121,12 +122,8 @@ test.beforeAll(async ({ browser }: { browser: Browser }) => {
 
 	// The overview lists only projects of the management view.
 	await anna.goto(`/project/${projectID}`);
-	if (!(await anna.getByTestId('project-tabs').isVisible())) {
-		await anna.getByTestId('display-menu').click();
-		await anna.getByTestId('mode-management').click();
-		await anna.keyboard.press('Escape');
-	}
-	await anna.getByTestId('project-tab-overview').click();
+	await chooseMode(anna, 'management');
+	await openView(anna, 'overview');
 	await expect(anna.getByTestId('command-center')).toBeVisible();
 });
 

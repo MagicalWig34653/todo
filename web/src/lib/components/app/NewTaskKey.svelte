@@ -9,7 +9,7 @@
 </script>
 
 {#if ui.wide}
-	<Button size="lg" title={t('draft.openHint')} data-testid="create-task-open" onclick={() => cardDetail.openDraft()}>
+	<Button size="lg" class="gap-1.5" title={t('draft.openHint')} data-testid="create-task-open" onclick={() => cardDetail.openDraft()}>
 		<Plus class="size-[15px]" strokeWidth={2.6} aria-hidden="true" />{t('draft.open')}
 	</Button>
 {/if}

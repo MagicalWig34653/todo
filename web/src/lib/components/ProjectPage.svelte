@@ -423,9 +423,9 @@
 			{#if trail.length || ui.wide}
 				{@const parent = trail[trail.length - 1]}
 				<!-- The line keeps its height while the cards load; appearing later would push the page down. -->
-				<p class="text-text-2 flex min-h-5 flex-wrap items-center gap-x-2 text-[13px] font-medium">
+				<p class="text-text-2 flex min-h-[1.125rem] flex-wrap items-center gap-x-2 text-[13px] leading-[1.125rem] font-medium">
 					{#if parent}
-						<Button variant="link" size="xs" class="text-text-2 hit-area h-5 min-w-0 shrink px-0 text-[13px] font-medium" aria-label={t('project.toParent', { name: parent.name })} data-testid="project-parent" onclick={() => onselect(parent.id)}>
+						<Button variant="link" size="xs" class="text-text-2 hit-area h-[1.125rem] min-w-0 shrink border-0 px-0 text-[13px] font-medium" aria-label={t('project.toParent', { name: parent.name })} data-testid="project-parent" onclick={() => onselect(parent.id)}>
 							<ChevronLeft class="size-4" aria-hidden="true" /><span class="truncate">{parent.name}</span>
 						</Button>
 					{/if}
@@ -447,7 +447,7 @@
 							onblur={saveTitle}
 						/>
 					{:else}
-						<Button variant="link" class="text-foreground block h-auto max-w-full p-0 text-left text-[length:inherit] leading-[1.1] font-light tracking-[-0.035em] whitespace-normal [overflow-wrap:anywhere] hover:no-underline disabled:not-aria-busy:opacity-100 disabled:pointer-events-auto" title={canEditProject ? t('project.renameHint') : needText('editProject')} disabled={!canEditProject} onclick={startTitle}>{project.name}</Button>
+						<Button variant="link" class="text-foreground block h-auto max-w-full border-0 p-0 text-left text-[length:inherit] leading-[1.1] font-light tracking-[-0.035em] whitespace-normal [overflow-wrap:anywhere] hover:no-underline disabled:not-aria-busy:opacity-100 disabled:pointer-events-auto" title={canEditProject ? t('project.renameHint') : needText('editProject')} disabled={!canEditProject} onclick={startTitle}>{project.name}</Button>
 					{/if}
 				</h2>
 				<Popover

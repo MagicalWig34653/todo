@@ -4,6 +4,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { connect, mcp } from './support/oauth';
 import { waitForStableVisuals } from './support/visuals';
+import { openView } from './support/project';
 
 // Assistant in the sidebar (chat step 10b, concept 10.4 and 10.12). Needs a fresh backend database (bootstrap happens here) WITH the assistant
 // routes of spec 10b (/v1/assistant/..., /v1/runner/assistant/...); run on its own:
@@ -379,7 +380,7 @@ test('the context can be detached, and the panel stays open when the view change
 	await openPanel(a);
 	await panel(a).getByTestId('assistant-context-remove').click();
 	await expect(panel(a).getByTestId('assistant-context-none')).toBeVisible();
-	await a.getByTestId('project-tab-chat').click();
+	await openView(a, 'chat');
 	await expect(panel(a)).toBeVisible();
 	await a.getByTestId('assistant-toggle').click();
 	await expect(panel(a)).toHaveCount(0);

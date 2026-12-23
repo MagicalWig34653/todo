@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from './support/systemprotokolle';
 import { projectTree } from './support/areas';
 import { signedInPage } from './support/session';
+import { chooseMode, openDisplay, openView } from './support/project';
 
 // Needs a fresh backend database (bootstrap happens here). Run on its own, in any project (chromium, firefox, webkit, mobile-safari):
 //   E2E_BASE_URL=... npx playwright test e2e/menus-and-modes.spec.ts --project=webkit
@@ -117,28 +118,26 @@ test('mode switch: classic hides project-management UI, management shows it, cho
 	await expect(page.getByTestId('milestones-open')).toHaveCount(0);
 	await page.keyboard.press('Escape');
 
-	await page.getByTestId('display-menu').click();
+	await openDisplay(page);
 	await expect(page.getByTestId('mode-classic')).toHaveAttribute('aria-pressed', 'true');
 	await expect(page.getByTestId('mode-hint')).toContainText('Reine Aufgabenliste');
 	await page.getByTestId('mode-management').click();
 	await page.keyboard.press('Escape');
-	await expect(page.getByTestId('project-tabs')).toBeVisible();
-	await page.getByTestId('project-tab-overview').click();
+	await expect(page.getByTestId('view-switch')).toBeVisible();
+	await openView(page, 'overview');
 	await expect(page.getByTestId('command-center')).toBeVisible();
-	await page.getByTestId('project-tab-tasks').click();
+	await openView(page, 'list');
 
 	// Persisted on the server (survives reload) ...
 	await page.reload();
 	await page.getByTestId('project-item').getByRole('button', { name: 'Menüprojekt', exact: true }).first().click();
-	await expect(page.getByTestId('project-tabs')).toBeVisible();
+	await expect(page.getByTestId('view-switch')).toBeVisible();
 	const all = await page.evaluate(async () => (await fetch('/v1/me/project-prefs')).json());
 	const prefs = all.items.find((p: { mode: string }) => p.mode === 'management');
 	expect(prefs).toMatchObject({ mode: 'management', modeSource: 'user' });
 
 	// ... and back to classic.
-	await page.getByTestId('display-menu').click();
-	await page.getByTestId('mode-classic').click();
-	await page.keyboard.press('Escape');
+	await chooseMode(page, 'classic');
 	await expect(page.getByTestId('project-tab-overview')).toHaveCount(0);
 });
 

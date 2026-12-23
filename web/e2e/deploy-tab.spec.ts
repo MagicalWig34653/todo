@@ -6,6 +6,7 @@ import { textContrast } from './support/contrast';
 import { signedInPage } from './support/session';
 import { connect, mcp, type Connection } from './support/oauth';
 import { waitForStableVisuals } from './support/visuals';
+import { openDisplay, openView } from './support/project';
 
 // Browser coverage for the project Deploy tab. The authenticated project and its settings are real. GitHub and SFTP
 // responses are doubled here for three-browser coverage; deploy-variant-a.spec.ts uses a disposable SFTP and PHP server.
@@ -75,7 +76,7 @@ async function scheme(mode: 'light' | 'dark') {
 }
 
 async function setMode(mode: 'classic' | 'management') {
-	await page.getByTestId('display-menu').click();
+	await openDisplay(page);
 	await page.getByTestId(`mode-${mode}`).click();
 	await page.keyboard.press('Escape');
 	// Saved on the server before the next page load reads it.
@@ -148,7 +149,7 @@ test('with a target Deploy is the last tab and compares without a separate dialo
 	await expect(tabs().getByRole('tab')).toHaveText(['Aufgaben', 'Chat', 'Deploy']);
 	await page.reload();
 	await expect(view().getByTestId('deploy-sync-file')).toHaveCount(3);
-	await page.getByTestId('project-tab-tasks').click();
+	await openView(page, 'list');
 	await expect(view()).toHaveCount(0);
 });
 

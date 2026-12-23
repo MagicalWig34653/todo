@@ -217,6 +217,11 @@ html {
 	background-image: linear-gradient(180deg, var(--key-top), var(--key-bottom));
 }
 
+/* A list that scrolls inside its box fades out at the lower edge instead of being cut. */
+@utility scroll-fade {
+	mask-image: linear-gradient(to top, transparent, #000 1rem);
+}
+
 /* Dotted rule above a row, in the colour of the text around it (module or dark screen). */
 @utility rule-dotted {
 	background: radial-gradient(circle, color-mix(in srgb, currentColor 35%, transparent) 0.9px, transparent 1.1px) 0 0 / 5px 2px repeat-x;
@@ -486,6 +491,10 @@ input[data-slot='checkbox']:checked {
 @media (width >= 768px) and (height >= 560px) {
 	.page-column:has([data-fill]) {
 		height: 100dvh;
+	}
+	/* Nothing scrolls here but the columns: no strip kept free for a scrollbar. */
+	html:has(.page-column [data-fill]) {
+		scrollbar-gutter: auto;
 	}
 }
 

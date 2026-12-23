@@ -45,13 +45,13 @@
 	// Linux draws the numbers about 2.5 px wider than macOS: the warning octagon sits right at the number (it has its own
 	// white space) and the pill is only as wide as "9+" needs.
 	const base = 'inline-flex shrink-0 items-center justify-center rounded-full leading-none';
-	const part = $derived([base, small ? 'h-[18px] min-w-4 px-0.5 text-[11px]' : 'h-5 min-w-5 gap-0.5 px-1 text-xs']);
+	const part = $derived([base, small ? 'h-[18px] min-w-4 px-0.5 text-[11px]' : all ? 'h-[25px] min-w-[25px] gap-0.5 px-[7px] font-mono text-[12.5px]' : 'h-5 min-w-5 gap-0.5 px-[3px] text-xs']);
 	const blockingPart = $derived(small ? [base, 'h-[18px] min-w-4 pr-px text-[11px]'] : part);
 	// Big numbers are capped (acceptance round 4): "9+" on the tab and in project rows (narrow: shared rows also carry the
 	// owner and the task count), "99+" at "Für dich"; tooltip, screen reader words and the "Für dich" page keep the exact numbers.
 	const max = $derived(small || !all ? 9 : 99);
 	// Phone tab: 12px, the warning octagon was not recognisable at 10px (acceptance round 2).
-	const icon = $derived(small ? 'size-3 shrink-0' : 'size-3.5 shrink-0');
+	const icon = $derived(small || !all ? 'size-3 shrink-0' : 'size-3.5 shrink-0');
 </script>
 
 {#if mark.count > 0}

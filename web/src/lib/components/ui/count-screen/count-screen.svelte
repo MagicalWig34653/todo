@@ -46,8 +46,8 @@
 		<div class="max-menu:text-screen-ink-2 flex min-h-5 min-w-0 items-center gap-1.5 text-sm font-semibold max-menu:font-mono max-menu:text-xs max-menu:font-medium">{@render title()}</div>
 		<div class="flex items-end justify-between gap-3">
 			<span class="text-[2.75rem] leading-[0.8] font-extralight tracking-[-0.05em] tabular-nums menu:text-[3.125rem] menu:leading-[0.85]" data-testid="lane-count">{loading ? '–' : count}</span>
-			{@render dots(WIDE, 'hidden h-[52px] w-[118px] shrink @min-[12.5rem]:block')}
-			{@render dots(SMALL, 'h-[34px] w-[70px] shrink @min-[12.5rem]:hidden')}
+			{@render dots(WIDE, 'hidden h-[52px] w-[118px] shrink @min-[12rem]:block')}
+			{@render dots(SMALL, 'h-[34px] w-[70px] shrink @min-[12rem]:hidden')}
 		</div>
 	</div>
 	{@render actions?.()}

@@ -33,8 +33,10 @@
 		emptyHint?: boolean;
 		/** Only the dialog "Projekt anlegen" (the desktop page "Projekte", whose tree is the sidebar's). */
 		dialogOnly?: boolean;
+		/** The teams as a section of their own (the desktop sidebar names them under the person instead). */
+		teams?: boolean;
 	}
-	let { selectedID, onproject, onshare, onteams, emptyHint = true, dialogOnly = false }: Props = $props();
+	let { selectedID, onproject, onshare, onteams, emptyHint = true, dialogOnly = false, teams = true }: Props = $props();
 
 	let favOpen = $state(true);
 	let projectsOpen = $state(true);
@@ -73,7 +75,7 @@
 	const favorites = $derived(workspace.favorites);
 	const parents = $derived(flatten(fullTree));
 
-	const sectionHead = 'group/section flex min-h-8 items-center justify-between px-3 pt-3 pb-1.5';
+	const sectionHead = 'group/section flex min-h-8 items-center justify-between px-3 pt-[15px] pb-1.5';
 	/** Small keys of a heading: on hover and focus, always on touch screens; a folded section keeps its arrow. */
 	const quiet = 'opacity-0 transition-opacity group-hover/section:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100';
 	const list = 'device-well p-[5px]';
@@ -208,7 +210,7 @@
 	</section>
 {/if}
 
-{#if workspace.teams.length > 0}
+{#if teams && workspace.teams.length > 0}
 	<section aria-label={t('sidebar.teams')} data-testid="sidebar-teams">
 		<div class={sectionHead}>
 			<h2 class="label-mono">{t('sidebar.teams')}</h2>

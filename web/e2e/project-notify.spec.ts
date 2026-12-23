@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { expect, test, type Page } from './support/systemprotokolle';
 import { signedInPage } from './support/session';
 import { waitForStableVisuals } from './support/visuals';
+import { inProjectMenu } from './support/project';
 
 // Notification choice per project (card A2D9D40E): the same picker at the project and in the settings list, one state.
 // Needs a fresh database and the server endpoints /v1/me/project-notifications and /v1/projects/{id}/notifications.
@@ -46,8 +47,8 @@ test.afterAll(async () => {
 
 test('without a choice the account setting applies', async () => {
 	await page.goto(`/project/${parentID}`);
-	await expect(page.getByTestId('project-notify-open')).toContainText('Mitteilungen: Wie Konto');
-	await page.getByTestId('project-notify-open').click();
+	await expect(await inProjectMenu(page, 'project-notify-open')).toContainText('Mitteilungen: Wie Konto');
+	await (await inProjectMenu(page, 'project-notify-open')).click();
 	await expect(page.getByTestId('notify-status')).toContainText('Gilt gerade: wie bei deinem Konto');
 	await expect(page.getByTestId('notify-reset')).toHaveCount(0);
 	await expect(page.getByRole('radio')).toHaveCount(4);
@@ -57,7 +58,7 @@ test('muted at the project shows up in the settings list, the child inherits it'
 	await page.getByTestId('notify-mode-muted').check();
 	await expect(page.getByTestId('notify-status')).toContainText('Eigene Wahl');
 	await page.keyboard.press('Escape');
-	await expect(page.getByTestId('project-notify-open')).toContainText('Mitteilungen: Stumm');
+	await expect(await inProjectMenu(page, 'project-notify-open')).toContainText('Mitteilungen: Stumm');
 	await openSettings();
 	await expect(chip(parentID)).toHaveText('Stumm');
 	await expect(chip(childID)).toHaveText('Stumm (geerbt)');
@@ -74,11 +75,11 @@ test('the child changes on its own, the parent keeps its choice', async () => {
 	await expect(chip(childID)).toHaveText('Nur was mich betrifft');
 	await expect(chip(parentID)).toHaveText('Stumm');
 	await page.goto(`/project/${childID}`);
-	await expect(page.getByTestId('project-notify-open')).toContainText('Nur was mich betrifft');
+	await expect(await inProjectMenu(page, 'project-notify-open')).toContainText('Nur was mich betrifft');
 });
 
 test('custom has its own switch for comments of agents; reset returns to the inherited choice', async () => {
-	await page.getByTestId('project-notify-open').click();
+	await (await inProjectMenu(page, 'project-notify-open')).click();
 	await page.getByTestId('notify-mode-custom').check();
 	const agent = page.getByTestId('notify-switch-agentComments');
 	await expect(agent).toBeVisible();
@@ -86,7 +87,7 @@ test('custom has its own switch for comments of agents; reset returns to the inh
 	await agent.setChecked(true);
 	await expect(agent).toBeChecked();
 	await page.reload();
-	await page.getByTestId('project-notify-open').click();
+	await (await inProjectMenu(page, 'project-notify-open')).click();
 	await expect(page.getByTestId('notify-mode-custom')).toBeChecked();
 	await expect(page.getByTestId('notify-switch-agentComments')).toBeChecked();
 	await page.getByTestId('notify-reset').click();
@@ -104,7 +105,7 @@ test('taps while a save is running are all kept; screen and server agree (Abnahm
 		await route.continue();
 	});
 	await page.goto(`/project/${childID}`);
-	await page.getByTestId('project-notify-open').click();
+	await (await inProjectMenu(page, 'project-notify-open')).click();
 	await page.getByTestId('notify-mode-custom').click();
 	const keys = ['agent_questions', 'reminders', 'comments', 'mentions'];
 	const sw = (k: string) => page.getByTestId(`notify-switch-${k}`);
@@ -151,7 +152,7 @@ test('a failed save shows what the server holds, not what was tapped (Abnahme B5
 		else await route.continue();
 	});
 	await page.goto(`/project/${parentID}`);
-	await page.getByTestId('project-notify-open').click();
+	await (await inProjectMenu(page, 'project-notify-open')).click();
 	await expect(page.getByTestId('notify-mode-muted')).toBeChecked();
 	await page.getByTestId('notify-mode-all').click();
 	await expect(page.getByTestId('notice')).toBeVisible();
@@ -159,34 +160,34 @@ test('a failed save shows what the server holds, not what was tapped (Abnahme B5
 	await expect(page.getByTestId('notify-mode-all')).not.toBeChecked();
 	await page.unroute('**/v1/projects/*/notifications');
 	await page.keyboard.press('Escape');
-	await expect(page.getByTestId('project-notify-open')).toContainText('Mitteilungen: Stumm');
+	await expect(await inProjectMenu(page, 'project-notify-open')).toContainText('Mitteilungen: Stumm');
 });
 
 test('response lost: the header shows what the server holds, like the dialog (Abnahme N1, case 1)', async () => {
 	// The server applies the change, the answer never arrives (connection drops).
 	await page.goto(`/project/${parentID}`);
-	await expect(page.getByTestId('project-notify-open')).toContainText('Mitteilungen: Stumm');
+	await expect(await inProjectMenu(page, 'project-notify-open')).toContainText('Mitteilungen: Stumm');
 	await page.route('**/v1/projects/*/notifications', async (route) => {
 		if (route.request().method() === 'PUT') {
 			await route.fetch();
 			await route.abort('connectionreset');
 		} else await route.continue();
 	});
-	await page.getByTestId('project-notify-open').click();
+	await (await inProjectMenu(page, 'project-notify-open')).click();
 	await page.getByTestId('notify-mode-mine').click();
 	await expect(page.getByTestId('notice')).toBeVisible();
 	await expect(page.getByTestId('notify-mode-mine')).toBeChecked(); // dialog: what the server holds
 	const server = ((await (await page.request.get(`/v1/projects/${parentID}/notifications`)).json()) as { own: { mode: string } }).own.mode;
 	expect(server).toBe('mine');
 	await page.keyboard.press('Escape');
-	await expect(page.getByTestId('project-notify-open')).toContainText('Nur was mich betrifft'); // header: the same
+	await expect(await inProjectMenu(page, 'project-notify-open')).toContainText('Nur was mich betrifft'); // header: the same
 	await page.unroute('**/v1/projects/*/notifications');
 	// Back to muted for the following steps.
-	await page.getByTestId('project-notify-open').click();
+	await (await inProjectMenu(page, 'project-notify-open')).click();
 	await page.getByTestId('notify-mode-muted').click();
 	await expect(page.getByTestId('notify-saved')).toHaveText('Gespeichert.');
 	await page.keyboard.press('Escape');
-	await expect(page.getByTestId('project-notify-open')).toContainText('Mitteilungen: Stumm');
+	await expect(await inProjectMenu(page, 'project-notify-open')).toContainText('Mitteilungen: Stumm');
 });
 
 test('two quick taps, the second fails: the list badge shows what the server holds (Abnahme N1, case 2)', async () => {
@@ -330,14 +331,14 @@ test('long names wrap, nothing scrolls sideways; pictures', async () => {
 
 			// 1. At the project: the chip sits in the header.
 			await page.goto(`/project/${parentID}`);
-			await expect(page.getByTestId('project-notify-open')).toContainText('Mitteilungen: Stumm');
+			await expect(await inProjectMenu(page, 'project-notify-open')).toContainText('Mitteilungen: Stumm');
 			await waitForStableVisuals(page);
 			await noOverflow(`project head ${tag}`);
 			await shot(`1-projekt-kopf-${tag}.png`);
 
 			// 2. The choice opens right there.
 			await page.goto(`/project/${childID}`);
-			await page.getByTestId('project-notify-open').click();
+			await (await inProjectMenu(page, 'project-notify-open')).click();
 			await page.getByTestId('notify-mode-mine').check();
 			await expect(page.getByTestId('notify-status')).toContainText('Eigene Wahl');
 			await waitForStableVisuals(page);
@@ -369,7 +370,7 @@ test('long names wrap, nothing scrolls sideways; pictures', async () => {
 
 			// 5. The chat tab: the one chip at the top, no second copy of the choice below.
 			await page.goto(`/project/${parentID}/chat`);
-			await expect(page.getByTestId('project-notify-open')).toBeVisible();
+			await expect(await inProjectMenu(page, 'project-notify-open')).toBeVisible();
 			await waitForStableVisuals(page);
 			await noOverflow(`chat tab ${tag}`);
 			await shot(`5-chat-reiter-${tag}.png`);
@@ -394,7 +395,7 @@ test('long names wrap, nothing scrolls sideways; pictures', async () => {
 				else await route.continue();
 			});
 			await page.goto(`/project/${parentID}`);
-			await page.getByTestId('project-notify-open').click();
+			await (await inProjectMenu(page, 'project-notify-open')).click();
 			await page.getByTestId('notify-mode-all').click();
 			await expect(page.getByTestId('notice')).toBeVisible();
 			await expect(page.getByTestId('notify-mode-muted')).toBeChecked();
@@ -404,24 +405,24 @@ test('long names wrap, nothing scrolls sideways; pictures', async () => {
 
 			// 8a. The answer of a save is lost: the dialog is closed, the header shows what the server holds.
 			await page.goto(`/project/${parentID}`);
-			await expect(page.getByTestId('project-notify-open')).toContainText('Mitteilungen: Stumm');
+			await expect(await inProjectMenu(page, 'project-notify-open')).toContainText('Mitteilungen: Stumm');
 			await page.route('**/v1/projects/*/notifications', async (route) => {
 				if (route.request().method() === 'PUT') {
 					await route.fetch();
 					await route.abort('connectionreset');
 				} else await route.continue();
 			});
-			await page.getByTestId('project-notify-open').click();
+			await (await inProjectMenu(page, 'project-notify-open')).click();
 			await page.getByTestId('notify-mode-mine').click();
 			await expect(page.getByTestId('notice')).toBeVisible();
 			await expect(page.getByTestId('notify-mode-mine')).toBeChecked();
 			await page.unroute('**/v1/projects/*/notifications');
 			await page.keyboard.press('Escape');
-			await expect(page.getByTestId('project-notify-open')).toContainText('Nur was mich betrifft');
+			await expect(await inProjectMenu(page, 'project-notify-open')).toContainText('Nur was mich betrifft');
 			await waitForStableVisuals(page);
 			await noOverflow(`head after lost answer ${tag}`);
 			await shot(`8a-kopf-nach-verlorener-antwort-${tag}.png`);
-			await page.getByTestId('project-notify-open').click();
+			await (await inProjectMenu(page, 'project-notify-open')).click();
 			await page.getByTestId('notify-mode-muted').click();
 			await expect(page.getByTestId('notify-saved')).toHaveText('Gespeichert.');
 			await page.keyboard.press('Escape');

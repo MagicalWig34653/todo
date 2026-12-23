@@ -5,6 +5,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { signedInPage } from './support/session';
 import { waitForStableVisuals } from './support/visuals';
+import { chooseMode } from './support/project';
 
 // Card 1D9C8B0C, stage 2 (PWA): review with variants, against the real backend. Needs a fresh backend database
 // (bootstrap happens here). Run on its own, one project at a time:
@@ -109,12 +110,7 @@ test.beforeAll(async ({ browser }) => {
 	projectID = (await post<{ id: string }>('/v1/projects', { name: 'ShowerNow' })).id;
 	// The management view lists the project in the account overview (same preparation as reviews-bulk).
 	await page.goto(`/project/${projectID}`);
-	if (!(await page.getByTestId('project-tabs').isVisible())) {
-		await page.getByTestId('display-menu').click();
-		await page.getByTestId('mode-management').click();
-		await page.keyboard.press('Escape');
-	}
-	await expect(page.getByTestId('project-tabs')).toBeVisible();
+	await chooseMode(page, 'management');
 
 	// V1: two variants with images (the main flow).
 	const v1 = await post<{ id: string }>('/v1/tasks', { projectID, title: 'Kartenwahl Regenvorhersage' });

@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { textContrast } from './support/contrast';
 import { signedInPage } from './support/session';
+import { chooseMode } from './support/project';
 
 const sftpPort = process.env.E2E_VARIANT_SFTP_PORT;
 const site = process.env.E2E_VARIANT_SITE;
@@ -44,9 +45,7 @@ test('testSelectedNewFileIsUploaded: transfer the selected PHP files and undo a 
 	expect(confirmed.ok(), await confirmed.text()).toBe(true);
 
 	await page.goto(`/project/${project.id}`);
-	await page.getByTestId('display-menu').click();
-	await page.getByTestId('mode-management').click();
-	await page.keyboard.press('Escape');
+	await chooseMode(page, 'management');
 	await expect(page.getByTestId('project-tabs').getByRole('tab')).toHaveText(['Aufgaben', 'Überblick', 'Chat', 'Deploy']);
 	const view = page.getByTestId('deploy-tab');
 	const mainPage = page;
@@ -105,9 +104,7 @@ test('testSelectedNewFileIsUploaded: transfer the selected PHP files and undo a 
 		// Without a limit a missing control hangs the whole run instead of naming itself.
 		page.setDefaultTimeout(60_000);
 		await page.goto(`/project/${form.id}`);
-		await page.getByTestId('display-menu').click();
-		await page.getByTestId('mode-management').click();
-		await page.keyboard.press('Escape');
+		await chooseMode(page, 'management');
 		await page.getByRole('tab', { name: 'Deploy' }).click();
 		// The first comparison (default branch) has to finish, or its arrival closes "Stand ändern" again.
 		await expect(view.getByTestId('deploy-sync-source')).toHaveText('Lokal: GitHub alice/site, main');
@@ -535,9 +532,7 @@ test('testSelectedNewFileIsUploaded: transfer the selected PHP files and undo a 
 		const granted = await api.put(`/v1/projects/${project.id}/grants`, { data: { principalType: 'person', principalID: readerID, role: 'read' } });
 		expect(granted.ok(), await granted.text()).toBe(true);
 		await reader.goto(`/project/${project.id}`);
-		await reader.getByTestId('display-menu').click();
-		await reader.getByTestId('mode-management').click();
-		await reader.keyboard.press('Escape');
+		await chooseMode(reader, 'management');
 		await reader.getByRole('tab', { name: 'Deploy' }).click();
 		const readerView = reader.getByTestId('deploy-tab');
 		await expect(readerView).toContainText('Zum Vergleichen brauchst du das Recht „Bearbeiten“.');

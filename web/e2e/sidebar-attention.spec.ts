@@ -1,5 +1,6 @@
 import { expect, test, type Browser, type Locator, type Page } from './support/systemprotokolle';
 import { signedInPage } from './support/session';
+import { chooseMode } from './support/project';
 
 // Card 24F7DABC: the sidebar marks projects (and "Für dich") with the number of open questions and reviews that wait
 // for the signed-in person; blocking questions get their own red part with an icon and their own words, the rest a quiet part. Answering removes it at
@@ -464,10 +465,7 @@ test('a failed reload marks the numbers as not current, readable, with "Neu lade
 	await anna.emulateMedia({ colorScheme: 'light' });
 	// The overview lists reviews of projects in the view "Projektmanagement" (Anna's own display choice for Hof).
 	await anna.goto(`/project/${yard}`);
-	await anna.getByTestId('display-menu').click();
-	await anna.getByTestId('mode-management').click();
-	await anna.keyboard.press('Escape');
-	await expect(anna.getByTestId('project-tabs')).toBeVisible();
+	await chooseMode(anna, 'management');
 	await expect.poll(async () => (await call<{ mode?: string }>(anna, 'get', `/v1/me/project-prefs/${yard}`)).mode).toBe('management');
 	await anna.setViewportSize({ width: 390, height: 844 });
 	await anna.goto('/for-you');

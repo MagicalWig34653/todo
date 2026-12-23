@@ -567,7 +567,7 @@
 			</CountScreen>
 
 			<!-- The list scrolls in its column; the negative margins leave room for rings and shadows of the cards. -->
-			<div class="flex min-h-12 flex-1 flex-col gap-3 menu:-mx-3 menu:-mt-1 menu:-mb-3 menu:gap-[11px] menu:overflow-y-auto menu:px-3 menu:pt-1 menu:pb-4" data-cards data-testid="lane-cards">
+			<div class="flex min-h-12 flex-1 flex-col gap-3 menu:-mx-3 menu:-mt-1 menu:-mb-3 menu:gap-[11px] menu:scroll-fade menu:overflow-y-auto menu:rounded-b-[20px] menu:px-3 menu:pt-1 menu:pb-4" data-cards data-testid="lane-cards">
 				{#each visible(lane) as task (task.id)}
 					<!-- svelte-ignore a11y_click_events_have_key_events -->
 					<div
