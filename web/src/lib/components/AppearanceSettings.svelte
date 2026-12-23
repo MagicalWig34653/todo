@@ -21,7 +21,8 @@
 
 		<div class="flex flex-col gap-2">
 			<h4 class="text-sm font-medium">{t('appearance.mode')}</h4>
-			<div class="bg-muted flex gap-1 rounded-lg p-1" role="radiogroup" aria-label={t('appearance.mode')}>
+			<!-- Four choices do not fit one line on a phone: two by two there. -->
+			<div class="bg-muted grid grid-cols-2 gap-1 rounded-lg p-1 sm:flex" role="radiogroup" aria-label={t('appearance.mode')}>
 				{#each modes as m (m)}
 					<button type="button" role="radio" class={seg} aria-checked={theme.mode === m} data-testid="mode-{m}" onclick={() => theme.setMode(m)}>
 						{t(`appearance.mode.${m}` as MessageKey)}

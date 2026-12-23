@@ -1337,6 +1337,12 @@ test('appearance settings persist locally and in the account', async () => {
 		await page.locator('section:has(> [data-testid="appearance"])').screenshot({ path: `${SHOTS}/darstellung-hell.png` });
 	}
 
+	// On a phone every colour scheme stays inside its frame.
+	const desktop = page.viewportSize()!;
+	await page.setViewportSize({ width: 360, height: 780 });
+	expect(await page.getByRole('radiogroup').filter({ has: page.getByTestId('mode-dark') }).evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+	await page.setViewportSize(desktop);
+
 	await page.getByTestId('mode-dark').click();
 	await page.getByTestId('transparency-toggle').check();
 	await expect(html).toHaveClass(/dark/);

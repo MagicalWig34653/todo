@@ -136,7 +136,7 @@ Stellen anderer Seiten nutzen noch `ui-accent`; sie folgen mit dem Umbau dieser 
 
 ## Weitere Regeln
 
-- **Seitenhülle** (Lino 23.12.2026): „Aufgabe erstellen“ steht am Rechner oben rechts (`PageHeader`). Am Handy bleibt oben keine
+- **Seitenhülle** (Lino 23.12.2026): „Neue Aufgabe“ steht am Rechner oben rechts (`PageHeader`). Am Handy bleibt oben keine
   Leiste stehen: der Kopf scrollt mit. Aufbau der Handy-Leiste unten siehe oben.
 - **Fortschritt** als `Ticks`; der Wert steht daneben oder im Namen. Striche tragen nie allein eine Information.
   `ui/DotMeter.svelte` (v1) wird durch `Ticks` ersetzt, wenn seine Seiten umgebaut werden; neue Stellen nutzen nur `Ticks`.

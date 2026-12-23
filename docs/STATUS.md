@@ -2,7 +2,7 @@
 
 ## 23.12.2026: Linos Notizen zu Akzent und Seitenhülle, Nachforderung Katalog (`92A55DE9`, f-04a811c8, Branch `brain/v2-catalog-followup`; kein Deploy)
 
-- Fester Akzent ohne Leuchteffekt, eckige Umschalter-Taste. „Aufgabe erstellen“ oben rechts, Handy-Kopf und Handy-Leiste kommen aus der Politurrunde (#290), deren Fassung beim Zusammenführen übernommen wurde.
+- Fester Akzent ohne Leuchteffekt, eckige Umschalter-Taste; Farbschema am Handy zweizeilig statt über den Rahmen. „Neue Aufgabe“ oben rechts, Handy-Kopf und Handy-Leiste kommen aus der Politurrunde (#290), deren Fassung beim Zusammenführen übernommen wurde.
 - `ui/tabs` („Reiter“) ist neu und in `TasksView` eingesetzt; die Projektreiter gibt es seit #290 nicht mehr (Menü im Projektkopf).
 - Neuer Baustein `ui/radio`; „Überfällig“ und Rauten auf dunklem Glas und dunklen Karten über die Farben aus #289 lesbar; Lädt/Leer/Fehler nicht mehr breiter als die Nachbarn.
 - Offen: `radio` noch auf keiner Seite (`ProjectSelectionPicker`), Abstände auf den Seiten selbst, Server/MCP nehmen `accent`/`glow` noch an.
