@@ -1423,3 +1423,14 @@ Die Fortschrittsstriche standen unten in „Details“ und am Handy hinter „We
 - Das Punkte-Display setzt Rot und Grün selbst auf die Werte für Schwarz, auch im hellen Design.
 - Die Voreinstellung wird über `--accent-default` gemalt, nicht als fester Hex-Wert; nur so greift P3 trotz Inline-Stil.
   Ein gespeicherter Vorgabe-Name zählt mehr als die zwischengespeicherte Farbe, damit das alte Orange nicht als eigene Wahl hängen bleibt.
+
+## 23.12.2026: Telefon nach Linos Gerätetest (Karte 484EFAA9, f-15a0250a)
+
+- Entscheidung:
+  - Über Unterbrechen und Antworten entscheidet der Server, nicht OpenAI (`interrupt_response` und `create_response` aus): anhaltendes Sprechen ab 320 ms oder verständliche Worte.
+  - Erkennung bleibt `server_vad`, strenger (0,7, 800 ms) mit Rauschfilter `far_field`. Modell bleibt `gpt-realtime-mini`.
+  - `hand_to_brain` sendet nur nach Rückfrage und Ja, zurücknehmbar per Sprache.
+  - Auskunft aus dem echten Board-Stand (`PhoneLookup`) statt `BrainResponder.statusText`; das weicht vom Eintrag vom 07.12.2026 ab.
+  - Die Zusammenfassung nennt für Nur-lokal-Projekte nur die Zahl, keine Kartenliste.
+- Grund: Lino (23.12.): „sehr sensibel, wiederholt sich sehr oft“, eine Karte ging ungefragt ans Brain, erledigte Karten wurden als offen genannt, 49 „nur lokal“-Zeilen in der Zusammenfassung.
+
