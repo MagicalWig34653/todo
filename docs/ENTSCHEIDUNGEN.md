@@ -1221,6 +1221,8 @@ Schlägt die Buchung fehl, wird nur gewarnt (Betrag im Log), ohne Wiederholung; 
 - Grafik „erledigte Aufgaben“: neues Feld `summary.dashboard.donePerDay` (365 Tage). Tag einer erledigten Aufgabe = letzter Statuswechsel, ohne Eintrag die letzte Änderung. Grund: ein Erledigt-Datum gibt es nicht, und eine neue Spalte hätte eine Migration gebraucht.
 - Abweichungen von der Vorlage, weil Funktion oder Daten fehlen: keine geplanten Punkte in der Zukunft und keine roten Verspätungs-Punkte in der Grafik (überfällige stehen als Zahl daneben); kein Widget „Für dich“ (eigene Seite, jede Funktion genau einmal); kein „Neue Aufgabe“-Knopf im Kopf (bestätigt: Widgets ohne Anlegen-Knöpfe).
 - Standardanordnung folgt der Vorlage: Grafik groß, darunter Projekte und „Als Nächstes fertig“. Gespeicherte Anordnungen bleiben.
+- 24.12.2026 (f-41fcbef6): Der Kasten „Erledigte Aufgaben“ ohne jede Aufgabe sagt „Noch nichts erledigt.“ (vorher „Keine offenen Aufgaben.“). Grund: Abnahme f-5a71eaa0, Befund 2: Text passend zur Überschrift und zum Kopf „Noch keine Aufgaben“.
+- 24.12.2026: Die Handy-Leiste bleibt wie in `main` (Sprechtaste im Tagesstreifen, vier Bereiche und Suche). Grund: Lino 23.12. 22:18, Rückfrage D20A6A81: „Die heutige Leiste behalten (Empfehlung: luftiger, Übersicht und Suche passen beide)“; der Vorschlag mit der Sprechtaste in der Mitte ist verworfen.
 
 ## 22.12.2026: Logo B2 eingebaut, kleine Icons B (Karte AB57FEDE)
 
