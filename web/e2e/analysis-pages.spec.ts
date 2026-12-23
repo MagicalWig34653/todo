@@ -94,6 +94,14 @@ const shot = async (name: string) => {
 	if (SHOT_DIR) await page.screenshot({ path: `${SHOT_DIR}/${name}.png`, animations: 'disabled' });
 };
 
+test('kosten: the heading stays on one line on a tablet', async () => {
+	await page.setViewportSize({ width: 768, height: 1024 });
+	await page.goto('/costs');
+	const heading = page.getByTestId('view-heading');
+	await expect(heading).toBeVisible();
+	await expect.poll(() => heading.evaluate((e) => e.getBoundingClientRect().height / parseFloat(getComputedStyle(e).lineHeight))).toBeLessThan(1.5);
+});
+
 test('kalender: all seven days are in view, a deadline ahead shows its date', async () => {
 	await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
 	for (const [device, size] of SIZES) {
@@ -103,6 +111,7 @@ test('kalender: all seven days are in view, a deadline ahead shows its date', as
 		// Where the week does not fit, the view is one day with all seven days to tap.
 		await expect.poll(() => page.locator('[data-testid="calendar-day-head"], [data-testid="calendar-day-pick"]').count(), device).toBeGreaterThanOrEqual(7);
 		await expect.poll(() => hidden('calendar-week'), device).toBe(0);
+		expect(await page.getByText('Ganztägig', { exact: true }).evaluate((e) => e.scrollWidth - e.clientWidth), device).toBeLessThanOrEqual(0);
 		await expect(page.getByTestId('calendar-sidebar')).toContainText(/Fällig \d{2}\.\d{2}\./);
 		await page.getByTestId('calendar-view').getByRole('button', { name: 'Monat', exact: true }).click();
 		await expect(page.getByTestId('calendar-month-cell').first()).toBeVisible();
