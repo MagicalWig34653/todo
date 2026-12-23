@@ -7,6 +7,7 @@
 - Abgleich Elementkatalog Toddler (23.12.): Meldungen mit Lampe (rot Fehler, grün Erfolg, sonst gelb), Tasten und Felder dieser Seiten mindestens 44 px.
 - **Stand 23.12. 11:00, blockiert:** nicht gepusht, kein PR. `npm run check` 0 Fehler, vitest 2169/2169. Die Browser-Spec ist **nie gelaufen** (weder rot noch grün, keine Bilder), weil in der `sparsam`-Warteschlange kein Platz frei wurde.
 - Nächster Schritt: `~/Development/orchestrator/tools/sparsam sh ~/.cache/f-797c2596/run.sh` (rot gegen den alten Stand, Bau, grün mit Bildern, betroffene Specs, Vergleich mit der Vorlage; überspringt Fertiges). Danach volle E2E, `origin/main` einpflegen, pushen, PR (Text: `~/.cache/f-797c2596/pr.md`). `E2E_WEB_ROOT` muss unter `$HOME` liegen (colima).
+- Abnahme f-797c2596 (Needs changes): B4–B8 behoben (`d820489e`: Punktraster im Kopf, Lampen nach Bedeutung, Schritte einfach nummeriert, Haupttaste nach der Wiederherstellung, Hilfetexte ohne API-Pfade); vitest 2177/2177, svelte-check 0 Fehler. **B1–B3 offen:** 23.12. 11:00–11:20 erneut kein `sparsam`-Platz (Last bis 288); im Browser noch nie gesehen.
 - Offen: `RecoveryIssue.svelte` (Konten-Verwaltung in den Einstellungen) hat noch ein eigenes Kontrollkästchen; gehört zum Umbau der Einstellungen.
 
 ## 23.12.2026: Nach „Holen“ stimmt die Übergabe auch für die Rolle Bearbeiten (Karte `D1F44114`, f-f452b05d, Branch `brain/pull-followups-d1f44114`; kein Deploy)
