@@ -208,6 +208,12 @@ for (const mode of ['light', 'cream', 'dark'] as const) {
 	}
 }
 
+// Filter bars set both side by side, and on a phone every extra pixel pushes the result below the bottom navigation.
+test('a text field is as tall as a choice field', async ({ page }) => {
+	await open(page);
+	const height = (slot: string) => page.locator(`[data-testid="block-${slot}"] [data-slot="${slot}"]`).first().evaluate((el) => el.getBoundingClientRect().height);
+	expect(await height('input')).toBe(await height('select'));
+});
 test('with reduced motion a loading switch and loading ticks still look loading', async ({ page }) => {
 	await page.emulateMedia({ reducedMotion: 'reduce' });
 	await open(page);
