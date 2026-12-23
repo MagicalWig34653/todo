@@ -29,10 +29,10 @@ jobs:
           git archive origin/main web | tar -x -C "$RUNNER_TEMP/old"
           (cd "$RUNNER_TEMP/old/web" && npm ci --no-audit --no-fund && npm run build)
       - name: Branch (must be green)
-        run: SHOTS="$RUNNER_TEMP/shots-new" E2E_WEB_ROOT=web/build scripts/e2e-ci.sh ghcr.io/magicalwig34653/todo-backend:sha-d9bd361 toddler-colours:chromium
+        run: SHOTS="$RUNNER_TEMP/shots-new" E2E_WEB_ROOT=web/build scripts/e2e-ci.sh ghcr.io/magicalwig34653/todo-backend:latest toddler-colours:chromium
       - name: Main (colour checks expected red)
         if: always()
-        run: SHOTS="$RUNNER_TEMP/shots-old" E2E_WEB_ROOT="$RUNNER_TEMP/old/web/build" scripts/e2e-ci.sh ghcr.io/magicalwig34653/todo-backend:sha-d9bd361 toddler-colours:chromium || true
+        run: SHOTS="$RUNNER_TEMP/shots-old" E2E_WEB_ROOT="$RUNNER_TEMP/old/web/build" scripts/e2e-ci.sh ghcr.io/magicalwig34653/todo-backend:latest toddler-colours:chromium || true
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
