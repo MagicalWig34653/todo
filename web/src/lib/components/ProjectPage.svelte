@@ -274,12 +274,13 @@
 		if (!descFocused) descDraft = server;
 	});
 	let descEl = $state<HTMLTextAreaElement | null>(null);
+	function fitHeight(el: HTMLTextAreaElement) {
+		el.style.height = 'auto';
+		el.style.height = `${el.scrollHeight}px`;
+	}
 	$effect(() => {
 		void descDraft;
-		if (descEl) {
-			descEl.style.height = 'auto';
-			descEl.style.height = `${descEl.scrollHeight}px`;
-		}
+		if (descEl) fitHeight(descEl);
 	});
 	/** Saves on blur only when the text changed; an empty text clears the description. */
 	async function saveDescription() {
@@ -474,6 +475,11 @@
 		<Textarea
 			{@attach (el: HTMLTextAreaElement) => {
 				descEl = el;
+				// The lines change with the width (phone, rotation, assistant column) and once the font has loaded.
+				const observer = new ResizeObserver(() => fitHeight(el));
+				observer.observe(el);
+				void document.fonts.ready.then(() => fitHeight(el));
+				return () => observer.disconnect();
 			}}
 			rows={1}
 			class="bg-transparent! shadow-none! border-0 mt-1 min-h-0 max-w-3xl resize-none px-0 py-0.5 text-[15px] hover:border-transparent"

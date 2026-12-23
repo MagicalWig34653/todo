@@ -83,6 +83,10 @@ test('phone and tablet: nothing wider than the screen, chat and assistant reacha
 			await expect(page.getByTestId('project-content')).toBeVisible();
 			await waitForStableVisuals(page);
 			expect(await page.evaluate(() => document.documentElement.scrollWidth), `${path} @${width}`).toBeLessThanOrEqual(width);
+			// The whole description is readable: the field grows with its lines at every width.
+			await expect
+				.poll(() => page.getByTestId('project-description').evaluate((el) => el.scrollHeight - el.clientHeight), { message: `description ${path} @${width}` })
+				.toBeLessThanOrEqual(1);
 		}
 	}
 });
