@@ -139,6 +139,8 @@ test('every kind of entry is on the page', async () => {
 	await mcpCall(agentApi, agent.token, 'get_project_structure', { projectID: hidden });
 
 	await page.goto('/for-you');
+	// With reviews of my own the page opens on "Nur an mich"; the whole list is one tap away.
+	await page.getByTestId('for-you').getByRole('button', { name: 'Ganzes Team' }).click();
 	const needs = page.getByTestId('needs-you');
 	for (const word of ['Überfällig', 'Blockiert', 'Rückfrage', 'Review']) await expect(needs).toContainText(word);
 	await expect(page.getByTestId('confirm-card')).toHaveCount(1);
