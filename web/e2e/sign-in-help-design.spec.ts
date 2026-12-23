@@ -178,7 +178,8 @@ test('consent: sign in, choose a project, both keys', async () => {
 		code_challenge: createHash('sha256').update(randomBytes(32)).digest('base64url'),
 		code_challenge_method: 'S256'
 	});
-	await page.goto(`/oauth/authorize?${params}`);
+	// The PWA route; /oauth/authorize itself is answered by the server's own consent page.
+	await page.goto(`/consent?${params}`);
 	await expect(page.getByTestId('consent-heading')).toBeVisible();
 	await framed();
 	await expect(page.getByTestId('consent-scopes').getByRole('listitem')).toHaveCount(4);
