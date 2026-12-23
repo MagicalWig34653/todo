@@ -394,7 +394,7 @@
 							<div class="bg-warning-soft flex min-w-0 flex-col gap-2 rounded-xl p-3 text-sm" data-testid="deploy-hostkey-offer">
 								<p class="font-semibold">{t('deploy.hostKey.offerTitle')}</p>
 								<p>{t('deploy.hostKey.offerText', { type: offer.type ?? '?' })}</p>
-								<code class="bg-background rounded-md border px-2 py-1 font-mono text-xs [overflow-wrap:anywhere]" data-testid="deploy-fingerprint">{offer.fingerprint}</code>
+								<code class="surface-well rounded-md px-2 py-1 font-mono text-xs [overflow-wrap:anywhere]" data-testid="deploy-fingerprint">{offer.fingerprint}</code>
 								{#if canManage}
 									<div>
 										<Button size="sm" class="aria-disabled:opacity-60" aria-disabled={confirming} data-testid="deploy-hostkey-confirm" onclick={() => void confirmKey(target, offer.fingerprint ?? '')}>{confirming ? t('deploy.hostKey.confirming') : t('deploy.hostKey.confirm')}</Button>
@@ -412,7 +412,7 @@
 						{/if}
 
 						{#if deleting?.id === target.id}
-							<div class="border-destructive/40 flex min-w-0 flex-col gap-2 rounded-xl border p-3 text-sm" role="alertdialog" aria-label={t('deploy.delete')} data-testid="deploy-delete-confirm">
+							<div class="border-destructive/40 flex min-w-0 flex-col gap-2 rounded-2xl border p-3 text-sm" role="alertdialog" aria-label={t('deploy.delete')} data-testid="deploy-delete-confirm">
 								<p class="[overflow-wrap:anywhere]">{t('deploy.deleteConfirm', { name: target.name })}</p>
 								{#if deleteError}<p class="text-destructive font-medium" role="alert">{deleteError}</p>{/if}
 								<div class="flex flex-wrap gap-2">
