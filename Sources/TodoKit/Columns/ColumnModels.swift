@@ -75,6 +75,8 @@ struct BoardColumn: Content {
     let position: Int
     let version: Int?
     let tasks: [TaskDTO]
+    /// Finished tasks of this list including the ones `doneLimit` left out; only with `doneLimit`.
+    var doneTotal: Int? = nil
 }
 
 struct BoardResponse: Content {
@@ -84,6 +86,8 @@ struct BoardResponse: Content {
     let columns: [BoardColumn]
     /// Tasks without a column (only in `columns` mode; empty in `status` mode).
     let unassigned: [TaskDTO]
+    /// Like `BoardColumn.doneTotal`, for the tasks without a column.
+    var unassignedDoneTotal: Int? = nil
 }
 
 struct CreateProjectColumns: AsyncMigration {

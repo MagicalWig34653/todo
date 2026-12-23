@@ -1,8 +1,13 @@
 openapi: 3.0.3
 info:
   title: Todolino attachment REST API
-  version: 1.3.0
+  version: 1.4.0
   description: |
+    1.4.0 (card 0192C7E4, additive): GET /v1/attachments/{id}/preview?size=small answers a JPEG of at most 480x960
+    (PNG and JPEG files; WebP, or a file that cannot be read or is already smaller, answers the original). Session
+    responses of download, preview and view carry an ETag and Cache-Control private, no-cache: the browser may keep
+    them but revalidates every time (If-None-Match, 304), so the permission is checked on every use. Voice
+    recordings stay private, no-store; signed links no-store.
     1.3.0 (card 6E62CE6E, additive): Attachment carries createdAt (upload time) and supersededAt; POST
     /v1/attachments/{id}/superseded marks a completed file superseded or valid again (MCP: mark_attachment_superseded).
     Backend upload capability, valid for 15 minutes and one successful PUT.
@@ -10,7 +15,7 @@ info:
     Bytes are stored in the database by default (ATTACHMENT_STORAGE=database) or optionally in S3; the REST flow
     and the permission rules are identical for both stores. Attachments remain invisible until complete.
     All session routes apply current task and project authorization; foreign objects return 404.
-    Downloads are private and must not be cached. Preview returns the original image, not a thumbnail.
+    Without size=small the preview returns the original image.
     Voice memos (ADR 0030): role `voice` accepts only audio/mp4 (M4A, ftyp brands M4A/M4B/mp41/mp42/isom/iso2) and audio/wav
     (RIFF/WAVE) and audio types are accepted only with that role. Limits: at most 5 MiB (5242880 bytes) and at most 120 seconds.
     The duration is read by the server from the container (M4A mvhd, WAV fmt byte rate and data size), never from the client;
@@ -203,9 +208,11 @@ paths:
       - $ref: '#/components/parameters/AttachmentID'
     get:
       operationId: previewAttachment
+      parameters:
+        - { name: size, in: query, required: false, schema: { type: string, enum: [small] } }
       responses:
         '200':
-          description: Verified original image with inline disposition and private no-store caching (Range is supported like for download)
+          description: Verified original image, or with size=small its JPEG preview; inline disposition, ETag and private no-cache (Range is supported like for download)
           content:
             image/png:
               schema: { type: string, format: binary }
@@ -213,6 +220,7 @@ paths:
               schema: { type: string, format: binary }
             image/webp:
               schema: { type: string, format: binary }
+        '304': { description: Unchanged (If-None-Match); only after the permission check }
         '401': { description: Session required }
         '404': { description: Missing, pending or inaccessible attachment }
         '415': { description: PDF has no inline preview }

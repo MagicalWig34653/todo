@@ -13,6 +13,16 @@ public struct DatabaseSettings: Sendable {
     public var name: String
     public var user: String
     public var password: String
+    /// Upper bound of database connections per replica (`DB_CONNECTIONS`). Replicas times this value must stay below the
+    /// database's `max_connections` (MariaDB default 151).
+    public var connections: Int = DatabaseSettings.defaultConnections
+
+    public static let defaultConnections = 32
+
+    /// Fluent pools per event loop; every loop gets at least one connection.
+    public static func connectionsPerEventLoop(total: Int, eventLoops: Int) -> Int {
+        max(1, total / max(1, eventLoops))
+    }
 
     public static func fromEnvironment(
         get: (String) -> String? = { Environment.get($0) }
@@ -23,7 +33,9 @@ public struct DatabaseSettings: Sendable {
             port: try RuntimeEnvironment.value("DB_PORT", get: get).flatMap(Int.init) ?? 23306,
             name: try RuntimeEnvironment.value("DB_NAME", get: get) ?? "todo",
             user: try RuntimeEnvironment.value("DB_USER", get: get) ?? "todo",
-            password: try RuntimeEnvironment.value("DB_PASSWORD", get: get) ?? ""
+            password: try RuntimeEnvironment.value("DB_PASSWORD", get: get) ?? "",
+            connections: try RuntimeEnvironment.value("DB_CONNECTIONS", get: get).flatMap(Int.init).map { max(1, $0) }
+                ?? defaultConnections
         )
     }
 }
@@ -58,7 +70,9 @@ public func configureDatabase(_ app: Application, settings: DatabaseSettings) th
             .mysql(
                 hostname: settings.host, port: settings.port,
                 username: settings.user, password: settings.password,
-                database: settings.name, tlsConfiguration: nil
+                database: settings.name, tlsConfiguration: nil,
+                maxConnectionsPerEventLoop: DatabaseSettings.connectionsPerEventLoop(
+                    total: settings.connections, eventLoops: System.coreCount)
             ), as: .mysql)
     }
     // Change log hooks apply to every save/delete of projects and tasks, whichever route performs it.
