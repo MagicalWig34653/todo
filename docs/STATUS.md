@@ -1,10 +1,12 @@
 # Status
 
-## 23.12.2026: Schnellerer Server, Schritt 2: Schranke und Nacharbeit (Karte `0192C7E4`, f-a3a0b527, PR #302; kein Deploy)
+## 23.12.2026: Nachbesserung „Ohne Ladezeiten“ nach der Abnahme (Karte `2ECC9F8C`, Branch `brain/pwa-instant-fix-2ecc9f8c`; kein Deploy)
 
-- JSON wird mit gzip-Stufe 1 gepackt (Modul `CGzip`), das schlanke Board liest verborgene erledigte Karten nicht mehr ganz, die Bilderleiste einer Karte lädt Vorschaubilder statt Originale.
-- Geschwindigkeitsschranke in `docker-publish.yml` **vor** dem Push (amd64), Offline-Test `scripts/test-perf-gate.py`.
-- Messwerte, Deploy-Fälle und Bilder: `docs/belege/server-speed/`. Offen: vier Leseziele unter Last (Board, große Liste, beide Übersichten; Übersichten brauchen einen Zwischenspeicher), WebP ohne Vorschaubild. Die PWA fragt Listen und Board seit PR #306 schlank; die Seitenzeiten wurden davor gemessen.
+- Beantwortetes ist schon beim Abschicken überall weg; der Zähler springt nach einem Neuladen nicht zurück.
+- Erste Aufrufe werden mit leerem Speicher gemessen (`web/e2e/speed.spec.ts`), Ablauf in `web/e2e/answer-in-flight.spec.ts`.
+- Messung auf `f5d080e7` (Lauf 51450732615): Besuchtes 13–62 ms bei 2 s, Sprünge 0, längstes Einzelbild beim Scrollen 200 ms; nie besuchte Reiter warten weiter die Serverzeit.
+- Volle E2E-Liste auf dem Zweig: rot nur `voice-local-only`, `phone-call` und `assistant` (Handy „Zurück“); die ersten zwei sind auf `main` (`1506126`, Lauf 51440096535) genauso rot.
+- Offen (Entscheidung Brain): Punktebildschirm der Übersicht springt weiter (`components/ui/dot-display`), Vorladen nie besuchter Reiter.
 
 ## 23.12.2026: Jeder Platz hat im Agenten-Büro eine Figur (Karte `7BBD6482`, f-7ce16daa, PR #310; kein Deploy)
 
@@ -57,6 +59,12 @@
 - Server: `today`, `upcoming`, `up-next`, `board` mit fester Zahl von Abfragen (`PlanningToolService`), Test `PlanningQueryCountTests` (zuerst rot).
 - Offen: `GET /v1/planning/unscheduled` (Kalenderleiste) fragt weiter je Karte; eigener Auftrag.
 - Messung mit MariaDB und 2600 Karten: `docs/belege/today-queries/messung.md` („Heute“ 9,6 s vorher, 0,1 s nachher). `scripts/perf-e2e.py` misst die Endpunkte mit eigenen Grenzen; einen CI-Lauf dafür gibt es noch nicht (offen in Karte `0192C7E4`), die Abfragezahl prüft die CI über `PlanningQueryCountTests`.
+
+## 23.12.2026: Schnellerer Server, Schritt 2: Schranke und Nacharbeit (Karte `0192C7E4`, f-a3a0b527, PR #302; kein Deploy)
+
+- JSON wird mit gzip-Stufe 1 gepackt (Modul `CGzip`), das schlanke Board liest verborgene erledigte Karten nicht mehr ganz, die Bilderleiste einer Karte lädt Vorschaubilder statt Originale.
+- Geschwindigkeitsschranke in `docker-publish.yml` **vor** dem Push (amd64), Offline-Test `scripts/test-perf-gate.py`.
+- Messwerte, Deploy-Fälle und Bilder: `docs/belege/server-speed/`. Offen: vier Leseziele unter Last (Board, große Liste, beide Übersichten; Übersichten brauchen einen Zwischenspeicher), WebP ohne Vorschaubild. Die PWA fragt Listen und Board seit PR #306 schlank; die Seitenzeiten wurden davor gemessen.
 
 ## 23.12.2026: Schnellerer Server, Schritt 1: Anhänge (Karte `0192C7E4`, f-a3a0b527, Branch `brain/server-speed-0192c7e4`; kein Deploy)
 
