@@ -8,6 +8,10 @@ PR [#264](https://github.com/MagicalWig34653/todo/pull/264) mit main zusammengef
 - „Docker publish“ auf main hat für die letzten Merges kein Image gebaut (CI-Läufe wurden durch schnelle Folge-Merges abgebrochen), daher lief auch `e2e.yml` dort nicht.
 - Folgt: `AppearanceSettings` (Karte `0CD494CB`; das Farbschema läuft am Handy seitlich über), runde Ankreuzfelder im Katalog (Karte `92A55DE9`), zwei Namen für die eigene Rolle beim Freigeben (B8).
 
+## Checkpoint 23.12.2026 – Abnahme-Nacharbeit v2-Seiten (`6C4D0654`, f-72ded959)
+
+Befunde behoben (siehe STATUS). Nächster Schritt: E2E der betroffenen Seiten, neue Bilder, PR, Merge; danach Abnahme und Review durch Lino.
+
 ## Checkpoint 22.12.2026 – Plätze/Jetzt/Brain/Fluss/Agenten im neuen Stil (`6C4D0654`, f-72ded959)
 
 Erledigt: PR #271 gemergt (`a5b4cca0`), kein Deploy. CI auf `main` grün (`67d3364e`); voller E2E-Lauf dort (51265197134): alle Specs dieser Seiten grün. Rot sind `menus-and-modes`, `for-you`, `attachment-upload`, `brain-channel` (neue Startseite „Übersicht“, `6D4BB1C9`), `analysis-pages`, `assistant-chat`, `sidebar-attention`, `settings-pages` (andere Aufträge). Offen: Review durch Lino.

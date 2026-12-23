@@ -5,6 +5,8 @@
 	import { t } from '#lib/i18n/index.js';
 	import { type OwnSeat, pickableHits, instantErrorText, seatBlockedText, sinceText } from '#lib/seats.js';
 	import { Status } from '#lib/components/ui/status/index.js';
+	import { Badge } from '#lib/components/ui/badge/index.js';
+	import Ban from '@lucide/svelte/icons/ban';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import ProjectMark from '../now/ProjectMark.svelte';
@@ -129,9 +131,13 @@
 >
 	<div class="flex min-w-0 items-center justify-between gap-2">
 		<svelte:element this={`h${level}`} class="min-w-0 text-base font-semibold" data-testid="seat-name">{t('seats.instant.name')}</svelte:element>
-		<Status state={blocked || assignment ? 'progress' : 'open'} class="shrink-0 text-[13px]" data-testid="seat-state">
-			{#if blocked}{t('seats.state.blocked')}{:else if assignment}{t('seats.instant.assigned')}{:else}{t('seats.state.free')}{/if}
-		</Status>
+		{#if blocked}
+			<Badge variant="warning" class="shrink-0 text-[13px]" data-testid="seat-state"><Ban aria-hidden="true" />{t('seats.state.blocked')}</Badge>
+		{:else}
+			<Status state={assignment ? 'progress' : 'open'} class="shrink-0 text-[13px]" data-testid="seat-state">
+				{#if assignment}{t('seats.instant.assigned')}{:else}{t('seats.state.free')}{/if}
+			</Status>
+		{/if}
 	</div>
 
 	{#if blocked}<p class="text-sm [overflow-wrap:anywhere]" data-testid="seat-reason">{seatBlockedText(seat)}</p>{/if}

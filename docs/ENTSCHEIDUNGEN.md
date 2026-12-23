@@ -1321,6 +1321,13 @@ Konzept `docs/konzept-regelwerk.md`, noch nicht gebaut; F1–F7 darin entscheide
 - Technisch entschieden: `colorScheme` bekommt den Wert `cream` (Kontoeinstellung, REST und MCP); `light` bedeutet ab jetzt Hellgrau, wer „Hell“ gewählt hatte, bekommt es ohne Umstellung.
 - Blasser Text ist dunkler als im Entwurf (`#505359` statt `#5a5d64`): auf dem Grau erreichte der Entwurf nur 4,31:1.
 
+## 23.12.2026: Abnahme-Befunde zu den v2-Seiten (Karte 6C4D0654, f-72ded959)
+
+- Fluss-Ansicht: „Wartet auf dich“ ist signalgelb, nicht Akzent; der Filterknopf „Wartet auf mich“ behält den Akzent, weil er eine Auswahl ist. Grund: Ampel-Vorgabe Lino 22.12. 20:58.
+- „Jetzt“: „läuft“ im Projektkopf gelb, „wartet“ als Signal-Zähler. Grund: der Akzent liest sich dort wie ein Fehler.
+- „Gesperrt“ hat ein eigenes Zeichen (Verbotsschild) statt des Zeichens von „Belegt“. Grund: Status nie nur über das Wort unterscheiden.
+- Agenten: Schlägt das Laden fehl, stehen „Konnte nicht geladen werden.“ und „Erneut versuchen“ statt endloser Platzhalter.
+
 ## 22.12.2026: Plätze, „Jetzt“, Brain, Fluss-Ansicht, Agenten im neuen Stil (Karte 6C4D0654, f-72ded959)
 
 - Ampel je Platz: „arbeitet“ gelb (in Arbeit), „wartet“ auf dich signalgelb, „hängt“ und „wartet grundlos“ rot, frei grau. Aufträge: erfolgreich grün, fehlgeschlagen rot, wartend auf dich signalgelb, offen und abgebrochen grau. Grund: Farbvorgabe Lino 22.12. 20:58, immer mit Zeichen und Wort.
