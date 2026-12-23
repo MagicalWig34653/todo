@@ -23,7 +23,8 @@
 	}
 </script>
 
-<div class="flex flex-col gap-4" data-testid="claude-connect">
+<!-- The copy keys of CopyBox are small; on this page they get the full touch height. -->
+<div class="flex flex-col gap-4 [&_[data-slot=button]]:min-h-11" data-testid="claude-connect">
 	<p class="text-sm">{t('claude.intro')}</p>
 	<Panel title={t('claude.server')}>
 		<CopyBox value={origin} label={t('claude.server')} testid="claude-origin" />
