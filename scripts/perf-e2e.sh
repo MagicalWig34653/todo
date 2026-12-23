@@ -26,9 +26,10 @@ until docker exec "$NAME-db" healthcheck.sh --connect --innodb_initialized >/dev
   tries=$((tries + 1)); [ "$tries" -lt 90 ] || { docker logs "$NAME-db" | tail -20; exit 1; }
   sleep 2
 done
-docker run -d --name "$NAME-app" --network "$NAME" -p "127.0.0.1:$PORT:8080" -e DATABASE_DRIVER=mariadb -e DB_HOST="$NAME-db" \
-  -e DB_PORT=3306 -e DB_NAME=todo -e DB_USER=todo -e DB_PASSWORD="$PASSWORD" -e RP_ID=localhost -e RP_ORIGIN="$BASE" \
-  -e BOOTSTRAP_TOKEN="$PASSWORD-bootstrap-token-0123456789" "$IMAGE" >/dev/null
+set -- -e DATABASE_DRIVER=mariadb -e DB_HOST="$NAME-db" -e DB_PORT=3306 -e DB_NAME=todo -e DB_USER=todo \
+  -e DB_PASSWORD="$PASSWORD" -e RP_ID=localhost -e RP_ORIGIN="$BASE" -e BOOTSTRAP_TOKEN="$PASSWORD-bootstrap-token-0123456789"
+docker run --rm --network "$NAME" "$@" "$IMAGE" migrate --yes >/dev/null
+docker run -d --name "$NAME-app" --network "$NAME" -p "127.0.0.1:$PORT:8080" "$@" "$IMAGE" >/dev/null
 tries=0
 until python3 -c 'import sys, urllib.request; urllib.request.urlopen(sys.argv[1] + "/health/ready", timeout=3)' "$BASE" >/dev/null 2>&1; do
   tries=$((tries + 1)); [ "$tries" -lt 90 ] || { docker logs "$NAME-app" | tail -40; exit 1; }
