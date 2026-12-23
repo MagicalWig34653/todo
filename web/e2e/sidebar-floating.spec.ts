@@ -53,7 +53,10 @@ for (const [device, width, height] of [['desktop', 1280, 800], ['tablet', 768, 1
 		await expect(page.getByTestId('phone-entry').filter({ visible: true })).toHaveCount(1);
 		await expect(nav.getByTestId('device-rail').getByTestId('phone-entry')).toHaveAccessibleName('Mit dem Brain sprechen');
 		await expect(page.getByTestId('account-menu').filter({ visible: true })).toHaveCount(1);
-		for (const name of ['Assistent', 'Aufgabe erstellen', 'Benachrichtigungen']) await expect(nav.getByRole('button', { name, exact: true }), name).toBeVisible();
+		for (const name of ['Assistent', 'Benachrichtigungen']) await expect(nav.getByRole('button', { name, exact: true }), name).toBeVisible();
+		// New task sits top right in the page, not in the sidebar (Lino 23.12.2026).
+		await expect(page.getByTestId('create-task-open').filter({ visible: true })).toHaveCount(1);
+		await expect(page.getByTestId('app-header').getByTestId('create-task-open')).toBeVisible();
 		expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
 	});
 }
@@ -99,7 +102,9 @@ test('keys show keyboard focus, a low window drops the ticks', async () => {
 	await page.goto('/for-you');
 	const nav = page.locator('#main-nav');
 	const assistant = nav.getByRole('button', { name: 'Assistent', exact: true });
-	await nav.getByRole('button', { name: 'Aufgabe erstellen', exact: true }).focus();
+	// Reached by keyboard: one step back and forth again.
+	await assistant.focus();
+	await page.keyboard.press('Shift+Tab');
 	await page.keyboard.press('Tab');
 	await expect(assistant).toBeFocused();
 	expect(await assistant.evaluate((el) => getComputedStyle(el).outlineStyle)).toBe('solid');
@@ -128,8 +133,8 @@ test('rail and panel move with the shared motion block: keys lift and sink, rows
 	await page.goto('/for-you');
 	const nav = page.locator('#main-nav');
 	const offset = (el: Element) => new DOMMatrix(getComputedStyle(el).transform === 'none' ? undefined : getComputedStyle(el).transform).m42;
-	const create = nav.getByRole('button', { name: 'Aufgabe erstellen', exact: true });
-	for (const key of [create, nav.getByTestId('account-menu'), nav.locator('.talk-cap')]) {
+	const assistant = nav.getByRole('button', { name: 'Assistent', exact: true });
+	for (const key of [assistant, nav.getByTestId('account-menu'), nav.locator('.talk-cap')]) {
 		await page.mouse.move(700, 700);
 		await expect.poll(() => key.evaluate(offset)).toBe(0);
 		await key.hover();
@@ -157,14 +162,14 @@ test('rail and panel move with the shared motion block: keys lift and sink, rows
 	}
 	await expect(page.getByTestId('day-meter').locator('i.tick')).toHaveCount(32);
 	await page.emulateMedia({ reducedMotion: 'reduce' });
-	expect(await create.evaluate((el) => getComputedStyle(el).transitionProperty)).toBe('none');
+	expect(await assistant.evaluate((el) => getComputedStyle(el).transitionProperty)).toBe('none');
 });
 
 test('phone: the talk key sits in the bottom bar, the day gauge is a strip above it', async () => {
 	await page.setViewportSize({ width: 390, height: 844 });
 	await page.goto('/for-you');
 	const bar = page.getByRole('navigation', { name: 'Hauptnavigation' });
-	await expect(bar.getByRole('button')).toHaveText(['Übersicht', /Für dich/, 'Jetzt', /Sprechen/, 'Aufgaben', 'Projekte', 'Suche']);
+	await expect(bar.getByRole('button')).toHaveText(['Übersicht', /Für dich/, 'Jetzt', /Sprechen/, 'Aufgaben', 'Projekte']);
 	const key = bar.getByTestId('phone-entry');
 	await expect(key).toHaveAccessibleName('Mit dem Brain sprechen');
 	await expect(page.getByTestId('phone-entry').filter({ visible: true })).toHaveCount(1);

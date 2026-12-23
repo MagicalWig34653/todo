@@ -113,8 +113,8 @@ Gilt für alle Bausteine; die Werte kommen mit dem Übersicht-Auftrag in `tokens
 
 ## Weitere Regeln
 
-- **Seitenhülle** (Lino 23.12.2026): „Neue Aufgabe“ steht am Rechner oben rechts. Am Handy gibt es oben keine Leiste; Suche,
-  Assistent und Neue Aufgabe sitzen oben rechts und scrollen mit. Die Tableiste unten hat Luft und je Ziel mindestens 56 px.
+- **Seitenhülle** (Lino 23.12.2026): „Aufgabe erstellen“ steht am Rechner oben rechts. Am Handy gibt es oben keine Leiste; Suche,
+  Assistent und neue Aufgabe sitzen oben rechts und scrollen mit. Die Tableiste unten hat Luft und je Ziel mindestens 56 px.
 - **Fortschritt** als `Ticks`; der Wert steht daneben oder im Namen. Striche tragen nie allein eine Information.
   `ui/DotMeter.svelte` (v1) und `DayMeter.svelte` (Seitenleiste) werden durch `Ticks` ersetzt, wenn ihre Seiten
   umgebaut werden; neue Stellen nutzen nur `Ticks`.

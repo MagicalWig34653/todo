@@ -1380,7 +1380,7 @@ Die Fortschrittsstriche standen unten in „Details“ und am Handy hinter „We
 ## 23.12.2026: Fester Akzent und Seitenhülle (Lino, Karte 92A55DE9, f-04a811c8)
 
 - Akzent fest orange, Ampelfarben als Statusfarben; Farbwahl und Leuchteffekt entfallen. PWA und Vorab-Skript ignorieren gespeicherte Werte und senden `orange`/`off`; Server und MCP nehmen die Felder weiter an (offen).
-- „Neue Aufgabe“ steht oben rechts statt in der Seitenleiste.
+- „Aufgabe erstellen“ steht oben rechts statt in der Seitenleiste.
 - Am Handy keine Leiste oben: die Tasten sitzen oben rechts und scrollen mit. Die Suche zog aus der Tableiste nach oben rechts, damit die Tabs Platz haben (Auslegung der Session zu „Tabbar zu gequetscht“).
 - Die Taste in Umschaltern ist eckig wie ihr Rahmen.
 

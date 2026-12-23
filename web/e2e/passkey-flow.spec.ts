@@ -24,7 +24,11 @@ async function nav(name: string) {
 	if (['Heute', 'Anstehend', 'Als Nächstes', 'Eingang'].includes(name)) {
 		await area('Aufgaben');
 		await page.getByRole('tab', { name: new RegExp(`^${name}( \\d+)?$`) }).click();
-	} else if (name === 'Suche') await area('Suche');
+	} else if (name === 'Suche') {
+		// Phone: top right of the page; desktop: an area in the sidebar.
+		const side = page.locator('#main-nav').getByRole('list', { name: 'Bereiche' }).getByRole('button', { name: /^Suche/ });
+		await side.or(page.getByTestId('header-search')).filter({ visible: true }).first().click();
+	}
 	else if (name === 'Aktivität') {
 		await area('Für dich');
 		await page.getByRole('navigation', { name: 'Weitere Ansichten' }).getByRole('link', { name, exact: true }).click();
@@ -1286,13 +1290,17 @@ test('mobile 390px: tab bar, area "Projekte", board and no horizontal page scrol
 
 	// The tab bar reaches the areas directly; the task segments sit on "Aufgaben".
 	await expect(bottom).toBeVisible();
-	for (const view of ['Aufgaben', 'Suche', 'Projekte']) {
+	for (const view of ['Aufgaben', 'Projekte']) {
 		// "Projekte" may carry "n neu" (unread chat messages), the name then starts with the number.
 		await bottom.getByRole('button', { name: new RegExp(`^(\\d+ neu )?${view}$`) }).click();
 		await expect(page.getByTestId('view-heading')).toHaveText(view);
 		await waitForStableVisuals(page);
 		await noOverflow(view);
 	}
+	await page.getByTestId('header-search').click();
+	await expect(page.getByTestId('view-heading')).toHaveText('Suche');
+	await waitForStableVisuals(page);
+	await noOverflow('Suche');
 	await bottom.getByRole('button', { name: 'Aufgaben', exact: true }).click();
 	for (const segment of ['Anstehend', 'Als Nächstes', 'Eingang']) {
 		await page.getByRole('tab', { name: new RegExp(`^${segment}`) }).click();
