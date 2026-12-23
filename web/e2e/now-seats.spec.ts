@@ -1,5 +1,5 @@
 import { expect, request, test, type APIRequestContext, type Page } from './support/systemprotokolle';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { recordPageErrors } from './support/pageErrors';
@@ -170,21 +170,35 @@ test('without seats, or when they cannot be loaded, the rest of "Jetzt" stays us
 	await answer('error', { status: 500, body: '{"error":true,"reason":"test"}' });
 });
 
-// Card 7BBD6482: the Brain reports every seat, not just 24.
-test('with 40 seats every seat has its tile and nothing overflows', async () => {
-	await page.setViewportSize({ width: 1280, height: 900 });
-	const seats = Array.from({ length: 40 }, (_, i) =>
-		i < 37
-			? { id: `claude-${i + 1}`, kind: 'claude', state: 'running', project: 'Todolino', projectID: ids.projects.todolino, card: `Auftrag Nummer ${i + 1}`, since: at(-i), lastSign: at(-1), tags: ['Konto #4 (Pro)'] }
-			: { id: `claude-${i + 1}`, kind: 'claude', state: 'free' }
-	);
+// Card 7BBD6482: the Brain reports every seat, not just 24. NOW_SEATS_REPORT=<file> uses a real report of the orchestrator instead.
+test('with more than 24 seats every seat has its tile and nothing overflows', async () => {
+	const report = process.env.NOW_SEATS_REPORT
+		? (JSON.parse(readFileSync(process.env.NOW_SEATS_REPORT, 'utf8')) as { seats: unknown[] })
+		: {
+				header: { ampel: 'gruen' },
+				seats: Array.from({ length: 40 }, (_, i) =>
+					i < 37
+						? { id: `claude-${i + 1}`, kind: 'claude', state: 'running', project: 'Todolino', projectID: ids.projects.todolino, card: `Auftrag Nummer ${i + 1}`, since: at(-i), lastSign: at(-1), tags: ['Konto #4 (Pro)'] }
+						: { id: `claude-${i + 1}`, kind: 'claude', state: 'free' }
+				)
+			};
 	// At most one report in five seconds.
-	await expect.poll(async () => (await page.request.put('/v1/seats', { data: { header: { ampel: 'gruen' }, seats } })).status(), { timeout: 15_000 }).toBe(200);
-	for (const [width, height] of [[1280, 900], [390, 844]] as const) {
+	await expect.poll(async () => (await page.request.put('/v1/seats', { data: report })).status(), { timeout: 15_000 }).toBe(200);
+	for (const [width, height, name] of [[1280, 900, '1280'], [390, 844, '390']] as const) {
 		await page.setViewportSize({ width, height });
-		await openNow();
-		await expect(page.getByTestId('seat-tile')).toHaveCount(40, LIVE);
-		const w = await page.evaluate(() => ({ doc: document.documentElement.scrollWidth, inner: window.innerWidth }));
-		expect(w.doc).toBeLessThanOrEqual(w.inner);
+		for (const [scheme, suffix] of [['light', 'light'], ['dark', 'dark']] as const) {
+			await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
+			await openNow();
+			await expect(page.getByTestId('seat-tile')).toHaveCount(report.seats.length, LIVE);
+			const w = await page.evaluate(() => ({ doc: document.documentElement.scrollWidth, inner: window.innerWidth }));
+			expect(w.doc).toBeLessThanOrEqual(w.inner);
+			if (SHOTS) {
+				mkdirSync(SHOTS, { recursive: true });
+				await waitForStableVisuals(page);
+				await page.screenshot({ path: `${SHOTS}/${PREFIX}-all-seats-${name}-${suffix}.png` });
+				await page.screenshot({ path: `${SHOTS}/${PREFIX}-all-seats-${name}-${suffix}-full.png`, fullPage: true });
+			}
+		}
 	}
+	await page.emulateMedia({ colorScheme: 'light' });
 });
