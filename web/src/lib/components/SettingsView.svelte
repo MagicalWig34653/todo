@@ -274,7 +274,7 @@
 				{#if entry.sections.length > 1}
 					<nav class="flex flex-wrap gap-1.5 lg:hidden" aria-label={t('settings.jump')} data-testid="settings-jump">
 						{#each entry.sections as s (s.id)}
-							<Button variant="outline" size="sm" class="min-h-9 aria-[current=location]:border-ui-accent" href={settingsPath(s.id)} aria-current={target === s.id ? 'location' : undefined} data-testid="settings-jump-{s.id}" onclick={(ev) => open(ev, s.id)}>{t(s.label)}</Button>
+							<Button variant="outline" size="sm" class="h-auto min-h-9 max-w-full whitespace-normal py-1 aria-[current=location]:border-ui-accent" href={settingsPath(s.id)} aria-current={target === s.id ? 'location' : undefined} data-testid="settings-jump-{s.id}" onclick={(ev) => open(ev, s.id)}>{t(s.label)}</Button>
 						{/each}
 					</nav>
 				{/if}
