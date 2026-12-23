@@ -37,7 +37,6 @@
 - Volle E2E in GitHub Actions über einen vorübergehenden Workflow (vor dem Merge entfernt). `mobile-wide-card` (Kartenfenster vor „Für dich“, WebKit) hatte das 30-s-Limit überschritten und läuft jetzt mit `test.slow()`.
 - Bilder: `docs/screenshots/5ed46ce1/` (Vergleich mit der Vorlage, „Nur an mich“, Laden, Ladefehler, leer).
 
-
 ## 22.12.2026: Board im v2-Design (Karte `9E99565E`, f-552dc071; Branch `brain/todolino-v2-board`, kein Deploy)
 
 - Projektseite und Board nutzen nur Katalogbausteine: dunkle Spaltenköpfe mit Zahl und Punkten, Karten mit Strichen (Fortschritt), Schraffur (in Prüfung), Signalring mit „Frage beantworten“. Kopf, Reiter und Umschalter Liste/Board/Graph stammen aus Karte `BAF8C338`.
@@ -47,6 +46,11 @@
 - Stand 23.12. 15:00: PR #285, `origin/main` (mit Projektkopf, PR #276) eingemergt. Am Endstand lokal grün: `board-v2` 15/15, `card-detail` 15/15, `board-columns-width` 6/6, `motion-loading` 5/5, `assignment` 18/18, `navigation` 13/13, `menus-and-modes` 11/11, `timestamps` 8/8, `task-graph` 6/6, `card-draft` 6/6, `notice-stability` 2/2, Katalogbilder Mac und Linux je 21/21. Unit: 2235 grün, die eine rote Namensliste danach behoben (`catalog-rules` 601/601). `passkey-flow` (nur beratend) hing unter Last bei „invited person“. Fälligkeit steht neben den Strichen in zwei Zeilen; in schmalen Spalten rücken die Striche zusammen.
 - 23.12.: PR #285 gemergt (`98d9ae0c`); CI auf main grün. Folge-PR: nur das Ladebild im Test (`board-v2` 15/15). Kein Deploy.
 - Farben: Hellgrau ist eingemergt; Akzent und Ampelfarben kommen über `tokens.css`. Echte Geräte nicht geprüft.
+
+## 23.12.2026: Telefon nach dem Gerätetest (Karte `484EFAA9`, f-15a0250a, Branch `brain/telefontest-484efaa9`; kein Deploy)
+
+- Weniger empfindlich, keine Wiederholungen, ans Brain nur nach Ja, Auskunft aus dem Board-Stand, Zusammenfassung nennt bei Nur-lokal nur die Zahl (`docs/telefon-t2/FREIES-GESPRAECH.md`).
+- Offen: Deploy (Lino), danach neuer Anruf; nicht am echten OpenAI-Dienst gemessen (kein Testschlüssel).
 
 ## 22.12.2026: Projektkopf, Projekt-Chat und Assistent im neuen Design (Karte `BAF8C338`, f-412741f9; Branch `brain/v2-project-head`, kein Deploy)
 
@@ -154,6 +158,13 @@
 - Nach Abnahme: Bildzeile nennt die gezeichneten Punktzahlen, helle Akzentfarbe heißt „Ocker“, Belegbild mit Prüfhinweis; Test rot/grün `docs/belege/logo-drafts-abnahme-*.txt`. Gültige Anhänge: `3D49C371`, `478D8DD7` (A bis D), `A4BDB371`, `CE7B6291` (B/B2), `AD161C68` (Beleg).
 - Offen: Bestätigung von B2 (Frage `32392F67`), danach Einbau in PWA und App.
 
+## 23.12.2026: Handy-Tests der v2-Grundlage, PR #258 (`9C1AE0C6`, f-19da4f06; kein Deploy)
+
+- Beide Handy-Tests (`overview-filter.spec.ts:598`, `settings-pages.spec.ts:151`, früher :150) waren schon vor #258 auf `main` grün (E2E-Läufe 51319756744, 51327371367, 51347915976); der Einstellungs-Test wurde mit `1f6a3c37` repariert.
+- Aus #258 fehlte nur noch: Textfeld 36 px wie das Auswahlfeld (`ui/input`, auch flache Form), Test dazu in `component-catalog.spec.ts`; Katalogbilder macOS und Linux neu.
+- Nachweis vor dem Push: vitest 2297/2297, svelte-check 0 Fehler, Katalog macOS und Linux nach dem Erneuern grün; `overview-filter` und `settings-pages` grün auf dem Stand vor dem letzten Merge.
+- Weitere rote E2E auf `main` (nicht Teil dieser Karte): `calendar.spec.ts:114` und `phone-calendar.spec.ts:97` (Tagesansicht am Rechner durch `8f5abd92`, behoben mit `1c3cfcab`, in 51347915976 grün); `pipeline-overview.spec.ts:162` (webkit, seit #250 wechselnd rot: Hinweis erscheint nicht, Ursache offen); in 51347915976 `mobile-wide-card.spec.ts:251` (30-s-Zeitlimit) und `sidebar-floating.spec.ts:125` (gedrückte Zeile 2 px statt 1 px tiefer).
+
 ## 22.12.2026: Neues Design v2, Grundlage und Komponentenkatalog (Karte `9C1AE0C6`, f-7c821217; Branch `brain/todolino-v2-foundation`, kein Deploy)
 
 - Fertig: Farben und Schrift v2 (ohne Doto), Bewegung in `lib/theme/motion.css`, Katalog in `lib/components/ui/`, Katalogseite `/catalog` (nur Entwicklungsserver), Regel in `docs/GESTALTUNG.md` und `CLAUDE.md` mit Prüftest.
@@ -207,13 +218,10 @@ Karte `3C7CD471`, f-74f1adb9, Branch `k8/regelwerk-konzept`. Nur Konzept: `docs/
 - Tests: `web/tests/design-tokens.test.ts`, `dot-meter.test.ts` zuerst rot ([Beleg](belege/design-grundlage-rot.txt)), dann grün; E2E `web/e2e/design-foundation.spec.ts`.
 - Offen: Unterkarten je Bereich; Apple-App danach.
 
-
-
 ## 22.12.2026: PWA-Projekt-Chat zeigt „erledigt“ nur einmal je Karte (Karte `6CE66748`, f-e04943fc, Branch `brain/chat-done-line-6ce66748`; kein Deploy)
 
 - **Stand:** nur der neueste Statuswechsel einer erledigten Karte wird zur Zeile (`web/src/lib/chat.ts`), wie in der Apple-App.
 - **Tests:** `web/tests/chat.test.ts` und `web/e2e/project-chat.spec.ts` („one done line“) zuerst rot, dann grün. Bilder: `docs/screenshots/6ce66748-done-line/`.
-
 
 ## 23.12.2026: Holen ohne GitHub-App startet vom hochgeladenen Stand (Karte `C9EAE63B`, f-e75228b2, Branch `brain/pull-without-app-base-c9eae63b`; kein Deploy)
 
@@ -226,7 +234,6 @@ Karte `3C7CD471`, f-74f1adb9, Branch `k8/regelwerk-konzept`. Nur Konzept: `docs/
 - **Ursache Basis:** Ohne bekannten Upload-Stand in der Anfrage nahm der Server die Spitze von `main`; der PR setzte neuere, nicht hochgeladene Änderungen zurück. Jetzt startet der Branch am zuletzt hochgeladenen Stand (`contracts/deploy.yaml` 1.24.0, Handbuch 1.103.0, [Entscheidung](ENTSCHEIDUNGEN.md)).
 - **Tests:** `DeployPullBaseTests` (Rolle Bearbeiten und Basis), `web/e2e/deploy-tab.spec.ts` (gemischte Auswahl), `web/e2e/deploy-targets.spec.ts` (echter SFTP-Server, GitHub-Nachbildung; `scripts/deploy-pwa-e2e.sh`).
 - **Offen:** Server-Log des Live-Systems lag nicht vor (ungeprüft). Teil-Uploads vor dieser Änderung sind nicht gekennzeichnet. `pull_server_changes` ohne `baseCommit` nimmt weiter die Spitze. Wirkt erst nach einem Server-Update (bei Lino).
-
 
 ## 20.12.2026: Chat-Mitteilungen je Gespräch gebündelt (`AA4E4FDE`, f-e69cd764, PR #235; kein Deploy)
 
@@ -686,4 +693,3 @@ Hier stehen nur die jüngsten Einträge (neueste oben), Ziel: unter 600 Zeilen. 
 ## Hinweise zur PWA-Werkzeugkette
 - `shadcn-svelte init` ist ohne TTY nicht nutzbar (fragt Preset) und `svelte-kit` 3 erzeugt kein `tsconfig` für die CLI (`$app/tsconfig`). Workaround: `components.json` von Hand, `add` mit temporär vereinfachter `tsconfig.json`; `src/lib/utils.ts` (cn) von Hand. Neue Komponenten ebenso hinzufügen und Importe auf `.../index.js` setzen.
 - pnpm nicht installiert; es wird npm verwendet.
-

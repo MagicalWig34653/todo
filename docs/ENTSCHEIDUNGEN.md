@@ -239,6 +239,7 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
 - Entscheidung: `Timestamp.svelte` ist die einzige Zeitanzeige. Auf Touch öffnet ein Langdruck (500 ms) eine Blase mit der genauen Berliner Zeit; mit Maus bleibt der Tooltip (`title`). Kurzes Tippen auf die Zeit öffnet wie bisher die Karte.
 - Nachtrag Abnahme R2 (04.12.2026): Die genaue Zeit endet auf MEZ/MESZ statt GMT+n. Board-Karten zeigen „erstellt … · geändert …“. Am Handy stehen die Aufgabenzeiten unter dem Titel statt hinter „Weitere Felder“.
 - Grund: Lino wollte „genaues Datum im Tooltip/Langdruck“. Touch-Geräte zeigen `title` nie. Ein Tippen zum Umschalten würde in klickbaren Karten das Öffnen stören.
+
 ## Löschanträge gebündelt (4.12.2026, Karte E0BAE513, ADR 0026 Nachtrag)
 
 - 4.12.2026 – In „Für dich“ werden Löschanfragen je Verbindung, Karte und Art gebündelt; **ein Tipp** bestätigt oder lehnt ab (Einzelauswahl optional). Grund: Lino, „~150 Einzel-Löschanträge sind zu viele“.
@@ -596,7 +597,6 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
 - Grund: Befunde B1 bis B10 der Abnahme f-5270e5cd; keine zweite Lösung neben den vorhandenen Wegen (Protokoll, Freigabedialog, Push-Kategorien).
 - Offen: eine Push-Mitteilung an Verwalter bei einer Rollenanfrage gibt es nicht (nur das Projektprotokoll); wenn Lino das will, ist es ein eigener Schritt.
 
-
 ## Chat 10b: Assistent in der Seitenleiste über den Runner (07.12.2026, Karte 18182C9A, ADR 0051)
 
 - Entscheidung:
@@ -623,7 +623,6 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
 - Entscheidung: `pendingRoleRequests` gehört im Vertrag `command-center.yaml` 1.17.0 zur Antwort von `getCommandCenter`, der Tagesbericht liefert es nicht.
 - Grund: Befunde R4 und R5 der Abnahme f-da2e60b0 (Runde 3).
   - Nachtrag: Ohne gebauten Push-Weg versprechen die Texte keine Mitteilung (abweichend von §10.12). Mitteilungen und die Bestätigungsanfrage in „Für dich“ sind ein eigener Schritt.
-
 
 ## Telefon-Einstieg: am Mac reicht vorerst der Hinweis (07.12.2026, Karte 18ADA170, Auftrag f-9d040173)
 
@@ -658,7 +657,6 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
 - Entscheidung (Brain, Befund B1/K18 der Abnahme f-958c4608): Der Apple-Teil ist Karte F23E453D (10b App) und nicht Teil der PWA-Karte 18182C9A. Wortlaut: Entscheidung 7B4DCABF an Karte 18182C9A.
 - Auswirkung auf `design/ux-konzept/konzept.md` §10.10 („der Tipp öffnet genau dieses Gespräch“): Mit PR #122 noch nicht erfüllt. Die Mitteilungen gehen als APNs an die Apple-App, die weder Assistent noch Anfrage kennt; ein Tipp öffnet sie nur allgemein. Antwort und Anfrage stehen in der PWA (Seitenleiste „Assistent“, „Für dich“). Der Fall „App im Hintergrund“ und Web-Push für diese Mitteilungen sind ebenfalls nicht gebaut.
 
-
 ## 07.12.2026: Version des Agentenhandbuchs ist eine Konstante mit genau einem Abgleichtest (Karte 507937F2)
 
 - Entscheidung: Die Version steht im Produktcode als `AgentManual.version`. Tests lesen sie von dort; nur `AgentManualTests.testEmbeddedManualIsCurrent` vergleicht sie mit der Kopfzeile von `docs/agent-manual.md` und der eingebetteten Fassung. Bei einer neuen Version: Kopfzeile ändern, `scripts/embed-agent-manual.sh`, Konstante ändern. Keine Versionsnummer in andere Tests schreiben.
@@ -689,7 +687,6 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
 
 - Entscheidung: In der iPhone-App steht „Mit dem Brain sprechen“ über der Tab-Leiste und an Rückfragen; im Kopf des Brain-Verlaufs bleibt kurz „Gespräch“ (Vorlese-Text lang). Der fertige App-Einstieg ist jetzt auf dem App-main (Todo-Apple PR #64).
 - Grund: Der lange Titel verdrängte in der Titelzeile „Brain“ und den Knopf „Anrufe“ (8 UI-Tests rot).
-
 
 ## 08.12.2026: PWA fragt vor „Gespräch löschen“ in der Gesprächszeile (Karte 9D693C74, f-eed136c9)
 
@@ -995,6 +992,7 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
 
 - Entscheidung: `audio_end_ms` für `conversation.item.truncate` folgt aus der ans Telefon gesendeten Tonmenge und der verstrichenen Zeit (lückenlose Wiedergabe, 48 Bytes je ms, höchstens die gesendete Länge). Kein Rückkanal vom Telefon. Jedes `stop` ans Telefon läuft über `dropVoice`; feste Sätze (`conversation: none`) werden nie gekürzt, nur mitgezählt.
 - Grund: nur Server, kein Vertragswechsel, gilt für PWA und App gleich. Netzlaufzeit und Ausgabepuffer fehlen in der Schätzung; reicht das nicht, müsste das Telefon die gespielte Länge melden.
+
 ## setup.sh behält beim zweiten Lauf alle nicht abgefragten Zeilen (16.12.2026, Karte C880CA18)
 - Entscheidung: `write_env` übernimmt jede weitere Zeile der alten Env-Datei (auch Kommentare, `export`-Zeilen, Kleinbuchstaben-Schlüssel), sofern der Schlüssel nicht schon geschrieben wurde. Ausgenommen sind Schlüssel, die `setup.sh` selbst besitzt und bewusst weglässt (Passwort-Login, Anhänge/S3, APNs, Konfig-Schlüssel, Mail): Sonst käme eine abgeschaltete Funktion zurück. Die Ausgabe nennt diese Schlüssel.
 - Grund: Der zweite Lauf löschte Zeilen still. Test in `scripts/test-secrets.sh`; die feste Liste für Placement und GitHub-App bleibt, ihre Schleifen sind jetzt nur noch Dopplung.
@@ -1108,7 +1106,6 @@ Schlägt die Buchung fehl, wird nur gewarnt (Betrag im Log), ohne Wiederholung; 
 - Die 78 Belegbilder unter `docs/screenshots/1e22d7e9-nachbesserung/`, die 0874dc6d versehentlich neu geschrieben hatte (Aufnahme-Lauf des E2E), sind auf den Stand vor 0874dc6d zurückgesetzt.
 - Grund: Keine zweite Lösung für ein gelöstes Problem; Belege anderer Karten bleiben unverändert.
 
-
 ## 18.12.2026: Aufräumfrist für ungenutzte OAuth-Clients fest im Code (Karte 3CBBE25C)
 
 - Entscheidung: Nie freigegebene, selbst registrierte OAuth-Clients werden nach 7 Tagen gelöscht (`ExpiredCleanup.unusedClientRetention`). `OAUTH_UNUSED_CLIENT_DAYS` gibt es nicht mehr; eine noch gesetzte Variable wird ignoriert (auch `0` = „nie löschen“).
@@ -1127,7 +1124,6 @@ Schlägt die Buchung fehl, wird nur gewarnt (Betrag im Log), ohne Wiederholung; 
   - Empfänger: alle mit Projektrecht `edit` außer der Person, die selbst angefragt hat; Anfragen eines Agenten erreichen auch den Inhaber der Verbindung.
   - Nur APNs (ADR 0021), kein Web-Push. Die Nachricht trägt `kind: comment` ohne Karte, die Apple-App öffnet also das Projekt. Der Direktlink zum Plan in der PWA bleibt `/project/<id>/deploy?target=…&plan=…` („Für dich“, Karte 6F74579B).
 - Grund: Es gibt genau einen Mitteilungsweg und keine zweite Freigabe-Einstellung; die Apple-App ist nicht Teil der Karte.
-
 
 ## 18.12.2026: Assistent mit Umschalter API / Runner, Absender sichtbar (Karten C7042994, 152C59C9)
 
@@ -1248,6 +1244,12 @@ Schlägt die Buchung fehl, wird nur gewarnt (Betrag im Log), ohne Wiederholung; 
 - Schrift Geist, Geist Mono, Doto (Linos Auftrag vom 22.12. 09:36, Gestaltung aus `b6f8f6ce`); Mullion wird nicht gekauft, weil nichts daraus verwendet wird.
 - Farbwerte weichen an drei Stellen vom Entwurf ab (`text-3`, `ok`, `warn`, `bad` etwas kräftiger), damit 4,5:1 auf allen Flächen gilt, auch auf Überfahr-Flächen (`web/tests/design-tokens.test.ts`).
 - Fließtext bleibt bei 15 px (Entwurf 14 px): keine Umbrüche auf allen Seiten auf einmal; die Unterkarten entscheiden je Bereich.
+
+## 23.12.2026: „Aufgaben“ fragt die Datenbank nicht mehr je Karte (Karte 39D94974, f-8c147932)
+
+- `today`, `upcoming`, `up-next` und `board` (REST und MCP) lesen Termine und Abhängigkeiten gebündelt; die Fälligkeit filtert die Datenbank. Grund: rund 1000 Einzelabfragen bei 2600 Karten, live 8,9 bis 11,2 s für „Heute“. Inhalt und Reihenfolge bleiben gleich, das prüft ein Test gegen die alte Einzelabfrage.
+- Termine werden über das Projekt der Karte gelesen, nicht über Listen von Karten-IDs und nicht über den Status. Grund: eine Abfrage statt vieler Abschnitte, und eine Karte, die zwischen den beiden Lesevorgängen erledigt wird, verliert ihren Termin nicht.
+- `PlanningQueryCountTests` verlangt für `today`, `upcoming`, `up-next`, `board`, `now` und `feed` dieselbe Abfragezahl bei 35 und 175 Karten.
 
 ## 23.12.2026: Auch das Holen ohne GitHub-App startet vom zuletzt hochgeladenen Stand (Karte C9EAE63B)
 
@@ -1436,6 +1438,16 @@ Die Fortschrittsstriche standen unten in „Details“ und am Handy hinter „We
 - **Teams stehen am Rechner nur noch als Zeile unter dem eigenen Namen** und führen zu Einstellungen › Teams. Grund: Entwurf; die Liste stand doppelt da (Einstellungen und Seitenleiste).
 - **Am Handy öffnet langes Drücken das Kartenmenü, Tippen auf den Spaltenkopf das Spaltenmenü.** Grund: Der Entwurf zeigt dort keine Tasten; gelöscht werden sollte keine Funktion.
 
+## 23.12.2026: Telefon nach Linos Gerätetest (Karte 484EFAA9, f-15a0250a)
+
+- Entscheidung:
+  - Über Unterbrechen und Antworten entscheidet der Server, nicht OpenAI (`interrupt_response` und `create_response` aus): anhaltendes Sprechen ab 320 ms oder verständliche Worte.
+  - Erkennung bleibt `server_vad`, strenger (0,7, 800 ms) mit Rauschfilter `far_field`. Modell bleibt `gpt-realtime-mini`.
+  - `hand_to_brain` sendet nur nach Rückfrage und Ja, zurücknehmbar per Sprache.
+  - Auskunft aus dem echten Board-Stand (`PhoneLookup`) statt `BrainResponder.statusText`; das weicht vom Eintrag vom 07.12.2026 ab.
+  - Die Zusammenfassung nennt für Nur-lokal-Projekte nur die Zahl, keine Kartenliste.
+- Grund: Lino (23.12.): „sehr sensibel, wiederholt sich sehr oft“, eine Karte ging ungefragt ans Brain, erledigte Karten wurden als offen genannt, 49 „nur lokal“-Zeilen in der Zusammenfassung.
+
 ## 23.12.2026: Kleine Vorschaubilder und Nachfragen statt Neuladen bei Anhängen (Karte 0192C7E4, f-a3a0b527)
 
 - `GET /v1/attachments/:id/preview?size=small` liefert ein JPEG bis 480×960 aus der Tabelle `attachment_thumbnails` (eine Zeile je Anhang, leer = nicht möglich). Erzeugt beim Abschluss des Hochladens, für Altbestand beim ersten Aufruf und in einem Hintergrundlauf nach dem Start (5 je Schritt). Ohne `size` bleibt die Antwort die Originaldatei. Grund: bestehende PWA und Apple-Apps brauchen keine Änderung, Vollbild bleibt scharf.
@@ -1464,8 +1476,7 @@ Die Fortschrittsstriche standen unten in „Details“ und am Handy hinter „We
 - Die Voreinstellung wird über `--accent-default` gemalt, nicht als fester Hex-Wert; nur so greift P3 trotz Inline-Stil.
   Ein gespeicherter Vorgabe-Name zählt mehr als die zwischengespeicherte Farbe, damit das alte Orange nicht als eigene Wahl hängen bleibt.
 
-## 23.12.2026: „Aufgaben“ fragt die Datenbank nicht mehr je Karte (Karte 39D94974, f-8c147932)
+## 23.12.2026: Textfeld bleibt 36 px hoch (Karte 9C1AE0C6, f-19da4f06)
 
-- `today`, `upcoming`, `up-next` und `board` (REST und MCP) lesen Termine und Abhängigkeiten gebündelt; die Fälligkeit filtert die Datenbank. Grund: rund 1000 Einzelabfragen bei 2600 Karten, live 8,9 bis 11,2 s für „Heute“. Inhalt und Reihenfolge bleiben gleich, das prüft ein Test gegen die alte Einzelabfrage.
-- Termine werden über das Projekt der Karte gelesen, nicht über Listen von Karten-IDs und nicht über den Status. Grund: eine Abfrage statt vieler Abschnitte, und eine Karte, die zwischen den beiden Lesevorgängen erledigt wird, verliert ihren Termin nicht.
-- `PlanningQueryCountTests` verlangt für `today`, `upcoming`, `up-next`, `board`, `now` und `feed` dieselbe Abfragezahl bei 35 und 175 Karten.
+- Textfeld (`ui/input`) und Auswahlfeld sind gleich hoch (36 px); `component-catalog.spec.ts` prüft das.
+- Grund: Filterleisten setzen beide nebeneinander, am Handy drückt jeder Pixel das Ergebnis unter die untere Leiste; Auftrag („Textfeld bleibt 36 px“). Auch die flache Form (`flat`, Board) ist 36 px.
