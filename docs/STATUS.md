@@ -8,6 +8,23 @@
 - Nach der Abnahme f-2cb60c1e (22:50): #304 weiter offen. `capture.sh` bricht ohne #304 ab und prüft auch die Linux-Katalogbilder; Vergleichsblätter baut `sheets.mjs` im selben Ordner (Prüfzeilen erst nach Ansicht in `hints.json`). Beides noch nicht voll gelaufen.
 - Erledigt: Verweis am alten Board-Abschnitt in `docs/ENTSCHEIDUNGEN.md` (nur im Branch, noch nicht in main).
 
+## 23.12.2026: Nachbesserung „Ohne Ladezeiten“ nach der Abnahme (Karte `2ECC9F8C`, Branch `brain/pwa-instant-fix-2ecc9f8c`; kein Deploy)
+
+- Beantwortetes ist schon beim Abschicken überall weg; der Zähler springt nach einem Neuladen nicht zurück.
+- Erste Aufrufe werden mit leerem Speicher gemessen (`web/e2e/speed.spec.ts`), Ablauf in `web/e2e/answer-in-flight.spec.ts`.
+- Messung auf `f5d080e7` (Lauf 51450732615): Besuchtes 13–62 ms bei 2 s, Sprünge 0, längstes Einzelbild beim Scrollen 200 ms; nie besuchte Reiter warten weiter die Serverzeit.
+- Volle E2E-Liste auf dem Zweig: rot nur `voice-local-only`, `phone-call` und `assistant` (Handy „Zurück“); die ersten zwei sind auf `main` (`1506126`, Lauf 51440096535) genauso rot.
+- Offen (Entscheidung Brain): Punktebildschirm der Übersicht springt weiter (`components/ui/dot-display`), Vorladen nie besuchter Reiter.
+
+## 23.12.2026: Jeder Platz hat im Agenten-Büro eine Figur (Karte `7BBD6482`, f-7ce16daa, PR #310; kein Deploy)
+
+- Server nimmt bis zu 500 Plätze (vorher 24), Nutzlast auf MariaDB `MEDIUMTEXT`, `verdict.waitingSince` wird zu `since`
+  (`contracts/seats.yaml` 1.9.0, Handbuch 1.106.0). Orchestrator auf main (`e0bd69ca`): meldet alle Plätze, „Gerade“ in
+  Alltagssprache; solange der Server alt ist, kürzt er nach Ablehnung auf 24.
+- Prüfungen: `SeatsTests.testEverySeatBeyond24IsStored`, `SeatsSituationTests.testWaitingVerdictKeepsWhenTheWaitBegan`,
+  `web/e2e/now-seats.spec.ts` (mehr als 24 Plätze).
+- Offen: Server-Deploy (Lino). Erst danach zeigt die installierte Mac-App alle Figuren.
+
 ## 23.12.2026: Pillen eckig (Karte `BAF8C338`, f-821bb849; Branch `brain/square-pill-baf8c338`, kein Deploy)
 
 - Marken, Zahlen und Schilder nehmen überall `rounded-tag`; Regeltest in `web/tests/catalog-rules.test.ts`. Bilder des Projektkopfs, Chats und Assistenten und die Katalogbilder neu erzeugt.
@@ -35,20 +52,41 @@
 - Katalogbilder für Linux sind neu; die für den Mac (`*-darwin.png`) zeigen noch den alten Stand (lokale Warteschlange voll), CI prüft nur Linux.
 - Prüfungen: `web/e2e/board-v2.spec.ts`, `project-head.spec.ts`, `navigation.spec.ts`; Helfer für Kopf und Menü in `web/e2e/support/project.ts`.
 - Browsertests auf GitHub (vorübergehender Zweig): alle 194 Läufe am Stand `3c6870da`, zwei rote (`sidebar-attention`, `sidebar-floating`) danach behoben und mit zwölf weiteren grün (Lauf 51378459327 auf `44dd8f83`). Nach dem Zusammenführen mit #291 (Startseite) die 16 berührten Tests erneut (Läufe 51384577857, 51391947345): grün. `dashboard` war dort nur rot, solange das veröffentlichte Backend-Image älter als #291 war. `mobile-wide-card` konnte beim Warten auf nachladende Bilder hängen, die Messung lädt sie jetzt aktiv.
+- Nacharbeit nach der Abnahme (PR #304): doppelreihiges Logo, „+“ unter der Sprechtaste statt „Neue Aufgabe“ oben rechts, Assistent am Handy im Kopf, „Wartet auf dich“ auf der Handy-Karte, „Mac aus“ unter der Sprechtaste, keine Seitenstreifen mehr in „Jetzt“, Einstellungen ohne Orange, unter der Handy-Leiste scheint kein Text mehr durch. Die Startseite lief seit #291 bei 320 px und doppelter Schrift seitlich über und ist behoben. Gesperrte Projekte sind bei einer neuen Aufgabe nicht mehr wählbar. Prüfungen: `web/tests/device-frame.test.ts`, `web/e2e/sidebar-floating.spec.ts`, `web/e2e/assistant.spec.ts`; Browsertests der berührten Seiten: Lauf 51422553815.
 - Offen: Alle übrigen Seiten erst nach Linos Ja zum Board. Einstellungen für Akzentfarbe und Leuchteffekt entfernt PR #298 (`92A55DE9`), das sich in Kopf, Seitenleiste und Projektseite mit diesem Stand überschneidet.
+
+## 23.12.2026: PWA liest Kartenlisten schlank und nichts doppelt (`39D94974`, f-8c147932, Branch `brain/pwa-lean-lists-39d94974`; kein Deploy)
+
+- Die Kartenliste für Seitenleiste und Listen kommt ohne Beschreibungen und mit den 200 zuletzt geänderten erledigten Karten (`compact`, `doneLimit`); „Projekte“ und „Suche“ lesen alle Karten ohne Beschreibungen.
+- „Aufgaben“ liest seine Liste beim Öffnen einmal statt zweimal, die Startseite die Kennzahlen einmal für Seite und Seitenleiste ([Entscheidungen](ENTSCHEIDUNGEN.md)).
+- Prüfungen: `web/tests/leanLists.test.ts` (zuerst rot), `web/e2e/cold-start-requests.spec.ts`.
+- Offen: `overview/now` wird von „Jetzt“ und Startseite weiter getrennt gelesen.
 
 ## 23.12.2026: „Aufgaben“ lädt ohne Einzelabfrage je Karte (`39D94974`, f-8c147932, Branch `brain/today-queries-39d94974`; kein Deploy)
 
 - Server: `today`, `upcoming`, `up-next`, `board` mit fester Zahl von Abfragen (`PlanningToolService`), Test `PlanningQueryCountTests` (zuerst rot).
-- Offen: `GET /v1/planning/unscheduled` (Kalenderleiste) fragt weiter je Karte; eigener Auftrag. PWA (`compact`, `doneLimit`, doppelte Aufrufe) folgt nach PR #294.
+- Offen: `GET /v1/planning/unscheduled` (Kalenderleiste) fragt weiter je Karte; eigener Auftrag.
 - Messung mit MariaDB und 2600 Karten: `docs/belege/today-queries/messung.md` („Heute“ 9,6 s vorher, 0,1 s nachher). `scripts/perf-e2e.py` misst die Endpunkte mit eigenen Grenzen; einen CI-Lauf dafür gibt es noch nicht (offen in Karte `0192C7E4`), die Abfragezahl prüft die CI über `PlanningQueryCountTests`.
+
+## 23.12.2026: Schnellerer Server, Schritt 2: Schranke und Nacharbeit (Karte `0192C7E4`, f-a3a0b527, PR #302; kein Deploy)
+
+- JSON wird mit gzip-Stufe 1 gepackt (Modul `CGzip`), das schlanke Board liest verborgene erledigte Karten nicht mehr ganz, die Bilderleiste einer Karte lädt Vorschaubilder statt Originale.
+- Geschwindigkeitsschranke in `docker-publish.yml` **vor** dem Push (amd64), Offline-Test `scripts/test-perf-gate.py`.
+- Messwerte, Deploy-Fälle und Bilder: `docs/belege/server-speed/`. Offen: vier Leseziele unter Last (Board, große Liste, beide Übersichten; Übersichten brauchen einen Zwischenspeicher), WebP ohne Vorschaubild. Die PWA fragt Listen und Board seit PR #306 schlank; die Seitenzeiten wurden davor gemessen.
 
 ## 23.12.2026: Schnellerer Server, Schritt 1: Anhänge (Karte `0192C7E4`, f-a3a0b527, Branch `brain/server-speed-0192c7e4`; kein Deploy)
 
 - Vorschaubilder (`preview?size=small`), ETag mit Rechteprüfung, Lesen in Abschnitten; Vertrag `contracts/attachments.yaml` 1.4.0, [Entscheidung](ENTSCHEIDUNGEN.md). Prüfungen: `AttachmentCachingTests`.
 - Messwerte vor der Änderung: `docs/belege/server-speed/before.json`, `before-load.json` (`scripts/perf-e2e.py`).
 - Verbindungen (`DB_CONNECTIONS`), Kompression, ETag für Listen, Server-Timing, schlanke Listen (`compact`, `doneLimit`, `status=done&limit&offset`), schnellere Übersicht. Prüfungen: `ResponseDeliveryTests`.
-- Offen: CI-Grenzwerte nach der Nachmessung; die PWA nutzt `size=small`/`compact` noch nicht (Karte `2ECC9F8C`).
+- Grenzwerte als CI-Prüfung nach dem Image-Bau (Job `speed-limits` in `docker-publish.yml`). Nachmessung: Lastgrenzen **nicht** erreicht (`docs/belege/server-speed/README.md`), Folge-PR #302 bleibt offen. Offen: die PWA nutzt `size=small`/`compact` noch nicht (Karte `2ECC9F8C`).
+
+## 23.12.2026: Linos Notizen zu Akzent und Seitenhülle, Nachforderung Katalog (`92A55DE9`, f-04a811c8, Branch `brain/v2-catalog-followup`; kein Deploy)
+
+- Fester Akzent ohne Leuchteffekt, eckige Umschalter-Taste; Farbschema am Handy zweizeilig statt über den Rahmen. Handy-Kopf, Handy-Leiste und der Ort von „Neue Aufgabe“ (seit #304 rundes „+“ unter der Sprechtaste) kommen aus der Politurrunde, deren Fassung beim Zusammenführen übernommen wurde.
+- `ui/tabs` („Reiter“) ist neu und in `TasksView` eingesetzt; die Projektreiter gibt es seit #290 nicht mehr (Menü im Projektkopf).
+- Neuer Baustein `ui/radio`; „Überfällig“ und Rauten auf dunklem Glas und dunklen Karten über die Farben aus #289 lesbar; Lädt/Leer/Fehler nicht mehr breiter als die Nachbarn.
+- Offen: `radio` noch auf keiner Seite (`ProjectSelectionPicker`), Abstände auf den Seiten selbst, Server/MCP nehmen `accent`/`glow` noch an.
 
 ## 22.12.2026: „Für dich“ im neuen Design (`5ED46CE1`, f-b9cde45b, Branch `brain/v2-for-you`; kein Deploy)
 
@@ -72,6 +110,7 @@
 
 - Weniger empfindlich, keine Wiederholungen, ans Brain nur nach Ja, Auskunft aus dem Board-Stand, Zusammenfassung nennt bei Nur-lokal nur die Zahl (`docs/telefon-t2/FREIES-GESPRAECH.md`).
 - Offen: Deploy (Lino), danach neuer Anruf; nicht am echten OpenAI-Dienst gemessen (kein Testschlüssel).
+- Nach der Abnahme (Branch `brain/telefon-abnahme-484efaa9`): `BargeInGate` zählt nur stimmhaften Klang und zieht das eigene Echo ab; „Ja, weitergeben“/„Nein“ zur Rückfrage am Bildschirm; Browsertest zu „Was ist blockiert?“. Messung mit 25 künstlichen Proben: vorher stoppten Tippen, Husten ab 450 ms, „Hm“ und Echo bei −10 dB die Stimme, nachher keine Geräuschprobe; Dazwischenreden weiter nach 420–620 ms. Offen: echter OpenAI-Dienst und echtes Gerät.
 
 ## 22.12.2026: Projektkopf, Projekt-Chat und Assistent im neuen Design (Karte `BAF8C338`, f-412741f9; Branch `brain/v2-project-head`, kein Deploy)
 

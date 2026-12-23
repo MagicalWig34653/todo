@@ -1,3 +1,4 @@
+import CGzip
 import Crypto
 import Foundation
 import Vapor
@@ -19,6 +20,8 @@ struct ResponseDeliveryMiddleware: AsyncMiddleware {
         let path = request.url.path
         if path.hasPrefix("/oauth") || path.hasPrefix("/v1/auth") || response.headers.contains(name: .contentEncoding) {
             response.headers.responseCompression = .disable
+        } else {
+            Self.compress(response, for: request)
         }
         let milliseconds = Self.milliseconds(since: start)
         response.headers.replaceOrAdd(name: "Server-Timing", value: "app;dur=\(milliseconds)")
@@ -49,6 +52,34 @@ struct ResponseDeliveryMiddleware: AsyncMiddleware {
             response.body = .empty
             response.headers.remove(name: .contentType)
         }
+    }
+
+    /// JSON answers are packed here at the fastest level: the default level of the server's compressor took about five
+    /// times as long for a large list and ran on the network threads. Other content types are left to the server.
+    static func compress(_ response: Response, for request: Request) {
+        guard response.headers.contentType?.subType == "json", let body = response.body.data, body.count >= 1024 else { return }
+        response.headers.replaceOrAdd(name: .vary, value: "Accept-Encoding")
+        let accepted = request.headers[canonicalForm: .acceptEncoding].contains { entry in
+            let parts = entry.split(separator: ";").map { $0.trimmingCharacters(in: .whitespaces).lowercased() }
+            return parts.first == "gzip" && !parts.dropFirst().contains { $0.hasPrefix("q=") && Double($0.dropFirst(2)) == 0 }
+        }
+        guard accepted, let packed = gzip(body) else { return }
+        response.body = .init(data: packed)
+        response.headers.replaceOrAdd(name: .contentEncoding, value: "gzip")
+        response.headers.responseCompression = .disable
+    }
+
+    private static func gzip(_ data: Data) -> Data? {
+        var out = Data(count: todo_gzip_bound(data.count))
+        let written = out.withUnsafeMutableBytes { target in
+            data.withUnsafeBytes { source in
+                todo_gzip(source.bindMemory(to: UInt8.self).baseAddress, source.count,
+                          target.bindMemory(to: UInt8.self).baseAddress, target.count, 1)
+            }
+        }
+        guard written > 0 else { return nil }
+        out.count = written
+        return out
     }
 
     private static func milliseconds(since start: ContinuousClock.Instant) -> String {

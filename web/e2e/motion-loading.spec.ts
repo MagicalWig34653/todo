@@ -112,7 +112,7 @@ test('failed load: the placeholder goes away and the message stays (list and boa
 			await new Promise((r) => setTimeout(r, 400));
 			await route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ reason: 'kaputt' }) }).catch(() => {});
 		});
-		await page.route(`**/v1/projects/${project.id}/board`, (route) => route.abort());
+		await page.route(`**/v1/projects/${project.id}/board*`, (route) => route.abort());
 		try {
 			await page.goto(`/project/${project.id}/${view}`);
 			await expect(page.getByTestId('notice').first()).toBeVisible({ timeout: 10_000 });

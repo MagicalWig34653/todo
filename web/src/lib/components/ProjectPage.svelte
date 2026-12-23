@@ -7,7 +7,7 @@
 	import { api, ApiError, type BoardResponse, type CommandCard, type Project, type ProjectMode, type Task } from '#lib/api.js';
 	import type { DeployTarget } from '#lib/deploy.js';
 	import { type Display, type Grouping, type Sort } from '#lib/listLogic.js';
-	import { PROJECT_COLORS } from '#lib/boardLogic.js';
+	import { PROJECT_COLORS, withDescriptions } from '#lib/boardLogic.js';
 	import { can, missingRole, roleOf } from '#lib/access.js';
 	import RoleChip from './RoleChip.svelte';
 	import ProjectNotifyDialog from './ProjectNotifyDialog.svelte';
@@ -32,7 +32,6 @@
 	import { mineOnly } from '#lib/assignment.js';
 	import { auth } from '#lib/auth.svelte.js';
 	import Dialog from './app/Dialog.svelte';
-	import NewTaskKey from './app/NewTaskKey.svelte';
 	import MenuItem from './app/MenuItem.svelte';
 	import Popover from './app/Popover.svelte';
 	import CardSkeleton from './app/CardSkeleton.svelte';
@@ -58,7 +57,6 @@
 	import Rocket from '@lucide/svelte/icons/rocket';
 	import Server from '@lucide/svelte/icons/server';
 	import SlidersHorizontal from '@lucide/svelte/icons/sliders-horizontal';
-	import Sparkles from '@lucide/svelte/icons/sparkles';
 	import Star from '@lucide/svelte/icons/star';
 	import Text from '@lucide/svelte/icons/text-align-start';
 	import Workflow from '@lucide/svelte/icons/workflow';
@@ -175,7 +173,7 @@
 		}
 		if (my !== seq) return;
 		tasks = ts;
-		board = b;
+		board = withDescriptions(b, ts);
 		labelsByTask = withLabels ? labelsOf(ts) : {};
 		loaded = true;
 		keep(id, stamp);
@@ -193,8 +191,9 @@
 		const was = tasks;
 		const withLabels = wantLabels();
 		const stamp = viewStamp();
-		const [ts, b] = await Promise.all([api.listTasks(id, withLabels), api.projectBoard(id)]);
+		const [ts, lean] = await Promise.all([api.listTasks(id, withLabels), api.projectBoard(id)]);
 		if (my !== seq || id !== project.id || tasks !== was) return;
+		const b = withDescriptions(lean, ts);
 		if (!sameList(tasks, ts)) {
 			tasks = ts;
 			labelsByTask = withLabels ? labelsOf(ts) : {};
@@ -403,7 +402,6 @@
 	{@const manage = canEditProject ? undefined : needText('editProject')}
 	{#if !ui.wide}
 		{#if summary}<p class="text-muted-foreground px-2.5 pt-1 pb-2 text-xs" data-testid="project-menu-summary">{summary}</p>{/if}
-		<MenuItem testid="assistant-open-phone" onclick={then(() => sideAssistant.toggle())}><Sparkles class="size-4" aria-hidden="true" />{t('assistantChat.open')}</MenuItem>
 	{/if}
 	<div role="group" aria-label={t('nav.views')}>
 		{#each menuViews as v (v)}
@@ -457,7 +455,7 @@
 			{/if}
 			<div class="flex items-center gap-1.5 menu:my-[3px]">
 				<!-- With the assistant beside it the name takes a smaller size before it breaks into two lines. -->
-				<h2 class={['min-w-0 text-[clamp(2.25rem,9.95vw,2.5rem)] leading-[1.08] font-light tracking-[-0.035em] [overflow-wrap:anywhere] menu:text-[2.625rem] menu:leading-[1.1]', sideAssistant.open && 'menu:max-[100rem]:text-[2rem]']} data-testid="task-heading">
+				<h2 class={['min-w-0 text-[clamp(2.25rem,9.95vw,2.5rem)] leading-[1.08] font-light tracking-[-0.035em] [overflow-wrap:anywhere] menu:text-[2.625rem] menu:leading-[1.1] menu:max-[64rem]:text-[2.25rem]', sideAssistant.open && 'menu:max-[100rem]:text-[2rem]']} data-testid="task-heading">
 					{#if editingTitle}
 						<Input
 							class="h-auto rounded-lg px-2 py-0.5 text-[28px] font-light sm:text-[36px]"
@@ -494,7 +492,6 @@
 					<Segmented class="max-menu:w-full" label={t('display.view')} value={shownView} options={switchViews.map((v) => ({ value: v, label: t(VIEW_LABEL[v]) }))} extra={viewMark} onchange={chooseView} />
 				</div>
 			{/if}
-			<NewTaskKey locked={canEditTasks ? undefined : needText('addTask')} />
 		</div>
 	</header>
 

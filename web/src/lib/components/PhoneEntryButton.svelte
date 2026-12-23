@@ -9,7 +9,7 @@
 	/**
 	 * "Mit dem Brain sprechen" (card 18ADA170). `rail` and `bar`: the round talk key of the device rail (desktop) and of the
 	 * day strip (phone); `card`: on an open question, talks about exactly that one (`focus`); `head`: head of #brain. When
-	 * something is missing the key carries a dot and says it on hover, to screen readers and on the tap; no line of warning
+	 * something is missing the key carries a dot, the rail names it in a word, and it is said on hover, to screen readers and on the tap; no line of warning
 	 * stands in the navigation. The entries of rail, bar and #brain are never hidden (the tap explains); a question offers the
 	 * button only when a conversation can start (card 5D150E0E).
 	 */
@@ -46,7 +46,7 @@
 			data-testid="phone-entry"
 			data-state={phoneEntry.state}
 			{label}
-			short={t('phone.button.short')}
+			short={hasNote ? t(`phone.button.short.${phoneEntry.state === 'ready' ? 'macOffline' : phoneEntry.state}`) : t('phone.button.short')}
 			small={variant === 'bar'}
 			warning={hasNote || macOfflineBar}
 			aria-describedby={hasNote || macOfflineBar ? noteID : undefined}

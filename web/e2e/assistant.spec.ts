@@ -4,7 +4,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { connect, mcp } from './support/oauth';
 import { waitForStableVisuals } from './support/visuals';
-import { inProjectMenu, openView } from './support/project';
+import { openView } from './support/project';
 
 // Assistant in the sidebar (chat step 10b, concept 10.4 and 10.12). Needs a fresh backend database (bootstrap happens here) WITH the assistant
 // routes of spec 10b (/v1/assistant/..., /v1/runner/assistant/...); run on its own:
@@ -69,7 +69,7 @@ const input = (p: Page) => panel(p).getByTestId('chat-input');
 async function openPanel(p: Page, wide = true) {
 	await p.goto(`/project/${projectID}`);
 	if (wide) await p.getByTestId('assistant-toggle').click();
-	else await (await inProjectMenu(p, 'assistant-open-phone')).click();
+	else await p.getByTestId('assistant-open-phone').click();
 	await expect(panel(p)).toBeVisible();
 }
 async function ask(p: Page, text: string) {
@@ -397,12 +397,12 @@ test('phone: the button in the header opens the full-screen column, "Zurück" cl
 	await expect(panel(a)).toHaveCount(0);
 	// Card 18ADA170 shares this header: both entries, "+" and the avatar fit with and without the project toolbar.
 	for (const path of ['/', `/project/${projectID}`]) {
-		const keys = path === '/' ? ['assistant-open-phone', 'fab', 'account-menu'] : ['fab', 'account-menu'];
+		const keys = ['assistant-open-phone', 'fab', 'account-menu'];
 		await a.goto(path);
 		await expect(a.getByRole('navigation', { name: 'Hauptnavigation' }).getByTestId('phone-entry')).toBeVisible();
 		for (const width of [390, 360, 320]) {
 			await a.setViewportSize({ width, height: 844 });
-			if (path === '/') await expect(a.getByTestId('assistant-open-phone')).toHaveAccessibleName('Assistent');
+			await expect(a.getByTestId('assistant-open-phone')).toHaveAccessibleName('Assistent');
 			for (const entry of keys.map((id) => a.getByTestId(id))) {
 				const box = (await entry.boundingBox())!;
 				expect(box.x, `${path} ${width}`).toBeGreaterThanOrEqual(0);
@@ -426,7 +426,8 @@ test('phone: the button in the header opens the full-screen column, "Zurück" cl
 		expect(box.x, id).toBeGreaterThanOrEqual(0);
 		expect(box.x + box.width, id).toBeLessThanOrEqual(320);
 	}
-	expect(await a.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+	const wide = () => a.evaluate(() => (document.documentElement.scrollWidth <= innerWidth ? [] : [...document.querySelectorAll('main *')].filter((el) => el.getBoundingClientRect().right > innerWidth).slice(0, 6).map((el) => `${el.tagName} ${el.getAttribute('class')?.slice(0, 80)} ${el.textContent?.slice(0, 30)}`)));
+	expect(await wide(), 'nothing wider than the screen').toEqual([]);
 	await a.reload();
 	await a.setViewportSize({ width: 1280, height: 853 });
 });

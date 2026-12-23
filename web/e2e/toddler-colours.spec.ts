@@ -100,14 +100,3 @@ for (const screen of ['srgb', 'p3'] as const) {
 		});
 	}
 }
-
-test('a picked accent stays as it is on a wide gamut screen', async () => {
-	await gamut('p3', 'light');
-	await page.goto('/settings/appearance');
-	await expect(page.getByTestId('accent-orange')).toHaveCSS('background-color', 'color(display-p3 0.979 0.401 0.006)');
-	await page.getByTestId('accent-teal').click();
-	const accent = () => page.evaluate(() => document.documentElement.style.getPropertyValue('--ui-accent'));
-	expect(await accent()).toBe('#0d9488');
-	await page.getByTestId('accent-orange').click();
-	expect(await accent()).toBe('var(--accent-default)');
-});

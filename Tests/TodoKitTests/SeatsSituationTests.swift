@@ -251,6 +251,24 @@ final class SeatsSituationTests: XCTestCase {
         ]
     }
 
+    /// Card 7BBD6482 (B14): "wartet" carries when the wait began. The evaluation time stays dropped.
+    func testWaitingVerdictKeepsWhenTheWaitBegan() async throws {
+        try await fixture { f, _ in
+            func report(_ id: String, _ extra: [String: Any]) -> [String: Any] {
+                runningSeat(["id": id, "verdict": ["code": "wartet_berechtigt", "text": "wartet: Prüfung", "since": "2026-12-23T19:00:00Z"].merging(extra) { $1 }])
+            }
+            let saved = try await put(f, ["seats": [report("a", ["waitingSince": "2026-12-23T17:30:00Z"]), report("b", [:]),
+                                                    report("c", ["waitingSince": "gestern"])]])
+            XCTAssertEqual(saved.status, .ok, String(describing: saved.body))
+            let snap = try await snapshot(f)
+            let verdicts = try XCTUnwrap(snap["seats"] as? [[String: Any]]).map { $0["verdict"] as? [String: Any] }
+            XCTAssertEqual(verdicts[0]?["since"] as? String, "2026-12-23T17:30:00Z")
+            XCTAssertNil(verdicts[1]?["since"] as? String)
+            XCTAssertNil(verdicts[2]?["since"] as? String)
+            XCTAssertEqual(verdicts[2]?["kind"] as? String, "waiting")
+        }
+    }
+
     /// B1: the running reporter's form is accepted (no invalid_seats) and normalised: code → kind, the marker text is not doubled,
     /// the evaluation time is not taken as "hängt seit"; history and header.verdicts are kept.
     func testOrchestratorReportAsSentIsAcceptedAndNormalised() async throws {
