@@ -184,6 +184,8 @@ test('with more than 24 seats every seat has its tile and nothing overflows', as
 			};
 	// At most one report in five seconds.
 	await expect.poll(async () => (await page.request.put('/v1/seats', { data: report })).status(), { timeout: 15_000 }).toBe(200);
+	// In CI the pictures go into the run's picture artifact.
+	const dir = SHOTS ?? (process.env.E2E_PICTURES ? `${process.env.E2E_PICTURES}/now-seats` : null);
 	for (const [width, height, name] of [[1280, 900, '1280'], [390, 844, '390']] as const) {
 		await page.setViewportSize({ width, height });
 		for (const [scheme, suffix] of [['light', 'light'], ['dark', 'dark']] as const) {
@@ -192,11 +194,11 @@ test('with more than 24 seats every seat has its tile and nothing overflows', as
 			await expect(page.getByTestId('seat-tile')).toHaveCount(report.seats.length, LIVE);
 			const w = await page.evaluate(() => ({ doc: document.documentElement.scrollWidth, inner: window.innerWidth }));
 			expect(w.doc).toBeLessThanOrEqual(w.inner);
-			if (SHOTS) {
-				mkdirSync(SHOTS, { recursive: true });
+			if (dir) {
+				mkdirSync(dir, { recursive: true });
 				await waitForStableVisuals(page);
-				await page.screenshot({ path: `${SHOTS}/${PREFIX}-all-seats-${name}-${suffix}.png` });
-				await page.screenshot({ path: `${SHOTS}/${PREFIX}-all-seats-${name}-${suffix}-full.png`, fullPage: true });
+				await page.screenshot({ path: `${dir}/${PREFIX}-all-seats-${name}-${suffix}.png` });
+				await page.screenshot({ path: `${dir}/${PREFIX}-all-seats-${name}-${suffix}-full.png`, fullPage: true });
 			}
 		}
 	}
