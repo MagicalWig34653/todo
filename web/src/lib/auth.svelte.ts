@@ -96,7 +96,8 @@ class AuthState {
 			const user = await session;
 			if (known?.id !== user.id) await this.signedIn(user);
 			else {
-				this.user = user;
+				// Unchanged: keep the object, or everything keyed on the account would read a second time.
+				if (JSON.stringify(user) !== JSON.stringify(known)) this.user = user;
 				markSession(true);
 				rememberUser(user);
 			}

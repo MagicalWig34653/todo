@@ -120,7 +120,7 @@ class Workspace {
 		this.attentionStale = false;
 		this.projectsLoaded = false;
 		this.projectsFailed = false;
-		this.prefsLoaded = false;
+		this.prefsLoaded = this.prefsFresh = false;
 		this.#tasksAt = 0;
 		this.tasksLoaded = false;
 		this.#prefsAt = 0;
@@ -313,7 +313,7 @@ class Workspace {
 		// so keep the optimistic entry. Everything else is taken over.
 		for (const [id, seq] of this.#wroteAt) if (seq > startedAt && this.prefs[id]) next[id] = this.prefs[id];
 		this.prefs = next;
-		this.prefsLoaded = true;
+		this.prefsLoaded = this.prefsFresh = true;
 		this.#prefsAt = Date.now();
 	}
 	/** Everything the sidebar shows; failures of the optional parts must not break the app. */
@@ -383,6 +383,8 @@ class Workspace {
 	/** Classic (plain todo list/board) or management (overview, agents, sync) view of a project for this account. */
 	/** False until the first prefs load; until then nothing is hidden (a failed load must not hide agent work). */
 	prefsLoaded = $state(false);
+	/** False while the preferences on screen are the ones restored from the device. */
+	prefsFresh = $state(false);
 	modeOf = (id: string | null | undefined): ProjectMode => (id && this.prefsLoaded ? modeOfPrefs(this.prefs[id]) : 'management');
 	setMode(id: string, mode: ProjectMode) {
 		return this.setPrefs(id, { mode });
@@ -399,11 +401,12 @@ class Workspace {
 	}
 	#inflight = 0;
 	#prefsAt = 0;
-	/** Counts local preference writes; `#wroteAt` remembers the last one per project (see `reloadPrefs`). */
+	/** Counts local preference writes; `#wroteAt` remembers per project when the last one reached the server (see `reloadPrefs`). */
 	#writeSeq = 0;
 	#wroteAt = new Map<string, number>();
 	async setPrefs(id: string, change: ProjectPrefsChange) {
-		this.#wroteAt.set(id, ++this.#writeSeq);
+		// Until the server has this write, every read may predate it.
+		this.#wroteAt.set(id, Infinity);
 		this.prefs = { ...this.prefs, [id]: applyPrefsChange(this.prefs[id] ?? defaultPrefs(id), change) };
 		const gen = this.#gen;
 		const run = async () => {
@@ -413,11 +416,14 @@ class Workspace {
 			if (gen !== this.#gen) return;
 			// Keep any newer optimistic fields the user changed meanwhile; only adopt the revision.
 			this.prefs = { ...this.prefs, [id]: { ...this.prefs[id], revision: saved.revision, updatedAt: saved.updatedAt } };
+			// The state kept on the device must know the choice, or the next start shows the old view first.
+			if (this.projectsLoaded && this.tasksLoaded) this.remember(viewStamp());
 		};
 		const previous = this.#saving.get(id) ?? Promise.resolve();
 		this.#inflight++;
 		const next = previous.catch(() => undefined).then(run).finally(() => {
 			if (gen === this.#gen) this.#inflight--;
+			if (this.#saving.get(id) === next) this.#wroteAt.set(id, ++this.#writeSeq);
 		});
 		this.#saving.set(id, next);
 		try {

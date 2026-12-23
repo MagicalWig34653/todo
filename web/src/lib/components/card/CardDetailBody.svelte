@@ -3,7 +3,7 @@
 	import { Card } from '#lib/components/ui/card/index.js';
 	import { copyText } from '#lib/clipboard.js';
 	import { onMount, tick, untrack } from 'svelte';
-	import { cardKeyOf, fetchCard, type LoadedCard } from '#lib/cardData.js';
+	import { cardKeyOf, fetchCard, readingAhead, type LoadedCard } from '#lib/cardData.js';
 	import { forgetView, rememberView, seenView, viewStamp } from '#lib/viewCache.js';
 	import { can, isOwner, roleOf } from '#lib/access.js';
 	import { api, ApiError, type Attachment, type Question, type TaskContext, type TaskStatus } from '#lib/api.js';
@@ -109,6 +109,16 @@
 		const c = card;
 		const stamp = viewStamp();
 		try {
+			// Read ahead and still on its way: show it when it lands, then read once more, it may be older than the click.
+			const ahead = untrack(() => data) === null ? readingAhead(c) : undefined;
+			if (ahead) {
+				const early = await ahead;
+				if (my !== seq) return;
+				if (early) {
+					data = early;
+					kept = true;
+				}
+			}
 			const next = await fetchCard(c);
 			if (my !== seq) return;
 			rememberView(cardKeyOf(c), next, stamp);

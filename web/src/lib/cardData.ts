@@ -29,17 +29,23 @@ export async function fetchCard(c: CardRef): Promise<LoadedCard> {
 
 /** A mouse crossing a list must not read every card it passes. */
 const HOVER_MS = 100;
-const reading = new Set<string>();
+const reading = new Map<string, Promise<LoadedCard | null>>();
+
+/** The read started by pointing at the card, while it is still on its way. It may predate the click. */
+export const readingAhead = (c: CardRef) => reading.get(cardKeyOf(c));
 
 function readAhead(card: CardRef): void {
 	const key = cardKeyOf(card);
 	if (reading.has(key) || seenView(key)) return;
-	reading.add(key);
 	const stamp = viewStamp();
-	fetchCard(card)
-		.then((loaded) => rememberView(key, loaded, stamp))
-		.catch(() => undefined)
+	const read = fetchCard(card)
+		.then((loaded) => {
+			rememberView(key, loaded, stamp);
+			return loaded;
+		})
+		.catch(() => null)
 		.finally(() => reading.delete(key));
+	reading.set(key, read);
 }
 
 /** `{@attach prefetchTask(id)}` on a card or line: pointing at it (or touching it) reads the card before the click. */

@@ -229,6 +229,7 @@
 		attempt(() => workspace.setModeWithSubprojects(project.id, mode));
 	}
 	function setDisplay(changes: Partial<Display>) {
+		if (changes.view) wantedView = null;
 		attempt(() => workspace.setDisplay(project.id, changes));
 	}
 
@@ -294,6 +295,8 @@
 	let groupsOpen = $state(false);
 	// ---- URL state: /project/<id>/<list|board|overview|chat> (cards open in the card window, ?card=) -------------------------------------
 	let routeApplied = $state(false);
+	/** The view named by the link while only the preferences restored from the device were known. */
+	let wantedView = $state<'board' | 'list' | null>(null);
 	$effect(() => {
 		if (routeApplied || !workspace.prefsLoaded) return;
 		routeApplied = true;
@@ -301,7 +304,18 @@
 		if (sub === 'pipeline') pipelineOpen = true;
 		else if (sub === 'deploy') tab = 'deploy';
 		else if (sub === 'graph') graphOpen = true;
-		else if ((sub === 'board' || sub === 'list') && (sub === 'board') !== (display.view === 'board')) setDisplay({ view: sub === 'board' ? 'board' : 'list' });
+		else if (sub === 'board' || sub === 'list') {
+			if ((sub === 'board') !== (display.view === 'board')) setDisplay({ view: sub });
+			if (!workspace.prefsFresh) wantedView = sub;
+		}
+	});
+	$effect(() => {
+		if (!wantedView || !workspace.prefsFresh) return;
+		const view = wantedView;
+		wantedView = null;
+		untrack(() => {
+			if ((view === 'board') !== (display.view === 'board')) setDisplay({ view });
+		});
 	});
 	$effect(() => {
 		if (!routeApplied) return;
