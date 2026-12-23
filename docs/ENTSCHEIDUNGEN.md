@@ -1297,6 +1297,26 @@ Konzept `docs/konzept-regelwerk.md`, noch nicht gebaut; F1–F7 darin entscheide
 - Menüzeile, Dialog und leerer Zustand bleiben vorerst in `components/app/` und werden über `ui/` weitergereicht. Grund: ihre Nutzer gehören teils dem parallelen Seitenleisten-Auftrag (f-111eef72).
 - Bildvergleich der Katalogseite läuft gegen den Entwicklungsserver (eigener CI-Job im Playwright-Container), nicht gegen das Backend-Image; dort gibt es die Seite nicht.
 
+## 22.12.2026: Board im v2-Design (Karte 9E99565E)
+
+- Kopf, Reiter und Ansichtswechsel der Projektseite kommen aus Karte BAF8C338 (Abschnitt „Projektkopf“): der Umschalter steht neben den Reitern. Die Board-Karte baut keinen eigenen Kopf.
+- Der Umschalter erscheint nur beim Reiter „Aufgaben“; die Übersicht hat ihren eigenen (Kanban/Liste), zwei übereinander wären verwirrend.
+- „Überfällig“ steht als Wort mit Warnzeichen auf der Karte, nie nur als rote Farbe (Vorgabe Ampelfarben 22.12. 20:58). Die Farbwerte dazu (Akzent `#ff4f1f`, Ampel) kommen mit dem Übersicht-Auftrag über `tokens.css`; das Board nutzt nur die Tokens.
+- Abweichung von der Vorlage: kein eigener Knopf „+ Neue Aufgabe“ im Kopf. Grund: Anlegen gibt es schon in der Seitenleiste („Aufgabe erstellen“, am Handy „+“); jede Aktion genau einmal.
+- Striche, „Frage beantworten“ und die Zeile „… Frage an dich“ kommen aus der vorhandenen Kommandozentrale (`/v1/command-center`, `view=list`), erst nach dem ersten Inhalt gelesen. Keine Serveränderung.
+- Nachtrag nach der Abnahme (23.12.): Die Karte zeigt das Fälligkeitsdatum ohne nahes Jahr, aber mit Uhrzeit („28. Dez., 14:00“): Am Handy und Tablet gibt es kein Überfahren (Abnahme-Befund B10). Das ersetzt die reine Kurzform der Vorlage („2. Jan.“); Neben den Strichen stehen Tag und Uhrzeit untereinander, damit beides in eine Zeile passt; auf sehr schmalen Karten (Tablet) rutschen die Striche darunter. Die Schnelleingabe heißt auf dem Board „Neue Aufgabe“, damit sie am Tablet nicht abgeschnitten wird.
+- Das erhabene Gehäuse um den Seiteninhalt aus der Vorlage ist nicht Teil dieser Karte: Es umschließt alle Seiten und gehört zum gemeinsamen Grundgerüst (wie die Punkteschrift Doto, Kartenkommentar 22.12. 22:36). Im Board nachgebaut entstünde es doppelt.
+- Karten behalten alles Vorhandene (ID, Zuständige, Fälligkeit mit Uhrzeit, Labels, „erstellt/geändert“, Menü), auch wo die Vorlage weniger zeigt. Grund: „alle vorhandenen Funktionen bleiben“.
+- Farben bleiben in `tokens.css` unangetastet; Hellgrau kommt mit dem Übersicht-Auftrag (Karte 6D4BB1C9).
+
+## 22.12.2026: Projektkopf, Projekt-Chat und Assistent im neuen Design (Karte BAF8C338)
+
+- Liste, Board und Graph sind ein Umschalter im Projektkopf und stehen nicht mehr im Menü „Anzeige“ (jede Funktion genau einmal). Grund: Vorlage v2 zeigt den Umschalter neben dem Projektnamen.
+- Kein eigener Knopf „Neue Aufgabe“ im Kopf, obwohl die Vorlage ihn zeigt: Anlegen gibt es schon (Kopfzeile „+“, Schnellzeile in Liste und Board). Grund: nichts doppelt.
+- Über dem Namen steht der Stand („2 von 5 Aufgaben erledigt“) und, was auf die Person wartet (dieselbe Zahl wie die Marke in der Seitenleiste).
+- Status als Ampel: Gelb für „wartet auf dich“ (offene Frage, Vorschlag des Assistenten), Rot für Fehler. In diesen Dateien keine Schrift in der Akzentfarbe (Prüfung in `web/tests/catalog-rules.test.ts`).
+- Reiter im Projekt bleiben echte Reiter (`role="tab"`, Zähler „n neu“): aus der Katalog-Taste in einer Mulde gebaut, weil der Katalog-Umschalter beides nicht kann.
+
 ## 22.12.2026: Einstellungen und Zugriff auf Katalog-Bausteinen (Karte D4415A81)
 
 - Entscheidung: Die Seiten nutzen Katalog-Bausteine und die Flächen `surface-module`/`surface-well`; die offene Seite der Liste ist eine erhabene Fläche, Abschnittsbeschriftungen sind `label-mono`, Verweise stehen in Textfarbe (kein Orange als kleine Schrift). Person/Team beim Übertragen ist ein `Segmented`, die Kosten des Assistenten sind `Ticks`.
@@ -1348,12 +1368,21 @@ Konzept `docs/konzept-regelwerk.md`, noch nicht gebaut; F1–F7 darin entscheide
 - Die Spurfarben des Abhängigkeitsgraphen liegen in `lib/taskGraph.ts`: Sie sind eine aus der Spurnummer erzeugte Datenpalette, keine Designfarbe.
 - Planung: Die Aufgabenzeile (`TaskLine`) ist von mehreren Seiten genutzt und gehört der Katalog-Session; hier nur Lade- und Fehlerzustand umgebaut. Grund: Auftrag (Dateigrenzen).
 
+## 22.12.2026: „Für dich“ im neuen Design (Karte 5ED46CE1, f-b9cde45b)
+
+- Die erste Antwort einer Rückfrage (und die erste Aktion einer Karte) ist die dunkle bzw. helle Haupttaste, wie „Ja“ in der Vorlage. Grund: Agenten stellen die Empfehlung an den Anfang; Fragen sehen damit auf „Für dich“, im Kartenfenster und im Überblick gleich aus.
+- Status als Ampel mit Wort: „Überfällig“ und „Blockiert“ rot, wartet auf Entscheidung gelb, offene Aufgabe grau.
+- Die Antwort- und Review-Bausteine in `components/overview/` werden auch vom Kartenfenster und vom Projekt-Überblick genutzt und sehen dort jetzt genauso aus (eine Umsetzung).
+- Der Umschalter „Nur an mich / Ganzes Team“ ist der Katalog-Umschalter; Tests finden ihn über die Beschriftung statt über eigene Test-IDs.
+
 ## 22.12.2026: Neue Katalogbausteine (Karte 92A55DE9, f-04a811c8)
 
 - Status ist ein eigener Baustein `ui/status` mit eigener Form je Zustand (Kreis, halber Kreis, Frage, Haken, Warndreieck) und Wort. Grund: Lino 22.12. 20:58, Status nie nur über Farbe.
 - In der Aufgabenzeile steht der Status als reiner Text mit Zeichen (`plain`), ohne Chipfläche. Grund: Er ist dort nicht anklickbar und darf nicht so aussehen (Abnahmekriterium B8 aus dem Kartenfenster).
 - Verspätete Punkte im Punkte-Display sind Rauten, geplante sind Ringe. Grund: auch ohne Farbe unterscheidbar.
 - Die große, dünne Seitenüberschrift gilt für alle Seiten (ein `PageHeader`, keine zweite Fassung). Grund: jede Sache gibt es in der Oberfläche einmal.
+
+- Nachtrag 23.12. (Abnahme f-412741f9): Liste/Board/Graph steht neben den Projektreitern statt im Kopf, weil es nur zum Reiter „Aufgaben“ gehört. Der Assistent nimmt unter 1024 px den ganzen Bildschirm ein; daneben blieben auf dem Tablet rund 90 px für das Projekt.
 
 ## 23.12.2026: Die Rolle Bearbeiten erfährt nur die Verbindung der Prüfkarte (Karte D1F44114)
 
@@ -1376,3 +1405,21 @@ Die Fortschrittsstriche standen unten in „Details“ und am Handy hinter „We
 - Doto für große Zahlen, Prozente, Timer und Seitentitel ab etwa 32 px, sonst Geist. Grund: Lino 22.12. 22:36 („Deine Empfehlung passt“); ersetzt „Doto entfällt“ vom 22.12. 17:24.
 - Eigene Variable `--font-dot` und Klasse `type-dot`; Dateien aus `@fontsource-variable/doto` (latin und latin-ext) im eigenen Build. Grund: austauschbar an einer Stelle, kein fremder Dienst.
 - Doppelpunkt: Das Zeichen bleibt im Text, zwei runde Punkte werden darüber gezeichnet (`ui/dot-text`). Grund: Vorlesen, Kopieren und Suchen bleiben unverändert. Gilt auch für Doppelpunkte in Seitentiteln.
+
+## 23.12.2026: CI baut einmal, Tests in vier Gruppen (Karte 87DEF800, f-e43c1b9b)
+
+- Entscheidung: `ci.yml` baut App und Test-Binary in einem Job (`swift build --build-tests`) und gibt beides als Artefakt weiter. Vier Test-Jobs führen je einen Teil der Testklassen aus (`scripts/ci-test-shard.sh`), die Backend-E2E-Skripte laufen daneben in einem eigenen Job. Neue Testklassen verteilen sich von selbst; führt ein Teil weniger Tests aus als zugeteilt, ist er rot.
+- `docker-publish.yml` bleibt unverändert: arm64 wird dort schon nativ gebaut, der Image-Lauf besteht fast ganz aus dem Warten auf die CI desselben Commits.
+- Grund: Der Backend-Job lief im Median 42 min am Stück (Tests 28,5 min, zweimal Bauen 7 min) und hielt damit auch das Image auf.
+
+## 23.12.2026: Toddler-Farben mit Display P3 (Karte 765AE306, f-dd716077)
+
+- Bestätigt (Lino 23.12.2026: „P3 sieht super aus. bitte so einbauen“): neue Werte für Orange, Sprechtaste, Rot, Grün,
+  Gelb; sRGB als Grundwert, P3 per `@media (color-gamut: p3)`; eine selbst gewählte Akzentfarbe bleibt. Werte: `docs/GESTALTUNG.md`.
+- Grüne Schrift auf Hell bleibt `#0c5c30`; `#17834a` gilt nur für Punkte, Haken und Flächen (`--ok-fill`). Grund: als
+  Schrift nur 3,1–4,8:1.
+- Zahlen „überfällig“ sind rote Schrift (`text-destructive`) statt Punktfarbe. Grund: `#d4213a` ist als Schrift auf
+  dunklen Flächen zu schwach (ab 2,4:1).
+- Das Punkte-Display setzt Rot und Grün selbst auf die Werte für Schwarz, auch im hellen Design.
+- Die Voreinstellung wird über `--accent-default` gemalt, nicht als fester Hex-Wert; nur so greift P3 trotz Inline-Stil.
+  Ein gespeicherter Vorgabe-Name zählt mehr als die zwischengespeicherte Farbe, damit das alte Orange nicht als eigene Wahl hängen bleibt.

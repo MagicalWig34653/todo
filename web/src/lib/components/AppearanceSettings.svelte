@@ -5,7 +5,7 @@
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { t, type MessageKey } from '#lib/i18n/index.js';
-	import { ACCENT_PRESETS, DEFAULT_ACCENT, GLOW_LEVELS, accentTokens } from '#lib/theme/accent.js';
+	import { ACCENT_PRESETS, DEFAULT_ACCENT, GLOW_LEVELS, accentCss, accentTokens } from '#lib/theme/accent.js';
 	import { theme, type ThemeMode } from '#lib/theme.svelte.js';
 	import Panel from './app/Panel.svelte';
 
@@ -57,7 +57,7 @@
 						title={names[i] ?? preset.id}
 						data-testid="accent-{preset.id}"
 						class="aria-checked:border-foreground aria-checked:glow-accent inline-flex aspect-square w-full max-w-9 items-center justify-center rounded-full border-2 border-transparent text-[11px] font-semibold"
-						style="background: {preset.hex}; color: {accentTokens(preset.hex, false).foreground}"
+						style="background: {accentCss(preset.hex)}; color: {accentTokens(preset.hex, false).foreground}"
 						onclick={() => {
 							theme.setPreset(preset.id);
 							custom = theme.accent;

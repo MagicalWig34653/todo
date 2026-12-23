@@ -91,8 +91,7 @@ test.afterAll(async () => {
 
 test('the view switcher opens the graph and the URL is shareable', async () => {
 	await page.goto(`/project/${ids.project}`);
-	await page.getByTestId('display-menu').click();
-	await page.getByTestId('view-graph').click();
+	await page.getByTestId('view-switch').getByRole('button', { name: 'Graph', exact: true }).click();
 	await expect(page.getByTestId('task-graph')).toBeVisible();
 	await expect(page).toHaveURL(new RegExp(`/project/${ids.project}/graph$`));
 	await page.reload();

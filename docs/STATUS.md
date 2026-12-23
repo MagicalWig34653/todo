@@ -9,6 +9,32 @@
 - Nächster Schritt, in einem `sparsam`-Lauf: Katalogtests mit `--update-snapshots=all` (macOS; Linux im Image `mcr.microsoft.com/playwright:v1.65.0-noble`, Checkout per `tar` durch stdin, das externe Volume ist nicht einhängbar) und `E2E_NATIVE=<App> scripts/web-check.sh overview-filter settings-pages`. Dann committen, pushen, #258 bei grüner CI mergen, E2E auf `main` mit Laufnummer belegen.
 - `pipeline-overview.spec.ts:162` (webkit) gehört nicht zur Grundlage: schon rot in Lauf 51135708733 (76f5ebb2, #250, vor #252), grün in 51195380702 (467e6b7a).
 
+## 22.12.2026: „Für dich“ im neuen Design (`5ED46CE1`, f-b9cde45b, Branch `brain/v2-for-you`; kein Deploy)
+
+- Seite samt Fragen, Reviews, Bestätigungen, Anfragen und Beiträgen nutzt nur Katalog-Bausteine (`Card`, `Button`, `Status`, `Badge`, `Segmented`, `Ticks`); die Seite steht in `REBUILT` (`web/tests/catalog-rules.test.ts`). Keine Funktion entfällt. Nur PWA.
+- Offen (Katalog, `92A55DE9`): schraffierte Karte für „Ansehen“-Einträge fehlt.
+- Laden und Ladefehler zeigen Platzhalter bzw. Hinweis mit „Erneut versuchen“ (`web/tests/for-you-states.test.ts`, `web/e2e/for-you-pages.spec.ts`).
+- Volle E2E in GitHub Actions über einen vorübergehenden Workflow (vor dem Merge entfernt). `mobile-wide-card` (Kartenfenster vor „Für dich“, WebKit) hatte das 30-s-Limit überschritten und läuft jetzt mit `test.slow()`.
+- Bilder: `docs/screenshots/5ed46ce1/` (Vergleich mit der Vorlage, „Nur an mich“, Laden, Ladefehler, leer).
+
+## 22.12.2026: Board im v2-Design (Karte `9E99565E`, f-552dc071; Branch `brain/todolino-v2-board`, kein Deploy)
+
+- Projektseite und Board nutzen nur Katalogbausteine: dunkle Spaltenköpfe mit Zahl und Punkten, Karten mit Strichen (Fortschritt), Schraffur (in Prüfung), Signalring mit „Frage beantworten“. Kopf, Reiter und Umschalter Liste/Board/Graph stammen aus Karte `BAF8C338`.
+- Neu im Katalog: `count-screen`, `check-toggle`, `swatch`; `card`, `input`, `textarea`, `segmented` ergänzt.
+- Entscheidungen: `docs/entscheidungen.md` (22.12.2026).
+- Prüfungen: `web/tests/catalog-rules.test.ts`, `web/tests/board.test.ts`, `web/e2e/board-v2.spec.ts` (zuerst rot, Commit `74743995`).
+- Stand 23.12. 15:00: PR #285, `origin/main` (mit Projektkopf, PR #276) eingemergt. Am Endstand lokal grün: `board-v2` 15/15, `card-detail` 15/15, `board-columns-width` 6/6, `motion-loading` 5/5, `assignment` 18/18, `navigation` 13/13, `menus-and-modes` 11/11, `timestamps` 8/8, `task-graph` 6/6, `card-draft` 6/6, `notice-stability` 2/2, Katalogbilder Mac und Linux je 21/21. Unit: 2235 grün, die eine rote Namensliste danach behoben (`catalog-rules` 601/601). `passkey-flow` (nur beratend) hing unter Last bei „invited person“. Fälligkeit steht neben den Strichen in zwei Zeilen; in schmalen Spalten rücken die Striche zusammen.
+- Farben: Hellgrau ist eingemergt; Akzent und Ampelfarben kommen über `tokens.css`. Echte Geräte nicht geprüft.
+
+## 22.12.2026: Projektkopf, Projekt-Chat und Assistent im neuen Design (Karte `BAF8C338`, f-412741f9; Branch `brain/v2-project-head`, kein Deploy)
+
+- Neu: Projektkopf mit Stand-Zeile („13 von 20 Aufgaben erledigt · 1 Frage an dich“) und großem Titel; Ansicht Liste/Board/Graph als Umschalter im Kopf (nicht mehr im Menü „Anzeige“). Projekt-Chat und Assistent nutzen nur Katalog-Bausteine.
+- Prüfungen: `web/tests/project-head.test.ts`, `web/tests/catalog-rules.test.ts` (Seiten ergänzt), `web/e2e/project-head.spec.ts`; Rot-Belege `docs/belege/project-head-red.txt`, `project-head-e2e-red.txt`.
+- Abnahme-Befunde (23.12.) behoben: Assistent unter 1024 px als ganzer Bildschirm, Ansicht-Umschalter neben den Reitern, verständliche Hinweise ohne Verbindung, Beschreibung nicht mehr angeschnitten. Zusätzlich aus der vollen E2E: Pfeil im Handy-Kopf läuft nicht mehr über, die Stand-Zeile behält beim Laden ihre Höhe.
+- Volle E2E in GitHub Actions (vorübergehender Workflow, vor dem Merge entfernt; Läufe 51298083187, 51301354184, 51309315803): grün bis auf `pipeline-overview:webkit` (auch auf `main` rot). Einmalig rot und in anderen Läufen grün: `mobile-wide-card` (Zeitlimit), `project-chat` „Rolle anfragen“. `passkey-flow` (nur Hinweis) hatte ein Zeitlimit. Die danach eingemergten `main`-Commits sind nur durch Vitest, svelte-check und CI geprüft.
+- Bilder: `docs/screenshots/project-head/` und `states/`, Liste mit „Hier prüfen“ in `docs/belege/project-head-inventory.md`.
+- Katalog fehlt: `Segmented` kann keine Reiter mit Zähler (Projektreiter deshalb aus `Button`), `PageHeader` keinen umbenennbaren Titel.
+
 ## 23.12.2026: Punktschrift Doto im Grundgerüst (`92A55DE9`, f-04a811c8, Branch `brain/v2-catalog-dotfont`; kein Deploy)
 
 - `--font-dot` / `type-dot` in `routes/layout.css`, neuer Baustein `ui/dot-text`; Seitenkopf, Punkte-Display und Drehregler nutzen Doto, Lizenz in `web/static/licenses/`.
@@ -65,7 +91,7 @@
 - Neu in `ui/`: `status`, `legend`, `switch`, `dial`, `stat-list`, `page-header`, `avatar`; Badge `count`/`chip`; Punkte-Display mit Geplantem, Verspätetem und „Heute“. Aufgabenzeile und Seitenkopf nutzen die neuen Formen.
 - Prüfung: neue Tests zuerst rot, dann grün (`catalog-rules`, `dot-matrix`, `component-catalog.spec.ts`).
 - PR #260 und #265 gemergt (zweiter: Dateifeld in `Input`, `explainer`, Umschalter 44 px auf Touch-Geräten).
-- Offen (23.12.): `tabs`, `check-toggle`, `count-screen`, `swatch` und die schraffierte Karte kommen erst mit `brain/todolino-v2-board`; danach im Katalog prüfen.
+- Erledigt (23.12.): `check-toggle`, `count-screen`, `swatch` und die schraffierte Karte sind mit `brain/todolino-v2-board` im Katalog; `tabs` entfiel.
 
 ## 22.12.2026: Plätze oben in „Jetzt“, „Jetzt“ wieder in der Navigation (`DF6045E5`, f-16ebdb78, Branch `brain/df6045e5-jetzt-plaetze`; kein Deploy)
 

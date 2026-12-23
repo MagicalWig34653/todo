@@ -51,18 +51,18 @@
 		<ul class="flex flex-col gap-1.5" aria-label={t('assistantChat.history.list')} bind:this={list}>
 			{#each conversations as c (c.id)}
 				{@const line = conversationLine(c)}
-				<li class={['flex flex-col rounded-xl', c.id === activeID && 'bg-ui-accent-soft']} data-testid="assistant-conversation-row" data-id={c.id}>
+				<li class={['flex flex-col rounded-xl', c.id === activeID && 'surface-well']} data-testid="assistant-conversation-row" data-id={c.id}>
 					<div class="flex items-start gap-2">
-						<button
-							type="button"
-							class="hover:bg-accent focus-visible:ring-ring/60 flex min-h-11 min-w-0 flex-1 flex-col items-start rounded-xl px-2.5 py-2 text-left outline-none focus-visible:ring-2"
+						<Button
+							variant="ghost"
+							class="h-auto min-h-11 min-w-0 flex-1 shrink flex-col items-start justify-start gap-0 rounded-xl px-2.5 py-2 text-left font-normal whitespace-normal"
 							aria-label={t('assistantChat.history.open', { title: c.title, line })}
 							data-testid="assistant-conversation-open"
 							onclick={() => onopen(c.id)}
 						>
 							<span class="text-sm font-semibold [overflow-wrap:anywhere]">{c.title}</span>
 							<span class="text-muted-foreground text-xs [overflow-wrap:anywhere]">{line}</span>
-						</button>
+						</Button>
 						{#if confirming !== c.id}
 							<Button
 								variant="outline"

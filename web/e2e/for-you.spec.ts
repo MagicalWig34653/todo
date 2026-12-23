@@ -31,6 +31,13 @@ test('empty state, then needs-you card with options and a progress post; answeri
 	const card = page.getByTestId('needs-card').filter({ hasText: 'Mobil zuerst?' });
 	await expect(card).toBeVisible();
 	await expect(page.getByTestId('post-card').filter({ hasText: 'Halbzeit erreicht' })).toBeVisible();
+	// Device look (card 5ED46CE1): catalog module, the first answer is the dark main key, progress as ticks with its number.
+	await expect(card).toHaveAttribute('data-slot', 'card');
+	await expect(card.getByRole('button', { name: 'Ja', exact: true })).not.toHaveClass(/surface-key/);
+	await expect(card.getByRole('button', { name: 'Nein', exact: true })).toHaveClass(/surface-key/);
+	const progress = page.getByTestId('post-card').filter({ hasText: 'Halbzeit erreicht' });
+	await expect(progress.locator('[data-slot="ticks"]')).toHaveAttribute('aria-valuenow', '50');
+	await expect(progress).toContainText('50 %');
 	await card.getByRole('button', { name: 'Ja', exact: true }).click();
 	await expect(card).toHaveCount(0);
 	await expect(page.getByTestId('post-card').filter({ hasText: 'Frage beantwortet' })).toBeVisible();
