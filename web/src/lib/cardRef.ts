@@ -63,6 +63,8 @@ export function relativeWhen(iso: string | null | undefined, now = new Date()): 
 export interface GalleryItem {
 	id: string;
 	url: string;
+	/** The server's small version, for the strip. */
+	thumb?: string;
 	label: string;
 	/** Only for builds, when reported. */
 	status?: string;
@@ -72,14 +74,15 @@ export interface GalleryItem {
 export function galleryOf(
 	builds: readonly { attachmentID: string; previewURL: string; label?: string | null; filename: string; status?: string | null; commit?: string | null }[],
 	attachments: readonly { id: string; filename: string; mediaType: string }[],
-	previewURL: (attachmentID: string) => string
+	previewURL: (attachmentID: string) => string,
+	thumbURL?: (attachmentID: string) => string
 ): GalleryItem[] {
-	const out: GalleryItem[] = builds.map((b) => ({ id: b.attachmentID, url: b.previewURL, label: b.label || b.filename, ...(b.status ? { status: b.status } : {}), ...(b.commit ? { commit: b.commit } : {}) }));
+	const out: GalleryItem[] = builds.map((b) => ({ id: b.attachmentID, url: b.previewURL, ...(thumbURL ? { thumb: thumbURL(b.attachmentID) } : {}), label: b.label || b.filename, ...(b.status ? { status: b.status } : {}), ...(b.commit ? { commit: b.commit } : {}) }));
 	const seen = new Set(out.map((i) => i.id));
 	for (const a of attachments) {
 		if (!a.mediaType.startsWith('image/') || seen.has(a.id)) continue;
 		seen.add(a.id);
-		out.push({ id: a.id, url: previewURL(a.id), label: a.filename });
+		out.push({ id: a.id, url: previewURL(a.id), ...(thumbURL ? { thumb: thumbURL(a.id) } : {}), label: a.filename });
 	}
 	return out;
 }

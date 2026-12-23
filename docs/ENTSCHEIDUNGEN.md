@@ -1494,6 +1494,13 @@ Die Fortschrittsstriche standen unten in „Details“ und am Handy hinter „We
 - Sitzungsantworten von `download`, `preview`, `view` tragen `ETag` (Prüfsumme) und `private, no-cache` statt `private, no-store`: der Browser darf behalten, fragt aber jedes Mal nach, die Rechteprüfung läuft vor dem 304. Sprachaufnahmen bleiben `private, no-store`, signierte Links `no-store`. Abmelden sendet `Clear-Site-Data: "cache"`. Grund: HITL 23.12. („private Zwischenspeicherung per ETag mit Rechteprüfung“); entzogener Zugriff wirkt sofort.
 - Gespeicherte Inhalte werden in Abschnitten zu 1 MiB einzeln gelesen.
 
+## 23.12.2026: Geschwindigkeitsschranke vor dem Push, mit Zielen und Obergrenzen (Karte 0192C7E4, f-a3a0b527)
+
+- Die Schranke läuft im amd64-Build vor jedem Push; danach (wie zuerst gebaut) wäre ein zu langsames Image schon veröffentlicht.
+- Verfehlte Ziele werden ausgegeben, abgebrochen wird an Obergrenzen (etwa doppelter Messwert): Mit den Zielen als Grenze käme
+  derzeit kein Image mehr heraus, auch kein Fehler-Fix. Obergrenzen senken, sobald ein Endpunkt schneller ist.
+- gzip-Stufe 1 statt 6: bei 1,9 MB JSON 7 statt 35 ms, 349 statt 243 kB.
+
 ## 23.12.2026: Auslieferung, Verbindungen und schlanke Listen (Karte 0192C7E4, f-a3a0b527)
 
 - `DB_CONNECTIONS` (Vorgabe 32 je Replikat, auf die Event-Loops verteilt, mindestens 1 je Loop). Vorher 1 je Loop (Fluent-Standard). Grund: 3 Replikate × 32 = 96 liegt unter `max_connections` 151.
