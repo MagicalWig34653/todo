@@ -48,7 +48,7 @@
 	const current = $derived(areaOf(view));
 
 	const row =
-		'nav-row flex min-h-10 w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-medium transition-colors hover:bg-accent';
+		'nav-row tactile-flat flex min-h-10 w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-medium hover:bg-accent';
 	/* Speaker holes of the rail: a round field of 7 x 7 dots. */
 	const holes = Array.from({ length: 49 }, (_, i) => [i % 7, Math.floor(i / 7)]).filter(([x, y]) => Math.hypot(x - 3, y - 3) < 3.7);
 
@@ -132,7 +132,7 @@
 	<div class="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-1.5 pt-1 pb-3">
 		<button
 			type="button"
-			class="device-key text-ui-accent-ink flex min-h-11 w-full shrink-0 items-center gap-2.5 rounded-xl px-3 text-left text-sm font-semibold"
+			class="device-key tactile text-ui-accent-ink flex min-h-11 w-full shrink-0 items-center gap-2.5 rounded-xl px-3 text-left text-sm font-semibold"
 			data-testid="create-task-open"
 			title={t('draft.openHint')}
 			onclick={() => cardDetail.openDraft()}
@@ -145,7 +145,7 @@
 			type="button"
 			class={[
 				'focus-visible:ring-ring/60 flex min-h-11 w-full shrink-0 items-center gap-2.5 rounded-xl px-3 text-left text-sm font-semibold outline-none focus-visible:ring-2',
-				sideAssistant.open ? 'device-well' : 'device-key'
+				sideAssistant.open ? 'device-well tactile-flat' : 'device-key tactile'
 			]}
 			aria-pressed={sideAssistant.open}
 			title={sideAssistant.open ? t('assistantChat.closeHint') : t('assistantChat.openHint')}
