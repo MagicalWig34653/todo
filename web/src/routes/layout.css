@@ -522,7 +522,7 @@ input[data-slot='checkbox']:checked {
 	content: '';
 	position: absolute;
 	inset: -1.625rem -1.125rem calc(-0.75rem - var(--safe-bottom));
-	background: linear-gradient(transparent, color-mix(in srgb, var(--device-bottom) 95%, transparent) 45%);
+	background: linear-gradient(transparent, var(--device-bottom) 1.625rem);
 	pointer-events: none;
 }
 .phone-dock > * {

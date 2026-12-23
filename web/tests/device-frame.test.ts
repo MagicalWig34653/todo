@@ -37,3 +37,8 @@ it('settings mark the chosen section and links without the accent', () => {
 	expect(read(`${parts}/SettingsView.svelte`)).not.toContain('ui-accent');
 	expect(read(`${parts}/help/ClaudeConnect.svelte`)).not.toContain('ui-accent');
 });
+
+it('the page is fully covered from the upper edge of the phone bar on, so no text shows below or beside it', () => {
+	const fade = read('routes/layout.css').match(/\.phone-dock::before \{[^}]*\}/)?.[0] ?? '';
+	expect(fade).toContain('linear-gradient(transparent, var(--device-bottom) 1.625rem)');
+});
