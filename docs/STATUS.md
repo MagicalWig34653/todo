@@ -106,6 +106,11 @@ Karte `3C7CD471`, f-74f1adb9, Branch `k8/regelwerk-konzept`. Nur Konzept: `docs/
 - **Tests:** `web/tests/chat.test.ts` und `web/e2e/project-chat.spec.ts` („one done line“) zuerst rot, dann grün. Bilder: `docs/screenshots/6ce66748-done-line/`.
 
 
+## 23.12.2026: Holen ohne GitHub-App startet vom hochgeladenen Stand (Karte `C9EAE63B`, f-e75228b2, Branch `brain/pull-without-app-base-c9eae63b`; kein Deploy)
+
+- `pull_server_changes` / `POST .../pull` nennen `startCommits`; `scripts/deploy-pull-apply.py` startet den Branch dort.
+- Geprüft: `scripts/test-deploy-pull-apply.sh` rot → grün; `testPullServerChangesNamesTheUploadedCommitAsStartOfTheBranch` rot → grün; `swift test --filter 'DeployTargetTests|AgentManual|MCP'` 306 Tests, 1 Fehler (Handbuchversion), danach `AgentManualTests` grün.
+
 ## 22.12.2026: „Holen“ öffnet den Pull Request sofort und setzt nichts Neueres zurück (Karte `E5A5DEC2`, f-be13c562, Branch `brain/deploy-pull-edit-role`; kein Deploy)
 
 - **Ursache PWA:** Bei gemischter Auswahl (Holen und Hochladen) wurde erst nach Freigabe und geglücktem Hochladen geholt. Rückfrage geschlossen oder Upload fehlgeschlagen: kein Pull Request, keine Meldung. Jetzt: Holen läuft immer zuerst, Link sichtbar, Fehler benannt, Hochladen bleibt eigene Rückfrage.
