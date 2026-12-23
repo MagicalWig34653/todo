@@ -109,3 +109,23 @@ test('a late second prefs read does not load the cards again', async ({ browser 
 	expect(count('/v1/tasks'), `the account's and the project's tasks once each: ${early.join(' ')}`).toBe(2);
 	expect(count(`/v1/projects/${project.id}/board`), `board read once: ${early.join(' ')}`).toBe(1);
 });
+
+// Card 39D94974: the start page and "Aufgaben" read their lists once, although page, sidebar and live refresh all need them.
+for (const [name, address, ready, once] of [
+	['Aufgaben', '/tasks', 'view-heading', ['/v1/tasks', '/v1/planning/today']],
+	['the start page', '/', /^flow-/, ['/v1/tasks', '/v1/command-center']]
+] as const) {
+	test(`${name} reads its lists once`, async ({ browser }) => {
+		const ctx = await browser.newContext({ storageState: state, viewport: { width: 1280, height: 900 }, serviceWorkers: 'block' });
+		const page = await ctx.newPage();
+		const asked: string[] = [];
+		page.on('request', (r) => asked.push(new URL(r.url()).pathname));
+		await page.goto(address);
+		await expect(page.getByTestId(ready).first()).toBeVisible();
+		// The deferred reads are through: everything the opening itself asks for has started.
+		await expect.poll(() => asked.includes('/v1/teams') && asked.includes('/v1/capabilities'), { timeout: 15_000 }).toBe(true);
+		await page.waitForLoadState('load');
+		for (const path of once) expect(asked.filter((p) => p === path), `${path}: ${asked.filter((p) => p.startsWith('/v1/')).join(' ')}`).toHaveLength(1);
+		await ctx.close();
+	});
+}

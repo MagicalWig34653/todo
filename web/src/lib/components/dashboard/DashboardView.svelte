@@ -54,18 +54,17 @@
 
 	async function loadCenter() {
 		const stamp = viewStamp();
-		const askedAt = Date.now();
+		const take = workspace.attentionReader();
 		try {
 			const next = await api.commandCenter({ scope: 'account', dashboard: true, timeZone, updatesLimit: 0, laneLimit: 1 });
 			rememberView('dashboard', next, stamp);
 			center = next;
 			centerFailed = false;
 			// The same counters as in the sidebar: one read serves both.
-			workspace.setAttention(next.summary, askedAt);
-			workspace.attentionStale = false;
+			take(next.summary);
 		} catch {
 			centerFailed = true;
-			workspace.attentionStale = true;
+			take(null);
 		}
 	}
 	async function loadFeed() {
@@ -104,7 +103,7 @@
 	const loadAll = () => Promise.all([loadCenter(), loadFeed(), loadNeeds(), loadLayout()]).then(() => undefined);
 
 	onMount(() => {
-		const stopFeed = workspace.feedAttention();
+		const stopFeed = workspace.feedAttention(loadCenter);
 		void loadAll();
 		const stopLive = startLiveRefresh(() => loadAll());
 		return () => {

@@ -1,8 +1,8 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	import { api, type Project } from '#lib/api.js';
-	import { startLiveRefresh } from '#lib/liveRefresh.js';
-	import { rememberView, seenView, viewStamp } from '#lib/viewCache.js';
+	import { sameRound, type ReadStamp } from '#lib/planning.js';
+	import { readStamp, rememberView, seenView } from '#lib/viewCache.js';
 	import { t } from '#lib/i18n/index.js';
 	import { readRecent } from '#lib/recentProjects.js';
 	import { workspace } from '#lib/workspace.svelte.js';
@@ -40,8 +40,9 @@
 	/** Done and all tasks per project. The workspace list leaves out old finished cards, so this page reads them itself. */
 	type Counts = Record<string, { done: number; total: number }>;
 	let counts = $state<Counts | null>(seenView<Counts>('projects:progress') ?? null);
+	let asked: ReadStamp = { at: 0, writes: 0 };
 	async function loadCounts() {
-		const stamp = viewStamp();
+		const stamp = (asked = readStamp()).writes;
 		const next: Counts = {};
 		for (const x of await api.listTasks(undefined, false, { compact: true })) {
 			const c = (next[x.projectID] ??= { done: 0, total: 0 });
@@ -51,9 +52,14 @@
 		counts = next;
 		rememberView('projects:progress', next, stamp);
 	}
-	onMount(() => {
-		void attempt(loadCounts);
-		return startLiveRefresh(loadCounts);
+	onMount(() => void attempt(loadCounts));
+	// Own changes and live hints both reach the workspace list; the progress is read again only when that list changed.
+	let seenTasks = workspace.tasks;
+	$effect(() => {
+		const tasks = workspace.tasks;
+		if (tasks === seenTasks) return;
+		seenTasks = tasks;
+		untrack(() => sameRound(asked, workspace.tasksAsked) || void loadCounts().catch(() => undefined));
 	});
 	/** null until the tasks are there. */
 	const progress = (projectID: string) => counts && (counts[projectID] ?? { done: 0, total: 0 });

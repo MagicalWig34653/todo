@@ -30,9 +30,13 @@ describe('lean lists and no duplicate reads', () => {
 
 	it('leaves the counters to the start page while it reads them anyway', async () => {
 		const workspace = await load();
-		const stop = workspace.feedAttention();
+		let read = 0;
+		const stop = workspace.feedAttention(async () => void read++);
 		await workspace.refreshLive();
+		expect(path('/v1/command-center')).toEqual([]);
+		expect(read).toBe(0);
 		await workspace.reloadAttention();
+		expect(read, '"Neu laden" and deploy answers reach the reader of the page').toBe(1);
 		expect(path('/v1/command-center')).toEqual([]);
 		stop();
 		await workspace.refreshLive();
@@ -41,10 +45,12 @@ describe('lean lists and no duplicate reads', () => {
 
 	it('does not read a planning list again for cards that were asked for in the same round', async () => {
 		const { sameRound } = await import('../src/lib/planning');
-		expect(sameRound(1000, 1000)).toBe(true);
-		expect(sameRound(1000, 1200)).toBe(true);
-		expect(sameRound(1000, 5000), 'cards asked for later may carry a change').toBe(false);
-		expect(sameRound(5000, 1000), 'the list is newer than the cards').toBe(true);
+		const read = (at: number, writes = 0) => ({ at, writes });
+		expect(sameRound(read(1000), read(1000))).toBe(true);
+		expect(sameRound(read(1000), read(1200))).toBe(true);
+		expect(sameRound(read(1000), read(5000)), 'cards asked for later may carry a change').toBe(false);
+		expect(sameRound(read(5000), read(1000)), 'the list is newer than the cards').toBe(true);
+		expect(sameRound(read(1000, 3), read(1200, 4)), 'an own change in between').toBe(false);
 	});
 
 	it('the project board takes descriptions from the list of the same read', async () => {
@@ -54,6 +60,18 @@ describe('lean lists and no duplicate reads', () => {
 		const full = withDescriptions(board, [card('a', 'eins'), card('b', 'zwei')]);
 		expect(full.columns[0].tasks[0].description).toBe('eins');
 		expect(full.unassigned.map((x) => x.description)).toEqual(['zwei', '']);
+	});
+
+	it('counters of the account before are not taken over after a sign-out', async () => {
+		const workspace = await load();
+		const take = workspace.attentionReader();
+		workspace.reset();
+		take({ openQuestions: 7, pendingReviews: 0 } as never);
+		expect(workspace.attention).toBeNull();
+		take(null);
+		expect(workspace.attentionStale).toBe(false);
+		workspace.attentionReader()({ openQuestions: 2, pendingReviews: 0 } as never);
+		expect(workspace.attention?.openQuestions).toBe(2);
 	});
 
 	it('pages that count or search finished cards ask for all of them', () => {

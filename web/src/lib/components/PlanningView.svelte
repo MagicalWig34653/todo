@@ -5,8 +5,8 @@
 	import { t, type MessageKey } from '#lib/i18n/index.js';
 	import { startLiveRefresh, sameList } from '#lib/liveRefresh.js';
 	import { attempt, notice } from '#lib/notice.svelte.js';
-	import { browserTimeZone, sameRound } from '#lib/planning.js';
-	import { rememberView, seenView, viewStamp } from '#lib/viewCache.js';
+	import { browserTimeZone, sameRound, type ReadStamp } from '#lib/planning.js';
+	import { readStamp, rememberView, seenView } from '#lib/viewCache.js';
 	import { ui } from '#lib/ui.svelte.js';
 	import { workspace } from '#lib/workspace.svelte.js';
 	import TaskLine from './TaskLine.svelte';
@@ -26,18 +26,17 @@
 	/** The first load failed: the list says so (with "Erneut versuchen") instead of a false empty state. */
 	let failed = $state(false);
 	let seq = 0;
-	/** When the newest read of this list started. */
-	let askedAt = 0;
+	/** The start of the newest read of this list. */
+	let asked: ReadStamp = { at: 0, writes: 0 };
 
 	/** Only the newest answer counts; unchanged lists are not re-assigned (open details and drafts stay untouched). */
 	async function fetchItems() {
 		const mine = ++seq;
-		askedAt = Date.now();
+		const stamp = (asked = readStamp());
 		const tz = browserTimeZone();
-		const asked = viewStamp();
 		const next = await (mode === 'today' ? api.today(tz) : mode === 'upcoming' ? api.upcoming(tz) : api.upNext(tz));
 		if (mine !== seq) return;
-		rememberView(`planning:${mode}`, next, asked);
+		rememberView(`planning:${mode}`, next, stamp.writes);
 		if (!sameList(items, next)) items = next;
 		loaded = true;
 	}
@@ -68,7 +67,7 @@
 		if (tasks === seenTasks) return;
 		seenTasks = tasks;
 		// Page opening and live hints read both at the same time; only cards asked for later can carry something new.
-		untrack(() => sameRound(askedAt, workspace.tasksAskedAt) || void refresh());
+		untrack(() => sameRound(asked, workspace.tasksAsked) || void refresh());
 	});
 	let seenTick = ui.changeTick;
 	$effect(() => {

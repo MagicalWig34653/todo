@@ -11,7 +11,8 @@ import { KEYS, readJSON, writeJSON } from './localPrefs.js';
 import { collectAll } from './planning.js';
 import { sameList } from './liveRefresh.js';
 import { projectColor } from './boardLogic.js';
-import { forgetViews, rememberView, seenView, viewStamp } from './viewCache.js';
+import { forgetViews, rememberView, seenView, readStamp, viewStamp } from './viewCache.js';
+import type { ReadStamp } from './planning.js';
 import { forgetHandled } from './handled.js';
 import { descendantIDs, modeOfPrefs, MAX_APPLY_SUBPROJECTS, defaultPrefs, displayChangeToPrefs, favoriteProjects, hasLegacyState, importLegacyState, prefsToDisplay, applyPrefsChange, savePrefs } from './projectState.js';
 
@@ -64,11 +65,23 @@ class Workspace {
 		this.#attention = summary;
 		this.#attentionAskedAt = askedAt;
 	}
-	/** Pages that read the counters themselves (the start page); meanwhile the workspace does not ask for the same numbers. */
-	#attentionFeeds = 0;
-	feedAttention(): () => void {
-		this.#attentionFeeds++;
-		return () => void this.#attentionFeeds--;
+	/** A page that reads the counters itself (the start page); meanwhile the workspace does not ask for the same numbers. */
+	#attentionFeed: (() => Promise<unknown>) | null = null;
+	feedAttention(read: () => Promise<unknown>): () => void {
+		this.#attentionFeed = read;
+		return () => {
+			if (this.#attentionFeed === read) this.#attentionFeed = null;
+		};
+	}
+	/** Take this BEFORE the request: hands over its counters (null: failed), unless the account changed meanwhile. */
+	attentionReader(): (summary: CommandSummary | null) => void {
+		const gen = this.#gen;
+		const askedAt = Date.now();
+		return (summary) => {
+			if (gen !== this.#gen) return;
+			if (summary) this.setAttention(summary, askedAt);
+			this.attentionStale = !summary;
+		};
 	}
 	/** The last reload of `attention` failed: the marks may be out of date (card 24F7DABC, acceptance round 1). */
 	attentionStale = $state(false);
@@ -177,17 +190,17 @@ class Workspace {
 	}
 	async reloadTasks() {
 		const gen = this.#gen;
-		const askedAt = Date.now();
+		const asked = readStamp();
 		const tasks = await api.listTasks(undefined, false, LEAN);
 		if (gen !== this.#gen) return;
-		this.tasksAskedAt = askedAt;
+		this.tasksAsked = asked;
 		if (!sameList(this.tasks, tasks)) this.tasks = tasks;
 		this.#tasksAt = Date.now();
 		this.tasksLoaded = true;
 	}
 	#tasksAt = 0;
 	/** When the request behind `tasks` started; not reactive. */
-	tasksAskedAt = 0;
+	tasksAsked: ReadStamp = { at: 0, writes: 0 };
 	/** Opening a list view: the live refresh keeps `tasks` current, so only a missing or old copy is fetched again. */
 	async ensureTasks(maxAgeMs = 30_000) {
 		if (this.#tasksAt > 0 && Date.now() - this.#tasksAt < maxAgeMs) return;
@@ -249,17 +262,12 @@ class Workspace {
 	}
 	/** Cheap list-view call: only the summary is used. A failure keeps the old marks but says so (`attentionStale`). */
 	async reloadAttention() {
-		if (this.#attentionFeeds > 0) return;
-		const gen = this.#gen;
-		const askedAt = Date.now();
+		if (this.#attentionFeed) return void (await this.#attentionFeed());
+		const take = this.attentionReader();
 		try {
-			const summary = (await api.commandCenter({ scope: 'account', view: 'list', limit: 1, updatesLimit: 1 })).summary;
-			if (gen === this.#gen) {
-				this.setAttention(summary, askedAt);
-				this.attentionStale = false;
-			}
+			take((await api.commandCenter({ scope: 'account', view: 'list', limit: 1, updatesLimit: 1 })).summary);
 		} catch {
-			if (gen === this.#gen) this.attentionStale = true;
+			take(null);
 		}
 	}
 	/**
@@ -268,9 +276,10 @@ class Workspace {
 	 */
 	async refreshLive() {
 		const gen = this.#gen;
-		const askedAt = Date.now();
+		const asked = readStamp();
+		const askedAt = asked.at;
 		const stamp = viewStamp();
-		const feeds = this.#attentionFeeds > 0;
+		const feeds = !!this.#attentionFeed;
 		const was = { p: this.projects, t: this.tasks, m: this.teams, i: this.invitations };
 		const [projects, tasks, teams, summary] = await Promise.allSettled([
 			api.listProjects(),
@@ -283,7 +292,7 @@ class Workspace {
 		if (gen !== this.#gen) return;
 		if (projects.status === 'fulfilled' && this.projects === was.p && !sameList(this.projects, projects.value)) this.projects = projects.value;
 		if (tasks.status === 'fulfilled' && this.tasks === was.t) {
-			this.tasksAskedAt = askedAt;
+			this.tasksAsked = asked;
 			if (!sameList(this.tasks, tasks.value)) this.tasks = tasks.value;
 			this.#tasksAt = Date.now();
 		this.tasksLoaded = true;
@@ -355,7 +364,7 @@ class Workspace {
 		await api.whenQuiet();
 		if (gen !== this.#gen) return;
 		const stamp = viewStamp();
-		await Promise.allSettled([this.reloadTeams(), this.ensureMeta(), this.reloadAttention(), this.reloadChatUnread()]);
+		await Promise.allSettled([this.reloadTeams(), this.ensureMeta(), this.#attentionFeed ? null : this.reloadAttention(), this.reloadChatUnread()]);
 		if (gen === this.#gen) this.remember(stamp);
 	}
 
