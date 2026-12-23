@@ -88,6 +88,7 @@ Gilt für alle Bausteine; die Werte kommen mit dem Übersicht-Auftrag in `tokens
 - Alle Schriften liefert der eigene Server aus (`@fontsource-variable/doto` mit latin-ext, `geist`, `geist-mono`,
   SIL OFL 1.1; Lizenzen in `web/static/licenses/`), kein Abruf bei Google oder einem CDN.
 - Tasten `rounded-xl`, Module `rounded-2xl`, Mulden `rounded-xl`/`rounded-2xl`.
+- Tastaturring auf Tasten: 3 px Umriss in der Textfarbe, 3 px Abstand (ein Schattenring verschwindet unter dem Tastenschatten).
 
 ## Bewegung (`lib/theme/motion.css`, Werte wörtlich aus `motion.html`)
 

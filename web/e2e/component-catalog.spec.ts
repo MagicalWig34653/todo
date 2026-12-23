@@ -30,6 +30,15 @@ test('keys rise on hover, sink when pressed and spring back', async ({ page }) =
 	await expect.poll(() => shift(page, 'key-normal')).toBe(0);
 });
 
+test('the keyboard ring is clearly visible on filled keys', async ({ page }) => {
+	await open(page);
+	await page.getByTestId('key-normal').focus();
+	await page.keyboard.press('Shift+Tab');
+	await page.keyboard.press('Tab');
+	const ring = await page.getByTestId('key-normal').evaluate((el) => ({ style: getComputedStyle(el).outlineStyle, width: getComputedStyle(el).outlineWidth, offset: getComputedStyle(el).outlineOffset }));
+	expect(ring).toEqual({ style: 'solid', width: '3px', offset: '3px' });
+});
+
 test('a card lifts on hover', async ({ page }) => {
 	await open(page);
 	await page.getByTestId('card-normal').hover();

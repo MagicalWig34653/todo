@@ -325,6 +325,13 @@ input[data-slot='checkbox']:checked {
 :root:not([data-glow='off']) .glow-accent {
 	box-shadow: 0 0 var(--glow-r) color-mix(in srgb, var(--glow-color) var(--glow-a), transparent);
 }
+/* Keys carry shadows that swallow a ring: a strong outline in the text colour (element catalog). The glow setting may recolour it. */
+.tactile:not(.talk-key):focus-visible,
+.tactile-flat:focus-visible,
+.tactile:not(input, .talk-key)[data-state='focus'] {
+	outline: 3px solid var(--text);
+	outline-offset: 3px;
+}
 :root:not([data-glow='off']) :focus-visible {
 	outline-color: var(--glow-color);
 	box-shadow: 0 0 calc(var(--glow-r) * 0.8) color-mix(in srgb, var(--glow-color) var(--glow-a), transparent);
