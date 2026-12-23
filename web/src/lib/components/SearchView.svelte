@@ -46,6 +46,7 @@
 	let filterName = $state('');
 	let labelName = $state('');
 	let deletingLabelID = $state<string | null>(null);
+	let deletingFilterID = $state<string | null>(null);
 	let renamingID = $state<string | null>(null);
 	let renameDraft = $state('');
 
@@ -162,6 +163,16 @@
 			if (mine === seq) searching = false;
 		}
 	}
+	const narrowed = $derived(!!(projectID || labelID || status || extraChips.length || activeFilter));
+	/** From "nothing found": keep the words, drop everything that narrows. */
+	async function resetNarrowing() {
+		projectID = labelID = status = '';
+		extra = {};
+		activeFilter = null;
+		searched = false;
+		form?.querySelector('input')?.focus();
+		if (hasCriteria) await attempt(() => run());
+	}
 	async function submit(e: Event) {
 		e.preventDefault();
 		activeFilter = null;
@@ -187,6 +198,7 @@
 	const deleteFilter = (f: SavedFilter) =>
 		attempt(async () => {
 			await workspace.removeFilter(f.id);
+			deletingFilterID = null;
 			if (activeFilter?.id === f.id) activeFilter = null;
 		});
 	const replaceFilter = (u: SavedFilter) => {
@@ -265,7 +277,10 @@
 			{/each}
 		</ul>
 	{/if}
-	{#if searched && !searching && hits.length === 0 && idHits.length === 0}<EmptyState title={t('search.noResults')} icon={SearchIcon} />{/if}
+	{#if searched && !searching && hits.length === 0 && idHits.length === 0}<EmptyState title={t('search.noResults')} icon={SearchIcon}>
+			<p>{t(narrowed ? 'search.noResults.narrowed' : 'search.noResults.hint')}</p>
+			{#if narrowed}<Button variant="outline" size="sm" onclick={resetNarrowing}>{t('search.reset')}</Button>{/if}
+		</EmptyState>{/if}
 	<ul class="flex flex-col gap-2">
 		{#each hits as h (h.kind + h.id)}
 			<li data-testid="search-hit">
@@ -296,13 +311,17 @@
 						<Input class="min-w-0 flex-1 basis-40" bind:value={renameDraft} aria-label={t('search.renameFilter', { name: f.name })} />
 						<Button size="sm" variant="outline" onclick={() => renameFilter(f)}>{t('common.save')}</Button>
 						<Button size="sm" variant="ghost" onclick={() => (renamingID = null)}>{t('common.cancel')}</Button>
+					{:else if deletingFilterID === f.id}
+						<span class="min-w-0 flex-1 basis-40 px-2.5 text-sm [overflow-wrap:anywhere]">{t('search.deleteFilterConfirm', { name: f.name })}</span>
+						<Button size="sm" variant="destructive" onclick={() => deleteFilter(f)}>{t('common.delete')}</Button>
+						<Button size="sm" variant="ghost" onclick={() => (deletingFilterID = null)}>{t('common.cancel')}</Button>
 					{:else}
 						<Button variant="ghost" class="h-auto min-h-9 min-w-0 flex-1 basis-40 justify-start px-2.5 text-left whitespace-normal [overflow-wrap:anywhere]" aria-label={t('search.runFilter', { name: f.name })} onclick={() => applyFilter(f)}>{f.name}</Button>
 						<Button size="sm" variant="ghost" class="text-muted-foreground" aria-label={t('search.renameFilter', { name: f.name })} onclick={() => ((renamingID = f.id), (renameDraft = f.name))}>{t('common.rename')}</Button>
 						{#if hasCriteria}
 							<Button size="sm" variant="ghost" class="text-muted-foreground" aria-label={t('search.overwriteFilter', { name: f.name })} onclick={() => overwriteFilter(f)}>{t('search.overwrite')}</Button>
 						{/if}
-						<Button variant="ghost" size="icon-sm" class="hit-area relative text-muted-foreground" aria-label={t('search.deleteFilter', { name: f.name })} onclick={() => deleteFilter(f)}><X aria-hidden="true" /></Button>
+						<Button variant="ghost" size="icon-sm" class="hit-area relative text-muted-foreground" aria-label={t('search.deleteFilter', { name: f.name })} onclick={() => (deletingFilterID = f.id)}><X aria-hidden="true" /></Button>
 					{/if}
 				</li>
 			{/each}

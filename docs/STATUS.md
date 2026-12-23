@@ -24,7 +24,8 @@
 
 - Nur PWA: `TasksView`, `ProjectsView`, `SearchView`, `InboxView` (und `PlanningView`) nutzen Katalog-Bausteine; alle Funktionen bleiben. Neu: „x von y erledigt“ mit Fortschrittsstrichen bei „Zuletzt“, sichtbare Lade- und Fehlerzustände in Eingang und Projekten.
 - E2E: `web/e2e/lists-design.spec.ts` (vorher rot), Bilder mit `SHOTS=<Ordner> sh scripts/e2e-ci.sh <Image> lists-design:chromium`.
-- Offen: `CalendarView` nicht Teil dieses Auftrags; `Segmented` im Katalog kennt keine Reiter-Rolle und keine Zähler (Segmente sind Katalog-Tasten); gespeicherte Filter löschen ohne Rückfrage (bestand schon vorher).
+- Nach der Abnahme (23.12., Branch `brain/v2-lists-findings`): Fokus der Projektzeilen sichtbar; Rechner ohne zuletzt geöffnetes Projekt zeigt „Deine Projekte“; Ladefehler nur einmal; gespeicherte Filter löschen mit Rückfrage; leerer Eingang und Suche ohne Treffer mit nächstem Schritt; leere Projekte am Handy mit genau einem Anlegen-Weg.
+- Offen: `CalendarView` nicht Teil dieses Auftrags; `Segmented` im Katalog kennt keine Reiter-Rolle und keine Zähler (Segmente sind Katalog-Tasten).
 
 ## 22.12.2026: Neues Design für Kosten, Aktivität, Kalender, Planung, Meilensteine, Abhängigkeiten (`06072E95`, f-e3ae8c78, Branch `brain/v2-reports`; kein Deploy)
 

@@ -39,11 +39,16 @@ for (const { area, path, endpoint } of [
 		release();
 		const failed = page.getByTestId(`${area}-failed`);
 		await expect(failed).toBeVisible();
+		// Said once: the message on top already names the failure.
+		await expect(failed).not.toContainText('Konnte nicht geladen werden');
 		await shot(`${area}-failed`);
 		await page.unroute(endpoint);
 		await failed.getByRole('button', { name: 'Erneut versuchen' }).click();
 		await expect(failed).toBeHidden();
 		await expect(page.getByTestId(`${area}-loading`)).toBeHidden();
+		// An empty page offers exactly one next step.
+		const main = page.getByRole('main');
+		await expect(main.getByRole('button', { name: area === 'inbox' ? 'Aufgabe erstellen' : /Projekt hinzufügen/ })).toHaveCount(1);
 		await shot(`${area}-empty`);
 	});
 }
@@ -53,5 +58,10 @@ test('search: nothing found says so', async () => {
 	await page.getByPlaceholder('Suchen in Titeln, Beschreibungen und Projekten').fill('gibt es nicht');
 	await page.getByRole('button', { name: 'Suchen', exact: true }).click();
 	await expect(page.getByText(/Keine Treffer|Nichts gefunden/)).toBeVisible();
+	await expect(page.getByText('Versuche ein kürzeres oder anderes Wort.')).toBeVisible();
+	await page.getByLabel('Status').selectOption({ index: 1 });
+	await page.getByRole('button', { name: 'Suchen', exact: true }).click();
 	await shot('search-empty');
+	await page.getByRole('button', { name: 'Ohne Einschränkung suchen' }).click();
+	await expect(page.getByLabel('Status')).toHaveValue('');
 });
