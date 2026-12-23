@@ -56,9 +56,9 @@
 	const last = $derived(status?.lastMail ?? null);
 </script>
 
-<div class="bg-card flex flex-col gap-3 rounded-xl border p-4 shadow-card sm:p-5" data-testid="email-settings">
+<div class="surface-module flex flex-col gap-3 rounded-2xl p-4 sm:p-5" data-testid="email-settings">
 	<div>
-		{#if !headed?.().includes(t('email.title'))}<h3 class="text-base font-semibold">{t('email.title')}</h3>{/if}
+		{#if !headed?.().includes(t('email.title'))}<h3 class="label-mono">{t('email.title')}</h3>{/if}
 		<p class="text-muted-foreground text-xs not-first:mt-1">{t('email.intro')}</p>
 	</div>
 

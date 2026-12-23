@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { Card } from '#lib/components/ui/card/index.js';
+	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { tick, untrack, type Snippet } from 'svelte';
 	import { api, ApiError, type OAuthGrant, type Project } from '#lib/api.js';
 	import { auth } from '#lib/auth.svelte.js';
@@ -249,11 +251,11 @@
 	{@const rule = describeRule(g.selection, groupName, projectName)}
 	{@const signIn = signInNotice(g)}
 	{@const dup = duplicates.get(g.id)}
-	<li class="rounded-lg border p-2.5 text-sm" data-testid="oauth-grant" data-grant-id={g.id}>
-		<div class="flex flex-wrap items-center gap-2">
+	<li class="surface-well rounded-xl p-3 text-sm" data-testid="oauth-grant" data-grant-id={g.id}>
+		<div class="mb-2 flex flex-wrap items-center gap-2">
 			<span class={['max-w-full shrink-0 grow break-words', g.revoked && 'text-muted-foreground line-through']} data-testid="oauth-name"><strong>{connectionName(g)}</strong>{#if g.client_name && g.client_name !== connectionName(g)} <span class="text-muted-foreground text-xs">({g.client_name})</span>{/if}</span>
 			{#if dup}
-				<span class="bg-warning-soft text-warning rounded-md px-1.5 py-0.5 text-xs font-medium" data-testid="oauth-duplicate">{t('account.oauth.duplicate')}</span>
+				<Badge variant="warning" data-testid="oauth-duplicate">{t('account.oauth.duplicate')}</Badge>
 			{/if}
 			{#if g.revoked}
 				<span class="text-muted-foreground text-xs" data-testid="oauth-revoked">{t(revocationKey(g))}</span>
@@ -272,12 +274,12 @@
 				<p class="text-warning text-xs" data-testid="oauth-duplicate-text">{t(`account.oauth.duplicate.keep.${dup.reason}`, { count: dup.count, name: connectionName(g) })}</p>
 			{:else}
 				<!-- Round 3 nit 9: the mark stands with its reason, so the actions stay in the first line on the desktop. Nit 5: a never used one says so. -->
-				<p class="text-warning text-xs" data-testid="oauth-duplicate-reason"><span class="mr-1 inline-block rounded-md border border-current px-1.5 font-medium" data-testid="oauth-surplus">{t('account.oauth.duplicate.surplus')}</span>{t(`account.oauth.duplicate.surplus.${surplusReasonKey(dup.reason, g)}`, { when: dup.reason === 'used' ? formatWhen(dup.kept.last_used_at) : createdLabel(dup.kept.created_at) })}</p>
+				<p class="text-warning text-xs" data-testid="oauth-duplicate-reason"><Badge variant="outline" class="mr-1" data-testid="oauth-surplus">{t('account.oauth.duplicate.surplus')}</Badge>{t(`account.oauth.duplicate.surplus.${surplusReasonKey(dup.reason, g)}`, { when: dup.reason === 'used' ? formatWhen(dup.kept.last_used_at) : createdLabel(dup.kept.created_at) })}</p>
 			{/if}
 		{/if}
 		{#if g.revoked && g.brain_revocation}
 			{@const rv = g.brain_revocation}
-			<div class="border-destructive/40 bg-destructive/5 mt-1 flex flex-col gap-1.5 rounded-lg border px-3 py-2" data-testid="oauth-brain-revoked">
+			<div class="bg-destructive/10 mt-1 flex flex-col gap-1.5 rounded-xl px-3 py-2" data-testid="oauth-brain-revoked">
 				<p class="font-semibold">{t('account.oauth.brainRevoked', { when: formatWhen(rv.at) })}</p>
 				<p class="text-xs">{t('account.oauth.brainRevoked.text')}</p>
 				{#if rv.quote}
@@ -301,7 +303,7 @@
 		{#if !g.revoked && g.brain_change}
 			{@const ch = g.brain_change}
 			{@const view = brainChangeView(ch, projects)}
-			<div class="border-ui-accent/45 bg-ui-accent/5 mt-1 flex flex-col gap-1 rounded-lg border px-3 py-2" data-testid="oauth-brain-change" data-kind={ch.kind}>
+			<div class="bg-ui-accent/10 mt-1 flex flex-col gap-1 rounded-xl px-3 py-2" data-testid="oauth-brain-change" data-kind={ch.kind}>
 				<p class="font-semibold">{t(ch.kind === 'connection.created' ? 'account.oauth.brainCreated' : 'account.oauth.brainChanged', { when: formatWhen(ch.at) })}</p>
 				{#if view.added.length > 0}<p class="text-xs break-words" data-testid="oauth-change-added">{t('account.oauth.brainChanged.added')} <strong class="bg-ui-accent/15 rounded px-1">{view.added.join(', ')}</strong></p>{/if}
 				{#if view.scopes.length > 0}<p class="text-xs break-words" data-testid="oauth-change-scopes">{t('account.oauth.brainChanged.scopes', { scopes: quoteList(view.scopes) })}</p>{/if}
@@ -312,7 +314,7 @@
 				{/if}
 				{#if ch.undoable && undoAsk === ch.audit_id}
 					{@const ask = undoConfirmKey(ch.kind)}
-					<div class="border-destructive/40 flex flex-col gap-2 rounded-lg border px-3 py-2" role="group" aria-labelledby="oauth-undo-ask-{ch.audit_id}" data-testid="oauth-undo-confirm">
+					<div class="surface-module flex flex-col gap-2 rounded-xl px-3 py-2" role="group" aria-labelledby="oauth-undo-ask-{ch.audit_id}" data-testid="oauth-undo-confirm">
 						<p class="text-sm" id="oauth-undo-ask-{ch.audit_id}">{ask ? t(ask, { name: connectionName(g) }) : ''}</p>
 						<span class="flex flex-wrap gap-2">
 							<Button size="sm" variant="destructive" class="min-h-11 sm:min-h-8" disabled={undoBusy !== null} onclick={() => undo(ch.audit_id, ch.kind, g.id)} data-testid="oauth-undo-yes">{t('brainMandate.undo.created.yes')}</Button>
@@ -352,7 +354,7 @@
 		{#if rule}<p class="text-xs font-medium break-words" data-testid="oauth-rule">{t(rule.key, { groups: rule.groups, excluded: rule.excluded })}</p>{/if}
 		<p class="text-muted-foreground text-xs break-words" data-testid="oauth-projects">
 			{#if entries.entries.some((e) => e.isNew)}
-				{t('account.oauth.projects', { names: '' })}{#each entries.entries as e, i (e.id)}{i > 0 ? ', ' : ''}{#if e.isNew}<strong class="text-foreground">{e.name}</strong> <span class="border-ui-accent/45 text-ui-accent-ink rounded border px-1 text-[10px] font-semibold" data-testid="oauth-project-new">{t('account.oauth.newProject')}</span>{:else}{e.name}{/if}{/each}
+				{t('account.oauth.projects', { names: '' })}{#each entries.entries as e, i (e.id)}{i > 0 ? ', ' : ''}{#if e.isNew}<strong class="text-foreground">{e.name}</strong> <Badge variant="outline" class="border-ui-accent px-1.5 py-0" data-testid="oauth-project-new">{t('account.oauth.newProject')}</Badge>{:else}{e.name}{/if}{/each}
 			{:else}
 				{t('account.oauth.projects', { names: entries.entries.map((e) => e.name).join(', ') || (entries.unknown > 0 ? '–' : t('account.oauth.noProjects')) })}
 			{/if}{#if entries.unknown > 0} ({t('account.oauth.unknownProjects', { count: entries.unknown })}){/if}
@@ -380,10 +382,10 @@
 	</li>
 {/snippet}
 
-<div class="bg-card flex flex-col gap-3 rounded-xl border p-4 shadow-card sm:p-5" data-testid="oauth-grants" bind:this={rootEl}>
+<div class="surface-module flex flex-col gap-3 rounded-2xl p-4 sm:p-5" data-testid="oauth-grants" bind:this={rootEl}>
 	{#if shownRequests.length > 0}
 		<section class="flex flex-col gap-2" aria-labelledby="oauth-requests-title" data-testid="oauth-requests">
-			<h4 id="oauth-requests-title" class="text-sm font-semibold" data-state={section}>{section === 'waiting' ? t('account.oauth.requests') : t('account.oauth.requests.decided')}</h4>
+			<h4 id="oauth-requests-title" class="label-mono" data-state={section}>{section === 'waiting' ? t('account.oauth.requests') : t('account.oauth.requests.decided')}</h4>
 			{#if section === 'waiting'}<p class="text-muted-foreground text-xs">{t('account.oauth.requests.hint')}</p>{/if}
 			{#each shownRequests as r (r.id)}
 				<ConfirmationCard item={asConfirmation(r)} outcome={decided[r.id] ?? null} ondecided={onDecided} />
@@ -399,7 +401,7 @@
 			<Button size="sm" variant="outline" class="min-h-11 sm:min-h-8" onclick={retry}>{t('brainMandate.retry')}</Button>
 		</div>
 	{:else if !answered}
-		<p class="text-muted-foreground text-sm" role="status" data-testid="oauth-loading">{t('common.loading')}</p>
+		<Card loading data-testid="oauth-loading" />
 	{:else if grants.length === 0}
 		<p class="text-muted-foreground text-sm">{t('account.oauth.empty')}</p>
 	{/if}
