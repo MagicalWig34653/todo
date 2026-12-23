@@ -26,7 +26,7 @@ interface Mandate { grantID: string; allowDeletionRequests: boolean; active: boo
 const mandate = async () => (((await (await page.request.get('/v1/settings/brain-mandate')).json()) as { mandates: Mandate[] }).mandates)[0];
 const audit = async () => ((await (await page.request.get('/v1/settings/brain-mandate/audit')).json()) as { items: { kind: string; quote: string }[] }).items;
 const listing = () => mcpCall(mcpApi, brain.token, 'list_deletion_requests', {});
-const switchBox = () => page.getByRole('checkbox', { name: `Löschanträge für „${NAME}“` });
+const switchBox = () => page.getByRole('switch', { name: `Löschanträge für „${NAME}“` });
 
 async function openPage() {
 	await page.goto('/settings/brain-mandate');

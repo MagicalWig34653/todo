@@ -4,9 +4,17 @@
 
 Zweig `brain/v2-for-you` (Stand in [STATUS](STATUS.md)). Die Ampel nutzt `Status` aus dem Katalog. Weiter: betroffene und volle E2E, Bilder neu, Merge von PR #256.
 
+## Checkpoint 23.12.2026 – Design v2, Einstellungen und Zugriff (`D4415A81`, f-55fc57ff)
+
+PR [#264](https://github.com/MagicalWig34653/todo/pull/264) mit main zusammengeführt und gemergt; kein Server-Deploy. Volle E2E (GitHub Actions, ubuntu-24.04, Image aus dem Branch, Stand `cd427ba6`, Lauf 51267757244): 190 Läufe, 9 rot; dieselben 9 sind auf main ohne den PR rot (Vergleichslauf 51274604865). `deploy-variant-a` grün.
+
+- Auf main offen (nicht Teil dieser Karte): `menus-and-modes` (3 Browser), `brain-channel`, `attachment-upload`, `for-you`, `sidebar-attention`, `analysis-pages` (Aktivität, Fehlerzustand), `pipeline-overview:webkit`. Die meisten erwarten noch `/for-you` als Startseite (seit PR #269).
+- „Docker publish“ auf main hat für die letzten Merges kein Image gebaut (CI-Läufe wurden durch schnelle Folge-Merges abgebrochen), daher lief auch `e2e.yml` dort nicht.
+- Folgt: `AppearanceSettings` (Karte `0CD494CB`; das Farbschema läuft am Handy seitlich über), runde Ankreuzfelder im Katalog (Karte `92A55DE9`), zwei Namen für die eigene Rolle beim Freigeben (B8).
+
 ## Checkpoint 22.12.2026 – Plätze/Jetzt/Brain/Fluss/Agenten im neuen Stil (`6C4D0654`, f-72ded959)
 
-Zweig `brain/v2-seats` (enthält `brain/v2-catalog`). Weiter: betroffene E2E, volle E2E, PR, CI, Merge, E2E auf `main`; kein Deploy.
+Erledigt: PR #271 gemergt (`a5b4cca0`), kein Deploy. CI auf `main` grün (`67d3364e`); voller E2E-Lauf dort (51265197134): alle Specs dieser Seiten grün. Rot sind `menus-and-modes`, `for-you`, `attachment-upload`, `brain-channel` (neue Startseite „Übersicht“, `6D4BB1C9`), `analysis-pages`, `assistant-chat`, `sidebar-attention`, `settings-pages` (andere Aufträge). Offen: Review durch Lino.
 
 ## Checkpoint 22.12.2026 – Katalogbausteine (`92A55DE9`, f-04a811c8)
 

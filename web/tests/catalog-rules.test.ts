@@ -19,8 +19,17 @@ const FOR_YOU = [
 		(name) => `overview/${name}`
 	)
 ].map((name) => `lib/components/${name}.svelte`);
+// Settings, teams, sharing and access (card D4415A81). AppearanceSettings follows once the overview branch is merged.
+const SETTINGS_PAGES = [
+	'SettingsView', 'AccessOverview', 'TeamsView', 'SharingPanel', 'NotificationSettings', 'EmailSettings', 'OAuthGrants'
+]
+	.map((name) => `lib/components/${name}.svelte`)
+	.concat(
+		(readdirSync(new URL('lib/components/settings/', src)) as string[]).filter((f) => f.endsWith('.svelte')).map((f) => `lib/components/settings/${f}`)
+	);
 const REBUILT = [
 	'routes/catalog/+page.svelte',
+	...SETTINGS_PAGES,
 	...FOR_YOU,
 	'lib/components/dashboard/DashboardView.svelte',
 	'lib/components/dashboard/DashboardWidget.svelte',
@@ -86,11 +95,25 @@ describe('rebuilt pages use the catalog only', () => {
 	});
 });
 
+// Modules, wells and section labels come from the catalog and the surface utilities, not from a page's own box.
+it.each(SETTINGS_PAGES)('%s draws no card of its own and no orange text link', (page) => {
+	expect(read(page)).not.toMatch(/\bbg-card\b|\bshadow-card\b|\btext-ui-accent-ink\b/);
+});
+
 it('no catalog component carries a fixed colour', () => {
 	const offenders = (readdirSync(new URL('lib/components/ui/', src), { recursive: true }) as string[])
 		.filter((file) => /\.(svelte|ts)$/.test(file))
 		.filter((file) => FIXED_COLOUR.test(read(`lib/components/ui/${file}`)));
 	expect(offenders).toEqual([]);
+});
+
+it.each(SETTINGS_PAGES)('%s never shows loading as a bare text', (page) => {
+	expect(read(page)).not.toMatch(/>\s*\{t\('common\.loading'\)\}\s*</);
+});
+
+// An option that applies at once is a switch: the catalog checkbox looks like a choice dot at this radius.
+it.each(['bm-auto-switch', 'bm-deletions-switch'])('%s is a switch', (id) => {
+	expect(read('lib/components/settings/ConnectionsPage.svelte')).toMatch(new RegExp(`<Switch [^\\n]*data-testid="${id}"`));
 });
 
 it('the catalog offers every building block', () => {
@@ -111,4 +134,12 @@ it.each(['docs/GESTALTUNG.md', 'CLAUDE.md'])('%s states the catalog rule', (file
 
 it('the calendar names a deadline by its date, not as an age (a deadline ahead read "just now")', () => {
 	expect(read('lib/components/CalendarView.svelte')).not.toMatch(/<Timestamp value=\{e\.dueAt\}/);
+});
+
+it('the calendar week has room for its all-day label at 12 px ("Ganztägig" was cut off)', () => {
+	expect(read('lib/components/CalendarView.svelte')).toContain("'4.25rem repeat(7,");
+});
+
+it.each(['CostsView', 'ActivityView'])('%s gives the heading the full width below 1024 px (a tablet broke it mid-word)', (name) => {
+	expect(read(`lib/components/${name}.svelte`)).toContain('sm:max-lg:[&_header]:flex-col');
 });

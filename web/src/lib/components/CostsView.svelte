@@ -79,7 +79,7 @@
 	});
 </script>
 
-<div class="min-w-0" data-testid="costs-view">
+<div class="min-w-0 sm:max-lg:[&_header]:flex-col sm:max-lg:[&_header]:items-start" data-testid="costs-view">
 	<PageHeader title={t('usage.title')} description={t('usage.hint')} testid="view-heading">
 		{#snippet actions()}
 			<div data-testid="costs-range">

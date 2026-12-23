@@ -1,8 +1,9 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { inboxTasks } from '#lib/counts.js';
+	import { cardDetail } from '#lib/cardDetail.svelte.js';
 	import { t } from '#lib/i18n/index.js';
-	import { attempt } from '#lib/notice.svelte.js';
+	import { attempt, notice } from '#lib/notice.svelte.js';
 	import { workspace } from '#lib/workspace.svelte.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Card } from '#lib/components/ui/card/index.js';
@@ -29,9 +30,11 @@
 	<Explainer text={t('inbox.hint')} />
 	{#if items.length === 0}
 		<!-- Before the first answer an empty list says nothing: show placeholders, not "empty". -->
-		{#if workspace.tasksLoaded}<EmptyState title={t('inbox.empty')} icon={Inbox} />{:else if failed}
+		{#if workspace.tasksLoaded}<EmptyState title={t('inbox.empty')} icon={Inbox}>
+				<Button variant="outline" size="sm" onclick={() => cardDetail.openDraft()} data-testid="inbox-empty-add">{t('draft.open')}</Button>
+			</EmptyState>{:else if failed}
 			<div class="surface-well flex flex-wrap items-center gap-3 rounded-2xl px-4 py-3 text-sm" role="alert" data-testid="inbox-failed">
-				<span>{t('common.loadFailed')}</span>
+				{#if !notice.text}<span>{t('common.loadFailed')}</span>{/if}
 				<Button variant="outline" size="sm" onclick={load}>{t('common.retry')}</Button>
 			</div>
 		{:else}

@@ -99,6 +99,7 @@ test('tasks: the list shows a placeholder while it loads and a retry when it fai
 	await page.getByRole('tab', { name: 'Als Nächstes' }).click();
 	const failed = page.getByTestId('planning-failed');
 	await expect(failed).toContainText('Konnte nicht geladen werden.');
+	await expect(page.getByText('Etwas ist schiefgelaufen', { exact: false })).toHaveCount(0);
 	await expect(page.getByText('Nichts offen, das nicht blockiert ist.')).toHaveCount(0);
 	await page.unroute('**/v1/planning/up-next**');
 	await failed.getByRole('button', { name: 'Erneut versuchen' }).click();

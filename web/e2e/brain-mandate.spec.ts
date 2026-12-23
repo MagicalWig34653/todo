@@ -548,7 +548,8 @@ test('labels, live regions and layout: every control has a name; mobile and dark
 	// Every list button says which connection it acts on.
 	for (const b of await page.getByTestId('bm-edit').all()) await expect(b).toHaveAccessibleName(/Vollmacht-Umfang von „.+“ ändern/);
 	for (const b of await page.getByTestId('bm-switch').all()) await expect(b).toHaveAccessibleName(/Vollmacht für „.+“/);
-	const small: Locator[] = [page.getByTestId('bm-switch').first(), page.getByTestId('bm-edit').first()];
+	// The tap target of the switch is its label.
+	const small: Locator[] = [page.getByTestId('bm-switch').first().locator('..'), page.getByTestId('bm-edit').first()];
 	await mobile();
 	await noOverflow('final mobile');
 	for (const l of small) if (await l.count()) expect((await l.boundingBox())!.height).toBeGreaterThanOrEqual(32);

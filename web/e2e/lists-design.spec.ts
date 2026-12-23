@@ -45,6 +45,18 @@ test.afterAll(async () => {
 	await page?.context().close();
 });
 
+test('without a recently opened project the desktop page lists the projects, and focus is visible', async () => {
+	await page.setViewportSize({ width: 1280, height: 860 });
+	await page.goto('/projects');
+	const row = page.getByRole('region', { name: 'Deine Projekte' }).getByRole('button', { name: /Vereinsfest/ });
+	await expect(row).toBeVisible();
+	await page.getByTestId('view-heading').click();
+	for (let i = 0; i < 40 && !(await row.evaluate((el) => el === document.activeElement)); i++) await page.keyboard.press('Tab');
+	await expect(row).toBeFocused();
+	await expect(row).toHaveCSS('outline-style', 'solid');
+	if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/focus-desktop-light.png` });
+});
+
 test('project overview shows how far each recent project is', async () => {
 	await page.setViewportSize({ width: 1280, height: 860 });
 	await page.goto(`/project/${projectID}`);
@@ -79,6 +91,20 @@ test('a search hit is one module that opens the task', async () => {
 	await hit.getByRole('button', { name: /Warenkorb bauen/ }).click();
 	await expect(page.getByTestId('card-dialog')).toBeVisible();
 	await page.keyboard.press('Escape');
+});
+
+test('a saved filter is only deleted after asking', async () => {
+	await page.goto('/search');
+	await page.getByPlaceholder('Suchen in Titeln, Beschreibungen und Projekten').fill('Warenkorb');
+	await page.getByLabel('Name des Filters').fill('Mein Filter');
+	await page.getByRole('button', { name: 'Als Filter speichern' }).click();
+	const saved = page.getByTestId('saved-filter').filter({ hasText: 'Mein Filter' });
+	await saved.getByRole('button', { name: 'Filter Mein Filter löschen' }).click();
+	await expect(saved).toContainText('Filter „Mein Filter“ löschen?');
+	await saved.getByRole('button', { name: 'Abbrechen' }).click();
+	await saved.getByRole('button', { name: 'Filter Mein Filter löschen' }).click();
+	await saved.getByRole('button', { name: 'Löschen', exact: true }).click();
+	await expect(saved).toHaveCount(0);
 });
 
 test('pictures of the four pages', async () => {
