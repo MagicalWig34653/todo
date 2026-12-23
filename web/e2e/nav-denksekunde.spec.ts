@@ -362,6 +362,8 @@ test('a card that is gone does not stay on screen from the last visit', async ()
 	await expect(page.getByRole('dialog')).toContainText('Kies drunter');
 	await page.keyboard.press('Escape');
 	await expect(page.getByRole('dialog')).toHaveCount(0);
+	// The window's own reads are done: one still on its way from before the deletion would be joined by the next opening.
+	await page.waitForTimeout(2_000);
 	const projects = await (await page.request.get('/v1/projects')).json();
 	const garden = (projects.items ?? projects).find((p: { name: string }) => p.name === 'Gartenhaus').id;
 	const tasks = await (await page.request.get(`/v1/tasks?projectID=${garden}`)).json();

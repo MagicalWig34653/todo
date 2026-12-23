@@ -111,6 +111,8 @@
 	/** Chosen once the first answer is there and only changed by the person afterwards. */
 	let chosen = $state<Segment | null>(seen?.mine ? defaultSegment(forMeCount(seen.mine, minePlans(seen.needs, seen.mine))) : null);
 	const segment = $derived<Segment>(mine ? (chosen ?? 'all') : 'all');
+	/** The last view's default only paints the first frame: the first fresh answer decides, unless the person picked. */
+	let settled = false;
 	/** The open questions and pending reviews behind the cards of "Alle": who they are for and who may decide. */
 	let questions = $state<Question[]>(seen?.questions ?? []);
 	let reviews = $state<Review[]>(seen?.reviews ?? []);
@@ -191,7 +193,10 @@
 			if (!sameList(questions, qs)) questions = qs;
 			if (!sameList(reviews, rs)) reviews = rs;
 			if (own !== undefined && JSON.stringify(own && { ...own, generatedAt: '' }) !== JSON.stringify(mine && { ...mine, generatedAt: '' })) mine = own;
-			if (own) chosen ??= defaultSegment(forMeCount(own, minePlans(page.needsYou, own)));
+			if (own && !settled) {
+				chosen = defaultSegment(forMeCount(own, minePlans(page.needsYou, own)));
+				settled = true;
+			}
 			adopt(page);
 			unsupported = false;
 			rememberView('forYou', { needs, needsTotal, confirmations, bundles, accessRequests, posts, next, mine, questions, reviews } satisfies Shown, stamp);
@@ -433,7 +438,7 @@
 							label={t('forYou.segment')}
 							options={(['mine', 'all'] as const).map((id) => ({ value: id, label: t(`forYou.segment.${id}`) }))}
 							value={segment}
-							onchange={(id) => (chosen = id)}
+							onchange={(id) => ((chosen = id), (settled = true))}
 						/>
 					{/if}
 				</div>

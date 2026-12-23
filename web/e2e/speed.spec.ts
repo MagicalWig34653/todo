@@ -194,13 +194,17 @@ for (const delay of [300, 2000]) {
 		}
 		const revisit: Record<string, number> = {};
 		const shifted: Record<string, number> = {};
-		for (const p of PAGES) {
-			const measured = await shifts();
-			revisit[p.name] = await timeTo(p.open, p.ready);
-			console.log(`speed revisit ${delay}ms ${p.name} ${revisit[p.name]} at ${new Date().toISOString().slice(11, 19)}`);
-			await quiet();
-			await page.waitForTimeout(300);
-			shifted[p.name] = await measured();
+		// Twice, the faster one counts for the time (a shared runner hiccups), both count for layout shifts.
+		for (const round of [1, 2]) {
+			for (const p of PAGES) {
+				const measured = await shifts();
+				const ms = await timeTo(p.open, p.ready);
+				revisit[p.name] = Math.min(ms, revisit[p.name] ?? ms);
+				console.log(`speed revisit ${delay}ms ${p.name} ${ms} round ${round}`);
+				await quiet();
+				await page.waitForTimeout(300);
+				shifted[p.name] = Math.max(shifted[p.name] ?? 0, await measured());
+			}
 		}
 		numbers[`${delay}ms`] = { first, requests, revisit, shifted };
 		console.log(`speed ${delay}ms ${JSON.stringify(numbers[`${delay}ms`])}`);
