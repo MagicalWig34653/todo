@@ -2,9 +2,12 @@
  * Long lists draw only what a person can reach soon (card 2ECC9F8C: a project with 1500 cards). The first `PAGE` entries
  * are rendered; more follow as the end comes near. Entries in `keep` (just added) are always rendered.
  */
-export const PAGE = 60;
-/** A board lane shows about a dozen cards, and a card costs more than a line: several lanes of 60 took over 100 ms to draw. */
-export const LANE_PAGE = 30;
+/**
+ * Small enough that drawing the next step is no visible stall: 60 lines at once took a throttled phone 233 to 267 ms in one
+ * frame, and several board lanes of 60 took over 100 ms. 30 still fill more than the screen and the margin ahead of it.
+ */
+export const PAGE = 30;
+export const LANE_PAGE = PAGE;
 
 export function firstOf<T extends { id: string }>(items: readonly T[], limit: number, keep?: ReadonlySet<string>): T[] {
 	if (items.length <= limit) return items as T[];
