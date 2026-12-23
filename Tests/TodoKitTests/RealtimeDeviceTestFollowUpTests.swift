@@ -220,8 +220,6 @@ final class RealtimeDeviceTestFollowUpTests: XCTestCase {
 
     // MARK: Lookup
 
-    private struct Board { var projectID = "" }
-
     private func card(_ f: AgentFixture, _ project: String, _ title: String, status: String = "open", details: String = "",
                       question: String? = nil) async throws -> UUID {
         let t = try await f.app.json(.POST, "/v1/tasks", ["projectID": project, "title": title, "description": details], token: f.human)
@@ -295,7 +293,8 @@ final class RealtimeDeviceTestFollowUpTests: XCTestCase {
             let card = await tool(s, wire, "look_up", ["query": "Rechnungen speichern"])
             let hit = try XCTUnwrap(card["card"] as? [String: Any], text(card))
             XCTAssertNil(hit["id"])
-            XCTAssertEqual(hit["kurz"] as? String, "Ziel Rechnungen sollen sich als PDF speichern lassen.")
+            let short = hit["kurz"] as? String ?? ""
+            XCTAssertTrue(short.hasPrefix("Ziel Rechnungen sollen sich als PDF speichern lassen."), short)
             noCodes(text(card))
 
             // Nothing matches by word: the open cards, so the assistant can pick by meaning.

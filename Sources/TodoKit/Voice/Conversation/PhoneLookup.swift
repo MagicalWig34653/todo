@@ -68,7 +68,8 @@ struct PhoneLookup {
         let wantsDone = has(Self.doneStems, asked) || has(Self.doneStems, heard)
         // A card named by its whole title is asked for explicitly, finished or not.
         if !asked.isEmpty, let exact = tasks.first(where: { BrainResponder.words($0.title) == asked }) {
-            return ["card": try await card(exact)]
+            let described = try await card(exact)
+            return ["card": described]
         }
         let wanted = asked.filter { !Self.filler.contains($0) }
         let named = wanted.isEmpty ? nil : projects.sorted { $0.name.count < $1.name.count }
@@ -97,7 +98,10 @@ struct PhoneLookup {
         var hits = matches(pool, deep: false)
         if hits.isEmpty { hits = matches(pool, deep: true) }
         if hits.isEmpty { hits = matches(tasks, deep: false) }
-        if hits.count == 1 { return ["card": try await card(hits[0])] }
+        if hits.count == 1 {
+            let described = try await card(hits[0])
+            return ["card": described]
+        }
         if !hits.isEmpty {
             return ["matches": hits.prefix(5).map { t in
                 ["titel": name(t), "projekt": projectName(t.projectID), "status": CardLookup.status[t.status] ?? t.status] }]
