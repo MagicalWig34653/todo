@@ -2,6 +2,7 @@ import { expect, test, type Page, type Request } from './support/systemprotokoll
 import { connect } from './support/oauth';
 import { signedInPage } from './support/session';
 import { waitForStableVisuals } from './support/visuals';
+import { inProjectMenu } from './support/project';
 
 // UX step 6 (card CA6A7FE4): ten settings pages, "Agenten-Zugriff", old addresses jump to their section.
 // Needs a fresh backend database: scripts/web-check.sh settings-pages
@@ -516,7 +517,7 @@ test('pictures', async ({ browser }) => {
 			await settled();
 			await picture('team', 'Teams & Freigaben, Team gewählt', 'gewähltes Team als gefüllte Taste, Mitglieder in eingelassenen Zeilen.');
 			await page.goto(`/project/${projectID}`);
-			await page.getByTestId('share-open').click();
+			await (await inProjectMenu(page, 'share-open')).click();
 			await expect(page.getByTestId('share-dialog').getByTestId('grant').first()).toBeVisible();
 			await waitForStableVisuals(page);
 			await picture('freigeben', 'Projekt › Freigeben', 'Personen, Hinzufügen-Feld und Rollen im neuen Stil.');

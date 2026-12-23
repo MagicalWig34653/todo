@@ -3,12 +3,12 @@
 	import { api, type Project } from '#lib/api.js';
 	import { t } from '#lib/i18n/index.js';
 	import { ui } from '#lib/ui.svelte.js';
-	import { Button } from '#lib/components/ui/button/index.js';
 	import Avatar from './app/Avatar.svelte';
+	import MenuItem from './app/MenuItem.svelte';
 	import UserPlus from '@lucide/svelte/icons/user-plus';
 
-	/** "Teilen" button of the project header: avatar stack of the people involved plus their number; opens the share dialog. */
-	let { project, onshare }: { project: Project; onshare: (p: Project) => void } = $props();
+	/** "Teilen" in the project menu: avatar stack of the people involved plus their number; opens the share dialog. */
+	let { project, onshare }: { project: Project; onshare: () => void } = $props();
 
 	let rows = $state<AccessRow[]>([]);
 	/** Only the newest request may publish its result (an older, slower response must not overwrite newer grants). */
@@ -40,22 +40,14 @@
 	const count = $derived(Math.max(people.length, 1));
 </script>
 
-<Button
-	variant="outline"
-	size="sm"
-	class="gap-2"
-	data-testid="share-open"
-	title={t('share.buttonTitle')}
-	aria-label={`${t('share.button')}, ${t('share.count', { count })}`}
-	onclick={() => onshare(project)}
->
-	{#if shown.length > 0}
-		<span class="flex -space-x-2" data-testid="share-avatars">
-			{#each shown as p (p.id)}<Avatar name={p.name} team={p.team} size="sm" />{/each}
-		</span>
-	{:else}
-		<UserPlus aria-hidden="true" />
-	{/if}
-	<span>{t('share.button')}</span>
-	<span class="bg-muted text-muted-foreground rounded-full px-1.5 text-xs font-semibold" data-tabular data-testid="share-count">{count}</span>
-</Button>
+<MenuItem testid="share-open" title={t('share.buttonTitle')} onclick={onshare}>
+	<UserPlus class="size-4" aria-hidden="true" />{t('share.button')}
+	<span class="ml-auto flex items-center gap-1.5">
+		{#if shown.length > 0}
+			<span class="flex -space-x-2" data-testid="share-avatars" aria-hidden="true">
+				{#each shown as p (p.id)}<Avatar name={p.name} team={p.team} size="sm" />{/each}
+			</span>
+		{/if}
+		<span class="text-text-2 font-mono text-xs" data-testid="share-count" title={t('share.count', { count })}>{count}<span class="sr-only"> {t('share.people')}</span></span>
+	</span>
+</MenuItem>

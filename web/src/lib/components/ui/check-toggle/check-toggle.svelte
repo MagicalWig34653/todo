@@ -11,7 +11,7 @@
 		...rest
 	}: HTMLButtonAttributes & { checked: boolean; priority?: number } = $props();
 
-	const ring = $derived(priority >= 3 ? 'border-destructive' : priority === 2 ? 'border-warning' : priority === 1 ? 'border-ui-accent' : 'border-muted-foreground/50');
+	const ring = $derived(priority >= 3 ? 'border-destructive' : priority === 2 ? 'border-warning' : priority === 1 ? 'border-foreground' : 'border-muted-foreground/50');
 </script>
 
 <button
@@ -20,7 +20,7 @@
 	class={cn(
 		'hit-area tactile-flat relative inline-flex size-[18px] shrink-0 items-center justify-center rounded-full border-2 hover:bg-accent data-[state=hover]:bg-accent disabled:opacity-50',
 		ring,
-		checked && 'bg-ui-accent border-ui-accent text-ui-accent-foreground',
+		checked && 'bg-tick-on border-tick-on text-card',
 		className
 	)}
 	aria-pressed={checked}

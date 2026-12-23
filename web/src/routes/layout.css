@@ -10,7 +10,7 @@
 
 /*
  * The semantic names used by the components (shadcn-svelte) map to the Todolino tokens in lib/theme/tokens.css.
- * Accent = --ui-accent*, used for the active navigation entry, primary calls to action and focus.
+ * Accent = --ui-accent*: orange belongs to the talk key; keys, checks and focus use the text colour.
  */
 /*
  * Layout, not colour: the phone's home bar and the extra height of the line above the tab bar when the numbers are not
@@ -19,7 +19,7 @@
 html {
 	--safe-bottom: env(safe-area-inset-bottom, 0px);
 	/* Phone: room the day strip and the floating bar take beyond a plain tab bar. */
-	--dock-extra: 5.25rem;
+	--dock-extra: 4.9rem;
 	--tabbar-extra: var(--dock-extra);
 	/* Dot font, only for large figures and page titles (from about 32 px). Missing characters fall back to Geist. */
 	--font-dot: 'Doto Variable', 'Geist Variable', ui-sans-serif, system-ui, sans-serif;
@@ -43,7 +43,7 @@ html {
 	--destructive: var(--bad);
 	--border: var(--line);
 	--input: var(--line-strong);
-	--ring: var(--ui-accent);
+	--ring: var(--text);
 	--sidebar: var(--sunken);
 	--sidebar-foreground: var(--text);
 	--sidebar-border: var(--line);
@@ -68,7 +68,7 @@ html {
 }
 
 .dark {
-	--ring: var(--ui-accent);
+	--ring: var(--text);
 	--ui-accent: var(--accent-default);
 	--ui-accent-foreground: #000000;
 	--ui-accent-ink: #ff7931;
@@ -223,6 +223,11 @@ html {
 	background-image: linear-gradient(180deg, var(--key-top), var(--key-bottom));
 }
 
+/* A list that scrolls inside its box fades out at the lower edge instead of being cut. */
+@utility scroll-fade {
+	mask-image: linear-gradient(to top, transparent, #000 1rem);
+}
+
 /* Dotted rule above a row, in the colour of the text around it (module or dark screen). */
 @utility rule-dotted {
 	background: radial-gradient(circle, color-mix(in srgb, currentColor 35%, transparent) 0.9px, transparent 1.1px) 0 0 / 5px 2px repeat-x;
@@ -234,8 +239,7 @@ html {
 	font-size: 0.75rem;
 	line-height: 1rem;
 	font-weight: 500;
-	letter-spacing: 0.08em;
-	text-transform: uppercase;
+	letter-spacing: 0.04em;
 	color: var(--muted-foreground);
 }
 
@@ -321,7 +325,7 @@ input[data-slot='checkbox']:checked {
 
 /*
  * Glow ("Leuchteffekt"): <html data-glow="off|subtle|medium|strong">. --glow-color is set by lib/theme.svelte.ts from the accent.
- * Halos only decorate primary actions, the active navigation entry and keyboard focus; they never change text colours.
+ * Halos only decorate primary actions; they never change text or focus colours.
  */
 :root {
 	--glow-color: var(--ui-accent);
@@ -343,16 +347,12 @@ input[data-slot='checkbox']:checked {
 :root:not([data-glow='off']) .glow-accent {
 	box-shadow: 0 0 var(--glow-r) color-mix(in srgb, var(--glow-color) var(--glow-a), transparent);
 }
-/* Keys carry shadows that swallow a ring: a strong outline in the text colour (element catalog). The glow setting may recolour it. */
+/* Keys carry shadows that swallow a ring: a strong outline in the text colour (element catalog). */
 .tactile:not(.talk-key):focus-visible,
 .tactile-flat:focus-visible,
 .tactile:not(input, .talk-key)[data-state='focus'] {
 	outline: 3px solid var(--text);
 	outline-offset: 3px;
-}
-:root:not([data-glow='off']) :focus-visible {
-	outline-color: var(--glow-color);
-	box-shadow: 0 0 calc(var(--glow-r) * 0.8) color-mix(in srgb, var(--glow-color) var(--glow-a), transparent);
 }
 
 /* Reduced transparency: in-app switch (data-transparency) or the system setting; blurred surfaces become opaque. */
@@ -397,7 +397,7 @@ input[data-slot='checkbox']:checked {
 	--muted-foreground: var(--text-2);
 	background: linear-gradient(180deg, var(--device-top), var(--device-bottom)) var(--device-bottom);
 	box-shadow: var(--device-edge);
-	border-radius: 1.5rem;
+	border-radius: 1.625rem;
 }
 .device-well {
 	--accent: var(--device-well-hover);
@@ -415,7 +415,7 @@ input[data-slot='checkbox']:checked {
 /* An outline, not a ring: the key and well shadows would swallow a box-shadow ring. */
 .device button:focus-visible,
 .device a:focus-visible {
-	outline: 2px solid var(--ui-accent-ink);
+	outline: 2px solid var(--text);
 	outline-offset: 2px;
 }
 /* The talk key is a round push button in a fixed orange (components/ui/talk-key); it moves like every key (`tactile`). */
@@ -447,35 +447,91 @@ input[data-slot='checkbox']:checked {
 .talk-key:disabled .talk-cap {
 	filter: grayscale(1) opacity(0.6);
 }
-/* The current entry is a raised key; its symbol carries the accent. */
+/* The current entry is a raised key, symbol and word in text colour (orange belongs to the talk key alone). */
 .device .nav-row[aria-current='page'] {
 	background: var(--device-key);
 	box-shadow: var(--device-key-shadow);
 	font-weight: 600;
 }
-.device .nav-row[aria-current='page'] svg {
-	color: var(--ui-accent-ink);
-}
-
-/* Phone: on a low screen (landscape) the day strip makes room for the page. */
-@media (max-height: 560px) {
-	:root {
-		--dock-extra: 1.5rem;
-	}
-	.phone-dock-day {
-		display: none;
-	}
-}
-/* In dark a raised key alone barely stands out: lighter than the body and marked with a bar at its edge. */
 .dark .device .nav-row[aria-current='page'] {
-	position: relative;
 	background: var(--device-current);
 }
-.dark .device .nav-row[aria-current='page']::before {
+
+/*
+ * The page sits on a raised body beside rail and side panel (draft "Punkte und Gerät"); on the phone the screen itself is
+ * that body. A page marked `data-fill` (the board) takes exactly the window: its columns scroll, not the page.
+ */
+.page-column {
+	--shell-gap: 0.5rem;
+}
+@media (width >= 80rem) {
+	.page-column {
+		--shell-gap: 1rem;
+	}
+}
+@media (width < 768px) {
+	html {
+		background: var(--device-bottom);
+	}
+	body {
+		background: linear-gradient(180deg, var(--device-top), var(--device-bottom));
+	}
+}
+@media (width >= 768px) {
+	body {
+		background: var(--canvas);
+	}
+	.page-column {
+		padding-block: var(--shell-gap);
+	}
+	.page-body {
+		background: linear-gradient(180deg, var(--device-top), var(--device-bottom)) var(--device-bottom);
+		box-shadow: var(--device-edge);
+		border-radius: 1.625rem;
+	}
+}
+/* Beside the page the assistant is a body of its own. */
+@media (width >= 64rem) {
+	.assistant-panel {
+		background: linear-gradient(180deg, var(--device-top), var(--device-bottom)) var(--device-bottom);
+		box-shadow: var(--device-edge);
+		border-radius: 1.625rem;
+	}
+}
+@media (width >= 768px) and (height >= 560px) {
+	.page-column:has([data-fill]) {
+		height: 100dvh;
+	}
+	/* Nothing scrolls here but the columns: no strip kept free for a scrollbar. */
+	html:has(.page-column [data-fill]) {
+		scrollbar-gutter: auto;
+	}
+}
+
+/* Speaker holes of the device head, a row of dots that fills whatever width is left. */
+.speaker-holes {
+	background: radial-gradient(circle, var(--device-hole) 2.3px, transparent 2.8px) 0 0 / 9px 9px round;
+}
+
+/* Phone: strip and bar float as glass; the page fades out behind them. */
+.dock-glass {
+	background: var(--dock-glass);
+	box-shadow: var(--dock-edge);
+}
+.phone-dock::before {
 	content: '';
 	position: absolute;
-	inset: 6px auto 6px 0;
-	width: 3px;
-	border-radius: 9999px;
-	background: var(--ui-accent-ink);
+	inset: -1.625rem -1.125rem calc(-0.75rem - var(--safe-bottom));
+	background: linear-gradient(transparent, color-mix(in srgb, var(--device-bottom) 95%, transparent) 45%);
+	pointer-events: none;
+}
+.phone-dock > * {
+	position: relative;
+}
+
+/* Phone: on a low screen (landscape) the bar is one row (components/PhoneDock.svelte) and needs less room. */
+@media (max-height: 560px) {
+	:root {
+		--dock-extra: 1rem;
+	}
 }

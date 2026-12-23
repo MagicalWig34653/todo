@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { newTaskProject } from '#lib/access.js';
 	import { untrack } from 'svelte';
 	import { uniqueKeys } from '#lib/keys.js';
 	import { api, type Label, type Task } from '#lib/api.js';
@@ -70,8 +71,7 @@
 		asFeature = false;
 		last = null;
 		added = [];
-		const inbox = workspace.projects.find((p) => p.name === 'Eingang');
-		projectID = currentProjectID ?? inbox?.id ?? workspace.projects[0]?.id ?? '';
+		projectID = newTaskProject(workspace.projects, currentProjectID);
 	}
 
 	function onkeydown(e: KeyboardEvent) {

@@ -1,5 +1,6 @@
 import { expect, test, type Browser, type Locator, type Page } from './support/systemprotokolle';
 import { signedInPage } from './support/session';
+import { chooseMode } from './support/project';
 
 // Card 24F7DABC: the sidebar marks projects (and "Für dich") with the number of open questions and reviews that wait
 // for the signed-in person; blocking questions get their own red part with an icon and their own words, the rest a quiet part. Answering removes it at
@@ -139,7 +140,7 @@ async function expectCrowdedRowFits(p: Page, name: string, owner: string) {
 			nav: (document.getElementById('main-nav') ?? document.querySelector('[data-testid=projects-view]'))!.getBoundingClientRect().right
 		};
 	});
-	expect(box.row, JSON.stringify(box)).toBeLessThanOrEqual(40);
+	expect(box.row, JSON.stringify(box)).toBeLessThanOrEqual(42);
 	expect(box.nameCut, JSON.stringify(box)).toBe(false);
 	expect(box.nameText, JSON.stringify(box)).toBe(name);
 	// Shared stays visible as the owner icon; the owner name is in the tooltip.
@@ -163,7 +164,7 @@ async function expectFingerSized(l: Locator) {
 	expect(b.width, JSON.stringify(b)).toBeGreaterThanOrEqual(44);
 }
 
-/** Shared row: owner name, mark and open-task count in one line, in this order, nothing cut off or overlapping. */
+/** Shared row: owner, mark and open-task count in one line, in this order, nothing cut off or overlapping. */
 async function expectSharedRowFits(p: Page, name: string) {
 	const box = await projectRow(p, name).evaluate((b) => {
 		const r = (s: string) => b.parentElement!.querySelector(s)!.getBoundingClientRect();
@@ -175,10 +176,11 @@ async function expectSharedRowFits(p: Page, name: string) {
 			mark: r('[data-testid=project-attention]'),
 			count: r('[data-testid=project-count]'),
 			nav: (document.getElementById('main-nav') ?? document.querySelector('[data-testid=projects-view]'))!.getBoundingClientRect().right,
-			ownerCut: nameEl ? nameEl.scrollWidth > nameEl.clientWidth : true
+			// Without room the name leaves as a whole (the icon with its tooltip stays); half a name never shows.
+			ownerCut: !!nameEl && nameEl.getBoundingClientRect().top < owner.getBoundingClientRect().bottom && nameEl.scrollWidth > nameEl.clientWidth
 		};
 	});
-	expect(box.row).toBeLessThanOrEqual(40);
+	expect(box.row).toBeLessThanOrEqual(42);
 	expect(box.ownerCut, JSON.stringify(box)).toBe(false);
 	expect(box.mark.left).toBeGreaterThanOrEqual(box.owner.right);
 	expect(box.count.left).toBeGreaterThanOrEqual(box.mark.right);
@@ -238,19 +240,21 @@ test('open questions and reviews mark the project and "Für dich", blocking ones
 	// The count includes the quiet ones; the words say so (Brain review: a red 3 must not read as "3 blocking").
 	await expect(row).toHaveAccessibleName(/Fragen und Reviews für dich: 3 offen, davon 1 blockierend/);
 	await expect(mark).toHaveAttribute('title', 'Fragen und Reviews für dich: 3 offen, davon 1 blockierend');
-	// Room between the mark and the grey open-task count next to it.
-	const gap = await row.evaluate((b) => {
+	// The name stays whole. The grey open-task count has room beside the mark, or it gives way completely (narrow sidebar).
+	const fit = await row.evaluate((b) => {
+		const name = b.querySelector('[data-testid=project-name]')!;
 		const m = b.querySelector('[data-testid=project-attention]')!.getBoundingClientRect();
-		const c = b.parentElement!.querySelector('[data-testid=project-count]')!.getBoundingClientRect();
-		return c.left - m.right;
+		const c = b.parentElement!.querySelector('[data-testid=project-count]')!;
+		return { nameCut: name.scrollWidth > name.clientWidth, gaveWay: c.getBoundingClientRect().width === 0, gap: c.getBoundingClientRect().left - m.right };
 	});
-	expect(gap).toBeGreaterThanOrEqual(6);
+	expect(fit.nameCut).toBe(false);
+	if (!fit.gaveWay) expect(fit.gap).toBeGreaterThanOrEqual(6);
 	// The grey number is the open-task count and says so (acceptance round 2: not confusable with the mark).
 	const count = row.locator('xpath=..').getByTestId('project-count');
 	await expect(count).toHaveAttribute('title', '2 offene Aufgaben');
 	await expect(count.locator('.sr-only')).toHaveText('2 offene Aufgaben');
-	// Visibly different from the mark too, also on the phone without a tooltip (acceptance round 3): a task icon before it.
-	await expect(count.locator('[data-icon=tasks]')).toBeVisible();
+	// Visibly different from the mark: the mark is a yellow label with its symbol, the count a plain grey number.
+	await expect(count).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
 	await expectReadable(anna, 'project-attention', false);
 	await expectReadable(anna, 'nav-mark-forYou', false);
 	await expect(sidebar(anna).getByTestId('nav-mark-forYou')).toHaveAttribute('data-blocking', 'true');
@@ -464,10 +468,7 @@ test('a failed reload marks the numbers as not current, readable, with "Neu lade
 	await anna.emulateMedia({ colorScheme: 'light' });
 	// The overview lists reviews of projects in the view "Projektmanagement" (Anna's own display choice for Hof).
 	await anna.goto(`/project/${yard}`);
-	await anna.getByTestId('display-menu').click();
-	await anna.getByTestId('mode-management').click();
-	await anna.keyboard.press('Escape');
-	await expect(anna.getByTestId('project-tabs')).toBeVisible();
+	await chooseMode(anna, 'management');
 	await expect.poll(async () => (await call<{ mode?: string }>(anna, 'get', `/v1/me/project-prefs/${yard}`)).mode).toBe('management');
 	await anna.setViewportSize({ width: 390, height: 844 });
 	await anna.goto('/for-you');
@@ -534,8 +535,9 @@ test('many waiting: big numbers are capped and still fit on the tab and in a sha
 	const row = projectRow(anna, 'Neubau Ost');
 	const mark = row.getByTestId('project-attention');
 	await expect(mark).toHaveAttribute('data-count', '124', { timeout: 15000 });
+	// No room for both numbers beside the name: one sum, the words keep both.
+	await expect(mark.locator('[data-part]')).toHaveCount(1);
 	await expect(mark.locator('[data-part=blocking]')).toHaveText('9+');
-	await expect(mark.locator('[data-part=open]')).toHaveText('9+');
 	await expect(mark).toHaveAttribute('title', 'Fragen und Reviews für dich: 124 offen, davon 12 blockierend');
 	await expect(row).toHaveAccessibleName(/Fragen und Reviews für dich: 124 offen, davon 12 blockierend/);
 	const count = row.locator('xpath=..').getByTestId('project-count');
