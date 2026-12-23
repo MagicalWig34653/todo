@@ -184,6 +184,9 @@
 - Aus #258 fehlte nur noch: Textfeld 36 px wie das Auswahlfeld (`ui/input`, auch flache Form), Test dazu in `component-catalog.spec.ts`; Katalogbilder macOS und Linux neu.
 - Nachweis vor dem Push: vitest 2297/2297, svelte-check 0 Fehler, Katalog macOS und Linux nach dem Erneuern grün; `overview-filter` und `settings-pages` grün auf dem Stand vor dem letzten Merge.
 - Weitere rote E2E auf `main` (nicht Teil dieser Karte): `calendar.spec.ts:114` und `phone-calendar.spec.ts:97` (Tagesansicht am Rechner durch `8f5abd92`, behoben mit `1c3cfcab`, in 51347915976 grün); `pipeline-overview.spec.ts:162` (webkit, seit #250 wechselnd rot: Hinweis erscheint nicht, Ursache offen); in 51347915976 `mobile-wide-card.spec.ts:251` (30-s-Zeitlimit) und `sidebar-floating.spec.ts:125` (gedrückte Zeile 2 px statt 1 px tiefer).
+- Gemergt: PR #258 (`7581b498`), PR-CI auf `9a31298f` grün (9/9).
+- E2E auf `main` (`30a4b00b`, PWA aus `main`, Backend-Image `edge` = `84fbdda1`; Lauf 51432344613): `overview-filter.spec.ts:598` und `settings-pages.spec.ts:152` grün. Rot: `assistant.spec.ts:391` (Handy lässt sich seitlich schieben, seit `8a794672`); `seats.spec.ts:250` (Firefox, WebKit: Fehlerhinweis erscheint nicht; vermutlich #294, nicht nachgestellt); `phone-call.spec.ts:152` und `voice-local-only.spec.ts:164` (neue Tests aus #295 gegen das ältere Backend-Image, Folge dieser Laufart).
+- Offen: `Docker publish` auf `main` bleibt rot, solange der nächste Merge die CI des vorigen abbricht (`wait-for-ci.sh`: „cancelled“).
 
 ## 22.12.2026: Neues Design v2, Grundlage und Komponentenkatalog (Karte `9C1AE0C6`, f-7c821217; Branch `brain/todolino-v2-foundation`, kein Deploy)
 
