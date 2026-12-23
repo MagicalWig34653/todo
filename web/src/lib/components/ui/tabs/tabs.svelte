@@ -29,10 +29,11 @@
 		itemClass?: string;
 	} = $props();
 
-	let keys = $state<(HTMLElement | null)[]>([]);
+	let well = $state<HTMLDivElement>();
+	const keys = () => well?.querySelectorAll<HTMLElement>('[role="tab"]');
 
 	export function focus(target: T) {
-		keys[items.findIndex((item) => item.value === target)]?.focus();
+		keys()?.[items.findIndex((item) => item.value === target)]?.focus();
 	}
 
 	function onkey(e: KeyboardEvent, i: number) {
@@ -41,16 +42,15 @@
 		if (next < 0) return;
 		e.preventDefault();
 		onchange(items[next].value);
-		keys[next]?.focus();
+		keys()?.[next]?.focus();
 	}
 </script>
 
-<div data-slot="tabs" class={cn('surface-well flex gap-1 rounded-2xl p-[5px]', className)} role="tablist" aria-label={label} data-testid="{testid}s">
+<div bind:this={well} data-slot="tabs" class={cn('surface-well flex gap-1 rounded-2xl p-[5px]', className)} role="tablist" aria-label={label} data-testid="{testid}s">
 	{#each items as item, i (item.value)}
 		{@const on = item.value === value}
 		<!-- Corner of the well minus its padding, so the key follows the frame. -->
 		<Button
-			bind:ref={keys[i]}
 			variant={on ? 'secondary' : 'ghost'}
 			role="tab"
 			id={idPrefix ? `${idPrefix}-${item.value}` : undefined}
