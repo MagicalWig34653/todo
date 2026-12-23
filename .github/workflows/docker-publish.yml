@@ -27,7 +27,7 @@ concurrency:
 
 # Multi-arch (amd64 + arm64): each platform is built natively (no QEMU; the Swift static build would be far too slow).
 # Gates (card E1CB7997): nothing reaches the registry before (1) the image of this architecture started in a short smoke
-# (scripts/image-smoke.sh: migrate + /health/live on SQLite) and (2) the CI run of the same commit is green. Only then the platform
+# (scripts/image-smoke.sh: migrate + /health/live on SQLite), on amd64 the speed gate (scripts/perf-e2e.sh), and (2) the CI run of the same commit is green. Only then the platform
 # is pushed by digest (untagged), and the merge job sets the tags :sha-<short sha>, :edge and :latest (main) or the version tags
 # (v*) on one manifest index. A red smoke or red CI stops the run before any push, so no tag moves. `edge` stays while stack
 # and deploy/swarm/update.sh follow it (switching them is a deploy, not part of this workflow).
@@ -76,6 +76,18 @@ jobs:
           cache-to: type=gha,scope=${{ matrix.pair }},mode=max
       - name: Start smoke (${{ matrix.platform }})
         run: scripts/image-smoke.sh todo-smoke:${{ matrix.pair }} "${{ inputs.break-smoke && 'linux/s390x' || matrix.platform }}"
+      # Speed gate (card 0192C7E4) on the image built above and a real MariaDB: 1,500 cards, 200 attachments on one card,
+      # 40 writing agents. It runs before any push, so a too slow image gets no tag. Once per run is enough (amd64).
+      - name: Speed gate (MariaDB, before any push)
+        if: matrix.pair == 'amd64'
+        run: scripts/perf-e2e.sh todo-smoke:${{ matrix.pair }} "$RUNNER_TEMP/perf"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always() && matrix.pair == 'amd64'
+        with:
+          name: speed-limits
+          path: |
+            ${{ runner.temp }}/perf/measure.json
+            ${{ runner.temp }}/perf/load.json
       - name: Wait for green CI of this commit
         if: steps.mode.outputs.publish == 'true'
         env:
@@ -122,7 +134,7 @@ jobs:
           retention-days: 1
 
   merge:
-    # Runs only when every platform passed smoke and CI (build is a matrix with fail-fast) and the run may publish.
+    # Runs only when every platform passed smoke, speed gate and CI (build is a matrix with fail-fast) and the run may publish.
     needs: build
     if: github.event_name == 'push' || (inputs.publish && github.ref == 'refs/heads/main')
     runs-on: ubuntu-24.04
@@ -165,21 +177,3 @@ jobs:
           echo "$out" | grep -q 'Platform: *linux/amd64' && echo "$out" | grep -q 'Platform: *linux/arm64'
       - name: Tags set
         run: jq -r '.tags[]' <<< "$DOCKER_METADATA_OUTPUT_JSON"
-
-  # Speed limits against the image just published and a real MariaDB (card 0192C7E4): 1,500 cards, 200 attachments on one card,
-  # 40 writing agents. Runs after the tags are set, so a slow build turns this run red without holding back a fix.
-  speed-limits:
-    name: Speed limits (published image, MariaDB)
-    needs: merge
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-      - name: Seed, measure, load, check
-        run: scripts/perf-e2e.sh "ghcr.io/${GITHUB_REPOSITORY,,}-backend:sha-${GITHUB_SHA:0:7}" "$RUNNER_TEMP/perf"
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        if: always()
-        with:
-          name: speed-limits
-          path: |
-            ${{ runner.temp }}/perf/measure.json
-            ${{ runner.temp }}/perf/load.json

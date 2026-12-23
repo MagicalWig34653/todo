@@ -1,0 +1,54 @@
+#!/usr/bin/env python3
+"""Offline test of the speed gate (card 0192C7E4): what `perf-e2e.py check` refuses, and that docker-publish runs it before a push."""
+import json
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+BIG = ("board_big", "tasks_of_big_project", "card_context", "card_attachments", "card_comments")
+
+
+def check(single_ms=100, size=30_000, load=None, errors=0):
+    measured = {name: {"status": 200, "p95": single_ms, "bytes": size} for name in BIG}
+    loaded = {"endpoints": {name: {"p95": ms} for name, ms in (load or {}).items()}, "errors": errors}
+    with tempfile.TemporaryDirectory() as work:
+        Path(work, "measure.json").write_text(json.dumps(measured))
+        Path(work, "load.json").write_text(json.dumps(loaded))
+        run = subprocess.run([sys.executable, str(ROOT / "scripts/perf-e2e.py"), "check",
+                              f"{work}/measure.json", f"{work}/load.json"], capture_output=True, text=True)
+    return run.returncode, run.stdout
+
+
+failed = []
+
+
+def expect(label, condition, output=""):
+    print(("ok   " if condition else "FAIL ") + label)
+    if not condition:
+        failed.append(label)
+        print(output)
+
+
+code, out = check(load={"board_big": 90, "create_task": 120})
+expect("all targets met passes without a missed line", code == 0 and "target missed" not in out, out)
+code, out = check(load={"board_big": 210, "command_center_account": 700})
+expect("a known miss under load passes and is named", code == 0 and out.count("target missed") == 2, out)
+code, out = check(load={"board_big": 900})
+expect("a regression under load fails", code == 1 and "board_big" in out, out)
+code, out = check(load={"create_task": 500})
+expect("a slow write fails", code == 1, out)
+code, out = check(single_ms=200)
+expect("a slow single request fails", code == 1, out)
+code, out = check(size=200_000)
+expect("a heavy answer fails", code == 1, out)
+code, out = check(errors=1)
+expect("errors under load fail", code == 1, out)
+
+workflow = (ROOT / ".github/workflows/docker-publish.yml").read_text()
+gate = workflow.find("scripts/perf-e2e.sh todo-smoke:")
+push = workflow.find("push-by-digest=true")
+expect("the speed gate runs on the built image before anything is pushed", 0 <= gate < push)
+
+sys.exit(1 if failed else 0)

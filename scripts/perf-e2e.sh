@@ -1,5 +1,5 @@
 #!/bin/sh
-# Speed limits against a built backend image and a real MariaDB (card 0192C7E4): 1,500 cards, a card with 200 attachments,
+# Speed gate for a built backend image and a real MariaDB (card 0192C7E4): 1,500 cards, a card with 200 attachments,
 # 40 writing agents. Fails when a limit of scripts/perf-e2e.py `check` is exceeded. Never point it at a live system.
 # Usage: scripts/perf-e2e.sh <image> <work dir>   (needs Docker and python3)
 set -eu
