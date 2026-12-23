@@ -114,14 +114,31 @@ it.each(['bm-auto-switch', 'bm-deletions-switch'])('%s is a switch', (id) => {
 });
 
 it('the catalog offers every building block', () => {
-	for (const name of ['button', 'card', 'segmented', 'menu-item', 'input', 'select', 'dialog', 'dot-display', 'ticks', 'talk-key', 'empty-state', 'badge', 'status', 'legend', 'switch', 'dial', 'stat-list', 'page-header', 'avatar', 'explainer'])
+	for (const name of ['button', 'card', 'segmented', 'menu-item', 'input', 'select', 'dialog', 'dot-display', 'ticks', 'talk-key', 'empty-state', 'badge', 'status', 'legend', 'switch', 'dial', 'stat-list', 'page-header', 'avatar', 'explainer', 'dot-text'])
 		expect(existsSync(new URL(`lib/components/ui/${name}/index.ts`, src)), name).toBe(true);
 });
 
-it('the dot font is gone', () => {
-	const pkg = readFileSync(new URL('../package.json', import.meta.url), 'utf8');
-	expect(pkg).not.toContain('doto');
-	expect(read('routes/layout.css')).not.toMatch(/doto|--font-dot/i);
+// Dot font for large numbers and page titles (HITL 22.12. 22:36, docs/ENTSCHEIDUNGEN.md).
+describe('dot font', () => {
+	const css = () => read('routes/layout.css');
+
+	it('is one swappable variable that falls back to Geist, with round dots at weight 800', () => {
+		expect(css()).toMatch(/--font-dot: 'Doto Variable', 'Geist Variable'/);
+		expect(css()).toMatch(/@utility type-dot \{[^}]*font-family: var\(--font-dot\);[^}]*font-weight: 800;[^}]*'ROND' 100/);
+	});
+
+	it('is served by us, with latin-ext and its licence, and nothing is fetched from a font service', () => {
+		expect(css()).toContain("@import '@fontsource-variable/doto/full.css';");
+		const faces = readFileSync(new URL('../node_modules/@fontsource-variable/doto/full.css', import.meta.url), 'utf8');
+		expect(faces).toContain('doto-latin-ext-full-normal.woff2');
+		expect(readFileSync(new URL('../static/licenses/LICENSE-doto-OFL.txt', import.meta.url), 'utf8')).toContain('SIL Open Font License');
+		const files = (readdirSync(src, { recursive: true }) as string[]).filter((file) => /\.(svelte|ts|css|html)$/.test(file));
+		expect(files.filter((file) => /fonts\.(googleapis|gstatic)\.com|fonts\.bunny|use\.typekit/.test(read(file)))).toEqual([]);
+	});
+
+	it.each(['app/PageHeader.svelte', 'ui/dot-display/dot-display.svelte', 'ui/dial/dial.svelte'])('%s sets its large text in it', (file) => {
+		expect(read(`lib/components/${file}`)).toContain('type-dot');
+	});
 });
 
 it.each(['docs/GESTALTUNG.md', 'CLAUDE.md'])('%s states the catalog rule', (file) => {

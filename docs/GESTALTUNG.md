@@ -29,6 +29,7 @@ Design-Bibliothek; Farben, Schrift und Bewegung nur über die gemeinsamen Variab
 | Drehregler-Anzeige | `dial` |
 | Zahlenzeilen | `stat-list` |
 | Seitenkopf | `page-header` |
+| Punktschrift mit Doppelpunkt | `dot-text` |
 | Kürzel | `avatar` |
 | Erklärung zu Seite oder Abschnitt | `explainer` |
 | Leerer Zustand | `empty-state` |
@@ -80,15 +81,21 @@ Gilt für alle Bausteine; die Werte kommen mit dem Übersicht-Auftrag in `tokens
 
 ## Schrift und Formen
 
-- Geist für Text und große Kennzahlen (dünn), Geist Mono für Abschnittsbeschriftungen (`label-mono`), Chips und IDs.
-  Selbst ausgeliefert (`@fontsource-variable/geist`, `geist-mono`, SIL OFL 1.1; Lizenzen in `web/static/licenses/`).
+- **Doto** (Punktschrift, `--font-dot`, Klasse `type-dot`: 800, `ROND` 100) nur für große Zahlen, Prozente, Timer und
+  Seitentitel ab etwa 32 px. Alles andere bleibt Geist, auch Aufgabentitel, Fragen, Knöpfe, Tabellen und Fließtext.
+  Fehlt ein Zeichen, greift Geist. Doppelpunkte nur über `ui/dot-text` (zwei runde Punkte, für Vorleser ein Doppelpunkt).
+- Geist für Text und kleinere Kennzahlen, Geist Mono für Abschnittsbeschriftungen (`label-mono`), Chips und IDs.
+- Alle Schriften liefert der eigene Server aus (`@fontsource-variable/doto` mit latin-ext, `geist`, `geist-mono`,
+  SIL OFL 1.1; Lizenzen in `web/static/licenses/`), kein Abruf bei Google oder einem CDN.
 - Tasten `rounded-xl`, Module `rounded-2xl`, Mulden `rounded-xl`/`rounded-2xl`.
+- Tastaturring auf Tasten: 3 px Umriss in der Textfarbe, 3 px Abstand (ein Schattenring verschwindet unter dem Tastenschatten).
 
 ## Bewegung (`lib/theme/motion.css`, Werte wörtlich aus `motion.html`)
 
 | Was | Ruhe | Überfahren | Gedrückt | Zurück |
 |---|---|---|---|---|
 | Taste | 4 px hoch | 6 px, etwas heller | 1 px in 50 ms | 220 ms, federnd |
+| Menü- und Projektzeile, kleine Taste daneben | flach | 2 px höher mit Schatten | 1 px tiefer in 50 ms | 220 ms, federnd |
 | Karte | flach aufliegend | 3 px höher, 1,006-fach | 1 px tiefer, 0,992-fach in 60 ms | 280 ms, federnd |
 | Umschalter | | | | Taste gleitet in 340 ms |
 | Striche | | | | 300 ms, 28 ms je Strich versetzt |
@@ -98,7 +105,7 @@ Gilt für alle Bausteine; die Werte kommen mit dem Übersicht-Auftrag in `tokens
 - Überfahren nur mit Zeiger (`hover: hover`); auf Touch gibt es nur das Drücken.
 - „Bewegung reduzieren“ schaltet alle Übergänge und Animationen ab.
 - Im Ruhezustand bewegt sich nichts. Dauerbewegung gibt es nur, solange etwas lädt.
-- Wo möglich nur `transform` und `opacity` (Ausnahme: der Schatten der Taste, wie in der Vorlage).
+- Wo möglich nur `transform` und `opacity` (Ausnahmen: der Schatten der Taste, wie in der Vorlage; Zeilen rücken über `top`, damit ihr Menü nicht abgeschnitten wird).
 
 - **Ring** (`ui/dial`): Fortschritt bis zu einem Ziel, Punktkranz um einen geformten Knopf, Zahl in der Mitte; Zustände normal, leer, voll, lädt.
 
