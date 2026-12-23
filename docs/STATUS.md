@@ -52,6 +52,7 @@
 
 - Weniger empfindlich, keine Wiederholungen, ans Brain nur nach Ja, Auskunft aus dem Board-Stand, Zusammenfassung nennt bei Nur-lokal nur die Zahl (`docs/telefon-t2/FREIES-GESPRAECH.md`).
 - Offen: Deploy (Lino), danach neuer Anruf; nicht am echten OpenAI-Dienst gemessen (kein Testschlüssel).
+- Nach der Abnahme (Branch `brain/telefon-abnahme-484efaa9`): `BargeInGate` zählt nur stimmhaften Klang und zieht das eigene Echo ab; „Ja, weitergeben“/„Nein“ zur Rückfrage am Bildschirm; Browsertest zu „Was ist blockiert?“. Messung mit 25 künstlichen Proben: vorher stoppten Tippen, Husten ab 450 ms, „Hm“ und Echo bei −10 dB die Stimme, nachher keine Geräuschprobe; Dazwischenreden weiter nach 420–620 ms. Offen: echter OpenAI-Dienst und echtes Gerät.
 
 ## 22.12.2026: Projektkopf, Projekt-Chat und Assistent im neuen Design (Karte `BAF8C338`, f-412741f9; Branch `brain/v2-project-head`, kein Deploy)
 

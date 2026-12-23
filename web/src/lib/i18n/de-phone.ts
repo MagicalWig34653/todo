@@ -48,6 +48,8 @@ export const dePhone = {
 	'phone.saved': 'Gespeichert, Vermerk „per Telefon“',
 	'phone.yes': 'Ja, speichern',
 	'phone.no': 'Nein',
+	'phone.order.yes': 'Ja, weitergeben',
+	'phone.order.hint': 'Sag „Ja“ oder „Nein“, oder tippe unten.',
 	'phone.recommended': 'Empfehlung',
 	'phone.next': 'Weiter',
 	'phone.later': 'Später',

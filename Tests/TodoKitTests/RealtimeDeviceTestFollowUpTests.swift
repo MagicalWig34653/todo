@@ -155,6 +155,95 @@ final class RealtimeDeviceTestFollowUpTests: XCTestCase {
         }
     }
 
+    // MARK: Lasting noise and the loudspeaker (acceptance of 23.12.)
+
+    private func pcm(_ samples: [Double]) -> Data {
+        var data = Data(capacity: samples.count * 2)
+        for s in samples { withUnsafeBytes(of: Int16(max(-32768, min(32767, s))).littleEndian) { data.append(contentsOf: $0) } }
+        return data
+    }
+
+    /// White noise (xorshift, the same every run): key clicks and coughs have no pitch.
+    private func noise(ms: Int, seed: inout UInt64) -> [Double] {
+        (0..<(ms * 24)).map { _ in
+            seed ^= seed << 13; seed ^= seed >> 7; seed ^= seed << 17
+            return Double(Int(seed % 28_000) - 14_000)
+        }
+    }
+
+    private func silence(ms: Int) -> [Double] { Array(repeating: 0, count: ms * 24) }
+
+    private func stops(_ mic: [Double], voice: [Double] = []) -> Bool {
+        var gate = BargeInGate()
+        gate.played(pcm(voice))
+        let data = pcm(mic)
+        for start in stride(from: 0, to: data.count, by: 4800) {
+            gate.feed(data.subdata(in: start..<min(start + 4800, data.count)))
+            if gate.sustained { return true }
+        }
+        return false
+    }
+
+    func testTypingAndCoughingForLongDoNotStopTheAnswer() {
+        var seed: UInt64 = 7
+        for rate in [5, 6, 8] {
+            for click in [15, 40] {
+                let typing = (0..<(rate * 5)).flatMap { _ in noise(ms: click, seed: &seed) + silence(ms: 1000 / rate - click) }
+                XCTAssertFalse(stops(typing), "\(rate) keys a second, \(click) ms each")
+            }
+        }
+        XCTAssertFalse(stops(noise(ms: 450, seed: &seed) + silence(ms: 500)), "cough")
+        XCTAssertFalse(stops(noise(ms: 800, seed: &seed) + silence(ms: 500)), "long cough")
+        XCTAssertFalse(stops(noise(ms: 250, seed: &seed) + silence(ms: 150) + noise(ms: 250, seed: &seed)), "double cough")
+    }
+
+    /// A voice-like 180 Hz tone whose loudness changes like syllables.
+    private func voice(seconds: Int, seed: UInt64) -> [Double] {
+        var state = seed
+        let levels = (0..<(seconds * 10)).map { _ -> Double in
+            state ^= state << 13; state ^= state >> 7; state ^= state << 17
+            return 2000 + Double(state % 12_000)
+        }
+        return (0..<(seconds * 24_000)).map { sin(2 * Double.pi * 180 * Double($0) / 24_000) * levels[$0 / 2400] }
+    }
+
+    func testTheLoudspeakerEchoDoesNotStopTheAnswerButTalkingOverItDoes() {
+        let sent = voice(seconds: 6, seed: 11)
+        for gain in [0.32, 0.2] {
+            let echo = silence(ms: 180) + sent.map { $0 * gain }
+            XCTAssertFalse(stops(echo, voice: sent), "echo at \(gain)")
+            XCTAssertTrue(stops(echo), "the same sound without a running answer is somebody talking")
+        }
+        var mixed = silence(ms: 180) + sent.map { $0 * 0.2 }
+        for (i, v) in voice(seconds: 2, seed: 99).enumerated() { mixed[48_000 + i] += v }
+        XCTAssertTrue(stops(mixed, voice: sent))
+    }
+
+    func testTheQuestionAboutTheBrainCanBeAnsweredByButton() async throws {
+        try await run { f, s, wire in
+            func sent() async throws -> Int { try await ChannelMessage.query(on: f.app.app.db).filter(\.$author == "person").count() }
+            await say(s, "Sag dem Brain Bescheid.")
+            _ = await tool(s, wire, "hand_to_brain", ["text": "Den Absturz ansehen"])
+            XCTAssertEqual(wire.client("answer").last?["order"] as? Bool, true, "the phone shows the buttons")
+            await send(s, ["type": "response.done", "response": [String: Any]()])
+            await s.fromClient(#"{"type":"control","action":"reject_order"}"#)
+            var count = try await sent()
+            XCTAssertEqual(count, 0)
+            XCTAssertEqual(wire.client("order_closed").count, 1)
+            XCTAssertEqual(wire.client("answer").last?["text"] as? String, RealtimeConversation.notForwardedText)
+
+            await say(s, "Sag dem Brain trotzdem Bescheid.")
+            _ = await tool(s, wire, "hand_to_brain", ["text": "Den Absturz ansehen"])
+            await s.fromClient(#"{"type":"control","action":"confirm_order"}"#)
+            count = try await sent()
+            XCTAssertEqual(count, 1)
+            XCTAssertEqual(wire.client("answer").last?["text"] as? String, RealtimeConversation.forwardedText)
+            await s.fromClient(#"{"type":"control","action":"confirm_order"}"#)
+            count = try await sent()
+            XCTAssertEqual(count, 1, "once")
+        }
+    }
+
     // MARK: Going on
 
     func testAfterAnInterruptionWithoutWordsTheAnswerGoesOnWhereItStopped() async throws {
