@@ -180,7 +180,7 @@ test('a mandate without any project left says so and offers the next step', asyn
 	await expect(row.getByTestId('bm-scope-empty')).toContainText('Schalter');
 	await expect(row.getByTestId('bm-edit')).toBeVisible();
 	await expect(row.getByTestId('oauth-projects')).toHaveText('Projekte: keine');
-	await row.getByRole('switch').click();
+	await row.getByTestId('bm-switch').click();
 	await row.getByTestId('bm-revoke-go').click();
 	await expect(row.getByTestId('bm-scope-empty')).toHaveCount(0);
 });
@@ -189,7 +189,7 @@ test('a failed mandate save is reported in the row it belongs to', async () => {
 	await page.route('**/v1/settings/brain-mandate', (route) => (route.request().method() === 'PUT' ? route.fulfill({ status: 500, body: '' }) : route.continue()));
 	await page.goto('/settings/agent-access');
 	const row = rowOf('Claude Code (MacBook)').first();
-	await row.getByRole('switch').click();
+	await row.getByTestId('bm-switch').click();
 	await row.getByTestId('bm-project-list').getByRole('checkbox', { name: 'Gartenhaus' }).check();
 	await row.getByTestId('bm-save').click();
 	await expect(row.getByTestId('bm-error')).toBeVisible();
@@ -202,7 +202,7 @@ test('a late project preview does not reach another connection\'s form', async (
 	await page.goto('/settings/agent-access');
 	const first = rowOf('Claude Code (MacBook)').first();
 	const firstPreview = page.waitForResponse((r) => r.url().endsWith('/project-selection/preview'));
-	await first.getByRole('switch').click();
+	await first.getByTestId('bm-switch').click();
 	await expect(first.getByTestId('bm-project-list')).toBeVisible();
 	await (await firstPreview).finished();
 	let release = () => {};
@@ -222,7 +222,7 @@ test('a late project preview does not reach another connection\'s form', async (
 	await expect.poll(() => hold).toBe(false);
 	const second = rowOf('Codex (Zweit)').first();
 	const secondPreview = page.waitForResponse((r) => r.url().endsWith('/project-selection/preview'));
-	await second.getByRole('switch').click();
+	await second.getByTestId('bm-switch').click();
 	await expect(second.getByTestId('bm-form')).toBeVisible();
 	await (await secondPreview).finished();
 	release();
