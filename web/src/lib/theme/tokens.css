@@ -34,6 +34,12 @@
 	--bad-screen: #ff7a80;
 	/* The orange everyone has until they pick another accent (lib/theme/accent.ts). */
 	--accent-default: #ff6a1a;
+	/* Deploy action slider (card 767067B2, Lino 23.12.2026): sign of the chosen action, and the word "Konflikt". */
+	--action-get: #a86f00;
+	--action-put: #17834a;
+	--action-delete: #b01226;
+	--action-conflict: #d94f00;
+	--conflict-text: #b84300;
 	/* The talk key: always the orange of the design template, whatever accent the account picks. */
 	--talk-top: #ff9152;
 	--talk-bottom: #f25408;
@@ -157,6 +163,11 @@
 	--ok-screen: #33b06c;
 	--bad-screen: #ff7a80;
 	--accent-default: #ff6a1a;
+	--action-get: #ffc81f;
+	--action-put: #33b06c;
+	--action-delete: #ff5a66;
+	--action-conflict: #ff6a1a;
+	--conflict-text: #ff6a1a;
 	--talk-top: #ff9152;
 	--talk-bottom: #f25408;
 	--talk-rim: #9a3603;
@@ -200,5 +211,8 @@
 	.dark {
 		--alert: color(display-p3 0.819 0.008 0.193);
 		--ok-fill: color(display-p3 0.303 0.693 0.423);
+		--action-get: color(display-p3 0.994 0.783 0.008);
+		--action-put: color(display-p3 0.303 0.693 0.423);
+		--action-conflict: color(display-p3 0.979 0.401 0.006);
 	}
 }

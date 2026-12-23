@@ -1,11 +1,14 @@
 <script lang="ts" generics="T extends string">
 	import type { Snippet } from 'svelte';
 	import { t } from '#lib/i18n/index.js';
+	import { DotGlyph, type GlyphName } from '#lib/components/ui/dot-glyph/index.js';
 	import { cn } from '#lib/utils.js';
 
 	/**
 	 * Switch between a few views or values: the chosen one is a raised thumb that slides over. All segments are equally wide,
 	 * so the thumb needs no measuring. `extra` adds a mark behind a label.
+	 * With `glyph` a segment shows a dot sign instead of the label; the label then describes it (hover, keyboard focus, screen
+	 * reader) and `tone` colours the sign while it is chosen or hovered. A `null` option is an empty place, marked by a small dot.
 	 */
 	let {
 		options,
@@ -17,7 +20,7 @@
 		class: className,
 		onchange
 	}: {
-		options: { value: T; label: string; disabled?: boolean; testid?: string }[];
+		options: ({ value: T; label: string; disabled?: boolean; testid?: string; glyph?: GlyphName; tone?: 'get' | 'put' | 'delete' | 'conflict' } | null)[];
 		value: T;
 		label: string;
 		disabled?: boolean;
@@ -27,7 +30,8 @@
 		onchange?: (value: T) => void;
 	} = $props();
 
-	const index = $derived(options.findIndex((o) => o.value === value));
+	const index = $derived(options.findIndex((o) => o?.value === value));
+	const signs = $derived(options.some((o) => o?.glyph));
 	function choose(next: T) {
 		if (next === value) return;
 		value = next;
@@ -37,7 +41,7 @@
 
 <div
 	data-slot="segmented"
-	class={cn('surface-well relative inline-grid auto-cols-fr grid-flow-col rounded-[0.9375rem] p-[5px]', disabled && 'opacity-50', className)}
+	class={cn('surface-well relative inline-grid auto-cols-fr grid-flow-col rounded-[0.9375rem] p-[5px]', signs && 'auto-cols-[44px]', disabled && 'opacity-50', className)}
 	role="group"
 	aria-label={label}
 	aria-busy={loading || undefined}
@@ -50,16 +54,29 @@
 			aria-hidden="true"
 		></i>
 	{/if}
-	{#each options as option (option.value)}
+	{#each options as option, place (option?.value ?? place)}
+		{#if !option}
+			<span class="relative grid h-[38px] place-items-center pb-[3px] pointer-coarse:h-11" data-slot="segmented-absent" aria-hidden="true"
+				><i class="bg-muted-foreground size-1 rounded-full opacity-35"></i></span>
+		{:else}
 		<button
 			type="button"
-			class="text-text-2 hover:text-foreground data-[state=hover]:text-foreground aria-pressed:text-foreground tactile-flat relative h-[38px] pointer-coarse:h-11 min-w-0 truncate rounded-[0.6875rem] px-3.5 text-[0.84375rem] font-medium aria-pressed:pb-[3px] aria-pressed:font-semibold disabled:pointer-events-none"
+			class={[
+				'tactile-flat relative h-[38px] pointer-coarse:h-11 min-w-0 rounded-[0.6875rem] disabled:pointer-events-none',
+				option.glyph
+					? ['sign grid place-items-center pb-[3px]', option.tone ? `tone-${option.tone}` : 'tone-none']
+					: 'text-text-2 hover:text-foreground data-[state=hover]:text-foreground aria-pressed:text-foreground truncate px-3.5 text-[0.84375rem] font-medium aria-pressed:pb-[3px] aria-pressed:font-semibold'
+			]}
 			aria-pressed={option.value === value}
+			aria-label={option.glyph ? option.label : undefined}
+			data-tip={option.glyph ? option.label : undefined}
 			data-testid={option.testid}
 			disabled={disabled || loading || option.disabled}
 			onclick={() => choose(option.value)}
 		>
-			{#if loading && option.value === value}
+			{#if option.glyph}
+				<DotGlyph name={option.glyph} />
+			{:else if loading && option.value === value}
 				<!-- Same three dots as a loading key: visible even when nothing may move. -->
 				<span class="opacity-0">{option.label}</span>
 				<span class="absolute inset-0 flex items-center justify-center gap-1" aria-hidden="true">
@@ -69,6 +86,53 @@
 				{option.label}{@render extra?.(option.value)}
 			{/if}
 		</button>
+		{/if}
 	{/each}
 	{#if loading}<span class="sr-only" role="status">{t('common.loading')}</span>{/if}
 </div>
+
+<style>
+	.sign {
+		color: var(--text-3);
+	}
+	.sign:hover,
+	.sign[aria-pressed='true'] {
+		color: var(--tone, var(--text));
+	}
+	.tone-get {
+		--tone: var(--action-get);
+	}
+	.tone-put {
+		--tone: var(--action-put);
+	}
+	.tone-delete {
+		--tone: var(--action-delete);
+	}
+	.tone-conflict {
+		--tone: var(--action-conflict);
+	}
+	/* The description: on keyboard focus everywhere, on hover only where a pointer can hover. */
+	.sign:focus-visible::before {
+		content: attr(data-tip);
+	}
+	@media (hover: hover) {
+		.sign:hover::before {
+			content: attr(data-tip);
+		}
+	}
+	.sign:focus-visible::before,
+	.sign:hover::before {
+		position: absolute;
+		bottom: calc(100% + 9px);
+		left: 50%;
+		z-index: 9;
+		translate: -50% 0;
+		padding: 8px 10px;
+		border-radius: 9px;
+		background: var(--text);
+		color: var(--raised);
+		font: 500 0.78125rem/1 var(--font-sans);
+		white-space: nowrap;
+		pointer-events: none;
+	}
+</style>

@@ -199,3 +199,42 @@ test('with reduced motion a loading switch and loading ticks still look loading'
 	const height = (bar: string) => ticks.locator(bar).first().locator('i').last().evaluate((el) => el.getBoundingClientRect().height);
 	expect(await height('[role="progressbar"][aria-busy="true"]')).toBeLessThan(await height('[role="progressbar"]:not([aria-busy])'));
 });
+
+// The action slider of the Deploy comparison (card 767067B2): signs on three fixed places, described for eyes, keyboard and reader.
+test('the sign slider describes each sign on hover, keyboard focus and to the screen reader', async ({ page }) => {
+	await open(page);
+	const group = page.getByRole('group', { name: 'Aktion für styles.css' });
+	await expect(group.getByRole('button')).toHaveCount(3);
+	await expect(group.getByRole('button', { name: 'Vom Server holen (Pull Request)' })).toBeVisible();
+	await expect(group.getByRole('button', { name: 'Konflikt: bitte wählen' })).toHaveAttribute('aria-pressed', 'true');
+	const overwrite = group.getByRole('button', { name: 'Server überschreiben' });
+	const tip = () => overwrite.evaluate((el) => getComputedStyle(el, '::before').content);
+	expect(await tip()).toBe('none');
+	await overwrite.hover();
+	expect(await tip()).toBe('"Server überschreiben"');
+	await page.mouse.move(0, 0);
+	await group.getByRole('button', { name: 'Konflikt: bitte wählen' }).focus();
+	await page.keyboard.press('Tab');
+	await expect(overwrite).toBeFocused();
+	expect(await tip()).toBe('"Server überschreiben"');
+	await page.keyboard.press('Enter');
+	await expect(overwrite).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('a sign is coloured only while chosen or hovered, and a missing action is a dot', async ({ page }) => {
+	await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
+	await open(page);
+	const colour = (id: string) => page.getByTestId(id).evaluate((el) => getComputedStyle(el).color);
+	const grey = await colour('sign-new-skip');
+	expect(await colour('sign-new-upload')).toBe('rgb(23, 131, 74)');
+	expect(await colour('sign-changed-fetch')).toBe('rgb(168, 111, 0)');
+	expect(await colour('sign-conflict-skip')).toBe('rgb(217, 79, 0)');
+	expect(await colour('sign-server-delete')).toBe(grey);
+	await page.getByTestId('sign-server-delete').hover();
+	expect(await colour('sign-server-delete')).toBe('rgb(176, 18, 38)');
+	await page.getByTestId('sign-server-fetch').click();
+	expect(await colour('sign-server-fetch')).toBe('rgb(23, 131, 74)');
+	const fresh = page.getByRole('group', { name: 'Aktion für kontakt.html' });
+	await expect(fresh.getByRole('button')).toHaveCount(2);
+	await expect(fresh.locator('[data-slot="segmented-absent"]')).toHaveCount(1);
+});
