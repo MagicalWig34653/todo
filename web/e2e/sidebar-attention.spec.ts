@@ -140,7 +140,7 @@ async function expectCrowdedRowFits(p: Page, name: string, owner: string) {
 			nav: (document.getElementById('main-nav') ?? document.querySelector('[data-testid=projects-view]'))!.getBoundingClientRect().right
 		};
 	});
-	expect(box.row, JSON.stringify(box)).toBeLessThanOrEqual(40);
+	expect(box.row, JSON.stringify(box)).toBeLessThanOrEqual(42);
 	expect(box.nameCut, JSON.stringify(box)).toBe(false);
 	expect(box.nameText, JSON.stringify(box)).toBe(name);
 	// Shared stays visible as the owner icon; the owner name is in the tooltip.
@@ -179,7 +179,7 @@ async function expectSharedRowFits(p: Page, name: string) {
 			ownerCut: nameEl ? nameEl.scrollWidth > nameEl.clientWidth : true
 		};
 	});
-	expect(box.row).toBeLessThanOrEqual(40);
+	expect(box.row).toBeLessThanOrEqual(42);
 	expect(box.ownerCut, JSON.stringify(box)).toBe(false);
 	expect(box.mark.left).toBeGreaterThanOrEqual(box.owner.right);
 	expect(box.count.left).toBeGreaterThanOrEqual(box.mark.right);

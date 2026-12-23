@@ -56,11 +56,11 @@ for (const { area, path, endpoint } of [
 test('search: nothing found says so', async () => {
 	await page.goto('/search');
 	await page.getByPlaceholder('Suchen in Titeln, Beschreibungen und Projekten').fill('gibt es nicht');
-	await page.getByRole('button', { name: 'Suchen', exact: true }).click();
+	await page.locator('main').getByRole('button', { name: 'Suchen', exact: true }).click();
 	await expect(page.getByText(/Keine Treffer|Nichts gefunden/)).toBeVisible();
 	await expect(page.getByText('Versuche ein kürzeres oder anderes Wort.')).toBeVisible();
 	await page.getByLabel('Status').selectOption({ index: 1 });
-	await page.getByRole('button', { name: 'Suchen', exact: true }).click();
+	await page.locator('main').getByRole('button', { name: 'Suchen', exact: true }).click();
 	await shot('search-empty');
 	await page.getByRole('button', { name: 'Ohne Einschränkung suchen' }).click();
 	await expect(page.getByLabel('Status')).toHaveValue('');

@@ -1,5 +1,6 @@
 import { expect, test, type Page } from './support/systemprotokolle';
 import { signedInPage } from './support/session';
+import { barNames } from './support/areas';
 
 // Needs a fresh backend database (bootstrap happens here). Run on its own:
 //   npx playwright test e2e/for-you.spec.ts --project=chromium
@@ -64,6 +65,7 @@ test('mobile: Für dich follows the overview in the tab bar', async () => {
 	await page.setViewportSize({ width: 390, height: 844 });
 	await page.goto('/for-you');
 	const tabs = page.getByRole('navigation', { name: 'Hauptnavigation' });
-	await expect(tabs.getByRole('button').nth(1)).toHaveText(/Für dich/);
+	expect((await barNames(tabs)).slice(0, 3)).toEqual(['Mit dem Brain sprechen', 'Übersicht', 'Für dich']);
+	await expect(tabs.getByTestId('tab-forYou')).toHaveAttribute('aria-current', 'page');
 	await expect(page.getByTestId('view-heading')).toHaveText('Für dich');
 });

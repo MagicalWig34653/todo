@@ -71,9 +71,9 @@ test('cards show their progress as ticks and a waiting question with its key', a
 	await expect(boardCard('Sortiment erfassen').getByRole('progressbar')).toHaveAttribute('aria-valuenow', '100');
 	await expect(boardCard('Testbestellungen').getByRole('progressbar')).toHaveCount(0);
 	await expect(boardCard('Versandkosten')).toHaveAttribute('data-review', '');
-	const question = boardCard('Warenkorb bauen').getByTestId('card-question');
-	await expect(question).toContainText('Seitenfenster oder eigene Seite?');
-	await question.getByRole('button', { name: 'Frage beantworten' }).click();
+	const card = boardCard('Warenkorb bauen');
+	await expect(card.getByTestId('card-question')).toHaveText('Seitenfenster oder eigene Seite?');
+	await card.getByRole('button', { name: 'Frage beantworten' }).click();
 	await expect(page.getByTestId('card-dialog')).toBeVisible();
 	await page.keyboard.press('Escape');
 	await expect(page.getByTestId('card-dialog')).toHaveCount(0);

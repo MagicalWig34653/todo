@@ -25,7 +25,7 @@ async function nav(name: string) {
 	if (['Heute', 'Anstehend', 'Als Nächstes', 'Eingang'].includes(name)) {
 		await area('Aufgaben');
 		await page.getByRole('tab', { name: new RegExp(`^${name}( \\d+)?$`) }).click();
-	} else if (name === 'Suche') await area('Suche');
+	} else if (name === 'Suche') await page.getByTestId('area-search').or(page.getByTestId('tab-search')).filter({ visible: true }).first().click();
 	else if (name === 'Aktivität') {
 		await area('Für dich');
 		await page.getByRole('navigation', { name: 'Weitere Ansichten' }).getByRole('link', { name, exact: true }).click();
@@ -359,7 +359,7 @@ test('search and saved filter', async () => {
 	// Search + saved filter.
 	await nav('Suche');
 	await page.getByLabel('Suchen in Titeln, Beschreibungen und Projekten').fill('putz');
-	await page.getByRole('button', { name: 'Suchen', exact: true }).click();
+	await page.locator('main').getByRole('button', { name: 'Suchen', exact: true }).click();
 	await expect(page.getByTestId('search-hit').filter({ hasText: 'Putzen' })).toBeVisible();
 	await page.getByLabel('Name des Filters').fill('Putzliste');
 	await page.getByRole('button', { name: 'Als Filter speichern' }).click();

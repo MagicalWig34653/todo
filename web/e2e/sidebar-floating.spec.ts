@@ -99,7 +99,7 @@ test('the day gauge shows today and cannot be operated', async () => {
 	expect(state).toEqual({ cursor: 'default', focusable: false });
 });
 
-test('keys show keyboard focus, a low window drops the ticks', async () => {
+test('keys show keyboard focus, a low window shows fewer ticks', async () => {
 	await page.setViewportSize({ width: 1024, height: 800 });
 	await page.goto('/for-you');
 	const nav = page.locator('#main-nav');
@@ -108,9 +108,17 @@ test('keys show keyboard focus, a low window drops the ticks', async () => {
 	await page.keyboard.press('Tab');
 	await expect(assistant).toBeFocused();
 	expect(await assistant.evaluate((el) => getComputedStyle(el).outlineStyle)).toBe('solid');
+	const ticks = await page.getByTestId('day-meter').locator('i').count();
+	expect(ticks).toBeGreaterThan(10);
 	await page.setViewportSize({ width: 1024, height: 460 });
 	const gauge = page.getByTestId('day-meter');
-	await expect(gauge.locator('i').first()).toBeHidden();
+	// As many ticks as fit: fewer than on the high window, none of them cut off.
+	await expect.poll(() => gauge.locator('i').count()).toBeLessThan(ticks);
+	const cut = await gauge.evaluate((el) => {
+		const box = el.getBoundingClientRect();
+		return [...el.querySelectorAll('i')].filter((i) => i.getBoundingClientRect().top < box.top || i.getBoundingClientRect().bottom > box.bottom).length;
+	});
+	expect(cut).toBe(0);
 	await expect(gauge.getByTestId('day-done')).toBeVisible();
 });
 

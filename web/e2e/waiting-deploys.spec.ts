@@ -72,7 +72,7 @@ async function shots(name: string, show?: () => ReturnType<typeof entry>) {
 			else await expect(page.locator('html')).not.toHaveClass(/\bdark\b/);
 			if (show) await show().evaluate((e) => e.scrollIntoView({ block: 'center' }));
 			await waitForStableVisuals(page);
-			background[mode] = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+			background[mode] = await page.evaluate(() => [document.documentElement, document.body].map((el) => getComputedStyle(el).backgroundColor).join(' '));
 			if (mode === 'dark') expect(background.dark, `${name} ${width}px: dark theme not applied`).not.toBe(background.light);
 			await page.screenshot({ path: `${SHOTS}/${name}-${width}-${mode === 'light' ? 'hell' : 'dunkel'}.png` });
 			const w = await page.evaluate(() => ({ doc: document.documentElement.scrollWidth, inner: window.innerWidth }));

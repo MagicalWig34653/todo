@@ -105,7 +105,8 @@
 			const gap = parseFloat(getComputedStyle(btn).columnGap || '0') || 0;
 			// The owner may shrink to its icon (14 px), so it needs only that much.
 			const need = kids.reduce((w, k) => w + (k === name ? name.scrollWidth : k.dataset.testid === 'shared-marker' ? 14 : k.getBoundingClientRect().width), gap * (kids.length - 1));
-			crowded = need > btn.clientWidth - (crowded ? countWidth : 0) + 0.5;
+			const room = btn.clientWidth - parseFloat(getComputedStyle(btn).paddingLeft || '0');
+			crowded = need > room - (crowded ? countWidth : 0) + 0.5;
 		};
 		const ro = new ResizeObserver(() => measure());
 		ro.observe(row);
@@ -233,7 +234,7 @@
 	</div>
 
 	{#if mode !== 'none'}
-		<div class="bg-card my-1 mr-1 flex min-w-0 flex-col gap-2 rounded-lg border p-2 shadow-card" style:margin-left="{Math.min(depth * 14 + 26, 56)}px">
+		<div class="bg-card my-1 mr-1 flex min-w-0 flex-col gap-2 rounded-lg border p-2 shadow-card" style:margin-left="{Math.min(depth * 14 + 18, 30)}px">
 			{#if mode === 'rename' || mode === 'sub'}
 				<form
 					class="flex min-w-0 flex-col gap-2"

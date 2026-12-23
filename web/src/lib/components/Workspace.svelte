@@ -262,34 +262,34 @@
 			</div>
 		{/if}
 
-		<main class={['w-full min-w-0 flex-1 pb-[calc(6rem+var(--tabbar-extra)+var(--safe-bottom))]', view === 'project' ? 'flex min-h-0 flex-col px-3.5 pt-3.5 menu:px-5 menu:pt-[18px] menu:pb-[18px]' : view === 'pipeline' ? 'px-4 pt-6 menu:px-5 menu:pt-4 menu:pb-12' : 'px-4 pt-6 menu:px-8 menu:pt-8 menu:pb-12']}>
+		<main class={['w-full min-w-0 flex-1 pb-[calc(6rem+var(--tabbar-extra)+var(--safe-bottom))]', view === 'project' ? 'flex min-h-0 flex-col px-3.5 pt-3.5 menu:px-5 menu:pt-[18px] menu:pb-[18px]' : view === 'pipeline' ? 'px-4 pt-3.5 menu:px-5 menu:pt-4 menu:pb-12' : 'px-4 pt-6 menu:px-8 menu:pt-8 menu:pb-12']}>
 			{#if view === 'project'}
 				{#if selected}
 					{#key `${selected.id}:${projectVisit}`}
 						<ProjectPage project={selected} {trail} onselect={openProject} onshare={share} sub={routeSub} thread={routeThread} deployPlan={routeDeployPlan} onroute={projectRoute} />
 					{/key}
 				{:else if selectedID && !workspace.projectsLoaded && !workspace.projectsFailed}
-					<div class="skeleton-wait mx-auto flex max-w-3xl flex-col gap-3" data-testid="project-loading" role="status" aria-busy="true" aria-label={t('common.loading')}>
+					<div class="skeleton-wait mx-auto flex w-full max-w-3xl flex-col gap-3" data-testid="project-loading" role="status" aria-busy="true" aria-label={t('common.loading')}>
 						<div class="bg-muted h-9 w-1/2 animate-pulse rounded-lg"></div>
 						<div class="bg-muted h-24 animate-pulse rounded-xl"></div>
 						<div class="bg-muted h-24 animate-pulse rounded-xl"></div>
 					</div>
 				{:else if selectedID && workspace.projectsFailed && !workspace.projectsLoaded}
-					<div class="mx-auto max-w-3xl" data-testid="project-load-failed">
+					<div class="mx-auto w-full max-w-3xl" data-testid="project-load-failed">
 						<EmptyState title={t('route.loadFailed')} icon={FolderOpen}>
 							<p>{t('route.loadFailedHint')}</p>
 							<Button class="mt-3" onclick={() => attempt(() => workspace.reloadAll())}>{t('route.retry')}</Button>
 						</EmptyState>
 					</div>
 				{:else}
-					<div class="mx-auto max-w-3xl" data-testid="not-found">
+					<div class="mx-auto w-full max-w-3xl" data-testid="not-found">
 						<EmptyState title={selectedID && workspace.projects.length > 0 ? t('route.projectMissing') : t('nav.noProjectTitle')} icon={FolderOpen}>
 							<p>{selectedID && workspace.projects.length > 0 ? t('route.projectMissingHint') : t('nav.noProjectHint')}</p>
 						</EmptyState>
 					</div>
 				{/if}
 			{:else if view === 'notfound'}
-				<div class="mx-auto max-w-3xl" data-testid="not-found">
+				<div class="mx-auto w-full max-w-3xl" data-testid="not-found">
 					<EmptyState title={t('route.notFound')} icon={FolderOpen}>
 						<p>{t('route.notFoundHint')}</p>
 						<Button class="mt-3" onclick={() => go('today')}>{t('area.tasks')}</Button>

@@ -119,7 +119,7 @@ async function vatyPhoneShots(p: Page) {
 		await expect(panel(p)).toHaveCount(0);
 		await waitForStableVisuals(p);
 		const start = await p.screenshot();
-		await (await inProjectMenu(p, 'assistant-open-phone')).click();
+		await p.getByTestId('assistant-open-phone').click();
 		await expect(panel(p).getByTestId('assistant-source')).toBeVisible();
 		const fig = (title: string, png: Buffer) => `<figure style="margin:0"><figcaption style="height:44px">${title}</figcaption><img width="390" height="844" style="border:1px solid #888" src="data:image/png;base64,${png.toString('base64')}"></figure>`;
 		await sheet.setViewportSize({ width: 820, height: 912 });

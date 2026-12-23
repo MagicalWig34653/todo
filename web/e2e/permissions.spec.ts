@@ -66,7 +66,7 @@ test('setup: A owns a project with a subproject', async () => {
 test('the share button is visible in both modes and explains the own role', async () => {
 	// Classic mode (default for new projects).
 	await expect(await inProjectMenu(a, 'share-open')).toBeVisible();
-	await expect(await inProjectMenu(a, 'share-count')).toHaveText('1');
+	await expect(await inProjectMenu(a, 'share-count')).toHaveText(/^1\D/);
 	await expect(await inProjectMenu(a, 'role-chip')).toHaveText(/Du: Eigentümer/);
 	await a.keyboard.press('Escape');
 	await chooseMode(a, 'management');
@@ -90,7 +90,7 @@ test('A shares read-only with B: shared section, disabled actions with explanati
 	await expect(dialog.getByTestId('who-row').filter({ hasText: 'Ben Gast' })).toContainText('Lesen');
 	await expect(dialog.getByTestId('grant-role')).toHaveValue('read');
 	await a.keyboard.press('Escape');
-	await expect(await inProjectMenu(a, 'share-count')).toHaveText('2');
+	await expect(await inProjectMenu(a, 'share-count')).toHaveText(/^2\D/);
 
 	await b.reload();
 	const shared = sidebar(b).getByTestId('sidebar-shared');

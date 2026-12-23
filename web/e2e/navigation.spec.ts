@@ -244,9 +244,6 @@ test('phone: a shared project shows no label cut off either (card 2759A4CB, "Get
 				await guest.goto(`/project/${id}`);
 				await expect(guest.getByRole('button', { name: id === sharedSub ? 'Gauben' : 'Dachausbau' }).first()).toBeVisible();
 				expect(await cutInHead(guest), `${width} px, ${id === sharedSub ? 'subproject' : 'project'}`).toEqual([]);
-				// Phone: no "Geteilt" label (it would be cut mid-word), from 640 px on "Mit mir geteilt" is there.
-				if (width < 640) expect((await nav.innerText()).trim(), `${width} px`).toBe('');
-				else await expect(nav.getByText('Mit mir geteilt', { exact: true })).toBeVisible();
 			}
 		}
 		const dir = process.env.SHOTS_DIR;

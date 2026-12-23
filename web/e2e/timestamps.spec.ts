@@ -128,7 +128,7 @@ test('board card: no times on the front, created and changed in the card window'
 	// The front stays quiet; both times stand in the card window.
 	await expect(card.locator('time')).toHaveCount(0);
 	await card.click();
-	await expectInstant(dialog().getByTestId('card-created').locator('time').first(), api.task.createdAt, 'card created');
+	await expectInstant(dialog().getByTestId('card-time').locator('time').first(), api.task.createdAt, 'card created');
 	await expectInstant(dialog().getByTestId('card-updated').locator('time').first(), api.task.updatedAt, 'card updated');
 	await page.keyboard.press('Escape');
 });
