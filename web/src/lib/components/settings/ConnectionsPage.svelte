@@ -530,7 +530,7 @@
 						</div>
 					</details>
 					{#if revokeFor === id}
-								<div class="border-destructive/40 bg-destructive/5 flex flex-col gap-2 rounded-lg border p-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/50" role="alertdialog" aria-labelledby="bm-revoke-title-{m.grantID}" tabindex="-1" onkeydown={(e) => onEscape(e, () => cancelRevoke(m.grantID))} data-testid="bm-revoke-confirm">
+								<div class="bg-destructive/10 flex flex-col gap-2 rounded-xl p-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/50" role="alertdialog" aria-labelledby="bm-revoke-title-{m.grantID}" tabindex="-1" onkeydown={(e) => onEscape(e, () => cancelRevoke(m.grantID))} data-testid="bm-revoke-confirm">
 									<p id="bm-revoke-title-{m.grantID}" class="font-semibold">{t('brainMandate.revoke.title', { name })}</p>
 									<p>{t('brainMandate.revoke.text')}</p>
 									<div class="flex flex-wrap gap-2">
@@ -572,7 +572,7 @@
 				</div>
 
 				{#if confirming && diff && chosenMandate}
-					<div class="border-warning/50 bg-warning-soft/60 flex flex-col gap-3 rounded-lg border p-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/50" role="alertdialog" aria-labelledby="bm-confirm-title" tabindex="-1" bind:this={confirmBox} onkeydown={(e) => onEscape(e, cancelConfirm)} data-testid="bm-confirm">
+					<div class="bg-warning-soft flex flex-col gap-3 rounded-xl p-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/50" role="alertdialog" aria-labelledby="bm-confirm-title" tabindex="-1" bind:this={confirmBox} onkeydown={(e) => onEscape(e, cancelConfirm)} data-testid="bm-confirm">
 						<h4 id="bm-confirm-title" class="font-semibold">{t('brainMandate.confirm.titleScope', { name: chosenName })}</h4>
 						<div class="grid gap-2 sm:grid-cols-2">
 							<div class="surface-module rounded-xl p-3" data-testid="bm-diff-before">
@@ -711,7 +711,7 @@
 									<p class="text-muted-foreground text-xs font-medium" data-testid="bm-audit-undone">{t('brainMandate.audit.undoneAt', { when: formatWhen(a.undoneAt) })}</p>
 								{:else if undoKey && undoAsk === a.id}
 									{@const ask = undoConfirmKey(a.kind)}
-									<div class="border-destructive/40 flex flex-col gap-2 rounded-lg border px-3 py-2" role="group" aria-labelledby="bm-undo-ask-{a.id}" data-testid="bm-audit-undo-confirm">
+									<div class="surface-module flex flex-col gap-2 rounded-xl px-3 py-2" role="group" aria-labelledby="bm-undo-ask-{a.id}" data-testid="bm-audit-undo-confirm">
 										<p class="text-sm" id="bm-undo-ask-{a.id}">{ask ? t(ask, { name: auditTargetName(a, () => nameOfGrant(a.subjectID)) }) : ''}</p>
 										<span class="flex flex-wrap gap-2">
 											<Button size="sm" variant="destructive" type="button" class="min-h-11 sm:min-h-8" disabled={undoBusy !== null} onclick={() => undoEntry(a)} data-testid="bm-audit-undo-yes">{t('brainMandate.undo.created.yes')}</Button>

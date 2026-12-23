@@ -86,7 +86,7 @@
 		</div>
 	{:else}
 		{#if !overview.available}
-			<p class="bg-muted/60 rounded-xl border p-3 text-sm" data-testid="github-unavailable">{t('github.unavailable')}</p>
+			<p class="surface-well rounded-xl p-3 text-sm" data-testid="github-unavailable">{t('github.unavailable')}</p>
 		{/if}
 		{#if overview.connections.length === 0}
 			{#if overview.available}
@@ -112,7 +112,7 @@
 							<Button size="sm" variant="ghost" class="text-destructive" aria-label={t('github.remove.label', { account: c.accountLogin })} data-testid="github-remove" onclick={() => void askRemove(c)}>{t('github.remove')}</Button>
 						</div>
 						{#if removing?.id === c.id}
-							<div bind:this={confirmEl} class="border-destructive/40 flex min-w-0 flex-col gap-2 rounded-lg border p-3 text-sm" role="alertdialog" aria-label={t('github.remove')} data-testid="github-remove-confirm">
+							<div bind:this={confirmEl} class="surface-module flex min-w-0 flex-col gap-2 rounded-xl p-3 text-sm" role="alertdialog" aria-label={t('github.remove')} data-testid="github-remove-confirm">
 								<p class="[overflow-wrap:anywhere]">{t('github.remove.confirm', { account: c.accountLogin })}</p>
 								<div class="flex flex-wrap gap-2">
 									<Button size="sm" variant="destructive" class="aria-disabled:opacity-60" aria-disabled={busy === 'remove'} data-testid="github-remove-yes" onclick={() => void remove()}>{t('github.remove.yes')}</Button>

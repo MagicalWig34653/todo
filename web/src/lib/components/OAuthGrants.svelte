@@ -273,12 +273,12 @@
 				<p class="text-warning text-xs" data-testid="oauth-duplicate-text">{t(`account.oauth.duplicate.keep.${dup.reason}`, { count: dup.count, name: connectionName(g) })}</p>
 			{:else}
 				<!-- Round 3 nit 9: the mark stands with its reason, so the actions stay in the first line on the desktop. Nit 5: a never used one says so. -->
-				<p class="text-warning text-xs" data-testid="oauth-duplicate-reason"><span class="mr-1 inline-block rounded-md border border-current px-1.5 font-medium" data-testid="oauth-surplus">{t('account.oauth.duplicate.surplus')}</span>{t(`account.oauth.duplicate.surplus.${surplusReasonKey(dup.reason, g)}`, { when: dup.reason === 'used' ? formatWhen(dup.kept.last_used_at) : createdLabel(dup.kept.created_at) })}</p>
+				<p class="text-warning text-xs" data-testid="oauth-duplicate-reason"><Badge variant="outline" class="mr-1" data-testid="oauth-surplus">{t('account.oauth.duplicate.surplus')}</Badge>{t(`account.oauth.duplicate.surplus.${surplusReasonKey(dup.reason, g)}`, { when: dup.reason === 'used' ? formatWhen(dup.kept.last_used_at) : createdLabel(dup.kept.created_at) })}</p>
 			{/if}
 		{/if}
 		{#if g.revoked && g.brain_revocation}
 			{@const rv = g.brain_revocation}
-			<div class="border-destructive/40 bg-destructive/5 mt-1 flex flex-col gap-1.5 rounded-lg border px-3 py-2" data-testid="oauth-brain-revoked">
+			<div class="bg-destructive/10 mt-1 flex flex-col gap-1.5 rounded-xl px-3 py-2" data-testid="oauth-brain-revoked">
 				<p class="font-semibold">{t('account.oauth.brainRevoked', { when: formatWhen(rv.at) })}</p>
 				<p class="text-xs">{t('account.oauth.brainRevoked.text')}</p>
 				{#if rv.quote}
@@ -302,7 +302,7 @@
 		{#if !g.revoked && g.brain_change}
 			{@const ch = g.brain_change}
 			{@const view = brainChangeView(ch, projects)}
-			<div class="border-ui-accent/45 bg-ui-accent/5 mt-1 flex flex-col gap-1 rounded-lg border px-3 py-2" data-testid="oauth-brain-change" data-kind={ch.kind}>
+			<div class="bg-ui-accent/10 mt-1 flex flex-col gap-1 rounded-xl px-3 py-2" data-testid="oauth-brain-change" data-kind={ch.kind}>
 				<p class="font-semibold">{t(ch.kind === 'connection.created' ? 'account.oauth.brainCreated' : 'account.oauth.brainChanged', { when: formatWhen(ch.at) })}</p>
 				{#if view.added.length > 0}<p class="text-xs break-words" data-testid="oauth-change-added">{t('account.oauth.brainChanged.added')} <strong class="bg-ui-accent/15 rounded px-1">{view.added.join(', ')}</strong></p>{/if}
 				{#if view.scopes.length > 0}<p class="text-xs break-words" data-testid="oauth-change-scopes">{t('account.oauth.brainChanged.scopes', { scopes: quoteList(view.scopes) })}</p>{/if}
@@ -313,7 +313,7 @@
 				{/if}
 				{#if ch.undoable && undoAsk === ch.audit_id}
 					{@const ask = undoConfirmKey(ch.kind)}
-					<div class="border-destructive/40 flex flex-col gap-2 rounded-lg border px-3 py-2" role="group" aria-labelledby="oauth-undo-ask-{ch.audit_id}" data-testid="oauth-undo-confirm">
+					<div class="surface-module flex flex-col gap-2 rounded-xl px-3 py-2" role="group" aria-labelledby="oauth-undo-ask-{ch.audit_id}" data-testid="oauth-undo-confirm">
 						<p class="text-sm" id="oauth-undo-ask-{ch.audit_id}">{ask ? t(ask, { name: connectionName(g) }) : ''}</p>
 						<span class="flex flex-wrap gap-2">
 							<Button size="sm" variant="destructive" class="min-h-11 sm:min-h-8" disabled={undoBusy !== null} onclick={() => undo(ch.audit_id, ch.kind, g.id)} data-testid="oauth-undo-yes">{t('brainMandate.undo.created.yes')}</Button>

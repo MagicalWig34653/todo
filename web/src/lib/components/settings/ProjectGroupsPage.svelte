@@ -239,7 +239,7 @@
 							</form>
 						{/if}
 						{#if pending}
-							<div class="border-warning/50 bg-warning-soft/60 flex flex-col gap-2 rounded-lg border p-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/50" role="alertdialog" aria-labelledby="pg-impact-{g.id}" tabindex="-1" bind:this={confirmBox} onkeydown={(e) => e.key === 'Escape' && (pending?.kind === 'delete' ? close() : (pending = null))} data-testid="pg-impact">
+							<div class="bg-warning-soft flex flex-col gap-2 rounded-xl p-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/50" role="alertdialog" aria-labelledby="pg-impact-{g.id}" tabindex="-1" bind:this={confirmBox} onkeydown={(e) => e.key === 'Escape' && (pending?.kind === 'delete' ? close() : (pending = null))} data-testid="pg-impact">
 								<h4 id="pg-impact-{g.id}" class="font-semibold">{pending.kind === 'delete' ? `${t('projectGroups.delete')}: ${g.name}` : t('projectGroups.impact.title')}</h4>
 								{#if pending.kind === 'delete'}<p>{t('projectGroups.deleteHint')}</p>{/if}
 								{#if pending.changes.length === 0}

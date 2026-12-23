@@ -285,7 +285,7 @@
 				<p id="wh-nokey-title" class="font-semibold">{t('webhook.nokey.title')}</p>
 				<p>{t('webhook.nokey.text')}</p>
 				<p>{t('webhook.nokey.step')}</p>
-				<p><code class="bg-background text-foreground block rounded-md border px-2 py-1.5 font-mono text-xs break-all select-all" data-testid="wh-nokey-command">{KEY_COMMAND}</code></p>
+				<p><code class="surface-well text-foreground block rounded-xl px-2 py-1.5 font-mono text-xs break-all select-all" data-testid="wh-nokey-command">{KEY_COMMAND}</code></p>
 				<p>{t('webhook.nokey.after')}</p>
 				<p>
 					<a class="focus-visible:ring-ring/50 inline-flex items-center gap-1 rounded font-medium underline underline-offset-2 outline-none focus-visible:ring-2" href={KONFIGURATION_URL} target="_blank" rel="noopener noreferrer"
@@ -398,7 +398,7 @@
 			</form>
 
 			{#if confirmingRemove}
-				<div class="border-destructive/40 bg-destructive/5 focus-visible:ring-ring/50 flex flex-col gap-2 rounded-lg border p-3 text-sm outline-none focus-visible:ring-2" role="alertdialog" aria-labelledby="wh-remove-title" tabindex="-1" bind:this={removeConfirm} onkeydown={(e) => onEscape(e, cancelRemove)} data-testid="wh-remove-confirm">
+				<div class="bg-destructive/10 focus-visible:ring-ring/50 flex flex-col gap-2 rounded-xl p-3 text-sm outline-none focus-visible:ring-2" role="alertdialog" aria-labelledby="wh-remove-title" tabindex="-1" bind:this={removeConfirm} onkeydown={(e) => onEscape(e, cancelRemove)} data-testid="wh-remove-confirm">
 					<p id="wh-remove-title" class="font-semibold">{t('webhook.remove.title')}</p>
 					<p>{t('webhook.remove.text')}</p>
 					<div class="flex flex-wrap gap-2">

@@ -16,13 +16,24 @@ const SETTINGS_PAGES = [
 	.concat(
 		(readdirSync(new URL('lib/components/settings/', src)) as string[]).filter((f) => f.endsWith('.svelte')).map((f) => `lib/components/settings/${f}`)
 	);
-const REBUILT = ['routes/catalog/+page.svelte', ...SETTINGS_PAGES];
+const REBUILT = [
+	'routes/catalog/+page.svelte',
+	...SETTINGS_PAGES,
+	...['ActivityView', 'CalendarScheduleDialog', 'CalendarView', 'CostsView', 'MilestonesPanel', 'PlanningView', 'TaskGraph', 'costs/Breakdown', 'costs/DayChart', 'costs/Settings', 'costs/Tiles', 'costs/Verdict'].map(
+		(name) => `lib/components/${name}.svelte`
+	)
+];
 const OWN_CONTROL = /<(button|input|select|textarea|dialog)\b/;
+/* The flat box of the old look: a rebuilt page takes Card or a surface class instead. */
+const FLAT_BOX = /\bbg-card\b|\brounded-(?:md|lg|xl) border(?![-\w])/;
 const FIXED_COLOUR = /#[0-9a-f]{3}(?:[0-9a-f]{3}(?:[0-9a-f]{2})?)?\b(?![\w-])|\b(?:rgba?|hsla?|oklch|oklab)\(|\b(?:bg|text|border|ring|fill|stroke|from|to)-(?:white|black|(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-\d{2,3})\b/i;
 
 describe('rebuilt pages use the catalog only', () => {
 	it.each(REBUILT)('%s has no controls of its own', (page) => {
 		expect(read(page)).not.toMatch(OWN_CONTROL);
+	});
+	it.each(REBUILT.slice(1))('%s draws no flat boxes of its own', (page) => {
+		expect(read(page)).not.toMatch(FLAT_BOX);
 	});
 	it.each(REBUILT)('%s has no fixed colours', (page) => {
 		expect(read(page)).not.toMatch(FIXED_COLOUR);
