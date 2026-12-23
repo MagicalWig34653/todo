@@ -56,6 +56,41 @@ struct UpdateProjectRequest: Content {
     var color: String? = nil
 }
 
+/// Optional narrowing of task lists and boards (card 0192C7E4). Without parameters the answers are unchanged.
+struct TaskPage: Sendable {
+    var compact = false
+    /// Show only this many finished tasks (last changed first); the others are counted.
+    var doneLimit: Int?
+    var status: String?
+    var limit: Int?
+    var offset = 0
+
+    init() {}
+
+    init(_ req: Request) throws {
+        func int(_ key: String, _ range: ClosedRange<Int>) throws -> Int? {
+            guard let raw = req.query[String.self, at: key] else { return nil }
+            guard let value = Int(raw), range.contains(value) else { throw Abort(.badRequest, reason: "invalid_\(key)") }
+            return value
+        }
+        if let raw = req.query[String.self, at: "compact"] {
+            guard raw == "true" || raw == "false" else { throw Abort(.badRequest, reason: "invalid_compact") }
+            compact = raw == "true"
+        }
+        doneLimit = try int("doneLimit", 0...500)
+        limit = try int("limit", 1...500)
+        offset = try int("offset", 0...1_000_000) ?? 0
+        if let raw = req.query[String.self, at: "status"] {
+            guard ["open", "in_progress", "in_review", "done"].contains(raw) else { throw Abort(.badRequest, reason: "invalid_status") }
+            status = raw
+        }
+        // Pages exist for the finished tasks only; every other list is complete.
+        if limit != nil || offset > 0 {
+            guard status == "done", limit != nil else { throw Abort(.badRequest, reason: "invalid_limit") }
+        }
+    }
+}
+
 struct TaskDTO: Content {
     let id: UUID
     let projectID: UUID
@@ -87,11 +122,12 @@ struct TaskDTO: Content {
     /// Only set by the task list with `orphaned=true|false`: claim in progress without a sign of life for over 24 hours.
     var orphaned: Bool?
 
-    init(_ t: TodoTask) throws {
+    /// `compact` (lists and boards) leaves the description empty; the card itself carries it.
+    init(_ t: TodoTask, compact: Bool = false) throws {
         id = try t.requireID()
         projectID = t.projectID
         title = t.title
-        description = t.details
+        description = compact ? "" : t.details
         status = t.status
         version = t.version
         createdVia = t.createdVia; createdViaConnectionID = t.createdViaConnectionID; createdViaName = t.createdViaName
@@ -398,45 +434,68 @@ struct PlanningController: RouteCollection {
 
     // MARK: Tasks
 
-    @Sendable func listTasks(_ req: Request) async throws -> [TaskDTO] {
+    @Sendable func listTasks(_ req: Request) async throws -> Response {
         let user = try await req.requireUser()
-        let tasks = try await Self.taskList(user: user, db: req.db,
+        let page = try TaskPage(req)
+        let (tasks, doneTotal) = try await Self.taskPage(user: user, db: req.db,
             projectID: req.query[UUID.self, at: "projectID"], overdue: req.query[Bool.self, at: "overdue"] == true,
-            orphaned: try Self.optionalBool(req, "orphaned"))
+            orphaned: try Self.optionalBool(req, "orphaned"), page: page)
         // Optional (`includeLabels=true`): the caller's own label names per task in one pass, instead of one search per label.
         var labelNames: [UUID: [String]]? = nil
         if req.query[Bool.self, at: "includeLabels"] == true {
             labelNames = try await Self.labelNames(of: tasks.map(\.id), owner: user.requireID(), on: req.db)
         }
-        return tasks.map { task in
+        let response = try await tasks.map { task in
             var dto = task
             if let labelNames { dto.labels = labelNames[dto.id] ?? [] }
             return dto
-        }
+        }.encodeResponse(for: req)
+        if let doneTotal { response.headers.replaceOrAdd(name: "X-Done-Total", value: String(doneTotal)) }
+        return response
     }
 
     /// Shared REST/MCP list: resolve visibility once, then load planning in bounded batches.
     static func taskList(user: User, db: any Database, projectID: UUID?, overdue: Bool, orphaned: Bool? = nil, now: Date = Date()) async throws -> [TaskDTO] {
+        try await taskPage(user: user, db: db, projectID: projectID, overdue: overdue, orphaned: orphaned, page: TaskPage(), now: now).tasks
+    }
+
+    /// `taskList` narrowed by `page`; `doneTotal` counts all finished tasks of the selection when `doneLimit` cut them.
+    static func taskPage(user: User, db: any Database, projectID: UUID?, overdue: Bool, orphaned: Bool?, page: TaskPage,
+                         now: Date = Date()) async throws -> (tasks: [TaskDTO], doneTotal: Int?) {
         let (snapshot, ordered) = try await SharingAccess(user: user, db: db).snapshot()
         var visibleIDs = try ordered.filter { try snapshot.visibility($0).role != nil }.map { try $0.requireID() }
         if let projectID {
             guard visibleIDs.contains(projectID) else { throw Abort(.notFound) }
             visibleIDs = [projectID]
         }
-        guard !visibleIDs.isEmpty else { return [] }
+        guard !visibleIDs.isEmpty else { return ([], page.doneLimit == nil ? nil : 0) }
         var query = TodoTask.query(on: db).filter(\.$projectID ~~ visibleIDs)
+        if let status = page.status { query = query.filter(\.$status == status) }
         if overdue {
             query = query.join(TaskPlanning.self, on: \TodoTask.$id == \TaskPlanning.$id)
                 .filter(\.$status != "done").filter(TaskPlanning.self, \.$dueAt < now)
         }
         if orphaned == true { query = query.filter(\.$status == "in_progress") }
-        var tasks = try await query.sort(\.$createdAt).sort(\.$id).all()
+        var tasks: [TodoTask]
+        var doneTotal: Int?
+        if let limit = page.limit {
+            // Finished tasks in pages, last changed first (`status=done`).
+            tasks = try await query.sort(\.$updatedAt, .descending).sort(\.$id).range(page.offset..<(page.offset + limit)).all()
+        } else if let doneLimit = page.doneLimit {
+            let finished = query.copy().filter(\.$status == "done")
+            doneTotal = try await finished.count()
+            tasks = try await query.filter(\.$status != "done").all()
+            if doneLimit > 0 { tasks += try await finished.sort(\.$updatedAt, .descending).sort(\.$id).limit(doneLimit).all() }
+            tasks.sort { ($0.createdAt ?? .distantPast, $0.id?.uuidString ?? "") < ($1.createdAt ?? .distantPast, $1.id?.uuidString ?? "") }
+        } else {
+            tasks = try await query.sort(\.$createdAt).sort(\.$id).all()
+        }
         var orphanedIDs: Set<UUID>?
         if let wanted = orphaned {
             // Claims of the readable tasks only; sign-of-life lookups are batched (ClaimLiveness).
             var claims: [UUID: Date?] = [:]
             let candidateIDs = try tasks.filter { $0.status == "in_progress" }.map { try $0.requireID() }
-            for chunk in candidateIDs.chunked(into: 400) {
+            for chunk in candidateIDs.chunked(into: 5000) {
                 for wf in try await TaskWorkflow.query(on: db).filter(\.$id ~~ chunk).filter(\.$claimedByID != nil).all() { claims[try wf.requireID()] = wf.claimedAt }
             }
             let signs = try await ClaimLiveness.lastSignOfLife(claims: claims, on: db)
@@ -445,15 +504,16 @@ struct PlanningController: RouteCollection {
         }
         let ids = try tasks.map { try $0.requireID() }
         var planning: [UUID: TaskPlanning] = [:]
-        for chunk in ids.chunked(into: 400) {
+        for chunk in ids.chunked(into: 5000) {
             for row in try await TaskPlanning.query(on: db).filter(\.$id ~~ chunk).all() { planning[try row.requireID()] = row }
         }
-        return try tasks.map {
-            var dto = try TaskDTO($0)
+        let dtos = try tasks.map {
+            var dto = try TaskDTO($0, compact: page.compact)
             dto.planning = TaskPlanningSummary(planning[dto.id])
             if let orphanedIDs { dto.orphaned = orphanedIDs.contains(dto.id) }
             return dto
         }
+        return (dtos, doneTotal)
     }
 
     private static func optionalBool(_ req: Request, _ key: String) throws -> Bool? {

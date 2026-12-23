@@ -73,15 +73,22 @@ struct DatabaseStore: AttachmentStore {
 
     func get(key: String, db: any Database) async throws -> Data {
         let id = try Self.attachmentID(key)
-        let rows: [AttachmentBlob]
-        do { rows = try await AttachmentBlob.query(on: db).filter(\.$attachmentID == id).sort(\.$chunkIndex).all() }
-        catch { throw Abort(.badGateway, reason: "attachment_storage_failed") }
-        // A gap or missing first chunk means lost content; fail instead of returning a short file.
-        guard !rows.isEmpty, rows.enumerated().allSatisfy({ $0.offset == $0.element.chunkIndex }) else {
-            throw Abort(.badGateway, reason: "attachment_storage_failed")
+        var result = Data()
+        var index = 0
+        // One query per chunk: a large file never occupies a connection with one huge result, so other requests
+        // get their turn in between.
+        while true {
+            let row: AttachmentBlob?
+            do { row = try await AttachmentBlob.query(on: db).filter(\.$attachmentID == id).filter(\.$chunkIndex == index).first() }
+            catch { throw Abort(.badGateway, reason: "attachment_storage_failed") }
+            guard let row else { break }
+            result.append(row.bytes)
+            index += 1
+            // A short chunk is the last one.
+            if row.bytes.count < chunkBytes { break }
         }
-        var result = Data(); result.reserveCapacity(rows.reduce(0) { $0 + $1.bytes.count })
-        for row in rows { result.append(row.bytes) }
+        // Lost content yields a short file; the caller verifies size and checksum.
+        guard index > 0 else { throw Abort(.badGateway, reason: "attachment_storage_failed") }
         return result
     }
 
