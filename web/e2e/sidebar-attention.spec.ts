@@ -239,13 +239,15 @@ test('open questions and reviews mark the project and "Für dich", blocking ones
 	// The count includes the quiet ones; the words say so (Brain review: a red 3 must not read as "3 blocking").
 	await expect(row).toHaveAccessibleName(/Fragen und Reviews für dich: 3 offen, davon 1 blockierend/);
 	await expect(mark).toHaveAttribute('title', 'Fragen und Reviews für dich: 3 offen, davon 1 blockierend');
-	// Room between the mark and the grey open-task count next to it.
-	const gap = await row.evaluate((b) => {
+	// The name stays whole. The grey open-task count has room beside the mark, or it gives way completely (narrow sidebar).
+	const fit = await row.evaluate((b) => {
+		const name = b.querySelector('[data-testid=project-name]')!;
 		const m = b.querySelector('[data-testid=project-attention]')!.getBoundingClientRect();
-		const c = b.parentElement!.querySelector('[data-testid=project-count]')!.getBoundingClientRect();
-		return c.left - m.right;
+		const c = b.parentElement!.querySelector('[data-testid=project-count]')!;
+		return { nameCut: name.scrollWidth > name.clientWidth, gaveWay: c.getBoundingClientRect().width === 0, gap: c.getBoundingClientRect().left - m.right };
 	});
-	expect(gap).toBeGreaterThanOrEqual(6);
+	expect(fit.nameCut).toBe(false);
+	if (!fit.gaveWay) expect(fit.gap).toBeGreaterThanOrEqual(6);
 	// The grey number is the open-task count and says so (acceptance round 2: not confusable with the mark).
 	const count = row.locator('xpath=..').getByTestId('project-count');
 	await expect(count).toHaveAttribute('title', '2 offene Aufgaben');

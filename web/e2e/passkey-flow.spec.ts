@@ -641,7 +641,7 @@ test('project state on the server: legacy import, favorites, description, colour
 	await page.getByTestId('project-color-open').click();
 	await page.getByRole('button', { name: 'Farbe Blau' }).click();
 	await expect.poll(async () => (await apiProjects()).find((p) => p.name === 'Küche')!.color).toBe('#2470E0');
-	await expect(page.getByTestId('project-item').filter({ hasText: 'Küche' }).first().locator('[style*="color"]').first()).toHaveAttribute('style', /rgb\(36, 112, 224\)|#2470e0/i);
+	await expect(page.getByTestId('project-item').filter({ hasText: 'Küche' }).last().locator('[style*="color"]').first()).toHaveAttribute('style', /rgb\(36, 112, 224\)|#2470e0/i);
 	await page.getByTestId('project-more').click();
 	await page.getByTestId('project-color-open').click();
 	await page.getByTestId('color-auto').click();
