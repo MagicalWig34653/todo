@@ -1297,6 +1297,18 @@ Konzept `docs/konzept-regelwerk.md`, noch nicht gebaut; F1–F7 darin entscheide
 - Menüzeile, Dialog und leerer Zustand bleiben vorerst in `components/app/` und werden über `ui/` weitergereicht. Grund: ihre Nutzer gehören teils dem parallelen Seitenleisten-Auftrag (f-111eef72).
 - Bildvergleich der Katalogseite läuft gegen den Entwicklungsserver (eigener CI-Job im Playwright-Container), nicht gegen das Backend-Image; dort gibt es die Seite nicht.
 
+## 22.12.2026: Board im v2-Design (Karte 9E99565E)
+
+- Kopf, Reiter und Ansichtswechsel der Projektseite kommen aus Karte BAF8C338 (Abschnitt „Projektkopf“): der Umschalter steht neben den Reitern. Die Board-Karte baut keinen eigenen Kopf.
+- Der Umschalter erscheint nur beim Reiter „Aufgaben“; die Übersicht hat ihren eigenen (Kanban/Liste), zwei übereinander wären verwirrend.
+- „Überfällig“ steht als Wort mit Warnzeichen auf der Karte, nie nur als rote Farbe (Vorgabe Ampelfarben 22.12. 20:58). Die Farbwerte dazu (Akzent `#ff4f1f`, Ampel) kommen mit dem Übersicht-Auftrag über `tokens.css`; das Board nutzt nur die Tokens.
+- Abweichung von der Vorlage: kein eigener Knopf „+ Neue Aufgabe“ im Kopf. Grund: Anlegen gibt es schon in der Seitenleiste („Aufgabe erstellen“, am Handy „+“); jede Aktion genau einmal.
+- Striche, „Frage beantworten“ und die Zeile „… Frage an dich“ kommen aus der vorhandenen Kommandozentrale (`/v1/command-center`, `view=list`), erst nach dem ersten Inhalt gelesen. Keine Serveränderung.
+- Nachtrag nach der Abnahme (23.12.): Die Karte zeigt das Fälligkeitsdatum ohne nahes Jahr, aber mit Uhrzeit („28. Dez., 14:00“): Am Handy und Tablet gibt es kein Überfahren (Abnahme-Befund B10). Das ersetzt die reine Kurzform der Vorlage („2. Jan.“); Neben den Strichen stehen Tag und Uhrzeit untereinander, damit beides in eine Zeile passt; auf sehr schmalen Karten (Tablet) rutschen die Striche darunter. Die Schnelleingabe heißt auf dem Board „Neue Aufgabe“, damit sie am Tablet nicht abgeschnitten wird.
+- Das erhabene Gehäuse um den Seiteninhalt aus der Vorlage ist nicht Teil dieser Karte: Es umschließt alle Seiten und gehört zum gemeinsamen Grundgerüst (wie die Punkteschrift Doto, Kartenkommentar 22.12. 22:36). Im Board nachgebaut entstünde es doppelt.
+- Karten behalten alles Vorhandene (ID, Zuständige, Fälligkeit mit Uhrzeit, Labels, „erstellt/geändert“, Menü), auch wo die Vorlage weniger zeigt. Grund: „alle vorhandenen Funktionen bleiben“.
+- Farben bleiben in `tokens.css` unangetastet; Hellgrau kommt mit dem Übersicht-Auftrag (Karte 6D4BB1C9).
+
 ## 22.12.2026: Projektkopf, Projekt-Chat und Assistent im neuen Design (Karte BAF8C338)
 
 - Liste, Board und Graph sind ein Umschalter im Projektkopf und stehen nicht mehr im Menü „Anzeige“ (jede Funktion genau einmal). Grund: Vorlage v2 zeigt den Umschalter neben dem Projektnamen.
