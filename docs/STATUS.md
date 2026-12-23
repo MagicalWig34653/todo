@@ -7,6 +7,13 @@
 - **Tests:** `TaskConnectionAssigneeTests`, `web/tests/deploy-branch.test.ts`, `web/e2e/deploy-targets.spec.ts` (Rolle Bearbeiten, echter SFTP-Server).
 - **Offen:** wirkt erst nach einem Server-Update (bei Lino). `C9EAE63B` ist getrennt erledigt (PR #268).
 
+## 23.12.2026: Einstellungen, Teams, Freigaben und Zugriff im neuen Design (`D4415A81`, f-55fc57ff, PR #264; kein Deploy)
+
+- `SettingsView`, `AccessOverview`, `TeamsView`, `SharingPanel`, `NotificationSettings`, `EmailSettings`, `OAuthGrants` und `components/settings/` nutzen Katalog-Bausteine; alle Funktionen und Testkennungen bleiben.
+- Test zuerst rot (`web/tests/catalog-rules.test.ts`), dann grün. E2E-Stand und die auf main roten Specs: `docs/ARBEITSPLAN.md`, Checkpoint 23.12.
+- Bilder (Handy, Tablet, Rechner; hell, dunkel; leer, laden, Fehler): `SETTINGS_PAGES_SHOTS=<Ordner> scripts/e2e-ci.sh <Image> settings-pages:chromium`.
+- Offen: `AppearanceSettings` (Karte `0CD494CB`); der Auswahlpunkt fehlt im Katalog (`92A55DE9`).
+
 ## 23.12.2026: Nachbesserung nach Abnahme zu `06072E95` (f-e3ae8c78, Branch `brain/v2-reports`; kein Deploy)
 
 - Kostendiagramm auf dem dunklen Display; Kalender zeigt alle sieben Tage (eng: ein Tag mit Tagesleiste); Frist mit Datum statt „gerade eben“.
@@ -36,7 +43,8 @@
 
 - Neu in `ui/`: `status`, `legend`, `switch`, `dial`, `stat-list`, `page-header`, `avatar`; Badge `count`/`chip`; Punkte-Display mit Geplantem, Verspätetem und „Heute“. Aufgabenzeile und Seitenkopf nutzen die neuen Formen.
 - Prüfung: neue Tests zuerst rot, dann grün (`catalog-rules`, `dot-matrix`, `component-catalog.spec.ts`).
-- Offen: Bausteine aus den parallelen Board- und Übersicht-Aufträgen nach deren Merge im Katalog prüfen.
+- PR #260 und #265 gemergt (zweiter: Dateifeld in `Input`, `explainer`, Umschalter 44 px auf Touch-Geräten).
+- Offen (23.12.): `tabs`, `check-toggle`, `count-screen`, `swatch` und die schraffierte Karte kommen erst mit `brain/todolino-v2-board`; danach im Katalog prüfen.
 
 ## 22.12.2026: Plätze oben in „Jetzt“, „Jetzt“ wieder in der Navigation (`DF6045E5`, f-16ebdb78, Branch `brain/df6045e5-jetzt-plaetze`; kein Deploy)
 

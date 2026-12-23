@@ -46,7 +46,7 @@
 <Panel title={t('settings.verwaltung-einladungen')} description={t('settings.admin.invite.hint')}>
 	<div><Button size="lg" disabled={busy} onclick={create} data-testid="invite-create">{t('settings.admin.invite.create')}</Button></div>
 	{#if issued}
-		<div class="flex flex-col gap-2 rounded-lg border p-3" role="status" data-testid="invite-result" data-id={issued.id}>
+		<div class="surface-module flex flex-col gap-2 rounded-xl p-3" role="status" data-testid="invite-result" data-id={issued.id}>
 			<CopyBox value={issued.token} label={t('settings.admin.invite.code')} testid="invite-code" />
 			<CopyBox value={link} label={t('settings.admin.invite.link')} testid="invite-link" />
 			<p class="text-muted-foreground text-xs">{t('settings.admin.invite.expires', { when: formatWhen(issued.expiresAt) })}</p>
@@ -56,7 +56,7 @@
 <Panel title={t('settings.admin.invite.list')} description={t('settings.admin.invite.listHint')}>
 	{#if info}<p class="text-sm" role="status" data-testid="invite-info">{info}</p>{/if}
 	{#if list.length === 0}<p class="text-muted-foreground text-sm">{t('settings.admin.invite.empty')}</p>{/if}
-	<ul class="flex flex-col divide-y" data-testid="invite-list">
+	<ul class="flex flex-col divide-y divide-dotted" data-testid="invite-list">
 		{#each list as i (i.id)}
 			<li class="flex flex-wrap items-center gap-2 py-2 text-sm" data-testid="invite-row" data-status={i.status} data-id={i.id}>
 				<span class="flex-1">
