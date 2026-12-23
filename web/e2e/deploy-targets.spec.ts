@@ -1080,8 +1080,9 @@ test('real SFTP and GitHub: a person with the role Bearbeiten fetches server cha
 		const handover = result.getByTestId('deploy-branch-connection');
 		await expect(handover).toHaveText('Die Prüfkarte geht an die Verbindung „Claude Code (Agent)“.');
 		expect((await person.request.get(`/v1/projects/${project.id}/connections`)).status()).toBe(403);
-		const listed = (await (await page.request.get(`/v1/tasks?projectID=${project.id}`)).json()) as { items: { title: string; assigneeConnectionID?: string }[] };
-		const cards = listed.items.filter((c) => c.title === 'Server-Änderungen prüfen: Website Test');
+		type Card = { title: string; assigneeConnectionID?: string };
+		const listed = (await (await page.request.get(`/v1/tasks?projectID=${project.id}`)).json()) as Card[] | { items: Card[] };
+		const cards = (Array.isArray(listed) ? listed : listed.items).filter((c) => c.title === 'Server-Änderungen prüfen: Website Test');
 		expect(cards.map((c) => c.assigneeConnectionID?.toLowerCase())).toEqual([agent.grantID.toLowerCase()]);
 		const question = tab.getByTestId('deploy-approval');
 		await expect(question).toBeVisible({ timeout: 60_000 });
