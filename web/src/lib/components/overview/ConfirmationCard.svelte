@@ -131,7 +131,7 @@
 			onpick={(k) => (k === 'confirm' ? (oneTap ? void decide('confirm') : (step = 'confirm')) : void decide('reject'))}
 		/>
 	{:else}
-		<div class="border-destructive/40 flex min-w-0 flex-col gap-2 rounded-lg border p-2" data-testid="confirm-step">
+		<div class="surface-well ring-destructive/40 flex min-w-0 flex-col gap-2 rounded-lg p-2 ring-1" data-testid="confirm-step">
 			{#if item.impact.destructive}
 				{#if gate === 'name'}
 					<label class="flex min-w-0 flex-col gap-1 text-sm">

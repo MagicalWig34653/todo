@@ -107,7 +107,7 @@
 		</Button>
 		{#if open}
 			<p class="text-muted-foreground text-xs" data-testid="bundle-hint" aria-hidden="true">{t('bundle.listLegend')}</p>
-			<fieldset class="max-h-96 min-w-0 overflow-y-auto rounded-lg border" disabled={busy} data-testid="bundle-list">
+			<fieldset class="max-h-96 min-w-0 overflow-y-auto surface-well rounded-lg" disabled={busy} data-testid="bundle-list">
 				<legend class="sr-only" id="bundle-hint-{item.items[0]?.id}">{t('bundle.listLegend')}</legend>
 				{#each item.items as entry (entry.id)}
 					<div class="flex min-w-0 items-center border-b last:border-b-0">
@@ -118,9 +118,9 @@
 						{#if entry.attachmentID}
 							<a class="mr-2 my-1 shrink-0" href={api.attachmentPreviewURL(entry.attachmentID)} target="_blank" rel="noopener" aria-label={t('bundle.preview', { name: entry.name })} data-testid="bundle-preview">
 								{#if entry.mediaType?.startsWith('image/')}
-									<img class="bg-muted h-11 w-16 rounded-md border object-cover" src={api.attachmentPreviewURL(entry.attachmentID)} alt="" loading="lazy" />
+									<img class="surface-well h-11 w-16 rounded-md object-cover" src={api.attachmentPreviewURL(entry.attachmentID)} alt="" loading="lazy" />
 								{:else}
-									<span class="bg-muted flex h-11 w-16 items-center justify-center rounded-md border"><FileText class="size-5" aria-hidden="true" /></span>
+									<span class="surface-well flex h-11 w-16 items-center justify-center rounded-md"><FileText class="size-5" aria-hidden="true" /></span>
 								{/if}
 							</a>
 						{/if}

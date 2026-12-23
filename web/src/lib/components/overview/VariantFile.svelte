@@ -53,7 +53,7 @@
 </script>
 
 {#snippet fallback()}
-	<div class="bg-muted text-muted-foreground flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border px-2.5 py-1.5 text-xs" data-testid="{prefix === 'review-variant' ? 'review-variant-placeholder' : 'review-chosen-fallback'}">
+	<div class="surface-well text-muted-foreground flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg px-2.5 py-1.5 text-xs" data-testid="{prefix === 'review-variant' ? 'review-variant-placeholder' : 'review-chosen-fallback'}">
 		<ImageOff class="size-4 shrink-0" aria-hidden="true" />
 		<span class="min-w-0 break-words"><span class="font-medium">{label}</span> · {t('cc.review.variants.noPreview')}</span>
 		<Button variant="outline" size="sm" class="hit-area" href={api.attachmentDownloadURL(attachmentID)} download data-testid="{prefix}-download">{t('cc.review.variants.openFile')}</Button>
@@ -61,7 +61,7 @@
 {/snippet}
 
 {#if file === undefined}
-	<div class="bg-muted/60 aspect-video w-full animate-pulse rounded-lg border" role="status" aria-label={t('common.loading')}></div>
+	<div class="bg-muted/60 aspect-video w-full animate-pulse rounded-lg" role="status" aria-label={t('common.loading')}></div>
 {:else if file === null || (file && isImage(file.mediaType) && imageFailed)}
 	{@render fallback()}
 {:else if isImage(file.mediaType)}
@@ -70,7 +70,7 @@
 			src={api.attachmentPreviewURL(file.id)}
 			alt={t('cc.review.variants.imageAlt', { name, label })}
 			loading="lazy"
-			class="bg-muted aspect-video w-full rounded-lg border object-cover"
+			class="surface-well aspect-video w-full rounded-lg object-cover"
 			data-testid="{prefix}-image"
 			onerror={() => (imageFailed = true)}
 		/>
@@ -85,7 +85,7 @@
 		aria-label={`${t('files.view')}: ${file.filename}${pagesText ? `, ${pagesText}` : ''}`}
 		data-testid="{prefix}-open"
 	>
-		<span class="bg-background text-ui-accent-ink flex size-11 shrink-0 items-center justify-center rounded-md border"><FileText class="size-6" aria-hidden="true" /></span>
+		<span class="surface-module text-ui-accent-ink flex size-11 shrink-0 items-center justify-center rounded-md"><FileText class="size-6" aria-hidden="true" /></span>
 		<span class="flex min-w-0 flex-col">
 			<span class="text-sm font-medium [overflow-wrap:anywhere]" data-testid="{prefix}-file">{file.filename}</span>
 			<span class="text-muted-foreground text-xs"><span data-testid="{prefix}-pages">{pagesText}</span>{pagesText ? ' · ' : ''}<span class="text-ui-accent-ink font-semibold">{t('cc.review.variants.openPdf')}</span></span>

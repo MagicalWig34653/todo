@@ -499,8 +499,8 @@
 							{#if post.images.length > 0}
 								<div class="flex gap-2 overflow-x-auto">
 									{#each post.images as image (image.attachmentID)}
-										<Button variant="ghost" class="h-auto shrink-0 overflow-hidden rounded-xl border border-border p-0" aria-label="{t('forYou.image')}: {image.label ?? image.filename}" onclick={() => { zoom = image; zoomOpen = true; }}>
-											<img src={image.previewURL} alt={image.label ?? image.filename} loading="lazy" class="h-48 w-auto max-w-[70vw] object-cover" />
+										<Button variant="ghost" class="h-auto shrink-0 surface-well overflow-hidden rounded-xl p-1" aria-label="{t('forYou.image')}: {image.label ?? image.filename}" onclick={() => { zoom = image; zoomOpen = true; }}>
+											<img src={image.previewURL} alt={image.label ?? image.filename} loading="lazy" class="h-48 w-auto max-w-[70vw] rounded-lg object-cover" />
 										</Button>
 									{/each}
 								</div>
