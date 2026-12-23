@@ -278,7 +278,7 @@
 				{#if history.change !== null && range !== 'year'}
 					<p class="text-screen-ink-2 mt-2 flex flex-wrap items-center gap-2 text-xs"><Badge variant="warning">{history.change < 0 ? '↓' : '↑'} {Math.abs(history.change)} %</Badge>{t(`dash.change.${range}`)}</p>
 				{/if}
-				<div class="mt-2 min-w-44" data-testid="dash-split">
+				<div class="mt-2 min-w-[min(11rem,100%)]" data-testid="dash-split">
 					<StatList items={[
 						{ label: t('dash.row.open'), value: numbers.open },
 						{ label: t('dash.row.inProgress'), value: numbers.inProgress },

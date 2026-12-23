@@ -103,7 +103,7 @@ final class SeatsTests: XCTestCase {
             let bad: [[String: Any]] = [
                 [:],
                 ["seats": "x"],
-                ["seats": (0..<25).map { seat("s\($0)") }],
+                ["seats": (0..<501).map { seat("s\($0)") }],
                 ["seats": [seat("a"), seat("a")]],
                 ["seats": [seat("")]],
                 ["seats": [seat(String(repeating: "x", count: 61))]],
@@ -137,6 +137,22 @@ final class SeatsTests: XCTestCase {
             // The limits themselves are fine: 24 seats, 4 tags, 0 and 100 percent.
             let ok = try await put(f, ["header": ["codexUsedPct": 0, "codexAllowedPct": 100], "seats": (0..<24).map { seat("s\($0)", ["tags": ["1", "2", "3", "4"]]) }])
             XCTAssertEqual(ok.status, .ok, String(describing: ok.body))
+        }
+    }
+
+    /// Card 7BBD6482: every seat of the Brain gets a figure, so the report has no 24-seat limit. 60 seats with full texts are more than
+    /// 64 KB: MariaDB's TEXT column would not take them.
+    func testEverySeatBeyond24IsStored() async throws {
+        try await fixture { f, _ in
+            let text = String(repeating: "x", count: 160)
+            let seats = (0..<60).map { seat("s\($0)", ["job": text, "activity": text, "blockReason": text, "card": text,
+                                                       "history": Array(repeating: String(repeating: "h", count: 80), count: 5)]) }
+            let saved = try await put(f, ["seats": seats])
+            XCTAssertEqual(saved.status, .ok, String(describing: saved.body))
+            let snap = try await snapshot(f)
+            XCTAssertEqual((snap["seats"] as? [[String: Any]])?.count, 60)
+            let row = try await SeatSnapshot.query(on: f.test.app.db).first()
+            XCTAssertGreaterThan(row?.payload.utf8.count ?? 0, 65_535)
         }
     }
 
