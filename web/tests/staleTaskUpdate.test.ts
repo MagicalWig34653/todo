@@ -24,6 +24,13 @@ describe('writing from a card that is older than the server', () => {
 		expect(sent.map((s) => s.version)).toEqual([1, 2]);
 	});
 
+	it('never repeats a move or a status change: the person has to see the current card first', async () => {
+		const { api, sent } = server({ title: 'Anders' });
+		await expect(api.updateTask(stale, { projectID: 'p2' })).rejects.toMatchObject({ status: 409 });
+		await expect(api.updateTask(stale, { status: 'done' })).rejects.toMatchObject({ status: 409 });
+		expect(sent).toHaveLength(2);
+	});
+
 	it('reports the conflict when somebody else changed the same field', async () => {
 		const { api, sent } = server({ title: 'Anders' });
 		await expect(api.updateTask(stale, { title: 'Nav C neu' })).rejects.toMatchObject({ status: 409 });

@@ -19,8 +19,19 @@ export function forgetHandled(): void {
 
 const path = (url: string) => url.replace(/^\/v1/, '').split('?')[0];
 
+let written = () => {};
+/** `listener` runs after every successful write, once what it dealt with is noted. */
+export function onWrite(listener: () => void): void {
+	written = listener;
+}
+
 /** Called after every successful write with what the server returned. */
 export function noteWrite(method: string, url: string, sent: unknown, result: unknown): void {
+	note(method, url, sent, result);
+	written();
+}
+
+function note(method: string, url: string, sent: unknown, result: unknown): void {
 	const p = path(url);
 	const gone = method === 'DELETE' ? /^\/(?:tasks|projects)\/([^/]+)$/.exec(p) : null;
 	if (gone) return void removed.add(gone[1]);

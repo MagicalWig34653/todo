@@ -37,6 +37,18 @@ describe('last answers of the sub pages (card 0923C344)', () => {
 		expect(seenView<{ id: string }[]>('questions')?.map((q) => q.id)).toEqual(['q2']);
 	});
 
+	it('takes what was answered out of the device copy at once, so a reload right after cannot show it again', async () => {
+		let kept: [string, unknown][] = [];
+		const store: ViewStore = { read: async () => kept, write: async (_, e) => void (kept = e), clear: async () => void (kept = []) };
+		await openViews('u', store);
+		rememberView('questions', [{ id: 'q1', state: 'open' }], viewStamp());
+		await flushViews();
+		server({ id: 'q1', state: 'answered' });
+		await api.answerQuestion('q1', 'Ja');
+		await new Promise((r) => setTimeout(r, 20));
+		expect(kept).toEqual([['questions', []]]);
+	});
+
 	it('shows an own change of a task and drops a deleted one', async () => {
 		rememberView('project:p', { tasks: [{ id: 't1', version: 1, title: 'old' }, { id: 't2', version: 1, title: 'two' }] }, viewStamp());
 		server({ id: 't1', version: 2, title: 'new' });

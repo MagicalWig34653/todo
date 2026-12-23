@@ -1,5 +1,5 @@
 import { api } from './api.js';
-import { forgetHandled, withoutHandled } from './handled.js';
+import { forgetHandled, onWrite, withoutHandled } from './handled.js';
 import { deviceViews, type ViewStore } from './viewStore.js';
 
 export type { ViewStore };
@@ -13,6 +13,9 @@ const views = new Map<string, unknown>();
 let disk: { user: string; store: ViewStore } | null = null;
 let pending: ReturnType<typeof setTimeout> | null = null;
 const WRITE_DELAY_MS = 1_000;
+
+// The device copy follows an own action at once: a reload right after it must not show what was answered.
+onWrite(() => void flushViews());
 
 /** Take this BEFORE the request whose answer is remembered: an answer from before an own change is not stored. */
 export const viewStamp = (): number => api.writeStamp();
