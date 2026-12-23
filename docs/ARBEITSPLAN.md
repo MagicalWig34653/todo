@@ -3,6 +3,9 @@
 ## Checkpoint 22.12.2026 – „Für dich“ im neuen Design (`5ED46CE1`, f-b9cde45b)
 
 Zweig `brain/v2-for-you` (Stand in [STATUS](STATUS.md)). Die Ampel nutzt `Status` aus dem Katalog. Weiter: betroffene und volle E2E, Bilder neu, Merge von PR #256.
+## Checkpoint 22.12.2026 – Design v2: Projektkopf, Projekt-Chat, Assistent (`BAF8C338`, f-412741f9)
+
+- PR #276 (`brain/v2-project-head`): Abnahme-Befunde behoben, volle E2E gelaufen; Merge bei grüner CI. Kein Deploy. Offen: Bilder an die Karte, erneute Abnahme. Stand: `docs/STATUS.md`.
 
 ## Checkpoint 23.12.2026 – Design v2, Einstellungen und Zugriff (`D4415A81`, f-55fc57ff)
 

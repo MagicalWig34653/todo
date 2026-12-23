@@ -16,7 +16,7 @@
 	import { cardOfConfirmation, cardOfNeed, cardOfPost, cardTabOfNeed, cardTabOfPost, uniqueCards, type CardRef } from '#lib/cardRef.js';
 	import { actionRequest, appendPosts, mergeFirstPage, needDetailText, needInputKind, previewParts, needKindKey, postTitleKey, type ActionRequest, type ForYouAccessRequest, type ForYouAction, type ForYouConfirmation, type ForYouImage, type ForYouNeed, type ForYouPage, type ForYouPost } from '#lib/forYou.js';
 	import { type MessageKey, t } from '#lib/i18n/index.js';
-	import { attempt, attemptLoad, notice } from '#lib/notice.svelte.js';
+	import { attempt, attemptLoad } from '#lib/notice.svelte.js';
 	import { startLiveRefresh, sameList } from '#lib/liveRefresh.js';
 	import { rememberView, seenView, viewStamp } from '#lib/viewCache.js';
 	import { formatWhen } from '#lib/planning.js';
@@ -412,8 +412,7 @@
 		{#if onview}<ForYouMore {onview} />{/if}
 	{:else if !loaded && failed}
 		<div class="surface-well flex flex-wrap items-center gap-3 rounded-2xl px-4 py-3 text-sm" role="alert" data-testid="for-you-failed">
-			<!-- The page notice already names the reason; without it this sentence does. -->
-			{#if !notice.text}<span>{t('common.loadFailed')}</span>{/if}
+			<span>{t('common.loadFailed')}</span>
 			<Button variant="outline" size="sm" onclick={firstLoad}>{t('common.retry')}</Button>
 		</div>
 	{:else if !loaded}

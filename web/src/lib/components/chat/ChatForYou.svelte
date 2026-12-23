@@ -14,7 +14,7 @@
 
 {#if items.length > 0}
 	<section class="mt-2 flex flex-col gap-2" aria-labelledby="chat-for-you-title" data-testid="chat-for-you">
-		<h4 id="chat-for-you-title" class="text-sm font-semibold">{t('chat.forYou.title', { count: items.length })}</h4>
+		<h4 id="chat-for-you-title" class="label-mono">{t('chat.forYou.title', { count: items.length })}</h4>
 		<p class="text-muted-foreground -mt-1 text-xs">{t('chat.forYou.explain')}</p>
 		{#each items as e (`${e.projectID}:${e.key}`)}
 			<Card class="flex flex-wrap items-center gap-x-3 gap-y-2" data-testid="chat-for-you-item">
