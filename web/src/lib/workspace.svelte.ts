@@ -50,7 +50,11 @@ class Workspace {
 		const r = settle.goneAfter('review:', this.#attentionAskedAt);
 		if (!q && !r) return s;
 		const less = (n: number | undefined, by: number) => (n === undefined ? n : Math.max(0, n - by));
-		return { ...s, openQuestions: less(s.openQuestions, q)!, pendingReviews: less(s.pendingReviews, r)!, concerningQuestions: less(s.concerningQuestions, q), concerningReviews: less(s.concerningReviews, r) };
+		const asked = settle.goneProjects('question:', this.#attentionAskedAt);
+		const reviewed = settle.goneProjects('review:', this.#attentionAskedAt);
+		const of = (ids: string[], id: string) => ids.filter((x) => x === id).length;
+		const concerningByProject = s.concerningByProject?.map((e) => ({ ...e, questions: less(e.questions, of(asked, e.projectID))!, reviews: less(e.reviews, of(reviewed, e.projectID))! }));
+		return { ...s, concerningByProject, openQuestions: less(s.openQuestions, q)!, pendingReviews: less(s.pendingReviews, r)!, concerningQuestions: less(s.concerningQuestions, q), concerningReviews: less(s.concerningReviews, r) };
 	}
 	/** Counters that just arrived; `askedAt` is when their request started (default: now). */
 	setAttention(summary: CommandSummary | null, askedAt = Date.now()) {
