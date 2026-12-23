@@ -7,6 +7,7 @@
 	import { t } from '#lib/i18n/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
+	import AuthNote from '#lib/components/app/AuthNote.svelte';
 	import AuthShell from '#lib/components/app/AuthShell.svelte';
 	import { Label } from '#lib/components/ui/label/index.js';
 
@@ -42,7 +43,7 @@
 <AuthShell title={t('setup.title')}>
 	<p class="text-muted-foreground text-sm">{t('setup.intro')}</p>
 
-	{#if fromLink}<p class="text-sm" role="status" data-testid="setup-code-prefilled">{t('setup.codeFromLink')}</p>{/if}
+	{#if fromLink}<AuthNote tone="ok" role="status" data-testid="setup-code-prefilled">{t('setup.codeFromLink')}</AuthNote>{/if}
 
 	<form class="flex flex-col gap-3" onsubmit={submit}>
 		<Label for="token">{t('setup.token')}</Label>
@@ -51,12 +52,12 @@
 		<Input id="displayName" autocomplete="name" required bind:value={displayName} />
 		<Label for="passkeyName">{t('setup.passkeyName')}</Label>
 		<Input id="passkeyName" bind:value={passkeyName} />
-		<Button type="submit" size="lg" class="h-11" disabled={busy}>{t('setup.submit')}</Button>
+		<Button type="submit" size="lg" class="mt-1" disabled={busy}>{t('setup.submit')}</Button>
 	</form>
 
 	{#if error}
-		<p role="alert" class="text-destructive text-sm">{error}</p>
+		<AuthNote tone="error" role="alert">{error}</AuthNote>
 	{/if}
 
-	<a class="text-muted-foreground text-sm underline" href="/">{t('setup.toLogin')}</a>
+	<Button variant="ghost" href="/">{t('setup.toLogin')}</Button>
 </AuthShell>
