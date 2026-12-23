@@ -8,7 +8,7 @@
 	import { cardDetail } from '#lib/cardDetail.svelte.js';
 	import { attempt, notice } from '#lib/notice.svelte.js';
 	import { buildPath, parseRoute, ROUTE_TITLES, type ProjectSub, type Route, type RouteView } from '#lib/routing.js';
-	import { AREAS, AREA_START, areaOf, type Area } from '#lib/areas.js';
+	import { AREAS, PHONE_AREAS, AREA_START, areaOf, type Area } from '#lib/areas.js';
 	import { primeArea } from '#lib/areaPrime.js';
 	import { rememberRecent } from '#lib/recentProjects.js';
 	import { ui } from '#lib/ui.svelte.js';
@@ -34,6 +34,7 @@
 	import FolderOpen from '@lucide/svelte/icons/folder-open';
 	import PanelLeft from '@lucide/svelte/icons/panel-left';
 	import Plus from '@lucide/svelte/icons/plus';
+	import Search from '@lucide/svelte/icons/search';
 	import Sparkles from '@lucide/svelte/icons/sparkles';
 	import AssistantPanel from './assistant/AssistantPanel.svelte';
 	import { sideAssistant } from '#lib/sideAssistant.svelte.js';
@@ -288,6 +289,12 @@
 				>
 					<Sparkles class={['size-4', projectToolbar ? 'hidden' : 'max-[374px]:hidden']} aria-hidden="true" />{t('assistantChat.open')}
 				</button>
+				<!-- Phone: the search has no place in the bar; the project toolbar needs the whole header. -->
+				{#if !projectToolbar}
+					<Button variant="ghost" size="icon" class="size-[min(2.5rem,40px)] menu:hidden" aria-label={t('area.search')} aria-current={view === 'search' ? 'page' : undefined} data-testid="tab-search" onclick={() => go(AREA_START.search)}>
+						<Search aria-hidden="true" />
+					</Button>
+				{/if}
 				<!-- Phone: "+" lives in the header (UX step 1), a floating button would cover cards, buttons and text. -->
 				<button
 					type="button"
@@ -401,8 +408,8 @@
 			{/if}
 			<div class="grid auto-cols-fr grid-flow-col items-end">
 				<!-- One tab per area (UX concept §3), the talk key in the middle. -->
-				{#each AREAS as a, i (a)}
-					{#if i === Math.ceil(AREAS.length / 2)}
+				{#each PHONE_AREAS as a, i (a)}
+					{#if i === PHONE_AREAS.length / 2}
 						<div class="flex min-w-0 justify-center">{#if !ui.wide}<PhoneEntryButton variant="bar" />{/if}</div>
 					{/if}
 					{@render tabButton(a, a === 'forYou' ? { count: workspace.forYouCount, blocking: workspace.blockingCount, reviews: 0 } : undefined, a === 'projects' ? workspace.chatUnread?.total ?? 0 : 0)}

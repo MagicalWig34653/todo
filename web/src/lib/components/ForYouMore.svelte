@@ -21,7 +21,8 @@
 		});
 		return () => (alive = false);
 	});
-	const views = $derived(FOR_YOU_MORE.filter((v) => v !== 'brain' || brain));
+	// "Jetzt" has its own place in the sidebar; the phone bar has none for it, so the link is for the phone only.
+	const views = $derived((['now', ...FOR_YOU_MORE] as const).filter((v) => v !== 'brain' || brain));
 
 	function open(e: MouseEvent, v: RouteView) {
 		if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
@@ -35,7 +36,7 @@
 	<Card class="p-1.5">
 		<ul class="divide-y">
 			{#each views as v (v)}
-				<li>
+				<li class={[v === 'now' && 'menu:hidden']}>
 					<Button variant="ghost" class="h-auto min-h-11 w-full justify-start gap-2 px-3 text-left font-medium" href={buildPath({ view: v })} onclick={(e) => open(e, v)}>
 						<span class="min-w-0 flex-1 truncate">{t(`nav.${v}` as MessageKey)}</span>
 						<ChevronRight class="text-muted-foreground size-4 shrink-0" aria-hidden="true" />
