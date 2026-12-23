@@ -10,7 +10,8 @@
 
 <main class="bg-canvas flex min-h-dvh flex-col items-center justify-center px-3 py-6 sm:px-4 sm:py-10">
 	<div class={cn('device flex w-full min-w-0 flex-col gap-2 p-2.5 sm:p-3', wide ? 'max-w-xl' : 'max-w-sm')} data-testid="auth-casing">
-		<div class="surface-screen m-[5px] flex items-center justify-center gap-3 rounded-2xl px-4 py-3.5" data-testid="auth-screen">
+		<div class="surface-screen relative isolate m-[5px] flex items-center justify-center gap-3 rounded-2xl px-4 py-3.5" data-testid="auth-screen">
+			<span class="dots absolute inset-0 -z-10 rounded-[inherit]" aria-hidden="true" data-testid="auth-dots"></span>
 			<img src="/logo.svg?v=3" alt="" class="size-18" data-testid="app-logo" />
 			<span class="text-3xl font-extralight tracking-[-0.03em]">{t('app.name')}</span>
 		</div>
@@ -20,3 +21,10 @@
 		</Card>
 	</div>
 </main>
+
+<style>
+	/* The dot grid of the screen, in the dot colour of the theme. */
+	.dots {
+		background: radial-gradient(circle, var(--screen-dot) 1.3px, transparent 1.6px) 50% 50% / 9px 9px;
+	}
+</style>

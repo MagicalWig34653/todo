@@ -73,7 +73,7 @@
 	{/if}
 
 	{#if error}
-		<AuthNote error role="alert">{error}</AuthNote>
+		<AuthNote tone="error" role="alert">{error}</AuthNote>
 	{/if}
 
 	{#if caps?.bootstrapOpen}

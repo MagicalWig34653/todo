@@ -43,7 +43,7 @@
 <AuthShell title={t('setup.title')}>
 	<p class="text-muted-foreground text-sm">{t('setup.intro')}</p>
 
-	{#if fromLink}<AuthNote role="status" data-testid="setup-code-prefilled">{t('setup.codeFromLink')}</AuthNote>{/if}
+	{#if fromLink}<AuthNote tone="ok" role="status" data-testid="setup-code-prefilled">{t('setup.codeFromLink')}</AuthNote>{/if}
 
 	<form class="flex flex-col gap-3" onsubmit={submit}>
 		<Label for="token">{t('setup.token')}</Label>
@@ -56,7 +56,7 @@
 	</form>
 
 	{#if error}
-		<AuthNote error role="alert">{error}</AuthNote>
+		<AuthNote tone="error" role="alert">{error}</AuthNote>
 	{/if}
 
 	<Button variant="ghost" href="/">{t('setup.toLogin')}</Button>

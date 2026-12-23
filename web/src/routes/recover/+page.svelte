@@ -87,7 +87,7 @@
 	{/if}
 
 	{#if done}
-		<AuthNote ok role="status" data-testid="recovery-done">{t('recovery.done')}</AuthNote>
+		<AuthNote tone="ok" role="status" data-testid="recovery-done">{t('recovery.done')}</AuthNote>
 	{:else if !bearer}
 		<form class="flex flex-col gap-3" onsubmit={redeem}>
 			<Label for="code">{t('recovery.code')}</Label>
@@ -102,6 +102,6 @@
 		</form>
 	{/if}
 
-	{#if error}<AuthNote error role="alert">{error}</AuthNote>{/if}
-	<Button variant="ghost" href="/">{t('recovery.toLogin')}</Button>
+	{#if error}<AuthNote tone="error" role="alert">{error}</AuthNote>{/if}
+	<Button variant={done ? 'default' : 'ghost'} size={done ? 'lg' : 'default'} href="/">{t('recovery.toLogin')}</Button>
 </AuthShell>

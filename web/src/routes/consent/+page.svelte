@@ -74,7 +74,7 @@
 {:else}
 	<AuthShell title={t('consent.title')} testid="consent-heading" wide>
 		{#if invalid}
-			<AuthNote error role="alert" data-testid="consent-invalid">{t('consent.invalid')}</AuthNote>
+			<AuthNote tone="error" role="alert" data-testid="consent-invalid">{t('consent.invalid')}</AuthNote>
 		{:else if !request}
 			<Card loading />
 		{:else}
@@ -107,8 +107,8 @@
 					</div>
 				{/if}
 			</fieldset>
-			{#if error}<AuthNote error role="alert" data-testid="consent-error">{error}</AuthNote>{/if}
-			{#if leaving}<AuthNote role="status">{t('consent.redirecting')}</AuthNote>{/if}
+			{#if error}<AuthNote tone="error" role="alert" data-testid="consent-error">{error}</AuthNote>{/if}
+			{#if leaving}<AuthNote tone="waiting" role="status">{t('consent.redirecting')}</AuthNote>{/if}
 			<div class="flex gap-3 [&>*]:flex-1">
 				<Button size="lg" disabled={busy || leaving} onclick={() => decide(true)}>{t('consent.approve')}</Button>
 				<Button size="lg" variant="outline" disabled={busy || leaving} onclick={() => decide(false)}>{t('consent.deny')}</Button>

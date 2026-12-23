@@ -47,14 +47,14 @@
 
 <AuthShell title={t('github.return.title')} testid="github-return">
 	<div aria-live="polite" data-testid="github-return-status" data-phase={phase}>
-		{#if phase === 'working'}<AuthNote class="busy-pending">{t('github.return.working')}</AuthNote>{/if}
-		{#if phase === 'done'}<AuthNote ok role="status">{t('github.return.done')}</AuthNote>{/if}
+		{#if phase === 'working'}<AuthNote tone="waiting" class="busy-pending">{t('github.return.working')}</AuthNote>{/if}
+		{#if phase === 'done'}<AuthNote tone="ok" role="status">{t('github.return.done')}</AuthNote>{/if}
 		{#if phase === 'denied'}<AuthNote>{t('github.return.denied')}</AuthNote>{/if}
-		{#if phase === 'requested'}<AuthNote>{t('github.return.requested')}</AuthNote>{/if}
-		{#if phase === 'updated'}<AuthNote>{t('github.return.updated')}</AuthNote>{/if}
-		{#if phase === 'missing'}<AuthNote error role="alert">{t('github.return.missing')}</AuthNote>{/if}
-		{#if phase === 'signIn'}<AuthNote role="alert">{t('github.return.signIn')}</AuthNote>{/if}
-		{#if phase === 'error'}<AuthNote error role="alert">{error}</AuthNote>{/if}
+		{#if phase === 'requested'}<AuthNote tone="waiting">{t('github.return.requested')}</AuthNote>{/if}
+		{#if phase === 'updated'}<AuthNote tone="ok">{t('github.return.updated')}</AuthNote>{/if}
+		{#if phase === 'missing'}<AuthNote tone="error" role="alert">{t('github.return.missing')}</AuthNote>{/if}
+		{#if phase === 'signIn'}<AuthNote tone="waiting" role="alert">{t('github.return.signIn')}</AuthNote>{/if}
+		{#if phase === 'error'}<AuthNote tone="error" role="alert">{error}</AuthNote>{/if}
 	</div>
 	{#if phase === 'signIn'}
 		<Button variant="outline" href="/">{t('github.return.toApp')}</Button>

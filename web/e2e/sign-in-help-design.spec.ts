@@ -61,6 +61,7 @@ async function check(name: string) {
 async function framed() {
 	await expect(page.getByTestId('auth-casing')).toBeVisible();
 	await expect(page.getByTestId('auth-screen').getByTestId('app-logo')).toBeVisible();
+	await expect(page.getByTestId('auth-dots')).toHaveCSS('background-image', /radial-gradient/);
 }
 
 test('sign-in, setup, confirm e-mail and the way back from GitHub stand in the device casing', async () => {
@@ -100,7 +101,7 @@ test('recovery shows its two steps and a readable error', async () => {
 test('setup with a passkey, then the help pages', async () => {
 	await authenticator();
 	await page.goto('/setup#code=' + encodeURIComponent(BOOTSTRAP_TOKEN));
-	await expect(page.getByTestId('setup-code-prefilled')).toBeVisible();
+	await expect(page.getByTestId('setup-code-prefilled').getByTestId('note-lamp')).toHaveAttribute('data-tone', 'ok');
 	await page.getByLabel('Anzeigename').fill('Jonas Berger');
 	await page.getByRole('button', { name: 'Passkey erstellen' }).click();
 	await expect(page.getByTestId('account-menu')).toBeVisible();
