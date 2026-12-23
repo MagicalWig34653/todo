@@ -132,6 +132,84 @@ test('kalender: the week stays a week beside the sidebar, the month names everyt
 	}
 });
 
+/** Adds a few planned cards around today (same month), so the month has something to show. */
+async function fillMonth() {
+	const today = new Date();
+	const last = new Date(today.getFullYear(), today.getMonth() + 1, 0).getDate();
+	for (const [offset, title] of [[-9, 'Produktfotos machen'], [-4, 'Versandkosten prüfen'], [-1, 'Impressum ergänzen'], [0, 'Lieferanten anrufen'], [2, 'Newsletter schreiben'], [5, 'Regale auffüllen']] as const) {
+		const day = today.getDate() + offset;
+		if (day < 1 || day > last) continue;
+		const { id } = await send<{ id: string }>('post', '/v1/tasks', { projectID, title });
+		const current = (await (await page.request.get(`/v1/planning/tasks/${id}`)).json()) as { task: { version: number } };
+		await send('patch', `/v1/tasks/${id}/schedule`, { version: current.task.version, plannedAt: at(offset, 11), plannedMinutes: 60 });
+	}
+}
+const todayCell = () => page.getByTestId('calendar-month-cell').filter({ has: page.locator('[aria-current="date"]') });
+const openMonth = () => page.getByTestId('calendar-view').getByRole('button', { name: 'Monat', exact: true }).click();
+/** Today and every entry of it lie on the screen, not behind the bottom bar of the phone. */
+async function todayInView(label: string) {
+	await expect(todayCell().locator('[aria-current="date"]'), label).toBeInViewport({ ratio: 1 });
+	const cards = todayCell().getByTestId('calendar-card');
+	await expect(cards, label).toHaveCount(3);
+	for (const card of await cards.all()) await expect(card, label).toBeInViewport({ ratio: 1 });
+	const covered = await cards.evaluateAll((els) => els.filter((el) => {
+		const r = el.getBoundingClientRect();
+		return !el.contains(document.elementFromPoint(r.x + r.width / 2, r.bottom - 2));
+	}).length);
+	expect(covered, label).toBe(0);
+}
+
+test('kalender: phone and tablet show today and its entries when the month opens and after "Heute"', async () => {
+	await fillMonth();
+	await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
+	const screens = [['handy', { width: 390, height: 844 }], ['handy-klein', { width: 360, height: 780 }], ['tablet', { width: 768, height: 1024 }], ['tablet-quer', { width: 1024, height: 768 }]] as const;
+	for (const [device, size] of screens) {
+		await page.setViewportSize(size);
+		await page.goto('/tasks/calendar');
+		await expect(page.getByTestId('calendar-card').first()).toBeVisible();
+		await openMonth();
+		await todayInView(`${device} beim Öffnen`);
+		await shot(`monat-${device}-hellgrau`);
+		if (device === 'handy') {
+			await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
+			await shot(`monat-${device}-dunkel`);
+			await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
+		}
+		// "Heute" within the same month, then from another month.
+		for (const away of [false, true]) {
+			if (away) await page.getByTestId('calendar-next').click();
+			await page.evaluate(() => window.scrollTo(0, 0));
+			await page.getByTestId('calendar-today').click();
+			await todayInView(`${device} nach Heute${away ? ' aus dem Folgemonat' : ''}`);
+		}
+	}
+});
+
+test('kalender: from 1280 px the month is a grid, also with a visible scrollbar', async () => {
+	await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
+	for (const [width, scrollbar] of [[1280, 0], [1280, 17], [1440, 17]] as const) {
+		await page.setViewportSize({ width, height: 900 });
+		await page.goto('/tasks/calendar');
+		// Headless browsers hide the scrollbar; a classic one takes this much from the page while media queries keep the width.
+		await page.addStyleTag({ content: `body { padding-right: ${scrollbar}px; }` });
+		await expect(page.getByTestId('calendar-card').first()).toBeVisible();
+		await openMonth();
+		const cells = page.getByTestId('calendar-month-cell');
+		await expect.poll(async () => new Set(await cells.evaluateAll((els) => els.slice(0, 7).map((e) => e.getBoundingClientRect().top))).size, `${width}/${scrollbar}: first week in one row`).toBe(1);
+		await expect.poll(clipped, `${width}/${scrollbar}`).toEqual([]);
+		await expect.poll(() => hidden('calendar-month'), `${width}/${scrollbar}`).toBe(0);
+	}
+	await page.setViewportSize(SIZES[0][1]);
+	await page.goto('/tasks/calendar');
+	await expect(page.getByTestId('calendar-card').first()).toBeVisible();
+	await openMonth();
+	await expect(todayCell().getByTestId('calendar-card').first()).toBeVisible();
+	if (SHOT_DIR) for (const scheme of ['light', 'dark'] as const) {
+		await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
+		await page.screenshot({ path: `${SHOT_DIR}/monat-rechner-${scheme === 'light' ? 'hellgrau' : 'dunkel'}.png`, animations: 'disabled', fullPage: true });
+	}
+});
+
 const BROKEN = [
 	{ name: 'aktivitaet', path: () => '/activity', url: '**/v1/activity*', failed: 'activity-failed', ready: 'feed-item' },
 	{ name: 'kalender', path: () => '/tasks/calendar', url: '**/v1/planning/schedule*', failed: 'calendar-load-failed', ready: 'calendar-card' },
