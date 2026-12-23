@@ -141,7 +141,12 @@ async function expectNoSidewaysScroll(where: string) {
 				await new Promise((r) => requestAnimationFrame(() => r(null)));
 			}
 		}
-		await Promise.all([...document.images].map((img) => (img.complete ? null : new Promise((r) => { img.onload = img.onerror = r; }))));
+		// A lazy image the scrolling never brought into a rendered frame would not load at all: ask for it now. The limit covers
+		// an image that is replaced while we wait (its load event never comes).
+		await Promise.all([...document.images].map((img) => {
+			img.loading = 'eager';
+			return img.complete ? null : new Promise((r) => { img.onload = img.onerror = r; setTimeout(r, 10_000); });
+		}));
 		for (const box of boxes) box.scrollTop = 0;
 	});
 	const m = await page.evaluate(() => {
