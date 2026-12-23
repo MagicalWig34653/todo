@@ -1463,3 +1463,13 @@ Die Fortschrittsstriche standen unten in „Details“ und am Handy hinter „We
 - Das Punkte-Display setzt Rot und Grün selbst auf die Werte für Schwarz, auch im hellen Design.
 - Die Voreinstellung wird über `--accent-default` gemalt, nicht als fester Hex-Wert; nur so greift P3 trotz Inline-Stil.
   Ein gespeicherter Vorgabe-Name zählt mehr als die zwischengespeicherte Farbe, damit das alte Orange nicht als eigene Wahl hängen bleibt.
+
+## 23.12.2026: Jeder Platz wird gemeldet, „wartet“ trägt seinen Beginn (Karte 7BBD6482, f-7ce16daa)
+
+- Bestätigt (Lino 23.12. 17:13, Frage AD0FBA8B): Die Grenze von 24 Plätzen fällt, damit jeder Platz im Agenten-Büro eine Figur hat.
+- Technisch entschieden: 500 bleibt als reine Schutzgrenze (Meldung und Server, `seats.yaml` 1.9.0); die Nutzlast-Spalte wird auf
+  MariaDB `MEDIUMTEXT` (38 echte Plätze sind rund 50 KB, `TEXT` endet bei 64 KB). Grund: eine abgelehnte Meldung friert die Seite ein.
+- Bis der Server ausgerollt ist, kürzt `tools/seats.py` nur nach einer Ablehnung wieder auf 24 und zählt die übrigen in `hidden*`.
+- „wartet“: der Orchestrator meldet `verdict.waitingSince`, der Server speichert es als `verdict.since`; so zeigt Mac-Build 99 die
+  Dauer ohne neue App. Die Zeit der Bewertung bleibt verworfen.
+- „Gerade“ (`job`) folgt dem Urteil in Alltagssprache; technische Begründungen der Bewertung werden nicht mehr als Satz gemeldet.

@@ -169,3 +169,22 @@ test('without seats, or when they cannot be loaded, the rest of "Jetzt" stays us
 	await answer('empty', { status: 200, body: JSON.stringify({ serverTime: at(0), snapshot: null }) });
 	await answer('error', { status: 500, body: '{"error":true,"reason":"test"}' });
 });
+
+// Card 7BBD6482: the Brain reports every seat, not just 24.
+test('with 40 seats every seat has its tile and nothing overflows', async () => {
+	await page.setViewportSize({ width: 1280, height: 900 });
+	const seats = Array.from({ length: 40 }, (_, i) =>
+		i < 37
+			? { id: `claude-${i + 1}`, kind: 'claude', state: 'running', project: 'Todolino', projectID: ids.projects.todolino, card: `Auftrag Nummer ${i + 1}`, since: at(-i), lastSign: at(-1), tags: ['Konto #4 (Pro)'] }
+			: { id: `claude-${i + 1}`, kind: 'claude', state: 'free' }
+	);
+	// At most one report in five seconds.
+	await expect.poll(async () => (await page.request.put('/v1/seats', { data: { header: { ampel: 'gruen' }, seats } })).status(), { timeout: 15_000 }).toBe(200);
+	for (const [width, height] of [[1280, 900], [390, 844]] as const) {
+		await page.setViewportSize({ width, height });
+		await openNow();
+		await expect(page.getByTestId('seat-tile')).toHaveCount(40, LIVE);
+		const w = await page.evaluate(() => ({ doc: document.documentElement.scrollWidth, inner: window.innerWidth }));
+		expect(w.doc).toBeLessThanOrEqual(w.inner);
+	}
+});
