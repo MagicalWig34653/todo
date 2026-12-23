@@ -168,7 +168,7 @@
 
 	/** Phone: the panel covers the screen, so it steps aside for the card the person asked to see. */
 	function openCard(id: string) {
-		if (!window.matchMedia('(min-width: 768px)').matches) sideAssistant.close();
+		if (!window.matchMedia('(min-width: 1024px)').matches) sideAssistant.close();
 		cardDetail.open({ type: 'task', id });
 	}
 	const openQuestionCard = (q: Question) => q.taskID && openCard(q.taskID);

@@ -1348,3 +1348,5 @@ Konzept `docs/konzept-regelwerk.md`, noch nicht gebaut; F1–F7 darin entscheide
 - In der Aufgabenzeile steht der Status als reiner Text mit Zeichen (`plain`), ohne Chipfläche. Grund: Er ist dort nicht anklickbar und darf nicht so aussehen (Abnahmekriterium B8 aus dem Kartenfenster).
 - Verspätete Punkte im Punkte-Display sind Rauten, geplante sind Ringe. Grund: auch ohne Farbe unterscheidbar.
 - Die große, dünne Seitenüberschrift gilt für alle Seiten (ein `PageHeader`, keine zweite Fassung). Grund: jede Sache gibt es in der Oberfläche einmal.
+
+- Nachtrag 23.12. (Abnahme f-412741f9): Liste/Board/Graph steht neben den Projektreitern statt im Kopf, weil es nur zum Reiter „Aufgaben“ gehört. Der Assistent nimmt unter 1024 px den ganzen Bildschirm ein; daneben blieben auf dem Tablet rund 90 px für das Projekt.

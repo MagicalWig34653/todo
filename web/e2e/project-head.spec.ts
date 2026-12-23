@@ -91,6 +91,18 @@ test('phone and tablet: nothing wider than the screen, chat and assistant reacha
 	}
 });
 
+test('tablet: the assistant takes the whole screen and closing it brings the project back', async () => {
+	await page.setViewportSize({ width: 820, height: 1180 });
+	await page.goto(`/project/${projectID}`);
+	await page.getByTestId('assistant-open-phone').or(page.getByTestId('assistant-toggle')).filter({ visible: true }).first().click();
+	const panel = page.getByTestId('assistant-panel');
+	await expect(panel).toBeVisible();
+	expect((await panel.boundingBox())!.width).toBeGreaterThanOrEqual(819);
+	await panel.getByTestId('assistant-back').click();
+	await expect(panel).toHaveCount(0);
+	expect((await page.getByTestId('project-content').boundingBox())!.width).toBeGreaterThan(400);
+});
+
 test('pictures: light and dark, phone and desktop', async () => {
 	test.skip(!process.env.PROJECT_HEAD_SHOTS, 'only on request');
 	mkdirSync(shots, { recursive: true });

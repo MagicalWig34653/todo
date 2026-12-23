@@ -72,7 +72,9 @@
 		<ul class="flex flex-col">
 			{#if shown.project}{@render row(shown.project)}{/if}
 		</ul>
-		<h3 class="label-mono px-2.5 pt-3 pb-1">{t('chat.cards')}</h3>
+		{#if shown.cards.length > 0 || filter === 'unread'}
+			<h3 class="label-mono px-2.5 pt-3 pb-1">{t('chat.cards')}</h3>
+		{/if}
 		{#if shown.cards.length === 0 && filter === 'unread'}
 			<p class="text-muted-foreground px-2.5 py-1 text-sm">{t('chat.noUnread')}</p>
 		{/if}

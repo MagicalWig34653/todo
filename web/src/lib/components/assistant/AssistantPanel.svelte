@@ -14,7 +14,7 @@
 	import X from '@lucide/svelte/icons/x';
 
 	/**
-	 * Assistant column (concept 10.4): 380 px on the right over the detail column, full screen on the phone. One column for the whole app.
+	 * Assistant column (concept 10.4): 380 px on the right from 1024px, full screen below (a tablet has no room for both). One column for the whole app.
 	 * The server decides access and answers; this component only shows what the status and the conversation say.
 	 */
 	interface Props {
@@ -142,7 +142,7 @@
 		const id = context.kind === 'none' ? currentProjectID : context.projectID;
 		onprojectchat(id);
 		// Phone: the chat is the screen behind the panel; desktop keeps the column.
-		if (!window.matchMedia('(min-width: 768px)').matches) sideAssistant.close();
+		if (!window.matchMedia('(min-width: 1024px)').matches) sideAssistant.close();
 	}
 	function onkeydown(e: KeyboardEvent) {
 		if (e.key === 'Escape' && !e.defaultPrevented && !document.querySelector('[aria-modal="true"]')) {
@@ -161,7 +161,7 @@
 <aside
 	use:besideCard
 	data-beside-dialog
-	class={['assistant-panel bg-background fixed inset-0 flex flex-col pt-[var(--safe-top,0px)] menu:left-auto menu:w-[380px] menu:border-l', cardDetail.visible ? 'z-[61]' : 'z-40']}
+	class={['assistant-panel bg-background fixed inset-0 flex flex-col pt-[var(--safe-top,0px)] lg:left-auto lg:w-[380px] lg:border-l', cardDetail.visible ? 'z-[61]' : 'z-40']}
 	aria-label={t('assistantChat.panelLabel')}
 	data-testid="assistant-panel"
 	{onkeydown}
@@ -170,7 +170,7 @@
 		{#if mode === 'history'}
 			<Button variant="outline" size="sm" class="min-h-11 menu:min-h-8" data-testid="assistant-history-back" onclick={() => (mode = 'chat')}>{t('assistantChat.history.back')}</Button>
 		{:else}
-			<Button variant="outline" size="sm" class="min-h-11 menu:hidden" aria-label={t('assistantChat.backLabel')} data-testid="assistant-back" onclick={() => sideAssistant.close()}>{t('assistantChat.back')}</Button>
+			<Button variant="outline" size="sm" class="min-h-11 lg:hidden" aria-label={t('assistantChat.backLabel')} data-testid="assistant-back" onclick={() => sideAssistant.close()}>{t('assistantChat.back')}</Button>
 		{/if}
 		{#if mode === 'history'}
 			<span class="flex-1"></span>
@@ -181,7 +181,7 @@
 			<Button variant="outline" size="sm" class="min-h-11 menu:min-h-8" data-testid="assistant-history-open" onclick={showHistory}>{t('assistantChat.history')}</Button>
 			{#if !emptyNew}<Button variant="outline" size="sm" class="min-h-11 menu:min-h-8" data-testid="assistant-new" onclick={newConversation}>{t('assistantChat.new')}</Button>{/if}
 		{/if}
-		<Button variant="outline" size="sm" class="hidden min-h-8 menu:inline-flex" aria-label={t('assistantChat.closeHint')} data-testid="assistant-close" onclick={() => sideAssistant.close()}>
+		<Button variant="outline" size="sm" class="hidden min-h-8 lg:inline-flex" aria-label={t('assistantChat.closeHint')} data-testid="assistant-close" onclick={() => sideAssistant.close()}>
 			{t('assistantChat.close')}
 		</Button>
 	</header>

@@ -203,7 +203,7 @@
 		{/if}
 		{#each entries as entry (entry.type === 'message' ? entry.message.id : `event:${entry.id}`)}
 			{#if entry.type === 'event'}
-				<p class="text-muted-foreground self-center px-2 text-center font-mono text-xs [overflow-wrap:anywhere]" data-testid="chat-event">{entry.text}</p>
+				<p class="text-muted-foreground self-center px-2 text-center text-xs [overflow-wrap:anywhere]" data-testid="chat-event">{entry.text}</p>
 			{:else}
 				{@const m = entry.message}
 				{@const mine = m.authorID === selfID && m.authorKind === 'person'}

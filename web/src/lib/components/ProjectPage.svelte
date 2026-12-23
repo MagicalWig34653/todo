@@ -466,11 +466,6 @@
 					{/if}
 				</h2>
 			</div>
-			{#if routeApplied && tab === 'tasks'}
-				<div data-testid="view-switch">
-					<Segmented options={viewOptions} value={graphOpen ? 'graph' : display.view} label={t('display.view')} onchange={setView} />
-				</div>
-			{/if}
 		</div>
 		<Textarea
 			{@attach (el: HTMLTextAreaElement) => {
@@ -482,7 +477,7 @@
 				return () => observer.disconnect();
 			}}
 			rows={1}
-			class="bg-transparent! shadow-none! border-0 mt-1 min-h-0 max-w-3xl resize-none px-0 py-0.5 text-[15px] hover:border-transparent"
+			class="bg-transparent! shadow-none! border-0 rounded-none mt-1 min-h-0 max-w-3xl resize-none px-0 py-0.5 text-[15px] hover:border-transparent"
 			placeholder={t('tasks.descriptionPlaceholder')}
 			aria-label={t('project.description')}
 			data-testid="project-description"
@@ -511,7 +506,8 @@
 	{/if}
 
 	{#if routeApplied}
-	<div class="surface-well mb-4 flex w-full gap-1 rounded-2xl p-[5px] sm:w-fit" role="tablist" aria-label={t('cc.projectTabs')} data-testid="project-tabs">
+	<div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+	<div class="surface-well flex w-full gap-1 rounded-2xl p-[5px] sm:w-fit" role="tablist" aria-label={t('cc.projectTabs')} data-testid="project-tabs">
 		{#each tabs as id (id)}
 			<Button
 				variant={tab === id ? 'secondary' : 'ghost'}
@@ -525,6 +521,13 @@
 				{#if id === 'chat'}<NewMark class="ml-1.5" count={workspace.chatUnreadOf(project.id)} testid="project-chat-tab-new" />{/if}
 			</Button>
 		{/each}
+	</div>
+		<!-- Belongs to the "Aufgaben" tab, so it follows the tabs. -->
+		{#if tab === 'tasks'}
+			<div data-testid="view-switch">
+				<Segmented options={viewOptions} value={graphOpen ? 'graph' : display.view} label={t('display.view')} onchange={setView} />
+			</div>
+		{/if}
 	</div>
 	{/if}
 
