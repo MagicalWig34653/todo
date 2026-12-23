@@ -48,7 +48,7 @@
 <AuthShell title={t('github.return.title')} testid="github-return">
 	<div aria-live="polite" data-testid="github-return-status" data-phase={phase}>
 		{#if phase === 'working'}<AuthNote class="busy-pending">{t('github.return.working')}</AuthNote>{/if}
-		{#if phase === 'done'}<AuthNote role="status">{t('github.return.done')}</AuthNote>{/if}
+		{#if phase === 'done'}<AuthNote ok role="status">{t('github.return.done')}</AuthNote>{/if}
 		{#if phase === 'denied'}<AuthNote>{t('github.return.denied')}</AuthNote>{/if}
 		{#if phase === 'requested'}<AuthNote>{t('github.return.requested')}</AuthNote>{/if}
 		{#if phase === 'updated'}<AuthNote>{t('github.return.updated')}</AuthNote>{/if}

@@ -87,7 +87,7 @@
 	{/if}
 
 	{#if done}
-		<AuthNote role="status" data-testid="recovery-done">{t('recovery.done')}</AuthNote>
+		<AuthNote ok role="status" data-testid="recovery-done">{t('recovery.done')}</AuthNote>
 	{:else if !bearer}
 		<form class="flex flex-col gap-3" onsubmit={redeem}>
 			<Label for="code">{t('recovery.code')}</Label>

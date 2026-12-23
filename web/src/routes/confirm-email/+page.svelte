@@ -32,7 +32,7 @@
 <AuthShell title={t('confirmEmail.title')} testid="confirm-email">
 	<div aria-live="polite" data-testid="auth-status">
 		{#if phase === 'working'}<AuthNote class="busy-pending">{t('confirmEmail.working')}</AuthNote>{/if}
-		{#if phase === 'done'}<AuthNote role="status" data-testid="confirm-email-done">{t('confirmEmail.done')}</AuthNote>{/if}
+		{#if phase === 'done'}<AuthNote ok role="status" data-testid="confirm-email-done">{t('confirmEmail.done')}</AuthNote>{/if}
 		{#if phase === 'missing'}<AuthNote error role="alert">{t('confirmEmail.missing')}</AuthNote>{/if}
 		{#if phase === 'error'}<AuthNote error role="alert" data-testid="confirm-email-error">{error}</AuthNote>{/if}
 	</div>

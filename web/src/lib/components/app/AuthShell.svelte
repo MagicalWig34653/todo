@@ -14,7 +14,7 @@
 			<img src="/logo.svg?v=3" alt="" class="size-18" data-testid="app-logo" />
 			<span class="text-3xl font-extralight tracking-[-0.03em]">{t('app.name')}</span>
 		</div>
-		<Card class="flex flex-col gap-5 p-5 sm:p-6">
+		<Card class="flex flex-col gap-5 p-5 sm:p-6 [&_[data-slot=button]]:min-h-11 [&_input]:min-h-11">
 			<h1 class="text-[1.75rem] leading-tight font-light tracking-tight [overflow-wrap:anywhere]" data-testid={testid}>{title}</h1>
 			{@render children?.()}
 		</Card>

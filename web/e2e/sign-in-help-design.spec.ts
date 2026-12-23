@@ -37,6 +37,14 @@ async function check(name: string) {
 		await waitForStableVisuals(page);
 		const { doc, inner } = await page.evaluate(() => ({ doc: document.documentElement.scrollWidth, inner: window.innerWidth }));
 		expect(doc, `${name} ${size}: page scrolls sideways`).toBeLessThanOrEqual(inner);
+		if (size === 'phone') {
+			const low = await page.evaluate(() =>
+				[...document.querySelectorAll('[data-testid=auth-casing] :is([data-slot=button], input), :is([data-testid=help-start], [data-testid=about], [data-testid=claude-connect]) [data-slot=button]')]
+					.filter((el) => el.getBoundingClientRect().height > 0 && el.getBoundingClientRect().height < 43.5)
+					.map((el) => el.outerHTML.slice(0, 120))
+			);
+			expect(low, `${name}: controls lower than 44 px`).toEqual([]);
+		}
 		if (!SHOTS) continue;
 		mkdirSync(SHOTS, { recursive: true });
 		for (const look of ['light', 'dark'] as const) {
@@ -85,6 +93,7 @@ test('recovery shows its two steps and a readable error', async () => {
 	await page.getByLabel('Wiederherstellungscode').fill('not-a-code');
 	await page.getByRole('button', { name: 'Code einlösen' }).click();
 	await expect(page.getByRole('alert')).toBeVisible();
+	await expect(page.getByRole('alert').getByTestId('note-lamp')).toBeVisible();
 	await check('recover-error');
 });
 

@@ -46,7 +46,7 @@
 	<Panel title={t('about.docs')}>
 		<ul class="flex flex-wrap gap-2.5">
 			{#each links as [href, label] (href)}
-				<li><Button variant="outline" {href} target="_blank" rel="noopener noreferrer">{t(label)}</Button></li>
+				<li><Button variant="outline" size="lg" {href} target="_blank" rel="noopener noreferrer">{t(label)}</Button></li>
 			{/each}
 		</ul>
 		<p class="text-muted-foreground text-xs">{t('about.changes.note')}</p>

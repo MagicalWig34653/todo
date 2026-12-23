@@ -51,5 +51,5 @@
 			</ul>
 		{/if}
 	</Panel>
-	<div><Button variant="outline" class="h-auto min-h-9 py-1.5 whitespace-normal" href={DOCS_URL} target="_blank" rel="noopener noreferrer">{t('claude.docs')}</Button></div>
+	<div><Button variant="outline" class="h-auto min-h-11 py-1.5 whitespace-normal" href={DOCS_URL} target="_blank" rel="noopener noreferrer">{t('claude.docs')}</Button></div>
 </div>
