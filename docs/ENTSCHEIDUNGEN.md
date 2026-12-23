@@ -1471,6 +1471,11 @@ Die Fortschrittsstriche standen unten in „Details“ und am Handy hinter „We
 - Die Voreinstellung wird über `--accent-default` gemalt, nicht als fester Hex-Wert; nur so greift P3 trotz Inline-Stil.
   Ein gespeicherter Vorgabe-Name zählt mehr als die zwischengespeicherte Farbe, damit das alte Orange nicht als eigene Wahl hängen bleibt.
 
+## 23.12.2026: Textfeld bleibt 36 px hoch (Karte 9C1AE0C6, f-19da4f06)
+
+- Textfeld (`ui/input`) und Auswahlfeld sind gleich hoch (36 px); `component-catalog.spec.ts` prüft das.
+- Grund: Filterleisten setzen beide nebeneinander, am Handy drückt jeder Pixel das Ergebnis unter die untere Leiste; Auftrag („Textfeld bleibt 36 px“). Auch die flache Form (`flat`, Board) ist 36 px.
+
 ## 23.12.2026: Umschalter der Projektseite zeigt wieder alle Ansichten (Karte 021B3BA3, f-dc90fda2)
 
 - **Entscheidung:** Am Rechner stehen Board, Liste, Überblick (nur Projektmanagement), Chat und Deploy (nur mit Deploy-Ziel) im Umschalter, am Handy Board, Liste, Chat. Im Menü „⋯“ steht nur, was nicht im Umschalter steht. Grund: Lino 23.12. („da fehlt Überblick und Deploy … und Chat“). Ändert den Eintrag „Projektkopf ist eine Zeile“ (3B035C44): Umschalter mehr als Board und Liste.
