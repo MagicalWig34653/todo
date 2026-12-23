@@ -184,6 +184,8 @@ test('consent: sign in, choose a project, both keys', async () => {
 	await framed();
 	await expect(page.getByTestId('consent-scopes').getByRole('listitem')).toHaveCount(4);
 	await expect(page.getByTestId('consent-projects').getByRole('checkbox')).toHaveCount(2);
+	const box = (await page.getByTestId('consent-projects').getByRole('checkbox').first().boundingBox())!;
+	expect(box.height, 'the checkbox is not stretched').toBeLessThanOrEqual(box.width + 1);
 	await page.getByRole('button', { name: 'Erlauben' }).click();
 	await expect(page.getByTestId('consent-error')).toBeVisible();
 	await check('consent');

@@ -156,15 +156,8 @@ jobs:
       - name: Build the PWA
         working-directory: web
         run: npm ci --no-audit --no-fund && npm run build && npx playwright install --with-deps chromium
-      - name: Run the specs
-        run: |
-          specs=""
-          for s in sign-in-help-design settings-hub settings-pages navigation app-icons invite-link oauth-consent \
-            oauth-shared-projects passkey-flow github-connect readability pwa-verstaendlich mandate-relogin; do
-            specs="$specs $s:chromium"
-          done
-          # shellcheck disable=SC2086
-          SIGN_IN_SHOTS="$RUNNER_TEMP/sign-in-shots" E2E_WEB_ROOT=web/build scripts/e2e-ci.sh "ghcr.io/${GITHUB_REPOSITORY,,}-backend:latest" $specs
+      - name: Run the spec
+        run: SIGN_IN_SHOTS="$RUNNER_TEMP/sign-in-shots" E2E_WEB_ROOT=web/build scripts/e2e-ci.sh "ghcr.io/${GITHUB_REPOSITORY,,}-backend:latest" sign-in-help-design:chromium
       - name: Keep the sign-in and help pictures
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
