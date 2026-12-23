@@ -28,6 +28,7 @@
 - [Gegen Flackern: Daten zentral frisch halten statt je Ansicht (05.12.2026, Karte 82DC34E0)](#gegen-flackern-daten-zentral-frisch-halten-statt-je-ansicht-05122026-karte-82dc34e0)
 - [Nach einer Aktion stimmen Zähler und Name sofort (05.12.2026, Karte 82DC34E0, Nachforderung)](#nach-einer-aktion-stimmen-zähler-und-name-sofort-05122026-karte-82dc34e0-nachforderung)
 - [Exporte ohne Oberflächennutzung gelöscht, auch wenn Tests sie prüfen (05.12.2026, Karte F3B8C445)](#exporte-ohne-oberflächennutzung-gelöscht-auch-wenn-tests-sie-prüfen-05122026-karte-f3b8c445)
+- [Auch das Holen ohne GitHub-App startet vom zuletzt hochgeladenen Stand (23.12.2026, Karte C9EAE63B)](#23122026-auch-das-holen-ohne-github-app-startet-vom-zuletzt-hochgeladenen-stand-karte-c9eae63b)
 - [Holen startet vom zuletzt hochgeladenen Stand und wartet nie auf das Hochladen (22.12.2026, Karte E5A5DEC2)](#22122026-holen-startet-vom-zuletzt-hochgeladenen-stand-und-wartet-nie-auf-das-hochladen-karte-e5a5dec2)
 - [UX-Umbau Schritt 6: Einstellungen in 10 Seiten (05.12.2026, Karte CA6A7FE4)](#ux-umbau-schritt-6-einstellungen-in-10-seiten-05122026-karte-ca6a7fe4)
 - [Rückgängig-Banner: 30 s, eine Zeile, Server-Fenster bleibt 5 min (05.12.2026, Karte 4411DBA1)](#rückgängig-banner-30-s-eine-zeile-server-fenster-bleibt-5-min-05122026-karte-4411dba1)
@@ -1235,6 +1236,12 @@ Schlägt die Buchung fehl, wird nur gewarnt (Betrag im Log), ohne Wiederholung; 
 - Farbwerte weichen an drei Stellen vom Entwurf ab (`text-3`, `ok`, `warn`, `bad` etwas kräftiger), damit 4,5:1 auf allen Flächen gilt, auch auf Überfahr-Flächen (`web/tests/design-tokens.test.ts`).
 - Fließtext bleibt bei 15 px (Entwurf 14 px): keine Umbrüche auf allen Seiten auf einmal; die Unterkarten entscheiden je Bereich.
 
+## 23.12.2026: Auch das Holen ohne GitHub-App startet vom zuletzt hochgeladenen Stand (Karte C9EAE63B)
+
+- Entscheidung: `pull_server_changes` und `POST .../pull` nennen `startCommits`; die älteste gemeinsame Basis bildet, wer den Branch anlegt (`scripts/deploy-pull-apply.py`, sonst der Agent von Hand). Auswahl der Commits wie beim Pull Request (eine Funktion). `baseCommit` bleibt der verglichene Stand.
+- Grund: Ohne GitHub-App kennt der Server die Git-Geschichte nicht, das lokale Repository schon.
+- Entscheidung: Fehlt ein genannter Commit in einem flachen Klon, verweigert das Skript (statt still von der Spitze zu starten).
+
 ## 22.12.2026: Holen startet vom zuletzt hochgeladenen Stand und wartet nie auf das Hochladen (Karte E5A5DEC2)
 
 - **Basis des Pull Requests:** Der Branch `server/*` setzt auf dem Stand auf, den Todolino zuletzt für die geholten Dateien hochgeladen hat, nicht auf der Spitze von `main`. Git führt dann drei Stände zusammen: Neuere, noch nicht hochgeladene Änderungen in `main` bleiben erhalten oder erscheinen als Konflikt. Sie werden nie still zurückgesetzt.
@@ -1242,7 +1249,7 @@ Schlägt die Buchung fehl, wird nur gewarnt (Betrag im Log), ohne Wiederholung; 
 - **Ohne bekannten Upload** (nie hochgeladen, anderer Server, Stand nicht mehr in `main`) bleibt es bei der Spitze von `main`; der Commit nennt diese Dateien mit dem Hinweis, sie vor dem Zusammenführen zu prüfen.
 - **Grenze:** Teil-Uploads, die vor dieser Änderung liefen, sind nicht als Teil-Upload gekennzeichnet.
 - **Holen vor Hochladen:** Bei gemischter Auswahl öffnet die PWA zuerst den Pull Request. Das Hochladen bleibt eine eigene Rückfrage; Schließen oder Fehlschlag ändert am Pull Request nichts.
-- **Nicht geändert:** `pull_server_changes` (Holen ohne GitHub-App) nimmt ohne `baseCommit` weiter die Spitze des Standard-Branches.
+- **Holen ohne GitHub-App:** seit C9EAE63B (unten) gilt dieselbe Regel.
 
 ## 22.12.2026: Überfahren nutzt überall die Fläche `hover` (Karte 2BBC71DF)
 
@@ -1280,8 +1287,15 @@ Konzept `docs/konzept-regelwerk.md`, noch nicht gebaut; F1–F7 darin entscheide
 ## 22.12.2026: Einstellungen und Zugriff auf Katalog-Bausteinen (Karte D4415A81)
 
 - Entscheidung: Die Seiten nutzen Katalog-Bausteine und die Flächen `surface-module`/`surface-well`; die offene Seite der Liste ist eine erhabene Fläche, Abschnittsbeschriftungen sind `label-mono`, Verweise stehen in Textfarbe (kein Orange als kleine Schrift). Person/Team beim Übertragen ist ein `Segmented`, die Kosten des Assistenten sind `Ticks`.
-- `ProjectSelectionPicker` behält seine zwei nativen Auswahlpunkte und steht nicht in `REBUILT`: Dem Katalog fehlt ein Auswahlpunkt (ebenso ein Schalter; „Vollmacht“ ist eine `Button` mit `role="switch"`).
+- `ProjectSelectionPicker` behält seine zwei nativen Auswahlpunkte und steht nicht in `REBUILT`: Dem Katalog fehlt ein Auswahlpunkt; Schalter kommen aus `ui/switch`.
 - Grund: `tokens.css`, `motion.css`, `components/ui/` und `app/Panel` ändert nur die Katalog-Sitzung; `AppearanceSettings` folgt nach dem Merge des Übersicht-Branches (Auftrag).
+
+## 22.12.2026: Listen, Projekte, Suche und Eingang im Design v2 (Karte EFFE3B3A, f-93ee7811)
+
+- Die Seiten `TasksView`, `PlanningView`, `InboxView`, `ProjectsView` und `SearchView` nehmen nur Bausteine aus dem Katalog und stehen in `REBUILT`. Aufgabenzeilen (`TaskLine`), Seitenkopf und Projektbaum gehören dem Katalog bzw. mehreren Seiten und bleiben dort.
+- Die Abschnitte Heute, Anstehend, Als Nächstes, Eingang sind Katalogtasten in einer Mulde statt `Segmented`. Grund: `Segmented` kennt keine Reiter-Rolle und keine Zähler; beides sollte nicht wegfallen. Liste/Kalender nutzt `Segmented`.
+- „Zuletzt“ auf der Projektseite zeigt je Projekt „x von y erledigt“ mit Strichen, wie die Projektliste der Vorlage. Grund: Vorlage v3; gezählt werden die Aufgaben des Projekts selbst, ohne Unterprojekte.
+- Der Kalender (`CalendarView`) ist noch nicht umgebaut. Grund: eigener Umfang, ein paralleler Zweig arbeitet am Handy-Kalender.
 
 ## 22.12.2026: Hellgrau als Standard-Hell
 

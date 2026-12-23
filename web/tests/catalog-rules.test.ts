@@ -19,6 +19,10 @@ const SETTINGS_PAGES = [
 const REBUILT = [
 	'routes/catalog/+page.svelte',
 	...SETTINGS_PAGES,
+	'lib/components/TasksView.svelte',
+	'lib/components/InboxView.svelte',
+	'lib/components/ProjectsView.svelte',
+	'lib/components/SearchView.svelte',
 	...['ActivityView', 'CalendarScheduleDialog', 'CalendarView', 'CostsView', 'MilestonesPanel', 'PlanningView', 'TaskGraph', 'costs/Breakdown', 'costs/DayChart', 'costs/Settings', 'costs/Tiles', 'costs/Verdict'].map(
 		(name) => `lib/components/${name}.svelte`
 	)
