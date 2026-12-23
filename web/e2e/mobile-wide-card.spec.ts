@@ -133,26 +133,17 @@ test.afterAll(async () => {
  * board lanes) are fine; a wide box that scrolls or cuts its content sideways is not. Logs the measurement per view.
  */
 async function expectNoSidewaysScroll(where: string) {
-	page.removeAllListeners('console');
-	page.on('console', (m) => m.text().startsWith('DIAG') && console.log(m.text()));
-	await page.evaluate(async (where) => {
+	await page.evaluate(async () => {
 		const boxes = [document.scrollingElement!, ...document.querySelectorAll('body *')].filter((el) => el.scrollHeight > el.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(el).overflowY) || el === document.scrollingElement);
-		console.log('DIAG', where, 'boxes', boxes.map((b) => `${b.tagName}[${b.getAttribute('data-testid')}] ${b.scrollHeight}/${b.clientHeight}`).join(' '));
-		for (const [i, box] of boxes.entries()) {
-			const t = performance.now();
-			let steps = 0;
-			for (let y = 0; y <= box.scrollHeight && steps < 200; y += 400, steps++) {
+		for (const box of boxes) {
+			for (let y = 0; y <= box.scrollHeight; y += 400) {
 				box.scrollTop = y;
 				await new Promise((r) => requestAnimationFrame(() => r(null)));
 			}
-			console.log('DIAG box', i, 'steps', steps, 'height', box.scrollHeight, 'ms', Math.round(performance.now() - t));
 		}
-		const pending = [...document.images].filter((img) => !img.complete);
-		console.log('DIAG pending', pending.length, pending.map((img) => `${img.loading} ${img.src.slice(0, 90)} ${JSON.stringify(img.getBoundingClientRect())} in ${img.closest('[data-testid]')?.getAttribute('data-testid')} dialog=${!!img.closest('[role=dialog]')}`).join(' | '));
-		await Promise.all(pending.map((img) => new Promise((r) => { img.onload = img.onerror = r; setTimeout(r, 5000); })));
-		console.log('DIAG still', pending.filter((img) => !img.complete).length);
+		await Promise.all([...document.images].map((img) => (img.complete ? null : new Promise((r) => { img.onload = img.onerror = r; }))));
 		for (const box of boxes) box.scrollTop = 0;
-	}, where);
+	});
 	const m = await page.evaluate(() => {
 		const doc = document.documentElement;
 		const width = doc.clientWidth;
