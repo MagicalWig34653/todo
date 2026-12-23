@@ -329,7 +329,7 @@
 			</div>
 		{/if}
 
-		<main class={['w-full min-w-0 flex-1 px-4 pt-2 pb-[calc(6rem+var(--tabbar-extra)+var(--safe-bottom))] menu:pb-12', view === 'pipeline' ? 'menu:px-5 menu:pt-1' : 'menu:px-8 menu:pt-3']}>
+		<main class={['w-full min-w-0 flex-1 px-4 pt-2 pb-[calc(6rem+var(--tabbar-extra)+var(--safe-bottom))] menu:pb-12', view === 'pipeline' ? 'menu:px-5 menu:pt-4' : 'menu:px-8 menu:pt-3']}>
 			{#if view === 'project'}
 				{#if selected}
 					{#key `${selected.id}:${projectVisit}`}
