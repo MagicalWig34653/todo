@@ -199,3 +199,29 @@ it('the calendar week has room for its all-day label at 12 px ("Ganztägig" was 
 it.each(['CostsView', 'ActivityView'])('%s gives the heading the full width below 1024 px (a tablet broke it mid-word)', (name) => {
 	expect(read(`lib/components/${name}.svelte`)).toContain('sm:max-lg:[&_header]:flex-col');
 });
+
+// Card BAF8C338 (Lino 23.12.: the pill in the buttons has to be square): anything that holds text takes the one corner
+// radius `rounded-tag`; `rounded-full` is left to dots, round keys and bars. The phone dock follows its own draft.
+describe('no pills', () => {
+	const all = (readdirSync(src, { recursive: true }) as string[]).filter((f) => /\.(svelte|ts)$/.test(f) && !f.endsWith('PhoneDock.svelte'));
+	it('no element with text padding is fully round', () => {
+		const pills = all.flatMap((f) =>
+			read(f)
+				.split('\n')
+				.flatMap((line, i) => (/(?<![:\w-])rounded-full(?![\w-])/.test(line) && /(?<![\w-])p[xylr]-/.test(line) ? [`${f}:${i + 1}`] : []))
+		);
+		expect(pills).toEqual([]);
+	});
+	it('the badge takes the shared radius', () => {
+		const badge = read('lib/components/ui/badge/badge.svelte');
+		expect(badge).toContain('rounded-tag');
+		expect(badge).not.toContain('rounded-full');
+		expect(read('routes/layout.css')).toMatch(/--radius-tag:\s*0\.5rem/);
+	});
+	// rounded-xl is 19.6 px: on a 42 px row that is a pill. Rows that act as keys take the radius of the keys.
+	it.each(['lib/components/Sidebar.svelte', 'lib/components/ProjectItem.svelte'])('%s: rows have the radius of the keys', (path) => {
+		const rows = read(path).split('\n').filter((line) => line.includes('tactile-row'));
+		expect(rows.length).toBeGreaterThan(0);
+		for (const row of rows) expect(row).toContain('rounded-[0.75rem]');
+	});
+});

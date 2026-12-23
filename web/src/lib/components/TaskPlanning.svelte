@@ -276,7 +276,7 @@
 	{#if reminders.length === 0}<p class="text-muted-foreground text-xs">{t('planning.reminders.empty')}</p>{/if}
 	<ul class="flex flex-wrap gap-1">
 		{#each uniqueKeys(reminders, (x) => x) as { item: r, key } (key)}
-			<li class="surface-well flex items-center gap-1 rounded-full px-2 py-0.5 text-xs" data-testid="reminder">
+			<li class="surface-well flex items-center gap-1 rounded-tag px-2 py-0.5 text-xs" data-testid="reminder">
 				{formatWhen(r)}
 				<Button variant="ghost" size="icon-xs" class="text-muted-foreground hit-area size-5" aria-label={t('planning.reminders.remove', { when: formatWhen(r) })} onclick={() => (reminders = removeReminder(reminders, r))}>×</Button>
 			</li>
@@ -368,7 +368,7 @@
 			{#if reminders.length > 0}
 				<ul class="flex flex-wrap gap-1">
 					{#each uniqueKeys(reminders, (x) => x) as { item: r, key } (key)}
-						<li class="surface-well flex items-center gap-1 rounded-full py-0.5 pr-1 pl-2.5 text-xs" data-testid="reminder">
+						<li class="surface-well flex items-center gap-1 rounded-tag py-0.5 pr-1 pl-2.5 text-xs" data-testid="reminder">
 							{formatWhen(r)}
 							{#if !readonly}<Button variant="ghost" size="icon-xs" class="text-muted-foreground hit-area size-5" aria-label={t('planning.reminders.remove', { when: formatWhen(r) })} onclick={() => { reminders = removeReminder(reminders, r); void save(); }}><X class="size-3" aria-hidden="true" /></Button>{/if}
 						</li>

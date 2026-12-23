@@ -148,11 +148,7 @@ struct PlanningExtController: RouteCollection {
         let status = try req.query.get(String.self, at: "status")
         _ = try await s.access.project(project)
         guard TaskStatus.all.contains(status) else { throw Abort(.badRequest) }
-        var result: [PlanningTaskDTO] = []
-        for t in try await s.visibleTasks() where t.projectID == project && t.status == status {
-            result.append(try await PlanningTaskDTO(t, TaskPlanning.find(t.requireID(), on: req.db)))
-        }
-        return result.sorted { $0.position == $1.position ? $0.task.id.uuidString < $1.task.id.uuidString : $0.position < $1.position }
+        return try await s.boardTasks(projectID: project, status: status)
     }
     @Sendable func reorder(_ req: Request) async throws -> HTTPStatus {
         let s = try await service(req), body = try req.content.decode(PlanningReorder.self)

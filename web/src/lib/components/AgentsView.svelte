@@ -155,7 +155,7 @@
 		relTasks = [];
 		if (!relProject) return;
 		const my = relProject;
-		const list = await api.listTasks(my);
+		const list = await api.listTasks(my, false, { compact: true });
 		if (my === relProject) relTasks = list.filter((x) => x.status !== 'done');
 	}
 	async function release(e: Event) {
