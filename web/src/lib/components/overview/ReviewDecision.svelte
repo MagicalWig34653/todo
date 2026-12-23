@@ -81,7 +81,7 @@
 	{#if reviewID}
 		<Responsibility kind="review" id={reviewID} {projectID} assigneeID={reviewerID} {assigneeName} {runner} leaveKey={handoverLeaves ? settleKey.review(taskID) : undefined} onchanged={ondecided} />
 	{/if}
-	<ReviewActions {taskID} variants={rawVariants} {mayDecide} {ondecided} {onnotetext} />
+	<ReviewActions {projectID} {taskID} variants={rawVariants} {mayDecide} {ondecided} {onnotetext} />
 	{#if onopen}
 		<div class="-mx-3 -mb-3 flex border-t px-2 py-1">
 			<Button variant="ghost" size="sm" class="text-ui-accent-ink ml-auto max-sm:w-full max-sm:justify-between" data-testid="card-open" onclick={onopen}>{t('cc.card.open')}<ChevronRight class="size-4" aria-hidden="true" /></Button>

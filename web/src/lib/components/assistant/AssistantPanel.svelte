@@ -161,7 +161,7 @@
 <aside
 	use:besideCard
 	data-beside-dialog
-	class={['assistant-panel bg-background fixed inset-0 flex flex-col pt-[var(--safe-top,0px)] lg:left-auto lg:w-[380px] lg:border-l', cardDetail.visible ? 'z-[61]' : 'z-40']}
+	class={['assistant-panel max-lg:bg-background fixed inset-0 flex flex-col pt-[var(--safe-top,0px)] lg:inset-y-2 lg:right-2 lg:left-auto lg:w-[372px] lg:overflow-hidden xl:inset-y-4 xl:right-4 xl:w-[364px]', cardDetail.visible ? 'z-[61]' : 'z-40']}
 	aria-label={t('assistantChat.panelLabel')}
 	data-testid="assistant-panel"
 	{onkeydown}

@@ -112,6 +112,8 @@
 	/** Chosen once the first answer is there and only changed by the person afterwards. */
 	let chosen = $state<Segment | null>(seen?.mine ? defaultSegment(forMeCount(seen.mine, minePlans(seen.needs, seen.mine))) : null);
 	const segment = $derived<Segment>(mine ? (chosen ?? 'all') : 'all');
+	/** The last view's default only paints the first frame: the first fresh answer decides, unless the person picked. */
+	let settled = false;
 	/** The open questions and pending reviews behind the cards of "Alle": who they are for and who may decide. */
 	let questions = $state<Question[]>(seen?.questions ?? []);
 	let reviews = $state<Review[]>(seen?.reviews ?? []);
@@ -194,7 +196,10 @@
 			if (!sameList(questions, qs)) questions = qs;
 			if (!sameList(reviews, rs)) reviews = rs;
 			if (own !== undefined && JSON.stringify(own && { ...own, generatedAt: '' }) !== JSON.stringify(mine && { ...mine, generatedAt: '' })) mine = own;
-			if (own) chosen ??= defaultSegment(forMeCount(own, minePlans(page.needsYou, own)));
+			if (own && !settled) {
+				chosen = defaultSegment(forMeCount(own, minePlans(page.needsYou, own)));
+				settled = true;
+			}
 			adopt(page);
 			unsupported = false;
 			rememberView('forYou', { needs, needsTotal, confirmations, bundles, accessRequests, posts, next, mine, questions, reviews } satisfies Shown, stamp);
@@ -268,7 +273,8 @@
 		if (!req || busy.has(item.id)) return;
 		busy = new Set(busy).add(item.id);
 		// Confirmed at once, the card collapses while the server works; a failure brings it back (card E6895483).
-		const key = settleKey.need(item.id);
+		// Keyed by what it settles, so the counters in the sidebar drop with it (card 2ECC9F8C).
+		const key = item.kind === 'question' && item.questionID ? settleKey.question(item.questionID) : item.kind === 'review' && item.taskID ? settleKey.review(item.taskID) : settleKey.need(item.id);
 		const ok = await settle.run(key, t('settle.action', { action: action.label }), () =>
 			attempt(async () => {
 				try {
@@ -278,7 +284,9 @@
 					b.delete(item.id);
 					busy = b;
 				}
-			})
+			}),
+			undefined,
+			item.projectID
 		);
 		if (ok) {
 			needs = needs.filter((n) => n.id !== item.id);
@@ -367,11 +375,11 @@
 		{/if}
 		{#if item.kind === 'review' && item.taskID}
 			<!-- The same controls as under "Nur an mich": one word and one way for one decision. -->
-			<ReviewActions taskID={item.taskID} variants={record?.variants} mayDecide={mayDecideReview(who?.assigneeID, auth.user?.id, roleIn(item.projectID))} ondecided={changed} />
+			<ReviewActions taskID={item.taskID} projectID={item.projectID} variants={record?.variants} mayDecide={mayDecideReview(who?.assigneeID, auth.user?.id, roleIn(item.projectID))} ondecided={changed} />
 		{:else if item.actions.length > 0}
 			{@const free = item.actions.length === 1 && item.actions[0].requiresInput && item.actions[0].inputField === 'answer'}
 			{#if item.kind === 'question' && item.questionID && item.options.length > 0}
-				<QuestionAnswer bare id={item.questionID} prompt={item.title} options={item.options} onanswered={(ok) => answered(item, ok)} />
+				<QuestionAnswer bare id={item.questionID} countsIn={item.projectID} prompt={item.title} options={item.options} onanswered={(ok) => answered(item, ok)} />
 			{:else if free}
 				<form class="flex gap-2" onsubmit={(e) => { e.preventDefault(); void run(item, item.actions[0]); }}>
 					<Input class="min-w-0 flex-1" placeholder={t('forYou.answerPlaceholder')} aria-label={t('forYou.answerPlaceholder')} bind:value={texts[item.id]} />
@@ -438,7 +446,7 @@
 							label={t('forYou.segment')}
 							options={(['mine', 'all'] as const).map((id) => ({ value: id, label: t(`forYou.segment.${id}`) }))}
 							value={segment}
-							onchange={(id) => (chosen = id)}
+							onchange={(id) => ((chosen = id), (settled = true))}
 						/>
 					{/if}
 				</div>
@@ -520,7 +528,7 @@
 								<div class="flex gap-2 overflow-x-auto">
 									{#each post.images as image (image.attachmentID)}
 										<Button variant="ghost" class="h-auto shrink-0 surface-well overflow-hidden rounded-xl p-1" aria-label="{t('forYou.image')}: {image.label ?? image.filename}" onclick={() => { zoom = image; zoomOpen = true; }}>
-											<img src={image.previewURL} alt={image.label ?? image.filename} loading="lazy" class="h-48 w-auto max-w-[70vw] rounded-lg object-cover" />
+											<img src={image.previewURL} alt={image.label ?? image.filename} loading="lazy" class="h-48 w-64 max-w-[70vw] rounded-lg object-cover" />
 										</Button>
 									{/each}
 								</div>

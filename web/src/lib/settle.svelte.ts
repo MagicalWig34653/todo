@@ -28,7 +28,7 @@ const DIALOG_POLL_MS = 500;
 const dialogOpen = () => typeof document !== 'undefined' && !!document.querySelector('[role="dialog"]');
 
 /** `at`: when the action started (the tap, ms): a server counter asked before that still counts the entry, one asked later does not. */
-type Entry = { text: string; gone: boolean; at?: number };
+type Entry = { text: string; gone: boolean; at?: number; project?: string };
 
 class Settle {
 	#entries = $state<Record<string, Entry>>({});
@@ -63,21 +63,26 @@ class Settle {
 		return n;
 	}
 
+	/** The projects of the entries `goneAfter` counts, one per entry, for the counters per project. */
+	goneProjects(prefix: string, since: number): string[] {
+		return Object.entries(this.#entries).flatMap(([k, e]) => (e.gone && e.project && k.startsWith(prefix) && (e.at ?? 0) > since ? [e.project] : []));
+	}
+
 	/**
 	 * Shows `text` over the slot at once, collapses it after `CONFIRM_MS` unless `request` already failed, and rolls back
 	 * when it fails. The entry stays after success until `release`, so a slow reload never brings the card back.
 	 */
-	async run(key: string, text: string, request: () => Promise<boolean>, confirmMs = CONFIRM_MS): Promise<boolean> {
+	async run(key: string, text: string, request: () => Promise<boolean>, confirmMs = CONFIRM_MS, project?: string): Promise<boolean> {
 		if (this.#entries[key]) return false;
 		const at = Date.now();
-		this.#entries[key] = { text, gone: false, at };
+		this.#entries[key] = { text, gone: false, at, project };
 		let result: boolean | undefined;
 		const pending = request().then((ok) => (result = ok));
 		const collapsing = wait(confirmMs + COLLAPSE_MS);
 		this.#collapsing.add(collapsing);
 		void collapsing.then(() => this.#collapsing.delete(collapsing));
 		await wait(confirmMs);
-		if (result !== false && this.#entries[key]) this.#entries[key] = { text, gone: true, at };
+		if (result !== false && this.#entries[key]) this.#entries[key] = { text, gone: true, at, project };
 		const ok = await pending;
 		if (!ok) {
 			this.forget(key);

@@ -836,3 +836,18 @@ export interface DeployPullRequestResult {
 	files?: { path: string; serverPath: string; status: string }[];
 	remainingTotal?: number;
 }
+
+/** The state a file is listed under: a locked file is locked, a conflict already in a pull request counts as changed. */
+export function shownState(file: { status: string; uploadState?: string; held?: unknown }, inPullRequest: boolean): string {
+	if (file.held) return 'held';
+	const state = file.uploadState ?? file.status;
+	return state === 'conflict' && inPullRequest ? 'changed' : state;
+}
+
+export type DifferenceKind = 'new' | 'changed' | 'serverOnly' | 'held' | 'conflict';
+
+/** Bars of the dot screen, from the shown states of the differing files; conflicts come last (signal colour). */
+export function differenceBars(states: string[]): { kind: DifferenceKind; n: number }[] {
+	const count = (kind: DifferenceKind) => states.filter((state) => (['older', 'unverified'].includes(state) ? 'changed' : state) === kind).length;
+	return (['new', 'changed', 'serverOnly', 'held', 'conflict'] as const).map((kind) => ({ kind, n: count(kind) })).filter((bar) => bar.n > 0);
+}

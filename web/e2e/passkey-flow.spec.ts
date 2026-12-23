@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from './support/systemprotokolle';
 import { waitForStableVisuals } from './support/visuals';
+import { inProjectMenu, openDisplay, openView } from './support/project';
 
 const BOOTSTRAP_TOKEN = process.env.BOOTSTRAP_TOKEN ?? 'dev-bootstrap-only';
 
@@ -24,7 +25,7 @@ async function nav(name: string) {
 	if (['Heute', 'Anstehend', 'Als Nächstes', 'Eingang'].includes(name)) {
 		await area('Aufgaben');
 		await page.getByRole('tab', { name: new RegExp(`^${name}( \\d+)?$`) }).click();
-	} else if (name === 'Suche') await page.locator('[data-testid="area-search"]:visible, [data-testid="tab-search"]:visible').first().click();
+	} else if (name === 'Suche') await page.getByTestId('area-search').or(page.getByTestId('tab-search')).filter({ visible: true }).first().click();
 	else if (name === 'Aktivität') {
 		await area('Für dich');
 		await page.getByRole('navigation', { name: 'Weitere Ansichten' }).getByRole('link', { name, exact: true }).click();
@@ -52,6 +53,10 @@ async function closeCard(p: Page = page) {
 	await expect(cardWin(p)).toHaveCount(0);
 }
 const isPlanningPut = (r: { url(): string; request(): { method(): string } }) => r.url().includes('/v1/planning/tasks/') && r.request().method() === 'PUT';
+async function openDescription() {
+	await (await inProjectMenu(page, 'project-description-open')).click();
+	return page.getByTestId('project-description');
+}
 async function setView(view: 'Liste' | 'Board') {
 	await closeDialogs();
 	await page.getByTestId('view-switch').getByRole('button', { name: view }).click();
@@ -68,7 +73,7 @@ async function dragCard(source: Locator, target: Locator) {
 	await page.mouse.up();
 }
 async function openShare() {
-	await page.getByTestId('share-open').click();
+	await (await inProjectMenu(page, 'share-open')).click();
 	await expect(page.getByTestId('share-dialog')).toBeVisible();
 }
 
@@ -251,7 +256,7 @@ test('board: status mode, columns, tasks, drag and menu moves, delete column', a
 	await expect(page.getByTestId('board')).toHaveAttribute('data-mode', 'columns');
 	const lane = (name: string) => page.getByTestId('board-lane').filter({ has: page.getByRole('heading', { name, exact: true }) });
 	await expect(lane('Offen').getByTestId('board-card')).toHaveCount(2);
-	await page.getByTestId('add-column').click();
+	await (await inProjectMenu(page, 'add-column')).click();
 	await page.getByLabel('Name der Spalte').fill('Ideen');
 	await page.getByRole('button', { name: 'Spalte anlegen' }).click();
 	await expect(lane('Ideen')).toBeVisible();
@@ -354,7 +359,7 @@ test('search and saved filter', async () => {
 	// Search + saved filter.
 	await nav('Suche');
 	await page.getByLabel('Suchen in Titeln, Beschreibungen und Projekten').fill('putz');
-	await page.getByRole('button', { name: 'Suchen', exact: true }).click();
+	await page.locator('main').getByRole('button', { name: 'Suchen', exact: true }).click();
 	await expect(page.getByTestId('search-hit').filter({ hasText: 'Putzen' })).toBeVisible();
 	await page.getByLabel('Name des Filters').fill('Putzliste');
 	await page.getByRole('button', { name: 'Als Filter speichern' }).click();
@@ -610,31 +615,33 @@ test('project state on the server: legacy import, favorites, description, colour
 	const gp = await page.evaluate(async (id) => (await fetch(`/v1/me/project-prefs/${id}`)).json(), garten);
 	expect(gp).toMatchObject({ view: 'board', sort: 'title', grouping: 'none', showCompleted: false });
 	await openProject('Garten');
-	await expect(page.getByTestId('project-description')).toHaveValue('Beete, Hecke und Rasen');
+	await expect(await openDescription()).toHaveValue('Beete, Hecke und Rasen');
+	await page.keyboard.press('Escape');
 	await expect(page.getByTestId('board')).toBeVisible();
 
-	// Description: inline edit saves on blur through PATCH and survives a reload.
+	// Description: from the project menu, saved through PATCH, survives a reload.
 	await openProject('Küche');
-	const desc = page.getByTestId('project-description');
-	await desc.fill('Alles rund um die Küche');
-	await desc.evaluate((e) => (e as HTMLTextAreaElement).blur());
-	await expect.poll(async () => (await apiProjects()).find((p) => p.name === 'Küche')!.description).toBe('Alles rund um die Küche');
+	const description = async () => (await apiProjects()).find((p) => p.name === 'Küche')!.description ?? '';
+	const describe = async (text: string) => {
+		await (await openDescription()).fill(text);
+		await page.getByTestId('project-description-save').click();
+		await expect(page.getByTestId('project-description-dialog')).toHaveCount(0);
+		await expect.poll(description).toBe(text);
+	};
+	await describe('Alles rund um die Küche');
 	await page.reload();
 	await openProject('Küche');
-	await expect(page.getByTestId('project-description')).toHaveValue('Alles rund um die Küche');
-	await desc.fill('');
-	await desc.evaluate((e) => (e as HTMLTextAreaElement).blur());
-	await expect.poll(async () => (await apiProjects()).find((p) => p.name === 'Küche')!.description ?? '').toBe('');
-	await desc.fill('Alles rund um die Küche');
-	await desc.evaluate((e) => (e as HTMLTextAreaElement).blur());
-	await expect.poll(async () => (await apiProjects()).find((p) => p.name === 'Küche')!.description).toBe('Alles rund um die Küche');
+	await expect(await openDescription()).toHaveValue('Alles rund um die Küche');
+	await page.keyboard.press('Escape');
+	await describe('');
+	await describe('Alles rund um die Küche');
 
 	// Colour picker replaces the ID-derived colour.
 	await page.getByTestId('project-more').click();
 	await page.getByTestId('project-color-open').click();
 	await page.getByRole('button', { name: 'Farbe Blau' }).click();
 	await expect.poll(async () => (await apiProjects()).find((p) => p.name === 'Küche')!.color).toBe('#2470E0');
-	await expect(page.getByTestId('project-item').getByRole('button', { name: 'Küche', exact: true }).first().locator('span').first()).toHaveCSS('color', 'rgb(36, 112, 224)');
+	await expect(page.getByTestId('project-item').filter({ hasText: 'Küche' }).last().locator('[style*="color"]').first()).toHaveAttribute('style', /rgb\(36, 112, 224\)|#2470e0/i);
 	await page.getByTestId('project-more').click();
 	await page.getByTestId('project-color-open').click();
 	await page.getByTestId('color-auto').click();
@@ -655,12 +662,12 @@ test('project state on the server: legacy import, favorites, description, colour
 	await setView('Liste'); // the page still holds the old revision -> conflict -> retry with the fresh one
 	await expect(page.getByTestId('notice')).toHaveCount(0);
 	await expect.poll(async () => page.evaluate(async (id) => (await fetch(`/v1/me/project-prefs/${id}`)).json(), kitchen)).toMatchObject({ view: 'list', sort: 'priority', revision: before.revision + 2 });
-	await page.getByTestId('display-menu').click();
+	await openDisplay(page);
 	await page.getByTestId('show-done').uncheck();
 	await page.keyboard.press('Escape');
 	await expect.poll(async () => (await page.evaluate(async (id) => (await fetch(`/v1/me/project-prefs/${id}`)).json(), kitchen)).showCompleted).toBe(false);
 	expect(await page.evaluate(() => localStorage.getItem('todo.projectDisplay'))).toBeNull();
-	await page.getByTestId('display-menu').click();
+	await openDisplay(page);
 	await page.getByTestId('show-done').check();
 	await page.keyboard.press('Escape');
 });
@@ -734,7 +741,7 @@ test('sidebar order: drag and drop, move under a parent, menu alternatives, cycl
 
 test('project chat tab (replaces the comment dialog)', async () => {
 	await openProject('Haushalt');
-	await page.getByTestId('project-tab-chat').click();
+	await openView(page, 'chat');
 	await expect(page).toHaveURL(/\/chat$/);
 	await expect(page.getByTestId('chat-empty')).toContainText('Noch keine Nachrichten in diesem Projekt');
 	await page.getByTestId('chat-input').fill('Wochenplan bitte bis Freitag');
@@ -766,7 +773,7 @@ test('project chat tab (replaces the comment dialog)', async () => {
 		expect(grant.ok(), await grant.text()).toBeTruthy();
 		await guest.reload();
 		await guest.getByTestId('project-item').getByRole('button', { name: /^Haushalt/ }).first().click();
-		await guest.getByTestId('project-tab-chat').click();
+		await openView(guest, 'chat');
 		await expect(guest.getByTestId('chat-message').first().getByTestId('chat-author')).toContainText('Test Admin');
 		await expect(guest.getByTestId('chat-hint')).toContainText('Im Projekt-Chat liest du mit');
 		await expect(guest.getByTestId('chat-input')).toHaveCount(0);
@@ -926,7 +933,7 @@ test('command center: kanban, list, questions, reviews, updates, project scope, 
 	// The command center lives on the project's overview tab; the account-wide page became the start page (6D4BB1C9).
 	const overview = async () => {
 		await openProject('Agentenlauf');
-		await page.getByTestId('project-tab-overview').click();
+		await openView(page, 'overview');
 	};
 	await overview();
 	await expect(page.getByTestId('cc-board')).toBeVisible();
@@ -1055,7 +1062,7 @@ test('command center: kanban, list, questions, reviews, updates, project scope, 
 
 	// ---- project scope: tab on the project page ------------------------------------------------------------------------
 	await openProject('Agentenlauf');
-	await page.getByTestId('project-tab-overview').click();
+	await openView(page, 'overview');
 	await expect(page.getByTestId('command-center')).toHaveAttribute('data-scope', 'project');
 	await expect(page.getByTestId('oc-card').filter({ hasText: 'Login-Seite bauen' })).toBeVisible();
 	await expect(page.getByTestId('cc-count-questions')).toHaveCount(0);
@@ -1080,7 +1087,7 @@ test('command center: kanban, list, questions, reviews, updates, project scope, 
 
 	await page.reload();
 	await openProject('Agentenlauf');
-	await page.getByTestId('project-tab-overview').click();
+	await openView(page, 'overview');
 	await page.getByTestId('cc-brief-toggle').click();
 	await expect(page.getByTestId('brief-text')).toHaveValue(/Immer Screenshots anhängen/);
 	await expect(page.getByTestId('columns-complete')).toBeVisible();
@@ -1169,7 +1176,7 @@ test('oauth consent page and grant management', async () => {
 
 	// The share dialog lists the connection next to people and teams: see it, remove its access, add it again.
 	await openProject('Haushalt');
-	await page.getByTestId('share-open').click();
+	await (await inProjectMenu(page, 'share-open')).click();
 	const connection = page.getByTestId('mcp-connection').filter({ hasText: 'Test-Assistent' });
 	await expect(connection).toContainText('MCP');
 	await connection.getByTestId('mcp-remove').click();
@@ -1271,10 +1278,10 @@ test('mobile 390px: tab bar, area "Projekte", board and no horizontal page scrol
 	await expect(page.getByTestId('board')).toBeVisible();
 	await expect(page.getByTestId('board-lane').first()).toBeVisible();
 	await noOverflow('board');
-	await page.getByTestId('project-tab-chat').click();
+	await openView(page, 'chat');
 	await expect(page.getByTestId('project-chat')).toBeVisible();
 	await noOverflow('project chat');
-	await page.getByTestId('project-tab-tasks').click();
+	await openView(page, 'board');
 	await expect(page.getByTestId('board')).toBeVisible();
 	const scroller = await page.getByTestId('board').evaluate((e) => ({ sw: e.scrollWidth, cw: e.clientWidth, snap: getComputedStyle(e).scrollSnapType }));
 	expect(scroller.sw).toBeGreaterThan(scroller.cw);
@@ -1286,7 +1293,7 @@ test('mobile 390px: tab bar, area "Projekte", board and no horizontal page scrol
 	await expect(bottom).toBeVisible();
 	for (const view of ['Aufgaben', 'Suche', 'Projekte']) {
 		// "Projekte" may carry "n neu" (unread chat messages), the name then starts with the number.
-		// The search sits in the header, not in the bar.
+		// The search is the round key beside the tabs and has no visible word.
 		if (view === 'Suche') await page.getByTestId('tab-search').click();
 		else await bottom.getByRole('button', { name: new RegExp(`^(\\d+ neu )?${view}$`) }).click();
 		await expect(page.getByTestId('view-heading')).toHaveText(view);
@@ -1380,7 +1387,7 @@ test('sync freshness chips, threshold edit, agent revoke/stop UI', async () => {
 	const kitchen = projects.find((p) => p.name === 'Küche')!;
 	// Never synced -> chip in the project overview tab and in the account overview.
 	await openProject('Küche');
-	await page.getByTestId('project-tab-overview').click();
+	await openView(page, 'overview');
 	await expect(page.getByTestId('cc-sync-head').getByTestId('sync-chip')).toHaveAttribute('data-state', 'never');
 	// The threshold can only be saved for a bound project (400 repository_required otherwise).
 	const bound = await page.request.put(`/v1/projects/${kitchen.id}/sync`, {

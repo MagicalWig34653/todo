@@ -46,3 +46,16 @@ Aufwand und Kosten sind Schätzungen, nicht gemessen. Alles zählt auf deine Mon
 - Kubus-Projekte (lokal-only) gibt es für `look_up` nicht; Zahlen in der Lage zählen sie mit.
 - Ob die echte Stimme die Werkzeuge zur richtigen Zeit ruft, zeigt erst Linos Test; automatisch geprüft ist die Server-Seite gegen den OpenAI-Nachbau.
 - Der Server muss deployt sein, sonst ändert sich für App und PWA nichts.
+
+## Nacharbeit nach dem Gerätetest (Karte 484EFAA9, 23.12.2026)
+
+Gilt vor den Angaben oben, wo sie abweichen.
+
+**Erkennung und Unterbrechen.** An OpenAI: `server_vad` mit `threshold` 0,7 (Standard 0,5), `silence_duration_ms` 800 (500), `noise_reduction` `far_field` (aus), `create_response` und `interrupt_response` aus. Der Server entscheidet: Die Stimme stoppt bei anhaltendem Sprechen (ab 320 ms über etwa −30 dBFS, `BargeInGate`) sofort, bei kurzen Wörtern („Stopp“) mit ihrem Transkript. Husten, Tastatur, „mhm“ und das Echo der eigenen Worte stoppen sie nicht. Eine Antwort wird erst nach verständlichen Worten angefordert. War nach einer Unterbrechung nichts zu verstehen, spricht die Stimme ab der gehörten Stelle weiter. Fehlt das Transkript 5 s lang, antwortet sie trotzdem. `semantic_vad` wurde nicht gewählt: kein Schwellwert gegen Geräusche, und ohne Testschlüssel nicht vergleichbar.
+
+**Ans Brain nur nach Ja.** `hand_to_brain` fragt nur („Soll ich dem Brain sagen: „…“?“). Gesendet wird erst mit `confirm_handover` nach einem Ja, das nach der Frage begann (wie `confirm_answer`). `undo_handover` schreibt „Per Telefon zurückgenommen, bitte nicht ausführen: …“ in #brain; die erste Nachricht bleibt stehen.
+
+**Auskunft (`look_up`, `PhoneLookup`).** „Blockiert/hängt/wartet“ kommt aus Blockern, Abhängigkeiten, offenen Fragen und Reviews, nie aus Kartentiteln. Erledigte Karten nur auf ausdrückliche Frage. Projekte: Zweck, zuletzt Fertiges, Laufendes, Nächstes, was auf die Person wartet. Karten: Kurzbeschreibung; gefunden auch über die Beschreibung, sonst bekommt der Assistent offene Karten zur Auswahl nach Sinn. Kürzel, IDs, Kartencodes und Commit-Nummern werden vorher entfernt. Nur-lokal-Projekte bleiben ganz außen vor.
+
+**Offen.** Die Wirkung der OpenAI-Einstellungen ist nicht am echten Dienst gemessen (kein Testschlüssel). Die iPhone-App verwirft ihren Ton bei Geräuschen ab 300 ms selbst, unabhängig vom Server, und spricht nach 1,5 s weiter.
+

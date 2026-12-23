@@ -3,9 +3,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test, type Page } from './support/systemprotokolle';
 import { signedInPage } from './support/session.js';
+import { forgetPages } from './support/device';
 import { waitForStableVisuals } from './support/visuals';
+import { inProjectMenu, openDisplay } from './support/project';
 
-// Card 9E99565E: the project board in the v2 "dots and device" design. Against the real backend.
+// Cards 9E99565E and 3B035C44: the project board in the v2 "dots and device" design. Against the real backend.
 // Needs a fresh backend database (bootstrap happens here): scripts/e2e-ci.sh <image> board-v2:chromium
 const SHOTS = join(process.env.SHOTS_DIR ?? tmpdir(), 'board-v2');
 const json = { headers: { 'Content-Type': 'application/json' } };
@@ -70,12 +72,60 @@ test('cards show their progress as ticks and a waiting question with its key', a
 	await expect(boardCard('Sortiment erfassen').getByRole('progressbar')).toHaveAttribute('aria-valuenow', '100');
 	await expect(boardCard('Testbestellungen').getByRole('progressbar')).toHaveCount(0);
 	await expect(boardCard('Versandkosten')).toHaveAttribute('data-review', '');
-	const question = boardCard('Warenkorb bauen').getByTestId('card-question');
-	await expect(question).toContainText('Seitenfenster oder eigene Seite?');
-	await question.getByRole('button', { name: 'Frage beantworten' }).click();
+	const card = boardCard('Warenkorb bauen');
+	await expect(card.getByTestId('card-question')).toHaveText('Seitenfenster oder eigene Seite?');
+	await card.getByRole('button', { name: 'Frage beantworten' }).click();
 	await expect(page.getByTestId('card-dialog')).toBeVisible();
 	await page.keyboard.press('Escape');
 	await expect(page.getByTestId('card-dialog')).toHaveCount(0);
+});
+
+test('the page sits in a raised body and the columns use its full height', async () => {
+	const body = (await page.getByTestId('page-body').boundingBox())!;
+	expect(body.y).toBeGreaterThan(8);
+	expect(body.y + body.height).toBeLessThan(950 - 8);
+	// A person never scrolls the page to reach the end of a column.
+	expect(await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)).toBeLessThanOrEqual(0);
+	for (const box of await Promise.all((await page.getByTestId('board-lane').all()).map((l) => l.boundingBox()))) {
+		expect(box!.y).toBeLessThan(950 / 5);
+		expect(body.y + body.height - (box!.y + box!.height)).toBeLessThan(28);
+	}
+});
+
+test('the front of a card stays quiet: no number, no times, no agent line', async () => {
+	const front = boardCard('Testbestellungen');
+	await expect(front).toHaveText(/^\s*Testbestellungen\s*2\. Jan\.\s*$/);
+	await expect(front.locator('time')).toHaveCount(0);
+	// Check circle and menu wait for the pointer.
+	const keys = front.getByTestId('board-card-check').locator('xpath=..');
+	await page.mouse.move(0, 0);
+	await expect(keys).toHaveCSS('opacity', '0');
+	await front.hover();
+	await expect(keys).toHaveCSS('opacity', '1');
+	await page.mouse.move(0, 0);
+});
+
+test('orange belongs to the talk key: nothing inside the page uses it', async () => {
+	const orange = await page.getByTestId('page-body').evaluate((body) => {
+		const probe = document.createElement('i');
+		probe.style.color = 'var(--ui-accent)';
+		body.append(probe);
+		const accent = getComputedStyle(probe).color;
+		probe.remove();
+		return [...body.querySelectorAll('*')]
+			.filter((el) => el.getClientRects().length > 0)
+			.filter((el) => ['color', 'backgroundColor', 'fill', 'stroke', 'borderTopColor'].some((k) => getComputedStyle(el)[k as 'color'] === accent))
+			.map((el) => el.outerHTML.slice(0, 120));
+	});
+	expect(orange).toEqual([]);
+});
+
+test('a new column comes from the project menu', async () => {
+	await (await inProjectMenu(page, 'add-column')).click();
+	const form = page.getByTestId('board-add-column');
+	await expect(form.getByLabel('Name der Spalte')).toBeFocused();
+	await form.getByRole('button', { name: 'Abbrechen' }).click();
+	await expect(form).toHaveCount(0);
 });
 
 test('the view switch sits in the header only, not in the display menu', async () => {
@@ -85,7 +135,7 @@ test('the view switch sits in the header only, not in the display menu', async (
 	await expect(page.getByTestId('board')).toHaveCount(0);
 	await view.getByRole('button', { name: 'Board' }).click();
 	await expect(page.getByTestId('board')).toBeVisible();
-	await page.getByTestId('display-menu').click();
+	await openDisplay(page);
 	await expect(page.getByRole('dialog', { name: 'Anzeige' }).getByRole('button', { name: 'Board' })).toHaveCount(0);
 	await page.keyboard.press('Escape');
 });
@@ -124,7 +174,7 @@ test('the due chip is short and shares its row with the ticks', async () => {
 	await page.setViewportSize({ width: 1440, height: 950 });
 	await page.goto(`/project/${projectID}/board`);
 	const due = boardCard('Warenkorb bauen').getByTestId('card-due');
-	await expect(due).toHaveText(/^\s*28\. Dez\.,\s+\d\d:\d\d\s*$/);
+	await expect(due).toHaveText(/^\s*28\. Dez\.\s*$/);
 	// The ticks arrive with the second read; measuring before that would see the one-line chip.
 	await expect(boardCard('Warenkorb bauen').getByRole('progressbar')).toBeVisible();
 	const chip = (await due.boundingBox())!;
@@ -160,6 +210,47 @@ test('tablet: the count stands apart from its dots and the quick-add text is who
 	expect(spare).toBeGreaterThanOrEqual(8);
 });
 
+test('phone: two columns side by side, menus by touch, the bar covers little', async ({ browser }) => {
+	const context = await browser.newContext({ storageState: await page.context().storageState(), viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+	const phone = await context.newPage();
+	try {
+		await phone.goto(`/project/${projectID}/board`);
+		await expect(phone.getByTestId('board-lane')).toHaveCount(4, { timeout: 20_000 });
+		const lanes = await Promise.all([0, 1].map(async (i) => (await phone.getByTestId('board-lane').nth(i).boundingBox())!));
+		expect(lanes[0]!.x).toBeGreaterThanOrEqual(0);
+		expect(lanes[1]!.x + lanes[1]!.width).toBeLessThanOrEqual(390);
+		// The first card shows in the upper half (before: the board only began there).
+		expect((await phone.getByTestId('board-card').first().boundingBox())!.y).toBeLessThan(844 / 2);
+
+		// Holding a card opens its menu; letting go does not open the card.
+		const target = phone.getByTestId('board-card').filter({ hasText: 'Testbestellungen' });
+		const box = (await target.boundingBox())!;
+		const cdp = await context.newCDPSession(phone);
+		await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: box.x + 40, y: box.y + 20 }] });
+		await expect(phone.getByTestId('task-menu-done')).toBeVisible();
+		await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+		await expect(phone.getByTestId('task-menu-done')).toBeVisible();
+		await expect(phone.getByTestId('card-dialog')).toHaveCount(0);
+		await phone.keyboard.press('Escape');
+
+		// Tapping the screen of a column opens the column menu; a task is added from there.
+		await phone.getByTestId('lane-screen').first().tap();
+		await phone.getByTestId('column-add-task').tap();
+		const line = phone.getByTestId('lane-add').first().getByRole('textbox');
+		await expect(line).toBeFocused();
+		await line.fill('Etiketten drucken');
+		await line.press('Enter');
+		await expect(phone.getByTestId('board-card').filter({ hasText: 'Etiketten drucken' })).toBeVisible();
+
+		await target.tap();
+		await expect(phone.getByTestId('card-dialog')).toBeVisible();
+	} finally {
+		await context.close();
+	}
+	const added = ((await (await page.request.get(`/v1/tasks?projectID=${projectID}`)).json()) as { id: string; title: string }[]).find((x) => x.title === 'Etiketten drucken')!;
+	expect((await page.request.delete(`/v1/tasks/${added.id}`, json)).ok()).toBeTruthy();
+});
+
 test('a failed read of progress and questions is said and can be retried', async () => {
 	await page.setViewportSize({ width: 1440, height: 950 });
 	const list = /\/v1\/command-center\?.*view=list/;
@@ -184,9 +275,13 @@ test('pictures of the states: loading, empty, a full column, warm cream', async 
 		await gate;
 		await r.continue();
 	});
+	// A device that has not seen the page: otherwise the last state is on screen without a placeholder.
+	await forgetPages(page);
 	await page.goto(`/project/${projectID}/board`);
-	// The placeholder stays invisible for its first 150 ms; a picture taken before that shows an empty page.
-	await expect.poll(() => page.getByTestId('card-skeleton').evaluate((el) => Number(getComputedStyle(el).opacity))).toBe(1);
+	// The placeholder waits 150 ms, then the columns stand where the board will be.
+	const waiting = page.getByTestId('card-skeleton');
+	await expect.poll(() => waiting.evaluate((e) => getComputedStyle(e).opacity)).toBe('1');
+	expect((await waiting.boundingBox())!.width).toBeGreaterThan(900);
 	await page.screenshot({ path: join(SHOTS, 'state-loading.png') });
 	release();
 	await page.unrouteAll({ behavior: 'wait' });
@@ -232,7 +327,19 @@ test('pictures of the states: a card hovered and pressed', async () => {
 	await page.mouse.up();
 });
 
-test('a reader sees the board with the notice and locked quick-add fields', async ({ browser }) => {
+test('with the assistant beside the board the project name stays on one line', async () => {
+	await page.setViewportSize({ width: 1440, height: 950 });
+	await page.goto(`/project/${projectID}/board`);
+	await page.getByTestId('assistant-toggle').click();
+	await expect(page.getByTestId('assistant-panel')).toBeVisible();
+	const name = page.getByTestId('task-heading');
+	await expect(name).toHaveText('Hofladen-Webshop');
+	await expect.poll(async () => (await name.boundingBox())!.height).toBeLessThan(50);
+	await page.getByTestId('assistant-toggle').click();
+	await expect(page.getByTestId('assistant-panel')).toHaveCount(0);
+});
+
+test('a reader sees the board with the notice and without a line to add tasks', async ({ browser }) => {
 	const { token } = await post<{ token: string }>('/v1/invitations', {});
 	const reader = await signedInPage(browser, 'Mia Leserin', token);
 	const me = (await (await reader.request.get('/v1/me')).json()) as { id: string };
@@ -242,7 +349,10 @@ test('a reader sees the board with the notice and locked quick-add fields', asyn
 	await reader.goto(`/project/${projectID}/board`);
 	await expect(reader.getByTestId('access-banner')).toBeVisible({ timeout: 20_000 });
 	await expect(reader.getByTestId('board-lane')).toHaveCount(4);
-	for (const field of await reader.getByTestId('board-lane').locator('form input').all()) await expect(field).toBeDisabled();
+	await expect(reader.getByTestId('lane-add')).toHaveCount(0);
+	// The key at the top right is locked and says why; the notice promises that.
+	await expect(reader.getByTestId('create-task-open')).toBeDisabled();
+	await expect(reader.getByTestId('create-task-open')).toHaveAttribute('title', /Rolle Bearbeiten/);
 	await waitForStableVisuals(reader);
 	await reader.screenshot({ path: join(SHOTS, 'state-reader.png'), animations: 'disabled' });
 	await reader.context().close();

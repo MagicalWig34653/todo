@@ -3,6 +3,7 @@ import { mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { waitForStableVisuals } from './support/visuals';
+import { inProjectMenu, isChosen, openDisplay, openView } from './support/project';
 
 // Head of the project page, project chat and assistant in the v2 design (card BAF8C338). Needs a fresh backend database.
 // PROJECT_HEAD_SHOTS=1 writes the pictures to docs/screenshots/project-head.
@@ -50,29 +51,45 @@ test('the head says how far the project is, next to a large name', async () => {
 	await expect(page.getByTestId('task-heading')).toHaveCSS('font-weight', '300');
 });
 
-test('list, board and graph are one switch in the head, not in the menu', async () => {
+test('one line: the switch has the everyday views, everything else is in the menu beside the name', async () => {
 	const view = page.getByTestId('view-switch');
+	await expect(view.getByRole('button')).toHaveText(['Board', 'Liste']);
+	await expect(page.getByTestId('create-task-open')).toHaveText('Neue Aufgabe');
+	// Nothing else stands in the head: no tabs, no share key, no role, no description.
+	await expect(page.getByTestId('project-page-head').getByRole('button')).toHaveCount(5);
 	await view.getByRole('button', { name: 'Board', exact: true }).click();
 	await expect(page.getByTestId('board')).toBeVisible();
-	await view.getByRole('button', { name: 'Graph', exact: true }).click();
+	await openView(page, 'graph');
 	await expect(page.getByTestId('task-graph')).toBeVisible();
+	// The view that is open is always named in the switch.
+	await expect(view.getByRole('button')).toHaveText(['Board', 'Liste', 'Graph']);
 	await view.getByRole('button', { name: 'Liste', exact: true }).click();
 	await expect(page.getByTestId('task-item').first()).toBeVisible();
-	await page.getByTestId('display-menu').click();
-	await expect(page.getByRole('dialog', { name: 'Anzeige' })).toBeVisible();
-	await expect(page.getByRole('dialog', { name: 'Anzeige' }).getByRole('button', { name: 'Board' })).toHaveCount(0);
+	await openDisplay(page);
+	await expect(page.getByTestId('display-dialog').getByRole('button', { name: 'Board' })).toHaveCount(0);
 	await page.keyboard.press('Escape');
 });
 
-test('rename and description work as before', async () => {
+test('the menu still has everything the crowded head had', async () => {
+	const rows = ['project-tab-graph', 'project-tab-chat', 'project-tab-deploy', 'display-menu', 'share-open', 'project-notify-open', 'project-description-open', 'project-color-open', 'project-groups-open', 'pipeline-settings-open', 'deploy-targets-open', 'role-chip'];
+	for (const row of rows) await expect(await inProjectMenu(page, row), row).toBeVisible();
+	await page.keyboard.press('Escape');
+	await expect(page.getByTestId('project-tab-graph')).toHaveCount(0);
+});
+
+test('rename by clicking the name, description from the menu', async () => {
 	await page.getByTestId('task-heading').getByRole('button').click();
 	await page.getByLabel('Projektname').fill('Hofladen-Shop');
 	await page.keyboard.press('Enter');
 	await expect(page.getByTestId('task-heading')).toHaveText('Hofladen-Shop');
+	await (await inProjectMenu(page, 'project-description-open')).click();
 	await page.getByTestId('project-description').fill('Bestellungen aus dem Hofladen, Abholung am Freitag.');
-	await page.getByTestId('project-chat-tab-new').or(page.getByTestId('project-summary')).first().click();
+	await page.getByTestId('project-description-save').click();
+	await expect(page.getByTestId('project-description-dialog')).toHaveCount(0);
 	await page.reload();
+	await (await inProjectMenu(page, 'project-description-open')).click();
 	await expect(page.getByTestId('project-description')).toHaveValue('Bestellungen aus dem Hofladen, Abholung am Freitag.');
+	await page.keyboard.press('Escape');
 });
 
 test('phone and tablet: nothing wider than the screen, chat and assistant reachable', async () => {
@@ -83,18 +100,29 @@ test('phone and tablet: nothing wider than the screen, chat and assistant reacha
 			await expect(page.getByTestId('project-content')).toBeVisible();
 			await waitForStableVisuals(page);
 			expect(await page.evaluate(() => document.documentElement.scrollWidth), `${path} @${width}`).toBeLessThanOrEqual(width);
-			// The whole description is readable: the field grows with its lines at every width.
-			await expect
-				.poll(() => page.getByTestId('project-description').evaluate((el) => el.scrollHeight - el.clientHeight), { message: `description ${path} @${width}` })
-				.toBeLessThanOrEqual(1);
 		}
 	}
+});
+
+test('phone: name, switch and first cards are on the first screen, chat and assistant within reach', async () => {
+	await page.setViewportSize({ width: 390, height: 844 });
+	await page.goto(`/project/${projectID}`);
+	await expect(page.getByTestId('task-item').first()).toBeVisible();
+	// The content starts in the upper third (before: half way down).
+	expect((await page.getByTestId('project-content').boundingBox())!.y).toBeLessThan(844 / 3);
+	await expect(page.getByTestId('view-switch').getByRole('button')).toHaveText(['Board', 'Liste', 'Chat']);
+	await expect(await inProjectMenu(page, 'project-menu-summary')).toContainText('2 von 5 Aufgaben erledigt');
+	await page.keyboard.press('Escape');
+	await openView(page, 'chat');
+	await expect(page).toHaveURL(/\/chat$/);
+	await openView(page, 'list');
+	await isChosen(page, 'list');
 });
 
 test('tablet: the assistant takes the whole screen and closing it brings the project back', async () => {
 	await page.setViewportSize({ width: 820, height: 1180 });
 	await page.goto(`/project/${projectID}`);
-	await page.getByTestId('assistant-open-phone').or(page.getByTestId('assistant-toggle')).filter({ visible: true }).first().click();
+	await page.getByTestId('assistant-toggle').click();
 	const panel = page.getByTestId('assistant-panel');
 	await expect(panel).toBeVisible();
 	// The whole screen instead of the 380px column. Linux browsers keep a scrollbar gutter beside the 820px viewport.
@@ -125,7 +153,7 @@ test('pictures: light and dark, phone and desktop', async () => {
 			await expect(page.getByTestId('chat-message').first()).toBeVisible();
 			await shot('chat');
 			await page.goto(`/project/${projectID}`);
-			await page.getByTestId(width < 768 ? 'assistant-open-phone' : 'assistant-toggle').click();
+			await (width < 768 ? await inProjectMenu(page, 'assistant-open-phone') : page.getByTestId('assistant-toggle')).click();
 			await expect(page.getByTestId('assistant-panel')).toBeVisible();
 			await expect(page.getByTestId('assistant-panel').getByRole('status').filter({ hasText: 'wird geladen' })).toHaveCount(0);
 			await shot('assistant');

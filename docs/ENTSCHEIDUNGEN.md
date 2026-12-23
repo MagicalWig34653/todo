@@ -142,6 +142,7 @@
 - [22.12.2026: Gestaltung der ganzen App, Grundlage (f-7e01a5b0)](#22122026-gestaltung-der-ganzen-app-grundlage-karte-gestaltung-der-ganzen-app-f-7e01a5b0)
 - [22.12.2026: Überfahren nutzt überall die Fläche `hover` (Karte 2BBC71DF)](#22122026-überfahren-nutzt-überall-die-fläche-hover-karte-2bbc71df)
 - [22.12.2026: Eine „erledigt“-Zeile je erledigter Karte im PWA-Projekt-Chat (Karte 6CE66748)](#22122026-eine-erledigt-zeile-je-erledigter-karte-im-pwa-projekt-chat-karte-6ce66748)
+- [23.12.2026: Deploy-Reiter im neuen Design (Karte 1115D023)](#23122026-deploy-reiter-im-neuen-design-karte-1115d023)
 
 ## Bestätigte Nutzervorgaben
 
@@ -239,6 +240,7 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
 - Entscheidung: `Timestamp.svelte` ist die einzige Zeitanzeige. Auf Touch öffnet ein Langdruck (500 ms) eine Blase mit der genauen Berliner Zeit; mit Maus bleibt der Tooltip (`title`). Kurzes Tippen auf die Zeit öffnet wie bisher die Karte.
 - Nachtrag Abnahme R2 (04.12.2026): Die genaue Zeit endet auf MEZ/MESZ statt GMT+n. Board-Karten zeigen „erstellt … · geändert …“. Am Handy stehen die Aufgabenzeiten unter dem Titel statt hinter „Weitere Felder“.
 - Grund: Lino wollte „genaues Datum im Tooltip/Langdruck“. Touch-Geräte zeigen `title` nie. Ein Tippen zum Umschalten würde in klickbaren Karten das Öffnen stören.
+
 ## Löschanträge gebündelt (4.12.2026, Karte E0BAE513, ADR 0026 Nachtrag)
 
 - 4.12.2026 – In „Für dich“ werden Löschanfragen je Verbindung, Karte und Art gebündelt; **ein Tipp** bestätigt oder lehnt ab (Einzelauswahl optional). Grund: Lino, „~150 Einzel-Löschanträge sind zu viele“.
@@ -596,7 +598,6 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
 - Grund: Befunde B1 bis B10 der Abnahme f-5270e5cd; keine zweite Lösung neben den vorhandenen Wegen (Protokoll, Freigabedialog, Push-Kategorien).
 - Offen: eine Push-Mitteilung an Verwalter bei einer Rollenanfrage gibt es nicht (nur das Projektprotokoll); wenn Lino das will, ist es ein eigener Schritt.
 
-
 ## Chat 10b: Assistent in der Seitenleiste über den Runner (07.12.2026, Karte 18182C9A, ADR 0051)
 
 - Entscheidung:
@@ -623,7 +624,6 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
 - Entscheidung: `pendingRoleRequests` gehört im Vertrag `command-center.yaml` 1.17.0 zur Antwort von `getCommandCenter`, der Tagesbericht liefert es nicht.
 - Grund: Befunde R4 und R5 der Abnahme f-da2e60b0 (Runde 3).
   - Nachtrag: Ohne gebauten Push-Weg versprechen die Texte keine Mitteilung (abweichend von §10.12). Mitteilungen und die Bestätigungsanfrage in „Für dich“ sind ein eigener Schritt.
-
 
 ## Telefon-Einstieg: am Mac reicht vorerst der Hinweis (07.12.2026, Karte 18ADA170, Auftrag f-9d040173)
 
@@ -658,7 +658,6 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
 - Entscheidung (Brain, Befund B1/K18 der Abnahme f-958c4608): Der Apple-Teil ist Karte F23E453D (10b App) und nicht Teil der PWA-Karte 18182C9A. Wortlaut: Entscheidung 7B4DCABF an Karte 18182C9A.
 - Auswirkung auf `design/ux-konzept/konzept.md` §10.10 („der Tipp öffnet genau dieses Gespräch“): Mit PR #122 noch nicht erfüllt. Die Mitteilungen gehen als APNs an die Apple-App, die weder Assistent noch Anfrage kennt; ein Tipp öffnet sie nur allgemein. Antwort und Anfrage stehen in der PWA (Seitenleiste „Assistent“, „Für dich“). Der Fall „App im Hintergrund“ und Web-Push für diese Mitteilungen sind ebenfalls nicht gebaut.
 
-
 ## 07.12.2026: Version des Agentenhandbuchs ist eine Konstante mit genau einem Abgleichtest (Karte 507937F2)
 
 - Entscheidung: Die Version steht im Produktcode als `AgentManual.version`. Tests lesen sie von dort; nur `AgentManualTests.testEmbeddedManualIsCurrent` vergleicht sie mit der Kopfzeile von `docs/agent-manual.md` und der eingebetteten Fassung. Bei einer neuen Version: Kopfzeile ändern, `scripts/embed-agent-manual.sh`, Konstante ändern. Keine Versionsnummer in andere Tests schreiben.
@@ -689,7 +688,6 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
 
 - Entscheidung: In der iPhone-App steht „Mit dem Brain sprechen“ über der Tab-Leiste und an Rückfragen; im Kopf des Brain-Verlaufs bleibt kurz „Gespräch“ (Vorlese-Text lang). Der fertige App-Einstieg ist jetzt auf dem App-main (Todo-Apple PR #64).
 - Grund: Der lange Titel verdrängte in der Titelzeile „Brain“ und den Knopf „Anrufe“ (8 UI-Tests rot).
-
 
 ## 08.12.2026: PWA fragt vor „Gespräch löschen“ in der Gesprächszeile (Karte 9D693C74, f-eed136c9)
 
@@ -995,6 +993,7 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
 
 - Entscheidung: `audio_end_ms` für `conversation.item.truncate` folgt aus der ans Telefon gesendeten Tonmenge und der verstrichenen Zeit (lückenlose Wiedergabe, 48 Bytes je ms, höchstens die gesendete Länge). Kein Rückkanal vom Telefon. Jedes `stop` ans Telefon läuft über `dropVoice`; feste Sätze (`conversation: none`) werden nie gekürzt, nur mitgezählt.
 - Grund: nur Server, kein Vertragswechsel, gilt für PWA und App gleich. Netzlaufzeit und Ausgabepuffer fehlen in der Schätzung; reicht das nicht, müsste das Telefon die gespielte Länge melden.
+
 ## setup.sh behält beim zweiten Lauf alle nicht abgefragten Zeilen (16.12.2026, Karte C880CA18)
 - Entscheidung: `write_env` übernimmt jede weitere Zeile der alten Env-Datei (auch Kommentare, `export`-Zeilen, Kleinbuchstaben-Schlüssel), sofern der Schlüssel nicht schon geschrieben wurde. Ausgenommen sind Schlüssel, die `setup.sh` selbst besitzt und bewusst weglässt (Passwort-Login, Anhänge/S3, APNs, Konfig-Schlüssel, Mail): Sonst käme eine abgeschaltete Funktion zurück. Die Ausgabe nennt diese Schlüssel.
 - Grund: Der zweite Lauf löschte Zeilen still. Test in `scripts/test-secrets.sh`; die feste Liste für Placement und GitHub-App bleibt, ihre Schleifen sind jetzt nur noch Dopplung.
@@ -1108,7 +1107,6 @@ Schlägt die Buchung fehl, wird nur gewarnt (Betrag im Log), ohne Wiederholung; 
 - Die 78 Belegbilder unter `docs/screenshots/1e22d7e9-nachbesserung/`, die 0874dc6d versehentlich neu geschrieben hatte (Aufnahme-Lauf des E2E), sind auf den Stand vor 0874dc6d zurückgesetzt.
 - Grund: Keine zweite Lösung für ein gelöstes Problem; Belege anderer Karten bleiben unverändert.
 
-
 ## 18.12.2026: Aufräumfrist für ungenutzte OAuth-Clients fest im Code (Karte 3CBBE25C)
 
 - Entscheidung: Nie freigegebene, selbst registrierte OAuth-Clients werden nach 7 Tagen gelöscht (`ExpiredCleanup.unusedClientRetention`). `OAUTH_UNUSED_CLIENT_DAYS` gibt es nicht mehr; eine noch gesetzte Variable wird ignoriert (auch `0` = „nie löschen“).
@@ -1127,7 +1125,6 @@ Schlägt die Buchung fehl, wird nur gewarnt (Betrag im Log), ohne Wiederholung; 
   - Empfänger: alle mit Projektrecht `edit` außer der Person, die selbst angefragt hat; Anfragen eines Agenten erreichen auch den Inhaber der Verbindung.
   - Nur APNs (ADR 0021), kein Web-Push. Die Nachricht trägt `kind: comment` ohne Karte, die Apple-App öffnet also das Projekt. Der Direktlink zum Plan in der PWA bleibt `/project/<id>/deploy?target=…&plan=…` („Für dich“, Karte 6F74579B).
 - Grund: Es gibt genau einen Mitteilungsweg und keine zweite Freigabe-Einstellung; die Apple-App ist nicht Teil der Karte.
-
 
 ## 18.12.2026: Assistent mit Umschalter API / Runner, Absender sichtbar (Karten C7042994, 152C59C9)
 
@@ -1356,6 +1353,16 @@ Konzept `docs/konzept-regelwerk.md`, noch nicht gebaut; F1–F7 darin entscheide
 - Die Tasten der Fluss-Ansicht sind Katalog-Tasten, ihre mehrzeilige Form steht weiter im Stil der Ansicht (global benannte Klassen). Grund: die Anordnung ist geprüft und soll gleich bleiben.
 - Der Zweig enthält die noch nicht gemergten Bausteine aus `brain/v2-catalog` (Status, Schalter, Ticks, Rundanzeige u. a.). Grund: ohne sie hätte die Seite eigene Teile gebraucht; die Dateien selbst wurden hier nicht geändert.
 
+## 23.12.2026: Deploy-Reiter im neuen Design (Karte 1115D023)
+
+- Entscheidung:
+  - Punkte-Display zwischen Übertragen-Leiste und Dateiliste: Zahl der unterschiedlichen Dateien, je ein beschrifteter Punktebalken (Neu, Geändert, Nur Server, Gesperrt, Konflikt in Gelb), gezählt wie die Zeilen. Am Handy ohne Punktefeld, damit Taste und erste Datei im ersten Bild bleiben.
+  - Zielwahl und Dateifilter sind Katalog-Tasten in einer Mulde, nicht der Baustein `segmented`: lange Zielnamen und fünf Filter mit Zahlen müssen umbrechen statt abzuschneiden.
+  - Die Taste zum Schreiben auf Produktiv bleibt gefüllt rot (aus den gemeinsamen Farbwerten).
+  - `WaitingDeploys` liegt zwar in `components/deploy/`, gehört aber zu „Für dich“, Übersicht und Zentrale und wird mit diesen Seiten umgebaut.
+  - Nachtrag (f-48e16229): Kein Orange auf der Deploy-Seite. Verweise stehen in der Textfarbe, „Nur Server“, „Wiederherstellen“ und „Test“ als umrandete Marke, Auswahl und Fokus neutral. Grund: Maßstab der Board-Politur (3B035C44, „Orange nur für die Sprechtaste“).
+- Grund: Vorlage v2 (Punkte und Gerät) bei unveränderten Funktionen.
+
 ## 22.12.2026: Orange als Akzent, Status als Ampel
 
 - Bestätigt (Lino 22.12.2026, 20:58): Hauptakzent ist `#ff4f1f` für alle, die eigene Wahl bleibt; Status als Ampel, das Rot kühler und dunkler als der Akzent. Sprechtaste orange.
@@ -1374,6 +1381,10 @@ Konzept `docs/konzept-regelwerk.md`, noch nicht gebaut; F1–F7 darin entscheide
 - Status als Ampel mit Wort: „Überfällig“ und „Blockiert“ rot, wartet auf Entscheidung gelb, offene Aufgabe grau.
 - Die Antwort- und Review-Bausteine in `components/overview/` werden auch vom Kartenfenster und vom Projekt-Überblick genutzt und sehen dort jetzt genauso aus (eine Umsetzung).
 - Der Umschalter „Nur an mich / Ganzes Team“ ist der Katalog-Umschalter; Tests finden ihn über die Beschriftung statt über eigene Test-IDs.
+
+## 22.12.2026: Seiten außerhalb des Arbeitsbereichs im neuen Design (`C6A0549B`)
+
+- Technisch entschieden: Für Anmeldung, Einrichtung, Wiederherstellung und Zustimmung gibt es keine Vorlage v2. Sie nutzen denselben Aufbau wie das Gerät: Gehäuse (`.device`), Punkte-Bildschirm (`surface-screen`) mit dem Logo, darunter ein Modul (`Card`). Kein neuer Schmuck außerhalb des Katalogs.
 
 ## 22.12.2026: Neue Katalogbausteine (Karte 92A55DE9, f-04a811c8)
 
@@ -1396,6 +1407,19 @@ Konzept `docs/konzept-regelwerk.md`, noch nicht gebaut; F1–F7 darin entscheide
 - Die Sprungknöpfe am Handy dürfen umbrechen (`whitespace-normal`). Grund: „Daten & Datenschutz“ schob bei 320 px und 200 % Schrift die Seite seitlich (`voice-privacy` rot).
 - Volle E2E für PR #264 lief in GitHub Actions mit einem vorübergehenden Branch-Workflow, der vor dem Merge entfernt wurde. Grund: lokal kein Testplatz, und für main gab es kein veröffentlichtes Image.
 
+
+## 23.12.2026: Ohne Ladezeiten und ohne Springen (Karte 2ECC9F8C, f-f07ce472)
+
+- Jede Seite wird zuerst aus dem letzten Stand gezeichnet (`viewCache`), auch nach eigenen Aktionen; der frische Stand ersetzt nur Geändertes. Grund: Bisher verwarf jede Aktion alle Seiten, danach lud jeder Klick von vorn.
+- Beantwortete Fragen, entschiedene Reviews und Gelöschtes werden aus jeder Serverantwort herausgenommen (`handled.ts`), ältere Fassungen von Aufgaben und Projekten per `version` aktualisiert. Grund: Eine vor der Aktion begonnene Antwort holte Beantwortetes zurück.
+- Der letzte Stand liegt je Konto auf dem Gerät (IndexedDB), erscheint beim Start vor der Sitzungsprüfung und wird bei Abmeldung, abgelaufener Sitzung und Kontowechsel gelöscht. Folge: Nach abgelaufener Sitzung ist der eigene letzte Stand für einen Moment sichtbar, dann kommt die Anmeldung.
+- Lange Boards zeichnen 30 Karten je Spalte, lange Listen 60 Zeilen je Gruppe, weitere beim Scrollen, in Erledigt-Spalten erst auf Knopfdruck (keine Virtualisierungs-Bibliothek).
+- Die Sprung-Grenze in der CI zählt nicht, dass der Seitenrahmen (`main`) beim Seitenwechsel unter eine Kopfzeile rückt (48 px zwischen Start und Projekt): Dort erscheint eine andere Seite, nichts Sichtbares springt. Alles, was sich darin bewegt, zählt.
+- Wird eine Karte aus dem letzten Stand bearbeitet, bevor der frische da ist, und meldet der Server einen Versionskonflikt, schreibt die PWA einmal auf der aktuellen Fassung, sofern das bearbeitete Feld unverändert ist; sonst bleibt es beim Konflikt. Grund: Die alte Fassung sichtbar zu machen, darf keine Eingabe kosten.
+- Die volle Browser-Testreihe läuft auf Wunsch auch für einen Zweig (`e2e.yml`, Eingabe `web: branch`). Grund: Nach dem Zusammenführen ist zu spät.
+- CI-Grenzen: Seitenwechsel 100 ms (schnellerer von zwei Besuchen), Karte erneut öffnen 250 ms. Grund: Die GitHub-Rechner sind zwei- bis dreimal so langsam wie Linos Mac; 250 ms fängt ein Warten auf den Server weiter ab.
+- Die Sprung-Grenze lässt das Punkt-Diagramm (`components/ui/dot-display`) aus: Sein „Heute“-Schild erscheint erst nach dem ersten gezeichneten Bild und schiebt die eigenen Punkte 27 px nach unten. Grund: Der Katalog-Baustein gehört der laufenden Katalog-Runde (92A55DE9); der Fix (Platz für das Schild freihalten) ist dort offen.
+
 ## 23.12.2026: Fortschritt der geöffneten Karte steht unter dem Titel (Abnahme f-fbca1082)
 
 Die Fortschrittsstriche standen unten in „Details“ und am Handy hinter „Weitere Felder“. Sie stehen jetzt nur noch unter dem Titel, ohne Scrollen sichtbar (Vorlage v2, Punkte-Stil).
@@ -1414,6 +1438,41 @@ Die Fortschrittsstriche standen unten in „Details“ und am Handy hinter „We
 - Der Build-Job hält `.build` im Actions-Cache, ein Eintrag je `Package.resolved` (rund 750 MB). Gemessen: Build-Job 3,5 min statt 8,7 min. Eigene Quellen werden weiter jedes Mal übersetzt.
 - Messung: vorher CI 44 min und Image 42 min (Median der letzten 30 erfolgreichen Läufe am 23.12.). Nachher mit Cache: CI 12,6 min (PR) und 18,0 min (`main`, mit Wartezeit in der GitHub-Schlange), Image 21,1 min. Testbestand unverändert: 1822 Tests, 43 übersprungen.
 
+## 23.12.2026: Board und Rahmen nach dem Entwurf (Karte 3B035C44, f-df12ddf4)
+
+- **Projektkopf ist eine Zeile, der Rest steht im Menü „⋯“ neben dem Namen.** Grund: Lino 23.12. 13:45 („Kopf zu voll … Rest in ein Menü. Keine Funktion streichen“). Ersetzt die Projektreiter und den Nachtrag vom 23.12. (f-412741f9), der Liste/Board/Graph neben die Reiter setzte. Der Umschalter zeigt zusätzlich die gerade offene Ansicht aus dem Menü, damit immer sichtbar ist, wo man steht.
+- **Kartenvorderseite ohne Nummer, Zeiten und Agentenzeichen.** Grund: Lino 23.12. („Karten zu voll“). Alles davon steht in der geöffneten Karte; das Agentenzeichen bleibt zusätzlich in der Liste.
+- **Haken, Fokusring, Fortschritt und Tagesanzeige in der Textfarbe statt im Akzent.** Grund: Lino 23.12. („Orange nur für die Sprechtaste“). Der Leuchteffekt färbt den Fokusring nicht mehr.
+- **Handy-Leiste mit vier Bereichen und Suche.** Grund: Lino 23.12. („sieben Einträge sind zu viele“). „Jetzt“ ist am Handy ein Verweis unter „Für dich“, am Rechner bleibt es in der Seitenleiste. „Neue Aufgabe“ und Assistent sitzen im Kopf.
+- **Teams stehen am Rechner nur noch als Zeile unter dem eigenen Namen** und führen zu Einstellungen › Teams. Grund: Entwurf; die Liste stand doppelt da (Einstellungen und Seitenleiste).
+- **Am Handy öffnet langes Drücken das Kartenmenü, Tippen auf den Spaltenkopf das Spaltenmenü.** Grund: Der Entwurf zeigt dort keine Tasten; gelöscht werden sollte keine Funktion.
+
+## 23.12.2026: Telefon nach Linos Gerätetest (Karte 484EFAA9, f-15a0250a)
+
+- Entscheidung:
+  - Über Unterbrechen und Antworten entscheidet der Server, nicht OpenAI (`interrupt_response` und `create_response` aus): anhaltendes Sprechen ab 320 ms oder verständliche Worte.
+  - Erkennung bleibt `server_vad`, strenger (0,7, 800 ms) mit Rauschfilter `far_field`. Modell bleibt `gpt-realtime-mini`.
+  - `hand_to_brain` sendet nur nach Rückfrage und Ja, zurücknehmbar per Sprache.
+  - Auskunft aus dem echten Board-Stand (`PhoneLookup`) statt `BrainResponder.statusText`; das weicht vom Eintrag vom 07.12.2026 ab.
+  - Die Zusammenfassung nennt für Nur-lokal-Projekte nur die Zahl, keine Kartenliste.
+- Grund: Lino (23.12.): „sehr sensibel, wiederholt sich sehr oft“, eine Karte ging ungefragt ans Brain, erledigte Karten wurden als offen genannt, 49 „nur lokal“-Zeilen in der Zusammenfassung.
+
+## 23.12.2026: Kleine Vorschaubilder und Nachfragen statt Neuladen bei Anhängen (Karte 0192C7E4, f-a3a0b527)
+
+- `GET /v1/attachments/:id/preview?size=small` liefert ein JPEG bis 480×960 aus der Tabelle `attachment_thumbnails` (eine Zeile je Anhang, leer = nicht möglich). Erzeugt beim Abschluss des Hochladens, für Altbestand beim ersten Aufruf und in einem Hintergrundlauf nach dem Start (5 je Schritt). Ohne `size` bleibt die Antwort die Originaldatei. Grund: bestehende PWA und Apple-Apps brauchen keine Änderung, Vollbild bleibt scharf.
+- Verkleinern mit `stb` (C, im Repository unter `Sources/CThumbnail`), höchstens zwei Bilder gleichzeitig je Replikat, bis 40 Megapixel. Grund: läuft im Linux-Image ohne Systempakete. WebP und PDF bekommen keine Vorschau (stb liest kein WebP).
+- Sitzungsantworten von `download`, `preview`, `view` tragen `ETag` (Prüfsumme) und `private, no-cache` statt `private, no-store`: der Browser darf behalten, fragt aber jedes Mal nach, die Rechteprüfung läuft vor dem 304. Sprachaufnahmen bleiben `private, no-store`, signierte Links `no-store`. Abmelden sendet `Clear-Site-Data: "cache"`. Grund: HITL 23.12. („private Zwischenspeicherung per ETag mit Rechteprüfung“); entzogener Zugriff wirkt sofort.
+- Gespeicherte Inhalte werden in Abschnitten zu 1 MiB einzeln gelesen.
+
+## 23.12.2026: Auslieferung, Verbindungen und schlanke Listen (Karte 0192C7E4, f-a3a0b527)
+
+- `DB_CONNECTIONS` (Vorgabe 32 je Replikat, auf die Event-Loops verteilt, mindestens 1 je Loop). Vorher 1 je Loop (Fluent-Standard). Grund: 3 Replikate × 32 = 96 liegt unter `max_connections` 151.
+- Antworten in Textformaten werden komprimiert (gzip/deflate; Brotli kann der Vapor-Server nicht, die PWA-Dateien liegen weiter als `.br` bereit). `/oauth` und `/v1/auth` bleiben unkomprimiert (BREACH).
+- JSON-Antworten auf `GET /v1/...` tragen ein schwaches `ETag` und `private, no-cache`; 304 erst nach Route und Rechteprüfung. Jede Antwort trägt `Server-Timing`; im Log stehen Methode, Routenmuster, Status und Dauer, keine IDs oder Inhalte.
+- Schlanke Listen nur auf Wunsch: `compact=true` (Beschreibung leer), `doneLimit=N` (nur die zuletzt geänderten erledigten, Gesamtzahl in `doneTotal` bzw. `X-Done-Total`), `status=done&limit&offset` zum Blättern. Ohne Parameter bleibt alles wie bisher. Grund: ältere PWA-Stände und die Apple-Apps brechen nicht; MCP `list_tasks` ist unverändert.
+- Übersicht: Kalendertage werden einmal berechnet, Zählung liest nur die nötigen Spalten, Abschnitte zu 5000 IDs (Zahl der Abfragen wächst nicht mit der Zahl der Karten).
+- Index `attachments (task_id, status)`: einziger Fund per EXPLAIN mit Testdaten (Anhangliste las die ganze Tabelle). Die übrigen Volldurchläufe (Kriterien, Fortschrittsnotizen) betreffen Abfragen über fast alle Zeilen und haben ihren Index bereits.
+
 ## 23.12.2026: Toddler-Farben mit Display P3 (Karte 765AE306, f-dd716077)
 
 - Bestätigt (Lino 23.12.2026: „P3 sieht super aus. bitte so einbauen“): neue Werte für Orange, Sprechtaste, Rot, Grün,
@@ -1425,3 +1484,8 @@ Die Fortschrittsstriche standen unten in „Details“ und am Handy hinter „We
 - Das Punkte-Display setzt Rot und Grün selbst auf die Werte für Schwarz, auch im hellen Design.
 - Die Voreinstellung wird über `--accent-default` gemalt, nicht als fester Hex-Wert; nur so greift P3 trotz Inline-Stil.
   Ein gespeicherter Vorgabe-Name zählt mehr als die zwischengespeicherte Farbe, damit das alte Orange nicht als eigene Wahl hängen bleibt.
+
+## 23.12.2026: Textfeld bleibt 36 px hoch (Karte 9C1AE0C6, f-19da4f06)
+
+- Textfeld (`ui/input`) und Auswahlfeld sind gleich hoch (36 px); `component-catalog.spec.ts` prüft das.
+- Grund: Filterleisten setzen beide nebeneinander, am Handy drückt jeder Pixel das Ergebnis unter die untere Leiste; Auftrag („Textfeld bleibt 36 px“). Auch die flache Form (`flat`, Board) ist 36 px.

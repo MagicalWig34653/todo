@@ -1,5 +1,7 @@
 import { expect, test, type Browser, type Locator, type Page } from './support/systemprotokolle';
+import { forgetPages } from './support/device';
 import { signedInPage } from './support/session';
+import { chooseMode, openDisplay, openView } from './support/project';
 
 // Needs a fresh backend database (bootstrap happens here) with the server additions of card E9300901
 // (assigneeName, feed concernsMe, summary concerning*). Run on its own:
@@ -48,7 +50,7 @@ async function view(p: Page, name: 'Liste' | 'Board') {
 	await p.getByTestId('view-switch').getByRole('button', { name, exact: true }).click();
 }
 async function toggleMine(p: Page) {
-	await p.getByTestId('display-menu').click();
+	await openDisplay(p);
 	await p.getByRole('dialog', { name: 'Anzeige' }).getByRole('checkbox', { name: 'Meine' }).click();
 	await p.keyboard.press('Escape');
 }
@@ -204,10 +206,8 @@ test('a review named for Anna: Ben sees who decides, no decision and no handover
 
 	// Overview, including the bulk selection.
 	await ben.goto(`/project/${projectID}`);
-	await ben.getByTestId('display-menu').click();
-	await ben.getByTestId('mode-management').click();
-	await ben.keyboard.press('Escape');
-	await ben.getByTestId('project-tab-overview').click();
+	await chooseMode(ben, 'management');
+	await openView(ben, 'overview');
 	await ben.getByTestId('cc-section-reviews').click();
 	const item = ben.getByTestId('review-row').filter({ hasText: 'Review von Anna' });
 	await expect(item).toContainText(`Entscheidet: ${ANNA}`);
@@ -215,9 +215,7 @@ test('a review named for Anna: Ben sees who decides, no decision and no handover
 	await expect(item.getByTestId('review-select')).toBeDisabled();
 	await ben.getByTestId('review-select-all').check();
 	await expect(ben.getByTestId('review-bulk-count')).toContainText('2');
-	await ben.getByTestId('display-menu').click();
-	await ben.getByTestId('mode-classic').click();
-	await ben.keyboard.press('Escape');
+	await chooseMode(ben, 'classic');
 });
 
 test('the owner (manage) still decides a review named for someone else', async () => {
@@ -337,6 +335,8 @@ test('a failing "Für mich" does not take the feed with it', async () => {
 	const broken = '**/v1/for-me';
 	const fail = () => ben.route(broken, (r) => r.fulfill({ status: 500, json: { error: true, reason: 'boom' } }));
 	await fail();
+	// A device that has not seen the page: otherwise the last "Für mich" is on screen.
+	await forgetPages(ben);
 	await ben.goto('/for-you');
 	await expect(needsCard(ben, 'Passt der Termin?')).toBeVisible();
 	await expect(ben.getByTestId('notice')).toBeVisible();

@@ -1,6 +1,7 @@
 import { expect, test, type Page } from './support/systemprotokolle';
 import { mkdirSync } from 'node:fs';
 import { signedInPage } from './support/session';
+import { openDisplay } from './support/project';
 
 // Costs, activity, calendar, planning, milestones and dependencies in design v2 (card 06072E95). Needs a fresh backend:
 //   scripts/web-check.sh analysis-pages
@@ -52,9 +53,9 @@ test.beforeAll(async ({ browser }) => {
 	}
 	await send('post', '/v1/usage', { rows });
 	await page.goto(`/project/${projectID}`);
-	await page.getByTestId('display-menu').click();
+	await openDisplay(page);
 	await page.getByTestId('mode-management').click();
-	await expect(page.getByTestId('project-tabs')).toBeVisible();
+	await expect(page.getByTestId('view-switch')).toBeVisible();
 });
 test.afterAll(async () => {
 	await page?.context().close();

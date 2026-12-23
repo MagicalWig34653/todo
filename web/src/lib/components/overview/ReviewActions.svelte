@@ -15,6 +15,8 @@
 	/** The two decisions of a pending review: the one set of controls for every place that offers them. */
 	interface Props {
 		taskID: string;
+		/** The review's project: its mark in the sidebar goes at once. */
+		projectID?: string | null;
 		/** Offered variants (card 1D9C8B0C): "Freigeben" is replaced by one "Wählen" per variant. Absent or malformed = a plain review. */
 		variants?: unknown;
 		/** False: the review is somebody else's, only the variants are shown, read-only. */
@@ -23,7 +25,7 @@
 		/** Whether the note field holds text (false again when this entry goes away): the bulk bar locks with it. */
 		onnotetext?: (hasText: boolean) => void;
 	}
-	let { taskID, variants: rawVariants, mayDecide, ondecided, onnotetext }: Props = $props();
+	let { taskID, projectID, variants: rawVariants, mayDecide, ondecided, onnotetext }: Props = $props();
 
 	const uid = $props.id();
 	let note = $state('');
@@ -55,7 +57,9 @@
 		const ok = await settle.run(key, confirmation, () =>
 			attempt(async () => {
 				decided = await api.decideReview(taskID, decision, note.trim(), variantID);
-			})
+			}),
+			undefined,
+			projectID ?? undefined
 		);
 		busy = false;
 		choosing = null;

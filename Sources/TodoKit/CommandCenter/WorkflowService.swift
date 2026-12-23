@@ -953,7 +953,7 @@ struct WorkflowService: Sendable {
             lastSignOfLifeAt: lastSign)
         return TaskContextDTO(task: try TaskDTO(task), projectID: task.projectID, workflow: wfDTO, progress: progress,
             progressNotes: try notes.map(ProgressNoteDTO.init), criteria: try criteria.map(CriterionDTO.init),
-            subtasks: try children.map(TaskDTO.init),
+            subtasks: try children.map { try TaskDTO($0) },
             comments: try comments.map { var c = try CommentDTO($0); c.authorName = names[$0.authorID]; return c },
             questions: try questions.map(QuestionDTO.init), review: try review.map(ReviewDTO.init),
             builds: try await Self.builds(of: [id], on: db)[id] ?? [])

@@ -22,7 +22,8 @@
 	let { mark, testid, class: cls = '', all = false, sum = false, small = false }: Props = $props();
 	const one = $derived(all || sum);
 
-	// Card 24F7DABC: blocking questions get their own red part with an icon and their own words; the rest stays quiet.
+	// Card 24F7DABC: blocking questions keep their own part with an octagon and their own words. Everything that waits is
+	// yellow; red is kept for late (HITL 23.12.).
 	const parts = $derived(markParts(mark));
 	const blocking = $derived(parts.blocking > 0);
 	const stale = $derived(workspace.attentionStale);
@@ -44,13 +45,13 @@
 	// Linux draws the numbers about 2.5 px wider than macOS: the warning octagon sits right at the number (it has its own
 	// white space) and the pill is only as wide as "9+" needs.
 	const base = 'inline-flex shrink-0 items-center justify-center rounded-full leading-none';
-	const part = $derived([base, small ? 'h-[18px] min-w-4 px-0.5 text-[11px]' : 'h-5 min-w-5 gap-0.5 px-1 text-xs']);
+	const part = $derived([base, small ? 'h-[18px] min-w-4 px-0.5 text-[11px]' : all ? 'h-[25px] min-w-[25px] gap-0.5 px-[7px] font-mono text-[12.5px]' : 'h-5 min-w-5 gap-0.5 px-[3px] text-xs']);
 	const blockingPart = $derived(small ? [base, 'h-[18px] min-w-4 pr-px text-[11px]'] : part);
 	// Big numbers are capped (acceptance round 4): "9+" on the tab and in project rows (narrow: shared rows also carry the
 	// owner and the task count), "99+" at "Für dich"; tooltip, screen reader words and the "Für dich" page keep the exact numbers.
 	const max = $derived(small || !all ? 9 : 99);
 	// Phone tab: 12px, the warning octagon was not recognisable at 10px (acceptance round 2).
-	const icon = $derived(small ? 'size-3 shrink-0' : 'size-3.5 shrink-0');
+	const icon = $derived(small || !all ? 'size-3 shrink-0' : 'size-3.5 shrink-0');
 </script>
 
 {#if mark.count > 0}
@@ -69,8 +70,8 @@
 			<CloudOff class={['text-muted-foreground', icon]} aria-hidden="true" data-icon="stale" />
 		{/if}
 		{#if blocking}
-			<!-- Its own colour and its own shape: an octagon, not only red. -->
-			<span class={[blockingPart, 'bg-destructive text-background font-semibold']} data-part="blocking">
+			<!-- Its own shape (an octagon) and its own words, not a colour of its own. -->
+			<span class={[blockingPart, 'bg-signal text-signal-ink font-semibold']} data-part="blocking">
 				<OctagonAlert class={icon} aria-hidden="true" data-icon="blocking" />
 				<span aria-hidden="true">{capCount(all ? mark.count : one ? asked : parts.blocking, max)}</span>
 			</span>
@@ -79,18 +80,18 @@
 		{#if openShown > 0 && !(one && blocking)}
 			{#if all}
 				<!-- "Für dich" counts more than questions and reviews: filled, without their icons, so it does not read like a project mark. -->
-				<span class={[part, 'bg-ui-accent text-ui-accent-foreground font-semibold']} data-part="open" data-kind="total">
+				<span class={[part, 'bg-signal text-signal-ink font-semibold']} data-part="open" data-kind="total">
 					<span aria-hidden="true">{capCount(openShown, max)}</span>
 				</span>
 			{:else}
-				<span class={[part, 'text-ui-accent-ink ring-ui-accent/45 font-medium ring-1 ring-inset']} data-part="open" data-kind="project">
+				<span class={[part, 'bg-signal text-signal-ink font-medium']} data-part="open" data-kind="project">
 					{#if parts.icon === 'review'}<ClipboardCheck class={icon} aria-hidden="true" data-icon="review" />{:else if parts.icon === 'mixed'}<!-- Both kinds wait: both icons (two speech bubbles read as "Chat", acceptance round 2). --><MessageCircleQuestion class={icon} aria-hidden="true" data-icon="question" /><ClipboardCheck class={icon} aria-hidden="true" data-icon="review" />{:else}<MessageCircleQuestion class={icon} aria-hidden="true" data-icon="question" />{/if}
 					<span aria-hidden="true">{capCount(openShown, max)}</span>
 				</span>
 			{/if}
 		{/if}
 		{#if deploys > 0 && !all}
-			<span class={[part, 'text-warning ring-warning/60 font-semibold ring-1 ring-inset']} data-part="deploy">
+			<span class={[part, 'text-foreground ring-foreground/40 font-semibold ring-1 ring-inset']} data-part="deploy">
 				<Rocket class={icon} aria-hidden="true" data-icon="deploy" />
 				<span aria-hidden="true">{capCount(deploys, max)}</span>
 			</span>

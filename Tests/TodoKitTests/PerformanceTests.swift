@@ -57,7 +57,7 @@ final class PerformanceTests: XCTestCase {
         if sql.dialect.name == "sqlite" {
             let rows = try await sql.raw("SELECT name FROM sqlite_master WHERE type = 'index' AND name LIKE 'perf_%'").all()
             let names = Set(try rows.map { try $0.decode(column: "name", as: String.self) })
-            XCTAssertEqual(names, Set((AddPerformanceIndexes.indexes + AddSignOfLifeIndexes.indexes).map(\.name)))
+            XCTAssertEqual(names, Set((AddPerformanceIndexes.indexes + AddSignOfLifeIndexes.indexes).map(\.name) + ["perf_attachments_task"]))
         }
     }
 

@@ -117,7 +117,8 @@ test('narrow viewport and both colour schemes: no overflow, screenshots for the 
 	await page.goto('/brain');
 	await expect(page.getByTestId('brain-message')).toHaveCount(3);
 	await noOverflow();
-	const bg = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+	// Phone: the colour stands on the root, wider: on the body.
+	const bg = () => page.evaluate(() => [document.documentElement, document.body].map((el) => getComputedStyle(el).backgroundColor).join(' '));
 	const shoot = async (scheme: 'light' | 'dark', name: string) => {
 		await page.emulateMedia({ colorScheme: scheme });
 		await expect(page.getByTestId('brain-view')).toBeVisible();

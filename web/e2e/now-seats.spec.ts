@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { recordPageErrors } from './support/pageErrors';
 import { signedInPage } from './support/session';
 import { seedNow, type NowIds } from './support/nowSeed';
+import { forgetPages } from './support/device';
 import { waitForStableVisuals } from './support/visuals';
 
 // Card DF6045E5: "Jetzt" shows the seats on top and its former content below, and is a fixed entry of the navigation
@@ -108,17 +109,17 @@ test('the sidebar entry "Jetzt" shows the seats on top, the former content below
 	await page.keyboard.press('Escape');
 });
 
-test('on the phone "Jetzt" is one tap behind "Für dich" and nothing overflows', async () => {
+test('on the phone "Jetzt" is reached from "Für dich" and nothing overflows', async () => {
 	await page.setViewportSize({ width: 390, height: 844 });
 	await page.goto('/for-you');
-	await page.getByTestId('for-you-more').getByRole('link', { name: 'Jetzt' }).click();
+	await page.getByTestId('for-you-more').getByRole('link', { name: /Jetzt/ }).click();
 	await expect(page).toHaveURL(/\/now$/);
 	await expect(page.getByTestId('seat-tile')).toHaveCount(6);
 	const w = await page.evaluate(() => ({ doc: document.documentElement.scrollWidth, inner: window.innerWidth }));
 	expect(w.doc).toBeLessThanOrEqual(w.inner);
 	// Who works on what is on the first screen, not behind the quota boxes or the tab bar.
 	const link = (await page.locator('[data-seat="claude-1"]').getByTestId('seat-card').boundingBox())!;
-	const bar = (await page.getByTestId('tab-forYou').boundingBox())!;
+	const bar = (await page.getByTestId('phone-dock').boundingBox())!;
 	expect(link.y + link.height, 'card of the first busy seat above the tab bar').toBeLessThanOrEqual(bar.y);
 });
 
@@ -130,6 +131,7 @@ test('while loading, placeholders stand where the content will be, without visib
 		await held;
 		await route.continue();
 	});
+	await forgetPages(page);
 	await page.goto('/now');
 	for (const name of ['seats-loading', 'now-loading']) {
 		await expect(page.getByTestId(name).locator('[data-placeholder]').first()).toBeVisible();

@@ -6,12 +6,15 @@
 	import { workspace } from '#lib/workspace.svelte.js';
 
 	/**
-	 * Day gauge of the device rail: how much of today's work is done, as a column of ticks filling from the bottom.
-	 * Display only: no pointer, no focus, the numbers are its accessible name.
+	 * Day gauge: how much of today's work is done, as black ticks with a yellow one for "now". On the device rail a column
+	 * filling from the bottom; `strip`: the lying form for phones, `count` ticks wide. Display only: no pointer, no focus, the
+	 * numbers are its accessible name.
 	 */
-	const TICKS = 32;
-	/** `strip`: the lying form for phones, above the bottom bar. */
-	let { strip = false }: { strip?: boolean } = $props();
+	let { strip = false, count = 36 }: { strip?: boolean; count?: number } = $props();
+	/** The rail shows as many ticks as fit, up to the 44 of the draft (4 px each, 5 px apart). */
+	const MAX = 44;
+	let room = $state(0);
+	const ticks = $derived(strip ? count : Math.max(0, Math.min(MAX, Math.floor((room + 5) / 9))));
 	// The day changes under an open app: read the clock again every minute.
 	let now = $state(new Date());
 	$effect(() => {
@@ -19,40 +22,36 @@
 		return () => clearInterval(timer);
 	});
 	const day = $derived(dayProgress(workspace.tasks, now));
-	const filled = $derived(day.total ? filledDots((day.done / day.total) * 100, TICKS) : 0);
+	const percent = $derived(day.total ? (day.done / day.total) * 100 : 0);
 	const loaded = $derived(workspace.tasksLoaded);
+	/** The yellow tick stands on the first open one; a finished day has none. */
+	const marks = $derived<Record<number, 'signal'>>(loaded && day.total > 0 && day.done < day.total ? { [filledDots(percent, ticks)]: 'signal' } : {});
 	const label = $derived(!loaded ? t('common.loading') : day.total ? t('day.label', { done: day.done, total: day.total }) : t('day.labelNone'));
 </script>
 
 {#if strip}
-	<div class="device-well day-meter flex w-full cursor-default items-center gap-3 px-3 py-2 select-none" role="img" aria-label={label} title={label} data-testid="day-meter">
-		<span class="text-muted-foreground shrink-0 font-mono text-xs" aria-hidden="true">{t('day.title')}</span>
-		<Ticks class="min-w-0 flex-1 justify-between overflow-hidden" count={TICKS} percent={day.total ? (day.done / day.total) * 100 : 0} loading={!loaded} aria-hidden="true" />
-		<span class="flex shrink-0 items-baseline gap-1 leading-tight" aria-hidden="true">
+	<div class="grid min-w-0 flex-1 cursor-default gap-[5px] select-none" role="img" aria-label={label} title={label} data-testid="day-meter">
+		<span class="flex justify-between gap-2 font-mono text-xs leading-tight whitespace-nowrap" aria-hidden="true">
+			<span class="text-muted-foreground max-[22rem]:hidden">{t('day.title')}</span>
+			{#if loaded && day.total}<span class="text-foreground"><span data-testid="day-done">{day.done}</span>&nbsp;{t('day.of', { total: day.total })}</span>
+			{:else if loaded}<span class="text-foreground">{t('day.none')}</span>{/if}
+		</span>
+		<Ticks class="justify-between gap-px [&_i]:h-3.5 [&_i]:w-[3.5px]" count={ticks} {percent} {marks} loading={!loaded} aria-hidden="true" />
+	</div>
+{:else}
+	<div class="device-well flex min-h-0 w-12 flex-1 cursor-default flex-col items-center gap-3 overflow-hidden py-3.5 select-none xl:w-[3.375rem]" role="img" aria-label={label} title={label} data-testid="day-meter">
+		<span class="text-muted-foreground font-mono text-xs" aria-hidden="true">{t('day.title')}</span>
+		<!-- Bottom up: the first tick is the lowest one; a low window shows fewer. -->
+		<span class="flex min-h-0 w-full flex-1 items-center justify-center overflow-hidden" bind:clientHeight={room} aria-hidden="true">
+			<Ticks class="h-auto gap-[5px] [&_i]:h-1 [&_i]:w-[22px]" vertical count={ticks} {percent} {marks} loading={!loaded} />
+		</span>
+		<span class="flex flex-col items-center text-center leading-tight" aria-hidden="true">
 			{#if loaded && day.total}
-				<span class="text-lg font-light tabular-nums" data-testid="day-done">{day.done}</span>
+				<span class="text-[1.375rem] leading-[1.1] font-light tabular-nums" data-testid="day-done">{day.done}</span>
 				<span class="text-muted-foreground font-mono text-xs">{t('day.of', { total: day.total })}</span>
 			{:else if loaded}
 				<span class="text-muted-foreground font-mono text-xs">{t('day.none')}</span>
 			{/if}
 		</span>
 	</div>
-{:else}
-<div class="device-well day-meter flex min-h-0 w-full flex-1 cursor-default flex-col items-center gap-2 overflow-hidden px-1 py-3 select-none" role="img" aria-label={label} title={label} data-testid="day-meter">
-	<span class="text-muted-foreground font-mono text-xs" aria-hidden="true">{t('day.title')}</span>
-	<!-- Bottom up: the first tick is the lowest one; on a low window the ticks shrink together. -->
-	<span class="flex min-h-0 w-full flex-1 flex-col-reverse items-center gap-[3px] overflow-hidden [@media(max-height:520px)]:invisible" aria-hidden="true">
-		{#each { length: TICKS }, i (i)}
-			<i style:--i={i} class={['tick block h-1 min-h-px w-6 shrink rounded-sm', i < filled ? 'bg-ui-accent' : i === filled && loaded && day.total > 0 ? 'bg-foreground' : 'bg-foreground/15']} data-on={i < filled ? '' : undefined}></i>
-		{/each}
-	</span>
-	<span class="flex flex-col items-center text-center leading-tight" aria-hidden="true">
-		{#if loaded && day.total}
-			<span class="text-[1.375rem] font-light tabular-nums" data-testid="day-done">{day.done}</span>
-			<span class="text-muted-foreground font-mono text-xs">{t('day.of', { total: day.total })}</span>
-		{:else if loaded}
-			<span class="text-muted-foreground font-mono text-xs">{t('day.none')}</span>
-		{/if}
-	</span>
-</div>
 {/if}
