@@ -185,7 +185,8 @@ test('pictures of the states: loading, empty, a full column, warm cream', async 
 		await r.continue();
 	});
 	await page.goto(`/project/${projectID}/board`);
-	await expect(page.getByTestId('project-summary')).toBeAttached();
+	// The placeholder stays invisible for its first 150 ms; a picture taken before that shows an empty page.
+	await expect.poll(() => page.getByTestId('card-skeleton').evaluate((el) => Number(getComputedStyle(el).opacity))).toBe(1);
 	await page.screenshot({ path: join(SHOTS, 'state-loading.png') });
 	release();
 	await page.unrouteAll({ behavior: 'wait' });
