@@ -11,7 +11,7 @@
 	import { t, type MessageKey } from '#lib/i18n/index.js';
 	import {
 		blockerText, reproposeRef, canApprove, changedAnywayText, compareChoice, deployErrorText, endpointLabel, isDecidable, isFirstUploadLock, isOpenPlan, isWritable, pendingLockText, planSource, transferFailureText,
-		type CompareFile, type DeployPartialUpload, type DeployCompareResult, type DeployGitHubInfo, type DeployPlan, type DeployTarget, takesBack, differenceBars, shownState } from '#lib/deploy.js';
+		type CompareFile, type DeployPartialUpload, type DeployCompareResult, type DeployGitHubInfo, type DeployPlan, type DeployTarget, takesBack, differenceBars, shownState, type DifferenceKind } from '#lib/deploy.js';
 	import { cardDetail } from '#lib/cardDetail.svelte.js';
 	import { branchPullable, fetchToBranch, type BranchOutcome } from '#lib/deployBranch.js';
 	import { buildPath } from '#lib/routing.js';
@@ -115,10 +115,14 @@
 	let githubOff = $state('');
 	// A conflict whose server side is already in a pull request is handled there, not open here.
 	const conflicts = $derived(files.filter((file) => stateOf(file) === 'conflict' && action(file) === 'skip' && !prOf(file)).length);
+	const barLabels: Record<DifferenceKind, MessageKey> = {
+		new: 'deploy.variant.bar.new', changed: 'deploy.variant.bar.changed', serverOnly: 'deploy.variant.bar.serverOnly',
+		held: 'deploy.variant.bar.held', conflict: 'deploy.variant.bar.conflict'
+	};
 	/** One bar of dots per kind of difference, counted the way the rows below name them. */
 	const screen = $derived.by(() => {
 		const states = files.filter((file) => belongs(file, 'different')).map((file) => shownState(file, !!prOf(file)));
-		const bars = differenceBars(states).map((bar) => ({ ...bar, label: `${t(`deploy.variant.bar.${bar.kind}` as MessageKey)} ${bar.n}` }));
+		const bars = differenceBars(states).map((bar) => ({ ...bar, label: `${t(barLabels[bar.kind])} ${bar.n}` }));
 		return {
 			total: states.length,
 			labels: bars.map((bar) => bar.label),
