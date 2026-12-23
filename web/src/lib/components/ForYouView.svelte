@@ -231,7 +231,7 @@
 		failed = false;
 		failed = !(await attempt(load));
 		// Said once, next to the button that repeats it, not a second time in the page notice.
-		if (failed) {
+		if (failed && !loaded) {
 			reason = notice.text;
 			notice.clear();
 		}

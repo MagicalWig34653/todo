@@ -266,7 +266,7 @@ test('"Für dich": text in the note field locks "Freigeben", keys never accept, 
 	await locked(accept);
 	await expect(entry.getByTestId('review-lock-hint')).toHaveText(HINT);
 	await expect(entry.getByTestId('review-changes')).toBeEnabled();
-	for (const key of ['Enter', 'Meta+Enter', 'Control+Enter']) await field.press(key);
+	await field.press('Enter'); // plain Enter only breaks the line
 	await forceClick(accept);
 	await stillPending(card, second);
 	// The other card is not affected.
@@ -277,6 +277,11 @@ test('"Für dich": text in the note field locks "Freigeben", keys never accept, 
 	await expect(entry.getByText(HINT)).toHaveCount(0);
 	await accept.click();
 	await expect.poll(async () => (await server(card)).state).toBe('accepted');
+	// Cmd/Ctrl+Enter sends the note as a change request, as in the card; keys never accept.
+	await neighbour.getByTestId('review-note').fill('Bitte nachbessern');
+	await neighbour.getByTestId('review-note').press('Control+Enter');
+	await expect.poll(async () => (await server(second)).state).toBe('changes_requested');
+	expect(decisions.map((d) => JSON.parse(d).decision)).toEqual(['accept', 'request_changes']);
 });
 
 test('"Für dich": "Änderungen anfordern" with text sends it; question options stay enabled', async () => {
