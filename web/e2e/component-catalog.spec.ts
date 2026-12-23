@@ -13,7 +13,7 @@ const shift = (page: Page, testid: string) =>
 
 test('the catalog shows every building block', async ({ page }) => {
 	await open(page);
-	for (const id of ['button', 'card', 'segmented', 'menu-item', 'input', 'select', 'dialog', 'dot-display', 'ticks', 'talk-key', 'empty-state', 'badge', 'status', 'legend', 'switch', 'dial', 'stat-list', 'page-header', 'avatar'])
+	for (const id of ['button', 'card', 'segmented', 'menu-item', 'input', 'select', 'dialog', 'dot-display', 'ticks', 'talk-key', 'empty-state', 'badge', 'status', 'legend', 'switch', 'dial', 'stat-list', 'page-header', 'avatar', 'explainer'])
 		await expect(page.getByTestId(`block-${id}`)).toBeVisible();
 });
 
@@ -88,12 +88,25 @@ test('the dial tells its value and the dot screen names what is planned and late
 	await expect(page.getByTestId('display-planned')).toContainText('Heute');
 });
 
+test('the file field takes a file without an error', async ({ page }) => {
+	const errors: string[] = [];
+	page.on('pageerror', (error) => errors.push(error.message));
+	await open(page);
+	const field = page.getByTestId('file-try');
+	await field.setInputFiles({ name: 'angebot.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4') });
+	expect(await field.evaluate((el: HTMLInputElement) => el.files?.[0]?.name)).toBe('angebot.pdf');
+	expect(errors).toEqual([]);
+});
+
 test.describe('touch', () => {
 	test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 	test('a tap leaves no hover behind and the page fits the phone', async ({ page }) => {
 		await open(page);
 		await page.getByTestId('key-normal').tap();
 		await expect.poll(() => shift(page, 'key-normal')).toBe(0);
+		// A finger needs 44 px.
+		const segment = page.getByTestId('block-segmented').getByRole('button').first();
+		expect((await segment.boundingBox())!.height).toBeGreaterThanOrEqual(44);
 		expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
 	});
 });

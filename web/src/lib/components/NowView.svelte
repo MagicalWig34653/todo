@@ -88,7 +88,7 @@
 	<PageHeader title={t('now.title')} description={t('now.hint')} testid="view-heading">
 		{#snippet actions()}
 			{#if data}
-				<span class="inline-flex items-center gap-1.5" role="status" aria-live="polite">
+				<span class="inline-flex flex-col items-end gap-1 @3xl:flex-row @3xl:items-center @3xl:gap-1.5" role="status" aria-live="polite">
 					<Badge variant="success" data-testid="now-live"><Radio class="size-3" aria-hidden="true" />{t('now.live')}</Badge>
 					<span class="text-muted-foreground text-[13px]" data-testid="now-asof">{t('now.asOf', { time: asOf })}</span>
 				</span>
@@ -115,11 +115,11 @@
 		{:else}
 			{#if block}<NowBlock {block} {ref} {now} />{/if}
 			{#if groups.active.length + groups.quiet.length > 0}
-				<h3 class={block ? 'mb-2 text-base font-semibold' : 'sr-only'}>{t('now.block.projects')}</h3>
+				<h3 class={block ? 'label-mono mb-2' : 'sr-only'}>{t('now.block.projects')}</h3>
 			{/if}
 			<div class="flex flex-col gap-2" data-testid="now-active">{@render projectRows(groups.active, false)}</div>
 			{#if groups.quiet.length > 0}
-				<h3 class="text-muted-foreground mt-6 mb-2 text-[13px]" data-testid="now-quiet-heading">
+				<h3 class="label-mono mt-6 mb-2" data-testid="now-quiet-heading">
 					{groups.quiet.length === 1 ? t('now.quietOne') : t('now.quiet', { count: groups.quiet.length })}
 				</h3>
 				<div class="flex flex-col gap-2" data-testid="now-quiet">{@render projectRows(groups.quiet, true)}</div>

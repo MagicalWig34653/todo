@@ -276,14 +276,9 @@
 	{#if reminders.length === 0}<p class="text-muted-foreground text-xs">{t('planning.reminders.empty')}</p>{/if}
 	<ul class="flex flex-wrap gap-1">
 		{#each uniqueKeys(reminders, (x) => x) as { item: r, key } (key)}
-			<li class="bg-secondary flex items-center gap-1 rounded-full px-2 py-0.5 text-xs" data-testid="reminder">
+			<li class="surface-well flex items-center gap-1 rounded-full px-2 py-0.5 text-xs" data-testid="reminder">
 				{formatWhen(r)}
-				<button
-					type="button"
-					class="text-muted-foreground"
-					aria-label={t('planning.reminders.remove', { when: formatWhen(r) })}
-					onclick={() => (reminders = removeReminder(reminders, r))}>×</button
-				>
+				<Button variant="ghost" size="icon-xs" class="text-muted-foreground hit-area size-5" aria-label={t('planning.reminders.remove', { when: formatWhen(r) })} onclick={() => (reminders = removeReminder(reminders, r))}>×</Button>
 			</li>
 		{/each}
 	</ul>
@@ -332,8 +327,8 @@
 		<SideSection title={t('card.side.date')} addLabel={t('card.side.dateEdit')} onadd={readonly ? undefined : () => (editDate = !editDate)} active={editDate} testid="side-date">
 			{#if due || planned}
 				<ul class="flex flex-col gap-1">
-					{#if due}<li class="flex items-center justify-between gap-2" data-testid="side-due"><span>{t('planning.due')}: {formatWhen(fromLocalInput(due))}</span>{#if !readonly}<button type="button" class="text-muted-foreground hover:text-foreground hit-area relative inline-flex size-6 items-center justify-center" aria-label={t('card.side.clear', { name: t('planning.due') })} onclick={() => { due = ''; void save(); }}><X class="size-3.5" aria-hidden="true" /></button>{/if}</li>{/if}
-					{#if planned}<li class="flex items-center justify-between gap-2" data-testid="side-planned"><span>{t('planning.planned')}: {formatWhen(fromLocalInput(planned))}</span>{#if !readonly}<button type="button" class="text-muted-foreground hover:text-foreground hit-area relative inline-flex size-6 items-center justify-center" aria-label={t('card.side.clear', { name: t('planning.planned') })} onclick={() => { planned = ''; void save(); }}><X class="size-3.5" aria-hidden="true" /></button>{/if}</li>{/if}
+					{#if due}<li class="flex items-center justify-between gap-2" data-testid="side-due"><span>{t('planning.due')}: {formatWhen(fromLocalInput(due))}</span>{#if !readonly}<Button variant="ghost" size="icon-xs" class="text-muted-foreground hit-area" aria-label={t('card.side.clear', { name: t('planning.due') })} onclick={() => { due = ''; void save(); }}><X class="size-3.5" aria-hidden="true" /></Button>{/if}</li>{/if}
+					{#if planned}<li class="flex items-center justify-between gap-2" data-testid="side-planned"><span>{t('planning.planned')}: {formatWhen(fromLocalInput(planned))}</span>{#if !readonly}<Button variant="ghost" size="icon-xs" class="text-muted-foreground hit-area" aria-label={t('card.side.clear', { name: t('planning.planned') })} onclick={() => { planned = ''; void save(); }}><X class="size-3.5" aria-hidden="true" /></Button>{/if}</li>{/if}
 				</ul>
 			{/if}
 			{#if editDate}
@@ -352,7 +347,7 @@
 			<label class="flex min-h-8 items-center gap-2">
 				<Flag class={['size-4 shrink-0', priorityTone(priority)]} aria-hidden="true" />
 				<Select
-					class="min-w-0 flex-1 [&_select]:border-transparent [&_select]:bg-transparent [&_select]:px-1 [&_select]:shadow-none"
+					class="min-w-0 flex-1"
 					aria-label={t('planning.priority')}
 					disabled={!current || readonly}
 					value={priority}
@@ -373,9 +368,9 @@
 			{#if reminders.length > 0}
 				<ul class="flex flex-wrap gap-1">
 					{#each uniqueKeys(reminders, (x) => x) as { item: r, key } (key)}
-						<li class="bg-secondary flex items-center gap-1 rounded-full py-0.5 pr-1 pl-2.5 text-xs" data-testid="reminder">
+						<li class="surface-well flex items-center gap-1 rounded-full py-0.5 pr-1 pl-2.5 text-xs" data-testid="reminder">
 							{formatWhen(r)}
-							{#if !readonly}<button type="button" class="text-muted-foreground hover:text-foreground hit-area relative inline-flex size-5 items-center justify-center" aria-label={t('planning.reminders.remove', { when: formatWhen(r) })} onclick={() => { reminders = removeReminder(reminders, r); void save(); }}><X class="size-3" aria-hidden="true" /></button>{/if}
+							{#if !readonly}<Button variant="ghost" size="icon-xs" class="text-muted-foreground hit-area size-5" aria-label={t('planning.reminders.remove', { when: formatWhen(r) })} onclick={() => { reminders = removeReminder(reminders, r); void save(); }}><X class="size-3" aria-hidden="true" /></Button>{/if}
 						</li>
 					{/each}
 				</ul>

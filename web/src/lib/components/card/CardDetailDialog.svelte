@@ -36,6 +36,7 @@
 	bind:open={() => cardDetail.visible, (v) => { if (!v) cardDetail.close(); }}
 	large
 	beside={sideAssistant.open}
+	class="bg-background bg-none"
 	title={cardDetail.drafting ? t('draft.windowTitle') : cardDetail.invalid ? t('card.invalid.title') : title || t('card.loadingTitle')}
 	testid="card-dialog"
 >
