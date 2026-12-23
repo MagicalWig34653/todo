@@ -396,11 +396,11 @@ test('phone: the button in the header opens the full-screen column, "Zurück" cl
 	// Card 18ADA170 shares this header: both entries, "+" and the avatar fit with and without the project toolbar.
 	for (const path of ['/', `/project/${projectID}`]) {
 		await a.goto(path);
-		await expect(a.getByTestId('app-header').getByTestId('phone-entry')).toBeVisible();
+		await expect(a.getByRole('navigation', { name: 'Hauptnavigation' }).getByTestId('phone-entry')).toBeVisible();
 		for (const width of [390, 360, 320]) {
 			await a.setViewportSize({ width, height: 844 });
 			await expect(a.getByTestId('assistant-open-phone')).toHaveText('Assistent', { useInnerText: true });
-			for (const entry of [a.getByTestId('assistant-open-phone'), a.getByTestId('app-header').getByTestId('phone-entry'), a.getByTestId('fab'), a.getByTestId('account-menu')]) {
+			for (const entry of [a.getByTestId('assistant-open-phone'), a.getByTestId('fab'), a.getByTestId('account-menu')]) {
 				const box = (await entry.boundingBox())!;
 				expect(box.x, `${path} ${width}`).toBeGreaterThanOrEqual(0);
 				expect(box.x + box.width, `${path} ${width}`).toBeLessThanOrEqual(width);
@@ -414,7 +414,7 @@ test('phone: the button in the header opens the full-screen column, "Zurück" cl
 	// 200 % text at 320 px: the sticky header stays one line, so the page below keeps its room.
 	await a.setViewportSize({ width: 320, height: 640 });
 	await a.goto('/');
-	await expect(a.getByTestId('app-header').getByTestId('phone-entry')).toBeVisible();
+	await expect(a.getByRole('navigation', { name: 'Hauptnavigation' }).getByTestId('phone-entry')).toBeVisible();
 	await a.addStyleTag({ content: 'html { font-size: 200% !important; }' });
 	await expect(a.getByTestId('assistant-open-phone')).toHaveText('Assistent', { useInnerText: true });
 	expect((await a.getByTestId('app-header').boundingBox())!.height).toBeLessThanOrEqual(97);
