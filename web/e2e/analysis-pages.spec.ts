@@ -112,7 +112,7 @@ test('kalender: all seven days are in view, a deadline ahead shows its date', as
 });
 
 const BROKEN = [
-	{ name: 'aktivitaet', path: () => '/activity', url: '**/v1/feed*', failed: 'activity-failed', ready: 'feed-item' },
+	{ name: 'aktivitaet', path: () => '/activity', url: '**/v1/activity*', failed: 'activity-failed', ready: 'feed-item' },
 	{ name: 'kalender', path: () => '/tasks/calendar', url: '**/v1/planning/schedule*', failed: 'calendar-load-failed', ready: 'calendar-card' },
 	{ name: 'abhaengigkeiten', path: () => `/project/${projectID}/graph`, url: '**/v1/planning/dependencies*', failed: 'graph-failed', ready: 'graph-node' }
 ];
