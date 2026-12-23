@@ -132,7 +132,7 @@
 			<div class="flex justify-center">
 				<div
 					class={[
-						'inline-flex max-w-full items-center gap-2 rounded-full border px-3.5 py-1.5 text-sm font-medium',
+						'inline-flex max-w-full items-center gap-2 rounded-tag border px-3.5 py-1.5 text-sm font-medium',
 						tone === 'warning' ? 'border-warning/50 bg-warning-soft text-warning-ink' : 'bg-card text-foreground'
 					]}
 					role="status"
