@@ -170,6 +170,14 @@ jobs:
           apt-get update -qq && apt-get install -y -qq curl lsof
           (cd web && npm ci --no-audit --no-fund && npx playwright install --with-deps chromium)
           E2E_NATIVE=.build/debug/App scripts/web-check.sh pipeline-stage-one pipeline-stage-two pipeline-layout
+      # TEMPORARY (card 484EFAA9): phone specs with pictures; removed before the merge.
+      - name: Temporary phone browser E2E
+        run: E2E_SHOTS="$PWD/phone-shots" E2E_NATIVE=.build/debug/App scripts/web-check.sh phone-call phone-entry voice-local-only
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: phone-shots
+          path: phone-shots
 
   deploy-scripts:
     name: Deploy scripts (settings.sh, offline)
