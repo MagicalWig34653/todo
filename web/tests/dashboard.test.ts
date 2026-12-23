@@ -40,6 +40,12 @@ describe('next milestone wording', () => {
 	});
 });
 
+describe('the box of finished tasks without any task', () => {
+	it('speaks of finished tasks like its title, not of open ones', () => {
+		expect(t('dash.done.empty')).toBe('Noch nichts erledigt.');
+	});
+});
+
 describe('done tasks history', () => {
 	const perDay = [...Array(365).fill(0)];
 	perDay[364] = 3;

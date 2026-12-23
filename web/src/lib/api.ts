@@ -8,7 +8,7 @@ import type { BatchResponse } from './reviewBulk.js';
 import type { ReviewVariant } from './reviewVariants.js';
 import type { BrainAuditItem, BrainMandate } from './brainMandate.js';
 import type { PipelineStepName, PlanDecisionInput, RetryInput, TaskPipeline } from './pipeline.js';
-import { noteWrite, withoutHandled } from './handled.js';
+import { noteSending, noteWrite, withoutHandled } from './handled.js';
 import type { PipelineSettings, SettingsPatch } from './pipelineSettings.js';
 import type { ContinueInput, StartInput } from './pipelineExecution.js';
 import type { UpdateWebhook, WebhookDelivery, WebhookSettings } from './webhook.js';
@@ -1511,11 +1511,18 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 		if (method !== 'GET') {
 			shared.clear();
 			writes++;
+			const refused = noteSending(method, path, body);
 			return send<T>(method, path, body, bearer, extraHeaders, signal)
-				.then((result) => {
-					noteWrite(method, path, body, result);
-					return result;
-				})
+				.then(
+					(result) => {
+						noteWrite(method, path, body, result);
+						return result;
+					},
+					(error: unknown) => {
+						refused();
+						throw error;
+					}
+				)
 				.finally(() => {
 					writes++;
 					shared.clear();

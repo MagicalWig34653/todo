@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { prefetchTask } from '#lib/cardData.js';
+	import { withoutHandled } from '#lib/handled.js';
 	import { firstOf, nearEnd, LANE_PAGE } from '#lib/longList.js';
 	import { uniqueKeys } from '#lib/keys.js';
 	import { tick } from 'svelte';
@@ -34,6 +35,7 @@
 	import Popover from './app/Popover.svelte';
 	import TaskMenu from './TaskMenu.svelte';
 	import AssigneeChip from './AssigneeChip.svelte';
+	import MessageCircleQuestion from '@lucide/svelte/icons/message-circle-question-mark';
 	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
 	import ArrowDown from '@lucide/svelte/icons/arrow-down';
 	import ArrowLeft from '@lucide/svelte/icons/arrow-left';
@@ -340,7 +342,7 @@
 		const progress = cards[task.id]?.progress;
 		return progress && progress.source !== 'none' ? Math.round(progress.percent) : 0;
 	};
-	const questionOf = (task: Task) => answerableQuestion(task, cards[task.id]?.questions ?? [], auth.user?.id, roleOf(project));
+	const questionOf = (task: Task) => answerableQuestion(task, withoutHandled(cards[task.id]?.questions ?? []), auth.user?.id, roleOf(project));
 	const inReview = (task: Task) => task.status === 'in_review' || (task.status !== 'done' && !!cards[task.id]?.pendingReview);
 	const toneOf = (lane: Lane) => (lane.isDone ? 'muted' : visible(lane).some((x) => x.status === 'in_progress') ? 'signal' : 'ink');
 
@@ -425,7 +427,7 @@
 				<p class="text-text-2 line-clamp-3 text-[13px] break-words" data-testid="card-question">{question.prompt}</p>
 				<Button size="lg" class="mb-[3px] h-auto min-h-11 w-full px-2 py-1.5 whitespace-normal" onclick={() => cardDetail.open({ type: 'question', id: question.id })}>{t('board.answerQuestion')}</Button>
 			{:else}
-				<span class="sr-only" data-testid="card-question">{t('board.waitsForYou')}</span>
+				<p class="flex items-center gap-1.5 text-[13px] font-semibold" data-testid="card-question"><MessageCircleQuestion class="size-4 shrink-0" aria-hidden="true" />{t('board.waitsForYou')}</p>
 			{/if}
 		{/if}
 		<!-- Quiet until the pointer or the keyboard is on the card; touch screens open the menu with a long press. -->

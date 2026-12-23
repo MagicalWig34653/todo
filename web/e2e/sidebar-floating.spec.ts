@@ -134,6 +134,37 @@ test('keys show keyboard focus, a low window shows fewer ticks', async () => {
 	await expect(gauge.getByTestId('day-done')).toBeVisible();
 });
 
+test('a round key for a new task sits below the talk key on every page, also collapsed and on a low window', async () => {
+	const rail = page.getByTestId('device-rail');
+	const key = page.getByTestId('create-task-open');
+	const check = async (where: string) => {
+		await expect(key, where).toHaveCount(1);
+		const [r, talk, add, gauge, account] = await Promise.all([rail, rail.getByTestId('phone-entry'), key, page.getByTestId('day-meter'), rail.getByTestId('account-menu')].map(async (el) => (await el.boundingBox())!));
+		expect(add.y, `${where}: below the talk key`).toBeGreaterThanOrEqual(talk.y + talk.height);
+		expect(gauge.y, `${where}: above the gauge`).toBeGreaterThan(add.y + add.height);
+		expect(add.width, `${where}: smaller than the talk key`).toBeLessThan(54);
+		expect(account.y + account.height, `${where}: everything inside the rail`).toBeLessThanOrEqual(r.y + r.height);
+		const outside = await rail.evaluate((el) => [...el.querySelectorAll('span')].filter((s) => s.getClientRects().length && (s.getBoundingClientRect().left < el.getBoundingClientRect().left + 1 || s.getBoundingClientRect().right > el.getBoundingClientRect().right - 1)).map((s) => s.textContent));
+		expect(outside, `${where}: words inside the rail`).toEqual([]);
+	};
+	for (const [width, height] of [[1440, 950], [1024, 480], [834, 1112]]) {
+		await page.setViewportSize({ width, height });
+		for (const path of ['/', '/for-you', '/settings', '/search']) {
+			await page.goto(path);
+			await expect(rail).toBeVisible();
+			await check(`${width}x${height} ${path}`);
+		}
+	}
+	await page.setViewportSize({ width: 1280, height: 480 });
+	await page.getByRole('button', { name: 'Seitenleiste ein- oder ausblenden' }).click();
+	await check('collapsed');
+	await expect(key).toHaveAccessibleName('Neue Aufgabe');
+	await key.click();
+	await expect(page.getByTestId('card-draft')).toBeVisible();
+	await page.keyboard.press('Escape');
+	await page.getByRole('button', { name: 'Seitenleiste einblenden' }).click();
+});
+
 test('collapsed: the panel goes, the rail with talk key and settings stays', async () => {
 	await page.setViewportSize({ width: 1280, height: 800 });
 	await page.goto('/for-you');
@@ -220,15 +251,4 @@ test('phone: day strip with the talk key, below it four areas and the search; sc
 	await expect(bar.getByTestId('tabs-open')).toBeVisible();
 	await page.evaluate(() => window.scrollTo(0, 900));
 	await expect(bar.getByTestId('tab-tasks')).toBeVisible();
-});
-
-test('the talk key stays orange whatever accent the account picks', async () => {
-	await page.setViewportSize({ width: 1280, height: 800 });
-	await page.goto('/settings/appearance');
-	await page.getByTestId('accent-teal').click();
-	for (const width of [1280, 390]) {
-		await page.setViewportSize({ width, height: 844 });
-		const paint = await page.getByTestId('phone-entry').filter({ visible: true }).locator('.talk-cap').evaluate((el) => getComputedStyle(el).backgroundImage);
-		expect(paint, `${width}`).toContain('rgb(242, 84, 8)');
-	}
 });

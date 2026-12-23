@@ -159,6 +159,10 @@ class Workspace {
 		this.#inflight = 0;
 	}
 
+	constructor() {
+		settle.onCounted(() => this.remember(viewStamp()));
+	}
+
 	/** Paints the workspace from the device copy; every part is still fetched again. */
 	restore() {
 		const s = seenView<Snapshot>('workspace');
@@ -172,7 +176,8 @@ class Workspace {
 	private remember(stamp: number) {
 		if (!this.projectsLoaded || !this.tasksLoaded) return;
 		const { projects, tasks, teams, invitations, labels, filters, prefs, chatUnread } = this;
-		rememberView('workspace', { projects, tasks, teams, invitations, labels, filters, prefs, attention: this.#attention, chatUnread } satisfies Snapshot, stamp);
+		// The counters as shown, not as fetched: a reload must not bring back the number from before an answer.
+		rememberView('workspace', { projects, tasks, teams, invitations, labels, filters, prefs, attention: this.attention, chatUnread } satisfies Snapshot, stamp);
 	}
 
 	async reloadProjects() {

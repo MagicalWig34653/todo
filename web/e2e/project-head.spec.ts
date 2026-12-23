@@ -54,9 +54,9 @@ test('the head says how far the project is, next to a large name', async () => {
 test('one line: the switch has the everyday views, everything else is in the menu beside the name', async () => {
 	const view = page.getByTestId('view-switch');
 	await expect(view.getByRole('button')).toHaveText(['Board', 'Liste']);
-	await expect(page.getByTestId('create-task-open')).toHaveText('Neue Aufgabe');
+	await expect(page.getByTestId('create-task-open')).toHaveCount(1);
 	// Nothing else stands in the head: no tabs, no share key, no role, no description.
-	await expect(page.getByTestId('project-page-head').getByRole('button')).toHaveCount(5);
+	await expect(page.getByTestId('project-page-head').getByRole('button')).toHaveCount(4);
 	await view.getByRole('button', { name: 'Board', exact: true }).click();
 	await expect(page.getByTestId('board')).toBeVisible();
 	await openView(page, 'graph');
@@ -153,7 +153,7 @@ test('pictures: light and dark, phone and desktop', async () => {
 			await expect(page.getByTestId('chat-message').first()).toBeVisible();
 			await shot('chat');
 			await page.goto(`/project/${projectID}`);
-			await (width < 768 ? await inProjectMenu(page, 'assistant-open-phone') : page.getByTestId('assistant-toggle')).click();
+			await page.getByTestId(width < 768 ? 'assistant-open-phone' : 'assistant-toggle').click();
 			await expect(page.getByTestId('assistant-panel')).toBeVisible();
 			await expect(page.getByTestId('assistant-panel').getByRole('status').filter({ hasText: 'wird geladen' })).toHaveCount(0);
 			await shot('assistant');
