@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
 	import { untrack } from 'svelte';
-	import { newTaskProject } from '#lib/access.js';
+	import { can, newTaskProject, roleOf } from '#lib/access.js';
 	import { api, ApiError, type BoardColumn } from '#lib/api.js';
 	import { directory } from '#lib/assignees.svelte.js';
 	import { candidatesFor } from '#lib/assignment.js';
@@ -189,7 +189,7 @@
 			<Card class="shrink-0 px-4 py-1">
 			<SideSection title={t('card.side.project')}>
 				<Select class="w-full" bind:value={draft.projectID} aria-label={t('card.side.project')}>
-					{#each options as o (o.project.id)}<option value={o.project.id}>{'  '.repeat(o.depth)}{o.project.name}</option>{/each}
+					{#each options as o (o.project.id)}<option value={o.project.id} disabled={!can(roleOf(o.project), 'addTask')}>{'  '.repeat(o.depth)}{o.project.name}</option>{/each}
 				</Select>
 			</SideSection>
 			{#if directory.mayAssign(draft.projectID)}

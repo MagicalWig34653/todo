@@ -426,7 +426,8 @@ test('phone: the button in the header opens the full-screen column, "Zurück" cl
 		expect(box.x, id).toBeGreaterThanOrEqual(0);
 		expect(box.x + box.width, id).toBeLessThanOrEqual(320);
 	}
-	expect(await a.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+	const wide = () => a.evaluate(() => (document.documentElement.scrollWidth <= innerWidth ? [] : [...document.querySelectorAll('main *')].filter((el) => el.getBoundingClientRect().right > innerWidth).slice(0, 6).map((el) => `${el.tagName} ${el.getAttribute('class')?.slice(0, 80)} ${el.textContent?.slice(0, 30)}`)));
+	expect(await wide(), 'nothing wider than the screen').toEqual([]);
 	await a.reload();
 	await a.setViewportSize({ width: 1280, height: 853 });
 });

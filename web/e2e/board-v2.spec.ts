@@ -194,6 +194,7 @@ test('tablet: the count stands apart from its dots and the quick-add text is who
 	await page.setViewportSize({ width: 834, height: 1112 });
 	await page.goto(`/project/${projectID}/board`);
 	await expect(page.getByTestId('board-lane')).toHaveCount(4);
+	expect((await page.getByTestId('task-heading').boundingBox())!.height, 'the name stays on one line').toBeLessThan(60);
 	const gap = await lane('Offen').getByTestId('lane-screen').evaluate((screen) => {
 		const count = screen.querySelector('[data-testid="lane-count"]')!.getBoundingClientRect();
 		const lit = screen.querySelector('circle.fill-screen-ink')?.getBoundingClientRect();
@@ -350,7 +351,8 @@ test('a reader sees the board with the notice and without a line to add tasks', 
 	// The key for a new task is on every page; here it must not offer the project that is locked for this person.
 	await reader.getByTestId('create-task-open').click();
 	await expect(reader.getByTestId('card-draft')).toBeVisible();
-	await expect(reader.getByTestId('card-draft').locator(`option[value="${projectID}"]`)).toHaveCount(0);
+	await expect(reader.getByTestId('card-draft').locator(`option[value="${projectID}"]`)).toBeDisabled();
+	await expect(reader.getByTestId('card-draft').locator('select').filter({ has: reader.locator(`option[value="${projectID}"]`) })).not.toHaveValue(projectID);
 	await reader.keyboard.press('Escape');
 	await expect(reader.getByTestId('card-draft')).toHaveCount(0);
 	await waitForStableVisuals(reader);

@@ -87,7 +87,7 @@
 	class="text-foreground fixed inset-y-2 left-2 z-30 hidden gap-1 menu:flex xl:inset-y-4 xl:left-4 xl:gap-3"
 	aria-label={t('nav.sidebar')}
 >
-	<div class="device flex w-14 flex-col items-center gap-3 px-0.5 pt-3 pb-3 xl:w-21 xl:gap-3.5 xl:px-2.5 xl:pt-3.5 xl:pb-4.5" data-testid="device-rail">
+	<div class="device flex w-14 flex-col items-center gap-3 px-0.5 pt-3 pb-3 [@media(max-height:560px)]:gap-1.5! xl:w-21 xl:gap-3.5 xl:px-2.5 xl:pt-3.5 xl:pb-4.5" data-testid="device-rail">
 		<img src="/logo.svg?v=3" alt={t('app.name')} width="54" height="54" class="size-12 shrink-0 xl:size-[3.375rem]" />
 		{#if ui.sidebarCollapsed}
 			<button type="button" class={railKey} aria-label={t('nav.expandSidebar')} title={t('nav.expandSidebar')} onclick={() => ui.toggleSidebar()}>
