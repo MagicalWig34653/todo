@@ -2,10 +2,10 @@
 
 | Zustand/Ansicht | Bild | Anhang |
 |---|---|---|
-| Großes Projekt (1.500 Karten), hell, 1280 px | ../../screenshots/0192c7e4/project-light.png | Brain |
-| Großes Projekt (1.500 Karten), dunkel, 1280 px | ../../screenshots/0192c7e4/project-dark.png | Brain |
-| Karte mit 200 Anhängen, hell, 1280 px | ../../screenshots/0192c7e4/card-light.png | Brain |
-| Karte mit 200 Anhängen, dunkel, 1280 px | ../../screenshots/0192c7e4/card-dark.png | Brain |
+| Großes Projekt (1.500 Karten), hell, 1280 px | ../../screenshots/0192c7e4/project-light.png | A42FEAD6-ABB6-4225-B2AD-2026B2BC3D23 |
+| Großes Projekt (1.500 Karten), dunkel, 1280 px | ../../screenshots/0192c7e4/project-dark.png | 2ACCDED2-F658-4060-BD9A-AC1751B77121 |
+| Karte mit 200 Anhängen, hell, 1280 px | ../../screenshots/0192c7e4/card-light.png | 5779FD1D-1666-4FE9-8F04-C8814A3A5B3C |
+| Karte mit 200 Anhängen, dunkel, 1280 px | ../../screenshots/0192c7e4/card-dark.png | 35FAC4AD-B470-487E-BDB8-53F96ED27D27 |
 
 | Kriterium | Beleg |
 |---|---|
