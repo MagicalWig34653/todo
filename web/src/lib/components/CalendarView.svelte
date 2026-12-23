@@ -428,7 +428,7 @@
 				</div>
 			{:else}
 				<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-				<div class="surface-module overflow-hidden rounded-2xl" data-testid="calendar-month" role="region" aria-label={title} tabindex="0">
+				<div class="surface-module overflow-hidden rounded-2xl [&_[data-testid=calendar-conflict]>span]:whitespace-normal [&_[data-testid=calendar-conflict]>span]:[overflow-wrap:anywhere]" data-testid="calendar-month" role="region" aria-label={title} tabindex="0">
 					<div class={['grid', monthList ? 'grid-cols-1' : 'grid-cols-7']}>
 						{#each monthList ? [] : range.days.slice(0, 7) as day (civilKey(day))}
 							<div class="label-mono border-b px-1.5 py-2 text-center">{new Intl.DateTimeFormat('de-DE', { timeZone: 'Europe/Berlin', weekday: 'short' }).format(dayStart(day))}</div>

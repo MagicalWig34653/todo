@@ -105,9 +105,9 @@ for (const path of ['/costs', '/activity']) {
 	});
 }
 
-/** Titles and deadline marks of the month that are cut off inside their day. */
+/** Titles, deadline marks and warnings of the month that are cut off inside their day. */
 const clipped = () => page.getByTestId('calendar-month').evaluate((el) =>
-	[...el.querySelectorAll('[data-testid="calendar-card"] > span:first-child, [data-testid="calendar-due"]')].filter((n) => n.scrollWidth > n.clientWidth).map((n) => n.textContent?.trim()));
+	[...el.querySelectorAll('[data-testid="calendar-card"] > span:first-child, [data-testid="calendar-due"], [data-testid="calendar-conflict"] > span')].filter((n) => n.scrollWidth > n.clientWidth).map((n) => n.textContent?.trim()));
 
 test('kalender: the week stays a week beside the sidebar, the month names everything', async () => {
 	await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
@@ -171,9 +171,17 @@ test('kalender: phone and tablet show today and its entries when the month opens
 		await todayInView(`${device} beim Öffnen`);
 		await shot(`monat-${device}-hellgrau`);
 		if (device === 'handy') {
+			// A fresh load: switching the scheme under an open page can be photographed half way.
 			await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
+			await page.reload();
+			await expect(page.getByTestId('calendar-card').first()).toBeVisible();
+			await openMonth();
+			await todayInView(`${device} dunkel`);
 			await shot(`monat-${device}-dunkel`);
 			await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
+			await page.reload();
+			await expect(page.getByTestId('calendar-card').first()).toBeVisible();
+			await openMonth();
 		}
 		// "Heute" within the same month, then from another month.
 		for (const away of [false, true]) {
