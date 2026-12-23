@@ -4,7 +4,7 @@
 
 - JSON wird mit gzip-Stufe 1 gepackt (Modul `CGzip`), das schlanke Board liest verborgene erledigte Karten nicht mehr ganz, die Bilderleiste einer Karte lädt Vorschaubilder statt Originale.
 - Geschwindigkeitsschranke in `docker-publish.yml` **vor** dem Push (amd64), Offline-Test `scripts/test-perf-gate.py`.
-- Messwerte, Deploy-Fälle und Bilder: `docs/belege/server-speed/`. Offen: vier Leseziele unter Last (Board, große Liste, beide Übersichten; Übersichten brauchen einen Zwischenspeicher), WebP ohne Vorschaubild, PWA fragt Listen noch ohne `compact`/`doneLimit`.
+- Messwerte, Deploy-Fälle und Bilder: `docs/belege/server-speed/`. Offen: vier Leseziele unter Last (Board, große Liste, beide Übersichten; Übersichten brauchen einen Zwischenspeicher), WebP ohne Vorschaubild. Die PWA fragt Listen und Board seit PR #306 schlank; die Seitenzeiten wurden davor gemessen.
 
 ## 23.12.2026: Pillen eckig (Karte `BAF8C338`, f-821bb849; Branch `brain/square-pill-baf8c338`, kein Deploy)
 

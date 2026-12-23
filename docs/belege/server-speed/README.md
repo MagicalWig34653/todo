@@ -2,7 +2,7 @@
 
 Alles auf **demselben** GitHub-Runner in einem Lauf (51424308434, 23.12.2026), MariaDB 12.3, 1.500 Karten, 200 Anhänge auf einer
 Karte, 40 schreibende Agenten. Vorher: `sha-bf7d654`. Nachher: dieser Zweig (`33637c98`) mit der Web-App aus main. „plain“ = ohne
-neue Parameter (so fragt die PWA die Listen), „compact“ = `compact=true&doneLimit=50&size=small`. Werte p50/p95 in ms, `q` =
+neue Parameter (so fragte die PWA die Listen bis PR #306; seither fragt sie schlank), „compact“ = `compact=true&doneLimit=50&size=small`. Werte p50/p95 in ms, `q` =
 Datenbankabfragen, danach Bytes auf der Leitung. Rohwerte: `same-runner-*.json`.
 
 ## Einzelne Anfragen
