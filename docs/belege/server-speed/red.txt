@@ -7,3 +7,6 @@ Tests/TodoKitTests/AttachmentCachingTests.swift:89: error: -[TodoKitTests.Attach
 	 Executed 7 tests, with 5 failures (0 unexpected) in 29.104 (29.105) seconds
 	 Executed 7 tests, with 5 failures (0 unexpected) in 29.104 (29.107) seconds
 red exit 1
+
+# Red proof: JSON packing, ResponseDeliveryMiddleware as on main (84fbdda) with the new test
+exit 1

@@ -100,7 +100,7 @@ final class ResponseDeliveryTests: AttachmentTestBase {
 
         // Same with real columns: every list counts its own finished tasks, the open one stays.
         let applied = try await post(t, "/v1/projects/\(project)/columns/template", token: a, body: ["source": "status"])
-        XCTAssertEqual(applied, .ok)
+        XCTAssertEqual(applied, .created)
         let lists = try await get(t, "/v1/projects/\(project)/board?compact=true&doneLimit=2", token: a)
         let real = try XCTUnwrap(try lists.json() as? [String: Any])
         let withColumns = try XCTUnwrap(real["columns"] as? [[String: Any]])
