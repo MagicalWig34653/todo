@@ -1229,6 +1229,7 @@ Schlägt die Buchung fehl, wird nur gewarnt (Betrag im Log), ohne Wiederholung; 
 - Apple: Asset-Katalog mit eigenem Bild je Größe statt Icon-Composer-Paket. Grund: `.icon` kennt nur eine Zeichnung für alle Größen. Preis: kein geschichteter Liquid-Glass-Effekt.
 - PWA-Installationsicons nutzen die helle Fassung (kein Hell/Dunkel im Manifest); Favicon und Logo folgen dem Farbschema.
 - Die Quellen des Icons „Bausteine“ (26.11.) sind entfernt, sie stehen in der Git-Historie.
+- Nachtrag 23.12.2026 (Karte C4A27C46): Seitenleiste und Handy-Kopf zeigen B2 (`logo.svg`), obwohl sie kleiner als 64 px sind. Grund: Lino „immer noch das falsche Icon in der PWA“; auf hochauflösenden Bildschirmen ist das Raster scharf. Das Browser-Tab (`favicon.svg`, `favicon.ico`) bleibt bei B.
 
 ## 22.12.2026: Logo, vier Punkt-Haken zur Wahl (Karte AB57FEDE)
 
