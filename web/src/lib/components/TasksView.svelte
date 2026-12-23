@@ -36,7 +36,7 @@
 </script>
 
 <!-- The lists share the column of the project view; the calendar takes the full width. -->
-<section class={['flex flex-col gap-3', mode !== 'calendar' && 'mx-auto w-full max-w-3xl']} data-testid="tasks-view">
+<section class={['flex flex-col gap-3', mode !== 'calendar' && 'w-full max-w-4xl']} data-testid="tasks-view">
 	<PageHeader title={t('tasks.title')} testid="view-heading">
 		{#snippet actions()}
 			<Segmented

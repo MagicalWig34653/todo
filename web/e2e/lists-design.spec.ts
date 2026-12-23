@@ -85,7 +85,7 @@ test('the display switch and the segments of "Aufgaben" keep working', async () 
 test('a search hit is one module that opens the task', async () => {
 	await page.goto('/search');
 	await page.getByPlaceholder('Suchen in Titeln, Beschreibungen und Projekten').fill('Warenkorb');
-	await page.getByRole('button', { name: 'Suchen', exact: true }).click();
+	await page.locator('main').getByRole('button', { name: 'Suchen', exact: true }).click();
 	const hit = page.getByTestId('search-hit').filter({ hasText: 'Warenkorb bauen' });
 	await expect(hit.getByRole('button', { name: /Warenkorb bauen/ })).toHaveAttribute('data-slot', 'card');
 	await hit.getByRole('button', { name: /Warenkorb bauen/ }).click();
@@ -120,7 +120,7 @@ test('pictures of the four pages', async () => {
 				await expect(page.getByTestId('view-heading')).toBeVisible();
 				if (name === 'search') {
 					await page.getByPlaceholder('Suchen in Titeln, Beschreibungen und Projekten').fill('en');
-					await page.getByRole('button', { name: 'Suchen', exact: true }).click();
+					await page.locator('main').getByRole('button', { name: 'Suchen', exact: true }).click();
 					await expect(page.getByTestId('search-hit').first()).toBeVisible();
 				}
 				await page.evaluate(() => document.fonts.ready);

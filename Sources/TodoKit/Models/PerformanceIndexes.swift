@@ -70,3 +70,17 @@ struct AddSignOfLifeIndexes: AsyncMigration {
         }
     }
 }
+
+/// The attachment list of a card read the whole table (EXPLAIN, card 0192C7E4). MariaDB builds the index online.
+struct AddAttachmentTaskIndex: AsyncMigration {
+    func prepare(on db: any Database) async throws {
+        guard let sql = db as? any SQLDatabase else { return }
+        try await sql.raw("CREATE INDEX IF NOT EXISTS perf_attachments_task ON attachments (task_id, status)").run()
+    }
+
+    func revert(on db: any Database) async throws {
+        guard let sql = db as? any SQLDatabase else { return }
+        if sql.dialect.name == "sqlite" { try await sql.raw("DROP INDEX IF EXISTS perf_attachments_task").run() }
+        else { try await sql.raw("DROP INDEX IF EXISTS perf_attachments_task ON attachments").run() }
+    }
+}

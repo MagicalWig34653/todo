@@ -327,12 +327,13 @@ struct CommandCenterService: Sendable {
 
     private static let urgency = ["question": 0, "review": 1, "running": 2, "blocked": 3, "ready": 4]
 
-    /// Runs `fetch` over id chunks (keeps IN lists below database limits).
+    /// Runs `fetch` over id chunks (keeps IN lists below database limits). The chunk is large enough that the number
+    /// of queries does not grow with the number of cards.
     private func batched<M>(_ ids: [UUID], _ fetch: ([UUID]) async throws -> [M]) async throws -> [M] {
         var result: [M] = []
         var index = 0
         while index < ids.count {
-            let end = min(index + 400, ids.count)
+            let end = min(index + 5000, ids.count)
             result += try await fetch(Array(ids[index..<end]))
             index = end
         }
