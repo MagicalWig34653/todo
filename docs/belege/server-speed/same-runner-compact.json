@@ -1,73 +1,73 @@
 {
  "projects": {
   "status": 200,
-  "p50": 7.4,
+  "p50": 7.3,
   "p95": 7.8,
-  "bytes": 953,
+  "bytes": 992,
   "rawBytes": 6427,
   "queries": 13
  },
  "tasks_of_big_project": {
   "status": 200,
-  "p50": 72.2,
-  "p95": 74.3,
-  "bytes": 24100,
+  "p50": 65.3,
+  "p95": 68.2,
+  "bytes": 28195,
   "rawBytes": 243056,
   "queries": 14
  },
  "board_big": {
   "status": 200,
-  "p50": 123.2,
-  "p95": 124.9,
-  "bytes": 24449,
+  "p50": 123.3,
+  "p95": 124.5,
+  "bytes": 28651,
   "rawBytes": 243559,
-  "queries": 11
+  "queries": 13
  },
  "board_small": {
   "status": 200,
-  "p50": 11.4,
-  "p95": 12.2,
-  "bytes": 8696,
+  "p50": 9.7,
+  "p95": 10.2,
+  "bytes": 11871,
   "rawBytes": 61879,
   "queries": 11
  },
  "command_center_account": {
   "status": 200,
-  "p50": 533.9,
-  "p95": 579.3,
-  "bytes": 2739,
+  "p50": 510.8,
+  "p95": 539.2,
+  "bytes": 3060,
   "rawBytes": 15040,
   "queries": 56
  },
  "command_center_project": {
   "status": 200,
-  "p50": 215.3,
-  "p95": 218.2,
-  "bytes": 6499,
-  "rawBytes": 30105,
+  "p50": 204.8,
+  "p95": 210.0,
+  "bytes": 7572,
+  "rawBytes": 30154,
   "queries": 39
  },
  "card_context": {
   "status": 200,
-  "p50": 20.4,
-  "p95": 21.1,
-  "bytes": 11477,
+  "p50": 19.0,
+  "p95": 19.5,
+  "bytes": 12711,
   "rawBytes": 68404,
   "queries": 18
  },
  "card_attachments": {
   "status": 200,
-  "p50": 18.3,
-  "p95": 19.0,
-  "bytes": 15092,
+  "p50": 17.0,
+  "p95": 17.4,
+  "bytes": 16727,
   "rawBytes": 62857,
   "queries": 15
  },
  "card_comments": {
   "status": 200,
-  "p50": 30.5,
-  "p95": 32.7,
-  "bytes": 12783,
+  "p50": 28.2,
+  "p95": 28.5,
+  "bytes": 14833,
   "rawBytes": 93545,
   "queries": 14
  },
@@ -81,8 +81,8 @@
  },
  "attachment_download": {
   "status": 200,
-  "p50": 15.9,
-  "p95": 21.6,
+  "p50": 15.7,
+  "p95": 17.2,
   "bytes": 982567,
   "rawBytes": 982567,
   "queries": 17
