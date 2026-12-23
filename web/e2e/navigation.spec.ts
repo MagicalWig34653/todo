@@ -296,3 +296,12 @@ test('"Braucht dich" and "Weitere Ansichten" start at the same left edge (card 0
 		expect(await textLeft(/^Weitere Ansichten$/), `${width} px`).toBeCloseTo(await textLeft(/^Braucht dich/), 0);
 	}
 });
+
+test('tablet: the page title is not cut in the middle of a word', async () => {
+	await page.setViewportSize({ width: 820, height: 1100 });
+	await page.goto('/tasks');
+	const title = page.getByTestId('view-heading');
+	await expect(title).toHaveText(/Aufgaben/);
+	expect(await title.evaluate((el) => el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight))).toBeLessThan(1.5);
+	await page.setViewportSize(DESKTOP);
+});
