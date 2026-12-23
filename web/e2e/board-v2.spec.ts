@@ -324,6 +324,18 @@ test('pictures of the states: a card hovered and pressed', async () => {
 	await page.mouse.up();
 });
 
+test('with the assistant beside the board the project name stays on one line', async () => {
+	await page.setViewportSize({ width: 1440, height: 950 });
+	await page.goto(`/project/${projectID}/board`);
+	await page.getByTestId('assistant-toggle').click();
+	await expect(page.getByTestId('assistant-panel')).toBeVisible();
+	const name = page.getByTestId('task-heading');
+	await expect(name).toHaveText('Hofladen-Webshop');
+	await expect.poll(async () => (await name.boundingBox())!.height).toBeLessThan(50);
+	await page.getByTestId('assistant-toggle').click();
+	await expect(page.getByTestId('assistant-panel')).toHaveCount(0);
+});
+
 test('a reader sees the board with the notice and without a line to add tasks', async ({ browser }) => {
 	const { token } = await post<{ token: string }>('/v1/invitations', {});
 	const reader = await signedInPage(browser, 'Mia Leserin', token);
@@ -335,6 +347,9 @@ test('a reader sees the board with the notice and without a line to add tasks', 
 	await expect(reader.getByTestId('access-banner')).toBeVisible({ timeout: 20_000 });
 	await expect(reader.getByTestId('board-lane')).toHaveCount(4);
 	await expect(reader.getByTestId('lane-add')).toHaveCount(0);
+	// The key at the top right is locked and says why; the notice promises that.
+	await expect(reader.getByTestId('create-task-open')).toBeDisabled();
+	await expect(reader.getByTestId('create-task-open')).toHaveAttribute('title', /Rolle Bearbeiten/);
 	await waitForStableVisuals(reader);
 	await reader.screenshot({ path: join(SHOTS, 'state-reader.png'), animations: 'disabled' });
 	await reader.context().close();

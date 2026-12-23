@@ -433,7 +433,8 @@
 				</p>
 			{/if}
 			<div class="flex items-center gap-1.5 menu:my-[3px]">
-				<h2 class="min-w-0 text-[clamp(2.25rem,9.95vw,2.5rem)] leading-[1.08] font-light tracking-[-0.035em] [overflow-wrap:anywhere] menu:text-[2.625rem] menu:leading-[1.1]" data-testid="task-heading">
+				<!-- With the assistant beside it the name takes a smaller size before it breaks into two lines. -->
+				<h2 class={['min-w-0 text-[clamp(2.25rem,9.95vw,2.5rem)] leading-[1.08] font-light tracking-[-0.035em] [overflow-wrap:anywhere] menu:text-[2.625rem] menu:leading-[1.1]', sideAssistant.open && 'menu:max-[100rem]:text-[2rem]']} data-testid="task-heading">
 					{#if editingTitle}
 						<Input
 							class="h-auto rounded-lg px-2 py-0.5 text-[28px] font-light sm:text-[36px]"
@@ -470,7 +471,7 @@
 					<Segmented class="max-menu:w-full" label={t('display.view')} value={shownView} options={switchViews.map((v) => ({ value: v, label: t(VIEW_LABEL[v]) }))} extra={viewMark} onchange={chooseView} />
 				</div>
 			{/if}
-			<NewTaskKey />
+			<NewTaskKey locked={canEditTasks ? undefined : needText('addTask')} />
 		</div>
 	</header>
 

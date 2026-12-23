@@ -14,7 +14,8 @@
 
 <div class={['skeleton-wait', variant === 'board' && 'flex min-h-0 flex-1 flex-col']} role="status" aria-busy="true" aria-label={t('common.loading')} data-testid="card-skeleton">
 	{#if variant === 'board'}
-		<div class="flex min-h-0 flex-1 gap-3 overflow-hidden">
+		<!-- Only sideways: clipped below, the columns lost their shadow in a hard line. -->
+		<div class="flex min-h-0 flex-1 gap-3 overflow-x-clip">
 			{#each { length: 4 }, c}
 				<div class="menu:surface-module flex w-[calc(50vw-20px)] shrink-0 flex-col gap-3 menu:w-auto menu:max-w-96 menu:min-w-48 menu:flex-1 menu:gap-[11px] menu:rounded-[20px] menu:p-3">
 					<CountScreen count={0} loading>{#snippet title()}<span class="bg-screen-dot busy-pending my-1 h-3 w-16 rounded"></span>{/snippet}</CountScreen>
