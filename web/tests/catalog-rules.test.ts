@@ -13,6 +13,10 @@ const REBUILT = [
 	...['AssigneeField', 'CardConversation', 'CardDetailBody', 'CardDetailDialog', 'CardDraft', 'CardExecution', 'CardHeader', 'CardPipeline', 'CardReport', 'CardSubtasks', 'CardTabEmpty', 'CardTabs', 'ChatField', 'ImageGallery', 'InlineEdit', 'Markdown', 'MarkdownInline', 'MarkdownTable', 'ReactionMarks', 'SideSection', 'TaskLive', 'TaskMilestone'].map((n) => `lib/components/card/${n}.svelte`),
 	...['FileViewer', 'FoldToggle', 'ZoomPane'].map((n) => `lib/components/files/${n}.svelte`),
 	...['TaskActivity', 'TaskAttachments', 'TaskComments', 'TaskCriteria', 'TaskDependencies', 'TaskLabels', 'TaskPanel', 'TaskPlanning'].map((n) => `lib/components/${n}.svelte`),
+	'lib/components/TasksView.svelte',
+	'lib/components/InboxView.svelte',
+	'lib/components/ProjectsView.svelte',
+	'lib/components/SearchView.svelte',
 	...['ActivityView', 'CalendarScheduleDialog', 'CalendarView', 'CostsView', 'MilestonesPanel', 'PlanningView', 'TaskGraph', 'costs/Breakdown', 'costs/DayChart', 'costs/Settings', 'costs/Tiles', 'costs/Verdict'].map(
 		(name) => `lib/components/${name}.svelte`
 	)
