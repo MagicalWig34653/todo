@@ -4,7 +4,7 @@ name: E2E branch (temporary, 5ED46CE1)
 # so the tests see the final state of the branch.
 on:
   push:
-    branches: [brain/v2-for-you]
+    branches: [brain/v2-for-you-review-card]
   workflow_dispatch:
 
 permissions:
