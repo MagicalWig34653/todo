@@ -1,5 +1,14 @@
 # Status
 
+## 23.12.2026: Jeder Platz hat im Agenten-Büro eine Figur (Karte `7BBD6482`, f-7ce16daa, PR #310; kein Deploy)
+
+- Server nimmt bis zu 500 Plätze (vorher 24), Nutzlast auf MariaDB `MEDIUMTEXT`, `verdict.waitingSince` wird zu `since`
+  (`contracts/seats.yaml` 1.9.0, Handbuch 1.106.0). Orchestrator auf main (`e0bd69ca`): meldet alle Plätze, „Gerade“ in
+  Alltagssprache; solange der Server alt ist, kürzt er nach Ablehnung auf 24.
+- Prüfungen: `SeatsTests.testEverySeatBeyond24IsStored`, `SeatsSituationTests.testWaitingVerdictKeepsWhenTheWaitBegan`,
+  `web/e2e/now-seats.spec.ts` (mehr als 24 Plätze).
+- Offen: Server-Deploy (Lino). Erst danach zeigt die installierte Mac-App alle Figuren.
+
 ## 23.12.2026: Anmelden, Einrichtung, Hilfe und Deploy-Seite im neuen Design (`C6A0549B`, `1115D023`, f-48e16229, PR #286 und #266; kein Deploy)
 
 - Anmelden, Einrichtung, Wiederherstellung, Zustimmung, E-Mail-Bestätigung und GitHub-Rückkehr stehen im Gerät-Rahmen (`app/AuthShell.svelte`, Meldungen in `app/AuthNote.svelte`); Hilfe mit nummerierten Schritten und Tastenkappen.
