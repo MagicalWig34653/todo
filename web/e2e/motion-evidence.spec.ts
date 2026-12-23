@@ -46,8 +46,8 @@ test('film the loading and motion sequence', async ({ browser }) => {
 		await page.getByTestId('display-menu').click(); // dialog opens
 		await expect(page.getByRole('dialog', { name: 'Anzeige' })).toBeVisible();
 		await waitForStableVisuals(page);
-		await page.getByRole('dialog', { name: 'Anzeige' }).getByRole('button', { name: 'Board', exact: true }).click();
 		await page.keyboard.press('Escape');
+		await page.getByTestId('view-switch').getByRole('button', { name: 'Board', exact: true }).click();
 		await expect(page.getByTestId('board')).toBeVisible();
 		await waitForStableVisuals(page);
 		const card = page.getByTestId('board-card').filter({ hasText: 'Skelette bauen' });
