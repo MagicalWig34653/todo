@@ -388,14 +388,14 @@ test('the context can be detached, and the panel stays open when the view change
 	await expect(a.getByTestId('assistant-toggle')).toHaveText(/^\s*Assistent\s*$/);
 });
 
-test('phone: the button in the header opens the full-screen column, "Zurück" closes it', async () => {
+test('phone: the button in the bottom bar opens the full-screen column, "Zurück" closes it', async () => {
 	await a.setViewportSize({ width: 390, height: 844 });
 	await openPanel(a, false);
 	expect((await panel(a).boundingBox())?.width).toBe(390);
 	await expect(panel(a).getByTestId('assistant-back')).toBeVisible();
 	await panel(a).getByTestId('assistant-back').click();
 	await expect(panel(a)).toHaveCount(0);
-	// Card 18ADA170 shares this header: both entries, "+" and the avatar fit with and without the project toolbar.
+	// The keys of the bottom bar: talk key, assistant, "+" and the avatar fit on every page (cards 18ADA170, EFFE3B3A).
 	for (const path of ['/', `/project/${projectID}`]) {
 		const keys = ['assistant-open-phone', 'fab', 'account-menu'];
 		await a.goto(path);
@@ -408,19 +408,18 @@ test('phone: the button in the header opens the full-screen column, "Zurück" cl
 				expect(box.x, `${path} ${width}`).toBeGreaterThanOrEqual(0);
 				expect(box.x + box.width, `${path} ${width}`).toBeLessThanOrEqual(width);
 				expect(box.height, `${path} ${width}`).toBeGreaterThanOrEqual(32);
-				expect(box.y + box.height, `${path} ${width}`).toBeLessThanOrEqual(64);
+				expect(box.y + box.height, `${path} ${width}`).toBeLessThanOrEqual(844);
 			}
 			expect(await a.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${path} ${width}`).toBe(true);
-			if (process.env.HEADER_SHOTS) await a.screenshot({ path: `${process.env.HEADER_SHOTS}/head-${path === '/' ? 'start' : 'project'}-${width}.png`, clip: { x: 0, y: 0, width, height: 110 } });
+			if (process.env.HEADER_SHOTS) await a.screenshot({ path: `${process.env.HEADER_SHOTS}/bar-${path === '/' ? 'start' : 'project'}-${width}.png`, clip: { x: 0, y: 644, width, height: 200 } });
 		}
 	}
-	// 200 % text at 320 px: the header stays one line, so the page below keeps its room.
+	// 200 % text at 320 px: the keys of the bar stay on the screen.
 	await a.setViewportSize({ width: 320, height: 640 });
 	await a.goto('/');
 	await expect(a.getByRole('navigation', { name: 'Hauptnavigation' }).getByTestId('phone-entry')).toBeVisible();
 	await a.addStyleTag({ content: 'html { font-size: 200% !important; }' });
 	await expect(a.getByTestId('assistant-open-phone')).toHaveAccessibleName('Assistent');
-	expect((await a.getByTestId('app-header').boundingBox())!.height).toBeLessThanOrEqual(97);
 	for (const id of ['assistant-open-phone', 'fab', 'account-menu']) {
 		const box = (await a.getByTestId(id).boundingBox())!;
 		expect(box.x, id).toBeGreaterThanOrEqual(0);

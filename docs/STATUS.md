@@ -1,5 +1,11 @@
 # Status
 
+## 24.12.2026: Am Handy keine Leiste oben (Karte `EFFE3B3A`, f-ec250545; Branch `brain/v2-lists-rework-effe3b3a`; kein Deploy)
+
+- Assistent, „+“ und Konto stehen in der unteren Leiste neben der Sprechtaste (`PhoneDock.svelte`); die Kopfzeile am Handy ist entfernt.
+- Linos übrige Anmerkungen waren schon in main (eckiger Umschalter: #290/#305; vier Bereiche mit Suche: #290/#304).
+- Prüfungen: `web/e2e/lists-design.spec.ts` (320, 360, 390 px: keine Kopfzeile, Tasten mindestens 44 px, nichts überlappt, Reiter ungekürzt, Umschalter eckig).
+
 ## 23.12.2026: Jeder Platz hat im Agenten-Büro eine Figur (Karte `7BBD6482`, f-7ce16daa, PR #310; kein Deploy)
 
 - Server nimmt bis zu 500 Plätze (vorher 24), Nutzlast auf MariaDB `MEDIUMTEXT`, `verdict.waitingSince` wird zu `since`

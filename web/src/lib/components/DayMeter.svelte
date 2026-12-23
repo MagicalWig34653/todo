@@ -36,7 +36,7 @@
 			{#if loaded && day.total}<span class="text-foreground"><span data-testid="day-done">{day.done}</span>&nbsp;{t('day.of', { total: day.total })}</span>
 			{:else if loaded}<span class="text-foreground">{t('day.none')}</span>{/if}
 		</span>
-		<Ticks class="justify-between gap-px [&_i]:h-3.5 [&_i]:w-[3.5px]" count={ticks} {percent} {marks} loading={!loaded} aria-hidden="true" />
+		<Ticks class="justify-between gap-px [&_i]:h-3.5 [&_i]:w-[3.5px] max-[22rem]:[&_i]:w-[2.5px]" count={ticks} {percent} {marks} loading={!loaded} aria-hidden="true" />
 	</div>
 {:else}
 	<div class="device-well flex min-h-0 w-12 flex-1 cursor-default flex-col items-center gap-3 overflow-hidden py-3.5 select-none xl:w-[3.375rem]" role="img" aria-label={label} title={label} data-testid="day-meter">

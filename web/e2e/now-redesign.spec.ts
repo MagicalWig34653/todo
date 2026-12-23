@@ -337,12 +337,10 @@ for (const width of [320, 375]) {
 		expect(small).toEqual([]);
 		await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
 		const last = await boxOf(page.getByTestId('now-project').last());
-		// The last block ends above the bar; the plus button sits in the header and covers nothing (UX step 1).
+		// The last block ends above the bar, which holds the plus button (card EFFE3B3A).
 		const bar = await boxOf(page.getByRole('navigation', { name: 'Hauptnavigation' }));
 		expect(last.y + last.height).toBeLessThanOrEqual(bar.y);
-		const fab = await boxOf(page.getByTestId('fab'));
-		const header = await boxOf(page.getByTestId('app-header'));
-		expect(fab.y + fab.height).toBeLessThanOrEqual(header.y + header.height + 1);
+		await expect(page.getByRole('navigation', { name: 'Hauptnavigation' }).getByTestId('fab')).toBeVisible();
 		await page.setViewportSize(DESKTOP);
 	});
 }

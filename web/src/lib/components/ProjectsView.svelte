@@ -70,7 +70,7 @@
 	<PageHeader title={t('projects.title')} testid="view-heading" />
 
 	<!-- Phone and desktop alike (N2, round 2): without projects one hint with one labelled button; the big "+" in the
-	     phone header creates a task, so it is no first step for a project. -->
+	     phone bar creates a task, so it is no first step for a project. -->
 	{#if workspace.projectsFailed && !workspace.projectsLoaded}
 		<div class="surface-well flex flex-wrap items-center gap-3 rounded-2xl px-4 py-3 text-sm" role="alert" data-testid="projects-failed">
 			<!-- One failure is said once: not again where the message above already says it. -->
