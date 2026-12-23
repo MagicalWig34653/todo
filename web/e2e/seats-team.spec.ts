@@ -3,6 +3,7 @@ import { mkdirSync } from 'node:fs';
 import type { SeatsResponse } from '../src/lib/api';
 import { textContrast } from './support/contrast';
 import { recordPageErrors } from './support/pageErrors';
+import { forgetPages } from './support/device';
 import { signedInPage } from './support/session';
 
 // Card EF38C247, ADR 0049: team members see the seats of the owner, filtered by the server (contracts/seats.yaml 1.1.0).
@@ -310,6 +311,7 @@ test('Vaty: loading, load error with retry, stale note in plain words', async ()
 		await held;
 		await route.continue();
 	});
+	await forgetPages(vaty);
 	await vaty.goto('/seats');
 	await expect(vaty.getByTestId('seats-loading')).toHaveText('Plätze werden geladen …');
 	await shot(vaty, 'vaty-laden-1280-hell');
@@ -318,6 +320,7 @@ test('Vaty: loading, load error with retry, stale note in plain words', async ()
 	await vaty.unroute('**/v1/seats');
 
 	await vaty.route('**/v1/seats', (route) => route.abort());
+	await forgetPages(vaty);
 	await vaty.goto('/seats');
 	await expect(vaty.getByTestId('seats-error')).toContainText('Die Plätze konnten nicht geladen werden.');
 	await shot(vaty, 'vaty-fehler-1280-hell');

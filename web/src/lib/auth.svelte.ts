@@ -1,6 +1,7 @@
 import { api, ApiError, type User } from './api.js';
 import { cardDetail } from './cardDetail.svelte.js';
 import { reviewUndo } from './reviewUndo.svelte.js';
+import { openViews, wipeViews } from './viewCache.js';
 import { workspace } from './workspace.svelte.js';
 import {
 	passkeysSupported,
@@ -34,6 +35,24 @@ function markSession(on: boolean): void {
 	}
 }
 
+/** Who used this browser last: their device copy is shown while the session is still being checked (card 2ECC9F8C). */
+const LAST_USER = 'todo.lastUser';
+function lastUser(): User | null {
+	try {
+		return JSON.parse(localStorage.getItem(LAST_USER) ?? 'null') as User | null;
+	} catch {
+		return null;
+	}
+}
+function rememberUser(user: User | null): void {
+	try {
+		if (user) localStorage.setItem(LAST_USER, JSON.stringify(user));
+		else localStorage.removeItem(LAST_USER);
+	} catch {
+		/* storage blocked: no instant start next time */
+	}
+}
+
 class AuthState {
 	#user = $state<User | null>(null);
 	/** Every change of the signed-in account (sign-out, switch, expiry) drops the previous account's client data. */
@@ -45,10 +64,19 @@ class AuthState {
 			workspace.reset();
 			reviewUndo.clear();
 			cardDetail.reset();
+			if (!next && this.#user) void wipeViews();
 		}
 		this.#user = next;
 	}
 	ready = $state(false);
+
+	/** Signed in (again): from here on the pages are kept on the device for this account. */
+	private async signedIn(user: User) {
+		this.user = user;
+		markSession(true);
+		rememberUser(user);
+		await openViews(user.id);
+	}
 
 	async restore() {
 		// A returning browser starts the workspace reads together with the session check instead of one round trip later.
@@ -56,14 +84,33 @@ class AuthState {
 		// The session check goes out first (a browser may only run a few requests per host at once), the reads follow in the same tick.
 		const session = api.me();
 		if (hint) workspace.prime();
+		const known = hint ? lastUser() : null;
+		if (known) {
+			// The pages of last time are on screen before the server has said anything; a refused session removes them.
+			this.user = known;
+			await openViews(known.id);
+			workspace.restore();
+			this.ready = true;
+		}
 		try {
-			this.user = await session;
-			markSession(true);
+			const user = await session;
+			if (known?.id !== user.id) await this.signedIn(user);
+			else {
+				// Unchanged: keep the object, or everything keyed on the account would read a second time.
+				if (JSON.stringify(user) !== JSON.stringify(known)) this.user = user;
+				markSession(true);
+				rememberUser(user);
+			}
 			if (this.user && hint) workspace.primeTasks();
 		} catch (e) {
 			if (!(e instanceof ApiError)) throw e;
-			this.user = null;
-			markSession(false);
+			// No network: the pages of last time stay.
+			if (!(known && e.status === 0)) {
+				this.user = null;
+				markSession(false);
+				rememberUser(null);
+				await wipeViews();
+			}
 		}
 		this.ready = true;
 	}
@@ -79,13 +126,11 @@ class AuthState {
 		}
 		if (!credential) throw new PasskeyError('passkey_cancelled');
 		const session = await api.loginFinish(challengeID, serializeAuthentication(credential as PublicKeyCredential));
-		this.user = session.user;
-		markSession(true);
+		await this.signedIn(session.user);
 	}
 
 	async loginWithPassword(username: string, password: string) {
-		this.user = (await api.passwordLogin(username, password)).user;
-		markSession(true);
+		await this.signedIn((await api.passwordLogin(username, password)).user);
 	}
 
 	async registerWithPasskey(token: string, displayName: string, passkeyName?: string) {
@@ -103,8 +148,7 @@ class AuthState {
 			serializeRegistration(credential as PublicKeyCredential),
 			passkeyName || undefined
 		);
-		this.user = session.user;
-		markSession(true);
+		await this.signedIn(session.user);
 	}
 
 	async logout() {
@@ -112,6 +156,9 @@ class AuthState {
 			await api.logout();
 		} finally {
 			this.user = null;
+			markSession(false);
+			rememberUser(null);
+			await wipeViews();
 		}
 	}
 }

@@ -219,7 +219,7 @@
 							{#each c.attachments as a (a.id)}
 								<Button variant="ghost" onclick={() => (viewing = a)} aria-label={`${t('files.view')}: ${a.filename}`} class={['h-auto max-w-full shrink justify-start gap-2 overflow-hidden rounded-2xl p-1.5 pe-3 text-start font-medium whitespace-normal [overflow-wrap:anywhere]', mine ? 'bg-primary text-primary-foreground hover:bg-primary hover:text-primary-foreground rounded-br-md' : 'surface-module rounded-bl-md'].join(' ')}>
 									{#if a.mediaType.startsWith('image/')}
-										<img src={api.attachmentPreviewURL(a.id)} alt={a.filename} loading="lazy" class="size-16 shrink-0 rounded-lg object-cover" />
+										<img src={api.attachmentThumbURL(a.id)} alt={a.filename} loading="lazy" class="size-16 shrink-0 rounded-lg object-cover" />
 									{:else}
 										<Paperclip class="size-4 shrink-0" aria-hidden="true" />
 									{/if}

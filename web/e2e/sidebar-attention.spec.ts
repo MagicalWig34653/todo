@@ -123,6 +123,9 @@ async function expectBottomFree(p: Page) {
  * the tooltip and for the screen reader). The marks stay whole, everything in one line.
  */
 async function expectCrowdedRowFits(p: Page, name: string, owner: string) {
+	// A row painted from the last view is completed by the fresh answer: wait for all of its parts.
+	for (const part of ['project-name', 'shared-marker', 'project-attention', 'project-count'])
+		await expect(projectRow(p, name).locator('xpath=..').getByTestId(part).first()).toBeAttached();
 	const box = await projectRow(p, name).evaluate((b) => {
 		const r = (s: string) => b.parentElement!.querySelector(s)!.getBoundingClientRect();
 		const el = b.querySelector('[data-testid=project-name]')!;

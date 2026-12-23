@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { expect, test, type Browser, type Page } from './support/systemprotokolle';
 import { signedInPage } from './support/session';
 import { recordPageErrors } from './support/pageErrors';
+import { forgetPages } from './support/device';
 import { waitForStableVisuals } from './support/visuals';
 import { chooseMode, openView } from './support/project';
 
@@ -459,6 +460,8 @@ test('card details and saved filters: loading and failing are said, retry works'
 		if (route.request().method() === 'GET' && failFilters) return route.fulfill({ status: 500, contentType: 'application/json', body: '{"error":"boom"}' });
 		return route.continue();
 	});
+	// A device that has not seen the page: otherwise the last state is on screen without a placeholder.
+	await forgetPages(anna);
 	await anna.goto(`/project/${projectID}/overview?who=me`);
 	// still loading: neither cards nor "no hit" nor a count
 	await expect(anna.getByTestId('of-details-state')).toContainText('Daten für die Zuständigkeit werden geladen');
