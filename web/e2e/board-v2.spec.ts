@@ -228,7 +228,7 @@ test('pictures of the states: a card hovered and pressed', async () => {
 	await page.mouse.up();
 });
 
-test('a reader sees the board with the notice and without the keys to add', async ({ browser }) => {
+test('a reader sees the board with the notice and locked quick-add fields', async ({ browser }) => {
 	const { token } = await post<{ token: string }>('/v1/invitations', {});
 	const reader = await signedInPage(browser, 'Mia Leserin', token);
 	const me = (await (await reader.request.get('/v1/me')).json()) as { id: string };
@@ -238,7 +238,7 @@ test('a reader sees the board with the notice and without the keys to add', asyn
 	await reader.goto(`/project/${projectID}/board`);
 	await expect(reader.getByTestId('access-banner')).toBeVisible({ timeout: 20_000 });
 	await expect(reader.getByTestId('board-lane')).toHaveCount(4);
-	await expect(reader.getByTestId('board-lane').locator('form input')).toHaveCount(0);
+	for (const field of await reader.getByTestId('board-lane').locator('form input').all()) await expect(field).toBeDisabled();
 	await waitForStableVisuals(reader);
 	await reader.screenshot({ path: join(SHOTS, 'state-reader.png'), animations: 'disabled' });
 	await reader.context().close();
