@@ -2,8 +2,9 @@
 	import { api, type AssistantAdminOverview } from '#lib/api.js';
 	import { attempt } from '#lib/notice.svelte.js';
 	import { t } from '#lib/i18n/index.js';
-	import { Card } from '#lib/components/ui/card/index.js';
+	import { Status } from '#lib/components/ui/status/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
+	import { Card } from '#lib/components/ui/card/index.js';
 
 	/** "Bei Lino anfragen" in "Für dich › Braucht dich" (concept 10.7): decide in one tap, same calls as Verwaltung › Assistent. */
 	let { item, ondone }: { item: AssistantAdminOverview['requests'][number]; ondone: (id: string) => void } = $props();
@@ -17,9 +18,9 @@
 	}
 </script>
 
-<Card class="flex flex-wrap items-center gap-x-3 gap-y-2 p-3" data-testid="assistant-ask">
+<Card class="flex flex-wrap items-center gap-x-3 gap-y-2" data-testid="assistant-ask">
 	<div class="min-w-48 flex-1 basis-48">
-		<p class="label-mono">{t('assistantChat.ask.kind')}</p>
+		<Status state="waiting" class="mb-1">{t('assistantChat.ask.kind')}</Status>
 		<p class="text-sm font-semibold break-words">{t('assistantChat.ask.title', { name: item.name })}</p>
 	</div>
 	<div class="flex flex-wrap gap-2">

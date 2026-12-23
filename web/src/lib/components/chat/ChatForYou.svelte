@@ -17,7 +17,7 @@
 		<h4 id="chat-for-you-title" class="label-mono">{t('chat.forYou.title', { count: items.length })}</h4>
 		<p class="text-muted-foreground -mt-1 text-xs">{t('chat.forYou.explain')}</p>
 		{#each items as e (`${e.projectID}:${e.key}`)}
-			<Card class="flex flex-wrap items-center gap-x-3 gap-y-2 p-3" data-testid="chat-for-you-item">
+			<Card class="flex flex-wrap items-center gap-x-3 gap-y-2" data-testid="chat-for-you-item">
 				<div class="min-w-0 flex-1">
 					<p class="flex flex-wrap items-center gap-2 text-sm font-semibold">
 						<span class="min-w-0 break-words">{e.title}</span>
