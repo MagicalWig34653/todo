@@ -70,6 +70,14 @@ test('the card window is built from catalog blocks', async () => {
 	await expect(dialog().getByTestId('card-side').locator('[data-slot="card"]').first()).toBeVisible();
 });
 
+test('progress is in view without scrolling or unfolding', async () => {
+	for (const [width, height] of [[1280, 900], [390, 844]] as const) {
+		await page.setViewportSize({ width, height });
+		await open();
+		await expect(dialog().getByTestId('card-progress'), `${width} px`).toBeInViewport({ ratio: 1 });
+	}
+});
+
 test('attachments open in the file viewer', async () => {
 	await open();
 	await dialog().getByTestId('file-open').first().click();
