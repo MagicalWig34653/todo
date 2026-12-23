@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { BoardResponse, Task } from '../src/lib/api';
-import { applyMove, projectColor, reorderKeys, snippet, toLanes } from '../src/lib/boardLogic';
+import { applyMove, projectColor, reorderKeys, snippet, toLanes, answerableQuestion, cardDate } from '../src/lib/boardLogic';
 
 const task = (id: string, status: Task['status'] = 'open', columnID: string | null = null): Task => ({
 	id, projectID: 'p', title: id, description: '', status, version: 1, columnID, boardPosition: 0
@@ -58,5 +58,37 @@ describe('helpers', () => {
 	it('shortens descriptions to the first line', () => {
 		expect(snippet('eins\nzwei')).toBe('eins');
 		expect(snippet('x'.repeat(200), 10)).toHaveLength(10);
+	});
+});
+
+describe('question key on a board card', () => {
+	const open = { id: 'q1', assigneeID: null };
+	const mine = { id: 'q2', assigneeID: 'me' };
+	const other = { id: 'q3', assigneeID: 'someone' };
+	const task = { status: 'open' as const };
+
+	it('offers the first question that is mine or unassigned', () => {
+		expect(answerableQuestion(task, [other, mine], 'me', 'comment')?.id).toBe('q2');
+		expect(answerableQuestion(task, [open], 'me', 'edit')?.id).toBe('q1');
+	});
+	it('offers nothing to readers, on done tasks, or for another person', () => {
+		expect(answerableQuestion(task, [open], 'me', 'read')).toBeUndefined();
+		expect(answerableQuestion({ status: 'done' }, [open], 'me', 'manage')).toBeUndefined();
+		expect(answerableQuestion(task, [other], 'me', 'manage')).toBeUndefined();
+	});
+});
+
+describe('due date on a board card', () => {
+	const now = new Date(2026, 11, 22, 9, 0);
+	const iso = (y: number, m: number, d: number) => new Date(y, m, d, 13, 0).toISOString();
+
+	it('is day and month, also across the turn of the year', () => {
+		expect(cardDate(iso(2026, 11, 28), now)).toBe('28. Dez., 13:00');
+		expect(cardDate(iso(2027, 0, 2), now)).toBe('2. Jan., 13:00');
+	});
+	it('says today in words and names the year only when it is far off', () => {
+		expect(cardDate(iso(2026, 11, 22), now)).toBe('Heute, 13:00');
+		expect(cardDate(iso(2027, 9, 3), now)).toBe('3. Okt. 2027, 13:00');
+		expect(cardDate(iso(2025, 11, 2), now)).toBe('2. Dez. 2025, 13:00');
 	});
 });

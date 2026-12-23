@@ -3,7 +3,7 @@
 	import { onDestroy, onMount, untrack } from 'svelte';
 	import { sameList, startLiveRefresh } from '#lib/liveRefresh.js';
 	import { forgetView, rememberView, seenView, viewStamp } from '#lib/viewCache.js';
-	import { api, ApiError, type BoardResponse, type Project, type ProjectMode, type Task } from '#lib/api.js';
+	import { api, ApiError, type BoardResponse, type CommandCard, type Project, type ProjectMode, type Task } from '#lib/api.js';
 	import type { DeployTarget } from '#lib/deploy.js';
 	import { type Display, type Grouping, type Sort } from '#lib/listLogic.js';
 	import { PROJECT_COLORS } from '#lib/boardLogic.js';
@@ -26,7 +26,7 @@
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
 	import { Select } from '#lib/components/ui/select/index.js';
 	import { cardDetail } from '#lib/cardDetail.svelte.js';
-	import { mineOnly } from '#lib/assignment.js';
+	import { MAX_LIST_LIMIT, mineOnly } from '#lib/assignment.js';
 	import { auth } from '#lib/auth.svelte.js';
 	import Dialog from './app/Dialog.svelte';
 	import MenuItem from './app/MenuItem.svelte';
@@ -198,6 +198,7 @@
 		}
 		if (JSON.stringify(board) !== JSON.stringify(b)) board = b;
 		keep(id, stamp);
+		if (tab === 'tasks') void loadCards();
 	}
 	onMount(() => startLiveRefresh(refreshQuiet, { guardEditing: true }));
 	$effect(() => {
@@ -216,6 +217,8 @@
 		loaded = !!seen;
 		loadFailed = false;
 		tasks = seen?.tasks ?? [];
+		cards = {};
+		cardsFailed = false;
 		board = seen?.board ?? null;
 		labelsByTask = seen?.labelsByTask ?? {};
 		editingTitle = false;
@@ -235,6 +238,32 @@
 	const done = $derived(loaded ? doneSummary(tasks) : '');
 	const waiting = $derived(waitingForYou(workspace.projectAttention.get(project.id)));
 	const listTasks = $derived(onlyMine ? mineOnly(tasks, auth.user?.id, added) : tasks);
+
+	// ---- progress and questions on the board cards ---------------------------------------------------------------
+	/** Per task, from the command center; read after the first content and only for the task views. */
+	let cards = $state<Record<string, CommandCard>>({});
+	let seqCards = 0;
+	/** Said on the page: without this the board would look as if nothing waited. */
+	let cardsFailed = $state(false);
+	async function loadCards() {
+		const my = ++seqCards;
+		const id = project.id;
+		await api.whenQuiet();
+		if (my !== seqCards || id !== project.id || tab !== 'tasks') return;
+		try {
+			const center = await api.commandCenter({ scope: 'project', projectID: id, view: 'list', includeSubtasks: true, includeSubprojects: false, limit: MAX_LIST_LIMIT });
+			if (my !== seqCards || id !== project.id) return;
+			const next = Object.fromEntries((center.items ?? []).map((c) => [c.task.id, c]));
+			if (JSON.stringify(next) !== JSON.stringify(cards)) cards = next;
+			cardsFailed = false;
+		} catch {
+			if (my === seqCards && id === project.id) cardsFailed = true;
+		}
+	}
+	$effect(() => {
+		void tasks;
+		if (loaded && tab === 'tasks') untrack(() => void loadCards());
+	});
 
 	// ---- display (per project and account, server-side via /v1/me/project-prefs) --------------------------------
 	const display = $derived<Display>(workspace.displayOf(project.id));
@@ -530,6 +559,13 @@
 	</div>
 	{/if}
 
+	{#if cardsFailed && tab === 'tasks'}
+		<div class="text-muted-foreground mb-3 flex flex-wrap items-center gap-2 text-sm" role="status" data-testid="cards-failed">
+			<span>{t('project.cardsFailed')}</span>
+			<Button variant="outline" size="sm" onclick={() => void loadCards()}>{t('common.retry')}</Button>
+		</div>
+	{/if}
+
 	{#key `${tab === 'deploy' ? 'deploy' : tab === 'chat' ? 'chat' : management && tab === 'overview' ? 'overview' : graphOpen ? 'graph' : display.view}`}
 	<div class="motion-view" data-testid="project-content">
 	{#if tab === 'chat'}
@@ -542,7 +578,7 @@
 		<TaskGraph {project} />
 	{:else if display.view === 'board'}
 		{#if board}
-			<ProjectBoard {project} {board} {tasks} {onlyMine} {added} oncreated={keepVisible} {labelsByTask} showDone={display.showDone} {reload} onopen={(task, siblings) => cardDetail.open({ type: 'task', id: task.id }, (siblings ?? [task]).map((x) => ({ type: 'task' as const, id: x.id })))} />
+			<ProjectBoard {project} {board} {tasks} {cards} {onlyMine} {added} oncreated={keepVisible} {labelsByTask} showDone={display.showDone} {reload} onopen={(task, siblings) => cardDetail.open({ type: 'task', id: task.id }, (siblings ?? [task]).map((x) => ({ type: 'task' as const, id: x.id })))} />
 		{:else}
 			{#if !loadFailed}<CardSkeleton variant="board" />{/if}
 		{/if}
