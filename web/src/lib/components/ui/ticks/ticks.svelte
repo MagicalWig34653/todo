@@ -13,6 +13,7 @@
 		vertical = false,
 		loading = false,
 		marks = {},
+		ink = false,
 		class: className,
 		...rest
 	}: HTMLAttributes<HTMLDivElement> & {
@@ -21,6 +22,8 @@
 		vertical?: boolean;
 		loading?: boolean;
 		marks?: Record<number, 'signal' | 'alert'>;
+		/** Filled ticks in text colour instead of the accent, where colour already means a state (project rows). */
+		ink?: boolean;
 	} = $props();
 
 	const filled = $derived(filledDots(percent, count));
@@ -41,7 +44,7 @@
 			class={[
 				'tick block shrink rounded-[2px]',
 				vertical ? 'h-1 min-h-px w-6' : 'h-[17px] w-1',
-				loading ? ['busy-pending bg-dot-off', vertical ? 'scale-x-50' : 'scale-y-50'] : marks[i] === 'signal' ? 'bg-signal' : marks[i] === 'alert' ? 'bg-alert' : i < filled ? ['bg-ui-accent', vertical ? 'scale-x-[1.08]' : 'scale-y-[1.08]'] : 'bg-dot-off'
+				loading ? ['busy-pending bg-dot-off', vertical ? 'scale-x-50' : 'scale-y-50'] : marks[i] === 'signal' ? 'bg-signal' : marks[i] === 'alert' ? 'bg-alert' : i < filled ? [ink ? 'bg-tick-on' : 'bg-ui-accent', vertical ? 'scale-x-[1.08]' : 'scale-y-[1.08]'] : 'bg-dot-off'
 			]}
 			style:--i={i}
 			data-on={!loading && i < filled ? '' : undefined}

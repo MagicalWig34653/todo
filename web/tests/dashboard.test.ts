@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { t } from '../src/lib/i18n/index.js';
-import { DEFAULT_LAYOUT, doneHistory, doneTasksKey, mergeLayout, moveWidget, resizeWidget, toggleWidget } from '../src/lib/dashboard.js';
+import { DEFAULT_LAYOUT, doneChart, doneHistory, doneTasksKey, mergeLayout, moveWidget, resizeWidget, toggleWidget } from '../src/lib/dashboard.js';
 
 const ids = (layout: { id: string }[]) => layout.map((w) => w.id);
 
 describe('dashboard layout', () => {
 	it('falls back to the default order without a stored layout; the greeting is not a movable widget', () => {
-		expect(ids(mergeLayout(undefined))).toEqual(['openTasks', 'projects', 'nextDone', 'dueThisWeek', 'activity', 'utilization', 'flow']);
+		expect(ids(mergeLayout(undefined))).toEqual(['openTasks', 'projects', 'forYou', 'nextDone', 'dueThisWeek', 'activity', 'utilization', 'flow']);
 		expect(mergeLayout(null)).toEqual(DEFAULT_LAYOUT);
 	});
 
@@ -17,7 +17,7 @@ describe('dashboard layout', () => {
 			{ id: 'somethingElse', visible: true, size: 'small' },
 			{ id: 'flow', visible: true, size: 'large' }
 		]);
-		expect(ids(merged)).toEqual(['activity', 'flow', 'openTasks', 'projects', 'nextDone', 'dueThisWeek', 'utilization']);
+		expect(ids(merged)).toEqual(['activity', 'flow', 'openTasks', 'projects', 'forYou', 'nextDone', 'dueThisWeek', 'utilization']);
 		expect(merged[0]).toEqual({ id: 'activity', visible: false, size: 'medium' });
 	});
 
@@ -35,8 +35,8 @@ describe('dashboard layout', () => {
 
 describe('next milestone wording', () => {
 	it('names a single task in the singular', () => {
-		expect(t(doneTasksKey(1), { done: 0, total: 1 })).toBe('0 von 1 Aufgabe erledigt');
-		expect(t(doneTasksKey(3), { done: 2, total: 3 })).toBe('2 von 3 Aufgaben erledigt');
+		expect(t(doneTasksKey(1), { done: 0, total: 1 })).toBe('0 von 1 Aufgabe im Meilenstein erledigt');
+		expect(t(doneTasksKey(3), { done: 2, total: 3 })).toBe('2 von 3 Aufgaben im Meilenstein erledigt');
 	});
 });
 
@@ -57,5 +57,25 @@ describe('done tasks history', () => {
 		expect(year.series).toHaveLength(52);
 		expect(year.series.slice(-2)).toEqual([2, 4]);
 		expect(doneHistory([], 'month')).toEqual({ series: [], total: 0, change: null });
+	});
+});
+
+describe('the chart of finished tasks', () => {
+	const day = new Date(2026, 11, 23);
+	const perDay = [...Array(358).fill(0), 1, 2, 3, 4, 5, 6, 7];
+
+	it('carries late entries, what is planned after today and dates under the axis', () => {
+		const chart = doneChart(perDay, perDay.map((v) => (v === 7 ? 2 : 0)), [1, 0, 2, 5], 'week', day);
+		expect(chart.late).toEqual([0, 0, 0, 0, 0, 0, 2]);
+		expect(chart.planned).toEqual([1, 0, 2]);
+		expect(chart.labels).toEqual(['17. Dez.', '20. Dez.', '23. Dez.', '26. Dez.']);
+	});
+
+	it('sums the planned days to weeks for the year', () => {
+		expect(doneChart(perDay, [], Array(63).fill(1), 'year', day).planned).toEqual(Array(8).fill(7));
+	});
+
+	it('shows no planned or late dots when the server sends none', () => {
+		expect(doneChart(perDay, [], [], 'month', day)).toMatchObject({ late: [], planned: [] });
 	});
 });
