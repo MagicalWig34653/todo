@@ -4,7 +4,9 @@
 
 - Neu: Projektkopf mit Stand-Zeile („13 von 20 Aufgaben erledigt · 1 Frage an dich“) und großem Titel; Ansicht Liste/Board/Graph als Umschalter im Kopf (nicht mehr im Menü „Anzeige“). Projekt-Chat und Assistent nutzen nur Katalog-Bausteine.
 - Prüfungen: `web/tests/project-head.test.ts`, `web/tests/catalog-rules.test.ts` (Seiten ergänzt), `web/e2e/project-head.spec.ts`; Rot-Belege `docs/belege/project-head-red.txt`, `project-head-e2e-red.txt`.
-- Offen: Farbwerte (Orange, Ampel) kommen mit `tokens.css` aus der Katalog-Session; `Segmented` kann noch keine Reiter mit Zähler (Projektreiter deshalb aus `Button`).
+- Stand 23.12. 08:45: PR #276 offen, CI grün, **nicht gemergt**. E2E grün vor dem letzten Einmergen von `main`: project-head, project-chat, assistant, assistant-chat, assistant-off, menus-and-modes, task-graph, project-tabs.
+- Offen vor dem Merge: E2E auf dem Stand nach dem letzten Einmergen, übrige Specs mit Projektseite und die volle Suite (Warteschlange für schwere Läufe ließ keinen Platz zu); Bilder neu erzeugen (die vorhandenen zeigen noch den blauen Akzent).
+- Katalog fehlt: `Segmented` kann keine Reiter mit Zähler (Projektreiter deshalb aus `Button`), `PageHeader` keinen umbenennbaren Titel.
 
 ## 23.12.2026: Nachbesserung nach Abnahme zu `06072E95` (f-e3ae8c78, Branch `brain/v2-reports`; kein Deploy)
 
