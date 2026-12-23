@@ -1,0 +1,91 @@
+name: E2E branch (temporary, BAF8C338)
+
+# Temporary: full browser E2E and pictures for PR 276, removed before the merge. The branch changes only web/ and docs/,
+# so the backend image of the main commit it contains plus the web build of this commit is the final state.
+on:
+  push:
+    branches: [brain/v2-project-head]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: read
+
+concurrency:
+  group: e2e-branch-baf8c338
+  cancel-in-progress: true
+
+env:
+  BASE: '017aae8'
+
+jobs:
+  e2e:
+    name: ${{ matrix.shard }}
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ['0', '1', '2', '3', '4', '5', 'pictures']
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 0
+      - name: Backend of the base commit equals this commit
+        run: git diff --exit-code --stat "$BASE" HEAD -- Sources Package.swift Package.resolved Dockerfile
+      - uses: docker/login-action@74a5d142397b4f367a81961eba4e8cd7edddf772 # v3.4.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Pull the backend image of the base commit
+        run: |
+          echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}-backend:sha-$BASE" >> "$GITHUB_ENV"
+          for _ in $(seq 1 60); do docker pull -q "ghcr.io/${GITHUB_REPOSITORY,,}-backend:sha-$BASE" && exit 0; sleep 30; done
+          exit 1
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Build the web app of this commit
+        working-directory: web
+        run: npm ci --no-audit --no-fund && npm run build
+      - name: Install Playwright browsers
+        working-directory: web
+        run: npx playwright install --with-deps chromium firefox webkit
+      - name: Run the specs
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: |
+          export E2E_WEB_ROOT="$PWD/web/build"
+          if [ "$SHARD" = pictures ]; then
+            PROJECT_HEAD_SHOTS=1 scripts/e2e-ci.sh "$IMAGE" project-head:chromium project-chat:chromium assistant:chromium assistant-chat:chromium || status=$?
+            mkdir -p "$RUNNER_TEMP/shots"
+            git status --porcelain -uall docs/screenshots | cut -c4- | while read -r f; do cp --parents "$f" "$RUNNER_TEMP/shots"; done
+            exit "${status:-0}"
+          fi
+          # The full list exactly as e2e-ci.sh builds it without arguments, split into six shards.
+          eval "$(sed -n '/^MULTI=/,/^ADVISORY=/p' scripts/e2e-ci.sh)"
+          list="$(eval "$(sed -n '/^if \[ \$# -eq 0 \]; then$/,/^fi$/p' scripts/e2e-ci.sh | sed 's|"$(dirname "$0")"|scripts|')"; printf '%s\n' "$@")"
+          entries="$(echo "$list" | awk -F: 'NF==2{n=split($2,b,",");for(i=1;i<=n;i++)print $1":"b[i]}')"
+          echo "full list: $(echo "$entries" | wc -l) runs"
+          # shellcheck disable=SC2046
+          scripts/e2e-ci.sh "$IMAGE" $(echo "$entries" | awk -v s="$SHARD" '(NR-1)%6==s')
+      - name: Deploy tab against disposable SFTP and PHP servers
+        if: matrix.shard == '0' && !cancelled()
+        run: E2E_IMAGE="$IMAGE" E2E_WEB_ROOT="$PWD/web/build" scripts/deploy-variant-a-e2e.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: matrix.shard == 'pictures' && !cancelled()
+        with:
+          name: project-head-pictures
+          path: ${{ runner.temp }}/shots
+          retention-days: 14
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: failure()
+        continue-on-error: true
+        with:
+          name: playwright-results-${{ matrix.shard }}
+          path: web/test-results
+          if-no-files-found: ignore
+          retention-days: 3
