@@ -1,4 +1,6 @@
 import { api, ApiError, type Preferences } from './api.js';
+import { mergeLayout } from './dashboard.js';
+import { rememberView, viewStamp } from './viewCache.js';
 
 /** `light` is the grey standard design, `cream` the warm extra one; `system` picks grey by day and dark otherwise. */
 export type ThemeMode = 'system' | 'light' | 'cream' | 'dark';
@@ -135,6 +137,7 @@ class Theme {
 		this.init();
 		this.account = accountID;
 		let remote: Preferences;
+		const stamp = viewStamp();
 		try {
 			remote = await api.getPreferences();
 		} catch {
@@ -142,6 +145,8 @@ class Theme {
 			return;
 		}
 		if (this.account !== accountID) return;
+		// The overview's arrangement comes with the same answer, so reading the pages ahead does not ask a second time.
+		rememberView('dashboard:layout', mergeLayout(remote.dashboard?.widgets), stamp);
 		const owner = read(K.owner);
 		const pending = read(K.pending) === accountID;
 		const neverSet = !remote.revision;
