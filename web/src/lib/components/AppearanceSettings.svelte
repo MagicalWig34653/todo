@@ -2,6 +2,7 @@
 	import { onMount } from 'svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
+	import { Segmented } from '#lib/components/ui/segmented/index.js';
 	import { t, type MessageKey } from '#lib/i18n/index.js';
 	import { theme, type ThemeMode } from '#lib/theme.svelte.js';
 	import Panel from './app/Panel.svelte';
@@ -10,7 +11,6 @@
 	// another device may have changed the account's values since this session was loaded
 	onMount(() => void theme.refresh());
 
-	const seg = 'min-h-9 flex-1 rounded-md px-3 text-sm font-medium transition-colors aria-checked:bg-ui-accent aria-checked:text-ui-accent-foreground hover:bg-accent aria-checked:hover:bg-ui-accent';
 </script>
 
 <Panel title={t('appearance.title')} description={t('appearance.description')}>
@@ -19,20 +19,20 @@
 			{t(`appearance.sync.${theme.sync}` as MessageKey)}
 		</p>
 
-		<div class="flex flex-col gap-2">
-			<h4 class="text-sm font-medium">{t('appearance.mode')}</h4>
-			<!-- Four choices do not fit one line on a phone: two by two there. -->
-			<div class="bg-muted grid grid-cols-2 gap-1 rounded-lg p-1 sm:flex" role="radiogroup" aria-label={t('appearance.mode')}>
-				{#each modes as m (m)}
-					<button type="button" role="radio" class={seg} aria-checked={theme.mode === m} data-testid="mode-{m}" onclick={() => theme.setMode(m)}>
-						{t(`appearance.mode.${m}` as MessageKey)}
-					</button>
-				{/each}
-			</div>
+		<div class="@container flex flex-col gap-2">
+			<h4 class="label-mono">{t('appearance.mode')}</h4>
+			<Segmented
+				class="w-full @min-[30rem]:w-fit"
+				wrap
+				label={t('appearance.mode')}
+				value={theme.mode}
+				options={modes.map((m) => ({ value: m, label: t(`appearance.mode.${m}` as MessageKey), testid: `mode-${m}` }))}
+				onchange={(m) => theme.setMode(m)}
+			/>
 		</div>
 
 		<div class="flex flex-col gap-2">
-			<h4 class="text-sm font-medium">{t('appearance.transparency')}</h4>
+			<h4 class="label-mono">{t('appearance.transparency')}</h4>
 			<label class="flex items-center gap-3 text-sm">
 				<Checkbox
 					checked={theme.transparency === 'reduced'}

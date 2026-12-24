@@ -19,7 +19,7 @@ const FOR_YOU = [
 const files = (dir: string) => (readdirSync(new URL(dir, src)) as string[]).filter((f) => f.endsWith('.svelte')).map((f) => dir + f);
 // Settings, teams, sharing and access (card D4415A81). AppearanceSettings follows once the overview branch is merged.
 const SETTINGS_PAGES = [
-	'SettingsView', 'AccessOverview', 'TeamsView', 'SharingPanel', 'NotificationSettings', 'EmailSettings', 'OAuthGrants'
+	'SettingsView', 'AccessOverview', 'TeamsView', 'SharingPanel', 'NotificationSettings', 'EmailSettings', 'OAuthGrants', 'AppearanceSettings'
 ]
 	.map((name) => `lib/components/${name}.svelte`)
 	.concat(
@@ -27,6 +27,8 @@ const SETTINGS_PAGES = [
 	);
 const REBUILT = [
 	'routes/catalog/+page.svelte',
+	// Settings, appearance (card 0CD494CB).
+	'lib/components/AppearanceSettings.svelte',
 	'lib/components/LoginView.svelte',
 	'lib/components/app/AuthShell.svelte',
 	'lib/components/app/AuthNote.svelte',

@@ -1340,7 +1340,7 @@ test('appearance settings persist locally and in the account', async () => {
 	// On a phone every colour scheme stays inside its frame.
 	const desktop = page.viewportSize()!;
 	await page.setViewportSize({ width: 360, height: 780 });
-	expect(await page.getByRole('radiogroup').filter({ has: page.getByTestId('mode-dark') }).evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+	expect(await page.getByRole('group', { name: 'Farbschema' }).filter({ has: page.getByTestId('mode-dark') }).evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
 	await page.setViewportSize(desktop);
 
 	await page.getByTestId('mode-dark').click();

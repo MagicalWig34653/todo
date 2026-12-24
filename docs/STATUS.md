@@ -351,6 +351,7 @@ Karte `3C7CD471`, f-74f1adb9, Branch `k8/regelwerk-konzept`. Nur Konzept: `docs/
 
 - Neue Farben, Schriften (Geist, Geist Mono, Doto, selbst ausgeliefert) und Grundbausteine wirken in allen Bereichen der PWA. Regeln: [GESTALTUNG.md](GESTALTUNG.md), Bereichsaufträge: [karten.md](konzepte/todolino-gestaltung/karten.md) (in Todolino noch anzulegen).
 - Tests: `web/tests/design-tokens.test.ts`, `dot-meter.test.ts` zuerst rot ([Beleg](belege/design-grundlage-rot.txt)), dann grün; E2E `web/e2e/design-foundation.spec.ts`.
+- 24.12. Nachbesserung nach Abnahme (PR 339): Grundlage ist durch v2 abgelöst; offene Befunde gegen main geprüft. Behoben: Farbschema nutzt den Katalog-Umschalter (bricht bei wenig Platz um), Kürzel 11 px (Karte 0CD494CB). Hauptkarte E2CFB669 (`orch/todolino-app-design`) mit den Bereichskarten angelegt.
 - Offen: Unterkarten je Bereich; Apple-App danach.
 
 ## 22.12.2026: PWA-Projekt-Chat zeigt „erledigt“ nur einmal je Karte (Karte `6CE66748`, f-e04943fc, Branch `brain/chat-done-line-6ce66748`; kein Deploy)
