@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { textContrast } from './support/contrast';
 import { signedInPage } from './support/session';
 import { chooseMode, openView } from './support/project';
+import { openFolder } from './support/deploy-folder';
 
 const sftpPort = process.env.E2E_VARIANT_SFTP_PORT;
 const site = process.env.E2E_VARIANT_SITE;
@@ -114,6 +115,7 @@ test('testSelectedNewFileIsUploaded: transfer the selected PHP files and undo a 
 		await refresh.click();
 		await expect(view.getByTestId('deploy-sync-source')).toHaveText('Lokal: GitHub alice/site, formular');
 		const row = view.locator('[data-testid="deploy-sync-file"][data-path="bewerbung-form/dialog.php"]');
+		await openFolder(view, 'bewerbung-form');
 		await expect(row).toBeVisible();
 		await capture('formular-frei');
 		await expect(view).not.toContainText('Benötigt auf dem Server');
@@ -148,6 +150,7 @@ test('testSelectedNewFileIsUploaded: transfer the selected PHP files and undo a 
 		pendingCompare.resolve();
 	}
 	await expect(loading).toHaveCount(0);
+	await openFolder(view, 'z');
 	await expect(dependency).toHaveAttribute('data-status', 'new');
 	await expect(dependency).toContainText('Geändert am');
 	const exclusions = view.getByText('1 Datei ausgeschlossen', { exact: true });

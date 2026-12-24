@@ -9,6 +9,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { waitForStableVisuals } from './support/visuals';
 import { openView } from './support/project';
+import { openFolder } from './support/deploy-folder';
 
 // Deploy targets in the PWA, phase 1b (card 354ADE12, contracts/deploy.yaml): persons create, edit and delete targets, confirm the
 // SFTP host key and look at the read-only sync view (file tree with status). The compared state comes from GitHub (card A291CAB7),
@@ -353,6 +354,7 @@ test('real SFTP server and GitHub: confirm the host key, test, and compare with 
 	await compareBranch('main');
 	await sync.getByTestId('deploy-filter-same').click();
 	await expect(sync.locator('[data-testid="deploy-sync-file"][data-path="index.php"]')).toHaveAttribute('data-status', 'same');
+	await openFolder(sync, 'css');
 	await expect(sync.locator('[data-testid="deploy-sync-file"][data-path="css/app.css"]')).toHaveAttribute('data-status', 'same');
 	await expect(sync.locator('[data-testid="deploy-sync-file"][data-path*=".env"]')).toHaveCount(0);
 	await page.setViewportSize({ width: 320, height: 700 });
