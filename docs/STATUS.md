@@ -2,6 +2,7 @@
 
 ## 24.12.2026: Board abnahmereif, Belege von main (Karte `9E99565E`, f-c71c2de7, PR #321; kein Deploy)
 
+- Abnahme f-c71c2de7: Kopfzeile bei „nur lesen“ nennt nichts Wartendes mehr; leeres Board bietet „Erste Aufgabe anlegen“.
 - Behoben: Wort unter der Sprechtaste („Kein Anruf“/„Anruflimit“), Projektname und „⋯“ am schmalen Handy, gekürzter Projektname in der Seitenleiste am Tablet.
 - `board-v2` E2E nimmt die Zustände (Laden, Fehler, leer, volle Spalte, nur lesen) an Rechner und Handy, hell und dunkel auf.
 - Bilder und Abweichungsliste: `orchestrator/berichte/todolino-board-abnahme-c71c2de7/`. Die Vergleichsbilder mit den Daten des Entwurfs erzeugt `board-draft-pictures.spec.ts` von dort (nicht Teil von main, Lauf über `e2e.yml` von einem kurzlebigen Branch).

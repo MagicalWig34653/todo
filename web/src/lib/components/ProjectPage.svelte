@@ -238,7 +238,7 @@
 	const mineOffered = $derived(onlyMine || tasks.some((x) => !!x.assigneeID));
 	/** The line above the name: how far the project is and what waits for the person. */
 	const done = $derived(loaded ? doneSummary(tasks) : '');
-	const waiting = $derived(waitingForYou(workspace.projectAttention.get(project.id)));
+	const waiting = $derived(waitingForYou(workspace.projectAttention.get(project.id), can(role, 'comment')));
 	const summary = $derived([done, waiting].filter(Boolean).join(' · '));
 	const chatNew = $derived(workspace.chatUnreadOf(project.id));
 	const listTasks = $derived(onlyMine ? mineOnly(tasks, auth.user?.id, added) : tasks);

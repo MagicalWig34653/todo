@@ -13,6 +13,8 @@ describe('line above the project name', () => {
 	});
 	it('names what waits for the person', () => {
 		expect(waitingForYou(undefined)).toBe('');
+		// A reader can neither answer nor decide: nothing in the project waits for them.
+		expect(waitingForYou({ count: 1, blocking: 1, reviews: 0 }, false)).toBe('');
 		expect(waitingForYou({ count: 1, blocking: 1, reviews: 0 })).toBe('1 Frage an dich');
 		expect(waitingForYou({ count: 2, blocking: 0, reviews: 2 })).toBe('2 Reviews an dich');
 		expect(waitingForYou({ count: 3, blocking: 0, reviews: 1 })).toBe('3 Dinge warten auf dich');

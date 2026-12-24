@@ -600,7 +600,10 @@
 						</div>
 					{/key}
 				{/if}
-				{#if visible(lane).length === 0 && !drag}<p class="text-text-2 px-1 text-xs">{t('board.empty')}</p>{/if}
+				{#if tasks.length === 0 && canEdit && lane.laneKey === lanes[0]?.laneKey && addingIn !== lane.laneKey}
+					<!-- A board without any task says what comes first; the quick-add line only shows on hover. -->
+					<Button size="sm" class="h-auto min-h-11 w-full shrink-0 whitespace-normal" data-testid="board-first-task" onclick={() => addHere(lane)}>{t('board.firstTask')}</Button>
+				{:else if visible(lane).length === 0 && !drag}<p class="text-text-2 px-1 text-xs">{t('board.empty')}</p>{/if}
 				{#if laneAdd(lane) && canEdit}
 					<form
 						class={['flex shrink-0 items-center gap-1.5 px-1 opacity-0 group-hover/lane:opacity-100 focus-within:opacity-100', addingIn === lane.laneKey ? 'opacity-100' : '[@media(hover:none)]:hidden']}

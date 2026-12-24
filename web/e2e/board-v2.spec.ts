@@ -323,8 +323,14 @@ test('pictures of the states: loading, empty, a full column, warm cream', async 
 	for (const name of ['Offen', 'Erledigt']) await post(`/v1/projects/${empty}/columns`, { name, isDone: name === 'Erledigt' });
 	await page.goto(`/project/${empty}/board`);
 	await expect(page.getByTestId('board-lane')).toHaveCount(2);
+	// An empty board names the first step, on the phone as well; the key opens the line in the first column.
+	const first = page.getByTestId('board-first-task');
+	await expect(first).toHaveText('Erste Aufgabe anlegen');
 	await waitForStableVisuals(page);
 	await stateShots(page, 'empty');
+	await first.click();
+	await expect(lane('Offen').getByTestId('lane-add').getByRole('textbox')).toBeFocused();
+	await expect(first).toHaveCount(0);
 });
 
 test('pictures of the states: a card hovered and pressed', async () => {
@@ -392,6 +398,9 @@ test('a reader sees the board with the notice and without a line to add tasks', 
 	await expect(reader.getByTestId('access-banner')).toBeVisible({ timeout: 20_000 });
 	await expect(reader.getByTestId('board-lane')).toHaveCount(4);
 	await expect(reader.getByTestId('lane-add')).toHaveCount(0);
+	// The open question cannot be answered by a reader, so the head does not announce it either.
+	await expect(reader.getByTestId('project-summary')).toContainText('Aufgaben erledigt');
+	await expect(reader.getByTestId('project-summary')).not.toContainText('Frage');
 	// The key for a new task is on every page; here it must not offer the project that is locked for this person.
 	await reader.getByTestId('create-task-open').click();
 	await expect(reader.getByTestId('card-draft')).toBeVisible();

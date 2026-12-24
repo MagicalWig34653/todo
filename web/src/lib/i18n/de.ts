@@ -291,6 +291,7 @@ export const de = {
 	'board.answerQuestion': 'Frage beantworten',
 	'board.moveDown': 'Nach unten',
 	'board.empty': 'Leer',
+	'board.firstTask': 'Erste Aufgabe anlegen',
 	'board.moveTo': 'Verschieben nach Spalte',
 
 	'row.menu': 'Aktionen für „{title}“',
