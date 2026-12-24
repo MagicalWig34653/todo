@@ -98,15 +98,18 @@
 	onpointercancel={pressEnd}
 	onpointermove={(e) => { if (e.pointerType === 'touch' && (Math.abs(e.movementX) > 4 || Math.abs(e.movementY) > 4)) pressEnd(); }}
 >
-	<div class="flex items-start gap-2">
-		<Checkbox
-			class="mt-0.5 size-5"
-			checked={done}
-			disabled={busy || !canEdit}
-			title={canEdit ? undefined : needEdit}
-			aria-label={done ? t('tasks.reopen') : t('tasks.done')}
-			onchange={toggle}
-		/>
+	<div class="flex items-start gap-2 pointer-coarse:gap-3">
+		<!-- The mark stays 20 px; its label takes taps around it (the input lies above, so it is still hit itself). -->
+		<label class="hit-area relative mt-0.5 flex size-5 shrink-0">
+			<Checkbox
+				class="relative z-10 size-5"
+				checked={done}
+				disabled={busy || !canEdit}
+				title={canEdit ? undefined : needEdit}
+				aria-label={done ? t('tasks.reopen') : t('tasks.done')}
+				onchange={toggle}
+			/>
+		</label>
 		<div class="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">
 			<!-- Title and status belong together: the status follows the title, on the phone it sits under it. -->
 			<div class="flex min-w-0 flex-1 basis-40 flex-col sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-2">

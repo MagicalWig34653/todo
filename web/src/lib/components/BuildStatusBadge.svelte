@@ -9,7 +9,7 @@
 	let { status, commit }: { status?: string | null; commit?: string | null } = $props();
 	const info = $derived(buildStatusOf(status));
 	const short = $derived(shortCommit(commit));
-	const tone = { info: 'text-muted-foreground', ok: 'text-green-700 dark:text-green-400', danger: 'text-red-700 dark:text-red-400 font-semibold' } as const;
+	const tone = { info: 'text-muted-foreground', ok: 'text-success', danger: 'text-destructive font-semibold' } as const;
 </script>
 
 {#if info}
