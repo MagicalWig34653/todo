@@ -80,6 +80,8 @@ func registerLiveMiddleware(_ app: Application) {
     use(ProjectRepositoryBinding.self)
     // Waiting deploys (card 6F74579B): request, decision and supersede move the counters of every open view.
     use(DeployPlan.self)
+    // Profile pictures (card B03E21B4): a new or removed one reaches every open view.
+    use(UserAvatar.self)
 }
 
 enum LiveToken {

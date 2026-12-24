@@ -71,7 +71,7 @@
 	{@const status = statusOf(u)}
 	<li class="flex flex-col gap-2 py-3 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3 sm:py-2.5" data-testid="admin-account-{u.id}" data-status={status}>
 		<div class="flex min-w-0 flex-1 items-start gap-3 sm:basis-72 sm:items-center">
-		<Avatar name={u.displayName} />
+		<Avatar name={u.displayName} userID={u.id} />
 		<div class="min-w-0 flex-1">
 			<div class="flex flex-wrap items-center gap-2 text-sm font-medium">
 				<span class="min-w-0 break-words" data-testid="admin-name">{u.displayName}</span>

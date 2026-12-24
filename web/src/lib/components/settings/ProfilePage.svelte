@@ -2,12 +2,13 @@
 	import { auth } from '#lib/auth.svelte.js';
 	import { t } from '#lib/i18n/index.js';
 	import Panel from '../app/Panel.svelte';
-	import Avatar from '../app/Avatar.svelte';
+	import ProfilePicture from './ProfilePicture.svelte';
 </script>
+
+<ProfilePicture />
 
 <Panel title={t('settings.profil')}>
 	<div class="flex items-center gap-3">
-		<Avatar name={auth.user?.displayName ?? '?'} />
 		<dl class="grid min-w-0 flex-1 grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 text-sm [overflow-wrap:anywhere]">
 			<dt class="text-muted-foreground">{t('settings.profile.name')}</dt>
 			<dd data-testid="profile-name">{auth.user?.displayName}</dd>

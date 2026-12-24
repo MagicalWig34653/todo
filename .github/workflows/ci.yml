@@ -172,6 +172,21 @@ jobs:
           apt-get update -qq && apt-get install -y -qq curl lsof
           (cd web && npm ci --no-audit --no-fund && npx playwright install --with-deps chromium)
           E2E_NATIVE=.build/debug/App scripts/web-check.sh pipeline-stage-one pipeline-stage-two pipeline-layout
+      # Profile pictures (card B03E21B4): the real app with this backend, with pictures of the pages.
+      - name: Profile picture browser E2E (Chromium)
+        run: |
+          mkdir -p "$RUNNER_TEMP/profile-shots"
+          PROFILE_SHOTS="$RUNNER_TEMP/profile-shots" E2E_NATIVE=.build/debug/App scripts/web-check.sh profile-picture
+      - name: Keep the profile pictures
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: profile-picture-pictures
+          path: |
+            ${{ runner.temp }}/profile-shots
+            web/test-results
+          if-no-files-found: ignore
+          retention-days: 7
 
   # Deploy comparison by folders (card 95F4A4B2): the App built above, a real SFTP server and a GitHub stand-in, with pictures
   # beside the approved design (docs/skizzen/deploy-folders.html).

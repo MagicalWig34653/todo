@@ -4,6 +4,8 @@
 	import { ui } from '#lib/ui.svelte.js';
 	import { workspace } from '#lib/workspace.svelte.js';
 	import { initialsOf } from '#lib/access.js';
+	import { avatars } from '#lib/avatars.svelte.js';
+	import AvatarPicture from './app/AvatarPicture.svelte';
 
 	/**
 	 * The account: the settings key at the bottom of the device rail (`rail`) or the key with the initials in the bottom bar of the phone. One click
@@ -36,6 +38,8 @@
 		{#if invitations > 0 && ui.sidebarCollapsed}<span class="bg-signal absolute top-1 right-1 size-2.5 rounded-full" data-testid="account-invitations-dot"></span>{/if}
 	{:else}
 		{initialsOf(auth.user?.displayName ?? '?')}
+		<!-- A round picture inside the key; the key itself stays as it is. -->
+		{#if avatars.url(auth.user?.id)}<AvatarPicture src={avatars.url(auth.user?.id)!} class="inset-1 size-[calc(100%-0.5rem)] rounded-full" />{/if}
 		<!-- Phone: no bell, open team invitations show on the key (and at "Teams" in the settings). -->
 		{#if invitations > 0}<span class="bg-signal ring-background absolute -top-0.5 -right-0.5 size-2.5 rounded-full ring-2" data-testid="account-invitations-dot"></span>{/if}
 	{/if}

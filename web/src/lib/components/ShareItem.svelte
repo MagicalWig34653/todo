@@ -45,7 +45,7 @@
 	<span class="ml-auto flex items-center gap-1.5">
 		{#if shown.length > 0}
 			<span class="flex -space-x-2" data-testid="share-avatars" aria-hidden="true">
-				{#each shown as p (p.id)}<Avatar name={p.name} team={p.team} size="sm" />{/each}
+				{#each shown as p (p.id)}<Avatar name={p.name} userID={p.id} team={p.team} size="sm" />{/each}
 			</span>
 		{/if}
 		<span class="text-text-2 font-mono text-xs" data-testid="share-count" title={t('share.count', { count })}>{count}<span class="sr-only"> {t('share.people')}</span></span>

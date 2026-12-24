@@ -68,6 +68,29 @@ enum ThumbnailRenderer {
         }
     }
 
+    /// Profile picture: centred square of at most `size`, re-encoded without any metadata. Nil when unreadable.
+    static func renderSquare(_ data: Data, size: Int32) -> Data? {
+        data.withUnsafeBytes { raw -> Data? in
+            guard let base = raw.bindMemory(to: UInt8.self).baseAddress, raw.count <= Int(Int32.max) else { return nil }
+            var out: UnsafeMutablePointer<UInt8>?
+            var length: Int32 = 0
+            if data.starts(with: Data("RIFF".utf8)) {
+                var width: Int32 = 0, height: Int32 = 0
+                guard WebPGetInfo(base, raw.count, &width, &height) != 0, width > 0, height > 0,
+                      Int(width) * Int(height) <= Int(maxPixels),
+                      let pixels = WebPDecodeRGBA(base, raw.count, &width, &height) else { return nil }
+                defer { WebPFree(pixels) }
+                guard todo_square_jpeg_rgba(pixels, width, height, size, 1, &out, &length) == 1 else { return nil }
+            } else {
+                guard todo_square_jpeg(base, Int32(raw.count), size, maxPixels, exifOrientation(data), &out, &length) == 1
+                else { return nil }
+            }
+            guard let out else { return nil }
+            defer { todo_thumbnail_free(out) }
+            return Data(bytes: out, count: Int(length))
+        }
+    }
+
     /// EXIF orientation (1...8) of a JPEG; 1 for everything else. Phone photos are usually stored turned.
     static func exifOrientation(_ data: Data) -> Int32 {
         let b = [UInt8](data.prefix(256 * 1024))

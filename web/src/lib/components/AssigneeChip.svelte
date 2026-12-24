@@ -21,7 +21,7 @@
 {#if task.assigneeID}
 	<span class="ml-0.5 inline-flex shrink-0 items-center align-middle" role="img" aria-label={label} title={label} data-testid="assignee-chip">
 		{#if name}
-			<Avatar {name} size="sm" class="size-5 ring-0" />
+			<Avatar {name} userID={task.assigneeID} size="sm" class="size-5 ring-0" />
 		{:else}
 			<span class="bg-muted text-muted-foreground inline-flex size-5 items-center justify-center rounded-full"><UserRound class="size-3" aria-hidden="true" /></span>
 		{/if}
