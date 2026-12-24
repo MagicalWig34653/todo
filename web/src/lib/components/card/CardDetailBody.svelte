@@ -714,7 +714,7 @@ async function deleteTask() {
 					{/if}
 
 					<div class="surface-module shrink-0 rounded-2xl p-4">
-						<CardConversation taskID={task.id} foldFiles={named} readOnlyReason={canComment ? undefined : needCommentText} onchanged={() => onchanged?.()} onattached={changed} />
+						<CardConversation taskID={task.id} title={card.type === 'question' ? t('card.chat.task') : undefined} foldFiles={named} readOnlyReason={canComment ? undefined : needCommentText} onchanged={() => onchanged?.()} onattached={changed} />
 					</div>
 
 					{:else if tab === 'history'}

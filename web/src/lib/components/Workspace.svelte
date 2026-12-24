@@ -249,7 +249,7 @@
 					{#if notice.conflict}<strong>{t('conflict.title')}.</strong>{/if}
 					{notice.text}
 				</span>
-				<Button variant="ghost" size="xs" onclick={() => notice.clear()}>{t('common.close')}</Button>
+				<Button variant="ghost" size="sm" onclick={() => notice.clear()}>{t('common.close')}</Button>
 			</div>
 		{/if}
 

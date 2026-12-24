@@ -1410,6 +1410,7 @@ export const de = {
 	'card.chat.empty': 'Noch keine Nachrichten. Schreib die erste.',
 	'card.chat.emptyRead': 'Noch keine Nachrichten.',
 	'card.chat.question': 'Unterhaltung zur Frage',
+	'card.chat.task': 'Unterhaltung zur Aufgabe',
 	'card.chat.review': 'Unterhaltung zum Review',
 	'card.comment.attach': 'Datei anhängen',
 	'card.side.meta': 'Details',

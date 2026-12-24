@@ -226,3 +226,24 @@ test('a refusal after the window is closed stays named and in sight on a scrolle
 	await page.waitForTimeout(8000);
 	await expect(named).toBeInViewport();
 });
+
+// Acceptance of the rest round: small things on the phone, seen on the same way through.
+test('phone: two chats are told apart, "Schließen" is big enough, the day gauge keeps its words to itself', async () => {
+	await page.unroute('**/v1/questions/*/answer');
+	await page.setViewportSize({ width: 390, height: 844 });
+	await page.goto('/now');
+	const gauge = page.getByTestId('phone-dock-day').getByTestId('day-meter');
+	await expect(gauge).toContainText('nichts fällig');
+	// The words stay inside the gauge; wider ones ran under the microphone beside it.
+	expect(await gauge.locator('> span').first().evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0);
+
+	await page.route('**/v1/questions/*/answer', (route) => route.fulfill({ status: 500, contentType: 'application/json', body: '{"error":true,"reason":"x"}' }));
+	await page.getByTestId('now-view').getByTestId('now-waiting-item').filter({ hasText: 'Flugfrage F?' }).first().getByRole('button', { name: 'Antworten' }).click();
+	const window = page.getByRole('dialog');
+	await expect(window.getByTestId('card-conversation').locator('h3')).toHaveText(['Unterhaltung zur Frage', 'Unterhaltung zur Aufgabe']);
+	await window.getByRole('button', { name: 'Nein', exact: true }).click();
+	await page.keyboard.press('Escape');
+	const close = page.getByTestId('notice').getByRole('button', { name: 'Schließen' });
+	expect((await close.boundingBox())!.height).toBeGreaterThanOrEqual(28);
+	await page.unroute('**/v1/questions/*/answer');
+});
