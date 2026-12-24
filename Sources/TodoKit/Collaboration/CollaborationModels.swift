@@ -31,6 +31,7 @@ final class AcceptanceCriterion: Model, @unchecked Sendable {
     @Field(key: "completed") var completed: Bool
     @Field(key: "version") var version: Int
     init() {}
+    var properties: [any AnyProperty] { [_id, _taskID, _text, _completed, _version] }
     init(taskID: UUID, text: String) {
         self.taskID = taskID; self.text = text; completed = false; version = 1
     }
@@ -53,6 +54,12 @@ final class ActivityEvent: Model, @unchecked Sendable {
     @OptionalField(key: "via_name") var viaName: String?
     @Timestamp(key: "created_at", on: .create) var createdAt: Date?
     init() {}
+    var properties: [any AnyProperty] {
+        [
+            _id, _taskID, _sequence, _actorType, _actorID, _kind, _subjectID, _via, _viaConnectionID, _viaName,
+            _createdAt
+        ]
+    }
 }
 
 final class CommentIdempotency: Model, @unchecked Sendable {

@@ -23,6 +23,7 @@ final class TeamMembership: Model, Content, @unchecked Sendable {
     @Field(key: "is_admin") var isAdmin: Bool
     @Field(key: "accepted") var accepted: Bool
     init() {}
+    var properties: [any AnyProperty] { [_id, _teamID, _userID, _isAdmin, _accepted] }
     init(teamID: UUID, userID: UUID, isAdmin: Bool = false, accepted: Bool = false) {
         self.teamID = teamID; self.userID = userID; self.isAdmin = isAdmin; self.accepted = accepted
     }
@@ -37,6 +38,7 @@ final class ProjectGrant: Model, Content, @unchecked Sendable {
     @Field(key: "principal_id") var principalID: UUID
     @Field(key: "role") var role: ProjectRole
     init() {}
+    var properties: [any AnyProperty] { [_id, _projectID, _principalType, _principalID, _role] }
     init(projectID: UUID, principalType: String, principalID: UUID, role: ProjectRole) {
         self.projectID = projectID; self.principalType = principalType; self.principalID = principalID; self.role = role
     }
@@ -52,6 +54,7 @@ final class ProjectSharing: Model, @unchecked Sendable {
     @Field(key: "owner_id") var ownerID: UUID
     @Field(key: "inherits") var inherits: Bool
     init() {}
+    var properties: [any AnyProperty] { [_id, _projectID, _ownerType, _ownerID, _inherits] }
     init(project: Project) throws {
         projectID = try project.requireID(); ownerType = "person"; ownerID = project.ownerID; inherits = true
     }

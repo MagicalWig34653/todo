@@ -14,6 +14,7 @@ final class ProjectColumn: Model, @unchecked Sendable {
     @Field(key: "position") var position: Int
     @Field(key: "version") var version: Int
     init() {}
+    var properties: [any AnyProperty] { [_id, _projectID, _name, _color, _isDone, _position, _version] }
     init(projectID: UUID, name: String, color: String?, isDone: Bool, position: Int) {
         self.projectID = projectID; self.name = name; self.color = color; self.isDone = isDone
         self.position = position; self.version = 1

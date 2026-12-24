@@ -53,6 +53,12 @@ final class ProjectRepositoryBinding: Model, @unchecked Sendable {
     @Timestamp(key: "created_at", on: .create) var createdAt: Date?
     @Timestamp(key: "updated_at", on: .update) var updatedAt: Date?
     init() {}
+    var properties: [any AnyProperty] {
+        [
+            _id, _projectID, _ownerID, _repoKey, _staleAfterDays, _lastSyncedAt, _lastSyncedByType,
+            _lastSyncedByLabel, _lastRepoRef, _lastSummary, _version, _createdAt, _updatedAt
+        ]
+    }
     init(id: UUID? = nil, projectID: UUID, ownerID: UUID, repoKey: String, staleAfterDays: Int) {
         self.id = id; self.projectID = projectID; self.ownerID = ownerID; self.repoKey = repoKey
         self.staleAfterDays = staleAfterDays; version = 1

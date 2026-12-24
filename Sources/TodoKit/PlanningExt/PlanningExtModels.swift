@@ -103,6 +103,12 @@ final class TaskPlanning: Model, @unchecked Sendable {
     @OptionalField(key: "recurrence") var recurrence: RecurrenceRule?
     @Field(key: "reminders") var reminders: [Date]
     init() {}
+    var properties: [any AnyProperty] {
+        [
+            _id, _dueAt, _plannedAt, _startOn, _plannedMinutes, _plannedAllDay, _autoStart, _autoStartedAt,
+            _priority, _position, _recurrence, _reminders
+        ]
+    }
     init(taskID: UUID) { id = taskID; priority = 0; position = 0; reminders = []; plannedAllDay = false; autoStart = false }
 }
 
@@ -112,6 +118,7 @@ final class PlanningDependency: Model, @unchecked Sendable {
     @Field(key: "task_id") var taskID: UUID
     @Field(key: "prerequisite_id") var prerequisiteID: UUID
     init() {}
+    var properties: [any AnyProperty] { [_id, _taskID, _prerequisiteID] }
     init(_ task: UUID, _ prerequisite: UUID) { taskID = task; prerequisiteID = prerequisite }
 }
 
@@ -122,6 +129,7 @@ final class PlanningMilestone: Model, Content, @unchecked Sendable {
     @Field(key: "title") var title: String
     @OptionalField(key: "due_at") var dueAt: Date?
     init() {}
+    var properties: [any AnyProperty] { [_id, _projectID, _title, _dueAt] }
     init(projectID: UUID, title: String, dueAt: Date?) { self.projectID = projectID; self.title = title; self.dueAt = dueAt }
 }
 
@@ -131,6 +139,7 @@ final class PlanningMilestoneTask: Model, @unchecked Sendable {
     @Field(key: "milestone_id") var milestoneID: UUID
     @Field(key: "task_id") var taskID: UUID
     init() {}
+    var properties: [any AnyProperty] { [_id, _milestoneID, _taskID] }
     init(_ milestone: UUID, _ task: UUID) { milestoneID = milestone; taskID = task }
 }
 

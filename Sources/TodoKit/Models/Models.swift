@@ -17,6 +17,12 @@ final class User: Model, @unchecked Sendable {
     @Timestamp(key: "created_at", on: .create) var createdAt: Date?
     var isLocked: Bool { disabledAt != nil }
     init() {}
+    var properties: [any AnyProperty] {
+        [
+            _id, _displayName, _username, _passwordHash, _isAdmin, _bootstrapSlot, _disabledAt, _disabledBy,
+            _anonymizedAt, _createdAt
+        ]
+    }
     init(displayName: String, isAdmin: Bool) {
         self.displayName = displayName
         self.isAdmin = isAdmin
@@ -108,6 +114,7 @@ final class Project: Model, @unchecked Sendable {
     @Timestamp(key: "created_at", on: .create) var createdAt: Date?
     @Timestamp(key: "updated_at", on: .update) var updatedAt: Date?
     init() {}
+    var properties: [any AnyProperty] { [_id, _ownerID, _parentID, _name, _details, _color, _version, _createdAt, _updatedAt] }
     init(ownerID: UUID, parentID: UUID?, name: String) {
         self.ownerID = ownerID
         self.parentID = parentID
@@ -142,6 +149,13 @@ final class TodoTask: Model, @unchecked Sendable {
     @Timestamp(key: "created_at", on: .create) var createdAt: Date?
     @Timestamp(key: "updated_at", on: .update) var updatedAt: Date?
     init() {}
+    var properties: [any AnyProperty] {
+        [
+            _id, _ownerID, _projectID, _title, _details, _status, _version, _columnID, _boardPosition,
+            _assigneeID, _assigneeConnectionID, _assigneeConnectionName, _createdVia, _createdViaConnectionID,
+            _createdViaName, _createdAt, _updatedAt
+        ]
+    }
     init(ownerID: UUID, projectID: UUID, title: String, details: String = "", status: String = "open") {
         self.ownerID = ownerID
         self.projectID = projectID
