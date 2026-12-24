@@ -705,7 +705,7 @@
 	{@render block('avatar', 'Kürzel', 'Person oder Team; der Name steht immer daneben.', '<Avatar name={person.name} />', avatars)}
 
 	{#snippet crops()}
-		<ImageCrop src="/icons/icon-512.png" bind:crop label="Bildausschnitt" />
+		<ImageCrop src="/icon-512.png" bind:crop label="Bildausschnitt" />
 	{/snippet}
 	{@render block('image-crop', 'Ausschnitt', 'Ziehen oder Pfeiltasten; der Kreis zeigt, was rund zu sehen ist.', '<ImageCrop src={url} bind:crop label="Bildausschnitt" />', crops)}
 
