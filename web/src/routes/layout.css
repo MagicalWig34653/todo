@@ -135,6 +135,7 @@ html {
 	--color-success: var(--success);
 	--color-success-soft: var(--success-soft);
 	--color-warning: var(--warning);
+	--color-conflict: var(--conflict-text);
 	--color-warning-ink: var(--warning-ink);
 	--color-warning-soft: var(--warning-soft);
 	/* Every small label with text (badge, count, chip), also inside keys: square-cornered, never a pill. */

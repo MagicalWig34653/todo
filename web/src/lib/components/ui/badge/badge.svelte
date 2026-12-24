@@ -8,6 +8,8 @@
 				accent: 'bg-ui-accent-soft text-ui-accent-ink',
 				destructive: 'bg-destructive/10 text-destructive',
 				success: 'bg-success-soft text-success',
+				/* A file changed on both sides, waiting for a choice. */
+				conflict: 'bg-conflict/10 text-conflict',
 				warning: 'bg-warning-soft text-warning',
 				outline: 'border text-foreground',
 				/* A count that waits for you ("2"). */
