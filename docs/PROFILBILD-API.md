@@ -14,15 +14,16 @@ Version bedeutet gleiches Bild. Clients speichern Bilder je `userID` + `version`
 | --- | --- |
 | `GET /v1/avatars` | `200 {"avatars": {"<userID>": "<version>"}}`: alle Personen **mit** Bild, die das Konto sehen darf |
 | `GET /v1/users/{userID}/avatar?v=<version>` | `200 image/jpeg` (quadratisch, höchstens 256 × 256) oder `404 avatar_not_found` |
-| `PUT /v1/me/avatar` | Body = Bilddatei (roh, kein JSON, kein Multipart) → `200 {"version": "…"}` |
+| `PUT /v1/me/avatar` | JSON `{"data": "<Base64 der Bilddatei>"}` → `200 {"version": "…"}` |
 | `DELETE /v1/me/avatar` | `204` (auch wenn kein Bild da war) |
 
-- `PUT`: `Content-Type` `image/jpeg`, `image/png` oder `image/webp`; höchstens 5 MiB (5242880 Bytes) und
-  40 Megapixel. Der Client schickt den gewählten Ausschnitt als Quadrat (512 × 512 reicht). Der Server dreht nach
+- `PUT`: `Content-Type: application/json` (Pflicht, CSRF-Schutz wie bei allen Schreibzugriffen; gilt für Browser
+  auch bei `DELETE`). Bilddatei JPEG, PNG oder WebP, höchstens 5 MiB (5242880 Bytes, vor Base64) und
+  40 Megapixel; der Typ wird am Inhalt erkannt. Der Client schickt den gewählten Ausschnitt als Quadrat (512 × 512 reicht). Der Server dreht nach
   EXIF, schneidet Nichtquadrate mittig zu, verkleinert auf höchstens 256 × 256, legt Transparenz auf Weiß und
   speichert neu als JPEG ohne Zusatzdaten (kein Aufnahmeort).
-- Fehler (`{"error": true, "reason": "…"}`): `415 unsupported_image` (anderer Typ, auch SVG; geprüft am Inhalt),
-  `413 image_too_large`, `422 invalid_image` (nicht lesbar oder zu viele Pixel), `429 too_many_parallel_uploads`.
+- Fehler (`{"error": true, "reason": "…"}`): `415 unsupported_image` (anderer Typ, auch SVG), `400 invalid_data`
+  (kein Base64), `413 image_too_large`, `422 invalid_image` (nicht lesbar oder zu viele Pixel), `429 too_many_parallel_uploads`.
 - Es gibt nur `/v1/me/…` zum Schreiben: Fremde Bilder kann niemand ändern, auch Administratoren nicht.
 
 ## Sehen
@@ -45,5 +46,5 @@ Zugriff auf ein gemeinsames Projekt und für Administratoren (Kontoverwaltung). 
 | Werkzeug | Scope | Wirkung |
 | --- | --- | --- |
 | `get_profile_picture {userID?}` | `account:read` | Bild als MCP-Bildinhalt plus `{userID, version}`; ohne `userID` das eigene. Fremde nur, wenn die Person sie sehen darf **und** beide ein für die Verbindung freigegebenes Projekt teilen |
-| `set_profile_picture {data, contentType}` | `account:write` | `data` = Base64; gleiche Prüfung und Verarbeitung wie `PUT` → `{version}` |
+| `set_profile_picture {data}` | `account:write` | `data` = Base64; gleiche Prüfung und Verarbeitung wie `PUT` → `{version}` |
 | `remove_profile_picture` | `account:write` | wie `DELETE` |
