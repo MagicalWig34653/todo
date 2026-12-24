@@ -96,7 +96,7 @@
 			<span class={['min-w-0 [overflow-wrap:anywhere]', others ? 'font-medium' : 'text-muted-foreground']} data-testid="handover-line">{t(others ? 'assign.decides' : 'assign.for', { name })}</span>
 		{/if}
 		{#if allowed}
-			<Button type="button" variant="ghost" size="sm" class="text-ui-accent-ink -mx-2 h-auto min-h-8 max-w-full px-2 py-1 text-left text-xs whitespace-normal" aria-expanded={open} onclick={toggle}>{t('assign.handover')}</Button>
+			<Button type="button" variant="ghost" size="sm" class={[kind !== 'question' && 'text-ui-accent-ink', '-mx-2 h-auto min-h-8 max-w-full px-2 py-1 text-left text-xs whitespace-normal'].filter(Boolean).join(' ')} aria-expanded={open} onclick={toggle}>{t('assign.handover')}</Button>
 			{#if open}
 				<Select class="max-w-full min-w-40 [&_select]:h-8 [&_select]:text-xs" aria-label={t('assign.handoverTo')} disabled={busy} value="" onchange={(e) => handOver(e.currentTarget.value)}>
 					<option value="" disabled>{t('assign.choose')}</option>

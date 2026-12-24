@@ -14,4 +14,8 @@ describe('priority display', () => {
 		expect(priorityTone(3)).toContain('destructive');
 		expect(priorityTone(0)).toContain('muted');
 	});
+	it('keeps "low" quiet: no accent, never louder than P2', () => {
+		expect(priorityTone(1)).toBe(priorityTone(0));
+		expect(priorityTone(2)).toContain('warning');
+	});
 });
