@@ -8,6 +8,12 @@
 - Bilder und Abweichungsliste: `orchestrator/berichte/todolino-board-abnahme-c71c2de7/`. Die Vergleichsbilder mit den Daten des Entwurfs erzeugt `board-draft-pictures.spec.ts` von dort (nicht Teil von main, Lauf über `e2e.yml` von einem kurzlebigen Branch).
 - Offen: Linos Ja zu den Punkten „bewusst anders“; Server-Deploy.
 
+## 24.12.2026: Deploy-Vergleich nach Ordnern (Karte `95F4A4B2`, f-f0875139; Branch `brain/deploy-folders-95f4a4b2`, kein Deploy)
+
+- Ordnerzeilen mit Schieber in der Deploy-Ansicht; Server: Durchgänge ab 500 Dateien, leere Ordner werden entfernt (Vertrag `contracts/deploy.yaml` 1.26.0).
+- Nachweis: `DeployUploadTests` (>500 Dateien löschen und zurück, Abbruch zwischen Durchgängen), `web/tests/deploy-folders.test.ts`, CI-Job „Deploy folders“ (`scripts/deploy-folders-e2e.sh`, echter SFTP-Server, Bilder neben dem Entwurf).
+- Offen: Aufnahme ins nächste Release; Server-Deploy bei Lino.
+
 ## 24.12.2026: Karten-Detail, Frage zuerst (Karte `0E2FB95E`, f-be3cdcf8, PR #329; nur PWA, kein Deploy, kein TestFlight)
 
 - Nachbesserung nach der Abnahme (zweiter PR): In der Frage-Ansicht bleibt die beantwortete Frage an ihrem Platz unter dem Titel (Test lokal erst rot, 482 px Sprung); `card-detail-latency.spec.ts` sucht offene Fragen am neuen Ort.

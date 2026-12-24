@@ -1627,6 +1627,15 @@ Die Fortschrittsstriche standen unten in „Details“ und am Handy hinter „We
 - Nachbesserung nach der Abnahme (24.12.2026): In den Zeilen des Vergleichs steht der Stand wie in der Vorlage als kleines farbloses Wort über dem Dateinamen, farbig nur „Konflikt“; Verlauf und Freigabe behalten ihre Marken. Der Fokusrahmen bleibt wie überall in der App in Textfarbe statt Orange wie in der Vorlage (Grund: „Orange nur für die Sprechtaste“, Lino 23.12.).
 - Am Handy steht die gewählte Aktion klein unter dem Schieber (Vorschlag der Karte). Die Tabellenkarte schneidet nicht mehr ab, damit die Beschreibung am Zeichen sichtbar bleibt.
 
+## 24.12.2026: Deploy-Vergleich nach Ordnern (Karte 95F4A4B2, f-f0875139)
+
+- Bestätigt (Lino 24.12.2026): Aufbau, Texte und Bedienung wie im Entwurf `docs/skizzen/deploy-folders.html`; auf Schnellspur gebaut.
+- Technisch entschieden: Ein Plan fasst bis 5000 Dateien; der Lauf arbeitet in Durchgängen zu höchstens 500 Dateien und 64 MB Sicherung. Grund: Ein Ordner bleibt ein Plan, also eine Rückfrage, ein Verlaufseintrag und ein „Rückgängig“. Die Sicherung je Plan ist auf 256 MB begrenzt; Inhalt je Plan bleibt bei 16 MB.
+- Leere Ordner entfernt der Lauf mit `rclone rmdir` (tiefste zuerst, nie den Basispfad), erst nach dem Nachlesen und nicht beim Zurücknehmen eines Uploads. Grund: Ein Upload-Rückweg soll keine Ordner abräumen, die es vorher schon leer gab.
+- Ordner mit bis zu 20 Dateien (oder bei aktiver Suche) sind offen, größere zu. Ein Ordner wirkt nur auf angezeigte Dateien; Konflikte und geschützte Dateien entscheidet er nie; „Holen“ lässt Dateien aus, die schon in einem Pull Request liegen.
+- Wie im Entwurf: Geschützte Dateien heißen „Geschützt“ (bisher „Gesperrt“; „Gesperrt“ bleibt für gesperrte Pläne), am Handy entfällt die Server-Spalte außer bei Konflikten, und die Dateiliste der Rückfrage ist zugeklappt.
+- Die Rückfrage vor dem Löschen ist die vorhandene Freigabe-Karte, über der Liste und nach Ordnern zusammengefasst, statt eines zweiten Dialogs (nichts doppelt).
+
 ## 23.12.2026: Kalender-Monat: Raster ab 1280 px, „heute“ im Blick (Karte 06072E95, f-51ea3e18)
 
 - Ab 1280 px Fensterbreite ist der Monat immer ein Raster; die Umschaltung auf Tageszeilen nach Spaltenbreite (unter 576 px) gilt nur darunter. Grund: Ein sichtbarer Rollbalken nahm dem Raster die 12 px Reserve.

@@ -18,7 +18,7 @@ MULTI="timestamps repo-line-refresh comment-limits comment-compare menus-and-mod
 # Phone specs (iPhone emulation, isMobile: Firefox cannot) run in Chromium and WebKit, the engine of Safari on the iPhone
 # (card 0127E0DD: the 375 px width measurements must hold in WebKit, not only in Chromium).
 PHONE="mobile-wide-card"
-SKIP=" mail server-settings review-variants-demo repo-line-stability deploy-variant-a component-catalog "
+SKIP=" mail server-settings review-variants-demo repo-line-stability deploy-variant-a deploy-folders component-catalog "
 # Advisory: run and reported, but a red result does not fail the run. Only passkey-flow is left: its "invited person" test hangs
 # for 90 s in the guest browser in roughly 1 of 20 Linux runs (cause not proven, cards CB70D313 and 188D611F). calendar and
 # card-detail were removed again once their causes were proven and fixed (scroll animation, scrollbar gutter) and they stayed

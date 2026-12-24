@@ -885,3 +885,82 @@ export function actionSlots(file: { state: string; serverOnly: boolean; inPullRe
 	}
 	return [fetch, skip, write];
 }
+
+// ---- folder rows of the comparison (card 95F4A4B2) ---------------------------------------------------------------------
+
+export interface TreeRow { node: TreeNode; depth: number }
+
+/** The rows of a tree from top to bottom; a closed folder hides what it holds. */
+export function treeRows(dir: TreeDir, isOpen: (dir: TreeDir) => boolean, depth = 0): TreeRow[] {
+	return dir.children.flatMap((node) => [{ node, depth }, ...(node.kind === 'dir' && isOpen(node) ? treeRows(node, isOpen, depth + 1) : [])]);
+}
+
+const foldersAbove = (path: string): string[] => path.split('/').slice(0, -1).map((_, index, parts) => parts.slice(0, index + 1).join('/'));
+
+/** Folders that exist locally: some file below them is in the repository, whatever the view currently shows. */
+export function localFolders(files: CompareFile[]): Set<string> {
+	const local = new Set<string>();
+	for (const file of files) {
+		if (file.status === 'serverOnly' || (file.held && file.repoSize == null)) continue;
+		for (const folder of foldersAbove(file.serverPath || file.path)) local.add(folder);
+	}
+	return local;
+}
+
+/** One visible file below a folder: its state, what is chosen for it and what its own slider offers. */
+export interface FolderLeaf {
+	key: string;
+	state: string;
+	held: boolean;
+	action: FileAction;
+	slots: [ActionSlot | null, ActionSlot, ActionSlot | null];
+}
+
+/** The places of a folder slider; the trash only for a folder that does not exist locally. */
+export function folderSlots(leaves: FolderLeaf[], onlyServer: boolean): [ActionSlot | null, ActionSlot, ActionSlot | null] {
+	const open = leaves.filter((leaf) => !leaf.held);
+	const offered = (value: FileAction) => open.flatMap((leaf) => leaf.slots).find((slot) => slot?.value === value) ?? null;
+	const fetch = offered('fetch');
+	return [
+		fetch ? { value: 'fetch', glyph: 'left', tone: onlyServer ? 'put' : 'get', label: 'deploy.variant.tip.fetch' } : null,
+		{ value: 'skip', glyph: 'dash', label: 'deploy.variant.tip.skip' },
+		offered(onlyServer ? 'delete' : 'upload')
+	];
+}
+
+/** What a folder slider does to one file; `undefined` leaves it as it is. Conflicts and protected files are never decided. */
+export function folderPick(leaf: FolderLeaf, action: FileAction): FileAction | undefined {
+	if (leaf.held || leaf.state === 'conflict') return undefined;
+	return leaf.slots.some((slot) => slot?.value === action) ? action : undefined;
+}
+
+/** The pressed key of a folder; a mixed folder presses none and lights the signs that are chosen somewhere below. */
+export function folderValue(leaves: FolderLeaf[], slots: [ActionSlot | null, ActionSlot, ActionSlot | null]): { value: FileAction | undefined; lit: FileAction[] } {
+	const marks = new Set<FileAction | 'conflict'>(leaves.filter((leaf) => !leaf.held).map((leaf) =>
+		leaf.action === 'overwrite' ? 'upload' : leaf.state === 'conflict' && leaf.action === 'skip' ? 'conflict' : leaf.action));
+	const chosen = slots.flatMap((slot) => (slot && marks.has(slot.value) ? [slot.value] : []));
+	if (marks.size === 1 && chosen.length === 1) return { value: chosen[0], lit: [] };
+	return marks.size === 0 ? { value: 'skip', lit: [] } : { value: undefined, lit: chosen };
+}
+
+export interface DeletionGroup { label: string; count: number; bytes: number; held: number }
+
+/** The delete question by folder: the highest folder that is gone locally, otherwise the folder of the file. */
+export function deletionGroups(files: CompareFile[], deleted: string[]): DeletionGroup[] {
+	const local = localFolders(files);
+	const byKey = new Map(files.map((file) => [file.serverPath || file.path, file]));
+	const groups = new Map<string, DeletionGroup>();
+	for (const path of deleted) {
+		const folders = foldersAbove(path);
+		const folder = folders.find((candidate) => !local.has(candidate)) ?? folders.at(-1);
+		const label = folder ? `${folder}/` : path;
+		const group = groups.get(label) ?? {
+			label, count: 0, bytes: 0,
+			held: folder ? files.filter((file) => file.held && (file.serverPath || file.path).startsWith(label)).length : 0
+		};
+		group.count += 1;
+		group.bytes += byKey.get(path)?.serverSize ?? 0;
+		groups.set(label, group);
+	}
+	return [...groups.values()];
+}
