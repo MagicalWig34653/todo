@@ -15,3 +15,22 @@ describe('For you: states and wording (card 5ED46CE1)', () => {
 		for (const key of ['done', 'reviewAccepted', 'reviewChanges', 'answered'] as const) expect(de[`forYou.post.${key}`], key).toMatch(/^hat /);
 	});
 });
+
+describe('For you: one way to decide a review (card 5ED46CE1)', () => {
+	const read = (file: string) => readFileSync(new URL(`../src/lib/components/${file}`, import.meta.url), 'utf8');
+
+	it('uses the same decision controls in the team list and in "only mine"', () => {
+		expect(view).toContain('<ReviewActions');
+		expect(read('overview/ReviewDecision.svelte')).toContain('<ReviewActions');
+		expect(view).not.toContain('need-lock-hint');
+	});
+
+	it('stripes a review that has something to look at and says so', () => {
+		expect(view).toContain('hatched={hasSomethingToSee(');
+		expect(view).toContain("t('forYou.review.lookAt'");
+	});
+
+	it('names a failed first load once', () => {
+		expect(view).toContain('notice.clear()');
+	});
+});

@@ -47,7 +47,8 @@ async function pictures(name: string, check: string, sizes: readonly (readonly [
 		for (const [schemeName, colorScheme] of SCHEMES) {
 			await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
 			await page.waitForTimeout(500);
-			const png = await page.screenshot({ fullPage: true, animations: 'disabled', style: 'nav[aria-label="Hauptnavigation"] { position: static !important; }' });
+			// The dock goes to the end of the page for the full-page shot; without this its fade would lie over the content.
+			const png = await page.screenshot({ fullPage: true, animations: 'disabled', style: 'nav[aria-label="Hauptnavigation"] { position: static !important; } .phone-dock::before { display: none !important; }' });
 			const sheet = await page.context().newPage();
 			await sheet.setViewportSize({ width, height: 200 });
 			await sheet.setContent(`<body style="margin:0;font:14px sans-serif;background:#fff3c4;color:#111"><div style="padding:8px 10px"><b>Für dich · ${device} · ${schemeName}</b><br>Hier prüfen: ${check}</div><img style="display:block;width:${width}px" src="data:image/png;base64,${png.toString('base64')}">`);
@@ -99,6 +100,8 @@ test('a slow first load shows placeholders, a failed one says so and can be repe
 	await page.goto('/for-you');
 	const failed = page.getByTestId('for-you-failed');
 	await expect(failed).toBeVisible();
+	// Said once: not in the page notice as well.
+	await expect(page.getByText(/schiefgelaufen|Konnte nicht geladen/)).toHaveCount(1);
 	await pictures('ladefehler', 'Der Ladefehler wird gesagt, „Erneut versuchen“ lädt neu.', [SIZES[2]]);
 	await page.unroute('**/v1/feed?*');
 	await failed.getByRole('button', { name: 'Erneut versuchen' }).click();
@@ -143,6 +146,13 @@ test('every kind of entry is on the page', async () => {
 	await page.getByTestId('for-you').getByRole('button', { name: 'Ganzes Team' }).click();
 	const needs = page.getByTestId('needs-you');
 	for (const word of ['Überfällig', 'Blockiert', 'Rückfrage', 'Review']) await expect(needs).toContainText(word);
+	// One decision, one word; a review with something to look at is striped and says so.
+	const reviews = needs.locator('[data-testid="needs-card"][data-kind="review"]');
+	const withFile = reviews.filter({ hasText: 'Der Flyer' });
+	await expect(withFile).toHaveClass(/surface-hatched/);
+	await expect(withFile.getByTestId('need-look-at')).toContainText('Zum Ansehen (1)');
+	await expect(reviews.getByRole('button', { name: 'Annehmen' })).toHaveCount(0);
+	await expect(withFile.getByRole('button', { name: 'Freigeben' })).toBeVisible();
 	await expect(page.getByTestId('confirm-card')).toHaveCount(1);
 	await expect(page.getByTestId('bundle-card')).toHaveCount(1);
 	await expect(page.getByTestId('access-card')).toHaveCount(1);

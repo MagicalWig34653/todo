@@ -1541,6 +1541,11 @@ Die Fortschrittsstriche standen unten in „Details“ und am Handy hinter „We
 
 - Nachtrag 24.12.2026 (f-4bffebf2): Die Filter der Review-Liste und der Pipeline, der Stau-Knopf und das gemeinsame Auswahlfeld waren noch Pillen; sie haben jetzt die Ecken der Tasten. Eingabefelder bleiben, wie sie sind (Auftrag f-4bffebf2). Der Regeltest liest zusätzlich jedes `<Button>` ganz, weil dort der Abstand aus dem Baustein kommt: Tasten mit Beschriftung dürfen den Radius nicht zur Pille überschreiben (Symboltasten dürfen rund sein).
 
+## 24.12.2026: Linos Anmerkungen zu EFFE3B3A gelten als erledigt, Umbau nicht gebaut (f-ec250545)
+
+- Technisch entschieden: Die Leiste oben und die untere Leiste bleiben wie in `main`. Ein fertiger Umbau (Kopf ganz weg, Assistent, „+“ und Konto unten; Commit `9db290a3`) ist zurückgenommen.
+- Grund: Bei Linos Anmerkung (23.12. 10:27) stand oben eine feste Leiste; die ist seit #290/#298 weg. Danach hat Lino die untere Leiste so behalten wollen (22:18, D20A6A81). Ob „weg“ auch den mitscrollenden Kopf meint, ist als Rückfrage offen.
+
 ## 23.12.2026: Textfeld bleibt 36 px hoch (Karte 9C1AE0C6, f-19da4f06)
 
 - Textfeld (`ui/input`) und Auswahlfeld sind gleich hoch (36 px); `component-catalog.spec.ts` prüft das.

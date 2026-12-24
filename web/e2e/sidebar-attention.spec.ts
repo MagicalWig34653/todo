@@ -342,7 +342,7 @@ test('answering the blocking question turns the mark quiet at once, deciding the
 	if (dir) await sidebar(anna).screenshot({ path: `${dir}/1280-light-seitenleiste-nach-antwort.png` });
 
 	await anna.getByTestId('needs-card').filter({ hasText: 'Farbe der Tür?' }).getByRole('button', { name: 'Grün', exact: true }).click();
-	await anna.getByTestId('needs-card').filter({ hasText: 'Fundament' }).getByRole('button', { name: 'Annehmen' }).click();
+	await anna.getByTestId('needs-card').filter({ hasText: 'Fundament' }).getByRole('button', { name: 'Freigeben' }).click();
 	await expect(mark).toHaveCount(0, { timeout: 4000 });
 	// Picture of "everything answered" (acceptance round 3): Gartenhaus without a mark, light and dark.
 	if (dir)
