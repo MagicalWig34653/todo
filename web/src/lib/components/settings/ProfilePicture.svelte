@@ -96,8 +96,9 @@
 </Panel>
 
 {#if source}
-	<!-- On a phone the buttons would otherwise open below the bottom bar. -->
-	<div class="scroll-mt-4" {@attach (node: HTMLElement) => node.scrollIntoView({ block: 'start' })}>
+	<!-- On a phone the buttons would otherwise open below the bottom bar. Only once the picture has loaded: a
+	     broken file must not scroll away from its error message. -->
+	<div class="scroll-mt-4 scroll-mb-40 sm:scroll-mb-4" onloadcapture={(e) => e.currentTarget.scrollIntoView({ block: 'nearest' })}>
 	<Panel title={t('settings.picture.crop')}>
 		<div class="flex flex-wrap items-center gap-4">
 			<ImageCrop src={source} bind:crop bind:image label={t('settings.picture.cropArea')} onerror={unreadable} />

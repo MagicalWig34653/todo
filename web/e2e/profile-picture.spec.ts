@@ -185,6 +185,7 @@ test('a file that is no picture is refused, and removing brings the initials bac
 	await page.getByTestId('picture-file').setInputFiles({ name: 'kaputt.png', mimeType: 'image/png', buffer: Buffer.from('kein Bild') });
 	await expect(page.getByRole('alert')).toContainText('nicht als Bild lesen');
 	await expect(page.getByTestId('image-crop')).toHaveCount(0);
+	await expect(page.getByRole('alert')).toBeInViewport({ ratio: 1 });
 	await shots('8-profile-error');
 
 	await page.getByTestId('picture-remove').focus();
