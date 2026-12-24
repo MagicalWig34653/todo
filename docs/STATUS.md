@@ -11,7 +11,7 @@
 ## 24.12.2026: Karten-Detail, Frage zuerst (Karte `0E2FB95E`, f-be3cdcf8, PR #329; nur PWA, kein Deploy, kein TestFlight)
 
 - Offene Frage unter dem Titel mit gelbem Rahmen, „Niedrig“ grau. Entscheidung in `ENTSCHEIDUNGEN.md`.
-- Prüfungen: `priorityTag.test.ts` erst rot, dann grün; Vitest 2522/2522; neues `e2e/card-question-first.spec.ts`; `card-detail`, `card-window-acceptance`, `card-tabs`, `review-variants` grün (Lauf 51519474411).
+- Prüfungen: `priorityTag.test.ts` erst rot, dann grün; Vitest 2524/2524; neues `e2e/card-question-first.spec.ts` (5/5), `card-detail`, `card-window-acceptance`, `for-you` grün (Lauf 51521966913). `card-question-first.test.ts` rot gegen den Quellstand von `main`; der Browser-Spec lief lokal nicht rot (Warteschlange).
 
 ## 23.12.2026: Deploy-Vergleich mit Schieber statt Auswahlfeld (Karte `767067B2`, f-1ba1c138; Branch `brain/deploy-slider-767067b2`, kein Deploy)
 
