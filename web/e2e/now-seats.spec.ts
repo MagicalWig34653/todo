@@ -184,6 +184,8 @@ test('with more than 24 seats every seat has its tile and nothing overflows', as
 			};
 	// At most one report in five seconds.
 	await expect.poll(async () => (await page.request.put('/v1/seats', { data: report })).status(), { timeout: 15_000 }).toBe(200);
+	// The PWA always shows the instant seat, also when the report has none.
+	const tiles = report.seats.length + (report.seats.some((s) => (s as { kind?: string }).kind === 'instant') ? 0 : 1);
 	// In CI the pictures go into the run's picture artifact.
 	const dir = SHOTS ?? (process.env.E2E_PICTURES ? `${process.env.E2E_PICTURES}/now-seats` : null);
 	for (const [width, height, name] of [[1280, 900, '1280'], [390, 844, '390']] as const) {
@@ -191,7 +193,7 @@ test('with more than 24 seats every seat has its tile and nothing overflows', as
 		for (const [scheme, suffix] of [['light', 'light'], ['dark', 'dark']] as const) {
 			await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
 			await openNow();
-			await expect(page.getByTestId('seat-tile')).toHaveCount(report.seats.length, LIVE);
+			await expect(page.getByTestId('seat-tile')).toHaveCount(tiles, LIVE);
 			const w = await page.evaluate(() => ({ doc: document.documentElement.scrollWidth, inner: window.innerWidth }));
 			expect(w.doc).toBeLessThanOrEqual(w.inner);
 			if (dir) {
