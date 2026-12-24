@@ -248,7 +248,7 @@ docker service ps "$BACKEND" --filter desired-state=running --format 'table {{.N
 
 BASE_URL="${PUBLIC_BASE_URL:-${RP_ORIGIN:-}}"
 if [ -n "$BASE_URL" ]; then
-  if ready_out="$(curl -fsS "${BASE_URL%/}/health/ready" 2>&1)"; then say "GET ${BASE_URL%/}/health/ready -> $ready_out"
+  if ready_out="$(curl -fsS --max-time 10 "${BASE_URL%/}/health/ready" 2>&1)"; then say "GET ${BASE_URL%/}/health/ready -> $ready_out"
   else say "Achtung: ${BASE_URL%/}/health/ready antwortet noch nicht (von diesem Rechner aus; Domain/DNS oder Proxy prüfen, die Replikate selbst sind oben als bereit gemeldet)."; fi
 else
   say "Weder PUBLIC_BASE_URL noch RP_ORIGIN steht in der Env-Datei; die Bereitschaftsprüfung entfällt."
