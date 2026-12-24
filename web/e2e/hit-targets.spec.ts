@@ -18,7 +18,6 @@ test.beforeAll(async ({ browser }) => {
 	projectPath = `/project/${project.id}`;
 	await post('/v1/tasks', { projectID: project.id, title: 'Versandregeln festlegen' });
 	await post('/v1/tasks', { projectID: project.id, title: 'Bezahlseite gestalten' });
-	await post('/v1/tasks', { title: 'Obstkisten bestellen' });
 });
 test.afterAll(async () => {
 	await page?.context().close();
@@ -59,7 +58,7 @@ for (const [width, height] of [[390, 844], [820, 1180]]) {
 	test(`completion controls in lists are 28 px targets (${width} px)`, async () => {
 		await page.setViewportSize({ width, height });
 		await page.goto('/tasks/inbox');
-		await expect(page.getByText('Obstkisten bestellen')).toBeVisible({ timeout: 30_000 });
+		await expect(page.getByText('Versandregeln festlegen')).toBeVisible({ timeout: 30_000 });
 		await shot(`inbox-${width}`);
 		expect(await missedSides(), 'inbox').toEqual([]);
 		await page.goto(projectPath);
