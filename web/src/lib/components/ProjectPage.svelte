@@ -151,13 +151,13 @@
 	let loadFailed = $state(false);
 	let seq = 0;
 	/** Every finished card was asked for (button, or filter "Meine"); otherwise only the last ones travel. */
-	let allDone = false;
+	let allDoneFor = '';
 	async function loadAll() {
-		allDone = true;
+		allDoneFor = project.id;
 		try {
 			await reload();
 		} catch (e) {
-			allDone = false;
+			allDoneFor = '';
 			throw e;
 		}
 	}
@@ -172,7 +172,7 @@
 		const stamp = viewStamp();
 		let ts: Task[], b: BoardResponse;
 		try {
-			[ts, b] = await loadProject(id, withLabels, allDone);
+			[ts, b] = await loadProject(id, withLabels, allDoneFor === id);
 		} catch (e) {
 			// Access is gone: what was kept from the last visit must not stay on screen.
 			if (my === seq && e instanceof ApiError && (e.status === 403 || e.status === 404)) {
@@ -203,7 +203,7 @@
 		const was = tasks;
 		const withLabels = wantLabels();
 		const stamp = viewStamp();
-		const [ts, b] = await loadProject(id, withLabels, allDone);
+		const [ts, b] = await loadProject(id, withLabels, allDoneFor === id);
 		if (my !== seq || id !== project.id || tasks !== was) return;
 		if (!sameList(tasks, ts)) {
 			tasks = ts;
@@ -232,7 +232,6 @@
 		tasks = seen?.tasks ?? [];
 		cards = {};
 		cardsFailed = false;
-		allDone = false;
 		board = seen?.board ?? null;
 		labelsByTask = seen?.labelsByTask ?? {};
 		editingTitle = false;
