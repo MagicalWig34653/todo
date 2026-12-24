@@ -174,9 +174,7 @@ test('testSelectedNewFileIsUploaded: transfer the selected PHP files and undo a 
 	const reviewButton = pending.getByRole('button', { name: 'Vorschlag prüfen' });
 	await expect(reviewButton).toBeVisible();
 	const comparePath = view.getByRole('button', { name: /^z\/output\.php ·/ });
-	const compareChip = view.locator('[data-testid="deploy-sync-file"][data-path="z/output.php"]').getByText('Neu', { exact: true });
 	const compareFont = await comparePath.evaluate((node) => getComputedStyle(node).fontFamily);
-	const compareChipBackground = await compareChip.evaluate((node) => getComputedStyle(node).backgroundColor);
 	const compareButtonBackground = await reviewButton.evaluate((node) => getComputedStyle(node).backgroundColor);
 	await capture('vorschlag-abgleich');
 
@@ -191,7 +189,6 @@ test('testSelectedNewFileIsUploaded: transfer the selected PHP files and undo a 
 	expect.soft(await fileHeading.evaluate((node) => getComputedStyle(node).textTransform)).toBe('none');
 	const chip = plannedFile.getByText(/^neu$/i);
 	expect.soft(await chip.textContent()).toBe('Neu');
-	expect.soft(await chip.evaluate((node) => getComputedStyle(node).backgroundColor)).toBe(compareChipBackground);
 	expect.soft(await historyButton.evaluate((node) => getComputedStyle(node).backgroundColor)).toBe(compareButtonBackground);
 	await capture('verlauf-vorschlag');
 	await historyButton.focus();

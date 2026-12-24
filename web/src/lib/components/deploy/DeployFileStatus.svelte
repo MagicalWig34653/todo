@@ -2,7 +2,8 @@
 	import { t, type MessageKey } from '#lib/i18n/index.js';
 	import { Badge, type BadgeVariant } from '#lib/components/ui/badge/index.js';
 
-	let { status }: { status: string } = $props();
+	/** `plain`: the rows of the comparison, as approved (767067B2): a small word above the file name, coloured only for a conflict. */
+	let { status, plain: inRow = false }: { status: string; plain?: boolean } = $props();
 
 	const muted: BadgeVariant = 'default';
 	const warning: BadgeVariant = 'warning';
@@ -25,6 +26,8 @@
 	const appearance = $derived(Object.hasOwn(statuses, status) ? statuses[status] : undefined);
 </script>
 
-{#if appearance}
+{#if appearance && inRow}
+	<span class={['block text-xs font-semibold', status === 'conflict' ? 'text-conflict' : 'text-text-2']}>{t(appearance.label)}</span>
+{:else if appearance}
 	<Badge class="mr-1" variant={appearance.colors}>{t(appearance.label)}</Badge>
 {/if}

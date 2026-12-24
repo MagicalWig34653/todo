@@ -1549,6 +1549,7 @@ Die Fortschrittsstriche standen unten in „Details“ und am Handy hinter „We
 - Bestätigt (Lino 23.12.2026, Kartentext): Der Schieber ersetzt das Auswahlfeld. Links Holen, Mitte Überspringen, rechts Hochladen, Überschreiben oder Löschen; ein kleiner Punkt heißt „geht bei dieser Datei nicht“. Farbe nur am gewählten Zeichen und beim Darüberfahren.
 - Ausnahme zu „Kein Orange auf der Deploy-Seite“: Konflikt (Ausrufezeichen und das Wort) ist laut Karte orange, im hellen Design dunkler (`--conflict-text`).
 - Technisch entschieden: kein zweiter Schalter, sondern `ui/segmented` um Zeichen, Farbton und leere Plätze erweitert; Zeichen in `ui/dot-glyph` (7×7, wie Toddler-Katalog). Farben als `--action-*` in `tokens.css`.
+- Nachbesserung nach der Abnahme (24.12.2026): In den Zeilen des Vergleichs steht der Stand wie in der Vorlage als kleines farbloses Wort über dem Dateinamen, farbig nur „Konflikt“; Verlauf und Freigabe behalten ihre Marken. Der Fokusrahmen bleibt wie überall in der App in Textfarbe statt Orange wie in der Vorlage (Grund: „Orange nur für die Sprechtaste“, Lino 23.12.).
 - Am Handy steht die gewählte Aktion klein unter dem Schieber (Vorschlag der Karte). Die Tabellenkarte schneidet nicht mehr ab, damit die Beschreibung am Zeichen sichtbar bleibt.
 
 ## 23.12.2026: Kalender-Monat: Raster ab 1280 px, „heute“ im Blick (Karte 06072E95, f-51ea3e18)
