@@ -43,8 +43,11 @@ async function stateShots(p: Page, name: string) {
 		for (const [device, width, height] of [['desktop', 1440, 950], ['phone', 390, 844]] as const) {
 			await p.emulateMedia({ colorScheme });
 			await p.setViewportSize({ width, height });
+			// A phone has no scrollbar that takes width; the desktop Chromium on Linux does.
+			const style = device === 'phone' ? await p.addStyleTag({ content: '*{scrollbar-width:none!important}' }) : null;
 			await p.waitForTimeout(300);
 			await p.screenshot({ path: join(SHOTS, `state-${name}-${device}-${colorScheme}.png`), animations: 'disabled' });
+			await style?.evaluate((e) => (e as Element).remove());
 		}
 	}
 	await p.emulateMedia({ colorScheme: 'light' });
