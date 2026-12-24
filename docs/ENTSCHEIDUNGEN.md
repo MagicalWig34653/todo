@@ -1549,3 +1549,7 @@ Die Fortschrittsstriche standen unten in „Details“ und am Handy hinter „We
 - Technisch entschieden: Die Leiste oben und die untere Leiste bleiben wie in `main`. Ein fertiger Umbau (Kopf ganz weg, Assistent, „+“ und Konto unten; Commit `9db290a3`) ist zurückgenommen.
 - Grund: Bei Linos Anmerkung (23.12. 10:27) stand oben eine feste Leiste; die ist seit #290/#298 weg. Danach hat Lino die untere Leiste so behalten wollen (22:18, D20A6A81). Ob „weg“ auch den mitscrollenden Kopf meint, ist als Rückfrage offen.
 
+## 23.12.2026: Kalender-Monat: Raster ab 1280 px, „heute“ im Blick (Karte 06072E95, f-51ea3e18)
+
+- Ab 1280 px Fensterbreite ist der Monat immer ein Raster; die Umschaltung auf Tageszeilen nach Spaltenbreite (unter 576 px) gilt nur darunter. Grund: Ein sichtbarer Rollbalken nahm dem Raster die 12 px Reserve.
+- Unter 1280 px rückt beim Öffnen des Monats und nach „Heute“ der heutige Tag ins Bild, sobald die Einträge geladen sind, und zeigt alle seine Einträge (nicht nur drei). Am Rechner bleibt die Seite stehen.
