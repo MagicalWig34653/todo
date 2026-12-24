@@ -98,13 +98,15 @@
 	const authorOf = (c: Comment) =>
 		c.authorKind === 'agent' ? c.authorLabel?.trim() || t('comments.agent') : isMine(c) ? t('comments.mine') : personName(c.authorName, t('comments.other'));
 
+	/** Kept for the chats of a question or review only: a task's own chat can hold hundreds of files, too much to draw at once. */
 	const viewKey = () => `comments:${taskID}:${threadKey}`;
+	const keepView = (key: string, value: Comment[], stamp: number) => thread !== 'task' && rememberView(key, value, stamp);
 	async function load() {
 		const stamp = viewStamp();
 		const key = viewKey();
 		try {
 			const next = await api.listComments(taskID, thread);
-			rememberView(key, next, stamp);
+			keepView(key, next, stamp);
 			if (key !== viewKey()) return;
 			items = next;
 			loadFailed = false;
@@ -122,7 +124,7 @@
 		const key = viewKey();
 		const stamp = viewStamp();
 		const next = await api.listComments(taskID, thread);
-		rememberView(key, next, stamp);
+		keepView(key, next, stamp);
 		if (key !== viewKey()) return;
 		if (!editingID && items === before && !sameList(items, next)) items = next;
 	}

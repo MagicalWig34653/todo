@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { preloadPages } from '#lib/pagePreload.js';
 	import { onDestroy, onMount } from 'svelte';
 	import { api, type Project } from '#lib/api.js';
 	import { t } from '#lib/i18n/index.js';
@@ -133,9 +134,12 @@
 		// Rarely used views are separate chunks; once the first data is in and the browser is idle, fetch them so the first visit is instant, too.
 		const idle = (fn: () => void) => ('requestIdleCallback' in window ? window.requestIdleCallback(fn, { timeout: 4000 }) : setTimeout(fn, 1500));
 		void attempt(() => workspace.reloadAll()).then(() => idle(() => {
-			for (const load of [() => import('./SettingsView.svelte'), () => import('./TeamsView.svelte'), () => import('./AgentsView.svelte'),
+			for (const load of [() => import('./NowView.svelte'), () => import('./ProjectsView.svelte'), () => import('./SettingsView.svelte'), () => import('./TeamsView.svelte'), () => import('./AgentsView.svelte'),
 				() => import('./ActivityView.svelte'), () => import('./SearchView.svelte'), () => import('./CalendarView.svelte'), () => import('./SharingPanel.svelte')]) void load().catch(() => undefined);
 		}));
+		// The main pages are read ahead once per account, after the first screen and while nothing else runs.
+		const account = auth.user?.id;
+		void api.whenQuiet().then(() => idle(() => void preloadPages(api, () => !!account && auth.user?.id === account)));
 		// Central live refresh (long-poll with hints, 5 s polling as fallback): sidebar counters, lists and the badge.
 		const unsubscribe = liveRefresh.subscribe(() => workspace.refreshLive());
 		liveRefresh.onUnauthorized = () => {
