@@ -196,7 +196,7 @@ def reads(state, compact):
     """The reads of opening the app, a big project and a card with many files (what the PWA requests)."""
     big, heavy, image = state["big"], state["heavy"], state["heavyImage"]
     # Exactly the requests of the project page (web/src/lib/projectLoad.ts).
-    lean = "&compact=true&excerpt=true&doneLimit=50" if compact else ""
+    lean = "&includeLabels=true&compact=true&excerpt=true&doneLimit=50" if compact else ""
     board = f"/v1/projects/{big}/board" + ("?compact=true&doneLimit=50" if compact else "")
     return {
         "projects": "/v1/projects",

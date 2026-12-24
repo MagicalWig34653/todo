@@ -15,13 +15,13 @@ describe('lean project page', () => {
 	});
 	const load = () => import('../src/lib/projectLoad');
 
-	it('limits the finished cards and asks for short descriptions', async () => {
-		await (await load()).loadProject('p1', false, false);
-		expect(asked.sort()).toEqual(['/v1/projects/p1/board?compact=true&doneLimit=50', '/v1/tasks?projectID=p1&compact=true&excerpt=true&doneLimit=50']);
+	it('limits the finished cards and asks for short descriptions, with label names', async () => {
+		await (await load()).loadProject('p1', false);
+		expect(asked.sort()).toEqual(['/v1/projects/p1/board?compact=true&doneLimit=50', '/v1/tasks?projectID=p1&includeLabels=true&compact=true&excerpt=true&doneLimit=50']);
 	});
 
 	it('asks for every finished card once the person wants them', async () => {
-		await (await load()).loadProject('p1', true, true);
+		await (await load()).loadProject('p1', true);
 		expect(asked.sort()).toEqual(['/v1/projects/p1/board?compact=true', '/v1/tasks?projectID=p1&includeLabels=true&compact=true&excerpt=true']);
 	});
 
