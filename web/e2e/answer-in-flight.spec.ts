@@ -116,7 +116,7 @@ test('a review accepted and a question answered after a reload are each counted 
 	await expect(secondMark()).toHaveAttribute('data-count', '5');
 	await slow();
 	await recordMarks();
-	await page.getByTestId('needs-card').filter({ hasText: 'Fluganstrich' }).getByTestId('review-accept').click();
+	await page.getByTestId('needs-card').filter({ hasText: 'Fluganstrich' }).getByRole('button', { name: 'Annehmen', exact: true }).click();
 	await page.getByTestId('area-now').click();
 	await page.waitForTimeout(9000);
 	expect(await serverCount()).toBe(4);
@@ -124,13 +124,21 @@ test('a review accepted and a question answered after a reload are each counted 
 
 	await page.getByTestId('area-forYou').click();
 	await page.waitForTimeout(3000);
+	// The counters take longer than the answer: asked before the tap, they are computed after it.
+	await page.route('**/v1/command-center**', async (route) => {
+		await new Promise((r) => setTimeout(r, 4000));
+		await route.continue().catch(() => undefined);
+	});
+	const asked = page.waitForRequest('**/v1/command-center**');
 	await page.reload();
 	await expect(secondMark()).toHaveAttribute('data-count', '4');
+	await asked;
 	await recordMarks();
 	await page.getByTestId('needs-card').filter({ hasText: 'Flugfrage D?' }).getByRole('button', { name: 'Ja', exact: true }).click();
 	await page.waitForTimeout(9000);
 	expect(await serverCount()).toBe(3);
 	expect(await marks()).toEqual([4, 3]);
+	await page.unroute('**/v1/command-center**');
 });
 
 test('"Antworten" opens a filled window, and the answer replaces the question at once', async () => {
