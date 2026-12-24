@@ -53,6 +53,7 @@
 	import TaskLabels from '../TaskLabels.svelte';
 	import TaskPlanning from '../TaskPlanning.svelte';
 	import CardConversation from './CardConversation.svelte';
+	import { Answer } from '#lib/components/ui/question/index.js';
 	import CardHeader from './CardHeader.svelte';
 	import CardPipeline from './CardPipeline.svelte';
 	import CardReport from './CardReport.svelte';
@@ -413,8 +414,7 @@ async function deleteTask() {
 {#snippet answerSent(prompt: string, answer: string)}
 <section class="surface-module flex shrink-0 flex-col gap-2 rounded-2xl p-4" data-testid="card-answer">
 	<div class="min-w-0" data-testid="question-prompt"><Markdown text={prompt} ordered /></div>
-	<p class="text-muted-foreground text-xs">{t('settle.yourAnswer')}</p>
-	<p class="[overflow-wrap:anywhere] whitespace-pre-wrap" data-testid="question-answered">{answer}</p>
+	<Answer label={t('settle.yourAnswer')} {answer} testid="question-answered" />
 	</section>
 {/snippet}
 
@@ -582,7 +582,7 @@ async function deleteTask() {
 								<div class="min-w-0" data-testid="question-prompt"><Markdown text={q.prompt} ordered /></div>
 								{#if q.state === 'answered'}
 									<p class="text-muted-foreground text-xs"><Timestamp value={q.answeredAt} label="time.answered" /></p>
-									<p class="[overflow-wrap:anywhere] whitespace-pre-wrap" data-testid="question-answered">{q.answer}</p>
+									<Answer label={t('question.answer')} answer={q.answer ?? ''} testid="question-answered" />
 								{:else}
 									<p class="text-muted-foreground">{t('card.withdrawn')}</p>
 								{/if}

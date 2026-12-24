@@ -38,9 +38,26 @@ Design-Bibliothek; Farben, Schrift und Bewegung nur über die gemeinsamen Variab
 | Kürzel | `avatar` |
 | Erklärung zu Seite oder Abschnitt | `explainer` |
 | Leerer Zustand | `empty-state` |
+| Anzahl mit Minus und Plus | `stepper` |
+| Kurze Meldung, Meldung mit „Rückgängig“ | `toast` |
+| Frage: Rahmen, Antwortknöpfe, erst wählen dann senden, beantwortet | `question` |
+| Strichregler | `tick-slider` |
+| Frage auf der Karte, Ablagestelle (dazu Karte erledigt und beim Verschieben) | `card` |
+| Zeichen aus Punkten | `dot-glyph` |
 
 `menu-item`, `dialog`, `empty-state`, `page-header`, `avatar` und `explainer` reichen noch auf die Dateien in `components/app/` weiter (eine Umsetzung, zwei
 Importwege). Sie ziehen beim Umbau der Seiten um.
+
+**Aus dem Elementkatalog Toddler braucht die Web-App nicht** (iPhone- und Mac-Teile sind ohnehin ausgenommen):
+
+- **Uhrzeit aus Punkten:** jedes Gerät zeigt die Uhrzeit schon selbst.
+- **Laufschrift:** Meldungen stehen still und lassen sich in Ruhe lesen (`toast`); wandernder Text ist schwerer zu lesen.
+- **Kleine Bewegungen** (Lädt, Fertig, Hört zu, Wartet, Fehler, Wird gesendet) und **Welle beim Erledigen:** Laden zeigen Platzhalter und drei Punkte, alles andere sagt ein Wort mit Zeichen; in Ruhe bewegt sich nichts.
+- **Zeichen für Frage, Achtung, Fehler, Termin, Projekt, Dank:** Zustände tragen Wort und Zeichen (`status`); Zeichen aus Punkten gibt es nur dort, wo ein Umschalter sie nutzt (`dot-glyph`).
+- **Zähler aus springenden Punkten:** Zahlen stehen im `dot-display` und in den Spaltenköpfen.
+- **Lautsprecher (Lochmuster):** beim Sprechen zeigt die Sprechtaste selbst, dass sie zuhört.
+- **Gelochte Taste, Leertaste, Taste mit Lampe, einrastende Taste:** an/aus macht der Schalter, Ansichten der Umschalter; eine eigene Leertaste braucht keine Webseite.
+- **Drehbarer Knopf:** kein Wert der App wird gedreht; der Ring zeigt nur den Stand (`dial`), Werte stellt der Strichregler.
 
 **Katalogseite:** `/catalog` im Entwicklungsserver (`npm run dev`), jeder Baustein mit seinen Zuständen und Beispielcode.
 In der gebauten App gibt es sie nicht, und nichts verlinkt dorthin.

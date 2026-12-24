@@ -7,12 +7,10 @@
 	import { settle, settleKey } from '#lib/settle.svelte.js';
 	import ChatField from '../card/ChatField.svelte';
 	import Markdown from '../card/Markdown.svelte';
-	import OptionButtons from './OptionButtons.svelte';
+	import { Choices, Question } from '#lib/components/ui/question/index.js';
 	import PhoneEntryButton from '../PhoneEntryButton.svelte';
 	import Responsibility from '../Responsibility.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
-	import { Status } from '#lib/components/ui/status/index.js';
-	import { Card } from '#lib/components/ui/card/index.js';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 
 	/** One open question with its answer controls: options become buttons, otherwise free text. */
@@ -68,19 +66,16 @@
 	}
 </script>
 
+{#snippet head()}
+	{#if askedBy}<p class="text-muted-foreground text-xs">{t('cc.question.title', { who: askedBy })}{blocking ? ` · ${t('cc.question.blocking')}` : ''}</p>{/if}
+	<p class="text-muted-foreground text-xs"><Timestamp value={createdAt} label="time.asked" />{#if answeredAt}{' · '}<Timestamp value={answeredAt} label="time.answered" />{/if}</p>
+	<div class="mt-1 min-w-0 leading-snug font-semibold" data-testid="question-prompt"><Markdown class="text-base!" text={prompt} ordered /></div>
+{/snippet}
+
 {#snippet content()}
-	{#if !bare}
-	<div class="min-w-0">
-		<Status state="waiting" class="mb-1.5">{t('forYou.kind.question')}</Status>
-		{#if context}<p class="text-muted-foreground mb-0.5 text-xs">{context}</p>{/if}
-		{#if askedBy}<p class="text-muted-foreground text-xs">{t('cc.question.title', { who: askedBy })}{blocking ? ` · ${t('cc.question.blocking')}` : ''}</p>{/if}
-		<p class="text-muted-foreground text-xs"><Timestamp value={createdAt} label="time.asked" />{#if answeredAt}{' · '}<Timestamp value={answeredAt} label="time.answered" />{/if}</p>
-		<div class="mt-1 min-w-0 leading-snug font-semibold" data-testid="question-prompt"><Markdown class="text-base!" text={prompt} ordered /></div>
-	</div>
-	{/if}
 	<Responsibility kind="question" {id} {projectID} {assigneeID} {assigneeName} {runner} leaveKey={handoverLeaves ? settleKey.question(id) : undefined} onchanged={() => onanswered(true)} />
 	{#if options.length > 0}
-		<OptionButtons {size} items={options.map((o, i) => ({ key: o, label: o, primary: i === 0 }))} onpick={(o) => send(o)} disabled={busy} label={t('cc.question.pick')} testid="question-option" />
+		<Choices {size} items={options.map((o, i) => ({ key: o, label: o, primary: i === 0 }))} onpick={(o) => send(o)} disabled={busy} label={t('cc.question.pick')} testid="question-option" />
 	{/if}
 	<form
 		class="flex"
@@ -104,5 +99,5 @@
 {#if bare}
 	<div class="flex min-w-0 flex-col gap-2 text-sm" data-testid="question" data-question-id={id}>{@render content()}</div>
 {:else}
-	<Card {signal} class="flex flex-col gap-3 text-sm" data-testid="question" data-question-id={id}>{@render content()}</Card>
+	<Question kind={t('forYou.kind.question')} {context} {head} {signal} data-testid="question" data-question-id={id}>{@render content()}</Question>
 {/if}
