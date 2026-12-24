@@ -687,7 +687,7 @@
 				{#if !local.has(dir.path)}<span class="text-text-2 block text-xs font-semibold">{t('deploy.variant.serverOnly')}</span>{/if}
 				<p class="text-sm font-semibold [overflow-wrap:anywhere]">{dir.name}/</p>
 				<p class="text-muted-foreground text-xs">
-					{filesText(below.length)}{#if conflicted}{' · '}<span class="text-conflict font-semibold">{t(conflicted === 1 ? 'deploy.variant.conflictOne' : 'deploy.variant.conflicts', { n: conflicted })}</span>{/if}{#if held}{' · '}{t('deploy.variant.folder.heldStays', { n: held })}{/if}
+					{filesText(below.length)}{#if conflicted}{' · '}<span class="text-conflict font-semibold">{t(conflicted === 1 ? 'deploy.variant.folder.conflictOne' : 'deploy.variant.folder.conflicts', { n: conflicted })}</span>{/if}{#if held}{' · '}{t('deploy.variant.folder.heldStays', { n: held })}{/if}
 				</p>
 			</div>
 		</div>

@@ -50,6 +50,8 @@ export const deDeploy = {
 	'deploy.variant.folder.files': '{n} Dateien',
 	'deploy.variant.folder.open': 'Ordner {name} aufklappen',
 	'deploy.variant.folder.close': 'Ordner {name} zuklappen',
+	'deploy.variant.folder.conflictOne': '1 Konflikt',
+	'deploy.variant.folder.conflicts': '{n} Konflikte',
 	'deploy.variant.folder.heldStays': '{n} geschützt, bleibt',
 	'deploy.variant.folder.tip': '{action} (ganzer Ordner)',
 	'deploy.variant.folder.mixed': 'Gemischt',
