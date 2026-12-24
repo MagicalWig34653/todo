@@ -31,3 +31,12 @@ describe('orange accent', () => {
 		for (const value of ['0.622 0.003 0.112', '0.819 0.008 0.193', '0.195 0.516 0.290', '0.303 0.693 0.423', '0.994 0.783 0.008']) expect(p3).toContain(`color(display-p3 ${value})`);
 	});
 });
+
+/* Small accent text must read on every dark surface, not only the body ink (review finding B3, f-7e01a5b0). */
+it('accent text reads on every dark surface', () => {
+	const tokens = readFileSync(new URL('../src/lib/theme/tokens.css', import.meta.url), 'utf8').split('\n.dark {')[1].split('\n}')[0];
+	for (const surface of ['canvas', 'panel', 'raised', 'sunken', 'hover']) {
+		const hex = tokens.match(new RegExp(`--${surface}: (#[0-9a-f]{6})`))![1];
+		expect(contrast('#ff7931', hex), surface).toBeGreaterThanOrEqual(4.5);
+	}
+});

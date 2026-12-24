@@ -10,7 +10,7 @@
 <span
 	class={cn(
 		'ring-background inline-flex shrink-0 items-center justify-center rounded-full font-semibold text-white ring-2 select-none',
-		size === 'sm' ? 'size-6 text-[10px]' : 'size-8 text-xs',
+		size === 'sm' ? 'size-6 text-[11px]' : 'size-8 text-xs',
 		className
 	)}
 	style:background-color="hsl({avatarHue(name)} 42% 38%)"

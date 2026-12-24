@@ -85,14 +85,14 @@ test('the appearance setting offers grey, cream, dark and automatic, and the cho
 	await page.setViewportSize({ width: 1280, height: 800 });
 	await page.goto('/settings/appearance');
 	const background = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
-	const choice = page.getByTestId('appearance').getByRole('radiogroup', { name: 'Farbschema' });
-	await expect(choice.getByRole('radio')).toHaveText(['Automatisch', 'Hellgrau', 'Creme', 'Dunkel']);
+	const choice = page.getByTestId('appearance').getByRole('group', { name: 'Farbschema' });
+	await expect(choice.getByRole('button')).toHaveText(['Automatisch', 'Hellgrau', 'Creme', 'Dunkel']);
 	expect(await background()).toBe(GROUND.light.wide);
 	await page.getByTestId('mode-cream').click();
 	await expect.poll(background).toBe('rgb(214, 214, 210)');
 	await expect(page.getByTestId('appearance-sync')).toHaveAttribute('data-state', 'saved');
 	await page.reload();
-	await expect(page.getByTestId('mode-cream')).toHaveAttribute('aria-checked', 'true');
+	await expect(page.getByTestId('mode-cream')).toHaveAttribute('aria-pressed', 'true');
 	expect(await background()).toBe('rgb(214, 214, 210)');
 	await page.getByTestId('mode-light').click();
 	await expect.poll(background).toBe(GROUND.light.wide);
