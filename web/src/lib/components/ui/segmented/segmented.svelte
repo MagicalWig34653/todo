@@ -26,7 +26,7 @@
 		label: string;
 		disabled?: boolean;
 		loading?: boolean;
-		/** Below 40rem two per row, for long labels that would be cut off side by side. */
+		/** Two per row where the surrounding `@container` is narrower than 30rem, for long labels that would be cut off side by side. */
 		wrap?: boolean;
 		extra?: Snippet<[T]>;
 		class?: string;
@@ -44,7 +44,7 @@
 
 <div
 	data-slot="segmented"
-	class={cn('surface-well relative inline-grid max-w-full min-w-0 auto-cols-fr grid-flow-col rounded-[0.9375rem] p-[5px]', signs && 'auto-cols-[44px]', wrap && 'max-sm:grid-flow-row max-sm:grid-cols-2', disabled && 'opacity-50', className)}
+	class={cn('surface-well relative inline-grid max-w-full min-w-0 auto-cols-fr grid-flow-col rounded-[0.9375rem] p-[5px]', signs && 'auto-cols-[44px]', wrap && '@max-[30rem]:grid-flow-row @max-[30rem]:grid-cols-2', disabled && 'opacity-50', className)}
 	role="group"
 	aria-label={label}
 	aria-busy={loading || undefined}
@@ -103,7 +103,7 @@
 		transform: translateX(calc(var(--at) * 100%));
 	}
 	/* Two per row: the thumb is one row high, 3px short of it for its lip. */
-	@media (width < 40rem) {
+	@container (width < 30rem) {
 		.slide-thumb.wrapping {
 			bottom: auto;
 			height: calc((100% - 10px) / var(--rows) - 3px);

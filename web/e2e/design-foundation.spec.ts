@@ -97,7 +97,7 @@ test('the appearance setting offers grey, cream, dark and automatic, and the cho
 	await page.getByTestId('mode-light').click();
 	await expect.poll(background).toBe(GROUND.light.wide);
 	// No choice is cut off, also on the narrowest phone.
-	for (const width of [320, 390]) {
+	for (const width of [320, 390, 820, 1280]) {
 		await page.setViewportSize({ width, height: 844 });
 		const cut = await choice.getByRole('button').evaluateAll((all) => all.filter((b) => b.scrollWidth > b.clientWidth).map((b) => b.textContent?.trim()));
 		expect(cut, `${width} px`).toEqual([]);

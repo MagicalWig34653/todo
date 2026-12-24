@@ -19,10 +19,10 @@
 			{t(`appearance.sync.${theme.sync}` as MessageKey)}
 		</p>
 
-		<div class="flex flex-col gap-2">
+		<div class="@container flex flex-col gap-2">
 			<h4 class="label-mono">{t('appearance.mode')}</h4>
 			<Segmented
-				class="w-full sm:w-fit"
+				class="w-full @min-[30rem]:w-fit"
 				wrap
 				label={t('appearance.mode')}
 				value={theme.mode}
