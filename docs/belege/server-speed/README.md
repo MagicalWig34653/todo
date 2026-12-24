@@ -103,5 +103,17 @@ Großes Projekt (1.500 Karten, Karte mit 200 Anhängen, MariaDB, 40 schreibende 
 sichtbar nach 0,28 s vorher, 0,33 s nachher (ein Lauf je Stand, Unterschied ist Streuung). Solange die Agenten auf der offenen Karte schreiben, lädt sie Verlauf,
 Ablauf und Planung live nach; das ist gewollt und zählt nicht als doppelt.
 
+### Warum die Karte oben mit 1,0 bis 1,6 s steht und hier mit 0,2 bis 0,3 s
+
+Die beiden Messungen sind nicht vergleichbar. „Seitenzeiten“ (1,0 bis 1,6 s, auch die Angabe „heute“ in der Karte) lief am 24.12. früh
+auf einem gemeinsam genutzten GitHub-Testrechner mit dem Stand aus PR #320. Die Messung hier lief auf dem Mac mit einem neueren Stand
+(`ce7c7e1d` und dieser Umbau) und eigenem Messskript. Beim Vergleich innerhalb eines Laufs ist die Zeit vorher und nachher praktisch gleich:
+Der Gewinn dieser Nachbesserung sind die entfallenen Doppelabfragen, nicht eine kürzere Zeit. Auf dem GitHub-Testrechner misst die CI mit
+dem neuen Stand 0,32 s (kleinerer Datenbestand: 40 Karten, SQLite).
+
+„Vorher“ heißt auf den Projekt- und Board-Bildern „vor dem ganzen Auftrag“, auf den Kartenbildern „vor dieser Nachbesserung“ (`ce7c7e1d`).
+
+Rohwerte: `card-link-pages-*.json`, `card-link-load-*.json` (je Stand ein Lauf).
+
 Vergleichsbilder: `docs/screenshots/0192c7e4/`. Deploy-Fälle: [deploy.md](deploy.md). Rote Tests: `red.txt`. `before*.json` sind
 frühere Werte vom Mac (colima, 2 Kerne).
