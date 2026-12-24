@@ -40,6 +40,8 @@ COPY --from=rclone /out/rclone /usr/local/bin/rclone
 COPY --from=web /web/build /srv/web
 COPY licenses /usr/share/licenses/todo-app
 ENV WEB_ROOT=/srv/web
+# jemalloc instead of glibc malloc (card D2B38E1E): many threads allocate small objects while answering large lists.
+ENV LD_PRELOAD=libjemalloc.so.2
 USER todo
 EXPOSE 8080
 ENTRYPOINT ["todo-app"]
