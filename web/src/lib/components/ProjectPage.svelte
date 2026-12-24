@@ -7,7 +7,8 @@
 	import { api, ApiError, type BoardResponse, type CommandCard, type Project, type ProjectMode, type Task } from '#lib/api.js';
 	import type { DeployTarget } from '#lib/deploy.js';
 	import { type Display, type Grouping, type Sort } from '#lib/listLogic.js';
-	import { PROJECT_COLORS, withDescriptions } from '#lib/boardLogic.js';
+	import { PROJECT_COLORS } from '#lib/boardLogic.js';
+	import { hiddenDone, loadProject } from '#lib/projectLoad.js';
 	import { can, missingRole, roleOf } from '#lib/access.js';
 	import RoleChip from './RoleChip.svelte';
 	import ProjectNotifyDialog from './ProjectNotifyDialog.svelte';
@@ -149,6 +150,17 @@
 	/** The first load failed: no placeholder any more (the notice says what happened); a retry clears it. */
 	let loadFailed = $state(false);
 	let seq = 0;
+	/** Every finished card was asked for (button, or filter "Meine"); otherwise only the last ones travel. */
+	let allDone = false;
+	async function loadAll() {
+		allDone = true;
+		try {
+			await reload();
+		} catch (e) {
+			allDone = false;
+			throw e;
+		}
+	}
 
 	const labelsOf = (ts: Task[]) => Object.fromEntries(ts.filter((t) => t.labels?.length).map((t) => [t.id, t.labels!]));
 	// Labels of the account load after the first content, so the board always asks for the label names of its cards.
@@ -160,7 +172,7 @@
 		const stamp = viewStamp();
 		let ts: Task[], b: BoardResponse;
 		try {
-			[ts, b] = await Promise.all([api.listTasks(id, withLabels), api.projectBoard(id)]);
+			[ts, b] = await loadProject(id, withLabels, allDone);
 		} catch (e) {
 			// Access is gone: what was kept from the last visit must not stay on screen.
 			if (my === seq && e instanceof ApiError && (e.status === 403 || e.status === 404)) {
@@ -173,7 +185,7 @@
 		}
 		if (my !== seq) return;
 		tasks = ts;
-		board = withDescriptions(b, ts);
+		board = b;
 		labelsByTask = withLabels ? labelsOf(ts) : {};
 		loaded = true;
 		keep(id, stamp);
@@ -191,9 +203,8 @@
 		const was = tasks;
 		const withLabels = wantLabels();
 		const stamp = viewStamp();
-		const [ts, lean] = await Promise.all([api.listTasks(id, withLabels), api.projectBoard(id)]);
+		const [ts, b] = await loadProject(id, withLabels, allDone);
 		if (my !== seq || id !== project.id || tasks !== was) return;
-		const b = withDescriptions(lean, ts);
 		if (!sameList(tasks, ts)) {
 			tasks = ts;
 			labelsByTask = withLabels ? labelsOf(ts) : {};
@@ -221,6 +232,7 @@
 		tasks = seen?.tasks ?? [];
 		cards = {};
 		cardsFailed = false;
+		allDone = false;
 		board = seen?.board ?? null;
 		labelsByTask = seen?.labelsByTask ?? {};
 		editingTitle = false;
@@ -233,11 +245,14 @@
 	function setOnlyMine(on: boolean) {
 		onlyMine = on;
 		added = new Set();
+		// Own finished cards may be older than the ones that travelled.
+		if (on) void attempt(loadAll);
 	}
 	const keepVisible = (id: string) => (added = new Set(added).add(id));
 	const mineOffered = $derived(onlyMine || tasks.some((x) => !!x.assigneeID));
 	/** The line above the name: how far the project is and what waits for the person. */
-	const done = $derived(loaded ? doneSummary(tasks) : '');
+	const moreDone = $derived(hiddenDone(board, tasks));
+	const done = $derived(loaded ? doneSummary(tasks, moreDone) : '');
 	const waiting = $derived(waitingForYou(workspace.projectAttention.get(project.id)));
 	const summary = $derived([done, waiting].filter(Boolean).join(' · '));
 	const chatNew = $derived(workspace.chatUnreadOf(project.id));
@@ -524,12 +539,12 @@
 		<TaskGraph {project} />
 	{:else if display.view === 'board'}
 		{#if board}
-			<ProjectBoard bind:this={boardRef} {project} {board} {tasks} {cards} {onlyMine} {added} oncreated={keepVisible} {labelsByTask} showDone={display.showDone} {reload} onopen={(task, siblings) => cardDetail.open({ type: 'task', id: task.id }, (siblings ?? [task]).map((x) => ({ type: 'task' as const, id: x.id })))} />
+			<ProjectBoard bind:this={boardRef} {project} {board} {tasks} {cards} {onlyMine} {added} oncreated={keepVisible} {labelsByTask} showDone={display.showDone} {reload} {loadAll} onopen={(task, siblings) => cardDetail.open({ type: 'task', id: task.id }, (siblings ?? [task]).map((x) => ({ type: 'task' as const, id: x.id })))} />
 		{:else}
 			{#if !loadFailed}<CardSkeleton variant="board" />{/if}
 		{/if}
 	{:else}
-		<TaskPanel {project} tasks={listTasks} {board} {display} {loaded} failed={loadFailed} {reload} oncreated={keepVisible} emptyTitle={onlyMine ? t('assign.emptyMine') : undefined} />
+		<TaskPanel {project} tasks={listTasks} {board} {display} {loaded} failed={loadFailed} {reload} {loadAll} moreDone={display.showDone && !onlyMine ? moreDone : 0} oncreated={keepVisible} emptyTitle={onlyMine ? t('assign.emptyMine') : undefined} />
 	{/if}
 	</div>
 	{/key}

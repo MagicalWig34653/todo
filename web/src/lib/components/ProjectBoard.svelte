@@ -4,6 +4,7 @@
 	import { firstOf, nearEnd, LANE_PAGE } from '#lib/longList.js';
 	import { uniqueKeys } from '#lib/keys.js';
 	import { tick } from 'svelte';
+	import { hiddenInColumn } from '#lib/projectLoad.js';
 	import { fade } from 'svelte/transition';
 	import { flip } from 'svelte/animate';
 	import { motionMs } from '#lib/settle.svelte.js';
@@ -63,11 +64,13 @@
 		/** A card was added through a quick-add line (told before the reload). */
 		oncreated?: (taskID: string) => void;
 		reload: () => Promise<void>;
+		/** Fetches the finished cards the server left out. */
+		loadAll: () => Promise<void>;
 		/** Progress, questions and reviews per task (command center); empty until it has loaded. */
 		cards?: Record<string, CommandCard>;
 		onopen: (task: Task, siblings?: Task[]) => void;
 	}
-	let { project, board, tasks, labelsByTask, showDone, onlyMine = false, added, oncreated, reload, onopen, cards = {} }: Props = $props();
+	let { project, board, tasks, labelsByTask, showDone, onlyMine = false, added, oncreated, reload, loadAll, onopen, cards = {} }: Props = $props();
 	const canEdit = $derived(can(roleOf(project), 'addTask'));
 	const needEdit = $derived(canEdit ? undefined : t('access.need', { role: t('sharing.role.edit') }));
 
@@ -85,6 +88,8 @@
 	};
 	/** Cards drawn per lane so far (`longList`). */
 	let limits = $state<Record<string, number>>({});
+	/** Finished cards of the lane the server left out, when finished ones are shown at all. */
+	const moreDone = (lane: Lane) => (showDone && !onlyMine ? hiddenInColumn(lane) : 0);
 	const limitOf = (lane: Lane) => limits[lane.laneKey] ?? LANE_PAGE;
 	const showMore = (lane: Lane) => (limits[lane.laneKey] = limitOf(lane) + LANE_PAGE);
 	const laneTitle = (lane: Lane) => (lane.laneKey === 'none' ? t('board.noColumn') : lane.name);
@@ -101,12 +106,21 @@
 	// ---- moving tasks -----------------------------------------------------------------------------------------
 	/** `index` counts the visible cards of the target lane without the moved card; it is mapped to the full lane here. */
 	async function moveTask(taskID: string, toKey: string, visibleIndex: number) {
-		const to = lanes.find((l) => l.laneKey === toKey);
+		let to = lanes.find((l) => l.laneKey === toKey);
+		if (!to || !real) return;
+		const anchor = visible(to).filter((x) => x.id !== taskID)[visibleIndex]?.id;
+		// The position counts every card of the lane, so the finished ones left out have to be here first.
+		if (hiddenInColumn(to) > 0) {
+			if (!(await attempt(loadAll))) return;
+			await tick();
+			to = lanes.find((l) => l.laneKey === toKey);
+			if (to && hiddenInColumn(to) > 0) return;
+		}
 		const from = lanes.find((l) => l.tasks.some((x) => x.id === taskID));
-		if (!to || !from || !real) return;
-		const others = visible(to).filter((x) => x.id !== taskID);
+		if (!to || !from) return;
 		const fullOthers = to.tasks.filter((x) => x.id !== taskID);
-		const index = visibleIndex < others.length ? fullOthers.indexOf(others[visibleIndex]) : fullOthers.length;
+		const found = fullOthers.findIndex((x) => x.id === anchor);
+		const index = found < 0 ? fullOthers.length : found;
 		const before = lanes;
 		const task = from.tasks.find((x) => x.id === taskID)!;
 		const next = applyMove(lanes, taskID, toKey, index);
@@ -515,7 +529,7 @@
 		>
 			<CountScreen
 				class={['group/head shrink-0', lane.id && real && canEdit && 'cursor-grab']}
-				count={visible(lane).length}
+				count={visible(lane).length + moreDone(lane)}
 				tone={toneOf(lane)}
 				data-testid="lane-screen"
 				draggable={!!lane.id && real && canEdit && renamingID !== lane.id}
@@ -599,8 +613,12 @@
 							<Button variant="ghost" size="sm" onclick={() => showMore(lane)} data-testid="lane-more">{t('common.more')}</Button>
 						</div>
 					{/key}
+				{:else if moreDone(lane) > 0}
+					<div class="flex shrink-0 justify-center">
+						<Button variant="ghost" size="sm" onclick={() => void attempt(loadAll)} data-testid="lane-more-done">{t('project.moreDone', { count: moreDone(lane) })}</Button>
+					</div>
 				{/if}
-				{#if visible(lane).length === 0 && !drag}<p class="text-text-2 px-1 text-xs">{t('board.empty')}</p>{/if}
+				{#if visible(lane).length === 0 && !drag && moreDone(lane) === 0}<p class="text-text-2 px-1 text-xs">{t('board.empty')}</p>{/if}
 				{#if laneAdd(lane) && canEdit}
 					<form
 						class={['flex shrink-0 items-center gap-1.5 px-1 opacity-0 group-hover/lane:opacity-100 focus-within:opacity-100', addingIn === lane.laneKey ? 'opacity-100' : '[@media(hover:none)]:hidden']}
@@ -637,7 +655,7 @@
 <Dialog bind:open={deleteOpen} title={t('board.deleteColumn')} testid="delete-column-dialog">
 	{#if deleting}
 		<div class="flex flex-col gap-3 text-sm">
-			<p>{t('board.deleteConfirm', { name: deleting.name, count: deleting.tasks.length })}</p>
+			<p>{t('board.deleteConfirm', { name: deleting.name, count: deleting.tasks.length + hiddenInColumn(deleting) })}</p>
 			<label class="flex flex-col gap-1 text-xs font-medium">
 				{t('board.deleteMoveTo')}
 				<Select bind:value={moveTo}>

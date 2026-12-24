@@ -69,7 +69,7 @@ struct ColumnService: Sendable {
         let planning = Dictionary(uniqueKeysWithValues: try await TaskPlanning.query(on: db)
             .filter(\.$id ~~ all.map { try $0.requireID() }).all().map { (try $0.requireID(), $0) })
         func dto(_ t: TodoTask) throws -> TaskDTO {
-            var d = try TaskDTO(t, compact: page.compact); d.planning = TaskPlanningSummary(planning[d.id]); return d
+            var d = try TaskDTO(t, compact: page.compact, excerpt: page.excerpt); d.planning = TaskPlanningSummary(planning[d.id]); return d
         }
         func doneTotal(_ column: UUID?) -> Int? { page.doneLimit == nil ? nil : doneTotals[column] ?? 0 }
         if cols.isEmpty {
