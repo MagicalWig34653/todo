@@ -196,16 +196,15 @@
 	const mayStart = $derived(project ? isOwner(project) : false);
 	const management = $derived(projectID ? workspace.modeOf(projectID) === 'management' : false);
 	const isTask = $derived(card.type === 'task');
-	const openQuestions = $derived(ctx?.questions.filter((q) => q.state === 'open') ?? []);
-	/** A question card whose answer is sent shows it at once, not after the server and the next read (card 2ECC9F8C). */
-	const justAnswered = $derived(card.type === 'question' && data?.question?.state === 'open' ? sentAnswer(data.question.id) : undefined);
-	/** Taken back by the asker or the asked person; stays visible as history (card 58CE233C). */
-	/* A question answered while this window shows it keeps its place under the title, so the confirmation moves nothing. */
-	let seenOpen = $state<string | null>(null);
-	$effect(() => {
-		if (data?.question?.state === 'open') seenOpen = data.question.id;
+	/** In a question view its own question keeps its place among the open ones, whatever its state (card 0E2FB95E). */
+	const ownQuestion = $derived(card.type === 'question' ? (data?.question ?? null) : null);
+	const shownQuestions = $derived.by(() => {
+		const all = ctx?.questions ?? [];
+		const own = ownQuestion;
+		const list = !own ? all : all.some((q) => q.id === own.id) ? all.map((q) => (q.id === own.id ? own : q)) : [own, ...all];
+		return list.filter((q) => q.state === 'open' || q.id === own?.id);
 	});
-	const answeredOnTop = $derived(card.type === 'question' && !!data?.question && (justAnswered !== undefined || (data.question.state !== 'open' && seenOpen === data.question.id)));
+	/** Taken back by the asker or the asked person; stays visible as history (card 58CE233C). */
 	const withdrawnQuestions = $derived(card.type === 'question' ? [] : (ctx?.questions.filter((q) => q.state === 'withdrawn') ?? []));
 	/** The API lists notes newest first. */
 	const latestNote = $derived(ctx?.progressNotes[0] ?? null);
@@ -585,20 +584,18 @@ async function deleteTask() {
 					</section>
 				{/if}
 
-				{#if ctx && task && (answeredOnTop || openQuestions.length > 0)}
+				{#if ctx && task && shownQuestions.length > 0}
 					<!-- A waiting question stands right under the title, before planning, notes and attachments (card 0E2FB95E). -->
 					<section class="flex shrink-0 flex-col gap-3" data-testid="card-open-questions">
-						{#if answeredOnTop && data.question}
-							{@const q = data.question}
-							{#snippet questionChat()}
-								<CardConversation taskID={task.id} readOnlyReason={canComment ? undefined : needCommentText} thread={{ questionID: q.id }} title={t('card.chat.question')} onchanged={() => onchanged?.()} onattached={changed} />
-							{/snippet}
-							{@render answerBlock(q.createdAt, q.prompt, q.state === 'answered' ? (q.answer ?? '') : (justAnswered ?? null), q.answeredAt, questionChat)}
-						{/if}
-						{#each openQuestions as q (q.id)}
+						{#each shownQuestions as q (q.id)}
 							{@const sent = sentAnswer(q.id)}
-							{#if sent !== undefined}
-								{#if card.type !== 'question' || q.id !== data.question?.id}{@render answerBlock(q.createdAt, q.prompt, sent, null, null)}{/if}
+							{#if q.id === ownQuestion?.id && (q.state !== 'open' || sent !== undefined)}
+								{#snippet questionChat()}
+									<CardConversation taskID={task.id} readOnlyReason={canComment ? undefined : needCommentText} thread={{ questionID: q.id }} title={t('card.chat.question')} onchanged={() => onchanged?.()} onattached={changed} />
+								{/snippet}
+								{@render answerBlock(q.createdAt, q.prompt, q.state === 'answered' ? (q.answer ?? '') : q.state === 'open' ? (sent ?? '') : null, q.answeredAt, questionChat)}
+							{:else if sent !== undefined}
+								{@render answerBlock(q.createdAt, q.prompt, sent, null, null)}
 							{:else}
 							<!-- Confirmed at once like in the lists, but kept in place (no collapse): the reload after the server's answer swaps
 							     the block for the answered one at the same spot, so nothing leaves and comes back (card 82DC34E0). -->
@@ -626,14 +623,6 @@ async function deleteTask() {
 						data-testid="card-tabpanel"
 					>
 					{#if tab === 'overview'}
-					{#if card.type === 'question' && data.question && data.question.state !== 'open' && !answeredOnTop}
-						{@const q = data.question}
-						{#snippet questionChat()}
-							<CardConversation taskID={task.id} readOnlyReason={canComment ? undefined : needCommentText} thread={{ questionID: q.id }} title={t('card.chat.question')} onchanged={() => onchanged?.()} onattached={changed} />
-						{/snippet}
-						{@render answerBlock(q.createdAt, q.prompt, q.state === 'answered' ? (q.answer ?? '') : null, q.answeredAt, questionChat)}
-					{/if}
-
 					{#if review && review.state === 'pending'}
 						<section class="flex flex-col gap-3" data-testid="card-decide">
 								<SettleSlot keys={[settleKey.review(task.id)]} keep>

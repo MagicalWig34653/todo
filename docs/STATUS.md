@@ -10,6 +10,7 @@
 
 ## 24.12.2026: Karten-Detail, Frage zuerst (Karte `0E2FB95E`, f-be3cdcf8, PR #329; nur PWA, kein Deploy, kein TestFlight)
 
+- Nachbesserung nach der Abnahme (zweiter PR): In der Frage-Ansicht bleibt die beantwortete Frage an ihrem Platz unter dem Titel (Test lokal erst rot, 482 px Sprung); `card-detail-latency.spec.ts` sucht offene Fragen am neuen Ort.
 - Offene Frage unter dem Titel mit gelbem Rahmen, „Niedrig“ grau. Entscheidung in `ENTSCHEIDUNGEN.md`.
 - Prüfungen: `priorityTag.test.ts` erst rot, dann grün; Vitest 2524/2524; neues `e2e/card-question-first.spec.ts` (5/5), `card-detail`, `card-window-acceptance`, `for-you` grün (Lauf 51521966913). `card-question-first.test.ts` rot gegen den Quellstand von `main`; der Browser-Spec lief lokal nicht rot (Warteschlange).
 
@@ -107,6 +108,15 @@
 - Server: `today`, `upcoming`, `up-next`, `board` mit fester Zahl von Abfragen (`PlanningToolService`), Test `PlanningQueryCountTests` (zuerst rot).
 - Offen: `GET /v1/planning/unscheduled` (Kalenderleiste) fragt weiter je Karte; eigener Auftrag.
 - Messung mit MariaDB und 2600 Karten: `docs/belege/today-queries/messung.md` („Heute“ 9,6 s vorher, 0,1 s nachher). `scripts/perf-e2e.py` misst die Endpunkte mit eigenen Grenzen; einen CI-Lauf dafür gibt es noch nicht (offen in Karte `0192C7E4`), die Abfragezahl prüft die CI über `PlanningQueryCountTests`.
+
+## 24.12.2026: Leseziele unter Last (Karte `D2B38E1E`, f-9a6d6cb6, PR #331; kein Deploy)
+
+- Board (35/40 ms) und große Aufgabenliste (55/68 ms) erfüllen p95 < 100 ms unter Last; die Übersichten noch nicht
+  (Projekt 119/130, Konto 234/262 ms). Werte und Gründe: `docs/belege/server-speed/README.md`.
+- Geändert: Feldlisten je Modell (`properties`, `output(from:)`, Test `ModelPropertyListTests`), `BulkRead.swift`
+  (`allOffEventLoop`, Test `BulkReadTests`), jemalloc und `-cross-module-optimization` im Image, Schranke auf den Zielwerten.
+- Neue Felder an diesen Modellen gehören in beide Listen; der Test schlägt sonst an.
+- Nächster Schritt: Übersichten umbauen (Zählen in der Datenbank), dann die zwei Ausnahmen in `perf-e2e.py` entfernen.
 
 ## 24.12.2026: Schnellerer Server, Nacharbeit der Abnahme (Karte `0192C7E4`, f-a3a0b527, PR #320; kein Deploy)
 
