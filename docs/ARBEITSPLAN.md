@@ -1,5 +1,9 @@
 # Arbeitsplan
 
+## Checkpoint 23.12.2026 – Deploy-Vergleich mit Schieber (`767067B2`, f-1ba1c138)
+
+Stand in [STATUS](STATUS.md), Entscheidungen in [ENTSCHEIDUNGEN](ENTSCHEIDUNGEN.md). Nächster Schritt: PR bei grüner CI mergen, Bilder an der Karte ansehen lassen. Kein Deploy.
+
 ## Checkpoint 23.12.2026 – Schnellerer Server (`0192C7E4`, f-a3a0b527)
 
 PR #302: gzip-Stufe 1, schlankes Board, Galerie mit Vorschaubildern, Schranke vor dem Push. Zahlen: `docs/belege/server-speed/README.md`. Nächste Schritte: Übersichten zwischenspeichern, WebP-Vorschaubilder, danach die Obergrenzen in `scripts/perf-e2e.py` senken. Kein Deploy.

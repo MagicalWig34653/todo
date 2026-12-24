@@ -1539,15 +1539,22 @@ Die Fortschrittsstriche standen unten in „Details“ und am Handy hinter „We
 - Grund: Auf den geprüften Bildern (cb7d4865) war die gewählte Taste in den Umschaltern eine Pille (`rounded-xl` auf 38 px). Das hat die Board-Politur (PR #290) im gemeinsamen Tasten-Baustein schon auf 12 px bzw. 11 px gesetzt; übrig waren die kleinen Pillen, die jede Stelle selbst zeichnete.
 - Auch die markierten Zeilen der Seitenleiste (Navigation, Projekte) waren Pillen (`rounded-xl` = 19,6 px auf 42 px) und nehmen jetzt den Tastenradius 0.75rem.
 
+## 24.12.2026: Linos Anmerkungen zu EFFE3B3A gelten als erledigt, Umbau nicht gebaut (f-ec250545)
+
+- Technisch entschieden: Die Leiste oben und die untere Leiste bleiben wie in `main`. Ein fertiger Umbau (Kopf ganz weg, Assistent, „+“ und Konto unten; Commit `9db290a3`) ist zurückgenommen.
+- Grund: Bei Linos Anmerkung (23.12. 10:27) stand oben eine feste Leiste; die ist seit #290/#298 weg. Danach hat Lino die untere Leiste so behalten wollen (22:18, D20A6A81). Ob „weg“ auch den mitscrollenden Kopf meint, ist als Rückfrage offen.
+
 ## 23.12.2026: Textfeld bleibt 36 px hoch (Karte 9C1AE0C6, f-19da4f06)
 
 - Textfeld (`ui/input`) und Auswahlfeld sind gleich hoch (36 px); `component-catalog.spec.ts` prüft das.
 - Grund: Filterleisten setzen beide nebeneinander, am Handy drückt jeder Pixel das Ergebnis unter die untere Leiste; Auftrag („Textfeld bleibt 36 px“). Auch die flache Form (`flat`, Board) ist 36 px.
 
-## 24.12.2026: Linos Anmerkungen zu EFFE3B3A gelten als erledigt, Umbau nicht gebaut (f-ec250545)
+## 23.12.2026: Deploy-Vergleich wählt per Schieber mit Punktzeichen (Karte 767067B2, f-1ba1c138)
 
-- Technisch entschieden: Die Leiste oben und die untere Leiste bleiben wie in `main`. Ein fertiger Umbau (Kopf ganz weg, Assistent, „+“ und Konto unten; Commit `9db290a3`) ist zurückgenommen.
-- Grund: Bei Linos Anmerkung (23.12. 10:27) stand oben eine feste Leiste; die ist seit #290/#298 weg. Danach hat Lino die untere Leiste so behalten wollen (22:18, D20A6A81). Ob „weg“ auch den mitscrollenden Kopf meint, ist als Rückfrage offen.
+- Bestätigt (Lino 23.12.2026, Kartentext): Der Schieber ersetzt das Auswahlfeld. Links Holen, Mitte Überspringen, rechts Hochladen, Überschreiben oder Löschen; ein kleiner Punkt heißt „geht bei dieser Datei nicht“. Farbe nur am gewählten Zeichen und beim Darüberfahren.
+- Ausnahme zu „Kein Orange auf der Deploy-Seite“: Konflikt (Ausrufezeichen und das Wort) ist laut Karte orange, im hellen Design dunkler (`--conflict-text`).
+- Technisch entschieden: kein zweiter Schalter, sondern `ui/segmented` um Zeichen, Farbton und leere Plätze erweitert; Zeichen in `ui/dot-glyph` (7×7, wie Toddler-Katalog). Farben als `--action-*` in `tokens.css`.
+- Am Handy steht die gewählte Aktion klein unter dem Schieber (Vorschlag der Karte). Die Tabellenkarte schneidet nicht mehr ab, damit die Beschreibung am Zeichen sichtbar bleibt.
 
 ## 23.12.2026: Kalender-Monat: Raster ab 1280 px, „heute“ im Blick (Karte 06072E95, f-51ea3e18)
 

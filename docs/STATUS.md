@@ -1,10 +1,9 @@
 # Status
 
-## 24.12.2026: Linos Anmerkungen zu Listen, Projekte, Suche, Eingang geprüft (Karte `EFFE3B3A`, f-ec250545; Branch `brain/v2-lists-rework-effe3b3a`; kein Deploy)
+## 23.12.2026: Deploy-Vergleich mit Schieber statt Auswahlfeld (Karte `767067B2`, f-1ba1c138; Branch `brain/deploy-slider-767067b2`, kein Deploy)
 
-- Kein neuer Oberflächencode: alle drei Anmerkungen vom 23.12. sind in `main`. Umschalter eckig (PR #290, #298), Handy-Leiste mit vier Bereichen und Suche (#290, #304; von Lino behalten, D20A6A81), die feste Leiste oben ist weg (#290, #298: der Kopf scrollt mit).
-- Prüfung: neuer Fall in `web/e2e/lists-design.spec.ts`.
-- Offen: Rückfrage, ob der mitscrollende Kopf reicht. Fertige Alternative „ganz ohne Kopf, Tasten unten“: Commit `9db290a3` (zurückgenommen).
+- Je Datei ein Schieber mit Punktzeichen (`ui/segmented` + `ui/dot-glyph`), Belegung in `web/src/lib/deploy.ts` (`actionSlots`); alle bisherigen Aktionen und Rechte bleiben.
+- Prüfungen: `web/tests/deploy-action-slots.test.ts`, `web/e2e/deploy-tab.spec.ts`, `component-catalog.spec.ts`, `deploy-targets.spec.ts` (echte Testserver).
 
 ## 23.12.2026: Nachbesserung „Ohne Ladezeiten“ nach der Abnahme (Karte `2ECC9F8C`, Branch `brain/pwa-instant-fix-2ecc9f8c`; kein Deploy)
 
@@ -22,6 +21,12 @@
 - Prüfungen: `SeatsTests.testEverySeatBeyond24IsStored`, `SeatsSituationTests.testWaitingVerdictKeepsWhenTheWaitBegan`,
   `web/e2e/now-seats.spec.ts` (mehr als 24 Plätze).
 - Offen: Server-Deploy (Lino). Erst danach zeigt die installierte Mac-App alle Figuren.
+
+## 24.12.2026: Linos Anmerkungen zu Listen, Projekte, Suche, Eingang geprüft (Karte `EFFE3B3A`, f-ec250545; Branch `brain/v2-lists-rework-effe3b3a`; kein Deploy)
+
+- Kein neuer Oberflächencode: alle drei Anmerkungen vom 23.12. sind in `main`. Umschalter eckig (PR #290, #298), Handy-Leiste mit vier Bereichen und Suche (#290, #304; von Lino behalten, D20A6A81), die feste Leiste oben ist weg (#290, #298: der Kopf scrollt mit).
+- Prüfung: neuer Fall in `web/e2e/lists-design.spec.ts`.
+- Offen: Rückfrage, ob der mitscrollende Kopf reicht. Fertige Alternative „ganz ohne Kopf, Tasten unten“: Commit `9db290a3` (zurückgenommen).
 
 ## 23.12.2026: Pillen eckig (Karte `BAF8C338`, f-821bb849; Branch `brain/square-pill-baf8c338`, kein Deploy)
 
@@ -191,6 +196,7 @@
 - Davor: Hellgrau als Standard-Hell (PR #254), Orange als Akzent mit fester Sprechtaste und Handy-Leiste.
 - Nacharbeit nach der Abnahme (23.12.): Diagramm mit Datumsachse, Legende, Heute-Marke, Geplant und Zu spät; Zahlen im Schirm, Zeitraum im Kopf; Kasten „Für dich“; Projektzeilen mit „Wartet auf dich“ und „N Tage zu spät“, Striche und Ring dunkel wie im Entwurf.
 - Handy-Leiste hat fünf Plätze: „Jetzt“ erreicht man über „Für dich“, die Suche über die runde Taste neben den Reitern (seit der Board-Politur `3B035C44`, vorher Lupe oben). Offen: Linos Blick darauf (ändert die Lage aus `DF6045E5`).
+- Restpunkte (24.12., f-41fcbef6): leerer Kasten „Erledigte Aufgaben“ sagt „Noch nichts erledigt.“ (PR #314, Merge `787466e7`; vitest zuerst rot, Dashboard-E2E Lauf 51459816620 grün). Neue Bilder vom Stand `787466e7`; die Handy-Leiste bleibt (Lino 23.12.). Offen: Blick auf die Bilder; kein Deploy, kein TestFlight (die Apple-App enthält die Übersicht nicht).
 
 ## 22.12.2026: Bildansicht behält beim Blättern den Fokus; E2E auf `main` wieder grün (f-e04943fc; kein Deploy)
 
