@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { avatarHue, initialsOf } from '#lib/access.js';
+	import { avatarColor, initialsOf } from '#lib/access.js';
 	import { avatars } from '#lib/avatars.svelte.js';
 	import AvatarPicture from './AvatarPicture.svelte';
 	import { cn } from '#lib/utils.js';
@@ -22,7 +22,7 @@
 		size === 'sm' ? 'size-6 text-[11px]' : size === 'lg' ? 'size-[5.5rem] text-[26px]' : 'size-8 text-xs',
 		className
 	)}
-	style:background-color="hsl({avatarHue(name)} 42% 38%)"
+	style:background-color={avatarColor(name)}
 	aria-hidden="true"
 	data-testid="avatar"
 >

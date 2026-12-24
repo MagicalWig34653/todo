@@ -213,47 +213,50 @@
 		{#each visible as c (c.id)}
 			{@const mine = isMine(c)}
 			{@const agent = c.authorKind === 'agent'}
-			<li class="flex max-w-[85%] flex-col gap-0.5 {mine ? 'items-end self-end' : 'items-start self-start'}" data-testid="comment" data-author-kind={agent ? 'agent' : 'person'} data-mine={mine}>
-				<div class="text-muted-foreground flex items-center gap-1.5 text-xs">
-					{#if agent}<Bot class="size-3.5" aria-hidden="true" />
-					{:else}<Avatar name={(mine ? auth.user?.displayName : c.authorName)?.trim() || '?'} userID={c.authorID} size="sm" class="size-5 ring-0" />{/if}
-					<span data-testid="comment-author">{authorOf(c)}</span>
-					{#if c.createdAt}<Timestamp value={c.createdAt} testid="comment-time" />{/if}
-				</div>
-				{#if editingID === c.id}
-					<div class="w-full min-w-64">
-						<Textarea bind:value={draft} aria-label={t('comments.edit')} />
-						<div class="mt-1 flex gap-1">
-							<Button size="sm" onclick={() => save(c)}>{t('common.save')}</Button>
-							<Button size="sm" variant="ghost" onclick={() => (editingID = null)}>{t('common.cancel')}</Button>
-						</div>
+			<li class="flex items-start gap-2.5 {editingID === c.id ? 'w-full' : 'max-w-[85%]'} {mine ? 'self-end' : 'self-start'}" data-testid="comment" data-author-kind={agent ? 'agent' : 'person'} data-mine={mine}>
+				<!-- A person's picture stands left of name and text; an agent keeps its symbol in the name line. -->
+				{#if !agent}<Avatar name={(mine ? auth.user?.displayName : c.authorName)?.trim() || '?'} userID={c.authorID} class="size-9 text-xs ring-0" />{/if}
+				<div class="flex min-w-0 flex-col gap-0.5 {editingID === c.id ? 'flex-1' : ''} {mine ? 'items-end' : 'items-start'}">
+					<div class="text-muted-foreground flex items-center gap-1.5 text-xs">
+						{#if agent}<Bot class="size-3.5" aria-hidden="true" />{/if}
+						<span data-testid="comment-author">{authorOf(c)}</span>
+						{#if c.createdAt}<Timestamp value={c.createdAt} testid="comment-time" />{/if}
 					</div>
-				{:else}
-					{#if c.kind === 'attachment' && c.attachments?.length}
-						<div class="flex flex-col gap-1" data-testid="comment-attachment">
-							{#each c.attachments as a (a.id)}
-								<Button variant="ghost" onclick={() => (viewing = a)} aria-label={`${t('files.view')}: ${a.filename}`} class={['h-auto max-w-full shrink justify-start gap-2 overflow-hidden rounded-2xl p-1.5 pe-3 text-start font-medium whitespace-normal [overflow-wrap:anywhere]', mine ? 'bg-primary text-primary-foreground hover:bg-primary hover:text-primary-foreground rounded-br-md' : 'surface-module rounded-bl-md'].join(' ')}>
-									{#if a.mediaType.startsWith('image/')}
-										<img src={api.attachmentThumbURL(a.id)} alt={a.filename} loading="lazy" class="size-16 shrink-0 rounded-lg object-cover" />
-									{:else}
-										<Paperclip class="size-4 shrink-0" aria-hidden="true" />
-									{/if}
-									<span class="min-w-0">{a.filename}</span>
-								</Button>
-							{/each}
+					{#if editingID === c.id}
+						<div class="w-full">
+							<Textarea bind:value={draft} aria-label={t('comments.edit')} />
+							<div class="mt-1 flex gap-1">
+								<Button size="sm" onclick={() => save(c)}>{t('common.save')}</Button>
+								<Button size="sm" variant="ghost" onclick={() => (editingID = null)}>{t('common.cancel')}</Button>
+							</div>
 						</div>
 					{:else}
-						<p class="rounded-2xl px-3.5 py-2 text-sm [overflow-wrap:anywhere] whitespace-pre-wrap {mine ? 'bg-primary text-primary-foreground rounded-br-md' : agent ? 'surface-module rounded-bl-md' : 'surface-well rounded-bl-md'}">{c.body}</p>
+						{#if c.kind === 'attachment' && c.attachments?.length}
+							<div class="flex flex-col gap-1" data-testid="comment-attachment">
+								{#each c.attachments as a (a.id)}
+									<Button variant="ghost" onclick={() => (viewing = a)} aria-label={`${t('files.view')}: ${a.filename}`} class={['h-auto max-w-full shrink justify-start gap-2 overflow-hidden rounded-2xl p-1.5 pe-3 text-start font-medium whitespace-normal [overflow-wrap:anywhere]', mine ? 'bg-primary text-primary-foreground hover:bg-primary hover:text-primary-foreground rounded-br-md' : 'surface-module rounded-bl-md'].join(' ')}>
+										{#if a.mediaType.startsWith('image/')}
+											<img src={api.attachmentThumbURL(a.id)} alt={a.filename} loading="lazy" class="size-16 shrink-0 rounded-lg object-cover" />
+										{:else}
+											<Paperclip class="size-4 shrink-0" aria-hidden="true" />
+										{/if}
+										<span class="min-w-0">{a.filename}</span>
+									</Button>
+								{/each}
+							</div>
+						{:else}
+							<p class="rounded-2xl px-3.5 py-2 text-sm [overflow-wrap:anywhere] whitespace-pre-wrap {mine ? 'bg-primary text-primary-foreground rounded-br-md' : agent ? 'surface-module rounded-bl-md' : 'surface-well rounded-bl-md'}">{c.body}</p>
+						{/if}
+						{#if assistantNote(c)}<span class="text-muted-foreground text-xs" data-testid="comment-assistant-state">{t(assistantNote(c)!)}</span>{/if}
+						<ReactionMarks reactions={c.reactions} mineID={auth.user?.id} ontoggle={readOnlyReason ? undefined : (kind, on) => react(c, kind, on)} />
+						{#if mine}
+							<span class="flex gap-1">
+								<Button size="xs" variant="ghost" onclick={() => ((editingID = c.id), (draft = c.body))}>{t('comments.edit')}</Button>
+								<Button size="xs" variant="ghost" onclick={() => remove(c)}>{t('common.delete')}</Button>
+							</span>
+						{/if}
 					{/if}
-					{#if assistantNote(c)}<span class="text-muted-foreground text-xs" data-testid="comment-assistant-state">{t(assistantNote(c)!)}</span>{/if}
-					<ReactionMarks reactions={c.reactions} mineID={auth.user?.id} ontoggle={readOnlyReason ? undefined : (kind, on) => react(c, kind, on)} />
-					{#if mine}
-						<span class="flex gap-1">
-							<Button size="xs" variant="ghost" onclick={() => ((editingID = c.id), (draft = c.body))}>{t('comments.edit')}</Button>
-							<Button size="xs" variant="ghost" onclick={() => remove(c)}>{t('common.delete')}</Button>
-						</span>
-					{/if}
-				{/if}
+				</div>
 			</li>
 		{/each}
 	</ul>

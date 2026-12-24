@@ -1634,7 +1634,8 @@ Die Fortschrittsstriche standen unten in „Details“ und am Handy hinter „We
 - Hochladen als JSON mit Base64 statt Rohdatei. Grund: Schreibende Aufrufe mit Sitzungscookie müssen `application/json` sein (CSRF-Schutz); keine Ausnahme dafür.
 - Versionskennung aus dem Inhalt (SHA-256, gekürzt). Grund: gleiche Datei bleibt im Zwischenspeicher, jede Änderung bekommt eine neue Adresse.
 - Sichtbar für die Person selbst, angenommene Teammitglieder, Personen mit gemeinsamem Projektzugriff und Administratoren; offene Einladungen zählen nicht. Über MCP fremde Bilder nur innerhalb der freigegebenen Projekte der Verbindung.
-- Handy: rundes Bild in der eckigen Taste unten. Kommentare: kleines Bild in der Kopfzeile wie im Entwurf.
+- Handy: rundes Bild in der eckigen Taste unten. Kommentare: 36 px links neben Name und Text wie im Entwurf; Agenten behalten ihr Symbol in der Namenszeile.
+- Kürzelfarbe von 38 % auf 33 % Helligkeit abgedunkelt. Grund: Weiße Kürzel erreichen so bei jedem Farbton 4,5 : 1.
 - Hinweistext nennt zusätzlich die Administratoren. Grund: Sie sehen die Bilder in der Kontoverwaltung.
 
 ## 24.12.2026: Deploy-Vergleich nach Ordnern (Karte 95F4A4B2, f-f0875139)

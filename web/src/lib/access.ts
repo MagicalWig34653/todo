@@ -153,6 +153,9 @@ export function avatarHue(key: string): number {
 	return h;
 }
 
+/** Badge colour behind the white initials; this lightness keeps them at 4.5 : 1 or better for every hue. */
+export const avatarColor = (key: string): string => `hsl(${avatarHue(key)} 42% 33%)`;
+
 /** Pending/active people on the project page's share button: owner + grant principals (persons), deduplicated. */
 export function participants(owner: { id: string; name: string } | undefined, rows: AccessRow[]): { id: string; name: string; team: boolean }[] {
 	const out: { id: string; name: string; team: boolean }[] = [];

@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { inProjectMenu } from './support/project';
-import { expect, test, type Page } from './support/systemprotokolle';
+import { expect, test, type Locator, type Page } from './support/systemprotokolle';
 
 // Profile picture instead of initials (card B03E21B4, contract docs/PROFILBILD-API.md). Needs a fresh backend database:
 // scripts/web-check.sh profile-picture
@@ -8,7 +8,11 @@ import { expect, test, type Page } from './support/systemprotokolle';
 const BOOTSTRAP_TOKEN = process.env.BOOTSTRAP_TOKEN ?? 'dev-bootstrap-only';
 const SHOTS = process.env.PROFILE_SHOTS;
 const DESKTOP = { width: 1280, height: 800 };
+const TABLET = { width: 820, height: 1180 };
 const PHONE = { width: 390, height: 844 };
+// The desktop window at 200 % browser zoom has half its CSS size.
+const ZOOMED = { width: 640, height: 400 };
+const DEVICE = new Map([[DESKTOP, 'desktop'], [TABLET, 'tablet'], [PHONE, 'phone'], [ZOOMED, 'zoom200']]);
 
 // Longer than the default: two tabs, the live refresh and the pictures.
 test.describe.configure({ mode: 'serial', timeout: 120_000 });
@@ -82,15 +86,36 @@ test.afterAll(async () => {
 async function shot(target: Page, name: string) {
 	if (SHOTS) await target.screenshot({ path: `${SHOTS}/${name}.png` });
 }
-async function shots(name: string, size = DESKTOP) {
+/** Light and dark pictures at each size; `show` is scrolled into view first. Leaves the desktop size behind. */
+async function shots(name: string, { sizes = [DESKTOP, TABLET], show }: { sizes?: (typeof DESKTOP)[]; show?: Locator } = {}) {
 	if (!SHOTS) return;
-	await page.setViewportSize(size);
-	for (const colorScheme of ['light', 'dark'] as const) {
-		await page.emulateMedia({ colorScheme });
-		await page.waitForTimeout(300);
-		await shot(page, `${name}-${size === PHONE ? 'phone' : 'desktop'}-${colorScheme}`);
+	for (const size of sizes) {
+		await page.setViewportSize(size);
+		await show?.scrollIntoViewIfNeeded();
+		for (const colorScheme of ['light', 'dark'] as const) {
+			await page.emulateMedia({ colorScheme });
+			await page.waitForTimeout(300);
+			await shot(page, `${name}-${DEVICE.get(size)}-${colorScheme}`);
+		}
 	}
 	await page.emulateMedia({ colorScheme: 'light' });
+	await page.setViewportSize(DESKTOP);
+}
+/** At 200 % zoom nothing is cut off sideways and the control can be reached by scrolling. */
+async function zoomed(name: string, control: Locator) {
+	await page.setViewportSize(ZOOMED);
+	await control.scrollIntoViewIfNeeded();
+	await expect(control).toBeInViewport({ ratio: 1 });
+	expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+	await shots(name, { sizes: [ZOOMED], show: control });
+}
+/** As in the approved draft: 36 px, left of name and text. */
+async function expectPictureBesideComment() {
+	const comment = page.getByTestId('comment');
+	const badge = (await comment.getByTestId('avatar').boundingBox())!;
+	expect(Math.round(badge.width)).toBe(36);
+	for (const part of [comment.getByTestId('comment-author'), comment.locator('p')])
+		expect((await part.boundingBox())!.x).toBeGreaterThanOrEqual(badge.x + badge.width);
 }
 const profile = () => page.getByTestId('profile-picture');
 async function openProfile() {
@@ -109,13 +134,15 @@ test('choose, crop and save with the keyboard alone; the picture replaces the in
 	await openProfile();
 	await expect(profile()).toContainText('AA');
 	await expect(page.getByTestId('picture-remove')).toHaveCount(0);
-	await shots('1-profile-initials');
+	await shots('1-profile-initials', { sizes: [DESKTOP, TABLET, PHONE] });
+	await zoomed('1-profile-initials', page.getByTestId('picture-change'));
 
 	// On a phone, choosing a file brings the crop with its buttons into view.
 	await page.setViewportSize(PHONE);
 	await page.getByTestId('picture-file').setInputFiles({ name: 'rabe.png', mimeType: 'image/png', buffer: picture });
 	await expect(page.getByTestId('picture-save')).toBeInViewport({ ratio: 1 });
-	await shots('2b-profile-chosen', PHONE);
+	await shots('2b-profile-chosen', { sizes: [PHONE] });
+	await page.setViewportSize(PHONE);
 	await page.getByTestId('picture-cancel').click();
 	await page.setViewportSize(DESKTOP);
 
@@ -137,11 +164,21 @@ test('choose, crop and save with the keyboard alone; the picture replaces the in
 	await size.focus();
 	for (let i = 0; i < 20; i++) await page.keyboard.press('ArrowRight');
 	await expect(size).toHaveValue('1.2');
-	await shots('2-profile-crop');
-	await shots('2-profile-crop', PHONE);
+	await shots('2-profile-crop', { sizes: [DESKTOP, TABLET, PHONE], show: page.getByTestId('picture-save') });
+	await zoomed('2-profile-crop', page.getByTestId('picture-save'));
 	await page.setViewportSize(DESKTOP);
+	// Hold the upload back to see the state while saving.
+	let release!: () => void;
+	const gate = new Promise<void>((resolve) => (release = resolve));
+	await page.route('**/v1/me/avatar', async (route) => {
+		if (route.request().method() === 'PUT') await gate;
+		await route.continue();
+	});
 	await page.getByTestId('picture-save').focus();
 	await page.keyboard.press('Enter');
+	await expect(page.getByTestId('picture-save')).toBeDisabled();
+	await shots('2c-profile-saving', { sizes: [DESKTOP, TABLET, PHONE], show: page.getByTestId('picture-save') });
+	release();
 
 	await expect(frame).toHaveCount(0);
 	await expect(profile().getByTestId('avatar-picture')).toBeVisible();
@@ -149,8 +186,8 @@ test('choose, crop and save with the keyboard alone; the picture replaces the in
 	await expect(page.getByTestId('picture-remove')).toBeVisible();
 	// The second tab learns about it through the live refresh.
 	await expect(other.getByTestId('side-panel').getByTestId('avatar-picture')).toBeVisible({ timeout: 40_000 });
-	await shots('3-profile-saved');
-	await shots('3-profile-saved', PHONE);
+	await page.unroute('**/v1/me/avatar');
+	await shots('3-profile-saved', { sizes: [DESKTOP, TABLET, PHONE] });
 });
 
 test('the picture stands wherever the initials stood', async () => {
@@ -164,11 +201,9 @@ test('the picture stands wherever the initials stood', async () => {
 	await page.goto(`/project/${projectID}/list?task=${taskID}`);
 	await expect(page.getByTestId('comment').getByTestId('avatar-picture')).toBeVisible();
 	await expect(page.getByTestId('comment-composer').getByTestId('avatar-picture')).toBeVisible();
-	await page.getByTestId('comment').scrollIntoViewIfNeeded();
-	await shots('5-card-comments');
-	await page.setViewportSize(PHONE);
-	await page.getByTestId('comment').scrollIntoViewIfNeeded();
-	await shots('5-card-comments', PHONE);
+	await expectPictureBesideComment();
+	await shots('5-card-comments', { sizes: [DESKTOP, TABLET, PHONE], show: page.getByTestId('comment') });
+	await zoomed('5-card-comments', page.getByTestId('comment'));
 	await page.setViewportSize(DESKTOP);
 	await page.goto('/settings');
 	await page.getByTestId('settings-link-verwaltung-konten').click();
@@ -177,7 +212,7 @@ test('the picture stands wherever the initials stood', async () => {
 	await page.setViewportSize(PHONE);
 	await page.goto('/for-you');
 	await expect(page.getByTestId('account-menu').getByTestId('avatar-picture')).toBeVisible();
-	await shots('7-bottom-bar', PHONE);
+	await shots('7-bottom-bar', { sizes: [PHONE] });
 });
 
 test('a file that is no picture is refused, and removing brings the initials back', async () => {
@@ -189,7 +224,7 @@ test('a file that is no picture is refused, and removing brings the initials bac
 	await expect(page.getByRole('alert')).toContainText('nicht als Bild lesen');
 	await expect(page.getByTestId('image-crop')).toHaveCount(0);
 	await expect(page.getByRole('alert')).toBeInViewport({ ratio: 1 });
-	await shots('8-profile-error');
+	await shots('8-profile-error', { sizes: [DESKTOP, TABLET, PHONE], show: page.getByRole('alert') });
 
 	await page.getByTestId('picture-remove').focus();
 	await page.keyboard.press('Enter');
@@ -198,4 +233,10 @@ test('a file that is no picture is refused, and removing brings the initials bac
 	await expect(page.getByTestId('side-panel').getByTestId('avatar-picture')).toHaveCount(0);
 	await expect(page.getByTestId('side-panel')).toContainText('AA');
 	await expect(other.getByTestId('side-panel').getByTestId('avatar-picture')).toHaveCount(0, { timeout: 40_000 });
+
+	// Without a picture the initials stand at the same place beside the comment.
+	await page.goto(`/project/${projectID}/list?task=${taskID}`);
+	await expect(page.getByTestId('comment')).toContainText('AA');
+	await expectPictureBesideComment();
+	await shots('9-comment-initials', { sizes: [DESKTOP, TABLET, PHONE], show: page.getByTestId('comment') });
 });
