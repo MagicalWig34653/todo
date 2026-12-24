@@ -131,8 +131,16 @@
 		border-radius: 9px;
 		background: var(--text);
 		color: var(--raised);
-		font: 500 0.78125rem/1 var(--font-sans);
-		white-space: nowrap;
+		font: 500 0.78125rem/1.25 var(--font-sans);
+		width: max-content;
+		max-width: 10.5rem;
+		text-align: center;
 		pointer-events: none;
+	}
+	/* At the right end the description opens inwards, so it never widens the page. */
+	.sign:last-of-type::before {
+		right: 0;
+		left: auto;
+		translate: none;
 	}
 </style>

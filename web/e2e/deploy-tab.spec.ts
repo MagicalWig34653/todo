@@ -166,6 +166,14 @@ test('the Deploy tab counts the differing files on the dot screen, on a phone wi
 	await noOverflow('deploy tab 390');
 	await expect(view().getByTestId('deploy-transfer')).toBeInViewport({ ratio: 1 });
 	await expect(view().getByTestId('deploy-sync-file').first()).toBeInViewport();
+	// The description of a sign stays inside the screen, also at its edges (767067B2).
+	for (const width of [320, 390]) {
+		await page.setViewportSize({ width, height: 844 });
+		for (const sign of await view().getByTestId('deploy-sync-file').getByRole('button', { name: /holen|Überspringen|Konflikt|hochladen|überschreiben|löschen/i }).all()) {
+			await sign.hover();
+			await noOverflow(`description of ${await sign.getAttribute('aria-label')} at ${width}`);
+		}
+	}
 	await page.setViewportSize(size);
 });
 
