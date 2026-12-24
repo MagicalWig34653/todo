@@ -3,6 +3,7 @@
 	import { cardDetail } from '#lib/cardDetail.svelte.js';
 	import { undoRemainingMs } from '#lib/reviewUndo.js';
 	import { reviewUndo } from '#lib/reviewUndo.svelte.js';
+	import { Toast } from '#lib/components/ui/toast/index.js';
 	import ReviewUndoBar from './ReviewUndoBar.svelte';
 
 	/**
@@ -19,8 +20,8 @@
 </script>
 
 {#if reviewUndo.taskID && reviewUndo.until && !cardDetail.visible}
-	<div class="bg-card text-card-foreground fixed inset-x-3 bottom-[calc(4.25rem+var(--tabbar-extra)+var(--safe-bottom))] z-50 mx-auto flex w-fit max-w-[calc(100vw-1.5rem)] items-center gap-2 rounded-lg border py-1 ps-3 pe-1 shadow-lg menu:bottom-4 menu:gap-3 menu:py-2 menu:pe-2" role="status" data-testid="review-undo-toast">
-		<span class="min-w-0 truncate text-sm" data-testid="review-undo-message">{reviewUndo.message ?? t('cc.review.decided')}</span>
-		<ReviewUndoBar taskID={reviewUndo.taskID} until={reviewUndo.until} compact />
-	</div>
+	<Toast class="fixed inset-x-3 bottom-[calc(4.25rem+var(--tabbar-extra)+var(--safe-bottom))] z-50 mx-auto max-w-[calc(100vw-1.5rem)] menu:bottom-4" data-testid="review-undo-toast">
+		<span class="line-clamp-1" data-testid="review-undo-message">{reviewUndo.message ?? t('cc.review.decided')}</span>
+		{#snippet action()}<ReviewUndoBar taskID={reviewUndo.taskID!} until={reviewUndo.until!} compact />{/snippet}
+	</Toast>
 {/if}

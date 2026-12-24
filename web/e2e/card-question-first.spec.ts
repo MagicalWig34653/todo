@@ -147,5 +147,51 @@ test('answering on the phone', async () => {
 	await dialog().getByTestId('question-option').first().click();
 	await expect(dialog().getByTestId('card-answer').or(dialog().getByTestId('question'))).toBeVisible();
 	await expect(dialog().getByTestId('question')).toHaveCount(0);
-	await page.screenshot({ path: `${SHOTS}/phone-answered.png` });
+});
+
+/** A fresh task with open questions; returns the address of the question view of each one. */
+async function askOn(title: string, ...prompts: string[]) {
+	const task = await post<{ id: string }>('/v1/tasks', { projectID, title });
+	const urls: string[] = [];
+	for (const prompt of prompts) {
+		const q = await post<{ id: string }>(`/v1/tasks/${task.id}/questions`, { prompt, options: ['Ja', 'Nein'], agentName: 'Claude Code' });
+		urls.push(`/project/${projectID}/list?card=question:${q.id}`);
+	}
+	return urls;
+}
+/** The answered block as the server has it: only that one carries the conversation of the question. */
+const answered = () => dialog().getByTestId('card-answer').filter({ has: page.getByTestId('card-conversation') });
+/** Distance to the title, so that scrolling to the button does not count as movement. */
+const belowTitle = async (l: Locator) => (await top(l)) - (await top(dialog().getByTestId('card-title-static')));
+
+test('question view: the answer stays where the question stood, also for the second of two', async () => {
+	for (const size of [PHONE, DESKTOP]) {
+		const [, second] = await askOn(`Versand ${size.width}`, 'Versand mit DHL?', 'Auch nach Österreich liefern?');
+		await page.setViewportSize(size);
+		await page.goto(second);
+		const own = dialog().getByTestId('question').filter({ hasText: 'Österreich' });
+		await expect(dialog().getByTestId('card-conversation')).toHaveCount(3);
+		const before = await belowTitle(own);
+		await own.getByTestId('question-option').first().click();
+		await expect(answered()).toBeVisible();
+		expect(Math.abs((await belowTitle(answered())) - before), `${size.width}px: moved`).toBeLessThanOrEqual(2);
+		expect(await top(answered())).toBeLessThan(await top(dialog().getByTestId('card-tabarea')));
+	}
+});
+
+test('pictures: question view before and after the answer', async () => {
+	for (const scheme of ['light', 'dark'] as const) {
+		for (const [name, size] of [['phone', PHONE], ['desktop', DESKTOP]] as const) {
+			const [view] = await askOn('Lieferzeit im Shop anzeigen', 'Soll die Lieferzeit schon im Warenkorb stehen?');
+			await page.setViewportSize(size);
+			await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
+			await page.goto(view);
+			await expect(dialog().getByTestId('card-conversation')).toHaveCount(2);
+			await page.screenshot({ path: `${SHOTS}/${name}-${scheme}-question-before.png` });
+			await dialog().getByTestId('question-option').first().click();
+			await expect(answered()).toBeVisible();
+			await page.waitForTimeout(2000);
+			await page.screenshot({ path: `${SHOTS}/${name}-${scheme}-question-after.png` });
+		}
+	}
 });

@@ -12,7 +12,7 @@ const read = (path: string) => readFileSync(new URL(path, src), 'utf8');
 const FOR_YOU = [
 	'ForYouView',
 	'ForYouMore',
-	...['AccessRequestCard', 'ConfirmationCard', 'DeletionBundleCard', 'OptionButtons', 'QuestionAnswer', 'ReviewActions', 'ReviewDecision', 'ReviewFiles', 'ReviewVariants', 'VariantFile'].map(
+	...['AccessRequestCard', 'ConfirmationCard', 'DeletionBundleCard', 'QuestionAnswer', 'ReviewActions', 'ReviewDecision', 'ReviewFiles', 'ReviewVariants', 'VariantFile'].map(
 		(name) => `overview/${name}`
 	)
 ].map((name) => `lib/components/${name}.svelte`);
@@ -156,7 +156,7 @@ it.each(['bm-auto-switch', 'bm-deletions-switch'])('%s is a switch', (id) => {
 });
 
 it('the catalog offers every building block', () => {
-	for (const name of ['button', 'card', 'segmented', 'menu-item', 'input', 'select', 'dialog', 'dot-display', 'ticks', 'talk-key', 'empty-state', 'badge', 'status', 'legend', 'switch', 'dial', 'stat-list', 'page-header', 'avatar', 'explainer', 'dot-text', 'count-screen', 'check-toggle', 'swatch', 'radio', 'tabs', 'dot-glyph'])
+	for (const name of ['button', 'card', 'segmented', 'menu-item', 'input', 'select', 'dialog', 'dot-display', 'ticks', 'talk-key', 'empty-state', 'badge', 'status', 'legend', 'switch', 'dial', 'stat-list', 'page-header', 'avatar', 'explainer', 'dot-text', 'count-screen', 'check-toggle', 'swatch', 'radio', 'tabs', 'dot-glyph', 'stepper', 'toast', 'question', 'tick-slider'])
 		expect(existsSync(new URL(`lib/components/ui/${name}/index.ts`, src)), name).toBe(true);
 });
 
@@ -260,4 +260,49 @@ describe('no pills', () => {
 		expect(rows.length).toBeGreaterThan(0);
 		for (const row of rows) expect(row).toContain('rounded-[0.75rem]');
 	});
+});
+
+// What the app already showed lives in the building block, not a second time beside it (card 92A55DE9).
+describe('the app uses the blocks of the element catalog', () => {
+	it.each([
+		['lib/components/overview/ReviewUndoToast.svelte', 'ui/toast'],
+		['lib/components/overview/QuestionAnswer.svelte', 'ui/question'],
+		['lib/components/overview/ReviewDecision.svelte', 'ui/question'],
+		['lib/components/overview/ConfirmationCard.svelte', 'ui/question'],
+		['lib/components/ForYouView.svelte', 'ui/question'],
+		['lib/components/dashboard/ForYouWidget.svelte', 'ui/question'],
+		['lib/components/card/CardDetailBody.svelte', 'ui/question']
+	])('%s takes its part from %s', (file, block) => {
+		expect(read(file)).toContain(`#lib/components/${block}/`);
+	});
+	it('the board takes done, moving, question and drop place from the card block', () => {
+		const board = read('lib/components/ProjectBoard.svelte');
+		for (const part of ['CardQuestion', 'DropSlot', 'dragging=', '{done}']) expect(board).toContain(part);
+	});
+	it('the card detail shows a sent answer with the answer block, not with its own markup', () => {
+		expect(read('lib/components/card/CardDetailBody.svelte')).not.toContain('data-testid="question-answered"');
+	});
+	it('the old copies are gone', () => {
+		expect(existsSync(new URL('lib/components/overview/OptionButtons.svelte', src))).toBe(false);
+	});
+});
+
+// Findings of the independent check (card 92A55DE9); the measured versions run in e2e/component-catalog.spec.ts.
+it.each([
+	['ui/toast/toast.svelte', '[&_:focus-visible]:outline-(--screen-ink)!'],
+	['ui/radio/radio.svelte', 'border-muted-foreground'],
+	['ui/tick-slider/tick-slider.svelte', 'inset-x-2'],
+	['ui/stepper/stepper.svelte', 'aria-disabled={'],
+	['ui/question/answer.svelte', 'hit-area'],
+	['overview/ReviewUndoBar.svelte', 'hit-area']
+])('%s keeps the fix %s', (file, mark) => {
+	expect(read(`lib/components/${file}`)).toContain(mark);
+});
+
+// A merge to main must not cancel the run of the merge before it: main needs one complete run per commit.
+it('CI cancels superseded runs only outside main', () => {
+	const ci = readFileSync(new URL('../../.github/workflows/ci.yml', import.meta.url), 'utf8');
+	expect(ci).toContain("cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}");
+	// GitHub also drops a *waiting* run of the same group, whatever cancel-in-progress says: one group per commit on main.
+	expect(ci).toContain("group: ci-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}");
 });
