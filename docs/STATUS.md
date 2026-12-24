@@ -30,6 +30,15 @@
 - Auf der Suchseite ist die Lupe jetzt sichtbar als gewählt markiert.
 - Prüfungen: `web/e2e/lists-design.spec.ts` (320, 360, 390 px: keine Kopfzeile, Tasten mindestens 44 px, nichts überlappt, Reiter ungekürzt, Umschalter eckig, Lupe markiert).
 
+## 24.12.2026: Letzte Pillen eckig (Karte `BAF8C338`, f-4bffebf2, PR #317; kein Deploy)
+
+- Filter der Review-Liste und der Pipeline, Stau-Knopf und gemeinsames Auswahlfeld haben die Ecken der Tasten; Eingabefelder unverändert.
+- Regeltest liest jedes `<Button>` ganz (`web/tests/catalog-rules.test.ts`), neu `web/e2e/square-keys.spec.ts`; `project-head` „states“ läuft wieder im Bildermodus.
+- E2E auf GitHub (Lauf 51468273607) grün: square-keys, reviews-bulk, pipeline-overview, pipeline-layout, project-head, project-chat, assistant.
+- Bilder mit Prüfhinweis: `docs/screenshots/square-keys/`.
+- Nebenfund, nicht geändert: In der Review-Liste sieht der gewählte Filter genauso aus wie der andere (`secondary` = `outline`).
+- Nebenfund, nicht geändert (kein Knopf): Das Statusschild (`ui/status`, „Rückfrage“, „Review“) hat `rounded-lg` und sieht wie eine Pille aus, obwohl der Eintrag vom 23.12. für Statusschilder `rounded-tag` nennt.
+
 ## 23.12.2026: Pillen eckig (Karte `BAF8C338`, f-821bb849; Branch `brain/square-pill-baf8c338`, kein Deploy)
 
 - Marken, Zahlen und Schilder nehmen überall `rounded-tag`; Regeltest in `web/tests/catalog-rules.test.ts`. Bilder des Projektkopfs, Chats und Assistenten und die Katalogbilder neu erzeugt.

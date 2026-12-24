@@ -565,9 +565,9 @@
 		</div>
 		{#if projects.length}
 			<div class="project-filters" role="group" aria-label={t('pipelineOverview.projectFilter')}>
-				<Button variant="outline" class="pipeline-chip rounded-full" aria-pressed={!activeProject} onclick={() => (projectFilter = '')}>{t('pipelineOverview.allProjects')}</Button>
+				<Button variant="outline" class="pipeline-chip" aria-pressed={!activeProject} onclick={() => (projectFilter = '')}>{t('pipelineOverview.allProjects')}</Button>
 				{#each projects as [key, name] (key)}
-					<Button variant="outline" class="pipeline-chip rounded-full" aria-pressed={activeProject === key} onclick={() => (projectFilter = key)}>{name}</Button>
+					<Button variant="outline" class="pipeline-chip" aria-pressed={activeProject === key} onclick={() => (projectFilter = key)}>{name}</Button>
 				{/each}
 			</div>
 		{/if}
@@ -670,7 +670,7 @@
 			{#if jams.length > 0}
 				<div class="mobile-jam">
 					<span><TriangleAlert class="size-3.5 shrink-0" aria-hidden="true" />{t('pipelineOverview.jamAt')}</span>
-					<Button variant="outline" class="min-h-11 rounded-full" onclick={jumpToJam}>{jamLabel}</Button>
+					<Button variant="outline" class="min-h-11" onclick={jumpToJam}>{jamLabel}</Button>
 				</div>
 			{/if}
 		{/if}
