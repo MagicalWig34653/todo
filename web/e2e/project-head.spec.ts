@@ -179,12 +179,12 @@ test('states: a question waiting for you, an empty project, chat loading and fai
 	const tasks = (await (await page.request.get(`/v1/tasks?projectID=${projectID}`)).json()) as { id: string; title: string }[] | { items: { id: string; title: string }[] };
 	const list = Array.isArray(tasks) ? tasks : tasks.items;
 	await api('post', `/v1/tasks/${list.find((t) => t.title === 'Bezahlseite')!.id}/questions`, { prompt: 'Welchen Bezahldienst nehmen wir?', options: ['Karte', 'Überweisung'] });
-	// The picture test before leaves a phone window behind.
+	// The picture test before leaves a phone window behind, where the head has no summary line.
 	await page.setViewportSize({ width: 1280, height: 860 });
 	const open = async () => {
 		await page.goto(`/project/${projectID}`);
 		await expect(page.getByTestId('task-item').first()).toBeVisible();
-		await expect(page.getByTestId('project-summary')).toContainText('1 Frage an dich');
+		if (page.viewportSize()!.width >= 768) await expect(page.getByTestId('project-summary')).toContainText('1 Frage an dich');
 	};
 	await open();
 	if (!process.env.PROJECT_HEAD_SHOTS) return;
