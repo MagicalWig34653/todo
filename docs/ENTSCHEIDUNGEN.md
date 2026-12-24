@@ -89,6 +89,7 @@
 - [Wiederherstellen ist eine Rücknahme der Rücknahme (13.12.2026, Karte 2A6C8D83)](#wiederherstellen-ist-eine-rücknahme-der-rücknahme-13122026-karte-2a6c8d83)
 - [Jedes E2E-Skript läuft in CI oder steht mit Grund auf der Ausnahmeliste (13.12.2026, Karte 55363CAD)](#jedes-e2e-skript-läuft-in-ci-oder-steht-mit-grund-auf-der-ausnahmeliste-13122026-karte-55363cad)
 - [13.12.2026: Server-Assistent bekommt den Projektstand des eigenen Projekts (Karte ED91263D, ADR 0049)](#13122026-server-assistent-bekommt-den-projektstand-des-eigenen-projekts-karte-ed91263d-adr-0049)
+- [24.12.2026: Server-Assistent nutzt Sonnet 5.6 mit 4096 Ausgabe-Token (Karte 1E1F0499, ADR 0049)](#24122026-server-assistent-nutzt-sonnet-56-mit-4096-ausgabe-token-karte-1e1f0499-adr-0049)
 - [Überblick-Filter der PWA filtert im Browser über geladene Karten (13.12.2026, Karte CAD98EE8)](#überblick-filter-der-pwa-filtert-im-browser-über-geladene-karten-13122026-karte-cad98ee8)
 - [Überblick-Filter auf dem Handy: Menüs hinter „Filter“, Trefferzahl oben (14.12.2026, Karte CAD98EE8)](#überblick-filter-auf-dem-handy-menüs-hinter-filter-trefferzahl-oben-14122026-karte-cad98ee8)
 - [14.12.2026: Eine Uhrzeit-Regel in der PWA (`clockTime`, Karte 02D3A49C)](#14122026-eine-uhrzeit-regel-in-der-pwa-clocktime-karte-02d3a49c)
@@ -865,6 +866,12 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
 - Grund: „Wie läuft das Projekt?“ auf einer leeren Karte wurde weitergegeben, weil die Eingabe nur die Karte enthielt. Kein zweiter Antwortweg, nur mehr Kontext im bestehenden.
 - Nachtrag 14.12.: Was das Ausgabefilter-Muster durchsucht, ist in Unicode-Scalars begrenzt, nicht in Zeichen (ein Zeichen trägt beliebig viele Akzente; 1000 davon liefen 227 s). Antworten über 4000 Scalars gelten als unsauber und gehen ans Brain.
 
+## 24.12.2026: Server-Assistent nutzt Sonnet 5.6 mit 4096 Ausgabe-Token (Karte 1E1F0499, ADR 0049)
+
+- Entscheidung: Schwierige Fälle gehen an `claude-sonnet-5-6` (Haiku bleibt 5.5, ein Haiku 5.6 gibt es nicht). `max_tokens` ist für beide Stufen 4096 statt 1024, `effort` bleibt `low`.
+- Grund: Denken zählt in `max_tokens` mit und ist bei Sonnet 5.6 nicht abschaltbar (Anthropic-Doku „Effort“ und „Thinking“, gelesen am 24.12.2026). Ein abgeschnittener Lauf kostet Geld und geht ohne Antwort an das Brain. 4096 ist eine Obergrenze, kein Verbrauch: höchstens rund 4 Cent je Sonnet-Anfrage, und die Antwort bleibt auf 2000 Zeichen begrenzt. Nicht höher, weil die Anfrage ohne Streaming mit 90 s Zeitgrenze läuft.
+- Preisliste: `claude-sonnet-5-6` kommt dazu (gleiche Preise); der 5.5-Eintrag bleibt für ältere Verbrauchszeilen.
+
 ## Überblick-Filter der PWA filtert im Browser über geladene Karten (13.12.2026, Karte CAD98EE8)
 
 - Entscheidung:
@@ -1518,6 +1525,16 @@ Die Fortschrittsstriche standen unten in „Details“ und am Handy hinter „We
   „Meine“), lädt die Seite alles, weil die Position beim Verschieben alle Karten zählt.
 - WebP wird mit libwebp dekodiert (SwiftPM `SDWebImage/libwebp-Xcode`, BSD-3), Verkleinern und JPEG wie bisher mit stb.
   Ein eigener Decoder-Bestand im Repository oder eine Systembibliothek wäre mehr Pflege. EXIF-Drehung in WebP wird nicht gelesen.
+
+## 24.12.2026: Karte per Link: jede Anfrage einmal (Karte 0192C7E4, f-f8720e5f)
+
+- Die Anhang-Kachelansicht bekommt die Liste, die das Kartenfenster ohnehin liest (`listed`), und fragt nur nach eigenem Hochladen selbst.
+- Die Projektseite fragt Aufgaben immer mit Label-Namen. Grund: Sonst lud der Wechsel zwischen Liste und Board (auch durch den Link
+  auf `/list`) Aufgaben und Board ein zweites Mal.
+- Labels und eigene Geräte, die zwei Teile derselben Karte nacheinander brauchen, werden einmal gelesen (`api.shareNext`: nur der
+  nächste Leser übernimmt die Antwort, jeder Schreibzugriff verwirft sie). Ein allgemeiner Zeit-Cache wurde verworfen, weil die
+  Live-Aktualisierung dann alte Stände zeigen könnte.
+- Messung: `web/e2e/card-open-requests.spec.ts` in der CI (PR: Release-Backend mit der PWA des Zweigs), Grenze 1 s bis Karte und Anhänge stehen.
 
 ## 23.12.2026: Auslieferung, Verbindungen und schlanke Listen (Karte 0192C7E4, f-a3a0b527)
 

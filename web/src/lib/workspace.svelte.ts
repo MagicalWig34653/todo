@@ -237,7 +237,7 @@ class Workspace {
 	}
 	async reloadMeta() {
 		const gen = this.#gen;
-		const [labels, filters] = await Promise.all([collectAll((c) => api.listLabels(c)), collectAll((c) => api.listFilters(c))]);
+		const [labels, filters] = await Promise.all([collectAll((c) => api.shareNext(() => api.listLabels(c))), collectAll((c) => api.listFilters(c))]);
 		if (gen !== this.#gen) return;
 		[this.labels, this.filters] = [labels, filters];
 		this.#metaLoaded = true;
