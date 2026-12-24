@@ -380,8 +380,8 @@ final class ChatAssistantTests: XCTestCase, @unchecked Sendable {
         XCTAssertEqual(all.last?.body, "Der Passkey-Teil ist fertig, die Wiederherstellung fehlt noch.")
         let run = try await XCTUnwrapAsync(await AssistantRun.query(on: f.app.db).first())
         XCTAssertEqual(run.models, "claude-haiku-5-5,claude-sonnet-5-6")
-        // Haiku 50 µ$ + Sonnet 5.6 (200 × 2 + 40 × 10 + 1000 × 0.1 = 900 µ$).
-        XCTAssertEqual(run.costMicroUSD, 950)
+        // Haiku 36 µ$ + Sonnet 5.6 (120 × 2 + 30 × 10 + 900 × 0.1 = 630 µ$).
+        XCTAssertEqual(run.costMicroUSD, 666)
     }
 
     func testAnswerGoesIntoTheSameQuestionChat() async throws {
