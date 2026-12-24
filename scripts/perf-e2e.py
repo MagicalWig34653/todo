@@ -356,10 +356,7 @@ def load(args):
 
 
 WRITES = ("mcp_post_progress", "mcp_add_comment", "create_task", "update_task")
-# Under load every endpoint is held to its target (READ_P95_MS, WRITE_P95_MS or its own limit). The exceptions below do not
-# meet the target yet (measured values: docs/belege/server-speed/README.md): for them the target is only reported and the
-# gate fails above a ceiling of about twice the measurement. Remove an entry as soon as the endpoint meets its target; never add or raise one.
-UNMET_CEILING_P95_MS = {"command_center_account": 600, "command_center_project": 300}
+# Under load every endpoint is held to its target: READ_P95_MS, WRITE_P95_MS or its own limit. No exceptions.
 
 
 def check(args):
@@ -382,11 +379,8 @@ def check(args):
         if name == "attachment_download":
             continue
         target = WRITE_P95_MS if name in WRITES else OWN_LIMITS.get(name, (READ_P95_MS, None))[0]
-        ceiling = UNMET_CEILING_P95_MS.get(name, target)
-        if item["p95"] > ceiling:
-            failures.append(f"under load {name}: p95 {item['p95']} ms (ceiling {ceiling} ms, target {target} ms)")
-        elif item["p95"] > target:
-            print(f"target missed under load {name}: p95 {item['p95']} ms (target {target} ms)")
+        if item["p95"] > target:
+            failures.append(f"under load {name}: p95 {item['p95']} ms (target {target} ms)")
     if loaded["errors"]:
         failures.append(f"errors under load: {loaded['errors']}")
     for failure in failures:

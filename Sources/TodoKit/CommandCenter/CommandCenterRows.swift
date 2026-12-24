@@ -22,6 +22,12 @@ struct CommandCenterRows: Sendable {
         let createdAt: Date?
         let updatedAt: Date?
 
+        /// Creation order, ties by id. The id text is built only for equal dates: large lists are sorted on every request.
+        static func olderFirst(_ a: TaskRow, _ b: TaskRow) -> Bool {
+            let (first, second) = (a.createdAt ?? .distantPast, b.createdAt ?? .distantPast)
+            return first == second ? a.id.uuidString < b.id.uuidString : first < second
+        }
+
         init(_ task: TodoTask) throws {
             id = try task.requireID(); projectID = task.projectID; title = task.title; status = task.status; version = task.version
             columnID = task.columnID; assigneeID = task.assigneeID; createdVia = task.createdVia; createdViaName = task.createdViaName

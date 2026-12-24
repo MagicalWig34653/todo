@@ -351,26 +351,57 @@ struct CommandCenterService: Sendable {
         var criteria = CommandCenterRows.Criteria()
     }
 
-    private func loadStates(_ rows: CommandCenterRows, noteCutoff: Date) async throws
-        -> ([UUID: CommandCenterRows.Workflow], [UUID: CommandCenterRows.Note], [UUID: CommandCenterRows.Criteria]) {
-        (try await rows.workflows(), try await rows.latestNotes(since: noteCutoff), try await rows.criteria())
+    /// What decides the state of the cards.
+    private struct Board: Sendable {
+        var workflows: [UUID: CommandCenterRows.Workflow] = [:]
+        var latestNotes: [UUID: CommandCenterRows.Note] = [:]
+        var criteria: [UUID: CommandCenterRows.Criteria] = [:]
+        var planning: [UUID: CommandCenterRows.Planning] = [:]
+        var dependencies: [(task: UUID, prerequisite: UUID)] = []
+        var columns: [ProjectColumn] = []
+        var questions: [TaskQuestion] = []
+        var reviews: [TaskReview] = []
     }
 
-    private func loadPlanning(_ rows: CommandCenterRows) async throws
-        -> ([UUID: CommandCenterRows.Planning], [(task: UUID, prerequisite: UUID)], [ProjectColumn]) {
-        let columns = rows.projectIDs.isEmpty ? [] : try await ProjectColumn.query(on: db).filter(\.$projectID ~~ rows.projectIDs).allOffEventLoop()
-        return (try await rows.planning(), try await rows.dependencies(), columns)
+    /// What the answer shows beside the cards.
+    private struct Side: Sendable {
+        var updates: [UpdateItem] = []
+        var sync: [ProjectSyncEntry] = []
+        var milestones: [PlanningMilestone] = []
+        var links: [PlanningMilestoneTask] = []
+        var finishedAt: [UUID: Date] = [:]
     }
 
-    private func loadRequests(_ projectIDs: [UUID]) async throws -> ([TaskQuestion], [TaskReview]) {
-        guard !projectIDs.isEmpty else { return ([], []) }
-        let questions = try await TaskQuestion.query(on: db).join(TodoTask.self, on: \TaskQuestion.$taskID == \TodoTask.$id)
-            .filter(TodoTask.self, \.$projectID ~~ projectIDs).filter(\.$state == "open").sort(\.$createdAt).all()
+    private func loadBoard(_ rows: CommandCenterRows, noteCutoff: Date) async throws -> Board {
+        var board = Board()
+        let projectIDs = rows.projectIDs
+        guard !projectIDs.isEmpty else { return board }
+        board.workflows = try await rows.workflows()
+        board.latestNotes = try await rows.latestNotes(since: noteCutoff)
+        board.criteria = try await rows.criteria()
+        board.planning = try await rows.planning()
+        board.dependencies = try await rows.dependencies()
+        board.columns = try await ProjectColumn.query(on: db).filter(\.$projectID ~~ projectIDs).allOffEventLoop()
         // One counting rule with the lists (card 8250F06C): every open question and pending review of the scope, also on
         // cards finished before the done window. Those are counted but do not become cards again.
-        let reviews = try await TaskReview.query(on: db).join(TodoTask.self, on: \TaskReview.$taskID == \TodoTask.$id)
+        board.questions = try await TaskQuestion.query(on: db).join(TodoTask.self, on: \TaskQuestion.$taskID == \TodoTask.$id)
+            .filter(TodoTask.self, \.$projectID ~~ projectIDs).filter(\.$state == "open").sort(\.$createdAt).all()
+        board.reviews = try await TaskReview.query(on: db).join(TodoTask.self, on: \TaskReview.$taskID == \TodoTask.$id)
             .filter(TodoTask.self, \.$projectID ~~ projectIDs).filter(\.$state == "pending").sort(\.$createdAt).all()
-        return (questions, reviews)
+        return board
+    }
+
+    private func loadSide(_ rows: CommandCenterRows, scope: CommandCenterScope, query q: CommandCenterQuery, now: Date) async throws -> Side {
+        var side = Side()
+        if q.updatesLimit > 0 { side.updates = try await updates(scope: scope, limit: q.updatesLimit) }
+        side.sync = try await ProjectSyncService.entries(scope: scope, on: db, now: now, includeSummary: false)
+        if q.dashboard, !rows.projectIDs.isEmpty {
+            side.milestones = try await PlanningMilestone.query(on: db).filter(\.$projectID ~~ rows.projectIDs).allOffEventLoop()
+            side.links = try await PlanningMilestoneTask.query(on: db).join(PlanningMilestone.self, on: \PlanningMilestoneTask.$milestoneID == \PlanningMilestone.$id)
+                .filter(PlanningMilestone.self, \.$projectID ~~ rows.projectIDs).all()
+            side.finishedAt = try await rows.finishedAt()
+        }
+        return side
     }
 
     func build(_ q: CommandCenterQuery) async throws -> CommandCenterResponse {
@@ -380,20 +411,19 @@ struct CommandCenterService: Sendable {
         let projectIDs = scope.projectIDs
         let cutoff = now.addingTimeInterval(-Double(q.doneWithinDays) * 86_400)
 
-        // Independent reads run side by side (card D2B38E1E): the answer waits for the slowest group, not for their sum.
+        // Three reads side by side, not one per query (card D2B38E1E): every parallel read holds a database connection, and
+        // writers of agents wait for the same small pool.
         let rows = CommandCenterRows(db: db, projectIDs: projectIDs)
         async let taskRows = rows.tasks()
-        async let stateRows = loadStates(rows, noteCutoff: now.addingTimeInterval(-30 * 86_400))
-        async let planRows = loadPlanning(rows)
-        async let requestRows = loadRequests(projectIDs)
-        async let eventRows = q.updatesLimit == 0 ? [] : self.updates(scope: scope, limit: q.updatesLimit)
-        async let syncRows = ProjectSyncService.entries(scope: scope, on: db, now: now, includeSummary: false)
+        async let boardRows = loadBoard(rows, noteCutoff: now.addingTimeInterval(-30 * 86_400))
+        async let sideRows = loadSide(rows, scope: scope, query: q, now: now)
         let all = try await taskRows
-        let (readWorkflows, latestNotes, criteria) = try await stateRows
-        var workflows = readWorkflows
-        let (planning, dependencies, columns) = try await planRows
-        let (questions, reviews) = try await requestRows
+        let board = try await boardRows
+        let side = try await sideRows
 
+        var workflows = board.workflows
+        let (latestNotes, criteria, planning) = (board.latestNotes, board.criteria, board.planning)
+        let (dependencies, columns, questions, reviews) = (board.dependencies, board.columns, board.questions, board.reviews)
         let everyTask = Dictionary(all.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         // Tasks: everything not done, plus recently finished ones.
         var loaded = all.filter { $0.status != "done" || ($0.updatedAt ?? .distantPast) >= cutoff }
@@ -414,23 +444,21 @@ struct CommandCenterService: Sendable {
         var childrenOf: [UUID: [CommandCenterRows.TaskRow]] = [:]
         let childTasks = all.filter { task in workflows[task.id]?.parentTaskID.map { byID[$0] != nil } ?? false }
         for child in childTasks { if let parent = workflows[child.id]?.parentTaskID { childrenOf[parent, default: []].append(child) } }
-        for key in Array(childrenOf.keys) { childrenOf[key]?.sort { ($0.createdAt ?? .distantPast, $0.id.uuidString) < ($1.createdAt ?? .distantPast, $1.id.uuidString) } }
+        for key in Array(childrenOf.keys) { childrenOf[key]?.sort(by: CommandCenterRows.TaskRow.olderFirst) }
         let extraChildren = childTasks.filter { byID[$0.id] == nil }
         let shown = loaded + extraChildren
         let allTaskIDs = Set(shown.map(\.id))
 
         let requestTasks = try (questions.map { try $0.joined(TodoTask.self) } + reviews.map { try $0.joined(TodoTask.self) })
             .map { try CommandCenterRows.TaskRow($0) }
-        async let planWaitingRows = PipelineSettingsStore.waitingPlans(taskIDs: allTaskIDs, inProjects: projectIDs, projectOf: taskProject, on: db)
-        async let buildRows = WorkflowService.builds(of: allTaskIDs, inProjects: projectIDs, on: db)
+        let waitingPlans = try await PipelineSettingsStore.waitingPlans(taskIDs: allTaskIDs, inProjects: projectIDs, projectOf: taskProject, on: db)
+        let planWaitingIDs = Set(waitingPlans.map(\.taskID))
+        let builds = try await WorkflowService.builds(of: allTaskIDs, inProjects: projectIDs, on: db)
         let outside = Set(dependencies.map(\.prerequisite)).filter { everyTask[$0] == nil }
         var prerequisiteStatus = everyTask.mapValues(\.status)
         // A prerequisite may live in a project outside the scope; only its status is used.
         for task in try await batched(Array(outside), { try await TodoTask.query(on: db).filter(\.$id ~~ $0).all() }) { prerequisiteStatus[try task.requireID()] = task.status }
         let columnByID = Dictionary(uniqueKeysWithValues: columns.map { ($0.id!, $0) })
-        let waitingPlans = try await planWaitingRows
-        let planWaitingIDs = Set(waitingPlans.map(\.taskID))
-        let builds = try await buildRows
 
         // Runner jobs: visible to the project owner only (like GET /v1/agents/jobs/:id).
         let ownedProjects = scope.projects.filter { $0.value.ownerID == user.id }.map(\.key)
@@ -598,7 +626,7 @@ struct CommandCenterService: Sendable {
         var laneCounts: [String: Int] = [:]
         for c in topCards { laneCounts[c.lane, default: 0] += 1 }
         func count(_ lane: String) -> Int { laneCounts[lane] ?? 0 }
-        let syncEntries = try await syncRows
+        let syncEntries = side.sync
         var summary = SummaryDTO(running: count("running"), question: count("question"), review: count("review"), ready: count("ready"),
             blocked: count("blocked"), done: count("done"), backlog: backlog,
             overdue: loaded.filter { $0.status != "done" && (planning[$0.id]?.dueAt.map { $0 < now } ?? false) }.count,
@@ -614,15 +642,12 @@ struct CommandCenterService: Sendable {
             concerningByProject: allowedProjects == nil ? attention.values.sorted { $0.projectID.uuidString < $1.projectID.uuidString } : nil,
             waitingDeploys: allowedProjects == nil ? try await DeployUploadService.waiting(user: user, on: db, projects: scope.projects, now: now) : nil)
         if q.dashboard {
-            async let milestones = PlanningMilestone.query(on: db).filter(\.$projectID ~~ projectIDs).allOffEventLoop()
-            async let links = PlanningMilestoneTask.query(on: db).join(PlanningMilestone.self, on: \PlanningMilestoneTask.$milestoneID == \PlanningMilestone.$id)
-                .filter(PlanningMilestone.self, \.$projectID ~~ projectIDs).all()
-            async let finished = rows.finishedAt()
-            summary.dashboard = try await DashboardSummary.build(scope: scope, staleProjectIDs: Set(syncEntries.filter { $0.sync.bound && $0.sync.state != "fresh" }.map(\.projectID)),
-                timeZone: q.timeZone, now: now, tasks: all, due: planning.compactMapValues(\.dueAt), milestones: milestones, links: links, finishedAt: finished)
+            summary.dashboard = DashboardSummary.build(scope: scope, staleProjectIDs: Set(syncEntries.filter { $0.sync.bound && $0.sync.state != "fresh" }.map(\.projectID)),
+                timeZone: q.timeZone, now: now, tasks: all, due: planning.compactMapValues(\.dueAt), milestones: side.milestones, links: side.links,
+                finishedAt: side.finishedAt)
         }
 
-        let updates = try await eventRows
+        let updates = side.updates
         let buildGroups = Self.groups(builds, limit: 10)
 
         /// Sorts small keys and copies only the cards of the asked range: a lane can hold thousands.
