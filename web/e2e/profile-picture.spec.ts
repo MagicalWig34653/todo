@@ -9,7 +9,8 @@ const SHOTS = process.env.PROFILE_SHOTS;
 const DESKTOP = { width: 1280, height: 800 };
 const PHONE = { width: 390, height: 844 };
 
-test.describe.configure({ mode: 'serial' });
+// Longer than the default: two tabs, the live refresh and the pictures.
+test.describe.configure({ mode: 'serial', timeout: 120_000 });
 let page: Page;
 let other: Page;
 let userID: string;
@@ -102,12 +103,15 @@ test('choose, crop and save with the keyboard alone; the picture replaces the in
 	await other.goto('/for-you');
 	await expect(other.getByTestId('side-panel')).toContainText('AA');
 
+	// The second tab is in front now; a file chooser only opens for the front one.
+	await page.bringToFront();
 	await openProfile();
 	await expect(profile()).toContainText('AA');
 	await expect(page.getByTestId('picture-remove')).toHaveCount(0);
 	await shots('1-profile-initials');
 
 	await page.getByTestId('picture-change').focus();
+	await expect(page.getByTestId('picture-change')).toBeFocused();
 	const chooser = page.waitForEvent('filechooser');
 	await page.keyboard.press('Enter');
 	await (await chooser).setFiles({ name: 'rabe.png', mimeType: 'image/png', buffer: picture });
