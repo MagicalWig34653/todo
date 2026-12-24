@@ -1246,6 +1246,8 @@ Schlägt die Buchung fehl, wird nur gewarnt (Betrag im Log), ohne Wiederholung; 
 - PWA-Installationsicons nutzen die helle Fassung (kein Hell/Dunkel im Manifest); Favicon und Logo folgen dem Farbschema.
 - Die Quellen des Icons „Bausteine“ (26.11.) sind entfernt, sie stehen in der Git-Historie.
 - Nachtrag 23.12.2026 (Karte C4A27C46): Seitenleiste und Handy-Kopf zeigen B2 (`logo.svg`), obwohl sie kleiner als 64 px sind. Grund: Lino „immer noch das falsche Icon in der PWA“; auf hochauflösenden Bildschirmen ist das Raster scharf. Das Browser-Tab (`favicon.svg`, `favicon.ico`) bleibt bei B.
+- Nachtrag 24.12.2026 (Karte 37259666): Haken-Spitze im neuen App-Orange mit P3 (hell und dunkel gleich), helle Fassung hellgrau (`#E9EAED`, blasse Punkte `#B9BBC0`). Grund: Lino 24.12. („neue Orange“, „hellen grau statt Creme“). Werte: `design/icon/README.md`.
+- Technisch entschieden (24.12.2026): alle PNG, auch die der PWA, liegen in Display P3 mit eingebettetem Profil; das Anmelde-Logo der App ist PNG (1x–3x) statt SVG. Grund: Xcodes SVG-Import kennt keine P3-Farben, und `withIccProfile` von sharp würde das Orange auf sRGB stutzen (darum eigener `iCCP`-Block).
 
 ## 22.12.2026: Logo, vier Punkt-Haken zur Wahl (Karte AB57FEDE)
 
@@ -1449,6 +1451,7 @@ Teilweise ersetzt durch „23.12.2026: Board und Rahmen nach dem Entwurf (Karte 
 - Die Sprung-Grenze in der CI zählt nicht, dass der Seitenrahmen (`main`) beim Seitenwechsel unter eine Kopfzeile rückt (48 px zwischen Start und Projekt): Dort erscheint eine andere Seite, nichts Sichtbares springt. Alles, was sich darin bewegt, zählt.
 - Wird eine Karte aus dem letzten Stand bearbeitet, bevor der frische da ist, und meldet der Server einen Versionskonflikt, schreibt die PWA einmal auf der aktuellen Fassung, sofern das bearbeitete Feld unverändert ist; sonst bleibt es beim Konflikt. Grund: Die alte Fassung sichtbar zu machen, darf keine Eingabe kosten.
 - Die volle Browser-Testreihe läuft auf Wunsch auch für einen Zweig (`e2e.yml`, Eingabe `web: branch`). Grund: Nach dem Zusammenführen ist zu spät.
+- 24.12.2026 (Karte A8B7C98A): E2E rechnen mit dem letzten Stand vom Gerät. Wer den ersten Ladefehler prüft, löscht ihn vorher (`seats.spec.ts`, `forgetDeviceViews`); wer wissen will, ob angemeldet ist, fragt `/v1/me` statt den Bildschirm. Grund: Die PWA zeigt bei Ladefehlern richtig den alten Stand mit Hinweis; die Tests waren nur grün, wenn der Browser schneller weiterging, als die Kopie geschrieben wurde. Das Produkt blieb unverändert.
 - CI-Grenzen: Seitenwechsel 100 ms (schnellerer von zwei Besuchen), Karte erneut öffnen 250 ms. Grund: Die GitHub-Rechner sind zwei- bis dreimal so langsam wie Linos Mac; 250 ms fängt ein Warten auf den Server weiter ab.
 - Die Sprung-Grenze gilt für alle Diagramme ohne Ausnahme (24.12.2026, f-3aa7281c): Der Katalog-Baustein `ui/dot-display` hält die Zeile für das „Heute“-Schild frei und verschiebt das Schild ohne Layout. Grund: Die Punkte rutschten nach dem ersten Bild 27 px nach unten.
 
@@ -1536,8 +1539,16 @@ Die Fortschrittsstriche standen unten in „Details“ und am Handy hinter „We
 - jemalloc (war installiert, aber nie geladen) und modulübergreifende Optimierung im Image. Die CI-Tests bauen ohne diese
   Optimierung; das fertige Image prüfen Start-Smoke und Geschwindigkeitsschranke.
 - Kein Zwischenspeicher für die Übersichten: unter Dauerschreiben trifft er fast nie, und veraltete Antworten waren ausgeschlossen.
-- Die Schranke bricht an den Zielwerten ab. Die zwei Übersichten verfehlen sie und haben eine gesenkte Obergrenze (600/300 statt
-  1500/800), damit weiter Images entstehen.
+- Die Schranke bricht an den Zielwerten ab, ohne Ausnahmen (seit dem Eintrag „Übersichten aus schlanken Zeilen“).
+
+## 24.12.2026: Übersichten aus schlanken Zeilen statt Zählern je Karte (Karte D2B38E1E, f-9a6d6cb6)
+
+- Die Übersichten lesen je Karte nur die benötigten Spalten (`CommandCenterRows`, an die Projekte des Zugriffs gebunden) und
+  rechnen daraus. Ein mitgeführter Stand je Karte wurde verworfen: Er braucht eine Migration und muss bei jedem Schreibweg
+  stimmen; das Ziel wird ohne ihn erreicht.
+- Volle Karten entstehen nur für die Ausgabe; Zählen, Filtern und Sortieren arbeiten auf kleinen Einträgen.
+- Höchstens drei Lesungen laufen gleichzeitig (dazu danach die Konto-Zähler neben der Rechenarbeit): Der Verbindungsvorrat ist je Thread klein, mehr Lesungen verlangsamten die
+  Schreibzugriffe unter Last.
 
 ## 24.12.2026: Projektseite lädt nur die letzten erledigten Karten; WebP über libwebp (Karte 0192C7E4, f-a3a0b527)
 

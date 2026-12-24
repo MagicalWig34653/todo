@@ -20,6 +20,11 @@
 - Nachbesserung (24.12.): Stand je Zeile wie in der Vorlage als Wort über dem Dateinamen; Beschreibung am Zeichen ab 640 px einzeilig.
 - Prüfungen: `web/tests/deploy-action-slots.test.ts`, `web/e2e/deploy-tab.spec.ts`, `component-catalog.spec.ts`, `deploy-targets.spec.ts` (echte Testserver).
 
+## 24.12.2026: E2E auf main wieder grün (Karte `A8B7C98A`, f-693b826d, Branch `brain/e2e-main-green-a8b7c98a`; nur Tests, kein Deploy)
+
+- Ursachen (alle seit `2ECC9F8C`, letzter Stand vom Gerät): `seats` sah in Firefox/WebKit den alten Stand mit Hinweis statt der Fehlerseite; `passkey-flow` 390 px las „angemeldet“ aus dem alten Bildschirm; `notice-stability` wartete auf eine Labels-Antwort, die schon durch war. Dazu in `passkey-flow` eine beim Schließen offene Route.
+- Stand und Nachweise: PR und E2E-Läufe an der Karte. Produktcode unverändert.
+
 ## 24.12.2026: Rest „Ohne Ladezeiten“ (Karte `2ECC9F8C`, f-3aa7281c, Branch `brain/pwa-instant-rest-2ecc9f8c`; nur PWA, kein Deploy, kein TestFlight)
 
 - Fragenfenster bleibt nach der Bestätigung ruhig; abgelehnte Antwort wird auch bei geschlossenem Fenster mit Frage und Antwort gemeldet.
@@ -39,6 +44,12 @@
 - Erste Aufrufe werden mit leerem Speicher gemessen (`web/e2e/speed.spec.ts`), Ablauf in `web/e2e/answer-in-flight.spec.ts`.
 - Messung auf `f5d080e7` (Lauf 51450732615): Besuchtes 13–62 ms bei 2 s, Sprünge 0, längstes Einzelbild beim Scrollen 200 ms; nie besuchte Reiter warten weiter die Serverzeit.
 - Volle E2E-Liste auf dem Zweig: rot nur `voice-local-only`, `phone-call` und `assistant` (Handy „Zurück“); die ersten zwei sind auf `main` (`1506126`, Lauf 51440096535) genauso rot.
+
+## 24.12.2026: Startseite bei 320 px und 200 % Schrift nachgeprüft (Karte `84C424C7`, f-cfc803c7; kein Deploy)
+
+- Kein neuer Code: Der Fehler ist seit `1f422560` (PR #304) auf main behoben; die roten Läufe der Karte lagen davor. Ursache war die Karte mit der Verteilung „Offen / In Arbeit / Überfällig“ (`min-w-44`, Seite 440 px breit).
+- Geprüft: `assistant.spec.ts` in Linux-Chromium mit zurückgenommenem Fix rot, mit Stand `0bcbfae8` 21/21 grün; E2E-Lauf 51465525418 auf main (`787466e7`): `assistant` 21/21 grün.
+- Offen (Nebenfunde): derselbe E2E-Lauf ist insgesamt rot (`seats` in Firefox und WebKit, `now-seats` in Chromium). Bei 200 % Schrift ist die untere Handy-Leiste sehr eng („Übersicht/Für dich/Aufgaben“, „nichts fällig“ unter der Sprechtaste).
 
 ## 23.12.2026: Jeder Platz hat im Agenten-Büro eine Figur (Karte `7BBD6482`, f-7ce16daa, PR #310; kein Deploy)
 
@@ -115,14 +126,15 @@
 - Nachweis: `web/e2e/card-open-requests.spec.ts` (alt rot, neu grün; Schritt in der PR-CI), Zahlen und Bilder in `belege/server-speed/README.md`.
 - Offen: Leseziele unter Last (Karte `D2B38E1E`). Seed-Uploads höchstens 4 gleichzeitig (Servergrenze).
 
-## 24.12.2026: Leseziele unter Last (Karte `D2B38E1E`, f-9a6d6cb6, PR #331; kein Deploy)
+## 24.12.2026: Leseziele unter Last (Karte `D2B38E1E`, f-9a6d6cb6, PR #331 und #336; kein Deploy)
 
-- Board (35/40 ms) und große Aufgabenliste (55/68 ms) erfüllen p95 < 100 ms unter Last; die Übersichten noch nicht
-  (Projekt 119/130, Konto 234/262 ms). Werte und Gründe: `docs/belege/server-speed/README.md`.
+- Alle vier Leseziele unter Last erfüllt, fünf Runner (p95 in ms: Board 43 bis 75, Liste 50 bis 99, Übersicht Projekt 40 bis
+  75, Konto 53 bis 87; vorher 132/216/390/764). Werte: `docs/belege/server-speed/README.md`.
 - Geändert: Feldlisten je Modell (`properties`, `output(from:)`, Test `ModelPropertyListTests`), `BulkRead.swift`
   (`allOffEventLoop`, Test `BulkReadTests`), jemalloc und `-cross-module-optimization` im Image, Schranke auf den Zielwerten.
 - Neue Felder an diesen Modellen gehören in beide Listen; der Test schlägt sonst an.
-- Nächster Schritt: Übersichten umbauen (Zählen in der Datenbank), dann die zwei Ausnahmen in `perf-e2e.py` entfernen.
+- Die Übersichten lesen schlanke Zeilen (`CommandCenterRows.swift`, Test `CommandCenterRowsTests`): Neue Kartenfelder, die
+  eine Übersicht braucht, gehören dort dazu. Die Schranke in `perf-e2e.py` hat keine Ausnahmen mehr.
 
 ## 24.12.2026: Schnellerer Server, Nacharbeit der Abnahme (Karte `0192C7E4`, f-a3a0b527, PR #320; kein Deploy)
 
@@ -269,6 +281,11 @@
 - **Außerdem:** `image-viewer-shots.spec.ts` erwartete eine Zoomanzeige, die bei gedrücktem Knopf absichtlich fehlt.
 - **Tests:** neuer Fall in `image-viewer-zoom.spec.ts` zuerst rot, dann grün.
 
+## 24.12.2026: Icon mit neuem Orange, helle Fassung hellgrau (Karte `37259666`, f-d2e4cda6; Branch `brain/icon-orange-37259666`, kein Deploy)
+
+- Haken-Spitze `#ff6a1a` (P3 `display-p3 0.979 0.401 0.006`), heller Grund `#E9EAED`, blasse Punkte `#B9BBC0`; Form und dunkle Gründe unverändert. PWA mit `?v=4`, App-Repo: App-Icon und Anmelde-Logo (PNG, P3).
+- Prüfung: `web/tests/icons.test.ts` erst rot (8 von 11), dann 11/11; App-Repo `scripts/check-icon.py` erst rot (5), dann 0 Fehler.
+
 ## 22.12.2026: Logo B2 in PWA und App (`AB57FEDE`, f-c052435c; kein Deploy)
 
 - Quelle `design/icon/logo.mjs` (B2, bis 64 px B); `web/scripts/build-icons.mjs` erzeugt `web/static` und `design/icon/apple`. Icon „Bausteine“ entfernt.
@@ -345,6 +362,7 @@ Karte `3C7CD471`, f-74f1adb9, Branch `k8/regelwerk-konzept`. Nur Konzept: `docs/
 
 - Neue Farben, Schriften (Geist, Geist Mono, Doto, selbst ausgeliefert) und Grundbausteine wirken in allen Bereichen der PWA. Regeln: [GESTALTUNG.md](GESTALTUNG.md), Bereichsaufträge: [karten.md](konzepte/todolino-gestaltung/karten.md) (in Todolino noch anzulegen).
 - Tests: `web/tests/design-tokens.test.ts`, `dot-meter.test.ts` zuerst rot ([Beleg](belege/design-grundlage-rot.txt)), dann grün; E2E `web/e2e/design-foundation.spec.ts`.
+- 24.12. Nachbesserung nach Abnahme (PR 339): Grundlage ist durch v2 abgelöst; offene Befunde gegen main geprüft. Behoben: Farbschema nutzt den Katalog-Umschalter (bricht bei wenig Platz um), Kürzel 11 px (Karte 0CD494CB). Hauptkarte E2CFB669 (`orch/todolino-app-design`) mit den Bereichskarten angelegt.
 - Offen: Unterkarten je Bereich; Apple-App danach.
 
 ## 22.12.2026: PWA-Projekt-Chat zeigt „erledigt“ nur einmal je Karte (Karte `6CE66748`, f-e04943fc, Branch `brain/chat-done-line-6ce66748`; kein Deploy)

@@ -77,17 +77,43 @@ Wirkung je Schritt, einzelne Anfrage p50 (Liste / Board / Projekt / Konto): Ausg
 ohne Reflexion 53 / 47 / 145 / 316; direktes Einlesen 48 / 41 / 123 / 284; Zusammenbauen abseits des Datenbank-Threads
 42 / 35 / 112 / 249; jemalloc 41 / 34 / 102 / 220; modulübergreifende Optimierung 32 / 27 / 80 / 180.
 
-Warum die Übersichten nicht reichen: Sie rechnen bei jeder Anfrage aus allen Karten (1.500 bzw. 2.700) neu, mit 39 bzw. 56
-Abfragen. Schon eine einzelne Anfrage der Kontoübersicht dauert 180 ms. Ein Zwischenspeicher hilft unter Last nicht, weil 40
-schreibende Agenten ihn laufend ungültig machen. Nötig wäre ein Umbau: Zähler und Spalten in der Datenbank zählen oder einen
-Stand je Karte mitführen. Ob das Ziel damit erreichbar ist, ist nicht gemessen.
+Zweiter Schritt, Übersichten (PR #336): Gemessen wurde zuerst, wohin die Zeit geht (Lauf 51555199584): Karten voll als Modelle
+laden, Kennzahlen mit eigenen Abfragen, alle Karten sortieren und bauen, obwohl nur ein Ausschnitt ausgegeben wird. Jetzt liest
+die Übersicht je Karte nur die benötigten Spalten (samt Workflow und Planung in einer Abfrage), baut volle Karten nur für die
+Ausgabe, rechnet die Startseitenzahlen in einem Durchlauf und nebenher und holt nur wenige Lesungen gleichzeitig. Die schlanke
+Aufgabenliste sortiert, ohne je Vergleich einen ID-Text zu bauen. Antworten und Rechteprüfung sind unverändert, ein
+Zwischenspeicher kam nicht dazu.
+
+Die GitHub-Runner sind verschieden schnell (etwa 1,7-fach). Darum je Stand fünf Messungen auf fünf Runnern; p95 unter Last,
+Spanne über die fünf (Lauf 51595508608, Stand 8cf17d97):
+
+| Unter Last (Ziel 100) | Stand der Karte | nach PR #331 | nach PR #336 |
+|---|---|---|---|
+| Board, 1.500 Karten | 132 | 35 / 40 | 43 bis 75 |
+| Aufgabenliste großes Projekt | 216 | 55 / 68 | 50 bis 99 |
+| Übersicht Projekt | 390 | 119 / 130 | 40 bis 75 |
+| Übersicht Konto | 764 | 234 / 262 | 53 bis 87 |
+
+Knapp ist die Aufgabenliste: In der Messung davor (Lauf 51589952643, ohne die Sortieränderung) lag sie auf einem der fünf Runner
+bei 104 ms. Bricht die Schranke auf einem langsamen Runner so knapp ab, hilft ein neuer Lauf; die Werte gehören dann notiert.
+
+Schranke auf `main` nach dem Merge (PR #336), p95 unter Last:
+
+| Lauf, Commit | Board | Liste | Projekt | Konto | Schranke |
+|---|---|---|---|---|---|
+| 51604947283, `bac9a4e9` | 73 | 84 | 90 | **106** | abgebrochen, kein Image |
+| 51609361420, `89935e66` | 55 | 80 | 56 | 59 | bestanden, Image veröffentlicht |
+
+Von zwölf Messungen des Endstands (samt der fünf zur Liste davor, Lauf 51589952643) lag die Kontoübersicht einmal über
+100 ms. Auf einem langsamen Runner ist die Reserve also klein; ein solcher Abbruch hält nur dieses Image auf, der nächste
+Lauf veröffentlicht den Stand. Häuft sich das, ist der nächste Schritt, die nach dem Lesen nacheinander laufenden Abfragen
+der Übersicht (Pläne, Builds, Lebenszeichen) zu messen und zu kürzen.
 
 ## Schranke vor dem Push
 
 `docker-publish.yml` misst das gebaute amd64-Image vor jedem Push (`scripts/perf-e2e.sh`, `perf-e2e.py check`). Sie bricht ab bei:
 Board oder Karte einzeln über 150 ms oder 150 kB, Fehlern, oder unter Last (120 s) einem p95 über dem Ziel (Lesen 100, Schreiben
-150, Endpunkte mit eigener Grenze wie in der Tabelle). Ausnahme sind die beiden Übersichten: Ihr Ziel wird nur ausgegeben
-(`target missed`), abgebrochen wird über 600 (Konto) bzw. 300 ms (Projekt).
+150, Endpunkte mit eigener Grenze wie in der Tabelle). Ausnahmen gibt es keine.
 
 ## Seitenzeiten
 

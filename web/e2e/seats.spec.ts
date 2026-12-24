@@ -75,6 +75,28 @@ async function simulate(rule: { status?: number; abort?: boolean; json?: unknown
 	await setMocks(page, [{ url: '/v1/seats', method: 'GET', ...rule }]);
 }
 
+/** The PWA paints from the device copy of the last view (card 2ECC9F8C). It is dropped on a page without the app, so no pending write brings it back. */
+async function forgetDeviceViews() {
+	await page.goto('/health/live');
+	await page.evaluate(() => new Promise<void>((done, fail) => {
+		const request = indexedDB.deleteDatabase('todolino-views');
+		request.onsuccess = () => done();
+		request.onerror = () => fail(request.error);
+	}));
+}
+/** Whether the device copy already holds the seats; it is written shortly after the page read them. */
+const seatsKeptOnDevice = () => page.evaluate(() => new Promise<boolean>((done, fail) => {
+	const open = indexedDB.open('todolino-views');
+	open.onerror = () => fail(open.error);
+	open.onsuccess = () => {
+		const all = open.result.transaction('accounts').objectStore('accounts').getAll();
+		all.onsuccess = () => {
+			open.result.close();
+			done((all.result as [string, unknown][][]).flat().some(([key]) => key === 'seats'));
+		};
+	};
+}));
+
 const view = () => page.getByTestId('seats-view');
 const tile = (id: string) => page.locator(`[data-testid="seat-tile"][data-seat="${id}"]`);
 
@@ -247,15 +269,28 @@ test('a stale snapshot says when the Brain last reported', async () => {
 	await expect(page.getByTestId('seat-tile')).toHaveCount(5);
 });
 
-test('a failed load shows an error with retry, then the data', async () => {
+test('a failed first load shows an error with retry, then the data', async () => {
 	// Publish before opening the page so live refresh cannot clear the error before the retry click.
 	if (REAL) await publish(report());
+	await forgetDeviceViews();
 	await simulate({ abort: true });
 	await page.goto('/seats');
 	await expect(page.getByTestId('seats-error')).toContainText('Die Plätze konnten nicht geladen werden.');
 	if (REAL) await setMocks(page, []);
 	else await publish(report());
 	await page.getByTestId('seats-error').getByRole('button', { name: 'Erneut versuchen' }).click();
+	await expect(page.getByTestId('seat-tile')).toHaveCount(5);
+	await expect(page.getByTestId('seats-error')).toHaveCount(0);
+});
+
+test('a failed load after an earlier visit keeps the last state and says so', async () => {
+	await publish(report());
+	await page.goto('/seats');
+	await expect(page.getByTestId('seat-tile')).toHaveCount(5);
+	await expect.poll(seatsKeptOnDevice).toBe(true);
+	await simulate({ abort: true });
+	await page.reload();
+	await expect(page.getByTestId('seats-refresh-failed')).toContainText('Aktualisierung fehlgeschlagen');
 	await expect(page.getByTestId('seat-tile')).toHaveCount(5);
 	await expect(page.getByTestId('seats-error')).toHaveCount(0);
 });

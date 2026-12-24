@@ -177,6 +177,18 @@ enum PipelineSettingsStore {
             plans += try await TaskPlan.query(on: db).filter(\.$taskID ~~ Array(taskIDs[index..<end])).filter(\.$state == PlanState.proposed).all()
             index = end
         }
+        return try await announced(plans, projectOf: projectOf, on: db)
+    }
+
+    /// Same as above for many cards: one query over their projects.
+    static func waitingPlans(taskIDs: Set<UUID>, inProjects projectIDs: [UUID], projectOf: [UUID: UUID], on db: any Database) async throws -> [TaskPlan] {
+        guard !taskIDs.isEmpty else { return [] }
+        let plans = try await TaskPlan.query(on: db).join(TodoTask.self, on: \TaskPlan.$taskID == \TodoTask.$id)
+            .filter(TodoTask.self, \.$projectID ~~ projectIDs).filter(\.$state == PlanState.proposed).all()
+        return try await announced(plans.filter { taskIDs.contains($0.taskID) }, projectOf: projectOf, on: db)
+    }
+
+    private static func announced(_ plans: [TaskPlan], projectOf: [UUID: UUID], on db: any Database) async throws -> [TaskPlan] {
         let settings = try await values(for: Array(Set(plans.compactMap { projectOf[$0.taskID] })), on: db)
         return plans.filter { plan in projectOf[plan.taskID].flatMap { settings[$0] }?.announcesWaitingPlans ?? false }
     }

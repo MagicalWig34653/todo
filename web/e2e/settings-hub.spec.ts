@@ -115,7 +115,7 @@ test('theme switch in Einstellungen › Darstellung (the account popover is gone
 	await admin.getByTestId('settings-link-darstellung').click();
 	await admin.getByTestId('mode-dark').click();
 	await expect(admin.locator('html')).toHaveClass(/dark/);
-	await expect(admin.getByTestId('mode-dark')).toHaveAttribute('aria-checked', 'true');
+	await expect(admin.getByTestId('mode-dark')).toHaveAttribute('aria-pressed', 'true');
 	await shot(admin, 'benutzermenue-dunkel');
 	await admin.goto('/help/claude-code');
 	await expect(admin.getByTestId('claude-origin')).toBeVisible();

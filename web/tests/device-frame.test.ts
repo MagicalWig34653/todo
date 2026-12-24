@@ -7,7 +7,7 @@ const parts = 'lib/components';
 // Acceptance of the board and the frame around every page (card 3B035C44, Lino 23.12. 16:10).
 describe('rail and phone bar', () => {
 	it('the rail shows the two-row logo, not the simplified tab icon', () => {
-		expect(read(`${parts}/Sidebar.svelte`)).toContain('src="/logo.svg?v=3"');
+		expect(read(`${parts}/Sidebar.svelte`)).toContain('src="/logo.svg?v=4"');
 		expect(read(`${parts}/Sidebar.svelte`)).not.toContain('favicon.svg');
 	});
 	it('the phone has no bar at the top (Lino 23.12. 10:27)', () => {

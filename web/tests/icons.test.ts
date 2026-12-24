@@ -10,10 +10,12 @@ const rgb = (hex: string): Rgba => [...[1, 3, 5].map((i) => parseInt(hex.slice(i
 
 // Card AB57FEDE: B2 (dot grid, two rows under the check) is the logo, B (one row) replaces it at small sizes.
 const SMALL_MAX = 64; // pixels
+// Card 37259666: the tip is the app accent. PNGs carry a Display P3 profile, so their raw values are P3 values;
+// the orange is color(display-p3 0.979 0.401 0.006), the neutrals are the same numbers in both spaces.
 const COLOURS = {
-	light: { background: rgb('#ECEAE5'), dot: rgb('#1A1A1C'), accent: rgb('#C2410C') },
-	dark: { background: rgb('#121214'), dot: rgb('#F5F4F0'), accent: rgb('#FF6B35') },
-	tinted: { background: rgb('#000000'), dot: rgb('#FFFFFF'), accent: rgb('#A0A0A0') }
+	light: { background: rgb('#E9EAED'), dot: rgb('#1A1A1C'), faint: rgb('#B9BBC0'), accent: rgb('#FA6602') },
+	dark: { background: rgb('#121214'), dot: rgb('#F5F4F0'), faint: rgb('#3A3A3D'), accent: rgb('#FA6602') },
+	tinted: { background: rgb('#000000'), dot: rgb('#FFFFFF'), faint: rgb('#3A3A3A'), accent: rgb('#A0A0A0') }
 };
 // Upper lit row of each grid column; B2 also lights the row below.
 const LARGE = { box: 100, start: 17.6, pitch: 7.2, rows: [5, 6, 7, 8, 7, 6, 5, 4, 3, 2], accentFrom: 7 };
@@ -59,6 +61,24 @@ function png(buf: Buffer) {
 	return { w, h, opaque, pixels };
 }
 
+/** Red primary (XYZ) of the embedded ICC profile; Display P3 and sRGB differ clearly here. */
+function redPrimary(buf: Buffer) {
+	for (let at = 8; at < buf.length; at += buf.readUInt32BE(at) + 12) {
+		if (buf.toString('ascii', at + 4, at + 8) !== 'iCCP') continue;
+		const chunk = buf.subarray(at + 8, at + 8 + buf.readUInt32BE(at));
+		const icc = inflateSync(chunk.subarray(chunk.indexOf(0) + 2));
+		for (let tag = 132; tag < 132 + icc.readUInt32BE(128) * 12; tag += 12)
+			if (icc.toString('ascii', tag, tag + 4) === 'rXYZ') return [0, 4, 8].map((i) => icc.readInt32BE(icc.readUInt32BE(tag + 4) + 8 + i) / 65536);
+	}
+	return [];
+}
+
+function expectDisplayP3(buf: Buffer, label: string) {
+	const red = redPrimary(buf);
+	expect(red, label).toHaveLength(3);
+	for (const [i, value] of [0.5151, 0.2412, -0.0011].entries()) expect(Math.abs(red[i] - value), `${label}: ${red}`).toBeLessThan(0.002);
+}
+
 const distance = (a: Rgba, b: Rgba) => Math.max(...a.map((v, i) => Math.abs(v - b[i])));
 
 function icoEntries() {
@@ -80,13 +100,17 @@ function expectMark(buf: Buffer, label: string, size: number, scale = 1, theme: 
 	const grid = small ? SMALL : LARGE;
 	const colours = COLOURS[theme];
 	const px = (unit: number) => Math.floor((unit / grid.box) * size * scale + (size * (1 - scale)) / 2);
+	expectDisplayP3(buf, label);
+	// The tile above the first dot row, and on large drawings the first faint dot.
+	expect(distance(at(px(grid.box / 2), px(grid.box * 0.04)), colours.background), `${label} tile`).toBeLessThanOrEqual(2);
+	if (size >= 180) expect(distance(at(px(grid.start), px(grid.start)), colours.faint), `${label} faint dot`).toBeLessThanOrEqual(3);
 	for (let column = 0; column < grid.rows.length; column++)
 		for (let row = 0; row < grid.rows.length; row++) {
 			const lit = row === grid.rows[column] || (!small && row === grid.rows[column] + 1);
 			const pixel = at(px(grid.start + column * grid.pitch), px(grid.start + row * grid.pitch));
 			const expected = column >= grid.accentFrom ? colours.accent : colours.dot;
 			const where = `${label} column ${column} row ${row}: ${pixel}`;
-			if (lit) expect(distance(pixel, expected), where).toBeLessThan(50);
+			if (lit) expect(distance(pixel, expected), where).toBeLessThan(size >= 180 ? 4 : 50);
 			else expect(Math.min(distance(pixel, colours.dot), distance(pixel, colours.accent)), where).toBeGreaterThan(50);
 		}
 }
@@ -103,7 +127,7 @@ describe('PWA icons', () => {
 		expect(purposes).toEqual(new Set(['any', 'maskable']));
 		for (const icon of manifest.icons as { src: string; sizes: string; type: string }[]) {
 			// Chrome treats icon URLs as immutable: installed apps only notice new artwork under a new URL.
-			expect(icon.src).toMatch(/^\/[\w-]+\.png\?v=3$/);
+			expect(icon.src).toMatch(/^\/[\w-]+\.png\?v=4$/);
 			const buf = file(icon.src.slice(1).split('?')[0]);
 			expect(icon.type).toBe('image/png');
 			const [w, h] = icon.sizes.split('x').map(Number);
@@ -128,15 +152,18 @@ describe('PWA icons', () => {
 		for (const [name, lit] of [['favicon.svg', [3, 2]], ['logo.svg', [14, 6]]] as const) {
 			const svg = file(name).toString();
 			expect([svg.match(/<circle class="dot"/g)?.length, svg.match(/<circle class="accent"/g)?.length], name).toEqual(lit);
-			const [light, dark] = svg.split('@media (prefers-color-scheme:dark)');
-			for (const colour of ['#ECEAE5', '#1A1A1C', '#C2410C']) expect(light, name).toContain(colour);
-			for (const colour of ['#121214', '#F5F4F0', '#FF6B35']) expect(dark, name).toContain(colour);
+			const [light, rest] = svg.split('@media (prefers-color-scheme:dark)');
+			const [dark, wide] = rest.split('@media (color-gamut:p3)');
+			for (const colour of ['#E9EAED', '#1A1A1C', '#B9BBC0', '#ff6a1a']) expect(light, name).toContain(colour);
+			for (const colour of ['#121214', '#F5F4F0', '#ff6a1a']) expect(dark, name).toContain(colour);
+			expect(wide, name).toContain('.accent{fill:color(display-p3 0.979 0.401 0.006)}');
+			expect(svg, name).not.toMatch(/C2410C|FF6B35|ECEAE5|BDBAB3/i);
 		}
 	});
 
 	it('links exactly these icons in app.html and nowhere else', () => {
 		const html = readFileSync(new URL('../src/app.html', import.meta.url), 'utf8');
-		for (const needle of ['favicon.svg?v=3', 'favicon.ico?v=3', 'sizes="16x16 32x32 48x48"', 'apple-touch-icon.png?v=3', 'prefers-color-scheme: light', 'prefers-color-scheme: dark']) {
+		for (const needle of ['favicon.svg?v=4', 'favicon.ico?v=4', 'sizes="16x16 32x32 48x48"', 'apple-touch-icon.png?v=4', 'prefers-color-scheme: light', 'prefers-color-scheme: dark']) {
 			expect(html).toContain(needle);
 		}
 		// The layout used to add the Svelte logo as a further tab icon.
@@ -149,15 +176,15 @@ describe('logo in the PWA', () => {
 	const source = (path: string) => readFileSync(new URL(`../src/lib/components/${path}`, import.meta.url), 'utf8');
 
 	it('shows the double-row B2 on the sign-in shell, and in the sidebar', () => {
-		expect(source('app/AuthShell.svelte')).toContain('src="/logo.svg?v=3"');
-		expect(source('Sidebar.svelte')).toContain('src="/logo.svg?v=3"');
+		expect(source('app/AuthShell.svelte')).toContain('src="/logo.svg?v=4"');
+		expect(source('Sidebar.svelte')).toContain('src="/logo.svg?v=4"');
 		expect(source('Sidebar.svelte')).not.toContain('favicon.svg');
 	});
 
 	// The logo draws its own rounded tile; a second rounding on the image cuts off the tip of the check.
 	it('does not round the logo images a second time', () => {
 		for (const file of ['app/AuthShell.svelte', 'Sidebar.svelte'])
-			for (const tag of source(file).match(/<img [^>]*\.svg\?v=3[^>]*>/g) ?? []) expect(tag, file).not.toMatch(/rounded|clip-path/);
+			for (const tag of source(file).match(/<img [^>]*\.svg\?v=4[^>]*>/g) ?? []) expect(tag, file).not.toMatch(/rounded|clip-path/);
 	});
 });
 
@@ -182,9 +209,16 @@ describe('Apple app icon design/icon/apple', () => {
 		}
 	});
 
-	it('ships the in-app logo as B2 in light and dark', () => {
-		const images = JSON.parse(apple('Logo.imageset/Contents.json').toString()).images as { filename: string }[];
-		expect(images).toHaveLength(2);
-		for (const { filename } of images) expect(apple(`Logo.imageset/${filename}`).toString().match(/<circle/g)?.length).toBe(100);
+	// SVG import knows no display-p3 colours, so the sign-in logo ships as P3 PNGs (shown at up to 144 pt).
+	it('ships the in-app logo as B2 in light and dark, 1x to 3x', () => {
+		type Image = { filename: string; scale: string; appearances?: { value: 'dark' }[] };
+		const images = JSON.parse(apple('Logo.imageset/Contents.json').toString()).images as Image[];
+		expect(images.map((i) => `${i.appearances?.[0].value ?? 'light'} ${i.scale}`)).toEqual(['light 1x', 'light 2x', 'light 3x', 'dark 1x', 'dark 2x', 'dark 3x']);
+		for (const image of images) {
+			const size = 144 * Number(image.scale.replace('x', ''));
+			const buf = apple(`Logo.imageset/${image.filename}`);
+			expect(png(buf).pixels()(0, 0)[3], image.filename).toBe(0);
+			expectMark(buf, image.filename, size, 1, image.appearances?.[0].value);
+		}
 	});
 });

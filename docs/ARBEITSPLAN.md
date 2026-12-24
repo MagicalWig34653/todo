@@ -11,7 +11,7 @@ Stand in [STATUS](STATUS.md), Entscheidungen in [ENTSCHEIDUNGEN](ENTSCHEIDUNGEN.
 
 ## Checkpoint 23.12.2026 – Schnellerer Server (`0192C7E4`, f-a3a0b527)
 
-PR #302: gzip-Stufe 1, schlankes Board, Galerie mit Vorschaubildern, Schranke vor dem Push. Zahlen: `docs/belege/server-speed/README.md`. Karte D2B38E1E (PR #331): Board und Aufgabenliste im Ziel, Übersichten offen; nächster Schritt: Übersichten in der Datenbank zählen, dann die zwei Ausnahmen in `scripts/perf-e2e.py` entfernen. Kein Deploy.
+PR #302: gzip-Stufe 1, schlankes Board, Galerie mit Vorschaubildern, Schranke vor dem Push. Zahlen: `docs/belege/server-speed/README.md`. Karte D2B38E1E (PR #331, #336): alle vier Leseziele im Ziel, Schranke ohne Ausnahmen. Kein Deploy.
 
 ## Checkpoint 24.12.2026 – Handy ohne Leiste oben (`EFFE3B3A`, f-ec250545)
 
