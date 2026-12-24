@@ -116,7 +116,7 @@ test('a review accepted and a question answered after a reload are each counted 
 	await expect(secondMark()).toHaveAttribute('data-count', '5');
 	await slow();
 	await recordMarks();
-	await page.getByTestId('needs-card').filter({ hasText: 'Fluganstrich' }).getByRole('button', { name: 'Annehmen', exact: true }).click();
+	await page.getByTestId('needs-card').filter({ hasText: 'Fluganstrich' }).getByTestId('review-accept').click();
 	await page.getByTestId('area-now').click();
 	await page.waitForTimeout(9000);
 	expect(await serverCount()).toBe(4);
