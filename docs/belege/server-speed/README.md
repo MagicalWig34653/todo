@@ -97,6 +97,18 @@ Spanne über die fünf (Lauf 51595508608, Stand 8cf17d97):
 Knapp ist die Aufgabenliste: In der Messung davor (Lauf 51589952643, ohne die Sortieränderung) lag sie auf einem der fünf Runner
 bei 104 ms. Bricht die Schranke auf einem langsamen Runner so knapp ab, hilft ein neuer Lauf; die Werte gehören dann notiert.
 
+Schranke auf `main` nach dem Merge (PR #336), p95 unter Last:
+
+| Lauf, Commit | Board | Liste | Projekt | Konto | Schranke |
+|---|---|---|---|---|---|
+| 51604947283, `bac9a4e9` | 73 | 84 | 90 | **106** | abgebrochen, kein Image |
+| 51609361420, `89935e66` | 55 | 80 | 56 | 59 | bestanden, Image veröffentlicht |
+
+Von zwölf Messungen des Endstands (samt der fünf zur Liste davor, Lauf 51589952643) lag die Kontoübersicht einmal über
+100 ms. Auf einem langsamen Runner ist die Reserve also klein; ein solcher Abbruch hält nur dieses Image auf, der nächste
+Lauf veröffentlicht den Stand. Häuft sich das, ist der nächste Schritt, die nach dem Lesen nacheinander laufenden Abfragen
+der Übersicht (Pläne, Builds, Lebenszeichen) zu messen und zu kürzen.
+
 ## Schranke vor dem Push
 
 `docker-publish.yml` misst das gebaute amd64-Image vor jedem Push (`scripts/perf-e2e.sh`, `perf-e2e.py check`). Sie bricht ab bei:
