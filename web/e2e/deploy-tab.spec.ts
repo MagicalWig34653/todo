@@ -31,6 +31,7 @@ test.afterAll(async () => {
 
 /** The views in the project menu (without board and list, which stand in the head). */
 const menuViews = () => page.locator('[data-testid^="project-tab-"]');
+const segments = () => page.getByTestId('view-switch').getByRole('button');
 const view = () => page.getByTestId('deploy-tab');
 
 /** Answers of GitHub, compare and diff, inside the page (`page.route` does not reliably see the PWA's requests in WebKit). */
@@ -124,8 +125,10 @@ test('with a target Deploy is the last tab and compares without a separate dialo
 	await mockServer();
 
 	await page.goto(`/project/${project.id}`);
-	await expect(await inProjectMenu(page, 'project-tab-overview')).toBeVisible();
-	await expect(menuViews()).toHaveText([/Graph/, /Überblick/, /Chat/, /Deploy/]);
+	await expect(segments()).toHaveText(['Board', 'Liste', 'Überblick', 'Chat', 'Deploy']);
+	await expect(await inProjectMenu(page, 'project-tab-graph')).toBeVisible();
+	await expect(menuViews()).toHaveText([/Graph/]);
+	await page.keyboard.press('Escape');
 	await openView(page, 'deploy');
 	await expect(page).toHaveURL(new RegExp(`/project/${project.id}/deploy$`));
 	await expect(view().getByTestId('deploy-tab-target')).toContainText('Beispiel Test');
@@ -145,8 +148,9 @@ test('with a target Deploy is the last tab and compares without a separate dialo
 	await expect(row('index.php')).toHaveAttribute('data-status', 'same');
 
 	await setMode('classic');
-	await expect(await inProjectMenu(page, 'project-tab-chat')).toBeVisible();
-	await expect(menuViews()).toHaveText([/Graph/, /Chat/, /Deploy/]);
+	await expect(segments()).toHaveText(['Board', 'Liste', 'Chat', 'Deploy']);
+	await expect(await inProjectMenu(page, 'project-tab-graph')).toBeVisible();
+	await expect(menuViews()).toHaveText([/Graph/]);
 	await page.keyboard.press('Escape');
 	await page.reload();
 	await expect(view().getByTestId('deploy-sync-file')).toHaveCount(3);

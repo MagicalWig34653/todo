@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { doneSummary, waitingForYou } from '../src/lib/projectHead.js';
+import { doneSummary, fitViews, waitingForYou } from '../src/lib/projectHead.js';
 
 describe('line above the project name', () => {
 	const tasks = (...status: string[]) => status.map((s) => ({ status: s }));
@@ -19,6 +19,22 @@ describe('line above the project name', () => {
 		expect(waitingForYou({ count: 2, blocking: 0, reviews: 2 })).toBe('2 Reviews an dich');
 		expect(waitingForYou({ count: 3, blocking: 0, reviews: 1 })).toBe('3 Dinge warten auf dich');
 		expect(waitingForYou({ count: 2, blocking: 0, reviews: 0, deploys: 1 })).toBe('2 Dinge warten auf dich');
+	});
+});
+
+describe('views the switch has room for', () => {
+	const all = ['board', 'list', 'overview', 'chat', 'deploy'];
+	it('shows all of them when they fit', () => {
+		expect(fitViews(all, 'board', 5)).toEqual(all);
+		expect(fitViews(all, 'list', Infinity)).toEqual(all);
+	});
+	it('leaves the last ones to the menu when the room is short', () => {
+		expect(fitViews(all, 'board', 3)).toEqual(['board', 'list', 'overview']);
+	});
+	it('always names the open view', () => {
+		expect(fitViews(all, 'deploy', 3)).toEqual(['board', 'list', 'deploy']);
+		expect(fitViews(all, 'graph', 5)).toEqual(['board', 'list', 'overview', 'chat', 'graph']);
+		expect(fitViews(['board', 'list'], 'graph', 5)).toEqual(['board', 'list', 'graph']);
 	});
 });
 

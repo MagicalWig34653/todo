@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { textContrast } from './support/contrast';
 import { signedInPage } from './support/session';
-import { chooseMode, inProjectMenu, openView } from './support/project';
+import { chooseMode, openView } from './support/project';
 
 const sftpPort = process.env.E2E_VARIANT_SFTP_PORT;
 const site = process.env.E2E_VARIANT_SITE;
@@ -46,9 +46,7 @@ test('testSelectedNewFileIsUploaded: transfer the selected PHP files and undo a 
 
 	await page.goto(`/project/${project.id}`);
 	await chooseMode(page, 'management');
-	await expect(await inProjectMenu(page, 'project-tab-overview')).toBeVisible();
-	await expect(page.locator('[data-testid^="project-tab-"]')).toHaveText([/Graph/, /Überblick/, /Chat/, /Deploy/]);
-	await page.keyboard.press('Escape');
+	await expect(page.getByTestId('view-switch').getByRole('button')).toHaveText(['Board', 'Liste', 'Überblick', 'Chat', 'Deploy']);
 	const view = page.getByTestId('deploy-tab');
 	const mainPage = page;
 	const transfer = view.getByTestId('deploy-transfer');
@@ -130,9 +128,7 @@ test('testSelectedNewFileIsUploaded: transfer the selected PHP files and undo a 
 		await capture('formular-hochgeladen');
 	}
 	await page.goto(`/project/${project.id}`);
-	await expect(await inProjectMenu(page, 'project-tab-overview')).toBeVisible();
-	await expect(page.locator('[data-testid^="project-tab-"]')).toHaveText([/Graph/, /Überblick/, /Chat/, /Deploy/]);
-	await page.keyboard.press('Escape');
+	await expect(page.getByTestId('view-switch').getByRole('button')).toHaveText(['Board', 'Liste', 'Überblick', 'Chat', 'Deploy']);
 
 	// Hold the real compare request so the browser can inspect step 2 before the server answers.
 	const compareURL = `**/v1/deploy-targets/${id}/compare`;
