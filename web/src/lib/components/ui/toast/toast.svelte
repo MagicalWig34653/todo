@@ -1,11 +1,14 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import type { HTMLAttributes } from 'svelte/elements';
+	import { fly } from 'svelte/transition';
+	import { motionMs } from '#lib/settle.svelte.js';
 	import { cn } from '#lib/utils.js';
 
 	/**
 	 * Short message on dark glass. With `onclose` it goes by itself after `duration`; with `action` it offers one way back
-	 * ("Rückgängig"), whoever shows it then decides how long it stays. Where it sits on the page is up to the caller.
+	 * ("Rückgängig"), whoever shows it then decides how long it stays. It rises from below and sinks back.
+	 * Where it sits on the page is up to the caller.
 	 */
 	let {
 		children,
@@ -27,6 +30,7 @@
 	data-slot="toast"
 	class={cn('surface-screen flex w-fit max-w-full items-center gap-3 rounded-2xl ps-4 text-sm [&_:focus-visible]:outline-(--screen-ink)!', action ? 'py-1.5 pe-1.5' : 'py-3 pe-4', className)}
 	role="status"
+	transition:fly|global={{ y: 16, duration: motionMs(200) }}
 	{...rest}
 >
 	{#if !action}<i class="bg-success-fill size-2.5 shrink-0 rounded-full" aria-hidden="true"></i>{/if}

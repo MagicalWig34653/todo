@@ -27,6 +27,7 @@
 	import { EmptyState } from '#lib/components/ui/empty-state/index.js';
 	import { Explainer } from '#lib/components/ui/explainer/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
+	import { Message } from '#lib/components/ui/message/index.js';
 	import { MenuItem } from '#lib/components/ui/menu-item/index.js';
 	import { Segmented } from '#lib/components/ui/segmented/index.js';
 	import { actionSlots, type FileAction } from '#lib/deploy.js';
@@ -56,6 +57,7 @@
 	let waiting = $state(false);
 	let switched = $state(false);
 	let count = $state(1);
+	let offline = $state(true);
 	let volume = $state(12);
 	let message = $state<'short' | 'undo' | null>(null);
 	let yesNo = $state<string | null>(null);
@@ -461,13 +463,41 @@
 					{/if}
 				</div>
 			{/snippet}
-			{@render state('Kurze Meldung (geht nach 3 Sekunden)', short)}
+			{@render state('Kurze Meldung', short)}
 			{@render state('Mit „Rückgängig“', withUndo)}
 			{@render state('Wird zurückgenommen', undoing)}
-			{@render state('Ausprobieren', tryOut)}
+			{@render state('Ausprobieren: geht nach 3 Sekunden', tryOut)}
 		</div>
 	{/snippet}
 	{@render block('toast', 'Meldung', 'Kurz und im Klartext. „Rückgängig“ statt vorher zu fragen.', '<Toast onclose={close}>Antwort gesendet</Toast>', toasts)}
+
+	{#snippet messages()}
+		<div class="grid items-start gap-4 sm:grid-cols-2">
+			{#snippet note()}<Message class="w-full" title="Morgen sind 4 Aufgaben fällig">Zwei davon haben noch niemanden.</Message>{/snippet}
+			{#snippet error()}
+				<Message class="w-full" tone="error" title="Keine Verbindung">
+					Deine Änderungen bleiben hier gespeichert.
+					{#snippet action()}<Button size="sm" variant="secondary">{t('common.retry')}</Button>{/snippet}
+				</Message>
+			{/snippet}
+			{#snippet tryOut()}
+				<div class="flex w-full flex-col items-start gap-3">
+					{#if offline}
+						<Message class="w-full" tone="error" title="Keine Verbindung" data-testid="message-try">
+							Deine Änderungen bleiben hier gespeichert.
+							{#snippet action()}<Button size="sm" variant="secondary" onclick={() => (offline = false)}>Nochmal</Button>{/snippet}
+						</Message>
+					{:else}
+						<Button variant="secondary" onclick={() => (offline = true)}>Fehler zeigen</Button>
+					{/if}
+				</div>
+			{/snippet}
+			{@render state('Hinweis', note)}
+			{@render state('Fehler mit Ausweg', error)}
+			{@render state('Ausprobieren', tryOut)}
+		</div>
+	{/snippet}
+	{@render block('message', 'Hinweis und Fehler', 'Bleibt stehen, bis es erledigt ist. Ein Fehler nennt immer den Ausweg.', '<Message tone="error" title="Keine Verbindung">…</Message>', messages)}
 
 	{#snippet questions()}
 		<div class="grid items-start gap-4 sm:grid-cols-2">
@@ -542,7 +572,7 @@
 			{/each}
 		</div>
 	{/snippet}
-	{@render block('dot-glyph', 'Zeichen aus Punkten', 'Sieben mal sieben Punkte, in den Umschaltern mit Zeichen.', '<DotGlyph name="bang" />', glyphs)}
+	{@render block('dot-glyph', 'Zeichen aus Punkten', 'Kleine Bilder aus Punkten für Umschalter, die ein Zeichen statt eines Worts zeigen.', '<DotGlyph name="bang" />', glyphs)}
 
 	{#snippet picks()}
 		<div class="flex flex-col gap-4">

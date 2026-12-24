@@ -39,7 +39,8 @@ Design-Bibliothek; Farben, Schrift und Bewegung nur über die gemeinsamen Variab
 | Erklärung zu Seite oder Abschnitt | `explainer` |
 | Leerer Zustand | `empty-state` |
 | Anzahl mit Minus und Plus | `stepper` |
-| Kurze Meldung, Meldung mit „Rückgängig“ | `toast` |
+| Kurze Meldung, Meldung mit „Rückgängig“ (kommt von unten, sinkt zurück) | `toast` |
+| Hinweis und Fehler, die stehen bleiben (Fehlermeldung oben auf der Seite und im Fenster) | `message` |
 | Frage: Rahmen, Antwortknöpfe, erst wählen dann senden, beantwortet | `question` |
 | Strichregler | `tick-slider` |
 | Frage auf der Karte, Ablagestelle (dazu Karte erledigt und beim Verschieben) | `card` |
@@ -53,11 +54,17 @@ Importwege). Sie ziehen beim Umbau der Seiten um.
 - **Uhrzeit aus Punkten:** jedes Gerät zeigt die Uhrzeit schon selbst.
 - **Laufschrift:** Meldungen stehen still und lassen sich in Ruhe lesen (`toast`); wandernder Text ist schwerer zu lesen.
 - **Kleine Bewegungen** (Lädt, Fertig, Hört zu, Wartet, Fehler, Wird gesendet) und **Welle beim Erledigen:** Laden zeigen Platzhalter und drei Punkte, alles andere sagt ein Wort mit Zeichen; in Ruhe bewegt sich nichts.
-- **Zeichen für Frage, Achtung, Fehler, Termin, Projekt, Dank:** Zustände tragen Wort und Zeichen (`status`); Zeichen aus Punkten gibt es nur dort, wo ein Umschalter sie nutzt (`dot-glyph`).
+- **Zeichen für Frage, Fehler, Termin, Projekt, Dank:** Zustände tragen Wort und Zeichen (`status`); Zeichen aus Punkten gibt es nur dort, wo ein Umschalter sie nutzt (`dot-glyph`).
 - **Zähler aus springenden Punkten:** Zahlen stehen im `dot-display` und in den Spaltenköpfen.
+- **Taste klemmt** (zweimal stocken, Lampe blinkt): was fehlt, steht als Satz am Feld oder in der Meldung (`message`); ein Ruckeln sagt nicht mehr.
+- **Taste arbeitet mit grünem oder rotem Ende:** solange gesendet wird, zeigt die Taste drei Punkte; das Ergebnis sagt die Meldung (`toast`, `message`) mit Wort und Lampe, eine zweite Anzeige an der Taste wäre doppelt.
+- **Neue Karte fällt von oben:** im Board blendet sie an ihrem Platz ein und die anderen rücken nach; Fallen lenkt ab, wenn Agenten viele Karten nacheinander anlegen.
+- **Zahl in Punktschrift wechselt ziffernweise:** Zahlen ändern sich auch beim Abgleich im Hintergrund; sie stehen sofort da, ohne den Blick zu ziehen.
 - **Lautsprecher (Lochmuster):** beim Sprechen zeigt die Sprechtaste selbst, dass sie zuhört.
 - **Gelochte Taste, Leertaste, Taste mit Lampe, einrastende Taste:** an/aus macht der Schalter, Ansichten der Umschalter; eine eigene Leertaste braucht keine Webseite.
 - **Drehbarer Knopf:** kein Wert der App wird gedreht; der Ring zeigt nur den Stand (`dial`), Werte stellt der Strichregler.
+
+Die Ladefehler einzelner Abschnitte („… nicht geladen“ mit „Nochmal“) ziehen mit dem Umbau ihrer Seite auf `message` um.
 
 **Katalogseite:** `/catalog` im Entwicklungsserver (`npm run dev`), jeder Baustein mit seinen Zuständen und Beispielcode.
 In der gebauten App gibt es sie nicht, und nichts verlinkt dorthin.
