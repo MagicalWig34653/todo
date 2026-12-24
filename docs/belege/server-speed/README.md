@@ -86,7 +86,22 @@ Echte PWA, Chromium auf dem Runner, ohne Netzwerkdrossel: sichtbarer Inhalt beim
 | Projekt, Board, 390 px, dunkel | 3,1 / 3,1 s, 21,6 MB | 0,9 / 0,4 s, 0,2 MB |
 | Karte, 200 Anhänge, 390 px, dunkel | 1,9 / 1,4 s, 30,9 MB | 1,5 / 0,5 s, 0,4 MB |
 
-Offen: Beim Öffnen einer Karte per Link werden Kontext und Anhänge weiterhin mehrfach geholt.
+Die Zeilen „Karte“ sind vom Stand vor der folgenden Nachbesserung.
+
+## Karte per Link: jede Anfrage einmal (24.12., f-f8720e5f)
+
+`web/e2e/card-open-requests.spec.ts` (Karte mit 200 Anhängen, kalt per Link, 1280 px, SQLite), Backend-Abbild gleich, nur die PWA getauscht:
+
+| | vorher (main ce7c7e1d) | nachher |
+|---|---|---|
+| Lesezugriffe beim Öffnen | 104 | 100 |
+| doppelt gelesen | Anhangliste, Etiketten, Geräte (je 2×) | nichts |
+| Karte und Anhänge sichtbar | 0,15 s | 0,15 s |
+| Testergebnis | rot | grün |
+
+Großes Projekt (1.500 Karten, Karte mit 200 Anhängen, MariaDB, 40 schreibende Agenten), Karte per Link bei 1280 px unter Last:
+sichtbar nach 0,28 s vorher, 0,33 s nachher (ein Lauf je Stand, Unterschied ist Streuung). Solange die Agenten auf der offenen Karte schreiben, lädt sie Verlauf,
+Ablauf und Planung live nach; das ist gewollt und zählt nicht als doppelt.
 
 Vergleichsbilder: `docs/screenshots/0192c7e4/`. Deploy-Fälle: [deploy.md](deploy.md). Rote Tests: `red.txt`. `before*.json` sind
 frühere Werte vom Mac (colima, 2 Kerne).

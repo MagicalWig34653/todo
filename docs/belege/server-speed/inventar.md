@@ -6,14 +6,14 @@
 | Großes Projekt, Liste, dunkel, 1280 px, vorher/nachher | ../../screenshots/0192c7e4/project-desktop-dark.png | Brain (neu hochladen) |
 | Großes Projekt, Board, hell, 1280 px, vorher/nachher | ../../screenshots/0192c7e4/board-desktop-light.png | Brain (neu hochladen) |
 | Großes Projekt, Board, dunkel, 1280 px, vorher/nachher | ../../screenshots/0192c7e4/board-desktop-dark.png | Brain (neu hochladen) |
-| Karte mit 200 Anhängen, hell, 1280 px, vorher/nachher | ../../screenshots/0192c7e4/card-desktop-light.png | AF53F19E-3E33-498C-A874-6D5C92658204 |
-| Karte mit 200 Anhängen, dunkel, 1280 px, vorher/nachher | ../../screenshots/0192c7e4/card-desktop-dark.png | 49F6E5AF-1EBB-4F25-B89D-E1CFC7C8465C |
+| Karte mit 200 Anhängen, hell, 1280 px, vorher/nachher | ../../screenshots/0192c7e4/card-desktop-light.png | Brain (neu hochladen) |
+| Karte mit 200 Anhängen, dunkel, 1280 px, vorher/nachher | ../../screenshots/0192c7e4/card-desktop-dark.png | Brain (neu hochladen) |
 | Großes Projekt, Liste, hell, 390 px, vorher/nachher | ../../screenshots/0192c7e4/project-mobile-light.png | Brain (neu hochladen) |
 | Großes Projekt, Liste, dunkel, 390 px, vorher/nachher | ../../screenshots/0192c7e4/project-mobile-dark.png | Brain (neu hochladen) |
 | Großes Projekt, Board, hell, 390 px, vorher/nachher | ../../screenshots/0192c7e4/board-mobile-light.png | Brain (neu hochladen) |
 | Großes Projekt, Board, dunkel, 390 px, vorher/nachher | ../../screenshots/0192c7e4/board-mobile-dark.png | Brain (neu hochladen) |
-| Karte mit 200 Anhängen, hell, 390 px, vorher/nachher | ../../screenshots/0192c7e4/card-mobile-light.png | FAE86E6D-2D90-46CF-8633-D9A416FD30D7 |
-| Karte mit 200 Anhängen, dunkel, 390 px, vorher/nachher | ../../screenshots/0192c7e4/card-mobile-dark.png | 0B9CCD23-CE99-4F9C-9168-AC648015B1B9 |
+| Karte mit 200 Anhängen, hell, 390 px, vorher/nachher | ../../screenshots/0192c7e4/card-mobile-light.png | Brain (neu hochladen) |
+| Karte mit 200 Anhängen, dunkel, 390 px, vorher/nachher | ../../screenshots/0192c7e4/card-mobile-dark.png | Brain (neu hochladen) |
 | Board: „5 weitere erledigte anzeigen“, hell, 1280 px | ../../screenshots/0192c7e4/board-more-desktop-light.png | Brain (neu hochladen) |
 | Board: „5 weitere erledigte anzeigen“, dunkel, 1280 px | ../../screenshots/0192c7e4/board-more-desktop-dark.png | Brain (neu hochladen) |
 | Board: „5 weitere erledigte anzeigen“, hell, 390 px | ../../screenshots/0192c7e4/board-phone-light.png | Brain (neu hochladen) |
