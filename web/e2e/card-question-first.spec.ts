@@ -186,7 +186,7 @@ test('pictures: question view before and after the answer', async () => {
 			await page.setViewportSize(size);
 			await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
 			await page.goto(view);
-			await expect(dialog().getByTestId('card-conversation')).toBeVisible();
+			await expect(dialog().getByTestId('card-conversation')).toHaveCount(2);
 			await page.screenshot({ path: `${SHOTS}/${name}-${scheme}-question-before.png` });
 			await dialog().getByTestId('question-option').first().click();
 			await expect(answered()).toBeVisible();
