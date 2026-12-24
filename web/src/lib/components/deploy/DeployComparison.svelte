@@ -952,7 +952,7 @@
 				</div>
 				{#if canDeploy || fetches.length}
 					<Button bind:ref={mainButton} variant={prodWrite ? 'destructive' : 'default'} disabled={!count || busy || loading || !!compareError || !!missingPath || verificationStale}
-						class={['max-sm:w-full h-auto min-h-10 whitespace-normal [overflow-wrap:anywhere]', prodWrite && warningButton]} data-testid="deploy-transfer" onclick={() => void transfer()}>
+						class={['max-sm:w-full h-auto min-h-10 max-w-full shrink whitespace-normal [overflow-wrap:anywhere]', prodWrite && warningButton]} data-testid="deploy-transfer" onclick={() => void transfer()}>
 						{#if fetchOnly}<ArrowLeft aria-hidden="true" class="hidden min-[360px]:inline-block" />{:else}<ArrowRight aria-hidden="true" class="hidden min-[360px]:inline-block" />{/if}{transferring ? t(fetchOnly ? 'deploy.branch.running' : 'deploy.variant.busy') : transferLabel}
 					</Button>
 				{/if}
