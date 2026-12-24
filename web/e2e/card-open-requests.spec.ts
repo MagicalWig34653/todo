@@ -49,9 +49,9 @@ test('a card with 200 attachments opens by link in under a second and reads ever
 		if (i === 1) card = task.id;
 	}
 	const images = Array.from({ length: 8 }, (_, i) => png(640, 400, i));
-	for (let from = 0; from < ATTACHMENTS; from += 8) {
+	for (let from = 0; from < ATTACHMENTS; from += 4) { // the server allows 4 parallel uploads per account
 		await Promise.all(
-			Array.from({ length: Math.min(8, ATTACHMENTS - from) }, async (_, k) => {
+			Array.from({ length: Math.min(4, ATTACHMENTS - from) }, async (_, k) => {
 				const i = from + k;
 				// A trailing marker keeps the checksums distinct.
 				const bytes = Buffer.concat([images[i % images.length]!, Buffer.from(String(i))]);
