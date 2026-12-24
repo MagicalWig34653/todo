@@ -1410,6 +1410,7 @@ export const de = {
 	'card.chat.empty': 'Noch keine Nachrichten. Schreib die erste.',
 	'card.chat.emptyRead': 'Noch keine Nachrichten.',
 	'card.chat.question': 'Unterhaltung zur Frage',
+	'card.chat.task': 'Unterhaltung zur Aufgabe',
 	'card.chat.review': 'Unterhaltung zum Review',
 	'card.comment.attach': 'Datei anhängen',
 	'card.side.meta': 'Details',
@@ -1660,7 +1661,6 @@ export const de = {
 	// Confirmation over an answered card before it collapses (card E6895483).
 	'settle.answered': 'Beantwortet: „{answer}“',
 	'settle.answerNotSaved': 'Deine Antwort „{answer}“ auf „{question}“ wurde nicht gespeichert. {reason}',
-	'settle.yourAnswer': 'Deine Antwort',
 	'settle.accepted': 'Freigegeben',
 	'settle.changes': 'Änderungen angefordert',
 	'settle.chosen': 'Gewählt: {variant}',

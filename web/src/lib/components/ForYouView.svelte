@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { readForYou, type ForYouShown } from '#lib/pageReads.js';
 	import { Ticks } from '#lib/components/ui/ticks/index.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Status } from '#lib/components/ui/status/index.js';
@@ -54,11 +55,7 @@
 	const chatCount = $derived(workspace.chatUnread?.forYou.length ?? 0);
 
 	/** What this page showed last (`viewCache`): on screen at once on the next visit, replaced by the fresh answer (card 0923C344). */
-	type Shown = {
-		needs: ForYouNeed[]; needsTotal: number; confirmations: ForYouConfirmation[]; bundles: DeletionBundle[]; accessRequests: ForYouAccessRequest[];
-		posts: ForYouPost[]; next: string | null; mine: ForMe | null; questions: Question[]; reviews: Review[];
-	};
-	const seen = seenView<Shown>('forYou');
+	const seen = seenView<ForYouShown>('forYou');
 	let needs = $state<ForYouNeed[]>(seen?.needs ?? []);
 	let needsTotal = $state(seen?.needsTotal ?? 0);
 	let confirmations = $state<ForYouConfirmation[]>(seen?.confirmations ?? []);
@@ -184,13 +181,7 @@
 	async function loadOnce() {
 		try {
 			const stamp = viewStamp();
-			const [page, { own, failure }] = await Promise.all([api.forYou({ limit: 30 }), settleForMe(api.forMe())]);
-			const needsKind = (kind: string) => page.needsYou.some((n) => n.kind === kind);
-			// Loaded before the cards are shown, so a decision somebody else has to take never flashes up.
-			const [qs, rs] = await Promise.all([
-				needsKind('question') ? api.listQuestions({ state: 'open', limit: MAX_LIST_LIMIT }).catch(() => questions) : [],
-				needsKind('review') ? api.listReviews({ state: 'pending', limit: MAX_LIST_LIMIT }).catch(() => reviews) : []
-			]);
+			const { page, own, failure, questions: qs, reviews: rs } = await readForYou(api, { questions, reviews });
 			// A card decided while this was under way first finishes collapsing, else it vanishes and the next one jumps up.
 			await settle.collapsed();
 			if (!sameList(questions, qs)) questions = qs;
@@ -202,7 +193,7 @@
 			}
 			adopt(page);
 			unsupported = false;
-			rememberView('forYou', { needs, needsTotal, confirmations, bundles, accessRequests, posts, next, mine, questions, reviews } satisfies Shown, stamp);
+			rememberView('forYou', { needs, needsTotal, confirmations, bundles, accessRequests, posts, next, mine, questions, reviews } satisfies ForYouShown, stamp);
 			// Reported by the caller, after the feed is shown.
 			if (failure) throw failure;
 		} catch (e) {

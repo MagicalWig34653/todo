@@ -65,8 +65,9 @@ describe('lean lists and no duplicate reads', () => {
 	});
 
 	it('pages that count or search finished cards ask for all of them', () => {
-		for (const name of ['ProjectsView', 'SearchView']) {
-			const text = readFileSync(new URL(`../src/lib/components/${name}.svelte`, import.meta.url), 'utf8');
+		// "Projekte" counts through `pageReads`, shared with the read ahead after the app start.
+		for (const name of ['pageReads.ts', 'components/SearchView.svelte']) {
+			const text = readFileSync(new URL(`../src/lib/${name}`, import.meta.url), 'utf8');
 			expect(text, name).toContain('api.listTasks(undefined, false, { compact: true })');
 		}
 	});

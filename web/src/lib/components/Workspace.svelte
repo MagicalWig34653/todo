@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { PRELOAD_PAUSE_MS, preloadPages } from '#lib/pagePreload.js';
 	import { onDestroy, onMount } from 'svelte';
 	import { api, type Project } from '#lib/api.js';
 	import { t } from '#lib/i18n/index.js';
@@ -132,7 +133,17 @@
 		onDestroy(() => window.removeEventListener('popstate', pop));
 		// Rarely used views are separate chunks; once the first data is in and the browser is idle, fetch them so the first visit is instant, too.
 		const idle = (fn: () => void) => ('requestIdleCallback' in window ? window.requestIdleCallback(fn, { timeout: 4000 }) : setTimeout(fn, 1500));
-		void attempt(() => workspace.reloadAll()).then(() => idle(() => {
+		const account = auth.user?.id;
+		let readAhead: ReturnType<typeof setTimeout> | undefined;
+		void attempt(() => workspace.reloadAll()).then(async () => {
+			// The main pages are read ahead once per account: only when the first screen is through and nothing else runs.
+			await api.whenQuiet(60_000);
+			readAhead = setTimeout(() => idle(async () => {
+				// Their code too: "read ahead" means the first call needs neither.
+				await Promise.all([preloadPages(api, () => !!account && auth.user?.id === account), import('./NowView.svelte'), import('./ProjectsView.svelte')]).catch(() => undefined);
+				document.documentElement.dataset.pagesRead = 'true';
+			}), PRELOAD_PAUSE_MS);
+		}).then(() => idle(() => {
 			for (const load of [() => import('./SettingsView.svelte'), () => import('./TeamsView.svelte'), () => import('./AgentsView.svelte'),
 				() => import('./ActivityView.svelte'), () => import('./SearchView.svelte'), () => import('./CalendarView.svelte'), () => import('./SharingPanel.svelte')]) void load().catch(() => undefined);
 		}));
@@ -149,6 +160,8 @@
 		});
 		return () => {
 			stopped = true;
+			clearTimeout(readAhead);
+			delete document.documentElement.dataset.pagesRead;
 			unsubscribe();
 			liveRefresh.stop();
 		};
@@ -229,14 +242,14 @@
 		{#if notice.text && notice.dialogs === 0}
 			<div
 				role={notice.conflict ? 'status' : 'alert'}
-				class="border-warning/30 bg-warning-soft text-foreground mx-4 mt-4 flex items-start justify-between gap-2 rounded-lg border px-3 py-2 text-sm menu:mx-8"
+				class="border-warning/30 bg-warning-soft text-foreground sticky top-2 z-30 mx-4 mt-4 flex items-start justify-between gap-2 rounded-lg border px-3 py-2 text-sm shadow-md menu:mx-8"
 				data-testid="notice"
 			>
 				<span>
 					{#if notice.conflict}<strong>{t('conflict.title')}.</strong>{/if}
 					{notice.text}
 				</span>
-				<Button variant="ghost" size="xs" onclick={() => notice.clear()}>{t('common.close')}</Button>
+				<Button variant="ghost" size="sm" onclick={() => notice.clear()}>{t('common.close')}</Button>
 			</div>
 		{/if}
 

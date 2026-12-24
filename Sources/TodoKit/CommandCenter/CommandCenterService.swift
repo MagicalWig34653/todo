@@ -353,10 +353,8 @@ struct CommandCenterService: Sendable {
 
     /// What decides the state of the cards.
     private struct Board: Sendable {
-        var workflows: [UUID: CommandCenterRows.Workflow] = [:]
         var latestNotes: [UUID: CommandCenterRows.Note] = [:]
         var criteria: [UUID: CommandCenterRows.Criteria] = [:]
-        var planning: [UUID: CommandCenterRows.Planning] = [:]
         var dependencies: [(task: UUID, prerequisite: UUID)] = []
         var columns: [ProjectColumn] = []
         var questions: [TaskQuestion] = []
@@ -376,10 +374,8 @@ struct CommandCenterService: Sendable {
         var board = Board()
         let projectIDs = rows.projectIDs
         guard !projectIDs.isEmpty else { return board }
-        board.workflows = try await rows.workflows()
         board.latestNotes = try await rows.latestNotes(since: noteCutoff)
         board.criteria = try await rows.criteria()
-        board.planning = try await rows.planning()
         board.dependencies = try await rows.dependencies()
         board.columns = try await ProjectColumn.query(on: db).filter(\.$projectID ~~ projectIDs).allOffEventLoop()
         // One counting rule with the lists (card 8250F06C): every open question and pending review of the scope, also on
@@ -414,15 +410,22 @@ struct CommandCenterService: Sendable {
         // Three reads side by side, not one per query (card D2B38E1E): every parallel read holds a database connection, and
         // writers of agents wait for the same small pool.
         let rows = CommandCenterRows(db: db, projectIDs: projectIDs)
-        async let taskRows = rows.tasks()
+        async let cardRows = rows.cards()
         async let boardRows = loadBoard(rows, noteCutoff: now.addingTimeInterval(-30 * 86_400))
         async let sideRows = loadSide(rows, scope: scope, query: q, now: now)
-        let all = try await taskRows
+        let read = try await cardRows
+        let all = read.tasks
         let board = try await boardRows
         let side = try await sideRows
 
-        var workflows = board.workflows
-        let (latestNotes, criteria, planning) = (board.latestNotes, board.criteria, board.planning)
+        var workflows = read.workflows
+        let planning = read.planning
+        let (latestNotes, criteria) = (board.latestNotes, board.criteria)
+
+        // Side by side with the CPU work below (card D2B38E1E): the numbers of the account and of the start page.
+        let accountWide = q.projectID == nil && allowedProjects == nil
+        async let accountCounts = loadAccount(scope: scope, accountWide: accountWide, now: now)
+        async let dashboardNumbers = dashboard(q, scope: scope, now: now, tasks: all, planning: planning, side: side)
         let (dependencies, columns, questions, reviews) = (board.dependencies, board.columns, board.questions, board.reviews)
         let everyTask = Dictionary(all.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         // Tasks: everything not done, plus recently finished ones.
@@ -555,37 +558,65 @@ struct CommandCenterService: Sendable {
             guard let task = tasksByID[p.taskID] else { continue }
             if try await resolver.concerns(resolver.audience(of: p, task: task), userID: me, projectID: task.projectID) { concerningPlanTasks.insert(p.taskID) }
         }
-        func card(_ task: CommandCenterRows.TaskRow, lane: String) throws -> CommandCard? {
-            let id = task.id
+        /// What counting, filtering and sorting need; the full card is built only for the cards of the answer.
+        struct Entry {
+            let task: CommandCenterRows.TaskRow
+            let lane: String
+            let kind: String
+            let questions: [TaskQuestion]
+            let orphaned: Bool
+        }
+        func entry(_ task: CommandCenterRows.TaskRow, lane: String) -> Entry? {
+            guard let s = states[task.id], scope.projects[task.projectID] != nil else { return nil }
+            let kids = childrenOf[task.id] ?? []
+            let questions = kids.isEmpty ? s.questions : s.questions + kids.flatMap { states[$0.id]?.questions ?? [] }
+            return Entry(task: task, lane: lane, kind: (s.wf?.kind == "feature" || !kids.isEmpty) ? "feature" : "task",
+                questions: questions.count < 2 ? questions : questions.sorted { ($0.createdAt ?? .distantPast) < ($1.createdAt ?? .distantPast) },
+                orphaned: orphanedIDs.contains(task.id) || kids.contains { orphanedIDs.contains($0.id) })
+        }
+        func review(_ id: UUID) -> TaskReview? {
+            states[id]?.review ?? childrenOf[id]?.lazy.compactMap { states[$0.id]?.review }.first
+        }
+        func agent(_ id: UUID) -> CardAgent? {
+            let wf = states[id]?.wf, job = activeJob[id]
+            guard wf?.claimedByID != nil || job != nil else { return nil }
+            let run = job.flatMap { activeRun[$0.id!] }
+            return CardAgent(claimedLabel: wf?.claimedLabel, claimedAt: wf?.claimedAt, jobID: job?.id, jobState: job?.state,
+                jobProgress: job.flatMap { $0.progress.isEmpty ? nil : $0.progress }, runID: run?.id,
+                checkpointNextStep: run.flatMap { checkpoint[$0.id!]?.nextStep })
+        }
+        func latestUpdate(_ id: UUID, agent: CardAgent?) -> CardUpdate? {
+            let label = states[id]?.wf?.claimedLabel
+            if let step = agent?.checkpointNextStep { return CardUpdate(kind: "checkpoint", text: step, at: nil, actorLabel: label) }
+            if let p = agent?.jobProgress { return CardUpdate(kind: "job_progress", text: p, at: nil, actorLabel: label) }
+            let note = states[id]?.latestNote ?? childrenOf[id]?.compactMap { states[$0.id]?.latestNote }
+                .max(by: { ($0.createdAt ?? .distantPast) < ($1.createdAt ?? .distantPast) })
+            return note.map { CardUpdate(kind: "note", text: $0.note, at: $0.createdAt, actorLabel: $0.actorLabel) }
+        }
+        func nextDue(_ task: CommandCenterRows.TaskRow) -> Date? {
+            var next = task.status == "done" ? nil : planning[task.id]?.dueAt
+            for kid in childrenOf[task.id] ?? [] where kid.status != "done" {
+                if let due = planning[kid.id]?.dueAt { next = next.map { min($0, due) } ?? due }
+            }
+            return next
+        }
+        func card(_ entry: Entry) throws -> CommandCard? {
+            let task = entry.task, id = task.id, lane = entry.lane
             guard let s = states[id], let project = scope.projects[task.projectID] else { return nil }
             let kids = childrenOf[id] ?? []
-            let kidStates = kids.compactMap { states[$0.id] }
-            let allQuestions = (s.questions + kidStates.flatMap(\.questions)).sorted { ($0.createdAt ?? .distantPast) < ($1.createdAt ?? .distantPast) }
-            let review = s.review ?? kidStates.compactMap(\.review).first
+            let allQuestions = entry.questions
+            let review = review(id)
             let ownBuilds = (builds[id] ?? []) + kids.flatMap { builds[$0.id] ?? [] }
             let sortedBuilds = ownBuilds.sorted { ($0.createdAt ?? .distantPast) > ($1.createdAt ?? .distantPast) }
-            var agent: CardAgent?
-            let job = activeJob[id]
-            let run = job.flatMap { activeRun[$0.id!] }
-            if s.wf?.claimedByID != nil || job != nil {
-                agent = CardAgent(claimedLabel: s.wf?.claimedLabel, claimedAt: s.wf?.claimedAt, jobID: job?.id, jobState: job?.state,
-                    jobProgress: job.flatMap { $0.progress.isEmpty ? nil : $0.progress }, runID: run?.id,
-                    checkpointNextStep: run.flatMap { checkpoint[$0.id!]?.nextStep })
-            }
-            var update: CardUpdate?
-            if let step = agent?.checkpointNextStep { update = CardUpdate(kind: "checkpoint", text: step, at: nil, actorLabel: s.wf?.claimedLabel) }
-            else if let p = agent?.jobProgress { update = CardUpdate(kind: "job_progress", text: p, at: nil, actorLabel: s.wf?.claimedLabel) }
-            else if let n = s.latestNote ?? kidStates.compactMap(\.latestNote).max(by: { ($0.createdAt ?? .distantPast) < ($1.createdAt ?? .distantPast) }) {
-                update = CardUpdate(kind: "note", text: n.note, at: n.createdAt, actorLabel: n.actorLabel)
-            }
+            let agent = agent(id)
+            let update = latestUpdate(id, agent: agent)
             let column = task.columnID.flatMap { columnByID[$0] }
             let due = planning[id]?.dueAt
             let family = [id] + kids.map(\.id)
             let orphanedFamily = family.filter { orphanedIDs.contains($0) }
             let claimDates = family.compactMap { signOfLife[$0] }
             let lastSign = orphanedFamily.isEmpty ? claimDates.max() : orphanedFamily.compactMap { signOfLife[$0] }.min()
-            let kidDue = kids.filter { $0.status != "done" }.compactMap { planning[$0.id]?.dueAt }
-            let kind = (s.wf?.kind == "feature" || !kids.isEmpty) ? "feature" : "task"
+            let kind = entry.kind
             return CommandCard(
                 task: CardTask(id: id, title: task.title, status: task.status, version: task.version, columnID: task.columnID,
                     columnName: column?.name, createdAt: task.createdAt, updatedAt: task.updatedAt,
@@ -601,7 +632,7 @@ struct CommandCenterService: Sendable {
                     assigneeID: $0.reviewerID, assigneeName: reviewNames[try $0.requireID()]) },
                 blockedReason: s.wf?.blockedReason, blockedBy: s.blockedBy, latestUpdate: update,
                 builds: Array(sortedBuilds.prefix(3)), buildCount: sortedBuilds.count,
-                dueDate: due, nextDue: ((task.status == "done" ? [] : [due].compactMap { $0 }) + kidDue).min(), priority: planning[id]?.priority ?? 0,
+                dueDate: due, nextDue: nextDue(task), priority: planning[id]?.priority ?? 0,
                 subtasks: kids.map { SubtaskBrief(id: $0.id, title: $0.title, status: $0.status, lane: states[$0.id]?.lane ?? "ready", progressPercent: progress($0).percent, orphaned: orphanedIDs.contains($0.id)) },
                 orphaned: !orphanedFamily.isEmpty, lastSignOfLifeAt: lastSign, planWaiting: family.contains { planWaitingIDs.contains($0) } ? true : nil)
         }
@@ -611,53 +642,49 @@ struct CommandCenterService: Sendable {
             return byID[parent] == nil
         }
         // Only tasks of the recent-done window may form done cards; a done parent with active children stays visible.
-        var topCards: [CommandCard] = []
+        var topCards: [Entry] = []
         var backlog = 0
         for task in tops {
             let lane = effectiveLane(task)
             if lane == "backlog" { backlog += 1; continue }
-            if let c = try card(task, lane: lane) { topCards.append(c) }
+            if let c = entry(task, lane: lane) { topCards.append(c) }
         }
         var activeAgents = Set<String>()
         for c in topCards where c.lane == "running" {
-            if let label = c.agent?.claimedLabel { activeAgents.insert(label) }
-            else if let id = c.agent?.runID { activeAgents.insert(id.uuidString) }
+            let running = agent(c.task.id)
+            if let label = running?.claimedLabel { activeAgents.insert(label) }
+            else if let id = running?.runID { activeAgents.insert(id.uuidString) }
         }
         var laneCounts: [String: Int] = [:]
         for c in topCards { laneCounts[c.lane, default: 0] += 1 }
         func count(_ lane: String) -> Int { laneCounts[lane] ?? 0 }
         let syncEntries = side.sync
+        let account = try await accountCounts
         var summary = SummaryDTO(running: count("running"), question: count("question"), review: count("review"), ready: count("ready"),
             blocked: count("blocked"), done: count("done"), backlog: backlog,
             overdue: loaded.filter { $0.status != "done" && (planning[$0.id]?.dueAt.map { $0 < now } ?? false) }.count,
-            openQuestions: questions.count, pendingReviews: reviews.count, features: topCards.filter { $0.isFeature && $0.lane != "done" }.count,
+            openQuestions: questions.count, pendingReviews: reviews.count, features: topCards.filter { $0.kind == "feature" && $0.lane != "done" }.count,
             activeAgents: activeAgents.count, staleProjects: syncEntries.filter { $0.sync.bound && $0.sync.state != "fresh" }.count,
-            pendingConfirmations: q.projectID == nil && allowedProjects == nil ? try await DeletionBundles.entryCount(user: user, on: db) : 0,
-            pendingAccessRequests: q.projectID == nil && allowedProjects == nil ? try await ConnectionService.openRequests(user: user, scopeProjects: scope.projects, db: db).count : 0,
-            pendingRoleRequests: q.projectID == nil && allowedProjects == nil ? try await ChatService(user: user, db: db).roleAsksForMe().count : 0,
-            pendingAssistantRequests: q.projectID == nil && allowedProjects == nil && user.isAdmin
-                ? try await AssistantAccessRequest.query(on: db).filter(\.$decidedAt == nil).count() : 0,
+            pendingConfirmations: account.confirmations, pendingAccessRequests: account.accessRequests,
+            pendingRoleRequests: account.roleRequests, pendingAssistantRequests: account.assistantRequests,
             orphanedClaims: orphanedIDs.count, plansWaiting: planWaitingIDs.count, concerningQuestions: concerningQuestions,
             concerningReviews: concerningReviews, concerningPlans: concerningPlanTasks.count,
             concerningByProject: allowedProjects == nil ? attention.values.sorted { $0.projectID.uuidString < $1.projectID.uuidString } : nil,
-            waitingDeploys: allowedProjects == nil ? try await DeployUploadService.waiting(user: user, on: db, projects: scope.projects, now: now) : nil)
-        if q.dashboard {
-            summary.dashboard = DashboardSummary.build(scope: scope, staleProjectIDs: Set(syncEntries.filter { $0.sync.bound && $0.sync.state != "fresh" }.map(\.projectID)),
-                timeZone: q.timeZone, now: now, tasks: all, due: planning.compactMapValues(\.dueAt), milestones: side.milestones, links: side.links,
-                finishedAt: side.finishedAt)
-        }
+            waitingDeploys: account.deploys)
+        summary.dashboard = await dashboardNumbers
 
         let updates = side.updates
         let buildGroups = Self.groups(builds, limit: 10)
 
         /// Sorts small keys and copies only the cards of the asked range: a lane can hold thousands.
-        func sorted(_ cards: [CommandCard], by sort: String, lane: String?, range: (offset: Int, limit: Int)) -> [CommandCard] {
+        func sorted(_ cards: [Entry], by sort: String, lane: String?, range: (offset: Int, limit: Int)) throws -> [CommandCard] {
             struct Key { let updated: Date, firstQuestion: Date, review: Date, due: Date, priority: Int, created: Date, percent: Int, title: String, lane: String }
             let keys = cards.map { c in
-                Key(updated: c.latestUpdate?.at ?? c.task.updatedAt ?? c.task.createdAt ?? .distantPast,
-                    firstQuestion: c.questions.first?.createdAt ?? .distantFuture, review: c.pendingReview?.createdAt ?? .distantFuture,
-                    due: c.nextDue ?? .distantFuture, priority: c.priority, created: c.task.createdAt ?? .distantPast,
-                    percent: c.progress.percent, title: c.task.title, lane: c.lane)
+                let id = c.task.id
+                return Key(updated: latestUpdate(id, agent: agent(id))?.at ?? c.task.updatedAt ?? c.task.createdAt ?? .distantPast,
+                    firstQuestion: c.questions.first?.createdAt ?? .distantFuture, review: review(id)?.createdAt ?? .distantFuture,
+                    due: nextDue(c.task) ?? .distantFuture, priority: planning[id]?.priority ?? 0, created: c.task.createdAt ?? .distantPast,
+                    percent: sort == "progress" ? progress(c.task).percent : 0, title: c.task.title, lane: c.lane)
             }
             let order = keys.indices.sorted { i, j in
                 let a = keys[i], b = keys[j]
@@ -678,7 +705,7 @@ struct CommandCenterService: Sendable {
                     }
                 }
             }
-            return order.dropFirst(range.offset).prefix(range.limit).map { cards[$0] }
+            return try order.dropFirst(range.offset).prefix(range.limit).compactMap { try card(cards[$0]) }
         }
 
         if q.view == "list" {
@@ -688,15 +715,15 @@ struct CommandCenterService: Sendable {
                     for kid in childrenOf[parent.id] ?? [] where (states[kid.id]?.lane ?? "backlog") != "backlog" {
                         // Subtasks outside the done window are not listed as done cards.
                         if kid.status == "done", (kid.updatedAt ?? .distantPast) < cutoff { continue }
-                        if let kidState = states[kid.id], let c = try card(kid, lane: kidState.lane) { pool.append(c) }
+                        if let kidState = states[kid.id], let c = entry(kid, lane: kidState.lane) { pool.append(c) }
                     }
                 }
             }
             if let lanes = q.lanes { pool = pool.filter { lanes.contains($0.lane) } }
             if let kind = q.kind { pool = pool.filter { $0.kind == kind } }
-            if let has = q.hasQuestion { pool = pool.filter { ($0.openQuestionCount > 0) == has } }
+            if let has = q.hasQuestion { pool = pool.filter { !$0.questions.isEmpty == has } }
             if let orphaned = q.orphaned { pool = pool.filter { $0.orphaned == orphaned } }
-            let page = sorted(pool, by: q.sort, lane: nil, range: (q.offset, q.limit))
+            let page = try sorted(pool, by: q.sort, lane: nil, range: (q.offset, q.limit))
             return CommandCenterResponse(generatedAt: now, scope: q.projectID == nil ? "account" : "project", projectID: q.projectID,
                 view: "list", summary: summary, lanes: nil, items: page, total: pool.count, updates: updates, builds: buildGroups, projects: syncEntries)
         }
@@ -705,13 +732,45 @@ struct CommandCenterService: Sendable {
         for (key, title) in LaneInfo.order where q.lanes?.contains(key) ?? true {
             var cards = topCards.filter { $0.lane == key }
             if let kind = q.kind { cards = cards.filter { $0.kind == kind } }
-            if let has = q.hasQuestion { cards = cards.filter { ($0.openQuestionCount > 0) == has } }
+            if let has = q.hasQuestion { cards = cards.filter { !$0.questions.isEmpty == has } }
             if let orphaned = q.orphaned { cards = cards.filter { $0.orphaned == orphaned } }
             lanes.append(LaneDTO(key: key, title: title, count: cards.count, truncated: cards.count > q.laneLimit,
-                cards: sorted(cards, by: q.sort, lane: key, range: (0, q.laneLimit))))
+                cards: try sorted(cards, by: q.sort, lane: key, range: (0, q.laneLimit))))
         }
         return CommandCenterResponse(generatedAt: now, scope: q.projectID == nil ? "account" : "project", projectID: q.projectID,
             view: "kanban", summary: summary, lanes: lanes, items: nil, total: nil, updates: updates, builds: buildGroups, projects: syncEntries)
+    }
+
+    /// Numbers that only the account view of the signed-in user has (and the waiting deploys of a person's request).
+    private struct Account: Sendable {
+        var confirmations = 0
+        var accessRequests = 0
+        var roleRequests = 0
+        var assistantRequests = 0
+        var deploys: [WaitingDeployDTO]? = nil
+    }
+
+    private func loadAccount(scope: CommandCenterScope, accountWide: Bool, now: Date) async throws -> Account {
+        var account = Account()
+        if accountWide {
+            account.confirmations = try await DeletionBundles.entryCount(user: user, on: db)
+            account.accessRequests = try await ConnectionService.openRequests(user: user, scopeProjects: scope.projects, db: db).count
+            account.roleRequests = try await ChatService(user: user, db: db).roleAsksForMe().count
+            if user.isAdmin { account.assistantRequests = try await AssistantAccessRequest.query(on: db).filter(\.$decidedAt == nil).count() }
+        }
+        if allowedProjects == nil {
+            account.deploys = try await DeployUploadService.waiting(user: user, on: db, projects: scope.projects, now: now)
+        }
+        return account
+    }
+
+    /// Pure computation, `async` so that it runs beside the building of the cards.
+    private func dashboard(_ q: CommandCenterQuery, scope: CommandCenterScope, now: Date, tasks: [CommandCenterRows.TaskRow],
+                           planning: [UUID: CommandCenterRows.Planning], side: Side) async -> DashboardSummary? {
+        guard q.dashboard else { return nil }
+        return DashboardSummary.build(scope: scope, staleProjectIDs: Set(side.sync.filter { $0.sync.bound && $0.sync.state != "fresh" }.map(\.projectID)),
+            timeZone: q.timeZone, now: now, tasks: tasks, due: planning.compactMapValues(\.dueAt), milestones: side.milestones, links: side.links,
+            finishedAt: side.finishedAt)
     }
 
     static func groups(_ builds: [UUID: [BuildArtifactDTO]], limit: Int) -> [BuildGroup] {

@@ -1,8 +1,9 @@
 <script lang="ts">
+	import type { Snippet } from 'svelte';
 	import Ticks from '#lib/components/ui/ticks/ticks.svelte';
 	import { Card } from '#lib/components/ui/card/index.js';
 	import { copyText } from '#lib/clipboard.js';
-	import { onMount, tick, untrack } from 'svelte';
+	import { onDestroy, onMount, tick, untrack } from 'svelte';
 	import { cardKeyOf, fetchCard, readingAhead, type LoadedCard, listedText } from '#lib/cardData.js';
 	import { forgetView, rememberView, seenView, viewStamp } from '#lib/viewCache.js';
 	import { can, isOwner, roleOf } from '#lib/access.js';
@@ -18,7 +19,7 @@
 	import { startLiveRefresh } from '#lib/liveRefresh.js';
 	import { awaitingApproval, createPipelineController, emptyPipelineView, isEmptyPipeline } from '#lib/pipeline.js';
 	import { executionSection } from '#lib/pipelineExecution.js';
-	import { attempt, notice } from '#lib/notice.svelte.js';
+	import { attempt, attemptLoad, notice } from '#lib/notice.svelte.js';
 	import Timestamp from '../Timestamp.svelte';
 	import IdChip from '../IdChip.svelte';
 	import { formatWhen } from '#lib/planning.js';
@@ -141,7 +142,7 @@
 				error = { text: describeError(e), missing };
 			} else if (kept) {
 				// The kept card stays, but not silently: the person is told that it could not be read again.
-				void attempt(() => Promise.reject(e));
+				void attemptLoad(() => Promise.reject(e));
 			}
 			kept = false;
 		}
@@ -172,7 +173,11 @@
 		await changed();
 	}
 
+	/** Closing the window removes this card while an answer may still be on its way: there is nothing left to read then. */
+	let closed = false;
+	onDestroy(() => (closed = true));
 	async function changed() {
+		if (closed) return void (await onchanged?.());
 		rev++;
 		await load();
 		await onchanged?.();
@@ -411,10 +416,20 @@ async function deleteTask() {
 }
 </script>
 
-{#snippet answerSent(prompt: string, answer: string)}
-<section class="surface-module flex shrink-0 flex-col gap-2 rounded-2xl p-4" data-testid="card-answer">
-	<div class="min-w-0" data-testid="question-prompt"><Markdown text={prompt} ordered /></div>
-	<Answer label={t('settle.yourAnswer')} {answer} testid="question-answered" />
+<!-- One block from the tap on: the answer on its way and the confirmed one have the same lines, so nothing moves when the
+     server confirms (card 2ECC9F8C). -->
+{#snippet answerBlock(createdAt: string | null | undefined, prompt: string, answer: string | null, answeredAt: string | null | undefined, conversation: Snippet | null)}
+	<section class="surface-module flex shrink-0 flex-col gap-2 rounded-2xl p-4" data-testid="card-answer">
+		<p class="text-muted-foreground text-xs"><Timestamp value={createdAt} label="time.asked" /></p>
+		<div class="min-w-0" data-testid="question-prompt"><Markdown text={prompt} ordered /></div>
+		{#if answer !== null}
+			<!-- On its way it is dated "now": the confirmation then changes no line. -->
+			<p class="text-muted-foreground text-xs"><Timestamp value={answeredAt ?? new Date().toISOString()} label="time.answered" /></p>
+			<Answer label={t('question.answer')} {answer} testid="question-answered" />
+		{:else}
+			<p class="text-muted-foreground">{t('card.withdrawn')}</p>
+		{/if}
+		{@render conversation?.()}
 	</section>
 {/snippet}
 
@@ -576,20 +591,13 @@ async function deleteTask() {
 					<section class="flex shrink-0 flex-col gap-3" data-testid="card-open-questions">
 						{#each shownQuestions as q (q.id)}
 							{@const sent = sentAnswer(q.id)}
-							{#if q.state !== 'open'}
-							<section class="surface-module flex shrink-0 flex-col gap-2 rounded-2xl p-4" data-testid="card-answer">
-								<p class="text-muted-foreground text-xs"><Timestamp value={q.createdAt} label="time.asked" /></p>
-								<div class="min-w-0" data-testid="question-prompt"><Markdown text={q.prompt} ordered /></div>
-								{#if q.state === 'answered'}
-									<p class="text-muted-foreground text-xs"><Timestamp value={q.answeredAt} label="time.answered" /></p>
-									<Answer label={t('question.answer')} answer={q.answer ?? ''} testid="question-answered" />
-								{:else}
-									<p class="text-muted-foreground">{t('card.withdrawn')}</p>
-								{/if}
-								<CardConversation taskID={task.id} readOnlyReason={canComment ? undefined : needCommentText} thread={{ questionID: q.id }} title={t('card.chat.question')} onchanged={() => onchanged?.()} onattached={changed} />
-							</section>
+							{#if q.id === ownQuestion?.id && (q.state !== 'open' || sent !== undefined)}
+								{#snippet questionChat()}
+									<CardConversation taskID={task.id} readOnlyReason={canComment ? undefined : needCommentText} thread={{ questionID: q.id }} title={t('card.chat.question')} onchanged={() => onchanged?.()} onattached={changed} />
+								{/snippet}
+								{@render answerBlock(q.createdAt, q.prompt, q.state === 'answered' ? (q.answer ?? '') : q.state === 'open' ? (sent ?? '') : null, q.answeredAt, questionChat)}
 							{:else if sent !== undefined}
-								{@render answerSent(q.prompt, sent)}
+								{@render answerBlock(q.createdAt, q.prompt, sent, null, null)}
 							{:else}
 							<!-- Confirmed at once like in the lists, but kept in place (no collapse): the reload after the server's answer swaps
 							     the block for the answered one at the same spot, so nothing leaves and comes back (card 82DC34E0). -->
@@ -706,7 +714,7 @@ async function deleteTask() {
 					{/if}
 
 					<div class="surface-module shrink-0 rounded-2xl p-4">
-						<CardConversation taskID={task.id} foldFiles={named} readOnlyReason={canComment ? undefined : needCommentText} onchanged={() => onchanged?.()} onattached={changed} />
+						<CardConversation taskID={task.id} title={card.type === 'question' ? t('card.chat.task') : undefined} foldFiles={named} readOnlyReason={canComment ? undefined : needCommentText} onchanged={() => onchanged?.()} onattached={changed} />
 					</div>
 
 					{:else if tab === 'history'}

@@ -9,7 +9,8 @@ struct CommandCenterRows: Sendable {
     let db: any Database
     let projectIDs: [UUID]
 
-    struct TaskRow: ResponsibleCard, Sendable {
+    /// A class: the overviews keep thousands of them in several lists, and a copy is one reference.
+    final class TaskRow: ResponsibleCard, Sendable {
         let id: UUID
         let projectID: UUID
         let title: String
@@ -71,26 +72,39 @@ struct CommandCenterRows: Sendable {
         var total = 0
     }
 
-    // MARK: Queries
-
-    /// Every card of the scope, finished ones included.
-    func tasks() async throws -> [TaskRow] {
-        try await rows("""
-            SELECT id, project_id, title, status, version, column_id, assignee_id, created_via, created_via_name, created_at, updated_at
-            FROM tasks WHERE project_id IN
-            """, TaskRow.init)
+    /// The cards with what hangs off each one (1:1), read in one go.
+    struct Cards: Sendable {
+        var tasks: [TaskRow] = []
+        var workflows: [UUID: Workflow] = [:]
+        var planning: [UUID: Planning] = [:]
     }
 
-    func workflows() async throws -> [UUID: Workflow] {
+    // MARK: Queries
+
+    /// Every card of the scope, finished ones included, with its workflow and planning row.
+    func cards() async throws -> Cards {
         let list = try await rows("""
-            SELECT w.id, w.kind, w.parent_task_id, w.blocked_reason, w.claimed_by_id, w.claimed_label, w.claimed_at
-            FROM task_workflow w JOIN tasks t ON t.id = w.id WHERE t.project_id IN
-            """) { row in
-            Workflow(taskID: try row.value("id"), kind: try row.value("kind"), parentTaskID: try row.optional("parent_task_id"),
-                     blockedReason: try row.optional("blocked_reason"), claimedByID: try row.optional("claimed_by_id"),
-                     claimedLabel: try row.optional("claimed_label"), claimedAt: try row.optional("claimed_at"))
+            SELECT t.id, t.project_id, t.title, t.status, t.version, t.column_id, t.assignee_id, t.created_via, t.created_via_name,
+              t.created_at, t.updated_at, w.id AS workflow_id, w.kind, w.parent_task_id, w.blocked_reason, w.claimed_by_id,
+              w.claimed_label, w.claimed_at, p.id AS planning_id, p.due_at, p.priority
+            FROM tasks t LEFT JOIN task_workflow w ON w.id = t.id LEFT JOIN task_planning p ON p.id = t.id WHERE t.project_id IN
+            """) { row -> (TaskRow, Workflow?, Planning?) in
+            let task = try TaskRow(row)
+            let workflow: Workflow? = try row.decodeNil(column: "workflow_id") ? nil : Workflow(taskID: task.id, kind: row.value("kind"),
+                parentTaskID: row.optional("parent_task_id"), blockedReason: row.optional("blocked_reason"),
+                claimedByID: row.optional("claimed_by_id"), claimedLabel: row.optional("claimed_label"), claimedAt: row.optional("claimed_at"))
+            let planning: Planning? = try row.decodeNil(column: "planning_id") ? nil
+                : Planning(dueAt: row.optional("due_at"), priority: row.value("priority"))
+            return (task, workflow, planning)
         }
-        return Dictionary(list.map { ($0.taskID, $0) }, uniquingKeysWith: { first, _ in first })
+        var result = Cards()
+        result.tasks.reserveCapacity(list.count)
+        for (task, workflow, planning) in list {
+            result.tasks.append(task)
+            result.workflows[task.id] = workflow
+            result.planning[task.id] = planning
+        }
+        return result
     }
 
     /// The newest note of each card, if it is younger than `cutoff` (agents post many notes; `perf_notes_task` serves the
@@ -119,13 +133,6 @@ struct CommandCenterRows: Sendable {
             if completed { result[task]?.done += 1 }
         }
         return result
-    }
-
-    func planning() async throws -> [UUID: Planning] {
-        let list = try await rows("""
-            SELECT p.id, p.due_at, p.priority FROM task_planning p JOIN tasks t ON t.id = p.id WHERE t.project_id IN
-            """) { row -> (UUID, Planning) in (try row.value("id"), Planning(dueAt: try row.optional("due_at"), priority: try row.value("priority"))) }
-        return Dictionary(list, uniquingKeysWith: { first, _ in first })
     }
 
     /// `(task, prerequisite)` of every dependency of a card of the scope.

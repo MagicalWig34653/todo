@@ -22,7 +22,7 @@ final class CommandCenterRowsTests: XCTestCase {
         let id = try card.requireID()
 
         let rows = CommandCenterRows(db: db, projectIDs: [project])
-        let tasks = try await rows.tasks()
+        let tasks = try await rows.cards().tasks
         XCTAssertEqual(tasks.map(\.id), [id])
         let stored = try await TodoTask.find(id, on: db)
         let model = try XCTUnwrap(stored)
@@ -34,7 +34,7 @@ final class CommandCenterRowsTests: XCTestCase {
         XCTAssertEqual(tasks.first?.createdAt, model.createdAt)
         XCTAssertEqual(tasks.first?.updatedAt, model.updatedAt)
 
-        let none = try await CommandCenterRows(db: db, projectIDs: []).tasks()
+        let none = try await CommandCenterRows(db: db, projectIDs: []).cards().tasks
         XCTAssertTrue(none.isEmpty)
         await test.shutdown()
     }

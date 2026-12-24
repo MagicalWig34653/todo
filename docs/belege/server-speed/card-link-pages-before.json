@@ -1,0 +1,58 @@
+[
+ {
+  "scheme": "light",
+  "width": 1280,
+  "visibleMs": 282,
+  "reads": 274,
+  "repeated": [
+   "2x /v1/tasks/ID/attachments",
+   "66x /v1/tasks/ID/pipeline",
+   "66x /v1/tasks/ID/comments?thread=task",
+   "2x /v1/labels?limit=100",
+   "66x /v1/planning/tasks/ID",
+   "2x /v1/agents/devices"
+  ]
+ },
+ {
+  "scheme": "dark",
+  "width": 1280,
+  "visibleMs": 223,
+  "reads": 79,
+  "repeated": [
+   "2x /v1/tasks/ID/attachments",
+   "2x /v1/labels?limit=100",
+   "2x /v1/agents/devices"
+  ]
+ },
+ {
+  "scheme": "light",
+  "width": 390,
+  "visibleMs": 153,
+  "reads": 61,
+  "repeated": [
+   "2x /v1/tasks/ID/attachments",
+   "2x /v1/labels?limit=100"
+  ]
+ },
+ {
+  "scheme": "dark",
+  "width": 390,
+  "visibleMs": 208,
+  "reads": 57,
+  "repeated": [
+   "2x /v1/tasks/ID/attachments",
+   "2x /v1/labels?limit=100"
+  ]
+ },
+ {
+  "scheme": "light",
+  "width": 1280,
+  "visibleMs": 198,
+  "reads": 79,
+  "repeated": [
+   "2x /v1/tasks/ID/attachments",
+   "2x /v1/labels?limit=100",
+   "2x /v1/agents/devices"
+  ]
+ }
+]

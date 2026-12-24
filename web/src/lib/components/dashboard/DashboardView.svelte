@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { readDashboardCenter, readDashboardFeed, readDashboardNeeds } from '#lib/pageReads.js';
 	import { onMount } from 'svelte';
 	import { api, type CommandCenter, type DashboardProject, type FeedItem, type Preferences } from '#lib/api.js';
 	import { auth } from '#lib/auth.svelte.js';
@@ -38,7 +39,6 @@
 	 */
 	let { onproject }: { onproject: (id: string) => void } = $props();
 
-	const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 	const seats = useSeatsData();
 	let center = $state<CommandCenter | null>(seenView<CommandCenter>('dashboard') ?? null);
 	let centerFailed = $state(false);
@@ -57,7 +57,7 @@
 		const stamp = viewStamp();
 		const take = workspace.attentionReader();
 		try {
-			const next = await api.commandCenter({ scope: 'account', dashboard: true, timeZone, updatesLimit: 0, laneLimit: 1 });
+			const next = await readDashboardCenter(api);
 			rememberView('dashboard', next, stamp);
 			center = next;
 			centerFailed = false;
@@ -71,7 +71,7 @@
 	async function loadFeed() {
 		const stamp = viewStamp();
 		try {
-			const next = (await api.feed({ before: null, limit: 4 })).items;
+			const next = await readDashboardFeed(api);
 			rememberView('dashboard:feed', next, stamp);
 			feed = next;
 			feedFailed = false;
@@ -82,7 +82,7 @@
 	async function loadNeeds() {
 		const stamp = viewStamp();
 		try {
-			const next = (await api.forYou({ limit: 30 })).needsYou.filter((n) => (n.kind === 'question' || n.kind === 'review') && n.concernsMe !== false);
+			const next = await readDashboardNeeds(api);
 			rememberView('dashboard:needs', next, stamp);
 			needs = next;
 			needsFailed = false;
