@@ -137,6 +137,8 @@ html {
 	--color-warning: var(--warning);
 	--color-warning-ink: var(--warning-ink);
 	--color-warning-soft: var(--warning-soft);
+	/* Every small label with text (badge, count, chip), also inside keys: square-cornered, never a pill. */
+	--radius-tag: 0.5rem;
 	--radius-sm: calc(var(--radius) * 0.6);
 	--radius-md: calc(var(--radius) * 0.8);
 	--radius-lg: var(--radius);
@@ -323,30 +325,6 @@ input[data-slot='checkbox']:checked {
 	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 8.5l3 3 6-7'/%3E%3C/svg%3E");
 }
 
-/*
- * Glow ("Leuchteffekt"): <html data-glow="off|subtle|medium|strong">. --glow-color is set by lib/theme.svelte.ts from the accent.
- * Halos only decorate primary actions; they never change text or focus colours.
- */
-:root {
-	--glow-color: var(--ui-accent);
-	--glow-r: 0px;
-	--glow-a: 0%;
-}
-:root[data-glow='subtle'] {
-	--glow-r: 10px;
-	--glow-a: 24%;
-}
-:root[data-glow='medium'] {
-	--glow-r: 16px;
-	--glow-a: 38%;
-}
-:root[data-glow='strong'] {
-	--glow-r: 22px;
-	--glow-a: 50%;
-}
-:root:not([data-glow='off']) .glow-accent {
-	box-shadow: 0 0 var(--glow-r) color-mix(in srgb, var(--glow-color) var(--glow-a), transparent);
-}
 /* Keys carry shadows that swallow a ring: a strong outline in the text colour (element catalog). */
 .tactile:not(.talk-key):focus-visible,
 .tactile-flat:focus-visible,
@@ -510,10 +488,10 @@ input[data-slot='checkbox']:checked {
 
 /* Speaker holes of the device head, a row of dots that fills whatever width is left. */
 .speaker-holes {
-	background: radial-gradient(circle, var(--device-hole) 2.3px, transparent 2.8px) 0 0 / 9px 9px round;
+	background: radial-gradient(circle, var(--device-hole) 2.3px, transparent 2.8px) 0 0 / 9px 9px space;
 }
 
-/* Phone: strip and bar float as glass; the page fades out behind them. */
+/* Phone: strip and bar float as nearly solid glass, so no text shines through; the page fades out behind them. */
 .dock-glass {
 	background: var(--dock-glass);
 	box-shadow: var(--dock-edge);
@@ -522,7 +500,7 @@ input[data-slot='checkbox']:checked {
 	content: '';
 	position: absolute;
 	inset: -1.625rem -1.125rem calc(-0.75rem - var(--safe-bottom));
-	background: linear-gradient(transparent, color-mix(in srgb, var(--device-bottom) 95%, transparent) 45%);
+	background: linear-gradient(transparent, var(--device-bottom) 1.625rem);
 	pointer-events: none;
 }
 .phone-dock > * {

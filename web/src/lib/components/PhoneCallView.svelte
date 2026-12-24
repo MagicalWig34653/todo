@@ -132,7 +132,7 @@
 			<div class="flex justify-center">
 				<div
 					class={[
-						'inline-flex max-w-full items-center gap-2 rounded-full border px-3.5 py-1.5 text-sm font-medium',
+						'inline-flex max-w-full items-center gap-2 rounded-tag border px-3.5 py-1.5 text-sm font-medium',
 						tone === 'warning' ? 'border-warning/50 bg-warning-soft text-warning-ink' : 'bg-card text-foreground'
 					]}
 					role="status"
@@ -212,7 +212,7 @@
 						aria-hidden="true"
 					/>
 					<p class="text-center text-base font-semibold" role="status" aria-live="polite" data-testid="phone-status">{status.text}</p>
-					<p class="text-muted-foreground text-center text-[13px]" data-testid="phone-hint-ask">{t('phone.hint.ask')}</p>
+					<p class="text-muted-foreground text-center text-[13px]" data-testid="phone-hint-ask">{t(view.answer && view.orderPending ? 'phone.order.hint' : 'phone.hint.ask')}</p>
 					{#if phoneEntry.macOffline}<p class="text-muted-foreground text-center text-[13px]" data-testid="phone-hint-mac">{t('phone.entry.note.macOffline')}</p>{/if}
 				</div>
 
@@ -223,6 +223,12 @@
 							{#if view.question}<p class="text-muted-foreground text-[13px]" data-testid="phone-asked">{t('phone.asked', { question: view.question })}</p>{/if}
 							<p class="text-muted-foreground text-[13px] font-semibold">{t('phone.answer')}</p>
 							<p class="whitespace-pre-wrap">{view.answer}</p>
+							{#if view.orderPending}
+								<div class="flex flex-wrap gap-2 pt-1">
+									<Button size="lg" data-testid="phone-order-yes" onclick={() => call.control('confirm_order')}>{t('phone.order.yes')}</Button>
+									<Button size="lg" variant="outline" data-testid="phone-order-no" onclick={() => call.control('reject_order')}>{t('phone.no')}</Button>
+								</div>
+							{/if}
 						</article>
 					{/if}
 				</div>

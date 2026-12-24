@@ -69,8 +69,12 @@
 	let gridWidth = $state(0);
 	/** The seven week columns (35.75rem) do not fit, e.g. on a tablet: the week scrolls sideways and says so. */
 	const weekScrolls = $derived(!phone && gridWidth > 0 && gridWidth < 572);
-	/** Seven month columns would cut the titles off: one row per day instead. */
-	const monthList = $derived(phone || (gridWidth > 0 && gridWidth < 576));
+	/** From 1280 px the month is always a grid: a visible scrollbar narrows the column but not the screen. */
+	let wide = $state(false);
+	/** Below that, where seven columns would cut the titles off: one row per day instead. */
+	const monthList = $derived(phone || (!wide && gridWidth > 0 && gridWidth < 576));
+	/** Today is never cut to "+n more" on phone and tablet. */
+	const showsAll = (day: CivilDay) => monthList || (!wide && sameDay(day, today));
 	const selectedKey = $derived(civilKey(civilOf(anchor)));
 	const shown = $derived(dayView ? weekCols.filter((c) => civilKey(c.day) === selectedKey) : weekCols);
 	const cols = $derived(dayView ? '4rem minmax(0, 1fr)' : '4.25rem repeat(7, minmax(4.5rem, 1fr))');
@@ -85,11 +89,36 @@
 	const step = (dir: 1 | -1) => (anchor = dayView ? shiftDay(anchor, dir) : shiftAnchor(view, anchor, dir));
 	const dayName = (day: CivilDay) => new Intl.DateTimeFormat('de-DE', { timeZone: 'Europe/Berlin', weekday: 'short' }).format(dayStart(day));
 	onMount(() => {
-		const mq = window.matchMedia('(max-width: 639px)');
-		const sync = () => (phone = mq.matches);
+		const narrow = window.matchMedia('(max-width: 639px)');
+		const large = window.matchMedia('(min-width: 1280px)');
+		const sync = () => {
+			phone = narrow.matches;
+			wide = large.matches;
+		};
 		sync();
-		mq.addEventListener('change', sync);
-		return () => mq.removeEventListener('change', sync);
+		narrow.addEventListener('change', sync);
+		large.addEventListener('change', sync);
+		return () => {
+			narrow.removeEventListener('change', sync);
+			large.removeEventListener('change', sync);
+		};
+	});
+
+	/** Phone and tablet: bring today into view once the entries are in (they move it down). */
+	let scrollToToday = false;
+	async function showToday() {
+		await tick();
+		const cell = gridEl?.querySelector('[data-testid="calendar-month-cell"] [aria-current="date"]')?.parentElement;
+		if (!cell || wide) return;
+		scrollToToday = false;
+		cell.scrollIntoView({ block: monthList ? 'start' : 'nearest' });
+	}
+	function goToday() {
+		anchor = new Date();
+		scrollToToday = view === 'month';
+	}
+	$effect(() => {
+		scrollToToday = view === 'month';
 	});
 
 	let seq = 0;
@@ -107,6 +136,7 @@
 			openTasks = open;
 			moved = [];
 			loadFailed = false;
+			if (scrollToToday) void showToday();
 		} catch {
 			if (mine === seq) loadFailed = true;
 		} finally {
@@ -289,7 +319,7 @@
 
 	<div class="flex flex-wrap items-center gap-2" role="toolbar" aria-label={t('calendar.nav')}>
 		<Button variant="outline" size="icon-sm" aria-label={t('calendar.prev')} data-testid="calendar-prev" onclick={() => (step(-1))}><ChevronLeft aria-hidden="true" /></Button>
-		<Button variant="outline" size="sm" data-testid="calendar-today" onclick={() => (anchor = new Date())}>{t('calendar.today')}</Button>
+		<Button variant="outline" size="sm" data-testid="calendar-today" onclick={goToday}>{t('calendar.today')}</Button>
 		<Button variant="outline" size="icon-sm" aria-label={t('calendar.next')} data-testid="calendar-next" onclick={() => (step(1))}><ChevronRight aria-hidden="true" /></Button>
 		<h3 class="order-last min-w-0 basis-full text-base font-semibold sm:order-none sm:flex-1 sm:basis-auto" data-testid="calendar-title" aria-live="polite">{title}</h3>
 		<Segmented
@@ -398,7 +428,7 @@
 				</div>
 			{:else}
 				<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-				<div class="surface-module overflow-hidden rounded-2xl" data-testid="calendar-month" role="region" aria-label={title} tabindex="0">
+				<div class="surface-module overflow-hidden rounded-2xl [&_[data-testid=calendar-conflict]>span]:whitespace-normal [&_[data-testid=calendar-conflict]>span]:[overflow-wrap:anywhere]" data-testid="calendar-month" role="region" aria-label={title} tabindex="0">
 					<div class={['grid', monthList ? 'grid-cols-1' : 'grid-cols-7']}>
 						{#each monthList ? [] : range.days.slice(0, 7) as day (civilKey(day))}
 							<div class="label-mono border-b px-1.5 py-2 text-center">{new Intl.DateTimeFormat('de-DE', { timeZone: 'Europe/Berlin', weekday: 'short' }).format(dayStart(day))}</div>
@@ -410,18 +440,18 @@
 								<div
 									role="group"
 									aria-label={t('calendar.dropAllDay', { day: heading(cell.day) })}
-									class={['flex min-w-0 flex-col gap-0.5 border-t p-1', monthList ? (other ? 'hidden' : '') : 'min-h-24 border-l', other && 'bg-well', dropOver === `m${civilKey(cell.day)}` && 'bg-ui-accent-soft']}
+									class={['flex min-w-0 flex-col gap-0.5 border-t p-1', monthList ? (other ? 'hidden' : 'scroll-mt-20 scroll-mb-24') : 'min-h-24 scroll-mt-20 scroll-mb-24 border-l', other && 'bg-well', dropOver === `m${civilKey(cell.day)}` && 'bg-ui-accent-soft']}
 									data-testid="calendar-month-cell"
 									data-day={civilKey(cell.day)}
 									ondragover={(ev) => over(ev, `m${civilKey(cell.day)}`)}
 									ondragleave={() => (dropOver = null)}
 									ondrop={(ev) => drop(ev, { kind: 'allDay', day: cell.day })}
 								>
-									<span class={['self-start rounded-full px-1.5 font-mono text-xs', sameDay(cell.day, today) ? 'bg-signal text-signal-ink font-bold' : 'text-muted-foreground']} aria-current={todayAttr(cell.day)}>{monthList ? heading(cell.day) : cell.day.d}</span>
-									{#each [...cell.allDay, ...cell.timed].slice(0, monthList ? undefined : MONTH_LIMIT) as e (e.taskID)}
+									<span class={['self-start rounded-tag px-1.5 font-mono text-xs', sameDay(cell.day, today) ? 'bg-signal text-signal-ink font-bold' : 'text-muted-foreground']} aria-current={todayAttr(cell.day)}>{monthList ? heading(cell.day) : cell.day.d}</span>
+									{#each [...cell.allDay, ...cell.timed].slice(0, showsAll(cell.day) ? undefined : MONTH_LIMIT) as e (e.taskID)}
 										{@render card(e, 'rounded px-1 py-0.5')}
 									{/each}
-									{#if !monthList && cell.allDay.length + cell.timed.length > MONTH_LIMIT}
+									{#if !showsAll(cell.day) && cell.allDay.length + cell.timed.length > MONTH_LIMIT}
 										<span class="text-muted-foreground text-xs">{t('calendar.more', { count: cell.allDay.length + cell.timed.length - MONTH_LIMIT })}</span>
 									{/if}
 									{#each cell.due as e (e.taskID)}

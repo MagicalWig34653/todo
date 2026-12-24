@@ -50,7 +50,7 @@
 		if (taskID) return;
 		const items = (await api.feed({ projectID: project.id, limit: 50 })).items.filter((e) => ['review.requested', 'question.asked', 'task.status_changed'].includes(e.kind));
 		if (items.some((e) => e.kind === 'task.status_changed')) {
-			const done = new Set((await api.listTasks(project.id)).filter((x) => x.status === 'done').map((x) => x.id));
+			const done = new Set((await api.listTasks(project.id, false, { compact: true })).filter((x) => x.status === 'done').map((x) => x.id));
 			if (!sameList([...done], [...doneTasks])) doneTasks = done;
 		}
 		if (!sameList(items, events)) events = items;
@@ -257,7 +257,7 @@
 				label={t(thread.kind === 'card' ? 'chat.fieldLabel.card' : 'chat.fieldLabel.project')}
 				hint={t(thread.kind === 'card' ? 'chat.fieldHint.card' : 'chat.fieldHint.project')}
 				onsend={send}
-				loadCards={async () => (await api.listTasks(project.id)).map((x) => ({ id: x.id, title: x.title }))}
+				loadCards={async () => (await api.listTasks(project.id, false, { compact: true })).map((x) => ({ id: x.id, title: x.title }))}
 				loadPeople={async () => {
 					await directory.load(project.id);
 					return directory.people(project.id);

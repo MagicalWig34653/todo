@@ -6,6 +6,7 @@
 	import { Dial } from '#lib/components/ui/dial/index.js';
 	import { Legend } from '#lib/components/ui/legend/index.js';
 	import { DotText } from '#lib/components/ui/dot-text/index.js';
+	import { Radio } from '#lib/components/ui/radio/index.js';
 	import { PageHeader } from '#lib/components/ui/page-header/index.js';
 	import { StatList } from '#lib/components/ui/stat-list/index.js';
 	import { Status } from '#lib/components/ui/status/index.js';
@@ -14,6 +15,7 @@
 	import { CheckToggle } from '#lib/components/ui/check-toggle/index.js';
 	import { CountScreen } from '#lib/components/ui/count-screen/index.js';
 	import { Swatch } from '#lib/components/ui/swatch/index.js';
+	import { Tabs } from '#lib/components/ui/tabs/index.js';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
 	import { Dialog } from '#lib/components/ui/dialog/index.js';
 	import { DotDisplay } from '#lib/components/ui/dot-display/index.js';
@@ -29,6 +31,7 @@
 
 	type Look = 'light' | 'cream' | 'dark';
 	const look = (): Look => (document.documentElement.classList.contains('dark') ? 'dark' : document.documentElement.classList.contains('cream') ? 'cream' : 'light');
+	let chosenTab = $state<'tasks' | 'overview' | 'chat'>('tasks');
 	let mode = $state<Look>('light');
 	let range = $state<'week' | 'month' | 'year'>('week');
 	let view = $state<'board' | 'list'>('board');
@@ -142,7 +145,7 @@
 		</div>
 	{/snippet}
 	{@render block('button', 'Taste', 'Steht 4 px hoch, hebt sich beim Überfahren auf 6 px, sinkt beim Drücken auf 1 px.', '<Button loading={saving} onclick={save}>Neue Aufgabe</Button>\n<Button variant="secondary">Nebentaste</Button>', keys)}
-	{@render block('talk-key', 'Sprechtaste', 'Immer orange, unabhängig von der gewählten Akzentfarbe.', '<TalkKey label="Mit dem Brain sprechen" short="Sprechen" />', talkKeys)}
+	{@render block('talk-key', 'Sprechtaste', 'Immer orange.', '<TalkKey label="Mit dem Brain sprechen" short="Sprechen" />', talkKeys)}
 
 	{#snippet taskCards()}
 		<div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -276,9 +279,9 @@
 					<DotDisplay series={series[range]} value={total} label="Erledigt" summary={`${total} Aufgaben erledigt`} />
 				</div>
 			{/snippet}
-			{#snippet busy()}<DotDisplay class="w-full" value={0} label="Erledigt" loading />{/snippet}
-			{#snippet empty()}<DotDisplay class="w-full" value={0} label="Erledigt" series={[0, 0, 0]} empty="Noch nichts erledigt." />{/snippet}
-			{#snippet failed()}<DotDisplay class="w-full" value={0} label="Erledigt" error="Die Zahlen konnten nicht geladen werden." />{/snippet}
+			{#snippet busy()}<div class="flex w-full flex-col"><DotDisplay value={0} label="Erledigt" loading /></div>{/snippet}
+			{#snippet empty()}<div class="flex w-full flex-col"><DotDisplay value={0} label="Erledigt" series={[0, 0, 0]} empty="Noch nichts erledigt." /></div>{/snippet}
+			{#snippet failed()}<div class="flex w-full flex-col"><DotDisplay value={0} label="Erledigt" error="Die Zahlen konnten nicht geladen werden." /></div>{/snippet}
 			{@render state('Normal (überfahren: Punkte wachsen)', normal)}
 			{@render state('Lädt', busy)}
 			{@render state('Leer', empty)}
@@ -467,10 +470,39 @@
 	{/snippet}
 	{@render block('dot-text', 'Punktschrift', 'Nur große Zahlen und Seitentitel ab etwa 32 px. Uhrzeiten mit zwei runden Punkten.', '<p class="type-dot text-4xl"><DotText text={time} /></p>', dotTexts)}
 
+	{#snippet radios()}
+		<div class="surface-well flex flex-col rounded-2xl px-3 py-1" role="radiogroup" aria-label="Erinnerung" data-testid="radio-try">
+			{#each ['Am Tag selbst', 'Einen Tag vorher', 'Nie'] as option, i (option)}
+				<label class="flex min-h-11 items-center gap-3 text-sm font-medium"><Radio name="reminder" checked={i === 1} />{option}</label>
+			{/each}
+		</div>
+		<div class="flex flex-wrap gap-4 text-sm">
+			<label class="flex min-h-11 items-center gap-3"><Radio name="locked" checked disabled />Gesperrt</label>
+			<label class="flex min-h-11 items-center gap-3"><Radio name="wrong" aria-invalid="true" />Fehler: bitte wählen</label>
+		</div>
+	{/snippet}
+	{@render block('radio', 'Eins von mehreren', 'Die gefüllte Lampe zeigt die Wahl.', '<label><Radio name="reminder" bind:checked />Nie</label>', radios)}
+
 	{#snippet avatars()}
 		<div class="flex items-center gap-3"><Avatar name="Jonas Berger" /><Avatar name="Mara Lenz" size="sm" /><Avatar name="Team Hofgut" team /></div>
 	{/snippet}
 	{@render block('avatar', 'Kürzel', 'Person oder Team; der Name steht immer daneben.', '<Avatar name={person.name} />', avatars)}
+
+	{#snippet tabRow()}
+		<Tabs
+			class="w-fit"
+			items={[{ value: 'tasks', label: 'Aufgaben' }, { value: 'overview', label: 'Überblick' }, { value: 'chat', label: 'Chat' }]}
+			value={chosenTab}
+			label="Beispielreiter"
+			testid="tabs-try"
+			onchange={(value) => (chosenTab = value)}
+		>
+			{#snippet extra(value)}
+				{#if value === 'chat'}<Badge variant="count">2</Badge>{/if}
+			{/snippet}
+		</Tabs>
+	{/snippet}
+	{@render block('tabs', 'Reiter', 'Zwischen den Bereichen einer Seite wechseln, auch mit den Pfeiltasten.', '<Tabs items={parts} value={part} label="Bereiche" testid="part" onchange={choose} />', tabRow)}
 
 	{#snippet empties()}
 		<EmptyState title="Noch keine Aufgaben. Lege mit „Neue Aufgabe“ die erste an." />

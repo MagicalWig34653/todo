@@ -22,7 +22,7 @@
 	let deletingID = $state<string | null>(null);
 
 	async function load() {
-		[items, projectTasks] = await Promise.all([api.milestones(project.id), api.listTasks(project.id)]);
+		[items, projectTasks] = await Promise.all([api.milestones(project.id), api.listTasks(project.id, false, { compact: true })]);
 		loaded = true;
 	}
 	/** Primitive on purpose: a live refresh replaces the object, the effects below must only rerun for another id. */

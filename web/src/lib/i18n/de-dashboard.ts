@@ -32,7 +32,7 @@ export const deDashboard = {
 	'dash.widget.dueThisWeek': 'Fällig diese Woche',
 	'dash.widget.activity': 'Aktivität',
 	'dash.widget.nextDone': 'Als Nächstes fertig',
-	'dash.open.empty': 'Keine offenen Aufgaben.',
+	'dash.done.empty': 'Noch nichts erledigt.',
 	'dash.projects.empty': 'Noch keine Projekte.',
 	'dash.projects.summary': 'von {total} liegen im Zeitplan',
 	'dash.projects.hint': 'Im Zeitplan heißt: keine überfällige Aufgabe und kein verstrichener Meilenstein mit offenen Aufgaben.',

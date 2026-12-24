@@ -49,10 +49,8 @@
 		other || seat.state === 'free'
 			? 'surface-well'
 			: verdict?.tone === 'bad' || verdict?.tone === 'warn'
-				? 'surface-module border-l-4 border-destructive'
-				: seat.state === 'blocked'
-					? 'surface-module border-l-4 border-warning'
-					: 'surface-module'
+				? 'surface-module border-2 border-destructive'
+				: 'surface-module'
 	);
 </script>
 
@@ -111,7 +109,7 @@
 			{/if}
 			{#if waiting}
 				<div
-					class={['flex min-w-0 flex-col gap-1 rounded-xl px-3 py-2', waiting.mine ? 'surface-well border-l-4 border-warning' : 'surface-well']}
+					class={['flex min-w-0 flex-col gap-1 rounded-xl px-3 py-2', waiting.mine ? 'surface-well border-2 border-signal' : 'surface-well']}
 					data-testid="seat-waiting-for"
 					data-mine={waiting.mine || undefined}
 				>
@@ -130,7 +128,7 @@
 				{#if lastSign}<span data-testid="seat-last-sign">{lastSign}</span>{/if}
 				{#if due}
 					<span
-						class={['inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-medium', due.overdue ? 'border-destructive/40 bg-destructive/10 font-semibold text-destructive' : 'text-foreground']}
+						class={['inline-flex items-center gap-1 rounded-tag border px-2 py-0.5 font-medium', due.overdue ? 'border-destructive/40 bg-destructive/10 font-semibold text-destructive' : 'text-foreground']}
 						data-testid="seat-deadline"
 						data-overdue={due.overdue}
 					>

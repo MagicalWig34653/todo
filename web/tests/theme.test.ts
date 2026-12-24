@@ -1,32 +1,4 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { ACCENT_PRESETS, accentTokens, contrast, normalizeHex } from '../src/lib/theme/accent';
-
-describe('accent helpers', () => {
-	it('keeps ink readable on the raised dark surfaces too (card, popover), not only on the page background', () => {
-		// card = oklch(0.18) is about #111114, popover = oklch(0.21) about #1c1c20 (src/routes/layout.css); small accent text sits on them
-		for (const p of ACCENT_PRESETS) {
-			const t = accentTokens(p.hex, true);
-			expect(contrast(t.ink, '#1c1c20'), p.id).toBeGreaterThanOrEqual(4.5);
-			expect(contrast(t.ink, '#111114'), p.id).toBeGreaterThanOrEqual(4.5);
-		}
-	});
-	it('normalises hex input', () => {
-		expect(normalizeHex('#ABC')).toBe('#aabbcc');
-		expect(normalizeHex(' #2563EB ')).toBe('#2563eb');
-		expect(normalizeHex('2563eb')).toBeNull();
-		expect(normalizeHex('#12345')).toBeNull();
-	});
-	it('keeps ink readable and foreground legible for every preset in both schemes', () => {
-		for (const p of ACCENT_PRESETS) {
-			for (const dark of [false, true]) {
-				const t = accentTokens(p.hex, dark);
-				expect(contrast(t.ink, dark ? '#09090b' : '#ffffff')).toBeGreaterThanOrEqual(4.5);
-				expect(contrast(t.primary, t.foreground)).toBeGreaterThanOrEqual(4.5);
-			}
-		}
-	});
-});
-
 function fakeDom() {
 	const store = new Map<string, string>();
 	vi.stubGlobal('localStorage', {
@@ -84,29 +56,13 @@ describe('theme store', () => {
 		const { theme, dom } = await load(server('system', 'blue', 'subtle', 0));
 		theme.init();
 		theme.setMode('dark');
-		theme.setGlow('strong');
 		theme.setTransparency('reduced');
 		expect(dom.store.get('todo.theme')).toBe('dark');
-		expect(dom.store.get('todo.glow')).toBe('strong');
 		expect(dom.store.get('todo.transparency')).toBe('reduced');
 		expect(dom.classes.has('dark')).toBe(true);
-		expect(document.documentElement.dataset.glow).toBe('strong');
 		expect(document.documentElement.dataset.transparency).toBe('reduced');
-		expect(theme.setCustomAccent('nope')).toBe(false);
-		expect(theme.setCustomAccent('#AA0000')).toBe(true);
-		expect(dom.store.get('todo.accent')).toBe('#aa0000');
-		expect(dom.props.get('--ui-accent')).toBe('#aa0000');
 	});
 
-	it('moves a cached former default orange to the new one and paints it through the token', async () => {
-		const { theme, dom } = await load(server('system', 'orange', 'subtle', 0));
-		dom.store.set('todo.accent', '#ff4f1f');
-		dom.store.set('todo.accentId', 'orange');
-		theme.init();
-		expect(theme.accentId).toBe('orange');
-		expect(theme.accent).toBe('#ff6a1a');
-		expect(dom.props.get('--ui-accent')).toBe('var(--accent-default)');
-	});
 
 	it('offers cream as a light design of its own', async () => {
 		const { theme, dom } = await load(server('cream', 'blue', 'subtle'));
@@ -120,25 +76,17 @@ describe('theme store', () => {
 		expect(dom.classes.has('cream')).toBe(false);
 	});
 
-	it('does not push the former blue default as a choice of the person', async () => {
-		const { theme, dom } = await load(server('system', 'orange', 'subtle', 0));
-		dom.store.set('todo.accent', '#2563eb');
-		dom.store.set('todo.accentId', 'blue');
-		dom.store.set('todo.prefsOwner', 'u1');
-		await theme.reconcile('u1');
-		expect(calls.some((c) => c.method === 'PUT')).toBe(false);
-		expect(theme.accent).toBe('#ff6a1a');
-	});
-
-	it('adopts the account values when nothing is pending', async () => {
-		const { theme, dom } = await load(server('dark', 'teal', 'off'));
+	it('ignores an accent or glow stored in the account: both are fixed', async () => {
+		const { theme, dom } = await load(server('dark', 'teal', 'strong'));
 		await theme.reconcile('u1');
 		expect(theme.mode).toBe('dark');
-		expect(theme.accentId).toBe('teal');
-		expect(theme.glow).toBe('off');
-		expect(dom.store.get('todo.accent')).toBe('#0d9488');
+		expect(dom.props.size).toBe(0);
+		expect(document.documentElement.dataset.glow).toBeUndefined();
 		expect(theme.sync).toBe('saved');
 		expect(calls.some((c) => c.method === 'PUT')).toBe(false);
+		theme.setMode('light');
+		await vi.waitFor(() => expect(calls.some((c) => c.method === 'PUT')).toBe(true));
+		expect(calls.find((c) => c.method === 'PUT')!.body).toEqual({ version: 1, appearance: { colorScheme: 'light', accent: 'orange', glow: 'off' } });
 	});
 
 	it('pushes a customised local cache to an account that never stored anything', async () => {
@@ -177,7 +125,7 @@ describe('theme store', () => {
 			setItem: () => { throw new Error('blocked'); },
 			removeItem: () => { throw new Error('blocked'); }
 		});
-		expect(() => { theme.init(); theme.setGlow('medium'); }).not.toThrow();
-		expect(theme.glow).toBe('medium');
+		expect(() => { theme.init(); theme.setMode('dark'); }).not.toThrow();
+		expect(theme.mode).toBe('dark');
 	});
 });

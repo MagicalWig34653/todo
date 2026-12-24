@@ -4,7 +4,8 @@ import Vapor
 /// One business path for REST and MCP. The snapshot belongs to the account that writes it; team members see a filtered
 /// copy (ADR 0049, SeatsSharing.swift). Texts are user data: filtered, single line, truncated; never logged.
 struct SeatsService: Sendable {
-    static let maxSeats = 24
+    /// Safety bound only (card 7BBD6482): every seat of the Brain gets a figure, so there is no display limit.
+    static let maxSeats = 500
     static let maxQueue = 24
     static let queueTypes = ["folge", "wartet", "rechenlauf", "pruefung"]
     static let wishActions = ["startNow", "moveFirst"]
@@ -309,14 +310,16 @@ struct SeatsService: Sendable {
             return SeatVerdict(kind: kind, text: try? text(o["text"], max: 120), since: try? date(o["since"]))
         }
         // The orchestrator's form: its text is the whole marker ("wartet: Rechenlauf", "hängt seit 21:40") and its since is the
-        // time of the evaluation. Keep only whom a waiting seat waits for; "hängt seit" then comes from lastSign.
+        // time of the evaluation. Keep only whom a waiting seat waits for; "hängt seit" then comes from lastSign. When the wait
+        // began comes separately as `waitingSince` (1.9.0).
         guard case .string(let code)? = o["code"], let kind = verdictCodes[code] else { return nil }
         var on: String? = nil
         if kind == "waiting", let t = (try? text(o["text"], max: 120)) ?? nil {
             let rest = t.replacingOccurrences(of: #"^wartet( berechtigt)?(:| auf)?\s*"#, with: "", options: .regularExpression)
             on = rest.isEmpty ? nil : rest
         }
-        return SeatVerdict(kind: kind, text: on, since: nil)
+        let began = kind == "waiting" || kind == "idle" ? (try? date(o["waitingSince"])) ?? nil : nil
+        return SeatVerdict(kind: kind, text: on, since: began)
     }
 
     private static func history(_ value: JSONValue?) -> [String]? {

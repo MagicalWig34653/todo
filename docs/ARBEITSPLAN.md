@@ -1,12 +1,16 @@
 # Arbeitsplan
 
+## Checkpoint 23.12.2026 – Schnellerer Server (`0192C7E4`, f-a3a0b527)
+
+PR #302: gzip-Stufe 1, schlankes Board, Galerie mit Vorschaubildern, Schranke vor dem Push. Zahlen: `docs/belege/server-speed/README.md`. Nächste Schritte: Übersichten zwischenspeichern, WebP-Vorschaubilder, danach die Obergrenzen in `scripts/perf-e2e.py` senken. Kein Deploy.
+
 ## Checkpoint 23.12.2026 – Politurrunde: zuerst das Board (`3B035C44`, f-df12ddf4)
 
-Board, Projektkopf, Seitenleiste und Handy-Leiste folgen dem Entwurf `v3-board-grey`/`ios-app-4`. Nächster Schritt nach Linos Ja: die übrigen Seiten gegen den Katalog vergleichen, dabei `ui-accent` in `tabs`, `switch`, `dial`, Kalender und Pipeline auf die Farbregel umstellen und den braunen Seitenstreifen in „Jetzt“ entfernen.
+Board, Projektkopf, Seitenleiste und Handy-Leiste folgen dem Entwurf `v3-board-grey`/`ios-app-4`. Nächster Schritt nach Linos Ja: die übrigen Seiten gegen den Katalog vergleichen, dabei `ui-accent` in `tabs`, `switch`, `dial`, Kalender und Pipeline auf die Farbregel umstellen. Die Befunde der ersten Abnahme sind mit PR #304 bearbeitet; offen bleibt Akzentauswahl und Leuchteffekt (PR #298, `92A55DE9`).
 
 ## Checkpoint 23.12.2026 – Abnahme-Nacharbeit Übersicht (`6D4BB1C9`, f-5a71eaa0)
 
-Befunde 1–12 der Abnahme bearbeitet (siehe STATUS, 22.12. „Übersicht im v2-Design“). Lokal grün: svelte-check, vitest, Build, gefilterte Swift-Tests, E2E der betroffenen Specs. Nächster Schritt: PR, CI, Merge; volle E2E auf `main` abwarten; Review durch Lino (Handy-Leiste mit fünf Plätzen). Kein Deploy.
+Befunde 1–12 der Abnahme bearbeitet (siehe STATUS, 22.12. „Übersicht im v2-Design“). Lokal grün: svelte-check, vitest, Build, gefilterte Swift-Tests, E2E der betroffenen Specs. PR #291 gemergt (`ffd650ca`), kein Deploy. E2E bei GitHub (Image `sha-8a79467`): `dashboard` 8/8 grün; rot `sidebar-floating` (Bewegung der Menüzeile, 2 statt 1 px, Lauf 51411845804) und `passkey-flow` (Kartenseitenleiste). Beide genauso rot ohne diesen Auftrag (`64f16dfb`, Lauf 51414328901). Voller E2E-Lauf auf `main` fehlt. Danach Review durch Lino (Handy-Leiste mit fünf Plätzen).
 
 ## Checkpoint 22.12.2026 – „Für dich“ im neuen Design (`5ED46CE1`, f-b9cde45b)
 

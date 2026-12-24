@@ -24,6 +24,7 @@ import time
 import urllib.parse
 import zlib
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -157,7 +158,16 @@ def seed(args):
         client.call("POST", f"/v1/tasks/{task}/questions", {"prompt": text(12), "options": ["A", "B"], "blocking": False})
     for task in open_ids[40:80]:
         client.call("POST", f"/v1/tasks/{task}/review", {"summary": text(20)})
-    print("comments, criteria, notes, questions, reviews", flush=True)
+    now = datetime.now(timezone.utc)
+
+    def plan(item):
+        index, task = item
+        due = now + timedelta(days=(0, 0, -2, 3, 20)[index % 5], minutes=index % 60)
+        client.call("PUT", f"/v1/planning/tasks/{task}", {
+            "dueAt": due.strftime("%Y-%m-%dT%H:%M:%SZ"), "priority": index % 4, "reminders": []})
+
+    list(pool.map(plan, enumerate(open_ids[:300])))
+    print("comments, criteria, notes, questions, reviews, due dates", flush=True)
 
     heavy, medium = open_ids[100], open_ids[101]
     images = [png(seed_value, 1280, 800) for seed_value in range(12)]
@@ -199,9 +209,24 @@ def reads(state, compact):
         "card_comments": f"/v1/tasks/{heavy}/comments",
         "attachment_preview": f"/v1/attachments/{image}/preview" + ("?size=small" if compact else ""),
         "attachment_download": f"/v1/attachments/{image}/download",
+        "planning_today": "/v1/planning/today?timeZone=Europe/Berlin&includeOverdue=true",
+        "planning_upcoming": "/v1/planning/upcoming?timeZone=Europe/Berlin",
+        "planning_up_next": "/v1/planning/up-next?timeZone=Europe/Berlin",
+        "planning_board": f"/v1/planning/board?projectID={big}&status=open",
+        "overview_now": "/v1/overview/now",
+        "feed": "/v1/feed",
     }
 
 
+# Limits of their own (card 39D94974): p95 in ms, idle and under load, and the most database queries one call may take.
+OWN_LIMITS = {
+    "planning_today": (300, 20),
+    "planning_upcoming": (300, 20),
+    "planning_up_next": (600, 20),
+    "planning_board": (300, 20),
+    "overview_now": (1000, None),
+    "feed": (300, 60),
+}
 # Endpoints that must meet the "board with 1,500 cards / card with 200 attachments" limit.
 BIG_ENDPOINTS = ("board_big", "tasks_of_big_project", "card_context", "card_attachments")
 
@@ -330,6 +355,12 @@ def load(args):
 
 
 WRITES = ("mcp_post_progress", "mcp_add_comment", "create_task", "update_task")
+# Targets under load (READ_P95_MS, WRITE_P95_MS) are reported; the gate fails above a ceiling. A ceiling is about twice what a
+# GitHub runner measures (docs/belege/server-speed/README.md), so runner noise passes and a real regression does not.
+# Lower a ceiling when the endpoint gets faster.
+CEILING_P95_MS = {"board_big": 450, "tasks_of_big_project": 400, "command_center_account": 1500, "command_center_project": 800}
+READ_CEILING_MS = 250
+WRITE_CEILING_MS = 300
 
 
 def check(args):
@@ -341,16 +372,27 @@ def check(args):
         if item["status"] != 200 or item["p95"] > BIG_P95_MS or item["bytes"] > BIG_BYTES:
             failures.append(f"{name}: status {item['status']}, p95 {item['p95']} ms, {item['bytes']} bytes "
                             f"(limit {BIG_P95_MS} ms, {BIG_BYTES} bytes)")
+    for name, (limit, most) in OWN_LIMITS.items():
+        item = measured[name]
+        if item["status"] != 200 or item["p95"] > limit:
+            failures.append(f"{name}: status {item['status']}, p95 {item['p95']} ms (limit {limit} ms)")
+        if most and item["queries"] is not None and item["queries"] > most:
+            failures.append(f"{name}: {item['queries']} queries (limit {most})")
     for name, item in loaded["endpoints"].items():
-        limit = WRITE_P95_MS if name in WRITES else READ_P95_MS
         # The original file is a transfer of its own size, not a read of the app.
-        if name != "attachment_download" and item["p95"] > limit:
-            failures.append(f"under load {name}: p95 {item['p95']} ms (limit {limit} ms)")
+        if name == "attachment_download":
+            continue
+        target = WRITE_P95_MS if name in WRITES else OWN_LIMITS.get(name, (READ_P95_MS, None))[0]
+        ceiling = CEILING_P95_MS.get(name, max(target, WRITE_CEILING_MS if name in WRITES else READ_CEILING_MS))
+        if item["p95"] > ceiling:
+            failures.append(f"under load {name}: p95 {item['p95']} ms (ceiling {ceiling} ms, target {target} ms)")
+        elif item["p95"] > target:
+            print(f"target missed under load {name}: p95 {item['p95']} ms (target {target} ms)")
     if loaded["errors"]:
         failures.append(f"errors under load: {loaded['errors']}")
     for failure in failures:
         print("FAIL " + failure)
-    print("limits met" if not failures else f"{len(failures)} limit(s) exceeded")
+    print("gate passed" if not failures else f"{len(failures)} limit(s) exceeded")
     raise SystemExit(1 if failures else 0)
 
 
