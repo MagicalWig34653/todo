@@ -86,6 +86,16 @@ final class ResponseDeliveryTests: AttachmentTestBase {
         XCTAssertTrue(rows.allSatisfy { $0["description"] as? String == "" })
         XCTAssertEqual(slim.headers.first(name: "X-Done-Total"), "5")
 
+        // The project page shows two lines of the description: `excerpt` keeps the first 200 characters.
+        let long = try XCTUnwrap(stored)
+        long.details = String(repeating: "ä", count: 201)
+        try await long.save(on: t.app.db)
+        let short = try await get(t, base + "&compact=true&excerpt=true&doneLimit=2", token: a)
+        let previews = try XCTUnwrap(try short.json() as? [[String: Any]]).compactMap { $0["description"] as? String }
+        XCTAssertEqual(previews.sorted(), ["text", "text", String(repeating: "ä", count: 200)])
+        let unknown = try await get(t, base + "&excerpt=yes", token: a)
+        XCTAssertEqual(unknown.status, .badRequest)
+
         let page = try await get(t, base + "&status=done&limit=2&offset=4", token: a)
         let last = try XCTUnwrap(try page.json() as? [[String: Any]])
         XCTAssertEqual(last.map { $0["title"] as? String }, ["done 0"])

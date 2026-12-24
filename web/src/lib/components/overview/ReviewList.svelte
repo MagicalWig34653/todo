@@ -170,7 +170,6 @@
 				<Button
 					variant={filter === 'all' ? 'secondary' : 'outline'}
 					size="sm"
-					class="rounded-full"
 					aria-pressed={filter === 'all'}
 					data-testid="review-filter-all"
 					onclick={() => (filter = 'all')}>{t('cc.review.filter.all', { count: open.length })}</Button
@@ -178,7 +177,6 @@
 				<Button
 					variant={filter === 'brain' ? 'secondary' : 'outline'}
 					size="sm"
-					class="rounded-full"
 					aria-pressed={filter === 'brain'}
 					data-testid="review-filter-brain"
 					onclick={() => (filter = 'brain')}>{t('cc.review.filter.brain', { count: brainCount })}</Button

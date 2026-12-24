@@ -1441,6 +1441,8 @@ Teilweise ersetzt durch „23.12.2026: Board und Rahmen nach dem Entwurf (Karte 
 - Nachbesserung nach der Abnahme (23.12.2026): Eine Antwort oder Entscheidung gilt ab dem Abschicken (`noteSending` in `handled.ts`), bei Ablehnung des Servers wird die Marke zurückgenommen. Seiten, die schon gezeichnet sind („Jetzt“, Übersicht, Board), lesen über `withoutHandled` und ziehen von selbst nach. Der auf dem Gerät gespeicherte Zähler ist der angezeigte, nicht der zuletzt geholte.
 - Messregel: Ein „erster Aufruf“ zählt nur nach `forgetPages` (nichts auf dem Gerät, nichts im Speicher).
 - Nachlade-Schritt der Listen 30 statt 60: 60 Zeilen auf einmal kosteten am gedrosselten Handy 233 bis 267 ms in einem Einzelbild (Grenze 250), mit 30 gemessen 200 bis 233.
+- Zweite Nachbesserung (24.12.2026): Ein Zähler, der abgefragt wurde, während eine Antwort unterwegs war, wird verworfen und nach der Bestätigung neu geholt. Grund: Er kann die Antwort schon enthalten, dann würde sie doppelt abgezogen.
+- „Jetzt“ liest die sichtbaren wartenden Karten samt Fragetext vor, damit „Antworten“ ein gefülltes Fenster öffnet.
 
 ## 23.12.2026: Fortschritt der geöffneten Karte steht unter dem Titel (Abnahme f-fbca1082)
 
@@ -1503,6 +1505,14 @@ Die Fortschrittsstriche standen unten in „Details“ und am Handy hinter „We
   derzeit kein Image mehr heraus, auch kein Fehler-Fix. Obergrenzen senken, sobald ein Endpunkt schneller ist.
 - gzip-Stufe 1 statt 6: bei 1,9 MB JSON 7 statt 35 ms, 349 statt 243 kB.
 
+## 24.12.2026: Projektseite lädt nur die letzten erledigten Karten; WebP über libwebp (Karte 0192C7E4, f-a3a0b527)
+
+- Liste und Board der Projektseite nutzen `doneLimit=50`; die Liste dazu `compact=true&excerpt=true` für die zwei Vorschauzeilen.
+  Board-Karten zeigen keine Beschreibung, `withDescriptions` entfällt. Wird die volle Spalte gebraucht (Verschieben, Filter
+  „Meine“), lädt die Seite alles, weil die Position beim Verschieben alle Karten zählt.
+- WebP wird mit libwebp dekodiert (SwiftPM `SDWebImage/libwebp-Xcode`, BSD-3), Verkleinern und JPEG wie bisher mit stb.
+  Ein eigener Decoder-Bestand im Repository oder eine Systembibliothek wäre mehr Pflege. EXIF-Drehung in WebP wird nicht gelesen.
+
 ## 23.12.2026: Auslieferung, Verbindungen und schlanke Listen (Karte 0192C7E4, f-a3a0b527)
 
 - `DB_CONNECTIONS` (Vorgabe 32 je Replikat, auf die Event-Loops verteilt, mindestens 1 je Loop). Vorher 1 je Loop (Fluent-Standard). Grund: 3 Replikate × 32 = 96 liegt unter `max_connections` 151.
@@ -1541,6 +1551,8 @@ Die Fortschrittsstriche standen unten in „Details“ und am Handy hinter „We
 - Grund: Auf den geprüften Bildern (cb7d4865) war die gewählte Taste in den Umschaltern eine Pille (`rounded-xl` auf 38 px). Das hat die Board-Politur (PR #290) im gemeinsamen Tasten-Baustein schon auf 12 px bzw. 11 px gesetzt; übrig waren die kleinen Pillen, die jede Stelle selbst zeichnete.
 - Auch die markierten Zeilen der Seitenleiste (Navigation, Projekte) waren Pillen (`rounded-xl` = 19,6 px auf 42 px) und nehmen jetzt den Tastenradius 0.75rem.
 
+- Nachtrag 24.12.2026 (f-4bffebf2): Die Filter der Review-Liste und der Pipeline, der Stau-Knopf und das gemeinsame Auswahlfeld waren noch Pillen; sie haben jetzt die Ecken der Tasten. Eingabefelder bleiben, wie sie sind (Auftrag f-4bffebf2). Der Regeltest liest zusätzlich jedes `<Button>` ganz, weil dort der Abstand aus dem Baustein kommt: Tasten mit Beschriftung dürfen den Radius nicht zur Pille überschreiben (Symboltasten dürfen rund sein).
+
 ## 24.12.2026: Linos Anmerkungen zu EFFE3B3A gelten als erledigt, Umbau nicht gebaut (f-ec250545)
 
 - Technisch entschieden: Die Leiste oben und die untere Leiste bleiben wie in `main`. Ein fertiger Umbau (Kopf ganz weg, Assistent, „+“ und Konto unten; Commit `9db290a3`) ist zurückgenommen.
@@ -1556,6 +1568,7 @@ Die Fortschrittsstriche standen unten in „Details“ und am Handy hinter „We
 - Bestätigt (Lino 23.12.2026, Kartentext): Der Schieber ersetzt das Auswahlfeld. Links Holen, Mitte Überspringen, rechts Hochladen, Überschreiben oder Löschen; ein kleiner Punkt heißt „geht bei dieser Datei nicht“. Farbe nur am gewählten Zeichen und beim Darüberfahren.
 - Ausnahme zu „Kein Orange auf der Deploy-Seite“: Konflikt (Ausrufezeichen und das Wort) ist laut Karte orange, im hellen Design dunkler (`--conflict-text`).
 - Technisch entschieden: kein zweiter Schalter, sondern `ui/segmented` um Zeichen, Farbton und leere Plätze erweitert; Zeichen in `ui/dot-glyph` (7×7, wie Toddler-Katalog). Farben als `--action-*` in `tokens.css`.
+- Nachbesserung nach der Abnahme (24.12.2026): In den Zeilen des Vergleichs steht der Stand wie in der Vorlage als kleines farbloses Wort über dem Dateinamen, farbig nur „Konflikt“; Verlauf und Freigabe behalten ihre Marken. Der Fokusrahmen bleibt wie überall in der App in Textfarbe statt Orange wie in der Vorlage (Grund: „Orange nur für die Sprechtaste“, Lino 23.12.).
 - Am Handy steht die gewählte Aktion klein unter dem Schieber (Vorschlag der Karte). Die Tabellenkarte schneidet nicht mehr ab, damit die Beschreibung am Zeichen sichtbar bleibt.
 
 ## 23.12.2026: Kalender-Monat: Raster ab 1280 px, „heute“ im Blick (Karte 06072E95, f-51ea3e18)

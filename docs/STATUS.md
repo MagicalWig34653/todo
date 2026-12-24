@@ -11,7 +11,16 @@
 ## 23.12.2026: Deploy-Vergleich mit Schieber statt Auswahlfeld (Karte `767067B2`, f-1ba1c138; Branch `brain/deploy-slider-767067b2`, kein Deploy)
 
 - Je Datei ein Schieber mit Punktzeichen (`ui/segmented` + `ui/dot-glyph`), Belegung in `web/src/lib/deploy.ts` (`actionSlots`); alle bisherigen Aktionen und Rechte bleiben.
+- Nachbesserung (24.12.): Stand je Zeile wie in der Vorlage als Wort über dem Dateinamen; Beschreibung am Zeichen ab 640 px einzeilig.
 - Prüfungen: `web/tests/deploy-action-slots.test.ts`, `web/e2e/deploy-tab.spec.ts`, `component-catalog.spec.ts`, `deploy-targets.spec.ts` (echte Testserver).
+
+## 24.12.2026: Zweite Nachbesserung „Ohne Ladezeiten“ (Karte `2ECC9F8C`, Branch `brain/pwa-instant-counter-2ecc9f8c`; kein Deploy)
+
+- „Für dich“-Zähler zieht eine Antwort nur noch einmal ab (Annehmen und Wechseln, Antworten nach Neuladen).
+- „Jetzt“ liest die angezeigten wartenden Karten vor; das Fenster zeigt sofort die Frage, nach der Antwort sofort „Deine Antwort“.
+- Eine abgelehnte Antwort nennt Antwort und Frage.
+- Prüfungen: `web/tests/attentionProjects.test.ts` (vorher rot), `web/e2e/answer-in-flight.spec.ts`.
+- Offen (Entscheidung Brain): Sprünge durch `components/ui/dot-display` auf der Übersicht, Vorladen nie besuchter Reiter.
 
 ## 23.12.2026: Nachbesserung „Ohne Ladezeiten“ nach der Abnahme (Karte `2ECC9F8C`, Branch `brain/pwa-instant-fix-2ecc9f8c`; kein Deploy)
 
@@ -35,6 +44,15 @@
 - Kein neuer Oberflächencode: alle drei Anmerkungen vom 23.12. sind in `main`. Umschalter eckig (PR #290, #298), Handy-Leiste mit vier Bereichen und Suche (#290, #304; von Lino behalten, D20A6A81), die feste Leiste oben ist weg (#290, #298: der Kopf scrollt mit).
 - Prüfung: neuer Fall in `web/e2e/lists-design.spec.ts`.
 - Offen: Rückfrage, ob der mitscrollende Kopf reicht. Fertige Alternative „ganz ohne Kopf, Tasten unten“: Commit `9db290a3` (zurückgenommen).
+
+## 24.12.2026: Letzte Pillen eckig (Karte `BAF8C338`, f-4bffebf2, PR #317; kein Deploy)
+
+- Filter der Review-Liste und der Pipeline, Stau-Knopf und gemeinsames Auswahlfeld haben die Ecken der Tasten; Eingabefelder unverändert.
+- Regeltest liest jedes `<Button>` ganz (`web/tests/catalog-rules.test.ts`), neu `web/e2e/square-keys.spec.ts`; `project-head` „states“ läuft wieder im Bildermodus.
+- E2E auf GitHub (Lauf 51468273607) grün: square-keys, reviews-bulk, pipeline-overview, pipeline-layout, project-head, project-chat, assistant.
+- Bilder mit Prüfhinweis: `docs/screenshots/square-keys/`.
+- Nebenfund, nicht geändert: In der Review-Liste sieht der gewählte Filter genauso aus wie der andere (`secondary` = `outline`).
+- Nebenfund, nicht geändert (kein Knopf): Das Statusschild (`ui/status`, „Rückfrage“, „Review“) hat `rounded-lg` und sieht wie eine Pille aus, obwohl der Eintrag vom 23.12. für Statusschilder `rounded-tag` nennt.
 
 ## 23.12.2026: Pillen eckig (Karte `BAF8C338`, f-821bb849; Branch `brain/square-pill-baf8c338`, kein Deploy)
 
@@ -78,6 +96,14 @@
 - Server: `today`, `upcoming`, `up-next`, `board` mit fester Zahl von Abfragen (`PlanningToolService`), Test `PlanningQueryCountTests` (zuerst rot).
 - Offen: `GET /v1/planning/unscheduled` (Kalenderleiste) fragt weiter je Karte; eigener Auftrag.
 - Messung mit MariaDB und 2600 Karten: `docs/belege/today-queries/messung.md` („Heute“ 9,6 s vorher, 0,1 s nachher). `scripts/perf-e2e.py` misst die Endpunkte mit eigenen Grenzen; einen CI-Lauf dafür gibt es noch nicht (offen in Karte `0192C7E4`), die Abfragezahl prüft die CI über `PlanningQueryCountTests`.
+
+## 24.12.2026: Schnellerer Server, Nacharbeit der Abnahme (Karte `0192C7E4`, f-a3a0b527, PR #320; kein Deploy)
+
+- Die Projektseite holt Liste und Board schlank (`compact=true`, Liste mit `excerpt=true` = erste 200 Zeichen, `doneLimit=50`,
+  `web/src/lib/projectLoad.ts`). Ältere erledigte Karten kommen über „N weitere erledigte anzeigen“, beim Filter „Meine“ und vor
+  dem Verschieben in eine Spalte, der welche fehlen. Kopfzeile und Spaltenzähler rechnen sie mit.
+- WebP-Anhänge bekommen Vorschaubilder (libwebp, `licenses/libwebp`).
+- Offen: Leseziele unter Last (Board, Liste, Übersichten), Frage zur Folgekarte liegt beim Brain.
 
 ## 23.12.2026: Schnellerer Server, Schritt 2: Schranke und Nacharbeit (Karte `0192C7E4`, f-a3a0b527, PR #302; kein Deploy)
 

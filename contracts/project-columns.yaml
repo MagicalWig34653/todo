@@ -91,10 +91,11 @@ paths:
     get:
       operationId: getProjectBoard
       summary: Board eines Projekts (Spalten mit geordneten Aufgaben)
-      description: '1.1.0 (Karte 0192C7E4, additiv): compact=true liefert description leer; doneLimit=N lässt je Liste nur die
+      description: '1.1.0 (Karte 0192C7E4, additiv): compact=true liefert description leer (mit excerpt=true deren erste 200 Zeichen); doneLimit=N lässt je Liste nur die
         N zuletzt geänderten erledigten Aufgaben stehen, die Gesamtzahl steht in columns[].doneTotal bzw. unassignedDoneTotal.'
       parameters:
       - {name: compact, in: query, required: false, schema: {type: boolean}}
+      - {name: excerpt, in: query, required: false, schema: {type: boolean}}
       - {name: doneLimit, in: query, required: false, schema: {type: integer, minimum: 0, maximum: 500}}
       responses:
         '200': {description: Erfolgreich, content: {application/json: {schema: {$ref: '#/components/schemas/BoardResponse'}}}}

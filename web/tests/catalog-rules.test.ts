@@ -212,6 +212,37 @@ describe('no pills', () => {
 		);
 		expect(pills).toEqual([]);
 	});
+	// A button gets its padding from the component, so the line rule above cannot see it: read the whole tag.
+	const tags = (source: string, name: string) =>
+		[...source.matchAll(new RegExp(`<${name}(?![\\w-])`, 'g'))].map((match) => {
+			let depth = 0;
+			let quote = '';
+			let end = match.index + match[0].length;
+			for (; end < source.length; end++) {
+				const c = source[end];
+				if (quote) quote = c === quote ? '' : quote;
+				else if (c === '"' || c === "'" || c === '`') quote = c;
+				else if (c === '{') depth++;
+				else if (c === '}') depth--;
+				else if (c === '>' && !depth) break;
+			}
+			return { text: source.slice(match.index, end + 1), line: source.slice(0, match.index).split('\n').length };
+		});
+	it('no button with a label overrides the corner radius into a pill', () => {
+		// Round keys (icon sizes) may be circles. A grown key (h-auto) is tall enough for a large radius, never for a full one.
+		const pills = all.flatMap((f) =>
+			tags(read(f), 'Button')
+				.filter(({ text }) => !/\ssize="icon[\w-]*"/.test(text))
+				.filter(({ text }) => (/\bh-auto\b/.test(text) ? /rounded-(full|3xl|4xl)\b/ : /rounded-(full|xl|2xl|3xl|4xl)\b/).test(text))
+				.map(({ line }) => `${f}:${line}`)
+		);
+		expect(pills).toEqual([]);
+	});
+	it('the select has the radius of the keys', () => {
+		const select = read('lib/components/ui/select/select.svelte');
+		expect(select).toContain('rounded-[0.75rem]');
+		expect(select).not.toContain('rounded-xl');
+	});
 	it('the badge takes the shared radius', () => {
 		const badge = read('lib/components/ui/badge/badge.svelte');
 		expect(badge).toContain('rounded-tag');

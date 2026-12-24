@@ -37,4 +37,36 @@ describe('sidebar counters after answering', () => {
 		workspace.setAttention(null);
 		workspace.projectsLoaded = workspace.tasksLoaded = false;
 	});
+
+	// Counters asked while an answer was on its way may or may not contain it: taking it off again counted it twice.
+	const counters = (n: number) => ({ openQuestions: n, pendingReviews: 0, concerningByProject: [{ projectID: 'p1', questions: n, reviews: 0, blocking: 0 }] }) as unknown as CommandSummary;
+	const shown = () => [workspace.attention?.openQuestions, workspace.attention?.concerningByProject?.[0].questions];
+
+	it.each([
+		['asked before the tap, served after the answer', true, 5],
+		['asked between tap and confirmation, served before the answer', false, 6]
+	])('counts an answer once: %s', async (_name, beforeTap, served) => {
+		workspace.setAttention(counters(6));
+		await vi.advanceTimersByTimeAsync(1);
+		const early = beforeTap ? workspace.attentionReader() : null;
+		await vi.advanceTimersByTimeAsync(1);
+		let confirm = (_ok: boolean) => {};
+		const run = settle.run(`question:once-${beforeTap}`, 'Beantwortet', () => new Promise<boolean>((r) => (confirm = r)), undefined, 'p1');
+		await vi.advanceTimersByTimeAsync(1);
+		const take = early ?? workspace.attentionReader();
+		await vi.advanceTimersByTimeAsync(CONFIRM_MS + COLLAPSE_MS);
+		expect(shown()).toEqual([5, 5]);
+		take(counters(served));
+		expect(shown()).toEqual([5, 5]);
+		confirm(true);
+		await vi.advanceTimersByTimeAsync(COLLAPSE_MS);
+		await run;
+		expect(shown()).toEqual([5, 5]);
+		// Asked after the confirmation: the server's number as it is.
+		await vi.advanceTimersByTimeAsync(1);
+		workspace.attentionReader()(counters(5));
+		expect(shown()).toEqual([5, 5]);
+		settle.forget(`question:once-${beforeTap}`);
+		workspace.setAttention(null);
+	});
 });

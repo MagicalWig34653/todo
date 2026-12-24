@@ -10,6 +10,7 @@
 	import { parseQuickAdd } from '#lib/quickAdd.js';
 	import { createQuickTask } from '#lib/quickAddCreate.js';
 	import { firstOf, nearEnd, PAGE } from '#lib/longList.js';
+	import { hiddenInColumn } from '#lib/projectLoad.js';
 	import TaskLine from './TaskLine.svelte';
 	import EmptyState from './app/EmptyState.svelte';
 	import CardSkeleton from './app/CardSkeleton.svelte';
@@ -25,12 +26,15 @@
 		/** The first load failed: show no placeholder. */
 		failed?: boolean;
 		reload: () => Promise<void>;
+		/** Finished cards the server left out (only counted when finished ones are shown). */
+		moreDone?: number;
+		loadAll?: () => Promise<void>;
 		/** Replaces the empty-list message while a filter is active (shown with own columns too). */
 		emptyTitle?: string;
 		/** A card was added through a quick-add line (told before the reload). */
 		oncreated?: (taskID: string) => void;
 	}
-	let { project, tasks, board, display, loaded, failed = false, reload, emptyTitle, oncreated }: Props = $props();
+	let { project, tasks, board, display, loaded, failed = false, reload, emptyTitle, oncreated, moreDone = 0, loadAll }: Props = $props();
 
 	let addTitles = $state<Record<string, string>>({});
 	/** Lines drawn per group so far (`longList`). */
@@ -43,6 +47,15 @@
 	const shown = $derived(display.showDone ? tasks : tasks.filter((x) => x.status !== 'done'));
 	const groups = $derived(groupTasks(shown, display.grouping, board?.mode === 'columns' ? board.columns : [], display.sort));
 	const realColumns = $derived(board?.mode === 'columns');
+
+	/** Lines of a group including the finished cards left out; where the group cannot be known, "12+". */
+	function groupCount(group: (typeof groups)[number]) {
+		if (moreDone === 0) return group.tasks.length;
+		if (display.grouping !== 'column' || !board || !realColumns) return `${group.tasks.length}+`;
+		const column = board.columns.find((c) => c.id === group.columnID);
+		const total = column ? column.doneTotal : board.unassignedDoneTotal;
+		return group.tasks.length + hiddenInColumn({ tasks: group.tasks, doneTotal: total });
+	}
 
 	async function after(action: () => Promise<unknown>) {
 		const ok = await attempt(action, reload);
@@ -94,7 +107,7 @@
 				<h3 class="label-mono flex items-center gap-2 pb-1">
 					{#if group.color}<span class="size-2.5 rounded-full" style:background={group.color} aria-hidden="true"></span>{/if}
 					{group.title ?? t(group.titleKey as MessageKey)}
-					<span data-tabular>{group.tasks.length}</span>
+					<span data-tabular>{groupCount(group)}</span>
 				</h3>
 			{/if}
 			<ul class="flex flex-col gap-2">
@@ -114,6 +127,12 @@
 			{/if}
 		</div>
 	{/each}
+
+	{#if moreDone > 0 && loadAll}
+		<div class="flex justify-center">
+			<Button variant="ghost" size="sm" onclick={() => void attempt(loadAll)} data-testid="more-done">{t('project.moreDone', { count: moreDone })}</Button>
+		</div>
+	{/if}
 
 	<!-- Not while the placeholder stands in for the cards: the row would jump out of the screen when they arrive (phone CLS). -->
 	{#if (loaded || failed) && (!realColumns || display.grouping !== 'column')}
