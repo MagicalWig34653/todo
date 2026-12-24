@@ -18,6 +18,27 @@ final class ModelPropertyListTests: XCTestCase {
             XCTAssertEqual(model.properties.map { ObjectIdentifier($0 as AnyObject) },
                            reflected.map { ObjectIdentifier($0 as AnyObject) },
                            "\(type(of: model))")
+            // The hand-written `output(from:)` has to read every column as well.
+            let recorder = KeyRecorder()
+            XCTAssertNoThrow(try model.output(from: recorder))
+            XCTAssertEqual(recorder.keys, type(of: model).keys, "\(type(of: model))")
         }
     }
+}
+
+/// Notes which columns a model asks for and pretends none is there, so nothing is decoded.
+private final class KeyRecorder: DatabaseOutput, @unchecked Sendable {
+    var keys: [FieldKey] = []
+    var description: String { "KeyRecorder" }
+
+    func schema(_ schema: String) -> any DatabaseOutput { self }
+
+    func contains(_ key: FieldKey) -> Bool {
+        keys.append(key)
+        return false
+    }
+
+    func decodeNil(_ key: FieldKey) throws -> Bool { true }
+
+    func decode<T: Decodable>(_ key: FieldKey, as type: T.Type) throws -> T { throw FluentError.missingField(name: key.description) }
 }

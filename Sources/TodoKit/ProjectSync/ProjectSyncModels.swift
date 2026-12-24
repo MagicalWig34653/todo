@@ -59,6 +59,14 @@ final class ProjectRepositoryBinding: Model, @unchecked Sendable {
             _lastSyncedByLabel, _lastRepoRef, _lastSummary, _version, _createdAt, _updatedAt
         ]
     }
+    func output(from output: any DatabaseOutput) throws {
+        try _id.output(from: output); try _projectID.output(from: output); try _ownerID.output(from: output);
+        try _repoKey.output(from: output); try _staleAfterDays.output(from: output);
+        try _lastSyncedAt.output(from: output); try _lastSyncedByType.output(from: output);
+        try _lastSyncedByLabel.output(from: output); try _lastRepoRef.output(from: output);
+        try _lastSummary.output(from: output); try _version.output(from: output); try _createdAt.output(from: output);
+        try _updatedAt.output(from: output);
+    }
     init(id: UUID? = nil, projectID: UUID, ownerID: UUID, repoKey: String, staleAfterDays: Int) {
         self.id = id; self.projectID = projectID; self.ownerID = ownerID; self.repoKey = repoKey
         self.staleAfterDays = staleAfterDays; version = 1

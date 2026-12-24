@@ -24,6 +24,10 @@ final class TeamMembership: Model, Content, @unchecked Sendable {
     @Field(key: "accepted") var accepted: Bool
     init() {}
     var properties: [any AnyProperty] { [_id, _teamID, _userID, _isAdmin, _accepted] }
+    func output(from output: any DatabaseOutput) throws {
+        try _id.output(from: output); try _teamID.output(from: output); try _userID.output(from: output);
+        try _isAdmin.output(from: output); try _accepted.output(from: output);
+    }
     init(teamID: UUID, userID: UUID, isAdmin: Bool = false, accepted: Bool = false) {
         self.teamID = teamID; self.userID = userID; self.isAdmin = isAdmin; self.accepted = accepted
     }
@@ -39,6 +43,10 @@ final class ProjectGrant: Model, Content, @unchecked Sendable {
     @Field(key: "role") var role: ProjectRole
     init() {}
     var properties: [any AnyProperty] { [_id, _projectID, _principalType, _principalID, _role] }
+    func output(from output: any DatabaseOutput) throws {
+        try _id.output(from: output); try _projectID.output(from: output); try _principalType.output(from: output);
+        try _principalID.output(from: output); try _role.output(from: output);
+    }
     init(projectID: UUID, principalType: String, principalID: UUID, role: ProjectRole) {
         self.projectID = projectID; self.principalType = principalType; self.principalID = principalID; self.role = role
     }
@@ -55,6 +63,10 @@ final class ProjectSharing: Model, @unchecked Sendable {
     @Field(key: "inherits") var inherits: Bool
     init() {}
     var properties: [any AnyProperty] { [_id, _projectID, _ownerType, _ownerID, _inherits] }
+    func output(from output: any DatabaseOutput) throws {
+        try _id.output(from: output); try _projectID.output(from: output); try _ownerType.output(from: output);
+        try _ownerID.output(from: output); try _inherits.output(from: output);
+    }
     init(project: Project) throws {
         projectID = try project.requireID(); ownerType = "person"; ownerID = project.ownerID; inherits = true
     }

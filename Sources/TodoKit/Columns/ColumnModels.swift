@@ -15,6 +15,11 @@ final class ProjectColumn: Model, @unchecked Sendable {
     @Field(key: "version") var version: Int
     init() {}
     var properties: [any AnyProperty] { [_id, _projectID, _name, _color, _isDone, _position, _version] }
+    func output(from output: any DatabaseOutput) throws {
+        try _id.output(from: output); try _projectID.output(from: output); try _name.output(from: output);
+        try _color.output(from: output); try _isDone.output(from: output); try _position.output(from: output);
+        try _version.output(from: output);
+    }
     init(projectID: UUID, name: String, color: String?, isDone: Bool, position: Int) {
         self.projectID = projectID; self.name = name; self.color = color; self.isDone = isDone
         self.position = position; self.version = 1
