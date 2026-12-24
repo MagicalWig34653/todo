@@ -122,6 +122,8 @@
 			next ??= await fetchCard(c);
 			if (my !== seq) return;
 			rememberView(cardKeyOf(c), next, stamp);
+			// The tiles start from this list instead of waiting for their own read.
+			if (next.ctx && next.attachments.length) rememberView(`attachments:${next.ctx.task.id}`, next.attachments, stamp);
 			kept = false;
 			// Assign only on a real change: an identical live refresh must not re-render fields people are typing into.
 			if (JSON.stringify(next) !== JSON.stringify(untrack(() => data))) data = next;
