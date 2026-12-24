@@ -198,6 +198,9 @@ for (const delay of [300, 2000]) {
 		test.setTimeout(900_000);
 		// "Für dich" is the page the app starts on: its first call is the start itself.
 		const first: Record<string, number> = { 'App-Start („Für dich“)': await freshStart('/for-you', '[data-testid="needs-you"]', delay) };
+		// The other main pages are read ahead once the start page is through (a build without that has no mark).
+		await page.locator('html[data-pages-read]').waitFor({ state: 'attached', timeout: report ? 15_000 : 60_000 }).catch((e) => { if (!report) throw e; });
+		await quiet();
 		const requests: Record<string, number> = {};
 		for (const p of PAGES.slice(1)) {
 			const before = calls;

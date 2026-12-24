@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { preloadPages } from '#lib/pagePreload.js';
+	import { PRELOAD_PAUSE_MS, preloadPages } from '#lib/pagePreload.js';
 	import { onDestroy, onMount } from 'svelte';
 	import { api, type Project } from '#lib/api.js';
 	import { t } from '#lib/i18n/index.js';
@@ -133,13 +133,20 @@
 		onDestroy(() => window.removeEventListener('popstate', pop));
 		// Rarely used views are separate chunks; once the first data is in and the browser is idle, fetch them so the first visit is instant, too.
 		const idle = (fn: () => void) => ('requestIdleCallback' in window ? window.requestIdleCallback(fn, { timeout: 4000 }) : setTimeout(fn, 1500));
-		void attempt(() => workspace.reloadAll()).then(() => idle(() => {
-			for (const load of [() => import('./NowView.svelte'), () => import('./ProjectsView.svelte'), () => import('./SettingsView.svelte'), () => import('./TeamsView.svelte'), () => import('./AgentsView.svelte'),
+		const account = auth.user?.id;
+		let readAhead: ReturnType<typeof setTimeout> | undefined;
+		void attempt(() => workspace.reloadAll()).then(async () => {
+			// The main pages are read ahead once per account: only when the first screen is through and nothing else runs.
+			await api.whenQuiet(60_000);
+			readAhead = setTimeout(() => idle(async () => {
+				// Their code too: "read ahead" means the first call needs neither.
+				await Promise.all([preloadPages(api, () => !!account && auth.user?.id === account), import('./NowView.svelte'), import('./ProjectsView.svelte')]).catch(() => undefined);
+				document.documentElement.dataset.pagesRead = 'true';
+			}), PRELOAD_PAUSE_MS);
+		}).then(() => idle(() => {
+			for (const load of [() => import('./SettingsView.svelte'), () => import('./TeamsView.svelte'), () => import('./AgentsView.svelte'),
 				() => import('./ActivityView.svelte'), () => import('./SearchView.svelte'), () => import('./CalendarView.svelte'), () => import('./SharingPanel.svelte')]) void load().catch(() => undefined);
 		}));
-		// The main pages are read ahead once per account, after the first screen and while nothing else runs.
-		const account = auth.user?.id;
-		void api.whenQuiet().then(() => idle(() => void preloadPages(api, () => !!account && auth.user?.id === account)));
 		// Central live refresh (long-poll with hints, 5 s polling as fallback): sidebar counters, lists and the badge.
 		const unsubscribe = liveRefresh.subscribe(() => workspace.refreshLive());
 		liveRefresh.onUnauthorized = () => {
@@ -153,6 +160,8 @@
 		});
 		return () => {
 			stopped = true;
+			clearTimeout(readAhead);
+			delete document.documentElement.dataset.pagesRead;
 			unsubscribe();
 			liveRefresh.stop();
 		};

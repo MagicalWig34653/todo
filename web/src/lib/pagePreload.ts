@@ -5,6 +5,9 @@ import { browserTimeZone } from './planning.js';
 import { readDashboardCenter, readDashboardFeed, readDashboardNeeds, readForYou, readProgressCounts, type ForYouShown } from './pageReads.js';
 import { rememberView, seenView, viewStamp } from './viewCache.js';
 
+/** How long the first screen is left alone after its last answer before the other pages are read. */
+export const PRELOAD_PAUSE_MS = 1_500;
+
 /**
  * Reads the main pages once, after the app start and while nothing else is going on, into `viewCache`: the first call of
  * a page shows content at once like every later one (card 2ECC9F8C). A page already kept is left alone. `current` says
