@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { inProjectMenu } from './support/project';
 import { expect, test, type Page } from './support/systemprotokolle';
 
 // Profile picture instead of initials (card B03E21B4, contract docs/PROFILBILD-API.md). Needs a fresh backend database:
@@ -146,10 +147,16 @@ test('the picture stands wherever the initials stood', async () => {
 	await page.goto(`/project/${projectID}/list`);
 	await expect(page.getByTestId('assignee-chip').getByTestId('avatar-picture').first()).toBeVisible();
 	await shots('4-list-assignee');
+	await (await inProjectMenu(page, 'share-open')).click();
+	await expect(page.getByTestId('owner-row').getByTestId('avatar-picture')).toBeVisible();
+	await shots('4b-sharing');
 	await page.goto(`/project/${projectID}/list?task=${taskID}`);
 	await expect(page.getByTestId('comment').getByTestId('avatar-picture')).toBeVisible();
 	await expect(page.getByTestId('comment-composer').getByTestId('avatar-picture')).toBeVisible();
+	await page.getByTestId('comment').scrollIntoViewIfNeeded();
 	await shots('5-card-comments');
+	await page.setViewportSize(PHONE);
+	await page.getByTestId('comment').scrollIntoViewIfNeeded();
 	await shots('5-card-comments', PHONE);
 	await page.setViewportSize(DESKTOP);
 	await page.goto('/settings');
