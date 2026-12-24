@@ -77,17 +77,27 @@ Wirkung je Schritt, einzelne Anfrage p50 (Liste / Board / Projekt / Konto): Ausg
 ohne Reflexion 53 / 47 / 145 / 316; direktes Einlesen 48 / 41 / 123 / 284; Zusammenbauen abseits des Datenbank-Threads
 42 / 35 / 112 / 249; jemalloc 41 / 34 / 102 / 220; modulübergreifende Optimierung 32 / 27 / 80 / 180.
 
-Warum die Übersichten nicht reichen: Sie rechnen bei jeder Anfrage aus allen Karten (1.500 bzw. 2.700) neu, mit 39 bzw. 56
-Abfragen. Schon eine einzelne Anfrage der Kontoübersicht dauert 180 ms. Ein Zwischenspeicher hilft unter Last nicht, weil 40
-schreibende Agenten ihn laufend ungültig machen. Nötig wäre ein Umbau: Zähler und Spalten in der Datenbank zählen oder einen
-Stand je Karte mitführen. Ob das Ziel damit erreichbar ist, ist nicht gemessen.
+Zweiter Schritt, Übersichten (PR #336): Gemessen wurde zuerst, wohin die Zeit geht (Lauf 51555199584): Karten voll als Modelle
+laden, Kennzahlen mit eigenen Abfragen und das Sortieren aller Karten, obwohl nur ein Ausschnitt ausgegeben wird. Jetzt liest
+die Übersicht je Karte nur die benötigten Spalten, rechnet die Kennzahlen aus denselben Zeilen, sortiert nur kleine Schlüssel
+und holt höchstens drei Lesungen gleichzeitig (mehr verbrauchte Verbindungen und verlangsamte die Schreibzugriffe). Antworten
+und Rechteprüfung sind unverändert, ein Zwischenspeicher kam nicht dazu.
+
+| Unter Last (Ziel 100) | Stand der Karte | nach PR #331 | nach PR #336 (Lauf 51566614597) |
+|---|---|---|---|
+| Board, 1.500 Karten | 132 | 35 / 40 | 34 |
+| Aufgabenliste großes Projekt | 216 | 55 / 68 | 55 |
+| Übersicht Projekt | 390 | 119 / 130 | 40 |
+| Übersicht Konto | 764 | 234 / 262 | 72 |
+
+Einzelne Anfrage (p50): Übersicht Konto 180 → 56 ms, Projekt 80 → 31 ms. Ein früherer Stand desselben Umbaus maß auf einem
+anderen Runner 96 (Konto) und 46 ms (Projekt) unter Last (Lauf 51563000668): Die Reserve beim Konto hängt am Runner.
 
 ## Schranke vor dem Push
 
 `docker-publish.yml` misst das gebaute amd64-Image vor jedem Push (`scripts/perf-e2e.sh`, `perf-e2e.py check`). Sie bricht ab bei:
 Board oder Karte einzeln über 150 ms oder 150 kB, Fehlern, oder unter Last (120 s) einem p95 über dem Ziel (Lesen 100, Schreiben
-150, Endpunkte mit eigener Grenze wie in der Tabelle). Ausnahme sind die beiden Übersichten: Ihr Ziel wird nur ausgegeben
-(`target missed`), abgebrochen wird über 600 (Konto) bzw. 300 ms (Projekt).
+150, Endpunkte mit eigener Grenze wie in der Tabelle). Ausnahmen gibt es keine.
 
 ## Seitenzeiten
 
