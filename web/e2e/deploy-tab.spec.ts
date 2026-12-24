@@ -58,14 +58,10 @@ async function mockServer(extra: MockRule[] = []) {
 }
 
 async function noOverflow(label: string) {
-	const w = await page.evaluate(() => ({
-		doc: document.documentElement.scrollWidth, inner: window.innerWidth,
-		// Names the outermost boxes that stick out, so a failure in CI says where to look.
-		out: [...document.querySelectorAll<HTMLElement>('body *')]
-			.filter((e) => e.getBoundingClientRect().right > window.innerWidth + 0.5 && (e.parentElement?.getBoundingClientRect().right ?? 0) <= window.innerWidth + 0.5)
-			.slice(0, 5).map((e) => `${e.tagName} ${Math.round(e.getBoundingClientRect().right)} ${e.dataset.testid ?? ''} ${e.className} "${e.textContent?.trim().slice(0, 60)}"`)
-	}));
-	expect(w.doc, `${label}: page overflows horizontally ${w.out.join(' | ')}`).toBeLessThanOrEqual(w.inner);
+	// After a resize a sliding thumb is still on its way and sticks out for a moment: wait until the page has settled.
+	await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), {
+		message: `${label}: page overflows horizontally`
+	}).toBeLessThanOrEqual(0);
 }
 
 async function scheme(mode: 'light' | 'dark') {
