@@ -94,6 +94,8 @@ test.beforeAll(async ({ browser }) => {
 	});
 });
 test.afterAll(async () => {
+	// A preference read still inside the route above would be disposed with the context and fail outside any test.
+	await page?.unrouteAll({ behavior: 'ignoreErrors' });
 	await page?.context().close();
 });
 
@@ -1230,12 +1232,13 @@ test('account: passkeys, sessions and recovery', async () => {
 
 test('mobile 390px: tab bar, area "Projekte", board and no horizontal page scroll', async () => {
 	await page.setViewportSize({ width: 390, height: 844 });
+	// The pages of last time are painted before the session check (card 2ECC9F8C): ask the server, not the screen.
+	const session = page.waitForResponse((r) => new URL(r.url()).pathname === '/v1/me');
 	await page.goto('/');
 	const login = page.getByRole('button', { name: 'Mit Passkey anmelden' });
 	const bottom = page.getByRole('navigation', { name: 'Hauptnavigation' });
 	const menu = bottom.getByRole('button', { name: 'Projekte' });
-	await expect(login.or(menu)).toBeVisible();
-	if (await login.isVisible()) await login.click();
+	if ((await session).status() === 401) await login.click();
 	await expect(menu).toBeVisible();
 
 	const noOverflow = async (label: string) => {
