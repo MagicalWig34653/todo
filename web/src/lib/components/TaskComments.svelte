@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { rememberView, seenView, viewStamp } from '#lib/viewCache.js';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { onMount, tick, untrack } from 'svelte';
 	import { api, type Comment, type CommentThread } from '#lib/api.js';
@@ -97,9 +98,17 @@
 	const authorOf = (c: Comment) =>
 		c.authorKind === 'agent' ? c.authorLabel?.trim() || t('comments.agent') : isMine(c) ? t('comments.mine') : personName(c.authorName, t('comments.other'));
 
+	/** Kept for the chats of a question or review only: a task's own chat can hold hundreds of files, too much to draw at once. */
+	const viewKey = () => `comments:${taskID}:${threadKey}`;
+	const keepView = (key: string, value: Comment[], stamp: number) => thread !== 'task' && rememberView(key, value, stamp);
 	async function load() {
+		const stamp = viewStamp();
+		const key = viewKey();
 		try {
-			items = await api.listComments(taskID, thread);
+			const next = await api.listComments(taskID, thread);
+			keepView(key, next, stamp);
+			if (key !== viewKey()) return;
+			items = next;
 			loadFailed = false;
 		} catch (e) {
 			loadFailed = true;
@@ -112,9 +121,11 @@
 	async function refresh() {
 		if (editingID) return;
 		const before = items;
-		const key = threadKey;
+		const key = viewKey();
+		const stamp = viewStamp();
 		const next = await api.listComments(taskID, thread);
-		if (key !== threadKey) return;
+		keepView(key, next, stamp);
+		if (key !== viewKey()) return;
 		if (!editingID && items === before && !sameList(items, next)) items = next;
 	}
 	// The chat lives in the card window (a dialog); it must keep refreshing there. Refresh never touches the draft.
@@ -125,7 +136,10 @@
 		void taskKey;
 		void threadKey;
 		editingID = null;
-		loaded = false;
+		// A chat seen before is there at once, also when its block is drawn anew (the answered question, card 2ECC9F8C).
+		const seen = untrack(() => seenView<Comment[]>(viewKey()));
+		items = seen ?? [];
+		loaded = seen !== undefined;
 		untrack(() => attemptLoad(load));
 	});
 
@@ -247,7 +261,8 @@
 {#if chat}
 	<div class="flex flex-col gap-2">
 		{#if !loaded}
-			<div class="surface-well h-16 animate-pulse rounded-2xl" role="status" aria-label={t('common.loading')} data-testid="comments-loading"></div>
+			<!-- As high as the line of an empty chat: most chats are empty, and nothing below may move when that arrives. -->
+			<div class="surface-well h-4 animate-pulse rounded-full" role="status" aria-label={t('common.loading')} data-testid="comments-loading"></div>
 		{:else if loadFailed && items.length === 0}
 			<p class="text-destructive text-xs" role="alert" data-testid="comments-error">{t('common.loadFailed')} <Button variant="link" size="xs" class="h-auto p-0" onclick={() => attempt(load)}>{t('common.retry')}</Button></p>
 		{:else if items.length === 0}<p class="text-muted-foreground text-xs" data-testid="comments-empty">{t(readOnlyReason ? 'card.chat.emptyRead' : 'card.chat.empty')}</p>{/if}
