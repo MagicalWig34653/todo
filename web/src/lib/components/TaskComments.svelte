@@ -216,7 +216,7 @@
 			<li class="flex items-start gap-2.5 {editingID === c.id ? 'w-full' : 'max-w-[85%]'} {mine ? 'self-end' : 'self-start'}" data-testid="comment" data-author-kind={agent ? 'agent' : 'person'} data-mine={mine}>
 				<!-- A person's picture stands left of name and text; an agent keeps its symbol in the name line. -->
 				{#if !agent}<Avatar name={(mine ? auth.user?.displayName : c.authorName)?.trim() || '?'} userID={c.authorID} class="size-9 text-xs ring-0" />{/if}
-				<div class="flex min-w-0 flex-col gap-0.5 {editingID === c.id ? 'flex-1' : ''} {mine ? 'items-end' : 'items-start'}">
+				<div class="flex min-w-0 flex-col items-start gap-0.5 {editingID === c.id ? 'flex-1' : ''}">
 					<div class="text-muted-foreground flex items-center gap-1.5 text-xs">
 						{#if agent}<Bot class="size-3.5" aria-hidden="true" />{/if}
 						<span data-testid="comment-author">{authorOf(c)}</span>

@@ -86,12 +86,13 @@ test.afterAll(async () => {
 async function shot(target: Page, name: string) {
 	if (SHOTS) await target.screenshot({ path: `${SHOTS}/${name}.png` });
 }
+const centre = (target: Locator) => target.evaluate((element) => element.scrollIntoView({ block: 'center' }));
 /** Light and dark pictures at each size; `show` is scrolled into view first. Leaves the desktop size behind. */
 async function shots(name: string, { sizes = [DESKTOP, TABLET], show }: { sizes?: (typeof DESKTOP)[]; show?: Locator } = {}) {
 	if (!SHOTS) return;
 	for (const size of sizes) {
 		await page.setViewportSize(size);
-		await show?.scrollIntoViewIfNeeded();
+		if (show) await centre(show);
 		for (const colorScheme of ['light', 'dark'] as const) {
 			await page.emulateMedia({ colorScheme });
 			await page.waitForTimeout(300);
@@ -104,7 +105,8 @@ async function shots(name: string, { sizes = [DESKTOP, TABLET], show }: { sizes?
 /** At 200 % zoom nothing is cut off sideways and the control can be reached by scrolling. */
 async function zoomed(name: string, control: Locator) {
 	await page.setViewportSize(ZOOMED);
-	await control.scrollIntoViewIfNeeded();
+	// Centred: at this height the floating bottom bar covers the lower edge.
+	await centre(control);
 	await expect(control).toBeInViewport({ ratio: 1 });
 	expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
 	await shots(name, { sizes: [ZOOMED], show: control });
