@@ -13,12 +13,12 @@ const shift = (page: Page, testid: string) =>
 
 test('the catalog shows every building block', async ({ page }) => {
 	await open(page);
-	for (const id of ['button', 'card', 'segmented', 'menu-item', 'input', 'select', 'dialog', 'dot-display', 'ticks', 'talk-key', 'empty-state', 'badge', 'status', 'legend', 'switch', 'dial', 'stat-list', 'page-header', 'avatar', 'explainer', 'dot-text', 'radio', 'tabs', 'stepper', 'toast', 'question', 'tick-slider', 'task-card', 'dot-glyph'])
+	for (const id of ['button', 'card', 'segmented', 'menu-item', 'input', 'select', 'dialog', 'dot-display', 'ticks', 'talk-key', 'empty-state', 'badge', 'status', 'legend', 'switch', 'dial', 'stat-list', 'page-header', 'avatar', 'explainer', 'dot-text', 'radio', 'tabs', 'stepper', 'toast', 'message', 'question', 'tick-slider', 'task-card', 'dot-glyph'])
 		await expect(page.getByTestId(`block-${id}`)).toBeVisible();
 });
 
 // The blocks of the Toddler element catalog. With SHOTS each one is also written as a picture, light and dark.
-const PICTURED = ['stepper', 'toast', 'question', 'tick-slider', 'task-card', 'dot-glyph'];
+const PICTURED = ['stepper', 'toast', 'message', 'question', 'tick-slider', 'task-card', 'dot-glyph'];
 for (const mode of ['light', 'dark'] as const) {
 	test(`a picture of each block (${mode})`, async ({ page }) => {
 		test.skip(!process.env.SHOTS, 'pictures are written for CI and for people, not compared');
@@ -81,6 +81,16 @@ test('with several choices one picks first and then sends', async ({ page }) => 
 	await question.getByRole('radio', { name: 'Auf einer eigenen Seite' }).check();
 	await send.click();
 	await expect(question).toContainText('Deine Antwort: Auf einer eigenen Seite');
+});
+
+test('a notice and an error are said with their lamp, the error offers a way out', async ({ page }) => {
+	await open(page);
+	const block = page.getByTestId('block-message');
+	await expect(block.getByRole('status').filter({ hasText: 'Morgen sind 4 Aufgaben fällig' })).toBeVisible();
+	const error = block.getByTestId('message-try');
+	await expect(error).toHaveAttribute('role', 'alert');
+	await error.getByRole('button', { name: 'Erneut versuchen' }).click();
+	await expect(error).toHaveCount(0);
 });
 
 test('the tick slider is moved with the keyboard and by a tap', async ({ page }) => {

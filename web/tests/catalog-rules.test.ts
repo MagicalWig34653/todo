@@ -156,7 +156,7 @@ it.each(['bm-auto-switch', 'bm-deletions-switch'])('%s is a switch', (id) => {
 });
 
 it('the catalog offers every building block', () => {
-	for (const name of ['button', 'card', 'segmented', 'menu-item', 'input', 'select', 'dialog', 'dot-display', 'ticks', 'talk-key', 'empty-state', 'badge', 'status', 'legend', 'switch', 'dial', 'stat-list', 'page-header', 'avatar', 'explainer', 'dot-text', 'count-screen', 'check-toggle', 'swatch', 'radio', 'tabs', 'dot-glyph', 'stepper', 'toast', 'question', 'tick-slider'])
+	for (const name of ['button', 'card', 'segmented', 'menu-item', 'input', 'select', 'dialog', 'dot-display', 'ticks', 'talk-key', 'empty-state', 'badge', 'status', 'legend', 'switch', 'dial', 'stat-list', 'page-header', 'avatar', 'explainer', 'dot-text', 'count-screen', 'check-toggle', 'swatch', 'radio', 'tabs', 'dot-glyph', 'stepper', 'toast', 'question', 'tick-slider', 'message'])
 		expect(existsSync(new URL(`lib/components/ui/${name}/index.ts`, src)), name).toBe(true);
 });
 
@@ -282,9 +282,16 @@ describe('the app uses the blocks of the element catalog', () => {
 	it('the card detail shows a sent answer with the answer block, not with its own markup', () => {
 		expect(read('lib/components/card/CardDetailBody.svelte')).not.toContain('data-testid="question-answered"');
 	});
+	it.each(['lib/components/Workspace.svelte', 'lib/components/app/Dialog.svelte'])('%s shows the error notice with the message block', (file) => {
+		expect(read(file)).toMatch(/<Message [^>]*data-testid="notice"/);
+	});
 	it('the old copies are gone', () => {
 		expect(existsSync(new URL('lib/components/overview/OptionButtons.svelte', src))).toBe(false);
 	});
+});
+
+it('the short message rises from below and sinks back, unless motion is reduced', () => {
+	expect(read('lib/components/ui/toast/toast.svelte')).toMatch(/transition:fly\|global=\{\{[^}]*motionMs\(/);
 });
 
 // Findings of the independent check (card 92A55DE9); the measured versions run in e2e/component-catalog.spec.ts.
