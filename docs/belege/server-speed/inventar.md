@@ -2,22 +2,22 @@
 
 | Zustand/Ansicht | Bild | Anhang |
 |---|---|---|
-| Großes Projekt, Liste, hell, 1280 px, vorher/nachher | ../../screenshots/0192c7e4/project-desktop-light.png | Brain |
-| Großes Projekt, Liste, dunkel, 1280 px, vorher/nachher | ../../screenshots/0192c7e4/project-desktop-dark.png | Brain |
-| Großes Projekt, Board, hell, 1280 px, vorher/nachher | ../../screenshots/0192c7e4/board-desktop-light.png | Brain |
-| Großes Projekt, Board, dunkel, 1280 px, vorher/nachher | ../../screenshots/0192c7e4/board-desktop-dark.png | Brain |
-| Karte mit 200 Anhängen, hell, 1280 px, vorher/nachher | ../../screenshots/0192c7e4/card-desktop-light.png | Brain |
-| Karte mit 200 Anhängen, dunkel, 1280 px, vorher/nachher | ../../screenshots/0192c7e4/card-desktop-dark.png | Brain |
-| Großes Projekt, Liste, hell, 390 px, vorher/nachher | ../../screenshots/0192c7e4/project-mobile-light.png | Brain |
-| Großes Projekt, Liste, dunkel, 390 px, vorher/nachher | ../../screenshots/0192c7e4/project-mobile-dark.png | Brain |
-| Großes Projekt, Board, hell, 390 px, vorher/nachher | ../../screenshots/0192c7e4/board-mobile-light.png | Brain |
-| Großes Projekt, Board, dunkel, 390 px, vorher/nachher | ../../screenshots/0192c7e4/board-mobile-dark.png | Brain |
-| Karte mit 200 Anhängen, hell, 390 px, vorher/nachher | ../../screenshots/0192c7e4/card-mobile-light.png | Brain |
-| Karte mit 200 Anhängen, dunkel, 390 px, vorher/nachher | ../../screenshots/0192c7e4/card-mobile-dark.png | Brain |
-| Board: „5 weitere erledigte anzeigen“, hell, 1280 px | ../../screenshots/0192c7e4/board-desktop-light.png | Brain |
-| Board: „5 weitere erledigte anzeigen“, dunkel, 1280 px | ../../screenshots/0192c7e4/board-desktop-dark.png | Brain |
-| Board: „5 weitere erledigte anzeigen“, hell, 390 px | ../../screenshots/0192c7e4/board-phone-light.png | Brain |
-| Board: „5 weitere erledigte anzeigen“, dunkel, 390 px | ../../screenshots/0192c7e4/board-phone-dark.png | Brain |
+| Großes Projekt, Liste, hell, 1280 px, vorher/nachher | ../../screenshots/0192c7e4/project-desktop-light.png | 2BB305F1-540B-49A1-99C0-1C538DF364BB |
+| Großes Projekt, Liste, dunkel, 1280 px, vorher/nachher | ../../screenshots/0192c7e4/project-desktop-dark.png | B9B94E97-6F1F-481D-A148-13CA9456A4CA |
+| Großes Projekt, Board, hell, 1280 px, vorher/nachher | ../../screenshots/0192c7e4/board-desktop-light.png | 9B9AF4B7-AD2A-406D-9F88-766332CB51C1 |
+| Großes Projekt, Board, dunkel, 1280 px, vorher/nachher | ../../screenshots/0192c7e4/board-desktop-dark.png | 31565B36-5E45-4987-BD8B-61732EA13CF3 |
+| Karte mit 200 Anhängen, hell, 1280 px, vorher/nachher | ../../screenshots/0192c7e4/card-desktop-light.png | AF53F19E-3E33-498C-A874-6D5C92658204 |
+| Karte mit 200 Anhängen, dunkel, 1280 px, vorher/nachher | ../../screenshots/0192c7e4/card-desktop-dark.png | 49F6E5AF-1EBB-4F25-B89D-E1CFC7C8465C |
+| Großes Projekt, Liste, hell, 390 px, vorher/nachher | ../../screenshots/0192c7e4/project-mobile-light.png | 1FF7D94D-59D3-4E4C-913C-9C1F01949F1A |
+| Großes Projekt, Liste, dunkel, 390 px, vorher/nachher | ../../screenshots/0192c7e4/project-mobile-dark.png | 62E93CD1-934A-4621-8096-8414721B0DE8 |
+| Großes Projekt, Board, hell, 390 px, vorher/nachher | ../../screenshots/0192c7e4/board-mobile-light.png | 67028DEF-567F-40A9-8241-934B819ABEE6 |
+| Großes Projekt, Board, dunkel, 390 px, vorher/nachher | ../../screenshots/0192c7e4/board-mobile-dark.png | 877C906A-C38D-448B-AB41-3F108577FC01 |
+| Karte mit 200 Anhängen, hell, 390 px, vorher/nachher | ../../screenshots/0192c7e4/card-mobile-light.png | FAE86E6D-2D90-46CF-8633-D9A416FD30D7 |
+| Karte mit 200 Anhängen, dunkel, 390 px, vorher/nachher | ../../screenshots/0192c7e4/card-mobile-dark.png | 0B9CCD23-CE99-4F9C-9168-AC648015B1B9 |
+| Board: „5 weitere erledigte anzeigen“, hell, 1280 px | ../../screenshots/0192c7e4/board-desktop-light.png | 9B9AF4B7-AD2A-406D-9F88-766332CB51C1 |
+| Board: „5 weitere erledigte anzeigen“, dunkel, 1280 px | ../../screenshots/0192c7e4/board-desktop-dark.png | 31565B36-5E45-4987-BD8B-61732EA13CF3 |
+| Board: „5 weitere erledigte anzeigen“, hell, 390 px | ../../screenshots/0192c7e4/board-phone-light.png | 1007C83C-4AAD-4466-A132-F2744A995998 |
+| Board: „5 weitere erledigte anzeigen“, dunkel, 390 px | ../../screenshots/0192c7e4/board-phone-dark.png | 81340538-4DBD-48B0-BAA8-4CC2A4839F0C |
 
 Die Bilder sind am 24.12. neu aufgenommen. Überholt sind alle früheren Bilder an der Karte: A42FEAD6-ABB6-4225-B2AD-2026B2BC3D23,
 2ACCDED2-F658-4060-BD9A-AC1751B77121, 5779FD1D-1666-4FE9-8F04-C8814A3A5B3C, 35FAC4AD-B470-487E-BDB8-53F96ED27D27,
