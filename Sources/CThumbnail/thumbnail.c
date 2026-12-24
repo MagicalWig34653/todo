@@ -106,19 +106,50 @@ int todo_thumbnail_jpeg_rgba(const unsigned char *pixels, int width, int height,
     return 1;
 }
 
-int todo_thumbnail_jpeg(const unsigned char *data, int length, int max_width, int max_height, int max_pixels,
-                        int orientation, unsigned char **out, int *out_length) {
-    int width = 0, height = 0, channels = 0;
+// Refuses oversized and multi-scan bombs before decoding. The caller frees the result with `stbi_image_free`.
+static unsigned char *decode(const unsigned char *data, int length, int max_pixels, int *width, int *height) {
+    int channels = 0;
     if (length > 1 && data[0] == 0xff && data[1] == 0xd8) {
         int scans = 0;
         for (int i = 2; i + 1 < length; i++)
-            if (data[i] == 0xff && data[i + 1] == 0xda && ++scans > MAX_JPEG_SCANS) return 0;
+            if (data[i] == 0xff && data[i + 1] == 0xda && ++scans > MAX_JPEG_SCANS) return NULL;
     }
-    if (!stbi_info_from_memory(data, length, &width, &height, &channels)) return 0;
-    if (width <= 0 || height <= 0 || (long long)width * height > max_pixels) return 0;
-    unsigned char *pixels = stbi_load_from_memory(data, length, &width, &height, &channels, 4);
+    if (!stbi_info_from_memory(data, length, width, height, &channels)) return NULL;
+    if (*width <= 0 || *height <= 0 || (long long)*width * *height > max_pixels) return NULL;
+    return stbi_load_from_memory(data, length, width, height, &channels, 4);
+}
+
+int todo_thumbnail_jpeg(const unsigned char *data, int length, int max_width, int max_height, int max_pixels,
+                        int orientation, unsigned char **out, int *out_length) {
+    int width = 0, height = 0;
+    unsigned char *pixels = decode(data, length, max_pixels, &width, &height);
     if (!pixels) return 0;
     int written = todo_thumbnail_jpeg_rgba(pixels, width, height, max_width, max_height, orientation, out, out_length);
+    stbi_image_free(pixels);
+    return written;
+}
+
+int todo_square_jpeg_rgba(const unsigned char *rgba, int width, int height, int size, int orientation,
+                          unsigned char **out, int *out_length) {
+    if (width <= 0 || height <= 0) return 0;
+    // The centred square is the same before and after turning, so it is cut from the stored pixels.
+    int side = width < height ? width : height;
+    int left = (width - side) / 2, top = (height - side) / 2;
+    unsigned char *square = malloc((size_t)side * side * 4);
+    if (!square) return 0;
+    for (int y = 0; y < side; y++)
+        memcpy(square + (size_t)y * side * 4, rgba + ((size_t)(top + y) * width + left) * 4, (size_t)side * 4);
+    int written = todo_thumbnail_jpeg_rgba(square, side, side, size, size, orientation, out, out_length);
+    free(square);
+    return written;
+}
+
+int todo_square_jpeg(const unsigned char *data, int length, int size, int max_pixels, int orientation,
+                     unsigned char **out, int *out_length) {
+    int width = 0, height = 0;
+    unsigned char *pixels = decode(data, length, max_pixels, &width, &height);
+    if (!pixels) return 0;
+    int written = todo_square_jpeg_rgba(pixels, width, height, size, orientation, out, out_length);
     stbi_image_free(pixels);
     return written;
 }

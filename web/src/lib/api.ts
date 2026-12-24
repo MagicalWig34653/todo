@@ -1960,6 +1960,10 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 		removeTeamMember: (teamID: string, userID: string) =>
 			request<void>('DELETE', `/teams/${teamID}/members/${userID}`),
 		acceptTeam: (teamID: string) => request<void>('POST', `/teams/${teamID}/accept`, {}),
+		/** Profile pictures (docs/PROFILBILD-API.md): versions of everyone with a picture this account may see. */
+		listAvatars: () => request<{ avatars: Record<string, string> }>('GET', '/avatars'),
+		setAvatar: (data: string) => request<{ version: string }>('PUT', '/me/avatar', { data }),
+		removeAvatar: () => request<void>('DELETE', '/me/avatar'),
 		listGrants: (projectID: string) => request<ProjectGrant[]>('GET', `/projects/${projectID}/grants`),
 		putGrant: (projectID: string, principalType: PrincipalType, principalID: string, role: Role) =>
 			request<ProjectGrant>('PUT', `/projects/${projectID}/grants`, { principalType, principalID, role }),

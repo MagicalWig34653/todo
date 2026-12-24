@@ -1,4 +1,4 @@
-<!-- manual-version: 1.106.0 -->
+<!-- manual-version: 1.107.0 -->
 # Todolino agent manual
 
 This manual is written for coding agents (Claude Code and others) that work for a person through the Todolino MCP server. It is served by the MCP tool `get_manual`, the MCP resource `todo://manual` and `GET /v1/manual`. Fetch it once at the start of a session and re-read the section you need when unsure. The manual is versioned (see the first line); `get_manual` returns the version and a structured `conventions` object.
@@ -464,6 +464,9 @@ All tool arguments are JSON objects; unknown fields are rejected. Ids are UUID s
 | `update_settings` | account:write | Change your appearance settings or the start-page widget layout `dashboardWidgets` (pass the revision). |
 | `get_notification_prefs` | account:read | Your push notification preferences. |
 | `update_notification_prefs` | account:write | Change your push notification preferences. |
+| `get_profile_picture` | account:read | A profile picture as image content plus `{userID, version}`; your own without `userID`, another person only when you share a project granted to this connection. |
+| `set_profile_picture` | account:write | Set your own picture from base64 JPEG, PNG or WebP (at most 5 MiB, send a square crop); stored at most 256x256 without metadata. |
+| `remove_profile_picture` | account:write | Remove your own picture; initials are shown again. |
 | `get_system_status` | account:read | Latest situation report of the Mac watcher: traffic lights for Claude quota, Codex and disk, per source with `reportedAt` and the server time `now` (older than 30 minutes = stale). |
 | `get_connection` | (none) | Describe this connection: client, name (chosen by the person), scopes, the projects it reaches now, `selection {mode: selected\|all_except, groups, excludedGroups, excludedProjectCount}`, `brainMandate {active, projectIDs, mode?, groups?, …}` (read-only: does this connection hold the person's brain mandate and what it covers now), expiry. No tokens. |
 | `list_project_groups` | projects:read | The person's project groups as far as this connection sees them: `[{id, name, projects}]`, only projects it reaches. Read-only; agents cannot change groups. |
@@ -489,6 +492,8 @@ All tool arguments are JSON objects; unknown fields are rejected. Ids are UUID s
 Prompts: `setup_project`, `sync_project`, `session_start` (see "Project onboarding and keeping Todolino current").
 
 Resources: `todo://manual` (this manual, Markdown), `todo://conventions` (JSON), and the template `todo://projects/{projectID}/structure`.
+
+**Changed in 1.107.0:** profile pictures (card B03E21B4): `get_profile_picture`, `set_profile_picture`, `remove_profile_picture` with the existing scopes `account:read` and `account:write`. Only people have pictures, and everyone changes only their own.
 
 **Changed in 1.106.0:** every work seat is reported (card 7BBD6482, `contracts/seats.yaml` 1.9.0), additive, no new tool or scope. `report_seats` takes up to 500 seats (before: 24); report all of them. With the code form of `verdict`, `waitingSince` says when a wait began. A server before 1.9.0 answers more than 24 seats with `invalid_seats`; then cut to 24 and set `hiddenRunning/hiddenFree/hiddenBlocked`.
 

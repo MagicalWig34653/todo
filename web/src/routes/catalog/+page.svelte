@@ -27,6 +27,7 @@
 	import { EmptyState } from '#lib/components/ui/empty-state/index.js';
 	import { Explainer } from '#lib/components/ui/explainer/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
+	import { ImageCrop } from '#lib/components/ui/image-crop/index.js';
 	import { Message } from '#lib/components/ui/message/index.js';
 	import { MenuItem } from '#lib/components/ui/menu-item/index.js';
 	import { Segmented } from '#lib/components/ui/segmented/index.js';
@@ -38,6 +39,7 @@
 	import { Ticks } from '#lib/components/ui/ticks/index.js';
 
 	type Look = 'light' | 'cream' | 'dark';
+	let crop = $state({ zoom: 1, x: 0, y: 0 });
 	// The action slider of the Deploy comparison: one file per kind of difference.
 	const signFiles = [
 		{ id: 'new', name: 'kontakt.html', state: 'new', serverOnly: false, inPullRequest: false, write: true, fetch: false },
@@ -701,6 +703,11 @@
 		<div class="flex items-center gap-3"><Avatar name="Jonas Berger" /><Avatar name="Mara Lenz" size="sm" /><Avatar name="Team Hofgut" team /></div>
 	{/snippet}
 	{@render block('avatar', 'Kürzel', 'Person oder Team; der Name steht immer daneben.', '<Avatar name={person.name} />', avatars)}
+
+	{#snippet crops()}
+		<ImageCrop src="/icons/icon-512.png" bind:crop label="Bildausschnitt" />
+	{/snippet}
+	{@render block('image-crop', 'Ausschnitt', 'Ziehen oder Pfeiltasten; der Kreis zeigt, was rund zu sehen ist.', '<ImageCrop src={url} bind:crop label="Bildausschnitt" />', crops)}
 
 	{#snippet tabRow()}
 		<Tabs

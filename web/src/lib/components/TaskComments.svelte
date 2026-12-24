@@ -190,7 +190,7 @@
 		<p class="text-muted-foreground flex items-start gap-2 text-xs" data-testid="comments-readonly"><Lock class="mt-px size-3.5 shrink-0" aria-hidden="true" />{readOnlyReason}</p>
 	{:else}
 	<form class="flex items-start gap-3" onsubmit={add} data-testid="comment-composer">
-		<Avatar name={initials} class="mt-0.5 size-9 text-xs ring-0" />
+		<Avatar name={initials} userID={auth.user?.id} class="mt-0.5 size-9 text-xs ring-0" />
 		<ChatField bind:value={body} placeholder={t('card.comment.placeholder')} label={t('comments.new')} sendLabel={t('comments.add')} busy={sending} onsend={() => add(new Event('submit'))} sendTestid="comment-send">
 			{#snippet actions()}
 				<Input {@attach (node: HTMLInputElement) => { fileInput = node; }} bind:value={() => '', () => {}} type="file" class="hidden" tabindex={-1} aria-hidden="true" accept="image/png,image/jpeg,image/webp,application/pdf" data-testid="comment-file" onchange={attach} />
@@ -215,7 +215,8 @@
 			{@const agent = c.authorKind === 'agent'}
 			<li class="flex max-w-[85%] flex-col gap-0.5 {mine ? 'items-end self-end' : 'items-start self-start'}" data-testid="comment" data-author-kind={agent ? 'agent' : 'person'} data-mine={mine}>
 				<div class="text-muted-foreground flex items-center gap-1.5 text-xs">
-					{#if agent}<Bot class="size-3.5" aria-hidden="true" />{/if}
+					{#if agent}<Bot class="size-3.5" aria-hidden="true" />
+					{:else}<Avatar name={(mine ? auth.user?.displayName : c.authorName)?.trim() || '?'} userID={c.authorID} size="sm" class="size-5 ring-0" />{/if}
 					<span data-testid="comment-author">{authorOf(c)}</span>
 					{#if c.createdAt}<Timestamp value={c.createdAt} testid="comment-time" />{/if}
 				</div>

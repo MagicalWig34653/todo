@@ -164,6 +164,7 @@ public func configureMigrations(_ app: Application) {
     // Last: appends label upserts to the change log (needs the sync tables and the discovery tables).
     app.migrations.add(BackfillLabelSync())
     app.migrations.add(CreateDotCalls())
+    app.migrations.add(CreateUserAvatars())
 }
 
 public func configureContent() {
