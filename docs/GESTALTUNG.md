@@ -60,11 +60,13 @@ Importwege). Sie ziehen beim Umbau der Seiten um.
 - **Taste arbeitet mit grünem oder rotem Ende:** solange gesendet wird, zeigt die Taste drei Punkte; das Ergebnis sagt die Meldung (`toast`, `message`) mit Wort und Lampe, eine zweite Anzeige an der Taste wäre doppelt.
 - **Neue Karte fällt von oben:** im Board blendet sie an ihrem Platz ein und die anderen rücken nach; Fallen lenkt ab, wenn Agenten viele Karten nacheinander anlegen.
 - **Zahl in Punktschrift wechselt ziffernweise:** Zahlen ändern sich auch beim Abgleich im Hintergrund; sie stehen sofort da, ohne den Blick zu ziehen.
+- **Haken wird gezeichnet:** der Knopf sinkt ein und der Haken steht sofort da; die Rückmeldung soll nicht warten, und Haken, die beim Abgleich im Hintergrund dazukommen, sollen sich nicht nacheinander aufzeichnen.
+- **Dialog fällt an seinen Platz:** Fenster blenden nur ein (`motion-rise`); eine Bewegung würde Größe und Lage beim Öffnen verändern, und geschlossen ist ein Fenster sofort.
 - **Lautsprecher (Lochmuster):** beim Sprechen zeigt die Sprechtaste selbst, dass sie zuhört.
 - **Gelochte Taste, Leertaste, Taste mit Lampe, einrastende Taste:** an/aus macht der Schalter, Ansichten der Umschalter; eine eigene Leertaste braucht keine Webseite.
 - **Drehbarer Knopf:** kein Wert der App wird gedreht; der Ring zeigt nur den Stand (`dial`), Werte stellt der Strichregler.
 
-Die Ladefehler einzelner Abschnitte („… nicht geladen“ mit „Nochmal“) ziehen mit dem Umbau ihrer Seite auf `message` um.
+Die Ladefehler einzelner Abschnitte („… nicht geladen“ mit „Erneut versuchen“) ziehen mit dem Umbau ihrer Seite auf `message` um.
 
 **Katalogseite:** `/catalog` im Entwicklungsserver (`npm run dev`), jeder Baustein mit seinen Zuständen und Beispielcode.
 In der gebauten App gibt es sie nicht, und nichts verlinkt dorthin.
