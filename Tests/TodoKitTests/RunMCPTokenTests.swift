@@ -94,4 +94,21 @@ final class RunMCPTokenTests: XCTestCase {
         let after = try await call(f, token, "get_task", ["id": f.taskID])
         XCTAssertEqual(after.status, .unauthorized)
     }
+
+    /// Card DD631E39: a run is bound to one project; account tools are not part of it.
+    func testRunTokenCannotUseAccountWideTools() async throws {
+        let f = try await AgentFixture.make()
+        defer { Task { await f.app.shutdown() } }
+        let (_, _, token) = try await claimWithToken(f)
+        let accountTools = ["list_channel_messages", "post_channel_message", "start_call", "list_calls", "report_seats",
+                            "get_seats", "report_usage", "update_label", "delete_label", "list_runner_devices"]
+        for tool in accountTools {
+            let r = try await call(f, token, tool, ["text": "hello", "seats": [Any]()])
+            XCTAssertEqual(r.text, "insufficient_scope", tool)
+        }
+        let listed = try await f.app.json(.POST, "/mcp", ["jsonrpc": "2.0", "id": 1, "method": "tools/list"], token: token)
+        let names = ((listed.body?["result"] as? [String: Any])?["tools"] as? [[String: Any]])?.compactMap { $0["name"] as? String } ?? []
+        XCTAssertTrue(names.contains("post_progress"), "\(names)")
+        XCTAssertEqual(names.filter(accountTools.contains), [])
+    }
 }

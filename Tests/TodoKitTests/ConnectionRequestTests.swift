@@ -600,4 +600,53 @@ final class ConnectionRequestTests: XCTestCase {
             XCTAssertTrue(text.body.contains("„Wächter (Mac)“ neu anmelden"), text.body)
         }
     }
+
+    // MARK: Card DD631E39: a request stays within the access of the asking connection
+
+    func testRenewalOfAStrongerConnectionIsRefused() async throws {
+        try await run { e in
+            try await mandate(e)
+            let watcher = try unwrap(try await OAuthGrant.find(e.watcherGrant, on: e.f.test.app.db))
+            watcher.scopes = ["projects:read", "tasks:read", "admin:write"]; try await watcher.save(on: e.f.test.app.db)
+            let r = try await request(e, ["name": "Wächter (Mac)"])
+            XCTAssertEqual(r.text, "exceeds_own_access")
+            let cards = try await pending(e)
+            XCTAssertEqual(cards.count, 0)
+        }
+    }
+
+    func testRenewalOfAConnectionWithMoreProjectsIsRefused() async throws {
+        try await run { e in
+            try await mandate(e, projects: [e.p1])
+            let brain = try unwrap(try await OAuthGrant.find(e.brainGrant, on: e.f.test.app.db))
+            brain.explicitProjects = [e.p1]; try await brain.save(on: e.f.test.app.db)
+            let watcher = try unwrap(try await OAuthGrant.find(e.watcherGrant, on: e.f.test.app.db))
+            watcher.explicitProjects = [e.p1, e.p2]; try await watcher.save(on: e.f.test.app.db)
+            let r = try await request(e, ["grantID": e.watcherGrant.uuidString])
+            XCTAssertEqual(r.text, "exceeds_own_access")
+        }
+    }
+
+    func testNewConnectionWithMoreRightsThanTheCallerIsRefused() async throws {
+        try await run { e in
+            try await mandate(e)
+            let r = try await request(e, ["name": "Helper", "scopes": ["tasks:read", "admin:write"], "addProjectIDs": [e.p1.uuidString]])
+            XCTAssertEqual(r.text, "exceeds_own_access")
+        }
+    }
+
+    func testTargetWidenedAfterTheTapCannotBeCollected() async throws {
+        try await run { e in
+            try await mandate(e)
+            let r = try await request(e, ["name": "Wächter (Mac)"])
+            let body = try XCTUnwrap(r.json, r.text)
+            let device = try XCTUnwrap(body["deviceCode"] as? String), client = try XCTUnwrap(body["clientID"] as? String)
+            _ = try await decide(e, try XCTUnwrap(body["actionRequestID"] as? String), "confirm")
+            let watcher = try unwrap(try await OAuthGrant.find(e.watcherGrant, on: e.f.test.app.db))
+            watcher.scopes = ["tasks:read", "admin:write"]; try await watcher.save(on: e.f.test.app.db)
+            let collected = try await poll(e, device: device, client: client)
+            XCTAssertEqual(collected.status, .badRequest)
+            XCTAssertEqual(collected.body?["error"] as? String, "access_denied")
+        }
+    }
 }

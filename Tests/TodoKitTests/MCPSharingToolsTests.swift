@@ -195,6 +195,8 @@ final class MCPSharingToolsTests: XCTestCase {
             XCTAssertEqual((teams.json as? [[String: Any]])?.count, 1)
             let invitee = try await self.person(f, "Invitee")
             let iid = try invitee.requireID().uuidString
+            // Already a colleague, so the invitation runs directly (strangers: testStrangerInvitationNeedsConfirmation).
+            _ = try await self.team(f, name: "Known", members: [invitee])
             let inv = try await self.call(f, "invite_team_member", ["teamID": tid, "userID": iid], access)
             XCTAssertFalse(inv.isError, inv.text)
             XCTAssertEqual((inv.json as? [String: Any])?["accepted"] as? Bool, false)
@@ -226,6 +228,40 @@ final class MCPSharingToolsTests: XCTestCase {
             let other = try await self.person(f, "Other")
             let r = try await self.call(f, "invite_team_member", ["teamID": try t.requireID().uuidString, "userID": try other.requireID().uuidString], access)
             XCTAssertEqual(r.text, "Forbidden")
+        }
+    }
+
+    /// Card DD631E39: inviting someone new through a connection needs the person.
+    func testStrangerInvitationNeedsConfirmation() async throws {
+        try await fixture { f, access in
+            let team = try await self.team(f)
+            let tid = try team.requireID().uuidString
+            try await ProjectGrant(projectID: f.project.requireID(), principalType: "team", principalID: team.requireID(), role: .edit)
+                .save(on: f.test.app.db)
+            let stranger = try await self.person(f, "Stranger")
+            let r = try await self.call(f, "invite_team_member", ["teamID": tid, "userID": try stranger.requireID().uuidString], access)
+            XCTAssertTrue(self.isConfirmation(r), r.text)
+            let rows = try await TeamMembership.query(on: f.test.app.db).filter(\.$userID == stranger.requireID()).count()
+            XCTAssertEqual(rows, 0)
+            let request = try await XCTUnwrapAsync(await ActionRequest.find(try self.requestID(r), on: f.test.app.db))
+            XCTAssertTrue(request.summary.contains(f.project.name), request.summary)
+            // The same through a team the agent has just created.
+            let created = try await self.call(f, "create_team", ["name": "Fresh"], access)
+            let fresh = try XCTUnwrap((created.json as? [String: Any])?["id"] as? String)
+            let second = try await self.call(f, "invite_team_member", ["teamID": fresh, "userID": try stranger.requireID().uuidString], access)
+            XCTAssertTrue(self.isConfirmation(second), second.text)
+        }
+    }
+
+    func testPlainInvitationNeverRemovesAdminRights() async throws {
+        try await fixture { f, access in
+            let other = try await self.person(f, "Second admin")
+            let team = try await self.team(f)
+            try await TeamMembership(teamID: team.requireID(), userID: other.requireID(), isAdmin: true, accepted: true).save(on: f.test.app.db)
+            let r = try await self.call(f, "invite_team_member", ["teamID": try team.requireID().uuidString, "userID": try other.requireID().uuidString], access)
+            XCTAssertFalse(r.isError, r.text)
+            let row = try await TeamMembership.query(on: f.test.app.db).filter(\.$userID == other.requireID()).first()
+            XCTAssertEqual(row?.isAdmin, true)
         }
     }
 }
