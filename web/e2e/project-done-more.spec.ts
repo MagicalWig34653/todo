@@ -68,7 +68,7 @@ test('moving a card into the column reads all finished ones first', async () => 
 	const card = lane('Offen').getByTestId('board-card').first();
 	await card.hover();
 	await card.getByTestId('task-menu').click();
-	await page.getByRole('menuitem', { name: 'Erledigt', exact: true }).click();
+	await page.getByRole('button', { name: 'Erledigt', exact: true }).click();
 	await expect(lane('Erledigt').getByTestId('lane-screen')).toContainText('56');
 	await expect
 		.poll(async () => {
