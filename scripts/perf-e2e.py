@@ -355,6 +355,12 @@ def load(args):
 
 
 WRITES = ("mcp_post_progress", "mcp_add_comment", "create_task", "update_task")
+# Targets under load (READ_P95_MS, WRITE_P95_MS) are reported; the gate fails above a ceiling. A ceiling is about twice what a
+# GitHub runner measures (docs/belege/server-speed/README.md), so runner noise passes and a real regression does not.
+# Lower a ceiling when the endpoint gets faster.
+CEILING_P95_MS = {"board_big": 450, "tasks_of_big_project": 400, "command_center_account": 1500, "command_center_project": 800}
+READ_CEILING_MS = 250
+WRITE_CEILING_MS = 300
 
 
 def check(args):
@@ -373,15 +379,20 @@ def check(args):
         if most and item["queries"] is not None and item["queries"] > most:
             failures.append(f"{name}: {item['queries']} queries (limit {most})")
     for name, item in loaded["endpoints"].items():
-        limit = WRITE_P95_MS if name in WRITES else OWN_LIMITS.get(name, (READ_P95_MS, None))[0]
         # The original file is a transfer of its own size, not a read of the app.
-        if name != "attachment_download" and item["p95"] > limit:
-            failures.append(f"under load {name}: p95 {item['p95']} ms (limit {limit} ms)")
+        if name == "attachment_download":
+            continue
+        target = WRITE_P95_MS if name in WRITES else OWN_LIMITS.get(name, (READ_P95_MS, None))[0]
+        ceiling = CEILING_P95_MS.get(name, max(target, WRITE_CEILING_MS if name in WRITES else READ_CEILING_MS))
+        if item["p95"] > ceiling:
+            failures.append(f"under load {name}: p95 {item['p95']} ms (ceiling {ceiling} ms, target {target} ms)")
+        elif item["p95"] > target:
+            print(f"target missed under load {name}: p95 {item['p95']} ms (target {target} ms)")
     if loaded["errors"]:
         failures.append(f"errors under load: {loaded['errors']}")
     for failure in failures:
         print("FAIL " + failure)
-    print("limits met" if not failures else f"{len(failures)} limit(s) exceeded")
+    print("gate passed" if not failures else f"{len(failures)} limit(s) exceeded")
     raise SystemExit(1 if failures else 0)
 
 
