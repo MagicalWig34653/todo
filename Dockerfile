@@ -16,7 +16,9 @@ COPY scripts/check-third-party-notices.sh scripts/
 RUN scripts/check-third-party-notices.sh
 COPY Sources Sources
 COPY Tests Tests
-RUN swift build -c release --product App --static-swift-stdlib
+# Cross-module optimisation specialises the generic row decoding of the database packages (card D2B38E1E: large reads
+# about a quarter faster).
+RUN swift build -c release --product App --static-swift-stdlib -Xswiftc -cross-module-optimization
 
 # rclone for deploy targets (ADR 0039): official release, pinned version and checksum per architecture.
 FROM ubuntu:noble AS rclone
@@ -40,6 +42,8 @@ COPY --from=rclone /out/rclone /usr/local/bin/rclone
 COPY --from=web /web/build /srv/web
 COPY licenses /usr/share/licenses/todo-app
 ENV WEB_ROOT=/srv/web
+# jemalloc instead of glibc malloc (card D2B38E1E): many threads allocate small objects while answering large lists.
+ENV LD_PRELOAD=libjemalloc.so.2
 USER todo
 EXPOSE 8080
 ENTRYPOINT ["todo-app"]

@@ -163,16 +163,13 @@
 	}
 
 	const labelsOf = (ts: Task[]) => Object.fromEntries(ts.filter((t) => t.labels?.length).map((t) => [t.id, t.labels!]));
-	// Labels of the account load after the first content, so the board always asks for the label names of its cards.
-	const wantLabels = () => display.view === 'board';
 	async function reload() {
 		const my = ++seq;
 		const id = project.id;
-		const withLabels = wantLabels();
 		const stamp = viewStamp();
 		let ts: Task[], b: BoardResponse;
 		try {
-			[ts, b] = await loadProject(id, withLabels, allDoneFor === id);
+			[ts, b] = await loadProject(id, allDoneFor === id);
 		} catch (e) {
 			// Access is gone: what was kept from the last visit must not stay on screen.
 			if (my === seq && e instanceof ApiError && (e.status === 403 || e.status === 404)) {
@@ -186,7 +183,7 @@
 		if (my !== seq) return;
 		tasks = ts;
 		board = b;
-		labelsByTask = withLabels ? labelsOf(ts) : {};
+		labelsByTask = labelsOf(ts);
 		loaded = true;
 		keep(id, stamp);
 	}
@@ -201,13 +198,12 @@
 		const my = seq;
 		const id = project.id;
 		const was = tasks;
-		const withLabels = wantLabels();
 		const stamp = viewStamp();
-		const [ts, b] = await loadProject(id, withLabels, allDoneFor === id);
+		const [ts, b] = await loadProject(id, allDoneFor === id);
 		if (my !== seq || id !== project.id || tasks !== was) return;
 		if (!sameList(tasks, ts)) {
 			tasks = ts;
-			labelsByTask = withLabels ? labelsOf(ts) : {};
+			labelsByTask = labelsOf(ts);
 		}
 		if (JSON.stringify(board) !== JSON.stringify(b)) board = b;
 		keep(id, stamp);
@@ -217,7 +213,6 @@
 	$effect(() => {
 		void projectKey;
 		void ui.changeTick;
-		void viewMode;
 		// Also runs when data changed behind an open card: a reload must not remove the message of that action (card B48A82D3).
 		// Untracked: `reload` reads the display prefs, and a re-read of the same prefs must not load the cards a second time.
 		untrack(() => attemptLoad(reload)).then((ok) => (loadFailed = !ok && !loaded));

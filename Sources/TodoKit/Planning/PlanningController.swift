@@ -488,15 +488,15 @@ struct PlanningController: RouteCollection {
         var doneTotal: Int?
         if let limit = page.limit {
             // Finished tasks in pages, last changed first (`status=done`).
-            tasks = try await query.sort(\.$updatedAt, .descending).sort(\.$id).range(page.offset..<(page.offset + limit)).all()
+            tasks = try await query.sort(\.$updatedAt, .descending).sort(\.$id).range(page.offset..<(page.offset + limit)).allOffEventLoop()
         } else if let doneLimit = page.doneLimit {
             let finished = query.copy().filter(\.$status == "done")
             doneTotal = try await finished.count()
-            tasks = try await query.filter(\.$status != "done").all()
-            if doneLimit > 0 { tasks += try await finished.sort(\.$updatedAt, .descending).sort(\.$id).limit(doneLimit).all() }
+            tasks = try await query.filter(\.$status != "done").allOffEventLoop()
+            if doneLimit > 0 { tasks += try await finished.sort(\.$updatedAt, .descending).sort(\.$id).limit(doneLimit).allOffEventLoop() }
             tasks.sort { ($0.createdAt ?? .distantPast, $0.id?.uuidString ?? "") < ($1.createdAt ?? .distantPast, $1.id?.uuidString ?? "") }
         } else {
-            tasks = try await query.sort(\.$createdAt).sort(\.$id).all()
+            tasks = try await query.sort(\.$createdAt).sort(\.$id).allOffEventLoop()
         }
         var orphanedIDs: Set<UUID>?
         if let wanted = orphaned {
@@ -504,7 +504,7 @@ struct PlanningController: RouteCollection {
             var claims: [UUID: Date?] = [:]
             let candidateIDs = try tasks.filter { $0.status == "in_progress" }.map { try $0.requireID() }
             for chunk in candidateIDs.chunked(into: 5000) {
-                for wf in try await TaskWorkflow.query(on: db).filter(\.$id ~~ chunk).filter(\.$claimedByID != nil).all() { claims[try wf.requireID()] = wf.claimedAt }
+                for wf in try await TaskWorkflow.query(on: db).filter(\.$id ~~ chunk).filter(\.$claimedByID != nil).allOffEventLoop() { claims[try wf.requireID()] = wf.claimedAt }
             }
             let signs = try await ClaimLiveness.lastSignOfLife(claims: claims, on: db)
             orphanedIDs = Set(claims.keys.filter { ClaimLiveness.isOrphaned(status: "in_progress", hasClaim: true, lastSignOfLife: signs[$0], now: now) })
@@ -513,7 +513,7 @@ struct PlanningController: RouteCollection {
         let ids = try tasks.map { try $0.requireID() }
         var planning: [UUID: TaskPlanning] = [:]
         for chunk in ids.chunked(into: 5000) {
-            for row in try await TaskPlanning.query(on: db).filter(\.$id ~~ chunk).all() { planning[try row.requireID()] = row }
+            for row in try await TaskPlanning.query(on: db).filter(\.$id ~~ chunk).allOffEventLoop() { planning[try row.requireID()] = row }
         }
         let dtos = try tasks.map {
             var dto = try TaskDTO($0, compact: page.compact, excerpt: page.excerpt)

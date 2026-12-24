@@ -59,12 +59,35 @@ Fehler unter Last: keine. Einzelne Läufe schwanken stark (geteilte Runner); ein
 **Vier Leseziele unter Last sind nicht erreicht** (Board, große Aufgabenliste, beide Übersichten). Die Übersichten rechnen bei jeder
 Anfrage neu (39 und 56 Abfragen); dafür braucht es einen Umbau, die Frage nach einer Folgekarte liegt beim Brain.
 
+## Nachtrag 24.12.2026: Karte D2B38E1E (Leseziele unter Last)
+
+Gleiche Daten und Last wie oben, GitHub-Runner, p95 in ms. „Vorher“ ist der Stand der Karte (Lauf 51481448646). Die Zahlen
+stammen von verschiedenen Runnern (bis 1,6-fache Streuung), deshalb zwei Lastläufe für den Endstand (Lauf 51535903504).
+
+| Unter Last (Ziel 100) | vorher | nachher, Lauf 1 / 2 | Ziel |
+|---|---|---|---|
+| Board, 1.500 Karten | 132 | 35 / 40 | erreicht |
+| Aufgabenliste großes Projekt | 216 | 55 / 68 | erreicht |
+| Übersicht Projekt | 390 | 119 / 130 | **verfehlt** |
+| Übersicht Konto | 764 | 234 / 262 | **verfehlt** |
+
+Einzelne Anfrage (p50): Board 70 → 27, Liste 78 → 32, Übersicht Projekt 216 → 80, Übersicht Konto 524 → 180 ms.
+
+Wirkung je Schritt, einzelne Anfrage p50 (Liste / Board / Projekt / Konto): Ausgang 86 / 77 / 239 / 559; Feldliste je Modell
+ohne Reflexion 53 / 47 / 145 / 316; direktes Einlesen 48 / 41 / 123 / 284; Zusammenbauen abseits des Datenbank-Threads
+42 / 35 / 112 / 249; jemalloc 41 / 34 / 102 / 220; modulübergreifende Optimierung 32 / 27 / 80 / 180.
+
+Warum die Übersichten nicht reichen: Sie rechnen bei jeder Anfrage aus allen Karten (1.500 bzw. 2.700) neu, mit 39 bzw. 56
+Abfragen. Schon eine einzelne Anfrage der Kontoübersicht dauert 180 ms. Ein Zwischenspeicher hilft unter Last nicht, weil 40
+schreibende Agenten ihn laufend ungültig machen. Nötig wäre ein Umbau: Zähler und Spalten in der Datenbank zählen oder einen
+Stand je Karte mitführen. Ob das Ziel damit erreichbar ist, ist nicht gemessen.
+
 ## Schranke vor dem Push
 
 `docker-publish.yml` misst das gebaute amd64-Image vor jedem Push (`scripts/perf-e2e.sh`, `perf-e2e.py check`). Sie bricht ab bei:
-Board oder Karte einzeln über 150 ms oder 150 kB, Fehlern, oder einem p95 über der Obergrenze (Board 450, Aufgabenliste 400,
-Übersicht Konto 1500, Übersicht Projekt 800, sonst 250 lesen und 300 schreiben). Die Ziele aus der Tabelle werden ausgegeben
-(`target missed`), brechen aber nicht ab, solange sie nicht erreicht sind. Die Schranke prüft also höhere Werte als die Ziele.
+Board oder Karte einzeln über 150 ms oder 150 kB, Fehlern, oder unter Last (120 s) einem p95 über dem Ziel (Lesen 100, Schreiben
+150, Endpunkte mit eigener Grenze wie in der Tabelle). Ausnahme sind die beiden Übersichten: Ihr Ziel wird nur ausgegeben
+(`target missed`), abgebrochen wird über 600 (Konto) bzw. 300 ms (Projekt).
 
 ## Seitenzeiten
 

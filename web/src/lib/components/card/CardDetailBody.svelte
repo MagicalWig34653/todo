@@ -126,7 +126,7 @@
 			if (my !== seq) return;
 			rememberView(cardKeyOf(c), next, stamp);
 			// The tiles start from this list instead of waiting for their own read.
-			if (next.ctx && next.attachments.length) rememberView(`attachments:${next.ctx.task.id}`, next.attachments, stamp);
+			if (next.ctx && next.attachments?.length) rememberView(`attachments:${next.ctx.task.id}`, next.attachments, stamp);
 			kept = false;
 			// Assign only on a real change: an identical live refresh must not re-render fields people are typing into.
 			if (JSON.stringify(next) !== JSON.stringify(untrack(() => data))) data = next;
@@ -266,7 +266,8 @@
 
 	/** Loaded with the card, not only with its tab: the tab announces a waiting approval. The draft lives here, so tab changes keep it. */
 	const pipeline = $state(emptyPipelineView());
-	const pipelineControl = createPipelineController(pipeline, api);
+	// The switch for the automatic start reads the own devices too: one of the two reads for both.
+	const pipelineControl = createPipelineController(pipeline, { ...api, listDevices: () => api.shareNext(api.listDevices) });
 	/** Primitive on purpose: a reloaded task must not restart the pipeline (and drop the typed comment). */
 	const pipelineTask = $derived(task?.id ?? null);
 	// Before the DOM updates: the next card never shows the previous card's plan or draft.
@@ -691,7 +692,7 @@ async function deleteTask() {
 					{#if task && (isTask || named.length > 0)}
 						<section class="surface-module flex shrink-0 flex-col gap-2 rounded-2xl p-4" aria-label={t('card.attachments')} data-testid="card-attachments">
 							<h3 class="label-mono">{t('card.attachments')}</h3>
-							{#key rev}<TaskAttachments taskID={task.id} folded={named} onchanged={changed} readOnlyReason={canEdit ? undefined : needEditText} />{/key}
+							<TaskAttachments taskID={task.id} listed={data?.attachments} folded={named} onchanged={changed} readOnlyReason={canEdit ? undefined : needEditText} />
 						</section>
 					{/if}
 

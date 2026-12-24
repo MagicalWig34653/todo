@@ -1524,6 +1524,16 @@ Die Fortschrittsstriche standen unten in „Details“ und am Handy hinter „We
   derzeit kein Image mehr heraus, auch kein Fehler-Fix. Obergrenzen senken, sobald ein Endpunkt schneller ist.
 - gzip-Stufe 1 statt 6: bei 1,9 MB JSON 7 statt 35 ms, 349 statt 243 kB.
 
+## 24.12.2026: Lesen unter Last ohne Zwischenspeicher beschleunigt (Karte D2B38E1E, f-9a6d6cb6)
+
+- Häufig gelesene Modelle zählen ihre Felder von Hand auf: FluentKit sucht sie sonst je Datensatz per Reflexion (26 bis 32 % der Zeit).
+- Große Ergebnisse werden abseits des Datenbank-Threads zu Modellen zusammengebaut, mit demselben SQL wie `all()`.
+- jemalloc (war installiert, aber nie geladen) und modulübergreifende Optimierung im Image. Die CI-Tests bauen ohne diese
+  Optimierung; das fertige Image prüfen Start-Smoke und Geschwindigkeitsschranke.
+- Kein Zwischenspeicher für die Übersichten: unter Dauerschreiben trifft er fast nie, und veraltete Antworten waren ausgeschlossen.
+- Die Schranke bricht an den Zielwerten ab. Die zwei Übersichten verfehlen sie und haben eine gesenkte Obergrenze (600/300 statt
+  1500/800), damit weiter Images entstehen.
+
 ## 24.12.2026: Projektseite lädt nur die letzten erledigten Karten; WebP über libwebp (Karte 0192C7E4, f-a3a0b527)
 
 - Liste und Board der Projektseite nutzen `doneLimit=50`; die Liste dazu `compact=true&excerpt=true` für die zwei Vorschauzeilen.
@@ -1531,6 +1541,16 @@ Die Fortschrittsstriche standen unten in „Details“ und am Handy hinter „We
   „Meine“), lädt die Seite alles, weil die Position beim Verschieben alle Karten zählt.
 - WebP wird mit libwebp dekodiert (SwiftPM `SDWebImage/libwebp-Xcode`, BSD-3), Verkleinern und JPEG wie bisher mit stb.
   Ein eigener Decoder-Bestand im Repository oder eine Systembibliothek wäre mehr Pflege. EXIF-Drehung in WebP wird nicht gelesen.
+
+## 24.12.2026: Karte per Link: jede Anfrage einmal (Karte 0192C7E4, f-f8720e5f)
+
+- Die Anhang-Kachelansicht bekommt die Liste, die das Kartenfenster ohnehin liest (`listed`), und fragt nur nach eigenem Hochladen selbst.
+- Die Projektseite fragt Aufgaben immer mit Label-Namen. Grund: Sonst lud der Wechsel zwischen Liste und Board (auch durch den Link
+  auf `/list`) Aufgaben und Board ein zweites Mal.
+- Labels und eigene Geräte, die zwei Teile derselben Karte nacheinander brauchen, werden einmal gelesen (`api.shareNext`: nur der
+  nächste Leser übernimmt die Antwort, jeder Schreibzugriff verwirft sie). Ein allgemeiner Zeit-Cache wurde verworfen, weil die
+  Live-Aktualisierung dann alte Stände zeigen könnte.
+- Messung: `web/e2e/card-open-requests.spec.ts` in der CI (PR: Release-Backend mit der PWA des Zweigs), Grenze 1 s bis Karte und Anhänge stehen.
 
 ## 23.12.2026: Auslieferung, Verbindungen und schlanke Listen (Karte 0192C7E4, f-a3a0b527)
 
