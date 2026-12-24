@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { NowWaiting } from '#lib/api.js';
 	import { relativeWhen } from '#lib/cardRef.js';
+	import { readAheadListed } from '#lib/cardData.js';
 	import { cardDetail } from '#lib/cardDetail.svelte.js';
 	import { t } from '#lib/i18n/index.js';
 	import { uniqueKeys } from '#lib/keys.js';
@@ -19,6 +20,7 @@
 	let all = $state(false);
 	const shown = $derived(all ? items : items.slice(0, NOW_WAITING_FIRST));
 	const missing = $derived(notListed(total, items.length));
+	$effect(() => readAheadListed(shown.map((w) => ({ card: waitingCard(w), text: w.text }))));
 </script>
 
 {#if items.length > 0}

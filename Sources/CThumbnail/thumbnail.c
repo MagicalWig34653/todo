@@ -46,19 +46,9 @@ static void collect(void *context, void *data, int size) {
     s->length += size;
 }
 
-int todo_thumbnail_jpeg(const unsigned char *data, int length, int max_width, int max_height, int max_pixels,
-                        int orientation, unsigned char **out, int *out_length) {
-    int width = 0, height = 0, channels = 0;
-    if (length > 1 && data[0] == 0xff && data[1] == 0xd8) {
-        int scans = 0;
-        for (int i = 2; i + 1 < length; i++)
-            if (data[i] == 0xff && data[i + 1] == 0xda && ++scans > MAX_JPEG_SCANS) return 0;
-    }
-    if (!stbi_info_from_memory(data, length, &width, &height, &channels)) return 0;
-    if (width <= 0 || height <= 0 || (long long)width * height > max_pixels) return 0;
-    unsigned char *pixels = stbi_load_from_memory(data, length, &width, &height, &channels, 4);
-    if (!pixels) return 0;
-
+int todo_thumbnail_jpeg_rgba(const unsigned char *pixels, int width, int height, int max_width, int max_height,
+                             int orientation, unsigned char **out, int *out_length) {
+    if (width <= 0 || height <= 0) return 0;
     // Orientations 5...8 turn the picture by a quarter, so the box applies to the swapped sides.
     int turned = orientation >= 5 && orientation <= 8;
     int shown_width = turned ? height : width, shown_height = turned ? width : height;
@@ -70,7 +60,7 @@ int todo_thumbnail_jpeg(const unsigned char *data, int length, int max_width, in
     if (target_height < 1) target_height = 1;
 
     unsigned char *target = malloc((size_t)target_width * target_height * 3);
-    if (!target) { stbi_image_free(pixels); return 0; }
+    if (!target) return 0;
     for (int y = 0; y < target_height; y++) {
         int y0 = (int)((long long)y * shown_height / target_height);
         int y1 = (int)((long long)(y + 1) * shown_height / target_height);
@@ -107,8 +97,6 @@ int todo_thumbnail_jpeg(const unsigned char *data, int length, int max_width, in
             t[2] = (unsigned char)(blue / count);
         }
     }
-    stbi_image_free(pixels);
-
     struct sink s = {0};
     int written = stbi_write_jpg_to_func(collect, &s, target_width, target_height, 3, target, 80);
     free(target);
@@ -116,6 +104,23 @@ int todo_thumbnail_jpeg(const unsigned char *data, int length, int max_width, in
     *out = s.bytes;
     *out_length = s.length;
     return 1;
+}
+
+int todo_thumbnail_jpeg(const unsigned char *data, int length, int max_width, int max_height, int max_pixels,
+                        int orientation, unsigned char **out, int *out_length) {
+    int width = 0, height = 0, channels = 0;
+    if (length > 1 && data[0] == 0xff && data[1] == 0xd8) {
+        int scans = 0;
+        for (int i = 2; i + 1 < length; i++)
+            if (data[i] == 0xff && data[i + 1] == 0xda && ++scans > MAX_JPEG_SCANS) return 0;
+    }
+    if (!stbi_info_from_memory(data, length, &width, &height, &channels)) return 0;
+    if (width <= 0 || height <= 0 || (long long)width * height > max_pixels) return 0;
+    unsigned char *pixels = stbi_load_from_memory(data, length, &width, &height, &channels, 4);
+    if (!pixels) return 0;
+    int written = todo_thumbnail_jpeg_rgba(pixels, width, height, max_width, max_height, orientation, out, out_length);
+    stbi_image_free(pixels);
+    return written;
 }
 
 void todo_thumbnail_free(unsigned char *buffer) { free(buffer); }

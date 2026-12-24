@@ -195,8 +195,9 @@ def seed(args):
 def reads(state, compact):
     """The reads of opening the app, a big project and a card with many files (what the PWA requests)."""
     big, heavy, image = state["big"], state["heavy"], state["heavyImage"]
-    lean = "&compact=true&doneLimit=50" if compact else ""
-    board = f"/v1/projects/{big}/board" + (f"?{lean[1:]}" if compact else "")
+    # Exactly the requests of the project page (web/src/lib/projectLoad.ts).
+    lean = "&includeLabels=true&compact=true&excerpt=true&doneLimit=50" if compact else ""
+    board = f"/v1/projects/{big}/board" + ("?compact=true&doneLimit=50" if compact else "")
     return {
         "projects": "/v1/projects",
         "tasks_of_big_project": f"/v1/tasks?projectID={big}{lean}",
@@ -355,12 +356,10 @@ def load(args):
 
 
 WRITES = ("mcp_post_progress", "mcp_add_comment", "create_task", "update_task")
-# Targets under load (READ_P95_MS, WRITE_P95_MS) are reported; the gate fails above a ceiling. A ceiling is about twice what a
-# GitHub runner measures (docs/belege/server-speed/README.md), so runner noise passes and a real regression does not.
-# Lower a ceiling when the endpoint gets faster.
-CEILING_P95_MS = {"board_big": 450, "tasks_of_big_project": 400, "command_center_account": 1500, "command_center_project": 800}
-READ_CEILING_MS = 250
-WRITE_CEILING_MS = 300
+# Under load every endpoint is held to its target (READ_P95_MS, WRITE_P95_MS or its own limit). The exceptions below do not
+# meet the target yet (measured values: docs/belege/server-speed/README.md): for them the target is only reported and the
+# gate fails above a ceiling of about twice the measurement. Remove an entry as soon as the endpoint meets its target; never add or raise one.
+UNMET_CEILING_P95_MS = {"command_center_account": 600, "command_center_project": 300}
 
 
 def check(args):
@@ -383,7 +382,7 @@ def check(args):
         if name == "attachment_download":
             continue
         target = WRITE_P95_MS if name in WRITES else OWN_LIMITS.get(name, (READ_P95_MS, None))[0]
-        ceiling = CEILING_P95_MS.get(name, max(target, WRITE_CEILING_MS if name in WRITES else READ_CEILING_MS))
+        ceiling = UNMET_CEILING_P95_MS.get(name, target)
         if item["p95"] > ceiling:
             failures.append(f"under load {name}: p95 {item['p95']} ms (ceiling {ceiling} ms, target {target} ms)")
         elif item["p95"] > target:

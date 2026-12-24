@@ -17,6 +17,19 @@ final class User: Model, @unchecked Sendable {
     @Timestamp(key: "created_at", on: .create) var createdAt: Date?
     var isLocked: Bool { disabledAt != nil }
     init() {}
+    var properties: [any AnyProperty] {
+        [
+            _id, _displayName, _username, _passwordHash, _isAdmin, _bootstrapSlot, _disabledAt, _disabledBy,
+            _anonymizedAt, _createdAt
+        ]
+    }
+    func output(from output: any DatabaseOutput) throws {
+        try _id.output(from: output); try _displayName.output(from: output); try _username.output(from: output);
+        try _passwordHash.output(from: output); try _isAdmin.output(from: output);
+        try _bootstrapSlot.output(from: output); try _disabledAt.output(from: output);
+        try _disabledBy.output(from: output); try _anonymizedAt.output(from: output);
+        try _createdAt.output(from: output);
+    }
     init(displayName: String, isAdmin: Bool) {
         self.displayName = displayName
         self.isAdmin = isAdmin
@@ -108,6 +121,12 @@ final class Project: Model, @unchecked Sendable {
     @Timestamp(key: "created_at", on: .create) var createdAt: Date?
     @Timestamp(key: "updated_at", on: .update) var updatedAt: Date?
     init() {}
+    var properties: [any AnyProperty] { [_id, _ownerID, _parentID, _name, _details, _color, _version, _createdAt, _updatedAt] }
+    func output(from output: any DatabaseOutput) throws {
+        try _id.output(from: output); try _ownerID.output(from: output); try _parentID.output(from: output);
+        try _name.output(from: output); try _details.output(from: output); try _color.output(from: output);
+        try _version.output(from: output); try _createdAt.output(from: output); try _updatedAt.output(from: output);
+    }
     init(ownerID: UUID, parentID: UUID?, name: String) {
         self.ownerID = ownerID
         self.parentID = parentID
@@ -142,6 +161,22 @@ final class TodoTask: Model, @unchecked Sendable {
     @Timestamp(key: "created_at", on: .create) var createdAt: Date?
     @Timestamp(key: "updated_at", on: .update) var updatedAt: Date?
     init() {}
+    var properties: [any AnyProperty] {
+        [
+            _id, _ownerID, _projectID, _title, _details, _status, _version, _columnID, _boardPosition,
+            _assigneeID, _assigneeConnectionID, _assigneeConnectionName, _createdVia, _createdViaConnectionID,
+            _createdViaName, _createdAt, _updatedAt
+        ]
+    }
+    func output(from output: any DatabaseOutput) throws {
+        try _id.output(from: output); try _ownerID.output(from: output); try _projectID.output(from: output);
+        try _title.output(from: output); try _details.output(from: output); try _status.output(from: output);
+        try _version.output(from: output); try _columnID.output(from: output); try _boardPosition.output(from: output);
+        try _assigneeID.output(from: output); try _assigneeConnectionID.output(from: output);
+        try _assigneeConnectionName.output(from: output); try _createdVia.output(from: output);
+        try _createdViaConnectionID.output(from: output); try _createdViaName.output(from: output);
+        try _createdAt.output(from: output); try _updatedAt.output(from: output);
+    }
     init(ownerID: UUID, projectID: UUID, title: String, details: String = "", status: String = "open") {
         self.ownerID = ownerID
         self.projectID = projectID

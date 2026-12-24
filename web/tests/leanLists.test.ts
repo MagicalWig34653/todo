@@ -1,6 +1,5 @@
 import { readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { BoardResponse, Task } from '../src/lib/api';
 
 /** Card 39D94974: the account-wide list travels without descriptions and old finished cards, and nothing is asked twice. */
 describe('lean lists and no duplicate reads', () => {
@@ -53,15 +52,6 @@ describe('lean lists and no duplicate reads', () => {
 		expect(sameRound(read(1000, 3), read(1200, 4)), 'an own change in between').toBe(false);
 	});
 
-	it('the project board takes descriptions from the list of the same read', async () => {
-		const { withDescriptions } = await import('../src/lib/boardLogic');
-		const card = (id: string, description: string) => ({ id, title: id, description }) as Task;
-		const board = { mode: 'columns', columns: [{ name: 'Offen', tasks: [card('a', '')] }], unassigned: [card('b', ''), card('c', '')] } as unknown as BoardResponse;
-		const full = withDescriptions(board, [card('a', 'eins'), card('b', 'zwei')]);
-		expect(full.columns[0].tasks[0].description).toBe('eins');
-		expect(full.unassigned.map((x) => x.description)).toEqual(['zwei', '']);
-	});
-
 	it('counters of the account before are not taken over after a sign-out', async () => {
 		const workspace = await load();
 		const take = workspace.attentionReader();
@@ -75,8 +65,9 @@ describe('lean lists and no duplicate reads', () => {
 	});
 
 	it('pages that count or search finished cards ask for all of them', () => {
-		for (const name of ['ProjectsView', 'SearchView']) {
-			const text = readFileSync(new URL(`../src/lib/components/${name}.svelte`, import.meta.url), 'utf8');
+		// "Projekte" counts through `pageReads`, shared with the read ahead after the app start.
+		for (const name of ['pageReads.ts', 'components/SearchView.svelte']) {
+			const text = readFileSync(new URL(`../src/lib/${name}`, import.meta.url), 'utf8');
 			expect(text, name).toContain('api.listTasks(undefined, false, { compact: true })');
 		}
 	});

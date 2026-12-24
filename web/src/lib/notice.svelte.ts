@@ -1,6 +1,8 @@
 import { ApiError } from './api.js';
 import { auth } from './auth.svelte.js';
 import { describeError } from './errors.js';
+import { t } from './i18n/index.js';
+import { previewText } from './previewText.js';
 
 class Notice {
 	text = $state<string | null>(null);
@@ -28,13 +30,25 @@ export async function attempt(action: () => Promise<unknown>, refresh?: () => Pr
 
 /**
  * A section loading its own data (on mount or after a change elsewhere), not a user action: it reports its own failure but
- * never removes the message of the action before it. The card reloads its sections after a refused review decision (card DA09D11A).
+ * never removes or replaces the message that is already there. The card reloads its sections after a refused review decision
+ * (card DA09D11A); a refused answer stays named (card 2ECC9F8C).
  */
 export function attemptLoad(load: () => Promise<unknown>): Promise<boolean> {
-	return run(load);
+	return run(load, undefined, true);
 }
 
-async function run(action: () => Promise<unknown>, refresh?: () => Promise<unknown>): Promise<boolean> {
+/**
+ * `attempt` for an answer to a question: a refusal names the answer and the question, because the person may already be on
+ * another page and the text they typed is gone with the card (card 2ECC9F8C).
+ */
+export async function attemptAnswer(question: string, answer: string, send: () => Promise<unknown>): Promise<boolean> {
+	const ok = await attempt(send);
+	const short = previewText(question);
+	if (!ok && notice.text) notice.text = t('settle.answerNotSaved', { answer, question: short.length > 80 ? `${short.slice(0, 79)}…` : short, reason: notice.text });
+	return ok;
+}
+
+async function run(action: () => Promise<unknown>, refresh?: () => Promise<unknown>, background = false): Promise<boolean> {
 	try {
 		await action();
 		return true;
@@ -43,6 +57,7 @@ async function run(action: () => Promise<unknown>, refresh?: () => Promise<unkno
 			auth.user = null;
 			return false;
 		}
+		if (background && notice.text) return false;
 		notice.text = describeError(e);
 		if (e instanceof ApiError && e.isConflict) {
 			notice.conflict = true;

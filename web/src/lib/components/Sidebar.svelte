@@ -113,7 +113,7 @@
 
 	{#if !ui.sidebarCollapsed}
 	<!-- Below xl rail and panel together take what the old sidebar took (288 px); from xl the measures of the draft. -->
-	<div class="device flex w-[13.5rem] min-w-0 flex-col px-3 pt-3.5 pb-3 xl:w-[14.75rem]" data-testid="side-panel">
+	<div class="device flex w-[13.5rem] min-w-0 flex-col px-3 pt-3.5 pb-3 max-xl:px-1.5 xl:w-[14.75rem]" data-testid="side-panel">
 	<!-- Who is signed in: the key opens the notifications. The panel key shows on hover. -->
 	<div class="group/head relative flex items-center gap-[11px] px-1.5 pt-[3px] pb-[17px]">
 		<Popover

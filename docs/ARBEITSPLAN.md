@@ -1,8 +1,21 @@
 # Arbeitsplan
 
+## Checkpoint 23.12.2026 – Deploy-Vergleich mit Schieber (`767067B2`, f-1ba1c138)
+
+Stand in [STATUS](STATUS.md), Entscheidungen in [ENTSCHEIDUNGEN](ENTSCHEIDUNGEN.md). Nächster Schritt: PR bei grüner CI mergen, Bilder an der Karte ansehen lassen. Kein Deploy.
+
+## Checkpoint 24.12.2026 – Schnellerer Server, Nacharbeit (`0192C7E4`, f-a3a0b527, PR #320)
+
+- Gebaut: schlanke Projektseite (N1), WebP-Vorschau (B9).
+- Deploy-Fälle und Messung erledigt (`docs/belege/server-speed/`). #320 gemergt (`df8bc4eb`). Offen: Leseziele unter Last, doppelte Abrufe beim Öffnen einer Karte per Link.
+
 ## Checkpoint 23.12.2026 – Schnellerer Server (`0192C7E4`, f-a3a0b527)
 
-PR #302: gzip-Stufe 1, schlankes Board, Galerie mit Vorschaubildern, Schranke vor dem Push. Zahlen: `docs/belege/server-speed/README.md`. Nächste Schritte: Übersichten zwischenspeichern, WebP-Vorschaubilder, danach die Obergrenzen in `scripts/perf-e2e.py` senken. Kein Deploy.
+PR #302: gzip-Stufe 1, schlankes Board, Galerie mit Vorschaubildern, Schranke vor dem Push. Zahlen: `docs/belege/server-speed/README.md`. Karte D2B38E1E (PR #331): Board und Aufgabenliste im Ziel, Übersichten offen; nächster Schritt: Übersichten in der Datenbank zählen, dann die zwei Ausnahmen in `scripts/perf-e2e.py` entfernen. Kein Deploy.
+
+## Checkpoint 24.12.2026 – Handy ohne Leiste oben (`EFFE3B3A`, f-ec250545)
+
+Nach dem Block der Abnahme gebaut (siehe STATUS 24.12.). Nächster Schritt: Linos Blick auf die Vorher/Nachher-Bilder an der Karte.
 
 ## Checkpoint 23.12.2026 – Politurrunde: zuerst das Board (`3B035C44`, f-df12ddf4)
 
@@ -15,6 +28,8 @@ Befunde 1–12 der Abnahme bearbeitet (siehe STATUS, 22.12. „Übersicht im v2-
 ## Checkpoint 22.12.2026 – „Für dich“ im neuen Design (`5ED46CE1`, f-b9cde45b)
 
 Zweig `brain/v2-for-you` (Stand in [STATUS](STATUS.md)). Die Ampel nutzt `Status` aus dem Katalog. Volle E2E in GitHub Actions gelaufen, Bilder neu, PR #256 bei grüner CI gemergt. Kein Deploy. Offen: Bilder an die Karte, erneute Abnahme.
+
+23.12.: Befunde der Nachprüfung 1 auf `brain/v2-for-you-review-card`, PR #299. Offen: Server-Punkt „Upload erscheint als Kommentar“, Nachprüfung 2.
 
 ## Checkpoint 22.12.2026 – Design v2: Projektkopf, Projekt-Chat, Assistent (`BAF8C338`, f-412741f9)
 

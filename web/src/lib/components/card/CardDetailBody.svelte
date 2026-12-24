@@ -1,9 +1,10 @@
 <script lang="ts">
+	import type { Snippet } from 'svelte';
 	import Ticks from '#lib/components/ui/ticks/ticks.svelte';
 	import { Card } from '#lib/components/ui/card/index.js';
 	import { copyText } from '#lib/clipboard.js';
-	import { onMount, tick, untrack } from 'svelte';
-	import { cardKeyOf, fetchCard, readingAhead, type LoadedCard } from '#lib/cardData.js';
+	import { onDestroy, onMount, tick, untrack } from 'svelte';
+	import { cardKeyOf, fetchCard, readingAhead, type LoadedCard, listedText } from '#lib/cardData.js';
 	import { forgetView, rememberView, seenView, viewStamp } from '#lib/viewCache.js';
 	import { can, isOwner, roleOf } from '#lib/access.js';
 	import { api, ApiError, type Attachment, type Question, type TaskContext, type TaskStatus } from '#lib/api.js';
@@ -18,7 +19,7 @@
 	import { startLiveRefresh } from '#lib/liveRefresh.js';
 	import { awaitingApproval, createPipelineController, emptyPipelineView, isEmptyPipeline } from '#lib/pipeline.js';
 	import { executionSection } from '#lib/pipelineExecution.js';
-	import { attempt, notice } from '#lib/notice.svelte.js';
+	import { attempt, attemptLoad, notice } from '#lib/notice.svelte.js';
 	import Timestamp from '../Timestamp.svelte';
 	import IdChip from '../IdChip.svelte';
 	import { formatWhen } from '#lib/planning.js';
@@ -37,6 +38,8 @@
 	import ConfirmationCard from '../overview/ConfirmationCard.svelte';
 	import QuestionAnswer from '../overview/QuestionAnswer.svelte';
 	import { settleKey } from '#lib/settle.svelte.js';
+	import { sentAnswer } from '#lib/handled.js';
+	import { previewText } from '#lib/previewText.js';
 	import SettleSlot from '../SettleSlot.svelte';
 	import ReviewDecision from '../overview/ReviewDecision.svelte';
 	import ReviewUndoBar from '../overview/ReviewUndoBar.svelte';
@@ -51,6 +54,7 @@
 	import TaskLabels from '../TaskLabels.svelte';
 	import TaskPlanning from '../TaskPlanning.svelte';
 	import CardConversation from './CardConversation.svelte';
+	import { Answer } from '#lib/components/ui/question/index.js';
 	import CardHeader from './CardHeader.svelte';
 	import CardPipeline from './CardPipeline.svelte';
 	import CardReport from './CardReport.svelte';
@@ -122,6 +126,8 @@
 			next ??= await fetchCard(c);
 			if (my !== seq) return;
 			rememberView(cardKeyOf(c), next, stamp);
+			// The tiles start from this list instead of waiting for their own read.
+			if (next.ctx && next.attachments?.length) rememberView(`attachments:${next.ctx.task.id}`, next.attachments, stamp);
 			kept = false;
 			// Assign only on a real change: an identical live refresh must not re-render fields people are typing into.
 			if (JSON.stringify(next) !== JSON.stringify(untrack(() => data))) data = next;
@@ -136,14 +142,15 @@
 				error = { text: describeError(e), missing };
 			} else if (kept) {
 				// The kept card stays, but not silently: the person is told that it could not be read again.
-				void attempt(() => Promise.reject(e));
+				void attemptLoad(() => Promise.reject(e));
 			}
 			kept = false;
 		}
 	}
+	/** Primitive on purpose: the card is read once per card, not once per new object for the same one. */
+	const cardKey = $derived(`${card.type}:${card.id}`);
 	$effect(() => {
-		void card.type;
-		void card.id;
+		void cardKey;
 		data = untrack(() => seenView<LoadedCard>(cardKeyOf(card))) ?? null;
 		kept = untrack(() => data) !== null;
 		error = null;
@@ -155,8 +162,7 @@
 		untrack(() => void load());
 	});
 	onMount(() => startLiveRefresh(() => load()));
-	/** A message of a refused action belongs to its card. Primitive on purpose: a reload must not remove it (card DA09D11A). */
-	const cardKey = $derived(`${card.type}:${card.id}`);
+	/** A message of a refused action belongs to its card; a reload must not remove it (card DA09D11A). */
 	$effect(() => {
 		void cardKey;
 		untrack(() => notice.clear());
@@ -167,7 +173,11 @@
 		await changed();
 	}
 
+	/** Closing the window removes this card while an answer may still be on its way: there is nothing left to read then. */
+	let closed = false;
+	onDestroy(() => (closed = true));
 	async function changed() {
+		if (closed) return void (await onchanged?.());
 		rev++;
 		await load();
 		await onchanged?.();
@@ -187,7 +197,14 @@
 	const mayStart = $derived(project ? isOwner(project) : false);
 	const management = $derived(projectID ? workspace.modeOf(projectID) === 'management' : false);
 	const isTask = $derived(card.type === 'task');
-	const openQuestions = $derived(ctx?.questions.filter((q) => q.state === 'open') ?? []);
+	/** In a question view its own question keeps its place among the open ones, whatever its state (card 0E2FB95E). */
+	const ownQuestion = $derived(card.type === 'question' ? (data?.question ?? null) : null);
+	const shownQuestions = $derived.by(() => {
+		const all = ctx?.questions ?? [];
+		const own = ownQuestion;
+		const list = !own ? all : all.some((q) => q.id === own.id) ? all.map((q) => (q.id === own.id ? own : q)) : [own, ...all];
+		return list.filter((q) => q.state === 'open' || q.id === own?.id);
+	});
 	/** Taken back by the asker or the asked person; stays visible as history (card 58CE233C). */
 	const withdrawnQuestions = $derived(card.type === 'question' ? [] : (ctx?.questions.filter((q) => q.state === 'withdrawn') ?? []));
 	/** The API lists notes newest first. */
@@ -259,7 +276,8 @@
 
 	/** Loaded with the card, not only with its tab: the tab announces a waiting approval. The draft lives here, so tab changes keep it. */
 	const pipeline = $state(emptyPipelineView());
-	const pipelineControl = createPipelineController(pipeline, api);
+	// The switch for the automatic start reads the own devices too: one of the two reads for both.
+	const pipelineControl = createPipelineController(pipeline, { ...api, listDevices: () => api.shareNext(api.listDevices) });
 	/** Primitive on purpose: a reloaded task must not restart the pipeline (and drop the typed comment). */
 	const pipelineTask = $derived(task?.id ?? null);
 	// Before the DOM updates: the next card never shows the previous card's plan or draft.
@@ -288,115 +306,132 @@
 		await tick();
 		document.getElementById('card-tab-overview')?.focus();
 		tabArea?.querySelector('[data-testid="card-decide"]')?.scrollIntoView({ block: 'nearest' });
-	}
-	// allowInDialog and no editing guard: an agent's changes appear inside the open window while a comment is being typed.
-	onMount(() => startLiveRefresh(() => pipelineControl.refresh(), { allowInDialog: true }));
-	const tabHints = $derived(awaitingApproval(pipeline.data) ? { tech: t('pipeline.tab.waiting') } : {});
-	/** Only tabs with something to show (UX step 1); the pipeline counts once it has steps, a plan, an execution or a start. */
-	const hasPipeline = $derived(
-		pipeline.status === 'ready' && (!isEmptyPipeline(pipeline.data) || awaitingApproval(pipeline.data) || executionSection(pipeline.data, pipeline.bindings, mayStart).show)
-	);
-	/** Technik also counts live sessions or events of a working agent (one small read per card). */
-	let hasLive = $state(false);
-	/** Primitive on purpose: a reloaded task must not read the live view again. */
-	const liveTask = $derived(task?.id ?? null);
-	$effect(() => {
-		const id = liveTask;
-		hasLive = false;
-		if (!id) return;
-		untrack(() => void api.taskLive(id, null, 1).then((page) => { if (liveTask === id) hasLive = page.sessions.length > 0 || page.items.length > 0; }, () => undefined));
+}
+// allowInDialog and no editing guard: an agent's changes appear inside the open window while a comment is being typed.
+onMount(() => startLiveRefresh(() => pipelineControl.refresh(), { allowInDialog: true }));
+const tabHints = $derived(awaitingApproval(pipeline.data) ? { tech: t('pipeline.tab.waiting') } : {});
+/** Only tabs with something to show (UX step 1); the pipeline counts once it has steps, a plan, an execution or a start. */
+const hasPipeline = $derived(
+	pipeline.status === 'ready' && (!isEmptyPipeline(pipeline.data) || awaitingApproval(pipeline.data) || executionSection(pipeline.data, pipeline.bindings, mayStart).show)
+);
+/** Technik also counts live sessions or events of a working agent (one small read per card). */
+let hasLive = $state(false);
+/** Primitive on purpose: a reloaded task must not read the live view again. */
+const liveTask = $derived(task?.id ?? null);
+$effect(() => {
+	const id = liveTask;
+	hasLive = false;
+	if (!id) return;
+	untrack(() => void api.taskLive(id, null, 1).then((page) => { if (liveTask === id) hasLive = page.sessions.length > 0 || page.items.length > 0; }, () => undefined));
+});
+const tabs = $derived(visibleTabs({ tech: hasPipeline || hasLive }, tab));
+/** "Verschieben nach …" or "Löschen" chosen in a card menu outside the window: show that form. */
+$effect(() => {
+	const pending = cardDetail.pendingAction;
+	if (!task || !isTask || !pending || pending.id !== task.id) return;
+	if (pending.action === 'move' && targets.length === 0) return;
+	cardDetail.pendingAction = null;
+	untrack(() => {
+		if (pending.action === 'move') void startMove();
+		else if (canEdit) {
+			moving = false;
+			confirmDelete = true;
+		}
 	});
-	const tabs = $derived(visibleTabs({ tech: hasPipeline || hasLive }, tab));
-	/** "Verschieben nach …" or "Löschen" chosen in a card menu outside the window: show that form. */
-	$effect(() => {
-		const pending = cardDetail.pendingAction;
-		if (!task || !isTask || !pending || pending.id !== task.id) return;
-		if (pending.action === 'move' && targets.length === 0) return;
-		cardDetail.pendingAction = null;
-		untrack(() => {
-			if (pending.action === 'move') void startMove();
-			else if (canEdit) {
-				moving = false;
-				confirmDelete = true;
-			}
-		});
-	});
+});
 
-	let statusBusy = $state(false);
-	async function toggleDone() {
-		if (!task || statusBusy || !canEdit) return;
-		statusBusy = true;
-		try {
-			await attempt(async () => {
-				await api.updateTask(task, { status: task.status === 'done' ? 'open' : 'done' });
-				await changed();
-				await workspace.reloadTasks();
-			}, async () => { await changed(); });
-		} finally {
-			statusBusy = false;
-		}
-	}
-	/** Only projects with edit right; empty (no menu entry) without edit right on the card's own project. */
-	const targets = $derived(canEdit ? moveTargets(workspace.projects, projectID) : []);
-	/** A live refresh may take a target away (rights, deleted project): the button then waits for a new choice. */
-	const chosenTarget = $derived(targets.find((x) => x.project.id === moveTarget)?.project ?? null);
-	async function startMove() {
-		confirmDelete = false;
-		movedTo = null;
-		moveTarget = '';
-		moving = true;
-		await tick();
-		moveSelect?.querySelector('select')?.focus();
-	}
-	async function moveCard(e: SubmitEvent) {
-		e.preventDefault();
-		const target = chosenTarget;
-		if (!task || !target || moveBusy) return;
-		moveBusy = true;
-		try {
-			await attempt(async () => {
-				await api.updateTask(task, { projectID: target.id, withSubtasks: true });
-				moving = false;
-				movedTo = target.name;
-				await changed();
-				await Promise.all([workspace.reloadTasks(), pipelineControl.refresh()]);
-				await tick();
-				movedNote?.focus();
-			}, changed);
-		} finally {
-			moveBusy = false;
-		}
-	}
-	async function setStatus(status: TaskStatus) {
-		if (!task || task.status === status) return;
-		const current = task;
+let statusBusy = $state(false);
+async function toggleDone() {
+	if (!task || statusBusy || !canEdit) return;
+	statusBusy = true;
+	try {
 		await attempt(async () => {
-			await api.updateTask(current, { status });
+			await api.updateTask(task, { status: task.status === 'done' ? 'open' : 'done' });
 			await changed();
-			void workspace.reloadTasks();
-		}, changed);
-	}
-	async function copyLink(close: () => void) {
-		copied = await copyText(location.href);
-		setTimeout(() => {
-			copied = false;
-			close();
-		}, 900);
-	}
-	async function deleteTask() {
-		if (!task) return;
-		const id = task.id;
-		const ok = await attempt(async () => {
-			await api.deleteTask(id);
 			await workspace.reloadTasks();
-		});
-		if (ok) {
-			confirmDelete = false;
-			cardDetail.close();
-			await onchanged?.();
-		}
+		}, async () => { await changed(); });
+	} finally {
+		statusBusy = false;
 	}
+}
+/** Only projects with edit right; empty (no menu entry) without edit right on the card's own project. */
+const targets = $derived(canEdit ? moveTargets(workspace.projects, projectID) : []);
+/** A live refresh may take a target away (rights, deleted project): the button then waits for a new choice. */
+const chosenTarget = $derived(targets.find((x) => x.project.id === moveTarget)?.project ?? null);
+async function startMove() {
+	confirmDelete = false;
+	movedTo = null;
+	moveTarget = '';
+	moving = true;
+	await tick();
+	moveSelect?.querySelector('select')?.focus();
+}
+async function moveCard(e: SubmitEvent) {
+	e.preventDefault();
+	const target = chosenTarget;
+	if (!task || !target || moveBusy) return;
+	moveBusy = true;
+	try {
+		await attempt(async () => {
+			await api.updateTask(task, { projectID: target.id, withSubtasks: true });
+			moving = false;
+			movedTo = target.name;
+			await changed();
+			await Promise.all([workspace.reloadTasks(), pipelineControl.refresh()]);
+			await tick();
+			movedNote?.focus();
+		}, changed);
+	} finally {
+		moveBusy = false;
+	}
+}
+async function setStatus(status: TaskStatus) {
+	if (!task || task.status === status) return;
+	const current = task;
+	await attempt(async () => {
+		await api.updateTask(current, { status });
+		await changed();
+		void workspace.reloadTasks();
+	}, changed);
+}
+async function copyLink(close: () => void) {
+	copied = await copyText(location.href);
+	setTimeout(() => {
+		copied = false;
+		close();
+	}, 900);
+}
+async function deleteTask() {
+	if (!task) return;
+	const id = task.id;
+	const ok = await attempt(async () => {
+		await api.deleteTask(id);
+		await workspace.reloadTasks();
+	});
+	if (ok) {
+		confirmDelete = false;
+		cardDetail.close();
+		await onchanged?.();
+	}
+}
 </script>
+
+<!-- One block from the tap on: the answer on its way and the confirmed one have the same lines, so nothing moves when the
+     server confirms (card 2ECC9F8C). -->
+{#snippet answerBlock(createdAt: string | null | undefined, prompt: string, answer: string | null, answeredAt: string | null | undefined, conversation: Snippet | null)}
+	<section class="surface-module flex shrink-0 flex-col gap-2 rounded-2xl p-4" data-testid="card-answer">
+		<p class="text-muted-foreground text-xs"><Timestamp value={createdAt} label="time.asked" /></p>
+		<div class="min-w-0" data-testid="question-prompt"><Markdown text={prompt} ordered /></div>
+		{#if answer !== null}
+			<!-- On its way it is dated "now": the confirmation then changes no line. -->
+			<p class="text-muted-foreground text-xs"><Timestamp value={answeredAt ?? new Date().toISOString()} label="time.answered" /></p>
+			<Answer label={t('question.answer')} {answer} testid="question-answered" />
+		{:else}
+			<p class="text-muted-foreground">{t('card.withdrawn')}</p>
+		{/if}
+		{@render conversation?.()}
+	</section>
+{/snippet}
 
 <div class="flex min-h-0 min-w-0 flex-1 flex-col text-sm" data-testid="card-detail" data-card-type={card.type}>
 	<CardHeader
@@ -437,7 +472,7 @@
 		</div>
 	{:else if !data}
 		<div class="flex h-72 flex-col gap-3 p-5" role="status" aria-label={t('common.loading')} data-testid="card-skeleton">
-			{#if listed}<p class="text-lg font-semibold break-words" data-testid="card-known-title">{listed.title}</p>{/if}
+			{#if listed || listedText(card)}<p class="text-lg font-semibold break-words" data-testid="card-known-title">{listed?.title ?? previewText(listedText(card) ?? '')}</p>{/if}
 			<Card loading />
 			<Card loading />
 			<Card loading class="h-32" />
@@ -551,6 +586,33 @@
 					</section>
 				{/if}
 
+				{#if ctx && task && shownQuestions.length > 0}
+					<!-- A waiting question stands right under the title, before planning, notes and attachments (card 0E2FB95E). -->
+					<section class="flex shrink-0 flex-col gap-3" data-testid="card-open-questions">
+						{#each shownQuestions as q (q.id)}
+							{@const sent = sentAnswer(q.id)}
+							{#if q.id === ownQuestion?.id && (q.state !== 'open' || sent !== undefined)}
+								{#snippet questionChat()}
+									<CardConversation taskID={task.id} readOnlyReason={canComment ? undefined : needCommentText} thread={{ questionID: q.id }} title={t('card.chat.question')} onchanged={() => onchanged?.()} onattached={changed} />
+								{/snippet}
+								{@render answerBlock(q.createdAt, q.prompt, q.state === 'answered' ? (q.answer ?? '') : q.state === 'open' ? (sent ?? '') : null, q.answeredAt, questionChat)}
+							{:else if sent !== undefined}
+								{@render answerBlock(q.createdAt, q.prompt, sent, null, null)}
+							{:else}
+							<!-- Confirmed at once like in the lists, but kept in place (no collapse): the reload after the server's answer swaps
+							     the block for the answered one at the same spot, so nothing leaves and comes back (card 82DC34E0). -->
+							<SettleSlot keys={[settleKey.question(q.id)]} keep>
+								<QuestionAnswer createdAt={q.createdAt} id={q.id} prompt={q.prompt} options={q.options} blocking={q.blocking} askedBy={q.askedByLabel} size="default" projectID={task.projectID} assigneeID={q.assigneeID} assigneeName={q.assigneeName} runner={!!q.agentQuestionID} onanswered={changed} signal />
+								{#if !q.agentQuestionID && ((q.askedByType === 'Person' && q.askedByID === auth.user?.id) || (!!q.assigneeID && q.assigneeID === auth.user?.id))}
+									<Button variant="ghost" size="sm" class="self-start" data-testid="question-withdraw" onclick={() => withdrawQuestion(q.id)}>{t('cc.question.withdraw')}</Button>
+								{/if}
+							</SettleSlot>
+							<CardConversation taskID={task.id} readOnlyReason={canComment ? undefined : needCommentText} thread={{ questionID: q.id }} title={t('card.chat.question')} onchanged={() => onchanged?.()} onattached={changed} />
+							{/if}
+						{/each}
+					</section>
+				{/if}
+
 				{#if ctx && task}
 					<div class="flex flex-col gap-5 max-md:order-2 max-md:pb-5" bind:this={tabArea} data-testid="card-tabarea">
 					<CardTabs value={tab} {tabs} onchange={selectTab} hints={tabHints} />
@@ -563,34 +625,8 @@
 						data-testid="card-tabpanel"
 					>
 					{#if tab === 'overview'}
-					{#if card.type === 'question' && data.question && data.question.state !== 'open'}
-						<section class="surface-module flex shrink-0 flex-col gap-2 rounded-2xl p-4" data-testid="card-answer">
-							<p class="text-muted-foreground text-xs"><Timestamp value={data.question.createdAt} label="time.asked" /></p>
-							<div class="min-w-0" data-testid="question-prompt"><Markdown text={data.question.prompt} ordered /></div>
-							{#if data.question.state === 'answered'}
-								<p class="text-muted-foreground text-xs"><Timestamp value={data.question.answeredAt} label="time.answered" /></p>
-								<p class="[overflow-wrap:anywhere] whitespace-pre-wrap" data-testid="question-answered">{data.question.answer}</p>
-							{:else}
-								<p class="text-muted-foreground">{t('card.withdrawn')}</p>
-							{/if}
-							<CardConversation taskID={task.id} readOnlyReason={canComment ? undefined : needCommentText} thread={{ questionID: data.question.id }} title={t('card.chat.question')} onchanged={() => onchanged?.()} onattached={changed} />
-						</section>
-					{/if}
-
-					{#if openQuestions.length > 0 || (review && review.state === 'pending')}
+					{#if review && review.state === 'pending'}
 						<section class="flex flex-col gap-3" data-testid="card-decide">
-							{#each openQuestions as q (q.id)}
-								<!-- Confirmed at once like in the lists, but kept in place (no collapse): the reload after the server's answer swaps
-								     the block for the answered one at the same spot, so nothing leaves and comes back (card 82DC34E0). -->
-								<SettleSlot keys={[settleKey.question(q.id)]} keep>
-									<QuestionAnswer createdAt={q.createdAt} id={q.id} prompt={q.prompt} options={q.options} blocking={q.blocking} askedBy={q.askedByLabel} size="default" projectID={task.projectID} assigneeID={q.assigneeID} assigneeName={q.assigneeName} runner={!!q.agentQuestionID} onanswered={changed} />
-									{#if !q.agentQuestionID && ((q.askedByType === 'Person' && q.askedByID === auth.user?.id) || (!!q.assigneeID && q.assigneeID === auth.user?.id))}
-										<Button variant="ghost" size="sm" class="self-start" data-testid="question-withdraw" onclick={() => withdrawQuestion(q.id)}>{t('cc.question.withdraw')}</Button>
-									{/if}
-								</SettleSlot>
-								<CardConversation taskID={task.id} readOnlyReason={canComment ? undefined : needCommentText} thread={{ questionID: q.id }} title={t('card.chat.question')} onchanged={() => onchanged?.()} onattached={changed} />
-							{/each}
-							{#if review && review.state === 'pending'}
 								<SettleSlot keys={[settleKey.review(task.id)]} keep>
 									{#snippet extra()}
 										{#if reviewUndo.taskID === task?.id && reviewUndo.until}<ReviewUndoBar taskID={reviewUndo.taskID} until={reviewUndo.until} compact onundone={changed} />{/if}
@@ -598,7 +634,6 @@
 									<ReviewDecision createdAt={review.createdAt} decidedAt={review.decidedAt} taskID={task.id} summary={review.summary} requestedBy={review.requestedByLabel} variants={review.variants} attachmentIDs={review.attachmentIDs} markdown reviewID={review.id} projectID={task.projectID} reviewerID={review.reviewerID} assigneeName={review.assigneeName} runner={!!review.agentJobID} ondecided={changed} />
 								</SettleSlot>
 								<CardConversation taskID={task.id} readOnlyReason={canComment ? undefined : needCommentText} thread={{ reviewID: review.id }} title={t('card.chat.review')} onchanged={() => onchanged?.()} onattached={changed} />
-							{/if}
 						</section>
 					{/if}
 
@@ -665,7 +700,7 @@
 					{#if task && (isTask || named.length > 0)}
 						<section class="surface-module flex shrink-0 flex-col gap-2 rounded-2xl p-4" aria-label={t('card.attachments')} data-testid="card-attachments">
 							<h3 class="label-mono">{t('card.attachments')}</h3>
-							{#key rev}<TaskAttachments taskID={task.id} folded={named} onchanged={changed} readOnlyReason={canEdit ? undefined : needEditText} />{/key}
+							<TaskAttachments taskID={task.id} listed={data?.attachments} folded={named} onchanged={changed} readOnlyReason={canEdit ? undefined : needEditText} />
 						</section>
 					{/if}
 
@@ -679,7 +714,7 @@
 					{/if}
 
 					<div class="surface-module shrink-0 rounded-2xl p-4">
-						<CardConversation taskID={task.id} foldFiles={named} readOnlyReason={canComment ? undefined : needCommentText} onchanged={() => onchanged?.()} onattached={changed} />
+						<CardConversation taskID={task.id} title={card.type === 'question' ? t('card.chat.task') : undefined} foldFiles={named} readOnlyReason={canComment ? undefined : needCommentText} onchanged={() => onchanged?.()} onattached={changed} />
 					</div>
 
 					{:else if tab === 'history'}
@@ -756,7 +791,8 @@
 						<dt class="text-muted-foreground">{t('card.side.type')}</dt>
 						<dd><Badge variant="accent" data-testid="card-type">{typeLabel}</Badge></dd>
 						{#if task}
-							<dt class="text-muted-foreground">{t('card.side.status')}</dt>
+							<!-- Beside a question or review "Status: Offen" read as if it were not dealt with yet (card 2ECC9F8C). -->
+							<dt class="text-muted-foreground">{t(isTask ? 'card.side.status' : 'card.side.taskStatus')}</dt>
 							<dd data-testid="card-status">{t(`status.${task.status}` as MessageKey)}</dd>
 						{/if}
 						{#if who}

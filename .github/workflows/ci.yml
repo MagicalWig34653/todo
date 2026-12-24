@@ -11,8 +11,10 @@ permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
+  # A newer push replaces the run of its pull request. On main every run finishes, or a merge would leave the one before
+  # it without a result (card 92A55DE9): each commit is its own group, because GitHub also drops a waiting run of a group.
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   # Card 87DEF800: one job builds the App and the test binary once; the tests (in shards) and the E2E scripts take that build
@@ -198,6 +200,17 @@ jobs:
         run: npm ci --no-audit --no-fund && npm run build && npx playwright install --with-deps chromium
       - name: Run the spec
         run: SIGN_IN_SHOTS="$RUNNER_TEMP/sign-in-shots" E2E_WEB_ROOT=web/build scripts/e2e-ci.sh "ghcr.io/${GITHUB_REPOSITORY,,}-backend:latest" sign-in-help-design:chromium
+      # Card 0192C7E4: a card with 200 attachments opened by its link is on screen in under 1 s and reads everything once.
+      - name: Card with 200 attachments opens at once
+        run: PERF_OUT="$RUNNER_TEMP/card-open" E2E_WEB_ROOT=web/build scripts/e2e-ci.sh "ghcr.io/${GITHUB_REPOSITORY,,}-backend:latest" card-open-requests:chromium
+      - name: Keep the card timings and picture
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: card-open
+          path: ${{ runner.temp }}/card-open
+          if-no-files-found: ignore
+          retention-days: 7
       - name: Keep the sign-in and help pictures
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -293,6 +306,13 @@ jobs:
       - run: npm ci
       # The catalog exists only on the dev server and needs no backend.
       - run: npx playwright test e2e/component-catalog.spec.ts --project=chromium --reporter=line
+        env:
+          SHOTS: catalog-pictures
+      # A picture per block of the element catalog, light and dark, to look at without running anything.
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: component-catalog-pictures
+          path: web/catalog-pictures
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: failure()
         with:

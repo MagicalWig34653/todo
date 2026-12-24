@@ -27,6 +27,13 @@ for p in swift-nio-ssl swift-crypto; do
   cmp -s "$co/NOTICE.txt" "licenses/$p/NOTICE.txt"   || fail "licenses/$p/NOTICE.txt ist nicht byteidentisch zum Upstream (Upstream-NOTICE bleibt unverändert)"
 done
 
+# libwebp (preview images): pinned state and unchanged licence texts.
+[ "$(pin libwebp-xcode version)" = "$(src libwebp-xcode.version)" ]   || fail "libwebp-xcode: Version weicht von licenses/SOURCES.txt ab"
+[ "$(pin libwebp-xcode revision)" = "$(src libwebp-xcode.revision)" ] || fail "libwebp-xcode: Revision weicht von licenses/SOURCES.txt ab"
+for f in COPYING PATENTS; do
+  cmp -s ".build/checkouts/libwebp-Xcode/libwebp/$f" "licenses/libwebp/$f" || fail "licenses/libwebp/$f ist nicht byteidentisch zum Upstream"
+done
+
 bssl() { sed -n 's/.*at revision \([0-9a-f]\{40\}\).*/\1/p' "$1" | head -n1; }
 [ "$(bssl .build/checkouts/swift-nio-ssl/Sources/CNIOBoringSSL/hash.txt)" = "$(src swift-nio-ssl.boringssl)" ] || fail "BoringSSL-Revision in swift-nio-ssl weicht von licenses/SOURCES.txt ab"
 [ "$(bssl .build/checkouts/swift-crypto/Sources/CCryptoBoringSSL/hash.txt)" = "$(src swift-crypto.boringssl)" ] || fail "BoringSSL-Revision in swift-crypto weicht von licenses/SOURCES.txt ab"

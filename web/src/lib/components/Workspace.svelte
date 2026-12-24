@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { Message } from '#lib/components/ui/message/index.js';
+	import { PRELOAD_PAUSE_MS, preloadPages } from '#lib/pagePreload.js';
 	import { onDestroy, onMount } from 'svelte';
 	import { api, type Project } from '#lib/api.js';
 	import { t } from '#lib/i18n/index.js';
@@ -23,11 +25,8 @@
 	import ForYouView from './ForYouView.svelte';
 	import CardDetailDialog from './card/CardDetailDialog.svelte';
 	import ReviewUndoToast from './overview/ReviewUndoToast.svelte';
-	import UserMenu from './UserMenu.svelte';
 	import ShortcutList from './help/ShortcutList.svelte';
 	import FolderOpen from '@lucide/svelte/icons/folder-open';
-	import Plus from '@lucide/svelte/icons/plus';
-	import Sparkles from '@lucide/svelte/icons/sparkles';
 	import AssistantPanel from './assistant/AssistantPanel.svelte';
 	import { sideAssistant } from '#lib/sideAssistant.svelte.js';
 	import PhoneDock from './PhoneDock.svelte';
@@ -135,7 +134,17 @@
 		onDestroy(() => window.removeEventListener('popstate', pop));
 		// Rarely used views are separate chunks; once the first data is in and the browser is idle, fetch them so the first visit is instant, too.
 		const idle = (fn: () => void) => ('requestIdleCallback' in window ? window.requestIdleCallback(fn, { timeout: 4000 }) : setTimeout(fn, 1500));
-		void attempt(() => workspace.reloadAll()).then(() => idle(() => {
+		const account = auth.user?.id;
+		let readAhead: ReturnType<typeof setTimeout> | undefined;
+		void attempt(() => workspace.reloadAll()).then(async () => {
+			// The main pages are read ahead once per account: only when the first screen is through and nothing else runs.
+			await api.whenQuiet(60_000);
+			readAhead = setTimeout(() => idle(async () => {
+				// Their code too: "read ahead" means the first call needs neither.
+				await Promise.all([preloadPages(api, () => !!account && auth.user?.id === account), import('./NowView.svelte'), import('./ProjectsView.svelte')]).catch(() => undefined);
+				document.documentElement.dataset.pagesRead = 'true';
+			}), PRELOAD_PAUSE_MS);
+		}).then(() => idle(() => {
 			for (const load of [() => import('./SettingsView.svelte'), () => import('./TeamsView.svelte'), () => import('./AgentsView.svelte'),
 				() => import('./ActivityView.svelte'), () => import('./SearchView.svelte'), () => import('./CalendarView.svelte'), () => import('./SharingPanel.svelte')]) void load().catch(() => undefined);
 		}));
@@ -152,6 +161,8 @@
 		});
 		return () => {
 			stopped = true;
+			clearTimeout(readAhead);
+			delete document.documentElement.dataset.pagesRead;
 			unsubscribe();
 			liveRefresh.stop();
 		};
@@ -228,37 +239,12 @@
 
 	<div>
 	<div class={['page-column flex min-h-dvh min-w-0 flex-col menu:pr-2', ui.sidebarCollapsed ? 'menu:pl-[4.5rem] xl:pl-28' : 'menu:pl-72 xl:pl-[22.5rem]', sideAssistant.open ? 'lg:pr-[388px] xl:pr-[396px]' : 'xl:pr-4']}>
-		<!-- Phone: the head of the device (logo, speaker holes, keys). It belongs to the page and scrolls away with it. -->
-		{#if !ui.wide}
-			<header class="flex items-center gap-3.5 px-4 pt-2.5" data-testid="app-header">
-				<img src="/logo.svg?v=3" alt={t('app.name')} width="46" height="46" class="size-[min(2.875rem,46px)] shrink-0" />
-				<span class="speaker-holes h-9 min-w-0 flex-1" aria-hidden="true"></span>
-				<div class="flex shrink-0 items-center gap-2.5">
-					<Button variant="outline" class="size-[min(2.875rem,46px)] rounded-[0.875rem] p-0" aria-label={t('assistantChat.open')} aria-pressed={sideAssistant.open} data-testid="assistant-open-phone" onclick={() => sideAssistant.toggle()}>
-						<Sparkles class="size-5" aria-hidden="true" />
-					</Button>
-					<!-- "+" lives in the head (UX step 1), a floating button would cover cards, buttons and text. -->
-					<Button variant="outline" class="size-[min(2.875rem,46px)] rounded-[0.875rem] p-0" aria-label={t('draft.open')} data-testid="fab" onclick={() => cardDetail.openDraft()}>
-						<Plus class="size-5" strokeWidth={2.4} aria-hidden="true" />
-					</Button>
-					<UserMenu onsettings={openAccountArea} active={view === 'account'} />
-				</div>
-			</header>
-		{/if}
-
 		<div data-testid="page-body" class="page-body flex min-h-0 min-w-0 flex-1 flex-col">
 		{#if notice.text && notice.dialogs === 0}
-			<div
-				role={notice.conflict ? 'status' : 'alert'}
-				class="border-warning/30 bg-warning-soft text-foreground mx-4 mt-4 flex items-start justify-between gap-2 rounded-lg border px-3 py-2 text-sm menu:mx-8"
-				data-testid="notice"
-			>
-				<span>
-					{#if notice.conflict}<strong>{t('conflict.title')}.</strong>{/if}
-					{notice.text}
-				</span>
-				<Button variant="ghost" size="xs" onclick={() => notice.clear()}>{t('common.close')}</Button>
-			</div>
+			<Message tone={notice.conflict ? 'note' : 'error'} title={notice.conflict ? t('conflict.title') : undefined} class="sticky top-2 z-30 mx-4 mt-4 shadow-md menu:mx-8" data-testid="notice">
+				{notice.text}
+				{#snippet action()}<Button variant="ghost" size="sm" class="hit-area" onclick={() => notice.clear()}>{t('common.close')}</Button>{/snippet}
+			</Message>
 		{/if}
 
 		<main class={['w-full min-w-0 flex-1 pb-[calc(6rem+var(--tabbar-extra)+var(--safe-bottom))]', view === 'project' ? 'flex min-h-0 flex-col px-3.5 pt-3.5 menu:px-5 menu:pt-[18px] menu:pb-[18px]' : view === 'pipeline' ? 'px-4 pt-3.5 menu:px-5 menu:pt-4 menu:pb-12' : taskLists ? 'px-4 pt-6 menu:px-5 menu:pt-[18px] menu:pb-12' : 'px-4 pt-6 menu:px-8 menu:pt-8 menu:pb-12']}>
@@ -330,7 +316,7 @@
 		</div>
 	</div>
 
-	{#if !ui.wide}<PhoneDock {view} onview={go} />{/if}
+	{#if !ui.wide}<PhoneDock {view} onview={go} onsettings={openAccountArea} />{/if}
 	</div>
 </div>
 

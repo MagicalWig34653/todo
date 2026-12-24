@@ -46,30 +46,31 @@ struct ColumnService: Sendable {
     func board(_ projectID: UUID, page: TaskPage = TaskPage()) async throws -> BoardResponse {
         _ = try await access.project(projectID, role: .read)
         let cols = try await columns(of: projectID)
-        // With `doneLimit`, finished tasks that are not shown are never loaded: first their keys, then the kept rows.
+        // With `doneLimit`, finished tasks that are not shown are never loaded: per column a count and the last changed rows.
         var doneTotals: [UUID?: Int] = [:]
-        var kept: [UUID] = []
         let ofProject = TodoTask.query(on: db).filter(\.$projectID == projectID)
         var all: [TodoTask]
         if let limit = page.doneLimit {
-            let keys = try await ofProject.copy().filter(\.$status == "done").field(\.$id).field(\.$columnID).field(\.$updatedAt).all()
-            for (column, list) in Dictionary(grouping: keys, by: { cols.isEmpty ? nil : $0.columnID }) {
-                doneTotals[column] = list.count
-                kept += list.sorted {
-                    ($0.updatedAt ?? .distantPast, $0.id!.uuidString) > ($1.updatedAt ?? .distantPast, $1.id!.uuidString)
-                }.prefix(limit).map { $0.id! }
-            }
-            all = try await ofProject.filter(\.$status != "done").all()
-            for start in stride(from: 0, to: kept.count, by: 5000) {
-                all += try await TodoTask.query(on: db).filter(\.$id ~~ Array(kept[start..<min(start + 5000, kept.count)])).all()
+            all = try await ofProject.copy().filter(\.$status != "done").allOffEventLoop()
+            let finished = ofProject.filter(\.$status == "done")
+            // Without own columns the finished cards form one list.
+            let lists: [UUID??] = cols.isEmpty ? [nil] : try cols.map { .some(try $0.requireID()) } + [.some(nil)]
+            for list in lists {
+                var query = finished.copy()
+                if let column = list {
+                    query = column.map { query.filter(\.$columnID == $0) } ?? query.filter(\.$columnID == .null)
+                }
+                let total = try await query.copy().count()
+                doneTotals[list ?? nil] = total
+                if total > 0, limit > 0 { all += try await query.sort(\.$updatedAt, .descending).sort(\.$id).limit(limit).allOffEventLoop() }
             }
         } else {
-            all = try await ofProject.all()
+            all = try await ofProject.allOffEventLoop()
         }
         let planning = Dictionary(uniqueKeysWithValues: try await TaskPlanning.query(on: db)
-            .filter(\.$id ~~ all.map { try $0.requireID() }).all().map { (try $0.requireID(), $0) })
+            .filter(\.$id ~~ all.map { try $0.requireID() }).allOffEventLoop().map { (try $0.requireID(), $0) })
         func dto(_ t: TodoTask) throws -> TaskDTO {
-            var d = try TaskDTO(t, compact: page.compact); d.planning = TaskPlanningSummary(planning[d.id]); return d
+            var d = try TaskDTO(t, compact: page.compact, excerpt: page.excerpt); d.planning = TaskPlanningSummary(planning[d.id]); return d
         }
         func doneTotal(_ column: UUID?) -> Int? { page.doneLimit == nil ? nil : doneTotals[column] ?? 0 }
         if cols.isEmpty {

@@ -38,9 +38,33 @@ Design-Bibliothek; Farben, Schrift und Bewegung nur über die gemeinsamen Variab
 | Kürzel | `avatar` |
 | Erklärung zu Seite oder Abschnitt | `explainer` |
 | Leerer Zustand | `empty-state` |
+| Anzahl mit Minus und Plus | `stepper` |
+| Kurze Meldung, Meldung mit „Rückgängig“ (kommt von unten, sinkt zurück) | `toast` |
+| Hinweis und Fehler, die stehen bleiben (Fehlermeldung oben auf der Seite und im Fenster) | `message` |
+| Frage: Rahmen, Antwortknöpfe, erst wählen dann senden, beantwortet | `question` |
+| Strichregler | `tick-slider` |
+| Frage auf der Karte, Ablagestelle (dazu Karte erledigt und beim Verschieben) | `card` |
+| Zeichen aus Punkten | `dot-glyph` |
 
 `menu-item`, `dialog`, `empty-state`, `page-header`, `avatar` und `explainer` reichen noch auf die Dateien in `components/app/` weiter (eine Umsetzung, zwei
 Importwege). Sie ziehen beim Umbau der Seiten um.
+
+**Aus dem Elementkatalog Toddler braucht die Web-App nicht** (iPhone- und Mac-Teile sind ohnehin ausgenommen):
+
+- **Uhrzeit aus Punkten:** jedes Gerät zeigt die Uhrzeit schon selbst.
+- **Laufschrift:** Meldungen stehen still und lassen sich in Ruhe lesen (`toast`); wandernder Text ist schwerer zu lesen.
+- **Kleine Bewegungen** (Lädt, Fertig, Hört zu, Wartet, Fehler, Wird gesendet) und **Welle beim Erledigen:** Laden zeigen Platzhalter und drei Punkte, alles andere sagt ein Wort mit Zeichen; in Ruhe bewegt sich nichts.
+- **Zeichen für Frage, Fehler, Termin, Projekt, Dank:** Zustände tragen Wort und Zeichen (`status`); Zeichen aus Punkten gibt es nur dort, wo ein Umschalter sie nutzt (`dot-glyph`).
+- **Zähler aus springenden Punkten:** Zahlen stehen im `dot-display` und in den Spaltenköpfen.
+- **Taste klemmt** (zweimal stocken, Lampe blinkt): was fehlt, steht als Satz am Feld oder in der Meldung (`message`); ein Ruckeln sagt nicht mehr.
+- **Taste arbeitet mit grünem oder rotem Ende:** solange gesendet wird, zeigt die Taste drei Punkte; das Ergebnis sagt die Meldung (`toast`, `message`) mit Wort und Lampe, eine zweite Anzeige an der Taste wäre doppelt.
+- **Neue Karte fällt von oben:** im Board blendet sie an ihrem Platz ein und die anderen rücken nach; Fallen lenkt ab, wenn Agenten viele Karten nacheinander anlegen.
+- **Zahl in Punktschrift wechselt ziffernweise:** Zahlen ändern sich auch beim Abgleich im Hintergrund; sie stehen sofort da, ohne den Blick zu ziehen.
+- **Lautsprecher (Lochmuster):** beim Sprechen zeigt die Sprechtaste selbst, dass sie zuhört.
+- **Gelochte Taste, Leertaste, Taste mit Lampe, einrastende Taste:** an/aus macht der Schalter, Ansichten der Umschalter; eine eigene Leertaste braucht keine Webseite.
+- **Drehbarer Knopf:** kein Wert der App wird gedreht; der Ring zeigt nur den Stand (`dial`), Werte stellt der Strichregler.
+
+Die Ladefehler einzelner Abschnitte („… nicht geladen“ mit „Nochmal“) ziehen mit dem Umbau ihrer Seite auf `message` um.
 
 **Katalogseite:** `/catalog` im Entwicklungsserver (`npm run dev`), jeder Baustein mit seinen Zuständen und Beispielcode.
 In der gebauten App gibt es sie nicht, und nichts verlinkt dorthin.
@@ -124,23 +148,23 @@ Stellen anderer Seiten nutzen noch `ui-accent`; sie folgen mit dem Umbau dieser 
 ## Seite und Rahmen
 
 - **Gehäuse:** Rand, Seitenleiste und Seiteninhalt sind drei erhabene Körper nebeneinander (`page-body`, ab 768 px). Am
-  Handy ist der ganze Bildschirm das Gehäuse, der Kopf mit Logo und Lautsprecherlöchern rollt mit der Seite weg.
+  Handy ist der ganze Bildschirm das Gehäuse; oben steht keine Leiste, die Seite beginnt mit ihrem Titel.
 - **Kopf einer Projektseite:** eine Zeile. Name mit „⋯“ daneben, rechts der Umschalter (Board, Liste, Überblick im
   Projektmanagement, Chat, Deploy mit Ziel; am Handy Board, Liste, Chat). Was nicht passt oder nicht im Umschalter steht,
   steht im Menü „⋯“, nie beides; eine dort geöffnete Ansicht erscheint im Umschalter.
 - **Board:** Spalten so hoch wie das Fenster, die Karten rollen in ihrer Spalte (`data-fill`). Am Handy zwei Spalten
   nebeneinander. Vorn auf der Karte stehen Titel, Tag, Fortschritt und, wer oder was wartet; Nummer, Zeiten und Herkunft
   stehen in der geöffneten Karte. Haken und „⋯“ erscheinen beim Überfahren, auf Touch öffnet langes Drücken das Menü.
-- **Neue Aufgabe:** rundes „+“ direkt unter der Sprechtaste, auf jeder Seite; am Handy „+“ im Kopf. Sonst nirgends als Taste.
-- **Logo:** im Gehäuse das doppelreihige (`logo.svg`); die vereinfachte Fassung nur im Browser-Tab.
+- **Neue Aufgabe:** rundes „+“ direkt unter der Sprechtaste, auf jeder Seite; am Handy „+“ in der unteren Leiste. Sonst nirgends als Taste.
+- **Logo:** in der Geräteleiste das doppelreihige (`logo.svg`); die vereinfachte Fassung nur im Browser-Tab.
 - **Keine farbigen Seitenstreifen** an Karten und Hinweisen: ganzer Rahmen oder Zeichen mit Wort.
-- **Handy-Leiste:** Tagesanzeige mit Sprechtaste, darunter vier Bereiche und die Suche als runde Taste. Beim
+- **Handy-Leiste:** Tagesanzeige mit Sprechtaste, daneben die Tasten Assistent, „+“ und Konto; darunter vier Bereiche und die Suche als runde Taste. Beim
   Herunterrollen klappt sie zu einer Zeile zusammen. „Jetzt“ steht am Handy unter „Für dich“.
-- **Assistent:** am Handy eine Taste im Kopf jeder Seite, sonst in der Seitenleiste; ab 1024 px ein eigener Körper neben der Seite, darunter der ganze Bildschirm.
+- **Assistent:** am Handy eine Taste in der unteren Leiste, sonst in der Seitenleiste; ab 1024 px ein eigener Körper neben der Seite, darunter der ganze Bildschirm.
 
 ## Weitere Regeln
 
-- **Seitenhülle** (Lino 23.12.2026): am Handy bleibt oben keine Leiste stehen, der Kopf scrollt mit. Wo „Neue Aufgabe“ sitzt,
+- **Seitenhülle** (Lino 23.12.2026): am Handy steht oben keine Leiste; Assistent, „+“ und Konto sitzen unten. Wo „Neue Aufgabe“ sitzt,
   steht oben unter „Neue Aufgabe“.
 - **Fortschritt** als `Ticks`; der Wert steht daneben oder im Namen. Striche tragen nie allein eine Information.
   `ui/DotMeter.svelte` (v1) wird durch `Ticks` ersetzt, wenn seine Seiten umgebaut werden; neue Stellen nutzen nur `Ticks`.

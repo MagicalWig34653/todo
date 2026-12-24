@@ -11,7 +11,12 @@
 	import { StatList } from '#lib/components/ui/stat-list/index.js';
 	import { Status } from '#lib/components/ui/status/index.js';
 	import { Switch } from '#lib/components/ui/switch/index.js';
-	import { Card } from '#lib/components/ui/card/index.js';
+	import { Card, CardQuestion, DropSlot } from '#lib/components/ui/card/index.js';
+	import { DotGlyph, GLYPHS, type GlyphName } from '#lib/components/ui/dot-glyph/index.js';
+	import { Answer, ChoicePicker, Choices, Question } from '#lib/components/ui/question/index.js';
+	import { Stepper } from '#lib/components/ui/stepper/index.js';
+	import { TickSlider } from '#lib/components/ui/tick-slider/index.js';
+	import { Toast } from '#lib/components/ui/toast/index.js';
 	import { CheckToggle } from '#lib/components/ui/check-toggle/index.js';
 	import { CountScreen } from '#lib/components/ui/count-screen/index.js';
 	import { Swatch } from '#lib/components/ui/swatch/index.js';
@@ -22,14 +27,25 @@
 	import { EmptyState } from '#lib/components/ui/empty-state/index.js';
 	import { Explainer } from '#lib/components/ui/explainer/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
+	import { Message } from '#lib/components/ui/message/index.js';
 	import { MenuItem } from '#lib/components/ui/menu-item/index.js';
 	import { Segmented } from '#lib/components/ui/segmented/index.js';
+	import { actionSlots, type FileAction } from '#lib/deploy.js';
+	import { t } from '#lib/i18n/index.js';
 	import { Select } from '#lib/components/ui/select/index.js';
 	import { Textarea } from '#lib/components/ui/textarea/index.js';
 	import { TalkKey } from '#lib/components/ui/talk-key/index.js';
 	import { Ticks } from '#lib/components/ui/ticks/index.js';
 
 	type Look = 'light' | 'cream' | 'dark';
+	// The action slider of the Deploy comparison: one file per kind of difference.
+	const signFiles = [
+		{ id: 'new', name: 'kontakt.html', state: 'new', serverOnly: false, inPullRequest: false, write: true, fetch: false },
+		{ id: 'changed', name: 'index.html', state: 'changed', serverOnly: false, inPullRequest: false, write: true, fetch: true },
+		{ id: 'conflict', name: 'styles.css', state: 'conflict', serverOnly: false, inPullRequest: false, write: true, fetch: true },
+		{ id: 'server', name: 'info.php', state: 'serverOnly', serverOnly: true, inPullRequest: false, write: true, fetch: true }
+	];
+	let signChoice = $state<Record<string, FileAction>>({ new: 'upload', changed: 'fetch', conflict: 'skip', server: 'skip' });
 	const look = (): Look => (document.documentElement.classList.contains('dark') ? 'dark' : document.documentElement.classList.contains('cream') ? 'cream' : 'light');
 	let chosenTab = $state<'tasks' | 'overview' | 'chat'>('tasks');
 	let mode = $state<Look>('light');
@@ -40,6 +56,14 @@
 	let done = $state(false);
 	let waiting = $state(false);
 	let switched = $state(false);
+	let count = $state(1);
+	let offline = $state(true);
+	let volume = $state(12);
+	let message = $state<'short' | 'undo' | null>(null);
+	let yesNo = $state<string | null>(null);
+	let picked = $state<string | null>(null);
+	const choices = ['Als Fenster an der Seite', 'Auf einer eigenen Seite'];
+	const glyphNames: Record<GlyphName, string> = { left: 'Links', right: 'Rechts', dash: 'Nichts', bang: 'Achtung', trash: 'Löschen' };
 
 	const ranges = [
 		{ value: 'week', label: 'Woche' },
@@ -187,6 +211,16 @@
 			{@render state('Mit Zahl', counted)}
 			{@render state('Gesperrt', off)}
 			{@render state('Lädt', busy)}
+			{#snippet signs()}
+				<div class="flex flex-col gap-9 pt-9">
+					{#each signFiles as file (file.id)}
+						{@const slots = actionSlots(file)}
+						<Segmented label={`Aktion für ${file.name}`} value={signChoice[file.id]} onchange={(next: FileAction) => (signChoice[file.id] = next)}
+							options={slots.map((slot) => slot && { value: slot.value, glyph: slot.glyph, tone: slot.tone, label: t(slot.label), testid: `sign-${file.id}-${slot.value}` })} />
+					{/each}
+				</div>
+			{/snippet}
+			{@render state('Zeichen statt Wörtern', signs)}
 		</div>
 	{/snippet}
 	{@render block('segmented', 'Umschalter', 'Die gewählte Stellung ist eine Taste, die hinübergleitet.', '<Segmented label="Zeitraum" bind:value={range} options={ranges} />', switches)}
@@ -356,9 +390,189 @@
 				</div>
 			{/snippet}
 			{@render state('Haken: überfahren, gedrückt, Fokus', checkStates)}
+			{#snippet openCard()}<Card lifts class="flex w-full flex-col gap-2" data-testid="card-open"><span class="font-semibold" data-title>Produktbilder</span><Ticks percent={40} count={8} aria-label="Fortschritt 40 Prozent" /></Card>{/snippet}
+			{#snippet doneCard()}<Card lifts done class="flex w-full flex-col gap-2" data-testid="card-done"><span class="font-semibold" data-title>Startseite</span><Ticks percent={100} count={8} aria-label="Erledigt" /></Card>{/snippet}
+			{#snippet movingCard()}<Card lifts dragging class="w-full" data-testid="card-moving"><span class="font-semibold" data-title>Impressum</span></Card>{/snippet}
+			{#snippet askingCard()}
+				<Card lifts signal class="flex w-full flex-col gap-2" data-testid="card-question-block">
+					<span class="font-semibold" data-title>Warenkorb bauen</span>
+					<CardQuestion prompt="Seitenfenster oder eigene Seite?" onanswer={() => {}} />
+				</Card>
+			{/snippet}
+			{#snippet askingNarrow()}
+				<Card lifts signal class="flex w-full flex-col gap-2">
+					<span class="font-semibold" data-title>Warenkorb bauen</span>
+					<CardQuestion prompt="" compact />
+				</Card>
+			{/snippet}
+			{#snippet dropBox()}<DropSlot class="w-full" data-testid="drop-slot-box" />{/snippet}
+			{#snippet dropLine()}<DropSlot line class="w-full" data-testid="drop-slot-line" />{/snippet}
+			{@render state('Offen', openCard)}
+			{@render state('Erledigt', doneCard)}
+			{@render state('Beim Verschieben', movingCard)}
+			{@render state('Mit Frage', askingCard)}
+			{@render state('Mit Frage, schmale Karte', askingNarrow)}
+			{@render state('Ablagestelle, leere Spalte', dropBox)}
+			{@render state('Ablagestelle, zwischen Karten', dropLine)}
 		</div>
 	{/snippet}
-	{@render block('task-card', 'Karte mit Zustand', 'Gelber Rand: wartet auf dich. Roter Rand: zu spät. Schraffiert: in Prüfung.', '<Card lifts signal hatched>…</Card>  <CheckToggle checked priority={2} />', stateCards)}
+	{@render block('task-card', 'Karte mit Zustand', 'Gelber Rand: wartet auf dich. Roter Rand: zu spät. Schraffiert: in Prüfung. Erledigt: leise Schrift.', '<Card lifts signal hatched>…</Card>  <CheckToggle checked priority={2} />', stateCards)}
+
+	{#snippet steppers()}
+		<div class="flex flex-wrap items-start gap-x-8 gap-y-4">
+			{#snippet normal()}<Stepper bind:value={count} min={1} max={3} label="Anzahl" data-testid="stepper-try" />{/snippet}
+			{#snippet lower()}<Stepper value={0} label="Anzahl, kleinster Wert" />{/snippet}
+			{#snippet upper()}<Stepper value={20} max={20} label="Anzahl, größter Wert" />{/snippet}
+			{#snippet off()}<Stepper value={4} disabled label="Anzahl, gesperrt" />{/snippet}
+			{@render state('Ausprobieren (1 bis 3)', normal)}
+			{@render state('Kleinster Wert', lower)}
+			{@render state('Größter Wert', upper)}
+			{@render state('Gesperrt', off)}
+		</div>
+	{/snippet}
+	{@render block('stepper', 'Anzahl', 'Für kleine Mengen, mit Minus und Plus.', '<Stepper bind:value={count} min={1} max={20} label="Anzahl" />', steppers)}
+
+	{#snippet toasts()}
+		<div class="flex flex-wrap items-start gap-x-8 gap-y-4">
+			{#snippet short()}<Toast>Antwort gesendet</Toast>{/snippet}
+			{#snippet withUndo()}
+				<Toast>
+					Aufgabe gelöscht
+					{#snippet action()}<Button size="sm" variant="secondary">{t('cc.review.undo')}</Button>{/snippet}
+				</Toast>
+			{/snippet}
+			{#snippet undoing()}
+				<Toast>
+					Aufgabe gelöscht
+					{#snippet action()}<Button size="sm" variant="secondary" loading>{t('cc.review.undo')}</Button>{/snippet}
+				</Toast>
+			{/snippet}
+			{#snippet tryOut()}
+				<div class="flex min-h-24 flex-col items-start gap-3">
+					<div class="flex flex-wrap gap-3">
+						<Button variant="secondary" onclick={() => (message = 'short')} data-testid="toast-send">Antwort senden</Button>
+						<Button variant="secondary" onclick={() => (message = 'undo')} data-testid="toast-delete">Aufgabe löschen</Button>
+					</div>
+					{#if message === 'short'}
+						<Toast onclose={() => (message = null)} data-testid="toast-short">Antwort gesendet</Toast>
+					{:else if message === 'undo'}
+						<Toast data-testid="toast-undo">
+							Aufgabe gelöscht
+							{#snippet action()}<Button size="sm" variant="secondary" onclick={() => (message = null)}>{t('cc.review.undo')}</Button>{/snippet}
+						</Toast>
+					{/if}
+				</div>
+			{/snippet}
+			{@render state('Kurze Meldung', short)}
+			{@render state('Mit „Rückgängig“', withUndo)}
+			{@render state('Wird zurückgenommen', undoing)}
+			{@render state('Ausprobieren: geht nach 3 Sekunden', tryOut)}
+		</div>
+	{/snippet}
+	{@render block('toast', 'Meldung', 'Kurz und im Klartext. „Rückgängig“ statt vorher zu fragen.', '<Toast onclose={close}>Antwort gesendet</Toast>', toasts)}
+
+	{#snippet messages()}
+		<div class="grid items-start gap-4 sm:grid-cols-2">
+			{#snippet note()}<Message class="w-full" title="Morgen sind 4 Aufgaben fällig">Zwei davon haben noch niemanden.</Message>{/snippet}
+			{#snippet error()}
+				<Message class="w-full" tone="error" title="Keine Verbindung">
+					Deine Änderungen bleiben hier gespeichert.
+					{#snippet action()}<Button size="sm" variant="secondary">{t('common.retry')}</Button>{/snippet}
+				</Message>
+			{/snippet}
+			{#snippet tryOut()}
+				<div class="flex w-full flex-col items-start gap-3">
+					{#if offline}
+						<Message class="w-full" tone="error" title="Keine Verbindung" data-testid="message-try">
+							Deine Änderungen bleiben hier gespeichert.
+							{#snippet action()}<Button size="sm" variant="secondary" onclick={() => (offline = false)}>{t('common.retry')}</Button>{/snippet}
+						</Message>
+					{:else}
+						<Button variant="secondary" onclick={() => (offline = true)}>Fehler zeigen</Button>
+					{/if}
+				</div>
+			{/snippet}
+			{@render state('Hinweis', note)}
+			{@render state('Fehler mit Ausweg', error)}
+			{@render state('Ausprobieren', tryOut)}
+		</div>
+	{/snippet}
+	{@render block('message', 'Hinweis und Fehler', 'Bleibt stehen, bis es erledigt ist. Ein Fehler nennt immer den Ausweg.', '<Message tone="error" title="Keine Verbindung">…</Message>', messages)}
+
+	{#snippet questions()}
+		<div class="grid items-start gap-4 sm:grid-cols-2">
+			{#snippet yesNoCard()}
+				<Question class="w-full" kind={yesNo ? 'Beantwortet' : 'Frage an dich'} state={yesNo ? 'done' : 'waiting'} context="Vereinsfest" data-testid="question-yes-no">
+					<h3 class="text-xl leading-tight font-semibold">Soll die Bühne auf den Hof?</h3>
+					{#if yesNo}
+						<Answer answer={yesNo} onchange={() => (yesNo = null)} />
+					{:else}
+						<Choices items={[{ key: 'Ja', label: 'Ja', primary: true }, { key: 'Nein', label: 'Nein' }]} onpick={(key) => (yesNo = key)} label="Antwort" />
+					{/if}
+				</Question>
+			{/snippet}
+			{#snippet answeredCard()}
+				<Question class="w-full" kind="Beantwortet" state="done" context="Vereinsfest">
+					<h3 class="text-xl leading-tight font-semibold">Soll die Bühne auf den Hof?</h3>
+					<Answer answer="Nein" onchange={() => {}} />
+				</Question>
+			{/snippet}
+			{#snippet pickCard()}
+				<Question class="w-full" kind={picked ? 'Beantwortet' : 'Frage an dich'} state={picked ? 'done' : 'waiting'} context="Hofladen-Webshop" data-testid="question-pick">
+					<h3 class="text-xl leading-tight font-semibold">Wo soll der Warenkorb aufgehen?</h3>
+					{#if picked}
+						<Answer answer={picked} onchange={() => (picked = null)} />
+					{:else}
+						<ChoicePicker items={choices} label="Antwort" onsend={(choice) => (picked = choice)} />
+					{/if}
+				</Question>
+			{/snippet}
+			{#snippet reviewCard()}
+				<Question class="w-full" kind="Prüfen" hatched context="Herbstmarkt">
+					<h3 class="text-xl leading-tight font-semibold">Der Flyer ist fertig</h3>
+					<p class="text-muted-foreground">Vorderseite und Rückseite, bereit für den Druck.</p>
+					<Choices items={[{ key: 'accept', label: 'Annehmen', primary: true }, { key: 'return', label: 'Zurückgeben' }]} onpick={() => {}} label="Entscheidung" />
+					<Button variant="secondary" class="w-full">Flyer ansehen</Button>
+				</Question>
+			{/snippet}
+			{#snippet busyCard()}
+				<Question class="w-full" kind="Frage an dich" context="Vereinsfest">
+					<h3 class="text-xl leading-tight font-semibold">Gibt es Kuchen?</h3>
+					<Choices items={[{ key: 'yes', label: 'Ja', primary: true }, { key: 'no', label: 'Nein' }]} onpick={() => {}} disabled label="Antwort" />
+					<p class="text-muted-foreground" role="status">Antwort wird gesendet …</p>
+				</Question>
+			{/snippet}
+			{@render state('Ja oder nein', yesNoCard)}
+			{@render state('Beantwortet', answeredCard)}
+			{@render state('Mehrere Möglichkeiten', pickCard)}
+			{@render state('Prüfung', reviewCard)}
+			{@render state('Wird gesendet', busyCard)}
+		</div>
+	{/snippet}
+	{@render block('question', 'Frage', 'Alles, was auf dich wartet, trägt Gelb. Beantwortet verschwindet die Farbe.', '<Question kind="Frage an dich" {context}>\n  <Choices items={choices} onpick={answer} />\n</Question>', questions)}
+
+	{#snippet sliders()}
+		<div class="grid gap-4 sm:grid-cols-2">
+			{#snippet normal()}<div class="w-full" data-testid="tick-slider-try"><TickSlider bind:value={volume} aria-label="Lautstärke" /></div>{/snippet}
+			{#snippet focus()}<TickSlider value={20} aria-label="Lautstärke, Fokus" class="outline-ring outline-3 outline-offset-3" />{/snippet}
+			{#snippet empty()}<TickSlider value={0} aria-label="Lautstärke, aus" />{/snippet}
+			{#snippet off()}<TickSlider value={8} disabled aria-label="Lautstärke, gesperrt" />{/snippet}
+			{@render state('Ausprobieren', normal)}
+			{@render state('Fokus', focus)}
+			{@render state('Ganz leise', empty)}
+			{@render state('Gesperrt', off)}
+		</div>
+	{/snippet}
+	{@render block('tick-slider', 'Strichregler', 'Ziehen, tippen oder mit den Pfeiltasten.', '<TickSlider bind:value={volume} aria-label="Lautstärke" />', sliders)}
+
+	{#snippet glyphs()}
+		<div class="flex flex-wrap items-start gap-6">
+			{#each Object.keys(GLYPHS) as name (name)}
+				<div class="flex flex-col items-center gap-2"><span class="surface-screen grid size-12 place-items-center rounded-xl"><DotGlyph name={name as GlyphName} /></span><span class="label-mono">{glyphNames[name as GlyphName]}</span></div>
+			{/each}
+		</div>
+	{/snippet}
+	{@render block('dot-glyph', 'Zeichen aus Punkten', 'Kleine Bilder aus Punkten für Umschalter, die ein Zeichen statt eines Worts zeigen.', '<DotGlyph name="bang" />', glyphs)}
 
 	{#snippet picks()}
 		<div class="flex flex-col gap-4">

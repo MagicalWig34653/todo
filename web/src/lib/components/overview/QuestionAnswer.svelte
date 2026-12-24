@@ -3,16 +3,14 @@
 	import { api } from '#lib/api.js';
 	import { validateAnswer } from '#lib/commandCenter.js';
 	import { t } from '#lib/i18n/index.js';
-	import { attempt } from '#lib/notice.svelte.js';
+	import { attemptAnswer } from '#lib/notice.svelte.js';
 	import { settle, settleKey } from '#lib/settle.svelte.js';
 	import ChatField from '../card/ChatField.svelte';
 	import Markdown from '../card/Markdown.svelte';
-	import OptionButtons from './OptionButtons.svelte';
+	import { Choices, Question } from '#lib/components/ui/question/index.js';
 	import PhoneEntryButton from '../PhoneEntryButton.svelte';
 	import Responsibility from '../Responsibility.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
-	import { Status } from '#lib/components/ui/status/index.js';
-	import { Card } from '#lib/components/ui/card/index.js';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 
 	/** One open question with its answer controls: options become buttons, otherwise free text. */
@@ -43,8 +41,10 @@
 		onanswered: (answered: boolean) => void | Promise<void>;
 		/** In a personal list the card leaves at once when it is handed to somebody else. */
 		handoverLeaves?: boolean;
+		/** Yellow ring "waits for you", where the card stands among other things (card detail). */
+		signal?: boolean;
 	}
-	let { createdAt, answeredAt, id, prompt, options, blocking = false, askedBy, context, size = 'sm', onopen, bare = false, projectID, countsIn, assigneeID, assigneeName, runner = false, onanswered, handoverLeaves = false }: Props = $props();
+	let { createdAt, answeredAt, id, prompt, options, blocking = false, askedBy, context, size = 'sm', onopen, bare = false, projectID, countsIn, assigneeID, assigneeName, runner = false, onanswered, handoverLeaves = false, signal = false }: Props = $props();
 
 	let text = $state('');
 	let busy = $state(false);
@@ -57,7 +57,7 @@
 		busy = true;
 		// Confirmed at once, the card collapses while the server answers; a failure brings it back (card E6895483).
 		const key = settleKey.question(id);
-		const ok = await settle.run(key, t('settle.answered', { answer: value }), () => attempt(() => api.answerQuestion(id, value, own && options.length > 0)), undefined, countsIn ?? projectID ?? undefined);
+		const ok = await settle.run(key, t('settle.answered', { answer: value }), () => attemptAnswer(prompt, value, () => api.answerQuestion(id, value, own && options.length > 0)), undefined, countsIn ?? projectID ?? undefined);
 		busy = false;
 		if (ok) text = '';
 		// Also after a conflict (answered elsewhere first): show the real state.
@@ -66,19 +66,16 @@
 	}
 </script>
 
+{#snippet head()}
+	{#if askedBy}<p class="text-muted-foreground text-xs">{t('cc.question.title', { who: askedBy })}{blocking ? ` · ${t('cc.question.blocking')}` : ''}</p>{/if}
+	<p class="text-muted-foreground text-xs"><Timestamp value={createdAt} label="time.asked" />{#if answeredAt}{' · '}<Timestamp value={answeredAt} label="time.answered" />{/if}</p>
+	<div class="mt-1 min-w-0 leading-snug font-semibold" data-testid="question-prompt"><Markdown class="text-base!" text={prompt} ordered /></div>
+{/snippet}
+
 {#snippet content()}
-	{#if !bare}
-	<div class="min-w-0">
-		<Status state="waiting" class="mb-1.5">{t('forYou.kind.question')}</Status>
-		{#if context}<p class="text-muted-foreground mb-0.5 text-xs">{context}</p>{/if}
-		{#if askedBy}<p class="text-muted-foreground text-xs">{t('cc.question.title', { who: askedBy })}{blocking ? ` · ${t('cc.question.blocking')}` : ''}</p>{/if}
-		<p class="text-muted-foreground text-xs"><Timestamp value={createdAt} label="time.asked" />{#if answeredAt}{' · '}<Timestamp value={answeredAt} label="time.answered" />{/if}</p>
-		<div class="mt-1 min-w-0 leading-snug font-semibold" data-testid="question-prompt"><Markdown class="text-base!" text={prompt} ordered /></div>
-	</div>
-	{/if}
 	<Responsibility kind="question" {id} {projectID} {assigneeID} {assigneeName} {runner} leaveKey={handoverLeaves ? settleKey.question(id) : undefined} onchanged={() => onanswered(true)} />
 	{#if options.length > 0}
-		<OptionButtons {size} items={options.map((o, i) => ({ key: o, label: o, primary: i === 0 }))} onpick={(o) => send(o)} disabled={busy} label={t('cc.question.pick')} testid="question-option" />
+		<Choices {size} items={options.map((o, i) => ({ key: o, label: o, primary: i === 0 }))} onpick={(o) => send(o)} disabled={busy} label={t('cc.question.pick')} testid="question-option" />
 	{/if}
 	<form
 		class="flex"
@@ -102,5 +99,5 @@
 {#if bare}
 	<div class="flex min-w-0 flex-col gap-2 text-sm" data-testid="question" data-question-id={id}>{@render content()}</div>
 {:else}
-	<Card class="flex flex-col gap-3 text-sm" data-testid="question" data-question-id={id}>{@render content()}</Card>
+	<Question kind={t('forYou.kind.question')} {context} {head} {signal} data-testid="question" data-question-id={id}>{@render content()}</Question>
 {/if}

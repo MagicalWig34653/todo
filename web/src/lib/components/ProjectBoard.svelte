@@ -4,6 +4,7 @@
 	import { firstOf, nearEnd, LANE_PAGE } from '#lib/longList.js';
 	import { uniqueKeys } from '#lib/keys.js';
 	import { tick } from 'svelte';
+	import { hiddenInColumn } from '#lib/projectLoad.js';
 	import { fade } from 'svelte/transition';
 	import { flip } from 'svelte/animate';
 	import { motionMs } from '#lib/settle.svelte.js';
@@ -19,7 +20,7 @@
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { Select } from '#lib/components/ui/select/index.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
-	import { Card } from '#lib/components/ui/card/index.js';
+	import { Card, CardQuestion, DropSlot } from '#lib/components/ui/card/index.js';
 	import { CheckToggle } from '#lib/components/ui/check-toggle/index.js';
 	import { CountScreen } from '#lib/components/ui/count-screen/index.js';
 	import { Swatch } from '#lib/components/ui/swatch/index.js';
@@ -35,7 +36,6 @@
 	import Popover from './app/Popover.svelte';
 	import TaskMenu from './TaskMenu.svelte';
 	import AssigneeChip from './AssigneeChip.svelte';
-	import MessageCircleQuestion from '@lucide/svelte/icons/message-circle-question-mark';
 	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
 	import ArrowDown from '@lucide/svelte/icons/arrow-down';
 	import ArrowLeft from '@lucide/svelte/icons/arrow-left';
@@ -63,11 +63,13 @@
 		/** A card was added through a quick-add line (told before the reload). */
 		oncreated?: (taskID: string) => void;
 		reload: () => Promise<void>;
+		/** Fetches the finished cards the server left out. */
+		loadAll: () => Promise<void>;
 		/** Progress, questions and reviews per task (command center); empty until it has loaded. */
 		cards?: Record<string, CommandCard>;
 		onopen: (task: Task, siblings?: Task[]) => void;
 	}
-	let { project, board, tasks, labelsByTask, showDone, onlyMine = false, added, oncreated, reload, onopen, cards = {} }: Props = $props();
+	let { project, board, tasks, labelsByTask, showDone, onlyMine = false, added, oncreated, reload, loadAll, onopen, cards = {} }: Props = $props();
 	const canEdit = $derived(can(roleOf(project), 'addTask'));
 	const needEdit = $derived(canEdit ? undefined : t('access.need', { role: t('sharing.role.edit') }));
 
@@ -85,6 +87,8 @@
 	};
 	/** Cards drawn per lane so far (`longList`). */
 	let limits = $state<Record<string, number>>({});
+	/** Finished cards of the lane the server left out, when finished ones are shown at all. */
+	const moreDone = (lane: Lane) => (showDone && !onlyMine ? hiddenInColumn(lane) : 0);
 	const limitOf = (lane: Lane) => limits[lane.laneKey] ?? LANE_PAGE;
 	const showMore = (lane: Lane) => (limits[lane.laneKey] = limitOf(lane) + LANE_PAGE);
 	const laneTitle = (lane: Lane) => (lane.laneKey === 'none' ? t('board.noColumn') : lane.name);
@@ -101,12 +105,21 @@
 	// ---- moving tasks -----------------------------------------------------------------------------------------
 	/** `index` counts the visible cards of the target lane without the moved card; it is mapped to the full lane here. */
 	async function moveTask(taskID: string, toKey: string, visibleIndex: number) {
-		const to = lanes.find((l) => l.laneKey === toKey);
+		let to = lanes.find((l) => l.laneKey === toKey);
+		if (!to || !real) return;
+		const anchor = visible(to).filter((x) => x.id !== taskID)[visibleIndex]?.id;
+		// The position counts every card of the lane, so the finished ones left out have to be here first.
+		if (hiddenInColumn(to) > 0) {
+			if (!(await attempt(loadAll))) return;
+			await tick();
+			to = lanes.find((l) => l.laneKey === toKey);
+			if (to && hiddenInColumn(to) > 0) return;
+		}
 		const from = lanes.find((l) => l.tasks.some((x) => x.id === taskID));
-		if (!to || !from || !real) return;
-		const others = visible(to).filter((x) => x.id !== taskID);
+		if (!to || !from) return;
 		const fullOthers = to.tasks.filter((x) => x.id !== taskID);
-		const index = visibleIndex < others.length ? fullOthers.indexOf(others[visibleIndex]) : fullOthers.length;
+		const found = fullOthers.findIndex((x) => x.id === anchor);
+		const index = found < 0 ? fullOthers.length : found;
 		const before = lanes;
 		const task = from.tasks.find((x) => x.id === taskID)!;
 		const next = applyMove(lanes, taskID, toKey, index);
@@ -380,13 +393,15 @@
 	{@const percent = percentOfTask(task)}
 	{@const question = questionOf(task)}
 	{@const steps = ui.wide ? 12 : 8}
-	{#if cardIndicatorBefore(lane, task)}<div class="bg-foreground -mt-1 mb-1 h-0.5 rounded-full" aria-hidden="true"></div>{/if}
+	{#if cardIndicatorBefore(lane, task)}<DropSlot line class="-mt-1 mb-1" />{/if}
 	<Card
 		lifts
 		hatched={inReview(task)}
 		signal={!!question}
 		{late}
-		class={['group/card relative flex cursor-pointer flex-col gap-[9px] px-3.5 py-[13px] menu:max-[85rem]:px-3', drag?.id === task.id && 'opacity-40']}
+		{done}
+		dragging={drag?.id === task.id}
+		class="group/card relative flex cursor-pointer flex-col gap-[9px] px-3.5 py-[13px] menu:max-[85rem]:px-3"
 		data-card
 		data-id={task.id}
 		data-review={inReview(task) ? '' : undefined}
@@ -397,7 +412,7 @@
 		ondragstart={(e: DragEvent) => { pressEnd(); startDrag(e, 'task', task.id); }}
 		ondragend={endDrag}
 	>
-		<Button variant="ghost" data-title class={['block h-auto w-full rounded-md border-0 p-0 text-left text-[15px] leading-[1.35] font-semibold whitespace-normal [overflow-wrap:anywhere] hyphens-auto hover:bg-transparent', done && 'text-text-2']}>{task.title}</Button>
+		<Button variant="ghost" data-title class={['block h-auto w-full rounded-md border-0 p-0 text-left text-[15px] leading-[1.35] font-semibold whitespace-normal [overflow-wrap:anywhere] hyphens-auto hover:bg-transparent']}>{task.title}</Button>
 		{#if pl?.dueAt || percent > 0 || task.assigneeID || pl?.hasRecurrence}
 			<div class="flex flex-wrap items-center justify-between gap-x-1.5 gap-y-1.5">
 				<span class="flex min-w-0 items-center gap-1.5 empty:hidden">
@@ -423,12 +438,7 @@
 			</div>
 		{/if}
 		{#if question}
-			{#if ui.wide}
-				<p class="text-text-2 line-clamp-3 text-[13px] break-words" data-testid="card-question">{question.prompt}</p>
-				<Button size="lg" class="mb-[3px] h-auto min-h-11 w-full px-2 py-1.5 whitespace-normal" onclick={() => cardDetail.open({ type: 'question', id: question.id })}>{t('board.answerQuestion')}</Button>
-			{:else}
-				<p class="flex items-center gap-1.5 text-[13px] font-semibold" data-testid="card-question"><MessageCircleQuestion class="size-4 shrink-0" aria-hidden="true" />{t('board.waitsForYou')}</p>
-			{/if}
+			<CardQuestion prompt={question.prompt} compact={!ui.wide} onanswer={() => cardDetail.open({ type: 'question', id: question.id })} />
 		{/if}
 		<!-- Quiet until the pointer or the keyboard is on the card; touch screens open the menu with a long press. -->
 		<div class="bg-well absolute top-2 right-2 flex items-center gap-1 rounded-lg p-0.5 opacity-0 group-focus-within/card:opacity-100 group-hover/card:opacity-100 has-aria-expanded:opacity-100 [@media(hover:none)]:pointer-events-none [@media(hover:none)]:opacity-0!">
@@ -515,7 +525,7 @@
 		>
 			<CountScreen
 				class={['group/head shrink-0', lane.id && real && canEdit && 'cursor-grab']}
-				count={visible(lane).length}
+				count={visible(lane).length + moreDone(lane)}
 				tone={toneOf(lane)}
 				data-testid="lane-screen"
 				draggable={!!lane.id && real && canEdit && renamingID !== lane.id}
@@ -591,7 +601,7 @@
 						onpointermove={(e) => { if (e.pointerType === 'touch' && (Math.abs(e.movementX) > 4 || Math.abs(e.movementY) > 4)) pressEnd(); }}
 					>{@render card(lane, task)}</div>
 				{/each}
-				{#if cardIndicatorEnd(lane)}<div class="bg-foreground h-0.5 rounded-full" aria-hidden="true"></div>{/if}
+				{#if cardIndicatorEnd(lane)}<DropSlot line={visible(lane).some((x) => x.id !== drag?.id)} />{/if}
 				{#if visible(lane).length > limitOf(lane)}
 					<!-- Finished cards only on request; open ones follow while scrolling. -->
 					{#key limitOf(lane)}
@@ -599,8 +609,15 @@
 							<Button variant="ghost" size="sm" onclick={() => showMore(lane)} data-testid="lane-more">{t('common.more')}</Button>
 						</div>
 					{/key}
+				{:else if moreDone(lane) > 0}
+					<div class="flex shrink-0 justify-center">
+						<Button variant="ghost" size="sm" onclick={() => void attempt(loadAll)} data-testid="lane-more-done">{t('project.moreDone', { count: moreDone(lane) })}</Button>
+					</div>
 				{/if}
-				{#if visible(lane).length === 0 && !drag}<p class="text-text-2 px-1 text-xs">{t('board.empty')}</p>{/if}
+				{#if tasks.length === 0 && canEdit && lane.laneKey === lanes[0]?.laneKey && addingIn !== lane.laneKey}
+					<!-- A board without any task says what comes first; the quick-add line only shows on hover. -->
+					<Button size="sm" class="h-auto min-h-11 w-full shrink-0 whitespace-normal" data-testid="board-first-task" onclick={() => addHere(lane)}>{t('board.firstTask')}</Button>
+				{:else if visible(lane).length === 0 && !drag && moreDone(lane) === 0}<p class="text-text-2 px-1 text-xs">{t('board.empty')}</p>{/if}
 				{#if laneAdd(lane) && canEdit}
 					<form
 						class={['flex shrink-0 items-center gap-1.5 px-1 opacity-0 group-hover/lane:opacity-100 focus-within:opacity-100', addingIn === lane.laneKey ? 'opacity-100' : '[@media(hover:none)]:hidden']}
@@ -637,7 +654,7 @@
 <Dialog bind:open={deleteOpen} title={t('board.deleteColumn')} testid="delete-column-dialog">
 	{#if deleting}
 		<div class="flex flex-col gap-3 text-sm">
-			<p>{t('board.deleteConfirm', { name: deleting.name, count: deleting.tasks.length })}</p>
+			<p>{t('board.deleteConfirm', { name: deleting.name, count: deleting.tasks.length + hiddenInColumn(deleting) })}</p>
 			<label class="flex flex-col gap-1 text-xs font-medium">
 				{t('board.deleteMoveTo')}
 				<Select bind:value={moveTo}>

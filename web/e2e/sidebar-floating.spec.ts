@@ -70,14 +70,11 @@ test('the logo at the top of the rail is shown whole, light and dark', async () 
 		// CI keeps these as evidence (artifact playwright-pictures).
 		if (process.env.E2E_PICTURES) await page.screenshot({ path: `${process.env.E2E_PICTURES}/logo-desktop-${colorScheme}.png` });
 	}
-	// The phone head carries the same double-row logo (card C4A27C46).
+	// The phone has no bar at the top and so no logo (Lino 23.12., card EFFE3B3A).
 	await page.setViewportSize({ width: 390, height: 844 });
 	await page.goto('/for-you');
-	for (const colorScheme of ['light', 'dark'] as const) {
-		await page.emulateMedia({ colorScheme });
-		await expect(page.getByRole('img', { name: 'Todolino' }).filter({ visible: true })).toHaveAttribute('src', '/logo.svg?v=3');
-		if (process.env.E2E_PICTURES) await page.screenshot({ path: `${process.env.E2E_PICTURES}/logo-phone-${colorScheme}.png` });
-	}
+	await expect(page.getByTestId('view-heading')).toBeVisible();
+	await expect(page.getByRole('img', { name: 'Todolino' }).filter({ visible: true })).toHaveCount(0);
 	await page.emulateMedia({ colorScheme: null });
 });
 
@@ -229,7 +226,8 @@ test('phone: day strip with the talk key, below it four areas and the search; sc
 	const gauge = bar.getByTestId('day-meter');
 	await expect(gauge).toHaveAccessibleName('Heute 1 von 3 erledigt');
 	const strip = (await gauge.boundingBox())!;
-	expect(strip.width).toBeGreaterThan(strip.height * 4);
+	// Still the lying form; it shares the strip with the keys for the assistant, a new task and the account (card EFFE3B3A).
+	expect(strip.width).toBeGreaterThan(strip.height * 3);
 	const talk = (await key.boundingBox())!;
 	expect(talk.x).toBeGreaterThan(strip.x + strip.width);
 	expect((await bar.getByTestId('tab-tasks').boundingBox())!.y).toBeGreaterThan(talk.y + talk.height);

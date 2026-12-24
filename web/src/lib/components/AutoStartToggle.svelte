@@ -68,7 +68,7 @@
 	onMount(() => {
 		void (async () => {
 			try {
-				bindings = bindingsForProject(await api.listDevices(), projectID);
+				bindings = bindingsForProject(await api.shareNext(api.listDevices), projectID);
 			} catch {
 				bindings = [];
 			}

@@ -3,11 +3,11 @@
 	import { cardDetail } from '#lib/cardDetail.svelte.js';
 	import type { ForYouNeed } from '#lib/forYou.js';
 	import { t } from '#lib/i18n/index.js';
-	import { attempt } from '#lib/notice.svelte.js';
+	import { attemptAnswer } from '#lib/notice.svelte.js';
 	import { settle, settleKey } from '#lib/settle.svelte.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { EmptyState } from '#lib/components/ui/empty-state/index.js';
-	import OptionButtons from '../overview/OptionButtons.svelte';
+	import { Choices } from '#lib/components/ui/question/index.js';
 	import Timestamp from '../Timestamp.svelte';
 
 	/**
@@ -23,7 +23,7 @@
 		if (busy) return;
 		busy = true;
 		const key = settleKey.question(id);
-		await settle.run(key, t('settle.answered', { answer: value }), () => attempt(() => api.answerQuestion(id, value, false)));
+		await settle.run(key, t('settle.answered', { answer: value }), () => attemptAnswer(items.find((n) => n.questionID === id)?.title ?? '', value, () => api.answerQuestion(id, value, false)));
 		busy = false;
 		await onchanged();
 		settle.release(key);
@@ -41,7 +41,7 @@
 				{#if item.kind === 'question' && item.questionID}
 					{@const id = item.questionID}
 					{#if item.options.length > 0 && item.options.length <= 3}
-						<OptionButtons size="sm" items={item.options.map((o, i) => ({ key: o, label: o, primary: i === 0 }))} onpick={(o) => answer(id, o)} disabled={busy} label={t('cc.question.pick')} testid="dash-for-you-option" />
+						<Choices size="sm" items={item.options.map((o, i) => ({ key: o, label: o, primary: i === 0 }))} onpick={(o) => answer(id, o)} disabled={busy} label={t('cc.question.pick')} testid="dash-for-you-option" />
 					{/if}
 					<Button variant="ghost" size="sm" class="self-start" onclick={() => cardDetail.open({ type: 'question', id })}>{t('dash.forYou.open')}</Button>
 				{:else}

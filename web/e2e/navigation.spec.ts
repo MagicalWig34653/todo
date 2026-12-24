@@ -44,7 +44,7 @@ test('desktop: the sidebar shows the areas only, account at the bottom', async (
 	for (const gone of ['Überblick', 'Plätze', 'Kosteneffizienz', 'Eingang', 'Heute', 'Anstehend', 'Kalender', 'Filter und Etiketten', 'Teams', 'Mehr'])
 		await expect(nav.getByRole('button', { name: gone, exact: true }), gone).toHaveCount(0);
 	// No second head area with help and account menu: the account sits at the bottom of the sidebar.
-	await expect(page.getByTestId('app-header').getByTestId('help-menu')).toHaveCount(0);
+	await expect(page.getByTestId('help-menu')).toHaveCount(0);
 	await expect(nav.getByTestId('account-menu')).toBeVisible();
 	await sidebarAreas().filter({ hasText: 'Aufgaben' }).click();
 	await expect(page).toHaveURL(/\/tasks$/);
@@ -183,11 +183,11 @@ test('phone: tab bar with the areas, no drawer, "Projekte" shows recent projects
 	await expect.poll(() => barNames(tabbar())).toEqual(PHONE_BAR);
 	await expect(page.getByRole('button', { name: 'Menü', exact: true })).toHaveCount(0);
 	await expect(page.getByRole('button', { name: 'Seitenleiste öffnen' })).toHaveCount(0);
-	await expect(page.getByTestId('app-header').getByTestId('fab')).toBeVisible();
-	await expect(page.getByTestId('app-header').getByTestId('account-menu')).toBeVisible();
-	// No bar stays on top (Lino 23.12.): the head belongs to the page and scrolls away with it.
-	expect(await page.getByTestId('app-header').evaluate((el) => getComputedStyle(el).position)).toBe('static');
-	for (const tab of await tabbar().locator('[data-testid^="tab-"]').all()) expect((await tab.boundingBox())!.width).toBeGreaterThanOrEqual(56);
+	// No bar at the top of the phone (Lino, 23.12. 10:27).
+	await expect(page.getByTestId('app-header')).toHaveCount(0);
+	await expect(tabbar().getByTestId('fab')).toBeVisible();
+	await expect(tabbar().getByTestId('account-menu')).toBeVisible();
+	for (const tab of await tabbar().locator('[data-testid^="tab-"]:not([data-testid="tab-search"])').all()) expect((await tab.boundingBox())!.width).toBeGreaterThanOrEqual(56);
 	await tabbar().getByRole('button', { name: 'Projekte' }).click();
 	await expect(page).toHaveURL(/\/projects$/);
 	await expect(page.getByTestId('view-heading')).toHaveText('Projekte');
@@ -199,7 +199,7 @@ test('phone: tab bar with the areas, no drawer, "Projekte" shows recent projects
 	await expect(tabbar().getByRole('button', { name: 'Projekte' })).toHaveAttribute('aria-current', 'page');
 	await tabbar().getByRole('button', { name: 'Aufgaben' }).click();
 	await expect(page).toHaveURL(/\/tasks$/);
-	// Settings through the avatar in the header: one tap, no menu in between (UX concept §3).
+	// Settings through the avatar in the bottom bar: one tap, no menu in between (UX concept §3).
 	await page.getByTestId('account-menu').click();
 	await expect(page).toHaveURL(/\/settings$/);
 	await expect(page.getByTestId('settings-link-teams')).toBeVisible();

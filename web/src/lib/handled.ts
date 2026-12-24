@@ -13,6 +13,8 @@ const follow = createSubscriber((update) => {
 	return () => (announce = () => {});
 });
 const questions = new Set<string>();
+/** The answers this tab sent, so an open card can show them before it is read again. */
+const answers = new Map<string, string>();
 const reviews = new Set<string>();
 /** Tasks whose review decision is on its way: the request names the task, not the review. */
 const deciding = new Set<string>();
@@ -23,6 +25,7 @@ const saved = new Map<string, { id: string; version: number }>();
 
 export function forgetHandled(): void {
 	questions.clear();
+	answers.clear();
 	reviews.clear();
 	deciding.clear();
 	removed.clear();
@@ -38,6 +41,12 @@ export function onWrite(listener: () => void): void {
 	written = listener;
 }
 
+/** The answer sent for a question (also while still on its way), undefined if there is none or it was refused. */
+export function sentAnswer(questionID: string): string | undefined {
+	follow();
+	return answers.get(questionID);
+}
+
 /** Called before a write leaves; the returned function takes the mark back when the server refuses. */
 export function noteSending(method: string, url: string, sent: unknown): () => void {
 	const p = path(url);
@@ -50,13 +59,20 @@ export function noteSending(method: string, url: string, sent: unknown): () => v
 	if (method === 'POST') {
 		const answered = /^\/questions\/([^/]+)\/answer$/.exec(p);
 		const decided = /^\/tasks\/([^/]+)\/review\/decision$/.exec(p);
-		if (answered) add(questions, answered[1]);
+		if (answered) {
+			add(questions, answered[1]);
+			const text = (sent as { answer?: string } | undefined)?.answer;
+			if (text !== undefined && added.length) answers.set(answered[1], text);
+		}
 		if (decided) add(deciding, decided[1]);
 		if (p === '/reviews/decisions') for (const id of (sent as { reviewIDs?: string[] } | undefined)?.reviewIDs ?? []) add(reviews, id);
 	}
 	if (added.length) announce();
 	return () => {
-		for (const [set, id] of added) set.delete(id);
+		for (const [set, id] of added) {
+			set.delete(id);
+			if (set === questions) answers.delete(id);
+		}
 		if (added.length) announce();
 	};
 }

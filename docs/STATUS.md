@@ -1,12 +1,44 @@
 # Status
 
+## 24.12.2026: Board abnahmereif, Belege von main (Karte `9E99565E`, f-c71c2de7, PR #321; kein Deploy)
+
+- Abnahme f-c71c2de7: Kopfzeile bei „nur lesen“ nennt nichts Wartendes mehr; leeres Board bietet „Erste Aufgabe anlegen“.
+- Behoben: Wort unter der Sprechtaste („Kein Anruf“/„Anruflimit“), Projektname und „⋯“ am schmalen Handy, gekürzter Projektname in der Seitenleiste am Tablet.
+- `board-v2` E2E nimmt die Zustände (Laden, Fehler, leer, volle Spalte, nur lesen) an Rechner und Handy, hell und dunkel auf.
+- Bilder und Abweichungsliste: `orchestrator/berichte/todolino-board-abnahme-c71c2de7/`. Die Vergleichsbilder mit den Daten des Entwurfs erzeugt `board-draft-pictures.spec.ts` von dort (nicht Teil von main, Lauf über `e2e.yml` von einem kurzlebigen Branch).
+- Offen: Linos Ja zu den Punkten „bewusst anders“; Server-Deploy.
+
+## 24.12.2026: Karten-Detail, Frage zuerst (Karte `0E2FB95E`, f-be3cdcf8, PR #329; nur PWA, kein Deploy, kein TestFlight)
+
+- Nachbesserung nach der Abnahme (zweiter PR): In der Frage-Ansicht bleibt die beantwortete Frage an ihrem Platz unter dem Titel (Test lokal erst rot, 482 px Sprung); `card-detail-latency.spec.ts` sucht offene Fragen am neuen Ort.
+- Offene Frage unter dem Titel mit gelbem Rahmen, „Niedrig“ grau. Entscheidung in `ENTSCHEIDUNGEN.md`.
+- Prüfungen: `priorityTag.test.ts` erst rot, dann grün; Vitest 2524/2524; neues `e2e/card-question-first.spec.ts` (5/5), `card-detail`, `card-window-acceptance`, `for-you` grün (Lauf 51521966913). `card-question-first.test.ts` rot gegen den Quellstand von `main`; der Browser-Spec lief lokal nicht rot (Warteschlange).
+
+## 23.12.2026: Deploy-Vergleich mit Schieber statt Auswahlfeld (Karte `767067B2`, f-1ba1c138; Branch `brain/deploy-slider-767067b2`, kein Deploy)
+
+- Je Datei ein Schieber mit Punktzeichen (`ui/segmented` + `ui/dot-glyph`), Belegung in `web/src/lib/deploy.ts` (`actionSlots`); alle bisherigen Aktionen und Rechte bleiben.
+- Nachbesserung (24.12.): Stand je Zeile wie in der Vorlage als Wort über dem Dateinamen; Beschreibung am Zeichen ab 640 px einzeilig.
+- Prüfungen: `web/tests/deploy-action-slots.test.ts`, `web/e2e/deploy-tab.spec.ts`, `component-catalog.spec.ts`, `deploy-targets.spec.ts` (echte Testserver).
+
+## 24.12.2026: Rest „Ohne Ladezeiten“ (Karte `2ECC9F8C`, f-3aa7281c, Branch `brain/pwa-instant-rest-2ecc9f8c`; nur PWA, kein Deploy, kein TestFlight)
+
+- Fragenfenster bleibt nach der Bestätigung ruhig; abgelehnte Antwort wird auch bei geschlossenem Fenster mit Frage und Antwort gemeldet.
+- Übersicht ohne Sprung (keine Ausnahme mehr in `web/e2e/speed.spec.ts`); Hauptseiten werden nach dem Start einmal vorgeladen.
+- Prüfungen: `e2e/answer-in-flight.spec.ts`, `e2e/speed.spec.ts`, `tests/pagePreload.test.ts`, `tests/etappe3.test.ts`.
+
+## 24.12.2026: Zweite Nachbesserung „Ohne Ladezeiten“ (Karte `2ECC9F8C`, Branch `brain/pwa-instant-counter-2ecc9f8c`; kein Deploy)
+
+- „Für dich“-Zähler zieht eine Antwort nur noch einmal ab (Annehmen und Wechseln, Antworten nach Neuladen).
+- „Jetzt“ liest die angezeigten wartenden Karten vor; das Fenster zeigt sofort die Frage, nach der Antwort sofort „Deine Antwort“.
+- Eine abgelehnte Antwort nennt Antwort und Frage.
+- Prüfungen: `web/tests/attentionProjects.test.ts` (vorher rot), `web/e2e/answer-in-flight.spec.ts`.
+
 ## 23.12.2026: Nachbesserung „Ohne Ladezeiten“ nach der Abnahme (Karte `2ECC9F8C`, Branch `brain/pwa-instant-fix-2ecc9f8c`; kein Deploy)
 
 - Beantwortetes ist schon beim Abschicken überall weg; der Zähler springt nach einem Neuladen nicht zurück.
 - Erste Aufrufe werden mit leerem Speicher gemessen (`web/e2e/speed.spec.ts`), Ablauf in `web/e2e/answer-in-flight.spec.ts`.
 - Messung auf `f5d080e7` (Lauf 51450732615): Besuchtes 13–62 ms bei 2 s, Sprünge 0, längstes Einzelbild beim Scrollen 200 ms; nie besuchte Reiter warten weiter die Serverzeit.
 - Volle E2E-Liste auf dem Zweig: rot nur `voice-local-only`, `phone-call` und `assistant` (Handy „Zurück“); die ersten zwei sind auf `main` (`1506126`, Lauf 51440096535) genauso rot.
-- Offen (Entscheidung Brain): Punktebildschirm der Übersicht springt weiter (`components/ui/dot-display`), Vorladen nie besuchter Reiter.
 
 ## 23.12.2026: Jeder Platz hat im Agenten-Büro eine Figur (Karte `7BBD6482`, f-7ce16daa, PR #310; kein Deploy)
 
@@ -16,6 +48,23 @@
 - Prüfungen: `SeatsTests.testEverySeatBeyond24IsStored`, `SeatsSituationTests.testWaitingVerdictKeepsWhenTheWaitBegan`,
   `web/e2e/now-seats.spec.ts` (mehr als 24 Plätze).
 - Offen: Server-Deploy (Lino). Erst danach zeigt die installierte Mac-App alle Figuren.
+
+## 24.12.2026: Am Handy keine Leiste oben (Karte `EFFE3B3A`, f-ec250545; Branch `brain/v2-lists-rework-effe3b3a`; kein Deploy)
+
+- Die obere Zeile (Logo, Assistent, „+“, Konto) ist am Handy entfernt. Assistent, „+“ und Konto stehen in der unteren Leiste neben der Sprechtaste (`PhoneDock.svelte`).
+- Berichtigung: Der Stand von PR #315 meldete alle drei Anmerkungen als erledigt. Das war falsch, die obere Zeile stand noch (Abnahme: Block).
+- Schon vorher in main: eckiger Umschalter Liste/Kalender (#290/#305) und vier Bereiche mit Suche in der unteren Leiste (#290/#304).
+- Auf der Suchseite ist die Lupe jetzt sichtbar als gewählt markiert.
+- Prüfungen: `web/e2e/lists-design.spec.ts` (320, 360, 390 px: keine Kopfzeile, Tasten mindestens 44 px, nichts überlappt, Reiter ungekürzt, Umschalter eckig, Lupe markiert).
+
+## 24.12.2026: Letzte Pillen eckig (Karte `BAF8C338`, f-4bffebf2, PR #317; kein Deploy)
+
+- Filter der Review-Liste und der Pipeline, Stau-Knopf und gemeinsames Auswahlfeld haben die Ecken der Tasten; Eingabefelder unverändert.
+- Regeltest liest jedes `<Button>` ganz (`web/tests/catalog-rules.test.ts`), neu `web/e2e/square-keys.spec.ts`; `project-head` „states“ läuft wieder im Bildermodus.
+- E2E auf GitHub (Lauf 51468273607) grün: square-keys, reviews-bulk, pipeline-overview, pipeline-layout, project-head, project-chat, assistant.
+- Bilder mit Prüfhinweis: `docs/screenshots/square-keys/`.
+- Abnahme-Nachbesserung (PR #327): Der gewählte Review-Filter ist ausgefüllt (vorher `secondary` = `outline`, nicht unterscheidbar); E2E-Lauf 51510090166 grün (square-keys, reviews-bulk). Prüfhinweise unter Chat- und Kartenbildern passen zum Bild, die vier `question-*.png` sind entfernt.
+- Nebenfund, nicht geändert (kein Knopf): Das Statusschild (`ui/status`, „Rückfrage“, „Review“) hat `rounded-lg` und sieht wie eine Pille aus, obwohl der Eintrag vom 23.12. für Statusschilder `rounded-tag` nennt.
 
 ## 23.12.2026: Pillen eckig (Karte `BAF8C338`, f-821bb849; Branch `brain/square-pill-baf8c338`, kein Deploy)
 
@@ -60,6 +109,31 @@
 - Offen: `GET /v1/planning/unscheduled` (Kalenderleiste) fragt weiter je Karte; eigener Auftrag.
 - Messung mit MariaDB und 2600 Karten: `docs/belege/today-queries/messung.md` („Heute“ 9,6 s vorher, 0,1 s nachher). `scripts/perf-e2e.py` misst die Endpunkte mit eigenen Grenzen; einen CI-Lauf dafür gibt es noch nicht (offen in Karte `0192C7E4`), die Abfragezahl prüft die CI über `PlanningQueryCountTests`.
 
+## 24.12.2026: Karte per Link liest alles einmal (Karte `0192C7E4`, f-f8720e5f, PR #332; kein Deploy)
+
+- Ursachen der Mehrfachabfragen behoben (Anhangliste, Etiketten, Geräte, Board und Aufgabenlisten); Entscheidung in `ENTSCHEIDUNGEN.md`.
+- Nachweis: `web/e2e/card-open-requests.spec.ts` (alt rot, neu grün; Schritt in der PR-CI), Zahlen und Bilder in `belege/server-speed/README.md`.
+- Offen: Leseziele unter Last (Karte `D2B38E1E`). Seed-Uploads höchstens 4 gleichzeitig (Servergrenze).
+
+## 24.12.2026: Leseziele unter Last (Karte `D2B38E1E`, f-9a6d6cb6, PR #331; kein Deploy)
+
+- Board (35/40 ms) und große Aufgabenliste (55/68 ms) erfüllen p95 < 100 ms unter Last; die Übersichten noch nicht
+  (Projekt 119/130, Konto 234/262 ms). Werte und Gründe: `docs/belege/server-speed/README.md`.
+- Geändert: Feldlisten je Modell (`properties`, `output(from:)`, Test `ModelPropertyListTests`), `BulkRead.swift`
+  (`allOffEventLoop`, Test `BulkReadTests`), jemalloc und `-cross-module-optimization` im Image, Schranke auf den Zielwerten.
+- Neue Felder an diesen Modellen gehören in beide Listen; der Test schlägt sonst an.
+- Nächster Schritt: Übersichten umbauen (Zählen in der Datenbank), dann die zwei Ausnahmen in `perf-e2e.py` entfernen.
+
+## 24.12.2026: Schnellerer Server, Nacharbeit der Abnahme (Karte `0192C7E4`, f-a3a0b527, PR #320; kein Deploy)
+
+- Die Projektseite holt Liste und Board schlank (`compact=true`, Liste mit `excerpt=true` = erste 200 Zeichen, `doneLimit=50`,
+  `web/src/lib/projectLoad.ts`). Ältere erledigte Karten kommen über „N weitere erledigte anzeigen“, beim Filter „Meine“ und vor
+  dem Verschieben in eine Spalte, der welche fehlen. Kopfzeile und Spaltenzähler rechnen sie mit.
+- WebP-Anhänge bekommen Vorschaubilder (libwebp, `licenses/libwebp`).
+- Offen: Leseziele unter Last (Board, Liste, Übersichten), Frage zur Folgekarte liegt beim Brain.
+- PR #320 gemergt (`df8bc4eb`). Messung, Vergleichsbilder und die vier Deploy-Fälle: `docs/belege/server-speed/`.
+- Offen auch: Beim Öffnen einer Karte per Link werden Kontext und Anhänge mehrfach geholt.
+
 ## 23.12.2026: Schnellerer Server, Schritt 2: Schranke und Nacharbeit (Karte `0192C7E4`, f-a3a0b527, PR #302; kein Deploy)
 
 - JSON wird mit gzip-Stufe 1 gepackt (Modul `CGzip`), das schlanke Board liest verborgene erledigte Karten nicht mehr ganz, die Bilderleiste einer Karte lädt Vorschaubilder statt Originale.
@@ -83,9 +157,11 @@
 ## 22.12.2026: „Für dich“ im neuen Design (`5ED46CE1`, f-b9cde45b, Branch `brain/v2-for-you`; kein Deploy)
 
 - Seite samt Fragen, Reviews, Bestätigungen, Anfragen und Beiträgen nutzt nur Katalog-Bausteine (`Card`, `Button`, `Status`, `Badge`, `Segmented`, `Ticks`); die Seite steht in `REBUILT` (`web/tests/catalog-rules.test.ts`). Keine Funktion entfällt. Nur PWA.
-- Offen (Katalog, `92A55DE9`): schraffierte Karte für „Ansehen“-Einträge fehlt.
+- Reviews mit Dateien oder Varianten sind schraffiert und unter „Ganzes Team“ mit „Zum Ansehen (n)“ benannt. Entscheidung in beiden Ansichten über `overview/ReviewActions` („Freigeben“, Notizfeld für Änderungen).
+- Offen (Server): Ein Datei-Upload erscheint in den Neuigkeiten als „hat kommentiert“ (`AttachmentChat` legt einen Kommentar mit dem Dateinamen an).
+- Nachprüfung 1 (23.12., PR #299): Schraffur und ein Entscheidungsweg in beiden Ansichten; Cmd/Strg+Enter im Notizfeld fordert Änderungen an, wie in der Karte. Ein Ladefehler wird einmal gemeldet; lädt nur „Nur an mich“ nicht, bleibt die Meldung stehen.
 - Laden und Ladefehler zeigen Platzhalter bzw. Hinweis mit „Erneut versuchen“ (`web/tests/for-you-states.test.ts`, `web/e2e/for-you-pages.spec.ts`).
-- Volle E2E in GitHub Actions über einen vorübergehenden Workflow (vor dem Merge entfernt). `mobile-wide-card` (Kartenfenster vor „Für dich“, WebKit) hatte das 30-s-Limit überschritten und läuft jetzt mit `test.slow()`.
+- Volle E2E in GitHub Actions über einen vorübergehenden Workflow (entfernt), Lauf 51434505586 am mit main zusammengeführten Stand `d9878905`: rot nur `assistant` (Handy) und `seats` (WebKit), beide auch auf main, sowie `deploy-variant-a` (Reiter „Deploy“ für Lesende fehlt; dieser Schritt läuft auf main nicht, solange dort die E2E rot ist). Bildertest ohne den Ausblend-Verlauf der Handy-Leiste (sonst verblasste Ganzseiten-Bilder).
 - Bilder: `docs/screenshots/5ed46ce1/` (Vergleich mit der Vorlage, „Nur an mich“, Laden, Ladefehler, leer).
 
 ## 22.12.2026: Board im v2-Design (Karte `9E99565E`, f-552dc071; Branch `brain/todolino-v2-board`, kein Deploy)

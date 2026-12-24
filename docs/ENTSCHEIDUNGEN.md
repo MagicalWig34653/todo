@@ -89,6 +89,7 @@
 - [Wiederherstellen ist eine Rücknahme der Rücknahme (13.12.2026, Karte 2A6C8D83)](#wiederherstellen-ist-eine-rücknahme-der-rücknahme-13122026-karte-2a6c8d83)
 - [Jedes E2E-Skript läuft in CI oder steht mit Grund auf der Ausnahmeliste (13.12.2026, Karte 55363CAD)](#jedes-e2e-skript-läuft-in-ci-oder-steht-mit-grund-auf-der-ausnahmeliste-13122026-karte-55363cad)
 - [13.12.2026: Server-Assistent bekommt den Projektstand des eigenen Projekts (Karte ED91263D, ADR 0049)](#13122026-server-assistent-bekommt-den-projektstand-des-eigenen-projekts-karte-ed91263d-adr-0049)
+- [24.12.2026: Server-Assistent nutzt Sonnet 5.6 mit 4096 Ausgabe-Token (Karte 1E1F0499, ADR 0049)](#24122026-server-assistent-nutzt-sonnet-56-mit-4096-ausgabe-token-karte-1e1f0499-adr-0049)
 - [Überblick-Filter der PWA filtert im Browser über geladene Karten (13.12.2026, Karte CAD98EE8)](#überblick-filter-der-pwa-filtert-im-browser-über-geladene-karten-13122026-karte-cad98ee8)
 - [Überblick-Filter auf dem Handy: Menüs hinter „Filter“, Trefferzahl oben (14.12.2026, Karte CAD98EE8)](#überblick-filter-auf-dem-handy-menüs-hinter-filter-trefferzahl-oben-14122026-karte-cad98ee8)
 - [14.12.2026: Eine Uhrzeit-Regel in der PWA (`clockTime`, Karte 02D3A49C)](#14122026-eine-uhrzeit-regel-in-der-pwa-clocktime-karte-02d3a49c)
@@ -423,6 +424,12 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
   - Das Rückgängig-Fenster des Servers bleibt 5 min (`WorkflowLimits.reviewUndoWindow`). Im Kartenfenster gibt es weiter „Rückgängig“ mit Restzeit.
 - Grund: Lino (5.12.) „30 Sekunden Sichtbarkeit reichen“; gemeint ist das störende Banner. Eine kürzere Server-Frist hätte einen Vertrag, die native App und den Variantenhinweis „5 Minuten“ geändert, ohne dass die Karte das verlangt. Wer sich später umentscheidet, findet „Rückgängig“ im Kartenfenster.
 - Rückweg: `UNDO_BANNER_MS` in `web/src/lib/reviewUndo.ts`.
+
+## Elementkatalog Toddler in der Web-App (24.12.2026, Karte 92A55DE9)
+
+- Jedes übernommene Element ist ein Baustein in `web/src/lib/components/ui/`; wo die App es schon zeigte (Rückgängig-Meldung, Fragen), nutzt sie jetzt diesen Baustein statt einer zweiten Fassung. Was die Web-App nicht braucht, steht mit Grund in `GESTALTUNG.md`.
+- Die Karte beim Verschieben wird angehoben (gedreht, tiefer Schatten) statt ausgeblendet: ausgeblendet las sie sich wie gesperrt.
+- CI-Läufe auf `main` werden nicht mehr von nachfolgenden abgebrochen (eigene Gruppe je Commit, auch ein wartender Lauf bleibt): sonst gibt es bei dichter Folge von Merges keinen vollständigen Nachweis für `main`.
 
 ## Ein Vorschlag je Ziel, Sperre nur für Inhalt außerhalb des Git-Verlaufs (05.12.2026, Karte 6D52838B)
 
@@ -865,6 +872,12 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
 - Entscheidung: Zum Kartenkontext kommt der Stand genau dieses freigegebenen Projekts (ohne Unterprojekte), nur wenn die fragende Person es lesen darf. Die Verwaltung zeigt Zeit, Projekt und Grund nicht selbst beantworteter Nachrichten.
 - Grund: „Wie läuft das Projekt?“ auf einer leeren Karte wurde weitergegeben, weil die Eingabe nur die Karte enthielt. Kein zweiter Antwortweg, nur mehr Kontext im bestehenden.
 - Nachtrag 14.12.: Was das Ausgabefilter-Muster durchsucht, ist in Unicode-Scalars begrenzt, nicht in Zeichen (ein Zeichen trägt beliebig viele Akzente; 1000 davon liefen 227 s). Antworten über 4000 Scalars gelten als unsauber und gehen ans Brain.
+
+## 24.12.2026: Server-Assistent nutzt Sonnet 5.6 mit 4096 Ausgabe-Token (Karte 1E1F0499, ADR 0049)
+
+- Entscheidung: Schwierige Fälle gehen an `claude-sonnet-5-6` (Haiku bleibt 5.5, ein Haiku 5.6 gibt es nicht). `max_tokens` ist für beide Stufen 4096 statt 1024, `effort` bleibt `low`.
+- Grund: Denken zählt in `max_tokens` mit und ist bei Sonnet 5.6 nicht abschaltbar (Anthropic-Doku „Effort“ und „Thinking“, gelesen am 24.12.2026). Ein abgeschnittener Lauf kostet Geld und geht ohne Antwort an das Brain. 4096 ist eine Obergrenze, kein Verbrauch: höchstens rund 4 Cent je Sonnet-Anfrage, und die Antwort bleibt auf 2000 Zeichen begrenzt. Nicht höher, weil die Anfrage ohne Streaming mit 90 s Zeitgrenze läuft.
+- Preisliste: `claude-sonnet-5-6` kommt dazu (gleiche Preise); der 5.5-Eintrag bleibt für ältere Verbrauchszeilen.
 
 ## Überblick-Filter der PWA filtert im Browser über geladene Karten (13.12.2026, Karte CAD98EE8)
 
@@ -1313,6 +1326,8 @@ Konzept `docs/konzept-regelwerk.md`, noch nicht gebaut; F1–F7 darin entscheide
 
 ## 22.12.2026: Board im v2-Design (Karte 9E99565E)
 
+Teilweise ersetzt durch „23.12.2026: Board und Rahmen nach dem Entwurf (Karte 3B035C44, f-df12ddf4)“ weiter unten: Projektkopf und Umschalter, der fehlende Knopf „Neue Aufgabe“ und die Angaben auf der Kartenvorderseite (Nummer, „erstellt/geändert“, Uhrzeit) gelten so nicht mehr. Bei Widerspruch zählt der spätere Abschnitt.
+
 - Kopf, Reiter und Ansichtswechsel der Projektseite kommen aus Karte BAF8C338 (Abschnitt „Projektkopf“): der Umschalter steht neben den Reitern. Die Board-Karte baut keinen eigenen Kopf.
 - Der Umschalter erscheint nur beim Reiter „Aufgaben“; die Übersicht hat ihren eigenen (Kanban/Liste), zwei übereinander wären verwirrend.
 - „Überfällig“ steht als Wort mit Warnzeichen auf der Karte, nie nur als rote Farbe (Vorgabe Ampelfarben 22.12. 20:58). Die Farbwerte dazu (Akzent `#ff4f1f`, Ampel) kommen mit dem Übersicht-Auftrag über `tokens.css`; das Board nutzt nur die Tokens.
@@ -1435,11 +1450,23 @@ Konzept `docs/konzept-regelwerk.md`, noch nicht gebaut; F1–F7 darin entscheide
 - Wird eine Karte aus dem letzten Stand bearbeitet, bevor der frische da ist, und meldet der Server einen Versionskonflikt, schreibt die PWA einmal auf der aktuellen Fassung, sofern das bearbeitete Feld unverändert ist; sonst bleibt es beim Konflikt. Grund: Die alte Fassung sichtbar zu machen, darf keine Eingabe kosten.
 - Die volle Browser-Testreihe läuft auf Wunsch auch für einen Zweig (`e2e.yml`, Eingabe `web: branch`). Grund: Nach dem Zusammenführen ist zu spät.
 - CI-Grenzen: Seitenwechsel 100 ms (schnellerer von zwei Besuchen), Karte erneut öffnen 250 ms. Grund: Die GitHub-Rechner sind zwei- bis dreimal so langsam wie Linos Mac; 250 ms fängt ein Warten auf den Server weiter ab.
-- Die Sprung-Grenze lässt das Punkt-Diagramm (`components/ui/dot-display`) aus: Sein „Heute“-Schild erscheint erst nach dem ersten gezeichneten Bild und schiebt die eigenen Punkte 27 px nach unten. Grund: Der Katalog-Baustein gehört der laufenden Katalog-Runde (92A55DE9); der Fix (Platz für das Schild freihalten) ist dort offen.
+- Die Sprung-Grenze gilt für alle Diagramme ohne Ausnahme (24.12.2026, f-3aa7281c): Der Katalog-Baustein `ui/dot-display` hält die Zeile für das „Heute“-Schild frei und verschiebt das Schild ohne Layout. Grund: Die Punkte rutschten nach dem ersten Bild 27 px nach unten.
+
+- Vorladen der Hauptseiten (24.12.2026, f-3aa7281c): einmal nach dem Start, erst wenn die Startseite gelesen und 1,5 s Ruhe ist, im Leerlauf, Daten (`pageReads.ts`, `pagePreload.ts`) und Code. Ein Stand, der nur vom Gerät stammt, wird dabei neu gelesen; sonst zeigte der erste Klick alte Zahlen und sie änderten sich vor den Augen. Der Stand liegt je Konto; nach einem Kontowechsel wird nichts behalten. Der Lade-Platzhalter eines kleinen Chats ist so hoch wie die Zeile „Noch keine Nachrichten“. Grund: Früher begonnen las der Start dieselben Listen doppelt.
+- Die gerade beantwortete Frage bleibt im Kartenfenster unter dem Titel, unterwegs und bestätigt mit denselben Zeilen. Der Block ist vom Tippen an derselbe (Baustein `Answer`, Beschriftung „Antwort“, unterwegs schon mit „beantwortet gerade eben“). Grund: Mit der Serverbestätigung darf nichts springen. In der Frageansicht heißt der zweite Chat „Unterhaltung zur Aufgabe“.
+- Ein fehlgeschlagenes Nachladen im Hintergrund ersetzt keine Meldung einer Aktion; die Meldung bleibt beim Scrollen oben sichtbar. Grund: Eine abgelehnte Antwort ging sonst unter.
 
 - Nachbesserung nach der Abnahme (23.12.2026): Eine Antwort oder Entscheidung gilt ab dem Abschicken (`noteSending` in `handled.ts`), bei Ablehnung des Servers wird die Marke zurückgenommen. Seiten, die schon gezeichnet sind („Jetzt“, Übersicht, Board), lesen über `withoutHandled` und ziehen von selbst nach. Der auf dem Gerät gespeicherte Zähler ist der angezeigte, nicht der zuletzt geholte.
 - Messregel: Ein „erster Aufruf“ zählt nur nach `forgetPages` (nichts auf dem Gerät, nichts im Speicher).
 - Nachlade-Schritt der Listen 30 statt 60: 60 Zeilen auf einmal kosteten am gedrosselten Handy 233 bis 267 ms in einem Einzelbild (Grenze 250), mit 30 gemessen 200 bis 233.
+- Zweite Nachbesserung (24.12.2026): Ein Zähler, der abgefragt wurde, während eine Antwort unterwegs war, wird verworfen und nach der Bestätigung neu geholt. Grund: Er kann die Antwort schon enthalten, dann würde sie doppelt abgezogen.
+- „Jetzt“ liest die sichtbaren wartenden Karten samt Fragetext vor, damit „Antworten“ ein gefülltes Fenster öffnet.
+
+## 24.12.2026: Offene Frage zuerst in der geöffneten Karte (Karte 0E2FB95E, f-be3cdcf8)
+
+- Eine offene Frage steht unter dem Titelblock (Titel, Nummer, Status, Fortschritt), am Handy vor Planung, Notizen und Anhängen; sie bleibt in jedem Reiter sichtbar. Am Rechner steht sie deshalb über den Reitern. Grund: ein Platz im Dokument für beide Breiten, Lesereihenfolge wie Anzeige, der Antwortentwurf geht beim Drehen nicht verloren. Ersetzt für offene Fragen die Regel B2 (Planung direkt nach dem Titel); ohne offene Frage gilt sie weiter.
+- Die wartende Frage hat in der Karte den gelben Rahmen („wartet auf dich“). Listen wie „Für dich“ bleiben unverändert.
+- Priorität „Niedrig“ ist grau (Fähnchen und Haken-Ring), nie auffälliger als P2.
 
 ## 23.12.2026: Fortschritt der geöffneten Karte steht unter dem Titel (Abnahme f-fbca1082)
 
@@ -1455,7 +1482,7 @@ Die Fortschrittsstriche standen unten in „Details“ und am Handy hinter „We
 
 - Akzent fest orange, Ampelfarben als Statusfarben; Farbwahl und Leuchteffekt entfallen. PWA und Vorab-Skript ignorieren gespeicherte Werte und senden `orange`/`off`; Server und MCP nehmen die Felder weiter an (offen).
 - „Neue Aufgabe“ oben rechts ist durch Linos Entscheidung von 16:10 ersetzt (rundes „+“ unter der Sprechtaste, #304).
-- Am Handy bleibt oben keine Leiste stehen: der Kopf scrollt mit. Aufbau von Kopf und Handy-Leiste nach der Politurrunde (#290, Karte 3B035C44): Suche als runde Taste neben den vier Bereichen.
+- Am Handy steht oben keine Leiste (seit 24.12., Karte EFFE3B3A; vorher scrollte der Kopf mit). Aufbau von Kopf und Handy-Leiste nach der Politurrunde (#290, Karte 3B035C44): Suche als runde Taste neben den vier Bereichen.
 - Die Taste in Umschaltern ist eckig wie ihr Rahmen.
 
 ## 23.12.2026: CI baut einmal, Tests in vier Gruppen (Karte 87DEF800, f-e43c1b9b)
@@ -1502,6 +1529,34 @@ Die Fortschrittsstriche standen unten in „Details“ und am Handy hinter „We
   derzeit kein Image mehr heraus, auch kein Fehler-Fix. Obergrenzen senken, sobald ein Endpunkt schneller ist.
 - gzip-Stufe 1 statt 6: bei 1,9 MB JSON 7 statt 35 ms, 349 statt 243 kB.
 
+## 24.12.2026: Lesen unter Last ohne Zwischenspeicher beschleunigt (Karte D2B38E1E, f-9a6d6cb6)
+
+- Häufig gelesene Modelle zählen ihre Felder von Hand auf: FluentKit sucht sie sonst je Datensatz per Reflexion (26 bis 32 % der Zeit).
+- Große Ergebnisse werden abseits des Datenbank-Threads zu Modellen zusammengebaut, mit demselben SQL wie `all()`.
+- jemalloc (war installiert, aber nie geladen) und modulübergreifende Optimierung im Image. Die CI-Tests bauen ohne diese
+  Optimierung; das fertige Image prüfen Start-Smoke und Geschwindigkeitsschranke.
+- Kein Zwischenspeicher für die Übersichten: unter Dauerschreiben trifft er fast nie, und veraltete Antworten waren ausgeschlossen.
+- Die Schranke bricht an den Zielwerten ab. Die zwei Übersichten verfehlen sie und haben eine gesenkte Obergrenze (600/300 statt
+  1500/800), damit weiter Images entstehen.
+
+## 24.12.2026: Projektseite lädt nur die letzten erledigten Karten; WebP über libwebp (Karte 0192C7E4, f-a3a0b527)
+
+- Liste und Board der Projektseite nutzen `doneLimit=50`; die Liste dazu `compact=true&excerpt=true` für die zwei Vorschauzeilen.
+  Board-Karten zeigen keine Beschreibung, `withDescriptions` entfällt. Wird die volle Spalte gebraucht (Verschieben, Filter
+  „Meine“), lädt die Seite alles, weil die Position beim Verschieben alle Karten zählt.
+- WebP wird mit libwebp dekodiert (SwiftPM `SDWebImage/libwebp-Xcode`, BSD-3), Verkleinern und JPEG wie bisher mit stb.
+  Ein eigener Decoder-Bestand im Repository oder eine Systembibliothek wäre mehr Pflege. EXIF-Drehung in WebP wird nicht gelesen.
+
+## 24.12.2026: Karte per Link: jede Anfrage einmal (Karte 0192C7E4, f-f8720e5f)
+
+- Die Anhang-Kachelansicht bekommt die Liste, die das Kartenfenster ohnehin liest (`listed`), und fragt nur nach eigenem Hochladen selbst.
+- Die Projektseite fragt Aufgaben immer mit Label-Namen. Grund: Sonst lud der Wechsel zwischen Liste und Board (auch durch den Link
+  auf `/list`) Aufgaben und Board ein zweites Mal.
+- Labels und eigene Geräte, die zwei Teile derselben Karte nacheinander brauchen, werden einmal gelesen (`api.shareNext`: nur der
+  nächste Leser übernimmt die Antwort, jeder Schreibzugriff verwirft sie). Ein allgemeiner Zeit-Cache wurde verworfen, weil die
+  Live-Aktualisierung dann alte Stände zeigen könnte.
+- Messung: `web/e2e/card-open-requests.spec.ts` in der CI (PR: Release-Backend mit der PWA des Zweigs), Grenze 1 s bis Karte und Anhänge stehen.
+
 ## 23.12.2026: Auslieferung, Verbindungen und schlanke Listen (Karte 0192C7E4, f-a3a0b527)
 
 - `DB_CONNECTIONS` (Vorgabe 32 je Replikat, auf die Event-Loops verteilt, mindestens 1 je Loop). Vorher 1 je Loop (Fluent-Standard). Grund: 3 Replikate × 32 = 96 liegt unter `max_connections` 151.
@@ -1540,10 +1595,27 @@ Die Fortschrittsstriche standen unten in „Details“ und am Handy hinter „We
 - Grund: Auf den geprüften Bildern (cb7d4865) war die gewählte Taste in den Umschaltern eine Pille (`rounded-xl` auf 38 px). Das hat die Board-Politur (PR #290) im gemeinsamen Tasten-Baustein schon auf 12 px bzw. 11 px gesetzt; übrig waren die kleinen Pillen, die jede Stelle selbst zeichnete.
 - Auch die markierten Zeilen der Seitenleiste (Navigation, Projekte) waren Pillen (`rounded-xl` = 19,6 px auf 42 px) und nehmen jetzt den Tastenradius 0.75rem.
 
+- Nachtrag 24.12.2026 (f-4bffebf2): Die Filter der Review-Liste und der Pipeline, der Stau-Knopf und das gemeinsame Auswahlfeld waren noch Pillen; sie haben jetzt die Ecken der Tasten. Eingabefelder bleiben, wie sie sind (Auftrag f-4bffebf2). Der Regeltest liest zusätzlich jedes `<Button>` ganz, weil dort der Abstand aus dem Baustein kommt: Tasten mit Beschriftung dürfen den Radius nicht zur Pille überschreiben (Symboltasten dürfen rund sein).
+
+## 24.12.2026: Am Handy keine Leiste oben (Karte EFFE3B3A, f-ec250545)
+
+- Bestätigt (Lino 23.12. 10:27, Review CAB3B25F): „Mobile Leiste ganz oben für Assistenten und neue Aufgabe etc soll weg“.
+- Umsetzung: Assistent, „+“ und Konto stehen in der unteren Leiste neben der Sprechtaste; die Zeile oben mit Logo und Lautsprecherlöchern entfällt. Eingeklappt (beim Herunterrollen) zeigt die Leiste wie bisher Bereich, Tagesanzeige mit Sprechtaste und Suche.
+- Ersetzt: „Am Handy bleibt oben keine Leiste stehen: der Kopf scrollt mit“ (Eintrag „Fester Akzent und Seitenhülle“, #298) sowie aus 3B035C44 den Assistenten, „Neue Aufgabe“ und das Logo im Handy-Kopf. Grund: Linos Anmerkung nennt die Zeile selbst; eine mitscrollende Zeile ist weiter eine Zeile oben. Am Rechner bleibt alles.
+- Ersetzt auch den ersten Eintrag dieser Karte („gelten als erledigt, Umbau nicht gebaut“): die Deutung war zu eng.
+
 ## 23.12.2026: Textfeld bleibt 36 px hoch (Karte 9C1AE0C6, f-19da4f06)
 
 - Textfeld (`ui/input`) und Auswahlfeld sind gleich hoch (36 px); `component-catalog.spec.ts` prüft das.
 - Grund: Filterleisten setzen beide nebeneinander, am Handy drückt jeder Pixel das Ergebnis unter die untere Leiste; Auftrag („Textfeld bleibt 36 px“). Auch die flache Form (`flat`, Board) ist 36 px.
+
+## 23.12.2026: Deploy-Vergleich wählt per Schieber mit Punktzeichen (Karte 767067B2, f-1ba1c138)
+
+- Bestätigt (Lino 23.12.2026, Kartentext): Der Schieber ersetzt das Auswahlfeld. Links Holen, Mitte Überspringen, rechts Hochladen, Überschreiben oder Löschen; ein kleiner Punkt heißt „geht bei dieser Datei nicht“. Farbe nur am gewählten Zeichen und beim Darüberfahren.
+- Ausnahme zu „Kein Orange auf der Deploy-Seite“: Konflikt (Ausrufezeichen und das Wort) ist laut Karte orange, im hellen Design dunkler (`--conflict-text`).
+- Technisch entschieden: kein zweiter Schalter, sondern `ui/segmented` um Zeichen, Farbton und leere Plätze erweitert; Zeichen in `ui/dot-glyph` (7×7, wie Toddler-Katalog). Farben als `--action-*` in `tokens.css`.
+- Nachbesserung nach der Abnahme (24.12.2026): In den Zeilen des Vergleichs steht der Stand wie in der Vorlage als kleines farbloses Wort über dem Dateinamen, farbig nur „Konflikt“; Verlauf und Freigabe behalten ihre Marken. Der Fokusrahmen bleibt wie überall in der App in Textfarbe statt Orange wie in der Vorlage (Grund: „Orange nur für die Sprechtaste“, Lino 23.12.).
+- Am Handy steht die gewählte Aktion klein unter dem Schieber (Vorschlag der Karte). Die Tabellenkarte schneidet nicht mehr ab, damit die Beschreibung am Zeichen sichtbar bleibt.
 
 ## 23.12.2026: Kalender-Monat: Raster ab 1280 px, „heute“ im Blick (Karte 06072E95, f-51ea3e18)
 
@@ -1555,3 +1627,12 @@ Die Fortschrittsstriche standen unten in „Details“ und am Handy hinter „We
 - **Entscheidung:** Am Rechner stehen Board, Liste, Überblick (nur Projektmanagement), Chat und Deploy (nur mit Deploy-Ziel) im Umschalter, am Handy Board, Liste, Chat. Im Menü „⋯“ steht nur, was nicht im Umschalter steht. Grund: Lino 23.12. („da fehlt Überblick und Deploy … und Chat“). Ändert den Eintrag „Projektkopf ist eine Zeile“ (3B035C44): Umschalter mehr als Board und Liste. „Neue Aufgabe“ steht seit 92A55DE9 nicht mehr im Kopf.
 - **Schmales Fenster:** Die Zahl der Segmente richtet sich nach der Breite des Projektkopfs (92 px je Segment, mindestens 3); hintere fallen ins Menü, die offene Ansicht bleibt immer im Umschalter.
 - **Nichts springt:** Ob ein Projekt ein Deploy-Ziel hat, merkt sich das Gerät im Ansichtsspeicher. Beim allerersten Besuch wird der Umschalter erst gezeichnet, wenn die Ziele gelesen sind (kein zusätzlicher Aufruf vor dem ersten Inhalt, Karte 2DAB7BBE).
+
+## 24.12.2026: Board-Nachlese (Karte 9E99565E, f-c71c2de7)
+
+- **Unter der Sprechtaste steht „Kein Anruf“ bzw. „Anruflimit“** statt „Aus“, „Gesperrt“, „Limit“. Grund: Abnahme f-df12ddf4, die Wörter hatten ohne Bezug keinen Sinn; der genaue Grund steht weiter im Hinweis.
+- **Seitenleiste am Tablet: etwas engere Ränder**, Breite bleibt. Grund: mit „wartet“-Marke war „Hofladen-Webshop“ gekürzt; breiter ginge nur auf Kosten jeder Seite (Leiste und Seitenfläche teilen sich 288 px).
+- **Projektname am schmalen Handy etwas kleiner** statt umbrechen, damit „⋯“ daneben bleibt.
+- **Wer nur lesen darf, sieht im Projektkopf keine Zahl wartender Fragen.** Grund: Abnahme f-c71c2de7, das Board zeigt diese Frage nur, wenn man antworten darf.
+- **Ein Board ohne eine einzige Aufgabe zeigt „Erste Aufgabe anlegen“** in der ersten Spalte. Grund: die Eingabezeile erscheint sonst erst beim Überfahren und fehlt am Handy.
+

@@ -128,7 +128,7 @@ test('deciding a review: the card below glides up instead of jumping', async () 
 		page.getByTestId('needs-card').filter({ hasText: 'Reviewaufgabe B' })
 	);
 	await record(watched);
-	await decided.getByRole('button', { name: 'Annehmen' }).click();
+	await decided.getByRole('button', { name: 'Freigeben' }).click();
 	await expect(page.getByTestId('settle-status')).toBeVisible({ timeout: 300 });
 	const m = await movement();
 	await expect(decided).toHaveCount(0);
@@ -155,9 +155,11 @@ test('a list reload that arrives while a decided card still collapses does not m
 	});
 	await task('Nebenbei');
 	await expect.poll(() => asked, { timeout: 15_000 }).toBe(true);
+	// The button sits below the note field: scroll to it first, else the click's own scrolling counts as a jump.
+	await decided.getByRole('button', { name: 'Freigeben' }).scrollIntoViewIfNeeded();
 	await record(watched);
 	const saved = page.waitForResponse((r) => r.request().method() === 'POST' && r.url().includes('/v1/') && r.url().includes('review'));
-	await decided.getByRole('button', { name: 'Annehmen' }).click();
+	await decided.getByRole('button', { name: 'Freigeben' }).click();
 	await saved;
 	release();
 	const m = await movement();

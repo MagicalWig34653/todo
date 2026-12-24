@@ -13,8 +13,114 @@ const shift = (page: Page, testid: string) =>
 
 test('the catalog shows every building block', async ({ page }) => {
 	await open(page);
-	for (const id of ['button', 'card', 'segmented', 'menu-item', 'input', 'select', 'dialog', 'dot-display', 'ticks', 'talk-key', 'empty-state', 'badge', 'status', 'legend', 'switch', 'dial', 'stat-list', 'page-header', 'avatar', 'explainer', 'dot-text', 'radio', 'tabs'])
+	for (const id of ['button', 'card', 'segmented', 'menu-item', 'input', 'select', 'dialog', 'dot-display', 'ticks', 'talk-key', 'empty-state', 'badge', 'status', 'legend', 'switch', 'dial', 'stat-list', 'page-header', 'avatar', 'explainer', 'dot-text', 'radio', 'tabs', 'stepper', 'toast', 'message', 'question', 'tick-slider', 'task-card', 'dot-glyph'])
 		await expect(page.getByTestId(`block-${id}`)).toBeVisible();
+});
+
+// The blocks of the Toddler element catalog. With SHOTS each one is also written as a picture, light and dark.
+const PICTURED = ['stepper', 'toast', 'message', 'question', 'tick-slider', 'task-card', 'dot-glyph'];
+for (const mode of ['light', 'dark'] as const) {
+	test(`a picture of each block (${mode})`, async ({ page }) => {
+		test.skip(!process.env.SHOTS, 'pictures are written for CI and for people, not compared');
+		await page.emulateMedia({ colorScheme: mode, reducedMotion: 'reduce' });
+		await page.setViewportSize({ width: 1024, height: 900 });
+		await open(page);
+		for (const id of PICTURED) await page.getByTestId(`block-${id}`).screenshot({ path: `${process.env.SHOTS}/block-${id}-${mode}.png` });
+	});
+}
+
+test('the stepper counts and stops at its limits', async ({ page }) => {
+	await open(page);
+	const stepper = page.getByTestId('stepper-try');
+	const value = stepper.locator('output');
+	await expect(value).toHaveText('1');
+	const less = stepper.getByRole('button', { name: 'Weniger' });
+	const more = stepper.getByRole('button', { name: 'Mehr' });
+	await expect(less).toBeDisabled();
+	await more.click();
+	await more.click();
+	await expect(value).toHaveText('3');
+	await expect(more).toBeDisabled();
+	// The key at its limit stays in reach of keyboard and screen reader.
+	await more.focus();
+	await page.keyboard.press('Enter');
+	await expect(more).toBeFocused();
+	await expect(value).toHaveText('3');
+	await less.click();
+	await expect(value).toHaveText('2');
+});
+
+test('a short message goes by itself and the one with undo brings the task back', async ({ page }) => {
+	await open(page);
+	await page.getByTestId('toast-send').click();
+	const note = page.getByTestId('toast-short');
+	await expect(note).toContainText('Antwort gesendet');
+	await expect(note).toBeHidden({ timeout: 6_000 });
+	await page.getByTestId('toast-delete').click();
+	const undo = page.getByTestId('toast-undo');
+	await expect(undo).toContainText('Aufgabe gelöscht');
+	await undo.getByRole('button', { name: 'Rückgängig' }).click();
+	await expect(undo).toBeHidden();
+	await expect(page.getByTestId('toast-delete')).toBeVisible();
+});
+
+test('a question is answered with one tap and the answer can be changed', async ({ page }) => {
+	await open(page);
+	const question = page.getByTestId('question-yes-no');
+	await question.getByRole('button', { name: 'Ja' }).click();
+	await expect(question).toContainText('Deine Antwort: Ja');
+	await question.getByRole('button', { name: 'Ändern' }).click();
+	await expect(question.getByRole('button', { name: 'Nein' })).toBeVisible();
+});
+
+test('with several choices one picks first and then sends', async ({ page }) => {
+	await open(page);
+	const question = page.getByTestId('question-pick');
+	const send = question.getByRole('button', { name: 'Antwort senden' });
+	await expect(send).toBeDisabled();
+	await question.getByRole('radio', { name: 'Auf einer eigenen Seite' }).check();
+	await send.click();
+	await expect(question).toContainText('Deine Antwort: Auf einer eigenen Seite');
+});
+
+test('a notice and an error are said with their lamp, the error offers a way out', async ({ page }) => {
+	await open(page);
+	const block = page.getByTestId('block-message');
+	await expect(block.getByRole('status').filter({ hasText: 'Morgen sind 4 Aufgaben fällig' })).toBeVisible();
+	const error = block.getByTestId('message-try');
+	await expect(error).toHaveAttribute('role', 'alert');
+	await error.getByRole('button', { name: 'Erneut versuchen' }).click();
+	await expect(error).toHaveCount(0);
+});
+
+test('the tick slider is moved with the keyboard and by a tap', async ({ page }) => {
+	await open(page);
+	const slider = page.getByTestId('tick-slider-try').getByRole('slider');
+	await expect(slider).toHaveValue('12');
+	await slider.focus();
+	await page.keyboard.press('ArrowRight');
+	await expect(slider).toHaveValue('13');
+	await expect(page.getByTestId('tick-slider-try').locator('i[data-handle]')).toHaveCount(1);
+	const box = (await slider.boundingBox())!;
+	await page.mouse.click(box.x + box.width - 2, box.y + box.height / 2);
+	await expect(slider).toHaveValue('30');
+	// A tap on a tick sets exactly that tick, also at the ends.
+	for (const tick of [1, 29]) {
+		const mark = (await page.getByTestId('tick-slider-try').locator('i').nth(tick).boundingBox())!;
+		await page.mouse.click(mark.x + mark.width / 2, box.y + box.height / 2);
+		await expect(slider).toHaveValue(String(tick));
+	}
+});
+
+test('a card can be done, in the air, waiting with its question, and has a place to land', async ({ page }) => {
+	await page.emulateMedia({ reducedMotion: 'reduce' });
+	await open(page);
+	const title = (id: string) => page.getByTestId(id).locator('[data-title]').evaluate((el) => getComputedStyle(el).color);
+	expect(await title('card-done')).not.toBe(await title('card-open'));
+	expect(await page.getByTestId('card-moving').evaluate((el) => new DOMMatrix(getComputedStyle(el).transform).b)).toBeLessThan(0);
+	await expect(page.getByTestId('card-question-block').getByRole('button', { name: 'Frage beantworten' })).toBeVisible();
+	await expect(page.getByTestId('drop-slot-box')).toHaveText('Hierher ziehen');
+	await expect(page.getByTestId('drop-slot-line')).toBeVisible();
 });
 
 test('keys rise on hover, sink when pressed and spring back', async ({ page }) => {
@@ -221,4 +327,43 @@ test('with reduced motion a loading switch and loading ticks still look loading'
 	const ticks = page.getByTestId('block-ticks');
 	const height = (bar: string) => ticks.locator(bar).first().locator('i').last().evaluate((el) => el.getBoundingClientRect().height);
 	expect(await height('[role="progressbar"][aria-busy="true"]')).toBeLessThan(await height('[role="progressbar"]:not([aria-busy])'));
+});
+
+// The action slider of the Deploy comparison (card 767067B2): signs on three fixed places, described for eyes, keyboard and reader.
+test('the sign slider describes each sign on hover, keyboard focus and to the screen reader', async ({ page }) => {
+	await open(page);
+	const group = page.getByRole('group', { name: 'Aktion für styles.css' });
+	await expect(group.getByRole('button')).toHaveCount(3);
+	await expect(group.getByRole('button', { name: 'Vom Server holen (Pull Request)' })).toBeVisible();
+	await expect(group.getByRole('button', { name: 'Konflikt: bitte wählen' })).toHaveAttribute('aria-pressed', 'true');
+	const overwrite = group.getByRole('button', { name: 'Server überschreiben' });
+	const tip = () => overwrite.evaluate((el) => getComputedStyle(el, '::before').content);
+	expect(await tip()).toBe('none');
+	await overwrite.hover();
+	expect(await tip()).toBe('"Server überschreiben"');
+	await page.mouse.move(0, 0);
+	await group.getByRole('button', { name: 'Konflikt: bitte wählen' }).focus();
+	await page.keyboard.press('Tab');
+	await expect(overwrite).toBeFocused();
+	expect(await tip()).toBe('"Server überschreiben"');
+	await page.keyboard.press('Enter');
+	await expect(overwrite).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('a sign is coloured only while chosen or hovered, and a missing action is a dot', async ({ page }) => {
+	await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
+	await open(page);
+	const colour = (id: string) => page.getByTestId(id).evaluate((el) => getComputedStyle(el).color);
+	const grey = await colour('sign-new-skip');
+	expect(await colour('sign-new-upload')).toBe('rgb(23, 131, 74)');
+	expect(await colour('sign-changed-fetch')).toBe('rgb(168, 111, 0)');
+	expect(await colour('sign-conflict-skip')).toBe('rgb(217, 79, 0)');
+	expect(await colour('sign-server-delete')).toBe(grey);
+	await page.getByTestId('sign-server-delete').hover();
+	expect(await colour('sign-server-delete')).toBe('rgb(176, 18, 38)');
+	await page.getByTestId('sign-server-fetch').click();
+	expect(await colour('sign-server-fetch')).toBe('rgb(23, 131, 74)');
+	const fresh = page.getByRole('group', { name: 'Aktion für kontakt.html' });
+	await expect(fresh.getByRole('button')).toHaveCount(2);
+	await expect(fresh.locator('[data-slot="segmented-absent"]')).toHaveCount(1);
 });

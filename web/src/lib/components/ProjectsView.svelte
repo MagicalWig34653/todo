@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { readProgressCounts, type ProgressCounts } from '#lib/pageReads.js';
 	import { onMount, untrack } from 'svelte';
 	import { api, type Project } from '#lib/api.js';
 	import { sameRound, type ReadStamp } from '#lib/planning.js';
@@ -38,17 +39,11 @@
 	let sections: ReturnType<typeof ProjectSections> | undefined = $state();
 
 	/** Done and all tasks per project. The workspace list leaves out old finished cards, so this page reads them itself. */
-	type Counts = Record<string, { done: number; total: number }>;
-	let counts = $state<Counts | null>(seenView<Counts>('projects:progress') ?? null);
+	let counts = $state<ProgressCounts | null>(seenView<ProgressCounts>('projects:progress') ?? null);
 	let asked: ReadStamp = { at: 0, writes: 0 };
 	async function loadCounts() {
 		const mine = (asked = readStamp());
-		const next: Counts = {};
-		for (const x of await api.listTasks(undefined, false, { compact: true })) {
-			const c = (next[x.projectID] ??= { done: 0, total: 0 });
-			c.total++;
-			if (x.status === 'done') c.done++;
-		}
+		const next = await readProgressCounts(api);
 		if (mine !== asked) return; // a newer read is on its way
 		counts = next;
 		rememberView('projects:progress', next, mine.writes);
@@ -70,7 +65,7 @@
 	<PageHeader title={t('projects.title')} testid="view-heading" />
 
 	<!-- Phone and desktop alike (N2, round 2): without projects one hint with one labelled button; the big "+" in the
-	     phone header creates a task, so it is no first step for a project. -->
+	     phone bar creates a task, so it is no first step for a project. -->
 	{#if workspace.projectsFailed && !workspace.projectsLoaded}
 		<div class="surface-well flex flex-wrap items-center gap-3 rounded-2xl px-4 py-3 text-sm" role="alert" data-testid="projects-failed">
 			<!-- One failure is said once: not again where the message above already says it. -->

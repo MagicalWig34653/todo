@@ -11,7 +11,7 @@
 		...rest
 	}: HTMLButtonAttributes & { checked: boolean; priority?: number } = $props();
 
-	const ring = $derived(priority >= 3 ? 'border-destructive' : priority === 2 ? 'border-warning' : priority === 1 ? 'border-foreground' : 'border-muted-foreground/50');
+	const ring = $derived(priority >= 3 ? 'border-destructive' : priority === 2 ? 'border-warning' : priority === 1 ? 'border-muted-foreground' : 'border-muted-foreground/50');
 </script>
 
 <button
