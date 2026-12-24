@@ -261,7 +261,8 @@
 {#if chat}
 	<div class="flex flex-col gap-2">
 		{#if !loaded}
-			<div class="surface-well h-16 animate-pulse rounded-2xl" role="status" aria-label={t('common.loading')} data-testid="comments-loading"></div>
+			<!-- As high as the line of an empty chat: most chats are empty, and nothing below may move when that arrives. -->
+			<div class="surface-well h-4 animate-pulse rounded-full" role="status" aria-label={t('common.loading')} data-testid="comments-loading"></div>
 		{:else if loadFailed && items.length === 0}
 			<p class="text-destructive text-xs" role="alert" data-testid="comments-error">{t('common.loadFailed')} <Button variant="link" size="xs" class="h-auto p-0" onclick={() => attempt(load)}>{t('common.retry')}</Button></p>
 		{:else if items.length === 0}<p class="text-muted-foreground text-xs" data-testid="comments-empty">{t(readOnlyReason ? 'card.chat.emptyRead' : 'card.chat.empty')}</p>{/if}

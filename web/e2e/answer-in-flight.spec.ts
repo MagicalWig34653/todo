@@ -169,32 +169,41 @@ test('a refused answer says which answer to which question was not saved', async
 });
 
 // Card 2ECC9F8C, rest: the window stays still after the confirmation, and a refusal is named wherever the person is.
-test('the question window does not move when the server confirms the answer', async () => {
-	await page.unroute('**/v1/questions/*/answer');
-	await page.goto('/now');
-	await page.waitForTimeout(12_000);
-	await page.getByTestId('now-view').getByTestId('now-waiting-item').filter({ hasText: 'Flugfrage G?' }).first().getByRole('button', { name: 'Antworten' }).click();
-	const window = page.getByRole('dialog');
-	await expect(window.getByTestId('question-option').first()).toBeVisible();
-	await expect(window.getByRole('textbox').last()).toBeVisible();
-	await page.waitForTimeout(6000);
-	await window.getByRole('button', { name: 'Ja', exact: true }).click();
-	await expect(window.getByTestId('question-answered')).toHaveText('Ja');
-	// Every frame for ten seconds: where the question, the answer and the input fields stand. One state only.
-	const states = await page.evaluate(async () => {
-		const seen: string[] = [];
-		const end = performance.now() + 10_000;
-		while (performance.now() < end) {
-			const state = [...document.querySelectorAll<HTMLElement>('[role="dialog"] :is([data-testid="question-prompt"], [data-testid="question-answered"], textarea)')]
-				.map((e) => `${e.dataset.testid ?? e.tagName}@${Math.round(e.getBoundingClientRect().y)}`)
-				.join(' ');
-			if (seen.at(-1) !== state) seen.push(state);
-			await new Promise((r) => requestAnimationFrame(r));
+// `read`: the window has been open long enough for its chats to be there. A quick tap meets them still loading.
+for (const [name, size, question, read] of [
+	['desktop', { width: 1280, height: 900 }, 'Flugfrage G?', true],
+	['phone, answered at once', { width: 390, height: 844 }, 'Flugfrage E?', false]
+] as const) {
+	test(`the question window does not move when the server confirms the answer (${name})`, async () => {
+		await page.setViewportSize(size);
+		await page.unroute('**/v1/questions/*/answer');
+		await page.goto('/now');
+		await page.waitForTimeout(12_000);
+		await page.getByTestId('now-view').getByTestId('now-waiting-item').filter({ hasText: question }).first().getByRole('button', { name: 'Antworten' }).click();
+		const window = page.getByRole('dialog');
+		await expect(window.getByTestId('question-option').first()).toBeVisible();
+		if (read) {
+			await expect(window.getByRole('textbox').last()).toBeVisible();
+			await page.waitForTimeout(6000);
 		}
-		return seen;
+		await window.getByRole('button', { name: 'Ja', exact: true }).click();
+		await expect(window.getByTestId('question-answered')).toHaveText('Ja');
+		// Every frame for ten seconds: where the question, the answer and the input fields stand. One state only.
+		const states = await page.evaluate(async () => {
+			const seen: string[] = [];
+			const end = performance.now() + 10_000;
+			while (performance.now() < end) {
+				const state = [...document.querySelectorAll<HTMLElement>('[role="dialog"] :is([data-testid="question-prompt"], [data-testid="question-answered"], textarea)')]
+					.map((e) => `${e.dataset.testid ?? e.tagName}@${Math.round(e.getBoundingClientRect().y)}`)
+					.join(' ');
+				if (seen.at(-1) !== state) seen.push(state);
+				await new Promise((r) => requestAnimationFrame(r));
+			}
+			return seen;
+		});
+		expect(states).toHaveLength(1);
 	});
-	expect(states).toHaveLength(1);
-});
+}
 
 test('a refusal after the window is closed stays named and in sight on a scrolled page', async () => {
 	await page.setViewportSize({ width: 1280, height: 420 });
