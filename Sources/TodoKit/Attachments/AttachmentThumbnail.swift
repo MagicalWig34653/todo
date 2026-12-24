@@ -1,6 +1,7 @@
 import CThumbnail
 import Fluent
 import Foundation
+import libwebp
 import NIOPosix
 import SQLKit
 import Vapor
@@ -32,16 +33,35 @@ enum ThumbnailRenderer {
     static let maxHeight: Int32 = 960
     /// 40 megapixels (about 160 MB decoded); larger pictures keep their original as preview.
     static let maxPixels: Int32 = 40_000_000
-    /// PNG and JPEG are decoded; WebP and PDF keep their original.
-    static let mediaTypes: Set<String> = ["image/png", "image/jpeg"]
+    /// PNG, JPEG and WebP get a preview; PDF keeps its original.
+    static let mediaTypes: Set<String> = ["image/png", "image/jpeg", "image/webp"]
 
     static func render(_ data: Data) -> Data? {
+        if data.starts(with: Data("RIFF".utf8)) { return renderWebP(data) }
         let orientation = exifOrientation(data)
         return data.withUnsafeBytes { raw -> Data? in
             guard let base = raw.bindMemory(to: UInt8.self).baseAddress, raw.count <= Int(Int32.max) else { return nil }
             var out: UnsafeMutablePointer<UInt8>?
             var length: Int32 = 0
             guard todo_thumbnail_jpeg(base, Int32(raw.count), maxWidth, maxHeight, maxPixels, orientation, &out, &length) == 1,
+                  let out else { return nil }
+            defer { todo_thumbnail_free(out) }
+            return Data(bytes: out, count: Int(length))
+        }
+    }
+
+    /// libwebp decodes to RGBA, the rest is the same as for the other formats. Animations are refused by the decoder.
+    private static func renderWebP(_ data: Data) -> Data? {
+        data.withUnsafeBytes { raw -> Data? in
+            guard let base = raw.bindMemory(to: UInt8.self).baseAddress else { return nil }
+            var width: Int32 = 0, height: Int32 = 0
+            guard WebPGetInfo(base, raw.count, &width, &height) != 0, width > 0, height > 0,
+                  Int(width) * Int(height) <= Int(maxPixels),
+                  let pixels = WebPDecodeRGBA(base, raw.count, &width, &height) else { return nil }
+            defer { WebPFree(pixels) }
+            var out: UnsafeMutablePointer<UInt8>?
+            var length: Int32 = 0
+            guard todo_thumbnail_jpeg_rgba(pixels, width, height, maxWidth, maxHeight, 1, &out, &length) == 1,
                   let out else { return nil }
             defer { todo_thumbnail_free(out) }
             return Data(bytes: out, count: Int(length))

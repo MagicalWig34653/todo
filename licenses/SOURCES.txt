@@ -7,3 +7,5 @@ swift-nio-ssl.boringssl=8eb25be6fa18d475291122887a7bccd3762ff236
 swift-crypto.version=3.15.1
 swift-crypto.revision=95ba0316a9b733e92bb6b071255ff46263bbe7dc
 swift-crypto.boringssl=0226f30467f540a3f62ef48d453f93927da199b6
+libwebp-xcode.version=1.6.0
+libwebp-xcode.revision=2b5256c29ff4e20f2a0d5ee863b62b1a22144434

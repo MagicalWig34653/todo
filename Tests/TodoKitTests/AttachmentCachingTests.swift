@@ -171,6 +171,19 @@ final class AttachmentCachingTests: AttachmentTestBase {
         XCTAssertEqual(small.body, broken)
     }
 
+    func testWebPGetsAPreviewToo() throws {
+        // 600 x 400, one colour, lossless (cwebp).
+        let webp = try XCTUnwrap(Data(base64Encoded: "UklGRi4AAABXRUJQVlA4TCIAAAAvV8JjAAdQjyLXo/8BAUnS//2BEf3P+M9//vOf//zn/zUB"))
+        let preview = [UInt8](try XCTUnwrap(ThumbnailRenderer.render(webp)))
+        XCTAssertEqual(Array(preview.prefix(2)), [0xff, 0xd8])
+        // Size in the JPEG frame header: height, then width.
+        let frame = try XCTUnwrap(preview.indices.dropLast(9).first { preview[$0] == 0xff && preview[$0 + 1] == 0xc0 })
+        XCTAssertEqual(Int(preview[frame + 5]) << 8 | Int(preview[frame + 6]), 320)
+        XCTAssertEqual(Int(preview[frame + 7]) << 8 | Int(preview[frame + 8]), 480)
+        XCTAssertTrue(ThumbnailRenderer.mediaTypes.contains("image/webp"))
+        XCTAssertNil(ThumbnailRenderer.render(Data("RIFF1234WEBP".utf8)))
+    }
+
     func testHostilePicturesAreNotDecoded() {
         // More pixels than allowed, and more scans than any real JPEG has.
         var bomb = [UInt8](Self.picture(width: 10, height: 10))
