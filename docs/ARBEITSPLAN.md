@@ -1,5 +1,9 @@
 # Arbeitsplan
 
+## Checkpoint 23.12.2026 – Deploy-Vergleich mit Schieber (`767067B2`, f-1ba1c138)
+
+Stand in [STATUS](STATUS.md), Entscheidungen in [ENTSCHEIDUNGEN](ENTSCHEIDUNGEN.md). Nächster Schritt: PR bei grüner CI mergen, Bilder an der Karte ansehen lassen. Kein Deploy.
+
 ## Checkpoint 24.12.2026 – Schnellerer Server, Nacharbeit (`0192C7E4`, f-a3a0b527, PR #320)
 
 - Gebaut: schlanke Projektseite (N1), WebP-Vorschau (B9).

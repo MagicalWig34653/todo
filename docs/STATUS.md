@@ -1,5 +1,10 @@
 # Status
 
+## 23.12.2026: Deploy-Vergleich mit Schieber statt Auswahlfeld (Karte `767067B2`, f-1ba1c138; Branch `brain/deploy-slider-767067b2`, kein Deploy)
+
+- Je Datei ein Schieber mit Punktzeichen (`ui/segmented` + `ui/dot-glyph`), Belegung in `web/src/lib/deploy.ts` (`actionSlots`); alle bisherigen Aktionen und Rechte bleiben.
+- Prüfungen: `web/tests/deploy-action-slots.test.ts`, `web/e2e/deploy-tab.spec.ts`, `component-catalog.spec.ts`, `deploy-targets.spec.ts` (echte Testserver).
+
 ## 23.12.2026: Nachbesserung „Ohne Ladezeiten“ nach der Abnahme (Karte `2ECC9F8C`, Branch `brain/pwa-instant-fix-2ecc9f8c`; kein Deploy)
 
 - Beantwortetes ist schon beim Abschicken überall weg; der Zähler springt nach einem Neuladen nicht zurück.
@@ -193,6 +198,7 @@
 - Davor: Hellgrau als Standard-Hell (PR #254), Orange als Akzent mit fester Sprechtaste und Handy-Leiste.
 - Nacharbeit nach der Abnahme (23.12.): Diagramm mit Datumsachse, Legende, Heute-Marke, Geplant und Zu spät; Zahlen im Schirm, Zeitraum im Kopf; Kasten „Für dich“; Projektzeilen mit „Wartet auf dich“ und „N Tage zu spät“, Striche und Ring dunkel wie im Entwurf.
 - Handy-Leiste hat fünf Plätze: „Jetzt“ erreicht man über „Für dich“, die Suche über die runde Taste neben den Reitern (seit der Board-Politur `3B035C44`, vorher Lupe oben). Offen: Linos Blick darauf (ändert die Lage aus `DF6045E5`).
+- Restpunkte (24.12., f-41fcbef6): leerer Kasten „Erledigte Aufgaben“ sagt „Noch nichts erledigt.“ (PR #314, Merge `787466e7`; vitest zuerst rot, Dashboard-E2E Lauf 51459816620 grün). Neue Bilder vom Stand `787466e7`; die Handy-Leiste bleibt (Lino 23.12.). Offen: Blick auf die Bilder; kein Deploy, kein TestFlight (die Apple-App enthält die Übersicht nicht).
 
 ## 22.12.2026: Bildansicht behält beim Blättern den Fokus; E2E auf `main` wieder grün (f-e04943fc; kein Deploy)
 

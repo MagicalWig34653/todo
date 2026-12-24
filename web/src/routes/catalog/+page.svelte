@@ -24,12 +24,22 @@
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { MenuItem } from '#lib/components/ui/menu-item/index.js';
 	import { Segmented } from '#lib/components/ui/segmented/index.js';
+	import { actionSlots, type FileAction } from '#lib/deploy.js';
+	import { t } from '#lib/i18n/index.js';
 	import { Select } from '#lib/components/ui/select/index.js';
 	import { Textarea } from '#lib/components/ui/textarea/index.js';
 	import { TalkKey } from '#lib/components/ui/talk-key/index.js';
 	import { Ticks } from '#lib/components/ui/ticks/index.js';
 
 	type Look = 'light' | 'cream' | 'dark';
+	// The action slider of the Deploy comparison: one file per kind of difference.
+	const signFiles = [
+		{ id: 'new', name: 'kontakt.html', state: 'new', serverOnly: false, inPullRequest: false, write: true, fetch: false },
+		{ id: 'changed', name: 'index.html', state: 'changed', serverOnly: false, inPullRequest: false, write: true, fetch: true },
+		{ id: 'conflict', name: 'styles.css', state: 'conflict', serverOnly: false, inPullRequest: false, write: true, fetch: true },
+		{ id: 'server', name: 'info.php', state: 'serverOnly', serverOnly: true, inPullRequest: false, write: true, fetch: true }
+	];
+	let signChoice = $state<Record<string, FileAction>>({ new: 'upload', changed: 'fetch', conflict: 'skip', server: 'skip' });
 	const look = (): Look => (document.documentElement.classList.contains('dark') ? 'dark' : document.documentElement.classList.contains('cream') ? 'cream' : 'light');
 	let chosenTab = $state<'tasks' | 'overview' | 'chat'>('tasks');
 	let mode = $state<Look>('light');
@@ -187,6 +197,16 @@
 			{@render state('Mit Zahl', counted)}
 			{@render state('Gesperrt', off)}
 			{@render state('Lädt', busy)}
+			{#snippet signs()}
+				<div class="flex flex-col gap-9 pt-9">
+					{#each signFiles as file (file.id)}
+						{@const slots = actionSlots(file)}
+						<Segmented label={`Aktion für ${file.name}`} value={signChoice[file.id]} onchange={(next: FileAction) => (signChoice[file.id] = next)}
+							options={slots.map((slot) => slot && { value: slot.value, glyph: slot.glyph, tone: slot.tone, label: t(slot.label), testid: `sign-${file.id}-${slot.value}` })} />
+					{/each}
+				</div>
+			{/snippet}
+			{@render state('Zeichen statt Wörtern', signs)}
 		</div>
 	{/snippet}
 	{@render block('segmented', 'Umschalter', 'Die gewählte Stellung ist eine Taste, die hinübergleitet.', '<Segmented label="Zeitraum" bind:value={range} options={ranges} />', switches)}

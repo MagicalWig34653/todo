@@ -11,7 +11,7 @@
 	import { t, type MessageKey } from '#lib/i18n/index.js';
 	import {
 		blockerText, reproposeRef, canApprove, changedAnywayText, compareChoice, deployErrorText, endpointLabel, isDecidable, isFirstUploadLock, isOpenPlan, isWritable, pendingLockText, planSource, transferFailureText,
-		type CompareFile, type DeployPartialUpload, type DeployCompareResult, type DeployGitHubInfo, type DeployPlan, type DeployTarget, takesBack, differenceBars, shownState, type DifferenceKind } from '#lib/deploy.js';
+		type CompareFile, type DeployPartialUpload, type DeployCompareResult, type DeployGitHubInfo, type DeployPlan, type DeployTarget, takesBack, differenceBars, shownState, actionSlots, type DifferenceKind, type FileAction as Action } from '#lib/deploy.js';
 	import { cardDetail } from '#lib/cardDetail.svelte.js';
 	import { branchPullable, fetchToBranch, type BranchOutcome } from '#lib/deployBranch.js';
 	import { buildPath } from '#lib/routing.js';
@@ -24,6 +24,7 @@
 	import { DotDisplay } from '#lib/components/ui/dot-display/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { Select } from '#lib/components/ui/select/index.js';
+	import { Segmented } from '#lib/components/ui/segmented/index.js';
 	import DeployDiffPanel from './DeployDiffPanel.svelte';
 	import DeployLockBox from './DeployLockBox.svelte';
 	import Lock from '@lucide/svelte/icons/lock';
@@ -47,7 +48,6 @@
 		focusPlan?: string;
 	} = $props();
 
-	type Action = 'upload' | 'overwrite' | 'fetch' | 'delete' | 'skip';
 	const filters = ['different', 'new', 'changed', 'serverOnly', 'same'] as const;
 	type Filter = typeof filters[number];
 	const key = (file: CompareFile) => file.serverPath || file.path;
@@ -189,6 +189,13 @@
 		if (actions[key(file)]) return actions[key(file)];
 		if (file.wasRolledBack || prOf(file)) return 'skip';
 		return ['new', 'changed', 'older'].includes(stateOf(file)) ? 'upload' : 'skip';
+	}
+
+	function chosenText(file: CompareFile): MessageKey {
+		const chosen = action(file);
+		if (chosen === 'fetch') return prOf(file) ? 'deploy.variant.fetchAgain' : 'deploy.variant.fetch';
+		if (chosen === 'skip') return stateOf(file) === 'conflict' && !prOf(file) ? 'deploy.variant.choose' : 'deploy.variant.skip';
+		return `deploy.variant.${chosen}`;
 	}
 
 	function cancelComparison() {
@@ -828,8 +835,8 @@
 				</div>
 			</div>
 
-			<Card class="overflow-hidden p-0" role="table" aria-label={t('deploy.tab.label')}>
-				<div role="row" class="files-grid label-mono bg-muted/60 hidden border-b px-3 py-2.5 sm:grid">
+			<Card class="p-0" role="table" aria-label={t('deploy.tab.label')}>
+				<div role="row" class="files-grid label-mono bg-muted/60 hidden rounded-t-[inherit] border-b px-3 py-2.5 sm:grid">
 					<span role="columnheader">{t('deploy.variant.local', { ref: source?.ref ?? '–' })}</span>
 					<span role="columnheader" class="text-center">{t('deploy.variant.action')}</span>
 					<span role="columnheader" class="text-right">{t('deploy.variant.server', { target: target.name })}</span>
@@ -839,7 +846,7 @@
 					{@const choice = action(file)}
 					{@const uses = requiredFor.get(key(file))}
 					{@const needed = missingByFile.get(key(file)) ?? file.requiredUploads}
-					<div role="row" class={['files-grid grid items-center gap-x-2 gap-y-1 border-b px-3 py-2.5 last:border-b-0 sm:gap-x-4', opened === key(file) && 'bg-hover']}
+					<div role="row" class={['files-grid grid items-center gap-x-2 gap-y-1 border-b px-3 py-2.5 last:rounded-b-[inherit] last:border-b-0 sm:gap-x-4', opened === key(file) && 'bg-hover']}
 						data-testid="deploy-sync-file" data-path={file.path} data-status={file.status}>
 						<div role="cell" class="file-local min-w-0">
 							<DeployFileStatus status={shownState(file, !!prOf(file))} />
@@ -872,19 +879,12 @@
 						</div>
 						<div role="cell" class="file-action justify-self-center">
 							{#if !file.held && state !== 'same' && (writeEnabled || canFetch(file))}
-								<Select class={['max-w-[11rem] sm:max-w-none [&_select]:h-9 [&_select]:text-xs [&_select]:font-semibold',
-									choice === 'upload' ? '[&_select]:border-foreground [&_select]:font-medium'
-									: choice === 'delete' || choice === 'overwrite' ? '[&_select]:border-destructive/40 [&_select]:text-destructive'
-									: state === 'conflict' && choice === 'skip' && !prOf(file) ? '[&_select]:border-warning/40 [&_select]:text-warning' : '']}
-									aria-label={t('deploy.variant.fileAction', { path: pathLabel(file) })}
-									disabled={transferring} value={choice}
-									onchange={(e: Event & { currentTarget: HTMLSelectElement }) => { delete sections[key(file)]; actions[key(file)] = e.currentTarget.value as Action; }}>
-									<option value="skip">{t(state === 'conflict' && !prOf(file) ? 'deploy.variant.choose' : 'deploy.variant.skip')}</option>
-									{#if writeEnabled && state === 'conflict'}<option value="overwrite">{t('deploy.variant.overwrite')}</option>{/if}
-									{#if writeEnabled && ['new', 'changed', 'older'].includes(state)}<option value="upload">{t('deploy.variant.upload')}</option>{/if}
-									{#if canFetch(file)}<option value="fetch">{t(prOf(file) ? 'deploy.variant.fetchAgain' : 'deploy.variant.fetch')}</option>{/if}
-									{#if writeEnabled && file.status === 'serverOnly'}<option value="delete">{t('deploy.variant.delete')}</option>{/if}
-								</Select>
+								{@const slots = actionSlots({ state, serverOnly: file.status === 'serverOnly', inPullRequest: !!prOf(file), write: writeEnabled, fetch: canFetch(file) })}
+								<Segmented label={t('deploy.variant.fileAction', { path: pathLabel(file) })} disabled={transferring} value={choice}
+									options={slots.map((slot) => slot && { value: slot.value, glyph: slot.glyph, tone: slot.tone, label: t(slot.label), testid: `deploy-action-${slot.value}` })}
+									onchange={(next: Action) => { delete sections[key(file)]; actions[key(file)] = next; }} />
+								<!-- A phone has no hover: the chosen action stands under the slider. -->
+								<p class="text-muted-foreground mt-1.5 text-center text-xs sm:hidden" data-testid="deploy-action-chosen" aria-hidden="true">{t(chosenText(file))}</p>
 							{:else}
 								<span class="text-muted-foreground text-xs">{state === 'same' ? '—' : t('deploy.variant.skip')}</span>
 							{/if}
