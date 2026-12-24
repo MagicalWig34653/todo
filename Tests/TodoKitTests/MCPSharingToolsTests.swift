@@ -263,14 +263,14 @@ final class MCPSharingToolsTests: XCTestCase {
                 let p = Project(ownerID: owner, parentID: parent, name: name); try await p.save(on: db); return p
             }
             let owned = try await project("Owned by the team")
-            let sharing = ProjectSharing(project: owned); sharing.ownerType = "team"; sharing.ownerID = teamID
+            let sharing = try ProjectSharing(project: owned); sharing.ownerType = "team"; sharing.ownerID = teamID
             try await sharing.save(on: db)
             let shared = try await project("Shared with the team")
             try await ProjectGrant(projectID: shared.requireID(), principalType: "team", principalID: teamID, role: .read).save(on: db)
             let child = try await project("Inheriting child", parent: shared.requireID())
             _ = try await project("Inheriting grandchild", parent: child.requireID())
             let closed = try await project("Closed child", parent: shared.requireID())
-            let policy = ProjectSharing(project: closed); policy.inherits = false
+            let policy = try ProjectSharing(project: closed); policy.inherits = false
             try await policy.save(on: db)
 
             let r = try await self.call(f, "invite_team_member", ["teamID": teamID.uuidString, "userID": try stranger.requireID().uuidString], access)
