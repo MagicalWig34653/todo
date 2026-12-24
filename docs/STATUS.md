@@ -8,6 +8,11 @@
 - Bilder und Abweichungsliste: `orchestrator/berichte/todolino-board-abnahme-c71c2de7/`. Die Vergleichsbilder mit den Daten des Entwurfs erzeugt `board-draft-pictures.spec.ts` von dort (nicht Teil von main, Lauf über `e2e.yml` von einem kurzlebigen Branch).
 - Offen: Linos Ja zu den Punkten „bewusst anders“; Server-Deploy.
 
+## 24.12.2026: Karten-Detail, Frage zuerst (Karte `0E2FB95E`, f-be3cdcf8, PR #329; nur PWA, kein Deploy, kein TestFlight)
+
+- Offene Frage unter dem Titel mit gelbem Rahmen, „Niedrig“ grau. Entscheidung in `ENTSCHEIDUNGEN.md`.
+- Prüfungen: `priorityTag.test.ts` erst rot, dann grün; Vitest 2522/2522; neues `e2e/card-question-first.spec.ts`; `card-detail`, `card-window-acceptance`, `card-tabs`, `review-variants` grün (Lauf 51519474411).
+
 ## 23.12.2026: Deploy-Vergleich mit Schieber statt Auswahlfeld (Karte `767067B2`, f-1ba1c138; Branch `brain/deploy-slider-767067b2`, kein Deploy)
 
 - Je Datei ein Schieber mit Punktzeichen (`ui/segmented` + `ui/dot-glyph`), Belegung in `web/src/lib/deploy.ts` (`actionSlots`); alle bisherigen Aktionen und Rechte bleiben.

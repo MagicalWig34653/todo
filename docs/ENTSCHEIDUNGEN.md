@@ -1444,6 +1444,12 @@ Teilweise ersetzt durch „23.12.2026: Board und Rahmen nach dem Entwurf (Karte 
 - Zweite Nachbesserung (24.12.2026): Ein Zähler, der abgefragt wurde, während eine Antwort unterwegs war, wird verworfen und nach der Bestätigung neu geholt. Grund: Er kann die Antwort schon enthalten, dann würde sie doppelt abgezogen.
 - „Jetzt“ liest die sichtbaren wartenden Karten samt Fragetext vor, damit „Antworten“ ein gefülltes Fenster öffnet.
 
+## 24.12.2026: Offene Frage zuerst in der geöffneten Karte (Karte 0E2FB95E, f-be3cdcf8)
+
+- Eine offene Frage steht unter dem Titelblock (Titel, Nummer, Status, Fortschritt), am Handy vor Planung, Notizen und Anhängen; sie bleibt in jedem Reiter sichtbar. Am Rechner steht sie deshalb über den Reitern. Grund: ein Platz im Dokument für beide Breiten, Lesereihenfolge wie Anzeige, der Antwortentwurf geht beim Drehen nicht verloren. Ersetzt für offene Fragen die Regel B2 (Planung direkt nach dem Titel); ohne offene Frage gilt sie weiter.
+- Die wartende Frage hat in der Karte den gelben Rahmen („wartet auf dich“). Listen wie „Für dich“ bleiben unverändert.
+- Priorität „Niedrig“ ist grau (Fähnchen und Haken-Ring), nie auffälliger als P2.
+
 ## 23.12.2026: Fortschritt der geöffneten Karte steht unter dem Titel (Abnahme f-fbca1082)
 
 Die Fortschrittsstriche standen unten in „Details“ und am Handy hinter „Weitere Felder“. Sie stehen jetzt nur noch unter dem Titel, ohne Scrollen sichtbar (Vorlage v2, Punkte-Stil).
