@@ -131,7 +131,7 @@ Weiter offen (Fragen V1–V4 an Lino im Kapitel): Web-Push in der PWA, Vorbelegu
 
 ### Nachtrag 24.12.2026 (Karte `DD631E39`)
 
-Zu Entscheidung 4: Der Gerätecode geht an die anfragende Verbindung. Deshalb darf die angefragte Anmeldung nicht über deren Rechte, Projekte und Vollmacht hinausgehen (`exceeds_own_access`, beim Anfragen, beim Bestätigen und beim Abholen geprüft). Offen: ein Weg, bei dem der Code gar nicht über die anfragende Verbindung läuft; erst damit wären stärkere Verbindungen wieder so erneuerbar.
+Zu Entscheidung 4: Eine angefragte Anmeldung reicht höchstens so weit wie der Zugriff der anfragenden Verbindung (`exceeds_own_access`).
 
 ## Nachtrag 5.12.2026: gebündelte Löschanträge unter der Vollmacht (Karte `0843D13A`)
 

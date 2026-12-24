@@ -459,12 +459,12 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
   - Run-Grants erscheinen nicht in der Verbindungsliste, im Teilen-Dialog und in der Brain-Verwaltung (`run_id` nicht leer wird gefiltert).
 - Grund: Lauf und Projekt als Bindung begrenzen den Schaden eines abgegriffenen Tokens; der vorhandene Grant-Pfad liefert Rechteprüfung, Projektbegrenzung und Widerruf ohne neue Logik. Der Runner-Teil (Token an Claude Code übergeben) folgt als eigene Karte im Apple-Repo.
 
-## 24.12.2026: Engere Grenzen für Lauf-Token, Anmeldeanfragen und Team-Einladungen (Karte DD631E39)
+## 24.12.2026: Zugriffsgrenzen für Lauf-Token, Anmeldeanfragen und Einladungen (Karte DD631E39)
 
-- Lauf-Token (`run_id`) erreichen keine Werkzeuge, die am Konto statt am Projekt hängen (`RunMCPToken.accountTools`): Kanal, Anrufe, Plätze, Verbrauchsmeldung, Label ändern/löschen, Runner-Geräte.
-- `request_connection`: Die angefragte Anmeldung bleibt innerhalb dessen, was die anfragende Verbindung selbst hat (Rechte, Projekte, Ressource, Vollmacht), sonst `exceeds_own_access`; beim Abholen wird erneut geprüft. Darüber hinaus meldet die Person den Dienst selbst an.
-- MCP `invite_team_member`: Wer noch nicht bekannt ist (kein Mitglied eines eigenen Teams, keine Freigabe an eigenen Projekten), braucht die Bestätigung der Person, auch bei neuen Teams. Eine einfache Einladung entzieht nie Admin-Rechte; in der App bleibt das möglich.
-- Grund: Die Zusagen aus C68A66E3 und ADR 0032 (Nachtrag 3.12.) wurden an diesen Stellen nicht erzwungen. Wo es mehrere Wege gab, gilt der engere; er lässt sich lockern.
+- Lauf-Token arbeiten am Board ihres Projekts. Werkzeuge auf Kontoebene gehören nicht dazu; die sichtbare Werkzeugliste ist in einem Test festgehalten.
+- `request_connection` bleibt innerhalb des Zugriffs der anfragenden Verbindung, sonst `exceeds_own_access`.
+- Einladungen über MCP: Neue Personen bestätigt die Person. Die Bestätigung nennt alle Projekte, die das Team erreicht; die anfragende Verbindung liest diese Namen nicht.
+- Grund: Jeder Zugang soll nur so weit reichen wie sein Auftrag.
 
 ## Eingangsbestätigung ist eine Reaktion, keine Antwort (05.12.2026, Karte 8727B0D2)
 

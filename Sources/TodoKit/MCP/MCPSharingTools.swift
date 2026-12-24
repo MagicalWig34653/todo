@@ -179,13 +179,19 @@ extension ConfirmableActions {
             guard let invitee = try await User.find(userID, on: db) else { throw Abort(.notFound) }
             if invitee.isLocked { throw Abort(.conflict, reason: "account_disabled") }
             let isAdmin = args["isAdmin"] == "true"
-            let shared = try await ProjectGrant.query(on: db).filter(\.$principalType == "team").filter(\.$principalID == teamID).all()
-            var projects: [String] = []
-            for grant in shared { if let project = try await Project.find(grant.projectID, on: db) { projects.append(project.name) } }
-            var text = "„\(invitee.displayName)“ in das Team „\(team.name)“ einladen\(isAdmin ? " (als Admin)" : "")"
-            if !projects.isEmpty { text += " und damit nach Annahme Zugriff auf \(projects.sorted().joined(separator: ", ")) geben" }
+            let invitation = "„\(invitee.displayName)“ in das Team „\(team.name)“ einladen\(isAdmin ? " (als Admin)" : "")"
+            let names = try await teamProjectNames(teamID, on: db)
+            var text = invitation
+            if !names.isEmpty {
+                let listed = 10, rest = names.count - listed
+                text += " und damit nach Annahme Zugriff auf \(names.prefix(listed).joined(separator: ", "))"
+                if rest > 0 { text += " und \(rest == 1 ? "1 weiteres Projekt" : "\(rest) weitere Projekte")" }
+                text += " geben"
+            }
+            // The names are for the person only: the asking connection may not reach those projects.
             return .init(summary: text,
-                impact: ActionImpact(targetType: "team", targetID: teamID, targetName: team.name, destructive: false), projectIDs: [])
+                impact: ActionImpact(targetType: "team", targetID: teamID, targetName: team.name, destructive: false,
+                                     agentSummary: invitation), projectIDs: [])
         },
         execute: { args, user, db in
             let teamID = try uuid(args, "teamID"), userID = try uuid(args, "userID")
@@ -195,6 +201,24 @@ extension ConfirmableActions {
             return "invited"
         },
         requiredScope: "teams:write")
+
+    /// Every project a member of the team can see (mirrors `SharingAccess.visibility`): owned by the team or shared with it,
+    /// plus the sub-projects that inherit from those. Sorted by name.
+    private static func teamProjectNames(_ teamID: UUID, on db: any Database) async throws -> [String] {
+        let owned = try await ProjectSharing.query(on: db).filter(\.$ownerType == "team").filter(\.$ownerID == teamID).all().map(\.projectID)
+        let granted = try await ProjectGrant.query(on: db).filter(\.$principalType == "team").filter(\.$principalID == teamID).all().map(\.projectID)
+        var reached = Set(granted)
+        var frontier = Array(reached)
+        while !frontier.isEmpty {
+            let children = try await Project.query(on: db).filter(\.$parentID ~~ frontier).all().compactMap(\.id)
+            guard !children.isEmpty else { break }
+            let closed = Set(try await ProjectSharing.query(on: db).filter(\.$projectID ~~ children).filter(\.$inherits == false).all().map(\.projectID))
+            frontier = children.filter { !closed.contains($0) && reached.insert($0).inserted }
+        }
+        // Team ownership itself is not inherited.
+        reached.formUnion(owned)
+        return try await Project.query(on: db).filter(\.$id ~~ Array(reached)).all().map(\.name).sorted()
+    }
 
     static let sharingActions: [ConfirmableAction] = [setProjectGrant, revokeProjectGrant, inviteTeamAdmin]
 }

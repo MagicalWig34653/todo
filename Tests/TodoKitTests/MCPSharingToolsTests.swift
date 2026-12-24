@@ -253,6 +253,48 @@ final class MCPSharingToolsTests: XCTestCase {
         }
     }
 
+    func testInvitationCardNamesEveryProjectTheTeamReaches() async throws {
+        try await fixture { f, access in
+            let db = f.test.app.db, owner = try f.user.requireID()
+            let team = try await self.team(f)
+            let teamID = try team.requireID()
+            let stranger = try await self.person(f, "Stranger")
+            func project(_ name: String, parent: UUID? = nil) async throws -> Project {
+                let p = Project(ownerID: owner, parentID: parent, name: name); try await p.save(on: db); return p
+            }
+            let owned = try await project("Owned by the team")
+            let sharing = ProjectSharing(project: owned); sharing.ownerType = "team"; sharing.ownerID = teamID
+            try await sharing.save(on: db)
+            let shared = try await project("Shared with the team")
+            try await ProjectGrant(projectID: shared.requireID(), principalType: "team", principalID: teamID, role: .read).save(on: db)
+            let child = try await project("Inheriting child", parent: shared.requireID())
+            _ = try await project("Inheriting grandchild", parent: child.requireID())
+            let closed = try await project("Closed child", parent: shared.requireID())
+            let policy = ProjectSharing(project: closed); policy.inherits = false
+            try await policy.save(on: db)
+
+            let r = try await self.call(f, "invite_team_member", ["teamID": teamID.uuidString, "userID": try stranger.requireID().uuidString], access)
+            XCTAssertTrue(self.isConfirmation(r), r.text)
+            let id = try self.requestID(r)
+            let request = try await XCTUnwrapAsync(await ActionRequest.find(id, on: db))
+            for name in ["Owned by the team", "Shared with the team", "Inheriting child", "Inheriting grandchild"] {
+                XCTAssertTrue(request.summary.contains(name), request.summary)
+            }
+            XCTAssertFalse(request.summary.contains("Closed child"), request.summary)
+
+            // None of these projects is part of the connection, so it must not learn their names.
+            let read = try await self.call(f, "get_action_request", ["id": id.uuidString], access)
+            let listed = try await self.call(f, "list_action_requests", [:], access)
+            let withdrawn = try await self.call(f, "withdraw_action_request", ["id": id.uuidString], access)
+            for answer in [r, read, listed, withdrawn] {
+                for name in ["Owned by the team", "Shared with the team", "Inheriting"] {
+                    XCTAssertFalse(answer.text.contains(name), answer.text)
+                }
+            }
+            XCTAssertTrue(read.text.contains("Stranger"), read.text)
+        }
+    }
+
     func testPlainInvitationNeverRemovesAdminRights() async throws {
         try await fixture { f, access in
             let other = try await self.person(f, "Second admin")
