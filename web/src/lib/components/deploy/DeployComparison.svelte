@@ -758,7 +758,7 @@
 		{/if}
 		{#if plan.note}<p class="text-sm [overflow-wrap:anywhere]">{plan.note}</p>{/if}
 		{#if plan.summary.delete && !gone.length}<p class="text-destructive text-sm font-medium">{t('deploy.variant.deleteConfirm')}</p>{/if}
-		<details open={!gone.length || plan.files.length <= 12}>
+		<details open={!gone.length}>
 		<summary class={['text-muted-foreground cursor-pointer py-1 text-sm', !gone.length && 'hidden']}>{t('deploy.variant.folder.allFiles')}</summary>
 		<ul class="surface-well divide-y rounded-2xl" aria-label={t('deploy.variant.action')}>
 			{#each plan.files as file (file.serverPath)}
@@ -1011,7 +1011,7 @@
 									aria-label={`${pathLabel(file)} · ${t('deploy.variant.showDiff')}`} aria-expanded={opened === key(file)} data-testid="deploy-sync-open" onclick={() => (opened = opened === key(file) ? '' : key(file))}>
 									{row.node.name}
 								</Button>
-								{#if file.status === 'serverOnly'}<p class="text-muted-foreground text-xs">{t('deploy.variant.absent')}</p>{/if}
+								{#if file.status === 'serverOnly'}<p class="text-muted-foreground text-xs">{t('deploy.variant.folder.absentLocally')}</p>{/if}
 							{:else}
 								<span class="block text-sm font-medium [overflow-wrap:anywhere]">{row.node.name}</span>
 								<p class="text-muted-foreground text-xs">{t(file.held === 'secret_name' ? 'deploy.variant.secretReason' : 'deploy.variant.pathReason')}</p>
@@ -1048,7 +1048,8 @@
 								<span class="text-muted-foreground text-xs">{state === 'same' ? '—' : t('deploy.variant.skip')}</span>
 							{/if}
 						</div>
-						<div role="cell" class="file-server min-w-0 sm:text-right">
+						<!-- A phone hides the server column as approved; a conflict keeps it, its date decides. -->
+						<div role="cell" class={['file-server min-w-0 sm:text-right', state !== 'conflict' && 'max-sm:hidden']}>
 							{#if file.serverSize != null}
 								<p class="text-muted-foreground text-xs tabular-nums">
 									<span class="block sm:hidden">{t('deploy.variant.server', { target: target.name })}</span>{fmtSize(file.serverSize)}

@@ -753,7 +753,7 @@ test('capture the Deploy states at phone and desktop sizes in both themes', asyn
 
 			await mockServer([{ url: `${base}/compare`, json: compared([...displayFiles, held]) }]);
 			await page.goto(route);
-			await expect(row('config.php')).toContainText('Gesperrt');
+			await expect(row('config.php')).toContainText('Geschützt');
 			await expect(row('about.php')).toContainText('Konflikt');
 			await shot('konflikt-und-gesperrt');
 

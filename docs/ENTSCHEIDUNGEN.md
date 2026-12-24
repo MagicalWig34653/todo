@@ -1632,6 +1632,7 @@ Die Fortschrittsstriche standen unten in „Details“ und am Handy hinter „We
 - Technisch entschieden: Ein Plan fasst bis 5000 Dateien; der Lauf arbeitet in Durchgängen zu höchstens 500 Dateien und 64 MB Sicherung. Grund: Ein Ordner bleibt ein Plan, also eine Rückfrage, ein Verlaufseintrag und ein „Rückgängig“. Die Sicherung je Plan ist auf 256 MB begrenzt; Inhalt je Plan bleibt bei 16 MB.
 - Leere Ordner entfernt der Lauf mit `rclone rmdir` (tiefste zuerst, nie den Basispfad), erst nach dem Nachlesen und nicht beim Zurücknehmen eines Uploads. Grund: Ein Upload-Rückweg soll keine Ordner abräumen, die es vorher schon leer gab.
 - Ordner mit bis zu 20 Dateien (oder bei aktiver Suche) sind offen, größere zu. Ein Ordner wirkt nur auf angezeigte Dateien; Konflikte und geschützte Dateien entscheidet er nie; „Holen“ lässt Dateien aus, die schon in einem Pull Request liegen.
+- Wie im Entwurf: Geschützte Dateien heißen „Geschützt“ (bisher „Gesperrt“; „Gesperrt“ bleibt für gesperrte Pläne), am Handy entfällt die Server-Spalte außer bei Konflikten, und die Dateiliste der Rückfrage ist zugeklappt.
 - Die Rückfrage vor dem Löschen ist die vorhandene Freigabe-Karte, über der Liste und nach Ordnern zusammengefasst, statt eines zweiten Dialogs (nichts doppelt).
 
 ## 23.12.2026: Kalender-Monat: Raster ab 1280 px, „heute“ im Blick (Karte 06072E95, f-51ea3e18)
