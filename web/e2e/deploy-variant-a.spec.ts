@@ -529,7 +529,7 @@ test('testSelectedNewFileIsUploaded: transfer the selected PHP files and undo a 
 		expect(granted.ok(), await granted.text()).toBe(true);
 		await reader.goto(`/project/${project.id}`);
 		await chooseMode(reader, 'management');
-		await reader.getByRole('tab', { name: 'Deploy' }).click();
+		await openView(reader, 'deploy');
 		const readerView = reader.getByTestId('deploy-tab');
 		await expect(readerView).toContainText('Zum Vergleichen brauchst du das Recht „Bearbeiten“.');
 		await expect(readerView.getByTestId('deploy-plan-fetch')).toHaveCount(0);
