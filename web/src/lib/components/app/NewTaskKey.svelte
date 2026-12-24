@@ -6,7 +6,7 @@
 
 	/**
 	 * "Neue Aufgabe" as a round key right below the talk key of the device rail, on every page (Lino 23.12.). The draft starts in
-	 * the open project, or in "Eingang" where the person may only read. Phones have the same key as "+" in the head (Workspace).
+	 * the open project, or in "Eingang" where the person may only read. Phones have the same key as "+" beside the talk key (PhoneDock).
 	 */
 </script>
 

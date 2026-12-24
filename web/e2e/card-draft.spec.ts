@@ -142,7 +142,7 @@ for (const scheme of ['light', 'dark'] as const) {
 	});
 }
 
-test('phone: the "+" in the header opens the same draft', async () => {
+test('phone: the "+" in the bottom bar opens the same draft', async () => {
 	await page.emulateMedia({ colorScheme: 'light' });
 	await page.setViewportSize({ width: 390, height: 844 });
 	await page.getByTestId('fab').click();

@@ -131,33 +131,53 @@ test('pictures of the four pages', async () => {
 	}
 });
 
-// Lino, 23.12. 10:27 (card EFFE3B3A): square switch, roomy bottom bar, no bar that stays at the top of the phone.
-test('phone: square switch, roomy bottom bar and no bar that stays at the top', async () => {
-	await page.setViewportSize({ width: 390, height: 844 });
+// Lino, 23.12. 10:27 (card EFFE3B3A): square switch, roomy bottom bar, no bar at the top of the phone.
+test('phone: no top bar, assistant, new task and account sit in the bottom bar and nothing is squeezed', async () => {
 	await page.goto('/tasks');
-	// The chosen side of "Liste / Kalender" is a square key, not a pill.
-	const thumb = page.getByRole('group', { name: 'Darstellung' }).locator('.slide-thumb');
-	expect(await thumb.evaluate((el) => parseFloat(getComputedStyle(el).borderTopLeftRadius))).toBeLessThanOrEqual(12);
 	for (const width of [390, 360, 320]) {
 		await page.setViewportSize({ width, height: 844 });
 		await expect(page.getByTestId('view-heading')).toBeVisible();
-		const tabs = page.getByRole('navigation', { name: 'Hauptnavigation' }).locator('[data-testid^="tab-"]:not([data-testid="tab-search"])');
-		await expect(tabs).toHaveCount(4);
-		for (const tab of await tabs.all()) {
-			// At 320 px the four tabs share what is left of the screen; the words must still be whole.
-			if (width >= 360) expect((await tab.boundingBox())!.width, `${width}`).toBeGreaterThanOrEqual(56);
-			expect(await tab.locator('span').last().evaluate((el) => el.scrollWidth - el.clientWidth), `${width}`).toBeLessThanOrEqual(0);
+		await expect(page.getByTestId('app-header')).toHaveCount(0);
+		const nav = page.getByRole('navigation', { name: 'Hauptnavigation' });
+		const boxes = [];
+		for (const id of ['phone-entry', 'assistant-open-phone', 'fab', 'account-menu']) {
+			const box = (await nav.getByTestId(id).boundingBox())!;
+			expect(box.width, `${id} ${width}`).toBeGreaterThanOrEqual(44);
+			expect(box.height, `${id} ${width}`).toBeGreaterThanOrEqual(44);
+			expect(box.x, `${id} ${width}`).toBeGreaterThanOrEqual(0);
+			expect(box.x + box.width, `${id} ${width}`).toBeLessThanOrEqual(width);
+			boxes.push(box);
+		}
+		boxes.sort((a, b) => a.x - b.x);
+		for (let i = 1; i < boxes.length; i++) expect(boxes[i].x, `keys overlap at ${width}`).toBeGreaterThanOrEqual(boxes[i - 1].x + boxes[i - 1].width);
+		// The gauge stays inside its strip, left of the talk key.
+		const meter = (await nav.getByTestId('day-meter').boundingBox())!;
+		expect(meter.x + meter.width, `gauge ${width}`).toBeLessThanOrEqual(boxes[0].x);
+		expect(await nav.getByTestId('day-meter').evaluate((el) => [...el.querySelectorAll('i')].at(-1)!.getBoundingClientRect().right - el.getBoundingClientRect().right), `ticks ${width}`).toBeLessThanOrEqual(1);
+		// Every tab keeps its whole word.
+		for (const tab of await nav.locator('[data-testid^="tab-"]:not([data-testid="tab-search"])').all()) {
+			if (width >= 360) expect((await tab.boundingBox())!.width).toBeGreaterThanOrEqual(56);
+			expect(await tab.locator('span').last().evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
 		}
 		expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${width}`).toBe(true);
 	}
-	for (const path of ['/tasks', '/tasks/inbox', '/projects', '/search']) {
-		await page.setViewportSize({ width: 390, height: 400 });
-		await page.goto(path);
-		await expect(page.getByTestId('view-heading')).toBeVisible();
-		const head = page.getByTestId('app-header');
-		expect(await head.evaluate((el) => getComputedStyle(el).position), path).toBe('static');
-		await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-		const room = await page.evaluate(() => window.scrollY);
-		if (room > 80) await expect(head, path).not.toBeInViewport();
-	}
+	// On the search page the magnifier is visibly the chosen place.
+	await page.goto('/search');
+	const chosen = page.getByTestId('tab-search').locator('span');
+	await expect(chosen).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+	await page.goto('/tasks');
+	await expect(chosen).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+	await page.setViewportSize({ width: 390, height: 844 });
+	// The chosen side of "Liste / Kalender" is a square key, not a pill.
+	const radius = await page.getByRole('group', { name: 'Darstellung' }).locator('.slide-thumb').evaluate((el) => parseFloat(getComputedStyle(el).borderTopLeftRadius));
+	expect(radius).toBeLessThanOrEqual(12);
+	await page.getByTestId('fab').click();
+	await expect(page.getByTestId('card-dialog').or(page.getByRole('dialog'))).toBeVisible();
+	await page.keyboard.press('Escape');
+	await expect(page.getByRole('dialog')).toHaveCount(0);
+	await page.getByTestId('assistant-open-phone').click();
+	await expect(page.getByTestId('assistant-back')).toBeVisible();
+	await page.getByTestId('assistant-back').click();
+	await page.getByTestId('account-menu').click();
+	await expect(page).toHaveURL(/\/settings/);
 });

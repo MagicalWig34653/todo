@@ -73,7 +73,7 @@ for (const vp of viewports) {
 		await expect(page.getByTestId('project-more')).toBeFocused();
 		await expect(page.locator('div[role="dialog"]:not([aria-modal])')).toHaveCount(0);
 
-		// Account: avatar in the header on phones, name at the bottom of the sidebar on wide screens; it opens the settings
+		// Account: avatar in the bottom bar on phones, name at the bottom of the sidebar on wide screens; it opens the settings
 		// directly (no popover since the acceptance of UX step 3).
 		await page.getByTestId('account-menu').locator('visible=true').first().click();
 		await expect(page, `account @${vp.name}`).toHaveURL(/\/settings$/);
