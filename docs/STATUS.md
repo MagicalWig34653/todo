@@ -7,6 +7,7 @@
 - E2E auf GitHub (Lauf 51468273607) grün: square-keys, reviews-bulk, pipeline-overview, pipeline-layout, project-head, project-chat, assistant.
 - Bilder mit Prüfhinweis: `docs/screenshots/square-keys/`.
 - Nebenfund, nicht geändert: In der Review-Liste sieht der gewählte Filter genauso aus wie der andere (`secondary` = `outline`).
+- Nebenfund, nicht geändert (kein Knopf): Das Statusschild (`ui/status`, „Rückfrage“, „Review“) hat `rounded-lg` und sieht wie eine Pille aus, obwohl der Eintrag vom 23.12. für Statusschilder `rounded-tag` nennt.
 
 ## 23.12.2026: Nachbesserung „Ohne Ladezeiten“ nach der Abnahme (Karte `2ECC9F8C`, Branch `brain/pwa-instant-fix-2ecc9f8c`; kein Deploy)
 
