@@ -1405,6 +1405,7 @@ export const de = {
 	'card.side.meta': 'Details',
 	'card.side.type': 'Typ',
 	'card.side.status': 'Status',
+	'card.side.taskStatus': 'Status der Aufgabe',
 	'card.side.who': 'Von',
 	'card.side.attachments': 'Anhänge',
 	'card.side.date': 'Datum',
@@ -1648,6 +1649,8 @@ export const de = {
 	// Short form of "zuletzt geändert" on board cards: the long form does not fit a narrow column (finding B4, round 3).
 	// Confirmation over an answered card before it collapses (card E6895483).
 	'settle.answered': 'Beantwortet: „{answer}“',
+	'settle.answerNotSaved': 'Deine Antwort „{answer}“ auf „{question}“ wurde nicht gespeichert. {reason}',
+	'settle.yourAnswer': 'Deine Antwort',
 	'settle.accepted': 'Freigegeben',
 	'settle.changes': 'Änderungen angefordert',
 	'settle.chosen': 'Gewählt: {variant}',

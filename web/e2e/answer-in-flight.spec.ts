@@ -70,3 +70,85 @@ test('while the answer is on its way no other view offers the question, and a re
 	await expect(mark()).toHaveAttribute('data-count', '2');
 	await page.unroute('**/v1/command-center**');
 });
+
+// Second round of the acceptance: the counters around several answers, and the card window.
+let second: string;
+const secondMark = () => page.getByTestId('project-item').filter({ hasText: 'Zweitprojekt' }).getByTestId('project-attention');
+const slow = async () => {
+	await page.route(
+		(url) => url.pathname.startsWith('/v1/') && url.pathname !== '/v1/sync/wait',
+		async (route) => {
+			await new Promise((r) => setTimeout(r, 2000));
+			await route.continue().catch(() => undefined);
+		}
+	);
+};
+/** Every number the mark of the second project shows from now on. */
+const recordMarks = () =>
+	page.evaluate(() => {
+		const w = window as unknown as { __marks: number[] };
+		const read = () => {
+			const item = [...document.querySelectorAll('[data-testid="project-item"]')].find((e) => e.textContent?.includes('Zweitprojekt'));
+			const n = Number(item?.querySelector('[data-testid="project-attention"]')?.getAttribute('data-count') ?? 0);
+			if (w.__marks.at(-1) !== n) w.__marks.push(n);
+		};
+		w.__marks = [];
+		read();
+		new MutationObserver(read).observe(document.body, { subtree: true, childList: true, attributes: true });
+	});
+const marks = () => page.evaluate(() => (window as unknown as { __marks: number[] }).__marks);
+const serverCount = async () => {
+	const { summary } = await (await page.request.get('/v1/command-center?scope=account&view=list&limit=1&updatesLimit=1')).json();
+	const e = summary.concerningByProject.find((x: { projectID: string }) => x.projectID.toLowerCase() === second.toLowerCase());
+	return e ? e.questions + e.reviews : 0;
+};
+
+test('a review accepted and a question answered after a reload are each counted once', async () => {
+	second = (await (await page.request.post('/v1/projects', { ...json, data: { name: 'Zweitprojekt' } })).json()).id;
+	for (const name of ['D', 'E', 'F', 'G']) {
+		const task = (await (await page.request.post('/v1/tasks', { ...json, data: { projectID: second, title: `Flugaufgabe ${name}` } })).json()).id;
+		expect((await page.request.post(`/v1/tasks/${task}/questions`, { ...json, data: { prompt: `Flugfrage ${name}?`, options: ['Ja', 'Nein'] } })).status()).toBe(201);
+	}
+	const reviewed = (await (await page.request.post('/v1/tasks', { ...json, data: { projectID: second, title: 'Fluganstrich' } })).json()).id;
+	expect((await page.request.post(`/v1/tasks/${reviewed}/review`, { ...json, data: { summary: 'Anstrich ist fertig.', agentName: 'Claude Code' } })).status()).toBeLessThan(300);
+
+	await page.goto('/for-you');
+	await expect(secondMark()).toHaveAttribute('data-count', '5');
+	await slow();
+	await recordMarks();
+	await page.getByTestId('needs-card').filter({ hasText: 'Fluganstrich' }).getByTestId('review-accept').click();
+	await page.getByTestId('area-now').click();
+	await page.waitForTimeout(9000);
+	expect(await serverCount()).toBe(4);
+	expect(await marks()).toEqual([5, 4]);
+
+	await page.getByTestId('area-forYou').click();
+	await page.waitForTimeout(3000);
+	await page.reload();
+	await expect(secondMark()).toHaveAttribute('data-count', '4');
+	await recordMarks();
+	await page.getByTestId('needs-card').filter({ hasText: 'Flugfrage D?' }).getByRole('button', { name: 'Ja', exact: true }).click();
+	await page.waitForTimeout(9000);
+	expect(await serverCount()).toBe(3);
+	expect(await marks()).toEqual([4, 3]);
+});
+
+test('"Antworten" opens a filled window, and the answer replaces the question at once', async () => {
+	await page.goto('/now');
+	await page.waitForTimeout(12_000);
+	const entry = page.getByTestId('now-view').getByTestId('now-waiting-item').filter({ hasText: 'Flugfrage E?' }).first();
+	await entry.getByRole('button', { name: 'Antworten' }).click();
+	const window = page.getByRole('dialog');
+	await expect(window.getByTestId('question-option').first()).toBeVisible({ timeout: 700 });
+
+	await window.getByRole('button', { name: 'Ja', exact: true }).click();
+	await expect(window.getByTestId('question-answered')).toHaveText('Ja', { timeout: 700 });
+	await expect(window.getByTestId('question-option')).toHaveCount(0);
+});
+
+test('a refused answer says which answer to which question was not saved', async () => {
+	await page.goto('/for-you');
+	await page.route('**/v1/questions/*/answer', (route) => route.fulfill({ status: 500, contentType: 'application/json', body: '{"error":true,"reason":"x"}' }));
+	await page.getByTestId('needs-card').filter({ hasText: 'Flugfrage F?' }).getByRole('button', { name: 'Nein', exact: true }).click();
+	await expect(page.getByText(/Deine Antwort „Nein“ auf „Flugfrage F\?“ wurde nicht gespeichert/).first()).toBeVisible({ timeout: 15_000 });
+});

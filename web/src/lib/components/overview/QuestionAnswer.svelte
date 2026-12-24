@@ -3,7 +3,7 @@
 	import { api } from '#lib/api.js';
 	import { validateAnswer } from '#lib/commandCenter.js';
 	import { t } from '#lib/i18n/index.js';
-	import { attempt } from '#lib/notice.svelte.js';
+	import { attemptAnswer } from '#lib/notice.svelte.js';
 	import { settle, settleKey } from '#lib/settle.svelte.js';
 	import ChatField from '../card/ChatField.svelte';
 	import Markdown from '../card/Markdown.svelte';
@@ -57,7 +57,7 @@
 		busy = true;
 		// Confirmed at once, the card collapses while the server answers; a failure brings it back (card E6895483).
 		const key = settleKey.question(id);
-		const ok = await settle.run(key, t('settle.answered', { answer: value }), () => attempt(() => api.answerQuestion(id, value, own && options.length > 0)), undefined, countsIn ?? projectID ?? undefined);
+		const ok = await settle.run(key, t('settle.answered', { answer: value }), () => attemptAnswer(prompt, value, () => api.answerQuestion(id, value, own && options.length > 0)), undefined, countsIn ?? projectID ?? undefined);
 		busy = false;
 		if (ok) text = '';
 		// Also after a conflict (answered elsewhere first): show the real state.
