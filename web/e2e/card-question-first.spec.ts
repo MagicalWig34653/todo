@@ -77,7 +77,7 @@ test.beforeAll(async ({ browser }) => {
 	await post(`/v1/tasks/${task.id}/progress-notes`, { note: 'Vorlage der E-Mail steht, Versand ist noch offen.', percent: 40 });
 	const body = readFileSync(new URL('../static/icon-192.png', import.meta.url));
 	const cap = await post<{ attachmentID: string; uploadURL: string; token: string }>('/v1/attachments/begin', {
-		taskID: task.id, filename: 'bestellmail-entwurf.png', role: 'attachment', mediaType: 'image/png', size: body.length, checksum: createHash('sha256').update(body).digest('hex')
+		taskID: task.id, filename: 'bestellmail-entwurf.png', role: 'reference', mediaType: 'image/png', size: body.length, checksum: createHash('sha256').update(body).digest('hex')
 	});
 	await page.evaluate(async ({ cap, bytes }) => {
 		await fetch(cap.uploadURL, { method: 'PUT', credentials: 'omit', headers: { 'Content-Type': 'application/octet-stream', Authorization: `Bearer ${cap.token}` }, body: new Uint8Array(bytes) });
