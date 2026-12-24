@@ -1,0 +1,93 @@
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><style>
+.tl{--line:rgb(255 255 255/8%);--text:#f3f3f1;--t2:#bcbdc0;--t3:#9fa0a5;--ok:#33b06c;--warn:#ffc81f;--bad:#ff7a80;--mt:#2c2d30;--mb:#1f2022;--well:#0d0e0f;--ws:inset 0 2px 5px #000,0 1px 0 rgb(255 255 255/8%);--kt:#424348;--kb:#2d2e31;--rim:#0a0a0b;--hi:rgb(255 255 255/22%);--drop:rgb(0 0 0/80%);--head:#18191b;--edge:inset 0 1px 0 rgb(255 255 255/13%),inset 0 0 0 1px rgb(255 255 255/5%);
+color:var(--text);font:14px/1.4 'Geist Variable',Geist,system-ui,-apple-system,sans-serif}
+.tl.light{--line:rgb(12 13 16/8%);--text:#15161a;--t2:#3f4248;--t3:#505359;--ok:#0c5c30;--warn:#6e4400;--bad:#8c0f20;--mt:#fff;--mb:#f2f3f5;--well:#dadce0;--ws:inset 0 2px 4px rgb(0 0 0/20%),0 1px 0 #fff;--kt:#fff;--kb:#eff0f2;--rim:#b4b7bd;--hi:#fff;--drop:rgb(0 0 0/33%);--head:#e4e5e8;--edge:inset 0 0 0 1px rgb(0 0 0/6%)}
+h2{font:600 16px/1.3 var(--font-sans);margin:26px 0 3px}h2:first-child{margin-top:0}
+.sub{margin:0 0 12px;color:var(--muted-foreground);font-size:14px}
+.card{background:linear-gradient(var(--mt),var(--mb));box-shadow:var(--edge);border-radius:18px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) 158px minmax(0,1fr);gap:16px;align-items:center;padding:11px 16px;border-bottom:1px solid var(--line)}
+.row:last-child{border:0}.head{background:var(--head);border-radius:18px 18px 0 0;font:500 12px/16px ui-monospace,monospace;color:var(--t3);letter-spacing:.04em}
+.head :nth-child(2){text-align:center}.row>:last-child{text-align:right}.row>*{min-width:0}
+.st{font-size:12px;font-weight:600;color:var(--t2);display:block}.st.c{color:var(--or)}.light .st.c{color:#b84300}
+.f{font-weight:500;overflow-wrap:anywhere}.m{font-size:12px;color:var(--t3)}
+.act{justify-self:center}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+svg{width:22px;height:22px;fill:currentColor;display:block}.off{opacity:0}
+.scrn .sl{background:linear-gradient(170deg,#17181a,#0a0b0c 50%);box-shadow:inset 0 2px 8px #0a0b0c,0 0 0 1px rgb(0 0 0/40%);--t3:#77787d;--text:#f3f3f1;--bad:#ff7a80;--warn:#ffc81f}
+.scrn .sl i{display:none}.scrn .sl button{padding:0;margin-bottom:3px}.scrn svg{width:26px;height:26px}
+.scrn .off{opacity:.2}.scrn [aria-pressed=true] .on{r:1.9px;filter:drop-shadow(0 0 1.5px currentColor)}.scrn .sl button[aria-pressed=false] .on{opacity:.75}
+.sl{position:relative;display:inline-grid;grid-template-columns:repeat(3,44px);padding:5px;border-radius:15px;background:var(--well);box-shadow:var(--ws)}
+.sl i{position:absolute;left:5px;top:5px;bottom:8px;width:44px;border-radius:11px;background:linear-gradient(var(--kt),var(--kb));box-shadow:inset 0 1px 0 var(--hi),0 3px 0 var(--rim),0 6px 10px -2px var(--drop);transition:transform .22s cubic-bezier(.3,1.3,.5,1)}
+.sl button,.sl span.no{position:relative;height:38px;display:grid;place-items:center;color:var(--t3);padding-bottom:3px}
+.sl button:hover{color:var(--text)}.sl button[aria-pressed=true]{color:var(--text)}
+.sl button.del[aria-pressed=true],.ks button.del[aria-pressed=true]{color:var(--bad)}
+.sl button.ask[aria-pressed=true]{color:var(--warn)}
+.sl .no::after{content:"";width:4px;height:4px;border-radius:50%;background:var(--t3);opacity:.35}
+.ks{display:grid;grid-template-columns:44px 44px;gap:10px}
+.ks button{position:relative;height:38px;border-radius:12px;display:grid;place-items:center;color:var(--t2);background:linear-gradient(var(--kt),var(--kb));box-shadow:inset 0 1px 0 var(--hi),0 3px 0 var(--rim),0 6px 10px -2px var(--drop);transition:transform .1s}
+.ks button:hover{color:var(--text)}.ks button[aria-pressed=true]{transform:translateY(3px);background:var(--well);box-shadow:var(--ws);color:var(--text)}
+[data-tip]:hover::before,[data-tip]:focus-visible::before,[data-tip].show::before{content:attr(data-tip);position:absolute;bottom:calc(100% + 9px);left:50%;transform:translateX(-50%);white-space:nowrap;background:#f3f3f1;color:#15161a;font:500 12.5px/1 system-ui;padding:8px 10px;border-radius:9px;z-index:9;pointer-events:none}
+.light [data-tip]::before{background:#1d1e20!important;color:#f3f3f1!important}
+button:focus-visible{outline:2px solid #ff6a1a;outline-offset:1px;border-radius:11px}
+@media(max-width:560px){.row{grid-template-columns:minmax(0,1fr) auto}.row>:last-child{display:none}.head{display:none}}
+@media(prefers-reduced-motion:reduce){.sl i{transition:none}}
+.tl{--or:#ff6a1a;--gr:#33b06c;--ye:#ffc81f;--re:#ff5a66}.tl.light{--or:#d94f00;--gr:#17834a;--ye:#a86f00;--re:#b01226}
+@media(color-gamut:p3){.tl:not(.light){--or:color(display-p3 .979 .401 .006);--ye:color(display-p3 .994 .783 .008);--gr:color(display-p3 .303 .693 .423)}}
+.sl svg{width:25px;height:25px}.sl .on{r:1.85px}
+.sl button.get{--c:var(--ye)}.sl button.put{--c:var(--or)}.two .sl button.put{--c:var(--gr)}.sl button.del{--c:var(--re)}.sl button.ask{--c:var(--or)}
+.sl button.get[aria-pressed=true],.sl button.put[aria-pressed=true],.sl button.del[aria-pressed=true],.sl button.ask[aria-pressed=true]{color:var(--c)}
+.sl button.get:hover,.sl button.put:hover,.sl button.del:hover{color:var(--c)}
+
+.row{padding:9px 16px}.nm{display:flex;gap:8px;align-items:center;padding-left:calc(var(--d)*22px)}
+.nm>div{min-width:0}.dir{font-weight:600}.tw{flex:none;width:28px;height:36px;display:grid;place-items:center;border-radius:9px;color:var(--t2)}
+.tw:hover{color:var(--text)}.tw svg{width:18px;height:18px;transition:transform .18s}.tw[aria-expanded=true] svg{transform:rotate(90deg)}
+.sp{flex:none;width:28px}.row.d{background:rgb(128 130 138/7%)}.row:last-child{border-radius:0 0 18px 18px}
+.sl.mix i{opacity:0}.sl .has{color:var(--c,var(--text))}.lock{font-size:12px;color:var(--t3);text-align:center;display:block}
+.bar{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;padding:12px 16px;margin-bottom:12px;font-size:14px;color:var(--t2)}
+.bar b{font-weight:600}.bar .x{color:var(--re)}.bar .q{color:var(--or)}.light .bar .q{color:#b84300}
+.go{margin-left:auto;padding:9px 16px 11px;border-radius:12px;font-weight:600;color:var(--text);background:linear-gradient(var(--kt),var(--kb));box-shadow:inset 0 1px 0 var(--hi),0 3px 0 var(--rim),0 6px 10px -2px var(--drop)}
+.go:active{transform:translateY(2px)}.go.red{color:var(--re)}
+.cfm{padding:14px 16px;margin-bottom:12px}.cfm p{margin:0 0 6px}.cfm ul{margin:0 0 14px;padding-left:18px;color:var(--t2)}.cfm div{display:flex;gap:10px;justify-content:flex-end}.cfm .go{margin:0}
+@media(max-width:560px){.row{padding:9px 10px;gap:8px}.nm{gap:4px;padding-left:calc(var(--d)*12px)}.tw,.sp{width:22px}.go{margin-left:0;width:100%}.cfm .go{width:auto}}
+@media(prefers-reduced-motion:reduce){.tw svg{transition:none}}
+</style></head><body><h2>Dunkel: Ordner offen</h2><p class="sub">Alles ist klickbar. Dateinamen sind erfunden.</p><div class="tl" id="a"></div><h2>Hell: Ordner zu, mit Rückfrage vor dem Löschen</h2><p class="sub"></p><div class="tl light" id="b"></div><script>const I={l:'...#...|..#....|.#.....|#######|.#.....|..#....|...#...',r:'...#...|....#..|.....#.|#######|.....#.|....#..|...#...',n:'.......|.......|.......|.#####.|.......|.......|.......',q:'...#...|...#...|...#...|...#...|...#...|.......|...#...',d:'..###..|#######|.#...#.|.#.#.#.|.#.#.#.|.#...#.|.#####.'};
+const s=k=>`<svg viewBox="0 0 28 28" aria-hidden="true">${I[k].split('|').map((r,y)=>[...r].map((c,x)=>`<circle class="${c=='#'?'on':'off'}" cx="${x*4+2}" cy="${y*4+2}" r="${c=='#'?1.65:1}"/>`).join('')).join('')}</svg>`;
+
+const GL={get:['l','Vom Server holen (Pull Request)'],skip:['n','Überspringen'],ask:['q','Konflikt: bitte wählen'],put:['r','Auf den Server hochladen'],over:['r','Server überschreiben'],del:['d','Auf dem Server löschen']};
+const f=(n,st,kb,a,kbs)=>({n,st,kb,a,kbs:kbs??kb}),d=(n,k,open)=>({n,k,open});
+const pics=(p,c,kb)=>Array.from({length:c},(_,i)=>f(`${p}-${i+1}.jpg`,'only',kb+i*37,'del'));
+const mk=()=>d('',[
+ d('alte-seite',[d('bilder',pics('foto',8,310)),d('js',[f('jquery.js','only',88,'del'),f('slider.js','only',24,'del')]),f('index.html','only',12,'del'),f('style.css','only',19,'del'),f('zugang.env','held',1,'skip')],true),
+ d('bilder',[f('kopf.webp','new',140,'put'),f('team.webp','new',210,'put'),f('kopf-alt.jpg','only',480,'skip')],false),
+ d('css',[f('farben.css','changed',6,'put',5),f('styles.css','conflict',38,'ask',40)],true),
+ f('index.html','changed',57,'put',65)],true);
+const ST={new:'Neu',changed:'Geändert',conflict:'Konflikt',only:'Nur Server',held:'Geschützt'};
+const leaves=n=>n.k?n.k.flatMap(leaves):[n];
+const size=k=>k>=1000?(k/1000).toFixed(1).replace('.',',')+' MB':k+' KB';
+const pl=(n,a,b)=>n+' '+(n==1?a:b);
+const slots=x=>x.st=='new'?[null,'skip','put']:x.st=='only'?['get','skip','del']:x.st=='conflict'?['get','ask','over']:['get','skip','put'];
+function slotsDir(n){const l=leaves(n).filter(x=>x.st!='held');const only=l.every(x=>x.st=='only');return [l.some(x=>x.st!='new')?'get':null,'skip',only?'del':'put']}
+// A folder never decides conflicts, and never deletes when it also exists locally.
+function apply(n,a){for(const x of leaves(n)){if(x.st=='held'||x.st=='conflict')continue;if(a=='put'&&x.st=='only')continue;if(a=='get'&&x.st=='new')continue;x.a=a}}
+const cls=(a,only)=>({get:only?'put':'get',put:'put',over:'del',del:'del',ask:'ask',skip:''})[a];
+function mount(id){const el=document.getElementById(id),root=mk();let asking=false,reg=[];
+function slider(n,isDir){const o=isDir?slotsDir(n):slots(n),l=leaves(n).filter(x=>x.st!='held'),set=new Set(l.map(x=>x.a=='over'?'put':x.a)),mix=isDir&&set.size>1,only=l.every(x=>x.st=='only');
+ let v=mix?1:o.findIndex(a=>a&&(set.has(a)||a=='over'&&set.has('put')));if(v<0)v=1;const id=reg.push(n)-1;
+ return `<div class="sl ${mix?'mix':''}" role="group" aria-label="Aktion für ${n.n}"><i style="transform:translateX(${v*44}px)"></i>${o.map((a,i)=>{if(!a)return '<span class="no"></span>';
+ const has=mix&&set.has(a),tip=GL[a][1]+(isDir?' (ganzer Ordner)':'');return `<button type="button" class="${cls(a,only)} ${has?'has':''}" data-n="${id}" data-a="${a}" data-tip="${tip}" aria-label="${tip}" aria-pressed="${!mix&&i==v}">${s(GL[a][0])}</button>`}).join('')}</div>`}
+function rows(n,dep){return n.k.map(c=>{const l=leaves(c),pad=`style="--d:${dep}"`;
+ if(c.k){const id=reg.push(c)-1,cnt=pl(l.length,'Datei','Dateien'),only=l.every(x=>x.st=='only'||x.st=='held'),cf=l.filter(x=>x.st=='conflict').length,h=l.filter(x=>x.st=='held').length;
+  const note=[cnt,cf?`<span class="st c" style="display:inline">${pl(cf,'Konflikt','Konflikte')}</span>`:'',h?`${h} geschützt, bleibt`:''].filter(Boolean).join(' · ');
+  return `<div class="row d"><div class="nm" ${pad}><button type="button" class="tw" data-t="${id}" aria-expanded="${!!c.open}" aria-label="Ordner ${c.n} ${c.open?'zuklappen':'aufklappen'}"><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="fill:none"><path d="M7 4l5 5-5 5"/></svg></button><div>${only?'<span class="st">Nur Server</span>':''}<div class="f dir">${c.n}/</div><div class="m">${note}</div></div></div><div class="act">${slider(c,true)}</div><div class="m">${size(l.filter(x=>x.st!='new').reduce((a,x)=>a+x.kbs,0))}</div></div>${c.open?rows(c,dep+1):''}`}
+ return `<div class="row"><div class="nm" ${pad}><span class="sp"></span><div><span class="st ${c.st=='conflict'?'c':''}">${ST[c.st]}</span><div class="f">${c.n}</div><div class="m">${c.st=='only'||c.st=='held'?'lokal nicht vorhanden':size(c.kb)}</div></div></div><div class="act">${c.st=='held'?'<span class="lock">bleibt auf<br>dem Server</span>':slider(c,false)}</div><div class="m">${c.st=='new'?'fehlt':size(c.kbs)}</div></div>`}).join('')}
+function draw(){reg=[];const l=leaves(root),c=a=>l.filter(x=>a.includes(x.a)).length,up=c(['put','over']),del=c(['del']),get=c(['get']),q=c(['ask']);
+ const parts=[up&&`<span><b>${up}</b> hochladen</span>`,get&&`<span><b>${get}</b> holen</span>`,del&&`<span class="x"><b>${del}</b> löschen</span>`,q&&`<span class="q"><b>${q}</b> ${q==1?'Konflikt':'Konflikte'}</span>`].filter(Boolean).join('');
+ const dl=root.k.map(k=>[k,leaves(k).filter(x=>x.a=='del'),leaves(k).filter(x=>x.st=='held').length]).filter(r=>r[1].length);
+ const ask=asking&&del?`<div class="card cfm" role="alertdialog" aria-label="Löschen bestätigen"><p><b>${pl(del,'Datei','Dateien')} auf dem Server löschen?</b></p><ul>${dl.map(([k,x,h])=>`<li>${k.n}${k.k?'/':''}: ${pl(x.length,'Datei','Dateien')}, ${size(x.reduce((a,y)=>a+y.kbs,0))}${h?`. ${h} geschützte Datei bleibt, der Ordner deshalb auch.`:''}</li>`).join('')}</ul><div><button type="button" class="go" data-c="0">Abbrechen</button><button type="button" class="go red" data-c="0">${pl(del,'Datei','Dateien')} löschen</button></div></div>`:'';
+ el.innerHTML=`<div class="card bar">${parts||'<span>Nichts ausgewählt</span>'}<button type="button" class="go" data-c="1">Ausführen</button></div>${ask}<div class="card"><div class="row head"><span>Lokal (GitHub, main)</span><span>Aktion</span><span>Server (Test)</span></div>${rows(root,0)}</div>`}
+el.onclick=e=>{const b=e.target.closest('button');if(!b)return;const D=b.dataset;
+ if(D.t)reg[D.t].open=!reg[D.t].open;else if(D.a){const n=reg[D.n];n.k?apply(n,D.a):n.a=D.a;asking=false}else asking=D.c=='1';
+ const sel=D.t?`[data-t="${D.t}"]`:D.a?`[data-n="${D.n}"][data-a="${D.a}"]`:'[data-c="1"]';draw();el.querySelector(sel)?.focus({preventScroll:true})};
+draw();return {root,draw,ask(v){asking=v;draw()}}}
+const A=mount('a'),B=mount('b');B.root.k[0].open=false;B.root.k[2].open=false;B.ask(true);
+</script></body></html>

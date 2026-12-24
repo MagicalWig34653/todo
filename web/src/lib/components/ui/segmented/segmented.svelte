@@ -20,8 +20,9 @@
 		class: className,
 		onchange
 	}: {
-		options: ({ value: T; label: string; disabled?: boolean; testid?: string; glyph?: GlyphName; tone?: 'get' | 'put' | 'delete' | 'conflict' } | null)[];
-		value: T;
+		options: ({ value: T; label: string; disabled?: boolean; testid?: string; glyph?: GlyphName; tone?: 'get' | 'put' | 'delete' | 'conflict'; lit?: boolean } | null)[];
+		/** `undefined`: a mixed choice, no thumb; `lit` options are partly chosen. */
+		value: T | undefined;
 		label: string;
 		disabled?: boolean;
 		loading?: boolean;
@@ -67,7 +68,7 @@
 					? ['sign grid place-items-center pb-[3px]', option.tone ? `tone-${option.tone}` : 'tone-none']
 					: 'text-text-2 hover:text-foreground data-[state=hover]:text-foreground aria-pressed:text-foreground truncate px-3.5 max-[22rem]:px-1 text-[0.84375rem] font-medium aria-pressed:pb-[3px] aria-pressed:font-semibold'
 			]}
-			aria-pressed={option.value === value}
+			aria-pressed={option.value === value ? 'true' : option.lit ? 'mixed' : 'false'}
 			aria-label={option.glyph ? option.label : undefined}
 			data-tip={option.glyph ? option.label : undefined}
 			data-testid={option.testid}
@@ -96,7 +97,8 @@
 		color: var(--text-3);
 	}
 	.sign:hover,
-	.sign[aria-pressed='true'] {
+	.sign[aria-pressed='true'],
+	.sign[aria-pressed='mixed'] {
 		color: var(--tone, var(--text));
 	}
 	.tone-get {

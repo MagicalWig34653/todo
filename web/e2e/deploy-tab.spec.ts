@@ -769,7 +769,7 @@ test('capture the Deploy states at phone and desktop sizes in both themes', asyn
 			await row('designer.html').getByTestId('deploy-action-delete').click();
 			await shot('nur-server-loeschen');
 			await view().getByTestId('deploy-transfer').click();
-			await expect(view().getByTestId('deploy-approval')).toContainText('werden auf dem Server gelöscht');
+			await expect(view().getByTestId('deploy-approval')).toContainText('1 Datei auf dem Server löschen?');
 			const deleteConfirm = view().getByTestId('deploy-approval-confirm');
 			await expect.poll(async () => {
 				const button = await deleteConfirm.boundingBox();

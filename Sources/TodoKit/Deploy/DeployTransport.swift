@@ -82,6 +82,8 @@ protocol DeployTransport: Sendable {
     func upload(_ connection: DeployConnection, files: [DeployUploadFile]) async throws -> DeployUploadResult
     /// Removes exactly these files.
     func delete(_ connection: DeployConnection, paths: [String]) async throws
+    /// Removes those of `folders` (relative to the base path, deepest first) that are empty; the server keeps the others.
+    func removeEmptyFolders(_ connection: DeployConnection, folders: [String]) async throws
     func healthCheck(_ url: URL, address: String) async throws -> Int
 }
 

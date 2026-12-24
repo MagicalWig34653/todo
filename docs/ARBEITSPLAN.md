@@ -4,6 +4,10 @@
 
 Stand in [STATUS](STATUS.md), Entscheidungen in [ENTSCHEIDUNGEN](ENTSCHEIDUNGEN.md). Nächster Schritt: PR bei grüner CI mergen, Bilder an der Karte ansehen lassen. Kein Deploy.
 
+## Checkpoint 24.12.2026 – Deploy-Vergleich nach Ordnern (`95F4A4B2`, f-f0875139)
+
+- Code, Tests und CI-Job auf `brain/deploy-folders-95f4a4b2`. Weiter: CI grün, Bilder prüfen, mergen; kein Deploy.
+
 ## Checkpoint 24.12.2026 – Schnellerer Server, Nacharbeit (`0192C7E4`, f-a3a0b527, PR #320)
 
 - Gebaut: schlanke Projektseite (N1), WebP-Vorschau (B9).
