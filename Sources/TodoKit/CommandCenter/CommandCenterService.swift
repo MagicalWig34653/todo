@@ -363,24 +363,24 @@ struct CommandCenterService: Sendable {
             .group(.or) { or in
                 or.filter(\.$status != "done")
                 or.filter(\.$updatedAt >= cutoff)
-            }.all()
+            }.allOffEventLoop()
         var workflows: [UUID: TaskWorkflow] = [:]
-        for wf in try await batched(loaded.map { $0.id! }, { try await TaskWorkflow.query(on: db).filter(\.$id ~~ $0).all() }) {
+        for wf in try await batched(loaded.map { $0.id! }, { try await TaskWorkflow.query(on: db).filter(\.$id ~~ $0).allOffEventLoop() }) {
             workflows[wf.id!] = wf
         }
         // Parents of loaded subtasks must be present even if they finished long ago.
         let missingParents = Set(workflows.values.compactMap(\.parentTaskID)).subtracting(loaded.map { $0.id! })
         if !missingParents.isEmpty {
-            let parents = try await batched(Array(missingParents), { try await TodoTask.query(on: db).filter(\.$id ~~ $0).filter(\.$projectID ~~ projectIDs).all() })
+            let parents = try await batched(Array(missingParents), { try await TodoTask.query(on: db).filter(\.$id ~~ $0).filter(\.$projectID ~~ projectIDs).allOffEventLoop() })
             loaded += parents
-            for wf in try await batched(parents.map { $0.id! }, { try await TaskWorkflow.query(on: db).filter(\.$id ~~ $0).all() }) { workflows[wf.id!] = wf }
+            for wf in try await batched(parents.map { $0.id! }, { try await TaskWorkflow.query(on: db).filter(\.$id ~~ $0).allOffEventLoop() }) { workflows[wf.id!] = wf }
         }
         let byID = Dictionary(uniqueKeysWithValues: loaded.map { ($0.id!, $0) })
         // All children of loaded features (including long finished ones) for progress.
         var childrenOf: [UUID: [TodoTask]] = [:]
-        let linked = try await batched(Array(byID.keys), { try await TaskWorkflow.query(on: db).filter(\.$parentTaskID ~~ $0).all() })
+        let linked = try await batched(Array(byID.keys), { try await TaskWorkflow.query(on: db).filter(\.$parentTaskID ~~ $0).allOffEventLoop() })
         let childIDs = linked.compactMap(\.id)
-        let allChildTasks = try await batched(childIDs, { try await TodoTask.query(on: db).filter(\.$id ~~ $0).all() })
+        let allChildTasks = try await batched(childIDs, { try await TodoTask.query(on: db).filter(\.$id ~~ $0).allOffEventLoop() })
         for wf in linked { workflows[wf.id!] = workflows[wf.id!] ?? wf }
         // The link alone is not trusted: a child only counts under a parent in the same project. Cross-project links
         // (legacy data) are dropped in memory, so such a child neither shows under the parent nor leaks its data.
@@ -408,13 +408,13 @@ struct CommandCenterService: Sendable {
         // Only the newest note per task is shown, so only that row is read (agents post many notes; `perf_notes_task` serves the subquery).
         let notes = try await batched(allTaskIDs, { try await TaskProgressNote.query(on: db).filter(\.$taskID ~~ $0).filter(\.$createdAt >= noteCutoff)
             .filter(.sql(embed: "task_progress_notes.id = (SELECT n2.id FROM task_progress_notes n2 WHERE n2.task_id = task_progress_notes.task_id ORDER BY n2.created_at DESC, n2.id DESC LIMIT 1)"))
-            .sort(\.$createdAt, .descending).sort(\.$id, .descending).all() })
-        let criteria = try await batched(Array(byID.keys), { try await AcceptanceCriterion.query(on: db).filter(\.$taskID ~~ $0).all() })
-        let planning = Dictionary(uniqueKeysWithValues: try await batched(allTaskIDs, { try await TaskPlanning.query(on: db).filter(\.$id ~~ $0).all() }).map { ($0.id!, $0) })
-        let deps = try await batched(Array(byID.keys), { try await PlanningDependency.query(on: db).filter(\.$taskID ~~ $0).all() })
+            .sort(\.$createdAt, .descending).sort(\.$id, .descending).allOffEventLoop() })
+        let criteria = try await batched(Array(byID.keys), { try await AcceptanceCriterion.query(on: db).filter(\.$taskID ~~ $0).allOffEventLoop() })
+        let planning = Dictionary(uniqueKeysWithValues: try await batched(allTaskIDs, { try await TaskPlanning.query(on: db).filter(\.$id ~~ $0).allOffEventLoop() }).map { ($0.id!, $0) })
+        let deps = try await batched(Array(byID.keys), { try await PlanningDependency.query(on: db).filter(\.$taskID ~~ $0).allOffEventLoop() })
         let prerequisiteStatus = Dictionary(uniqueKeysWithValues: try await batched(Array(Set(deps.map(\.prerequisiteID))),
-            { try await TodoTask.query(on: db).filter(\.$id ~~ $0).all() }).map { ($0.id!, $0.status) })
-        let columns = projectIDs.isEmpty ? [] : try await ProjectColumn.query(on: db).filter(\.$projectID ~~ projectIDs).all()
+            { try await TodoTask.query(on: db).filter(\.$id ~~ $0).allOffEventLoop() }).map { ($0.id!, $0.status) })
+        let columns = projectIDs.isEmpty ? [] : try await ProjectColumn.query(on: db).filter(\.$projectID ~~ projectIDs).allOffEventLoop()
         let columnByID = Dictionary(uniqueKeysWithValues: columns.map { ($0.id!, $0) })
         let builds = try await WorkflowService.builds(of: allTaskIDs, on: db)
 
