@@ -219,6 +219,9 @@ test('tablet: the count stands apart from its dots and the quick-add text is who
 		return lit && lit.width > 0 ? lit.left - count.right : Infinity;
 	});
 	expect(gap).toBeGreaterThanOrEqual(20);
+	// The waiting mark beside it does not cut the project name in the side panel.
+	const name = page.getByTestId('side-panel').getByTestId('project-name').filter({ hasText: 'Hofladen-Webshop' });
+	await expect.poll(() => name.evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0);
 	const spare = await lane('Offen').locator('form input').evaluate((input: HTMLInputElement) => {
 		const style = getComputedStyle(input);
 		const context = document.createElement('canvas').getContext('2d')!;
