@@ -90,7 +90,7 @@ test('Jetzt shows status badges as text, commit short with full title; no badge 
 	const failed = row('Android 43').getByTestId('build-status');
 	await expect(failed).toHaveText('Fehlgeschlagen');
 	await expect(failed.locator('svg')).toHaveCount(1);
-	await expect(failed).toHaveClass(/text-red-700/);
+	await expect(failed).toHaveClass(/text-destructive/);
 	await expect(row('Alt 40').getByTestId('build-status')).toHaveCount(0);
 	await expect(row('Web 41').getByTestId('now-build-commit')).toHaveText('abcdef0');
 	await expect(row('Web 41').getByTestId('now-build-commit')).toHaveAttribute('title', COMMIT);
