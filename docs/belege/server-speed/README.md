@@ -1,0 +1,92 @@
+# Messungen Karte 0192C7E4
+
+Alles auf **demselben** GitHub-Runner in einem Lauf (51481448646, 24.12.2026), MariaDB 12.3, 1.500 Karten (989 erledigt), 200 Anhänge
+auf einer Karte, 40 schreibende Agenten. Vorher: `sha-bf7d654` mit seiner Web-App und den Anfragen ohne neue Parameter. Nachher:
+Image aus PR #320 (Stand `c6239ed3` mit main); gemessen werden die Anfragen, die die Projektseite wirklich schickt
+(`compact=true`, `excerpt=true`, `doneLimit=50`, Vorschaubild `size=small`). Werte p50/p95 in ms, `q` = Datenbankabfragen, dann
+Bytes auf der Leitung. Rohwerte: `measure-*.json`, `load-*.json`, `pages-*.json`.
+
+## Einzelne Anfragen
+
+| Endpunkt | vorher | nachher |
+|---|---|---|
+| Projekte | 7/7, q13, 6 kB | 7/7, q13, 1 kB |
+| Aufgabenliste großes Projekt | 135/163, q15, 1853 kB | 78/82, q14, 60 kB |
+| Board, 1.500 Karten | 140/144, q11, 1854 kB | 70/80, q16, 31 kB |
+| Board, kleines Projekt | 9/10, q11, 62 kB | 10/11, q11, 12 kB |
+| Übersicht Konto | 584/609, q108, 15 kB | 524/580, q56, 3 kB |
+| Übersicht Projekt | 228/240, q60, 30 kB | 216/226, q39, 8 kB |
+| Kontext einer Karte mit 200 Anhängen | 18/19, q18, 68 kB | 19/28, q18, 13 kB |
+| Anhangliste (200) | 16/20, q15, 63 kB | 17/18, q15, 17 kB |
+| Kommentare der Karte | 26/27, q14, 94 kB | 28/29, q14, 15 kB |
+| Vorschaubild | 14/15, q17, 983 kB | 8/8, q17, 32 kB |
+| Original laden | 14/14, q17, 983 kB | 16/16, q17, 983 kB |
+| Heute | 557/616, q1014, 229 kB | 30/34, q11, 43 kB |
+| Demnächst | 565/576, q1014, 152 kB | 22/24, q11, 29 kB |
+| Als Nächstes | 836/875, q2017, 1253 kB | 108/110, q13, 256 kB |
+| Planungsboard | 358/380, q487, 592 kB | 58/83, q10, 114 kB |
+| Jetzt | 188/196, q100, 134 kB | 191/205, q100, 24 kB |
+| Verlauf | 54/58, q37, 22 kB | 54/54, q37, 3 kB |
+
+## Unter Last (p50/p95)
+
+| Endpunkt | Ziel p95 | vorher | nachher | Ziel |
+|---|---|---|---|---|
+| Original laden | 100 | 24/50 | 21/38 | erreicht |
+| Vorschaubild | 100 | 22/42 | 10/16 | erreicht |
+| Board, 1.500 Karten | 100 | 221/402 | 94/132 | **verfehlt** |
+| Board, kleines Projekt | 100 | 14/155 | 13/21 | erreicht |
+| Anhangliste (200) | 100 | 27/88 | 21/30 | erreicht |
+| Kommentare der Karte | 100 | 43/142 | 39/86 | erreicht |
+| Kontext einer Karte mit 200 Anhängen | 100 | 22/138 | 12/51 | erreicht |
+| Übersicht Konto | 100 | 926/1368 | 638/764 | **verfehlt** |
+| Übersicht Projekt | 100 | 348/457 | 276/390 | **verfehlt** |
+| Aufgabe anlegen (Schreiben) | 150 | 14/100 | 10/52 | erreicht |
+| Verlauf | 300 | 125/275 | 84/125 | erreicht |
+| Kommentar anlegen (Schreiben) | 150 | 30/183 | 20/89 | erreicht |
+| Fortschritt melden (Schreiben) | 150 | 26/161 | 18/85 | erreicht |
+| Jetzt | 1000 | 354/677 | 241/537 | erreicht |
+| Planungsboard | 300 | 723/911 | 74/151 | erreicht |
+| Heute | 300 | 1134/1376 | 41/49 | erreicht |
+| Als Nächstes | 600 | 1732/2052 | 140/340 | erreicht |
+| Demnächst | 300 | 1031/1944 | 30/39 | erreicht |
+| Projekte | 100 | 10/161 | 9/18 | erreicht |
+| Aufgabenliste großes Projekt | 100 | 215/457 | 114/216 | **verfehlt** |
+| Aufgabe ändern (Schreiben) | 150 | 15/34 | 11/31 | erreicht |
+
+Fehler unter Last: keine. Einzelne Läufe schwanken stark (geteilte Runner); ein Lauf ist ein Anhaltspunkt, keine Zusage.
+
+**Vier Leseziele unter Last sind nicht erreicht** (Board, große Aufgabenliste, beide Übersichten). Die Übersichten rechnen bei jeder
+Anfrage neu (39 und 56 Abfragen); dafür braucht es einen Umbau, die Frage nach einer Folgekarte liegt beim Brain.
+
+## Schranke vor dem Push
+
+`docker-publish.yml` misst das gebaute amd64-Image vor jedem Push (`scripts/perf-e2e.sh`, `perf-e2e.py check`). Sie bricht ab bei:
+Board oder Karte einzeln über 150 ms oder 150 kB, Fehlern, oder einem p95 über der Obergrenze (Board 450, Aufgabenliste 400,
+Übersicht Konto 1500, Übersicht Projekt 800, sonst 250 lesen und 300 schreiben). Die Ziele aus der Tabelle werden ausgegeben
+(`target missed`), brechen aber nicht ab, solange sie nicht erreicht sind. Die Schranke prüft also höhere Werte als die Ziele.
+
+## Seitenzeiten
+
+Echte PWA, Chromium auf dem Runner, ohne Netzwerkdrossel: sichtbarer Inhalt beim 1. / 2. Öffnen, API-Menge beim 1. Öffnen.
+„Nachher“ enthält auch die neue Web-App aus anderen Karten; die Verbesserung ist nicht allein der Server.
+
+| Seite | vorher | nachher |
+|---|---|---|
+| Projekt, Liste, 1280 px, hell | 2,1 / 2,0 s, 7,0 MB | 1,0 / 0,3 s, 0,2 MB |
+| Projekt, Board, 1280 px, hell | 3,4 / 3,0 s, 14,5 MB | 1,0 / 0,4 s, 0,3 MB |
+| Karte, 200 Anhänge, 1280 px, hell | 2,1 / 2,7 s, 45,5 MB | 1,5 / 0,5 s, 1,4 MB |
+| Projekt, Liste, 1280 px, dunkel | 2,0 / 2,0 s, 7,1 MB | 0,9 / 0,4 s, 0,2 MB |
+| Projekt, Board, 1280 px, dunkel | 3,0 / 2,8 s, 24,9 MB | 0,9 / 0,4 s, 0,3 MB |
+| Karte, 200 Anhänge, 1280 px, dunkel | 3,3 / 2,9 s, 37,8 MB | 1,0 / 0,5 s, 0,5 MB |
+| Projekt, Liste, 390 px, hell | 2,1 / 2,2 s, 7,0 MB | 0,9 / 0,3 s, 0,2 MB |
+| Projekt, Board, 390 px, hell | 3,1 / 3,1 s, 14,5 MB | 0,9 / 0,4 s, 0,2 MB |
+| Karte, 200 Anhänge, 390 px, hell | 3,3 / 1,2 s, 27,1 MB | 1,6 / 1,0 s, 1,4 MB |
+| Projekt, Liste, 390 px, dunkel | 2,0 / 2,7 s, 7,1 MB | 0,9 / 0,3 s, 0,2 MB |
+| Projekt, Board, 390 px, dunkel | 3,1 / 3,1 s, 21,6 MB | 0,9 / 0,4 s, 0,2 MB |
+| Karte, 200 Anhänge, 390 px, dunkel | 1,9 / 1,4 s, 30,9 MB | 1,5 / 0,5 s, 0,4 MB |
+
+Offen: Beim Öffnen einer Karte per Link werden Kontext und Anhänge weiterhin mehrfach geholt.
+
+Vergleichsbilder: `docs/screenshots/0192c7e4/`. Deploy-Fälle: [deploy.md](deploy.md). Rote Tests: `red.txt`. `before*.json` sind
+frühere Werte vom Mac (colima, 2 Kerne).

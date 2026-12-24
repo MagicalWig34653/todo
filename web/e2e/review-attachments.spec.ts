@@ -6,9 +6,12 @@ import { fileURLToPath } from 'node:url';
 import { signedInPage } from './support/session';
 import { makePdf } from './support/pdf';
 import { waitForStableVisuals } from './support/visuals';
+import { chooseMode } from './support/project';
 
 // Card 4667F414: a review names the attachments to look at; the others stay reachable but folded away.
 // Against the real backend with a fresh database: scripts/web-check.sh review-attachments
+// Reviews are handled on the project's overview tab (the account-wide overview page is gone).
+let overviewPath = '';
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SHOTS = resolve(HERE, '../../docs/screenshots/4667f414');
 const IMAGES = resolve(HERE, '../../docs/screenshots/review-variants/entwurf/bilder');
@@ -42,7 +45,7 @@ const dialog = () => page.getByTestId('card-dialog');
 const row = (title: string) => page.getByTestId('cc-reviews').getByTestId('review-row').filter({ hasText: title });
 
 async function openReviews() {
-	await page.goto('/overview');
+	await page.goto(overviewPath);
 	await page.getByTestId('cc-section-reviews').click();
 	await expect(page.getByTestId('review-toolbar')).toBeVisible();
 }
@@ -65,13 +68,9 @@ test.beforeAll(async ({ browser }) => {
 	page = await signedInPage(browser, 'Anhang Tester');
 	await page.setViewportSize({ width: 1280, height: 900 });
 	const projectID = (await post<{ id: string }>('/v1/projects', { name: 'ShowerNow' })).id;
+	overviewPath = `/project/${projectID}/overview`;
 	await page.goto(`/project/${projectID}`);
-	if (!(await page.getByTestId('project-tabs').isVisible())) {
-		await page.getByTestId('display-menu').click();
-		await page.getByTestId('mode-management').click();
-		await page.keyboard.press('Escape');
-	}
-	await expect(page.getByTestId('project-tabs')).toBeVisible();
+	await chooseMode(page, 'management');
 
 	named.id = (await post<{ id: string }>('/v1/tasks', { projectID, title: named.title })).id;
 	await upload(named.id, 'alter-entwurf-wind.png', 'image/png', image('windkarte'));
@@ -238,7 +237,7 @@ test.describe('file tiles', () => {
 		await expect(tiles()).toHaveCount(7);
 		await expect(more()).toBeVisible();
 		// The narrow card of the overview board on a computer is not a phone: it keeps its six pictures and the PDF.
-		await page.goto('/overview');
+		await page.goto(overviewPath);
 		const card = page.getByTestId('oc-card').filter({ hasText: elf.title });
 		await expect(card.getByTestId('review-file').filter({ visible: true })).toHaveCount(7);
 		expect((await card.boundingBox())!.width, 'a narrow card, two columns').toBeLessThan(448);
@@ -349,7 +348,7 @@ for (const width of [390, 1280]) {
 				await place(manyRow(), 'top', phone ? 64 : 16);
 				await clear(heading, 'list heading');
 				await shot('liste');
-				await place(more, 'bottom', 96);
+				await place(more, 'bottom', phone ? 190 : 96);
 				await clear(pdfTile(), 'PDF tile');
 				await clear(more, '"Alle 11 Dateien zeigen"');
 				await shot('liste-pdf');
@@ -362,7 +361,7 @@ for (const width of [390, 1280]) {
 			}
 			await more.click();
 			await expect(manyRow().getByTestId('review-file')).toHaveCount(11);
-			await place(more, 'bottom', phone ? 96 : 24);
+			await place(more, 'bottom', phone ? 190 : 24);
 			await clear(pdfTile(), 'PDF tile after unfolding');
 			await clear(more, '"Weniger zeigen"');
 			await shot('liste-alle');
@@ -382,16 +381,16 @@ for (const width of [390, 1280]) {
 			const mine = page.getByTestId('review-files').filter({ hasText: 'entwurf-200.png' }).first();
 			await expect(mine.getByTestId('review-file')).toHaveCount(7);
 			const minePdf = mine.getByTestId('review-file').filter({ hasText: 'Konzept-Startseite.pdf' });
-			await place(mine.getByTestId('review-files-more'), 'bottom', phone ? 96 : 24);
+			await place(mine.getByTestId('review-files-more'), 'bottom', phone ? 190 : 24);
 			await clear(minePdf, 'PDF tile in "Für dich"');
 			await shot('fuer-dich');
 			// The overview card (board) of the same task: the whole card if it fits, else down to its PDF tile.
-			await page.goto('/overview');
+			await page.goto(overviewPath);
 			const oc = page.getByTestId('oc-card').filter({ hasText: many.title });
 			await expect(oc.getByTestId('review-file')).toHaveCount(7);
 			const ocPdf = oc.getByTestId('review-file').filter({ hasText: 'Konzept-Startseite.pdf' });
 			await place(oc, 'top', phone ? 64 : 16);
-			if ((await oc.boundingBox())!.height > (phone ? 844 - 72 - 96 : 900 - 72 - 16)) await place(ocPdf, 'bottom', phone ? 96 : 16);
+			if ((await oc.boundingBox())!.height > (phone ? 844 - 72 - 96 : 900 - 72 - 16)) await place(ocPdf, 'bottom', phone ? 190 : 16);
 			await clear(ocPdf, 'PDF tile in the overview card');
 			await shot('uebersichtskarte');
 			// Card with 210 attachments: the 199 other ones unfolded, then the other files in the chat unfolded.

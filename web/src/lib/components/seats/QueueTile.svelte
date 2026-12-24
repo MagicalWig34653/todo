@@ -58,14 +58,11 @@
 	const showReason = $derived(stuck ? !!own?.reason?.trim() : !other);
 	const stuckBadge = $derived(entry.type === 'wartet' && owner ? t('seats.queue.type.wartetOn', { owner }) : queueTypeText(entry.type));
 	const canDrag = $derived(!!action && !!ondragstart);
-	const chip = 'inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium';
+	const chip = 'inline-flex items-center gap-1 rounded-tag border px-2 py-0.5 text-xs font-medium';
 </script>
 
 <li
-	class={[
-		'bg-card shadow-card relative flex min-w-0 gap-3 rounded-xl border p-3.5',
-		first && 'border-ui-accent border-l-4'
-	]}
+	class="surface-module relative flex min-w-0 gap-3 rounded-2xl p-4"
 	data-testid="queue-tile"
 	data-entry={own?.id}
 	data-number={number ?? undefined}
@@ -79,13 +76,13 @@
 		<span
 			class={[
 				'flex size-8 shrink-0 items-center justify-center rounded-full text-base font-bold tabular-nums',
-				first ? 'bg-ui-accent text-ui-accent-foreground' : 'bg-foreground text-background'
+				first ? 'bg-ui-accent text-ui-accent-foreground' : 'surface-screen'
 			]}
 			aria-hidden="true"
 			data-testid="queue-number">{number}</span
 		>
 	{:else}
-		<span class="bg-muted text-muted-foreground flex size-8 shrink-0 items-center justify-center rounded-full" aria-hidden="true">
+		<span class="surface-well text-muted-foreground flex size-8 shrink-0 items-center justify-center rounded-full" aria-hidden="true">
 			{#if entry.type === 'wartet'}<MessageCircleQuestion class="size-4" />{:else}<FlaskConical class="size-4" />{/if}
 		</span>
 	{/if}
@@ -95,12 +92,12 @@
 			<h4 class="min-w-0 text-base font-semibold">
 				<span class="sr-only">{number !== null ? t('seats.queue.number', { number }) : stuckBadge}: </span>
 				{#if shortID && entry.taskID}
-					<button
-						type="button"
-						class="text-foreground decoration-ui-accent focus-visible:ring-ui-accent-ink max-menu:-my-2.5 max-menu:min-h-11 inline-flex min-h-6 items-center rounded font-mono tracking-tight underline decoration-2 underline-offset-4 outline-none focus-visible:ring-2"
+					<Button
+						variant="link"
+						class="decoration-ui-accent h-auto min-h-6 px-0 font-mono text-base tracking-tight underline decoration-2 underline-offset-4 max-menu:-my-2.5 max-menu:min-h-11"
 						aria-label={t('seats.queue.openCard', { id: shortID, title })}
 						onclick={() => cardDetail.open({ type: 'task', id: entry.taskID! })}
-						data-testid="queue-card-link">{shortID}</button
+						data-testid="queue-card-link">{shortID}</Button
 					>
 				{:else}
 					<span class={['[overflow-wrap:anywhere]', other && 'text-muted-foreground inline-flex items-center gap-1.5 font-medium']} data-testid="queue-title-only"
@@ -119,7 +116,7 @@
 		<p class="flex flex-wrap items-center gap-1.5 text-xs" data-testid="queue-meta">
 			{#if due}
 				<span
-					class={[chip, due.overdue ? 'border-red-700/40 bg-red-700/10 font-semibold text-red-700 dark:border-red-300/40 dark:bg-red-400/15 dark:text-red-300' : 'text-foreground']}
+					class={[chip, due.overdue ? 'border-destructive/40 bg-destructive/10 font-semibold text-destructive' : 'text-foreground']}
 					data-testid="queue-deadline"
 					>{#if due.overdue}<TriangleAlert class="size-3 shrink-0" aria-hidden="true" />{:else}<CalendarClock class="size-3 shrink-0" aria-hidden="true" />{/if}{due.text}</span
 				>
@@ -145,7 +142,7 @@
 				<Button
 					variant="outline"
 					size="sm"
-					class="border-ui-accent/60 text-ui-accent-ink max-menu:h-10"
+					class="max-menu:h-10"
 					disabled={busy}
 					onclick={() => onaction(action)}
 					data-testid="queue-action"

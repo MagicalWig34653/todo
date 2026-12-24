@@ -1,11 +1,12 @@
 <script lang="ts">
+	import { Card } from '#lib/components/ui/card/index.js';
 	import { onMount, untrack } from 'svelte';
 	import { api, type PlanningTask } from '#lib/api.js';
 	import { t, type MessageKey } from '#lib/i18n/index.js';
 	import { startLiveRefresh, sameList } from '#lib/liveRefresh.js';
-	import { attempt } from '#lib/notice.svelte.js';
-	import { browserTimeZone } from '#lib/planning.js';
-	import { rememberView, seenView, viewStamp } from '#lib/viewCache.js';
+	import { attempt, notice } from '#lib/notice.svelte.js';
+	import { browserTimeZone, sameRound, type ReadStamp } from '#lib/planning.js';
+	import { readStamp, rememberView, seenView } from '#lib/viewCache.js';
 	import { ui } from '#lib/ui.svelte.js';
 	import { workspace } from '#lib/workspace.svelte.js';
 	import TaskLine from './TaskLine.svelte';
@@ -25,21 +26,25 @@
 	/** The first load failed: the list says so (with "Erneut versuchen") instead of a false empty state. */
 	let failed = $state(false);
 	let seq = 0;
+	/** The start of the newest read of this list. */
+	let asked: ReadStamp = { at: 0, writes: 0 };
 
 	/** Only the newest answer counts; unchanged lists are not re-assigned (open details and drafts stay untouched). */
 	async function fetchItems() {
 		const mine = ++seq;
+		const stamp = (asked = readStamp());
 		const tz = browserTimeZone();
-		const asked = viewStamp();
 		const next = await (mode === 'today' ? api.today(tz) : mode === 'upcoming' ? api.upcoming(tz) : api.upNext(tz));
 		if (mine !== seq) return;
-		rememberView(`planning:${mode}`, next, asked);
+		rememberView(`planning:${mode}`, next, stamp.writes);
 		if (!sameList(items, next)) items = next;
 		loaded = true;
 	}
 	async function load() {
 		failed = false;
 		failed = !(await attempt(fetchItems)) && !loaded;
+		// One failure is said once: the list says it itself, so the message on top goes.
+		if (failed) notice.clear();
 	}
 	/** Background refresh: failures keep the shown list. */
 	const refresh = () => fetchItems().catch(() => undefined);
@@ -61,7 +66,8 @@
 		const tasks = workspace.tasks;
 		if (tasks === seenTasks) return;
 		seenTasks = tasks;
-		untrack(() => void refresh());
+		// Page opening and live hints read both at the same time; only cards asked for later can carry something new.
+		untrack(() => sameRound(asked, workspace.tasksAsked) || void refresh());
 	});
 	let seenTick = ui.changeTick;
 	$effect(() => {
@@ -75,14 +81,14 @@
 <section class="flex flex-col gap-3">
 	<Explainer text={t(`planning.${mode}.hint` as MessageKey)} />
 	{#if failed}
-		<div class="bg-muted/60 flex flex-wrap items-center gap-3 rounded-lg px-3 py-2 text-sm" role="alert" data-testid="planning-failed">
+		<Card class="flex flex-wrap items-center gap-3 text-sm" role="alert" data-testid="planning-failed">
 			<span>{t('common.loadFailed')}</span>
 			<Button variant="outline" size="sm" onclick={load}>{t('common.retry')}</Button>
-		</div>
+		</Card>
 	{:else if !loaded}
 		<div class="skeleton-wait flex flex-col gap-2" role="status" aria-busy="true" aria-label={t('common.loading')} data-testid="planning-loading">
-			<div class="bg-muted h-14 rounded-xl motion-safe:animate-pulse"></div>
-			<div class="bg-muted h-14 rounded-xl motion-safe:animate-pulse"></div>
+			<Card loading />
+			<Card loading />
 		</div>
 	{:else if items.length === 0}<EmptyState title={t(`planning.${mode}.empty` as MessageKey)} icon={CircleCheck}>
 			{#if inboxHint > 0}<p data-testid="planning-inbox-hint">{inboxHint === 1 ? t('planning.today.inbox.one') : t('planning.today.inbox', { count: inboxHint })}</p>{/if}

@@ -1,0 +1,26 @@
+# Red proof: AttachmentController as on d9bd3610 (main before this card) with the new AttachmentCachingTests
+Tests/TodoKitTests/AttachmentCachingTests.swift:112: error: -[TodoKitTests.AttachmentCachingTests testRevalidationNeedsThePermissionEveryTime] : XCTAssertEqual failed: ("Optional("private, no-store")") is not equal to ("Optional("private, no-cache")") - preview?size=small
+Tests/TodoKitTests/AttachmentCachingTests.swift:113: error: -[TodoKitTests.AttachmentCachingTests testRevalidationNeedsThePermissionEveryTime] : XCTUnwrap failed: expected non-nil value of type "String" - preview?size=small
+Tests/TodoKitTests/AttachmentCachingTests.swift:87: error: -[TodoKitTests.AttachmentCachingTests testSmallPreviewIsAScaledJPEGAndTheOriginalStaysAvailable] : XCTAssertEqual failed: ("Optional("image/png")") is not equal to ("Optional("image/jpeg")")
+Tests/TodoKitTests/AttachmentCachingTests.swift:88: error: -[TodoKitTests.AttachmentCachingTests testSmallPreviewIsAScaledJPEGAndTheOriginalStaysAvailable] : XCTAssertLessThan failed: ("3073098") is not less than ("153654")
+Tests/TodoKitTests/AttachmentCachingTests.swift:89: error: -[TodoKitTests.AttachmentCachingTests testSmallPreviewIsAScaledJPEGAndTheOriginalStaysAvailable] : XCTUnwrap failed: expected non-nil value of type "(width: Int, height: Int)"
+	 Executed 7 tests, with 5 failures (0 unexpected) in 29.104 (29.105) seconds
+	 Executed 7 tests, with 5 failures (0 unexpected) in 29.104 (29.107) seconds
+red exit 1
+
+# Red proof: JSON packing, ResponseDeliveryMiddleware as on main (84fbdda) with the new test
+exit 1
+
+# Speed gate: scripts/test-perf-gate.py with the old check() and workflow
+ok   all targets met passes without a missed line
+FAIL a known miss under load passes and is named
+FAIL under load board_big: p95 210 ms (limit 100 ms)
+FAIL under load command_center_account: p95 700 ms (limit 100 ms)
+ok   a regression under load fails
+ok   a slow write fails
+ok   a slow single request fails
+ok   a heavy answer fails
+ok   errors under load fail
+FAIL the speed gate runs on the built image before anything is pushed
+
+# Gallery strip: web/tests/thumbnails.test.ts before the change: 2 failed, 5 passed

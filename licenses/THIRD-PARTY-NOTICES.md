@@ -65,3 +65,14 @@ liegt der Release-Datei bei (`COPYING`) und unter https://github.com/rclone/rclo
 eigenen Prozess auf und linkt es nicht.
 
 `ssh-keyscan` stammt aus dem Ubuntu-Paket `openssh-client` (BSD-Lizenz, Paketangaben unter `/usr/share/doc/openssh-client`).
+
+## libwebp (Vorschaubilder aus WebP)
+
+libwebp 1.6.0 (Google) wird über das SwiftPM-Paket github.com/SDWebImage/libwebp-Xcode statisch in `todo-app` gelinkt.
+BSD-3-Clause mit Patentzusage, Texte in [`libwebp/COPYING`](libwebp/COPYING) und [`libwebp/PATENTS`](libwebp/PATENTS).
+
+## stb (Vorschaubilder)
+
+`Sources/CThumbnail/stb/stb_image.h` und `stb_image_write.h` (Sean Barrett u. a., Stand Commit
+`21866938dc8288aec83f31bb02e655a0d3847cd7` von github.com/nothings/stb) sind statisch in `todo-app` gelinkt. Lizenz nach Wahl
+MIT oder gemeinfrei, Text in [`stb/LICENSE`](stb/LICENSE).

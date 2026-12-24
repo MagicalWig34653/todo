@@ -28,7 +28,7 @@ export const dePipelineOverview = {
 	'pipelineOverview.emptyStage': 'Leer',
 	'pipelineOverview.empty': 'Gerade ist nichts unterwegs.',
 	'pipelineOverview.emptyHint': 'Sobald Aufträge bereitstehen oder bearbeitet werden, erscheinen sie hier.',
-	'pipelineOverview.sharedHint': 'Freigegebene Plätze aus deinem Team findest du unter „Plätze“.',
+	'pipelineOverview.sharedHint': 'Freigegebene Plätze aus deinem Team findest du unter „Jetzt“.',
 	'pipelineOverview.loading': 'Pipeline wird geladen …',
 	'pipelineOverview.error': 'Die Pipeline konnte nicht geladen werden.',
 	'pipelineOverview.refreshError': 'Die Pipeline konnte nicht aktualisiert werden.',

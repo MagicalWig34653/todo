@@ -2,8 +2,8 @@ import { expect, test, type Page } from './support/systemprotokolle';
 import { mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { waitingTotal } from './support/nowLine';
 import { waitForStableVisuals } from './support/visuals';
+import { inProjectMenu, openView } from './support/project';
 
 // Tab "Chat" of a project (card 1E22D7E9, concept 10.3). Needs a fresh backend database (bootstrap happens here); run on its own:
 //   E2E_BASE_URL=... npx playwright test e2e/project-chat.spec.ts --project=chromium
@@ -71,13 +71,12 @@ test.afterAll(async () => {
 	await b?.context().close();
 });
 
-test('the tab Chat is there in classic mode, the old header button is gone', async () => {
+test('the chat is there in classic mode, one entry for each view', async () => {
 	await a.goto(`/project/${projectID}`);
-	await expect(a.getByTestId('project-tab-chat')).toBeVisible();
-	const order = await a.getByRole('tab').allTextContents();
-	expect(order.map((x) => x.trim()).filter(Boolean).slice(0, 2).concat(order.at(-1)?.trim() ?? '')).toEqual(['Aufgaben', 'Chat', 'Deploy']);
-	await expect(a.getByTestId('project-comments-open')).toHaveCount(0);
-	await a.getByTestId('project-tab-chat').click();
+	await expect(await inProjectMenu(a, 'project-tab-chat')).toHaveText(/^\s*Chat\s*$/);
+	await expect(a.locator('[data-testid^="project-tab-"]')).toHaveText([/Graph/, /Chat/, /Deploy/]);
+	await a.keyboard.press('Escape');
+	await openView(a, 'chat');
 	await expect(a).toHaveURL(new RegExp(`/project/${projectID}/chat$`));
 	await expect(a.getByTestId('chat-empty')).toContainText('Noch keine Nachrichten in diesem Projekt');
 });
@@ -113,7 +112,7 @@ test('read state: B sees "2 neu" in the sidebar, opens the chat, the number goes
 	await expect(row).toHaveAttribute('data-count', '2');
 	await expect(row).toContainText('2 neu');
 	await b.getByRole('button', { name: /^Chatraum/ }).first().click();
-	await b.getByTestId('project-tab-chat').click();
+	await openView(b, 'chat');
 	await expect(b.getByTestId('chat-message')).toHaveCount(2);
 	await expect(b.getByTestId('project-chat-new')).toHaveCount(0);
 	await expect(b.getByTestId('project-chat-tab-new')).toHaveCount(0);
@@ -183,24 +182,24 @@ test('the chip in the project header stays at the chat tab and keeps its choice 
 	await openChatTab(a);
 	// One place only: the chat tab has no second copy of the choice (Abnahme B6).
 	await expect(a.getByTestId('chat-notify-details')).toHaveCount(0);
-	await expect(a.getByTestId('project-notify-open')).toContainText('Mitteilungen: Wie Konto');
-	await a.getByTestId('project-notify-open').click();
+	await expect(await inProjectMenu(a, 'project-notify-open')).toContainText('Mitteilungen: Wie Konto');
+	await (await inProjectMenu(a, 'project-notify-open')).click();
 	await expect(a.getByTestId('notify-status')).toContainText('wie bei deinem Konto');
 	await a.getByTestId('notify-mode-mine').check();
 	await expect(a.getByTestId('notify-status')).toContainText('Eigene Wahl');
 	await a.keyboard.press('Escape');
-	await expect(a.getByTestId('project-notify-open')).toContainText('Mitteilungen: Nur was mich betrifft');
+	await expect(await inProjectMenu(a, 'project-notify-open')).toContainText('Mitteilungen: Nur was mich betrifft');
 	await a.reload();
-	await a.getByTestId('project-notify-open').click();
+	await (await inProjectMenu(a, 'project-notify-open')).click();
 	await expect(a.getByTestId('notify-mode-mine')).toBeChecked();
 	await a.keyboard.press('Escape');
 	// Per project: another project of the same person keeps the account setting.
 	const otherID = ((await api(a, 'post', '/v1/projects', { name: 'Zweitraum' })) as { id: string }).id;
 	await a.goto(`/project/${otherID}/chat`);
-	await expect(a.getByTestId('project-notify-open')).toContainText('Mitteilungen: Wie Konto');
+	await expect(await inProjectMenu(a, 'project-notify-open')).toContainText('Mitteilungen: Wie Konto');
 	// Back to the account setting for the following steps.
 	await openChatTab(a);
-	await a.getByTestId('project-notify-open').click();
+	await (await inProjectMenu(a, 'project-notify-open')).click();
 	await a.getByTestId('notify-reset').click();
 	await expect(a.getByTestId('notify-status')).toContainText('wie bei deinem Konto');
 	await a.keyboard.press('Escape');
@@ -293,12 +292,7 @@ async function forYouNumber(p: Page): Promise<number> {
 	return (await mark.count()) === 0 ? 0 : Number(((await mark.innerText()).match(/\d+/) ?? ['0'])[0]);
 }
 
-/** The total in "Jetzt · n warten auf dich" (or "1 Frage und 2 Reviews warten auf dich") on the open page "Für dich"; 0 when the line is absent. */
-async function nowLineNumber(p: Page): Promise<number> {
-	const line = p.getByTestId('now-entry-waiting');
-	return (await line.count()) === 0 ? 0 : waitingTotal(await line.innerText());
-}
-/** R4: mark (sidebar / tab bar) and the "Jetzt" line of the open page show one number. */
+/** The number of the mark (sidebar / tab bar) on the open page; 0 when there is none. */
 async function markNumber(p: Page): Promise<number> {
 	const mark = p.getByTestId(/^(nav-mark-forYou|tab-attention)$/).first();
 	return (await mark.count()) === 0 ? 0 : Number(((await mark.innerText()).match(/\d+/) ?? ['0'])[0]);
@@ -324,7 +318,7 @@ test('a blocked role has a way forward: "Rolle anfragen" (B3)', async () => {
 	// The owner sees who asked in the project activity.
 	const feed = (await api(a, 'get', `/v1/activity?projectID=${projectID}`)) as { items: { kind: string; actorID: string }[] };
 	expect(feed.items.some((i) => i.kind === 'role.requested' && i.actorID.toLowerCase() === bID.toLowerCase())).toBeTruthy();
-	// R1: the open request counts at "Für dich" (sidebar / tab bar) and in "n warten auf dich", not only inside the list.
+	// R1: the open request counts at "Für dich" (sidebar / tab bar) and not only inside the list.
 	await expect.poll(() => forYouNumber(a), { message: 'number at "Für dich" with an open role request' }).toBeGreaterThan(before);
 	const counted = await forYouNumber(a);
 	expect(counted).toBe(before + 1);
@@ -333,15 +327,12 @@ test('a blocked role has a way forward: "Rolle anfragen" (B3)', async () => {
 	const ask = a.getByTestId('role-ask').filter({ hasText: 'Ben Gast bittet um die Rolle ‚Bearbeiten‘' });
 	await expect(ask).toBeVisible();
 	await expect(ask).toContainText('in Chatraum');
-	// R4: with the open request the mark and "Jetzt · n warten auf dich" on the same page show the same number.
-	await expect.poll(() => nowLineNumber(a), { message: 'Jetzt line counts the open request' }).toBe(counted);
-	expect(await markNumber(a)).toBe(counted);
+	// R4: the mark on the same page shows that number.
+	await expect.poll(() => markNumber(a), { message: 'the mark counts the open request' }).toBe(counted);
 	await ask.getByTestId('role-ask-grant').click();
 	await expect(a.getByTestId('role-ask')).toHaveCount(0);
 	// Granted: one less than with the open request (other numbers, e.g. read chats, may have moved in between).
 	await expect.poll(() => forYouNumber(a), { message: 'granted: the request no longer counts' }).toBeLessThan(counted);
-	await a.goto('/for-you');
-	await expect.poll(async () => (await nowLineNumber(a)) === (await markNumber(a)), { message: 'after the grant mark and Jetzt line agree' }).toBe(true);
 	const after = (await api(b, 'get', `/v1/projects/${projectID}/chat/role-request`)) as { role?: string | null };
 	expect(after.role ?? null).toBeNull();
 	// Granted: the button is gone and writing works.
@@ -438,9 +429,9 @@ test('pictures: tab Chat in all states', async () => {
 			await expect(b.getByTestId('project-chat-tab-new')).toBeVisible();
 			await expect(b.getByTestId('chat-thread-new').first()).toBeVisible();
 			await shot(b, 'zaehler-am-reiter-und-gespraechen', scheme, size);
-			await b.getByTestId('chat-filter-unread').click();
+			await b.getByRole('button', { name: 'Nur neue', exact: true }).click();
 			await shot(b, 'nur-neue', scheme, size);
-			await b.getByTestId('chat-filter-all').click();
+			await b.getByRole('button', { name: 'Alle', exact: true }).click();
 
 			// Owner: project chat with event lines, card conversation with the question, pickers.
 			await open(a, garden);

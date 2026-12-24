@@ -47,7 +47,7 @@
 		</div>
 	{/if}
 	{#if stale}
-		<div class="bg-warning-soft text-warning-ink border-warning/40 flex items-start gap-2 rounded-xl border px-3.5 py-2.5 text-sm" role="status" data-testid="seats-stale">
+		<div class="surface-module text-warning-ink flex items-start gap-2 rounded-2xl px-4 py-2.5 text-sm" role="status" data-testid="seats-stale">
 			<TriangleAlert class="mt-0.5 size-4 shrink-0" aria-hidden="true" />
 			<p><span class="font-semibold">{lastReportText(block.updatedAt, ref)}</span> {sharedStaleText(block.ownerName)}</p>
 		</div>

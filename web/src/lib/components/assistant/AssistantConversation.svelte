@@ -15,6 +15,7 @@
 	import { sideAssistant } from '#lib/sideAssistant.svelte.js';
 	import { workspace } from '#lib/workspace.svelte.js';
 	import { Button } from '#lib/components/ui/button/index.js';
+	import { Ticks } from '#lib/components/ui/ticks/index.js';
 	import AssistantAction from './AssistantAction.svelte';
 	import Markdown from '../card/Markdown.svelte';
 	import ChatBody from '../chat/ChatBody.svelte';
@@ -167,13 +168,13 @@
 
 	/** Phone: the panel covers the screen, so it steps aside for the card the person asked to see. */
 	function openCard(id: string) {
-		if (!window.matchMedia('(min-width: 768px)').matches) sideAssistant.close();
+		if (!window.matchMedia('(min-width: 1024px)').matches) sideAssistant.close();
 		cardDetail.open({ type: 'task', id });
 	}
 	const openQuestionCard = (q: Question) => q.taskID && openCard(q.taskID);
 	const taskCandidates = async () => {
 		const projectID = context.kind === 'none' ? undefined : (context.projectID ?? undefined);
-		return projectID ? (await api.listTasks(projectID)).map((x) => ({ id: x.id, title: x.title })) : [];
+		return projectID ? (await api.listTasks(projectID, false, { compact: true })).map((x) => ({ id: x.id, title: x.title })) : [];
 	};
 	function ask(text: string) {
 		send(text);
@@ -200,11 +201,11 @@
 				<ul class="flex flex-col gap-2" aria-label={t('assistantChat.suggestions')}>
 					{#each suggestions(context) as s (s)}
 						<li>
-							<button
-								type="button"
-								class="hover:bg-accent focus-visible:ring-ring/60 min-h-11 w-full rounded-xl border px-3 py-2 text-sm font-semibold outline-none focus-visible:ring-2 [overflow-wrap:anywhere]"
+							<Button
+								variant="outline"
+								class="h-auto min-h-11 w-full py-2 whitespace-normal [overflow-wrap:anywhere]"
 								data-testid="assistant-suggestion"
-								onclick={() => ask(s)}>{s}</button
+								onclick={() => ask(s)}>{s}</Button
 							>
 						</li>
 					{/each}
@@ -214,7 +215,7 @@
 
 		{#each list as m (m.id)}
 			{#if m.text || !m.action}
-			<div class={['flex max-w-[88%] flex-col gap-1 rounded-2xl px-3 py-2', mine(m) ? 'bg-ui-accent-soft self-end' : 'bg-muted self-start']} data-testid="assistant-message" data-role={m.role} data-state={m.state}>
+			<div class={['flex max-w-[88%] flex-col gap-1 rounded-2xl px-3 py-2', mine(m) ? 'surface-well self-end' : 'surface-module self-start']} data-testid="assistant-message" data-role={m.role} data-state={m.state}>
 				<span class="text-muted-foreground text-xs font-semibold">{mine(m) ? t('assistantChat.me') : t('assistantChat.assistant')} · {chatTime(m.createdAt)}</span>
 				{#if mine(m)}
 					<ChatBody body={m.text} />
@@ -227,14 +228,15 @@
 						<span>{t('assistantChat.sources')}</span>
 						{#each m.sources as s (`${s.kind}:${s.id}:${s.date ?? ''}`)}
 							{#if s.kind === 'task'}
-								<button
-									type="button"
-									class="bg-ui-accent-soft text-ui-accent-ink focus-visible:ring-ring/60 max-w-full min-h-7 rounded-full px-2 py-0.5 text-left font-medium outline-none hover:underline focus-visible:ring-2 [overflow-wrap:anywhere]"
+								<Button
+									variant="outline"
+									size="xs"
+									class="h-auto min-h-7 max-w-full shrink rounded-tag py-0.5 text-left font-medium whitespace-normal [overflow-wrap:anywhere]"
 									data-testid="assistant-source"
-									onclick={() => openCard(s.id)}>{sourceLabel(s)}</button
+									onclick={() => openCard(s.id)}>{sourceLabel(s)}</Button
 								>
 							{:else}
-								<span class="bg-background max-w-full rounded-full border px-2 py-0.5 [overflow-wrap:anywhere]" data-testid="assistant-source">{sourceLabel(s)}</span>
+								<span class="bg-background max-w-full rounded-tag border px-2 py-0.5 [overflow-wrap:anywhere]" data-testid="assistant-source">{sourceLabel(s)}</span>
 							{/if}
 						{/each}
 					</p>
@@ -247,10 +249,10 @@
 			{#if open && open.id === m.id}
 				{@const notice = messageNotice(m)}
 				{#if notice?.kind === 'working'}
-					<div class="bg-muted flex max-w-[88%] flex-col gap-2 self-start rounded-2xl px-3 py-2" role="status" data-testid="assistant-working">
+					<div class="surface-module flex max-w-[88%] flex-col gap-2 self-start rounded-2xl px-3 py-2" role="status" data-testid="assistant-working">
 						<span class="text-muted-foreground text-xs font-semibold">{t('assistantChat.assistant')}</span>
 						<p class="text-sm [overflow-wrap:anywhere]">{notice.text}</p>
-						<div class="bg-border h-1.5 overflow-hidden rounded-full" aria-hidden="true"><div class="bg-ui-accent h-full w-2/5 rounded-full motion-safe:animate-pulse"></div></div>
+						<Ticks percent={0} count={20} loading aria-hidden="true" />
 						{#if canWithdraw(m)}
 							<div><Button size="sm" variant="outline" class="min-h-11 menu:min-h-8" disabled={busyID === m.id} data-testid="assistant-cancel" onclick={() => act(m, 'withdraw')}>{t('assistantChat.cancel')}</Button></div>
 						{/if}
@@ -273,7 +275,7 @@
 						{/if}
 					</div>
 				{:else if notice?.kind === 'failed'}
-					<div class="bg-warning-soft text-foreground flex flex-col gap-2 rounded-xl p-3 text-sm" role="alert" data-testid="assistant-failed">
+					<div class="bg-destructive/10 text-foreground flex flex-col gap-2 rounded-xl p-3 text-sm" role="alert" data-testid="assistant-failed">
 						<p>{notice.runner ? t('assistantChat.failed.runner') : t('assistantChat.failed.body')}</p>
 						<div><Button size="sm" variant="outline" class="min-h-11 menu:min-h-8" disabled={busyID === m.id} data-testid="assistant-retry" onclick={() => act(m, 'retry')}>{t('assistantChat.retry')}</Button></div>
 					</div>
@@ -283,11 +285,11 @@
 
 		{#if outgoing}
 			<div class="flex max-w-[88%] flex-col gap-1 self-end" data-testid="assistant-outgoing" data-state={outgoing.state}>
-				<div class="bg-ui-accent-soft rounded-2xl px-3 py-2"><ChatBody body={outgoing.text} /></div>
+				<div class="surface-well rounded-2xl px-3 py-2"><ChatBody body={outgoing.text} /></div>
 				{#if outgoing.state === 'sending'}
 					<p class="text-muted-foreground text-xs" role="status">{t('chat.sending')}</p>
 				{:else}
-					<div class="border-destructive/40 flex flex-wrap items-center gap-2 rounded-lg border px-2 py-1.5 text-xs" role="alert">
+					<div class="bg-destructive/10 flex flex-wrap items-center gap-2 rounded-lg px-2 py-1.5 text-xs" role="alert">
 						<span>{outgoing.state === 'rejected' ? t('assistantChat.sendRejected', { reason: outgoing.reason ?? '' }) : t('assistantChat.sendFailed')}</span>
 						{#if outgoing.state === 'failed'}<Button size="xs" variant="outline" data-testid="assistant-resend" onclick={() => outgoing && deliver(outgoing)}>{t('chat.resend')}</Button>{/if}
 						<Button size="xs" variant="ghost" data-testid="assistant-discard" onclick={discard}>{t('chat.discard')}</Button>

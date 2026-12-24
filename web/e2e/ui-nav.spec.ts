@@ -1,4 +1,5 @@
 import { expect, test, type Page } from './support/systemprotokolle';
+import { chooseMode, inProjectMenu } from './support/project';
 
 // Needs a fresh backend database. Run on its own:
 //   npx playwright test e2e/ui-nav.spec.ts --project=chromium
@@ -40,7 +41,7 @@ test('phone: no drawer; the tab bar is reachable with the keyboard and marks the
 test('error from a sharing action is visible inside the open dialog', async () => {
 	const project = await (await page.request.post('/v1/projects', { ...json, data: { name: 'Fehlerprojekt' } })).json();
 	await page.goto(`/project/${project.id}`);
-	await page.getByTestId('share-open').click();
+	await (await inProjectMenu(page, 'share-open')).click();
 	const dialog = page.getByTestId('share-dialog');
 	await expect(dialog).toBeVisible();
 	await dialog.getByLabel('Konto-ID der Person').fill('00000000-0000-4000-8000-000000000001');
@@ -71,8 +72,12 @@ test('reloading a project page shows a skeleton, never "nicht gefunden"', async 
 });
 
 test('overview tabs: arrow keys, Home and End move between sections', async () => {
-	await page.goto('/overview');
-	const tabs = page.getByRole('tab');
+	const [project] = (await (await page.request.get('/v1/projects')).json()) as { id: string }[];
+	// The project overview with its sections belongs to the "Projektmanagement" mode.
+	await page.goto(`/project/${project.id}`);
+	await chooseMode(page, 'management');
+	await page.goto(`/project/${project.id}/overview`);
+	const tabs = page.getByRole('tablist', { name: 'Bereiche des Überblicks' }).getByRole('tab');
 	await tabs.first().focus();
 	await page.keyboard.press('ArrowRight');
 	await expect(tabs.nth(1)).toHaveAttribute('aria-selected', 'true');

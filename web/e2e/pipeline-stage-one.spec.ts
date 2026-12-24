@@ -2,6 +2,7 @@ import { expect, test, type Page, type Route } from './support/systemprotokolle'
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { recordPageErrors } from './support/pageErrors';
+import { forgetPages } from './support/device';
 import { signedInPage } from './support/session';
 
 test.use({ serviceWorkers: 'block' });
@@ -226,11 +227,12 @@ test('the account pipeline, its live transitions, capacity handoff, states and a
 	await owner.keyboard.press('Escape');
 	await search.clear();
 
-	await pipeline.getByRole('link', { name: 'Plätze', exact: true }).click();
+	await pipeline.getByRole('link', { name: 'Jetzt', exact: true }).click();
 	const capacity = owner.getByTestId('seats-view');
 	await expect(capacity.getByTestId('seats-ampel')).toBeVisible();
 	await expect(capacity.getByText('Wochenziel erreicht.')).toBeVisible();
-	await expect(capacity.getByText(titles.running)).toHaveCount(0);
+	// Card DF6045E5: "Jetzt" names who works on which card, with a link. Queue and orders stay in the Pipeline.
+	await expect(capacity.getByTestId('seat-card').filter({ hasText: titles.running }).getByRole('button')).toBeVisible();
 	await expect(capacity.getByText(titles.queue)).toHaveCount(0);
 	await expect(capacity.getByText('Vorbereitung für den Wochenrückblick')).toHaveCount(0);
 	await shot(owner, 'plaetze-1280-dark');
@@ -389,7 +391,9 @@ test('the account pipeline, its live transitions, capacity handoff, states and a
 		await paused;
 		await route.fulfill({ status: 503, body: '' });
 	}, { times: 1 });
-	await owner.reload({ waitUntil: 'domcontentloaded' });
+	// A device that has not seen the page: otherwise the last state is on screen at once instead of the placeholder.
+	const url = await forgetPages(owner);
+	await owner.goto(url, { waitUntil: 'domcontentloaded' });
 	await expect(pipeline.getByTestId('pipeline-loading')).toBeVisible();
 	await stateShots(owner, 'laden');
 	unblock();

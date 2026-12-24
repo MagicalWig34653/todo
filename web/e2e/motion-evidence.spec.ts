@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { expect, test } from './support/systemprotokolle';
 import { signedInPage } from './support/session';
 import { waitForStableVisuals } from './support/visuals';
+import { openDisplay } from './support/project';
 
 // Evidence only (not part of the web-check run): films the same sequence light and dark for before/after pictures.
 //   EVIDENCE_OUT=<dir> EVIDENCE_LABEL=vorher|nachher scripts/web-check.sh motion-evidence
@@ -43,11 +44,11 @@ test('film the loading and motion sequence', async ({ browser }) => {
 		await page.keyboard.press('Escape');
 		await expect(page.getByTestId('task-menu').first()).toHaveAttribute('aria-expanded', 'false');
 		await waitForStableVisuals(page);
-		await page.getByTestId('display-menu').click(); // dialog opens
+		await openDisplay(page); // dialog opens
 		await expect(page.getByRole('dialog', { name: 'Anzeige' })).toBeVisible();
 		await waitForStableVisuals(page);
-		await page.getByRole('dialog', { name: 'Anzeige' }).getByRole('button', { name: 'Board', exact: true }).click();
 		await page.keyboard.press('Escape');
+		await page.getByTestId('view-switch').getByRole('button', { name: 'Board', exact: true }).click();
 		await expect(page.getByTestId('board')).toBeVisible();
 		await waitForStableVisuals(page);
 		const card = page.getByTestId('board-card').filter({ hasText: 'Skelette bauen' });

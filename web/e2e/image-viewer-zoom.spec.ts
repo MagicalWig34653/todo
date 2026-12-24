@@ -10,6 +10,8 @@ import { showManagementView } from './support/management';
 // Card 992DDF0D: a long screenshot is readable in the in-app viewer. It starts fitted to the width, has fixed zoom steps,
 // zooms with pinch and double tap, and only the picture zooms (never the page).
 // Against the real backend with a fresh database: scripts/web-check.sh image-viewer-zoom
+// Reviews are handled on the project's overview tab (the account-wide overview page is gone).
+let overviewPath = '';
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SHOTS = resolve(HERE, '../../docs/screenshots/992ddf0d');
 const NATURAL = { w: 600, h: 4000 };
@@ -32,7 +34,7 @@ const img = () => viewer().getByTestId('file-viewer-image');
 const imgWidth = async () => (await img().boundingBox())!.width;
 
 async function open() {
-	await page.goto('/overview');
+	await page.goto(overviewPath);
 	await page.getByTestId('cc-section-reviews').click();
 	await page.getByTestId('cc-reviews').getByTestId('review-row').filter({ hasText: title }).getByTestId('file-open').first().click();
 	await expect(img()).toBeVisible();
@@ -66,6 +68,7 @@ test.beforeAll(async ({ browser }) => {
 	});
 	saved = state;
 	const projectID = (await post<{ id: string }>('/v1/projects', { name: 'Zoomprojekt' })).id;
+	overviewPath = `/project/${projectID}/overview`;
 	await showManagementView(page, projectID);
 	const taskID = (await post<{ id: string }>('/v1/tasks', { projectID, title })).id;
 	const upload = async (filename: string, bytes: Buffer) => {
@@ -218,6 +221,19 @@ test('several pictures: counter, buttons, arrow keys and a swipe walk through th
 	await pageIsNotZoomed();
 });
 
+test('arrow keys keep working when the picture before the step was fully loaded', async () => {
+	await open();
+	const loaded = () => expect.poll(() => viewer().getByTestId('file-viewer-image').evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth > 0)).toBe(true);
+	const count = viewer().getByTestId('file-viewer-count');
+	await pane().focus();
+	for (const next of ['Bild 2 von 3', 'Bild 3 von 3', 'Bild 1 von 3']) {
+		await loaded();
+		await expect(pane()).toBeFocused();
+		await page.keyboard.press('ArrowRight');
+		await expect(count).toHaveText(next);
+	}
+});
+
 test('the keyboard works at once: the zoom pane has the focus after opening', async () => {
 	await open();
 	await expect(pane()).toBeFocused();
@@ -234,7 +250,7 @@ test('share hands the file to the share sheet', async () => {
 test('desktop: a narrow picture at 100 % is not offered twice and the level shows only when no button does', async ({ browser }) => {
 	const ctx = await browser.newContext({ storageState: saved, viewport: { width: 1280, height: 900 } });
 	const desk = await ctx.newPage();
-	await desk.goto('/overview');
+	await desk.goto(overviewPath);
 	await desk.getByTestId('cc-section-reviews').click();
 	await desk.getByTestId('cc-reviews').getByTestId('review-row').filter({ hasText: title }).getByTestId('file-open').first().click();
 	const v = desk.getByTestId('file-viewer');

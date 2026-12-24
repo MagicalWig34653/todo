@@ -836,3 +836,52 @@ export interface DeployPullRequestResult {
 	files?: { path: string; serverPath: string; status: string }[];
 	remainingTotal?: number;
 }
+
+/** The state a file is listed under: a locked file is locked, a conflict already in a pull request counts as changed. */
+export function shownState(file: { status: string; uploadState?: string; held?: unknown }, inPullRequest: boolean): string {
+	if (file.held) return 'held';
+	const state = file.uploadState ?? file.status;
+	return state === 'conflict' && inPullRequest ? 'changed' : state;
+}
+
+export type DifferenceKind = 'new' | 'changed' | 'serverOnly' | 'held' | 'conflict';
+
+/** Bars of the dot screen, from the shown states of the differing files; conflicts come last (signal colour). */
+export function differenceBars(states: string[]): { kind: DifferenceKind; n: number }[] {
+	const count = (kind: DifferenceKind) => states.filter((state) => (['older', 'unverified'].includes(state) ? 'changed' : state) === kind).length;
+	return (['new', 'changed', 'serverOnly', 'held', 'conflict'] as const).map((kind) => ({ kind, n: count(kind) })).filter((bar) => bar.n > 0);
+}
+
+export type FileAction = 'upload' | 'overwrite' | 'fetch' | 'delete' | 'skip';
+
+/** One place of the action slider of a file; `tone` colours the sign only while it is chosen or hovered. */
+export interface ActionSlot {
+	value: FileAction;
+	glyph: 'left' | 'right' | 'dash' | 'bang' | 'trash';
+	tone?: 'get' | 'put' | 'delete' | 'conflict';
+	label: MessageKey;
+}
+
+/**
+ * The three places of the slider: fetch on the left, skip in the middle, writing to the server on the right.
+ * An empty place means this file has no such action.
+ */
+export function actionSlots(file: { state: string; serverOnly: boolean; inPullRequest: boolean; write: boolean; fetch: boolean }):
+	[ActionSlot | null, ActionSlot, ActionSlot | null] {
+	const openConflict = file.state === 'conflict' && !file.inPullRequest;
+	// Green where the server is the only side that has the file: fetching it adds, nothing differs.
+	const fetch: ActionSlot | null = file.fetch ? {
+		value: 'fetch', glyph: 'left', tone: file.serverOnly ? 'put' : 'get',
+		label: file.inPullRequest ? 'deploy.variant.tip.fetchAgain' : 'deploy.variant.tip.fetch'
+	} : null;
+	const skip: ActionSlot = openConflict
+		? { value: 'skip', glyph: 'bang', tone: 'conflict', label: 'deploy.variant.tip.conflict' }
+		: { value: 'skip', glyph: 'dash', label: 'deploy.variant.tip.skip' };
+	let write: ActionSlot | null = null;
+	if (file.write) {
+		if (file.state === 'conflict') write = { value: 'overwrite', glyph: 'right', tone: 'delete', label: 'deploy.variant.tip.overwrite' };
+		else if (['new', 'changed', 'older'].includes(file.state)) write = { value: 'upload', glyph: 'right', tone: 'put', label: 'deploy.variant.tip.upload' };
+		else if (file.serverOnly) write = { value: 'delete', glyph: 'trash', tone: 'delete', label: 'deploy.variant.tip.delete' };
+	}
+	return [fetch, skip, write];
+}

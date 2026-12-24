@@ -327,7 +327,7 @@ test('usage page warns from 80 % of the monthly limit', async () => {
 	await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
 	await waitForStableVisuals(page);
 	const save = await page.getByTestId('assistant-save').boundingBox();
-	const bar = await page.locator('nav.fixed.bottom-0').boundingBox();
+	const bar = await page.locator('nav.phone-dock').boundingBox();
 	expect(save && bar && save.y + save.height <= bar.y, `save button ${JSON.stringify(save)} hidden by tab bar ${JSON.stringify(bar)}`).toBe(true);
 	if (SHOTS) for (const s of ['light', 'dark'] as const) {
 		await page.emulateMedia({ colorScheme: s });

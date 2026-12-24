@@ -26,7 +26,8 @@ struct ColumnController: RouteCollection {
     }
 
     @Sendable func board(_ req: Request) async throws -> BoardResponse {
-        try await ColumnService(user: try await req.requireUser(), db: req.db).board(try param(req))
+        let user = try await req.requireUser()
+        return try await ColumnService(user: user, db: req.db).board(try param(req), page: try TaskPage(req))
     }
 
     @Sendable func create(_ req: Request) async throws -> Response {

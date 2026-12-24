@@ -431,7 +431,7 @@ components:
                 properties:
                   id:
                     type: string
-                    enum: [greeting, openTasks, projects, utilization, flow, dueThisWeek, activity, nextDone]
+                    enum: [greeting, openTasks, projects, forYou, utilization, flow, dueThisWeek, activity, nextDone]
                     description: Jede ID höchstens einmal; die Reihenfolge der Liste ist die Anzeigereihenfolge. Fehlende IDs ergänzt der Client mit Standardwerten.
                   visible:
                     type: boolean
@@ -445,7 +445,7 @@ components:
           properties:
             colorScheme:
               type: string
-              enum: [system, light, dark]
+              enum: [system, light, cream, dark]
             accent:
               type: string
               enum: [blue, teal, violet, green, orange, pink, graphite, indigo, navy, purple, magenta, crimson, forest, petrol, bronze, wine, slate, cocoa, olive, ocean, ink, custom]

@@ -147,7 +147,7 @@ test('Pipeline counts reported work once; Places explains why capacity is standi
 	await expect(lino.getByTestId('pipeline-count-stuck')).toHaveAttribute('data-count', '2');
 	await expect(lino.getByTestId('pipeline-count-mine')).toHaveAttribute('data-count', '1');
 	await expect(stage('work')).toContainText('Stau · 2');
-	await lino.getByRole('link', { name: 'Plätze', exact: true }).click();
+	await lino.getByTestId('pipeline-view').getByRole('link', { name: 'Jetzt', exact: true }).click();
 	await expect(lino.getByTestId('seats-summary')).toContainText('1 von 6 Plätzen frei');
 	await expect(lino.getByTestId('seats-idle-with-work')).toHaveText(
 		'1 Platz frei, obwohl 3 Karten bereit sind. Grund des Brain: Wochenziel-Bremse: nur 1,2 Konten frei, das Brain hält einen Platz zurück.'
@@ -209,7 +209,7 @@ test('"Deine Aufträge ans Brain": overdue on top and red, then questions, open,
 	await expect(rows.nth(2).getByTestId('brain-order-question')).toHaveText('Das Brain fragt: Auch erledigte Karten zeigen?');
 	await expect(rows.nth(3).getByTestId('brain-order-deadline')).toHaveCount(0);
 	await expect(rows.nth(3)).toContainText('ohne Frist');
-	await expect(rows.nth(0).getByTestId('brain-order-deadline')).toHaveClass(/text-red-700/);
+	await expect(rows.nth(0).getByTestId('brain-order-deadline')).toHaveClass(/text-destructive/);
 
 	await expect(section.getByTestId('brain-orders-done')).toHaveCount(0);
 	await section.getByTestId('brain-orders-toggle-done').click();

@@ -1,6 +1,8 @@
 import { ApiError } from './api.js';
 import { auth } from './auth.svelte.js';
 import { describeError } from './errors.js';
+import { t } from './i18n/index.js';
+import { previewText } from './previewText.js';
 
 class Notice {
 	text = $state<string | null>(null);
@@ -32,6 +34,17 @@ export async function attempt(action: () => Promise<unknown>, refresh?: () => Pr
  */
 export function attemptLoad(load: () => Promise<unknown>): Promise<boolean> {
 	return run(load);
+}
+
+/**
+ * `attempt` for an answer to a question: a refusal names the answer and the question, because the person may already be on
+ * another page and the text they typed is gone with the card (card 2ECC9F8C).
+ */
+export async function attemptAnswer(question: string, answer: string, send: () => Promise<unknown>): Promise<boolean> {
+	const ok = await attempt(send);
+	const short = previewText(question);
+	if (!ok && notice.text) notice.text = t('settle.answerNotSaved', { answer, question: short.length > 80 ? `${short.slice(0, 79)}…` : short, reason: notice.text });
+	return ok;
 }
 
 async function run(action: () => Promise<unknown>, refresh?: () => Promise<unknown>): Promise<boolean> {

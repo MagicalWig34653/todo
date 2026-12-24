@@ -10,8 +10,10 @@
 		children,
 		testid,
 		disabled = false,
+		loading = false,
 		title,
-		pressed
+		pressed,
+		state
 	}: {
 		onclick: () => void;
 		danger?: boolean;
@@ -19,6 +21,10 @@
 		children: Snippet;
 		testid?: string;
 		disabled?: boolean;
+		/** Waiting for the action of this row. */
+		loading?: boolean;
+		/** Shows hover, press or focus without a pointer (component catalog). */
+		state?: 'hover' | 'pressed' | 'focus';
 		title?: string;
 		/** A choice of a group (status): named as pressed for screen readers and marked with a check, not only by colour. */
 		pressed?: boolean;
@@ -27,17 +33,20 @@
 
 <button
 	type="button"
-	{disabled}
+	disabled={disabled || loading}
+	aria-busy={loading || undefined}
+	data-state={state}
 	{title}
 	aria-pressed={pressed}
 	data-testid={testid}
 	class={cn(
-		'flex min-h-9 w-full items-center gap-2 rounded-lg px-2.5 text-left text-sm transition-colors hover:bg-accent disabled:opacity-50',
+		'tactile-flat flex min-h-9 w-full items-center gap-2 rounded-lg px-2.5 text-left text-sm hover:bg-accent data-[state=hover]:bg-accent disabled:opacity-50',
 		danger && 'text-destructive',
 		active && 'bg-muted font-medium'
 	)}
 	{onclick}
 >
 	{@render children()}
-	{#if pressed}<Check class="text-ui-accent ml-auto size-4" aria-hidden="true" />{/if}
+	{#if loading}<i class="busy-dot ml-auto size-1.5 rounded-full bg-current" aria-hidden="true"></i>{/if}
+	{#if pressed}<Check class="text-foreground ml-auto size-4" aria-hidden="true" />{/if}
 </button>

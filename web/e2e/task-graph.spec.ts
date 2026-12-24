@@ -1,6 +1,7 @@
 import { expect, test, type Page } from './support/systemprotokolle';
 import { createHash } from 'node:crypto';
 import { signedInPage } from './support/session';
+import { openView } from './support/project';
 import { mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -91,8 +92,7 @@ test.afterAll(async () => {
 
 test('the view switcher opens the graph and the URL is shareable', async () => {
 	await page.goto(`/project/${ids.project}`);
-	await page.getByTestId('display-menu').click();
-	await page.getByTestId('view-graph').click();
+	await openView(page, 'graph');
 	await expect(page.getByTestId('task-graph')).toBeVisible();
 	await expect(page).toHaveURL(new RegExp(`/project/${ids.project}/graph$`));
 	await page.reload();
@@ -173,7 +173,7 @@ test('builds are square pills next to the milestone tag, with tooltip and access
 			const rgb = (css: string) => { probe.clearRect(0, 0, 1, 1); probe.fillStyle = '#000'; probe.fillStyle = css; probe.fillRect(0, 0, 1, 1); return Array.from(probe.getImageData(0, 0, 1, 1).data); };
 			const fg = rgb(getComputedStyle(el).color).slice(0, 3);
 			const bgc = rgb(getComputedStyle(el).backgroundColor);
-			const page = rgb(getComputedStyle(document.body).backgroundColor).slice(0, 3);
+			const page = rgb(getComputedStyle(document.documentElement).getPropertyValue('--device-bottom')).slice(0, 3);
 			const a = bgc[3] / 255;
 			const bg = [0, 1, 2].map((i) => bgc[i] * a + page[i] * (1 - a));
 			const [l1, l2] = [lum(fg), lum(bg)].sort((x, y) => y - x);

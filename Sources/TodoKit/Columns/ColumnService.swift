@@ -43,24 +43,46 @@ struct ColumnService: Sendable {
         return try await q.sort(\.$boardPosition).sort(\.$id).all()
     }
 
-    func board(_ projectID: UUID) async throws -> BoardResponse {
+    func board(_ projectID: UUID, page: TaskPage = TaskPage()) async throws -> BoardResponse {
         _ = try await access.project(projectID, role: .read)
         let cols = try await columns(of: projectID)
-        let all = try await TodoTask.query(on: db).filter(\.$projectID == projectID).all()
+        // With `doneLimit`, finished tasks that are not shown are never loaded: per column a count and the last changed rows.
+        var doneTotals: [UUID?: Int] = [:]
+        let ofProject = TodoTask.query(on: db).filter(\.$projectID == projectID)
+        var all: [TodoTask]
+        if let limit = page.doneLimit {
+            all = try await ofProject.copy().filter(\.$status != "done").all()
+            let finished = ofProject.filter(\.$status == "done")
+            // Without own columns the finished cards form one list.
+            let lists: [UUID??] = cols.isEmpty ? [nil] : try cols.map { .some(try $0.requireID()) } + [.some(nil)]
+            for list in lists {
+                var query = finished.copy()
+                if let column = list {
+                    query = column.map { query.filter(\.$columnID == $0) } ?? query.filter(\.$columnID == .null)
+                }
+                let total = try await query.copy().count()
+                doneTotals[list ?? nil] = total
+                if total > 0, limit > 0 { all += try await query.sort(\.$updatedAt, .descending).sort(\.$id).limit(limit).all() }
+            }
+        } else {
+            all = try await ofProject.all()
+        }
         let planning = Dictionary(uniqueKeysWithValues: try await TaskPlanning.query(on: db)
             .filter(\.$id ~~ all.map { try $0.requireID() }).all().map { (try $0.requireID(), $0) })
         func dto(_ t: TodoTask) throws -> TaskDTO {
-            var d = try TaskDTO(t); d.planning = TaskPlanningSummary(planning[d.id]); return d
+            var d = try TaskDTO(t, compact: page.compact, excerpt: page.excerpt); d.planning = TaskPlanningSummary(planning[d.id]); return d
         }
+        func doneTotal(_ column: UUID?) -> Int? { page.doneLimit == nil ? nil : doneTotals[column] ?? 0 }
         if cols.isEmpty {
             let ordered = try all.sorted {
                 let a = planning[try $0.requireID()]?.position ?? 0, b = planning[try $1.requireID()]?.position ?? 0
                 return a == b ? $0.id!.uuidString < $1.id!.uuidString : a < b
             }
             let virtual = try ["open", "in_progress", "in_review", "done"].enumerated().map { (i, key) in
-                BoardColumn(id: nil, key: key, name: ["open": "Offen", "in_progress": "In Arbeit", "in_review": "In Prüfung", "done": "Erledigt"][key]!,
-                    color: nil, isDone: key == "done", position: i, version: nil,
-                    tasks: try ordered.filter { $0.status == key }.map(dto))
+                let shown = ordered.filter { $0.status == key }
+                return BoardColumn(id: nil, key: key, name: ["open": "Offen", "in_progress": "In Arbeit", "in_review": "In Prüfung", "done": "Erledigt"][key]!,
+                    color: nil, isDone: key == "done", position: i, version: nil, tasks: try shown.map(dto),
+                    doneTotal: key == "done" ? doneTotal(nil) : nil)
             }
             return BoardResponse(projectID: projectID, mode: "status", columns: virtual, unassigned: [])
         }
@@ -70,10 +92,11 @@ struct ColumnService: Sendable {
             }
         }
         let result = try cols.map { c in
-            BoardColumn(id: try c.requireID(), key: nil, name: c.name, color: c.color, isDone: c.isDone, position: c.position,
-                version: c.version, tasks: try ordered(c.id).map(dto))
+            return BoardColumn(id: try c.requireID(), key: nil, name: c.name, color: c.color, isDone: c.isDone, position: c.position,
+                version: c.version, tasks: try ordered(c.id).map(dto), doneTotal: doneTotal(c.id))
         }
-        return BoardResponse(projectID: projectID, mode: "columns", columns: result, unassigned: try ordered(nil).map(dto))
+        return BoardResponse(projectID: projectID, mode: "columns", columns: result, unassigned: try ordered(nil).map(dto),
+            unassignedDoneTotal: doneTotal(nil))
     }
 
     // MARK: Column writes

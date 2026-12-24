@@ -19,13 +19,18 @@ on:
         description: Only these entries (spec:browser, space separated; repeat one to loop it), empty for the full list
         default: ''
         required: false
+      web:
+        description: Which PWA to test, the one in the image or one built from the chosen branch (before it is merged)
+        type: choice
+        options: [image, branch]
+        default: image
 
 permissions:
   contents: read
   packages: read
 
 concurrency:
-  group: e2e-${{ github.event.workflow_run.head_sha || github.ref }}
+  group: e2e-${{ github.event.workflow_run.head_sha || (inputs.web == 'branch' && github.run_id) || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -34,7 +39,8 @@ jobs:
     # A dry run of Docker publish (workflow_dispatch) pushes no tag, so there is no sha- image to test.
     if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    # The full list takes more than an hour; 60 minutes cut off the last specs of every run.
+    timeout-minutes: 100
     env:
       HEAD_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
     steps:
@@ -62,6 +68,12 @@ jobs:
       - name: Install web dependencies
         working-directory: web
         run: npm ci
+      - name: Build the PWA of this branch
+        if: inputs.web == 'branch'
+        working-directory: web
+        run: |
+          npm run build
+          echo "E2E_WEB_ROOT=$PWD/build" >> "$GITHUB_ENV"
       - uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
         with:
           path: ~/.cache/ms-playwright
@@ -72,9 +84,19 @@ jobs:
       - name: Run the specs (fresh database per spec and browser)
         env:
           SPECS: ${{ inputs.specs }}
+          E2E_PICTURES: ${{ runner.temp }}/pictures
         run: |
           # shellcheck disable=SC2086  # SPECS splits into one entry per word; empty runs the full list
           scripts/e2e-ci.sh "$IMAGE" $SPECS
+      - name: Keep the pictures the specs took
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: playwright-pictures
+          path: ${{ runner.temp }}/pictures
+          if-no-files-found: ignore
+          retention-days: 3
       - name: Deploy tab against disposable SFTP and PHP servers
         if: inputs.specs == ''
         run: E2E_IMAGE="$IMAGE" scripts/deploy-variant-a-e2e.sh

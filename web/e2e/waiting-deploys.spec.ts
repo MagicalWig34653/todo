@@ -72,7 +72,7 @@ async function shots(name: string, show?: () => ReturnType<typeof entry>) {
 			else await expect(page.locator('html')).not.toHaveClass(/\bdark\b/);
 			if (show) await show().evaluate((e) => e.scrollIntoView({ block: 'center' }));
 			await waitForStableVisuals(page);
-			background[mode] = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+			background[mode] = await page.evaluate(() => [document.documentElement, document.body].map((el) => getComputedStyle(el).backgroundColor).join(' '));
 			if (mode === 'dark') expect(background.dark, `${name} ${width}px: dark theme not applied`).not.toBe(background.light);
 			await page.screenshot({ path: `${SHOTS}/${name}-${width}-${mode === 'light' ? 'hell' : 'dunkel'}.png` });
 			const w = await page.evaluate(() => ({ doc: document.documentElement.scrollWidth, inner: window.innerWidth }));
@@ -175,7 +175,7 @@ test('a waiting deploy shows up in Für dich, Überblick and Jetzt and in the co
 	await expect(row.locator('[data-part="deploy"]')).toContainText('3');
 	expect.soft(await page.evaluate(() => document.activeElement?.closest('[data-testid="waiting-deploys"]') ?? null)).toBeNull();
 
-	for (const [path, view, name] of [['/for-you', 'for-you', 'fuer-dich'], ['/overview', 'command-center', 'ueberblick'], ['/now', 'now-view', 'jetzt']] as const) {
+	for (const [path, view, name] of [['/for-you', 'for-you', 'fuer-dich'], ['/now', 'now-view', 'jetzt']] as const) {
 		await page.goto(path);
 		await expect(page.getByTestId(view)).toBeVisible();
 		await expect(block().getByTestId('waiting-deploy')).toHaveCount(3);
@@ -316,7 +316,7 @@ test('a prod deploy asks a second time; cancelling changes nothing', async () =>
 test('rejecting with a reason leaves a comment on the card and removes the entry', async () => {
 	test.skip(!SFTP_PORT, 'needs scripts/deploy-pwa-e2e.sh');
 	test.setTimeout(120_000);
-	await page.goto('/overview');
+	await page.goto('/for-you');
 	await entry(ids.locked).getByTestId('waiting-reject').click();
 	await expect.soft(entry(ids.locked).getByTestId('waiting-reason')).toBeFocused({ timeout: 2000 });
 	await entry(ids.locked).getByTestId('waiting-reject-form').getByTestId('waiting-cancel').click();

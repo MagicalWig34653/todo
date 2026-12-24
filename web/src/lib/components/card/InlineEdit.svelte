@@ -8,6 +8,7 @@
 </script>
 
 <script lang="ts">
+	import { Textarea } from '#lib/components/ui/textarea/index.js';
 	import { tick, untrack } from 'svelte';
 	import { api, type Task } from '#lib/api.js';
 	import { t } from '#lib/i18n/index.js';
@@ -33,11 +34,13 @@
 	let box = $state<HTMLTextAreaElement | null>(null);
 	let saving = false;
 
-	// Follow the stored value (live refresh) unless the person is typing.
+	// Follow the stored value (live refresh) unless the person is typing: a focused field nobody has typed in follows too.
+	let followed = '';
 	$effect(() => {
 		const v = stored;
 		untrack(() => {
-			if (!focused && !editing) draft = v;
+			if (!editing && (!focused || draft === followed)) draft = v;
+			followed = v;
 		});
 	});
 
@@ -93,30 +96,32 @@
 </script>
 
 {#if field === 'title'}
-	<textarea
+	<Textarea
 		bind:value={draft}
-		rows="1"
-		class="field-sizing-content hover:bg-accent focus:bg-background focus:border-input w-full min-w-0 resize-none rounded-lg border border-transparent px-2 py-1 text-2xl leading-tight font-semibold tracking-tight [overflow-wrap:anywhere] outline-none focus-visible:ring-2 focus-visible:ring-ring/40 md:text-[1.7rem]"
+		rows={1}
+		class="field-sizing-content min-h-0 min-w-0 resize-none bg-transparent! px-2 py-1 !text-[1.75rem] leading-tight font-normal tracking-tight shadow-none! [overflow-wrap:anywhere] hover:bg-accent! focus:bg-background! md:!text-[2.125rem]"
 		aria-label={t('card.title.edit')}
 		readonly={!editable}
 		data-testid="card-title"
 		onfocus={() => (focused = true)}
 		onblur={commit}
 		onkeydown={keydown}
-	></textarea>
+	/>
 {:else if editing}
-	<textarea
-		bind:this={box}
+	<Textarea
+		{@attach (node: HTMLTextAreaElement) => {
+			box = node;
+		}}
 		bind:value={draft}
-		rows="4"
-		class="field-sizing-content border-input bg-background focus-visible:border-ring min-h-24 w-full shrink-0 resize-y rounded-lg border px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+		rows={4}
+		class="field-sizing-content min-h-24 shrink-0 resize-y"
 		placeholder={t('card.description.placeholder')}
 		aria-label={t('card.description.edit')}
 		data-testid="card-description-input"
 		onfocus={() => (focused = true)}
 		onblur={commit}
 		onkeydown={keydown}
-	></textarea>
+	/>
 	<p class="text-muted-foreground text-xs">{t('card.description.hint')}</p>
 {:else}
 	<!-- svelte-ignore a11y_no_noninteractive_tabindex -->

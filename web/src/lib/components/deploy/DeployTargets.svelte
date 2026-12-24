@@ -26,6 +26,7 @@
 	} from '#lib/deploy.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
+	import { Card } from '#lib/components/ui/card/index.js';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { Select } from '#lib/components/ui/select/index.js';
@@ -193,7 +194,7 @@
 
 <div class="flex min-w-0 flex-col gap-4" data-testid="deploy-targets">
 	{#if status === 'loading'}
-		<p class="text-muted-foreground min-h-16 text-sm" role="status">{t('deploy.loading')}</p>
+		<Card loading aria-label={t('deploy.loading')} />
 	{:else if status === 'failed'}
 		<div class="flex flex-wrap items-center gap-2" role="alert">
 			<span>{t('deploy.loadFailed')}</span>
@@ -348,20 +349,20 @@
 		<p class="text-muted-foreground text-sm">{t('deploy.intro')}</p>
 		<p class="text-muted-foreground text-xs">{t('deploy.agentsNote')}</p>
 		{#if !canManage}
-			<p class="bg-muted/60 rounded-xl border p-3 text-sm" data-testid="deploy-readonly">{t('deploy.readonly')} {t('deploy.deployRight')}</p>
+			<p class="surface-well rounded-2xl p-3 text-sm" data-testid="deploy-readonly">{t('deploy.readonly')} {t('deploy.deployRight')}</p>
 		{/if}
 
 		{#if targets.length === 0}
-			<p class="text-muted-foreground rounded-xl border border-dashed p-4 text-center text-sm" data-testid="deploy-empty">{t('deploy.empty')}</p>
+			<p class="surface-well text-muted-foreground rounded-2xl p-5 text-center text-sm" data-testid="deploy-empty">{t('deploy.empty')}</p>
 		{:else}
-			<ul class="flex flex-col divide-y rounded-xl border" aria-label={t('deploy.title')}>
+			<ul class="flex flex-col gap-3" aria-label={t('deploy.title')}>
 				{#each targets as target (target.id)}
 					{@const offer = tested?.id === target.id ? tested.result?.offeredHostKey : undefined}
-					<li class="flex min-w-0 flex-col gap-2 px-3 py-3" data-testid="deploy-target" data-target-id={target.id}>
+					<li class="surface-module flex min-w-0 flex-col gap-2 rounded-2xl p-4" data-testid="deploy-target" data-target-id={target.id}>
 						<div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
 							<Server class="text-muted-foreground size-4 shrink-0" aria-hidden="true" />
 							<span class="min-w-0 font-medium [overflow-wrap:anywhere]" data-testid="deploy-name">{target.name}</span>
-							<Badge variant={target.stage === 'prod' ? 'warning' : 'accent'} data-testid="deploy-stage">{stageLabel(target.stage)}</Badge>
+							<Badge variant={target.stage === 'prod' ? 'warning' : 'outline'} data-testid="deploy-stage">{stageLabel(target.stage)}</Badge>
 							<Badge variant="outline" data-testid="deploy-protocol">{protocolLabel(target.protocol)}</Badge>
 							{#if target.protocol === 'ftp'}
 								<Badge variant="destructive" data-testid="deploy-ftp-badge"><ShieldAlert aria-hidden="true" />{t('deploy.ftpBadge')}</Badge>
@@ -391,10 +392,10 @@
 						</div>
 
 						{#if offer?.fingerprint}
-							<div class="bg-warning-soft flex min-w-0 flex-col gap-2 rounded-lg p-3 text-sm" data-testid="deploy-hostkey-offer">
+							<div class="bg-warning-soft flex min-w-0 flex-col gap-2 rounded-xl p-3 text-sm" data-testid="deploy-hostkey-offer">
 								<p class="font-semibold">{t('deploy.hostKey.offerTitle')}</p>
 								<p>{t('deploy.hostKey.offerText', { type: offer.type ?? '?' })}</p>
-								<code class="bg-background rounded-md border px-2 py-1 font-mono text-xs [overflow-wrap:anywhere]" data-testid="deploy-fingerprint">{offer.fingerprint}</code>
+								<code class="surface-well rounded-md px-2 py-1 font-mono text-xs [overflow-wrap:anywhere]" data-testid="deploy-fingerprint">{offer.fingerprint}</code>
 								{#if canManage}
 									<div>
 										<Button size="sm" class="aria-disabled:opacity-60" aria-disabled={confirming} data-testid="deploy-hostkey-confirm" onclick={() => void confirmKey(target, offer.fingerprint ?? '')}>{confirming ? t('deploy.hostKey.confirming') : t('deploy.hostKey.confirm')}</Button>
@@ -412,7 +413,7 @@
 						{/if}
 
 						{#if deleting?.id === target.id}
-							<div class="border-destructive/40 flex min-w-0 flex-col gap-2 rounded-lg border p-3 text-sm" role="alertdialog" aria-label={t('deploy.delete')} data-testid="deploy-delete-confirm">
+							<div class="border-destructive/40 flex min-w-0 flex-col gap-2 rounded-2xl border p-3 text-sm" role="alertdialog" aria-label={t('deploy.delete')} data-testid="deploy-delete-confirm">
 								<p class="[overflow-wrap:anywhere]">{t('deploy.deleteConfirm', { name: target.name })}</p>
 								{#if deleteError}<p class="text-destructive font-medium" role="alert">{deleteError}</p>{/if}
 								<div class="flex flex-wrap gap-2">

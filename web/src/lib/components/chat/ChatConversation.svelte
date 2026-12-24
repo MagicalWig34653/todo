@@ -50,7 +50,7 @@
 		if (taskID) return;
 		const items = (await api.feed({ projectID: project.id, limit: 50 })).items.filter((e) => ['review.requested', 'question.asked', 'task.status_changed'].includes(e.kind));
 		if (items.some((e) => e.kind === 'task.status_changed')) {
-			const done = new Set((await api.listTasks(project.id)).filter((x) => x.status === 'done').map((x) => x.id));
+			const done = new Set((await api.listTasks(project.id, false, { compact: true })).filter((x) => x.status === 'done').map((x) => x.id));
 			if (!sameList([...done], [...doneTasks])) doneTasks = done;
 		}
 		if (!sameList(items, events)) events = items;
@@ -173,10 +173,10 @@
 <div class="flex h-full min-h-0 flex-col" data-testid="chat-conversation" data-thread={thread.key}>
 	<header class="flex items-center gap-2 border-b px-3 py-2.5">
 		{#if onback}
-			<button type="button" class="hover:bg-accent focus-visible:ring-ring/60 -ml-1 min-h-11 shrink-0 rounded-lg px-2 text-sm font-medium outline-none focus-visible:ring-2" aria-label={t('chat.backLabel')} data-testid="chat-back" onclick={onback}>{t('chat.back')}</button>
+			<Button variant="ghost" class="-ml-1 min-h-11 shrink-0 px-2 font-medium" aria-label={t('chat.backLabel')} data-testid="chat-back" onclick={onback}>{t('chat.back')}</Button>
 		{/if}
 		<div class="min-w-0 flex-1">
-			<h3 class="truncate text-base font-bold" data-testid="chat-title">{title}</h3>
+			<h3 class="truncate text-lg font-medium" data-testid="chat-title">{title}</h3>
 			<p class="text-muted-foreground truncate text-xs">{sub}</p>
 		</div>
 		{#if taskID}<Button variant="outline" size="sm" data-testid="chat-open-card" onclick={openCard}>{t('chat.openCard')}</Button>{/if}
@@ -207,7 +207,7 @@
 			{:else}
 				{@const m = entry.message}
 				{@const mine = m.authorID === selfID && m.authorKind === 'person'}
-				<div class={['flex max-w-[85%] flex-col gap-0.5 rounded-2xl px-3 py-2', mine ? 'bg-ui-accent-soft self-end' : 'bg-muted self-start']} data-testid="chat-message" data-mine={mine}>
+				<div class={['flex max-w-[85%] flex-col gap-0.5 rounded-2xl px-3 py-2', mine ? 'surface-well self-end' : 'surface-module self-start']} data-testid="chat-message" data-mine={mine}>
 					<span class="text-muted-foreground text-xs font-semibold" data-testid="chat-author">{senderLine(m, selfName, chatTime(m.createdAt))}</span>
 					<ChatBody body={m.body} />
 				</div>
@@ -218,13 +218,13 @@
 		{/each}
 		{#each outbox as o (o.id)}
 			<div class="flex max-w-[85%] flex-col gap-1 self-end" data-testid="chat-outgoing" data-state={o.state}>
-				<div class="bg-ui-accent-soft rounded-2xl px-3 py-2"><ChatBody body={o.text} /></div>
+				<div class="surface-well rounded-2xl px-3 py-2"><ChatBody body={o.text} /></div>
 				{#if o.state === 'waiting'}
 					<p class="text-muted-foreground text-xs" role="status">{t('chat.waiting')}</p>
 				{:else if o.state === 'sending'}
 					<p class="text-muted-foreground text-xs" role="status">{t('chat.sending')}</p>
 				{:else}
-					<div class="border-destructive/40 text-foreground flex flex-wrap items-center gap-2 rounded-lg border px-2 py-1.5 text-xs" role="alert">
+					<div class="bg-destructive/10 text-foreground flex flex-wrap items-center gap-2 rounded-lg px-2 py-1.5 text-xs" role="alert">
 						<span>{o.state === 'rejected' ? t('chat.rejected', { reason: o.reason ?? '' }) : t('chat.failed')}</span>
 						{#if o.state === 'failed'}<Button size="xs" variant="outline" data-testid="chat-resend" onclick={() => deliver(o)}>{t('chat.resend')}</Button>{/if}
 						<Button size="xs" variant="ghost" data-testid="chat-discard" onclick={() => discard(o)}>{t('chat.discard')}</Button>
@@ -239,7 +239,7 @@
 
 	<div class="border-t p-3 pb-[max(0.75rem,var(--safe-bottom))]">
 		{#if hint}
-			<div class="bg-muted/60 flex flex-col items-start gap-2 rounded-xl p-3 text-sm">
+			<div class="surface-well flex flex-col items-start gap-2 rounded-xl p-3 text-sm">
 				<p data-testid="chat-hint">{hint}</p>
 				{#if ask}
 					{#if alreadyAsked && (alreadyAsked === 'edit' || alreadyAsked === ask)}
@@ -257,7 +257,7 @@
 				label={t(thread.kind === 'card' ? 'chat.fieldLabel.card' : 'chat.fieldLabel.project')}
 				hint={t(thread.kind === 'card' ? 'chat.fieldHint.card' : 'chat.fieldHint.project')}
 				onsend={send}
-				loadCards={async () => (await api.listTasks(project.id)).map((x) => ({ id: x.id, title: x.title }))}
+				loadCards={async () => (await api.listTasks(project.id, false, { compact: true })).map((x) => ({ id: x.id, title: x.title }))}
 				loadPeople={async () => {
 					await directory.load(project.id);
 					return directory.people(project.id);

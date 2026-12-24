@@ -17,11 +17,11 @@
 
 	const view = $derived(ordersView(orders, ref));
 	let showDone = $state(false);
-	const red = 'border-red-700/40 bg-red-700/10 text-red-700 dark:border-red-300/40 dark:bg-red-400/15 dark:text-red-300';
-	const chip = 'inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium';
+	const red = 'border-destructive/40 bg-destructive/10 text-destructive';
+	const chip = 'inline-flex items-center gap-1 rounded-tag border px-2 py-0.5 text-xs font-medium';
 	const statusChip = (r: OrderRow) =>
 		r.order.status === 'question'
-			? 'border-ui-accent bg-ui-accent-soft text-ui-accent-ink font-semibold'
+			? 'border-signal bg-signal text-signal-ink font-semibold'
 			: r.order.status === 'done'
 				? 'bg-success-soft text-success border-success/40'
 				: r.order.status === 'assigned'
@@ -31,7 +31,7 @@
 
 {#snippet row(r: OrderRow)}
 	<li
-		class={['flex min-w-0 flex-col gap-1.5 px-3.5 py-3', r.overdue && 'border-l-4 border-l-red-700 bg-red-700/5 dark:border-l-red-300 dark:bg-red-400/10']}
+		class={['flex min-w-0 flex-col gap-1.5 px-3.5 py-3', r.overdue && 'bg-destructive/10']}
 		data-testid="brain-order"
 		data-order={r.order.id}
 		data-status={r.order.status}
@@ -57,11 +57,8 @@
 			{/if}
 			{#if r.order.card?.trim()}
 				{#if r.order.taskID}
-					<button
-						type="button"
-						class="text-ui-accent-ink focus-visible:ring-ui-accent-ink max-menu:min-h-11 inline-flex min-h-6 max-w-full items-center rounded text-left text-xs font-medium underline underline-offset-2 outline-none focus-visible:ring-2 [overflow-wrap:anywhere]"
-						onclick={() => cardDetail.open({ type: 'task', id: r.order.taskID! })}
-						data-testid="brain-order-card">{t('seats.openCard', { title: r.order.card.trim() })}</button
+					<Button variant="link" class="h-auto min-h-6 max-w-full justify-start px-0 text-left underline underline-offset-2 whitespace-normal [overflow-wrap:anywhere] max-menu:min-h-11 text-xs" onclick={() => cardDetail.open({ type: 'task', id: r.order.taskID! })} data-testid="brain-order-card"
+						>{t('seats.openCard', { title: r.order.card.trim() })}</Button
 					>
 				{:else}
 					<span class="text-muted-foreground [overflow-wrap:anywhere]" data-testid="brain-order-card">{r.order.card.trim()}</span>
@@ -78,12 +75,7 @@
 				{/if}
 				<!-- Where to answer (Abnahme R2 N3): straight to the question, like "Wartet auf dich" on a tile. -->
 				{#if r.order.questionID}
-					<button
-						type="button"
-						class="text-ui-accent-ink focus-visible:ring-ui-accent-ink max-menu:min-h-11 inline-flex min-h-6 items-center rounded text-sm font-semibold underline underline-offset-2 outline-none focus-visible:ring-2"
-						onclick={() => cardDetail.open({ type: 'question', id: r.order.questionID! })}
-						data-testid="brain-order-answer">{t('seats.orders.answer')}</button
-					>
+					<Button variant="outline" size="sm" class="max-menu:h-11" onclick={() => cardDetail.open({ type: 'question', id: r.order.questionID! })} data-testid="brain-order-answer">{t('seats.orders.answer')}</Button>
 				{/if}
 			</div>
 		{/if}
@@ -101,7 +93,7 @@
 			{/if}
 		</h3>
 		{#if view.active.length > 0}
-			<ul class="bg-card shadow-card divide-y overflow-hidden rounded-xl border" data-testid="brain-orders-active">
+			<ul class="surface-module divide-y overflow-hidden rounded-2xl" data-testid="brain-orders-active">
 				{#each view.active as r (r.order.id)}{@render row(r)}{/each}
 			</ul>
 		{:else}
@@ -112,7 +104,7 @@
 				{showDone ? t('seats.orders.hideDone') : view.done.length === 1 ? t('seats.orders.showDoneOne') : t('seats.orders.showDone', { count: view.done.length })}
 			</Button>
 			{#if showDone}
-				<ul class="bg-card divide-y overflow-hidden rounded-xl border" data-testid="brain-orders-done">
+				<ul class="surface-well divide-y overflow-hidden rounded-2xl" data-testid="brain-orders-done">
 					{#each view.done as r (r.order.id)}{@render row(r)}{/each}
 				</ul>
 			{/if}

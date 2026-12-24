@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { Input } from '#lib/components/ui/input/index.js';
 	import { onMount, tick, untrack } from 'svelte';
 	import { api, type Comment, type CommentThread } from '#lib/api.js';
 	import Timestamp from './Timestamp.svelte';
@@ -178,10 +179,10 @@
 		<Avatar name={initials} class="mt-0.5 size-9 text-xs ring-0" />
 		<ChatField bind:value={body} placeholder={t('card.comment.placeholder')} label={t('comments.new')} sendLabel={t('comments.add')} busy={sending} onsend={() => add(new Event('submit'))} sendTestid="comment-send">
 			{#snippet actions()}
-				<input bind:this={fileInput} type="file" class="sr-only" tabindex="-1" aria-hidden="true" accept="image/png,image/jpeg,image/webp,application/pdf" data-testid="comment-file" onchange={attach} />
-				<button type="button" class="text-muted-foreground hover:bg-accent hover:text-foreground hit-area relative inline-flex size-9 shrink-0 items-center justify-center rounded-full disabled:opacity-50" aria-label={t('card.comment.attach')} title={t('card.comment.attach')} disabled={attaching} onclick={() => fileInput?.click()}>
+				<Input {@attach (node: HTMLInputElement) => { fileInput = node; }} bind:value={() => '', () => {}} type="file" class="hidden" tabindex={-1} aria-hidden="true" accept="image/png,image/jpeg,image/webp,application/pdf" data-testid="comment-file" onchange={attach} />
+				<Button variant="ghost" size="icon" class="text-muted-foreground hit-area rounded-full" aria-label={t('card.comment.attach')} title={t('card.comment.attach')} disabled={attaching} onclick={() => fileInput?.click()}>
 					<Paperclip class="size-4.5" aria-hidden="true" />
-				</button>
+				</Button>
 			{/snippet}
 		</ChatField>
 	</form>
@@ -216,18 +217,18 @@
 					{#if c.kind === 'attachment' && c.attachments?.length}
 						<div class="flex flex-col gap-1" data-testid="comment-attachment">
 							{#each c.attachments as a (a.id)}
-								<button type="button" onclick={() => (viewing = a)} aria-label={`${t('files.view')}: ${a.filename}`} class="text-start rounded-2xl text-sm [overflow-wrap:anywhere] {mine ? 'bg-ui-accent text-ui-accent-foreground rounded-br-md' : 'bg-muted rounded-bl-md'} flex items-center gap-2 overflow-hidden p-1.5 pe-3">
+								<Button variant="ghost" onclick={() => (viewing = a)} aria-label={`${t('files.view')}: ${a.filename}`} class={['h-auto max-w-full shrink justify-start gap-2 overflow-hidden rounded-2xl p-1.5 pe-3 text-start font-medium whitespace-normal [overflow-wrap:anywhere]', mine ? 'bg-primary text-primary-foreground hover:bg-primary hover:text-primary-foreground rounded-br-md' : 'surface-module rounded-bl-md'].join(' ')}>
 									{#if a.mediaType.startsWith('image/')}
-										<img src={api.attachmentPreviewURL(a.id)} alt={a.filename} loading="lazy" class="size-16 shrink-0 rounded-lg object-cover" />
+										<img src={api.attachmentThumbURL(a.id)} alt={a.filename} loading="lazy" class="size-16 shrink-0 rounded-lg object-cover" />
 									{:else}
 										<Paperclip class="size-4 shrink-0" aria-hidden="true" />
 									{/if}
-									<span>{a.filename}</span>
-								</button>
+									<span class="min-w-0">{a.filename}</span>
+								</Button>
 							{/each}
 						</div>
 					{:else}
-						<p class="rounded-2xl px-3.5 py-2 text-sm [overflow-wrap:anywhere] whitespace-pre-wrap {mine ? 'bg-ui-accent text-ui-accent-foreground rounded-br-md' : agent ? 'bg-ui-accent-soft rounded-bl-md' : 'bg-muted rounded-bl-md'}">{c.body}</p>
+						<p class="rounded-2xl px-3.5 py-2 text-sm [overflow-wrap:anywhere] whitespace-pre-wrap {mine ? 'bg-primary text-primary-foreground rounded-br-md' : agent ? 'surface-module rounded-bl-md' : 'surface-well rounded-bl-md'}">{c.body}</p>
 					{/if}
 					{#if assistantNote(c)}<span class="text-muted-foreground text-xs" data-testid="comment-assistant-state">{t(assistantNote(c)!)}</span>{/if}
 					<ReactionMarks reactions={c.reactions} mineID={auth.user?.id} ontoggle={readOnlyReason ? undefined : (kind, on) => react(c, kind, on)} />
@@ -246,9 +247,9 @@
 {#if chat}
 	<div class="flex flex-col gap-2">
 		{#if !loaded}
-			<div class="bg-muted/60 h-16 animate-pulse rounded-md" role="status" aria-label={t('common.loading')} data-testid="comments-loading"></div>
+			<div class="surface-well h-16 animate-pulse rounded-2xl" role="status" aria-label={t('common.loading')} data-testid="comments-loading"></div>
 		{:else if loadFailed && items.length === 0}
-			<p class="text-destructive text-xs" role="alert" data-testid="comments-error">{t('common.loadFailed')} <button type="button" class="underline" onclick={() => attempt(load)}>{t('common.retry')}</button></p>
+			<p class="text-destructive text-xs" role="alert" data-testid="comments-error">{t('common.loadFailed')} <Button variant="link" size="xs" class="h-auto p-0" onclick={() => attempt(load)}>{t('common.retry')}</Button></p>
 		{:else if items.length === 0}<p class="text-muted-foreground text-xs" data-testid="comments-empty">{t(readOnlyReason ? 'card.chat.emptyRead' : 'card.chat.empty')}</p>{/if}
 		{#if items.length > 0}{@render bubbles()}{/if}
 		{@render composer()}
@@ -256,9 +257,9 @@
 {:else}
 <div class="flex flex-col gap-2">
 	{#if !loaded}
-		<div class="bg-muted/60 h-16 animate-pulse rounded-md" role="status" aria-label={t('common.loading')} data-testid="comments-loading"></div>
+		<div class="surface-well h-16 animate-pulse rounded-2xl" role="status" aria-label={t('common.loading')} data-testid="comments-loading"></div>
 	{:else if loadFailed && items.length === 0}
-		<p class="text-destructive text-xs" role="alert" data-testid="comments-error">{t('common.loadFailed')} <button type="button" class="underline" onclick={() => attempt(load)}>{t('common.retry')}</button></p>
+		<p class="text-destructive text-xs" role="alert" data-testid="comments-error">{t('common.loadFailed')} <Button variant="link" size="xs" class="h-auto p-0" onclick={() => attempt(load)}>{t('common.retry')}</Button></p>
 	{:else if items.length === 0}<p class="text-muted-foreground text-xs">{t('comments.empty')}</p>{/if}
 	<ul class="flex flex-col gap-2">
 		{#each items as c (c.id)}
@@ -282,7 +283,7 @@
 				{:else}
 					<p class="whitespace-pre-wrap">{c.body}</p>
 					{#each c.attachments ?? [] as a (a.id)}
-						<button type="button" class="text-ui-accent text-start text-sm underline" onclick={() => (viewing = a)}>{a.filename}</button>
+						<Button variant="link" size="sm" class="h-auto justify-start p-0 whitespace-normal" onclick={() => (viewing = a)}>{a.filename}</Button>
 					{/each}
 				{/if}
 			</li>

@@ -4,6 +4,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { connect, mcp } from './support/oauth';
 import { waitForStableVisuals } from './support/visuals';
+import { openView } from './support/project';
 
 // Assistant in the sidebar (chat step 10b, concept 10.4 and 10.12). Needs a fresh backend database (bootstrap happens here) WITH the assistant
 // routes of spec 10b (/v1/assistant/..., /v1/runner/assistant/...); run on its own:
@@ -185,13 +186,14 @@ test.afterAll(async () => {
 	await c?.context().close();
 });
 
-test('the switch sits under "Aufgabe erstellen" and the first call is empty with three questions and the context', async () => {
+test('the switch sits in the sidebar, the panel beside the page, and the first call is empty with three questions and the context', async () => {
 	await openPanel(a);
 	await expect(a.getByTestId('assistant-toggle')).toHaveText(/Assistent · geöffnet/);
 	await expect(a.getByTestId('assistant-toggle')).toHaveAttribute('aria-pressed', 'true');
-	const order = await a.locator('[data-testid="create-task-open"], [data-testid="assistant-toggle"]').evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')));
-	expect(order).toEqual(['create-task-open', 'assistant-toggle']);
-	expect((await panel(a).boundingBox())?.width).toBe(380);
+	// It stands beside the page, not on top of it.
+	const [page, side] = [(await a.getByTestId('page-body').boundingBox())!, (await panel(a).boundingBox())!];
+	expect(side.width).toBeGreaterThanOrEqual(360);
+	expect(side.x).toBeGreaterThanOrEqual(page.x + page.width);
 	await expect(panel(a).getByTestId('assistant-empty')).toContainText('Frag deinen Assistenten.');
 	await expect(panel(a).getByTestId('assistant-empty')).toContainText('Er ändert nichts, bevor du es bestätigst.');
 	await expect(panel(a).getByTestId('assistant-suggestion')).toHaveCount(3);
@@ -199,7 +201,7 @@ test('the switch sits under "Aufgabe erstellen" and the first call is empty with
 	await expect(panel(a).getByTestId('assistant-new')).toHaveCount(0);
 	await expect(panel(a)).toContainText('Nur du siehst dieses Gespräch.');
 	// No runner is paired yet: the line under the field says so.
-	await expect(panel(a)).toContainText('Noch kein Runner für dein Konto · Fragen warten');
+	await expect(panel(a)).toContainText('Noch kein Mac verbunden · Fragen warten.');
 	await shots(a, 'assistent-leer-ohne-runner');
 });
 
@@ -229,7 +231,7 @@ test('a paired runner without the assistant: the app says what is missing and wh
 	const [device] = ((await api(a, 'get', '/v1/agents/devices')) as { id: string; label: string; revokedAt?: string }[]).filter((d) => d.label === 'Linos MacBook Pro' && !d.revokedAt);
 
 	await openPanel(a);
-	await expect(panel(a)).toContainText('Dein Runner kann den Assistenten noch nicht · Fragen warten');
+	await expect(panel(a)).toContainText('Dein Mac kann den Assistenten noch nicht · Fragen warten.');
 	await ask(a, 'Was steht heute an?');
 	const box = panel(a).getByTestId('assistant-runner-offline');
 	await expect(box).toContainText('„Linos MacBook Pro“ ist gekoppelt, meldet den Assistenten aber nicht.');
@@ -379,51 +381,52 @@ test('the context can be detached, and the panel stays open when the view change
 	await openPanel(a);
 	await panel(a).getByTestId('assistant-context-remove').click();
 	await expect(panel(a).getByTestId('assistant-context-none')).toBeVisible();
-	await a.getByTestId('project-tab-chat').click();
+	await openView(a, 'chat');
 	await expect(panel(a)).toBeVisible();
 	await a.getByTestId('assistant-toggle').click();
 	await expect(panel(a)).toHaveCount(0);
 	await expect(a.getByTestId('assistant-toggle')).toHaveText(/^\s*Assistent\s*$/);
 });
 
-test('phone: the button in the header opens the full-screen column, "Zurück" closes it', async () => {
+test('phone: the button in the bottom bar opens the full-screen column, "Zurück" closes it', async () => {
 	await a.setViewportSize({ width: 390, height: 844 });
 	await openPanel(a, false);
 	expect((await panel(a).boundingBox())?.width).toBe(390);
 	await expect(panel(a).getByTestId('assistant-back')).toBeVisible();
 	await panel(a).getByTestId('assistant-back').click();
 	await expect(panel(a)).toHaveCount(0);
-	// Card 18ADA170 shares this header: both entries, "+" and the avatar fit with and without the project toolbar.
+	// The keys of the bottom bar: talk key, assistant, "+" and the avatar fit on every page (cards 18ADA170, EFFE3B3A).
 	for (const path of ['/', `/project/${projectID}`]) {
+		const keys = ['assistant-open-phone', 'fab', 'account-menu'];
 		await a.goto(path);
-		await expect(a.getByTestId('app-header').getByTestId('phone-entry')).toBeVisible();
+		await expect(a.getByRole('navigation', { name: 'Hauptnavigation' }).getByTestId('phone-entry')).toBeVisible();
 		for (const width of [390, 360, 320]) {
 			await a.setViewportSize({ width, height: 844 });
-			await expect(a.getByTestId('assistant-open-phone')).toHaveText('Assistent', { useInnerText: true });
-			for (const entry of [a.getByTestId('assistant-open-phone'), a.getByTestId('app-header').getByTestId('phone-entry'), a.getByTestId('fab'), a.getByTestId('account-menu')]) {
+			await expect(a.getByTestId('assistant-open-phone')).toHaveAccessibleName('Assistent');
+			for (const entry of keys.map((id) => a.getByTestId(id))) {
 				const box = (await entry.boundingBox())!;
 				expect(box.x, `${path} ${width}`).toBeGreaterThanOrEqual(0);
 				expect(box.x + box.width, `${path} ${width}`).toBeLessThanOrEqual(width);
 				expect(box.height, `${path} ${width}`).toBeGreaterThanOrEqual(32);
-				expect(box.y + box.height, `${path} ${width}`).toBeLessThanOrEqual(48);
+				expect(box.y + box.height, `${path} ${width}`).toBeLessThanOrEqual(844);
 			}
 			expect(await a.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${path} ${width}`).toBe(true);
-			if (process.env.HEADER_SHOTS) await a.screenshot({ path: `${process.env.HEADER_SHOTS}/head-${path === '/' ? 'start' : 'project'}-${width}.png`, clip: { x: 0, y: 0, width, height: 110 } });
+			if (process.env.HEADER_SHOTS) await a.screenshot({ path: `${process.env.HEADER_SHOTS}/bar-${path === '/' ? 'start' : 'project'}-${width}.png`, clip: { x: 0, y: 644, width, height: 200 } });
 		}
 	}
-	// 200 % text at 320 px: the sticky header stays one line, so the page below keeps its room.
+	// 200 % text at 320 px: the keys of the bar stay on the screen.
 	await a.setViewportSize({ width: 320, height: 640 });
 	await a.goto('/');
-	await expect(a.getByTestId('app-header').getByTestId('phone-entry')).toBeVisible();
+	await expect(a.getByRole('navigation', { name: 'Hauptnavigation' }).getByTestId('phone-entry')).toBeVisible();
 	await a.addStyleTag({ content: 'html { font-size: 200% !important; }' });
-	await expect(a.getByTestId('assistant-open-phone')).toHaveText('Assistent', { useInnerText: true });
-	expect((await a.getByTestId('app-header').boundingBox())!.height).toBeLessThanOrEqual(97);
+	await expect(a.getByTestId('assistant-open-phone')).toHaveAccessibleName('Assistent');
 	for (const id of ['assistant-open-phone', 'fab', 'account-menu']) {
 		const box = (await a.getByTestId(id).boundingBox())!;
 		expect(box.x, id).toBeGreaterThanOrEqual(0);
 		expect(box.x + box.width, id).toBeLessThanOrEqual(320);
 	}
-	expect(await a.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+	const wide = () => a.evaluate(() => (document.documentElement.scrollWidth <= innerWidth ? [] : [...document.querySelectorAll('main *')].filter((el) => el.getBoundingClientRect().right > innerWidth).slice(0, 6).map((el) => `${el.tagName} ${el.getAttribute('class')?.slice(0, 80)} ${el.textContent?.slice(0, 30)}`)));
+	expect(await wide(), 'nothing wider than the screen').toEqual([]);
 	await a.reload();
 	await a.setViewportSize({ width: 1280, height: 853 });
 });
@@ -553,7 +556,7 @@ test('the paired runner is away: "Runner nicht erreichbar", the line under the f
 	const box = panel(a).getByTestId('assistant-runner-offline');
 	await expect(box).toContainText('Runner nicht erreichbar.');
 	await expect(box).toContainText('Deine Frage ist gespeichert. Sie wird beantwortet, sobald der Runner wieder da ist.');
-	await expect(panel(a)).toContainText('Runner nicht erreichbar · Fragen warten, bis er wieder da ist');
+	await expect(panel(a)).toContainText('Dein Mac ist nicht erreichbar · Fragen warten, bis er wieder da ist');
 	await expect(panel(a)).not.toContainText('ohne Begrenzung');
 	await expect(input(a)).toHaveAttribute('placeholder', 'Weitere Frage … sie wartet mit');
 	await shots(a, 'assistent-runner-aus');

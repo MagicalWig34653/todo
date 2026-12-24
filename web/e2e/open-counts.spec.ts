@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { expect, test, type Page } from './support/systemprotokolle';
 import { signedInPage } from './support/session';
 import { waitForStableVisuals } from './support/visuals';
+import { openView } from './support/project';
 
 // Card 8250F06C: tab badge, summary line and list show the same number of open questions and reviews on every tab, also
 // for a project set to "classic" and for cards finished long ago; finishing a card withdraws its open questions.
@@ -86,19 +87,16 @@ test.afterAll(async () => {
 	await page?.context().close();
 });
 
-test('every tab shows the same numbers, on the account overview and on the project tab', async () => {
-	await page.goto('/overview');
-	await expectCounts(3, 1);
-	await shot('counts-account-questions');
+test('every tab shows the same numbers on the project tab', async () => {
 	await page.goto(`/project/${projectID}`);
-	await page.getByTestId('project-tab-overview').click();
+	await openView(page, 'overview');
 	await expectCounts(2, 1);
 });
 
 test('finishing a card withdraws its open question; the history stays readable', async () => {
 	await done(finishing);
-	await page.goto('/overview');
-	await expectCounts(2, 1);
+	await page.goto(`/project/${projectID}/overview`);
+	await expectCounts(1, 1);
 	await expect(page.getByTestId('cc-questions')).not.toContainText('Welche Farbe');
 	const ctx = await call<{ questions: { prompt: string; state: string }[] }>('get', `/v1/tasks/${finishing}/context`);
 	expect(ctx.questions.map((q) => [q.prompt, q.state])).toEqual([['Welche Farbe nehmen wir?', 'withdrawn']]);

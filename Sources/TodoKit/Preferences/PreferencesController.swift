@@ -7,8 +7,8 @@ struct AppearancePreferences: Content, Equatable {
     var accentCustomHex: String?
     var glow: String
 
-    static let defaults = AppearancePreferences(colorScheme: "system", accent: "blue", accentCustomHex: nil, glow: "subtle")
-    static let colorSchemes: Set<String> = ["system", "light", "dark"]
+    static let defaults = AppearancePreferences(colorScheme: "system", accent: "orange", accentCustomHex: nil, glow: "subtle")
+    static let colorSchemes: Set<String> = ["system", "light", "cream", "dark"]
     static let glows: Set<String> = ["off", "subtle", "medium", "strong"]
     static let accents: Set<String> = [
         "blue", "teal", "violet", "green", "orange", "pink", "graphite", "indigo", "navy", "purple", "magenta",
@@ -28,10 +28,11 @@ struct DashboardWidget: Content, Equatable {
 struct DashboardPreferences: Content, Equatable {
     var widgets: [DashboardWidget]
 
-    static let widgetIDs = ["greeting", "openTasks", "projects", "utilization", "flow", "dueThisWeek", "activity", "nextDone"]
+    static let widgetIDs = ["greeting", "openTasks", "projects", "forYou", "nextDone", "dueThisWeek", "activity", "utilization", "flow"]
     static let sizes: Set<String> = ["small", "medium", "large"]
     static let defaults = DashboardPreferences(widgets: widgetIDs.map { id in
-        DashboardWidget(id: id, visible: true, size: id == "greeting" || id == "flow" ? "large" : "small")
+        // Same order and sizes as the PWA's own defaults (web/src/lib/dashboard.ts).
+        DashboardWidget(id: id, visible: true, size: ["greeting", "openTasks", "flow"].contains(id) ? "large" : id == "projects" ? "medium" : "small")
     })
 
     /// Strict validation: known unique ids, known sizes, exact keys, at most one entry per widget.

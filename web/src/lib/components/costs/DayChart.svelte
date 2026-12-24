@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { Card } from '#lib/components/ui/card/index.js';
 	import { t } from '#lib/i18n/index.js';
 	import { PART_KEYS, formatDay, formatUSD, labelIndices, stackedBars, type PartKey, type UsageSummary } from '#lib/usage.js';
 
@@ -17,29 +18,31 @@
 	};
 </script>
 
-<section class="bg-card min-w-0 rounded-xl border p-4" aria-labelledby="costs-days-title" data-testid="costs-day-chart">
-	<h3 id="costs-days-title" class="text-base font-semibold">{t('usage.days.title')}</h3>
-	<ul class="text-muted-foreground mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[13px]" data-testid="costs-legend">
-		{#each PART_KEYS as key (key)}
-			<li class="flex items-center gap-1.5"><span class={['size-2.5 rounded-sm', FILL[key]]} aria-hidden="true"></span>{t(`usage.part.${key}`)}</li>
-		{/each}
-	</ul>
+<section class="min-w-0" aria-labelledby="costs-days-title" data-testid="costs-day-chart">
+	<Card>
+	<h3 id="costs-days-title" class="label-mono">{t('usage.days.title')}</h3>
 	<p class="sr-only">
 		{t('usage.days.summary', { from: formatDay(summary.from), until: formatDay(summary.until), total: formatUSD(summary.totalCostUSD) })}
 	</p>
 
-	<div class="mt-3" aria-hidden="true">
-		<p class="text-muted-foreground text-xs" data-tabular>{formatUSD(chart.max)}</p>
-		<div class={['border-border flex h-44 items-stretch border-y', chart.bars.length > 10 ? 'gap-0.5' : 'gap-2']}>
+	<div class="surface-screen mx-1.5 mt-4 rounded-2xl p-3">
+		<ul class="mb-2 flex text-(--screen-ink-2) flex-wrap gap-x-4 gap-y-1 text-[13px]" data-testid="costs-legend">
+			{#each PART_KEYS as key (key)}
+				<li class="flex items-center gap-1.5"><span class={['size-2.5 rounded-sm', FILL[key]]} aria-hidden="true"></span>{t(`usage.part.${key}`)}</li>
+			{/each}
+		</ul>
+		<div aria-hidden="true">
+		<p class="text-xs text-(--screen-ink-2)" data-tabular>{formatUSD(chart.max)}</p>
+		<div class={['border-(--screen-dot) flex h-44 items-stretch border-b', chart.bars.length > 10 ? 'gap-0.5' : 'gap-2']}>
 			{#each chart.bars as bar (bar.day)}
 				<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions (pointer extra; the table below is the accessible form) -->
 				<div
-					class={['flex min-w-0 flex-1 flex-col items-center justify-end rounded-sm', shown?.day === bar.day && 'bg-muted']}
+					class={['flex min-w-0 flex-1 flex-col items-center justify-end rounded-sm', shown?.day === bar.day && 'bg-(--screen-glow)']}
 					data-testid="costs-day-bar"
 					onpointerenter={() => (picked = bar.day)}
 					onclick={() => (picked = bar.day)}
 				>
-					<div class="flex w-full max-w-12 flex-col-reverse gap-0.5 overflow-hidden rounded-t" style:height="{bar.height}%">
+					<div class="dot-columns flex w-full max-w-12 flex-col-reverse overflow-hidden" style="height: {bar.height}%; height: round(up, {bar.height}%, 8px)">
 						{#each bar.parts as part (part.key)}
 							<div class={['min-h-0', FILL[part.key]]} style:flex="{part.share} 1 0%"></div>
 						{/each}
@@ -47,17 +50,18 @@
 				</div>
 			{/each}
 		</div>
-		<div class={['text-muted-foreground mt-1 flex h-4 text-xs', chart.bars.length > 10 ? 'gap-0.5' : 'gap-2']} data-tabular>
+		<div class={['text-(--screen-ink-2) mt-1 flex h-4 text-xs', chart.bars.length > 10 ? 'gap-0.5' : 'gap-2']} data-tabular>
 			{#each chart.bars as bar, i (bar.day)}
 				<span class="relative min-w-0 flex-1">
 					{#if labels.has(i)}
 						<span
-							class={['absolute whitespace-nowrap', chart.bars.length <= 7 ? 'left-1/2 -translate-x-1/2 max-sm:text-[11px]' : i === 0 ? 'left-0' : i === chart.bars.length - 1 ? 'right-0' : 'left-1/2 -translate-x-1/2']}
+							class={['absolute whitespace-nowrap', chart.bars.length <= 7 ? 'left-1/2 -translate-x-1/2 max-sm:text-xs' : i === 0 ? 'left-0' : i === chart.bars.length - 1 ? 'right-0' : 'left-1/2 -translate-x-1/2']}
 							>{bar.label}</span
 						>
 					{/if}
 				</span>
 			{/each}
+		</div>
 		</div>
 	</div>
 
@@ -94,4 +98,11 @@
 			</table>
 		</div>
 	</details>
+	</Card>
 </section>
+
+<style>
+	.dot-columns {
+		mask: radial-gradient(circle, currentcolor 3px, transparent 3.5px) bottom center / 8px 8px;
+	}
+</style>

@@ -337,12 +337,12 @@ for (const width of [320, 375]) {
 		expect(small).toEqual([]);
 		await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
 		const last = await boxOf(page.getByTestId('now-project').last());
-		// The last block ends above the bottom tab bar; the plus button sits in the header and covers nothing (UX step 1).
+		// Scrolling down folds the bar; opened again it holds the plus button and still covers nothing (card EFFE3B3A).
+		const folded = page.getByTestId('tabs-open');
+		if (await folded.isVisible()) await folded.click();
 		const bar = await boxOf(page.getByRole('navigation', { name: 'Hauptnavigation' }));
 		expect(last.y + last.height).toBeLessThanOrEqual(bar.y);
-		const fab = await boxOf(page.getByTestId('fab'));
-		const header = await boxOf(page.getByTestId('app-header'));
-		expect(fab.y + fab.height).toBeLessThanOrEqual(header.y + header.height + 1);
+		await expect(page.getByRole('navigation', { name: 'Hauptnavigation' }).getByTestId('fab')).toBeVisible();
 		await page.setViewportSize(DESKTOP);
 	});
 }
