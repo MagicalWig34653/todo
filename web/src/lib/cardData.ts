@@ -8,7 +8,8 @@ export interface LoadedCard {
 	ctx: TaskContext | null;
 	question: Question | null;
 	request: ActionRequest | null;
-	attachments: Attachment[];
+	/** Read with the card; null when that read failed (the attachment section then reads them itself). */
+	attachments: Attachment[] | null;
 }
 
 /** Last answer of each card (`viewCache`, card 0923C344): a card seen before is on screen at once. */
@@ -22,7 +23,7 @@ export async function fetchCard(c: CardRef): Promise<LoadedCard> {
 		question = await api.question(c.id);
 		taskID = question.taskID;
 	}
-	const [ctx, attachments] = await Promise.all([api.taskContext(taskID), api.listAttachments(taskID).catch(() => [] as Attachment[])]);
+	const [ctx, attachments] = await Promise.all([api.taskContext(taskID), api.listAttachments(taskID).catch(() => null)]);
 	if (question) question = ctx.questions.find((q) => q.id === question!.id) ?? question;
 	return { ctx, question, request: null, attachments };
 }

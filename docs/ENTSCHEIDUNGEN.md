@@ -1530,6 +1530,16 @@ Die Fortschrittsstriche standen unten in „Details“ und am Handy hinter „We
 - WebP wird mit libwebp dekodiert (SwiftPM `SDWebImage/libwebp-Xcode`, BSD-3), Verkleinern und JPEG wie bisher mit stb.
   Ein eigener Decoder-Bestand im Repository oder eine Systembibliothek wäre mehr Pflege. EXIF-Drehung in WebP wird nicht gelesen.
 
+## 24.12.2026: Karte per Link: jede Anfrage einmal (Karte 0192C7E4, f-f8720e5f)
+
+- Die Anhang-Kachelansicht bekommt die Liste, die das Kartenfenster ohnehin liest (`listed`), und fragt nur nach eigenem Hochladen selbst.
+- Die Projektseite fragt Aufgaben immer mit Label-Namen. Grund: Sonst lud der Wechsel zwischen Liste und Board (auch durch den Link
+  auf `/list`) Aufgaben und Board ein zweites Mal.
+- Labels und eigene Geräte, die zwei Teile derselben Karte nacheinander brauchen, werden einmal gelesen (`api.shareNext`: nur der
+  nächste Leser übernimmt die Antwort, jeder Schreibzugriff verwirft sie). Ein allgemeiner Zeit-Cache wurde verworfen, weil die
+  Live-Aktualisierung dann alte Stände zeigen könnte.
+- Messung: `web/e2e/card-open-requests.spec.ts` in der CI (PR: Release-Backend mit der PWA des Zweigs), Grenze 1 s bis Karte und Anhänge stehen.
+
 ## 23.12.2026: Auslieferung, Verbindungen und schlanke Listen (Karte 0192C7E4, f-a3a0b527)
 
 - `DB_CONNECTIONS` (Vorgabe 32 je Replikat, auf die Event-Loops verteilt, mindestens 1 je Loop). Vorher 1 je Loop (Fluent-Standard). Grund: 3 Replikate × 32 = 96 liegt unter `max_connections` 151.

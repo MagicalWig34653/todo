@@ -22,10 +22,12 @@
 
 	/** `readOnlyReason`: without edit rights the list stays, the upload is replaced by this reason. */
 	/**
+	 * `listed`: the files the surrounding card has already read. With them the section does not read on its own (card
+	 * 0192C7E4: every read of a card once); the card's next answer replaces them.
 	 * `folded`: attachment IDs shown elsewhere (by the pending review and its variants). With them the other files start folded
 	 * away under "Ältere Anhänge (n)". Equal files (same checksum) show once, and a copy of a named file counts as that file.
 	 */
-	let { taskID, onchanged, readOnlyReason, folded = [] }: { taskID: string; onchanged?: () => unknown; readOnlyReason?: string; folded?: string[] } = $props();
+	let { taskID, listed, onchanged, readOnlyReason, folded = [] }: { taskID: string; listed?: Attachment[] | null; onchanged?: () => unknown; readOnlyReason?: string; folded?: string[] } = $props();
 
 	let items = $state<Attachment[]>([]);
 	const folding = $derived(folded.length > 0);
@@ -84,15 +86,26 @@
 	$effect(() => {
 		void taskKey;
 		untrack(() => {
+			limit = TILES;
+			if (listed) return;
 			const seen = seenView<Attachment[]>(viewKey());
 			items = seen ?? [];
 			loaded = seen !== undefined;
-			limit = TILES;
 			attemptLoad(load);
+		});
+	});
+	$effect(() => {
+		const next = listed;
+		if (!next) return;
+		untrack(() => {
+			if (!sameList(items, next)) items = next;
+			loaded = true;
+			loadFailed = false;
 		});
 	});
 	onMount(() =>
 		startLiveRefresh(async () => {
+			if (listed) return;
 			const before = items;
 			const next = await api.listAttachments(taskID);
 			if (items === before && !sameList(items, next)) items = next;
