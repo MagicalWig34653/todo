@@ -33,6 +33,8 @@ Design-Bibliothek; Farben, Schrift und Bewegung nur über die gemeinsamen Variab
 | Zahlenzeilen | `stat-list` |
 | Seitenkopf | `page-header` |
 | Punktschrift mit Doppelpunkt | `dot-text` |
+| Eins von mehreren | `radio` |
+| Reiter einer Seite (Zähler, Pfeiltasten) | `tabs` |
 | Kürzel | `avatar` |
 | Erklärung zu Seite oder Abschnitt | `explainer` |
 | Leerer Zustand | `empty-state` |
@@ -54,7 +56,7 @@ Zustände und vergleicht die Bilder der Katalogseite.
 | Farben, Flächen, Kanten, Schatten (Hellgrau, Creme, Dunkel) | `lib/theme/tokens.css` |
 | Bewegung | `lib/theme/motion.css` |
 | Zuordnung zu Komponentennamen, Schriften, Radien, Flächen-Klassen (`surface-*`), `label-mono` | `routes/layout.css` |
-| Akzent je Konto | `lib/theme/accent.ts` |
+| Standard-Akzent und Kontrastrechnung | `lib/theme/accent.ts` |
 
 **Dateigrenzen:** Seiten und ihre Teile (`lib/components/*.svelte`) wählen nur Bausteine und ordnen sie an. Aussehen und
 Bewegung stehen ausschließlich in den vier Dateien oben und in `ui/`.
@@ -84,6 +86,7 @@ Schwarz, Weiß und Grau tragen die Oberfläche. Farbe hat je genau eine Bedeutun
 
 Umgesetzt für Rahmen, Projektseite und Board sowie Haken und Fokusring überall. `tabs`, `switch`, `dial` und einzelne
 Stellen anderer Seiten nutzen noch `ui-accent`; sie folgen mit dem Umbau dieser Seiten.
+- **Keine Farbwahl, kein Leuchteffekt** (Lino 23.12.2026): der Akzent ist für alle fest orange `#ff6a1a`, die Ampelfarben zeigen Status.
 - **Status als Ampel** Grün/Gelb/Rot/Grau, Rot kühler und dunkler als der Akzent, nie nur über Farbe: `ui/status`
   trägt je Zustand Zeichen und Wort, `plain` in Zeilen (liest als Text, ist kein Knopf).
 
@@ -96,6 +99,7 @@ Stellen anderer Seiten nutzen noch `ui-accent`; sie folgen mit dem Umbau dieser 
 - Alle Schriften liefert der eigene Server aus (`@fontsource-variable/doto` mit latin-ext, `geist`, `geist-mono`,
   SIL OFL 1.1; Lizenzen in `web/static/licenses/`), kein Abruf bei Google oder einem CDN.
 - Tasten `rounded-xl`, Module `rounded-2xl`, Mulden `rounded-xl`/`rounded-2xl`.
+- Umschalter mit eckigem Rahmen haben eine eckige Taste im selben Verlauf (`rounded-[0.6875rem]` in `rounded-xl`), keine Pille.
 - Tastaturring auf Tasten: 3 px Umriss in der Textfarbe, 3 px Abstand (ein Schattenring verschwindet unter dem Tastenschatten).
 
 ## Bewegung (`lib/theme/motion.css`, Werte wörtlich aus `motion.html`)
@@ -122,17 +126,22 @@ Stellen anderer Seiten nutzen noch `ui-accent`; sie folgen mit dem Umbau dieser 
 - **Gehäuse:** Rand, Seitenleiste und Seiteninhalt sind drei erhabene Körper nebeneinander (`page-body`, ab 768 px). Am
   Handy ist der ganze Bildschirm das Gehäuse, der Kopf mit Logo und Lautsprecherlöchern rollt mit der Seite weg.
 - **Kopf einer Projektseite:** eine Zeile. Name mit „⋯“ daneben, rechts der Umschalter (Board, Liste, Überblick im
-  Projektmanagement, Chat, Deploy mit Ziel; am Handy Board, Liste, Chat) und „Neue Aufgabe“. Was nicht passt oder nicht
-  im Umschalter steht, steht im Menü „⋯“, nie beides; eine dort geöffnete Ansicht erscheint im Umschalter.
+  Projektmanagement, Chat, Deploy mit Ziel; am Handy Board, Liste, Chat). Was nicht passt oder nicht im Umschalter steht,
+  steht im Menü „⋯“, nie beides; eine dort geöffnete Ansicht erscheint im Umschalter.
 - **Board:** Spalten so hoch wie das Fenster, die Karten rollen in ihrer Spalte (`data-fill`). Am Handy zwei Spalten
   nebeneinander. Vorn auf der Karte stehen Titel, Tag, Fortschritt und, wer oder was wartet; Nummer, Zeiten und Herkunft
   stehen in der geöffneten Karte. Haken und „⋯“ erscheinen beim Überfahren, auf Touch öffnet langes Drücken das Menü.
+- **Neue Aufgabe:** rundes „+“ direkt unter der Sprechtaste, auf jeder Seite; am Handy „+“ im Kopf. Sonst nirgends als Taste.
+- **Logo:** im Gehäuse das doppelreihige (`logo.svg`); die vereinfachte Fassung nur im Browser-Tab.
+- **Keine farbigen Seitenstreifen** an Karten und Hinweisen: ganzer Rahmen oder Zeichen mit Wort.
 - **Handy-Leiste:** Tagesanzeige mit Sprechtaste, darunter vier Bereiche und die Suche als runde Taste. Beim
   Herunterrollen klappt sie zu einer Zeile zusammen. „Jetzt“ steht am Handy unter „Für dich“.
-- **Assistent:** ab 1024 px ein eigener Körper neben der Seite, darunter der ganze Bildschirm.
+- **Assistent:** am Handy eine Taste im Kopf jeder Seite, sonst in der Seitenleiste; ab 1024 px ein eigener Körper neben der Seite, darunter der ganze Bildschirm.
 
 ## Weitere Regeln
 
+- **Seitenhülle** (Lino 23.12.2026): am Handy bleibt oben keine Leiste stehen, der Kopf scrollt mit. Wo „Neue Aufgabe“ sitzt,
+  steht oben unter „Neue Aufgabe“.
 - **Fortschritt** als `Ticks`; der Wert steht daneben oder im Namen. Striche tragen nie allein eine Information.
   `ui/DotMeter.svelte` (v1) wird durch `Ticks` ersetzt, wenn seine Seiten umgebaut werden; neue Stellen nutzen nur `Ticks`.
 - **Laden:** Platzhalter in Inhaltsform (`Card loading`), bei Tasten drei Punkte (`Button loading`).
@@ -148,10 +157,10 @@ hat ihr eigenes Konzept ([konzepte/dashboard-widgets.md](konzepte/dashboard-widg
 
 ## Akzent und Status (Lino 22.12.2026, 20:58; Toddler-Farben mit P3 23.12.2026)
 
-- **Akzent `#ff6a1a`** ist der Standard für alle (Voreinstellung `orange`). Wo er noch gilt, steht oben unter „Wo Farbe
+- **Akzent `#ff6a1a`** gilt fest für alle (keine Wahl je Konto, kein Leuchteffekt). Wo er noch gilt, steht oben unter „Wo Farbe
   steht“. Schrift auf Orange ist dunkel; als kleine Schrift auf Hell steht statt Orange `#15161a`. Hauptknöpfe bleiben
   schwarz bzw. weiß.
-- **Sprechtaste** fest orange, unabhängig von der Wahl: `#ff9152` → `#f25408`, Kante `#9a3603`, Zeichen weiß.
+- **Sprechtaste** orange: `#ff9152` → `#f25408`, Kante `#9a3603`, Zeichen weiß.
 - **Status als Ampel**, nie nur über Farbe (immer Wort, Form oder Symbol):
 
 | Status | Hell und Creme | Dunkel |

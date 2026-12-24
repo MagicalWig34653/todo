@@ -41,7 +41,7 @@ test('desktop: the sidebar shows the areas only, account at the bottom', async (
 	await expect(sidebarAreas()).toHaveText(['Übersicht', /^\s*Für dich/, /^\s*Aufgaben/, /^\s*Projekte/, 'Jetzt', 'Assistent']);
 	await expect(page.getByTestId('area-search')).toContainText('Suchen');
 	const nav = page.locator('#main-nav');
-	for (const gone of ['Überblick', 'Plätze', 'Kosteneffizienz', 'Eingang', 'Heute', 'Anstehend', 'Kalender', 'Filter und Etiketten', 'Teams', 'Mehr', 'Neue Aufgabe'])
+	for (const gone of ['Überblick', 'Plätze', 'Kosteneffizienz', 'Eingang', 'Heute', 'Anstehend', 'Kalender', 'Filter und Etiketten', 'Teams', 'Mehr'])
 		await expect(nav.getByRole('button', { name: gone, exact: true }), gone).toHaveCount(0);
 	// No second head area with help and account menu: the account sits at the bottom of the sidebar.
 	await expect(page.getByTestId('app-header').getByTestId('help-menu')).toHaveCount(0);
@@ -185,6 +185,9 @@ test('phone: tab bar with the areas, no drawer, "Projekte" shows recent projects
 	await expect(page.getByRole('button', { name: 'Seitenleiste öffnen' })).toHaveCount(0);
 	await expect(page.getByTestId('app-header').getByTestId('fab')).toBeVisible();
 	await expect(page.getByTestId('app-header').getByTestId('account-menu')).toBeVisible();
+	// No bar stays on top (Lino 23.12.): the head belongs to the page and scrolls away with it.
+	expect(await page.getByTestId('app-header').evaluate((el) => getComputedStyle(el).position)).toBe('static');
+	for (const tab of await tabbar().locator('[data-testid^="tab-"]').all()) expect((await tab.boundingBox())!.width).toBeGreaterThanOrEqual(56);
 	await tabbar().getByRole('button', { name: 'Projekte' }).click();
 	await expect(page).toHaveURL(/\/projects$/);
 	await expect(page.getByTestId('view-heading')).toHaveText('Projekte');
@@ -279,4 +282,13 @@ test('"Braucht dich" and "Weitere Ansichten" start at the same left edge (card 0
 		await expect(page.getByRole('heading', { name: /^Braucht dich/ })).toBeVisible();
 		expect(await textLeft(/^Weitere Ansichten$/), `${width} px`).toBeCloseTo(await textLeft(/^Braucht dich/), 0);
 	}
+});
+
+test('tablet: the page title is not cut in the middle of a word', async () => {
+	await page.setViewportSize({ width: 820, height: 1100 });
+	await page.goto('/tasks');
+	const title = page.getByTestId('view-heading');
+	await expect(title).toHaveText(/Aufgaben/);
+	expect(await title.evaluate((el) => el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight))).toBeLessThan(1.5);
+	await page.setViewportSize(DESKTOP);
 });

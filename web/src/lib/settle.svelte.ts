@@ -27,12 +27,20 @@ const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const DIALOG_POLL_MS = 500;
 const dialogOpen = () => typeof document !== 'undefined' && !!document.querySelector('[role="dialog"]');
 
-/** `at`: when the action started (the tap, ms): a server counter asked before that still counts the entry, one asked later does not. */
-type Entry = { text: string; gone: boolean; at?: number; project?: string };
+/** A card on its way out. */
+type Entry = { text: string; gone: boolean };
 
 class Settle {
 	#entries = $state<Record<string, Entry>>({});
 	#collapsing = new Set<Promise<unknown>>();
+	/** Entries that left their list, kept after `release`: the counters asked before still include them. */
+	#counted = $state<Record<string, { at: number; project?: string }>>({});
+	#onCounted = () => {};
+
+	/** `listener` runs whenever `goneAfter` changes its answer. */
+	onCounted(listener: () => void) {
+		this.#onCounted = listener;
+	}
 
 	/**
 	 * Resolves once every card that was just done has collapsed (at once if none is on its way). A list that takes over a
@@ -59,13 +67,13 @@ class Settle {
 	 */
 	goneAfter(prefix: string, since: number): number {
 		let n = 0;
-		for (const [k, e] of Object.entries(this.#entries)) if (e.gone && k.startsWith(prefix) && (e.at ?? 0) > since) n++;
+		for (const [k, e] of Object.entries(this.#counted)) if (k.startsWith(prefix) && e.at > since) n++;
 		return n;
 	}
 
 	/** The projects of the entries `goneAfter` counts, one per entry, for the counters per project. */
 	goneProjects(prefix: string, since: number): string[] {
-		return Object.entries(this.#entries).flatMap(([k, e]) => (e.gone && e.project && k.startsWith(prefix) && (e.at ?? 0) > since ? [e.project] : []));
+		return Object.entries(this.#counted).flatMap(([k, e]) => (e.project && k.startsWith(prefix) && e.at > since ? [e.project] : []));
 	}
 
 	/**
@@ -75,14 +83,18 @@ class Settle {
 	async run(key: string, text: string, request: () => Promise<boolean>, confirmMs = CONFIRM_MS, project?: string): Promise<boolean> {
 		if (this.#entries[key]) return false;
 		const at = Date.now();
-		this.#entries[key] = { text, gone: false, at, project };
+		this.#entries[key] = { text, gone: false };
 		let result: boolean | undefined;
 		const pending = request().then((ok) => (result = ok));
 		const collapsing = wait(confirmMs + COLLAPSE_MS);
 		this.#collapsing.add(collapsing);
 		void collapsing.then(() => this.#collapsing.delete(collapsing));
 		await wait(confirmMs);
-		if (result !== false && this.#entries[key]) this.#entries[key] = { text, gone: true, at, project };
+		if (result !== false && this.#entries[key]) {
+			this.#entries[key] = { text, gone: true };
+			this.#counted[key] = { at, project };
+			this.#onCounted();
+		}
 		const ok = await pending;
 		if (!ok) {
 			this.forget(key);
@@ -116,6 +128,9 @@ class Settle {
 	/** Shows the entry again at once: a failed action, or a decision that was undone. */
 	forget(key: string) {
 		delete this.#entries[key];
+		if (!this.#counted[key]) return;
+		delete this.#counted[key];
+		this.#onCounted();
 	}
 }
 

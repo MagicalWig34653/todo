@@ -32,7 +32,6 @@
 	import { mineOnly } from '#lib/assignment.js';
 	import { auth } from '#lib/auth.svelte.js';
 	import Dialog from './app/Dialog.svelte';
-	import NewTaskKey from './app/NewTaskKey.svelte';
 	import MenuItem from './app/MenuItem.svelte';
 	import Popover from './app/Popover.svelte';
 	import CardSkeleton from './app/CardSkeleton.svelte';
@@ -58,7 +57,6 @@
 	import Rocket from '@lucide/svelte/icons/rocket';
 	import Server from '@lucide/svelte/icons/server';
 	import SlidersHorizontal from '@lucide/svelte/icons/sliders-horizontal';
-	import Sparkles from '@lucide/svelte/icons/sparkles';
 	import Star from '@lucide/svelte/icons/star';
 	import Text from '@lucide/svelte/icons/text-align-start';
 	import Workflow from '@lucide/svelte/icons/workflow';
@@ -308,14 +306,10 @@
 			? ['board', 'list', ...(management ? (['overview'] as const) : []), 'chat', ...(hasTarget || switchPending ? (['deploy'] as const) : [])]
 			: ['board', 'list', 'chat']
 	);
-	/**
-	 * Width of the head and of the key beside the switch; the widest label ("Überblick") with its padding sets the width of
-	 * every segment (10 px for the well around them, 12 px between switch and key).
-	 */
+	/** Width of the head; the widest label ("Überblick") with its padding sets the width of every segment (10 px for the well). */
 	let headWidth = $state(0);
-	let keyWidth = $state(0);
 	const SEGMENT_WIDTH = 92;
-	const room = $derived(ui.wide && headWidth ? Math.max(3, Math.floor((headWidth - (keyWidth && keyWidth + 12) - 10) / SEGMENT_WIDTH)) : Infinity);
+	const room = $derived(ui.wide && headWidth ? Math.max(3, Math.floor((headWidth - 10) / SEGMENT_WIDTH)) : Infinity);
 	const switchViews = $derived(fitViews(everyday, shownView, room));
 	const menuViews = $derived((['graph', ...(management ? ['overview'] : []), 'chat', 'deploy'] as (keyof typeof VIEW_ICON)[]).filter((v) => !switchViews.includes(v)));
 	function chooseView(next: View) {
@@ -425,7 +419,6 @@
 	{@const manage = canEditProject ? undefined : needText('editProject')}
 	{#if !ui.wide}
 		{#if summary}<p class="text-muted-foreground px-2.5 pt-1 pb-2 text-xs" data-testid="project-menu-summary">{summary}</p>{/if}
-		<MenuItem testid="assistant-open-phone" onclick={then(() => sideAssistant.toggle())}><Sparkles class="size-4" aria-hidden="true" />{t('assistantChat.open')}</MenuItem>
 	{/if}
 	<div role="group" aria-label={t('nav.views')}>
 		{#each menuViews as v (v)}
@@ -480,7 +473,7 @@
 			{/if}
 			<div class="flex items-center gap-1.5 menu:my-[3px]">
 				<!-- With the assistant beside it the name takes a smaller size before it breaks into two lines. -->
-				<h2 class={['min-w-0 text-[clamp(2.25rem,9.95vw,2.5rem)] leading-[1.08] font-light tracking-[-0.035em] [overflow-wrap:anywhere] menu:text-[2.625rem] menu:leading-[1.1]', sideAssistant.open && 'menu:max-[100rem]:text-[2rem]']} data-testid="task-heading">
+				<h2 class={['min-w-0 text-[clamp(2.25rem,9.95vw,2.5rem)] leading-[1.08] font-light tracking-[-0.035em] [overflow-wrap:anywhere] menu:text-[2.625rem] menu:leading-[1.1] menu:max-[64rem]:text-[2.25rem]', sideAssistant.open && 'menu:max-[100rem]:text-[2rem]']} data-testid="task-heading">
 					{#if editingTitle}
 						<Input
 							class="h-auto rounded-lg px-2 py-0.5 text-[28px] font-light sm:text-[36px]"
@@ -511,16 +504,12 @@
 				</Popover>
 			</div>
 		</div>
-		<!-- Wraps in very narrow windows: the key moves below the switch instead of squeezing it. -->
-		<div class="flex max-w-full flex-wrap items-center gap-3 max-menu:w-full">
+		<div class="flex max-w-full items-center gap-3 max-menu:w-full">
 			{#if routeApplied}
 				<div class={['max-menu:flex-1', switchPending && 'invisible']} data-testid="view-switch">
 					<Segmented class="max-menu:w-full" label={t('display.view')} value={shownView} options={switchViews.map((v) => ({ value: v, label: t(VIEW_LABEL[v]) }))} extra={viewMark} onchange={chooseView} />
 				</div>
 			{/if}
-			<div class="flex-none empty:hidden" bind:clientWidth={keyWidth}>
-				<NewTaskKey locked={canEditTasks ? undefined : needText('addTask')} />
-			</div>
 		</div>
 	</header>
 

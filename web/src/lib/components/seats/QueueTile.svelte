@@ -62,7 +62,7 @@
 </script>
 
 <li
-	class={['surface-module relative flex min-w-0 gap-3 rounded-2xl p-4', first && 'border-ui-accent border-l-4']}
+	class="surface-module relative flex min-w-0 gap-3 rounded-2xl p-4"
 	data-testid="queue-tile"
 	data-entry={own?.id}
 	data-number={number ?? undefined}

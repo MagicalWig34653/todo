@@ -24,7 +24,7 @@ final class SeatsPipelineContractTests: XCTestCase {
 
     func testDeclaresStationTimesVersionDeploymentAndJams() throws {
         let yaml = try contract()
-        XCTAssertTrue(yaml.contains("\n  version: 1.8.0\n"))
+        XCTAssertTrue(yaml.contains("\n  version: 1.9.0\n"))
         assertProperties(["releases", "deployments", "jams"], of: "SeatsReport", in: yaml)
         assertProperties(["releases", "deployments", "jams"], of: "SeatsSnapshot", in: yaml)
         assertProperties(["station", "trail", "rework", "stuck"], of: "QueueEntry", in: yaml)

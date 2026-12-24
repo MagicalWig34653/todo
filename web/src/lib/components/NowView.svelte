@@ -4,6 +4,7 @@
 	import { api, type OverviewNow, type OverviewProject } from '#lib/api.js';
 	import { t } from '#lib/i18n/index.js';
 	import LoadingPlaceholder from './LoadingPlaceholder.svelte';
+	import { withoutHandled } from '#lib/handled.js';
 	import { liveRefresh, startLiveRefresh } from '#lib/liveRefresh.js';
 	import { rememberView, seenView, viewStamp } from '#lib/viewCache.js';
 	import type { NowAnswer } from '#lib/now.js';
@@ -19,7 +20,9 @@
 	import Radio from '@lucide/svelte/icons/radio';
 
 	const seen = seenView<NowAnswer>('now');
-	let data = $state<OverviewNow | null>(seen?.data ?? null);
+	let fetched = $state<OverviewNow | null>(seen?.data ?? null);
+	/** Also what is already on screen loses what was answered or decided meanwhile. */
+	const data = $derived(withoutHandled(fetched));
 	let failed = $state(false);
 	let loading = $state(true);
 	let expanded = $state<ExpandedMap>(loadExpanded());
@@ -44,7 +47,7 @@
 			const next = await api.overviewNow();
 			lastFetchAt = Date.now();
 			rememberView('now', { data: next, at: lastFetchAt } satisfies NowAnswer, stamp);
-			data = next;
+			fetched = next;
 			failed = false;
 			now = new Date();
 		} catch {
@@ -90,7 +93,7 @@
 			{#if data}
 				<span class="inline-flex flex-col items-start gap-1 @3xl:flex-row @3xl:items-center @3xl:gap-1.5" role="status" aria-live="polite">
 					<Badge variant="success" data-testid="now-live"><Radio class="size-3" aria-hidden="true" />{t('now.live')}</Badge>
-					<span class="text-muted-foreground text-[13px]" data-testid="now-asof">{t('now.asOf', { time: asOf })}</span>
+					<span class="text-muted-foreground text-[13px] tabular-nums" data-testid="now-asof">{t('now.asOf', { time: asOf })}</span>
 				</span>
 			{/if}
 		{/snippet}

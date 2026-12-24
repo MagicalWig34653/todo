@@ -162,7 +162,7 @@ export class PhoneSession {
 		this.view = { ...this.view, proposal: null };
 	}
 
-	control(action: 'next' | 'later' | 'explain') {
+	control(action: 'next' | 'later' | 'explain' | 'confirm_order' | 'reject_order') {
 		this.send({ type: 'control', action });
 	}
 
