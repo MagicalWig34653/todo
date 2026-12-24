@@ -3,7 +3,7 @@
 	import { Card } from '#lib/components/ui/card/index.js';
 	import { copyText } from '#lib/clipboard.js';
 	import { onMount, tick, untrack } from 'svelte';
-	import { cardKeyOf, fetchCard, readingAhead, type LoadedCard } from '#lib/cardData.js';
+	import { cardKeyOf, fetchCard, readingAhead, type LoadedCard, listedText } from '#lib/cardData.js';
 	import { forgetView, rememberView, seenView, viewStamp } from '#lib/viewCache.js';
 	import { can, isOwner, roleOf } from '#lib/access.js';
 	import { api, ApiError, type Attachment, type Question, type TaskContext, type TaskStatus } from '#lib/api.js';
@@ -37,6 +37,8 @@
 	import ConfirmationCard from '../overview/ConfirmationCard.svelte';
 	import QuestionAnswer from '../overview/QuestionAnswer.svelte';
 	import { settleKey } from '#lib/settle.svelte.js';
+	import { sentAnswer } from '#lib/handled.js';
+	import { previewText } from '#lib/previewText.js';
 	import SettleSlot from '../SettleSlot.svelte';
 	import ReviewDecision from '../overview/ReviewDecision.svelte';
 	import ReviewUndoBar from '../overview/ReviewUndoBar.svelte';
@@ -190,6 +192,8 @@
 	const management = $derived(projectID ? workspace.modeOf(projectID) === 'management' : false);
 	const isTask = $derived(card.type === 'task');
 	const openQuestions = $derived(ctx?.questions.filter((q) => q.state === 'open') ?? []);
+	/** A question card whose answer is sent shows it at once, not after the server and the next read (card 2ECC9F8C). */
+	const justAnswered = $derived(card.type === 'question' && data?.question?.state === 'open' ? sentAnswer(data.question.id) : undefined);
 	/** Taken back by the asker or the asked person; stays visible as history (card 58CE233C). */
 	const withdrawnQuestions = $derived(card.type === 'question' ? [] : (ctx?.questions.filter((q) => q.state === 'withdrawn') ?? []));
 	/** The API lists notes newest first. */
@@ -400,6 +404,14 @@
 	}
 </script>
 
+{#snippet answerSent(prompt: string, answer: string)}
+	<section class="surface-module flex shrink-0 flex-col gap-2 rounded-2xl p-4" data-testid="card-answer">
+		<div class="min-w-0" data-testid="question-prompt"><Markdown text={prompt} ordered /></div>
+		<p class="text-muted-foreground text-xs">{t('settle.yourAnswer')}</p>
+		<p class="[overflow-wrap:anywhere] whitespace-pre-wrap" data-testid="question-answered">{answer}</p>
+	</section>
+{/snippet}
+
 <div class="flex min-h-0 min-w-0 flex-1 flex-col text-sm" data-testid="card-detail" data-card-type={card.type}>
 	<CardHeader
 		projectID={projectID}
@@ -439,7 +451,7 @@
 		</div>
 	{:else if !data}
 		<div class="flex h-72 flex-col gap-3 p-5" role="status" aria-label={t('common.loading')} data-testid="card-skeleton">
-			{#if listed}<p class="text-lg font-semibold break-words" data-testid="card-known-title">{listed.title}</p>{/if}
+			{#if listed || listedText(card)}<p class="text-lg font-semibold break-words" data-testid="card-known-title">{listed?.title ?? previewText(listedText(card) ?? '')}</p>{/if}
 			<Card loading />
 			<Card loading />
 			<Card loading class="h-32" />
@@ -579,9 +591,17 @@
 						</section>
 					{/if}
 
-					{#if openQuestions.length > 0 || (review && review.state === 'pending')}
+					{#if justAnswered !== undefined && data.question}
+						{@render answerSent(data.question.prompt, justAnswered)}
+					{/if}
+
+					{#if openQuestions.some((q) => justAnswered === undefined || q.id !== data?.question?.id) || (review && review.state === 'pending')}
 						<section class="flex flex-col gap-3" data-testid="card-decide">
 							{#each openQuestions as q (q.id)}
+								{@const sent = sentAnswer(q.id)}
+								{#if sent !== undefined}
+									{#if card.type !== 'question' || q.id !== data.question?.id}{@render answerSent(q.prompt, sent)}{/if}
+								{:else}
 								<!-- Confirmed at once like in the lists, but kept in place (no collapse): the reload after the server's answer swaps
 								     the block for the answered one at the same spot, so nothing leaves and comes back (card 82DC34E0). -->
 								<SettleSlot keys={[settleKey.question(q.id)]} keep>
@@ -591,6 +611,7 @@
 									{/if}
 								</SettleSlot>
 								<CardConversation taskID={task.id} readOnlyReason={canComment ? undefined : needCommentText} thread={{ questionID: q.id }} title={t('card.chat.question')} onchanged={() => onchanged?.()} onattached={changed} />
+								{/if}
 							{/each}
 							{#if review && review.state === 'pending'}
 								<SettleSlot keys={[settleKey.review(task.id)]} keep>
@@ -758,7 +779,8 @@
 						<dt class="text-muted-foreground">{t('card.side.type')}</dt>
 						<dd><Badge variant="accent" data-testid="card-type">{typeLabel}</Badge></dd>
 						{#if task}
-							<dt class="text-muted-foreground">{t('card.side.status')}</dt>
+							<!-- Beside a question or review "Status: Offen" read as if it were not dealt with yet (card 2ECC9F8C). -->
+							<dt class="text-muted-foreground">{t(isTask ? 'card.side.status' : 'card.side.taskStatus')}</dt>
 							<dd data-testid="card-status">{t(`status.${task.status}` as MessageKey)}</dd>
 						{/if}
 						{#if who}

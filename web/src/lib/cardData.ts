@@ -53,6 +53,21 @@ function readAhead(card: CardRef): void {
 	reading.set(key, { read, at: Date.now() });
 }
 
+/** What a list already said about a card: on screen while the card is still being read. */
+const listed = new Map<string, string>();
+export const listedText = (c: CardRef): string | undefined => listed.get(cardKeyOf(c));
+
+/**
+ * Reads the cards a list asks a person to act on, so that the button opens them filled: on a phone nothing points at a
+ * card before the tap (card 2ECC9F8C).
+ */
+export function readAheadListed(entries: readonly { card: CardRef; text: string }[]): void {
+	for (const { card, text } of entries) {
+		listed.set(cardKeyOf(card), text);
+		readAhead(card);
+	}
+}
+
 /** `{@attach prefetchTask(id)}` on a card or line: pointing at it (or touching it) reads the card before the click. */
 export function prefetchTask(id: string) {
 	return (node: Element) => {

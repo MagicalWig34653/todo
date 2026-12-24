@@ -3,7 +3,7 @@
 	import { cardDetail } from '#lib/cardDetail.svelte.js';
 	import type { ForYouNeed } from '#lib/forYou.js';
 	import { t } from '#lib/i18n/index.js';
-	import { attempt } from '#lib/notice.svelte.js';
+	import { attemptAnswer } from '#lib/notice.svelte.js';
 	import { settle, settleKey } from '#lib/settle.svelte.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { EmptyState } from '#lib/components/ui/empty-state/index.js';
@@ -23,7 +23,7 @@
 		if (busy) return;
 		busy = true;
 		const key = settleKey.question(id);
-		await settle.run(key, t('settle.answered', { answer: value }), () => attempt(() => api.answerQuestion(id, value, false)));
+		await settle.run(key, t('settle.answered', { answer: value }), () => attemptAnswer(items.find((n) => n.questionID === id)?.title ?? '', value, () => api.answerQuestion(id, value, false)));
 		busy = false;
 		await onchanged();
 		settle.release(key);

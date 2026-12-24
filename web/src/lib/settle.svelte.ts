@@ -36,10 +36,26 @@ class Settle {
 	/** Entries that left their list, kept after `release`: the counters asked before still include them. */
 	#counted = $state<Record<string, { at: number; project?: string }>>({});
 	#onCounted = () => {};
+	/** Answers and decisions on their way or confirmed: key → when the server confirmed (undefined: not yet). */
+	#sent = new Map<string, number | undefined>();
+	#onConfirmed = () => {};
 
 	/** `listener` runs whenever `goneAfter` changes its answer. */
 	onCounted(listener: () => void) {
 		this.#onCounted = listener;
+	}
+
+	/** `listener` runs once the server has confirmed an answer or decision: counters asked from then on contain it. */
+	onConfirmed(listener: () => void) {
+		this.#onConfirmed = listener;
+	}
+
+	/**
+	 * Whether counters asked at `since` (ms) may or may not contain an answer or decision, because one was on its way at
+	 * that time or later. Taking it off such a number could count it twice (card 2ECC9F8C).
+	 */
+	answeredDuring(since: number): boolean {
+		return [...this.#sent.values()].some((done) => done === undefined || done >= since);
 	}
 
 	/**
@@ -85,7 +101,16 @@ class Settle {
 		const at = Date.now();
 		this.#entries[key] = { text, gone: false };
 		let result: boolean | undefined;
-		const pending = request().then((ok) => (result = ok));
+		const counts = key.startsWith('question:') || key.startsWith('review:');
+		if (counts) this.#sent.set(key, undefined);
+		const pending = request().then((ok) => {
+			result = ok;
+			if (counts && ok) {
+				this.#sent.set(key, Date.now());
+				this.#onConfirmed();
+			} else this.#sent.delete(key);
+			return ok;
+		});
 		const collapsing = wait(confirmMs + COLLAPSE_MS);
 		this.#collapsing.add(collapsing);
 		void collapsing.then(() => this.#collapsing.delete(collapsing));
@@ -128,6 +153,7 @@ class Settle {
 	/** Shows the entry again at once: a failed action, or a decision that was undone. */
 	forget(key: string) {
 		delete this.#entries[key];
+		this.#sent.delete(key);
 		if (!this.#counted[key]) return;
 		delete this.#counted[key];
 		this.#onCounted();
