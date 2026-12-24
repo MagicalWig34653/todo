@@ -37,7 +37,7 @@ test.beforeAll(async ({ browser }) => {
 	const project = await page.request.post('/v1/projects', { data: { name: 'Gartenhaus' }, headers: json });
 	expect(project.ok(), await project.text()).toBeTruthy();
 	projectID = ((await project.json()) as { id: string }).id;
-	const task = await page.request.post(`/v1/projects/${projectID}/tasks`, { data: { title: 'Dach abdichten', description: '' }, headers: json });
+	const task = await page.request.post('/v1/tasks', { data: { projectID, title: 'Dach abdichten' }, headers: json });
 	expect(task.ok(), await task.text()).toBeTruthy();
 	taskID = ((await task.json()) as { id: string }).id;
 	const assigned = await page.request.put(`/v1/tasks/${taskID}/assignee`, { data: { assigneeID: userID }, headers: json });
