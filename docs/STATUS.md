@@ -18,6 +18,7 @@
 
 - Ordnerzeilen mit Schieber in der Deploy-Ansicht; Server: Durchgänge ab 500 Dateien, leere Ordner werden entfernt (Vertrag `contracts/deploy.yaml` 1.26.0).
 - Nachweis: `DeployUploadTests` (>500 Dateien löschen und zurück, Abbruch zwischen Durchgängen), `web/tests/deploy-folders.test.ts`, CI-Job „Deploy folders“ (`scripts/deploy-folders-e2e.sh`, echter SFTP-Server, Bilder neben dem Entwurf).
+- Nachbesserung nach Abnahme (Branch `brain/deploy-folders-fix-95f4a4b2`): kein Regler bei gemischtem Ordner, keine wirkungslosen Tasten, Startzustand und Handyzeilen wie im Entwurf, FTPS-Test `testFTPSRemovesOnlyEmptyFolders` (`scripts/test-deploy-servers.sh`).
 - Offen: Aufnahme ins nächste Release; Server-Deploy bei Lino.
 
 ## 24.12.2026: Karten-Detail, Frage zuerst (Karte `0E2FB95E`, f-be3cdcf8, PR #329; nur PWA, kein Deploy, kein TestFlight)

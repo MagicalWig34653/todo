@@ -34,7 +34,8 @@
 		onchange?: (value: T) => void;
 	} = $props();
 
-	const index = $derived(options.findIndex((o) => o?.value === value));
+	// An empty place has no value either: a mixed choice must not match it.
+	const index = $derived(value === undefined ? -1 : options.findIndex((o) => o?.value === value));
 	const signs = $derived(options.some((o) => o?.glyph));
 	function choose(next: T) {
 		if (next === value) return;

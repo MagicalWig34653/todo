@@ -415,6 +415,37 @@ final class DeployServerTests: XCTestCase {
         }
     }
 
+    /// Card 95F4A4B2: an emptied folder goes over FTPS too; a folder with anything left in it and the base path stay.
+    func testFTPSRemovesOnlyEmptyFolders() async throws {
+        let cert = try String(contentsOfFile: Self.dir + "/ftp-cert.pem", encoding: .utf8)
+        try await fixture { f in
+            let id = try await f.create(["name": "FTPS Folders", "stage": "test", "protocol": "ftps", "host": "127.0.0.1", "port": Self.ftpPort,
+                                         "basePath": "prod-upload", "username": "deploy", "password": Self.ftpPassword, "tlsCertificate": cert])
+            let conn = try await connection(f, id, password: Self.ftpPassword)
+            let transport = RcloneDeployTransport(workDirectory: f.work)
+            try await transport.upload(conn, files: [DeployUploadFile(path: "gone/deep/a.txt", data: Data("a".utf8)),
+                                                     DeployUploadFile(path: "kept/.hidden", data: Data("h".utf8)),
+                                                     DeployUploadFile(path: "kept/b.txt", data: Data("b".utf8))])
+            try await transport.delete(conn, paths: ["gone/deep/a.txt", "kept/b.txt"])
+            func isFolder(_ path: String) throws -> Bool {
+                let docker = Process()
+                docker.executableURL = URL(fileURLWithPath: "/usr/bin/env")
+                docker.arguments = ["docker", "exec", "todo-deploy-test-ftp", "test", "-d", "/home/deploy/prod-upload/" + path]
+                try docker.run()
+                docker.waitUntilExit()
+                return docker.terminationStatus == 0
+            }
+            XCTAssertTrue(try isFolder("gone/deep"))
+
+            try await transport.removeEmptyFolders(conn, folders: ["gone/deep", "gone", "kept"])
+
+            XCTAssertFalse(try isFolder("gone/deep"))
+            XCTAssertFalse(try isFolder("gone"))
+            XCTAssertTrue(try isFolder("kept"), "a folder with a hidden file is not empty")
+            XCTAssertTrue(try isFolder(""), "the base path stays")
+        }
+    }
+
     func testFTPSWithPinnedCertificateComparesAndWrongCertificateIsRefused() async throws {
         let cert = try String(contentsOfFile: Self.dir + "/ftp-cert.pem", encoding: .utf8)
         let other = try String(contentsOfFile: Self.dir + "/other-cert.pem", encoding: .utf8)

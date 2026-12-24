@@ -50,6 +50,11 @@ put bilder/kopf-alt.jpg "altes Kopfbild" 202403141200
 put css/farben.css ":root { --farbe: blau; }" 202611011200
 put css/styles.css "body { color: black; } /* auf dem Server geaendert */" 202612101200
 put index.html "<h1>Willkommen</h1>" 202611011200
+# Folders a slider cannot fully decide: only server files beside a local one, and a lone conflict.
+put logos/logo.svg "Logo" 202611011200
+put logos/alt-1.png "altes Logo 1" 202403141200
+put logos/alt-2.png "altes Logo 2" 202403141200
+put js/menue.js "// Menue, auf dem Server geaendert" 202612101200
 rclone copy "$server" e2e:site
 
 openssl genrsa -out "$scratch/app.pem" 2048 2>/dev/null
@@ -83,6 +88,10 @@ files = {
     "bilder/team.webp": "neues Teambild\n",
     "css/farben.css": ":root { --farbe: gruen; }\n",
     "css/styles.css": "body { color: navy; }\n",
+    "aktion/banner.webp": "neues Banner\n",
+    "aktion/flyer.webp": "neuer Flyer\n",
+    "js/menue.js": "// Menue\n",
+    "logos/logo.svg": "Logo\n",
 }
 for name, text in files.items():
     path = tree / name

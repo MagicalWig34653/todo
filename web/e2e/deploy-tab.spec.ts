@@ -58,8 +58,10 @@ async function mockServer(extra: MockRule[] = []) {
 }
 
 async function noOverflow(label: string) {
-	const w = await page.evaluate(() => ({ doc: document.documentElement.scrollWidth, inner: window.innerWidth }));
-	expect(w.doc, `${label}: page overflows horizontally`).toBeLessThanOrEqual(w.inner);
+	// After a resize a sliding thumb is still on its way and sticks out for a moment: wait until the page has settled.
+	await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), {
+		message: `${label}: page overflows horizontally`
+	}).toBeLessThanOrEqual(0);
 }
 
 async function scheme(mode: 'light' | 'dark') {
