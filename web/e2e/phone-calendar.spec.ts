@@ -101,16 +101,14 @@ test('desktop: the calendar still shows the whole week without the day buttons',
 	await expect(page.getByTestId('calendar-day-pick')).toHaveCount(0);
 });
 
-test('phone: the Brain entry is the talk key in the bottom bar, the header stays one row', async () => {
+test('phone: the Brain entry is the talk key in the bottom bar, the phone has no header', async () => {
 	await page.setViewportSize({ width: 390, height: 844 });
 	await page.goto('/');
 	const entry = page.getByRole('navigation', { name: 'Hauptnavigation' }).getByTestId('phone-entry');
 	await expect(entry).toBeVisible();
 	await expect(entry).toHaveAccessibleName('Mit dem Brain sprechen');
 	await expect(entry).toHaveAttribute('title', 'Mit dem Brain sprechen');
-	const header = page.getByTestId('app-header');
-	await expect(header.getByTestId('phone-entry')).toHaveCount(0);
-	expect((await header.boundingBox())!.height).toBeLessThanOrEqual(64);
+	await expect(page.getByTestId('app-header')).toHaveCount(0);
 	expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 	await shot('kopfzeile-390-hell');
 });

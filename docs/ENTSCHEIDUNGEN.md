@@ -1456,7 +1456,7 @@ Die Fortschrittsstriche standen unten in „Details“ und am Handy hinter „We
 
 - Akzent fest orange, Ampelfarben als Statusfarben; Farbwahl und Leuchteffekt entfallen. PWA und Vorab-Skript ignorieren gespeicherte Werte und senden `orange`/`off`; Server und MCP nehmen die Felder weiter an (offen).
 - „Neue Aufgabe“ oben rechts ist durch Linos Entscheidung von 16:10 ersetzt (rundes „+“ unter der Sprechtaste, #304).
-- Am Handy bleibt oben keine Leiste stehen: der Kopf scrollt mit. Aufbau von Kopf und Handy-Leiste nach der Politurrunde (#290, Karte 3B035C44): Suche als runde Taste neben den vier Bereichen.
+- Am Handy steht oben keine Leiste (seit 24.12., Karte EFFE3B3A; vorher scrollte der Kopf mit). Aufbau von Kopf und Handy-Leiste nach der Politurrunde (#290, Karte 3B035C44): Suche als runde Taste neben den vier Bereichen.
 - Die Taste in Umschaltern ist eckig wie ihr Rahmen.
 
 ## 23.12.2026: CI baut einmal, Tests in vier Gruppen (Karte 87DEF800, f-e43c1b9b)
@@ -1551,10 +1551,12 @@ Die Fortschrittsstriche standen unten in „Details“ und am Handy hinter „We
 
 - Nachtrag 24.12.2026 (f-4bffebf2): Die Filter der Review-Liste und der Pipeline, der Stau-Knopf und das gemeinsame Auswahlfeld waren noch Pillen; sie haben jetzt die Ecken der Tasten. Eingabefelder bleiben, wie sie sind (Auftrag f-4bffebf2). Der Regeltest liest zusätzlich jedes `<Button>` ganz, weil dort der Abstand aus dem Baustein kommt: Tasten mit Beschriftung dürfen den Radius nicht zur Pille überschreiben (Symboltasten dürfen rund sein).
 
-## 24.12.2026: Linos Anmerkungen zu EFFE3B3A gelten als erledigt, Umbau nicht gebaut (f-ec250545)
+## 24.12.2026: Am Handy keine Leiste oben (Karte EFFE3B3A, f-ec250545)
 
-- Technisch entschieden: Die Leiste oben und die untere Leiste bleiben wie in `main`. Ein fertiger Umbau (Kopf ganz weg, Assistent, „+“ und Konto unten; Commit `9db290a3`) ist zurückgenommen.
-- Grund: Bei Linos Anmerkung (23.12. 10:27) stand oben eine feste Leiste; die ist seit #290/#298 weg. Danach hat Lino die untere Leiste so behalten wollen (22:18, D20A6A81). Ob „weg“ auch den mitscrollenden Kopf meint, ist als Rückfrage offen.
+- Bestätigt (Lino 23.12. 10:27, Review CAB3B25F): „Mobile Leiste ganz oben für Assistenten und neue Aufgabe etc soll weg“.
+- Umsetzung: Assistent, „+“ und Konto stehen in der unteren Leiste neben der Sprechtaste; die Zeile oben mit Logo und Lautsprecherlöchern entfällt. Eingeklappt (beim Herunterrollen) zeigt die Leiste wie bisher Bereich, Tagesanzeige mit Sprechtaste und Suche.
+- Ersetzt: „Am Handy bleibt oben keine Leiste stehen: der Kopf scrollt mit“ (Eintrag „Fester Akzent und Seitenhülle“, #298) sowie aus 3B035C44 den Assistenten, „Neue Aufgabe“ und das Logo im Handy-Kopf. Grund: Linos Anmerkung nennt die Zeile selbst; eine mitscrollende Zeile ist weiter eine Zeile oben. Am Rechner bleibt alles.
+- Ersetzt auch den ersten Eintrag dieser Karte („gelten als erledigt, Umbau nicht gebaut“): die Deutung war zu eng.
 
 ## 23.12.2026: Textfeld bleibt 36 px hoch (Karte 9C1AE0C6, f-19da4f06)
 

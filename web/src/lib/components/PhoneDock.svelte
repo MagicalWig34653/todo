@@ -1,6 +1,9 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { api } from '#lib/api.js';
+	import { sideAssistant } from '#lib/sideAssistant.svelte.js';
+	import { cardDetail } from '#lib/cardDetail.svelte.js';
+	import { Button } from '#lib/components/ui/button/index.js';
 	import { AREA_START, PHONE_AREAS, areaOf, type Area } from '#lib/areas.js';
 	import { primeArea } from '#lib/areaPrime.js';
 	import { dockFolded } from '#lib/dock.js';
@@ -12,14 +15,18 @@
 	import NewMark from './chat/NewMark.svelte';
 	import DayMeter from './DayMeter.svelte';
 	import PhoneEntryButton from './PhoneEntryButton.svelte';
+	import UserMenu from './UserMenu.svelte';
 	import CloudOff from '@lucide/svelte/icons/cloud-off';
+	import Plus from '@lucide/svelte/icons/plus';
+	import Sparkles from '@lucide/svelte/icons/sparkles';
 
 	/**
-	 * The floating bar of the phone (draft "iPhone App"): a glass strip with today's gauge and the talk key, below it the tabs
-	 * and the search as a round key. While the page scrolls down it folds into one row: the current tab, the gauge with the
+	 * The floating bar of the phone (draft "iPhone App"): a glass strip with today's gauge and the talk key, beside it the keys for
+	 * the assistant, a new task and the account (the phone has no bar at the top, Lino 23.12.), below it the tabs and the search
+	 * as a round key. While the page scrolls down it folds into one row: the current tab, the gauge with the
 	 * talk key, the search. The key of the current tab opens the tabs again. A low screen (landscape) starts folded.
 	 */
-	let { view, onview }: { view: RouteView | 'notfound'; onview: (v: RouteView) => void } = $props();
+	let { view, onview, onsettings }: { view: RouteView | 'notfound'; onview: (v: RouteView) => void; onsettings: (area?: string) => void } = $props();
 
 	let folded = $state(false);
 	let low = $state(false);
@@ -57,6 +64,7 @@
 	});
 	const go = (a: Area) => onview(AREA_START[a]);
 	const glass = 'dock-glass backdrop-blur-[14px]';
+	const key = 'size-[min(2.875rem,46px)] shrink-0 rounded-[0.875rem] p-0';
 	const round = [glass, 'aria-[current=page]:text-foreground text-foreground flex shrink-0 items-center justify-center rounded-full active:scale-95'];
 </script>
 
@@ -75,19 +83,20 @@
 {#snippet search(size: string)}
 	<button
 		type="button"
-		class={[round, size]}
+		class={[round, size, 'group']}
 		aria-label={t('area.search')}
 		aria-current={current === 'search' ? 'page' : undefined}
 		data-testid="tab-search"
 		onpointerdown={() => primeArea('search', api)}
 		onclick={() => go('search')}
 	>
-		<DockGlyph area="search" class="size-[21px]" />
+		<!-- Chosen like a tab: the same filled shape, inside the round key. -->
+		<span class="group-aria-[current=page]:bg-dot-off flex size-[calc(100%-8px)] items-center justify-center rounded-full"><DockGlyph area="search" class="size-[21px]" /></span>
 	</button>
 {/snippet}
 
 {#snippet day(count: number)}
-	<div class={[glass, 'flex h-[54px] min-w-0 flex-1 items-center gap-3 rounded-full pr-[5px] pl-[18px]']} data-testid="phone-dock-day">
+	<div class={[glass, 'flex h-[54px] min-w-0 flex-1 items-center gap-2 rounded-full pr-[5px] pl-3.5 max-[22rem]:pl-2.5']} data-testid="phone-dock-day">
 		<DayMeter strip {count} />
 		<PhoneEntryButton variant="bar" />
 	</div>
@@ -108,7 +117,16 @@
 			{@render search('size-[54px]')}
 		</div>
 	{:else}
-		<div class="flex">{@render day(36)}</div>
+		<div class="flex items-center gap-1.5">
+			{@render day(16)}
+			<Button variant="outline" class={key} aria-label={t('assistantChat.open')} title={t('assistantChat.open')} aria-pressed={sideAssistant.open} data-testid="assistant-open-phone" onclick={() => sideAssistant.toggle()}>
+				<Sparkles class="size-5" aria-hidden="true" />
+			</Button>
+			<Button variant="outline" class={key} aria-label={t('draft.open')} title={t('draft.open')} data-testid="fab" onclick={() => cardDetail.openDraft()}>
+				<Plus class="size-5" strokeWidth={2.4} aria-hidden="true" />
+			</Button>
+			<UserMenu {onsettings} active={view === 'account'} />
+		</div>
 		{#if workspace.attentionStale}
 			<!-- What is wrong and "Neu laden" right above the tabs, without opening the menu (acceptance round 3). -->
 			<div class={[glass, 'text-foreground flex h-11 items-center justify-center gap-1.5 rounded-full px-4 text-xs']} data-testid="attention-stale-tab">

@@ -31,11 +31,13 @@
   `web/e2e/now-seats.spec.ts` (mehr als 24 Plätze).
 - Offen: Server-Deploy (Lino). Erst danach zeigt die installierte Mac-App alle Figuren.
 
-## 24.12.2026: Linos Anmerkungen zu Listen, Projekte, Suche, Eingang geprüft (Karte `EFFE3B3A`, f-ec250545; Branch `brain/v2-lists-rework-effe3b3a`; kein Deploy)
+## 24.12.2026: Am Handy keine Leiste oben (Karte `EFFE3B3A`, f-ec250545; Branch `brain/v2-lists-rework-effe3b3a`; kein Deploy)
 
-- Kein neuer Oberflächencode: alle drei Anmerkungen vom 23.12. sind in `main`. Umschalter eckig (PR #290, #298), Handy-Leiste mit vier Bereichen und Suche (#290, #304; von Lino behalten, D20A6A81), die feste Leiste oben ist weg (#290, #298: der Kopf scrollt mit).
-- Prüfung: neuer Fall in `web/e2e/lists-design.spec.ts`.
-- Offen: Rückfrage, ob der mitscrollende Kopf reicht. Fertige Alternative „ganz ohne Kopf, Tasten unten“: Commit `9db290a3` (zurückgenommen).
+- Die obere Zeile (Logo, Assistent, „+“, Konto) ist am Handy entfernt. Assistent, „+“ und Konto stehen in der unteren Leiste neben der Sprechtaste (`PhoneDock.svelte`).
+- Berichtigung: Der Stand von PR #315 meldete alle drei Anmerkungen als erledigt. Das war falsch, die obere Zeile stand noch (Abnahme: Block).
+- Schon vorher in main: eckiger Umschalter Liste/Kalender (#290/#305) und vier Bereiche mit Suche in der unteren Leiste (#290/#304).
+- Auf der Suchseite ist die Lupe jetzt sichtbar als gewählt markiert.
+- Prüfungen: `web/e2e/lists-design.spec.ts` (320, 360, 390 px: keine Kopfzeile, Tasten mindestens 44 px, nichts überlappt, Reiter ungekürzt, Umschalter eckig, Lupe markiert).
 
 ## 24.12.2026: Letzte Pillen eckig (Karte `BAF8C338`, f-4bffebf2, PR #317; kein Deploy)
 
