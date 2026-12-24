@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { Message } from '#lib/components/ui/message/index.js';
+	import { PRELOAD_PAUSE_MS, preloadPages } from '#lib/pagePreload.js';
 	import { onDestroy, onMount } from 'svelte';
 	import { api, type Project } from '#lib/api.js';
 	import { t } from '#lib/i18n/index.js';
@@ -133,7 +134,17 @@
 		onDestroy(() => window.removeEventListener('popstate', pop));
 		// Rarely used views are separate chunks; once the first data is in and the browser is idle, fetch them so the first visit is instant, too.
 		const idle = (fn: () => void) => ('requestIdleCallback' in window ? window.requestIdleCallback(fn, { timeout: 4000 }) : setTimeout(fn, 1500));
-		void attempt(() => workspace.reloadAll()).then(() => idle(() => {
+		const account = auth.user?.id;
+		let readAhead: ReturnType<typeof setTimeout> | undefined;
+		void attempt(() => workspace.reloadAll()).then(async () => {
+			// The main pages are read ahead once per account: only when the first screen is through and nothing else runs.
+			await api.whenQuiet(60_000);
+			readAhead = setTimeout(() => idle(async () => {
+				// Their code too: "read ahead" means the first call needs neither.
+				await Promise.all([preloadPages(api, () => !!account && auth.user?.id === account), import('./NowView.svelte'), import('./ProjectsView.svelte')]).catch(() => undefined);
+				document.documentElement.dataset.pagesRead = 'true';
+			}), PRELOAD_PAUSE_MS);
+		}).then(() => idle(() => {
 			for (const load of [() => import('./SettingsView.svelte'), () => import('./TeamsView.svelte'), () => import('./AgentsView.svelte'),
 				() => import('./ActivityView.svelte'), () => import('./SearchView.svelte'), () => import('./CalendarView.svelte'), () => import('./SharingPanel.svelte')]) void load().catch(() => undefined);
 		}));
@@ -150,6 +161,8 @@
 		});
 		return () => {
 			stopped = true;
+			clearTimeout(readAhead);
+			delete document.documentElement.dataset.pagesRead;
 			unsubscribe();
 			liveRefresh.stop();
 		};
@@ -228,9 +241,9 @@
 	<div class={['page-column flex min-h-dvh min-w-0 flex-col menu:pr-2', ui.sidebarCollapsed ? 'menu:pl-[4.5rem] xl:pl-28' : 'menu:pl-72 xl:pl-[22.5rem]', sideAssistant.open ? 'lg:pr-[388px] xl:pr-[396px]' : 'xl:pr-4']}>
 		<div data-testid="page-body" class="page-body flex min-h-0 min-w-0 flex-1 flex-col">
 		{#if notice.text && notice.dialogs === 0}
-			<Message tone={notice.conflict ? 'note' : 'error'} title={notice.conflict ? t('conflict.title') : undefined} class="mx-4 mt-4 menu:mx-8" data-testid="notice">
+			<Message tone={notice.conflict ? 'note' : 'error'} title={notice.conflict ? t('conflict.title') : undefined} class="sticky top-2 z-30 mx-4 mt-4 shadow-md menu:mx-8" data-testid="notice">
 				{notice.text}
-				{#snippet action()}<Button variant="ghost" size="xs" class="hit-area" onclick={() => notice.clear()}>{t('common.close')}</Button>{/snippet}
+				{#snippet action()}<Button variant="ghost" size="sm" class="hit-area" onclick={() => notice.clear()}>{t('common.close')}</Button>{/snippet}
 			</Message>
 		{/if}
 

@@ -34,6 +34,7 @@ describe('theme store', () => {
 			return {
 				...real,
 				api: {
+					writeStamp: () => 0,
 					getPreferences: async () => (calls.push({ method: 'GET' }), remote),
 					putPreferences: async (body: unknown) => {
 						calls.push({ method: 'PUT', body });

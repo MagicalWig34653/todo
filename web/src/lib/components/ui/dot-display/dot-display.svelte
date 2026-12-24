@@ -187,8 +187,9 @@
 		{@render children?.()}
 	</figcaption>
 	<div class="relative min-w-0 overflow-x-clip">
-		{#if today !== null}
-			<span class="bg-signal text-signal-ink mb-1 inline-block -translate-x-1/2 rounded-lg px-2 py-0.5 font-mono text-xs font-semibold" style:margin-left={`${today}px`}>{t('day.title')}</span>
+		<!-- The line of the tag stands from the first frame on; its place along the dots is known only once they are drawn. -->
+		{#if planned.length && !message && !loading}
+			<span class={cn('bg-signal text-signal-ink mb-1 inline-block -translate-x-1/2 rounded-lg px-2 py-0.5 font-mono text-xs font-semibold', today === null && 'invisible')} style:transform={`translateX(${today ?? 0}px)`}>{t('day.title')}</span>
 		{/if}
 		<canvas bind:this={canvas} class="block w-full min-w-0 touch-pan-y" style:height={`${HEIGHT}px`} aria-hidden="true" onpointermove={move} onpointerleave={leave}></canvas>
 		{#if labels.length}

@@ -7,6 +7,7 @@ import { forgetPages } from './support/device';
 import { signedInPage } from './support/session';
 
 // Card 2ECC9F8C: no waiting and no jumping, with a lot of data and a slow server.
+//   - after the app start every main page is on screen within 100 ms also on its first call,
 //   - every page seen before is on screen within 100 ms of the click, although every request takes 2 s,
 //   - no layout shift on any main page,
 //   - an answered question never comes back, also when a reload of the list is under way while it is answered.
@@ -160,9 +161,6 @@ async function shifts(): Promise<() => Promise<number>> {
 				// The page container starts lower on a page with a header bar than on one without: a different page, not a
 				// jump. Anything moving inside it counts.
 				if (e.sources?.length && e.sources.every((s) => s.node instanceof Element && s.node.tagName === 'MAIN')) continue;
-				// Known, not from loading: the catalog's dot screen adds its "today" tag after the first drawn frame and pushes
-				// its own dots down. Open finding of card 2ECC9F8C, the fix belongs into components/ui/dot-display.
-				if (e.sources?.length && e.sources.every((s) => (s.node instanceof Element ? s.node : s.node?.parentElement)?.closest('[data-slot="dot-display"]'))) continue;
 				w.__cls += e.value;
 				// Which element moved, so a red run says what to fix.
 				for (const s of e.sources ?? []) {
@@ -200,6 +198,9 @@ for (const delay of [300, 2000]) {
 		test.setTimeout(900_000);
 		// "Für dich" is the page the app starts on: its first call is the start itself.
 		const first: Record<string, number> = { 'App-Start („Für dich“)': await freshStart('/for-you', '[data-testid="needs-you"]', delay) };
+		// The other main pages are read ahead once the start page is through (a build without that has no mark).
+		await page.locator('html[data-pages-read]').waitFor({ state: 'attached', timeout: report ? 15_000 : 60_000 }).catch((e) => { if (!report) throw e; });
+		await quiet();
 		const requests: Record<string, number> = {};
 		for (const p of PAGES.slice(1)) {
 			const before = calls;
@@ -224,6 +225,8 @@ for (const delay of [300, 2000]) {
 		}
 		numbers[`${delay}ms`] = { first, requests, revisit, shifted };
 		console.log(`speed ${delay}ms ${JSON.stringify(numbers[`${delay}ms`])}`);
+		// The main pages (the board of one project is not one) are read ahead after the start: `quiet` above waited for it.
+		for (const p of PAGES.filter((p) => p.name !== 'Großprojekt').slice(1)) check(first[p.name], REVISIT_LIMIT_MS, `${p.name}: first call at ${delay} ms`);
 		for (const p of PAGES) {
 			check(revisit[p.name], REVISIT_LIMIT_MS, `${p.name}: visited page at ${delay} ms`);
 			check(shifted[p.name], 0, `${p.name}: layout shift at ${delay} ms`);
