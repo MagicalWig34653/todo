@@ -45,7 +45,7 @@ async function open(size: typeof PHONE, scheme: 'light' | 'dark') {
 	await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
 	await page.goto(url);
 	await expect(dialog().getByTestId('question')).toBeVisible();
-	await expect(dialog().getByTestId('card-attachments')).toContainText('bestellmail-entwurf');
+	await expect(dialog().getByTestId('card-attachments')).toContainText('entwurf.png');
 	await expect(dialog().getByTestId('card-latest-note')).toBeVisible();
 	await page.evaluate(() => document.fonts.ready);
 }
