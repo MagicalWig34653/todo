@@ -11,6 +11,8 @@ export type { ViewStore };
  * an old view never brings it back. Kept on the device per account, removed on sign-out and account switch.
  */
 const views = new Map<string, unknown>();
+/** Keys whose last state is the one from the device, not yet read again since the start. */
+const fromDevice = new Set<string>();
 let disk: { user: string; store: ViewStore } | null = null;
 let pending: ReturnType<typeof setTimeout> | null = null;
 const WRITE_DELAY_MS = 1_000;
@@ -26,9 +28,12 @@ export function seenView<T>(key: string): T | undefined {
 	const value = views.get(key);
 	return value === undefined ? undefined : withoutHandled(value as T);
 }
+/** Whether this key was read since the app started. */
+export const readSinceStart = (key: string): boolean => views.has(key) && !fromDevice.has(key);
 export function rememberView(key: string, value: unknown, stamp: number): void {
 	if (stamp !== viewStamp()) return;
 	views.set(key, value);
+	fromDevice.delete(key);
 	scheduleWrite();
 }
 export function forgetView(key: string): void {
@@ -42,13 +47,18 @@ export function forgetViews(): void {
 	pending = null;
 	disk = null;
 	views.clear();
+	fromDevice.clear();
 }
 
 /** Loads the device copy of this account; a copy of another account is removed. */
 export async function openViews(user: string, store: ViewStore = deviceViews): Promise<void> {
 	const entries = await store.read(user);
 	if (entries.length === 0) await store.clear();
-	for (const [key, value] of entries) if (!views.has(key)) views.set(key, value);
+	for (const [key, value] of entries) {
+		if (views.has(key)) continue;
+		views.set(key, value);
+		fromDevice.add(key);
+	}
 	disk = { user, store };
 }
 

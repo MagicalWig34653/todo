@@ -3,19 +3,20 @@ import { mergeLayout } from './dashboard.js';
 import { mergeFirstPage } from './forYou.js';
 import { browserTimeZone } from './planning.js';
 import { readDashboardCenter, readDashboardFeed, readDashboardNeeds, readForYou, readProgressCounts, type ForYouShown } from './pageReads.js';
-import { rememberView, seenView, viewStamp } from './viewCache.js';
+import { readSinceStart, rememberView, viewStamp } from './viewCache.js';
 
 /** How long the first screen is left alone after its last answer before the other pages are read. */
 export const PRELOAD_PAUSE_MS = 1_500;
 
 /**
  * Reads the main pages once, after the app start and while nothing else is going on, into `viewCache`: the first call of
- * a page shows content at once like every later one (card 2ECC9F8C). A page already kept is left alone. `current` says
+ * a page shows content at once like every later one (card 2ECC9F8C). A page read since the start is left alone; a
+ * last state from the device is read anew, or the first call would show it and then change under the person's eyes. `current` says
  * whether the account that asked is still signed in; an answer that arrives later belongs to nobody and is dropped.
  */
 export async function preloadPages(api: ReturnType<typeof createApi>, current: () => boolean): Promise<void> {
 	async function keep(key: string, read: () => Promise<unknown>): Promise<void> {
-		if (!current() || seenView(key) !== undefined) return;
+		if (!current() || readSinceStart(key)) return;
 		const stamp = viewStamp();
 		try {
 			const value = await read();

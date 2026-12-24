@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { preloadPages } from '../src/lib/pagePreload.js';
-import { forgetViews, rememberView, seenView, viewStamp } from '../src/lib/viewCache.js';
+import { forgetViews, openViews, rememberView, seenView, viewStamp } from '../src/lib/viewCache.js';
 
 // Card 2ECC9F8C: the main pages are read once after the app start, so their first call shows content at once.
 const api = () => ({
@@ -28,11 +28,19 @@ describe('reading the main pages ahead', () => {
 		expect(seenView('projects:progress')).toEqual({ p: { done: 1, total: 2 } });
 	});
 
-	it('does not read a page that was already seen', async () => {
+	it('does not read a page that was already read since the start', async () => {
 		const a = api();
 		rememberView('now', { data: { projects: [] }, at: 1 }, viewStamp());
 		await use(a);
 		expect(a.overviewNow).not.toHaveBeenCalled();
+	});
+
+	it('reads a page anew whose last state only comes from the device', async () => {
+		const a = api();
+		await openViews('u', { read: async () => [['now', { data: { projects: ['old'] }, at: 1 }]], write: async () => undefined, clear: async () => undefined });
+		await use(a);
+		expect(a.overviewNow).toHaveBeenCalled();
+		expect(seenView<{ data: unknown }>('now')?.data).toEqual({ projects: [] });
 	});
 
 	it('keeps nothing once another account is signed in', async () => {
