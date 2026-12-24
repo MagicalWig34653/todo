@@ -943,7 +943,7 @@
 		{#if comparison}
 			<Card class="sticky top-12 z-10 flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2.5 sm:static sm:px-4" data-testid="deploy-action-bar">
 				<div class="text-muted-foreground flex min-w-0 flex-1 flex-wrap gap-x-3 gap-y-1 text-sm">
-					{#if uploads.length || !count}<span>{t('deploy.variant.uploadCount', { n: uploads.length })}</span>{/if}
+					{#if uploads.length}<span>{t('deploy.variant.uploadCount', { n: uploads.length })}</span>{/if}
 					{#if deletes.length}<span class="text-destructive">{t('deploy.variant.deleteCount', { n: deletes.length })}</span>{/if}
 					{#if fetches.length}<span>{t('deploy.variant.fetchCount', { n: fetches.length })}</span>{/if}
 					{#if conflicts}<span class="text-warning">{t(conflicts === 1 ? 'deploy.variant.conflictOne' : 'deploy.variant.conflicts', { n: conflicts })}</span>{/if}
@@ -1149,6 +1149,12 @@
 			grid-template-columns: minmax(0, 1fr) minmax(8.5rem, auto) minmax(0, 1fr);
 			grid-template-areas: 'local action server';
 		}
+	}
+	/* A tablet is too narrow for wide indents and two equal columns: file names would break inside a word. */
+	@media (min-width: 640px) and (max-width: 1023px) {
+		.files-grid { grid-template-columns: minmax(0, 2fr) minmax(8.5rem, auto) minmax(0, 1fr); }
+	}
+	@media (min-width: 1024px) {
 		.tree-indent { padding-left: calc(var(--depth) * 1.375rem); }
 	}
 </style>

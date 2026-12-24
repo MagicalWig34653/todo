@@ -85,6 +85,26 @@ test('mark whole folders, confirm once, undo; more than 500 files in one click',
 	await expect(folder('js')).toContainText('Konflikt: je Datei wählen');
 	await capture(page, 'vergleich', { entry: '#a', part: view });
 
+	// On a tablet too, file names in open subfolders stay whole words.
+	await expanded('alte-seite/js').click();
+	await expanded('aktion').click();
+	const desktop = page.viewportSize()!;
+	for (const width of WIDTHS) {
+		await page.setViewportSize({ width, height: desktop.height });
+		for (const path of ['alte-seite/js/jquery.js', 'alte-seite/js/slider.js', 'aktion/banner.webp', 'aktion/flyer.webp']) {
+			const name = file(path).getByText(path.slice(path.lastIndexOf('/') + 1), { exact: true });
+			await expect.configure({ soft: true }).poll(() => name.evaluate((node) => {
+				const range = document.createRange();
+				range.selectNodeContents(node);
+				return new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size;
+			}), { message: `${path} on one line at ${width} px`, timeout: 5_000 }).toBe(1);
+		}
+	}
+	await page.setViewportSize(desktop);
+	await capture(page, 'unterordner', { part: view });
+	await expanded('alte-seite/js').click();
+	await expanded('aktion').click();
+
 	// Mixed folders with an empty place (no fetch, no upload): no thumb anywhere.
 	await expanded('aktion').click();
 	await expanded('logos').click();
@@ -178,6 +198,8 @@ test('mark whole folders, confirm once, undo; more than 500 files in one click',
 	await transfer.click();
 	await expect(view.getByTestId('deploy-branch-result')).toContainText('Pull Request #1', { timeout: 120_000 });
 	await settled();
+	// Nothing is selected afterwards: the bar does not count "0 hochladen".
+	await expect.soft(view.getByTestId('deploy-action-bar')).not.toContainText('0 hochladen');
 	await capture(page, 'geholt', { part: view });
 
 	// More than 500 files (two passes of the server): one click, one question, one undo.

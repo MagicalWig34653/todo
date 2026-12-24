@@ -1637,6 +1637,7 @@ Die Fortschrittsstriche standen unten in „Details“ und am Handy hinter „We
 - Ein Ordner ohne wählbare Datei bekommt keinen Schieber, sondern einen Satz („Konflikt: je Datei wählen“, „bleibt auf dem Server“). Beim reinen Löschen entfallen Sicherungssatz und Quelle; „Alle Dateien anzeigen“ bleibt, damit man vor dem Löschen Namen prüfen kann. Ein Ordner wirkt nur auf angezeigte Dateien; Konflikte und geschützte Dateien entscheidet er nie; „Holen“ lässt Dateien aus, die schon in einem Pull Request liegen.
 - Wie im Entwurf: Geschützte Dateien heißen „Geschützt“ (bisher „Gesperrt“; „Gesperrt“ bleibt für gesperrte Pläne), am Handy entfällt die Server-Spalte außer bei Konflikten, und die Dateiliste der Rückfrage ist zugeklappt.
 - Die Rückfrage vor dem Löschen ist die vorhandene Freigabe-Karte, über der Liste und nach Ordnern zusammengefasst, statt eines zweiten Dialogs (nichts doppelt).
+- 24.12.2026 (Abnahme B9, B11, B12): Unter 1024 px bekommt die Namensspalte mehr Platz als die Server-Spalte und die Ordner-Einrückung bleibt klein wie am Handy, damit Dateinamen am Tablet ganz bleiben. „0 hochladen“ entfällt. Das Holen-Zeichen eines Ordners ist grün, wenn jedes Holen nur eine Datei hinzufügt, wie bei den Dateien darunter.
 
 ## 23.12.2026: Kalender-Monat: Raster ab 1280 px, „heute“ im Blick (Karte 06072E95, f-51ea3e18)
 
