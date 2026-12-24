@@ -41,8 +41,10 @@
 		onanswered: (answered: boolean) => void | Promise<void>;
 		/** In a personal list the card leaves at once when it is handed to somebody else. */
 		handoverLeaves?: boolean;
+		/** Yellow ring "waits for you", where the card stands among other things (card detail). */
+		signal?: boolean;
 	}
-	let { createdAt, answeredAt, id, prompt, options, blocking = false, askedBy, context, size = 'sm', onopen, bare = false, projectID, countsIn, assigneeID, assigneeName, runner = false, onanswered, handoverLeaves = false }: Props = $props();
+	let { createdAt, answeredAt, id, prompt, options, blocking = false, askedBy, context, size = 'sm', onopen, bare = false, projectID, countsIn, assigneeID, assigneeName, runner = false, onanswered, handoverLeaves = false, signal = false }: Props = $props();
 
 	let text = $state('');
 	let busy = $state(false);
@@ -97,5 +99,5 @@
 {#if bare}
 	<div class="flex min-w-0 flex-col gap-2 text-sm" data-testid="question" data-question-id={id}>{@render content()}</div>
 {:else}
-	<Question kind={t('forYou.kind.question')} {context} {head} data-testid="question" data-question-id={id}>{@render content()}</Question>
+	<Question kind={t('forYou.kind.question')} {context} {head} {signal} data-testid="question" data-question-id={id}>{@render content()}</Question>
 {/if}

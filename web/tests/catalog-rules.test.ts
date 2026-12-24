@@ -279,6 +279,9 @@ describe('the app uses the blocks of the element catalog', () => {
 		const board = read('lib/components/ProjectBoard.svelte');
 		for (const part of ['CardQuestion', 'DropSlot', 'dragging=', '{done}']) expect(board).toContain(part);
 	});
+	it('the card detail shows a sent answer with the answer block, not with its own markup', () => {
+		expect(read('lib/components/card/CardDetailBody.svelte')).not.toContain('data-testid="question-answered"');
+	});
 	it('the old copies are gone', () => {
 		expect(existsSync(new URL('lib/components/overview/OptionButtons.svelte', src))).toBe(false);
 	});

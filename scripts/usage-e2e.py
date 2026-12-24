@@ -108,13 +108,13 @@ check("projects", s["projects"][0]["projectName"] == "Usage E2E" and s["projects
 
 st, r = http("PUT", "/v1/usage/settings", {"prices": [{"model": "gpt-6-codex", "input": 1, "cacheWrite": 0, "cacheWrite1h": 0, "cacheRead": 0.1, "output": 8}],
              "thresholds": {"cacheHitGoodPercent": 70, "cacheHitMediumPercent": 60, "opusTargetPercent": 80, "idleGoodPercent": 20, "idleBadPercent": 30}}, sess_a)
-check("settings saved", st == 200 and len(r["prices"]) == 5 and r["thresholds"]["opusTargetPercent"] == 80, r)
+check("settings saved", st == 200 and len(r["prices"]) == 6 and r["thresholds"]["opusTargetPercent"] == 80, r)
 s = summary()
 check("prices apply retroactively", near(s["totalCostUSD"], 24.25) and s["unpricedModels"] == [], s["totalCostUSD"])
 check("thresholds recalculate", metric(s, "cacheHitRate")["rating"] == "good" and metric(s, "idleCostShare")["rating"] == "good"
       and s["verdict"]["rating"] == "medium", s["verdict"])
 st, r = http("PUT", "/v1/usage/settings", {}, sess_a)
-check("empty settings restore defaults", st == 200 and len(r["prices"]) == 4 and near(summary()["totalCostUSD"], 22.35), r)
+check("empty settings restore defaults", st == 200 and len(r["prices"]) == 5 and near(summary()["totalCostUSD"], 22.35), r)
 
 # Replacement, not addition.
 changed = dict(rows[1], inputTokens=1_000_000)

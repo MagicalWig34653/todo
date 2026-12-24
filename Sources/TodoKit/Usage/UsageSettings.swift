@@ -11,10 +11,11 @@ struct UsagePrice: Content, Equatable {
     /// Only in answers: true = an entry of the account.
     var custom: Bool? = nil
 
-    /// Anthropic list prices as of 03.11.2026. Haiku: only the tier up to 100k prompt tokens. No Codex defaults.
+    /// Anthropic list prices as of 03.11.2026 (Sonnet 5.6: 24.12.2026). Haiku: only the tier up to 100k prompt tokens. No Codex defaults.
     static let defaults: [UsagePrice] = [
         UsagePrice(model: "claude-fable-5-2", input: 8, cacheWrite: 10, cacheWrite1h: 16, cacheRead: 0.2, output: 40),
         UsagePrice(model: "claude-opus-5-5", input: 4, cacheWrite: 5, cacheWrite1h: 8, cacheRead: 0.2, output: 20),
+        UsagePrice(model: "claude-sonnet-5-6", input: 2, cacheWrite: 2.5, cacheWrite1h: 4, cacheRead: 0.1, output: 10),
         UsagePrice(model: "claude-sonnet-5-5", input: 2, cacheWrite: 2.5, cacheWrite1h: 4, cacheRead: 0.1, output: 10),
         UsagePrice(model: "claude-haiku-5-5", input: 0.1, cacheWrite: 0.125, cacheWrite1h: 0.2, cacheRead: 0.01, output: 0.5),
     ]

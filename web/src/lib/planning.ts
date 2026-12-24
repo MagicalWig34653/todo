@@ -128,5 +128,5 @@ export function priorityTag(priority: number): 'P1' | 'P2' | 'P3' | 'P4' {
 }
 /** Tailwind text colour class for a flag of the given stored priority. */
 export function priorityTone(priority: number): string {
-	return priority >= 3 ? 'text-destructive' : priority === 2 ? 'text-warning' : priority === 1 ? 'text-ui-accent' : 'text-muted-foreground';
+	return priority >= 3 ? 'text-destructive' : priority === 2 ? 'text-warning' : 'text-muted-foreground';
 }
