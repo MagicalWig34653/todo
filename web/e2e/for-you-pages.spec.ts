@@ -46,13 +46,9 @@ async function pictures(name: string, check: string, sizes: readonly (readonly [
 		await page.setViewportSize({ width, height });
 		for (const [schemeName, colorScheme] of SCHEMES) {
 			await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
-			// The window is pulled to the page's height and shot as it is: the dock stays fixed at the bottom. Moving it into the
-			// flow (or a `fullPage` shot) lays its fade over the page. Measured from the device height each time, else it grows.
-			await page.setViewportSize({ width, height });
-			const full = await page.evaluate(() => document.documentElement.scrollHeight);
-			await page.setViewportSize({ width, height: Math.max(height, full) });
-			await page.waitForTimeout(800);
-			const png = await page.screenshot();
+			await page.waitForTimeout(500);
+			// The dock goes to the end of the page for the full-page shot; without this its fade would lie over the content.
+			const png = await page.screenshot({ fullPage: true, animations: 'disabled', style: 'nav[aria-label="Hauptnavigation"] { position: static !important; } .phone-dock::before { display: none !important; }' });
 			const sheet = await page.context().newPage();
 			await sheet.setViewportSize({ width, height: 200 });
 			await sheet.setContent(`<body style="margin:0;font:14px sans-serif;background:#fff3c4;color:#111"><div style="padding:8px 10px"><b>Für dich · ${device} · ${schemeName}</b><br>Hier prüfen: ${check}</div><img style="display:block;width:${width}px" src="data:image/png;base64,${png.toString('base64')}">`);
