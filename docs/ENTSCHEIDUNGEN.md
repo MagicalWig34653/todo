@@ -1537,8 +1537,16 @@ Die Fortschrittsstriche standen unten in „Details“ und am Handy hinter „We
 - jemalloc (war installiert, aber nie geladen) und modulübergreifende Optimierung im Image. Die CI-Tests bauen ohne diese
   Optimierung; das fertige Image prüfen Start-Smoke und Geschwindigkeitsschranke.
 - Kein Zwischenspeicher für die Übersichten: unter Dauerschreiben trifft er fast nie, und veraltete Antworten waren ausgeschlossen.
-- Die Schranke bricht an den Zielwerten ab. Die zwei Übersichten verfehlen sie und haben eine gesenkte Obergrenze (600/300 statt
-  1500/800), damit weiter Images entstehen.
+- Die Schranke bricht an den Zielwerten ab, ohne Ausnahmen (seit dem Eintrag „Übersichten aus schlanken Zeilen“).
+
+## 24.12.2026: Übersichten aus schlanken Zeilen statt Zählern je Karte (Karte D2B38E1E, f-9a6d6cb6)
+
+- Die Übersichten lesen je Karte nur die benötigten Spalten (`CommandCenterRows`, an die Projekte des Zugriffs gebunden) und
+  rechnen daraus. Ein mitgeführter Stand je Karte wurde verworfen: Er braucht eine Migration und muss bei jedem Schreibweg
+  stimmen; das Ziel wird ohne ihn erreicht.
+- Volle Karten entstehen nur für die Ausgabe; Zählen, Filtern und Sortieren arbeiten auf kleinen Einträgen.
+- Höchstens drei Lesungen laufen gleichzeitig (dazu danach die Konto-Zähler neben der Rechenarbeit): Der Verbindungsvorrat ist je Thread klein, mehr Lesungen verlangsamten die
+  Schreibzugriffe unter Last.
 
 ## 24.12.2026: Projektseite lädt nur die letzten erledigten Karten; WebP über libwebp (Karte 0192C7E4, f-a3a0b527)
 

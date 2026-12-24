@@ -35,10 +35,9 @@ def expect(label, condition, output=""):
 
 code, out = check(load={"board_big": 90, "create_task": 120})
 expect("all targets met passes without a missed line", code == 0 and "target missed" not in out, out)
-code, out = check(load={"command_center_account": 300, "command_center_project": 150})
-expect("a known miss under load passes and is named", code == 0 and out.count("target missed") == 2, out)
-code, out = check(load={"command_center_account": 700})
-expect("a regression of a known miss fails", code == 1 and "command_center_account" in out, out)
+for overview in ("command_center_account", "command_center_project"):
+    code, out = check(load={overview: 101})
+    expect(f"{overview} is held to the read target under load", code == 1 and overview in out, out)
 code, out = check(load={"board_big": 101})
 expect("the board is held to its target under load", code == 1 and "board_big" in out, out)
 code, out = check(load={"tasks_of_big_project": 101})

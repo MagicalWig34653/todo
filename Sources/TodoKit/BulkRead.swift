@@ -12,14 +12,22 @@ extension QueryBuilder {
             query.fields = Model.keys.map { .extendedPath([$0], schema: Model.schemaOrAlias, space: Model.spaceIfNotAliased) }
         }
         let expression = SQLQueryConverter(delegate: ReadConverterDelegate()).convert(query)
-        let collected = RowCollector()
-        try await sql.execute(sql: expression) { collected.rows.append($0) }.get()
+        let rows = try await sql.collect(expression)
         let prefix = [Model.spaceIfNotAliased, Model.schemaOrAlias].compactMap { $0 }.joined(separator: "_") + "_"
-        return try collected.rows.map { row in
+        return try rows.map { row in
             let model = Model()
             try model.output(from: AliasedRowOutput(row: row, prefix: prefix))
             return model
         }
+    }
+}
+
+extension SQLDatabase {
+    /// The rows of a query. The event loop only collects them; whoever called reads them afterwards, off the loop.
+    func collect(_ query: any SQLExpression) async throws -> [any SQLRow] {
+        let collected = RowCollector()
+        try await execute(sql: query) { collected.rows.append($0) }.get()
+        return collected.rows
     }
 }
 

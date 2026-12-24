@@ -494,7 +494,14 @@ struct PlanningController: RouteCollection {
             doneTotal = try await finished.count()
             tasks = try await query.filter(\.$status != "done").allOffEventLoop()
             if doneLimit > 0 { tasks += try await finished.sort(\.$updatedAt, .descending).sort(\.$id).limit(doneLimit).allOffEventLoop() }
-            tasks.sort { ($0.createdAt ?? .distantPast, $0.id?.uuidString ?? "") < ($1.createdAt ?? .distantPast, $1.id?.uuidString ?? "") }
+            // Creation order, ties by id. Each date is read once and the id text is built only for equal dates: a model property
+            // is a lookup, and this list is sorted on every opening of a project page.
+            var dated: [(created: Date, task: TodoTask)] = tasks.map { ($0.createdAt ?? .distantPast, $0) }
+            dated.sort { a, b in
+                if a.created != b.created { return a.created < b.created }
+                return (a.task.id?.uuidString ?? "") < (b.task.id?.uuidString ?? "")
+            }
+            tasks = dated.map(\.task)
         } else {
             tasks = try await query.sort(\.$createdAt).sort(\.$id).allOffEventLoop()
         }

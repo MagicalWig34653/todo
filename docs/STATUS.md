@@ -115,14 +115,15 @@
 - Nachweis: `web/e2e/card-open-requests.spec.ts` (alt rot, neu grün; Schritt in der PR-CI), Zahlen und Bilder in `belege/server-speed/README.md`.
 - Offen: Leseziele unter Last (Karte `D2B38E1E`). Seed-Uploads höchstens 4 gleichzeitig (Servergrenze).
 
-## 24.12.2026: Leseziele unter Last (Karte `D2B38E1E`, f-9a6d6cb6, PR #331; kein Deploy)
+## 24.12.2026: Leseziele unter Last (Karte `D2B38E1E`, f-9a6d6cb6, PR #331 und #336; kein Deploy)
 
-- Board (35/40 ms) und große Aufgabenliste (55/68 ms) erfüllen p95 < 100 ms unter Last; die Übersichten noch nicht
-  (Projekt 119/130, Konto 234/262 ms). Werte und Gründe: `docs/belege/server-speed/README.md`.
+- Alle vier Leseziele unter Last erfüllt, fünf Runner (p95 in ms: Board 43 bis 75, Liste 50 bis 99, Übersicht Projekt 40 bis
+  75, Konto 53 bis 87; vorher 132/216/390/764). Werte: `docs/belege/server-speed/README.md`.
 - Geändert: Feldlisten je Modell (`properties`, `output(from:)`, Test `ModelPropertyListTests`), `BulkRead.swift`
   (`allOffEventLoop`, Test `BulkReadTests`), jemalloc und `-cross-module-optimization` im Image, Schranke auf den Zielwerten.
 - Neue Felder an diesen Modellen gehören in beide Listen; der Test schlägt sonst an.
-- Nächster Schritt: Übersichten umbauen (Zählen in der Datenbank), dann die zwei Ausnahmen in `perf-e2e.py` entfernen.
+- Die Übersichten lesen schlanke Zeilen (`CommandCenterRows.swift`, Test `CommandCenterRowsTests`): Neue Kartenfelder, die
+  eine Übersicht braucht, gehören dort dazu. Die Schranke in `perf-e2e.py` hat keine Ausnahmen mehr.
 
 ## 24.12.2026: Schnellerer Server, Nacharbeit der Abnahme (Karte `0192C7E4`, f-a3a0b527, PR #320; kein Deploy)
 
