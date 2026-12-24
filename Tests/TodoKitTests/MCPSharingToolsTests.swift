@@ -292,6 +292,16 @@ final class MCPSharingToolsTests: XCTestCase {
                 }
             }
             XCTAssertTrue(read.text.contains("Stranger"), read.text)
+
+            // A long list is shortened, but still says how many projects there are.
+            for i in 1...8 {
+                let more = try await project("Zz \(i)")
+                try await ProjectGrant(projectID: more.requireID(), principalType: "team", principalID: teamID, role: .read).save(on: db)
+            }
+            let second = try await self.person(f, "Second stranger")
+            let long = try await self.call(f, "invite_team_member", ["teamID": teamID.uuidString, "userID": try second.requireID().uuidString], access)
+            let longRequest = try await XCTUnwrapAsync(await ActionRequest.find(try self.requestID(long), on: db))
+            XCTAssertTrue(longRequest.summary.contains("und 2 weitere Projekte"), longRequest.summary)
         }
     }
 
