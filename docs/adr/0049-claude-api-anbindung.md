@@ -16,8 +16,8 @@ Bisher beantwortet nur der Mac-Wächter (`chat_waechter.py` im Orchestrator) Nac
 
 **Modelle.**
 - Zuerst `claude-haiku-5-5`. Das Modell antwortet nach festem JSON-Schema (`output_config.format`) mit `art` = `antwort`, `schwierig` oder `brain`.
-- Bei `schwierig` fragt der Server `claude-sonnet-5-5`; dessen Schema kennt nur noch `antwort` und `brain`.
-- `effort: low`, `max_tokens` 1024, Antwort höchstens 2000 Zeichen.
+- Bei `schwierig` fragt der Server `claude-sonnet-5-6`; dessen Schema kennt nur noch `antwort` und `brain`.
+- `effort: low`, `max_tokens` 4096, Antwort höchstens 2000 Zeichen. Denken zählt in `max_tokens` mit und lässt sich bei Sonnet 5.6 nicht abschalten; 1024 hätte Antworten abschneiden können (Karte 1E1F0499).
 - Keine Werkzeuge: Der Server-Assistent ändert nichts und erklärt nur, was im Kontext steht.
 
 **Prompt-Caching.**
