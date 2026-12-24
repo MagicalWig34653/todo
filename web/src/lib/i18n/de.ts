@@ -1661,7 +1661,6 @@ export const de = {
 	// Confirmation over an answered card before it collapses (card E6895483).
 	'settle.answered': 'Beantwortet: „{answer}“',
 	'settle.answerNotSaved': 'Deine Antwort „{answer}“ auf „{question}“ wurde nicht gespeichert. {reason}',
-	'settle.yourAnswer': 'Deine Antwort',
 	'settle.accepted': 'Freigegeben',
 	'settle.changes': 'Änderungen angefordert',
 	'settle.chosen': 'Gewählt: {variant}',
