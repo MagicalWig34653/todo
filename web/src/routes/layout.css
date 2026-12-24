@@ -218,8 +218,8 @@ html {
 /* The card in the air while it is moved (catalog: "beim Verschieben"). */
 @utility card-dragging {
 	transform: rotate(-2deg) translateY(-5px);
-	box-shadow: var(--edge), var(--card-lift);
-	opacity: 0.75;
+	box-shadow: var(--edge), 0 26px 34px -14px var(--drop);
+	opacity: 0.85;
 }
 /* Stripes over a module: the card is being checked. */
 @utility surface-hatched {
