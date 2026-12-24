@@ -367,17 +367,21 @@ final class ChatAssistantTests: XCTestCase, @unchecked Sendable {
     func testHardQuestionGoesFromHaikuToSonnet() async throws {
         let (f, fake) = try await fixture(responses: [
             FakeAnthropic.reply(model: "claude-haiku-5-5", art: "schwierig"),
-            FakeAnthropic.reply(model: "claude-sonnet-5-5", art: "antwort", text: "Der Passkey-Teil ist fertig, die Wiederherstellung fehlt noch."),
+            FakeAnthropic.reply(model: "claude-sonnet-5-6", art: "antwort", text: "Der Passkey-Teil ist fertig, die Wiederherstellung fehlt noch."),
         ])
         defer { Task { await f.test.shutdown() } }
         let id = try await personMessage(f, "Warum dauert die Wiederherstellung länger als der Passkey-Teil?")
         let outcome = await ChatAssistant.handle(commentID: id, app: f.app)
-        XCTAssertEqual(outcome, .answered(model: "claude-sonnet-5-5"))
-        XCTAssertEqual(fake.requests.map { $0["model"] as? String }, ["claude-haiku-5-5", "claude-sonnet-5-5"])
+        XCTAssertEqual(outcome, .answered(model: "claude-sonnet-5-6"))
+        XCTAssertEqual(fake.requests.map { $0["model"] as? String }, ["claude-haiku-5-5", "claude-sonnet-5-6"])
+        // Thinking counts toward max_tokens and cannot be turned off on Sonnet 5.6; 1024 would cut answers off.
+        XCTAssertEqual(fake.requests.map { $0["max_tokens"] as? Int }, [4096, 4096])
         let all = try await comments(f)
         XCTAssertEqual(all.last?.body, "Der Passkey-Teil ist fertig, die Wiederherstellung fehlt noch.")
         let run = try await XCTUnwrapAsync(await AssistantRun.query(on: f.app.db).first())
-        XCTAssertEqual(run.models, "claude-haiku-5-5,claude-sonnet-5-5")
+        XCTAssertEqual(run.models, "claude-haiku-5-5,claude-sonnet-5-6")
+        // Haiku 50 µ$ + Sonnet 5.6 (200 × 2 + 40 × 10 + 1000 × 0.1 = 900 µ$).
+        XCTAssertEqual(run.costMicroUSD, 950)
     }
 
     func testAnswerGoesIntoTheSameQuestionChat() async throws {
