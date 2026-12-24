@@ -3,6 +3,7 @@
 ## 23.12.2026: Deploy-Vergleich mit Schieber statt Auswahlfeld (Karte `767067B2`, f-1ba1c138; Branch `brain/deploy-slider-767067b2`, kein Deploy)
 
 - Je Datei ein Schieber mit Punktzeichen (`ui/segmented` + `ui/dot-glyph`), Belegung in `web/src/lib/deploy.ts` (`actionSlots`); alle bisherigen Aktionen und Rechte bleiben.
+- Nachbesserung (24.12.): Stand je Zeile wie in der Vorlage als Wort über dem Dateinamen; Beschreibung am Zeichen ab 640 px einzeilig.
 - Prüfungen: `web/tests/deploy-action-slots.test.ts`, `web/e2e/deploy-tab.spec.ts`, `component-catalog.spec.ts`, `deploy-targets.spec.ts` (echte Testserver).
 
 ## 23.12.2026: Nachbesserung „Ohne Ladezeiten“ nach der Abnahme (Karte `2ECC9F8C`, Branch `brain/pwa-instant-fix-2ecc9f8c`; kein Deploy)

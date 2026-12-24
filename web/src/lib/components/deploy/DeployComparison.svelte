@@ -849,7 +849,7 @@
 					<div role="row" class={['files-grid grid items-center gap-x-2 gap-y-1 border-b px-3 py-2.5 last:rounded-b-[inherit] last:border-b-0 sm:gap-x-4', opened === key(file) && 'bg-hover']}
 						data-testid="deploy-sync-file" data-path={file.path} data-status={file.status}>
 						<div role="cell" class="file-local min-w-0">
-							<DeployFileStatus status={shownState(file, !!prOf(file))} />
+							<DeployFileStatus plain status={shownState(file, !!prOf(file))} />
 							{#if !file.held}
 								<Button variant="link" class={['h-auto max-w-full shrink whitespace-normal p-0 text-sm font-medium text-foreground underline underline-offset-2 [overflow-wrap:anywhere] text-left', file.status === 'serverOnly' && 'sm:hidden']}
 									aria-label={`${pathLabel(file)} · ${t('deploy.variant.showDiff')}`} aria-expanded={opened === key(file)} data-testid="deploy-sync-open" onclick={() => (opened = opened === key(file) ? '' : key(file))}>

@@ -132,15 +132,23 @@
 		background: var(--text);
 		color: var(--raised);
 		font: 500 0.78125rem/1.25 var(--font-sans);
-		width: max-content;
-		max-width: 10.5rem;
-		text-align: center;
+		white-space: nowrap;
 		pointer-events: none;
 	}
-	/* At the right end the description opens inwards, so it never widens the page. */
-	.sign:last-of-type::before {
-		right: 0;
-		left: auto;
-		translate: none;
+	/* Phones only: the description wraps, and at the right end opens inwards, so it never widens the page. */
+	@media (width < 40rem) {
+		.sign:focus-visible::before,
+		.sign:hover::before {
+			width: max-content;
+			max-width: 10.5rem;
+			text-align: center;
+			white-space: normal;
+		}
+		.sign:last-of-type:focus-visible::before,
+		.sign:last-of-type:hover::before {
+			right: 0;
+			left: auto;
+			translate: none;
+		}
 	}
 </style>

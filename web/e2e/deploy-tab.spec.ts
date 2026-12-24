@@ -175,6 +175,25 @@ test('the Deploy tab counts the differing files on the dot screen, on a phone wi
 		}
 	}
 	await page.setViewportSize(size);
+	// As approved: the state is a small word above the file name, only the conflict has a colour (767067B2).
+	const looks: Record<string, string> = {};
+	for (const [path, word] of [['kontakt.php', 'Neu'], ['about.php', 'Konflikt'], ['designer.html', 'Nur Server']]) {
+		const state = row(path).getByText(word, { exact: true });
+		looks[word] = await state.evaluate((e) => { const c = getComputedStyle(e); return `${c.display} ${c.backgroundColor} ${c.borderTopWidth} ${c.color}`; });
+		expect(looks[word], word).toMatch(/^block rgba\(0, 0, 0, 0\) 0px /);
+	}
+	expect(looks['Neu']).toBe(looks['Nur Server']);
+	expect(looks['Konflikt']).not.toBe(looks['Neu']);
+	const word = (await row('kontakt.php').getByText('Neu', { exact: true }).boundingBox())!;
+	const name = (await row('kontakt.php').getByTestId('deploy-sync-open').boundingBox())!;
+	expect(word.y + word.height).toBeLessThanOrEqual(name.y + 1);
+	// On a wide screen the description is one line, centred over its sign.
+	const upload = row('kontakt.php').getByTestId('deploy-action-upload');
+	await upload.hover();
+	const tip = await upload.evaluate((e) => { const c = getComputedStyle(e, '::before'); return { space: c.whiteSpace, height: parseFloat(c.height), translate: c.translate }; });
+	expect(tip.space).toBe('nowrap');
+	expect(tip.height).toBeLessThan(40); // one line including its padding; two lines are 47 px
+	expect(tip.translate).toBe('-50%');
 });
 
 function row(path: string) {
