@@ -1541,8 +1541,6 @@ Die Fortschrittsstriche standen unten in „Details“ und am Handy hinter „We
 
 - Nachtrag 24.12.2026 (f-4bffebf2): Die Filter der Review-Liste und der Pipeline, der Stau-Knopf und das gemeinsame Auswahlfeld waren noch Pillen; sie haben jetzt die Ecken der Tasten. Eingabefelder bleiben, wie sie sind (Auftrag f-4bffebf2). Der Regeltest liest zusätzlich jedes `<Button>` ganz, weil dort der Abstand aus dem Baustein kommt: Tasten mit Beschriftung dürfen den Radius nicht zur Pille überschreiben (Symboltasten dürfen rund sein).
 
-## 24.12.2026: Linos Anmerkungen zu EFFE3B3A gelten als erledigt, Umbau nicht gebaut (f-ec250545)
-
 ## 24.12.2026: Am Handy keine Leiste oben (Karte EFFE3B3A, f-ec250545)
 
 - Bestätigt (Lino 23.12. 10:27, Review CAB3B25F): „Mobile Leiste ganz oben für Assistenten und neue Aufgabe etc soll weg“.
