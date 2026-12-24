@@ -105,6 +105,12 @@
 - Offen: `GET /v1/planning/unscheduled` (Kalenderleiste) fragt weiter je Karte; eigener Auftrag.
 - Messung mit MariaDB und 2600 Karten: `docs/belege/today-queries/messung.md` („Heute“ 9,6 s vorher, 0,1 s nachher). `scripts/perf-e2e.py` misst die Endpunkte mit eigenen Grenzen; einen CI-Lauf dafür gibt es noch nicht (offen in Karte `0192C7E4`), die Abfragezahl prüft die CI über `PlanningQueryCountTests`.
 
+## 24.12.2026: Karte per Link liest alles einmal (Karte `0192C7E4`, f-f8720e5f, PR #332; kein Deploy)
+
+- Ursachen der Mehrfachabfragen behoben (Anhangliste, Etiketten, Geräte, Board und Aufgabenlisten); Entscheidung in `ENTSCHEIDUNGEN.md`.
+- Nachweis: `web/e2e/card-open-requests.spec.ts` (alt rot, neu grün; Schritt in der PR-CI), Zahlen und Bilder in `belege/server-speed/README.md`.
+- Offen: Leseziele unter Last (Karte `D2B38E1E`). Seed-Uploads höchstens 4 gleichzeitig (Servergrenze).
+
 ## 24.12.2026: Leseziele unter Last (Karte `D2B38E1E`, f-9a6d6cb6, PR #331; kein Deploy)
 
 - Board (35/40 ms) und große Aufgabenliste (55/68 ms) erfüllen p95 < 100 ms unter Last; die Übersichten noch nicht
