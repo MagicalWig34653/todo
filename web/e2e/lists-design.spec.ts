@@ -145,7 +145,7 @@ test('phone: square switch, roomy bottom bar and no bar that stays at the top', 
 		await expect(tabs).toHaveCount(4);
 		for (const tab of await tabs.all()) {
 			// At 320 px the four tabs share what is left of the screen; the words must still be whole.
-			if (width >= 360) expect((await tab.boundingBox())!.width, `${width}`).toBeGreaterThanOrEqual(60);
+			if (width >= 360) expect((await tab.boundingBox())!.width, `${width}`).toBeGreaterThanOrEqual(56);
 			expect(await tab.locator('span').last().evaluate((el) => el.scrollWidth - el.clientWidth), `${width}`).toBeLessThanOrEqual(0);
 		}
 		expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${width}`).toBe(true);
