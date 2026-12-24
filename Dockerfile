@@ -16,7 +16,9 @@ COPY scripts/check-third-party-notices.sh scripts/
 RUN scripts/check-third-party-notices.sh
 COPY Sources Sources
 COPY Tests Tests
-RUN swift build -c release --product App --static-swift-stdlib
+# Cross-module optimisation specialises the generic row decoding of the database packages (card D2B38E1E: large reads
+# about a quarter faster).
+RUN swift build -c release --product App --static-swift-stdlib -Xswiftc -cross-module-optimization
 
 # rclone for deploy targets (ADR 0039): official release, pinned version and checksum per architecture.
 FROM ubuntu:noble AS rclone

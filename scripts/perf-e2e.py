@@ -358,8 +358,8 @@ def load(args):
 WRITES = ("mcp_post_progress", "mcp_add_comment", "create_task", "update_task")
 # Under load every endpoint is held to its target (READ_P95_MS, WRITE_P95_MS or its own limit). The exceptions below do not
 # meet the target yet (measured values: docs/belege/server-speed/README.md): for them the target is only reported and the
-# gate fails above the old ceiling. Remove an entry as soon as the endpoint meets its target; never add or raise one.
-UNMET_CEILING_P95_MS = {"command_center_account": 1500, "command_center_project": 800}
+# gate fails above a ceiling of about twice the measurement. Remove an entry as soon as the endpoint meets its target; never add or raise one.
+UNMET_CEILING_P95_MS = {"command_center_account": 600, "command_center_project": 300}
 
 
 def check(args):
