@@ -40,6 +40,12 @@
 - Messung auf `f5d080e7` (Lauf 51450732615): Besuchtes 13–62 ms bei 2 s, Sprünge 0, längstes Einzelbild beim Scrollen 200 ms; nie besuchte Reiter warten weiter die Serverzeit.
 - Volle E2E-Liste auf dem Zweig: rot nur `voice-local-only`, `phone-call` und `assistant` (Handy „Zurück“); die ersten zwei sind auf `main` (`1506126`, Lauf 51440096535) genauso rot.
 
+## 24.12.2026: Startseite bei 320 px und 200 % Schrift nachgeprüft (Karte `84C424C7`, f-cfc803c7; kein Deploy)
+
+- Kein neuer Code: Der Fehler ist seit `1f422560` (PR #304) auf main behoben; die roten Läufe der Karte lagen davor. Ursache war die Karte mit der Verteilung „Offen / In Arbeit / Überfällig“ (`min-w-44`, Seite 440 px breit).
+- Geprüft: `assistant.spec.ts` in Linux-Chromium mit zurückgenommenem Fix rot, mit Stand `0bcbfae8` 21/21 grün; E2E-Lauf 51465525418 auf main (`787466e7`): `assistant` 21/21 grün.
+- Offen (Nebenfunde): derselbe E2E-Lauf ist insgesamt rot (`seats` in Firefox und WebKit, `now-seats` in Chromium). Bei 200 % Schrift ist die untere Handy-Leiste sehr eng („Übersicht/Für dich/Aufgaben“, „nichts fällig“ unter der Sprechtaste).
+
 ## 23.12.2026: Jeder Platz hat im Agenten-Büro eine Figur (Karte `7BBD6482`, f-7ce16daa, PR #310; kein Deploy)
 
 - Server nimmt bis zu 500 Plätze (vorher 24), Nutzlast auf MariaDB `MEDIUMTEXT`, `verdict.waitingSince` wird zu `since`
