@@ -31,6 +31,11 @@ final class AcceptanceCriterion: Model, @unchecked Sendable {
     @Field(key: "completed") var completed: Bool
     @Field(key: "version") var version: Int
     init() {}
+    var properties: [any AnyProperty] { [_id, _taskID, _text, _completed, _version] }
+    func output(from output: any DatabaseOutput) throws {
+        try _id.output(from: output); try _taskID.output(from: output); try _text.output(from: output);
+        try _completed.output(from: output); try _version.output(from: output);
+    }
     init(taskID: UUID, text: String) {
         self.taskID = taskID; self.text = text; completed = false; version = 1
     }
@@ -53,6 +58,18 @@ final class ActivityEvent: Model, @unchecked Sendable {
     @OptionalField(key: "via_name") var viaName: String?
     @Timestamp(key: "created_at", on: .create) var createdAt: Date?
     init() {}
+    var properties: [any AnyProperty] {
+        [
+            _id, _taskID, _sequence, _actorType, _actorID, _kind, _subjectID, _via, _viaConnectionID, _viaName,
+            _createdAt
+        ]
+    }
+    func output(from output: any DatabaseOutput) throws {
+        try _id.output(from: output); try _taskID.output(from: output); try _sequence.output(from: output);
+        try _actorType.output(from: output); try _actorID.output(from: output); try _kind.output(from: output);
+        try _subjectID.output(from: output); try _via.output(from: output); try _viaConnectionID.output(from: output);
+        try _viaName.output(from: output); try _createdAt.output(from: output);
+    }
 }
 
 final class CommentIdempotency: Model, @unchecked Sendable {

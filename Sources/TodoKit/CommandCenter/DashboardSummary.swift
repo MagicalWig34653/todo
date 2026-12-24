@@ -77,12 +77,12 @@ extension DashboardSummary {
         for chunk in scope.projectIDs.chunked(into: 5000) {
             // Only the columns used below: descriptions of thousands of cards are not read for counting.
             tasks += try await TodoTask.query(on: db).filter(\.$projectID ~~ chunk)
-                .field(\.$id).field(\.$projectID).field(\.$title).field(\.$status).field(\.$createdAt).field(\.$updatedAt).all()
-            milestones += try await PlanningMilestone.query(on: db).filter(\.$projectID ~~ chunk).all()
+                .field(\.$id).field(\.$projectID).field(\.$title).field(\.$status).field(\.$createdAt).field(\.$updatedAt).allOffEventLoop()
+            milestones += try await PlanningMilestone.query(on: db).filter(\.$projectID ~~ chunk).allOffEventLoop()
         }
         var due: [UUID: Date] = [:]
         for chunk in tasks.compactMap(\.id).chunked(into: 5000) {
-            for planning in try await TaskPlanning.query(on: db).filter(\.$id ~~ chunk).all() { due[planning.id!] = planning.dueAt }
+            for planning in try await TaskPlanning.query(on: db).filter(\.$id ~~ chunk).allOffEventLoop() { due[planning.id!] = planning.dueAt }
         }
         var links: [PlanningMilestoneTask] = []
         for chunk in milestones.compactMap(\.id).chunked(into: 5000) {
@@ -94,7 +94,7 @@ extension DashboardSummary {
         var finishedAt: [UUID: Date] = [:]
         for chunk in doneTasks.compactMap(\.id).chunked(into: 5000) {
             for event in try await ActivityEvent.query(on: db).filter(\.$taskID ~~ chunk).filter(\.$kind == "task.status_changed")
-                .field(\.$id).field(\.$taskID).field(\.$createdAt).all() {
+                .field(\.$id).field(\.$taskID).field(\.$createdAt).allOffEventLoop() {
                 if let at = event.createdAt { finishedAt[event.taskID] = max(at, finishedAt[event.taskID] ?? .distantPast) }
             }
         }

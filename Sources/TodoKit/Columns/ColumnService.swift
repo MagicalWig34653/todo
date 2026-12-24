@@ -51,7 +51,7 @@ struct ColumnService: Sendable {
         let ofProject = TodoTask.query(on: db).filter(\.$projectID == projectID)
         var all: [TodoTask]
         if let limit = page.doneLimit {
-            all = try await ofProject.copy().filter(\.$status != "done").all()
+            all = try await ofProject.copy().filter(\.$status != "done").allOffEventLoop()
             let finished = ofProject.filter(\.$status == "done")
             // Without own columns the finished cards form one list.
             let lists: [UUID??] = cols.isEmpty ? [nil] : try cols.map { .some(try $0.requireID()) } + [.some(nil)]
@@ -62,13 +62,13 @@ struct ColumnService: Sendable {
                 }
                 let total = try await query.copy().count()
                 doneTotals[list ?? nil] = total
-                if total > 0, limit > 0 { all += try await query.sort(\.$updatedAt, .descending).sort(\.$id).limit(limit).all() }
+                if total > 0, limit > 0 { all += try await query.sort(\.$updatedAt, .descending).sort(\.$id).limit(limit).allOffEventLoop() }
             }
         } else {
-            all = try await ofProject.all()
+            all = try await ofProject.allOffEventLoop()
         }
         let planning = Dictionary(uniqueKeysWithValues: try await TaskPlanning.query(on: db)
-            .filter(\.$id ~~ all.map { try $0.requireID() }).all().map { (try $0.requireID(), $0) })
+            .filter(\.$id ~~ all.map { try $0.requireID() }).allOffEventLoop().map { (try $0.requireID(), $0) })
         func dto(_ t: TodoTask) throws -> TaskDTO {
             var d = try TaskDTO(t, compact: page.compact, excerpt: page.excerpt); d.planning = TaskPlanningSummary(planning[d.id]); return d
         }

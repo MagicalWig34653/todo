@@ -43,5 +43,5 @@ export DB_ROOT_PASSWORD="$PASSWORD" # query counter of `measure`
 python3 "$ROOT/scripts/perf-e2e.py" seed "$BASE" "$SESSION" "$WORK/state.json"
 python3 "$ROOT/scripts/perf-e2e.py" measure "$BASE" "$SESSION" "$WORK/state.json" "$WORK/measure.json" \
   --compact --db-container "$NAME-db"
-python3 "$ROOT/scripts/perf-e2e.py" load "$BASE" "$SESSION" "$WORK/state.json" "$WORK/load.json" --compact
+python3 "$ROOT/scripts/perf-e2e.py" load "$BASE" "$SESSION" "$WORK/state.json" "$WORK/load.json" --compact --seconds 120
 python3 "$ROOT/scripts/perf-e2e.py" check "$WORK/measure.json" "$WORK/load.json"
