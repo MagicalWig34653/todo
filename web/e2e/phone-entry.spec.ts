@@ -155,6 +155,7 @@ test('without the right: the sidebar says why once, open questions offer no butt
 	const nav = guest.getByRole('navigation', { name: 'Seitenleiste' });
 	await expect(nav.getByTestId('phone-entry')).toBeVisible();
 	await expect(nav.getByTestId('phone-entry-note')).toContainText('Dir fehlt die Freigabe für Gespräche.');
+	await expect(nav.getByTestId('phone-entry')).toContainText('Kein Anruf');
 	await nav.getByTestId('phone-entry').click();
 	await expect(explain(guest)).toBeVisible();
 	await expect(explain(guest)).toContainText('Gespräche sind für dich nicht freigeschaltet');
@@ -195,6 +196,7 @@ test('monthly limit reached: text only, said at the entry', async () => {
 	await guest.goto('/');
 	const nav = guest.getByRole('navigation', { name: 'Seitenleiste' });
 	await expect(nav.getByTestId('phone-entry-note')).toContainText('Monatslimit erreicht');
+	await expect(nav.getByTestId('phone-entry')).toContainText('Anruflimit');
 	await expect(nav.getByTestId('phone-entry-note')).toContainText('Weiter mit Text');
 	await nav.getByTestId('phone-entry').click();
 	await expect(explain(guest)).toContainText('Bis dahin kannst du schreiben');
@@ -217,6 +219,7 @@ test('server without OpenAI: the entry stays, and names this one cause', async (
 	await guest.goto('/');
 	const nav = guest.getByRole('navigation', { name: 'Seitenleiste' });
 	await expect(nav.getByTestId('phone-entry-note')).toContainText('Der Server hat keinen Zugang zu OpenAI.');
+	await expect(nav.getByTestId('phone-entry')).toContainText('Kein Anruf');
 	await nav.getByTestId('phone-entry').click();
 	await expect(explain(guest)).toContainText('Auf dem Server fehlt der Zugang zu OpenAI.');
 	await expect(explain(guest)).not.toContainText('Monatslimit');

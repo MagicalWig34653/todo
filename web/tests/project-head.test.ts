@@ -24,7 +24,7 @@ describe('project head look', () => {
 	const page = readFileSync(new URL('../src/lib/components/ProjectPage.svelte', import.meta.url), 'utf8');
 	const head = page.slice(page.indexOf('<header'), page.indexOf('</header>'));
 	it('is a line, the large name, and the view switch; everything else is in the menu beside the name', () => {
-		expect(head).toContain('text-[clamp(2.25rem,9.95vw,2.5rem)] leading-[1.08] font-light tracking-[-0.035em]');
+		expect(head).toContain('text-[clamp(1.75rem,min(9.95vw,14vw_-_1rem),2.5rem)] leading-[1.08] font-light tracking-[-0.035em]');
 		expect(head).toContain('menu:text-[2.625rem]');
 		for (const inHead of ['view-switch', 'project-more', 'project-summary']) expect(head).toContain(inHead);
 		for (const inMenu of ['<ShareItem', 'RoleChip', 'project-notify-open', 'project-description', 'display-menu']) {
