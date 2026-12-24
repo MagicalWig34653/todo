@@ -12,7 +12,9 @@ permissions:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  # A newer push replaces the run of its pull request. On main every run finishes, or a merge would leave the one before
+  # it without a result (card 92A55DE9).
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   # Card 87DEF800: one job builds the App and the test binary once; the tests (in shards) and the E2E scripts take that build
@@ -293,6 +295,13 @@ jobs:
       - run: npm ci
       # The catalog exists only on the dev server and needs no backend.
       - run: npx playwright test e2e/component-catalog.spec.ts --project=chromium --reporter=line
+        env:
+          SHOTS: catalog-pictures
+      # A picture per block of the element catalog, light and dark, to look at without running anything.
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: component-catalog-pictures
+          path: web/catalog-pictures
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: failure()
         with:

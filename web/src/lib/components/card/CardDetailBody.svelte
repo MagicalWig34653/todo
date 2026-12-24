@@ -53,6 +53,7 @@
 	import TaskLabels from '../TaskLabels.svelte';
 	import TaskPlanning from '../TaskPlanning.svelte';
 	import CardConversation from './CardConversation.svelte';
+	import { Answer } from '#lib/components/ui/question/index.js';
 	import CardHeader from './CardHeader.svelte';
 	import CardPipeline from './CardPipeline.svelte';
 	import CardReport from './CardReport.svelte';
@@ -583,7 +584,7 @@
 							<div class="min-w-0" data-testid="question-prompt"><Markdown text={data.question.prompt} ordered /></div>
 							{#if data.question.state === 'answered'}
 								<p class="text-muted-foreground text-xs"><Timestamp value={data.question.answeredAt} label="time.answered" /></p>
-								<p class="[overflow-wrap:anywhere] whitespace-pre-wrap" data-testid="question-answered">{data.question.answer}</p>
+								<Answer label={t('question.answer')} answer={data.question.answer ?? ''} testid="question-answered" />
 							{:else}
 								<p class="text-muted-foreground">{t('card.withdrawn')}</p>
 							{/if}

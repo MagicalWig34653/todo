@@ -13,8 +13,93 @@ const shift = (page: Page, testid: string) =>
 
 test('the catalog shows every building block', async ({ page }) => {
 	await open(page);
-	for (const id of ['button', 'card', 'segmented', 'menu-item', 'input', 'select', 'dialog', 'dot-display', 'ticks', 'talk-key', 'empty-state', 'badge', 'status', 'legend', 'switch', 'dial', 'stat-list', 'page-header', 'avatar', 'explainer', 'dot-text', 'radio', 'tabs'])
+	for (const id of ['button', 'card', 'segmented', 'menu-item', 'input', 'select', 'dialog', 'dot-display', 'ticks', 'talk-key', 'empty-state', 'badge', 'status', 'legend', 'switch', 'dial', 'stat-list', 'page-header', 'avatar', 'explainer', 'dot-text', 'radio', 'tabs', 'stepper', 'toast', 'question', 'tick-slider', 'task-card', 'dot-glyph'])
 		await expect(page.getByTestId(`block-${id}`)).toBeVisible();
+});
+
+// The blocks of the Toddler element catalog. With SHOTS each one is also written as a picture, light and dark.
+const PICTURED = ['stepper', 'toast', 'question', 'tick-slider', 'task-card', 'dot-glyph'];
+for (const mode of ['light', 'dark'] as const) {
+	test(`a picture of each block (${mode})`, async ({ page }) => {
+		test.skip(!process.env.SHOTS, 'pictures are written for CI and for people, not compared');
+		await page.emulateMedia({ colorScheme: mode, reducedMotion: 'reduce' });
+		await page.setViewportSize({ width: 1024, height: 900 });
+		await open(page);
+		for (const id of PICTURED) await page.getByTestId(`block-${id}`).screenshot({ path: `${process.env.SHOTS}/block-${id}-${mode}.png` });
+	});
+}
+
+test('the stepper counts and stops at its limits', async ({ page }) => {
+	await open(page);
+	const stepper = page.getByTestId('stepper-try');
+	const value = stepper.locator('output');
+	await expect(value).toHaveText('1');
+	const less = stepper.getByRole('button', { name: 'Weniger' });
+	const more = stepper.getByRole('button', { name: 'Mehr' });
+	await expect(less).toBeDisabled();
+	await more.click();
+	await more.click();
+	await expect(value).toHaveText('3');
+	await expect(more).toBeDisabled();
+	await less.click();
+	await expect(value).toHaveText('2');
+});
+
+test('a short message goes by itself and the one with undo brings the task back', async ({ page }) => {
+	await open(page);
+	await page.getByTestId('toast-send').click();
+	const note = page.getByTestId('toast-short');
+	await expect(note).toContainText('Antwort gesendet');
+	await expect(note).toBeHidden({ timeout: 6_000 });
+	await page.getByTestId('toast-delete').click();
+	const undo = page.getByTestId('toast-undo');
+	await expect(undo).toContainText('Aufgabe gelöscht');
+	await undo.getByRole('button', { name: 'Rückgängig' }).click();
+	await expect(undo).toBeHidden();
+	await expect(page.getByTestId('toast-delete')).toBeVisible();
+});
+
+test('a question is answered with one tap and the answer can be changed', async ({ page }) => {
+	await open(page);
+	const question = page.getByTestId('question-yes-no');
+	await question.getByRole('button', { name: 'Ja' }).click();
+	await expect(question).toContainText('Deine Antwort: Ja');
+	await question.getByRole('button', { name: 'Ändern' }).click();
+	await expect(question.getByRole('button', { name: 'Nein' })).toBeVisible();
+});
+
+test('with several choices one picks first and then sends', async ({ page }) => {
+	await open(page);
+	const question = page.getByTestId('question-pick');
+	const send = question.getByRole('button', { name: 'Antwort senden' });
+	await expect(send).toBeDisabled();
+	await question.getByRole('radio', { name: 'Auf einer eigenen Seite' }).check();
+	await send.click();
+	await expect(question).toContainText('Deine Antwort: Auf einer eigenen Seite');
+});
+
+test('the tick slider is moved with the keyboard and by a tap', async ({ page }) => {
+	await open(page);
+	const slider = page.getByTestId('tick-slider-try').getByRole('slider');
+	await expect(slider).toHaveValue('12');
+	await slider.focus();
+	await page.keyboard.press('ArrowRight');
+	await expect(slider).toHaveValue('13');
+	await expect(page.getByTestId('tick-slider-try').locator('i[data-handle]')).toHaveCount(1);
+	const box = (await slider.boundingBox())!;
+	await page.mouse.click(box.x + box.width - 2, box.y + box.height / 2);
+	await expect(slider).toHaveValue('30');
+});
+
+test('a card can be done, in the air, waiting with its question, and has a place to land', async ({ page }) => {
+	await page.emulateMedia({ reducedMotion: 'reduce' });
+	await open(page);
+	const title = (id: string) => page.getByTestId(id).locator('[data-title]').evaluate((el) => getComputedStyle(el).color);
+	expect(await title('card-done')).not.toBe(await title('card-open'));
+	expect(await page.getByTestId('card-moving').evaluate((el) => new DOMMatrix(getComputedStyle(el).transform).b)).toBeLessThan(0);
+	await expect(page.getByTestId('card-question-block').getByRole('button', { name: 'Frage beantworten' })).toBeVisible();
+	await expect(page.getByTestId('drop-slot-box')).toHaveText('Hierher ziehen');
+	await expect(page.getByTestId('drop-slot-line')).toBeVisible();
 });
 
 test('keys rise on hover, sink when pressed and spring back', async ({ page }) => {
