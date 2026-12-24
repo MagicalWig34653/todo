@@ -129,6 +129,8 @@ test('a waiting question is yellow, not accent coloured, in light and dark', asy
 		expect(await colourOf(question, 'outline-color'), `${scheme}: ring of the card`).toBe(signal);
 		const status = question.locator('[data-slot="status"][data-state-name="waiting"]');
 		expect(await colourOf(status, 'background-color'), `${scheme}: status`).toBe(signal);
+		const handover = question.getByTestId('handover').getByRole('button');
+		expect(await colourOf(handover, 'color'), `${scheme}: handover is no accent`).toBe(await token('--text'));
 	}
 });
 
