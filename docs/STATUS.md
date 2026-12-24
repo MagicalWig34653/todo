@@ -65,12 +65,18 @@
 - Offen: `GET /v1/planning/unscheduled` (Kalenderleiste) fragt weiter je Karte; eigener Auftrag.
 - Messung mit MariaDB und 2600 Karten: `docs/belege/today-queries/messung.md` („Heute“ 9,6 s vorher, 0,1 s nachher). `scripts/perf-e2e.py` misst die Endpunkte mit eigenen Grenzen; einen CI-Lauf dafür gibt es noch nicht (offen in Karte `0192C7E4`), die Abfragezahl prüft die CI über `PlanningQueryCountTests`.
 
+## 23.12.2026: Schnellerer Server, Schritt 2: Schranke und Nacharbeit (Karte `0192C7E4`, f-a3a0b527, PR #302; kein Deploy)
+
+- JSON wird mit gzip-Stufe 1 gepackt (Modul `CGzip`), das schlanke Board liest verborgene erledigte Karten nicht mehr ganz, die Bilderleiste einer Karte lädt Vorschaubilder statt Originale.
+- Geschwindigkeitsschranke in `docker-publish.yml` **vor** dem Push (amd64), Offline-Test `scripts/test-perf-gate.py`.
+- Messwerte, Deploy-Fälle und Bilder: `docs/belege/server-speed/`. Offen: vier Leseziele unter Last (Board, große Liste, beide Übersichten; Übersichten brauchen einen Zwischenspeicher), WebP ohne Vorschaubild. Die PWA fragt Listen und Board seit PR #306 schlank; die Seitenzeiten wurden davor gemessen.
+
 ## 23.12.2026: Schnellerer Server, Schritt 1: Anhänge (Karte `0192C7E4`, f-a3a0b527, Branch `brain/server-speed-0192c7e4`; kein Deploy)
 
 - Vorschaubilder (`preview?size=small`), ETag mit Rechteprüfung, Lesen in Abschnitten; Vertrag `contracts/attachments.yaml` 1.4.0, [Entscheidung](ENTSCHEIDUNGEN.md). Prüfungen: `AttachmentCachingTests`.
 - Messwerte vor der Änderung: `docs/belege/server-speed/before.json`, `before-load.json` (`scripts/perf-e2e.py`).
 - Verbindungen (`DB_CONNECTIONS`), Kompression, ETag für Listen, Server-Timing, schlanke Listen (`compact`, `doneLimit`, `status=done&limit&offset`), schnellere Übersicht. Prüfungen: `ResponseDeliveryTests`.
-- Offen: CI-Grenzwerte nach der Nachmessung; die PWA nutzt `size=small`/`compact` noch nicht (Karte `2ECC9F8C`).
+- Grenzwerte als CI-Prüfung nach dem Image-Bau (Job `speed-limits` in `docker-publish.yml`). Nachmessung: Lastgrenzen **nicht** erreicht (`docs/belege/server-speed/README.md`), Folge-PR #302 bleibt offen. Offen: die PWA nutzt `size=small`/`compact` noch nicht (Karte `2ECC9F8C`).
 
 ## 23.12.2026: Linos Notizen zu Akzent und Seitenhülle, Nachforderung Katalog (`92A55DE9`, f-04a811c8, Branch `brain/v2-catalog-followup`; kein Deploy)
 

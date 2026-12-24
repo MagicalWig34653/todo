@@ -24,6 +24,15 @@ final class ResponseDeliveryTests: AttachmentTestBase {
         return reply
     }
 
+    private func post(_ t: TestApp, _ path: String, token: String, body: [String: String]) async throws -> HTTPStatus {
+        var status = HTTPStatus.imATeapot
+        try await t.app.testable().test(.POST, path, beforeRequest: { req in
+            req.headers.bearerAuthorization = .init(token: token)
+            try req.content.encode(body)
+        }, afterResponse: { res async in status = res.status })
+        return status
+    }
+
     func testListsAreRevalidatedAndCompressedAndCarryTheirDuration() async throws {
         let (t, _, _, task, a, b) = try await fixture()
         defer { Task { await t.shutdown() } }
@@ -88,6 +97,36 @@ final class ResponseDeliveryTests: AttachmentTestBase {
         let done = try XCTUnwrap(columns.first { $0["isDone"] as? Bool == true })
         XCTAssertEqual((done["tasks"] as? [Any])?.count, 2)
         XCTAssertEqual(done["doneTotal"] as? Int, 5)
+
+        // Same with real columns: every list counts its own finished tasks, the open one stays.
+        let applied = try await post(t, "/v1/projects/\(project)/columns/template", token: a, body: ["source": "status"])
+        XCTAssertEqual(applied, .created)
+        let lists = try await get(t, "/v1/projects/\(project)/board?compact=true&doneLimit=2", token: a)
+        let real = try XCTUnwrap(try lists.json() as? [String: Any])
+        let withColumns = try XCTUnwrap(real["columns"] as? [[String: Any]])
+        XCTAssertEqual(withColumns.map { ($0["tasks"] as? [Any])?.count ?? -1 }.reduce(0, +)
+            + ((real["unassigned"] as? [Any])?.count ?? 0), 3)
+        XCTAssertEqual(withColumns.compactMap { $0["doneTotal"] as? Int }.reduce(0, +), 5)
+    }
+
+    /// Large lists are packed at the fastest gzip level (byte 8 of the gzip header is then 4), small or refused ones are not.
+    func testJSONAnswersArePackedAtTheFastestLevel() async throws {
+        let (t, _, _, task, a, _) = try await fixture()
+        defer { Task { await t.shutdown() } }
+        let stored = try await TodoTask.find(task, on: t.app.db)
+        let row = try XCTUnwrap(stored)
+        row.details = String(repeating: "a long description ", count: 200)
+        try await row.save(on: t.app.db)
+        let path = "/v1/tasks?projectID=\(row.projectID)"
+
+        let packed = try await get(t, path, token: a, headers: [("Accept-Encoding", "br, gzip")])
+        XCTAssertEqual(packed.headers.first(name: .contentEncoding), "gzip")
+        XCTAssertEqual(packed.headers.first(name: .vary), "Accept-Encoding")
+        XCTAssertEqual(Array(packed.body.prefix(2)), [0x1f, 0x8b])
+        XCTAssertEqual(packed.body.count > 8 ? packed.body[packed.body.startIndex + 8] : 0, 4)
+
+        let refused = try await get(t, path, token: a, headers: [("Accept-Encoding", "gzip;q=0")])
+        XCTAssertNil(refused.headers.first(name: .contentEncoding))
     }
 
     func testDatabasePoolIsSharedAmongTheEventLoops() throws {
