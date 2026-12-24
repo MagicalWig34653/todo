@@ -111,6 +111,14 @@ test('choose, crop and save with the keyboard alone; the picture replaces the in
 	await expect(page.getByTestId('picture-remove')).toHaveCount(0);
 	await shots('1-profile-initials');
 
+	// On a phone, choosing a file brings the crop with its buttons into view.
+	await page.setViewportSize(PHONE);
+	await page.getByTestId('picture-file').setInputFiles({ name: 'rabe.png', mimeType: 'image/png', buffer: picture });
+	await expect(page.getByTestId('picture-save')).toBeInViewport({ ratio: 1 });
+	await shots('2b-profile-chosen', PHONE);
+	await page.getByTestId('picture-cancel').click();
+	await page.setViewportSize(DESKTOP);
+
 	await page.getByTestId('picture-change').focus();
 	await expect(page.getByTestId('picture-change')).toBeFocused();
 	const chooser = page.waitForEvent('filechooser');

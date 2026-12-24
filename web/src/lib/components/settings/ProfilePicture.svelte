@@ -96,6 +96,8 @@
 </Panel>
 
 {#if source}
+	<!-- On a phone the buttons would otherwise open below the bottom bar. -->
+	<div class="scroll-mt-4" {@attach (node: HTMLElement) => node.scrollIntoView({ block: 'start' })}>
 	<Panel title={t('settings.picture.crop')}>
 		<div class="flex flex-wrap items-center gap-4">
 			<ImageCrop src={source} bind:crop bind:image label={t('settings.picture.cropArea')} onerror={unreadable} />
@@ -112,4 +114,5 @@
 			</div>
 		</div>
 	</Panel>
+	</div>
 {/if}
