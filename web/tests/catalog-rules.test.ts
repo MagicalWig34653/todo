@@ -287,6 +287,18 @@ describe('the app uses the blocks of the element catalog', () => {
 	});
 });
 
+// Findings of the independent check (card 92A55DE9); the measured versions run in e2e/component-catalog.spec.ts.
+it.each([
+	['ui/toast/toast.svelte', '[&_:focus-visible]:outline-(--screen-ink)!'],
+	['ui/radio/radio.svelte', 'border-muted-foreground'],
+	['ui/tick-slider/tick-slider.svelte', 'inset-x-2'],
+	['ui/stepper/stepper.svelte', 'aria-disabled={'],
+	['ui/question/answer.svelte', 'hit-area'],
+	['overview/ReviewUndoBar.svelte', 'hit-area']
+])('%s keeps the fix %s', (file, mark) => {
+	expect(read(`lib/components/${file}`)).toContain(mark);
+});
+
 // A merge to main must not cancel the run of the merge before it: main needs one complete run per commit.
 it('CI cancels superseded runs only outside main', () => {
 	const ci = readFileSync(new URL('../../.github/workflows/ci.yml', import.meta.url), 'utf8');

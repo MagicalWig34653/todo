@@ -51,7 +51,7 @@
 		data-testid="review-undo-bar"
 	>
 		{#if message}<span class="inline-flex min-w-0 items-center gap-1.5 font-medium" data-testid="review-undo-message"><Check class="text-success size-4 shrink-0" aria-hidden="true" /><span class="break-words">{message}</span></span>{/if}
-		<Button size="sm" variant="outline" disabled={busy} data-testid="review-undo" onclick={undo}>
+		<Button size="sm" variant="outline" class="hit-area" disabled={busy} data-testid="review-undo" onclick={undo}>
 			<Undo2 class="size-3.5" aria-hidden="true" />{t('cc.review.undo')}
 		</Button>
 		{#if !compact}<span class="text-muted-foreground text-xs tabular-nums" data-testid="review-undo-time">{t('cc.review.undoLeft', { time: formatUndoRemaining(remaining) })}</span>{/if}

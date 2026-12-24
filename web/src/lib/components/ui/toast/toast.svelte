@@ -25,7 +25,7 @@
 
 <div
 	data-slot="toast"
-	class={cn('surface-screen flex w-fit max-w-full items-center gap-3 rounded-2xl ps-4 text-sm', action ? 'py-1.5 pe-1.5' : 'py-3 pe-4', className)}
+	class={cn('surface-screen flex w-fit max-w-full items-center gap-3 rounded-2xl ps-4 text-sm [&_:focus-visible]:outline-(--screen-ink)!', action ? 'py-1.5 pe-1.5' : 'py-3 pe-4', className)}
 	role="status"
 	{...rest}
 >

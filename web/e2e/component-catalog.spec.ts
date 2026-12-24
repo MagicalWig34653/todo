@@ -41,6 +41,11 @@ test('the stepper counts and stops at its limits', async ({ page }) => {
 	await more.click();
 	await expect(value).toHaveText('3');
 	await expect(more).toBeDisabled();
+	// The key at its limit stays in reach of keyboard and screen reader.
+	await more.focus();
+	await page.keyboard.press('Enter');
+	await expect(more).toBeFocused();
+	await expect(value).toHaveText('3');
 	await less.click();
 	await expect(value).toHaveText('2');
 });
@@ -89,6 +94,12 @@ test('the tick slider is moved with the keyboard and by a tap', async ({ page })
 	const box = (await slider.boundingBox())!;
 	await page.mouse.click(box.x + box.width - 2, box.y + box.height / 2);
 	await expect(slider).toHaveValue('30');
+	// A tap on a tick sets exactly that tick, also at the ends.
+	for (const tick of [1, 29]) {
+		const mark = (await page.getByTestId('tick-slider-try').locator('i').nth(tick).boundingBox())!;
+		await page.mouse.click(mark.x + mark.width / 2, box.y + box.height / 2);
+		await expect(slider).toHaveValue(String(tick));
+	}
 });
 
 test('a card can be done, in the air, waiting with its question, and has a place to land', async ({ page }) => {

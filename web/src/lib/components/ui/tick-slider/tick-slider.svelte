@@ -24,5 +24,5 @@
 			<i class={['block w-[3px] shrink rounded-[2px]', i === value ? 'bg-tick-on h-10' : i < value ? 'bg-tick-on h-[1.875rem]' : 'bg-dot-off h-[1.875rem]']} data-handle={i === value ? '' : undefined}></i>
 		{/each}
 	</span>
-	<input type="range" min="0" {max} step="1" bind:value {disabled} class="absolute inset-0 m-0 h-full w-full cursor-pointer opacity-0 disabled:cursor-not-allowed" {...rest} />
+	<input type="range" min="0" {max} step="1" bind:value {disabled} class="absolute inset-x-2 inset-y-0 m-0 h-full w-[calc(100%-1rem)] cursor-pointer opacity-0 disabled:cursor-not-allowed" {...rest} />
 </div>
