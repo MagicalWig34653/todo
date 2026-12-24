@@ -19,13 +19,18 @@
 - Nachbesserung (24.12.): Stand je Zeile wie in der Vorlage als Wort über dem Dateinamen; Beschreibung am Zeichen ab 640 px einzeilig.
 - Prüfungen: `web/tests/deploy-action-slots.test.ts`, `web/e2e/deploy-tab.spec.ts`, `component-catalog.spec.ts`, `deploy-targets.spec.ts` (echte Testserver).
 
+## 24.12.2026: Rest „Ohne Ladezeiten“ (Karte `2ECC9F8C`, f-3aa7281c, Branch `brain/pwa-instant-rest-2ecc9f8c`; nur PWA, kein Deploy, kein TestFlight)
+
+- Fragenfenster bleibt nach der Bestätigung ruhig; abgelehnte Antwort wird auch bei geschlossenem Fenster mit Frage und Antwort gemeldet.
+- Übersicht ohne Sprung (keine Ausnahme mehr in `web/e2e/speed.spec.ts`); Hauptseiten werden nach dem Start einmal vorgeladen.
+- Prüfungen: `e2e/answer-in-flight.spec.ts`, `e2e/speed.spec.ts`, `tests/pagePreload.test.ts`, `tests/etappe3.test.ts`.
+
 ## 24.12.2026: Zweite Nachbesserung „Ohne Ladezeiten“ (Karte `2ECC9F8C`, Branch `brain/pwa-instant-counter-2ecc9f8c`; kein Deploy)
 
 - „Für dich“-Zähler zieht eine Antwort nur noch einmal ab (Annehmen und Wechseln, Antworten nach Neuladen).
 - „Jetzt“ liest die angezeigten wartenden Karten vor; das Fenster zeigt sofort die Frage, nach der Antwort sofort „Deine Antwort“.
 - Eine abgelehnte Antwort nennt Antwort und Frage.
 - Prüfungen: `web/tests/attentionProjects.test.ts` (vorher rot), `web/e2e/answer-in-flight.spec.ts`.
-- Offen (Entscheidung Brain): Sprünge durch `components/ui/dot-display` auf der Übersicht, Vorladen nie besuchter Reiter.
 
 ## 23.12.2026: Nachbesserung „Ohne Ladezeiten“ nach der Abnahme (Karte `2ECC9F8C`, Branch `brain/pwa-instant-fix-2ecc9f8c`; kein Deploy)
 
@@ -33,7 +38,6 @@
 - Erste Aufrufe werden mit leerem Speicher gemessen (`web/e2e/speed.spec.ts`), Ablauf in `web/e2e/answer-in-flight.spec.ts`.
 - Messung auf `f5d080e7` (Lauf 51450732615): Besuchtes 13–62 ms bei 2 s, Sprünge 0, längstes Einzelbild beim Scrollen 200 ms; nie besuchte Reiter warten weiter die Serverzeit.
 - Volle E2E-Liste auf dem Zweig: rot nur `voice-local-only`, `phone-call` und `assistant` (Handy „Zurück“); die ersten zwei sind auf `main` (`1506126`, Lauf 51440096535) genauso rot.
-- Offen (Entscheidung Brain): Punktebildschirm der Übersicht springt weiter (`components/ui/dot-display`), Vorladen nie besuchter Reiter.
 
 ## 23.12.2026: Jeder Platz hat im Agenten-Büro eine Figur (Karte `7BBD6482`, f-7ce16daa, PR #310; kein Deploy)
 
