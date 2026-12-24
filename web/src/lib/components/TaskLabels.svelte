@@ -21,7 +21,7 @@
 	async function load() {
 		[assigned, all] = await Promise.all([
 			api.taskLabels(taskID).then((p) => p.items),
-			collectAll((c) => api.listLabels(c))
+			collectAll((c) => api.shareNext(() => api.listLabels(c)))
 		]);
 	}
 	/** Primitive on purpose: `taskID={task.id}` reads `task`, so a reloaded task list would rerun the effect (a needless refetch). */
