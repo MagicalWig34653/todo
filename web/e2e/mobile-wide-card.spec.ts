@@ -454,47 +454,6 @@ test('375 px pictures: long strings without break points wrap', async () => {
 	}
 });
 
-// Evidence pictures only (ZOOM_SHOTS=<dir>): the action per file in the Deploy comparison, framed, with its measured font
-// size and whether its text fits written on the picture. Run once on the old CSS (vorher) and once on the new (nachher).
-test('375 px pictures: action per file in the Deploy comparison', async () => {
-	const directory = process.env.ZOOM_SHOTS;
-	test.skip(!directory, 'evidence run only');
-	test.setTimeout(120_000);
-	mkdirSync(directory!, { recursive: true });
-	const phase = process.env.ZOOM_PHASE ?? 'nachher';
-	for (const scheme of ['light', 'dark'] as const) {
-		await page.setViewportSize({ width: 375, height: 812 });
-		await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
-		await page.goto(`/project/${ids.project}/deploy`);
-		await setMocks(page, deployMocks());
-		await page.reload();
-		const select = page.getByTestId('deploy-tab').getByTestId('deploy-sync-file').first().locator('select').first();
-		await expect(select).toBeVisible({ timeout: 20_000 });
-		await select.evaluate((el) => el.scrollIntoView({ block: 'center' }));
-		await waitForStableVisuals(page);
-		await select.evaluate((el, phase) => {
-			const s = el as HTMLSelectElement;
-			const st = getComputedStyle(s);
-			const size = parseFloat(st.fontSize);
-			const ctx = document.createElement('canvas').getContext('2d')!;
-			ctx.font = `${st.fontWeight} ${st.fontSize} ${st.fontFamily}`;
-			const text = s.selectedOptions[0]?.text ?? '';
-			const fits = ctx.measureText(text).width <= s.clientWidth - parseFloat(st.paddingLeft) - parseFloat(st.paddingRight) + 1;
-			const r = s.getBoundingClientRect();
-			const frame = document.createElement('div');
-			frame.setAttribute('aria-hidden', 'true');
-			frame.style.cssText = `position:fixed;z-index:2147483647;pointer-events:none;left:${r.left - 5}px;top:${r.top - 5}px;width:${r.width + 10}px;height:${r.height + 10}px;outline:3px solid #dc2626;border-radius:8px`;
-			const label = document.createElement('div');
-			label.setAttribute('aria-hidden', 'true');
-			label.style.cssText = 'position:fixed;z-index:2147483647;left:8px;right:8px;bottom:8px;padding:6px 8px;border-radius:8px;background:#111;color:#fff;outline:1px solid #888;font:600 13px/1.35 system-ui';
-			const zoom = size < 16 ? ` – iOS zoomt beim Antippen ${(16 / size).toFixed(2).replace('.', ',')}×, die Seite wischt dann seitlich` : ' – kein Zoom beim Antippen';
-			label.textContent = `${phase === 'vorher' ? 'Vorher' : 'Nachher'}: Aktion je Datei „${text}“ in ${size} px${zoom}; Text ${fits ? 'passt ganz in die Auswahl' : 'abgeschnitten'}. Hier prüfen: Schriftgröße und Text im roten Rahmen.`;
-			document.body.append(frame, label);
-		}, phase);
-		await page.screenshot({ path: join(directory!, `deploy-aktion-${phase}-375-${scheme === 'light' ? 'hell' : 'dunkel'}.png`) });
-	}
-});
-
 /** 335 files with deep paths and long names, as a real site upload of Lino's customer projects has them. */
 const DEPLOY_FILES = Array.from({ length: 335 }, (_, i) => {
 	const path = `wp-content/themes/kunden-website-child/assets/js/vendor/${i % 7 === 0 ? 'seiten-logik-kontaktformular-terminbuchung-mit-sehr-langem-namen' : `modul-${i}`}.min.${i}.js`;

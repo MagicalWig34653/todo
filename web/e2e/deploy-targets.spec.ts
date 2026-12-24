@@ -1070,8 +1070,11 @@ test('real SFTP and GitHub: a person with the role Bearbeiten fetches server cha
 		const tab = person.getByTestId('deploy-tab');
 		const file = (path: string) => tab.locator(`[data-testid="deploy-sync-file"][data-path="${path}"]`);
 		await expect(file('kontakt.php')).toBeVisible({ timeout: 90_000 });
-		await file('about.php').getByRole('combobox').selectOption('fetch');
-		await file('kontakt.php').getByRole('combobox').selectOption('fetch');
+		for (const path of ['about.php', 'kontakt.php']) {
+			const fetch = file(path).getByRole('button', { name: 'Vom Server holen (Pull Request)' });
+			await fetch.click();
+			await expect(fetch).toHaveAttribute('aria-pressed', 'true');
+		}
 		await tab.getByTestId('deploy-transfer').click();
 		// The pull request is there first; the upload of the newer files is its own question.
 		const result = tab.getByTestId('deploy-branch-result');

@@ -208,13 +208,12 @@ test('testSelectedNewFileIsUploaded: transfer the selected PHP files and undo a 
 		await view.getByTestId('deploy-diff-close').click();
 	}
 
-	const action = dependency.getByRole('combobox');
-	await action.selectOption('skip');
+	await dependency.getByTestId('deploy-action-skip').click();
 	await expect(transfer).toBeDisabled();
 	await expect(view.getByRole('alert')).toContainText('z/feature.php');
 	await capture('fehlende-abhaengigkeit-sftp');
 	expect(await (await request.get(site)).text()).toBe('before');
-	await action.selectOption('upload');
+	await dependency.getByTestId('deploy-action-upload').click();
 	await transfer.click();
 	await expect(result.getByRole('status')).toContainText('Die geprüften Seiten sind erreichbar', { timeout: 75_000 });
 	expect(await (await request.get(site)).text()).toBe('ready');
@@ -317,7 +316,7 @@ test('testSelectedNewFileIsUploaded: transfer the selected PHP files and undo a 
 
 	await page.reload();
 	await expect(view.getByTestId('deploy-sync-source')).toHaveText('Lokal: GitHub alice/site, main');
-	await css.getByRole('combobox').selectOption('fetch');
+	await css.getByTestId('deploy-action-fetch').click();
 	await transfer.click();
 	const pull = view.getByTestId('deploy-branch-result');
 	await expect(pull).toContainText('Pull Request #1', { timeout: 75_000 });
