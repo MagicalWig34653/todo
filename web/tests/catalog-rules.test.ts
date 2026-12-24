@@ -243,6 +243,11 @@ describe('no pills', () => {
 		expect(select).toContain('rounded-[0.75rem]');
 		expect(select).not.toContain('rounded-xl');
 	});
+	// secondary and outline look the same: a filter pair built from them does not show which one is chosen.
+	it('the review filters fill the chosen key', () => {
+		const list = read('lib/components/overview/ReviewList.svelte');
+		for (const key of ['all', 'brain']) expect(list).toContain(`variant={filter === '${key}' ? 'default' : 'outline'}`);
+	});
 	it('the badge takes the shared radius', () => {
 		const badge = read('lib/components/ui/badge/badge.svelte');
 		expect(badge).toContain('rounded-tag');

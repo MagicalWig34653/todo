@@ -168,14 +168,14 @@
 			</label>
 			<div class="flex flex-wrap gap-1.5" role="group" aria-label={t('cc.review.filter.label')}>
 				<Button
-					variant={filter === 'all' ? 'secondary' : 'outline'}
+					variant={filter === 'all' ? 'default' : 'outline'}
 					size="sm"
 					aria-pressed={filter === 'all'}
 					data-testid="review-filter-all"
 					onclick={() => (filter = 'all')}>{t('cc.review.filter.all', { count: open.length })}</Button
 				>
 				<Button
-					variant={filter === 'brain' ? 'secondary' : 'outline'}
+					variant={filter === 'brain' ? 'default' : 'outline'}
 					size="sm"
 					aria-pressed={filter === 'brain'}
 					data-testid="review-filter-brain"

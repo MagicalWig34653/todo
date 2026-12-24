@@ -53,7 +53,7 @@
 - Regeltest liest jedes `<Button>` ganz (`web/tests/catalog-rules.test.ts`), neu `web/e2e/square-keys.spec.ts`; `project-head` „states“ läuft wieder im Bildermodus.
 - E2E auf GitHub (Lauf 51468273607) grün: square-keys, reviews-bulk, pipeline-overview, pipeline-layout, project-head, project-chat, assistant.
 - Bilder mit Prüfhinweis: `docs/screenshots/square-keys/`.
-- Nebenfund, nicht geändert: In der Review-Liste sieht der gewählte Filter genauso aus wie der andere (`secondary` = `outline`).
+- Abnahme-Nachbesserung (PR #327): Der gewählte Review-Filter ist ausgefüllt (vorher `secondary` = `outline`, nicht unterscheidbar); E2E-Lauf 51510090166 grün (square-keys, reviews-bulk). Prüfhinweise unter Chat- und Kartenbildern passen zum Bild, die vier `question-*.png` sind entfernt.
 - Nebenfund, nicht geändert (kein Knopf): Das Statusschild (`ui/status`, „Rückfrage“, „Review“) hat `rounded-lg` und sieht wie eine Pille aus, obwohl der Eintrag vom 23.12. für Statusschilder `rounded-tag` nennt.
 
 ## 23.12.2026: Pillen eckig (Karte `BAF8C338`, f-821bb849; Branch `brain/square-pill-baf8c338`, kein Deploy)
@@ -106,6 +106,8 @@
   dem Verschieben in eine Spalte, der welche fehlen. Kopfzeile und Spaltenzähler rechnen sie mit.
 - WebP-Anhänge bekommen Vorschaubilder (libwebp, `licenses/libwebp`).
 - Offen: Leseziele unter Last (Board, Liste, Übersichten), Frage zur Folgekarte liegt beim Brain.
+- PR #320 gemergt (`df8bc4eb`). Messung, Vergleichsbilder und die vier Deploy-Fälle: `docs/belege/server-speed/`.
+- Offen auch: Beim Öffnen einer Karte per Link werden Kontext und Anhänge mehrfach geholt.
 
 ## 23.12.2026: Schnellerer Server, Schritt 2: Schranke und Nacharbeit (Karte `0192C7E4`, f-a3a0b527, PR #302; kein Deploy)
 

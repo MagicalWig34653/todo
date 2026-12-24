@@ -70,6 +70,9 @@ test('review filters, pipeline filters, jam key and select have square corners',
 	};
 	await reviews();
 	await expectSquare(page.locator('[data-testid^="review-filter-"]'));
+	// The chosen filter is told apart by its fill, not only by aria-pressed.
+	const fill = (id: string) => page.getByTestId(id).evaluate((key) => getComputedStyle(key).backgroundImage);
+	expect(await fill('review-filter-all')).not.toBe(await fill('review-filter-brain'));
 	await pictures(page, 'reviews', reviews);
 
 	const pipeline = async () => {
