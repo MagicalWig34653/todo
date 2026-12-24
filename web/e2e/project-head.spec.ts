@@ -179,6 +179,8 @@ test('states: a question waiting for you, an empty project, chat loading and fai
 	const tasks = (await (await page.request.get(`/v1/tasks?projectID=${projectID}`)).json()) as { id: string; title: string }[] | { items: { id: string; title: string }[] };
 	const list = Array.isArray(tasks) ? tasks : tasks.items;
 	await api('post', `/v1/tasks/${list.find((t) => t.title === 'Bezahlseite')!.id}/questions`, { prompt: 'Welchen Bezahldienst nehmen wir?', options: ['Karte', 'Überweisung'] });
+	// The picture test before leaves a phone window behind.
+	await page.setViewportSize({ width: 1280, height: 860 });
 	const open = async () => {
 		await page.goto(`/project/${projectID}`);
 		await expect(page.getByTestId('task-item').first()).toBeVisible();
