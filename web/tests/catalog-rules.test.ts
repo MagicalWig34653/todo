@@ -180,6 +180,12 @@ it('the day strip may break its figure onto a second line', () => {
 	expect(readFileSync(new URL('lib/components/PhoneDock.svelte', src), 'utf8')).toContain('flex min-h-[54px]');
 });
 
+// WCAG 1.4.4: the long label of the test push wraps with a large font instead of widening the page.
+it('the test push button may wrap its label', () => {
+	const settings = readFileSync(new URL('lib/components/NotificationSettings.svelte', src), 'utf8');
+	expect(settings).toMatch(/<Button size="lg" variant="outline" class="h-auto min-h-11 max-w-full whitespace-normal"[^\n]*data-testid="push-test"/);
+});
+
 it('the catalog offers every building block', () => {
 	for (const name of ['button', 'card', 'segmented', 'menu-item', 'input', 'select', 'dialog', 'dot-display', 'ticks', 'talk-key', 'empty-state', 'badge', 'status', 'legend', 'switch', 'dial', 'stat-list', 'page-header', 'avatar', 'explainer', 'dot-text', 'count-screen', 'check-toggle', 'swatch', 'radio', 'tabs', 'dot-glyph', 'stepper', 'toast', 'question', 'tick-slider', 'message'])
 		expect(existsSync(new URL(`lib/components/ui/${name}/index.ts`, src)), name).toBe(true);

@@ -89,7 +89,7 @@ test('appearance fits 390 px with a 150 % font', async () => {
 			if (document.documentElement.scrollWidth <= width) return [];
 			return [...document.querySelectorAll('body *')]
 				.filter((element) => element.getBoundingClientRect().right > width + 0.5)
-				.map((element) => `${element.tagName} ${element.className} ${Math.round(element.getBoundingClientRect().right)}`);
+				.map((element) => `${element.tagName} "${element.textContent?.trim().slice(0, 80)}" right=${Math.round(element.getBoundingClientRect().right)}`);
 		})
 	).toEqual([]);
 	const strip = await page.getByTestId('phone-dock-day').boundingBox();

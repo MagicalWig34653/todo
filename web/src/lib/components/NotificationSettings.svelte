@@ -120,7 +120,7 @@
 
 	<div class="flex flex-col gap-2">
 		<div class="flex flex-wrap items-center gap-3">
-			<Button size="lg" variant="outline" disabled={testing || serverEnabled === false} onclick={sendTest} data-testid="push-test">
+			<Button size="lg" variant="outline" class="h-auto min-h-11 max-w-full whitespace-normal" disabled={testing || serverEnabled === false} onclick={sendTest} data-testid="push-test">
 				{testing ? t('notify.test.busy') : t('notify.test')}
 			</Button>
 			<span class="text-muted-foreground text-xs">{t('notify.test.hint')}</span>
