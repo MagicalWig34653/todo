@@ -109,11 +109,16 @@ for (const scheme of ['light', 'dark'] as const) {
 				const figure = document.createElement('figure');
 				figure.style.margin = '0';
 				const image = new Image(size, size);
+				// WebKit rejects decode() of a freshly set icon now and then (EncodingError) although it loads: wait for the load.
+				const loaded = new Promise((done, fail) => {
+					image.onload = done;
+					image.onerror = () => fail(new Error(`cannot load ${src}`));
+				});
 				image.src = `${src}?v=4`;
 				image.dataset.tile = `${src} ${size}`;
 				figure.append(image, Object.assign(document.createElement('figcaption'), { textContent: `${src.slice(1)} ${size}` }));
 				document.body.append(figure);
-				await image.decode();
+				await loaded;
 			}
 		}, scheme === 'dark');
 		mkdirSync(SHOTS, { recursive: true });
