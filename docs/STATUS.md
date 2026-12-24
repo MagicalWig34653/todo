@@ -35,8 +35,9 @@
 - Seite samt Fragen, Reviews, Bestätigungen, Anfragen und Beiträgen nutzt nur Katalog-Bausteine (`Card`, `Button`, `Status`, `Badge`, `Segmented`, `Ticks`); die Seite steht in `REBUILT` (`web/tests/catalog-rules.test.ts`). Keine Funktion entfällt. Nur PWA.
 - Reviews mit Dateien oder Varianten sind schraffiert und unter „Ganzes Team“ mit „Zum Ansehen (n)“ benannt. Entscheidung in beiden Ansichten über `overview/ReviewActions` („Freigeben“, Notizfeld für Änderungen).
 - Offen (Server): Ein Datei-Upload erscheint in den Neuigkeiten als „hat kommentiert“ (`AttachmentChat` legt einen Kommentar mit dem Dateinamen an).
+- Nachprüfung 1 (23.12., PR #299): Schraffur und ein Entscheidungsweg in beiden Ansichten; Cmd/Strg+Enter im Notizfeld fordert Änderungen an, wie in der Karte. Ein Ladefehler wird einmal gemeldet; lädt nur „Nur an mich“ nicht, bleibt die Meldung stehen.
 - Laden und Ladefehler zeigen Platzhalter bzw. Hinweis mit „Erneut versuchen“ (`web/tests/for-you-states.test.ts`, `web/e2e/for-you-pages.spec.ts`).
-- Volle E2E in GitHub Actions über einen vorübergehenden Workflow (vor dem Merge entfernt). `mobile-wide-card` (Kartenfenster vor „Für dich“, WebKit) hatte das 30-s-Limit überschritten und läuft jetzt mit `test.slow()`.
+- Volle E2E in GitHub Actions über einen vorübergehenden Workflow (entfernt), Lauf 51434505586 am mit main zusammengeführten Stand `d9878905`: rot nur `assistant` (Handy) und `seats` (WebKit), beide auch auf main, sowie `deploy-variant-a` (Reiter „Deploy“ für Lesende fehlt; dieser Schritt läuft auf main nicht, solange dort die E2E rot ist). Bildertest ohne den Ausblend-Verlauf der Handy-Leiste (sonst verblasste Ganzseiten-Bilder).
 - Bilder: `docs/screenshots/5ed46ce1/` (Vergleich mit der Vorlage, „Nur an mich“, Laden, Ladefehler, leer).
 
 ## 22.12.2026: Board im v2-Design (Karte `9E99565E`, f-552dc071; Branch `brain/todolino-v2-board`, kein Deploy)
