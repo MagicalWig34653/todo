@@ -485,7 +485,7 @@
 					{#if offline}
 						<Message class="w-full" tone="error" title="Keine Verbindung" data-testid="message-try">
 							Deine Änderungen bleiben hier gespeichert.
-							{#snippet action()}<Button size="sm" variant="secondary" onclick={() => (offline = false)}>Nochmal</Button>{/snippet}
+							{#snippet action()}<Button size="sm" variant="secondary" onclick={() => (offline = false)}>{t('common.retry')}</Button>{/snippet}
 						</Message>
 					{:else}
 						<Button variant="secondary" onclick={() => (offline = true)}>Fehler zeigen</Button>

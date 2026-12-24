@@ -89,7 +89,7 @@ test('a notice and an error are said with their lamp, the error offers a way out
 	await expect(block.getByRole('status').filter({ hasText: 'Morgen sind 4 Aufgaben fällig' })).toBeVisible();
 	const error = block.getByTestId('message-try');
 	await expect(error).toHaveAttribute('role', 'alert');
-	await error.getByRole('button', { name: 'Nochmal' }).click();
+	await error.getByRole('button', { name: 'Erneut versuchen' }).click();
 	await expect(error).toHaveCount(0);
 });
 
