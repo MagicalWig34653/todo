@@ -9,7 +9,7 @@ import { expect, test, type Locator, type Page } from './support/systemprotokoll
 // Card 0E2FB95E: on the phone an open question stands right under the title, then planning, then notes and attachments;
 // a waiting question is yellow, and "low" priority is never louder than P2.
 const BOOTSTRAP_TOKEN = process.env.BOOTSTRAP_TOKEN ?? 'dev-bootstrap-only';
-const SHOTS = process.env.SHOTS_DIR ?? join(tmpdir(), 'card-question-first');
+const SHOTS = process.env.SHOTS_DIR ?? process.env.E2E_PICTURES ?? join(tmpdir(), 'card-question-first');
 const PHONE = { width: 390, height: 844 };
 const DESKTOP = { width: 1280, height: 800 };
 test.describe.configure({ mode: 'serial' });
