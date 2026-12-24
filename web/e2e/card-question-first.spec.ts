@@ -72,7 +72,7 @@ test.beforeAll(async ({ browser }) => {
 		title: 'Bestellbestätigung per E-Mail',
 		description: 'Nach dem Kauf bekommt die Kundin eine E-Mail mit Artikeln, Summe und Lieferzeit.'
 	});
-	await put(`/v1/tasks/${task.id}/planning`, { dueAt: '2027-01-12T15:00:00Z', plannedAt: null, priority: 1, recurrence: null, reminders: [] });
+	await put(`/v1/planning/tasks/${task.id}`, { dueAt: '2027-01-12T15:00:00Z', plannedAt: null, priority: 1, recurrence: null, reminders: [] });
 	await post(`/v1/tasks/${task.id}/claim`, { agentName: 'Claude Code' });
 	await post(`/v1/tasks/${task.id}/progress-notes`, { note: 'Vorlage der E-Mail steht, Versand ist noch offen.', percent: 40 });
 	const body = readFileSync(new URL('../static/favicon.svg', import.meta.url));
