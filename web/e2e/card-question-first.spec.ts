@@ -75,9 +75,9 @@ test.beforeAll(async ({ browser }) => {
 	await put(`/v1/planning/tasks/${task.id}`, { dueAt: '2027-01-12T15:00:00Z', plannedAt: null, priority: 1, recurrence: null, reminders: [] });
 	await post(`/v1/tasks/${task.id}/claim`, { agentName: 'Claude Code' });
 	await post(`/v1/tasks/${task.id}/progress-notes`, { note: 'Vorlage der E-Mail steht, Versand ist noch offen.', percent: 40 });
-	const body = readFileSync(new URL('../static/favicon.svg', import.meta.url));
+	const body = readFileSync(new URL('../static/icon-192.png', import.meta.url));
 	const cap = await post<{ attachmentID: string; uploadURL: string; token: string }>('/v1/attachments/begin', {
-		taskID: task.id, filename: 'bestellmail-entwurf.svg', role: 'attachment', mediaType: 'image/svg+xml', size: body.length, checksum: createHash('sha256').update(body).digest('hex')
+		taskID: task.id, filename: 'bestellmail-entwurf.png', role: 'attachment', mediaType: 'image/png', size: body.length, checksum: createHash('sha256').update(body).digest('hex')
 	});
 	await page.evaluate(async ({ cap, bytes }) => {
 		await fetch(cap.uploadURL, { method: 'PUT', credentials: 'omit', headers: { 'Content-Type': 'application/octet-stream', Authorization: `Bearer ${cap.token}` }, body: new Uint8Array(bytes) });
