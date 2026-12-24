@@ -117,8 +117,8 @@
 
 ## 24.12.2026: Leseziele unter Last (Karte `D2B38E1E`, f-9a6d6cb6, PR #331 und #336; kein Deploy)
 
-- Alle vier Leseziele unter Last erfüllt (p95 in ms: Board 34, Liste 55, Übersicht Projekt 40, Konto 72; vorher 132/216/390/764).
-  Werte: `docs/belege/server-speed/README.md`.
+- Alle vier Leseziele unter Last erfüllt, fünf Runner (p95 in ms: Board 43 bis 75, Liste 50 bis 99, Übersicht Projekt 40 bis
+  75, Konto 53 bis 87; vorher 132/216/390/764). Werte: `docs/belege/server-speed/README.md`.
 - Geändert: Feldlisten je Modell (`properties`, `output(from:)`, Test `ModelPropertyListTests`), `BulkRead.swift`
   (`allOffEventLoop`, Test `BulkReadTests`), jemalloc und `-cross-module-optimization` im Image, Schranke auf den Zielwerten.
 - Neue Felder an diesen Modellen gehören in beide Listen; der Test schlägt sonst an.

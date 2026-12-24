@@ -78,20 +78,24 @@ ohne Reflexion 53 / 47 / 145 / 316; direktes Einlesen 48 / 41 / 123 / 284; Zusam
 42 / 35 / 112 / 249; jemalloc 41 / 34 / 102 / 220; modulübergreifende Optimierung 32 / 27 / 80 / 180.
 
 Zweiter Schritt, Übersichten (PR #336): Gemessen wurde zuerst, wohin die Zeit geht (Lauf 51555199584): Karten voll als Modelle
-laden, Kennzahlen mit eigenen Abfragen und das Sortieren aller Karten, obwohl nur ein Ausschnitt ausgegeben wird. Jetzt liest
-die Übersicht je Karte nur die benötigten Spalten, rechnet die Kennzahlen aus denselben Zeilen, sortiert nur kleine Schlüssel
-und holt höchstens drei Lesungen gleichzeitig (mehr verbrauchte Verbindungen und verlangsamte die Schreibzugriffe). Antworten
-und Rechteprüfung sind unverändert, ein Zwischenspeicher kam nicht dazu.
+laden, Kennzahlen mit eigenen Abfragen, alle Karten sortieren und bauen, obwohl nur ein Ausschnitt ausgegeben wird. Jetzt liest
+die Übersicht je Karte nur die benötigten Spalten (samt Workflow und Planung in einer Abfrage), baut volle Karten nur für die
+Ausgabe, rechnet die Startseitenzahlen in einem Durchlauf und nebenher und holt nur wenige Lesungen gleichzeitig. Die schlanke
+Aufgabenliste sortiert, ohne je Vergleich einen ID-Text zu bauen. Antworten und Rechteprüfung sind unverändert, ein
+Zwischenspeicher kam nicht dazu.
 
-| Unter Last (Ziel 100) | Stand der Karte | nach PR #331 | nach PR #336 (Lauf 51566614597) |
+Die GitHub-Runner sind verschieden schnell (etwa 1,7-fach). Darum je Stand fünf Messungen auf fünf Runnern; p95 unter Last,
+Spanne über die fünf (Lauf 51595508608, Stand 8cf17d97):
+
+| Unter Last (Ziel 100) | Stand der Karte | nach PR #331 | nach PR #336 |
 |---|---|---|---|
-| Board, 1.500 Karten | 132 | 35 / 40 | 34 |
-| Aufgabenliste großes Projekt | 216 | 55 / 68 | 55 |
-| Übersicht Projekt | 390 | 119 / 130 | 40 |
-| Übersicht Konto | 764 | 234 / 262 | 72 |
+| Board, 1.500 Karten | 132 | 35 / 40 | 43 bis 75 |
+| Aufgabenliste großes Projekt | 216 | 55 / 68 | 50 bis 99 |
+| Übersicht Projekt | 390 | 119 / 130 | 40 bis 75 |
+| Übersicht Konto | 764 | 234 / 262 | 53 bis 87 |
 
-Einzelne Anfrage (p50): Übersicht Konto 180 → 56 ms, Projekt 80 → 31 ms. Ein früherer Stand desselben Umbaus maß auf einem
-anderen Runner 96 (Konto) und 46 ms (Projekt) unter Last (Lauf 51563000668): Die Reserve beim Konto hängt am Runner.
+Knapp ist die Aufgabenliste: In der Messung davor (Lauf 51589952643, ohne die Sortieränderung) lag sie auf einem der fünf Runner
+bei 104 ms. Bricht die Schranke auf einem langsamen Runner so knapp ab, hilft ein neuer Lauf; die Werte gehören dann notiert.
 
 ## Schranke vor dem Push
 
