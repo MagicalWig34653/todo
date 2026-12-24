@@ -1,5 +1,13 @@
 # Status
 
+## 24.12.2026: Letzte Pillen eckig (Karte `BAF8C338`, f-4bffebf2, PR #317; kein Deploy)
+
+- Filter der Review-Liste und der Pipeline, Stau-Knopf und gemeinsames Auswahlfeld haben die Ecken der Tasten; Eingabefelder unverändert.
+- Regeltest liest jedes `<Button>` ganz (`web/tests/catalog-rules.test.ts`), neu `web/e2e/square-keys.spec.ts`; `project-head` „states“ läuft wieder im Bildermodus.
+- E2E auf GitHub (Lauf 51468273607) grün: square-keys, reviews-bulk, pipeline-overview, pipeline-layout, project-head, project-chat, assistant.
+- Bilder mit Prüfhinweis: `docs/screenshots/square-keys/`.
+- Nebenfund, nicht geändert: In der Review-Liste sieht der gewählte Filter genauso aus wie der andere (`secondary` = `outline`).
+
 ## 23.12.2026: Nachbesserung „Ohne Ladezeiten“ nach der Abnahme (Karte `2ECC9F8C`, Branch `brain/pwa-instant-fix-2ecc9f8c`; kein Deploy)
 
 - Beantwortetes ist schon beim Abschicken überall weg; der Zähler springt nach einem Neuladen nicht zurück.
