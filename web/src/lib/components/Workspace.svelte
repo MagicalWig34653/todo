@@ -229,7 +229,7 @@
 		{#if notice.text && notice.dialogs === 0}
 			<div
 				role={notice.conflict ? 'status' : 'alert'}
-				class="border-warning/30 bg-warning-soft text-foreground mx-4 mt-4 flex items-start justify-between gap-2 rounded-lg border px-3 py-2 text-sm menu:mx-8"
+				class="border-warning/30 bg-warning-soft text-foreground sticky top-2 z-30 mx-4 mt-4 flex items-start justify-between gap-2 rounded-lg border px-3 py-2 text-sm shadow-md menu:mx-8"
 				data-testid="notice"
 			>
 				<span>

@@ -98,7 +98,14 @@ const recordMarks = () =>
 	});
 const marks = () => page.evaluate(() => (window as unknown as { __marks: number[] }).__marks);
 const serverCount = async () => {
-	const { summary } = await (await page.request.get('/v1/command-center?scope=account&view=list&limit=1&updatesLimit=1')).json();
+	// SQLite answers 500 "database is locked" now and then while the app writes; such a read is repeated.
+	let answer = await page.request.get('/v1/command-center?scope=account&view=list&limit=1&updatesLimit=1');
+	for (let attempt = 0; answer.status() === 500 && attempt < 5; attempt++) {
+		await page.waitForTimeout(300);
+		answer = await page.request.get('/v1/command-center?scope=account&view=list&limit=1&updatesLimit=1');
+	}
+	expect(answer.status(), await answer.text()).toBe(200);
+	const { summary } = await answer.json();
 	const e = summary.concerningByProject.find((x: { projectID: string }) => x.projectID.toLowerCase() === second.toLowerCase());
 	return e ? e.questions + e.reviews : 0;
 };
@@ -159,4 +166,54 @@ test('a refused answer says which answer to which question was not saved', async
 	await page.route('**/v1/questions/*/answer', (route) => route.fulfill({ status: 500, contentType: 'application/json', body: '{"error":true,"reason":"x"}' }));
 	await page.getByTestId('needs-card').filter({ hasText: 'Flugfrage F?' }).getByRole('button', { name: 'Nein', exact: true }).click();
 	await expect(page.getByText(/Deine Antwort „Nein“ auf „Flugfrage F\?“ wurde nicht gespeichert/).first()).toBeVisible({ timeout: 15_000 });
+});
+
+// Card 2ECC9F8C, rest: the window stays still after the confirmation, and a refusal is named wherever the person is.
+test('the question window does not move when the server confirms the answer', async () => {
+	await page.unroute('**/v1/questions/*/answer');
+	await page.goto('/now');
+	await page.waitForTimeout(12_000);
+	await page.getByTestId('now-view').getByTestId('now-waiting-item').filter({ hasText: 'Flugfrage G?' }).first().getByRole('button', { name: 'Antworten' }).click();
+	const window = page.getByRole('dialog');
+	await expect(window.getByTestId('question-option').first()).toBeVisible();
+	await expect(window.getByRole('textbox').last()).toBeVisible();
+	await page.waitForTimeout(6000);
+	await window.getByRole('button', { name: 'Ja', exact: true }).click();
+	await expect(window.getByTestId('question-answered')).toHaveText('Ja');
+	// Every frame for ten seconds: where the question, the answer and the input fields stand. One state only.
+	const states = await page.evaluate(async () => {
+		const seen: string[] = [];
+		const end = performance.now() + 10_000;
+		while (performance.now() < end) {
+			const state = [...document.querySelectorAll<HTMLElement>('[role="dialog"] :is([data-testid="question-prompt"], [data-testid="question-answered"], textarea)')]
+				.map((e) => `${e.dataset.testid ?? e.tagName}@${Math.round(e.getBoundingClientRect().y)}`)
+				.join(' ');
+			if (seen.at(-1) !== state) seen.push(state);
+			await new Promise((r) => requestAnimationFrame(r));
+		}
+		return seen;
+	});
+	expect(states).toHaveLength(1);
+});
+
+test('a refusal after the window is closed stays named and in sight on a scrolled page', async () => {
+	await page.setViewportSize({ width: 1280, height: 420 });
+	await page.goto('/now');
+	await page.waitForTimeout(12_000);
+	await page.route('**/v1/questions/*/answer', async (route) => {
+		await new Promise((r) => setTimeout(r, 2000));
+		await route.fulfill({ status: 500, contentType: 'application/json', body: '{"error":true,"reason":"x"}' });
+	});
+	await page.getByTestId('now-view').getByTestId('now-waiting-item').filter({ hasText: 'Flugfrage F?' }).first().getByRole('button', { name: 'Antworten' }).click();
+	const window = page.getByRole('dialog');
+	await window.getByRole('button', { name: 'Nein', exact: true }).click();
+	await page.keyboard.press('Escape');
+	await expect(window).toHaveCount(0);
+	await page.mouse.wheel(0, 2000);
+	expect(await page.evaluate(() => scrollY)).toBeGreaterThan(50);
+	const named = page.getByTestId('notice').filter({ hasText: 'Deine Antwort „Nein“ auf „Flugfrage F?“ wurde nicht gespeichert' });
+	await expect(named).toBeInViewport({ timeout: 15_000 });
+	// Longer than the reloads that follow the refusal.
+	await page.waitForTimeout(8000);
+	await expect(named).toBeInViewport();
 });

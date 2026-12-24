@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { rememberView, seenView, viewStamp } from '#lib/viewCache.js';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { onMount, tick, untrack } from 'svelte';
 	import { api, type Comment, type CommentThread } from '#lib/api.js';
@@ -97,9 +98,15 @@
 	const authorOf = (c: Comment) =>
 		c.authorKind === 'agent' ? c.authorLabel?.trim() || t('comments.agent') : isMine(c) ? t('comments.mine') : personName(c.authorName, t('comments.other'));
 
+	const viewKey = () => `comments:${taskID}:${threadKey}`;
 	async function load() {
+		const stamp = viewStamp();
+		const key = viewKey();
 		try {
-			items = await api.listComments(taskID, thread);
+			const next = await api.listComments(taskID, thread);
+			rememberView(key, next, stamp);
+			if (key !== viewKey()) return;
+			items = next;
 			loadFailed = false;
 		} catch (e) {
 			loadFailed = true;
@@ -112,9 +119,11 @@
 	async function refresh() {
 		if (editingID) return;
 		const before = items;
-		const key = threadKey;
+		const key = viewKey();
+		const stamp = viewStamp();
 		const next = await api.listComments(taskID, thread);
-		if (key !== threadKey) return;
+		rememberView(key, next, stamp);
+		if (key !== viewKey()) return;
 		if (!editingID && items === before && !sameList(items, next)) items = next;
 	}
 	// The chat lives in the card window (a dialog); it must keep refreshing there. Refresh never touches the draft.
@@ -125,7 +134,10 @@
 		void taskKey;
 		void threadKey;
 		editingID = null;
-		loaded = false;
+		// A chat seen before is there at once, also when its block is drawn anew (the answered question, card 2ECC9F8C).
+		const seen = untrack(() => seenView<Comment[]>(viewKey()));
+		items = seen ?? [];
+		loaded = seen !== undefined;
 		untrack(() => attemptLoad(load));
 	});
 

@@ -162,3 +162,18 @@ describe('error texts', () => {
 		expect(describeError(new ApiError(400, 'invalid_note'))).toContain('4 000');
 	});
 });
+
+describe('a reload after an action', () => {
+	it('never replaces the message of the action with its own failure', async () => {
+		notice.clear();
+		await attempt(async () => {
+			throw new Error('refused');
+		});
+		notice.text = 'named';
+		await attemptLoad(async () => {
+			throw new Error('reload failed');
+		});
+		expect(notice.text).toBe('named');
+		notice.clear();
+	});
+});

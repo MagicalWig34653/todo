@@ -30,10 +30,11 @@ export async function attempt(action: () => Promise<unknown>, refresh?: () => Pr
 
 /**
  * A section loading its own data (on mount or after a change elsewhere), not a user action: it reports its own failure but
- * never removes the message of the action before it. The card reloads its sections after a refused review decision (card DA09D11A).
+ * never removes or replaces the message that is already there. The card reloads its sections after a refused review decision
+ * (card DA09D11A); a refused answer stays named (card 2ECC9F8C).
  */
 export function attemptLoad(load: () => Promise<unknown>): Promise<boolean> {
-	return run(load);
+	return run(load, undefined, true);
 }
 
 /**
@@ -47,7 +48,7 @@ export async function attemptAnswer(question: string, answer: string, send: () =
 	return ok;
 }
 
-async function run(action: () => Promise<unknown>, refresh?: () => Promise<unknown>): Promise<boolean> {
+async function run(action: () => Promise<unknown>, refresh?: () => Promise<unknown>, background = false): Promise<boolean> {
 	try {
 		await action();
 		return true;
@@ -56,6 +57,7 @@ async function run(action: () => Promise<unknown>, refresh?: () => Promise<unkno
 			auth.user = null;
 			return false;
 		}
+		if (background && notice.text) return false;
 		notice.text = describeError(e);
 		if (e instanceof ApiError && e.isConflict) {
 			notice.conflict = true;

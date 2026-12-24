@@ -1,8 +1,9 @@
 <script lang="ts">
+	import type { Snippet } from 'svelte';
 	import Ticks from '#lib/components/ui/ticks/ticks.svelte';
 	import { Card } from '#lib/components/ui/card/index.js';
 	import { copyText } from '#lib/clipboard.js';
-	import { onMount, tick, untrack } from 'svelte';
+	import { onDestroy, onMount, tick, untrack } from 'svelte';
 	import { cardKeyOf, fetchCard, readingAhead, type LoadedCard, listedText } from '#lib/cardData.js';
 	import { forgetView, rememberView, seenView, viewStamp } from '#lib/viewCache.js';
 	import { can, isOwner, roleOf } from '#lib/access.js';
@@ -18,7 +19,7 @@
 	import { startLiveRefresh } from '#lib/liveRefresh.js';
 	import { awaitingApproval, createPipelineController, emptyPipelineView, isEmptyPipeline } from '#lib/pipeline.js';
 	import { executionSection } from '#lib/pipelineExecution.js';
-	import { attempt, notice } from '#lib/notice.svelte.js';
+	import { attempt, attemptLoad, notice } from '#lib/notice.svelte.js';
 	import Timestamp from '../Timestamp.svelte';
 	import IdChip from '../IdChip.svelte';
 	import { formatWhen } from '#lib/planning.js';
@@ -140,7 +141,7 @@
 				error = { text: describeError(e), missing };
 			} else if (kept) {
 				// The kept card stays, but not silently: the person is told that it could not be read again.
-				void attempt(() => Promise.reject(e));
+				void attemptLoad(() => Promise.reject(e));
 			}
 			kept = false;
 		}
@@ -171,7 +172,11 @@
 		await changed();
 	}
 
+	/** Closing the window removes this card while an answer may still be on its way: there is nothing left to read then. */
+	let closed = false;
+	onDestroy(() => (closed = true));
 	async function changed() {
+		if (closed) return void (await onchanged?.());
 		rev++;
 		await load();
 		await onchanged?.();
@@ -404,11 +409,19 @@
 	}
 </script>
 
-{#snippet answerSent(prompt: string, answer: string)}
+<!-- One block from the tap on: the answer on its way and the confirmed one have the same lines, so nothing moves when the
+     server confirms (card 2ECC9F8C). -->
+{#snippet answerBlock(createdAt: string | null | undefined, prompt: string, answer: string | null, answeredAt: string | null | undefined, conversation: Snippet | null)}
 	<section class="surface-module flex shrink-0 flex-col gap-2 rounded-2xl p-4" data-testid="card-answer">
+		<p class="text-muted-foreground text-xs"><Timestamp value={createdAt} label="time.asked" /></p>
 		<div class="min-w-0" data-testid="question-prompt"><Markdown text={prompt} ordered /></div>
-		<p class="text-muted-foreground text-xs">{t('settle.yourAnswer')}</p>
-		<p class="[overflow-wrap:anywhere] whitespace-pre-wrap" data-testid="question-answered">{answer}</p>
+		{#if answer !== null}
+			<p class="text-muted-foreground text-xs">{#if answeredAt}<Timestamp value={answeredAt} label="time.answered" />{:else}{t('settle.yourAnswer')}{/if}</p>
+			<p class="[overflow-wrap:anywhere] whitespace-pre-wrap" data-testid="question-answered">{answer}</p>
+		{:else}
+			<p class="text-muted-foreground">{t('card.withdrawn')}</p>
+		{/if}
+		{@render conversation?.()}
 	</section>
 {/snippet}
 
@@ -577,22 +590,12 @@
 						data-testid="card-tabpanel"
 					>
 					{#if tab === 'overview'}
-					{#if card.type === 'question' && data.question && data.question.state !== 'open'}
-						<section class="surface-module flex shrink-0 flex-col gap-2 rounded-2xl p-4" data-testid="card-answer">
-							<p class="text-muted-foreground text-xs"><Timestamp value={data.question.createdAt} label="time.asked" /></p>
-							<div class="min-w-0" data-testid="question-prompt"><Markdown text={data.question.prompt} ordered /></div>
-							{#if data.question.state === 'answered'}
-								<p class="text-muted-foreground text-xs"><Timestamp value={data.question.answeredAt} label="time.answered" /></p>
-								<p class="[overflow-wrap:anywhere] whitespace-pre-wrap" data-testid="question-answered">{data.question.answer}</p>
-							{:else}
-								<p class="text-muted-foreground">{t('card.withdrawn')}</p>
-							{/if}
-							<CardConversation taskID={task.id} readOnlyReason={canComment ? undefined : needCommentText} thread={{ questionID: data.question.id }} title={t('card.chat.question')} onchanged={() => onchanged?.()} onattached={changed} />
-						</section>
-					{/if}
-
-					{#if justAnswered !== undefined && data.question}
-						{@render answerSent(data.question.prompt, justAnswered)}
+					{#if card.type === 'question' && data.question && (data.question.state !== 'open' || justAnswered !== undefined)}
+						{@const q = data.question}
+						{#snippet questionChat()}
+							<CardConversation taskID={task.id} readOnlyReason={canComment ? undefined : needCommentText} thread={{ questionID: q.id }} title={t('card.chat.question')} onchanged={() => onchanged?.()} onattached={changed} />
+						{/snippet}
+						{@render answerBlock(q.createdAt, q.prompt, q.state === 'answered' ? (q.answer ?? '') : (justAnswered ?? null), q.answeredAt, questionChat)}
 					{/if}
 
 					{#if openQuestions.some((q) => justAnswered === undefined || q.id !== data?.question?.id) || (review && review.state === 'pending')}
@@ -600,7 +603,7 @@
 							{#each openQuestions as q (q.id)}
 								{@const sent = sentAnswer(q.id)}
 								{#if sent !== undefined}
-									{#if card.type !== 'question' || q.id !== data.question?.id}{@render answerSent(q.prompt, sent)}{/if}
+									{#if card.type !== 'question' || q.id !== data.question?.id}{@render answerBlock(q.createdAt, q.prompt, sent, null, null)}{/if}
 								{:else}
 								<!-- Confirmed at once like in the lists, but kept in place (no collapse): the reload after the server's answer swaps
 								     the block for the answered one at the same spot, so nothing leaves and comes back (card 82DC34E0). -->
