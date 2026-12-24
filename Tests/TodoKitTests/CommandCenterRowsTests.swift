@@ -7,7 +7,13 @@ final class CommandCenterRowsTests: XCTestCase {
     func testRowsMatchTheModelsAndStayInTheirProjects() async throws {
         let test = try await TestApp.make()
         let db = test.app.db
-        let owner = UUID(), project = UUID(), other = UUID()
+        let user = User(displayName: "Rows", isAdmin: false)
+        try await user.save(on: db)
+        let owner = try user.requireID()
+        let mine = Project(ownerID: owner, parentID: nil, name: "Mine"), theirs = Project(ownerID: owner, parentID: nil, name: "Other")
+        try await mine.save(on: db)
+        try await theirs.save(on: db)
+        let project = try mine.requireID(), other = try theirs.requireID()
         let card = TodoTask(ownerID: owner, projectID: project, title: "Card", details: "long text", status: "done")
         card.assigneeID = owner
         let foreign = TodoTask(ownerID: owner, projectID: other, title: "Foreign")
