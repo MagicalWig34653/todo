@@ -303,4 +303,6 @@ it.each([
 it('CI cancels superseded runs only outside main', () => {
 	const ci = readFileSync(new URL('../../.github/workflows/ci.yml', import.meta.url), 'utf8');
 	expect(ci).toContain("cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}");
+	// GitHub also drops a *waiting* run of the same group, whatever cancel-in-progress says: one group per commit on main.
+	expect(ci).toContain("group: ci-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}");
 });

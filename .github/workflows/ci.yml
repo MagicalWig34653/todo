@@ -11,9 +11,9 @@ permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
   # A newer push replaces the run of its pull request. On main every run finishes, or a merge would leave the one before
-  # it without a result (card 92A55DE9).
+  # it without a result (card 92A55DE9): each commit is its own group, because GitHub also drops a waiting run of a group.
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
