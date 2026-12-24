@@ -4,7 +4,7 @@ import Vapor
 
 // Chat assistant of the server (ADR 0049, card A3402FAD stage 1). A person writes in the chat of a card (task, question or
 // review, REST only: PWA and Apple apps). If the server has an Anthropic key and the project is released in the server setting
-// `assistant.projects`, the server asks Claude Haiku 5.5; Haiku may pass a hard case on to Claude Sonnet 5.5. A clear answer
+// `assistant.projects`, the server asks Claude Haiku 5.5; Haiku may pass a hard case on to Claude Sonnet 5.6. A clear answer
 // goes into the same chat as agent "Todolino-Assistent". Everything else stays unanswered on purpose: the Mac chat watcher and
 // the brain take it as before (they treat any agent reply as "answered", so a receipt here would swallow the hand-over).
 //
@@ -115,7 +115,7 @@ struct AssistantProject: Content, Equatable {
 enum ChatAssistant {
     static let agentLabel = "Todolino-Assistent"
     static let simpleModel = "claude-haiku-5-5"
-    static let hardModel = "claude-sonnet-5-5"
+    static let hardModel = "claude-sonnet-5-6"
     static let warnPercent = 80
     /// Activity actor of the answers (like the pipeline's system actor; there is no OAuth grant behind it).
     static let actorID = UUID(uuidString: "A3402FAD-4067-43EB-BDC6-0000000000A1")!
@@ -301,13 +301,15 @@ enum ChatAssistant {
                 "properties": ["art": art, "text": text]]
     }
 
+    // max_tokens caps thinking plus reply, and Sonnet 5.6 cannot turn thinking off: 4096 leaves room for low effort
+    // thinking before a reply of at most 2000 characters, and stays within the 90 s of a non-streaming request.
     static func requestBody(model: String, allowHard: Bool, input: String) throws -> Data {
         let cache: [String: Any] = ["type": "ephemeral"]
         let system: [[String: Any]] = [["type": "text", "text": systemPrompt, "cache_control": cache]]
         let messages: [[String: Any]] = [["role": "user", "content": input]]
         let format: [String: Any] = ["type": "json_schema", "schema": schema(allowHard: allowHard)]
         let output: [String: Any] = ["effort": "low", "format": format]
-        let body: [String: Any] = ["model": model, "max_tokens": 1024, "system": system, "messages": messages, "output_config": output]
+        let body: [String: Any] = ["model": model, "max_tokens": 4096, "system": system, "messages": messages, "output_config": output]
         return try JSONSerialization.data(withJSONObject: body, options: [.sortedKeys])
     }
 
