@@ -65,79 +65,56 @@ struct DashboardSummary: Content {
 
 extension DashboardSummary {
     /// Counts every task of the scope (subtasks and backlog included), not only the cards of the board window.
-    static func build(scope: CommandCenterScope, staleProjectIDs: Set<UUID>, timeZone: TimeZone, now: Date, on db: any Database) async throws -> DashboardSummary {
+    static func build(scope: CommandCenterScope, staleProjectIDs: Set<UUID>, timeZone: TimeZone, now: Date, tasks: [CommandCenterRows.TaskRow],
+                      due: [UUID: Date], milestones: [PlanningMilestone], links: [PlanningMilestoneTask], finishedAt: [UUID: Date]) -> DashboardSummary {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = timeZone
         calendar.firstWeekday = 2
         let today = calendar.startOfDay(for: now)
         let weekEnd = calendar.dateInterval(of: .weekOfYear, for: now)?.end ?? today.addingTimeInterval(7 * 86_400)
 
-        var tasks: [TodoTask] = []
-        var milestones: [PlanningMilestone] = []
-        for chunk in scope.projectIDs.chunked(into: 5000) {
-            // Only the columns used below: descriptions of thousands of cards are not read for counting.
-            tasks += try await TodoTask.query(on: db).filter(\.$projectID ~~ chunk)
-                .field(\.$id).field(\.$projectID).field(\.$title).field(\.$status).field(\.$createdAt).field(\.$updatedAt).allOffEventLoop()
-            milestones += try await PlanningMilestone.query(on: db).filter(\.$projectID ~~ chunk).allOffEventLoop()
-        }
-        var due: [UUID: Date] = [:]
-        for chunk in tasks.compactMap(\.id).chunked(into: 5000) {
-            for planning in try await TaskPlanning.query(on: db).filter(\.$id ~~ chunk).allOffEventLoop() { due[planning.id!] = planning.dueAt }
-        }
-        var links: [PlanningMilestoneTask] = []
-        for chunk in milestones.compactMap(\.id).chunked(into: 5000) {
-            links += try await PlanningMilestoneTask.query(on: db).filter(\.$milestoneID ~~ chunk).all()
-        }
-
         // A done task was finished with its last status change; without such an entry its last write counts.
         let doneTasks = tasks.filter { $0.status == "done" }
-        var finishedAt: [UUID: Date] = [:]
-        for chunk in doneTasks.compactMap(\.id).chunked(into: 5000) {
-            for event in try await ActivityEvent.query(on: db).filter(\.$taskID ~~ chunk).filter(\.$kind == "task.status_changed")
-                .field(\.$id).field(\.$taskID).field(\.$createdAt).allOffEventLoop() {
-                if let at = event.createdAt { finishedAt[event.taskID] = max(at, finishedAt[event.taskID] ?? .distantPast) }
-            }
-        }
         var donePerDay = [Int](repeating: 0, count: historyDays)
         // Day starts once, newest first: calendar arithmetic per finished card was most of this request's time.
         let dayStarts = (0..<historyDays).map { calendar.startOfDay(for: calendar.date(byAdding: .day, value: -$0, to: today) ?? today) }
         let tomorrow = calendar.date(byAdding: .day, value: 1, to: today) ?? today.addingTimeInterval(86_400)
         var latePerDay = [Int](repeating: 0, count: historyDays)
         for task in doneTasks {
-            guard let at = finishedAt[task.id!] ?? task.updatedAt, at < tomorrow, let age = dayIndex(of: at, in: dayStarts) else { continue }
+            guard let at = finishedAt[task.id] ?? task.updatedAt, at < tomorrow, let age = dayIndex(of: at, in: dayStarts) else { continue }
             donePerDay[historyDays - 1 - age] += 1
-            if let dueAt = due[task.id!], at > dueAt { latePerDay[historyDays - 1 - age] += 1 }
+            if let dueAt = due[task.id], at > dueAt { latePerDay[historyDays - 1 - age] += 1 }
         }
         var plannedPerDay = [Int](repeating: 0, count: plannedDays)
         for task in tasks where task.status != "done" {
-            guard let dueAt = due[task.id!] else { continue }
+            guard let dueAt = due[task.id] else { continue }
             let ahead = calendar.dateComponents([.day], from: today, to: calendar.startOfDay(for: dueAt)).day ?? 0
             if (1...plannedDays).contains(ahead) { plannedPerDay[ahead - 1] += 1 }
         }
 
         func name(_ id: UUID) -> String { scope.projects[id]?.name ?? "" }
-        func isOverdue(_ task: TodoTask) -> Bool { task.status != "done" && (due[task.id!].map { $0 < now } ?? false) }
-        func row(_ task: TodoTask) -> Task {
-            Task(taskID: task.id!, title: task.title, projectID: task.projectID, projectName: name(task.projectID), dueAt: due[task.id!],
+        func isOverdue(_ task: CommandCenterRows.TaskRow) -> Bool { task.status != "done" && (due[task.id].map { $0 < now } ?? false) }
+        func row(_ task: CommandCenterRows.TaskRow) -> Task {
+            Task(taskID: task.id, title: task.title, projectID: task.projectID, projectName: name(task.projectID), dueAt: due[task.id],
                  overdue: isOverdue(task), inProgress: task.status == "in_progress")
         }
 
         let open = tasks.filter { $0.status != "done" }.sorted {
-            let a = due[$0.id!] ?? .distantFuture, b = due[$1.id!] ?? .distantFuture
+            let a = due[$0.id] ?? .distantFuture, b = due[$1.id!] ?? .distantFuture
             if a != b { return a < b }
-            return ($0.createdAt ?? .distantPast, $0.id!.uuidString) < ($1.createdAt ?? .distantPast, $1.id!.uuidString)
+            return ($0.createdAt ?? .distantPast, $0.id.uuidString) < ($1.createdAt ?? .distantPast, $1.id!.uuidString)
         }
-        let week = open.filter { task in due[task.id!].map { $0 < weekEnd } ?? false }
+        let week = open.filter { task in due[task.id].map { $0 < weekEnd } ?? false }
 
         // Milestones only count tasks of the scope, so a link into an invisible project adds nothing.
-        let taskByID = Dictionary(tasks.map { ($0.id!, $0) }, uniquingKeysWith: { first, _ in first })
-        var members: [UUID: [TodoTask]] = [:]
+        let taskByID = Dictionary(tasks.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        var members: [UUID: [CommandCenterRows.TaskRow]] = [:]
         for link in links { if let task = taskByID[link.taskID] { members[link.milestoneID, default: []].append(task) } }
 
         // The oldest passed due date of each project that is behind.
         var lateSince: [UUID: Date] = [:]
         func markLate(_ project: UUID, _ date: Date) { lateSince[project] = min(date, lateSince[project] ?? date) }
-        for task in open where isOverdue(task) { markLate(task.projectID, due[task.id!]!) }
+        for task in open where isOverdue(task) { markLate(task.projectID, due[task.id]!) }
         for milestone in milestones {
             if let dueAt = milestone.dueAt, dueAt < today, members[milestone.id!]?.contains(where: { $0.status != "done" }) == true {
                 markLate(milestone.projectID, dueAt)

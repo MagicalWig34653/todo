@@ -27,6 +27,14 @@ enum Audience: Equatable, Sendable {
 /// Effective responsibility, resolved on every read and again before sending: a stored assignee who lost access (or is
 /// locked) has no effect, nothing has to be cleaned up when rights change. Cached for one run: each account (with its teams)
 /// and each project (with its sharing row and grants) is read once; the rule itself is `SharingSnapshot.visibility`.
+/// What decides whom a card concerns; a full card or the slim row of the command center.
+protocol ResponsibleCard: Sendable {
+    var projectID: UUID { get }
+    var assigneeID: UUID? { get }
+}
+
+extension TodoTask: ResponsibleCard {}
+
 actor ResponsibilityResolver {
     private struct Account {
         let name: String
@@ -104,7 +112,7 @@ actor ResponsibilityResolver {
         (try await role(of: userID, projectID: projectID)?.rank ?? -1) >= kind.role.rank
     }
 
-    private func cardAssignee(_ task: TodoTask, for kind: AssignmentKind, author: UUID?) async throws -> UUID? {
+    private func cardAssignee(_ task: some ResponsibleCard, for kind: AssignmentKind, author: UUID?) async throws -> UUID? {
         guard let id = task.assigneeID, id != author,
               try await isAssignable(id, to: kind, projectID: task.projectID) else { return nil }
         return id
@@ -112,14 +120,14 @@ actor ResponsibilityResolver {
 
     /// Named on the question, else the card's person (not for the own question). Runner questions have their own rights
     /// and never inherit.
-    func audience(of q: TaskQuestion, task: TodoTask) async throws -> Audience {
+    func audience(of q: TaskQuestion, task: some ResponsibleCard) async throws -> Audience {
         if let id = q.assigneeID, try await isAssignable(id, to: .question, projectID: task.projectID) { return .only(id) }
         guard q.agentQuestionID == nil else { return .everyone }
         let author = q.askedByType == .person ? q.askedByID : nil
         return try await cardAssignee(task, for: .question, author: author).map(Audience.only) ?? .everyone
     }
 
-    func audience(of r: TaskReview, task: TodoTask) async throws -> Audience {
+    func audience(of r: TaskReview, task: some ResponsibleCard) async throws -> Audience {
         if let id = r.reviewerID {
             return try await isAssignable(id, to: .review, projectID: task.projectID) ? .only(id) : .managers
         }
@@ -129,7 +137,7 @@ actor ResponsibilityResolver {
     }
 
     /// Waiting plans have no own assignee: the card's person, else everybody who may decide.
-    func audience(of plan: TaskPlan, task: TodoTask) async throws -> Audience {
+    func audience(of plan: TaskPlan, task: some ResponsibleCard) async throws -> Audience {
         let author = plan.authorType == .person ? plan.authorID : nil
         return try await cardAssignee(task, for: .review, author: author).map(Audience.only) ?? .everyone
     }

@@ -885,6 +885,19 @@ struct WorkflowService: Sendable {
         let size = max(1, chunkSize)
         var artifacts: [BuildArtifact] = []
         for chunk in taskIDs.chunked(into: size) { artifacts += try await BuildArtifact.query(on: db).filter(\.$taskID ~~ chunk).all() }
+        return try await builds(of: artifacts, on: db, chunkSize: size)
+    }
+
+    /// The builds of the listed cards, read with one query over their projects instead of one per chunk of card ids.
+    static func builds(of taskIDs: Set<UUID>, inProjects projectIDs: [UUID], on db: any Database) async throws -> [UUID: [BuildArtifactDTO]] {
+        guard !taskIDs.isEmpty else { return [:] }
+        let artifacts = try await BuildArtifact.query(on: db).join(TodoTask.self, on: \BuildArtifact.$taskID == \TodoTask.$id)
+            .filter(TodoTask.self, \.$projectID ~~ projectIDs).all()
+        return try await builds(of: artifacts.filter { taskIDs.contains($0.taskID) }, on: db, chunkSize: 500)
+    }
+
+    private static func builds(of found: [BuildArtifact], on db: any Database, chunkSize size: Int) async throws -> [UUID: [BuildArtifactDTO]] {
+        var artifacts = found
         guard !artifacts.isEmpty else { return [:] }
         artifacts.sort { ($0.createdAt ?? .distantPast, $0.id?.uuidString ?? "") > ($1.createdAt ?? .distantPast, $1.id?.uuidString ?? "") }
         var attachments: [UUID: Attachment] = [:]
@@ -981,15 +994,19 @@ struct WorkflowService: Sendable {
 
 enum ProgressCalc {
     static func compute(task: TodoTask, children: [TodoTask], criteria: [AcceptanceCriterion], latestPercent: Int?) -> ProgressDTO {
-        let subDone = children.filter { $0.status == "done" }.count
-        let critDone = criteria.filter(\.completed).count
+        compute(status: task.status, subtasksDone: children.filter { $0.status == "done" }.count, subtasksTotal: children.count,
+                criteriaDone: criteria.filter(\.completed).count, criteriaTotal: criteria.count, latestPercent: latestPercent)
+    }
+
+    static func compute(status: String, subtasksDone subDone: Int, subtasksTotal: Int, criteriaDone critDone: Int, criteriaTotal: Int,
+                        latestPercent: Int?) -> ProgressDTO {
         func dto(_ percent: Int, _ source: String) -> ProgressDTO {
-            ProgressDTO(percent: max(0, min(100, percent)), source: source, subtasksDone: subDone, subtasksTotal: children.count,
-                criteriaDone: critDone, criteriaTotal: criteria.count)
+            ProgressDTO(percent: max(0, min(100, percent)), source: source, subtasksDone: subDone, subtasksTotal: subtasksTotal,
+                criteriaDone: critDone, criteriaTotal: criteriaTotal)
         }
-        if task.status == "done" { return dto(100, "status") }
-        if !children.isEmpty { return dto(Int((Double(subDone) / Double(children.count) * 100).rounded()), "subtasks") }
-        if !criteria.isEmpty { return dto(Int((Double(critDone) / Double(criteria.count) * 100).rounded()), "criteria") }
+        if status == "done" { return dto(100, "status") }
+        if subtasksTotal > 0 { return dto(Int((Double(subDone) / Double(subtasksTotal) * 100).rounded()), "subtasks") }
+        if criteriaTotal > 0 { return dto(Int((Double(critDone) / Double(criteriaTotal) * 100).rounded()), "criteria") }
         if let latestPercent { return dto(latestPercent, "agent") }
         return dto(0, "none")
     }
