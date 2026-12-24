@@ -172,6 +172,7 @@ export const de = {
 	'forYou.notePlaceholder': 'Hinweis (optional)',
 	'forYou.agent': 'Agent',
 	'forYou.someone': 'Jemand',
+	'forYou.review.lookAt': 'Zum Ansehen ({count}): auf den Titel tippen',
 	'forYou.kind.question': 'Rückfrage',
 	'forYou.kind.review': 'Review',
 	'forYou.kind.blocked': 'Blockiert',

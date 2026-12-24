@@ -253,35 +253,35 @@ test('bulk: text typed into a selected review locks the confirmation step too; c
 	expect((await server(other)).state).toBe('pending');
 });
 
-test('"Für dich": text in the note field locks "Annehmen", keys never accept, emptied it accepts', async () => {
+test('"Für dich": text in the note field locks "Freigeben", keys never accept, emptied it accepts', async () => {
 	const card = await reviewCard('Feed');
 	const second = await reviewCard('Feed andere');
 	const entry = await openForYou(card);
-	const accept = entry.getByRole('button', { name: 'Annehmen', exact: true });
-	const changes = entry.getByRole('button', { name: 'Änderungen anfordern', exact: true });
-	await changes.click();
-	const field = entry.getByPlaceholder('Hinweis (optional)');
+	const accept = entry.getByRole('button', { name: 'Freigeben', exact: true });
+	const field = entry.getByTestId('review-note');
 	await unlocked(accept);
-	await field.fill('    ');
+	await field.fill(BLANK);
 	await unlocked(accept);
 	await field.fill('Bitte größer');
 	await locked(accept);
-	await expect(entry.getByTestId('need-lock-hint')).toHaveText(HINT);
-	await expect(changes).toBeEnabled();
-	for (const key of ['Enter', 'Meta+Enter', 'Control+Enter']) await field.press(key);
+	await expect(entry.getByTestId('review-lock-hint')).toHaveText(HINT);
+	await expect(entry.getByTestId('review-changes')).toBeEnabled();
+	await field.press('Enter'); // plain Enter only breaks the line
 	await forceClick(accept);
 	await stillPending(card, second);
-	// The other card is not affected; opening its note field must not hide the text that locks the first one.
+	// The other card is not affected.
 	const neighbour = page.getByTestId('needs-card').filter({ hasText: second.title });
-	await expect(neighbour.getByRole('button', { name: 'Annehmen', exact: true })).toBeEnabled();
-	await neighbour.getByRole('button', { name: 'Änderungen anfordern', exact: true }).click();
-	await expect(field).toHaveValue('Bitte größer');
-	await locked(accept);
+	await expect(neighbour.getByRole('button', { name: 'Freigeben', exact: true })).toBeEnabled();
 	await field.fill('');
 	await unlocked(accept);
 	await expect(entry.getByText(HINT)).toHaveCount(0);
 	await accept.click();
 	await expect.poll(async () => (await server(card)).state).toBe('accepted');
+	// Cmd/Ctrl+Enter sends the note as a change request, as in the card; keys never accept.
+	await neighbour.getByTestId('review-note').fill('Bitte nachbessern');
+	await neighbour.getByTestId('review-note').press('Control+Enter');
+	await expect.poll(async () => (await server(second)).state).toBe('changes_requested');
+	expect(decisions.map((d) => JSON.parse(d).decision)).toEqual(['accept', 'request_changes']);
 });
 
 test('"Für dich": "Änderungen anfordern" with text sends it; question options stay enabled', async () => {
@@ -289,12 +289,10 @@ test('"Für dich": "Änderungen anfordern" with text sends it; question options 
 	const task = await post<{ id: string }>('/v1/tasks', { projectID, title: `Feedfrage ${Date.now()}` });
 	await post(`/v1/tasks/${task.id}/questions`, { prompt: 'Welche Farbe soll es sein?', options: ['Rot', 'Blau'] });
 	const entry = await openForYou(card);
-	const changes = entry.getByRole('button', { name: 'Änderungen anfordern', exact: true });
-	await changes.click();
-	await entry.getByPlaceholder('Hinweis (optional)').fill('Bitte größer');
+	await entry.getByTestId('review-note').fill('Bitte größer');
 	const question = page.getByTestId('needs-card').filter({ hasText: 'Welche Farbe soll es sein?' }).first();
 	for (const b of await question.getByTestId('question-option').all()) await expect(b).toBeEnabled();
-	await changes.click();
+	await entry.getByTestId('review-changes').click();
 	await expect.poll(async () => (await server(card)).state).toBe('changes_requested');
 	expect((await server(card)).decisionNote).toBe('Bitte größer');
 });
@@ -340,9 +338,8 @@ test('pictures: locked and active at all places, light and dark, 1280 and narrow
 				await page.getByTestId('review-bulk-note').blur();
 				await shoot(`sammel-${state}-${tag}`, row(bulk));
 				const entry = await openForYou(feed);
-				await entry.getByRole('button', { name: 'Änderungen anfordern', exact: true }).click();
-				await entry.getByPlaceholder('Hinweis (optional)').fill(value);
-				await entry.getByPlaceholder('Hinweis (optional)').blur();
+				await entry.getByTestId('review-note').fill(value);
+				await entry.getByTestId('review-note').blur();
 				await shoot(`fuer-dich-${state}-${tag}`, entry);
 			}
 		}

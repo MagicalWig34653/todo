@@ -12,7 +12,7 @@ const read = (path: string) => readFileSync(new URL(path, src), 'utf8');
 const FOR_YOU = [
 	'ForYouView',
 	'ForYouMore',
-	...['AccessRequestCard', 'ConfirmationCard', 'DeletionBundleCard', 'OptionButtons', 'QuestionAnswer', 'ReviewDecision', 'ReviewFiles', 'ReviewVariants', 'VariantFile'].map(
+	...['AccessRequestCard', 'ConfirmationCard', 'DeletionBundleCard', 'OptionButtons', 'QuestionAnswer', 'ReviewActions', 'ReviewDecision', 'ReviewFiles', 'ReviewVariants', 'VariantFile'].map(
 		(name) => `overview/${name}`
 	)
 ].map((name) => `lib/components/${name}.svelte`);
