@@ -1554,6 +1554,6 @@ Die Fortschrittsstriche standen unten in „Details“ und am Handy hinter „We
 ## 24.12.2026: Board-Nachlese (Karte 9E99565E, f-c71c2de7)
 
 - **Unter der Sprechtaste steht „Kein Anruf“ bzw. „Anruflimit“** statt „Aus“, „Gesperrt“, „Limit“. Grund: Abnahme f-df12ddf4, die Wörter hatten ohne Bezug keinen Sinn; der genaue Grund steht weiter im Hinweis.
-- **Seitenleiste am Tablet 14,75rem wie am Rechner** (vorher 13,5rem). Grund: mit „wartet“-Marke war „Hofladen-Webshop“ gekürzt.
+- **Seitenleiste am Tablet: etwas engere Ränder**, Breite bleibt. Grund: mit „wartet“-Marke war „Hofladen-Webshop“ gekürzt; breiter ginge nur auf Kosten jeder Seite (Leiste und Seitenfläche teilen sich 288 px).
 - **Projektname am schmalen Handy etwas kleiner** statt umbrechen, damit „⋯“ daneben bleibt.
 

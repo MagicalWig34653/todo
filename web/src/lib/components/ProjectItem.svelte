@@ -224,7 +224,7 @@
 		{:else}
 			<span class="size-[9px] shrink-0 rounded-full" style:background-color={workspace.colorOf(project.id)} aria-hidden="true"></span>
 		{/if}
-		<button class={['flex min-h-[42px] min-w-0 flex-1 items-center py-1 pl-3 text-left text-sm', 'gap-1.5']} aria-current={selectedID === project.id ? 'page' : undefined} onclick={() => onselect(project.id)}>
+		<button class={['flex min-h-[42px] min-w-0 flex-1 items-center py-1 pl-3 text-left text-sm max-xl:pl-2', 'gap-1.5']} aria-current={selectedID === project.id ? 'page' : undefined} onclick={() => onselect(project.id)}>
 			<span class="truncate" title={project.name} data-testid="project-name">{project.name}</span>
 			{#if !mine && depth === 0}
 				<!-- Crowded row (big numbers): the owner name gives way first, down to its icon (it wraps out of sight as a whole, never half a name; tooltip); then the task count (acceptance round 5). -->
