@@ -300,7 +300,7 @@ test('a hard question is answered by the larger model', async () => {
 	await expect.poll(async () => (await answers()).length, { timeout: 20_000 }).toBe(2);
 	expect((await answers()).map((c) => c.body)).toContain('Gründlich geprüft: Die Karte ist offen, als Nächstes kommt der Test.');
 	const status = await (await page.request.get('/v1/admin/assistant')).json();
-	expect(status.models).toEqual(expect.arrayContaining(['claude-haiku-5-5', 'claude-sonnet-5-5']));
+	expect(status.models).toEqual(expect.arrayContaining(['claude-haiku-5-5', 'claude-sonnet-5-6']));
 });
 
 test('usage page warns from 80 % of the monthly limit', async () => {

@@ -352,7 +352,7 @@ final class UsageTests: XCTestCase {
             XCTAssertEqual(initial.status, .ok)
             let prices = try XCTUnwrap(initial.body?["prices"] as? [Obj])
             XCTAssertEqual(prices.compactMap { $0["model"] as? String },
-                           ["claude-fable-5-2", "claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"])
+                           ["claude-fable-5-2", "claude-opus-5-5", "claude-sonnet-5-6", "claude-sonnet-5-5", "claude-haiku-5-5"])
             XCTAssertTrue(prices.allSatisfy { $0["custom"] as? Bool == false })
             number(prices[0]["input"], 8); number(prices[0]["cacheWrite"], 10); number(prices[0]["cacheWrite1h"], 16)
             number(prices[0]["cacheRead"], 0.2); number(prices[0]["output"], 40)
@@ -360,8 +360,10 @@ final class UsageTests: XCTestCase {
             number(prices[1]["cacheRead"], 0.2); number(prices[1]["output"], 20)
             number(prices[2]["input"], 2); number(prices[2]["cacheWrite"], 2.5); number(prices[2]["cacheWrite1h"], 4)
             number(prices[2]["cacheRead"], 0.1); number(prices[2]["output"], 10)
-            number(prices[3]["input"], 0.1); number(prices[3]["cacheWrite"], 0.125); number(prices[3]["cacheWrite1h"], 0.2)
-            number(prices[3]["cacheRead"], 0.01); number(prices[3]["output"], 0.5)
+            number(prices[3]["input"], 2); number(prices[3]["cacheWrite"], 2.5); number(prices[3]["cacheWrite1h"], 4)
+            number(prices[3]["cacheRead"], 0.1); number(prices[3]["output"], 10)
+            number(prices[4]["input"], 0.1); number(prices[4]["cacheWrite"], 0.125); number(prices[4]["cacheWrite1h"], 0.2)
+            number(prices[4]["cacheRead"], 0.01); number(prices[4]["output"], 0.5)
             let thresholds = try XCTUnwrap(initial.body?["thresholds"] as? Obj)
             for (key, value) in ["costTrendGoodPercent": -5.0, "costTrendBadPercent": 15, "cacheHitGoodPercent": 92, "cacheHitMediumPercent": 85,
                                  "cacheWriteGoodPercent": 45, "cacheWriteBadPercent": 65, "contextGoodTokens": 60000, "contextBadTokens": 120_000,
@@ -377,7 +379,7 @@ final class UsageTests: XCTestCase {
             ]], token: f.session)
             XCTAssertEqual(changed.status, .ok, "\(changed.body ?? [:])")
             let effective = try XCTUnwrap(changed.body?["prices"] as? [Obj])
-            XCTAssertEqual(effective.count, 5, "an own entry replaces the default with the same prefix")
+            XCTAssertEqual(effective.count, 6, "an own entry replaces the default with the same prefix")
             XCTAssertEqual(effective.filter { $0["custom"] as? Bool == true }.count, 2)
             var s = try await summary(f)
             number(s["totalCostUSD"], 22.35 + 4 + 1.9); number(s["previousCostUSD"], 40)
