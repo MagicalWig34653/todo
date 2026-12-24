@@ -20,6 +20,11 @@
 - Offene Frage unter dem Titel mit gelbem Rahmen, „Niedrig“ grau. Entscheidung in `ENTSCHEIDUNGEN.md`.
 - Prüfungen: `priorityTag.test.ts` erst rot, dann grün; Vitest 2524/2524; neues `e2e/card-question-first.spec.ts` (5/5), `card-detail`, `card-window-acceptance`, `for-you` grün (Lauf 51521966913). `card-question-first.test.ts` rot gegen den Quellstand von `main`; der Browser-Spec lief lokal nicht rot (Warteschlange).
 
+## 24.12.2026: Zugriffsgrenzen nachgezogen (Karte `DD631E39`, f-d95cca2f, Branch `brain/f-d95cca2f-hardening`; nur Server, kein Deploy)
+
+- Lauf-Token ohne Konto-Werkzeuge, `request_connection` nur innerhalb des eigenen Zugriffs, Einladung neuer Personen mit Bestätigung; Einzelheiten in ENTSCHEIDUNGEN.
+- Tests: CI des PR. Lokal nicht gelaufen (Bau-Warteschlange voll); ein Rot-Lauf der Tests ohne Fix (Commit `18a87254`) ist nicht belegt.
+
 ## 23.12.2026: Deploy-Vergleich mit Schieber statt Auswahlfeld (Karte `767067B2`, f-1ba1c138; Branch `brain/deploy-slider-767067b2`, kein Deploy)
 
 - Je Datei ein Schieber mit Punktzeichen (`ui/segmented` + `ui/dot-glyph`), Belegung in `web/src/lib/deploy.ts` (`actionSlots`); alle bisherigen Aktionen und Rechte bleiben.
