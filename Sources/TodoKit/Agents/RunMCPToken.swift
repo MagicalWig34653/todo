@@ -15,6 +15,12 @@ enum RunMCPToken {
           || $0 == "projects:write" || $0 == "filters:write")
     }
 
+    /// Tools that act on the account instead of one project; their scopes overlap with board work, so they are named.
+    static let accountTools = Set((MCPController.channelTools + MCPController.callTools + MCPController.seatsTools).map(\.name))
+        .union(["report_usage", "update_label", "delete_label", "list_runner_devices"])
+
+    static func allows(_ tool: String, for grant: OAuthGrant) -> Bool { grant.runID == nil || !accountTools.contains(tool) }
+
     /// Called inside the claim transaction. Returns the raw token, shown once.
     static func issue(run: AgentRun, job: AgentJob, device: RunnerDevice, settings: AppSettings, on db: any Database) async throws -> String {
         let client: OAuthClient

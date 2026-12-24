@@ -30,14 +30,16 @@ enum SharingOperations {
         return team
     }
 
-    static func inviteMember(_ access: SharingAccess, teamID: UUID, userID: UUID, isAdmin: Bool) async throws -> TeamMembership {
+    /// `keepAdmin`: a plain invitation through a connection never takes admin rights away (the app does that on purpose).
+    static func inviteMember(_ access: SharingAccess, teamID: UUID, userID: UUID, isAdmin: Bool,
+                             keepAdmin: Bool = false) async throws -> TeamMembership {
         let team = try await access.requireTeam(teamID, admin: true)
         guard let invitee = try await User.find(userID, on: access.db) else { throw Abort(.notFound) }
         if invitee.isLocked { throw Abort(.conflict, reason: "account_disabled") }
         if userID == team.founderID && !isAdmin { throw Abort(.conflict, reason: "team_founder_required") }
         let member = try await TeamMembership.query(on: access.db).filter(\.$teamID == teamID).filter(\.$userID == userID).first()
             ?? TeamMembership(teamID: teamID, userID: userID)
-        member.isAdmin = isAdmin
+        member.isAdmin = isAdmin || (keepAdmin && member.isAdmin)
         try await member.save(on: access.db)
         return member
     }
@@ -57,6 +59,21 @@ enum SharingOperations {
         _ = try await ProjectAccess(user: access.user, db: access.db).project(projectID, role: .manage)
         guard let grant = try await ProjectGrant.find(grantID, on: access.db), grant.projectID == projectID else { throw Abort(.notFound) }
         try await grant.delete(on: access.db)
+    }
+
+    /// Someone a connection may invite without asking: the person, a member (or invitee) of this team, a member of one of the
+    /// person's teams, or someone with a share on a project the person owns.
+    static func isKnownInvitee(_ id: UUID, teamID: UUID, access: SharingAccess) async throws -> Bool {
+        let me = try access.user.requireID()
+        if id == me { return true }
+        if try await TeamMembership.query(on: access.db).filter(\.$teamID == teamID).filter(\.$userID == id).first() != nil { return true }
+        let mine = try await access.memberships().map(\.teamID)
+        if !mine.isEmpty, try await TeamMembership.query(on: access.db).filter(\.$userID == id).filter(\.$accepted == true)
+            .filter(\.$teamID ~~ mine).first() != nil { return true }
+        let owned = try await Project.query(on: access.db).filter(\.$ownerID == me).all().map { try $0.requireID() }
+        guard !owned.isEmpty else { return false }
+        return try await ProjectGrant.query(on: access.db).filter(\.$projectID ~~ owned).filter(\.$principalType == "person")
+            .filter(\.$principalID == id).first() != nil
     }
 
     /// People the account already works with on this project: itself, the owner, existing grantees and members of its accepted teams.
@@ -152,7 +169,8 @@ extension ConfirmableActions {
         },
         requiredScope: "sharing:write")
 
-    /// Only used for admin invitations (an admin can later share team-owned projects); plain invitations run directly.
+    /// Used for admin invitations (an admin can later share team-owned projects) and for people not known yet; other
+    /// invitations run directly.
     static let inviteTeamAdmin = ConfirmableAction(
         tool: "invite_team_member",
         describe: { args, user, db in
@@ -161,13 +179,18 @@ extension ConfirmableActions {
             guard let invitee = try await User.find(userID, on: db) else { throw Abort(.notFound) }
             if invitee.isLocked { throw Abort(.conflict, reason: "account_disabled") }
             let isAdmin = args["isAdmin"] == "true"
-            return .init(summary: "„\(invitee.displayName)“ in das Team „\(team.name)“ einladen\(isAdmin ? " (als Admin)" : "")",
+            let shared = try await ProjectGrant.query(on: db).filter(\.$principalType == "team").filter(\.$principalID == teamID).all()
+            var projects: [String] = []
+            for grant in shared { if let project = try await Project.find(grant.projectID, on: db) { projects.append(project.name) } }
+            var text = "„\(invitee.displayName)“ in das Team „\(team.name)“ einladen\(isAdmin ? " (als Admin)" : "")"
+            if !projects.isEmpty { text += " und damit nach Annahme Zugriff auf \(projects.sorted().joined(separator: ", ")) geben" }
+            return .init(summary: text,
                 impact: ActionImpact(targetType: "team", targetID: teamID, targetName: team.name, destructive: false), projectIDs: [])
         },
         execute: { args, user, db in
             let teamID = try uuid(args, "teamID"), userID = try uuid(args, "userID")
             _ = try await SharingOperations.recorded(user: user, db: db) { access in
-                try await SharingOperations.inviteMember(access, teamID: teamID, userID: userID, isAdmin: args["isAdmin"] == "true")
+                try await SharingOperations.inviteMember(access, teamID: teamID, userID: userID, isAdmin: args["isAdmin"] == "true", keepAdmin: true)
             }
             return "invited"
         },
@@ -204,7 +227,7 @@ extension MCPController {
              description: "Create a team; you become its founder and admin. A team grants no access to anything by itself.",
              properties: ["name": Schema.string("Team name, 1 to 200 characters.", maxLength: 200)], required: ["name"]),
         Tool(name: "invite_team_member", scope: "teams:write",
-             description: "Invite a person to a team you administer. The person has to accept in Todolino; until then they have no access. Inviting as admin is turned into a confirmation request instead." + confirmationNote,
+             description: "Invite a person to a team you administer. The person has to accept in Todolino; until then they have no access. Inviting as admin, or inviting someone the person does not already work with (not in one of their teams, no share on their projects), is turned into a confirmation request instead. A plain invitation never removes admin rights." + confirmationNote,
              properties: ["teamID": Schema.uuid("Team id."), "userID": Schema.uuid("Account id of the person."),
                           "isAdmin": Schema.boolean("Invite as team admin (default false; true needs confirmation).")],
              required: ["teamID", "userID"]),
@@ -291,7 +314,15 @@ extension MCPController {
             let tid = try uuid(a["teamID"]), uid = try uuid(a["userID"])
             let isAdmin = try optionalBool(a, "isAdmin") ?? false
             if isAdmin { return try await confirm(name, ["teamID": tid.uuidString, "userID": uid.uuidString, "isAdmin": "true"]) }
-            let member = try await SharingOperations.write(user: user, db: db) { try await SharingOperations.inviteMember($0, teamID: tid, userID: uid, isAdmin: false) }
+            let access = SharingAccess(user: user, db: db)
+            _ = try await access.requireTeam(tid, admin: true)
+            guard try await User.find(uid, on: db) != nil else { throw Abort(.notFound) }
+            guard try await SharingOperations.isKnownInvitee(uid, teamID: tid, access: access) else {
+                return try await confirm(name, ["teamID": tid.uuidString, "userID": uid.uuidString, "isAdmin": "false"])
+            }
+            let member = try await SharingOperations.write(user: user, db: db) {
+                try await SharingOperations.inviteMember($0, teamID: tid, userID: uid, isAdmin: false, keepAdmin: true)
+            }
             let names = try await displayNames([uid], on: db)
             return try .encoded(try TeamMembershipDTO(member, teamName: nil, displayName: names[uid]))
         default: throw Abort(.badRequest, reason: "invalid_arguments")
