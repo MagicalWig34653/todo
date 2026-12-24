@@ -32,7 +32,7 @@ A8846BD1-56AA-4F47-B597-734C9EA03FC8, EC76F3F2-84F5-4EDC-B7F2-3C23063476B6, E18F
 | 2 Unter 1 s, jede Anfrage einmal, in CI gemessen, erst rot dann grün | web/e2e/card-open-requests.spec.ts; rot mit alter PWA (104 Lesezugriffe, 3 doppelt), grün 0,15 s; PR-CI 51529955018: 0,32 s, 97 Zugriffe, nichts doppelt; E2E 51533679561: 15 Specs grün |
 | 3 Messwerte vorher/nachher | README.md (Tabellen je Endpunkt und „Karte per Link“) |
 | 4 Bilder, Inventar | diese Datei; docs/screenshots/0192c7e4/ (Vergleich Board 1280 wiederhergestellt, Knopf-Bilder board-more-* und board-phone-* mit „Hier prüfen“, Handy-Zeiten ohne „fertig nach“) |
-| 5 PR mit grüner CI in main | https://github.com/MagicalWig34653/todo/pull/332 |
+| 5 PR mit grüner CI in main | PR #332, alle Prüfungen grün, Merge 33b99b21 |
 
 Selbstabnahme (24.12.): keine Änderung an Markup oder Gestaltung, nur wann gelesen wird. Angesehen: Karte per Link bei 390 und 1280 px, hell und dunkel, voll.
 Nicht geprüft: 820 px; Zustände leer/ladend/Fehler wurden nicht neu aufgenommen (Code unverändert, außer dass die Anhangliste aus dem Kartenabruf kommt und
