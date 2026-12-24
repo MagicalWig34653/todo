@@ -102,7 +102,8 @@ class CardDetailState {
 
 	/** Applies the card of a route (page load, popstate) without touching the history. */
 	apply(ref: CardRef | undefined, invalid = false, tab: CardTab = DEFAULT_TAB): void {
-		this.ref = ref ?? null;
+		// Same card: keep the object, otherwise the window reads it again.
+		if (!ref || !sameCard(this.ref, ref)) this.ref = ref ?? null;
 		this.tab = ref ? tab : DEFAULT_TAB;
 		this.invalid = !ref && invalid;
 		if (!ref && !invalid) this.pushed = false;

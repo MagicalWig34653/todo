@@ -141,9 +141,10 @@
 			kept = false;
 		}
 	}
+	/** Primitive on purpose: the card is read once per card, not once per new object for the same one. */
+	const cardKey = $derived(`${card.type}:${card.id}`);
 	$effect(() => {
-		void card.type;
-		void card.id;
+		void cardKey;
 		data = untrack(() => seenView<LoadedCard>(cardKeyOf(card))) ?? null;
 		kept = untrack(() => data) !== null;
 		error = null;
@@ -155,8 +156,7 @@
 		untrack(() => void load());
 	});
 	onMount(() => startLiveRefresh(() => load()));
-	/** A message of a refused action belongs to its card. Primitive on purpose: a reload must not remove it (card DA09D11A). */
-	const cardKey = $derived(`${card.type}:${card.id}`);
+	/** A message of a refused action belongs to its card; a reload must not remove it (card DA09D11A). */
 	$effect(() => {
 		void cardKey;
 		untrack(() => notice.clear());
