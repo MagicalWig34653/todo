@@ -226,7 +226,8 @@ test('phone: day strip with the talk key, below it four areas and the search; sc
 	const gauge = bar.getByTestId('day-meter');
 	await expect(gauge).toHaveAccessibleName('Heute 1 von 3 erledigt');
 	const strip = (await gauge.boundingBox())!;
-	expect(strip.width).toBeGreaterThan(strip.height * 4);
+	// Still the lying form; it shares the strip with the keys for the assistant, a new task and the account (card EFFE3B3A).
+	expect(strip.width).toBeGreaterThan(strip.height * 3);
 	const talk = (await key.boundingBox())!;
 	expect(talk.x).toBeGreaterThan(strip.x + strip.width);
 	expect((await bar.getByTestId('tab-tasks').boundingBox())!.y).toBeGreaterThan(talk.y + talk.height);
