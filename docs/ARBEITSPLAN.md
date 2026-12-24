@@ -7,7 +7,7 @@ Stand in [STATUS](STATUS.md), Entscheidungen in [ENTSCHEIDUNGEN](ENTSCHEIDUNGEN.
 ## Checkpoint 24.12.2026 – Schnellerer Server, Nacharbeit (`0192C7E4`, f-a3a0b527, PR #320)
 
 - Gebaut: schlanke Projektseite (N1), WebP-Vorschau (B9).
-- Deploy-Fälle und Messung erledigt (`docs/belege/server-speed/`). Offen: CI und E2E von #320, Leseziele unter Last.
+- Deploy-Fälle und Messung erledigt (`docs/belege/server-speed/`). #320 gemergt (`df8bc4eb`). Offen: Leseziele unter Last, doppelte Abrufe beim Öffnen einer Karte per Link.
 
 ## Checkpoint 23.12.2026 – Schnellerer Server (`0192C7E4`, f-a3a0b527)
 
