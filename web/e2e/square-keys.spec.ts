@@ -5,8 +5,8 @@ import { chooseMode, openDisplay } from './support/project';
 import { waitForStableVisuals } from './support/visuals';
 
 // Needs a fresh backend database. Card BAF8C338: the review filters, the pipeline project filters, the jam key and the
-// shared select are square-cornered like the other keys. SQUARE_SHOTS=<dir> also writes pictures of the two pages.
-const SHOTS = process.env.SQUARE_SHOTS;
+// shared select are square-cornered like the other keys. E2E_PICTURES=<dir> also writes pictures of the two pages.
+const SHOTS = process.env.E2E_PICTURES && `${process.env.E2E_PICTURES}/square-keys`;
 const json = { headers: { 'Content-Type': 'application/json' } };
 
 /** The radius of the largest key (0.75rem). Anything rounder is a pill at these heights. */
