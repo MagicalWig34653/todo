@@ -100,9 +100,9 @@ extension DashboardSummary {
         }
 
         let open = tasks.filter { $0.status != "done" }.sorted {
-            let a = due[$0.id] ?? .distantFuture, b = due[$1.id!] ?? .distantFuture
+            let a = due[$0.id] ?? .distantFuture, b = due[$1.id] ?? .distantFuture
             if a != b { return a < b }
-            return ($0.createdAt ?? .distantPast, $0.id.uuidString) < ($1.createdAt ?? .distantPast, $1.id!.uuidString)
+            return ($0.createdAt ?? .distantPast, $0.id.uuidString) < ($1.createdAt ?? .distantPast, $1.id.uuidString)
         }
         let week = open.filter { task in due[task.id].map { $0 < weekEnd } ?? false }
 
