@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { Message } from '#lib/components/ui/message/index.js';
 	import { PRELOAD_PAUSE_MS, preloadPages } from '#lib/pagePreload.js';
 	import { onDestroy, onMount } from 'svelte';
 	import { api, type Project } from '#lib/api.js';
@@ -240,17 +241,10 @@
 	<div class={['page-column flex min-h-dvh min-w-0 flex-col menu:pr-2', ui.sidebarCollapsed ? 'menu:pl-[4.5rem] xl:pl-28' : 'menu:pl-72 xl:pl-[22.5rem]', sideAssistant.open ? 'lg:pr-[388px] xl:pr-[396px]' : 'xl:pr-4']}>
 		<div data-testid="page-body" class="page-body flex min-h-0 min-w-0 flex-1 flex-col">
 		{#if notice.text && notice.dialogs === 0}
-			<div
-				role={notice.conflict ? 'status' : 'alert'}
-				class="border-warning/30 bg-warning-soft text-foreground sticky top-2 z-30 mx-4 mt-4 flex items-start justify-between gap-2 rounded-lg border px-3 py-2 text-sm shadow-md menu:mx-8"
-				data-testid="notice"
-			>
-				<span>
-					{#if notice.conflict}<strong>{t('conflict.title')}.</strong>{/if}
-					{notice.text}
-				</span>
-				<Button variant="ghost" size="sm" onclick={() => notice.clear()}>{t('common.close')}</Button>
-			</div>
+			<Message tone={notice.conflict ? 'note' : 'error'} title={notice.conflict ? t('conflict.title') : undefined} class="sticky top-2 z-30 mx-4 mt-4 shadow-md menu:mx-8" data-testid="notice">
+				{notice.text}
+				{#snippet action()}<Button variant="ghost" size="sm" class="hit-area" onclick={() => notice.clear()}>{t('common.close')}</Button>{/snippet}
+			</Message>
 		{/if}
 
 		<main class={['w-full min-w-0 flex-1 pb-[calc(6rem+var(--tabbar-extra)+var(--safe-bottom))]', view === 'project' ? 'flex min-h-0 flex-col px-3.5 pt-3.5 menu:px-5 menu:pt-[18px] menu:pb-[18px]' : view === 'pipeline' ? 'px-4 pt-3.5 menu:px-5 menu:pt-4 menu:pb-12' : taskLists ? 'px-4 pt-6 menu:px-5 menu:pt-[18px] menu:pb-12' : 'px-4 pt-6 menu:px-8 menu:pt-8 menu:pb-12']}>
