@@ -199,7 +199,8 @@ test('mark whole folders, confirm once, undo; more than 500 files in one click',
 	await expect(folder('archiv').getByTestId('deploy-folder-toggle')).toHaveAttribute('aria-expanded', 'false');
 	await press('aktion', 'skip').click();
 	await press('bilder', 'skip').click();
-	await press('css', 'skip').click();
+	// Only the conflict is left below css: no slider any more, the folder says to decide per file.
+	await expect(folder('css')).toContainText('Konflikt: je Datei wählen');
 	await file('index.html').getByTestId('deploy-action-skip').click();
 	await press('archiv', 'delete').click();
 	await transfer.click();
