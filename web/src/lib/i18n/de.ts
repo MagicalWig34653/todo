@@ -292,6 +292,7 @@ export const de = {
 	'board.answerQuestion': 'Frage beantworten',
 	'board.moveDown': 'Nach unten',
 	'board.empty': 'Leer',
+	'board.firstTask': 'Erste Aufgabe anlegen',
 	'project.moreDone': '{count} weitere erledigte anzeigen',
 	'board.moveTo': 'Verschieben nach Spalte',
 

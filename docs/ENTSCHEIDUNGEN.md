@@ -1312,6 +1312,8 @@ Konzept `docs/konzept-regelwerk.md`, noch nicht gebaut; F1–F7 darin entscheide
 
 ## 22.12.2026: Board im v2-Design (Karte 9E99565E)
 
+Teilweise ersetzt durch „23.12.2026: Board und Rahmen nach dem Entwurf (Karte 3B035C44, f-df12ddf4)“ weiter unten: Projektkopf und Umschalter, der fehlende Knopf „Neue Aufgabe“ und die Angaben auf der Kartenvorderseite (Nummer, „erstellt/geändert“, Uhrzeit) gelten so nicht mehr. Bei Widerspruch zählt der spätere Abschnitt.
+
 - Kopf, Reiter und Ansichtswechsel der Projektseite kommen aus Karte BAF8C338 (Abschnitt „Projektkopf“): der Umschalter steht neben den Reitern. Die Board-Karte baut keinen eigenen Kopf.
 - Der Umschalter erscheint nur beim Reiter „Aufgaben“; die Übersicht hat ihren eigenen (Kanban/Liste), zwei übereinander wären verwirrend.
 - „Überfällig“ steht als Wort mit Warnzeichen auf der Karte, nie nur als rote Farbe (Vorgabe Ampelfarben 22.12. 20:58). Die Farbwerte dazu (Akzent `#ff4f1f`, Ampel) kommen mit dem Übersicht-Auftrag über `tokens.css`; das Board nutzt nur die Tokens.
@@ -1575,3 +1577,12 @@ Die Fortschrittsstriche standen unten in „Details“ und am Handy hinter „We
 
 - Ab 1280 px Fensterbreite ist der Monat immer ein Raster; die Umschaltung auf Tageszeilen nach Spaltenbreite (unter 576 px) gilt nur darunter. Grund: Ein sichtbarer Rollbalken nahm dem Raster die 12 px Reserve.
 - Unter 1280 px rückt beim Öffnen des Monats und nach „Heute“ der heutige Tag ins Bild, sobald die Einträge geladen sind, und zeigt alle seine Einträge (nicht nur drei). Am Rechner bleibt die Seite stehen.
+
+## 24.12.2026: Board-Nachlese (Karte 9E99565E, f-c71c2de7)
+
+- **Unter der Sprechtaste steht „Kein Anruf“ bzw. „Anruflimit“** statt „Aus“, „Gesperrt“, „Limit“. Grund: Abnahme f-df12ddf4, die Wörter hatten ohne Bezug keinen Sinn; der genaue Grund steht weiter im Hinweis.
+- **Seitenleiste am Tablet: etwas engere Ränder**, Breite bleibt. Grund: mit „wartet“-Marke war „Hofladen-Webshop“ gekürzt; breiter ginge nur auf Kosten jeder Seite (Leiste und Seitenfläche teilen sich 288 px).
+- **Projektname am schmalen Handy etwas kleiner** statt umbrechen, damit „⋯“ daneben bleibt.
+- **Wer nur lesen darf, sieht im Projektkopf keine Zahl wartender Fragen.** Grund: Abnahme f-c71c2de7, das Board zeigt diese Frage nur, wenn man antworten darf.
+- **Ein Board ohne eine einzige Aufgabe zeigt „Erste Aufgabe anlegen“** in der ersten Spalte. Grund: die Eingabezeile erscheint sonst erst beim Überfahren und fehlt am Handy.
+

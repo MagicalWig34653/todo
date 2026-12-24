@@ -252,7 +252,7 @@
 	/** The line above the name: how far the project is and what waits for the person. */
 	const moreDone = $derived(hiddenDone(board, tasks));
 	const done = $derived(loaded ? doneSummary(tasks, moreDone) : '');
-	const waiting = $derived(waitingForYou(workspace.projectAttention.get(project.id)));
+	const waiting = $derived(waitingForYou(workspace.projectAttention.get(project.id), can(role, 'comment')));
 	const summary = $derived([done, waiting].filter(Boolean).join(' · '));
 	const chatNew = $derived(workspace.chatUnreadOf(project.id));
 	const listTasks = $derived(onlyMine ? mineOnly(tasks, auth.user?.id, added) : tasks);
@@ -468,8 +468,8 @@
 				</p>
 			{/if}
 			<div class="flex items-center gap-1.5 menu:my-[3px]">
-				<!-- With the assistant beside it the name takes a smaller size before it breaks into two lines. -->
-				<h2 class={['min-w-0 text-[clamp(2.25rem,9.95vw,2.5rem)] leading-[1.08] font-light tracking-[-0.035em] [overflow-wrap:anywhere] menu:text-[2.625rem] menu:leading-[1.1] menu:max-[64rem]:text-[2.25rem]', sideAssistant.open && 'menu:max-[100rem]:text-[2rem]']} data-testid="task-heading">
+				<!-- On a narrow phone and beside the assistant the name takes a smaller size before it breaks into two lines. -->
+				<h2 class={['min-w-0 text-[clamp(1.75rem,min(9.95vw,14vw_-_1rem),2.5rem)] leading-[1.08] font-light tracking-[-0.035em] [overflow-wrap:anywhere] menu:text-[2.625rem] menu:leading-[1.1] menu:max-[64rem]:text-[2.25rem]', sideAssistant.open && 'menu:max-[100rem]:text-[2rem]']} data-testid="task-heading">
 					{#if editingTitle}
 						<Input
 							class="h-auto rounded-lg px-2 py-0.5 text-[28px] font-light sm:text-[36px]"

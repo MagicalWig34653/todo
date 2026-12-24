@@ -9,7 +9,7 @@ import { inProjectMenu, openDisplay } from './support/project';
 
 // Cards 9E99565E and 3B035C44: the project board in the v2 "dots and device" design. Against the real backend.
 // Needs a fresh backend database (bootstrap happens here): scripts/e2e-ci.sh <image> board-v2:chromium
-const SHOTS = join(process.env.SHOTS_DIR ?? tmpdir(), 'board-v2');
+const SHOTS = join(process.env.SHOTS_DIR ?? process.env.E2E_PICTURES ?? tmpdir(), 'board-v2');
 const json = { headers: { 'Content-Type': 'application/json' } };
 test.describe.configure({ mode: 'serial' });
 
@@ -36,6 +36,23 @@ async function card(columnID: string, title: string, due: string, status?: strin
 
 const boardCard = (title: string) => page.getByTestId('board-card').filter({ hasText: title });
 const lane = (name: string) => page.locator(`[data-testid="board-lane"][data-name="${name}"]`);
+
+/** One state on desktop and phone, light and dark, for the pictures on the card. Leaves the desktop size in light. */
+async function stateShots(p: Page, name: string) {
+	for (const colorScheme of ['light', 'dark'] as const) {
+		for (const [device, width, height] of [['desktop', 1440, 950], ['phone', 390, 844]] as const) {
+			await p.emulateMedia({ colorScheme });
+			await p.setViewportSize({ width, height });
+			// A phone has no scrollbar that takes width; the desktop Chromium on Linux does.
+			const style = device === 'phone' ? await p.addStyleTag({ content: '*{scrollbar-width:none!important}' }) : null;
+			await p.waitForTimeout(300);
+			await p.screenshot({ path: join(SHOTS, `state-${name}-${device}-${colorScheme}.png`), animations: 'disabled' });
+			await style?.evaluate((e) => (e as Element).remove());
+		}
+	}
+	await p.emulateMedia({ colorScheme: 'light' });
+	await p.setViewportSize({ width: 1440, height: 950 });
+}
 
 test('setup: a shop project with four columns, progress and an open question', async ({ browser }) => {
 	mkdirSync(SHOTS, { recursive: true });
@@ -202,6 +219,9 @@ test('tablet: the count stands apart from its dots and the quick-add text is who
 		return lit && lit.width > 0 ? lit.left - count.right : Infinity;
 	});
 	expect(gap).toBeGreaterThanOrEqual(20);
+	// The waiting mark beside it does not cut the project name in the side panel.
+	const name = page.getByTestId('side-panel').getByTestId('project-name').filter({ hasText: 'Hofladen-Webshop' });
+	await expect.poll(() => name.evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0);
 	const spare = await lane('Offen').locator('form input').evaluate((input: HTMLInputElement) => {
 		const style = getComputedStyle(input);
 		const context = document.createElement('canvas').getContext('2d')!;
@@ -259,7 +279,7 @@ test('a failed read of progress and questions is said and can be retried', async
 	await page.goto(`/project/${projectID}/board`);
 	const notice = page.getByTestId('cards-failed');
 	await expect(notice).toContainText('Fortschritt und Fragen konnten nicht geladen werden.');
-	await page.screenshot({ path: join(SHOTS, 'state-error.png'), animations: 'disabled' });
+	await stateShots(page, 'error');
 	await page.unroute(list);
 	await notice.getByRole('button', { name: 'Erneut versuchen' }).click();
 	await expect(notice).toHaveCount(0);
@@ -283,7 +303,7 @@ test('pictures of the states: loading, empty, a full column, warm cream', async 
 	const waiting = page.getByTestId('card-skeleton');
 	await expect.poll(() => waiting.evaluate((e) => getComputedStyle(e).opacity)).toBe('1');
 	expect((await waiting.boundingBox())!.width).toBeGreaterThan(900);
-	await page.screenshot({ path: join(SHOTS, 'state-loading.png') });
+	await stateShots(page, 'loading');
 	release();
 	await page.unrouteAll({ behavior: 'wait' });
 
@@ -297,14 +317,20 @@ test('pictures of the states: loading, empty, a full column, warm cream', async 
 	await expect(lane('Offen').getByTestId('lane-count')).toHaveText('16');
 	await expect(boardCard('Warenkorb bauen').getByRole('progressbar')).toBeVisible();
 	await waitForStableVisuals(page);
-	await page.screenshot({ path: join(SHOTS, 'state-full.png'), animations: 'disabled' });
+	await stateShots(page, 'full');
 
 	const empty = (await post('/v1/projects', { name: 'Vereinsfest' })).id;
 	for (const name of ['Offen', 'Erledigt']) await post(`/v1/projects/${empty}/columns`, { name, isDone: name === 'Erledigt' });
 	await page.goto(`/project/${empty}/board`);
 	await expect(page.getByTestId('board-lane')).toHaveCount(2);
+	// An empty board names the first step, on the phone as well; the key opens the line in the first column.
+	const first = page.getByTestId('board-first-task');
+	await expect(first).toHaveText('Erste Aufgabe anlegen');
 	await waitForStableVisuals(page);
-	await page.screenshot({ path: join(SHOTS, 'state-empty.png'), animations: 'disabled' });
+	await stateShots(page, 'empty');
+	await first.click();
+	await expect(lane('Offen').getByTestId('lane-add').getByRole('textbox')).toBeFocused();
+	await expect(first).toHaveCount(0);
 });
 
 test('pictures of the states: a card hovered and pressed', async () => {
@@ -340,6 +366,27 @@ test('with the assistant beside the board the project name stays on one line', a
 	await expect(page.getByTestId('assistant-panel')).toHaveCount(0);
 });
 
+test('on a narrow phone the project menu stays beside the name, also when the name wraps', async () => {
+	await page.setViewportSize({ width: 320, height: 700 });
+	await page.goto(`/project/${projectID}/board`);
+	const name = page.getByTestId('task-heading');
+	const menu = page.getByTestId('project-more');
+	await expect(name).toHaveText('Hofladen-Webshop');
+	// The menu follows the last letter of the name, on the same line: no gap of empty space in between.
+	await expect.poll(async () => {
+		const last = await name.evaluate((h) => {
+			const range = document.createRange();
+			range.selectNodeContents(h);
+			const lines = [...range.getClientRects()].filter((r) => r.width > 0);
+			const line = lines.reduce((a, b) => (b.bottom > a.bottom ? b : a));
+			return { right: line.right, top: line.top, bottom: line.bottom };
+		});
+		const box = (await menu.boundingBox())!;
+		const middle = box.y + box.height / 2;
+		return { gap: Math.round(box.x - last.right) <= 12, line: middle > last.top && middle < last.bottom };
+	}).toEqual({ gap: true, line: true });
+});
+
 test('a reader sees the board with the notice and without a line to add tasks', async ({ browser }) => {
 	const { token } = await post<{ token: string }>('/v1/invitations', {});
 	const reader = await signedInPage(browser, 'Mia Leserin', token);
@@ -351,6 +398,9 @@ test('a reader sees the board with the notice and without a line to add tasks', 
 	await expect(reader.getByTestId('access-banner')).toBeVisible({ timeout: 20_000 });
 	await expect(reader.getByTestId('board-lane')).toHaveCount(4);
 	await expect(reader.getByTestId('lane-add')).toHaveCount(0);
+	// The open question cannot be answered by a reader, so the head does not announce it either.
+	await expect(reader.getByTestId('project-summary')).toContainText('Aufgaben erledigt');
+	await expect(reader.getByTestId('project-summary')).not.toContainText('Frage');
 	// The key for a new task is on every page; here it must not offer the project that is locked for this person.
 	await reader.getByTestId('create-task-open').click();
 	await expect(reader.getByTestId('card-draft')).toBeVisible();
@@ -359,13 +409,6 @@ test('a reader sees the board with the notice and without a line to add tasks', 
 	await reader.keyboard.press('Escape');
 	await expect(reader.getByTestId('card-draft')).toHaveCount(0);
 	await waitForStableVisuals(reader);
-	await reader.screenshot({ path: join(SHOTS, 'state-reader.png'), animations: 'disabled' });
-	for (const colorScheme of ['light', 'dark'] as const) {
-		await reader.emulateMedia({ colorScheme });
-		await reader.setViewportSize({ width: 390, height: 844 });
-		await expect(reader.getByTestId('access-banner')).toBeVisible();
-		await waitForStableVisuals(reader);
-		await reader.screenshot({ path: join(SHOTS, `state-reader-phone-${colorScheme}.png`), animations: 'disabled' });
-	}
+	await stateShots(reader, 'reader');
 	await reader.context().close();
 });

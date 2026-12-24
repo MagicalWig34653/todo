@@ -10,8 +10,8 @@ export function doneSummary(tasks: readonly { status: string }[], hiddenDone = 0
 }
 
 /** What in this project waits for the person, from the same numbers as the mark in the sidebar. */
-export function waitingForYou(mark: Mark | undefined): string {
-	const count = mark?.count ?? 0;
+export function waitingForYou(mark: Mark | undefined, canAnswer = true): string {
+	const count = canAnswer ? (mark?.count ?? 0) : 0;
 	if (!mark || count === 0) return '';
 	const questions = count - mark.reviews - (mark.deploys ?? 0);
 	if (questions === count) return t(count === 1 ? 'project.head.questionOne' : 'project.head.questions', { count });
