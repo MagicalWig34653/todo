@@ -28,10 +28,12 @@ A8846BD1-56AA-4F47-B597-734C9EA03FC8, EC76F3F2-84F5-4EDC-B7F2-3C23063476B6, E18F
 
 | Kriterium | Beleg |
 |---|---|
-| 1 | Echter Lauf (GitHub 51481448646, MariaDB, echte PWA), Vergleichsbilder oben: Projekt und Board 0,9–1,0 s, Karte 1,0–1,6 s beim 1. Öffnen; 2. Öffnen 0,3–1,0 s |
-| 2 | README.md, measure-*.json und load-*.json (Lauf 51481448646): p50/p95, Abfragen, Größe vorher/nachher |
-| 3 | PR #296 (21cddca): AttachmentCachingTests; rot in red.txt (5 Prüfungen in 2 von 7 Tests), grün in CI |
-| 4 | Einzeln erreicht (Board und Karte unter 150 ms und 150 kB); Schreiben unter Last erreicht; TEILWEISE OFFEN: vier Leseziele unter Last verfehlt (README.md). Schranke vor dem Push in docker-publish.yml |
-| 5 | PR #296, #302 gemergt; PR #320 |
-| Erledigte auf Knopfdruck | web/e2e/project-done-more.spec.ts (Chromium, GitHub), web/tests/project-lean.test.ts |
-| Deploy-Fälle | deploy.md (Lauf 51492328055, echte Skripte im Swarm) |
+| 1 Alles sofort da (Zielumgebung: lokale Datenbank mit Testdaten und Last) | Lauf mit MariaDB, 1.500 Karten, Karte mit 200 Anhängen, 40 schreibenden Agenten, alte und neue PWA: Karte per Link nach 0,28 s / 0,33 s sichtbar; Bilder card-*; README.md „Karte per Link“ |
+| 2 Unter 1 s, jede Anfrage einmal, in CI gemessen, erst rot dann grün | web/e2e/card-open-requests.spec.ts; rot mit alter PWA (104 Lesezugriffe, 3 doppelt), grün 0,15 s; PR-CI 51529955018: 0,32 s, 97 Zugriffe, nichts doppelt; E2E 51533679561: 15 Specs grün |
+| 3 Messwerte vorher/nachher | README.md (Tabellen je Endpunkt und „Karte per Link“) |
+| 4 Bilder, Inventar | diese Datei; docs/screenshots/0192c7e4/ (Vergleich Board 1280 wiederhergestellt, Knopf-Bilder board-more-* und board-phone-* mit „Hier prüfen“, Handy-Zeiten ohne „fertig nach“) |
+| 5 PR mit grüner CI in main | https://github.com/MagicalWig34653/todo/pull/332 |
+
+Selbstabnahme (24.12.): keine Änderung an Markup oder Gestaltung, nur wann gelesen wird. Angesehen: Karte per Link bei 390 und 1280 px, hell und dunkel, voll.
+Nicht geprüft: 820 px; Zustände leer/ladend/Fehler wurden nicht neu aufgenommen (Code unverändert, außer dass die Anhangliste aus dem Kartenabruf kommt und
+bei dessen Fehlschlag wie bisher selbst gelesen wird). HIG: H2, H9, H48 an diesen Bildern ohne Befund; H45, H46, H49 nicht neu geprüft; übrige Zeilen unberührt.
