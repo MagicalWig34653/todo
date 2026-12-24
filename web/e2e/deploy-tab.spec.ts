@@ -929,8 +929,10 @@ test('capture the Deploy states at phone and desktop sizes in both themes', asyn
 			await mockServer([{ url: `${base}/compare`, json: compared(long) }]);
 			await page.goto(route);
 			await expect(view().getByTestId('deploy-filter-new')).toContainText('84');
-			await expect(view().getByRole('button', { name: 'Weitere Dateien anzeigen (24)' })).toBeVisible();
-			await expect(view().getByTestId('deploy-action-bar')).toContainText('24 ausgewählt außerhalb der sichtbaren Liste');
+			// The chain of single folders is open, the folder with the 84 files starts closed (card 95F4A4B2).
+			await view().getByRole('button', { name: 'Ordner unterordner/archiv/versionsvergleich aufklappen' }).click();
+			await expect(view().getByRole('button', { name: 'Weitere Dateien anzeigen (27)' })).toBeVisible();
+			await expect(view().getByTestId('deploy-action-bar')).toContainText('27 ausgewählt außerhalb der sichtbaren Liste');
 			await expect(view().getByTestId('deploy-transfer')).toBeInViewport();
 			await page.screenshot({ path: join(directory!, `viele-lange-pfade-${width}-${mode}.png`), animations: 'disabled' });
 			if (width === 390) {

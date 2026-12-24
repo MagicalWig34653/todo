@@ -140,15 +140,19 @@
 	});
 	const chosenUploads = $derived(new Set(uploads.map(key)));
 	// A file in a closed folder is in view: the folder row shows what is chosen for it.
-	const shown = $derived(new Set(visible.map(key)));
-	const selectedOutsideView = $derived([...uploads, ...deletes, ...fetches].filter((file) => !shown.has(key(file))).length);
 	const byKey = $derived(new Map(visible.map((file) => [key(file), file])));
 	const tree = $derived(buildTree(visible));
 	const hasFolders = $derived(tree.children.some((node) => node.kind === 'dir'));
 	const local = $derived(localFolders(files));
 	/** Small folders start open, a search opens what it found. */
-	const isOpen = (dir: TreeDir) => openFolders[dir.path] ?? (query.trim() !== '' || dir.total <= 20);
+	// A folder that holds nothing but one folder opens too, so no chain of single keys leads to the first files.
+	const isOpen = (dir: TreeDir) => openFolders[dir.path] ?? (query.trim() !== '' || dir.total <= 20 || (dir.children.length === 1 && dir.children[0].kind === 'dir'));
 	const rows = $derived(treeRows(tree, isOpen));
+	const filesBelow = (dir: TreeDir): CompareFile[] =>
+		dir.children.flatMap((node) => (node.kind === 'dir' ? filesBelow(node) : [byKey.get(node.path)!]));
+	/** The files a person sees on this page: its own row, or the row of its closed folder. */
+	const shown = $derived(new Set(rows.slice(0, limit).flatMap(({ node }) => node.kind === 'file' ? [node.path] : isOpen(node) ? [] : filesBelow(node).map(key))));
+	const selectedOutsideView = $derived([...uploads, ...deletes, ...fetches].filter((file) => !shown.has(key(file))).length);
 	const narrowed = $derived(filter !== 'different' || query.trim() !== '');
 	/** A delete a person just chose is asked above the list, where the choice was made. */
 	const inline = $derived(!!approval?.draft && approval.plan.summary.delete > 0 && !approval.plan.blocked && !historyOpen);
@@ -217,9 +221,6 @@
 		if (chosen === 'skip') return stateOf(file) === 'conflict' && !prOf(file) ? 'deploy.variant.choose' : 'deploy.variant.skip';
 		return `deploy.variant.${chosen}`;
 	}
-
-	const filesBelow = (dir: TreeDir): CompareFile[] =>
-		dir.children.flatMap((node) => (node.kind === 'dir' ? filesBelow(node) : [byKey.get(node.path)!]));
 
 	/** The places of the slider of one file; a folder asks without what is already in a pull request. */
 	function slotsOf(file: CompareFile, fetchable = canFetch(file)): [ActionSlot | null, ActionSlot, ActionSlot | null] {
