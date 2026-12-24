@@ -46,18 +46,13 @@ async function pictures(name: string, check: string, sizes: readonly (readonly [
 		await page.setViewportSize({ width, height });
 		for (const [schemeName, colorScheme] of SCHEMES) {
 			await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
-			// No capture options: `fullPage`, `animations` and `style` of the screenshot each restyle the page in the shot itself,
-			// and the content came out faded. So the style goes in first, the window is pulled to the page's height, then wait.
-			await page.evaluate(() => {
-				const sheet = new CSSStyleSheet();
-				sheet.replaceSync('nav[aria-label="Hauptnavigation"] { position: static !important; }');
-				document.adoptedStyleSheets = [sheet];
-			});
+			// The window is pulled to the page's height and shot as it is: the dock stays fixed at the bottom. Moving it into the
+			// flow (or a `fullPage` shot) lays its fade over the page. Measured from the device height each time, else it grows.
+			await page.setViewportSize({ width, height });
 			const full = await page.evaluate(() => document.documentElement.scrollHeight);
 			await page.setViewportSize({ width, height: Math.max(height, full) });
 			await page.waitForTimeout(800);
 			const png = await page.screenshot();
-			await page.evaluate(() => (document.adoptedStyleSheets = []));
 			const sheet = await page.context().newPage();
 			await sheet.setViewportSize({ width, height: 200 });
 			await sheet.setContent(`<body style="margin:0;font:14px sans-serif;background:#fff3c4;color:#111"><div style="padding:8px 10px"><b>Für dich · ${device} · ${schemeName}</b><br>Hier prüfen: ${check}</div><img style="display:block;width:${width}px" src="data:image/png;base64,${png.toString('base64')}">`);
