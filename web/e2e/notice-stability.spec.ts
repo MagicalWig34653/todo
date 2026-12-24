@@ -23,7 +23,8 @@ test('setup: project with two tasks, list view, detail of the first task open', 
 	await page.goto(`/project/${project.id}`);
 	await page.getByTestId('view-switch').getByRole('button', { name: 'Liste', exact: true }).click();
 	// UX step 2: the card opens in the card window (no inline details any more).
-	const labels = page.waitForResponse((r) => r.request().method() === 'GET' && new URL(r.url()).pathname === '/v1/labels');
+	// The card's own labels, not the catalogue: that one may be answered from a read the page has just made.
+	const labels = page.waitForResponse((r) => r.request().method() === 'GET' && new URL(r.url()).pathname === `/v1/tasks/${ids.a}/labels`);
 	await page.getByTestId('task-item').filter({ hasText: 'Aufgabe Eins' }).getByTestId('task-title').click();
 	await (await labels).finished();
 	await expect(page.getByTestId('card-dialog').getByTestId('side-labels')).toBeVisible();
