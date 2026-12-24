@@ -1550,3 +1550,10 @@ Die Fortschrittsstriche standen unten in „Details“ und am Handy hinter „We
 
 - Ab 1280 px Fensterbreite ist der Monat immer ein Raster; die Umschaltung auf Tageszeilen nach Spaltenbreite (unter 576 px) gilt nur darunter. Grund: Ein sichtbarer Rollbalken nahm dem Raster die 12 px Reserve.
 - Unter 1280 px rückt beim Öffnen des Monats und nach „Heute“ der heutige Tag ins Bild, sobald die Einträge geladen sind, und zeigt alle seine Einträge (nicht nur drei). Am Rechner bleibt die Seite stehen.
+
+## 24.12.2026: Board-Nachlese (Karte 9E99565E, f-c71c2de7)
+
+- **Unter der Sprechtaste steht „Kein Anruf“ bzw. „Anruflimit“** statt „Aus“, „Gesperrt“, „Limit“. Grund: Abnahme f-df12ddf4, die Wörter hatten ohne Bezug keinen Sinn; der genaue Grund steht weiter im Hinweis.
+- **Seitenleiste am Tablet 14,75rem wie am Rechner** (vorher 13,5rem). Grund: mit „wartet“-Marke war „Hofladen-Webshop“ gekürzt.
+- **Projektname am schmalen Handy etwas kleiner** statt umbrechen, damit „⋯“ daneben bleibt.
+

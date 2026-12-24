@@ -1,12 +1,11 @@
 # Status
 
-## 23.12.2026: Endstand-Belege zum Board blockiert (Karte `9E99565E`, f-2cb60c1e; Branch `brain/todolino-v2-board`)
+## 24.12.2026: Board abnahmereif, Belege von main (Karte `9E99565E`, f-c71c2de7, PR #321; kein Deploy)
 
-- Board ist in main; offen sind nur Belege: Board-Bilder aller Größen und Zustände, Katalogbilder, Vergleichsblätter, Review.
-- Blocker: Die Bilder sollen von einem main mit PR #304 (Karte `3B035C44`) kommen; #304 war um 22:27 noch offen (CI in der GitHub-Warteschlange).
-- Nach dem Merge: `origin/main` einmergen, `tools/sparsam bash ~/Development/orchestrator/berichte/todolino-board-v2-endstand/capture.sh`, dann Vergleichsblätter (Rechner hell `v3-board-grey.png`, dunkel `v2-board-dark.png`, Handy: Entwurfshälfte der Blätter in `berichte/todolino-board-politur/`). Weichen die Mac-Katalogbilder ab, neu erzeugen und mit committen.
-- Nach der Abnahme f-2cb60c1e (22:50): #304 weiter offen. `capture.sh` bricht ohne #304 ab und prüft auch die Linux-Katalogbilder; Vergleichsblätter baut `sheets.mjs` im selben Ordner (Prüfzeilen erst nach Ansicht in `hints.json`). Beides noch nicht voll gelaufen.
-- Erledigt: Verweis am alten Board-Abschnitt in `docs/ENTSCHEIDUNGEN.md` (nur im Branch, noch nicht in main).
+- Behoben: Wort unter der Sprechtaste („Kein Anruf“/„Anruflimit“), Projektname und „⋯“ am schmalen Handy, gekürzter Projektname in der Seitenleiste am Tablet.
+- `board-v2` E2E nimmt die Zustände (Laden, Fehler, leer, volle Spalte, nur lesen) an Rechner und Handy, hell und dunkel auf.
+- Bilder und Abweichungsliste: `orchestrator/berichte/todolino-board-abnahme-c71c2de7/`. Die Vergleichsbilder mit den Daten des Entwurfs erzeugt `board-draft-pictures.spec.ts` von dort (nicht Teil von main, Lauf über `e2e.yml` von einem kurzlebigen Branch).
+- Offen: Linos Ja zu den Punkten „bewusst anders“; Server-Deploy.
 
 ## 23.12.2026: Nachbesserung „Ohne Ladezeiten“ nach der Abnahme (Karte `2ECC9F8C`, Branch `brain/pwa-instant-fix-2ecc9f8c`; kein Deploy)
 
