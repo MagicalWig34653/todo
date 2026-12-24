@@ -11,7 +11,12 @@
 	import { StatList } from '#lib/components/ui/stat-list/index.js';
 	import { Status } from '#lib/components/ui/status/index.js';
 	import { Switch } from '#lib/components/ui/switch/index.js';
-	import { Card } from '#lib/components/ui/card/index.js';
+	import { Card, CardQuestion, DropSlot } from '#lib/components/ui/card/index.js';
+	import { DotGlyph, GLYPHS, type GlyphName } from '#lib/components/ui/dot-glyph/index.js';
+	import { Answer, ChoicePicker, Choices, Question } from '#lib/components/ui/question/index.js';
+	import { Stepper } from '#lib/components/ui/stepper/index.js';
+	import { TickSlider } from '#lib/components/ui/tick-slider/index.js';
+	import { Toast } from '#lib/components/ui/toast/index.js';
 	import { CheckToggle } from '#lib/components/ui/check-toggle/index.js';
 	import { CountScreen } from '#lib/components/ui/count-screen/index.js';
 	import { Swatch } from '#lib/components/ui/swatch/index.js';
@@ -50,6 +55,13 @@
 	let done = $state(false);
 	let waiting = $state(false);
 	let switched = $state(false);
+	let count = $state(1);
+	let volume = $state(12);
+	let message = $state<'short' | 'undo' | null>(null);
+	let yesNo = $state<string | null>(null);
+	let picked = $state<string | null>(null);
+	const choices = ['Als Fenster an der Seite', 'Auf einer eigenen Seite'];
+	const glyphNames: Record<GlyphName, string> = { left: 'Links', right: 'Rechts', dash: 'Nichts', bang: 'Achtung', trash: 'Löschen' };
 
 	const ranges = [
 		{ value: 'week', label: 'Woche' },
@@ -376,9 +388,161 @@
 				</div>
 			{/snippet}
 			{@render state('Haken: überfahren, gedrückt, Fokus', checkStates)}
+			{#snippet openCard()}<Card lifts class="flex w-full flex-col gap-2" data-testid="card-open"><span class="font-semibold" data-title>Produktbilder</span><Ticks percent={40} count={8} aria-label="Fortschritt 40 Prozent" /></Card>{/snippet}
+			{#snippet doneCard()}<Card lifts done class="flex w-full flex-col gap-2" data-testid="card-done"><span class="font-semibold" data-title>Startseite</span><Ticks percent={100} count={8} aria-label="Erledigt" /></Card>{/snippet}
+			{#snippet movingCard()}<Card lifts dragging class="w-full" data-testid="card-moving"><span class="font-semibold" data-title>Impressum</span></Card>{/snippet}
+			{#snippet askingCard()}
+				<Card lifts signal class="flex w-full flex-col gap-2" data-testid="card-question-block">
+					<span class="font-semibold" data-title>Warenkorb bauen</span>
+					<CardQuestion prompt="Seitenfenster oder eigene Seite?" onanswer={() => {}} />
+				</Card>
+			{/snippet}
+			{#snippet askingNarrow()}
+				<Card lifts signal class="flex w-full flex-col gap-2">
+					<span class="font-semibold" data-title>Warenkorb bauen</span>
+					<CardQuestion prompt="" compact />
+				</Card>
+			{/snippet}
+			{#snippet dropBox()}<DropSlot class="w-full" data-testid="drop-slot-box" />{/snippet}
+			{#snippet dropLine()}<DropSlot line class="w-full" data-testid="drop-slot-line" />{/snippet}
+			{@render state('Offen', openCard)}
+			{@render state('Erledigt', doneCard)}
+			{@render state('Beim Verschieben', movingCard)}
+			{@render state('Mit Frage', askingCard)}
+			{@render state('Mit Frage, schmale Karte', askingNarrow)}
+			{@render state('Ablagestelle, leere Spalte', dropBox)}
+			{@render state('Ablagestelle, zwischen Karten', dropLine)}
 		</div>
 	{/snippet}
-	{@render block('task-card', 'Karte mit Zustand', 'Gelber Rand: wartet auf dich. Roter Rand: zu spät. Schraffiert: in Prüfung.', '<Card lifts signal hatched>…</Card>  <CheckToggle checked priority={2} />', stateCards)}
+	{@render block('task-card', 'Karte mit Zustand', 'Gelber Rand: wartet auf dich. Roter Rand: zu spät. Schraffiert: in Prüfung. Erledigt: leise Schrift.', '<Card lifts signal hatched>…</Card>  <CheckToggle checked priority={2} />', stateCards)}
+
+	{#snippet steppers()}
+		<div class="flex flex-wrap items-start gap-x-8 gap-y-4">
+			{#snippet normal()}<Stepper bind:value={count} min={1} max={3} label="Anzahl" data-testid="stepper-try" />{/snippet}
+			{#snippet lower()}<Stepper value={0} label="Anzahl, kleinster Wert" />{/snippet}
+			{#snippet upper()}<Stepper value={20} max={20} label="Anzahl, größter Wert" />{/snippet}
+			{#snippet off()}<Stepper value={4} disabled label="Anzahl, gesperrt" />{/snippet}
+			{@render state('Ausprobieren (1 bis 3)', normal)}
+			{@render state('Kleinster Wert', lower)}
+			{@render state('Größter Wert', upper)}
+			{@render state('Gesperrt', off)}
+		</div>
+	{/snippet}
+	{@render block('stepper', 'Anzahl', 'Für kleine Mengen, mit Minus und Plus.', '<Stepper bind:value={count} min={1} max={20} label="Anzahl" />', steppers)}
+
+	{#snippet toasts()}
+		<div class="flex flex-wrap items-start gap-x-8 gap-y-4">
+			{#snippet short()}<Toast>Antwort gesendet</Toast>{/snippet}
+			{#snippet withUndo()}
+				<Toast>
+					Aufgabe gelöscht
+					{#snippet action()}<Button size="sm" variant="secondary">{t('cc.review.undo')}</Button>{/snippet}
+				</Toast>
+			{/snippet}
+			{#snippet undoing()}
+				<Toast>
+					Aufgabe gelöscht
+					{#snippet action()}<Button size="sm" variant="secondary" loading>{t('cc.review.undo')}</Button>{/snippet}
+				</Toast>
+			{/snippet}
+			{#snippet tryOut()}
+				<div class="flex min-h-24 flex-col items-start gap-3">
+					<div class="flex flex-wrap gap-3">
+						<Button variant="secondary" onclick={() => (message = 'short')} data-testid="toast-send">Antwort senden</Button>
+						<Button variant="secondary" onclick={() => (message = 'undo')} data-testid="toast-delete">Aufgabe löschen</Button>
+					</div>
+					{#if message === 'short'}
+						<Toast onclose={() => (message = null)} data-testid="toast-short">Antwort gesendet</Toast>
+					{:else if message === 'undo'}
+						<Toast data-testid="toast-undo">
+							Aufgabe gelöscht
+							{#snippet action()}<Button size="sm" variant="secondary" onclick={() => (message = null)}>{t('cc.review.undo')}</Button>{/snippet}
+						</Toast>
+					{/if}
+				</div>
+			{/snippet}
+			{@render state('Kurze Meldung (geht nach 3 Sekunden)', short)}
+			{@render state('Mit „Rückgängig“', withUndo)}
+			{@render state('Wird zurückgenommen', undoing)}
+			{@render state('Ausprobieren', tryOut)}
+		</div>
+	{/snippet}
+	{@render block('toast', 'Meldung', 'Kurz und im Klartext. „Rückgängig“ statt vorher zu fragen.', '<Toast onclose={close}>Antwort gesendet</Toast>', toasts)}
+
+	{#snippet questions()}
+		<div class="grid items-start gap-4 sm:grid-cols-2">
+			{#snippet yesNoCard()}
+				<Question class="w-full" kind={yesNo ? 'Beantwortet' : 'Frage an dich'} state={yesNo ? 'done' : 'waiting'} context="Vereinsfest" data-testid="question-yes-no">
+					<h3 class="text-xl leading-tight font-semibold">Soll die Bühne auf den Hof?</h3>
+					{#if yesNo}
+						<Answer answer={yesNo} onchange={() => (yesNo = null)} />
+					{:else}
+						<Choices items={[{ key: 'Ja', label: 'Ja', primary: true }, { key: 'Nein', label: 'Nein' }]} onpick={(key) => (yesNo = key)} label="Antwort" />
+					{/if}
+				</Question>
+			{/snippet}
+			{#snippet answeredCard()}
+				<Question class="w-full" kind="Beantwortet" state="done" context="Vereinsfest">
+					<h3 class="text-xl leading-tight font-semibold">Soll die Bühne auf den Hof?</h3>
+					<Answer answer="Nein" onchange={() => {}} />
+				</Question>
+			{/snippet}
+			{#snippet pickCard()}
+				<Question class="w-full" kind={picked ? 'Beantwortet' : 'Frage an dich'} state={picked ? 'done' : 'waiting'} context="Hofladen-Webshop" data-testid="question-pick">
+					<h3 class="text-xl leading-tight font-semibold">Wo soll der Warenkorb aufgehen?</h3>
+					{#if picked}
+						<Answer answer={picked} onchange={() => (picked = null)} />
+					{:else}
+						<ChoicePicker items={choices} label="Antwort" onsend={(choice) => (picked = choice)} />
+					{/if}
+				</Question>
+			{/snippet}
+			{#snippet reviewCard()}
+				<Question class="w-full" kind="Prüfen" hatched context="Herbstmarkt">
+					<h3 class="text-xl leading-tight font-semibold">Der Flyer ist fertig</h3>
+					<p class="text-muted-foreground">Vorderseite und Rückseite, bereit für den Druck.</p>
+					<Choices items={[{ key: 'accept', label: 'Annehmen', primary: true }, { key: 'return', label: 'Zurückgeben' }]} onpick={() => {}} label="Entscheidung" />
+					<Button variant="secondary" class="w-full">Flyer ansehen</Button>
+				</Question>
+			{/snippet}
+			{#snippet busyCard()}
+				<Question class="w-full" kind="Frage an dich" context="Vereinsfest">
+					<h3 class="text-xl leading-tight font-semibold">Gibt es Kuchen?</h3>
+					<Choices items={[{ key: 'yes', label: 'Ja', primary: true }, { key: 'no', label: 'Nein' }]} onpick={() => {}} disabled label="Antwort" />
+					<p class="text-muted-foreground" role="status">Antwort wird gesendet …</p>
+				</Question>
+			{/snippet}
+			{@render state('Ja oder nein', yesNoCard)}
+			{@render state('Beantwortet', answeredCard)}
+			{@render state('Mehrere Möglichkeiten', pickCard)}
+			{@render state('Prüfung', reviewCard)}
+			{@render state('Wird gesendet', busyCard)}
+		</div>
+	{/snippet}
+	{@render block('question', 'Frage', 'Alles, was auf dich wartet, trägt Gelb. Beantwortet verschwindet die Farbe.', '<Question kind="Frage an dich" {context}>\n  <Choices items={choices} onpick={answer} />\n</Question>', questions)}
+
+	{#snippet sliders()}
+		<div class="grid gap-4 sm:grid-cols-2">
+			{#snippet normal()}<div class="w-full" data-testid="tick-slider-try"><TickSlider bind:value={volume} aria-label="Lautstärke" /></div>{/snippet}
+			{#snippet focus()}<TickSlider value={20} aria-label="Lautstärke, Fokus" class="outline-ring outline-3 outline-offset-3" />{/snippet}
+			{#snippet empty()}<TickSlider value={0} aria-label="Lautstärke, aus" />{/snippet}
+			{#snippet off()}<TickSlider value={8} disabled aria-label="Lautstärke, gesperrt" />{/snippet}
+			{@render state('Ausprobieren', normal)}
+			{@render state('Fokus', focus)}
+			{@render state('Ganz leise', empty)}
+			{@render state('Gesperrt', off)}
+		</div>
+	{/snippet}
+	{@render block('tick-slider', 'Strichregler', 'Ziehen, tippen oder mit den Pfeiltasten.', '<TickSlider bind:value={volume} aria-label="Lautstärke" />', sliders)}
+
+	{#snippet glyphs()}
+		<div class="flex flex-wrap items-start gap-6">
+			{#each Object.keys(GLYPHS) as name (name)}
+				<div class="flex flex-col items-center gap-2"><span class="surface-screen grid size-12 place-items-center rounded-xl"><DotGlyph name={name as GlyphName} /></span><span class="label-mono">{glyphNames[name as GlyphName]}</span></div>
+			{/each}
+		</div>
+	{/snippet}
+	{@render block('dot-glyph', 'Zeichen aus Punkten', 'Sieben mal sieben Punkte, in den Umschaltern mit Zeichen.', '<DotGlyph name="bang" />', glyphs)}
 
 	{#snippet picks()}
 		<div class="flex flex-col gap-4">

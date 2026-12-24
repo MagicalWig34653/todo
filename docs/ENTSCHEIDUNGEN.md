@@ -424,6 +424,12 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
 - Grund: Lino (5.12.) „30 Sekunden Sichtbarkeit reichen“; gemeint ist das störende Banner. Eine kürzere Server-Frist hätte einen Vertrag, die native App und den Variantenhinweis „5 Minuten“ geändert, ohne dass die Karte das verlangt. Wer sich später umentscheidet, findet „Rückgängig“ im Kartenfenster.
 - Rückweg: `UNDO_BANNER_MS` in `web/src/lib/reviewUndo.ts`.
 
+## Elementkatalog Toddler in der Web-App (24.12.2026, Karte 92A55DE9)
+
+- Jedes übernommene Element ist ein Baustein in `web/src/lib/components/ui/`; wo die App es schon zeigte (Rückgängig-Meldung, Fragen), nutzt sie jetzt diesen Baustein statt einer zweiten Fassung. Was die Web-App nicht braucht, steht mit Grund in `GESTALTUNG.md`.
+- Die Karte beim Verschieben wird angehoben (gedreht, tiefer Schatten) statt ausgeblendet: ausgeblendet las sie sich wie gesperrt.
+- CI-Läufe auf `main` werden nicht mehr von nachfolgenden abgebrochen (eigene Gruppe je Commit, auch ein wartender Lauf bleibt): sonst gibt es bei dichter Folge von Merges keinen vollständigen Nachweis für `main`.
+
 ## Ein Vorschlag je Ziel, Sperre nur für Inhalt außerhalb des Git-Verlaufs (05.12.2026, Karte 6D52838B)
 
 - Entscheidung:

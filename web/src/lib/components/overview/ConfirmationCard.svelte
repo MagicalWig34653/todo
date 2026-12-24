@@ -13,7 +13,7 @@
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Card } from '#lib/components/ui/card/index.js';
-	import OptionButtons from './OptionButtons.svelte';
+	import { Choices } from '#lib/components/ui/question/index.js';
 
 	/** Card of a confirmation request (ADR 0026): what would happen, two-step confirm for irreversible actions, outcome afterwards. */
 	interface Props {
@@ -124,7 +124,7 @@
 			<span class="min-w-0">{outcomeText(outcome)}</span>
 		</p>
 	{:else if step === 'ask'}
-		<OptionButtons
+		<Choices
 			class="gap-2"
 			disabled={busy}
 			items={[{ key: 'confirm', label: t(item.tool === 'connect_service' ? 'confirm.confirm.connect' : 'confirm.confirm'), primary: oneTap }, { key: 'reject', label: t('confirm.reject') }]}

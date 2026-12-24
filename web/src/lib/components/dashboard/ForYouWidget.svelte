@@ -7,7 +7,7 @@
 	import { settle, settleKey } from '#lib/settle.svelte.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { EmptyState } from '#lib/components/ui/empty-state/index.js';
-	import OptionButtons from '../overview/OptionButtons.svelte';
+	import { Choices } from '#lib/components/ui/question/index.js';
 	import Timestamp from '../Timestamp.svelte';
 
 	/**
@@ -41,7 +41,7 @@
 				{#if item.kind === 'question' && item.questionID}
 					{@const id = item.questionID}
 					{#if item.options.length > 0 && item.options.length <= 3}
-						<OptionButtons size="sm" items={item.options.map((o, i) => ({ key: o, label: o, primary: i === 0 }))} onpick={(o) => answer(id, o)} disabled={busy} label={t('cc.question.pick')} testid="dash-for-you-option" />
+						<Choices size="sm" items={item.options.map((o, i) => ({ key: o, label: o, primary: i === 0 }))} onpick={(o) => answer(id, o)} disabled={busy} label={t('cc.question.pick')} testid="dash-for-you-option" />
 					{/if}
 					<Button variant="ghost" size="sm" class="self-start" onclick={() => cardDetail.open({ type: 'question', id })}>{t('dash.forYou.open')}</Button>
 				{:else}

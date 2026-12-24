@@ -12,9 +12,8 @@
 	import ReviewActions from './ReviewActions.svelte';
 	import ReviewFiles from './ReviewFiles.svelte';
 	import { Badge } from '#lib/components/ui/badge/index.js';
-	import { Status } from '#lib/components/ui/status/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
-	import { Card } from '#lib/components/ui/card/index.js';
+	import { Question } from '#lib/components/ui/question/index.js';
 	import Markdown from '../card/Markdown.svelte';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 
@@ -61,20 +60,19 @@
 	});
 </script>
 
-<Card {hatched} class="flex flex-col gap-2 p-3 text-sm" data-testid="review" data-task-id={taskID}>
-	<div class="min-w-0">
-		<Status state="waiting" class="mb-1.5">{t('forYou.kind.review')}</Status>
-		{#if context}<p class="text-muted-foreground mb-0.5 text-xs">{context}</p>{/if}
-			{#if requestedBy}<p class="text-muted-foreground text-xs">{t('cc.review.title', { who: requestedBy })}</p>{/if}
-			<p class="text-muted-foreground text-xs"><Timestamp value={createdAt} label="time.requested" />{#if decidedAt}{' · '}<Timestamp value={decidedAt} label="time.decided" />{/if}</p>
-			{#if brainRecommended}<Badge variant="accent" class="my-1" data-testid="review-brain-badge">{t('cc.review.brain')}</Badge>{/if}
-			{#if variants.length > 0}<Badge variant="warning" class="my-1" data-testid="review-choice-badge">{t('cc.review.variants.badge')}</Badge>{/if}
-			{#if markdown}
-				<div data-testid="review-summary"><Markdown text={summary} /></div>
-			{:else}
-				<p class="break-words whitespace-pre-wrap" data-testid="review-summary">{summary}</p>
-			{/if}
-		</div>
+{#snippet head()}
+	{#if requestedBy}<p class="text-muted-foreground text-xs">{t('cc.review.title', { who: requestedBy })}</p>{/if}
+	<p class="text-muted-foreground text-xs"><Timestamp value={createdAt} label="time.requested" />{#if decidedAt}{' · '}<Timestamp value={decidedAt} label="time.decided" />{/if}</p>
+	{#if brainRecommended}<Badge variant="accent" class="my-1" data-testid="review-brain-badge">{t('cc.review.brain')}</Badge>{/if}
+	{#if variants.length > 0}<Badge variant="warning" class="my-1" data-testid="review-choice-badge">{t('cc.review.variants.badge')}</Badge>{/if}
+	{#if markdown}
+		<div data-testid="review-summary"><Markdown text={summary} /></div>
+	{:else}
+		<p class="break-words whitespace-pre-wrap" data-testid="review-summary">{summary}</p>
+	{/if}
+{/snippet}
+
+<Question kind={t('forYou.kind.review')} {context} {hatched} {head} class="gap-2 p-3" data-testid="review" data-task-id={taskID}>
 	{#if attachmentIDs?.length}
 		<ReviewFiles {taskID} ids={attachmentIDs} />
 	{/if}
@@ -87,4 +85,4 @@
 			<Button variant="ghost" size="sm" class="text-ui-accent-ink ml-auto max-sm:w-full max-sm:justify-between" data-testid="card-open" onclick={onopen}>{t('cc.card.open')}<ChevronRight class="size-4" aria-hidden="true" /></Button>
 		</div>
 	{/if}
-</Card>
+</Question>

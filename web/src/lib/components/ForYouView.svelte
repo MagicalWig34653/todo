@@ -34,7 +34,7 @@
 	import ChatForYou from './chat/ChatForYou.svelte';
 	import { EmptyState } from '#lib/components/ui/empty-state/index.js';
 	import QuestionAnswer from './overview/QuestionAnswer.svelte';
-	import OptionButtons from './overview/OptionButtons.svelte';
+	import { Choices } from '#lib/components/ui/question/index.js';
 	import ConfirmationCard from './overview/ConfirmationCard.svelte';
 	import DeletionBundleCard from './overview/DeletionBundleCard.svelte';
 	import { bundleOutcome, stillOpen, type Decision, type DecisionResult, type DeletionBundle } from '#lib/deletionBundles.js';
@@ -378,7 +378,7 @@
 				</form>
 				{#if item.kind === 'question' && item.questionID}<PhoneEntryButton variant="card" focus={{ kind: 'question', id: item.questionID }} />{/if}
 			{:else}
-				<OptionButtons
+				<Choices
 					class="gap-2"
 					items={item.actions.map((a, i) => ({ key: String(i), label: a.label, primary: i === 0 }))}
 					disabled={busy.has(item.id)}
