@@ -121,9 +121,12 @@ test('choose, crop and save with the keyboard alone; the picture replaces the in
 
 	await page.getByTestId('picture-change').focus();
 	await expect(page.getByTestId('picture-change')).toBeFocused();
-	const chooser = page.waitForEvent('filechooser');
-	await page.keyboard.press('Enter');
-	await (await chooser).setFiles({ name: 'rabe.png', mimeType: 'image/png', buffer: picture });
+	// Enter can arrive before the browser intercepts the file dialog; press again until the chooser is there.
+	await expect(async () => {
+		const chooser = page.waitForEvent('filechooser', { timeout: 3_000 });
+		await page.keyboard.press('Enter');
+		await (await chooser).setFiles({ name: 'rabe.png', mimeType: 'image/png', buffer: picture });
+	}).toPass({ timeout: 30_000 });
 	const frame = page.getByTestId('image-crop');
 	await expect(frame).toBeVisible();
 	await expect(frame.locator('img')).toHaveJSProperty('complete', true);
