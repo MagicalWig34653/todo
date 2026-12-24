@@ -55,7 +55,7 @@ final class ProfilePictureTests: AttachmentTestBase {
         let plain = [UInt8](try XCTUnwrap(ThumbnailRenderer.render(photo())))
         let exif = Array("Exif\0\0SECRET-GPS-PLACE".utf8)
         let segment: [UInt8] = [0xff, 0xe1, UInt8((exif.count + 2) >> 8), UInt8((exif.count + 2) & 255)] + exif
-        let tagged = Data(plain[0..<2] + segment + plain[2...])
+        let tagged = Data(Array(plain.prefix(2)) + segment + Array(plain.dropFirst(2)))
 
         let put = try await upload(t, tagged, token: a)
         XCTAssertEqual(put.status, .ok, String(decoding: put.body, as: UTF8.self))
