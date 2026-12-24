@@ -1,0 +1,41 @@
+[
+ {
+  "scheme": "light",
+  "width": 1280,
+  "visibleMs": 330,
+  "reads": 259,
+  "repeated": [
+   "62x /v1/tasks/ID/pipeline",
+   "62x /v1/tasks/ID/comments?thread=task",
+   "62x /v1/planning/tasks/ID"
+  ]
+ },
+ {
+  "scheme": "dark",
+  "width": 1280,
+  "visibleMs": 197,
+  "reads": 76,
+  "repeated": []
+ },
+ {
+  "scheme": "light",
+  "width": 390,
+  "visibleMs": 185,
+  "reads": 55,
+  "repeated": []
+ },
+ {
+  "scheme": "dark",
+  "width": 390,
+  "visibleMs": 251,
+  "reads": 55,
+  "repeated": []
+ },
+ {
+  "scheme": "light",
+  "width": 1280,
+  "visibleMs": 207,
+  "reads": 76,
+  "repeated": []
+ }
+]

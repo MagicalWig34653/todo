@@ -109,7 +109,34 @@ Echte PWA, Chromium auf dem Runner, ohne Netzwerkdrossel: sichtbarer Inhalt beim
 | Projekt, Board, 390 px, dunkel | 3,1 / 3,1 s, 21,6 MB | 0,9 / 0,4 s, 0,2 MB |
 | Karte, 200 Anhänge, 390 px, dunkel | 1,9 / 1,4 s, 30,9 MB | 1,5 / 0,5 s, 0,4 MB |
 
-Offen: Beim Öffnen einer Karte per Link werden Kontext und Anhänge weiterhin mehrfach geholt.
+Die Zeilen „Karte“ sind vom Stand vor der folgenden Nachbesserung.
+
+## Karte per Link: jede Anfrage einmal (24.12., f-f8720e5f)
+
+`web/e2e/card-open-requests.spec.ts` (Karte mit 200 Anhängen, kalt per Link, 1280 px, SQLite), Backend-Abbild gleich, nur die PWA getauscht:
+
+| | vorher (main ce7c7e1d) | nachher |
+|---|---|---|
+| Lesezugriffe beim Öffnen | 104 | 100 |
+| doppelt gelesen | Anhangliste, Etiketten, Geräte (je 2×) | nichts |
+| Karte und Anhänge sichtbar | 0,15 s | 0,15 s |
+| Testergebnis | rot | grün |
+
+Großes Projekt (1.500 Karten, Karte mit 200 Anhängen, MariaDB, 40 schreibende Agenten), Karte per Link bei 1280 px unter Last:
+sichtbar nach 0,28 s vorher, 0,33 s nachher (ein Lauf je Stand, Unterschied ist Streuung). Solange die Agenten auf der offenen Karte schreiben, lädt sie Verlauf,
+Ablauf und Planung live nach; das ist gewollt und zählt nicht als doppelt.
+
+### Warum die Karte oben mit 1,0 bis 1,6 s steht und hier mit 0,2 bis 0,3 s
+
+Die beiden Messungen sind nicht vergleichbar. „Seitenzeiten“ (1,0 bis 1,6 s, auch die Angabe „heute“ in der Karte) lief am 24.12. früh
+auf einem gemeinsam genutzten GitHub-Testrechner mit dem Stand aus PR #320. Die Messung hier lief auf dem Mac mit einem neueren Stand
+(`ce7c7e1d` und dieser Umbau) und eigenem Messskript. Beim Vergleich innerhalb eines Laufs ist die Zeit vorher und nachher praktisch gleich:
+Der Gewinn dieser Nachbesserung sind die entfallenen Doppelabfragen, nicht eine kürzere Zeit. Auf dem GitHub-Testrechner misst die CI mit
+dem neuen Stand 0,32 s (kleinerer Datenbestand: 40 Karten, SQLite).
+
+„Vorher“ heißt auf den Projekt- und Board-Bildern „vor dem ganzen Auftrag“, auf den Kartenbildern „vor dieser Nachbesserung“ (`ce7c7e1d`).
+
+Rohwerte: `card-link-pages-*.json`, `card-link-load-*.json` (je Stand ein Lauf).
 
 Vergleichsbilder: `docs/screenshots/0192c7e4/`. Deploy-Fälle: [deploy.md](deploy.md). Rote Tests: `red.txt`. `before*.json` sind
 frühere Werte vom Mac (colima, 2 Kerne).
