@@ -1550,3 +1550,8 @@ Die Fortschrittsstriche standen unten in „Details“ und am Handy hinter „We
 - Ausnahme zu „Kein Orange auf der Deploy-Seite“: Konflikt (Ausrufezeichen und das Wort) ist laut Karte orange, im hellen Design dunkler (`--conflict-text`).
 - Technisch entschieden: kein zweiter Schalter, sondern `ui/segmented` um Zeichen, Farbton und leere Plätze erweitert; Zeichen in `ui/dot-glyph` (7×7, wie Toddler-Katalog). Farben als `--action-*` in `tokens.css`.
 - Am Handy steht die gewählte Aktion klein unter dem Schieber (Vorschlag der Karte). Die Tabellenkarte schneidet nicht mehr ab, damit die Beschreibung am Zeichen sichtbar bleibt.
+
+## 23.12.2026: Kalender-Monat: Raster ab 1280 px, „heute“ im Blick (Karte 06072E95, f-51ea3e18)
+
+- Ab 1280 px Fensterbreite ist der Monat immer ein Raster; die Umschaltung auf Tageszeilen nach Spaltenbreite (unter 576 px) gilt nur darunter. Grund: Ein sichtbarer Rollbalken nahm dem Raster die 12 px Reserve.
+- Unter 1280 px rückt beim Öffnen des Monats und nach „Heute“ der heutige Tag ins Bild, sobald die Einträge geladen sind, und zeigt alle seine Einträge (nicht nur drei). Am Rechner bleibt die Seite stehen.
