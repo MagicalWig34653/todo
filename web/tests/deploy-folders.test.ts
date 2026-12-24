@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { actionSlots, buildTree, deletionGroups, folderPick, folderSlots, folderValue, localFolders, treeRows, type CompareFile, type FolderLeaf } from '../src/lib/deploy.js';
+import { actionSlots, startsOpen, buildTree, deletionGroups, folderPick, folderSlots, folderValue, localFolders, treeRows, type CompareFile, type FolderLeaf } from '../src/lib/deploy.js';
 
 const file = (serverPath: string, status: CompareFile['status'], extra: Partial<CompareFile> = {}): CompareFile => ({
 	path: serverPath, serverPath, status, ...(status === 'new' ? {} : { serverSize: 1000 }), ...(status === 'serverOnly' ? {} : { repoSize: 1000 }), ...extra
@@ -40,6 +40,27 @@ describe('folder rows', () => {
 		expect(folderPick(leaf('serverOnly'), 'delete')).toBe('delete');
 		expect(folderPick(leaf('new'), 'fetch')).toBeUndefined();
 		expect(folderPick(leaf('changed'), 'upload')).toBe('upload');
+	});
+
+	it('starts as the sketch does: only top folders with a decision are open', () => {
+		const files = [file('old/a.jpg', 'serverOnly'), file('old/js/b.js', 'serverOnly'), file('img/new.webp', 'new'), file('css/style.css', 'changed'), file('index.html', 'changed')];
+		const root = buildTree(files);
+		const open = (path: string) => {
+			const find = (dir: typeof root): typeof root | undefined => dir.path === path ? dir
+				: dir.children.flatMap((node) => (node.kind === 'dir' ? [find(node)] : [])).find((found) => found);
+			return startsOpen(find(root)!, root, localFolders(files), new Set(['css']));
+		};
+		expect(['old', 'old/js', 'img', 'css'].map(open)).toEqual([true, false, false, true]);
+		const lone = buildTree([file('public/a.txt', 'changed')]);
+		expect(startsOpen(lone.children[0] as typeof lone, lone, new Set(['public']), new Set())).toBe(true);
+	});
+
+	it('offers no key where the folder could change nothing', () => {
+		for (const leaves of [[leaf('conflict')], [leaf('serverOnly', 'skip', true)], []]) {
+			const [fetch, , write] = folderSlots(leaves, false);
+			expect([fetch, write]).toEqual([null, null]);
+		}
+		expect(folderSlots([leaf('conflict'), leaf('changed')], false).map((slot) => slot?.value ?? null)).toEqual(['fetch', 'skip', 'upload']);
 	});
 
 	it('presses no key for a mixed folder and lights the chosen signs', () => {

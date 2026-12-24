@@ -14,7 +14,7 @@ const sftpPort = process.env.E2E_FOLDERS_SFTP_PORT;
 const healthURL = process.env.E2E_FOLDERS_HEALTH_URL;
 const shots = process.env.E2E_FOLDERS_SHOTS;
 const expect = playwrightExpect.configure({ timeout: 30_000 });
-const WIDTHS = [1280, 390];
+const WIDTHS = [1280, 820, 390];
 const SCHEMES = ['light', 'dark'] as const;
 
 /** The server as rclone sees it (remote `e2e:` from the environment of the script). */
@@ -76,7 +76,28 @@ test('mark whole folders, confirm once, undo; more than 500 files in one click',
 	await expect(folder('css')).toContainText('2 Dateien · 1 Konflikt');
 	await expect(press('alte-seite', 'delete')).toBeVisible();
 	await expect(press('bilder', 'delete')).toHaveCount(0);
+	// It starts as the approved sketch does: only the top folders with a decision are open.
+	const expanded = (path: string) => folder(path).getByTestId('deploy-folder-toggle');
+	for (const path of ['alte-seite', 'css', 'js']) await expect(expanded(path)).toHaveAttribute('aria-expanded', 'true');
+	for (const path of ['alte-seite/bilder', 'alte-seite/js', 'bilder', 'aktion', 'logos']) await expect(expanded(path)).toHaveAttribute('aria-expanded', 'false');
+	// A folder with nothing but a conflict offers no key that would change nothing.
+	await expect(folder('js').getByRole('group')).toHaveCount(0);
+	await expect(folder('js')).toContainText('Konflikt: je Datei wählen');
 	await capture(page, 'vergleich', { entry: '#a', part: view });
+
+	// Mixed folders with an empty place (no fetch, no upload): no thumb anywhere.
+	await expanded('aktion').click();
+	await expanded('logos').click();
+	await file('aktion/flyer.webp').getByTestId('deploy-action-skip').click();
+	await file('logos/alt-1.png').getByTestId('deploy-action-fetch').click();
+	await expect(press('aktion', 'fetch')).toHaveCount(0);
+	await expect(press('logos', 'upload')).toHaveCount(0);
+	for (const path of ['aktion', 'logos']) await expect(folder(path).locator('.slide-thumb')).toHaveCount(0);
+	await capture(page, 'luecken', { part: view });
+	await press('aktion', 'skip').click();
+	await press('logos', 'skip').click();
+	await expanded('aktion').click();
+	await expanded('logos').click();
 
 	// Keyboard: close and open with Enter, then Tab to the slider of the folder and press Space on delete.
 	const toggle = folder('alte-seite').getByTestId('deploy-folder-toggle');
@@ -90,6 +111,7 @@ test('mark whole folders, confirm once, undo; more than 500 files in one click',
 	await expect(press('alte-seite', 'delete')).toBeFocused();
 	await page.keyboard.press('Space');
 	await expect(press('alte-seite', 'delete')).toHaveAttribute('aria-pressed', 'true');
+	await folder('alte-seite/js').getByTestId('deploy-folder-toggle').click();
 	await expect(file('alte-seite/js/jquery.js').getByTestId('deploy-action-delete')).toHaveAttribute('aria-pressed', 'true');
 	// What VoiceOver reads: a group named after the folder, keys that say they mean the whole folder.
 	const group = folder('alte-seite').getByRole('group', { name: 'Aktion für alte-seite/' });
@@ -103,6 +125,7 @@ test('mark whole folders, confirm once, undo; more than 500 files in one click',
 	await press('alte-seite', 'delete').click();
 
 	// Only the old site: everything else stays as it is.
+	await press('aktion', 'skip').click();
 	await press('bilder', 'skip').click();
 	await press('css', 'skip').click();
 	await file('index.html').getByTestId('deploy-action-skip').click();
@@ -111,6 +134,7 @@ test('mark whole folders, confirm once, undo; more than 500 files in one click',
 	await expect(approval.getByTestId('deploy-delete-folders')).toContainText('alte-seite/: 12 Dateien');
 	await expect(approval.getByTestId('deploy-delete-folders')).toContainText('1 geschützte Datei bleibt, der Ordner deshalb auch.');
 	await expect(confirm).toHaveText('12 Dateien löschen');
+	await expect(approval.getByTestId('deploy-approval-source')).toHaveCount(0);
 	await capture(page, 'rueckfrage', { entry: '#b', part: view });
 	expect(serverFiles()).toEqual(before);
 	await confirm.click();
@@ -131,6 +155,7 @@ test('mark whole folders, confirm once, undo; more than 500 files in one click',
 	await page.reload();
 	await expect(folder('bilder')).toBeVisible({ timeout: 90_000 });
 	await settled();
+	await press('aktion', 'skip').click();
 	await press('bilder', 'skip').click();
 	await file('index.html').getByTestId('deploy-action-skip').click();
 	await press('css', 'skip').click();
@@ -147,6 +172,7 @@ test('mark whole folders, confirm once, undo; more than 500 files in one click',
 	expect(serverText('css/styles.css')).toBe(conflictBefore);
 
 	// Fetch by folder: one click, one pull request.
+	await press('aktion', 'skip').click();
 	await press('alte-seite', 'fetch').click();
 	await file('index.html').getByTestId('deploy-action-skip').click();
 	await transfer.click();
@@ -171,8 +197,10 @@ test('mark whole folders, confirm once, undo; more than 500 files in one click',
 	await expect(folder('archiv')).toContainText('520 Dateien', { timeout: 120_000 });
 	await settled();
 	await expect(folder('archiv').getByTestId('deploy-folder-toggle')).toHaveAttribute('aria-expanded', 'false');
+	await press('aktion', 'skip').click();
 	await press('bilder', 'skip').click();
-	await press('css', 'skip').click();
+	// Only the conflict is left below css: no slider any more, the folder says to decide per file.
+	await expect(folder('css')).toContainText('Konflikt: je Datei wählen');
 	await file('index.html').getByTestId('deploy-action-skip').click();
 	await press('archiv', 'delete').click();
 	await transfer.click();

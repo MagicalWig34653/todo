@@ -895,7 +895,7 @@ export function treeRows(dir: TreeDir, isOpen: (dir: TreeDir) => boolean, depth 
 	return dir.children.flatMap((node) => [{ node, depth }, ...(node.kind === 'dir' && isOpen(node) ? treeRows(node, isOpen, depth + 1) : [])]);
 }
 
-const foldersAbove = (path: string): string[] => path.split('/').slice(0, -1).map((_, index, parts) => parts.slice(0, index + 1).join('/'));
+export const foldersAbove = (path: string): string[] => path.split('/').slice(0, -1).map((_, index, parts) => parts.slice(0, index + 1).join('/'));
 
 /** Folders that exist locally: some file below them is in the repository, whatever the view currently shows. */
 export function localFolders(files: CompareFile[]): Set<string> {
@@ -916,9 +916,21 @@ export interface FolderLeaf {
 	slots: [ActionSlot | null, ActionSlot, ActionSlot | null];
 }
 
+/**
+ * Only the folders that ask for a decision start open: a top folder that is gone locally or holds a conflict, up to 20 files.
+ * Nested folders start closed. A lone folder, at the top or inside another, opens so no chain of single keys leads to the files.
+ */
+export function startsOpen(dir: TreeDir, root: TreeDir, local: Set<string>, conflicts: Set<string>): boolean {
+	const top = !dir.path.includes('/');
+	const lone = (node: TreeDir) => node.children.length === 1 && node.children[0].kind === 'dir';
+	if (lone(dir) || (top && root.children.length === 1)) return true;
+	return top && dir.total <= 20 && (!local.has(dir.path) || conflicts.has(dir.path));
+}
+
 /** The places of a folder slider; the trash only for a folder that does not exist locally. */
 export function folderSlots(leaves: FolderLeaf[], onlyServer: boolean): [ActionSlot | null, ActionSlot, ActionSlot | null] {
-	const open = leaves.filter((leaf) => !leaf.held);
+	// Only files a folder can decide: a key that would change nothing is not offered.
+	const open = leaves.filter((leaf) => !leaf.held && leaf.state !== 'conflict');
 	const offered = (value: FileAction) => open.flatMap((leaf) => leaf.slots).find((slot) => slot?.value === value) ?? null;
 	const fetch = offered('fetch');
 	return [

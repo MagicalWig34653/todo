@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { devices, expect, test, type Page } from './support/systemprotokolle';
+import { devices, expect, test, type Page, type Locator } from './support/systemprotokolle';
 import { installMocks, setMocks } from './support/fetchMock.js';
 import { signedInPage } from './support/session.js';
 import { waitForStableVisuals } from './support/visuals';
@@ -247,6 +247,14 @@ const shot = async (name: string, scheme: string) => {
 	await page.screenshot({ path: join(SHOTS, `${name}-375-${scheme === 'light' ? 'hell' : 'dunkel'}.png`) });
 };
 
+/** The deploy comparison starts with its folders closed (card 95F4A4B2): open them until a file row shows. */
+async function openFirstFile(view: Locator) {
+	const file = view.getByTestId('deploy-sync-file').first();
+	const closed = view.locator('[data-testid="deploy-folder-toggle"][aria-expanded="false"]').first();
+	await expect(file.or(closed).first()).toBeVisible({ timeout: 20_000 });
+	while (!(await file.isVisible())) await closed.click();
+}
+
 for (const scheme of ['light', 'dark'] as const) {
 	for (const card of ['nachbau', 'c13c4a58'] as const) {
 		test(`375 px ${scheme}: card window of ${card}, all tabs`, async () => {
@@ -306,7 +314,7 @@ for (const scheme of ['light', 'dark'] as const) {
 		await setMocks(page, deployMocks());
 		await page.reload();
 		const view = page.getByTestId('deploy-tab');
-		await expect(view.getByTestId('deploy-sync-file').first()).toBeVisible({ timeout: 20_000 });
+		await openFirstFile(view);
 		await shot('deploy-vergleich', scheme);
 		await expectNoSidewaysScroll('deploy comparison, 335 files');
 
@@ -361,7 +369,7 @@ test('375 px: every text field has at least 16 px, so iOS does not zoom in and p
 	await page.goto(`/project/${ids.project}/deploy`);
 	await setMocks(page, deployMocks());
 	await page.reload();
-	await expect(page.getByTestId('deploy-sync-file').first()).toBeVisible({ timeout: 20_000 });
+	await openFirstFile(page.getByTestId('deploy-tab'));
 	await expectNoZoomingFields('deploy comparison');
 });
 

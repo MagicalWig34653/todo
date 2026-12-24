@@ -11,7 +11,7 @@
 	import { t, type MessageKey } from '#lib/i18n/index.js';
 	import {
 		blockerText, reproposeRef, canApprove, changedAnywayText, compareChoice, deployErrorText, endpointLabel, isDecidable, isFirstUploadLock, isOpenPlan, isWritable, pendingLockText, planSource, transferFailureText,
-		type CompareFile, type DeployPartialUpload, type DeployCompareResult, type DeployGitHubInfo, type DeployPlan, type DeployTarget, takesBack, differenceBars, shownState, actionSlots, buildTree, treeRows, localFolders, folderSlots, folderValue, folderPick, deletionGroups,
+		type CompareFile, type DeployPartialUpload, type DeployCompareResult, type DeployGitHubInfo, type DeployPlan, type DeployTarget, takesBack, differenceBars, shownState, actionSlots, buildTree, treeRows, localFolders, foldersAbove, startsOpen, folderSlots, folderValue, folderPick, deletionGroups,
 		type ActionSlot, type DifferenceKind, type FileAction as Action, type FolderLeaf, type TreeDir } from '#lib/deploy.js';
 	import { cardDetail } from '#lib/cardDetail.svelte.js';
 	import { branchPullable, fetchToBranch, type BranchOutcome } from '#lib/deployBranch.js';
@@ -144,9 +144,9 @@
 	const tree = $derived(buildTree(visible));
 	const hasFolders = $derived(tree.children.some((node) => node.kind === 'dir'));
 	const local = $derived(localFolders(files));
-	/** Small folders start open, a search opens what it found. */
-	// A folder that holds nothing but one folder opens too, so no chain of single keys leads to the first files.
-	const isOpen = (dir: TreeDir) => openFolders[dir.path] ?? (query.trim() !== '' || dir.total <= 20 || (dir.children.length === 1 && dir.children[0].kind === 'dir'));
+	/** As the approved sketch starts: see startsOpen. A search opens what it found. */
+	const conflictFolders = $derived(new Set(files.filter((file) => stateOf(file) === 'conflict').flatMap((file) => foldersAbove(file.serverPath || file.path))));
+	const isOpen = (dir: TreeDir) => openFolders[dir.path] ?? (query.trim() !== '' || startsOpen(dir, tree, local, conflictFolders));
 	const rows = $derived(treeRows(tree, isOpen));
 	const filesBelow = (dir: TreeDir): CompareFile[] =>
 		dir.children.flatMap((node) => (node.kind === 'dir' ? filesBelow(node) : [byKey.get(node.path)!]));
@@ -283,7 +283,6 @@
 			verificationStale = false;
 			opened = '';
 			actions = {};
-			openFolders = {};
 			partial = {};
 			sections = {};
 			limit = 60;
@@ -678,7 +677,7 @@
 	{@const chosen = folderValue(leaves, slots)}
 	<div role="row" class="files-grid bg-muted/40 grid items-center gap-x-2 border-b px-3 py-2 last:rounded-b-[inherit] last:border-b-0 sm:gap-x-4" data-testid="deploy-sync-folder" data-path={dir.path}>
 		<div role="cell" class="file-local tree-indent flex min-w-0 items-center gap-1 sm:gap-2" style:--depth={depth}>
-			<Button variant="ghost" size="icon-sm" class="w-7 shrink-0 max-sm:w-6 pointer-coarse:h-11" aria-expanded={open} data-testid="deploy-folder-toggle"
+			<Button variant="ghost" size="icon-sm" class="w-7 shrink-0 pointer-coarse:h-11" aria-expanded={open} data-testid="deploy-folder-toggle"
 				aria-label={t(open ? 'deploy.variant.folder.close' : 'deploy.variant.folder.open', { name: dir.path })}
 				onclick={() => (openFolders[dir.path] = !open)}>
 				<ChevronRight class={['size-4 transition-transform motion-reduce:transition-none', open && 'rotate-90']} aria-hidden="true" />
@@ -698,8 +697,12 @@
 						label: t('deploy.variant.folder.tip', { action: t(slot.label) }), testid: `deploy-folder-${slot.value}` })}
 					onchange={(next: Action | undefined) => next && chooseFolder(leaves, next)} />
 				<p class="text-muted-foreground mt-1.5 text-center text-xs sm:hidden" aria-hidden="true">{t(!chosen.value ? 'deploy.variant.folder.mixed' : chosen.value === 'skip' ? 'deploy.variant.skip' : `deploy.variant.${chosen.value}`)}</p>
+			{:else if conflicted}
+				<span class="text-muted-foreground block max-w-36 text-center text-xs" data-testid="deploy-folder-note">{t('deploy.variant.folder.chooseEach')}</span>
+			{:else if held && leaves.every((leaf) => leaf.held)}
+				<span class="text-muted-foreground block max-w-36 text-center text-xs" data-testid="deploy-folder-note">{t('deploy.variant.folder.staysOnServer')}</span>
 			{:else}
-				<span class="text-muted-foreground text-xs">—</span>
+				<span class="text-muted-foreground text-xs">{leaves.length ? t('deploy.variant.skip') : '—'}</span>
 			{/if}
 		</div>
 		<div role="cell" class="file-server text-muted-foreground hidden min-w-0 text-right text-xs tabular-nums sm:block">
@@ -740,7 +743,7 @@
 				{/each}
 			</ul>
 		{/if}
-		<p class="text-muted-foreground text-sm">{t('deploy.variant.backup')}</p>
+		{#if !onlyDeletes}<p class="text-muted-foreground text-sm">{t('deploy.variant.backup')}</p>{/if}
 		{#if reapplying}
 			<p class="text-destructive text-sm">{t('deploy.variant.restoreWarning')}</p>
 		{/if}
@@ -751,7 +754,8 @@
 			<p class="text-muted-foreground text-sm">{t(plan.requestedBy ? 'deploy.plans.requestedBy' : 'deploy.plans.createdBy', { name: (plan.requestedBy ?? plan.createdBy)! })}</p>
 		{/if}
 		{#if origin}
-			<p class="text-muted-foreground text-sm [overflow-wrap:anywhere]" data-testid="deploy-approval-source">{origin.text}</p>
+			<!-- A pure delete takes nothing from GitHub; only the branch warning still matters. -->
+			{#if !onlyDeletes}<p class="text-muted-foreground text-sm [overflow-wrap:anywhere]" data-testid="deploy-approval-source">{origin.text}</p>{/if}
 			{#if origin.warning && plan.source}
 				<p class="text-warning text-sm">{t('deploy.plans.source.notDefault', { branch: plan.source.defaultBranch })}</p>
 			{/if}
@@ -799,7 +803,7 @@
 				{t(asked.draft ? 'common.cancel' : asked.own ? 'deploy.plans.withdraw' : 'deploy.plans.reject')}</Button>
 			{#if mayConfirm}
 				<Button variant={red ? 'destructive' : 'default'} disabled={transferring || (plan.blocked && !asked.overwrite)}
-					class={['h-auto min-h-9 max-w-full whitespace-normal px-3 py-2 [overflow-wrap:anywhere]', red && warningButton]} data-testid="deploy-approval-confirm" onclick={() => void settleApproval('approve')}>
+					class={['h-auto min-h-9 max-w-full whitespace-normal px-3 py-2 [overflow-wrap:anywhere]', red && !plan.summary.delete && warningButton]} data-testid="deploy-approval-confirm" onclick={() => void settleApproval('approve')}>
 					{transferring ? t('deploy.variant.busy') : onlyDeletes ? t(plan.summary.delete === 1 ? 'deploy.variant.folder.confirmOne' : 'deploy.variant.folder.confirm', { n: plan.summary.delete }) : undoing ? t(reapplying ? 'deploy.variant.approveReapply' : 'deploy.variant.approveUndo', { target: plan.targetName })
 						: t('deploy.variant.approve', { changes: changes(plan.files.length), target: plan.targetName })}
 				</Button>
@@ -939,7 +943,7 @@
 		{#if comparison}
 			<Card class="sticky top-12 z-10 flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2.5 sm:static sm:px-4" data-testid="deploy-action-bar">
 				<div class="text-muted-foreground flex min-w-0 flex-1 flex-wrap gap-x-3 gap-y-1 text-sm">
-					<span>{t('deploy.variant.uploadCount', { n: uploads.length })}</span>
+					{#if uploads.length || !count}<span>{t('deploy.variant.uploadCount', { n: uploads.length })}</span>{/if}
 					{#if deletes.length}<span class="text-destructive">{t('deploy.variant.deleteCount', { n: deletes.length })}</span>{/if}
 					{#if fetches.length}<span>{t('deploy.variant.fetchCount', { n: fetches.length })}</span>{/if}
 					{#if conflicts}<span class="text-warning">{t(conflicts === 1 ? 'deploy.variant.conflictOne' : 'deploy.variant.conflicts', { n: conflicts })}</span>{/if}
@@ -948,7 +952,7 @@
 				</div>
 				{#if canDeploy || fetches.length}
 					<Button bind:ref={mainButton} variant={prodWrite ? 'destructive' : 'default'} disabled={!count || busy || loading || !!compareError || !!missingPath || verificationStale}
-						class={['max-sm:w-full h-auto min-h-10 whitespace-normal [overflow-wrap:anywhere]', prodWrite && warningButton]} data-testid="deploy-transfer" onclick={() => void transfer()}>
+						class={['max-sm:w-full h-auto min-h-10 max-w-full shrink whitespace-normal [overflow-wrap:anywhere]', prodWrite && warningButton]} data-testid="deploy-transfer" onclick={() => void transfer()}>
 						{#if fetchOnly}<ArrowLeft aria-hidden="true" class="hidden min-[360px]:inline-block" />{:else}<ArrowRight aria-hidden="true" class="hidden min-[360px]:inline-block" />{/if}{transferring ? t(fetchOnly ? 'deploy.branch.running' : 'deploy.variant.busy') : transferLabel}
 					</Button>
 				{/if}
@@ -1003,7 +1007,7 @@
 					<div role="row" class={['files-grid grid items-center gap-x-2 gap-y-1 border-b px-3 py-2.5 last:rounded-b-[inherit] last:border-b-0 sm:gap-x-4', opened === key(file) && 'bg-hover']}
 						data-testid="deploy-sync-file" data-path={file.path} data-status={file.status}>
 						<div role="cell" class="file-local tree-indent flex min-w-0 items-start gap-1 sm:gap-2" style:--depth={row.depth}>
-							{#if hasFolders}<span class="w-7 shrink-0 max-sm:w-6" aria-hidden="true"></span>{/if}
+							{#if hasFolders}<span class="w-7 shrink-0" aria-hidden="true"></span>{/if}
 							<div class="min-w-0">
 							<DeployFileStatus plain status={shownState(file, !!prOf(file))} />
 							{#if !file.held}
@@ -1025,12 +1029,22 @@
 							{#if prRef(file)}{@const pr = prRef(file)!}<p class="text-foreground text-xs font-medium" data-testid="deploy-in-pr">{#if pr.url}<a class="underline underline-offset-2" href={pr.url} target="_blank" rel="noopener noreferrer">{t('deploy.variant.inPr', { n: pr.number })}</a>{:else}{t('deploy.variant.inPr', { n: pr.number })}{/if}</p>{/if}
 							<DeployTakenOver number={file.takenOverIn} />
 							{#if prOf(file) && action(file) === 'fetch'}<p class="text-muted-foreground text-xs" data-testid="deploy-fetch-again-note">{t('deploy.variant.fetchAgainNote', { n: prOf(file)! })}</p>{/if}
+							<!-- A phone shows the size only; a conflict shows both sides, their dates decide. -->
+							{#if state !== 'conflict' && (file.repoSize ?? file.serverSize) != null}
+								<p class="text-muted-foreground text-xs tabular-nums sm:hidden" data-testid="deploy-phone-size">{fmtSize((file.repoSize ?? file.serverSize)!)}</p>
+							{/if}
 							{#if file.status !== 'serverOnly'}
-								<p class="text-muted-foreground mt-1 text-xs tabular-nums">
+								<p class={['text-muted-foreground mt-1 text-xs tabular-nums', state !== 'conflict' && 'max-sm:hidden']}>
 									<span class="block sm:hidden">{t('deploy.variant.local', { ref: source?.ref ?? '–' })}</span>
 									{file.repoSize == null ? t('deploy.variant.absent') : fmtSize(file.repoSize)}
 									{#if file.repoModified}{' · '}{t('deploy.variant.localChanged', { date: fmtDate(file.repoModified) })}
 									{:else if source?.committedAt && file.repoSize != null}{' · '}{t('deploy.variant.snapshotDate', { date: fmtDate(source.committedAt) })}{/if}
+								</p>
+							{/if}
+							{#if state === 'conflict'}
+								<p class="text-muted-foreground mt-1 text-xs tabular-nums sm:hidden" data-testid="deploy-phone-server">
+									<span class="block">{t('deploy.variant.server', { target: target.name })}</span>
+									{file.serverSize == null ? t('deploy.variant.absent') : fmtSize(file.serverSize)}{#if file.serverModified}{' · '}{fmtDate(file.serverModified)}{/if}
 								</p>
 							{/if}
 							</div>
@@ -1049,14 +1063,14 @@
 							{/if}
 						</div>
 						<!-- A phone hides the server column as approved; a conflict keeps it, its date decides. -->
-						<div role="cell" class={['file-server min-w-0 sm:text-right', state !== 'conflict' && 'max-sm:hidden']}>
+						<div role="cell" class="file-server min-w-0 text-right max-sm:hidden">
 							{#if file.serverSize != null}
 								<p class="text-muted-foreground text-xs tabular-nums">
-									<span class="block sm:hidden">{t('deploy.variant.server', { target: target.name })}</span>{fmtSize(file.serverSize)}
+									{fmtSize(file.serverSize)}
 									{#if file.serverModified}{' · '}{fmtDate(file.serverModified)}{/if}
 								</p>
 							{:else}
-								<p class="text-muted-foreground text-xs"><span class="block sm:hidden">{t('deploy.variant.server', { target: target.name })}</span>{t('deploy.variant.absent')}</p>
+								<p class="text-muted-foreground text-xs">{t('deploy.variant.absent')}</p>
 							{/if}
 						</div>
 					</div>
