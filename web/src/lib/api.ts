@@ -122,12 +122,15 @@ export interface BoardColumn {
 	position: number;
 	version?: number | null;
 	tasks: Task[];
+	/** With `doneLimit`: all finished cards of the column, also those not sent. */
+	doneTotal?: number | null;
 }
 export interface BoardResponse {
 	projectID: string;
 	mode: 'status' | 'columns';
 	columns: BoardColumn[];
 	unassigned: Task[];
+	unassignedDoneTotal?: number | null;
 }
 export type ProjectMode = 'classic' | 'management';
 /** contracts/project-state.yaml */
@@ -1776,9 +1779,9 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 		feed: (params: { projectID?: string; before?: string | null; limit?: number } = {}) =>
 			request<FeedPage>('GET', `/activity${query({ projectID: params.projectID, before: params.before, limit: params.limit })}`),
 
-		/** `compact`: without descriptions; `doneLimit`: of the finished cards only the last changed ones (openapi 0.3.0, ignored by older servers). */
-		listTasks: (projectID?: string, includeLabels = false, lean: { compact?: boolean; doneLimit?: number } = {}) =>
-			request<Task[]>('GET', `/tasks${query({ projectID, includeLabels: includeLabels ? 'true' : undefined, compact: lean.compact ? 'true' : undefined, doneLimit: lean.doneLimit })}`),
+		/** `compact`: without descriptions, with `excerpt` their first 200 characters; `doneLimit`: of the finished cards only the last changed ones (openapi 0.3.0, ignored by older servers). */
+		listTasks: (projectID?: string, includeLabels = false, lean: { compact?: boolean; excerpt?: boolean; doneLimit?: number } = {}) =>
+			request<Task[]>('GET', `/tasks${query({ projectID, includeLabels: includeLabels ? 'true' : undefined, compact: lean.compact ? 'true' : undefined, excerpt: lean.excerpt ? 'true' : undefined, doneLimit: lean.doneLimit })}`),
 		createTask: (projectID: string, title: string, extra: { description?: string; columnID?: string | null } = {}) =>
 			request<Task>('POST', '/tasks', { projectID, title, ...extra }),
 		updateTask: (
@@ -1801,8 +1804,8 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 		deleteTask: (id: string) => request<void>('DELETE', `/tasks/${id}`),
 
 		// Project columns and board (contracts/project-columns.yaml)
-		/** Without descriptions: every reader takes them from the card list of the project (`withDescriptions`). */
-		projectBoard: (projectID: string) => request<BoardResponse>('GET', `/projects/${projectID}/board?compact=true`),
+		/** Without descriptions: board cards show none, the card itself loads its own. */
+		projectBoard: (projectID: string, doneLimit?: number) => request<BoardResponse>('GET', `/projects/${projectID}/board${query({ compact: 'true', doneLimit })}`),
 		createColumn: (projectID: string, body: { name: string; color?: string; isDone?: boolean; index?: number }) =>
 			request<ProjectColumn>('POST', `/projects/${projectID}/columns`, body),
 		applyColumnTemplate: (projectID: string, source: string) =>

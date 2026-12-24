@@ -15,6 +15,8 @@ let package = Package(
         .package(url: "https://github.com/apple/swift-nio.git", from: "2.80.0"),
         .package(url: "https://github.com/apple/swift-nio-ssl.git", from: "2.37.6"),
         .package(url: "https://github.com/swift-server/webauthn-swift.git", from: "1.0.0-beta.1"),
+        // WebP decoder for preview images (libwebp, BSD-3-Clause; licenses/libwebp).
+        .package(url: "https://github.com/SDWebImage/libwebp-Xcode.git", from: "1.5.0"),
     ],
     targets: [
         // Attachment preview images (vendored stb, public domain; licenses/stb).
@@ -24,6 +26,7 @@ let package = Package(
         .target(name: "TodoKit", dependencies: [
             "CGzip",
             "CThumbnail",
+            .product(name: "libwebp", package: "libwebp-Xcode"),
             .product(name: "Vapor", package: "vapor"),
             .product(name: "Fluent", package: "fluent"),
             .product(name: "FluentMySQLDriver", package: "fluent-mysql-driver"),

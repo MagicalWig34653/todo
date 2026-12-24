@@ -1,16 +1,15 @@
 # Vier Deploy-Fälle (Karte 0192C7E4)
 
-GitHub-Actions-Lauf 51412366377 (23.12.2026, grün), MariaDB 12.3, Wegwerf-Container. Alt: `sha-bf7d654`. Neu: Image aus Commit
-`ff9a31fc`. Geprüft ist das Backend-Image mit seinen Umgebungsvariablen, so wie die Stack-Datei es startet.
+GitHub-Actions-Lauf 51492328055 (24.12.2026, grün) in einem Wegwerf-Swarm mit einem Knoten, MariaDB 12.3, mit den echten Skripten
+`deploy/swarm/setup.sh`, `settings.sh` und `update.sh`. Alt: `sha-bf7d654`, neu: `sha-703bd8f` (veröffentlichte Images).
 
-| Fall | Ergebnis |
-|---|---|
-| Neuinstallation | bereit, `/v1/projects` 200, 32 Datenbankverbindungen |
-| Einstellung ändern (`DB_CONNECTIONS=4`) | bereit, `/v1/projects` 200, 4 Datenbankverbindungen |
-| Update vom alten Image | Projekt vorher angelegt (201), nach dem Update bereit und noch da |
-| Rollback auf das alte Image, Datenbank schon migriert | bereit, Daten da, neues Projekt anlegbar (201) |
+| Fall | Ablauf | Ergebnis |
+|---|---|---|
+| Neuinstallation | `setup.sh --answers-file … --non-interactive` | bereit, Projekt angelegt (201) |
+| Einstellung ändern | `settings.sh --set DB_CONNECTIONS=4`, dann `update.sh --force` | bereit, Projekt noch da, 4 Datenbankverbindungen offen |
+| Update vom alten Stand | alte Skripte installieren, neue `update.sh --tag` | `sha-bf7d654` -> `sha-703bd8f`, bereit, Projekt noch da |
+| Rollback auf das alte Image, Datenbank schon migriert | `update.sh --tag sha-bf7d654` | bereit, Daten da, neues Projekt anlegbar (201) |
 
-Stack-Datei selbst (lokal, `docker compose config` mit Platzhaltern für die Pflichtwerte): `deploy/swarm/stack.yaml` allein und
-zusammen mit `stack.pinned.yaml` wird gerendert; ohne Wert steht `DB_CONNECTIONS` leer (Standard 32), mit 4 steht in jedem
-Backend-Dienst 4. Nicht geprüft: `docker stack deploy` in einem Swarm. `deploy/swarm/config-extra.tsv` prüft CI
-(`SettingsRegistryTSVTests`, `test-settings.sh`). Kein Server-Deploy.
+Die Verbindungszahl zählt offene Verbindungen; der Pool öffnet sie erst bei Bedarf (auch bei der Neuinstallation 4), sie belegt
+also nicht allein die Grenze. Dabei gefunden und behoben: `update.sh` fragte nach dem Rollout `/health/ready` ohne Zeitlimit und
+blieb hängen, wenn die öffentliche Adresse nicht antwortet. Kein Server-Deploy.

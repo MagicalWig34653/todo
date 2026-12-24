@@ -80,6 +80,14 @@
 - Offen: `GET /v1/planning/unscheduled` (Kalenderleiste) fragt weiter je Karte; eigener Auftrag.
 - Messung mit MariaDB und 2600 Karten: `docs/belege/today-queries/messung.md` („Heute“ 9,6 s vorher, 0,1 s nachher). `scripts/perf-e2e.py` misst die Endpunkte mit eigenen Grenzen; einen CI-Lauf dafür gibt es noch nicht (offen in Karte `0192C7E4`), die Abfragezahl prüft die CI über `PlanningQueryCountTests`.
 
+## 24.12.2026: Schnellerer Server, Nacharbeit der Abnahme (Karte `0192C7E4`, f-a3a0b527, PR #320; kein Deploy)
+
+- Die Projektseite holt Liste und Board schlank (`compact=true`, Liste mit `excerpt=true` = erste 200 Zeichen, `doneLimit=50`,
+  `web/src/lib/projectLoad.ts`). Ältere erledigte Karten kommen über „N weitere erledigte anzeigen“, beim Filter „Meine“ und vor
+  dem Verschieben in eine Spalte, der welche fehlen. Kopfzeile und Spaltenzähler rechnen sie mit.
+- WebP-Anhänge bekommen Vorschaubilder (libwebp, `licenses/libwebp`).
+- Offen: Leseziele unter Last (Board, Liste, Übersichten), Frage zur Folgekarte liegt beim Brain.
+
 ## 23.12.2026: Schnellerer Server, Schritt 2: Schranke und Nacharbeit (Karte `0192C7E4`, f-a3a0b527, PR #302; kein Deploy)
 
 - JSON wird mit gzip-Stufe 1 gepackt (Modul `CGzip`), das schlanke Board liest verborgene erledigte Karten nicht mehr ganz, die Bilderleiste einer Karte lädt Vorschaubilder statt Originale.

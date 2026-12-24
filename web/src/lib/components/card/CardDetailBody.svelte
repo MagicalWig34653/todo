@@ -122,6 +122,8 @@
 			next ??= await fetchCard(c);
 			if (my !== seq) return;
 			rememberView(cardKeyOf(c), next, stamp);
+			// The tiles start from this list instead of waiting for their own read.
+			if (next.ctx && next.attachments.length) rememberView(`attachments:${next.ctx.task.id}`, next.attachments, stamp);
 			kept = false;
 			// Assign only on a real change: an identical live refresh must not re-render fields people are typing into.
 			if (JSON.stringify(next) !== JSON.stringify(untrack(() => data))) data = next;
@@ -141,9 +143,10 @@
 			kept = false;
 		}
 	}
+	/** Primitive on purpose: the card is read once per card, not once per new object for the same one. */
+	const cardKey = $derived(`${card.type}:${card.id}`);
 	$effect(() => {
-		void card.type;
-		void card.id;
+		void cardKey;
 		data = untrack(() => seenView<LoadedCard>(cardKeyOf(card))) ?? null;
 		kept = untrack(() => data) !== null;
 		error = null;
@@ -155,8 +158,7 @@
 		untrack(() => void load());
 	});
 	onMount(() => startLiveRefresh(() => load()));
-	/** A message of a refused action belongs to its card. Primitive on purpose: a reload must not remove it (card DA09D11A). */
-	const cardKey = $derived(`${card.type}:${card.id}`);
+	/** A message of a refused action belongs to its card; a reload must not remove it (card DA09D11A). */
 	$effect(() => {
 		void cardKey;
 		untrack(() => notice.clear());

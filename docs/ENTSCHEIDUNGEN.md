@@ -1501,6 +1501,14 @@ Die Fortschrittsstriche standen unten in „Details“ und am Handy hinter „We
   derzeit kein Image mehr heraus, auch kein Fehler-Fix. Obergrenzen senken, sobald ein Endpunkt schneller ist.
 - gzip-Stufe 1 statt 6: bei 1,9 MB JSON 7 statt 35 ms, 349 statt 243 kB.
 
+## 24.12.2026: Projektseite lädt nur die letzten erledigten Karten; WebP über libwebp (Karte 0192C7E4, f-a3a0b527)
+
+- Liste und Board der Projektseite nutzen `doneLimit=50`; die Liste dazu `compact=true&excerpt=true` für die zwei Vorschauzeilen.
+  Board-Karten zeigen keine Beschreibung, `withDescriptions` entfällt. Wird die volle Spalte gebraucht (Verschieben, Filter
+  „Meine“), lädt die Seite alles, weil die Position beim Verschieben alle Karten zählt.
+- WebP wird mit libwebp dekodiert (SwiftPM `SDWebImage/libwebp-Xcode`, BSD-3), Verkleinern und JPEG wie bisher mit stb.
+  Ein eigener Decoder-Bestand im Repository oder eine Systembibliothek wäre mehr Pflege. EXIF-Drehung in WebP wird nicht gelesen.
+
 ## 23.12.2026: Auslieferung, Verbindungen und schlanke Listen (Karte 0192C7E4, f-a3a0b527)
 
 - `DB_CONNECTIONS` (Vorgabe 32 je Replikat, auf die Event-Loops verteilt, mindestens 1 je Loop). Vorher 1 je Loop (Fluent-Standard). Grund: 3 Replikate × 32 = 96 liegt unter `max_connections` 151.

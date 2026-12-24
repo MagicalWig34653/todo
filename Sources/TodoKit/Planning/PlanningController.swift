@@ -59,6 +59,8 @@ struct UpdateProjectRequest: Content {
 /// Optional narrowing of task lists and boards (card 0192C7E4). Without parameters the answers are unchanged.
 struct TaskPage: Sendable {
     var compact = false
+    /// With `compact`: keep the first characters of each description for the preview line of a list.
+    var excerpt = false
     /// Show only this many finished tasks (last changed first); the others are counted.
     var doneLimit: Int?
     var status: String?
@@ -76,6 +78,10 @@ struct TaskPage: Sendable {
         if let raw = req.query[String.self, at: "compact"] {
             guard raw == "true" || raw == "false" else { throw Abort(.badRequest, reason: "invalid_compact") }
             compact = raw == "true"
+        }
+        if let raw = req.query[String.self, at: "excerpt"] {
+            guard raw == "true" || raw == "false" else { throw Abort(.badRequest, reason: "invalid_excerpt") }
+            excerpt = raw == "true"
         }
         doneLimit = try int("doneLimit", 0...500)
         limit = try int("limit", 1...500)
@@ -122,12 +128,14 @@ struct TaskDTO: Content {
     /// Only set by the task list with `orphaned=true|false`: claim in progress without a sign of life for over 24 hours.
     var orphaned: Bool?
 
-    /// `compact` (lists and boards) leaves the description empty; the card itself carries it.
-    init(_ t: TodoTask, compact: Bool = false) throws {
+    static let excerptLength = 200
+
+    /// `compact` (lists and boards) leaves the description empty, or cuts it with `excerpt`; the card itself carries it.
+    init(_ t: TodoTask, compact: Bool = false, excerpt: Bool = false) throws {
         id = try t.requireID()
         projectID = t.projectID
         title = t.title
-        description = compact ? "" : t.details
+        description = compact ? (excerpt ? String(t.details.prefix(Self.excerptLength)) : "") : t.details
         status = t.status
         version = t.version
         createdVia = t.createdVia; createdViaConnectionID = t.createdViaConnectionID; createdViaName = t.createdViaName
@@ -508,7 +516,7 @@ struct PlanningController: RouteCollection {
             for row in try await TaskPlanning.query(on: db).filter(\.$id ~~ chunk).all() { planning[try row.requireID()] = row }
         }
         let dtos = try tasks.map {
-            var dto = try TaskDTO($0, compact: page.compact)
+            var dto = try TaskDTO($0, compact: page.compact, excerpt: page.excerpt)
             dto.planning = TaskPlanningSummary(planning[dto.id])
             if let orphanedIDs { dto.orphaned = orphanedIDs.contains(dto.id) }
             return dto

@@ -514,7 +514,8 @@ paths:
         - Planning
       description: Unpaginated, ordered by createdAt then id. A valid projectID filters results after
         visibility validation. An invalid UUID query value is ignored by the current backend. 0.3.0 (card 0192C7E4,
-        additive, all optional) - compact=true sends description as an empty string (read the card for it);
+        additive, all optional) - compact=true sends description as an empty string (read the card for it),
+        with excerpt=true instead its first 200 characters;
         doneLimit=N keeps only the N last changed finished tasks and sends their total in X-Done-Total;
         status=done&limit&offset pages finished tasks, last changed first (limit and offset are only valid with
         status=done, otherwise 400 invalid_limit). JSON GET answers carry a weak ETag (If-None-Match, 304),
@@ -536,6 +537,7 @@ paths:
           $ref: '#/components/responses/InternalError'
       parameters:
         - { name: compact, in: query, required: false, schema: { type: boolean } }
+        - { name: excerpt, in: query, required: false, schema: { type: boolean } }
         - { name: doneLimit, in: query, required: false, schema: { type: integer, minimum: 0, maximum: 500 } }
         - { name: status, in: query, required: false, schema: { type: string, enum: [open, in_progress, in_review, done] } }
         - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 500 } }
