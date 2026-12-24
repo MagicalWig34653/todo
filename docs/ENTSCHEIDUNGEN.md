@@ -424,6 +424,12 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
 - Grund: Lino (5.12.) „30 Sekunden Sichtbarkeit reichen“; gemeint ist das störende Banner. Eine kürzere Server-Frist hätte einen Vertrag, die native App und den Variantenhinweis „5 Minuten“ geändert, ohne dass die Karte das verlangt. Wer sich später umentscheidet, findet „Rückgängig“ im Kartenfenster.
 - Rückweg: `UNDO_BANNER_MS` in `web/src/lib/reviewUndo.ts`.
 
+## Elementkatalog Toddler in der Web-App (24.12.2026, Karte 92A55DE9)
+
+- Jedes übernommene Element ist ein Baustein in `web/src/lib/components/ui/`; wo die App es schon zeigte (Rückgängig-Meldung, Fragen), nutzt sie jetzt diesen Baustein statt einer zweiten Fassung. Was die Web-App nicht braucht, steht mit Grund in `GESTALTUNG.md`.
+- Die Karte beim Verschieben wird angehoben (gedreht, tiefer Schatten) statt ausgeblendet: ausgeblendet las sie sich wie gesperrt.
+- CI-Läufe auf `main` werden nicht mehr von nachfolgenden abgebrochen (eigene Gruppe je Commit, auch ein wartender Lauf bleibt): sonst gibt es bei dichter Folge von Merges keinen vollständigen Nachweis für `main`.
+
 ## Ein Vorschlag je Ziel, Sperre nur für Inhalt außerhalb des Git-Verlaufs (05.12.2026, Karte 6D52838B)
 
 - Entscheidung:
@@ -1517,6 +1523,16 @@ Die Fortschrittsstriche standen unten in „Details“ und am Handy hinter „We
 - Verfehlte Ziele werden ausgegeben, abgebrochen wird an Obergrenzen (etwa doppelter Messwert): Mit den Zielen als Grenze käme
   derzeit kein Image mehr heraus, auch kein Fehler-Fix. Obergrenzen senken, sobald ein Endpunkt schneller ist.
 - gzip-Stufe 1 statt 6: bei 1,9 MB JSON 7 statt 35 ms, 349 statt 243 kB.
+
+## 24.12.2026: Lesen unter Last ohne Zwischenspeicher beschleunigt (Karte D2B38E1E, f-9a6d6cb6)
+
+- Häufig gelesene Modelle zählen ihre Felder von Hand auf: FluentKit sucht sie sonst je Datensatz per Reflexion (26 bis 32 % der Zeit).
+- Große Ergebnisse werden abseits des Datenbank-Threads zu Modellen zusammengebaut, mit demselben SQL wie `all()`.
+- jemalloc (war installiert, aber nie geladen) und modulübergreifende Optimierung im Image. Die CI-Tests bauen ohne diese
+  Optimierung; das fertige Image prüfen Start-Smoke und Geschwindigkeitsschranke.
+- Kein Zwischenspeicher für die Übersichten: unter Dauerschreiben trifft er fast nie, und veraltete Antworten waren ausgeschlossen.
+- Die Schranke bricht an den Zielwerten ab. Die zwei Übersichten verfehlen sie und haben eine gesenkte Obergrenze (600/300 statt
+  1500/800), damit weiter Images entstehen.
 
 ## 24.12.2026: Projektseite lädt nur die letzten erledigten Karten; WebP über libwebp (Karte 0192C7E4, f-a3a0b527)
 

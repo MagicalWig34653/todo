@@ -10,6 +10,7 @@
 
 ## 24.12.2026: Karten-Detail, Frage zuerst (Karte `0E2FB95E`, f-be3cdcf8, PR #329; nur PWA, kein Deploy, kein TestFlight)
 
+- Nachbesserung nach der Abnahme (zweiter PR): In der Frage-Ansicht bleibt die beantwortete Frage an ihrem Platz unter dem Titel (Test lokal erst rot, 482 px Sprung); `card-detail-latency.spec.ts` sucht offene Fragen am neuen Ort.
 - Offene Frage unter dem Titel mit gelbem Rahmen, „Niedrig“ grau. Entscheidung in `ENTSCHEIDUNGEN.md`.
 - Prüfungen: `priorityTag.test.ts` erst rot, dann grün; Vitest 2524/2524; neues `e2e/card-question-first.spec.ts` (5/5), `card-detail`, `card-window-acceptance`, `for-you` grün (Lauf 51521966913). `card-question-first.test.ts` rot gegen den Quellstand von `main`; der Browser-Spec lief lokal nicht rot (Warteschlange).
 
@@ -109,6 +110,15 @@
 - Ursachen der Mehrfachabfragen behoben (Anhangliste, Etiketten, Geräte, Board und Aufgabenlisten); Entscheidung in `ENTSCHEIDUNGEN.md`.
 - Nachweis: `web/e2e/card-open-requests.spec.ts` (alt rot, neu grün; Schritt in der PR-CI), Zahlen und Bilder in `belege/server-speed/README.md`.
 - Offen: Leseziele unter Last (Karte `D2B38E1E`). Seed-Uploads höchstens 4 gleichzeitig (Servergrenze).
+
+## 24.12.2026: Leseziele unter Last (Karte `D2B38E1E`, f-9a6d6cb6, PR #331; kein Deploy)
+
+- Board (35/40 ms) und große Aufgabenliste (55/68 ms) erfüllen p95 < 100 ms unter Last; die Übersichten noch nicht
+  (Projekt 119/130, Konto 234/262 ms). Werte und Gründe: `docs/belege/server-speed/README.md`.
+- Geändert: Feldlisten je Modell (`properties`, `output(from:)`, Test `ModelPropertyListTests`), `BulkRead.swift`
+  (`allOffEventLoop`, Test `BulkReadTests`), jemalloc und `-cross-module-optimization` im Image, Schranke auf den Zielwerten.
+- Neue Felder an diesen Modellen gehören in beide Listen; der Test schlägt sonst an.
+- Nächster Schritt: Übersichten umbauen (Zählen in der Datenbank), dann die zwei Ausnahmen in `perf-e2e.py` entfernen.
 
 ## 24.12.2026: Schnellerer Server, Nacharbeit der Abnahme (Karte `0192C7E4`, f-a3a0b527, PR #320; kein Deploy)
 

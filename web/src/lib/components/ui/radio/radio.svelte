@@ -10,7 +10,7 @@
 	type="radio"
 	data-slot="radio"
 	class={cn(
-		'surface-well checked:bg-tick-on size-[18px] shrink-0 cursor-pointer appearance-none rounded-full disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:outline-destructive aria-invalid:outline-2',
+		'surface-well border-muted-foreground checked:border-tick-on checked:bg-tick-on border-2 size-[18px] shrink-0 cursor-pointer appearance-none rounded-full disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:outline-destructive aria-invalid:outline-2',
 		className
 	)}
 	{...rest}

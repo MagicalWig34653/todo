@@ -18,8 +18,9 @@
 | Board: „5 weitere erledigte anzeigen“, dunkel, 1280 px | ../../screenshots/0192c7e4/board-more-desktop-dark.png | DBF67100-8C3D-43A0-8D12-907F50D3B9D3 |
 | Board: „5 weitere erledigte anzeigen“, hell, 390 px | ../../screenshots/0192c7e4/board-phone-light.png | 529BF2AE-4F34-47A2-B155-2B4769CEDDCA |
 | Board: „5 weitere erledigte anzeigen“, dunkel, 390 px | ../../screenshots/0192c7e4/board-phone-dark.png | 57A79C17-9BA9-4F23-8160-E7BF7EAE5C1A |
+| Messwerte vorher/nachher je Endpunkt, mit Grund für die unterschiedlichen Zeiten | ../../screenshots/0192c7e4/measurements.png | Brain (ID vergibt das Brain beim Anhängen) |
 
-Die Bilder sind am 24.12. neu aufgenommen; Kopfzeilen und Markierungen wurden danach nachgebessert. Gültig sind nur die 16 oben.
+Die Bilder sind am 24.12. neu aufgenommen; Kopfzeilen und Markierungen wurden danach nachgebessert. Gültig sind nur die Bilder in dieser Tabelle.
 Überholt sind die übrigen 30 Bilder an der Karte (abgeglichen mit dem Kartenstand vom 24.12., 09:35):
 81340538-4DBD-48B0-BAA8-4CC2A4839F0C, 1007C83C-4AAD-4466-A132-F2744A995998, 0B9CCD23-CE99-4F9C-9168-AC648015B1B9,
 FAE86E6D-2D90-46CF-8633-D9A416FD30D7, 49F6E5AF-1EBB-4F25-B89D-E1CFC7C8465C, AF53F19E-3E33-498C-A874-6D5C92658204,
@@ -36,9 +37,9 @@ E9CC2006-8610-45AF-BDF5-B2A753186132, 67D96E76-C2B7-47A7-A30D-91ECF0512C5A, 35FA
 |---|---|
 | 1 Alles sofort da (Zielumgebung: lokale Datenbank mit Testdaten und Last) | Lauf mit MariaDB, 1.500 Karten, Karte mit 200 Anhängen, 40 schreibenden Agenten, alte und neue PWA: Karte per Link nach 0,28 s / 0,33 s sichtbar; Bilder card-*; README.md „Karte per Link“ |
 | 2 Unter 1 s, jede Anfrage einmal, in CI gemessen, erst rot dann grün | web/e2e/card-open-requests.spec.ts; rot mit alter PWA (104 Lesezugriffe, 3 doppelt), grün 0,15 s; PR-CI 51529955018: 0,32 s, 97 Zugriffe, nichts doppelt; E2E 51533679561: 15 Specs grün |
-| 3 Messwerte vorher/nachher an der Karte | messwerte-karte.md (Kommentartext, Brain stellt ihn an die Karte); Quelle README.md und *.json |
+| 3 Messwerte vorher/nachher an der Karte | Bild measurements.png (oben), Brain hängt es an die Karte; Quelle README.md und card-link-*.json |
 | 4 Bilder, Inventar | diese Datei; docs/screenshots/0192c7e4/ (Vergleich Board 1280 wiederhergestellt, Knopf-Bilder board-more-* und board-phone-* mit „Hier prüfen“, Handy-Zeiten ohne „fertig nach“) |
-| 5 PR mit grüner CI in main | Code: PR #332, Merge 33b99b21; Doku, Bilder, Inventar: PR #333 |
+| 5 PR mit grüner CI in main | Code: PR #332, Merge 33b99b21 (CI grün, E2E auf main 51543504599 grün); Doku, Bilder, Inventar: PR #333 |
 
 Selbstabnahme (24.12.): keine Änderung an Markup oder Gestaltung, nur wann gelesen wird. Angesehen: Karte per Link bei 390 und 1280 px, hell und dunkel, voll.
 Nicht geprüft: 820 px; Zustände leer/ladend/Fehler wurden nicht neu aufgenommen (Code unverändert, außer dass die Anhangliste aus dem Kartenabruf kommt und

@@ -14,7 +14,8 @@ describe('open question in the card detail', () => {
 	});
 	it('carries the yellow "waits for you" ring and no accent coloured handover link', () => {
 		expect(body).toMatch(/<QuestionAnswer [^>]* signal \/>/);
-		expect(read('overview/QuestionAnswer.svelte')).toContain('<Card {signal}');
+		expect(read('overview/QuestionAnswer.svelte')).toMatch(/<Question [^>]*\{signal\}/);
+		expect(read('ui/question/question.svelte')).toMatch(/<Card [^>]*\{signal\}/);
 		expect(read('Responsibility.svelte')).toContain("kind !== 'question' && 'text-ui-accent-ink'");
 	});
 });

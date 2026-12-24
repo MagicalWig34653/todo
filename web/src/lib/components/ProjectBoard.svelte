@@ -20,7 +20,7 @@
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { Select } from '#lib/components/ui/select/index.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
-	import { Card } from '#lib/components/ui/card/index.js';
+	import { Card, CardQuestion, DropSlot } from '#lib/components/ui/card/index.js';
 	import { CheckToggle } from '#lib/components/ui/check-toggle/index.js';
 	import { CountScreen } from '#lib/components/ui/count-screen/index.js';
 	import { Swatch } from '#lib/components/ui/swatch/index.js';
@@ -36,7 +36,6 @@
 	import Popover from './app/Popover.svelte';
 	import TaskMenu from './TaskMenu.svelte';
 	import AssigneeChip from './AssigneeChip.svelte';
-	import MessageCircleQuestion from '@lucide/svelte/icons/message-circle-question-mark';
 	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
 	import ArrowDown from '@lucide/svelte/icons/arrow-down';
 	import ArrowLeft from '@lucide/svelte/icons/arrow-left';
@@ -394,13 +393,15 @@
 	{@const percent = percentOfTask(task)}
 	{@const question = questionOf(task)}
 	{@const steps = ui.wide ? 12 : 8}
-	{#if cardIndicatorBefore(lane, task)}<div class="bg-foreground -mt-1 mb-1 h-0.5 rounded-full" aria-hidden="true"></div>{/if}
+	{#if cardIndicatorBefore(lane, task)}<DropSlot line class="-mt-1 mb-1" />{/if}
 	<Card
 		lifts
 		hatched={inReview(task)}
 		signal={!!question}
 		{late}
-		class={['group/card relative flex cursor-pointer flex-col gap-[9px] px-3.5 py-[13px] menu:max-[85rem]:px-3', drag?.id === task.id && 'opacity-40']}
+		{done}
+		dragging={drag?.id === task.id}
+		class="group/card relative flex cursor-pointer flex-col gap-[9px] px-3.5 py-[13px] menu:max-[85rem]:px-3"
 		data-card
 		data-id={task.id}
 		data-review={inReview(task) ? '' : undefined}
@@ -411,7 +412,7 @@
 		ondragstart={(e: DragEvent) => { pressEnd(); startDrag(e, 'task', task.id); }}
 		ondragend={endDrag}
 	>
-		<Button variant="ghost" data-title class={['block h-auto w-full rounded-md border-0 p-0 text-left text-[15px] leading-[1.35] font-semibold whitespace-normal [overflow-wrap:anywhere] hyphens-auto hover:bg-transparent', done && 'text-text-2']}>{task.title}</Button>
+		<Button variant="ghost" data-title class={['block h-auto w-full rounded-md border-0 p-0 text-left text-[15px] leading-[1.35] font-semibold whitespace-normal [overflow-wrap:anywhere] hyphens-auto hover:bg-transparent']}>{task.title}</Button>
 		{#if pl?.dueAt || percent > 0 || task.assigneeID || pl?.hasRecurrence}
 			<div class="flex flex-wrap items-center justify-between gap-x-1.5 gap-y-1.5">
 				<span class="flex min-w-0 items-center gap-1.5 empty:hidden">
@@ -437,12 +438,7 @@
 			</div>
 		{/if}
 		{#if question}
-			{#if ui.wide}
-				<p class="text-text-2 line-clamp-3 text-[13px] break-words" data-testid="card-question">{question.prompt}</p>
-				<Button size="lg" class="mb-[3px] h-auto min-h-11 w-full px-2 py-1.5 whitespace-normal" onclick={() => cardDetail.open({ type: 'question', id: question.id })}>{t('board.answerQuestion')}</Button>
-			{:else}
-				<p class="flex items-center gap-1.5 text-[13px] font-semibold" data-testid="card-question"><MessageCircleQuestion class="size-4 shrink-0" aria-hidden="true" />{t('board.waitsForYou')}</p>
-			{/if}
+			<CardQuestion prompt={question.prompt} compact={!ui.wide} onanswer={() => cardDetail.open({ type: 'question', id: question.id })} />
 		{/if}
 		<!-- Quiet until the pointer or the keyboard is on the card; touch screens open the menu with a long press. -->
 		<div class="bg-well absolute top-2 right-2 flex items-center gap-1 rounded-lg p-0.5 opacity-0 group-focus-within/card:opacity-100 group-hover/card:opacity-100 has-aria-expanded:opacity-100 [@media(hover:none)]:pointer-events-none [@media(hover:none)]:opacity-0!">
@@ -605,7 +601,7 @@
 						onpointermove={(e) => { if (e.pointerType === 'touch' && (Math.abs(e.movementX) > 4 || Math.abs(e.movementY) > 4)) pressEnd(); }}
 					>{@render card(lane, task)}</div>
 				{/each}
-				{#if cardIndicatorEnd(lane)}<div class="bg-foreground h-0.5 rounded-full" aria-hidden="true"></div>{/if}
+				{#if cardIndicatorEnd(lane)}<DropSlot line={visible(lane).some((x) => x.id !== drag?.id)} />{/if}
 				{#if visible(lane).length > limitOf(lane)}
 					<!-- Finished cards only on request; open ones follow while scrolling. -->
 					{#key limitOf(lane)}
