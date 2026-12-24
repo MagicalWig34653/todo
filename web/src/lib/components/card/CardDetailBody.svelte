@@ -265,7 +265,8 @@
 
 	/** Loaded with the card, not only with its tab: the tab announces a waiting approval. The draft lives here, so tab changes keep it. */
 	const pipeline = $state(emptyPipelineView());
-	const pipelineControl = createPipelineController(pipeline, api);
+	// The switch for the automatic start reads the own devices too: one of the two reads for both.
+	const pipelineControl = createPipelineController(pipeline, { ...api, listDevices: () => api.shareNext(api.listDevices) });
 	/** Primitive on purpose: a reloaded task must not restart the pipeline (and drop the typed comment). */
 	const pipelineTask = $derived(task?.id ?? null);
 	// Before the DOM updates: the next card never shows the previous card's plan or draft.

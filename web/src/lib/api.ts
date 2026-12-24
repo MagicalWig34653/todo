@@ -1616,6 +1616,18 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 			}
 		},
 		/**
+		 * A read two parts of one screen need one after the other: the next caller within `PRIME_TTL_MS` takes this answer
+		 * instead of asking again. A write drops it. For lists that a later, separate action should read fresh.
+		 */
+		shareNext: <T>(read: () => Promise<T>): Promise<T> => {
+			priming = true;
+			try {
+				return read();
+			} finally {
+				priming = false;
+			}
+		},
+		/**
 		 * Resolves once no API request is outstanding and the browser is idle (or after `maxMs`): the point from which
 		 * reads the first screen does not need (teams, labels, live refresh) may start without competing with it.
 		 */

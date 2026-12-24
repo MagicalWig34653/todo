@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { crc32, deflateSync } from 'node:zlib';
 import { expect, test, type Page } from './support/systemprotokolle';
@@ -76,18 +76,7 @@ test('a card with 200 attachments opens by link in under a second and reads ever
 		});
 		watch.observe(document, { childList: true, subtree: true });
 	});
-	// TEMP-DIAG
-	if (process.env.PERF_OUT) mkdirSync(process.env.PERF_OUT, { recursive: true });
-	await context.addInitScript(() => {
-		const real = window.fetch;
-		window.fetch = (input, init) => {
-			const url = String(input instanceof Request ? input.url : input);
-			if (url.includes('/v1/tasks') || url.includes('/board') || url.includes('/project-prefs') || url.includes('/assignees') || url.includes('/labels')) console.log(`DIAG ${Math.round(performance.now())} ${url.replace(/[0-9A-F-]{36}/gi, 'ID')}\n${new Error().stack!.split('\n').slice(2, 14).map((l) => l.replace(/https?:\/\/[^/]+\/_app\/immutable\//, '').trim()).join(' | ')}`);
-			return real(input, init);
-		};
-	});
 	const page = await context.newPage();
-	page.on('console', (m) => m.text().startsWith('DIAG') && (process.env.PERF_OUT ? appendFileSync(join(process.env.PERF_OUT, 'diag.txt'), m.text() + '\n') : console.log(m.text())));
 	const reads: string[] = [];
 	let lastRead = Date.now();
 	page.on('request', (r) => {
