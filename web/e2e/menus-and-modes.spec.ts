@@ -75,6 +75,9 @@ for (const vp of viewports) {
 
 		// Account: avatar in the bottom bar on phones, name at the bottom of the sidebar on wide screens; it opens the settings
 		// directly (no popover since the acceptance of UX step 3).
+		// A low screen starts with the bar folded; the key of the current area opens it.
+		const folded = page.getByTestId('tabs-open');
+		if (await folded.isVisible()) await folded.click();
 		await page.getByTestId('account-menu').locator('visible=true').first().click();
 		await expect(page, `account @${vp.name}`).toHaveURL(/\/settings$/);
 		await page.goBack();

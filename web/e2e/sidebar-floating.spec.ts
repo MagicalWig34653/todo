@@ -70,14 +70,11 @@ test('the logo at the top of the rail is shown whole, light and dark', async () 
 		// CI keeps these as evidence (artifact playwright-pictures).
 		if (process.env.E2E_PICTURES) await page.screenshot({ path: `${process.env.E2E_PICTURES}/logo-desktop-${colorScheme}.png` });
 	}
-	// The phone head carries the same double-row logo (card C4A27C46).
+	// The phone has no bar at the top and so no logo (Lino 23.12., card EFFE3B3A).
 	await page.setViewportSize({ width: 390, height: 844 });
 	await page.goto('/for-you');
-	for (const colorScheme of ['light', 'dark'] as const) {
-		await page.emulateMedia({ colorScheme });
-		await expect(page.getByRole('img', { name: 'Todolino' }).filter({ visible: true })).toHaveAttribute('src', '/logo.svg?v=3');
-		if (process.env.E2E_PICTURES) await page.screenshot({ path: `${process.env.E2E_PICTURES}/logo-phone-${colorScheme}.png` });
-	}
+	await expect(page.getByTestId('view-heading')).toBeVisible();
+	await expect(page.getByRole('img', { name: 'Todolino' }).filter({ visible: true })).toHaveCount(0);
 	await page.emulateMedia({ colorScheme: null });
 });
 

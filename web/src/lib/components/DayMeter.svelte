@@ -30,9 +30,10 @@
 </script>
 
 {#if strip}
-	<div class="grid min-w-0 flex-1 cursor-default gap-[5px] select-none" role="img" aria-label={label} title={label} data-testid="day-meter">
+	<!-- "Heute" goes first when the strip is narrow; the column never grows past its place. -->
+	<div class="@container grid min-w-0 flex-1 cursor-default grid-cols-[minmax(0,1fr)] gap-[5px] select-none" role="img" aria-label={label} title={label} data-testid="day-meter">
 		<span class="flex justify-between gap-2 font-mono text-xs leading-tight whitespace-nowrap" aria-hidden="true">
-			<span class="text-muted-foreground max-[22rem]:hidden">{t('day.title')}</span>
+			<span class="text-muted-foreground @max-[7rem]:hidden">{t('day.title')}</span>
 			{#if loaded && day.total}<span class="text-foreground"><span data-testid="day-done">{day.done}</span>&nbsp;{t('day.of', { total: day.total })}</span>
 			{:else if loaded}<span class="text-foreground">{t('day.none')}</span>{/if}
 		</span>

@@ -337,7 +337,9 @@ for (const width of [320, 375]) {
 		expect(small).toEqual([]);
 		await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
 		const last = await boxOf(page.getByTestId('now-project').last());
-		// The last block ends above the bar, which holds the plus button (card EFFE3B3A).
+		// Scrolling down folds the bar; opened again it holds the plus button and still covers nothing (card EFFE3B3A).
+		const folded = page.getByTestId('tabs-open');
+		if (await folded.isVisible()) await folded.click();
 		const bar = await boxOf(page.getByRole('navigation', { name: 'Hauptnavigation' }));
 		expect(last.y + last.height).toBeLessThanOrEqual(bar.y);
 		await expect(page.getByRole('navigation', { name: 'Hauptnavigation' }).getByTestId('fab')).toBeVisible();
