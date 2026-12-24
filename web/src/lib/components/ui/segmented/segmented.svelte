@@ -16,6 +16,7 @@
 		label,
 		disabled = false,
 		loading = false,
+		wrap = false,
 		extra,
 		class: className,
 		onchange
@@ -25,6 +26,8 @@
 		label: string;
 		disabled?: boolean;
 		loading?: boolean;
+		/** Below 40rem two per row, for long labels that would be cut off side by side. */
+		wrap?: boolean;
 		extra?: Snippet<[T]>;
 		class?: string;
 		onchange?: (value: T) => void;
@@ -41,16 +44,19 @@
 
 <div
 	data-slot="segmented"
-	class={cn('surface-well relative inline-grid max-w-full min-w-0 auto-cols-fr grid-flow-col rounded-[0.9375rem] p-[5px]', signs && 'auto-cols-[44px]', disabled && 'opacity-50', className)}
+	class={cn('surface-well relative inline-grid max-w-full min-w-0 auto-cols-fr grid-flow-col rounded-[0.9375rem] p-[5px]', signs && 'auto-cols-[44px]', wrap && 'max-sm:grid-flow-row max-sm:grid-cols-2', disabled && 'opacity-50', className)}
 	role="group"
 	aria-label={label}
 	aria-busy={loading || undefined}
 >
 	{#if index >= 0}
 		<i
-			class={['surface-key slide-thumb absolute top-[5px] bottom-2 left-[5px] rounded-[0.625rem] shadow-[inset_0_1px_0_var(--key-highlight),0_3px_0_var(--key-rim),0_6px_10px_-2px_var(--drop)]', loading && 'busy-pending']}
-			style:width={`calc((100% - 10px) / ${options.length})`}
-			style:transform={`translateX(${index * 100}%)`}
+			class={['surface-key slide-thumb absolute top-[5px] bottom-2 left-[5px] rounded-[0.625rem] shadow-[inset_0_1px_0_var(--key-highlight),0_3px_0_var(--key-rim),0_6px_10px_-2px_var(--drop)]', loading && 'busy-pending', wrap && 'wrapping']}
+			style:--count={options.length}
+			style:--at={index}
+			style:--column={index % 2}
+			style:--row={Math.floor(index / 2)}
+			style:--rows={Math.ceil(options.length / 2)}
 			aria-hidden="true"
 		></i>
 	{/if}
@@ -92,6 +98,19 @@
 </div>
 
 <style>
+	.slide-thumb {
+		width: calc((100% - 10px) / var(--count));
+		transform: translateX(calc(var(--at) * 100%));
+	}
+	/* Two per row: the thumb is one row high, 3px short of it for its lip. */
+	@media (width < 40rem) {
+		.slide-thumb.wrapping {
+			bottom: auto;
+			height: calc((100% - 10px) / var(--rows) - 3px);
+			width: calc((100% - 10px) / 2);
+			transform: translate(calc(var(--column) * 100%), calc(var(--row) * (100% + 3px)));
+		}
+	}
 	.sign {
 		color: var(--text-3);
 	}

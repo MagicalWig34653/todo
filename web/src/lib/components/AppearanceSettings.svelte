@@ -23,6 +23,7 @@
 			<h4 class="label-mono">{t('appearance.mode')}</h4>
 			<Segmented
 				class="w-full sm:w-fit"
+				wrap
 				label={t('appearance.mode')}
 				value={theme.mode}
 				options={modes.map((m) => ({ value: m, label: t(`appearance.mode.${m}` as MessageKey), testid: `mode-${m}` }))}
