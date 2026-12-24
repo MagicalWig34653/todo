@@ -5,6 +5,7 @@
 	import { Card } from '#lib/components/ui/card/index.js';
 	import { Segmented } from '#lib/components/ui/segmented/index.js';
 	import type { RouteView } from '#lib/routing.js';
+	import ReviewActions from './overview/ReviewActions.svelte';
 	import ForYouMore from './ForYouMore.svelte';
 	import Timestamp from './Timestamp.svelte';
 	import { onDestroy, onMount, tick } from 'svelte';
@@ -16,12 +17,12 @@
 	import { cardOfConfirmation, cardOfNeed, cardOfPost, cardTabOfNeed, cardTabOfPost, uniqueCards, type CardRef } from '#lib/cardRef.js';
 	import { actionRequest, appendPosts, mergeFirstPage, needDetailText, needInputKind, previewParts, needKindKey, postTitleKey, type ActionRequest, type ForYouAccessRequest, type ForYouAction, type ForYouConfirmation, type ForYouImage, type ForYouNeed, type ForYouPage, type ForYouPost } from '#lib/forYou.js';
 	import { type MessageKey, t } from '#lib/i18n/index.js';
-	import { attempt, attemptLoad } from '#lib/notice.svelte.js';
+	import { attempt, attemptLoad, notice } from '#lib/notice.svelte.js';
 	import { startLiveRefresh, sameList } from '#lib/liveRefresh.js';
 	import { rememberView, seenView, viewStamp } from '#lib/viewCache.js';
 	import { formatWhen } from '#lib/planning.js';
 	import { previewText } from '#lib/previewText.js';
-	import { decisionLocked, hasReviewText, isReviewAccept } from '#lib/reviewNoteLock.js';
+	import { variantsOf } from '#lib/reviewVariants.js';
 	import { workspace } from '#lib/workspace.svelte.js';
 	import { motionMs, settle, settleKey } from '#lib/settle.svelte.js';
 	import { slide } from 'svelte/transition';
@@ -126,6 +127,8 @@
 		return project ? roleOf(project) : 'read';
 	};
 	const responsibilityOf = (n: ForYouNeed) => needResponsibility(n, questions.find((q) => q.id === n.questionID), reviews.find((r) => r.id === n.reviewID));
+	/** Stripes mark a review that comes with files or variants to look at. */
+	const hasSomethingToSee = (r: Review | undefined) => !!r && (!!r.attachmentIDs?.length || variantsOf(r).length > 0);
 	const contextOf = (x: { taskTitle?: string | null; projectName?: string | null }) => t('cc.question.in', { task: x.taskTitle ?? '', project: x.projectName ?? '' });
 	const projectName = (id: string) => workspace.projects.find((p) => p.id === id)?.name ?? '';
 	let next = $state<string | null>(seen?.next ?? null);
@@ -228,9 +231,15 @@
 	onMount(() => startLiveRefresh(() => (typing() ? undefined : load())));
 	/** The first load failed: say so with a retry instead of placeholders that never end. */
 	let failed = $state(false);
+	let reason = $state<string | null>(null);
 	async function firstLoad() {
 		failed = false;
 		failed = !(await attempt(load));
+		// Said once, next to the button that repeats it, not a second time in the page notice.
+		if (failed && !loaded) {
+			reason = notice.text;
+			notice.clear();
+		}
 	}
 	onMount(() => void firstLoad());
 
@@ -254,12 +263,7 @@
 		});
 	});
 
-	/** Text in a review's note field is a change request: "Annehmen" is locked then (card 05B87E9E). */
-	const acceptLocked = (item: ForYouNeed, action: ForYouAction) => isReviewAccept(item.kind, action) && decisionLocked('accept', texts[item.id]);
-	/** A review's field also stays open while it holds text, so the reason for the lock is always in sight. */
-	const noteShown = (item: ForYouNeed) => noteFor === item.id || (item.kind === 'review' && hasReviewText(texts[item.id]));
 	async function run(item: ForYouNeed, action: ForYouAction) {
-		if (acceptLocked(item, action)) return;
 		const req = actionRequest(action, texts[item.id] ?? '');
 		if (!req && needInputKind(action) === 'comment') {
 			missing = new Set(missing).add(item.id);
@@ -307,7 +311,7 @@
 	}
 	function click(item: ForYouNeed, action: ForYouAction) {
 		const kind = needInputKind(action);
-		if ((kind === 'note' || kind === 'comment') && !noteShown(item)) {
+		if ((kind === 'note' || kind === 'comment') && noteFor !== item.id) {
 			noteFor = item.id;
 			if (kind === 'comment') void tick().then(() => document.getElementById(`need-i-${item.id}`)?.focus());
 		} else void run(item, action);
@@ -352,7 +356,8 @@
 	{@const preview = previewParts(item.title)}
 	{@const detail = item.detail ? previewText(needDetailText(item)) : ''}
 	{@const who = responsibilityOf(item)}
-	<Card role="article" class="flex flex-col gap-3" data-testid="needs-card" data-kind={item.kind}>
+	{@const record = item.kind === 'review' ? reviews.find((r) => r.id === item.reviewID) : undefined}
+	<Card role="article" hatched={hasSomethingToSee(record)} class="flex flex-col gap-3" data-testid="needs-card" data-kind={item.kind}>
 		<Button variant="ghost" class="-m-1 h-auto w-[calc(100%+0.5rem)] min-w-0 flex-col items-start justify-start gap-0.5 p-1 text-left font-normal whitespace-normal [overflow-wrap:anywhere]" aria-labelledby="need-t-{item.id}" aria-describedby="need-r-{item.id} need-d-{item.id}" onclick={() => cardDetail.open(cardOfNeed(item), orderedCards, cardTabOfNeed(item))}>
 			<span class="flex w-full min-w-0 items-center gap-2">
 				<Status state={needState(item.kind)} class="py-0.5">{t(needKindKey(item.kind))}</Status>
@@ -360,6 +365,7 @@
 			</span>
 			<span id="need-t-{item.id}" class="line-clamp-2 text-base leading-snug font-semibold" data-testid="need-title">{preview.lead}</span>
 			<span id="need-r-{item.id}" class={['text-muted-foreground line-clamp-3 text-sm', !preview.rest && !detail && 'hidden']} data-testid="need-preview">{[preview.rest, detail].filter(Boolean).join(' ')}</span>
+			{#if record?.attachmentIDs?.length}<span class="text-xs font-semibold" data-testid="need-look-at">{t('forYou.review.lookAt', { count: record.attachmentIDs.length })}</span>{/if}
 			<span id="need-d-{item.id}" class="text-muted-foreground text-xs">
 				{[item.projectName, item.kind === 'question' || item.kind === 'review' ? item.taskTitle : '', item.dueAt ? formatWhen(item.dueAt) : ''].filter(Boolean).join(' · ')}
 			</span>
@@ -367,7 +373,10 @@
 		{#if who}
 			<Responsibility kind={who.kind} id={who.id} projectID={item.projectID} assigneeID={who.assigneeID} assigneeName={who.assigneeName} runner={who.runner} onchanged={changed} />
 		{/if}
-		{#if item.actions.length > 0 && (who?.kind !== 'review' || mayDecideReview(who.assigneeID, auth.user?.id, roleIn(item.projectID)))}
+		{#if item.kind === 'review' && item.taskID}
+			<!-- The same controls as under "Nur an mich": one word and one way for one decision. -->
+			<ReviewActions taskID={item.taskID} projectID={item.projectID} variants={record?.variants} mayDecide={mayDecideReview(who?.assigneeID, auth.user?.id, roleIn(item.projectID))} ondecided={changed} />
+		{:else if item.actions.length > 0}
 			{@const free = item.actions.length === 1 && item.actions[0].requiresInput && item.actions[0].inputField === 'answer'}
 			{#if item.kind === 'question' && item.questionID && item.options.length > 0}
 				<QuestionAnswer bare id={item.questionID} countsIn={item.projectID} prompt={item.title} options={item.options} onanswered={(ok) => answered(item, ok)} />
@@ -378,14 +387,13 @@
 				</form>
 				{#if item.kind === 'question' && item.questionID}<PhoneEntryButton variant="card" focus={{ kind: 'question', id: item.questionID }} />{/if}
 			{:else}
-				{@const locked = item.actions.some((a) => acceptLocked(item, a))}
 				<OptionButtons
 					class="gap-2"
-					items={item.actions.map((a, i) => ({ key: String(i), label: a.label, primary: i === 0, disabled: acceptLocked(item, a), describedby: acceptLocked(item, a) ? `need-l-${item.id}` : undefined }))}
+					items={item.actions.map((a, i) => ({ key: String(i), label: a.label, primary: i === 0 }))}
 					disabled={busy.has(item.id)}
 					onpick={(i) => click(item, item.actions[Number(i)])}
 				/>
-				{#if noteShown(item)}
+				{#if noteFor === item.id}
 					{@const comment = asksComment(item)}
 					<Input
 						id="need-i-{item.id}"
@@ -393,14 +401,11 @@
 						aria-label={t(comment ? 'forYou.planCommentPlaceholder' : 'forYou.notePlaceholder')}
 						aria-invalid={comment && missing.has(item.id) && !(texts[item.id] ?? '').trim() ? 'true' : undefined}
 						aria-describedby={comment && missing.has(item.id) ? `need-p-${item.id}` : undefined}
-						oninput={() => { if (item.kind === 'review') noteFor = item.id; if (missing.has(item.id)) { const m = new Set(missing); m.delete(item.id); missing = m; } }}
+						oninput={() => { if (missing.has(item.id)) { const m = new Set(missing); m.delete(item.id); missing = m; } }}
 						bind:value={texts[item.id]}
 					/>
 					{#if comment && missing.has(item.id)}
 						<p class="text-destructive text-xs font-medium" role="alert" id="need-p-{item.id}">{t('forYou.planCommentRequired')}</p>
-					{/if}
-					{#if item.kind === 'review'}
-						<p id="need-l-{item.id}" class={['text-xs font-medium', !locked && '-mt-2']} aria-live="polite" data-testid="need-lock-hint">{locked ? t('cc.review.lock.hint') : ''}</p>
 					{/if}
 				{/if}
 			{/if}
@@ -420,7 +425,7 @@
 		{#if onview}<ForYouMore {onview} />{/if}
 	{:else if !loaded && failed}
 		<div class="surface-well flex flex-wrap items-center gap-3 rounded-2xl px-4 py-3 text-sm" role="alert" data-testid="for-you-failed">
-			<span>{t('common.loadFailed')}</span>
+			<span>{reason ?? t('common.loadFailed')}</span>
 			<Button variant="outline" size="sm" onclick={firstLoad}>{t('common.retry')}</Button>
 		</div>
 	{:else if !loaded}
@@ -472,7 +477,7 @@
 						{/each}
 						{#each mine.reviews as r (r.id)}
 							<SettleSlot keys={[settleKey.review(r.taskID)]}><div class="min-w-0" data-testid="for-me-card" data-kind="review">
-								<ReviewDecision createdAt={r.createdAt} taskID={r.taskID} summary={r.summary} requestedBy={r.requestedByLabel} brainRecommended={r.brainRecommended} variants={r.variants} attachmentIDs={r.attachmentIDs} reviewID={r.id} projectID={r.projectID} reviewerID={r.reviewerID} assigneeName={r.assigneeName} runner={!!r.agentJobID} handoverLeaves context={contextOf(r)} onopen={() => cardDetail.open({ type: 'review', id: r.taskID }, orderedCards)} ondecided={changed} />
+								<ReviewDecision createdAt={r.createdAt} taskID={r.taskID} summary={r.summary} requestedBy={r.requestedByLabel} brainRecommended={r.brainRecommended} variants={r.variants} attachmentIDs={r.attachmentIDs} reviewID={r.id} projectID={r.projectID} reviewerID={r.reviewerID} assigneeName={r.assigneeName} runner={!!r.agentJobID} hatched={hasSomethingToSee(r)} handoverLeaves context={contextOf(r)} onopen={() => cardDetail.open({ type: 'review', id: r.taskID }, orderedCards)} ondecided={changed} />
 							</div></SettleSlot>
 						{/each}
 						{#each myPlans as item (item.id)}

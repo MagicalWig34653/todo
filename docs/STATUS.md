@@ -30,6 +30,12 @@
   `web/e2e/now-seats.spec.ts` (mehr als 24 Plätze).
 - Offen: Server-Deploy (Lino). Erst danach zeigt die installierte Mac-App alle Figuren.
 
+## 24.12.2026: Linos Anmerkungen zu Listen, Projekte, Suche, Eingang geprüft (Karte `EFFE3B3A`, f-ec250545; Branch `brain/v2-lists-rework-effe3b3a`; kein Deploy)
+
+- Kein neuer Oberflächencode: alle drei Anmerkungen vom 23.12. sind in `main`. Umschalter eckig (PR #290, #298), Handy-Leiste mit vier Bereichen und Suche (#290, #304; von Lino behalten, D20A6A81), die feste Leiste oben ist weg (#290, #298: der Kopf scrollt mit).
+- Prüfung: neuer Fall in `web/e2e/lists-design.spec.ts`.
+- Offen: Rückfrage, ob der mitscrollende Kopf reicht. Fertige Alternative „ganz ohne Kopf, Tasten unten“: Commit `9db290a3` (zurückgenommen).
+
 ## 23.12.2026: Pillen eckig (Karte `BAF8C338`, f-821bb849; Branch `brain/square-pill-baf8c338`, kein Deploy)
 
 - Marken, Zahlen und Schilder nehmen überall `rounded-tag`; Regeltest in `web/tests/catalog-rules.test.ts`. Bilder des Projektkopfs, Chats und Assistenten und die Katalogbilder neu erzeugt.
@@ -96,9 +102,11 @@
 ## 22.12.2026: „Für dich“ im neuen Design (`5ED46CE1`, f-b9cde45b, Branch `brain/v2-for-you`; kein Deploy)
 
 - Seite samt Fragen, Reviews, Bestätigungen, Anfragen und Beiträgen nutzt nur Katalog-Bausteine (`Card`, `Button`, `Status`, `Badge`, `Segmented`, `Ticks`); die Seite steht in `REBUILT` (`web/tests/catalog-rules.test.ts`). Keine Funktion entfällt. Nur PWA.
-- Offen (Katalog, `92A55DE9`): schraffierte Karte für „Ansehen“-Einträge fehlt.
+- Reviews mit Dateien oder Varianten sind schraffiert und unter „Ganzes Team“ mit „Zum Ansehen (n)“ benannt. Entscheidung in beiden Ansichten über `overview/ReviewActions` („Freigeben“, Notizfeld für Änderungen).
+- Offen (Server): Ein Datei-Upload erscheint in den Neuigkeiten als „hat kommentiert“ (`AttachmentChat` legt einen Kommentar mit dem Dateinamen an).
+- Nachprüfung 1 (23.12., PR #299): Schraffur und ein Entscheidungsweg in beiden Ansichten; Cmd/Strg+Enter im Notizfeld fordert Änderungen an, wie in der Karte. Ein Ladefehler wird einmal gemeldet; lädt nur „Nur an mich“ nicht, bleibt die Meldung stehen.
 - Laden und Ladefehler zeigen Platzhalter bzw. Hinweis mit „Erneut versuchen“ (`web/tests/for-you-states.test.ts`, `web/e2e/for-you-pages.spec.ts`).
-- Volle E2E in GitHub Actions über einen vorübergehenden Workflow (vor dem Merge entfernt). `mobile-wide-card` (Kartenfenster vor „Für dich“, WebKit) hatte das 30-s-Limit überschritten und läuft jetzt mit `test.slow()`.
+- Volle E2E in GitHub Actions über einen vorübergehenden Workflow (entfernt), Lauf 51434505586 am mit main zusammengeführten Stand `d9878905`: rot nur `assistant` (Handy) und `seats` (WebKit), beide auch auf main, sowie `deploy-variant-a` (Reiter „Deploy“ für Lesende fehlt; dieser Schritt läuft auf main nicht, solange dort die E2E rot ist). Bildertest ohne den Ausblend-Verlauf der Handy-Leiste (sonst verblasste Ganzseiten-Bilder).
 - Bilder: `docs/screenshots/5ed46ce1/` (Vergleich mit der Vorlage, „Nur an mich“, Laden, Ladefehler, leer).
 
 ## 22.12.2026: Board im v2-Design (Karte `9E99565E`, f-552dc071; Branch `brain/todolino-v2-board`, kein Deploy)
