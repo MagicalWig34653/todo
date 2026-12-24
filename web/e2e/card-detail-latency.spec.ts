@@ -115,8 +115,10 @@ type Result = { name: string; goneAt: number; states: boolean[]; counter: string
  * answer (answered question, decided review) are one spot for the eye. It must stay filled the whole time (no gap with only
  * empty chat fields), and the confirmation must show there within a second.
  */
+/** Where the opened card asks for a decision: open questions under the title, a pending review in the overview. */
+const DECIDE = ':is([data-testid=card-open-questions], [data-testid=card-decide])';
 /** An entry in the opened card that can still be decided: no confirmation over it and not collapsed. */
-const OPEN = '[data-testid=card-decide] [data-testid=settle-slot]:not(:has([data-testid=settle-status]))';
+const OPEN = `${DECIDE} [data-testid=settle-slot]:not(:has([data-testid=settle-status]))`;
 type SpotCheck = { area: string; areaText: string; done: string; doneText: string; undo?: string };
 type Spot = { area: [number, boolean][]; doneAt: number; undoAt?: number };
 /**
@@ -144,8 +146,8 @@ async function measure(name: string, text: string, inWindow: boolean, selector: 
 	let scope: Locator = forMe(text);
 	if (inWindow) {
 		await forMe(text).getByTestId('card-open').click();
-		await expect(dialog().getByTestId('card-decide')).toBeVisible();
-		scope = dialog().getByTestId('card-decide');
+		await expect(dialog().locator(DECIDE)).toBeVisible();
+		scope = dialog().locator(DECIDE);
 	}
 	const log: string[] = [];
 	let tap = 0;
@@ -200,9 +202,9 @@ test('card window: answering a question closes it at once', async () => {
 		'Blau oder Grün?',
 		(s) => s.getByRole('button', { name: 'Blau', exact: true }).click(),
 		{
-			area: '[data-testid=card-decide] [data-testid=question], [data-testid=card-answer] [data-testid=question-prompt]',
+			area: `${DECIDE} [data-testid=question], [data-testid=card-answer] [data-testid=question-prompt]`,
 			areaText: 'Blau oder Grün?',
-			done: '[data-testid=card-decide] [data-testid=settle-status], [data-testid=card-answer] [data-testid=question-answered]',
+			done: `${DECIDE} [data-testid=settle-status], [data-testid=card-answer] [data-testid=question-answered]`,
 			doneText: 'Blau'
 		}
 	);
@@ -213,12 +215,12 @@ test('card window: handing a question over shows the new person at once', async 
 	await anna.goto('/for-you');
 	await anna.getByTestId('for-you').getByRole('button', { name: 'Nur an mich' }).click();
 	await forMe('Früh oder Spät?').getByTestId('card-open').click();
-	const decide = dialog().getByTestId('card-decide');
+	const decide = dialog().locator(DECIDE);
 	await expect(decide.getByTestId('handover-line')).toContainText('Anna Latenz');
 	const log: string[] = [];
 	let tap = 0;
 	await realNetwork(anna, log, () => tap);
-	await startTrace(anna, '[data-testid=card-decide] [data-testid=handover-line]', 'Anna Latenz');
+	await startTrace(anna, `${DECIDE} [data-testid=handover-line]`, 'Anna Latenz');
 	tap = Date.now();
 	await decide.getByRole('button', { name: 'Jemand anderem geben', exact: true }).click();
 	await decide.getByRole('combobox', { name: 'Wem geben?' }).selectOption({ label: 'Ben Latenz' });
