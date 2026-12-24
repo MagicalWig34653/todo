@@ -294,121 +294,121 @@
 		await tick();
 		document.getElementById('card-tab-overview')?.focus();
 		tabArea?.querySelector('[data-testid="card-decide"]')?.scrollIntoView({ block: 'nearest' });
-	}
-	// allowInDialog and no editing guard: an agent's changes appear inside the open window while a comment is being typed.
-	onMount(() => startLiveRefresh(() => pipelineControl.refresh(), { allowInDialog: true }));
-	const tabHints = $derived(awaitingApproval(pipeline.data) ? { tech: t('pipeline.tab.waiting') } : {});
-	/** Only tabs with something to show (UX step 1); the pipeline counts once it has steps, a plan, an execution or a start. */
-	const hasPipeline = $derived(
-		pipeline.status === 'ready' && (!isEmptyPipeline(pipeline.data) || awaitingApproval(pipeline.data) || executionSection(pipeline.data, pipeline.bindings, mayStart).show)
-	);
-	/** Technik also counts live sessions or events of a working agent (one small read per card). */
-	let hasLive = $state(false);
-	/** Primitive on purpose: a reloaded task must not read the live view again. */
-	const liveTask = $derived(task?.id ?? null);
-	$effect(() => {
-		const id = liveTask;
-		hasLive = false;
-		if (!id) return;
-		untrack(() => void api.taskLive(id, null, 1).then((page) => { if (liveTask === id) hasLive = page.sessions.length > 0 || page.items.length > 0; }, () => undefined));
+}
+// allowInDialog and no editing guard: an agent's changes appear inside the open window while a comment is being typed.
+onMount(() => startLiveRefresh(() => pipelineControl.refresh(), { allowInDialog: true }));
+const tabHints = $derived(awaitingApproval(pipeline.data) ? { tech: t('pipeline.tab.waiting') } : {});
+/** Only tabs with something to show (UX step 1); the pipeline counts once it has steps, a plan, an execution or a start. */
+const hasPipeline = $derived(
+	pipeline.status === 'ready' && (!isEmptyPipeline(pipeline.data) || awaitingApproval(pipeline.data) || executionSection(pipeline.data, pipeline.bindings, mayStart).show)
+);
+/** Technik also counts live sessions or events of a working agent (one small read per card). */
+let hasLive = $state(false);
+/** Primitive on purpose: a reloaded task must not read the live view again. */
+const liveTask = $derived(task?.id ?? null);
+$effect(() => {
+	const id = liveTask;
+	hasLive = false;
+	if (!id) return;
+	untrack(() => void api.taskLive(id, null, 1).then((page) => { if (liveTask === id) hasLive = page.sessions.length > 0 || page.items.length > 0; }, () => undefined));
+});
+const tabs = $derived(visibleTabs({ tech: hasPipeline || hasLive }, tab));
+/** "Verschieben nach …" or "Löschen" chosen in a card menu outside the window: show that form. */
+$effect(() => {
+	const pending = cardDetail.pendingAction;
+	if (!task || !isTask || !pending || pending.id !== task.id) return;
+	if (pending.action === 'move' && targets.length === 0) return;
+	cardDetail.pendingAction = null;
+	untrack(() => {
+		if (pending.action === 'move') void startMove();
+		else if (canEdit) {
+			moving = false;
+			confirmDelete = true;
+		}
 	});
-	const tabs = $derived(visibleTabs({ tech: hasPipeline || hasLive }, tab));
-	/** "Verschieben nach …" or "Löschen" chosen in a card menu outside the window: show that form. */
-	$effect(() => {
-		const pending = cardDetail.pendingAction;
-		if (!task || !isTask || !pending || pending.id !== task.id) return;
-		if (pending.action === 'move' && targets.length === 0) return;
-		cardDetail.pendingAction = null;
-		untrack(() => {
-			if (pending.action === 'move') void startMove();
-			else if (canEdit) {
-				moving = false;
-				confirmDelete = true;
-			}
-		});
-	});
+});
 
-	let statusBusy = $state(false);
-	async function toggleDone() {
-		if (!task || statusBusy || !canEdit) return;
-		statusBusy = true;
-		try {
-			await attempt(async () => {
-				await api.updateTask(task, { status: task.status === 'done' ? 'open' : 'done' });
-				await changed();
-				await workspace.reloadTasks();
-			}, async () => { await changed(); });
-		} finally {
-			statusBusy = false;
-		}
-	}
-	/** Only projects with edit right; empty (no menu entry) without edit right on the card's own project. */
-	const targets = $derived(canEdit ? moveTargets(workspace.projects, projectID) : []);
-	/** A live refresh may take a target away (rights, deleted project): the button then waits for a new choice. */
-	const chosenTarget = $derived(targets.find((x) => x.project.id === moveTarget)?.project ?? null);
-	async function startMove() {
-		confirmDelete = false;
-		movedTo = null;
-		moveTarget = '';
-		moving = true;
-		await tick();
-		moveSelect?.querySelector('select')?.focus();
-	}
-	async function moveCard(e: SubmitEvent) {
-		e.preventDefault();
-		const target = chosenTarget;
-		if (!task || !target || moveBusy) return;
-		moveBusy = true;
-		try {
-			await attempt(async () => {
-				await api.updateTask(task, { projectID: target.id, withSubtasks: true });
-				moving = false;
-				movedTo = target.name;
-				await changed();
-				await Promise.all([workspace.reloadTasks(), pipelineControl.refresh()]);
-				await tick();
-				movedNote?.focus();
-			}, changed);
-		} finally {
-			moveBusy = false;
-		}
-	}
-	async function setStatus(status: TaskStatus) {
-		if (!task || task.status === status) return;
-		const current = task;
+let statusBusy = $state(false);
+async function toggleDone() {
+	if (!task || statusBusy || !canEdit) return;
+	statusBusy = true;
+	try {
 		await attempt(async () => {
-			await api.updateTask(current, { status });
+			await api.updateTask(task, { status: task.status === 'done' ? 'open' : 'done' });
 			await changed();
-			void workspace.reloadTasks();
-		}, changed);
-	}
-	async function copyLink(close: () => void) {
-		copied = await copyText(location.href);
-		setTimeout(() => {
-			copied = false;
-			close();
-		}, 900);
-	}
-	async function deleteTask() {
-		if (!task) return;
-		const id = task.id;
-		const ok = await attempt(async () => {
-			await api.deleteTask(id);
 			await workspace.reloadTasks();
-		});
-		if (ok) {
-			confirmDelete = false;
-			cardDetail.close();
-			await onchanged?.();
-		}
+		}, async () => { await changed(); });
+	} finally {
+		statusBusy = false;
 	}
+}
+/** Only projects with edit right; empty (no menu entry) without edit right on the card's own project. */
+const targets = $derived(canEdit ? moveTargets(workspace.projects, projectID) : []);
+/** A live refresh may take a target away (rights, deleted project): the button then waits for a new choice. */
+const chosenTarget = $derived(targets.find((x) => x.project.id === moveTarget)?.project ?? null);
+async function startMove() {
+	confirmDelete = false;
+	movedTo = null;
+	moveTarget = '';
+	moving = true;
+	await tick();
+	moveSelect?.querySelector('select')?.focus();
+}
+async function moveCard(e: SubmitEvent) {
+	e.preventDefault();
+	const target = chosenTarget;
+	if (!task || !target || moveBusy) return;
+	moveBusy = true;
+	try {
+		await attempt(async () => {
+			await api.updateTask(task, { projectID: target.id, withSubtasks: true });
+			moving = false;
+			movedTo = target.name;
+			await changed();
+			await Promise.all([workspace.reloadTasks(), pipelineControl.refresh()]);
+			await tick();
+			movedNote?.focus();
+		}, changed);
+	} finally {
+		moveBusy = false;
+	}
+}
+async function setStatus(status: TaskStatus) {
+	if (!task || task.status === status) return;
+	const current = task;
+	await attempt(async () => {
+		await api.updateTask(current, { status });
+		await changed();
+		void workspace.reloadTasks();
+	}, changed);
+}
+async function copyLink(close: () => void) {
+	copied = await copyText(location.href);
+	setTimeout(() => {
+		copied = false;
+		close();
+	}, 900);
+}
+async function deleteTask() {
+	if (!task) return;
+	const id = task.id;
+	const ok = await attempt(async () => {
+		await api.deleteTask(id);
+		await workspace.reloadTasks();
+	});
+	if (ok) {
+		confirmDelete = false;
+		cardDetail.close();
+		await onchanged?.();
+	}
+}
 </script>
 
 {#snippet answerSent(prompt: string, answer: string)}
-	<section class="surface-module flex shrink-0 flex-col gap-2 rounded-2xl p-4" data-testid="card-answer">
-		<div class="min-w-0" data-testid="question-prompt"><Markdown text={prompt} ordered /></div>
-		<p class="text-muted-foreground text-xs">{t('settle.yourAnswer')}</p>
-		<p class="[overflow-wrap:anywhere] whitespace-pre-wrap" data-testid="question-answered">{answer}</p>
+<section class="surface-module flex shrink-0 flex-col gap-2 rounded-2xl p-4" data-testid="card-answer">
+	<div class="min-w-0" data-testid="question-prompt"><Markdown text={prompt} ordered /></div>
+	<p class="text-muted-foreground text-xs">{t('settle.yourAnswer')}</p>
+	<p class="[overflow-wrap:anywhere] whitespace-pre-wrap" data-testid="question-answered">{answer}</p>
 	</section>
 {/snippet}
 
@@ -565,6 +565,31 @@
 					</section>
 				{/if}
 
+				{#if ctx && task && (justAnswered !== undefined || openQuestions.length > 0)}
+					<!-- A waiting question stands right under the title, before planning, notes and attachments (card 0E2FB95E). -->
+					<section class="flex shrink-0 flex-col gap-3" data-testid="card-open-questions">
+						{#if justAnswered !== undefined && data.question}
+							{@render answerSent(data.question.prompt, justAnswered)}
+						{/if}
+						{#each openQuestions as q (q.id)}
+							{@const sent = sentAnswer(q.id)}
+							{#if sent !== undefined}
+								{#if card.type !== 'question' || q.id !== data.question?.id}{@render answerSent(q.prompt, sent)}{/if}
+							{:else}
+							<!-- Confirmed at once like in the lists, but kept in place (no collapse): the reload after the server's answer swaps
+							     the block for the answered one at the same spot, so nothing leaves and comes back (card 82DC34E0). -->
+							<SettleSlot keys={[settleKey.question(q.id)]} keep>
+								<QuestionAnswer createdAt={q.createdAt} id={q.id} prompt={q.prompt} options={q.options} blocking={q.blocking} askedBy={q.askedByLabel} size="default" projectID={task.projectID} assigneeID={q.assigneeID} assigneeName={q.assigneeName} runner={!!q.agentQuestionID} onanswered={changed} signal />
+								{#if !q.agentQuestionID && ((q.askedByType === 'Person' && q.askedByID === auth.user?.id) || (!!q.assigneeID && q.assigneeID === auth.user?.id))}
+									<Button variant="ghost" size="sm" class="self-start" data-testid="question-withdraw" onclick={() => withdrawQuestion(q.id)}>{t('cc.question.withdraw')}</Button>
+								{/if}
+							</SettleSlot>
+							<CardConversation taskID={task.id} readOnlyReason={canComment ? undefined : needCommentText} thread={{ questionID: q.id }} title={t('card.chat.question')} onchanged={() => onchanged?.()} onattached={changed} />
+							{/if}
+						{/each}
+					</section>
+				{/if}
+
 				{#if ctx && task}
 					<div class="flex flex-col gap-5 max-md:order-2 max-md:pb-5" bind:this={tabArea} data-testid="card-tabarea">
 					<CardTabs value={tab} {tabs} onchange={selectTab} hints={tabHints} />
@@ -591,29 +616,8 @@
 						</section>
 					{/if}
 
-					{#if justAnswered !== undefined && data.question}
-						{@render answerSent(data.question.prompt, justAnswered)}
-					{/if}
-
-					{#if openQuestions.some((q) => justAnswered === undefined || q.id !== data?.question?.id) || (review && review.state === 'pending')}
+					{#if review && review.state === 'pending'}
 						<section class="flex flex-col gap-3" data-testid="card-decide">
-							{#each openQuestions as q (q.id)}
-								{@const sent = sentAnswer(q.id)}
-								{#if sent !== undefined}
-									{#if card.type !== 'question' || q.id !== data.question?.id}{@render answerSent(q.prompt, sent)}{/if}
-								{:else}
-								<!-- Confirmed at once like in the lists, but kept in place (no collapse): the reload after the server's answer swaps
-								     the block for the answered one at the same spot, so nothing leaves and comes back (card 82DC34E0). -->
-								<SettleSlot keys={[settleKey.question(q.id)]} keep>
-									<QuestionAnswer createdAt={q.createdAt} id={q.id} prompt={q.prompt} options={q.options} blocking={q.blocking} askedBy={q.askedByLabel} size="default" projectID={task.projectID} assigneeID={q.assigneeID} assigneeName={q.assigneeName} runner={!!q.agentQuestionID} onanswered={changed} />
-									{#if !q.agentQuestionID && ((q.askedByType === 'Person' && q.askedByID === auth.user?.id) || (!!q.assigneeID && q.assigneeID === auth.user?.id))}
-										<Button variant="ghost" size="sm" class="self-start" data-testid="question-withdraw" onclick={() => withdrawQuestion(q.id)}>{t('cc.question.withdraw')}</Button>
-									{/if}
-								</SettleSlot>
-								<CardConversation taskID={task.id} readOnlyReason={canComment ? undefined : needCommentText} thread={{ questionID: q.id }} title={t('card.chat.question')} onchanged={() => onchanged?.()} onattached={changed} />
-								{/if}
-							{/each}
-							{#if review && review.state === 'pending'}
 								<SettleSlot keys={[settleKey.review(task.id)]} keep>
 									{#snippet extra()}
 										{#if reviewUndo.taskID === task?.id && reviewUndo.until}<ReviewUndoBar taskID={reviewUndo.taskID} until={reviewUndo.until} compact onundone={changed} />{/if}
@@ -621,7 +625,6 @@
 									<ReviewDecision createdAt={review.createdAt} decidedAt={review.decidedAt} taskID={task.id} summary={review.summary} requestedBy={review.requestedByLabel} variants={review.variants} attachmentIDs={review.attachmentIDs} markdown reviewID={review.id} projectID={task.projectID} reviewerID={review.reviewerID} assigneeName={review.assigneeName} runner={!!review.agentJobID} ondecided={changed} />
 								</SettleSlot>
 								<CardConversation taskID={task.id} readOnlyReason={canComment ? undefined : needCommentText} thread={{ reviewID: review.id }} title={t('card.chat.review')} onchanged={() => onchanged?.()} onattached={changed} />
-							{/if}
 						</section>
 					{/if}
 
