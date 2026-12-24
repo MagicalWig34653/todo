@@ -96,7 +96,7 @@
 {/snippet}
 
 {#snippet day(count: number)}
-	<div class={[glass, 'flex h-[54px] min-w-0 flex-1 items-center gap-2 rounded-full pr-[5px] pl-3.5 max-[22rem]:pl-2.5']} data-testid="phone-dock-day">
+	<div class={[glass, 'flex min-h-[54px] min-w-0 flex-1 items-center gap-2 rounded-full py-1 pr-[5px] pl-3.5 max-[22rem]:pl-2.5']} data-testid="phone-dock-day">
 		<DayMeter strip {count} />
 		<PhoneEntryButton variant="bar" />
 	</div>
