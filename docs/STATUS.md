@@ -106,6 +106,8 @@
   dem Verschieben in eine Spalte, der welche fehlen. Kopfzeile und Spaltenzähler rechnen sie mit.
 - WebP-Anhänge bekommen Vorschaubilder (libwebp, `licenses/libwebp`).
 - Offen: Leseziele unter Last (Board, Liste, Übersichten), Frage zur Folgekarte liegt beim Brain.
+- PR #320 gemergt (`df8bc4eb`). Messung, Vergleichsbilder und die vier Deploy-Fälle: `docs/belege/server-speed/`.
+- Offen auch: Beim Öffnen einer Karte per Link werden Kontext und Anhänge mehrfach geholt.
 
 ## 23.12.2026: Schnellerer Server, Schritt 2: Schranke und Nacharbeit (Karte `0192C7E4`, f-a3a0b527, PR #302; kein Deploy)
 
