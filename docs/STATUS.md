@@ -225,6 +225,7 @@
 - Test zuerst rot (`web/tests/catalog-rules.test.ts`), dann grün. E2E-Stand und die auf main roten Specs: `docs/ARBEITSPLAN.md`, Checkpoint 23.12.
 - Bilder (Handy, Tablet, Rechner; hell, dunkel; leer, laden, Fehler): `SETTINGS_PAGES_SHOTS=<Ordner> scripts/e2e-ci.sh <Image> settings-pages:chromium`.
 - Offen: `AppearanceSettings` (Karte `0CD494CB`); der Auswahlpunkt fehlt im Katalog (`92A55DE9`).
+- Nachprüfung 24.12. (f-7e01a5b0, Karte `962DCBB4`): Haken in den Aufgabenlisten mit 44 px Trefferfläche am Handy (`web/e2e/hit-targets.spec.ts`), „Darstellung“ mit 150 % Schrift ohne Querschieben, Statusfarben nur noch aus der Gestaltung (`catalog-rules.test.ts`).
 
 ## 23.12.2026: Nachbesserung nach Abnahme zu `06072E95` (f-e3ae8c78, Branch `brain/v2-reports`; kein Deploy)
 

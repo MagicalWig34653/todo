@@ -252,7 +252,7 @@
 						{/if}
 						<p class="font-semibold" data-testid="phone-item-text">{item.text}</p>
 						{#if view.saved}
-							<p class="flex items-center gap-1.5 text-sm font-medium text-emerald-700 dark:text-emerald-400" data-testid="phone-saved">
+							<p class="flex items-center gap-1.5 text-sm font-medium text-success" data-testid="phone-saved">
 								<Check class="size-4" aria-hidden="true" />{t('phone.saved')}
 							</p>
 						{:else if view.proposal}

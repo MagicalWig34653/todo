@@ -157,6 +157,35 @@ it.each(['bm-auto-switch', 'bm-deletions-switch'])('%s is a switch', (id) => {
 	expect(read('lib/components/settings/ConnectionsPage.svelte')).toMatch(new RegExp(`<Switch [^\\n]*data-testid="${id}"`));
 });
 
+// H11: status colours come from the tokens (text-success, text-destructive), never from Tailwind's palette.
+it('no source file uses a colour from the fixed palette', () => {
+	const palette = /\b(?:text|bg|border|ring|fill|stroke|outline)-(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-\d{2,3}\b/;
+	const all = (readdirSync(src, { recursive: true }) as string[]).filter((file) => /\.(svelte|ts|css)$/.test(file));
+	expect(all.filter((file) => palette.test(readFileSync(new URL(file, src), 'utf8')))).toEqual([]);
+});
+
+// H21 (acceptance f-7e01a5b0): the row's completion control is a 20 px mark with a 44 px touch area that overlaps no neighbour.
+it('the task row enlarges the hit area of its completion control', () => {
+	const line = readFileSync(new URL('lib/components/TaskLine.svelte', src), 'utf8');
+	expect(line).toMatch(/<label class="hit-area relative[^"]*">\s*<Checkbox\s+class="relative z-10 size-5"/);
+	expect(line).toContain('pointer-coarse:gap-3');
+});
+
+// WCAG 1.4.4: with a large font the figure of the phone's day strip wraps instead of running under the talk key.
+it('the day strip may break its figure onto a second line', () => {
+	const meter = readFileSync(new URL('lib/components/DayMeter.svelte', src), 'utf8');
+	const strip = meter.slice(meter.indexOf('{#if strip}'), meter.indexOf('{:else}\n\t<div class="device-well'));
+	expect(strip).toContain('flex flex-wrap justify-between');
+	expect(strip.match(/whitespace-nowrap/g)).toHaveLength(1);
+	expect(readFileSync(new URL('lib/components/PhoneDock.svelte', src), 'utf8')).toContain('flex min-h-[54px]');
+});
+
+// WCAG 1.4.4: the long label of the test push wraps with a large font instead of widening the page.
+it('the test push button may wrap its label', () => {
+	const settings = readFileSync(new URL('lib/components/NotificationSettings.svelte', src), 'utf8');
+	expect(settings).toMatch(/<Button size="lg" variant="outline" class="h-auto min-h-11 max-w-full whitespace-normal"[^\n]*data-testid="push-test"/);
+});
+
 it('the catalog offers every building block', () => {
 	for (const name of ['button', 'card', 'segmented', 'menu-item', 'input', 'select', 'dialog', 'dot-display', 'ticks', 'talk-key', 'empty-state', 'badge', 'status', 'legend', 'switch', 'dial', 'stat-list', 'page-header', 'avatar', 'explainer', 'dot-text', 'count-screen', 'check-toggle', 'swatch', 'radio', 'tabs', 'dot-glyph', 'stepper', 'toast', 'question', 'tick-slider', 'message'])
 		expect(existsSync(new URL(`lib/components/ui/${name}/index.ts`, src)), name).toBe(true);
