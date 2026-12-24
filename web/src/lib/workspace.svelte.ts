@@ -79,7 +79,8 @@ class Workspace {
 		const askedAt = Date.now();
 		return (summary) => {
 			if (gen !== this.#gen) return;
-			if (summary) this.setAttention(summary, askedAt);
+			// Asked around an answer: it may or may not be in these numbers. Keep what is shown; the confirmation asks again.
+			if (summary && !settle.answeredDuring(askedAt)) this.setAttention(summary, askedAt);
 			this.attentionStale = !summary;
 		};
 	}
@@ -161,6 +162,7 @@ class Workspace {
 
 	constructor() {
 		settle.onCounted(() => this.remember(viewStamp()));
+		settle.onConfirmed(() => void this.reloadAttention());
 	}
 
 	/** Paints the workspace from the device copy; every part is still fetched again. */
@@ -170,7 +172,8 @@ class Workspace {
 		[this.projects, this.tasks, this.teams, this.invitations, this.labels, this.filters] = [s.projects, s.tasks, s.teams, s.invitations, s.labels, s.filters];
 		this.prefs = s.prefs;
 		this.chatUnread = s.chatUnread;
-		this.setAttention(s.attention, 0);
+		// Saved as shown, answers already taken off.
+		this.setAttention(s.attention);
 		this.projectsLoaded = this.tasksLoaded = this.prefsLoaded = true;
 	}
 	private remember(stamp: number) {
@@ -306,7 +309,7 @@ class Workspace {
 			if (!sameList(this.teams, teams.value[0])) this.teams = teams.value[0];
 			if (!sameList(this.invitations, teams.value[1])) this.invitations = teams.value[1];
 		}
-		if (summary.status === 'fulfilled' && summary.value) {
+		if (summary.status === 'fulfilled' && summary.value && !settle.answeredDuring(askedAt)) {
 			if (JSON.stringify(this.#attention) !== JSON.stringify(summary.value.summary)) this.#attention = summary.value.summary;
 			this.#attentionAskedAt = askedAt;
 		}
