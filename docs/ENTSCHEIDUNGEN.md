@@ -1543,3 +1543,8 @@ Die Fortschrittsstriche standen unten in „Details“ und am Handy hinter „We
 
 - Textfeld (`ui/input`) und Auswahlfeld sind gleich hoch (36 px); `component-catalog.spec.ts` prüft das.
 - Grund: Filterleisten setzen beide nebeneinander, am Handy drückt jeder Pixel das Ergebnis unter die untere Leiste; Auftrag („Textfeld bleibt 36 px“). Auch die flache Form (`flat`, Board) ist 36 px.
+
+## 23.12.2026: Kalender-Monat: Raster ab 1280 px, „heute“ im Blick (Karte 06072E95, f-51ea3e18)
+
+- Ab 1280 px Fensterbreite ist der Monat immer ein Raster; die Umschaltung auf Tageszeilen nach Spaltenbreite (unter 576 px) gilt nur darunter. Grund: Ein sichtbarer Rollbalken nahm dem Raster die 12 px Reserve.
+- Unter 1280 px rückt beim Öffnen des Monats und nach „Heute“ der heutige Tag ins Bild, sobald die Einträge geladen sind, und zeigt alle seine Einträge (nicht nur drei). Am Rechner bleibt die Seite stehen.
