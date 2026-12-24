@@ -49,8 +49,8 @@ const decodedSize = (page: Page, src: string) =>
 test('the page links exactly the three app icons and the manifest names its three, all versioned', async ({ page }) => {
 	await openApp(page);
 	const { linked, manifest } = await iconPaths(page);
-	expect(linked.sort()).toEqual(['/apple-touch-icon.png?v=3', '/favicon.ico?v=3', '/favicon.svg?v=3']);
-	expect(manifest.sort()).toEqual(['/icon-192.png?v=3', '/icon-512.png?v=3', '/maskable-512.png?v=3']);
+	expect(linked.sort()).toEqual(['/apple-touch-icon.png?v=4', '/favicon.ico?v=4', '/favicon.svg?v=4']);
+	expect(manifest.sort()).toEqual(['/icon-192.png?v=4', '/icon-512.png?v=4', '/maskable-512.png?v=4']);
 });
 
 test('every icon answers 200 with its content type, revalidates and decodes at its size', async ({ page }) => {
@@ -73,8 +73,8 @@ test('every icon answers 200 with its content type, revalidates and decodes at i
 test('the sign-in page shows the logo B2 above the form', async ({ page }) => {
 	await openApp(page);
 	const logo = page.getByTestId('app-logo');
-	await expect(logo).toHaveAttribute('src', '/logo.svg?v=3');
-	expect(await decodedSize(page, '/logo.svg?v=3')).toEqual([100, 100]);
+	await expect(logo).toHaveAttribute('src', '/logo.svg?v=4');
+	expect(await decodedSize(page, '/logo.svg?v=4')).toEqual([100, 100]);
 	await expectWholeLogo(logo);
 });
 
@@ -109,7 +109,7 @@ for (const scheme of ['light', 'dark'] as const) {
 				const figure = document.createElement('figure');
 				figure.style.margin = '0';
 				const image = new Image(size, size);
-				image.src = `${src}?v=3`;
+				image.src = `${src}?v=4`;
 				image.dataset.tile = `${src} ${size}`;
 				figure.append(image, Object.assign(document.createElement('figcaption'), { textContent: `${src.slice(1)} ${size}` }));
 				document.body.append(figure);
@@ -131,7 +131,7 @@ for (const scheme of ['light', 'dark'] as const) {
 			context.drawImage(image, 0, 0);
 			return [[4, 16], [28, 4]].map(([x, y]) => [...context.getImageData(x, y, 1, 1).data.slice(0, 3)]);
 		}, shot.toString('base64'));
-		const expected = scheme === 'light' ? [[26, 26, 28], [194, 65, 12]] : [[245, 244, 240], [255, 107, 53]];
+		const expected = scheme === 'light' ? [[26, 26, 28], [255, 106, 26]] : [[245, 244, 240], [255, 106, 26]];
 		for (const [i, colour] of colours.entries())
 			for (const [channel, value] of colour.entries()) expect(Math.abs(value - expected[i][channel]), `${scheme} ${colours.join(' | ')}`).toBeLessThanOrEqual(6);
 	});

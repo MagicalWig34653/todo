@@ -269,6 +269,11 @@
 - **Außerdem:** `image-viewer-shots.spec.ts` erwartete eine Zoomanzeige, die bei gedrücktem Knopf absichtlich fehlt.
 - **Tests:** neuer Fall in `image-viewer-zoom.spec.ts` zuerst rot, dann grün.
 
+## 24.12.2026: Icon mit neuem Orange, helle Fassung hellgrau (Karte `37259666`, f-d2e4cda6; Branch `brain/icon-orange-37259666`, kein Deploy)
+
+- Haken-Spitze `#ff6a1a` (P3 `display-p3 0.979 0.401 0.006`), heller Grund `#E9EAED`, blasse Punkte `#B9BBC0`; Form und dunkle Gründe unverändert. PWA mit `?v=4`, App-Repo: App-Icon und Anmelde-Logo (PNG, P3).
+- Prüfung: `web/tests/icons.test.ts` erst rot (8 von 11), dann 11/11; App-Repo `scripts/check-icon.py` erst rot (5), dann 0 Fehler.
+
 ## 22.12.2026: Logo B2 in PWA und App (`AB57FEDE`, f-c052435c; kein Deploy)
 
 - Quelle `design/icon/logo.mjs` (B2, bis 64 px B); `web/scripts/build-icons.mjs` erzeugt `web/static` und `design/icon/apple`. Icon „Bausteine“ entfernt.

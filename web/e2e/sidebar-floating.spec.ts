@@ -65,7 +65,7 @@ test('the logo at the top of the rail is shown whole, light and dark', async () 
 		await page.emulateMedia({ colorScheme });
 		await page.goto('/for-you');
 		const logo = page.getByTestId('device-rail').getByRole('img', { name: 'Todolino' });
-		await expect(logo).toHaveAttribute('src', '/logo.svg?v=3');
+		await expect(logo).toHaveAttribute('src', '/logo.svg?v=4');
 		await expectWholeLogo(logo);
 		// CI keeps these as evidence (artifact playwright-pictures).
 		if (process.env.E2E_PICTURES) await page.screenshot({ path: `${process.env.E2E_PICTURES}/logo-desktop-${colorScheme}.png` });

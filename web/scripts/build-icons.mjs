@@ -6,6 +6,7 @@ import { createRequire } from 'node:module';
 import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
+import { crc32, deflateSync } from 'node:zlib';
 import { LARGE_MARK, SMALL_MARK, SMALL_MAX, iconSvg, logoSvg } from '../../design/icon/logo.mjs';
 
 const require = createRequire(import.meta.url);
@@ -14,9 +15,23 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const web = path.join(here, '../static');
 const apple = path.join(here, '../../design/icon/apple');
 
-function raster(size, options = {}) {
+// sharp's `withIccProfile` converts the pixels, which would clip the orange to sRGB. The drawing already holds P3
+// values, so only the profile is added (as an iCCP chunk right after IHDR).
+const p3 = (await sharp(await sharp({ create: { width: 1, height: 1, channels: 3, background: '#000' } }).withIccProfile('p3').png().toBuffer()).metadata()).icc;
+
+function tagP3(png) {
+	const body = Buffer.concat([Buffer.from('iCCPDisplay P3\0\0'), deflateSync(p3)]);
+	const chunk = Buffer.alloc(body.length + 8);
+	chunk.writeUInt32BE(body.length - 4, 0);
+	body.copy(chunk, 4);
+	chunk.writeUInt32BE(crc32(body), body.length + 4);
+	const afterHeader = 8 + 25;
+	return Buffer.concat([png.subarray(0, afterHeader), chunk, png.subarray(afterHeader)]);
+}
+
+async function raster(size, options = {}) {
 	const image = sharp(Buffer.from(iconSvg(size, options)));
-	return (options.rounded ? image.ensureAlpha() : image.removeAlpha()).png({ compressionLevel: 9 }).toBuffer();
+	return tagP3(await (options.rounded ? image.ensureAlpha() : image.removeAlpha()).png({ compressionLevel: 9 }).toBuffer());
 }
 
 /** ICO container with PNG-compressed entries. */
@@ -48,7 +63,7 @@ const files = {
 	'favicon.svg': logoSvg(SMALL_MARK, 16),
 	'logo.svg': logoSvg(LARGE_MARK, 100),
 	// The ICO wants RGBA entries.
-	'favicon.ico': ico(await Promise.all([16, 32, 48].map(async (size) => ({ size, png: await sharp(Buffer.from(iconSvg(size, { rounded: true }))).ensureAlpha().png().toBuffer() }))))
+	'favicon.ico': ico(await Promise.all([16, 32, 48].map(async (size) => ({ size, png: await raster(size, { rounded: true }) }))))
 };
 for (const [name, data] of Object.entries(files)) await writeFile(path.join(web, name), data);
 
@@ -88,20 +103,15 @@ for (const [pt, scale] of WATCH) {
 const json = (value) => `${JSON.stringify(value, null, 2)}\n`;
 const info = { author: 'xcode', version: 1 };
 await writeFile(path.join(iconset, 'Contents.json'), json({ images, info }));
-for (const theme of ['light', 'dark']) await writeFile(path.join(logoset, `logo-${theme}.svg`), logoSvgFlat(theme));
-await writeFile(path.join(logoset, 'Contents.json'), json({
-	images: [
-		{ filename: 'logo-light.svg', idiom: 'universal' },
-		{ filename: 'logo-dark.svg', idiom: 'universal', appearances: [{ appearance: 'luminosity', value: 'dark' }] }
-	],
-	info,
-	properties: { 'preserves-vector-representation': true }
-}));
-
-/** Xcode's SVG importer ignores stylesheets: inline the class colours as attributes. */
-function logoSvgFlat(theme) {
-	const svg = logoSvg(LARGE_MARK, 100, theme);
-	const fills = Object.fromEntries([...svg.matchAll(/\.(\w+)\{fill:(#\w+)\}/g)].map((m) => [m[1], m[2]]));
-	return svg.replace(/<style>.*<\/style>/, '').replace(/class="(\w+)"/g, (_, name) => `fill="${fills[name]}"`);
+// Sign-in logo, shown at up to 144 pt. PNG, not SVG: Xcode's SVG importer knows no display-p3 colours.
+const logos = [];
+for (const theme of ['light', 'dark']) {
+	for (const scale of [1, 2, 3]) {
+		const filename = `logo-${theme}@${scale}x.png`;
+		await writeFile(path.join(logoset, filename), await raster(144 * scale, { theme, rounded: true }));
+		const appearance = theme === 'light' ? {} : { appearances: [{ appearance: 'luminosity', value: theme }] };
+		logos.push({ filename, idiom: 'universal', scale: `${scale}x`, ...appearance });
+	}
 }
+await writeFile(path.join(logoset, 'Contents.json'), json({ images: logos, info }));
 console.log(`web/static: ${Object.keys(files).length} files; AppIcon.appiconset: ${images.length} images`);

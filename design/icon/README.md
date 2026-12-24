@@ -11,16 +11,19 @@ Dieser Ordner ist die **einzige Quelle** für Apple und PWA.
 | `logo.mjs` | Auswahl und Rahmung: B2 und B, Farben, Grenze `SMALL_MAX` = 64 px |
 | `drafts-2026-12-22/marks.mjs` | Geometrie der Punkte (aus der Auswahlrunde) |
 | `apple/AppIcon.appiconset` | App-Icon in allen Größen (iOS hell/dunkel/getönt, macOS, watchOS), erzeugt |
-| `apple/Logo.imageset` | Logo auf dem Anmeldebildschirm der App, erzeugt |
+| `apple/Logo.imageset` | Logo auf dem Anmeldebildschirm der App (PNG 1x–3x, hell und dunkel), erzeugt |
 | `entwuerfe-2026-11/`, `drafts-2026-12-22/` | Archiv der Entwürfe |
 
 | Farbe | Hell | Dunkel | Getönt |
 | --- | --- | --- | --- |
-| Grund | `#ECEAE5` | `#121214` | `#000000` |
+| Grund | `#E9EAED` | `#121214` | `#000000` |
 | Punkte | `#1A1A1C` | `#F5F4F0` | `#FFFFFF` |
-| Haken-Spitze | `#C2410C` | `#FF6B35` | `#A0A0A0` |
+| Blasse Punkte | `#B9BBC0` | `#3A3A3D` | `#3A3A3A` |
+| Haken-Spitze | `#ff6a1a` | `#ff6a1a` | `#A0A0A0` |
 
-Orange ist der Startwert; eine wählbare Farbe ist noch nicht gebaut.
+Orange und heller Grund sind die Werte der App (`--accent-default`, `--panel`). Auf P3-Bildschirmen ist das Orange
+`color(display-p3 0.979 0.401 0.006)`: in den SVG über `@media (color-gamut: p3)`, alle PNG (Web und Apple) liegen in
+Display P3 mit eingebettetem Profil. Eine wählbare Farbe ist noch nicht gebaut.
 
 ## Ändern und neu erzeugen
 

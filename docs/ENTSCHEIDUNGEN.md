@@ -1245,6 +1245,8 @@ Schlägt die Buchung fehl, wird nur gewarnt (Betrag im Log), ohne Wiederholung; 
 - PWA-Installationsicons nutzen die helle Fassung (kein Hell/Dunkel im Manifest); Favicon und Logo folgen dem Farbschema.
 - Die Quellen des Icons „Bausteine“ (26.11.) sind entfernt, sie stehen in der Git-Historie.
 - Nachtrag 23.12.2026 (Karte C4A27C46): Seitenleiste und Handy-Kopf zeigen B2 (`logo.svg`), obwohl sie kleiner als 64 px sind. Grund: Lino „immer noch das falsche Icon in der PWA“; auf hochauflösenden Bildschirmen ist das Raster scharf. Das Browser-Tab (`favicon.svg`, `favicon.ico`) bleibt bei B.
+- Nachtrag 24.12.2026 (Karte 37259666): Haken-Spitze im neuen App-Orange mit P3 (hell und dunkel gleich), helle Fassung hellgrau (`#E9EAED`, blasse Punkte `#B9BBC0`). Grund: Lino 24.12. („neue Orange“, „hellen grau statt Creme“). Werte: `design/icon/README.md`.
+- Technisch entschieden (24.12.2026): alle PNG, auch die der PWA, liegen in Display P3 mit eingebettetem Profil; das Anmelde-Logo der App ist PNG (1x–3x) statt SVG. Grund: Xcodes SVG-Import kennt keine P3-Farben, und `withIccProfile` von sharp würde das Orange auf sRGB stutzen (darum eigener `iCCP`-Block).
 
 ## 22.12.2026: Logo, vier Punkt-Haken zur Wahl (Karte AB57FEDE)
 
