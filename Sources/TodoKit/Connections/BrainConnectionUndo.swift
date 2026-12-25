@@ -102,7 +102,12 @@ enum BrainConnectionUndo {
                 let reached = Set(try await target.resolveProjects(on: tx, locking: true))
                 for delta in deltas { try await target.revert(delta, on: tx) }
                 // Undoing an addition never adds: an exclusion it takes back may have become needed by a later tick further up.
-                if !removal { try await target.leaveOut(Set(target.effectiveProjects).subtracting(reached), on: tx) }
+                // One the person cannot read right now stays excluded, a later share must not bring it in.
+                if !removal {
+                    var stay = Set(target.effectiveProjects).subtracting(reached)
+                    for id in deltas.reduce(into: Set<UUID>(), { $0.formUnion($1.gained.excluded) }) where (try? await access.project(id)) == nil { stay.insert(id) }
+                    try await target.leaveOut(stay, limit: .max, on: tx)
+                }
                 // Rows from before ADR 0054 carry no delta: project by project, as before.
                 if deltas.isEmpty {
                     for r in rows {

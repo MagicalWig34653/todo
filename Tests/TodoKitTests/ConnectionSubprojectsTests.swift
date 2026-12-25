@@ -491,8 +491,10 @@ final class ConnectionSubprojectsTests: XCTestCase {
             let item = try XCTUnwrap(rows.first { $0.projectID == middle }).requireID()
             let undone = try await rest(e, .POST, "/v1/settings/brain-mandate/audit/\(item)/undo")
             XCTAssertTrue(undone.status == .ok || undone.status == .noContent, "\(undone.status) \(undone.body ?? [:])")
+            let later = try await project(e, "Later", under: outside)
             let now = try await reach(e)
             XCTAssertFalse(now.contains(outside))
+            XCTAssertFalse(now.contains(later))
             XCTAssertTrue(now.contains(e.unrelated))
         }
     }

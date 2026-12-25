@@ -508,13 +508,14 @@ extension OAuthGrant {
     }
 
     /// Excludes several projects at once that a tick just brought in (present sub-projects outside the brain's mandate).
-    func leaveOut(_ projects: Set<UUID>, on db: any Database) async throws {
+    /// Undoing passes no limit: narrowing must never fail.
+    func leaveOut(_ projects: Set<UUID>, limit: Int = SelectionLimits.maxExcluded, on db: any Database) async throws {
         guard !projects.isEmpty else { return }
         let resolver = ProjectSelectionResolver(userID: userID, db: db, locking: true)
         let id = try requireID()
-        guard var rule = try await resolver.rule(of: id) else { return }
+        var rule = try await resolver.rule(of: id) ?? SelectionRule()
         let excluded = Set(rule.excludedProjectIDs).union(projects)
-        guard excluded.count <= max(SelectionLimits.maxExcluded, rule.excludedProjectIDs.count) else { throw Abort(.badRequest, reason: "too_many_subprojects") }
+        guard excluded.count <= max(limit, rule.excludedProjectIDs.count) else { throw Abort(.badRequest, reason: "too_many_subprojects") }
         rule.excludedProjectIDs = excluded.sorted { $0.uuidString < $1.uuidString }
         try await resolver.store(rule, of: id)
         try await resolveProjects(on: db, locking: true)
