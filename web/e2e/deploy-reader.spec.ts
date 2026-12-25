@@ -6,7 +6,10 @@ import { waitForStableVisuals } from './support/visuals';
 // private address and never contacted, so no server is needed. Screenshots (light and dark) go to E2E_SHOTS.
 const SHOTS = process.env.E2E_SHOTS;
 const json = { headers: { 'Content-Type': 'application/json' } };
-const SENTENCE = 'Deploys starten und freigeben braucht Bearbeiten. Lino kann das ändern.';
+const SENTENCE = 'Deploys starten und freigeben braucht „Bearbeiten“. Lino kann das ändern.';
+
+const SIZES = [[1280, 800, 'light'], [1280, 800, 'dark'], [820, 1180, 'light'], [820, 1180, 'dark'], [390, 844, 'light'], [390, 844, 'dark']] as const;
+const TEAM_SENTENCE = 'Deploys starten und freigeben braucht „Bearbeiten“. Die Administration des Teams „Familie“ kann das ändern.';
 
 test.describe.configure({ mode: 'serial' });
 let owner: Page;
@@ -36,7 +39,7 @@ test('a reader reads why the deploy key is locked and who can change that', asyn
 	};
 	reader = await join('Lea', 'read');
 
-	for (const [width, height, scheme] of [[1280, 800, 'light'], [1280, 800, 'dark'], [390, 844, 'light'], [390, 844, 'dark']] as const) {
+	for (const [width, height, scheme] of SIZES) {
 		await reader.setViewportSize({ width, height });
 		await reader.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
 		await reader.goto(`/project/${projectID}/deploy`);
@@ -48,6 +51,28 @@ test('a reader reads why the deploy key is locked and who can change that', asyn
 		if (SHOTS) {
 			await waitForStableVisuals(reader);
 			await reader.screenshot({ path: `${SHOTS}/deploy-reader-${width}-${scheme}.png` });
+		}
+	}
+	// A project that belongs to a team names the team administration instead of a person.
+	const readerID = ((await (await reader.request.get('/v1/me')).json()) as { id: string }).id;
+	const team = await owner.request.post('/v1/teams', { ...json, data: { name: 'Familie' } });
+	const teamID = ((await team.json()) as { id: string }).id;
+	await owner.request.put(`/v1/teams/${teamID}/members`, { ...json, data: { userID: readerID, isAdmin: false } });
+	await reader.request.post(`/v1/teams/${teamID}/accept`, json);
+	const second = (await (await owner.request.post('/v1/projects', { ...json, data: { name: 'Familienseite' } })).json()) as { id: string; version: number };
+	const moved = await owner.request.put(`/v1/projects/${second.id}/owner`, { ...json, data: { version: second.version, ownerType: 'team', ownerID: teamID } });
+	expect(moved.ok(), await moved.text()).toBeTruthy();
+	const saved = await owner.request.post(`/v1/projects/${second.id}/deploy-targets`, { ...json, data: {
+		name: 'Webseite', stage: 'test', protocol: 'sftp', host: '10.213.0.9', basePath: 'site', username: 'deploy', password: 'erfunden-Passwort-1' } });
+	expect(saved.status(), await saved.text()).toBe(201);
+	for (const [width, height, scheme] of SIZES) {
+		await reader.setViewportSize({ width, height });
+		await reader.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
+		await reader.goto(`/project/${second.id}/deploy`);
+		await expect(reader.getByTestId('deploy-locked')).toContainText(TEAM_SENTENCE);
+		if (SHOTS) {
+			await waitForStableVisuals(reader);
+			await reader.screenshot({ path: `${SHOTS}/deploy-reader-team-${width}-${scheme}.png` });
 		}
 	}
 	// A link to a plan (history view) leads to the same explanation, not to an endless loading card.

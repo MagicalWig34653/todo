@@ -944,7 +944,7 @@ test('capture the Deploy states at phone and desktop sizes in both themes', asyn
 			await reader.emulateMedia({ colorScheme: mode, reducedMotion: 'reduce' });
 			await reader.setViewportSize(viewport);
 			await reader.goto(route);
-			await expect(reader.getByTestId('deploy-locked')).toContainText('Deploys starten und freigeben braucht Bearbeiten.');
+			await expect(reader.getByTestId('deploy-locked')).toContainText('Deploys starten und freigeben braucht „Bearbeiten“.');
 			await expect(reader.locator('html')).toHaveCSS('color-scheme', mode);
 			await reader.screenshot({ path: join(directory!, `ohne-bearbeitungsrecht-${width}-${mode}.png`), fullPage: true, animations: 'disabled' });
 

@@ -97,11 +97,24 @@ final class DeployPrivateTargetTests: XCTestCase {
     func testTheReleaseListSettingIsGone() async throws {
         try await fixture { f in
             XCTAssertNil(SettingsRegistry.byKey[Self.key])
+            // What an older version left in the database: the row stays, is not read and blocks nothing.
+            let row = ServerSetting()
+            row.settingKey = Self.key
+            row.value = "10.0.0.0/8"
+            row.secret = false
+            row.updatedAt = Date()
+            row.version = 1
+            try await row.save(on: f.app.db)
             let list = try await f.call(.GET, "/v1/admin/settings")
             XCTAssertEqual(list.status, .ok)
             XCTAssertFalse((list.body["settings"] as? [Obj] ?? []).contains { $0["key"] as? String == Self.key })
             let put = try await f.call(.PUT, "/v1/admin/settings/\(Self.key)", ["value": "10.0.0.0/8", "version": 0])
             XCTAssertEqual(put.status, .notFound, "\(put.body)")
+            // Other settings can still be read and changed beside the old row.
+            let other = try await f.call(.GET, "/v1/admin/settings")
+            XCTAssertEqual(other.status, .ok)
+            let kept = try await ServerSetting.query(on: f.app.db).filter(\.$settingKey == Self.key).count()
+            XCTAssertEqual(kept, 1)
         }
     }
 
