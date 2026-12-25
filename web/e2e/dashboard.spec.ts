@@ -136,6 +136,69 @@ test('a question is answered on the start page and the project row says it waits
 	await expect(page.getByTestId('widget-projects')).not.toContainText('Wartet auf dich');
 });
 
+// Card 7BFF59C3: the dot screen builds up on its first showing and on a range switch, never because of a refresh.
+test('the dots build up once and per range, a refresh leaves them standing', async () => {
+	test.setTimeout(180_000);
+	await page.setViewportSize(DESKTOP);
+	// Counts every frame that reports movement, from the first one of the document.
+	await page.addInitScript(() => {
+		const w = window as unknown as { dotFrames: number };
+		w.dotFrames = 0;
+		new MutationObserver((records) => {
+			for (const r of records) if ((r.target as Element).getAttribute('data-moving') === 'true') w.dotFrames++;
+		}).observe(document, { subtree: true, attributes: true, attributeFilter: ['data-moving'] });
+	});
+	const frames = () => page.evaluate(() => (window as unknown as { dotFrames: number }).dotFrames);
+	const reset = () => page.evaluate(() => void ((window as unknown as { dotFrames: number }).dotFrames = 0));
+	await page.goto('/');
+	const chart = page.getByTestId('widget-openTasks');
+	const canvas = chart.locator('canvas');
+	const atRest = () => expect(canvas).toHaveAttribute('data-moving', 'false', { timeout: 10_000 });
+	const row = (label: string) => chart.getByTestId('dash-split').locator('dt', { hasText: label }).locator('xpath=following-sibling::dd[1]');
+	await expect.poll(frames, { message: 'first showing builds up' }).toBeGreaterThan(5);
+	await atRest();
+
+	// A refresh with the same dots: a new task without a date changes the figure beside them, not the series.
+	const projects = (await (await page.request.get('/v1/projects')).json()) as { id: string }[];
+	const open = Number(await row('Offen').textContent());
+	await reset();
+	const added = (await (await page.request.post('/v1/tasks', { ...json, data: { projectID: projects[0].id, title: 'Schild malen' } })).json()) as { id: string };
+	await expect(row('Offen')).toHaveText(String(open + 1), { timeout: 60_000 });
+	await page.waitForTimeout(500);
+	expect(await frames(), 'same numbers must not move anything').toBe(0);
+
+	// A new number for today: only its dots move, the left half keeps every pixel in every frame.
+	await canvas.evaluate((el: HTMLCanvasElement) => {
+		const w = window as unknown as { leftChanged: number };
+		const left = () => el.getContext('2d')!.getImageData(0, 0, Math.floor(el.width / 2), el.height).data.join();
+		const before = left();
+		w.leftChanged = 0;
+		new MutationObserver(() => {
+			if (left() !== before) w.leftChanged++;
+		}).observe(el, { attributeFilter: ['data-moving'] });
+	});
+	const done = await chart.locator('figcaption .type-dot').textContent();
+	expect((await page.request.patch(`/v1/tasks/${added.id}`, { ...json, data: { version: 1, status: 'done' } })).ok()).toBeTruthy();
+	await expect(chart.locator('figcaption .type-dot')).not.toHaveText(done!, { timeout: 60_000 });
+	await expect.poll(frames, { message: 'the new dots grow' }).toBeGreaterThan(0);
+	await atRest();
+	expect(await page.evaluate(() => (window as unknown as { leftChanged: number }).leftChanged), 'other dots stand still').toBe(0);
+
+	await reset();
+	await page.getByRole('button', { name: 'Woche' }).click();
+	await expect.poll(frames, { message: 'a range switch builds up' }).toBeGreaterThan(5);
+	await atRest();
+
+	// Back from another page the dots stand at once.
+	await page.getByTestId('area-forYou').click();
+	await expect(canvas).toHaveCount(0);
+	await reset();
+	await page.getByTestId('area-home').click();
+	await expect(canvas).toHaveAttribute('data-moving', 'false');
+	await page.waitForTimeout(700);
+	expect(await frames(), 'no build-up on return').toBe(0);
+});
+
 test('hide, resize and reorder stay after a reload and on a second device', async ({ browser }) => {
 	await page.setViewportSize(DESKTOP);
 	await page.goto('/');
