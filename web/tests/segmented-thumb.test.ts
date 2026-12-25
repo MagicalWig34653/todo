@@ -25,3 +25,15 @@ describe('segmented as tabs (card 7A066404)', () => {
 		expect(body()).not.toContain('aria-pressed="');
 	});
 });
+
+describe('segmented overflow (card 7A066404)', () => {
+	// While the layout changes (stacking, two per row) the gliding thumb is briefly far outside its control.
+	const root = (options: { value: string; label: string; glyph?: 'dash' }[]) =>
+		render(Segmented, { props: { label: 'x', options, value: 'a' } }).body.match(/<div data-slot="segmented"[^>]*>|<div[^>]*data-slot="segmented"[^>]*>/)![0];
+	it('a gliding thumb cannot make the page scroll sideways', () => {
+		expect(root([{ value: 'a', label: 'A' }, { value: 'b', label: 'B' }])).toContain('overflow-x-clip');
+	});
+	it('a switch with dot signs stays open for its descriptions', () => {
+		expect(root([{ value: 'a', label: 'A', glyph: 'dash' }])).not.toContain('overflow-x-clip');
+	});
+});
