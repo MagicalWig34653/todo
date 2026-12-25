@@ -131,7 +131,7 @@ test('costs name the next step in plain words with a link', async () => {
 	await settle();
 	await shot('costs-empty');
 	await setup.getByRole('link', { name: 'Claude Code verbinden' }).click();
-	await expect(page).toHaveURL(/\/settings\/mcp/);
+	await expect(page).toHaveURL(/\/settings\/agent-access#mcp/);
 });
 
 // Already there before this card (decision of 1.11.2026: an account is locked and anonymized, nothing is deleted); proof only.
