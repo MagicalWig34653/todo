@@ -24,6 +24,7 @@ import type {
 import type { AssistantStatus } from './assistantUsage.js';
 import type { SettingsUpdate, UsageDays, UsageSettings, UsageSummary } from './usage.js';
 import { selectionBody, type ProjectGroup, type Selection, type SelectionChange, type SelectionDTO, type SelectionPreview } from './projectGroups.js';
+import type { TimelineResponse, TimelineUnscheduled } from './timeline.js';
 
 export interface Capabilities {
 	passkey: boolean;
@@ -507,6 +508,8 @@ export interface ScheduleUpdate {
 	plannedAt?: string | null;
 	plannedMinutes?: number | null;
 	plannedAllDay?: boolean;
+	/** contracts/planning-ext.yaml 1.4.0: first day of the timeline bar (`YYYY-MM-DD`). */
+	startOn?: string | null;
 }
 export type ScheduleConflict = 'after_due' | 'prerequisite_later' | 'prerequisite_open' | 'repository_overlap';
 export interface ScheduleEntry {
@@ -1868,6 +1871,10 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 		schedule: (from: string, to: string, projectID?: string) =>
 			request<ScheduleResponse>('GET', `/planning/schedule${query({ from, to, projectID })}`),
 		unscheduled: (projectID?: string) => request<PlanningTask[]>('GET', `/planning/unscheduled${query({ projectID })}`),
+		timeline: (p: { from: string; to: string; timeZone: string; projectID?: string; groupID?: string; limit?: string; cursor?: string }) =>
+			request<TimelineResponse>('GET', `/planning/timeline${query(p)}`),
+		timelineUnscheduled: (p: { projectID?: string; groupID?: string }) =>
+			request<{ items: TimelineUnscheduled[]; total: number }>('GET', `/planning/timeline/unscheduled${query(p)}`),
 		scheduleTask: (taskID: string, body: ScheduleUpdate) => request<PlanningTask>('PATCH', `/tasks/${taskID}/schedule`, body),
 		setAutoStart: (taskID: string, body: { version: number; enabled: boolean; deviceID?: string }) =>
 			request<PlanningTask>('PUT', `/tasks/${taskID}/auto-start`, body),

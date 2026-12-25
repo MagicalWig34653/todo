@@ -1,0 +1,119 @@
+<script lang="ts">
+	import { t } from '#lib/i18n/index.js';
+	import { barOf, dayDiff, isLate, progressOf, shortDay, addDays, type Group, type Zoom } from '#lib/timeline.js';
+	import { conflictText, rowText } from './text.js';
+	import { Button } from '#lib/components/ui/button/index.js';
+	import ChevronDown from '@lucide/svelte/icons/chevron-down';
+	import ChevronRight from '@lucide/svelte/icons/chevron-right';
+	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
+
+	/** Phone, upright: a grouped list, every card with a small bar on one shared axis. Swiping moves by a week; no dragging. */
+	let {
+		groups,
+		from,
+		days,
+		zoom,
+		today,
+		names,
+		collapsed,
+		onselect,
+		onstep
+	}: {
+		groups: Group[];
+		from: string;
+		days: number;
+		zoom: Zoom;
+		today: string;
+		names: Record<string, string>;
+		collapsed: Record<string, boolean>;
+		onselect: (taskID: string) => void;
+		onstep: (dir: 1 | -1) => void;
+	} = $props();
+
+	const pct = (n: number) => `${(n / days) * 100}%`;
+	const todayOffset = $derived(dayDiff(from, today));
+	/** Four labels across the axis. */
+	const labels = $derived([0, 1, 2, 3].map((i) => shortDay(addDays(from, (i * days) / 4 >> 0))));
+
+	let startX = 0, startY = 0;
+	function touchstart(e: TouchEvent) {
+		startX = e.touches[0].clientX;
+		startY = e.touches[0].clientY;
+	}
+	function touchend(e: TouchEvent) {
+		const dx = e.changedTouches[0].clientX - startX;
+		const dy = e.changedTouches[0].clientY - startY;
+		if (Math.abs(dx) > 60 && Math.abs(dx) > 2 * Math.abs(dy)) onstep(dx < 0 ? 1 : -1);
+	}
+</script>
+
+<div data-testid="timeline-list" role="group" aria-label={t('area.timeline')} ontouchstart={touchstart} ontouchend={touchend} data-zoom={zoom}>
+	<!-- The axis stays at the top while the list scrolls under it. -->
+	<div class="bg-background sticky top-0 z-10 border-b pt-1 pb-1" data-testid="timeline-axis">
+		<div class="text-muted-foreground grid grid-cols-4 px-3 font-mono text-xs" aria-hidden="true">
+			{#each labels as label, i (i)}<span>{label}</span>{/each}
+		</div>
+		<p class="text-muted-foreground px-3 text-xs">{t('timeline.swipe')}</p>
+	</div>
+	{#each groups as group (group.id)}
+		<section>
+			<h3 class="mt-3">
+				<Button
+					variant="ghost"
+					class="h-auto min-h-11 w-full justify-start text-left font-semibold whitespace-normal"
+					aria-expanded={!collapsed[group.id]}
+					data-testid="timeline-group"
+					onclick={() => (collapsed[group.id] = !collapsed[group.id])}
+				>
+					{#if collapsed[group.id]}<ChevronRight aria-hidden="true" />{:else}<ChevronDown aria-hidden="true" />{/if}
+					{#if group.due}<i class="bg-foreground size-2.5 shrink-0 rotate-45" aria-hidden="true"></i>{/if}
+					<span class="min-w-0 [overflow-wrap:anywhere]">{group.due ? `${group.title} · ${shortDay(group.due)}` : group.title}</span>
+				</Button>
+			</h3>
+			{#if !collapsed[group.id]}
+				<ul>
+					{#each group.rows as row (row.taskID)}
+						{@const bar = barOf(row, from, days)}
+						{@const late = isLate(row)}
+						{@const progress = progressOf(row)}
+						{@const note = conflictText(row)}
+						<li>
+							<Button variant="ghost" class="h-auto min-h-11 w-full flex-col items-stretch gap-1 px-3 py-2 text-left font-normal whitespace-normal" aria-label={rowText(row)} data-testid="timeline-row" onclick={() => onselect(row.taskID)}>
+								<span class="flex items-start justify-between gap-3">
+									<span class="min-w-0 font-semibold [overflow-wrap:anywhere]">{row.title}</span>
+									{#if progress !== null && progress > 0}<span class="text-muted-foreground shrink-0 text-xs">{t('timeline.percent', { percent: progress })}</span>{/if}
+								</span>
+								{#if note}
+									<span class={['flex items-center gap-1 text-xs', late ? 'text-destructive font-semibold' : 'text-muted-foreground']}>
+										{#if late}<TriangleAlert class="size-3.5 shrink-0" aria-hidden="true" />{/if}<span>{note}</span>
+									</span>
+								{/if}
+								<span class="bg-muted relative block h-3 w-full rounded-md">
+									{#if bar}
+										<span
+											class={[
+												'absolute inset-y-0 min-w-2 overflow-hidden rounded-md',
+												late ? 'border-destructive bg-destructive/15 border border-dashed' : 'bg-primary/30',
+												bar.kind === 'point' && (late ? 'bg-destructive size-3 rounded-full' : 'bg-primary size-3 rounded-full'),
+												bar.kind === 'open' && '[mask-image:linear-gradient(to_right,black_40%,transparent)]'
+											]}
+											style:left={pct(bar.offset)}
+											style:width={bar.kind === 'point' ? undefined : pct(bar.length)}
+											data-testid="timeline-bar"
+											data-kind={bar.kind}
+											data-late={late || undefined}
+										>
+											{#if progress !== null && bar.kind !== 'point'}<span class={['absolute inset-y-0 left-0', late ? 'bg-destructive' : 'bg-primary']} style:width="{progress}%"></span>{/if}
+										</span>
+									{/if}
+									{#if todayOffset >= 0 && todayOffset < days}<span class="bg-destructive absolute -inset-y-1 w-0.5" style:left={pct(todayOffset + 0.5)} data-testid="timeline-today-line"></span>{/if}
+								</span>
+								<span class="sr-only">{names[row.projectID] ?? ''}</span>
+							</Button>
+						</li>
+					{/each}
+				</ul>
+			{/if}
+		</section>
+	{/each}
+</div>

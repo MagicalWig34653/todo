@@ -3,10 +3,11 @@ import { helpSettingsArea } from './helpNav.js';
 import { areaOfAddress, settingsPath } from './settingsNav.js';
 import { buildCardParam, parseCardParam, type CardRef } from './cardRef.js';
 import { DEFAULT_TAB, parseCardTab, type CardTab } from './cardTabs.js';
+import { parseView, viewQuery } from './timeline.js';
 import { filterFromQuery, filterToQuery, isActive } from './overviewFilter.js';
 
 export type RouteView =
-	| 'project' | 'projects' | 'forYou' | 'inbox' | 'home' | 'now' | 'today' | 'upcoming' | 'upNext' | 'calendar' | 'search' | 'brain' | 'costs' | 'pipeline' | 'activity' | 'account';
+	| 'project' | 'projects' | 'forYou' | 'inbox' | 'home' | 'now' | 'today' | 'upcoming' | 'upNext' | 'calendar' | 'search' | 'brain' | 'costs' | 'pipeline' | 'activity' | 'account' | 'timeline';
 
 export type ProjectSub = 'list' | 'board' | 'overview' | 'chat' | 'graph' | 'pipeline' | 'deploy';
 
@@ -26,6 +27,8 @@ export interface Route {
 	filterID?: string;
 	/** Filter of the project tab "Überblick" (`/project/<id>/overview?who=…&status=…`) as its query string; absent = no filter. */
 	overviewFilter?: string;
+	/** Zoom, grouping and selection of `/timeline` as its query string; absent = the defaults. */
+	timeline?: string;
 	/** `?target=<id>&plan=<id>` on `/project/<id>/deploy`: show exactly this deploy plan (card 6F74579B); without `plan` the comparison of that target. */
 	deployPlan?: { target: string; plan?: string };
 	/** Settings page or section (`/settings/<page>#<section>`), old addresses included; holds the internal id. */
@@ -34,7 +37,7 @@ export interface Route {
 
 const SIMPLE: Record<string, RouteView> = {
 	'for-you': 'forYou', tasks: 'today', projects: 'projects', search: 'search',
-	now: 'now', activity: 'activity', brain: 'brain', costs: 'costs', pipeline: 'pipeline'
+	now: 'now', activity: 'activity', brain: 'brain', costs: 'costs', pipeline: 'pipeline', timeline: 'timeline'
 };
 /** `/tasks/<segment>`: the segments of "Aufgaben" and its calendar display (UX step 3). */
 const TASK_SUBS: Record<string, RouteView> = { upcoming: 'upcoming', 'up-next': 'upNext', inbox: 'inbox', calendar: 'calendar' };
@@ -44,7 +47,7 @@ const TASK_SUBS: Record<string, RouteView> = { upcoming: 'upcoming', 'up-next': 
  */
 const LEGACY_SIMPLE: Record<string, RouteView> = {
 	'fuer-dich': 'forYou', heute: 'today', eingang: 'inbox', anstehend: 'upcoming', 'als-naechstes': 'upNext', suche: 'search',
-	ueberblick: 'home', overview: 'home', aktivitaet: 'activity',
+	ueberblick: 'home', overview: 'home', zeitleiste: 'timeline', aktivitaet: 'activity',
 	today: 'today', inbox: 'inbox', upcoming: 'upcoming', 'up-next': 'upNext', calendar: 'calendar', filter: 'search',
 	// "Plätze" is the top of "Jetzt" since card DF6045E5.
 	seats: 'now'
@@ -53,7 +56,7 @@ const LEGACY_SIMPLE: Record<string, RouteView> = {
 const LEGACY_SETTINGS: Record<string, string> = { teams: 'teams', agents: 'agenten', agenten: 'agenten' };
 const PATH_OF: Partial<Record<RouteView, string>> = {
 	forYou: '/for-you', today: '/tasks', upcoming: '/tasks/upcoming', upNext: '/tasks/up-next', inbox: '/tasks/inbox', calendar: '/tasks/calendar',
-	projects: '/projects', search: '/search', home: '/', now: '/now', activity: '/activity', brain: '/brain', costs: '/costs', pipeline: '/pipeline', account: '/settings'
+	projects: '/projects', search: '/search', home: '/', now: '/now', activity: '/activity', brain: '/brain', costs: '/costs', pipeline: '/pipeline', timeline: '/timeline', account: '/settings'
 };
 const SUBS: ProjectSub[] = ['list', 'board', 'overview', 'chat', 'graph', 'pipeline', 'deploy'];
 /** `comments`/`kommentare` were the project comment dialog; the tab "Chat" replaced it (card 1E22D7E9). */
@@ -74,6 +77,10 @@ export function parseRoute(pathname: string, search = '', hash = ''): Route {
 	if (route.view === 'project' && route.sub === 'overview') {
 		const filter = filterToQuery(filterFromQuery(q));
 		if (isActive(filterFromQuery(q))) route = { ...route, overviewFilter: filter.toString() };
+	}
+	if (route.view === 'timeline') {
+		const query = viewQuery(parseView(search));
+		if (query) route = { ...route, timeline: query };
 	}
 	const target = q.get('target'), plan = q.get('plan');
 	if (route.view === 'project' && route.sub === 'deploy' && target && ID.test(target) && (!plan || ID.test(plan))) route = { ...route, deployPlan: plan ? { target, plan } : { target } };
@@ -121,13 +128,13 @@ export function buildPath(r: Route): string {
 	else path = PATH_OF[r.view as RouteView] ?? '/tasks';
 	const filter = r.view === 'project' && r.sub === 'overview' ? r.overviewFilter : undefined;
 	const deploy = r.view === 'project' && r.sub === 'deploy' && r.deployPlan ? `target=${r.deployPlan.target}${r.deployPlan.plan ? `&plan=${r.deployPlan.plan}` : ''}` : '';
-	const params = [deploy, filter ? filter.replace(/%3A/gi, ':') : '', r.view === 'project' && r.sub === 'chat' && r.thread ? `thread=${r.thread}` : '', r.card ? `card=${buildCardParam(r.card)}` : '', r.card && r.cardTab && r.cardTab !== DEFAULT_TAB ? `tab=${r.cardTab}` : ''].filter(Boolean);
+	const params = [r.view === 'timeline' ? (r.timeline ?? '') : '', deploy, filter ? filter.replace(/%3A/gi, ':') : '', r.view === 'project' && r.sub === 'chat' && r.thread ? `thread=${r.thread}` : '', r.card ? `card=${buildCardParam(r.card)}` : '', r.card && r.cardTab && r.cardTab !== DEFAULT_TAB ? `tab=${r.cardTab}` : ''].filter(Boolean);
 	return `${path}${params.length ? `?${params.join('&')}` : ''}${hash}`;
 }
 
 export const ROUTE_TITLES: Record<RouteView | 'notfound', string> = {
 	project: 'Projekt', projects: 'Projekte', forYou: 'Für dich', inbox: 'Eingang', home: 'Übersicht', now: 'Jetzt', today: 'Heute', upcoming: 'Anstehend', upNext: 'Als Nächstes', calendar: 'Kalender',
-	search: 'Suche', brain: 'Brain', costs: 'Kosteneffizienz', pipeline: 'Pipeline', activity: 'Aktivität', account: 'Einstellungen', notfound: 'Nicht gefunden'
+	search: 'Suche', brain: 'Brain', costs: 'Kosteneffizienz', pipeline: 'Pipeline', activity: 'Aktivität', account: 'Einstellungen', timeline: 'Zeitleiste', notfound: 'Nicht gefunden'
 };
 
 /** Same-origin, path-only redirect targets; everything else (absolute URLs, `//host`, backslashes, API paths) falls back. */
