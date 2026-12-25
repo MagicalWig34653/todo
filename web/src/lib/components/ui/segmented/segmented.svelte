@@ -42,8 +42,11 @@
 		const node = root;
 		const measure = () => {
 			const widest = Math.max(0, ...[...node.querySelectorAll<HTMLElement>('[data-label]')].map((label) => label.scrollWidth));
-			// 8 px beside each label, 10 px for the well.
-			stacked = widest > 0 && node.clientWidth > 0 && options.length * (widest + 8) + 10 > node.clientWidth;
+			// The padding of a segment is what the label cannot use; 10 px for the well, 1 px for rounding.
+			const button = node.querySelector('button');
+			const style = button && getComputedStyle(button);
+			const padding = style ? parseFloat(style.paddingLeft) + parseFloat(style.paddingRight) : 0;
+			stacked = widest > 0 && node.clientWidth > 0 && options.length * (widest + padding) + 10 > node.clientWidth + 1;
 		};
 		const observer = new ResizeObserver(measure);
 		observer.observe(node);
