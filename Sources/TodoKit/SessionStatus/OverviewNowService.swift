@@ -32,7 +32,7 @@ struct OverviewNow: Content {
         /// building | succeeded | failed; absent when the agent never reported one.
         let status: String?
     }
-    struct Open: Content { let id: UUID; let taskID: UUID; let taskTitle: String; let text: String; let createdAt: String }
+    struct Open: Content { let id: UUID; let taskID: UUID; let taskTitle: String; let text: String; let createdAt: String; var alarm: Bool? = nil }
     struct Event: Content {
         let taskID: UUID; let taskTitle: String; let kind: String; let actorType: String; let createdAt: String
         /// Only for build.added / build.status_changed (from the build artifact); absent otherwise.
@@ -83,6 +83,8 @@ struct OverviewNow: Content {
         let taskTitle: String
         let text: String
         let createdAt: String
+        /// Security alarm: true or absent.
+        var alarm: Bool? = nil
     }
     struct NowDone: Content { let taskID: UUID; let title: String; let projectID: UUID; let projectName: String; let doneAt: String }
     /// `runningPeople` / `runningAgents` (additive, 1.6.0) split `running` by who works: a card a person claimed, or a card an integration or run
@@ -247,10 +249,12 @@ struct OverviewNowService: Sendable {
             let task = try q.joined(TodoTask.self)
             touch(task.projectID, q.createdAt)
             questionsByProject[task.projectID, default: []].append(OverviewNow.Open(
-                id: try q.requireID(), taskID: q.taskID, taskTitle: task.title, text: String(q.prompt.prefix(200)), createdAt: iso(q.createdAt ?? clock)))
+                id: try q.requireID(), taskID: q.taskID, taskTitle: task.title, text: String(q.prompt.prefix(200)), createdAt: iso(q.createdAt ?? clock),
+                alarm: q.alarm == true ? true : nil))
             waiting.append((q.createdAt ?? clock, OverviewNow.NowWaiting(
                 kind: "question", id: try q.requireID(), projectID: task.projectID, projectName: projectNames[task.projectID] ?? "", taskID: q.taskID,
-                taskTitle: task.title, text: q.prompt.shortened(Self.nowTextLimit, singleLine: true), createdAt: iso(q.createdAt ?? clock))))
+                taskTitle: task.title, text: q.prompt.shortened(Self.nowTextLimit, singleLine: true), createdAt: iso(q.createdAt ?? clock),
+                alarm: q.alarm == true ? true : nil)))
         }
         var reviewsByProject: [UUID: [OverviewNow.Open]] = [:]
         for r in try await TaskReview.query(on: db).join(TodoTask.self, on: \TaskReview.$taskID == \TodoTask.$id)
@@ -293,7 +297,7 @@ struct OverviewNowService: Sendable {
             running: ordered(nowRunning),
             waiting: waiting.sorted { ($0.0, $0.1.id.uuidString) > ($1.0, $1.1.id.uuidString) }.prefix(cap).map { _, w in
                 OverviewNow.NowWaiting(kind: w.kind, id: w.id, projectID: w.projectID, projectName: clip(w.projectName), taskID: w.taskID,
-                    taskTitle: clip(w.taskTitle), text: clip(w.text), createdAt: w.createdAt)
+                    taskTitle: clip(w.taskTitle), text: clip(w.text), createdAt: w.createdAt, alarm: w.alarm)
             },
             recentlyDone: try doneRows.map { t in
                 OverviewNow.NowDone(taskID: try t.requireID(), title: clip(t.title), projectID: t.projectID,
