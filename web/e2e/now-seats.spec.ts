@@ -218,8 +218,8 @@ test('the free count sits under "Jetzt", the four counted seats share one grid, 
 			{ id: 'codex-1', kind: 'codex', state: 'blocked', blockReason: 'Wochenziel erreicht' }
 		]
 	};
-	const put = await page.request.put('/v1/seats', { data: report });
-	expect(put.status(), await put.text()).toBe(200);
+	// At most one report per 5 seconds: the test before this one has just sent one.
+	await expect.poll(async () => (await page.request.put('/v1/seats', { data: report })).status(), { timeout: 15_000 }).toBe(200);
 	const pictures = process.env.E2E_PICTURES;
 	if (pictures) mkdirSync(`${pictures}/now-grid`, { recursive: true });
 	for (const [width, height, device] of [[1280, 900, 'desktop'], [390, 844, 'phone']] as const) {
