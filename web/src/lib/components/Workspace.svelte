@@ -43,7 +43,7 @@
 	let routeArea = $state<string | undefined>(initialRoute.area);
 	let projectVisit = $state(0);
 	let selectedID = $state<string | null>(initialRoute.view === 'project' ? (initialRoute.projectID ?? null) : null);
-	let searchInitial = $state<{ labelID?: string; filterID?: string }>({});
+	let searchInitial = $state<{ labelID?: string; filterID?: string; q?: string }>({});
 	let searchKey = $state(0);
 	let shareProject = $state<Project | null>(null);
 	let shareOpen = $state(false);
@@ -175,6 +175,12 @@
 		routeArea = undefined;
 		syncUrl(true);
 	}
+	/** From the search field of the side panel: the search page, with the word typed there. */
+	function openSearch(q: string) {
+		searchInitial = q ? { q } : {};
+		searchKey++;
+		go('search');
+	}
 	function openProject(id: string) {
 		if (view === 'project' && id === selectedID) projectVisit++;
 		selectedID = id;
@@ -214,12 +220,16 @@
 		shareOpen = true;
 	}
 
-	/** `q` opens quick add unless the user is typing or a dialog is open; ⌘K (Ctrl K) goes to the search from everywhere but a dialog. */
+	/** `q` opens quick add unless the user is typing or a dialog is open; ⌘K (Ctrl K) jumps into the search from everywhere but a dialog. */
 	function onkeydown(e: KeyboardEvent) {
 		if (e.key.toLowerCase() === 'k' && (e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey) {
 			if (e.defaultPrevented || document.querySelector('[aria-modal="true"]')) return;
 			e.preventDefault();
-			go(AREA_START.search);
+			// With the side panel the field is right there; phones have the search page.
+			if (ui.wide) {
+				if (ui.sidebarCollapsed) ui.toggleSidebar();
+				ui.searchFocus = true;
+			} else go(AREA_START.search);
 			return;
 		}
 		if ((e.key !== 'q' && e.key !== '?') || e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return;
@@ -235,7 +245,7 @@
 <svelte:window {onkeydown} />
 
 <div class="min-h-dvh">
-	{#if ui.wide}<Sidebar {view} {selectedID} onview={go} onproject={openProject} onshare={share} onsettings={openAccountArea} onteam={openTeam} />{/if}
+	{#if ui.wide}<Sidebar {view} {selectedID} onview={go} onproject={openProject} onshare={share} onsettings={openAccountArea} onteam={openTeam} onsearch={openSearch} />{/if}
 
 	<div>
 	<div class={['page-column flex min-h-dvh min-w-0 flex-col menu:pr-2', ui.sidebarCollapsed ? 'menu:pl-[4.5rem] xl:pl-28' : 'menu:pl-72 xl:pl-[22.5rem]', sideAssistant.open ? 'lg:pr-[388px] xl:pr-[396px]' : 'xl:pr-4']}>

@@ -1309,6 +1309,16 @@ Schlägt die Buchung fehl, wird nur gewarnt (Betrag im Log), ohne Wiederholung; 
 
 Vorgabe Lino (HITL 16:13/16:16): v2-Form (Geräteleiste und Tafel), eigene Umsetzung, Punkte bleiben. Eigene Entscheidungen beim Bau: Die Sprechtaste folgt der wählbaren Akzentfarbe (Vorlage: Orange). Die Flächen sind deckend wie in der Vorlage v2, nicht durchscheinend; „Transparenz reduzieren“ braucht darum keine Sonderform. Die Tagesanzeige ist reine Anzeige (kein Zeiger, kein Fokus) und zählt offene, heute fällige samt überfälliger Aufgaben plus die erledigten mit Fälligkeit heute; überfällige, die heute erledigt wurden, zählen mit (Aufgaben tragen keinen Erledigt-Zeitpunkt, darum gilt die letzte Änderung). Einstellungen und Konto liegen nur auf der Taste der Geräteleiste; der Name oben in der Tafel ist Anzeige. Keine Doto-Schrift in neuen Teilen. Das Handy bleibt bis zu Linos Entscheidung unverändert.
 
+## 25.12.2026: Geräteleiste wählbar (Karte A7041CE6) und Suche direkt im Feld (Karte 17D0D217)
+
+Vorgabe Lino: Entwürfe „Ja bau das so.“ Ersetzt aus dem Eintrag vom 22.12. „Die Tagesanzeige ist reine Anzeige (kein Zeiger, kein Fokus)“ für den Rechner; am Handy bleibt sie so. Eigene Entscheidungen beim Bau:
+
+- Gezählt werden nur die eigenen gemeldeten Plätze, nicht geteilte Plätze anderer. Grund: Die Summe soll der Kopfzeile von „Jetzt“ entsprechen.
+- Ein belegter Platz ohne Einschätzung zählt als „arbeitet“, „wartet grundlos“ als „wartet“. Gesperrte Plätze sind blass wie freie, Tooltip und Vorlesetext nennen sie getrennt. Grund: Der Entwurf kennt vier Farben; „frei“ darf keine gesperrten mitzählen.
+- Die Wahl steht in den Kontoeinstellungen als `rail.gauge` (MCP: `update_settings {railGauge}`). Die PWA schickt den Abschnitt nur, wenn hier gewählt wurde; so überschreibt eine Farbschema-Änderung keine Wahl von einem anderen Rechner.
+- Suchfeld: Treffer kommen aus `/v1/search` wie auf der Suchseite (auch Fundstellen in Beschreibung und Projektname); fett ist nur eine Fundstelle im Titel. Kurz-IDs sucht weiter nur die Suchseite, das Feld sagt das.
+- ⌘K springt ins Feld; ohne Seitenleiste (Handy) öffnet es weiter die Suchseite.
+
 ## Regelwerk in Todolino: Konzeptentscheidungen (05.12.2026, Karte 3C7CD471)
 
 Konzept `docs/konzept-regelwerk.md`, noch nicht gebaut; F1–F7 darin entscheidet Lino.
