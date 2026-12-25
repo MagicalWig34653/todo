@@ -154,7 +154,7 @@
 				<p class="text-muted-foreground text-xs" id="card-execution-intro">{t('pipeline.exec.intro')}</p>
 			</div>
 		{:else if section.locked}
-			<div class={['flex min-w-0 flex-col gap-2', execution && 'border-t pt-3']} data-testid="pipeline-execution-locked">
+			<div class={['flex min-w-0 flex-col gap-3', execution && 'border-t pt-3']} data-testid="pipeline-execution-locked">
 				<div class="flex">
 					<Button class={button} disabled aria-describedby="card-execution-locked" data-testid="pipeline-execution-start-button"><Play aria-hidden="true" />{t('pipeline.exec.start')}</Button>
 				</div>
