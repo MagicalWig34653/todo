@@ -167,14 +167,21 @@ test('the dots build up once and per range, a refresh leaves them standing', asy
 	await page.waitForTimeout(500);
 	expect(await frames(), 'same numbers must not move anything').toBe(0);
 
-	// A new number for today: only its dots move, the left half keeps every pixel in every frame.
+	// A new number for today: only its dots move. What is drawn counts, not the pixels: reading those back may change them.
 	await canvas.evaluate((el: HTMLCanvasElement) => {
-		const w = window as unknown as { leftChanged: number };
-		const left = () => el.getContext('2d')!.getImageData(0, 0, Math.floor(el.width / 2), el.height).data.join();
-		const before = left();
-		w.leftChanged = 0;
+		const w = window as unknown as { leftFrames: string[] };
+		const context = el.getContext('2d')!;
+		const arc = context.arc.bind(context);
+		const half = el.clientWidth / 2;
+		let left: string[] = [];
+		w.leftFrames = [];
+		context.arc = (x, y, r, from, to) => {
+			if (x < half) left.push(`${x} ${y} ${r.toFixed(1)}`);
+			arc(x, y, r, from, to);
+		};
 		new MutationObserver(() => {
-			if (left() !== before) w.leftChanged++;
+			w.leftFrames.push(left.join());
+			left = [];
 		}).observe(el, { attributeFilter: ['data-moving'] });
 	});
 	const done = await chart.locator('figcaption .type-dot').textContent();
@@ -182,7 +189,10 @@ test('the dots build up once and per range, a refresh leaves them standing', asy
 	await expect(chart.locator('figcaption .type-dot')).not.toHaveText(done!, { timeout: 60_000 });
 	await expect.poll(frames, { message: 'the new dots grow' }).toBeGreaterThan(0);
 	await atRest();
-	expect(await page.evaluate(() => (window as unknown as { leftChanged: number }).leftChanged), 'other dots stand still').toBe(0);
+	const leftFrames = await page.evaluate(() => (window as unknown as { leftFrames: string[] }).leftFrames);
+	expect(leftFrames.length).toBeGreaterThan(1);
+	expect(leftFrames[0].length).toBeGreaterThan(0);
+	expect(new Set(leftFrames).size, 'other dots stand still').toBe(1);
 
 	await reset();
 	await page.getByRole('button', { name: 'Woche' }).click();
