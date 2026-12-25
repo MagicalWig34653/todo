@@ -1444,6 +1444,12 @@ Teilweise ersetzt durch „23.12.2026: Board und Rahmen nach dem Entwurf (Karte 
 - **Entscheidung:** Gibt es keine Verbindung, die Karten bearbeiten darf, sagt das Ergebnis „Die Prüfkarte bleibt offen. Nächster Schritt: den Pull Request prüfen und bei GitHub zusammenführen.“ Die Anleitung zum Verbinden von Agenten entfällt an dieser Stelle.
 - **Grund:** Wer gerade geholt hat, muss den Pull Request prüfen; das Einrichten eines Agenten ist dafür nicht nötig. Wo die Verbindung herkommt, steht schon beim Ziel-Schalter „Prüfkarte anlegen“.
 
+## 25.12.2026: Punkte bauen sich nur beim ersten Anzeigen und beim Zeitraumwechsel auf (Karte 7BFF59C3, f-b98a6367)
+
+- **Entscheidung:** `dot-display` baut Spalte für Spalte auf, wenn eine Anzeige zum ersten Mal seit dem Öffnen der App erscheint (Merker je `name`: `overview`, `deploy`) und wenn sich `period` ändert. Neue Zahlen lassen nur die betroffenen Punkte wachsen oder schrumpfen. Ein Wechsel des Deploy-Ziels zählt als neue Zahlen, nicht als neuer Aufbau.
+- **Grund:** Lino 25.12.: „bei Überblick laden die Punkte ständig neu“. Jede Live-Aktualisierung übergab neue Listen mit gleichem Inhalt.
+- Komponententests laufen in vitest mit `happy-dom` (neue Entwicklungsabhängigkeit), damit Rot/Grün ohne Browserlauf belegbar ist.
+
 ## 23.12.2026: Sprungknöpfe der Einstellungen brechen um; E2E in Actions (Karte D4415A81, f-55fc57ff)
 
 - Die Sprungknöpfe am Handy dürfen umbrechen (`whitespace-normal`). Grund: „Daten & Datenschutz“ schob bei 320 px und 200 % Schrift die Seite seitlich (`voice-privacy` rot).
