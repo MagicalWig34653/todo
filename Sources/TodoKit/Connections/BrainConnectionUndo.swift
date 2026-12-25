@@ -99,7 +99,10 @@ enum BrainConnectionUndo {
                 let removal = row.kind == "connection.project_removed"
                 if removal { for r in rows { _ = try await access.project(r.projectID) } }
                 let deltas = rows.sorted { $0.createdAt > $1.createdAt }.compactMap { RowDetail(of: $0)?.delta }
+                let reached = Set(try await target.resolveProjects(on: tx, locking: true))
                 for delta in deltas { try await target.revert(delta, on: tx) }
+                // Undoing an addition never adds: an exclusion it takes back may have become needed by a later tick further up.
+                if !removal { try await target.leaveOut(Set(target.effectiveProjects).subtracting(reached), on: tx) }
                 // Rows from before ADR 0054 carry no delta: project by project, as before.
                 if deltas.isEmpty {
                     for r in rows {

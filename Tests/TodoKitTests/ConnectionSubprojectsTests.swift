@@ -475,6 +475,28 @@ final class ConnectionSubprojectsTests: XCTestCase {
         }
     }
 
+    /// Fourth security review: undoing an older addition below a later tick must not bring in what both left out.
+    func testUndoOfAnOlderAdditionNeverAddsAnything() async throws {
+        try await run { e in
+            let middle = try await project(e, "Middle", under: e.unrelated), outside = try await project(e, "Outside", under: middle)
+            let token = try await brain(e, mandate: [e.unrelated, middle])
+            for id in [middle, e.unrelated] {
+                let args: [String: Any] = ["grantID": e.grant.uuidString, "addProjectIDs": [id.uuidString], "quote": "Lino: ja"]
+                let r = try await call(e, "set_connection_projects", args, token: token)
+                XCTAssertFalse(r.isError, r.text)
+                // Rows within half a second count as one change.
+                try await Task.sleep(nanoseconds: 700_000_000)
+            }
+            let rows = try await BrainConnectionAudit.query(on: e.db).filter(\.$kind == "connection.project_added").all()
+            let item = try XCTUnwrap(rows.first { $0.projectID == middle }).requireID()
+            let undone = try await rest(e, .POST, "/v1/settings/brain-mandate/audit/\(item)/undo")
+            XCTAssertTrue(undone.status == .ok || undone.status == .noContent, "\(undone.status) \(undone.body ?? [:])")
+            let now = try await reach(e)
+            XCTAssertFalse(now.contains(outside))
+            XCTAssertTrue(now.contains(e.unrelated))
+        }
+    }
+
     private func mandatedGrant(_ e: Env) async throws -> UUID {
         let mandate = try await BrainMandate.query(on: e.db).first()
         return try XCTUnwrap(mandate).grantID
