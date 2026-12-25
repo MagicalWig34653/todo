@@ -1,4 +1,4 @@
-import { expect, request, test, type APIRequestContext, type Page } from './support/systemprotokolle';
+import { expect, request, test, type APIRequestContext, type Locator, type Page } from './support/systemprotokolle';
 import { mkdirSync } from 'node:fs';
 import { signedInPage } from './support/session';
 import { connect, mcp } from './support/oauth';
@@ -39,10 +39,12 @@ async function runnerPost<T>(path: string, data: unknown = {}): Promise<T> {
 	return (await r.json()) as T;
 }
 
-/** One picture per size and colour scheme, without sideways scrolling. */
-async function shoot(name: string, page = reader) {
+/** One picture per size and colour scheme with `subject` in view, without sideways scrolling. */
+async function shoot(name: string, subject: Locator) {
+	const page = reader;
 	for (const [device, size] of Object.entries(SIZES)) {
 		await page.setViewportSize(size);
+		await subject.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
 		expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `${name} ${device}`).toBeLessThanOrEqual(0);
 		for (const scheme of ['light', 'dark'] as const) {
 			await page.emulateMedia({ colorScheme: scheme });
@@ -81,23 +83,40 @@ test.beforeAll(async ({ browser }) => {
 	const binding = await bind(ids.house, 'gartenhaus');
 	const hiddenBinding = await bind(ids.hidden, 'steuer');
 
-	const start = async (projectID: string, title: string, bindingID: string, progress: string) => {
+	const queue = async (projectID: string, title: string, bindingID: string) => {
 		const task = await call<{ id: string; version: number }>(owner, 'post', '/v1/tasks', { projectID, title });
 		const job = await id(owner, '/v1/agents/jobs', {
 			id: crypto.randomUUID(), taskID: task.id, bindingID, taskRevision: task.version, mode: 'implement', scope: `Bitte umsetzen, password=${SECRET}`
 		});
-		const run = await runnerPost<{ id: string; generation: number }>(`/v1/runner/jobs/${job}/claim`);
-		await runnerPost(`/v1/runner/runs/${run.id}/progress`, { generation: run.generation, progress });
-		return { task: task.id, run };
+		return { task: task.id, job };
 	};
-	await start(ids.hidden, 'Belege sortieren', hiddenBinding, 'Belege gelesen');
-	const roof = await start(ids.house, 'Dach abdichten', binding, `Schritt 2 von 3: Dachpappe berechnet, password=${SECRET}`);
+	type Run = { id: string; generation: number };
+	const work = async (job: string, progress: string, query = '') => {
+		const run = await runnerPost<Run>(`/v1/runner/jobs/${job}/claim${query}`);
+		await runnerPost(`/v1/runner/runs/${run.id}/progress`, { generation: run.generation, progress });
+		return run;
+	};
+	await work((await queue(ids.hidden, 'Belege sortieren', hiddenBinding)).job, 'Belege gelesen');
+	// One finished run, one at work, one waiting for the Mac.
+	const done = await queue(ids.house, 'Fundament prüfen', binding);
+	const doneRun = await work(done.job, 'Alle Risse vermessen');
+	await runnerPost(`/v1/runner/runs/${doneRun.id}/submit`, { generation: doneRun.generation, result: { summary: 'Fundament ist trocken', references: [], checks: [], limitations: [] } });
+	await call(owner, 'post', `/v1/agents/jobs/${done.job}/review`, { decision: 'accept' });
+	const roof = await queue(ids.house, 'Dach abdichten', binding);
+	await work(roof.job, `Schritt 2 von 3: Dachpappe berechnet, password=${SECRET}`);
 	ids.roof = roof.task;
+	await queue(ids.house, 'Farbe für die Tür auswählen', binding);
 
-	// A second card waits with its plan for the pipeline.
+	// Another card goes through the pipeline: the plan is approved, the developer step is at work.
 	ids.plan = await id(owner, '/v1/tasks', { projectID: ids.house, title: 'Regenrinne anbringen' });
 	await call(owner, 'put', `/v1/tasks/${ids.plan}/plan`, { body: '## Ziel\nRegenrinne an der Südseite.\n\n1. Maße nehmen\n2. Halter setzen' });
 	await call(owner, 'post', `/v1/tasks/${ids.plan}/plan/decision`, { decision: 'approve', version: 1 });
+
+	await call(owner, 'post', `/v1/tasks/${ids.plan}/pipeline/execution`, { id: crypto.randomUUID(), bindingID: await bind(ids.house, 'gartenhaus-pipeline') });
+	const waiting = await runner.get('/v1/runner/jobs?pipeline=1', { headers: { Authorization: `Bearer ${runnerToken}` } });
+	const step = ((await waiting.json()) as { id: string; taskID: string }[]).find((j) => j.taskID === ids.plan);
+	expect(step, 'job of the pipeline').toBeTruthy();
+	await work(step!.id, `Halter 3 von 8 gesetzt, password=${SECRET}`, '?pipeline=1');
 
 	await call(owner, 'post', `/v1/projects/${ids.house}/deploy-targets`, {
 		name: 'Webseite', stage: 'test', protocol: 'sftp', host: '203.0.113.10', port: 2222, basePath: 'htdocs/gartenhaus', username: 'garten-upload', password: DEPLOY_PASSWORD
@@ -124,8 +143,9 @@ test('a reader sees the running agents with their progress, but cannot stop them
 	await expect(job.getByTestId('job-stop')).toHaveCount(0);
 	// Not shared with Ben: neither the card nor the run.
 	await expect(reader.getByTestId('job-list')).not.toContainText('Belege sortieren');
-	await job.scrollIntoViewIfNeeded();
-	await shoot('1-runs');
+	await expect(reader.getByTestId('job').filter({ hasText: 'Farbe für die Tür' }).getByTestId('job-state')).toHaveText('Wartet');
+	await expect(reader.getByTestId('job').filter({ hasText: 'Fundament prüfen' })).toHaveAttribute('data-state', 'succeeded');
+	await shoot('1-runs', reader.getByTestId('job-list'));
 	// The owner still can.
 	await owner.goto('/settings/agents');
 	await expect(owner.getByTestId('job').filter({ hasText: 'Dach abdichten' }).getByTestId('job-stop')).toBeVisible();
@@ -135,14 +155,14 @@ test('the card shows its run and its pipeline to a reader', async () => {
 	await reader.goto(`/project/${ids.house}?card=task:${ids.roof}&tab=tech`);
 	const card = reader.getByTestId('card-dialog');
 	await expect(card.getByTestId('card-run')).toContainText('Schritt 2 von 3');
-	await card.getByTestId('card-runs').scrollIntoViewIfNeeded();
-	await shoot('2-card-run');
+	await shoot('2-card-run', card.getByTestId('card-runs'));
 	await reader.goto(`/project/${ids.house}?card=task:${ids.plan}&tab=tech`);
 	await expect(card.getByTestId('pipeline-plan')).toContainText('Regenrinne an der Südseite');
+	await expect(card.getByTestId('pipeline-step-live')).toContainText('Halter 3 von 8 gesetzt');
+	await expect(card.getByTestId('pipeline-execution-state')).toHaveText('Läuft');
 	await expect(card.getByTestId('pipeline-step').first()).toBeVisible();
-	// Starting is another right; the button says who has it.
-	await expect(card.getByTestId('pipeline-execution-start-button')).toBeDisabled();
-	await shoot('3-card-pipeline');
+	for (const control of ['pipeline-execution-stop', 'pipeline-execution-start-button']) await expect(card.getByTestId(control)).toHaveCount(0);
+	await shoot('3-card-pipeline', card.getByTestId('pipeline-step-live'));
 });
 
 test('a reader sees who has access and where it comes from, but cannot change it', async () => {
@@ -162,7 +182,7 @@ test('a reader sees who has access and where it comes from, but cannot change it
 	await expect(connection).toContainText('Anna Berger');
 	for (const control of ['grant-role', 'grant-remove', 'mcp-remove']) await expect(dialog.getByTestId(control)).toHaveCount(0);
 	await expect(dialog.getByTestId('no-manage')).toBeVisible();
-	await shoot('4-access');
+	await shoot('4-access', dialog.getByTestId('owner-row'));
 });
 
 test('a reader and their connection see the deploy target, never the password', async () => {
@@ -171,7 +191,7 @@ test('a reader and their connection see the deploy target, never the password', 
 	const dialog = reader.getByTestId('deploy-targets-dialog');
 	await expect(dialog).toContainText('203.0.113.10');
 	await expect(dialog).toContainText('garten-upload');
-	await shoot('5-deploy-target');
+	await shoot('5-deploy-target', dialog.getByTestId('deploy-target'));
 
 	const own = await connect(reader, 'Bens Agent', [ids.house], 'projects:read tasks:read runs:read sharing:read');
 	const api = await request.newContext({ baseURL: test.info().project.use.baseURL });
