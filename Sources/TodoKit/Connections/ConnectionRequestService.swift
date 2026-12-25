@@ -64,7 +64,7 @@ enum ConnectionRequestService {
         let (authority, locked) = try await lockedBrainAuthority(userID: userID, grantID: caller, projectIDs: adds, quote: quote,
             alsoLocking: targetID.map { [$0] } ?? [], afterLock: { locked in
                 guard let targetID else { return }
-                guard let t = locked[targetID], t.userID == userID else { throw Abort(.notFound) }
+                guard let t = locked[targetID], t.userID == userID, t.runID == nil else { throw Abort(.notFound) }
                 guard renewableByID(t) else { throw Abort(.conflict, reason: "grant_revoked") }
             }, on: tx)
         let target = targetID.flatMap { locked[$0] }
@@ -73,7 +73,33 @@ enum ConnectionRequestService {
             guard !scopes.isEmpty else { throw Abort(.badRequest, reason: "invalid_scope") }
             guard !adds.isEmpty || scopes.contains("projects:write") else { throw Abort(.badRequest, reason: "projects_required") }
         }
+        guard let own = locked[caller] else { throw Abort(.forbidden, reason: "brain_mandate_required") }
+        try await requireWithin(caller: own, mandate: authority, target: target, scopes: scopes, adds: adds, on: tx)
         return Prepared(authority: authority, target: target, name: name, scopes: scopes, adds: adds)
+    }
+
+    /// The asking connection receives the device code, so what the code can be exchanged for stays within what that
+    /// connection (and its mandate) holds already: scopes, projects, resource and mandate.
+    private static func requireWithin(caller: OAuthGrant, mandate: BrainAuthority, target: OAuthGrant?, scopes: [String], adds: [UUID],
+                                      on tx: any Database) async throws {
+        let refused = Abort(.forbidden, reason: "exceeds_own_access")
+        guard Set(scopes).union(target?.scopes ?? []).isSubset(of: caller.scopes) else { throw refused }
+        let reach = Set(try await caller.resolveProjects(on: tx, locking: true)).union(mandate.mandateProjects)
+        guard Set(adds).isSubset(of: reach) else { throw refused }
+        guard let target else { return }
+        guard target.resource == caller.resource,
+              Set(try await target.resolveProjects(on: tx, locking: true)).isSubset(of: reach) else { throw refused }
+        var resolver = ProjectSelectionResolver(userID: target.userID, db: tx, locking: true)
+        // A rule that can grow later ("all except", groups) is only fine when the caller follows the very same rule.
+        if let rule = try await resolver.rule(of: target.requireID()), rule.mode == SelectionRule.allExcept || !rule.groupIDs.isEmpty {
+            guard try await resolver.rule(of: caller.requireID()) == rule else { throw refused }
+        }
+        if let other = try await lockedMandate(userID: target.userID, grantID: target.requireID(), on: tx), other.revokedAt == nil,
+           let otherID = other.id {
+            let covered = try await resolver.resolve(explicit: other.explicitProjects, rule: try await resolver.rule(of: otherID))
+            guard Set(covered).isSubset(of: mandate.mandateProjects),
+                  mandate.allowDeletionRequests || !other.allowDeletionRequests else { throw refused }
+        }
     }
 
     /// MCP `request_connection`: stores the confirmation request and the pending device code. Nothing changes before the tap.
@@ -320,6 +346,18 @@ enum ConnectionRequestService {
     /// rejected or failed, `expired_token` when the request ended, tokens once after the tap.
     enum Poll { case pending, denied, expired, invalid, tokens(JSONValue) }
 
+    private static func collectable(_ target: OAuthGrant, requestID: String, on tx: any Database) async throws -> Bool {
+        guard let rid = UUID(uuidString: requestID), let r = try await ActionRequest.find(rid, on: tx),
+              let callerID = r.args["requester"].flatMap(UUID.init(uuidString:)),
+              let caller = try await OAuthGrant.find(callerID, on: tx), !caller.revoked else { return false }
+        do {
+            let (authority, _) = try await lockedBrainAuthority(userID: r.userID, grantID: callerID, projectIDs: [],
+                quote: r.args["quote"], on: tx)
+            try await requireWithin(caller: caller, mandate: authority, target: target, scopes: [], adds: [], on: tx)
+        } catch is any AbortError { return false }
+        return true
+    }
+
     static func poll(deviceCode raw: String, clientID: UUID, on db: any Database) async throws -> Poll {
         guard let found = try await OAuthSecret.query(on: db).filter(\.$hash == AuthSupport.hash(raw)).first(),
               found.kind == "device_pending" || found.kind == "device" else { return .invalid }
@@ -338,6 +376,8 @@ enum ConnectionRequestService {
             guard let s = try await OAuthSecret.find(found.id, on: tx), s.kind == "device", !s.consumed,
                   let g = try await OAuthGrant.find(gid, on: tx), !g.revoked, g.clientID == clientID else { return .invalid }
             guard s.expiresAt > Date() else { return .expired }
+            // The connection may have been widened since the tap: check again before the tokens leave.
+            guard try await collectable(g, requestID: s.payload, on: tx) else { return .denied }
             s.consumed = true; s.consumedAt = Date(); try await s.save(on: tx)
             // The service collected its new sign-in: now the old one ends (unknown, never a replay revocation).
             try await OAuthSecret.query(on: tx).filter(\.$grantID == gid).filter(\.$kind ~~ ["access", "refresh"]).delete()

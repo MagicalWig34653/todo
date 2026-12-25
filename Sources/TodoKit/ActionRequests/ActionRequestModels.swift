@@ -45,6 +45,9 @@ struct ActionImpact: Codable, Equatable, Sendable {
     var destructive: Bool
     /// Card 5DE65616 V2: the projects a connection request adds; the person can strike some before the tap.
     var projects: [ImpactProject]? = nil
+    /// What the asking connection may read instead of `summary`, when the summary tells the person more than the
+    /// connection's own access covers. Stored only; never part of an answer.
+    var agentSummary: String? = nil
 }
 
 struct ImpactProject: Codable, Equatable, Sendable {
@@ -103,8 +106,8 @@ struct ActionRequestDTO: Content {
     let id: UUID
     let tool: String
     let state: String
-    let summary: String
-    let impact: ActionImpact
+    var summary: String
+    var impact: ActionImpact
     let agentLabel: String?
     let result: ActionResult?
     let createdAt: Date?
@@ -113,9 +116,16 @@ struct ActionRequestDTO: Content {
     let expiresAt: Date
 
     init(_ r: ActionRequest, now: Date = Date()) throws {
-        id = try r.requireID(); tool = r.tool; summary = r.summary; impact = r.impact; agentLabel = r.agentLabel
+        id = try r.requireID(); tool = r.tool; summary = r.summary; impact = r.impact; impact.agentSummary = nil; agentLabel = r.agentLabel
         // A pending request past its expiry is reported as expired even before the cleanup ran.
         state = r.state == "pending" && r.expiresAt <= now ? "expired" : r.state
         result = r.result; createdAt = r.createdAt; decidedAt = r.decidedAt; executedAt = r.executedAt; expiresAt = r.expiresAt
+    }
+
+    /// The answer for the connection that asked.
+    static func forAgent(_ r: ActionRequest) throws -> ActionRequestDTO {
+        var dto = try ActionRequestDTO(r)
+        dto.summary = r.impact.agentSummary ?? r.summary
+        return dto
     }
 }
