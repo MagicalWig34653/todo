@@ -93,6 +93,8 @@ public func configureDatabase(_ app: Application, settings: DatabaseSettings) th
 /// Migrations are registered but never run on `serve`; run `App migrate --yes` once per deployment.
 public func configureMigrations(_ app: Application) {
     app.migrations.add(CreateInitialSchema())
+    // Right after the tasks table: every later backfill that reads tasks through the model filters on deleted_at.
+    app.migrations.add(AddTaskTrash())
     app.migrations.add(CreateCollaborationSchema())
 
     app.migrations.add(CreateOAuthSchema())
@@ -165,7 +167,6 @@ public func configureMigrations(_ app: Application) {
     app.migrations.add(BackfillLabelSync())
     app.migrations.add(CreateDotCalls())
     app.migrations.add(CreateUserAvatars())
-    app.migrations.add(AddTaskTrash())
 }
 
 public func configureContent() {
