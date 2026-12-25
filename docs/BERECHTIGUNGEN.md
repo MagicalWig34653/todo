@@ -33,13 +33,13 @@ Fehlende Rechte werden **erklärt, nicht versteckt**: Wer nur lesen darf, sieht 
 | --- | --- | --- |
 | **Lesen** | Projekt, Aufgaben, Kommentare, Projekt-Chat und Verlauf ansehen | Zuschauen |
 | **Kommentieren** | zusätzlich an Karten schreiben (den Projekt-Chat nur mitlesen) | Mitreden |
-| **Bearbeiten** | zusätzlich im Projekt-Chat schreiben, Aufgaben anlegen, ändern, abhaken, verschieben, Planung und Kriterien pflegen | Mitarbeiten |
+| **Bearbeiten** | zusätzlich im Projekt-Chat schreiben, Aufgaben anlegen, ändern, abhaken, verschieben, Planung und Kriterien pflegen, Aufgaben in den Papierkorb legen und wiederherstellen | Mitarbeiten |
 | **Verwalten** | zusätzlich Projekt umbenennen, verschieben, Unterprojekte anlegen, Freigaben und Vererbung ändern | Mitverantworten |
 
 Zusätzlich gibt es **Eigentümerfähigkeiten**, die nicht aus der Rolle folgen:
 
 - Eigentum übertragen (an eine Person oder an ein Team, dessen Administration man ist),
-- das Projekt und seine Aufgaben **löschen**,
+- das Projekt **löschen** (Aufgaben: ab „Bearbeiten“ in den Papierkorb, 30 Tage wiederherstellbar),
 - Teamfreigaben verwalten, wenn das Projekt einem Team gehört (nur Teamadministration).
 
 Wer das Projekt besitzt, hat immer „Verwalten“. Kommentare ändert nur die Autorin oder der Autor; löschen darf sie oder er sowie jede Person mit „Verwalten“.
@@ -193,7 +193,6 @@ Nichts hiervon ist umgesetzt; es sind Vorschläge zur Entscheidung. Nutzerliste,
 | --- | --- |
 | Freigaben eines Teams einsehen | `GET /v1/teams/{id}/projects` (nur Projekte, die der anfragenden Person sichtbar sind); heute sieht man nur, was man selbst verwaltet |
 | Alle Zugriffe von mir aus einer Hand | `GET /v1/me/access` mit „mit mir geteilt“, „von mir geteilt“ und Rollen in einer Antwort, statt je Projekt Grants zu lesen |
-| Aufgaben löschen nur für Eigentümer | Löschrecht für „Bearbeiten“ prüfen (Papierkorb statt hartem Löschen als Alternative) |
 | Einladung unregistrierter Personen in ein Team | Einladungslink mit Rolle, der Registrierung und Annahme verbindet |
 | Verlauf der Rechteänderungen | Audit-Ereignisse „Freigabe erteilt/entzogen, Eigentum übertragen“ im Aktivitätsfeed |
 | Ablaufdatum für Freigaben | optionales `expiresAt` je Freigabe (Gäste, Projekte auf Zeit) |

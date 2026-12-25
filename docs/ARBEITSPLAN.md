@@ -18,6 +18,10 @@ Stand in [STATUS](STATUS.md), Entscheidungen in [ENTSCHEIDUNGEN](ENTSCHEIDUNGEN.
 
 PR #302: gzip-Stufe 1, schlankes Board, Galerie mit Vorschaubildern, Schranke vor dem Push. Zahlen: `docs/belege/server-speed/README.md`. Karte D2B38E1E (PR #331, #336): alle vier Leseziele im Ziel, Schranke ohne Ausnahmen. Kein Deploy.
 
+## Checkpoint 25.12.2026 – Papierkorb (`837D3736`, f-92e0f662)
+
+Teil 1 der Berechtigungs-Umsetzung: ADR 0054. Nächster Schritt: PR-CI grün, zusammenführen; danach die offenen Sichtbarkeitsregeln als eigene Schritte.
+
 ## Checkpoint 24.12.2026 – Handy ohne Leiste oben (`EFFE3B3A`, f-ec250545)
 
 Nach dem Block der Abnahme gebaut (siehe STATUS 24.12.). Nächster Schritt: Linos Blick auf die Vorher/Nachher-Bilder an der Karte.

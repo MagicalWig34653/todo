@@ -209,6 +209,21 @@ final class TrashTests: XCTestCase {
         }
     }
 
+    func testPlanImportWorksWhileACardIsInTheTrash() async throws {
+        try await withFixture { f in
+            let access = try await f.tokens(scope: "projects:read tasks:read tasks:write").access
+            let (id, path) = try await card(f, "Planned")
+            try await TaskExternalKey(taskID: id, projectID: try f.project.requireID(), externalKey: "plan#a").save(on: f.test.app.db)
+            _ = try await f.test.json(.DELETE, path, token: f.session)
+            let args: [String: Any] = ["projectID": try f.project.requireID().uuidString,
+                "items": [["externalKey": "plan#a", "title": "Planned"]]]
+            let r = try await f.rpc("tools/call", ["name": "import_plan", "arguments": args], access: access)
+            XCTAssertEqual((r.body?["result"] as? [String: Any])?["isError"] as? Bool ?? false, false, "\(r.body ?? [:])")
+            let cards = try await TodoTask.query(on: f.test.app.db).filter(\.$title == "Planned").count()
+            XCTAssertEqual(cards, 1)
+        }
+    }
+
     func testCardWithOpenAgentJobCannotBeDeleted() async throws {
         try await withFixture { f in
             let (id, path) = try await card(f)
