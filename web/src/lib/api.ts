@@ -41,6 +41,7 @@ export interface Session {
 	expiresAt: string;
 	user: User;
 }
+export type AgentStartRule = 'owner' | 'manage' | 'edit';
 export interface Project {
 	id: string;
 	parentID: string | null;
@@ -58,6 +59,9 @@ export interface Project {
 	/** The viewer's effective role, ownership and the owner (contracts/openapi.yaml, sharing.yaml); older servers omit them. */
 	role?: Role;
 	isOwner?: boolean;
+	/** Who may start agents here and whether the viewer may (card 4F2C1AE5). */
+	agentStart?: AgentStartRule;
+	canStartAgent?: boolean;
 	ownerType?: PrincipalType;
 	ownerID?: string;
 	ownerName?: string;
@@ -476,6 +480,7 @@ export interface EffectiveVisibility {
 	canDelete: boolean;
 	canManageTeam: boolean;
 	canStartAgent: boolean;
+	agentStart?: AgentStartRule;
 	inherits: boolean;
 	userID: string;
 }
@@ -1222,7 +1227,9 @@ export interface ProjectStructure {
 export class ApiError extends Error {
 	constructor(
 		readonly status: number,
-		readonly reason?: string
+		readonly reason?: string,
+		/** What is missing and who can change it, in the words of the server; only some refusals have it. */
+		readonly sentence?: string
 	) {
 		super(reason ?? `HTTP ${status}`);
 	}
@@ -1612,13 +1619,13 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 			throw new ApiError(0, 'network');
 		}
 		if (!response.ok) {
-			let reason: string | undefined;
+			let refusal: { reason?: string; sentence?: string } = {};
 			try {
-				reason = ((await response.json()) as { reason?: string }).reason;
+				refusal = ((await response.json()) as typeof refusal | null) ?? {};
 			} catch {
 				/* body is not JSON */
 			}
-			throw new ApiError(response.status, reason);
+			throw new ApiError(response.status, refusal.reason, refusal.sentence);
 		}
 		if (response.status === 204) return undefined as T;
 		return (await response.json()) as T;
@@ -1998,6 +2005,8 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 			request<void>('DELETE', `/projects/${projectID}/grants/${grantID}`),
 		setInheritance: (p: Project, inherits: boolean) =>
 			request<EffectiveVisibility>('PUT', `/projects/${p.id}/inheritance`, { version: p.version, inherits }),
+		setAgentStart: (p: Project, agentStart: AgentStartRule) =>
+			request<EffectiveVisibility>('PUT', `/projects/${p.id}/agent-start`, { version: p.version, agentStart }),
 		transferOwner: (p: Project, ownerType: PrincipalType, ownerID: string) =>
 			request<EffectiveVisibility>('PUT', `/projects/${p.id}/owner`, { version: p.version, ownerType, ownerID }),
 		visibility: (projectID: string, userID?: string) =>

@@ -106,7 +106,7 @@ components:
       required: [id, tool, state, summary, impact, expiresAt]
       properties:
         id: {type: string, format: uuid}
-        tool: {type: string, enum: [delete_project, delete_task, transfer_project_owner, delete_column, delete_criterion, connect_service]}
+        tool: {type: string, enum: [delete_project, delete_task, transfer_project_owner, set_agent_start_right, delete_column, delete_criterion, connect_service]}
         state: {type: string, enum: [pending, confirmed, rejected, expired, executed, failed, withdrawn]}
         summary: {type: string, description: 'Deutscher Satz, was passieren würde.'}
         impact: {$ref: '#/components/schemas/ActionImpact'}

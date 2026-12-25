@@ -234,9 +234,17 @@ struct OverviewNowService: Sendable {
 
         var jobsByProject: [UUID: [OverviewNow.Job]] = [:]
         if !compact {
-            for job in try await AgentJob.query(on: db).filter(\.$projectID ~~ ids).filter(\.$state ~~ Self.activeJobStates).limit(300).all() {
+            let jobs = try await AgentJob.query(on: db).filter(\.$projectID ~~ ids).filter(\.$state ~~ Self.activeJobStates).limit(300).all()
+            let access = ProjectAccess(user: user, db: db)
+            var owned = Set<UUID>()
+            for project in projects where jobs.contains(where: { $0.projectID == project.id }) {
+                if try await access.ownsProject(project) { owned.insert(try project.requireID()) }
+            }
+            for job in jobs {
+                // The runner's own words are for the person who started the run and for the project owner.
+                let progress = owned.contains(job.projectID) || job.requestedBy == user.id ? String(job.progress.prefix(200)) : ""
                 jobsByProject[job.projectID, default: []].append(OverviewNow.Job(
-                    jobID: try job.requireID(), taskID: job.taskID, state: job.state, mode: job.mode, progress: String(job.progress.prefix(200))))
+                    jobID: try job.requireID(), taskID: job.taskID, state: job.state, mode: job.mode, progress: progress))
             }
         }
 

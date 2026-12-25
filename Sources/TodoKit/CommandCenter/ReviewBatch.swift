@@ -99,12 +99,12 @@ extension WorkflowService {
         // Visibility first (read right + grant): everything else must look like an unknown ID.
         guard let review = try await TaskReview.find(id, on: db) else { return .init(reviewID: rid, result: "not_found") }
         do { _ = try await readableTask(review.taskID) }
-        catch let e as Abort where e.status == .notFound { return .init(reviewID: rid, result: "not_found") }
+        catch let e as any AbortError where e.status == .notFound { return .init(reviewID: rid, result: "not_found") }
         guard review.state == "pending" else { return .init(reviewID: rid, result: "already_decided") }
         do {
             let dto = try await decideReview(review.taskID, decision: decision, note: note, actor: actor, expectedReviewID: id)
             return .init(reviewID: rid, result: "ok", review: dto)
-        } catch let e as Abort {
+        } catch let e as any AbortError {
             switch e.status {
             case .notFound: return .init(reviewID: rid, result: "not_found")
             case .forbidden: return .init(reviewID: rid, result: "forbidden", reason: e.reason)
