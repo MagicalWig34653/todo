@@ -49,7 +49,7 @@ final class PreferencesTests: XCTestCase {
     }
 
     func testStoredColourChoiceIsNoLongerRead() throws {
-        let stored = #"{"version":2,"appearance":{"colorScheme":"dark","accent":"custom","accentCustomHex":"#112233","glow":"strong"}}"#
+        let stored = ##"{"version":2,"appearance":{"colorScheme":"dark","accent":"custom","accentCustomHex":"#112233","glow":"strong"}}"##
         let appearance = try PreferencesDocument.migrated(version: 2, document: stored).appearance
         XCTAssertEqual(appearance.colorScheme, "dark")
         XCTAssertEqual(appearance.accent, "orange")
