@@ -420,7 +420,7 @@
 				onpeek={prefetch}
 			>
 				{#snippet extra(id)}
-					{#if countOf(id)}<span class="text-muted-foreground ml-1.5 font-mono text-xs font-normal" data-tabular data-testid="cc-count-{id}">{countOf(id)}</span>{/if}
+					{#if countOf(id)}<span class="text-muted-foreground in-aria-selected:text-text-2 ml-1.5 font-mono text-xs font-normal" data-tabular data-testid="cc-count-{id}">{countOf(id)}</span>{/if}
 				{/snippet}
 			</Segmented>
 		</div>

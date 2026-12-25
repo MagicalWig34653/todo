@@ -157,8 +157,8 @@
 		</Panel>
 	{/if}
 
-	<form class="flex gap-2" onsubmit={create}>
-		<Input class="h-10" bind:value={newName} placeholder={t('teams.new')} aria-label={t('teams.new')} />
+	<form class="flex flex-wrap gap-2" onsubmit={create}>
+		<Input class="h-10 min-w-40 flex-1" bind:value={newName} placeholder={t('teams.new')} aria-label={t('teams.new')} />
 		<Button type="submit" class="h-10"><Plus aria-hidden="true" />{t('teams.create')}</Button>
 	</form>
 

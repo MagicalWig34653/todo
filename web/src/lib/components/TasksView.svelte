@@ -4,6 +4,8 @@
 	import { workspace } from '#lib/workspace.svelte.js';
 	import { Card } from '#lib/components/ui/card/index.js';
 	import { Segmented } from '#lib/components/ui/segmented/index.js';
+	import { Button } from '#lib/components/ui/button/index.js';
+	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import PageHeader from './app/PageHeader.svelte';
 	import PlanningView from './PlanningView.svelte';
 	import InboxView from './InboxView.svelte';
@@ -13,7 +15,7 @@
 	 * Liste | Kalender. Each choice has its own address (`/tasks`, `/tasks/upcoming`, … `/tasks/calendar`).
 	 */
 	type Mode = TaskSegment | 'calendar';
-	let { mode, onmode }: { mode: Mode; onmode: (m: Mode) => void } = $props();
+	let { mode, onmode }: { mode: Mode; onmode: (m: Mode | 'trash') => void } = $props();
 
 	/** Last list segment, so "Liste" returns to it after the calendar. */
 	let lastSegment = $state<TaskSegment>('today');
@@ -29,6 +31,7 @@
 <section class={['flex flex-col gap-3', mode !== 'calendar' && 'w-full max-w-4xl']} data-testid="tasks-view">
 	<PageHeader title={t('tasks.title')} testid="view-heading">
 		{#snippet actions()}
+			<Button variant="ghost" size="sm" data-testid="tasks-trash" onclick={() => onmode('trash')}><Trash2 class="size-4" aria-hidden="true" />{t('trash.title')}</Button>
 			<Segmented
 				label={t('tasks.display')}
 				options={[{ value: 'list', label: t('tasks.list') }, { value: 'calendar', label: t('tasks.calendar') }]}
@@ -52,7 +55,7 @@
 				onchange={onmode}
 			>
 				{#snippet extra(s)}
-					{#if count(s) > 0}<span class="text-muted-foreground ml-1.5 font-mono text-xs font-normal" data-tabular data-testid="tasks-count-{s}">{count(s)}</span>{/if}
+					{#if count(s) > 0}<span class="text-muted-foreground in-aria-selected:text-text-2 ml-1.5 font-mono text-xs font-normal" data-tabular data-testid="tasks-count-{s}">{count(s)}</span>{/if}
 				{/snippet}
 			</Segmented>
 		</div>

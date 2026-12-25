@@ -65,13 +65,13 @@
 					<div class="rounded-lg border">
 						<button
 							type="button"
-							class="hover:bg-accent focus-visible:ring-ring/40 flex min-h-11 w-full items-center gap-2 rounded-lg px-3 py-1.5 text-left text-sm focus-visible:ring-2 focus-visible:outline-none"
+							class="hover:bg-accent focus-visible:ring-ring/40 flex min-h-11 w-full flex-wrap items-center gap-2 rounded-lg px-3 py-1.5 text-left text-sm focus-visible:ring-2 focus-visible:outline-none"
 							aria-expanded={expanded}
 							aria-controls="pnotify-{item.projectID}"
 							aria-label={t('pnotify.list.change', { name: item.name, label: chipText(item) })}
 							onclick={() => (openID = expanded ? null : item.projectID)}
 						>
-							<span class="min-w-0 flex-1 font-medium [overflow-wrap:anywhere]" data-testid="project-notify-name">
+							<span class="min-w-0 flex-1 basis-32 font-medium hyphens-auto [overflow-wrap:anywhere]" data-testid="project-notify-name">
 								{item.name}
 								{#if depth > 0 && parentName(item)}<span class="text-muted-foreground sr-only">{t('pnotify.list.subproject', { parent: parentName(item) ?? '' })}</span>{/if}
 							</span>

@@ -350,7 +350,7 @@
 	{@const record = item.kind === 'review' ? reviews.find((r) => r.id === item.reviewID) : undefined}
 	<Card role="article" hatched={hasSomethingToSee(record)} class="flex flex-col gap-3" data-testid="needs-card" data-kind={item.kind}>
 		<Button variant="ghost" class="-m-1 h-auto w-[calc(100%+0.5rem)] min-w-0 flex-col items-start justify-start gap-0.5 p-1 text-left font-normal whitespace-normal [overflow-wrap:anywhere]" aria-labelledby="need-t-{item.id}" aria-describedby="need-r-{item.id} need-d-{item.id}" onclick={() => cardDetail.open(cardOfNeed(item), orderedCards, cardTabOfNeed(item))}>
-			<span class="flex w-full min-w-0 items-center gap-2">
+			<span class="flex w-full min-w-0 flex-wrap items-center gap-2">
 				<Status state={needState(item.kind)} class="py-0.5">{t(needKindKey(item.kind))}</Status>
 				<span class="text-muted-foreground min-w-0 truncate text-xs" data-tabular><Timestamp value={item.createdAt} label={item.kind === 'question' ? 'time.asked' : item.kind === 'review' ? 'time.requested' : 'time.created'} /></span>
 			</span>

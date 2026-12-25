@@ -288,6 +288,8 @@
 						<ForYouView onview={go} onchat={openChat} />
 					{:else if view === 'today' || view === 'upcoming' || view === 'upNext' || view === 'inbox' || view === 'calendar'}
 						<TasksView mode={view} onmode={go} />
+					{:else if view === 'trash'}
+						{#await import('./TrashView.svelte')}{@render viewSkeleton()}{:then m}<m.default onback={() => go('today')} />{/await}
 					{:else if view === 'projects'}
 						{#await import('./ProjectsView.svelte')}{@render viewSkeleton()}{:then m}<m.default onproject={openProject} onshare={share} onteams={openTeam} />{/await}
 					{:else if view === 'home'}

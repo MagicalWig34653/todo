@@ -64,7 +64,18 @@
 		const observer = new ResizeObserver(measure);
 		observer.observe(node);
 		node.querySelectorAll('[data-label]').forEach((label) => observer.observe(label));
-		return () => observer.disconnect();
+		// A stacked control can hold its container narrow (shrink-wrapped head), so a wider window would not reach the
+		// observer: try side by side again, the observer measures the result.
+		let width = window.innerWidth;
+		const widened = () => {
+			if (window.innerWidth > width) stacked = false;
+			width = window.innerWidth;
+		};
+		window.addEventListener('resize', widened);
+		return () => {
+			observer.disconnect();
+			window.removeEventListener('resize', widened);
+		};
 	});
 
 	// An empty place has no value either: a mixed choice must not match it.

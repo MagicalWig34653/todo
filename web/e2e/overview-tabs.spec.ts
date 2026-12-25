@@ -49,12 +49,14 @@ const openOverview = async () => {
 	await expect(page.getByTestId('cc-count-reviews')).toHaveText('3');
 };
 
-async function shot(name: string) {
+async function shot(name: string, show?: string) {
 	for (const scheme of ['light', 'dark'] as const) {
-		for (const [w, h] of [[1280, 860], [390, 844]] as const) {
+		for (const [w, h] of [[1280, 860], [820, 1000], [390, 844]] as const) {
 			await page.setViewportSize({ width: w, height: h });
 			await page.emulateMedia({ colorScheme: scheme });
 			await waitForStableVisuals(page);
+			// On the phone the changed control can be below the first screen.
+			if (show) await page.getByTestId(show).evaluate((e) => e.scrollIntoView({ block: 'center' }));
 			await page.screenshot({ path: join(SHOTS!, `${name}-${scheme}-${w}.png`), animations: 'disabled' });
 		}
 	}
@@ -66,9 +68,16 @@ test('pictures of the changed places', async () => {
 	test.skip(!SHOTS, 'only with E2E_SHOTS');
 	await openOverview();
 	await shot('overview');
+	await page.getByTestId('cc-section-reviews').click();
+	await expect(page.getByTestId('review-row')).toHaveCount(3);
+	await shot('reviews', 'review-toolbar');
+	await openOverview();
+	await page.getByTestId('cc-brief-toggle').click();
+	await expect(page.getByTestId('brief-panel')).toBeVisible();
+	await shot('briefing', 'cc-brief-toggle');
 	await page.goto(`/project/${projectID}${overview}?card=task:${cardID}`);
 	await expect(page.getByTestId('card-tabs')).toBeVisible();
-	await shot('card');
+	await shot('card', 'card-tabs');
 	await page.goto('/tasks');
 	await expect(page.getByTestId('tasks-segment-today')).toBeVisible();
 	await shot('tasks');
@@ -120,6 +129,21 @@ test('on a 390 px phone the briefing key stands in the row of the view switch', 
 	const top = async (testid: string) => (await page.getByTestId(testid).boundingBox())!.y;
 	await expect.poll(async () => Math.abs((await top('cc-brief-toggle')) - (await top('cc-view-kanban')))).toBeLessThanOrEqual(2);
 	await page.setViewportSize({ width: 1280, height: 860 });
+});
+
+test('every number stands once on the reviews tab', async () => {
+	await openOverview();
+	await page.getByTestId('cc-section-reviews').click();
+	await expect(page.getByTestId('review-filter-all')).toHaveText('Alle');
+});
+
+test('the view switch of the project goes back side by side when the window widens', async () => {
+	await openOverview();
+	const stacked = page.getByTestId('project-page-head').locator(`${slider}[data-stacked]`);
+	await page.setViewportSize({ width: 390, height: 844 });
+	await waitForStableVisuals(page);
+	await page.setViewportSize({ width: 1280, height: 860 });
+	await expect(stacked).toHaveCount(0);
 });
 
 test('card tabs and task segments are the same slider', async () => {

@@ -1,4 +1,4 @@
-<!-- manual-version: 1.107.0 -->
+<!-- manual-version: 1.108.0 -->
 # Todolino agent manual
 
 This manual is written for coding agents (Claude Code and others) that work for a person through the Todolino MCP server. It is served by the MCP tool `get_manual`, the MCP resource `todo://manual` and `GET /v1/manual`. Fetch it once at the start of a session and re-read the section you need when unsure. The manual is versioned (see the first line); `get_manual` returns the version and a structured `conventions` object.
@@ -384,7 +384,9 @@ All tool arguments are JSON objects; unknown fields are rejected. Ids are UUID s
 | `create_project` | projects:write | Create a project (optionally nested, optionally bound to a repository). |
 | `update_project` | projects:write | Change name, description, colour of a project (needs `version`). |
 | `delete_project` | projects:write | Request deletion of a project (needs the user's confirmation; answers `confirmation_required`). |
-| `delete_task` | tasks:write | Request deletion of a task (needs confirmation). |
+| `delete_task` | tasks:write | Request moving a task to the trash (needs confirmation; restorable for 30 days). |
+| `list_trash` | tasks:read | Deleted tasks that can still be restored. |
+| `restore_task` | tasks:write | Restore a deleted task from the trash. |
 | `transfer_project_owner` | projects:write | Request an ownership transfer (needs confirmation). |
 | `list_action_requests` | (none) | Confirmation requests of this connection. |
 | `get_action_request` | (none) | State and result of one confirmation request. |
@@ -435,7 +437,7 @@ All tool arguments are JSON objects; unknown fields are rejected. Ids are UUID s
 | `list_teams` | teams:read | Your teams. |
 | `list_team_members` | teams:read | Members of a team. |
 | `create_team` | teams:write | New team (grants no access by itself). |
-| `invite_team_member` | teams:write | Invite a person to a team; inviting as team admin asks the person to confirm. |
+| `invite_team_member` | teams:write | Invite a person to a team; inviting as team admin or inviting someone new asks the person to confirm. |
 | `react_to_comment` | comments:write | Put a small reaction on a chat message instead of replying: `received`, `forwarded` (`note`: to whom, required), `working`, `done`. Same reaction again only updates the note; also in `list_comments` as `reactions`. |
 | `update_comment` | comments:write | Edit one of your own agent messages on a task. |
 | `delete_comment` | comments:write | Class C: asks the person to confirm deleting a task comment. |
@@ -475,7 +477,7 @@ All tool arguments are JSON objects; unknown fields are rejected. Ids are UUID s
 | `list_connections` | projects:read | Brain mandate only: the person's other connections with `grantID`, name, scopes, last use and the projects of YOUR mandate they hold (nothing outside your mandate is shown). |
 | `set_connection_projects` | projects:write | Brain mandate only: add/remove projects (`addProjectIDs`, `removeProjectIDs`, up to 50 each) in another connection of the same person, only projects of your own mandate; needs `quote`; audited. Never your own connection. |
 | `revoke_connection` | projects:write | Brain mandate only: end another connection of the same person right away (for example a duplicate) with `grantID` and `quote`; audited, no confirmation. Never your own connection. |
-| `request_connection` | projects:write | Brain mandate only: ask the person to sign a service in again (`grantID` or `name` of an existing connection: renewed in place, never a duplicate) or to create a new one (`name`, `scopes`, `addProjectIDs` from your mandate); needs `quote`. Nothing changes before the person confirms with one tap; then the service fetches its tokens with the returned `deviceCode` at `/oauth/token`. |
+| `request_connection` | projects:write | Brain mandate only: ask the person to sign a service in again (`grantID` or `name` of an existing connection: renewed in place, never a duplicate) or to create a new one (`name`, `scopes`, `addProjectIDs` from your mandate); needs `quote`. Nothing changes before the person confirms with one tap; then the service fetches its tokens with the returned `deviceCode` at `/oauth/token`. A request beyond your own access shows the person a warning (`access_changed` if it grows afterwards). |
 | `list_users` | admin:read | Administrators only: accounts, read-only. |
 | `list_invitations` | admin:read | Administrators only: invitations without codes. |
 | `list_voice_local_only_projects` | admin:read | Administrators only: which of this connection's projects never go to the cloud voice (OpenAI). |
@@ -492,6 +494,8 @@ All tool arguments are JSON objects; unknown fields are rejected. Ids are UUID s
 Prompts: `setup_project`, `sync_project`, `session_start` (see "Project onboarding and keeping Todolino current").
 
 Resources: `todo://manual` (this manual, Markdown), `todo://conventions` (JSON), and the template `todo://projects/{projectID}/structure`.
+
+**Changed in 1.108.0:** trash for tasks (card 837D3736, ADR 0054): a confirmed `delete_task` moves the task to the trash, from where `list_trash` and `restore_task` bring it back within 30 days, together with its comments and attachments. Then it is removed for good. A task with an open agent job cannot be deleted.
 
 **Changed in 1.107.0:** profile pictures (card B03E21B4): `get_profile_picture`, `set_profile_picture`, `remove_profile_picture` with the existing scopes `account:read` and `account:write`. Only people have pictures, and everyone changes only their own.
 

@@ -266,6 +266,8 @@
 			{@const label = t(`dash.done.${range}`)}
 			<DotDisplay
 				class="-mx-1"
+				name="overview"
+				period={range}
 				series={history.series}
 				planned={history.planned}
 				late={history.late}

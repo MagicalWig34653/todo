@@ -186,8 +186,8 @@ const largeTextProblems = () =>
 		const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
 		for (let n = walker.nextNode(); n; n = walker.nextNode()) {
 			const e = n.parentElement!;
-			// An id in a code box may break anywhere.
-			if (!seen(e) || e.closest('.sr-only,[aria-hidden=true],option,select,code')) continue;
+			// An id in a code box may break anywhere. Hyphenated text breaks at syllables, not letter by letter.
+			if (!seen(e) || e.closest('.sr-only,[aria-hidden=true],option,select,code') || getComputedStyle(e).hyphens === 'auto') continue;
 			// Whole words of up to 12 letters; a longer compound may not fit on one line at this size and has to wrap.
 			for (const m of n.textContent!.matchAll(/(?<!\p{L})\p{L}{2,12}(?!\p{L})/gu)) {
 				const range = document.createRange();
@@ -230,6 +230,14 @@ test('phone at 200 % text: segments readable, nothing overflows, no word broken 
 		const found = await largeTextProblems();
 		if (found.cut.length || found.loose.length || found.tabs.length || found.broken.length || found.overflowX) problems[name] = found;
 		await shot(`large-${name}`);
+		// Switches further down get their own picture.
+		if (['appearance', 'for-you', 'calendar', 'costs', 'chat'].includes(name)) {
+			const control = page.locator('[data-slot=segmented]').last();
+			if (await control.count()) {
+				await control.evaluate((e) => e.scrollIntoView({ block: 'center' }));
+				await shot(`large-${name}-switch`);
+			}
+		}
 		// The long consent text and the account section sit further down.
 		if (name === 'data') {
 			await page.getByTestId('voice-consent').evaluate((box) => box.scrollIntoView({ block: 'start' }));

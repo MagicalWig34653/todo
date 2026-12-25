@@ -375,11 +375,7 @@ enum PlanningOperations {
         let access = ProjectAccess(user: user, db: db)
         let task = try await access.task(taskID, role: .edit)
         if let expectedVersion, task.version != expectedVersion { throw Abort(.conflict, reason: "version_conflict") }
-        let project = try await access.project(task.projectID)
-        guard try await SharingAccess(user: user, db: db).visibility(project).canDelete else {
-            throw Abort(.forbidden)
-        }
-        try await task.delete(on: db)
+        try await Trash.put(task, on: db)
     }
 }
 
@@ -394,6 +390,8 @@ struct PlanningController: RouteCollection {
         v1.post("tasks", use: createTask)
         v1.patch("tasks", ":id", use: updateTask)
         v1.delete("tasks", ":id", use: deleteTask)
+        v1.get("trash", use: listTrash)
+        v1.post("tasks", ":id", "restore", use: restoreTask)
     }
 
     private func id(_ req: Request) throws -> UUID {
@@ -477,7 +475,7 @@ struct PlanningController: RouteCollection {
             visibleIDs = [projectID]
         }
         guard !visibleIDs.isEmpty else { return ([], page.doneLimit == nil ? nil : 0) }
-        var query = TodoTask.query(on: db).filter(\.$projectID ~~ visibleIDs)
+        var query = TodoTask.query(on: db).filter(\.$projectID ~~ visibleIDs).filter(\.$deletedAt == nil)
         if let status = page.status { query = query.filter(\.$status == status) }
         if overdue {
             query = query.join(TaskPlanning.self, on: \TodoTask.$id == \TaskPlanning.$id)
@@ -571,6 +569,18 @@ struct PlanningController: RouteCollection {
         // Single implementation shared with PlanningCompletionMiddleware (which intercepts this route first).
         return try await req.db.transaction { db in
             try await PlanningService(user: user, db: db).update(taskID, body: body)
+        }
+    }
+
+    @Sendable func listTrash(_ req: Request) async throws -> [TrashEntry] {
+        try await Trash.list(user: try await req.requireUser(), db: req.db)
+    }
+
+    @Sendable func restoreTask(_ req: Request) async throws -> TaskDTO {
+        let user = try await req.requireUser()
+        let taskID = try id(req)
+        return try await req.db.transaction { db in
+            try TaskDTO(try await Trash.restore(taskID, user: user, db: db))
         }
     }
 

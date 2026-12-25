@@ -824,6 +824,17 @@ export interface RegistrationBegin {
 	options: CreationOptionsJSON;
 }
 
+/** A deleted card that can still be restored. */
+export interface TrashEntry {
+	id: string;
+	title: string;
+	projectID: string;
+	projectName: string;
+	deletedAt: string;
+	/** From this moment on the card is removed for good. */
+	purgeAt: string;
+}
+
 /** Error from the backend; `reason` is the machine-readable code (e.g. `version_conflict`). */
 /** contracts/command-center.yaml (ADR 0014). Dates are ISO strings. */
 export type LaneKey = 'running' | 'question' | 'review' | 'ready' | 'blocked' | 'done';
@@ -1814,6 +1825,9 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 			});
 		},
 		deleteTask: (id: string) => request<void>('DELETE', `/tasks/${id}`),
+		/** Deleted cards of projects the person may edit (contracts/openapi.yaml, ADR 0054). */
+		listTrash: () => request<TrashEntry[]>('GET', '/trash'),
+		restoreTask: (id: string) => request<Task>('POST', `/tasks/${id}/restore`),
 
 		// Project columns and board (contracts/project-columns.yaml)
 		/** Without descriptions: board cards show none, the card itself loads its own. */

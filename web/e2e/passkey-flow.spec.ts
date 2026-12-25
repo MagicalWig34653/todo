@@ -893,8 +893,20 @@ test('command center: kanban, list, questions, reviews, updates, project scope, 
 		expect(r.ok(), `${path}: ${await r.text()}`).toBeTruthy();
 	};
 	const noOverflow = async (label: string) => {
-		const w = await page.evaluate(() => ({ doc: document.documentElement.scrollWidth, inner: window.innerWidth }));
-		expect(w.doc, `${label}: page overflows`).toBeLessThanOrEqual(w.inner);
+		const w = await page.evaluate(() => ({
+			doc: document.documentElement.scrollWidth,
+			inner: window.innerWidth,
+			// The widest elements that stick out without a scrolling ancestor, so a failure names its cause.
+			wide: [...document.body.querySelectorAll('*')]
+				.filter((e) => {
+					if (e.getBoundingClientRect().right <= window.innerWidth + 1) return false;
+					for (let p = e.parentElement; p && p !== document.body; p = p.parentElement) if (getComputedStyle(p).overflowX !== 'visible') return false;
+					return true;
+				})
+				.map((e) => `${e.tagName.toLowerCase()} ${e.getAttribute('data-testid') ?? e.getAttribute('class')?.slice(0, 80)} ${Math.round(e.getBoundingClientRect().right)}`)
+				.slice(0, 8)
+		}));
+		expect(w.doc, `${label}: page overflows ${w.wide.join(' | ')}`).toBeLessThanOrEqual(w.inner);
 	};
 
 	// ---- data the way an agent (or the user) would create it through the API ------------------------------------
