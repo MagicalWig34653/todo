@@ -197,6 +197,8 @@ export interface ChatThreads {
 export type ChatRoleAsk = 'comment' | 'edit';
 
 /** Assistant in the sidebar (spec 10b, concept 10.4–10.12): answers come from the own or a released runner. Not the Claude API of `assistantUsage.ts`. */
+export type AssistantRouteName = 'runner' | 'api';
+export type AssistantApiReason = 'no_account_right' | 'no_key' | 'limit_reached' | 'project_not_released';
 export interface AssistantChatStatus {
 	available: boolean;
 	runner: 'online' | 'offline';
@@ -207,6 +209,10 @@ export interface AssistantChatStatus {
 	paired: boolean;
 	/** A notification about the answer can reach this account. */
 	notify: boolean;
+	/** Stored choice who answers; missing = runner. */
+	route?: AssistantRouteName;
+	/** Whether the API can answer the asked project; `reason` null = usable. */
+	api?: { reason: AssistantApiReason | null };
 	/** Client side only (not sent by the server): an own device is paired but cannot answer. */
 	gap?: { name: string; disabled: boolean } | null;
 }
@@ -222,13 +228,14 @@ export interface AssistantChatMessage {
 	id: string;
 	conversationID: string;
 	role: 'user' | 'assistant';
+	route?: AssistantRouteName;
 	text: string;
 	createdAt: string;
 	state: 'sent' | 'waiting' | 'answering' | 'answered' | 'failed';
 	waitReason?: 'runner_offline' | 'limit' | null;
 	retryAt?: string | null;
 	progress?: string | null;
-	error?: 'connection' | 'runner_failed' | null;
+	error?: 'connection' | 'runner_failed' | 'api_error' | 'api_limit' | 'api_unavailable' | null;
 	sources?: AssistantSource[] | null;
 	/** An answer that proposes a comment or an order to the brain (chat 10c); nothing goes out before the person's tap. */
 	action?: AssistantChatAction | null;
@@ -264,6 +271,7 @@ export interface AssistantSendBody {
 	conversationID?: string;
 	text: string;
 	clientUUID: string;
+	route?: AssistantRouteName;
 	context?: { projectID?: string; taskID?: string; linkedTaskIDs?: string[] };
 }
 export interface AssistantAdminOverview {
@@ -1749,7 +1757,12 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 		declineRoleAsk: (projectID: string, userID: string) => request<void>('DELETE', `/projects/${projectID}/role-requests/${userID}`),
 		chatUnread: () => request<ChatUnread>('GET', '/me/chat/unread'),
 		// Assistant in the sidebar (spec 10b): own conversations, questions to the runner, access requests.
-		assistantChatStatus: () => request<AssistantChatStatus>('GET', '/assistant/status'),
+		assistantChatStatus: (projectID?: string | null) =>
+			request<AssistantChatStatus>('GET', projectID ? `/assistant/status?projectID=${encodeURIComponent(projectID)}` : '/assistant/status'),
+		setAssistantRoute: (route: AssistantRouteName) => request<{ route: AssistantRouteName }>('PUT', '/assistant/route', { route }),
+		assistantApiAccounts: () => request<{ userIDs: string[] }>('GET', '/admin/assistant/api-accounts'),
+		allowAssistantApi: (userID: string) => request<void>('PUT', `/admin/assistant/api-accounts/${userID}`, {}),
+		denyAssistantApi: (userID: string) => request<void>('DELETE', `/admin/assistant/api-accounts/${userID}`),
 		requestAssistantAccess: () => request<{ requested: boolean }>('POST', '/assistant/access-requests', {}),
 		assistantConversations: () => request<AssistantConversationSummary[]>('GET', '/assistant/conversations'),
 		assistantConversation: (id: string) => request<AssistantConversationDetail>('GET', `/assistant/conversations/${id}`),
