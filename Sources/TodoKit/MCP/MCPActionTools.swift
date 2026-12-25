@@ -12,10 +12,16 @@ extension MCPController {
                           "version": Schema.integer("Optional current project version; a stale version fails with version_conflict when the user confirms.", min: 0)],
              required: ["projectID"]),
         Tool(name: "delete_task", scope: "tasks:write",
-             description: "Delete a task with its comments, questions and attachments (irreversible)." + confirmationNote,
+             description: "Move a task with its comments, questions and attachments to the trash. It can be restored for 30 days (list_trash, restore_task), then it is removed for good." + confirmationNote,
              properties: ["taskID": Schema.uuid("Task id."),
                           "version": Schema.integer("Optional current task version.", min: 0)],
              required: ["taskID"]),
+        Tool(name: "list_trash", scope: "tasks:read",
+             description: "Deleted tasks that can still be restored, newest first, from the projects of this connection where you may edit. purgeAt is the moment the task is removed for good.",
+             properties: [:]),
+        Tool(name: "restore_task", scope: "tasks:write",
+             description: "Restore a deleted task from the trash, with its comments, questions and attachments. Needs edit rights on the project.",
+             properties: ["taskID": Schema.uuid("Task id from list_trash.")], required: ["taskID"]),
         Tool(name: "transfer_project_owner", scope: "projects:write",
              description: "Hand the ownership of a project to another person or team (owner only; the previous owner loses owner rights)." + confirmationNote,
              properties: ["projectID": Schema.uuid("Project id."),
@@ -49,6 +55,13 @@ extension MCPController {
             return try await confirm(name, try versionArg().merging(["projectID": uuid(a["projectID"]).uuidString]) { $1 })
         case "delete_task":
             return try await confirm(name, try versionArg().merging(["taskID": uuid(a["taskID"]).uuidString]) { $1 })
+        case "list_trash":
+            return try .encoded(try await Trash.list(user: user, db: db, allowed: Set(grant.effectiveProjects)))
+        case "restore_task":
+            let taskID = try uuid(a["taskID"]), allowed = Set(grant.effectiveProjects)
+            return try await db.transaction { db in
+                try .encoded(try TaskDTO(try await Trash.restore(taskID, user: user, db: db, allowed: allowed)))
+            }
         case "transfer_project_owner":
             let type = try requiredString(a, "ownerType")
             guard ["person", "team"].contains(type) else { throw Abort(.badRequest, reason: "invalid_principal") }

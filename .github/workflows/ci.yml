@@ -188,6 +188,20 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+      # Trash for cards (card 837D3736): delete, find in the trash, restore, with pictures of the states.
+      - name: Trash browser E2E (Chromium)
+        run: |
+          mkdir -p "$RUNNER_TEMP/trash-shots"
+          TRASH_SHOTS="$RUNNER_TEMP/trash-shots" E2E_NATIVE=.build/debug/App scripts/web-check.sh trash
+      - name: Keep the trash pictures
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: trash-pictures
+          path: ${{ runner.temp }}/trash-shots
+          if-no-files-found: ignore
+          retention-days: 7
+
   # Deploy comparison by folders (card 95F4A4B2): the App built above, a real SFTP server and a GitHub stand-in, with pictures
   # beside the approved design (docs/skizzen/deploy-folders.html).
   deploy-folders:
