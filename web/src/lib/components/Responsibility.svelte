@@ -55,6 +55,8 @@
 	const allowed = $derived(
 		directory.supported && !!project && (kind === 'question' ? mayHandOverQuestion(role, runner) : mayHandOverReview({ reviewerID: assigneeID, meID: auth.user?.id, role, runner }))
 	);
+	/** Too low a role to hand anything over: said here, also when nobody is responsible yet (B5). */
+	const barred = $derived(!runner && directory.supported && !!project && !can(role, 'addTask'));
 	const people = $derived(candidatesFor(directory.people(projectID), kind).filter((p) => p.userID !== assigneeID));
 	const name = $derived(assigneeID ? directory.label(projectID, assigneeID, assigneeName) : null);
 
@@ -93,12 +95,12 @@
 	}
 </script>
 
-{#if name || allowed}
+{#if name || allowed || barred}
 	<div class="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-xs" data-testid="handover">
 		{#if name}
 			<span class={['min-w-0 [overflow-wrap:anywhere]', others ? 'font-medium' : 'text-muted-foreground']} data-testid="handover-line">{t(others ? 'assign.decides' : 'assign.for', { name })}</span>
 		{/if}
-		{#if name && !allowed && project && !can(role, 'addTask')}<LockNote class="basis-full" testid="handover-lock" sentence={whoSentence('lock.handover', project)} />{/if}
+		{#if barred && project}<LockNote class="basis-full" testid="handover-lock" sentence={whoSentence('lock.handover', project)} />{/if}
 		{#if allowed}
 			<Button type="button" variant="ghost" size="sm" class={[kind !== 'question' && 'text-ui-accent-ink', '-mx-2 h-auto min-h-8 max-w-full px-2 py-1 text-left text-xs whitespace-normal'].filter(Boolean).join(' ')} aria-expanded={open} onclick={toggle}>{t('assign.handover')}</Button>
 			{#if open}

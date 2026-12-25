@@ -59,6 +59,24 @@ final class DenialSentenceTests: XCTestCase {
         }
     }
 
+    func testAgentStartNamesTheOwner() async throws {
+        try await world { t, _, guest, pid in
+            let r = try await t.json(.POST, "/v1/agents/bindings",
+                ["projectID": pid, "deviceID": UUID().uuidString, "repositoryKey": UUID().uuidString, "label": "repo"], token: guest.token)
+            XCTAssertEqual(r.status, .forbidden)
+            XCTAssertEqual(r.body?["sentence"] as? String, "Agenten startet in diesem Projekt nur Lino.")
+        }
+    }
+
+    func testServerAdministrationNamesTheAdmin() async throws {
+        try await world { t, _, guest, _ in
+            _ = try await account(t, "Kim", admin: true)
+            let r = try await t.json(.GET, "/v1/admin/users", token: guest.token)
+            XCTAssertEqual(r.status, .forbidden)
+            XCTAssertEqual(r.body?["sentence"] as? String, "Dieser Bereich gehört zur Server-Verwaltung. Admin ist Kim.")
+        }
+    }
+
     func testEveryNamedReasonHasASentenceWithoutCodes() {
         for reason in Denial.reasonSentences.keys {
             let sentence = Denial.sentence(for: Abort(.forbidden, reason: reason))

@@ -11,8 +11,8 @@
 	import Timestamp from './Timestamp.svelte';
 	import { onDestroy, onMount, tick } from 'svelte';
 	import { api, ApiError, type ForMe, type Question, type Review, type RoleAsk, type AssistantAdminOverview } from '#lib/api.js';
-	import { roleOf } from '#lib/access.js';
-	import { defaultSegment, forMeCount, MAX_LIST_LIMIT, mayDecideReview, minePlans, needResponsibility, settleForMe, type Segment } from '#lib/assignment.js';
+	import { defaultSegment, forMeCount, MAX_LIST_LIMIT, minePlans, needResponsibility, settleForMe, type Segment } from '#lib/assignment.js';
+	import { decideLock } from '#lib/lockSentences.js';
 	import { auth } from '#lib/auth.svelte.js';
 	import { cardDetail } from '#lib/cardDetail.svelte.js';
 	import { cardOfConfirmation, cardOfNeed, cardOfPost, cardTabOfNeed, cardTabOfPost, uniqueCards, type CardRef } from '#lib/cardRef.js';
@@ -119,10 +119,6 @@
 	);
 	/** The cards in display order: what the window's up/down arrows step through. */
 	const orderedCards = $derived(uniqueCards([...confirmationCards.map((c) => cardOfConfirmation(c.item)), ...bundleCards.map((b) => ({ type: 'task' as const, id: b.item.taskID })), ...(segment === 'mine' ? mineCards : needs.map(cardOfNeed)), ...posts.map(cardOfPost)]));
-	const roleIn = (projectID: string) => {
-		const project = workspace.projects.find((p) => p.id === projectID);
-		return project ? roleOf(project) : 'read';
-	};
 	const responsibilityOf = (n: ForYouNeed) => needResponsibility(n, questions.find((q) => q.id === n.questionID), reviews.find((r) => r.id === n.reviewID));
 	/** Stripes mark a review that comes with files or variants to look at. */
 	const hasSomethingToSee = (r: Review | undefined) => !!r && (!!r.attachmentIDs?.length || variantsOf(r).length > 0);
@@ -366,11 +362,11 @@
 		{/if}
 		{#if item.kind === 'review' && item.taskID}
 			<!-- The same controls as under "Nur an mich": one word and one way for one decision. -->
-			<ReviewActions taskID={item.taskID} projectID={item.projectID} variants={record?.variants} mayDecide={mayDecideReview(who?.assigneeID, auth.user?.id, roleIn(item.projectID))} reviewerName={who?.assigneeID && who.assigneeID !== auth.user?.id ? who.assigneeName : null} ondecided={changed} />
+			<ReviewActions taskID={item.taskID} projectID={item.projectID} variants={record?.variants} reviewerID={who?.assigneeID} reviewerName={who?.assigneeName} runner={who?.runner} ondecided={changed} />
 		{:else if item.actions.length > 0}
 			{@const free = item.actions.length === 1 && item.actions[0].requiresInput && item.actions[0].inputField === 'answer'}
-			{#if item.kind === 'question' && item.questionID && item.options.length > 0}
-				<QuestionAnswer bare id={item.questionID} countsIn={item.projectID} prompt={item.title} options={item.options} onanswered={(ok) => answered(item, ok)} />
+			{#if item.kind === 'question' && item.questionID && (item.options.length > 0 || decideLock(workspace.projects.find((p) => p.id === item.projectID), { kind: 'question', runner: who?.runner }))}
+				<QuestionAnswer bare id={item.questionID} countsIn={item.projectID} runner={who?.runner} prompt={item.title} options={item.options} onanswered={(ok) => answered(item, ok)} />
 			{:else if free}
 				<form class="flex gap-2" onsubmit={(e) => { e.preventDefault(); void run(item, item.actions[0]); }}>
 					<Input class="min-w-0 flex-1" placeholder={t('forYou.answerPlaceholder')} aria-label={t('forYou.answerPlaceholder')} bind:value={texts[item.id]} />

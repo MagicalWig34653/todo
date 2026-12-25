@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { LockNote } from '#lib/components/ui/lock-note/index.js';
-	import { whoSentence } from '#lib/lockSentences.js';
+	import { decideLock } from '#lib/lockSentences.js';
+	import { auth } from '#lib/auth.svelte.js';
 	import { workspace } from '#lib/workspace.svelte.js';
 	import { untrack } from 'svelte';
 	import { api, type Review } from '#lib/api.js';
@@ -22,15 +23,19 @@
 		projectID?: string | null;
 		/** Offered variants (card 1D9C8B0C): "Freigeben" is replaced by one "Wählen" per variant. Absent or malformed = a plain review. */
 		variants?: unknown;
-		/** False: the review is somebody else's, only the variants are shown, read-only. */
-		mayDecide: boolean;
 		/** The named reviewer, if the review is for one person. */
+		reviewerID?: string | null;
 		reviewerName?: string | null;
+		/** A review of a local runner job: deciding it continues an agent run. */
+		runner?: boolean;
 		ondecided: () => void | Promise<void>;
 		/** Whether the note field holds text (false again when this entry goes away): the bulk bar locks with it. */
 		onnotetext?: (hasText: boolean) => void;
 	}
-	let { taskID, projectID, variants: rawVariants, mayDecide, reviewerName = null, ondecided, onnotetext }: Props = $props();
+	let { taskID, projectID, variants: rawVariants, reviewerID, reviewerName, runner = false, ondecided, onnotetext }: Props = $props();
+
+	/** Why this account cannot decide; the variants are then read-only and the sentence stands where the buttons would. */
+	const lock = $derived(decideLock(workspace.projects.find((p) => p.id === projectID), { kind: 'review', runner, reviewerID, reviewerName, meID: auth.user?.id }));
 
 	const uid = $props.id();
 	let note = $state('');
@@ -79,13 +84,14 @@
 </script>
 
 {#if variants.length > 0}
-	<ReviewVariants {taskID} {variants} {busy} {choosing} {locked} readonly={!mayDecide} onchoose={(id) => decide('accept', id)} />
+	<ReviewVariants {taskID} {variants} {busy} {choosing} {locked} readonly={!!lock} onchoose={(id) => decide('accept', id)} />
 {/if}
-{#if !mayDecide}
-	{@const project = workspace.projects.find((p) => p.id === projectID)}
-	{#if project}<LockNote testid="review-lock" sentence={reviewerName ? t('lock.reviewNamed', { name: reviewerName }) : whoSentence('lock.reviewDecide', project)} />{/if}
-{/if}
-{#if mayDecide}
+{#if lock}
+	{#if variants.length === 0}
+		<Button type="button" class={['min-w-40 self-end max-sm:w-full max-sm:self-stretch', LOCKED_BUTTON]} size="lg" disabled aria-describedby="{uid}-denied" data-testid="review-accept">{t('cc.review.accept')}</Button>
+	{/if}
+	<div id="{uid}-denied"><LockNote testid="review-lock" sentence={lock} /></div>
+{:else}
 <form
 	class="flex min-w-0 flex-col gap-1.5"
 	onsubmit={(e) => {

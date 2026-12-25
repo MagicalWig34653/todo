@@ -174,7 +174,7 @@
 					aria-live="polite"
 					class={['font-medium [overflow-wrap:anywhere] empty:hidden', view.feedback?.tone === 'error' ? 'text-destructive' : view.feedback?.tone === 'success' ? 'text-success' : 'text-foreground']}
 					data-testid="pipeline-settings-feedback"
-				>{view.feedback ? t(view.feedback.key) : ''}</p>
+				>{view.feedback ? (view.feedback.sentence ?? t(view.feedback.key)) : ''}</p>
 			</div>
 		</form>
 

@@ -253,7 +253,7 @@
 			tabindex="-1"
 			class={['focus-visible:ring-ring/60 -mt-3 rounded-lg font-medium [overflow-wrap:anywhere] outline-none empty:-mt-5 focus-visible:ring-2', message?.tone === 'error' ? 'text-destructive' : message?.tone === 'success' ? 'text-success' : 'text-foreground']}
 			data-testid="pipeline-feedback"
-		>{message ? t(message.key, message.params) : ''}</p>
+		>{message ? (message.sentence ?? t(message.key, message.params)) : ''}</p>
 
 		<!-- Below the message, so nothing moves under the pointer; the second click of a double click is ignored. -->
 		{#if view.confirm && plan && canDecide(data, canEdit)}

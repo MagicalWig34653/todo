@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { refusal } from '#lib/refusal.js';
 	import { whoSentence } from '#lib/lockSentences.js';
 	import { onMount } from 'svelte';
 	import { api, type PlanningTask } from '#lib/api.js';
@@ -102,7 +103,7 @@
 			info = next ? t('autostart.enabled') : t('autostart.disabled');
 			await onchanged?.(r.task);
 		} else {
-			error = t(r.key);
+			error = refusal(r.error) ?? t(r.key);
 		}
 	}
 	const id = $derived(`autostart-${taskID}`);

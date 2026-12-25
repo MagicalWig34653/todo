@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { refusal } from '#lib/refusal.js';
 	import { LockNote } from '#lib/components/ui/lock-note/index.js';
 	import { Segmented } from '#lib/components/ui/segmented/index.js';
 	import { onMount, tick, untrack } from 'svelte';
@@ -189,7 +190,7 @@
 			} else {
 				place(before);
 				undo = null;
-				error = t(r.key ?? 'calendar.error.generic');
+				error = refusal(r.error) ?? t(r.key ?? 'calendar.error.generic');
 			}
 			pending--;
 			if (pending === 0) {
@@ -213,7 +214,7 @@
 			await api.scheduleTask(u.taskID, { version: u.version, ...u.patch });
 			status = t('calendar.undone');
 		} catch (e) {
-			error = t(scheduleErrorKey(e) ?? 'calendar.error.generic');
+			error = refusal(e) ?? t(scheduleErrorKey(e) ?? 'calendar.error.generic');
 		}
 		await load();
 	}

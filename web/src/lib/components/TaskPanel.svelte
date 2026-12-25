@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { LockNote } from '#lib/components/ui/lock-note/index.js';
 	import { needSentence } from '#lib/lockSentences.js';
 	import { api, type BoardResponse, type Project, type Task } from '#lib/api.js';
 	import { t, type MessageKey } from '#lib/i18n/index.js';
@@ -96,6 +97,8 @@
 {/snippet}
 
 <section class="flex flex-col gap-4">
+	<!-- One visible sentence for the disabled add fields and checkboxes: a tooltip does not exist on a phone. -->
+	{#if needEdit}<LockNote testid="list-lock" sentence={needEdit} />{/if}
 	{#if loaded && tasks.length === 0 && (!realColumns || emptyTitle)}
 		<EmptyState title={emptyTitle ?? t('tasks.empty')} icon={ListTodo} />
 	{/if}

@@ -1,6 +1,11 @@
 <script lang="ts">
 	import Timestamp from '../Timestamp.svelte';
 	import { api } from '#lib/api.js';
+	import { auth } from '#lib/auth.svelte.js';
+	import { decideLock } from '#lib/lockSentences.js';
+	import { workspace } from '#lib/workspace.svelte.js';
+	import { LockNote } from '#lib/components/ui/lock-note/index.js';
+	import { LOCKED_BUTTON } from '#lib/reviewNoteLock.js';
 	import { validateAnswer } from '#lib/commandCenter.js';
 	import { t } from '#lib/i18n/index.js';
 	import { attemptAnswer } from '#lib/notice.svelte.js';
@@ -46,6 +51,9 @@
 	}
 	let { createdAt, answeredAt, id, prompt, options, blocking = false, askedBy, context, size = 'sm', onopen, bare = false, projectID, countsIn, assigneeID, assigneeName, runner = false, onanswered, handoverLeaves = false, signal = false }: Props = $props();
 
+	/** Why this account cannot answer: the options stay readable but disabled, the sentence stands below them. */
+	const lock = $derived(decideLock(workspace.projects.find((p) => p.id === (projectID ?? countsIn)), { kind: 'question', runner, meID: auth.user?.id }));
+
 	let text = $state('');
 	let busy = $state(false);
 	const valid = $derived(validateAnswer(options, text, true));
@@ -75,19 +83,26 @@
 {#snippet content()}
 	<Responsibility kind="question" {id} {projectID} {assigneeID} {assigneeName} {runner} leaveKey={handoverLeaves ? settleKey.question(id) : undefined} onchanged={() => onanswered(true)} />
 	{#if options.length > 0}
-		<Choices {size} items={options.map((o, i) => ({ key: o, label: o, primary: i === 0 }))} onpick={(o) => send(o)} disabled={busy} label={t('cc.question.pick')} testid="question-option" />
+		<Choices {size} items={options.map((o, i) => ({ key: o, label: o, primary: i === 0 }))} onpick={(o) => send(o)} disabled={busy || !!lock} label={t('cc.question.pick')} testid="question-option" />
 	{/if}
-	<form
-		class="flex"
-		onsubmit={(e) => {
-			e.preventDefault();
-			send(text, true);
-		}}
-	>
-		<ChatField bind:value={text} enterSends={false} maxlength={10000} busy={busy} canSend={!!valid} onsend={() => send(text, true)} placeholder={options.length > 0 ? t('cc.question.ownAnswer') : t('cc.question.answerPlaceholder')} label={t('cc.question.answerLabel')} sendLabel={t('cc.question.send')} fieldTestid="question-answer" sendTestid="question-send" />
-	</form>
-	<!-- Card 18ADA170: a conversation about exactly this question. -->
-	<PhoneEntryButton variant="card" focus={{ kind: 'question', id }} />
+	{#if lock}
+		{#if options.length === 0}
+			<Button type="button" class={['min-w-40 self-end max-sm:w-full max-sm:self-stretch', LOCKED_BUTTON]} disabled data-testid="question-send">{t('cc.question.send')}</Button>
+		{/if}
+		<LockNote testid="question-lock" sentence={lock} />
+	{:else}
+		<form
+			class="flex"
+			onsubmit={(e) => {
+				e.preventDefault();
+				send(text, true);
+			}}
+		>
+			<ChatField bind:value={text} enterSends={false} maxlength={10000} busy={busy} canSend={!!valid} onsend={() => send(text, true)} placeholder={options.length > 0 ? t('cc.question.ownAnswer') : t('cc.question.answerPlaceholder')} label={t('cc.question.answerLabel')} sendLabel={t('cc.question.send')} fieldTestid="question-answer" sendTestid="question-send" />
+		</form>
+		<!-- Card 18ADA170: a conversation about exactly this question. -->
+		<PhoneEntryButton variant="card" focus={{ kind: 'question', id }} />
+	{/if}
 	{#if onopen}
 		<div class="-mx-4 -mb-4 flex border-t px-2.5 py-1.5">
 			<Button variant="ghost" size="sm" class="text-ui-accent-ink ml-auto max-w-full min-w-0 max-sm:w-full max-sm:justify-between" data-testid="card-open" onclick={onopen}><span class="min-w-0 truncate">{t('cc.card.open')}</span><ChevronRight class="size-4 shrink-0" aria-hidden="true" /></Button>

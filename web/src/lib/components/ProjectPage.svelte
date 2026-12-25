@@ -454,12 +454,12 @@
 	<MenuItem testid="project-description-open" onclick={then(openDescription)}><Text class="size-4" aria-hidden="true" />{t('card.description')}</MenuItem>
 	<div class="my-1 border-t"></div>
 	<MenuItem onclick={then(() => attempt(() => workspace.toggleFavorite(project.id)))}><Star class="size-4" aria-hidden="true" />{fav ? t('projects.unfavorite') : t('projects.favorite')}</MenuItem>
+	{#if manage}<LockNote class="px-2.5 py-1.5" sentence={manage} testid="project-menu-lock" />{/if}
 	<MenuItem disabled={!canEditProject} title={manage} onclick={then(startTitle)}><Pencil class="size-4" aria-hidden="true" />{t('common.rename')}</MenuItem>
 	<MenuItem testid="project-color-open" disabled={!canEditProject} title={manage} onclick={then(() => (colorOpen = true))}><Palette class="size-4" aria-hidden="true" />{t('project.color')}</MenuItem>
 	{#if management}
 		<MenuItem testid="milestones-open" onclick={then(() => (milestonesOpen = true))}><Flag class="size-4" aria-hidden="true" />{t('view.milestones')}</MenuItem>
 	{/if}
-	{#if manage}<LockNote class="px-2.5 py-1.5" sentence={manage} testid="project-menu-lock" />{/if}
 	<MenuItem testid="project-groups-open" onclick={then(() => (groupsOpen = true))}><Folder class="size-4" aria-hidden="true" />{t('projectGroups.ofProject')}</MenuItem>
 	<MenuItem testid="pipeline-settings-open" onclick={then(() => (pipelineOpen = true))}><Workflow class="size-4" aria-hidden="true" />{t('pipeline.settings.title')}</MenuItem>
 	<MenuItem testid="deploy-targets-open" onclick={then(() => { createDeployTarget = false; deployOpen = true; })}><Server class="size-4" aria-hidden="true" />{t('deploy.title')}</MenuItem>
