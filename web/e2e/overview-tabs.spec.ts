@@ -114,6 +114,14 @@ test('the overview tabs keep keyboard, panel and spoken names; the briefing stil
 	await expect(brief).toHaveAttribute('aria-pressed', 'false');
 });
 
+test('on a 390 px phone the briefing key stands in the row of the view switch', async () => {
+	await page.setViewportSize({ width: 390, height: 844 });
+	await openOverview();
+	const top = async (testid: string) => (await page.getByTestId(testid).boundingBox())!.y;
+	await expect.poll(async () => Math.abs((await top('cc-brief-toggle')) - (await top('cc-view-kanban')))).toBeLessThanOrEqual(2);
+	await page.setViewportSize({ width: 1280, height: 860 });
+});
+
 test('card tabs and task segments are the same slider', async () => {
 	await page.goto(`/project/${projectID}${overview}?card=task:${cardID}`);
 	await expect(page.getByTestId('card-tabs').locator(`${slider}[role="tablist"]`)).toBeVisible();

@@ -378,7 +378,7 @@
 {/snippet}
 
 {#snippet controls()}
-	<div class="flex flex-wrap items-center gap-2">
+	<div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
 		{#if section === 'board'}
 			<Segmented
 				label={t('cc.view')}
