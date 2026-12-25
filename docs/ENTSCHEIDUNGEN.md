@@ -1471,6 +1471,12 @@ Teilweise ersetzt durch „23.12.2026: Board und Rahmen nach dem Entwurf (Karte 
 - Die wartende Frage hat in der Karte den gelben Rahmen („wartet auf dich“). Listen wie „Für dich“ bleiben unverändert.
 - Priorität „Niedrig“ ist grau (Fähnchen und Haken-Ring), nie auffälliger als P2.
 
+## 25.12.2026: Behebung der HIG-Blocker und hohen Punkte (Karte 17A4E197, f-75d3aafc)
+
+- **Kein zweiter Weg zum Kontoschließen.** Der Prüfpunkt „eigenes Konto löschbar“ beruhte auf einem Suchfehler: Einstellungen › Daten & Datenschutz hat „Konto sperren und anonymisieren“ mit zwei Stufen. Echtes Löschen widerspräche der Nutzerentscheidung vom 1.11.2026 („es wird nichts gelöscht“); ob es zusätzlich kommen soll, ist eine Rückfrage an Lino.
+- **Umschalter** stapeln sich untereinander, wenn die Wörter nicht nebeneinander passen, statt abgeschnitten zu werden. Grund: gilt für jede Seite, ohne Sonderfälle.
+- **Graph-Spalten** richten sich nach der Breite des Graphen (Container), nicht des Fensters. Grund: am Tablet nimmt die Seitenleiste den Platz.
+
 ## 23.12.2026: Fortschritt der geöffneten Karte steht unter dem Titel (Abnahme f-fbca1082)
 
 Die Fortschrittsstriche standen unten in „Details“ und am Handy hinter „Weitere Felder“. Sie stehen jetzt nur noch unter dem Titel, ohne Scrollen sichtbar (Vorlage v2, Punkte-Stil).

@@ -6,6 +6,7 @@
 	import { t } from '#lib/i18n/index.js';
 	import { attempt } from '#lib/notice.svelte.js';
 	import { Button } from '#lib/components/ui/button/index.js';
+	import { Card } from '#lib/components/ui/card/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { memberLabel } from '#lib/people.js';
 	import PersonPicker from './PersonPicker.svelte';
@@ -47,13 +48,25 @@
 	 * All three loaders publish only if no newer call of the same loader was started meanwhile and only when the data
 	 * changed, so a slow older response cannot overwrite newer data and a live refresh causes no needless re-render.
 	 */
+	/** No empty text before the first answer, nor after a failed one. */
+	let loaded = $state(false);
+	let failed = $state(false);
 	let loadSeq = 0;
 	let membersSeq = 0;
 	let grantsSeq = 0;
 	async function load() {
 		const seq = ++loadSeq;
-		const [nextTeams, nextInvitations] = await Promise.all([api.listTeams(), api.teamInvitations()]);
+		let answers;
+		try {
+			answers = await Promise.all([api.listTeams(), api.teamInvitations()]);
+		} catch (e) {
+			if (seq === loadSeq) failed = true;
+			throw e;
+		}
+		const [nextTeams, nextInvitations] = answers;
 		if (seq !== loadSeq) return;
+		loaded = true;
+		failed = false;
 		if (!sameList(teams, nextTeams)) teams = nextTeams;
 		if (!sameList(invitations, nextInvitations)) invitations = nextInvitations;
 		if (selectedID && !nextTeams.some((x) => x.id === selectedID)) selectedID = null;
@@ -147,7 +160,16 @@
 		<Button type="submit" class="h-10"><Plus aria-hidden="true" />{t('teams.create')}</Button>
 	</form>
 
-	{#if teams.length === 0}<EmptyState title={t('teams.empty')} icon={UsersIcon} />{/if}
+	{#if failed && teams.length === 0}
+		<div class="flex flex-col items-start gap-2 text-sm" role="alert" data-testid="teams-failed">
+			<p>{t('common.loadFailed')}</p>
+			<Button variant="outline" class="max-menu:h-11" onclick={() => attempt(load)}>{t('common.retry')}</Button>
+		</div>
+	{:else if !loaded}
+		<div role="status" aria-label={t('common.loading')} data-testid="teams-loading"><Card loading /></div>
+	{:else if teams.length === 0}
+		<EmptyState title={t('teams.empty')} icon={UsersIcon} />
+	{/if}
 	<ul class="flex flex-wrap gap-2">
 		{#each teams as team (team.id)}
 			<li>
