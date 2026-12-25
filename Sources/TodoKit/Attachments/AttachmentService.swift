@@ -231,7 +231,8 @@ struct AttachmentService: Sendable {
                     guard let current = try await Attachment.find(id, on: db) else { return false }
                     let session = try await UploadSession.query(on: db).filter(\.$attachmentID == id).first()
                     // Task-less voice memos are never orphaned by a task; their life cycle is the voice job's.
-                    let task = current.hasTask ? try await TodoTask.find(current.taskID, on: db) : nil
+                    let task = current.hasTask
+                        ? try await TodoTask.query(on: db).withDeleted().filter(\.$id == current.taskID).first() : nil
                     var orphaned = current.hasTask && task == nil
                     // Complete task-less voice memos that no message or job references and that are a day old.
                     if !current.hasTask, current.role == "voice", current.status == "complete", let at = current.createdAt,

@@ -289,7 +289,7 @@ enum ConsentPage {
       const bar = el('div', '', root, 'bar');
       const no = el('button', 'Ablehnen', bar, 'btn secondary'); no.type = 'button';
       const ok = el('button', 'Erlauben', bar, 'btn primary'); ok.type = 'button';
-      const effective = el('p', '', pc, 'effective'); effective.id = 'effective'; effective.setAttribute('aria-live', 'polite');
+      const effective = el('div', '', pc, 'effective'); effective.id = 'effective'; effective.setAttribute('aria-live', 'polite');
       const checked = (list) => list.filter(b => b.checked).map(b => b.value);
       function rule() {
         const all = modeAll.checked;
@@ -333,9 +333,9 @@ enum ConsentPage {
         const writes = d.scopes.some(s => /^(projects|tasks|comments|attachments):write$/.test(s));
         // The connection never gets more than the person has.
         const readOnly = writes ? d.projects.filter(p => p.role === 'read' && reached.has(key(p.id))).map(p => p.name) : [];
-        if (parts.length) return (writes ? 'Darf lesen und schreiben in: ' : 'Darf lesen in: ') + parts.join('; ') + '.' +
-          (readOnly.length ? ' Davon nur lesen: ' + names(readOnly) + '.' : '') +
-          (d.scopes.includes('projects:write') ? ' Projekte, die diese Verbindung selbst anlegt, kommen dazu.' : '');
+        if (parts.length && d.scopes.includes('projects:write')) parts.push('Projekte, die diese Verbindung selbst anlegt');
+        if (parts.length) return (writes ? 'Darf lesen und schreiben in: ' : 'Darf lesen in: ') + parts.join('; ') +
+          (readOnly.length ? ', davon nur lesen in: ' + names(readOnly) : '') + '.';
         return d.scopes.includes('projects:write') ? 'Darf nur in Projekten arbeiten, die diese Verbindung selbst anlegt.' : 'Noch kein Projekt gewählt.';
       }
       let asked = 0;
@@ -356,9 +356,14 @@ enum ConsentPage {
         const names = {}; d.projects.forEach(p => { names[p.id.toUpperCase()] = p.name; });
         const label = (id) => names[id.toUpperCase()] || id.slice(0, 8);
         const list = out.projectIDs.map(label).sort((a, b) => a.localeCompare(b, 'de'));
-        let text = list.length ? 'Wirksam jetzt: ' + (list.length === 1 ? '1 Projekt' : list.length + ' Projekte') + ': ' + list.join(', ') + '.' : 'Wirksam jetzt: kein Projekt.';
-        if (out.agentCreatedProjectIDs.length) text += ' Nicht enthalten, weil von einem Agenten angelegt oder dir übertragen: ' + out.agentCreatedProjectIDs.map(label).join(', ') + '.';
-        effective.textContent = byRule ? text : '';
+        // The sentence above the buttons says what applies; the names behind a rule are here for whoever wants to check them.
+        effective.textContent = '';
+        if (byRule) {
+          const more = el('details', '', effective);
+          el('summary', list.length === 0 ? 'Jetzt kein Projekt' : list.length === 1 ? 'Jetzt 1 Projekt' : 'Jetzt ' + list.length + ' Projekte', more);
+          if (list.length) el('p', ' ' + list.join(', ') + '.', more);
+          if (out.agentCreatedProjectIDs.length) el('p', ' Nicht enthalten, weil von einem Agenten angelegt oder dir übertragen: ' + out.agentCreatedProjectIDs.map(label).join(', ') + '.', more);
+        }
         summary.textContent = summarize(out.projectIDs);
         ok.disabled = false;
         showLost(out.projectIDs);

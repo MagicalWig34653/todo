@@ -2,7 +2,7 @@ import Fluent
 import XCTVapor
 @testable import TodoKit
 
-/// Card BBD9F607 (ADR 0054): a connection's selection includes sub-projects per chosen project, later ones without any further
+/// Card BBD9F607 (ADR 0055): a connection's selection includes sub-projects per chosen project, later ones without any further
 /// step. Everything runs through the real REST and MCP interfaces.
 final class ConnectionSubprojectsTests: XCTestCase {
     struct Env {

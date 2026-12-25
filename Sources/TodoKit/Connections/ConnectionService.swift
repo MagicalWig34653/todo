@@ -151,7 +151,7 @@ enum ConnectionService {
 
     /// Called after a tool call failed with not_found/forbidden. Records the denied project (and the project of a denied task)
     /// when the owner can read it. Never throws. Returns nil when nothing readable was denied (the agent then learns nothing,
-    /// `not_found`), else whether the person has an open notice (ADR 0054; not after ignoring it or deselecting the project).
+    /// `not_found`), else whether the person has an open notice (ADR 0055; not after ignoring it or deselecting the project).
     @discardableResult
     static func noteDenied(arguments a: JSONValue, grant: OAuthGrant, user: User, db: any Database, now: Date = Date()) async -> Bool? {
         do {

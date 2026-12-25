@@ -33,13 +33,13 @@ Fehlende Rechte werden **erklärt, nicht versteckt**: Wer nur lesen darf, sieht 
 | --- | --- | --- |
 | **Lesen** | Projekt, Aufgaben, Kommentare, Projekt-Chat und Verlauf ansehen | Zuschauen |
 | **Kommentieren** | zusätzlich an Karten schreiben (den Projekt-Chat nur mitlesen) | Mitreden |
-| **Bearbeiten** | zusätzlich im Projekt-Chat schreiben, Aufgaben anlegen, ändern, abhaken, verschieben, Planung und Kriterien pflegen | Mitarbeiten |
+| **Bearbeiten** | zusätzlich im Projekt-Chat schreiben, Aufgaben anlegen, ändern, abhaken, verschieben, Planung und Kriterien pflegen, Aufgaben in den Papierkorb legen und wiederherstellen | Mitarbeiten |
 | **Verwalten** | zusätzlich Projekt umbenennen, verschieben, Unterprojekte anlegen, Freigaben und Vererbung ändern | Mitverantworten |
 
 Zusätzlich gibt es **Eigentümerfähigkeiten**, die nicht aus der Rolle folgen:
 
 - Eigentum übertragen (an eine Person oder an ein Team, dessen Administration man ist),
-- das Projekt und seine Aufgaben **löschen**,
+- das Projekt **löschen** (Aufgaben: ab „Bearbeiten“ in den Papierkorb, 30 Tage wiederherstellbar),
 - Teamfreigaben verwalten, wenn das Projekt einem Team gehört (nur Teamadministration).
 
 Wer das Projekt besitzt, hat immer „Verwalten“. Kommentare ändert nur die Autorin oder der Autor; löschen darf sie oder er sowie jede Person mit „Verwalten“.
@@ -92,7 +92,7 @@ Menschlicher Login, MCP/OAuth und Runner sind getrennte Rollen. Der wirksame Zug
 
 1. den aktuellen Rechten der Person, in deren Namen er handelt,
 2. den bei der Zustimmung gewählten **Scopes** (lesen, schreiben, kommentieren),
-3. den von der Person **zugelassenen Projekten**: ausdrücklich gewählt, über ihre Projektgruppen oder als „alle meine außer“ (ADR 0037, serverseitig an einer Stelle aufgelöst; mit dem Haken „mit Unterprojekten“ auch alle Unterprojekte, spätere eingeschlossen, ADR 0054),
+3. den von der Person **zugelassenen Projekten**: ausdrücklich gewählt, über ihre Projektgruppen oder als „alle meine außer“ (ADR 0037, serverseitig an einer Stelle aufgelöst; mit dem Haken „mit Unterprojekten“ auch alle Unterprojekte, spätere eingeschlossen, ADR 0055),
 4. bei lokalen Läufen der Runner-Bindung und der Freigabe am Mac.
 
 Verliert die Person Rechte, verliert der Agent sie sofort; er kann seine Rechte nie selbst erweitern. „Aufgabe bearbeiten“ erlaubt nicht, Code auszuführen; das Starten von Agentenläufen ist eine eigene Fähigkeit und derzeit dem Eigentümer des Projekts vorbehalten. Maßgeblich ist immer das **aktuelle** Eigentum (Eigentümer laut Freigabe-Einstellungen, bei Teamprojekten die Teamadministration), nie das Erstellerfeld des Projekts. Bei einem **Eigentümerwechsel** endet die Runner-Fähigkeit der früheren Eigentümerin sofort: Bindungen und Aufträge werden bei jeder Nutzung neu gegen das aktuelle Eigentum geprüft (Anlegen, Freigeben, Anfordern, Heartbeat usw. scheitern). Im selben Schritt werden offene Aufträge ihrer Geräte (wartend, übernommen, laufend, wartet auf Antwort) abgebrochen und deren Läufe gesperrt (der Repository-Platz bleibt belegt, bis der Runner das Ende bestätigt, wie bei „Stoppen“); Bindungen ohne Verlauf werden gelöscht, solche mit Verlauf bleiben als wirkungslose Zeilen. Begründung: Abbrechen ist sicherer als stilles Neuautorisieren, weil das Gerät der früheren Eigentümerin weiter ihr gehört und die neue Eigentümerin ihre eigenen Geräte bindet. Weitere Folge: Aufgaben, die eine andere Person angelegt hat, dürfen vom Runner des aktuellen Eigentümers bearbeitet werden (die Prüfung „Aufgabe vom Gerätebesitzer erstellt“ entfiel).
@@ -193,7 +193,6 @@ Nichts hiervon ist umgesetzt; es sind Vorschläge zur Entscheidung. Nutzerliste,
 | --- | --- |
 | Freigaben eines Teams einsehen | `GET /v1/teams/{id}/projects` (nur Projekte, die der anfragenden Person sichtbar sind); heute sieht man nur, was man selbst verwaltet |
 | Alle Zugriffe von mir aus einer Hand | `GET /v1/me/access` mit „mit mir geteilt“, „von mir geteilt“ und Rollen in einer Antwort, statt je Projekt Grants zu lesen |
-| Aufgaben löschen nur für Eigentümer | Löschrecht für „Bearbeiten“ prüfen (Papierkorb statt hartem Löschen als Alternative) |
 | Einladung unregistrierter Personen in ein Team | Einladungslink mit Rolle, der Registrierung und Annahme verbindet |
 | Verlauf der Rechteänderungen | Audit-Ereignisse „Freigabe erteilt/entzogen, Eigentum übertragen“ im Aktivitätsfeed |
 | Ablaufdatum für Freigaben | optionales `expiresAt` je Freigabe (Gäste, Projekte auf Zeit) |

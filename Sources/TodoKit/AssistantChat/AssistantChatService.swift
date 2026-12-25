@@ -12,6 +12,10 @@ struct AssistantStatusDTO: Content {
     let paired: Bool
     /// A notification about the answer can actually reach this account (APNs on, a registered device, category on).
     let notify: Bool
+    /// The stored choice of the account: `runner` | `api`.
+    let route: String
+    /// The API way for the project given with the request.
+    let api: AssistantAPIStateDTO
 }
 
 struct AssistantContextDTO: Content {
@@ -43,6 +47,8 @@ struct AssistantMessageDTO: Content {
     let error: String?
     let sources: [AssistantSource]?
     var action: AssistantActionDTO? = nil
+    /// The way the question takes or the answer came: `runner` | `api`.
+    var route: String = AssistantRouteName.runner
 }
 
 struct AssistantConversationDetail: Content {
@@ -60,6 +66,8 @@ struct AssistantAskBody: Content {
     var text: String
     var clientUUID: String
     var context: Context?
+    /// Way the person saw when sending; absent = the stored choice.
+    var route: String?
 }
 
 struct AssistantAskResponse: Content {
@@ -91,7 +99,7 @@ struct AssistantChatService: Sendable {
         guard try await Self.isAvailable(user, db: db) else { throw Abort(.forbidden, reason: "assistant_not_available") }
     }
 
-    func status(pushEnabled: Bool) async throws -> AssistantStatusDTO {
+    func status(pushEnabled: Bool, projectID: UUID? = nil, app: Application) async throws -> AssistantStatusDTO {
         let me = try userID
         let available = try await Self.isAvailable(user, db: db)
         let request = try await AssistantAccessRequest.query(on: db).filter(\.$userID == me).first()
@@ -101,10 +109,13 @@ struct AssistantChatService: Sendable {
         if pushEnabled, try await PushDevice.query(on: db).filter(\.$userID == me).filter(\.$revokedAt == nil).count() > 0 {
             notify = try await PushService.prefs(of: me, on: db).categories[PushCategory.assistant.rawValue] == true
         }
+        let api = available ? try await AssistantRoute.unavailableReason(userID: me, projectID: projectID, app: app, db: db) : "no_account_right"
+        let route = try await AssistantRoute.preference(of: me, on: db)
         return AssistantStatusDTO(available: available, runner: online ? "online" : "offline",
                                   requested: !available && request != nil && request?.decidedAt == nil,
                                   canAskLino: !available && (request == nil || request?.approved == true),
-                                  declined: !available && request?.approved == false, paired: paired, notify: notify)
+                                  declined: !available && request?.approved == false, paired: paired, notify: notify,
+                                  route: route, api: AssistantAPIStateDTO(reason: api))
     }
 
     /// Idempotent: one open request per account. Someone who already has the assistant has nothing to ask for.
@@ -195,8 +206,10 @@ struct AssistantChatService: Sendable {
     static func dto(_ m: AssistantMessage, job: AssistantJob?, reachable: Bool, now: Date) throws -> AssistantMessageDTO {
         func make(_ state: String, wait: String? = nil, retry: Date? = nil, progress: String? = nil, error: String? = nil,
                   sources: [AssistantSource]? = nil) throws -> AssistantMessageDTO {
-            AssistantMessageDTO(id: try m.requireID(), conversationID: m.conversationID, role: m.role, text: m.text, createdAt: m.createdAt,
-                                state: state, waitReason: wait, retryAt: retry, progress: progress, error: error, sources: sources)
+            var dto = AssistantMessageDTO(id: try m.requireID(), conversationID: m.conversationID, role: m.role, text: m.text, createdAt: m.createdAt,
+                                          state: state, waitReason: wait, retryAt: retry, progress: progress, error: error, sources: sources)
+            dto.route = m.route ?? job?.route ?? AssistantRouteName.runner
+            return dto
         }
         if m.role == "assistant" {
             let sources = m.sourcesJSON.flatMap { $0.data(using: .utf8) }.flatMap { try? JSONDecoder().decode([AssistantSource].self, from: $0) }
@@ -208,12 +221,12 @@ struct AssistantChatService: Sendable {
         switch job.state {
         case "done": return try make("answered")
         case "cancelled": return try make("cancelled")
-        case "failed": return try make("failed", error: "runner_failed")
+        case "failed": return try make("failed", error: job.route == AssistantRouteName.api ? (job.errorCode ?? "api_error") : "runner_failed")
         case "expired": return try make("failed", error: "connection")
         default:
             if job.state == "claimed", let lease = job.leaseUntil, lease > now { return try make("answering", progress: job.progress) }
             if let at = job.notBefore, at > now { return try make("waiting", wait: "limit", retry: at) }
-            return reachable ? try make("sent") : try make("waiting", wait: "runner_offline")
+            return reachable || job.route == AssistantRouteName.api ? try make("sent") : try make("waiting", wait: "runner_offline")
         }
     }
 
@@ -248,7 +261,7 @@ struct AssistantChatService: Sendable {
         return r
     }
 
-    func ask(_ body: AssistantAskBody) async throws -> AssistantAskResponse {
+    func ask(_ body: AssistantAskBody, app: Application) async throws -> AssistantAskResponse {
         let me = try userID
         try await requireAvailable()
         let text = body.text.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -278,6 +291,11 @@ struct AssistantChatService: Sendable {
         let open = try await AssistantJob.query(on: db).filter(\.$userID == me).filter(\.$state ~~ ["queued", "claimed"]).count()
         guard open < Self.maxOpenJobs else { throw Abort(.tooManyRequests, reason: "too_many_open_assistant_jobs") }
 
+        let route: String
+        if let wanted = body.route { route = try AssistantRouteName.valid(wanted) } else { route = try await AssistantRoute.preference(of: me, on: db) }
+        // Never a silent switch: an unusable API way is refused with its reason.
+        if route == AssistantRouteName.api { try await requireAPI(projectID: context.projectID, taskID: context.taskID, app: app) }
+
         let now = Date()
         let resolved = context
         let created: (conversation: UUID, message: AssistantMessage, job: AssistantJob)? = try await db.transaction { tx in
@@ -301,11 +319,11 @@ struct AssistantChatService: Sendable {
             try await conversation.save(on: tx)
             let message = AssistantMessage()
             message.conversationID = try conversation.requireID(); message.userID = me; message.role = "user"; message.text = text
-            message.clientUUID = key; message.createdAt = now
+            message.clientUUID = key; message.createdAt = now; message.route = route
             try await message.save(on: tx)
             let job = AssistantJob()
             job.userID = me; job.conversationID = try conversation.requireID(); job.messageID = try message.requireID()
-            job.state = "queued"; job.generation = 0; job.createdAt = now; job.expiresAt = now.addingTimeInterval(Self.ttl)
+            job.state = "queued"; job.route = route; job.generation = 0; job.createdAt = now; job.expiresAt = now.addingTimeInterval(Self.ttl)
             job.contextProjectID = resolved.projectID; job.contextTaskID = resolved.taskID
             if !resolved.linked.isEmpty { job.linkedTaskIDsJSON = (try? JSONEncoder().encode(resolved.linked)).flatMap { String(data: $0, encoding: .utf8) } }
             try await job.save(on: tx)
@@ -316,6 +334,7 @@ struct AssistantChatService: Sendable {
             if let again = try await replay() { return again }
             throw Abort(.conflict)
         }
+        if route == AssistantRouteName.api { AssistantRoute.schedule(jobID: try created.job.requireID(), app: app) }
         return AssistantAskResponse(conversationID: created.conversation,
                                     message: try Self.dto(created.message, job: created.job, reachable: reachable, now: now))
     }
@@ -350,12 +369,14 @@ struct AssistantChatService: Sendable {
     }
 
     /// "Noch einmal senden": a failed question goes back into the queue with a fresh 24 hours.
-    func retry(_ id: UUID) async throws -> AssistantMessageDTO {
+    func retry(_ id: UUID, app: Application) async throws -> AssistantMessageDTO {
         let me = try userID
         try await requireAvailable()
         try await AssistantQueue.expireDue(owner: me, db: db)
         let reachable = try await AssistantQueue.reachable(owner: me, db: db)
-        return try await db.transaction { tx in
+        let (_, asked) = try await ownQuestion(id, on: db)
+        if asked.route == AssistantRouteName.api { try await requireAPI(projectID: asked.contextProjectID, taskID: asked.contextTaskID, app: app) }
+        let result = try await db.transaction { tx in
             let (message, probe) = try await ownQuestion(id, on: tx)
             try await lockRow(table: AssistantJob.schema, id: try probe.requireID(), on: tx)
             guard let job = try await AssistantJob.find(try probe.requireID(), on: tx), ["failed", "expired"].contains(job.state) else {
@@ -366,6 +387,16 @@ struct AssistantChatService: Sendable {
             job.endedAt = nil; job.progress = nil; job.expiresAt = now.addingTimeInterval(Self.ttl)
             try await job.save(on: tx)
             return try Self.dto(message, job: job, reachable: reachable, now: now)
+        }
+        if asked.route == AssistantRouteName.api { AssistantRoute.schedule(jobID: try asked.requireID(), app: app) }
+        return result
+    }
+
+    private func requireAPI(projectID: UUID?, taskID: UUID?, app: Application) async throws {
+        var project = projectID
+        if project == nil, let taskID { project = try await TodoTask.find(taskID, on: db)?.projectID }
+        if let reason = try await AssistantRoute.unavailableReason(userID: try userID, projectID: project, app: app, db: db) {
+            throw Abort(.conflict, reason: "api_\(reason)")
         }
     }
 }

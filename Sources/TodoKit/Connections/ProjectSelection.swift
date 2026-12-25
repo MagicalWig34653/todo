@@ -12,7 +12,7 @@ struct SelectionRule: Equatable, Codable, Sendable {
     var groupIDs: [UUID] = []
     var excludedProjectIDs: [UUID] = []
     var excludedGroupIDs: [UUID] = []
-    /// Card BBD9F607 (ADR 0054), connections only: explicitly chosen projects whose sub-projects belong to the selection, later
+    /// Card BBD9F607 (ADR 0055), connections only: explicitly chosen projects whose sub-projects belong to the selection, later
     /// ones included. Always a subset of the explicit list.
     var subtreeProjectIDs: [UUID] = []
     /// The person saved this choice in a form that asks about sub-projects. Until then the old meaning stays: no sub-projects,

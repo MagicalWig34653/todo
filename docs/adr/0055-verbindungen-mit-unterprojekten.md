@@ -1,4 +1,4 @@
-# ADR 0054: Verbindungen mit Unterprojekten
+# ADR 0055: Verbindungen mit Unterprojekten
 
 Status: angenommen (Karte BBD9F607, 25.12.2026; Umsetzung der Entscheidungen O1 und O2 aus dem Berechtigungskonzept C10D41E1). Folge-ADR zu [0037](0037-projektgruppen.md) (Auswahl) und [0028](0028-mcp-verbindungen-als-beteiligte.md) (Zugriffshinweis). Vertrag: `contracts/connections.yaml` 1.17.0, `contracts/oauth-mcp.yaml` 1.49.0.
 
@@ -20,7 +20,7 @@ Status: angenommen (Karte BBD9F607, 25.12.2026; Umsetzung der Entscheidungen O1 
 
 - **Verschieben wirkt, aber nur durch die Person:** Ein Projekt, das unter ein Projekt mit Haken verschoben wird, gehört dazu; wird es herausverschoben, endet der Zugriff. ADR 0037 hatte Vererbung deshalb verworfen. Die Person entscheidet das jetzt mit dem Haken selbst, und die Zusammenfassung nennt „künftige eingeschlossen“. Ein Agent kann mit `move_project` keiner Verbindung bestehende Projekte zuspielen, auch nicht sich selbst und nicht denen anderer Personen: `move_widens_access`. Das gilt auch, wenn nur künftige Unterprojekte dazukämen.
 - Migration `AddSelectionSubtrees` (zwei Spalten, additiv; vor `serve` `App migrate --yes`).
-- Agenten sehen den neuen Fehlertext ab Handbuch 1.108.0.
+- Agenten sehen den neuen Fehlertext ab Handbuch 1.109.0.
 
 ## Verworfen
 

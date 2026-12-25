@@ -6,7 +6,7 @@ info:
     OAuth-Zustimmung als Browserseite und JSON-API.
     MCP Streamable HTTP mit Initialize-Profil bis 2025-11-25; keine vollständige
     Konformität mit 2026-07-28. Reale Clientkompatibilität separat prüfen.
-    1.49.0 (Karte BBD9F607, ADR 0054, Handbuch 1.108.0, contracts/connections.yaml 1.17.0): selection kennt subtreeProjectIDs („mit
+    1.49.0 (Karte BBD9F607, ADR 0055, Handbuch 1.109.0, contracts/connections.yaml 1.17.0): selection kennt subtreeProjectIDs („mit
     Unterprojekten“); GET /oauth/authorize und /oauth/grants liefern dazu subtreesDecided. Ein Projekt, das die Person lesen kann, die Verbindung
     aber nicht hat, beantwortet tools/call mit {error: project_not_released, noticeSent, message} statt not_found. Die Scopes admin:* werden nur
     Server-Admins angeboten; bei anderen Personen fallen sie aus der Anfrage. set_connection_projects nimmt includeSubprojects.

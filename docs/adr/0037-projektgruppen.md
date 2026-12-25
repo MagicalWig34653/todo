@@ -59,6 +59,6 @@ Tags an Projekten (zweite Vokabelwelt neben Labels, kein Mehrwert gegenüber Gru
 
 Punkt 4 („Eigene“ Projekte) und die Vorläufigkeit der Übernahme bleiben, wie sie sind. Neu ist nur, dass die Vollmacht auf Wunsch der Person ohne Zutun mit neuen eigenen Projekten wächst (Schalter je Vollmacht, Standard aus, nur in der PWA). Der Grant der Verbindung wächst weiterhin nicht mit. Begründung, Sicherheitsprüfung und Grenzen: ADR 0032, Nachtrag 11.12.2026.
 
-## Nachtrag 25.12.2026: Folge-ADR 0054 (Karte `BBD9F607`)
+## Nachtrag 25.12.2026: Folge-ADR 0055 (Karte `BBD9F607`)
 
-Verbindungen können Unterprojekte per Haken einschließen, auch künftige; „alle meine“ zählt dann verwaltete Teamprojekte mit. Vollmachten bleiben ohne Vererbung. Siehe [ADR 0054](0054-verbindungen-mit-unterprojekten.md).
+Verbindungen können Unterprojekte per Haken einschließen, auch künftige; „alle meine“ zählt dann verwaltete Teamprojekte mit. Vollmachten bleiben ohne Vererbung. Siehe [ADR 0055](0055-verbindungen-mit-unterprojekten.md).

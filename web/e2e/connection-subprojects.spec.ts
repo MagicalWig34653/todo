@@ -5,7 +5,7 @@ import { connect, mcpCall } from './support/oauth';
 import { signedInPage } from './support/session';
 import { expect, test } from './support/systemprotokolle';
 
-// Card BBD9F607 (ADR 0054): one tick includes the sub-projects of a project, later ones too. A person gives an assistant access
+// Card BBD9F607 (ADR 0055): one tick includes the sub-projects of a project, later ones too. A person gives an assistant access
 // on the consent page, the assistant reaches a sub-project created afterwards, a deselected one never, and the same tick is
 // changed under "Verbundene Apps". Everything is real: registration, PKCE, consent page, token, MCP. Pictures with E2E_SHOT_DIR.
 const CALLBACK = 'http://127.0.0.1:59999/callback';
@@ -58,9 +58,9 @@ async function openConsent(name: string, scope = 'projects:read tasks:read tasks
 	};
 }
 
-/** Computer and phone, light and dark; nothing may stick out sideways. */
+/** Computer, tablet and phone, light and dark; nothing may stick out sideways. */
 async function shots(name: string, panel?: Locator) {
-	for (const [size, width, height] of [['rechner', 1280, 900], ['handy', 390, 844]] as const) {
+	for (const [size, width, height] of [['rechner', 1280, 900], ['tablet', 820, 1180], ['handy', 390, 844]] as const) {
 		await page.setViewportSize({ width, height });
 		for (const scheme of ['light', 'dark'] as const) {
 			await page.emulateMedia({ colorScheme: scheme });
@@ -153,4 +153,52 @@ test('a connection from before is asked: the tick is suggested and applies only 
 	await panel.getByTestId('oauth-edit-save').click();
 	await expect(grant.getByTestId('oauth-subprojects')).toHaveText('Mit Unterprojekten, auch künftigen: Haushalt');
 	expect((await garden()).isError).toBe(false);
+});
+
+test('while the choice is checked and when that fails, nothing can be allowed and the page says why', async () => {
+	await openConsent('Claude (zweites Gerät)');
+	const allow = page.getByRole('button', { name: 'Erlauben', exact: true });
+	let release = () => {};
+	const held = new Promise<void>((resolve) => (release = resolve));
+	await page.route('**/v1/project-selection/preview', async (route) => { await held; await route.continue(); });
+	await box('Praxis Sonnenhof').check();
+	await expect(summary()).toHaveText('Die Auswahl wird geprüft …');
+	await expect(allow).toBeDisabled();
+	await shots('zustimmung-wird-geprueft');
+	release();
+	await expect(allow).toBeEnabled();
+
+	await page.unroute('**/v1/project-selection/preview');
+	await page.route('**/v1/project-selection/preview', (route) => route.fulfill({ status: 500, body: '' }));
+	await box('Haushalt').check();
+	await expect(summary()).toHaveText('Die Auswahl konnte nicht geprüft werden. Lade die Seite neu, bevor du erlaubst.');
+	await expect(allow).toBeDisabled();
+	await shots('zustimmung-fehler');
+	await page.unroute('**/v1/project-selection/preview');
+});
+
+test('one sentence, also with projects that are only read and the right to create projects; a long list stays usable', async () => {
+	for (let n = 1; n <= 24; n++) await create(`Kundenprojekt ${String(n).padStart(2, '0')}`, n % 6 === 1 ? '' : `Kundenprojekt ${String(n - ((n - 1) % 6)).padStart(2, '0')}`);
+	await openConsent('Claude (Büro)', 'projects:read projects:write tasks:read tasks:write');
+	for (const name of ['Kundenprojekt 01', 'Kundenprojekt 07', 'Praxis Sonnenhof']) await box(name).check();
+	await expect(summary()).toHaveText('Darf lesen und schreiben in: Kundenprojekt 01 (mit 5 Unterprojekten, künftige eingeschlossen); Kundenprojekt 07 (mit 5 Unterprojekten, künftige eingeschlossen); Praxis Sonnenhof (mit 6 Unterprojekten, künftige eingeschlossen); Projekte, die diese Verbindung selbst anlegt.');
+	await shots('zustimmung-lange-liste');
+});
+
+test('"Verbundene Apps": loading and failing states', async () => {
+	let release = () => {};
+	const held = new Promise<void>((resolve) => (release = resolve));
+	let fail = false;
+	await page.route('**/oauth/grants', async (route) => { if (fail) return route.fulfill({ status: 500, body: '' }); await held; await route.continue(); });
+	await page.goto('/settings/connections');
+	await expect(page.getByTestId('oauth-loading')).toBeVisible();
+	await shots('verbundene-apps-laden');
+	release();
+	await expect(page.getByTestId('oauth-grant').first()).toBeVisible();
+	await shots('verbundene-apps');
+	fail = true;
+	await page.reload();
+	await expect(page.getByTestId('oauth-load-error')).toBeVisible();
+	await shots('verbundene-apps-fehler');
+	await page.unroute('**/oauth/grants');
 });

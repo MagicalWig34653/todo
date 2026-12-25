@@ -69,7 +69,7 @@ struct BrainAuditDTO: Content {
     var noProject = false
     /// `connection.renewed` / `connection.created`: scopes the change added.
     var addedScopes: [String]?
-    /// `connection.project_added`: the sub-projects of this project, later ones too, belong to the change (ADR 0054).
+    /// `connection.project_added`: the sub-projects of this project, later ones too, belong to the change (ADR 0055).
     var withSubprojects: Bool?
     var undoneAt: Date?
     var undoable = false

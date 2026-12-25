@@ -74,7 +74,7 @@ struct MCPController: RouteCollection {
                 "serverInfo": .object(["name": .string("Todolino"), "version": .string("1.1")]),
                 "instructions": .string(Self.instructions)])
         case "ping": result = .object([:])
-        case "tools/list": result = .object(["tools": .array(Self.tools.filter { $0.scope.isEmpty || grant.scopes.contains($0.scope) }.map(\.definition))])
+        case "tools/list": result = .object(["tools": .array(Self.tools.filter { ($0.scope.isEmpty || grant.scopes.contains($0.scope)) && RunMCPToken.allows($0.name, for: grant) }.map(\.definition))])
         case "prompts/list": result = .object(["prompts": MCPPrompts.list])
         case "prompts/get":
             guard let name = body["params"]["name"].string else { return try await rpcError(id: id, code: -32602, message: "Missing prompt name").encodeResponse(for: req) }
@@ -95,7 +95,7 @@ struct MCPController: RouteCollection {
                 return try await rpcError(id: id, code: -32602, message: "Unknown tool").encodeResponse(for: req)
             }
             do {
-                guard tool.scope.isEmpty || grant.scopes.contains(tool.scope) else { throw Abort(.forbidden, reason: "insufficient_scope") }
+                guard tool.scope.isEmpty || grant.scopes.contains(tool.scope), RunMCPToken.allows(name, for: grant) else { throw Abort(.forbidden, reason: "insufficient_scope") }
                 let value = name == "wait_for_events"
                     ? try await waitForEvents(body["params"]["arguments"], req: req, user: user, grant: grant)
                     : try await call(name, arguments: body["params"]["arguments"], user: user, grant: grant, db: req.db, settings: req.application.settings, app: req.application)

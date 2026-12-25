@@ -9,6 +9,8 @@ enum AssistantPrompt {
         var prompt: String
         var candidates: [AssistantCandidate]
         var progress: String
+        /// The prompt without the rules (the API takes them as system prompt).
+        var input: String { String(prompt.dropFirst(AssistantPrompt.rules.count)).trimmingCharacters(in: .whitespacesAndNewlines) }
     }
 
     static let maxCards = 40
@@ -48,15 +50,20 @@ enum AssistantPrompt {
         clean(text, limit).replacingOccurrences(of: "\n", with: " ")
     }
 
-    static func build(user: User, job: AssistantJob, question: AssistantMessage, db: any Database) async throws -> Built {
+    static func build(user: User, job: AssistantJob, question: AssistantMessage, allowedProjects: Set<UUID>? = nil, db: any Database) async throws -> Built {
         let access = ProjectAccess(user: user, db: db)
         var candidates: [AssistantCandidate] = []
         func note(_ c: AssistantCandidate) { if !candidates.contains(where: { $0.id == c.id }) { candidates.append(c) } }
         func project(_ id: UUID) async throws -> Project? {
+            if let allowedProjects, !allowedProjects.contains(id) { return nil }
             do { return try await access.project(id) } catch let e as any AbortError where e.status == .notFound || e.status == .forbidden { return nil }
         }
         func task(_ id: UUID) async throws -> TodoTask? {
-            do { return try await access.task(id) } catch let e as any AbortError where e.status == .notFound || e.status == .forbidden { return nil }
+            do {
+                let t = try await access.task(id)
+                if let allowedProjects, !allowedProjects.contains(t.projectID) { return nil }
+                return t
+            } catch let e as any AbortError where e.status == .notFound || e.status == .forbidden { return nil }
         }
         func cardLine(_ t: TodoTask, project name: String? = nil) throws -> String {
             note(AssistantCandidate(kind: "task", id: try t.requireID(), title: t.title, projectID: t.projectID))
@@ -162,7 +169,7 @@ enum AssistantPrompt {
         }
         if !done {
             // No (readable) context: what the person may see at all, newest cards first.
-            let projects = try await access.visibleProjects()
+            let projects = try await access.visibleProjects().filter { p in allowedProjects.map { a in p.id.map(a.contains) == true } ?? true }
             let ids = try projects.map { try $0.requireID() }
             var lines = ["Projekte, die die Person sehen darf (\(projects.count)):"]
             for p in projects.prefix(30) {
@@ -198,7 +205,8 @@ enum AssistantPrompt {
         let all = try await AssistantMessage.query(on: db).filter(\.$conversationID == job.conversationID)
             .sort(\.$createdAt).sort(\.$id).all()
         // Questions are answered in order, so every answer in the conversation belongs to an earlier question.
-        let before = all.filter { $0.id != question.id }
+        // Over the API only the earlier API exchange goes along: a runner answer may name projects that are not released.
+        let before = all.filter { $0.id != question.id && (allowedProjects == nil || $0.route == AssistantRouteName.api) }
         let questionJobs = try await AssistantJob.query(on: db).filter(\.$conversationID == job.conversationID).all()
         let answered = Set(questionJobs.filter { $0.state == "done" }.map(\.messageID))
         let history = before.filter { $0.role == "assistant" || answered.contains($0.id ?? UUID()) }.suffix(maxHistory)

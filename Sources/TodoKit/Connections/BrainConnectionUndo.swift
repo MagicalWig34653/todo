@@ -7,7 +7,7 @@ import Vapor
 enum BrainConnectionUndo {
     /// How long a change stays undoable.
     static let window: TimeInterval = 30 * 86_400
-    /// `detail` of the project rows of `set_connection_projects`, as JSON (ADR 0054); `connection.renewed` and `created` name scopes there.
+    /// `detail` of the project rows of `set_connection_projects`, as JSON (ADR 0055); `connection.renewed` and `created` name scopes there.
     struct RowDetail: Codable {
         /// The change set or removed this project's tick for sub-projects.
         var ticked: Bool?
@@ -108,7 +108,7 @@ enum BrainConnectionUndo {
                     for id in deltas.reduce(into: Set<UUID>(), { $0.formUnion($1.gained.excluded) }) where (try? await access.project(id)) == nil { stay.insert(id) }
                     try await target.leaveOut(stay, limit: .max, on: tx)
                 }
-                // Rows from before ADR 0054 carry no delta: project by project, as before.
+                // Rows from before ADR 0055 carry no delta: project by project, as before.
                 if deltas.isEmpty {
                     for r in rows {
                         if removal { _ = try await target.include(r.projectID, on: tx) } else { _ = try await target.exclude(r.projectID, on: tx) }
