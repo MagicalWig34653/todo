@@ -26,6 +26,11 @@
 - Nachbesserung nach Abnahme (Branch `brain/deploy-folders-fix-95f4a4b2`): kein Regler bei gemischtem Ordner, keine wirkungslosen Tasten, Startzustand und Handyzeilen wie im Entwurf, FTPS-Test `testFTPSRemovesOnlyEmptyFolders` (`scripts/test-deploy-servers.sh`).
 - Offen: Aufnahme ins nächste Release; Server-Deploy bei Lino.
 
+## 25.12.2026: Punkte-Anzeige baut sich nicht mehr bei jeder Aktualisierung auf (Karte `7BFF59C3`, f-b98a6367, Branch `brain/dot-replay-7bff59c3-1225`; nur PWA, kein Deploy, kein TestFlight)
+
+- Überblick und Deploy: Aufbau nur beim ersten Anzeigen und beim Zeitraumwechsel; Regel in `docs/entscheidungen.md`. `dial` und `DotMeter` haben keine Aufbau-Animation.
+- Nachweis: `web/tests/dot-display-replay.test.ts` (gegen den alten Stand 4/4 rot), Browsertest in `web/e2e/dashboard.spec.ts`.
+
 ## 24.12.2026: Karten-Detail, Frage zuerst (Karte `0E2FB95E`, f-be3cdcf8, PR #329; nur PWA, kein Deploy, kein TestFlight)
 
 - Nachbesserung nach der Abnahme (zweiter PR): In der Frage-Ansicht bleibt die beantwortete Frage an ihrem Platz unter dem Titel (Test lokal erst rot, 482 px Sprung); `card-detail-latency.spec.ts` sucht offene Fragen am neuen Ort.
