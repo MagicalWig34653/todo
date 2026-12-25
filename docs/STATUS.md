@@ -478,7 +478,7 @@ Hier stehen nur die jüngsten Einträge (neueste oben), Ziel: unter 600 Zeilen. 
 - Nachbesserung nach Abnahme (18.12.): Vorhersage im Review wie im Karten-Chat (jede neue Nachricht geht wieder zuerst an die API), „Projekt-Agent“ als Absender (Frage 7), Sicht eines Kontos ohne API-Recht, Karten-Chat mit nicht erreichbarem Runner.
 - Geprüft: `render.mjs` ohne Befund (Kontrast ≥ 4,5:1, nichts abgeschnitten); Tafeln und PDF angesehen. Keine Produkttests nötig.
 - Offen: Linos Antworten; danach Bau in PWA und Apple-Apps.
-- 25.12. (f-194d7984): geprüft, noch kein Produktcode für den Umschalter (`git log`, PRs). Kein Bau ohne Linos Antwort; nächster Schritt: Antwort auf Review 78B1B36B lesen, dann Server (Weg je Nachricht, gespeicherte Wahl), PWA, Apple.
+- 25.12. (f-194d7984): Umschalter API / Runner (`152C59C9`) gebaut: Server, Vertrag und PWA auf `brain/152c59c9-1225` (Prüfung durch CI), Apple-Teil auf `brain/152c59c9-assistant-route` im Apple-Repo (noch ungetestet, falls dort kein Commit liegt). Farben und Absender im Karten-Chat (`C7042994`) sind nicht Teil davon.
 - Für den Bau: Der Server muss je Nachricht den Absenderweg (API, Runner, Brain) und vorab den voraussichtlichen Antwortenden liefern; heute nennt `list_comments` bei Agenten `authorName` „Lino“. Dazu nötig: Agenten melden ihre Art (Brain oder Projekt-Agent), und der Karten-Chat braucht die Meldung, ob der Runner erreichbar ist.
 
 ## 18.12.2026: Datei-Kacheln einer Review am Handy knapper (Karte `5E6CA66C`, f-9e948ef1; nur PWA, kein Deploy, keine Apple-App)
