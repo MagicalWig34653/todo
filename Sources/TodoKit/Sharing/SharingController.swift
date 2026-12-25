@@ -35,6 +35,7 @@ struct GrantDTO: Content {
 struct MemberInput: Content { let userID: UUID; let isAdmin: Bool }
 struct GrantInput: Content { let principalType: String; let principalID: UUID; let role: ProjectRole }
 struct InheritanceInput: Content { let version: Int; let inherits: Bool }
+struct AgentStartInput: Content { let version: Int; let agentStart: String }
 struct OwnerInput: Content { let version: Int; let ownerType: String; let ownerID: UUID }
 
 /// Membership with optional resolved names; additive over the stored `TeamMembership` fields.
@@ -67,6 +68,7 @@ struct SharingController: RouteCollection {
         v1.delete("projects", ":id", "grants", ":grantID", use: deleteGrant)
         v1.put("projects", ":id", "inheritance", use: setInheritance)
         v1.put("projects", ":id", "owner", use: setOwner)
+        v1.put("projects", ":id", "agent-start", use: setAgentStart)
         v1.get("projects", ":id", "visibility", use: visibility)
     }
 
@@ -197,13 +199,20 @@ struct SharingController: RouteCollection {
             if input.ownerType == "team" { _ = try await access.requireTeam(input.ownerID, admin: true) }
             let policy = try await ProjectSharing.query(on: access.db).filter(\.$projectID == pid).first()
                 ?? ProjectSharing(project: project)
-            policy.ownerType = input.ownerType; policy.ownerID = input.ownerID
+            policy.setOwner(type: input.ownerType, id: input.ownerID)
             try await policy.save(on: access.db)
             try await AgentService.revokeRunnerAccess(projectID: pid, on: access.db)
             project.version += 1
             try await project.save(on: access.db)
             return try await access.visibility(project)
         }
+    }
+
+    /// Who may start agents in the project (card 4F2C1AE5); only the owner decides.
+    @Sendable func setAgentStart(_ req: Request) async throws -> EffectiveVisibility {
+        let input = try req.content.decode(AgentStartInput.self), pid = try id(req)
+        guard let rule = AgentStartRule(rawValue: input.agentStart) else { throw Abort(.badRequest, reason: "invalid_agent_start") }
+        return try await write(req) { try await SharingOperations.setAgentStart($0, projectID: pid, rule: rule, version: input.version) }
     }
 
     @Sendable func visibility(_ req: Request) async throws -> EffectiveVisibility {

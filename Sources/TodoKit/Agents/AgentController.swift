@@ -299,7 +299,7 @@ struct AgentController: RouteCollection {
         let body = try req.content.decode(CreateBindingRequest.self)
         return try await req.db.transaction { db in
             try await lockRow(table: RunnerDevice.schema, id: body.deviceID, on: db)
-            _ = try await ProjectAccess(user: user, db: db).startAgent(in: body.projectID)
+            try await ProjectAccess(user: user, db: db).startAgent(in: body.projectID)
             guard let device = try await RunnerDevice.find(body.deviceID, on: db), device.ownerID == user.id,
                   device.revokedAt == nil, device.tokenHash != nil else { throw Abort(.notFound) }
             // An opaque local repository ID groups aliases without storing a filesystem path.

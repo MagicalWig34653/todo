@@ -104,8 +104,24 @@ Menschlicher Login, MCP/OAuth und Runner sind getrennte Rollen. Der wirksame Zug
 3. den von der Person **zugelassenen Projekten**: ausdrücklich gewählt, über ihre Projektgruppen oder als „alle meine außer“ (ADR 0037, serverseitig an einer Stelle aufgelöst, ohne Vererbung auf Unterprojekte),
 4. bei lokalen Läufen der Runner-Bindung und der Freigabe am Mac.
 
-Verliert die Person Rechte, verliert der Agent sie sofort; er kann seine Rechte nie selbst erweitern. „Aufgabe bearbeiten“ erlaubt nicht, Code auszuführen; das Starten von Agentenläufen ist eine eigene Fähigkeit und derzeit dem Eigentümer des Projekts vorbehalten. Maßgeblich ist immer das **aktuelle** Eigentum (Eigentümer laut Freigabe-Einstellungen, bei Teamprojekten die Teamadministration), nie das Erstellerfeld des Projekts. Bei einem **Eigentümerwechsel** endet die Runner-Fähigkeit der früheren Eigentümerin sofort: Bindungen und Aufträge werden bei jeder Nutzung neu gegen das aktuelle Eigentum geprüft (Anlegen, Freigeben, Anfordern, Heartbeat usw. scheitern). Im selben Schritt werden offene Aufträge ihrer Geräte (wartend, übernommen, laufend, wartet auf Antwort) abgebrochen und deren Läufe gesperrt (der Repository-Platz bleibt belegt, bis der Runner das Ende bestätigt, wie bei „Stoppen“); Bindungen ohne Verlauf werden gelöscht, solche mit Verlauf bleiben als wirkungslose Zeilen. Begründung: Abbrechen ist sicherer als stilles Neuautorisieren, weil das Gerät der früheren Eigentümerin weiter ihr gehört und die neue Eigentümerin ihre eigenen Geräte bindet. Weitere Folge: Aufgaben, die eine andere Person angelegt hat, dürfen vom Runner des aktuellen Eigentümers bearbeitet werden (die Prüfung „Aufgabe vom Gerätebesitzer erstellt“ entfiel).
+Verliert die Person Rechte, verliert der Agent sie sofort; er kann seine Rechte nie selbst erweitern. „Aufgabe bearbeiten“ erlaubt nicht, Code auszuführen; das Starten von Agentenläufen ist eine eigene Fähigkeit (siehe „Agenten starten“). Maßgeblich ist immer das **aktuelle** Eigentum (Eigentümer laut Freigabe-Einstellungen, bei Teamprojekten die Teamadministration), nie das Erstellerfeld des Projekts. Bei einem **Eigentümerwechsel** endet die Runner-Fähigkeit der früheren Eigentümerin sofort: Bindungen und Aufträge werden bei jeder Nutzung neu gegen das aktuelle Eigentum geprüft (Anlegen, Freigeben, Anfordern, Heartbeat usw. scheitern). Im selben Schritt werden offene Aufträge ihrer Geräte (wartend, übernommen, laufend, wartet auf Antwort) abgebrochen und deren Läufe gesperrt (der Repository-Platz bleibt belegt, bis der Runner das Ende bestätigt, wie bei „Stoppen“); Bindungen ohne Verlauf werden gelöscht, solche mit Verlauf bleiben als wirkungslose Zeilen. Begründung: Abbrechen ist sicherer als stilles Neuautorisieren, weil das Gerät der früheren Eigentümerin weiter ihr gehört und die neue Eigentümerin ihre eigenen Geräte bindet. Weitere Folge: Aufgaben, die eine andere Person angelegt hat, dürfen vom Runner des aktuellen Eigentümers bearbeitet werden (die Prüfung „Aufgabe vom Gerätebesitzer erstellt“ entfiel).
  Verbindungen und Geräte sind einzeln widerrufbar (Konto, „Verbundene Anwendungen“, und Seite „Agenten“).
+
+## Agenten starten (Karte 4F2C1AE5)
+
+Der Eigentümer legt je Projekt unter „Teilen“ fest, wer Agenten starten darf (`agentStart`): nur Eigentümer (Standard), ab Verwalten, ab Bearbeiten.
+
+| Frage | Regel |
+| --- | --- |
+| Wer stellt es um? | Nur der Eigentümer, bei Teamprojekten die Teamadministration. Über MCP: enger stellen direkt, erweitern nur nach Bestätigung. Eine Freigabe über MCP, deren Rolle das Startrecht mitbringt, braucht ebenfalls eine Bestätigung |
+| Wofür gilt es? | Nur für dieses Projekt, nicht für Unterprojekte |
+| Was darf man damit? | Eigene Läufe auf dem eigenen Mac binden, starten, fortsetzen, stoppen, beantworten |
+| Läufe anderer | Sehen ab „Lesen“, Rückfragen beantworten ab „Kommentieren“, Ergebnis entscheiden ab „Bearbeiten“ ([ADR 0055](adr/0055-sichtbarkeit-ab-lesen.md)). Stoppen kann nur der Eigentümer. Fortsetzen kann nur, wer gestartet hat, weil der Lauf auf dessen Mac arbeitet |
+| Automatische Starts | Bleiben beim Eigentümer |
+| Recht verloren | Offene Läufe der Person in diesem Projekt enden sofort (Regel enger, Rolle gesenkt, Freigabe weg, Projekt verschoben) |
+| Eigentümerwechsel | Setzt auf „Nur Eigentümer“ zurück |
+
+Eine Ablehnung nennt in einem Satz, wer starten darf und wer es ändern kann.
 
 ## Chat und Assistent
 
@@ -211,7 +227,6 @@ Nichts hiervon ist umgesetzt; es sind Vorschläge zur Entscheidung. Nutzerliste,
 - **Zuweisungen an Personen**: „Wer macht das?“ je Aufgabe, mit Filter „Mir zugewiesen“ und Benachrichtigung. Setzt voraus, dass die zugewiesene Person das Projekt sehen darf; Zuweisung ist keine Freigabe.
 - **Feinere Rollen**: etwa „Gast“ (nur eigene und zugewiesene Aufgaben), „Kommentieren und Status ändern“ (Abhaken ohne Bearbeiten), „Nur Aufgaben anlegen“. Rollen weiter als Rang statt freier Rechtematrix halten, damit die Erklärung einfach bleibt.
 - **Nutzerverwaltung** mit Rollen auf Instanzebene (Administration, Mitglied, Gast) statt des einzelnen Admin-Flags.
-- **Agentenstart als Freigabe**: `canStartAgent` für Teamprojekte und eigene Rolle „Agenten starten“, statt Eigentümer-only.
 - **Teams mit Untergruppen** und Rollen im Team (Mitglied, Betrachter).
 - **Freigabelinks** (nur Lesen, mit Ablauf) für Außenstehende.
 

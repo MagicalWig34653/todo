@@ -3,7 +3,9 @@
 	import { api, type JobListItem, type JobState, type Pairing, type RunnerBinding, type RunnerDevice, type Task } from '#lib/api.js';
 	import { bindableDevices, bindingsForProject, canStopJob, JOB_STATUS, validateBinding, validateRelease, SCOPE_MAX } from '#lib/agentsLogic.js';
 	import { isOwner } from '#lib/access.js';
+	import { auth } from '#lib/auth.svelte.js';
 	import { t, type MessageKey } from '#lib/i18n/index.js';
+	import { agentStartSentence, mayStartAgents } from '#lib/agentStart.js';
 	import { attempt } from '#lib/notice.svelte.js';
 	import { formatWhen } from '#lib/planning.js';
 	import { sameList, startLiveRefresh } from '#lib/liveRefresh.js';
@@ -58,11 +60,18 @@
 	const relValid = $derived(validateRelease({ taskID: relTask, bindingID: relBinding, scope: relScope }));
 	const projectsWithBinding = $derived(workspace.projects.filter((p) => bindingsForProject(devices, p.id).length > 0));
 
-	/** Runs are visible from the read role on; only the owner of the project stops them. */
-	const mayStop = (projectID: string) => {
-		const p = workspace.projects.find((x) => x.id === projectID);
-		return !!p && isOwner(p);
+	/** Runs are visible from the read role on; whoever started one and the owner of the project stop it. */
+	const mayStop = (job: JobListItem['job']) => {
+		const p = workspace.projects.find((x) => x.id === job.projectID);
+		return !!p && mayStartAgents(p) && (isOwner(p) || job.requestedBy === auth.user?.id);
 	};
+	/** Why the chosen project offers no start, or null. */
+	const lockedReason = (id: string) => {
+		const p = workspace.projects.find((x) => x.id === id);
+		return p && !mayStartAgents(p) ? agentStartSentence(p) : null;
+	};
+	const bindLocked = $derived(lockedReason(bindProject));
+	const relLocked = $derived(lockedReason(relProject));
 
 	const projectName = (id: string) => workspace.projects.find((p) => p.id === id)?.name ?? t('agents.unknownProject');
 
@@ -298,7 +307,8 @@
 				<label class="flex flex-col gap-1 text-xs font-medium">{t('agents.bindLabel')}
 					<Input bind:value={bindLabel} maxlength={100} data-testid="bind-label" />
 				</label>
-				<div class="sm:col-span-2"><Button type="submit" data-testid="bind-submit">{t('agents.bind')}</Button></div>
+				<div class="sm:col-span-2"><Button type="submit" disabled={!!bindLocked} aria-describedby={bindLocked ? 'bind-locked' : undefined} data-testid="bind-submit">{t('agents.bind')}</Button></div>
+				{#if bindLocked}<p class="text-sm [overflow-wrap:anywhere] sm:col-span-2" id="bind-locked" data-testid="bind-locked">{bindLocked}</p>{/if}
 				{#if bindError}<p class="text-destructive text-xs sm:col-span-2" role="alert">{bindError === 'key' ? t('agents.bindInvalidKey') : t('error.generic')}</p>{/if}
 			</form>
 		{/if}
@@ -336,7 +346,8 @@
 				<label class="flex flex-col gap-1 text-xs font-medium sm:col-span-2">{t('agents.releaseScope')}
 					<Textarea bind:value={relScope} maxlength={SCOPE_MAX} placeholder={t('agents.releaseScopePlaceholder')} data-testid="release-scope" />
 				</label>
-				<div class="sm:col-span-2"><Button type="submit" disabled={!relValid} data-testid="release-submit">{t('agents.release')}</Button></div>
+				<div class="sm:col-span-2"><Button type="submit" disabled={!relValid || !!relLocked} aria-describedby={relLocked ? 'release-locked' : undefined} data-testid="release-submit">{t('agents.release')}</Button></div>
+				{#if relLocked}<p class="text-sm [overflow-wrap:anywhere] sm:col-span-2" id="release-locked" data-testid="release-locked">{relLocked}</p>{/if}
 			</form>
 		{/if}
 	</Panel>
@@ -380,7 +391,7 @@
 					<p class="text-muted-foreground text-xs">{j.projectName}</p>
 					<JobOriginNote jobID={j.job.id} />
 					{#if j.job.progress}<p class="line-clamp-2 text-[13px]">{j.job.progress}</p>{/if}
-					{#if canStopJob(j.job.state) && mayStop(j.job.projectID)}
+					{#if canStopJob(j.job.state) && mayStop(j.job)}
 						{#if confirmStop === j.job.id}
 							<div class="flex flex-wrap items-center gap-1 text-xs" role="alert">
 								<span class="text-muted-foreground">{t('agents.stopConfirm', { title: j.taskTitle })}</span>

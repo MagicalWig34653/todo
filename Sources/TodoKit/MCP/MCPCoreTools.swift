@@ -51,7 +51,7 @@ extension MCPController {
                           "idempotencyKey": Schema.string("Optional retry key (visible ASCII, up to 200 characters). Re-sending the same key and text returns the original message.", maxLength: 200)],
              required: ["taskID", "body"]),
         Tool(name: "get_progress", scope: "agents:read",
-             description: "Read the local-runner agent jobs of a task with run state and the latest checkpoint. Visible from the read role on; texts pass a secret filter, sessionReference only if you may start agents. For the general progress rollup (percent, notes) use get_task_context.",
+             description: "Read the local-runner agent jobs of a task with run state and the latest checkpoint. Visible from the read role on; texts pass a secret filter, sessionReference only for the runs you control. For the general progress rollup (percent, notes) use get_task_context.",
              properties: ["taskID": Schema.uuid("Task id.")], required: ["taskID"]),
         Tool(name: "list_attachments", scope: "attachments:read",
              description: "List completed attachments of a task (metadata only: id, filename, role, mediaType, size). For build screenshots with build id and platform use list_builds.",

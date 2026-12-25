@@ -238,6 +238,17 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
   - „Weitere Ansichten“ als Liste unter „Braucht dich“, „Brain“ nur mit Verbindung (Vollmacht oder Kanalnachrichten).
 - Grund: UX-Konzept §2/§3/§7 Schritt 3; jede Funktion an genau einem Ort (Linos Kritik K4), am Handy ohne versteckte Schublade.
 
+## Agenten starten als Projektrecht (25.12.2026, Karte 4F2C1AE5)
+
+- **Standard nur Eigentümer, je Projekt umstellbar** auf ab Verwalten oder ab Bearbeiten (Umsetzungskarte 7 aus C10D41E1). Bestehende Projekte ändern sich nicht.
+- **Keine Vererbung auf Unterprojekte.** Sonst bekämen Leute ein Startrecht, das der Eigentümer des Unterprojekts nie vergeben hat.
+- **Nur eigene Läufe.** Ein Lauf arbeitet auf dem Mac der Person, die ihn gestartet hat; fremde Läufe sieht und stoppt nur der Eigentümer. Fortsetzen kann nur, wer gestartet hat; das gilt auch unter mehreren Team-Admins. Mitsehen ab Lesen: ADR 0055.
+- **Automatische Starts bleiben beim Eigentümer,** weil der Wächter auf dessen Mac startet.
+- **Recht verloren heißt Lauf beendet,** auch bei gesenkter Rolle, entzogener Freigabe oder verschobenem Projekt. Abbrechen ist sicherer als weiterlaufen lassen.
+- **Über MCP braucht mehr Recht eine Bestätigung der Person,** weniger Recht wirkt direkt. Eine Verbindung soll Rechte nicht allein ausweiten.
+- **Die Einstellung liegt im Teilen-Dialog,** weil dort schon steht, wer was darf. Einen zweiten Ort gibt es nicht.
+- **Ablehnungen tragen das Feld `sentence`** neben `reason`: Satz für Menschen, Code für Programme.
+
 ## Genaues Datum auf Touch per Langdruck (04.12.2026, Karte 330C57F8)
 
 - Entscheidung: `Timestamp.svelte` ist die einzige Zeitanzeige. Auf Touch öffnet ein Langdruck (500 ms) eine Blase mit der genauen Berliner Zeit; mit Maus bleibt der Tooltip (`title`). Kurzes Tippen auf die Zeit öffnet wie bisher die Karte.
@@ -1662,7 +1673,7 @@ Die Fortschrittsstriche standen unten in „Details“ und am Handy hinter „We
 ## 25.12.2026: Mehr sehen ab „Lesen“ (Karte 837D3736, f-28a92c53)
 
 - Läufe, Pipeline und „Wer hat Zugriff“ ab „Lesen“; Rückfragen aus Läufen ab „Kommentieren“, Reviews ab „Bearbeiten“; Verbindungen sehen das Deploy-Ziel wie ihre Person, nie Passwort oder Schlüssel. Regeln und Gründe: [ADR 0055](adr/0055-sichtbarkeit-ab-lesen.md).
-- Starten und Stoppen von Läufen ist hier nicht geändert (Karte 4F2C1AE5).
+- Starten und Stoppen von Läufen folgt dem Startrecht (Karte 4F2C1AE5).
 
 ## 24.12.2026: Profilbild statt Kürzel (Karte B03E21B4, f-8076294d)
 

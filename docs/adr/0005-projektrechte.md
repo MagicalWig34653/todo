@@ -57,3 +57,7 @@ Verschiebungen erfordern Manage auf Quelle und Ziel; Verschiebungen ändern die 
 Tests unter `Tests/TodoKitTests/SharingTests.swift` prüfen getrennte SQLite-TestApps mit gemeinsam genutzter Replikatdatenbank, den Erhalt direkter Grants nach Team-Entzug, Rollen, isolierte Unterprojekte, Eltern-ID-Redaktion, direkten/geerbten Zugriff, Unterbrechung, Teamannahme/-entzug, Eigentümerwechsel und Kaskadenschutz. Der MariaDB-Test verwendet zwei App-Instanzen für gegenläufige Verschiebungen, konkurrierende Grant-PUTs und Entzug über Replikate. Tatsächliche Prüfergebnisse und Umgebungsgrenzen stehen im Abschnitt „Teams/Freigaben“ von STATUS.md; das Vorhandensein eines Tests ist kein Ausführungsnachweis.
 
 Nächster Schritt dieses Arbeitsstrangs: MariaDB-Abnahme, anschließend Clients zur Anzeige/Änderung der wirksamen Freigaben anschließen. Der globale Arbeitsplan bleibt wegen des ausdrücklich eingeschränkten Dateiumfangs unverändert; dieser Checkpoint und STATUS dokumentieren den Teilplan.
+
+## Nachtrag 25.12.2026: Agenten starten als Projektrecht (Karte 4F2C1AE5)
+
+`canStartAgent` folgt jetzt der Projektregel `sharing_projects.agent_start` (`owner`, `manage`, `edit`; leer heißt `owner`). Nur der Eigentümer ändert sie. Sie vererbt nicht und fällt bei Eigentümerwechsel auf `owner` zurück. Das Recht gilt für eigene Läufe; das Stoppen von Läufen anderer und automatische Starts bleiben beim Eigentümer (sehen: ADR 0055). Regeln: `docs/BERECHTIGUNGEN.md`, „Agenten starten“.

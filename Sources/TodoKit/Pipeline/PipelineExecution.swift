@@ -45,8 +45,23 @@ enum PipelineExecution {
     }
 
     static func canStart(_ user: User, projectID: UUID, on db: any Database) async throws -> Bool {
-        do { _ = try await ProjectAccess(user: user, db: db).startAgent(in: projectID); return true }
-        catch let error as Abort where error.status == .notFound || error.status == .forbidden { return false }
+        do { try await ProjectAccess(user: user, db: db).startAgent(in: projectID); return true }
+        catch let error as any AbortError where error.status == .notFound || error.status == .forbidden { return false }
+    }
+
+    /// Whether the person may queue further work of this execution (`ProjectAccess.continueAgentRun`).
+    static func canContinue(_ user: User, _ execution: TaskPipelineExecution?, on db: any Database) async throws -> Bool {
+        guard let execution, execution.requestedBy == user.id else { return false }
+        return try await canStart(user, projectID: execution.projectID, on: db)
+    }
+
+    /// Whether the person may stop this execution (`ProjectAccess.controlAgentRun`).
+    static func canControl(_ user: User, _ execution: TaskPipelineExecution?, on db: any Database) async throws -> Bool {
+        guard let execution else { return false }
+        do {
+            try await ProjectAccess(user: user, db: db).controlAgentRun(in: execution.projectID, requestedBy: execution.requestedBy)
+            return true
+        } catch let error as any AbortError where error.status == .notFound || error.status == .forbidden { return false }
     }
 
     private static func stepRow(_ taskID: UUID, _ step: PipelineStepName, on db: any Database) async throws -> TaskPipelineStep? {
@@ -381,9 +396,11 @@ enum PipelineExecution {
         }
         // For everybody who may read the card (ADR 0055), without secrets.
         let progress = job.flatMap { $0.progress.isEmpty ? nil : SecretFilter.redactLong($0.progress) }
+        let canControl = try await canControl(viewer, execution, on: db)
         return PipelineExecutionDTO(id: id, state: execution.state, reason: execution.reason, step: execution.step,
             bindingID: execution.bindingID, bindingLabel: binding?.label ?? "", deviceLabel: device?.label ?? "",
-            runnerSupportsPipeline: device?.pipelineSeenAt != nil, jobID: job?.id, jobState: job?.state, jobProgress: progress,
+            runnerSupportsPipeline: device?.pipelineSeenAt != nil, jobID: job?.id, jobState: job?.state, jobProgress: progress, canControl: canControl,
+            canContinue: try await canContinue(viewer, execution, on: db),
             createdAt: execution.createdAt, updatedAt: execution.updatedAt)
     }
 }
@@ -400,6 +417,10 @@ struct PipelineExecutionDTO: Content {
     let jobID: UUID?
     let jobState: String?
     let jobProgress: String?
+    /// Whether the viewer may stop it (the person who started it and the project owner).
+    let canControl: Bool
+    /// Whether the viewer may continue it (only the person who started it).
+    let canContinue: Bool
     let createdAt: Date
     let updatedAt: Date
 }
@@ -458,7 +479,7 @@ extension WorkflowService {
         let user = self.user
         let userID = try user.requireID()
         return try await mutate(taskID, role: .read, accountID: userID, deviceID: deviceID) { task, tx in
-            _ = try await ProjectAccess(user: user, db: tx).startAgent(in: task.projectID)
+            try await ProjectAccess(user: user, db: tx).startAgent(in: task.projectID)
             guard let binding = try await ProjectRunnerBinding.find(request.bindingID, on: tx), binding.projectID == task.projectID,
                   binding.revokedAt == nil, let device = try await RunnerDevice.find(binding.deviceID, on: tx), device.ownerID == userID,
                   device.revokedAt == nil else { throw Abort(.notFound) }
@@ -503,10 +524,12 @@ extension WorkflowService {
     func continueExecution(_ taskID: UUID, _ request: ContinueExecutionRequest, actor: WorkflowActor) async throws -> PipelineDTO {
         let user = self.user
         return try await mutateCurrentExecution(taskID, role: .read, lockDevice: true) { task, current, tx in
-            _ = try await ProjectAccess(user: user, db: tx).startAgent(in: task.projectID)
+            let access = ProjectAccess(user: user, db: tx)
+            try await access.startAgent(in: task.projectID)
             guard let execution = current, execution.isActive else {
                 throw Abort(.conflict, reason: "no_execution")
             }
+            try await access.continueAgentRun(in: task.projectID, requestedBy: execution.requestedBy)
             let plan = try await TaskPlan.query(on: tx).filter(\.$taskID == taskID).first()
             if let expected = request.planVersion, expected != plan?.version { throw Abort(.conflict, reason: "plan_changed") }
             if request.planVersion != nil, plan?.state == PlanState.approved { execution.acceptedPlanVersion = plan?.version }
@@ -522,10 +545,12 @@ extension WorkflowService {
     func stopExecution(_ taskID: UUID, actor: WorkflowActor) async throws -> PipelineDTO {
         let user = self.user
         return try await mutateCurrentExecution(taskID, role: .read, lockDevice: true) { task, current, tx in
-            _ = try await ProjectAccess(user: user, db: tx).startAgent(in: task.projectID)
+            let access = ProjectAccess(user: user, db: tx)
+            try await access.startAgent(in: task.projectID)
             guard let execution = current, execution.isActive else {
                 throw Abort(.conflict, reason: "no_execution")
             }
+            try await access.controlAgentRun(in: task.projectID, requestedBy: execution.requestedBy)
             try await PipelineExecution.stop(execution, actor: actor, on: tx)
             return try await Self.pipelineDTO(taskID, projectID: task.projectID, viewer: user, on: tx)
         }

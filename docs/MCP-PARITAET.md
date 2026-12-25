@@ -129,7 +129,8 @@ Neue Scopes (bestehende Verbindungen bekommen sie nicht automatisch, Zustimmungs
 | --- | --- | --- | --- |
 | `list_project_grants` | sharing:read | A | `projectID`, optional `includeInherited`; Freigaben mit Namen, ab Rolle read ([ADR 0055](adr/0055-sichtbarkeit-ab-lesen.md)) |
 | `list_project_connections` | sharing:read | A | `projectID`; Verbindungen, die das Projekt erreichen: Name, Person, Rolle; ab Rolle read |
-| `get_project_visibility` | sharing:read | A | `projectID`, optional `userID` (dann manage nötig); wirksame Rolle, Eigentümer, Vererbung |
+| `get_project_visibility` | sharing:read | A | `projectID`, optional `userID` (dann manage nötig); wirksame Rolle, Eigentümer, Vererbung, Startrecht (`agentStart`, `canStartAgent`) |
+| `set_agent_start_right` | sharing:write | B / C | `projectID`, `agentStart` owner\|manage\|edit, optional `version`; nur Eigentümer; enger direkt, erweitern Bestätigungsanfrage; PWA: „Teilen“, Abschnitt „Agenten starten“ |
 | `set_project_grant` | sharing:write | B / C | `projectID`, `principalType` person\|team, `principalID`, `role` read\|comment\|edit\|manage; direkt nur für eigene Teams und Bekannte (Eigentümer, vorhandene Freigabe-Empfänger, Mitglieder eigener Teams) mit Rolle bis edit und wenn alle Unterprojekte im Grant liegen, sonst Bestätigungsanfrage |
 | `revoke_project_grant` | sharing:write | C | `projectID`, `grantID`, optional `version` (Projekt); immer Bestätigungsanfrage |
 | `list_teams` | teams:read | A | eigene Teams mit `isAdmin`, `founderID` |

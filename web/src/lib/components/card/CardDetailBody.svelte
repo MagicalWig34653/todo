@@ -6,7 +6,7 @@
 	import { onDestroy, onMount, tick, untrack } from 'svelte';
 	import { cardKeyOf, fetchCard, readingAhead, type LoadedCard, listedText } from '#lib/cardData.js';
 	import { forgetView, rememberView, seenView, viewStamp } from '#lib/viewCache.js';
-	import { can, isOwner, roleOf } from '#lib/access.js';
+	import { can, roleOf } from '#lib/access.js';
 	import { api, ApiError, type Attachment, type JobListItem, type Question, type TaskContext, type TaskStatus } from '#lib/api.js';
 	import { cardDetail } from '#lib/cardDetail.svelte.js';
 	import { galleryOf, projectChain, type CardRef } from '#lib/cardRef.js';
@@ -19,6 +19,7 @@
 	import { sameList, startLiveRefresh } from '#lib/liveRefresh.js';
 	import { awaitingApproval, createPipelineController, emptyPipelineView, isEmptyPipeline } from '#lib/pipeline.js';
 	import { executionSection } from '#lib/pipelineExecution.js';
+	import { agentStartSentence, mayStartAgents } from '#lib/agentStart.js';
 	import { attempt, attemptLoad, notice } from '#lib/notice.svelte.js';
 	import Timestamp from '../Timestamp.svelte';
 	import IdChip from '../IdChip.svelte';
@@ -195,7 +196,8 @@
 	const needEditText = $derived(t('access.need', { role: t('sharing.role.edit') }));
 	const needCommentText = $derived(t('access.need', { role: t('sharing.role.comment') }));
 	/** Starting the pipeline on a runner is the owner's right, edit access never implies it. */
-	const mayStart = $derived(project ? isOwner(project) : false);
+	const mayStart = $derived(project ? mayStartAgents(project) : false);
+	const lockedReason = $derived(project ? agentStartSentence(project) : '');
 	const management = $derived(projectID ? workspace.modeOf(projectID) === 'management' : false);
 	const isTask = $derived(card.type === 'task');
 	/** In a question view its own question keeps its place among the open ones, whatever its state (card 0E2FB95E). */
@@ -286,12 +288,13 @@
 		const id = pipelineTask;
 		if (id) untrack(() => void pipelineControl.open(id));
 	});
-	// After the card was opened above: the bindings the person can start with (asked only for the owner).
+	// After the card was opened above: the bindings the person can start with (asked only with the start right).
+	// A card kept from the last visit gets here before it is opened, and opening drops what was read: wait for `taskID`.
 	$effect(() => {
 		const id = pipelineTask;
 		const from = projectID;
 		const may = mayStart;
-		if (id) untrack(() => void pipelineControl.loadBindings(from, may));
+		if (id && pipeline.taskID === id) untrack(() => void pipelineControl.loadBindings(from, may));
 	});
 	/** The runner finishes an execution with a review on the card: read the card again so it is there. */
 	const executionState = $derived(pipeline.data?.execution?.state ?? null);
@@ -744,7 +747,7 @@ async function deleteTask() {
 						</section>
 					{:else if tab === 'tech'}
 						<!-- Both keep their own empty and error states (an old pipeline or tests link lands here, too). -->
-						<CardPipeline view={pipeline} controller={pipelineControl} {canEdit} {mayStart} reviewPending={review?.state === 'pending'} onreview={showReview} ondecided={changed} />
+						<CardPipeline view={pipeline} controller={pipelineControl} {canEdit} {mayStart} {lockedReason} reviewPending={review?.state === 'pending'} onreview={showReview} ondecided={changed} />
 						{#if runs.length > 0}<CardRuns {runs} />{/if}
 						<section class="flex flex-col gap-1.5 border-t pt-4" aria-label={t('card.tab.live')} data-testid="card-live-section">
 							<TaskLive taskID={task.id} />

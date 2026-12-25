@@ -140,7 +140,8 @@ test('the card shows its run and its pipeline to a reader', async () => {
 	await reader.goto(`/project/${ids.house}?card=task:${ids.plan}&tab=tech`);
 	await expect(card.getByTestId('pipeline-plan')).toContainText('Regenrinne an der Südseite');
 	await expect(card.getByTestId('pipeline-step').first()).toBeVisible();
-	await expect(card.getByTestId('pipeline-execution-start-button')).toHaveCount(0);
+	// Starting is another right; the button says who has it.
+	await expect(card.getByTestId('pipeline-execution-start-button')).toBeDisabled();
 	await shoot('3-card-pipeline');
 });
 
