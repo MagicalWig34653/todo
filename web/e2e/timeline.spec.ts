@@ -238,7 +238,7 @@ test('phone: the tab "Zeitleiste", a list on one axis, swiping by a week, the sh
 	await expect(sheet.getByTestId('timeline-start-value')).toContainText(shown(2));
 	await expect(sheet.getByTestId('timeline-due-value')).toContainText(shown(9));
 	await both(page, 'handy-detail');
-	await sheet.getByRole('button', { name: 'Schließen' }).last().click();
+	await sheet.getByRole('button', { name: 'Schließen' }).click();
 	await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 

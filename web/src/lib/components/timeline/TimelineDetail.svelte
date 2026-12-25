@@ -163,6 +163,5 @@
 	{/if}
 	<div class="mt-3 flex flex-wrap gap-2">
 		<Button class="h-11" data-testid="timeline-open-card" onclick={() => onopen(row.taskID)}>{t('timeline.openCard')}</Button>
-		{#if sheet}<Button variant="outline" class="h-11" onclick={onclose}>{t('common.close')}</Button>{/if}
 	</div>
 </div>
