@@ -904,6 +904,11 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
 - Entscheidung: `playwright-test-results` wird nur bei rotem Lauf hochgeladen, 3 Tage aufbewahrt, der Upload darf den Lauf nicht färben (`continue-on-error: true`).
 - Grund: GitHub-Actions-Speicher war voll (Brain, 9.12.).
 
+## 25.12.2026: CI-Artefakte nur bei rotem Lauf (Pflege-Lauf f-7300114d)
+
+- Alle Uploads in `ci.yml`, `docker-publish.yml` und `e2e.yml` ohne späteren Download laufen nur bei rotem Lauf, mit 3 Tagen Aufbewahrung und `continue-on-error: true`. Grund: Der GitHub-Actions-Speicher war voll (Brain 9.12.); seit dem 23.12. waren neue Uploads ohne diese Grenzen dazugekommen.
+- Ausnahme: Ein von Hand gestarteter E2E-Lauf (`workflow_dispatch`) legt seine Bilder auch bei grünem Lauf ab. Grund: Dort sind sie ausdrücklich bestellt.
+
 ## Deploy-Vorlage: eine Env-Vorlage im Wurzelordner, nur Startwerte (14.12.2026, Karte 7F49288E)
 
 - Entscheidung:
