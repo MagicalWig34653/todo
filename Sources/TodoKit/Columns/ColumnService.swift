@@ -48,7 +48,7 @@ struct ColumnService: Sendable {
         let cols = try await columns(of: projectID)
         // With `doneLimit`, finished tasks that are not shown are never loaded: per column a count and the last changed rows.
         var doneTotals: [UUID?: Int] = [:]
-        let ofProject = TodoTask.query(on: db).filter(\.$projectID == projectID)
+        let ofProject = TodoTask.query(on: db).filter(\.$projectID == projectID).filter(\.$deletedAt == nil)
         var all: [TodoTask]
         if let limit = page.doneLimit {
             all = try await ofProject.copy().filter(\.$status != "done").allOffEventLoop()
