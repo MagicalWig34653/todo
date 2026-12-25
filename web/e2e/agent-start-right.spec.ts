@@ -1,7 +1,6 @@
 import { expect, test, type Page } from './support/systemprotokolle';
 import { inProjectMenu } from './support/project';
 import { signedInPage } from './support/session';
-import { waitForStableVisuals } from './support/visuals';
 
 // Who may start agents is a right of the project (card 4F2C1AE5): two invented people in two browsers against the real backend.
 // Needs a fresh backend database: scripts/web-check.sh agent-start-right (E2E_DB=mariadb for MariaDB).
@@ -52,9 +51,13 @@ async function shots(page: Page, name: string, show: string) {
 		for (const colorScheme of ['light', 'dark'] as const) {
 			await page.emulateMedia({ colorScheme });
 			await page.getByTestId(show).evaluate((e) => e.scrollIntoView({ block: 'center' }));
-			await waitForStableVisuals(page);
+			// Ends running movements instead of waiting for them: one that never settles must not hold up the pictures.
+			await page.evaluate(() => {
+				for (const a of document.getAnimations()) if (a.effect?.getComputedTiming().endTime !== Infinity) a.finish();
+				return document.fonts.ready.then(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
+			});
 			expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), `${name} ${size}`).toBe(true);
-			if (SHOTS) await page.screenshot({ path: `${SHOTS}/${name}-${size}-${colorScheme}.png` });
+			if (SHOTS) await page.screenshot({ path: `${SHOTS}/${name}-${size}-${colorScheme}.png`, animations: 'disabled' });
 		}
 	}
 	await page.setViewportSize(DESKTOP);
