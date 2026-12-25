@@ -55,7 +55,7 @@
 </script>
 
 {#if !canEdit && needEdit}
-	<LockNote class="px-2.5 py-1.5" sentence={needEdit} testid="task-menu-lock" />
+	<LockNote class="px-2.5 py-1.5" sentence={needEdit} testid="task-menu-readonly" />
 {/if}
 {#if onopen}
 	<MenuItem testid="task-menu-open" onclick={run(onopen)}><SquareArrowOutUpRight class="size-4" aria-hidden="true" />{t('row.open')}</MenuItem>

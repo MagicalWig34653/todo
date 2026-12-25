@@ -75,7 +75,7 @@ test('project page: banner and menu name the missing role and who manages', asyn
 });
 
 test('card: the lock says it at the card, also on a phone', async () => {
-	await guest.goto(`/project/${projectID}/task/${taskID}`);
+	await guest.goto(`/project/${projectID}/list?card=task:${taskID}`);
 	await expect(guest.getByTestId('side-readonly')).toHaveText(SENTENCE);
 	await shots('card');
 	await guest.setViewportSize({ width: 390, height: 844 });
