@@ -27,6 +27,8 @@ async function shoot(name: string) {
 		expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `${name} ${device}`).toBeLessThanOrEqual(0);
 		for (const scheme of ['light', 'dark'] as const) {
 			await page.emulateMedia({ colorScheme: scheme });
+			// Colours fade on the switch: a picture taken at once shows unreadable half-states.
+			if (SHOTS) await page.waitForTimeout(600);
 			if (SHOTS) await page.screenshot({ path: `${SHOTS}/${name}-${device}-${scheme}.png`, animations: 'disabled' });
 		}
 	}
