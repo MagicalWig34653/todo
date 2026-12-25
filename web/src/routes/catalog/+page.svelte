@@ -30,6 +30,7 @@
 	import { ImageCrop } from '#lib/components/ui/image-crop/index.js';
 	import { Message } from '#lib/components/ui/message/index.js';
 	import { LockNote } from '#lib/components/ui/lock-note/index.js';
+	import { RouteMark } from '#lib/components/ui/route-mark/index.js';
 	import { MenuItem } from '#lib/components/ui/menu-item/index.js';
 	import { Segmented } from '#lib/components/ui/segmented/index.js';
 	import { actionSlots, type FileAction } from '#lib/deploy.js';
@@ -735,4 +736,12 @@
 		<LockNote sentence="Dafür brauchst du Bearbeiten. Du hast Lesen. Kim verwaltet das Projekt." />
 	{/snippet}
 	{@render block('lock-note', 'Sperre mit Satz', 'Steht dort, wo etwas gesperrt ist: was fehlt und wer es ändern kann. Immer sichtbar, nie nur als Tooltip.', '<LockNote sentence={needSentence(project, "edit")} />', locks)}
+	{#snippet routes()}
+		<div class="flex flex-wrap items-center gap-4 text-sm font-bold">
+			<span class="text-route-api inline-flex items-center gap-2"><RouteMark route="api" />Assistent · API</span>
+			<span class="text-route-runner inline-flex items-center gap-2"><RouteMark route="runner" />Assistent · Runner</span>
+			<span class="text-muted-foreground inline-flex items-center gap-2"><RouteMark route="api" muted />Geht gerade nicht</span>
+		</div>
+	{/snippet}
+	{@render block('route-mark', 'Antwortweg', 'API violett mit Wolke, Runner türkis mit Laptop; das Wort steht immer daneben.', '<RouteMark route="api" />', routes)}
 </main>

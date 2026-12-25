@@ -16,6 +16,7 @@ export function describeError(e: unknown): string {
 		if (e.status === 403 && e.sentence) return e.sentence;
 		// Pipeline refusals (stage 2): a plan decision from the feed, settings, retry.
 		if (e.reason === 'agent_work_open') return t('card.move.agentWork');
+		if (e.reason === 'task_has_open_agent_job') return t('trash.agentWork');
 		if (e.reason === 'plan_not_pending') return t('pipeline.error.notPending');
 		const pipelineKey = pipelineReasonKey(e.reason);
 		if (pipelineKey) return t(pipelineKey);

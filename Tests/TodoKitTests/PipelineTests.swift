@@ -629,7 +629,7 @@ final class PipelineTests: XCTestCase {
             for id in [task, other] {
                 expect(try await putPlan(e, id, ["body": "A"]), .ok)
             }
-            try await TodoTask.find(UUID(uuidString: task), on: e.db)?.delete(on: e.db)
+            try await TodoTask.find(UUID(uuidString: task), on: e.db)?.delete(force: true, on: e.db)
             for table in Self.tables {
                 let left = try await rows(e, table)
                 XCTAssertGreaterThan(left, 0, table)

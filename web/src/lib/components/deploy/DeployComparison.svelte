@@ -964,7 +964,7 @@
 			</Card>
 			{#if !approval}{@render runProgress()}{/if}
 			{#if approval && inline}{@render approvalCard(approval)}{/if}
-			<DotDisplay class="max-sm:[&_canvas]:hidden max-sm:[&_figcaption>span:first-child]:text-4xl" data-testid="deploy-screen" series={screen.series} labels={screen.labels}
+			<DotDisplay class="max-sm:[&_canvas]:hidden max-sm:[&_figcaption>span:first-child]:text-4xl" data-testid="deploy-screen" name="deploy" series={screen.series} labels={screen.labels}
 				highlight={screen.highlight} value={screen.total} empty={t('deploy.variant.none')}
 				label={t(screen.total === 1 ? 'deploy.variant.screenOne' : 'deploy.variant.screenMany')} />
 			{#if fetchDefaultOnly}<p class="text-muted-foreground text-sm" data-testid="deploy-fetch-default-only">{t('deploy.variant.prUnavailable', { branch: source?.defaultBranch ?? 'main' })}</p>{/if}
