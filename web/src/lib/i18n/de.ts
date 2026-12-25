@@ -928,8 +928,6 @@ export const de = {
 	'cc.summary.backlog': 'Backlog: {count}',
 	'cc.summary.features': 'Features: {count}',
 	'cc.summary.agents': 'Aktive Agenten: {count}',
-	'cc.summary.questions': 'Offene Fragen: {count}',
-	'cc.summary.reviews': 'Fällige Reviews: {count}',
 	'cc.filter.lane': 'Spalte',
 	'cc.filter.laneAll': 'Alle Spalten',
 	'cc.filter.kind': 'Art',

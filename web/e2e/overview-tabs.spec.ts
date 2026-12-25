@@ -73,3 +73,72 @@ test('pictures of the changed places', async () => {
 	await expect(page.getByTestId('tasks-segment-today')).toBeVisible();
 	await shot('tasks');
 });
+
+const slider = '[data-slot="segmented"]';
+
+test('the overview uses the slider and shows every number once', async () => {
+	await openOverview();
+	const tabs = page.getByRole('tablist', { name: 'Bereiche des Überblicks' });
+	await expect(tabs).toHaveAttribute('data-slot', 'segmented');
+	await expect(tabs.getByRole('tab')).toHaveCount(4);
+	await expect(page.locator(slider).getByTestId('cc-brief-toggle')).toHaveAttribute('aria-pressed', 'false');
+	await expect(page.locator(slider).getByTestId('cc-view-kanban')).toHaveAttribute('aria-pressed', 'true');
+	await expect(page.getByTestId('cc-count-questions')).toHaveText('2');
+	// The numbers are in the tabs only: neither the number line below nor the project head repeats them.
+	await expect(page.getByTestId('cc-summary')).not.toContainText(/Offene Fragen|Reviews/);
+	await expect(page.getByTestId('project-page-head')).not.toContainText(/an dich|wartet auf dich|warten auf dich/);
+});
+
+test('the overview tabs keep keyboard, panel and spoken names; the briefing still opens and closes', async () => {
+	await openOverview();
+	const tab = (name: string) => page.getByTestId(`cc-section-${name}`);
+	await expect(tab('board')).toHaveAttribute('aria-selected', 'true');
+	await expect(tab('board')).toHaveAttribute('tabindex', '0');
+	await expect(tab('questions')).toHaveAttribute('tabindex', '-1');
+	await expect(tab('questions')).toHaveAccessibleName('Offene Fragen 2');
+	await tab('board').focus();
+	await page.keyboard.press('ArrowRight');
+	await expect(tab('questions')).toBeFocused();
+	await expect(tab('questions')).toHaveAttribute('aria-selected', 'true');
+	await expect(page.getByRole('tabpanel')).toHaveAttribute('aria-labelledby', 'cc-tab-questions');
+	await page.keyboard.press('End');
+	await expect(tab('updates')).toBeFocused();
+	await page.keyboard.press('Home');
+	await expect(tab('board')).toBeFocused();
+	await page.keyboard.press('ArrowLeft');
+	await expect(tab('updates')).toBeFocused();
+	const brief = page.getByTestId('cc-brief-toggle');
+	await brief.click();
+	await expect(brief).toHaveAttribute('aria-pressed', 'true');
+	await brief.press('Enter');
+	await expect(brief).toHaveAttribute('aria-pressed', 'false');
+});
+
+test('card tabs and task segments are the same slider', async () => {
+	await page.goto(`/project/${projectID}${overview}?card=task:${cardID}`);
+	await expect(page.getByTestId('card-tabs').locator(`${slider}[role="tablist"]`)).toBeVisible();
+	await page.getByTestId('card-tab-overview').focus();
+	await page.keyboard.press('ArrowRight');
+	await expect(page.getByTestId('card-tab-history')).toBeFocused();
+	await expect(page.getByTestId('card-tab-history')).toHaveAttribute('aria-selected', 'true');
+	await page.goto('/tasks');
+	await expect(page.getByTestId('tasks-segments')).toHaveAttribute('data-slot', 'segmented');
+	await page.getByTestId('tasks-segment-today').focus();
+	await page.keyboard.press('ArrowRight');
+	await expect(page.getByTestId('tasks-segment-upcoming')).toBeFocused();
+	await expect(page.getByTestId('tasks-segment-upcoming')).toHaveAttribute('aria-selected', 'true');
+});
+
+test('on the phone every label of the sliders is whole and the page does not scroll sideways', async () => {
+	for (const width of [390, 320]) {
+		await page.setViewportSize({ width, height: 844 });
+		for (const url of [`/project/${projectID}${overview}`, '/tasks']) {
+			await page.goto(url);
+			await expect(page.locator(slider).getByRole('tab').first()).toBeVisible();
+			await waitForStableVisuals(page);
+			expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `${url} ${width}`).toBeLessThanOrEqual(0);
+			const cut = await page.locator(`${slider} [role="tab"]`).evaluateAll((keys) => keys.filter((k) => k.scrollWidth > k.clientWidth).map((k) => k.textContent));
+			expect(cut, `${url} ${width}`).toEqual([]);
+		}
+	}
+});

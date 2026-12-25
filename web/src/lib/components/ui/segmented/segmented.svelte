@@ -9,6 +9,8 @@
 	 * so the thumb needs no measuring. `extra` adds a mark behind a label.
 	 * With `glyph` a segment shows a dot sign instead of the label; the label then describes it (hover, keyboard focus, screen
 	 * reader) and `tone` colours the sign while it is chosen or hovered. A `null` option is an empty place, marked by a small dot.
+	 * With `tabs` it is the tab list of a page: one key in the tab order, arrows, Home and End move and choose.
+	 * With `toggle` pressing a key reports it even when chosen, for a single key that switches something on and off.
 	 */
 	let {
 		options,
@@ -18,10 +20,13 @@
 		loading = false,
 		wrap = false,
 		extra,
+		tabs,
+		toggle = false,
 		class: className,
-		onchange
+		onchange,
+		onpeek
 	}: {
-		options: ({ value: T; label: string; disabled?: boolean; testid?: string; glyph?: GlyphName; tone?: 'get' | 'put' | 'delete' | 'conflict'; lit?: boolean } | null)[];
+		options: ({ value: T; label: string; disabled?: boolean; testid?: string; /** Spoken name where the label alone says too little. */ name?: string; glyph?: GlyphName; tone?: 'get' | 'put' | 'delete' | 'conflict'; lit?: boolean } | null)[];
 		/** `undefined`: a mixed choice, no thumb; `lit` options are partly chosen. */
 		value: T | undefined;
 		label: string;
@@ -30,8 +35,13 @@
 		/** Two per row where the surrounding `@container` is narrower than 30rem, for long labels that would be cut off side by side. */
 		wrap?: boolean;
 		extra?: Snippet<[T]>;
+		/** `idPrefix-value` on every tab, `controls` the panel it shows, `testid` on the list. */
+		tabs?: { idPrefix?: string; controls?: string; testid?: string };
+		toggle?: boolean;
 		class?: string;
 		onchange?: (value: T) => void;
+		/** Pointer or keyboard focus reaches a key, before it is chosen (to read ahead). */
+		onpeek?: (value: T) => void;
 	} = $props();
 
 	/** Stacked: the labels do not fit side by side (large text), so every segment gets its own row instead of being cut off. */
@@ -46,7 +56,10 @@
 			const button = node.querySelector('button');
 			const style = button && getComputedStyle(button);
 			const padding = style ? parseFloat(style.paddingLeft) + parseFloat(style.paddingRight) : 0;
-			stacked = widest > 0 && node.clientWidth > 0 && options.length * (widest + padding) + 10 > node.clientWidth + 1;
+			// With `wrap` two keys share a row where the container is narrower than 30rem (the same limit as the styles).
+			const narrow = wrap && (node.parentElement?.clientWidth ?? 0) < 30 * parseFloat(getComputedStyle(document.documentElement).fontSize);
+			const columns = narrow ? 2 : options.length;
+			stacked = widest > 0 && node.clientWidth > 0 && columns * (widest + padding) + 10 > node.clientWidth + 1;
 		};
 		const observer = new ResizeObserver(measure);
 		observer.observe(node);
@@ -58,9 +71,29 @@
 	const index = $derived(value === undefined ? -1 : options.findIndex((o) => o?.value === value));
 	const signs = $derived(options.some((o) => o?.glyph));
 	function choose(next: T) {
+		if (toggle) return onchange?.(next);
 		if (next === value) return;
 		value = next;
 		onchange?.(next);
+	}
+	const places = $derived(options.filter((o) => o !== null));
+	const keys = () => [...(root?.querySelectorAll<HTMLButtonElement>('button') ?? [])];
+	/** The key in the tab order of a tab list: the chosen one, otherwise the first. */
+	const entry = $derived(places.find((o) => o.value === value)?.value ?? places[0]?.value);
+
+	export function focus(target: T) {
+		keys()[places.findIndex((o) => o.value === target)]?.focus();
+	}
+
+	function onkeydown(e: KeyboardEvent) {
+		if (!tabs || e.altKey || e.ctrlKey || e.metaKey) return;
+		const at = keys().indexOf(e.currentTarget as HTMLButtonElement);
+		const n = places.length;
+		const next = e.key === 'ArrowRight' ? (at + 1) % n : e.key === 'ArrowLeft' ? (at - 1 + n) % n : e.key === 'Home' ? 0 : e.key === 'End' ? n - 1 : -1;
+		if (at < 0 || next < 0) return;
+		e.preventDefault();
+		choose(places[next].value);
+		keys()[next]?.focus();
 	}
 </script>
 
@@ -69,8 +102,10 @@
 	data-slot="segmented"
 	data-stacked={stacked || undefined}
 	class={cn('surface-well relative inline-grid max-w-full min-w-0 auto-cols-fr grid-flow-col rounded-[0.9375rem] p-[5px]', signs && 'auto-cols-[44px]', wrap && '@max-[30rem]:grid-flow-row @max-[30rem]:grid-cols-2', stacked && 'grid w-full grid-flow-row grid-cols-1', disabled && 'opacity-50', className)}
-	role="group"
+	role={tabs ? 'tablist' : 'group'}
 	aria-label={label}
+	aria-orientation={tabs ? 'horizontal' : undefined}
+	data-testid={tabs?.testid}
 	aria-busy={loading || undefined}
 >
 	{#if index >= 0}
@@ -95,14 +130,22 @@
 				'tactile-flat relative h-[38px] pointer-coarse:h-11 min-w-0 rounded-[0.625rem] disabled:pointer-events-none',
 				option.glyph
 					? ['sign grid place-items-center pb-[3px]', option.tone ? `tone-${option.tone}` : 'tone-none']
-					: 'text-text-2 hover:text-foreground data-[state=hover]:text-foreground aria-pressed:text-foreground truncate px-[14px] max-[22rem]:px-1 text-[0.84375rem] font-medium aria-pressed:pb-[3px] aria-pressed:font-semibold'
+					: 'text-text-2 hover:text-foreground data-[state=hover]:text-foreground aria-pressed:text-foreground aria-selected:text-foreground truncate px-[14px] max-[22rem]:px-1 text-[0.84375rem] font-medium aria-pressed:pb-[3px] aria-pressed:font-semibold aria-selected:pb-[3px] aria-selected:font-semibold'
 			]}
-			aria-pressed={option.value === value ? 'true' : option.lit ? 'mixed' : 'false'}
-			aria-label={option.glyph ? option.label : undefined}
+			role={tabs ? 'tab' : undefined}
+			id={tabs?.idPrefix ? `${tabs.idPrefix}-${option.value}` : undefined}
+			aria-selected={tabs ? option.value === value : undefined}
+			aria-controls={tabs?.controls}
+			tabindex={tabs ? (option.value === entry ? 0 : -1) : undefined}
+			aria-pressed={tabs ? undefined : option.value === value ? 'true' : option.lit ? 'mixed' : 'false'}
+			aria-label={option.name ?? (option.glyph ? option.label : undefined)}
 			data-tip={option.glyph ? option.label : undefined}
 			data-testid={option.testid}
 			disabled={disabled || loading || option.disabled}
 			onclick={() => choose(option.value)}
+			{onkeydown}
+			onpointerenter={() => onpeek?.(option.value)}
+			onfocus={() => onpeek?.(option.value)}
 		>
 			{#if option.glyph}
 				<DotGlyph name={option.glyph} />

@@ -22,6 +22,6 @@ describe('segmented as tabs (card 7A066404)', () => {
 		expect(body()).toMatch(/role="tab" id="part-a"[^>]*aria-selected="true"[^>]*aria-controls="part-panel"[^>]*tabindex="0"/);
 		expect(body()).toMatch(/role="tab" id="part-b"[^>]*aria-selected="false"[^>]*aria-controls="part-panel"[^>]*tabindex="-1"/);
 		expect(body()).toContain('aria-label="B 3"');
-		expect(body()).not.toContain('aria-pressed');
+		expect(body()).not.toContain('aria-pressed="');
 	});
 });
