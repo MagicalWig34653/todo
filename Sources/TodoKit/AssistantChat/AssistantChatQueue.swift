@@ -130,11 +130,13 @@ enum AssistantQueue {
                 return j.state == "queued" || (j.state == "claimed" && (j.leaseUntil ?? .distantPast) <= now)
             }
             let open = try await AssistantJob.query(on: tx).filter(\.$userID ~~ accounts).filter(\.$state ~~ ["queued", "claimed"])
+                .filter(\.$route == AssistantRouteName.runner)
                 .sort(\.$createdAt).sort(\.$id).all()
             for next in open where claimable(next) {
                 guard let user = try await User.find(next.userID, on: tx), !user.isLocked,
                       try await AssistantChatService.isAvailable(user, db: tx) else { continue }
                 let live = try await AssistantJob.query(on: tx).filter(\.$userID == next.userID).filter(\.$state == "claimed")
+                    .filter(\.$route == AssistantRouteName.runner)
                     .filter(\.$leaseUntil > now).count()
                 guard live == 0 else { continue }
                 let id = try next.requireID()
@@ -191,6 +193,30 @@ enum AssistantQueue {
         return AttachmentChecksum.sha256(Data(parts.joined(separator: "\u{1F}").utf8))
     }
 
+    /// Stores the answer of either way with its sources and proposal. Caller holds the job row lock.
+    static func store(answer text: String, of job: AssistantJob, candidates: [AssistantCandidate], route: String, on tx: any Database) async throws {
+        let now = Date()
+        let split = AssistantActionBlock.split(text, candidates: candidates)
+        // From the visible text only: the card named in the action block is shown by the proposal itself.
+        let sources = AssistantPrompt.sources(in: split.text, candidates: candidates)
+        let answer = AssistantMessage()
+        answer.conversationID = job.conversationID; answer.userID = job.userID; answer.role = "assistant"; answer.route = route
+        answer.text = AssistantPrompt.readable(split.text, candidates: candidates)
+        if let p = split.proposal {
+            var project: Project?
+            if let id = p.card.projectID { project = try await Project.find(id, on: tx) }
+            answer.action = AssistantAction(kind: p.kind, state: "proposed", text: AssistantPrompt.readable(p.text, candidates: candidates),
+                                            taskID: p.card.id, taskTitle: p.card.title, projectID: p.card.projectID, projectName: project?.name)
+        }
+        answer.createdAt = now
+        if !sources.isEmpty { answer.sourcesJSON = (try? JSONEncoder().encode(sources)).flatMap { String(data: $0, encoding: .utf8) } }
+        try await answer.save(on: tx)
+        if let conversation = try await AssistantConversation.find(job.conversationID, on: tx) {
+            conversation.updatedAt = now
+            try await conversation.save(on: tx)
+        }
+    }
+
     static func result(device: RunnerDevice, id: UUID, body: AssistantResultBody, db: any Database) async throws -> AssistantJobAck {
         let text: String?
         if body.ok {
@@ -222,24 +248,7 @@ enum AssistantQueue {
             if body.ok, let text {
                 let candidates = job.candidatesJSON.flatMap { $0.data(using: .utf8) }
                     .flatMap { try? JSONDecoder().decode([AssistantCandidate].self, from: $0) } ?? []
-                let split = AssistantActionBlock.split(text, candidates: candidates)
-                // From the visible text only: the card named in the action block is shown by the proposal itself.
-                let sources = AssistantPrompt.sources(in: split.text, candidates: candidates)
-                let answer = AssistantMessage()
-                answer.conversationID = job.conversationID; answer.userID = job.userID; answer.role = "assistant"; answer.text = AssistantPrompt.readable(split.text, candidates: candidates)
-                if let p = split.proposal {
-                    var project: Project?
-                    if let id = p.card.projectID { project = try await Project.find(id, on: tx) }
-                    answer.action = AssistantAction(kind: p.kind, state: "proposed", text: AssistantPrompt.readable(p.text, candidates: candidates),
-                                                    taskID: p.card.id, taskTitle: p.card.title, projectID: p.card.projectID, projectName: project?.name)
-                }
-                answer.createdAt = now
-                if !sources.isEmpty { answer.sourcesJSON = (try? JSONEncoder().encode(sources)).flatMap { String(data: $0, encoding: .utf8) } }
-                try await answer.save(on: tx)
-                if let conversation = try await AssistantConversation.find(job.conversationID, on: tx) {
-                    conversation.updatedAt = now
-                    try await conversation.save(on: tx)
-                }
+                try await store(answer: text, of: job, candidates: candidates, route: AssistantRouteName.runner, on: tx)
                 job.state = "done"; job.leaseUntil = nil; job.endedAt = now
             } else if body.code == "limit" {
                 // Back into the queue; handed out again after `retryAt` (generation + 1 on that claim).

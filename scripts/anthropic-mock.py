@@ -9,6 +9,7 @@ Answers POST /v1/messages deterministically from the new chat message (field neu
   contains "schwierig" -> Haiku says art schwierig, Sonnet answers
   contains "teuer"     -> answer that reports 8.2 million input tokens (0.82 $ at the Haiku price, pushes a 1 $ limit past 80 %)
   anything else        -> a short answer
+The sidebar assistant (spec assistant-route) sends plain user content and gets a plain text block back.
 Rejects requests without the expected key, without anthropic-version or without the cached system prompt (401/400), so a
 wrong request shows up in the spec as a missing answer.
 """
@@ -62,6 +63,12 @@ class Handler(BaseHTTPRequestHandler):
             context = json.loads(body["messages"][-1]["content"])
             text = context["neue_nachricht"]["text"].lower()
         except (KeyError, IndexError, ValueError, TypeError):
+            # Sidebar assistant (card 152C59C9): plain user content, answer is a plain text block.
+            content = (body.get("messages") or [{}])[-1].get("content")
+            if isinstance(content, str) and "für die API freigegeben" in system[0].get("text", ""):
+                answer = reply(model, "", "")
+                answer["content"] = [{"type": "text", "text": "Über die API: Gerade ist nichts überfällig."}]
+                return self.send(200, answer)
             return self.send(400, {"type": "error", "error": {"type": "invalid_request_error", "message": "context"}})
         if "wie läuft das projekt" in text:
             status = context.get("projektstand")

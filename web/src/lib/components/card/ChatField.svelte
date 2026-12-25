@@ -25,6 +25,10 @@
 		fieldTestid?: string;
 		sendTestid?: string;
 		actions?: Snippet;
+		/** Control at the left inside the field (the assistant's route key). */
+		leading?: Snippet;
+		/** Border in the colour of who answers. */
+		tone?: 'api' | 'runner';
 		/** The field itself, e.g. for the caret position of a mention picker. */
 		textarea?: HTMLTextAreaElement | null;
 		/** Sees every key first; `preventDefault()` keeps ChatField from sending (an open picker takes Enter). */
@@ -32,7 +36,7 @@
 		/** The caret may have moved (typing, click, arrow keys, focus). */
 		oncaret?: () => void;
 	}
-	let { value = $bindable(''), placeholder, label, sendLabel, onsend, busy = false, canSend, enterSends = true, maxlength, fieldTestid, sendTestid, actions, textarea = $bindable(null), onfield, oncaret }: Props = $props();
+	let { value = $bindable(''), placeholder, label, sendLabel, onsend, busy = false, canSend, enterSends = true, maxlength, fieldTestid, sendTestid, actions, leading, tone, textarea = $bindable(null), onfield, oncaret }: Props = $props();
 	const ready = $derived((canSend ?? value.trim().length > 0) && !busy);
 
 	function key(e: KeyboardEvent) {
@@ -45,7 +49,15 @@
 	}
 </script>
 
-<div class="surface-well focus-within:border-ring focus-within:ring-ring/40 flex min-w-0 flex-1 items-end gap-1 rounded-3xl border border-transparent py-1 pr-1 pl-4 transition-colors focus-within:ring-2" data-testid="chat-field">
+<div
+	class={[
+		'surface-well focus-within:ring-ring/40 flex min-w-0 flex-1 items-end gap-1 rounded-3xl border py-1 pr-1 transition-colors focus-within:ring-2',
+		leading ? 'gap-2 pl-1' : 'pl-4',
+		tone === 'api' ? 'border-route-api' : tone === 'runner' ? 'border-route-runner' : 'focus-within:border-ring border-transparent'
+	]}
+	data-testid="chat-field"
+>
+	{@render leading?.()}
 	<Textarea
 		bind:value
 		rows={1}
