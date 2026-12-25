@@ -27,6 +27,26 @@ paths:
       summary: Zugang, Runner, offene Anfrage
       responses:
         '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/Status' } } } }
+  /v1/assistant/route:
+    put:
+      summary: Weg des Assistenten wählen und je Konto speichern
+      description: 'Body {route: runner|api}. Ohne gespeicherte Wahl gilt runner. 400 invalid_route. /v1/assistant/status liefert route und api.reason; ?projectID= prüft die Projektfreigabe.'
+      responses:
+        '200': { description: '{route}' }
+  /v1/admin/assistant/api-accounts:
+    get:
+      summary: Konten, die den API-Weg nutzen dürfen (nur Administratoren)
+      responses:
+        '200': { description: '{userIDs}; die Migration trägt den ältesten Administrator ein' }
+  /v1/admin/assistant/api-accounts/{userID}:
+    put:
+      summary: API-Weg für ein Konto erlauben
+      responses:
+        '204': { description: erlaubt }
+    delete:
+      summary: API-Weg für ein Konto entziehen
+      responses:
+        '204': { description: entzogen }
   /v1/assistant/access-requests:
     post:
       summary: Bei Lino anfragen (idempotent, eine offene Anfrage je Konto)
@@ -194,6 +214,11 @@ components:
         declined: { type: boolean, description: 'die Anfrage wurde abgelehnt' }
         paired: { type: boolean, description: 'ein Runner beantwortet dieses Konto (eigener oder freigegebener), erreichbar oder nicht' }
         notify: { type: boolean, description: 'eine Mitteilung zur Antwort kann dieses Konto erreichen (APNs, Gerät, Kategorie)' }
+        route: { type: string, enum: [runner, api], description: gespeicherte Wahl des Kontos }
+        api:
+          type: object
+          properties:
+            reason: { type: string, nullable: true, enum: [no_account_right, no_key, limit_reached, project_not_released], description: null = nutzbar }
     Context:
       type: object
       properties:
@@ -216,6 +241,7 @@ components:
         conversationID: { type: string, format: uuid }
         text: { type: string, maxLength: 4000 }
         clientUUID: { type: string, format: uuid }
+        route: { type: string, enum: [runner, api], description: 'Weg, den die Person beim Senden sah; fehlt er, gilt die gespeicherte Wahl. api nicht nutzbar: 409 api_<reason>, nie stiller Wechsel. API sieht nur freigegebene Projekte (assistant.projects).' }
         context:
           type: object
           properties:
@@ -231,6 +257,7 @@ components:
         projectID: { type: string, format: uuid }
         date: { type: string }
     Message:
+      description: Jede Nachricht trägt route (runner|api). Fehler des API-Wegs stehen in error als api_error, api_limit, api_unavailable.
       type: object
       properties:
         id: { type: string, format: uuid }

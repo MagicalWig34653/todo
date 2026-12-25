@@ -6,7 +6,7 @@ import { DEFAULT_TAB, parseCardTab, type CardTab } from './cardTabs.js';
 import { filterFromQuery, filterToQuery, isActive } from './overviewFilter.js';
 
 export type RouteView =
-	| 'project' | 'projects' | 'forYou' | 'inbox' | 'home' | 'now' | 'today' | 'upcoming' | 'upNext' | 'calendar' | 'search' | 'brain' | 'costs' | 'pipeline' | 'activity' | 'account';
+	| 'project' | 'projects' | 'forYou' | 'inbox' | 'home' | 'now' | 'today' | 'upcoming' | 'upNext' | 'calendar' | 'search' | 'brain' | 'costs' | 'pipeline' | 'activity' | 'account' | 'trash';
 
 export type ProjectSub = 'list' | 'board' | 'overview' | 'chat' | 'graph' | 'pipeline' | 'deploy';
 
@@ -34,7 +34,7 @@ export interface Route {
 
 const SIMPLE: Record<string, RouteView> = {
 	'for-you': 'forYou', tasks: 'today', projects: 'projects', search: 'search',
-	now: 'now', activity: 'activity', brain: 'brain', costs: 'costs', pipeline: 'pipeline'
+	now: 'now', activity: 'activity', brain: 'brain', costs: 'costs', pipeline: 'pipeline', trash: 'trash'
 };
 /** `/tasks/<segment>`: the segments of "Aufgaben" and its calendar display (UX step 3). */
 const TASK_SUBS: Record<string, RouteView> = { upcoming: 'upcoming', 'up-next': 'upNext', inbox: 'inbox', calendar: 'calendar' };
@@ -53,7 +53,7 @@ const LEGACY_SIMPLE: Record<string, RouteView> = {
 const LEGACY_SETTINGS: Record<string, string> = { teams: 'teams', agents: 'agenten', agenten: 'agenten' };
 const PATH_OF: Partial<Record<RouteView, string>> = {
 	forYou: '/for-you', today: '/tasks', upcoming: '/tasks/upcoming', upNext: '/tasks/up-next', inbox: '/tasks/inbox', calendar: '/tasks/calendar',
-	projects: '/projects', search: '/search', home: '/', now: '/now', activity: '/activity', brain: '/brain', costs: '/costs', pipeline: '/pipeline', account: '/settings'
+	projects: '/projects', search: '/search', home: '/', now: '/now', activity: '/activity', brain: '/brain', costs: '/costs', pipeline: '/pipeline', account: '/settings', trash: '/trash'
 };
 const SUBS: ProjectSub[] = ['list', 'board', 'overview', 'chat', 'graph', 'pipeline', 'deploy'];
 /** `comments`/`kommentare` were the project comment dialog; the tab "Chat" replaced it (card 1E22D7E9). */
@@ -127,7 +127,7 @@ export function buildPath(r: Route): string {
 
 export const ROUTE_TITLES: Record<RouteView | 'notfound', string> = {
 	project: 'Projekt', projects: 'Projekte', forYou: 'Für dich', inbox: 'Eingang', home: 'Übersicht', now: 'Jetzt', today: 'Heute', upcoming: 'Anstehend', upNext: 'Als Nächstes', calendar: 'Kalender',
-	search: 'Suche', brain: 'Brain', costs: 'Kosteneffizienz', pipeline: 'Pipeline', activity: 'Aktivität', account: 'Einstellungen', notfound: 'Nicht gefunden'
+	search: 'Suche', brain: 'Brain', costs: 'Kosteneffizienz', pipeline: 'Pipeline', activity: 'Aktivität', account: 'Einstellungen', trash: 'Papierkorb', notfound: 'Nicht gefunden'
 };
 
 /** Same-origin, path-only redirect targets; everything else (absolute URLs, `//host`, backslashes, API paths) falls back. */

@@ -120,7 +120,8 @@ final class DeployTargetTests: XCTestCase {
             let names = ((tools.body?["result"] as? Obj)?["tools"] as? [Obj] ?? []).compactMap { $0["name"] as? String }
             XCTAssertTrue(names.contains("list_deploy_targets"))
             XCTAssertTrue(names.contains("compare_deploy_target"))
-            XCTAssertTrue(names.contains("test_deploy_target"))
+            // The default token may only read, so the connection test is not offered to it.
+            XCTAssertFalse(names.contains("test_deploy_target"))
             XCTAssertFalse(names.contains { $0.contains("deploy") && ($0.hasPrefix("create") || $0.hasPrefix("update") || $0.hasPrefix("delete")) })
 
             func rejected(_ body: Obj, _ reason: String, line: UInt = #line) async throws {
