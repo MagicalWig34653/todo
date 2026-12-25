@@ -87,7 +87,7 @@ describe('theme store', () => {
 		expect(calls.some((c) => c.method === 'PUT')).toBe(false);
 		theme.setMode('light');
 		await vi.waitFor(() => expect(calls.some((c) => c.method === 'PUT')).toBe(true));
-		expect(calls.find((c) => c.method === 'PUT')!.body).toEqual({ version: 1, appearance: { colorScheme: 'light', accent: 'orange', glow: 'off' } });
+		expect(calls.find((c) => c.method === 'PUT')!.body).toEqual({ version: 1, appearance: { colorScheme: 'light' } });
 	});
 
 	it('pushes a customised local cache to an account that never stored anything', async () => {

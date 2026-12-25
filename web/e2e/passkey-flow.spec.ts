@@ -1356,7 +1356,7 @@ test('appearance settings persist locally and in the account', async () => {
 
 	// the account holds the values
 	const stored = await page.evaluate(async () => (await fetch('/v1/me/preferences')).json());
-	expect(stored.appearance).toMatchObject({ colorScheme: 'dark', accent: 'orange', glow: 'off' });
+	expect(stored.appearance).toMatchObject({ colorScheme: 'dark' });
 
 	// pre-paint: the cached choice is applied before the app starts
 	await page.reload();

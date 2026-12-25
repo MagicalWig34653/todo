@@ -677,9 +677,6 @@ export interface Preferences {
 	dashboard?: { widgets: { id: string; visible: boolean; size: string }[] } | null;
 	appearance: {
 		colorScheme: 'system' | 'light' | 'cream' | 'dark';
-		accent: string;
-		accentCustomHex?: string | null;
-		glow: string;
 	};
 	/** Server-assigned; 0 while nothing was stored. */
 	revision?: number;

@@ -1508,9 +1508,14 @@ Die Fortschrittsstriche standen unten in „Details“ und am Handy hinter „We
 - Eigene Variable `--font-dot` und Klasse `type-dot`; Dateien aus `@fontsource-variable/doto` (latin und latin-ext) im eigenen Build. Grund: austauschbar an einer Stelle, kein fremder Dienst.
 - Doppelpunkt: Das Zeichen bleibt im Text, zwei runde Punkte werden darüber gezeichnet (`ui/dot-text`). Grund: Vorlesen, Kopieren und Suchen bleiben unverändert. Gilt auch für Doppelpunkte in Seitentiteln.
 
+## 25.12.2026: Farbwahl und Leuchteffekt aus Vertrag und Agenten-Werkzeugen (Karte F8AD5305, f-ee91f3db)
+
+- `get_settings`/`update_settings` nennen und liefern `accent`, `accentCustomHex` und `glow` nicht mehr. Wer sie noch schickt, wird nicht abgewiesen; sie werden weder geprüft noch gespeichert. Die PWA schickt sie nicht mehr.
+- REST `/v1/me/preferences` nimmt sie von älteren App-Ständen weiter an, antwortet aber fest mit `accent: orange`, `glow: subtle`, ohne `accentCustomHex`; auch früher gespeicherte Werte werden nicht mehr gelesen. Grund: Die veröffentlichte Apple-App erwartet `accent` und `glow` in der Antwort.
+
 ## 23.12.2026: Fester Akzent und Seitenhülle (Lino, Karte 92A55DE9, f-04a811c8)
 
-- Akzent fest orange, Ampelfarben als Statusfarben; Farbwahl und Leuchteffekt entfallen. PWA und Vorab-Skript ignorieren gespeicherte Werte und senden `orange`/`off`; Server und MCP nehmen die Felder weiter an (offen).
+- Akzent fest orange, Ampelfarben als Statusfarben; Farbwahl und Leuchteffekt entfallen. PWA und Vorab-Skript ignorieren gespeicherte Werte. Umgang von Server und MCP mit den Feldern: siehe Eintrag „Farbwahl und Leuchteffekt aus Vertrag und Agenten-Werkzeugen“ (25.12.2026).
 - „Neue Aufgabe“ oben rechts ist durch Linos Entscheidung von 16:10 ersetzt (rundes „+“ unter der Sprechtaste, #304).
 - Am Handy steht oben keine Leiste (seit 24.12., Karte EFFE3B3A; vorher scrollte der Kopf mit). Aufbau von Kopf und Handy-Leiste nach der Politurrunde (#290, Karte 3B035C44): Suche als runde Taste neben den vier Bereichen.
 - Die Taste in Umschaltern ist eckig wie ihr Rahmen.

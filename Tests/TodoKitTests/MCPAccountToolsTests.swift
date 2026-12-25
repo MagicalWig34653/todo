@@ -27,23 +27,34 @@ final class MCPAccountToolsTests: XCTestCase {
         for s in ["account:read", "account:write", "admin:read"] { XCTAssertTrue(OAuthController.scopes.contains(s), s) }
     }
 
+    func testSettingsToolsOfferNoColourOrGlow() throws {
+        let tools = MCPController.tools.filter { ["get_settings", "update_settings"].contains($0.name) }
+        XCTAssertEqual(tools.count, 2)
+        for tool in tools {
+            let text = (tool.description + String(decoding: try JSONEncoder().encode(tool.definition), as: UTF8.self)).lowercased()
+            for retired in ["accent", "glow"] { XCTAssertFalse(text.contains(retired), "\(tool.name): \(retired)") }
+        }
+    }
+
     func testSettingsReadUpdateAndConflict() async throws {
         try await fixture { f, access in
             let first = try await self.call(f, "get_settings", [:], access)
             XCTAssertEqual((first.json as? [String: Any])?["revision"] as? Int, 0)
-            let u1 = try await self.call(f, "update_settings", ["revision": 0, "colorScheme": "dark", "accent": "custom", "accentCustomHex": "#aabbcc"], access)
+            let u1 = try await self.call(f, "update_settings", ["revision": 0, "colorScheme": "dark"], access)
             XCTAssertFalse(u1.isError, u1.text)
             let appearance = (u1.json as? [String: Any])?["appearance"] as? [String: Any]
-            XCTAssertEqual(appearance?["colorScheme"] as? String, "dark"); XCTAssertEqual(appearance?["accentCustomHex"] as? String, "#AABBCC")
+            XCTAssertEqual(appearance?.keys.sorted(), ["colorScheme"])
+            XCTAssertEqual(appearance?["colorScheme"] as? String, "dark")
             XCTAssertEqual((u1.json as? [String: Any])?["revision"] as? Int, 1)
-            // Partial: glow only keeps the rest.
-            let u2 = try await self.call(f, "update_settings", ["revision": 1, "glow": "off"], access)
-            XCTAssertEqual(((u2.json as? [String: Any])?["appearance"] as? [String: Any])?["colorScheme"] as? String, "dark")
+            // An agent that still sends the retired choices is not refused; nothing of them is kept.
+            let u2 = try await self.call(f, "update_settings", ["revision": 1, "accent": "custom", "accentCustomHex": "#aabbcc", "glow": "off"], access)
+            XCTAssertFalse(u2.isError, u2.text)
+            XCTAssertEqual((u2.json as? [String: Any])?["appearance"] as? [String: String], ["colorScheme": "dark"])
             // Stale revision.
-            let stale = try await self.call(f, "update_settings", ["revision": 1, "glow": "strong"], access)
+            let stale = try await self.call(f, "update_settings", ["revision": 1, "colorScheme": "light"], access)
             XCTAssertTrue(stale.isError); XCTAssertEqual(stale.text, "version_conflict")
             // Invalid input.
-            for bad: [String: Any] in [["revision": 2, "colorScheme": "pink"], ["revision": 2, "accent": "blue", "accentCustomHex": "#112233"], ["revision": 2, "accent": 7],
+            for bad: [String: Any] in [["revision": 2, "colorScheme": "pink"], ["revision": 2, "colorScheme": 7],
                                        ["revision": -1], ["revision": 1.5], ["revision": "x"], ["colorScheme": "dark"]] {
                 let r = try await self.call(f, "update_settings", bad, access)
                 XCTAssertTrue(r.isError, "\(bad)"); XCTAssertNotEqual(r.text, "")
@@ -64,7 +75,7 @@ final class MCPAccountToolsTests: XCTestCase {
             let widgets = ((u.json as? [String: Any])?["dashboard"] as? [String: Any])?["widgets"] as? [[String: Any]]
             XCTAssertEqual(widgets?.compactMap { $0["id"] as? String }, ["flow", "activity"])
             // Appearance-only change keeps the layout.
-            let g = try await self.call(f, "update_settings", ["revision": 1, "glow": "off"], access)
+            let g = try await self.call(f, "update_settings", ["revision": 1, "colorScheme": "dark"], access)
             let kept = ((g.json as? [String: Any])?["dashboard"] as? [String: Any])?["widgets"] as? [[String: Any]]
             XCTAssertEqual(kept?.count, 2)
             let bad = try await self.call(f, "update_settings", ["revision": 2, "dashboardWidgets": [["id": "nope", "visible": true, "size": "small"]]], access)

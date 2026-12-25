@@ -463,7 +463,7 @@ All tool arguments are JSON objects; unknown fields are rejected. Ids are UUID s
 | `get_project_prefs` | projects:read | Your display settings for a project plus the revision. |
 | `update_project_prefs` | projects:write | Change your display settings for a project (pass the revision). |
 | `get_settings` | account:read | Your appearance settings and start-page widget layout plus the revision. |
-| `update_settings` | account:write | Change your appearance settings or the start-page widget layout `dashboardWidgets` (pass the revision). |
+| `update_settings` | account:write | Change your colour scheme or the start-page widget layout `dashboardWidgets` (pass the revision). |
 | `get_notification_prefs` | account:read | Your push notification preferences. |
 | `update_notification_prefs` | account:write | Change your push notification preferences. |
 | `get_profile_picture` | account:read | A profile picture as image content plus `{userID, version}`; your own without `userID`, another person only when you share a project granted to this connection. |

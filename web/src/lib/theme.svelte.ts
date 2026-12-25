@@ -91,8 +91,7 @@ class Theme {
 	// account sync
 
 	private body(): Preferences {
-		// The contract still carries accent and glow; both are fixed (Lino 23.12.2026).
-		return { version: 1, appearance: { colorScheme: this.mode, accent: 'orange', glow: 'off' } };
+		return { version: 1, appearance: { colorScheme: this.mode } };
 	}
 	private changed() {
 		if (!this.account) return;

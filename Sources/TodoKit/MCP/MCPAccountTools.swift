@@ -7,14 +7,11 @@ import Vapor
 extension MCPController {
     static let accountTools: [Tool] = [
         Tool(name: "get_settings", scope: "account:read",
-             description: "Read your personal appearance settings: {version, appearance:{colorScheme, accent, accentCustomHex, glow}, dashboard:{widgets:[{id, visible, size}]}, revision, updatedAt}. The dashboard list is the order of the start-page widgets (ids greeting, openTasks, projects, forYou, utilization, dueThisWeek, activity, nextDone, flow; size small, medium or large). revision 0 means defaults. Pass revision to update_settings."),
+             description: "Read your personal appearance settings: {version, appearance:{colorScheme}, dashboard:{widgets:[{id, visible, size}]}, revision, updatedAt}. The dashboard list is the order of the start-page widgets (ids greeting, openTasks, projects, forYou, utilization, dueThisWeek, activity, nextDone, flow; size small, medium or large). revision 0 means defaults. Pass revision to update_settings."),
         Tool(name: "update_settings", scope: "account:write",
-             description: "Change your personal appearance settings (partial: only the given fields change). Pass the current revision from get_settings; a stale revision fails with version_conflict. accentCustomHex is required exactly when accent is 'custom'.",
+             description: "Change your personal appearance settings (partial: only the given fields change). Pass the current revision from get_settings; a stale revision fails with version_conflict.",
              properties: ["revision": Schema.integer("Current revision from get_settings (0 if never saved).", min: 0),
                           "colorScheme": Schema.string("system, light (grey), cream or dark.", values: ["system", "light", "cream", "dark"]),
-                          "accent": Schema.string("Accent name, for example blue, teal, violet or custom.", maxLength: 20),
-                          "accentCustomHex": Schema.nullable("string", "Colour as #RRGGBB when accent is custom, otherwise null."),
-                          "glow": Schema.string("off, subtle, medium or strong.", values: ["off", "subtle", "medium", "strong"]),
                           "dashboardWidgets": .object(["type": .string("array"), "description": .string("Replaces the start-page widget layout: ordered list of {id, visible, size}. Ids greeting, openTasks, projects, forYou, utilization, dueThisWeek, activity, nextDone, flow (each at most once; the app appends missing ones with their defaults); size small, medium or large."),
                                                       "maxItems": .number(8)])],
              required: ["revision"]),
@@ -38,32 +35,37 @@ extension MCPController {
              description: "Administrators only: list invitations (newest expiry first, up to 200) with status open|used|expired. Codes are never returned."),
     ]
 
+    /// The settings as agents see them: the REST answer without the retired appearance fields that released apps still decode.
+    private func agentSettings(_ row: UserPreferences?) throws -> JSONValue {
+        let response = try PreferencesController.response(row)
+        var document = try JSONValue.encoded(response)
+        if case .object(var fields) = document {
+            fields["appearance"] = .object(["colorScheme": .string(response.appearance.colorScheme)])
+            document = .object(fields)
+        }
+        return document
+    }
+
     func callAccount(_ name: String, _ a: JSONValue, user: User, grant: OAuthGrant, db: any Database, settings: AppSettings) async throws -> JSONValue {
         let userID = try user.requireID()
         func requireAdmin() throws { guard user.isAdmin else { throw Abort(.forbidden, reason: "forbidden") } }
         switch name {
         case "get_settings":
-            return try .encoded(PreferencesController.response(try await UserPreferences.query(on: db).filter(\.$userID == userID).first()))
+            return try agentSettings(try await UserPreferences.query(on: db).filter(\.$userID == userID).first())
         case "update_settings":
             guard let revision = try intArgument(a["revision"], reason: "invalid_revision"), revision >= 0 else { throw Abort(.badRequest, reason: "invalid_revision") }
             let row = try await UserPreferences.query(on: db).filter(\.$userID == userID).first()
             var current = try row.map { try PreferencesDocument.migrated(version: $0.version, document: $0.document) } ?? .defaults
-            var appearance = current.appearance
-            if let v = try optionalString(a, "colorScheme") { appearance.colorScheme = v }
-            if let v = try optionalString(a, "accent") { appearance.accent = v }
-            if let v = try optionalString(a, "glow") { appearance.glow = v }
-            if case .object(let args) = a, args["accentCustomHex"] != nil { appearance.accentCustomHex = try optionalString(a, "accentCustomHex") }
-            else if appearance.accent != "custom" { appearance.accentCustomHex = nil }
-            current.appearance = appearance
+            if let v = try optionalString(a, "colorScheme") { current.appearance.colorScheme = v }
             if !a["dashboardWidgets"].isNull {
                 guard case .array(let items) = a["dashboardWidgets"] else { throw Abort(.badRequest, reason: "invalid_preferences") }
                 let raw = try JSONSerialization.jsonObject(with: try JSONEncoder().encode(JSONValue.array(items)))
                 current.dashboard = try DashboardPreferences.validated(["widgets": raw])
             }
-            // Strict validation shared with REST (known values, hex exactly for custom).
+            // Strict validation shared with REST (known values).
             let doc = try PreferencesDocument.validated(from: try JSONEncoder().encode(current))
             let saved = try await PreferencesController.save(doc, userID: userID, expectedRevision: revision, on: db)
-            return try .encoded(PreferencesController.response(saved))
+            return try agentSettings(saved)
         case "get_notification_prefs":
             return try .encoded(try await PushService.prefs(of: userID, on: db))
         case "update_notification_prefs":

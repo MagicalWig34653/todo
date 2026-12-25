@@ -3,17 +3,25 @@ import Vapor
 
 struct AppearancePreferences: Content, Equatable {
     var colorScheme: String
-    var accent: String
-    var accentCustomHex: String?
-    var glow: String
+    // Retired choices (card F8AD5305): released apps still decode them, so answers carry these constants.
+    // They are never read from a request or a stored row.
+    let accent: String
+    let accentCustomHex: String?
+    let glow: String
 
-    static let defaults = AppearancePreferences(colorScheme: "system", accent: "orange", accentCustomHex: nil, glow: "subtle")
+    init(colorScheme: String) {
+        self.colorScheme = colorScheme
+        accent = "orange"
+        accentCustomHex = nil
+        glow = "subtle"
+    }
+
+    init(from decoder: any Decoder) throws {
+        self.init(colorScheme: try decoder.container(keyedBy: CodingKeys.self).decode(String.self, forKey: .colorScheme))
+    }
+
+    static let defaults = AppearancePreferences(colorScheme: "system")
     static let colorSchemes: Set<String> = ["system", "light", "cream", "dark"]
-    static let glows: Set<String> = ["off", "subtle", "medium", "strong"]
-    static let accents: Set<String> = [
-        "blue", "teal", "violet", "green", "orange", "pink", "graphite", "indigo", "navy", "purple", "magenta",
-        "crimson", "forest", "petrol", "bronze", "wine", "slate", "cocoa", "olive", "ocean", "ink", "custom",
-    ]
 }
 
 /// One dashboard widget of the start page: its place in the list is its order, `visible` shows or hides it, `size` is how wide it is drawn.
@@ -62,7 +70,8 @@ struct PreferencesDocument: Content, Equatable {
 
     static let defaults = PreferencesDocument(version: currentVersion, appearance: .defaults, dashboard: nil)
 
-    /// Strict validation of a client document: exact keys, known enum values, hex colour exactly for `custom`.
+    /// Strict validation of a client document: exact keys and known enum values. The retired appearance keys are
+    /// allowed for released apps, but their values are not evaluated.
     static func validated(from data: Data) throws -> PreferencesDocument {
         guard let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
             throw Abort(.badRequest, reason: "invalid_preferences")
@@ -73,21 +82,11 @@ struct PreferencesDocument: Content, Equatable {
         }
         guard let a = root["appearance"] as? [String: Any],
             Set(a.keys).isSubset(of: ["colorScheme", "accent", "accentCustomHex", "glow"]),
-            let scheme = a["colorScheme"] as? String, AppearancePreferences.colorSchemes.contains(scheme),
-            let accent = a["accent"] as? String, AppearancePreferences.accents.contains(accent),
-            let glow = a["glow"] as? String, AppearancePreferences.glows.contains(glow)
+            let scheme = a["colorScheme"] as? String, AppearancePreferences.colorSchemes.contains(scheme)
         else { throw Abort(.badRequest, reason: "invalid_preferences") }
-        var hex: String?
-        if let raw = a["accentCustomHex"], !(raw is NSNull) {
-            guard let s = raw as? String, s.range(of: "^#[0-9a-fA-F]{6}$", options: .regularExpression) != nil else {
-                throw Abort(.badRequest, reason: "invalid_preferences")
-            }
-            hex = s.uppercased()
-        }
-        guard (accent == "custom") == (hex != nil) else { throw Abort(.badRequest, reason: "invalid_preferences") }
         var dashboard: DashboardPreferences?
         if let raw = root["dashboard"] { dashboard = try DashboardPreferences.validated(raw) }
-        return PreferencesDocument(version: currentVersion, appearance: .init(colorScheme: scheme, accent: accent, accentCustomHex: hex, glow: glow), dashboard: dashboard)
+        return PreferencesDocument(version: currentVersion, appearance: .init(colorScheme: scheme), dashboard: dashboard)
     }
 
     /// Upgrades a stored document of an older schema version: version 1 has no dashboard layout (defaults apply).

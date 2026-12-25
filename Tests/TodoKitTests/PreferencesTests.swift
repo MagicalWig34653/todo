@@ -23,8 +23,38 @@ final class PreferencesTests: XCTestCase {
         let got = try await t.json(.GET, "/v1/me/preferences", token: a.session)
         let ap = try XCTUnwrap(got.body?["appearance"] as? [String: Any])
         XCTAssertEqual(ap["colorScheme"] as? String, "light")
-        XCTAssertEqual(ap["accentCustomHex"] as? String, "#ABCDEF")
         XCTAssertNotNil(got.body?["updatedAt"] as? String)
+    }
+
+    /// Card F8AD5305: released apps still send the retired colour and glow choices; they are accepted and not evaluated.
+    func testRetiredAppearanceFieldsAreAcceptedAndIgnored() async throws {
+        let t = try await TestApp.make()
+        defer { Task { await t.shutdown() } }
+        let a = try await t.register(token: "bootstrap-secret", name: "Alice")
+        let bodies: [[String: Any]] = [
+            doc(accent: "custom", hex: "#abcdef", glow: "strong"),
+            doc(accent: "chartreuse", hex: "red", glow: "blinding"),
+            ["version": 1, "appearance": ["colorScheme": "dark"]],
+        ]
+        for (i, body) in bodies.enumerated() {
+            let r = try await t.json(.PUT, "/v1/me/preferences", body, token: a.session)
+            XCTAssertEqual(r.status, .ok, "case \(i)")
+            let ap = r.body?["appearance"] as? [String: Any]
+            XCTAssertEqual(ap?["colorScheme"] as? String, "dark", "case \(i)")
+            // Released apps decode these, so the answer keeps them with fixed values.
+            XCTAssertEqual(ap?["accent"] as? String, "orange", "case \(i)")
+            XCTAssertEqual(ap?["glow"] as? String, "subtle", "case \(i)")
+            XCTAssertNil(ap?["accentCustomHex"] as? String, "case \(i)")
+        }
+    }
+
+    func testStoredColourChoiceIsNoLongerRead() throws {
+        let stored = #"{"version":2,"appearance":{"colorScheme":"dark","accent":"custom","accentCustomHex":"#112233","glow":"strong"}}"#
+        let appearance = try PreferencesDocument.migrated(version: 2, document: stored).appearance
+        XCTAssertEqual(appearance.colorScheme, "dark")
+        XCTAssertEqual(appearance.accent, "orange")
+        XCTAssertNil(appearance.accentCustomHex)
+        XCTAssertEqual(appearance.glow, "subtle")
     }
 
     func testCreamSchemeIsAccepted() async throws {
@@ -41,8 +71,7 @@ final class PreferencesTests: XCTestCase {
         defer { Task { await t.shutdown() } }
         let a = try await t.register(token: "bootstrap-secret", name: "Alice")
         var bad: [[String: Any]] = [
-            doc(scheme: "sepia"), doc(accent: "chartreuse"), doc(glow: "blinding"),
-            doc(accent: "custom"), doc(accent: "teal", hex: "#112233"), doc(accent: "custom", hex: "red"),
+            doc(scheme: "sepia"),
             ["version": 3, "appearance": doc()["appearance"]!], ["version": 1], ["appearance": doc()["appearance"]!],
         ]
         var extra = doc(); extra["theme"] = "x"; bad.append(extra)
@@ -94,7 +123,7 @@ final class PreferencesTests: XCTestCase {
     func testMigrationOfStoredVersion() throws {
         let stored = #"{"version":1,"appearance":{"colorScheme":"dark","accent":"blue","glow":"off"}}"#
         let doc = try PreferencesDocument.migrated(version: 1, document: stored)
-        XCTAssertEqual(doc.appearance.glow, "off")
+        XCTAssertEqual(doc.appearance.colorScheme, "dark")
         XCTAssertThrowsError(try PreferencesDocument.migrated(version: 99, document: stored))
     }
 
