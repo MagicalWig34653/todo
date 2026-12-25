@@ -462,6 +462,7 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
 
 ## 24.12.2026: Zugriffsgrenzen für Lauf-Token, Anmeldeanfragen und Einladungen (Karte DD631E39)
 
+- Seit D091535A (25.12.) gehört `test_deploy_target` nicht mehr dazu: ein Lauf hat kein `projects:write`, und der Ziel-Test schreibt eine Probedatei.
 - Lauf-Token arbeiten am Board ihres Projekts. Werkzeuge auf Kontoebene gehören nicht dazu; die sichtbare Werkzeugliste ist in einem Test festgehalten.
 - `request_connection` über den Zugriff der anfragenden Verbindung hinaus: nur mit Warnung (Nachtrag 25.12. unten).
 - Einladungen über MCP: Neue Personen bestätigt die Person. Die Bestätigung nennt alle Projekte, die das Team erreicht; die anfragende Verbindung liest diese Namen nicht.
