@@ -5,6 +5,8 @@ class Ui {
 	quickAdd = $state(false);
 	/** Desktop sidebar collapsed (device-local, `todo.sidebarCollapsed`). */
 	sidebarCollapsed = $state(readJSON<boolean>(KEYS.sidebar, false));
+	/** ⌘K asks the search field of the side panel to take the focus; the field clears it. */
+	searchFocus = $state(false);
 	/** Bumped when something outside the open page created or changed tasks (quick add), so the page reloads. */
 	changeTick = $state(0);
 	/** Bumped when grants, ownership or team membership changed, so share buttons and overviews reload. */

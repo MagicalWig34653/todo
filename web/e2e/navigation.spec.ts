@@ -39,7 +39,8 @@ test('desktop: the sidebar shows the areas only, account at the bottom', async (
 	await page.setViewportSize(DESKTOP);
 	await page.goto('/for-you');
 	await expect(sidebarAreas()).toHaveText(['Übersicht', /^\s*Für dich/, /^\s*Aufgaben/, /^\s*Projekte/, 'Jetzt', 'Assistent']);
-	await expect(page.getByTestId('area-search')).toContainText('Suchen');
+	await expect(page.getByTestId('area-search')).toHaveAccessibleName('Erweiterte Suche');
+	await expect(page.locator('#main-nav').getByRole('combobox', { name: 'Suchen' })).toBeVisible();
 	const nav = page.locator('#main-nav');
 	for (const gone of ['Überblick', 'Plätze', 'Kosteneffizienz', 'Eingang', 'Heute', 'Anstehend', 'Kalender', 'Filter und Etiketten', 'Teams', 'Mehr'])
 		await expect(nav.getByRole('button', { name: gone, exact: true }), gone).toHaveCount(0);

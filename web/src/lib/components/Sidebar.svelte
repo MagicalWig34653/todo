@@ -16,6 +16,7 @@
 	import NewTaskKey from './app/NewTaskKey.svelte';
 	import Popover from './app/Popover.svelte';
 	import DayMeter from './DayMeter.svelte';
+	import SidebarSearch from './SidebarSearch.svelte';
 	import AttentionMark from './AttentionMark.svelte';
 	import PhoneEntryButton from './PhoneEntryButton.svelte';
 	import ProjectSections from './ProjectSections.svelte';
@@ -29,7 +30,7 @@
 
 	/**
 	 * Desktop navigation (UX concept §3; card 2BBC71DF): a narrow device rail (logo, speaker holes, talk key, new
-	 * task, day gauge, settings) and beside it the side panel: who is signed in, the search, a quiet list of areas and the projects. Collapsing hides the panel; the rail stays and takes the keys that bring back the panel
+	 * task, day gauge, which the person can switch to the seats, settings) and beside it the side panel: who is signed in, the search, a quiet list of areas and the projects. Collapsing hides the panel; the rail stays and takes the keys that bring back the panel
 	 * and the assistant. Phones use the bar at the bottom instead (PhoneDock).
 	 */
 	interface Props {
@@ -41,8 +42,10 @@
 		onsettings: (area?: string) => void;
 		/** A team row opens that team in the settings. */
 		onteam: (teamID: string) => void;
+		/** The filter key of the search field: the search page, with the typed word. */
+		onsearch: (q: string) => void;
 	}
-	let { view, selectedID, onview, onproject, onshare, onsettings, onteam }: Props = $props();
+	let { view, selectedID, onview, onproject, onshare, onsettings, onteam, onsearch }: Props = $props();
 
 	let bellOpen = $state(false);
 	const current = $derived(areaOf(view));
@@ -56,7 +59,6 @@
 	/** Controls that only matter on the way there: shown on hover and focus, always on touch screens. */
 	const quiet = 'opacity-0 transition-opacity group-hover/head:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100';
 	const railKey = 'surface-key tactile inline-flex size-11 shrink-0 items-center justify-center rounded-[0.8125rem]';
-	const searchKey = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘K' : 'Strg K';
 	/* Speaker holes of the rail: a round field of 7 x 7 dots. */
 	const holes = Array.from({ length: 49 }, (_, i) => [i % 7, Math.floor(i / 7)]).filter(([x, y]) => Math.hypot(x - 3, y - 3) < 3.7);
 
@@ -156,18 +158,7 @@
 		</Button>
 	</div>
 
-	<!-- Looks like the field it opens: the search page has it with all its filters. -->
-	<button
-		type="button"
-		class="device-well text-text-2 mb-3 flex h-[42px] w-full shrink-0 items-center justify-between px-[13px] text-left text-sm font-medium hover:text-foreground aria-[current=page]:text-foreground"
-		aria-current={current === 'search' ? 'page' : undefined}
-		data-testid="area-search"
-		onpointerenter={() => primeArea('search', api)}
-		onfocus={() => primeArea('search', api)}
-		onclick={() => onview(AREA_START.search)}
-	>
-		{t('nav.searchField')}<kbd class="font-mono text-[13px]" aria-hidden="true">{searchKey}</kbd>
-	</button>
+	<SidebarSearch active={current === 'search'} onadvanced={onsearch} {onproject} />
 
 	<div class="-mx-3 flex min-h-0 flex-1 flex-col overflow-y-auto px-3 pt-[3px] pb-3">
 		<ul class="flex flex-col gap-[3px]" aria-label={t('nav.areas')}>

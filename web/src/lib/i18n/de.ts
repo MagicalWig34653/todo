@@ -23,6 +23,7 @@ import { deAssistant } from './de-assistant.js';
 import { deAssistantChat } from './de-assistant-chat.js';
 import { dePhone } from './de-phone.js';
 import { deReactions } from './de-reactions.js';
+import { deSidebar } from './de-sidebar.js';
 
 export const de = {
 	...deDashboard,
@@ -31,6 +32,7 @@ export const de = {
 	...deAssistantChat,
 	...dePhone,
 	...deReactions,
+	...deSidebar,
 	...deVoicePrivacy,
 	...deNotify,
 	...deNotifyProject,

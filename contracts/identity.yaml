@@ -438,6 +438,16 @@ components:
                   size:
                     type: string
                     enum: [small, medium, large]
+        rail:
+          type: object
+          required: [gauge]
+          additionalProperties: false
+          description: Anzeige der Geräteleiste am Rechner (Karte A7041CE6). Fehlt der Abschnitt in einer Anfrage, bleibt der gespeicherte Stand; in Antworten steht immer ein Wert.
+          properties:
+            gauge:
+              type: string
+              enum: [day, agents, load]
+              description: 'day: heute erledigt (Standard); agents: ein Strich je Platz (arbeitet, wartet, hängt, frei); load: belegte Plätze in Prozent.'
         appearance:
           type: object
           required: [colorScheme, accent, glow]
