@@ -14,6 +14,12 @@
 - Nachweis: `ProfilePictureTests`, `web/tests/avatarCrop.test.ts`, `web/e2e/profile-picture.spec.ts` (CI).
 - Offen: grüne CI, Abnahme der Bilder, Aufnahme ins nächste Release; Deploy bei Lino.
 
+## 25.12.2026: HIG-Blocker und hohe Punkte (Karte `17A4E197`, f-75d3aafc; PR #356 und todo-apple #190, kein Deploy, kein TestFlight)
+
+- Umgesetzt: Titel im Graph am Tablet; gestapelte Umschalter, Karten-Kopf, Kartentitel und Profil bei 200 % Schrift; kein Ersatzwert und kein Leer-Text beim Laden/Fehler (Karte, Teams, Pipeline); Kosten mit nächstem Schritt. iPhone (#190, Entwurf): harte Unterkante unter der Sprechtaste.
+- Geprüft: svelte-check 0 Fehler, vitest 2586/2586. `web/e2e/hig-blockers.spec.ts`: Graph-Test rot gegen die unveränderte PWA (Lauf 51708642048).
+- Offen: grüne Browserläufe und Bilder vor dem Zusammenführen; seitlicher Überlauf bei 200 % (Test nennt die Verursacher); Prüfung am echten Handy; iOS-UI-Läufe 51709694422 (vorher) und 51709741892 (nachher); Frage zu echtem Kontolöschen (heute nur Sperren und Anonymisieren).
+
 ## 24.12.2026: Deploy-Vergleich nach Ordnern (Karte `95F4A4B2`, f-f0875139; Branch `brain/deploy-folders-95f4a4b2`, kein Deploy)
 
 - Ordnerzeilen mit Schieber in der Deploy-Ansicht; Server: Durchgänge ab 500 Dateien, leere Ordner werden entfernt (Vertrag `contracts/deploy.yaml` 1.26.0).

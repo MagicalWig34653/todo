@@ -107,9 +107,9 @@ test.afterAll(async () => {
 test('empty state: no rows yet, the page explains how to set up the collector', async () => {
 	await openPage();
 	const setup = view().getByTestId('costs-setup');
-	await expect(setup).toContainText('Noch keine Daten, Sammler einrichten');
-	await expect(setup).toContainText('report_usage');
-	await expect(setup).toContainText('keine Prompt-Inhalte');
+	await expect(setup).toContainText('Noch keine Kostendaten');
+	await expect(setup).toContainText('Verbrauch an Todolino meldet');
+	await expect(setup).toContainText('keine Inhalte');
 	await expect(view().getByTestId('costs-verdict')).toHaveCount(0);
 	await expect(view().getByTestId('costs-tile')).toHaveCount(0);
 	await pictures('empty');

@@ -34,6 +34,26 @@
 		onchange?: (value: T) => void;
 	} = $props();
 
+	/** Stacked: the labels do not fit side by side (large text), so every segment gets its own row instead of being cut off. */
+	let stacked = $state(false);
+	let root = $state<HTMLElement>();
+	$effect(() => {
+		if (!root || signs) return;
+		const node = root;
+		const measure = () => {
+			const widest = Math.max(0, ...[...node.querySelectorAll<HTMLElement>('[data-label]')].map((label) => label.scrollWidth));
+			// The padding of a segment is what the label cannot use; 10 px for the well, 1 px for rounding.
+			const button = node.querySelector('button');
+			const style = button && getComputedStyle(button);
+			const padding = style ? parseFloat(style.paddingLeft) + parseFloat(style.paddingRight) : 0;
+			stacked = widest > 0 && node.clientWidth > 0 && options.length * (widest + padding) + 10 > node.clientWidth + 1;
+		};
+		const observer = new ResizeObserver(measure);
+		observer.observe(node);
+		node.querySelectorAll('[data-label]').forEach((label) => observer.observe(label));
+		return () => observer.disconnect();
+	});
+
 	// An empty place has no value either: a mixed choice must not match it.
 	const index = $derived(value === undefined ? -1 : options.findIndex((o) => o?.value === value));
 	const signs = $derived(options.some((o) => o?.glyph));
@@ -45,15 +65,17 @@
 </script>
 
 <div
+	bind:this={root}
 	data-slot="segmented"
-	class={cn('surface-well relative inline-grid max-w-full min-w-0 auto-cols-fr grid-flow-col rounded-[0.9375rem] p-[5px]', signs && 'auto-cols-[44px]', wrap && '@max-[30rem]:grid-flow-row @max-[30rem]:grid-cols-2', disabled && 'opacity-50', className)}
+	data-stacked={stacked || undefined}
+	class={cn('surface-well relative inline-grid max-w-full min-w-0 auto-cols-fr grid-flow-col rounded-[0.9375rem] p-[5px]', signs && 'auto-cols-[44px]', wrap && '@max-[30rem]:grid-flow-row @max-[30rem]:grid-cols-2', stacked && 'grid w-full grid-flow-row grid-cols-1', disabled && 'opacity-50', className)}
 	role="group"
 	aria-label={label}
 	aria-busy={loading || undefined}
 >
 	{#if index >= 0}
 		<i
-			class={['surface-key slide-thumb absolute top-[5px] bottom-2 left-[5px] rounded-[0.625rem] shadow-[inset_0_1px_0_var(--key-highlight),0_3px_0_var(--key-rim),0_6px_10px_-2px_var(--drop)]', loading && 'busy-pending', wrap && 'wrapping']}
+			class={['surface-key slide-thumb absolute top-[5px] bottom-2 left-[5px] rounded-[0.625rem] shadow-[inset_0_1px_0_var(--key-highlight),0_3px_0_var(--key-rim),0_6px_10px_-2px_var(--drop)]', loading && 'busy-pending', wrap && !stacked && 'wrapping', stacked && 'stacked']}
 			style:--count={options.length}
 			style:--at={index}
 			style:--column={index % 2}
@@ -73,7 +95,7 @@
 				'tactile-flat relative h-[38px] pointer-coarse:h-11 min-w-0 rounded-[0.625rem] disabled:pointer-events-none',
 				option.glyph
 					? ['sign grid place-items-center pb-[3px]', option.tone ? `tone-${option.tone}` : 'tone-none']
-					: 'text-text-2 hover:text-foreground data-[state=hover]:text-foreground aria-pressed:text-foreground truncate px-3.5 max-[22rem]:px-1 text-[0.84375rem] font-medium aria-pressed:pb-[3px] aria-pressed:font-semibold'
+					: 'text-text-2 hover:text-foreground data-[state=hover]:text-foreground aria-pressed:text-foreground truncate px-[14px] max-[22rem]:px-1 text-[0.84375rem] font-medium aria-pressed:pb-[3px] aria-pressed:font-semibold'
 			]}
 			aria-pressed={option.value === value ? 'true' : option.lit ? 'mixed' : 'false'}
 			aria-label={option.glyph ? option.label : undefined}
@@ -86,12 +108,12 @@
 				<DotGlyph name={option.glyph} />
 			{:else if loading && option.value === value}
 				<!-- Same three dots as a loading key: visible even when nothing may move. -->
-				<span class="opacity-0">{option.label}</span>
+				<span class="opacity-0" data-label>{option.label}</span>
 				<span class="absolute inset-0 flex items-center justify-center gap-1" aria-hidden="true">
 					{#each { length: 3 }, i (i)}<i class="busy-dot size-1.5 rounded-full bg-current" style:--i={i}></i>{/each}
 				</span>
 			{:else}
-				{option.label}{@render extra?.(option.value)}
+				<span class="inline-block" data-label>{option.label}{@render extra?.(option.value)}</span>
 			{/if}
 		</button>
 		{/if}
@@ -103,6 +125,13 @@
 	.slide-thumb {
 		width: calc((100% - 10px) / var(--count));
 		transform: translateX(calc(var(--at) * 100%));
+	}
+	/* One per row: the thumb is one row high, 3px short of it for its lip. */
+	.slide-thumb.stacked {
+		bottom: auto;
+		height: calc((100% - 10px) / var(--count) - 3px);
+		width: calc(100% - 10px);
+		transform: translateY(calc(var(--at) * (100% + 3px)));
 	}
 	/* Two per row: the thumb is one row high, 3px short of it for its lip. */
 	@container (width < 30rem) {
