@@ -272,3 +272,47 @@ test('everything hidden explains how to get it back', async () => {
 	await page.getByTestId('dash-customize').click();
 	await expect(page.getByTestId('dash-all-hidden')).toContainText('Anpassen');
 });
+
+// Card 673E095E: the tile "Auslastung" holds its place while loading; the values arrive without moving anything.
+test('the load tile shows a placeholder and does not jump when the values arrive', async ({ browser }) => {
+	const report = {
+		zeit: new Date().toISOString(), claude_ampel: 'gruen', claude_frei_fuer_brain: 1, claude_nutzbare_konten: [4, 7],
+		codex: { verbraucht_pct: 5, erlaubt_bis_jetzt_pct: 19.2, ziel_pct: 75, freigabe: true }, platte_frei_gb: 104.9, platte_ampel: 'gruen'
+	};
+	expect((await page.request.put('/v1/system-status', { ...json, data: report })).ok()).toBeTruthy();
+	expect((await page.request.put('/v1/seats', { ...json, data: { header: { ampel: 'gruen' }, seats: [{ id: 'claude-1', kind: 'claude', state: 'free' }], queue: [] } })).ok()).toBeTruthy();
+	const dir = process.env.DASHBOARD_SHOTS;
+	for (const [device, viewport] of [['desktop', DESKTOP], ['phone', PHONE]] as const) {
+		for (const colorScheme of ['light', 'dark'] as const) {
+			// A fresh context has the session but no remembered answers, like a first visit.
+			const context = await browser.newContext({ storageState: await page.context().storageState(), viewport, colorScheme, serviceWorkers: 'block' });
+			const p = await context.newPage();
+			let release = () => {};
+			const gate = new Promise<void>((resolve) => (release = resolve));
+			await p.route(/\/v1\/(command-center|seats|system-status)(\?|$)/, async (route) => {
+				await gate;
+				await route.continue();
+			});
+			await p.goto('/');
+			const tile = p.getByTestId('widget-utilization');
+			const loading = tile.getByTestId('widget-loading').first();
+			await expect(loading).toBeVisible();
+			await expect(tile).toContainText('Aktive Agenten');
+			await p.evaluate(() => document.fonts.ready);
+			await p.waitForTimeout(400);
+			// The card can be stretched by a taller neighbour in its row: measure where its own content ends.
+			const contentHeight = () => tile.evaluate((el) => el.lastElementChild!.getBoundingClientRect().bottom - el.getBoundingClientRect().top);
+			const before = await contentHeight();
+			if (dir) await tile.screenshot({ path: `${dir}/load-tile-loading-${device}-${colorScheme}.png` });
+			release();
+			await expect(tile.getByTestId('system-status-row')).toBeVisible();
+			await expect(tile).toContainText('von 1');
+			await expect(tile.getByTestId('widget-loading')).toHaveCount(0);
+			const after = await contentHeight();
+			if (dir) await tile.screenshot({ path: `${dir}/load-tile-loaded-${device}-${colorScheme}.png` });
+			expect(Math.abs(after - before), `${device} ${colorScheme}: ${before} → ${after}`).toBeLessThanOrEqual(2);
+			await noSideScroll(p);
+			await context.close();
+		}
+	}
+});
