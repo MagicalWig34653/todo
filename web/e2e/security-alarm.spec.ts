@@ -8,7 +8,7 @@ import { signedInPage } from './support/session';
 //   scripts/web-check.sh security-alarm
 // Card 6B3F41C9: a question marked as security alarm is recognisable everywhere it is shown; ordinary ones stay as they are.
 const SHOTS = process.env.SHOTS_DIR ?? process.env.E2E_PICTURES ?? join(tmpdir(), 'security-alarm');
-const SIZES = { phone: { width: 390, height: 844 }, desktop: { width: 1280, height: 800 } };
+const SIZES = { phone: { width: 390, height: 844 }, tablet: { width: 820, height: 1180 }, desktop: { width: 1280, height: 800 } };
 const ALARM = 'An deinem Mac hat sich ein neues Gerät angemeldet. Warst du das?';
 const ORDINARY = 'Soll der Wochenbericht montags oder freitags kommen?';
 test.describe.configure({ mode: 'serial' });
