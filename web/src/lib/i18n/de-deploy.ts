@@ -388,7 +388,7 @@ export const deDeploy = {
 	'deploy.branch.opened': 'Branch angelegt, Pull Request #{n} mit {count} Dateien geöffnet.',
 	'deploy.branch.cardLink': 'Prüfkarte ansehen',
 	'deploy.branch.cardFor': 'Die Prüfkarte geht an die Verbindung „{name}“.',
-	'deploy.branch.cardNoConnection': 'Im Projekt ist keine Verbindung, die Karten bearbeiten darf. Die Prüfkarte bleibt offen, ein Agent kann sie selbst übernehmen. Einrichten: Agenten (z. B. Claude Code) mit Todolino verbinden und im Projekt unter „Teilen“ → „Verbundene Apps“ freigeben.',
+	'deploy.branch.cardNoConnection': 'Die Prüfkarte bleibt offen. Nächster Schritt: den Pull Request prüfen und bei GitHub zusammenführen.',
 	'deploy.branch.cardConnectionFailed': 'Die Prüfkarte steht, konnte aber nicht an die Verbindung „{name}“ übergeben werden. Versuch es noch einmal; sonst kann ein Agent die Karte selbst übernehmen.',
 	'deploy.branch.githubOffConflicts': 'Die Server-Änderung bleibt bis dahin erhalten, solange der Schieber in der Mitte steht. „Server überschreiben“ würde sie verwerfen (vorher gesichert); wähle das nur, wenn sie nicht ins Repository soll.',
 	'deploy.branch.githubOffConflictsRead': 'Die Server-Änderung bleibt bis dahin auf dem Server erhalten.',

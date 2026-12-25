@@ -145,6 +145,13 @@ describe('the agent connection of the project', () => {
 		expect(r.connection).toBeUndefined();
 	});
 
+	// Card E2B2427B: after fetching, the result names the next step, not how to set up agents.
+	it('tells the person without a connection what to do next, without setup advice', () => {
+		const text = deDeploy['deploy.branch.cardNoConnection'];
+		expect(text).toBe('Die Prüfkarte bleibt offen. Nächster Schritt: den Pull Request prüfen und bei GitHub zusammenführen.');
+		expect(text).not.toMatch(/Agent|Claude|Verbundene Apps|Einrichten/);
+	});
+
 	it('keeps card and pull request when handing it over fails, and says so', async () => {
 		const api = make(brain, { setTaskConnection: vi.fn(async () => { throw new Error('400'); }) });
 		const r = await fetchToBranch(api, { target, repository: 'acme/beispiel', paths: ['about.php'], reviewCard: true });
