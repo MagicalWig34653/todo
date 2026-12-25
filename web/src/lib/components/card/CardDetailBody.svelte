@@ -288,11 +288,12 @@
 		if (id) untrack(() => void pipelineControl.open(id));
 	});
 	// After the card was opened above: the bindings the person can start with (asked only with the start right).
+	// A card kept from the last visit gets here before it is opened, and opening drops what was read: wait for `taskID`.
 	$effect(() => {
 		const id = pipelineTask;
 		const from = projectID;
 		const may = mayStart;
-		if (id) untrack(() => void pipelineControl.loadBindings(from, may));
+		if (id && pipeline.taskID === id) untrack(() => void pipelineControl.loadBindings(from, may));
 	});
 	/** The runner finishes an execution with a review on the card: read the card again so it is there. */
 	const executionState = $derived(pipeline.data?.execution?.state ?? null);
