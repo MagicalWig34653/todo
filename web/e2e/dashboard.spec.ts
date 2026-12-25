@@ -316,7 +316,7 @@ test('the load tile shows a placeholder and does not jump when the values arrive
 			const after = await contentHeight();
 			if (dir) await tile.screenshot({ path: `${dir}/load-tile-loaded-${device}-${colorScheme}.png` });
 			if (dir) await p.screenshot({ path: `${dir}/load-page-loaded-${device}-${colorScheme}.png`, fullPage: true });
-			expect(Math.abs(after - before), `${device} ${colorScheme}: ${before} → ${after}`).toBeLessThanOrEqual(2);
+			expect.soft(Math.abs(after - before), `${device} ${colorScheme}: ${before} → ${after}`).toBeLessThanOrEqual(2);
 			await noSideScroll(p);
 			await context.close();
 		}

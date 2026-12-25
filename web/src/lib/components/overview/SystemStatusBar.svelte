@@ -56,7 +56,7 @@
 {#if panel === 'loading'}
 	<!-- One report as it usually looks: the same pieces wrap the same way, so the values arrive without a jump. -->
 	<div class="flex flex-wrap items-center gap-x-3 gap-y-1" aria-hidden="true" data-testid="system-status-loading">
-		{#each ['w-44', 'w-56', 'w-44', 'w-24'] as width, i (i)}
+		{#each ['w-36', 'w-52', 'w-36', 'w-28'] as width, i (i)}
 			<span class={['flex h-5 max-w-full items-center', width]} data-placeholder><span class="bg-muted busy-pending h-3 w-full rounded" style:--i={i + 2}></span></span>
 		{/each}
 	</div>
