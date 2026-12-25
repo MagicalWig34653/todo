@@ -427,6 +427,8 @@ test('without a connection the result of Holen names the next step only', async 
 		await page.setViewportSize({ width, height: 900 });
 		await mockServer([pullRequestRule(branchPr), { url: '/handover-connection', method: 'GET', status: 200, json: {} }]);
 		await page.goto(`/project/${project.id}/deploy`);
+		// Firefox fails a reload that cuts into the first load, so wait for the comparison first.
+		await expect(row('about.php')).toBeVisible();
 		await scheme(mode);
 		await row('kontakt.php').getByTestId('deploy-action-skip').click();
 		await row('about.php').getByTestId('deploy-action-fetch').click();
