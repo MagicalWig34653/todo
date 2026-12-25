@@ -31,7 +31,8 @@ async function shots(name: string) {
 	if (!SHOTS) return;
 	for (const scheme of ['light', 'dark'] as const) {
 		await guest.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
-		await guest.screenshot({ path: `${SHOTS}/denial-${name}-${scheme}.png` });
+		await guest.waitForTimeout(700); // the theme change fades; a picture taken during it mixes both themes
+		await guest.screenshot({ path: `${SHOTS}/denial-${name}-${scheme}.png`, animations: 'disabled' });
 	}
 }
 
@@ -71,6 +72,8 @@ test('project page: banner and menu name the missing role and who manages', asyn
 	await shots('project-menu');
 	await guest.keyboard.press('Escape');
 	await openView(guest, 'board');
+	await expect(guest.getByTestId('template-status')).toBeDisabled();
+	await expect(guest.getByTestId('template-lock')).toHaveText(SENTENCE);
 	await shots('board');
 });
 

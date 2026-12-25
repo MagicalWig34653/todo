@@ -491,14 +491,15 @@
 	<Card class="mb-3.5 flex max-w-3xl shrink-0 flex-col gap-2 p-3.5 text-sm" data-testid="board-status-hint">
 		<p class="font-medium">{t('board.statusMode.title')}</p>
 		<p class="text-muted-foreground">{t('board.statusMode.hint')}</p>
+		{#if needEdit}<LockNote sentence={needEdit} testid="template-lock" />{/if}
 		<div class="flex flex-wrap items-center gap-2">
-			<Button size="sm" onclick={statusTemplate} data-testid="template-status">{t('board.template.status')}</Button>
+			<Button size="sm" disabled={!canEdit} onclick={statusTemplate} data-testid="template-status">{t('board.template.status')}</Button>
 			{#if otherProjects.length > 0}
 				<Select bind:value={copySource} aria-label={t('board.template.copyFrom')} class="max-w-56 [&_select]:h-8 [&_select]:text-xs">
 					<option value="">{t('board.template.copyFrom')}</option>
 					{#each otherProjects as p (p.id)}<option value={p.id}>{p.name}</option>{/each}
 				</Select>
-				<Button size="sm" variant="outline" disabled={!copySource} onclick={copyColumns}>{t('board.template.copy')}</Button>
+				<Button size="sm" variant="outline" disabled={!copySource || !canEdit} onclick={copyColumns}>{t('board.template.copy')}</Button>
 			{/if}
 		</div>
 	</Card>
