@@ -874,11 +874,11 @@ final class PipelineExecutionTests: XCTestCase {
             XCTAssertTrue(pipeline.contains(word), word)
         }
         let agents = read("contracts/agents.yaml")
-        XCTAssertTrue(agents.contains("version: 1.4.0"))
+        XCTAssertTrue(agents.contains("version: 1.5.0"))
         for word in ["/v1/runner/jobs/{id}/hold:", "pipeline_runner_required", "outcome_required", "plan_required", "pipelineStep", "resumeSessionReference"] {
             XCTAssertTrue(agents.contains(word), word)
         }
-        XCTAssertTrue(read("contracts/oauth-mcp.yaml").contains("version: 1.49.0"))
+        XCTAssertTrue(read("contracts/oauth-mcp.yaml").contains("version: 1.50.0"))
         XCTAssertTrue(read("contracts/oauth-mcp.yaml").contains("start_pipeline_execution"))
         XCTAssertTrue(AgentManual.markdown.contains("`start_pipeline_execution`"))
         XCTAssertTrue(read("docs/MCP-PARITAET.md").contains("start_pipeline_execution"))

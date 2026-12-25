@@ -132,11 +132,11 @@ final class VisibilityOpeningsTests: XCTestCase {
         try await with(.read) { e in
             let first = try await ask(e), second = try await ask(e)
             for path in ["/v1/questions/\(first.question)/answer", "/v1/agents/questions/\(first.agentQuestion)/answer"] {
-                let reader = try await rest(e, .POST, path, ["value": "A"])
+                let reader = try await rest(e, .POST, path, ["value": "A", "answer": "A"])
                 XCTAssertEqual(reader.status, .forbidden, path)
             }
             try await setRole(e, .comment)
-            let card = try await rest(e, .POST, "/v1/questions/\(first.question)/answer", ["value": "A"])
+            let card = try await rest(e, .POST, "/v1/questions/\(first.question)/answer", ["answer": "A"])
             XCTAssertEqual(card.status, .ok, "\(card.body ?? [:])")
             XCTAssertEqual(card.body?["state"] as? String, "answered")
             let direct = try await rest(e, .POST, "/v1/agents/questions/\(second.agentQuestion)/answer", ["value": "B"])
@@ -148,7 +148,7 @@ final class VisibilityOpeningsTests: XCTestCase {
             let third = try await ask(e)
             let (_, stranger) = try await Self.signIn("Stranger", on: e.db)
             for path in ["/v1/questions/\(third.question)/answer", "/v1/agents/questions/\(third.agentQuestion)/answer"] {
-                let r = try await rest(e, .POST, path, ["value": "A"], token: stranger)
+                let r = try await rest(e, .POST, path, ["value": "A", "answer": "A"], token: stranger)
                 XCTAssertEqual(r.status, .notFound, path)
             }
         }

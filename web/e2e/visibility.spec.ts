@@ -100,7 +100,7 @@ test.beforeAll(async ({ browser }) => {
 	await call(owner, 'post', `/v1/tasks/${ids.plan}/plan/decision`, { decision: 'approve', version: 1 });
 
 	await call(owner, 'post', `/v1/projects/${ids.house}/deploy-targets`, {
-		name: 'Webseite', stage: 'test', protocol: 'sftp', host: 'web.example.org', port: 2222, basePath: 'htdocs/gartenhaus', username: 'garten-upload', password: DEPLOY_PASSWORD
+		name: 'Webseite', stage: 'test', protocol: 'sftp', host: '203.0.113.10', port: 2222, basePath: 'htdocs/gartenhaus', username: 'garten-upload', password: DEPLOY_PASSWORD
 	});
 	await connect(owner, 'Claude Code', [ids.house]);
 
@@ -169,7 +169,7 @@ test('a reader and their connection see the deploy target, never the password', 
 	await reader.goto(`/project/${ids.house}`);
 	await (await inProjectMenu(reader, 'deploy-targets-open')).click();
 	const dialog = reader.getByTestId('deploy-targets-dialog');
-	await expect(dialog).toContainText('web.example.org');
+	await expect(dialog).toContainText('203.0.113.10');
 	await expect(dialog).toContainText('garten-upload');
 	await shoot('5-deploy-target');
 
@@ -182,7 +182,7 @@ test('a reader and their connection see the deploy target, never the password', 
 			await mcp(api, own.token, 'list_project_grants', { projectID: ids.house, includeInherited: true }),
 			await mcp(api, own.token, 'list_project_connections', { projectID: ids.house })
 		].map((a) => JSON.stringify(a));
-		expect(answers[0]).toContain('web.example.org');
+		expect(answers[0]).toContain('203.0.113.10');
 		expect(answers[1]).toContain('Schritt 2 von 3');
 		expect(answers[2]).toContain('Handwerker');
 		expect(answers[3]).toContain('Claude Code');
