@@ -44,12 +44,12 @@ async function shoot(name: string, subject: Locator) {
 	const page = reader;
 	for (const [device, size] of Object.entries(SIZES)) {
 		await page.setViewportSize(size);
-		await subject.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
 		expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `${name} ${device}`).toBeLessThanOrEqual(0);
 		for (const scheme of ['light', 'dark'] as const) {
 			await page.emulateMedia({ colorScheme: scheme });
 			// Colours fade on the switch: a picture taken at once shows unreadable half-states.
 			if (SHOTS) await page.waitForTimeout(600);
+			await subject.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
 			if (SHOTS) await page.screenshot({ path: `${SHOTS}/${name}-${device}-${scheme}.png`, animations: 'disabled' });
 		}
 	}
