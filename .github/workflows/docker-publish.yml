@@ -81,13 +81,15 @@ jobs:
       - name: Speed gate (MariaDB, before any push)
         if: matrix.pair == 'amd64'
         run: scripts/perf-e2e.sh todo-smoke:${{ matrix.pair }} "$RUNNER_TEMP/perf"
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        if: always() && matrix.pair == 'amd64'
+      - if: failure() && matrix.pair == 'amd64'
+        continue-on-error: true
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: speed-limits
           path: |
             ${{ runner.temp }}/perf/measure.json
             ${{ runner.temp }}/perf/load.json
+          retention-days: 3
       - name: Wait for green CI of this commit
         if: steps.mode.outputs.publish == 'true'
         env:

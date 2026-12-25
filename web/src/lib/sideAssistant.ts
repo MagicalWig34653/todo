@@ -1,4 +1,4 @@
-import type { RunnerDevice, AssistantAdminOverview, AssistantChatAction, AssistantChatMessage, AssistantChatStatus, AssistantConversationSummary, AssistantSendBody, AssistantSource } from './api.js';
+import type { RunnerDevice, AssistantAdminOverview, AssistantApiReason, AssistantChatAction, AssistantChatMessage, AssistantChatStatus, AssistantConversationSummary, AssistantRouteName, AssistantSendBody, AssistantSource } from './api.js';
 import type { AdminUser } from './adminSettings.js';
 import { chatTime } from './chat.js';
 import { clockTime } from './clockTime.js';
@@ -47,10 +47,10 @@ export function contextPayload(c: AssistantContext, text: string): { projectID?:
 	return Object.keys(out).length > 0 ? out : undefined;
 }
 
-export function sendBody(input: { text: string; conversationID: string | null; clientUUID: string; context: AssistantContext }): AssistantSendBody {
+export function sendBody(input: { text: string; conversationID: string | null; clientUUID: string; context: AssistantContext; route?: AssistantRouteName }): AssistantSendBody {
 	const text = input.text.trim();
 	const context = contextPayload(input.context, text);
-	return { text, ...(input.conversationID ? { conversationID: input.conversationID } : {}), clientUUID: input.clientUUID, ...(context ? { context } : {}) };
+	return { text, ...(input.conversationID ? { conversationID: input.conversationID } : {}), clientUUID: input.clientUUID, ...(input.route ? { route: input.route } : {}), ...(context ? { context } : {}) };
 }
 
 // ---- panel state ------------------------------------------------------------------------------------------------------
@@ -71,14 +71,40 @@ export function runnerGap(devices: RunnerDevice[]): { name: string; disabled: bo
 	const pick = off ?? [...own].sort((x, y) => seen(y) - seen(x))[0];
 	return pick ? { name: pick.label, disabled: !!off } : null;
 }
+// ---- who answers: API or own runner (card 152C59C9) ---------------------------------------------------------------------
+export const routeOf = (s: AssistantChatStatus): AssistantRouteName => s.route ?? 'runner';
+const routeName = (route: AssistantRouteName | undefined) => route ?? 'runner';
+export const routeLabel = (route: AssistantRouteName | undefined): string => t(`assistantChat.route.label.${routeName(route)}`);
+const reasonText = (reason: AssistantApiReason) => t(`assistantChat.route.reason.${reason}`);
+/** Why the API cannot answer right now; null = usable. */
+export const apiReason = (s: AssistantChatStatus): string | null => (s.api?.reason ? reasonText(s.api.reason) : null);
+/** Why the runner does not answer right away; a question still waits for it. */
+export function runnerReason(s: AssistantChatStatus): string | null {
+	if (!s.paired) return t(s.gap ? (s.gap.disabled ? 'assistantChat.route.reason.disabled' : 'assistantChat.route.reason.unfit') : 'assistantChat.route.reason.unpaired');
+	return s.runner === 'offline' ? t('assistantChat.route.reason.offline') : null;
+}
+/** Only an unusable API blocks sending: a runner question waits, and nothing is ever switched silently. */
+export const sendBlocked = (s: AssistantChatStatus): boolean => routeOf(s) === 'api' && !!s.api?.reason;
+export type FieldNotice = { kind: 'apiBlocked'; title: string; body: string } | { kind: 'nobody'; title: string; body: string };
+/** The box above the field while no question is open. */
+export function fieldNotice(s: AssistantChatStatus): FieldNotice | null {
+	const api = apiReason(s);
+	if (routeOf(s) === 'api') return api ? { kind: 'apiBlocked', title: api, body: t('assistantChat.route.blockedBody') } : null;
+	const runner = runnerReason(s);
+	if (!api || !runner) return null;
+	return { kind: 'nobody', title: t('assistantChat.route.nobody.title'), body: t('assistantChat.route.nobody.body', { api, runner }) };
+}
 /** The line and the placeholder follow the same truth as the box above them (`waiting` = the open question waits for the runner). */
 const runnerAway = (s: AssistantChatStatus, waiting: boolean) => waiting || s.runner === 'offline';
-export const composerHint = (s: AssistantChatStatus, waiting: boolean): string =>
-	t(!runnerAway(s, waiting) ? 'assistantChat.hint.online'
+export function composerHint(s: AssistantChatStatus, waiting: boolean): string {
+	if (routeOf(s) === 'api') return t(sendBlocked(s) ? 'assistantChat.hint.apiBlocked' : 'assistantChat.hint.api');
+	return t(!runnerAway(s, waiting) ? 'assistantChat.hint.online'
 		: s.paired ? 'assistantChat.hint.offline'
 		: s.gap ? (s.gap.disabled ? 'assistantChat.hint.disabled' : 'assistantChat.hint.unfit')
 		: 'assistantChat.hint.unpaired');
-export const composerPlaceholder = (waiting: boolean): string => t(waiting ? 'assistantChat.placeholderWaiting' : 'assistantChat.placeholder');
+}
+export const composerPlaceholder = (waiting: boolean, blocked = false): string =>
+	t(blocked ? 'assistantChat.placeholderBlocked' : waiting ? 'assistantChat.placeholderWaiting' : 'assistantChat.placeholder');
 /** Box under a waiting question: runner away, or no runner for this account at all. A notification is only named when it can arrive. */
 export function runnerBox(s: AssistantChatStatus, isAdmin: boolean): { title: string; body: string } {
 	const unpaired = !s.paired;
@@ -92,11 +118,20 @@ export function runnerBox(s: AssistantChatStatus, isAdmin: boolean): { title: st
 }
 
 // ---- an open question -------------------------------------------------------------------------------------------------
-export type MessageNotice = { kind: 'working'; text: string } | { kind: 'runnerOffline' } | { kind: 'limit'; time: string } | { kind: 'failed'; runner?: boolean };
+export type MessageNotice = { kind: 'working'; text: string } | { kind: 'runnerOffline' } | { kind: 'limit'; time: string } | { kind: 'failed'; runner?: boolean } | { kind: 'apiFailed'; title: string };
 const isQuestion = (m: AssistantChatMessage) => m.role === 'user';
 /** The box under a question that has no answer yet; null for answers and answered questions. */
 export function messageNotice(m: AssistantChatMessage): MessageNotice | null {
 	if (!isQuestion(m)) return null;
+	if (m.route === 'api') {
+		// An API question never waits for a Mac: every open state is "being answered".
+		if (m.state === 'sent' || m.state === 'waiting' || m.state === 'answering') return { kind: 'working', text: m.progress?.trim() || t('assistantChat.route.writing') };
+		if (m.state === 'failed') {
+			const code = m.error === 'api_limit' || m.error === 'api_unavailable' ? m.error : 'api_error';
+			return { kind: 'apiFailed', title: t(`assistantChat.route.failed.${code}`) };
+		}
+		return null;
+	}
 	if (m.state === 'sent' || m.state === 'answering') return { kind: 'working', text: m.progress?.trim() || t('assistantChat.working') };
 	if (m.state === 'waiting') return m.waitReason === 'limit' ? { kind: 'limit', time: clockTime(m.retryAt) } : { kind: 'runnerOffline' };
 	if (m.state === 'failed') return m.error === 'runner_failed' ? { kind: 'failed', runner: true } : { kind: 'failed' };

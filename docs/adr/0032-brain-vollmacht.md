@@ -129,6 +129,10 @@ Leitregel (Kapitel 8 im Berechtigungskonzept, `design/berechtigungskonzept/kapit
 
 Weiter offen (Fragen V1–V4 an Lino im Kapitel): Web-Push in der PWA, Vorbelegung nach Portfolio und Sperrliste, Einrichtungs- und Anmeldeskripte auf `request_connection` umstellen, Frist für Wiederherstellen.
 
+### Nachtrag 24.12.2026 (Karte `DD631E39`)
+
+Zu Entscheidung 4: Reicht eine angefragte Anmeldung weiter als der Zugriff der anfragenden Verbindung, warnt die Bestätigung und nennt das Zusätzliche (Linos Wahl 25.12.2026); ausgeführt wird nur, was gewarnt wurde (`access_changed`).
+
 ## Nachtrag 5.12.2026: gebündelte Löschanträge unter der Vollmacht (Karte `0843D13A`)
 
 Lino 4.12. 18:30: Die Vollmacht soll gebündelte Löschanträge bestätigen können. Das ändert den Satz „Keine Sammelentscheidung per MCP“ (Angriffsfläche oben) für genau diesen Fall.

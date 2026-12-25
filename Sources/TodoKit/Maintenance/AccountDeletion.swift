@@ -152,6 +152,8 @@ struct AccountDeletion: Sendable {
             try await AssistantConversation.query(on: db).filter(\.$userID == userID).delete()
             try await AssistantAccessRequest.query(on: db).filter(\.$userID == userID).delete()
             try await AssistantAccess.query(on: db).filter(\.$userID == userID).delete()
+            try await AssistantAPIAccess.query(on: db).filter(\.$userID == userID).delete()
+            try await AssistantPreference.query(on: db).filter(\.$userID == userID).delete()
             try await user.delete(on: db)
             try await SyncRecorder.recordVisibilityChanges(from: snapshot, on: db)
             // Frozen audiences naming the departed account (their own deletions) are useless now.

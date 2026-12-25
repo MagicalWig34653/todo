@@ -460,6 +460,14 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
   - Run-Grants erscheinen nicht in der Verbindungsliste, im Teilen-Dialog und in der Brain-Verwaltung (`run_id` nicht leer wird gefiltert).
 - Grund: Lauf und Projekt als Bindung begrenzen den Schaden eines abgegriffenen Tokens; der vorhandene Grant-Pfad liefert Rechteprüfung, Projektbegrenzung und Widerruf ohne neue Logik. Der Runner-Teil (Token an Claude Code übergeben) folgt als eigene Karte im Apple-Repo.
 
+## 24.12.2026: Zugriffsgrenzen für Lauf-Token, Anmeldeanfragen und Einladungen (Karte DD631E39)
+
+- Lauf-Token arbeiten am Board ihres Projekts. Werkzeuge auf Kontoebene gehören nicht dazu; die sichtbare Werkzeugliste ist in einem Test festgehalten.
+- `request_connection` über den Zugriff der anfragenden Verbindung hinaus: nur mit Warnung (Nachtrag 25.12. unten).
+- Einladungen über MCP: Neue Personen bestätigt die Person. Die Bestätigung nennt alle Projekte, die das Team erreicht; die anfragende Verbindung liest diese Namen nicht.
+- Grund: Jeder Zugang soll nur so weit reichen wie sein Auftrag.
+- 25.12.2026, Linos Wahl im Review (Variante „warn“), gebaut: Statt `exceeds_own_access` nennt die Bestätigung als Warnung, was über den Zugriff der anfragenden Verbindung hinausgeht; nur der Tipp der Person führt aus, die anfragende Verbindung liest die Warnung nicht. Wächst der Zugriff nach der Anfrage, läuft sie nicht (`access_changed`, beim Abholen `access_denied`). Eine andere Ressource bleibt abgelehnt. Grund: Linos Entscheidung an Karte DD631E39; bestätigt wird nur, was auf der Karte stand.
+
 ## Eingangsbestätigung ist eine Reaktion, keine Antwort (05.12.2026, Karte 8727B0D2)
 
 - Entscheidung:
@@ -913,6 +921,11 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
 - Entscheidung: `playwright-test-results` wird nur bei rotem Lauf hochgeladen, 3 Tage aufbewahrt, der Upload darf den Lauf nicht färben (`continue-on-error: true`).
 - Grund: GitHub-Actions-Speicher war voll (Brain, 9.12.).
 
+## 25.12.2026: CI-Artefakte nur bei rotem Lauf (Pflege-Lauf f-7300114d)
+
+- Alle Uploads in `ci.yml`, `docker-publish.yml` und `e2e.yml` ohne späteren Download laufen nur bei rotem Lauf, mit 3 Tagen Aufbewahrung und `continue-on-error: true`. Grund: Der GitHub-Actions-Speicher war voll (Brain 9.12.); seit dem 23.12. waren neue Uploads ohne diese Grenzen dazugekommen.
+- Ausnahme: Ein von Hand gestarteter E2E-Lauf (`workflow_dispatch`) legt seine Bilder auch bei grünem Lauf ab. Grund: Dort sind sie ausdrücklich bestellt.
+
 ## Deploy-Vorlage: eine Env-Vorlage im Wurzelordner, nur Startwerte (14.12.2026, Karte 7F49288E)
 
 - Entscheidung:
@@ -1157,7 +1170,7 @@ Schlägt die Buchung fehl, wird nur gewarnt (Betrag im Log), ohne Wiederholung; 
   - Jede Antwort zeigt Absender (Farbe, Name, Symbol) und Weg; nie still auf den anderen Weg wechseln.
 - Stand: nur Mockup (`design/ux-konzept/chat-absender/`), kein Produktcode. Farben, Wächter-Einordnung, API-Rechte je Konto, Voreinstellung und Geltungsbereich sind Empfehlungen im Review an C7042994 und erst mit Linos Antwort entschieden.
 - Grund: Lino will auf einen Blick sehen, wer antwortet, und den Weg selbst wählen.
-- Nachtrag 25.12. (f-194d7984): Der Bau von `152C59C9` wartet weiter auf Linos Ja zum Mockup („Gebaut wird nach deinem Ja“); eine Antwort auf Review 78B1B36B ist weder im Repository noch im Kartentext festgehalten, der Review-Stand selbst war nicht abrufbar. Frage erneut ans Brain gestellt. Das Mockup zeigt noch das Aussehen vor dem neuen Design (22./23.12.); gebaut wird mit den Bausteinen aus dem Katalog.
+- Nachtrag 25.12. (f-194d7984): Lino hat das Mockup-Review 78B1B36B am 18.12. angenommen; damit gilt „alles a“ (Auslegung des Brains). `152C59C9` ist gebaut: Wahl je Konto (`PUT /v1/assistant/route`, ohne Wahl Runner), API-Recht je Konto (anfangs nur der älteste Administrator), Projektfreigabe `assistant.projects` und Monatslimit gemeinsam mit dem Karten-Chat, Antworten über die API mit Claude Sonnet 5.6. Über die API geht vom früheren Gesprächsverlauf nur der API-Teil mit, weil eine Runner-Antwort nicht freigegebene Projekte nennen kann. Zunächst nicht übernommen: Monatsverbrauch in der Auswahl und die Sprungtasten „Limit ändern“/„Freigabe öffnen“.
 
 ## 18.12.2026: Datei-Kacheln einer Review am Handy knapper (Karte 5E6CA66C, f-9e948ef1; Lino hat die drei Vorschläge an 55D37D41 angenommen)
 

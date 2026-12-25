@@ -1,0 +1,75 @@
+import { expect, test, type Page } from './support/systemprotokolle';
+import { signedInPage } from './support/session';
+
+// Sidebar assistant: who answers, API or runner (card 152C59C9). Needs the same setup as assistant-chat.spec.ts (backend with
+// ANTHROPIC_API_KEY=e2e-test-key, ANTHROPIC_BASE_URL and scripts/anthropic-mock.py, E2E_ASSISTANT=1); scripts/e2e-ci.sh does it.
+const json = { headers: { 'Content-Type': 'application/json' } };
+test.describe.configure({ mode: 'serial' });
+let page: Page;
+
+/** Pictures of the real flow; e2e.yml keeps E2E_PICTURES as an artifact. */
+async function picture(name: string) {
+	const directory = process.env.E2E_PICTURES;
+	if (!directory) return;
+	const before = page.viewportSize()!;
+	for (const [width, colorScheme] of [[1280, 'light'], [390, 'dark']] as const) {
+		await page.setViewportSize({ width, height: 844 });
+		await page.emulateMedia({ colorScheme });
+		await page.screenshot({ path: `${directory}/assistant-route-${name}-${width}-${colorScheme}.png` });
+	}
+	await page.emulateMedia({ colorScheme: 'light' });
+	await page.setViewportSize(before);
+}
+async function openAssistant() {
+	await page.goto('/tasks');
+	await page.getByTestId('assistant-toggle').first().click();
+	await expect(page.getByTestId('assistant-route')).toBeVisible();
+}
+async function choose(route: 'api' | 'runner') {
+	await page.getByTestId('assistant-route').click();
+	await page.getByTestId(`assistant-route-${route}`).click();
+}
+
+test.beforeAll(async ({ browser }) => {
+	test.skip(process.env.E2E_ASSISTANT !== '1' || browser.browserType().name() !== 'chromium', 'needs E2E_ASSISTANT=1 (API stand-in running) and Chromium');
+	page = await signedInPage(browser, 'Lina Admin');
+	const me = await (await page.request.get('/v1/me')).json();
+	await page.request.post('/v1/projects', { ...json, data: { name: 'Route E2E' } });
+	const grant = await page.request.put(`/v1/admin/assistant-access/accounts/${me.id}`, { ...json, data: {} });
+	expect(grant.status(), await grant.text()).toBeLessThan(300);
+});
+test.afterAll(async () => {
+	await page?.context().close();
+});
+
+test('an account without the API right sees the reason and nothing is switched', async () => {
+	await openAssistant();
+	await choose('api');
+	await expect(page.getByTestId('assistant-route-blocked')).toContainText('Für dein Konto nicht freigegeben.');
+	await page.getByTestId('chat-input').fill('Was ist offen?');
+	await expect(page.getByTestId('chat-send')).toBeDisabled();
+	await picture('blocked');
+	await openAssistant();
+	await expect(page.getByTestId('assistant-route')).toContainText('API');
+});
+
+test('the administrator allows the account and releases a project', async () => {
+	await page.goto('/settings/admin-claude-api');
+	const box = page.getByTestId('assistant-api-account').first();
+	await box.check();
+	await expect(page.getByTestId('assistant-api-saved')).toContainText('darf jetzt die API nutzen');
+	await page.getByTestId('assistant-release').getByRole('checkbox').first().check();
+	await page.getByTestId('assistant-save').click();
+	await expect(page.getByTestId('assistant-saved')).toBeVisible();
+});
+
+test('the chosen way answers, is labelled and stays after a reload', async () => {
+	await openAssistant();
+	await page.getByTestId('chat-input').fill('Was ist offen?');
+	await page.getByTestId('chat-send').click();
+	await expect(page.getByTestId('assistant-route-label').last()).toHaveText('Assistent · API', { timeout: 20_000 });
+	await picture('api-answer');
+	await choose('runner');
+	await openAssistant();
+	await expect(page.getByTestId('assistant-route')).toContainText('Runner');
+});

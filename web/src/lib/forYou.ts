@@ -83,6 +83,8 @@ export interface ActionImpact {
 	destructive: boolean;
 	/** Card 5DE65616 V2: projects a connection request adds; the person may strike some before the tap. */
 	projects?: { id: string; name: string }[] | null;
+	/** Card DD631E39: what a connection request gets beyond the asking connection's own access, one line each. */
+	excess?: string[] | null;
 }
 export interface ActionRequest {
 	id: string;
@@ -147,7 +149,9 @@ const QUOTE_MARKER = '. Begründung (Zitat): ';
  * Card 5DE65616 (acceptance nit 14): the server sends consequence and quoted reason as one `summary`; the card shows them
  * apart. Without the marker the text stays as it is.
  */
-export function splitSummary(summary: string): { consequence: string; quote: string | null } {
+export function splitSummary(text: string, excess?: string[] | null): { consequence: string; quote: string | null } {
+	// The first line of a warned request repeats `impact.excess` for clients without the warning box.
+	const summary = excess?.length ? text.slice(text.indexOf('\n') + 1) : text;
 	const at = summary.indexOf(QUOTE_MARKER);
 	if (at < 0) return { consequence: summary, quote: null };
 	let quote = summary.slice(at + QUOTE_MARKER.length).trim();
@@ -162,7 +166,7 @@ export function failureText(r: Pick<ActionRequest, 'tool' | 'result'>, name: str
 	const code = r.result?.code;
 	if (r.tool === 'connect_service') {
 		const names = r.result?.projectNames?.join(', ');
-		const key = ({ outside_brain_mandate: 'confirm.fail.connect.mandate', brain_mandate_required: 'confirm.fail.connect.noMandate', connection_exists: 'confirm.fail.connect.exists', connection_revoked: 'confirm.fail.connect.revoked', grant_revoked: 'confirm.fail.connect.revoked' } as Record<string, MessageKey>)[code ?? ''] ?? 'confirm.fail.connect.other';
+		const key = ({ outside_brain_mandate: 'confirm.fail.connect.mandate', brain_mandate_required: 'confirm.fail.connect.noMandate', connection_exists: 'confirm.fail.connect.exists', connection_revoked: 'confirm.fail.connect.revoked', grant_revoked: 'confirm.fail.connect.revoked', access_changed: 'confirm.fail.connect.changed' } as Record<string, MessageKey>)[code ?? ''] ?? 'confirm.fail.connect.other';
 		return t('confirm.done.failed', { reason: t(key, { name, projects: names || t('confirm.fail.connect.someProject') }) });
 	}
 	return t('confirm.done.failed', { reason: t(failureKey(code) as MessageKey) });
