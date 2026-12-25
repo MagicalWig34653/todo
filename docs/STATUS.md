@@ -43,6 +43,14 @@
 - Offene Frage unter dem Titel mit gelbem Rahmen, „Niedrig“ grau. Entscheidung in `ENTSCHEIDUNGEN.md`.
 - Prüfungen: `priorityTag.test.ts` erst rot, dann grün; Vitest 2524/2524; neues `e2e/card-question-first.spec.ts` (5/5), `card-detail`, `card-window-acceptance`, `for-you` grün (Lauf 51521966913). `card-question-first.test.ts` rot gegen den Quellstand von `main`; der Browser-Spec lief lokal nicht rot (Warteschlange).
 
+## 25.12.2026: Agenten starten als Projektrecht (Karte `4F2C1AE5`, f-5da07781; Branch `brain/agent-start-right-4f2c1ae5-1225`, kein Deploy)
+
+- Eigentümer legt unter „Teilen“ fest, wer Agenten starten darf: nur Eigentümer (Standard), ab Verwalten, ab Bearbeiten. REST `PUT /v1/projects/{id}/agent-start`, MCP `set_agent_start_right`.
+- Ohne Recht ist der Startknopf gesperrt und nennt, wer es ändern kann; REST und MCP lehnen mit demselben Satz ab.
+- Recht gilt nur für eigene Läufe. Neue Spalte `sharing_projects.agent_start` (leer = nur Eigentümer).
+- Tests: `AgentStartRightTests`, `web/tests/agentStart.test.ts`, `web/e2e/agent-start-right.spec.ts` (zwei Personen, MariaDB, eigener CI-Job mit Bildern).
+- Offen: Mitsehen fremder Läufe ab Lesen (Karte `837D3736`); Apple-Apps kennen die Einstellung noch nicht.
+
 ## 24.12.2026: Zugriffsgrenzen (Karte `DD631E39`, Branch `brain/f-d95cca2f-hardening`, PR 348)
 
 - Lauf-Token, `request_connection` und Einladungen: Regeln in ENTSCHEIDUNGEN. Bilder der Einladungsbestätigung: `web/e2e/invite-confirmation.spec.ts` (CI-Artefakt).

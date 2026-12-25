@@ -1,7 +1,8 @@
 <script lang="ts">
 	import { Select } from '#lib/components/ui/select/index.js';
-	import { api, ApiError, type EffectiveVisibility, type OAuthGrant, type PrincipalType, type Project, type ProjectConnection, type ProjectGrant, type Role, type Team, type TeamMembership } from '#lib/api.js';
+	import { api, ApiError, type AgentStartRule, type EffectiveVisibility, type OAuthGrant, type PrincipalType, type Project, type ProjectConnection, type ProjectGrant, type Role, type Team, type TeamMembership } from '#lib/api.js';
 	import { accessRows, inheritedChain, ROLES, whoCanSee, type AccessRow, type AncestorGrants } from '#lib/access.js';
+	import { AGENT_START_RULES, agentStartSentence } from '#lib/agentStart.js';
 	import { auth } from '#lib/auth.svelte.js';
 	import { connectionName, connectionRows, connectionsForProject, scopeList } from '#lib/oauth.js';
 	import { t, type MessageKey } from '#lib/i18n/index.js';
@@ -11,10 +12,11 @@
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
+	import { Radio } from '#lib/components/ui/radio/index.js';
 	import Avatar from './app/Avatar.svelte';
 	import PersonPicker from './PersonPicker.svelte';
 	import RoleChip from './RoleChip.svelte';
-		import Trash2 from '@lucide/svelte/icons/trash-2';
+	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import CornerLeftUp from '@lucide/svelte/icons/corner-left-up';
 	import Bot from '@lucide/svelte/icons/bot';
 
@@ -180,6 +182,16 @@
 			await load();
 			ui.accessTick++;
 		}, async () => { await onchanged(); await load(); });
+	let agentStartSaving = $state(false);
+	let agentStartSaved = $state(false);
+	async function setAgentStart(rule: AgentStartRule) {
+		agentStartSaving = true;
+		agentStartSaved = false;
+		// Also after a refusal: the choice shown must be the one that counts.
+		const again = async () => { await onchanged(); await load(); };
+		agentStartSaved = await attempt(async () => { vis = await api.setAgentStart(project, rule); await again(); }, again);
+		agentStartSaving = false;
+	}
 	async function transfer(e: Event) {
 		e.preventDefault();
 		const id = transferType === 'person' ? transferPerson.trim() : transferTeam;
@@ -323,6 +335,27 @@
 			<Checkbox class="mt-0.5 size-4" checked={vis?.inherits ?? false} onchange={toggleInherit} data-testid="inherit-toggle" />
 			<span>{t('share.inherits')}<span class="text-muted-foreground block text-xs">{t('share.inheritsHint')}</span></span>
 		</label>
+	{/if}
+
+	{#if vis?.agentStart}
+		<div class="flex flex-col gap-2" data-testid="agent-start">
+			<h3 class="label-mono" id="agent-start-title">{t('agentStart.title')}</h3>
+			{#if vis.canTransferOwnership}
+				<p class="text-sm">{t('agentStart.question')}</p>
+				<div class="surface-well flex flex-col rounded-xl px-3 py-1" role="radiogroup" aria-labelledby="agent-start-title" aria-describedby="agent-start-note">
+					{#each AGENT_START_RULES as rule (rule)}
+						<label class="flex min-h-12 items-center gap-3 py-1.5 text-sm">
+							<Radio name="agent-start" value={rule} checked={vis.agentStart === rule} disabled={agentStartSaving} onchange={() => setAgentStart(rule)} data-testid="agent-start-{rule}" />
+							<span class="min-w-0"><span class="block font-medium">{t(`agentStart.rule.${rule}`)}</span><span class="text-muted-foreground block text-xs">{t(`agentStart.rule.${rule}.help`)}</span></span>
+						</label>
+					{/each}
+				</div>
+				<p class="text-muted-foreground text-xs" id="agent-start-note">{t('agentStart.note')}</p>
+				<p class="text-success text-xs empty:-mt-2" role="status" data-testid="agent-start-saved">{agentStartSaved ? t('agentStart.saved') : ''}</p>
+			{:else}
+				<p class="text-sm [overflow-wrap:anywhere]" data-testid="agent-start-sentence">{agentStartSentence({ ...project, agentStart: vis.agentStart })}</p>
+			{/if}
+		</div>
 	{/if}
 
 	<details class="surface-well rounded-xl p-3 text-sm" data-testid="role-explanations">
