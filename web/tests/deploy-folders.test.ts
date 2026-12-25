@@ -63,6 +63,12 @@ describe('folder rows', () => {
 		expect(folderSlots([leaf('conflict'), leaf('changed')], false).map((slot) => slot?.value ?? null)).toEqual(['fetch', 'skip', 'upload']);
 	});
 
+	it('colours the fetch sign of a folder like the signs of its files', () => {
+		// Green where only the server has the files, also below a folder that exists locally.
+		expect(folderSlots([leaf('serverOnly')], false)[0]?.tone).toBe('put');
+		expect(folderSlots([leaf('serverOnly'), leaf('changed')], false)[0]?.tone).toBe('get');
+	});
+
 	it('presses no key for a mixed folder and lights the chosen signs', () => {
 		const slots = folderSlots([leaf('changed'), leaf('serverOnly')], false);
 		expect(folderValue([leaf('changed', 'upload'), leaf('serverOnly', 'skip')], slots)).toEqual({ value: undefined, lit: ['skip', 'upload'] });

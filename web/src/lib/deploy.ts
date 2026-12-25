@@ -932,9 +932,11 @@ export function folderSlots(leaves: FolderLeaf[], onlyServer: boolean): [ActionS
 	// Only files a folder can decide: a key that would change nothing is not offered.
 	const open = leaves.filter((leaf) => !leaf.held && leaf.state !== 'conflict');
 	const offered = (value: FileAction) => open.flatMap((leaf) => leaf.slots).find((slot) => slot?.value === value) ?? null;
+	// Coloured like the files below: green only if every fetch adds a file that the server alone has.
 	const fetch = offered('fetch');
+	const adds = open.every((leaf) => leaf.slots[0]?.tone !== 'get');
 	return [
-		fetch ? { value: 'fetch', glyph: 'left', tone: onlyServer ? 'put' : 'get', label: 'deploy.variant.tip.fetch' } : null,
+		fetch ? { value: 'fetch', glyph: 'left', tone: adds ? 'put' : 'get', label: 'deploy.variant.tip.fetch' } : null,
 		{ value: 'skip', glyph: 'dash', label: 'deploy.variant.tip.skip' },
 		offered(onlyServer ? 'delete' : 'upload')
 	];
