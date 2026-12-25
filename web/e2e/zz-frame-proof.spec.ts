@@ -6,7 +6,7 @@ import { signedInPage } from './support/session.js';
 // Temporary proof for card 2B6D4637 (not committed): every page sits on the raised body.
 const SHOTS = process.env.E2E_PICTURES!;
 test.describe.configure({ mode: 'serial' });
-test.setTimeout(600_000);
+test.setTimeout(480_000);
 let page: Page;
 let projectID = '';
 let emptyID = '';
@@ -43,15 +43,14 @@ test('every page at phone, tablet and desktop, light and dark', async () => {
 	];
 	const measured: Record<string, unknown>[] = [];
 	const sizes = [['phone', 390, 844], ['tablet', 820, 1180], ['desktop', 1440, 950]] as const;
-	for (const scheme of ['light', 'dark'] as const) {
+	for (const scheme of (process.env.FRAME_SCHEMES ?? 'dark,light').split(',') as ('light' | 'dark')[]) {
 		await page.emulateMedia({ colorScheme: scheme });
 		for (const [device, width, height] of sizes) {
 			await page.setViewportSize({ width, height });
 			for (const [name, path] of pages) {
 				await page.goto(path);
 				await expect(page.getByTestId('page-body')).toBeVisible({ timeout: 30_000 });
-				await page.waitForLoadState('networkidle', { timeout: 8_000 }).catch(() => {});
-				await page.waitForTimeout(600);
+				await page.waitForTimeout(1200);
 				const m = await page.getByTestId('page-body').evaluate((el) => {
 					const s = getComputedStyle(el), r = el.getBoundingClientRect();
 					return { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), radius: s.borderRadius, shadow: s.boxShadow !== 'none', image: s.backgroundImage !== 'none', bodyImage: getComputedStyle(document.body).backgroundImage !== 'none', overflowX: document.documentElement.scrollWidth - innerWidth };
