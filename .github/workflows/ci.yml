@@ -171,7 +171,7 @@ jobs:
         run: |
           apt-get update -qq && apt-get install -y -qq curl lsof
           (cd web && npm ci --no-audit --no-fund && npx playwright install --with-deps chromium)
-          E2E_NATIVE=.build/debug/App scripts/web-check.sh pipeline-stage-one pipeline-stage-two pipeline-layout
+          E2E_NATIVE=.build/debug/App scripts/web-check.sh pipeline-stage-one pipeline-stage-two pipeline-layout invite-confirmation
       # Profile pictures (card B03E21B4): the real app with this backend, with pictures of the pages.
       - name: Profile picture browser E2E (Chromium)
         run: |
@@ -200,6 +200,15 @@ jobs:
         with:
           name: trash-pictures
           path: ${{ runner.temp }}/trash-shots
+          if-no-files-found: ignore
+          retention-days: 7
+      # Card DD631E39: the confirmation card of a team invitation, phone and desktop, light and dark.
+      - name: Keep the invitation pictures
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: invite-confirmation-pictures
+          path: docs/screenshots/invite-confirmation
           if-no-files-found: ignore
           retention-days: 7
 

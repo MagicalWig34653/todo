@@ -204,11 +204,13 @@ struct PushDelivery: Sendable {
     /// Card 5DE65616: a sign-in request of the brain names the connection, so the person knows what waits without opening the app.
     static func confirmationText(_ request: ActionRequest, german de: Bool) -> (title: String, body: String) {
         if request.tool == ConnectionRequestService.tool, let name = request.args["name"], !name.isEmpty {
-            let renew = request.args["grantID"] != nil
-            return de ? ("Verbindung anmelden", renew ? "Das Brain möchte „\(name)“ neu anmelden. Tippe zum Bestätigen oder Ablehnen."
-                                                     : "Das Brain möchte die Verbindung „\(name)“ anlegen. Tippe zum Bestätigen oder Ablehnen.")
-                      : ("Connection sign-in", renew ? "The brain wants to sign in “\(name)” again. Tap to confirm or reject."
-                                                     : "The brain wants to create the connection “\(name)”. Tap to confirm or reject.")
+            let renew = request.args["grantID"] != nil, warned = request.impact.excess?.isEmpty == false
+            return de ? ("Verbindung anmelden", (warned ? "Achtung, mehr Zugriff als das Brain. " : "")
+                            + (renew ? "Das Brain möchte „\(name)“ neu anmelden. Tippe zum Bestätigen oder Ablehnen."
+                                     : "Das Brain möchte die Verbindung „\(name)“ anlegen. Tippe zum Bestätigen oder Ablehnen."))
+                      : ("Connection sign-in", (warned ? "Warning, more access than the brain has. " : "")
+                            + (renew ? "The brain wants to sign in “\(name)” again. Tap to confirm or reject."
+                                     : "The brain wants to create the connection “\(name)”. Tap to confirm or reject."))
         }
         return de ? ("Bestätigung nötig", "Ein Agent wartet auf deine Bestätigung.") : ("Confirmation needed", "An agent is waiting for your confirmation.")
     }

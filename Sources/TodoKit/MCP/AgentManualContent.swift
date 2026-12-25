@@ -440,7 +440,7 @@ All tool arguments are JSON objects; unknown fields are rejected. Ids are UUID s
 | `list_teams` | teams:read | Your teams. |
 | `list_team_members` | teams:read | Members of a team. |
 | `create_team` | teams:write | New team (grants no access by itself). |
-| `invite_team_member` | teams:write | Invite a person to a team; inviting as team admin asks the person to confirm. |
+| `invite_team_member` | teams:write | Invite a person to a team; inviting as team admin or inviting someone new asks the person to confirm. |
 | `react_to_comment` | comments:write | Put a small reaction on a chat message instead of replying: `received`, `forwarded` (`note`: to whom, required), `working`, `done`. Same reaction again only updates the note; also in `list_comments` as `reactions`. |
 | `update_comment` | comments:write | Edit one of your own agent messages on a task. |
 | `delete_comment` | comments:write | Class C: asks the person to confirm deleting a task comment. |
@@ -480,7 +480,7 @@ All tool arguments are JSON objects; unknown fields are rejected. Ids are UUID s
 | `list_connections` | projects:read | Brain mandate only: the person's other connections with `grantID`, name, scopes, last use and the projects of YOUR mandate they hold (nothing outside your mandate is shown). |
 | `set_connection_projects` | projects:write | Brain mandate only: add/remove projects (`addProjectIDs`, `removeProjectIDs`, up to 50 each) in another connection of the same person, only projects of your own mandate; needs `quote`; audited. Never your own connection. |
 | `revoke_connection` | projects:write | Brain mandate only: end another connection of the same person right away (for example a duplicate) with `grantID` and `quote`; audited, no confirmation. Never your own connection. |
-| `request_connection` | projects:write | Brain mandate only: ask the person to sign a service in again (`grantID` or `name` of an existing connection: renewed in place, never a duplicate) or to create a new one (`name`, `scopes`, `addProjectIDs` from your mandate); needs `quote`. Nothing changes before the person confirms with one tap; then the service fetches its tokens with the returned `deviceCode` at `/oauth/token`. |
+| `request_connection` | projects:write | Brain mandate only: ask the person to sign a service in again (`grantID` or `name` of an existing connection: renewed in place, never a duplicate) or to create a new one (`name`, `scopes`, `addProjectIDs` from your mandate); needs `quote`. Nothing changes before the person confirms with one tap; then the service fetches its tokens with the returned `deviceCode` at `/oauth/token`. A request beyond your own access shows the person a warning (`access_changed` if it grows afterwards). |
 | `list_users` | admin:read | Administrators only: accounts, read-only. |
 | `list_invitations` | admin:read | Administrators only: invitations without codes. |
 | `list_voice_local_only_projects` | admin:read | Administrators only: which of this connection's projects never go to the cloud voice (OpenAI). |

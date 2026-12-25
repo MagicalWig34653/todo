@@ -94,4 +94,59 @@ final class RunMCPTokenTests: XCTestCase {
         let after = try await call(f, token, "get_task", ["id": f.taskID])
         XCTAssertEqual(after.status, .unauthorized)
     }
+
+    /// Card DD631E39: a run is bound to one project; account tools are not part of it.
+    func testRunTokenCannotUseAccountWideTools() async throws {
+        let f = try await AgentFixture.make()
+        defer { Task { await f.app.shutdown() } }
+        let (_, _, token) = try await claimWithToken(f)
+        let accountTools = ["list_channel_messages", "post_channel_message", "start_call", "list_calls", "report_seats",
+                            "get_seats", "report_usage", "list_labels", "create_label", "update_label", "delete_label",
+                            "list_filters", "run_filter", "list_project_groups", "list_runner_devices", "revoke_runner_binding"]
+        for tool in accountTools {
+            let r = try await call(f, token, tool, ["text": "hello", "seats": [Any]()])
+            XCTAssertEqual(r.text, "insufficient_scope", tool)
+        }
+        let listed = try await f.app.json(.POST, "/mcp", ["jsonrpc": "2.0", "id": 1, "method": "tools/list"], token: token)
+        let names = ((listed.body?["result"] as? [String: Any])?["tools"] as? [[String: Any]])?.compactMap { $0["name"] as? String } ?? []
+        XCTAssertTrue(names.contains("post_progress"), "\(names)")
+        XCTAssertEqual(names.filter(accountTools.contains), [])
+    }
+
+    /// The whole tool list of a run token is pinned: a new tool is reachable for runs only after somebody put it here on purpose.
+    func testRunTokenSeesExactlyTheBoardTools() async throws {
+        let f = try await AgentFixture.make()
+        defer { Task { await f.app.shutdown() } }
+        let (_, _, token) = try await claimWithToken(f)
+        let listed = try await f.app.json(.POST, "/mcp", ["jsonrpc": "2.0", "id": 1, "method": "tools/list"], token: token)
+        let names = ((listed.body?["result"] as? [String: Any])?["tools"] as? [[String: Any]])?.compactMap { $0["name"] as? String } ?? []
+        XCTAssertEqual(Set(names).subtracting(Self.boardTools).sorted(), [], "new for run tokens")
+        XCTAssertEqual(Self.boardTools.subtracting(names).sorted(), [], "gone for run tokens")
+    }
+
+    private static let boardTools: Set<String> = [
+        "add_attachment", "add_comment", "add_criterion", "add_project_comment", "answer_question",
+        "apply_agent_workflow_columns", "apply_column_template", "ask_question", "assign_milestone", "begin_attachment",
+        "begin_task_upload", "bind_repository", "claim_task", "compare_deploy_target", "complete_attachment",
+        "complete_task_upload", "create_column", "create_milestone", "create_task", "decide_deletion_requests", "decide_plan",
+        "decide_review", "delete_attachment", "delete_attachments", "delete_column", "delete_comment", "delete_criterion",
+        "delete_milestone", "delete_project_comment", "delete_task", "find_project_by_repository", "get_action_request",
+        "get_attachment", "get_attachment_download", "get_command_center", "get_connection", "get_daily_brief", "get_deploy",
+        "get_manual", "get_overview_now", "get_pipeline_settings", "get_progress", "get_project_prefs", "get_project_structure",
+        "get_question", "get_stale_projects", "get_sync_status", "get_task", "get_task_context", "get_task_live",
+        "get_task_pipeline", "get_task_planning", "get_timeline", "import_plan", "list_action_requests", "list_activity",
+        "list_agent_jobs", "list_assignees", "list_attachments", "list_builds", "list_chat_threads", "list_columns",
+        "list_comments", "list_connections", "list_decisions", "list_deletion_requests", "list_dependencies",
+        "list_deploy_targets", "list_favorites", "list_for_me", "list_milestones", "list_open_questions", "list_pending_reviews",
+        "list_plan_keys", "list_planned_tasks", "list_progress_notes", "list_project_comments", "list_projects",
+        "list_repository_bindings", "list_reviews", "list_schedule", "list_tasks", "mark_attachment_superseded",
+        "move_task_to_column", "post_progress", "pull_server_changes", "react_to_comment", "read_attachment", "record_decision",
+        "record_sync", "register_build", "release_task", "remove_dependency", "rename_column", "reorder_tasks",
+        "report_session_event", "report_session_status", "report_session_step", "request_review", "retry_pipeline_step",
+        "review_decision", "search_tasks", "set_agent_brief", "set_assignee", "set_criterion", "set_dependencies",
+        "set_pipeline_step", "set_task_labels", "set_task_plan", "set_task_structure", "start_agent_job",
+        "start_pipeline_execution", "stop_agent_job", "test_deploy_target", "unassign_milestone", "unbind_repository",
+        "update_column", "update_comment", "update_criterion", "update_milestone", "update_project_comment", "update_task",
+        "update_task_planning", "wait_for_events", "withdraw_action_request", "withdraw_review"
+    ]
 }
