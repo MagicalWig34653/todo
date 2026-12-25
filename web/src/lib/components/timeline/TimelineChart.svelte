@@ -69,7 +69,8 @@
 	});
 
 	let scroller = $state<HTMLElement | null>(null);
-	// Shows the day asked for at the start of the view: on the first draw, on another window and on "Heute".
+	// Shows the day asked for at the start of the view: on the first draw, on another window and on "Heute". The view
+	// starts on a date mark, so that no label is cut in half.
 	$effect(() => {
 		void jump;
 		void from;
@@ -77,7 +78,9 @@
 		const el = scroller;
 		if (!el) return;
 		untrack(() => {
-			void tick().then(() => (el.scrollLeft = Math.max(0, dayDiff(from, jumpTo ?? today) * px - 3 * Math.max(px, 20))));
+			const wanted = dayDiff(from, jumpTo ?? today) - (3 * Math.max(px, 20)) / px;
+			const start = marks.findLast((m) => m.offset <= wanted)?.offset ?? 0;
+			void tick().then(() => (el.scrollLeft = start * px));
 		});
 	});
 	const title = (group: Group) => (group.due ? `${group.title} · ${shortDay(group.due)}` : group.title);

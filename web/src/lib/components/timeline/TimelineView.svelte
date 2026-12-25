@@ -45,9 +45,7 @@
 	let anchor = $state(today);
 	/** Narrow screens show the list with one shared axis; from 700 px (landscape phone, tablet) the chart. */
 	let phone = $state(false);
-	/** Room for the detail beside the chart; below it the detail is a sheet. */
-	let beside = $state(false);
-	/** Room for the column with the milestones. */
+	/** Room for a column beside the chart: the detail, else the milestones. Below it the detail is a sheet. */
 	let wide = $state(false);
 	let ready = $state(false);
 
@@ -140,8 +138,8 @@
 	});
 
 	onMount(() => {
-		const media = [window.matchMedia('(max-width: 699px)'), window.matchMedia('(min-width: 1024px)'), window.matchMedia('(min-width: 1280px)')];
-		const sync = () => ([phone, beside, wide] = media.map((m) => m.matches) as [boolean, boolean, boolean]);
+		const media = [window.matchMedia('(max-width: 699px)'), window.matchMedia('(min-width: 1280px)')];
+		const sync = () => ([phone, wide] = media.map((m) => m.matches) as [boolean, boolean]);
 		sync();
 		ready = true;
 		media.forEach((m) => m.addEventListener('change', sync));
@@ -270,7 +268,7 @@
 				{/if}
 			</div>
 
-			{#if beside && row}
+			{#if wide && row}
 				<aside class="surface-module sticky top-4 max-h-[calc(100dvh-2rem)] w-80 shrink-0 overflow-y-auto rounded-2xl p-4" aria-label={t('timeline.detail')} data-testid="timeline-detail">
 					{#key row.taskID}
 						<TimelineDetail {row} project={names[row.projectID] ?? ''} edges={data.edges} onopen={openCard} onclose={() => (selected = null)} onchanged={load} />
@@ -304,7 +302,7 @@
 	{/if}
 </div>
 
-{#if !beside && row && data}
+{#if !wide && row && data}
 	<Dialog bind:open={() => true, (v) => { if (!v) selected = null; }} title={row.title} sheet testid="timeline-detail">
 		{#key row.taskID}
 			<TimelineDetail {row} project={names[row.projectID] ?? ''} edges={data.edges} sheet onopen={(id) => { selected = null; openCard(id); }} onclose={() => (selected = null)} onchanged={load} />
