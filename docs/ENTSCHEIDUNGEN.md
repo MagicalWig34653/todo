@@ -238,6 +238,25 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
   - „Weitere Ansichten“ als Liste unter „Braucht dich“, „Brain“ nur mit Verbindung (Vollmacht oder Kanalnachrichten).
 - Grund: UX-Konzept §2/§3/§7 Schritt 3; jede Funktion an genau einem Ort (Linos Kritik K4), am Handy ohne versteckte Schublade.
 
+## UX-Umbau Schritt 8: Zeitleiste lesen (25.12.2026, Karte 3FA84340)
+
+- Vorlage: `design/ux-konzept/konzept.md` §6 und die Wireframes `zeitleiste-*`. Nur Web; keine Serveränderung.
+- Technisch entschieden:
+  - Sechster Eintrag „Zeitleiste“ in der Seitenleiste (vor „Jetzt“), fünfter Reiter am Handy. Dafür sind Suchtaste und Abstand in der Handy-Leiste schmaler.
+  - Adresse `/timeline?zoom=&group=&project=|projectGroup=`; die letzte Wahl bleibt zusätzlich auf dem Gerät.
+  - „Beginn“ schreibt `startOn` (`PATCH /v1/tasks/{id}/schedule`), „Fällig“ schreibt die Planung neu (`PUT /v1/planning/tasks/{id}`, Uhrzeit in Berlin bleibt).
+  - Unter 700 px Breite Liste, darüber Diagramm; Detail ab 1280 px als Spalte, darunter als Blatt.
+- Nicht in diesem Schritt: Ziehen, Verbinden, Tastatursteuerung, Rückgängig, „Nachfolger mitschieben“ (Schritt 9); gespeicherte Ansichten samt „Nur Konflikte“ (Konzept: später eigenes Feld); Umschalter „Zeitleiste“ im Projektkopf (Schritt 5 baut den Kopf).
+- Grund: Konzept §6/§7; jede Funktion genau einmal (Projektauswahl sitzt in der Zeitleiste selbst).
+
+- Nach den CI-Bildern (25.12.2026): Die Detailspalte steht erst ab 1280 px neben dem Diagramm (bei 1024 px blieben rund 90 px Zeitachse), darunter als Blatt. Das Diagramm beginnt an einer Datumsmarke. Fünf Reiter am Handy: Leiste 12 px vom Rand, Such-Taste 48 px; unter 353 px Leiste 4 px vom Rand, Such-Taste 44 px und engere Buchstaben, damit die Namen überall bei 11 px bleiben.
+- Nach der Abnahme (25.12.2026):
+  - „Früher“/„Später“ rücken um 7, 14 oder 56 Tage (Tag, Woche, Monat), weniger als sichtbar ist; das Diagramm folgt dem neuen Zeitraum statt auf heute zurückzuspringen.
+  - Konflikt kurz („3 Tage zu spät“) in der Namensspalte, der Grund in Detail, Handy-Liste und Vorlesetext. So wird nichts abgeschnitten.
+  - Handy (hoch und quer): Maßstab, Projektwahl und Gruppierung liegen hinter „Ansicht“.
+  - Eine Karte steht unter ihrem frühesten Meilenstein, weitere als „◆ Name“. Nach Projekt gruppiert steht der Name an der Raute (Handy: unter der Überschrift).
+  - Heute-Linie am Handy dunkel, damit Rot dort nur „zu spät“ heißt.
+
 ## Agenten starten als Projektrecht (25.12.2026, Karte 4F2C1AE5)
 
 - **Standard nur Eigentümer, je Projekt umstellbar** auf ab Verwalten oder ab Bearbeiten (Umsetzungskarte 7 aus C10D41E1). Bestehende Projekte ändern sich nicht.
