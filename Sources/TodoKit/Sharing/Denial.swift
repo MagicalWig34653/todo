@@ -29,6 +29,7 @@ struct Denial: AbortError {
         "cannot_change_own_connection": "Eine Verbindung kann ihre eigenen Rechte nicht ändern. Das kann nur die Person, die sie verbunden hat, in Todolino unter „Einstellungen“.",
         "cannot_decide_own_request": "Über den eigenen Löschantrag entscheidet man nicht selbst. Das übernimmt die Person in Todolino.",
         "deletion_requests_not_allowed": "Über Löschanträge darf diese Verbindung nicht entscheiden. Erlauben kann das die Person, die sie verbunden hat, in Todolino unter „Einstellungen“.",
+        "exceeds_own_access": "Eine Verbindung kann nicht mehr Zugriff vergeben, als sie selbst hat. Ändern kann das die Person, die sie verbunden hat, in Todolino unter „Einstellungen“.",
         "not_a_deletion": "Die Vollmacht gilt nur für Löschanträge. Über diese Anfrage entscheidet die Person in Todolino.",
         "outside_brain_mandate": "Für dieses Projekt gilt die Vollmacht nicht. Erweitern kann sie die Person, die die Verbindung eingerichtet hat, in Todolino unter „Einstellungen“.",
         "capability_missing": "Diesem Gerät fehlt die Freigabe für Sprache. Ändern kann das die Person, die das Gerät verbunden hat, in Todolino unter „Einstellungen“.",
