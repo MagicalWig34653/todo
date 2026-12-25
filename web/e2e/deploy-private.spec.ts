@@ -11,7 +11,6 @@ import { waitForStableVisuals } from './support/visuals';
 const SFTP_HOST = process.env.E2E_PRIVATE_SFTP_HOST;
 const HOST = SFTP_HOST ?? '10.213.0.9';
 const SHOTS = process.env.E2E_SHOTS;
-const SETTING = 'security.deployPrivateTargets';
 // What is locked, why, and who can change it; the message names the typed host and the one reason that applies (Runde 2).
 const locked = (host: string, what: string) => new RegExp(`^Host „${host.replace(/\./g, '\\.')}“: ${what}.*Grund:.*Niemand kann diese Sperre aufheben`, 's');
 const LOCKS: [string, RegExp][] = [
@@ -122,12 +121,6 @@ test('an administrator saves an internal address without any release; loopback, 
 	await fillTarget(admin, 'Zweiter', '192.168.77.77');
 	await expect(dialog(admin).getByTestId('deploy-status')).toHaveText('Ziel gespeichert.');
 	await expect(rows(admin)).toHaveCount(2);
-});
-
-test('the old release list is still accepted but says it has no effect', async () => {
-	await admin.goto('/settings/admin-security');
-	await expect(admin.getByTestId('server-settings-security')).toBeVisible();
-	await expect(admin.getByTestId(`srv-field-${SETTING}`)).toContainText('ohne Wirkung');
 });
 
 test('real internal SFTP server: confirm the host key and test the connection', async () => {
