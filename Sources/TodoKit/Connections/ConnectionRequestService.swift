@@ -92,11 +92,18 @@ enum ConnectionRequestService {
         guard target.resource == caller.resource else { throw Abort(.forbidden, reason: "exceeds_own_access") }
         excess.formUnion(Set(try await target.resolveProjects(on: tx, locking: true)).subtracting(reach).map { "project:" + $0.uuidString })
         var resolver = ProjectSelectionResolver(userID: target.userID, db: tx, locking: true)
+        if !adds.isEmpty {
+            // Adding a deselected project lifts its exclusion; below a tick its present sub-projects come with it.
+            var after = try await resolver.rule(of: target.requireID())
+            after?.excludedProjectIDs.removeAll(where: adds.contains)
+            let projects = try await resolver.resolve(explicit: Array(Set(target.explicitProjects).union(adds)), rule: after)
+            excess.formUnion(Set(projects).subtracting(reach).map { "project:" + $0.uuidString })
+        }
         // A rule that can grow later ("all except", groups, ticks for sub-projects) is only fine when the caller follows the very same rule.
         if let rule = try await resolver.rule(of: target.requireID()), rule.canGrow,
            try await resolver.rule(of: caller.requireID()) != rule {
             let parts = [rule.groupIDs, rule.excludedProjectIDs, rule.excludedGroupIDs, rule.subtreeProjectIDs].map { $0.map(\.uuidString).sorted().joined(separator: ",") }
-            excess.insert("rule:" + AuthSupport.hash(([rule.mode] + parts).joined(separator: "|")))
+            excess.insert("rule:" + AuthSupport.hash(([rule.mode, String(rule.subtreesDecided)] + parts).joined(separator: "|")))
         }
         if let other = try await lockedMandate(userID: target.userID, grantID: target.requireID(), on: tx), other.revokedAt == nil,
            let otherID = other.id {

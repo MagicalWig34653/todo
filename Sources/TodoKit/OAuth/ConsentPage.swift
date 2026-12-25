@@ -321,20 +321,21 @@ enum ConsentPage {
         const parts = d.projects.filter(p => chosen.has(key(p.id)) && !below(key(p.id), true) && reached.has(key(p.id)))
           .sort((a, b) => a.name.localeCompare(b.name, 'de')).map(p => {
             const id = key(p.id);
-            if (!withSubs.has(id)) return p.name + (kidsOf.has(id) ? ' (ohne Unterprojekte)' : '');
+            if (!withSubs.has(id)) return p.name + (kidsOf.has(id) && !reachedBelow(id) ? ' (ohne Unterprojekte)' : '');
             const n = reachedBelow(id);
             return p.name + (n ? ' (mit ' + (n === 1 ? '1 Unterprojekt' : n + ' Unterprojekten') + ', künftige eingeschlossen)' : ' (künftige Unterprojekte eingeschlossen)');
           });
         if (!modeAll.checked) groups.filter(g => checked(inGroups.boxes).includes(g.id)).forEach(g => parts.push('Gruppe „' + g.name + '“ (neue Projekte eingeschlossen)'));
-        if (modeAll.checked) {
-          const out = exGroups.boxes.filter(b => b.checked).map(b => 'Gruppe „' + groups.find(g => g.id === b.value).name + '“').concat(exProjects.boxes.filter(b => b.checked).map(b => byID.get(key(b.value)).name + (reachedBelow(key(b.value)) ? ' (Unterprojekte davon bleiben freigegeben)' : '')));
-          parts.unshift('alle deine Projekte, auch künftige' + (out.length ? ', außer ' + names(out) : ''));
-        }
+        // An unticked row below a tick is already missing from its number; everything else left out is named.
+        const inChosenGroup = id => groups.some(g => checked(inGroups.boxes).includes(g.id) && has(g.project_ids, id));
+        const out = exGroups.boxes.filter(b => b.checked).map(b => 'Gruppe „' + groups.find(g => g.id === b.value).name + '“').concat(exProjects.boxes.filter(b => b.checked && (modeAll.checked || inChosenGroup(b.value) || !below(key(b.value), false))).map(b => byID.get(key(b.value)).name + (reachedBelow(key(b.value)) ? ' (Unterprojekte davon bleiben freigegeben)' : '')));
+        const except = out.length ? ', außer ' + names(out) : '';
+        if (modeAll.checked) parts.unshift('alle deine Projekte, auch künftige' + except);
         const writes = d.scopes.some(s => /^(projects|tasks|comments|attachments):write$/.test(s));
         // The connection never gets more than the person has.
         const readOnly = writes ? d.projects.filter(p => p.role === 'read' && reached.has(key(p.id))).map(p => p.name) : [];
         if (parts.length && d.scopes.includes('projects:write')) parts.push('Projekte, die diese Verbindung selbst anlegt');
-        if (parts.length) return (writes ? 'Darf lesen und schreiben in: ' : 'Darf lesen in: ') + parts.join('; ') +
+        if (parts.length) return (writes ? 'Darf lesen und schreiben in: ' : 'Darf lesen in: ') + parts.join('; ') + (modeAll.checked ? '' : except) +
           (readOnly.length ? ', davon nur lesen in: ' + names(readOnly) : '') + '.';
         return d.scopes.includes('projects:write') ? 'Darf nur in Projekten arbeiten, die diese Verbindung selbst anlegt.' : 'Noch kein Projekt gewählt.';
       }

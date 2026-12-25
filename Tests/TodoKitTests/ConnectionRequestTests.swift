@@ -686,6 +686,25 @@ final class ConnectionRequestTests: XCTestCase {
         }
     }
 
+    /// Security review: adding a deselected project opens its branch again; the card names the sub-projects that come with it.
+    func testAddingADeselectedProjectNamesWhatComesWithIt() async throws {
+        try await run { e in
+            let db = e.f.test.app.db
+            let watcher = try unwrap(try await OAuthGrant.find(e.watcherGrant, on: db)), brain = try unwrap(try await OAuthGrant.find(e.brainGrant, on: db))
+            let out = Project(ownerID: watcher.userID, parentID: e.p1, name: "Abgewählt"); try await out.save(on: db)
+            let outID = try out.requireID()
+            let below = Project(ownerID: watcher.userID, parentID: outID, name: "Darunter"); try await below.save(on: db)
+            try await mandate(e, projects: [e.p1, outID])
+            var rule = SelectionRule(); rule.subtreeProjectIDs = [e.p1]; rule.subtreesDecided = true; rule.excludedProjectIDs = [outID]
+            for grant in [watcher, brain] {
+                grant.explicitProjects = [e.p1]; try await grant.save(on: db)
+                try await ProjectSelectionResolver(userID: grant.userID, db: db).store(rule, of: grant.requireID())
+            }
+            let w = try await warned(e, ["name": "Wächter (Mac)", "addProjectIDs": [outID.uuidString]])
+            XCTAssertEqual(w.lines, ["Projekte: Darunter"])
+        }
+    }
+
     func testTargetWidenedBeforeTheTapIsNotExecuted() async throws {
         try await run { e in
             try await mandate(e)
