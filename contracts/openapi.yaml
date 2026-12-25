@@ -779,6 +779,10 @@ components:
           const: true
         reason:
           type: string
+        sentence:
+          type: string
+          description: Only on 403 answers about a permission (card 5FB995A1). German sentence for the person, saying what
+            is missing and who can change it; show it as it is.
     VersionConflictError:
       type: object
       required:

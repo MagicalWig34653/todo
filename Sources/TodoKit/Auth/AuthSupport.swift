@@ -107,7 +107,7 @@ extension Request {
 
     func requireAdmin() async throws -> User {
         let user = try await requireUser()
-        guard user.isAdmin else { throw Abort(.forbidden) }
+        guard user.isAdmin else { throw try await Denial.serverAdminOnly(on: db) }
         return user
     }
 

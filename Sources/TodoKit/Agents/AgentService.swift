@@ -6,7 +6,7 @@ extension ProjectAccess {
     /// owner (ProjectSharing owner, or the admin of the owning team), never to the creator field of the project.
     func startAgent(in projectID: UUID) async throws -> Project {
         let project = try await project(projectID)
-        guard try await SharingAccess(user: user, db: db).visibility(project).canTransferOwnership else { throw Abort(.forbidden) }
+        guard try await SharingAccess(user: user, db: db).visibility(project).canTransferOwnership else { throw try await Denial.ownerOnlyAgentStart(project, on: db) }
         return project
     }
 }
@@ -153,7 +153,7 @@ struct AgentService {
     /// (for example after an ownership transfer) are left out instead of failing the whole list.
     static func isAuthorized(_ binding: ProjectRunnerBinding, device: RunnerDevice, on db: any Database) async throws -> Bool {
         do { try await authorized(binding, device: device, on: db); return true }
-        catch let e as Abort where e.status == .notFound || e.status == .forbidden { return false }
+        catch let e as any AbortError where e.status == .notFound || e.status == .forbidden { return false }
     }
 
     /// The device row serializes claims across bindings referring to the same local repository.

@@ -280,7 +280,7 @@ struct ProjectAccess {
     }
 
     func requireDeletion(_ project: Project) async throws {
-        guard try await SharingAccess(user: user, db: db).visibility(project).canDelete else { throw Abort(.forbidden) }
+        guard try await SharingAccess(user: user, db: db).visibility(project).canDelete else { throw try await Denial.ownerOnlyDeletion(project, on: db) }
         // Cascading deletion must not destroy another owner's or a hidden descendant's content.
         for candidate in try await Project.query(on: db).all() {
             if try await isSelfOrDescendant(candidate.requireID(), of: project.requireID()),
@@ -377,7 +377,7 @@ enum PlanningOperations {
         if let expectedVersion, task.version != expectedVersion { throw Abort(.conflict, reason: "version_conflict") }
         let project = try await access.project(task.projectID)
         guard try await SharingAccess(user: user, db: db).visibility(project).canDelete else {
-            throw Abort(.forbidden)
+            throw try await Denial.ownerOnlyDeletion(project, on: db)
         }
         try await task.delete(on: db)
     }

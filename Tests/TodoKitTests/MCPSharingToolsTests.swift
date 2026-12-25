@@ -85,6 +85,41 @@ final class MCPSharingToolsTests: XCTestCase {
         }
     }
 
+    func testDeniedToolCallAddsThePlainSentence() async throws {
+        try await fixture { f, access in
+            let owner = try await self.person(f, "Lino")
+            let p = try f.project.requireID()
+            let sharing = try ProjectSharing(project: f.project); sharing.ownerID = try owner.requireID()
+            try await sharing.save(on: f.test.app.db)
+            try await ProjectGrant(projectID: p, principalType: "person", principalID: f.user.requireID(), role: .read).save(on: f.test.app.db)
+            let texts = try await self.texts(f, "set_project_grant", ["projectID": p.uuidString, "principalType": "person", "principalID": try owner.requireID().uuidString, "role": "read"], access)
+            XCTAssertEqual(texts, ["Forbidden", "Dafür brauchst du Verwalten. Du hast Lesen. Lino verwaltet das Projekt."])
+        }
+    }
+
+    func testMissingScopeNamesTheScope() async throws {
+        try await fixture(scope: "projects:read tasks:read") { f, access in
+            let texts = try await self.texts(f, "list_project_grants", ["projectID": try f.project.requireID().uuidString], access)
+            XCTAssertEqual(texts, ["insufficient_scope", "Dieser Verbindung fehlt das Recht „sharing:read“. Ändern kann das die Person, die sie verbunden hat: in Todolino unter „Einstellungen“."])
+        }
+    }
+
+    func testReadableButUnsharedProjectSaysSo() async throws {
+        try await fixture { f, access in
+            let hidden = try f.other.requireID().uuidString
+            let texts = try await self.texts(f, "list_project_grants", ["projectID": hidden], access)
+            XCTAssertEqual(texts, ["not_found", "Dieses Projekt ist für diese Verbindung nicht freigegeben. Ändern kann das die Person, die sie verbunden hat: in Todolino unter „Für dich“ oder „Einstellungen“."])
+            let unknown = try await self.texts(f, "list_project_grants", ["projectID": UUID().uuidString], access)
+            XCTAssertEqual(unknown, ["not_found"])
+        }
+    }
+
+    private func texts(_ f: OAuthFixture, _ name: String, _ args: [String: Any], _ access: String) async throws -> [String] {
+        let r = try await f.rpc("tools/call", ["name": name, "arguments": args], access: access)
+        let result = try XCTUnwrap(r.body?["result"] as? [String: Any], String(describing: r.body))
+        return (result["content"] as? [[String: Any]])?.compactMap { $0["text"] as? String } ?? []
+    }
+
     func testSetGrantDirectForOwnTeamAndColleagueAndReplacesRole() async throws {
         try await fixture { f, access in
             let pid = try f.project.requireID().uuidString

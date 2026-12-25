@@ -182,7 +182,7 @@ struct SharingController: RouteCollection {
         let input = try req.content.decode(OwnerInput.self), pid = try id(req)
         return try await write(req) { access in
             let project = try await ProjectAccess(user: access.user, db: access.db).project(pid)
-            guard try await access.visibility(project).canTransferOwnership else { throw Abort(.forbidden) }
+            guard try await access.visibility(project).canTransferOwnership else { throw try await Denial.ownerOnlyDeletion(project, on: access.db) }
             guard project.version == input.version else { throw Abort(.conflict, reason: "version_conflict") }
             try await access.validatePrincipal(type: input.ownerType, id: input.ownerID)
             if input.ownerType == "team" { _ = try await access.requireTeam(input.ownerID, admin: true) }
