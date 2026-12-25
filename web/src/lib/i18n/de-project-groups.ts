@@ -72,5 +72,6 @@ export const deProjectGroups = {
 	'newProjectAccess.title': 'Freigeben für',
 	'newProjectAccess.hint': 'Diese Verbindungen sehen das Projekt sofort. Beim nächsten Projekt ist deine Wahl wieder vorbelegt.',
 	'newProjectAccess.brain': 'mit Brain-Vollmacht',
-	'newProjectAccess.automatic': 'bekommt neue Projekte automatisch'
+	'newProjectAccess.automatic': 'bekommt neue Projekte automatisch',
+	'newProjectAccess.mandateOnly': 'bekommt das Projekt automatisch, der Haken gilt nur für die Brain-Vollmacht'
 } as const;

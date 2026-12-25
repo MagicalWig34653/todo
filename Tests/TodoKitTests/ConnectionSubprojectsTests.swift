@@ -417,6 +417,24 @@ final class ConnectionSubprojectsTests: XCTestCase {
         }
     }
 
+    /// Second security review: the connection of another person who shares the tree is protected as well.
+    func testAnAgentCannotWidenAnotherPersonsConnection() async throws {
+        try await run { e in
+            let ben = User(displayName: "Ben", isAdmin: false); try await ben.save(on: e.db)
+            let benID = try ben.requireID()
+            for id in [e.root, e.unrelated] { try await ProjectGrant(projectID: id, principalType: "person", principalID: benID, role: .read).save(on: e.db) }
+            let theirs = OAuthGrant(userID: benID, clientID: try XCTUnwrap(UUID(uuidString: e.f.clientID)), resource: "r", scopes: ["projects:read"], projects: [e.root], name: "Ben")
+            try await theirs.save(on: e.db)
+            let resolver = ProjectSelectionResolver(userID: benID, db: e.db)
+            var rule = SelectionRule(); rule.subtreeProjectIDs = [e.root]; rule.subtreesDecided = true
+            try await resolver.store(rule, of: theirs.requireID())
+            try await choose(e, [e.root, e.unrelated], subtrees: [])
+            let r = try await call(e, "move_project", ["projectID": e.unrelated.uuidString, "version": 1, "parentID": e.root.uuidString])
+            XCTAssertTrue(r.isError)
+            XCTAssertEqual(r.text, "move_widens_access")
+        }
+    }
+
     private func mandatedGrant(_ e: Env) async throws -> UUID {
         let mandate = try await BrainMandate.query(on: e.db).first()
         return try XCTUnwrap(mandate).grantID

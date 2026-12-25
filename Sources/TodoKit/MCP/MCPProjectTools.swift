@@ -6,7 +6,7 @@ import Vapor
 extension MCPController {
     static let projectTools: [Tool] = [
         Tool(name: "move_project", scope: "projects:write",
-             description: "Move a project in the project tree: below another project (parentID) or to the top level (parentID null). Needs manage rights on the project and on the target; both must be in this connection's grant. A move below the project itself or one of its sub-projects fails with project_cycle. A move that would give a connection projects it does not have yet (its person included the sub-projects of the target) fails with move_widens_access; the person can move the project in the app. Pass the project's current version.",
+             description: "Move a project in the project tree: below another project (parentID) or to the top level (parentID null). Needs manage rights on the project and on the target; both must be in this connection's grant. A move below the project itself or one of its sub-projects fails with project_cycle. A move that would give any connection projects it does not have yet (a person included the sub-projects of the target) fails with move_widens_access; the person can move the project in the app. Pass the project's current version.",
              properties: ["projectID": Schema.uuid("Project to move."), "version": versionField,
                           "parentID": Schema.nullable("string", "New parent project id, or null for the top level.")],
              required: ["projectID", "version", "parentID"]),
@@ -94,10 +94,9 @@ extension MCPController {
             let request = parent == nil ? body : UpdateProjectRequest(version: version, name: nil, parentID: .some(parent), moveToRoot: nil)
             let dto = try await db.transaction { tx in
                 try await lockSharingGraph(on: tx)
-                let userID = try user.requireID()
-                let before = try await SubtreeReach.snapshot(userID: userID, on: tx)
+                let before = try await SubtreeReach.snapshot(on: tx)
                 let moved = try await PlanningOperations.updateProject(user: user, db: tx, id: projectID, body: request)
-                try await SubtreeReach.requireNotWidened(since: before, userID: userID, on: tx)
+                try await SubtreeReach.requireNotWidened(since: before, on: tx)
                 return moved
             }
             return .object(["id": .string(dto.id.uuidString), "name": .string(dto.name), "version": .number(Double(dto.version)),

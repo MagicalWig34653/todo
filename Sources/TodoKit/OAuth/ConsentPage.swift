@@ -287,6 +287,8 @@ enum ConsentPage {
       const picked = () => d.projects.filter(p => chosen.has(key(p.id))).map(p => p.id);
       const summary = el('p', '', root, 'card summary'); summary.id = 'summary'; summary.setAttribute('aria-live', 'polite');
       const bar = el('div', '', root, 'bar');
+      const no = el('button', 'Ablehnen', bar, 'btn secondary'); no.type = 'button';
+      const ok = el('button', 'Erlauben', bar, 'btn primary'); ok.type = 'button';
       const effective = el('p', '', pc, 'effective'); effective.id = 'effective'; effective.setAttribute('aria-live', 'polite');
       const checked = (list) => list.filter(b => b.checked).map(b => b.value);
       function rule() {
@@ -336,10 +338,11 @@ enum ConsentPage {
           (d.scopes.includes('projects:write') ? ' Projekte, die diese Verbindung selbst anlegt, kommen dazu.' : '');
         return d.scopes.includes('projects:write') ? 'Darf nur in Projekten arbeiten, die diese Verbindung selbst anlegt.' : 'Noch kein Projekt gewählt.';
       }
-      let asked = 0, blocked = false;
+      let asked = 0;
       async function preview() {
         const mine = ++asked, r = rule();
-        blocked = false;
+        // Only a choice the server has checked and the sentence names can be allowed.
+        ok.disabled = true;
         const byRule = r.mode === 'all_except' || r.groupIDs.length > 0 || exProjects.wrap.hidden === false;
         showLost(null);
         summary.textContent = 'Die Auswahl wird geprüft …';
@@ -357,6 +360,7 @@ enum ConsentPage {
         if (out.agentCreatedProjectIDs.length) text += ' Nicht enthalten, weil von einem Agenten angelegt oder dir übertragen: ' + out.agentCreatedProjectIDs.map(label).join(', ') + '.';
         effective.textContent = byRule ? text : '';
         summary.textContent = summarize(out.projectIDs);
+        ok.disabled = false;
         showLost(out.projectIDs);
       }
       function update() {
@@ -379,7 +383,8 @@ enum ConsentPage {
         hint.hidden = !all && !grouped;
         hint.textContent = all ? 'Gilt für alle Projekte, die dir gehören, und für Teamprojekte, die du verwaltest, auch für künftige. Ausschlüsse gewinnen immer.' : 'Neue Projekte dieser Gruppen kommen automatisch dazu.';
         count.textContent = boxes.filter(b => b.checked).length + ' von ' + boxes.length + ' Projekten ausgewählt';
-        preview().catch(() => { blocked = true; effective.textContent = ''; summary.textContent = 'Die Auswahl konnte nicht geprüft werden. Lade die Seite neu, bevor du erlaubst.'; });
+        const mine = asked + 1;
+        preview().catch(() => { if (mine !== asked) return; effective.textContent = ''; summary.textContent = 'Die Auswahl konnte nicht geprüft werden. Lade die Seite neu, bevor du erlaubst.'; });
       }
       if (take) {
         const fresh = nameInput.value;
@@ -414,10 +419,7 @@ enum ConsentPage {
       }
       update();
 
-      const no = el('button', 'Ablehnen', bar, 'btn secondary'); no.type = 'button';
-      const ok = el('button', 'Erlauben', bar, 'btn primary'); ok.type = 'button';
       async function send(approve) {
-        if (approve && blocked) { msg.textContent = 'Die Auswahl konnte nicht geprüft werden. Lade die Seite neu.'; return; }
         const ids = picked();
         const selection = rule();
         if (approve && ids.length === 0 && selection.mode === 'selected' && !selection.groupIDs.length && !d.scopes.includes('projects:write')) { msg.textContent = 'Bitte mindestens ein Projekt oder eine Gruppe wählen.'; return; }

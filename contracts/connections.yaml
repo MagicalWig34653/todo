@@ -239,6 +239,10 @@ x-project-selection:
     Haken dann vor, er gilt erst nach dem Speichern. Ist subtreesDecided true, zählt all_except auch Teamprojekte mit, die die Person verwaltet.
     move_project (MCP) verweigert mit 403 move_widens_access, wenn das Verschieben einer Verbindung der Person bestehende Projekte zuspielen würde.
     Vollmachten (/v1/settings/brain-mandate) kennen den Haken nicht: subtreeProjectIDs dort 400 invalid_selection, Bedeutung unverändert.
+  brain-change: >-
+    Seit 1.17.0: brain_change (GET /oauth/grants) nennt subtree_project_ids, die Projekte, deren Unterprojekte mit der Änderung dazukamen;
+    Protokolleinträge (/v1/settings/brain-mandate/audit) tragen dafür withSubprojects true. Rückgängig nimmt nur den Haken und die Ausschlüsse
+    dieser Änderung zurück, nicht die eigene Wahl der Person.
   not-released: >-
     Seit 1.17.0: Nennt ein MCP-Aufruf mit projectID, parentID, taskID oder id ein Projekt, das die Person lesen kann, die Verbindung aber nicht
     hat, ist der Fehlertext JSON {error: project_not_released, noticeSent, message} statt not_found. noticeSent sagt, ob ein offener Hinweis

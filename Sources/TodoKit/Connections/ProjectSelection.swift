@@ -351,23 +351,29 @@ struct ProjectSelectionResolver {
 /// Security review of card BBD9F607: moving a project below a ticked one brings it into that connection. The person may do that,
 /// an agent may not: it would hand itself or another connection existing projects nobody released.
 enum SubtreeReach {
-    /// What every living connection of the person that has ticks reaches now. The caller holds the sharing graph lock.
-    static func snapshot(userID: UUID, on db: any Database) async throws -> [UUID: Set<UUID>] {
-        let grants = try await OAuthGrant.query(on: db).filter(\.$userID == userID).filter(\.$revoked == false).filter(\.$runID == nil).all()
-        var resolver = ProjectSelectionResolver(userID: userID, db: db)
+    /// What every connection with ticks reaches now, those of other people sharing the tree included, and ended ones, which a new
+    /// sign-in could bring back. The caller holds the sharing graph lock.
+    static func snapshot(on db: any Database) async throws -> [UUID: Set<UUID>] {
+        let ticked = try await ProjectSelectionRow.query(on: db).filter(\.$subtreeProjectIDs != .null).all().filter { !$0.rule.subtreeProjectIDs.isEmpty }
+        guard !ticked.isEmpty else { return [:] }
+        let grants = try await OAuthGrant.query(on: db).filter(\.$id ~~ ticked.compactMap(\.id)).all()
+        let rules = Dictionary(uniqueKeysWithValues: ticked.compactMap { row in row.id.map { ($0, row.rule) } })
         var out: [UUID: Set<UUID>] = [:]
-        for grant in grants {
-            let id = try grant.requireID()
-            guard let rule = try await resolver.rule(of: id), !rule.subtreeProjectIDs.isEmpty else { continue }
-            out[id] = Set(try await resolver.resolve(explicit: grant.explicitProjects, rule: rule))
+        for (userID, own) in Dictionary(grouping: grants, by: \.userID) {
+            // One per person: it keeps that person's sharing graph.
+            var resolver = ProjectSelectionResolver(userID: userID, db: db)
+            for grant in own {
+                let id = try grant.requireID()
+                out[id] = Set(try await resolver.resolve(explicit: grant.explicitProjects, rule: rules[id]))
+            }
         }
         return out
     }
 
     /// 403 `move_widens_access` when a connection reaches more than before.
-    static func requireNotWidened(since before: [UUID: Set<UUID>], userID: UUID, on db: any Database) async throws {
+    static func requireNotWidened(since before: [UUID: Set<UUID>], on db: any Database) async throws {
         guard !before.isEmpty else { return }
-        for (id, reach) in try await snapshot(userID: userID, on: db) where !reach.isSubset(of: before[id] ?? []) {
+        for (id, reach) in try await snapshot(on: db) where !reach.isSubset(of: before[id] ?? []) {
             throw Abort(.forbidden, reason: "move_widens_access")
         }
     }
@@ -447,18 +453,15 @@ extension OAuthGrant {
         return true
     }
 
-    /// Takes the tick "with sub-projects" off a project that stays chosen (undo of a change by the brain). Exclusions that only
-    /// said "not this sub-project" go with it, unless a group or "all" still needs them.
-    func untick(_ projectID: UUID, on db: any Database) async throws {
-        var resolver = ProjectSelectionResolver(userID: userID, db: db, locking: true)
+    /// Undo of a tick the brain set: the tick and the exclusions of that change go, and the project itself unless the person had
+    /// chosen it (a new one is excluded by the caller afterwards, like every added project).
+    func untick(_ projectID: UUID, undoing tick: BrainConnectionUndo.Tick, on db: any Database) async throws {
+        let resolver = ProjectSelectionResolver(userID: userID, db: db, locking: true)
         let id = try requireID()
-        guard var rule = try await resolver.rule(of: id), rule.subtreeProjectIDs.contains(projectID) else { return }
-        let below = try await resolver.descendants(of: [projectID], without: [])
+        guard var rule = try await resolver.rule(of: id) else { return }
         rule.subtreeProjectIDs.removeAll { $0 == projectID }
-        if rule.mode == SelectionRule.selected, rule.groupIDs.isEmpty {
-            let kept = try await resolver.descendants(of: Set(rule.subtreeProjectIDs).intersection(explicitProjects), without: [])
-            rule.excludedProjectIDs.removeAll { below.contains($0) && !kept.contains($0) }
-        }
+        rule.excludedProjectIDs.removeAll(where: tick.leftOut.contains)
+        if tick.had == .reached { explicitProjects.removeAll { $0 == projectID }; try await save(on: db) }
         try await resolver.store(rule, of: id)
         try await resolveProjects(on: db, locking: true)
     }

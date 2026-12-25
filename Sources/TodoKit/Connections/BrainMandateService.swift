@@ -69,6 +69,8 @@ struct BrainAuditDTO: Content {
     var noProject = false
     /// `connection.renewed` / `connection.created`: scopes the change added.
     var addedScopes: [String]?
+    /// `connection.project_added`: the sub-projects of this project, later ones too, belong to the change (ADR 0054).
+    var withSubprojects: Bool?
     var undoneAt: Date?
     var undoable = false
     /// Creation date of the changed connection; tells two connections with the same name apart.
@@ -77,7 +79,7 @@ struct BrainAuditDTO: Content {
     var undoUntil: Date?
 
     private enum Keys: String, CodingKey {
-        case id, kind, taskID, projectID, subjectID, grantID, quote, note, createdAt, subjectName, projectName, addedScopes, undoneAt, undoable
+        case id, kind, taskID, projectID, subjectID, grantID, quote, note, createdAt, subjectName, projectName, addedScopes, withSubprojects, undoneAt, undoable
         case subjectCreatedAt, undoUntil
     }
     func encode(to encoder: any Encoder) throws {
@@ -87,7 +89,7 @@ struct BrainAuditDTO: Content {
         try c.encode(quote, forKey: .quote); try c.encodeIfPresent(note, forKey: .note); try c.encodeIfPresent(createdAt, forKey: .createdAt)
         try c.encodeIfPresent(subjectName, forKey: .subjectName)
         if noProject { try c.encodeNil(forKey: .projectName) } else { try c.encodeIfPresent(projectName, forKey: .projectName) }
-        try c.encodeIfPresent(addedScopes, forKey: .addedScopes)
+        try c.encodeIfPresent(addedScopes, forKey: .addedScopes); try c.encodeIfPresent(withSubprojects, forKey: .withSubprojects)
         if let undoneAt { try c.encode(undoneAt, forKey: .undoneAt) } else { try c.encodeNil(forKey: .undoneAt) }
         try c.encode(undoable, forKey: .undoable)
         try c.encodeIfPresent(subjectCreatedAt, forKey: .subjectCreatedAt); try c.encodeIfPresent(undoUntil, forKey: .undoUntil)
@@ -101,7 +103,7 @@ struct BrainAuditDTO: Content {
         createdAt = try c.decodeIfPresent(Date.self, forKey: .createdAt)
         subjectName = try c.decodeIfPresent(String.self, forKey: .subjectName); projectName = try c.decodeIfPresent(String.self, forKey: .projectName)
         addedScopes = try c.decodeIfPresent([String].self, forKey: .addedScopes); undoneAt = try c.decodeIfPresent(Date.self, forKey: .undoneAt)
-        undoable = try c.decodeIfPresent(Bool.self, forKey: .undoable) ?? false
+        undoable = try c.decodeIfPresent(Bool.self, forKey: .undoable) ?? false; withSubprojects = try c.decodeIfPresent(Bool.self, forKey: .withSubprojects)
         subjectCreatedAt = try c.decodeIfPresent(Date.self, forKey: .subjectCreatedAt); undoUntil = try c.decodeIfPresent(Date.self, forKey: .undoUntil)
     }
 
@@ -120,6 +122,7 @@ struct BrainAuditDTO: Content {
         if a.kind.hasPrefix("mandate.deletions_") { noProject = true }
         // A rejected request keeps the requested name in `detail`; every other kind keeps the added scopes there.
         if a.kind == "connection.request_rejected" { subjectName = a.detail }
+        else if BrainConnectionUndo.Tick(a.detail) != nil { withSubprojects = true }
         else if a.detail != nil { addedScopes = BrainConnectionUndo.scopes(of: [a]).sorted() }
     }
 }

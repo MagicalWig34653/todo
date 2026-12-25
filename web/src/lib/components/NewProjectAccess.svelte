@@ -18,7 +18,7 @@
 				<span class="flex min-w-0 flex-col">
 					<span class="break-words">{c.name}</span>
 					{#if c.brain || c.automatic}
-						<span class="text-muted-foreground text-xs">{[c.brain && t('newProjectAccess.brain'), c.automatic && t('newProjectAccess.automatic')].filter(Boolean).join(' · ')}</span>
+						<span class="text-muted-foreground text-xs">{c.brain && c.automatic ? t('newProjectAccess.mandateOnly') : t(c.brain ? 'newProjectAccess.brain' : 'newProjectAccess.automatic')}</span>
 					{/if}
 				</span>
 			</label>
