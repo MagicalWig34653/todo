@@ -252,7 +252,6 @@
 						projectID={r.projectID}
 						reviewerID={r.reviewerID}
 						assigneeName={r.assigneeName}
-						runner={!!r.agentJobID}
 						context={t('cc.question.in', { task: r.taskTitle ?? '', project: r.projectName ?? '' })}
 						onopen={() => onopen(r.taskID, r.taskTitle ?? '')}
 						ondecided={onrefresh}

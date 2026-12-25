@@ -3,7 +3,7 @@ import Vapor
 
 /// Batch 7 (docs/MCP-PARITAET.md): review history, progress notes, local runner jobs and devices.
 /// Same domain code as REST (`WorkflowService.reviews`, `AgentController.jobPage/devices`, `AgentService.release/humanTransition`).
-/// Runner execution is an owner capability (`ProjectAccess.startAgent`) and needs its own scopes `runs:read`/`runs:write`.
+/// Seeing runs follows the read role (ADR 0055); runner execution is an owner capability (`ProjectAccess.startAgent`) and needs its own scopes `runs:read`/`runs:write`.
 /// Pairing and new bindings stay in the PWA.
 extension MCPController {
     static let reviewStates = ["pending", "accepted", "changes_requested", "withdrawn", "all"]
@@ -20,7 +20,7 @@ extension MCPController {
                           "limit": Schema.integer("Maximum number of notes, 1 to 100 (default 50).", min: 1, max: 100)],
              required: ["taskID"]),
         Tool(name: "list_agent_jobs", scope: "runs:read",
-             description: "List local runner jobs (Claude Code on a paired Mac) of projects you own and that are in this connection's grant, newest first: state, mode, progress, task title, project name. Needs owner rights.",
+             description: "List local runner jobs (Claude Code on a paired Mac) of every project you can read in this connection's grant, newest first: state, mode, progress, task title, project name. Seeing runs needs the read role; starting and stopping need owner rights.",
              properties: ["projectID": Schema.uuid("Optional project id."),
                           "status": Schema.string("Optional job state filter.", values: AgentJobPage.states.sorted()),
                           "limit": Schema.integer("Maximum number of jobs, 1 to 100 (default 50).", min: 1, max: 100)]),

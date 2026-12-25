@@ -98,7 +98,7 @@ final class SharingTests: XCTestCase {
             XCTAssertEqual(edit.status, editable ? .ok : .forbidden, role)
             if editable { version += 1 }
             let grants = try await t.json(.GET, "/v1/projects/\(pid)/grants", token: guest.token)
-            XCTAssertEqual(grants.status, manageable ? .ok : .forbidden, role)
+            XCTAssertEqual(grants.status, .ok, role)  // Who has access is visible from the read role on (ADR 0055).
             let deletion = try await t.json(.DELETE, "/v1/projects/\(pid)", token: guest.token)
             XCTAssertEqual(deletion.status, .forbidden, role)
             let taskDeletion = try await t.json(.DELETE, "/v1/tasks/\(taskID)", token: guest.token)

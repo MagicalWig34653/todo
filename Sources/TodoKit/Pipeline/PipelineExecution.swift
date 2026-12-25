@@ -379,11 +379,8 @@ enum PipelineExecution {
         if job == nil, execution.state == ExecutionState.completed {
             job = try await AgentJob.query(on: db).filter(\.$pipelineExecutionID == id).filter(\.$state == "awaiting_review").first()
         }
-        // The progress text of a runner is for those who may run agents.
-        var progress: String?
-        if let job, !job.progress.isEmpty, try await canStart(viewer, projectID: execution.projectID, on: db) {
-            progress = SecretFilter.redactLong(job.progress)
-        }
+        // For everybody who may read the card (ADR 0055), without secrets.
+        let progress = job.flatMap { $0.progress.isEmpty ? nil : SecretFilter.redactLong($0.progress) }
         return PipelineExecutionDTO(id: id, state: execution.state, reason: execution.reason, step: execution.step,
             bindingID: execution.bindingID, bindingLabel: binding?.label ?? "", deviceLabel: device?.label ?? "",
             runnerSupportsPipeline: device?.pipelineSeenAt != nil, jobID: job?.id, jobState: job?.state, jobProgress: progress,

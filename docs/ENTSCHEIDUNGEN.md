@@ -1658,7 +1658,11 @@ Die Fortschrittsstriche standen unten in „Details“ und am Handy hinter „We
 ## 25.12.2026: Papierkorb für Karten (Karte 837D3736, f-92e0f662)
 
 - Löschen ab „Bearbeiten“, 30 Tage wiederherstellbar, Agenten weiter nur mit Bestätigung. Regeln und Gründe: [ADR 0054](adr/0054-papierkorb-fuer-karten.md).
-- Offen an der Karte: Rückfragen/Reviews nach Projektrolle (4.7), Läufe ab „Lesen“ (4.3), „Wer hat Zugriff“ ab „Lesen“ (4.2/4.9), Deploy-Ziel für Verbindungen (4.9).
+
+## 25.12.2026: Mehr sehen ab „Lesen“ (Karte 837D3736, f-28a92c53)
+
+- Läufe, Pipeline und „Wer hat Zugriff“ ab „Lesen“; Rückfragen aus Läufen ab „Kommentieren“, Reviews ab „Bearbeiten“; Verbindungen sehen das Deploy-Ziel wie ihre Person, nie Passwort oder Schlüssel. Regeln und Gründe: [ADR 0055](adr/0055-sichtbarkeit-ab-lesen.md).
+- Starten und Stoppen von Läufen ist hier nicht geändert (Karte 4F2C1AE5).
 
 ## 24.12.2026: Profilbild statt Kürzel (Karte B03E21B4, f-8076294d)
 

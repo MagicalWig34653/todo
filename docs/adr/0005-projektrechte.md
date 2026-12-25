@@ -12,7 +12,11 @@ Die zentrale Prüfung `ProjectAccess` verwendet `SharingAccess`. Kontoadministra
 | Kommentare schreiben (späterer Schnitt) | nein | ja | ja | ja | ja |
 | Aufgaben erstellen, bearbeiten, verschieben | nein | nein | ja | ja | ja |
 | Projekt ändern, verschieben, Unterprojekt erstellen | nein | nein | nein | ja | ja |
-| Direkte Freigaben lesen/ändern, Vererbung ändern | nein | nein | nein | ja | ja |
+| Freigaben und Verbindungen des Projekts sehen ([ADR 0055](0055-sichtbarkeit-ab-lesen.md)) | ja | ja | ja | ja | ja |
+| Direkte Freigaben ändern, Vererbung ändern | nein | nein | nein | ja | ja |
+| Agentenläufe und Pipeline mit Fortschritt sehen (ADR 0055) | ja | ja | ja | ja | ja |
+| Rückfrage eines Laufs beantworten (ADR 0055) | nein | ja | ja | ja | ja |
+| Ergebnis eines Laufs entscheiden, Fragen und Reviews übergeben (ADR 0055) | nein | nein | ja | ja | ja |
 | Aufgaben in den Papierkorb, wiederherstellen ([ADR 0054](0054-papierkorb-fuer-karten.md)) | nein | nein | ja | ja | ja |
 | Eigentümer wechseln, Projekt löschen | nein | nein | nein | nein | ja |
 | Team verwalten | nein | nein | nein | nein | nur aktive Teamadministration |

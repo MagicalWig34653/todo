@@ -463,14 +463,13 @@ struct CommandCenterService: Sendable {
         for task in try await batched(Array(outside), { try await TodoTask.query(on: db).filter(\.$id ~~ $0).all() }) { prerequisiteStatus[try task.requireID()] = task.status }
         let columnByID = Dictionary(uniqueKeysWithValues: columns.map { ($0.id!, $0) })
 
-        // Runner jobs: visible to the project owner only (like GET /v1/agents/jobs/:id).
-        let ownedProjects = scope.projects.filter { $0.value.ownerID == user.id }.map(\.key)
+        // Runner jobs: for everybody who may read the project (like GET /v1/agents/jobs/:id).
         var activeJob: [UUID: AgentJob] = [:]
         var activeRun: [UUID: AgentRun] = [:]
         var checkpoint: [UUID: AgentCheckpoint] = [:]
-        if !ownedProjects.isEmpty {
+        if !projectIDs.isEmpty {
             let active = ["queued", "claimed", "running", "waiting_for_answer", "awaiting_review"]
-            let jobs = try await AgentJob.query(on: db).filter(\.$projectID ~~ ownedProjects).filter(\.$state ~~ active).all()
+            let jobs = try await AgentJob.query(on: db).filter(\.$projectID ~~ projectIDs).filter(\.$state ~~ active).all()
                 .filter { byID[$0.taskID] != nil }
             for job in jobs { activeJob[job.taskID] = job }
             let runs = try await batched(jobs.map { $0.id! }, { try await AgentRun.query(on: db).filter(\.$jobID ~~ $0).filter(\.$endedAt == .null).all() })
@@ -582,8 +581,8 @@ struct CommandCenterService: Sendable {
             guard wf?.claimedByID != nil || job != nil else { return nil }
             let run = job.flatMap { activeRun[$0.id!] }
             return CardAgent(claimedLabel: wf?.claimedLabel, claimedAt: wf?.claimedAt, jobID: job?.id, jobState: job?.state,
-                jobProgress: job.flatMap { $0.progress.isEmpty ? nil : $0.progress }, runID: run?.id,
-                checkpointNextStep: run.flatMap { checkpoint[$0.id!]?.nextStep })
+                jobProgress: job.flatMap { $0.progress.isEmpty ? nil : SecretFilter.redactLong($0.progress) }, runID: run?.id,
+                checkpointNextStep: run.flatMap { checkpoint[$0.id!]?.nextStep }.map(SecretFilter.redactLong))
         }
         func latestUpdate(_ id: UUID, agent: CardAgent?) -> CardUpdate? {
             let label = states[id]?.wf?.claimedLabel

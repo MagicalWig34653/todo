@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Todolino Agentenaufträge und Runner-API
-  version: 1.3.0
+  version: 1.4.0
   description: Serververtrag gemäß ADR 0008 (1.1.0 - capabilities, disabledCapabilities, lastSeenAt am Gerät, ADR 0030; 1.2.0 - ADR 0033 Stufe C: Freigabe über MCP start_agent_job mit releaseID und origin manual|scheduler, Job-Ereignis released trägt bei origin scheduler detail {origin, catchup, delayMinutes, plannedAt}; die Freigabe löscht autoStart der Karte und setzt bei scheduler autoStartedAt; die REST-Freigabe bleibt unverändert und kennt nur origin manual). Menschliche Sitzungen und Geräte-Token
     sind getrennt. Keine automatischen Wiederholungen lokaler Coding-Läufe. Listen
     sind zunächst vollständig ohne Cursor; Skalierung und Aufbewahrung sind Folgearbeit.
@@ -11,6 +11,10 @@ info:
     task_changed; neuerer Plan 409 plan_changed; der Auftrag ist dann cancelled), taskRevision wird aktualisiert. submit eines
     Pipeline-Auftrags verlangt outcome (400 outcome_required) und beim Planer mit passed plan (400 plan_required). hold
     setzt den Fortschritt eines wartenden Auftrags. Alte Runner und manuelle Aufträge unverändert.'
+  x-visibility: '1.4.0 (Karte 837D3736, ADR 0055, Verhalten geändert, keine neuen Felder): Liste und Auftrag ab Rolle read. Antwort auf eine
+    Rückfrage ab comment, Entscheidung über das Ergebnis ab edit (benannte Person: nur sie oder manage). Freigeben, stoppen und
+    fortsetzen bleiben beim Projekteigentümer. Umfang, Fortschritt und Ergebnis laufen für Menschen und MCP durch den Secrets-Filter;
+    nur der Runner selbst erhält den Umfang unverändert.'
 paths:
   /v1/agents/devices:
     get:
@@ -182,12 +186,12 @@ paths:
         desselben Repositorys auf demselben Gerät. Keine Pfade übertragen.
   /v1/agents/jobs:
     get:
-      summary: Agentenaufträge der eigenen Projekte auflisten (neueste zuerst)
+      summary: Agentenaufträge der lesbaren Projekte auflisten (neueste zuerst)
       operationId: get_agents_jobs
       security:
       - humanSession: []
-      description: 'Agentenausführung bleibt Eigentümerfähigkeit: gelistet werden nur Aufträge in Projekten, die dem Konto
-        gehören; projectID eines fremden, aber sichtbaren Projekts ergibt 403, eines unsichtbaren/unbekannten 404.
+      description: 'Ab Rolle read: gelistet werden Aufträge aller Projekte, die das Konto sehen darf; ein unsichtbares oder
+        unbekanntes Projekt ergibt 404. Starten und stoppen bleibt Eigentümerfähigkeit.
         Sortierung nach Freigabezeitpunkt (Ereignis released) absteigend, dann id. Blättern mit nextCursor als before.'
       parameters:
       - {name: projectID, in: query, required: false, schema: {type: string, format: uuid}}
@@ -212,8 +216,6 @@ paths:
           $ref: '#/components/responses/Error400'
         '401':
           $ref: '#/components/responses/Error401'
-        '403':
-          description: Projekt sichtbar, aber nicht Eigentümer
         '404':
           $ref: '#/components/responses/Error404'
     post:

@@ -1,7 +1,7 @@
 import { can, roleOf } from './access.js';
 import { api, type Project, type ProjectGrant } from './api.js';
 
-/** Upper bound of per-project grant requests for overviews (grants are only readable with the manage role, one call per project). */
+/** Upper bound of per-project grant requests for overviews (one call per project). */
 export const MAX_GRANT_LOOKUPS = 40;
 
 /** Direct grants of every project the viewer may manage; unreadable or failing projects are skipped. */

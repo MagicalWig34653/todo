@@ -315,7 +315,7 @@ components:
         runnerSupportsPipeline: {type: boolean, description: Das Gerät hat schon einmal mit pipeline=1 angefragt}
         jobID: {type: string, format: uuid, description: Offener Auftrag; bei completed der Auftrag mit wartendem Review}
         jobState: {type: string}
-        jobProgress: {type: string, description: Fortschritt bzw. Kontingent-Bremse; nur für Betrachter mit Startrecht}
+        jobProgress: {type: string, description: Fortschritt bzw. Kontingent-Bremse; für alle mit Leserecht am Projekt; Geheimnisse gefiltert (ADR 0055)}
         createdAt: {type: string, format: date-time}
         updatedAt: {type: string, format: date-time}
     Plan:

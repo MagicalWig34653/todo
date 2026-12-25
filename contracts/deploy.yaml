@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Todolino Deploy-Ziele (SFTP, FTP, FTPS) – Phase 1a bis 3 (Schreiben nur auf Test-Ziele, nur nach Freigabe)
-  version: 1.26.0
+  version: 1.27.0
   description: |
     Karte 354ADE12, ADR 0039, Konzept im Orchestrator docs/konzept-deploy-sftp.md (Abschnitt 8 vor 1–7).
 
@@ -28,8 +28,8 @@ info:
     Rechte: Ziele anlegen, ändern, löschen und den SFTP-Host-Schlüssel bestätigen nur Personen (Sitzung; OAuth-Zugriffstoken = 401)
     mit der Rolle manage am Projekt. Lesen: read. Deploy-Recht (1.13.0): Verbindungstest, Abgleich, Freigeben, Ablehnen, Hochladen, Holen,
     Löschen und Rückweg verlangen edit (Rolle „Bearbeiten“), nicht mehr manage; Ziel, Zugangsdaten und Host-Schlüssel bleiben bei manage. Agenten nutzen MCP (list_deploy_targets,
-    test_deploy_target, compare_deploy_target, Scope projects:read, Projekt im Grant) und sehen nur id, name, stage, protocol,
-    hostKeyConfirmed und Ergebnisse, nie Host, Port, Pfad, Benutzer oder Zugangsdaten.
+    test_deploy_target, compare_deploy_target, Scope projects:read, Projekt im Grant) und sehen seit 1.27.0 (ADR 0055) wie
+    ihre Person id, name, stage, protocol, host, port, basePath, username, hostKeyConfirmed und Ergebnisse, nie Passwort oder Schlüssel.
 
     Zugangsdaten: password oder privateKey (+ optional privateKeyPassphrase) werden mit AES-256-GCM (SETTINGS_ENCRYPTION_KEY,
     Zusatzdaten todolino.deploy.v1:<Ziel-ID>:secret) gespeichert und nie zurückgegeben. Ohne Schlüssel 409 encryption_key_missing.
