@@ -138,7 +138,8 @@ struct CommandCenterRows: Sendable {
     /// `(task, prerequisite)` of every dependency of a card of the scope.
     func dependencies() async throws -> [(task: UUID, prerequisite: UUID)] {
         try await rows("""
-            SELECT d.task_id, d.prerequisite_id FROM planning_dependencies d JOIN tasks t ON t.id = d.task_id WHERE t.project_id IN
+            SELECT d.task_id, d.prerequisite_id FROM planning_dependencies d JOIN tasks t ON t.id = d.task_id
+            JOIN tasks p ON p.id = d.prerequisite_id AND p.deleted_at IS NULL WHERE t.deleted_at IS NULL AND t.project_id IN
             """) { row in (task: try row.value("task_id"), prerequisite: try row.value("prerequisite_id")) }
     }
 

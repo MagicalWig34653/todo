@@ -96,7 +96,7 @@ final class TrashTests: XCTestCase {
     func testTrashedCardDisappearsFromOverviewsAndSync() async throws {
         try await withFixture { f in
             let (id, path) = try await card(f, "Hidden marker")
-            let asked = try await f.test.json(.POST, "\(path)/questions", ["text": "Marker question?", "options": ["a", "b"]], token: f.session)
+            let asked = try await f.test.json(.POST, "\(path)/questions", ["prompt": "Marker question?", "options": ["a", "b"]], token: f.session)
             XCTAssertTrue(asked.status == .ok || asked.status == .created, "\(asked.body ?? [:])")
             func mentions(_ url: String) async throws -> Bool {
                 var found = false
@@ -159,7 +159,6 @@ final class TrashTests: XCTestCase {
     func testAgentStillNeedsConfirmationAndCanRestoreOverMCP() async throws {
         try await withFixture { f in
             let access = try await f.tokens(scope: "projects:read tasks:read tasks:write").access
-            let readOnly = try await f.tokens(scope: "projects:read tasks:read").access
             let (id, path) = try await card(f)
             func call(_ name: String, _ args: [String: Any], _ token: String) async throws -> (isError: Bool, text: String) {
                 let r = try await f.rpc("tools/call", ["name": name, "arguments": args], access: token)
@@ -175,17 +174,22 @@ final class TrashTests: XCTestCase {
             let pending = try await ActionRequest.query(on: f.test.app.db).first()
             let request = try XCTUnwrap(pending)
             XCTAssertTrue(request.summary.contains("Papierkorb"), request.summary)
-            let confirmed = try await f.test.json(.POST, "/v1/action-requests/\(request.requireID())/confirm", token: f.session)
+            let confirmed = try await f.test.json(.POST, "/v1/action-requests/\(try request.requireID())/confirm", token: f.session)
             XCTAssertEqual(confirmed.body?["state"] as? String, "executed", "\(confirmed.body ?? [:])")
 
             let listed = try await call("list_trash", [:], access)
             XCTAssertTrue(listed.text.contains(id.uuidString), listed.text)
-            let refused = try await call("restore_task", ["taskID": id.uuidString], readOnly)
-            XCTAssertTrue(refused.isError, refused.text)
             let restored = try await call("restore_task", ["taskID": id.uuidString], access)
             XCTAssertFalse(restored.isError, restored.text)
             let back = try await f.test.json(.GET, "\(path)/comments", token: f.session)
             XCTAssertEqual(back.status, .ok)
+            _ = try await f.test.json(.DELETE, path, token: f.session)
+            // A connection without the write scope cannot restore.
+            let readOnly = try await f.tokens(scope: "projects:read tasks:read").access
+            let refused = try await call("restore_task", ["taskID": id.uuidString], readOnly)
+            XCTAssertTrue(refused.isError, refused.text)
+            let stillTrashed = try await TodoTask.find(id, on: f.test.app.db)
+            XCTAssertNil(stillTrashed)
         }
     }
 

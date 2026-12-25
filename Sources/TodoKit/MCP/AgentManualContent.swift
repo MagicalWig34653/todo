@@ -387,7 +387,9 @@ All tool arguments are JSON objects; unknown fields are rejected. Ids are UUID s
 | `create_project` | projects:write | Create a project (optionally nested, optionally bound to a repository). |
 | `update_project` | projects:write | Change name, description, colour of a project (needs `version`). |
 | `delete_project` | projects:write | Request deletion of a project (needs the user's confirmation; answers `confirmation_required`). |
-| `delete_task` | tasks:write | Request deletion of a task (needs confirmation). |
+| `delete_task` | tasks:write | Request moving a task to the trash (needs confirmation; restorable for 30 days). |
+| `list_trash` | tasks:read | Deleted tasks that can still be restored. |
+| `restore_task` | tasks:write | Restore a deleted task from the trash. |
 | `transfer_project_owner` | projects:write | Request an ownership transfer (needs confirmation). |
 | `list_action_requests` | (none) | Confirmation requests of this connection. |
 | `get_action_request` | (none) | State and result of one confirmation request. |
