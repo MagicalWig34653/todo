@@ -72,7 +72,10 @@ async function scheme(mode: 'light' | 'dark') {
 	// No fade-in running while the picture is taken (a picture in the middle of it looks washed out).
 	await page.emulateMedia({ colorScheme: mode, reducedMotion: 'reduce' });
 	await page.evaluate((m) => localStorage.setItem('todo.theme', m), mode);
-	await page.reload();
+	// Firefox can abort a reload (NS_BINDING_ABORTED) that meets a navigation still on its way: try again.
+	await expect(async () => {
+		await page.reload();
+	}).toPass({ timeout: 15_000 });
 	await expect(view()).toBeVisible();
 	if (mode === 'dark') await expect(page.locator('html')).toHaveClass(/\bdark\b/);
 	else await expect(page.locator('html')).not.toHaveClass(/\bdark\b/);
@@ -427,6 +430,7 @@ test('without a connection the result of Holen names the next step only', async 
 		await page.setViewportSize({ width, height: 900 });
 		await mockServer([pullRequestRule(branchPr), { url: '/handover-connection', method: 'GET', status: 200, json: {} }]);
 		await page.goto(`/project/${project.id}/deploy`);
+		await expect(view()).toBeVisible();
 		await scheme(mode);
 		await row('kontakt.php').getByTestId('deploy-action-skip').click();
 		await row('about.php').getByTestId('deploy-action-fetch').click();
