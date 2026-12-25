@@ -2,12 +2,12 @@
 	import type { SeatsHeader } from '#lib/api.js';
 	import { t } from '#lib/i18n/index.js';
 	import { brainNote } from '#lib/seatsSituation.js';
-	import { ampelInfo, codexLines, freeForBrainText, nextResetText, type SeatCounts, summaryText } from '#lib/seats.js';
+	import { ampelInfo, codexLines, freeForBrainText, nextResetText } from '#lib/seats.js';
 
 	import { Status, type StatusState } from '#lib/components/ui/status/index.js';
 
-	/** Top of the page: quota ampel, accounts free for the Brain, Codex share, next reset, the Brain's note and the seat summary. `ref` follows the server clock. */
-	let { header, counts, ref }: { header: SeatsHeader; counts: SeatCounts; ref: Date } = $props();
+	/** Quota box below the seats: ampel, accounts free for the Brain, Codex share, next reset and the Brain's note. `ref` follows the server clock. */
+	let { header, ref }: { header: SeatsHeader; ref: Date } = $props();
 
 	const ampel = $derived(ampelInfo(header.ampel));
 	const free = $derived(freeForBrainText(header.freeForBrain));
@@ -20,8 +20,8 @@
 	const value = 'text-xl leading-tight font-light tracking-tight [overflow-wrap:anywhere]';
 </script>
 
-<!-- Two boxes per row on the phone, so the seats themselves stay on the first screen. -->
-<section class="mb-6 flex flex-col gap-3" aria-label={t('seats.header')} data-testid="seats-header">
+<!-- Two boxes per row on the phone. -->
+<section class="mb-2 flex flex-col gap-3" aria-label={t('seats.header')} data-testid="seats-header">
 	<dl class={['surface-screen m-[5px] grid grid-cols-2 gap-x-4 gap-y-3 rounded-2xl px-4 py-3.5', reset ? '@3xl:grid-cols-4' : '@3xl:grid-cols-3']}>
 		<div class={cell} data-testid="seats-ampel" data-tone={ampel.tone}>
 			<dt class={label}>{t('seats.ampel')}</dt>
@@ -46,5 +46,4 @@
 		{/if}
 	</dl>
 	{#if note}<p class="surface-well rounded-2xl px-4 py-2.5 text-sm [overflow-wrap:anywhere]" data-testid="seats-note">{note}</p>{/if}
-	<p class="text-sm font-medium" data-testid="seats-summary" aria-label="{t('seats.summaryLabel')}: {summaryText(counts)}">{summaryText(counts)}</p>
 </section>

@@ -1,7 +1,6 @@
 // German strings of the seat overview "Plätze" (contracts/seats.yaml, lib/seats.ts, components/seats/*).
 export const deSeats = {
 	'seats.title': 'Plätze',
-	'seats.hint': 'Welche Plätze belegt, frei oder gesperrt sind.',
 	'seats.hiddenRunning': '{count} weitere belegt, ohne Platzzeile',
 	'seats.loading': 'Plätze werden geladen …',
 	'seats.error': 'Die Plätze konnten nicht geladen werden.',

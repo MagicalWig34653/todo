@@ -248,7 +248,6 @@ describe('one word for the live badge (Abnahme R3, N1)', () => {
 
 describe('texts a member reads have no jargon', () => {
 	const jargon = /Brain|meld(e|est|et)\b/;
-	it('describes the page without "Brain"', () => expect(t('seats.hint')).not.toMatch(jargon));
 	it('explains the empty page without "Brain" or "melden"', () => {
 		expect(t('seats.emptyHint')).not.toMatch(jargon);
 		// Abnahme R2 N5 and R3 N3: names the own seats too, without assuming the reader has agents.

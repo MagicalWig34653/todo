@@ -1,7 +1,6 @@
 // German strings for the page "Jetzt" (contracts/session-status.yaml).
 export const deNow = {
 	'now.title': 'Jetzt',
-	'now.hint': 'Oben die Plätze, darunter was gerade in deinen Projekten passiert: laufende Karten, Sitzungen, offene Fragen und Reviews.',
 	'now.live': 'Live',
 	'now.asOf': 'Stand {time}',
 	'now.loading': 'Wird geladen …',

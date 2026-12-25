@@ -176,7 +176,7 @@ test('the answer for Vaty carries nothing about the project he may not read', as
 test('Vaty sees whose seats these are, the count line and the tiles, but not the head', async () => {
 	await vaty.goto('/seats');
 	await expect(vaty.getByTestId('seats-heading')).toHaveText('Plätze');
-	await expect(view(vaty).getByTestId('explainer')).toHaveText('Plätze von Lino · du siehst sie als Mitglied von Team LAB.');
+	await expect(view(vaty).getByTestId('seats-intro')).toHaveText('Plätze von Lino · du siehst sie als Mitglied von Team LAB.');
 	await expect(vaty.getByTestId('now-live')).toBeVisible();
 	await expect(vaty.getByTestId('seats-last-report')).toHaveText(/^Letzte Meldung (gerade eben|vor \d+ (Sek|Min)\.)$/);
 	await expect(vaty.getByTestId('seats-summary')).toHaveText('2 von 5 Plätzen frei · 2 belegt · 1 gesperrt');
@@ -191,7 +191,7 @@ test('Vaty sees whose seats these are, the count line and the tiles, but not the
 	await expect(vaty.getByTestId('seat-tile')).toHaveCount(5);
 	await expect(tile(vaty, 'sofort')).toHaveCount(0);
 	await expect(vaty.getByTestId('seats-group').nth(0).getByRole('heading', { level: 3 })).toContainText('Claude-Plätze');
-	await expect(vaty.getByTestId('seats-group').nth(1).getByRole('heading', { level: 3 })).toContainText('Codex-Platz');
+	await expect(vaty.getByTestId('seats-group').nth(0).getByRole('heading', { level: 3 })).toContainText('Codex-Platz');
 
 	// Readable project: project, card with link, times and what runs now (Lino 4.12. 14:25, seats.yaml 1.4.0); no tags.
 	const readable = tile(vaty, 'claude-1');
@@ -397,7 +397,7 @@ test('Vaty: a failed refresh keeps the data and drops "Live"', async () => {
 test('Lino sees his capacity and which teams see the seats', async () => {
 	await lino.setViewportSize({ width: 1280, height: 1000 });
 	await lino.goto('/seats');
-	await expect(view(lino).getByTestId('explainer')).toContainText('Welche Plätze belegt, frei oder gesperrt sind');
+	await expect(view(lino).getByTestId('seats-intro')).toHaveCount(0);
 	await expect(lino.getByTestId('seats-visible-to-text')).toHaveText('Sichtbar für: Team LAB (1 Mitglied) · Details nur bei Projekten, die sie lesen dürfen.');
 	await expect(lino.getByTestId('seats-ampel')).toContainText('Gelb');
 	// As before EF38C247: the owner's line counts all his tiles, the instant seat included (Abnahme R2, H1).

@@ -647,6 +647,12 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
 - Entscheidung (Brain, Befund N2): In der Mac-App genügt der sichtbare Eintrag mit dem Hinweis „Am Mac noch nicht möglich“. Das Gespräch am Mac (und der Knopf an Mac-Rückfragen) ist die Folgekarte 1F4B74F6.
 - Grund: Der Einstieg soll jetzt auf main auffindbar sein; das Mac-Gespräch ist eigene Arbeit.
 
+## 25.12.2026: „Jetzt“ – Plätze im Raster, freie Zahl nach oben (Karte 811C8548, f-2eae9940)
+
+- Entscheidung (Linos Ja zum Review 945B318B): Erklärsätze weg, Frei-Zeile als Unterzeile von „Jetzt“, ein Raster für die gezählten Plätze, Kontingent-Kasten dahinter.
+- Wie die Skizze der Karte: „Plätze“ und die Titel „Claude-Plätze“/„Codex-Platz“ stehen nur noch für Vorlesehilfen da. Gilt auch für geteilte Plätze, damit es eine Darstellung bleibt.
+- Grund: Am Handy stand der erste Platz erst im unteren Drittel.
+
 ## 07.12.2026: Dot bekommt ein eigenes Sprachprofil unter `/mcp/dot` (Karte 29C9D538)
 
 - Entscheidung:

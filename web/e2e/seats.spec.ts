@@ -191,11 +191,11 @@ test('header, groups and tiles show what the Brain reported', async () => {
 	await expect(page.getByTestId('seats-last-report')).toContainText('Letzte Meldung');
 	await expect(page.getByTestId('seats-stale')).toHaveCount(0);
 
-	// Three groups in a fixed order, each a list with a name.
-	await expect(page.getByTestId('seats-group')).toHaveCount(3);
+	// Claude and Codex seats share one grid; only the instant seat has a heading of its own (card 811C8548).
+	await expect(page.getByTestId('seats-group')).toHaveCount(2);
 	await expect(page.getByTestId('seats-group').nth(0).getByRole('heading', { level: 3 })).toContainText('Claude-Plätze');
-	await expect(page.getByTestId('seats-group').nth(1).getByRole('heading', { level: 3 })).toContainText('Codex-Platz');
-	await expect(page.getByTestId('seats-group').nth(2).getByRole('heading', { level: 3 })).toContainText('Sofort-Platz');
+	await expect(page.getByTestId('seats-group').nth(0).getByRole('heading', { level: 3 })).toContainText('Codex-Platz');
+	await expect(page.getByTestId('seats-group').nth(1).getByRole('heading', { level: 3 })).toContainText('Sofort-Platz');
 	await expect(page.getByRole('list', { name: /Claude-Plätze/ }).getByRole('listitem')).not.toHaveCount(0);
 
 	const busy = tile('claude-1');
