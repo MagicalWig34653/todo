@@ -125,7 +125,7 @@ enum MandatedConnectionService {
             let projects = try await target.resolveProjects(on: tx, locking: true)
             newlyRemoved += beforeRemoving.filter { !projects.contains($0) && !newlyRemoved.contains($0) }
             if !adds.isEmpty {
-                try await ConnectionAccessRequest.query(on: tx).filter(\.$grantID == targetID).filter(\.$projectID ~~ newlyAdded + adds).set(\.$state, to: "granted").update()
+                try await ConnectionAccessRequest.query(on: tx).filter(\.$grantID == targetID).filter(\.$projectID ~~ (newlyAdded + Array(adds))).set(\.$state, to: "granted").update()
             }
             let removal = SelectionDelta(from: afterAdding, to: try await target.selectionState(on: tx))
             let now = Date()
