@@ -101,7 +101,7 @@
 	bind:this={root}
 	data-slot="segmented"
 	data-stacked={stacked || undefined}
-	class={cn('surface-well relative inline-grid max-w-full min-w-0 auto-cols-fr grid-flow-col rounded-[0.9375rem] p-[5px]', signs && 'auto-cols-[44px]', wrap && '@max-[30rem]:grid-flow-row @max-[30rem]:grid-cols-2', stacked && 'grid w-full grid-flow-row grid-cols-1', disabled && 'opacity-50', className)}
+	class={cn('surface-well relative inline-grid max-w-full min-w-0 auto-cols-fr grid-flow-col rounded-[0.9375rem] p-[5px]', signs && 'auto-cols-[44px]', wrap && !stacked && '@max-[30rem]:grid-flow-row @max-[30rem]:grid-cols-2', stacked && 'grid w-full grid-flow-row grid-cols-1', disabled && 'opacity-50', className)}
 	role={tabs ? 'tablist' : 'group'}
 	aria-label={label}
 	aria-orientation={tabs ? 'horizontal' : undefined}

@@ -4,6 +4,7 @@
 	import { MAX_LIST_LIMIT } from '#lib/assignment.js';
 	import Timestamp from './Timestamp.svelte';
 	import { onMount, untrack } from 'svelte';
+	import { innerWidth } from 'svelte/reactivity/window';
 	import { rememberView, seenView, viewStamp } from '#lib/viewCache.js';
 	import { api, ApiError, type CommandCard, type CommandCenter, type UpdateItem, type CommandCenterParams, type LaneKey, type Question, type Review } from '#lib/api.js';
 	import { auth } from '#lib/auth.svelte.js';
@@ -341,6 +342,8 @@
 	 * scope, so the lists below are not narrowed by the view mode either (card 8250F06C).
 	 */
 	const countOf = (id: OverviewSection) => (id === 'questions' ? summary?.openQuestions : id === 'reviews' ? summary?.pendingReviews : undefined);
+	/** Same breakpoint as `sm:`. */
+	const wide = $derived((innerWidth.current ?? 1280) >= 640);
 	const who = (name: string | null | undefined) => name || t('cc.update.anonymous');
 </script>
 
@@ -362,6 +365,18 @@
 	</div>
 {/snippet}
 
+<!-- One key, two places: beside the tabs where there is room, on the phone in the row of the other keys (the tabs take two rows there). -->
+{#snippet briefKey(position: string)}
+	<Segmented
+		toggle
+		class={position}
+		label={t('cc.section.brief')}
+		value={showBrief ? 'brief' : undefined}
+		options={[{ value: 'brief', label: t('cc.section.brief'), testid: 'cc-brief-toggle' }]}
+		onchange={() => (showBrief = !showBrief)}
+	/>
+{/snippet}
+
 {#snippet controls()}
 	<div class="flex flex-wrap items-center gap-2">
 		{#if section === 'board'}
@@ -375,6 +390,7 @@
 		<Button variant="outline" size="sm" aria-label={t('cc.refresh')} data-testid="cc-refresh" onclick={() => reload()}>
 			<RefreshCw aria-hidden="true" /><span class="hidden sm:inline">{t('cc.refresh')}</span>
 		</Button>
+		{#if !wide}{@render briefKey('')}{/if}
 	</div>
 {/snippet}
 
@@ -408,14 +424,7 @@
 				{/snippet}
 			</Segmented>
 		</div>
-		<Segmented
-			toggle
-			class="ml-auto"
-			label={t('cc.section.brief')}
-			value={showBrief ? 'brief' : undefined}
-			options={[{ value: 'brief', label: t('cc.section.brief'), testid: 'cc-brief-toggle' }]}
-			onchange={() => (showBrief = !showBrief)}
-		/>
+		{#if wide}{@render briefKey('ml-auto')}{/if}
 	</div>
 
 	{#if summary}

@@ -139,6 +139,10 @@ test('on the phone every label of the sliders is whole and the page does not scr
 			expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `${url} ${width}`).toBeLessThanOrEqual(0);
 			const cut = await page.locator(`${slider} [role="tab"]`).evaluateAll((keys) => keys.filter((k) => k.scrollWidth > k.clientWidth).map((k) => k.textContent));
 			expect(cut, `${url} ${width}`).toEqual([]);
+			// 200 % text: the keys stack instead of cutting their labels.
+			await page.evaluate(() => (document.documentElement.style.fontSize = '200%'));
+			await expect.poll(() => page.locator(`${slider} [role="tab"]`).evaluateAll((keys) => keys.filter((k) => k.scrollWidth > k.clientWidth + 1).map((k) => k.textContent)), { message: `${url} ${width} large text` }).toEqual([]);
+			await page.evaluate(() => (document.documentElement.style.fontSize = ''));
 		}
 	}
 });
