@@ -660,7 +660,8 @@ final class ConnectionRequestTests: XCTestCase {
             let watcher = try unwrap(try await OAuthGrant.find(e.watcherGrant, on: e.f.test.app.db))
             watcher.explicitProjects = [e.p1, e.p2]; try await watcher.save(on: e.f.test.app.db)
             let name = try unwrap(try await Project.find(e.p2, on: e.f.test.app.db)).name
-            let w = try await warned(e, ["grantID": e.watcherGrant.uuidString])
+            // A quote of its own: the default one names the other project, and the agent may read its own quote.
+            let w = try await warned(e, ["grantID": e.watcherGrant.uuidString, "quote": "Lino: melde den Wächter neu an"])
             XCTAssertEqual(w.lines, ["Projekte: \(name)"])
             XCTAssertTrue(w.summary.contains(name), w.summary)
             let agent = try await call(e, e.brain, "get_action_request", ["id": w.id])
