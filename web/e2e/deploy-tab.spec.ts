@@ -422,7 +422,7 @@ test('a connection that could not be looked up is said as such and can be tried 
 test('without a connection the result of Holen names the next step only', async () => {
 	// The review card switch is still on from the tests before.
 	const before = page.viewportSize()!;
-	const directory = process.env.E2E_PICTURES;
+	const directory = process.env.E2E_PICTURES ?? process.env.E2E_REVIEW_SHOTS;
 	for (const [width, mode] of [[390, 'light'], [390, 'dark'], [1280, 'light'], [1280, 'dark']] as const) {
 		await page.setViewportSize({ width, height: 900 });
 		await mockServer([pullRequestRule(branchPr), { url: '/handover-connection', method: 'GET', status: 200, json: {} }]);
