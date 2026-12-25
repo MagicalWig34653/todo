@@ -343,7 +343,7 @@ paths:
     get:
       summary: Ziele des Projekts (read)
       responses:
-        '200': {description: OK, content: {application/json: {schema: {type: object, required: [items], properties: {items: {type: array, items: {$ref: '#/components/schemas/DeployTarget'}}, accessManagers: {type: array, items: {type: string}, description: '1.27.0: nur für Konten ohne Bearbeiten; Anzeigenamen derer, die Rechte am Projekt ändern können (Rolle Verwalten). Auch in MCP list_deploy_targets.'}}}}}}
+        '200': {description: OK, content: {application/json: {schema: {type: object, required: [items], properties: {items: {type: array, items: {$ref: '#/components/schemas/DeployTarget'}}}}}}}
         '404': {description: Projekt unbekannt oder nicht sichtbar}
     post:
       summary: Ziel anlegen (Person, manage)

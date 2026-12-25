@@ -7,7 +7,7 @@ info:
     MCP Streamable HTTP mit Initialize-Profil bis 2025-11-25; keine vollständige
     Konformität mit 2026-07-28. Reale Clientkompatibilität separat prüfen.
     1.49.0 (Karte D091535A, Handbuch 1.108.0, contracts/deploy.yaml 1.27.0): test_deploy_target verlangt projects:write (vorher
-    projects:read), weil der Verbindungstest eine Probedatei schreibt. list_deploy_targets nennt ohne Bearbeiten-Rolle accessManagers.
+    projects:read), weil der Verbindungstest eine Probedatei schreibt.
     1.48.0 (Karte 1645237C, additiv, Handbuch 1.102.0): list_voice_local_only_projects (admin:read) und
     set_voice_local_only_project (neuer Scope admin:write; Freigeben ist Klasse C).
     1.46.0 (Karte 6F74579B, additiv, Handbuch 1.100.0): list_for_me liefert deploys, get_overview_now now.deploys und
@@ -477,7 +477,7 @@ x-mcp-tools:
   start_call: {scope: 'tasks:write', notes: 'Siehe contracts/calls.yaml. Argumente reason?, callerName?; klingelt nur auf den VoIP-Geräten des eigenen Kontos; missed, wenn kein Gerät erreichbar; call_in_progress; quiet_hours; voice_unavailable. REST POST /v1/calls.'}
   list_calls: {scope: 'tasks:read', notes: 'Siehe contracts/calls.yaml. Argumente status?, limit?; Ergebnis {items: [Call]}, neueste zuerst. REST GET /v1/calls.'}
   report_session_event: {scope: 'tasks:write', required: [taskID, kind, text], notes: 'Siehe docs/MCP-PARITAET.md, Live-Ansicht. Arten tool, note, question, progress; Text bis 280 Zeichen; Idempotenz über clientUUID.'}
-  list_deploy_targets: {scope: 'projects:read', required: [projectID], notes: 'Siehe contracts/deploy.yaml. Ergebnis {targets: [DeployTargetSummary]}: id, name, stage, protocol, hostKeyConfirmed; ohne Bearbeiten am Projekt zusätzlich accessManagers (wer die Rolle ändern kann); nie Host oder Zugangsdaten.'}
+  list_deploy_targets: {scope: 'projects:read', required: [projectID], notes: 'Siehe contracts/deploy.yaml. Ergebnis {targets: [DeployTargetSummary]}: id, name, stage, protocol, hostKeyConfirmed; nie Host oder Zugangsdaten.'}
   test_deploy_target: {scope: 'projects:write', required: [targetID], notes: 'Siehe contracts/deploy.yaml. Bearbeiten-Rechte am Projekt. Ergebnis {ok, code?, files?}; schreibt eine kleine Probedatei und entfernt sie wieder.'}
   compare_deploy_target: {scope: 'projects:read', required: [targetID, files], notes: 'Siehe contracts/deploy.yaml. files = Repo-Manifest [{path, size, sha256}]; Ergebnis DeployCompareResult (same, new, changed, serverOnly, unverified). Nur lesen.'}
   pull_server_changes: {scope: 'projects:read', required: [targetID, files], notes: 'Siehe contracts/deploy.yaml. files = Repo-Manifest [{path, size, sha256, eol?}], optional paths, maxBytes (Vorgabe 262144), eol. Ergebnis DeployPullResult; Geheimnisse und Ausschlüsse nur als findings. Branch und Commit legt der Agent selbst an. Nur lesen.'}

@@ -6,7 +6,7 @@ import { waitForStableVisuals } from './support/visuals';
 // private address and never contacted, so no server is needed. Screenshots (light and dark) go to E2E_SHOTS.
 const SHOTS = process.env.E2E_SHOTS;
 const json = { headers: { 'Content-Type': 'application/json' } };
-const SENTENCE = 'Deploys starten und freigeben braucht Bearbeiten. Lino oder Vaty können das ändern.';
+const SENTENCE = 'Deploys starten und freigeben braucht Bearbeiten. Lino kann das ändern.';
 
 test.describe.configure({ mode: 'serial' });
 let owner: Page;
@@ -34,7 +34,6 @@ test('a reader reads why the deploy key is locked and who can change that', asyn
 		expect(granted.ok(), await granted.text()).toBeTruthy();
 		return page;
 	};
-	await (await join('Vaty', 'manage')).context().close();
 	reader = await join('Lea', 'read');
 
 	for (const [width, height, scheme] of [[1280, 800, 'light'], [1280, 800, 'dark'], [390, 844, 'light'], [390, 844, 'dark']] as const) {

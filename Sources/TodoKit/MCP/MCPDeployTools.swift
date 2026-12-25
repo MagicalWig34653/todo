@@ -23,7 +23,7 @@ extension MCPController {
 
     static let deployTools: [Tool] = [
         Tool(name: "list_deploy_targets", scope: "projects:read",
-             description: "List the deploy targets (SFTP, FTP, FTPS servers) of a project: {targets: [{id, name, stage, protocol, hostKeyConfirmed, healthCheckCount}]}. With zero HTTP checks a person can still approve a transfer; Todolino verifies the written files and skips HTTP checks. Never host, user, path or credentials. Without edit rights the answer also has accessManagers: who can change your role. Targets are created and changed only by persons in the PWA.",
+             description: "List the deploy targets (SFTP, FTP, FTPS servers) of a project: {targets: [{id, name, stage, protocol, hostKeyConfirmed, healthCheckCount}]}. With zero HTTP checks a person can still approve a transfer; Todolino verifies the written files and skips HTTP checks. Never host, user, path or credentials. Targets are created and changed only by persons in the PWA.",
              properties: ["projectID": Schema.uuid("Project whose targets to list; must be in your grant.")], required: ["projectID"]),
         Tool(name: "test_deploy_target", scope: "projects:write",
              description: "Connection test of a deploy target with its stored credentials (needs edit rights on the project). Answer {ok, code?, files?}: files = number of files below the base path. Codes: deploy_host_key_unconfirmed (a person must confirm the SFTP host key first), deploy_host_key_mismatch, deploy_tls_untrusted, deploy_auth_failed, deploy_base_path_missing, deploy_unreachable, deploy_read_denied, deploy_write_denied, deploy_folder_denied, deploy_rename_denied, deploy_time_denied, deploy_delete_denied (the server refused that step; tell the person, the hoster must allow it), deploy_target_loopback, deploy_target_metadata, deploy_target_link_local, deploy_target_blocked (reserved ranges) (never allowed, the code names the reason; nobody can open it), deploy_target_unresolvable (the host name does not resolve, usually a typo; ask the person to check the host), deploy_target_own_server (an address of the Todolino server itself; only its operator can open it with DEPLOY_ALLOW_OWN_SERVER=true), deploy_transport_unavailable, deploy_failed. The answer also carries read, write, delete, step (login, read, write or delete) and timeKept. Writes a small probe file and removes it again.",
@@ -127,9 +127,7 @@ extension MCPController {
             let projectID = try uuid(a["projectID"])
             _ = try await project(projectID, user: user, grant: grant, db: db)
             let targets = try await service.list(projectID: projectID).map(DeployTargetSummary.init)
-            var answer: [String: JSONValue] = ["targets": try .encoded(targets)]
-            if let managers = try await service.accessManagers(projectID: projectID) { answer["accessManagers"] = .array(managers.map { .string($0) }) }
-            return .object(answer)
+            return try .encoded(["targets": targets])
         case "test_deploy_target":
             let t = try await deployTarget(a, service: service, user: user, grant: grant, db: db)
             let r = try await service.test(try t.requireID(), forPerson: false)

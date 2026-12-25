@@ -29,7 +29,7 @@
 
 ## 25.12.2026: Deploy-Nacharbeiten (Karte `D091535A`, f-d39b52e5; Branch `brain/deploy-followups-d091535a-1225`, kein Deploy, kein TestFlight)
 
-- Lesende sehen im Deploy-Reiter den gesperrten Knopf „Deploy starten“ mit Begründung und den Namen derer, die das ändern können (`accessManagers` in der Zielliste, auch MCP).
+- Lesende sehen im Deploy-Reiter den gesperrten Knopf „Deploy starten“ mit Begründung und wem das Projekt gehört (gleiche Regel wie 5FB995A1; bei Konflikt mit PR #362 den gesperrten Knopf behalten, den Satz von dort übernehmen).
 - `test_deploy_target` verlangt `projects:write`. Die wirkungslose Einstellung „Interne Deploy-Ziele“ ist entfernt. Verträge: `deploy.yaml` 1.27.0, `oauth-mcp.yaml` 1.49.0, Handbuch 1.108.0.
 - Kein TestFlight: keine Änderung an der Apple-App. Nächster Schritt: CI des Pull Requests, dann Merge.
 

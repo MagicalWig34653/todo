@@ -24,11 +24,11 @@ export interface DeployRules {
 	defaultExcludes?: boolean;
 }
 
-/** Why the deploy key is locked for readers, and who can change it (`accessManagers` of the target list, card D091535A). */
-export function needsEditText(managers: string[] = []): string {
-	if (managers.length === 0) return t('deploy.locked.nobody');
-	if (managers.length === 1) return t('deploy.locked.one', { name: managers[0]! });
-	return t('deploy.locked.many', { names: managers.slice(0, -1).join(', '), last: managers[managers.length - 1]! });
+/** Why the deploy key is locked for readers, and who can change it: the owner of the project (card D091535A). */
+export function needsEditText(project: { ownerName?: string; ownerType?: string }): string {
+	const name = project.ownerName?.trim();
+	if (!name) return t('deploy.locked.nobody');
+	return t(project.ownerType === 'team' ? 'deploy.locked.team' : 'deploy.locked.owner', { name });
 }
 
 export interface DeployTarget {

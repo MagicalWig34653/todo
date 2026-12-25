@@ -109,7 +109,6 @@
 	/** `null` = not asked yet (after the first content, so the cold start keeps its few calls; at once on `/deploy`). */
 	let deployTargets = $state<DeployTarget[] | null>(null);
 	let deployTargetsFailed = $state(false);
-	let deployManagers = $state<string[]>();
 	let deployHistoryTarget = $state('');
 	let createDeployTarget = $state(false);
 	let deployAsked = '';
@@ -119,9 +118,9 @@
 		const id = project.id;
 		const stamp = viewStamp();
 		try {
-			const { items, accessManagers } = await api.listDeployTargets(id);
+			const items = await api.listDeployTargets(id);
 			rememberView(hasTargetKey(id), items.length > 0, stamp);
-			if (id === project.id) { deployTargets = items; deployManagers = accessManagers; deployTargetsFailed = false; }
+			if (id === project.id) { deployTargets = items; deployTargetsFailed = false; }
 		} catch {
 			if (id === project.id) { deployTargets = []; deployTargetsFailed = true; }
 		}
@@ -130,7 +129,6 @@
 		if (deployAsked === projectKey || !(loaded || sub === 'deploy')) return;
 		deployAsked = projectKey;
 		deployTargets = null;
-		deployManagers = undefined;
 		deployTargetsFailed = false;
 		// A link to one plan opens that target's history, a link to a target alone its comparison (card 6F74579B).
 		deployHistoryTarget = deployPlan?.plan ? deployPlan.target : '';
@@ -546,7 +544,7 @@
 	{#if tab === 'chat'}
 			<ProjectChat {project} {thread} />
 		{:else if tab === 'deploy'}
-		{#await import('./deploy/DeployTab.svelte') then m}<m.default targets={deployTargets} projectName={project.name} targetsFailed={deployTargetsFailed} accessManagers={deployManagers} onretry={loadDeployTargets} bind:historyTarget={deployHistoryTarget} focusPlan={deployPlan?.plan} startTarget={deployPlan?.target} onmanage={() => { createDeployTarget = deployTargets?.length === 0; deployOpen = true; }} canEdit={can(role, 'editTask')} canDeploy={can(role, 'deploy')} canManage={canEditProject} />{/await}
+		{#await import('./deploy/DeployTab.svelte') then m}<m.default targets={deployTargets} projectName={project.name} targetsFailed={deployTargetsFailed} {project} onretry={loadDeployTargets} bind:historyTarget={deployHistoryTarget} focusPlan={deployPlan?.plan} startTarget={deployPlan?.target} onmanage={() => { createDeployTarget = deployTargets?.length === 0; deployOpen = true; }} canEdit={can(role, 'editTask')} canDeploy={can(role, 'deploy')} canManage={canEditProject} />{/await}
 	{:else if management && tab === 'overview'}
 		<CommandCenter projectID={project.id} />
 	{:else if graphOpen}

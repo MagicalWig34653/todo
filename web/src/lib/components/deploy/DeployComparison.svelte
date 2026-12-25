@@ -12,7 +12,7 @@
 	import {
 		blockerText, reproposeRef, canApprove, changedAnywayText, compareChoice, deployErrorText, endpointLabel, isDecidable, isFirstUploadLock, isOpenPlan, isWritable, pendingLockText, planSource, transferFailureText,
 		type CompareFile, type DeployPartialUpload, type DeployCompareResult, type DeployGitHubInfo, type DeployPlan, type DeployTarget, takesBack, differenceBars, shownState, actionSlots, buildTree, treeRows, localFolders, foldersAbove, startsOpen, folderSlots, folderValue, folderPick, deletionGroups,
-		type ActionSlot, type DifferenceKind, type FileAction as Action, type FolderLeaf, type TreeDir, needsEditText } from '#lib/deploy.js';
+		type ActionSlot, type DifferenceKind, type FileAction as Action, type FolderLeaf, type TreeDir } from '#lib/deploy.js';
 	import { cardDetail } from '#lib/cardDetail.svelte.js';
 	import { branchPullable, fetchToBranch, type BranchOutcome } from '#lib/deployBranch.js';
 	import { buildPath } from '#lib/routing.js';
@@ -37,7 +37,7 @@
 	import Settings from '@lucide/svelte/icons/settings';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 
-	let { target, targetPicker, canEdit, canDeploy, canManage, onmanage, onhistory, historyOpen, focusPlan, accessManagers }: {
+	let { target, targetPicker, canEdit, canDeploy, canManage, onmanage, onhistory, historyOpen, focusPlan, lockedReason }: {
 		target: DeployTarget;
 		targetPicker: Snippet<[boolean]>;
 		canEdit: boolean;
@@ -47,7 +47,7 @@
 		onmanage: () => void;
 		onhistory: () => void;
 		historyOpen: boolean;
-		accessManagers?: string[];
+		lockedReason: string;
 		focusPlan?: string;
 	} = $props();
 
@@ -877,7 +877,7 @@
 		{#if !canEdit}
 			<Card class="flex flex-col items-start gap-2 px-3 py-3 sm:px-4" data-testid="deploy-locked">
 				<Button size="sm" disabled aria-describedby="deploy-locked-reason">{t('deploy.locked.button')}</Button>
-				<p id="deploy-locked-reason" class="text-sm [overflow-wrap:anywhere]">{needsEditText(accessManagers)}</p>
+				<p id="deploy-locked-reason" class="text-sm [overflow-wrap:anywhere]">{lockedReason}</p>
 			</Card>
 		{/if}
 		{#if canEdit && loading}

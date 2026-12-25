@@ -1669,7 +1669,7 @@ Die Fortschrittsstriche standen unten in „Details“ und am Handy hinter „We
 
 ## 25.12.2026: Deploy-Nacharbeiten (Karte D091535A, f-d39b52e5)
 
-- **Wer das ändern kann:** Der Satz nennt die Personen mit „Verwalten“ am Projekt, nicht fest „Lino oder Vaty“. Grund: Die Namen aus der Karte gelten nur für diese Instanz. Die Zielliste liefert dafür `accessManagers`, nur an Konten ohne „Bearbeiten“ (PWA und MCP `list_deploy_targets`).
+- **Wer das ändern kann:** Der Satz nennt, wem das Projekt gehört (bei Team-Projekten die Administration des Teams), nicht fest „Lino oder Vaty“. Grund: Die Namen aus der Karte gelten nur für diese Instanz, und Karte 5FB995A1 (PR #362) legt für alle Sperren dieselbe zuständige Stelle fest. Weitere Verwaltende werden Lesenden nicht genannt.
 - **Ein Satz je Sperre:** Der gesperrte Knopf „Deploy starten“ mit dem Satz ersetzt „Zum Vergleichen brauchst du …“ und „Freigeben dürfen Personen …“. Ein Plan-Link zeigt Lesenden dieselbe Erklärung statt einer Ladekarte ohne Ende.
 - **Ziel testen (MCP):** `test_deploy_target` verlangt `projects:write`, weil der Test eine Probedatei auf dem Server schreibt.
 - **„Interne Deploy-Ziele“ entfernt** (`security.deployPrivateTargets`, `DEPLOY_PRIVATE_TARGETS`): ohne Wirkung seit 3.12. Ein noch gesetzter Wert stört den Start nicht.

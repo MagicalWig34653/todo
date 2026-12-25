@@ -38,20 +38,6 @@ final class DeployTargetTests: XCTestCase {
 
         func mcpToken() async throws -> String { try await o.tokens(scope: CommandCenterTests.scopes).access }
 
-        /// A second account with the project role "read".
-        func reader() async throws -> Fixture {
-            let user = User(displayName: "Lea Reader", isAdmin: false)
-            try await user.save(on: app.db)
-            let session = AuthSupport.randomToken()
-            try await UserSession(userID: user.requireID(), tokenHash: AuthSupport.hash(session), expiresAt: Date().addingTimeInterval(3600)).save(on: app.db)
-            let userID = try user.requireID().uuidString
-            let granted = try await test.json(.PUT, "/v1/projects/\(projectID)/grants",
-                ["principalType": "person", "principalID": userID, "role": "read"], token: self.session)
-            XCTAssertEqual(granted.status, .ok, "\(granted.body ?? [:])")
-            return Fixture(o: OAuthFixture(test: o.test, user: user, session: session, project: o.project, other: o.other, clientID: o.clientID),
-                           transport: transport, capture: capture)
-        }
-
         func mcp(_ token: String, _ name: String, _ args: Obj) async throws -> (isError: Bool, text: String, json: Obj?) {
             let r = try await o.rpc("tools/call", ["name": name, "arguments": args], access: token)
             let result = try XCTUnwrap(r.body?["result"] as? Obj, "\(r.body ?? [:])")
@@ -405,27 +391,6 @@ final class DeployTargetTests: XCTestCase {
             let names = ((listed.body?["result"] as? Obj)?["tools"] as? [Obj] ?? []).compactMap { $0["name"] as? String }
             XCTAssertFalse(names.contains("test_deploy_target"))
             XCTAssertTrue(names.contains("compare_deploy_target"), "reading tools stay")
-        }
-    }
-
-    /// Card D091535A: whoever may only read learns who can change that, in the PWA and for agents.
-    func testReadersAreToldWhoCanChangeTheirRights() async throws {
-        try await fixture { f in
-            _ = try await f.created()
-            let path = "/v1/projects/\(f.projectID)/deploy-targets"
-            let own = try await f.test.json(.GET, path, token: f.session)
-            XCTAssertNil(own.body?["accessManagers"], "people who may edit get no list")
-
-            let owner = f.o.user.displayName
-            let reader = try await f.reader()
-            let seen = try await f.test.json(.GET, path, token: reader.session)
-            XCTAssertEqual(seen.status, .ok, "\(seen.body ?? [:])")
-            XCTAssertEqual(seen.body?["accessManagers"] as? [String], [owner])
-
-            let token = try await reader.mcpToken()
-            let listed = try await f.mcp(token, "list_deploy_targets", ["projectID": f.projectID])
-            XCTAssertFalse(listed.isError, listed.text)
-            XCTAssertEqual(listed.json?["accessManagers"] as? [String], [owner])
         }
     }
 
