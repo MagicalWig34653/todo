@@ -186,8 +186,8 @@ const largeTextProblems = () =>
 		const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
 		for (let n = walker.nextNode(); n; n = walker.nextNode()) {
 			const e = n.parentElement!;
-			// An id in a code box may break anywhere.
-			if (!seen(e) || e.closest('.sr-only,[aria-hidden=true],option,select,code')) continue;
+			// An id in a code box may break anywhere. Hyphenated text breaks at syllables, not letter by letter.
+			if (!seen(e) || e.closest('.sr-only,[aria-hidden=true],option,select,code') || getComputedStyle(e).hyphens === 'auto') continue;
 			// Whole words of up to 12 letters; a longer compound may not fit on one line at this size and has to wrap.
 			for (const m of n.textContent!.matchAll(/(?<!\p{L})\p{L}{2,12}(?!\p{L})/gu)) {
 				const range = document.createRange();
