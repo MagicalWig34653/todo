@@ -1,7 +1,7 @@
 <script lang="ts">
 	import LoadingPlaceholder from '#lib/components/LoadingPlaceholder.svelte';
 	import { onMount, tick } from 'svelte';
-	import { api, ApiError, type AssistantChatMessage, type AssistantChatStatus, type Question } from '#lib/api.js';
+	import { api, ApiError, type AssistantChatMessage, type AssistantChatStatus, type AssistantRouteName, type Question } from '#lib/api.js';
 	import { hasRole } from '#lib/access.js';
 	import { auth } from '#lib/auth.svelte.js';
 	import { cardDetail } from '#lib/cardDetail.svelte.js';
@@ -10,14 +10,16 @@
 	import { errorMessage, t } from '#lib/i18n/index.js';
 	import { sameList, startLiveRefresh } from '#lib/liveRefresh.js';
 	import {
-		announceAnswers, canWithdraw, composerHint, composerPlaceholder, runnerBox, limitText, messageNotice, needsPolling, pendingQuestion, sendBody, sourceLabel, suggestions, textTooLong,
+		announceAnswers, canWithdraw, composerHint, composerPlaceholder, runnerBox, limitText, messageNotice, needsPolling, pendingQuestion, sendBody, sourceLabel, routeOf, routeLabel, sendBlocked, fieldNotice, suggestions, textTooLong,
 		type AssistantContext
 	} from '#lib/sideAssistant.js';
 	import { sideAssistant } from '#lib/sideAssistant.svelte.js';
 	import { workspace } from '#lib/workspace.svelte.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Ticks } from '#lib/components/ui/ticks/index.js';
+	import { RouteMark } from '#lib/components/ui/route-mark/index.js';
 	import AssistantAction from './AssistantAction.svelte';
+	import AssistantRoutePicker from './AssistantRoutePicker.svelte';
 	import Markdown from '../card/Markdown.svelte';
 	import ChatBody from '../chat/ChatBody.svelte';
 	import ChatComposer from '../chat/ChatComposer.svelte';
@@ -34,8 +36,12 @@
 		onunavailable: () => void;
 		/** "Zum Projekt-Chat" of the context project. */
 		onprojectchat: () => void;
+		/** The person chose who answers. */
+		onroute: (route: AssistantRouteName) => void;
+		choosing: boolean;
+		chooseFailed: boolean;
 	}
-	let { status, context, conversationID: initialID, onchanged, onunavailable, onprojectchat }: Props = $props();
+	let { status, context, conversationID: initialID, onchanged, onunavailable, onprojectchat, onroute, choosing, chooseFailed }: Props = $props();
 
 	// The panel mounts this component per conversation ({#key}); the id only changes by the first question.
 	// svelte-ignore state_referenced_locally
@@ -48,7 +54,7 @@
 	let scroller = $state<HTMLElement | null>(null);
 	let questions = $state<Question[]>([]);
 	/** A question on its way or lost: same `clientUUID` on every retry, so a lost answer never doubles the question. */
-	let outgoing = $state<{ text: string; key: string; state: 'sending' | 'failed' | 'rejected'; reason?: string; ctx: AssistantContext } | null>(null);
+	let outgoing = $state<{ text: string; key: string; state: 'sending' | 'failed' | 'rejected'; reason?: string; ctx: AssistantContext; route: AssistantRouteName } | null>(null);
 	let actionFailed = $state(false);
 	let busyID = $state<string | null>(null);
 
@@ -57,6 +63,9 @@
 	const open = $derived(pendingQuestion(list));
 	const waitsForRunner = $derived(!!open && messageNotice(open)?.kind === 'runnerOffline');
 	const away = $derived(runnerBox(status, auth.user?.isAdmin === true));
+	const route = $derived(routeOf(status));
+	const blocked = $derived(sendBlocked(status));
+	const notAtField = $derived(open ? null : fieldNotice(status));
 	const empty = $derived(messages !== null && messages.length === 0 && !outgoing);
 	const project = $derived(context.kind === 'none' ? null : workspace.projects.find((p) => p.id === context.projectID) ?? null);
 	const canAnswer = $derived(hasRole(project?.role, 'comment'));
@@ -121,7 +130,7 @@
 	async function deliver(item: NonNullable<typeof outgoing>) {
 		outgoing = { ...item, state: 'sending', reason: undefined };
 		try {
-			const res = await api.sendAssistantMessage(sendBody({ text: item.text, conversationID, clientUUID: item.key, context: item.ctx }));
+			const res = await api.sendAssistantMessage(sendBody({ text: item.text, conversationID, clientUUID: item.key, context: item.ctx, route: item.route }));
 			conversationID = res.conversationID;
 			messages = [...(messages ?? []).filter((m) => m.id !== res.message.id), res.message];
 			outgoing = null;
@@ -130,6 +139,11 @@
 		} catch (e) {
 			if (e instanceof ApiError && e.status === 403) {
 				outgoing = null;
+				onunavailable();
+			} else if (e instanceof ApiError && e.status === 409 && e.reason?.startsWith('api_')) {
+				// The API stopped being usable in between: the text goes back into the field, the status says why.
+				outgoing = null;
+				body = body || item.text;
 				onunavailable();
 			} else if (e instanceof ApiError && e.status >= 400 && e.status < 500 && e.status !== 408 && e.status !== 429) {
 				outgoing = { ...item, state: 'rejected', reason: errorMessage(e.reason) };
@@ -141,12 +155,16 @@
 	function send(text = body) {
 		const value = text.trim();
 		if (!value || outgoing?.state === 'sending') return;
+		if (blocked) {
+			body = value;
+			return;
+		}
 		if (textTooLong(value)) {
-			outgoing = { text: value, key: crypto.randomUUID(), state: 'rejected', reason: t('assistantChat.tooLong'), ctx: context };
+			outgoing = { text: value, key: crypto.randomUUID(), state: 'rejected', reason: t('assistantChat.tooLong'), ctx: context, route };
 			return;
 		}
 		body = '';
-		void deliver({ text: value, key: crypto.randomUUID(), state: 'sending', ctx: context });
+		void deliver({ text: value, key: crypto.randomUUID(), state: 'sending', ctx: context, route });
 	}
 	function discard() {
 		if (outgoing && !body) body = outgoing.text;
@@ -160,8 +178,9 @@
 			const next = action === 'withdraw' ? await api.withdrawAssistantMessage(m.id) : await api.retryAssistantMessage(m.id);
 			messages = (messages ?? []).map((x) => (x.id === next.id ? next : x));
 			if (conversationID) onchanged(conversationID);
-		} catch {
+		} catch (e) {
 			actionFailed = true;
+			if (e instanceof ApiError && e.reason?.startsWith('api_')) onunavailable();
 		} finally {
 			busyID = null;
 		}
@@ -216,8 +235,15 @@
 
 		{#each list as m (m.id)}
 			{#if m.text || !m.action}
-			<div class={['flex max-w-[88%] flex-col gap-1 rounded-2xl px-3 py-2', mine(m) ? 'surface-well self-end' : 'surface-module self-start']} data-testid="assistant-message" data-role={m.role} data-state={m.state}>
-				<span class="text-muted-foreground text-xs font-semibold">{mine(m) ? t('assistantChat.me') : t('assistantChat.assistant')} · {chatTime(m.createdAt)}</span>
+			<div class={['flex max-w-[88%] flex-col gap-1 rounded-2xl px-3 py-2', mine(m) ? 'surface-well self-end' : ['self-start', m.route === 'api' ? 'bg-route-api-soft' : 'bg-route-runner-soft']]} data-testid="assistant-message" data-role={m.role} data-state={m.state} data-route={m.route ?? 'runner'}>
+				{#if mine(m)}
+					<span class="text-muted-foreground text-xs font-semibold">{t('assistantChat.me')} · {chatTime(m.createdAt)}</span>
+				{:else}
+					<span class={['inline-flex items-center gap-1.5 text-xs font-bold', m.route === 'api' ? 'text-route-api' : 'text-route-runner']}>
+						<RouteMark route={m.route ?? 'runner'} /><span data-testid="assistant-route-label">{routeLabel(m.route)}</span>
+						<span class="text-muted-foreground font-semibold">· {chatTime(m.createdAt)}</span>
+					</span>
+				{/if}
 				{#if mine(m)}
 					<ChatBody body={m.text} />
 				{:else}
@@ -250,8 +276,8 @@
 			{#if open && open.id === m.id}
 				{@const notice = messageNotice(m)}
 				{#if notice?.kind === 'working'}
-					<div class="surface-module flex max-w-[88%] flex-col gap-2 self-start rounded-2xl px-3 py-2" role="status" data-testid="assistant-working">
-						<span class="text-muted-foreground text-xs font-semibold">{t('assistantChat.assistant')}</span>
+					<div class={['flex max-w-[88%] flex-col gap-2 self-start rounded-2xl px-3 py-2', m.route === 'api' ? 'bg-route-api-soft' : 'bg-route-runner-soft']} role="status" data-testid="assistant-working">
+						<span class={['inline-flex items-center gap-1.5 text-xs font-bold', m.route === 'api' ? 'text-route-api' : 'text-route-runner']}><RouteMark route={m.route ?? 'runner'} />{routeLabel(m.route)}</span>
 						<p class="text-sm [overflow-wrap:anywhere]">{notice.text}</p>
 						<Ticks percent={0} count={20} loading aria-hidden="true" />
 						{#if canWithdraw(m)}
@@ -274,6 +300,16 @@
 						{#if canWithdraw(m)}
 							<div><Button size="sm" variant="outline" class="min-h-11 menu:min-h-8" disabled={busyID === m.id} data-testid="assistant-withdraw" onclick={() => act(m, 'withdraw')}>{t('assistantChat.withdraw')}</Button></div>
 						{/if}
+					</div>
+				{:else if notice?.kind === 'apiFailed'}
+					<div class="bg-warning-soft text-foreground flex flex-col gap-2 rounded-xl p-3 text-sm" role="alert" data-testid="assistant-api-failed">
+						<p class="font-bold">{notice.title}</p>
+						<div class="flex flex-wrap gap-2">
+							<Button size="sm" variant="outline" class="min-h-11 menu:min-h-8" disabled={busyID === m.id || blocked} data-testid="assistant-retry" onclick={() => act(m, 'retry')}>{t('assistantChat.retry')}</Button>
+							{#if route === 'api'}
+								<Button size="sm" variant="outline" class="min-h-11 menu:min-h-8" disabled={choosing} data-testid="assistant-to-runner" onclick={() => onroute('runner')}>{t('assistantChat.route.switchToRunner')}</Button>
+							{/if}
+						</div>
 					</div>
 				{:else if notice?.kind === 'failed'}
 					<div class="bg-destructive/10 text-foreground flex flex-col gap-2 rounded-xl p-3 text-sm" role="alert" data-testid="assistant-failed">
@@ -305,15 +341,29 @@
 		{/each}
 	</div>
 
-	<div class="border-t p-3 pb-[max(0.75rem,var(--safe-bottom))]">
+	<div class="flex flex-col gap-2 border-t p-3 pb-[max(0.75rem,var(--safe-bottom))]">
+		{#if notAtField}
+			<div class="bg-warning-soft text-foreground flex flex-col gap-2 rounded-xl p-3 text-sm" role="status" data-testid="assistant-route-blocked">
+				<p class="font-bold">{notAtField.title}</p>
+				<p>{notAtField.body}</p>
+				{#if notAtField.kind === 'apiBlocked'}
+					<div><Button size="sm" variant="outline" class="min-h-11 menu:min-h-8" disabled={choosing} data-testid="assistant-to-runner" onclick={() => onroute('runner')}>{t('assistantChat.route.switchToRunner')}</Button></div>
+				{/if}
+			</div>
+		{/if}
+		{#if chooseFailed}<p class="text-destructive text-xs" role="alert">{t('assistantChat.route.saveFailed')}</p>{/if}
 		<ChatComposer
 			bind:value={body}
-			placeholder={composerPlaceholder(waitsForRunner)}
+			placeholder={composerPlaceholder(waitsForRunner, blocked)}
 			label={t('assistantChat.fieldLabel')}
 			hint={composerHint(status, waitsForRunner)}
 			onsend={() => send()}
+			{blocked}
+			tone={route}
 			loadCards={taskCandidates}
 			loadPeople={async () => []}
-		/>
+		>
+			{#snippet leading()}<AssistantRoutePicker {status} busy={choosing} onchoose={onroute} />{/snippet}
+		</ChatComposer>
 	</div>
 </div>
