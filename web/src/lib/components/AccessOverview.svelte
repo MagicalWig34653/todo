@@ -22,7 +22,8 @@
 	let grantsLoaded = $state(false);
 
 	async function load() {
-		await Promise.all([workspace.reloadTeams(), workspace.reloadProjects()]);
+		// This section sits below the team list, which says itself when the teams cannot be read.
+		await Promise.all([workspace.reloadTeams().catch(() => undefined), workspace.reloadProjects()]);
 		[oauth, devices, passkeys, sessions] = await Promise.all([api.listOAuthGrants(), api.listDevices(), api.listPasskeys(), api.listSessions()]);
 	}
 	$effect(() => {
