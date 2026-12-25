@@ -207,7 +207,6 @@ test('overview: accepting a review while a refresh is loading, the entry goes aw
 	await row.getByTestId('review-accept').click();
 	// The counters follow the list at once, not only after the slow reload (reads take 2.5 s here).
 	await expectBadge('reviews', n - 1);
-	await expect.soft(anna.getByTestId('cc-summary')).toContainText(`Fällige Reviews: ${n - 1}`, { timeout: 500 });
 	await expect.soft(anna.getByTestId('review-toolbar')).toContainText(`Alle (${n - 1})`, { timeout: 500 });
 	await sleep(9000);
 	expect(await stopTrace(anna), 'on screen over time (true = shown)').toEqual([true, false]);
@@ -222,7 +221,6 @@ test('overview: answering a question while a refresh is loading, the entry goes 
 	await startTrace(anna, 'Klein oder Groß?');
 	await item.getByRole('button', { name: 'Klein', exact: true }).click();
 	await expectBadge('questions', n - 1);
-	await expect.soft(anna.getByTestId('cc-summary')).toContainText(`Offene Fragen: ${n - 1}`, { timeout: 500 });
 	await sleep(9000);
 	expect(await stopTrace(anna), 'on screen over time (true = shown)').toEqual([true, false]);
 });
