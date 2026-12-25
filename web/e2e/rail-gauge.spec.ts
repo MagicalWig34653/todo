@@ -76,6 +76,20 @@ test('agents: chosen with the keyboard, one tick per seat, kept for the account'
 	await expect(gauge()).toContainText('Agents');
 });
 
+test('the seats are read once, not again and again', async () => {
+	let reads = 0;
+	const count = (request: { method(): string; url(): string }) => {
+		if (request.method() === 'GET' && new URL(request.url()).pathname === '/v1/seats') reads++;
+	};
+	page.on('request', count);
+	await open();
+	await expect(gauge()).toContainText('Agents');
+	await page.waitForTimeout(2_000);
+	page.off('request', count);
+	expect(reads).toBeGreaterThan(0);
+	expect(reads).toBeLessThanOrEqual(2);
+});
+
 test('load: occupied seats in percent', async () => {
 	await open();
 	await gauge().click();
