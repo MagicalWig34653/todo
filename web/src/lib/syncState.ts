@@ -1,8 +1,5 @@
-import { ApiError, type ProjectBinding, type ProjectSync, type ProjectSyncEntry, type Role, type SyncBrief, type SyncState } from './api.js';
+import { ApiError, type ProjectBinding, type ProjectSync, type Role, type SyncBrief, type SyncState } from './api.js';
 import type { MessageKey } from './i18n/index.js';
-
-/** Filter of the account overview (contracts/project-sync.yaml, ADR 0018). */
-export type SyncFilter = 'all' | 'attention' | 'stale' | 'never' | 'fresh';
 
 export const STALE_AFTER_MIN = 1;
 export const STALE_AFTER_MAX = 365;
@@ -14,31 +11,6 @@ export function syncChip(sync: SyncBrief | null | undefined): { state: SyncState
 	const state: SyncState = sync?.state === 'fresh' || sync?.state === 'stale' ? sync.state : 'never';
 	const days = Math.max(0, Math.floor(sync?.daysSince ?? 0));
 	return { state, tone: state === 'fresh' ? 'success' : state === 'stale' ? 'warning' : 'default', days };
-}
-
-/** `attention` = everything that is not fresh (stale and never synced). */
-export function filterSync(entries: ProjectSyncEntry[] | null | undefined, filter: SyncFilter): ProjectSyncEntry[] {
-	const all = entries ?? [];
-	if (filter === 'all') return all;
-	if (filter === 'attention') return all.filter((e) => e.sync.state !== 'fresh');
-	return all.filter((e) => e.sync.state === filter);
-}
-
-/** Stale first (longest outdated on top), then never synced, then fresh; ties by name. */
-export function sortSync(entries: ProjectSyncEntry[]): ProjectSyncEntry[] {
-	const rank = (s: SyncState) => (s === 'stale' ? 0 : s === 'never' ? 1 : 2);
-	return [...entries].sort(
-		(a, b) =>
-			rank(a.sync.state) - rank(b.sync.state) ||
-			(b.sync.daysSince ?? 0) - (a.sync.daysSince ?? 0) ||
-			a.name.localeCompare(b.name, 'de')
-	);
-}
-
-export function syncCounts(entries: ProjectSyncEntry[] | null | undefined): Record<SyncState, number> {
-	const out: Record<SyncState, number> = { fresh: 0, stale: 0, never: 0 };
-	for (const e of entries ?? []) out[e.sync.state] = (out[e.sync.state] ?? 0) + 1;
-	return out;
 }
 
 /** Threshold input: whole days between 1 and 365, otherwise `null`. */

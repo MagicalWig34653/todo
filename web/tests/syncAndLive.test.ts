@@ -1,32 +1,18 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
-import { createApi, type FetchLike, type ProjectSyncEntry } from '../src/lib/api';
+import { createApi, type FetchLike } from '../src/lib/api';
 import { de } from '../src/lib/i18n/de';
 import { newerThan, sameList } from '../src/lib/liveRefresh';
-import { canEditSync, filterSync, parseStaleAfter, sortSync, syncChip, syncCounts } from '../src/lib/syncState';
+import { canEditSync, parseStaleAfter, syncChip } from '../src/lib/syncState';
 
-const entry = (projectID: string, state: 'fresh' | 'stale' | 'never', daysSince?: number): ProjectSyncEntry => ({
-	projectID, name: projectID, sync: { state, daysSince, lastSyncedAt: state === 'never' ? null : '2026-10-01T00:00:00Z' }
-});
-
-describe('sync chip and filters', () => {
+describe('sync chip', () => {
 	it('maps states to tone and days', () => {
 		expect(syncChip({ state: 'fresh', daysSince: 1 })).toEqual({ state: 'fresh', tone: 'success', days: 1 });
 		expect(syncChip({ state: 'stale', daysSince: 7.9 })).toEqual({ state: 'stale', tone: 'warning', days: 7 });
 		expect(syncChip({ state: 'never' })).toEqual({ state: 'never', tone: 'default', days: 0 });
 		expect(syncChip(null).state).toBe('never');
 		expect(syncChip({ state: 'weird' as never }).state).toBe('never');
-	});
-	it('filters and orders: stale (oldest first), never, fresh', () => {
-		const all = [entry('f', 'fresh', 0), entry('n', 'never'), entry('s2', 'stale', 9), entry('s1', 'stale', 4)];
-		expect(filterSync(all, 'all')).toHaveLength(4);
-		expect(filterSync(all, 'attention').map((e) => e.projectID)).toEqual(['n', 's2', 's1']);
-		expect(filterSync(all, 'stale')).toHaveLength(2);
-		expect(filterSync(all, 'never')).toHaveLength(1);
-		expect(filterSync(null, 'stale')).toEqual([]);
-		expect(sortSync(all).map((e) => e.projectID)).toEqual(['s2', 's1', 'n', 'f']);
-		expect(syncCounts(all)).toEqual({ fresh: 1, stale: 2, never: 1 });
 	});
 	it('validates the threshold (1-365 whole days)', () => {
 		expect(parseStaleAfter('3')).toBe(3);
