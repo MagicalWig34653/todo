@@ -58,3 +58,11 @@ describe('placePanel', () => {
 		}
 	});
 });
+
+describe('placePanel beside', () => {
+	it('opens to the right of a tall key, level with its middle and inside the window', () => {
+		const p = placePanel({ top: 300, bottom: 700, left: 20, right: 80 }, { width: 250, height: 200 }, { width: 1280, height: 800 }, { beside: true, gap: 10 });
+		expect([p.side, p.left, p.top]).toEqual(['right', 90, 400]);
+		expect(placePanel({ top: 500, bottom: 790, left: 20, right: 80 }, { width: 250, height: 700 }, { width: 1280, height: 800 }, { beside: true }).top).toBe(92);
+	});
+});

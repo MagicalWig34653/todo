@@ -5,8 +5,20 @@ import { liveRefresh, startLiveRefresh } from './liveRefresh.js';
 import { allowRefetch, serverClock } from './now.js';
 import { forgetView, rememberView, seenView, viewStamp } from './viewCache.js';
 
-/** The same account-scoped response and clock back both Places and Pipeline. */
-export function useSeatsData() {
+let inflight: { stamp: number; read: Promise<SeatsResponse> } | null = null;
+/** The rail gauge and an open page ask at the same moment: one request answers both, unless something was written since. */
+function readSeats(stamp: number) {
+	if (inflight?.stamp !== stamp) {
+		const read = api.seats().finally(() => {
+			if (inflight?.read === read) inflight = null;
+		});
+		inflight = { stamp, read };
+	}
+	return inflight.read;
+}
+
+/** The same account-scoped response and clock back Places, Pipeline and the rail gauge. `deferred`: the caller starts the first read. */
+export function useSeatsData({ deferred = false } = {}) {
 	const cached = seenView<{ data: SeatsResponse; at: number }>('seats');
 	const userID = auth.user?.id;
 	let data = $state<SeatsResponse | null>(cached?.data ?? null);
@@ -24,7 +36,7 @@ export function useSeatsData() {
 	async function fetchSeats() {
 		const stamp = viewStamp();
 		try {
-			const next = await api.seats();
+			const next = await readSeats(stamp);
 			if (!current()) return;
 			if (stamp !== viewStamp()) {
 				reload = true;
@@ -68,7 +80,7 @@ export function useSeatsData() {
 
 	onMount(() => {
 		active = true;
-		void load();
+		if (!deferred) void load();
 		const unsubscribe = startLiveRefresh(() => {
 			if (allowRefetch(fetchedAt, Date.now(), liveRefresh.mode === 'poll' ? 'poll' : 'live')) return load();
 		});

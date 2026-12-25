@@ -7,7 +7,7 @@ import Vapor
 extension MCPController {
     static let accountTools: [Tool] = [
         Tool(name: "get_settings", scope: "account:read",
-             description: "Read your personal appearance settings: {version, appearance:{colorScheme, accent, accentCustomHex, glow}, dashboard:{widgets:[{id, visible, size}]}, revision, updatedAt}. The dashboard list is the order of the start-page widgets (ids greeting, openTasks, projects, forYou, utilization, dueThisWeek, activity, nextDone, flow; size small, medium or large). revision 0 means defaults. Pass revision to update_settings."),
+             description: "Read your personal appearance settings: {version, appearance:{colorScheme, accent, accentCustomHex, glow}, dashboard:{widgets:[{id, visible, size}]}, rail:{gauge}, revision, updatedAt}. rail.gauge is what the gauge of the desktop device rail shows: day (today's done tasks), agents (seats at work, waiting, stuck, free) or load (occupied seats in percent). The dashboard list is the order of the start-page widgets (ids greeting, openTasks, projects, forYou, utilization, dueThisWeek, activity, nextDone, flow; size small, medium or large). revision 0 means defaults. Pass revision to update_settings."),
         Tool(name: "update_settings", scope: "account:write",
              description: "Change your personal appearance settings (partial: only the given fields change). Pass the current revision from get_settings; a stale revision fails with version_conflict. accentCustomHex is required exactly when accent is 'custom'.",
              properties: ["revision": Schema.integer("Current revision from get_settings (0 if never saved).", min: 0),
@@ -15,6 +15,7 @@ extension MCPController {
                           "accent": Schema.string("Accent name, for example blue, teal, violet or custom.", maxLength: 20),
                           "accentCustomHex": Schema.nullable("string", "Colour as #RRGGBB when accent is custom, otherwise null."),
                           "glow": Schema.string("off, subtle, medium or strong.", values: ["off", "subtle", "medium", "strong"]),
+                          "railGauge": Schema.string("What the gauge of the desktop device rail shows: day, agents or load."),
                           "dashboardWidgets": .object(["type": .string("array"), "description": .string("Replaces the start-page widget layout: ordered list of {id, visible, size}. Ids greeting, openTasks, projects, forYou, utilization, dueThisWeek, activity, nextDone, flow (each at most once; the app appends missing ones with their defaults); size small, medium or large."),
                                                       "maxItems": .number(8)])],
              required: ["revision"]),
@@ -55,6 +56,7 @@ extension MCPController {
             if case .object(let args) = a, args["accentCustomHex"] != nil { appearance.accentCustomHex = try optionalString(a, "accentCustomHex") }
             else if appearance.accent != "custom" { appearance.accentCustomHex = nil }
             current.appearance = appearance
+            if let v = try optionalString(a, "railGauge") { current.rail = RailPreferences(gauge: v) }
             if !a["dashboardWidgets"].isNull {
                 guard case .array(let items) = a["dashboardWidgets"] else { throw Abort(.badRequest, reason: "invalid_preferences") }
                 let raw = try JSONSerialization.jsonObject(with: try JSONEncoder().encode(JSONValue.array(items)))

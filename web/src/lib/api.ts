@@ -675,6 +675,8 @@ export interface Preferences {
 	version: 1 | 2;
 	/** Start page widgets in order; left out by writers that only change the appearance. */
 	dashboard?: { widgets: { id: string; visible: boolean; size: string }[] } | null;
+	/** What the device rail shows; left out by writers that do not change it. */
+	rail?: { gauge: 'day' | 'agents' | 'load' };
 	appearance: {
 		colorScheme: 'system' | 'light' | 'cream' | 'dark';
 		accent: string;

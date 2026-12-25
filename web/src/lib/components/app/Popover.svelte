@@ -12,6 +12,8 @@
 		trigger,
 		children,
 		align = 'start',
+		beside = false,
+		title,
 		open = $bindable(false),
 		class: className,
 		panelClass,
@@ -21,6 +23,10 @@
 		trigger: Snippet;
 		children: Snippet<[() => void]>;
 		align?: 'start' | 'end';
+		/** Opens to the right of the trigger. */
+		beside?: boolean;
+		/** Tooltip of the trigger. */
+		title?: string;
 		open?: boolean;
 		class?: string;
 		panelClass?: string;
@@ -55,7 +61,7 @@
 		const vv = window.visualViewport;
 		const viewport = { width: document.documentElement.clientWidth, height: Math.min(window.innerHeight, vv?.height ?? Infinity) };
 		const border = panel.offsetHeight - panel.clientHeight;
-		const p = placePanel(r, { width: panel.offsetWidth, height: panel.scrollHeight + border }, viewport, { align });
+		const p = placePanel(r, { width: panel.offsetWidth, height: panel.scrollHeight + border }, viewport, { align, beside, gap: beside ? 10 : undefined });
 		pos = { top: p.top, left: p.left, maxHeight: p.maxHeight, maxWidth: p.maxWidth, placed: true };
 	}
 
@@ -106,6 +112,7 @@
 	type="button"
 	class={className}
 	aria-label={label}
+	{title}
 	aria-haspopup="dialog"
 	aria-expanded={open}
 	data-testid={testid}

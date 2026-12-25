@@ -14,11 +14,13 @@ export interface Placement {
 	maxHeight: number;
 	/** Panel max-width in px. */
 	maxWidth: number;
-	side: 'bottom' | 'top' | 'overlay';
+	side: 'bottom' | 'top' | 'right' | 'overlay';
 }
 
 export interface PlaceOptions {
 	align?: 'start' | 'end';
+	/** Open to the right of the anchor instead of below or above it (keys on the device rail). */
+	beside?: boolean;
 	/** Distance between anchor and panel. */
 	gap?: number;
 	/** Minimum distance to every viewport edge. */
@@ -36,6 +38,13 @@ export function placePanel(anchor: Rect, size: { width: number; height: number }
 	const { align = 'start', gap = 4, margin = 8, minUsable = 160 } = opts;
 	const maxWidth = Math.max(0, viewport.width - 2 * margin);
 	const width = Math.min(size.width, maxWidth);
+	if (opts.beside) {
+		const maxHeight = Math.max(0, viewport.height - 2 * margin);
+		const shown = Math.min(size.height, maxHeight);
+		// Level with the middle of the anchor, inside the margins.
+		const top = Math.max(margin, Math.min((anchor.top + anchor.bottom - shown) / 2, viewport.height - shown - margin));
+		return { top, left: Math.max(margin, Math.min(anchor.right + gap, viewport.width - width - margin)), maxHeight, maxWidth, side: 'right' };
+	}
 	let left = align === 'end' ? anchor.right - width : anchor.left;
 	left = Math.max(margin, Math.min(left, viewport.width - width - margin));
 
