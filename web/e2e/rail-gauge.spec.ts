@@ -45,7 +45,7 @@ test('without reported seats only today can be chosen', async () => {
 	await expect(gauge()).toHaveAccessibleName(/Heute ist nichts fällig\. Anzeige wählen/);
 	await gauge().click();
 	await expect(items()).toHaveCount(1);
-	await expect(menu()).toContainText('sobald Plätze gemeldet sind');
+	await expect(page.getByTestId('gauge-hint')).toContainText('sobald Plätze gemeldet sind');
 	await page.keyboard.press('Escape');
 	await expect(menu()).toHaveCount(0);
 	await expect(gauge()).toBeFocused();

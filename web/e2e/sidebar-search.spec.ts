@@ -88,10 +88,12 @@ test('more than eight hits, no hit and a failed search each say so', async () =>
 	await expect(page.getByTestId('sidebar-search-more')).toBeVisible();
 	await field().fill('qqqq');
 	await expect(page.getByTestId('sidebar-search-empty')).toContainText('qqqq');
-	await page.route((url) => url.pathname === '/v1/search', (route) => route.abort());
+	// The same function for route and unroute: another one would leave the block in place for the next test.
+	const searching = (url: URL) => url.pathname === '/v1/search';
+	await page.route(searching, (route) => route.abort());
 	await field().fill('garten');
 	await expect(page.getByTestId('sidebar-search-failed')).toBeVisible();
-	await page.unroute((url) => url.pathname === '/v1/search');
+	await page.unroute(searching);
 });
 
 test('⌘K jumps into the field, also from a collapsed sidebar; the filter key takes the word along', async () => {

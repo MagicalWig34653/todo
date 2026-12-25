@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { untrack } from 'svelte';
+	import { api } from '#lib/api.js';
 	import { Ticks } from './ui/ticks/index.js';
 	import Popover from './app/Popover.svelte';
 	import MenuItem from './app/MenuItem.svelte';
@@ -39,9 +39,10 @@
 	// The rail only: the phone strip reads no seats. The first read waits for the first content of the page.
 	// svelte-ignore state_referenced_locally
 	const seats = strip ? null : useSeatsData({ deferred: true });
-	// load() reads the data it then writes: untracked, else every answer would ask again.
+	// The gauge is not part of the first screen (cold start budget), so it reads once that is through. Outside the effect's
+	// tracking: load() reads the data it then writes, and every answer would ask again.
 	$effect(() => {
-		if (seats && loaded) untrack(() => void seats.load());
+		if (seats && loaded) void api.whenQuiet().then(() => seats.load());
 	});
 	const snapshot = $derived(seats?.data?.snapshot ?? null);
 	const tally = $derived(snapshot ? seatTally(seats?.data?.instant ? withInstant(snapshot.seats, seats.data.instant) : snapshot.seats, snapshot.header) : null);
