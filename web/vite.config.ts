@@ -29,5 +29,7 @@ export default defineConfig({
 			'/v1': process.env.BACKEND_URL ?? 'http://127.0.0.1:28080'
 		}
 	},
+	// Component tests mount real components: vitest has to resolve Svelte's browser build.
+	resolve: process.env.VITEST ? { conditions: ['browser'] } : undefined,
 	test: { include: ['tests/**/*.test.ts'] }
 });

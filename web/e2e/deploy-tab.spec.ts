@@ -427,8 +427,8 @@ test('without a connection the result of Holen names the next step only', async 
 		await page.setViewportSize({ width, height: 900 });
 		await mockServer([pullRequestRule(branchPr), { url: '/handover-connection', method: 'GET', status: 200, json: {} }]);
 		await page.goto(`/project/${project.id}/deploy`);
-		// The reload in scheme() must not race the page that is still starting (Firefox aborts it).
-		await expect(row('about.php')).toBeVisible();
+		// Firefox aborts a reload that starts while this navigation is still loading.
+		await expect(row('kontakt.php')).toBeVisible();
 		await scheme(mode);
 		await row('kontakt.php').getByTestId('deploy-action-skip').click();
 		await row('about.php').getByTestId('deploy-action-fetch').click();
