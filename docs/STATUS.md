@@ -26,6 +26,8 @@
 - Überblick (vier Reiter, „Agent-Briefing“, „Kanban/Liste“), Reiter der Karte und Abschnitte unter „Aufgaben“ sind `ui/segmented`; `ui/tabs` entfernt; doppelte Zahlen weg.
 - Nachweis: `web/tests/segmented-thumb.test.ts`, `web/e2e/overview-tabs.spec.ts`.
 - Offen: Linos Antwort, ob „Kanban/Liste“ neben „Board · Liste“ bleiben soll; iPhone-App ist eine eigene Karte.
+- Stand 25.12. 13:00: PR #366 offen, nicht gemergt. PR #356 ist offen (CI wartet); zusammengeführt bis `1b9b45e6`, lokal `npm run check` 0 Fehler, vitest 2586 grün. Für diesen Stand liefen noch keine E2E (GitHub-Warteschlange).
+- Nächste Schritte: nach Merge von #356 `main` einholen, CI von #366 und `overview-tabs`, `overview-filter`, `hig-blockers`, `card-tabs` abwarten, neue 390-px-Bilder ziehen, dann mergen. `overview-filter` und `nav-denksekunde` waren auf #356 auch ohne diese Änderung rot. macOS-Katalogbilder sind veraltet.
 
 ## 24.12.2026: Deploy-Vergleich nach Ordnern (Karte `95F4A4B2`, f-f0875139; Branch `brain/deploy-folders-95f4a4b2`, kein Deploy)
 
