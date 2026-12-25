@@ -106,7 +106,7 @@ struct AccountDeletion: Sendable {
                     // Projects still owned by this team fall back to their creator, who is a surviving account here.
                     for row in try await ProjectSharing.query(on: db).filter(\.$ownerType == "team").filter(\.$ownerID == teamID).all() {
                         guard let project = try await Project.find(row.projectID, on: db) else { continue }
-                        row.ownerType = "person"; row.ownerID = project.ownerID
+                        row.setOwner(type: "person", id: project.ownerID)
                         try await row.save(on: db)
                     }
                     try await ProjectGrant.query(on: db).filter(\.$principalType == "team").filter(\.$principalID == teamID).delete()

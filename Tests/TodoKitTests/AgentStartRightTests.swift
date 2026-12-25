@@ -127,15 +127,15 @@ final class AgentStartRightTests: XCTestCase {
             let expected = "Agenten starten darf hier nur OAuth User. Ändern kann das OAuth User im Projekt unter „Teilen“."
             let rest = try await self.startREST(e, editor)
             XCTAssertEqual(rest.body["reason"] as? String, "agent_start_not_allowed")
-            XCTAssertEqual(rest.body["message"] as? String, expected)
+            XCTAssertEqual(rest.body["sentence"] as? String, expected)
             let pipeline = try await self.startPipeline(e, editor)
-            XCTAssertEqual(pipeline.body["message"] as? String, expected)
+            XCTAssertEqual(pipeline.body["sentence"] as? String, expected)
             let mcp = try await self.call(e, "start_agent_job", ["taskID": e.task], editor.access)
             XCTAssertEqual(mcp.text, "agent_start_not_allowed: \(expected)")
 
             _ = try await self.setRule(e, "manage")
             let level = try await self.startREST(e, editor)
-            XCTAssertEqual(level.body["message"] as? String,
+            XCTAssertEqual(level.body["sentence"] as? String,
                 "Agenten starten darf man hier ab der Rolle „Verwalten“. Ändern kann das OAuth User im Projekt unter „Teilen“.")
         }
     }
@@ -149,7 +149,7 @@ final class AgentStartRightTests: XCTestCase {
             sharing.ownerType = "team"; sharing.ownerID = try team.requireID()
             try await sharing.save(on: e.db)
             let rest = try await self.startREST(e, editor)
-            XCTAssertEqual(rest.body["message"] as? String, "Agenten starten dürfen hier nur die Admins des Teams „Werkstatt“. "
+            XCTAssertEqual(rest.body["sentence"] as? String, "Agenten starten dürfen hier nur die Admins des Teams „Werkstatt“. "
                 + "Ändern können das die Admins des Teams „Werkstatt“ im Projekt unter „Teilen“.")
         }
     }

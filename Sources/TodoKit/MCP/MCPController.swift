@@ -112,7 +112,8 @@ struct MCPController: RouteCollection {
                 if let abort = error as? any AbortError, abort.status == .notFound || (abort.status == .forbidden && abort.reason != "insufficient_scope") {
                     await ConnectionService.noteDenied(arguments: body["params"]["arguments"], grant: grant, user: user, db: req.db)
                 }
-                let message = (error as? any AbortError).map { $0.status == .notFound ? "not_found" : $0.reason } ?? "invalid_arguments"
+                let message = (error as? ExplainedRefusal).map { "\($0.reason): \($0.sentence)" }
+                    ?? (error as? any AbortError).map { $0.status == .notFound ? "not_found" : $0.reason } ?? "invalid_arguments"
                 result = .object(["content": .array([.object(["type": .string("text"), "text": .string(message)])]), "isError": .bool(true)])
             }
         default: return try await rpcError(id: id, code: -32601, message: "Method not found").encodeResponse(for: req)
@@ -291,11 +292,13 @@ struct MCPController: RouteCollection {
             return try .encoded(dto)
         case "get_progress":
             let task = try await task(uuid(a["taskID"]), user: user, grant: grant, db: db)
-            // Agent jobs are visible to the project owner only, exactly like GET /v1/agents/jobs/:id.
-            _ = try await ProjectAccess(user: user, db: db).startAgent(in: task.projectID)
+            // Needs the start right; without owning the project only the person's own runs, like GET /v1/agents/jobs.
+            let access = ProjectAccess(user: user, db: db)
+            let ownsAll = try await access.ownsProject(access.startAgent(in: task.projectID))
             let taskID = try task.requireID()
             var jobs: [JSONValue] = []
-            for job in try await AgentJob.query(on: db).filter(\.$taskID == taskID).filter(\.$projectID == task.projectID).sort(\.$id).all() {
+            for job in try await AgentJob.query(on: db).filter(\.$taskID == taskID).filter(\.$projectID == task.projectID).sort(\.$id).all()
+                where ownsAll || job.requestedBy == user.id {
                 var runs: [AgentRunDTO] = []
                 for run in try await AgentRun.query(on: db).filter(\.$jobID == job.requireID()).sort(\.$id).all() {
                     runs.append(try await AgentRunDTO(run, job: job, on: db))

@@ -141,7 +141,11 @@ struct SyncProjectMiddleware: AsyncModelMiddleware {
         let stored = try await Project.find(model.requireID(), on: db)
         let before = stored?.parentID != model.parentID ? try await SyncRecorder.visibility(on: db) : nil
         try await next.update(model, on: db)
-        if let before { try await SyncRecorder.recordVisibilityChanges(from: before, on: db) }
+        if let before {
+            try await SyncRecorder.recordVisibilityChanges(from: before, on: db)
+            // Another parent means other inherited roles.
+            try await AgentService.revokeLostRunnerAccess(on: db)
+        }
         try await SyncRecorder.recordUpsert(type: "project", id: model.requireID(), projectID: model.requireID(), on: db)
     }
 

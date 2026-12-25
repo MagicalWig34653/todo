@@ -32,8 +32,8 @@ extension WorkflowService {
                 throw Abort(.conflict, reason: "plan_changed")
             }
             let plan = try await Self.writePlan(task, body: body, existing: existing, settings: settings, label: label, actor: actor, on: tx)
-            // Only a person with the start right accepts a plan by writing it (and only when no approval is needed).
-            let mayStart = actor.type == .person ? try await PipelineExecution.canStart(user, projectID: task.projectID, on: tx) : false
+            // Only a person who controls the execution accepts a plan by writing it (and only when no approval is needed).
+            let mayStart = actor.type == .person ? try await PipelineExecution.canControl(user, current, on: tx) : false
             if let execution = current, execution.isActive {
                 if mayStart, plan.state == PlanState.approved {
                     execution.acceptedPlanVersion = plan.version; execution.updatedAt = Date()
@@ -131,9 +131,9 @@ extension WorkflowService {
                 try await recordBrainDecision(authority, kind: kind, task: task, subjectID: try plan.requireID(), note: comment, actor: actor, on: tx)
             }
             if let execution = current, execution.isActive {
-                // The start right accepts a plan: the person, or (approval only) a connection under their brain mandate.
+                // Whoever controls the execution accepts a plan: the person, or (approval only) a connection under their brain mandate.
                 var mayStart = actor.type == .person || (approve && authority != nil)
-                if mayStart { mayStart = try await PipelineExecution.canStart(user, projectID: task.projectID, on: tx) }
+                if mayStart { mayStart = try await PipelineExecution.canControl(user, execution, on: tx) }
                 if mayStart, approve {
                     execution.acceptedPlanVersion = plan.version; execution.updatedAt = Date()
                     try await execution.save(on: tx)
@@ -189,7 +189,7 @@ extension WorkflowService {
         let label = try Self.pipelineLabel(request.agentName, actor: actor)
         let expected = try Self.expectedPlanVersion(request.planVersion)
         let user = self.user
-        return try await mutateCurrentExecution(taskID, role: .edit) { task, _, tx in
+        return try await mutateCurrentExecution(taskID, role: .edit) { task, execution, tx in
             let id = try task.requireID()
             let plan = try await TaskPlan.query(on: tx).filter(\.$taskID == id).first()
             if let expected, expected != plan?.version { throw Abort(.conflict, reason: "plan_changed") }
@@ -208,8 +208,8 @@ extension WorkflowService {
             try await Self.audit(id, action: "step_retried", planVersion: plan?.version, step: step.rawValue, state: PipelineStepState.pending,
                 note: note, label: label, actor: actor, at: now, on: tx)
             try await appendActivity(taskID: id, actorType: actor.type, actorID: actor.id, kind: "pipeline.step", subjectID: row.id, on: tx)
-            // A retry queues work only for a person with the start right; otherwise the execution waits for them.
-            let mayStart = actor.type == .person ? try await PipelineExecution.canStart(user, projectID: task.projectID, on: tx) : false
+            // A retry queues work only for a person who controls the execution; otherwise it waits for them.
+            let mayStart = actor.type == .person ? try await PipelineExecution.canControl(user, execution, on: tx) : false
             try await PipelineExecution.advance(id, ExecutionTrigger(actor: actor, mayStart: mayStart), on: tx)
             return try await Self.pipelineDTO(id, projectID: task.projectID, viewer: user, on: tx)
         }
