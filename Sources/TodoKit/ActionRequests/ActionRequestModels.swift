@@ -48,6 +48,9 @@ struct ActionImpact: Codable, Equatable, Sendable {
     /// What the asking connection may read instead of `summary`, when the summary tells the person more than the
     /// connection's own access covers. Stored only; never part of an answer.
     var agentSummary: String? = nil
+    /// Card DD631E39: what a connection request reaches beyond the asking connection, one line each; the person is warned.
+    /// Never part of an agent's answer.
+    var excess: [String]? = nil
 }
 
 struct ImpactProject: Codable, Equatable, Sendable {
@@ -126,6 +129,7 @@ struct ActionRequestDTO: Content {
     static func forAgent(_ r: ActionRequest) throws -> ActionRequestDTO {
         var dto = try ActionRequestDTO(r)
         dto.summary = r.impact.agentSummary ?? r.summary
+        dto.impact.excess = nil
         return dto
     }
 }

@@ -94,11 +94,40 @@ test('a runner job token works on its card and reaches no account tool', async (
 	}
 });
 
-test('the brain cannot request a sign-in that reaches further than its own', async () => {
+test('the brain requests a sign-in that reaches further than its own: warning first, access only after the tap', async () => {
 	const scopes = 'projects:read projects:write tasks:read';
 	const brain = await connect(page, 'Brain', [privateProject], scopes);
-	const stronger = await connect(page, 'Wächter', [privateProject], `${scopes} sharing:write`);
+	const stronger = await connect(page, 'Wächter', [privateProject, newsletter], `${scopes} sharing:write`);
 	await call('put', '/v1/settings/brain-mandate', { grantID: brain.grantID, projectIDs: [privateProject] });
-	const r = await mcpCall(api, brain.token, 'request_connection', { grantID: stronger.grantID, quote: 'Bitte den Wächter neu anmelden.' });
-	expect(r).toEqual({ isError: true, text: 'exceeds_own_access' });
+	const asked = await mcp(api, brain.token, 'request_connection', { grantID: stronger.grantID, quote: 'Bitte den Wächter neu anmelden.' });
+	expect(String(asked.summary)).not.toContain('Newsletter');
+	const collect = async () => {
+		const r = await api.post('/oauth/token', { form: { grant_type: 'urn:ietf:params:oauth:grant-type:device_code', client_id: String(asked.clientID), device_code: String(asked.deviceCode) } });
+		return { status: r.status(), body: (await r.json()) as { error?: string; access_token?: string } };
+	};
+	expect((await collect()).body.error).toBe('authorization_pending');
+
+	await page.emulateMedia({ colorScheme: 'light' });
+	await page.setViewportSize({ width: 1280, height: 900 });
+	await page.goto('/for-you');
+	const card = page.getByTestId('confirm-card').filter({ has: page.getByTestId('confirm-excess') });
+	await expect(card.getByTestId('confirm-excess')).toContainText('Achtung: mehr Zugriff als das Brain selbst');
+	await expect(card.getByTestId('confirm-excess')).toContainText('Projekte: Newsletter');
+	await expect(card.getByTestId('confirm-excess')).toContainText('Rechte: ');
+	await expect(card.getByTestId('confirm-summary')).not.toContainText('Achtung');
+	for (const [size, width, height] of [['desktop', 1280, 900], ['phone', 390, 844]] as const) {
+		await page.setViewportSize({ width, height });
+		for (const scheme of ['light', 'dark'] as const) {
+			await page.emulateMedia({ colorScheme: scheme });
+			await card.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+			await waitForStableVisuals(page);
+			await page.screenshot({ path: join(SHOTS, `warning-${size}-${scheme}.png`), animations: 'disabled' });
+		}
+	}
+
+	await card.getByRole('button', { name: 'Trotzdem erlauben' }).click();
+	await expect(page.getByTestId('confirm-outcome').first()).toHaveAttribute('data-tone', 'success');
+	const collected = await collect();
+	expect(collected.status).toBe(200);
+	expect(collected.body.access_token).toBeTruthy();
 });

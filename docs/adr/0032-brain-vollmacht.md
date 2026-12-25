@@ -131,7 +131,7 @@ Weiter offen (Fragen V1–V4 an Lino im Kapitel): Web-Push in der PWA, Vorbelegu
 
 ### Nachtrag 24.12.2026 (Karte `DD631E39`)
 
-Zu Entscheidung 4: Eine angefragte Anmeldung reicht höchstens so weit wie der Zugriff der anfragenden Verbindung (`exceeds_own_access`).
+Zu Entscheidung 4: Reicht eine angefragte Anmeldung weiter als der Zugriff der anfragenden Verbindung, warnt die Bestätigung und nennt das Zusätzliche (Linos Wahl 25.12.2026); ausgeführt wird nur, was gewarnt wurde (`access_changed`).
 
 ## Nachtrag 5.12.2026: gebündelte Löschanträge unter der Vollmacht (Karte `0843D13A`)
 

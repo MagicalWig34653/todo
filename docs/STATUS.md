@@ -31,7 +31,8 @@
 
 - Lauf-Token, `request_connection` und Einladungen: Regeln in ENTSCHEIDUNGEN. Bilder der Einladungsbestätigung: `web/e2e/invite-confirmation.spec.ts` (CI-Artefakt).
 - Tests: CI des PR.
-- Offen: Variante „warn“ (siehe ENTSCHEIDUNGEN) vor dem nächsten Server-Deploy klären oder bauen.
+- 25.12.: Variante „warn“ gebaut (Warnung auf der Bestätigungskarte, Bilder `warning-*` im selben Spec).
+- Offen: Server-Deploy (Lino).
 
 ## 23.12.2026: Deploy-Vergleich mit Schieber statt Auswahlfeld (Karte `767067B2`, f-1ba1c138; Branch `brain/deploy-slider-767067b2`, kein Deploy)
 
