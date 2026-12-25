@@ -1444,6 +1444,12 @@ Teilweise ersetzt durch „23.12.2026: Board und Rahmen nach dem Entwurf (Karte 
 - **Entscheidung:** Gibt es keine Verbindung, die Karten bearbeiten darf, sagt das Ergebnis „Die Prüfkarte bleibt offen. Nächster Schritt: den Pull Request prüfen und bei GitHub zusammenführen.“ Die Anleitung zum Verbinden von Agenten entfällt an dieser Stelle.
 - **Grund:** Wer gerade geholt hat, muss den Pull Request prüfen; das Einrichten eines Agenten ist dafür nicht nötig. Wo die Verbindung herkommt, steht schon beim Ziel-Schalter „Prüfkarte anlegen“.
 
+## 25.12.2026: Punkte bauen sich nur beim ersten Anzeigen und beim Zeitraumwechsel auf (Karte 7BFF59C3, f-b98a6367)
+
+- **Entscheidung:** `dot-display` baut Spalte für Spalte auf, wenn eine Anzeige zum ersten Mal seit dem Öffnen der App erscheint (Merker je `name`: `overview`, `deploy`) und wenn sich `period` ändert. Neue Zahlen lassen nur die betroffenen Punkte wachsen oder schrumpfen. Ein Wechsel des Deploy-Ziels zählt als neue Zahlen, nicht als neuer Aufbau.
+- **Grund:** Lino 25.12.: „bei Überblick laden die Punkte ständig neu“. Jede Live-Aktualisierung übergab neue Listen mit gleichem Inhalt.
+- Komponententests laufen in vitest mit `happy-dom` (neue Entwicklungsabhängigkeit), damit Rot/Grün ohne Browserlauf belegbar ist.
+
 ## 23.12.2026: Sprungknöpfe der Einstellungen brechen um; E2E in Actions (Karte D4415A81, f-55fc57ff)
 
 - Die Sprungknöpfe am Handy dürfen umbrechen (`whitespace-normal`). Grund: „Daten & Datenschutz“ schob bei 320 px und 200 % Schrift die Seite seitlich (`voice-privacy` rot).
@@ -1484,7 +1490,7 @@ Teilweise ersetzt durch „23.12.2026: Board und Rahmen nach dem Entwurf (Karte 
 - **Kein zweiter Weg zum Kontoschließen.** Der Prüfpunkt „eigenes Konto löschbar“ beruhte auf einem Suchfehler: Einstellungen › Daten & Datenschutz hat „Konto sperren und anonymisieren“ mit zwei Stufen. Echtes Löschen widerspräche der Nutzerentscheidung vom 1.11.2026 („es wird nichts gelöscht“); ob es zusätzlich kommen soll, ist eine Rückfrage an Lino.
 - **Umschalter** stapeln sich untereinander, wenn die Wörter nicht nebeneinander passen, statt abgeschnitten zu werden. Grund: gilt für jede Seite, ohne Sonderfälle.
 - **Graph-Spalten** richten sich nach der Breite des Graphen (Container), nicht des Fensters. Grund: am Tablet nimmt die Seitenleiste den Platz.
-- 25.12.2026, Nachbesserung nach Abnahme (f-75d3aafc): Umschalter wachsen mit der Schrift (Höhe auch in rem); die Aufgaben-Reiter brechen bei großer Schrift in eine zweite Zeile um, statt seitlich zu rollen (sonst ist ein Reiter nicht erkennbar). Die Pipeline zeigt „nichts unterwegs“ erst nach einer Antwort seit dem Öffnen. Ein Ladefehler steht nur im betroffenen Abschnitt, nicht zusätzlich als Meldung oben. Der Firefox-Reload-Fix in `deploy-tab.spec.ts` ist zeilengleich aus PR #348 übernommen, weil er das grüne CI blockierte.
+- 25.12.2026, Nachbesserung nach Abnahme (f-75d3aafc): Umschalter wachsen mit der Schrift (Höhe auch in rem); die Aufgaben-Reiter brechen bei großer Schrift in eine zweite Zeile um, statt seitlich zu rollen (sonst ist ein Reiter nicht erkennbar). Die Pipeline zeigt „nichts unterwegs“ erst nach einer Antwort seit dem Öffnen. Bei großer Schrift zählt eine Silbentrennung als sauberer Umbruch (kein Zerfallen in Buchstaben). Ein Ladefehler steht nur im betroffenen Abschnitt, nicht zusätzlich als Meldung oben.
 
 ## 23.12.2026: Fortschritt der geöffneten Karte steht unter dem Titel (Abnahme f-fbca1082)
 
