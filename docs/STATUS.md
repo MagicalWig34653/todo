@@ -8,6 +8,12 @@
 - Bilder und Abweichungsliste: `orchestrator/berichte/todolino-board-abnahme-c71c2de7/`. Die Vergleichsbilder mit den Daten des Entwurfs erzeugt `board-draft-pictures.spec.ts` von dort (nicht Teil von main, Lauf über `e2e.yml` von einem kurzlebigen Branch).
 - Offen: Linos Ja zu den Punkten „bewusst anders“; Server-Deploy.
 
+## 22.12.2026: Prioliste der Projekte, Konzept (Karte 2A74BB01)
+
+- Nur Konzept und Mockups auf Branch `brain/project-priority-concept`: `docs/konzepte/projekt-prioliste.md` (Bilder neu erzeugen mit `projekt-prioliste/render.mjs`). Nichts gebaut.
+- 25.12.: Konzept gegen `origin/main` (599424bd) abgeglichen (Seite „Projekte“, Favoriten, Stufe 3 im Startbestand). Die Mockups zeigen noch das Aussehen vor dem neuen Design.
+- Offen: Linos Konzept-Review mit vier Entscheidungsfragen; **vorher nicht nach `main` mergen**. Bau frühestens 26.12.
+
 ## 24.12.2026: Profilbild statt Kürzel (Karte `B03E21B4`, f-8076294d; Branch `brain/profile-picture-b03e21b4`, kein Deploy)
 
 - Server, PWA und MCP (Handbuch 1.107.0); API-Vertrag für die iPhone-App in `docs/PROFILBILD-API.md`.

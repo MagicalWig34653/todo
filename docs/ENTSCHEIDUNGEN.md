@@ -1267,6 +1267,12 @@ Schlägt die Buchung fehl, wird nur gewarnt (Betrag im Log), ohne Wiederholung; 
 - Farbwerte weichen an drei Stellen vom Entwurf ab (`text-3`, `ok`, `warn`, `bad` etwas kräftiger), damit 4,5:1 auf allen Flächen gilt, auch auf Überfahr-Flächen (`web/tests/design-tokens.test.ts`).
 - Fließtext bleibt bei 15 px (Entwurf 14 px): keine Umbrüche auf allen Seiten auf einmal; die Unterkarten entscheiden je Bereich.
 
+## 22.12.2026: Prioliste der Projekte, erst Konzept (Karte 2A74BB01)
+
+- Stand: **Vorschlag, von Lino noch nicht entschieden.** `docs/konzepte/projekt-prioliste.md` empfiehlt: eine Vorrangliste je Konto auf „Projekte“ mit vier Abschnitten, Todolino als einzige Quelle; Verschieben per MCP nur mit eigener Berechtigung `priorities:write`. Vier offene Fragen stehen am Ende des Konzepts.
+- Entschieden (Bau-Session): Mockups im Repository zeigen Beispielnamen. Grund: Das Repository ist öffentlich, Projekt- und Kundennamen samt Rangfolge gehören nicht hinein. Die Fassung mit echten Namen geht nur an die Karte.
+- 25.12.2026 (f-d01958b5): Die heutige Stufe 3 bekommt keinen fünften Abschnitt; im Startbestand kommt sie unter „Wichtig“, ihre Wartezeit (48 h) bleibt als Betriebsangabe. Grund: Die vier Abschnitte sind Frage 2 an Lino, ein fünfter nur für den Übertrag wäre eine zweite Skala.
+
 ## 23.12.2026: PWA liest Kartenlisten schlank (Karte 39D94974, f-8c147932)
 
 - Die Kartenliste des Kontos lädt ohne Beschreibungen und nur mit den 200 zuletzt geänderten erledigten Karten. Grund: Sie wird bei jedem Öffnen und bei jeder Änderung gelesen und war mit 2600 Karten 3,9 MB groß. Wer alle erledigten Karten braucht (Fortschritt unter „Projekte“, Suche), liest sie selbst.
