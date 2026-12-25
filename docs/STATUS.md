@@ -8,6 +8,12 @@
 - Bilder und Abweichungsliste: `orchestrator/berichte/todolino-board-abnahme-c71c2de7/`. Die Vergleichsbilder mit den Daten des Entwurfs erzeugt `board-draft-pictures.spec.ts` von dort (nicht Teil von main, Lauf über `e2e.yml` von einem kurzlebigen Branch).
 - Offen: Linos Ja zu den Punkten „bewusst anders“; Server-Deploy.
 
+## 24.12.2026: Profilbild statt Kürzel (Karte `B03E21B4`, f-8076294d; Branch `brain/profile-picture-b03e21b4`, kein Deploy)
+
+- Server, PWA und MCP (Handbuch 1.107.0); API-Vertrag für die iPhone-App in `docs/PROFILBILD-API.md`.
+- Nachweis: `ProfilePictureTests`, `web/tests/avatarCrop.test.ts`, `web/e2e/profile-picture.spec.ts` (CI).
+- Offen: grüne CI, Abnahme der Bilder, Aufnahme ins nächste Release; Deploy bei Lino.
+
 ## 24.12.2026: Deploy-Vergleich nach Ordnern (Karte `95F4A4B2`, f-f0875139; Branch `brain/deploy-folders-95f4a4b2`, kein Deploy)
 
 - Ordnerzeilen mit Schieber in der Deploy-Ansicht; Server: Durchgänge ab 500 Dateien, leere Ordner werden entfernt (Vertrag `contracts/deploy.yaml` 1.26.0).
@@ -30,7 +36,10 @@
 ## 24.12.2026: E2E auf main wieder grün (Karte `A8B7C98A`, f-693b826d, Branch `brain/e2e-main-green-a8b7c98a`; nur Tests, kein Deploy)
 
 - Ursachen (alle seit `2ECC9F8C`, letzter Stand vom Gerät): `seats` sah in Firefox/WebKit den alten Stand mit Hinweis statt der Fehlerseite; `passkey-flow` 390 px las „angemeldet“ aus dem alten Bildschirm; `notice-stability` wartete auf eine Labels-Antwort, die schon durch war. Dazu in `passkey-flow` eine beim Schließen offene Route.
-- Stand und Nachweise: PR und E2E-Läufe an der Karte. Produktcode unverändert.
+- Nachgezogen nach Merges desselben Tages: Deploy-Schritt hinter den Specs öffnet Deploy über den Ansichtsschalter, `build-status` erwartet die Token-Klasse, `mobile-wide-card` öffnet die Ordner, `app-icons` wartet in WebKit auf das Laden statt auf `decode()`.
+- PRs #343, #347, #349, #350; Produktcode unverändert.
+- Nachweis: E2E auf main grün, Läufe 51669018594 (`9127e662`, automatisch, 203 Läufe und Deploy-Schritt) und 51673565576 (`6bb01327`, voll, von Hand gestartet).
+- Offen: `deploy-tab.spec.ts:161` (390 px zu breit) trat vor `9127e662` gelegentlich auf; seither 10 von 10 grün, Ursache nicht belegt.
 
 ## 24.12.2026: Rest „Ohne Ladezeiten“ (Karte `2ECC9F8C`, f-3aa7281c, Branch `brain/pwa-instant-rest-2ecc9f8c`; nur PWA, kein Deploy, kein TestFlight)
 

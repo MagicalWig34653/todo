@@ -1628,6 +1628,16 @@ Die Fortschrittsstriche standen unten in „Details“ und am Handy hinter „We
 - Nachbesserung nach der Abnahme (24.12.2026): In den Zeilen des Vergleichs steht der Stand wie in der Vorlage als kleines farbloses Wort über dem Dateinamen, farbig nur „Konflikt“; Verlauf und Freigabe behalten ihre Marken. Der Fokusrahmen bleibt wie überall in der App in Textfarbe statt Orange wie in der Vorlage (Grund: „Orange nur für die Sprechtaste“, Lino 23.12.).
 - Am Handy steht die gewählte Aktion klein unter dem Schieber (Vorschlag der Karte). Die Tabellenkarte schneidet nicht mehr ab, damit die Beschreibung am Zeichen sichtbar bleibt.
 
+## 24.12.2026: Profilbild statt Kürzel (Karte B03E21B4, f-8076294d)
+
+- Freigegeben (Lino 24.12.2026, „Ja, schnellspur“): Entwurf für Profilbild in Server, PWA und MCP.
+- Hochladen als JSON mit Base64 statt Rohdatei. Grund: Schreibende Aufrufe mit Sitzungscookie müssen `application/json` sein (CSRF-Schutz); keine Ausnahme dafür.
+- Versionskennung aus dem Inhalt (SHA-256, gekürzt). Grund: gleiche Datei bleibt im Zwischenspeicher, jede Änderung bekommt eine neue Adresse.
+- Sichtbar für die Person selbst, angenommene Teammitglieder, Personen mit gemeinsamem Projektzugriff und Administratoren; offene Einladungen zählen nicht. Über MCP fremde Bilder nur innerhalb der freigegebenen Projekte der Verbindung.
+- Handy: rundes Bild in der eckigen Taste unten. Kommentare: 36 px links neben Name und Text wie im Entwurf; Agenten behalten ihr Symbol in der Namenszeile.
+- Kürzelfarbe von 38 % auf 33 % Helligkeit abgedunkelt. Grund: Weiße Kürzel erreichen so bei jedem Farbton 4,5 : 1.
+- Hinweistext nennt zusätzlich die Administratoren. Grund: Sie sehen die Bilder in der Kontoverwaltung.
+
 ## 24.12.2026: Deploy-Vergleich nach Ordnern (Karte 95F4A4B2, f-f0875139)
 
 - Bestätigt (Lino 24.12.2026): Aufbau, Texte und Bedienung wie im Entwurf `docs/skizzen/deploy-folders.html`; auf Schnellspur gebaut.

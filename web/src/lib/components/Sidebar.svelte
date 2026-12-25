@@ -8,6 +8,8 @@
 	import { primeArea } from '#lib/areaPrime.js';
 	import type { RouteView } from '#lib/routing.js';
 	import { initialsOf } from '#lib/access.js';
+	import { avatars } from '#lib/avatars.svelte.js';
+	import AvatarPicture from './app/AvatarPicture.svelte';
 	import { ui } from '#lib/ui.svelte.js';
 	import { workspace } from '#lib/workspace.svelte.js';
 	import { Button } from '#lib/components/ui/button/index.js';
@@ -125,6 +127,7 @@
 		>
 			{#snippet trigger()}
 				{initialsOf(auth.user?.displayName ?? '?')}
+				{#if avatars.url(auth.user?.id)}<AvatarPicture src={avatars.url(auth.user?.id)!} class="rounded-[inherit]" />{/if}
 				{#if workspace.invitations.length > 0}
 					<span class="bg-signal ring-background absolute -top-1 -right-1 size-2.5 rounded-full ring-2" data-testid="notifications-dot"></span>
 				{/if}

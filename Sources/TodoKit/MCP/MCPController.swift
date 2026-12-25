@@ -99,8 +99,7 @@ struct MCPController: RouteCollection {
                 let value = name == "wait_for_events"
                     ? try await waitForEvents(body["params"]["arguments"], req: req, user: user, grant: grant)
                     : try await call(name, arguments: body["params"]["arguments"], user: user, grant: grant, db: req.db, settings: req.application.settings, app: req.application)
-                let text = String(decoding: try JSONEncoder().encode(value), as: UTF8.self)
-                result = .object(["content": .array([.object(["type": .string("text"), "text": .string(text)])]), "isError": .bool(false)])
+                result = .object(["content": .array(try Self.content(of: value, tool: name)), "isError": .bool(false)])
             } catch let pending as ConfirmationRequired {
                 var answer: [String: JSONValue] = [
                     "error": .string("confirmation_required"), "actionRequestID": .string(pending.requestID.uuidString), "state": .string("pending"),
@@ -148,7 +147,7 @@ struct MCPController: RouteCollection {
             "inputSchema": .object(["type": .string("object"), "properties": .object(properties), "required": .strings(required), "additionalProperties": .bool(false)])]) }
     }
     /// All tools: the planning core (below) plus the command-center/workflow tools (`MCPWorkflowTools.swift`).
-    static let tools: [Tool] = coreTools + workflowTools + syncTools + eventTools + actionTools + projectTools + planningTools + discoveryTools + sharingTools + activityTools + boardTools + accountTools + runTools + channelTools + liveSessionTools + connectionTools + deletionTools + pipelineTools + usageTools + deployTools + assignmentTools + seatsTools + callTools + voiceTools
+    static let tools: [Tool] = coreTools + workflowTools + syncTools + eventTools + actionTools + projectTools + planningTools + discoveryTools + sharingTools + activityTools + boardTools + accountTools + runTools + channelTools + liveSessionTools + connectionTools + deletionTools + pipelineTools + usageTools + deployTools + assignmentTools + seatsTools + callTools + voiceTools + avatarTools
     /// Task access = the grant lists the task's project AND the user's current role suffices (REST rules).
     func task(_ id: UUID, user: User, grant: OAuthGrant, db: any Database, role: ProjectRole = .read) async throws -> TodoTask {
         let task = try await ProjectAccess(user: user, db: db).task(id, role: role)
@@ -175,6 +174,9 @@ struct MCPController: RouteCollection {
         }
         if Self.sharingTools.contains(where: { $0.name == name }) {
             return try await callSharing(name, a, user: user, grant: grant, db: db)
+        }
+        if Self.avatarTools.contains(where: { $0.name == name }) {
+            return try await callAvatar(name, a, user: user, grant: grant, db: db)
         }
         if Self.accountTools.contains(where: { $0.name == name }) {
             return try await callAccount(name, a, user: user, grant: grant, db: db, settings: settings)

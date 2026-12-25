@@ -1,3 +1,4 @@
+import { avatars } from './avatars.svelte.js';
 import { api, ApiError, type User } from './api.js';
 import { cardDetail } from './cardDetail.svelte.js';
 import { reviewUndo } from './reviewUndo.svelte.js';
@@ -76,6 +77,7 @@ class AuthState {
 		markSession(true);
 		rememberUser(user);
 		await openViews(user.id);
+		avatars.reset();
 	}
 
 	async restore() {
@@ -158,6 +160,7 @@ class AuthState {
 			this.user = null;
 			markSession(false);
 			rememberUser(null);
+			avatars.reset();
 			await wipeViews();
 		}
 	}

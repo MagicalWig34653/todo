@@ -212,7 +212,7 @@
 		<ul class="flex flex-col gap-1.5">
 			{#if owner}
 				<li class="flex flex-wrap items-center gap-2 surface-well rounded-xl p-3 text-sm" data-testid="owner-row">
-					<Avatar name={owner.name} team={owner.type === 'team'} />
+					<Avatar name={owner.name} userID={owner.id} team={owner.type === 'team'} />
 					<span class="min-w-0 flex-1 truncate font-medium">{owner.name}{#if owner.type === 'person' && owner.id === myID}&nbsp;<span class="text-muted-foreground font-normal">({t('share.you')})</span>{/if}</span>
 					<Badge variant="accent">{t('share.owner')}</Badge>
 					{#if owner.type === 'team'}<Badge variant="outline">{t('share.teamBadge')}</Badge>{/if}
@@ -220,7 +220,7 @@
 			{/if}
 			{#each rows as r (r.key)}
 				<li class="flex flex-wrap items-center gap-2 surface-well rounded-xl p-3 text-sm" data-testid={r.inheritedFrom ? 'grant-inherited' : 'grant'}>
-					<Avatar name={r.principal.name} team={r.principal.type === 'team'} />
+					<Avatar name={r.principal.name} userID={r.principal.id} team={r.principal.type === 'team'} />
 					<span class="min-w-0 flex-1 basis-32">
 						<span class="block truncate font-medium" data-testid="grant-name">{r.principal.name}{#if r.principal.type === 'person' && r.principal.id === myID}&nbsp;<span class="text-muted-foreground font-normal">({t('share.you')})</span>{/if}</span>
 						{#if r.inheritedFrom}
@@ -344,7 +344,7 @@
 			<ul class="flex flex-col gap-1">
 				{#each who as p (p.userID)}
 					<li class="flex flex-wrap items-center gap-2 text-sm" data-testid="who-row">
-						<Avatar name={p.name} size="sm" />
+						<Avatar name={p.name} userID={p.userID} size="sm" />
 						<span class="min-w-0 flex-1 basis-32 truncate">{p.name}{#if p.userID === myID}&nbsp;({t('share.you')}){/if}</span>
 						<Badge data-testid="who-role">{roleName(p.role)}</Badge>
 						<span class="text-muted-foreground basis-full pl-8 text-xs">{t('share.visibilityVia', { sources: p.via.join(', ') })}</span>
