@@ -160,14 +160,15 @@ test('list and menus: the reason is readable without a tooltip', async () => {
 	await expect(guest.getByTestId('column-menu-lock')).toHaveText(SENTENCE);
 	await guest.keyboard.press('Escape');
 	const row = guest.getByTestId('project-item').filter({ hasText: 'Website Sommerfest' }).first();
-	await row.hover();
-	await row.getByRole('button', { name: /Website Sommerfest/ }).last().click();
+	await row.getByTestId('project-name').first().hover();
+	await guest.getByRole('button', { name: 'Projektmenü: Website Sommerfest' }).click();
 	await expect(guest.getByTestId('project-item-lock')).toBeVisible();
 	await guest.keyboard.press('Escape');
 });
 
 test('plan, brief and repository: each panel says who can', async () => {
 	await guest.goto(`/project/${projectID}/list?card=task:${planTaskID}`);
+	await guest.getByRole('tab', { name: /Technik/ }).click();
 	await expect(guest.getByTestId('agent-start-lock')).toHaveText('Agenten startet in diesem Projekt nur Lino.');
 	await expect(guest.getByTestId('pipeline-read-only')).toHaveText(SENTENCE);
 	await guest.goto(`/project/${projectID}`);
@@ -190,10 +191,12 @@ test('team, calendar and deploy', async () => {
 	await expect(guest.getByTestId('calendar-lock')).toBeVisible();
 	await shots('calendar');
 	await guest.goto(`/project/${projectID}`);
-	await openView(guest, 'deploy');
+	// The switch gets this key only once the targets are read.
+	await guest.getByTestId('view-switch').getByRole('button', { name: 'Deploy' }).click();
 	await expect(guest.getByTestId('deploy-lock')).toContainText('Lino');
 	await guest.getByTestId('deploy-lock').scrollIntoViewIfNeeded();
 	await shots('deploy');
+	await phone('deploy-lock', 'deploy-phone');
 });
 
 test('agents and inherited access', async () => {
