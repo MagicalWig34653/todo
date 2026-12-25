@@ -74,6 +74,8 @@ test('card invents no date or priority while loading or after a failure', async 
 	const side = page.getByTestId('planning-side');
 	await expect(side).toBeVisible();
 	await expect(side.getByTestId('planning-loading')).toBeVisible();
+	// A placeholder in the shape of the content, not a line of text.
+	await expect(side.getByTestId('planning-loading').locator('[data-slot=card]')).toBeVisible();
 	await expect(page.getByTestId('side-priority-select')).toHaveCount(0);
 	await shot('card-loading');
 	await page.unrouteAll({ behavior: 'ignoreErrors' });
@@ -97,27 +99,39 @@ test('teams show no empty text while loading or after a failure', async () => {
 	await page.goto('/settings/teams');
 	await expect(page.getByTestId('teams-loading')).toBeVisible();
 	await expect(page.getByText('Du bist noch in keinem Team.')).toHaveCount(0);
+	await shot('teams-loading');
 	await page.unrouteAll({ behavior: 'ignoreErrors' });
 	await page.route(teams, (route) => route.fulfill({ status: 500, json: {} }));
 	await page.goto('/settings/teams');
 	await expect(page.getByTestId('teams-failed')).toBeVisible();
 	await expect(page.getByText('Du bist noch in keinem Team.')).toHaveCount(0);
+	// Said once, where it happened.
+	await expect(page.getByTestId('notice')).toHaveCount(0);
 	await shot('teams-failed');
 	await page.unrouteAll({ behavior: 'ignoreErrors' });
 	await page.getByTestId('teams-failed').getByRole('button', { name: 'Erneut versuchen' }).click();
 	await expect(page.getByText('Du bist noch in keinem Team.')).toBeVisible();
 });
 
-test('pipeline shows no empty text after a failure', async () => {
+test('pipeline shows no empty text while loading or after a failure', async () => {
 	await page.setViewportSize(DESKTOP);
 	await page.goto('/pipeline');
 	await expect(page.getByText('Gerade ist nichts unterwegs.')).toBeVisible();
-	// The kept answer (empty) is on screen at once; reading again fails.
-	await page.route(data, (route) => route.fulfill({ status: 500, json: {} }));
+	const seats = (url: URL) => url.pathname === '/v1/seats';
+	const view = page.getByTestId('pipeline-view');
+	// The kept answer is empty; while it is read again nothing may claim that nothing is going on.
+	await page.route(seats, () => new Promise(() => {}));
 	await page.goto('/pipeline');
-	await expect(page.getByTestId('pipeline-view').getByRole('alert')).toBeVisible();
+	await expect(view.getByTestId('pipeline-loading')).toBeVisible();
 	await expect(page.getByText('Gerade ist nichts unterwegs.')).toHaveCount(0);
-	await expect(page.getByTestId('pipeline-view').getByText('Leer', { exact: true })).toHaveCount(0);
+	await shot('pipeline-loading');
+	await page.unrouteAll({ behavior: 'ignoreErrors' });
+	await page.route(seats, (route) => route.fulfill({ status: 500, json: {} }));
+	await page.goto('/pipeline');
+	await expect(view.getByRole('alert')).toBeVisible();
+	await expect(page.getByTestId('notice')).toHaveCount(0);
+	await expect(page.getByText('Gerade ist nichts unterwegs.')).toHaveCount(0);
+	await expect(view.getByText('Leer', { exact: true })).toHaveCount(0);
 	await shot('pipeline-failed');
 	await page.unrouteAll({ behavior: 'ignoreErrors' });
 });
@@ -139,6 +153,7 @@ test('the own account can be closed after a confirmation', async () => {
 	await page.setViewportSize(PHONE);
 	await page.goto('/settings/data');
 	await settle();
+	await page.getByTestId('data-lock-start').scrollIntoViewIfNeeded();
 	await shot('account-close');
 	await page.getByTestId('data-lock-start').click();
 	await page.getByTestId('data-lock-next').click();
@@ -153,6 +168,20 @@ const largeTextProblems = () =>
 		const cut = [...document.querySelectorAll('[data-slot=segmented] button, [role=tab]')]
 			.filter((b) => seen(b) && b.scrollWidth > b.clientWidth + 1)
 			.map((b) => b.textContent!.trim());
+		// The raised key behind the chosen segment holds the whole word.
+		const loose = [...document.querySelectorAll('[data-slot=segmented]')].filter(seen).flatMap((well) => {
+			const thumb = well.querySelector('.slide-thumb')?.getBoundingClientRect();
+			const label = well.querySelector('button[aria-pressed=true] [data-label]');
+			if (!thumb || !label) return [];
+			const range = document.createRange();
+			range.selectNodeContents(label);
+			const text = range.getBoundingClientRect();
+			return text.top < thumb.top - 1 || text.bottom > thumb.bottom + 1 ? [`${label.textContent!.trim()} (${Math.round(text.height)} in ${Math.round(thumb.height)})`] : [];
+		});
+		// Every tab of a tab bar is on screen with text that grew with the rest.
+		const tabs = [...document.querySelectorAll('[data-testid=tasks-segments] [role=tab]')]
+			.filter((tab) => tab.getBoundingClientRect().right > innerWidth + 1 || parseFloat(getComputedStyle(tab).fontSize) < 26)
+			.map((tab) => tab.textContent!.trim());
 		const broken: string[] = [];
 		const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
 		for (let n = walker.nextNode(); n; n = walker.nextNode()) {
@@ -181,24 +210,35 @@ const largeTextProblems = () =>
 					.map((e) => `${e.tagName.toLowerCase()} ${e.getAttribute('data-testid') ?? ''} ${e.getAttribute('class')?.slice(0, 90) ?? ''} ${Math.round(e.getBoundingClientRect().right)}`)
 					.slice(0, 6)
 			: [];
-		return { cut: [...new Set(cut)], broken: [...new Set(broken)], overflowX, wide };
+		return { cut: [...new Set(cut)], loose, tabs, broken: [...new Set(broken)], overflowX, wide };
 	});
 
 test('phone at 200 % text: segments readable, nothing overflows, no word broken apart', async () => {
-	test.setTimeout(150_000);
+	test.setTimeout(300_000);
 	await page.setViewportSize(PHONE);
 	const problems: Record<string, unknown> = {};
 	for (const [name, path] of [
 		['home', '/'], ['tasks', '/tasks'], ['board', `/project/${projectID}/board`], ['list', `/project/${projectID}/list`],
-		['card', `/project/${projectID}/list?card=task:${taskID}`], ['profile', '/settings/profil']
+		['card', `/project/${projectID}/list?card=task:${taskID}`], ['profile', '/settings/profil'],
+		['calendar', '/tasks/calendar'], ['for-you', '/for-you'], ['costs', '/costs'], ['chat', `/project/${projectID}/chat`], ['deploy', `/project/${projectID}/deploy`],
+		['appearance', '/settings/appearance'], ['data', '/settings/data'], ['teams', '/settings/teams'], ['pipeline', '/pipeline']
 	]) {
 		await page.goto(path);
 		await settle();
 		await largeText(true);
 		await page.waitForTimeout(600);
 		const found = await largeTextProblems();
-		if (found.cut.length || found.broken.length || found.overflowX) problems[name] = found;
+		if (found.cut.length || found.loose.length || found.tabs.length || found.broken.length || found.overflowX) problems[name] = found;
 		await shot(`large-${name}`);
+		// The long consent text and the account section sit further down.
+		if (name === 'data') {
+			await page.getByTestId('voice-consent').evaluate((box) => box.scrollIntoView({ block: 'start' }));
+			await shot('large-data-consent');
+		}
+		if (name === 'profile') {
+			await page.getByText('Jonas Berger').last().scrollIntoViewIfNeeded();
+			await shot('large-profile-name');
+		}
 		await largeText(false);
 	}
 	expect(problems).toEqual({});

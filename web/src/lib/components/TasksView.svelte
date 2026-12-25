@@ -41,7 +41,7 @@
 	</PageHeader>
 
 	{#if mode !== 'calendar'}
-		<!-- Keys in a well: a tab list with counters. Scrolls sideways on narrow phones instead of wrapping. -->
+		<!-- Keys in a well: a tab list with counters. A second row when large text makes them too wide, so every tab stays visible. -->
 		<div class="-mx-4 overflow-x-auto px-4 pb-1 menu:mx-0 menu:px-0">
 			<Tabs
 				bind:this={segments}
@@ -51,8 +51,8 @@
 				testid="tasks-segment"
 				idPrefix="tasks-tab"
 				controls="tasks-panel"
-				class="inline-flex"
-				itemClass="h-11 gap-1 px-2 text-[13px] max-[359px]:px-1 max-[359px]:text-xs menu:h-[38px] menu:gap-1.5 menu:px-3.5 menu:text-sm"
+				class="inline-flex flex-wrap"
+				itemClass="h-11 gap-1 px-2 text-[0.8125rem] max-[359px]:px-1 max-[359px]:text-xs menu:h-[38px] menu:gap-1.5 menu:px-3.5 menu:text-sm"
 				onchange={onmode}
 			>
 				{#snippet extra(s)}

@@ -609,7 +609,7 @@
 		</p>
 	{/if}
 
-	{#if seats.loading && !seats.data}
+	{#if (seats.loading && !seats.data) || (!hasContent && !seats.fresh && !seats.failed)}
 		<div role="status" data-testid="pipeline-loading">
 			<p class="text-muted-foreground mb-2 text-sm">{t('pipelineOverview.loading')}</p>
 			<div class="skeleton-summary" aria-hidden="true">{#each Array(5) as _}<div></div>{/each}</div>

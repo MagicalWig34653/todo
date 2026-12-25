@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { Card } from '#lib/components/ui/card/index.js';
 	import { uniqueKeys } from '#lib/keys.js';
 	import { Select } from '#lib/components/ui/select/index.js';
 	import RecurrenceFields from './RecurrenceFields.svelte';
@@ -343,7 +344,7 @@
 						<Button size="sm" variant="outline" class="max-menu:h-11" onclick={() => attempt(load)}>{t('common.retry')}</Button>
 					</div>
 				{:else}
-					<p class="text-muted-foreground" role="status" data-testid="planning-loading">{t('common.loading')}</p>
+					<div role="status" aria-label={t('common.loading')} data-testid="planning-loading"><Card loading /></div>
 				{/if}
 			</SideSection>
 		{:else}

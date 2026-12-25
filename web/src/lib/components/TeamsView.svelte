@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { sameList, startLiveRefresh } from '#lib/liveRefresh.js';
-	import { api, type Team, type TeamMembership } from '#lib/api.js';
+	import { api, ApiError, type Team, type TeamMembership } from '#lib/api.js';
 	import { auth } from '#lib/auth.svelte.js';
 	import { t } from '#lib/i18n/index.js';
 	import { attempt } from '#lib/notice.svelte.js';
@@ -61,7 +61,9 @@
 			answers = await Promise.all([api.listTeams(), api.teamInvitations()]);
 		} catch (e) {
 			if (seq === loadSeq) failed = true;
-			throw e;
+			// With nothing to show the section says it itself, once; a lost sign-in still goes to the shared handling.
+			if (teams.length > 0 || (e instanceof ApiError && e.isUnauthorized)) throw e;
+			return;
 		}
 		const [nextTeams, nextInvitations] = answers;
 		if (seq !== loadSeq) return;

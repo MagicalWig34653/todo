@@ -75,7 +75,7 @@
 >
 	{#if index >= 0}
 		<i
-			class={['surface-key slide-thumb absolute top-[5px] bottom-2 left-[5px] rounded-[0.625rem] shadow-[inset_0_1px_0_var(--key-highlight),0_3px_0_var(--key-rim),0_6px_10px_-2px_var(--drop)]', loading && 'busy-pending', wrap && !stacked && 'wrapping', stacked && 'stacked']}
+			class={['surface-key slide-thumb absolute top-[5px] bottom-[8px] left-[5px] rounded-[0.625rem] shadow-[inset_0_1px_0_var(--key-highlight),0_3px_0_var(--key-rim),0_6px_10px_-2px_var(--drop)]', loading && 'busy-pending', wrap && !stacked && 'wrapping', stacked && 'stacked']}
 			style:--count={options.length}
 			style:--at={index}
 			style:--column={index % 2}
@@ -86,13 +86,13 @@
 	{/if}
 	{#each options as option, place (option?.value ?? place)}
 		{#if !option}
-			<span class="relative grid h-[38px] place-items-center pb-[3px] pointer-coarse:h-11" data-slot="segmented-absent" aria-hidden="true"
+			<span class="relative grid h-[max(38px,2.375rem)] place-items-center pb-[3px] pointer-coarse:h-11" data-slot="segmented-absent" aria-hidden="true"
 				><i class="bg-muted-foreground size-1 rounded-full opacity-35"></i></span>
 		{:else}
 		<button
 			type="button"
 			class={[
-				'tactile-flat relative h-[38px] pointer-coarse:h-11 min-w-0 rounded-[0.625rem] disabled:pointer-events-none',
+				'tactile-flat relative h-[max(38px,2.375rem)] pointer-coarse:h-11 min-w-0 rounded-[0.625rem] disabled:pointer-events-none',
 				option.glyph
 					? ['sign grid place-items-center pb-[3px]', option.tone ? `tone-${option.tone}` : 'tone-none']
 					: 'text-text-2 hover:text-foreground data-[state=hover]:text-foreground aria-pressed:text-foreground truncate px-[14px] max-[22rem]:px-1 text-[0.84375rem] font-medium aria-pressed:pb-[3px] aria-pressed:font-semibold'
