@@ -47,7 +47,6 @@
 	let error = $state<MessageKey | null>(null);
 
 	onMount(() => {
-		void api.dependencies(row.taskID).then((tasks) => (prerequisites = tasks.map((x) => x.title)), () => undefined);
 		void api.taskGraphDetails(row.projectID, false).then((graph) => {
 			const ids = new Set(graph.edges.filter((e) => e.prerequisiteID === row.taskID).map((e) => e.taskID));
 			successors = graph.tasks.filter((x) => ids.has(x.taskID)).map((x) => x.title ?? '').filter(Boolean);

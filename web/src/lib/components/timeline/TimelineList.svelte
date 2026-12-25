@@ -32,8 +32,8 @@
 
 	const pct = (n: number) => `${(n / days) * 100}%`;
 	const todayOffset = $derived(dayDiff(from, today));
-	/** Four labels across the axis. */
-	const labels = $derived([0, 1, 2, 3].map((i) => shortDay(addDays(from, (i * days) / 4 >> 0))));
+	/** Up to four dates across the axis, each at the very place of its day. */
+	const labels = $derived([0, 1, 2, 3].map((i) => i * Math.ceil(days / 4)).map((offset) => ({ offset, text: shortDay(addDays(from, offset)) })));
 
 	let startX = 0, startY = 0;
 	function touchstart(e: TouchEvent) {
@@ -50,8 +50,10 @@
 <div data-testid="timeline-list" role="group" aria-label={t('area.timeline')} ontouchstart={touchstart} ontouchend={touchend} data-zoom={zoom}>
 	<!-- The axis stays at the top while the list scrolls under it. -->
 	<div class="bg-background sticky top-0 z-10 border-b pt-1 pb-1" data-testid="timeline-axis">
-		<div class="text-muted-foreground grid grid-cols-4 px-3 font-mono text-xs" aria-hidden="true">
-			{#each labels as label, i (i)}<span>{label}</span>{/each}
+		<div class="text-muted-foreground mx-3 font-mono text-xs" aria-hidden="true">
+			<div class="relative h-4">
+				{#each labels as label (label.offset)}<span class="absolute" style:left={pct(label.offset)}>{label.text}</span>{/each}
+			</div>
 		</div>
 		<p class="text-muted-foreground px-3 text-xs">{t('timeline.swipe')}</p>
 	</div>
