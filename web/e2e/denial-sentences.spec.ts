@@ -84,7 +84,7 @@ test.beforeAll(async ({ browser }) => {
 	const noon = new Date();
 	noon.setHours(12, 0, 0, 0);
 	await api(owner, 'patch', `/v1/tasks/${ordered}/schedule`, { version: planning.task.version, plannedAt: noon.toISOString(), plannedAllDay: true });
-	await api(owner, 'post', `/v1/projects/${projectID}/deploy-targets`, { name: 'Webserver', stage: 'test', protocol: 'sftp', host: 'sftp.example.com', port: 22, basePath: 'site', username: 'deploy', password: 'invented-e2e-password' });
+	await api(owner, 'post', `/v1/projects/${projectID}/deploy-targets`, { name: 'Webserver', stage: 'test', protocol: 'sftp', host: 'example.com', port: 22, basePath: 'site', username: 'deploy', password: 'invented-e2e-password' });
 	childID = ((await api(owner, 'post', '/v1/projects', { name: 'Flyer', parentID: projectID })) as { id: string }).id;
 	await api(owner, 'put', `/v1/projects/${childID}/grants`, { principalType: 'person', principalID: guestID, role: 'manage' });
 	const teamID = ((await api(owner, 'post', '/v1/teams', { name: 'Festausschuss' })) as { id: string }).id;
