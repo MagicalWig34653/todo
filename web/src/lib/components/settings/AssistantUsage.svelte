@@ -10,6 +10,7 @@
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import Panel from '../app/Panel.svelte';
+	import AssistantApiAccounts from './AssistantApiAccounts.svelte';
 	import ProjectChecklist from './ProjectChecklist.svelte';
 
 	/**
@@ -187,3 +188,5 @@
 		</form>
 	</Panel>
 {/if}
+
+<AssistantApiAccounts />

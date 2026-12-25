@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createApi, type FetchLike, type AssistantChatAction, type AssistantChatMessage, type AssistantChatStatus, type AssistantConversationSummary } from '../src/lib/api';
 import {
 	announceAnswers, canWithdraw, composerHint, composerPlaceholder, runnerBox, runnerGap, contextLine, contextPayload, conversationLine, deriveContext, grantableUsers, limitText, messageNotice, needsPolling, panelView,
-	pendingQuestion, requestStep, sendBody, sourceLabel, suggestions, textTooLong, MAX_TEXT, actionView
+	pendingQuestion, requestStep, routeOf, routeLabel, apiReason, runnerReason, sendBlocked, fieldNotice, sendBody, sourceLabel, suggestions, textTooLong, MAX_TEXT, actionView
 } from '../src/lib/sideAssistant';
 import { t } from '../src/lib/i18n/index';
 
@@ -150,7 +150,7 @@ describe('states and wording (concept 10.12)', () => {
 		expect(composerHint(status(), true)).toBe('Dein Mac ist nicht erreichbar · Fragen warten, bis er wieder da ist');
 		expect(composerHint(status({ runner: 'offline', paired: false }), false)).toBe('Noch kein Mac verbunden · Fragen warten. Verbinden: Einstellungen › Agenten & Runner');
 		// "Weitere Frage" only when one is already waiting, never in an empty conversation
-		expect(composerPlaceholder(false)).toBe('Frag etwas … # verknüpft eine Karte');
+		expect(composerPlaceholder(false)).toBe('Frag etwas …');
 		expect(composerPlaceholder(true)).toBe('Weitere Frage … sie wartet mit');
 	});
 	it('only the open question can be withdrawn', () => {
@@ -306,5 +306,51 @@ describe('a paired runner that cannot answer (ECBA4F15)', () => {
 			title: 'Der Assistent ist für „Mini“ abgeschaltet.',
 			body: 'Deine Frage ist gespeichert. Koppel den Runner unter Einstellungen › Agenten & Runner neu, dann ist er wieder an.'
 		});
+	});
+});
+
+describe('answer route: API or runner (card 152C59C9)', () => {
+	const api = (o: Partial<AssistantChatStatus> = {}) => status({ route: 'api', api: { reason: null }, ...o });
+
+	it('takes the stored choice and falls back to the runner', () => {
+		expect(routeOf(status())).toBe('runner');
+		expect(routeOf(api())).toBe('api');
+		expect(routeLabel('api')).toBe('Assistent · API');
+		expect(routeLabel(undefined)).toBe('Assistent · Runner');
+	});
+	it('names every reason in plain German', () => {
+		expect(apiReason(api())).toBeNull();
+		for (const reason of ['no_account_right', 'no_key', 'limit_reached', 'project_not_released'] as const) {
+			expect(apiReason(api({ api: { reason } }))).toMatch(/\.$/);
+			expect(apiReason(api({ api: { reason } }))).not.toContain('_');
+		}
+		expect(runnerReason(status())).toBeNull();
+		expect(runnerReason(status({ runner: 'offline' }))).toBe('Dein Mac ist gerade aus.');
+		expect(runnerReason(status({ runner: 'offline', paired: false }))).toBe('Kein Mac verbunden.');
+	});
+	it('blocks sending only for an unusable API, never for an offline runner', () => {
+		expect(sendBlocked(api())).toBe(false);
+		expect(sendBlocked(api({ api: { reason: 'no_key' } }))).toBe(true);
+		expect(sendBlocked(status({ route: 'runner', runner: 'offline', api: { reason: 'no_key' } }))).toBe(false);
+	});
+	it('says at the field why, without switching by itself', () => {
+		expect(fieldNotice(api())).toBeNull();
+		expect(fieldNotice(api({ api: { reason: 'limit_reached' } }))).toMatchObject({ kind: 'apiBlocked', title: 'Monatslimit für die API erreicht.' });
+		expect(fieldNotice(status({ route: 'runner', runner: 'offline', api: { reason: 'limit_reached' } }))).toMatchObject({ kind: 'nobody' });
+		expect(routeOf(api({ api: { reason: 'no_key' } }))).toBe('api');
+	});
+	it('lets hint and placeholder follow the route', () => {
+		expect(composerHint(api({ runner: 'offline' }), false)).toContain('API');
+		expect(composerHint(api({ runner: 'offline' }), false)).not.toContain('Mac ist nicht erreichbar');
+		expect(composerPlaceholder(false, true)).toBe('API geht gerade nicht');
+	});
+	it('never shows the runner boxes for an API question', () => {
+		expect(messageNotice(msg({ route: 'api', state: 'waiting' }))).toMatchObject({ kind: 'working' });
+		expect(messageNotice(msg({ route: 'api', state: 'answering' }))).toMatchObject({ kind: 'working', text: 'schreibt …' });
+		for (const error of ['api_error', 'api_limit', 'api_unavailable'] as const)
+			expect(messageNotice(msg({ route: 'api', state: 'failed', error }))).toMatchObject({ kind: 'apiFailed' });
+	});
+	it('sends the route the person sees', () => {
+		expect(sendBody({ text: 'Hallo', conversationID: null, clientUUID: 'u', context: { kind: 'none' }, route: 'api' })).toEqual({ text: 'Hallo', clientUUID: 'u', route: 'api' });
 	});
 });
