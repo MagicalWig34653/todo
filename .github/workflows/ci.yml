@@ -172,6 +172,21 @@ jobs:
           apt-get update -qq && apt-get install -y -qq curl lsof
           (cd web && npm ci --no-audit --no-fund && npx playwright install --with-deps chromium)
           E2E_NATIVE=.build/debug/App scripts/web-check.sh pipeline-stage-one pipeline-stage-two pipeline-layout
+      # Temporary picture run for cards A7041CE6 and 17D0D217; removed again before the merge.
+      - name: Rail gauge and sidebar search (Chromium, temporary)
+        run: |
+          mkdir -p "$RUNNER_TEMP/rail-shots"
+          E2E_PICTURES="$RUNNER_TEMP/rail-shots" E2E_NATIVE=.build/debug/App scripts/web-check.sh rail-gauge sidebar-search sidebar-floating navigation lists-design hit-targets sidebar-attention cold-start-requests component-catalog
+      - name: Keep the rail pictures
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: rail-pictures
+          path: |
+            ${{ runner.temp }}/rail-shots
+            web/test-results
+          if-no-files-found: ignore
+          retention-days: 7
       # Profile pictures (card B03E21B4): the real app with this backend, with pictures of the pages.
       - name: Profile picture browser E2E (Chromium)
         run: |
