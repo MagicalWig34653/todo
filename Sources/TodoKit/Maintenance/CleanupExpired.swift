@@ -32,6 +32,8 @@ struct ExpiredCleanup: Sendable {
         var liveSessions = 0
         /// Session statuses without a card older than 24 hours deleted (ADR 0034).
         var sessionStatuses = 0
+        /// Cards purged from the trash after 30 days (ADR 0054).
+        var trashedTasks = 0
         var syncTotal: Int { syncTombstones + syncSuperseded + syncMutations }
         var total: Int { sessions + challenges + invitations + recoveries + rateLimits + oauthSecrets + pairings + oauthClients + actionRequests + accessNotices + liveSessions + sessionStatuses + syncTotal }
     }
