@@ -23,7 +23,7 @@ const AREA_OF: Partial<Record<RouteView, Area>> = {
 	home: 'home',
 	forYou: 'forYou', activity: 'forYou', brain: 'forYou', pipeline: 'forYou', costs: 'forYou',
 	now: 'now',
-	today: 'tasks', upcoming: 'tasks', upNext: 'tasks', inbox: 'tasks', calendar: 'tasks',
+	today: 'tasks', upcoming: 'tasks', upNext: 'tasks', inbox: 'tasks', calendar: 'tasks', trash: 'tasks',
 	projects: 'projects', project: 'projects',
 	timeline: 'timeline',
 	search: 'search'

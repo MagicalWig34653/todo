@@ -20,12 +20,22 @@
 - Nachweis: `ProfilePictureTests`, `web/tests/avatarCrop.test.ts`, `web/e2e/profile-picture.spec.ts` (CI).
 - Offen: grüne CI, Abnahme der Bilder, Aufnahme ins nächste Release; Deploy bei Lino.
 
+## 25.12.2026: Papierkorb für Karten (Karte `837D3736`, f-92e0f662; Branch `brain/card-trash-837d3736-1225`, kein Deploy)
+
+- Server, PWA-Seite „Papierkorb“, MCP `list_trash`/`restore_task` ([ADR 0054](adr/0054-papierkorb-fuer-karten.md)). Tests: `Tests/TodoKitTests/TrashTests.swift`, `web/tests/trash.test.ts`, `web/e2e/trash.spec.ts`.
+- Offen: Papierkorb in der Apple-App; die übrigen Sichtbarkeitsregeln der Karte.
+
 ## 24.12.2026: Deploy-Vergleich nach Ordnern (Karte `95F4A4B2`, f-f0875139; Branch `brain/deploy-folders-95f4a4b2`, kein Deploy)
 
 - Ordnerzeilen mit Schieber in der Deploy-Ansicht; Server: Durchgänge ab 500 Dateien, leere Ordner werden entfernt (Vertrag `contracts/deploy.yaml` 1.26.0).
 - Nachweis: `DeployUploadTests` (>500 Dateien löschen und zurück, Abbruch zwischen Durchgängen), `web/tests/deploy-folders.test.ts`, CI-Job „Deploy folders“ (`scripts/deploy-folders-e2e.sh`, echter SFTP-Server, Bilder neben dem Entwurf).
 - Nachbesserung nach Abnahme (Branch `brain/deploy-folders-fix-95f4a4b2`): kein Regler bei gemischtem Ordner, keine wirkungslosen Tasten, Startzustand und Handyzeilen wie im Entwurf, FTPS-Test `testFTPSRemovesOnlyEmptyFolders` (`scripts/test-deploy-servers.sh`).
 - Offen: Aufnahme ins nächste Release; Server-Deploy bei Lino.
+
+## 25.12.2026: Punkte-Anzeige baut sich nicht mehr bei jeder Aktualisierung auf (Karte `7BFF59C3`, f-b98a6367, Branch `brain/dot-replay-7bff59c3-1225`; nur PWA, kein Deploy, kein TestFlight)
+
+- Überblick und Deploy: Aufbau nur beim ersten Anzeigen und beim Zeitraumwechsel; Regel in `docs/entscheidungen.md`. `dial` und `DotMeter` haben keine Aufbau-Animation.
+- Nachweis: `web/tests/dot-display-replay.test.ts` (gegen den alten Stand 4/4 rot), Browsertest in `web/e2e/dashboard.spec.ts`.
 
 ## 24.12.2026: Karten-Detail, Frage zuerst (Karte `0E2FB95E`, f-be3cdcf8, PR #329; nur PWA, kein Deploy, kein TestFlight)
 
@@ -227,6 +237,11 @@
 
 - `--font-dot` / `type-dot` in `routes/layout.css`, neuer Baustein `ui/dot-text`; Seitenkopf, Punkte-Display und Drehregler nutzen Doto, Lizenz in `web/static/licenses/`.
 - Offen (nicht Teil des Katalogs): große Zahlen, die Seiten selbst setzen (`costs/Verdict`, `costs/Tiles`, `now/NowTiles`, `dashboard/DashboardView`), und die Projektüberschrift in `ProjectPage`.
+
+## 25.12.2026: Passender Hinweis nach dem Holen (Karte `E2B2427B`, f-75f86e12, Branch `brain/e2b2427b-1225`; kein Deploy)
+
+- Ohne passende Verbindung nennt das Ergebnis nur den nächsten Schritt (Pull Request prüfen und zusammenführen), keine Agenten-Einrichtung mehr.
+- **Tests:** `web/tests/deploy-branch.test.ts`, `web/e2e/deploy-tab.spec.ts` („without a connection …“).
 
 ## 23.12.2026: Nach „Holen“ stimmt die Übergabe auch für die Rolle Bearbeiten (Karte `D1F44114`, f-f452b05d, Branch `brain/pull-followups-d1f44114`; kein Deploy)
 

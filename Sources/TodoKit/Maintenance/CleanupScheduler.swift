@@ -97,6 +97,7 @@ final class CleanupScheduler: LifecycleHandler, @unchecked Sendable {
         do {
             var cleanup = ExpiredCleanup()
             cleanup.syncRetention = retention
+            cleanup.attachments = AttachmentService(settings: app.settings)
             let report = try await cleanup.run(on: db)
             try await lease.finish(sql, status: "ok", message: Self.summary(report))
             app.logger.info("cleanup scheduler: \(Self.summary(report))")

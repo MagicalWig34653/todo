@@ -81,15 +81,18 @@ struct AccountDeletion: Sendable {
                 }
             }
             // Tasks the account created in projects that stay belong to someone else's project now: keep them.
-            for task in try await TodoTask.query(on: db).filter(\.$ownerID == userID).sort(\.$id).all() {
+            for task in try await TodoTask.query(on: db).withDeleted().filter(\.$ownerID == userID).sort(\.$id).all() {
                 guard let project = try await Project.find(task.projectID, on: db) else { continue }
                 let heir: UUID?
                 if let kept = keptSuccessors[task.projectID] { heir = kept } else { heir = try await effectiveOwner(of: project, departing: userID, overlays: overlays, on: db) }
                 guard let heir else {
-                    try await task.delete(on: db); report.tasks += 1; continue
+                    try await task.delete(force: true, on: db); report.tasks += 1; continue
                 }
                 task.ownerID = heir
-                try await task.save(on: db)
+                // A plain save would skip a card in the trash.
+                if task.deletedAt == nil { try await task.save(on: db) } else {
+                    try await TodoTask.query(on: db).withDeleted().filter(\.$id == task.requireID()).set(\.$ownerID, to: heir).update()
+                }
             }
             // teams.founder_id references the account: hand the role to a remaining member (accepted admins first;
             // a founder is always an admin) or, with nobody left, remove the team and everything pointing at it.
