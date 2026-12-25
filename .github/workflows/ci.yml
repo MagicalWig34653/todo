@@ -178,13 +178,28 @@ jobs:
           mkdir -p "$RUNNER_TEMP/profile-shots"
           PROFILE_SHOTS="$RUNNER_TEMP/profile-shots" E2E_NATIVE=.build/debug/App scripts/web-check.sh profile-picture
       - name: Keep the profile pictures
-        if: always()
+        if: failure()
+        continue-on-error: true
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: profile-picture-pictures
           path: |
             ${{ runner.temp }}/profile-shots
             web/test-results
+          if-no-files-found: ignore
+          retention-days: 3
+
+      # Trash for cards (card 837D3736): delete, find in the trash, restore, with pictures of the states.
+      - name: Trash browser E2E (Chromium)
+        run: |
+          mkdir -p "$RUNNER_TEMP/trash-shots"
+          TRASH_SHOTS="$RUNNER_TEMP/trash-shots" E2E_NATIVE=.build/debug/App scripts/web-check.sh trash
+      - name: Keep the trash pictures
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: trash-pictures
+          path: ${{ runner.temp }}/trash-shots
           if-no-files-found: ignore
           retention-days: 7
 
@@ -228,13 +243,14 @@ jobs:
       - name: Run the spec
         run: E2E_SFTP_HOST=sftp E2E_SFTP_PORT=22 E2E_FOLDERS_SHOTS="$RUNNER_TEMP/folder-shots" scripts/deploy-folders-e2e.sh
       - name: Keep the pictures
-        if: always()
+        if: failure()
+        continue-on-error: true
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: deploy-folders-pictures
           path: ${{ runner.temp }}/folder-shots
           if-no-files-found: ignore
-          retention-days: 7
+          retention-days: 3
 
   # Who may start agents (card 4F2C1AE5): two people in two browsers, the App built above and MariaDB as in production, with
   # pictures.
@@ -327,15 +343,17 @@ jobs:
       - name: Card with 200 attachments opens at once
         run: PERF_OUT="$RUNNER_TEMP/card-open" E2E_WEB_ROOT=web/build scripts/e2e-ci.sh "ghcr.io/${GITHUB_REPOSITORY,,}-backend:latest" card-open-requests:chromium
       - name: Keep the card timings and picture
-        if: always()
+        if: failure()
+        continue-on-error: true
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: card-open
           path: ${{ runner.temp }}/card-open
           if-no-files-found: ignore
-          retention-days: 7
+          retention-days: 3
       - name: Keep the sign-in and help pictures
-        if: always()
+        if: failure()
+        continue-on-error: true
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: sign-in-help-pictures
@@ -370,7 +388,8 @@ jobs:
       - name: Run the Deploy specs
         run: E2E_REVIEW_SHOTS="$RUNNER_TEMP/deploy-shots" E2E_WEB_ROOT=web/build scripts/e2e-ci.sh "ghcr.io/${GITHUB_REPOSITORY,,}-backend:latest" deploy-tab:chromium,firefox,webkit deploy-targets:chromium deploy-private:chromium deploy-reminder:chromium waiting-deploys:chromium
       - name: Keep the Deploy pictures
-        if: always()
+        if: failure()
+        continue-on-error: true
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: deploy-pictures
@@ -431,16 +450,21 @@ jobs:
       - run: npx playwright test e2e/component-catalog.spec.ts --project=chromium --reporter=line
         env:
           SHOTS: catalog-pictures
-      # A picture per block of the element catalog, light and dark, to look at without running anything.
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      # A picture per block of the element catalog, light and dark; kept only when the run is red (card limit on Actions storage).
+      - if: failure()
+        continue-on-error: true
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: component-catalog-pictures
           path: web/catalog-pictures
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        if: failure()
+          retention-days: 3
+      - if: failure()
+        continue-on-error: true
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: component-catalog-results
           path: web/test-results
+          retention-days: 3
 
   web:
     name: PWA (check, build, vitest)

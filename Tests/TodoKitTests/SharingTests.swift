@@ -102,7 +102,13 @@ final class SharingTests: XCTestCase {
             let deletion = try await t.json(.DELETE, "/v1/projects/\(pid)", token: guest.token)
             XCTAssertEqual(deletion.status, .forbidden, role)
             let taskDeletion = try await t.json(.DELETE, "/v1/tasks/\(taskID)", token: guest.token)
-            XCTAssertEqual(taskDeletion.status, .forbidden, role)
+            // Deleting a card moves it to the trash from the edit role on (ADR 0054); restore it for the next role.
+            XCTAssertEqual(taskDeletion.status, editable ? .noContent : .forbidden, role)
+            if editable {
+                let restored = try await t.json(.POST, "/v1/tasks/\(taskID)/restore", token: owner.token)
+                XCTAssertEqual(restored.status, .ok, role)
+                version += 1
+            }
             let transfer = try await t.json(.PUT, "/v1/projects/\(pid)/owner", ["version": 1, "ownerType": "person", "ownerID": guest.id], token: guest.token)
             XCTAssertEqual(transfer.status, .forbidden, role)
             let visibility = try await t.json(.GET, "/v1/projects/\(pid)/visibility", token: guest.token)

@@ -209,6 +209,24 @@ struct SyncTaskMiddleware: AsyncModelMiddleware {
         try await SyncRecorder.recordUpsert(type: "task", id: model.requireID(), projectID: model.projectID, on: db)
     }
 
+    /// Into the trash: for clients the card is gone (tombstone), until a restore sends it again.
+    func softDelete(model: TodoTask, on db: any Database, next: any AnyAsyncModelResponder) async throws {
+        let labelIDs = try await DiscoveryTaskLabel.query(on: db).filter(\.$taskID == model.requireID()).all().map(\.labelID)
+        var audience: [UUID] = []
+        if let project = try await Project.find(model.projectID, on: db) { audience = try await SyncRecorder.readers(of: project, on: db) }
+        try await next.softDelete(model, on: db)
+        try await SyncRecorder.recordDelete(type: "task", id: model.requireID(), projectID: model.projectID, audience: audience, on: db)
+        for id in labelIDs { try await SyncRecorder.recordUpsert(type: "label", id: id, projectID: nil, on: db) }
+    }
+
+    func restore(model: TodoTask, on db: any Database, next: any AnyAsyncModelResponder) async throws {
+        try await next.restore(model, on: db)
+        try await SyncRecorder.recordUpsert(type: "task", id: model.requireID(), projectID: model.projectID, on: db)
+        for link in try await DiscoveryTaskLabel.query(on: db).filter(\.$taskID == model.requireID()).all() {
+            try await SyncRecorder.recordUpsert(type: "label", id: link.labelID, projectID: nil, on: db)
+        }
+    }
+
     func delete(model: TodoTask, force: Bool, on db: any Database, next: any AnyAsyncModelResponder) async throws {
         // Cascading link removal fires no model events: refresh the owner's labels that referenced this task.
         let labelIDs = try await DiscoveryTaskLabel.query(on: db).filter(\.$taskID == model.requireID()).all().map(\.labelID)
@@ -219,6 +237,7 @@ struct SyncTaskMiddleware: AsyncModelMiddleware {
         }
         let audience = try await SyncRecorder.readers(of: project, on: db)
         try await next.delete(model, force: force, on: db)
+        guard model.deletedAt == nil else { return }
         try await SyncRecorder.recordDelete(type: "task", id: model.requireID(), projectID: model.projectID, audience: audience, on: db)
         for id in labelIDs { try await SyncRecorder.recordUpsert(type: "label", id: id, projectID: nil, on: db) }
     }

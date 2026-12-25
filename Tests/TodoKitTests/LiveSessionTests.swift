@@ -507,7 +507,7 @@ final class LiveSessionTests: XCTestCase {
             g.explicitProjects.append(try p.requireID()); try await g.save(on: db)
             let viaProject = try await task(f, project: p)
             try await seed(f, access, viaTask); try await seed(f, access, viaProject)
-            try await viaTask.delete(on: db)
+            try await viaTask.delete(force: true, on: db)
             let afterTask = try await tasksWithSessions(f)
             XCTAssertEqual(afterTask, [viaProject.id!])
             try await TodoTask.query(on: db).filter(\.$projectID == p.requireID()).delete()

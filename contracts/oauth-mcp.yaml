@@ -6,7 +6,7 @@ info:
     OAuth-Zustimmung als Browserseite und JSON-API.
     MCP Streamable HTTP mit Initialize-Profil bis 2025-11-25; keine vollständige
     Konformität mit 2026-07-28. Reale Clientkompatibilität separat prüfen.
-    1.49.0 (Karte 4F2C1AE5, additiv, Handbuch 1.108.0): set_agent_start_right (sharing:write) legt fest, wer Agenten starten darf;
+    1.49.0 (Karte 4F2C1AE5, additiv, Handbuch 1.109.0): set_agent_start_right (sharing:write) legt fest, wer Agenten starten darf;
     mehr Personen nur nach Bestätigung. get_project_visibility liefert agentStart. Ablehnungen dazu haben die Form "<Code>: <Satz>".
     1.48.0 (Karte 1645237C, additiv, Handbuch 1.102.0): list_voice_local_only_projects (admin:read) und
     set_voice_local_only_project (neuer Scope admin:write; Freigeben ist Klasse C).

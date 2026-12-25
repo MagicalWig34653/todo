@@ -13,7 +13,8 @@ Die zentrale Prüfung `ProjectAccess` verwendet `SharingAccess`. Kontoadministra
 | Aufgaben erstellen, bearbeiten, verschieben | nein | nein | ja | ja | ja |
 | Projekt ändern, verschieben, Unterprojekt erstellen | nein | nein | nein | ja | ja |
 | Direkte Freigaben lesen/ändern, Vererbung ändern | nein | nein | nein | ja | ja |
-| Eigentümer wechseln, Projekt/Aufgaben löschen | nein | nein | nein | nein | ja |
+| Aufgaben in den Papierkorb, wiederherstellen ([ADR 0054](0054-papierkorb-fuer-karten.md)) | nein | nein | ja | ja | ja |
+| Eigentümer wechseln, Projekt löschen | nein | nein | nein | nein | ja |
 | Team verwalten | nein | nein | nein | nein | nur aktive Teamadministration |
 | Agent starten | nein | nein | nein | nein | separate spätere Runner-/OAuth-Freigabe |
 

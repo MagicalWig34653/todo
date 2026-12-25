@@ -916,6 +916,11 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
 - Entscheidung: `playwright-test-results` wird nur bei rotem Lauf hochgeladen, 3 Tage aufbewahrt, der Upload darf den Lauf nicht färben (`continue-on-error: true`).
 - Grund: GitHub-Actions-Speicher war voll (Brain, 9.12.).
 
+## 25.12.2026: CI-Artefakte nur bei rotem Lauf (Pflege-Lauf f-7300114d)
+
+- Alle Uploads in `ci.yml`, `docker-publish.yml` und `e2e.yml` ohne späteren Download laufen nur bei rotem Lauf, mit 3 Tagen Aufbewahrung und `continue-on-error: true`. Grund: Der GitHub-Actions-Speicher war voll (Brain 9.12.); seit dem 23.12. waren neue Uploads ohne diese Grenzen dazugekommen.
+- Ausnahme: Ein von Hand gestarteter E2E-Lauf (`workflow_dispatch`) legt seine Bilder auch bei grünem Lauf ab. Grund: Dort sind sie ausdrücklich bestellt.
+
 ## Deploy-Vorlage: eine Env-Vorlage im Wurzelordner, nur Startwerte (14.12.2026, Karte 7F49288E)
 
 - Entscheidung:
@@ -1652,6 +1657,11 @@ Die Fortschrittsstriche standen unten in „Details“ und am Handy hinter „We
 - Technisch entschieden: kein zweiter Schalter, sondern `ui/segmented` um Zeichen, Farbton und leere Plätze erweitert; Zeichen in `ui/dot-glyph` (7×7, wie Toddler-Katalog). Farben als `--action-*` in `tokens.css`.
 - Nachbesserung nach der Abnahme (24.12.2026): In den Zeilen des Vergleichs steht der Stand wie in der Vorlage als kleines farbloses Wort über dem Dateinamen, farbig nur „Konflikt“; Verlauf und Freigabe behalten ihre Marken. Der Fokusrahmen bleibt wie überall in der App in Textfarbe statt Orange wie in der Vorlage (Grund: „Orange nur für die Sprechtaste“, Lino 23.12.).
 - Am Handy steht die gewählte Aktion klein unter dem Schieber (Vorschlag der Karte). Die Tabellenkarte schneidet nicht mehr ab, damit die Beschreibung am Zeichen sichtbar bleibt.
+
+## 25.12.2026: Papierkorb für Karten (Karte 837D3736, f-92e0f662)
+
+- Löschen ab „Bearbeiten“, 30 Tage wiederherstellbar, Agenten weiter nur mit Bestätigung. Regeln und Gründe: [ADR 0054](adr/0054-papierkorb-fuer-karten.md).
+- Offen an der Karte: Rückfragen/Reviews nach Projektrolle (4.7), Läufe ab „Lesen“ (4.3), „Wer hat Zugriff“ ab „Lesen“ (4.2/4.9), Deploy-Ziel für Verbindungen (4.9).
 
 ## 24.12.2026: Profilbild statt Kürzel (Karte B03E21B4, f-8076294d)
 
