@@ -87,7 +87,7 @@ test('a person reads the plan: groups, bars, progress, conflict, dependencies an
 	await expect(page).toHaveURL(/\/timeline$/);
 	await expect(page.getByTestId('view-heading')).toHaveText('Zeitleiste');
 	const chart = page.getByTestId('timeline-chart');
-	await expect(chart.getByTestId('timeline-group')).toHaveText([/^Alles bestellt · /, /^Rohbau steht · /, /^Ohne Meilenstein$/]);
+	await expect(chart.getByTestId('timeline-group')).toHaveText([/^\s*Alles bestellt · /, /^\s*Rohbau steht · /, /^\s*Ohne Meilenstein\s*$/]);
 	await expect(chart.getByTestId('timeline-row')).toHaveCount(5);
 	await expect(chart.getByTestId('timeline-today-line')).toBeVisible();
 	await expect(chart.getByTestId('timeline-milestone')).toHaveCount(2);
@@ -170,6 +170,9 @@ test('earlier and later move the window, "Heute" comes back; empty window says w
 	await both(page, 'rechner-leer');
 	await page.getByTestId('timeline-today').click();
 	await expect(page.getByTestId('timeline-row')).toHaveCount(1);
+	// The choice is kept on this device: back to everything for the tests that follow.
+	await page.getByTestId('timeline-selection').selectOption('');
+	await expect(page.getByTestId('timeline-row')).toHaveCount(5);
 });
 
 test('loading shows placeholders, a failure offers another try', async () => {
