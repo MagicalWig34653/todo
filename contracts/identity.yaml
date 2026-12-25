@@ -440,7 +440,7 @@ components:
                     enum: [small, medium, large]
         appearance:
           type: object
-          required: [colorScheme, accent, glow]
+          required: [colorScheme]
           additionalProperties: false
           properties:
             colorScheme:
@@ -448,14 +448,16 @@ components:
               enum: [system, light, cream, dark]
             accent:
               type: string
-              enum: [blue, teal, violet, green, orange, pink, graphite, indigo, navy, purple, magenta, crimson, forest, petrol, bronze, wine, slate, cocoa, olive, ocean, ink, custom]
+              deprecated: true
+              description: Retired colour choice. Accepted in requests and not evaluated; answers always carry orange for released apps.
             accentCustomHex:
               type: [string, 'null']
-              pattern: '^#[0-9a-fA-F]{6}$'
-              description: Genau bei accent=custom gesetzt; wird in Großbuchstaben gespeichert.
+              deprecated: true
+              description: Retired colour choice. Accepted in requests and not evaluated; never answered.
             glow:
               type: string
-              enum: [off, subtle, medium, strong]
+              deprecated: true
+              description: Retired glow choice. Accepted in requests and not evaluated; answers always carry subtle for released apps.
     Preferences:
       allOf:
       - $ref: '#/components/schemas/PreferencesDocument'

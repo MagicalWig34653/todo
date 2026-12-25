@@ -9,7 +9,7 @@ Stand 31.10.2026. Struktur der Einstellungen, des Hilfebereichs und der Verwaltu
 | `/settings` | Landing: alle Bereiche mit je einer Beschreibungszeile, Suche; mobil Liste, dann Detail | `web/src/lib/settingsNav.ts`, `SettingsView.svelte` |
 | `/settings/profile` | Anzeigename, Benutzername, Rolle, Konto-ID | `settings/ProfilePage.svelte` |
 | `/settings/passkeys` `recovery` `sessions` | Sicherheit | `settings/*Page.svelte` |
-| `/settings/appearance` | Hell/Dunkel, Akzent, Glow, Transparenz | `AppearanceSettings.svelte` |
+| `/settings/appearance` | Hell/Dunkel, Transparenz | `AppearanceSettings.svelte` |
 | `/settings/notifications` `email` | Push-Einstellungen, E-Mail-Adresse | `NotificationSettings.svelte`, `EmailSettings.svelte` |
 | `/settings/permissions` | Wer greift worauf zu | `AccessOverview.svelte` |
 | `/settings/connections` `runner` `mcp` | OAuth-Verbindungen, Runner-Geräte (Verweis auf Agenten), Claude Code verbinden | `OAuthGrants.svelte`, `settings/RunnerPage.svelte`, `help/ClaudeConnect.svelte` |

@@ -102,6 +102,31 @@ test('Agenten-Zugriff: one row per connection with its projects and the mandate 
 	await expect(toggle).toHaveAttribute('aria-checked', 'false');
 });
 
+// Card F8AD5305: the accent is fixed and there is no glow, neither beside the agents nor under Darstellung.
+test('neither the agent pages nor Darstellung offer a colour or a glow', async () => {
+	const pictures = process.env.E2E_PICTURES;
+	for (const [slug, id] of [['agent-access', 'agenten'], ['appearance', 'darstellung']] as const) {
+		await page.goto(`/settings/${slug}`);
+		await expect(section(id)).toBeVisible();
+		await expect(page.getByText(/^Wird geladen/)).toHaveCount(0, { timeout: 15_000 });
+		await expect(page.locator('[data-slot="card"][aria-busy="true"]')).toHaveCount(0, { timeout: 15_000 });
+		const content = page.getByTestId('settings-content');
+		await expect(content.locator('[data-testid^="accent-"], [data-testid^="glow-"], input[type="color"]')).toHaveCount(0);
+		await expect(content.getByText(/Akzentfarbe|Farbwahl|Leuchteffekt|Glow/)).toHaveCount(0);
+		if (!pictures) continue;
+		for (const [width, height, device] of [[1280, 800, 'computer'], [390, 844, 'handy']] as const) {
+			for (const scheme of ['light', 'dark'] as const) {
+				await page.setViewportSize({ width, height });
+				await page.emulateMedia({ colorScheme: scheme });
+				await waitForStableVisuals(page);
+				await page.screenshot({ path: `${pictures}/settings-${slug}-${device}-${scheme}.png`, fullPage: true });
+			}
+		}
+		await page.setViewportSize({ width: 1280, height: 800 });
+		await page.emulateMedia({ colorScheme: null });
+	}
+});
+
 test('a section never repeats its own heading', async () => {
 	test.setTimeout(90_000);
 	for (const slug of ['account', 'sign-in', 'appearance', 'teams', 'agent-access', 'help', 'admin-accounts', 'admin-server', 'admin-delivery', 'admin-rules']) {

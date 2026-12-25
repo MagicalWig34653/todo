@@ -8,6 +8,11 @@
 - Bilder und Abweichungsliste: `orchestrator/berichte/todolino-board-abnahme-c71c2de7/`. Die Vergleichsbilder mit den Daten des Entwurfs erzeugt `board-draft-pictures.spec.ts` von dort (nicht Teil von main, Lauf über `e2e.yml` von einem kurzlebigen Branch).
 - Offen: Linos Ja zu den Punkten „bewusst anders“; Server-Deploy.
 
+## 25.12.2026: Farbwahl und Leuchteffekt aus den Agenten-Einstellungen (Karte `F8AD5305`, f-ee91f3db; Branch `brain/agent-settings-no-colors-f8ad5305-1225`, kein Deploy)
+
+- `get_settings`/`update_settings` ohne `accent`, `accentCustomHex`, `glow`; REST nimmt sie von alten App-Ständen an und wertet sie nicht aus; PWA schickt sie nicht mehr.
+- Lokal: PWA-Test rot/grün; Swift-Tests nur in der PR-CI (kein freier Rechenplatz).
+
 ## 24.12.2026: Profilbild statt Kürzel (Karte `B03E21B4`, f-8076294d; Branch `brain/profile-picture-b03e21b4`, kein Deploy)
 
 - Server, PWA und MCP (Handbuch 1.107.0); API-Vertrag für die iPhone-App in `docs/PROFILBILD-API.md`.
