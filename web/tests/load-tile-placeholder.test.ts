@@ -13,10 +13,10 @@ describe('load tile while loading', () => {
 		const view = mount(DashboardView, { target, props: { onproject: () => {} } });
 		flushSync();
 		const tile = target.querySelector('[data-testid="widget-utilization"]')!;
-		expect(tile.textContent).toContain('Aktive Agenten');
-		expect(tile.textContent).toContain('Plätze');
+		expect(tile.textContent).toContain('Agenten im Einsatz');
+		expect(tile.textContent).toContain('Plätze belegt');
 		expect(tile.querySelectorAll('dd [data-placeholder]')).toHaveLength(2);
-		expect(tile.querySelector('[data-testid="system-status"] [data-placeholder]')).not.toBeNull();
+		expect(tile.querySelector('[data-testid="system-status-loading"] [data-placeholder]')).not.toBeNull();
 		expect(tile.querySelectorAll('[data-testid="widget-loading"]').length).toBeGreaterThan(0);
 		void unmount(view);
 	});

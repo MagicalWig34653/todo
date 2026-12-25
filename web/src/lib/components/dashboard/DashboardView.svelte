@@ -209,6 +209,8 @@
 	</Button>
 {/snippet}
 
+{#snippet pendingValue(i: number)}<span class="bg-muted busy-pending h-3 w-10 rounded" style:--i={i} data-placeholder></span>{/snippet}
+
 {#snippet statRow(label: string, value: number, late?: boolean)}
 	<div class="flex justify-between gap-3 border-b border-dotted py-2 last:border-0">
 		<dt class="text-muted-foreground">{label}</dt>
@@ -219,10 +221,22 @@
 {#snippet body(id: WidgetID)}
 	{#if id === 'utilization'}
 		{#if !numbers && centerFailed}{@render failed(loadCenter)}{/if}
-		<dl class="text-sm">
-			{#if numbers}{@render statRow(t('dash.util.agents'), center?.summary.activeAgents ?? 0)}{/if}
-			{#if seatUse}<div class="flex justify-between gap-3 py-2"><dt class="text-muted-foreground">{t('dash.util.seats')}</dt><dd class="font-mono font-medium">{t('dash.util.seatsValue', { running: seatUse.running, total: seatUse.running + seatUse.free + seatUse.blocked + (seatUse.assigned ?? 0) })}</dd></div>{/if}
-		</dl>
+		<!-- Both rows stand from the start, only their values arrive: nothing below them moves (card 673E095E). -->
+		{@const agentsPending = !numbers && !centerFailed}
+		{@const seatsPending = !seatUse && seats.loading}
+		{@const pending = agentsPending || seatsPending}
+		<div role={pending ? 'status' : undefined} aria-label={pending ? t('dash.loading') : undefined} data-testid={pending ? 'widget-loading' : undefined}>
+			<dl class="text-sm">
+				{#if numbers}{@render statRow(t('dash.util.agents'), center?.summary.activeAgents ?? 0)}
+				{:else if agentsPending}<div class="flex justify-between gap-3 border-b border-dotted py-2"><dt class="text-muted-foreground">{t('dash.util.agents')}</dt><dd class="flex h-5 items-center">{@render pendingValue(0)}</dd></div>{/if}
+				<div class="flex justify-between gap-3 py-2">
+					<dt class="text-muted-foreground">{t('dash.util.seats')}</dt>
+					{#if seatUse}<dd class="font-mono font-medium">{t('dash.util.seatsValue', { running: seatUse.running, total: seatUse.running + seatUse.free + seatUse.blocked + (seatUse.assigned ?? 0) })}</dd>
+					{:else if seatsPending}<dd class="flex h-5 items-center">{@render pendingValue(1)}</dd>
+					{:else}<dd class="text-muted-foreground">{t('dash.util.seatsNone')}</dd>{/if}
+				</div>
+			</dl>
+		</div>
 		<SystemStatusBar />
 	{:else if id === 'forYou'}
 		{#if needs === null && !needsFailed}{@render skeleton()}

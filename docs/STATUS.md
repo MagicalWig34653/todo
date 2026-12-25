@@ -26,6 +26,10 @@
 - Nachbesserung nach Abnahme (Branch `brain/deploy-folders-fix-95f4a4b2`): kein Regler bei gemischtem Ordner, keine wirkungslosen Tasten, Startzustand und Handyzeilen wie im Entwurf, FTPS-Test `testFTPSRemovesOnlyEmptyFolders` (`scripts/test-deploy-servers.sh`).
 - Offen: Aufnahme ins nächste Release; Server-Deploy bei Lino.
 
+## 25.12.2026: Kachel „Auslastung“ mit Platzhalter (Karte `673E095E`, f-669502b9, Branch `brain/load-tile-placeholder-673e095e-1225`; nur PWA, kein Deploy, kein TestFlight)
+
+- `DashboardView.svelte` und `SystemStatusBar.svelte`; Tests `web/tests/load-tile-placeholder.test.ts` (rot auf altem Code, dann grün) und in `web/e2e/dashboard.spec.ts` (Höhe beim Laden = geladen, ±2 px, breit/Handy, hell/dunkel). Entscheidung siehe `ENTSCHEIDUNGEN.md` vom 25.12.
+
 ## 25.12.2026: Punkte-Anzeige baut sich nicht mehr bei jeder Aktualisierung auf (Karte `7BFF59C3`, f-b98a6367, Branch `brain/dot-replay-7bff59c3-1225`; nur PWA, kein Deploy, kein TestFlight)
 
 - Überblick und Deploy: Aufbau nur beim ersten Anzeigen und beim Zeitraumwechsel; Regel in `docs/entscheidungen.md`. `dial` und `DotMeter` haben keine Aufbau-Animation.

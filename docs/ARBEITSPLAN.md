@@ -22,6 +22,10 @@ PR #302: gzip-Stufe 1, schlankes Board, Galerie mit Vorschaubildern, Schranke vo
 
 Teil 1 der Berechtigungs-Umsetzung: ADR 0054. Zusammengeführt wird PR #360 nur mit grüner CI. Nächster Schritt danach: die offenen Sichtbarkeitsregeln als eigene Schritte, Papierkorb in der Apple-App.
 
+## Checkpoint 25.12.2026 – Platzhalter der Kachel „Auslastung“ (`673E095E`, f-669502b9)
+
+- Branch `brain/load-tile-placeholder-673e095e-1225`, nur PWA. Nächster Schritt: E2E `dashboard` über `e2e.yml` (web=branch), Bilder aus dem Artefakt, PR mergen.
+
 ## Checkpoint 24.12.2026 – Handy ohne Leiste oben (`EFFE3B3A`, f-ec250545)
 
 Nach dem Block der Abnahme gebaut (siehe STATUS 24.12.). Nächster Schritt: Linos Blick auf die Vorher/Nachher-Bilder an der Karte.

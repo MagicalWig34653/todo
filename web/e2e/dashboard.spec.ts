@@ -281,7 +281,8 @@ test('the load tile shows a placeholder and does not jump when the values arrive
 	};
 	expect((await page.request.put('/v1/system-status', { ...json, data: report })).ok()).toBeTruthy();
 	expect((await page.request.put('/v1/seats', { ...json, data: { header: { ampel: 'gruen' }, seats: [{ id: 'claude-1', kind: 'claude', state: 'free' }], queue: [] } })).ok()).toBeTruthy();
-	const dir = process.env.DASHBOARD_SHOTS;
+	// E2E_PICTURES is the folder the CI run keeps as an artifact.
+	const dir = process.env.DASHBOARD_SHOTS ?? process.env.E2E_PICTURES;
 	for (const [device, viewport] of [['desktop', DESKTOP], ['phone', PHONE]] as const) {
 		for (const colorScheme of ['light', 'dark'] as const) {
 			// A fresh context has the session but no remembered answers, like a first visit.
@@ -297,7 +298,7 @@ test('the load tile shows a placeholder and does not jump when the values arrive
 			const tile = p.getByTestId('widget-utilization');
 			const loading = tile.getByTestId('widget-loading').first();
 			await expect(loading).toBeVisible();
-			await expect(tile).toContainText('Aktive Agenten');
+			await expect(tile).toContainText('Agenten im Einsatz');
 			await p.evaluate(() => document.fonts.ready);
 			await p.waitForTimeout(400);
 			// The card can be stretched by a taller neighbour in its row: measure where its own content ends.

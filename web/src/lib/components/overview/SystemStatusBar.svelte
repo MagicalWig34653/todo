@@ -3,24 +3,29 @@
 	import { api } from '#lib/api.js';
 	import { t } from '#lib/i18n/index.js';
 	import { startLiveRefresh } from '#lib/liveRefresh.js';
+	import { rememberView, seenView, viewStamp } from '#lib/viewCache.js';
 	import { navigate } from '#lib/navigate.js';
 	import { ageMinutes, summarize, toneOf, type Ampel, panelState, type SystemStatusResponse } from '#lib/systemStatus.js';
 	import { Explainer } from '#lib/components/ui/explainer/index.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 
 	/** Situation lights of the watcher (Claude quota, Codex, disk). Live via the live token, plus a 60 s poll as fallback. */
-	let data = $state<SystemStatusResponse | null>(null);
+	// The last answer paints at once on the next visit, like the rest of the start page.
+	const cached = seenView<{ data: SystemStatusResponse; at: number }>('dashboard:system');
+	let data = $state<SystemStatusResponse | null>(cached?.data ?? null);
 	let failed = $state(false);
-	let fetchedAt = $state(Date.now());
+	let fetchedAt = $state(cached?.at ?? Date.now());
 	let tick = $state(Date.now());
 
 	async function load() {
+		const stamp = viewStamp();
 		try {
 			const res = await api.systemStatus();
 			data = res;
 			failed = false;
 			fetchedAt = Date.now();
 			tick = fetchedAt;
+			rememberView('dashboard:system', { data: res, at: fetchedAt }, stamp);
 		} catch {
 			// Background widget: a failed load keeps the last answer (it turns grey by age); a lost session is handled by the page.
 			failed = true;
@@ -48,7 +53,14 @@
 	const num = (n: number) => String(Math.round(n * 10) / 10).replace('.', ',');
 </script>
 
-{#if panel !== 'loading'}
+{#if panel === 'loading'}
+	<!-- One report as it usually looks: the same pieces wrap the same way, so the values arrive without a jump. -->
+	<div class="flex flex-wrap items-center gap-x-3 gap-y-1" aria-hidden="true" data-testid="system-status-loading">
+		{#each ['w-44', 'w-56', 'w-44', 'w-24'] as width, i (i)}
+			<span class={['flex h-5 max-w-full items-center', width]} data-placeholder><span class="bg-muted busy-pending h-3 w-full rounded" style:--i={i + 2}></span></span>
+		{/each}
+	</div>
+{:else}
 	<div class="flex flex-col gap-1" role="status" aria-label={t('lage.label')} data-testid="system-status">
 		{#each rows as { item, s } (item.source)}
 			<div class={['flex flex-wrap items-center gap-x-3 gap-y-1 text-xs', s.stale && 'opacity-60']} data-testid="system-status-row" data-stale={s.stale}>
