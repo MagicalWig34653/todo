@@ -418,6 +418,29 @@ test('a connection that could not be looked up is said as such and can be tried 
 	await expect(result.getByTestId('deploy-branch-connection')).toHaveText('Die Prüfkarte geht an die Verbindung „Claude Code (Agent)“.');
 });
 
+// Card E2B2427B: without a connection the result names one next step and gives no setup advice about agents.
+test('without a connection the result of Holen names the next step only', async () => {
+	// The review card switch is still on from the tests before.
+	const before = page.viewportSize()!;
+	const directory = process.env.E2E_PICTURES;
+	for (const [width, mode] of [[390, 'light'], [390, 'dark'], [1280, 'light'], [1280, 'dark']] as const) {
+		await page.setViewportSize({ width, height: 900 });
+		await mockServer([pullRequestRule(branchPr), { url: '/handover-connection', method: 'GET', status: 200, json: {} }]);
+		await page.goto(`/project/${project.id}/deploy`);
+		await scheme(mode);
+		await row('kontakt.php').getByTestId('deploy-action-skip').click();
+		await row('about.php').getByTestId('deploy-action-fetch').click();
+		await view().getByTestId('deploy-transfer').click();
+		const result = view().getByTestId('deploy-branch-result');
+		await expect(result.getByTestId('deploy-branch-connection')).toHaveText('Die Prüfkarte bleibt offen. Nächster Schritt: den Pull Request prüfen und bei GitHub zusammenführen.');
+		await expect(result).not.toContainText(/Agent|Claude|Verbundene Apps/);
+		await noOverflow(`no connection ${width} ${mode}`);
+		if (directory) await page.screenshot({ path: `${directory}/pull-without-connection-${width}-${mode}.png`, animations: 'disabled' });
+	}
+	await page.setViewportSize(before);
+	await scheme('light');
+});
+
 test('single sections of a file are fetched: only they go into the pull request (Blöcke holen)', async () => {
 	await page.setViewportSize({ width: 1280, height: 900 });
 	await mockServer([
@@ -1154,7 +1177,7 @@ test('evidence: the review card goes to the agent connection (card D784060E), ph
 			await snap('uebergabe-erneut-fehlgeschlagen');
 		}
 	}
-	// Without a connection that may work on cards the card stays open, and the result says where to set one up.
+	// Without a connection that may work on cards the card stays open, and the result names the next step (card E2B2427B).
 	const removed = await page.request.delete(`/oauth/grants/${agent.grantID}`, { ...json, data: {} });
 	expect(removed.ok(), await removed.text()).toBe(true);
 	for ([width, mode] of [[1280, 'light'], [1280, 'dark'], [390, 'light'], [390, 'dark']] as const) {
@@ -1163,7 +1186,7 @@ test('evidence: the review card goes to the agent connection (card D784060E), ph
 		await scheme(mode);
 		await open([pullRequestRule(branchPr)]);
 		await view().getByTestId('deploy-transfer').click();
-		await expect(view().getByTestId('deploy-branch-connection')).toHaveText(/keine Verbindung, die Karten bearbeiten darf.*„Teilen“ → „Verbundene Apps“/);
+		await expect(view().getByTestId('deploy-branch-connection')).toHaveText('Die Prüfkarte bleibt offen. Nächster Schritt: den Pull Request prüfen und bei GitHub zusammenführen.');
 		await mark('deploy-branch-result');
 		await view().getByTestId('deploy-branch-result').scrollIntoViewIfNeeded();
 		await snap('holen-pruefkarte-ohne-verbindung');
