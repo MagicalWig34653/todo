@@ -228,6 +228,11 @@
 - `--font-dot` / `type-dot` in `routes/layout.css`, neuer Baustein `ui/dot-text`; Seitenkopf, Punkte-Display und Drehregler nutzen Doto, Lizenz in `web/static/licenses/`.
 - Offen (nicht Teil des Katalogs): große Zahlen, die Seiten selbst setzen (`costs/Verdict`, `costs/Tiles`, `now/NowTiles`, `dashboard/DashboardView`), und die Projektüberschrift in `ProjectPage`.
 
+## 25.12.2026: Passender Hinweis nach dem Holen (Karte `E2B2427B`, f-75f86e12, Branch `brain/e2b2427b-1225`; kein Deploy)
+
+- Ohne passende Verbindung nennt das Ergebnis nur den nächsten Schritt (Pull Request prüfen und zusammenführen), keine Agenten-Einrichtung mehr.
+- **Tests:** `web/tests/deploy-branch.test.ts`, `web/e2e/deploy-tab.spec.ts` („without a connection …“).
+
 ## 23.12.2026: Nach „Holen“ stimmt die Übergabe auch für die Rolle Bearbeiten (Karte `D1F44114`, f-f452b05d, Branch `brain/pull-followups-d1f44114`; kein Deploy)
 
 - **Ursache:** Die PWA las zur Übergabe die Verbindungsliste (nur Verwalten) und deutete die Ablehnung als „keine Verbindung“.
@@ -458,6 +463,7 @@ Hier stehen nur die jüngsten Einträge (neueste oben), Ziel: unter 600 Zeilen. 
 - Nachbesserung nach Abnahme (18.12.): Vorhersage im Review wie im Karten-Chat (jede neue Nachricht geht wieder zuerst an die API), „Projekt-Agent“ als Absender (Frage 7), Sicht eines Kontos ohne API-Recht, Karten-Chat mit nicht erreichbarem Runner.
 - Geprüft: `render.mjs` ohne Befund (Kontrast ≥ 4,5:1, nichts abgeschnitten); Tafeln und PDF angesehen. Keine Produkttests nötig.
 - Offen: Linos Antworten; danach Bau in PWA und Apple-Apps.
+- 25.12. (f-194d7984): geprüft, noch kein Produktcode für den Umschalter (`git log`, PRs). Kein Bau ohne Linos Antwort; nächster Schritt: Antwort auf Review 78B1B36B lesen, dann Server (Weg je Nachricht, gespeicherte Wahl), PWA, Apple.
 - Für den Bau: Der Server muss je Nachricht den Absenderweg (API, Runner, Brain) und vorab den voraussichtlichen Antwortenden liefern; heute nennt `list_comments` bei Agenten `authorName` „Lino“. Dazu nötig: Agenten melden ihre Art (Brain oder Projekt-Agent), und der Karten-Chat braucht die Meldung, ob der Runner erreichbar ist.
 
 ## 18.12.2026: Datei-Kacheln einer Review am Handy knapper (Karte `5E6CA66C`, f-9e948ef1; nur PWA, kein Deploy, keine Apple-App)
