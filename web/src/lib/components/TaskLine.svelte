@@ -90,7 +90,7 @@
 
 <li
 	{@attach prefetchTask(task.id)}
-	class="group/row surface-module relative min-w-0 rounded-xl border border-transparent p-3 transition-colors hover:border-foreground/20"
+	class="group/row surface-module relative min-w-0 rounded-xl border border-transparent p-[min(0.75rem,12px)] transition-colors hover:border-foreground/20"
 	data-testid={testid}
 	oncontextmenu={(e) => { e.preventDefault(); menuOpen = true; }}
 	onpointerdown={pressStart}
@@ -98,7 +98,7 @@
 	onpointercancel={pressEnd}
 	onpointermove={(e) => { if (e.pointerType === 'touch' && (Math.abs(e.movementX) > 4 || Math.abs(e.movementY) > 4)) pressEnd(); }}
 >
-	<div class="flex items-start gap-2 pointer-coarse:gap-3">
+	<div class="flex items-start gap-[min(0.5rem,8px)] pointer-coarse:gap-[min(0.75rem,12px)]">
 		<!-- The mark stays 20 px; its label takes taps around it (the input lies above, so it is still hit itself). -->
 		<label class="hit-area relative mt-0.5 flex size-5 shrink-0">
 			<Checkbox

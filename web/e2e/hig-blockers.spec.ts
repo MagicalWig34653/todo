@@ -23,6 +23,7 @@ async function shot(name: string) {
 	if (!SHOTS) return;
 	for (const scheme of ['light', 'dark'] as const) {
 		await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
+		await page.waitForTimeout(400); // the colours fade over; a picture taken at once mixes both looks
 		await page.screenshot({ path: `${SHOTS}/${name}-${scheme}.png`, animations: 'disabled' });
 	}
 	await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
