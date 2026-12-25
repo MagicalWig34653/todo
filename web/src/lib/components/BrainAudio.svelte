@@ -26,7 +26,7 @@
 	<Button
 		variant="ghost"
 		size="icon-lg"
-		class="bg-ui-accent text-ui-accent-foreground hover:bg-ui-accent hover:text-ui-accent-foreground size-10 rounded-full hover:brightness-95"
+		class="size-10 rounded-full bg-[var(--talk-bottom)] text-[var(--talk-ink)] hover:bg-[var(--talk-bottom)] hover:text-[var(--talk-ink)] hover:brightness-95"
 		data-testid="brain-play"
 		data-playing={playing}
 		aria-label={playing ? t('brain.pause') : t('brain.play')}

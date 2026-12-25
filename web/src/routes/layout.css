@@ -10,7 +10,7 @@
 
 /*
  * The semantic names used by the components (shadcn-svelte) map to the Todolino tokens in lib/theme/tokens.css.
- * Accent = --ui-accent*: orange belongs to the talk key; keys, checks and focus use the text colour.
+ * Orange belongs to the talk keys (--talk-*). The control accent --ui-accent* is the text colour on every page.
  */
 /*
  * Layout, not colour: the phone's home bar and the extra height of the line above the tab bar when the numbers are not
@@ -47,10 +47,10 @@ html {
 	--sidebar: var(--sunken);
 	--sidebar-foreground: var(--text);
 	--sidebar-border: var(--line);
-	--ui-accent: var(--accent-default);
-	--ui-accent-foreground: #000000;
-	--ui-accent-ink: #15161a;
-	--ui-accent-soft: color-mix(in srgb, var(--accent-default) 9%, var(--background));
+	--ui-accent: var(--text);
+	--ui-accent-foreground: var(--raised);
+	--ui-accent-ink: var(--text);
+	--ui-accent-soft: var(--hover);
 	/* Purple of the conversation (Telefon T2, concept 3.10): waveform and capsule symbol, never an error or a button. */
 	--call: oklch(0.5 0.2 300);
 	--success: var(--ok);
@@ -69,10 +69,10 @@ html {
 
 .dark {
 	--ring: var(--text);
-	--ui-accent: var(--accent-default);
-	--ui-accent-foreground: #000000;
-	--ui-accent-ink: #ff7931;
-	--ui-accent-soft: color-mix(in srgb, var(--accent-default) 18%, var(--background));
+	--ui-accent: var(--text);
+	--ui-accent-foreground: var(--raised);
+	--ui-accent-ink: var(--text);
+	--ui-accent-soft: var(--hover);
 	--call: oklch(0.74 0.15 300);
 	--cost-input: #338ced;
 	--cost-cache-write: #e76624;

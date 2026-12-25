@@ -85,7 +85,7 @@ for (const screen of ['srgb', 'p3'] as const) {
 			// Progress is black or white (orange belongs to the talk key), so the accent is read from the token itself.
 			const accent = await page.evaluate(() => {
 				const probe = document.body.appendChild(document.createElement('i'));
-				probe.style.backgroundColor = 'var(--ui-accent)';
+				probe.style.backgroundColor = 'var(--accent-default)';
 				const colour = getComputedStyle(probe).backgroundColor;
 				probe.remove();
 				return colour;

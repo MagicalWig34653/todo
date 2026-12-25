@@ -49,6 +49,21 @@ async function shot(name: string, width: number, height: number, grow = true) {
 }
 
 type Step = (phone: boolean) => Promise<void>;
+/** Orange belongs to the talk keys: everything else that is drawn in it, as a short description. */
+const orangeOutsideTalkKeys = () => page.evaluate(() => {
+	const probe = document.body.appendChild(document.createElement('i'));
+	probe.style.color = 'var(--accent-default)';
+	const orange = getComputedStyle(probe).color;
+	probe.remove();
+	return [...document.body.querySelectorAll('*')]
+		.filter((el) => el.checkVisibility() && !el.closest('[data-slot="talk-key"], [data-testid="brain-play"]'))
+		.filter((el) => {
+			const s = getComputedStyle(el);
+			return s.backgroundColor === orange || (s.color === orange && !!el.textContent?.trim()) || (s.borderTopWidth !== '0px' && s.borderTopColor === orange) || (el instanceof SVGElement && s.fill === orange);
+		})
+		.map((el) => el.outerHTML.slice(0, 100));
+});
+
 /** Visits every entry in all four variants; a page that cannot be prepared is reported at the end, the others still run. */
 async function tour(prefix: string, entries: readonly [string, string, Step?][]) {
 	const failed: string[] = [];
@@ -65,6 +80,8 @@ async function tour(prefix: string, entries: readonly [string, string, Step?][])
 					await waitForStableVisuals(page);
 					const extra = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
 					if (extra > 0) failed.push(`${file}: ${extra}px too wide`);
+					const orange = await orangeOutsideTalkKeys();
+					if (orange.length) failed.push(`${file}: orange ${orange[0]}`);
 					await shot(file, width, height, !step);
 				} catch (e) {
 					failed.push(`${file}: ${String(e).split('\n')[0]}`);
