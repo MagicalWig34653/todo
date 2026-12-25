@@ -325,7 +325,7 @@ enum ConsentPage {
           });
         if (!modeAll.checked) groups.filter(g => checked(inGroups.boxes).includes(g.id)).forEach(g => parts.push('Gruppe „' + g.name + '“ (neue Projekte eingeschlossen)'));
         if (modeAll.checked) {
-          const out = exGroups.boxes.filter(b => b.checked).map(b => 'Gruppe „' + groups.find(g => g.id === b.value).name + '“').concat(exProjects.boxes.filter(b => b.checked).map(b => byID.get(key(b.value)).name));
+          const out = exGroups.boxes.filter(b => b.checked).map(b => 'Gruppe „' + groups.find(g => g.id === b.value).name + '“').concat(exProjects.boxes.filter(b => b.checked).map(b => byID.get(key(b.value)).name + (reachedBelow(key(b.value)) ? ' (Unterprojekte davon bleiben freigegeben)' : '')));
           parts.unshift('alle deine Projekte, auch künftige' + (out.length ? ', außer ' + names(out) : ''));
         }
         const writes = d.scopes.some(s => /^(projects|tasks|comments|attachments):write$/.test(s));
@@ -336,9 +336,10 @@ enum ConsentPage {
           (d.scopes.includes('projects:write') ? ' Projekte, die diese Verbindung selbst anlegt, kommen dazu.' : '');
         return d.scopes.includes('projects:write') ? 'Darf nur in Projekten arbeiten, die diese Verbindung selbst anlegt.' : 'Noch kein Projekt gewählt.';
       }
-      let asked = 0;
+      let asked = 0, blocked = false;
       async function preview() {
         const mine = ++asked, r = rule();
+        blocked = false;
         const byRule = r.mode === 'all_except' || r.groupIDs.length > 0 || exProjects.wrap.hidden === false;
         showLost(null);
         summary.textContent = 'Die Auswahl wird geprüft …';
@@ -378,7 +379,7 @@ enum ConsentPage {
         hint.hidden = !all && !grouped;
         hint.textContent = all ? 'Gilt für alle Projekte, die dir gehören, und für Teamprojekte, die du verwaltest, auch für künftige. Ausschlüsse gewinnen immer.' : 'Neue Projekte dieser Gruppen kommen automatisch dazu.';
         count.textContent = boxes.filter(b => b.checked).length + ' von ' + boxes.length + ' Projekten ausgewählt';
-        preview().catch(() => { effective.textContent = ''; summary.textContent = 'Die Auswahl konnte nicht geprüft werden. Lade die Seite neu, bevor du erlaubst.'; });
+        preview().catch(() => { blocked = true; effective.textContent = ''; summary.textContent = 'Die Auswahl konnte nicht geprüft werden. Lade die Seite neu, bevor du erlaubst.'; });
       }
       if (take) {
         const fresh = nameInput.value;
@@ -416,6 +417,7 @@ enum ConsentPage {
       const no = el('button', 'Ablehnen', bar, 'btn secondary'); no.type = 'button';
       const ok = el('button', 'Erlauben', bar, 'btn primary'); ok.type = 'button';
       async function send(approve) {
+        if (approve && blocked) { msg.textContent = 'Die Auswahl konnte nicht geprüft werden. Lade die Seite neu.'; return; }
         const ids = picked();
         const selection = rule();
         if (approve && ids.length === 0 && selection.mode === 'selected' && !selection.groupIDs.length && !d.scopes.includes('projects:write')) { msg.textContent = 'Bitte mindestens ein Projekt oder eine Gruppe wählen.'; return; }

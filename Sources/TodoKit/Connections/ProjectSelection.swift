@@ -229,7 +229,7 @@ struct ProjectSelectionResolver {
 
     /// The sub-projects of `roots` at any depth. A deselected project and one the person cannot read end the branch: nothing below
     /// them arrives through a tick further up.
-    private mutating func descendants(of roots: Set<UUID>, without excluded: Set<UUID>) async throws -> Set<UUID> {
+    mutating func descendants(of roots: Set<UUID>, without excluded: Set<UUID>) async throws -> Set<UUID> {
         let children = try await loadGraph().children
         var found = Set<UUID>(), visited = Set<UUID>(), open = Array(roots)
         while let id = open.popLast() {
@@ -348,6 +348,31 @@ struct ProjectSelectionResolver {
     }
 }
 
+/// Security review of card BBD9F607: moving a project below a ticked one brings it into that connection. The person may do that,
+/// an agent may not: it would hand itself or another connection existing projects nobody released.
+enum SubtreeReach {
+    /// What every living connection of the person that has ticks reaches now. The caller holds the sharing graph lock.
+    static func snapshot(userID: UUID, on db: any Database) async throws -> [UUID: Set<UUID>] {
+        let grants = try await OAuthGrant.query(on: db).filter(\.$userID == userID).filter(\.$revoked == false).filter(\.$runID == nil).all()
+        var resolver = ProjectSelectionResolver(userID: userID, db: db)
+        var out: [UUID: Set<UUID>] = [:]
+        for grant in grants {
+            let id = try grant.requireID()
+            guard let rule = try await resolver.rule(of: id), !rule.subtreeProjectIDs.isEmpty else { continue }
+            out[id] = Set(try await resolver.resolve(explicit: grant.explicitProjects, rule: rule))
+        }
+        return out
+    }
+
+    /// 403 `move_widens_access` when a connection reaches more than before.
+    static func requireNotWidened(since before: [UUID: Set<UUID>], userID: UUID, on db: any Database) async throws {
+        guard !before.isEmpty else { return }
+        for (id, reach) in try await snapshot(userID: userID, on: db) where !reach.isSubset(of: before[id] ?? []) {
+            throw Abort(.forbidden, reason: "move_widens_access")
+        }
+    }
+}
+
 extension OAuthGrant {
     /// Resolves what this connection reaches now and keeps it for `effectiveProjects`.
     @discardableResult
@@ -420,6 +445,35 @@ extension OAuthGrant {
         try await save(on: db)
         try await resolveProjects(on: db, locking: true)
         return true
+    }
+
+    /// Takes the tick "with sub-projects" off a project that stays chosen (undo of a change by the brain). Exclusions that only
+    /// said "not this sub-project" go with it, unless a group or "all" still needs them.
+    func untick(_ projectID: UUID, on db: any Database) async throws {
+        var resolver = ProjectSelectionResolver(userID: userID, db: db, locking: true)
+        let id = try requireID()
+        guard var rule = try await resolver.rule(of: id), rule.subtreeProjectIDs.contains(projectID) else { return }
+        let below = try await resolver.descendants(of: [projectID], without: [])
+        rule.subtreeProjectIDs.removeAll { $0 == projectID }
+        if rule.mode == SelectionRule.selected, rule.groupIDs.isEmpty {
+            let kept = try await resolver.descendants(of: Set(rule.subtreeProjectIDs).intersection(explicitProjects), without: [])
+            rule.excludedProjectIDs.removeAll { below.contains($0) && !kept.contains($0) }
+        }
+        try await resolver.store(rule, of: id)
+        try await resolveProjects(on: db, locking: true)
+    }
+
+    /// Excludes several projects at once that a tick just brought in (present sub-projects outside the brain's mandate).
+    func leaveOut(_ projects: Set<UUID>, on db: any Database) async throws {
+        guard !projects.isEmpty else { return }
+        let resolver = ProjectSelectionResolver(userID: userID, db: db, locking: true)
+        let id = try requireID()
+        guard var rule = try await resolver.rule(of: id) else { return }
+        let excluded = Set(rule.excludedProjectIDs).union(projects)
+        guard excluded.count <= max(SelectionLimits.maxExcluded, rule.excludedProjectIDs.count) else { throw Abort(.badRequest, reason: "too_many_subprojects") }
+        rule.excludedProjectIDs = excluded.sorted { $0.uuidString < $1.uuidString }
+        try await resolver.store(rule, of: id)
+        try await resolveProjects(on: db, locking: true)
     }
 
     /// Whether the person's rule excludes the project (then no access notice is raised for it).

@@ -390,13 +390,15 @@ struct OAuthController: RouteCollection {
         }
         if !g.revoked, let change = try await BrainConnectionUndo.latestChange(of: g, on: db, now: now) {
             let rows = change.rows.isEmpty ? [change.row] : change.rows
-            let projects = rows.map(\.projectID).filter { $0 != change.row.targetGrantID }.map { JSONValue.string($0.uuidString) }
+            let projects = rows.filter { $0.detail != BrainConnectionUndo.tickOnly }.map(\.projectID).filter { $0 != change.row.targetGrantID }.map { JSONValue.string($0.uuidString) }
             let added = change.row.kind == "connection.project_removed" ? [] : projects
             let removed = change.row.kind == "connection.project_removed" ? projects : []
-            let scopes = Set(rows.compactMap(\.detail).flatMap { $0.split(separator: " ").map(String.init) }).sorted()
+            let subtrees = change.row.kind != "connection.project_added" ? []
+                : rows.filter { $0.detail == BrainConnectionUndo.tick || $0.detail == BrainConnectionUndo.tickOnly }.map { JSONValue.string($0.projectID.uuidString) }
+            let scopes = BrainConnectionUndo.scopes(of: rows).sorted()
             out["brain_change"] = .object(["audit_id": .string(try change.row.requireID().uuidString), "kind": .string(change.row.kind),
                 "at": iso(change.row.createdAt), "quote": .string(change.row.quote), "added_project_ids": .array(added),
-                "removed_project_ids": .array(removed), "added_scopes": .strings(scopes),
+                "removed_project_ids": .array(removed), "subtree_project_ids": .array(subtrees), "added_scopes": .strings(scopes),
                 "undoable": .bool(BrainConnectionUndo.undoable(change.row, target: g, now: now)),
                 "undo_until": iso(change.row.createdAt.addingTimeInterval(BrainConnectionUndo.window))])
         }

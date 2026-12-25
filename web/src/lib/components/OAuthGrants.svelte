@@ -311,6 +311,7 @@
 			<div class="bg-ui-accent/10 mt-1 flex flex-col gap-1 rounded-xl px-3 py-2" data-testid="oauth-brain-change" data-kind={ch.kind}>
 				<p class="font-semibold">{t(ch.kind === 'connection.created' ? 'account.oauth.brainCreated' : 'account.oauth.brainChanged', { when: formatWhen(ch.at) })}</p>
 				{#if view.added.length > 0}<p class="text-xs break-words" data-testid="oauth-change-added">{t('account.oauth.brainChanged.added')} <strong class="bg-ui-accent/15 rounded px-1">{view.added.join(', ')}</strong></p>{/if}
+				{#if view.subtrees.length > 0}<p class="text-xs break-words" data-testid="oauth-change-subprojects">{t('account.oauth.withSubprojects', { projects: view.subtrees.join(', ') })}</p>{/if}
 				{#if view.scopes.length > 0}<p class="text-xs break-words" data-testid="oauth-change-scopes">{t('account.oauth.brainChanged.scopes', { scopes: quoteList(view.scopes) })}</p>{/if}
 				{#if view.removed.length > 0}<p class="text-xs break-words" data-testid="oauth-change-removed">{t('account.oauth.brainChanged.removed', { names: view.removed.join(', ') })}</p>{/if}
 				{#if view.hidden > 0}<p class="text-muted-foreground text-xs">{t('account.oauth.brainChanged.hidden', { count: view.hidden })}</p>{/if}

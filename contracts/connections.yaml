@@ -237,6 +237,7 @@ x-project-selection:
     darunter kommt über einen Haken weiter oben dazu. Fehlt das Feld in einer Anfrage, bleibt der gespeicherte Haken der weiter gewählten
     Projekte (ältere Clients). Antwort zusätzlich subtreesDecided: false heißt, die Person wurde noch nicht gefragt; die Oberfläche schlägt den
     Haken dann vor, er gilt erst nach dem Speichern. Ist subtreesDecided true, zählt all_except auch Teamprojekte mit, die die Person verwaltet.
+    move_project (MCP) verweigert mit 403 move_widens_access, wenn das Verschieben einer Verbindung der Person bestehende Projekte zuspielen würde.
     Vollmachten (/v1/settings/brain-mandate) kennen den Haken nicht: subtreeProjectIDs dort 400 invalid_selection, Bedeutung unverändert.
   not-released: >-
     Seit 1.17.0: Nennt ein MCP-Aufruf mit projectID, parentID, taskID oder id ein Projekt, das die Person lesen kann, die Verbindung aber nicht

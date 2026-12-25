@@ -7,6 +7,13 @@ import Vapor
 enum BrainConnectionUndo {
     /// How long a change stays undoable.
     static let window: TimeInterval = 30 * 86_400
+    /// `detail` of a project row (ADR 0054): the change also set (or removed) the project's tick for sub-projects; `tickOnly`: the
+    /// connection had the project itself before.
+    static let tick = "subprojects", tickOnly = "subprojects-only"
+    /// `detail` of the other rows names scopes.
+    static func scopes(of rows: [BrainConnectionAudit]) -> Set<String> {
+        Set(rows.compactMap(\.detail).filter { $0 != tick && $0 != tickOnly }.flatMap { $0.split(separator: " ").map(String.init) })
+    }
 
     static func undoable(_ row: BrainConnectionAudit, target: OAuthGrant?, now: Date = Date()) -> Bool {
         guard row.undoneAt == nil, row.createdAt > now.addingTimeInterval(-window), let target else { return false }
@@ -72,17 +79,19 @@ enum BrainConnectionUndo {
                 target.revoke(.person); try await target.save(on: tx)
             case "connection.project_added":
                 // Named projects first: their sub-projects then leave with them instead of staying as exclusions.
-                let named = Set(target.explicitProjects)
-                for r in rows.filter({ named.contains($0.projectID) }) + rows.filter({ !named.contains($0.projectID) }) {
+                for r in rows where r.detail == tick || r.detail == tickOnly { try await target.untick(r.projectID, on: tx) }
+                let named = Set(target.explicitProjects), added = rows.filter { $0.detail != tickOnly }
+                for r in added.filter({ named.contains($0.projectID) }) + added.filter({ !named.contains($0.projectID) }) {
                     _ = try await target.exclude(r.projectID, on: tx)
                 }
             case "connection.project_removed":
-                for r in rows {
+                // Ticked projects first: they bring their sub-projects back without naming each one.
+                for r in rows.filter({ $0.detail == tick }) + rows.filter({ $0.detail != tick }) {
                     _ = try await access.project(r.projectID)
-                    _ = try await target.include(r.projectID, on: tx)
+                    _ = try await target.include(r.projectID, subprojects: r.detail == tick, on: tx)
                 }
             case "connection.renewed":
-                let scopes = Set(rows.compactMap(\.detail).flatMap { $0.split(separator: " ").map(String.init) })
+                let scopes = Self.scopes(of: rows)
                 if !scopes.isEmpty { target.scopes = target.scopes.filter { !scopes.contains($0) }; try await target.save(on: tx) }
                 for r in rows where r.projectID != r.targetGrantID { _ = try await target.exclude(r.projectID, on: tx) }
             default: throw Abort(.notFound)

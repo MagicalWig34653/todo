@@ -95,6 +95,7 @@ describe('stored and sent', () => {
 		expect(sameSelection(s, { ...s, subtreeProjectIDs: ['app', 'kubus'] })).toBe(true);
 		expect(sameSelection(s, { ...s, subtreeProjectIDs: [] })).toBe(false);
 		expect(pruneSelection(s, ['APP'], []).subtreeProjectIDs).toEqual(['APP']);
+		expect(pruneSelection(start({ excludedProjectIDs: ['WEG'] }), ['APP'], []).excludedProjectIDs, 'not readable now, still deselected').toEqual(['WEG']);
 		expect('subtreeProjectIDs' in pruneSelection(emptySelection(), [], [])).toBe(false);
 	});
 

@@ -364,6 +364,59 @@ final class ConnectionSubprojectsTests: XCTestCase {
         }
     }
 
+    /// Security review: the brain ticks sub-projects of a project the person had chosen; undoing takes only that back.
+    func testUndoOfATickKeepsWhatThePersonChose() async throws {
+        try await run { e in
+            let child = try await project(e, "Child", under: e.root), outside = try await project(e, "Outside", under: e.root)
+            try await choose(e, [e.root], subtrees: [])
+            let token = try await brain(e, mandate: [e.root, child])
+            let args: [String: Any] = ["grantID": e.grant.uuidString, "addProjectIDs": [e.root.uuidString], "includeSubprojects": true, "quote": "Lino: ja"]
+            let r = try await call(e, "set_connection_projects", args, token: token)
+            XCTAssertEqual(ids(r.json?["added"]), [child], r.text)
+            var now = try await reach(e)
+            XCTAssertEqual(now, [e.root, child])
+            XCTAssertFalse(now.contains(outside))
+            let grants = try await rest(e, .GET, "/oauth/grants")
+            let mine = try XCTUnwrap(grants.list?.first { ($0["id"] as? String)?.lowercased() == e.grant.uuidString.lowercased() })
+            let change = try XCTUnwrap(mine["brain_change"] as? [String: Any])
+            XCTAssertEqual(ids(change["subtree_project_ids"]), [e.root])
+            XCTAssertEqual(ids(change["added_project_ids"]), [child])
+            XCTAssertEqual(change["added_scopes"] as? [String], [])
+            let item = try XCTUnwrap(change["audit_id"] as? String)
+            let undone = try await rest(e, .POST, "/v1/settings/brain-mandate/audit/\(item)/undo")
+            XCTAssertTrue(undone.status == .ok || undone.status == .noContent, "\(undone.status) \(undone.body ?? [:])")
+            let later = try await project(e, "Later", under: e.root)
+            now = try await reach(e)
+            XCTAssertEqual(now, [e.root])
+            XCTAssertFalse(now.contains(later))
+            let row = try await ProjectSelectionRow.find(e.grant, on: e.db)
+            XCTAssertEqual(row?.excludedProjectIDs ?? [], [], "nothing of the change stays behind")
+        }
+    }
+
+    /// Security review: an agent must not hand itself or another connection existing projects by moving them below a ticked one.
+    func testAnAgentCannotWidenAConnectionByMovingProjects() async throws {
+        try await run { e in
+            let hidden = try await project(e, "Not released", under: e.unrelated)
+            try await choose(e, [e.root, e.unrelated], subtrees: [e.root])
+            let version = try await Project.find(e.unrelated, on: e.db)?.version ?? 1
+            let args: [String: Any] = ["projectID": e.unrelated.uuidString, "version": version, "parentID": e.root.uuidString]
+            let r = try await call(e, "move_project", args)
+            XCTAssertTrue(r.isError)
+            XCTAssertEqual(r.text, "move_widens_access")
+            let stored = try await Project.find(e.unrelated, on: e.db)
+            XCTAssertNil(stored?.parentID, "nothing moved")
+            var now = try await reach(e)
+            XCTAssertFalse(now.contains(hidden))
+            // Without anything new to reach the move works.
+            try await choose(e, [e.root, e.unrelated, hidden], subtrees: [e.root])
+            let ok = try await call(e, "move_project", args)
+            XCTAssertFalse(ok.isError, ok.text)
+            now = try await reach(e)
+            XCTAssertEqual(now, [e.root, e.unrelated, hidden])
+        }
+    }
+
     private func mandatedGrant(_ e: Env) async throws -> UUID {
         let mandate = try await BrainMandate.query(on: e.db).first()
         return try XCTUnwrap(mandate).grantID

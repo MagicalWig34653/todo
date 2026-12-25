@@ -116,7 +116,8 @@ export function pruneSelection(s: Selection, projectIDs: readonly string[], grou
 		mode: s.mode,
 		projectIDs: s.projectIDs.filter((id) => p.has(k(id))),
 		groupIDs: s.groupIDs.filter((id) => g.has(k(id))),
-		excludedProjectIDs: s.excludedProjectIDs.filter((id) => p.has(k(id))),
+		// Connections keep the exclusion of a project the person cannot read right now: a later share must not bring it back.
+		excludedProjectIDs: s.subtreeProjectIDs ? [...s.excludedProjectIDs] : s.excludedProjectIDs.filter((id) => p.has(k(id))),
 		excludedGroupIDs: s.excludedGroupIDs.filter((id) => g.has(k(id))),
 		...(s.subtreeProjectIDs ? { subtreeProjectIDs: s.subtreeProjectIDs.filter((id) => p.has(k(id))) } : {})
 	};

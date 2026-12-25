@@ -76,7 +76,7 @@
 	const hint = $derived(allExcept && selection.subtreeProjectIDs ? 'projectGroups.selection.allExceptTeamsHint' as const : selectionSummaryKey(selection));
 	// Card BBD9F607: connections know the tick "mit Unterprojekten", mandates (field absent) do not.
 	const groupOut = $derived(excludedByGroups(selection, groups));
-	const looseExclusions = $derived(selection.excludedProjectIDs.filter((id) => selection.groupIDs.length > 0 || !isCovered(selection, projects, id, groupOut)));
+	const looseExclusions = $derived(selection.excludedProjectIDs.filter((id) => labels.has(id.toLowerCase())).filter((id) => selection.groupIDs.length > 0 || !isCovered(selection, projects, id, groupOut)));
 	const diff = $derived(before && effective ? diffIDs(before, effective) : null);
 
 	function setMode(mode: SelectionMode) {

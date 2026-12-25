@@ -104,17 +104,23 @@ enum MandatedConnectionService {
             for id in add { _ = try await access.project(id) }
             // ADR 0037: single projects on top of the target's rule. Adding lifts an exclusion of that project (an excluded
             // group refuses: the person's rule); removing a project a group or "all" brings in excludes it.
-            var newlyAdded: [UUID] = [], newlyRemoved: [UUID] = []
+            var newlyAdded: [UUID] = [], newlyRemoved: [UUID] = [], ticked: [UUID: String] = [:]
             let before = try await target.resolveProjects(on: tx, locking: true)
             for id in add.uniqued() {
                 let tick = includeSubprojects ?? (!target.explicitProjects.contains(id) && !before.contains(id))
-                if try await target.include(id, subprojects: tick, on: tx) { newlyAdded.append(id) }
+                let had = try await ProjectSelectionResolver(userID: userID, db: tx, locking: true).rule(of: targetID)?.subtreeProjectIDs.contains(id) == true
+                try await target.include(id, subprojects: tick, on: tx)
+                if !before.contains(id) { newlyAdded.append(id) }
+                if tick, !had { ticked[id] = before.contains(id) ? BrainConnectionUndo.tickOnly : BrainConnectionUndo.tick }
             }
             // A tick must not hand out present sub-projects the caller's own mandate does not cover.
             let foreign = Set(target.effectiveProjects).subtracting(before).subtracting(authority.mandateProjects).subtracting(adds)
-            for id in foreign.sorted(by: { $0.uuidString < $1.uuidString }) { try await target.exclude(id, on: tx) }
+            try await target.leaveOut(foreign, on: tx)
             newlyAdded += target.effectiveProjects.filter { !before.contains($0) && !newlyAdded.contains($0) }
             let beforeRemoving = target.effectiveProjects
+            for id in try await ProjectSelectionResolver(userID: userID, db: tx, locking: true).rule(of: targetID)?.subtreeProjectIDs ?? [] where removes.contains(id) {
+                ticked[id] = BrainConnectionUndo.tick
+            }
             for id in remove.uniqued() where try await target.exclude(id, on: tx) { newlyRemoved.append(id) }
             let projects = try await target.resolveProjects(on: tx, locking: true)
             newlyRemoved += beforeRemoving.filter { !projects.contains($0) && !newlyRemoved.contains($0) }
@@ -122,11 +128,14 @@ enum MandatedConnectionService {
                 try await ConnectionAccessRequest.query(on: tx).filter(\.$grantID == targetID).filter(\.$projectID ~~ newlyAdded + adds).set(\.$state, to: "granted").update()
             }
             let now = Date()
-            for (kind, ids) in [("connection.project_added", newlyAdded), ("connection.project_removed", newlyRemoved)] {
+            // A tick on a project the connection already had is a change too: it brings later sub-projects.
+            let tickedOnly = ticked.filter { $0.value == BrainConnectionUndo.tickOnly }.keys.sorted { $0.uuidString < $1.uuidString }
+            for (kind, ids) in [("connection.project_added", tickedOnly + newlyAdded), ("connection.project_removed", newlyRemoved)] {
                 for id in ids {
                     let row = BrainConnectionAudit()
                     row.mandateID = authority.mandateID; row.userID = userID; row.grantID = callerID; row.targetGrantID = targetID
                     row.kind = kind; row.projectID = id; row.quote = authority.quote; row.createdAt = now
+                    row.detail = ticked[id]
                     try await row.save(on: tx)
                 }
             }

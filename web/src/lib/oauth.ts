@@ -200,6 +200,8 @@ const lower = (id: string) => id.toLowerCase();
 export interface BrainChangeView {
 	/** Names of the projects that came with the change. */
 	added: string[];
+	/** Projects whose sub-projects came along, later ones too. */
+	subtrees: string[];
 	removed: string[];
 	/** New rights in German, in the fixed order. */
 	scopes: string[];
@@ -219,7 +221,8 @@ export function brainChangeView(change: BrainChange, projects: Project[]): Brain
 		});
 	const added = names(change.added_project_ids);
 	const removed = names(change.removed_project_ids);
-	return { added, removed, scopes: scopeLabels(change.added_scopes), hidden };
+	const subtrees = names(change.subtree_project_ids ?? []);
+	return { added, removed, subtrees, scopes: scopeLabels(change.added_scopes), hidden };
 }
 
 /** The project line of a connection; projects that came with the brain's latest change are marked new (not only by colour). */
