@@ -159,7 +159,8 @@ const largeTextProblems = () =>
 			const e = n.parentElement!;
 			// An id in a code box may break anywhere.
 			if (!seen(e) || e.closest('.sr-only,[aria-hidden=true],option,select,code')) continue;
-			for (const m of n.textContent!.matchAll(/[\p{L}]{2,12}/gu)) {
+			// Whole words of up to 12 letters; a longer compound may not fit on one line at this size and has to wrap.
+			for (const m of n.textContent!.matchAll(/(?<!\p{L})\p{L}{2,12}(?!\p{L})/gu)) {
 				const range = document.createRange();
 				range.setStart(n, m.index);
 				range.setEnd(n, m.index + m[0].length);
