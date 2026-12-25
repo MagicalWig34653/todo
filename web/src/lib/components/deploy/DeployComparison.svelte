@@ -12,7 +12,7 @@
 	import {
 		blockerText, reproposeRef, canApprove, changedAnywayText, compareChoice, deployErrorText, endpointLabel, isDecidable, isFirstUploadLock, isOpenPlan, isWritable, pendingLockText, planSource, transferFailureText,
 		type CompareFile, type DeployPartialUpload, type DeployCompareResult, type DeployGitHubInfo, type DeployPlan, type DeployTarget, takesBack, differenceBars, shownState, actionSlots, buildTree, treeRows, localFolders, foldersAbove, startsOpen, folderSlots, folderValue, folderPick, deletionGroups,
-		type ActionSlot, type DifferenceKind, type FileAction as Action, type FolderLeaf, type TreeDir } from '#lib/deploy.js';
+		type ActionSlot, type DifferenceKind, type FileAction as Action, type FolderLeaf, type TreeDir, needsEditText } from '#lib/deploy.js';
 	import { cardDetail } from '#lib/cardDetail.svelte.js';
 	import { branchPullable, fetchToBranch, type BranchOutcome } from '#lib/deployBranch.js';
 	import { buildPath } from '#lib/routing.js';
@@ -37,7 +37,7 @@
 	import Settings from '@lucide/svelte/icons/settings';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 
-	let { target, targetPicker, canEdit, canDeploy, canManage, onmanage, onhistory, historyOpen, focusPlan }: {
+	let { target, targetPicker, canEdit, canDeploy, canManage, onmanage, onhistory, historyOpen, focusPlan, accessManagers }: {
 		target: DeployTarget;
 		targetPicker: Snippet<[boolean]>;
 		canEdit: boolean;
@@ -47,6 +47,7 @@
 		onmanage: () => void;
 		onhistory: () => void;
 		historyOpen: boolean;
+		accessManagers?: string[];
 		focusPlan?: string;
 	} = $props();
 
@@ -815,7 +816,7 @@
 {#if approval && !inline}
 	{@render fetchOutcome()}
 	{@render approvalCard(approval)}
-{:else if historyOpen}
+{:else if historyOpen && canEdit}
 	{#if transferError}<p class="text-destructive mb-3 text-sm" role="alert">{transferError}</p>{/if}
 	<DeployPlans {target} {focusPlan} {canDeploy} {plans} status={plansStatus} busy={transferring} message={plansMessage}
 		onback={toggleHistory} onreload={() => void readPlans()} onreview={(plan) => void showApproval(plan)} onrollback={(plan) => void undo(plan, true)}
@@ -871,11 +872,13 @@
 						</li>
 					{/each}
 				</ul>
-				{#if !canDeploy}<p class="text-muted-foreground text-sm">{t('deploy.plans.needsDeploy')}</p>{/if}
 			</Card>
 		{/if}
 		{#if !canEdit}
-			<p class="text-muted-foreground text-sm">{t('deploy.variant.readOnly')}</p>
+			<Card class="flex flex-col items-start gap-2 px-3 py-3 sm:px-4" data-testid="deploy-locked">
+				<Button size="sm" disabled aria-describedby="deploy-locked-reason">{t('deploy.locked.button')}</Button>
+				<p id="deploy-locked-reason" class="text-sm [overflow-wrap:anywhere]">{needsEditText(accessManagers)}</p>
+			</Card>
 		{/if}
 		{#if canEdit && loading}
 			<Card class="flex flex-wrap items-center gap-3" data-testid="deploy-compare-loading">

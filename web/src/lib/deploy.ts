@@ -24,6 +24,13 @@ export interface DeployRules {
 	defaultExcludes?: boolean;
 }
 
+/** Why the deploy key is locked for readers, and who can change it (`accessManagers` of the target list, card D091535A). */
+export function needsEditText(managers: string[] = []): string {
+	if (managers.length === 0) return t('deploy.locked.nobody');
+	if (managers.length === 1) return t('deploy.locked.one', { name: managers[0]! });
+	return t('deploy.locked.many', { names: managers.slice(0, -1).join(', '), last: managers[managers.length - 1]! });
+}
+
 export interface DeployTarget {
 	id: string;
 	projectID: string;

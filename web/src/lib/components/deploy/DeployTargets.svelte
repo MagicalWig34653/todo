@@ -62,7 +62,7 @@
 	async function load(id = projectID) {
 		status = 'loading';
 		try {
-			targets = await api.listDeployTargets(id);
+			targets = (await api.listDeployTargets(id)).items;
 			status = 'ready';
 		} catch {
 			status = 'failed';

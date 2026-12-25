@@ -2196,8 +2196,9 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 		listWebhookDeliveries: async () => (await request<{ items: WebhookDelivery[] }>('GET', '/settings/webhook/deliveries')).items,
 
 		// Deploy targets (contracts/deploy.yaml, ADR 0039, card 354ADE12): person session only. Passwords and keys are write-only.
-		listDeployTargets: async (projectID: string) =>
-			(await request<{ items: DeployTarget[] }>('GET', `/projects/${encodeURIComponent(projectID)}/deploy-targets`)).items,
+		/** `accessManagers` is only set for readers: the people who can change their rights. */
+		listDeployTargets: (projectID: string) =>
+			request<{ items: DeployTarget[]; accessManagers?: string[] }>('GET', `/projects/${encodeURIComponent(projectID)}/deploy-targets`),
 		createDeployTarget: (projectID: string, body: DeployTargetWrite) => request<DeployTarget>('POST', `/projects/${encodeURIComponent(projectID)}/deploy-targets`, body),
 		/** Missing fields stay; an endpoint change needs a new secret in the same call (400 deploy_credentials_required). */
 		updateDeployTarget: (id: string, body: DeployTargetWrite) => request<DeployTarget>('PATCH', `/deploy-targets/${encodeURIComponent(id)}`, body),

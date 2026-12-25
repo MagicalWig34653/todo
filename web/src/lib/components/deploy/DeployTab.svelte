@@ -6,7 +6,7 @@
 	import { untrack } from 'svelte';
 	import DeployComparison from './DeployComparison.svelte';
 
-	let { targets, projectName, targetsFailed, onretry, historyTarget = $bindable(''), onmanage, canEdit, canDeploy, canManage, focusPlan, startTarget = '' }: {
+	let { targets, projectName, targetsFailed, onretry, historyTarget = $bindable(''), onmanage, canEdit, canDeploy, canManage, focusPlan, startTarget = '', accessManagers }: {
 		targets: DeployTarget[] | null;
 		projectName: string;
 		targetsFailed: boolean;
@@ -19,6 +19,8 @@
 		focusPlan?: string;
 		/** The target a link asked for. */
 		startTarget?: string;
+		/** For readers: who can change their rights. */
+		accessManagers?: string[];
 	} = $props();
 
 	// A linked plan's target stays chosen after "back to the comparison".
@@ -36,7 +38,7 @@
 		<Card loading aria-label={t('deploy.loading')} />
 	{:else if target}
 		{#key target.id}
-			<DeployComparison {target} {focusPlan} {canEdit} {canDeploy} {canManage} {onmanage} historyOpen={historyTarget === target.id}
+			<DeployComparison {target} {focusPlan} {canEdit} {canDeploy} {canManage} {accessManagers} {onmanage} historyOpen={historyTarget === target.id}
 				onhistory={() => { chosenID = target.id; historyTarget = historyTarget === target.id ? '' : target.id; }}>
 				{#snippet targetPicker(disabled: boolean)}
 					{#if targets?.length && targets.length > 1}
