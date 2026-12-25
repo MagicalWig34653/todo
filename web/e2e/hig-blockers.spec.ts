@@ -65,57 +65,6 @@ test('graph shows the task titles on a tablet', async () => {
 	await shot('graph-tablet');
 });
 
-/** Segment labels that are cut off, words broken across two lines and the sideways overflow of the page. */
-const largeTextProblems = () =>
-	page.evaluate(() => {
-		const seen = (e: Element) => e.getBoundingClientRect().width > 1 && getComputedStyle(e).visibility !== 'hidden';
-		const cut = [...document.querySelectorAll('[data-slot=segmented] button, [role=tab]')]
-			.filter((b) => seen(b) && b.scrollWidth > b.clientWidth + 1)
-			.map((b) => b.textContent!.trim());
-		const broken: string[] = [];
-		const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-		for (let n = walker.nextNode(); n; n = walker.nextNode()) {
-			const e = n.parentElement!;
-			if (!seen(e) || e.closest('.sr-only,[aria-hidden=true],option,select')) continue;
-			for (const m of n.textContent!.matchAll(/[\p{L}]{2,12}/gu)) {
-				const range = document.createRange();
-				range.setStart(n, m.index);
-				range.setEnd(n, m.index + m[0].length);
-				if (new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size > 1) broken.push(m[0]);
-			}
-		}
-		const overflowX = Math.max(0, document.documentElement.scrollWidth - innerWidth);
-		// The outermost elements that stick out on the right, so a failure names its cause.
-		const sticks = (e: Element) => e.getBoundingClientRect().right > innerWidth + 1;
-		const wide = overflowX
-			? [...document.body.querySelectorAll('*')]
-					.filter((e) => seen(e) && sticks(e) && !sticks(e.parentElement!))
-					.map((e) => `${e.tagName.toLowerCase()} ${e.getAttribute('data-testid') ?? ''} ${e.getAttribute('class')?.slice(0, 90) ?? ''} ${Math.round(e.getBoundingClientRect().right)}`)
-					.slice(0, 6)
-			: [];
-		return { cut: [...new Set(cut)], broken: [...new Set(broken)], overflowX, wide };
-	});
-
-test('phone at 200 % text: segments readable, nothing overflows, no word broken apart', async () => {
-	test.setTimeout(150_000);
-	await page.setViewportSize(PHONE);
-	const problems: Record<string, unknown> = {};
-	for (const [name, path] of [
-		['home', '/'], ['tasks', '/tasks'], ['board', `/project/${projectID}/board`], ['list', `/project/${projectID}/list`],
-		['card', `/project/${projectID}/list?card=task:${taskID}`], ['profile', '/settings/profil']
-	]) {
-		await page.goto(path);
-		await settle();
-		await largeText(true);
-		await page.waitForTimeout(600);
-		const found = await largeTextProblems();
-		if (found.cut.length || found.broken.length || found.overflowX) problems[name] = found;
-		await shot(`large-${name}`);
-		await largeText(false);
-	}
-	expect(problems).toEqual({});
-});
-
 test('card invents no date or priority while loading or after a failure', async () => {
 	await page.setViewportSize(DESKTOP);
 	const card = `/project/${projectID}/list?card=task:${taskID}`;
@@ -195,4 +144,61 @@ test('the own account can be closed after a confirmation', async () => {
 	await page.getByTestId('data-lock-next').click();
 	await expect(page.getByTestId('data-lock-confirm')).toBeDisabled();
 	await shot('account-close-confirm');
+});
+
+/** Segment labels that are cut off, words broken across two lines and the sideways overflow of the page. */
+const largeTextProblems = () =>
+	page.evaluate(() => {
+		const seen = (e: Element) => e.getBoundingClientRect().width > 1 && getComputedStyle(e).visibility !== 'hidden';
+		const cut = [...document.querySelectorAll('[data-slot=segmented] button, [role=tab]')]
+			.filter((b) => seen(b) && b.scrollWidth > b.clientWidth + 1)
+			.map((b) => b.textContent!.trim());
+		const broken: string[] = [];
+		const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+		for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+			const e = n.parentElement!;
+			// An id in a code box may break anywhere.
+			if (!seen(e) || e.closest('.sr-only,[aria-hidden=true],option,select,code')) continue;
+			for (const m of n.textContent!.matchAll(/[\p{L}]{2,12}/gu)) {
+				const range = document.createRange();
+				range.setStart(n, m.index);
+				range.setEnd(n, m.index + m[0].length);
+				if (new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size > 1) broken.push(`${m[0]} in "${n.textContent!.trim().slice(0, 60)}"`);
+			}
+		}
+		const overflowX = Math.max(0, document.documentElement.scrollWidth - innerWidth);
+		// The outermost elements that stick out on the right, so a failure names its cause.
+		const sticks = (e: Element) => e.getBoundingClientRect().right > innerWidth + 1;
+		// Inside a row that scrolls or clips sideways, sticking out is intended.
+		const clipped = (e: Element) => {
+			for (let p = e.parentElement; p && p !== document.body; p = p.parentElement) if (getComputedStyle(p).overflowX !== 'visible') return true;
+			return false;
+		};
+		const wide = overflowX
+			? [...document.body.querySelectorAll('*')]
+					.filter((e) => seen(e) && sticks(e) && !sticks(e.parentElement!) && !clipped(e))
+					.map((e) => `${e.tagName.toLowerCase()} ${e.getAttribute('data-testid') ?? ''} ${e.getAttribute('class')?.slice(0, 90) ?? ''} ${Math.round(e.getBoundingClientRect().right)}`)
+					.slice(0, 6)
+			: [];
+		return { cut: [...new Set(cut)], broken: [...new Set(broken)], overflowX, wide };
+	});
+
+test('phone at 200 % text: segments readable, nothing overflows, no word broken apart', async () => {
+	test.setTimeout(150_000);
+	await page.setViewportSize(PHONE);
+	const problems: Record<string, unknown> = {};
+	for (const [name, path] of [
+		['home', '/'], ['tasks', '/tasks'], ['board', `/project/${projectID}/board`], ['list', `/project/${projectID}/list`],
+		['card', `/project/${projectID}/list?card=task:${taskID}`], ['profile', '/settings/profil']
+	]) {
+		await page.goto(path);
+		await settle();
+		await largeText(true);
+		await page.waitForTimeout(600);
+		const found = await largeTextProblems();
+		if (found.cut.length || found.broken.length || found.overflowX) problems[name] = found;
+		await shot(`large-${name}`);
+		await largeText(false);
+	}
+	expect(problems).toEqual({});
 });

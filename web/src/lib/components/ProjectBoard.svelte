@@ -489,7 +489,7 @@
 		<p class="font-medium">{t('board.statusMode.title')}</p>
 		<p class="text-muted-foreground">{t('board.statusMode.hint')}</p>
 		<div class="flex flex-wrap items-center gap-2">
-			<Button size="sm" onclick={statusTemplate} data-testid="template-status">{t('board.template.status')}</Button>
+			<Button size="sm" class="h-auto min-h-8 max-w-full whitespace-normal" onclick={statusTemplate} data-testid="template-status">{t('board.template.status')}</Button>
 			{#if otherProjects.length > 0}
 				<Select bind:value={copySource} aria-label={t('board.template.copyFrom')} class="max-w-56 [&_select]:h-8 [&_select]:text-xs">
 					<option value="">{t('board.template.copyFrom')}</option>
