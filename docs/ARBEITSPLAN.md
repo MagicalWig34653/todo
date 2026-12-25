@@ -500,6 +500,12 @@ Künftige Python-E2E-Skripte und ihre Shell-Starter verwenden `scripts/e2e_lib.p
 - Stand: B1–B3 und N1–N4 umgesetzt (STATUS-Nachtrag), MariaDB-Protokoll im Nachweisordner.
 - Nächster Schritt: erneute Abnahme; danach Schritt 8 auf `GET /v1/planning/timeline` und `/timeline/unscheduled`.
 
+## Checkpoint 25.12.2026 – UX-Umbau Schritt 8: Zeitleiste, lesen (`3FA84340`, f-280a3157)
+
+- Stand: Bereich `/timeline` in der PWA (`web/src/lib/components/timeline/`, Regeln in `web/src/lib/timeline.ts`), PR #354, Zweig `brain/3fa84340-1225`. Kein Server- und kein Vertragswechsel.
+- Prüfung: `web/tests/timeline.test.ts`, `web/e2e/timeline.spec.ts` (Bilder im CI-Artefakt `playwright-pictures`, Ordner `zeitleiste`).
+- Nächster Schritt: Schritt 9 „ziehen“; Zeitleiste in der Apple-App als eigene Karte.
+
 ## Checkpoint 03.12.2026 – UX-Umbau Schritt 7: Zeitleiste, Daten (`7CF265B4`, f-131cbb00)
 
 - Stand: `start_on`, Timeline-Endpunkt, Meilenstein-PATCH, MCP-Feld, Verträge und Handbuch umgesetzt (Details STATUS 03.12.).
