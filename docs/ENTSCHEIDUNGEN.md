@@ -237,6 +237,17 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
   - „Weitere Ansichten“ als Liste unter „Braucht dich“, „Brain“ nur mit Verbindung (Vollmacht oder Kanalnachrichten).
 - Grund: UX-Konzept §2/§3/§7 Schritt 3; jede Funktion an genau einem Ort (Linos Kritik K4), am Handy ohne versteckte Schublade.
 
+## UX-Umbau Schritt 8: Zeitleiste lesen (25.12.2026, Karte 3FA84340)
+
+- Vorlage: `design/ux-konzept/konzept.md` §6 und die Wireframes `zeitleiste-*`. Nur Web; keine Serveränderung.
+- Technisch entschieden:
+  - Sechster Eintrag „Zeitleiste“ in der Seitenleiste (vor „Jetzt“), fünfter Reiter am Handy. Dafür sind Suchtaste und Abstand in der Handy-Leiste schmaler.
+  - Adresse `/timeline?zoom=&group=&project=|projectGroup=`; die letzte Wahl bleibt zusätzlich auf dem Gerät.
+  - „Beginn“ schreibt `startOn` (`PATCH /v1/tasks/{id}/schedule`), „Fällig“ schreibt die Planung neu (`PUT /v1/planning/tasks/{id}`, Uhrzeit in Berlin bleibt).
+  - Unter 700 px Breite Liste, darüber Diagramm; Detail ab 1024 px als Spalte, darunter als Blatt.
+- Nicht in diesem Schritt: Ziehen, Verbinden, Tastatursteuerung, Rückgängig, „Nachfolger mitschieben“ (Schritt 9); gespeicherte Ansichten samt „Nur Konflikte“ (Konzept: später eigenes Feld); Umschalter „Zeitleiste“ im Projektkopf (Schritt 5 baut den Kopf).
+- Grund: Konzept §6/§7; jede Funktion genau einmal (Projektauswahl sitzt in der Zeitleiste selbst).
+
 ## Genaues Datum auf Touch per Langdruck (04.12.2026, Karte 330C57F8)
 
 - Entscheidung: `Timestamp.svelte` ist die einzige Zeitanzeige. Auf Touch öffnet ein Langdruck (500 ms) eine Blase mit der genauen Berliner Zeit; mit Maus bleibt der Tooltip (`title`). Kurzes Tippen auf die Zeit öffnet wie bisher die Karte.
