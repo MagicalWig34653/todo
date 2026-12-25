@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Todolino Pipeline je Karte (Plan, Freigabe, Schrittstatus)
-  version: 1.2.0
+  version: 1.3.0
   description: >-
     Karte 74EC341D, Stufe 1. Je Aufgabe ein aktueller Plan (Markdown) mit Version und Freigabe, der Status von sechs festen
     Schritten (planner, approval, developer, validation, tester, review) und ein Protokoll. Es wird nichts ausgeführt und es
@@ -315,7 +315,8 @@ components:
         runnerSupportsPipeline: {type: boolean, description: Das Gerät hat schon einmal mit pipeline=1 angefragt}
         jobID: {type: string, format: uuid, description: Offener Auftrag; bei completed der Auftrag mit wartendem Review}
         jobState: {type: string}
-        jobProgress: {type: string, description: Fortschritt bzw. Kontingent-Bremse; nur für Betrachter mit Startrecht}
+        jobProgress: {type: string, description: Fortschritt bzw. Kontingent-Bremse; nur wenn canControl}
+        canControl: {type: boolean, description: "1.3.0 (Karte 4F2C1AE5): Betrachter darf fortsetzen und stoppen (wer gestartet hat, solange das Startrecht besteht, und der Eigentümer)"}
         createdAt: {type: string, format: date-time}
         updatedAt: {type: string, format: date-time}
     Plan:

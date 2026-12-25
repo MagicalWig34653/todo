@@ -323,7 +323,7 @@ test('a person who may edit sees the state, can mark a retry, but only the owner
 		await expect(state(guest)).toHaveText('Blockiert');
 		await expect(startButton(guest)).toHaveCount(0);
 		await expect(stopButton(guest)).toHaveCount(0);
-		await expect(step('Entwickler', guest).getByTestId('pipeline-step-retry-hint')).toContainText('Projekteigentümer');
+		await expect(step('Entwickler', guest).getByTestId('pipeline-step-retry-hint')).toContainText('dem das Projekt gehört');
 		await retry('Entwickler', guest).click();
 		await expect(state(guest)).toHaveText('Angehalten');
 		await expect(panel(guest).getByTestId('pipeline-feedback')).toContainText('muss fortgesetzt werden');

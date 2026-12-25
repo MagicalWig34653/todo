@@ -236,6 +236,66 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+  # Who may start agents (card 4F2C1AE5): two people in two browsers, the App built above and MariaDB as in production, with
+  # pictures.
+  agent-start-right:
+    name: Agent start right (browser, MariaDB, pictures)
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    needs: backend-build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    # Google's pull-through mirror of Docker Hub (same digest): the runners' Docker Hub login failed for every pull (16.12.2026).
+    container: mirror.gcr.io/library/swift:6.2-noble
+    services:
+      db:
+        image: mariadb:12.3
+        env:
+          MARIADB_DATABASE: todo
+          MARIADB_USER: todo
+          MARIADB_PASSWORD: local-e2e-password
+          MARIADB_RANDOM_ROOT_PASSWORD: '1'
+        options: >-
+          --health-cmd "healthcheck.sh --connect --innodb_initialized" --health-interval 5s --health-timeout 5s --health-retries 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      # security.ubuntu.com answered 404 for packages its own index lists, so the apt steps below failed (16.12.2026).
+      - name: Fetch security updates from archive.ubuntu.com
+        run: sed -i 's|//security.ubuntu.com/|//archive.ubuntu.com/|g' /etc/apt/sources.list.d/ubuntu.sources
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: backend-build
+          path: ${{ runner.temp }}
+      - name: Unpack the built binaries
+        run: mkdir -p .build/debug && tar -xzf "$RUNNER_TEMP/backend-build.tar.gz" -C .build/debug
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      - name: Tools (Chromium)
+        run: |
+          apt-get update -qq && apt-get install -y -qq curl lsof python3
+          cd web && npm ci --no-audit --no-fund && npx playwright install --with-deps chromium
+      - name: Run the spec
+        env:
+          E2E_DB: mariadb
+          DB_HOST: db
+          DB_PORT: '3306'
+          DB_NAME: todo
+          DB_USER: todo
+          DB_PASSWORD: local-e2e-password
+        run: |
+          mkdir -p "$RUNNER_TEMP/agent-start-shots"
+          AGENT_START_SHOTS="$RUNNER_TEMP/agent-start-shots" E2E_NATIVE=.build/debug/App scripts/web-check.sh agent-start-right
+      - name: Keep the pictures
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: agent-start-right-pictures
+          path: |
+            ${{ runner.temp }}/agent-start-shots
+            web/test-results
+          if-no-files-found: ignore
+          retention-days: 7
+
   # Sign-in, setup, recovery, consent and help pages (card C6A0549B): this web build against the published backend image, with
   # pictures of the pages.
   sign-in-pages:

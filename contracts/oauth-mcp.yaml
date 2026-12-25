@@ -1,11 +1,13 @@
 openapi: 3.1.0
 info:
   title: Todolino OAuth und MCP
-  version: 1.48.0
+  version: 1.49.0
   description: >-
     OAuth-Zustimmung als Browserseite und JSON-API.
     MCP Streamable HTTP mit Initialize-Profil bis 2025-11-25; keine vollständige
     Konformität mit 2026-07-28. Reale Clientkompatibilität separat prüfen.
+    1.49.0 (Karte 4F2C1AE5, additiv, Handbuch 1.108.0): set_agent_start_right (sharing:write) legt fest, wer Agenten starten darf;
+    mehr Personen nur nach Bestätigung. get_project_visibility liefert agentStart. Ablehnungen dazu haben die Form "<Code>: <Satz>".
     1.48.0 (Karte 1645237C, additiv, Handbuch 1.102.0): list_voice_local_only_projects (admin:read) und
     set_voice_local_only_project (neuer Scope admin:write; Freigeben ist Klasse C).
     1.46.0 (Karte 6F74579B, additiv, Handbuch 1.100.0): list_for_me liefert deploys, get_overview_now now.deploys und
@@ -452,6 +454,7 @@ x-mcp-tools:
   list_project_grants: {scope: 'sharing:read', required: [projectID], notes: 'Siehe docs/MCP-PARITAET.md, Stapel 5; Entzug und Fremdfreigaben nur confirmation_required.'}
   get_project_visibility: {scope: 'sharing:read', required: [projectID], notes: 'Siehe docs/MCP-PARITAET.md, Stapel 5; Entzug und Fremdfreigaben nur confirmation_required.'}
   set_project_grant: {scope: 'sharing:write', required: [projectID, principalType, principalID, role], notes: 'Siehe docs/MCP-PARITAET.md, Stapel 5; Entzug und Fremdfreigaben nur confirmation_required.'}
+  set_agent_start_right: {scope: 'sharing:write', required: [projectID, agentStart], notes: 'agentStart owner|manage|edit, optional version. Enger stellen direkt, erweitern nur confirmation_required. Nur Eigentümer (agent_start_owner_required).'}
   revoke_project_grant: {scope: 'sharing:write', required: [projectID, grantID], notes: 'Siehe docs/MCP-PARITAET.md, Stapel 5; Entzug und Fremdfreigaben nur confirmation_required.'}
   list_teams: {scope: 'teams:read', required: [], notes: 'Siehe docs/MCP-PARITAET.md, Stapel 5; Entzug und Fremdfreigaben nur confirmation_required.'}
   list_team_members: {scope: 'teams:read', required: [teamID], notes: 'Siehe docs/MCP-PARITAET.md, Stapel 5; Entzug und Fremdfreigaben nur confirmation_required.'}

@@ -9,6 +9,10 @@ Stand in [STATUS](STATUS.md), Entscheidungen in [ENTSCHEIDUNGEN](ENTSCHEIDUNGEN.
 - Code, Tests und CI-Job auf `brain/deploy-folders-95f4a4b2`. Weiter: CI grün, Bilder prüfen, mergen; kein Deploy.
 - Abnahme-Befunde B1 bis B8 auf `brain/deploy-folders-fix-95f4a4b2`; offen: CI, E2E `deploy-variant-a` mit `web=branch`, Bilder, Merge.
 
+## Checkpoint 25.12.2026 – Agenten starten als Projektrecht (`4F2C1AE5`, f-5da07781)
+
+Server, MCP und PWA fertig; Details in `STATUS.md`. Nächster Schritt: Sehen ab Lesen (`837D3736`) baut auf `ProjectAccess.controlAgentRun` auf.
+
 ## Checkpoint 24.12.2026 – Schnellerer Server, Nacharbeit (`0192C7E4`, f-a3a0b527, PR #320)
 
 - Gebaut: schlanke Projektseite (N1), WebP-Vorschau (B9).

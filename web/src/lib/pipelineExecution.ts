@@ -5,7 +5,7 @@
 import type { JobState, RunnerDevice } from './api.js';
 import type { ProjectBinding } from './agentsLogic.js';
 import type { MessageKey } from './i18n/index.js';
-import type { PipelineStepName, TaskPipeline } from './pipeline.js';
+import { isEmptyPipeline, type PipelineStepName, type TaskPipeline } from './pipeline.js';
 
 const EXECUTION_STATES = ['running', 'waiting_approval', 'blocked', 'paused', 'completed', 'stopped'] as const;
 export type ExecutionState = (typeof EXECUTION_STATES)[number];
@@ -31,6 +31,8 @@ export interface PipelineExecution {
 	jobID?: string | null;
 	jobState?: JobState | null;
 	jobProgress?: string | null;
+	/** The viewer may continue and stop it: whoever started it, and the project owner. Missing on older servers. */
+	canControl?: boolean | null;
 	createdAt?: string | null;
 	updatedAt?: string | null;
 }
@@ -86,13 +88,19 @@ export function nothingToRun(p: TaskPipeline | null): boolean {
 
 /**
  * Whether the section is there and offers a start. `mayStart` and the bindings only hide controls, the server checks the right.
- * Without an execution and without a binding the tab looks like before.
+ * Without an execution and without a binding the tab looks like before. `locked`: there is something to run, but the person may
+ * not start agents here; the button stays visible and says who can change that.
  */
-export function executionSection(p: TaskPipeline | null, bindings: readonly ProjectBinding[], mayStart: boolean): { show: boolean; start: boolean } {
-	if (!p) return { show: false, start: false };
+export function executionSection(p: TaskPipeline | null, bindings: readonly ProjectBinding[], mayStart: boolean): { show: boolean; start: boolean; locked: boolean } {
+	if (!p) return { show: false, start: false, locked: false };
 	const own = mayStart && bindings.length > 0;
-	return { show: !!p.execution || own, start: own && !isActiveExecution(p.execution) && !nothingToRun(p) };
+	const open = !isActiveExecution(p.execution) && !nothingToRun(p);
+	const locked = !mayStart && open && !isEmptyPipeline(p);
+	return { show: !!p.execution || own || locked, start: own && open, locked };
 }
+
+/** Continue, stop and retry of the shown execution; `mayStart` answers for servers that do not say it. */
+export const mayControl = (p: TaskPipeline | null, mayStart: boolean): boolean => p?.execution?.canControl ?? mayStart;
 
 /** Shown at a retry while an execution is active: the retry is not only a note on the board then. */
 export function retryHintKey(p: TaskPipeline | null, mayStart: boolean): MessageKey | null {
