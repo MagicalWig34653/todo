@@ -80,7 +80,8 @@ final class SecurityAlarmTests: XCTestCase {
         try await with { w in
             let asked = try await mcp(w, "ask_question", ["taskID": w.task, "prompt": "New sign-in. Was that you?", "alarm": true])
             XCTAssertEqual(asked["alarm"] as? Bool, true)
-            let listed = try await mcp(w, "list_open_questions", ["projectID": try w.f.project.requireID().uuidString])
+            let projectID = try w.f.project.requireID().uuidString
+            let listed = try await mcp(w, "list_open_questions", ["projectID": projectID])
             XCTAssertEqual((listed["items"] as? [[String: Any]])?.first?["alarm"] as? Bool, true, "\(listed)")
             let plain = try await mcp(w, "ask_question", ["taskID": w.task, "prompt": "Which colour?"])
             XCTAssertEqual(plain["alarm"] as? Bool, false)

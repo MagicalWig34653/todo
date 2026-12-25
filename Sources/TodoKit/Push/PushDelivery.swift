@@ -179,7 +179,7 @@ struct PushDelivery: Sendable {
 
     /// Whether the event is a security alarm, and whether it may ring through mute: only a question asked by a
     /// connection of the recipient, so nobody else's agent can wake a person (same rule as calls).
-    private func alarm(for event: PushEvent, recipient: UUID) async throws -> (marked: Bool, mayRing: Bool) {
+    private func alarmMark(for event: PushEvent, recipient: UUID) async throws -> (marked: Bool, mayRing: Bool) {
         guard event.kind == "question", let id = event.subjectID, let q = try await TaskQuestion.find(id, on: db), q.alarm == true
         else { return (false, false) }
         guard q.askedByType == .integration else { return (true, false) }
@@ -456,11 +456,11 @@ struct PushDelivery: Sendable {
         let devices = try await PushDevice.query(on: db).filter(\.$userID == row.userID).filter(\.$revokedAt == nil).sort(\.$id).all()
         guard !devices.isEmpty else { return Result(state: "skipped", error: "no_device") }
         let badge = prefs.badge ? await badge(for: user) : nil
-        let alarm = try await alarm(for: event, recipient: row.userID)
+        let mark = try await alarmMark(for: event, recipient: row.userID)
         return try await fanOut(row, to: devices) { device in
             return PushContent.message(for: event, category: row.category, task: task, detail: detail,
                                               showContent: prefs.showContent, locale: device.locale, badge: badge,
-                                              alarm: alarm.marked, critical: alarm.mayRing && device.criticalAlerts == true)
+                                              alarm: mark.marked, critical: mark.mayRing && device.criticalAlerts == true)
         }
     }
 }
