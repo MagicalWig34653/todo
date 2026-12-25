@@ -70,13 +70,13 @@ extension MCPController {
         case "list_action_requests":
             let grantID = try grant.requireID()
             let rows = try await ActionRequestService(user: user, db: db).list(state: try optionalString(a, "state")).filter { $0.grantID == grantID }
-            return try .encoded(rows.map { try ActionRequestDTO($0) })
+            return try .encoded(rows.map { try ActionRequestDTO.forAgent($0) })
         case "get_action_request":
             let r = try await ActionRequestService(user: user, db: db).get(uuid(a["id"]))
             guard r.grantID == (try grant.requireID()) else { throw Abort(.notFound) }
-            return try .encoded(try ActionRequestDTO(r))
+            return try .encoded(try ActionRequestDTO.forAgent(r))
         case "withdraw_action_request":
-            return try .encoded(ActionRequestDTO(try await ActionRequestService.withdraw(uuid(a["id"]), grantID: grant.requireID(), user: user, on: db)))
+            return try .encoded(ActionRequestDTO.forAgent(try await ActionRequestService.withdraw(uuid(a["id"]), grantID: grant.requireID(), user: user, on: db)))
         default: return try await callProjectTools(name, a, user: user, grant: grant, db: db)
         }
     }

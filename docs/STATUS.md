@@ -45,6 +45,13 @@
 - Tests: `AgentStartRightTests`, `web/tests/agentStart.test.ts`, `web/e2e/agent-start-right.spec.ts` (zwei Personen, MariaDB, eigener CI-Job mit Bildern).
 - Offen: Mitsehen fremder Läufe ab Lesen (Karte `837D3736`); Apple-Apps kennen die Einstellung noch nicht.
 
+## 24.12.2026: Zugriffsgrenzen (Karte `DD631E39`, Branch `brain/f-d95cca2f-hardening`, PR 348)
+
+- Lauf-Token, `request_connection` und Einladungen: Regeln in ENTSCHEIDUNGEN. Bilder der Einladungsbestätigung: `web/e2e/invite-confirmation.spec.ts` (CI-Artefakt).
+- Tests: CI des PR.
+- 25.12.: Variante „warn“ gebaut (Warnung auf der Bestätigungskarte, Bilder `warning-*` im selben Spec).
+- Offen: Server-Deploy (Lino).
+
 ## 23.12.2026: Deploy-Vergleich mit Schieber statt Auswahlfeld (Karte `767067B2`, f-1ba1c138; Branch `brain/deploy-slider-767067b2`, kein Deploy)
 
 - Je Datei ein Schieber mit Punktzeichen (`ui/segmented` + `ui/dot-glyph`), Belegung in `web/src/lib/deploy.ts` (`actionSlots`); alle bisherigen Aktionen und Rechte bleiben.

@@ -471,6 +471,14 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
   - Run-Grants erscheinen nicht in der Verbindungsliste, im Teilen-Dialog und in der Brain-Verwaltung (`run_id` nicht leer wird gefiltert).
 - Grund: Lauf und Projekt als Bindung begrenzen den Schaden eines abgegriffenen Tokens; der vorhandene Grant-Pfad liefert Rechteprüfung, Projektbegrenzung und Widerruf ohne neue Logik. Der Runner-Teil (Token an Claude Code übergeben) folgt als eigene Karte im Apple-Repo.
 
+## 24.12.2026: Zugriffsgrenzen für Lauf-Token, Anmeldeanfragen und Einladungen (Karte DD631E39)
+
+- Lauf-Token arbeiten am Board ihres Projekts. Werkzeuge auf Kontoebene gehören nicht dazu; die sichtbare Werkzeugliste ist in einem Test festgehalten.
+- `request_connection` über den Zugriff der anfragenden Verbindung hinaus: nur mit Warnung (Nachtrag 25.12. unten).
+- Einladungen über MCP: Neue Personen bestätigt die Person. Die Bestätigung nennt alle Projekte, die das Team erreicht; die anfragende Verbindung liest diese Namen nicht.
+- Grund: Jeder Zugang soll nur so weit reichen wie sein Auftrag.
+- 25.12.2026, Linos Wahl im Review (Variante „warn“), gebaut: Statt `exceeds_own_access` nennt die Bestätigung als Warnung, was über den Zugriff der anfragenden Verbindung hinausgeht; nur der Tipp der Person führt aus, die anfragende Verbindung liest die Warnung nicht. Wächst der Zugriff nach der Anfrage, läuft sie nicht (`access_changed`, beim Abholen `access_denied`). Eine andere Ressource bleibt abgelehnt. Grund: Linos Entscheidung an Karte DD631E39; bestätigt wird nur, was auf der Karte stand.
+
 ## Eingangsbestätigung ist eine Reaktion, keine Antwort (05.12.2026, Karte 8727B0D2)
 
 - Entscheidung:
