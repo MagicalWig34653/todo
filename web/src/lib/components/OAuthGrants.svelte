@@ -33,7 +33,7 @@
 	import CircleAlert from '@lucide/svelte/icons/circle-alert';
 	import CircleCheck from '@lucide/svelte/icons/circle-check';
 	import Clock from '@lucide/svelte/icons/clock';
-	import { describeRule, emptySelection, namesSomething, pruneSelection, selectionFrom, type ProjectGroup, type Selection } from '#lib/projectGroups.js';
+	import { describeRule, emptySelection, namesSomething, pruneSelection, selectionFrom, subtreeNames, suggestSubprojects, type ProjectGroup, type Selection } from '#lib/projectGroups.js';
 	import ProjectSelectionPicker from './ProjectSelectionPicker.svelte';
 	import { createKeyedGate, createLatest } from '#lib/serial.js';
 	import { Button } from '#lib/components/ui/button/index.js';
@@ -64,6 +64,8 @@
 	let renameID = $state<string | null>(null);
 	let nameDraft = $state('');
 	let selection = $state<Selection>(emptySelection());
+	// Card BBD9F607: the open editor suggests "mit Unterprojekten" for a connection that was never asked.
+	let suggested = $state(false);
 	let effective = $state<string[] | null>(null);
 	let groups = $state<ProjectGroup[]>([]);
 	const labels = $derived(projectLabels(projects));
@@ -77,8 +79,10 @@
 	function edit(g: OAuthGrant) {
 		editID = g.id;
 		// Ids the person cannot see any more are dropped on save (least privilege).
-		const stored = selectionFrom(g.selection?.projectIDs ?? g.project_ids, g.selection);
-		selection = { ...stored, projectIDs: nextGrantProjects(new Set(stored.projectIDs), projects) };
+		const stored = selectionFrom(g.selection?.projectIDs ?? g.explicit_project_ids ?? g.project_ids, g.selection);
+		const offer = suggestSubprojects({ ...stored, projectIDs: nextGrantProjects(new Set(stored.projectIDs), projects) }, g.selection);
+		selection = offer.selection;
+		suggested = offer.suggested;
 		effective = null;
 		confirmID = null;
 	}
@@ -249,6 +253,7 @@
 {#snippet grant(g: OAuthGrant)}
 	{@const entries = grantProjectEntries(g, projects)}
 	{@const rule = describeRule(g.selection, groupName, projectName)}
+	{@const subs = subtreeNames(g.selection, projectName)}
 	{@const signIn = signInNotice(g)}
 	{@const dup = duplicates.get(g.id)}
 	<li class="surface-well rounded-xl p-3 text-sm" data-testid="oauth-grant" data-grant-id={g.id}>
@@ -352,6 +357,7 @@
 		<p class="text-muted-foreground text-xs" data-testid="oauth-last-used">{#if g.created_at}<span data-testid="oauth-created">{t('account.oauth.createdAt', { when: createdLabel(g.created_at) })}</span>{' · '}{/if}{g.last_used_at ? t('account.oauth.lastUsed', { when: formatWhen(g.last_used_at) }) : t('account.oauth.neverUsed')}</p>
 		<p class="text-muted-foreground text-xs">{t('account.oauth.scopes', { scopes: scopeList(g.scopes) })}</p>
 		{#if rule}<p class="text-xs font-medium break-words" data-testid="oauth-rule">{t(rule.key, { groups: rule.groups, excluded: rule.excluded })}</p>{/if}
+		{#if subs}<p class="text-xs font-medium break-words" data-testid="oauth-subprojects">{t('account.oauth.withSubprojects', { projects: subs })}</p>{/if}
 		<p class="text-muted-foreground text-xs break-words" data-testid="oauth-projects">
 			{#if entries.entries.some((e) => e.isNew)}
 				{t('account.oauth.projects', { names: '' })}{#each entries.entries as e, i (e.id)}{i > 0 ? ', ' : ''}{#if e.isNew}<strong class="text-foreground">{e.name}</strong> <Badge variant="outline" class="border-ui-accent px-1.5 py-0" data-testid="oauth-project-new">{t('account.oauth.newProject')}</Badge>{:else}{e.name}{/if}{/each}
@@ -363,6 +369,7 @@
 			{@const empty = !namesSomething(selection)}
 			<div class="mt-2 flex flex-col gap-2" data-testid="oauth-edit-panel">
 				<p class="text-muted-foreground text-xs">{t('account.oauth.editProjects.hint')}</p>
+				{#if suggested}<p class="bg-warning-soft text-warning rounded-lg px-3 py-2 text-sm" data-testid="oauth-subprojects-suggested">{t('account.oauth.subprojectsSuggested')}</p>{/if}
 				<ProjectSelectionPicker bind:selection bind:effective {projects} {groups} testid="oauth-edit" perID before={g.project_ids} disabled={busyIDs.includes(g.id)} />
 				{#if empty && !mayBeEmpty(g)}<p class="text-xs" role="status">{t('account.oauth.editProjects.needOne')}</p>{/if}
 				<div class="flex gap-2">

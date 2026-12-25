@@ -230,11 +230,11 @@ final class CommandCenterTests: XCTestCase {
             let foreign = TodoTask(ownerID: try f.user.requireID(), projectID: try f.other.requireID(), title: "Outside", details: "")
             try await foreign.save(on: db)
             let t = try await f.tokens(scope: Self.scopes)
-            // Outside the grant: identical to unknown.
+            // Outside the grant, but the person can read it: not released.
             for tool in [("claim_task", ["taskID": foreign.id!.uuidString]), ("ask_question", ["taskID": foreign.id!.uuidString, "prompt": "x"]),
                          ("get_task_context", ["taskID": foreign.id!.uuidString]), ("get_project_structure", ["projectID": try f.other.requireID().uuidString])] {
                 let r = try await call(f, tool.0, tool.1, access: t.access)
-                XCTAssertEqual(r.text, "not_found", tool.0)
+                XCTAssertEqual(r.text, notReleased, tool.0)
             }
             // Scopes: read-only token cannot write or upload.
             let ro = try await f.tokens(scope: "tasks:read")

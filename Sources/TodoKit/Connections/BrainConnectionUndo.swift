@@ -71,7 +71,11 @@ enum BrainConnectionUndo {
             case "connection.created":
                 target.revoke(.person); try await target.save(on: tx)
             case "connection.project_added":
-                for r in rows { _ = try await target.exclude(r.projectID, on: tx) }
+                // Named projects first: their sub-projects then leave with them instead of staying as exclusions.
+                let named = Set(target.explicitProjects)
+                for r in rows.filter({ named.contains($0.projectID) }) + rows.filter({ !named.contains($0.projectID) }) {
+                    _ = try await target.exclude(r.projectID, on: tx)
+                }
             case "connection.project_removed":
                 for r in rows {
                     _ = try await access.project(r.projectID)

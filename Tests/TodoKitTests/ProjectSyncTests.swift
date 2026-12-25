@@ -275,7 +275,7 @@ final class ProjectSyncTests: XCTestCase {
             for (name, args) in [("get_sync_status", ["projectID": other]), ("bind_repository", ["projectID": other, "repository": "local/x"]),
                                  ("record_sync", ["projectID": other, "summary": "x"]), ("import_plan", ["projectID": other, "items": [["externalKey": "a", "title": "A"]]])] as [(String, [String: Any])] {
                 let r = try await call(f, name, args, access: full.access)
-                XCTAssertTrue(r.isError); XCTAssertEqual(r.text, "not_found", name)
+                XCTAssertTrue(r.isError); XCTAssertEqual(r.text, notReleased, name)
             }
             let own = try f.project.requireID().uuidString
             let notBound = try await call(f, "record_sync", ["projectID": own, "summary": "x"], access: full.access)

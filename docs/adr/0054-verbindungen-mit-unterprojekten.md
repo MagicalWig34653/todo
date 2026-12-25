@@ -1,0 +1,28 @@
+# ADR 0054: Verbindungen mit Unterprojekten
+
+Status: angenommen (Karte BBD9F607, 25.12.2026; Umsetzung der Entscheidungen O1 und O2 aus dem Berechtigungskonzept C10D41E1). Folge-ADR zu [0037](0037-projektgruppen.md) (Auswahl) und [0028](0028-mcp-verbindungen-als-beteiligte.md) (Zugriffshinweis). Vertrag: `contracts/connections.yaml` 1.17.0, `contracts/oauth-mcp.yaml` 1.49.0.
+
+## Entscheidung
+
+1. **Haken „mit Unterprojekten“ je Projekt.** Die Regelzeile (`project_selections`) speichert zusätzlich `subtree_project_ids`, eine Teilmenge der ausdrücklich gewählten Projekte. Unterprojekte gehören auf jeder Ebene dazu, auch später angelegte. Aufgelöst wird bei jedem Aufruf in `ProjectSelectionResolver`; keine Liste wird nachgeführt. Damit ist der Verzicht auf Vererbung aus ADR 0037 für Verbindungen aufgehoben, für Vollmachten gilt er weiter.
+2. **Abgewählt bleibt abgewählt.** Ein ausgeschlossenes Projekt beendet den Zweig, ebenso ein Projekt, das die Person nicht lesen darf. Was darunter liegt, kommt nur dazu, wenn es selbst gewählt ist.
+3. **Standard an, Altbestand wird gefragt.** Beim Anhaken ist „mit Unterprojekten“ gesetzt. Bestehende Verbindungen behalten ihre Bedeutung (`subtrees_decided` leer). Zustimmungsseite und „Zugriff ändern“ schlagen den Haken vor; er gilt erst nach dem Speichern.
+4. **Ältere Clients.** Fehlt `subtreeProjectIDs` in der Anfrage, bleibt der gespeicherte Haken der weiter gewählten Projekte erhalten.
+5. **Selbst angelegte Projekte** gehören wie bisher ausdrücklich zur Verbindung; ist die Auswahl nach Punkt 3 entschieden, mit Haken.
+6. **„Alle meine“ zählt Teamprojekte mit, die die Person verwaltet**, sobald sie die Auswahl im neuen Formular gespeichert hat.
+7. **Vollmachten kennen den Haken nicht** (`invalid_selection`). Sie erlauben Entscheidungen im Namen der Person und nennen jedes Projekt einzeln; neue Projekte regelt dort der eigene Schalter (Karte 23CF1A21).
+8. **`set_connection_projects`** nimmt `includeSubprojects`. Das Brain gibt nur frei, was seine Vollmacht deckt: vorhandene Unterprojekte außerhalb werden ausgeschlossen und nur als Zahl gemeldet.
+9. **Klare Antwort statt `not_found` (O2).** Kann die Person das Projekt lesen, antwortet MCP mit `project_not_released` und sagt, ob ein Hinweis bei ihr liegt. Für alles andere bleibt `not_found` ununterscheidbar von „gibt es nicht“. Runner-Läufe, `resources/read` und `/mcp/dot` sind unverändert.
+10. **Ein Satz vor „Erlauben“.** Die Zustimmungsseite fasst die Wahl zusammen; die Zahl der Unterprojekte kommt aus der Vorschau des Servers.
+11. **`admin:*` nur für Server-Admins.** Anderen Personen wird der Bereich nicht angeboten; angefragte Werte fallen weg.
+
+## Folgen
+
+- **Verschieben wirkt:** Ein Projekt, das unter ein Projekt mit Haken verschoben wird, gehört dazu; wird es herausverschoben, endet der Zugriff. ADR 0037 hatte Vererbung deshalb verworfen. Die Person entscheidet das jetzt mit dem Haken selbst, und die Zusammenfassung nennt „künftige eingeschlossen“.
+- Migration `AddSelectionSubtrees` (zwei Spalten, additiv; vor `serve` `App migrate --yes`).
+- Agenten sehen den neuen Fehlertext ab Handbuch 1.108.0.
+
+## Verworfen
+
+- Unterprojekte beim Anlegen in die Liste schreiben: Jede Stelle, die Projekte anlegt, verschiebt oder Rechte ändert, müsste nachziehen.
+- Haken für bestehende Verbindungen ohne Nachfrage setzen: Das würde Rechte still erweitern.

@@ -138,9 +138,11 @@ struct OAuthController: RouteCollection {
               Set(scope.split(separator: " ").map(String.init)).isSubset(of: Set(Self.scopes)),
               let c = try await OAuthClient.find(b.client_id, on: req.db), c.redirects.contains(b.redirect_uri)
         else { throw Abort(.badRequest, reason: "invalid_request") }
-        // A Dot connection gets only what its voice tools need, whatever the client asks for.
+        // A Dot connection gets only what its voice tools need, whatever the client asks for. Administration works for server
+        // administrators only, so nobody else is asked for it (card BBD9F607).
         let isDot = b.resource == req.application.settings.dotResource
-        let granted = isDot ? scope.split(separator: " ").map(String.init).filter(DotProfile.scopes.contains).joined(separator: " ") : scope
+        let granted = (isDot ? scope.split(separator: " ").map(String.init).filter(DotProfile.scopes.contains).joined(separator: " ") : scope)
+            .split(separator: " ").map(String.init).filter { user.isAdmin || !$0.hasPrefix("admin:") }.joined(separator: " ")
         guard !granted.isEmpty else { throw Abort(.badRequest, reason: "invalid_request") }
         b.scope = granted
         // ADR 0036: what this sign-in may take over. Only shown here; it moves with the person's click.
@@ -217,7 +219,7 @@ struct OAuthController: RouteCollection {
                 // A grant that may create projects (projects:write) can start without existing projects: create_project extends it.
                 let mayCreateProjects = (a.scope ?? "").split(separator: " ").contains("projects:write")
                 let selector = ProjectSelectionResolver(userID: userID, db: db, locking: true)
-                let rule = try await selector.validate(b.selection)
+                let rule = try await selector.validate(b.selection, subtreesOf: b.project_ids)
                 guard SelectionRule.namesSomething(b.project_ids, rule) || mayCreateProjects else { throw Abort(.badRequest, reason: "projects_required") }
                 for id in b.project_ids { _ = try await ProjectAccess(user: user, db: db).project(id) }
                 guard let client = try await OAuthClient.find(a.client_id, on: db) else { throw Abort(.badRequest) }
@@ -447,7 +449,7 @@ struct OAuthController: RouteCollection {
             guard let g = try await OAuthGrant.find(id, on: db), g.userID == user.id else { throw Abort(.notFound) }
             guard !g.revoked else { throw Abort(.conflict, reason: "grant_revoked") }
             let resolver = ProjectSelectionResolver(userID: g.userID, db: db, locking: true)
-            let rule = try await resolver.validate(b.selection, previous: try await resolver.rule(of: id))
+            let rule = try await resolver.validate(b.selection, previous: try await resolver.rule(of: id), subtreesOf: ids)
             guard SelectionRule.namesSomething(ids, rule) || g.scopes.contains("projects:write") else { throw Abort(.badRequest, reason: "projects_required") }
             // Only projects added now need the user's current access; removing one the user lost access to must stay possible.
             for pid in ids where !g.explicitProjects.contains(pid) { _ = try await ProjectAccess(user: user, db: db).project(pid) }

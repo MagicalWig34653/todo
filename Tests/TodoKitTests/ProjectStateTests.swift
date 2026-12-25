@@ -644,7 +644,7 @@ final class ProjectStateTests: XCTestCase {
             let cid = try XCTUnwrap(column["id"] as? String)
             let second = try await call("create_column", ["projectID": pid, "name": "First", "index": 0], full.access)
             XCTAssertFalse(second.0, second.1)
-            eq((try await call("create_column", ["projectID": otherID, "name": "No"], full.access)).1, "not_found")
+            eq((try await call("create_column", ["projectID": otherID, "name": "No"], full.access)).1, notReleased)
             eq((try await call("create_column", ["projectID": pid, "name": "  "], full.access)).1, "invalid_name")
             eq((try await call("create_column", ["projectID": pid, "name": "x", "color": "red"], full.access)).1, "invalid_color")
             eq((try await call("create_column", ["projectID": pid, "name": "x", "index": 1.5], full.access)).1, "invalid_index")

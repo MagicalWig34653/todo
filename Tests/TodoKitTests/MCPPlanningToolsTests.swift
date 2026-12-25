@@ -86,7 +86,7 @@ final class MCPPlanningToolsTests: XCTestCase {
             let items = try XCTUnwrap((list.2 as? [String: Any])?["items"] as? [[String: Any]])
             XCTAssertEqual(items.compactMap { $0["taskID"] as? String }, [id])
             let denied = try await call(f, "list_schedule", window.merging(["projectID": try f.other.requireID().uuidString]) { $1 }, token)
-            XCTAssertTrue(denied.0); XCTAssertEqual(denied.1, "not_found")
+            XCTAssertTrue(denied.0); XCTAssertEqual(denied.1, notReleased)
             let wide = try await call(f, "list_schedule", ["from": "2027-01-01T00:00:00Z", "to": "2027-04-01T00:00:00Z"], token)
             XCTAssertTrue(wide.0); XCTAssertEqual(wide.1, "window_too_large")
             // Agents cannot grant the watcher permission; invalid durations fail like REST.
@@ -200,7 +200,7 @@ final class MCPPlanningToolsTests: XCTestCase {
             let scoped = try await call(f, "get_timeline", ["from": "2027-01-01", "to": "2027-07-20", "projectID": try f.project.requireID().uuidString, "limit": 1], token)
             XCTAssertFalse(scoped.0, scoped.1)
             let denied = try await call(f, "get_timeline", ["from": "2027-01-01", "to": "2027-02-01", "projectID": try f.other.requireID().uuidString], token)
-            XCTAssertTrue(denied.0); XCTAssertEqual(denied.1, "not_found")
+            XCTAssertTrue(denied.0); XCTAssertEqual(denied.1, notReleased)
             let missing = try await call(f, "get_timeline", ["from": "2027-01-01"], token)
             XCTAssertTrue(missing.0); XCTAssertEqual(missing.1, "invalid_window")
             let wide = try await call(f, "get_timeline", ["from": "2027-01-01", "to": "2028-03-01"], token)
@@ -280,7 +280,7 @@ final class MCPPlanningToolsTests: XCTestCase {
                 let scope = try await call(f, name, args(name, hidden: false), noScope)
                 XCTAssertTrue(scope.0, name); XCTAssertEqual(scope.1, "insufficient_scope", name)
                 let grant = try await call(f, name, args(name, hidden: true), writer)
-                XCTAssertTrue(grant.0, name); XCTAssertEqual(grant.1, "not_found", name)
+                XCTAssertTrue(grant.0, name); XCTAssertEqual(grant.1, name.hasSuffix("te_milestone") && name != "create_milestone" ? "not_found" : notReleased, name)
                 let invalid = try await call(f, name, [:], writer)
                 XCTAssertTrue(invalid.0, name)
             }

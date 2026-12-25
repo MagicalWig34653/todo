@@ -54,7 +54,7 @@ final class MCPSharingToolsTests: XCTestCase {
             let other = try await self.call(f, "get_project_visibility", ["projectID": pid, "userID": try friend.requireID().uuidString], access)
             XCTAssertEqual((other.json as? [String: Any])?["role"] as? String, "edit")
             let out = try await self.call(f, "list_project_grants", ["projectID": try f.other.requireID().uuidString], access)
-            XCTAssertEqual(out.text, "not_found")
+            XCTAssertEqual(out.text, notReleased)
             let out2 = try await self.call(f, "get_project_visibility", ["projectID": UUID().uuidString], access)
             XCTAssertEqual(out2.text, "not_found")
         }

@@ -316,7 +316,7 @@ final class PipelineStage2Tests: XCTestCase {
             let readOnly = try await call(e, e.readOnly, "get_pipeline_settings", ["projectID": e.pid])
             XCTAssertFalse(readOnly.isError, readOnly.text)
             let outside = try await call(e, e.agent, "get_pipeline_settings", ["projectID": e.f.other.id!.uuidString])
-            XCTAssertEqual(outside.text, "not_found")
+            XCTAssertEqual(outside.text, notReleased)
             let unknownProject = try await call(e, e.agent, "get_pipeline_settings", ["projectID": UUID().uuidString])
             XCTAssertEqual(unknownProject.text, "not_found")
             let extra = try await call(e, e.agent, "get_pipeline_settings", ["projectID": e.pid, "x": 1])
@@ -726,7 +726,7 @@ final class PipelineStage2Tests: XCTestCase {
             XCTAssertEqual(ro.text, "insufficient_scope")
             let outside = try await newTask(e, project: e.f.other)
             let denied = try await call(e, e.agent, "retry_pipeline_step", ["taskID": outside, "step": "developer"])
-            XCTAssertEqual(denied.text, "not_found")
+            XCTAssertEqual(denied.text, notReleased)
             let unknown = try await call(e, e.agent, "retry_pipeline_step", ["taskID": task, "step": "developer", "state": "pending"])
             XCTAssertEqual(unknown.text, "invalid_arguments")
             let ok = try await call(e, e.agent, "retry_pipeline_step",

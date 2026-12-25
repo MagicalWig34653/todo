@@ -102,8 +102,12 @@ extension MCPController {
                 brainMandate["projectIDs"] = .strings(try await resolver.projects(of: mandate).map(\.uuidString))
                 for (key, value) in try await resolver.describe(try await resolver.rule(of: mandate.requireID())) { brainMandate[key] = value }
             }
+            let rule = try await resolver.rule(of: grant.requireID())
+            var selection = try await resolver.describe(rule)
+            // Card BBD9F607: projects whose sub-projects belong to the selection, later ones included.
+            selection["subtreeProjectIDs"] = .strings((rule?.subtreeProjectIDs ?? []).filter(grant.effectiveProjects.contains).map(\.uuidString))
             return .object(["client": client.map { .string($0) } ?? .null, "name": .string(ConnectionNames.display(grant, clientName: client)), "scopes": .strings(grant.scopes), "projects": .array(projects),
-                            "selection": .object(try await resolver.describe(try await resolver.rule(of: grant.requireID()))),
+                            "selection": .object(selection),
                             "brainMandate": .object(brainMandate),
                             "refreshExpiresAt": refresh.map { .string(ISO8601DateFormatter().string(from: $0.expiresAt)) } ?? .null])
         case "list_users":

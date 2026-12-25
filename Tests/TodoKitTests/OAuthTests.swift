@@ -3,6 +3,9 @@ import Fluent
 import XCTVapor
 @testable import TodoKit
 
+/// The answer for a project the person can read but this connection was not given (card BBD9F607); a notice is waiting.
+let notReleased = (try? MCPController.notReleased(noticeSent: true)) ?? ""
+
 struct OAuthFixture {
     let test: TestApp
     let user: User

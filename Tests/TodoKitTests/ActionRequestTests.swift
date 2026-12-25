@@ -128,7 +128,7 @@ final class ActionRequestTests: XCTestCase {
         do {
             let t = try await f.tokens(scope: scopes())
             let r = try await call(f, "delete_project", ["projectID": try f.other.requireID().uuidString], access: t.access)
-            XCTAssertTrue(r.isError); XCTAssertEqual(r.text, "not_found")
+            XCTAssertTrue(r.isError); XCTAssertEqual(r.text, notReleased)
             let v9 = try await ActionRequest.query(on: f.test.app.db).count()
             XCTAssertEqual(v9, 0)
             let v10 = try await projectExists(f, f.other)

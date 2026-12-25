@@ -16,6 +16,8 @@ struct MandatedConnectionDTO: Content {
     let lastUsedAt: Date?
     let projects: [MandatedProjectDTO]
     let otherProjects: [MandatedProjectDTO]
+    /// Of those, the ones whose sub-projects belong to the selection, later ones included (card BBD9F607).
+    let subtreeProjectIDs: [UUID]
 }
 
 struct MandatedProjectChangeDTO: Content {
@@ -28,6 +30,8 @@ struct MandatedProjectChangeDTO: Content {
     /// What actually changed (idempotent calls leave both empty).
     let added: [UUID]
     let removed: [UUID]
+    /// Present sub-projects of the added projects outside the caller's mandate: kept out of the target, only their number is told.
+    let leftOutSubprojects: Int
 }
 
 /// Card E71B0FF1, ADR 0032 addendum 24.11.2026: a connection with an active brain mandate reads and changes the project
@@ -69,7 +73,8 @@ enum MandatedConnectionService {
             out.append(MandatedConnectionDTO(grantID: try g.requireID(), name: ConnectionNames.display(g, clientName: clients[g.clientID]),
                 clientName: clients[g.clientID], scopes: g.scopes, lastUsedAt: g.lastUsedAt,
                 projects: try await readable(reach.filter(covered.contains), user: user, on: db),
-                otherProjects: try await readable(reach.filter { !covered.contains($0) }, user: user, on: db)))
+                otherProjects: try await readable(reach.filter { !covered.contains($0) }, user: user, on: db),
+                subtreeProjectIDs: try await resolver.rule(of: g.requireID())?.subtreeProjectIDs.filter(reach.contains) ?? []))
         }
         return out.sorted { ($0.name.lowercased(), $0.grantID.uuidString) < ($1.name.lowercased(), $1.grantID.uuidString) }
     }
@@ -78,7 +83,9 @@ enum MandatedConnectionService {
     /// (403 `brain_mandate_required`), added projects inside the mandate (403 `outside_brain_mandate`), quote (400), then per
     /// added project the person's access (404). Removing only takes rights away, so it may name any project (card 5DE65616).
     /// One transaction: any refusal applies nothing.
-    static func set(user: User, caller: OAuthGrant, target targetID: UUID, add: [UUID], remove: [UUID], quote: String?,
+    /// `includeSubprojects` (card BBD9F607): nil ticks the sub-projects of projects the target did not name yet and leaves the
+    /// person's choice alone for the others; true ticks them for all added projects, false for none.
+    static func set(user: User, caller: OAuthGrant, target targetID: UUID, add: [UUID], remove: [UUID], includeSubprojects: Bool? = nil, quote: String?,
                     db: any Database) async throws -> MandatedProjectChangeDTO {
         let userID = try user.requireID(), callerID = try caller.requireID()
         let adds = Set(add), removes = Set(remove)
@@ -98,11 +105,21 @@ enum MandatedConnectionService {
             // ADR 0037: single projects on top of the target's rule. Adding lifts an exclusion of that project (an excluded
             // group refuses: the person's rule); removing a project a group or "all" brings in excludes it.
             var newlyAdded: [UUID] = [], newlyRemoved: [UUID] = []
-            for id in add.uniqued() where try await target.include(id, on: tx) { newlyAdded.append(id) }
+            let before = try await target.resolveProjects(on: tx, locking: true)
+            for id in add.uniqued() {
+                let tick = includeSubprojects ?? (!target.explicitProjects.contains(id) && !before.contains(id))
+                if try await target.include(id, subprojects: tick, on: tx) { newlyAdded.append(id) }
+            }
+            // A tick must not hand out present sub-projects the caller's own mandate does not cover.
+            let foreign = Set(target.effectiveProjects).subtracting(before).subtracting(authority.mandateProjects).subtracting(adds)
+            for id in foreign.sorted(by: { $0.uuidString < $1.uuidString }) { try await target.exclude(id, on: tx) }
+            newlyAdded += target.effectiveProjects.filter { !before.contains($0) && !newlyAdded.contains($0) }
+            let beforeRemoving = target.effectiveProjects
             for id in remove.uniqued() where try await target.exclude(id, on: tx) { newlyRemoved.append(id) }
             let projects = try await target.resolveProjects(on: tx, locking: true)
+            newlyRemoved += beforeRemoving.filter { !projects.contains($0) && !newlyRemoved.contains($0) }
             if !adds.isEmpty {
-                try await ConnectionAccessRequest.query(on: tx).filter(\.$grantID == targetID).filter(\.$projectID ~~ adds).set(\.$state, to: "granted").update()
+                try await ConnectionAccessRequest.query(on: tx).filter(\.$grantID == targetID).filter(\.$projectID ~~ newlyAdded + adds).set(\.$state, to: "granted").update()
             }
             let now = Date()
             for (kind, ids) in [("connection.project_added", newlyAdded), ("connection.project_removed", newlyRemoved)] {
@@ -117,7 +134,7 @@ enum MandatedConnectionService {
             return MandatedProjectChangeDTO(grantID: targetID, name: ConnectionNames.display(target, clientName: client),
                 projects: try await readable(projects.filter { authority.mandateProjects.contains($0) }, user: user, on: tx),
                 otherProjects: try await readable(projects.filter { !authority.mandateProjects.contains($0) }, user: user, on: tx),
-                added: newlyAdded, removed: newlyRemoved)
+                added: newlyAdded, removed: newlyRemoved, leftOutSubprojects: foreign.count)
         }
     }
 }

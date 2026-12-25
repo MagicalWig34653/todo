@@ -143,7 +143,7 @@ enum ConsentPage {
 
       const pc = el('fieldset', '', root, 'card');
       el('legend', 'Projekte freigeben', pc);
-      el('p', 'Freigegeben wird nur, was du hier wählst: einzelne Projekte, deine Projektgruppen oder alle deine Projekte mit Ausnahmen. Unterprojekte gehören nicht automatisch dazu.', pc, 'muted');
+      el('p', 'Freigegeben wird nur, was du hier wählst: einzelne Projekte, deine Projektgruppen oder alle deine Projekte mit Ausnahmen. Mit dem Haken „mit Unterprojekten“ gehören auch alle Unterprojekte dazu, die später entstehen.', pc, 'muted');
       el('p', 'Für jedes Projekt gelten die Rechte deiner Rolle.', pc, 'muted');
       if (d.scopes.includes('projects:write')) el('p', 'Projekte, die über diese Verbindung neu angelegt werden, sind automatisch freigegeben.', pc, 'muted');
       // ADR 0037: the choice is explicit projects and groups, or all own projects except some. The server computes what it reaches.
@@ -154,13 +154,14 @@ enum ConsentPage {
         const r = el('input', '', row); r.type = 'radio'; r.name = 'selmode'; r.value = value; r.id = 'mode-' + value;
         el('span', text, row, 'pname');
         // Exclusions of the other mode would act invisibly, so a switch starts without them.
-        r.addEventListener('change', () => { exGroups.boxes.concat(exProjects.boxes).forEach(b => { b.checked = false; }); update(); });
+        r.addEventListener('change', () => { exGroups.boxes.concat(exProjects.boxes).forEach(b => { b.checked = false; }); exclusionsTouched = false; update(); });
         return r;
       };
       const modeSelected = radio('selected', 'Gewählte Projekte und Gruppen');
       const modeAll = radio('all_except', 'Alle meine Projekte außer …');
       modeSelected.checked = true;
       const hint = el('p', '', pc, 'warning'); hint.id = 'selhint'; hint.hidden = true;
+      let exclusionsTouched = false;
       const checkList = (title, cls, items, parent) => {
         const wrap = el('div', '', parent, cls);
         el('h3', title, wrap);
@@ -169,19 +170,50 @@ enum ConsentPage {
           const row = el('label', '', list, 'prow');
           const cb = el('input', '', row); cb.type = 'checkbox'; cb.value = item.id;
           el('span', item.name, row, 'pname');
-          cb.addEventListener('change', () => update());
+          cb.addEventListener('change', () => { exclusionsTouched = true; update(); });
           return cb;
         });
         return { wrap: wrap, boxes: out };
       };
       const roleNames = { read: 'Lesen', comment: 'Kommentieren', edit: 'Bearbeiten', manage: 'Verwalten' };
+      // Card BBD9F607: the ticks of a project (chosen itself, sub-projects included). A row below a chosen project with sub-projects
+      // shows what the server will do: on, unless the person deselects it.
+      const key = id => id.toUpperCase();
+      const byID = new Map(d.projects.map(p => [key(p.id), p]));
+      const kidsOf = new Map();
+      d.projects.forEach(p => { const k = p.parentID ? key(p.parentID) : ''; if (!kidsOf.has(k)) kidsOf.set(k, []); kidsOf.get(k).push(key(p.id)); });
+      const chosen = new Set(), withSubs = new Set();
+      const parentOf = id => { const p = byID.get(id); const k = p && p.parentID ? key(p.parentID) : null; return k && byID.has(k) ? k : null; };
+      // `strict`: a deselected project ends the branch, as on the server.
+      const below = (id, strict) => {
+        const seen = new Set([id]);
+        for (let a = parentOf(id); a && !seen.has(a); a = parentOf(a)) {
+          if (strict && isOut(a)) return false;
+          if (chosen.has(a) && withSubs.has(a)) return true;
+          seen.add(a);
+        }
+        return false;
+      };
       const personallyOwned = p => p.isOwner && p.ownerType === 'person';
       const sorted = d.projects.slice().sort((a, b) => a.name.localeCompare(b.name, 'de'));
       const inGroups = groups.length ? checkList('Gruppen freigeben', 'grouplist', groups, pc) : { wrap: null, boxes: [] };
       const exGroups = groups.length ? checkList('Gruppen ausschließen', 'exgrouplist', groups, pc) : { wrap: null, boxes: [] };
       const exProjects = checkList('Projekte ausschließen', 'exprojectlist', sorted, pc);
+      const exBox = id => exProjects.boxes.find(b => key(b.value) === id);
+      function isOut(id) {
+        const b = exBox(id);
+        return !!(b && b.checked) || groups.some(g => exGroups.boxes.some(x => x.checked && x.value === g.id) && has(g.project_ids, id));
+      }
       const extra = el('h3', '', pc); extra.id = 'projectheading';
-      const boxes = [];
+      const boxes = [], subBoxes = [];
+      function choose(id, on) {
+        const ex = exBox(id);
+        if (below(id, true)) {
+          if (ex) ex.checked = !on;
+          if (!on) { chosen.delete(id); withSubs.delete(id); }
+        } else if (on) { chosen.add(id); withSubs.add(id); }
+        else { chosen.delete(id); withSubs.delete(id); }
+      }
       const count = el('p', '', pc, 'count'); count.setAttribute('aria-live', 'polite');
       const msg = el('p', '', root, 'msg'); msg.setAttribute('role', 'alert');
       if (d.projects.length === 0) {
@@ -209,21 +241,30 @@ enum ConsentPage {
           });
           const seen = new Set();
           const sectionRows = [];
-          const walk = (key, depth) => (kids.get(key) || []).forEach(p => {
+          const walk = (parent, depth) => (kids.get(parent) || []).forEach(p => {
             if (seen.has(p.id)) return; seen.add(p.id);
-            const row = el('label', '', section, 'prow');
-            row.style.paddingLeft = (0.75 + Math.min(depth, 4) * 0.75) + 'rem';
+            const item = el('div', '', section, 'pitem');
+            const row = el('label', '', item, 'prow');
+            const indent = 0.75 + Math.min(depth, 4) * 0.75;
+            row.style.paddingLeft = indent + 'rem';
             const cb = el('input', '', row); cb.type = 'checkbox'; cb.value = p.id;
             const text = el('span', '', row, 'project-text');
             const name = el('span', p.name, text, 'pname'); name.id = 'project-name-' + p.id;
             const role = el('span', personallyOwned(p) ? 'Eigentümer' : roleNames[p.role], text, 'project-role');
             role.id = 'project-role-' + p.id;
             cb.setAttribute('aria-labelledby', name.id); cb.setAttribute('aria-describedby', role.id);
-            row.dataset.name = p.name.toLowerCase();
-            cb.addEventListener('change', () => { exclusionFollows(cb); update(); });
+            const subs = el('label', '', item, 'prow subrow');
+            subs.style.paddingLeft = (indent + 2) + 'rem';
+            const sb = el('input', '', subs); sb.type = 'checkbox'; sb.dataset.subs = p.id;
+            const subText = el('span', 'mit Unterprojekten', subs, 'pname'); subText.id = 'project-subs-' + p.id;
+            sb.setAttribute('aria-labelledby', subText.id + ' ' + name.id);
+            item.dataset.name = p.name.toLowerCase();
+            cb.addEventListener('change', () => { choose(key(p.id), cb.checked); exclusionFollows(cb); update(); });
+            sb.addEventListener('change', () => { if (sb.checked) withSubs.add(key(p.id)); else withSubs.delete(key(p.id)); update(); });
             boxes.push(cb);
-            rows.push(row);
-            sectionRows.push(row);
+            subBoxes.push({ id: key(p.id), row: subs, box: sb });
+            rows.push(item);
+            sectionRows.push(item);
             walk(p.id, depth + 1);
           });
           walk('', 0);
@@ -238,21 +279,26 @@ enum ConsentPage {
           sections.forEach(group => { group.section.hidden = group.rows.every(row => row.hidden); });
           none0.hidden = rows.some(row => !row.hidden);
         });
-        const setVisible = (v) => { rows.forEach(row => { if (!row.hidden) row.querySelector('input').checked = v; }); update(); };
+        const setVisible = (v) => { rows.forEach(row => { if (row.hidden) return; const id = key(row.querySelector('input').value); if (v !== shows(id)) choose(id, v); }); update(); };
         all.onclick = () => setVisible(true);
         none.onclick = () => setVisible(false);
       }
+      function shows(id) { return below(id, true) ? !isOut(id) : chosen.has(id); }
+      const picked = () => d.projects.filter(p => chosen.has(key(p.id))).map(p => p.id);
+      const summary = el('p', '', root, 'card summary'); summary.id = 'summary'; summary.setAttribute('aria-live', 'polite');
+      const bar = el('div', '', root, 'bar');
       const effective = el('p', '', pc, 'effective'); effective.id = 'effective'; effective.setAttribute('aria-live', 'polite');
       const checked = (list) => list.filter(b => b.checked).map(b => b.value);
       function rule() {
         const all = modeAll.checked;
         const r = { mode: all ? 'all_except' : 'selected', groupIDs: all ? [] : checked(inGroups.boxes),
           excludedProjectIDs: checked(exProjects.boxes), excludedGroupIDs: checked(exGroups.boxes) };
-        return all || r.groupIDs.length || r.excludedProjectIDs.length || r.excludedGroupIDs.length ? r : undefined;
+        r.subtreeProjectIDs = picked().filter(id => withSubs.has(key(id)));
+        return r;
       }
       // A taken-over project the person unticks must leave even if a group or "all except" still brings it.
       function exclusionFollows(cb) {
-        if (!cb.dataset.taken) return;
+        if (!cb.dataset.taken || below(key(cb.value), true)) return;
         const ex = exProjects.boxes.find(b => b.value === cb.value);
         if (!ex) return;
         const brought = modeAll.checked || groups.some(g => checked(inGroups.boxes).includes(g.id) && has(g.project_ids, cb.value));
@@ -265,16 +311,42 @@ enum ConsentPage {
         lostLine.hidden = !lost.length;
         lostLine.textContent = lost.length ? 'Fällt mit dieser Auswahl aus der Vollmacht: ' + lost.join(', ') + '.' : '';
       }
+      // Card BBD9F607: what applies, in one sentence right before the decision. The numbers come from the server's answer.
+      function summarize(ids) {
+        const reached = new Set(ids.map(key));
+        const names = list => list.join(', ').replace(/, ([^,]*)$/, ' und $1');
+        const reachedBelow = id => { const seen = new Set([id]); const walk = k => (kidsOf.get(k) || []).reduce((n, c) => { if (seen.has(c)) return n; seen.add(c); return n + (reached.has(c) ? 1 : 0) + walk(c); }, 0); return walk(id); };
+        const parts = d.projects.filter(p => chosen.has(key(p.id)) && !below(key(p.id), true) && reached.has(key(p.id)))
+          .sort((a, b) => a.name.localeCompare(b.name, 'de')).map(p => {
+            const id = key(p.id);
+            if (!withSubs.has(id)) return p.name + (kidsOf.has(id) ? ' (ohne Unterprojekte)' : '');
+            const n = reachedBelow(id);
+            return p.name + (n ? ' (mit ' + (n === 1 ? '1 Unterprojekt' : n + ' Unterprojekten') + ', künftige eingeschlossen)' : ' (künftige Unterprojekte eingeschlossen)');
+          });
+        if (!modeAll.checked) groups.filter(g => checked(inGroups.boxes).includes(g.id)).forEach(g => parts.push('Gruppe „' + g.name + '“ (neue Projekte eingeschlossen)'));
+        if (modeAll.checked) {
+          const out = exGroups.boxes.filter(b => b.checked).map(b => 'Gruppe „' + groups.find(g => g.id === b.value).name + '“').concat(exProjects.boxes.filter(b => b.checked).map(b => byID.get(key(b.value)).name));
+          parts.unshift('alle deine Projekte, auch künftige' + (out.length ? ', außer ' + names(out) : ''));
+        }
+        const writes = d.scopes.some(s => /^(projects|tasks|comments|attachments):write$/.test(s));
+        // The connection never gets more than the person has.
+        const readOnly = writes ? d.projects.filter(p => p.role === 'read' && reached.has(key(p.id))).map(p => p.name) : [];
+        if (parts.length) return (writes ? 'Darf lesen und schreiben in: ' : 'Darf lesen in: ') + parts.join('; ') + '.' +
+          (readOnly.length ? ' Davon nur lesen: ' + names(readOnly) + '.' : '') +
+          (d.scopes.includes('projects:write') ? ' Projekte, die diese Verbindung selbst anlegt, kommen dazu.' : '');
+        return d.scopes.includes('projects:write') ? 'Darf nur in Projekten arbeiten, die diese Verbindung selbst anlegt.' : 'Noch kein Projekt gewählt.';
+      }
       let asked = 0;
       async function preview() {
         const mine = ++asked, r = rule();
-        if (!r) { effective.textContent = ''; showLost(checked(boxes)); return; }
+        const byRule = r.mode === 'all_except' || r.groupIDs.length > 0 || exProjects.wrap.hidden === false;
         showLost(null);
-        effective.textContent = 'Wirksame Projekte werden berechnet …';
+        summary.textContent = 'Die Auswahl wird geprüft …';
+        effective.textContent = byRule ? 'Wirksame Projekte werden berechnet …' : '';
         const res = await fetch('/v1/project-selection/preview', { method: 'POST', credentials: 'same-origin',
-          headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ projectIDs: checked(boxes), selection: r }) });
+          headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ projectIDs: picked(), selection: r }) });
         if (mine !== asked) return;
-        if (!res.ok) { effective.textContent = 'Die wirksamen Projekte konnten nicht berechnet werden.'; return; }
+        if (!res.ok) throw new Error('preview');
         const out = await res.json();
         if (mine !== asked) return;
         const names = {}; d.projects.forEach(p => { names[p.id.toUpperCase()] = p.name; });
@@ -282,21 +354,31 @@ enum ConsentPage {
         const list = out.projectIDs.map(label).sort((a, b) => a.localeCompare(b, 'de'));
         let text = list.length ? 'Wirksam jetzt: ' + (list.length === 1 ? '1 Projekt' : list.length + ' Projekte') + ': ' + list.join(', ') + '.' : 'Wirksam jetzt: kein Projekt.';
         if (out.agentCreatedProjectIDs.length) text += ' Nicht enthalten, weil von einem Agenten angelegt oder dir übertragen: ' + out.agentCreatedProjectIDs.map(label).join(', ') + '.';
-        effective.textContent = text;
+        effective.textContent = byRule ? text : '';
+        summary.textContent = summarize(out.projectIDs);
         showLost(out.projectIDs);
       }
       function update() {
         const all = modeAll.checked;
         // A taken-over choice may carry exclusions in mode "selected" too; then they are shown.
-        const excluding = all || checked(inGroups.boxes).length > 0 || checked(exProjects.boxes).length > 0 || checked(exGroups.boxes).length > 0;
+        const ruled = all || checked(inGroups.boxes).length > 0 || checked(exGroups.boxes).length > 0;
+        // Without a rule a deselected sub-project is its unticked row; once nothing above it is ticked it has nothing left to say.
+        const loose = exProjects.boxes.filter(b => b.checked && !below(key(b.value), false));
+        if (!ruled && !exclusionsTouched) loose.forEach(b => { b.checked = false; });
+        const excluding = ruled || (exclusionsTouched && loose.length > 0);
+        boxes.forEach(b => { b.checked = shows(key(b.value)); });
+        subBoxes.forEach(s => {
+          s.row.hidden = !chosen.has(s.id) || below(s.id, true);
+          s.box.checked = withSubs.has(s.id);
+        });
         if (inGroups.wrap) { inGroups.wrap.hidden = all; exGroups.wrap.hidden = !excluding; }
         exProjects.wrap.hidden = !excluding;
         extra.textContent = all ? 'Zusätzlich (zum Beispiel geteilte Projekte)' : 'Einzelne Projekte';
         const grouped = !all && checked(inGroups.boxes).length > 0;
         hint.hidden = !all && !grouped;
-        hint.textContent = all ? 'Gilt für alle Projekte, die dir gehören, auch für neue, die du später anlegst. Ausschlüsse gewinnen immer.' : 'Neue Projekte dieser Gruppen kommen automatisch dazu.';
+        hint.textContent = all ? 'Gilt für alle Projekte, die dir gehören, und für Teamprojekte, die du verwaltest, auch für künftige. Ausschlüsse gewinnen immer.' : 'Neue Projekte dieser Gruppen kommen automatisch dazu.';
         count.textContent = boxes.filter(b => b.checked).length + ' von ' + boxes.length + ' Projekten ausgewählt';
-        preview().catch(() => { effective.textContent = 'Die wirksamen Projekte konnten nicht berechnet werden.'; });
+        preview().catch(() => { effective.textContent = ''; summary.textContent = 'Die Auswahl konnte nicht geprüft werden. Lade die Seite neu, bevor du erlaubst.'; });
       }
       if (take) {
         const fresh = nameInput.value;
@@ -306,9 +388,13 @@ enum ConsentPage {
         const named = old.explicit_project_ids.concat(m ? (m.selection ? m.selection.projectIDs : m.project_ids) : []);
         const apply = () => {
           boxes.forEach(b => {
+            const id = key(b.value);
             if (!has(old.project_ids, b.value) && !has(named, b.value)) return;
-            b.checked = take.checked && has(named, b.value);
-            b.dataset.taken = b.checked ? '1' : '';
+            const on = take.checked && has(named, b.value);
+            if (on) chosen.add(id); else chosen.delete(id);
+            // Never asked before: sub-projects are suggested; a decision of the person stays.
+            if (on && (!old_rule || !old_rule.subtreesDecided || has(old_rule.subtreeProjectIDs, b.value))) withSubs.add(id); else withSubs.delete(id);
+            b.dataset.taken = on ? '1' : '';
           });
           if (old_rule) {
             const on = take.checked;
@@ -316,6 +402,8 @@ enum ConsentPage {
             inGroups.boxes.forEach(b => { b.checked = on && has(old_rule.groupIDs, b.value); });
             exGroups.boxes.forEach(b => { b.checked = on && has(old_rule.excludedGroupIDs, b.value); });
             exProjects.boxes.forEach(b => { b.checked = on && has(old_rule.excludedProjectIDs, b.value); });
+            // Exclusions below a tick are unticked rows of the tree; only the others need the list of exclusions.
+            exclusionsTouched = on && exProjects.boxes.some(b => b.checked && !below(key(b.value), false));
           }
           nameInput.value = take.checked ? String(old.name).slice(0, 80) : fresh;
           update();
@@ -325,13 +413,12 @@ enum ConsentPage {
       }
       update();
 
-      const bar = el('div', '', root, 'bar');
       const no = el('button', 'Ablehnen', bar, 'btn secondary'); no.type = 'button';
       const ok = el('button', 'Erlauben', bar, 'btn primary'); ok.type = 'button';
       async function send(approve) {
-        const ids = boxes.filter(b => b.checked).map(b => b.value);
+        const ids = picked();
         const selection = rule();
-        if (approve && ids.length === 0 && !selection && !d.scopes.includes('projects:write')) { msg.textContent = 'Bitte mindestens ein Projekt oder eine Gruppe wählen.'; return; }
+        if (approve && ids.length === 0 && selection.mode === 'selected' && !selection.groupIDs.length && !d.scopes.includes('projects:write')) { msg.textContent = 'Bitte mindestens ein Projekt oder eine Gruppe wählen.'; return; }
         msg.textContent = ''; ok.disabled = true; no.disabled = true;
         const res = await fetch('/oauth/consent', { method: 'POST', credentials: 'same-origin',
           headers: { 'Content-Type': 'application/json' },
@@ -398,6 +485,10 @@ enum ConsentPage {
     .prow[hidden]{display:none}
     .prow+.prow{border-top:1px solid var(--border)}
     .prow:hover{background:var(--secondary)}
+    .pitem+.pitem{border-top:1px solid var(--border)}
+    .pitem[hidden]{display:none}
+    .prow+.subrow{border-top:0;color:var(--muted);font-size:.95rem;margin-top:-.25rem}
+    .summary{font-weight:600;overflow-wrap:anywhere}
     .prow input{flex:none;width:1.25rem;height:1.25rem;accent-color:var(--accent)}
     .project-section+.project-section{border-top:1px solid var(--border)}
     .project-section-title{margin:0;padding:.35rem .75rem;background:var(--secondary);color:var(--muted);font-size:.8rem;font-weight:600}

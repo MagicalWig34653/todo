@@ -12,11 +12,35 @@ struct SelectionRule: Equatable, Codable, Sendable {
     var groupIDs: [UUID] = []
     var excludedProjectIDs: [UUID] = []
     var excludedGroupIDs: [UUID] = []
+    /// Card BBD9F607 (ADR 0054), connections only: explicitly chosen projects whose sub-projects belong to the selection, later
+    /// ones included. Always a subset of the explicit list.
+    var subtreeProjectIDs: [UUID] = []
+    /// The person saved this choice in a form that asks about sub-projects. Until then the old meaning stays: no sub-projects,
+    /// and "all mine" without managed team projects. The app suggests the new one the next time the choice is opened.
+    var subtreesDecided = false
     /// Nothing beyond the explicit list: not stored.
-    var isPlain: Bool { mode == Self.selected && groupIDs.isEmpty && excludedProjectIDs.isEmpty && excludedGroupIDs.isEmpty }
+    var isPlain: Bool {
+        mode == Self.selected && groupIDs.isEmpty && excludedProjectIDs.isEmpty && excludedGroupIDs.isEmpty
+            && subtreeProjectIDs.isEmpty && !subtreesDecided
+    }
+    /// The reach can grow without another edit of this selection.
+    var canGrow: Bool { mode == Self.allExcept || !groupIDs.isEmpty || !subtreeProjectIDs.isEmpty }
     /// Whether the selection names anything at all (an empty group still counts: it may get members).
     static func namesSomething(_ explicit: [UUID], _ rule: SelectionRule?) -> Bool {
         !explicit.isEmpty || rule.map { $0.mode == allExcept || !$0.groupIDs.isEmpty } == true
+    }
+}
+
+extension SelectionRule {
+    /// Tolerant towards payloads written before the sub-project fields existed (`OAuthTakeover.Offer`).
+    init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        mode = try c.decode(String.self, forKey: .mode)
+        groupIDs = try c.decode([UUID].self, forKey: .groupIDs)
+        excludedProjectIDs = try c.decode([UUID].self, forKey: .excludedProjectIDs)
+        excludedGroupIDs = try c.decode([UUID].self, forKey: .excludedGroupIDs)
+        subtreeProjectIDs = try c.decodeIfPresent([UUID].self, forKey: .subtreeProjectIDs) ?? []
+        subtreesDecided = try c.decodeIfPresent(Bool.self, forKey: .subtreesDecided) ?? false
     }
 }
 
@@ -26,6 +50,8 @@ struct SelectionInput: Content {
     var groupIDs: [UUID]?
     var excludedProjectIDs: [UUID]?
     var excludedGroupIDs: [UUID]?
+    /// Absent: the client does not know sub-projects; a stored choice about them stays.
+    var subtreeProjectIDs: [UUID]?
 }
 
 /// The `selection` object of a response: the rule plus the explicitly chosen projects.
@@ -35,10 +61,13 @@ struct SelectionDTO: Content {
     let groupIDs: [UUID]
     let excludedProjectIDs: [UUID]
     let excludedGroupIDs: [UUID]
+    let subtreeProjectIDs: [UUID]
+    let subtreesDecided: Bool
     init?(explicit: [UUID], rule: SelectionRule?) {
         guard let rule else { return nil }
         mode = rule.mode; projectIDs = explicit; groupIDs = rule.groupIDs
         excludedProjectIDs = rule.excludedProjectIDs; excludedGroupIDs = rule.excludedGroupIDs
+        subtreeProjectIDs = rule.subtreeProjectIDs; subtreesDecided = rule.subtreesDecided
     }
 }
 
@@ -82,9 +111,13 @@ final class ProjectSelectionRow: Model, @unchecked Sendable {
     @Field(key: "group_ids") var groupIDs: [UUID]
     @Field(key: "excluded_project_ids") var excludedProjectIDs: [UUID]
     @Field(key: "excluded_group_ids") var excludedGroupIDs: [UUID]
+    /// nil in both: saved before card BBD9F607.
+    @OptionalField(key: "subtree_project_ids") var subtreeProjectIDs: [UUID]?
+    @OptionalField(key: "subtrees_decided") var subtreesDecided: Bool?
     init() {}
     var rule: SelectionRule {
-        SelectionRule(mode: mode, groupIDs: groupIDs, excludedProjectIDs: excludedProjectIDs, excludedGroupIDs: excludedGroupIDs)
+        SelectionRule(mode: mode, groupIDs: groupIDs, excludedProjectIDs: excludedProjectIDs, excludedGroupIDs: excludedGroupIDs,
+                      subtreeProjectIDs: subtreeProjectIDs ?? [], subtreesDecided: subtreesDecided ?? false)
     }
 }
 
@@ -126,6 +159,16 @@ struct CreateProjectGroups: AsyncMigration {
     }
 }
 
+/// Card BBD9F607: additive; stored rules keep nil and so their meaning.
+struct AddSelectionSubtrees: AsyncMigration {
+    func prepare(on db: any Database) async throws {
+        try await db.schema(ProjectSelectionRow.schema).field("subtree_project_ids", .json).field("subtrees_decided", .bool).update()
+    }
+    func revert(on db: any Database) async throws {
+        try await db.schema(ProjectSelectionRow.schema).deleteField("subtree_project_ids").deleteField("subtrees_decided").update()
+    }
+}
+
 // MARK: Resolution
 
 /// Rows with `column IN values`, read with `FOR UPDATE` (MariaDB). A plain read inside a transaction could still see an
@@ -145,7 +188,12 @@ struct ProjectSelectionResolver {
     let db: any Database
     /// True inside a deciding or writing transaction that already holds the grant or mandate row lock.
     var locking = false
-    private var graph: (snapshot: SharingSnapshot, agentCreated: Set<UUID>)?
+    private struct Graph {
+        let snapshot: SharingSnapshot
+        let agentCreated: Set<UUID>
+        let children: [UUID: [UUID]]
+    }
+    private var graph: Graph?
 
     init(userID: UUID, db: any Database, locking: Bool = false) {
         self.userID = userID; self.db = db; self.locking = locking
@@ -155,12 +203,14 @@ struct ProjectSelectionResolver {
         try await rows(ProjectSelectionRow.self, column: "id", in: [subjectID], locking: locking, on: db).first?.rule
     }
 
-    private mutating func loadGraph() async throws -> (snapshot: SharingSnapshot, agentCreated: Set<UUID>) {
+    private mutating func loadGraph() async throws -> Graph {
         if let graph { return graph }
         guard let user = try await User.find(userID, on: db) else { throw Abort(.notFound) }
         let (snapshot, _) = try await SharingAccess(user: user, db: db).snapshot()
         let created = try await AgentCreatedProject.query(on: db).filter(\.$id ~~ Array(snapshot.projects.keys)).all()
-        let loaded = (snapshot, Set(created.compactMap(\.id)))
+        var children: [UUID: [UUID]] = [:]
+        for (id, project) in snapshot.projects { if let parent = project.parentID { children[parent, default: []].append(id) } }
+        let loaded = Graph(snapshot: snapshot, agentCreated: Set(created.compactMap(\.id)), children: children)
         graph = loaded
         return loaded
     }
@@ -177,21 +227,37 @@ struct ProjectSelectionResolver {
         return Set(try await rows(ProjectGroupMember.self, column: "group_id", in: own.compactMap(\.id), locking: locking, on: db).map(\.projectID))
     }
 
+    /// The sub-projects of `roots` at any depth. A deselected project and one the person cannot read end the branch: nothing below
+    /// them arrives through a tick further up.
+    private mutating func descendants(of roots: Set<UUID>, without excluded: Set<UUID>) async throws -> Set<UUID> {
+        let children = try await loadGraph().children
+        var found = Set<UUID>(), visited = Set<UUID>(), open = Array(roots)
+        while let id = open.popLast() {
+            guard visited.insert(id).inserted, !excluded.contains(id), try await readable(id) else { continue }
+            if !roots.contains(id) { found.insert(id) }
+            open.append(contentsOf: children[id] ?? [])
+        }
+        return found
+    }
+
     /// Projects the person owns, split into those "all" includes and those it leaves out: created by a connection, or created
     /// by someone else and handed over (`projects.owner_id` is the creator and never follows a transfer). Without consent
-    /// another person must not widen the person's "all except" grants and mandate. Team-owned ones are not "own".
-    private mutating func owned() async throws -> (auto: Set<UUID>, leftOut: Set<UUID>) {
-        let (snapshot, created) = try await loadGraph()
+    /// another person must not widen the person's "all except" grants and mandate. `managedTeams` (card BBD9F607): projects of
+    /// a team count too when the person manages them.
+    private mutating func owned(managedTeams: Bool) async throws -> (auto: Set<UUID>, leftOut: Set<UUID>) {
+        let graph = try await loadGraph()
+        let snapshot = graph.snapshot, created = graph.agentCreated
         var mine = Set<UUID>(), handedOver = Set<UUID>()
         for (id, project) in snapshot.projects {
             let row = snapshot.sharing[id]
+            if managedTeams, row?.ownerType == "team", try snapshot.visibility(project).role == .manage { mine.insert(id); continue }
             guard (row?.ownerType ?? "person") == "person", (row?.ownerID ?? project.ownerID) == userID else { continue }
             if project.ownerID == userID { mine.insert(id) } else { handedOver.insert(id) }
         }
         return (mine.subtracting(created), mine.intersection(created).union(handedOver))
     }
 
-    /// The resolution: (explicit + groups + "all owned") minus excluded projects and groups, cut with what the person can
+    /// The resolution: (explicit + groups + "all owned" + ticked sub-projects) minus excluded projects and groups, cut with what the person can
     /// read now. Exclusion always wins. Explicit projects keep their order, the rest follows sorted.
     mutating func resolve(explicit: [UUID], rule: SelectionRule?) async throws -> [UUID] {
         var candidates = Set(explicit)
@@ -200,7 +266,9 @@ struct ProjectSelectionResolver {
             // Locking reads (groups) before the first plain read (sharing graph): MariaDB snapshot isolation.
             candidates.formUnion(try await members(of: rule.groupIDs))
             excluded = Set(rule.excludedProjectIDs).union(try await members(of: rule.excludedGroupIDs))
-            if rule.mode == SelectionRule.allExcept { candidates.formUnion(try await owned().auto) }
+            if rule.mode == SelectionRule.allExcept { candidates.formUnion(try await owned(managedTeams: rule.subtreesDecided).auto) }
+            let roots = Set(rule.subtreeProjectIDs).intersection(explicit)
+            if !roots.isEmpty { candidates.formUnion(try await descendants(of: roots, without: excluded)) }
         }
         candidates.subtract(excluded)
         var seen = Set<UUID>(), out: [UUID] = []
@@ -215,7 +283,7 @@ struct ProjectSelectionResolver {
         guard let rule, rule.mode == SelectionRule.allExcept else { return [] }
         let included = Set(try await resolve(explicit: explicit, rule: rule))
         let excluded = Set(rule.excludedProjectIDs).union(try await members(of: rule.excludedGroupIDs))
-        return try await owned().leftOut.subtracting(included).subtracting(excluded).sorted { $0.uuidString < $1.uuidString }
+        return try await owned(managedTeams: rule.subtreesDecided).leftOut.subtracting(included).subtracting(excluded).sorted { $0.uuidString < $1.uuidString }
     }
 
     mutating func projects(of grant: OAuthGrant) async throws -> [UUID] {
@@ -244,8 +312,13 @@ struct ProjectSelectionResolver {
     /// Single-project removals (`OAuthGrant.exclude`) may push the exclusions past `maxExcluded`; narrowing must
     /// never fail, so a rule may keep as many exclusions as the stored one (`previous`) has, it just may not grow past both.
     /// The preview passes `.max`: it stores nothing and can never widen a selection.
-    func validate(_ input: SelectionInput?, previous: SelectionRule? = nil, excludedLimit: Int? = nil) async throws -> SelectionRule? {
+    /// `subtreesOf`: the explicit projects of a connection; nil (mandates) refuses ticks for sub-projects.
+    func validate(_ input: SelectionInput?, previous: SelectionRule? = nil, excludedLimit: Int? = nil,
+                  subtreesOf explicit: [UUID]? = nil) async throws -> SelectionRule? {
         guard let input else { return nil }
+        guard explicit != nil || input.subtreeProjectIDs == nil else { throw Abort(.badRequest, reason: "invalid_selection") }
+        let subtrees = explicit == nil ? [] : Set(input.subtreeProjectIDs ?? previous?.subtreeProjectIDs ?? []).intersection(explicit ?? [])
+        let decided = explicit != nil && (input.subtreeProjectIDs != nil || previous?.subtreesDecided == true)
         let mode = input.mode ?? SelectionRule.selected
         let groups = Set(input.groupIDs ?? []), excluded = Set(input.excludedProjectIDs ?? []), excludedGroups = Set(input.excludedGroupIDs ?? [])
         let maxExcluded = excludedLimit ?? max(SelectionLimits.maxExcluded, previous?.excludedProjectIDs.count ?? 0)
@@ -257,7 +330,8 @@ struct ProjectSelectionResolver {
         let own = try await rows(ProjectGroup.self, column: "id", in: named, locking: locking, on: db).filter { $0.userID == userID }
         guard own.count == named.count else { throw Abort(.notFound) }
         let sorted: (Set<UUID>) -> [UUID] = { $0.sorted { $0.uuidString < $1.uuidString } }
-        let rule = SelectionRule(mode: mode, groupIDs: sorted(groups), excludedProjectIDs: sorted(excluded), excludedGroupIDs: sorted(excludedGroups))
+        let rule = SelectionRule(mode: mode, groupIDs: sorted(groups), excludedProjectIDs: sorted(excluded), excludedGroupIDs: sorted(excludedGroups),
+                                 subtreeProjectIDs: sorted(subtrees), subtreesDecided: decided)
         return rule.isPlain ? nil : rule
     }
 
@@ -269,6 +343,7 @@ struct ProjectSelectionResolver {
         if row == nil { target.id = subjectID; target.userID = userID }
         target.mode = rule.mode; target.groupIDs = rule.groupIDs
         target.excludedProjectIDs = rule.excludedProjectIDs; target.excludedGroupIDs = rule.excludedGroupIDs
+        target.subtreeProjectIDs = rule.subtreeProjectIDs; target.subtreesDecided = rule.subtreesDecided
         try await target.save(on: db)
     }
 }
@@ -286,11 +361,23 @@ extension OAuthGrant {
     /// Single-project edits (share dialog, access notice, `set_connection_projects`). The caller holds the grant row lock.
     /// Adding lifts an exclusion of this very project; an excluded group is the person's rule and refuses (409). Removing a
     /// project that a group or "all" still brings in excludes it. Returns whether the reach changed; the grant is saved.
+    /// `subprojects` (card BBD9F607): also ticks the project's sub-projects, later ones included; the person's exclusions stay.
     @discardableResult
-    func include(_ projectID: UUID, on db: any Database) async throws -> Bool {
+    func include(_ projectID: UUID, subprojects: Bool = false, on db: any Database) async throws -> Bool {
         var resolver = ProjectSelectionResolver(userID: userID, db: db, locking: true)
         let id = try requireID()
         var rule = try await resolver.rule(of: id)
+        if subprojects, rule?.subtreeProjectIDs.contains(projectID) != true {
+            // First the project itself (lifts its exclusion or refuses), then the tick.
+            try await include(projectID, on: db)
+            var ticked = try await resolver.rule(of: id) ?? SelectionRule()
+            ticked.subtreeProjectIDs.append(projectID)
+            if !explicitProjects.contains(projectID) { explicitProjects.append(projectID) }
+            try await resolver.store(ticked, of: id)
+            try await save(on: db)
+            try await resolveProjects(on: db, locking: true)
+            return true
+        }
         if try await resolver.resolve(explicit: explicitProjects, rule: rule).contains(projectID) { return false }
         if let excludedGroups = rule?.excludedGroupIDs, try await resolver.members(of: excludedGroups).contains(projectID) {
             throw Abort(.conflict, reason: "excluded_by_group")
@@ -315,6 +402,10 @@ extension OAuthGrant {
         let reached = try await resolver.resolve(explicit: explicitProjects, rule: rule).contains(projectID)
         guard reached || explicitProjects.contains(projectID) else { return false }
         explicitProjects.removeAll { $0 == projectID }
+        if rule?.subtreeProjectIDs.contains(projectID) == true {
+            rule?.subtreeProjectIDs.removeAll { $0 == projectID }
+            try await resolver.store(rule, of: id)
+        }
         if rule != nil, try await resolver.resolve(explicit: explicitProjects, rule: rule).contains(projectID) {
             // Deleted projects never come back (ids are not reused): drop them so the list stays bounded by real projects.
             // Unreadable ones stay excluded, a later share must not bring them back.

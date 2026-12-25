@@ -124,7 +124,9 @@ final class MCPAccountToolsTests: XCTestCase {
     }
 
     func testAdminReadsOnlyForAdmins() async throws {
-        try await fixture { f, access in   // not an admin
+        // Connected as an administrator, who then lost that right: the scope alone opens nothing.
+        try await fixture(admin: true) { f, access in
+            f.user.isAdmin = false; try await f.user.save(on: f.test.app.db)
             let h6 = try await self.call(f, "list_users", [:], access)
             XCTAssertEqual(h6.text, "forbidden")
             let h7 = try await self.call(f, "list_invitations", [:], access)

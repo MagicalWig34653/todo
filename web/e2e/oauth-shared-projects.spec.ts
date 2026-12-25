@@ -98,7 +98,8 @@ test('consent and connected-app settings select readable projects without extend
 
 		const createTask = (projectID: string) => ({ projectID, title: 'Aus MCP angelegt' });
 		const denied = await mcpCall(agent, access, 'create_task', createTask(editable.id));
-		expect(denied).toEqual({ isError: true, text: 'not_found' });
+		expect(denied.isError).toBe(true);
+		expect(denied.text, 'the person can read it, so the answer says what is missing').toContain('project_not_released');
 		expect((await mcpCall(agent, access, 'create_task', createTask(readable.id))).isError).toBe(true);
 		expect((await mcpCall(agent, access, 'create_task', createTask(privateProject.id))).isError).toBe(true);
 		expect((await mcp(agent, access, 'create_task', createTask(own.id))).title).toBe('Aus MCP angelegt');

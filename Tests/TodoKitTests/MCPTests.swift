@@ -42,12 +42,13 @@ final class MCPTests: XCTestCase {
             try await foreignTask.save(on: f.test.app.db)
             for args in [["id": try foreignTask.requireID().uuidString], ["id": UUID().uuidString]] {
                 let r = try await f.rpc("tools/call", ["name": "get_task", "arguments": args], access: full.access)
-                XCTAssertEqual(try toolText(r.body), "not_found")
+                let expected = args["id"] == foreignTask.id?.uuidString ? notReleased : "not_found"
+                XCTAssertEqual(try toolText(r.body), expected)
             }
             let t = TodoTask(ownerID: try f.user.requireID(), projectID: try f.project.requireID(), title: "Allowed", details: "")
             try await t.save(on: f.test.app.db)
             let move = try await f.rpc("tools/call", ["name": "update_task", "arguments": ["id": try t.requireID().uuidString, "version": 1, "projectID": try f.other.requireID().uuidString]], access: full.access)
-            XCTAssertEqual(try toolText(move.body), "not_found")
+            XCTAssertEqual(try toolText(move.body), notReleased)
             let stranger = User(displayName: "New Owner", isAdmin: false); try await stranger.save(on: f.test.app.db)
             f.project.ownerID = try stranger.requireID(); try await f.project.save(on: f.test.app.db)
             let lost = try await f.rpc("tools/call", ["name": "get_task", "arguments": ["id": try t.requireID().uuidString]], access: full.access)

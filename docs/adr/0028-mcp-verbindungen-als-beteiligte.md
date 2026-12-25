@@ -18,3 +18,7 @@ Eine MCP-Verbindung (OAuth-Grant) darf nur auf Projekte ihrer Projektliste (`gra
 - Migrationen `AddOAuthGrantNameAndUsage`, `CreateConnectionAccessRequests` (additiv; vor `serve` `App migrate --yes`).
 - Verträge: `contracts/connections.yaml` (neu), `oauth-mcp.yaml` (Name, last_used_at, PATCH, `connection_name`, `default_name`).
 - Offen: Rollenobergrenze je Verbindung und Projekt (z. B. „nur lesen“) bräuchte ein neues Datenmodell (Rolle je Projekt im Grant) und Prüfungen in allen Diensten mit `allowedProjects`; nicht Teil dieses Schritts. Aktivitätsliste (`ActivityFeedService`) zeigt weiter die vom Agenten gemeldeten Namen.
+
+## Nachtrag 25.12.2026: Folge-ADR 0054 (Karte `BBD9F607`)
+
+Ein Projekt, das die Person lesen kann, die Verbindung aber nicht hat, beantwortet MCP jetzt mit `project_not_released` statt `not_found`; für alles andere bleibt `not_found`. Siehe [ADR 0054](0054-verbindungen-mit-unterprojekten.md).

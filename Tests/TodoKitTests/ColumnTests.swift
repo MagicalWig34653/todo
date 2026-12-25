@@ -343,7 +343,7 @@ final class ColumnTests: XCTestCase {
             let list = try await call("list_columns", ["projectID": pid], full.access)
             XCTAssertFalse(list.0)
             XCTAssertTrue(list.1.contains("\"mode\":\"columns\""))
-            expectText(try await call("list_columns", ["projectID": otherID], full.access), "not_found")
+            expectText(try await call("list_columns", ["projectID": otherID], full.access), notReleased)
             let moved = try await call("move_task_to_column", ["id": tid, "version": 1, "columnID": b.body!["id"]!, "index": 0], full.access)
             XCTAssertFalse(moved.0, moved.1)
             XCTAssertTrue(moved.1.contains(b.body!["id"] as! String))

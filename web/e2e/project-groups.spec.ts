@@ -265,7 +265,7 @@ test('signing in again takes a rule over without freezing group members', async 
 	const reg = await page.request.post('/oauth/register', { data: { client_name: name, redirect_uris: [CALLBACK], token_endpoint_auth_method: 'none' } });
 	const clientID = ((await reg.json()) as { client_id: string }).client_id;
 	// The main project list; group and exclusion lists sit in their own wrappers.
-	const own = (project: string) => page.locator('fieldset > .plist').getByRole('checkbox', { name: project });
+	const own = (project: string) => page.locator('fieldset > .plist').getByRole('checkbox', { name: project, exact: true });
 	const grouped = page.locator('.grouplist').getByRole('checkbox', { name: 'Technik' });
 
 	const verifier = await openConsent(clientID);
@@ -329,7 +329,7 @@ test('a mandate rule alone is not frozen into the connection; choosing the group
 	const name = 'Claude Code (Netz)';
 	const reg = await page.request.post('/oauth/register', { data: { client_name: name, redirect_uris: [CALLBACK], token_endpoint_auth_method: 'none' } });
 	const clientID = ((await reg.json()) as { client_id: string }).client_id;
-	const own = (project: string) => page.locator('fieldset > .plist').getByRole('checkbox', { name: project });
+	const own = (project: string) => page.locator('fieldset > .plist').getByRole('checkbox', { name: project, exact: true });
 
 	const verifier = await openConsent(clientID);
 	await own('Privat').check();
