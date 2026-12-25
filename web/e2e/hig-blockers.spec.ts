@@ -230,6 +230,14 @@ test('phone at 200 % text: segments readable, nothing overflows, no word broken 
 		const found = await largeTextProblems();
 		if (found.cut.length || found.loose.length || found.tabs.length || found.broken.length || found.overflowX) problems[name] = found;
 		await shot(`large-${name}`);
+		// Switches further down get their own picture.
+		if (['appearance', 'for-you', 'calendar', 'costs', 'chat'].includes(name)) {
+			const control = page.locator('[data-slot=segmented]').last();
+			if (await control.count()) {
+				await control.evaluate((e) => e.scrollIntoView({ block: 'center' }));
+				await shot(`large-${name}-switch`);
+			}
+		}
 		// The long consent text and the account section sit further down.
 		if (name === 'data') {
 			await page.getByTestId('voice-consent').evaluate((box) => box.scrollIntoView({ block: 'start' }));
