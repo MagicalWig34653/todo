@@ -113,7 +113,7 @@
 
 - Anmelden, Einrichtung, Wiederherstellung, Zustimmung, E-Mail-Bestätigung und GitHub-Rückkehr stehen im Gerät-Rahmen (`app/AuthShell.svelte`, Meldungen in `app/AuthNote.svelte`); Hilfe mit nummerierten Schritten und Tastenkappen.
 - Deploy-Seite nutzt nur Katalog-Bausteine mit Punkte-Display; nach dem Maßstab der Board-Politur ohne Orange (nur die Sprechtaste bleibt orange).
-- Prüfungen: `web/e2e/sign-in-help-design.spec.ts`, `web/e2e/deploy-tab.spec.ts`, `web/tests/catalog-rules.test.ts`. CI-Jobs „Sign-in and help pages“ und „Deploy page“ legen die Bilder als Artefakte ab (3 Tage).
+- Prüfungen: `web/e2e/sign-in-help-design.spec.ts`, `web/e2e/deploy-tab.spec.ts`, `web/tests/catalog-rules.test.ts`. CI-Jobs „Sign-in and help pages“ und „Deploy page“ legen die Bilder nur bei rotem Lauf als Artefakte ab (3 Tage).
 - Offen: Linos Blick auf die Bilder. Die Zustimmung beim Verbinden von Claude Code ist weiter die Server-Seite `Sources/TodoKit/OAuth/ConsentPage.swift` (altes Design). `RecoveryIssue.svelte` und `WaitingDeploys.svelte` folgen mit Einstellungen bzw. „Für dich“.
 
 ## 23.12.2026: Ohne Ladezeiten und ohne Springen (Karte `2ECC9F8C`, f-f07ce472, Branch `brain/pwa-instant-2ecc9f8c`; kein Deploy)
