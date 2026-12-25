@@ -346,7 +346,6 @@
 					<p class="text-muted-foreground" role="status" data-testid="planning-loading">{t('common.loading')}</p>
 				{/if}
 			</SideSection>
-			{@render between?.()}
 		{:else}
 		<SideSection title={t('card.side.date')} addLabel={t('card.side.dateEdit')} onadd={readonly ? undefined : () => (editDate = !editDate)} active={editDate} testid="side-date">
 			{#if due || planned}
@@ -385,7 +384,10 @@
 			</label>
 		</SideSection>
 
+		{/if}
+		<!-- Once for both states: a second place would mount the labels anew and read them again. -->
 		{@render between?.()}
+		{#if current}
 
 		<div class={['contents', !phoneMore && 'max-md:hidden']}>
 		<SideSection title={t('planning.reminders')} addLabel={t('card.side.reminderAdd')} onadd={readonly ? undefined : () => (editRem = !editRem)} active={editRem} testid="side-reminders">
