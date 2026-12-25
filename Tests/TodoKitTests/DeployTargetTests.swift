@@ -38,6 +38,19 @@ final class DeployTargetTests: XCTestCase {
 
         func mcpToken() async throws -> String { try await o.tokens(scope: CommandCenterTests.scopes).access }
 
+        /// A second account with the project role "read".
+        func reader() async throws -> Fixture {
+            let user = User(displayName: "Lea Reader", isAdmin: false)
+            try await user.save(on: app.db)
+            let session = AuthSupport.randomToken()
+            try await UserSession(userID: user.requireID(), tokenHash: AuthSupport.hash(session), expiresAt: Date().addingTimeInterval(3600)).save(on: app.db)
+            let granted = try await test.json(.PUT, "/v1/projects/\(projectID)/grants",
+                ["principalType": "person", "principalID": user.requireID().uuidString, "role": "read"], token: self.session)
+            XCTAssertEqual(granted.status, .ok, "\(granted.body ?? [:])")
+            return Fixture(o: OAuthFixture(test: o.test, user: user, session: session, project: o.project, other: o.other, clientID: o.clientID),
+                           transport: transport, capture: capture)
+        }
+
         func mcp(_ token: String, _ name: String, _ args: Obj) async throws -> (isError: Bool, text: String, json: Obj?) {
             let r = try await o.rpc("tools/call", ["name": name, "arguments": args], access: token)
             let result = try XCTUnwrap(r.body?["result"] as? Obj, "\(r.body ?? [:])")
@@ -346,7 +359,8 @@ final class DeployTargetTests: XCTestCase {
             XCTAssertEqual(Set(targets[0].keys), ["id", "name", "stage", "protocol", "hostKeyConfirmed", "healthCheckCount"])
             XCTAssertEqual(targets[0]["healthCheckCount"] as? Int, 0)
 
-            let test = try await f.mcp(token, "test_deploy_target", ["targetID": id])
+            let writing = try await f.o.tokens(scope: CommandCenterTests.scopes + " projects:write").access
+            let test = try await f.mcp(writing, "test_deploy_target", ["targetID": id])
             XCTAssertFalse(test.isError, test.text)
             XCTAssertEqual(test.json?["ok"] as? Bool, true)
 
@@ -368,11 +382,48 @@ final class DeployTargetTests: XCTestCase {
                 ["name": "Fremd", "stage": "prod", "protocol": "sftp", "host": "prod.example.com", "basePath": "", "username": "u", "password": "p"], token: f.session)
             XCTAssertEqual(foreign.status, .created)
             let foreignID = try XCTUnwrap(foreign.body?["id"] as? String)
-            let hidden = try await f.mcp(token, "test_deploy_target", ["targetID": foreignID])
+            let hidden = try await f.mcp(writing, "test_deploy_target", ["targetID": foreignID])
             XCTAssertTrue(hidden.isError)
             let hiddenList = try await f.mcp(token, "list_deploy_targets", ["projectID": f.o.other.id!.uuidString])
             XCTAssertTrue(hiddenList.isError)
             XCTAssertFalse(f.capture.lines.joined(separator: "\n").contains(Self.password))
+        }
+    }
+
+    /// Card D091535A: the connection test writes a probe file on the server, so an agent needs a write scope for it.
+    func testAgentConnectionTestNeedsAWriteScope() async throws {
+        try await fixture { f in
+            let id = try XCTUnwrap(try await f.created()["id"] as? String)
+            let reading = try await f.o.tokens(scope: "projects:read tasks:read").access
+            let refused = try await f.o.rpc("tools/call", ["name": "test_deploy_target", "arguments": ["targetID": id]], access: reading)
+            XCTAssertEqual((refused.body?["result"] as? Obj)?["isError"] as? Bool ?? (refused.status == .forbidden), true, "\(refused.body ?? [:])")
+            XCTAssertTrue("\(refused.body ?? [:])".contains("insufficient_scope"), "\(refused.body ?? [:])")
+            XCTAssertTrue(f.transport.scannedHosts.isEmpty && f.transport.connections.isEmpty, "the server is not contacted")
+            let listed = try await f.o.rpc("tools/list", access: reading)
+            let names = ((listed.body?["result"] as? Obj)?["tools"] as? [Obj] ?? []).compactMap { $0["name"] as? String }
+            XCTAssertFalse(names.contains("test_deploy_target"))
+            XCTAssertTrue(names.contains("compare_deploy_target"), "reading tools stay")
+        }
+    }
+
+    /// Card D091535A: whoever may only read learns who can change that, in the PWA and for agents.
+    func testReadersAreToldWhoCanChangeTheirRights() async throws {
+        try await fixture { f in
+            _ = try await f.created()
+            let path = "/v1/projects/\(f.projectID)/deploy-targets"
+            let own = try await f.test.json(.GET, path, token: f.session)
+            XCTAssertNil(own.body?["accessManagers"], "people who may edit get no list")
+
+            let owner = try XCTUnwrap(try await User.find(f.o.user.requireID(), on: f.app.db)).displayName
+            let reader = try await f.reader()
+            let seen = try await f.test.json(.GET, path, token: reader.session)
+            XCTAssertEqual(seen.status, .ok, "\(seen.body ?? [:])")
+            XCTAssertEqual(seen.body?["accessManagers"] as? [String], [owner])
+
+            let token = try await reader.mcpToken()
+            let listed = try await f.mcp(token, "list_deploy_targets", ["projectID": f.projectID])
+            XCTAssertFalse(listed.isError, listed.text)
+            XCTAssertEqual(listed.json?["accessManagers"] as? [String], [owner])
         }
     }
 
