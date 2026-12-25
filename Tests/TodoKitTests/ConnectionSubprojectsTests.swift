@@ -143,13 +143,14 @@ final class ConnectionSubprojectsTests: XCTestCase {
             try await choose(e, [e.root], subtrees: [e.root])
             let now = try await reach(e)
             XCTAssertEqual(now, [e.root])
-            let r = try await call(e, "list_tasks", ["projectID": try hidden.requireID().uuidString])
+            let hiddenID = try hidden.requireID()
+            let r = try await call(e, "list_tasks", ["projectID": hiddenID.uuidString])
             XCTAssertTrue(r.isError)
             XCTAssertEqual(r.text, "not_found")
             let missing = try await call(e, "list_tasks", ["projectID": UUID().uuidString])
             XCTAssertEqual(missing.text, r.text, "unreadable and missing look the same")
             // Choosing it is refused like a missing one.
-            try await choose(e, [try hidden.requireID()], subtrees: [try hidden.requireID()], expect: .notFound)
+            try await choose(e, [hiddenID], subtrees: [hiddenID], expect: .notFound)
         }
     }
 
@@ -182,7 +183,8 @@ final class ConnectionSubprojectsTests: XCTestCase {
             XCTAssertNotEqual((row["selection"] as? [String: Any])?["subtreesDecided"] as? Bool, true)
 
             let auth = try await e.f.authorization(scope: Self.scopes)
-            let consent = try await rest(e, .POST, "/oauth/consent", ["consent_token": try XCTUnwrap(auth.body?["consent_token"]), "approve": true,
+            let consentToken = try XCTUnwrap(auth.body?["consent_token"] as? String)
+            let consent = try await rest(e, .POST, "/oauth/consent", ["consent_token": consentToken, "approve": true,
                 "project_ids": [e.root.uuidString], "selection": ["subtreeProjectIDs": [e.root.uuidString]]])
             XCTAssertEqual(consent.status, .ok, "\(consent.body ?? [:])")
             list = try await rest(e, .GET, "/oauth/grants")
@@ -262,7 +264,8 @@ final class ConnectionSubprojectsTests: XCTestCase {
             let scope = "projects:read tasks:read admin:read admin:write"
             let person = try await e.f.authorization(scope: scope)
             XCTAssertEqual(Set(person.body?["scopes"] as? [String] ?? []), ["projects:read", "tasks:read"])
-            let consent = try await rest(e, .POST, "/oauth/consent", ["consent_token": try XCTUnwrap(person.body?["consent_token"]), "approve": true, "project_ids": [e.root.uuidString]])
+            let consentToken = try XCTUnwrap(person.body?["consent_token"] as? String)
+            let consent = try await rest(e, .POST, "/oauth/consent", ["consent_token": consentToken, "approve": true, "project_ids": [e.root.uuidString]])
             XCTAssertEqual(consent.status, .ok)
             let grants = try await OAuthGrant.query(on: e.db).all()
             XCTAssertFalse(grants.contains { $0.scopes.contains { $0.hasPrefix("admin:") } })
@@ -408,8 +411,12 @@ final class ConnectionSubprojectsTests: XCTestCase {
             XCTAssertNil(stored?.parentID, "nothing moved")
             var now = try await reach(e)
             XCTAssertFalse(now.contains(hidden))
-            // Without anything new to reach the move works.
+            // Everything reached already, but the person said no to later sub-projects of this one: still refused.
             try await choose(e, [e.root, e.unrelated, hidden], subtrees: [e.root])
+            let later = try await call(e, "move_project", args)
+            XCTAssertEqual(later.text, "move_widens_access")
+            // With its own tick nothing is gained: the move works.
+            try await choose(e, [e.root, e.unrelated], subtrees: [e.root, e.unrelated])
             let ok = try await call(e, "move_project", args)
             XCTAssertFalse(ok.isError, ok.text)
             now = try await reach(e)
@@ -432,6 +439,39 @@ final class ConnectionSubprojectsTests: XCTestCase {
             let r = try await call(e, "move_project", ["projectID": e.unrelated.uuidString, "version": 1, "parentID": e.root.uuidString])
             XCTAssertTrue(r.isError)
             XCTAssertEqual(r.text, "move_widens_access")
+        }
+    }
+
+    /// Third security review: undoing restores the stored choice exactly, exclusions and own choices included.
+    func testUndoRestoresTheStoredChoiceExactly() async throws {
+        try await run { e in
+            let secret = try await project(e, "Secret", under: e.root), below = try await project(e, "Below", under: secret)
+            let own = try await project(e, "Chosen itself", under: e.root)
+            try await choose(e, [e.root, own], subtrees: [e.root], excluded: [secret])
+            let token = try await brain(e, mandate: [e.root, secret, own])
+            func stored() async throws -> [Set<UUID>] {
+                let grant = try await OAuthGrant.find(e.grant, on: e.db), row = try await ProjectSelectionRow.find(e.grant, on: e.db)
+                return [Set(grant?.explicitProjects ?? []), Set(row?.rule.subtreeProjectIDs ?? []), Set(row?.rule.excludedProjectIDs ?? [])]
+            }
+            let start = try await stored()
+            let changes: [[String: Any]] = [["addProjectIDs": [secret.uuidString], "includeSubprojects": false], ["addProjectIDs": [secret.uuidString]],
+                                            ["removeProjectIDs": [own.uuidString]]]
+            for change in changes {
+                var args = change
+                args["grantID"] = e.grant.uuidString; args["quote"] = "Lino: ja"
+                let r = try await call(e, "set_connection_projects", args, token: token)
+                XCTAssertFalse(r.isError, r.text)
+                let reached = try await reach(e)
+                XCTAssertFalse(reached.contains(below), "outside the mandate")
+                let changed = try await stored()
+                XCTAssertNotEqual(changed, start)
+                let last = try await BrainConnectionAudit.query(on: e.db).filter(\.$undoneAt == .null).first()
+                let item = try XCTUnwrap(last).requireID()
+                let undone = try await rest(e, .POST, "/v1/settings/brain-mandate/audit/\(item)/undo")
+                XCTAssertTrue(undone.status == .ok || undone.status == .noContent, "\(undone.status) \(undone.body ?? [:])")
+                let now = try await stored()
+                XCTAssertEqual(now, start)
+            }
         }
     }
 

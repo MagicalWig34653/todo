@@ -7,24 +7,30 @@ import Vapor
 enum BrainConnectionUndo {
     /// How long a change stays undoable.
     static let window: TimeInterval = 30 * 86_400
-    /// `detail` of a project row that set or removed the project's tick for sub-projects (ADR 0054); the other rows name scopes there.
-    struct Tick {
-        /// `new`: the project came with the tick. `chosen`: the person had chosen it. `reached`: the connection reached it by a rule.
-        enum Had: String { case new = "subprojects", chosen = "subprojects-chosen", reached = "subprojects-reached" }
-        var had: Had
-        /// Present sub-projects this change excluded because the brain's mandate does not cover them.
-        var leftOut: Set<UUID> = []
+    /// `detail` of the project rows of `set_connection_projects`, as JSON (ADR 0054); `connection.renewed` and `created` name scopes there.
+    struct RowDetail: Codable {
+        /// The change set or removed this project's tick for sub-projects.
+        var ticked: Bool?
+        /// The connection reached the project before; only the tick is new.
+        var tickOnly: Bool?
+        /// On one row of the change: everything it changed in the stored selection, so that undoing is exact.
+        var delta: SelectionDelta?
 
-        init(had: Had) { self.had = had }
-        init?(_ detail: String?) {
-            let parts = (detail ?? "").split(separator: " ").map(String.init)
-            guard let first = parts.first, let had = Had(rawValue: first) else { return nil }
-            self.had = had; leftOut = Set(parts.dropFirst().compactMap(UUID.init(uuidString:)))
+        init(ticked: Bool, tickOnly: Bool, delta: SelectionDelta?) {
+            self.ticked = ticked ? true : nil; self.tickOnly = tickOnly ? true : nil; self.delta = delta
         }
-        var detail: String { ([had.rawValue] + leftOut.map(\.uuidString).sorted()).joined(separator: " ") }
+        init?(of row: BrainConnectionAudit) {
+            guard row.kind == "connection.project_added" || row.kind == "connection.project_removed", let detail = row.detail,
+                  let value = try? JSONDecoder().decode(Self.self, from: Data(detail.utf8)) else { return nil }
+            self = value
+        }
+        func encoded() throws -> String? {
+            guard ticked != nil || tickOnly != nil || delta != nil else { return nil }
+            return String(decoding: try JSONEncoder().encode(self), as: UTF8.self)
+        }
     }
     static func scopes(of rows: [BrainConnectionAudit]) -> Set<String> {
-        Set(rows.compactMap(\.detail).filter { Tick($0) == nil }.flatMap { $0.split(separator: " ").map(String.init) })
+        Set(rows.filter { RowDetail(of: $0) == nil }.compactMap(\.detail).flatMap { $0.split(separator: " ").map(String.init) })
     }
 
     static func undoable(_ row: BrainConnectionAudit, target: OAuthGrant?, now: Date = Date()) -> Bool {
@@ -89,18 +95,16 @@ enum BrainConnectionUndo {
                 try await target.save(on: tx)
             case "connection.created":
                 target.revoke(.person); try await target.save(on: tx)
-            case "connection.project_added":
-                // Named projects first: their sub-projects then leave with them instead of staying as exclusions.
-                for r in rows { if let tick = Tick(r.detail) { try await target.untick(r.projectID, undoing: tick, on: tx) } }
-                let named = Set(target.explicitProjects), added = rows.filter { (Tick($0.detail)?.had ?? .new) == .new }
-                for r in added.filter({ named.contains($0.projectID) }) + added.filter({ !named.contains($0.projectID) }) {
-                    _ = try await target.exclude(r.projectID, on: tx)
-                }
-            case "connection.project_removed":
-                // Ticked projects first: they bring their sub-projects back without naming each one.
-                for r in rows.filter({ Tick($0.detail) != nil }) + rows.filter({ Tick($0.detail) == nil }) {
-                    _ = try await access.project(r.projectID)
-                    _ = try await target.include(r.projectID, subprojects: Tick(r.detail) != nil, on: tx)
+            case "connection.project_added", "connection.project_removed":
+                let removal = row.kind == "connection.project_removed"
+                if removal { for r in rows { _ = try await access.project(r.projectID) } }
+                let deltas = rows.sorted { $0.createdAt > $1.createdAt }.compactMap { RowDetail(of: $0)?.delta }
+                for delta in deltas { try await target.revert(delta, on: tx) }
+                // Rows from before ADR 0054 carry no delta: project by project, as before.
+                if deltas.isEmpty {
+                    for r in rows {
+                        if removal { _ = try await target.include(r.projectID, on: tx) } else { _ = try await target.exclude(r.projectID, on: tx) }
+                    }
                 }
             case "connection.renewed":
                 let scopes = Self.scopes(of: rows)

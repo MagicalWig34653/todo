@@ -430,7 +430,7 @@ enum ConsentPage {
             takeover_grant_id: approve && take && take.checked ? old.grant_id : undefined, selection: approve ? selection : undefined }) });
         if (!res.ok) {
           msg.textContent = res.status === 409 ? 'Die bisherige Verbindung hat sich inzwischen geändert. Lade die Seite neu und prüfe die Übernahme.' : 'Fehlgeschlagen (' + res.status + ').';
-          ok.disabled = false; no.disabled = false; return;
+          no.disabled = false; update(); return;
         }
         const out = await res.json();
         location.href = out.redirect_uri;

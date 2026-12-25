@@ -94,7 +94,8 @@ extension MCPController {
             let request = parent == nil ? body : UpdateProjectRequest(version: version, name: nil, parentID: .some(parent), moveToRoot: nil)
             let dto = try await db.transaction { tx in
                 try await lockSharingGraph(on: tx)
-                let before = try await SubtreeReach.snapshot(on: tx)
+                // To the top level nothing is gained.
+                let before = parent == nil ? [:] : try await SubtreeReach.snapshot(on: tx)
                 let moved = try await PlanningOperations.updateProject(user: user, db: tx, id: projectID, body: request)
                 try await SubtreeReach.requireNotWidened(since: before, on: tx)
                 return moved

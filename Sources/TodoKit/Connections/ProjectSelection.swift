@@ -348,33 +348,60 @@ struct ProjectSelectionResolver {
     }
 }
 
-/// Security review of card BBD9F607: moving a project below a ticked one brings it into that connection. The person may do that,
-/// an agent may not: it would hand itself or another connection existing projects nobody released.
+/// What one change did to the stored choice of a connection.
+struct SelectionDelta: Codable {
+    struct Lists: Codable {
+        var explicit: Set<UUID>, subtrees: Set<UUID>, excluded: Set<UUID>
+        func subtracting(_ other: Lists) -> Lists {
+            .init(explicit: explicit.subtracting(other.explicit), subtrees: subtrees.subtracting(other.subtrees), excluded: excluded.subtracting(other.excluded))
+        }
+    }
+    let gained: Lists, lost: Lists
+    init(from before: Lists, to after: Lists) { gained = after.subtracting(before); lost = before.subtracting(after) }
+}
+
+/// Security review of card BBD9F607: moving a project below a ticked one brings it, and what is created below it later, into that
+/// connection. The person may do that, an agent may not: it would hand itself or another connection projects nobody released.
 enum SubtreeReach {
-    /// What every connection with ticks reaches now, those of other people sharing the tree included, and ended ones, which a new
-    /// sign-in could bring back. The caller holds the sharing graph lock.
-    static func snapshot(on db: any Database) async throws -> [UUID: Set<UUID>] {
-        let ticked = try await ProjectSelectionRow.query(on: db).filter(\.$subtreeProjectIDs != .null).all().filter { !$0.rule.subtreeProjectIDs.isEmpty }
-        guard !ticked.isEmpty else { return [:] }
-        let grants = try await OAuthGrant.query(on: db).filter(\.$id ~~ ticked.compactMap(\.id)).all()
-        let rules = Dictionary(uniqueKeysWithValues: ticked.compactMap { row in row.id.map { ($0, row.rule) } })
-        var out: [UUID: Set<UUID>] = [:]
+    struct Reach {
+        /// What the connection reaches now.
+        var projects: Set<UUID>
+        /// The projects whose later sub-projects it will reach: the ticked ones and everything below them.
+        var growing: Set<UUID>
+    }
+
+    /// Every connection with ticks, those of other people sharing the tree included, and ended ones, which a new sign-in could
+    /// bring back. The caller holds the sharing graph lock.
+    static func snapshot(on db: any Database) async throws -> [UUID: Reach] {
+        let stored = try await ProjectSelectionRow.query(on: db).filter(\.$subtreeProjectIDs != .null).all()
+        var rules: [UUID: SelectionRule] = [:]
+        for row in stored where !row.rule.subtreeProjectIDs.isEmpty { rules[try row.requireID()] = row.rule }
+        guard !rules.isEmpty else { return [:] }
+        let grants = try await OAuthGrant.query(on: db).filter(\.$id ~~ Array(rules.keys)).all()
+        var out: [UUID: Reach] = [:]
         for (userID, own) in Dictionary(grouping: grants, by: \.userID) {
             // One per person: it keeps that person's sharing graph.
             var resolver = ProjectSelectionResolver(userID: userID, db: db)
             for grant in own {
                 let id = try grant.requireID()
-                out[id] = Set(try await resolver.resolve(explicit: grant.explicitProjects, rule: rules[id]))
+                guard let rule = rules[id] else { continue }
+                let projects = Set(try await resolver.resolve(explicit: grant.explicitProjects, rule: rule))
+                let ticked = Set(rule.subtreeProjectIDs)
+                let excluded = Set(rule.excludedProjectIDs).union(try await resolver.members(of: rule.excludedGroupIDs))
+                let below = try await resolver.descendants(of: ticked, without: excluded)
+                out[id] = Reach(projects: projects, growing: ticked.union(below).intersection(projects))
             }
         }
         return out
     }
 
-    /// 403 `move_widens_access` when a connection reaches more than before.
-    static func requireNotWidened(since before: [UUID: Set<UUID>], on db: any Database) async throws {
+    /// 403 `move_widens_access` when a connection reaches more than before, now or through later sub-projects.
+    static func requireNotWidened(since before: [UUID: Reach], on db: any Database) async throws {
         guard !before.isEmpty else { return }
-        for (id, reach) in try await snapshot(on: db) where !reach.isSubset(of: before[id] ?? []) {
-            throw Abort(.forbidden, reason: "move_widens_access")
+        for (id, reach) in try await snapshot(on: db) {
+            guard let old = before[id], reach.projects.isSubset(of: old.projects), reach.growing.isSubset(of: old.growing) else {
+                throw Abort(.forbidden, reason: "move_widens_access")
+            }
         }
     }
 }
@@ -453,16 +480,30 @@ extension OAuthGrant {
         return true
     }
 
-    /// Undo of a tick the brain set: the tick and the exclusions of that change go, and the project itself unless the person had
-    /// chosen it (a new one is excluded by the caller afterwards, like every added project).
-    func untick(_ projectID: UUID, undoing tick: BrainConnectionUndo.Tick, on db: any Database) async throws {
+    /// The stored choice: explicit projects, ticks, excluded projects. The caller holds the grant row lock.
+    func selectionState(on db: any Database) async throws -> SelectionDelta.Lists {
+        let rule = try await ProjectSelectionResolver(userID: userID, db: db, locking: true).rule(of: requireID())
+        return .init(explicit: Set(explicitProjects), subtrees: Set(rule?.subtreeProjectIDs ?? []), excluded: Set(rule?.excludedProjectIDs ?? []))
+    }
+
+    /// Takes exactly this change back; what the person changed in other projects since then stays.
+    func revert(_ delta: SelectionDelta, on db: any Database) async throws {
         let resolver = ProjectSelectionResolver(userID: userID, db: db, locking: true)
         let id = try requireID()
-        guard var rule = try await resolver.rule(of: id) else { return }
-        rule.subtreeProjectIDs.removeAll { $0 == projectID }
-        rule.excludedProjectIDs.removeAll(where: tick.leftOut.contains)
-        if tick.had == .reached { explicitProjects.removeAll { $0 == projectID }; try await save(on: db) }
+        var rule = try await resolver.rule(of: id) ?? SelectionRule()
+        func back(_ now: [UUID], _ list: KeyPath<SelectionDelta.Lists, Set<UUID>>) -> [UUID] {
+            let kept = now.filter { !delta.gained[keyPath: list].contains($0) }
+            return kept + delta.lost[keyPath: list].subtracting(kept).sorted { $0.uuidString < $1.uuidString }
+        }
+        explicitProjects = back(explicitProjects, \.explicit)
+        rule.excludedProjectIDs = back(rule.excludedProjectIDs, \.excluded)
+        let named = Set(explicitProjects)
+        rule.subtreeProjectIDs = back(rule.subtreeProjectIDs, \.subtrees).filter { named.contains($0) }
+        guard SelectionRule.namesSomething(explicitProjects, rule) || scopes.contains("projects:write") else {
+            throw Abort(.badRequest, reason: "projects_required")
+        }
         try await resolver.store(rule, of: id)
+        try await save(on: db)
         try await resolveProjects(on: db, locking: true)
     }
 

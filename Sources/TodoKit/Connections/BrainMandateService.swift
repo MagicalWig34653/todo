@@ -122,7 +122,7 @@ struct BrainAuditDTO: Content {
         if a.kind.hasPrefix("mandate.deletions_") { noProject = true }
         // A rejected request keeps the requested name in `detail`; every other kind keeps the added scopes there.
         if a.kind == "connection.request_rejected" { subjectName = a.detail }
-        else if BrainConnectionUndo.Tick(a.detail) != nil { withSubprojects = true }
+        else if let detail = BrainConnectionUndo.RowDetail(of: a) { withSubprojects = detail.ticked }
         else if a.detail != nil { addedScopes = BrainConnectionUndo.scopes(of: [a]).sorted() }
     }
 }
