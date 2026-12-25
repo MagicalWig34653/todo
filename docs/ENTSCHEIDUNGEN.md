@@ -1510,7 +1510,7 @@ Die Fortschrittsstriche standen unten in „Details“ und am Handy hinter „We
 
 ## 25.12.2026: Farbwahl und Leuchteffekt aus Vertrag und Agenten-Werkzeugen (Karte F8AD5305, f-ee91f3db)
 
-- `get_settings`/`update_settings` nennen und liefern `accent`, `accentCustomHex` und `glow` nicht mehr. Wer sie noch schickt, wird nicht abgewiesen; sie werden weder geprüft noch gespeichert. Die PWA schickt sie nicht mehr.
+- `get_settings`/`update_settings` nennen und liefern `accent`, `accentCustomHex` und `glow` nicht mehr. Wer sie dort noch schickt, bekommt wie bei jedem unbekannten Argument `invalid_arguments` (Agenten lesen das Schema bei jeder Verbindung neu). Die PWA schickt sie nicht mehr.
 - REST `/v1/me/preferences` nimmt sie von älteren App-Ständen weiter an, antwortet aber fest mit `accent: orange`, `glow: subtle`, ohne `accentCustomHex`; auch früher gespeicherte Werte werden nicht mehr gelesen. Grund: Die veröffentlichte Apple-App erwartet `accent` und `glow` in der Antwort.
 
 ## 23.12.2026: Fester Akzent und Seitenhülle (Lino, Karte 92A55DE9, f-04a811c8)

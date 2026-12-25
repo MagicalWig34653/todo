@@ -46,21 +46,22 @@ final class MCPAccountToolsTests: XCTestCase {
             XCTAssertEqual(appearance?.keys.sorted(), ["colorScheme"])
             XCTAssertEqual(appearance?["colorScheme"] as? String, "dark")
             XCTAssertEqual((u1.json as? [String: Any])?["revision"] as? Int, 1)
-            // An agent that still sends the retired choices is not refused; nothing of them is kept.
-            let u2 = try await self.call(f, "update_settings", ["revision": 1, "accent": "custom", "accentCustomHex": "#aabbcc", "glow": "off"], access)
-            XCTAssertFalse(u2.isError, u2.text)
-            XCTAssertEqual((u2.json as? [String: Any])?["appearance"] as? [String: String], ["colorScheme": "dark"])
+            // The retired choices are unknown arguments now, refused like any other; nothing changes.
+            for retired: [String: Any] in [["accent": "blue"], ["accentCustomHex": "#aabbcc"], ["glow": "off"]] {
+                let r = try await self.call(f, "update_settings", retired.merging(["revision": 1]) { a, _ in a }, access)
+                XCTAssertTrue(r.isError, "\(retired)"); XCTAssertEqual(r.text, "invalid_arguments")
+            }
             // Stale revision.
-            let stale = try await self.call(f, "update_settings", ["revision": 1, "colorScheme": "light"], access)
+            let stale = try await self.call(f, "update_settings", ["revision": 0, "colorScheme": "light"], access)
             XCTAssertTrue(stale.isError); XCTAssertEqual(stale.text, "version_conflict")
             // Invalid input.
-            for bad: [String: Any] in [["revision": 2, "colorScheme": "pink"], ["revision": 2, "colorScheme": 7],
+            for bad: [String: Any] in [["revision": 1, "colorScheme": "pink"], ["revision": 1, "colorScheme": 7],
                                        ["revision": -1], ["revision": 1.5], ["revision": "x"], ["colorScheme": "dark"]] {
                 let r = try await self.call(f, "update_settings", bad, access)
                 XCTAssertTrue(r.isError, "\(bad)"); XCTAssertNotEqual(r.text, "")
             }
             let again = try await self.call(f, "get_settings", [:], access)
-            XCTAssertEqual((again.json as? [String: Any])?["revision"] as? Int, 2)
+            XCTAssertEqual((again.json as? [String: Any])?["revision"] as? Int, 1)
         }
     }
 
