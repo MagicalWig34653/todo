@@ -36,7 +36,10 @@
 ## 24.12.2026: E2E auf main wieder grün (Karte `A8B7C98A`, f-693b826d, Branch `brain/e2e-main-green-a8b7c98a`; nur Tests, kein Deploy)
 
 - Ursachen (alle seit `2ECC9F8C`, letzter Stand vom Gerät): `seats` sah in Firefox/WebKit den alten Stand mit Hinweis statt der Fehlerseite; `passkey-flow` 390 px las „angemeldet“ aus dem alten Bildschirm; `notice-stability` wartete auf eine Labels-Antwort, die schon durch war. Dazu in `passkey-flow` eine beim Schließen offene Route.
-- Stand und Nachweise: PR und E2E-Läufe an der Karte. Produktcode unverändert.
+- Nachgezogen nach Merges desselben Tages: Deploy-Schritt hinter den Specs öffnet Deploy über den Ansichtsschalter, `build-status` erwartet die Token-Klasse, `mobile-wide-card` öffnet die Ordner, `app-icons` wartet in WebKit auf das Laden statt auf `decode()`.
+- PRs #343, #347, #349, #350; Produktcode unverändert.
+- Nachweis: E2E auf main grün, Läufe 51669018594 (`9127e662`, automatisch, 203 Läufe und Deploy-Schritt) und 51673565576 (`6bb01327`, voll, von Hand gestartet).
+- Offen: `deploy-tab.spec.ts:161` (390 px zu breit) trat vor `9127e662` gelegentlich auf; seither 10 von 10 grün, Ursache nicht belegt.
 
 ## 24.12.2026: Rest „Ohne Ladezeiten“ (Karte `2ECC9F8C`, f-3aa7281c, Branch `brain/pwa-instant-rest-2ecc9f8c`; nur PWA, kein Deploy, kein TestFlight)
 
