@@ -251,7 +251,7 @@ export const de = {
 	'nav.sectionPlanning': 'Planung',
 	'nav.sectionTools': 'Zusammenarbeit',
 	'route.notFound': 'Seite nicht gefunden',
-	'route.notFoundHint': 'Diese Adresse gibt es nicht. Prüfe den Link oder gehe zu „Heute“.',
+	'route.notFoundHint': 'Diese Adresse gibt es nicht. Prüfe den Link oder gehe zu deinen Aufgaben.',
 	'route.loadFailed': 'Projekte konnten nicht geladen werden',
 	'route.loadFailedHint': 'Prüfe deine Verbindung und versuche es erneut.',
 	'route.retry': 'Erneut versuchen',

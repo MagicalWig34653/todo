@@ -247,6 +247,10 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
   schon „Labels“.
 - **Laden zeigt Platzhalter in Inhaltsform** statt eines Ladesatzes (`LoadingPlaceholder`, Satz nur für Vorleser).
   Grund: Regel in `GESTALTUNG.md`; `tests/polish-rest.test.ts` hält sie fest.
+- **An/Aus-Einstellungen sind Schalter** (Server-Regeln, Transparenz, Mitteilungsinhalt, Zähler am Symbol, Webhook).
+  Grund: Regel „an/aus macht der Schalter“.
+- **Die Pipeline trägt den Seitentitel in Punktschrift** wie alle Seiten (Entscheidung vom 23.12.2026); die ältere Prüfung
+  in `tests/v2-findings.test.ts` verlangt jetzt `type-dot`.
 
 ## Genaues Datum auf Touch per Langdruck (04.12.2026, Karte 330C57F8)
 

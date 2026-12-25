@@ -40,3 +40,18 @@ it('draws boxes as modules or wells, not as flat cards', () => {
 	const flat = /\bbg-card\b|\bshadow-card\b/;
 	expect(files('lib/components/', /\.svelte$/).filter((f) => !/\/(ui|PhoneCallView)\b/.test(f) && flat.test(read(f)))).toEqual([]);
 });
+
+it('uses the switch for settings that are on or off', () => {
+	for (const [file, key] of [['settings/ServerSettingField', 'srv-input-'], ['AppearanceSettings', 'transparency-toggle'], ['NotificationSettings', 'pref-showContent'], ['NotificationSettings', 'pref-badge'], ['settings/WebhookPage', 'wh-enabled-hint']])
+		expect(readFileSync(`src/lib/components/${file}.svelte`, 'utf8'), `${file} ${key}`).toMatch(new RegExp(`<Switch\\b(?:=>|[^>])*${key}`));
+});
+
+it('gives the pipeline the same page title as the other pages', () => {
+	expect(readFileSync('src/lib/components/pipeline/PipelineOverview.svelte', 'utf8')).toMatch(/<h2 class="type-dot[^>]*data-testid="view-heading"><DotText/);
+});
+
+it('names no agent tools and no page that does not exist in the page texts', () => {
+	const texts = readFileSync('src/lib/i18n/de-usage.ts', 'utf8') + readFileSync('src/lib/i18n/de.ts', 'utf8');
+	expect(texts.match(/'usage\.[\w.]*hint':\s*'[^']*(MCP|report_usage)[^']*'/gi) ?? []).toEqual([]);
+	expect(texts).not.toMatch(/gehe zu „Heute“/);
+});

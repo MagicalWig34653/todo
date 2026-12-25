@@ -1,10 +1,10 @@
 <script lang="ts">
+	import { Switch } from '#lib/components/ui/switch/index.js';
 	import { t } from '#lib/i18n/index.js';
 	import { hintFor, showsDefault, shownValue, type ServerSetting, type SettingValue } from '#lib/adminSettings.js';
 	import { formatWhen } from '#lib/planning.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
-	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { Select } from '#lib/components/ui/select/index.js';
 	import { Textarea } from '#lib/components/ui/textarea/index.js';
@@ -81,7 +81,7 @@
 		</div>
 	{:else if setting.type === 'bool'}
 		<label class="flex w-fit items-center gap-2 text-sm">
-			<Checkbox {id} bind:checked={draft as boolean} disabled={busy} data-testid="srv-input-{setting.key}" />
+			<Switch {id} bind:checked={draft as boolean} disabled={busy} data-testid="srv-input-{setting.key}" />
 			<span>{draft === true ? t('admin.server.bool.on') : t('admin.server.bool.off')}</span>
 		</label>
 	{:else if setting.type === 'enum'}

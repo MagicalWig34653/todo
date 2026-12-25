@@ -32,7 +32,7 @@ test.afterAll(async () => {
 });
 
 async function settled() {
-	await page.waitForLoadState('networkidle', { timeout: 5_000 }).catch(() => {});
+	await page.waitForLoadState('networkidle', { timeout: 1_500 }).catch(() => {});
 	await expect(page.locator('[aria-busy="true"]:visible')).toHaveCount(0, { timeout: 8_000 }).catch(() => {});
 	await waitForStableVisuals(page);
 }
@@ -65,10 +65,10 @@ const orangeOutsideTalkKeys = () => page.evaluate(() => {
 });
 
 /** Visits every entry in all four variants; a page that cannot be prepared is reported at the end, the others still run. */
-async function tour(prefix: string, entries: readonly [string, string, Step?][]) {
+async function tour(mode: (typeof MODES)[number], prefix: string, entries: readonly [string, string, Step?][]) {
 	const failed: string[] = [];
-	for (const mode of MODES) {
-		await page.emulateMedia({ colorScheme: mode, reducedMotion: 'reduce' });
+	await page.emulateMedia({ colorScheme: mode, reducedMotion: 'reduce' });
+	{
 		for (const [size, width, height] of SIZES) {
 			for (const [name, path, step] of entries) {
 				const file = `${prefix}-${name}-${size}-${mode}`;
@@ -101,16 +101,20 @@ const PLAIN: [string, string][] = [
 const SETTINGS = ['', '/account', '/sign-in', '/appearance', '/teams', '/agent-access', '/help', '/admin-accounts', '/admin-server', '/admin-delivery', '/admin-rules'];
 const settingsEntries = SETTINGS.map((s): [string, string] => [`settings${s.replace('/', '-')}`, `/settings${s}`]);
 
-test('every page of a new account', async () => {
+for (const mode of MODES) test(`every page of a new account, ${mode}`, async () => {
 	test.setTimeout(600_000);
-	await tour('empty', [...PLAIN, ...settingsEntries]);
+	await tour(mode, 'empty', [...PLAIN, ...settingsEntries]);
 });
 
-test('every page with content, dialogs and menus', async () => {
-	test.setTimeout(900_000);
+test('seeds an account with content', async () => {
+	test.setTimeout(300_000);
 	ids = await seedNow(page, helper);
+});
+
+for (const mode of MODES) test(`every page with content, dialogs and menus, ${mode}`, async () => {
+	test.setTimeout(900_000);
 	const project = `/project/${ids.projects.todolino}`;
-	await tour('full', [
+	await tour(mode, 'full', [
 		...PLAIN,
 		...settingsEntries,
 		['project-list', `${project}/list`],
@@ -120,9 +124,10 @@ test('every page with content, dialogs and menus', async () => {
 		['project-graph', `${project}/graph`],
 		['card', `${project}/list?card=task:${ids.tasks.passkey}`, async () => { await expect(page.getByRole('dialog')).toBeVisible(); await settled(); }],
 		['card-question', `${project}/list?card=task:${ids.tasks.question}`, async () => { await expect(page.getByRole('dialog')).toBeVisible(); await settled(); }],
-		['quick-add', '/tasks', async () => { await page.getByRole('button', { name: /Neue Aufgabe|^Aufgabe$/ }).filter({ visible: true }).first().click(); await expect(page.getByRole('dialog')).toBeVisible(); }],
+		['quick-add', '/tasks', async () => { await page.keyboard.press('q'); await expect(page.getByTestId('quick-add')).toBeVisible(); }],
+		['new-task', '/tasks', async () => { await page.getByRole('button', { name: 'Neue Aufgabe', exact: true }).filter({ visible: true }).first().click(); await expect(page.getByRole('dialog')).toBeVisible(); await settled(); }],
 		['account-menu', '/tasks', async () => { await page.getByTestId('account-menu').filter({ visible: true }).first().click(); }],
-		['search-results', '/search', async () => { await page.getByRole('searchbox').filter({ visible: true }).first().fill('Passkey'); await settled(); }]
+		['search-results', '/search', async () => { await page.locator('main').getByRole('textbox').first().fill('Passkey'); await settled(); }]
 	]);
 });
 

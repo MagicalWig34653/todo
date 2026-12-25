@@ -11,7 +11,7 @@ export const deUsage = {
 	'usage.retry': 'Erneut versuchen',
 	'usage.setup.title': 'Noch keine Daten, Sammler einrichten',
 	'usage.setup.hint':
-		'Der Sammler meldet die Nutzung über das MCP-Werkzeug report_usage. Übertragen werden nur Zähler (Tokens, Schritte, Commits), keine Prompt-Inhalte.',
+		'Ein Sammler auf dem Rechner deiner Agenten meldet die Nutzung. Übertragen werden nur Zähler (Tokens, Schritte, Commits), keine Prompt-Inhalte.',
 	'usage.quiet.title': 'Keine Nutzung in diesem Zeitraum',
 	'usage.quiet.hint': 'Es gibt ältere oder neuere Meldungen. Wähle einen anderen Zeitraum.',
 	'usage.partial': 'Der {day} läuft noch: Die Werte dieses Tages sind vorläufig.',
