@@ -24,7 +24,7 @@ Teil 1 der Berechtigungs-Umsetzung: ADR 0054. Zusammengeführt wird PR #360 nur 
 
 ## Checkpoint 25.12.2026 – „Jetzt“ im Raster (`811C8548`, f-2eae9940)
 
-- Branch `brain/jetzt-grid-811c8548-1225`: Umbau und Tests fertig, offen nur GitHub-CI, Bilder an der Karte, Merge. Kein Deploy.
+- Branch `brain/jetzt-grid-811c8548-1225`: Umbau, Tests und Bilder fertig, PR #367 offen. Nächster Schritt: nach dem Merge von #374 `origin/main` einmischen, pushen, bei grüner CI zusammenführen (`gh pr merge 367 --merge`). „Deploy page“ war einmal rot (WebKit, `deploy-tab.spec.ts:163`, 390 px; von diesem Umbau nicht berührt): bei Wiederholung dort melden. Kein Deploy.
 
 ## Checkpoint 24.12.2026 – Handy ohne Leiste oben (`EFFE3B3A`, f-ec250545)
 
