@@ -208,7 +208,8 @@ struct SyncTaskMiddleware: AsyncModelMiddleware {
     /// Into the trash: for clients the card is gone (tombstone), until a restore sends it again.
     func softDelete(model: TodoTask, on db: any Database, next: any AnyAsyncModelResponder) async throws {
         let labelIDs = try await DiscoveryTaskLabel.query(on: db).filter(\.$taskID == model.requireID()).all().map(\.labelID)
-        let audience = try await Project.find(model.projectID, on: db).asyncFlatMap { try await SyncRecorder.readers(of: $0, on: db) } ?? []
+        var audience: [UUID] = []
+        if let project = try await Project.find(model.projectID, on: db) { audience = try await SyncRecorder.readers(of: project, on: db) }
         try await next.softDelete(model, on: db)
         try await SyncRecorder.recordDelete(type: "task", id: model.requireID(), projectID: model.projectID, audience: audience, on: db)
         for id in labelIDs { try await SyncRecorder.recordUpsert(type: "label", id: id, projectID: nil, on: db) }
