@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { rememberView, seenView, viewStamp } from '#lib/viewCache.js';
+	import { Input } from '#lib/components/ui/input/index.js';
 	import { onMount, tick, untrack } from 'svelte';
 	import { api, type Comment, type CommentThread } from '#lib/api.js';
 	import Timestamp from './Timestamp.svelte';
@@ -21,7 +23,7 @@
 	import Paperclip from '@lucide/svelte/icons/paperclip';
 	import FileViewer from './files/FileViewer.svelte';
 	import FoldToggle from './files/FoldToggle.svelte';
-	import type { ViewedFile } from '#lib/attachments.js';
+	import { isImage, type ViewedFile } from '#lib/attachments.js';
 
 	/**
 	 * `chat` (card detail): message bubbles by author (you right, others and agents left), relative time, the rounded
@@ -70,6 +72,9 @@
 	const initials = $derived(auth.user?.displayName ?? '?');
 
 	let items = $state<Comment[]>([]);
+	/** What the chat shows now; the viewer walks through its pictures in this order (card 992DDF0D). */
+	const visible = $derived(items.filter((c) => showFiles || !folds(c)));
+	const chatImages = $derived(visible.flatMap((c) => c.attachments ?? []).filter((a) => isImage(a.mediaType)));
 	let body = $state('');
 	let editingID = $state<string | null>(null);
 	let draft = $state('');
@@ -93,9 +98,17 @@
 	const authorOf = (c: Comment) =>
 		c.authorKind === 'agent' ? c.authorLabel?.trim() || t('comments.agent') : isMine(c) ? t('comments.mine') : personName(c.authorName, t('comments.other'));
 
+	/** Kept for the chats of a question or review only: a task's own chat can hold hundreds of files, too much to draw at once. */
+	const viewKey = () => `comments:${taskID}:${threadKey}`;
+	const keepView = (key: string, value: Comment[], stamp: number) => thread !== 'task' && rememberView(key, value, stamp);
 	async function load() {
+		const stamp = viewStamp();
+		const key = viewKey();
 		try {
-			items = await api.listComments(taskID, thread);
+			const next = await api.listComments(taskID, thread);
+			keepView(key, next, stamp);
+			if (key !== viewKey()) return;
+			items = next;
 			loadFailed = false;
 		} catch (e) {
 			loadFailed = true;
@@ -108,9 +121,11 @@
 	async function refresh() {
 		if (editingID) return;
 		const before = items;
-		const key = threadKey;
+		const key = viewKey();
+		const stamp = viewStamp();
 		const next = await api.listComments(taskID, thread);
-		if (key !== threadKey) return;
+		keepView(key, next, stamp);
+		if (key !== viewKey()) return;
 		if (!editingID && items === before && !sameList(items, next)) items = next;
 	}
 	// The chat lives in the card window (a dialog); it must keep refreshing there. Refresh never touches the draft.
@@ -121,7 +136,10 @@
 		void taskKey;
 		void threadKey;
 		editingID = null;
-		loaded = false;
+		// A chat seen before is there at once, also when its block is drawn anew (the answered question, card 2ECC9F8C).
+		const seen = untrack(() => seenView<Comment[]>(viewKey()));
+		items = seen ?? [];
+		loaded = seen !== undefined;
 		untrack(() => attemptLoad(load));
 	});
 
@@ -172,13 +190,13 @@
 		<p class="text-muted-foreground flex items-start gap-2 text-xs" data-testid="comments-readonly"><Lock class="mt-px size-3.5 shrink-0" aria-hidden="true" />{readOnlyReason}</p>
 	{:else}
 	<form class="flex items-start gap-3" onsubmit={add} data-testid="comment-composer">
-		<Avatar name={initials} class="mt-0.5 size-9 text-xs ring-0" />
+		<Avatar name={initials} userID={auth.user?.id} class="mt-0.5 size-9 text-xs ring-0" />
 		<ChatField bind:value={body} placeholder={t('card.comment.placeholder')} label={t('comments.new')} sendLabel={t('comments.add')} busy={sending} onsend={() => add(new Event('submit'))} sendTestid="comment-send">
 			{#snippet actions()}
-				<input bind:this={fileInput} type="file" class="sr-only" tabindex="-1" aria-hidden="true" accept="image/png,image/jpeg,image/webp,application/pdf" data-testid="comment-file" onchange={attach} />
-				<button type="button" class="text-muted-foreground hover:bg-muted hover:text-foreground hit-area relative inline-flex size-9 shrink-0 items-center justify-center rounded-full disabled:opacity-50" aria-label={t('card.comment.attach')} title={t('card.comment.attach')} disabled={attaching} onclick={() => fileInput?.click()}>
+				<Input {@attach (node: HTMLInputElement) => { fileInput = node; }} bind:value={() => '', () => {}} type="file" class="hidden" tabindex={-1} aria-hidden="true" accept="image/png,image/jpeg,image/webp,application/pdf" data-testid="comment-file" onchange={attach} />
+				<Button variant="ghost" size="icon" class="text-muted-foreground hit-area rounded-full" aria-label={t('card.comment.attach')} title={t('card.comment.attach')} disabled={attaching} onclick={() => fileInput?.click()}>
 					<Paperclip class="size-4.5" aria-hidden="true" />
-				</button>
+				</Button>
 			{/snippet}
 		</ChatField>
 	</form>
@@ -192,49 +210,53 @@
 		<FoldToggle bind:open={showFiles} label={t('cc.review.files.chatOthers', { count: fileCount })} testid="chat-files-toggle" />
 	{/if}
 	<ul class="flex max-h-80 min-h-0 flex-col gap-3 overflow-y-auto py-1" bind:this={scroller} {onscroll} data-testid="chat-history" aria-live="polite">
-		{#each showFiles ? items : items.filter((c) => !folds(c)) as c (c.id)}
+		{#each visible as c (c.id)}
 			{@const mine = isMine(c)}
 			{@const agent = c.authorKind === 'agent'}
-			<li class="flex max-w-[85%] flex-col gap-0.5 {mine ? 'items-end self-end' : 'items-start self-start'}" data-testid="comment" data-author-kind={agent ? 'agent' : 'person'} data-mine={mine}>
-				<div class="text-muted-foreground flex items-center gap-1.5 text-xs">
-					{#if agent}<Bot class="size-3.5" aria-hidden="true" />{/if}
-					<span data-testid="comment-author">{authorOf(c)}</span>
-					{#if c.createdAt}<Timestamp value={c.createdAt} testid="comment-time" />{/if}
-				</div>
-				{#if editingID === c.id}
-					<div class="w-full min-w-64">
-						<Textarea bind:value={draft} aria-label={t('comments.edit')} />
-						<div class="mt-1 flex gap-1">
-							<Button size="sm" onclick={() => save(c)}>{t('common.save')}</Button>
-							<Button size="sm" variant="ghost" onclick={() => (editingID = null)}>{t('common.cancel')}</Button>
-						</div>
+			<li class="flex items-start gap-2.5 {editingID === c.id ? 'w-full' : 'max-w-[85%]'} {mine ? 'self-end' : 'self-start'}" data-testid="comment" data-author-kind={agent ? 'agent' : 'person'} data-mine={mine}>
+				<!-- A person's picture stands left of name and text; an agent keeps its symbol in the name line. -->
+				{#if !agent}<Avatar name={(mine ? auth.user?.displayName : c.authorName)?.trim() || '?'} userID={c.authorID} class="size-9 text-xs ring-0" />{/if}
+				<div class="flex min-w-0 flex-col items-start gap-0.5 {editingID === c.id ? 'flex-1' : ''}">
+					<div class="text-muted-foreground flex items-center gap-1.5 text-xs">
+						{#if agent}<Bot class="size-3.5" aria-hidden="true" />{/if}
+						<span data-testid="comment-author">{authorOf(c)}</span>
+						{#if c.createdAt}<Timestamp value={c.createdAt} testid="comment-time" />{/if}
 					</div>
-				{:else}
-					{#if c.kind === 'attachment' && c.attachments?.length}
-						<div class="flex flex-col gap-1" data-testid="comment-attachment">
-							{#each c.attachments as a (a.id)}
-								<button type="button" onclick={() => (viewing = a)} aria-label={`${t('files.view')}: ${a.filename}`} class="text-start rounded-2xl text-sm [overflow-wrap:anywhere] {mine ? 'bg-ui-accent text-ui-accent-foreground rounded-br-md' : 'bg-muted rounded-bl-md'} flex items-center gap-2 overflow-hidden p-1.5 pe-3">
-									{#if a.mediaType.startsWith('image/')}
-										<img src={api.attachmentPreviewURL(a.id)} alt={a.filename} loading="lazy" class="size-16 shrink-0 rounded-lg object-cover" />
-									{:else}
-										<Paperclip class="size-4 shrink-0" aria-hidden="true" />
-									{/if}
-									<span>{a.filename}</span>
-								</button>
-							{/each}
+					{#if editingID === c.id}
+						<div class="w-full">
+							<Textarea bind:value={draft} aria-label={t('comments.edit')} />
+							<div class="mt-1 flex gap-1">
+								<Button size="sm" onclick={() => save(c)}>{t('common.save')}</Button>
+								<Button size="sm" variant="ghost" onclick={() => (editingID = null)}>{t('common.cancel')}</Button>
+							</div>
 						</div>
 					{:else}
-						<p class="rounded-2xl px-3.5 py-2 text-sm [overflow-wrap:anywhere] whitespace-pre-wrap {mine ? 'bg-ui-accent text-ui-accent-foreground rounded-br-md' : agent ? 'bg-ui-accent-soft rounded-bl-md' : 'bg-muted rounded-bl-md'}">{c.body}</p>
+						{#if c.kind === 'attachment' && c.attachments?.length}
+							<div class="flex flex-col gap-1" data-testid="comment-attachment">
+								{#each c.attachments as a (a.id)}
+									<Button variant="ghost" onclick={() => (viewing = a)} aria-label={`${t('files.view')}: ${a.filename}`} class={['h-auto max-w-full shrink justify-start gap-2 overflow-hidden rounded-2xl p-1.5 pe-3 text-start font-medium whitespace-normal [overflow-wrap:anywhere]', mine ? 'bg-primary text-primary-foreground hover:bg-primary hover:text-primary-foreground rounded-br-md' : 'surface-module rounded-bl-md'].join(' ')}>
+										{#if a.mediaType.startsWith('image/')}
+											<img src={api.attachmentThumbURL(a.id)} alt={a.filename} loading="lazy" class="size-16 shrink-0 rounded-lg object-cover" />
+										{:else}
+											<Paperclip class="size-4 shrink-0" aria-hidden="true" />
+										{/if}
+										<span class="min-w-0">{a.filename}</span>
+									</Button>
+								{/each}
+							</div>
+						{:else}
+							<p class="rounded-2xl px-3.5 py-2 text-sm [overflow-wrap:anywhere] whitespace-pre-wrap {mine ? 'bg-primary text-primary-foreground rounded-br-md' : agent ? 'surface-module rounded-bl-md' : 'surface-well rounded-bl-md'}">{c.body}</p>
+						{/if}
+						{#if assistantNote(c)}<span class="text-muted-foreground text-xs" data-testid="comment-assistant-state">{t(assistantNote(c)!)}</span>{/if}
+						<ReactionMarks reactions={c.reactions} mineID={auth.user?.id} ontoggle={readOnlyReason ? undefined : (kind, on) => react(c, kind, on)} />
+						{#if mine}
+							<span class="flex gap-1">
+								<Button size="xs" variant="ghost" onclick={() => ((editingID = c.id), (draft = c.body))}>{t('comments.edit')}</Button>
+								<Button size="xs" variant="ghost" onclick={() => remove(c)}>{t('common.delete')}</Button>
+							</span>
+						{/if}
 					{/if}
-					{#if assistantNote(c)}<span class="text-muted-foreground text-xs" data-testid="comment-assistant-state">{t(assistantNote(c)!)}</span>{/if}
-					<ReactionMarks reactions={c.reactions} mineID={auth.user?.id} ontoggle={readOnlyReason ? undefined : (kind, on) => react(c, kind, on)} />
-					{#if mine}
-						<span class="flex gap-1">
-							<Button size="xs" variant="ghost" onclick={() => ((editingID = c.id), (draft = c.body))}>{t('comments.edit')}</Button>
-							<Button size="xs" variant="ghost" onclick={() => remove(c)}>{t('common.delete')}</Button>
-						</span>
-					{/if}
-				{/if}
+				</div>
 			</li>
 		{/each}
 	</ul>
@@ -243,9 +265,10 @@
 {#if chat}
 	<div class="flex flex-col gap-2">
 		{#if !loaded}
-			<div class="bg-muted/60 h-16 animate-pulse rounded-md" role="status" aria-label={t('common.loading')} data-testid="comments-loading"></div>
+			<!-- As high as the line of an empty chat: most chats are empty, and nothing below may move when that arrives. -->
+			<div class="surface-well h-4 animate-pulse rounded-full" role="status" aria-label={t('common.loading')} data-testid="comments-loading"></div>
 		{:else if loadFailed && items.length === 0}
-			<p class="text-destructive text-xs" role="alert" data-testid="comments-error">{t('common.loadFailed')} <button type="button" class="underline" onclick={() => attempt(load)}>{t('common.retry')}</button></p>
+			<p class="text-destructive text-xs" role="alert" data-testid="comments-error">{t('common.loadFailed')} <Button variant="link" size="xs" class="h-auto p-0" onclick={() => attempt(load)}>{t('common.retry')}</Button></p>
 		{:else if items.length === 0}<p class="text-muted-foreground text-xs" data-testid="comments-empty">{t(readOnlyReason ? 'card.chat.emptyRead' : 'card.chat.empty')}</p>{/if}
 		{#if items.length > 0}{@render bubbles()}{/if}
 		{@render composer()}
@@ -253,9 +276,9 @@
 {:else}
 <div class="flex flex-col gap-2">
 	{#if !loaded}
-		<div class="bg-muted/60 h-16 animate-pulse rounded-md" role="status" aria-label={t('common.loading')} data-testid="comments-loading"></div>
+		<div class="surface-well h-16 animate-pulse rounded-2xl" role="status" aria-label={t('common.loading')} data-testid="comments-loading"></div>
 	{:else if loadFailed && items.length === 0}
-		<p class="text-destructive text-xs" role="alert" data-testid="comments-error">{t('common.loadFailed')} <button type="button" class="underline" onclick={() => attempt(load)}>{t('common.retry')}</button></p>
+		<p class="text-destructive text-xs" role="alert" data-testid="comments-error">{t('common.loadFailed')} <Button variant="link" size="xs" class="h-auto p-0" onclick={() => attempt(load)}>{t('common.retry')}</Button></p>
 	{:else if items.length === 0}<p class="text-muted-foreground text-xs">{t('comments.empty')}</p>{/if}
 	<ul class="flex flex-col gap-2">
 		{#each items as c (c.id)}
@@ -279,7 +302,7 @@
 				{:else}
 					<p class="whitespace-pre-wrap">{c.body}</p>
 					{#each c.attachments ?? [] as a (a.id)}
-						<button type="button" class="text-ui-accent text-start text-sm underline" onclick={() => (viewing = a)}>{a.filename}</button>
+						<Button variant="link" size="sm" class="h-auto justify-start p-0 whitespace-normal" onclick={() => (viewing = a)}>{a.filename}</Button>
 					{/each}
 				{/if}
 			</li>
@@ -291,4 +314,4 @@
 	</form>
 </div>
 {/if}
-<FileViewer bind:file={viewing} />
+<FileViewer bind:file={viewing} siblings={chatImages} />

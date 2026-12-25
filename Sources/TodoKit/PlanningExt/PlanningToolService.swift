@@ -1,6 +1,12 @@
 import Fluent
 import Vapor
 
+/// The card another card waits for, so that both can be joined in one query.
+private final class PrerequisiteTask: ModelAlias {
+    static let name = "prerequisite_tasks"
+    let model = TodoTask()
+}
+
 extension PlanningService {
     func plannedTasks(mode: String, timeZone: String = "UTC", includeOverdue: Bool = false) async throws -> [PlanningTaskDTO] {
         var calendar = Calendar(identifier: .gregorian)
@@ -9,21 +15,63 @@ extension PlanningService {
         calendar.timeZone = timeZone
         let start = calendar.startOfDay(for: Date()), end = calendar.date(byAdding: .day, value: 1, to: start)!
         var result: [PlanningTaskDTO] = []
-        for task in try await visibleTasks() where task.status != "done" {
-            let p = try await TaskPlanning.find(task.requireID(), on: db)
-            if mode == "up-next" {
-                if try await blocked(task.requireID()) { continue }
-            } else {
-                guard let due = p?.dueAt else { continue }
-                if mode == "today" ? due >= end || (!includeOverdue && due < start) : due < end { continue }
+        if mode == "up-next" {
+            let tasks = try await visibleTasks(open: true)
+            let plans = try await planning(of: tasks), waiting = try await blockedTaskIDs(among: tasks)
+            for task in tasks {
+                let id = try task.requireID()
+                if !waiting.contains(id) { result.append(try PlanningTaskDTO(task, plans[id])) }
             }
-            result.append(try PlanningTaskDTO(task, p))
+        } else {
+            let projects = try await access.visibleProjects().map { try $0.requireID() }
+            guard !projects.isEmpty else { return [] }
+            // The due date decides in the database, so only the cards of the answer are read.
+            let due = TaskPlanning.query(on: db).join(TodoTask.self, on: \TaskPlanning.$id == \TodoTask.$id)
+                .filter(TodoTask.self, \.$projectID ~~ projects).filter(TodoTask.self, \.$status != "done")
+            if mode == "today" {
+                due.filter(\.$dueAt < end)
+                if !includeOverdue { due.filter(\.$dueAt >= start) }
+            } else {
+                due.filter(\.$dueAt >= end)
+            }
+            for plan in try await due.all() { result.append(try PlanningTaskDTO(plan.joined(TodoTask.self), plan)) }
         }
         return result.sorted { a, b in
             if mode == "up-next", a.priority != b.priority { return a.priority > b.priority }
             if a.dueAt != b.dueAt { return (a.dueAt ?? .distantFuture) < (b.dueAt ?? .distantFuture) }
             return a.task.id.uuidString < b.task.id.uuidString
         }
+    }
+
+    /// One status column of a project in board order.
+    func boardTasks(projectID: UUID, status: String) async throws -> [PlanningTaskDTO] {
+        let tasks = try await TodoTask.query(on: db).filter(\.$projectID == projectID).filter(\.$status == status).all()
+        let plans = try await planning(of: tasks)
+        let result = try tasks.map { try PlanningTaskDTO($0, plans[$0.requireID()]) }
+        return result.sorted { $0.position == $1.position ? $0.task.id.uuidString < $1.task.id.uuidString : $0.position < $1.position }
+    }
+
+    /// Planning rows of the given cards, read together; cards without a row are missing.
+    private func planning(of tasks: [TodoTask]) async throws -> [UUID: TaskPlanning] {
+        let projects = Array(Set(tasks.map(\.projectID)))
+        guard !tasks.isEmpty else { return [:] }
+        // Joined by project instead of a list of card ids: one query, however many cards there are. Not by status: a card
+        // that is finished between the two reads would otherwise lose its plan.
+        let rows = try await TaskPlanning.query(on: db).fields(for: TaskPlanning.self)
+            .join(TodoTask.self, on: \TaskPlanning.$id == \TodoTask.$id)
+            .filter(TodoTask.self, \.$projectID ~~ projects).all()
+        return Dictionary(uniqueKeysWithValues: try rows.map { (try $0.requireID(), $0) })
+    }
+
+    /// The bundled form of `blocked(_:)`: cards with a prerequisite that is not done, also one the caller cannot see.
+    private func blockedTaskIDs(among tasks: [TodoTask]) async throws -> Set<UUID> {
+        let projects = Array(Set(tasks.map(\.projectID)))
+        guard !tasks.isEmpty else { return [] }
+        let edges = try await PlanningDependency.query(on: db).fields(for: PlanningDependency.self)
+            .join(TodoTask.self, on: \PlanningDependency.$taskID == \TodoTask.$id)
+            .join(PrerequisiteTask.self, on: \PlanningDependency.$prerequisiteID == \PrerequisiteTask.$id)
+            .filter(TodoTask.self, \.$projectID ~~ projects).filter(PrerequisiteTask.self, \.$status != "done").all()
+        return Set(edges.map(\.taskID))
     }
 
     func removeDependency(_ id: UUID, prerequisite: UUID) async throws {

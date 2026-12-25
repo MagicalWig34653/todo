@@ -33,6 +33,8 @@ extension MCPController {
                 "projectID": currentProjectID, "scope": accountScope,
                 "includeSubprojects": Schema.boolean("With projectID: include nested sub-projects (default true)."),
                 "view": Schema.string("kanban (default, lanes) or list (flat cards).", values: ["kanban", "list"]),
+                "dashboard": Schema.boolean("Add summary.dashboard, the numbers of the person's start page (default false)."),
+                "timeZone": Schema.string("IANA time zone that ends the week in summary.dashboard, e.g. Europe/Berlin (default UTC)."),
                 "lane": Schema.string("Comma-separated lane keys to keep: running,question,review,ready,blocked,done."),
                 "kind": Schema.string("Only tasks of this kind.", values: ["task", "feature"]),
                 "hasQuestion": Schema.boolean("Only cards with (true) or without (false) open questions."),
@@ -255,7 +257,7 @@ extension MCPController {
             let fields = try MCPCompact.fields(optionalString(a, "fields"), allowed: MCPCompact.cardFields)
             var raw: [String: String] = [:]
             for key in ["includeSubprojects", "view", "lane", "kind", "hasQuestion", "orphaned", "includeSubtasks", "sort", "doneWithinDays",
-                        "laneLimit", "updatesLimit", "limit", "offset"] where !a[key].isNull {
+                        "laneLimit", "updatesLimit", "limit", "offset", "dashboard", "timeZone"] where !a[key].isNull {
                 switch a[key] {
                 case .string(let s): raw[key] = s
                 case .bool(let b): raw[key] = b ? "true" : "false"

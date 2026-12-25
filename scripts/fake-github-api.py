@@ -90,7 +90,8 @@ def git_route(bare, repository, pulls, method, rest, body, query=""):
         if git(bare, "cat-file", "-e", base + "^{commit}", check=False).returncode != 0: return 404, {"message": "Not Found"}
         head_sha = out(bare, "rev-parse", head)
         status = "identical" if base == head_sha else "ahead" if git(bare, "merge-base", "--is-ancestor", base, head_sha, check=False).returncode == 0 else "diverged"
-        return 200, {"status": status}
+        merge_base = git(bare, "merge-base", base, head_sha, check=False).stdout.decode().strip()
+        return 200, {"status": status, "merge_base_commit": {"sha": merge_base}}
     if method == "GET" and rest.startswith("/git/commits/"):
         commit = rest.rsplit("/", 1)[1]
         # Like GitHub: committer date in UTC (a first upload compares server files with it).

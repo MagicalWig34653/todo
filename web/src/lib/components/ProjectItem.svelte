@@ -1,9 +1,9 @@
 <script lang="ts">
+	import { tick } from 'svelte';
 	import type { Project } from '#lib/api.js';
 	import { selfAndDescendants, type ProjectNode, flatten, buildTree, planDrop, planStep, type DropPlan, type DropZone } from '#lib/projectTree.js';
-		import { ui } from '#lib/ui.svelte.js';
+	import { ui } from '#lib/ui.svelte.js';
 	import { workspace } from '#lib/workspace.svelte.js';
-	import ListTodo from '@lucide/svelte/icons/list-todo';
 	import { t } from '#lib/i18n/index.js';
 	import { cn } from '#lib/utils.js';
 	import { Button } from '#lib/components/ui/button/index.js';
@@ -94,20 +94,47 @@
 	 * does not flip the decision back.
 	 */
 	let crowded = $state(false);
+	/** Still no room without the count: the two numbers of the mark become one and "n neu" the bare number (words in the tooltip). */
+	let tight = $state(false);
+	/** Not even then: the owner icon goes, the heading says "Mit mir geteilt". */
+	let bare = $state(false);
 	let countWidth = 0;
+	/** Widths of the marks as long as they are written out; needed to find the way back. */
+	const full: Record<string, number> = {};
+	let measureRow = () => {};
+	// Other numbers have other widths: start again written out. All of it happens before the next paint.
+	$effect(() => {
+		void [mark.count, mark.blocking, mark.deploys, chatNew];
+		tight = false;
+		bare = false;
+		void tick().then(() => measureRow());
+	});
 	function fitRow(row: HTMLElement) {
 		const measure = () => {
 			const name = row.querySelector<HTMLElement>('[data-testid=project-name]');
 			const count = row.querySelector<HTMLElement>('[data-testid=project-count]');
-			if (!name || !count) return void (crowded = false);
+			if (!name) return;
 			const btn = name.parentElement!;
-			if (!crowded) countWidth = count.getBoundingClientRect().width + parseFloat(getComputedStyle(count).marginLeft || '0');
+			if (!count) countWidth = 0;
+			else if (!crowded) countWidth = count.getBoundingClientRect().width + parseFloat(getComputedStyle(count).marginLeft || '0');
 			const kids = [...btn.children] as HTMLElement[];
+			const id = (k: HTMLElement) => k.dataset.testid ?? '';
+			const drawn = (k: HTMLElement) => k.getBoundingClientRect().width;
+			if (!tight) for (const k of kids) full[id(k)] = drawn(k);
 			const gap = parseFloat(getComputedStyle(btn).columnGap || '0') || 0;
 			// The owner may shrink to its icon (14 px), so it needs only that much.
-			const need = kids.reduce((w, k) => w + (k === name ? name.scrollWidth : k.dataset.testid === 'shared-marker' ? 14 : k.getBoundingClientRect().width), gap * (kids.length - 1));
-			crowded = need > btn.clientWidth - (crowded ? countWidth : 0) + 0.5;
+			const sum = (mark: (k: HTMLElement) => number) =>
+				kids.reduce((w, k) => w + (k === name ? name.scrollWidth : id(k) === 'shared-marker' ? 14 : mark(k)), gap * (kids.length - 1));
+			const need = sum((k) => full[id(k)] ?? drawn(k));
+			/** What is there when the count has gone. */
+			const room = btn.clientWidth - parseFloat(getComputedStyle(btn).paddingLeft || '0') + (crowded ? 0 : countWidth);
+			bare = tight && sum(drawn) > room + 0.5;
+			const shortened = tight;
+			tight = need > room + 0.5;
+			crowded = need > room - countWidth + 0.5;
+			if (tight && !shortened) void tick().then(measure);
 		};
+		measureRow = measure;
 		const ro = new ResizeObserver(() => measure());
 		ro.observe(row);
 		const mo = new MutationObserver(() => measure());
@@ -158,11 +185,11 @@
 	<!-- svelte-ignore a11y_no_static_element_interactions -->
 	<div
 		class={cn(
-			'group relative flex items-center gap-0.5 rounded-lg pr-1 transition-colors',
-			selectedID === project.id ? 'bg-ui-accent-soft text-ui-accent-ink glow-accent font-medium' : 'text-foreground/90 hover:bg-muted',
-			zone === 'before' && 'before:bg-ui-accent before:absolute before:inset-x-1 before:-top-px before:h-0.5 before:rounded',
-			zone === 'after' && 'after:bg-ui-accent after:absolute after:inset-x-1 after:-bottom-px after:h-0.5 after:rounded',
-			zone === 'into' && 'ring-ui-accent ring-2 ring-inset',
+			'group tactile-row flex items-center rounded-[0.75rem] pr-[9px] pl-[9px] font-medium max-xl:pr-1',
+			selectedID === project.id ? 'bg-accent font-semibold' : 'hover:bg-accent',
+			zone === 'before' && 'before:bg-foreground before:absolute before:inset-x-1 before:-top-px before:h-0.5 before:rounded',
+			zone === 'after' && 'after:bg-foreground after:absolute after:inset-x-1 after:-bottom-px after:h-0.5 after:rounded',
+			zone === 'into' && 'ring-foreground ring-2 ring-inset',
 			ui.dragProjectID === project.id && 'opacity-50'
 		)}
 		use:fitRow
@@ -182,34 +209,35 @@
 			if (!(e.currentTarget as HTMLElement).contains(e.relatedTarget as Node | null)) zone = null;
 		}}
 		ondrop={drop}
-		style:padding-left="{depth * 14 + 2}px"
+		style:padding-left="{depth * 14 + 9}px"
 	>
+		<!-- One place for the colour: a dot, or the arrow of a project with sub-projects. -->
 		{#if !flat && node.children.length > 0}
 			<button
-				class="hit-area relative text-muted-foreground inline-flex size-6 shrink-0 items-center justify-center rounded"
+				class="hit-area relative -mx-1 inline-flex size-[17px] shrink-0 items-center justify-center rounded"
+				style:color={workspace.colorOf(project.id)}
 				aria-label={collapsed ? t('projects.expand') : t('projects.collapse')}
 				aria-expanded={!collapsed}
 				onclick={() => workspace.toggleCollapsed(project.id)}
-				><ChevronRight class={['size-3.5 transition-transform', !collapsed && 'rotate-90']} aria-hidden="true" /></button
+				><ChevronRight class={['size-4 transition-transform', !collapsed && 'rotate-90']} strokeWidth={3} aria-hidden="true" /></button
 			>
 		{:else}
-			<span class="size-6 shrink-0"></span>
+			<span class="size-[9px] shrink-0 rounded-full" style:background-color={workspace.colorOf(project.id)} aria-hidden="true"></span>
 		{/if}
-		<button class={['flex min-h-9 min-w-0 flex-1 items-center py-1 text-left text-sm', !mine && depth === 0 ? 'gap-1.5' : 'gap-2']} aria-current={selectedID === project.id ? 'page' : undefined} onclick={() => onselect(project.id)}>
-			<span class="w-3.5 shrink-0 text-center text-[17px] leading-none font-semibold" style:color={workspace.colorOf(project.id)} aria-hidden="true">#</span>
+		<button class={['flex min-h-[42px] min-w-0 flex-1 items-center py-1 pl-3 text-left text-sm max-xl:pl-1.5', 'gap-1.5 max-xl:gap-1']} aria-current={selectedID === project.id ? 'page' : undefined} onclick={() => onselect(project.id)}>
 			<span class="truncate" title={project.name} data-testid="project-name">{project.name}</span>
 			{#if !mine && depth === 0}
-				<!-- Crowded row (big numbers): the owner name gives way first, down to its icon (name in the tooltip); then the task count (acceptance round 5). -->
-				<span class="text-muted-foreground flex min-w-3.5 flex-1 basis-0 items-center justify-end gap-1 overflow-hidden text-xs" title={t('sidebar.sharedIcon', { name: project.ownerName ?? '' })} data-testid="shared-marker">
+				<!-- Crowded row (big numbers): the owner name gives way first, down to its icon (it wraps out of sight as a whole, never half a name; tooltip); then the task count (acceptance round 5). -->
+				<span class={['text-muted-foreground h-4 min-w-3.5 flex-1 basis-0 flex-wrap content-start items-center justify-end gap-x-1 gap-y-2 overflow-hidden text-xs', bare ? 'hidden' : 'flex']} title={t('sidebar.sharedIcon', { name: project.ownerName ?? '' })} data-testid="shared-marker">
 					<Users class="size-3.5 shrink-0" aria-hidden="true" />
 					{#if project.ownerName && !crowded}<span class="max-w-20 truncate">{project.ownerName}</span>{/if}
 				</span>
 			{/if}
 			<!-- Shared rows: the owner name already pushes it right (ml-auto); no extra margin, so name, mark and count fit in one line. -->
-			<AttentionMark class={!mine && depth === 0 ? '' : 'ml-auto'} {mark} sum={chatNew > 0} testid="project-attention" />
-			<NewMark class={mark.count === 0 && (mine || depth > 0) ? 'ml-auto' : ''} count={chatNew} testid="project-chat-new" />
+			<AttentionMark class={!mine && depth === 0 ? '' : 'ml-auto'} {mark} sum={chatNew > 0 || tight} testid="project-attention" />
+			<NewMark class={mark.count === 0 && (mine || depth > 0) ? 'ml-auto' : ''} count={chatNew} compact={tight} testid="project-chat-new" />
 		</button>
-		{#if count > 0}<span class={['text-muted-foreground group-hover:hidden group-focus-within:hidden inline-flex shrink-0 items-center gap-px text-xs', crowded ? 'max-w-0 overflow-hidden' : 'ml-1.5 pr-1']} data-tabular data-testid="project-count" data-gave-way={crowded ? 'true' : undefined} title={openTasks}><!-- Task icon: the count is visibly not another mark, also on the phone without a tooltip (acceptance round 3). --><ListTodo class="size-3 shrink-0" aria-hidden="true" data-icon="tasks" /><span aria-hidden="true">{capCount(count, 99)}</span><span class="sr-only">{openTasks}</span></span>{/if}
+		{#if count > 0}<span class={['text-text-2 group-hover:hidden group-focus-within:hidden shrink-0 font-mono text-[13px] font-medium', crowded ? 'max-w-0 overflow-hidden' : 'ml-2']} data-testid="project-count" data-gave-way={crowded ? 'true' : undefined} title={openTasks}><span aria-hidden="true">{capCount(count, 99)}</span><span class="sr-only">{openTasks}</span></span>{/if}
 		<Popover
 			label={t('projects.menu', { name: project.name })}
 			align="end"
@@ -233,7 +261,7 @@
 	</div>
 
 	{#if mode !== 'none'}
-		<div class="bg-card my-1 mr-1 flex min-w-0 flex-col gap-2 rounded-lg border p-2 shadow-card" style:margin-left="{Math.min(depth * 14 + 26, 56)}px">
+		<div class="bg-card my-1 mr-1 flex min-w-0 flex-col gap-2 rounded-lg border p-2 shadow-card" style:margin-left="{Math.min(depth * 14 + 18, 30)}px">
 			{#if mode === 'rename' || mode === 'sub'}
 				<form
 					class="flex min-w-0 flex-col gap-2"

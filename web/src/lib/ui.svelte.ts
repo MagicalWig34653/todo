@@ -1,11 +1,8 @@
-import type { Snippet } from 'svelte';
 import { KEYS, readJSON, writeJSON } from './localPrefs.js';
 
-/** Cross-component UI state: quick-add dialog, header toolbar slot, sidebar collapse, data change tick. */
+/** Cross-component UI state: quick-add dialog, sidebar collapse, data change tick. */
 class Ui {
 	quickAdd = $state(false);
-	/** Header toolbar (breadcrumb and actions) contributed by the current page. */
-	toolbar = $state.raw<Snippet | null>(null);
 	/** Desktop sidebar collapsed (device-local, `todo.sidebarCollapsed`). */
 	sidebarCollapsed = $state(readJSON<boolean>(KEYS.sidebar, false));
 	/** Bumped when something outside the open page created or changed tasks (quick add), so the page reloads. */

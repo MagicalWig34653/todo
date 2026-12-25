@@ -8,6 +8,7 @@ import type { BatchResponse } from './reviewBulk.js';
 import type { ReviewVariant } from './reviewVariants.js';
 import type { BrainAuditItem, BrainMandate } from './brainMandate.js';
 import type { PipelineStepName, PlanDecisionInput, RetryInput, TaskPipeline } from './pipeline.js';
+import { noteSending, noteWrite, withoutHandled } from './handled.js';
 import type { PipelineSettings, SettingsPatch } from './pipelineSettings.js';
 import type { ContinueInput, StartInput } from './pipelineExecution.js';
 import type { UpdateWebhook, WebhookDelivery, WebhookSettings } from './webhook.js';
@@ -121,12 +122,15 @@ export interface BoardColumn {
 	position: number;
 	version?: number | null;
 	tasks: Task[];
+	/** With `doneLimit`: all finished cards of the column, also those not sent. */
+	doneTotal?: number | null;
 }
 export interface BoardResponse {
 	projectID: string;
 	mode: 'status' | 'columns';
 	columns: BoardColumn[];
 	unassigned: Task[];
+	unassignedDoneTotal?: number | null;
 }
 export type ProjectMode = 'classic' | 'management';
 /** contracts/project-state.yaml */
@@ -668,9 +672,11 @@ export interface Passkey {
 	revokedAt?: string;
 }
 export interface Preferences {
-	version: 1;
+	version: 1 | 2;
+	/** Start page widgets in order; left out by writers that only change the appearance. */
+	dashboard?: { widgets: { id: string; visible: boolean; size: string }[] } | null;
 	appearance: {
-		colorScheme: 'system' | 'light' | 'dark';
+		colorScheme: 'system' | 'light' | 'cream' | 'dark';
 		accent: string;
 		accentCustomHex?: string | null;
 		glow: string;
@@ -795,6 +801,12 @@ export interface BrainChange {
 	/** End of the time to undo (round 3); absent on older servers. */
 	undo_until?: string;
 }
+/** The connection a review card is handed to; all a person with the role "edit" learns about it. */
+export interface HandoverConnection {
+	grantID: string;
+	name: string;
+}
+
 /** A connection as a participant of a project (`GET /v1/projects/{id}/connections`); its role is the owner's role. */
 export interface ProjectConnection {
 	grantID: string;
@@ -945,6 +957,7 @@ export interface WaitingDeploy {
 }
 
 export interface CommandSummary {
+	dashboard?: DashboardSummary | null;
 	running: number;
 	question: number;
 	review: number;
@@ -1065,6 +1078,28 @@ export interface CommandCenterParams {
 	updatesLimit?: number;
 	limit?: number;
 	offset?: number;
+	/** Adds `summary.dashboard` (start page numbers); days follow `timeZone`. */
+	dashboard?: boolean;
+	timeZone?: string;
+}
+export interface DashboardTask { taskID: string; title: string; projectID: string; projectName: string; dueAt?: string | null; overdue: boolean; inProgress: boolean }
+export interface DashboardProject { projectID: string; name: string; done: number; total: number; onSchedule: boolean; stale: boolean; daysLate?: number }
+export interface DashboardMilestone { milestoneID: string; projectID: string; projectName: string; title: string; dueAt: string; done: number; total: number; daysLeft: number }
+export interface DashboardSummary {
+	open: number;
+	inProgress: number;
+	done: number;
+	overdue: number;
+	nextOpen: DashboardTask[];
+	projects: DashboardProject[];
+	dueThisWeek: { total: number; tasks: DashboardTask[] };
+	nextMilestone?: DashboardMilestone | null;
+	/** Finished tasks per day, oldest first, today last; absent on older servers. */
+	donePerDay?: number[];
+	/** Per entry of `donePerDay`: finished after the due date. */
+	latePerDay?: number[];
+	/** Open tasks due on each coming day, tomorrow first. */
+	plannedPerDay?: number[];
 }
 export interface Question {
 	id: string;
@@ -1479,17 +1514,29 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 		if (method !== 'GET') {
 			shared.clear();
 			writes++;
-			return send<T>(method, path, body, bearer, extraHeaders, signal).finally(() => {
-				writes++;
-				shared.clear();
-			});
+			const refused = noteSending(method, path, body);
+			return send<T>(method, path, body, bearer, extraHeaders, signal)
+				.then(
+					(result) => {
+						noteWrite(method, path, body, result);
+						return result;
+					},
+					(error: unknown) => {
+						refused();
+						throw error;
+					}
+				)
+				.finally(() => {
+					writes++;
+					shared.clear();
+				});
 		}
-		if (bearer || extraHeaders || signal) return send<T>(method, path, body, bearer, extraHeaders, signal);
+		if (bearer || extraHeaders || signal) return send<T>(method, path, body, bearer, extraHeaders, signal).then(withoutHandled);
 		const hit = shared.get(path);
 		if (hit && hit.expires > Date.now()) {
 			hit.primed = false;
 			if (hit.expires !== Infinity) shared.delete(path);
-			return hit.promise.then((v) => copy(v as T));
+			return hit.promise.then((v) => withoutHandled(copy(v as T)));
 		}
 		const entry = { promise: undefined as unknown as Promise<unknown>, primed: priming, expires: Infinity };
 		entry.promise = freshRead<T>(path).finally(() => {
@@ -1499,7 +1546,7 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 		});
 		shared.set(path, entry);
 		if (priming) entry.promise.catch(() => shared.get(path) === entry && shared.delete(path));
-		return entry.promise as Promise<T>;
+		return (entry.promise as Promise<T>).then(withoutHandled);
 	}
 
 	async function send<T>(
@@ -1564,6 +1611,18 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 			priming = true;
 			try {
 				for (const read of reads) read().catch(() => undefined);
+			} finally {
+				priming = false;
+			}
+		},
+		/**
+		 * A read two parts of one screen need one after the other: the next caller within `PRIME_TTL_MS` takes this answer
+		 * instead of asking again. A write drops it. For lists that a later, separate action should read fresh.
+		 */
+		shareNext: <T>(read: () => Promise<T>): Promise<T> => {
+			priming = true;
+			try {
+				return read();
 			} finally {
 				priming = false;
 			}
@@ -1732,19 +1791,33 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 		feed: (params: { projectID?: string; before?: string | null; limit?: number } = {}) =>
 			request<FeedPage>('GET', `/activity${query({ projectID: params.projectID, before: params.before, limit: params.limit })}`),
 
-		listTasks: (projectID?: string, includeLabels = false) =>
-			request<Task[]>('GET', `/tasks${query({ projectID, includeLabels: includeLabels ? 'true' : undefined })}`),
+		/** `compact`: without descriptions, with `excerpt` their first 200 characters; `doneLimit`: of the finished cards only the last changed ones (openapi 0.3.0, ignored by older servers). */
+		listTasks: (projectID?: string, includeLabels = false, lean: { compact?: boolean; excerpt?: boolean; doneLimit?: number } = {}) =>
+			request<Task[]>('GET', `/tasks${query({ projectID, includeLabels: includeLabels ? 'true' : undefined, compact: lean.compact ? 'true' : undefined, excerpt: lean.excerpt ? 'true' : undefined, doneLimit: lean.doneLimit })}`),
 		createTask: (projectID: string, title: string, extra: { description?: string; columnID?: string | null } = {}) =>
 			request<Task>('POST', '/tasks', { projectID, title, ...extra }),
 		updateTask: (
 			t: Task,
 			/** `projectID` moves the card; `withSubtasks` takes its subtasks along (contracts/openapi.yaml). */
 			changes: Partial<Pick<Task, 'title' | 'description' | 'status' | 'projectID'>> & { withSubtasks?: boolean }
-		) => request<Task>('PATCH', `/tasks/${t.id}`, { version: t.version, ...changes }),
+		) => {
+			const write = (version: number) => request<Task>('PATCH', `/tasks/${t.id}`, { version, ...changes });
+			return write(t.version).catch(async (e: unknown) => {
+				// The card on screen may be the last state seen (card 2ECC9F8C): older version, edited fields untouched.
+				// Typed text only: a move or a status change on an outdated card stays a conflict the person sees.
+				const typed = Object.keys(changes).every((k) => k === 'title' || k === 'description');
+				if (!typed || !(e instanceof ApiError && e.isConflict)) throw e;
+				const current = (await request<TaskContext>('GET', `/tasks/${t.id}/context`)).task;
+				const untouched = (Object.keys(changes) as ('title' | 'description')[]).every((k) => (current[k] ?? null) === (t[k] ?? null));
+				if (!untouched) throw e;
+				return write(current.version);
+			});
+		},
 		deleteTask: (id: string) => request<void>('DELETE', `/tasks/${id}`),
 
 		// Project columns and board (contracts/project-columns.yaml)
-		projectBoard: (projectID: string) => request<BoardResponse>('GET', `/projects/${projectID}/board`),
+		/** Without descriptions: board cards show none, the card itself loads its own. */
+		projectBoard: (projectID: string, doneLimit?: number) => request<BoardResponse>('GET', `/projects/${projectID}/board${query({ compact: 'true', doneLimit })}`),
 		createColumn: (projectID: string, body: { name: string; color?: string; isDone?: boolean; index?: number }) =>
 			request<ProjectColumn>('POST', `/projects/${projectID}/columns`, body),
 		applyColumnTemplate: (projectID: string, source: string) =>
@@ -1887,6 +1960,10 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 		removeTeamMember: (teamID: string, userID: string) =>
 			request<void>('DELETE', `/teams/${teamID}/members/${userID}`),
 		acceptTeam: (teamID: string) => request<void>('POST', `/teams/${teamID}/accept`, {}),
+		/** Profile pictures (docs/PROFILBILD-API.md): versions of everyone with a picture this account may see. */
+		listAvatars: () => request<{ avatars: Record<string, string> }>('GET', '/avatars'),
+		setAvatar: (data: string) => request<{ version: string }>('PUT', '/me/avatar', { data }),
+		removeAvatar: () => request<void>('DELETE', '/me/avatar'),
 		listGrants: (projectID: string) => request<ProjectGrant[]>('GET', `/projects/${projectID}/grants`),
 		putGrant: (projectID: string, principalType: PrincipalType, principalID: string, role: Role) =>
 			request<ProjectGrant>('PUT', `/projects/${projectID}/grants`, { principalType, principalID, role }),
@@ -1925,6 +2002,8 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 		setAttachmentSuperseded: (id: string, superseded: boolean) =>
 			request<Attachment>('POST', `/attachments/${id}/superseded`, { superseded }),
 		attachmentPreviewURL: (id: string) => `${base}/attachments/${id}/preview`,
+		/** The server's small JPEG for tiles (card 0192C7E4); an older server ignores the query and sends the original. */
+		attachmentThumbURL: (id: string) => `${base}/attachments/${id}/preview?size=small`,
 		attachmentViewURL: (id: string) => `${base}/attachments/${id}/view`,
 		attachmentDownloadURL: (id: string) => `${base}/attachments/${id}/download`,
 
@@ -1956,7 +2035,9 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 					laneLimit: p.laneLimit,
 					updatesLimit: p.updatesLimit,
 					limit: p.limit,
-					offset: p.offset
+					offset: p.offset,
+					dashboard: p.dashboard ? 'true' : undefined,
+					timeZone: p.timeZone
 				})}`
 			),
 		listQuestions: (p: { projectID?: string; state?: 'open' | 'answered' | 'all'; includeSubprojects?: boolean; limit?: number } = {}) =>
@@ -2060,6 +2141,7 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 		renameOAuthGrant: (id: string, name: string) => request<OAuthGrant>('PATCH', `/oauth/grants/${id}`, { name }),
 		/** Connections that reach a project (needs manage); the role is capped by the connection's owner. */
 		listProjectConnections: (projectID: string) => request<ProjectConnection[]>('GET', `/projects/${projectID}/connections`),
+		getHandoverConnection: (projectID: string) => request<{ connection?: HandoverConnection | null }>('GET', `/projects/${projectID}/handover-connection`),
 		addProjectConnection: (projectID: string, grantID: string) => request<ProjectConnection[]>('PUT', `/projects/${projectID}/connections`, { grantID }),
 		removeProjectConnection: (projectID: string, grantID: string) => request<void>('DELETE', `/projects/${projectID}/connections/${grantID}`),
 		/** Notice "connection wanted a project": allow adds the project to the connection, ignore silences the notice. */

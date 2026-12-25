@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { branchPullable, fetchToBranch, pickAgentConnection, reviewCardDraft, type BranchApi } from '../src/lib/deployBranch.js';
+import { deDeploy } from '../src/lib/i18n/de-deploy.js';
+import { branchPullable, fetchToBranch, reviewCardDraft, type BranchApi } from '../src/lib/deployBranch.js';
 import type { CompareFile } from '../src/lib/deploy.js';
 
 /** Card D784060E: server changes go into a branch (pull request); an optional review card follows. */
@@ -50,7 +51,7 @@ describe('fetching into a branch', () => {
 	const make = (over: Partial<BranchApi> = {}): BranchApi => ({
 		deployPullRequest: vi.fn(async () => okPr),
 		createTask: vi.fn(async () => ({ id: 'card-1' })),
-		listProjectConnections: vi.fn(async () => []),
+		getHandoverConnection: vi.fn(async () => ({})),
 		setTaskConnection: vi.fn(async () => ({})),
 		...over
 	});
@@ -116,32 +117,20 @@ describe('fetching into a branch', () => {
 
 /** The review card goes to the agent connection of the project (card D784060E, DoD 2). */
 describe('the agent connection of the project', () => {
-	const conn = (grantID: string, name: string, scopes: string[], lastUsedAt?: string) => ({
-		grantID, name, clientName: name, ownerID: 'u1', ownerName: 'Lino', isOwn: true, role: 'manage' as const, scopes, lastUsedAt
-	});
-	const brain = conn('g-brain', 'Claude Code (Brain)', ['projects:read', 'tasks:read', 'tasks:write'], '2026-12-04T06:00:00Z');
-	const old = conn('g-old', 'Codex', ['projects:read', 'tasks:read', 'tasks:write'], '2026-11-20T06:00:00Z');
-	const reader = conn('g-read', 'Nur lesen', ['projects:read', 'tasks:read'], '2026-12-04T07:00:00Z');
+	const brain = { grantID: 'g-brain', name: 'Claude Code (Brain)' };
 	const okPr = { ok: true, branch: 'server/beispiel-test-2026-12-04', pullRequest: { number: 7, url: 'https://github.com/acme/beispiel/pull/7' } };
-	const make = (connections: unknown[], over: Partial<BranchApi> = {}): BranchApi => ({
+	const make = (connection: typeof brain | null, over: Partial<BranchApi> = {}): BranchApi => ({
 		deployPullRequest: vi.fn(async () => okPr),
 		createTask: vi.fn(async () => ({ id: 'card-9' })),
-		listProjectConnections: vi.fn(async () => connections as never),
+		getHandoverConnection: vi.fn(async () => ({ connection })),
 		setTaskConnection: vi.fn(async () => ({})),
 		...over
 	});
 
-	it('picks the most recently used connection that may work on cards', () => {
-		expect(pickAgentConnection([old, reader, brain])?.grantID).toBe('g-brain');
-		expect(pickAgentConnection([reader])).toBeNull();
-		expect(pickAgentConnection([])).toBeNull();
-		expect(pickAgentConnection([conn('g-new', 'Neu', ['tasks:write']), old])?.grantID).toBe('g-old');
-	});
-
 	it('hands the card to that connection and names it in the card and the result', async () => {
-		const api = make([old, brain]);
+		const api = make(brain);
 		const r = await fetchToBranch(api, { target, repository: 'acme/beispiel', paths: ['about.php'], reviewCard: true });
-		expect(api.listProjectConnections).toHaveBeenCalledWith('p1');
+		expect(api.getHandoverConnection).toHaveBeenCalledWith('p1');
 		expect(api.setTaskConnection).toHaveBeenCalledWith('card-9', 'g-brain');
 		const [, , extra] = (api.createTask as ReturnType<typeof vi.fn>).mock.calls[0];
 		expect(extra.description).toContain('Zum Prüfen an die Verbindung „Claude Code (Brain)“');
@@ -149,15 +138,22 @@ describe('the agent connection of the project', () => {
 	});
 
 	it('keeps the card open for any agent when the project has no connection that may work on cards', async () => {
-		const api = make([reader]);
+		const api = make(null);
 		const r = await fetchToBranch(api, { target, repository: 'acme/beispiel', paths: ['about.php'], reviewCard: true });
 		expect(api.setTaskConnection).not.toHaveBeenCalled();
 		expect(r).toMatchObject({ ok: true, card: { id: 'card-9' }, noConnection: true });
 		expect(r.connection).toBeUndefined();
 	});
 
+	// Card E2B2427B: after fetching, the result names the next step, not how to set up agents.
+	it('tells the person without a connection what to do next, without setup advice', () => {
+		const text = deDeploy['deploy.branch.cardNoConnection'];
+		expect(text).toBe('Die Prüfkarte bleibt offen. Nächster Schritt: den Pull Request prüfen und bei GitHub zusammenführen.');
+		expect(text).not.toMatch(/Agent|Claude|Verbundene Apps|Einrichten/);
+	});
+
 	it('keeps card and pull request when handing it over fails, and says so', async () => {
-		const api = make([brain], { setTaskConnection: vi.fn(async () => { throw new Error('400'); }) });
+		const api = make(brain, { setTaskConnection: vi.fn(async () => { throw new Error('400'); }) });
 		const r = await fetchToBranch(api, { target, repository: 'acme/beispiel', paths: ['about.php'], reviewCard: true });
 		expect(r).toMatchObject({ ok: true, card: { id: 'card-9' }, connectionFailed: true });
 		expect(r.connection).toBeUndefined();
@@ -165,11 +161,28 @@ describe('the agent connection of the project', () => {
 		expect(r.retryConnection).toEqual({ grantID: brain.grantID, name: brain.name });
 	});
 
-	it('asks for no connection with the switch off', async () => {
-		const api = make([brain]);
-		await fetchToBranch(api, { target, repository: 'acme/beispiel', paths: ['about.php'], reviewCard: false });
-		expect(api.listProjectConnections).not.toHaveBeenCalled();
+	// Card D1F44114: a refused or failed question is not the answer "there is none".
+	it('never claims there is no connection when the server could not be asked', async () => {
+		const api = make(brain, { getHandoverConnection: vi.fn(async () => { throw new Error('403'); }) });
+		const r = await fetchToBranch(api, { target, repository: 'acme/beispiel', paths: ['about.php'], reviewCard: true });
+		expect(r.noConnection).toBeUndefined();
+		expect(r).toMatchObject({ ok: true, card: { id: 'card-9' }, connectionFailed: true });
 		expect(api.setTaskConnection).not.toHaveBeenCalled();
+	});
+
+	it('asks for no connection with the switch off', async () => {
+		const api = make(brain);
+		await fetchToBranch(api, { target, repository: 'acme/beispiel', paths: ['about.php'], reviewCard: false });
+		expect(api.getHandoverConnection).not.toHaveBeenCalled();
+		expect(api.setTaskConnection).not.toHaveBeenCalled();
+	});
+});
+
+// Card D1F44114: no screen lets a person choose a connection on a card, so no message may send them there.
+describe('when the second try fails too', () => {
+	it('names only a way that exists', () => {
+		expect(deDeploy['deploy.branch.retryFailed']).not.toContain('Zuständig');
+		expect(deDeploy['deploy.branch.retryFailed']).toContain('ein Agent kann sie selbst übernehmen');
 	});
 });
 
@@ -187,7 +200,7 @@ describe('no credentials in card, branch or log', () => {
 		const api: BranchApi = {
 			deployPullRequest: vi.fn(async () => ({ ok: true, branch: 'server/beispiel-test-2026-12-04', pullRequest: { number: 7, url: 'https://github.com/acme/beispiel/pull/7' } })),
 			createTask: vi.fn(async () => ({ id: 'card-9' })),
-			listProjectConnections: vi.fn(async () => [{ grantID: 'g1', name: 'Agent', clientName: 'Agent', ownerID: 'u', ownerName: 'L', isOwn: true, role: 'manage', scopes: ['tasks:write'], lastUsedAt: '2026-12-04T06:00:00Z' }] as never),
+			getHandoverConnection: vi.fn(async () => ({ connection: { grantID: 'g1', name: 'Agent' } })),
 			setTaskConnection: vi.fn(async () => ({}))
 		};
 		const r = await fetchToBranch(api, { target: secretTarget, repository: 'acme/beispiel', paths: ['about.php'], reviewCard: true });

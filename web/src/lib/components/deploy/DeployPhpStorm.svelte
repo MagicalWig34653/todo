@@ -3,6 +3,7 @@
 	import { t } from '#lib/i18n/index.js';
 	import { deployErrorText, phpStormAdded, type DeployPhpStormResult, type DeployTarget } from '#lib/deploy.js';
 	import { Button, buttonVariants } from '#lib/components/ui/button/index.js';
+	import { Input } from '#lib/components/ui/input/index.js';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
 	import { Select } from '#lib/components/ui/select/index.js';
 	import { Textarea } from '#lib/components/ui/textarea/index.js';
@@ -28,7 +29,7 @@
 	let takeBase = $state(false);
 	const added = $derived(result ? phpStormAdded(target, result) : []);
 	const fid = (name: string) => `deploy-ps-${name}`;
-	const heading = 'text-muted-foreground text-xs font-semibold tracking-wide uppercase';
+	const heading = 'label-mono';
 
 	async function preview(next: { xml: string } | { fromRepository: true }, server?: string) {
 		if (busy) return;
@@ -58,14 +59,14 @@
 	const mappingText = (m: { local: string; remote: string }) => `${m.local || t('deploy.phpstorm.root')} → ${m.remote || t('deploy.phpstorm.base')}`;
 </script>
 
-<section class="bg-muted/40 flex min-w-0 flex-col gap-3 rounded-xl border p-3" data-testid="deploy-phpstorm" aria-labelledby={fid('title')}>
+<section class="surface-well flex min-w-0 flex-col gap-3 rounded-2xl p-3" data-testid="deploy-phpstorm" aria-labelledby={fid('title')}>
 	<h4 class="flex items-center gap-2 text-sm font-semibold" id={fid('title')}><FileCode class="size-4 shrink-0" aria-hidden="true" />{t('deploy.phpstorm.title')}</h4>
 	<p class="text-muted-foreground text-xs">{t('deploy.phpstorm.intro')}</p>
 	<div class="flex flex-wrap items-center gap-2">
 		<Button type="button" size="sm" variant="outline" class="max-sm:w-full aria-disabled:opacity-60" aria-disabled={busy} data-testid="deploy-phpstorm-repository" onclick={() => void preview({ fromRepository: true })}>{t('deploy.phpstorm.repository')}</Button>
 		<label class="{buttonVariants({ variant: 'outline', size: 'sm' })} focus-within:ring-ring cursor-pointer focus-within:ring-2 max-sm:w-full">
 			{t('deploy.phpstorm.file')}
-			<input type="file" accept=".xml,application/xml,text/xml" class="sr-only" onchange={(e) => void readFile(e)} />
+			<Input type="file" accept=".xml,application/xml,text/xml" class="sr-only h-px! w-px!" onchange={(e: Event) => void readFile(e)} />
 		</label>
 	</div>
 	<div class="flex min-w-0 flex-col gap-1">

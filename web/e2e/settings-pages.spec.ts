@@ -2,6 +2,7 @@ import { expect, test, type Page, type Request } from './support/systemprotokoll
 import { connect } from './support/oauth';
 import { signedInPage } from './support/session';
 import { waitForStableVisuals } from './support/visuals';
+import { inProjectMenu } from './support/project';
 
 // UX step 6 (card CA6A7FE4): ten settings pages, "Agenten-Zugriff", old addresses jump to their section.
 // Needs a fresh backend database: scripts/web-check.sh settings-pages
@@ -107,6 +108,7 @@ test('a section never repeats its own heading', async () => {
 		await page.goto(`/settings/${slug}`);
 		await expect(page.getByTestId('settings-content').locator('[data-testid^="settings-section-"]').first()).toBeVisible();
 		await expect(page.getByText(/^Wird geladen/)).toHaveCount(0, { timeout: 15_000 });
+		await expect(page.locator('[data-slot="card"][aria-busy="true"]')).toHaveCount(0, { timeout: 15_000 });
 		await waitForStableVisuals(page);
 		const twice = await page.evaluate(() =>
 			[...document.querySelectorAll('[data-section]')].flatMap((s) => {
@@ -157,8 +159,12 @@ test('phone: an account row keeps the name whole and shows its action as a butto
 	const id = (await row.locator('code').boundingBox())!;
 	expect(id.height, 'the account ID takes at most two lines').toBeLessThan(40);
 	const toggle = row.locator('[data-testid^="admin-toggle-"]');
-	await expect(toggle).toHaveClass(/border-border/);
+	await expect(toggle).toHaveClass(/surface-key/);
 	await page.setViewportSize({ width: 1280, height: 800 });
+	// On the computer the actions move below rather than squeezing the name and the ID.
+	for (const code of await page.locator('li[data-testid^="admin-account-"] code').all()) {
+		expect((await code.boundingBox())!.height, 'the account ID takes at most two lines').toBeLessThan(40);
+	}
 });
 
 test('a mandate without any project left says so and offers the next step', async () => {
@@ -175,7 +181,7 @@ test('a mandate without any project left says so and offers the next step', asyn
 	await expect(row.getByTestId('bm-scope-empty')).toContainText('Schalter');
 	await expect(row.getByTestId('bm-edit')).toBeVisible();
 	await expect(row.getByTestId('oauth-projects')).toHaveText('Projekte: keine');
-	await row.getByRole('switch').click();
+	await row.getByTestId('bm-switch').click();
 	await row.getByTestId('bm-revoke-go').click();
 	await expect(row.getByTestId('bm-scope-empty')).toHaveCount(0);
 });
@@ -184,7 +190,7 @@ test('a failed mandate save is reported in the row it belongs to', async () => {
 	await page.route('**/v1/settings/brain-mandate', (route) => (route.request().method() === 'PUT' ? route.fulfill({ status: 500, body: '' }) : route.continue()));
 	await page.goto('/settings/agent-access');
 	const row = rowOf('Claude Code (MacBook)').first();
-	await row.getByRole('switch').click();
+	await row.getByTestId('bm-switch').click();
 	await row.getByTestId('bm-project-list').getByRole('checkbox', { name: 'Gartenhaus' }).check();
 	await row.getByTestId('bm-save').click();
 	await expect(row.getByTestId('bm-error')).toBeVisible();
@@ -197,7 +203,7 @@ test('a late project preview does not reach another connection\'s form', async (
 	await page.goto('/settings/agent-access');
 	const first = rowOf('Claude Code (MacBook)').first();
 	const firstPreview = page.waitForResponse((r) => r.url().endsWith('/project-selection/preview'));
-	await first.getByRole('switch').click();
+	await first.getByTestId('bm-switch').click();
 	await expect(first.getByTestId('bm-project-list')).toBeVisible();
 	await (await firstPreview).finished();
 	let release = () => {};
@@ -217,7 +223,7 @@ test('a late project preview does not reach another connection\'s form', async (
 	await expect.poll(() => hold).toBe(false);
 	const second = rowOf('Codex (Zweit)').first();
 	const secondPreview = page.waitForResponse((r) => r.url().endsWith('/project-selection/preview'));
-	await second.getByRole('switch').click();
+	await second.getByTestId('bm-switch').click();
 	await expect(second.getByTestId('bm-form')).toBeVisible();
 	await (await secondPreview).finished();
 	release();
@@ -368,7 +374,7 @@ test('connections: loading is named, a failed load offers to try again', async (
 	});
 	await page.goto('/settings/agent-access');
 	const apps = section('verbindungen');
-	await expect(apps.getByTestId('oauth-loading')).toHaveText('Wird geladen …');
+	await expect(apps.getByTestId('oauth-loading')).toHaveAttribute('aria-busy', 'true');
 	await expect(apps).not.toContainText('Keine Anwendung verbunden');
 	await expect(apps.getByTestId('oauth-load-error')).toContainText('Die Verbindungen konnten nicht geladen werden.');
 	await expect(apps).not.toContainText('Keine Anwendung verbunden');
@@ -383,7 +389,7 @@ test('connections: loading is named, a failed load offers to try again', async (
 
 test('pictures', async ({ browser }) => {
 	test.skip(!SHOTS, 'set SETTINGS_PAGES_SHOTS');
-	test.setTimeout(900_000);
+	test.setTimeout(1_200_000);
 	const api = async <T>(method: 'post' | 'put' | 'delete' | 'get', url: string, data?: unknown): Promise<T> => {
 		const r = await page.request[method](url, { headers: { 'Content-Type': 'application/json' }, ...(data ? { data } : {}) });
 		expect(r.ok(), `${url}: ${await r.text()}`).toBeTruthy();
@@ -401,8 +407,13 @@ test('pictures', async ({ browser }) => {
 	await api('delete', `/v1/projects/${gone}`);
 	const token = (await api<{ token: string }>('post', '/v1/invitations', {})).token;
 	const other = await signedInPage(browser, 'Ben Benutzer', token);
+	// A team and a shared project, so that Teams, access and the share dialog have rows to show.
+	const ben = (await (await other.request.get('/v1/me')).json()) as { id: string };
+	const team = (await api<{ id: string }>('post', '/v1/teams', { name: 'Bauteam' })).id;
+	await api('put', `/v1/projects/${projectID}/grants`, { principalType: 'team', principalID: team, role: 'edit' });
+	await api('put', `/v1/projects/${projectID}/grants`, { principalType: 'person', principalID: ben.id, role: 'read' });
 
-	for (const [width, height, device] of [[1280, 800, 'computer'], [390, 844, 'handy']] as const) {
+	for (const [width, height, device] of [[1280, 800, 'computer'], [820, 1180, 'tablet'], [390, 844, 'handy']] as const) {
 		for (const scheme of ['light', 'dark'] as const) {
 			const look = `${device}-${scheme === 'light' ? 'hell' : 'dunkel'}`;
 			for (const p of [page, other]) {
@@ -413,7 +424,7 @@ test('pictures', async ({ browser }) => {
 			const picture = async (what: string, view: string, check: string, from: Page = page, address?: string) => {
 				const png = (await from.screenshot()).toString('base64');
 				const frame = await (await browser.newContext({ viewport: { width, height: 200 } })).newPage();
-				const lines = [`${view} · ${device === 'handy' ? 'Handy 390 px' : 'Computer 1280 px'} · ${scheme === 'light' ? 'hell' : 'dunkel'}`, `Hier prüfen: ${check}`, ...(address ? [address] : [])];
+				const lines = [`${view} · ${{ computer: 'Computer 1280 px', tablet: 'Tablet 820 px', handy: 'Handy 390 px' }[device]} · ${scheme === 'light' ? 'hell' : 'dunkel'}`, `Hier prüfen: ${check}`, ...(address ? [address] : [])];
 				await frame.setContent(`<body style="margin:0"><div style="font:14px/1.4 system-ui;background:#fde68a;color:#111;padding:8px 12px">${lines.map((l, i) => `<div style="font-weight:${i === 1 ? 700 : 400}">${l}</div>`).join('')}</div><img style="display:block;width:${width}px" src="data:image/png;base64,${png}"></body>`);
 				await frame.locator('img').evaluate((i: HTMLImageElement) => i.decode());
 				await frame.screenshot({ path: `${SHOTS}/${what}-${look}.png`, fullPage: true });
@@ -421,9 +432,10 @@ test('pictures', async ({ browser }) => {
 			};
 			/** Pictures show content, so wait until no section is loading any more. */
 			const settled = async (p: Page = page) => {
-				await expect(p.getByTestId('settings-content')).toBeVisible();
+				await expect(p.getByTestId('settings-hub')).toBeVisible();
 				await waitForStableVisuals(p);
 				await expect(p.getByText(/^Wird geladen/)).toHaveCount(0, { timeout: 15_000 });
+				await expect(p.locator('[data-slot="card"][aria-busy="true"]')).toHaveCount(0, { timeout: 15_000 });
 				await waitForStableVisuals(p);
 			};
 			const open = async (url: string, p: Page = page) => {
@@ -450,7 +462,7 @@ test('pictures', async ({ browser }) => {
 			await open('/settings/agent-access');
 			await row('Codex (Laptop)').getByTestId('bm-switch').click();
 			// The whole row must fit: connection name, switch, project choice and the button that really switches on.
-			await page.setViewportSize({ width, height: device === 'handy' ? 1700 : 1100 });
+			await page.setViewportSize({ width, height: device === 'handy' ? 1800 : 1300 });
 			await toTop(row('Codex (Laptop)'));
 			const inView = async (target: ReturnType<typeof row>) => {
 				const box = await target.boundingBox();
@@ -487,19 +499,28 @@ test('pictures', async ({ browser }) => {
 			await picture('alte-adresse', 'Altes Lesezeichen geöffnet', 'der Abschnitt „Webhook“ steht oben.', page, `Aufgerufen: /settings/webhook → Adresse danach: ${new URL(page.url()).pathname}${new URL(page.url()).hash}`);
 
 			for (const [slug, view, check] of [
-				['account', 'Konto', 'jede Überschrift nur einmal.'],
-				['sign-in', 'Anmeldung', 'jede Überschrift nur einmal.'],
-				['appearance', 'Darstellung & Mitteilungen', 'jede Überschrift nur einmal, eine Erklärung je Karte.'],
-				['teams', 'Teams & Freigaben', 'keine doppelte Teamliste.'],
-				['help', 'Hilfe', 'Abschnitte untereinander.'],
-				['admin-accounts', 'Verwaltung › Konten', 'Name ganz lesbar, Kennung höchstens zwei Zeilen, Aktionen als Knöpfe.'],
-				['admin-server', 'Verwaltung › Server', 'jede Überschrift nur einmal.'],
-				['admin-delivery', 'Verwaltung › Zustellung', 'jede Überschrift nur einmal.'],
-				['admin-rules', 'Verwaltung › Regeln', 'jede Überschrift nur einmal.']
+				['account', 'Konto', 'Karten, Felder und Knöpfe wie in der Vorlage.'],
+				['sign-in', 'Anmeldung', 'Passkeys und Sitzungen als Zeilen in Karten, Knöpfe als Tasten.'],
+				['appearance', 'Darstellung & Mitteilungen', 'Karten im neuen Stil; die Auswahlleisten folgen später.'],
+				['teams', 'Teams & Freigaben', 'Teams als Tasten, Zugriff in Karten.'],
+				['help', 'Hilfe', 'Abschnitte als Karten.'],
+				['admin-accounts', 'Verwaltung › Konten', 'Konten als Zeilen, Aktionen als Tasten, Namen gut lesbar.'],
+				['admin-server', 'Verwaltung › Server', 'Felder eingelassen, Hauptknopf dunkel bzw. hell.'],
+				['admin-delivery', 'Verwaltung › Zustellung', 'Felder eingelassen, Hauptknopf dunkel bzw. hell.'],
+				['admin-rules', 'Verwaltung › Regeln', 'Felder und Häkchen im neuen Stil.']
 			]) {
 				await open(`/settings/${slug}`);
 				await picture(slug, view, check);
 			}
+			await open('/settings/teams');
+			await section('teams').getByTestId('team-item').filter({ hasText: 'Bauteam' }).click();
+			await settled();
+			await picture('team', 'Teams & Freigaben, Team gewählt', 'gewähltes Team als gefüllte Taste, Mitglieder in eingelassenen Zeilen.');
+			await page.goto(`/project/${projectID}`);
+			await (await inProjectMenu(page, 'share-open')).click();
+			await expect(page.getByTestId('share-dialog').getByTestId('grant').first()).toBeVisible();
+			await waitForStableVisuals(page);
+			await picture('freigeben', 'Projekt › Freigeben', 'Personen, Hinzufügen-Feld und Rollen im neuen Stil.');
 			await open('/settings/account#sessions');
 			await picture('abmelden', 'Konto › Sitzungen', '„Abmelden“ steht auf der Seite Konto.');
 
@@ -518,7 +539,7 @@ test('pictures', async ({ browser }) => {
 			await page.goto('/tasks');
 			await page.goto('/settings/agent-access');
 			await expect(section('verbindungen').getByTestId('oauth-loading')).toBeVisible();
-			await picture('laden', 'Agenten-Zugriff, Verbindungen laden', '„Wird geladen …“ statt „Keine Anwendung verbunden“.');
+			await picture('laden', 'Agenten-Zugriff, Verbindungen laden', 'Platzhalter-Karte statt „Keine Anwendung verbunden“.');
 			await expect(section('verbindungen').getByTestId('oauth-load-error')).toBeVisible({ timeout: 15_000 });
 			await waitForStableVisuals(page);
 			await picture('fehler', 'Agenten-Zugriff, Laden fehlgeschlagen', 'Meldung mit „Erneut versuchen“.');

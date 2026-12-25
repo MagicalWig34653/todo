@@ -1,9 +1,11 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { Button } from '#lib/components/ui/button/index.js';
 	import { api } from '#lib/api.js';
 	import { describeError } from '#lib/errors.js';
 	import { t } from '#lib/i18n/index.js';
 	import { fragmentParam } from '#lib/notify.js';
+	import AuthNote from '#lib/components/app/AuthNote.svelte';
 	import AuthShell from '#lib/components/app/AuthShell.svelte';
 
 	let phase = $state<'working' | 'done' | 'missing' | 'error'>('working');
@@ -28,11 +30,11 @@
 </script>
 
 <AuthShell title={t('confirmEmail.title')} testid="confirm-email">
-	<div aria-live="polite">
-		{#if phase === 'working'}<p class="text-sm">{t('confirmEmail.working')}</p>{/if}
-		{#if phase === 'done'}<p role="status" class="text-sm" data-testid="confirm-email-done">{t('confirmEmail.done')}</p>{/if}
-		{#if phase === 'missing'}<p role="alert" class="text-destructive text-sm">{t('confirmEmail.missing')}</p>{/if}
-		{#if phase === 'error'}<p role="alert" class="text-destructive text-sm" data-testid="confirm-email-error">{error}</p>{/if}
+	<div aria-live="polite" data-testid="auth-status">
+		{#if phase === 'working'}<AuthNote tone="waiting" class="busy-pending">{t('confirmEmail.working')}</AuthNote>{/if}
+		{#if phase === 'done'}<AuthNote tone="ok" role="status" data-testid="confirm-email-done">{t('confirmEmail.done')}</AuthNote>{/if}
+		{#if phase === 'missing'}<AuthNote tone="error" role="alert">{t('confirmEmail.missing')}</AuthNote>{/if}
+		{#if phase === 'error'}<AuthNote tone="error" role="alert" data-testid="confirm-email-error">{error}</AuthNote>{/if}
 	</div>
-	<a class="text-muted-foreground text-sm underline" href="/">{t('confirmEmail.toApp')}</a>
+	<Button variant="outline" href="/">{t('confirmEmail.toApp')}</Button>
 </AuthShell>

@@ -1,6 +1,13 @@
 import type { Page, PlanningTask, Recurrence, Task, TaskStatus } from './api.js';
 import { extrasPayload, NO_EXTRAS, type RecurrenceExtras } from './recurrence.js';
 
+/** When a read started and how many own changes had been sent by then. */
+export type ReadStamp = { at: number; writes: number };
+/** Reads started this close together belong to one round (page opened, live hint). */
+const SAME_ROUND_MS = 500;
+/** The planning list read at `list` already covers the cards asked for at `cards`: no second read is needed. */
+export const sameRound = (list: ReadStamp, cards: ReadStamp): boolean => cards.writes <= list.writes && cards.at - list.at < SAME_ROUND_MS;
+
 export const STATUSES: TaskStatus[] = ['open', 'in_progress', 'in_review', 'done'];
 export const PRIORITIES = [0, 1, 2, 3] as const;
 
@@ -121,5 +128,5 @@ export function priorityTag(priority: number): 'P1' | 'P2' | 'P3' | 'P4' {
 }
 /** Tailwind text colour class for a flag of the given stored priority. */
 export function priorityTone(priority: number): string {
-	return priority >= 3 ? 'text-destructive' : priority === 2 ? 'text-warning' : priority === 1 ? 'text-ui-accent' : 'text-muted-foreground';
+	return priority >= 3 ? 'text-destructive' : priority === 2 ? 'text-warning' : 'text-muted-foreground';
 }

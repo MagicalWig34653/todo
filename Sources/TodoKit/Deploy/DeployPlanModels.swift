@@ -7,13 +7,17 @@ import Vapor
 // ADR 0044/0045, contracts/deploy.yaml: uploads to deploy targets. Tables, limits and the sealed file contents.
 
 enum DeployUploadLimits {
-    /// Files one plan may write or delete.
+    /// Files one pass of a run writes or deletes (card 95F4A4B2); a longer plan runs in several passes.
     static let maxFiles = 500
+    /// Files one plan may write or delete.
+    static let maxPlanFiles = 5000
     static let maxFile = 8 * 1024 * 1024
     /// Uploaded content of one plan.
     static let maxContent = 16 * 1024 * 1024
-    /// Server files one run may have to back up.
+    /// Server files one pass may have to back up; no single file is larger.
     static let maxBackup = 64 * 1024 * 1024
+    /// Server files one run may have to back up: what one plan reads from a server.
+    static let maxPlanBackup = DeployLimits.maxReadTotal
     /// Plans of a target that never ran (rejected, expired, stopped before writing) kept for the history.
     static let keptClosed = 20
     /// Plans a process reads from servers at the same time (each holds up to `DeployLimits.maxReadTotal` in memory).
@@ -104,6 +108,8 @@ struct DeployPlanData: Codable, Sendable {
     var baseRun: Int
     var taskIDs: [UUID]
     var written: [String] = []
+    /// Server paths uploaded only in sections: no commit holds what the server got, so their run is no start of a pull request.
+    var partialPaths: [String]? = nil
     /// Card A6B8A6E0: the step a failed run stopped at (`login`, `read`, `backup`, `write`, `verify`) and, for a refused write, the
     /// folder (`""` = base path).
     var healthStatus: Int? = nil

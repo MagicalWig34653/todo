@@ -3,6 +3,7 @@
 	import type { Assignee } from '#lib/api.js';
 	import { activeTrigger, applyPick, cardToken, filterCards, filterPeople, userToken } from '#lib/chatRefs.js';
 	import { t } from '#lib/i18n/index.js';
+	import { Button } from '#lib/components/ui/button/index.js';
 	import ChatField from '../card/ChatField.svelte';
 
 	interface Props {
@@ -102,20 +103,20 @@
 			id={listID}
 			role="listbox"
 			aria-label={trigger?.kind === 'card' ? t('chat.pick.card') : t('chat.pick.person')}
-			class="bg-popover text-popover-foreground absolute bottom-full left-0 z-10 mb-1 max-h-56 w-full max-w-sm overflow-auto rounded-xl border p-1 shadow-md"
+			class="surface-module text-popover-foreground absolute bottom-full left-0 z-10 mb-1 max-h-56 w-full max-w-sm overflow-auto rounded-xl p-1"
 			data-testid="chat-picker"
 		>
 			{#each options as o, i (o.id)}
 				<li id="{listID}-{i}" role="option" aria-selected={i === active}>
-					<button
-						type="button"
-						tabindex="-1"
-						class={['flex min-h-9 w-full items-center rounded-lg px-2 text-left text-sm', i === active ? 'bg-muted' : 'hover:bg-muted/60']}
-						onmousedown={(e) => e.preventDefault()}
+					<Button
+						variant="ghost"
+						tabindex={-1}
+						class={['h-auto min-h-9 w-full justify-start rounded-lg px-2 font-normal', i === active && 'bg-accent']}
+						onmousedown={(e: MouseEvent) => e.preventDefault()}
 						onclick={() => pick(i)}
 					>
-						<span class="text-muted-foreground mr-1" aria-hidden="true">{trigger?.kind === 'card' ? '#' : '@'}</span><span class="truncate">{o.label}</span>
-					</button>
+						<span class="text-muted-foreground" aria-hidden="true">{trigger?.kind === 'card' ? '#' : '@'}</span><span class="truncate">{o.label}</span>
+					</Button>
 				</li>
 			{/each}
 		</ul>

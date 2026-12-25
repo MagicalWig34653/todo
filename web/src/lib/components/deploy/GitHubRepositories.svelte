@@ -106,7 +106,7 @@
 
 {#if !hidden}
 	<section class="flex min-w-0 flex-col gap-3 border-t pt-4" aria-labelledby="github-repos-title" data-testid="github-repos">
-		<h3 class="text-muted-foreground text-xs font-semibold tracking-wide uppercase" id="github-repos-title">{t('github.repos.title')}</h3>
+		<h3 class="label-mono" id="github-repos-title">{t('github.repos.title')}</h3>
 		{#if status === 'loading'}
 			<p class="text-muted-foreground min-h-10 text-sm" role="status">{t('github.loading')}</p>
 		{:else if status === 'failed'}
@@ -119,7 +119,7 @@
 			{#if assigned.length === 0}
 				<p class="text-muted-foreground text-sm" data-testid="github-repos-empty">{t('github.repos.empty')}</p>
 			{:else}
-				<ul class="flex flex-col divide-y rounded-xl border">
+				<ul class="surface-module flex flex-col divide-y rounded-2xl py-1">
 					{#each assigned as a (a.id ?? `operator:${a.repository}`)}
 						<li class="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2" data-testid="github-repo">
 							<span class="flex min-w-0 flex-1 flex-col">

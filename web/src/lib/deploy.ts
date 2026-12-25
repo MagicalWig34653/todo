@@ -836,3 +836,145 @@ export interface DeployPullRequestResult {
 	files?: { path: string; serverPath: string; status: string }[];
 	remainingTotal?: number;
 }
+
+/** The state a file is listed under: a locked file is locked, a conflict already in a pull request counts as changed. */
+export function shownState(file: { status: string; uploadState?: string; held?: unknown }, inPullRequest: boolean): string {
+	if (file.held) return 'held';
+	const state = file.uploadState ?? file.status;
+	return state === 'conflict' && inPullRequest ? 'changed' : state;
+}
+
+export type DifferenceKind = 'new' | 'changed' | 'serverOnly' | 'held' | 'conflict';
+
+/** Bars of the dot screen, from the shown states of the differing files; conflicts come last (signal colour). */
+export function differenceBars(states: string[]): { kind: DifferenceKind; n: number }[] {
+	const count = (kind: DifferenceKind) => states.filter((state) => (['older', 'unverified'].includes(state) ? 'changed' : state) === kind).length;
+	return (['new', 'changed', 'serverOnly', 'held', 'conflict'] as const).map((kind) => ({ kind, n: count(kind) })).filter((bar) => bar.n > 0);
+}
+
+export type FileAction = 'upload' | 'overwrite' | 'fetch' | 'delete' | 'skip';
+
+/** One place of the action slider of a file; `tone` colours the sign only while it is chosen or hovered. */
+export interface ActionSlot {
+	value: FileAction;
+	glyph: 'left' | 'right' | 'dash' | 'bang' | 'trash';
+	tone?: 'get' | 'put' | 'delete' | 'conflict';
+	label: MessageKey;
+}
+
+/**
+ * The three places of the slider: fetch on the left, skip in the middle, writing to the server on the right.
+ * An empty place means this file has no such action.
+ */
+export function actionSlots(file: { state: string; serverOnly: boolean; inPullRequest: boolean; write: boolean; fetch: boolean }):
+	[ActionSlot | null, ActionSlot, ActionSlot | null] {
+	const openConflict = file.state === 'conflict' && !file.inPullRequest;
+	// Green where the server is the only side that has the file: fetching it adds, nothing differs.
+	const fetch: ActionSlot | null = file.fetch ? {
+		value: 'fetch', glyph: 'left', tone: file.serverOnly ? 'put' : 'get',
+		label: file.inPullRequest ? 'deploy.variant.tip.fetchAgain' : 'deploy.variant.tip.fetch'
+	} : null;
+	const skip: ActionSlot = openConflict
+		? { value: 'skip', glyph: 'bang', tone: 'conflict', label: 'deploy.variant.tip.conflict' }
+		: { value: 'skip', glyph: 'dash', label: 'deploy.variant.tip.skip' };
+	let write: ActionSlot | null = null;
+	if (file.write) {
+		if (file.state === 'conflict') write = { value: 'overwrite', glyph: 'right', tone: 'delete', label: 'deploy.variant.tip.overwrite' };
+		else if (['new', 'changed', 'older'].includes(file.state)) write = { value: 'upload', glyph: 'right', tone: 'put', label: 'deploy.variant.tip.upload' };
+		else if (file.serverOnly) write = { value: 'delete', glyph: 'trash', tone: 'delete', label: 'deploy.variant.tip.delete' };
+	}
+	return [fetch, skip, write];
+}
+
+// ---- folder rows of the comparison (card 95F4A4B2) ---------------------------------------------------------------------
+
+export interface TreeRow { node: TreeNode; depth: number }
+
+/** The rows of a tree from top to bottom; a closed folder hides what it holds. */
+export function treeRows(dir: TreeDir, isOpen: (dir: TreeDir) => boolean, depth = 0): TreeRow[] {
+	return dir.children.flatMap((node) => [{ node, depth }, ...(node.kind === 'dir' && isOpen(node) ? treeRows(node, isOpen, depth + 1) : [])]);
+}
+
+export const foldersAbove = (path: string): string[] => path.split('/').slice(0, -1).map((_, index, parts) => parts.slice(0, index + 1).join('/'));
+
+/** Folders that exist locally: some file below them is in the repository, whatever the view currently shows. */
+export function localFolders(files: CompareFile[]): Set<string> {
+	const local = new Set<string>();
+	for (const file of files) {
+		if (file.status === 'serverOnly' || (file.held && file.repoSize == null)) continue;
+		for (const folder of foldersAbove(file.serverPath || file.path)) local.add(folder);
+	}
+	return local;
+}
+
+/** One visible file below a folder: its state, what is chosen for it and what its own slider offers. */
+export interface FolderLeaf {
+	key: string;
+	state: string;
+	held: boolean;
+	action: FileAction;
+	slots: [ActionSlot | null, ActionSlot, ActionSlot | null];
+}
+
+/**
+ * Only the folders that ask for a decision start open: a top folder that is gone locally or holds a conflict, up to 20 files.
+ * Nested folders start closed. A lone folder, at the top or inside another, opens so no chain of single keys leads to the files.
+ */
+export function startsOpen(dir: TreeDir, root: TreeDir, local: Set<string>, conflicts: Set<string>): boolean {
+	const top = !dir.path.includes('/');
+	const lone = (node: TreeDir) => node.children.length === 1 && node.children[0].kind === 'dir';
+	if (lone(dir) || (top && root.children.length === 1)) return true;
+	return top && dir.total <= 20 && (!local.has(dir.path) || conflicts.has(dir.path));
+}
+
+/** The places of a folder slider; the trash only for a folder that does not exist locally. */
+export function folderSlots(leaves: FolderLeaf[], onlyServer: boolean): [ActionSlot | null, ActionSlot, ActionSlot | null] {
+	// Only files a folder can decide: a key that would change nothing is not offered.
+	const open = leaves.filter((leaf) => !leaf.held && leaf.state !== 'conflict');
+	const offered = (value: FileAction) => open.flatMap((leaf) => leaf.slots).find((slot) => slot?.value === value) ?? null;
+	// Coloured like the files below: green only if every fetch adds a file that the server alone has.
+	const fetch = offered('fetch');
+	const adds = open.every((leaf) => leaf.slots[0]?.tone !== 'get');
+	return [
+		fetch ? { value: 'fetch', glyph: 'left', tone: adds ? 'put' : 'get', label: 'deploy.variant.tip.fetch' } : null,
+		{ value: 'skip', glyph: 'dash', label: 'deploy.variant.tip.skip' },
+		offered(onlyServer ? 'delete' : 'upload')
+	];
+}
+
+/** What a folder slider does to one file; `undefined` leaves it as it is. Conflicts and protected files are never decided. */
+export function folderPick(leaf: FolderLeaf, action: FileAction): FileAction | undefined {
+	if (leaf.held || leaf.state === 'conflict') return undefined;
+	return leaf.slots.some((slot) => slot?.value === action) ? action : undefined;
+}
+
+/** The pressed key of a folder; a mixed folder presses none and lights the signs that are chosen somewhere below. */
+export function folderValue(leaves: FolderLeaf[], slots: [ActionSlot | null, ActionSlot, ActionSlot | null]): { value: FileAction | undefined; lit: FileAction[] } {
+	const marks = new Set<FileAction | 'conflict'>(leaves.filter((leaf) => !leaf.held).map((leaf) =>
+		leaf.action === 'overwrite' ? 'upload' : leaf.state === 'conflict' && leaf.action === 'skip' ? 'conflict' : leaf.action));
+	const chosen = slots.flatMap((slot) => (slot && marks.has(slot.value) ? [slot.value] : []));
+	if (marks.size === 1 && chosen.length === 1) return { value: chosen[0], lit: [] };
+	return marks.size === 0 ? { value: 'skip', lit: [] } : { value: undefined, lit: chosen };
+}
+
+export interface DeletionGroup { label: string; count: number; bytes: number; held: number }
+
+/** The delete question by folder: the highest folder that is gone locally, otherwise the folder of the file. */
+export function deletionGroups(files: CompareFile[], deleted: string[]): DeletionGroup[] {
+	const local = localFolders(files);
+	const byKey = new Map(files.map((file) => [file.serverPath || file.path, file]));
+	const groups = new Map<string, DeletionGroup>();
+	for (const path of deleted) {
+		const folders = foldersAbove(path);
+		const folder = folders.find((candidate) => !local.has(candidate)) ?? folders.at(-1);
+		const label = folder ? `${folder}/` : path;
+		const group = groups.get(label) ?? {
+			label, count: 0, bytes: 0,
+			held: folder ? files.filter((file) => file.held && (file.serverPath || file.path).startsWith(label)).length : 0
+		};
+		group.count += 1;
+		group.bytes += byKey.get(path)?.serverSize ?? 0;
+		groups.set(label, group);
+	}
+	return [...groups.values()];
+}

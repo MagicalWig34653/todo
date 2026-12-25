@@ -521,4 +521,18 @@ struct RcloneDeployTransport: DeployTransport {
                                      remoteDirectory: Self.directory(c))
         guard out.status == 0 else { throw Self.writeError(out.stderr, paths: paths, deleting: true) }
     }
+
+    /// `rmdir` only removes a folder without any entry, hidden files and links included; a refusal means it stays.
+    func removeEmptyFolders(_ c: DeployConnection, folders: [String]) async throws {
+        try Self.writable(folders)
+        guard !folders.isEmpty else { return }
+        let rclone = try rclone()
+        let dir = try makeRunDirectory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let args = try await configure(c, rclone: rclone, dir: dir)
+        for folder in folders {
+            _ = try await Self.run(rclone, args + ["rmdir", "--retries", "1", "--low-level-retries", "1", Self.directoryRemote], dir: dir,
+                                   timeout: timeout, remoteDirectory: Self.directory(c, folder))
+        }
+    }
 }

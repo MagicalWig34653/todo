@@ -101,21 +101,14 @@ test('desktop: the calendar still shows the whole week without the day buttons',
 	await expect(page.getByTestId('calendar-day-pick')).toHaveCount(0);
 });
 
-test('phone: the header has the Brain entry as a symbol only, in one row', async () => {
+test('phone: the Brain entry is the talk key in the bottom bar, the phone has no header', async () => {
 	await page.setViewportSize({ width: 390, height: 844 });
 	await page.goto('/');
-	const header = page.getByTestId('app-header');
-	const entry = header.getByTestId('phone-entry');
+	const entry = page.getByRole('navigation', { name: 'Hauptnavigation' }).getByTestId('phone-entry');
 	await expect(entry).toBeVisible();
 	await expect(entry).toHaveAccessibleName('Mit dem Brain sprechen');
 	await expect(entry).toHaveAttribute('title', 'Mit dem Brain sprechen');
-	expect((await entry.innerText()).trim()).toBe('');
-	const box = (await entry.boundingBox())!;
-	expect(box.width).toBeLessThanOrEqual(48);
-	expect(box.height).toBeGreaterThanOrEqual(40);
-	// Everything beside it stays in one row (nothing wraps below).
-	const row = await header.boundingBox();
-	expect(row!.height).toBeLessThanOrEqual(64);
+	await expect(page.getByTestId('app-header')).toHaveCount(0);
 	expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 	await shot('kopfzeile-390-hell');
 });
@@ -124,7 +117,7 @@ test('phone: with the Mac offline the symbol says so (dot, tooltip, screen reade
 	await page.route('**/v1/me/voice-conversation', (route) => route.fulfill({ json: { allowed: true, routeConfigured: true, brainReachable: false } }));
 	await page.setViewportSize({ width: 390, height: 844 });
 	await page.goto('/');
-	const entry = page.getByTestId('app-header').getByTestId('phone-entry');
+	const entry = page.getByRole('navigation', { name: 'Hauptnavigation' }).getByTestId('phone-entry');
 	await expect(entry).toHaveAccessibleName('Mit dem Brain sprechen');
 	await expect(entry).toHaveAccessibleDescription('Mac offline');
 	await expect(entry).toHaveAttribute('title', /Mac offline: Das Brain liest deine Antworten/);
@@ -168,7 +161,7 @@ test('dark mode screenshots', async () => {
 	await expect(card('Heute Zahnarzt')).toBeVisible();
 	await shot('kalender-390-dunkel');
 	await page.goto('/');
-	await expect(page.getByTestId('app-header').getByTestId('phone-entry')).toBeVisible();
+	await expect(page.getByRole('navigation', { name: 'Hauptnavigation' }).getByTestId('phone-entry')).toBeVisible();
 	await shot('kopfzeile-390-dunkel');
 	await page.setViewportSize({ width: 1280, height: 900 });
 	await page.goto('/settings/agent-access');

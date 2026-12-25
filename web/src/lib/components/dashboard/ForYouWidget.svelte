@@ -1,0 +1,54 @@
+<script lang="ts">
+	import { api } from '#lib/api.js';
+	import { cardDetail } from '#lib/cardDetail.svelte.js';
+	import type { ForYouNeed } from '#lib/forYou.js';
+	import { t } from '#lib/i18n/index.js';
+	import { attemptAnswer } from '#lib/notice.svelte.js';
+	import { settle, settleKey } from '#lib/settle.svelte.js';
+	import { Button } from '#lib/components/ui/button/index.js';
+	import { EmptyState } from '#lib/components/ui/empty-state/index.js';
+	import { Choices } from '#lib/components/ui/question/index.js';
+	import Timestamp from '../Timestamp.svelte';
+
+	/**
+	 * "Für dich" on the start page: the first two questions and reviews of "Braucht dich", a question with few choices
+	 * answerable in place, everything else one click from its card. The full list stays on the page "Für dich".
+	 */
+	let { items, onchanged, onall }: { items: ForYouNeed[]; onchanged: () => void | Promise<unknown>; onall: () => void } = $props();
+
+	const SHOWN = 2;
+	let busy = $state(false);
+
+	async function answer(id: string, value: string) {
+		if (busy) return;
+		busy = true;
+		const key = settleKey.question(id);
+		await settle.run(key, t('settle.answered', { answer: value }), () => attemptAnswer(items.find((n) => n.questionID === id)?.title ?? '', value, () => api.answerQuestion(id, value, false)));
+		busy = false;
+		await onchanged();
+		settle.release(key);
+	}
+</script>
+
+{#if items.length === 0}
+	<div data-testid="widget-empty"><EmptyState title={t('dash.forYou.empty')} /></div>
+{:else}
+	<ul class="flex flex-col gap-2">
+		{#each items.slice(0, SHOWN) as item (item.id)}
+			<li class="surface-well flex min-w-0 flex-col gap-2 rounded-xl p-3" data-testid="dash-for-you-item">
+				<p class="text-muted-foreground text-xs [overflow-wrap:anywhere]">{item.projectName}{#if item.createdAt}{' · '}<Timestamp value={item.createdAt} />{/if}</p>
+				<p class="line-clamp-3 text-sm font-semibold [overflow-wrap:anywhere]">{item.kind === 'question' ? item.title : item.taskTitle}</p>
+				{#if item.kind === 'question' && item.questionID}
+					{@const id = item.questionID}
+					{#if item.options.length > 0 && item.options.length <= 3}
+						<Choices size="sm" items={item.options.map((o, i) => ({ key: o, label: o, primary: i === 0 }))} onpick={(o) => answer(id, o)} disabled={busy} label={t('cc.question.pick')} testid="dash-for-you-option" />
+					{/if}
+					<Button variant="ghost" size="sm" class="self-start" onclick={() => cardDetail.open({ type: 'question', id })}>{t('dash.forYou.open')}</Button>
+				{:else}
+					<Button variant="outline" size="sm" class="self-start" onclick={() => cardDetail.open({ type: 'review', id: item.taskID })}>{t('dash.forYou.review')}</Button>
+				{/if}
+			</li>
+		{/each}
+	</ul>
+	{#if items.length > SHOWN}<Button variant="ghost" size="sm" class="self-start" onclick={onall}>{t('dash.forYou.all', { count: items.length })}</Button>{/if}
+{/if}

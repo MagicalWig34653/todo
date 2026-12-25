@@ -6,6 +6,7 @@ import { textContrast } from './support/contrast';
 import { signedInPage } from './support/session';
 import { connect, mcp, type Connection } from './support/oauth';
 import { waitForStableVisuals } from './support/visuals';
+import { inProjectMenu, openDisplay, openView } from './support/project';
 
 // Browser coverage for the project Deploy tab. The authenticated project and its settings are real. GitHub and SFTP
 // responses are doubled here for three-browser coverage; deploy-variant-a.spec.ts uses a disposable SFTP and PHP server.
@@ -28,8 +29,9 @@ test.afterAll(async () => {
 	await page?.context().close();
 });
 
-const tabs = () => page.getByTestId('project-tabs');
-const deployTab = () => page.getByTestId('project-tab-deploy');
+/** The views in the project menu (without board and list, which stand in the head). */
+const menuViews = () => page.locator('[data-testid^="project-tab-"]');
+const segments = () => page.getByTestId('view-switch').getByRole('button');
 const view = () => page.getByTestId('deploy-tab');
 
 /** Answers of GitHub, compare and diff, inside the page (`page.route` does not reliably see the PWA's requests in WebKit). */
@@ -56,8 +58,10 @@ async function mockServer(extra: MockRule[] = []) {
 }
 
 async function noOverflow(label: string) {
-	const w = await page.evaluate(() => ({ doc: document.documentElement.scrollWidth, inner: window.innerWidth }));
-	expect(w.doc, `${label}: page overflows horizontally`).toBeLessThanOrEqual(w.inner);
+	// After a resize a sliding thumb is still on its way and sticks out for a moment: wait until the page has settled.
+	await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), {
+		message: `${label}: page overflows horizontally`
+	}).toBeLessThanOrEqual(0);
 }
 
 async function scheme(mode: 'light' | 'dark') {
@@ -75,7 +79,7 @@ async function scheme(mode: 'light' | 'dark') {
 }
 
 async function setMode(mode: 'classic' | 'management') {
-	await page.getByTestId('display-menu').click();
+	await openDisplay(page);
 	await page.getByTestId(`mode-${mode}`).click();
 	await page.keyboard.press('Escape');
 	// Saved on the server before the next page load reads it.
@@ -86,8 +90,7 @@ async function setMode(mode: 'classic' | 'management') {
 
 test('a project without a target offers setup from Deploy', async () => {
 	await page.goto(`/project/${project.id}`);
-	await expect(deployTab()).toBeVisible();
-	await deployTab().click();
+	await openView(page, 'deploy');
 	await expect(view().getByRole('heading', { name: /Mit welchem Server.*synchronisiert werden/ })).toBeVisible();
 	await view().getByRole('button', { name: 'Ziel einrichten' }).click();
 	await expect(page.getByTestId('deploy-targets-dialog')).toBeVisible();
@@ -108,7 +111,7 @@ test('a new file is included in the transfer selection on the Deploy tab', async
 	await page.goto(`/project/${fixture.id}/deploy`);
 	const newFile = view().getByTestId('deploy-sync-file').filter({ hasText: 'kontakt.php' });
 	await expect(newFile).toHaveAttribute('data-status', 'new');
-	await expect(newFile.getByRole('combobox')).toHaveValue('upload');
+	await expect(newFile.getByTestId('deploy-action-upload')).toHaveAttribute('aria-pressed', 'true');
 	await expect(view().getByTestId('deploy-transfer')).toBeEnabled();
 	await expect(view()).toContainText('Ob die Seite funktioniert, wird dann nicht geprüft.');
 });
@@ -124,16 +127,18 @@ test('with a target Deploy is the last tab and compares without a separate dialo
 	await mockServer();
 
 	await page.goto(`/project/${project.id}`);
-	await expect(tabs().getByRole('tab')).toHaveText(['Aufgaben', 'Überblick', 'Chat', 'Deploy']);
-	await deployTab().click();
-	await expect(deployTab()).toHaveAttribute('aria-selected', 'true');
+	await expect(segments()).toHaveText(['Board', 'Liste', 'Überblick', 'Chat', 'Deploy']);
+	await expect(await inProjectMenu(page, 'project-tab-graph')).toBeVisible();
+	await expect(menuViews()).toHaveText([/Graph/]);
+	await page.keyboard.press('Escape');
+	await openView(page, 'deploy');
 	await expect(page).toHaveURL(new RegExp(`/project/${project.id}/deploy$`));
 	await expect(view().getByTestId('deploy-tab-target')).toContainText('Beispiel Test');
 	await expect(view().getByTestId('deploy-sync-source')).toHaveText('Lokal: GitHub acme/example-site, main');
 	await expect(view().getByTestId('deploy-sync-file')).toHaveCount(3);
 	await expect(row('about.php')).toContainText('Konflikt');
-	await expect(row('about.php').getByRole('combobox')).toHaveValue('skip');
-	await expect(row('designer.html').getByRole('combobox')).toHaveValue('skip');
+	await expect(row('about.php').getByTestId('deploy-action-skip')).toHaveAttribute('aria-pressed', 'true');
+	await expect(row('designer.html').getByTestId('deploy-action-skip')).toHaveAttribute('aria-pressed', 'true');
 	await expect(view().getByTestId('deploy-transfer')).toHaveText('1 Änderung mit Beispiel Test synchronisieren');
 	await expect(page.getByTestId('deploy-targets-dialog')).toHaveCount(0);
 	await row('about.php').getByTestId('deploy-sync-open').click();
@@ -145,11 +150,56 @@ test('with a target Deploy is the last tab and compares without a separate dialo
 	await expect(row('index.php')).toHaveAttribute('data-status', 'same');
 
 	await setMode('classic');
-	await expect(tabs().getByRole('tab')).toHaveText(['Aufgaben', 'Chat', 'Deploy']);
+	await expect(segments()).toHaveText(['Board', 'Liste', 'Chat', 'Deploy']);
+	await expect(await inProjectMenu(page, 'project-tab-graph')).toBeVisible();
+	await expect(menuViews()).toHaveText([/Graph/]);
+	await page.keyboard.press('Escape');
 	await page.reload();
 	await expect(view().getByTestId('deploy-sync-file')).toHaveCount(3);
-	await page.getByTestId('project-tab-tasks').click();
+	await openView(page, 'list');
 	await expect(view()).toHaveCount(0);
+});
+
+test('the Deploy tab counts the differing files on the dot screen, on a phone without sideways scrolling', async () => {
+	await mockServer();
+	await page.goto(`/project/${project.id}/deploy`);
+	const screen = view().getByTestId('deploy-screen');
+	await expect(screen).toContainText('3');
+	await expect(screen).toContainText('Dateien unterschiedlich');
+	for (const bar of ['Neu 1', 'Nur Server 1', 'Konflikt 1']) await expect(screen.getByText(bar)).toBeVisible();
+	const size = page.viewportSize()!;
+	await page.setViewportSize({ width: 390, height: 844 });
+	await noOverflow('deploy tab 390');
+	await expect(view().getByTestId('deploy-transfer')).toBeInViewport({ ratio: 1 });
+	await expect(view().getByTestId('deploy-sync-file').first()).toBeInViewport();
+	// The description of a sign stays inside the screen, also at its edges (767067B2).
+	for (const width of [320, 390]) {
+		await page.setViewportSize({ width, height: 844 });
+		for (const sign of await view().getByTestId('deploy-sync-file').getByRole('button', { name: /holen|Überspringen|Konflikt|hochladen|überschreiben|löschen/i }).all()) {
+			await sign.hover();
+			await noOverflow(`description of ${await sign.getAttribute('aria-label')} at ${width}`);
+		}
+	}
+	await page.setViewportSize(size);
+	// As approved: the state is a small word above the file name, only the conflict has a colour (767067B2).
+	const looks: Record<string, string> = {};
+	for (const [path, word] of [['kontakt.php', 'Neu'], ['about.php', 'Konflikt'], ['designer.html', 'Nur Server']]) {
+		const state = row(path).getByText(word, { exact: true });
+		looks[word] = await state.evaluate((e) => { const c = getComputedStyle(e); return `${c.display} ${c.backgroundColor} ${c.borderTopWidth} ${c.color}`; });
+		expect(looks[word], word).toMatch(/^block rgba\(0, 0, 0, 0\) 0px /);
+	}
+	expect(looks['Neu']).toBe(looks['Nur Server']);
+	expect(looks['Konflikt']).not.toBe(looks['Neu']);
+	const word = (await row('kontakt.php').getByText('Neu', { exact: true }).boundingBox())!;
+	const name = (await row('kontakt.php').getByTestId('deploy-sync-open').boundingBox())!;
+	expect(word.y + word.height).toBeLessThanOrEqual(name.y + 1);
+	// On a wide screen the description is one line, centred over its sign.
+	const upload = row('kontakt.php').getByTestId('deploy-action-upload');
+	await upload.hover();
+	const tip = await upload.evaluate((e) => { const c = getComputedStyle(e, '::before'); return { space: c.whiteSpace, height: parseFloat(c.height), translate: c.translate }; });
+	expect(tip.space).toBe('nowrap');
+	expect(tip.height).toBeLessThan(40); // one line including its padding; two lines are 47 px
+	expect(tip.translate).toBe('-50%');
 });
 
 function row(path: string) {
@@ -179,10 +229,10 @@ test('Holen uses the main action and creates the review card by default', async 
 	await mockServer([pullRequestRule(branchPr)]);
 	await page.goto(`/project/${project.id}/deploy`);
 	// R2, Befund 5: the list says that "← Holen" exists before anything is chosen.
-	await expect(view().getByTestId('deploy-fetch-hint')).toContainText('über ihre Auswahl mit „←\u00a0Holen“ als Pull Request');
+	await expect(view().getByTestId('deploy-fetch-hint')).toContainText('mit ihrem Schieber nach links (Holen) als Pull Request');
 	await expect(view().getByTestId('deploy-fetch-hint')).not.toContainText('Spalte');
-	await row('kontakt.php').getByRole('combobox').selectOption('skip');
-	await row('about.php').getByRole('combobox').selectOption('fetch');
+	await row('kontakt.php').getByTestId('deploy-action-skip').click();
+	await row('about.php').getByTestId('deploy-action-fetch').click();
 	await expect(view().getByTestId('deploy-fetch-hint')).toHaveCount(0);
 	const transfer = view().getByTestId('deploy-transfer');
 	// Befund 5: a pure fetch names its effect (pull request, nothing on the server).
@@ -193,7 +243,7 @@ test('Holen uses the main action and creates the review card by default', async 
 	await expect(result).toContainText('Branch angelegt, Pull Request #12 mit about.php geöffnet.');
 	// Befund 6: the list shows the file is in the pull request and offers no second fetch.
 	await expect(row('about.php')).toContainText('Im Pull Request #12');
-	await expect(row('about.php').locator('option[value="fetch"]')).toHaveCount(0);
+	await expect(row('about.php').getByTestId('deploy-action-fetch')).toHaveCount(0);
 	await expect(view().getByTestId('deploy-action-bar')).not.toContainText('Konflikt');
 	await expect(result.getByRole('link', { name: 'Prüfkarte ansehen' })).toBeVisible();
 	await expect(transfer).toBeDisabled();
@@ -243,11 +293,11 @@ test('the target can disable review cards, and a refused pull stays recoverable'
 	// GitHub not reachable for a moment: the selection stays, a second try works.
 	await mockServer([pullRequestRule({ ok: false, code: 'deploy_github_unavailable' })]);
 	await page.goto(`/project/${project.id}/deploy`);
-	await row('kontakt.php').getByRole('combobox').selectOption('skip');
-	await row('about.php').getByRole('combobox').selectOption('fetch');
+	await row('kontakt.php').getByTestId('deploy-action-skip').click();
+	await row('about.php').getByTestId('deploy-action-fetch').click();
 	await view().getByTestId('deploy-transfer').click();
-	await expect(view().getByTestId('deploy-transfer-error')).toHaveText('GitHub ist gerade nicht erreichbar.');
-	expect(await textContrast(view().getByTestId('deploy-transfer-error').locator('p'))).toBeGreaterThanOrEqual(4.5);
+	await expect(view().getByTestId('deploy-fetch-error')).toHaveText('Holen ist fehlgeschlagen: GitHub ist gerade nicht erreichbar.');
+	expect(await textContrast(view().getByTestId('deploy-fetch-error').locator('p'))).toBeGreaterThanOrEqual(4.5);
 	await mockServer([pullRequestRule(branchPr)]);
 	await view().getByTestId('deploy-transfer').click();
 	await expect(view().getByTestId('deploy-branch-result')).toContainText('Pull Request #12');
@@ -262,8 +312,8 @@ test('GitHub not set up in Todolino: says so and what to do, offers no useless s
 	await page.goto(`/project/${project.id}/deploy`);
 	await expect(row('about.php')).toBeVisible();
 	await scheme('light');
-	await row('kontakt.php').getByRole('combobox').selectOption('skip');
-	await row('about.php').getByRole('combobox').selectOption('fetch');
+	await row('kontakt.php').getByTestId('deploy-action-skip').click();
+	await row('about.php').getByTestId('deploy-action-fetch').click();
 	await view().getByTestId('deploy-transfer').click();
 	const off = view().getByTestId('deploy-github-off');
 	await expect(off).toContainText('In Todolino ist die GitHub-App nicht eingerichtet (nicht auf dem Deploy-Server, sondern bei Todolino selbst).');
@@ -273,9 +323,9 @@ test('GitHub not set up in Todolino: says so and what to do, offers no useless s
 	expect(await textContrast(off.locator('p').first())).toBeGreaterThanOrEqual(4.5);
 	// Abnahme R3, Nit 7: the open conflict keeps a way that works without GitHub.
 	// Abnahme R4, Befund 1: keeping the server change comes first; overwriting is named as discarding it.
-	await expect(off.getByTestId('deploy-github-off-conflicts')).toHaveText('Die Server-Änderung bleibt bis dahin erhalten, solange die Datei auf „Wählen“ steht. „→ Server überschreiben“ würde sie verwerfen (vorher gesichert); wähle das nur, wenn sie nicht ins Repository soll.');
+	await expect(off.getByTestId('deploy-github-off-conflicts')).toHaveText('Die Server-Änderung bleibt bis dahin erhalten, solange der Schieber in der Mitte steht. „Server überschreiben“ würde sie verwerfen (vorher gesichert); wähle das nur, wenn sie nicht ins Repository soll.');
 	// Fetching is switched off: no "← Holen", the main button has nothing to do.
-	await expect(row('about.php').locator('option[value="fetch"]')).toHaveCount(0);
+	await expect(row('about.php').getByTestId('deploy-action-fetch')).toHaveCount(0);
 	await expect(view().getByTestId('deploy-transfer')).toBeDisabled();
 	expect((await sentBodies(page, '/pull-request')).length).toBeGreaterThan(0);
 });
@@ -289,18 +339,18 @@ test('after a reload the list still shows the pull request; fetching again is of
 	await expect(row('about.php').getByTestId('deploy-in-pr')).toHaveText('Im Pull Request #12');
 	await expect(row('about.php').getByTestId('deploy-in-pr').getByRole('link')).toHaveAttribute('href', branchPr.pullRequest.url);
 	// Nothing preselected; if the pull request was closed without merging, "← Erneut holen" is the way back (R3, Befund 3).
-	await expect(row('about.php').getByRole('combobox')).toHaveValue('skip');
+	await expect(row('about.php').getByTestId('deploy-action-skip')).toHaveAttribute('aria-pressed', 'true');
 	// Abnahme R4, Nit 4: a row in a pull request is no longer shown as a conflict.
 	await expect(row('about.php').getByText('Konflikt', { exact: true })).toHaveCount(0);
 	await expect(row('about.php').getByText('Geändert', { exact: true })).toBeVisible();
-	await expect(row('about.php').locator('option[value="fetch"]')).toHaveText('← Erneut holen');
+	await expect(row('about.php').getByTestId('deploy-action-fetch')).toHaveAccessibleName('Erneut vom Server holen (Pull Request)');
 	await expect(view().getByTestId('deploy-action-bar')).not.toContainText('Konflikt');
 	// A pull the server refuses because the state is already in an open pull request: the row is marked, nothing else happens.
 	await mockServer([{ url: `/v1/deploy-targets/${targetID}/compare`, json: compared() },
 		pullRequestRule({ ok: false, code: 'deploy_pull_already_open', pullRequest: { number: 12, url: branchPr.pullRequest.url } })]);
 	await page.goto(`/project/${project.id}/deploy`);
-	await row('kontakt.php').getByRole('combobox').selectOption('skip');
-	await row('about.php').getByRole('combobox').selectOption('fetch');
+	await row('kontakt.php').getByTestId('deploy-action-skip').click();
+	await row('about.php').getByTestId('deploy-action-fetch').click();
 	await view().getByTestId('deploy-transfer').click();
 	// Abnahme R4, Nit 3: nothing went wrong, so it is a neutral notice with the pull request, not a red alert.
 	const already = view().getByTestId('deploy-pull-already-open');
@@ -317,15 +367,15 @@ test('a pull request closed without merging: the marked row can be fetched again
 	const reopened = { ...branchPr, branch: 'server/beispiel-test-2026-12-04-2', pullRequest: { number: 13, url: 'https://github.com/acme/example-site/pull/13' } };
 	await mockServer([{ url: `/v1/deploy-targets/${targetID}/compare`, json: compared(files) }, pullRequestRule(reopened)]);
 	await page.goto(`/project/${project.id}/deploy`);
-	await row('kontakt.php').getByRole('combobox').selectOption('skip');
-	await row('about.php').getByRole('combobox').selectOption('fetch');
+	await row('kontakt.php').getByTestId('deploy-action-skip').click();
+	await row('about.php').getByTestId('deploy-action-fetch').click();
 	await expect(row('about.php').getByTestId('deploy-fetch-again-note')).toHaveText('Nur nötig, wenn Pull Request #12 ohne Übernahme geschlossen wurde. Ist er noch offen, legt Todolino keinen zweiten an.');
 	await expect(view().getByTestId('deploy-transfer')).toContainText('1 Änderung holen');
 	await view().getByTestId('deploy-transfer').click();
 	await expect(view().getByTestId('deploy-branch-result')).toContainText('Pull Request #13');
 	await expect(row('about.php').getByTestId('deploy-in-pr')).toHaveText('Im Pull Request #13');
 	// Just fetched in this view: no further "← Erneut holen" until the next comparison.
-	await expect(row('about.php').locator('option[value="fetch"]')).toHaveCount(0);
+	await expect(row('about.php').getByTestId('deploy-action-fetch')).toHaveCount(0);
 	const sent = await sentBodies(page, '/pull-request');
 	expect(JSON.stringify(sent.at(-1))).toContain('about.php');
 });
@@ -336,14 +386,14 @@ test('a failed handover to the connection can be tried again from the result (ab
 	const before = await handed();
 	await mockServer([pullRequestRule(branchPr), { url: '/assignee-connection', method: 'PUT', status: 500, json: { error: true, reason: 'internal' } }]);
 	await page.goto(`/project/${project.id}/deploy`);
-	await row('kontakt.php').getByRole('combobox').selectOption('skip');
-	await row('about.php').getByRole('combobox').selectOption('fetch');
+	await row('kontakt.php').getByTestId('deploy-action-skip').click();
+	await row('about.php').getByTestId('deploy-action-fetch').click();
 	await view().getByTestId('deploy-transfer').click();
 	const result = view().getByTestId('deploy-branch-result');
 	await expect(result.getByTestId('deploy-branch-connection')).toContainText('nicht an die Verbindung „Claude Code (Agent)“ übergeben');
-	// Abnahme R3, Nit 5: a retry that fails again says so and names the way in the card window.
+	// Abnahme R3, Nit 5: a retry that fails again says so and what happens to the card.
 	await result.getByTestId('deploy-branch-retry-connection').click();
-	await expect(result.getByTestId('deploy-branch-retry-failed')).toHaveText('Auch dieser Versuch hat nicht geklappt. Öffne die Prüfkarte und wähle unter „Zuständig“ die Verbindung selbst.');
+	await expect(result.getByTestId('deploy-branch-retry-failed')).toHaveText('Auch dieser Versuch hat nicht geklappt. Die Prüfkarte bleibt offen, ein Agent kann sie selbst übernehmen.');
 	// The real server takes the next try.
 	await mockServer([pullRequestRule(branchPr)]);
 	await result.getByTestId('deploy-branch-retry-connection').click();
@@ -352,39 +402,43 @@ test('a failed handover to the connection can be tried again from the result (ab
 	expect(await handed()).toBe(before + 1);
 });
 
-test('fetching together with a preselected upload asks first and can fetch only (Befund 4)', async () => {
-	const id = '896443cb-4d70-4c64-b527-ac2dcb554911';
-	const plan = { id, targetID, targetName: 'Beispiel Test', stage: 'test', kind: 'upload',
-		files: [{ action: 'upload', path: 'kontakt.php', serverPath: 'kontakt.php', reason: 'new' }],
-		written: [], summary: { upload: 1, delete: 0 }, blockers: [], blocked: false };
-	await mockServer([
-		pullRequestRule(branchPr),
-		{ url: `/v1/deploy-targets/${targetID}/plans`, method: 'POST', json: { ok: true, plan } },
-		{ url: `/v1/deploy-plans/${id}/reject`, method: 'POST', record: true, json: { ...plan, state: 'rejected' } },
-		{ url: `/v1/deploy-plans/${id}/approve`, method: 'POST', record: true, json: { ...plan, state: 'succeeded', written: ['kontakt.php'] } }
-	]);
+// Card D1F44114: a failed lookup is not "there is no connection", and the retry asks again.
+test('a connection that could not be looked up is said as such and can be tried again', async () => {
+	// The review card switch is still on from the test before.
+	await mockServer([pullRequestRule(branchPr), { url: '/handover-connection', method: 'GET', status: 500, json: { error: true, reason: 'internal' } }]);
 	await page.goto(`/project/${project.id}/deploy`);
-	// Only calls made in this test count (the record log lives for the whole session).
-	const before = (await sentBodies(page, '/pull-request')).length;
-	const fetched = async () => (await sentBodies(page, '/pull-request')).slice(before);
-	// kontakt.php stays on its preselected upload; only about.php is set to fetch.
-	await expect(row('kontakt.php').getByRole('combobox')).toHaveValue('upload');
-	await row('about.php').getByRole('combobox').selectOption('fetch');
-	await expect(view().getByTestId('deploy-transfer')).toHaveText('1 Änderung mit Beispiel Test synchronisieren, 1 Änderung holen (Pull Request)');
+	await row('kontakt.php').getByTestId('deploy-action-skip').click();
+	await row('about.php').getByTestId('deploy-action-fetch').click();
 	await view().getByTestId('deploy-transfer').click();
-	const approval = view().getByTestId('deploy-approval');
-	await expect(approval.getByRole('heading')).toHaveText('1 Änderung auf Beispiel Test hochladen und 1 Änderung als Pull Request holen?');
-	await expect(approval).toContainText('kontakt.php');
-	await expect(approval).toContainText('about.php');
-	await expect(approval).toContainText('Holen (Pull Request)');
-	// Nothing was written or fetched before the person decides.
-	expect(await sentBodies(page, `${id}/approve`)).toEqual([]);
-	expect(await fetched()).toEqual([]);
-	await approval.getByRole('button', { name: 'Nur holen, nichts hochladen' }).click();
-	await expect(view().getByTestId('deploy-branch-result')).toContainText('Pull Request #12 mit about.php');
-	expect(await fetched()).toEqual([{ repository: 'acme/example-site', paths: ['about.php'] }]);
-	expect(await sentBodies(page, `${id}/approve`)).toEqual([]);
-	expect(await sentBodies(page, `${id}/reject`)).toHaveLength(1);
+	const result = view().getByTestId('deploy-branch-result');
+	await expect(result.getByTestId('deploy-branch-connection')).toHaveText(/die Übergabe an einen Agenten hat nicht geklappt/);
+	await expect(result).not.toContainText('keine Verbindung');
+	await mockServer([pullRequestRule(branchPr)]);
+	await result.getByTestId('deploy-branch-retry-connection').click();
+	await expect(result.getByTestId('deploy-branch-connection')).toHaveText('Die Prüfkarte geht an die Verbindung „Claude Code (Agent)“.');
+});
+
+// Card E2B2427B: without a connection the result names one next step and gives no setup advice about agents.
+test('without a connection the result of Holen names the next step only', async () => {
+	// The review card switch is still on from the tests before.
+	const before = page.viewportSize()!;
+	const directory = process.env.E2E_PICTURES ?? process.env.E2E_REVIEW_SHOTS;
+	for (const [width, mode] of [[390, 'light'], [390, 'dark'], [1280, 'light'], [1280, 'dark']] as const) {
+		await page.setViewportSize({ width, height: 900 });
+		await mockServer([pullRequestRule(branchPr), { url: '/handover-connection', method: 'GET', status: 200, json: {} }]);
+		await page.goto(`/project/${project.id}/deploy`);
+		await scheme(mode);
+		await row('kontakt.php').getByTestId('deploy-action-skip').click();
+		await row('about.php').getByTestId('deploy-action-fetch').click();
+		await view().getByTestId('deploy-transfer').click();
+		const result = view().getByTestId('deploy-branch-result');
+		await expect(result.getByTestId('deploy-branch-connection')).toHaveText('Die Prüfkarte bleibt offen. Nächster Schritt: den Pull Request prüfen und bei GitHub zusammenführen.');
+		await expect(result).not.toContainText(/Agent|Claude|Verbundene Apps/);
+		await noOverflow(`no connection ${width} ${mode}`);
+		if (directory) await page.screenshot({ path: `${directory}/pull-without-connection-${width}-${mode}.png`, animations: 'disabled' });
+	}
+	await page.setViewportSize(before);
+	await scheme('light');
 });
 
 test('single sections of a file are fetched: only they go into the pull request (Blöcke holen)', async () => {
@@ -398,14 +452,14 @@ test('single sections of a file are fetched: only they go into the pull request 
 	await page.goto(`/project/${project.id}/deploy`);
 	// Only calls made in this test count (the record log lives for the whole session).
 	const before = (await sentBodies(page, '/pull-request')).length;
-	await row('kontakt.php').getByRole('combobox').selectOption('skip');
+	await row('kontakt.php').getByTestId('deploy-action-skip').click();
 	await row('about.php').getByTestId('deploy-sync-open').click();
 	const diff = view().getByTestId('deploy-diff');
 	const take = diff.getByTestId('deploy-diff-fetch-block');
 	await expect(take).toHaveText('Diesen Abschnitt holen');
 	await take.click();
 	await expect(take).toHaveText('Abschnitt nicht holen');
-	await expect(row('about.php').getByRole('combobox')).toHaveValue('fetch');
+	await expect(row('about.php').getByTestId('deploy-action-fetch')).toHaveAttribute('aria-pressed', 'true');
 	await expect(row('about.php')).toContainText('1 Abschnitt wird geholt');
 	await diff.getByTestId('deploy-diff-next').click();
 	await take.click();
@@ -422,7 +476,7 @@ test('single sections of a file are fetched: only they go into the pull request 
 		for (const width of [1280, 390]) {
 			await page.setViewportSize({ width, height: 900 });
 			await scheme(mode);
-			await row('kontakt.php').getByRole('combobox').selectOption('skip');
+			await row('kontakt.php').getByTestId('deploy-action-skip').click();
 			await row('about.php').getByTestId('deploy-sync-open').click();
 			await take.click();
 			await expect(take).toHaveText('Abschnitt nicht holen');
@@ -434,37 +488,95 @@ test('single sections of a file are fetched: only they go into the pull request 
 	await scheme('light');
 });
 
-test('chosen sections survive an upload that runs before the fetch (Blöcke holen)', async () => {
-	const id = '5d0b7f0a-3a52-4a0e-9d55-2b1a9f6c1e77';
-	const plan = { id, targetID, targetName: 'Beispiel Test', stage: 'test', kind: 'upload',
-		files: [{ action: 'upload', path: 'kontakt.php', serverPath: 'kontakt.php', reason: 'new' }],
-		written: [], summary: { upload: 1, delete: 0 }, blockers: [], blocked: false };
-	await mockServer([
-		pullRequestRule(branchPr),
-		{ url: `/v1/deploy-targets/${targetID}/plans`, method: 'POST', json: { ok: true, plan } },
-		{ url: `/v1/deploy-plans/${id}/request`, method: 'POST', json: { ...plan, state: 'requested' } },
-		{ url: `/v1/deploy-plans/${id}/approve`, method: 'POST', json: { ...plan, state: 'succeeded', written: ['kontakt.php'] } },
-		{ url: `/v1/deploy-targets/${targetID}/diff`, json: { ok: true, path: 'about.php', serverPath: 'about.php',
-			repoText: 'eins\n', serverText: 'EINS\n', repoSHA: 'r'.repeat(64), serverSHA: 's'.repeat(64), binary: false } }
-	]);
+const mixedID = '5d0b7f0a-3a52-4a0e-9d55-2b1a9f6c1e77';
+const mixedPlan = () => ({ id: mixedID, targetID, targetName: 'Beispiel Test', stage: 'test', kind: 'upload',
+	files: [{ action: 'upload', path: 'kontakt.php', serverPath: 'kontakt.php', reason: 'new' }],
+	written: [] as string[], summary: { upload: 1, delete: 0 }, blockers: [], blocked: false });
+
+/** about.php is chosen for "Holen", the preselected kontakt.php for the upload. */
+async function chooseMixed(extra: MockRule[]) {
+	await mockServer([pullRequestRule(branchPr), ...extra]);
 	await page.goto(`/project/${project.id}/deploy`);
 	const before = (await sentBodies(page, '/pull-request')).length;
-	await row('about.php').getByTestId('deploy-sync-open').click();
-	await view().getByTestId('deploy-diff-fetch-block').click();
+	await row('about.php').getByTestId('deploy-action-fetch').click();
 	await view().getByTestId('deploy-transfer').click();
+	return async () => (await sentBodies(page, '/pull-request')).slice(before);
+}
+
+test('mixed selection: the pull request exists even when the upload question is closed', async () => {
+	const fetched = await chooseMixed([
+		{ url: `/v1/deploy-targets/${targetID}/plans`, method: 'POST', json: { ok: true, plan: mixedPlan() } },
+		{ url: `/v1/deploy-plans/${mixedID}/reject`, method: 'POST', record: true, json: { ...mixedPlan(), state: 'rejected' } },
+		{ url: `/v1/deploy-plans/${mixedID}/approve`, method: 'POST', record: true, json: { ...mixedPlan(), state: 'succeeded', written: ['kontakt.php'] } }
+	]);
 	const approval = view().getByTestId('deploy-approval');
-	await expect(approval.getByTestId('deploy-approval-fetch')).toContainText('nur einzelne Abschnitte');
-	await approval.getByRole('button', { name: /hochladen.*holen/ }).click();
+	// The pull request is named above the upload question, and the question is about the upload only.
 	await expect(view().getByTestId('deploy-branch-result')).toContainText('Pull Request #12');
-	expect((await sentBodies(page, '/pull-request')).slice(before)).toEqual([expect.objectContaining({ baseCommit: commit,
-		blocks: [expect.objectContaining({ path: 'about.php' })] })]);
+	await expect(approval.getByRole('heading')).toHaveText('1 Änderung mit Beispiel Test synchronisieren?');
+	expect(await fetched()).toEqual([{ repository: 'acme/example-site', paths: ['about.php'] }]);
+	// Befund 4: nothing is written without the answer; closing the question rejects only the upload.
+	await approval.getByTestId('deploy-approval-cancel').click();
+	await expect(approval).toHaveCount(0);
+	expect(await sentBodies(page, `${mixedID}/approve`)).toEqual([]);
+	expect(await sentBodies(page, `${mixedID}/reject`)).toHaveLength(1);
+	await expect(view().getByTestId('deploy-branch-result').getByRole('link', { name: /Pull Request/ })).toHaveAttribute('href', branchPr.pullRequest.url);
+	await expect(row('about.php')).toContainText('Im Pull Request #12');
+	expect(await fetched()).toHaveLength(1);
+});
+
+test('mixed selection: the pull request exists when the upload fails', async () => {
+	const fetched = await chooseMixed([
+		{ url: `/v1/deploy-targets/${targetID}/plans`, method: 'POST', json: { ok: false, code: 'deploy_unreachable' } }
+	]);
+	await expect(view().getByTestId('deploy-transfer-error')).toHaveText('Hochladen hat nicht geklappt: Der Server ist nicht erreichbar.');
+	await expect(view().getByTestId('deploy-branch-result')).toContainText('Pull Request #12');
+	expect(await fetched()).toHaveLength(1);
+});
+
+test('mixed selection: a failed Holen is said plainly and the upload is still asked', async () => {
+	await mockServer([
+		pullRequestRule({ ok: false, code: 'deploy_github_failed' }),
+		{ url: `/v1/deploy-targets/${targetID}/plans`, method: 'POST', json: { ok: true, plan: mixedPlan() } }
+	]);
+	await page.goto(`/project/${project.id}/deploy`);
+	await row('about.php').getByTestId('deploy-action-fetch').click();
+	await view().getByTestId('deploy-transfer').click();
+	await expect(view().getByTestId('deploy-approval')).toBeVisible();
+	await expect(view().getByTestId('deploy-fetch-error')).toContainText('Holen ist fehlgeschlagen');
+	await expect(view().getByTestId('deploy-branch-result')).toHaveCount(0);
+});
+
+test('chosen sections are fetched before the upload is asked (Blöcke holen)', async () => {
+	const fetched = await (async () => {
+		await mockServer([
+			pullRequestRule(branchPr),
+			{ url: `/v1/deploy-targets/${targetID}/plans`, method: 'POST', json: { ok: true, plan: mixedPlan() } },
+			{ url: `/v1/deploy-plans/${mixedID}/request`, method: 'POST', json: { ...mixedPlan(), state: 'requested' } },
+			{ url: `/v1/deploy-plans/${mixedID}/approve`, method: 'POST', json: { ...mixedPlan(), state: 'succeeded', written: ['kontakt.php'] } },
+			{ url: `/v1/deploy-targets/${targetID}/diff`, json: { ok: true, path: 'about.php', serverPath: 'about.php',
+				repoText: 'eins\n', serverText: 'EINS\n', repoSHA: 'r'.repeat(64), serverSHA: 's'.repeat(64), binary: false } }
+		]);
+		await page.goto(`/project/${project.id}/deploy`);
+		const before = (await sentBodies(page, '/pull-request')).length;
+		await row('about.php').getByTestId('deploy-sync-open').click();
+		await view().getByTestId('deploy-diff-fetch-block').click();
+		await view().getByTestId('deploy-transfer').click();
+		return async () => (await sentBodies(page, '/pull-request')).slice(before);
+	})();
+	const approval = view().getByTestId('deploy-approval');
+	await expect(approval).toBeVisible();
+	expect(await fetched()).toEqual([expect.objectContaining({ baseCommit: commit, blocks: [expect.objectContaining({ path: 'about.php' })] })]);
+	await approval.getByTestId('deploy-approval-confirm').click();
+	await expect(view().getByTestId('deploy-result')).toContainText('Beispiel Test');
+	await expect(view().getByTestId('deploy-branch-result')).toContainText('Pull Request #12');
+	expect(await fetched()).toHaveLength(1);
 });
 
 test('on another branch Holen says it works from the default branch only (Befund 7)', async () => {
 	await mockServer([{ url: `/v1/deploy-targets/${targetID}/compare`, json: { ...compared(), source: { ...compared().source, ref: 'feature', onDefaultBranch: false } } }]);
 	await page.goto(`/project/${project.id}/deploy`);
 	await expect(row('designer.html')).toBeVisible();
-	await expect(row('designer.html').locator('option[value="fetch"]')).toHaveCount(0);
+	await expect(row('designer.html').getByTestId('deploy-action-fetch')).toHaveCount(0);
 	await expect(view().getByTestId('deploy-fetch-default-only')).toHaveText('Holen ist vom Standard-Branch „main“ aus möglich. Wechsle dazu unter „Stand ändern“.');
 });
 
@@ -521,8 +633,8 @@ for (const width of [320, 390, 1280]) {
 			await row('about.php').getByTestId('deploy-sync-open').click();
 			await expect(view().getByTestId('deploy-diff')).toContainText('Grün kommt auf den Server');
 			await noOverflow(`${width} px ${mode}`);
-			await expect(row('about.php').getByRole('combobox')).toHaveValue('skip');
-			await expect(row('kontakt.php').getByRole('combobox')).toHaveValue('upload');
+			await expect(row('about.php').getByTestId('deploy-action-skip')).toHaveAttribute('aria-pressed', 'true');
+			await expect(row('kontakt.php').getByTestId('deploy-action-upload')).toHaveAttribute('aria-pressed', 'true');
 			await expect(view().getByTestId('deploy-transfer')).toBeEnabled();
 		});
 	}
@@ -670,7 +782,7 @@ test('capture the Deploy states at phone and desktop sizes in both themes', asyn
 
 			await mockServer([{ url: `${base}/compare`, json: compared([...displayFiles, held]) }]);
 			await page.goto(route);
-			await expect(row('config.php')).toContainText('Gesperrt');
+			await expect(row('config.php')).toContainText('Geschützt');
 			await expect(row('about.php')).toContainText('Konflikt');
 			await shot('konflikt-und-gesperrt');
 
@@ -682,11 +794,11 @@ test('capture the Deploy states at phone and desktop sizes in both themes', asyn
 				{ url: requestURL, method: 'POST', json: { ...deleted, state: 'requested' } }
 			]);
 			await page.goto(route);
-			await row('kontakt.php').getByRole('combobox').selectOption('skip');
-			await row('designer.html').getByRole('combobox').selectOption('delete');
+			await row('kontakt.php').getByTestId('deploy-action-skip').click();
+			await row('designer.html').getByTestId('deploy-action-delete').click();
 			await shot('nur-server-loeschen');
 			await view().getByTestId('deploy-transfer').click();
-			await expect(view().getByTestId('deploy-approval')).toContainText('werden auf dem Server gelöscht');
+			await expect(view().getByTestId('deploy-approval')).toContainText('1 Datei auf dem Server löschen?');
 			const deleteConfirm = view().getByTestId('deploy-approval-confirm');
 			await expect.poll(async () => {
 				const button = await deleteConfirm.boundingBox();
@@ -721,8 +833,8 @@ test('capture the Deploy states at phone and desktop sizes in both themes', asyn
 
 			await mockServer([pullRequestRule(branchPr)]);
 			await page.goto(route);
-			await row('kontakt.php').getByRole('combobox').selectOption('skip');
-			await row('about.php').getByRole('combobox').selectOption('fetch');
+			await row('kontakt.php').getByTestId('deploy-action-skip').click();
+			await row('about.php').getByTestId('deploy-action-fetch').click();
 			await view().getByTestId('deploy-transfer').click();
 			await expect(view().getByTestId('deploy-branch-result')).toContainText('Pull Request #12');
 			await shot('holen-pull-request');
@@ -731,7 +843,7 @@ test('capture the Deploy states at phone and desktop sizes in both themes', asyn
 				{ ...displayFiles[1], uploadState: 'changed', requiredUploads: ['kontakt.php'] }, displayFiles[2]
 			]) }]);
 			await page.goto(route);
-			await row('kontakt.php').getByRole('combobox').selectOption('skip');
+			await row('kontakt.php').getByTestId('deploy-action-skip').click();
 			await expect(view().getByRole('alert')).toContainText('Die benötigte Datei „kontakt.php“ fehlt');
 			await expect(view().getByTestId('deploy-transfer')).toBeDisabled();
 			await shot('fehlende-abhaengigkeit');
@@ -762,8 +874,8 @@ test('capture the Deploy states at phone and desktop sizes in both themes', asyn
 					json: { ...deleted, state: 'failed', code: 'deploy_delete_denied', failedStep: 'delete', failedPath: 'designer.html', failedFolder: '', written: [] } }
 			]);
 			await page.goto(route);
-			await row('kontakt.php').getByRole('combobox').selectOption('skip');
-			await row('designer.html').getByRole('combobox').selectOption('delete');
+			await row('kontakt.php').getByTestId('deploy-action-skip').click();
+			await row('designer.html').getByTestId('deploy-action-delete').click();
 			await view().getByTestId('deploy-transfer').click();
 			await view().getByTestId('deploy-approval-confirm').click();
 			// Runde 2: the run names its own file, not the probe file of the connection test.
@@ -846,8 +958,10 @@ test('capture the Deploy states at phone and desktop sizes in both themes', asyn
 			await mockServer([{ url: `${base}/compare`, json: compared(long) }]);
 			await page.goto(route);
 			await expect(view().getByTestId('deploy-filter-new')).toContainText('84');
-			await expect(view().getByRole('button', { name: 'Weitere Dateien anzeigen (24)' })).toBeVisible();
-			await expect(view().getByTestId('deploy-action-bar')).toContainText('24 ausgewählt außerhalb der sichtbaren Liste');
+			// The chain of single folders is open, the folder with the 84 files starts closed (card 95F4A4B2).
+			await view().getByRole('button', { name: 'Ordner unterordner/archiv/versionsvergleich aufklappen' }).click();
+			await expect(view().getByRole('button', { name: 'Weitere Dateien anzeigen (27)' })).toBeVisible();
+			await expect(view().getByTestId('deploy-action-bar')).toContainText('27 ausgewählt außerhalb der sichtbaren Liste');
 			await expect(view().getByTestId('deploy-transfer')).toBeInViewport();
 			await page.screenshot({ path: join(directory!, `viele-lange-pfade-${width}-${mode}.png`), animations: 'disabled' });
 			if (width === 390) {
@@ -893,8 +1007,8 @@ test('evidence: the review card goes to the agent connection (card D784060E), ph
 	const open = async (rules: MockRule[], fetchOnly = true) => {
 		await mockServer(rules);
 		await page.goto(route);
-		if (fetchOnly) await row('kontakt.php').getByRole('combobox').selectOption('skip');
-		await row('about.php').getByRole('combobox').selectOption('fetch');
+		if (fetchOnly) await row('kontakt.php').getByTestId('deploy-action-skip').click();
+		await row('about.php').getByTestId('deploy-action-fetch').click();
 	};
 	for (width of [390, 1280]) {
 		for (mode of ['light', 'dark'] as const) {
@@ -945,9 +1059,20 @@ test('evidence: the review card goes to the agent connection (card D784060E), ph
 			await snap('gemischt-auswahl');
 			await view().getByTestId('deploy-transfer').click();
 			await unmark();
-			await expect(view().getByTestId('deploy-approval-fetch-only')).toBeVisible();
+			await expect(view().getByTestId('deploy-branch-result')).toContainText('Pull Request #12');
+			await expect(view().getByTestId('deploy-approval')).toBeVisible();
+			await mark('deploy-branch-result');
 			await mark('deploy-approval');
 			await snap('gemischt-rueckfrage');
+
+			// 4b. The upload cannot be prepared: the pull request is there all the same, both said plainly.
+			await open([pullRequestRule(branchPr), { url: `/v1/deploy-targets/${targetID}/plans`, method: 'POST', json: { ok: false, code: 'deploy_unreachable' } }], false);
+			await view().getByTestId('deploy-transfer').click();
+			await expect(view().getByTestId('deploy-branch-result')).toContainText('Pull Request #12');
+			await expect(view().getByTestId('deploy-transfer-error')).toBeVisible();
+			await mark('deploy-branch-result');
+			await mark('deploy-transfer-error');
+			await snap('gemischt-upload-fehler');
 
 			// 5. The switch in the target settings, on and off (not saved here).
 			await page.goto(route);
@@ -1004,8 +1129,8 @@ test('evidence: the review card goes to the agent connection (card D784060E), ph
 			await mockServer([{ url: `/v1/deploy-targets/${targetID}/compare`, json: compared(held) },
 				pullRequestRule({ ok: false, code: 'deploy_pull_already_open', pullRequest: { number: 12, url: branchPr.pullRequest.url } })]);
 			await page.goto(route);
-			await row('kontakt.php').getByRole('combobox').selectOption('skip');
-			await row('about.php').getByRole('combobox').selectOption('fetch');
+			await row('kontakt.php').getByTestId('deploy-action-skip').click();
+			await row('about.php').getByTestId('deploy-action-fetch').click();
 			await view().getByTestId('deploy-transfer').click();
 			await expect(view().getByTestId('deploy-pull-already-open')).toBeVisible();
 			await mark('deploy-pull-already-open');
@@ -1017,9 +1142,10 @@ test('evidence: the review card goes to the agent connection (card D784060E), ph
 			const reopened = { ...branchPr, branch: 'server/beispiel-test-2026-12-04-2', pullRequest: { number: 13, url: 'https://github.com/acme/example-site/pull/13' } };
 			await mockServer([{ url: `/v1/deploy-targets/${targetID}/compare`, json: compared(held) }, pullRequestRule(reopened)]);
 			await page.goto(route);
-			await row('kontakt.php').getByRole('combobox').selectOption('skip');
-			await row('about.php').getByRole('combobox').selectOption('fetch');
-			await expect(row('about.php').getByRole('combobox').locator('option:checked')).toHaveText('← Erneut holen');
+			await row('kontakt.php').getByTestId('deploy-action-skip').click();
+			await row('about.php').getByTestId('deploy-action-fetch').click();
+			await expect(row('about.php').getByTestId('deploy-action-fetch')).toHaveAttribute('aria-pressed', 'true');
+			await expect(row('about.php').getByTestId('deploy-action-chosen')).toHaveText('← Erneut holen');
 			await markRow('about.php');
 			await mark('deploy-action-bar');
 			await snap('erneut-holen');
@@ -1051,7 +1177,7 @@ test('evidence: the review card goes to the agent connection (card D784060E), ph
 			await snap('uebergabe-erneut-fehlgeschlagen');
 		}
 	}
-	// Without a connection that may work on cards the card stays open, and the result says where to set one up.
+	// Without a connection that may work on cards the card stays open, and the result names the next step (card E2B2427B).
 	const removed = await page.request.delete(`/oauth/grants/${agent.grantID}`, { ...json, data: {} });
 	expect(removed.ok(), await removed.text()).toBe(true);
 	for ([width, mode] of [[1280, 'light'], [1280, 'dark'], [390, 'light'], [390, 'dark']] as const) {
@@ -1060,7 +1186,7 @@ test('evidence: the review card goes to the agent connection (card D784060E), ph
 		await scheme(mode);
 		await open([pullRequestRule(branchPr)]);
 		await view().getByTestId('deploy-transfer').click();
-		await expect(view().getByTestId('deploy-branch-connection')).toHaveText(/keine Verbindung, die Karten bearbeiten darf.*„Teilen“ → „Verbundene Apps“/);
+		await expect(view().getByTestId('deploy-branch-connection')).toHaveText('Die Prüfkarte bleibt offen. Nächster Schritt: den Pull Request prüfen und bei GitHub zusammenführen.');
 		await mark('deploy-branch-result');
 		await view().getByTestId('deploy-branch-result').scrollIntoViewIfNeeded();
 		await snap('holen-pruefkarte-ohne-verbindung');

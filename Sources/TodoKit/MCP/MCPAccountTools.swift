@@ -7,14 +7,16 @@ import Vapor
 extension MCPController {
     static let accountTools: [Tool] = [
         Tool(name: "get_settings", scope: "account:read",
-             description: "Read your personal appearance settings: {version, appearance:{colorScheme, accent, accentCustomHex, glow}, revision, updatedAt}. revision 0 means defaults. Pass revision to update_settings."),
+             description: "Read your personal appearance settings: {version, appearance:{colorScheme, accent, accentCustomHex, glow}, dashboard:{widgets:[{id, visible, size}]}, revision, updatedAt}. The dashboard list is the order of the start-page widgets (ids greeting, openTasks, projects, forYou, utilization, dueThisWeek, activity, nextDone, flow; size small, medium or large). revision 0 means defaults. Pass revision to update_settings."),
         Tool(name: "update_settings", scope: "account:write",
              description: "Change your personal appearance settings (partial: only the given fields change). Pass the current revision from get_settings; a stale revision fails with version_conflict. accentCustomHex is required exactly when accent is 'custom'.",
              properties: ["revision": Schema.integer("Current revision from get_settings (0 if never saved).", min: 0),
-                          "colorScheme": Schema.string("system, light or dark.", values: ["system", "light", "dark"]),
+                          "colorScheme": Schema.string("system, light (grey), cream or dark.", values: ["system", "light", "cream", "dark"]),
                           "accent": Schema.string("Accent name, for example blue, teal, violet or custom.", maxLength: 20),
                           "accentCustomHex": Schema.nullable("string", "Colour as #RRGGBB when accent is custom, otherwise null."),
-                          "glow": Schema.string("off, subtle, medium or strong.", values: ["off", "subtle", "medium", "strong"])],
+                          "glow": Schema.string("off, subtle, medium or strong.", values: ["off", "subtle", "medium", "strong"]),
+                          "dashboardWidgets": .object(["type": .string("array"), "description": .string("Replaces the start-page widget layout: ordered list of {id, visible, size}. Ids greeting, openTasks, projects, forYou, utilization, dueThisWeek, activity, nextDone, flow (each at most once; the app appends missing ones with their defaults); size small, medium or large."),
+                                                      "maxItems": .number(8)])],
              required: ["revision"]),
         Tool(name: "get_notification_prefs", scope: "account:read",
              description: "Read your push notification preferences: {categories:{reminders, agent_questions, agent_reviews, assignments, comments, confirmations, mentions, assistant, deploy_reminder, daily_brief}, showContent, badge, dailyBriefHour}. agent_reviews also covers plans and deploys waiting for approval; deploy_reminder announces a deploy once more after 4 hours. daily_brief (default off) pushes the one-line daily brief once a day from dailyBriefHour (UTC, default 8)."),
@@ -53,6 +55,11 @@ extension MCPController {
             if case .object(let args) = a, args["accentCustomHex"] != nil { appearance.accentCustomHex = try optionalString(a, "accentCustomHex") }
             else if appearance.accent != "custom" { appearance.accentCustomHex = nil }
             current.appearance = appearance
+            if !a["dashboardWidgets"].isNull {
+                guard case .array(let items) = a["dashboardWidgets"] else { throw Abort(.badRequest, reason: "invalid_preferences") }
+                let raw = try JSONSerialization.jsonObject(with: try JSONEncoder().encode(JSONValue.array(items)))
+                current.dashboard = try DashboardPreferences.validated(["widgets": raw])
+            }
             // Strict validation shared with REST (known values, hex exactly for custom).
             let doc = try PreferencesDocument.validated(from: try JSONEncoder().encode(current))
             let saved = try await PreferencesController.save(doc, userID: userID, expectedRevision: revision, on: db)

@@ -1,0 +1,182 @@
+/*
+ * The one place for movement (docs/GESTALTUNG.md, "Bewegung"). Values are taken word for word from the approved motion
+ * draft; components only pick a class. Hover exists for pointers that can hover, touch gets the press alone, nothing moves
+ * while idle. `data-state="hover|pressed|focus"` shows a state without a pointer (component catalog, tests).
+ */
+@layer components {
+	/* Key: --h is the height above the casing. */
+	.tactile {
+		--h: 4px;
+		--rim-color: var(--key-rim);
+		transform: translateY(calc(4px - var(--h)));
+		box-shadow:
+			inset 0 1px 0 var(--key-highlight),
+			0 var(--h) 0 var(--rim-color),
+			0 calc(var(--h) * 2.2) calc(var(--h) * 3) -2px var(--drop);
+		transition:
+			transform 0.22s cubic-bezier(0.2, 1.7, 0.4, 1),
+			box-shadow 0.22s cubic-bezier(0.2, 1.7, 0.4, 1),
+			filter 0.2s;
+		-webkit-tap-highlight-color: transparent;
+	}
+	@media (hover: hover) {
+		.tactile:hover {
+			--h: 6px;
+			filter: brightness(1.06);
+		}
+	}
+	.tactile[data-state='hover'] {
+		--h: 6px;
+		filter: brightness(1.06);
+	}
+	.tactile:active,
+	.tactile[data-state='pressed'] {
+		--h: 1px;
+		filter: brightness(0.94);
+		transition-duration: 0.05s;
+	}
+	/* Small keys (rows of actions) keep the same movement with a smaller shadow underneath. */
+	.tactile-sm {
+		--drop: var(--drop-soft);
+	}
+
+	/* Flat controls (ghost keys, menu rows): they only give way when pressed. */
+	.tactile-flat {
+		transition:
+			transform 0.22s cubic-bezier(0.2, 1.7, 0.4, 1),
+			background-color 0.2s,
+			color 0.2s;
+		-webkit-tap-highlight-color: transparent;
+	}
+	.tactile-flat:active,
+	.tactile-flat[data-state='pressed'] {
+		transform: translateY(1px);
+		transition-duration: 0.05s;
+	}
+
+	/*
+	 * Menu and project rows and the small keys beside them: they lift on hover and sink when pressed. `top` instead of
+	 * `transform`, so a menu that opens from inside the row is neither clipped nor trapped under the next row.
+	 */
+	.tactile-row {
+		position: relative;
+		top: 0;
+		transition:
+			top 0.22s cubic-bezier(0.2, 1.7, 0.4, 1),
+			box-shadow 0.22s,
+			background-color 0.2s,
+			color 0.2s;
+		-webkit-tap-highlight-color: transparent;
+	}
+	@media (hover: hover) {
+		.tactile-row:hover {
+			top: -2px;
+			box-shadow: 0 4px 7px -4px var(--drop);
+		}
+	}
+	.tactile-row[data-state='hover'] {
+		top: -2px;
+		box-shadow: 0 4px 7px -4px var(--drop);
+	}
+	.tactile-row:active,
+	.tactile-row[data-state='pressed'] {
+		top: 1px;
+		/* A flat key in a row would sink twice. */
+		transform: none;
+		box-shadow: none;
+		transition-duration: 0.05s;
+	}
+
+	/* Card that can be opened. */
+	.tactile-card {
+		transition:
+			transform 0.28s cubic-bezier(0.2, 1.5, 0.4, 1),
+			box-shadow 0.28s;
+		-webkit-tap-highlight-color: transparent;
+	}
+	@media (hover: hover) {
+		.tactile-card:hover {
+			transform: translateY(-3px) scale(1.006);
+			box-shadow: var(--edge), var(--card-lift);
+		}
+	}
+	.tactile-card[data-state='hover'] {
+		transform: translateY(-3px) scale(1.006);
+		box-shadow: var(--edge), var(--card-lift);
+	}
+	.tactile-card:active,
+	.tactile-card[data-state='pressed'] {
+		transform: translateY(1px) scale(0.992);
+		box-shadow: var(--edge), var(--card-pressed);
+		transition-duration: 0.06s;
+	}
+
+	/* Rings of a card: waits for you, too late. Outside the box, so the content does not move, and kept while the card lifts. */
+	.card-ring-signal {
+		outline: 2px solid var(--signal);
+	}
+	.card-ring-late {
+		outline: 2px solid var(--alert);
+	}
+	.card-ring-signal:focus-visible,
+	.card-ring-late:focus-visible {
+		outline: 3px solid var(--text);
+		outline-offset: 3px;
+	}
+
+	/* Thumb of a segmented switch. */
+	.slide-thumb {
+		transition: transform 0.34s cubic-bezier(0.3, 1.4, 0.5, 1);
+	}
+
+	/* Key of a switch. */
+	.switch {
+		transition: background-color 0.2s;
+	}
+	.switch::before {
+		transition: translate 0.34s cubic-bezier(0.3, 1.4, 0.5, 1);
+	}
+
+	/* Ticks of a progress bar, one after another (--i = position). */
+	.tick {
+		transition:
+			background-color 0.15s,
+			transform 0.3s cubic-bezier(0.2, 2, 0.4, 1);
+		transition-delay: calc(var(--i) * 28ms);
+	}
+
+	/* Focus shown without a keyboard (component catalog). Real focus is the outline in layout.css. */
+	[data-state='focus']:not(input) {
+		outline: 2px solid var(--ring);
+		outline-offset: 2px;
+	}
+
+	/* Loading: the only thing that repeats, and only as long as something is on its way. */
+	[aria-busy='true'] .busy-dot,
+	.busy-pending {
+		animation: busy 0.9s ease-in-out infinite alternate;
+		animation-delay: calc(var(--i, 0) * 150ms);
+	}
+}
+
+@keyframes busy {
+	from {
+		opacity: 0.25;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.tactile,
+	.tactile-flat,
+	.tactile-row,
+	.tactile-card,
+	.slide-thumb,
+	.switch,
+	.switch::before,
+	.tick,
+	.busy-pending,
+	.busy-dot {
+		transition: none !important;
+		animation: none !important;
+	}
+}

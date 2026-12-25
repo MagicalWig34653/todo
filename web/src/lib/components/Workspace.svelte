@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { Message } from '#lib/components/ui/message/index.js';
+	import { PRELOAD_PAUSE_MS, preloadPages } from '#lib/pagePreload.js';
 	import { onDestroy, onMount } from 'svelte';
 	import { api, type Project } from '#lib/api.js';
 	import { t } from '#lib/i18n/index.js';
@@ -8,8 +10,7 @@
 	import { cardDetail } from '#lib/cardDetail.svelte.js';
 	import { attempt, notice } from '#lib/notice.svelte.js';
 	import { buildPath, parseRoute, ROUTE_TITLES, type ProjectSub, type Route, type RouteView } from '#lib/routing.js';
-	import { AREAS, AREA_START, areaOf, type Area } from '#lib/areas.js';
-	import { primeArea } from '#lib/areaPrime.js';
+	import { AREA_START } from '#lib/areas.js';
 	import { rememberRecent } from '#lib/recentProjects.js';
 	import { ui } from '#lib/ui.svelte.js';
 	import { workspace } from '#lib/workspace.svelte.js';
@@ -18,26 +19,17 @@
 	import EmptyState from './app/EmptyState.svelte';
 	import Sidebar from './Sidebar.svelte';
 	import TasksView from './TasksView.svelte';
-	import { AREA_ICONS } from './areaIcons.js';
 	import QuickAdd from './QuickAdd.svelte';
 	import ProjectPage from './ProjectPage.svelte';
-	import CommandCenter from './CommandCenter.svelte';
+	import DashboardView from './dashboard/DashboardView.svelte';
 	import ForYouView from './ForYouView.svelte';
 	import CardDetailDialog from './card/CardDetailDialog.svelte';
 	import ReviewUndoToast from './overview/ReviewUndoToast.svelte';
-	import UserMenu from './UserMenu.svelte';
-	import AttentionMark from './AttentionMark.svelte';
-	import NewMark from './chat/NewMark.svelte';
-	import type { Mark } from '#lib/sidebarAttention.js';
 	import ShortcutList from './help/ShortcutList.svelte';
-	import CloudOff from '@lucide/svelte/icons/cloud-off';
 	import FolderOpen from '@lucide/svelte/icons/folder-open';
-	import PanelLeft from '@lucide/svelte/icons/panel-left';
-	import Plus from '@lucide/svelte/icons/plus';
-	import Sparkles from '@lucide/svelte/icons/sparkles';
 	import AssistantPanel from './assistant/AssistantPanel.svelte';
 	import { sideAssistant } from '#lib/sideAssistant.svelte.js';
-	import PhoneEntryButton from './PhoneEntryButton.svelte';
+	import PhoneDock from './PhoneDock.svelte';
 	import PhoneEntryHost from './PhoneEntryHost.svelte';
 
 	// Start on the view named by the URL: mounting "Für dich" first (and fetching its feed) just to replace it was wasted work.
@@ -58,7 +50,6 @@
 	let shortcutsOpen = $state(false);
 
 	const selected = $derived(workspace.projects.find((p) => p.id === selectedID) ?? null);
-	const projectToolbar = $derived(view === 'project' && !!selected && !!ui.toolbar);
 	/** Ancestors of the selected project, outermost first, for the breadcrumb. */
 	const trail = $derived.by(() => {
 		const out: { id: string; name: string }[] = [];
@@ -123,7 +114,7 @@
 	// Phone: the line "Zahlen nicht aktuell" above the tabs (44 px + border) also moves the page end, the undo notice and the
 	// review bar up, so nothing hides behind it (acceptance round 4). The notice lives outside this tree, hence the root.
 	$effect(() => {
-		document.documentElement.style.setProperty('--tabbar-extra', workspace.attentionStale ? 'calc(2.75rem + 1px)' : '0px');
+		document.documentElement.style.setProperty('--tabbar-extra', workspace.attentionStale ? 'calc(var(--dock-extra) + 2.75rem + 1px)' : 'var(--dock-extra)');
 		return () => document.documentElement.style.removeProperty('--tabbar-extra');
 	});
 	onMount(() => {
@@ -143,7 +134,17 @@
 		onDestroy(() => window.removeEventListener('popstate', pop));
 		// Rarely used views are separate chunks; once the first data is in and the browser is idle, fetch them so the first visit is instant, too.
 		const idle = (fn: () => void) => ('requestIdleCallback' in window ? window.requestIdleCallback(fn, { timeout: 4000 }) : setTimeout(fn, 1500));
-		void attempt(() => workspace.reloadAll()).then(() => idle(() => {
+		const account = auth.user?.id;
+		let readAhead: ReturnType<typeof setTimeout> | undefined;
+		void attempt(() => workspace.reloadAll()).then(async () => {
+			// The main pages are read ahead once per account: only when the first screen is through and nothing else runs.
+			await api.whenQuiet(60_000);
+			readAhead = setTimeout(() => idle(async () => {
+				// Their code too: "read ahead" means the first call needs neither.
+				await Promise.all([preloadPages(api, () => !!account && auth.user?.id === account), import('./NowView.svelte'), import('./ProjectsView.svelte')]).catch(() => undefined);
+				document.documentElement.dataset.pagesRead = 'true';
+			}), PRELOAD_PAUSE_MS);
+		}).then(() => idle(() => {
 			for (const load of [() => import('./SettingsView.svelte'), () => import('./TeamsView.svelte'), () => import('./AgentsView.svelte'),
 				() => import('./ActivityView.svelte'), () => import('./SearchView.svelte'), () => import('./CalendarView.svelte'), () => import('./SharingPanel.svelte')]) void load().catch(() => undefined);
 		}));
@@ -160,6 +161,8 @@
 		});
 		return () => {
 			stopped = true;
+			clearTimeout(readAhead);
+			delete document.documentElement.dataset.pagesRead;
 			unsubscribe();
 			liveRefresh.stop();
 		};
@@ -189,6 +192,8 @@
 		projectVisit++;
 		syncUrl(true);
 	}
+	/** "Aufgaben" uses the same column as the list of a project. */
+	const taskLists = $derived(['today', 'upcoming', 'upNext', 'inbox', 'calendar'].includes(view));
 	function openAccountArea(area?: string) {
 		view = 'account';
 		routeSub = undefined;
@@ -209,8 +214,14 @@
 		shareOpen = true;
 	}
 
-	/** `q` opens quick add unless the user is typing or a dialog is open. */
+	/** `q` opens quick add unless the user is typing or a dialog is open; ⌘K (Ctrl K) goes to the search from everywhere but a dialog. */
 	function onkeydown(e: KeyboardEvent) {
+		if (e.key.toLowerCase() === 'k' && (e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey) {
+			if (e.defaultPrevented || document.querySelector('[aria-modal="true"]')) return;
+			e.preventDefault();
+			go(AREA_START.search);
+			return;
+		}
 		if ((e.key !== 'q' && e.key !== '?') || e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return;
 		const el = e.target as HTMLElement | null;
 		if (el && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName))) return;
@@ -223,150 +234,68 @@
 
 <svelte:window {onkeydown} />
 
-{#snippet tabButton(a: Area, mark?: Mark, chatNew = 0)}
-	{@const active = areaOf(view) === a}
-	{@const Ic = AREA_ICONS[a]}
-	<button
-		type="button"
-		class={[
-			'flex min-h-14 flex-col items-center justify-center gap-0.5 px-1 text-[11px] font-medium transition-colors',
-			active ? 'text-ui-accent-ink' : 'text-muted-foreground'
-		]}
-		aria-current={active ? 'page' : undefined}
-		data-testid="tab-{a}"
-		onpointerdown={() => primeArea(a, api)}
-		onclick={() => go(AREA_START[a])}
-	>
-		<span class="relative">
-			<Ic class="size-5" aria-hidden="true" />
-			<!-- Beside the icon with a small gap, not on it (acceptance rounds 1 and 2). -->
-			{#if mark}
-				<!-- Numbers not current: the icon goes left of the tab icon, where there is room; on the right it would run into the next tab. -->
-				{#if workspace.attentionStale}<CloudOff class="text-muted-foreground absolute top-0 right-[calc(100%+3px)] size-3.5" aria-hidden="true" data-icon="stale" />{/if}
-				<AttentionMark class="absolute -top-2 left-[calc(100%+2px)]" {mark} testid="tab-attention" all small />
-			{/if}
-			<!-- "Projekte": the sum of the new chat messages over all projects (concept 10.10). -->
-			<NewMark class="absolute -top-2 left-[calc(100%+2px)]" count={chatNew} testid="tab-chat-new" compact />
-
-		</span>
-		<span>{t(`area.${a}`)}</span>
-	</button>
-{/snippet}
-
 <div class="min-h-dvh">
 	{#if ui.wide}<Sidebar {view} {selectedID} onview={go} onproject={openProject} onshare={share} onsettings={openAccountArea} onteam={openTeam} />{/if}
 
 	<div>
-	<div class={['flex min-h-dvh min-w-0 flex-col', !ui.sidebarCollapsed && 'menu:pl-72', sideAssistant.open && 'menu:pr-[380px]']}>
-		<!-- Phone: "+" and the avatar. Desktop: only the project toolbar or "Seitenleiste einblenden"; otherwise no second head area (UX concept §3). -->
-		<header
-			class={['bg-background/85 sticky top-0 z-20 flex h-12 items-center gap-[min(0.25rem,4px)] border-b px-[min(0.75rem,12px)] backdrop-blur menu:px-5', !(projectToolbar || ui.sidebarCollapsed) && 'menu:hidden']}
-			data-testid="app-header"
-		>
-			{#if ui.sidebarCollapsed}
-				<Button variant="ghost" size="icon-sm" class="hidden menu:inline-flex" aria-label={t('nav.expandSidebar')} onclick={() => ui.toggleSidebar()}>
-					<PanelLeft aria-hidden="true" />
-				</Button>
-			{/if}
-			{#if projectToolbar && ui.toolbar}
-				{@render ui.toolbar()}
-			{:else}
-				<span class="flex-1"></span>
-			{/if}
-			<!-- Phone header, one line also at 320 px with 200 % text (a taller sticky header leaves no room for the page): frames and gaps
-			     stop at their normal pixel size, only the word "Assistent" grows with the text. -->
-			<div class="ml-auto flex shrink-0 items-center gap-[min(0.25rem,4px)]">
-				<!-- Phone: "Assistent" opens the column full screen (concept 10.4); desktop has the switch in the sidebar. Always with the word (the
-				     sparkles alone are "Für dich" in the tab bar): where the project toolbar or a screen below 375 px needs the room, the symbol goes. -->
-				<button
-					type="button"
-					class={['text-ui-accent-ink focus-visible:ring-ring/60 hover:bg-ui-accent-soft inline-flex min-h-[min(2.5rem,40px)] min-w-[min(2.5rem,40px)] items-center justify-center gap-1.5 rounded-full border text-sm font-semibold outline-none focus-visible:ring-2', projectToolbar ? 'px-[min(0.625rem,10px)]' : 'px-[min(0.75rem,12px)] max-[374px]:px-[min(0.625rem,8px)]', !ui.sidebarCollapsed && 'menu:hidden']}
-					data-testid="assistant-open-phone"
-					aria-pressed={sideAssistant.open}
-					onclick={() => sideAssistant.toggle()}
-				>
-					<Sparkles class={['size-4', projectToolbar ? 'hidden' : 'max-[374px]:hidden']} aria-hidden="true" />{t('assistantChat.open')}
-				</button>
-				<!-- Phone: "Mit dem Brain sprechen" on every screen (card 18ADA170), as a symbol only (card 79644CE4). -->
-				<PhoneEntryButton variant="header" />
-				<!-- Phone: "+" lives in the header (UX step 1), a floating button would cover cards, buttons and text. -->
-				<button
-					type="button"
-					class="bg-ui-accent text-ui-accent-foreground focus-visible:ring-ring/60 inline-flex size-[min(2.5rem,40px)] items-center justify-center rounded-full outline-none focus-visible:ring-2 menu:hidden"
-					aria-label={t('draft.open')}
-					data-testid="fab"
-					onclick={() => cardDetail.openDraft()}
-				>
-					<Plus class="size-5" aria-hidden="true" />
-				</button>
-				<!-- Phone: help stays in the account menu, the header keeps "+" and the avatar (UX concept §3). -->
-				{#if !ui.wide}<UserMenu onsettings={openAccountArea} active={view === 'account'} />{/if}
-			</div>
-		</header>
-
+	<div class={['page-column flex min-h-dvh min-w-0 flex-col menu:pr-2', ui.sidebarCollapsed ? 'menu:pl-[4.5rem] xl:pl-28' : 'menu:pl-72 xl:pl-[22.5rem]', sideAssistant.open ? 'lg:pr-[388px] xl:pr-[396px]' : 'xl:pr-4']}>
+		<div data-testid="page-body" class="page-body flex min-h-0 min-w-0 flex-1 flex-col">
 		{#if notice.text && notice.dialogs === 0}
-			<div
-				role={notice.conflict ? 'status' : 'alert'}
-				class="border-warning/30 bg-warning-soft text-foreground mx-4 mt-4 flex items-start justify-between gap-2 rounded-lg border px-3 py-2 text-sm menu:mx-8"
-				data-testid="notice"
-			>
-				<span>
-					{#if notice.conflict}<strong>{t('conflict.title')}.</strong>{/if}
-					{notice.text}
-				</span>
-				<Button variant="ghost" size="xs" onclick={() => notice.clear()}>{t('common.close')}</Button>
-			</div>
+			<Message tone={notice.conflict ? 'note' : 'error'} title={notice.conflict ? t('conflict.title') : undefined} class="sticky top-2 z-30 mx-4 mt-4 shadow-md menu:mx-8" data-testid="notice">
+				{notice.text}
+				{#snippet action()}<Button variant="ghost" size="sm" class="hit-area" onclick={() => notice.clear()}>{t('common.close')}</Button>{/snippet}
+			</Message>
 		{/if}
 
-		<main class={['w-full min-w-0 flex-1 px-4 pt-6 pb-[calc(6rem+var(--tabbar-extra)+var(--safe-bottom))] menu:pb-12', view === 'pipeline' ? 'menu:px-5 menu:pt-4' : 'menu:px-8 menu:pt-8']}>
+		<main class={['w-full min-w-0 flex-1 pb-[calc(6rem+var(--tabbar-extra)+var(--safe-bottom))]', view === 'project' ? 'flex min-h-0 flex-col px-3.5 pt-3.5 menu:px-5 menu:pt-[18px] menu:pb-[18px]' : view === 'pipeline' ? 'px-4 pt-3.5 menu:px-5 menu:pt-4 menu:pb-12' : taskLists ? 'px-4 pt-6 menu:px-5 menu:pt-[18px] menu:pb-12' : 'px-4 pt-6 menu:px-8 menu:pt-8 menu:pb-12']}>
 			{#if view === 'project'}
 				{#if selected}
 					{#key `${selected.id}:${projectVisit}`}
 						<ProjectPage project={selected} {trail} onselect={openProject} onshare={share} sub={routeSub} thread={routeThread} deployPlan={routeDeployPlan} onroute={projectRoute} />
 					{/key}
 				{:else if selectedID && !workspace.projectsLoaded && !workspace.projectsFailed}
-					<div class="skeleton-wait mx-auto flex max-w-3xl flex-col gap-3" data-testid="project-loading" role="status" aria-busy="true" aria-label={t('common.loading')}>
+					<div class="skeleton-wait mx-auto flex w-full max-w-3xl flex-col gap-3" data-testid="project-loading" role="status" aria-busy="true" aria-label={t('common.loading')}>
 						<div class="bg-muted h-9 w-1/2 animate-pulse rounded-lg"></div>
 						<div class="bg-muted h-24 animate-pulse rounded-xl"></div>
 						<div class="bg-muted h-24 animate-pulse rounded-xl"></div>
 					</div>
 				{:else if selectedID && workspace.projectsFailed && !workspace.projectsLoaded}
-					<div class="mx-auto max-w-3xl" data-testid="project-load-failed">
+					<div class="mx-auto w-full max-w-3xl" data-testid="project-load-failed">
 						<EmptyState title={t('route.loadFailed')} icon={FolderOpen}>
 							<p>{t('route.loadFailedHint')}</p>
 							<Button class="mt-3" onclick={() => attempt(() => workspace.reloadAll())}>{t('route.retry')}</Button>
 						</EmptyState>
 					</div>
 				{:else}
-					<div class="mx-auto max-w-3xl" data-testid="not-found">
+					<div class="mx-auto w-full max-w-3xl" data-testid="not-found">
 						<EmptyState title={selectedID && workspace.projects.length > 0 ? t('route.projectMissing') : t('nav.noProjectTitle')} icon={FolderOpen}>
 							<p>{selectedID && workspace.projects.length > 0 ? t('route.projectMissingHint') : t('nav.noProjectHint')}</p>
 						</EmptyState>
 					</div>
 				{/if}
 			{:else if view === 'notfound'}
-				<div class="mx-auto max-w-3xl" data-testid="not-found">
+				<div class="mx-auto w-full max-w-3xl" data-testid="not-found">
 					<EmptyState title={t('route.notFound')} icon={FolderOpen}>
 						<p>{t('route.notFoundHint')}</p>
 						<Button class="mt-3" onclick={() => go('today')}>{t('area.tasks')}</Button>
 					</EmptyState>
 				</div>
 			{:else}
-				<div class={['mx-auto', view === 'overview' || view === 'calendar' ? 'max-w-none' : view === 'pipeline' ? 'max-w-[1460px]' : view === 'costs' ? 'max-w-5xl' : 'max-w-4xl']}>
+				<!-- Its own box per layout: kept across them it would move with the new padding and count as a jump. -->
+				{#key taskLists}
+				<div class={['mx-auto', taskLists ? 'max-w-none' : view === 'home' ? 'max-w-[1460px]' : view === 'pipeline' ? 'max-w-[1460px]' : view === 'costs' ? 'max-w-5xl' : 'max-w-4xl']}>
 					{#if view === 'forYou'}
-						<ForYouView onnow={() => go('now')} onview={go} onchat={openChat} />
+						<ForYouView onview={go} onchat={openChat} />
 					{:else if view === 'today' || view === 'upcoming' || view === 'upNext' || view === 'inbox' || view === 'calendar'}
 						<TasksView mode={view} onmode={go} />
 					{:else if view === 'projects'}
 						{#await import('./ProjectsView.svelte')}{@render viewSkeleton()}{:then m}<m.default onproject={openProject} onshare={share} onteams={openTeam} />{/await}
-					{:else if view === 'overview'}
-						<CommandCenter />
+					{:else if view === 'home'}
+						<DashboardView onproject={openProject} />
 					{:else if view === 'now'}
 						{#await import('./NowView.svelte')}{@render viewSkeleton()}{:then m}<m.default />{/await}
 					{:else if view === 'pipeline'}
 						{#await import('./pipeline/PipelineOverview.svelte')}{@render viewSkeleton()}{:then m}<m.default />{/await}
-					{:else if view === 'seats'}
-						{#await import('./seats/SeatsView.svelte')}{@render viewSkeleton()}{:then m}<m.default />{/await}
 					{:else if view === 'costs'}
 						{#await import('./CostsView.svelte')}{@render viewSkeleton()}{:then m}<m.default />{/await}
 					{:else if view === 'search'}
@@ -381,27 +310,13 @@
 						{#await import('./SettingsView.svelte')}{@render viewSkeleton()}{:then m}<m.default area={routeArea} onarea={accountArea} onproject={openProject} />{/await}
 					{/if}
 				</div>
+				{/key}
 			{/if}
 		</main>
+		</div>
 	</div>
 
-	<nav
-		class="bg-background/95 fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t pb-[var(--safe-bottom)] backdrop-blur menu:hidden"
-		aria-label={t('nav.main')}
-	>
-		{#if workspace.attentionStale}
-			<!-- Phone: what is wrong and "Neu laden" right above the tabs, without opening the menu (acceptance round 3). -->
-			<div class="text-muted-foreground col-span-full flex h-11 items-center justify-center gap-1.5 border-b px-4 text-xs" data-testid="attention-stale-tab">
-				<CloudOff class="size-3.5 shrink-0" aria-hidden="true" />
-				<span role="status" title={t('sidebar.attention.staleTitle')}>{t('sidebar.attention.stale')}</span>
-				<!-- Finger-sized (44 px, acceptance round 4). --><button type="button" class="text-ui-accent-ink min-h-11 min-w-11 px-2 font-medium hover:underline" onclick={() => workspace.reloadAttention()}>{t('sidebar.attention.reload')}</button>
-			</div>
-		{/if}
-		<!-- Phone tab bar (UX concept §3): one tab per area; grid-cols-4 follows AREAS (the timeline joins with step 8). -->
-		{#each AREAS as a (a)}
-			{@render tabButton(a, a === 'forYou' ? { count: workspace.forYouCount, blocking: workspace.blockingCount, reviews: 0 } : undefined, a === 'projects' ? workspace.chatUnread?.total ?? 0 : 0)}
-		{/each}
-	</nav>
+	{#if !ui.wide}<PhoneDock {view} onview={go} onsettings={openAccountArea} />{/if}
 	</div>
 </div>
 

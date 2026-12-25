@@ -4,6 +4,8 @@
 	import { REVIEW_UNDO_MINUTES } from '#lib/reviewUndo.js';
 	import { LOCKED_BUTTON } from '#lib/reviewNoteLock.js';
 	import { Button } from '#lib/components/ui/button/index.js';
+	import { Badge } from '#lib/components/ui/badge/index.js';
+	import { Card } from '#lib/components/ui/card/index.js';
 	import VariantFile from './VariantFile.svelte';
 
 	/**
@@ -70,10 +72,10 @@
 	<ul class="grid grid-cols-1 gap-3 {columns}">
 		{#each variants as v, i (v.id)}
 			<li class="min-w-0">
-				<article class="bg-card focus-within:border-ui-accent focus-within:ring-ui-accent flex h-full flex-col gap-2 rounded-xl border p-2.5 shadow-xs focus-within:ring-1" aria-labelledby="{uid}-{v.id}-label" data-testid="review-variant" data-variant-id={v.id}>
+				<Card role="article" class="focus-within:ring-ui-accent-ink flex h-full flex-col gap-2 rounded-xl p-2.5 focus-within:ring-2" aria-labelledby="{uid}-{v.id}-label" data-testid="review-variant" data-variant-id={v.id}>
 					{#if v.attachmentID}<VariantFile {taskID} attachmentID={v.attachmentID} variantID={v.id} label={v.label} prefix="review-variant" />{/if}
 					<div class="min-w-0">
-						<span class="text-ui-accent-ink text-xs font-semibold" aria-hidden="true">{t('cc.review.variants.tag', { name: variantName(v.id) })}</span>
+						<Badge aria-hidden="true">{t('cc.review.variants.tag', { name: variantName(v.id) })}</Badge>
 						<h4 id="{uid}-{v.id}-label" class="font-semibold break-words max-sm:text-base">
 							<span class="sr-only">{t('cc.review.variants.tag', { name: variantName(v.id) })}: </span>{v.label}
 						</h4>
@@ -92,7 +94,7 @@
 						onfocus={() => (active = i)}
 						onclick={() => onchoose(v.id)}>{choosing === v.id ? t('cc.review.variants.saving') : t('cc.review.variants.button')}</Button
 					>{/if}
-				</article>
+				</Card>
 			</li>
 		{/each}
 	</ul>

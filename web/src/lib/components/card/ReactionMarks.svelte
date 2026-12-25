@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { Button } from '#lib/components/ui/button/index.js';
 	import { t } from '#lib/i18n/index.js';
 	import { PERSON_REACTIONS, reactionGroups, reactionTitle, type Reaction, type ReactionKind } from '#lib/reactions.js';
 	import Check from '@lucide/svelte/icons/check';
@@ -25,11 +26,11 @@
 			{@const title = reactionTitle(g, t)}
 			{@const mine = isMine(g.kind)}
 			{#if ontoggle && mine}
-				<button type="button" {title} aria-label={t('reactions.remove', { what: title })} onclick={() => ontoggle(g.kind, false)} data-testid="reaction" data-kind={g.kind} class="border-ui-accent bg-ui-accent-soft text-foreground inline-flex h-6 min-w-6 border items-center justify-center gap-0.5 rounded-full px-1 text-xs">
+				<Button variant="ghost" size="icon-xs" {title} aria-label={t('reactions.remove', { what: title })} onclick={() => ontoggle(g.kind, false)} data-testid="reaction" data-kind={g.kind} class="border-ui-accent bg-ui-accent-soft text-foreground w-auto min-w-6 gap-0.5 rounded-tag px-1 text-xs">
 					<Icon class="size-3.5" aria-hidden="true" />{#if g.items.length > 1}<span>{g.items.length}</span>{/if}
-				</button>
+				</Button>
 			{:else}
-				<span {title} aria-label={title} role="img" data-testid="reaction" data-kind={g.kind} class="border-border bg-background text-foreground/80 inline-flex h-6 min-w-6 border items-center justify-center gap-0.5 rounded-full px-1 text-xs">
+				<span {title} aria-label={title} role="img" data-testid="reaction" data-kind={g.kind} class="border-border bg-background text-foreground/80 inline-flex h-6 min-w-6 border items-center justify-center gap-0.5 rounded-tag px-1 text-xs">
 					<Icon class="size-3.5" aria-hidden="true" />{#if g.items.length > 1}<span>{g.items.length}</span>{/if}
 				</span>
 			{/if}
@@ -38,14 +39,14 @@
 			{#if picking}
 				{#each PERSON_REACTIONS.filter((k) => !isMine(k)) as kind (kind)}
 					{@const Icon = icons[kind]}
-					<button type="button" title={t(`reactions.${kind}`)} aria-label={t(`reactions.${kind}`)} onclick={() => { picking = false; ontoggle(kind, true); }} data-testid="reaction-pick" data-kind={kind} class="text-muted-foreground hover:bg-muted inline-flex size-6 items-center justify-center rounded-full">
+					<Button variant="ghost" size="icon-xs" title={t(`reactions.${kind}`)} aria-label={t(`reactions.${kind}`)} onclick={() => { picking = false; ontoggle(kind, true); }} data-testid="reaction-pick" data-kind={kind} class="text-muted-foreground rounded-full">
 						<Icon class="size-3.5" aria-hidden="true" />
-					</button>
+					</Button>
 				{/each}
 			{:else}
-				<button type="button" title={t('reactions.add')} aria-label={t('reactions.add')} onclick={() => (picking = true)} data-testid="reaction-add" class="text-muted-foreground hover:bg-muted inline-flex size-6 items-center justify-center rounded-full">
+				<Button variant="ghost" size="icon-xs" title={t('reactions.add')} aria-label={t('reactions.add')} onclick={() => (picking = true)} data-testid="reaction-add" class="text-muted-foreground rounded-full">
 					<SmilePlus class="size-3.5" aria-hidden="true" />
-				</button>
+				</Button>
 			{/if}
 		{/if}
 	</span>

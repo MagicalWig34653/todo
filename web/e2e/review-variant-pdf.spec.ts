@@ -10,6 +10,8 @@ import { showManagementView } from './support/management';
 // Card BE8064D1: a variant that is a PDF opens as a PDF (never "Vorschau nicht verfügbar" without a way in), the files of the
 // review count as valid, all others fold under "Ältere Anhänge (n)", a superseded file folds away, equal files show once.
 // Against the real backend with a fresh database: scripts/web-check.sh review-variant-pdf
+// Reviews are handled on the project's overview tab (the account-wide overview page is gone).
+let overviewPath = '';
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SHOTS = resolve(HERE, '../../docs/screenshots/be8064d1');
 const IMAGES = resolve(HERE, '../../docs/screenshots/review-variants/entwurf/bilder');
@@ -43,7 +45,7 @@ type Att = { id: string; filename: string; supersededAt?: string | null };
 const attachmentsOf = async (taskID: string) => (await (await page.request.get(`/v1/tasks/${taskID}/attachments`)).json()) as Att[];
 
 async function openReviews() {
-	await page.goto('/overview');
+	await page.goto(overviewPath);
 	await page.getByTestId('cc-section-reviews').click();
 	await expect(page.getByTestId('review-toolbar')).toBeVisible();
 }
@@ -68,6 +70,7 @@ test.beforeAll(async ({ browser }) => {
 	page = await signedInPage(browser, 'Varianten Tester');
 	await page.setViewportSize({ width: 390, height: 844 });
 	const projectID = (await post<{ id: string }>('/v1/projects', { name: 'ShowerNow' })).id;
+	overviewPath = `/project/${projectID}/overview`;
 
 	await showManagementView(page, projectID);
 	variantTask.id = (await post<{ id: string }>('/v1/tasks', { projectID, title: variantTask.title })).id;

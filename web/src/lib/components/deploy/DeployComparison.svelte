@@ -8,11 +8,11 @@
 <script lang="ts">
 	import { onDestroy, onMount, tick, type Snippet } from 'svelte';
 	import { api } from '#lib/api.js';
-	import { t } from '#lib/i18n/index.js';
+	import { t, type MessageKey } from '#lib/i18n/index.js';
 	import {
 		blockerText, reproposeRef, canApprove, changedAnywayText, compareChoice, deployErrorText, endpointLabel, isDecidable, isFirstUploadLock, isOpenPlan, isWritable, pendingLockText, planSource, transferFailureText,
-		type CompareFile, type DeployPartialUpload, type DeployCompareResult, type DeployGitHubInfo, type DeployPlan, type DeployTarget, takesBack
-	} from '#lib/deploy.js';
+		type CompareFile, type DeployPartialUpload, type DeployCompareResult, type DeployGitHubInfo, type DeployPlan, type DeployTarget, takesBack, differenceBars, shownState, actionSlots, buildTree, treeRows, localFolders, foldersAbove, startsOpen, folderSlots, folderValue, folderPick, deletionGroups,
+		type ActionSlot, type DifferenceKind, type FileAction as Action, type FolderLeaf, type TreeDir } from '#lib/deploy.js';
 	import { cardDetail } from '#lib/cardDetail.svelte.js';
 	import { branchPullable, fetchToBranch, type BranchOutcome } from '#lib/deployBranch.js';
 	import { buildPath } from '#lib/routing.js';
@@ -21,8 +21,11 @@
 	import DeployTakenOver from './DeployTakenOver.svelte';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
+	import { Card } from '#lib/components/ui/card/index.js';
+	import { DotDisplay } from '#lib/components/ui/dot-display/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { Select } from '#lib/components/ui/select/index.js';
+	import { Segmented } from '#lib/components/ui/segmented/index.js';
 	import DeployDiffPanel from './DeployDiffPanel.svelte';
 	import DeployLockBox from './DeployLockBox.svelte';
 	import Lock from '@lucide/svelte/icons/lock';
@@ -32,6 +35,7 @@
 	import RefreshCw from '@lucide/svelte/icons/refresh-cw';
 	import Search from '@lucide/svelte/icons/search';
 	import Settings from '@lucide/svelte/icons/settings';
+	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 
 	let { target, targetPicker, canEdit, canDeploy, canManage, onmanage, onhistory, historyOpen, focusPlan }: {
 		target: DeployTarget;
@@ -46,7 +50,8 @@
 		focusPlan?: string;
 	} = $props();
 
-	type Action = 'upload' | 'overwrite' | 'fetch' | 'delete' | 'skip';
+	/** Files one pass of a run writes or deletes (`DeployUploadLimits.maxFiles`). */
+	const PASS_FILES = 500;
 	const filters = ['different', 'new', 'changed', 'serverOnly', 'same'] as const;
 	type Filter = typeof filters[number];
 	const key = (file: CompareFile) => file.serverPath || file.path;
@@ -73,18 +78,24 @@
 	let opened = $state('');
 	let actions = $state<Record<string, Action>>({});
 	let transferring = $state(false);
+	/** Folders a person opened or closed by hand (card 95F4A4B2). */
+	let openFolders = $state<Record<string, boolean>>({});
+	/** How far a run in several passes has come. */
+	let progress = $state<{ done: number; total: number } | null>(null);
 	let transferError = $state('');
+	/** Holen reports on its own: the upload that follows must not overwrite its message. */
+	let fetchError = $state('');
 	let verificationStale = $state(false);
 	let run = $state<DeployPlan | null>(null);
 	let pull = $state<BranchOutcome | null>(null);
-	let approval = $state<{ plan: DeployPlan; overwrite: boolean; fetch: FetchChoice; draft: boolean; own: boolean; restoresRemoved: boolean } | null>(null);
+	let approval = $state<{ plan: DeployPlan; overwrite: boolean; draft: boolean; own: boolean; restoresRemoved: boolean } | null>(null);
 	let plans = $state<DeployPlan[]>([]);
 	let plansStatus = $state<'loading' | 'failed' | 'ready'>('loading');
 	let plansMessage = $state('');
 	let plansLoad = 0;
 	const pending = $derived(plans.filter((plan) => plan.state === 'requested'));
-	// dark:text-white too: the destructive variant's dark:text-destructive survives a plain text-white (2.9:1 on red-800).
-	const warningButton = 'bg-red-800 text-white hover:bg-red-900 dark:bg-red-800 dark:text-white dark:hover:bg-red-900';
+	// Filled, unlike the plain destructive key: writing to production must stand out.
+	const warningButton = 'bg-none bg-destructive text-background hover:text-background dark:text-background';
 	let approvalHeading = $state<HTMLHeadingElement>();
 	let mainButton = $state<HTMLButtonElement | null>(null);
 	let sourceSettings = $state<HTMLDetailsElement | null>(null);
@@ -112,9 +123,40 @@
 	let githubOff = $state('');
 	// A conflict whose server side is already in a pull request is handled there, not open here.
 	const conflicts = $derived(files.filter((file) => stateOf(file) === 'conflict' && action(file) === 'skip' && !prOf(file)).length);
+	const barLabels: Record<DifferenceKind, MessageKey> = {
+		new: 'deploy.variant.bar.new', changed: 'deploy.variant.bar.changed', serverOnly: 'deploy.variant.bar.serverOnly',
+		held: 'deploy.variant.bar.held', conflict: 'deploy.variant.bar.conflict'
+	};
+	/** One bar of dots per kind of difference, counted the way the rows below name them. */
+	const screen = $derived.by(() => {
+		const states = files.filter((file) => belongs(file, 'different')).map((file) => shownState(file, !!prOf(file)));
+		const bars = differenceBars(states).map((bar) => ({ ...bar, label: `${t(barLabels[bar.kind])} ${bar.n}` }));
+		return {
+			total: states.length,
+			labels: bars.map((bar) => bar.label),
+			series: bars.flatMap(({ n }) => [n, n, n, 0]).slice(0, -1),
+			highlight: bars.at(-1)?.kind === 'conflict' ? 3 : 0
+		};
+	});
 	const chosenUploads = $derived(new Set(uploads.map(key)));
-	const shown = $derived(new Set(visible.slice(0, limit).map(key)));
+	// A file in a closed folder is in view: the folder row shows what is chosen for it.
+	const byKey = $derived(new Map(visible.map((file) => [key(file), file])));
+	const tree = $derived(buildTree(visible));
+	const hasFolders = $derived(tree.children.some((node) => node.kind === 'dir'));
+	const local = $derived(localFolders(files));
+	/** As the approved sketch starts: see startsOpen. A search opens what it found. */
+	const conflictFolders = $derived(new Set(files.filter((file) => stateOf(file) === 'conflict').flatMap((file) => foldersAbove(file.serverPath || file.path))));
+	const isOpen = (dir: TreeDir) => openFolders[dir.path] ?? (query.trim() !== '' || startsOpen(dir, tree, local, conflictFolders));
+	const rows = $derived(treeRows(tree, isOpen));
+	const filesBelow = (dir: TreeDir): CompareFile[] =>
+		dir.children.flatMap((node) => (node.kind === 'dir' ? filesBelow(node) : [byKey.get(node.path)!]));
+	/** The files a person sees on this page: its own row, or the row of its closed folder. */
+	const shown = $derived(new Set(rows.slice(0, limit).flatMap(({ node }) => node.kind === 'file' ? [node.path] : isOpen(node) ? [] : filesBelow(node).map(key))));
 	const selectedOutsideView = $derived([...uploads, ...deletes, ...fetches].filter((file) => !shown.has(key(file))).length);
+	const narrowed = $derived(filter !== 'different' || query.trim() !== '');
+	/** A delete a person just chose is asked above the list, where the choice was made. */
+	const inline = $derived(!!approval?.draft && approval.plan.summary.delete > 0 && !approval.plan.blocked && !historyOpen);
+	const busy = $derived(transferring || !!approval);
 	const skippedCount = $derived(files.filter((file) => stateOf(file) !== 'same' && action(file) === 'skip').length);
 	const siteLink = $derived(run?.failedHealthURL ?? healthURLs[0]);
 	const missingByFile = $derived.by(() => {
@@ -173,6 +215,37 @@
 		return ['new', 'changed', 'older'].includes(stateOf(file)) ? 'upload' : 'skip';
 	}
 
+	function chosenText(file: CompareFile): MessageKey {
+		const chosen = action(file);
+		if (chosen === 'fetch') return prOf(file) ? 'deploy.variant.fetchAgain' : 'deploy.variant.fetch';
+		if (chosen === 'skip') return stateOf(file) === 'conflict' && !prOf(file) ? 'deploy.variant.choose' : 'deploy.variant.skip';
+		return `deploy.variant.${chosen}`;
+	}
+
+	/** The places of the slider of one file; a folder asks without what is already in a pull request. */
+	function slotsOf(file: CompareFile, fetchable = canFetch(file)): [ActionSlot | null, ActionSlot, ActionSlot | null] {
+		return actionSlots({ state: stateOf(file), serverOnly: file.status === 'serverOnly', inPullRequest: !!prOf(file), write: writeEnabled, fetch: fetchable });
+	}
+	const leafOf = (file: CompareFile): FolderLeaf => ({
+		key: key(file), state: stateOf(file), held: !!file.held, action: action(file), slots: slotsOf(file, canFetch(file) && !prOf(file))
+	});
+
+	/** A folder sets every file in view below it; single files stay changeable afterwards. */
+	function chooseFolder(leaves: FolderLeaf[], next: Action) {
+		for (const leaf of leaves) {
+			const choice = folderPick(leaf, next);
+			if (!choice) continue;
+			delete sections[leaf.key];
+			delete partial[leaf.key];
+			actions[leaf.key] = choice;
+		}
+	}
+
+	const fmtTotal = (size: number) => size >= 1024 * 1024
+		? `${(size / 1024 / 1024).toLocaleString('de-DE', { maximumFractionDigits: 1 })} MB`
+		: fmtSize(size);
+	const filesText = (n: number) => t(n === 1 ? 'deploy.variant.folder.filesOne' : 'deploy.variant.folder.files', { n });
+
 	function cancelComparison() {
 		activeComparison?.abort();
 		activeComparison = undefined;
@@ -190,7 +263,7 @@
 		compareStep = 1;
 		cancelled = false;
 		compareError = '';
-		if (!preserveResult) { transferError = ''; alreadyOpen = undefined; }
+		if (!preserveResult) { transferError = ''; fetchError = ''; alreadyOpen = undefined; }
 		try {
 			if (!info?.ok || resetRepository) {
 				const next = await api.deployGitHub(target.id, repository || undefined, signal);
@@ -266,9 +339,16 @@
 		if (selected.length === 0) return;
 		retryFailed = false;
 		alreadyOpen = undefined;
-		pull = await fetchToBranch(api, {
-			target, repository: from, paths: selected.map(pathLabel), blocks, baseCommit: commit, reviewCard: target.reviewCardOnFetch !== false
-		});
+		fetchError = '';
+		const failed = (reason: unknown) => { fetchError = t('deploy.variant.fetchFailed', { reason: deployErrorText(reason) }); };
+		try {
+			pull = await fetchToBranch(api, {
+				target, repository: from, paths: selected.map(pathLabel), blocks, baseCommit: commit, reviewCard: target.reviewCardOnFetch !== false
+			});
+		} catch (error) {
+			failed(error);
+			return;
+		}
 		if (!pull.ok) {
 			const open = pull.pr?.pullRequest?.number;
 			if (pull.code === 'deploy_pull_already_open' && open) {
@@ -285,7 +365,7 @@
 				for (const file of selected) actions[key(file)] = 'skip';
 				return;
 			}
-			transferError = deployErrorText(pull.code);
+			failed(pull.code);
 			return;
 		}
 		const opened = pull.pr?.pullRequest;
@@ -348,11 +428,15 @@
 	}
 
 	async function retryHandover() {
-		const agent = pull?.retryConnection;
-		if (!pull?.card || !agent || transferring) return;
+		if (!pull?.card || transferring) return;
 		transferring = true;
 		retryFailed = false;
 		try {
+			const agent = pull.retryConnection ?? (await api.getHandoverConnection(target.projectID)).connection;
+			if (!agent) {
+				pull = { ...pull, connectionFailed: false, noConnection: true };
+				return;
+			}
 			await api.setTaskConnection(pull.card.id, agent.grantID);
 			pull = { ...pull, connectionFailed: false, retryConnection: undefined, connection: agent };
 		} catch {
@@ -382,9 +466,9 @@
 		onhistory();
 	}
 
-	async function approve(plan: DeployPlan, overwrite: boolean, toFetch: FetchChoice) {
+	async function approve(plan: DeployPlan, overwrite: boolean) {
 		if (plan.state === 'planned') await api.requestDeployPlan(plan.id);
-		run = await api.approveDeployPlan(plan.id, overwrite, plan.stage === 'prod');
+		run = await runPlan(plan, overwrite);
 		if (historyOpen) {
 			verificationStale = true;
 			return;
@@ -397,13 +481,39 @@
 			return;
 		}
 		await readComparison(false, true);
-		await fetchFiles(toFetch);
 	}
 
-	async function showApproval(plan: DeployPlan, options: { overwrite?: boolean; fetch?: FetchChoice; draft?: boolean; restoresRemoved?: boolean } = {}) {
-		const { overwrite = false, fetch = fetchChoice([]), draft = false, restoresRemoved = false } = options;
+	/** Card 95F4A4B2: a long run goes in passes; the plan says how far it is, also when the answer to the approval gets lost. */
+	async function runPlan(plan: DeployPlan, overwrite: boolean) {
+		const approved = api.approveDeployPlan(plan.id, overwrite, plan.stage === 'prod');
+		if (plan.files.length <= PASS_FILES) return approved;
+		progress = { done: 0, total: plan.files.length };
+		const watch = async () => {
+			const now = await api.deployPlan(plan.id);
+			if (now.state === 'running' && progress) progress = { done: now.written.length, total: now.files.length };
+			return now;
+		};
+		const timer = setInterval(() => void watch().catch(() => {}), 1000);
+		try {
+			return await approved.catch(async (error) => {
+				let now = await watch();
+				while (now.state === 'running') {
+					await new Promise((resolve) => setTimeout(resolve, 2000));
+					now = await watch();
+				}
+				if (now.state !== 'succeeded' && now.state !== 'failed') throw error;
+				return now;
+			});
+		} finally {
+			clearInterval(timer);
+			progress = null;
+		}
+	}
+
+	async function showApproval(plan: DeployPlan, options: { overwrite?: boolean; draft?: boolean; restoresRemoved?: boolean } = {}) {
+		const { overwrite = false, draft = false, restoresRemoved = false } = options;
 		transferError = '';
-		approval = { plan, overwrite, fetch, draft, own: draft || plan.ownProposal === true, restoresRemoved };
+		approval = { plan, overwrite, draft, own: draft || plan.ownProposal === true, restoresRemoved };
 		await tick();
 		approvalHeading?.focus();
 	}
@@ -412,61 +522,63 @@
 		if (transferring || loading || verificationStale || compareError || missingPath || !source || !count) return;
 		transferring = true;
 		transferError = '';
+		fetchError = '';
 		run = null;
 		pull = null;
+		/** Next to a Holen the message must say which of the two failed. */
+		let withFetch = false;
+		const uploadFailed = (text: string) => (withFetch ? t('deploy.variant.uploadFailed', { reason: text }) : text);
 		try {
-			if (!uploads.length && !deletes.length) {
-				await fetchFiles(fetchChoice(fetches));
-				return;
-			}
 			const selected = new Map([...uploads.map((file) => [key(file), 'upload'] as const), ...deletes.map((file) => [key(file), 'delete'] as const)]);
 			const toFetch = fetchChoice([...fetches]);
+			// Card E5A5DEC2: Holen runs at once and first; it never waits for the upload or its approval.
+			withFetch = toFetch.files.length > 0;
+			await fetchFiles(toFetch);
+			if (!selected.size) return;
 			const overrides = new Set(uploads.filter((file) => action(file) === 'overwrite').map(key));
 			const result = await api.createDeployPlan(target.id, {
 				repository: source.repository, ref: source.commit, only: uploads.map(key), deletes: deletes.map(key),
 				...(uploads.some((file) => partial[key(file)]) ? { partial: uploads.flatMap((file) => partial[key(file)] ?? []) } : {})
 			});
 			if (!result.ok || !result.plan) {
-				transferError = deployErrorText(result.code);
+				transferError = uploadFailed(deployErrorText(result.code));
 				return;
 			}
 			const plan = result.plan;
 			if (plan.blocked && (!plan.overridable || plan.blockers.some((item) => !overrides.has(item.serverPath)))) {
 				transferError = t('deploy.variant.changedSinceCompare');
 				if (plan.blockers.length) transferError += ` ${blockerText(plan.blockers[0])}`;
+				transferError = uploadFailed(transferError);
 				return;
 			}
 			if (plan.files.length !== selected.size || plan.files.some((file) => selected.get(file.serverPath) !== file.action)) {
-				transferError = t('deploy.variant.skipped');
+				transferError = uploadFailed(t('deploy.variant.skipped'));
 				return;
 			}
 			const draft = { ...plan, state: 'planned' };
-			// Befund 4: fetching together with uploads asks first; nothing preselected is written silently.
+			// Befund 4: an upload next to a fetch asks first; nothing preselected is written silently.
 			if (plan.stage === 'prod' || target.stage === 'prod' || deletes.length || overrides.size || toFetch.files.length) {
-				await showApproval(draft, { overwrite: plan.blocked, fetch: toFetch, draft: true });
+				await showApproval(draft, { overwrite: plan.blocked, draft: true });
 			} else {
-				await approve(draft, false, toFetch);
+				await approve(draft, false);
 				await readPlans();
 			}
 		} catch (error) {
-			transferError = deployErrorText(error);
+			transferError = uploadFailed(deployErrorText(error));
 		} finally {
 			transferring = false;
 		}
 	}
 
-	async function settleApproval(action: 'approve' | 'cancel' | 'back' | 'fetchOnly') {
+	async function settleApproval(action: 'approve' | 'cancel' | 'back') {
 		if (!approval || transferring) return;
-		const { plan, overwrite, fetch, draft } = approval;
+		const { plan, overwrite, draft } = approval;
 		transferring = true;
 		transferError = '';
 		try {
 			if (action === 'cancel') await api.rejectDeployPlan(plan.id);
-			else if (action === 'fetchOnly') {
-				await api.rejectDeployPlan(plan.id);
-				await fetchFiles(fetch);
-			} else if (action === 'approve' && (draft ? !plan.blocked || plan.overridable : canApprove(plan))) {
-				await approve(plan, overwrite, fetch);
+			else if (action === 'approve' && (draft ? !plan.blocked || plan.overridable : canApprove(plan))) {
+				await approve(plan, overwrite);
 			}
 			if (action !== 'back') await readPlans();
 			approval = null;
@@ -500,7 +612,7 @@
 			} else if (plan.stage === 'prod' || plan.blocked || previous.kind === 'rollback') {
 				await showApproval(plan, { draft: true, restoresRemoved: takesBack(plans, previous) });
 			} else {
-				await approve(plan, false, fetchChoice([]));
+				await approve(plan, false);
 				await readPlans();
 			}
 		} catch (error) {
@@ -511,39 +623,148 @@
 	}
 </script>
 
-{#if approval}
-	{@const plan = approval.plan}
+<!-- What Holen did: shown in the compare view and above the upload question. -->
+{#snippet fetchOutcome()}
+	{#if fetchError}
+		<div class="border-destructive/40 bg-destructive/5 rounded-2xl border px-4 py-3 text-sm" data-testid="deploy-fetch-error" role="alert">
+			<p class="font-medium text-destructive [overflow-wrap:anywhere]">{fetchError}</p>
+		</div>
+	{/if}
+	{#if alreadyOpen}
+		<Card role="status" class="flex flex-wrap items-center gap-3 px-4 py-3 text-sm" data-testid="deploy-pull-already-open">
+			<span class="[overflow-wrap:anywhere]">{t('deploy.branch.alreadyOpen', { n: alreadyOpen.number })}</span>
+			{#if alreadyOpen.url}<a class="text-foreground underline" href={alreadyOpen.url} target="_blank" rel="noopener noreferrer">{t('deploy.sync.prLink')}</a>{/if}
+		</Card>
+	{/if}
+	{#if githubOff}
+		<div class="border-destructive/40 bg-destructive/5 flex flex-col gap-1 rounded-2xl border px-4 py-3 text-sm" data-testid="deploy-github-off" role="alert">
+			<p class="font-medium text-destructive [overflow-wrap:anywhere]">{deployErrorText(githubOff)}</p>
+			<p class="[overflow-wrap:anywhere]">{t('deploy.branch.githubOffNext')}</p>
+			{#if conflicts}<p class="[overflow-wrap:anywhere]" data-testid="deploy-github-off-conflicts">{t(writeEnabled ? 'deploy.branch.githubOffConflicts' : 'deploy.branch.githubOffConflictsRead')}</p>{/if}
+		</div>
+	{/if}
+	{#if pull?.ok && pull.pr?.pullRequest}
+		<Card role="status" class="flex flex-wrap items-center gap-3 px-4 py-3 text-sm" data-testid="deploy-branch-result">
+			<span class="font-semibold">{t(pull.pr.files?.length === 1 ? 'deploy.branch.openedOne' : 'deploy.branch.opened', { n: pull.pr.pullRequest.number, count: pull.pr.files?.length ?? 0, path: pull.pr.files?.[0]?.serverPath ?? pull.pr.files?.[0]?.path ?? '' })}</span>
+			<a class="text-foreground underline" href={pull.pr.pullRequest.url} target="_blank" rel="noopener noreferrer">{t('deploy.sync.prLink')}</a>
+			{#if pull.card}{@const cardID = pull.card.id}<a class="text-foreground underline" href={buildPath({ view: 'project', projectID: target.projectID, sub: 'deploy', card: { type: 'task', id: cardID } })}
+				onclick={(e: MouseEvent) => {
+					// The shell applies routes on popstate only: a plain click opens the card window itself, a new tab keeps the link.
+					if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+					e.preventDefault();
+					cardDetail.open({ type: 'task', id: cardID });
+				}}>{t('deploy.branch.cardLink')}</a>{/if}
+			{#if pull.cardFailed}<span>{t('deploy.branch.cardFailed')}</span>{/if}
+			{#if pull.connection}<span data-testid="deploy-branch-connection">{t('deploy.branch.cardFor', { name: pull.connection.name })}</span>{/if}
+			{#if pull.noConnection}<span data-testid="deploy-branch-connection">{t('deploy.branch.cardNoConnection')}</span>{/if}
+			{#if pull.connectionFailed}
+				<span data-testid="deploy-branch-connection">{pull.retryConnection ? t('deploy.branch.cardConnectionFailed', { name: pull.retryConnection.name }) : t('deploy.branch.cardConnectionUnknown')}</span>
+				<Button size="sm" variant="outline" disabled={transferring} data-testid="deploy-branch-retry-connection" onclick={() => void retryHandover()}>{pull.retryConnection ? t('deploy.branch.retryConnection', { name: pull.retryConnection.name }) : t('deploy.branch.retryHandover')}</Button>
+				{#if retryFailed}<span class="text-destructive basis-full font-medium" role="alert" data-testid="deploy-branch-retry-failed">{t('deploy.branch.retryFailed')}</span>{/if}
+			{/if}
+			{#if pull.noCard}<span data-testid="deploy-branch-no-card">{t('deploy.branch.noCard')}</span>{/if}
+		</Card>
+	{/if}
+{/snippet}
+
+{#snippet folderRow(dir: TreeDir, depth: number)}
+	{@const below = filesBelow(dir)}
+	{@const leaves = below.filter((file) => stateOf(file) !== 'same').map(leafOf)}
+	{@const conflicted = below.filter((file) => stateOf(file) === 'conflict' && !prOf(file)).length}
+	{@const held = below.filter((file) => file.held).length}
+	{@const open = isOpen(dir)}
+	{@const slots = folderSlots(leaves, !local.has(dir.path))}
+	{@const chosen = folderValue(leaves, slots)}
+	<div role="row" class="files-grid bg-muted/40 grid items-center gap-x-2 border-b px-3 py-2 last:rounded-b-[inherit] last:border-b-0 sm:gap-x-4" data-testid="deploy-sync-folder" data-path={dir.path}>
+		<div role="cell" class="file-local tree-indent flex min-w-0 items-center gap-1 sm:gap-2" style:--depth={depth}>
+			<Button variant="ghost" size="icon-sm" class="w-7 shrink-0 pointer-coarse:h-11" aria-expanded={open} data-testid="deploy-folder-toggle"
+				aria-label={t(open ? 'deploy.variant.folder.close' : 'deploy.variant.folder.open', { name: dir.path })}
+				onclick={() => (openFolders[dir.path] = !open)}>
+				<ChevronRight class={['size-4 transition-transform motion-reduce:transition-none', open && 'rotate-90']} aria-hidden="true" />
+			</Button>
+			<div class="min-w-0">
+				{#if !local.has(dir.path)}<span class="text-text-2 block text-xs font-semibold">{t('deploy.variant.serverOnly')}</span>{/if}
+				<p class="text-sm font-semibold [overflow-wrap:anywhere]">{dir.name}/</p>
+				<p class="text-muted-foreground text-xs">
+					{filesText(below.length)}{#if conflicted}{' · '}<span class="text-conflict font-semibold">{t(conflicted === 1 ? 'deploy.variant.folder.conflictOne' : 'deploy.variant.folder.conflicts', { n: conflicted })}</span>{/if}{#if held}{' · '}{t('deploy.variant.folder.heldStays', { n: held })}{/if}
+				</p>
+			</div>
+		</div>
+		<div role="cell" class="file-action justify-self-center">
+			{#if slots[0] || slots[2]}
+				<Segmented label={t('deploy.variant.fileAction', { path: `${dir.path}/` })} disabled={busy} value={chosen.value}
+					options={slots.map((slot) => slot && { value: slot.value, glyph: slot.glyph, tone: slot.tone, lit: chosen.lit.includes(slot.value),
+						label: t('deploy.variant.folder.tip', { action: t(slot.label) }), testid: `deploy-folder-${slot.value}` })}
+					onchange={(next: Action | undefined) => next && chooseFolder(leaves, next)} />
+				<p class="text-muted-foreground mt-1.5 text-center text-xs sm:hidden" aria-hidden="true">{t(!chosen.value ? 'deploy.variant.folder.mixed' : chosen.value === 'skip' ? 'deploy.variant.skip' : `deploy.variant.${chosen.value}`)}</p>
+			{:else if conflicted}
+				<span class="text-muted-foreground block max-w-36 text-center text-xs" data-testid="deploy-folder-note">{t('deploy.variant.folder.chooseEach')}</span>
+			{:else if held && leaves.every((leaf) => leaf.held)}
+				<span class="text-muted-foreground block max-w-36 text-center text-xs" data-testid="deploy-folder-note">{t('deploy.variant.folder.staysOnServer')}</span>
+			{:else}
+				<span class="text-muted-foreground text-xs">{leaves.length ? t('deploy.variant.skip') : '—'}</span>
+			{/if}
+		</div>
+		<div role="cell" class="file-server text-muted-foreground hidden min-w-0 text-right text-xs tabular-nums sm:block">
+			{fmtTotal(below.reduce((sum, file) => sum + (file.serverSize ?? 0), 0))}
+		</div>
+	</div>
+{/snippet}
+
+{#snippet runProgress()}
+	{#if progress}
+		<div data-testid="deploy-progress">
+			<p role="status" class="text-sm">{t('deploy.variant.folder.progress', { done: progress.done, total: progress.total })}</p>
+			<progress class="comparison-progress w-full rounded-full" max={progress.total} value={progress.done} aria-label={t('deploy.variant.folder.progressLabel')}></progress>
+		</div>
+	{/if}
+{/snippet}
+
+{#snippet approvalCard(asked: NonNullable<typeof approval>)}
+	{@const plan = asked.plan}
 	{@const undoing = plan.kind === 'rollback'}
-	{@const reapplying = undoing && (approval.restoresRemoved || plans.some((previous) => previous.id === plan.sourcePlanID && takesBack(plans, previous)))}
+	{@const reapplying = undoing && (asked.restoresRemoved || plans.some((previous) => previous.id === plan.sourcePlanID && takesBack(plans, previous)))}
 	{@const red = plan.stage === 'prod' || plan.summary.delete > 0 || reapplying}
-	{@const mayConfirm = writeEnabled && (approval.draft ? !plan.blocked || plan.overridable : canApprove(plan))}
+	{@const mayConfirm = writeEnabled && (asked.draft ? !plan.blocked || plan.overridable : canApprove(plan))}
 	{@const origin = planSource(plan)}
-	{@const mixed = approval.draft && approval.fetch.files.length > 0 && !undoing}
-	<div class="bg-card flex flex-col gap-4 rounded-xl border p-4 sm:p-5" data-testid="deploy-approval">
+	{@const gone = plan.kind === 'upload' && plan.summary.delete > 0 ? deletionGroups(files, plan.files.filter((file) => file.action === 'delete').map((file) => file.serverPath)) : []}
+	{@const onlyDeletes = gone.length > 0 && !plan.summary.upload}
+	<Card class="flex flex-col gap-4 p-4 sm:p-5" data-testid="deploy-approval">
 		<h2 bind:this={approvalHeading} tabindex="-1" class="text-xl font-semibold">
-			{undoing ? t(reapplying ? 'deploy.variant.reapplyQuestion' : 'deploy.variant.undoQuestion', { target: plan.targetName })
-				: mixed ? t(plan.summary.delete ? 'deploy.variant.mixedSyncQuestion' : 'deploy.variant.mixedQuestion', { changes: changes(plan.files.length), target: plan.targetName, fetches: changes(approval.fetch.files.length) })
+			{onlyDeletes ? t(plan.summary.delete === 1 ? 'deploy.variant.folder.askOne' : 'deploy.variant.folder.ask', { n: plan.summary.delete })
+				: undoing ? t(reapplying ? 'deploy.variant.reapplyQuestion' : 'deploy.variant.undoQuestion', { target: plan.targetName })
 				: t('deploy.variant.question', { changes: changes(plan.files.length), target: plan.targetName })}
 		</h2>
-		<p class="text-muted-foreground text-sm">{t('deploy.variant.backup')}</p>
+		{#if gone.length}
+			{#if !onlyDeletes}<p class="text-destructive text-sm font-medium">{t('deploy.variant.deleteConfirm')}</p>{/if}
+			<ul class="text-text-2 list-disc pl-5 text-sm [overflow-wrap:anywhere]" data-testid="deploy-delete-folders">
+				{#each gone as group (group.label)}
+					<li>{group.label}: {filesText(group.count)}, {fmtTotal(group.bytes)}{#if group.held}. {t(group.held === 1 ? 'deploy.variant.folder.keptOne' : 'deploy.variant.folder.kept', { n: group.held })}{/if}</li>
+				{/each}
+			</ul>
+		{/if}
+		{#if !onlyDeletes}<p class="text-muted-foreground text-sm">{t('deploy.variant.backup')}</p>{/if}
 		{#if reapplying}
 			<p class="text-destructive text-sm">{t('deploy.variant.restoreWarning')}</p>
 		{/if}
 		{#if plan.stage === 'prod'}
 			<p class="text-sm font-semibold [overflow-wrap:anywhere]">{t('deploy.plans.confirmText', { name: target.name, endpoint: endpointLabel(target) })}</p>
 		{/if}
-		{#if !approval.own && (plan.requestedBy ?? plan.createdBy)}
+		{#if !asked.own && (plan.requestedBy ?? plan.createdBy)}
 			<p class="text-muted-foreground text-sm">{t(plan.requestedBy ? 'deploy.plans.requestedBy' : 'deploy.plans.createdBy', { name: (plan.requestedBy ?? plan.createdBy)! })}</p>
 		{/if}
 		{#if origin}
-			<p class="text-muted-foreground text-sm [overflow-wrap:anywhere]" data-testid="deploy-approval-source">{origin.text}</p>
+			<!-- A pure delete takes nothing from GitHub; only the branch warning still matters. -->
+			{#if !onlyDeletes}<p class="text-muted-foreground text-sm [overflow-wrap:anywhere]" data-testid="deploy-approval-source">{origin.text}</p>{/if}
 			{#if origin.warning && plan.source}
 				<p class="text-warning text-sm">{t('deploy.plans.source.notDefault', { branch: plan.source.defaultBranch })}</p>
 			{/if}
 		{/if}
 		{#if plan.note}<p class="text-sm [overflow-wrap:anywhere]">{plan.note}</p>{/if}
-		{#if plan.summary.delete}<p class="text-destructive text-sm font-medium">{t('deploy.variant.deleteConfirm')}</p>{/if}
-		<ul class="divide-y rounded-lg border" aria-label={t('deploy.variant.action')}>
+		{#if plan.summary.delete && !gone.length}<p class="text-destructive text-sm font-medium">{t('deploy.variant.deleteConfirm')}</p>{/if}
+		<details open={!gone.length}>
+		<summary class={['text-muted-foreground cursor-pointer py-1 text-sm', !gone.length && 'hidden']}>{t('deploy.variant.folder.allFiles')}</summary>
+		<ul class="surface-well divide-y rounded-2xl" aria-label={t('deploy.variant.action')}>
 			{#each plan.files as file (file.serverPath)}
 				<!-- The same chips as the history (abnahme R2, B2): "Server-Änderung", "Ersetzt alten Stand". -->
 				<li class="flex flex-wrap justify-between gap-2 px-3 py-2 text-sm [overflow-wrap:anywhere]" data-testid="deploy-approval-file">
@@ -553,52 +774,47 @@
 					</span>
 				</li>
 			{/each}
-			{#if mixed}
-				{#each approval.fetch.files as file (key(file))}
-					<li class="flex flex-wrap justify-between gap-2 px-3 py-2 text-sm [overflow-wrap:anywhere]" data-testid="deploy-approval-fetch">
-						<span class="font-medium">{pathLabel(file)}</span>
-						<span class="text-muted-foreground">{t('deploy.variant.fetchPr')}{#if approval.fetch.blocks.some((b) => b.path === file.serverPath)}{' · '}{t('deploy.variant.fetchSectionsOnly')}{/if}</span>
-					</li>
-				{/each}
-			{/if}
 		</ul>
+		</details>
 		{#if plan.blocked}
 			<!-- The same explanation, diff and pull request as on the history card, with the checkbox the text names (abnahme f-84961703, B1, B4). -->
 			<DeployLockBox {plan} targetID={target.id} serverLabel={target.name} busy={transferring} overrideWay={mayConfirm ? 'here' : null}
 				pulled={inPr} onfetch={canEdit ? (chosen, from) => void fetchFromPlan(chosen, from) : undefined}
-				onrepropose={canEdit && !approval.draft ? () => void repropose(plan) : undefined}>
+				onrepropose={canEdit && !asked.draft ? () => void repropose(plan) : undefined}>
 				{#if plan.overridable}
 					<label class="flex min-h-11 items-center gap-2 font-medium">
-						<Checkbox bind:checked={approval.overwrite} data-testid="deploy-plan-override" />
+						<Checkbox bind:checked={asked.overwrite} data-testid="deploy-plan-override" />
 						{t(isFirstUploadLock(plan.blockers) ? 'deploy.plans.overrideFirst' : 'deploy.plans.override')}
 					</label>
 				{/if}
 			</DeployLockBox>
 		{/if}
-		{#if !approval.draft && !isDecidable(plan)}
+		{#if !asked.draft && !isDecidable(plan)}
 			<p class="text-muted-foreground text-sm">{t('deploy.plans.unasked')}</p>
 		{/if}
+		{@render runProgress()}
 		{#if transferError}<p class="text-destructive text-sm" role="alert">{transferError}</p>{/if}
 		<div class="flex flex-wrap justify-end gap-2">
-			{#if !approval.draft}
+			{#if !asked.draft}
 				<!-- Abnahme R2, B4: say what each way does; the proposal keeps waiting, or it is withdrawn (own) or rejected. -->
 				<Button variant="ghost" disabled={transferring} data-testid="deploy-approval-later" onclick={() => void settleApproval('back')}>{t('deploy.variant.later')}</Button>
 			{/if}
 			<Button variant="outline" disabled={transferring} data-testid="deploy-approval-cancel" onclick={() => void settleApproval('cancel')}>
-				{t(approval.draft ? 'common.cancel' : approval.own ? 'deploy.plans.withdraw' : 'deploy.plans.reject')}</Button>
-			{#if mixed}
-				<Button variant="outline" disabled={transferring} class="h-auto min-h-9 max-w-full whitespace-normal [overflow-wrap:anywhere]" data-testid="deploy-approval-fetch-only" onclick={() => void settleApproval('fetchOnly')}>{t('deploy.variant.fetchOnlyNoUpload')}</Button>
-			{/if}
+				{t(asked.draft ? 'common.cancel' : asked.own ? 'deploy.plans.withdraw' : 'deploy.plans.reject')}</Button>
 			{#if mayConfirm}
-				<Button variant={red ? 'destructive' : 'default'} disabled={transferring || (plan.blocked && !approval.overwrite)}
-					class={['h-auto min-h-9 max-w-full whitespace-normal px-3 py-2 [overflow-wrap:anywhere]', red && warningButton]} data-testid="deploy-approval-confirm" onclick={() => void settleApproval('approve')}>
-					{transferring ? t('deploy.variant.busy') : undoing ? t(reapplying ? 'deploy.variant.approveReapply' : 'deploy.variant.approveUndo', { target: plan.targetName })
-						: mixed ? t('deploy.variant.approveMixed', { changes: changes(plan.files.length), target: plan.targetName, fetches: changes(approval.fetch.files.length) })
+				<Button variant={red ? 'destructive' : 'default'} disabled={transferring || (plan.blocked && !asked.overwrite)}
+					class={['h-auto min-h-9 max-w-full whitespace-normal px-3 py-2 [overflow-wrap:anywhere]', red && !plan.summary.delete && warningButton]} data-testid="deploy-approval-confirm" onclick={() => void settleApproval('approve')}>
+					{transferring ? t('deploy.variant.busy') : onlyDeletes ? t(plan.summary.delete === 1 ? 'deploy.variant.folder.confirmOne' : 'deploy.variant.folder.confirm', { n: plan.summary.delete }) : undoing ? t(reapplying ? 'deploy.variant.approveReapply' : 'deploy.variant.approveUndo', { target: plan.targetName })
 						: t('deploy.variant.approve', { changes: changes(plan.files.length), target: plan.targetName })}
 				</Button>
 			{/if}
 		</div>
-	</div>
+	</Card>
+{/snippet}
+
+{#if approval && !inline}
+	{@render fetchOutcome()}
+	{@render approvalCard(approval)}
 {:else if historyOpen}
 	{#if transferError}<p class="text-destructive mb-3 text-sm" role="alert">{transferError}</p>{/if}
 	<DeployPlans {target} {focusPlan} {canDeploy} {plans} status={plansStatus} busy={transferring} message={plansMessage}
@@ -607,11 +823,11 @@
 		onrepropose={canEdit ? (plan) => void repropose(plan) : undefined} />
 {:else}
 	<div class="flex min-w-0 flex-col gap-3">
-		<div class="bg-card flex min-w-0 flex-wrap items-center gap-3 rounded-xl border px-3 py-3 sm:px-4">
-			{@render targetPicker(transferring)}
+		<Card class="flex flex-wrap items-center gap-3 px-3 py-3 sm:px-4">
+			{@render targetPicker(busy)}
 			<div class="min-w-0 flex-1 text-sm [overflow-wrap:anywhere] max-sm:basis-full">
 				{#if comparison}
-					<p class="flex items-center gap-2 font-semibold"><span class="bg-success size-2 shrink-0 rounded-full" aria-hidden="true"></span>
+					<p class="flex items-center gap-2 font-semibold"><span class="bg-success-fill size-2 shrink-0 rounded-full" aria-hidden="true"></span>
 						{t('deploy.variant.connection', { host: target.host + (target.basePath ? `/${target.basePath.replace(/^\//, '')}` : '') })}
 					</p>
 					{#if source}
@@ -621,8 +837,8 @@
 				{/if}
 			</div>
 			{#if canEdit}
-				<Button size="sm" variant="ghost" disabled={transferring} onclick={toggleHistory}>{t('deploy.plans.open')}</Button>
-				<Button size="sm" variant="ghost" disabled={loading || transferring} onclick={() => void readComparison()}>
+				<Button size="sm" variant="ghost" disabled={busy} onclick={toggleHistory}>{t('deploy.plans.open')}</Button>
+				<Button size="sm" variant="ghost" disabled={loading || busy} onclick={() => void readComparison()}>
 					<RefreshCw aria-hidden="true" />{t('deploy.variant.refresh')}
 				</Button>
 			{/if}
@@ -631,7 +847,7 @@
 					<Settings aria-hidden="true" />{t('deploy.variant.settings')}
 				</Button>
 			{/if}
-		</div>
+		</Card>
 
 		{#if canEdit && plansStatus === 'failed'}
 			<div class="flex flex-wrap items-center gap-2 text-sm" role="status">
@@ -640,7 +856,7 @@
 			</div>
 		{/if}
 		{#if pending.length}
-			<section class="bg-card rounded-xl border p-3" aria-labelledby="deploy-pending-title" data-testid="deploy-pending">
+			<Card role="region" class="p-4" aria-labelledby="deploy-pending-title" data-testid="deploy-pending">
 				<h3 id="deploy-pending-title" class="text-sm font-semibold">{t(pending.length === 1 ? 'deploy.variant.pendingOne' : 'deploy.variant.pendingMany', { n: pending.length })}</h3>
 				<ul class="mt-1 divide-y">
 					{#each pending as plan (plan.id)}
@@ -656,52 +872,40 @@
 					{/each}
 				</ul>
 				{#if !canDeploy}<p class="text-muted-foreground text-sm">{t('deploy.plans.needsDeploy')}</p>{/if}
-			</section>
+			</Card>
 		{/if}
 		{#if !canEdit}
 			<p class="text-muted-foreground text-sm">{t('deploy.variant.readOnly')}</p>
 		{/if}
 		{#if canEdit && loading}
-			<div class="bg-card flex flex-wrap items-center gap-3 rounded-xl border p-3" data-testid="deploy-compare-loading">
+			<Card class="flex flex-wrap items-center gap-3" data-testid="deploy-compare-loading">
 				<div class="min-w-0 flex-1">
 					<p role="status" class="text-sm">{t(compareStep === 1 ? 'deploy.variant.progressSource' : 'deploy.variant.progressServer')}</p>
 					<progress class="comparison-progress w-full rounded-full" max="2" value={compareStep - 1} aria-label={t('deploy.sync.comparing')}></progress>
 				</div>
 				<Button variant="outline" onclick={cancelComparison}>{t('common.cancel')}</Button>
-			</div>
+			</Card>
 		{:else if cancelled}
 			<p role="status" class="text-muted-foreground text-sm">{t('deploy.variant.cancelled')}</p>
 		{/if}
 		{#if compareError}
-			<div class="rounded-xl border p-4 text-sm">
+			<Card class="text-sm">
 				<p class="text-destructive" role="alert">{compareError}</p>
 				{#if comparedAt}<p>{t('deploy.variant.lastConnection', { time: fmtDate(new Date(comparedAt).toISOString()) })}</p>{/if}
 				<div class="mt-2 flex flex-wrap gap-2">
 					<Button size="sm" variant="outline" onclick={() => void readComparison()}>{t('deploy.variant.retryCompare')}</Button>
 					{#if canManage}<Button size="sm" variant="outline" onclick={onmanage}>{t('deploy.variant.checkTarget')}</Button>{/if}
 				</div>
-			</div>
+			</Card>
 		{/if}
 		{#if transferError}
-			<div class="border-destructive/40 bg-destructive/5 rounded-xl border px-4 py-3 text-sm" data-testid="deploy-transfer-error" role="alert">
-				<p class="font-medium text-red-800 [overflow-wrap:anywhere] dark:text-red-300">{transferError}</p>
+			<div class="border-destructive/40 bg-destructive/5 rounded-2xl border px-4 py-3 text-sm" data-testid="deploy-transfer-error" role="alert">
+				<p class="font-medium text-destructive [overflow-wrap:anywhere]">{transferError}</p>
 			</div>
 		{/if}
-		{#if alreadyOpen}
-			<div role="status" class="bg-card flex flex-wrap items-center gap-3 rounded-xl border px-4 py-3 text-sm" data-testid="deploy-pull-already-open">
-				<span class="[overflow-wrap:anywhere]">{t('deploy.branch.alreadyOpen', { n: alreadyOpen.number })}</span>
-				{#if alreadyOpen.url}<a class="text-ui-accent-ink underline" href={alreadyOpen.url} target="_blank" rel="noopener noreferrer">{t('deploy.sync.prLink')}</a>{/if}
-			</div>
-		{/if}
-		{#if githubOff}
-			<div class="border-destructive/40 bg-destructive/5 flex flex-col gap-1 rounded-xl border px-4 py-3 text-sm" data-testid="deploy-github-off" role="alert">
-				<p class="font-medium text-red-800 [overflow-wrap:anywhere] dark:text-red-300">{deployErrorText(githubOff)}</p>
-				<p class="[overflow-wrap:anywhere]">{t('deploy.branch.githubOffNext')}</p>
-				{#if conflicts}<p class="[overflow-wrap:anywhere]" data-testid="deploy-github-off-conflicts">{t(writeEnabled ? 'deploy.branch.githubOffConflicts' : 'deploy.branch.githubOffConflictsRead')}</p>{/if}
-			</div>
-		{/if}
+		{@render fetchOutcome()}
 		{#if run}
-			<div class="bg-card flex flex-wrap items-center gap-3 rounded-xl border px-4 py-3" data-testid="deploy-result">
+			<Card class="flex flex-wrap items-center gap-3 px-4 py-3" data-testid="deploy-result">
 				<div class="min-w-0 basis-full text-sm [overflow-wrap:anywhere] sm:flex-1">
 					{#if run.state === 'succeeded'}
 						<p role="status" class="text-success font-semibold">
@@ -713,11 +917,14 @@
 						{#if run.timeKept === false}<p class="text-muted-foreground" data-testid="deploy-plan-timenote">{t('deploy.timeNote')}</p>{/if}
 					{:else}
 						<div role="alert" class="space-y-1">
-							<p class="font-semibold text-red-800 dark:text-red-300">{transferFailureText(run)}</p>
+							<p class="text-destructive font-semibold">{transferFailureText(run)}</p>
 							{#if run.failedStep === 'health' && run.written.length}
 								<p>{t('deploy.variant.failureFiles', { paths: run.written.slice(0, 3).join(', ') + (run.written.length > 3 ? t('deploy.variant.failureMore', { n: run.written.length - 3 }) : '') })}</p>
 								{#if run.failedHealthURL}<p>{t('deploy.variant.failurePage', { url: run.failedHealthURL })}</p>{/if}
 								{#if run.canRollback}<p>{t('deploy.variant.failureBackup')}</p>{/if}
+							{/if}
+							{#if run.written.length && run.written.length < run.files.length && run.files.length > PASS_FILES}
+								<p>{t('deploy.variant.folder.partlyDone', { done: run.written.length, total: run.files.length })}</p>
 							{/if}
 							{#if run.written.length && run.failedStep !== 'health'}
 								<p>{changedAnywayText(run.written.length, true)}</p>
@@ -726,39 +933,17 @@
 					{/if}
 				</div>
 				{#if siteLink && run.written.length}
-					<a class="text-ui-accent-ink text-sm font-medium underline underline-offset-2" href={siteLink} target="_blank" rel="noopener noreferrer">{t('deploy.variant.openSite')}</a>
+					<a class="text-foreground text-sm font-medium underline underline-offset-2" href={siteLink} target="_blank" rel="noopener noreferrer">{t('deploy.variant.openSite')}</a>
 				{/if}
 				{#if canDeploy && run.canRollback}
 					<Button size="sm" variant="outline" disabled={transferring} onclick={() => run && void undo(run)}>{t(takesBack(plans, run) ? 'deploy.variant.returnToRemovedVersion' : 'deploy.variant.undo')}</Button>
 				{/if}
-			</div>
-		{/if}
-		{#if pull?.ok && pull.pr?.pullRequest}
-			<div role="status" class="bg-card flex flex-wrap items-center gap-3 rounded-xl border px-4 py-3 text-sm" data-testid="deploy-branch-result">
-				<span class="font-semibold">{t(pull.pr.files?.length === 1 ? 'deploy.branch.openedOne' : 'deploy.branch.opened', { n: pull.pr.pullRequest.number, count: pull.pr.files?.length ?? 0, path: pull.pr.files?.[0]?.serverPath ?? pull.pr.files?.[0]?.path ?? '' })}</span>
-				<a class="text-ui-accent-ink underline" href={pull.pr.pullRequest.url} target="_blank" rel="noopener noreferrer">{t('deploy.sync.prLink')}</a>
-				{#if pull.card}{@const cardID = pull.card.id}<a class="text-ui-accent-ink underline" href={buildPath({ view: 'project', projectID: target.projectID, sub: 'deploy', card: { type: 'task', id: cardID } })}
-					onclick={(e: MouseEvent) => {
-						// The shell applies routes on popstate only: a plain click opens the card window itself, a new tab keeps the link.
-						if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
-						e.preventDefault();
-						cardDetail.open({ type: 'task', id: cardID });
-					}}>{t('deploy.branch.cardLink')}</a>{/if}
-				{#if pull.cardFailed}<span>{t('deploy.branch.cardFailed')}</span>{/if}
-				{#if pull.connection}<span data-testid="deploy-branch-connection">{t('deploy.branch.cardFor', { name: pull.connection.name })}</span>{/if}
-				{#if pull.noConnection}<span data-testid="deploy-branch-connection">{t('deploy.branch.cardNoConnection')}</span>{/if}
-				{#if pull.connectionFailed}
-					<span data-testid="deploy-branch-connection">{t('deploy.branch.cardConnectionFailed', { name: pull.retryConnection?.name ?? '' })}</span>
-					{#if pull.retryConnection}<Button size="sm" variant="outline" disabled={transferring} data-testid="deploy-branch-retry-connection" onclick={() => void retryHandover()}>{t('deploy.branch.retryConnection', { name: pull.retryConnection.name })}</Button>{/if}
-					{#if retryFailed}<span class="basis-full font-medium text-red-800 dark:text-red-300" role="alert" data-testid="deploy-branch-retry-failed">{t('deploy.branch.retryFailed')}</span>{/if}
-				{/if}
-				{#if pull.noCard}<span data-testid="deploy-branch-no-card">{t('deploy.branch.noCard')}</span>{/if}
-			</div>
+			</Card>
 		{/if}
 		{#if comparison}
-			<div class="bg-card sticky top-12 z-10 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border px-3 py-2 sm:static sm:px-4" data-testid="deploy-action-bar">
+			<Card class="sticky top-12 z-10 flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2.5 sm:static sm:px-4" data-testid="deploy-action-bar">
 				<div class="text-muted-foreground flex min-w-0 flex-1 flex-wrap gap-x-3 gap-y-1 text-sm">
-					<span>{t('deploy.variant.uploadCount', { n: uploads.length })}</span>
+					{#if uploads.length}<span>{t('deploy.variant.uploadCount', { n: uploads.length })}</span>{/if}
 					{#if deletes.length}<span class="text-destructive">{t('deploy.variant.deleteCount', { n: deletes.length })}</span>{/if}
 					{#if fetches.length}<span>{t('deploy.variant.fetchCount', { n: fetches.length })}</span>{/if}
 					{#if conflicts}<span class="text-warning">{t(conflicts === 1 ? 'deploy.variant.conflictOne' : 'deploy.variant.conflicts', { n: conflicts })}</span>{/if}
@@ -766,15 +951,20 @@
 					{#if selectedOutsideView}<span class="font-medium">{t('deploy.variant.outsideSelection', { n: selectedOutsideView })}</span>{/if}
 				</div>
 				{#if canDeploy || fetches.length}
-					<Button bind:ref={mainButton} variant={prodWrite ? 'destructive' : 'default'} disabled={!count || transferring || loading || !!compareError || !!missingPath || verificationStale}
-						class={['max-sm:w-full h-auto min-h-10 whitespace-normal [overflow-wrap:anywhere]', prodWrite && warningButton]} data-testid="deploy-transfer" onclick={() => void transfer()}>
+					<Button bind:ref={mainButton} variant={prodWrite ? 'destructive' : 'default'} disabled={!count || busy || loading || !!compareError || !!missingPath || verificationStale}
+						class={['max-sm:w-full h-auto min-h-10 max-w-full shrink whitespace-normal [overflow-wrap:anywhere]', prodWrite && warningButton]} data-testid="deploy-transfer" onclick={() => void transfer()}>
 						{#if fetchOnly}<ArrowLeft aria-hidden="true" class="hidden min-[360px]:inline-block" />{:else}<ArrowRight aria-hidden="true" class="hidden min-[360px]:inline-block" />{/if}{transferring ? t(fetchOnly ? 'deploy.branch.running' : 'deploy.variant.busy') : transferLabel}
 					</Button>
 				{/if}
-			</div>
+			</Card>
+			{#if !approval}{@render runProgress()}{/if}
+			{#if approval && inline}{@render approvalCard(approval)}{/if}
+			<DotDisplay class="max-sm:[&_canvas]:hidden max-sm:[&_figcaption>span:first-child]:text-4xl" data-testid="deploy-screen" series={screen.series} labels={screen.labels}
+				highlight={screen.highlight} value={screen.total} empty={t('deploy.variant.none')}
+				label={t(screen.total === 1 ? 'deploy.variant.screenOne' : 'deploy.variant.screenMany')} />
 			{#if fetchDefaultOnly}<p class="text-muted-foreground text-sm" data-testid="deploy-fetch-default-only">{t('deploy.variant.prUnavailable', { branch: source?.defaultBranch ?? 'main' })}</p>{/if}
 			{#if fetchHint}<p class="text-muted-foreground text-sm" data-testid="deploy-fetch-hint">{t('deploy.variant.fetchHint')}</p>{/if}
-			{#if missingPath}<p class="text-red-800 text-sm [overflow-wrap:anywhere] dark:text-red-300" role="alert">{t('deploy.variant.missingDependency', { path: missingPath })}</p>{/if}
+			{#if missingPath}<p class="text-destructive text-sm [overflow-wrap:anywhere]" role="alert">{t('deploy.variant.missingDependency', { path: missingPath })}</p>{/if}
 			{#if writeEnabled && healthURLs.length === 0}
 				<p class="text-muted-foreground text-sm">{t('deploy.variant.missingHealth')}</p>
 			{:else if !canDeploy}
@@ -783,14 +973,13 @@
 				<p class="text-muted-foreground text-sm">{t('deploy.prod.plain')}</p>
 			{/if}
 			<div class="flex min-w-0 flex-wrap items-center gap-2">
-				<div class="bg-muted flex flex-wrap gap-1 rounded-lg p-1" role="group" aria-label={t('deploy.sync.filter')}>
+				<div class="surface-well flex flex-wrap gap-1.5 rounded-2xl p-1.5 pb-2" role="group" aria-label={t('deploy.sync.filter')}>
 					{#each filters as option (option)}
-						<button type="button" class={['inline-flex min-h-8 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium',
-							filter === option ? 'bg-background shadow-sm' : 'text-muted-foreground hover:text-foreground']}
-							data-testid={`deploy-filter-${option}`} aria-pressed={filter === option} onclick={() => { filter = option; limit = 60; }}>
+						<Button size="sm" variant={filter === option ? 'secondary' : 'ghost'} class="min-h-9 px-2.5 text-xs"
+								data-testid={`deploy-filter-${option}`} aria-pressed={filter === option} onclick={() => { filter = option; limit = 60; }}>
 							{#if filter === option}<Check class="size-3" aria-hidden="true" />{/if}
 							{t(`deploy.variant.${option}`)} <span class="text-muted-foreground tabular-nums">{files.filter((file) => belongs(file, option)).length}</span>
-						</button>
+						</Button>
 					{/each}
 				</div>
 				<div class="relative min-w-32 flex-1 sm:ml-auto sm:max-w-52">
@@ -798,93 +987,102 @@
 					<Input class="h-9 pl-8 text-sm" aria-label={t('deploy.variant.search')} placeholder={t('deploy.variant.search')} bind:value={query} oninput={() => (limit = 60)} />
 				</div>
 			</div>
+			{#if narrowed && hasFolders}<p class="text-muted-foreground text-sm" data-testid="deploy-folder-narrowed">{t('deploy.variant.folder.narrowed')}</p>{/if}
 
-			<div class="bg-card overflow-hidden rounded-xl border" role="table" aria-label={t('deploy.tab.label')}>
-				<div role="row" class="files-grid bg-muted/60 text-muted-foreground hidden border-b px-3 py-2 text-xs font-semibold sm:grid">
+			<Card class="p-0" role="table" aria-label={t('deploy.tab.label')}>
+				<div role="row" class="files-grid label-mono bg-muted/60 hidden rounded-t-[inherit] border-b px-3 py-2.5 sm:grid">
 					<span role="columnheader">{t('deploy.variant.local', { ref: source?.ref ?? '–' })}</span>
 					<span role="columnheader" class="text-center">{t('deploy.variant.action')}</span>
 					<span role="columnheader" class="text-right">{t('deploy.variant.server', { target: target.name })}</span>
 				</div>
-				{#each visible.slice(0, limit) as file (key(file))}
+				{#each rows.slice(0, limit) as row (`${row.node.kind}:${row.node.path}`)}
+					{#if row.node.kind === 'dir'}
+						{@render folderRow(row.node, row.depth)}
+					{:else}
+					{@const file = byKey.get(row.node.path)!}
 					{@const state = stateOf(file)}
 					{@const choice = action(file)}
 					{@const uses = requiredFor.get(key(file))}
 					{@const needed = missingByFile.get(key(file)) ?? file.requiredUploads}
-					<div role="row" class={['files-grid grid items-center gap-x-2 gap-y-1 border-b px-3 py-2.5 last:border-b-0 sm:gap-x-4', opened === key(file) && 'bg-ui-accent/10']}
+					<div role="row" class={['files-grid grid items-center gap-x-2 gap-y-1 border-b px-3 py-2.5 last:rounded-b-[inherit] last:border-b-0 sm:gap-x-4', opened === key(file) && 'bg-hover']}
 						data-testid="deploy-sync-file" data-path={file.path} data-status={file.status}>
-						<div role="cell" class="file-local min-w-0">
-							<DeployFileStatus status={state === 'conflict' && prOf(file) ? 'changed' : state} />
+						<div role="cell" class="file-local tree-indent flex min-w-0 items-start gap-1 sm:gap-2" style:--depth={row.depth}>
+							{#if hasFolders}<span class="w-7 shrink-0" aria-hidden="true"></span>{/if}
+							<div class="min-w-0">
+							<DeployFileStatus plain status={shownState(file, !!prOf(file))} />
 							{#if !file.held}
-								<button type="button" class={['text-left text-sm font-medium [overflow-wrap:anywhere] underline underline-offset-2', file.status === 'serverOnly' && 'sm:hidden']}
+								<Button variant="link" class="flex h-auto max-w-full shrink justify-start whitespace-normal p-0 text-left text-sm font-medium text-foreground underline underline-offset-2 [overflow-wrap:anywhere]"
 									aria-label={`${pathLabel(file)} · ${t('deploy.variant.showDiff')}`} aria-expanded={opened === key(file)} data-testid="deploy-sync-open" onclick={() => (opened = opened === key(file) ? '' : key(file))}>
-									{pathLabel(file)}
-								</button>
-								{#if file.status === 'serverOnly'}<span class="text-muted-foreground hidden text-xs sm:inline">{t('deploy.variant.absent')}</span>{/if}
+									{row.node.name}
+								</Button>
+								{#if file.status === 'serverOnly'}<p class="text-muted-foreground text-xs">{t('deploy.variant.folder.absentLocally')}</p>{/if}
 							{:else}
-								<span class="text-sm font-medium [overflow-wrap:anywhere]">{pathLabel(file)}</span>
+								<span class="block text-sm font-medium [overflow-wrap:anywhere]">{row.node.name}</span>
 								<p class="text-muted-foreground text-xs">{t(file.held === 'secret_name' ? 'deploy.variant.secretReason' : 'deploy.variant.pathReason')}</p>
 							{/if}
-							{#if needed?.length}<p class={['mt-1 text-xs [overflow-wrap:anywhere]', missingByFile.has(key(file)) ? 'text-red-800 dark:text-red-300' : 'text-muted-foreground']}>{t('deploy.variant.requiresPaths', { paths: needed.join(', ') })}</p>{/if}
+							{#if file.path && file.serverPath && file.path !== file.serverPath}<p class="text-muted-foreground text-xs [overflow-wrap:anywhere]">{t('deploy.variant.folder.repoPath', { path: file.path })}</p>{/if}
+							{#if needed?.length}<p class={['mt-1 text-xs [overflow-wrap:anywhere]', missingByFile.has(key(file)) ? 'text-destructive' : 'text-muted-foreground']}>{t('deploy.variant.requiresPaths', { paths: needed.join(', ') })}</p>{/if}
 							{#if uses?.length}<p class="text-muted-foreground text-xs [overflow-wrap:anywhere]">{t('deploy.variant.requiredFor', { paths: uses.slice(0, 3).join(', ') })}</p>{/if}
 							{#if file.wasRolledBack}<p class="text-warning text-xs">{t('deploy.variant.skippedAfterRollback')}</p>{/if}
 							{#if partial[key(file)]}<p class="text-muted-foreground text-xs">{t('deploy.variant.partialSelected')}</p>{/if}
 							{#if sectionsOf(file).length}{@const n = sectionsOf(file).length}<p class="text-muted-foreground text-xs" data-testid="deploy-fetch-sections">{t(n === 1 ? 'deploy.variant.fetchSectionOne' : 'deploy.variant.fetchSectionMany', { n })}</p>{/if}
-							{#if prRef(file)}{@const pr = prRef(file)!}<p class="text-ui-accent-ink text-xs font-medium" data-testid="deploy-in-pr">{#if pr.url}<a class="underline underline-offset-2" href={pr.url} target="_blank" rel="noopener noreferrer">{t('deploy.variant.inPr', { n: pr.number })}</a>{:else}{t('deploy.variant.inPr', { n: pr.number })}{/if}</p>{/if}
+							{#if prRef(file)}{@const pr = prRef(file)!}<p class="text-foreground text-xs font-medium" data-testid="deploy-in-pr">{#if pr.url}<a class="underline underline-offset-2" href={pr.url} target="_blank" rel="noopener noreferrer">{t('deploy.variant.inPr', { n: pr.number })}</a>{:else}{t('deploy.variant.inPr', { n: pr.number })}{/if}</p>{/if}
 							<DeployTakenOver number={file.takenOverIn} />
 							{#if prOf(file) && action(file) === 'fetch'}<p class="text-muted-foreground text-xs" data-testid="deploy-fetch-again-note">{t('deploy.variant.fetchAgainNote', { n: prOf(file)! })}</p>{/if}
+							<!-- A phone shows the size only; a conflict shows both sides, their dates decide. -->
+							{#if state !== 'conflict' && (file.repoSize ?? file.serverSize) != null}
+								<p class="text-muted-foreground text-xs tabular-nums sm:hidden" data-testid="deploy-phone-size">{fmtSize((file.repoSize ?? file.serverSize)!)}</p>
+							{/if}
 							{#if file.status !== 'serverOnly'}
-								<p class="text-muted-foreground mt-1 text-xs tabular-nums">
+								<p class={['text-muted-foreground mt-1 text-xs tabular-nums', state !== 'conflict' && 'max-sm:hidden']}>
 									<span class="block sm:hidden">{t('deploy.variant.local', { ref: source?.ref ?? '–' })}</span>
 									{file.repoSize == null ? t('deploy.variant.absent') : fmtSize(file.repoSize)}
 									{#if file.repoModified}{' · '}{t('deploy.variant.localChanged', { date: fmtDate(file.repoModified) })}
 									{:else if source?.committedAt && file.repoSize != null}{' · '}{t('deploy.variant.snapshotDate', { date: fmtDate(source.committedAt) })}{/if}
 								</p>
 							{/if}
+							{#if state === 'conflict'}
+								<p class="text-muted-foreground mt-1 text-xs tabular-nums sm:hidden" data-testid="deploy-phone-server">
+									<span class="block">{t('deploy.variant.server', { target: target.name })}</span>
+									{file.serverSize == null ? t('deploy.variant.absent') : fmtSize(file.serverSize)}{#if file.serverModified}{' · '}{fmtDate(file.serverModified)}{/if}
+								</p>
+							{/if}
+							</div>
 						</div>
 						<div role="cell" class="file-action justify-self-center">
 							{#if !file.held && state !== 'same' && (writeEnabled || canFetch(file))}
-								<Select class={['max-w-[11rem] sm:max-w-none [&_select]:h-9 [&_select]:text-xs [&_select]:font-semibold',
-									choice === 'upload' ? '[&_select]:border-ui-accent/40 [&_select]:bg-ui-accent/10 [&_select]:text-ui-accent-ink'
-									: choice === 'delete' || choice === 'overwrite' ? '[&_select]:border-destructive/40 [&_select]:text-destructive'
-									: state === 'conflict' && choice === 'skip' && !prOf(file) ? '[&_select]:border-warning/40 [&_select]:text-warning' : '']}
-									aria-label={t('deploy.variant.fileAction', { path: pathLabel(file) })}
-									disabled={transferring} value={choice}
-									onchange={(e: Event & { currentTarget: HTMLSelectElement }) => { delete sections[key(file)]; actions[key(file)] = e.currentTarget.value as Action; }}>
-									<option value="skip">{t(state === 'conflict' && !prOf(file) ? 'deploy.variant.choose' : 'deploy.variant.skip')}</option>
-									{#if writeEnabled && state === 'conflict'}<option value="overwrite">{t('deploy.variant.overwrite')}</option>{/if}
-									{#if writeEnabled && ['new', 'changed', 'older'].includes(state)}<option value="upload">{t('deploy.variant.upload')}</option>{/if}
-									{#if canFetch(file)}<option value="fetch">{t(prOf(file) ? 'deploy.variant.fetchAgain' : 'deploy.variant.fetch')}</option>{/if}
-									{#if writeEnabled && file.status === 'serverOnly'}<option value="delete">{t('deploy.variant.delete')}</option>{/if}
-								</Select>
+								<Segmented label={t('deploy.variant.fileAction', { path: pathLabel(file) })} disabled={busy} value={choice}
+									options={slotsOf(file).map((slot) => slot && { value: slot.value, glyph: slot.glyph, tone: slot.tone, label: t(slot.label), testid: `deploy-action-${slot.value}` })}
+									onchange={(next: Action) => { delete sections[key(file)]; actions[key(file)] = next; }} />
+								<!-- A phone has no hover: the chosen action stands under the slider. -->
+								<p class="text-muted-foreground mt-1.5 text-center text-xs sm:hidden" data-testid="deploy-action-chosen" aria-hidden="true">{t(chosenText(file))}</p>
+							{:else if file.held && file.serverSize != null}
+								<span class="text-muted-foreground block max-w-36 text-center text-xs">{t('deploy.variant.folder.staysOnServer')}</span>
 							{:else}
 								<span class="text-muted-foreground text-xs">{state === 'same' ? '—' : t('deploy.variant.skip')}</span>
 							{/if}
 						</div>
-						<div role="cell" class="file-server min-w-0 sm:text-right">
+						<!-- A phone hides the server column as approved; a conflict keeps it, its date decides. -->
+						<div role="cell" class="file-server min-w-0 text-right max-sm:hidden">
 							{#if file.serverSize != null}
-								{#if file.status === 'serverOnly' && !file.held}
-									<button type="button" class="hidden text-right text-sm font-medium [overflow-wrap:anywhere] underline underline-offset-2 sm:inline"
-										aria-expanded={opened === key(file)} onclick={() => (opened = opened === key(file) ? '' : key(file))}>{file.serverPath}</button>
-								{:else if !file.held}
-									<p class="hidden text-sm font-medium [overflow-wrap:anywhere] sm:block">{file.serverPath}</p>
-								{/if}
 								<p class="text-muted-foreground text-xs tabular-nums">
-									<span class="block sm:hidden">{t('deploy.variant.server', { target: target.name })}</span>{fmtSize(file.serverSize)}
+									{fmtSize(file.serverSize)}
 									{#if file.serverModified}{' · '}{fmtDate(file.serverModified)}{/if}
 								</p>
 							{:else}
-								<p class="text-muted-foreground text-xs"><span class="block sm:hidden">{t('deploy.variant.server', { target: target.name })}</span>{t('deploy.variant.absent')}</p>
+								<p class="text-muted-foreground text-xs">{t('deploy.variant.absent')}</p>
 							{/if}
 						</div>
 					</div>
+					{/if}
 				{:else}
 					<div role="row"><div role="cell" class="text-muted-foreground p-4 text-sm">
 						{t(filter === 'different' && !query ? 'deploy.variant.none' : 'deploy.variant.noMatch')}
 					</div></div>
 				{/each}
-			</div>
-			{#if visible.length > limit}
-				<Button size="sm" variant="outline" class="self-start" onclick={() => (limit += 60)}>{t('deploy.variant.nextFiles', { n: visible.length - limit })}</Button>
+			</Card>
+			{#if rows.length > limit}
+				<Button size="sm" variant="outline" class="self-start" onclick={() => (limit += 60)}>{t('deploy.variant.nextFiles', { n: rows.length - limit })}</Button>
 			{/if}
 
 			{#if opened && source}
@@ -898,7 +1096,7 @@
 			{/if}
 
 			{#if comparison.excludedCount}
-				<details class="text-muted-foreground rounded-lg border px-3 py-2 text-sm">
+				<details class="surface-well text-muted-foreground rounded-2xl px-4 py-2.5 text-sm">
 					<summary class="cursor-pointer">{t(comparison.excludedCount === 1 ? 'deploy.variant.exclusionOne' : 'deploy.variant.exclusionCount', { n: comparison.excludedCount })}</summary>
 					<ul class="mt-1 list-disc pl-5 text-xs [overflow-wrap:anywhere]">{#each comparison.excludedPaths ?? [] as path (path)}<li>{path}</li>{/each}</ul>
 				</details>
@@ -910,7 +1108,7 @@
 		{#if info?.repositories?.length}
 			<details bind:this={sourceSettings} class="min-w-0">
 				<summary class="text-muted-foreground hover:text-foreground w-fit cursor-pointer px-1 py-1 text-sm">{t('deploy.variant.sourceSettings')}</summary>
-				<div class="mt-2 grid gap-2 rounded-xl border p-3 sm:grid-cols-3">
+				<div class="surface-module mt-2 grid gap-3 rounded-2xl p-4 sm:grid-cols-3">
 					<label class="text-sm font-medium">{t('deploy.sync.repository')}
 						<Select value={repository} disabled={loading || transferring}
 							onchange={(e: Event & { currentTarget: HTMLSelectElement }) => { repository = e.currentTarget.value; void readComparison(true); }}>
@@ -935,8 +1133,8 @@
 <style>
 	.comparison-progress { appearance: none; background: var(--muted); height: 0.5rem; overflow: hidden; }
 	.comparison-progress::-webkit-progress-bar { background: var(--muted); }
-	.comparison-progress::-webkit-progress-value { background: var(--ui-accent); }
-	.comparison-progress::-moz-progress-bar { background: var(--ui-accent); }
+	.comparison-progress::-webkit-progress-value { background: var(--text); }
+	.comparison-progress::-moz-progress-bar { background: var(--text); }
 	.files-grid {
 		grid-template-columns: minmax(0, 1fr) auto;
 		grid-template-areas: 'local action' 'server action';
@@ -944,10 +1142,19 @@
 	.file-local { grid-area: local; }
 	.file-action { grid-area: action; }
 	.file-server { grid-area: server; }
+	/* Folder levels (card 95F4A4B2); narrower on a phone. */
+	.tree-indent { padding-left: calc(var(--depth) * 0.75rem); }
 	@media (min-width: 640px) {
 		.files-grid {
 			grid-template-columns: minmax(0, 1fr) minmax(8.5rem, auto) minmax(0, 1fr);
 			grid-template-areas: 'local action server';
 		}
+	}
+	/* A tablet is too narrow for wide indents and two equal columns: file names would break inside a word. */
+	@media (min-width: 640px) and (max-width: 1023px) {
+		.files-grid { grid-template-columns: minmax(0, 2fr) minmax(8.5rem, auto) minmax(0, 1fr); }
+	}
+	@media (min-width: 1024px) {
+		.tree-indent { padding-left: calc(var(--depth) * 1.375rem); }
 	}
 </style>

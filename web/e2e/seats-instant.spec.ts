@@ -119,20 +119,13 @@ test.afterAll(async () => {
 	await page.context().close();
 });
 
-test('the way there: "Für dich", then "Mehr", then "Plätze" (navigation since PR #38)', async () => {
+test('the way there: "Jetzt" in the sidebar, on the phone from "Für dich" (card DF6045E5)', async () => {
 	for (const width of [390, 1280]) {
 		await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
-		await page.goto('/');
-		await page.getByTestId(width < 1024 ? 'tab-forYou' : 'area-forYou').click();
-		const entry = page.getByRole('navigation', { name: 'Weitere Ansichten' }).getByRole('link', { name: 'Plätze', exact: true });
-		await expect(entry).toBeVisible();
-		await entry.click();
+		await page.goto(width === 390 ? '/for-you' : '/');
+		await (width === 390 ? page.getByTestId('for-you-more').getByRole('link', { name: /Jetzt/ }) : page.getByTestId('area-now')).click();
 		await expect(tile()).toContainText('Frei');
 	}
-	await page.goto('/for-you');
-	const more = page.getByRole('navigation', { name: 'Weitere Ansichten' });
-	await expect(more).toBeVisible();
-	await shots('0a-weg-fuer-dich', page, more);
 	await page.goto('/seats');
 	await expect(tile()).toContainText('Frei');
 	await shots('0b-erster-bildschirm', page, 'top');

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { onMount } from 'svelte';
 	import { adminUsers, loadAdminUsers } from '#lib/adminUsers.svelte.js';
 	import { auth } from '#lib/auth.svelte.js';
@@ -69,22 +70,19 @@
 {#snippet row(u: AdminUser)}
 	{@const status = statusOf(u)}
 	<li class="flex flex-col gap-2 py-3 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3 sm:py-2.5" data-testid="admin-account-{u.id}" data-status={status}>
-		<div class="flex min-w-0 flex-1 items-start gap-3 sm:items-center">
-		<Avatar name={u.displayName} />
+		<div class="flex min-w-0 flex-1 items-start gap-3 sm:basis-72 sm:items-center">
+		<Avatar name={u.displayName} userID={u.id} />
 		<div class="min-w-0 flex-1">
 			<div class="flex flex-wrap items-center gap-2 text-sm font-medium">
 				<span class="min-w-0 break-words" data-testid="admin-name">{u.displayName}</span>
 				{#if u.id === auth.user?.id}<span class="text-muted-foreground text-xs font-normal">({t('settings.admin.accounts.you')})</span>{/if}
-				{#if u.isAdmin}<span class="bg-muted rounded-full px-2 py-0.5 text-xs">{t('settings.admin.accounts.admin')}</span>{/if}
-				<span
-					class={['rounded-full px-2 py-0.5 text-xs', status === 'active' ? 'text-muted-foreground border' : 'bg-warning-soft text-foreground']}
-					data-testid="admin-status-{u.id}"
-				>
+				{#if u.isAdmin}<Badge variant="outline">{t('settings.admin.accounts.admin')}</Badge>{/if}
+				<Badge variant={status === 'active' ? 'success' : 'warning'} data-testid="admin-status-{u.id}">
 					{t(`settings.admin.accounts.status.${status}` as MessageKey)}
-				</span>
+				</Badge>
 			</div>
 			{#if u.username}<div class="text-muted-foreground truncate text-xs">{u.username}</div>{/if}
-			<code class="text-muted-foreground block text-[11px] break-all">{u.id}</code>
+			<code class="text-muted-foreground block text-xs break-all">{u.id}</code>
 		</div>
 		</div>
 		<div class="flex flex-wrap items-center gap-1">
@@ -119,13 +117,13 @@
 		{#if loaded && users.length === 0}
 			<p class="text-muted-foreground text-sm">{t('settings.admin.accounts.empty')}</p>
 		{/if}
-		<ul class="flex flex-col divide-y" data-testid="admin-accounts">
+		<ul class="flex flex-col divide-y divide-dotted" data-testid="admin-accounts">
 			{#each active as u (u.id)}{@render row(u)}{/each}
 		</ul>
 	</Panel>
 	{#if locked.length > 0}
 		<Panel title={t('settings.admin.accounts.locked.title')} description={t('settings.admin.accounts.locked.hint')} class="bg-muted/40">
-			<ul class="flex flex-col divide-y" data-testid="admin-accounts-locked">
+			<ul class="flex flex-col divide-y divide-dotted" data-testid="admin-accounts-locked">
 				{#each locked as u (u.id)}{@render row(u)}{/each}
 			</ul>
 		</Panel>

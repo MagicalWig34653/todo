@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { Ticks } from '#lib/components/ui/ticks/index.js';
 	import type { OverviewProject } from '#lib/api.js';
 	import { relativeWhen } from '#lib/cardRef.js';
 	import { cardDetail } from '#lib/cardDetail.svelte.js';
@@ -20,7 +21,7 @@
 	/** One project as a compact row; its sections appear when opened. The open state belongs to the page (stored per device). */
 	let { project: p, quiet, open, now, ontoggle }: { project: OverviewProject; quiet: boolean; open: boolean; now: Date; ontoggle: (e: Event) => void } = $props();
 
-	const sectionHead = 'text-muted-foreground mb-1 text-[11px] font-semibold tracking-wider uppercase';
+	const sectionHead = 'label-mono mb-1';
 	const s = $derived(projectStats(p));
 	const sessions = $derived(visibleSessions(p));
 	const builds = $derived(groupBuilds(p.builds));
@@ -41,17 +42,17 @@
 
 {#snippet time(iso: string)}<time datetime={new Date(iso).toISOString()} title={iso}>{when(iso)}</time>{/snippet}
 
-<details class={['group rounded-xl border', quiet ? 'bg-transparent' : 'bg-card shadow-card']} {open} data-testid="now-project" data-project={p.projectID} data-quiet={quiet}>
-	<summary onclick={ontoggle} class="focus-visible:ring-ring/50 hover:bg-muted/50 flex min-h-11 cursor-pointer items-start gap-2 rounded-xl px-3 py-2.5 outline-none focus-visible:ring-2 [&::-webkit-details-marker]:hidden">
+<details class={['group rounded-2xl', quiet ? 'surface-well' : 'surface-module']} {open} data-testid="now-project" data-project={p.projectID} data-quiet={quiet}>
+	<summary onclick={ontoggle} class="focus-visible:ring-ring/50 hover:bg-accent flex min-h-11 cursor-pointer items-start gap-2 rounded-2xl px-3 py-2.5 outline-none focus-visible:ring-2 [&::-webkit-details-marker]:hidden">
 		<ChevronRight class="text-muted-foreground mt-1 size-4 shrink-0 group-open:rotate-90" aria-hidden="true" />
 		<span class="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">
 			<span class="flex min-w-0 flex-1 basis-40 items-center gap-1.5">
 				<ProjectMark id={p.projectID} />
 				<span class={['min-w-0 [overflow-wrap:anywhere]', quiet ? 'text-muted-foreground font-medium' : 'font-semibold']} data-testid="now-project-name">{p.projectName}</span>
 			</span>
-			{#if s.running > 0}<Badge variant="accent" data-testid="now-stat-running">{plural(s.running, 'now.stat.runningOne', 'now.stat.running')}</Badge>{/if}
+			{#if s.running > 0}<Badge variant="warning" data-testid="now-stat-running">{plural(s.running, 'now.stat.runningOne', 'now.stat.running')}</Badge>{/if}
 			{#if s.sessions > 0}<Badge variant="success" data-testid="now-stat-sessions">{plural(s.sessions, 'now.stat.sessionsOne', 'now.stat.sessions')}</Badge>{/if}
-			{#if s.waiting > 0}<Badge variant="warning" data-testid="now-stat-waiting">{plural(s.waiting, 'now.stat.waitingOne', 'now.stat.waiting')}</Badge>{/if}
+			{#if s.waiting > 0}<Badge variant="count" data-testid="now-stat-waiting">{plural(s.waiting, 'now.stat.waitingOne', 'now.stat.waiting')}</Badge>{/if}
 			{#if s.builds > 0}<Badge data-testid="now-stat-builds">{plural(s.builds, 'now.stat.buildsOne', 'now.stat.builds')}</Badge>{/if}
 			{#if s.running + s.sessions + s.waiting + s.builds === 0}<span class="text-muted-foreground text-xs">{t('now.nothingOpen')}</span>{/if}
 			<span class="text-muted-foreground text-xs">{t('now.lastActivity', { time: when(p.lastActivityAt) })}</span>
@@ -66,14 +67,12 @@
 						{@const pct = percentOf(task)}
 						<li class="flex flex-col gap-1 py-2" data-testid="now-running-item">
 							<div class="flex flex-wrap items-center gap-2">
-								<button type="button" class="focus-visible:ring-ring/50 max-menu:min-h-10 rounded text-left text-sm font-semibold outline-none hover:underline focus-visible:ring-2 [overflow-wrap:anywhere]" onclick={() => cardDetail.open({ type: 'task', id: task.taskID })}>{task.title}</button>
+								<Button variant="link" class="h-auto max-w-full justify-start px-0 text-left text-foreground whitespace-normal [overflow-wrap:anywhere] max-menu:min-h-10" onclick={() => cardDetail.open({ type: 'task', id: task.taskID })}>{task.title}</Button>
 								<Badge class="max-w-full"><span class="truncate">{task.worker || t('now.noWorker')}</span></Badge>
 								<IdChip id={task.taskID} subtle />
 							</div>
 							{#if pct !== null}
-								<div class="bg-muted h-1.5 overflow-hidden rounded-full" role="progressbar" aria-valuenow={pct} aria-valuemin="0" aria-valuemax="100" aria-label={t('now.progress', { percent: pct })}>
-									<div class="bg-ui-accent h-full" style:width="{pct}%"></div>
-								</div>
+								<Ticks percent={pct} count={20} aria-label={t('now.progress', { percent: pct })} />
 							{/if}
 							<p class="text-muted-foreground line-clamp-3 text-[13px] [overflow-wrap:anywhere]">
 								{#if pct !== null}{t('now.percent', { percent: pct }) + ' · '}{/if}{#if task.lastProgress}{@render time(task.lastProgress.at)}{' · „' + previewText(task.lastProgress.note) + '“'}{:else}{t('now.noNote')}{/if}

@@ -1,4 +1,7 @@
 <script lang="ts">
+	import { Ticks } from '#lib/components/ui/ticks/index.js';
+	import { Badge } from '#lib/components/ui/badge/index.js';
+	import { Card } from '#lib/components/ui/card/index.js';
 	import { untrack } from 'svelte';
 	import { Select } from '#lib/components/ui/select/index.js';
 	import { api, type MilestoneWithTasks, type Project, type Task } from '#lib/api.js';
@@ -19,7 +22,7 @@
 	let deletingID = $state<string | null>(null);
 
 	async function load() {
-		[items, projectTasks] = await Promise.all([api.milestones(project.id), api.listTasks(project.id)]);
+		[items, projectTasks] = await Promise.all([api.milestones(project.id), api.listTasks(project.id, false, { compact: true })]);
 		loaded = true;
 	}
 	/** Primitive on purpose: a live refresh replaces the object, the effects below must only rerun for another id. */
@@ -56,24 +59,27 @@
 </script>
 
 <section class="flex flex-col gap-4" data-testid="milestones">
+	<Card>
 	<form class="flex flex-wrap items-end gap-2" onsubmit={create}>
 		<Input class="min-w-40 flex-1" bind:value={title} placeholder={t('milestones.new')} aria-label={t('milestones.new')} />
 		<Input class="w-auto" type="datetime-local" bind:value={due} aria-label={t('milestones.due')} />
 		<Button type="submit" size="lg">{t('milestones.create')}</Button>
 	</form>
+	</Card>
 
 	{#if loaded && items.length === 0}<p class="text-muted-foreground text-sm">{t('milestones.empty')}</p>{/if}
 	<ul class="flex flex-col gap-3">
 		{#each items as m (m.milestone.id)}
 			{@const progress = milestoneProgress(m.tasks)}
 			{@const options = candidateTasks(projectTasks, null, m.tasks)}
-			<li class="flex flex-col gap-2 rounded-md border p-3" data-testid="milestone">
+			<li data-testid="milestone">
+			<Card class="flex flex-col gap-2">
 				<div class="flex flex-wrap items-center gap-2">
 					<h3 class="flex-1 font-medium break-words">{m.milestone.title}</h3>
 					{#if m.milestone.dueAt}
-						<span class={['rounded-full px-2 py-0.5 text-xs font-medium', isOverdue(m.milestone.dueAt, progress.total > 0 && progress.done === progress.total) ? 'bg-destructive/10 text-destructive' : 'bg-muted text-muted-foreground']}>
+						<Badge variant={isOverdue(m.milestone.dueAt, progress.total > 0 && progress.done === progress.total) ? 'destructive' : 'default'}>
 							{t('planning.due')} {formatWhen(m.milestone.dueAt)}
-						</span>
+						</Badge>
 					{/if}
 					<span class="text-muted-foreground text-xs" data-testid="milestone-progress">
 						{t('milestones.progress', { done: progress.done, total: progress.total })}
@@ -86,10 +92,13 @@
 						<Button size="xs" variant="ghost" onclick={() => (deletingID = m.milestone.id)}>{t('common.delete')}</Button>
 					{/if}
 				</div>
-				<ul class="flex flex-col gap-1">
+				{#if progress.total > 0}
+					<Ticks percent={Math.round((progress.done / progress.total) * 100)} count={24} aria-label={m.milestone.title} />
+				{/if}
+				<ul class="divide-border flex flex-col divide-y divide-dotted">
 					{#each m.tasks as task (task.id)}
-						<li class="flex items-center gap-2 text-sm" data-testid="milestone-task">
-							<span class="bg-muted text-muted-foreground rounded-full px-2 py-0.5 text-xs font-medium">{t(`status.${task.status}` as MessageKey)}</span>
+						<li class="flex items-center gap-2 py-1 text-sm" data-testid="milestone-task">
+							<Badge>{t(`status.${task.status}` as MessageKey)}</Badge>
 							<span class={['flex-1 break-words', task.status === 'done' && 'text-muted-foreground line-through']}>{task.title}</span>
 							<Button size="xs" variant="ghost" aria-label={t('milestones.unassign', { title: task.title })} onclick={() => unassign(m, task)}>
 								{t('milestones.unassignShort')}
@@ -108,6 +117,7 @@
 					</Select>
 					<Button size="sm" variant="outline" disabled={!picks[m.milestone.id]} onclick={() => assign(m)}>{t('milestones.assign')}</Button>
 				</div>
+			</Card>
 			</li>
 		{/each}
 	</ul>

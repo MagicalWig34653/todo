@@ -6,6 +6,8 @@
 	import { dedupeFiles, formatSize, formatUploadTime, isImage, sharedUploadTime, shortNames, tileSpots } from '#lib/attachments.js';
 	import { t } from '#lib/i18n/index.js';
 	import { attempt, attemptLoad } from '#lib/notice.svelte.js';
+	import { Button } from '#lib/components/ui/button/index.js';
+	import { Card } from '#lib/components/ui/card/index.js';
 	import FileViewer from '../files/FileViewer.svelte';
 
 	/** The files a review names (card 4667F414), in the order of the review; no other attachment of the card appears here. */
@@ -64,50 +66,52 @@
 <section class="@container flex min-w-0 flex-col gap-1.5" data-testid="review-files">
 	<h3 class="text-sm font-semibold">{t('cc.review.files.title', { count: files?.length ?? ids.length })}{#if uploaded}<span class="text-muted-foreground font-normal">{` · ${t('cc.review.files.uploaded', { time: uploaded })}`}</span>{/if}</h3>
 	{#if failed}
-		<p class="text-destructive text-xs" role="alert">{t('common.loadFailed')} <button type="button" class="underline" onclick={() => attempt(load)}>{t('common.retry')}</button></p>
+		<p class="text-destructive text-xs" role="alert">{t('common.loadFailed')} <Button variant="link" class="h-auto p-0 text-xs" onclick={() => attempt(load)}>{t('common.retry')}</Button></p>
 	{:else if !files}
 		<div class="bg-muted/60 h-24 animate-pulse rounded-md" role="status" aria-label={t('common.loading')}></div>
 	{:else}
 		<ul class={tiles ? 'grid grid-cols-2 gap-2 @md:grid-cols-3 @2xl:grid-cols-4' : 'flex flex-col gap-2'}>
 			{#each visible as a (a.id)}
-				<li class={['bg-card min-w-0 flex-col overflow-hidden rounded-lg border', !all && spots.get(a.id) === 'wide' ? 'hidden sm:flex' : 'flex']} data-testid="review-file">
+				<li class={['min-w-0 flex-col', !all && spots.get(a.id) === 'wide' ? 'hidden sm:flex' : 'flex']} data-testid="review-file">
+					<Card class="flex h-full flex-col overflow-hidden rounded-xl p-0">
 					{#if isImage(a.mediaType)}
-						<button type="button" class="block" tabindex="-1" aria-label={`${t('files.view')}: ${a.filename}`} onclick={() => (viewing = a)}>
-							<img src={api.attachmentPreviewURL(a.id)} alt={t('attachments.preview', { name: a.filename })} class={['bg-muted w-full', tiles ? 'aspect-[4/3]' : 'max-h-72', 'object-contain']} loading="lazy" />
-						</button>
+						<Button variant="ghost" class="block h-auto w-full rounded-none p-0" tabindex={-1} aria-label={`${t('files.view')}: ${a.filename}`} onclick={() => (viewing = a)}>
+							<img src={tiles ? api.attachmentThumbURL(a.id) : api.attachmentPreviewURL(a.id)} alt={t('attachments.preview', { name: a.filename })} class={['bg-muted w-full', tiles ? 'aspect-[4/3]' : 'max-h-64', 'object-contain']} loading="lazy" />
+						</Button>
 					{:else if tiles}
-						<button type="button" class="bg-muted text-muted-foreground flex aspect-[4/3] w-full items-center justify-center" tabindex="-1" aria-label={`${t('files.view')}: ${a.filename}`} onclick={() => (viewing = a)}>
+						<Button variant="ghost" class="bg-muted text-muted-foreground aspect-[4/3] h-auto w-full rounded-none" tabindex={-1} aria-label={`${t('files.view')}: ${a.filename}`} onclick={() => (viewing = a)}>
 							<FileText class="size-8" aria-hidden="true" /><span class="ms-1 text-xs font-semibold">PDF</span>
-						</button>
+						</Button>
 					{/if}
 					{#if tiles}
 						<div class="flex min-w-0 flex-col gap-1 px-2 py-1.5 text-xs">
 							<p class="font-medium [overflow-wrap:anywhere]" title={a.filename} data-testid="review-file-name">{short.get(a.id) ?? a.filename}</p>
 							{#if a.createdAt && !uploaded}<p class="text-muted-foreground" data-testid="review-file-time">{t('attachments.uploadedAt', { time: formatUploadTime(a.createdAt) })}</p>{/if}
-							<span class="flex items-center justify-between gap-2">
-								<button type="button" class="text-ui-accent-ink font-semibold underline" aria-label={`${t('files.view')}: ${a.filename}`} data-testid="file-open" onclick={() => (viewing = a)}>{t('files.view')}</button>
-								<a class="text-muted-foreground hover:bg-muted -m-1 inline-flex size-7 items-center justify-center rounded-md" href={api.attachmentDownloadURL(a.id)} download={a.filename} aria-label={`${t('attachments.download')}: ${a.filename}`} title={t('attachments.download')}><Download class="size-4" aria-hidden="true" /></a>
+							<span class="flex flex-wrap items-center justify-between gap-2">
+								<Button variant="outline" size="sm" class="hit-area" aria-label={`${t('files.view')}: ${a.filename}`} data-testid="file-open" onclick={() => (viewing = a)}>{t('files.view')}</Button>
+								<Button variant="ghost" size="icon-sm" class="hit-area" href={api.attachmentDownloadURL(a.id)} download={a.filename} aria-label={`${t('attachments.download')}: ${a.filename}`} title={t('attachments.download')}><Download aria-hidden="true" /></Button>
 							</span>
 						</div>
 					{:else}
-						<div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 px-2.5 py-2 text-xs">
-							<p class="flex min-w-0 flex-1 items-center gap-2">
+						<div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 px-2.5 py-1 text-xs">
+							<p class="flex min-w-0 flex-1 basis-40 items-center gap-2">
 								{#if !isImage(a.mediaType)}<FileText class="text-muted-foreground size-5 shrink-0" aria-hidden="true" />{/if}
 								<span class="min-w-0 [overflow-wrap:anywhere]"><span class="font-medium">{a.filename}</span> <span class="text-muted-foreground">· {formatSize(a.size)}{#if a.createdAt}{' · '}{t('attachments.uploadedAt', { time: formatUploadTime(a.createdAt) })}{/if}</span></span>
 							</p>
 							<span class="flex shrink-0 items-center gap-3">
-								<button type="button" class="text-ui-accent-ink font-semibold underline" aria-label={`${t('files.view')}: ${a.filename}`} data-testid="file-open" onclick={() => (viewing = a)}>{t('files.view')}</button>
-								<a class="text-muted-foreground underline" href={api.attachmentDownloadURL(a.id)} download={a.filename}>{t('attachments.download')}</a>
+								<Button variant="outline" size="sm" class="hit-area" aria-label={`${t('files.view')}: ${a.filename}`} data-testid="file-open" onclick={() => (viewing = a)}>{t('files.view')}</Button>
+								<Button variant="ghost" size="sm" class="hit-area" href={api.attachmentDownloadURL(a.id)} download={a.filename}>{t('attachments.download')}</Button>
 							</span>
 						</div>
-					{/if}
+										{/if}
+					</Card>
 				</li>
 			{/each}
 		</ul>
 		{#if narrowFolds}
-			<button type="button" class={['text-ui-accent-ink self-start text-sm font-medium underline', !wideFolds && 'sm:hidden']} aria-expanded={all} data-testid="review-files-more" onclick={() => (all = !all)}>{all ? t('cc.review.files.fewer') : t('cc.review.files.all', { count: files.length })}</button>
+			<Button variant="outline" size="sm" class={['hit-area self-start', !wideFolds && 'sm:hidden']} aria-expanded={all} data-testid="review-files-more" onclick={() => (all = !all)}>{all ? t('cc.review.files.fewer') : t('cc.review.files.all', { count: files.length })}</Button>
 		{/if}
 		{#if missing > 0}<p class="text-muted-foreground text-xs">{t('cc.review.files.missing', { count: missing })}</p>{/if}
 	{/if}
 </section>
-<FileViewer bind:file={viewing} />
+<FileViewer bind:file={viewing} siblings={(files ?? []).filter((a) => isImage(a.mediaType))} />

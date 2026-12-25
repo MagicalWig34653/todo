@@ -1,6 +1,8 @@
 import { expect, test, type Locator, type Page } from './support/systemprotokolle';
-import { waitingTotal } from './support/nowLine';
 import { signedInPage } from './support/session';
+
+/** The number inside the attention mark. */
+const markTotal = (text: string | null) => Number(text?.match(/\d+/)?.[0] ?? 0);
 
 // Card 82DC34E0, HITL 5.12. 18:20 on the deployed build: "with a card open large it takes forever until the question closes",
 // and entries still come back. This spec acts inside the large card window (and then in the lists) on a phone (390 px) with a
@@ -113,8 +115,10 @@ type Result = { name: string; goneAt: number; states: boolean[]; counter: string
  * answer (answered question, decided review) are one spot for the eye. It must stay filled the whole time (no gap with only
  * empty chat fields), and the confirmation must show there within a second.
  */
+/** Where the opened card asks for a decision: open questions under the title, a pending review in the overview. */
+const DECIDE = ':is([data-testid=card-open-questions], [data-testid=card-decide])';
 /** An entry in the opened card that can still be decided: no confirmation over it and not collapsed. */
-const OPEN = '[data-testid=card-decide] [data-testid=settle-slot]:not(:has([data-testid=settle-status]))';
+const OPEN = `${DECIDE} [data-testid=settle-slot]:not(:has([data-testid=settle-status]))`;
 type SpotCheck = { area: string; areaText: string; done: string; doneText: string; undo?: string };
 type Spot = { area: [number, boolean][]; doneAt: number; undoAt?: number };
 /**
@@ -135,21 +139,21 @@ async function measure(name: string, text: string, inWindow: boolean, selector: 
 	// "N warten auf dich" is read from the account counters: wait for them, the first number on the page is a rough one.
 	const counters = anna.waitForResponse((r) => r.url().includes('/v1/command-center') && r.ok());
 	await anna.goto('/for-you');
-	await anna.getByTestId('for-you-mine').click();
+	await anna.getByTestId('for-you').getByRole('button', { name: 'Nur an mich' }).click();
 	await expect(forMe(text)).toBeVisible();
 	await counters;
 	await sleep(500);
 	let scope: Locator = forMe(text);
 	if (inWindow) {
 		await forMe(text).getByTestId('card-open').click();
-		await expect(dialog().getByTestId('card-decide')).toBeVisible();
-		scope = dialog().getByTestId('card-decide');
+		await expect(dialog().locator(DECIDE)).toBeVisible();
+		scope = dialog().locator(DECIDE);
 	}
 	const log: string[] = [];
 	let tap = 0;
 	await realNetwork(anna, log, () => tap);
-	const waiting = anna.getByTestId('now-entry-waiting');
-	const before = waitingTotal(await waiting.textContent());
+	const waiting = anna.getByTestId(/^(nav-mark-forYou|tab-attention)$/).first();
+	const before = markTotal(await waiting.textContent());
 	await startTrace(anna, selector, traceText);
 	if (spotCheck) {
 		await startTrace(anna, spotCheck.area, spotCheck.areaText, 'area');
@@ -159,9 +163,9 @@ async function measure(name: string, text: string, inWindow: boolean, selector: 
 	tap = Date.now();
 	await act(scope);
 	await call(other, 'post', '/v1/tasks', { projectID, title: `Woanders ${Date.now()}` });
-	// "N warten auf dich" follows at once too, not only after the next reload.
-	// At 0 the line has no "warten auf dich" part at all.
-	const counter = await (before - 1 === 0 ? expect(waiting).toHaveCount(0, { timeout: GONE_WITHIN_MS }) : expect.poll(async () => waitingTotal(await waiting.textContent({ timeout: 500 }).catch(() => null)), { timeout: GONE_WITHIN_MS }).toBe(before - 1))
+	// The number at "Für dich" follows at once too, not only after the next reload.
+	// At 0 there is no mark at all.
+	const counter = await (before - 1 === 0 ? expect(waiting).toHaveCount(0, { timeout: GONE_WITHIN_MS }) : expect.poll(async () => markTotal(await waiting.textContent({ timeout: 500 }).catch(() => null)), { timeout: GONE_WITHIN_MS }).toBe(before - 1))
 		.then(() => `${before} → ${before - 1} in ≤ ${GONE_WITHIN_MS} ms`)
 		.catch(async () => `${before}, nach ${GONE_WITHIN_MS} ms noch „${(await waiting.textContent({ timeout: 500 }).catch(() => ''))?.trim()}“`);
 	await sleep(7000);
@@ -198,9 +202,9 @@ test('card window: answering a question closes it at once', async () => {
 		'Blau oder Grün?',
 		(s) => s.getByRole('button', { name: 'Blau', exact: true }).click(),
 		{
-			area: '[data-testid=card-decide] [data-testid=question], [data-testid=card-answer] [data-testid=question-prompt]',
+			area: `${DECIDE} [data-testid=question], [data-testid=card-answer] [data-testid=question-prompt]`,
 			areaText: 'Blau oder Grün?',
-			done: '[data-testid=card-decide] [data-testid=settle-status], [data-testid=card-answer] [data-testid=question-answered]',
+			done: `${DECIDE} [data-testid=settle-status], [data-testid=card-answer] [data-testid=question-answered]`,
 			doneText: 'Blau'
 		}
 	);
@@ -209,14 +213,14 @@ test('card window: answering a question closes it at once', async () => {
 test('card window: handing a question over shows the new person at once', async () => {
 	await anna.unrouteAll({ behavior: 'ignoreErrors' });
 	await anna.goto('/for-you');
-	await anna.getByTestId('for-you-mine').click();
+	await anna.getByTestId('for-you').getByRole('button', { name: 'Nur an mich' }).click();
 	await forMe('Früh oder Spät?').getByTestId('card-open').click();
-	const decide = dialog().getByTestId('card-decide');
+	const decide = dialog().locator(DECIDE);
 	await expect(decide.getByTestId('handover-line')).toContainText('Anna Latenz');
 	const log: string[] = [];
 	let tap = 0;
 	await realNetwork(anna, log, () => tap);
-	await startTrace(anna, '[data-testid=card-decide] [data-testid=handover-line]', 'Anna Latenz');
+	await startTrace(anna, `${DECIDE} [data-testid=handover-line]`, 'Anna Latenz');
 	tap = Date.now();
 	await decide.getByRole('button', { name: 'Jemand anderem geben', exact: true }).click();
 	await decide.getByRole('combobox', { name: 'Wem geben?' }).selectOption({ label: 'Ben Latenz' });

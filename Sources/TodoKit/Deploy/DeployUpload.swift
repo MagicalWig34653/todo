@@ -242,6 +242,30 @@ struct DeployUploadService: Sendable {
         return [:]
     }
 
+    /// The commit each server path was last uploaded from, and the commit of the newest upload of all. Runs that were rolled back
+    /// do not count, nor do files that only went up in sections. An older commit is always safe as the start of a pull request.
+    func uploadedCommits(_ targetID: UUID, endpoint: String) async throws -> (byPath: [String: String], latest: String?) {
+        let runs = try await DeployPlan.query(on: db).filter(\.$targetID == targetID).filter(\.$runNumber > 0).filter(\.$wrote == true)
+            .sort(\.$runNumber, .descending).limit(200).all()
+        var undone = Set<UUID>(), written: [String: String] = [:], seen: [String: String] = [:], latest: String?
+        // Newest first: a rollback is met before the run it took back, and a taken-back rollback takes nothing back.
+        for run in runs where !undone.contains(try run.requireID()) {
+            if run.kind == "rollback" {
+                if let source = run.sourcePlanID { undone.insert(source) }
+                continue
+            }
+            guard let ref = run.ref, GitHubRepoClient.isObjectID(ref), let data = try? run.planData(), data.endpointDigest == endpoint else { continue }
+            latest = latest ?? ref
+            let partial = Set(data.partialPaths ?? [])
+            for path in data.written where !partial.contains(path) && written[path] == nil { written[path] = ref }
+            // Never written because the server already held it: the oldest run that knew the file.
+            if let text = run.manifest, let stored = try? JSONDecoder().decode(DeployStoredManifest.self, from: Data(text.utf8)) {
+                for path in stored.files.keys where !partial.contains(path) { seen[path] = ref }
+            }
+        }
+        return (seen.merging(written) { _, last in last }, latest)
+    }
+
     static let waitingLimit = 100
 
     /// The waiting plans of these projects for `user`: only projects with the deploy right (role "edit", as in `approve`), oldest
@@ -409,10 +433,10 @@ struct DeployUploadService: Sendable {
     private static func requireFits(_ items: [DeployPlanItem]) throws {
         let uploads = items.filter { $0.action == "upload" }
         // Every size is checked on its own before the sum: a server may name any size.
-        guard items.count <= DeployUploadLimits.maxFiles, uploads.allSatisfy({ ($0.newSize ?? 0) <= DeployUploadLimits.maxFile }),
+        guard items.count <= DeployUploadLimits.maxPlanFiles, uploads.allSatisfy({ ($0.newSize ?? 0) <= DeployUploadLimits.maxFile }),
               uploads.reduce(0, { $0 + ($1.newSize ?? 0) }) <= DeployUploadLimits.maxContent,
               items.allSatisfy({ ($0.baseSize ?? 0) <= DeployUploadLimits.maxBackup }),
-              items.reduce(0, { $0 + ($1.baseSize ?? 0) }) <= DeployUploadLimits.maxBackup else {
+              items.reduce(0, { $0 + ($1.baseSize ?? 0) }) <= DeployUploadLimits.maxPlanBackup else {
             throw Abort(.badRequest, reason: "deploy_plan_too_large")
         }
     }
@@ -429,13 +453,13 @@ struct DeployUploadService: Sendable {
 
     private func store(_ t: DeployTarget, kind: String, outcome: DeployPlanOutcome, contents: [Int: Data], baseRun: Int,
                        source: UUID? = nil, ref: String? = nil, note: String? = nil, taskIDs: [UUID] = [],
-                       github: DeploySourceDTO? = nil, commitTitle: String? = nil) async throws -> DeployPlan {
+                       github: DeploySourceDTO? = nil, commitTitle: String? = nil, partialPaths: [String]? = nil) async throws -> DeployPlan {
         var summary = outcome.summary
         summary.blocked = outcome.blockers.count
         let data = DeployPlanData(items: outcome.items, blockers: outcome.blockers, findings: Array(outcome.findings.prefix(DeployUploadLimits.maxListed)),
                                   summary: summary, observed: outcome.observed, manifest: outcome.manifest,
                                   targetDigest: Self.targetDigest(t), endpointDigest: Self.endpointDigest(t), baseRun: baseRun, taskIDs: taskIDs,
-                                  github: github, commitTitle: commitTitle)
+                                  partialPaths: partialPaths, github: github, commitTitle: commitTitle)
         let p = DeployPlan()
         p.id = UUID(); p.targetID = try t.requireID(); p.kind = kind; p.state = "planned"; p.sourcePlanID = source; p.ref = ref; p.note = note
         try p.setData(data)
@@ -586,7 +610,8 @@ struct DeployUploadService: Sendable {
             out.summary.upload = kept.filter { $0.action == "upload" }.count
             out.summary.skipped = out.findings.count
             let p = try await store(t, kind: "upload", outcome: out, contents: contents, baseRun: baseRun, ref: source?.info.commit ?? ref,
-                                    note: note, taskIDs: taskIDs, github: source?.info, commitTitle: source?.commitTitle)
+                                    note: note, taskIDs: taskIDs, github: source?.info, commitTitle: source?.commitTitle,
+                                    partialPaths: request.partial?.map(\.path))
             return DeployPlanResult(ok: true, code: nil, missing: nil, plan: try await dto(p, target: t))
         } catch let e as GitHubError {
             targets.logGitHub(t, e)
@@ -603,7 +628,7 @@ struct DeployUploadService: Sendable {
     static func chosenDeletes(_ paths: [String], listed: [DeployRemoteFile], repo: [String: (path: String, entry: DeployManifestEntry)],
                               rules: DeployRules) throws -> [String] {
         let onServer = Set(listed.map(\.path))
-        guard Set(paths).count == paths.count, paths.count <= DeployUploadLimits.maxFiles else { throw Abort(.badRequest, reason: "deploy_selection_invalid") }
+        guard Set(paths).count == paths.count, paths.count <= DeployUploadLimits.maxPlanFiles else { throw Abort(.badRequest, reason: "deploy_selection_invalid") }
         for p in paths {
             guard DeployPath.isSafeRelative(p, allowEmpty: false), onServer.contains(p), repo[p] == nil, !DeployPlanner.isTemporary(p),
                   let repoPath = rules.repoPath(forServer: p), rules.serverPath(forRepo: repoPath) == p, !rules.isExcluded(repoPath),
@@ -627,7 +652,7 @@ struct DeployUploadService: Sendable {
                 differing.append((serverPath, path, entry))
             }
         }
-        guard differing.count <= DeployUploadLimits.maxFiles, differing.allSatisfy({ $0.entry.size <= DeployUploadLimits.maxFile }),
+        guard differing.count <= DeployUploadLimits.maxPlanFiles, differing.allSatisfy({ $0.entry.size <= DeployUploadLimits.maxFile }),
               differing.reduce(0, { $0 + $1.entry.size }) <= DeployUploadLimits.maxContent else {
             throw Abort(.badRequest, reason: "deploy_plan_too_large")
         }
@@ -675,7 +700,7 @@ struct DeployUploadService: Sendable {
             var (out, backups) = DeployPlanner.rollback(source: sourceData.items, written: Set(sourceData.written), known: known, previous: previous, states: states)
             // The same bound as for an upload on what the run has to back up (the restored content itself comes from a backup).
             guard out.items.allSatisfy({ ($0.baseSize ?? 0) <= DeployUploadLimits.maxBackup }),
-                  out.items.reduce(0, { $0 + ($1.baseSize ?? 0) }) <= DeployUploadLimits.maxBackup else { throw Abort(.badRequest, reason: "deploy_plan_too_large") }
+                  out.items.reduce(0, { $0 + ($1.baseSize ?? 0) }) <= DeployUploadLimits.maxPlanBackup else { throw Abort(.badRequest, reason: "deploy_plan_too_large") }
             try await addLinkBlockers(&out, conn)
             var contents: [Int: Data] = [:]
             let store = try blobs()
@@ -827,6 +852,7 @@ struct DeployUploadService: Sendable {
         let planID = try p.requireID()
         var data = try p.planData()
         var applied: [DeployPlanItem] = []
+        var verified = false
         var listedAfter: [String: DeployRemoteFile] = [:]
         var code: String?
         var connection: DeployConnection?
@@ -890,11 +916,25 @@ struct DeployUploadService: Sendable {
             p.wrote = writes
             var failure: DeployTransportError?
             stage = "write"
+            // Card 95F4A4B2: passes of bounded size; what a pass finished stays on the plan, also if a later one breaks off.
+            var done: [String] = []
+            func record(_ paths: [String]) async throws {
+                done += paths
+                data.written = done.sorted()
+                applied = paths.compactMap { items[$0] } + applied
+                guard done.count < data.items.count else { return }
+                try await saveProgress(planID, data)
+            }
+            func backupSize(_ path: String) -> Int { items[path]?.baseSize ?? 0 }
             do {
                 for (index, wave) in waves.enumerated() {
-                    // A server that refuses chtimes is no failure; the note stays on the plan (Abnahme f-a5b894fb).
-                    let result = try await app.deployTransport.upload(conn, files: wave)
-                    if !result.timeKept { data.timeKept = false } else if data.timeKept == nil { data.timeKept = true }
+                    let files = Dictionary(wave.map { ($0.path, $0) }) { first, _ in first }
+                    for pass in DeployPasses.split(wave.map(\.path), size: backupSize) {
+                        // A server that refuses chtimes is no failure; the note stays on the plan (Abnahme f-a5b894fb).
+                        let result = try await app.deployTransport.upload(conn, files: pass.compactMap { files[$0] })
+                        if !result.timeKept { data.timeKept = false } else if data.timeKept == nil { data.timeKept = true }
+                        try await record(pass)
+                    }
                     if index < waves.count - 1 {
                         let prerequisites = wave.compactMap { items[$0.path] }
                         guard try await verify(prerequisites, conn).applied.count == prerequisites.count else {
@@ -903,12 +943,25 @@ struct DeployUploadService: Sendable {
                     }
                 }
                 // Its own step: a refused delete names the file of this run, not a write (abnahme f-6b118920, Runde 2).
-                if !deletes.isEmpty { stage = "delete"; try await app.deployTransport.delete(conn, paths: deletes) }
+                if !deletes.isEmpty {
+                    stage = "delete"
+                    for pass in DeployPasses.split(deletes, size: backupSize) {
+                        try await app.deployTransport.delete(conn, paths: pass)
+                        try await record(pass)
+                    }
+                }
             } catch let e as DeployTransportError { failure = e }
             if failure != nil { try? await removeLeftovers(of: uploads.map(\.path), conn) }
             // 4. What is really on the server now.
             if failure == nil { stage = "verify" }
             (applied, listedAfter) = try await verify(data.items, conn)
+            verified = true
+            // Only what is really gone leaves an empty folder behind. A folder that stays is no failure of the run.
+            let gone = applied.filter { $0.action == "delete" }.map(\.serverPath)
+            if !gone.isEmpty, try await removesEmptyFolders(p) {
+                do { try await app.deployTransport.removeEmptyFolders(conn, folders: DeployPasses.folders(of: gone)) }
+                catch { app.logger.notice("deploy empty folders kept", metadata: ["plan": .string(planID.uuidString)]) }
+            }
             if let failure { throw failure }
             guard applied.count == data.items.count else { throw DeployTransportError(code: "deploy_verify_failed") }
             if writes, !t.healthURLs.isEmpty {
@@ -940,7 +993,8 @@ struct DeployUploadService: Sendable {
             app.logger.error("deploy run failed (\(type(of: error)))", metadata: ["plan": .string(planID.uuidString)])
             code = "deploy_failed"
         }
-        if code != nil, p.wrote, applied.isEmpty, let connection, let again = try? await verify(data.items, connection) { (applied, listedAfter) = again }
+        // Without a check of the server the finished passes stand.
+        if code != nil, p.wrote, !verified, let connection, let again = try? await verify(data.items, connection) { (applied, listedAfter) = again }
 
         alive.cancel()
         await alive.value
@@ -974,6 +1028,20 @@ struct DeployUploadService: Sendable {
                                                           "code": .string(code ?? "-"), "written": .stringConvertible(applied.count)])
     }
 
+    /// What a running plan has finished so far; the person watching reads it from the plan.
+    private func saveProgress(_ planID: UUID, _ data: DeployPlanData) async throws {
+        let json = String(decoding: try JSONEncoder().encode(data), as: UTF8.self)
+        try await DeployPlan.query(on: db).filter(\.$id == planID).filter(\.$state == "running").set(\.$data, to: json).update()
+    }
+
+    /// Emptied folders go after deletes a person chose, not when an upload is taken back: the folder may have been there, empty,
+    /// before the upload.
+    private func removesEmptyFolders(_ p: DeployPlan) async throws -> Bool {
+        guard p.kind == "rollback" else { return true }
+        guard let source = p.sourcePlanID else { return false }
+        return try await DeployPlan.find(source, on: db)?.kind == "rollback"
+    }
+
     /// Half files of this run that a broken upload left under their temporary names (in the web root they could be fetched).
     private func removeLeftovers(of paths: [String], _ conn: DeployConnection) async throws {
         let left = try await app.deployTransport.list(conn).map(\.path).filter { file in
@@ -994,6 +1062,38 @@ struct DeployUploadService: Sendable {
         let old = try await DeployPlan.query(on: db).filter(\.$targetID == targetID).filter(\.$wrote == true)
             .sort(\.$runNumber, .descending).offset(DeployUploadLimits.keptBackups).limit(20).all()
         for p in old { try await DeployBlobStore.delete(plan: try p.requireID(), role: "backup", on: db) }
+    }
+}
+
+/// Card 95F4A4B2: how a long plan is cut into passes, and which folders its deletes may have emptied.
+enum DeployPasses {
+    static func split(_ paths: [String], size: (String) -> Int) -> [[String]] {
+        var passes: [[String]] = [], pass: [String] = [], bytes = 0
+        for path in paths {
+            let next = size(path)
+            if !pass.isEmpty, pass.count == DeployUploadLimits.maxFiles || bytes + next > DeployUploadLimits.maxBackup {
+                passes.append(pass)
+                pass = []
+                bytes = 0
+            }
+            pass.append(path)
+            bytes += next
+        }
+        return pass.isEmpty ? passes : passes + [pass]
+    }
+
+    /// Every folder above the paths, deepest first; never the base folder.
+    static func folders(of paths: [String]) -> [String] {
+        var folders = Set<String>()
+        for path in paths {
+            var parts = path.split(separator: "/").dropLast()
+            while !parts.isEmpty {
+                folders.insert(parts.joined(separator: "/"))
+                parts = parts.dropLast()
+            }
+        }
+        func depth(_ folder: String) -> Int { folder.split(separator: "/").count }
+        return folders.sorted { depth($0) != depth($1) ? depth($0) > depth($1) : $0 < $1 }
     }
 }
 

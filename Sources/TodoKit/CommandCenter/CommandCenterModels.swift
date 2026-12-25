@@ -16,6 +16,13 @@ final class TaskWorkflow: Model, @unchecked Sendable {
     @OptionalField(key: "claimed_label") var claimedLabel: String?
     @OptionalField(key: "claimed_at") var claimedAt: Date?
     init() {}
+    var properties: [any AnyProperty] { [_id, _kind, _parentTaskID, _blockedReason, _claimedByType, _claimedByID, _claimedLabel, _claimedAt] }
+    func output(from output: any DatabaseOutput) throws {
+        try _id.output(from: output); try _kind.output(from: output); try _parentTaskID.output(from: output);
+        try _blockedReason.output(from: output); try _claimedByType.output(from: output);
+        try _claimedByID.output(from: output); try _claimedLabel.output(from: output);
+        try _claimedAt.output(from: output);
+    }
     init(taskID: UUID) { id = taskID; kind = "task" }
 }
 
@@ -45,6 +52,23 @@ final class TaskQuestion: Model, @unchecked Sendable {
     @OptionalField(key: "assigned_at") var assignedAt: Date?
     @Timestamp(key: "created_at", on: .create) var createdAt: Date?
     init() {}
+    var properties: [any AnyProperty] {
+        [
+            _id, _taskID, _askedByType, _askedByID, _askedByLabel, _prompt, _options, _blocking, _state, _answer,
+            _answeredBy, _answeredVia, _answeredAt, _agentQuestionID, _idempotencyKey, _version, _assigneeID,
+            _assignedAt, _createdAt
+        ]
+    }
+    func output(from output: any DatabaseOutput) throws {
+        try _id.output(from: output); try _taskID.output(from: output); try _askedByType.output(from: output);
+        try _askedByID.output(from: output); try _askedByLabel.output(from: output); try _prompt.output(from: output);
+        try _options.output(from: output); try _blocking.output(from: output); try _state.output(from: output);
+        try _answer.output(from: output); try _answeredBy.output(from: output); try _answeredVia.output(from: output);
+        try _answeredAt.output(from: output); try _agentQuestionID.output(from: output);
+        try _idempotencyKey.output(from: output); try _version.output(from: output);
+        try _assigneeID.output(from: output); try _assignedAt.output(from: output);
+        try _createdAt.output(from: output);
+    }
 }
 
 final class TaskReview: Model, @unchecked Sendable {
@@ -78,6 +102,24 @@ final class TaskReview: Model, @unchecked Sendable {
     /// Attachments to look at, as JSON text (`[UUID]`); nil = none named (card 4667F414).
     @OptionalField(key: "attachment_ids") var attachmentIDsJSON: String?
     init() {}
+    var properties: [any AnyProperty] {
+        [
+            _id, _taskID, _state, _requestedByType, _requestedByID, _requestedByLabel, _reviewerID, _assignedAt,
+            _summary, _decidedBy, _decidedAt, _decisionNote, _agentJobID, _version, _createdAt, _undoStatus,
+            _undoColumnID, _undoTaskVersion, _variantsJSON, _chosenVariantID, _attachmentIDsJSON
+        ]
+    }
+    func output(from output: any DatabaseOutput) throws {
+        try _id.output(from: output); try _taskID.output(from: output); try _state.output(from: output);
+        try _requestedByType.output(from: output); try _requestedByID.output(from: output);
+        try _requestedByLabel.output(from: output); try _reviewerID.output(from: output);
+        try _assignedAt.output(from: output); try _summary.output(from: output); try _decidedBy.output(from: output);
+        try _decidedAt.output(from: output); try _decisionNote.output(from: output);
+        try _agentJobID.output(from: output); try _version.output(from: output); try _createdAt.output(from: output);
+        try _undoStatus.output(from: output); try _undoColumnID.output(from: output);
+        try _undoTaskVersion.output(from: output); try _variantsJSON.output(from: output);
+        try _chosenVariantID.output(from: output); try _attachmentIDsJSON.output(from: output);
+    }
 
     /// Asked for by this integration itself. Runner-backed reviews belong to their job and are nobody's "own".
     func isOwnRequest(of type: ActivityActorType, _ id: UUID) -> Bool {
@@ -186,6 +228,12 @@ final class TaskProgressNote: Model, @unchecked Sendable {
     @OptionalField(key: "percent") var percent: Int?
     @Timestamp(key: "created_at", on: .create) var createdAt: Date?
     init() {}
+    var properties: [any AnyProperty] { [_id, _taskID, _actorType, _actorID, _actorLabel, _note, _percent, _createdAt] }
+    func output(from output: any DatabaseOutput) throws {
+        try _id.output(from: output); try _taskID.output(from: output); try _actorType.output(from: output);
+        try _actorID.output(from: output); try _actorLabel.output(from: output); try _note.output(from: output);
+        try _percent.output(from: output); try _createdAt.output(from: output);
+    }
 }
 
 final class ProjectAgentBrief: Model, @unchecked Sendable {
@@ -215,6 +263,18 @@ final class BuildArtifact: Model, @unchecked Sendable {
     /// Explicit commit hash (7-40 lowercase hex); nil = derive from buildID where it looks like one.
     @OptionalField(key: "commit") var commit: String?
     init() {}
+    var properties: [any AnyProperty] {
+        [
+            _id, _attachmentID, _taskID, _buildID, _label, _platform, _createdByType, _createdByID, _createdAt,
+            _status, _commit
+        ]
+    }
+    func output(from output: any DatabaseOutput) throws {
+        try _id.output(from: output); try _attachmentID.output(from: output); try _taskID.output(from: output);
+        try _buildID.output(from: output); try _label.output(from: output); try _platform.output(from: output);
+        try _createdByType.output(from: output); try _createdByID.output(from: output);
+        try _createdAt.output(from: output); try _status.output(from: output); try _commit.output(from: output);
+    }
 }
 
 /// Additive: optional build status and commit. One ALTER per column (SQLite cannot add several at once).

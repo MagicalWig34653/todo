@@ -1,9 +1,414 @@
 # Status
 
+## 24.12.2026: Board abnahmereif, Belege von main (Karte `9E99565E`, f-c71c2de7, PR #321; kein Deploy)
+
+- Abnahme f-c71c2de7: Kopfzeile bei „nur lesen“ nennt nichts Wartendes mehr; leeres Board bietet „Erste Aufgabe anlegen“.
+- Behoben: Wort unter der Sprechtaste („Kein Anruf“/„Anruflimit“), Projektname und „⋯“ am schmalen Handy, gekürzter Projektname in der Seitenleiste am Tablet.
+- `board-v2` E2E nimmt die Zustände (Laden, Fehler, leer, volle Spalte, nur lesen) an Rechner und Handy, hell und dunkel auf.
+- Bilder und Abweichungsliste: `orchestrator/berichte/todolino-board-abnahme-c71c2de7/`. Die Vergleichsbilder mit den Daten des Entwurfs erzeugt `board-draft-pictures.spec.ts` von dort (nicht Teil von main, Lauf über `e2e.yml` von einem kurzlebigen Branch).
+- Offen: Linos Ja zu den Punkten „bewusst anders“; Server-Deploy.
+
 ## 22.12.2026: Prioliste der Projekte, Konzept (Karte 2A74BB01)
 
 - Nur Konzept und Mockups auf Branch `brain/project-priority-concept`: `docs/konzepte/projekt-prioliste.md` (Bilder neu erzeugen mit `projekt-prioliste/render.mjs`). Nichts gebaut.
+- 25.12.: Konzept gegen `origin/main` (599424bd) abgeglichen (Seite „Projekte“, Favoriten, Stufe 3 im Startbestand). Die Mockups zeigen noch das Aussehen vor dem neuen Design.
 - Offen: Linos Konzept-Review mit vier Entscheidungsfragen; **vorher nicht nach `main` mergen**. Bau frühestens 26.12.
+
+## 24.12.2026: Profilbild statt Kürzel (Karte `B03E21B4`, f-8076294d; Branch `brain/profile-picture-b03e21b4`, kein Deploy)
+
+- Server, PWA und MCP (Handbuch 1.107.0); API-Vertrag für die iPhone-App in `docs/PROFILBILD-API.md`.
+- Nachweis: `ProfilePictureTests`, `web/tests/avatarCrop.test.ts`, `web/e2e/profile-picture.spec.ts` (CI).
+- Offen: grüne CI, Abnahme der Bilder, Aufnahme ins nächste Release; Deploy bei Lino.
+
+## 24.12.2026: Deploy-Vergleich nach Ordnern (Karte `95F4A4B2`, f-f0875139; Branch `brain/deploy-folders-95f4a4b2`, kein Deploy)
+
+- Ordnerzeilen mit Schieber in der Deploy-Ansicht; Server: Durchgänge ab 500 Dateien, leere Ordner werden entfernt (Vertrag `contracts/deploy.yaml` 1.26.0).
+- Nachweis: `DeployUploadTests` (>500 Dateien löschen und zurück, Abbruch zwischen Durchgängen), `web/tests/deploy-folders.test.ts`, CI-Job „Deploy folders“ (`scripts/deploy-folders-e2e.sh`, echter SFTP-Server, Bilder neben dem Entwurf).
+- Nachbesserung nach Abnahme (Branch `brain/deploy-folders-fix-95f4a4b2`): kein Regler bei gemischtem Ordner, keine wirkungslosen Tasten, Startzustand und Handyzeilen wie im Entwurf, FTPS-Test `testFTPSRemovesOnlyEmptyFolders` (`scripts/test-deploy-servers.sh`).
+- Offen: Aufnahme ins nächste Release; Server-Deploy bei Lino.
+
+## 24.12.2026: Karten-Detail, Frage zuerst (Karte `0E2FB95E`, f-be3cdcf8, PR #329; nur PWA, kein Deploy, kein TestFlight)
+
+- Nachbesserung nach der Abnahme (zweiter PR): In der Frage-Ansicht bleibt die beantwortete Frage an ihrem Platz unter dem Titel (Test lokal erst rot, 482 px Sprung); `card-detail-latency.spec.ts` sucht offene Fragen am neuen Ort.
+- Offene Frage unter dem Titel mit gelbem Rahmen, „Niedrig“ grau. Entscheidung in `ENTSCHEIDUNGEN.md`.
+- Prüfungen: `priorityTag.test.ts` erst rot, dann grün; Vitest 2524/2524; neues `e2e/card-question-first.spec.ts` (5/5), `card-detail`, `card-window-acceptance`, `for-you` grün (Lauf 51521966913). `card-question-first.test.ts` rot gegen den Quellstand von `main`; der Browser-Spec lief lokal nicht rot (Warteschlange).
+
+## 23.12.2026: Deploy-Vergleich mit Schieber statt Auswahlfeld (Karte `767067B2`, f-1ba1c138; Branch `brain/deploy-slider-767067b2`, kein Deploy)
+
+- Je Datei ein Schieber mit Punktzeichen (`ui/segmented` + `ui/dot-glyph`), Belegung in `web/src/lib/deploy.ts` (`actionSlots`); alle bisherigen Aktionen und Rechte bleiben.
+- Nachbesserung (24.12.): Stand je Zeile wie in der Vorlage als Wort über dem Dateinamen; Beschreibung am Zeichen ab 640 px einzeilig.
+- Prüfungen: `web/tests/deploy-action-slots.test.ts`, `web/e2e/deploy-tab.spec.ts`, `component-catalog.spec.ts`, `deploy-targets.spec.ts` (echte Testserver).
+
+## 24.12.2026: E2E auf main wieder grün (Karte `A8B7C98A`, f-693b826d, Branch `brain/e2e-main-green-a8b7c98a`; nur Tests, kein Deploy)
+
+- Ursachen (alle seit `2ECC9F8C`, letzter Stand vom Gerät): `seats` sah in Firefox/WebKit den alten Stand mit Hinweis statt der Fehlerseite; `passkey-flow` 390 px las „angemeldet“ aus dem alten Bildschirm; `notice-stability` wartete auf eine Labels-Antwort, die schon durch war. Dazu in `passkey-flow` eine beim Schließen offene Route.
+- Nachgezogen nach Merges desselben Tages: Deploy-Schritt hinter den Specs öffnet Deploy über den Ansichtsschalter, `build-status` erwartet die Token-Klasse, `mobile-wide-card` öffnet die Ordner, `app-icons` wartet in WebKit auf das Laden statt auf `decode()`.
+- PRs #343, #347, #349, #350; Produktcode unverändert.
+- Nachweis: E2E auf main grün, Läufe 51669018594 (`9127e662`, automatisch, 203 Läufe und Deploy-Schritt) und 51673565576 (`6bb01327`, voll, von Hand gestartet).
+- Offen: `deploy-tab.spec.ts:161` (390 px zu breit) trat vor `9127e662` gelegentlich auf; seither 10 von 10 grün, Ursache nicht belegt.
+
+## 24.12.2026: Rest „Ohne Ladezeiten“ (Karte `2ECC9F8C`, f-3aa7281c, Branch `brain/pwa-instant-rest-2ecc9f8c`; nur PWA, kein Deploy, kein TestFlight)
+
+- Fragenfenster bleibt nach der Bestätigung ruhig; abgelehnte Antwort wird auch bei geschlossenem Fenster mit Frage und Antwort gemeldet.
+- Übersicht ohne Sprung (keine Ausnahme mehr in `web/e2e/speed.spec.ts`); Hauptseiten werden nach dem Start einmal vorgeladen.
+- Prüfungen: `e2e/answer-in-flight.spec.ts`, `e2e/speed.spec.ts`, `tests/pagePreload.test.ts`, `tests/etappe3.test.ts`.
+
+## 24.12.2026: Zweite Nachbesserung „Ohne Ladezeiten“ (Karte `2ECC9F8C`, Branch `brain/pwa-instant-counter-2ecc9f8c`; kein Deploy)
+
+- „Für dich“-Zähler zieht eine Antwort nur noch einmal ab (Annehmen und Wechseln, Antworten nach Neuladen).
+- „Jetzt“ liest die angezeigten wartenden Karten vor; das Fenster zeigt sofort die Frage, nach der Antwort sofort „Deine Antwort“.
+- Eine abgelehnte Antwort nennt Antwort und Frage.
+- Prüfungen: `web/tests/attentionProjects.test.ts` (vorher rot), `web/e2e/answer-in-flight.spec.ts`.
+
+## 23.12.2026: Nachbesserung „Ohne Ladezeiten“ nach der Abnahme (Karte `2ECC9F8C`, Branch `brain/pwa-instant-fix-2ecc9f8c`; kein Deploy)
+
+- Beantwortetes ist schon beim Abschicken überall weg; der Zähler springt nach einem Neuladen nicht zurück.
+- Erste Aufrufe werden mit leerem Speicher gemessen (`web/e2e/speed.spec.ts`), Ablauf in `web/e2e/answer-in-flight.spec.ts`.
+- Messung auf `f5d080e7` (Lauf 51450732615): Besuchtes 13–62 ms bei 2 s, Sprünge 0, längstes Einzelbild beim Scrollen 200 ms; nie besuchte Reiter warten weiter die Serverzeit.
+- Volle E2E-Liste auf dem Zweig: rot nur `voice-local-only`, `phone-call` und `assistant` (Handy „Zurück“); die ersten zwei sind auf `main` (`1506126`, Lauf 51440096535) genauso rot.
+
+## 24.12.2026: Startseite bei 320 px und 200 % Schrift nachgeprüft (Karte `84C424C7`, f-cfc803c7; kein Deploy)
+
+- Kein neuer Code: Der Fehler ist seit `1f422560` (PR #304) auf main behoben; die roten Läufe der Karte lagen davor. Ursache war die Karte mit der Verteilung „Offen / In Arbeit / Überfällig“ (`min-w-44`, Seite 440 px breit).
+- Geprüft: `assistant.spec.ts` in Linux-Chromium mit zurückgenommenem Fix rot, mit Stand `0bcbfae8` 21/21 grün; E2E-Lauf 51465525418 auf main (`787466e7`): `assistant` 21/21 grün.
+- Offen (Nebenfunde): derselbe E2E-Lauf ist insgesamt rot (`seats` in Firefox und WebKit, `now-seats` in Chromium). Bei 200 % Schrift ist die untere Handy-Leiste sehr eng („Übersicht/Für dich/Aufgaben“, „nichts fällig“ unter der Sprechtaste).
+
+## 23.12.2026: Jeder Platz hat im Agenten-Büro eine Figur (Karte `7BBD6482`, f-7ce16daa, PR #310; kein Deploy)
+
+- Server nimmt bis zu 500 Plätze (vorher 24), Nutzlast auf MariaDB `MEDIUMTEXT`, `verdict.waitingSince` wird zu `since`
+  (`contracts/seats.yaml` 1.9.0, Handbuch 1.106.0). Orchestrator auf main (`e0bd69ca`): meldet alle Plätze, „Gerade“ in
+  Alltagssprache; solange der Server alt ist, kürzt er nach Ablehnung auf 24.
+- Prüfungen: `SeatsTests.testEverySeatBeyond24IsStored`, `SeatsSituationTests.testWaitingVerdictKeepsWhenTheWaitBegan`,
+  `web/e2e/now-seats.spec.ts` (mehr als 24 Plätze).
+- Offen: Server-Deploy (Lino). Erst danach zeigt die installierte Mac-App alle Figuren.
+
+## 24.12.2026: Am Handy keine Leiste oben (Karte `EFFE3B3A`, f-ec250545; Branch `brain/v2-lists-rework-effe3b3a`; kein Deploy)
+
+- Die obere Zeile (Logo, Assistent, „+“, Konto) ist am Handy entfernt. Assistent, „+“ und Konto stehen in der unteren Leiste neben der Sprechtaste (`PhoneDock.svelte`).
+- Berichtigung: Der Stand von PR #315 meldete alle drei Anmerkungen als erledigt. Das war falsch, die obere Zeile stand noch (Abnahme: Block).
+- Schon vorher in main: eckiger Umschalter Liste/Kalender (#290/#305) und vier Bereiche mit Suche in der unteren Leiste (#290/#304).
+- Auf der Suchseite ist die Lupe jetzt sichtbar als gewählt markiert.
+- Prüfungen: `web/e2e/lists-design.spec.ts` (320, 360, 390 px: keine Kopfzeile, Tasten mindestens 44 px, nichts überlappt, Reiter ungekürzt, Umschalter eckig, Lupe markiert).
+
+## 24.12.2026: Letzte Pillen eckig (Karte `BAF8C338`, f-4bffebf2, PR #317; kein Deploy)
+
+- Filter der Review-Liste und der Pipeline, Stau-Knopf und gemeinsames Auswahlfeld haben die Ecken der Tasten; Eingabefelder unverändert.
+- Regeltest liest jedes `<Button>` ganz (`web/tests/catalog-rules.test.ts`), neu `web/e2e/square-keys.spec.ts`; `project-head` „states“ läuft wieder im Bildermodus.
+- E2E auf GitHub (Lauf 51468273607) grün: square-keys, reviews-bulk, pipeline-overview, pipeline-layout, project-head, project-chat, assistant.
+- Bilder mit Prüfhinweis: `docs/screenshots/square-keys/`.
+- Abnahme-Nachbesserung (PR #327): Der gewählte Review-Filter ist ausgefüllt (vorher `secondary` = `outline`, nicht unterscheidbar); E2E-Lauf 51510090166 grün (square-keys, reviews-bulk). Prüfhinweise unter Chat- und Kartenbildern passen zum Bild, die vier `question-*.png` sind entfernt.
+- Nebenfund, nicht geändert (kein Knopf): Das Statusschild (`ui/status`, „Rückfrage“, „Review“) hat `rounded-lg` und sieht wie eine Pille aus, obwohl der Eintrag vom 23.12. für Statusschilder `rounded-tag` nennt.
+
+## 23.12.2026: Pillen eckig (Karte `BAF8C338`, f-821bb849; Branch `brain/square-pill-baf8c338`, kein Deploy)
+
+- Marken, Zahlen und Schilder nehmen überall `rounded-tag`; Regeltest in `web/tests/catalog-rules.test.ts`. Bilder des Projektkopfs, Chats und Assistenten und die Katalogbilder neu erzeugt.
+- Zeilen der Seitenleiste nehmen den Tastenradius. Geprüft: vitest; E2E auf VM132 (Projekt-Chat, Navigation, Seitenleiste, Review-Varianten, Katalog grün).
+- Offen: Die Handy-Leiste (`PhoneDock`) bleibt rund wie im iOS-Entwurf. `project-head` („states“) und `assistant` („phone: … full-screen column“) sind auch ohne diese Änderung rot; E2E auf `main` (84fbdda1) rot in `passkey-flow` und `sidebar-floating`.
+
+## 23.12.2026: Anmelden, Einrichtung, Hilfe und Deploy-Seite im neuen Design (`C6A0549B`, `1115D023`, f-48e16229, PR #286 und #266; kein Deploy)
+
+- Anmelden, Einrichtung, Wiederherstellung, Zustimmung, E-Mail-Bestätigung und GitHub-Rückkehr stehen im Gerät-Rahmen (`app/AuthShell.svelte`, Meldungen in `app/AuthNote.svelte`); Hilfe mit nummerierten Schritten und Tastenkappen.
+- Deploy-Seite nutzt nur Katalog-Bausteine mit Punkte-Display; nach dem Maßstab der Board-Politur ohne Orange (nur die Sprechtaste bleibt orange).
+- Prüfungen: `web/e2e/sign-in-help-design.spec.ts`, `web/e2e/deploy-tab.spec.ts`, `web/tests/catalog-rules.test.ts`. CI-Jobs „Sign-in and help pages“ und „Deploy page“ legen die Bilder als Artefakte ab (3 Tage).
+- Offen: Linos Blick auf die Bilder. Die Zustimmung beim Verbinden von Claude Code ist weiter die Server-Seite `Sources/TodoKit/OAuth/ConsentPage.swift` (altes Design). `RecoveryIssue.svelte` und `WaitingDeploys.svelte` folgen mit Einstellungen bzw. „Für dich“.
+
+## 23.12.2026: Ohne Ladezeiten und ohne Springen (Karte `2ECC9F8C`, f-f07ce472, Branch `brain/pwa-instant-2ecc9f8c`; kein Deploy)
+
+- Nur PWA: letzter Stand sofort (auch nach Neustart, je Konto auf dem Gerät), Beantwortetes und Gelöschtes aus jeder Antwort entfernt, lange Boards, Listen und Anhänge zeichnen nur den Anfang, Karten werden beim Zeigen vorgelesen ([Entscheidungen](ENTSCHEIDUNGEN.md)).
+- CI-Grenzen in `web/e2e/speed.spec.ts` (25 Projekte, 1500 Karten, 50/200 Anhänge, 300 ms und 2 s): besuchte Seite ≤ 100 ms, keine Layout-Sprünge, ≤ 60 Anhang-Kacheln, Bildabstände beim Scrollen auf gedrosseltem Handy. `SPEED_REPORT=<Datei>` misst nur.
+- Kacheln laden die Vorschaubilder des Servers (`preview?size=small`, Karte `0192C7E4`); große Ansichten das Original.
+
+## 23.12.2026: Board und Rahmen nach dem Entwurf, Politurrunde Schritt 1 (Karte `3B035C44`, f-df12ddf4; Branch `brain/pwa-polish-3b035c44`, kein Deploy)
+
+- Neu: erhabener Seitenkörper, Projektkopf in einer Zeile mit Menü „⋯“, ruhige Karten, Spalten über die volle Höhe (Handy: zwei nebeneinander), Seitenleiste mit Suchfeld und ruhiger Liste, Handy-Leiste mit vier Bereichen und Suche. Regeln: `docs/GESTALTUNG.md` („Seite und Rahmen“, „Wo Farbe steht“).
+- PR #290; baut auf PR #285 (`9E99565E`) auf. Ladezustand einer Projektseite war unsichtbar (Breite null) und ist behoben.
+- Vergleichsbilder und Abweichungsliste: Orchestrator, `berichte/todolino-board-politur/`.
+- Katalogbilder für Linux sind neu; die für den Mac (`*-darwin.png`) zeigen noch den alten Stand (lokale Warteschlange voll), CI prüft nur Linux.
+- Prüfungen: `web/e2e/board-v2.spec.ts`, `project-head.spec.ts`, `navigation.spec.ts`; Helfer für Kopf und Menü in `web/e2e/support/project.ts`.
+- Browsertests auf GitHub (vorübergehender Zweig): alle 194 Läufe am Stand `3c6870da`, zwei rote (`sidebar-attention`, `sidebar-floating`) danach behoben und mit zwölf weiteren grün (Lauf 51378459327 auf `44dd8f83`). Nach dem Zusammenführen mit #291 (Startseite) die 16 berührten Tests erneut (Läufe 51384577857, 51391947345): grün. `dashboard` war dort nur rot, solange das veröffentlichte Backend-Image älter als #291 war. `mobile-wide-card` konnte beim Warten auf nachladende Bilder hängen, die Messung lädt sie jetzt aktiv.
+- Nacharbeit nach der Abnahme (PR #304): doppelreihiges Logo, „+“ unter der Sprechtaste statt „Neue Aufgabe“ oben rechts, Assistent am Handy im Kopf, „Wartet auf dich“ auf der Handy-Karte, „Mac aus“ unter der Sprechtaste, keine Seitenstreifen mehr in „Jetzt“, Einstellungen ohne Orange, unter der Handy-Leiste scheint kein Text mehr durch. Die Startseite lief seit #291 bei 320 px und doppelter Schrift seitlich über und ist behoben. Gesperrte Projekte sind bei einer neuen Aufgabe nicht mehr wählbar. Prüfungen: `web/tests/device-frame.test.ts`, `web/e2e/sidebar-floating.spec.ts`, `web/e2e/assistant.spec.ts`; Browsertests der berührten Seiten: Lauf 51422553815.
+- Offen: Alle übrigen Seiten erst nach Linos Ja zum Board. Einstellungen für Akzentfarbe und Leuchteffekt entfernt PR #298 (`92A55DE9`), das sich in Kopf, Seitenleiste und Projektseite mit diesem Stand überschneidet.
+
+## 23.12.2026: PWA liest Kartenlisten schlank und nichts doppelt (`39D94974`, f-8c147932, Branch `brain/pwa-lean-lists-39d94974`; kein Deploy)
+
+- Die Kartenliste für Seitenleiste und Listen kommt ohne Beschreibungen und mit den 200 zuletzt geänderten erledigten Karten (`compact`, `doneLimit`); „Projekte“ und „Suche“ lesen alle Karten ohne Beschreibungen.
+- „Aufgaben“ liest seine Liste beim Öffnen einmal statt zweimal, die Startseite die Kennzahlen einmal für Seite und Seitenleiste ([Entscheidungen](ENTSCHEIDUNGEN.md)).
+- Prüfungen: `web/tests/leanLists.test.ts` (zuerst rot), `web/e2e/cold-start-requests.spec.ts`.
+- Offen: `overview/now` wird von „Jetzt“ und Startseite weiter getrennt gelesen.
+
+## 23.12.2026: „Aufgaben“ lädt ohne Einzelabfrage je Karte (`39D94974`, f-8c147932, Branch `brain/today-queries-39d94974`; kein Deploy)
+
+- Server: `today`, `upcoming`, `up-next`, `board` mit fester Zahl von Abfragen (`PlanningToolService`), Test `PlanningQueryCountTests` (zuerst rot).
+- Offen: `GET /v1/planning/unscheduled` (Kalenderleiste) fragt weiter je Karte; eigener Auftrag.
+- Messung mit MariaDB und 2600 Karten: `docs/belege/today-queries/messung.md` („Heute“ 9,6 s vorher, 0,1 s nachher). `scripts/perf-e2e.py` misst die Endpunkte mit eigenen Grenzen; einen CI-Lauf dafür gibt es noch nicht (offen in Karte `0192C7E4`), die Abfragezahl prüft die CI über `PlanningQueryCountTests`.
+
+## 24.12.2026: Karte per Link liest alles einmal (Karte `0192C7E4`, f-f8720e5f, PR #332; kein Deploy)
+
+- Ursachen der Mehrfachabfragen behoben (Anhangliste, Etiketten, Geräte, Board und Aufgabenlisten); Entscheidung in `ENTSCHEIDUNGEN.md`.
+- Nachweis: `web/e2e/card-open-requests.spec.ts` (alt rot, neu grün; Schritt in der PR-CI), Zahlen und Bilder in `belege/server-speed/README.md`.
+- Offen: Leseziele unter Last (Karte `D2B38E1E`). Seed-Uploads höchstens 4 gleichzeitig (Servergrenze).
+
+## 24.12.2026: Leseziele unter Last (Karte `D2B38E1E`, f-9a6d6cb6, PR #331 und #336; kein Deploy)
+
+- Alle vier Leseziele unter Last erfüllt, fünf Runner (p95 in ms: Board 43 bis 75, Liste 50 bis 99, Übersicht Projekt 40 bis
+  75, Konto 53 bis 87; vorher 132/216/390/764). Werte: `docs/belege/server-speed/README.md`.
+- Geändert: Feldlisten je Modell (`properties`, `output(from:)`, Test `ModelPropertyListTests`), `BulkRead.swift`
+  (`allOffEventLoop`, Test `BulkReadTests`), jemalloc und `-cross-module-optimization` im Image, Schranke auf den Zielwerten.
+- Neue Felder an diesen Modellen gehören in beide Listen; der Test schlägt sonst an.
+- Die Übersichten lesen schlanke Zeilen (`CommandCenterRows.swift`, Test `CommandCenterRowsTests`): Neue Kartenfelder, die
+  eine Übersicht braucht, gehören dort dazu. Die Schranke in `perf-e2e.py` hat keine Ausnahmen mehr.
+
+## 24.12.2026: Schnellerer Server, Nacharbeit der Abnahme (Karte `0192C7E4`, f-a3a0b527, PR #320; kein Deploy)
+
+- Die Projektseite holt Liste und Board schlank (`compact=true`, Liste mit `excerpt=true` = erste 200 Zeichen, `doneLimit=50`,
+  `web/src/lib/projectLoad.ts`). Ältere erledigte Karten kommen über „N weitere erledigte anzeigen“, beim Filter „Meine“ und vor
+  dem Verschieben in eine Spalte, der welche fehlen. Kopfzeile und Spaltenzähler rechnen sie mit.
+- WebP-Anhänge bekommen Vorschaubilder (libwebp, `licenses/libwebp`).
+- Offen: Leseziele unter Last (Board, Liste, Übersichten), Frage zur Folgekarte liegt beim Brain.
+- PR #320 gemergt (`df8bc4eb`). Messung, Vergleichsbilder und die vier Deploy-Fälle: `docs/belege/server-speed/`.
+- Offen auch: Beim Öffnen einer Karte per Link werden Kontext und Anhänge mehrfach geholt.
+
+## 23.12.2026: Schnellerer Server, Schritt 2: Schranke und Nacharbeit (Karte `0192C7E4`, f-a3a0b527, PR #302; kein Deploy)
+
+- JSON wird mit gzip-Stufe 1 gepackt (Modul `CGzip`), das schlanke Board liest verborgene erledigte Karten nicht mehr ganz, die Bilderleiste einer Karte lädt Vorschaubilder statt Originale.
+- Geschwindigkeitsschranke in `docker-publish.yml` **vor** dem Push (amd64), Offline-Test `scripts/test-perf-gate.py`.
+- Messwerte, Deploy-Fälle und Bilder: `docs/belege/server-speed/`. Offen: vier Leseziele unter Last (Board, große Liste, beide Übersichten; Übersichten brauchen einen Zwischenspeicher), WebP ohne Vorschaubild. Die PWA fragt Listen und Board seit PR #306 schlank; die Seitenzeiten wurden davor gemessen.
+
+## 23.12.2026: Schnellerer Server, Schritt 1: Anhänge (Karte `0192C7E4`, f-a3a0b527, Branch `brain/server-speed-0192c7e4`; kein Deploy)
+
+- Vorschaubilder (`preview?size=small`), ETag mit Rechteprüfung, Lesen in Abschnitten; Vertrag `contracts/attachments.yaml` 1.4.0, [Entscheidung](ENTSCHEIDUNGEN.md). Prüfungen: `AttachmentCachingTests`.
+- Messwerte vor der Änderung: `docs/belege/server-speed/before.json`, `before-load.json` (`scripts/perf-e2e.py`).
+- Verbindungen (`DB_CONNECTIONS`), Kompression, ETag für Listen, Server-Timing, schlanke Listen (`compact`, `doneLimit`, `status=done&limit&offset`), schnellere Übersicht. Prüfungen: `ResponseDeliveryTests`.
+- Grenzwerte als CI-Prüfung nach dem Image-Bau (Job `speed-limits` in `docker-publish.yml`). Nachmessung: Lastgrenzen **nicht** erreicht (`docs/belege/server-speed/README.md`), Folge-PR #302 bleibt offen. Offen: die PWA nutzt `size=small`/`compact` noch nicht (Karte `2ECC9F8C`).
+
+## 23.12.2026: Linos Notizen zu Akzent und Seitenhülle, Nachforderung Katalog (`92A55DE9`, f-04a811c8, Branch `brain/v2-catalog-followup`; kein Deploy)
+
+- Fester Akzent ohne Leuchteffekt, eckige Umschalter-Taste; Farbschema am Handy zweizeilig statt über den Rahmen. Handy-Kopf, Handy-Leiste und der Ort von „Neue Aufgabe“ (seit #304 rundes „+“ unter der Sprechtaste) kommen aus der Politurrunde, deren Fassung beim Zusammenführen übernommen wurde.
+- `ui/tabs` („Reiter“) ist neu und in `TasksView` eingesetzt; die Projektreiter gibt es seit #290 nicht mehr (Menü im Projektkopf).
+- Neuer Baustein `ui/radio`; „Überfällig“ und Rauten auf dunklem Glas und dunklen Karten über die Farben aus #289 lesbar; Lädt/Leer/Fehler nicht mehr breiter als die Nachbarn.
+- Offen: `radio` noch auf keiner Seite (`ProjectSelectionPicker`), Abstände auf den Seiten selbst, Server/MCP nehmen `accent`/`glow` noch an.
+
+## 22.12.2026: „Für dich“ im neuen Design (`5ED46CE1`, f-b9cde45b, Branch `brain/v2-for-you`; kein Deploy)
+
+- Seite samt Fragen, Reviews, Bestätigungen, Anfragen und Beiträgen nutzt nur Katalog-Bausteine (`Card`, `Button`, `Status`, `Badge`, `Segmented`, `Ticks`); die Seite steht in `REBUILT` (`web/tests/catalog-rules.test.ts`). Keine Funktion entfällt. Nur PWA.
+- Reviews mit Dateien oder Varianten sind schraffiert und unter „Ganzes Team“ mit „Zum Ansehen (n)“ benannt. Entscheidung in beiden Ansichten über `overview/ReviewActions` („Freigeben“, Notizfeld für Änderungen).
+- Offen (Server): Ein Datei-Upload erscheint in den Neuigkeiten als „hat kommentiert“ (`AttachmentChat` legt einen Kommentar mit dem Dateinamen an).
+- Nachprüfung 1 (23.12., PR #299): Schraffur und ein Entscheidungsweg in beiden Ansichten; Cmd/Strg+Enter im Notizfeld fordert Änderungen an, wie in der Karte. Ein Ladefehler wird einmal gemeldet; lädt nur „Nur an mich“ nicht, bleibt die Meldung stehen.
+- Laden und Ladefehler zeigen Platzhalter bzw. Hinweis mit „Erneut versuchen“ (`web/tests/for-you-states.test.ts`, `web/e2e/for-you-pages.spec.ts`).
+- Volle E2E in GitHub Actions über einen vorübergehenden Workflow (entfernt), Lauf 51434505586 am mit main zusammengeführten Stand `d9878905`: rot nur `assistant` (Handy) und `seats` (WebKit), beide auch auf main, sowie `deploy-variant-a` (Reiter „Deploy“ für Lesende fehlt; dieser Schritt läuft auf main nicht, solange dort die E2E rot ist). Bildertest ohne den Ausblend-Verlauf der Handy-Leiste (sonst verblasste Ganzseiten-Bilder).
+- Bilder: `docs/screenshots/5ed46ce1/` (Vergleich mit der Vorlage, „Nur an mich“, Laden, Ladefehler, leer).
+
+## 22.12.2026: Board im v2-Design (Karte `9E99565E`, f-552dc071; Branch `brain/todolino-v2-board`, kein Deploy)
+
+- Projektseite und Board nutzen nur Katalogbausteine: dunkle Spaltenköpfe mit Zahl und Punkten, Karten mit Strichen (Fortschritt), Schraffur (in Prüfung), Signalring mit „Frage beantworten“. Kopf, Reiter und Umschalter Liste/Board/Graph stammen aus Karte `BAF8C338`.
+- Neu im Katalog: `count-screen`, `check-toggle`, `swatch`; `card`, `input`, `textarea`, `segmented` ergänzt.
+- Entscheidungen: `docs/entscheidungen.md` (22.12.2026).
+- Prüfungen: `web/tests/catalog-rules.test.ts`, `web/tests/board.test.ts`, `web/e2e/board-v2.spec.ts` (zuerst rot, Commit `74743995`).
+- Stand 23.12. 15:00: PR #285, `origin/main` (mit Projektkopf, PR #276) eingemergt. Am Endstand lokal grün: `board-v2` 15/15, `card-detail` 15/15, `board-columns-width` 6/6, `motion-loading` 5/5, `assignment` 18/18, `navigation` 13/13, `menus-and-modes` 11/11, `timestamps` 8/8, `task-graph` 6/6, `card-draft` 6/6, `notice-stability` 2/2, Katalogbilder Mac und Linux je 21/21. Unit: 2235 grün, die eine rote Namensliste danach behoben (`catalog-rules` 601/601). `passkey-flow` (nur beratend) hing unter Last bei „invited person“. Fälligkeit steht neben den Strichen in zwei Zeilen; in schmalen Spalten rücken die Striche zusammen.
+- 23.12.: PR #285 gemergt (`98d9ae0c`); CI auf main grün. Folge-PR: nur das Ladebild im Test (`board-v2` 15/15). Kein Deploy.
+- Farben: Hellgrau ist eingemergt; Akzent und Ampelfarben kommen über `tokens.css`. Echte Geräte nicht geprüft.
+
+## 23.12.2026: Telefon nach dem Gerätetest (Karte `484EFAA9`, f-15a0250a, Branch `brain/telefontest-484efaa9`; kein Deploy)
+
+- Weniger empfindlich, keine Wiederholungen, ans Brain nur nach Ja, Auskunft aus dem Board-Stand, Zusammenfassung nennt bei Nur-lokal nur die Zahl (`docs/telefon-t2/FREIES-GESPRAECH.md`).
+- Offen: Deploy (Lino), danach neuer Anruf; nicht am echten OpenAI-Dienst gemessen (kein Testschlüssel).
+- Nach der Abnahme (Branch `brain/telefon-abnahme-484efaa9`): `BargeInGate` zählt nur stimmhaften Klang und zieht das eigene Echo ab; „Ja, weitergeben“/„Nein“ zur Rückfrage am Bildschirm; Browsertest zu „Was ist blockiert?“. Messung mit 25 künstlichen Proben: vorher stoppten Tippen, Husten ab 450 ms, „Hm“ und Echo bei −10 dB die Stimme, nachher keine Geräuschprobe; Dazwischenreden weiter nach 420–620 ms. Offen: echter OpenAI-Dienst und echtes Gerät.
+
+## 22.12.2026: Projektkopf, Projekt-Chat und Assistent im neuen Design (Karte `BAF8C338`, f-412741f9; Branch `brain/v2-project-head`, kein Deploy)
+
+- Neu: Projektkopf mit Stand-Zeile („13 von 20 Aufgaben erledigt · 1 Frage an dich“) und großem Titel; Ansicht Liste/Board/Graph als Umschalter im Kopf (nicht mehr im Menü „Anzeige“). Projekt-Chat und Assistent nutzen nur Katalog-Bausteine.
+- Prüfungen: `web/tests/project-head.test.ts`, `web/tests/catalog-rules.test.ts` (Seiten ergänzt), `web/e2e/project-head.spec.ts`; Rot-Belege `docs/belege/project-head-red.txt`, `project-head-e2e-red.txt`.
+- Abnahme-Befunde (23.12.) behoben: Assistent unter 1024 px als ganzer Bildschirm, Ansicht-Umschalter neben den Reitern, verständliche Hinweise ohne Verbindung, Beschreibung nicht mehr angeschnitten. Zusätzlich aus der vollen E2E: Pfeil im Handy-Kopf läuft nicht mehr über, die Stand-Zeile behält beim Laden ihre Höhe.
+- Volle E2E in GitHub Actions (vorübergehender Workflow, vor dem Merge entfernt; Läufe 51298083187, 51301354184, 51309315803): grün bis auf `pipeline-overview:webkit` (auch auf `main` rot). Einmalig rot und in anderen Läufen grün: `mobile-wide-card` (Zeitlimit), `project-chat` „Rolle anfragen“. `passkey-flow` (nur Hinweis) hatte ein Zeitlimit. Die danach eingemergten `main`-Commits sind nur durch Vitest, svelte-check und CI geprüft.
+- Bilder: `docs/screenshots/project-head/` und `states/`, Liste mit „Hier prüfen“ in `docs/belege/project-head-inventory.md`.
+- Katalog fehlt: `Segmented` kann keine Reiter mit Zähler (Projektreiter deshalb aus `Button`), `PageHeader` keinen umbenennbaren Titel.
+
+## 23.12.2026: Punktschrift Doto im Grundgerüst (`92A55DE9`, f-04a811c8, Branch `brain/v2-catalog-dotfont`; kein Deploy)
+
+- `--font-dot` / `type-dot` in `routes/layout.css`, neuer Baustein `ui/dot-text`; Seitenkopf, Punkte-Display und Drehregler nutzen Doto, Lizenz in `web/static/licenses/`.
+- Offen (nicht Teil des Katalogs): große Zahlen, die Seiten selbst setzen (`costs/Verdict`, `costs/Tiles`, `now/NowTiles`, `dashboard/DashboardView`), und die Projektüberschrift in `ProjectPage`.
+
+## 25.12.2026: Passender Hinweis nach dem Holen (Karte `E2B2427B`, f-75f86e12, Branch `brain/e2b2427b-1225`; kein Deploy)
+
+- Ohne passende Verbindung nennt das Ergebnis nur den nächsten Schritt (Pull Request prüfen und zusammenführen), keine Agenten-Einrichtung mehr.
+- **Tests:** `web/tests/deploy-branch.test.ts`, `web/e2e/deploy-tab.spec.ts` („without a connection …“).
+
+## 23.12.2026: Nach „Holen“ stimmt die Übergabe auch für die Rolle Bearbeiten (Karte `D1F44114`, f-f452b05d, Branch `brain/pull-followups-d1f44114`; kein Deploy)
+
+- **Ursache:** Die PWA las zur Übergabe die Verbindungsliste (nur Verwalten) und deutete die Ablehnung als „keine Verbindung“.
+- **Jetzt:** Der Server nennt die eine Verbindung (`contracts/connections.yaml` 1.16.0, [Entscheidung](ENTSCHEIDUNGEN.md)); ein Fehler beim Fragen wird als solcher gesagt.
+- **Tests:** `TaskConnectionAssigneeTests`, `web/tests/deploy-branch.test.ts`, `web/e2e/deploy-targets.spec.ts` (Rolle Bearbeiten, echter SFTP-Server).
+- **Offen:** wirkt erst nach einem Server-Update (bei Lino). `C9EAE63B` ist getrennt erledigt (PR #268).
+
+## 23.12.2026: Einstellungen, Teams, Freigaben und Zugriff im neuen Design (`D4415A81`, f-55fc57ff, PR #264; kein Deploy)
+
+- `SettingsView`, `AccessOverview`, `TeamsView`, `SharingPanel`, `NotificationSettings`, `EmailSettings`, `OAuthGrants` und `components/settings/` nutzen Katalog-Bausteine; alle Funktionen und Testkennungen bleiben.
+- Test zuerst rot (`web/tests/catalog-rules.test.ts`), dann grün. E2E-Stand und die auf main roten Specs: `docs/ARBEITSPLAN.md`, Checkpoint 23.12.
+- Bilder (Handy, Tablet, Rechner; hell, dunkel; leer, laden, Fehler): `SETTINGS_PAGES_SHOTS=<Ordner> scripts/e2e-ci.sh <Image> settings-pages:chromium`.
+- Offen: `AppearanceSettings` (Karte `0CD494CB`); der Auswahlpunkt fehlt im Katalog (`92A55DE9`).
+- Nachprüfung 24.12. (f-7e01a5b0, Karte `962DCBB4`): Haken in den Aufgabenlisten mit 44 px Trefferfläche am Handy (`web/e2e/hit-targets.spec.ts`), „Darstellung“ mit 150 % Schrift ohne Querschieben, Statusfarben nur noch aus der Gestaltung (`catalog-rules.test.ts`).
+
+## 23.12.2026: Nachbesserung nach Abnahme zu `06072E95` (f-e3ae8c78, Branch `brain/v2-reports`; kein Deploy)
+
+- Kostendiagramm auf dem dunklen Display; Kalender zeigt alle sieben Tage (eng: ein Tag mit Tagesleiste); Frist mit Datum statt „gerade eben“.
+- Ladefehler in Aktivität, Abhängigkeiten und Kalender mit „Erneut versuchen“; Schrift im Kalender mindestens 12 px.
+- E2E in CI: Zeitgrenze 100 statt 60 Minuten (voller Lauf wurde abgeschnitten); `analysis-pages` legt Bilder als Artefakt `playwright-pictures` ab.
+
+## 22.12.2026: Plätze, „Jetzt“, Brain, Fluss-Ansicht und Agenten im Punkte- und Geräte-Stil (`6C4D0654`, f-72ded959, Branch `brain/v2-seats`; kein Deploy)
+
+- Nur PWA. `components/seats/`, `now/`, `pipeline/`, `AgentsView`, `BrainView`, `BrainAudio`, `NowView` nutzen die Katalog-Bausteine; keine eigenen Tasten, Eingaben oder festen Farbwerte (`web/tests/catalog-rules.test.ts`, vorher 17 rot, jetzt grün).
+- Module statt Randkarten, dunkles Anzeigefeld für das Kontingent, Status als Ampel mit Zeichen und Wort, Teilstriche statt Punktreihe beim Fortschritt.
+- Neu: `web/e2e/v2-pages.spec.ts` (Bausteine, Breiten 1280/820/390, hell und dunkel; `V2_SHOTS` schreibt die Bilder).
+- Nachweis 23.12. (f-72ded959): vitest 1731/1731, svelte-check 0 Fehler; volle E2E lokal einmal (145 Specs, Chromium), Wiederholung der betroffenen nach dem Einmergen. Rot bleibt nur `settings-pages.spec.ts:150` (Taste in `AdminAccounts`, seit dem Katalog-Merge auch auf `main` rot, nicht Teil dieser Karte). Bilder: `docs/screenshots/v2-seiten/`.
+
+## 23.12.2026: Nacharbeit nach Abnahme zu `6C4D0654` (f-72ded959, Branch `brain/v2-seats`; kein Deploy)
+
+- Behoben: gelbes „Wartet auf dich“ und gleiche Seitenüberschrift in der Fluss-Ansicht, „läuft“ nicht mehr orange-rot, eigenes Zeichen für „Gesperrt“, „Live“ linksbündig auf dem Handy, Ladefehler bei Agenten mit „Erneut versuchen“.
+- Tests: `web/tests/v2-findings.test.ts` (vorher rot); `web/e2e/v2-pages.spec.ts` um Gespräch mit Brain-Antwort, unteren Teil von „Jetzt“, Geräte und Aufträge, Lade- und Fehlerzustand erweitert.
+- Nachweis: vitest 2118/2118, svelte-check 0 Fehler, betroffene E2E lokal (Chromium) grün bis auf `brain-channel.spec.ts:60` (Link „Überblick“ auf der Startseite, schon auf `main` rot). Bilder neu in `docs/screenshots/v2-seiten/`, dazu `jetzt-unten-*` und `zustaende-hellgrau.png`. Ungeprüft: 320 px und Tastatur für Brain/Agenten, Ansicht ohne Rechte.
+
+## 23.12.2026: Aufgabenlisten, Projektübersicht, Suche und Eingang im neuen Design (`EFFE3B3A`, f-93ee7811, Branch `brain/v2-lists`; kein Deploy)
+
+- Nur PWA: `TasksView`, `ProjectsView`, `SearchView`, `InboxView` (und `PlanningView`) nutzen Katalog-Bausteine; alle Funktionen bleiben. Neu: „x von y erledigt“ mit Fortschrittsstrichen bei „Zuletzt“, sichtbare Lade- und Fehlerzustände in Eingang und Projekten.
+- E2E: `web/e2e/lists-design.spec.ts` (vorher rot), Bilder mit `SHOTS=<Ordner> sh scripts/e2e-ci.sh <Image> lists-design:chromium`.
+- Nach der Abnahme (23.12., Branch `brain/v2-lists-findings`): Fokus der Projektzeilen sichtbar; Rechner ohne zuletzt geöffnetes Projekt zeigt „Deine Projekte“; Ladefehler nur einmal; gespeicherte Filter löschen mit Rückfrage; leerer Eingang und Suche ohne Treffer mit nächstem Schritt; leere Projekte am Handy mit genau einem Anlegen-Weg.
+- Offen: `CalendarView` nicht Teil dieses Auftrags; `Segmented` im Katalog kennt keine Reiter-Rolle und keine Zähler (Segmente sind Katalog-Tasten).
+
+## 22.12.2026: Neues Design für Kosten, Aktivität, Kalender, Planung, Meilensteine, Abhängigkeiten (`06072E95`, f-e3ae8c78, Branch `brain/v2-reports`; kein Deploy)
+
+- Nur PWA: die Seiten nutzen Katalog-Bausteine und die neuen Flächen; `web/tests/catalog-rules.test.ts` prüft sie (vorher 18 Fälle rot).
+- E2E: `web/e2e/analysis-pages.spec.ts` (neu), Bilder mit `E2E_SHOT_DIR=<Ordner> scripts/web-check.sh analysis-pages`.
+- Offen: `TaskLine` (Zeilen in Planung), Kopfzeile `PageHeader` und `Explainer` gehören der Katalog-Session.
+
+## 22.12.2026: Fehlende Katalogbausteine (`92A55DE9`, f-04a811c8; Branch `brain/v2-catalog`, kein Deploy)
+
+- Neu in `ui/`: `status`, `legend`, `switch`, `dial`, `stat-list`, `page-header`, `avatar`; Badge `count`/`chip`; Punkte-Display mit Geplantem, Verspätetem und „Heute“. Aufgabenzeile und Seitenkopf nutzen die neuen Formen.
+- Prüfung: neue Tests zuerst rot, dann grün (`catalog-rules`, `dot-matrix`, `component-catalog.spec.ts`).
+- PR #260 und #265 gemergt (zweiter: Dateifeld in `Input`, `explainer`, Umschalter 44 px auf Touch-Geräten).
+- Erledigt (23.12.): `check-toggle`, `count-screen`, `swatch` und die schraffierte Karte sind mit `brain/todolino-v2-board` im Katalog; `tabs` entfiel.
+
+## 22.12.2026: Plätze oben in „Jetzt“, „Jetzt“ wieder in der Navigation (`DF6045E5`, f-16ebdb78, Branch `brain/df6045e5-jetzt-plaetze`; kein Deploy)
+
+- Vorher geprüft: Die Plätze-Seite war vorhanden (`/seats`), aber nur über „Für dich“ → „Weitere Ansichten“ erreichbar; „Jetzt“ nur über eine Zeile auf „Für dich“.
+- Neu: `web/src/lib/components/seats/SeatsSection.svelte` oben in `NowView`, Bereich `now` in `areas.ts`, `/seats` → `/now`, Zeile „Jetzt“ auf „Für dich“ entfernt (`NowEntry.svelte`). Nur PWA, kein Vertrag und keine Migration.
+- Tests: `web/e2e/now-seats.spec.ts` (Verhalten vorher rot, nachher grün), vitest 1498, svelte-check 0 Fehler, betroffene Playwright-Specs lokal grün (auch `pipeline-stage-one`, dessen alte Erwartung „kein Kartentitel auf den Plätzen“ durch den Kartenlink ersetzt ist); PR-CI auf `de8eb4ad` grün; PR #243, Bilder `docs/screenshots/now-seats/`.
+- Abnahme-Nachbesserung (22.12.): Kontingent-Kästen auf schmalen Breiten zu zweit, damit die Plätze auf dem ersten Handy-Bildschirm stehen; Pipeline-Link heißt „Jetzt“ (`/now`, Schlüssel `nav.seats` entfällt); beim Laden Platzhalter statt Textzeilen (`LoadingPlaceholder.svelte`); Bilder neu gegen den Stand von `main` mit dem neuen Design. `now-seats`, `navigation`, `pipeline-stage-one`, `pipeline-overview`, `seats*`, `nav-denksekunde` lokal grün.
+- Offen: Linos Blick auf die entfallene Zeile „Jetzt“ auf „Für dich“; Merge; Karte im Board nachtragen.
+
+## 22.12.2026: Übersicht im v2-Design (`6D4BB1C9`, f-5a71eaa0; kein Deploy)
+
+- Übersicht aus Katalogbausteinen (Punktschirm mit Woche/Monat/Jahr, Striche je Projekt, Ring), Handy/Tablet/Rechner; neu `ui/dial` und `donePerDay`.
+- Davor: Hellgrau als Standard-Hell (PR #254), Orange als Akzent mit fester Sprechtaste und Handy-Leiste.
+- Nacharbeit nach der Abnahme (23.12.): Diagramm mit Datumsachse, Legende, Heute-Marke, Geplant und Zu spät; Zahlen im Schirm, Zeitraum im Kopf; Kasten „Für dich“; Projektzeilen mit „Wartet auf dich“ und „N Tage zu spät“, Striche und Ring dunkel wie im Entwurf.
+- Handy-Leiste hat fünf Plätze: „Jetzt“ erreicht man über „Für dich“, die Suche über die runde Taste neben den Reitern (seit der Board-Politur `3B035C44`, vorher Lupe oben). Offen: Linos Blick darauf (ändert die Lage aus `DF6045E5`).
+- Restpunkte (24.12., f-41fcbef6): leerer Kasten „Erledigte Aufgaben“ sagt „Noch nichts erledigt.“ (PR #314, Merge `787466e7`; vitest zuerst rot, Dashboard-E2E Lauf 51459816620 grün). Neue Bilder vom Stand `787466e7`; die Handy-Leiste bleibt (Lino 23.12.). Offen: Blick auf die Bilder; kein Deploy, kein TestFlight (die Apple-App enthält die Übersicht nicht).
+
+## 22.12.2026: Bildansicht behält beim Blättern den Fokus; E2E auf `main` wieder grün (f-e04943fc; kein Deploy)
+
+- **Ursache:** `Dialog.svelte` führte seinen Öffnen-Effekt bei jedem Bildwechsel neu aus (`open` als Funktion `file !== null`), der Fokus sprang auf „Teilen“ und die Pfeiltasten taten nichts mehr (aus PR #103).
+- **Außerdem:** `image-viewer-shots.spec.ts` erwartete eine Zoomanzeige, die bei gedrücktem Knopf absichtlich fehlt.
+- **Tests:** neuer Fall in `image-viewer-zoom.spec.ts` zuerst rot, dann grün.
+
+## 24.12.2026: Icon mit neuem Orange, helle Fassung hellgrau (Karte `37259666`, f-d2e4cda6; Branch `brain/icon-orange-37259666`, kein Deploy)
+
+- Haken-Spitze `#ff6a1a` (P3 `display-p3 0.979 0.401 0.006`), heller Grund `#E9EAED`, blasse Punkte `#B9BBC0`; Form und dunkle Gründe unverändert. PWA mit `?v=4`, App-Repo: App-Icon und Anmelde-Logo (PNG, P3).
+- Prüfung: `web/tests/icons.test.ts` erst rot (8 von 11), dann 11/11; App-Repo `scripts/check-icon.py` erst rot (5), dann 0 Fehler.
+
+## 22.12.2026: Logo B2 in PWA und App (`AB57FEDE`, f-c052435c; kein Deploy)
+
+- Quelle `design/icon/logo.mjs` (B2, bis 64 px B); `web/scripts/build-icons.mjs` erzeugt `web/static` und `design/icon/apple`. Icon „Bausteine“ entfernt.
+- PWA: neue Icons (`?v=3`), Logo auf Anmelde-/Einrichtungsseite (B2), in der Seitenleiste (B). App-Repo `brain/todolino-logo-b2`: Asset-Katalog statt `.icon`, Logo auf dem Anmeldebildschirm.
+- Prüfung: `icons.test.ts` rot (1e417175), dann grün; vitest 1529/1529, E2E `app-icons` und `icons` grün gegen echtes Backend (Anmeldelogo zuerst rot).
+- App-PR todo-apple #144 gemergt; TestFlight 0.1.1 (93) für iOS und macOS hochgeladen, intern, „Was testen“ gesetzt.
+- PR #249 gemergt (`2e15df3a`).
+- Nachbesserung nach Abnahme: Die neue Seitenleiste rundete das Logo ein zweites Mal ab und schnitt den oberen Punkt an; Rundung entfernt. Tests: `web/tests/icons.test.ts`, `web/e2e/sidebar-floating.spec.ts`, `web/e2e/support/logo.ts`.
+- Offen: echte Geräte nicht geprüft.
+
+## 22.12.2026: Vier Logo-Entwürfe zur Wahl (`AB57FEDE`, f-f1ab632e, PR #242; kein Deploy)
+
+- `design/icon/drafts-2026-12-22/`: A Haken aus Punkten, B Punktraster, C wachsender Haken, D zwei Punkte dick; hell/dunkel, eigene 16-px-Fassungen, ohne Blau/Violett.
+- Test `marks.test.mjs` rot (`docs/belege/logo-drafts-red.txt`), dann grün (`logo-drafts-green.txt`); PR-CI grün (Lauf 51026660984, `bc1d9ab6`).
+- Lino wählte B mit zweiter Punktreihe (Frage `0E838879`); B2 gebaut (`sheet-b2-*.png`, Test rot/grün `docs/belege/logo-drafts-b2-*.txt`).
+- Nach Abnahme: Bildzeile nennt die gezeichneten Punktzahlen, helle Akzentfarbe heißt „Ocker“, Belegbild mit Prüfhinweis; Test rot/grün `docs/belege/logo-drafts-abnahme-*.txt`. Gültige Anhänge: `3D49C371`, `478D8DD7` (A bis D), `A4BDB371`, `CE7B6291` (B/B2), `AD161C68` (Beleg).
+- Offen: Bestätigung von B2 (Frage `32392F67`), danach Einbau in PWA und App.
+
+## 23.12.2026: Handy-Tests der v2-Grundlage, PR #258 (`9C1AE0C6`, f-19da4f06; kein Deploy)
+
+- Beide Handy-Tests (`overview-filter.spec.ts:598`, `settings-pages.spec.ts:151`, früher :150) waren schon vor #258 auf `main` grün (E2E-Läufe 51319756744, 51327371367, 51347915976); der Einstellungs-Test wurde mit `1f6a3c37` repariert.
+- Aus #258 fehlte nur noch: Textfeld 36 px wie das Auswahlfeld (`ui/input`, auch flache Form), Test dazu in `component-catalog.spec.ts`; Katalogbilder macOS und Linux neu.
+- Nachweis vor dem Push: vitest 2297/2297, svelte-check 0 Fehler, Katalog macOS und Linux nach dem Erneuern grün; `overview-filter` und `settings-pages` grün auf dem Stand vor dem letzten Merge.
+- Weitere rote E2E auf `main` (nicht Teil dieser Karte): `calendar.spec.ts:114` und `phone-calendar.spec.ts:97` (Tagesansicht am Rechner durch `8f5abd92`, behoben mit `1c3cfcab`, in 51347915976 grün); `pipeline-overview.spec.ts:162` (webkit, seit #250 wechselnd rot: Hinweis erscheint nicht, Ursache offen); in 51347915976 `mobile-wide-card.spec.ts:251` (30-s-Zeitlimit) und `sidebar-floating.spec.ts:125` (gedrückte Zeile 2 px statt 1 px tiefer).
+
+## 22.12.2026: Neues Design v2, Grundlage und Komponentenkatalog (Karte `9C1AE0C6`, f-7c821217; Branch `brain/todolino-v2-foundation`, kein Deploy)
+
+- Fertig: Farben und Schrift v2 (ohne Doto), Bewegung in `lib/theme/motion.css`, Katalog in `lib/components/ui/`, Katalogseite `/catalog` (nur Entwicklungsserver), Regel in `docs/GESTALTUNG.md` und `CLAUDE.md` mit Prüftest.
+- Nachtrag aus der Teilprüfung (Branch `brain/todolino-v2-loading`): Umschalter (drei Punkte) und Striche (halbe Höhe) sind beim Laden auch mit „Bewegung reduzieren“ erkennbar; Test in `web/e2e/component-catalog.spec.ts`, 12 Tests auf Mac und Linux grün.
+- Als Nächstes: Übersicht und Board mit dem Katalog bauen; Menüzeile, Dialog, leeren Zustand beim Seitenumbau nach `ui/` verschieben; `DotMeter` und `DayMeter` durch `Ticks` ersetzen.
+- Vergleichsbilder der Katalogseite neu erzeugen: `npx playwright test e2e/component-catalog.spec.ts --update-snapshots` (Mac) und dasselbe im Container `mcr.microsoft.com/playwright:v1.65.0-noble` (Linux).
+
+## 22.12.2026: Schwebende Seitenleiste in Geräteform (Karte `2BBC71DF`, f-111eef72; Branch `brain/todolino-floating-sidebar`, kein Deploy)
+
+- Ab 768 px: schmale Geräteleiste (Zeichen, Lochgitter, Sprechtaste, Tagesanzeige, Einstellungen) und schwebende Tafel (Name, Glocke, Aufgabe, Assistent, Bereiche, Projekte). Eingeklappt bleibt die Geräteleiste.
+- Die Sprechtaste ersetzt den Zeilenknopf „Mit dem Brain sprechen“; Einstellungen gibt es nur noch über die Taste unten.
+- Unter 1280 px sind Leiste und Tafel zusammen so breit wie die alte Seitenleiste (288 px), der Inhalt behält seine Breite; ab 1280 px 360 px. Dunkel ist der aktive Eintrag wieder mit Balken markiert. Schmale Board-Karten zeigen die Zeitangaben eine Stufe kleiner (Nachbesserung nach rotem E2E-Lauf auf main). Unter 520 px Fensterhöhe zeigt die Tagesanzeige nur die Zahlen. Schon vorher eng und unverändert offen: Assistent und Leiste nebeneinander bei 768 px (Inhalt unter 100 px).
+- Handy unverändert; dafür liegt Lino nur ein Vorschlagsbild vor, Entscheidung offen.
+- Prüfungen: `web/tests/day-progress.test.ts`, `web/tests/design-tokens.test.ts`, `web/e2e/sidebar-floating.spec.ts`.
+- Nicht Teil davon: `docs/GESTALTUNG.md`, Grundbausteine, Übersicht und Board (folgen); die Punkte-Optik bleibt.
+- Nachtrag Bewegung und Tiefe (Branch `brain/todolino-sidebar-motion`, PR 261):
+  - Leiste und Tafel nutzen den gemeinsamen Baustein `web/src/lib/theme/motion.css`: Tasten heben beim Überfahren an, senken beim Drücken ab und federn zurück; Zeilen geben beim Drücken nach; die Tagesanzeige füllt sich beim Laden Strich für Strich. „Bewegung reduzieren“ schaltet alles ab, auf Touch gibt es nur das Drücken.
+  - Die eigene Tasten-Bewegung aus `layout.css` entfällt, damit es nur einen Baustein gibt. Die orange Sprechtaste (`ui/talk-key`, Karte `6D4BB1C9`) bewegt sich mit demselben Baustein, auch auf dem Handy.
+  - Prüfung: `web/e2e/sidebar-floating.spec.ts` (Bewegungsfall zuerst rot, dann grün).
+- Nachbesserung nach Abnahme (23.12., Branch `brain/todolino-sidebar-abnahme`): Menü- und Projektzeilen, Glocke und die kleinen Tasten bei „Meine Projekte“ heben sich beim Überfahren und sinken beim Drücken (`tactile-row`); überfahrene Zeilen sind in Hell dunkler; ab 1280 px Geräteleiste 84 px mit 16 px Rand wie in der Vorlage, Tafel wie bisher 280 px (Vorlage 236: bei 236 und 256 fiel die Aufgabenzahl in Projektzeilen mit Markierung weg), Inhalt beginnt deshalb bei 404 px statt 360. Prüfungen: `web/tests/design-tokens.test.ts`, `web/e2e/sidebar-floating.spec.ts` (vorher rot).
+
+## 22.12.2026: Überfahren wieder sichtbar (Karte `2BBC71DF`, f-111eef72; Branch `brain/todolino-sidebar-hover`, kein Deploy)
+
+- Behoben: Seitenleiste, Glocke, Projektliste und alle übrigen Zeilen heben sich beim Überfahren wieder ab, hell und dunkel. Prüfungen: `web/tests/design-tokens.test.ts`, `web/e2e/sidebar-hover.spec.ts`. Nächster Schritt: schwebende Seitenleiste (zweiter PR); die Punkte-Optik bleibt (Lino, 22.12. 16:13).
+
+## 06.12.2026: Nachforderung Bildansicht (Karte `992DDF0D`, f-c7fc2b1a; Branch `k5/bildansicht-zoom`, kein Deploy)
+
+- Behoben: Blättern (Knöpfe, Zähler, Pfeiltasten, Wischen), Überblick-Vorschaubild und Galeriebild öffnen den Viewer, Doppeltipp Breite ↔ 100 %, Teilen, Desktop-Leiste (kein doppeltes „100 %“, keine doppelte Stufe), Fokus im Zoom-Feld nach dem Öffnen. ADR-Nachtrag in ENTSCHEIDUNGEN.
+
+- Rote Validierung von 8391de6: `scripts/test-mariadb.sh` scheiterte, weil der Docker-Daemon (colima) aus war, kein Codefehler.
+
+- Tests: E2E `image-viewer-zoom` (11), `build-status`, `passkey-flow`, `review-*`, `image-viewer-shots` grün; `npm run check` 0 Fehler; vitest grün. Bilder und ein Emulations-Video (kein echtes Gerät) in `docs/screenshots/992ddf0d/`.
+
+- Stand 22.12.2026: Review `839B2BBB` angenommen, `main` hineingeholt (PR #103). Offen: Handy-Video vom echten Gerät (hier nicht möglich), Deploy (Lino).
+
+## Nachtrag 05.12.2026 – Konzept Regelwerk
+
+Karte `3C7CD471`, f-74f1adb9, Branch `k8/regelwerk-konzept`. Nur Konzept: `docs/konzept-regelwerk.md`, Prototyp, Bilder und PDF unter `design/regelwerk/` (Neubau: `PW_ROOT=<Checkout mit node_modules> node design/regelwerk/render.mjs`). Kein Produktcode. Stand 22.12.2026: Review `D0511D7D` von Lino angenommen, Konzept nach `main` übernommen (PR #66). Nächstes: Umsetzungsschritte aus Abschnitt 8 mit Variante A; noch nicht gebaut.
+
+## Nachtrag 05.12.2026 – CI-Lärm (Karte `57A7D9C0`, f-cca8c600; Branch `k2/ci-laerm`, kein Deploy)
+
+- Entwurfs-PRs überspringen alle CI-Jobs; `ready_for_review` startet den vollen Lauf (`ci.yml`). Kein `schedule`, keine macOS-Runner vorhanden.
+
+- Rote Läufe in 24 h (29): CI 18 (10 Übersetzungsfehler, davon 5 gepushte Test-zuerst-Stände; 5 `RealtimeProxyTests`; 3 Handbuch/Verträge nicht nachgezogen), E2E 9 (4 `today-count`, 3 `review-variants`, 1 `recurrence-rules`, 1 `sidebar-attention`), Pages 2 (Artefakt, behoben mit `92FA980D`).
+
+- Offen: Flakes laufen unter `C1A4A15C`/`73582398`.
+
+## 22.12.2026: Gemeinsame Gestaltungsgrundlage (f-7e01a5b0, Branch `brain/app-design-foundation`; kein Deploy)
+
+- Neue Farben, Schriften (Geist, Geist Mono, Doto, selbst ausgeliefert) und Grundbausteine wirken in allen Bereichen der PWA. Regeln: [GESTALTUNG.md](GESTALTUNG.md), Bereichsaufträge: [karten.md](konzepte/todolino-gestaltung/karten.md) (in Todolino noch anzulegen).
+- Tests: `web/tests/design-tokens.test.ts`, `dot-meter.test.ts` zuerst rot ([Beleg](belege/design-grundlage-rot.txt)), dann grün; E2E `web/e2e/design-foundation.spec.ts`.
+- 24.12. Nachbesserung nach Abnahme (PR 339): Grundlage ist durch v2 abgelöst; offene Befunde gegen main geprüft. Behoben: Farbschema nutzt den Katalog-Umschalter (bricht bei wenig Platz um), Kürzel 11 px (Karte 0CD494CB). Hauptkarte E2CFB669 (`orch/todolino-app-design`) mit den Bereichskarten angelegt.
+- Offen: Unterkarten je Bereich; Apple-App danach.
+
+## 22.12.2026: PWA-Projekt-Chat zeigt „erledigt“ nur einmal je Karte (Karte `6CE66748`, f-e04943fc, Branch `brain/chat-done-line-6ce66748`; kein Deploy)
+
+- **Stand:** nur der neueste Statuswechsel einer erledigten Karte wird zur Zeile (`web/src/lib/chat.ts`), wie in der Apple-App.
+- **Tests:** `web/tests/chat.test.ts` und `web/e2e/project-chat.spec.ts` („one done line“) zuerst rot, dann grün. Bilder: `docs/screenshots/6ce66748-done-line/`.
+
+## 23.12.2026: Holen ohne GitHub-App startet vom hochgeladenen Stand (Karte `C9EAE63B`, f-e75228b2, Branch `brain/pull-without-app-base-c9eae63b`; kein Deploy)
+
+- `pull_server_changes` / `POST .../pull` nennen `startCommits`; `scripts/deploy-pull-apply.py` startet den Branch dort.
+- Geprüft: `scripts/test-deploy-pull-apply.sh` rot → grün; `testPullServerChangesNamesTheUploadedCommitAsStartOfTheBranch` rot → grün; `swift test --filter 'DeployTargetTests|AgentManual|MCP'` 306 Tests, 1 Fehler (Handbuchversion), danach `AgentManualTests` grün.
+
+## 22.12.2026: „Holen“ öffnet den Pull Request sofort und setzt nichts Neueres zurück (Karte `E5A5DEC2`, f-be13c562, Branch `brain/deploy-pull-edit-role`; kein Deploy)
+
+- **Ursache PWA:** Bei gemischter Auswahl (Holen und Hochladen) wurde erst nach Freigabe und geglücktem Hochladen geholt. Rückfrage geschlossen oder Upload fehlgeschlagen: kein Pull Request, keine Meldung. Jetzt: Holen läuft immer zuerst, Link sichtbar, Fehler benannt, Hochladen bleibt eigene Rückfrage.
+- **Ursache Basis:** Ohne bekannten Upload-Stand in der Anfrage nahm der Server die Spitze von `main`; der PR setzte neuere, nicht hochgeladene Änderungen zurück. Jetzt startet der Branch am zuletzt hochgeladenen Stand (`contracts/deploy.yaml` 1.24.0, Handbuch 1.103.0, [Entscheidung](ENTSCHEIDUNGEN.md)).
+- **Tests:** `DeployPullBaseTests` (Rolle Bearbeiten und Basis), `web/e2e/deploy-tab.spec.ts` (gemischte Auswahl), `web/e2e/deploy-targets.spec.ts` (echter SFTP-Server, GitHub-Nachbildung; `scripts/deploy-pwa-e2e.sh`).
+- **Offen:** Server-Log des Live-Systems lag nicht vor (ungeprüft). Teil-Uploads vor dieser Änderung sind nicht gekennzeichnet. `pull_server_changes` ohne `baseCommit` nimmt weiter die Spitze. Wirkt erst nach einem Server-Update (bei Lino).
 
 ## 20.12.2026: Chat-Mitteilungen je Gespräch gebündelt (`AA4E4FDE`, f-e69cd764, PR #235; kein Deploy)
 
@@ -18,7 +423,7 @@
 
 Hier stehen nur die jüngsten Einträge (neueste oben), Ziel: unter 600 Zeilen. Wird die Datei länger, wandern die ältesten Einträge nach `archiv/` und noch geltende offene Punkte in den [Arbeitsplan](ARBEITSPLAN.md).
 
-Ältere Einträge: [01.–08.12.](archiv/STATUS-2026-12.md) · [November](archiv/STATUS-2026-11.md) · [Oktober](archiv/STATUS-2026-10.md). Offene Punkte daraus: [Arbeitsplan](ARBEITSPLAN.md#offene-punkte-aus-dem-status-archiv-stand-20122026).
+Ältere Einträge: [01.–14.12.](archiv/STATUS-2026-12.md) · [November](archiv/STATUS-2026-11.md) · [Oktober](archiv/STATUS-2026-10.md). Offene Punkte daraus: [Arbeitsplan](ARBEITSPLAN.md#offene-punkte-aus-dem-status-archiv-stand-20122026).
 
 ## 20.12.2026: Abnahme-Nachbesserung „nur lokal“ (`1645237C`, f-83cf5c53)
 
@@ -58,6 +463,7 @@ Hier stehen nur die jüngsten Einträge (neueste oben), Ziel: unter 600 Zeilen. 
 - Nachbesserung nach Abnahme (18.12.): Vorhersage im Review wie im Karten-Chat (jede neue Nachricht geht wieder zuerst an die API), „Projekt-Agent“ als Absender (Frage 7), Sicht eines Kontos ohne API-Recht, Karten-Chat mit nicht erreichbarem Runner.
 - Geprüft: `render.mjs` ohne Befund (Kontrast ≥ 4,5:1, nichts abgeschnitten); Tafeln und PDF angesehen. Keine Produkttests nötig.
 - Offen: Linos Antworten; danach Bau in PWA und Apple-Apps.
+- 25.12. (f-194d7984): geprüft, noch kein Produktcode für den Umschalter (`git log`, PRs). Kein Bau ohne Linos Antwort; nächster Schritt: Antwort auf Review 78B1B36B lesen, dann Server (Weg je Nachricht, gespeicherte Wahl), PWA, Apple.
 - Für den Bau: Der Server muss je Nachricht den Absenderweg (API, Runner, Brain) und vorab den voraussichtlichen Antwortenden liefern; heute nennt `list_comments` bei Agenten `authorName` „Lino“. Dazu nötig: Agenten melden ihre Art (Brain oder Projekt-Agent), und der Karten-Chat braucht die Meldung, ob der Runner erreichbar ist.
 
 ## 18.12.2026: Datei-Kacheln einer Review am Handy knapper (Karte `5E6CA66C`, f-9e948ef1; nur PWA, kein Deploy, keine Apple-App)
@@ -459,89 +865,6 @@ Hier stehen nur die jüngsten Einträge (neueste oben), Ziel: unter 600 Zeilen. 
 - Befund 3, 4, 8 (Bilder): neue Bilder in `docs/screenshots/vollmacht-auto/`, beschriftet mit Vorgeschichte und „Hier prüfen“ in `beschriftet/` (aus: 390 px und Desktop, hell und dunkel; Vorher/Nachher Hilfetext aus und an; Protokoll mit Person).
 - Befund 9: ADR 0037 verweist auf den Nachtrag in ADR 0032 (dort Nachtrag 12.12.2026).
 - Kein TestFlight-Build: nur Server und PWA geändert, die App ist unverändert (wie bisher bei reinen Serveränderungen).
-
-## 12.12.2026: Deploy-Vorlage, Nachbesserung 3 (Karte `7F49288E`, f-b508cfdb, Abnahme f-30044b8f Runde 2 „Needs changes“)
-
-- Befund 1 (Hoch): Der Schlüssel erschien beim Einfügen teilweise im Klartext, weil zwischen zwei `read -rs` das Terminal-Echo wieder an war. Neu: `read_pem_input` in `deploy/swarm/secrets.sh` schaltet das Echo für die ganze Eingabe aus (`stty -echo`, Trap stellt es bei Abbruch wieder her), gibt den Hinweis erst danach aus (sonst Rennen bei sofortigem Einfügen) und leert den Eingabepuffer. `settings.sh` (Menü) und `setup.sh` (`paste_pem`) nutzen dieselbe Funktion.
-- Beleg: neuer Test `scripts/test-secrets-tty.sh` im echten Terminal (tmux 100x40, echtes `whiptail`, frisch erzeugter RSA-2048-Schlüssel, 27 Zeilen). Rot vorher (bis 30 sichtbare Zeilen, 1 von 9 ok), grün nachher: je Fall 6 von 6 Versuchen (schnell, langsam, stockend, mit Strg-D, ohne Schlussumbruch mit Strg-D bzw. Enter) ohne sichtbare Zeile im Bildschirm und Scrollback, Secret Byte für Byte gleich. Läufe: `docs/belege/deploy-secrets-tty-test.log`.
-- Befund 2: Ohne Schlussumbruch geht die END-Zeile nicht mehr verloren; die END-Zeile beendet die Eingabe von selbst, ein Strg-D oder Enter genügt sonst (Hinweis steht in der Aufforderung).
-- Befund 3: Mitschrift `docs/belege/deploy-secrets-menue-mitschrift.md` mit dem echten Schlüssel neu aufgenommen (Kopf, Abschnitte 5b, 6, 7); „nichts sichtbar“ steht nur dort, wo es gemessen ist.
-- Befund 4: Hinweis nach dem DB-Passwort beim ersten Anlegen bei 100x40 vollständig („… Danach sofort anwenden.“): `text_height` in `settings.sh` rechnet den Umbruch an Wortgrenzen großzügiger; Test im tmux-Skript.
-- Befund 5/6 (Nits): englische Restzeilen in `update.sh` deutsch (Tests angepasst); die Geheimnis-Liste bleibt nach einer Eingabe oder Ablehnung offen und steht auf dem bearbeiteten Eintrag (Zurück verlässt sie).
-- Tests lokal grün: `test-secrets.sh` 62/62, `test-settings.sh` 272/0, `test-update.sh`, `test-secrets-tty.sh` 11/11. Rotation, Update, Rollback im Swarm unverändert (`swarm-deploy.sh` und `secret_apply` nicht angefasst).
-- CI: neuer Schritt „Key paste in a real terminal“ (tmux, whiptail, 2 Versuche je Fall).
-
-## 11.12.2026: Deploy-Vorlage, Nachbesserung 2 (Karte `7F49288E`, Abnahme f-30044b8f „Needs changes“)
-
-- Befund 1 (Hoch): Menü „Geheimnis“ zeigte den eingefügten `.pem`/`.p8`-Schlüssel im Klartext → Einlesen mit `read -rs` (verdeckt), Rückmeldung nur „Eingabe erhalten (N Zeichen, nicht angezeigt)“; Tests in `scripts/test-settings.sh` (rot, dann grün).
-- Befund 2: Mitschrift neu aufgenommen (Abschnitte 5–7, Kopf, Abschnitt 8) in `docs/belege/deploy-secrets-menue-mitschrift.md`; der Schlüsseltext erscheint nirgends.
-- Befund 3: Hinweis nach der DB-Passworteingabe nennt, dass die laufende App ab `ALTER USER` bis zum Rollout ohne Datenbank ist; beides direkt nacheinander.
-- Nits: „Nein“ beim Anwenden meldet „nichts ausgerollt“; Gegenprobe der Übernahmeliste auf die Deploy-Pfade und `b9a89ca4` begrenzt; `update.sh` Schritte und Schluss auf Deutsch.
-- Rotation, Update, Fehlschlag, Rollback im Swarm unverändert (`swarm-deploy.sh`, `secret_apply` nicht angefasst), im Bericht der Abnahme belegt.
-
-## 11.12.2026: Deploy-Vorlage nachgebessert (Karte `7F49288E`, f-30044b8f, Abnahme f-abb8aa1e „Needs changes“)
-
-- Befund → Beleg:
-  - Übernahmeliste ohne `scripts/swarm-deploy.sh` → `docs/DEPLOY-SECRETS.md` „Dateien für die Übernahme“ nach `git diff --name-only 1454d55d~1 HEAD` neu, `swarm-deploy.sh` genannt (3a02cd9d).
-  - `setup.sh` fragte Pfad der `.p8` → fügt jetzt den Text ein (Strg-D); Antwortdatei `APNS_KEY`/`APNS_KEY_FILE`; Tests in `scripts/test-secrets.sh` (rot gegen den alten Stand, dann grün).
-  - Menü „GitHubSchluessel“/`--secret-file` als zweiter Weg → gelöscht; ein Weg: Menü „Geheimnis“ oder `--secret KEY` (stdin). Tests in `scripts/test-settings.sh` (rot gegen den alten Stand, dann grün).
-  - Gescheitertes Update ohne Ursache/Schritt → `scripts/swarm-deploy.sh` `migration_failed_report`; Test „failed migration“ in `scripts/test-update.sh` (erst rot).
-  - „Geheimnis“ erst unter dem ersten Bild → erster Menüeintrag; Test „Geheimnis is the first entry“.
-  - Mitschrift der Menüführung → `docs/belege/deploy-secrets-menue-mitschrift.md` (echtes whiptail im tmux, Docker-Attrappe).
-  - Nits: „not ready yet“ vor „Done“ → eigener Hinweis; Regel 5 in der Doku ohne Zahlenrätsel.
-  - Inventur und Startadresse in die Karte → Text steht in der Schlussmeldung (Todolino hier nicht angemeldet); Inhalt: `docs/DEPLOY-SECRETS.md` „Inventur“ und „Startadresse“.
-- Tests lokal grün: `test-settings` 267/267, `test-secrets` 62/62, `test-update`, `test-deploy-branch`.
-- Rollout/Rollback im echten Wegwerf-Swarm nachgeholt (Colima hatte wieder Platz): `docs/belege/deploy-secrets-wegwerf-swarm.md` „Nachlauf 11.12.2026“. CI auf 751048d2: CI, E2E, Pages, Deploy branch, Docker publish grün.
-
-## 11.12.2026: E2E-Wackler `recurrence-rules:348`, `deletion-bundles:264`, `deploy-variant-a:17` (Karten `FA62133B`, `BDA44C1F`, `53A2C353`, f-16a0547d)
-
-- `recurrence-rules` (Ursache gefunden, behoben): Läuft der Live-Refresh der Karte während eines Speicherns (`TaskPlanning.svelte`), übersprang die Antwort des Speicherns das Nachziehen der Merge-Basis (`my !== loadSeq`). Das nächste Speichern sah dann `Basis alt / lokal neu / Server neu`, meldete „zwischenzeitlich geändert“ und sendete nichts: der zweite Wochentag (Lauf 48030762520) bzw. der Monatstag ging verloren. Jetzt wird die gespeicherte Antwort in diesem Fall per `sync(saved)` eingemischt.
-  - Nachgestellt: lokal gegen `sha-a9c607b` nach 7 bis 13 Läufen rot (Trace: nur zwei PUTs, Seite zeigt den Konflikttext). Neuer Test `a live refresh during a save does not turn the next weekday into a conflict` (hält das PUT vor dem Senden, löst per Fremdänderung den Refresh aus) ist ohne Fix rot und mit Fix grün; Spec danach 10× hintereinander 11/11 grün (vorher bis zu 1 Fehlschlag in 10), Vitest 1388, svelte-check 0 Fehler.
-- `deletion-bundles:264` (schon behoben): Ursache war der Service Worker, der `page.route` umging (`4032add7`, 08.12. 19:47). Letzter roter Lauf 48096423040 davor; danach keiner. Lokal gegen `sha-a9c607b` 10× 5/5 grün.
-- `deploy-variant-a:17` (schon behoben): Fixes `12a8886b` (Höhe des Knopfs nach Umschalten auf Handybreite) und `4104a676` (Reiterliste mit „Chat“), beide 06.12. Seitdem lief der Schritt „Deploy tab“ in 22 E2E-Läufen ohne Fehlschlag. Lokal auf dem Mac nicht zu schleifen: `atmoz/sftp` gibt es nur als amd64, dessen sshd bricht unter der Emulation ab (`prctl(PR_SET_SECCOMP)`), das Ziel meldet `deploy_unreachable`.
-- Offen, nicht in diesen Karten: `autostart-setting:59` war am 11.12. 00:24 UTC einmal rot (Lauf 48677191432, im Wiederholungslauf grün).
-
-## 11.12.2026: Assistenz-Chat mit Markdown, Karten einmal benannt, 7-Tage-Verlauf (Karte `E3B9995F`, f-fcc24891)
-
-- PWA: Antworten des Assistenten laufen durch die vorhandene Darstellung `card/Markdown.svelte`; neu darin Kursiv, Links (nur http, https, mailto; `rel="noopener noreferrer"`), Tabellen und Überschriften bis Ebene 6. Das gilt damit auch für Kartenbeschreibung, Reviews, Rückfragen und das Handbuch. Eigene Nachrichten bleiben Text mit Chips.
-- Server (`AssistantChatPrompt`): Befund „-: …“ kam aus dem Ersetzen der Kurz-IDs (gestrichen, sobald der Titel irgendwo in der Antwort stand, Projekte immer). Jetzt je Zeile genau ein Titel; die Regeln sagen dem Modell, dass die Kurz-ID als Titel erscheint. Neu im Kontext „Aktivität der letzten 7 Tage“ mit Datum (angelegt, Status, Fortschritt, Rückfragen, Reviews; je Karte/Projekt/Übersicht), nur aus den schon geprüften Projekten bzw. der Karte. Spaltenwechsel erscheinen nur, soweit sie den Status ändern (mehr wird nicht protokolliert).
-- Keine API- oder Schemaänderung. Die Apple-App rendert Markdown getrennt (f-70026aa4). Wirksam nach Server-Deploy (Lino).
-- Prüfungen: `swift test --filter 'AssistantChatTests|AssistantActionTests'` (rot 9 Fehler, grün 46/0), `web/tests/assistantMarkdown.test.ts` (rot 5/8, grün), `e2e/assistant.spec.ts` 21/0 mit Markdown-Fall (rot gegen alte PWA). Bilder: `docs/screenshots/assistent-markdown-e3b9995f/`.
-- Aus der eigenen Abnahme nachgezogen: Zeilenumbrüche in Antworten bleiben erhalten (`375d6d35`), Links auf der Sprechblase im Dunkelmodus mindestens 4,5:1 (`a9c607b7`, vorher 4,37).
-- Stand `a9c607b7`: CI, Docker publish und E2E (161 Läufe, Image `sha-a9c607b`) grün. Der E2E-Lauf auf `sha-bf96264` war nur an `autostart-setting:chromium` rot (Schalter nicht im Bild nach Sprung; lokal 3× grün, im nächsten Lauf grün).
-- Offen (todo-apple, nicht hier): der Runner startet `claude` laut Kommentar an F5347950 ohne `--safe-mode` (ADR 0051).
-
-## 10.12.2026: Deploy-Vorlage mit eingegebenen Geheimnissen (Karte `7F49288E`, f-abb8aa1e)
-
-- Neu `deploy/swarm/secrets.sh`; `settings.sh --secret KEY` (stdin oder versteckte Eingabe) legt das Swarm-Secret selbst an, ein geänderter Wert rotiert unter neuem Namen (`_v2`, `_v3`). Das alte Secret fällt erst nach erfolgreichem Update weg, auch wenn ein Task es noch trägt (Wartezeit `SEC_RETIRE_WAIT`).
-- `setup.sh` fragt keine Secret-Namen mehr, erzeugt Zufallsschlüssel selbst und prüft zuletzt `GET /` (200, HTML). Unvollständige Einrichtung: deutscher Klartext in `update.sh`, `settings.sh`, `setup.sh` und in den `${VAR:?}`-Texten der Stacks statt „parameter null“.
-- `scripts/swarm-deploy.sh`: rotiertes Secret kommt vor der Migration in den Migrationsdienst (im Wegwerf-Swarm gefunden).
-- Nachweise: `scripts/test-secrets.sh` 57/57 (rot vor, grün nach), test-settings 267/0, test-update, test-placement, test-deploy-branch grün; Wegwerf-Swarm (frisch, Passwort ändern, Update, Rollback, halbe Einrichtung): `docs/belege/deploy-secrets-wegwerf-swarm.md`. Inventar und Startadresse `/`: `docs/DEPLOY-SECRETS.md`; Entscheidung in `docs/ENTSCHEIDUNGEN.md`.
-- Auf main (`3f6e3caf`). Offen: Server-Deploy und das Übernehmen in andere Projekte mit Deploy-Branch (Dateiliste in `docs/DEPLOY-SECRETS.md`) bleiben bei Lino.
-
-## 10.12.2026: E2E an der Datumsgrenze (`F4DB7458`, f-e08991ac)
-
-- Im [fehlgeschlagenen Lauf 48184897157](https://github.com/MagicalWig34653/todo/actions/runs/48184897157/job/147897219732) lief der Teststand `0ae60021` gegen das Produktimage `sha-daea83b`. Zwischen beiden Revisionen änderten sich nur Dokumentation und E2E-Tests.
-- `nav-denksekunde`: Um 23:55 UTC lag die auf eine Stunde nach Teststart gesetzte Fälligkeit am Folgetag. Der Snapshot zeigte „Heute ist nichts fällig“. Lokal um 23:00 in `Asia/Tokyo` gegen dasselbe Image rot reproduziert. Die Testkarte ist jetzt überfällig und bleibt im Segment „Heute“ auch über Mitternacht sichtbar. Der Test prüft bei jedem Wechsel die Karte des Zielsegments bei weiterhin 400 ms API-Verzögerung und 250 ms Anzeige-Budget.
-- `seats-team`: Um 00:06 UTC lag das 49 Minuten alte Lebenszeichen am Vortag. Der Browser zeigte „zuletzt aktiv 08.12., 23:17“, der Test erwartete nur eine Uhrzeit. Lokal mit einer Seats-Antwort für 00:06 Ortszeit rot reproduziert. Der E2E-Test setzt diese Zeit jetzt fest und prüft das Datum und die Uhrzeit des letzten Lebenszeichens.
-- Gegenprobe gegen `sha-daea83b`: `nav-denksekunde` 8/8, `seats-team` 18/18. Unter Linux erschienen die beiden Segmente beim Wiederöffnen nach 10 bzw. 12 ms. Der veraltete Platzbericht wurde hell auf dem Desktop und dunkel auf dem Handy geprüft.
-- Weitere lokale Prüfungen: Swift/SQLite 1.674 Tests, 39 übersprungen, 0 Fehler. Vitest 1.379 grün, PWA-Build und Svelte-Check grün (eine bestehende Warnung), drei Deploy-Skripttests und Browserlauf mit Wegwerf-SFTP/PHP grün. Alle 161 Kombinationen aus Spec und Browser unter Linux grün, sechs davon im Einzelwiederlauf einschließlich der separat gemeldeten Passkey-Suite.
-
-## 12.12.2026: Erster Besuch „Für dich“ vorgeladen (Karte `0923C344`, f-09664d87, Branch `k1/pwa-denksekunde`; nur PWA, kein Deploy)
-
-- Ursache (gemessen, Desktop 1280 px, API 400 ms verzögert): erster Besuch von „Für dich“ = zwei Round-Trips nacheinander (Feed + Zuständigkeiten, dann offene Fragen und Reviews). Netzwerk, nicht Bundle oder Render.
-- Fix: `primeArea` (Sidebar: Zeigen/Fokus/Drücken, Handy-Tableiste: Drücken) startet alle vier Lesezugriffe über das vorhandene `api.prime`.
-- Messung `scripts/web-check.sh nav-denksekunde` (Test „'Für dich' opened for the first time…“, Datei `PERF_OUT/nav-first-visit-*.json`): vorher (ohne Zeigen) 854 ms, nachher (nach Zeigen) 20 ms, kein Platzhalter. Zwischenstand mit nur zwei vorgeladenen Zugriffen: 430 ms (zweiter Round-Trip blieb) – daher die Erweiterung.
-- Rot zuerst: `tests/areaPrime.test.ts` ohne Modul rot; E2E mit nur zwei Zugriffen rot (430 ≥ 250).
-- Prüfungen lokal: vitest 1391/1391, `npm run check` 0 Fehler, Playwright nav-denksekunde 9/9, navigation, for-you, cold-start-requests grün.
-- Grenze: Handy hat kein Zeigen; das Drücken liegt nur etwa 50–100 ms vor dem Klick, der Gewinn dort ist klein. Offen: kein TestFlight-Build (reine PWA, Apple-App unverändert).
-
-## Nachtrag 14.12.2026 – Doppelte Helfer, Rest (Karte `090F504D`, f-583b8236; Branch `k6/parser-zusammenfuehren`, kein Deploy)
-
-- Stand geprüft: IP-Parser, Tabellentest und Helfer sind seit `cb562a0c` (PR #55) auf main; seither keine neuen Doppel.
-- Rest erledigt: `SettingsRuntime` nutzt `APNsSender.configured`; die sieben handgeschriebenen `stride`-Teillisten nutzen `chunked(into:)`. Reiner Umbau, Verhalten unverändert (deshalb kein eigener roter Test).
-- Tests: gezielte Auswahl 318, 14 übersprungen, 0 Fehler. security-auditor (Sonnet): kein neuer Befund.
-- Offen, vorbestehend, nicht geändert: Parser schneidet bei eingebettetem NUL ab und verwirft jede `%`-Zone ungeprüft; führende Nullen ungeprüft.
 
 ## Hinweise zur PWA-Werkzeugkette
 - `shadcn-svelte init` ist ohne TTY nicht nutzbar (fragt Preset) und `svelte-kit` 3 erzeugt kein `tsconfig` für die CLI (`$app/tsconfig`). Workaround: `components.json` von Hand, `add` mit temporär vereinfachter `tsconfig.json`; `src/lib/utils.ts` (cn) von Hand. Neue Komponenten ebenso hinzufügen und Importe auf `.../index.js` setzen.

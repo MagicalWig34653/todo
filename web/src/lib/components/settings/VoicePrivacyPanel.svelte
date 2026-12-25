@@ -16,6 +16,7 @@
 		type VoicePrivacy,
 		type VoicePrivacyPatch
 	} from '#lib/voicePrivacy.js';
+	import { Card } from '#lib/components/ui/card/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
 	import Dialog from '../app/Dialog.svelte';
@@ -108,7 +109,7 @@
 				<Button variant="outline" class={wrap} onclick={load} data-testid="voice-retry">{t('settings.data.voice.retry')}</Button>
 			</div>
 		{:else if !data}
-			<p class="text-muted-foreground" role="status">{t('common.loading')}</p>
+			<Card loading />
 		{:else}
 			<div class="flex flex-col gap-1.5">
 				<label class="flex items-start gap-2.5 font-medium">

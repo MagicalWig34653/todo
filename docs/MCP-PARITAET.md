@@ -240,10 +240,13 @@ Stand 3.11.2026, Code `Sources/TodoKit/MCP/MCPAccountTools.swift`, Tests `MCPAcc
 | Tool | Scope | Klasse | Parameter | Fehlercodes |
 | --- | --- | --- | --- | --- |
 | `get_settings` | account:read | A | keine; Antwort wie `GET /v1/me/preferences` | |
-| `update_settings` | account:write | A | `revision` (Pflicht, aus `get_settings`), optional `colorScheme`, `accent`, `accentCustomHex` (oder null), `glow`; teilweise Änderung | `version_conflict`, `invalid_revision`, `invalid_preferences` |
+| `update_settings` | account:write | A | `revision` (Pflicht, aus `get_settings`), optional `colorScheme`, `accent`, `accentCustomHex` (oder null), `glow`, `dashboardWidgets` (ganze Liste `{id, visible, size}`, Layout der Übersicht, Karte 6D4BB1C9); teilweise Änderung | `version_conflict`, `invalid_revision`, `invalid_preferences` |
 | `get_notification_prefs` | account:read | A | keine; Push-Kategorien, `showContent`, `badge` | |
 | `update_notification_prefs` | account:write | A | optional `categories` (Name zu Bool), `showContent`, `badge` | `invalid_category`, `invalid_categories`, `invalid_arguments` |
 | `get_connection` | keiner | A | keine; `{client, name, scopes, projects:[{id,name}], brainMandate:{active, projectIDs}, refreshExpiresAt}`, nie Tokens; `brainMandate` nur lesend (1.29.0) | |
+| `get_profile_picture` | account:read | A | optional `userID`; Bildblock (JPEG) plus `{userID, version}`; fremde Person nur mit gemeinsamem, dieser Verbindung freigegebenem Projekt | `not_found` |
+| `set_profile_picture` | account:write | A | `data` (Base64, JPEG/PNG/WebP, höchstens 5 MiB); nur das eigene | `unsupported_image`, `image_too_large`, `invalid_image`, `invalid_data` |
+| `remove_profile_picture` | account:write | A | keine; nur das eigene | |
 | `list_users` | admin:read | A | optional `limit` 1..500; nur Administratoren | `forbidden`, `invalid_limit` |
 | `list_invitations` | admin:read | A | keine; Status open/used/expired, nie Codes; nur Administratoren | `forbidden` |
 
@@ -295,6 +298,8 @@ Anlass: ein Screenshot an einer Aufgabe war für den Agenten unsichtbar (Anhang 
 
 - Ein MCP-Login gilt für alle Projekte; der Server kennt das Arbeitsprojekt nicht (weder OAuth noch `initialize` tragen es). Kleinster Weg: `get_command_center`, `list_open_questions`, `list_pending_reviews` nehmen `projectID` (aus `.todolino.json`) und `scope` (`project` Standard, `account`). Mit `projectID`: Antwort trägt `currentProject {id, name}` und ist auf das Projekt samt Unterprojekten gefiltert; mit `scope=account` bleibt alles, Einträge anderer Projekte tragen `foreignProject: true` (Karten, Fragen, Reviews) und die Antwort ein `hint`. Ohne `projectID`: wie bisher, `currentProject: null` und `hint`. Unbekanntes/nicht sichtbares Projekt: `not_found`; `scope=project` ohne `projectID`: `project_required`.
 - Formänderung: `list_open_questions` und `list_pending_reviews` antworten `{currentProject, hint?, items}` statt eines blanken Arrays (REST unverändert). `get_command_center` bleibt, mit zusätzlichen Feldern `currentProject`, `hint`, `foreignProject`. Umsetzung: `MCPProjectContext` (eine Sichtbarkeitsabfrage, keine Abfrage je Eintrag). Plugin-Hook und Skill übergeben die `projectID`.
+
+- Startseite (Karte 6D4BB1C9): `get_command_center {dashboard: true, timeZone?}` liefert dieselben Zahlen wie `GET /v1/command-center?dashboard=true`; die Anordnung der Widgets liest `get_settings` und ändert `update_settings {dashboardWidgets}`. Kein eigenes Dashboard-Werkzeug, kein neuer Scope.
 
 ## Kompakte Antworten: get_command_center und list_open_questions
 

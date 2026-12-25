@@ -94,10 +94,10 @@ async function lookUp(id: string, query: string): Promise<string> {
 }
 
 async function startCall(consentShot?: string) {
-	// The person is on the phone: the entry sits in the header of the narrow layout.
+	// The person is on the phone: the entry sits in the bottom bar of the narrow layout.
 	await admin.setViewportSize({ width: 390, height: 844 });
 	await admin.goto('/brain');
-	await admin.getByTestId('app-header').getByTestId('phone-entry').click();
+	await admin.getByRole('navigation', { name: 'Hauptnavigation' }).getByTestId('phone-entry').click();
 	const consent = admin.getByTestId('phone-consent');
 	const status = admin.getByTestId('phone-status');
 	await expect(consent.or(status)).toBeVisible();
@@ -178,8 +178,9 @@ test('on the phone nothing of the chosen project reaches OpenAI, the other proje
 	expect(await tool('t3', 'next_item')).toContain('2 Einträge aus Nur-lokal-Projekten lese ich über OpenAI nicht vor');
 	await tool('t4', 'end_conversation');
 	const summary = admin.getByTestId('phone-summary');
-	await expect(summary).toContainText('davon 2 aus Nur-lokal-Projekten');
-	await expect(summary).toContainText('Steuerbescheid (nur lokal)');
+	// Only the number, no list (card 484EFAA9).
+	await expect(summary).toContainText('2 Einträge aus Nur-lokal-Projekten warten in Todolino.');
+	await expect(summary).not.toContainText('Steuerbescheid');
 	await summary.scrollIntoViewIfNeeded();
 	await phoneShot('phone-summary');
 });

@@ -205,11 +205,9 @@ test('every overview page renders its content without an error', async ({ browse
 		await page.setViewportSize({ width: 1280, height: 900 });
 	}
 
-	await healthy('/overview', async () => {
-		await visible(page.getByTestId('command-center'));
-		await visible(page.getByTestId('oc-builds'));
-		await page.getByTestId('cc-section-updates').click();
-		await visible(page.getByTestId('cc-update'));
+	await healthy('/', async () => {
+		await visible(page.getByTestId('dashboard'));
+		await visible(page.getByTestId('widget-activity'));
 	});
 
 	await healthy('/for-you', async () => {

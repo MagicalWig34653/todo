@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { devices, expect, test, type Page } from './support/systemprotokolle';
+import { devices, expect, test, type Page, type Locator } from './support/systemprotokolle';
 import { installMocks, setMocks } from './support/fetchMock.js';
 import { signedInPage } from './support/session.js';
 import { waitForStableVisuals } from './support/visuals';
@@ -141,7 +141,8 @@ async function expectNoSidewaysScroll(where: string) {
 				await new Promise((r) => requestAnimationFrame(() => r(null)));
 			}
 		}
-		await Promise.all([...document.images].map((img) => (img.complete ? null : new Promise((r) => { img.onload = img.onerror = r; }))));
+		// A lazy image that is off screen by now never loads and never reports back, so the wait would hang until the test times out.
+		await Promise.all([...document.images].map((img) => (img.complete ? null : new Promise((r) => { img.onload = img.onerror = r; img.loading = 'eager'; }))));
 		for (const box of boxes) box.scrollTop = 0;
 	});
 	const m = await page.evaluate(() => {
@@ -246,9 +247,19 @@ const shot = async (name: string, scheme: string) => {
 	await page.screenshot({ path: join(SHOTS, `${name}-375-${scheme === 'light' ? 'hell' : 'dunkel'}.png`) });
 };
 
+/** The deploy comparison starts with its folders closed (card 95F4A4B2): open them until a file row shows. */
+async function openFirstFile(view: Locator) {
+	const file = view.getByTestId('deploy-sync-file').first();
+	const closed = view.locator('[data-testid="deploy-folder-toggle"][aria-expanded="false"]').first();
+	await expect(file.or(closed).first()).toBeVisible({ timeout: 20_000 });
+	while (!(await file.isVisible())) await closed.click();
+}
+
 for (const scheme of ['light', 'dark'] as const) {
 	for (const card of ['nachbau', 'c13c4a58'] as const) {
 		test(`375 px ${scheme}: card window of ${card}, all tabs`, async () => {
+			// Three page loads, each scrolled through together with "Für dich" behind the window: 21 s in WebKit before the redesign of that page.
+			test.slow();
 			const id = card === 'nachbau' ? ids.task : ids.real;
 			await page.setViewportSize({ width: 375, height: 812 });
 			await page.emulateMedia({ colorScheme: scheme });
@@ -275,10 +286,10 @@ for (const scheme of ['light', 'dark'] as const) {
 		await expect(page.getByText(/Deploy fertig/).first()).toBeVisible();
 		await shot('fuer-dich', scheme);
 		await expectNoSidewaysScroll('for you');
-		for (const [path, name] of [['/overview', 'overview'], ['/now', 'now'], ['/activity', 'activity'], [`/search?q=${NOBREAK.slice(0, 30)}`, 'search']]) {
+		for (const [path, name] of [['/', 'home'], ['/now', 'now'], ['/activity', 'activity'], [`/search?q=${NOBREAK.slice(0, 30)}`, 'search']]) {
 			await page.goto(path);
 			await expect(page.locator('main')).toBeVisible();
-			if (name === 'overview') await expect(page.getByTestId('cc-section-reviews')).toBeVisible();
+			if (name === 'home') await expect(page.getByTestId('dashboard')).toBeVisible();
 			else if (name === 'now') await expect(page.getByTestId('now-asof')).toBeVisible();
 			else if (name === 'activity') await expect(page.getByTestId('feed-item').first()).toBeVisible();
 			else await expect(page.getByTestId('label-item').filter({ hasText: NOBREAK.slice(0, 60) })).toBeVisible();
@@ -303,7 +314,7 @@ for (const scheme of ['light', 'dark'] as const) {
 		await setMocks(page, deployMocks());
 		await page.reload();
 		const view = page.getByTestId('deploy-tab');
-		await expect(view.getByTestId('deploy-sync-file').first()).toBeVisible({ timeout: 20_000 });
+		await openFirstFile(view);
 		await shot('deploy-vergleich', scheme);
 		await expectNoSidewaysScroll('deploy comparison, 335 files');
 
@@ -358,7 +369,7 @@ test('375 px: every text field has at least 16 px, so iOS does not zoom in and p
 	await page.goto(`/project/${ids.project}/deploy`);
 	await setMocks(page, deployMocks());
 	await page.reload();
-	await expect(page.getByTestId('deploy-sync-file').first()).toBeVisible({ timeout: 20_000 });
+	await openFirstFile(page.getByTestId('deploy-tab'));
 	await expectNoZoomingFields('deploy comparison');
 });
 
@@ -448,47 +459,6 @@ test('375 px pictures: long strings without break points wrap', async () => {
 			}, phase);
 			await page.screenshot({ path: join(directory!, `kette-${name}${phase === 'vorher' ? '-vorher' : ''}-375-${scheme === 'light' ? 'hell' : 'dunkel'}.png`) });
 		}
-	}
-});
-
-// Evidence pictures only (ZOOM_SHOTS=<dir>): the action per file in the Deploy comparison, framed, with its measured font
-// size and whether its text fits written on the picture. Run once on the old CSS (vorher) and once on the new (nachher).
-test('375 px pictures: action per file in the Deploy comparison', async () => {
-	const directory = process.env.ZOOM_SHOTS;
-	test.skip(!directory, 'evidence run only');
-	test.setTimeout(120_000);
-	mkdirSync(directory!, { recursive: true });
-	const phase = process.env.ZOOM_PHASE ?? 'nachher';
-	for (const scheme of ['light', 'dark'] as const) {
-		await page.setViewportSize({ width: 375, height: 812 });
-		await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
-		await page.goto(`/project/${ids.project}/deploy`);
-		await setMocks(page, deployMocks());
-		await page.reload();
-		const select = page.getByTestId('deploy-tab').getByTestId('deploy-sync-file').first().locator('select').first();
-		await expect(select).toBeVisible({ timeout: 20_000 });
-		await select.evaluate((el) => el.scrollIntoView({ block: 'center' }));
-		await waitForStableVisuals(page);
-		await select.evaluate((el, phase) => {
-			const s = el as HTMLSelectElement;
-			const st = getComputedStyle(s);
-			const size = parseFloat(st.fontSize);
-			const ctx = document.createElement('canvas').getContext('2d')!;
-			ctx.font = `${st.fontWeight} ${st.fontSize} ${st.fontFamily}`;
-			const text = s.selectedOptions[0]?.text ?? '';
-			const fits = ctx.measureText(text).width <= s.clientWidth - parseFloat(st.paddingLeft) - parseFloat(st.paddingRight) + 1;
-			const r = s.getBoundingClientRect();
-			const frame = document.createElement('div');
-			frame.setAttribute('aria-hidden', 'true');
-			frame.style.cssText = `position:fixed;z-index:2147483647;pointer-events:none;left:${r.left - 5}px;top:${r.top - 5}px;width:${r.width + 10}px;height:${r.height + 10}px;outline:3px solid #dc2626;border-radius:8px`;
-			const label = document.createElement('div');
-			label.setAttribute('aria-hidden', 'true');
-			label.style.cssText = 'position:fixed;z-index:2147483647;left:8px;right:8px;bottom:8px;padding:6px 8px;border-radius:8px;background:#111;color:#fff;outline:1px solid #888;font:600 13px/1.35 system-ui';
-			const zoom = size < 16 ? ` – iOS zoomt beim Antippen ${(16 / size).toFixed(2).replace('.', ',')}×, die Seite wischt dann seitlich` : ' – kein Zoom beim Antippen';
-			label.textContent = `${phase === 'vorher' ? 'Vorher' : 'Nachher'}: Aktion je Datei „${text}“ in ${size} px${zoom}; Text ${fits ? 'passt ganz in die Auswahl' : 'abgeschnitten'}. Hier prüfen: Schriftgröße und Text im roten Rahmen.`;
-			document.body.append(frame, label);
-		}, phase);
-		await page.screenshot({ path: join(directory!, `deploy-aktion-${phase}-375-${scheme === 'light' ? 'hell' : 'dunkel'}.png`) });
 	}
 });
 

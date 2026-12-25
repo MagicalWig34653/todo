@@ -3,6 +3,8 @@
 	import { onDestroy, onMount } from 'svelte';
 	import { api, type OverviewNow, type OverviewProject } from '#lib/api.js';
 	import { t } from '#lib/i18n/index.js';
+	import LoadingPlaceholder from './LoadingPlaceholder.svelte';
+	import { withoutHandled } from '#lib/handled.js';
 	import { liveRefresh, startLiveRefresh } from '#lib/liveRefresh.js';
 	import { rememberView, seenView, viewStamp } from '#lib/viewCache.js';
 	import type { NowAnswer } from '#lib/now.js';
@@ -14,10 +16,13 @@
 	import EmptyState from './app/EmptyState.svelte';
 	import NowBlock from './now/NowBlock.svelte';
 	import NowProject from './now/NowProject.svelte';
+	import SeatsSection from './seats/SeatsSection.svelte';
 	import Radio from '@lucide/svelte/icons/radio';
 
 	const seen = seenView<NowAnswer>('now');
-	let data = $state<OverviewNow | null>(seen?.data ?? null);
+	let fetched = $state<OverviewNow | null>(seen?.data ?? null);
+	/** Also what is already on screen loses what was answered or decided meanwhile. */
+	const data = $derived(withoutHandled(fetched));
 	let failed = $state(false);
 	let loading = $state(true);
 	let expanded = $state<ExpandedMap>(loadExpanded());
@@ -42,7 +47,7 @@
 			const next = await api.overviewNow();
 			lastFetchAt = Date.now();
 			rememberView('now', { data: next, at: lastFetchAt } satisfies NowAnswer, stamp);
-			data = next;
+			fetched = next;
 			failed = false;
 			now = new Date();
 		} catch {
@@ -86,17 +91,19 @@
 	<PageHeader title={t('now.title')} description={t('now.hint')} testid="view-heading">
 		{#snippet actions()}
 			{#if data}
-				<span class="inline-flex items-center gap-1.5" role="status" aria-live="polite">
+				<span class="inline-flex flex-col items-start gap-1 @3xl:flex-row @3xl:items-center @3xl:gap-1.5" role="status" aria-live="polite">
 					<Badge variant="success" data-testid="now-live"><Radio class="size-3" aria-hidden="true" />{t('now.live')}</Badge>
-					<span class="text-muted-foreground text-[13px]" data-testid="now-asof">{t('now.asOf', { time: asOf })}</span>
+					<span class="text-muted-foreground text-[13px] tabular-nums" data-testid="now-asof">{t('now.asOf', { time: asOf })}</span>
 				</span>
 			{/if}
 		{/snippet}
 	</PageHeader>
+	<!-- The seats come first, with their own loading, empty and error states; the former content follows (card DF6045E5). -->
+	<div class="mb-8 border-b pb-8"><SeatsSection /></div>
 	<div class="mb-4 empty:hidden"><WaitingDeploys /></div>
 
 	{#if loading && !data}
-		<p class="text-muted-foreground text-sm" role="status" data-testid="now-loading">{t('now.loading')}</p>
+		<LoadingPlaceholder label={t('now.loading')} testid="now-loading" blocks={['col-span-2 h-16', 'col-span-2 h-16', 'col-span-2 h-16']} />
 	{:else if !data}
 		<div role="alert" class="flex flex-col items-start gap-2" data-testid="now-error">
 			<p class="text-sm">{t('now.error')}</p>
@@ -111,11 +118,11 @@
 		{:else}
 			{#if block}<NowBlock {block} {ref} {now} />{/if}
 			{#if groups.active.length + groups.quiet.length > 0}
-				<h3 class={block ? 'mb-2 text-base font-semibold' : 'sr-only'}>{t('now.block.projects')}</h3>
+				<h3 class={block ? 'label-mono mb-2' : 'sr-only'}>{t('now.block.projects')}</h3>
 			{/if}
 			<div class="flex flex-col gap-2" data-testid="now-active">{@render projectRows(groups.active, false)}</div>
 			{#if groups.quiet.length > 0}
-				<h3 class="text-muted-foreground mt-6 mb-2 text-[13px]" data-testid="now-quiet-heading">
+				<h3 class="label-mono mt-6 mb-2" data-testid="now-quiet-heading">
 					{groups.quiet.length === 1 ? t('now.quietOne') : t('now.quiet', { count: groups.quiet.length })}
 				</h3>
 				<div class="flex flex-col gap-2" data-testid="now-quiet">{@render projectRows(groups.quiet, true)}</div>

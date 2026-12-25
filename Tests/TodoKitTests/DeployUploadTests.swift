@@ -985,7 +985,7 @@ extension DeployTargetTests {
             XCTAssertEqual(waiting.map { $0.id?.uuidString }, [(second.body["plan"] as? Obj).map { id($0) }])
             XCTAssertNotEqual((first.body["plan"] as? Obj).map { id($0) }, (second.body["plan"] as? Obj).map { id($0) })
             // The files grew on the server far beyond what a run backs up.
-            for path in paths { f.transport.files[path] = Data(count: 9 * 1024 * 1024) }
+            f.transport.files[paths[0]] = Data(count: DeployUploadLimits.maxBackup + 1)
             let big = try await call(f, .POST, "/v1/deploy-plans/\(id(done))/rollback", [:])
             XCTAssertEqual(big.status, .badRequest, String(big.text.prefix(300)))
             XCTAssertEqual(big.body["reason"] as? String, "deploy_plan_too_large")
@@ -1068,6 +1068,66 @@ extension DeployTargetTests {
             let ok = try await call(f, .POST, "/v1/deploy-targets/\(t)/plans", ["files": files, "only": [String](), "deletes": ["weg.txt"]])
             XCTAssertEqual(reasons(try XCTUnwrap(ok.body["plan"] as? Obj, ok.text)), ["weg.txt": "remove"])
         }
+    }
+
+    /// Card 95F4A4B2: a whole folder is one plan, however many files it holds; the run writes it in passes and the way back is one.
+    private func seedOldSite(_ f: Fixture, images: Int) -> [String] {
+        var paths = (0..<images).map { "old-site/images/photo-\($0).jpg" }
+        paths += ["old-site/index.html", "old-site/js/slider.js"]
+        for path in paths { f.transport.files[path] = Data(path.utf8) }
+        f.transport.files["old-site/access.env"] = Data("A=1\n".utf8)
+        return paths
+    }
+
+    func testAFolderWithMoreThan500FilesIsDeletedAndRestoredInOnePlanEach() async throws {
+        try await fixture { f in
+            let t = try await baseline(f, ["index.php": "v1\n"])
+            f.transport.files["index.php"] = Data("changed on the server\n".utf8)
+            let doomed = seedOldSite(f, images: 600)
+            let before = text(f)
+            let r = try await call(f, .POST, "/v1/deploy-targets/\(t)/plans",
+                                   ["files": [Self.upload("index.php", "v2\n")], "only": [String](), "deletes": doomed])
+            XCTAssertEqual(r.body["ok"] as? Bool, true, String(r.text.prefix(400)))
+            let made = try XCTUnwrap(r.body["plan"] as? Obj)
+            XCTAssertEqual((made["summary"] as? Obj)?["delete"] as? Int, 602)
+            let writesBefore = f.transport.writes.count
+
+            let done = try await requestAndApprove(f, made)
+            XCTAssertEqual(done["state"] as? String, "succeeded", "\(done["code"] ?? "")")
+            XCTAssertEqual((done["written"] as? [String])?.count, 602)
+            let passes = f.transport.writes.dropFirst(writesBefore).map(\.count)
+            XCTAssertEqual(passes, [500, 102])
+            XCTAssertEqual(text(f), ["index.php": "changed on the server\n", "old-site/access.env": "A=1\n"])
+            XCTAssertEqual(f.transport.removedFolders, ["old-site/images", "old-site/js"], "the folder with the protected file stays")
+
+            let back = try await call(f, .POST, "/v1/deploy-plans/\(id(done))/rollback", [:])
+            let rollback = try XCTUnwrap(back.body["plan"] as? Obj, String(back.text.prefix(400)))
+            let undone = try await requestAndApprove(f, rollback)
+            XCTAssertEqual(undone["state"] as? String, "succeeded", "\(undone["code"] ?? "")")
+            XCTAssertEqual(text(f), before)
+        }
+    }
+
+    func testARunOverSeveralPassesThatBreaksOffKeepsWhatIsDone() async throws {
+        try await fixture { f in
+            let t = try await target(f)
+            f.transport.files = [:]
+            let doomed = seedOldSite(f, images: 600)
+            let r = try await call(f, .POST, "/v1/deploy-targets/\(t)/plans", ["files": [Self.upload("index.php", "v1\n")], "only": [String](), "deletes": doomed])
+            let made = try XCTUnwrap(r.body["plan"] as? Obj, String(r.text.prefix(400)))
+            f.transport.failDeleteAfterRuns = 1
+            let run = try await requestAndApprove(f, made)
+            XCTAssertEqual(run["state"] as? String, "failed")
+            XCTAssertEqual((run["written"] as? [String])?.count, 500)
+            XCTAssertEqual(run["canRollback"] as? Bool, true)
+        }
+    }
+
+    func testPassesAreBoundedByFileCountAndByBackupSize() {
+        let mb = 1024 * 1024
+        XCTAssertEqual(DeployPasses.split((0..<1001).map { "\($0)" }, size: { _ in 1 }).map(\.count), [500, 500, 1])
+        XCTAssertEqual(DeployPasses.split(["a", "b", "c", "d"], size: { _ in 30 * mb }), [["a", "b"], ["c", "d"]])
+        XCTAssertEqual(DeployPasses.folders(of: ["a/b/c.txt", "a/d.txt", "e.txt"]), ["a/b", "a"])
     }
 
     /// The sync view shows when a server file changed (PhpStorm shows dates next to sizes).

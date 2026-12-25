@@ -2,11 +2,11 @@
 <html lang="de">
 	<head>
 		<link rel="manifest" href="%sveltekit.assets%/manifest.webmanifest" />
-		<link rel="icon" href="%sveltekit.assets%/favicon.svg?v=2" type="image/svg+xml" />
-		<link rel="icon" href="%sveltekit.assets%/favicon.ico?v=2" sizes="16x16 32x32 48x48" />
-		<link rel="apple-touch-icon" href="%sveltekit.assets%/apple-touch-icon.png?v=2" />
-		<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
-		<meta name="theme-color" content="#09090b" media="(prefers-color-scheme: dark)" />
+		<link rel="icon" href="%sveltekit.assets%/favicon.svg?v=4" type="image/svg+xml" />
+		<link rel="icon" href="%sveltekit.assets%/favicon.ico?v=4" sizes="16x16 32x32 48x48" />
+		<link rel="apple-touch-icon" href="%sveltekit.assets%/apple-touch-icon.png?v=4" />
+		<meta name="theme-color" content="#e9eaed" media="(prefers-color-scheme: light)" />
+		<meta name="theme-color" content="#131419" media="(prefers-color-scheme: dark)" />
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<meta name="text-scale" content="scale" />
@@ -16,14 +16,10 @@
 			try {
 				var d = document.documentElement;
 				var m = localStorage.getItem('todo.theme');
-				if (m === 'dark' || (m !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches)) d.classList.add('dark');
-				var g = localStorage.getItem('todo.glow');
-				d.dataset.glow = g === 'off' || g === 'subtle' || g === 'medium' || g === 'strong' ? g : 'subtle';
+				if (m === 'dark' || (m !== 'light' && m !== 'cream' && matchMedia('(prefers-color-scheme: dark)').matches)) d.classList.add('dark');
+				if (m === 'cream') d.classList.add('cream');
 				if (localStorage.getItem('todo.transparency') === 'reduced') d.dataset.transparency = 'reduced';
-				var a = localStorage.getItem('todo.accent');
-				if (a && /^#[0-9a-f]{6}$/.test(a)) d.style.setProperty('--ui-accent', a);
 			} catch (e) {
-				document.documentElement.dataset.glow = 'subtle';
 				if (matchMedia('(prefers-color-scheme: dark)').matches) document.documentElement.classList.add('dark');
 			}
 		</script>

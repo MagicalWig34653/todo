@@ -54,7 +54,7 @@
 		if (e.detail <= 1) void act(action, e.currentTarget);
 	};
 
-	const heading = 'text-muted-foreground text-xs font-semibold tracking-wide uppercase';
+	const heading = 'label-mono';
 	const wrap = '[overflow-wrap:anywhere]';
 	const button = 'h-auto min-h-9 whitespace-normal max-sm:w-full aria-disabled:opacity-60';
 </script>
@@ -65,7 +65,7 @@
 		{#if execution}<Badge variant={stateBadge[execution.state] ?? 'default'} data-testid="pipeline-execution-state">{t(executionStateKey(execution.state))}</Badge>{/if}
 	</div>
 
-	<div class="bg-card flex min-w-0 flex-col gap-3 rounded-xl border p-3">
+	<div class="surface-module flex min-w-0 flex-col gap-3 rounded-2xl p-4">
 		{#if execution}
 			<dl class="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1" data-testid="pipeline-execution-status">
 				{#if active && stepName}

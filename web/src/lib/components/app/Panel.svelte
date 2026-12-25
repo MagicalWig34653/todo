@@ -1,8 +1,9 @@
 <script lang="ts">
 	import { getContext, type Snippet } from 'svelte';
+	import { Card } from '#lib/components/ui/card/index.js';
 	import { cn } from '#lib/utils.js';
 
-	/** Bordered card with optional title row. Used for settings-like groups (account, teams, search metadata). */
+	/** Catalog card with an optional title row. Used for settings-like groups (account, teams, search metadata). */
 	let {
 		title,
 		description,
@@ -16,7 +17,7 @@
 	const shownTitle = $derived(title && headed?.().includes(title) ? undefined : title);
 </script>
 
-<section class={cn('bg-card text-card-foreground flex flex-col gap-3 rounded-xl border p-4 shadow-card sm:p-5', className)}>
+<Card class={cn('flex flex-col gap-3 sm:p-5', className)}>
 	{#if shownTitle || description || action}
 		<div class="flex flex-wrap items-start justify-between gap-2">
 			<div class="min-w-0">
@@ -27,4 +28,4 @@
 		</div>
 	{/if}
 	{@render children?.()}
-</section>
+</Card>

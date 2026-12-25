@@ -3,6 +3,7 @@
 	import { t } from '#lib/i18n/index.js';
 	import { teamLabel, visibleToText } from '#lib/seats.js';
 	import Popover from '../app/Popover.svelte';
+	import { Switch } from '#lib/components/ui/switch/index.js';
 
 	/**
 	 * The owner's line "Sichtbar für: …" with "Ändern": one switch per team (ADR 0049, P1). Each switch saves at once and takes over
@@ -46,7 +47,7 @@
 		<Popover
 			label={t('seats.visibility.changeLabel')}
 			bind:open
-			class="text-ui-accent-ink focus-visible:ring-ring/60 max-menu:-my-3 max-menu:inline-block max-menu:min-h-11 max-menu:py-3 max-menu:leading-5 rounded-sm font-medium whitespace-nowrap underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:outline-none"
+			class="text-foreground underline focus-visible:ring-ring/60 max-menu:-my-3 max-menu:inline-block max-menu:min-h-11 max-menu:py-3 max-menu:leading-5 rounded-sm font-medium whitespace-nowrap underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:outline-none"
 			panelClass="w-80 max-w-[calc(100vw-16px)] p-3"
 			testid="seats-visibility-change"
 		>
@@ -58,12 +59,9 @@
 						{#each list as team (team.teamID)}
 							{@const id = `seats-visibility-${team.teamID}`}
 							<li>
-								<label class="hover:bg-muted max-menu:min-h-11 flex cursor-pointer items-center gap-2 rounded-lg px-1.5 py-1.5" for={id}>
-									<input
+								<label class="hover:bg-accent max-menu:min-h-11 flex cursor-pointer items-center gap-2 rounded-lg px-1.5 py-1.5" for={id}>
+									<Switch
 										{id}
-										type="checkbox"
-										role="switch"
-										class="focus-visible:ring-ring size-4 shrink-0 rounded focus-visible:ring-2 focus-visible:outline-none"
 										checked={team.visible}
 										aria-busy={busy === team.teamID}
 										data-testid="seats-visibility-switch"

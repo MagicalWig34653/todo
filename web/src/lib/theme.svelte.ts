@@ -1,27 +1,15 @@
 import { api, ApiError, type Preferences } from './api.js';
-import {
-	DEFAULT_ACCENT,
-	DEFAULT_GLOW,
-	accentTokens,
-	isGlow,
-	isPresetId,
-	normalizeHex,
-	presetHex,
-	type AccentId,
-	type GlowLevel,
-	type PresetId
-} from './theme/accent.js';
+import { mergeLayout } from './dashboard.js';
+import { rememberView, viewStamp } from './viewCache.js';
 
-export type ThemeMode = 'system' | 'light' | 'dark';
+/** `light` is the grey standard design, `cream` the warm extra one; `system` picks grey by day and dark otherwise. */
+export type ThemeMode = 'system' | 'light' | 'cream' | 'dark';
 export type TransparencyMode = 'system' | 'reduced';
 /** idle: nothing to sync (signed out), pending: unsent local change, saving, saved: the account holds the value. */
 export type SyncState = 'idle' | 'pending' | 'saving' | 'saved';
 
 const K = {
 	mode: 'todo.theme',
-	accent: 'todo.accent',
-	accentId: 'todo.accentId',
-	glow: 'todo.glow',
 	transparency: 'todo.transparency',
 	owner: 'todo.prefsOwner',
 	pending: 'todo.prefsPending'
@@ -44,7 +32,7 @@ function write(key: string, value: string | null) {
 }
 
 /**
- * Appearance. Colour scheme, accent and glow belong to the account (`/v1/me/preferences`) and are cached in localStorage
+ * Appearance. The colour scheme belongs to the account (`/v1/me/preferences`) and are cached in localStorage
  * for instant, flash-free start and offline use; reduced transparency stays device-local.
  * Reconcile rule (on every session load): an unsent local change of the same account wins and is pushed; an account
  * that never stored anything adopts a customised local cache once (unless it was written for another account);
@@ -52,9 +40,6 @@ function write(key: string, value: string | null) {
  */
 class Theme {
 	mode = $state<ThemeMode>('system');
-	accentId = $state<AccentId>('blue');
-	accent = $state(DEFAULT_ACCENT);
-	glow = $state<GlowLevel>(DEFAULT_GLOW);
 	transparency = $state<TransparencyMode>('system');
 	systemDark = $state(false);
 	sync = $state<SyncState>('idle');
@@ -70,15 +55,7 @@ class Theme {
 		if (this.started || typeof window === 'undefined') return;
 		this.started = true;
 		const mode = read(K.mode);
-		if (mode === 'light' || mode === 'dark') this.mode = mode;
-		const hex = normalizeHex(read(K.accent) ?? '');
-		if (hex) {
-			this.accent = hex;
-			const id = read(K.accentId);
-			this.accentId = isPresetId(id) && presetHex(id) === hex ? id : 'custom';
-		}
-		const glow = read(K.glow);
-		if (isGlow(glow)) this.glow = glow;
+		if (mode === 'light' || mode === 'cream' || mode === 'dark') this.mode = mode;
 		if (read(K.transparency) === 'reduced') this.transparency = 'reduced';
 		const query = matchMedia('(prefers-color-scheme: dark)');
 		this.systemDark = query.matches;
@@ -98,31 +75,8 @@ class Theme {
 		this.changed();
 	}
 	cycle() {
-		this.setMode(this.mode === 'system' ? 'light' : this.mode === 'light' ? 'dark' : 'system');
-	}
-	setPreset(id: PresetId) {
-		this.accentId = id;
-		this.accent = presetHex(id);
-		this.storeAccent();
-		this.apply();
-		this.changed();
-	}
-	/** Returns false (keeping the current accent) for an invalid colour. */
-	setCustomAccent(input: string): boolean {
-		const hex = normalizeHex(input);
-		if (!hex) return false;
-		this.accentId = 'custom';
-		this.accent = hex;
-		this.storeAccent();
-		this.apply();
-		this.changed();
-		return true;
-	}
-	setGlow(level: GlowLevel) {
-		this.glow = level;
-		write(K.glow, level);
-		this.apply();
-		this.changed();
+		const order: ThemeMode[] = ['system', 'light', 'cream', 'dark'];
+		this.setMode(order[(order.indexOf(this.mode) + 1) % order.length]);
 	}
 	setTransparency(mode: TransparencyMode) {
 		this.transparency = mode;
@@ -132,28 +86,13 @@ class Theme {
 	resetAll() {
 		this.mode = 'system';
 		write(K.mode, null);
-		this.glow = DEFAULT_GLOW;
-		write(K.glow, DEFAULT_GLOW);
-		this.setPreset('blue');
-	}
-	private storeAccent() {
-		write(K.accent, this.accent);
-		write(K.accentId, this.accentId);
 	}
 
 	// account sync
 
 	private body(): Preferences {
-		const custom = this.accentId === 'custom';
-		return {
-			version: 1,
-			appearance: {
-				colorScheme: this.mode,
-				accent: this.accentId,
-				...(custom ? { accentCustomHex: this.accent.toUpperCase() } : {}),
-				glow: this.glow
-			}
-		};
+		// The contract still carries accent and glow; both are fixed (Lino 23.12.2026).
+		return { version: 1, appearance: { colorScheme: this.mode, accent: 'orange', glow: 'off' } };
 	}
 	private changed() {
 		if (!this.account) return;
@@ -191,13 +130,14 @@ class Theme {
 		}
 	}
 	private isDefault() {
-		return this.mode === 'system' && this.accentId === 'blue' && this.glow === DEFAULT_GLOW;
+		return this.mode === 'system';
 	}
 	/** Called when a session is known. Never throws; offline keeps the cache. */
 	async reconcile(accountID: string) {
 		this.init();
 		this.account = accountID;
 		let remote: Preferences;
+		const stamp = viewStamp();
 		try {
 			remote = await api.getPreferences();
 		} catch {
@@ -205,6 +145,8 @@ class Theme {
 			return;
 		}
 		if (this.account !== accountID) return;
+		// The overview's arrangement comes with the same answer, so reading the pages ahead does not ask a second time.
+		rememberView('dashboard:layout', mergeLayout(remote.dashboard?.widgets), stamp);
 		const owner = read(K.owner);
 		const pending = read(K.pending) === accountID;
 		const neverSet = !remote.revision;
@@ -241,18 +183,6 @@ class Theme {
 		const a = remote.appearance;
 		this.mode = a.colorScheme;
 		write(K.mode, a.colorScheme === 'system' ? null : a.colorScheme);
-		const custom = a.accent === 'custom' ? normalizeHex(a.accentCustomHex ?? '') : null;
-		if (custom) {
-			this.accentId = 'custom';
-			this.accent = custom;
-		} else {
-			const id = isPresetId(a.accent) ? a.accent : 'blue';
-			this.accentId = id;
-			this.accent = presetHex(id);
-		}
-		this.storeAccent();
-		if (isGlow(a.glow)) this.glow = a.glow;
-		write(K.glow, this.glow);
 		this.apply();
 	}
 
@@ -260,15 +190,11 @@ class Theme {
 		if (typeof document === 'undefined') return;
 		const root = document.documentElement;
 		root.classList.toggle('dark', this.dark);
-		root.dataset.glow = this.glow;
+		root.classList.toggle('cream', this.mode === 'cream');
+		// the browser bar follows the light design (the dark one has its own tag in app.html)
+		document.querySelector?.('meta[name="theme-color"][media*="light"]')?.setAttribute('content', this.mode === 'cream' ? '#e2e1dd' : '#e9eaed');
 		if (this.transparency === 'reduced') root.dataset.transparency = 'reduced';
 		else delete root.dataset.transparency;
-		const t = accentTokens(this.accent, this.dark);
-		root.style.setProperty('--ui-accent', t.primary);
-		root.style.setProperty('--ui-accent-foreground', t.foreground);
-		root.style.setProperty('--ui-accent-ink', t.ink);
-		root.style.setProperty('--ui-accent-soft', `color-mix(in srgb, ${t.primary} ${this.dark ? 18 : 9}%, var(--background))`);
-		root.style.setProperty('--glow-color', t.ink === t.primary ? t.primary : t.ink);
 	}
 }
 

@@ -1,12 +1,16 @@
 @import 'tailwindcss';
-@import '@fontsource-variable/inter';
+@import '@fontsource-variable/geist';
+@import '@fontsource-variable/geist-mono';
+@import '@fontsource-variable/doto/full.css';
+@import '../lib/theme/tokens.css';
+@import '../lib/theme/motion.css';
 
 /* Dark mode is class based (`.dark` on <html>): follows the system by default, the user can pin light or dark (see lib/theme.svelte.ts). */
 @custom-variant dark (&:is(.dark *));
 
 /*
- * Design tokens (shadcn-svelte zinc scale in OKLCH plus one accent). Hand-maintained, see docs/STATUS.md for the toolchain workaround.
- * Accent = --ui-accent*, used for the active navigation entry, primary calls to action and focus.
+ * The semantic names used by the components (shadcn-svelte) map to the Todolino tokens in lib/theme/tokens.css.
+ * Accent = --ui-accent*: orange belongs to the talk key; keys, checks and focus use the text colour.
  */
 /*
  * Layout, not colour: the phone's home bar and the extra height of the line above the tab bar when the numbers are not
@@ -14,98 +18,95 @@
  */
 html {
 	--safe-bottom: env(safe-area-inset-bottom, 0px);
-	--tabbar-extra: 0px;
+	/* Phone: room the day strip and the floating bar take beyond a plain tab bar. */
+	--dock-extra: 4.9rem;
+	--tabbar-extra: var(--dock-extra);
+	/* Dot font, only for large figures and page titles (from about 32 px). Missing characters fall back to Geist. */
+	--font-dot: 'Doto Variable', 'Geist Variable', ui-sans-serif, system-ui, sans-serif;
 }
 :root {
-	--radius: 0.625rem;
-	--background: oklch(1 0 0);
-	--foreground: oklch(0.141 0.005 285.823);
-	--card: oklch(1 0 0);
-	--card-foreground: oklch(0.141 0.005 285.823);
-	--popover: oklch(1 0 0);
-	--popover-foreground: oklch(0.141 0.005 285.823);
-	--primary: oklch(0.21 0.006 285.885);
-	--primary-foreground: oklch(0.985 0 0);
-	--secondary: oklch(0.967 0.001 286.375);
-	--secondary-foreground: oklch(0.21 0.006 285.885);
-	--muted: oklch(0.967 0.001 286.375);
-	--muted-foreground: oklch(0.47 0.016 285.938);
-	--accent: oklch(0.967 0.001 286.375);
-	--accent-foreground: oklch(0.21 0.006 285.885);
-	--destructive: oklch(0.577 0.245 27.325);
-	--border: oklch(0.92 0.004 286.32);
-	--input: oklch(0.88 0.004 286.32);
-	--ring: oklch(0.62 0.17 262);
-	--sidebar: oklch(0.985 0 0);
-	--sidebar-foreground: oklch(0.141 0.005 285.823);
-	--sidebar-border: oklch(0.92 0.004 286.32);
-	--ui-accent: oklch(0.546 0.215 262.9);
-	--ui-accent-foreground: oklch(1 0 0);
-	--ui-accent-ink: oklch(0.488 0.215 264);
-	--ui-accent-soft: oklch(0.96 0.02 262);
+	--radius: 0.875rem;
+	--background: var(--panel);
+	--foreground: var(--text);
+	--card: var(--raised);
+	--card-foreground: var(--text);
+	--popover: var(--raised);
+	--popover-foreground: var(--text);
+	--primary: var(--text);
+	--primary-foreground: var(--raised);
+	--secondary: var(--sunken);
+	--secondary-foreground: var(--text);
+	--muted: var(--sunken);
+	--muted-foreground: var(--text-3);
+	--accent: var(--hover);
+	--accent-foreground: var(--text);
+	--destructive: var(--bad);
+	--border: var(--line);
+	--input: var(--line-strong);
+	--ring: var(--text);
+	--sidebar: var(--sunken);
+	--sidebar-foreground: var(--text);
+	--sidebar-border: var(--line);
+	--ui-accent: var(--accent-default);
+	--ui-accent-foreground: #000000;
+	--ui-accent-ink: #15161a;
+	--ui-accent-soft: color-mix(in srgb, var(--accent-default) 9%, var(--background));
 	/* Purple of the conversation (Telefon T2, concept 3.10): waveform and capsule symbol, never an error or a button. */
 	--call: oklch(0.5 0.2 300);
-	--success: oklch(0.52 0.13 150);
-	--success-soft: oklch(0.96 0.04 150);
-	--warning: oklch(0.55 0.13 70);
-	/* Warning text on light surfaces: --warning itself reaches only about 3.7:1 on the soft warning background (WCAG 1.4.3 needs 4.5:1). */
-	--warning-ink: oklch(0.46 0.12 65);
-	--warning-soft: oklch(0.97 0.05 85);
+	--success: var(--ok);
+	--success-soft: color-mix(in srgb, var(--ok) 10%, var(--raised));
+	--warning: var(--warn);
+	/* Warning text: the token reads at 4.5:1 on every surface, so ink and warning are one colour (tests/design-tokens.test.ts). */
+	--warning-ink: var(--warn);
+	--warning-soft: color-mix(in srgb, var(--warn) 10%, var(--raised));
 	/* Cost parts (page Kosteneffizienz): fixed categorical order, checked for colour vision deficiencies on both surfaces. */
 	--cost-input: #257de0;
 	--cost-cache-write: #f47230;
 	--cost-cache-read: #00b894;
 	--cost-output: #f2a600;
-	--shadow-card: 0 1px 2px oklch(0 0 0 / 5%);
-	--shadow-pop: 0 12px 40px oklch(0 0 0 / 14%);
 	color-scheme: light;
 }
 
 .dark {
-	--background: oklch(0.141 0.005 285.823);
-	--foreground: oklch(0.985 0 0);
-	--card: oklch(0.18 0.006 285.885);
-	--card-foreground: oklch(0.985 0 0);
-	--popover: oklch(0.21 0.006 285.885);
-	--popover-foreground: oklch(0.985 0 0);
-	--primary: oklch(0.92 0.004 286.32);
-	--primary-foreground: oklch(0.21 0.006 285.885);
-	--secondary: oklch(0.274 0.006 286.033);
-	--secondary-foreground: oklch(0.985 0 0);
-	--muted: oklch(0.255 0.006 286.033);
-	--muted-foreground: oklch(0.72 0.015 286.067);
-	--accent: oklch(0.274 0.006 286.033);
-	--accent-foreground: oklch(0.985 0 0);
-	--destructive: oklch(0.704 0.191 22.216);
-	--border: oklch(1 0 0 / 10%);
-	--input: oklch(1 0 0 / 16%);
-	--ring: oklch(0.65 0.17 262);
-	--sidebar: oklch(0.17 0.006 285.885);
-	--sidebar-foreground: oklch(0.985 0 0);
-	--sidebar-border: oklch(1 0 0 / 10%);
-	--ui-accent: oklch(0.62 0.19 262);
-	--ui-accent-foreground: oklch(0.141 0.005 285.823);
-	--ui-accent-ink: oklch(0.75 0.14 262);
-	--ui-accent-soft: oklch(0.27 0.06 262);
+	--ring: var(--text);
+	--ui-accent: var(--accent-default);
+	--ui-accent-foreground: #000000;
+	--ui-accent-ink: #ff7931;
+	--ui-accent-soft: color-mix(in srgb, var(--accent-default) 18%, var(--background));
 	--call: oklch(0.74 0.15 300);
-	--success: oklch(0.75 0.15 150);
-	--success-soft: oklch(0.27 0.05 150);
-	--warning: oklch(0.8 0.14 80);
-	--warning-ink: var(--warning);
-	--warning-soft: oklch(0.29 0.05 80);
 	--cost-input: #338ced;
 	--cost-cache-write: #e76624;
 	--cost-cache-read: #00a888;
 	--cost-output: #d28e05;
-	--shadow-card: 0 1px 2px oklch(0 0 0 / 30%);
-	--shadow-pop: 0 12px 40px oklch(0 0 0 / 50%);
 	color-scheme: dark;
 }
 
+/* Round dots at weight 800. Size and line height stay with the caller. */
+@utility type-dot {
+	font-family: var(--font-dot);
+	font-weight: 800;
+	font-variation-settings: 'ROND' 100;
+	letter-spacing: -0.06em;
+}
+
 @theme inline {
-	--font-sans: 'Inter Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+	--font-sans: 'Geist Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+	--font-mono: 'Geist Mono Variable', ui-monospace, SFMono-Regular, Menlo, monospace;
 	--breakpoint-menu: 768px;
 	--color-background: var(--background);
+	--color-signal: var(--signal);
+	--color-signal-ink: var(--signal-ink);
+	--color-alert: var(--alert);
+	--color-success-fill: var(--ok-fill);
+	--color-well: var(--well);
+	--color-screen-ink: var(--screen-ink);
+	--color-screen-dot: var(--screen-dot);
+	--color-screen-ink-2: var(--screen-ink-2);
+	--color-dot-off: var(--dot-off);
+	--color-tick-on: var(--tick-on);
+	--color-canvas: var(--canvas);
+	--color-sunken: var(--sunken);
+	--color-text-2: var(--text-2);
 	--color-foreground: var(--foreground);
 	--color-card: var(--card);
 	--color-card-foreground: var(--card-foreground);
@@ -134,8 +135,11 @@ html {
 	--color-success: var(--success);
 	--color-success-soft: var(--success-soft);
 	--color-warning: var(--warning);
+	--color-conflict: var(--conflict-text);
 	--color-warning-ink: var(--warning-ink);
 	--color-warning-soft: var(--warning-soft);
+	/* Every small label with text (badge, count, chip), also inside keys: square-cornered, never a pill. */
+	--radius-tag: 0.5rem;
 	--radius-sm: calc(var(--radius) * 0.6);
 	--radius-md: calc(var(--radius) * 0.8);
 	--radius-lg: var(--radius);
@@ -171,6 +175,7 @@ html {
 	h2,
 	h3 {
 		text-wrap: balance;
+		letter-spacing: -0.02em;
 	}
 	:focus-visible {
 		outline: 2px solid var(--ring);
@@ -183,6 +188,67 @@ html {
 	[data-tabular] {
 		font-variant-numeric: tabular-nums;
 	}
+}
+
+/* v2 surfaces: moulded module, recessed well and dark dot screen. */
+@utility surface-module {
+	background: linear-gradient(180deg, var(--module-top), var(--module-bottom)) var(--raised);
+	box-shadow: var(--edge), var(--card-rest);
+}
+@utility surface-well {
+	background: var(--well);
+	box-shadow: var(--well-shadow);
+}
+@utility surface-screen {
+	background: linear-gradient(170deg, var(--screen-top), var(--screen-bottom) 45%);
+	box-shadow: inset 0 2px 10px var(--screen-bottom), 0 0 0 5px var(--well);
+	color: var(--screen-ink);
+	/* The glass is dark in every design, so marks and red writing on it take the values made for black. */
+	--alert: var(--alert-screen);
+	--ok-fill: var(--ok-screen);
+	--success: var(--ok-screen);
+	--destructive: var(--bad-screen);
+}
+/* Colour and picture apart: the colour is what contrast checks and forced colours see, `bg-*` utilities stay free to set it. */
+@utility surface-screen-small {
+	background: linear-gradient(170deg, var(--screen-top), var(--screen-bottom) 50%);
+	box-shadow: inset 0 2px 8px var(--screen-bottom);
+	color: var(--screen-ink);
+}
+/* The card in the air while it is moved (catalog: "beim Verschieben"). */
+@utility card-dragging {
+	transform: rotate(-2deg) translateY(-5px);
+	box-shadow: var(--edge), 0 26px 34px -14px var(--drop);
+}
+/* Stripes over a module: the card is being checked. */
+@utility surface-hatched {
+	background:
+		repeating-linear-gradient(135deg, color-mix(in srgb, var(--foreground) 6%, transparent) 0 1.5px, transparent 1.5px 7px),
+		linear-gradient(180deg, var(--module-top), var(--module-bottom)) var(--raised);
+}
+@utility surface-key {
+	background-color: var(--key-bottom);
+	background-image: linear-gradient(180deg, var(--key-top), var(--key-bottom));
+}
+
+/* A list that scrolls inside its box fades out at the lower edge instead of being cut. */
+@utility scroll-fade {
+	mask-image: linear-gradient(to top, transparent, #000 1rem);
+}
+
+/* Dotted rule above a row, in the colour of the text around it (module or dark screen). */
+@utility rule-dotted {
+	background: radial-gradient(circle, color-mix(in srgb, currentColor 35%, transparent) 0.9px, transparent 1.1px) 0 0 / 5px 2px repeat-x;
+}
+
+/* Small section label above a list or a group of fields (12 px is the smallest text anywhere). */
+@utility label-mono {
+	font-family: var(--font-mono);
+	font-size: 0.75rem;
+	line-height: 1rem;
+	font-weight: 500;
+	letter-spacing: 0.04em;
+	color: var(--muted-foreground);
 }
 
 /*
@@ -265,33 +331,12 @@ input[data-slot='checkbox']:checked {
 	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 8.5l3 3 6-7'/%3E%3C/svg%3E");
 }
 
-/*
- * Glow ("Leuchteffekt"): <html data-glow="off|subtle|medium|strong">. --glow-color is set by lib/theme.svelte.ts from the accent.
- * Halos only decorate primary actions, the active navigation entry and keyboard focus; they never change text colours.
- */
-:root {
-	--glow-color: var(--ui-accent);
-	--glow-r: 0px;
-	--glow-a: 0%;
-}
-:root[data-glow='subtle'] {
-	--glow-r: 10px;
-	--glow-a: 24%;
-}
-:root[data-glow='medium'] {
-	--glow-r: 16px;
-	--glow-a: 38%;
-}
-:root[data-glow='strong'] {
-	--glow-r: 22px;
-	--glow-a: 50%;
-}
-:root:not([data-glow='off']) .glow-accent {
-	box-shadow: 0 0 var(--glow-r) color-mix(in srgb, var(--glow-color) var(--glow-a), transparent);
-}
-:root:not([data-glow='off']) :focus-visible {
-	outline-color: var(--glow-color);
-	box-shadow: 0 0 calc(var(--glow-r) * 0.8) color-mix(in srgb, var(--glow-color) var(--glow-a), transparent);
+/* Keys carry shadows that swallow a ring: a strong outline in the text colour (element catalog). */
+.tactile:not(.talk-key):focus-visible,
+.tactile-flat:focus-visible,
+.tactile:not(input, .talk-key)[data-state='focus'] {
+	outline: 3px solid var(--text);
+	outline-offset: 3px;
 }
 
 /* Reduced transparency: in-app switch (data-transparency) or the system setting; blurred surfaces become opaque. */
@@ -327,18 +372,145 @@ input[data-slot='checkbox']:checked {
 	}
 }
 
-/* Active sidebar entry in dark: the soft accent fill barely stands out there, so it is filled stronger and marked at its edge. */
-.dark .nav-row[aria-current='page'] {
-	position: relative;
-	background: color-mix(in srgb, var(--ui-accent) 40%, var(--sidebar));
-	color: var(--foreground);
+/*
+ * Floating navigation (card 2BBC71DF): rail and side panel as solid device bodies, so nothing shines through and there is
+ * no difference with reduced transparency. Inside them hover, quiet text and the current entry use the device surfaces.
+ */
+.device {
+	--accent: var(--device-hover);
+	--muted-foreground: var(--text-2);
+	background: linear-gradient(180deg, var(--device-top), var(--device-bottom)) var(--device-bottom);
+	box-shadow: var(--device-edge);
+	border-radius: 1.625rem;
+}
+.device-well {
+	--accent: var(--device-well-hover);
+	background: var(--device-well);
+	box-shadow: var(--device-well-shadow);
+	border-radius: 0.875rem;
+}
+/* Movement and shadow of the keys come from the shared motion block (`tactile`). */
+.device-key {
+	background: var(--device-key);
+}
+.device-key:not([aria-current='page']):hover {
+	background: var(--device-key-hover);
+}
+/* An outline, not a ring: the key and well shadows would swallow a box-shadow ring. */
+.device button:focus-visible,
+.device a:focus-visible {
+	outline: 2px solid var(--text);
+	outline-offset: 2px;
+}
+/* The talk key is a round push button in a fixed orange (components/ui/talk-key); it moves like every key (`tactile`). */
+.talk-cap {
+	background: radial-gradient(circle at 50% 30%, var(--talk-top), var(--talk-bottom) 75%);
+	color: var(--talk-ink);
+	box-shadow: inset 0 1px 0 rgb(255 255 255 / 50%), 0 3px 0 var(--talk-rim), 0 8px 14px -2px rgb(0 0 0 / 45%);
+}
+@media (hover: hover) {
+	.talk-key:hover:not(:disabled) .talk-cap {
+		--h: 6px;
+		filter: brightness(1.08);
+	}
+}
+.talk-key[data-state='hover'] .talk-cap {
+	--h: 6px;
+	filter: brightness(1.08);
+}
+.talk-key:active:not(:disabled) .talk-cap,
+.talk-key[data-state='pressed'] .talk-cap {
+	--h: 1px;
+	box-shadow: inset 0 1px 0 rgb(255 255 255 / 50%), 0 1px 0 var(--talk-rim);
+}
+.talk-key:focus-visible .talk-cap,
+.talk-key[data-state='focus'] .talk-cap {
+	outline: 2px solid var(--text);
+	outline-offset: 3px;
+}
+.talk-key:disabled .talk-cap {
+	filter: grayscale(1) opacity(0.6);
+}
+/* The current entry is a raised key, symbol and word in text colour (orange belongs to the talk key alone). */
+.device .nav-row[aria-current='page'] {
+	background: var(--device-key);
+	box-shadow: var(--device-key-shadow);
 	font-weight: 600;
 }
-.dark .nav-row[aria-current='page']::before {
+.dark .device .nav-row[aria-current='page'] {
+	background: var(--device-current);
+}
+
+/*
+ * The page sits on a raised body beside rail and side panel (draft "Punkte und Gerät"); on the phone the screen itself is
+ * that body. A page marked `data-fill` (the board) takes exactly the window: its columns scroll, not the page.
+ */
+.page-column {
+	--shell-gap: 0.5rem;
+}
+@media (width >= 80rem) {
+	.page-column {
+		--shell-gap: 1rem;
+	}
+}
+@media (width < 768px) {
+	html {
+		background: var(--device-bottom);
+	}
+	body {
+		background: linear-gradient(180deg, var(--device-top), var(--device-bottom));
+	}
+}
+@media (width >= 768px) {
+	body {
+		background: var(--canvas);
+	}
+	.page-column {
+		padding-block: var(--shell-gap);
+	}
+	.page-body {
+		background: linear-gradient(180deg, var(--device-top), var(--device-bottom)) var(--device-bottom);
+		box-shadow: var(--device-edge);
+		border-radius: 1.625rem;
+	}
+}
+/* Beside the page the assistant is a body of its own. */
+@media (width >= 64rem) {
+	.assistant-panel {
+		background: linear-gradient(180deg, var(--device-top), var(--device-bottom)) var(--device-bottom);
+		box-shadow: var(--device-edge);
+		border-radius: 1.625rem;
+	}
+}
+@media (width >= 768px) and (height >= 560px) {
+	.page-column:has([data-fill]) {
+		height: 100dvh;
+	}
+	/* Nothing scrolls here but the columns: no strip kept free for a scrollbar. */
+	html:has(.page-column [data-fill]) {
+		scrollbar-gutter: auto;
+	}
+}
+
+/* Phone: strip and bar float as nearly solid glass, so no text shines through; the page fades out behind them. */
+.dock-glass {
+	background: var(--dock-glass);
+	box-shadow: var(--dock-edge);
+}
+.phone-dock::before {
 	content: '';
 	position: absolute;
-	inset: 6px auto 6px 0;
-	width: 3px;
-	border-radius: 9999px;
-	background: var(--ui-accent-ink);
+	inset: -1.625rem -1.125rem calc(-0.75rem - var(--safe-bottom));
+	background: linear-gradient(transparent, var(--device-bottom) 1.625rem);
+	pointer-events: none;
+}
+.phone-dock > * {
+	position: relative;
+}
+
+/* Phone: on a low screen (landscape) the bar is one row (components/PhoneDock.svelte) and needs less room. */
+@media (max-height: 560px) {
+	:root {
+		--dock-extra: 1rem;
+	}
 }

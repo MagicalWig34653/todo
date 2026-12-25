@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
 	import { onMount, tick, untrack } from 'svelte';
 	import { ui } from '#lib/ui.svelte.js';
 	import { api, ApiError, type OAuthGrant, type Project } from '#lib/api.js';
@@ -52,6 +53,7 @@
 	import OAuthGrants from '../OAuthGrants.svelte';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
+	import { Switch } from '#lib/components/ui/switch/index.js';
 	import Explainer from '../app/Explainer.svelte';
 
 	/**
@@ -428,8 +430,8 @@
 
 	/** Whether the row of a connection is on screen (a revoked or vanished one is not). */
 	const rowOfExists = (id: string) => mandates.some((m) => same(m.grantID, id)) || eligible.some((g) => same(g.id, id));
-	const card = 'bg-card flex flex-col gap-3 rounded-xl border p-4 shadow-card sm:p-5';
-	const heading = 'text-base font-semibold';
+	const card = 'surface-module flex flex-col gap-3 rounded-2xl p-4 sm:p-5';
+	const heading = 'label-mono';
 	const muted = 'text-muted-foreground text-sm';
 </script>
 
@@ -444,12 +446,10 @@
 				{#if orphan}<h4 class="min-w-0 font-semibold break-words" data-testid="bm-grant-name">{name}</h4>{/if}
 				<div class="flex flex-wrap items-center gap-x-3 gap-y-1">
 					{#if st === 'active' || (can && st !== 'recoverable')}
-						<button type="button" role="switch" aria-checked={st === 'active'} aria-label={t('brainMandate.switch', { name })} class="group inline-flex min-h-11 items-center gap-2 rounded-lg font-medium disabled:opacity-50 sm:min-h-8" disabled={busy} onclick={() => (st === 'active' ? askRevoke(grant) : same(grantID, grant) ? cancelForm() : edit(grant))} data-testid="bm-switch">
-							<span class="border-input bg-muted group-aria-checked:bg-ui-accent group-aria-checked:border-ui-accent relative h-6 w-10 shrink-0 rounded-full border transition-colors" aria-hidden="true">
-								<span class="bg-muted-foreground group-aria-checked:bg-ui-accent-foreground absolute top-0.5 left-0.5 size-[1.125rem] rounded-full transition-transform group-aria-checked:translate-x-4"></span>
-							</span>
+						<label class="flex min-h-11 cursor-pointer items-center gap-2 px-1.5 font-medium sm:min-h-8">
+							<Switch checked={st === 'active'} aria-checked={st === 'active'} aria-label={t('brainMandate.switch', { name })} disabled={busy} onclick={(e: MouseEvent) => { e.preventDefault(); if (st === 'active') askRevoke(grant); else if (same(grantID, grant)) cancelForm(); else edit(grant); }} data-testid="bm-switch" />
 							{t('brainMandate.switch.label')}
-						</button>
+						</label>
 					{:else}
 						<span class="font-medium">{t('brainMandate.switch.label')}</span>
 					{/if}
@@ -478,7 +478,7 @@
 							{/if}
 					{#if st === 'active'}
 						<label class="flex min-h-11 items-start gap-3 sm:min-h-0" data-testid="bm-auto">
-							<input type="checkbox" class="mt-1 size-5 shrink-0 sm:size-4" checked={m?.autoIncludeNewProjects === true} disabled={busy} onchange={() => m && toggleAuto(m)} aria-describedby="bm-auto-hint-{id}" data-testid="bm-auto-switch" />
+							<Switch class="mt-0.5" checked={m?.autoIncludeNewProjects === true} disabled={busy} onchange={() => m && toggleAuto(m)} aria-describedby="bm-auto-hint-{id}" data-testid="bm-auto-switch" />
 							<span class="min-w-0">
 								<span class="block font-medium">{t('brainMandate.auto.label')}</span>
 								<span class="text-muted-foreground block text-xs break-words" id="bm-auto-hint-{id}">{m?.autoIncludeNewProjects ? t('brainMandate.auto.on') : t('brainMandate.auto.off')}</span>
@@ -487,7 +487,7 @@
 					{/if}
 					{#if st === 'active'}
 						<label class="flex min-h-11 items-start gap-3 sm:min-h-0" data-testid="bm-deletions">
-							<input type="checkbox" class="mt-1 size-5 shrink-0 sm:size-4" checked={m?.allowDeletionRequests === true} disabled={busy} onchange={() => m && toggleDeletions(m)} aria-label={t('brainMandate.deletions.aria', { name })} aria-describedby="bm-deletions-hint-{id}" data-testid="bm-deletions-switch" />
+							<Switch class="mt-0.5" checked={m?.allowDeletionRequests === true} disabled={busy} onchange={() => m && toggleDeletions(m)} aria-label={t('brainMandate.deletions.aria', { name })} aria-describedby="bm-deletions-hint-{id}" data-testid="bm-deletions-switch" />
 							<span class="min-w-0">
 								<span class="block font-medium">{t('brainMandate.deletions.label')}</span>
 								<span class="text-muted-foreground block text-xs break-words" id="bm-deletions-hint-{id}">{m?.allowDeletionRequests ? t('brainMandate.deletions.on') : t('brainMandate.deletions.off')}</span>
@@ -530,7 +530,7 @@
 						</div>
 					</details>
 					{#if revokeFor === id}
-								<div class="border-destructive/40 bg-destructive/5 flex flex-col gap-2 rounded-lg border p-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/50" role="alertdialog" aria-labelledby="bm-revoke-title-{m.grantID}" tabindex="-1" onkeydown={(e) => onEscape(e, () => cancelRevoke(m.grantID))} data-testid="bm-revoke-confirm">
+								<div class="bg-destructive/10 flex flex-col gap-2 rounded-xl p-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/50" role="alertdialog" aria-labelledby="bm-revoke-title-{m.grantID}" tabindex="-1" onkeydown={(e) => onEscape(e, () => cancelRevoke(m.grantID))} data-testid="bm-revoke-confirm">
 									<p id="bm-revoke-title-{m.grantID}" class="font-semibold">{t('brainMandate.revoke.title', { name })}</p>
 									<p>{t('brainMandate.revoke.text')}</p>
 									<div class="flex flex-wrap gap-2">
@@ -546,7 +546,7 @@
 				{/if}
 			</div>
 			{#if same(grantID, grant)}
-				<div class="bg-muted/30 flex flex-col gap-3 rounded-lg border p-3" data-testid="bm-form-card">
+				<div class="surface-module flex flex-col gap-3 rounded-xl p-3" data-testid="bm-form-card">
 					<h4 class="font-semibold outline-none" tabindex="-1" bind:this={formHeading} data-testid="bm-form-title">{changing ? t('brainMandate.form.titleChange', { name: chosenName }) : t('brainMandate.form.titleGrant')}</h4>
 					<div data-testid="bm-intro">
 						<Explainer class="text-foreground" text="{t('brainMandate.intro.lead')} {t('brainMandate.intro.allows', { name: auth.user?.displayName ?? '…' })} {t('brainMandate.intro.limits')}" />
@@ -555,7 +555,7 @@
 					<form class="flex flex-col gap-4" onsubmit={submit} data-testid="bm-form" novalidate>
 				{#if !changing}
 					<label class="flex min-h-11 items-start gap-3 sm:min-h-0" data-testid="bm-form-auto">
-						<input type="checkbox" class="mt-1 size-5 shrink-0 sm:size-4" bind:checked={autoNew} disabled={busy} aria-describedby="bm-form-auto-hint" data-testid="bm-form-auto-switch" />
+						<Checkbox class="mt-1 size-5 sm:size-4" bind:checked={autoNew} disabled={busy} aria-describedby="bm-form-auto-hint" data-testid="bm-form-auto-switch" />
 						<span class="min-w-0">
 							<span class="block font-medium">{t('brainMandate.auto.label')}</span>
 							<span class="text-muted-foreground block text-xs break-words" id="bm-form-auto-hint">{autoNew ? t('brainMandate.auto.on') : t('brainMandate.auto.off')}</span>
@@ -572,16 +572,16 @@
 				</div>
 
 				{#if confirming && diff && chosenMandate}
-					<div class="border-warning/50 bg-warning-soft/60 flex flex-col gap-3 rounded-lg border p-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/50" role="alertdialog" aria-labelledby="bm-confirm-title" tabindex="-1" bind:this={confirmBox} onkeydown={(e) => onEscape(e, cancelConfirm)} data-testid="bm-confirm">
+					<div class="bg-warning-soft flex flex-col gap-3 rounded-xl p-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/50" role="alertdialog" aria-labelledby="bm-confirm-title" tabindex="-1" bind:this={confirmBox} onkeydown={(e) => onEscape(e, cancelConfirm)} data-testid="bm-confirm">
 						<h4 id="bm-confirm-title" class="font-semibold">{t('brainMandate.confirm.titleScope', { name: chosenName })}</h4>
 						<div class="grid gap-2 sm:grid-cols-2">
-							<div class="bg-card rounded-lg border p-3" data-testid="bm-diff-before">
-								<p class="text-muted-foreground text-xs font-semibold uppercase">{t('brainMandate.confirm.before')}</p>
+							<div class="surface-module rounded-xl p-3" data-testid="bm-diff-before">
+								<p class="label-mono">{t('brainMandate.confirm.before')}</p>
 								<p class="font-medium break-words">{t(chosenMandate.projectIDs.length === 1 ? 'brainMandate.confirm.lineOne' : 'brainMandate.confirm.lineMany', { name: chosenName, count: chosenMandate.projectIDs.length })}</p>
 								<p class="text-muted-foreground mt-1 text-xs break-words">{listOf(chosenMandate.projectIDs)}</p>
 							</div>
-							<div class="bg-card rounded-lg border p-3" data-testid="bm-diff-after">
-								<p class="text-muted-foreground text-xs font-semibold uppercase">{t('brainMandate.confirm.after')}</p>
+							<div class="surface-module rounded-xl p-3" data-testid="bm-diff-after">
+								<p class="label-mono">{t('brainMandate.confirm.after')}</p>
 								<p class="font-medium break-words">{t(next.projectIDs.length === 1 ? 'brainMandate.confirm.lineOne' : 'brainMandate.confirm.lineMany', { name: chosenName, count: next.projectIDs.length })}</p>
 								<p class="text-muted-foreground mt-1 text-xs break-words">{listOf(next.projectIDs)}</p>
 							</div>
@@ -638,7 +638,7 @@
 <div class="flex max-w-3xl flex-col gap-4" data-testid="brain-mandate" bind:this={rootEl}>
 	<p class="text-sm">
 		{t('settings.connected.hint')}
-		<a href="/settings/mcp" class="text-ui-accent-ink underline underline-offset-2" onclick={(e) => { e.preventDefault(); onopen('mcp'); }}>{t('settings.connected.setup')}</a>
+		<a href="/settings/mcp" class="text-foreground underline underline-offset-2" onclick={(e) => { e.preventDefault(); onopen('mcp'); }}>{t('settings.connected.setup')}</a>
 	</p>
 
 	<div role="status" aria-live="polite" class="sr-only" data-testid="bm-message">{message}</div>
@@ -686,7 +686,7 @@
 							{@const confirmedKey = auditConfirmedKey(a)}
 							{@const twin = auditTwinLabel(a, audit)}
 							{@const undoKey = auditUndoLabelKey(a)}
-							<li class="flex flex-col gap-1 rounded-lg border p-3 text-sm" data-testid="bm-audit-item" data-kind={a.kind}>
+							<li class="surface-well flex flex-col gap-1 rounded-xl p-3 text-sm" data-testid="bm-audit-item" data-kind={a.kind}>
 								<div class="flex flex-wrap items-center gap-x-2 gap-y-0.5">
 									<strong>{t(auditKindKey(a.kind))}</strong>
 									<span class="text-muted-foreground text-xs">{formatWhen(a.createdAt)}</span>
@@ -705,13 +705,13 @@
 								{#if a.note}<p class="text-muted-foreground text-xs break-words whitespace-pre-wrap"><span class="font-medium">{t('brainMandate.audit.note')}:</span> {a.note}</p>{/if}
 								{#if a.taskID}
 									{@const taskID = a.taskID}
-									<a class="text-ui-accent-ink w-fit text-xs underline underline-offset-2" href="?card={auditCardParam(taskID)}" aria-label={t('brainMandate.audit.cardLabel', { kind: t(auditKindKey(a.kind)), project: projectName(a.projectID) })} onclick={(ev) => openCard(ev, taskID)} data-testid="bm-audit-card">{t('brainMandate.audit.card')}</a>
+									<a class="text-foreground w-fit text-xs underline underline-offset-2" href="?card={auditCardParam(taskID)}" aria-label={t('brainMandate.audit.cardLabel', { kind: t(auditKindKey(a.kind)), project: projectName(a.projectID) })} onclick={(ev) => openCard(ev, taskID)} data-testid="bm-audit-card">{t('brainMandate.audit.card')}</a>
 								{/if}
 								{#if a.undoneAt}
 									<p class="text-muted-foreground text-xs font-medium" data-testid="bm-audit-undone">{t('brainMandate.audit.undoneAt', { when: formatWhen(a.undoneAt) })}</p>
 								{:else if undoKey && undoAsk === a.id}
 									{@const ask = undoConfirmKey(a.kind)}
-									<div class="border-destructive/40 flex flex-col gap-2 rounded-lg border px-3 py-2" role="group" aria-labelledby="bm-undo-ask-{a.id}" data-testid="bm-audit-undo-confirm">
+									<div class="surface-module flex flex-col gap-2 rounded-xl px-3 py-2" role="group" aria-labelledby="bm-undo-ask-{a.id}" data-testid="bm-audit-undo-confirm">
 										<p class="text-sm" id="bm-undo-ask-{a.id}">{ask ? t(ask, { name: auditTargetName(a, () => nameOfGrant(a.subjectID)) }) : ''}</p>
 										<span class="flex flex-wrap gap-2">
 											<Button size="sm" variant="destructive" type="button" class="min-h-11 sm:min-h-8" disabled={undoBusy !== null} onclick={() => undoEntry(a)} data-testid="bm-audit-undo-yes">{t('brainMandate.undo.created.yes')}</Button>

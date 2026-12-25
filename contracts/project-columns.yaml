@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Todolino – Projektspalten und Board
-  version: 1.0.0
+  version: 1.1.0
   description: 'Jedes Projekt hat eigene, frei benennbare Board-Spalten (ADR 0011). Projekte sind unbegrenzt; Spalten
     gehören genau einem Projekt und werden nicht an Unterprojekte vererbt. Ohne eigene Spalten liefert das Board
     virtuelle Statusspalten (mode "status"). Lesen: Rolle read; Spalten ändern und Aufgaben verschieben: Rolle edit.
@@ -91,6 +91,12 @@ paths:
     get:
       operationId: getProjectBoard
       summary: Board eines Projekts (Spalten mit geordneten Aufgaben)
+      description: '1.1.0 (Karte 0192C7E4, additiv): compact=true liefert description leer (mit excerpt=true deren erste 200 Zeichen); doneLimit=N lässt je Liste nur die
+        N zuletzt geänderten erledigten Aufgaben stehen, die Gesamtzahl steht in columns[].doneTotal bzw. unassignedDoneTotal.'
+      parameters:
+      - {name: compact, in: query, required: false, schema: {type: boolean}}
+      - {name: excerpt, in: query, required: false, schema: {type: boolean}}
+      - {name: doneLimit, in: query, required: false, schema: {type: integer, minimum: 0, maximum: 500}}
       responses:
         '200': {description: Erfolgreich, content: {application/json: {schema: {$ref: '#/components/schemas/BoardResponse'}}}}
         '404': {description: Projekt fehlt oder unsichtbar}

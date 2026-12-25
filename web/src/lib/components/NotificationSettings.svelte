@@ -57,9 +57,9 @@
 	const summary = $derived(result ? summarizeTest(result) : null);
 </script>
 
-<div class="bg-card flex flex-col gap-4 rounded-xl border p-4 shadow-card sm:p-5" data-testid="notify-settings">
+<div class="surface-module flex flex-col gap-4 rounded-2xl p-4 sm:p-5" data-testid="notify-settings">
 	<div>
-		{#if !headed?.().includes(t('notify.title'))}<h3 class="text-base font-semibold">{t('notify.title')}</h3>{/if}
+		{#if !headed?.().includes(t('notify.title'))}<h3 class="label-mono">{t('notify.title')}</h3>{/if}
 		<p class="text-muted-foreground text-xs not-first:mt-1">{t('notify.intro')}</p>
 	</div>
 
@@ -71,13 +71,13 @@
 	{#if info}<p class="text-sm" role="status" data-testid="notify-info">{info}</p>{/if}
 
 	<section class="flex flex-col gap-2" aria-labelledby="notify-devices-h">
-		<h4 id="notify-devices-h" class="text-sm font-medium">{t('notify.devices')}</h4>
+		<h4 id="notify-devices-h" class="label-mono">{t('notify.devices')}</h4>
 		{#if devices.length === 0}
 			<p class="text-muted-foreground text-sm" data-testid="notify-no-devices">{t('notify.devices.empty')}</p>
 		{/if}
 		<ul class="flex flex-col gap-2">
 			{#each devices as d (d.id)}
-				<li class="rounded-lg border p-2.5 text-sm" data-testid="notify-device">
+				<li class="surface-well rounded-xl p-3 text-sm" data-testid="notify-device">
 					<div class="flex flex-wrap items-center gap-2">
 						<span class="flex-1">
 							<strong>{deviceName(d)}</strong>
@@ -99,7 +99,7 @@
 	</section>
 
 	<fieldset class="flex flex-col gap-2">
-		<legend class="mb-1 text-sm font-medium">{t('notify.prefs')}</legend>
+		<legend class="label-mono mb-1">{t('notify.prefs')}</legend>
 		{#each PUSH_CATEGORIES as key (key)}
 			{@const hint = key === 'deploy_reminder'}
 			<!-- The reminder only comes with the notices about approvals: indented under them, with a line that says so. -->
@@ -120,7 +120,7 @@
 
 	<div class="flex flex-col gap-2">
 		<div class="flex flex-wrap items-center gap-3">
-			<Button size="lg" variant="outline" disabled={testing || serverEnabled === false} onclick={sendTest} data-testid="push-test">
+			<Button size="lg" variant="outline" class="h-auto min-h-11 max-w-full whitespace-normal" disabled={testing || serverEnabled === false} onclick={sendTest} data-testid="push-test">
 				{testing ? t('notify.test.busy') : t('notify.test')}
 			</Button>
 			<span class="text-muted-foreground text-xs">{t('notify.test.hint')}</span>

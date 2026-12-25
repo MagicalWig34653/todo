@@ -142,7 +142,7 @@ for (const scheme of ['light', 'dark'] as const) {
 	});
 }
 
-test('phone: the "+" in the header opens the same draft', async () => {
+test('phone: the "+" in the bottom bar opens the same draft', async () => {
 	await page.emulateMedia({ colorScheme: 'light' });
 	await page.setViewportSize({ width: 390, height: 844 });
 	await page.getByTestId('fab').click();
@@ -156,9 +156,7 @@ test('phone: the "+" in the header opens the same draft', async () => {
 test('quick add stays: Enter in the list creates a task, `q` still opens the quick-add dialog', async () => {
 	await page.goto('/');
 	await openProject();
-	await page.getByTestId('display-menu').click();
-	await page.getByRole('dialog', { name: 'Anzeige' }).getByRole('button', { name: 'Liste' }).click();
-	await page.keyboard.press('Escape');
+	await page.getByTestId('view-switch').getByRole('button', { name: 'Liste', exact: true }).click();
 	const row = page.getByRole('textbox', { name: 'Aufgabe hinzufügen in In Arbeit' });
 	await row.fill('Schnell per Enter');
 	await row.press('Enter');

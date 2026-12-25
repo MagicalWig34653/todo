@@ -18,7 +18,8 @@ enum DeployPublishLimits {
 struct DeployPublishRequest: Decodable {
     /// Manifest of the caller; without it the repository is read from GitHub at `baseCommit`.
     var files: [DeployManifestEntry]?
-    /// Commit of the default branch; the new branch starts there. Needed with `files`, otherwise the default is the head.
+    /// Commit of the default branch the caller's repository state comes from (default: the head). The new branch starts at the last
+    /// uploaded state of the files when that is older, so nothing that was never uploaded is set back. Needed with `files`.
     var baseCommit: String?
     var paths: [String]?
     var maxBytes: Int?
@@ -137,6 +138,27 @@ extension DeployService {
         return changes
     }
 
+    /// The uploaded commits that count for these files (`serverPaths` nil = all files).
+    static func uploadedRefs(_ uploaded: (byPath: [String: String], latest: String?), serverPaths: Set<String>?) -> Set<String> {
+        guard let serverPaths else { return Set(uploaded.byPath.values).union(uploaded.latest.map { [$0] } ?? []) }
+        return Set(serverPaths.compactMap { uploaded.byPath[$0] ?? uploaded.latest })
+    }
+
+    /// Card E5A5DEC2: where the pull request starts. Never newer than what was uploaded: a server file that is merely older than
+    /// `main` would otherwise set the newer changes of `main` back. `upload` = the upload commit that decided it.
+    private func pullStart(wanted: String, uploaded: (byPath: [String: String], latest: String?), serverPaths: Set<String>?,
+                           branch: String, client: GitHubRepoClient) async throws -> (base: String, upload: String?) {
+        let refs = Self.uploadedRefs(uploaded, serverPaths: serverPaths)
+        var base = wanted, upload: String?
+        for ref in refs.sorted() where ref != base {
+            // An upload from another branch or repository says nothing about this default branch.
+            guard try await client.branch(branch, contains: ref) else { continue }
+            let older = try await client.mergeBase(ref, base)
+            if older != base { base = older; upload = older }
+        }
+        return (base, upload)
+    }
+
     func openPullRequest(_ id: UUID, request: DeployPublishRequest) async throws -> DeployPublishResult {
         let t = try await target(id, role: .edit)
         if let branch = request.branch, !GitHubBranch.isAllowed(branch) { throw Abort(.badRequest, reason: "deploy_branch_forbidden") }
@@ -165,17 +187,28 @@ extension DeployService {
             // In a public repository whatever the secret heuristic misses would be published at once.
             guard remote.isPrivate else { return refused("deploy_github_repository_public") }
             let baseBranch = remote.defaultBranch
-            let base: String
+            let compared: String
             if let wantedBase {
                 guard try await client.branch(baseBranch, contains: wantedBase) else { return refused("deploy_github_base_unknown") }
-                base = wantedBase
+                compared = wantedBase
             } else {
                 guard let head = try await client.head(ofBranch: baseBranch) else { return refused("deploy_github_branch_missing") }
-                base = head
+                compared = head
             }
+            let uploaded = try await DeployUploadService(app: app, user: user).uploadedCommits(id, endpoint: DeployUploadService.endpointDigest(t))
+            let chosen = sections.selection.map { Set($0.compactMap { rules.serverPath(forRepo: $0) }) }
+            let start = try await pullStart(wanted: compared, uploaded: uploaded, serverPaths: chosen, branch: baseBranch, client: client)
+            let base = start.base
             let rootTree = try await client.tree(ofCommit: base)
             let fromGitHub = manifest == nil
-            let repo: [String: DeployManifestEntry] = if let manifest { manifest } else { try await client.files(ofTree: rootTree) }
+            var repo: [String: DeployManifestEntry] = if let manifest { manifest } else { try await client.files(ofTree: rootTree) }
+            // Sections address the files of the compared commit, not those of the start.
+            if fromGitHub, !sections.blocks.isEmpty, compared != base {
+                let then = try await client.files(ofTree: try await client.tree(ofCommit: compared))
+                for serverPath in sections.blocks.keys {
+                    if let path = rules.repoPath(forServer: serverPath) { repo[path] = then[path] }
+                }
+            }
 
             let conn = try connection(t, address: try await connectAddress(t))
             let listed = try await app.deployTransport.list(conn)
@@ -204,7 +237,8 @@ extension DeployService {
                 }
             }
             let tree = try await client.createTree(base: rootTree, changes: changes)
-            let message = Self.quiet(Self.commitMessage(target: t.name, outcome: outcome))
+            let unrecorded = outcome.files.filter { $0.status == "changed" && uploaded.byPath[$0.serverPath] == nil }.map(\.path)
+            let message = Self.quiet(Self.commitMessage(target: t.name, outcome: outcome, uploaded: start.upload, unrecorded: unrecorded))
             let commit = try await client.createCommit(message: message, tree: tree, parent: base)
             let wanted = request.branch ?? Self.branchName(target: t.name)
             var branch: String?

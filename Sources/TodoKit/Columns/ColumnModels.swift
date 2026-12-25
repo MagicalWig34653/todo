@@ -14,6 +14,12 @@ final class ProjectColumn: Model, @unchecked Sendable {
     @Field(key: "position") var position: Int
     @Field(key: "version") var version: Int
     init() {}
+    var properties: [any AnyProperty] { [_id, _projectID, _name, _color, _isDone, _position, _version] }
+    func output(from output: any DatabaseOutput) throws {
+        try _id.output(from: output); try _projectID.output(from: output); try _name.output(from: output);
+        try _color.output(from: output); try _isDone.output(from: output); try _position.output(from: output);
+        try _version.output(from: output);
+    }
     init(projectID: UUID, name: String, color: String?, isDone: Bool, position: Int) {
         self.projectID = projectID; self.name = name; self.color = color; self.isDone = isDone
         self.position = position; self.version = 1
@@ -75,6 +81,8 @@ struct BoardColumn: Content {
     let position: Int
     let version: Int?
     let tasks: [TaskDTO]
+    /// Finished tasks of this list including the ones `doneLimit` left out; only with `doneLimit`.
+    var doneTotal: Int? = nil
 }
 
 struct BoardResponse: Content {
@@ -84,6 +92,8 @@ struct BoardResponse: Content {
     let columns: [BoardColumn]
     /// Tasks without a column (only in `columns` mode; empty in `status` mode).
     let unassigned: [TaskDTO]
+    /// Like `BoardColumn.doneTotal`, for the tasks without a column.
+    var unassignedDoneTotal: Int? = nil
 }
 
 struct CreateProjectColumns: AsyncMigration {

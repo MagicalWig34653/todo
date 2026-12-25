@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { prefetchTask } from '#lib/cardData.js';
 	import type { ComponentProps, Snippet } from 'svelte';
 	import { api, type Task, type TaskStatus } from '#lib/api.js';
 	import { type MessageKey, t } from '#lib/i18n/index.js';
@@ -9,6 +10,7 @@
 	import type { CardRef } from '#lib/cardRef.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
+	import { Status } from '#lib/components/ui/status/index.js';
 	import AssigneeChip from './AssigneeChip.svelte';
 	import TaskChips from './TaskChips.svelte';
 	import TaskMenu from './TaskMenu.svelte';
@@ -87,7 +89,8 @@
 </script>
 
 <li
-	class="group/row bg-card relative min-w-0 rounded-xl border p-3 shadow-card transition-colors hover:border-foreground/20"
+	{@attach prefetchTask(task.id)}
+	class="group/row surface-module relative min-w-0 rounded-xl border border-transparent p-3 transition-colors hover:border-foreground/20"
 	data-testid={testid}
 	oncontextmenu={(e) => { e.preventDefault(); menuOpen = true; }}
 	onpointerdown={pressStart}
@@ -95,15 +98,18 @@
 	onpointercancel={pressEnd}
 	onpointermove={(e) => { if (e.pointerType === 'touch' && (Math.abs(e.movementX) > 4 || Math.abs(e.movementY) > 4)) pressEnd(); }}
 >
-	<div class="flex items-start gap-2">
-		<Checkbox
-			class="mt-0.5 size-5"
-			checked={done}
-			disabled={busy || !canEdit}
-			title={canEdit ? undefined : needEdit}
-			aria-label={done ? t('tasks.reopen') : t('tasks.done')}
-			onchange={toggle}
-		/>
+	<div class="flex items-start gap-2 pointer-coarse:gap-3">
+		<!-- The mark stays 20 px; its label takes taps around it (the input lies above, so it is still hit itself). -->
+		<label class="hit-area relative mt-0.5 flex size-5 shrink-0">
+			<Checkbox
+				class="relative z-10 size-5"
+				checked={done}
+				disabled={busy || !canEdit}
+				title={canEdit ? undefined : needEdit}
+				aria-label={done ? t('tasks.reopen') : t('tasks.done')}
+				onchange={toggle}
+			/>
+		</label>
 		<div class="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">
 			<!-- Title and status belong together: the status follows the title, on the phone it sits under it. -->
 			<div class="flex min-w-0 flex-1 basis-40 flex-col sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-2">
@@ -114,10 +120,8 @@
 					onclick={(e) => { if (pressed) { pressed = false; e.preventDefault(); return; } openCard(); }}
 				>{task.title}</button>
 				{#if task.status === 'in_progress' || task.status === 'in_review'}
-					<!-- Plain text with a dot, not a chip: it tells what is going on and is no control (the status sits in "⋯"). -->
-					<span class={['inline-flex items-center gap-1.5 text-xs font-medium', task.status === 'in_review' ? 'text-warning' : 'text-ui-accent-ink']} data-testid="task-status">
-						<span class="size-1.5 rounded-full bg-current" aria-hidden="true"></span>{t(`status.${task.status}` as MessageKey)}
-					</span>
+					<!-- Traffic light with its word, as plain text: it is no control (the status sits in "⋯"). -->
+					<Status state={task.status === 'in_review' ? 'waiting' : 'progress'} plain class="self-start sm:self-auto" data-testid="task-status">{t(`status.${task.status}` as MessageKey)}</Status>
 				{/if}
 			</div>
 			<AssigneeChip {task} />

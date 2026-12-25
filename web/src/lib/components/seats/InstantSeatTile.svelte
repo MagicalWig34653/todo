@@ -4,13 +4,12 @@
 	import { cardDetail } from '#lib/cardDetail.svelte.js';
 	import { t } from '#lib/i18n/index.js';
 	import { type OwnSeat, pickableHits, instantErrorText, seatBlockedText, sinceText } from '#lib/seats.js';
+	import { Status } from '#lib/components/ui/status/index.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
+	import Ban from '@lucide/svelte/icons/ban';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import ProjectMark from '../now/ProjectMark.svelte';
-	import Ban from '@lucide/svelte/icons/ban';
-	import CircleCheck from '@lucide/svelte/icons/circle-check';
-	import Hourglass from '@lucide/svelte/icons/hourglass';
 
 	/**
 	 * The own instant seat while nothing runs on it (card 0812C8D9): hand a card to it by button and search, or take it back.
@@ -124,7 +123,7 @@
 
 <li
 	bind:this={box}
-	class={['flex min-w-0 flex-col gap-2 rounded-xl border p-3.5', blocked ? 'bg-warning-soft border-warning/40' : assignment ? 'bg-card shadow-card border-ui-accent/50' : 'bg-muted/40 border-dashed']}
+	class={['flex min-w-0 flex-col gap-2 rounded-2xl p-4', blocked || assignment ? 'surface-module' : 'surface-well']}
 	data-testid="seat-tile"
 	data-seat={seat.id}
 	data-state={assignment && !blocked ? 'assigned' : seat.state}
@@ -132,9 +131,13 @@
 >
 	<div class="flex min-w-0 items-center justify-between gap-2">
 		<svelte:element this={`h${level}`} class="min-w-0 text-base font-semibold" data-testid="seat-name">{t('seats.instant.name')}</svelte:element>
-		<Badge class={['shrink-0 text-[13px]', blocked ? 'bg-warning/15 text-warning-ink' : assignment ? 'bg-ui-accent-soft text-ui-accent-ink' : 'bg-muted text-muted-foreground']} data-testid="seat-state">
-			{#if blocked}<Ban aria-hidden="true" />{t('seats.state.blocked')}{:else if assignment}<Hourglass aria-hidden="true" />{t('seats.instant.assigned')}{:else}<CircleCheck aria-hidden="true" />{t('seats.state.free')}{/if}
-		</Badge>
+		{#if blocked}
+			<Badge variant="warning" class="shrink-0 text-[13px]" data-testid="seat-state"><Ban aria-hidden="true" />{t('seats.state.blocked')}</Badge>
+		{:else}
+			<Status state={assignment ? 'progress' : 'open'} class="shrink-0 text-[13px]" data-testid="seat-state">
+				{#if assignment}{t('seats.instant.assigned')}{:else}{t('seats.state.free')}{/if}
+			</Status>
+		{/if}
 	</div>
 
 	{#if blocked}<p class="text-sm [overflow-wrap:anywhere]" data-testid="seat-reason">{seatBlockedText(seat)}</p>{/if}
@@ -145,11 +148,7 @@
 			<span class="sr-only">{t('seats.project')}: </span><span class="min-w-0 truncate">{assignment.projectName}</span>
 		</p>
 		<p class="text-sm font-medium [overflow-wrap:anywhere]">
-			<button
-				type="button"
-				class="text-ui-accent-ink focus-visible:ring-ui-accent-ink max-menu:min-h-11 min-h-6 max-w-full rounded text-left underline underline-offset-2 outline-none focus-visible:ring-2"
-				onclick={() => cardDetail.open({ type: 'task', id: assignment.taskID })}>{t('seats.openCard', { title: assignment.title })}</button
-			>
+			<Button variant="link" class="h-auto min-h-6 max-w-full justify-start px-0 text-left underline underline-offset-2 whitespace-normal [overflow-wrap:anywhere] max-menu:min-h-11" onclick={() => cardDetail.open({ type: 'task', id: assignment.taskID })}>{t('seats.openCard', { title: assignment.title })}</Button>
 		</p>
 		<p class="text-muted-foreground text-sm" role="status">{t(blocked ? 'seats.instant.waitingBlocked' : 'seats.instant.waiting')}</p>
 		{#if since}<p class="text-muted-foreground text-xs">{t('seats.instant.since', { since })}</p>{/if}
@@ -188,15 +187,15 @@
 				<ul class="flex flex-col gap-1" aria-label={t('seats.instant.results')}>
 					{#each hits as hit (hit.id)}
 						<li>
-							<button
-								type="button"
-								class="bg-background hover:bg-muted focus-visible:ring-ui-accent-ink border-border max-menu:min-h-11 flex min-h-10 w-full min-w-0 flex-col items-start rounded-lg border px-3 py-1.5 text-left outline-none focus-visible:ring-2"
+							<Button
+								variant="outline"
+								class="h-auto min-h-10 w-full min-w-0 flex-col items-start gap-0 px-3 py-1.5 text-left whitespace-normal max-menu:min-h-11"
 								aria-disabled={busy}
 								onclick={() => assign(hit.id, hit.task?.title ?? '')}
 							>
 								<span class="max-w-full text-sm font-medium [overflow-wrap:anywhere]">{hit.task?.title}</span>
 								<span class="text-muted-foreground max-w-full truncate text-xs">{hit.project.name}</span>
-							</button>
+							</Button>
 						</li>
 					{/each}
 				</ul>

@@ -26,6 +26,7 @@
 		type WebhookDelivery,
 		type WebhookSettings
 	} from '#lib/webhook.js';
+	import { Card } from '#lib/components/ui/card/index.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
@@ -266,8 +267,8 @@
 		action();
 	}
 
-	const card = 'bg-card flex flex-col gap-3 rounded-xl border p-4 shadow-card sm:p-5';
-	const heading = 'text-base font-semibold';
+	const card = 'surface-module flex flex-col gap-3 rounded-2xl p-4 sm:p-5';
+	const heading = 'label-mono';
 	const muted = 'text-muted-foreground text-sm';
 	const noteClass = 'rounded-lg px-3 py-2 text-sm';
 </script>
@@ -285,7 +286,7 @@
 				<p id="wh-nokey-title" class="font-semibold">{t('webhook.nokey.title')}</p>
 				<p>{t('webhook.nokey.text')}</p>
 				<p>{t('webhook.nokey.step')}</p>
-				<p><code class="bg-background text-foreground block rounded-md border px-2 py-1.5 font-mono text-xs break-all select-all" data-testid="wh-nokey-command">{KEY_COMMAND}</code></p>
+				<p><code class="surface-well text-foreground block rounded-xl px-2 py-1.5 font-mono text-xs break-all select-all" data-testid="wh-nokey-command">{KEY_COMMAND}</code></p>
 				<p>{t('webhook.nokey.after')}</p>
 				<p>
 					<a class="focus-visible:ring-ring/50 inline-flex items-center gap-1 rounded font-medium underline underline-offset-2 outline-none focus-visible:ring-2" href={KONFIGURATION_URL} target="_blank" rel="noopener noreferrer"
@@ -313,7 +314,7 @@
 	<div role="status" aria-live="polite" class={message ? 'bg-success-soft text-success {noteClass}' : 'sr-only'} data-testid="wh-message">{message}</div>
 
 	{#if !loaded}
-		<p class={muted} role="status">{t('common.loading')}</p>
+		<Card loading />
 	{:else if loadError}
 		<div class={card} data-testid="wh-load-error">
 			<p class="text-sm" role="alert">{t('webhook.loadFailed')} {loadError}</p>
@@ -348,7 +349,7 @@
 					</div>
 				{/if}
 				<div class="flex flex-col gap-1">
-					<label class="hover:bg-muted/50 has-[:focus-visible]:ring-ring/50 flex min-h-10 w-fit cursor-pointer items-center gap-2.5 rounded-md pr-2 text-sm has-[:focus-visible]:ring-2">
+					<label class="hover:bg-accent has-[:focus-visible]:ring-ring/50 flex min-h-10 w-fit cursor-pointer items-center gap-2.5 rounded-md pr-2 text-sm has-[:focus-visible]:ring-2">
 						<Checkbox checked={settings?.enabled ?? false} disabled={!!busy} aria-describedby="wh-enabled-hint" onchange={(e) => setEnabled(e.currentTarget.checked, e.currentTarget)} data-testid="wh-enabled" />
 						<span>{t('webhook.enabled.label')}</span>
 					</label>
@@ -398,7 +399,7 @@
 			</form>
 
 			{#if confirmingRemove}
-				<div class="border-destructive/40 bg-destructive/5 focus-visible:ring-ring/50 flex flex-col gap-2 rounded-lg border p-3 text-sm outline-none focus-visible:ring-2" role="alertdialog" aria-labelledby="wh-remove-title" tabindex="-1" bind:this={removeConfirm} onkeydown={(e) => onEscape(e, cancelRemove)} data-testid="wh-remove-confirm">
+				<div class="bg-destructive/10 focus-visible:ring-ring/50 flex flex-col gap-2 rounded-xl p-3 text-sm outline-none focus-visible:ring-2" role="alertdialog" aria-labelledby="wh-remove-title" tabindex="-1" bind:this={removeConfirm} onkeydown={(e) => onEscape(e, cancelRemove)} data-testid="wh-remove-confirm">
 					<p id="wh-remove-title" class="font-semibold">{t('webhook.remove.title')}</p>
 					<p>{t('webhook.remove.text')}</p>
 					<div class="flex flex-wrap gap-2">
@@ -464,7 +465,7 @@
 				</div>
 				<form class="flex flex-col gap-3" onsubmit={saveExclusions} novalidate>
 					<div class="flex flex-col gap-1">
-						<label class="hover:bg-muted/50 has-[:focus-visible]:ring-ring/50 flex min-h-10 w-fit cursor-pointer items-center gap-2.5 rounded-md pr-2 text-sm has-[:focus-visible]:ring-2">
+						<label class="hover:bg-accent has-[:focus-visible]:ring-ring/50 flex min-h-10 w-fit cursor-pointer items-center gap-2.5 rounded-md pr-2 text-sm has-[:focus-visible]:ring-2">
 							<Checkbox bind:checked={withChildren} aria-describedby="wh-children-hint" data-testid="wh-with-children" />
 							<span>{t('webhook.exclusions.children')}</span>
 						</label>
@@ -472,10 +473,10 @@
 					</div>
 					<fieldset class="flex min-w-0 flex-col gap-1" disabled={!!busy}>
 						<legend class="sr-only">{t('webhook.exclusions.list')}</legend>
-						<ul class="flex max-h-72 flex-col overflow-auto rounded-lg border p-1" data-testid="wh-project-list">
+						<ul class="surface-well flex max-h-72 flex-col overflow-auto rounded-xl p-2" data-testid="wh-project-list">
 							{#each rows as r (r.project.id)}
 								<li data-testid="wh-project" data-depth={r.depth}>
-									<label class="hover:bg-muted/50 has-[:focus-visible]:ring-ring/50 flex min-h-10 cursor-pointer items-center gap-2.5 rounded-md px-2 text-sm has-[:focus-visible]:ring-2" style:padding-inline-start="{0.5 + Math.min(r.depth, 6) * 1.25}rem">
+									<label class="hover:bg-accent has-[:focus-visible]:ring-ring/50 flex min-h-10 cursor-pointer items-center gap-2.5 rounded-md px-2 text-sm has-[:focus-visible]:ring-2" style:padding-inline-start="{0.5 + Math.min(r.depth, 6) * 1.25}rem">
 										<Checkbox checked={selected.has(r.project.id)} aria-label={r.label} onchange={() => toggle(r.project.id)} />
 										<span class="min-w-0 break-words">{r.project.name}</span>
 									</label>
@@ -513,7 +514,7 @@
 			{/if}
 			{@render notice('deliveries')}
 			{#if deliveries.length === 0}
-				<div class="text-muted-foreground flex flex-col items-center gap-1 rounded-xl border border-dashed px-4 py-8 text-center text-sm" data-testid="wh-deliveries-empty">
+				<div class="text-muted-foreground flex flex-col items-center gap-1 surface-well rounded-xl px-4 py-8 text-center text-sm" data-testid="wh-deliveries-empty">
 					<p class="text-foreground font-medium">{t('webhook.deliveries.empty')}</p>
 					<p>{t('webhook.deliveries.emptyText')}</p>
 				</div>
@@ -521,7 +522,7 @@
 				<ul class="flex flex-col gap-2">
 					{#each deliveries as d (d.id)}
 						{@const row = deliveryRow(d)}
-						<li class="flex flex-col gap-1.5 rounded-lg border p-3 text-sm" data-testid="wh-delivery" data-state={row.state}>
+						<li class="surface-well flex flex-col gap-1.5 rounded-xl p-3 text-sm" data-testid="wh-delivery" data-state={row.state}>
 							<div class="flex flex-wrap items-center gap-x-2 gap-y-1">
 								<Badge variant={row.tone} data-testid="wh-delivery-state">{row.stateLabel}</Badge>
 								<strong class="min-w-0 break-words">{row.eventLabel}</strong>

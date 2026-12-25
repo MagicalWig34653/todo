@@ -73,6 +73,8 @@ struct DeployPullResult: Content {
     /// The repository state when the manifest was read from GitHub.
     var baseCommit: String? = nil
     var repository: String? = nil
+    /// Card C9EAE63B: the commits last uploaded for these files; whoever makes the branch starts at their common base, not at the head.
+    var startCommits: [String] = []
 
     static func failure(_ code: String) -> DeployPullResult {
         DeployPullResult(ok: false, code: code, branch: nil, commitMessage: nil, summary: nil, files: nil, findings: nil, findingsTotal: nil, remaining: nil, remainingTotal: nil)
@@ -314,7 +316,8 @@ extension DeployService {
         return f.string(from: date)
     }
 
-    static func commitMessage(target: String, outcome: DeployPullOutcome, now: Date = Date()) -> String {
+    static func commitMessage(target: String, outcome: DeployPullOutcome, uploaded: String? = nil, unrecorded: [String] = [],
+                              now: Date = Date()) -> String {
         let changed = outcome.files.filter { $0.status == "changed" }, added = outcome.files.filter { $0.status == "serverOnly" }
         func name(_ f: DeployPullFile) -> String { "- \(f.path)" + (outcome.partial.contains(f.path) ? " (einzelne Abschnitte)" : "") }
         var lines = ["Server-Änderungen von „\(target)“ geholt (\(day(now)), \(outcome.files.count) \(outcome.files.count == 1 ? "Datei" : "Dateien"))", ""]
@@ -326,6 +329,13 @@ extension DeployService {
             lines.append("Nicht geholt:")
             lines += outcome.findings.prefix(20).map { "- \($0.path) (\(names[$0.reason] ?? $0.reason))" }
             if outcome.findings.count + outcome.droppedFindings > 20 { lines.append("- … und \(outcome.findings.count + outcome.droppedFindings - 20) weitere") }
+            lines.append("")
+        }
+        if let uploaded { lines += ["Ausgangsstand: der zuletzt hochgeladene Stand \(uploaded.prefix(8)).", ""] }
+        if !unrecorded.isEmpty {
+            lines.append("Ohne bekannten Upload-Stand – vor dem Zusammenführen prüfen, ob neuere Änderungen zurückgesetzt würden:")
+            lines += unrecorded.prefix(20).map { "- \($0)" }
+            if unrecorded.count > 20 { lines.append("- … und \(unrecorded.count - 20) weitere") }
             lines.append("")
         }
         lines.append("Geholt mit Todolino (nur gelesen, auf dem Server wurde nichts geändert). Vor dem Zusammenführen prüfen und nach Zweck gruppieren.")
@@ -352,12 +362,16 @@ extension DeployService {
                                               repoBytes: source.map { Self.blobBytes(of: $0.client) }) { paths in
                 try await app.deployTransport.read(conn, paths: paths)
             }
+            let uploaded = try await DeployUploadService(app: app, user: user).uploadedCommits(id, endpoint: DeployUploadService.endpointDigest(t))
+            let chosen = sections.selection.map { Set($0.compactMap { rules.serverPath(forRepo: $0) }) }
+            let unrecorded = outcome.files.filter { $0.status == "changed" && uploaded.byPath[$0.serverPath] == nil }.map(\.path)
             app.logger.info("deploy pull ok", metadata: ["target": .string(id.uuidString), "files": .stringConvertible(outcome.files.count),
                                                          "withheld": .stringConvertible(outcome.summary.withheld)])
-            return DeployPullResult(ok: true, code: nil, branch: Self.branchName(target: t.name), commitMessage: Self.commitMessage(target: t.name, outcome: outcome),
+            return DeployPullResult(ok: true, code: nil, branch: Self.branchName(target: t.name), commitMessage: Self.commitMessage(target: t.name, outcome: outcome, unrecorded: unrecorded),
                                     summary: outcome.summary, files: outcome.files, findings: outcome.findings,
                                     findingsTotal: outcome.findings.count + outcome.droppedFindings, remaining: outcome.remaining, remainingTotal: outcome.remainingTotal,
-                                    baseCommit: source?.info.commit, repository: source?.info.repository)
+                                    baseCommit: source?.info.commit, repository: source?.info.repository,
+                                    startCommits: Self.uploadedRefs(uploaded, serverPaths: chosen).sorted())
         } catch let e as GitHubError {
             logGitHub(t, e)
             return .failure(e.code)

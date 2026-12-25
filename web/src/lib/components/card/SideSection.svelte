@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { Button } from '#lib/components/ui/button/index.js';
 	import type { Snippet } from 'svelte';
 	import Plus from '@lucide/svelte/icons/plus';
 	import X from '@lucide/svelte/icons/x';
@@ -20,18 +21,19 @@
 
 <section class="border-border/70 flex flex-col gap-1.5 border-b py-3 last:border-b-0" data-testid={testid} aria-label={title}>
 	<div class="flex min-h-8 items-center justify-between gap-2">
-		<h3 class="text-muted-foreground text-sm font-semibold">{title}</h3>
+		<h3 class="label-mono">{title}</h3>
 		{#if action}{@render action()}{:else if onadd}
-			<button
-				type="button"
-				class="text-muted-foreground hover:bg-muted hover:text-foreground hit-area relative -mr-1 inline-flex size-8 shrink-0 items-center justify-center rounded-lg"
+			<Button
+				variant="ghost"
+				size="icon-sm"
+				class="text-muted-foreground hit-area -mr-1"
 				aria-label={addLabel || title}
 				aria-expanded={active}
 				data-testid={testid ? `${testid}-add` : undefined}
 				onclick={onadd}
 			>
 				{#if active}<X class="size-4" aria-hidden="true" />{:else}<Plus class="size-4" aria-hidden="true" />{/if}
-			</button>
+			</Button>
 		{/if}
 	</div>
 	{#if children}<div class="flex min-w-0 flex-col gap-2 text-sm">{@render children()}</div>{/if}

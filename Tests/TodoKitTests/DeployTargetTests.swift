@@ -542,7 +542,19 @@ final class FakeDeployTransport: DeployTransport, @unchecked Sendable {
         if let beforeWrite { await beforeWrite() }
         if let failure { throw DeployTransportError(code: failure) }
         if writeDenied { throw DeployTransportError(code: "deploy_write_denied", path: paths.first) }
-        lock.withLock { _writes.append(paths); for p in paths { _files[p] = nil } }
+        if let failDeleteAfterRuns, lock.withLock({ _deleteRuns }) >= failDeleteAfterRuns { throw DeployTransportError(code: "deploy_unreachable") }
+        lock.withLock { _deleteRuns += 1; _writes.append(paths); for p in paths { _files[p] = nil } }
+    }
+
+    private var _removedFolders: [String] = [], _deleteRuns = 0, _failDeleteAfterRuns: Int?
+    /// Folders the run removed because nothing was left in them.
+    var removedFolders: [String] { lock.withLock { _removedFolders } }
+    /// Delete runs beyond this number break off with `deploy_unreachable`.
+    var failDeleteAfterRuns: Int? { get { lock.withLock { _failDeleteAfterRuns } } set { lock.withLock { _failDeleteAfterRuns = newValue } } }
+    func removeEmptyFolders(_ connection: DeployConnection, folders: [String]) async throws {
+        lock.withLock {
+            for folder in folders where !_files.keys.contains(where: { $0.hasPrefix(folder + "/") }) { _removedFolders.append(folder) }
+        }
     }
 
     func scanHostKey(host: String, port: Int) async throws -> DeployHostKey {

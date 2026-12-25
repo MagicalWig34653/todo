@@ -144,6 +144,7 @@ enum AccountLock {
         user.passwordHash = nil
         user.isAdmin = false
         user.anonymizedAt = now
+        try await AvatarService.remove(uid, on: db)
         try await PasskeyCredential.query(on: db).filter(\.$user.$id == uid).delete()
         try await UserEmail.query(on: db).filter(\.$userID == uid).delete()
         try await EmailVerification.query(on: db).filter(\.$userID == uid).delete()

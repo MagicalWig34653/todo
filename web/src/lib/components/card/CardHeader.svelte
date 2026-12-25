@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { Button } from '#lib/components/ui/button/index.js';
 	import type { Snippet } from 'svelte';
 	import { cardDetail } from '#lib/cardDetail.svelte.js';
 	import { projectChain } from '#lib/cardRef.js';
@@ -11,6 +12,7 @@
 	import Sparkles from '@lucide/svelte/icons/sparkles';
 	import { sideAssistant } from '#lib/sideAssistant.svelte.js';
 	import Popover from '../app/Popover.svelte';
+	import { buttonVariants } from '#lib/components/ui/button/index.js';
 
 	/**
 	 * Top bar of the card detail window: breadcrumb (project path, clickable) on the left; previous/next card of the list,
@@ -31,7 +33,8 @@
 
 	const chain = $derived(projectChain(workspace.projects, projectID, 2));
 	const nav = $derived(cardDetail.neighbors);
-	const btn = 'text-muted-foreground hover:bg-muted hover:text-foreground hit-area relative inline-flex size-8 shrink-0 items-center justify-center rounded-lg disabled:pointer-events-none disabled:opacity-35';
+	const btn = 'text-muted-foreground hit-area aria-pressed:bg-accent aria-pressed:text-foreground';
+	const crumbClass = 'text-muted-foreground label-mono h-auto min-h-8 min-w-0 shrink gap-1.5 px-1.5';
 
 	/** J/K and the arrow keys step through the list while focus is on the header (not inside a field). */
 	function onkeydown(e: KeyboardEvent) {
@@ -42,45 +45,46 @@
 </script>
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
-<header class="flex min-h-12 shrink-0 items-center justify-between gap-2 border-b px-3 py-1.5 md:px-5" data-testid="card-header" {onkeydown}>
+<header class="flex min-h-14 shrink-0 items-center justify-between gap-2 border-b px-3 py-2 md:px-5" data-testid="card-header" {onkeydown}>
 	<nav class="flex min-w-0 flex-1 items-center gap-1 text-sm" aria-label={t('card.breadcrumb')} data-testid="card-breadcrumb">
 		{#each chain as p, i (p.id)}
 			{#if i > 0}<span class="text-muted-foreground" aria-hidden="true">/</span>{/if}
-			<button
-				type="button"
-				class="text-muted-foreground hover:text-foreground inline-flex min-h-8 min-w-0 items-center gap-1.5 rounded-md px-1.5 font-medium"
+			<Button
+				variant="ghost"
+				size="sm"
+				class={crumbClass}
 				data-testid={i === chain.length - 1 ? 'card-project' : 'card-parent-project'}
 				onclick={() => onopenproject?.(p.id)}
 			>
 				<span class="shrink-0 font-semibold" style:color={workspace.colorOf(p.id)} aria-hidden="true">#</span><span class="truncate">{p.name}</span>
-			</button>
+			</Button>
 		{/each}
 		{#if crumb}
 			{#if chain.length > 0}<span class="text-muted-foreground" aria-hidden="true">/</span>{/if}
-			<button type="button" class="text-muted-foreground hover:text-foreground inline-flex min-h-8 min-w-0 items-center rounded-md px-1.5 font-medium" data-testid="card-crumb-task" onclick={crumb.onclick}>
+			<Button variant="ghost" size="sm" class={crumbClass} data-testid="card-crumb-task" onclick={crumb.onclick}>
 				<span class="truncate">{crumb.label}</span>
-			</button>
+			</Button>
 		{/if}
 	</nav>
 	<div class="flex shrink-0 items-center gap-0.5">
-		<button type="button" class={btn} aria-label={t('card.prev')} title={t('card.prev')} disabled={!nav.prev} data-testid="card-prev" onclick={() => cardDetail.step(-1)}>
+		<Button variant="ghost" size="icon-sm" class={btn} aria-label={t('card.prev')} title={t('card.prev')} disabled={!nav.prev} data-testid="card-prev" onclick={() => cardDetail.step(-1)}>
 			<ChevronUp class="size-5" aria-hidden="true" />
-		</button>
-		<button type="button" class={btn} aria-label={t('card.next')} title={t('card.next')} disabled={!nav.next} data-testid="card-next" onclick={() => cardDetail.step(1)}>
+		</Button>
+		<Button variant="ghost" size="icon-sm" class={btn} aria-label={t('card.next')} title={t('card.next')} disabled={!nav.next} data-testid="card-next" onclick={() => cardDetail.step(1)}>
 			<ChevronDown class="size-5" aria-hidden="true" />
-		</button>
+		</Button>
 		{#if menu}
-			<Popover label={t('card.more')} align="end" class={btn} testid="card-more">
+			<Popover label={t('card.more')} align="end" class={[buttonVariants({ variant: 'ghost', size: 'icon-sm' }), btn].join(' ')} testid="card-more">
 				{#snippet trigger()}<Ellipsis class="size-5" aria-hidden="true" />{/snippet}
 				{#snippet children(close)}{@render menu(close)}{/snippet}
 			</Popover>
 		{/if}
 		<!-- The card window covers the sidebar entry, so the assistant is reached from the card itself (concept 10.4). -->
-		<button type="button" class={btn} aria-label={t('assistantChat.openHint')} title={t('assistantChat.open')} aria-pressed={sideAssistant.open} data-testid="card-assistant" onclick={() => sideAssistant.toggle()}>
+		<Button variant="ghost" size="icon-sm" class={btn} aria-label={t('assistantChat.openHint')} title={t('assistantChat.open')} aria-pressed={sideAssistant.open} data-testid="card-assistant" onclick={() => sideAssistant.toggle()}>
 			<Sparkles class="size-5" aria-hidden="true" />
-		</button>
-		<button type="button" class={btn} aria-label={t('common.close')} title={t('common.close')} data-testid="card-close" onclick={() => cardDetail.close()}>
+		</Button>
+		<Button variant="ghost" size="icon-sm" class={btn} aria-label={t('common.close')} title={t('common.close')} data-testid="card-close" onclick={() => cardDetail.close()}>
 			<X class="size-5" aria-hidden="true" />
-		</button>
+		</Button>
 	</div>
 </header>

@@ -1,5 +1,6 @@
 import { expect, test, type Page } from './support/systemprotokolle';
 import { mkdirSync } from 'node:fs';
+import { expectWholeLogo } from './support/logo';
 
 // The built app served by the real backend: every icon the page and the manifest point to is a real image of the right
 // type and size, decoded by the browser itself, and favicon.svg follows the colour scheme. No account needed.
@@ -16,7 +17,8 @@ const SIZES: Record<string, number> = {
 	'/icon-192.png': 192,
 	'/icon-512.png': 512,
 	'/maskable-512.png': 512,
-	'/favicon.svg': 32
+	'/favicon.svg': 16,
+	'/logo.svg': 100
 };
 
 async function openApp(page: Page) {
@@ -47,8 +49,8 @@ const decodedSize = (page: Page, src: string) =>
 test('the page links exactly the three app icons and the manifest names its three, all versioned', async ({ page }) => {
 	await openApp(page);
 	const { linked, manifest } = await iconPaths(page);
-	expect(linked.sort()).toEqual(['/apple-touch-icon.png?v=2', '/favicon.ico?v=2', '/favicon.svg?v=2']);
-	expect(manifest.sort()).toEqual(['/icon-192.png?v=2', '/icon-512.png?v=2', '/maskable-512.png?v=2']);
+	expect(linked.sort()).toEqual(['/apple-touch-icon.png?v=4', '/favicon.ico?v=4', '/favicon.svg?v=4']);
+	expect(manifest.sort()).toEqual(['/icon-192.png?v=4', '/icon-512.png?v=4', '/maskable-512.png?v=4']);
 });
 
 test('every icon answers 200 with its content type, revalidates and decodes at its size', async ({ page }) => {
@@ -66,6 +68,14 @@ test('every icon answers 200 with its content type, revalidates and decodes at i
 		if (name in SIZES) expect(w, path).toBe(SIZES[name]);
 		else expect([16, 32, 48], path).toContain(w);
 	}
+});
+
+test('the sign-in page shows the logo B2 above the form', async ({ page }) => {
+	await openApp(page);
+	const logo = page.getByTestId('app-logo');
+	await expect(logo).toHaveAttribute('src', '/logo.svg?v=4');
+	expect(await decodedSize(page, '/logo.svg?v=4')).toEqual([100, 100]);
+	await expectWholeLogo(logo);
 });
 
 test('favicon.ico holds 16, 32 and 48 px images the browser can decode', async ({ page }) => {
@@ -99,18 +109,23 @@ for (const scheme of ['light', 'dark'] as const) {
 				const figure = document.createElement('figure');
 				figure.style.margin = '0';
 				const image = new Image(size, size);
-				image.src = `${src}?v=2`;
+				// WebKit rejects decode() of a freshly set icon now and then (EncodingError) although it loads: wait for the load.
+				const loaded = new Promise((done, fail) => {
+					image.onload = done;
+					image.onerror = () => fail(new Error(`cannot load ${src}`));
+				});
+				image.src = `${src}?v=4`;
 				image.dataset.tile = `${src} ${size}`;
 				figure.append(image, Object.assign(document.createElement('figcaption'), { textContent: `${src.slice(1)} ${size}` }));
 				document.body.append(figure);
-				await image.decode();
+				await loaded;
 			}
 		}, scheme === 'dark');
 		mkdirSync(SHOTS, { recursive: true });
 		await page.locator('body').screenshot({ path: `${SHOTS}/${browserName}-${scheme === 'light' ? 'hell' : 'dunkel'}.png` });
 
 		// Read what is on screen (a detached Image would not know the page's colour scheme in Firefox and WebKit):
-		// one pixel inside the left block and one inside the red block of the 16 px grid.
+		// the first dot of the check and its accented tip on the 16 px grid.
 		const shot = await page.locator('[data-tile="/favicon.svg 32"]').screenshot({ scale: 'css' });
 		const colours = await page.evaluate(async (data) => {
 			const image = new Image();
@@ -119,9 +134,9 @@ for (const scheme of ['light', 'dark'] as const) {
 			const canvas = Object.assign(document.createElement('canvas'), { width: 32, height: 32 });
 			const context = canvas.getContext('2d')!;
 			context.drawImage(image, 0, 0);
-			return [[5, 15], [25, 9]].map(([x, y]) => [...context.getImageData(x, y, 1, 1).data.slice(0, 3)]);
+			return [[4, 16], [28, 4]].map(([x, y]) => [...context.getImageData(x, y, 1, 1).data.slice(0, 3)]);
 		}, shot.toString('base64'));
-		const expected = scheme === 'light' ? [[28, 38, 70], [233, 65, 43]] : [[255, 203, 51], [255, 101, 73]];
+		const expected = scheme === 'light' ? [[26, 26, 28], [255, 106, 26]] : [[245, 244, 240], [255, 106, 26]];
 		for (const [i, colour] of colours.entries())
 			for (const [channel, value] of colour.entries()) expect(Math.abs(value - expected[i][channel]), `${scheme} ${colours.join(' | ')}`).toBeLessThanOrEqual(6);
 	});

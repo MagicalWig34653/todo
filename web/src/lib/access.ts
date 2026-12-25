@@ -25,6 +25,12 @@ export const missingRole = (role: Role | null | undefined, action: Action): Role
 export const roleOf = (p: Pick<Project, 'role'>): Role => p.role ?? 'manage';
 export const isOwner = (p: Pick<Project, 'isOwner'>): boolean => p.isOwner ?? true;
 
+/** Project a new task starts in: the open one, else "Eingang", else the first; only where the person may add tasks ('' = nowhere). */
+export function newTaskProject(projects: Project[], currentID: string | null): string {
+	const open = projects.filter((p) => can(roleOf(p), 'addTask'));
+	return (open.find((p) => p.id === currentID) ?? open.find((p) => p.name === 'Eingang') ?? open[0])?.id ?? '';
+}
+
 export const sharedWithMe = (projects: Project[]): Project[] => projects.filter((p) => !isOwner(p));
 
 /** Ancestor chain (nearest first) as far as it is visible. */
@@ -146,6 +152,9 @@ export function avatarHue(key: string): number {
 	for (const c of key) h = (h * 31 + c.charCodeAt(0)) % 360;
 	return h;
 }
+
+/** Badge colour behind the white initials; this lightness keeps them at 4.5 : 1 or better for every hue. */
+export const avatarColor = (key: string): string => `hsl(${avatarHue(key)} 42% 33%)`;
 
 /** Pending/active people on the project page's share button: owner + grant principals (persons), deduplicated. */
 export function participants(owner: { id: string; name: string } | undefined, rows: AccessRow[]): { id: string; name: string; team: boolean }[] {

@@ -47,7 +47,7 @@ test.afterAll(async () => {
 
 test('emulation: the project really applies its device (touch and narrow viewport on mobile projects)', async ({}, testInfo) => {
 	const use = testInfo.project.use;
-	await page.goto('/');
+	await page.goto('/for-you');
 	await expect(page).toHaveURL(/\/for-you$/);
 	const viewport = page.viewportSize();
 	if (use.isMobile) {

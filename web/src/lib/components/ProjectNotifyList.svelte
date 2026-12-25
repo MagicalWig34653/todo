@@ -65,7 +65,7 @@
 					<div class="rounded-lg border">
 						<button
 							type="button"
-							class="hover:bg-muted/60 focus-visible:ring-ring/40 flex min-h-11 w-full items-center gap-2 rounded-lg px-3 py-1.5 text-left text-sm focus-visible:ring-2 focus-visible:outline-none"
+							class="hover:bg-accent focus-visible:ring-ring/40 flex min-h-11 w-full items-center gap-2 rounded-lg px-3 py-1.5 text-left text-sm focus-visible:ring-2 focus-visible:outline-none"
 							aria-expanded={expanded}
 							aria-controls="pnotify-{item.projectID}"
 							aria-label={t('pnotify.list.change', { name: item.name, label: chipText(item) })}
@@ -75,7 +75,7 @@
 								{item.name}
 								{#if depth > 0 && parentName(item)}<span class="text-muted-foreground sr-only">{t('pnotify.list.subproject', { parent: parentName(item) ?? '' })}</span>{/if}
 							</span>
-							<span class={['max-w-[55%] rounded-full px-2 py-0.5 text-xs font-medium [overflow-wrap:anywhere]', chipClass(item)]} data-testid="project-notify-chip">{chipText(item)}</span>
+							<span class={['max-w-[55%] rounded-tag px-2 py-0.5 text-xs font-medium [overflow-wrap:anywhere]', chipClass(item)]} data-testid="project-notify-chip">{chipText(item)}</span>
 							<ChevronDown class={['text-muted-foreground size-4 shrink-0 transition-transform motion-reduce:transition-none', expanded && 'rotate-180']} aria-hidden="true" />
 						</button>
 						{#if expanded}

@@ -132,7 +132,7 @@
 			<div class="flex justify-center">
 				<div
 					class={[
-						'inline-flex max-w-full items-center gap-2 rounded-full border px-3.5 py-1.5 text-sm font-medium',
+						'inline-flex max-w-full items-center gap-2 rounded-tag border px-3.5 py-1.5 text-sm font-medium',
 						tone === 'warning' ? 'border-warning/50 bg-warning-soft text-warning-ink' : 'bg-card text-foreground'
 					]}
 					role="status"
@@ -155,7 +155,7 @@
 				{#if usage?.warning && !hintClosed}
 					<button
 						type="button"
-						class="text-muted-foreground hover:bg-muted flex w-full items-start gap-2 rounded-lg px-2 py-1.5 text-left text-[13px]"
+						class="text-muted-foreground hover:bg-accent flex w-full items-start gap-2 rounded-lg px-2 py-1.5 text-left text-[13px]"
 						aria-label={`${t('phone.hint.limit', { rest: euro(rest) })} ${t('phone.hint.dismiss')}`}
 						data-testid="phone-hint-limit"
 						onclick={() => (hintClosed = true)}
@@ -212,7 +212,7 @@
 						aria-hidden="true"
 					/>
 					<p class="text-center text-base font-semibold" role="status" aria-live="polite" data-testid="phone-status">{status.text}</p>
-					<p class="text-muted-foreground text-center text-[13px]" data-testid="phone-hint-ask">{t('phone.hint.ask')}</p>
+					<p class="text-muted-foreground text-center text-[13px]" data-testid="phone-hint-ask">{t(view.answer && view.orderPending ? 'phone.order.hint' : 'phone.hint.ask')}</p>
 					{#if phoneEntry.macOffline}<p class="text-muted-foreground text-center text-[13px]" data-testid="phone-hint-mac">{t('phone.entry.note.macOffline')}</p>{/if}
 				</div>
 
@@ -223,6 +223,12 @@
 							{#if view.question}<p class="text-muted-foreground text-[13px]" data-testid="phone-asked">{t('phone.asked', { question: view.question })}</p>{/if}
 							<p class="text-muted-foreground text-[13px] font-semibold">{t('phone.answer')}</p>
 							<p class="whitespace-pre-wrap">{view.answer}</p>
+							{#if view.orderPending}
+								<div class="flex flex-wrap gap-2 pt-1">
+									<Button size="lg" data-testid="phone-order-yes" onclick={() => call.control('confirm_order')}>{t('phone.order.yes')}</Button>
+									<Button size="lg" variant="outline" data-testid="phone-order-no" onclick={() => call.control('reject_order')}>{t('phone.no')}</Button>
+								</div>
+							{/if}
 						</article>
 					{/if}
 				</div>
@@ -246,7 +252,7 @@
 						{/if}
 						<p class="font-semibold" data-testid="phone-item-text">{item.text}</p>
 						{#if view.saved}
-							<p class="flex items-center gap-1.5 text-sm font-medium text-emerald-700 dark:text-emerald-400" data-testid="phone-saved">
+							<p class="flex items-center gap-1.5 text-sm font-medium text-success" data-testid="phone-saved">
 								<Check class="size-4" aria-hidden="true" />{t('phone.saved')}
 							</p>
 						{:else if view.proposal}
@@ -262,7 +268,7 @@
 									<li>
 										<button
 											type="button"
-											class="hover:bg-muted focus-visible:ring-ring flex min-h-11 w-full items-baseline gap-2.5 rounded-xl border px-3.5 py-2.5 text-left text-sm focus-visible:ring-2 focus-visible:outline-none"
+											class="hover:bg-accent focus-visible:ring-ring flex min-h-11 w-full items-baseline gap-2.5 rounded-xl border px-3.5 py-2.5 text-left text-sm focus-visible:ring-2 focus-visible:outline-none"
 											data-testid={`phone-option-${option.key}`}
 											data-recommended={recommended ? 'true' : 'false'}
 											onclick={() => call.choose(option.key)}
@@ -337,7 +343,7 @@
 			type="button"
 			class={[
 				'focus-visible:ring-ring flex size-16 items-center justify-center rounded-full transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40',
-				danger ? 'bg-destructive hover:bg-destructive/90 text-white' : filled ? 'bg-foreground text-background' : 'bg-muted text-foreground hover:bg-muted/70'
+				danger ? 'bg-destructive hover:bg-destructive/90 text-white dark:text-background' : filled ? 'bg-foreground text-background' : 'bg-muted text-foreground hover:bg-accent'
 			]}
 			aria-label={label}
 			aria-pressed={danger ? undefined : filled}

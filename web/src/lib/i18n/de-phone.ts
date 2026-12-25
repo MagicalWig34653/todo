@@ -1,8 +1,13 @@
 // German strings of the conversation "Fragen klären per Gespräch" (card C40D42B2). Same wording as the Apple app (card 48BD0E19,
 // Localizable.xcstrings `phone.*`) and concept 046BF783 3.2 to 3.7; the word "Deckel" never appears in the interface (3.10).
 export const dePhone = {
-	'brain.emptyHintCall': 'Zum Sprechen tippe oben auf „Mit dem Brain sprechen“.',
+	'brain.emptyHintCall': 'Zum Sprechen tippe auf die orange Sprechtaste.',
 	'phone.button': 'Mit dem Brain sprechen',
+	'phone.button.short': 'Sprechen',
+	'phone.button.short.macOffline': 'Mac aus',
+	'phone.button.short.notAllowed': 'Kein Anruf',
+	'phone.button.short.noRoute': 'Kein Anruf',
+	'phone.button.short.limitReached': 'Anruflimit',
 	'phone.button.a11y': 'Mit dem Brain sprechen',
 	'phone.button.question': 'Mit dem Brain sprechen',
 	'phone.button.question.a11y': 'Mit dem Brain über diese Frage sprechen',
@@ -47,6 +52,8 @@ export const dePhone = {
 	'phone.saved': 'Gespeichert, Vermerk „per Telefon“',
 	'phone.yes': 'Ja, speichern',
 	'phone.no': 'Nein',
+	'phone.order.yes': 'Ja, weitergeben',
+	'phone.order.hint': 'Sag „Ja“ oder „Nein“, oder tippe unten.',
 	'phone.recommended': 'Empfehlung',
 	'phone.next': 'Weiter',
 	'phone.later': 'Später',

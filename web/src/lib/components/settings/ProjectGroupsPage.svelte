@@ -7,6 +7,7 @@
 	import { describeError } from '#lib/errors.js';
 	import { t } from '#lib/i18n/index.js';
 	import { groupNameProblem, hasID, toggleID, type ProjectGroup, type SelectionChange } from '#lib/projectGroups.js';
+	import { Card } from '#lib/components/ui/card/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
@@ -172,7 +173,7 @@
 		});
 	}
 
-	const card = 'bg-card flex flex-col gap-3 rounded-xl border p-4 shadow-card sm:p-5';
+	const card = 'surface-module flex flex-col gap-3 rounded-2xl p-4 sm:p-5';
 </script>
 
 <div class="flex max-w-3xl flex-col gap-4" data-testid="project-groups">
@@ -191,7 +192,7 @@
 	{#if error}<p class="bg-destructive/10 text-destructive rounded-lg px-3 py-2 text-sm" role="alert" data-testid="pg-error">{error}</p>{/if}
 
 	{#if !loaded}
-		<p class="text-muted-foreground text-sm" role="status">{t('common.loading')}</p>
+		<Card loading />
 	{:else}
 		<ul class="flex flex-col gap-3" tabindex="-1" bind:this={listEl} data-testid="pg-list">
 			{#each groups as g (g.id)}
@@ -215,12 +216,12 @@
 									<Input bind:value={name} maxlength={80} autocomplete="off" data-testid="pg-name" />
 								</label>
 								<fieldset class="flex min-w-0 flex-col gap-2" disabled={busy || !!pending}>
-									<legend class="text-sm font-medium">{t('projectGroups.members')}</legend>
+									<legend class="label-mono">{t('projectGroups.members')}</legend>
 									<Input type="search" bind:value={query} placeholder={t('projectGroups.selection.search')} aria-label={t('projectGroups.selection.search')} data-testid="pg-project-search" />
-									<ul class="flex max-h-64 flex-col overflow-auto rounded-lg border p-1">
+									<ul class="surface-well flex max-h-64 flex-col overflow-auto rounded-xl p-2">
 										{#each visible as p (p.id)}
 											<li>
-												<label class="hover:bg-muted/50 flex min-h-10 cursor-pointer items-center gap-2.5 rounded-md px-2 text-sm">
+												<label class="hover:bg-accent flex min-h-10 cursor-pointer items-center gap-2.5 rounded-md px-2 text-sm">
 													<Checkbox checked={hasID(members, p.id)} onchange={() => toggle(p.id)} data-testid="pg-project" />
 													<span class="min-w-0 break-words">{label(p.id)}</span>
 												</label>
@@ -239,7 +240,7 @@
 							</form>
 						{/if}
 						{#if pending}
-							<div class="border-warning/50 bg-warning-soft/60 flex flex-col gap-2 rounded-lg border p-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/50" role="alertdialog" aria-labelledby="pg-impact-{g.id}" tabindex="-1" bind:this={confirmBox} onkeydown={(e) => e.key === 'Escape' && (pending?.kind === 'delete' ? close() : (pending = null))} data-testid="pg-impact">
+							<div class="bg-warning-soft flex flex-col gap-2 rounded-xl p-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/50" role="alertdialog" aria-labelledby="pg-impact-{g.id}" tabindex="-1" bind:this={confirmBox} onkeydown={(e) => e.key === 'Escape' && (pending?.kind === 'delete' ? close() : (pending = null))} data-testid="pg-impact">
 								<h4 id="pg-impact-{g.id}" class="font-semibold">{pending.kind === 'delete' ? `${t('projectGroups.delete')}: ${g.name}` : t('projectGroups.impact.title')}</h4>
 								{#if pending.kind === 'delete'}<p>{t('projectGroups.deleteHint')}</p>{/if}
 								{#if pending.changes.length === 0}
@@ -247,7 +248,7 @@
 								{:else}
 									<ul class="flex flex-col gap-2">
 										{#each pending.changes as c (c.kind + c.grantID)}
-											<li class="bg-card rounded-lg border p-2" data-testid="pg-change" data-kind={c.kind}>
+											<li class="surface-module rounded-xl p-2" data-testid="pg-change" data-kind={c.kind}>
 												<p class="font-medium break-words">{t(c.kind === 'mandate' ? 'projectGroups.impact.mandate' : 'projectGroups.impact.connection', { name: c.name })}</p>
 												{#if c.added.length}<p class="text-success text-xs break-words">+ {t('projectGroups.impact.added', { projects: names(c.added) })}</p>{/if}
 												{#if c.removed.length}<p class="text-destructive text-xs break-words">− {t('projectGroups.impact.removed', { projects: names(c.removed) })}</p>{/if}
@@ -264,7 +265,7 @@
 					{/if}
 				</li>
 			{:else}
-				<li class="text-muted-foreground rounded-xl border border-dashed px-4 py-8 text-center text-sm" data-testid="pg-empty">{t('projectGroups.empty')}</li>
+				<li class="text-muted-foreground surface-well rounded-xl px-4 py-8 text-center text-sm" data-testid="pg-empty">{t('projectGroups.empty')}</li>
 			{/each}
 		</ul>
 	{/if}

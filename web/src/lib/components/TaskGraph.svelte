@@ -19,6 +19,8 @@
 </script>
 
 <script lang="ts">
+	import { Button } from '#lib/components/ui/button/index.js';
+	import { Card } from '#lib/components/ui/card/index.js';
 	import { onMount, untrack } from 'svelte';
 	import GitBranch from '@lucide/svelte/icons/git-branch';
 	import Tag from '@lucide/svelte/icons/tag';
@@ -29,7 +31,7 @@
 	import { t, type MessageKey } from '#lib/i18n/index.js';
 	import { attempt } from '#lib/notice.svelte.js';
 	import { formatWhen } from '#lib/planning.js';
-		import { edgePath, filterGraph, layoutGraph, limitLayout, neighbourNode, shortID, type LaidBuild, type LaidNode } from '#lib/taskGraph.js';
+		import { laneColor as lane, edgePath, filterGraph, layoutGraph, limitLayout, neighbourNode, shortID, type LaidBuild, type LaidNode } from '#lib/taskGraph.js';
 	import { ui } from '#lib/ui.svelte.js';
 	import { workspace } from '#lib/workspace.svelte.js';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
@@ -41,13 +43,14 @@
 	const LANE_W = 18;
 	const PAGE = 300;
 	/** One hue per palette index; chosen to stay apart from each other (orange, green, cyan, pink, yellow, violet, red, blue). */
-	const LANE_HUES = [45, 150, 205, 335, 95, 285, 20, 250];
 
 	let includeSub = $state(false);
 	let featuresOnly = $state(false);
 	let hideDone = $state<string>('30');
 	let limit = $state(PAGE);
 	let loaded = $state(false);
+	/** The first load of this scope failed: say so and offer a retry instead of a skeleton that never ends. */
+	let failed = $state(false);
 	let rawTasks = $state<GraphTask[]>([]);
 	let extraTasks = $state<GraphTask[]>([]);
 	let edges = $state<GraphInput['edges']>([]);
@@ -67,6 +70,7 @@
 		milestones = snap.milestones;
 		projectNames = Object.fromEntries([[project.id, project.name], ...workspace.projects.map((p) => [p.id, p.name] as const)]);
 		loaded = true;
+		failed = false;
 	}
 	/** One request carries tasks, dependencies, kinds and milestones; an unchanged answer does not touch the layout. */
 	async function load() {
@@ -110,6 +114,10 @@
 		remember(key, snap);
 		apply(snap);
 	}
+	async function reload() {
+		failed = false;
+		failed = !(await attempt(load)) && !loaded;
+	}
 	// Scope change: show the remembered graph of that scope at once (and refresh it), else the skeleton.
 	$effect(() => {
 		const key = keyOf(projectKey, includeSub);
@@ -123,7 +131,7 @@
 				edges = [];
 			}
 			limit = PAGE;
-			attempt(load);
+			void reload();
 		});
 	});
 	// Any change elsewhere: refresh in the background.
@@ -153,11 +161,9 @@
 	const gutter = $derived(layout.laneCount * LANE_W + 14);
 	const x = (lane: number) => 9 + lane * LANE_W + LANE_W / 2;
 	const y = (row: number) => row * pitch + pitch / 2;
-	const hue = (color: number) => LANE_HUES[color % LANE_HUES.length];
-	const lane = (color: number) => `oklch(0.68 0.17 ${hue(color)})`;
 	const nodeByID = $derived(new Map(layout.nodes.map((n) => [n.task.id, n])));
 	const focusEdges = $derived(new Set(layout.edges.filter((e) => e.taskID === focusID || e.targetID === focusID).map((e) => `${e.taskID}>${e.targetID}`)));
-	const pill = (color: number) => `--lc: oklch(0.68 0.17 ${hue(color)})`;
+	const pill = (color: number) => `--lc: ${lane(color)}`;
 
 	const statusLabel = (s: GraphTask['status']) => t(`status.${s}` as MessageKey);
 	function waitingText(n: LaidNode): string {
@@ -210,8 +216,13 @@
 		</label>
 	</div>
 
-	{#if !loaded}
-		<div class="flex flex-col overflow-hidden rounded-xl border" role="status" aria-live="polite" data-testid="graph-loading">
+	{#if failed && !loaded}
+		<Card class="flex flex-wrap items-center gap-3 text-sm" role="alert" data-testid="graph-failed">
+			<span>{t('common.loadFailed')}</span>
+			<Button variant="outline" size="sm" onclick={reload}>{t('common.retry')}</Button>
+		</Card>
+	{:else if !loaded}
+		<div class="surface-module flex flex-col overflow-hidden rounded-2xl py-1" role="status" aria-live="polite" data-testid="graph-loading">
 			<span class="sr-only">{t('graph.loading')}</span>
 			{#each [0, 1, 2, 3, 4, 5, 6, 7] as i (i)}
 				<div class={['flex h-10 items-center gap-3 px-3', i % 2 === 1 && 'bg-muted/40']} aria-hidden="true">
@@ -221,9 +232,9 @@
 			{/each}
 		</div>
 	{:else if layout.nodes.length === 0}
-		<p class="text-muted-foreground text-sm" data-testid="graph-empty">{rawTasks.length > 0 ? t('graph.emptyFiltered') : t('graph.empty')}</p>
+		<Card class="text-muted-foreground text-sm" data-testid="graph-empty">{rawTasks.length > 0 ? t('graph.emptyFiltered') : t('graph.empty')}</Card>
 	{:else}
-		<div class="min-w-0 overflow-x-auto rounded-xl border" data-testid="graph-scroll" tabindex="-1">
+		<div class="surface-module min-w-0 overflow-x-auto rounded-2xl py-1" data-testid="graph-scroll" tabindex="-1">
 			<div bind:this={host} class="relative min-w-[22rem]" style:--graph-row="2.5rem" role="list" aria-label={t('graph.canvas', { count: layout.nodes.length })}>
 				<div class="pointer-events-none invisible absolute w-0" style:height="var(--graph-row)" bind:clientHeight={pitch} aria-hidden="true"></div>
 				<svg class="pointer-events-none absolute top-0 left-0 z-10" width={gutter} height={layout.rows.length * pitch} aria-hidden="true" data-testid="graph-svg">
@@ -257,15 +268,15 @@
 					{#if r.kind === 'now'}
 						<div role="listitem" class="relative flex items-center" style:height="var(--graph-row)" data-testid="graph-now">
 							<div class="bg-ui-accent/60 absolute right-0 left-0 h-px" style:left="{gutter}px" aria-hidden="true"></div>
-							<span class="bg-background text-ui-accent relative rounded-full border px-2 py-0.5 text-xs font-medium" style:margin-left="{gutter + 8}px">{t('graph.now')}</span>
+							<span class="bg-background text-foreground border-ui-accent relative rounded-tag border px-2 py-0.5 text-xs font-medium" style:margin-left="{gutter + 8}px">{t('graph.now')}</span>
 						</div>
 					{:else}
 						{@const n = nodeByID.get(r.id)}
 						{#if n}
 							<div role="listitem" class={['row', rowBg(i)]} style:height="var(--graph-row)">
-								<button
-									type="button"
-									class="hover:bg-ui-accent/10 focus-visible:ring-ring grid h-full w-full min-w-0 grid-cols-[minmax(0,1fr)] items-center text-left text-sm focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset sm:grid-cols-[minmax(0,1fr)_11rem_12rem_5rem]"
+								<Button
+									variant="ghost"
+									class="hover:bg-ui-accent/10 focus-visible:ring-ring grid h-full w-full min-w-0 shrink grid-cols-[minmax(0,1fr)] items-center justify-normal gap-0 rounded-none border-0 px-0 text-left font-normal focus-visible:ring-2 focus-visible:ring-inset sm:grid-cols-[minmax(0,1fr)_11rem_12rem_5rem]"
 									data-testid="graph-node"
 									data-node={n.task.id}
 									data-status={n.task.status}
@@ -279,7 +290,7 @@
 									onmouseleave={() => (focusID = null)}
 									onkeydown={(e) => onkey(e, n)}
 								>
-									<span class="flex min-w-0 items-center gap-1.5 pr-3" style:padding-left="{gutter + 6}px">
+									<span class="flex min-w-0 items-center gap-1.5 overflow-hidden pr-3" style:padding-left="{gutter + 6}px">
 										{#if n.task.isFeature}
 											<span class="badge" style={pill(n.color)} data-testid="graph-badge-feature"><GitBranch class="size-3" aria-hidden="true" />{t('graph.feature')}</span>
 										{/if}
@@ -299,15 +310,18 @@
 										{#if n.task.status === 'in_progress' || n.task.status === 'in_review'}
 											<span class={['badge status', n.task.status]}>{statusLabel(n.task.status)}</span>
 										{/if}
-										<span class={['truncate', n.task.status === 'done' && 'text-muted-foreground']}>{n.task.title}</span>
-										{#if n.blocked}<span class="text-warning hidden shrink-0 truncate text-xs font-medium sm:inline" data-testid="graph-waiting">{waitingText(n)}</span>{/if}
-										{#if n.blocking}<span class="text-warning hidden shrink-0 text-xs md:inline">{t('graph.blocking')}</span>{/if}
+										<span class={['min-w-0 truncate', n.task.status === 'done' && 'text-muted-foreground']}>{n.task.title}</span>
+										<!-- The hints only get the space the title leaves (basis 0), so a long hint never hides the title. -->
+										<span class="text-warning hidden min-w-0 flex-1 basis-0 items-center gap-1.5 overflow-hidden text-xs sm:flex">
+											{#if n.blocked}<span class="truncate font-medium" data-testid="graph-waiting">{waitingText(n)}</span>{/if}
+											{#if n.blocking}<span class="hidden truncate md:inline">{t('graph.blocking')}</span>{/if}
+										</span>
 										{#if n.overdue}<span class="text-destructive shrink-0 text-xs font-medium">{t('graph.overdue')}</span>{/if}
 									</span>
 									<span class="text-muted-foreground hidden h-full min-w-0 items-center truncate border-l px-3 sm:flex">{n.task.agent ?? projectNames[n.task.projectID] ?? ''}</span>
 									<span class={['hidden h-full min-w-0 items-center truncate border-l px-3 sm:flex', n.overdue ? 'text-destructive' : 'text-muted-foreground']}>{whenText(n)}</span>
 									<span class="text-muted-foreground hidden h-full items-center border-l px-3 font-mono text-xs sm:flex">{shortID(n.task.id)}</span>
-								</button>
+								</Button>
 							</div>
 						{/if}
 					{/if}
@@ -317,7 +331,7 @@
 		{#if hiddenRows > 0}
 			<div class="flex items-center gap-3 text-sm">
 				<span class="text-muted-foreground">{t('graph.more.hint', { shown: layout.rows.length, total: full.rows.length })}</span>
-				<button type="button" class="text-ui-accent min-h-9 underline" data-testid="graph-more" onclick={() => (limit += PAGE)}>{t('graph.more', { count: Math.min(PAGE, hiddenRows) })}</button>
+				<Button variant="outline" size="sm" data-testid="graph-more" onclick={() => (limit += PAGE)}>{t('graph.more', { count: Math.min(PAGE, hiddenRows) })}</Button>
 			</div>
 		{/if}
 		<p class="text-muted-foreground flex flex-wrap gap-x-4 gap-y-1 text-xs" aria-label={t('graph.legend')}>
@@ -347,11 +361,11 @@
 		color: color-mix(in oklch, var(--lc) 65%, var(--foreground));
 	}
 	.badge.tag {
-		--lc: oklch(0.65 0.22 325);
+		--lc: var(--cost-input);
 	}
-	/* Builds: square-cornered, monospaced, teal and solid-bordered, so they never look like the round magenta milestone tags. */
+	/* Builds: square-cornered, monospaced, teal and solid-bordered, so they never look like the round blue milestone tags. */
 	.badge.build {
-		--lc: oklch(0.62 0.12 195);
+		--lc: var(--cost-cache-read);
 		border-radius: 0.25rem;
 		border: 1px solid color-mix(in oklch, var(--lc) 70%, transparent);
 		background: color-mix(in oklch, var(--lc) 12%, transparent);
