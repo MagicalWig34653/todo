@@ -143,7 +143,7 @@ struct AgentController: RouteCollection {
         return result
     }
 
-    /// Agent jobs of the caller's own projects (agent execution stays an owner capability, like the detail route).
+    /// Agent jobs of the projects the caller may start agents in: all of them for the owner, otherwise only their own runs.
     @Sendable func listJobs(_ req: Request) async throws -> AgentJobPage {
         let user = try await req.requireUser()
         var projectID: UUID?
@@ -182,12 +182,16 @@ struct AgentController: RouteCollection {
                         limit: Int, cursor: (Double, String)?) async throws -> AgentJobPage {
         let access = ProjectAccess(user: user, db: db)
         var projects: [Project]
+        // Projects whose owner is asking; elsewhere the start right only covers the person's own runs.
+        var owned = Set<UUID>()
         if let projectID {
             if let allowed, !allowed.contains(projectID) { throw Abort(.notFound) }
             projects = [try await access.startAgent(in: projectID)]
+            if try await access.ownsProject(projects[0]) { owned = [projectID] }
         } else {
             let (snapshot, ordered) = try await SharingAccess(user: user, db: db).snapshot()
-            projects = try ordered.filter { try snapshot.visibility($0).canTransferOwnership }
+            projects = try ordered.filter { try snapshot.visibility($0).canStartAgent }
+            owned = Set(try projects.filter { try snapshot.visibility($0).canTransferOwnership }.map { try $0.requireID() })
             if let allowed { projects = projects.filter { allowed.contains($0.id ?? UUID()) } }
         }
         guard !projects.isEmpty else { return AgentJobPage(items: [], nextCursor: nil) }
@@ -195,7 +199,7 @@ struct AgentController: RouteCollection {
         var query = AgentJob.query(on: db).filter(\.$projectID ~~ Array(names.keys))
         if let taskID { query = query.filter(\.$taskID == taskID) }
         if let state { query = query.filter(\.$state == state) }
-        let jobs = try await query.all()
+        let jobs = try await query.all().filter { owned.contains($0.projectID) || $0.requestedBy == user.id }
         // Jobs carry no timestamp of their own; the `released` event is the creation time.
         let released = try await AgentEvent.query(on: db).filter(\.$kind == "released")
             .filter(\.$jobID ~~ jobs.map { try $0.requireID() }).all()
@@ -287,7 +291,7 @@ struct AgentController: RouteCollection {
         let body = try req.content.decode(CreateBindingRequest.self)
         return try await req.db.transaction { db in
             try await lockRow(table: RunnerDevice.schema, id: body.deviceID, on: db)
-            _ = try await ProjectAccess(user: user, db: db).startAgent(in: body.projectID)
+            try await ProjectAccess(user: user, db: db).startAgent(in: body.projectID)
             guard let device = try await RunnerDevice.find(body.deviceID, on: db), device.ownerID == user.id,
                   device.revokedAt == nil, device.tokenHash != nil else { throw Abort(.notFound) }
             // An opaque local repository ID groups aliases without storing a filesystem path.

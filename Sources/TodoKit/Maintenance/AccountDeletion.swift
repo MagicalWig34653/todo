@@ -109,7 +109,7 @@ struct AccountDeletion: Sendable {
                     // Projects still owned by this team fall back to their creator, who is a surviving account here.
                     for row in try await ProjectSharing.query(on: db).filter(\.$ownerType == "team").filter(\.$ownerID == teamID).all() {
                         guard let project = try await Project.find(row.projectID, on: db) else { continue }
-                        row.ownerType = "person"; row.ownerID = project.ownerID
+                        row.setOwner(type: "person", id: project.ownerID)
                         try await row.save(on: db)
                     }
                     try await ProjectGrant.query(on: db).filter(\.$principalType == "team").filter(\.$principalID == teamID).delete()
@@ -152,10 +152,14 @@ struct AccountDeletion: Sendable {
             try await AssistantConversation.query(on: db).filter(\.$userID == userID).delete()
             try await AssistantAccessRequest.query(on: db).filter(\.$userID == userID).delete()
             try await AssistantAccess.query(on: db).filter(\.$userID == userID).delete()
+            try await AssistantAPIAccess.query(on: db).filter(\.$userID == userID).delete()
+            try await AssistantPreference.query(on: db).filter(\.$userID == userID).delete()
             try await user.delete(on: db)
             try await SyncRecorder.recordVisibilityChanges(from: snapshot, on: db)
             // Frozen audiences naming the departed account (their own deletions) are useless now.
             try await SyncTombstoneAudience.query(on: db).filter(\.$userID == userID).delete()
+            // A team that ended with the account may have carried other people's start right.
+            try await AgentService.revokeLostRunnerAccess(on: db)
             return report
         }
     }

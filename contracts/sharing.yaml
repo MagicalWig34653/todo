@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Todolino – Teams und Projektfreigaben
-  version: 1.0.0
+  version: 1.1.0
   description: 'Ergänzung zum bestehenden API-Vertrag. Rollen und Vererbung: ADR 0005.
     Eine Einschränkung blockiert Grants der Vorfahren; direkte Grants des eingeschränkten
     Projekts gelten weiter für dessen erbende Nachkommen. Eigentum vererbt nicht.
@@ -12,7 +12,9 @@ info:
     erlaubten Origin, falls angegeben. Grant-PUT ist pro Prinzipal idempotent; zuletzt
     serialisierte Rolle gewinnt. Eigentum/Vererbung erhöhen die Projektversion. Teamziele
     müssen eigene aktive Teams sein; Übertragung an Teams benötigt zusätzlich Teamadministration.
-    Keine Teamlöschung oder hypothetische Sichtbarkeitsvorschau.'
+    Keine Teamlöschung oder hypothetische Sichtbarkeitsvorschau.
+    1.1.0 (Karte 4F2C1AE5, additiv) - PUT /v1/projects/{id}/agent-start und EffectiveVisibility.agentStart legen je Projekt
+    fest, wer Agenten starten darf; canStartAgent folgt dieser Regel. Ablehnungen dazu tragen zusätzlich sentence.'
 security:
 - bearerSession: []
 - cookieSession: []
@@ -354,6 +356,45 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/InheritanceInput'
+  /v1/projects/{id}/agent-start:
+    put:
+      summary: Festlegen, wer im Projekt Agenten starten darf; nur Eigentümer (bei Teamprojekten Teamadministration)
+      operationId: putProjectsIdAgentStart
+      description: >-
+        Gilt nur für dieses Projekt und wird nicht vererbt. Standard owner; ein Eigentümerwechsel setzt auf owner zurück.
+        Wer das Recht verliert, dessen offene Läufe in diesem Projekt enden sofort. Erhöht die Projektversion.
+      responses:
+        '200':
+          description: Erfolgreich
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EffectiveVisibility'
+        '400':
+          description: agentStart ist kein bekannter Wert (invalid_agent_start)
+        '401':
+          description: Keine gültige Sitzung
+        '403':
+          description: Nur der Eigentümer legt das fest (agent_start_owner_required)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExplainedRefusal'
+        '404':
+          description: Unbekannt oder unsichtbar
+        '409':
+          description: Versionskonflikt (version_conflict)
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: *id001
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AgentStartInput'
   /v1/projects/{id}/owner:
     put:
       summary: Eigentum mit erwarteter Projektversion übertragen; separate Eigentümerfähigkeit
@@ -545,6 +586,37 @@ components:
       required:
       - version
       - inherits
+    AgentStartRule:
+      type: string
+      enum: [owner, manage, edit]
+      description: Wer Agenten starten darf - nur Eigentümer, zusätzlich ab Rolle manage oder ab Rolle edit.
+    AgentStartInput:
+      type: object
+      properties:
+        version:
+          type: integer
+          minimum: 1
+        agentStart:
+          $ref: '#/components/schemas/AgentStartRule'
+      required:
+      - version
+      - agentStart
+    ExplainedRefusal:
+      type: object
+      description: Ablehnung mit stabilem Code und einem deutschen Satz, der nennt, was fehlt und wer es ändern kann.
+      properties:
+        error:
+          type: boolean
+          const: true
+        reason:
+          type: string
+          enum: [agent_start_not_allowed, agent_start_owner_required, agent_run_not_yours, auto_start_owner_only]
+        sentence:
+          type: string
+      required:
+      - error
+      - reason
+      - sentence
     OwnerInput:
       type: object
       properties:
@@ -572,6 +644,8 @@ components:
           type: boolean
         canStartAgent:
           type: boolean
+        agentStart:
+          $ref: '#/components/schemas/AgentStartRule'
         inherits:
           type: boolean
         userID:
@@ -583,7 +657,8 @@ components:
       - canDelete
       - canManageTeam
       - canStartAgent
+      - agentStart
       - inherits
       - userID
-      description: Nach Eigentumsübertragung kann die eigene Rolle entfallen. Agentenstart
-        ist in diesem Schnitt immer false.
+      description: Nach Eigentumsübertragung kann die eigene Rolle entfallen. canStartAgent
+        folgt agentStart und gilt für eigene Läufe; Läufe anderer steuert nur der Eigentümer.

@@ -6,6 +6,7 @@ import { deOverviewFilter } from './de-overview-filter.js';
 import { deChat } from './de-chat.js';
 import { deSettings } from './de-settings.js';
 import { deAdminSettings } from './de-admin-settings.js';
+import { deAgentStart } from './de-agent-start.js';
 import { deAutoStart } from './de-autostart.js';
 import { deNow } from './de-now.js';
 import { deBrainMandate } from './de-brain-mandate.js';
@@ -38,6 +39,7 @@ export const de = {
 	...deOverviewFilter,
 	...deSettings,
 	...deAdminSettings,
+	...deAgentStart,
 	...deAutoStart,
 	...deNow,
 	...deBrainMandate,
@@ -1113,7 +1115,7 @@ export const de = {
 	'agents.bindingRevokeDone': 'Bindung widerrufen.',
 	'agents.jobOpenCard': 'Karte „{title}“ öffnen',
 	'agents.releaseTitle': 'Auftrag freigeben',
-	'agents.releaseHint': 'Gibt eine Aufgabe explizit zur Klärung oder Umsetzung frei. Nur für Projekte, die dir gehören.',
+	'agents.releaseHint': 'Gibt eine Aufgabe explizit zur Klärung oder Umsetzung frei. Nur für Projekte, in denen du Agenten starten darfst.',
 	'agents.releaseProject': 'Projekt',
 	'agents.releaseTask': 'Aufgabe',
 	'agents.releaseBinding': 'Gerät und Repository',

@@ -69,6 +69,8 @@ final class AssistantMessage: Model, @unchecked Sendable {
     @OptionalField(key: "sources") var sourcesJSON: String?
     /// JSON `AssistantAction` of an answer that proposes a comment or an order to the brain.
     @OptionalField(key: "action") var actionJSON: String?
+    /// `runner` | `api`; nil on rows from before the choice existed (runner).
+    @OptionalField(key: "route") var route: String?
     @Field(key: "created_at") var createdAt: Date
     init() {}
 }
@@ -83,6 +85,8 @@ final class AssistantJob: Model, @unchecked Sendable {
     @Field(key: "message_id") var messageID: UUID
     /// `queued` -> `claimed` -> `done` | `failed`; `cancelled` (withdrawn); `expired` (24 hours).
     @Field(key: "state") var state: String
+    /// `runner` | `api`
+    @Field(key: "route") var route: String
     /// Bumped on every claim; the runner repeats it on every call and a stale value is refused (fencing).
     @Field(key: "generation") var generation: Int
     @OptionalField(key: "device_id") var deviceID: UUID?
@@ -102,7 +106,7 @@ final class AssistantJob: Model, @unchecked Sendable {
     @Field(key: "created_at") var createdAt: Date
     @Field(key: "expires_at") var expiresAt: Date
     @OptionalField(key: "ended_at") var endedAt: Date?
-    init() {}
+    init() { route = AssistantRouteName.runner }
 
     var isEnded: Bool { ["done", "failed", "expired", "cancelled"].contains(state) }
 }
@@ -209,4 +213,5 @@ struct CreateAssistantChat: AsyncMigration {
 func configureAssistantChat(_ app: Application) {
     app.migrations.add(CreateAssistantChat())
     app.migrations.add(AddAssistantMessageAction())
+    app.migrations.add(AddAssistantRoute())
 }
