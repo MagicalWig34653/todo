@@ -302,7 +302,7 @@
 					{:else if view === 'now'}
 						{#await import('./NowView.svelte')}{@render viewSkeleton()}{:then m}<m.default />{/await}
 					{:else if view === 'timeline'}
-						{#await import('./timeline/TimelineView.svelte')}{@render viewSkeleton()}{:then m}<m.default query={routeTimeline} onquery={timelineRoute} />{/await}
+						{#await import('./timeline/TimelineView.svelte')}{@render viewSkeleton()}{:then m}<m.default query={routeTimeline} onquery={timelineRoute} ontasks={() => go(AREA_START.tasks)} />{/await}
 					{:else if view === 'pipeline'}
 						{#await import('./pipeline/PipelineOverview.svelte')}{@render viewSkeleton()}{:then m}<m.default />{/await}
 					{:else if view === 'costs'}

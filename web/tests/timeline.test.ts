@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-	addDays, barOf, dayDiff, groupRows, parseView, progressOf, shiftInstant, ticks, viewQuery, weekStart, windowOf,
+	addDays, barOf, chartStart, dayDiff, DAY_PX, extraMilestones, STEP_DAYS, ZOOMS, groupRows, parseView, progressOf, shiftInstant, ticks, viewQuery, weekStart, windowOf,
 	type TimelineMilestone, type TimelineRow
 } from '../src/lib/timeline';
 
@@ -90,5 +90,37 @@ describe('address', () => {
 		expect(viewQuery({ zoom: 'day', group: 'project', project: 'P-123456789' })).toBe('zoom=day&group=project&project=P-123456789');
 		expect(parseView('zoom=nonsense&group=project&team=x')).toEqual({ zoom: 'week', group: 'project' });
 		expect(parseView('projectGroup=G-123456789')).toEqual({ zoom: 'week', group: 'milestone', projectGroup: 'G-123456789' });
+	});
+});
+
+describe('earlier and later on the chart', () => {
+	const firstDay = (zoom: (typeof ZOOMS)[number], anchor: string) => {
+		const w = windowOf(zoom, anchor, false);
+		return addDays(w.from, chartStart(zoom, w.from, w.days, anchor));
+	};
+	it('moves the first visible day with every single step, whatever the weekday', () => {
+		for (const zoom of ZOOMS) {
+			for (let i = 0; i < 70; i++) {
+				const anchor = addDays('2026-12-01', i);
+				expect(firstDay(zoom, addDays(anchor, -STEP_DAYS[zoom])) < firstDay(zoom, anchor), `${zoom} earlier ${anchor}`).toBe(true);
+				expect(firstDay(zoom, addDays(anchor, STEP_DAYS[zoom])) > firstDay(zoom, anchor), `${zoom} later ${anchor}`).toBe(true);
+			}
+		}
+	});
+	it('starts at most a month before the day asked for and never after it', () => {
+		for (const zoom of ZOOMS) {
+			const day = firstDay(zoom, '2026-12-25');
+			expect(day <= '2026-12-25').toBe(true);
+			expect(dayDiff(day, '2026-12-25') * DAY_PX[zoom]).toBeLessThanOrEqual(400);
+		}
+	});
+});
+
+describe('a card in several milestones', () => {
+	const milestones: TimelineMilestone[] = ['a', 'b', 'c'].map((id) => ({ id, projectID: 'p1', title: id.toUpperCase(), taskIDs: ['t'], canEdit: true }));
+	const card = row('t', { milestoneIDs: ['c', 'a', 'unknown'] });
+	it('names the ones it is not grouped under; grouped by project all of them', () => {
+		expect(extraMilestones('milestone', card, milestones)).toEqual(['C']);
+		expect(extraMilestones('project', card, milestones)).toEqual(['A', 'C']);
 	});
 });

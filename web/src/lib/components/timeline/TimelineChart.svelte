@@ -1,8 +1,8 @@
 <script lang="ts">
 	import { tick, untrack } from 'svelte';
 	import { t } from '#lib/i18n/index.js';
-	import { barOf, DAY_PX, dayDiff, isLate, progressOf, shortDay, ticks, type Bar, type Group, type TimelineRow, type Zoom } from '#lib/timeline.js';
-	import { conflictText, rowText } from './text.js';
+	import { barOf, chartStart, DAY_PX, dayDiff, extraMilestones, isLate, progressOf, shortDay, ticks, type Bar, type Group, type Grouping, type TimelineMilestone, type TimelineRow, type Zoom } from '#lib/timeline.js';
+	import { rowText, shortConflictText } from './text.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
@@ -17,7 +17,9 @@
 		zoom,
 		today,
 		jump,
-		jumpTo,
+		focus,
+		by,
+		milestones,
 		selected,
 		collapsed,
 		onselect
@@ -28,9 +30,12 @@
 		days: number;
 		zoom: Zoom;
 		today: string;
-		/** Bumped to scroll to `jumpTo` (or today). */
+		/** Bumped to scroll to `focus` again. */
 		jump: number;
-		jumpTo: string | null;
+		/** The day the view is at: today, stepped to, or the milestone jumped to. */
+		focus: string;
+		by: Grouping;
+		milestones: TimelineMilestone[];
 		selected: string | null;
 		collapsed: Record<string, boolean>;
 		onselect: (taskID: string) => void;
@@ -69,8 +74,8 @@
 	});
 
 	let scroller = $state<HTMLElement | null>(null);
-	// Shows the day asked for at the start of the view: on the first draw, on another window and on "Heute". The view
-	// starts on a date mark, so that no label is cut in half.
+	// Shows the day asked for at the start of the view: on the first draw, on another window and on "Heute". Only the
+	// loaded window counts, so `focus` is read when `from` arrives.
 	$effect(() => {
 		void jump;
 		void from;
@@ -78,8 +83,7 @@
 		const el = scroller;
 		if (!el) return;
 		untrack(() => {
-			const wanted = dayDiff(from, jumpTo ?? today) - (3 * Math.max(px, 20)) / px;
-			const start = marks.findLast((m) => m.offset <= wanted)?.offset ?? 0;
+			const start = chartStart(zoom, from, days, focus);
 			void tick().then(() => (el.scrollLeft = start * px));
 		});
 	});
@@ -105,17 +109,33 @@
 					</Button>
 				</div>
 			{:else}
+				{@const note = shortConflictText(line.row)}
+				{@const extra = extraMilestones(by, line.row, milestones)}
 				<div class={['flex items-center border-b px-1', selected === line.row.taskID && 'bg-accent']} style:height="{ROW}px">
 					<Button
 						variant="ghost"
 						class="h-11 w-full justify-start px-2 text-left font-normal whitespace-normal"
-						aria-label={rowText(line.row)}
+						aria-label={[rowText(line.row), ...extra].join(', ')}
 						aria-current={selected === line.row.taskID || undefined}
 						title={line.row.title}
 						data-testid="timeline-row"
 						onclick={() => onselect(line.row.taskID)}
 					>
-						<span class="line-clamp-2 leading-5 [overflow-wrap:anywhere]">{line.row.title}</span>
+						{#if note || extra.length}
+							<span class="min-w-0 flex-1 leading-[1.125rem]">
+								<span class="block truncate">{line.row.title}</span>
+								<span class="flex items-center gap-1 text-xs">
+									{#if note}
+										<span class={['flex shrink-0 items-center gap-1', isLate(line.row) ? 'text-destructive font-semibold' : 'text-muted-foreground']}>
+											{#if isLate(line.row)}<TriangleAlert class="size-3" aria-hidden="true" />{/if}{note}
+										</span>
+									{/if}
+									{#if extra.length}<span class="text-muted-foreground min-w-0 truncate">◆ {extra.join(', ')}</span>{/if}
+								</span>
+							</span>
+						{:else}
+							<span class="line-clamp-2 leading-5 [overflow-wrap:anywhere]">{line.row.title}</span>
+						{/if}
 					</Button>
 				</div>
 			{/if}
@@ -148,7 +168,16 @@
 				{#each lines as line, i (line.key)}
 					<div class={['absolute inset-x-0 border-b', 'group' in line && 'bg-muted/60', 'row' in line && selected === line.row.taskID && 'bg-accent/60']} style:top="{i * ROW}px" style:height="{ROW}px">
 						{#if 'group' in line}
-							{#each line.group.marks as mark (mark.id)}
+							{#each line.group.marks as mark, n (mark.id)}
+								{#if by === 'project'}
+									<!-- Grouped by project no heading names the milestone: its name stands beside the diamond, up to the next one. -->
+									{@const next = line.group.marks[n + 1]}
+									<span
+										class="absolute top-1/2 -translate-y-1/2 truncate text-xs font-semibold"
+										style:left="{dayDiff(from, mark.day) * px + px / 2 + 12}px"
+										style:max-width="{next ? Math.max(0, dayDiff(mark.day, next.day) * px - 24) : 160}px"
+										data-testid="timeline-milestone-name">{mark.title}</span>
+								{/if}
 								<i
 									class="bg-foreground absolute top-1/2 size-3.5 -translate-x-1/2 -translate-y-1/2 rotate-45"
 									style:left="{dayDiff(from, mark.day) * px + px / 2}px"
@@ -160,13 +189,12 @@
 							{@const bar = line.bar}
 							{@const late = isLate(line.row)}
 							{@const progress = progressOf(line.row)}
-							{@const note = conflictText(line.row)}
 							<!-- The name in the left column is the control for keyboard and screen reader; the bar is the same target for the pointer. -->
 							<Button
 								variant="ghost"
 								class={[
 									'absolute top-1/2 h-5 -translate-y-1/2 justify-start overflow-hidden rounded-md p-0',
-									bar.kind === 'point' ? 'bg-primary hover:bg-primary size-4 rounded-[0.5rem]' : late ? 'border-destructive bg-destructive/10 border-2 border-dashed' : 'bg-primary/25 hover:bg-primary/35',
+									bar.kind === 'point' ? 'bg-primary hover:bg-primary size-4 rounded-[0.5rem]' : late ? 'border-destructive bg-destructive/10 border-2 border-dashed' : 'bg-primary/55 hover:bg-primary/65',
 									bar.kind === 'open' && 'rounded-r-none border-r-0 [mask-image:linear-gradient(to_right,black_40%,transparent)]',
 									bar.kind === 'point' && late && 'bg-destructive hover:bg-destructive'
 								]}
@@ -183,14 +211,10 @@
 									<span class={['absolute inset-y-0 left-0', late ? 'bg-destructive' : 'bg-primary']} style:width="{progress}%" data-testid="timeline-progress"></span>
 								{/if}
 							</Button>
-							{#if (progress !== null && progress > 0) || note}
-								<span class="pointer-events-none absolute top-1/2 flex -translate-y-1/2 items-center gap-2 text-xs whitespace-nowrap" style:left="{left(bar) + w(bar) + 8}px" aria-hidden="true">
-									{#if progress !== null && progress > 0}<span class="text-muted-foreground">{t('timeline.percent', { percent: progress })}</span>{/if}
-									{#if note}
-										<span class={['bg-background/80 flex items-center gap-1 rounded-tag px-1', late ? 'text-destructive font-semibold' : 'text-muted-foreground']}>
-											{#if late}<TriangleAlert class="size-3.5" aria-hidden="true" />{/if}{note}
-										</span>
-									{/if}
+							{#if progress !== null && progress > 0}
+								<!-- Behind the vertical leg of a leaving arrow, on its own ground so no line runs through the number. -->
+								<span class="bg-background text-muted-foreground pointer-events-none absolute top-1/2 -translate-y-1/2 rounded-tag px-1 text-xs whitespace-nowrap" style:left="{left(bar) + w(bar) + 14}px" aria-hidden="true">
+									{t('timeline.percent', { percent: progress })}
 								</span>
 							{/if}
 						{/if}

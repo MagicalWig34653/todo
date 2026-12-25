@@ -1,8 +1,9 @@
 <script lang="ts">
 	import { t } from '#lib/i18n/index.js';
-	import { barOf, dayDiff, isLate, progressOf, shortDay, addDays, type Group, type Zoom } from '#lib/timeline.js';
+	import { barOf, dayDiff, extraMilestones, isLate, progressOf, shortDay, addDays, type Group, type Grouping, type TimelineMilestone, type Zoom } from '#lib/timeline.js';
 	import { conflictText, rowText } from './text.js';
 	import { Button } from '#lib/components/ui/button/index.js';
+	import { Badge } from '#lib/components/ui/badge/index.js';
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
@@ -15,6 +16,8 @@
 		zoom,
 		today,
 		names,
+		by,
+		milestones,
 		collapsed,
 		onselect,
 		onstep
@@ -25,6 +28,8 @@
 		zoom: Zoom;
 		today: string;
 		names: Record<string, string>;
+		by: Grouping;
+		milestones: TimelineMilestone[];
 		collapsed: Record<string, boolean>;
 		onselect: (taskID: string) => void;
 		onstep: (dir: 1 | -1) => void;
@@ -73,14 +78,23 @@
 				</Button>
 			</h3>
 			{#if !collapsed[group.id]}
+				{#if by === 'project'}
+					{#each group.marks as mark (mark.id)}
+						<p class="text-muted-foreground flex items-center gap-2 px-3 py-1 text-xs" data-testid="timeline-milestone-name">
+							<i class="bg-foreground size-2 shrink-0 rotate-45" aria-hidden="true"></i>
+							<span class="min-w-0 [overflow-wrap:anywhere]">{mark.title} · {shortDay(mark.day)}</span>
+						</p>
+					{/each}
+				{/if}
 				<ul>
 					{#each group.rows as row (row.taskID)}
 						{@const bar = barOf(row, from, days)}
 						{@const late = isLate(row)}
 						{@const progress = progressOf(row)}
 						{@const note = conflictText(row)}
+						{@const extra = extraMilestones(by, row, milestones)}
 						<li>
-							<Button variant="ghost" class="h-auto min-h-11 w-full flex-col items-stretch gap-1 px-3 py-2 text-left font-normal whitespace-normal" aria-label={rowText(row)} data-testid="timeline-row" onclick={() => onselect(row.taskID)}>
+							<Button variant="ghost" class="h-auto min-h-11 w-full flex-col items-stretch gap-1 px-3 py-2 text-left font-normal whitespace-normal" aria-label={[rowText(row), ...extra].join(', ')} data-testid="timeline-row" onclick={() => onselect(row.taskID)}>
 								<span class="flex items-start justify-between gap-3">
 									<span class="min-w-0 font-semibold [overflow-wrap:anywhere]">{row.title}</span>
 									{#if progress !== null && progress > 0}<span class="text-muted-foreground shrink-0 text-xs">{t('timeline.percent', { percent: progress })}</span>{/if}
@@ -90,12 +104,15 @@
 										{#if late}<TriangleAlert class="size-3.5 shrink-0" aria-hidden="true" />{/if}<span>{note}</span>
 									</span>
 								{/if}
+								{#if extra.length && by === 'milestone'}
+									<span class="flex flex-wrap gap-1">{#each extra as title (title)}<Badge variant="outline" class="whitespace-normal">◆ {title}</Badge>{/each}</span>
+								{/if}
 								<span class="bg-muted relative block h-3 w-full rounded-md">
 									{#if bar}
 										<span
 											class={[
 												'absolute inset-y-0 min-w-2 overflow-hidden rounded-md',
-												late ? 'border-destructive bg-destructive/15 border border-dashed' : 'bg-primary/30',
+												late ? 'border-destructive bg-destructive/15 border border-dashed' : 'bg-primary/55',
 												bar.kind === 'point' && (late ? 'bg-destructive size-3 rounded-full' : 'bg-primary size-3 rounded-full'),
 												bar.kind === 'open' && '[mask-image:linear-gradient(to_right,black_40%,transparent)]'
 											]}
@@ -108,7 +125,7 @@
 											{#if progress !== null && bar.kind !== 'point'}<span class={['absolute inset-y-0 left-0', late ? 'bg-destructive' : 'bg-primary']} style:width="{progress}%"></span>{/if}
 										</span>
 									{/if}
-									{#if todayOffset >= 0 && todayOffset < days}<span class="bg-destructive absolute -inset-y-1 w-0.5" style:left={pct(todayOffset + 0.5)} data-testid="timeline-today-line"></span>{/if}
+									{#if todayOffset >= 0 && todayOffset < days}<span class="bg-foreground absolute -inset-y-1 w-0.5" style:left={pct(todayOffset + 0.5)} data-testid="timeline-today-line"></span>{/if}
 								</span>
 								<span class="sr-only">{names[row.projectID] ?? ''}</span>
 							</Button>

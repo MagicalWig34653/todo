@@ -19,6 +19,7 @@
 		row,
 		project,
 		edges,
+		milestones = [],
 		sheet = false,
 		onopen,
 		onclose,
@@ -27,6 +28,8 @@
 		row: TimelineRow;
 		project: string;
 		edges: { taskID: string; prerequisiteID: string }[];
+		/** All milestones of the card, earliest first. */
+		milestones?: string[];
 		/** The phone sheet has its own title and also moves both dates at once. */
 		sheet?: boolean;
 		onopen: (taskID: string) => void;
@@ -149,6 +152,7 @@
 		</div>
 	{/if}
 
+	{#if milestones.length}{@render fact(t('timeline.milestones'), milestones.join(', '), 'milestones-of')}{/if}
 	{#if duration !== null}{@render fact(t('timeline.duration'), duration === 1 ? t('timeline.day') : t('timeline.days', { count: duration }), 'duration')}{/if}
 	{#if progress !== null}
 		<div class="border-b py-2.5" data-testid="timeline-detail-progress">

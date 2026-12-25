@@ -103,6 +103,20 @@ export function ticks(zoom: Zoom, from: string, days: number): { offset: number;
 	return all.map((t) => ({ ...t, label: `${WEEKDAYS[weekday(t.day)]} ${+t.day.slice(8, 10)}.` }));
 }
 
+/** How far "Früher"/"Später" move the chart: less than it shows, so that nothing is skipped. */
+export const STEP_DAYS: Record<Zoom, number> = { day: 7, week: 14, month: 56 };
+/** Day offset the chart is scrolled to: the last date mark a little before `focus`, so that no label is cut in half. */
+export function chartStart(zoom: Zoom, from: string, days: number, focus: string): number {
+	const wanted = dayDiff(from, focus) - (3 * Math.max(DAY_PX[zoom], 20)) / DAY_PX[zoom];
+	return ticks(zoom, from, days).findLast((m) => m.offset <= wanted)?.offset ?? 0;
+}
+
+/** Milestones of a card that its group heading does not name (grouped by project: all). Server order: earliest first. */
+export function extraMilestones(by: Grouping, row: TimelineRow, milestones: TimelineMilestone[]): string[] {
+	const own = milestones.filter((m) => row.milestoneIDs.includes(m.id));
+	return (by === 'milestone' ? own.slice(1) : own).map((m) => m.title);
+}
+
 export interface Bar {
 	kind: 'bar' | 'point' | 'open';
 	/** Days from the window start, and length in days, both cut to the window. */
@@ -161,8 +175,8 @@ export function groupRows(
 			}))
 			.sort((a, b) => a.title.localeCompare(b.title, 'de'));
 	}
-	const known = new Set(milestones.map((m) => m.id));
-	const first = (r: TimelineRow) => r.milestoneIDs.find((id) => known.has(id));
+	// Under the earliest of its milestones.
+	const first = (r: TimelineRow) => milestones.find((m) => r.milestoneIDs.includes(m.id))?.id;
 	const groups: Group[] = milestones.map((m) => ({
 		id: m.id,
 		title: m.title,

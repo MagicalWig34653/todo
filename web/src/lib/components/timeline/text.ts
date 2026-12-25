@@ -9,6 +9,13 @@ export function conflictText(row: TimelineRow): string {
 	return t(late.kind === 'after_due' ? 'timeline.conflict.afterDue' : 'timeline.conflict.later', { days });
 }
 
+/** The same in a few words, for the narrow name column of the chart; the detail has the reason. */
+export function shortConflictText(row: TimelineRow): string {
+	const late = Math.max(0, ...row.conflicts.map((c) => c.lateDays ?? 0));
+	if (late) return t('timeline.conflict.short', { days: late === 1 ? t('timeline.day') : t('timeline.days', { count: late }) });
+	return row.conflicts.some((c) => c.kind === 'prerequisite_open') ? t('timeline.conflict.waitingShort') : '';
+}
+
 /** Start and due date of a row in words. */
 export function datesText(row: TimelineRow): string {
 	if (row.start && row.end) return t('timeline.dates.both', { start: longDay(row.start), end: longDay(row.end) });

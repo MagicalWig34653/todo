@@ -8,7 +8,7 @@
 	import type { ProjectGroup } from '#lib/projectGroups.js';
 	import { workspace } from '#lib/workspace.svelte.js';
 	import {
-		addDays, dayOf, GROUPINGS, groupRows, parseView, viewQuery, windowOf, ZOOMS,
+		addDays, dayOf, extraMilestones, GROUPINGS, groupRows, STEP_DAYS, parseView, viewQuery, windowOf, ZOOMS,
 		type TimelineResponse, type TimelineUnscheduled, type ViewState
 	} from '#lib/timeline.js';
 	import { Button } from '#lib/components/ui/button/index.js';
@@ -21,13 +21,14 @@
 	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
+	import SlidersHorizontal from '@lucide/svelte/icons/sliders-horizontal';
 	import CalendarRange from '@lucide/svelte/icons/calendar-range';
 	import TimelineChart from './TimelineChart.svelte';
 	import TimelineList from './TimelineList.svelte';
 	import TimelineDetail from './TimelineDetail.svelte';
 
 	/** Main area "Zeitleiste" (UX concept §6, step 8): reading the plan; −/+ in the detail moves a date by one day. */
-	let { query = '', onquery }: { query?: string; onquery: (query: string) => void } = $props();
+	let { query = '', onquery, ontasks }: { query?: string; onquery: (query: string) => void; ontasks: () => void } = $props();
 
 	const STORE = 'todolino-timeline';
 	const PAGE = 500;
@@ -45,6 +46,9 @@
 	let anchor = $state(today);
 	/** Narrow screens show the list with one shared axis; from 700 px (landscape phone, tablet) the chart. */
 	let phone = $state(false);
+	/** Phones, upright or on their side: the choices are folded away so that the cards get the screen. */
+	let compact = $state(false);
+	let optionsOpen = $state(false);
 	/** Room for a column beside the chart: the detail, else the milestones. Below it the detail is a sheet. */
 	let wide = $state(false);
 	let ready = $state(false);
@@ -138,8 +142,8 @@
 	});
 
 	onMount(() => {
-		const media = [window.matchMedia('(max-width: 699px)'), window.matchMedia('(min-width: 1280px)')];
-		const sync = () => ([phone, wide] = media.map((m) => m.matches) as [boolean, boolean]);
+		const media = [window.matchMedia('(max-width: 699px)'), window.matchMedia('(min-width: 1280px)'), window.matchMedia('(max-width: 699px), (max-height: 500px)')];
+		const sync = () => ([phone, wide, compact] = media.map((m) => m.matches) as [boolean, boolean, boolean]);
 		sync();
 		ready = true;
 		media.forEach((m) => m.addEventListener('change', sync));
@@ -158,7 +162,10 @@
 		selected = null;
 		data = null;
 	}
-	const step = (dir: 1 | -1) => (anchor = addDays(anchor, dir * (phone ? 7 : Math.round(range.days / 2))));
+	function step(dir: 1 | -1) {
+		jumpTo = null;
+		anchor = addDays(anchor, dir * (phone ? 7 : STEP_DAYS[view.zoom]));
+	}
 	function goToday() {
 		anchor = today;
 		jumpTo = null;
@@ -167,40 +174,53 @@
 	const openCard = (id: string) => cardDetail.open({ type: 'task', id });
 </script>
 
+{#snippet zoom()}
+	<Segmented
+		label={t('timeline.zoom')}
+		bind:value={view.zoom}
+		options={ZOOMS.map((z) => ({ value: z, label: t(`timeline.zoom.${z}`), testid: `timeline-zoom-${z}` }))}
+	/>
+{/snippet}
+
 <div data-testid="timeline">
 	<PageHeader title={t('area.timeline')} testid="view-heading">
 		{#snippet actions()}
-			<Segmented
-				label={t('timeline.zoom')}
-				bind:value={view.zoom}
-				options={ZOOMS.map((z) => ({ value: z, label: t(`timeline.zoom.${z}`), testid: `timeline-zoom-${z}` }))}
-			/>
+			{#if !compact}{@render zoom()}{/if}
 			<div class="flex items-center gap-1.5">
 				<Button variant="outline" size="icon" class="hit-area" aria-label={t('timeline.earlier')} title={t('timeline.earlier')} data-testid="timeline-earlier" onclick={() => step(-1)}><ChevronLeft aria-hidden="true" /></Button>
 				<Button variant="outline" class="hit-area" data-testid="timeline-today" onclick={goToday}>{t('timeline.today')}</Button>
 				<Button variant="outline" size="icon" class="hit-area" aria-label={t('timeline.later')} title={t('timeline.later')} data-testid="timeline-later" onclick={() => step(1)}><ChevronRight aria-hidden="true" /></Button>
 			</div>
+			{#if compact}
+				<Button variant="outline" class="hit-area max-w-40" aria-expanded={optionsOpen} data-testid="timeline-options" onclick={() => (optionsOpen = !optionsOpen)}>
+					<SlidersHorizontal aria-hidden="true" />
+					<span class="truncate">{view.project ? (names[view.project] ?? t('timeline.view')) : (groups_.find((g) => g.id === view.projectGroup)?.name ?? t('timeline.view'))}</span>
+				</Button>
+			{/if}
 		{/snippet}
 	</PageHeader>
 
-	<div class="mb-4 flex flex-wrap items-center gap-3">
-		<Select class="max-w-full min-w-44" aria-label={t('timeline.selection')} data-testid="timeline-selection" value={selection} onchange={(e) => choose(e.currentTarget.value)}>
-			<option value="">{t('timeline.allProjects')}</option>
-			{#if groups_.length}
-				<optgroup label={t('timeline.projectGroups')}>
-					{#each groups_ as g (g.id)}<option value="g:{g.id}">{g.name}</option>{/each}
+	{#if !compact || optionsOpen}
+		<div class="mb-4 flex flex-wrap items-center gap-3" data-testid="timeline-choices">
+			{#if compact}{@render zoom()}{/if}
+			<Select class="max-w-full min-w-44" aria-label={t('timeline.selection')} data-testid="timeline-selection" value={selection} onchange={(e) => choose(e.currentTarget.value)}>
+				<option value="">{t('timeline.allProjects')}</option>
+				{#if groups_.length}
+					<optgroup label={t('timeline.projectGroups')}>
+						{#each groups_ as g (g.id)}<option value="g:{g.id}">{g.name}</option>{/each}
+					</optgroup>
+				{/if}
+				<optgroup label={t('area.projects')}>
+					{#each workspace.projects as p (p.id)}<option value="p:{p.id}">{p.name}</option>{/each}
 				</optgroup>
-			{/if}
-			<optgroup label={t('area.projects')}>
-				{#each workspace.projects as p (p.id)}<option value="p:{p.id}">{p.name}</option>{/each}
-			</optgroup>
-		</Select>
-		<Segmented
-			label={t('timeline.group')}
-			bind:value={view.group}
-			options={GROUPINGS.map((g) => ({ value: g, label: t(`timeline.group.${g}`), testid: `timeline-group-${g}` }))}
-		/>
-	</div>
+			</Select>
+			<Segmented
+				label={t('timeline.group')}
+				bind:value={view.group}
+				options={GROUPINGS.map((g) => ({ value: g, label: t(`timeline.group.${g}`), testid: `timeline-group-${g}` }))}
+			/>
+		</div>
+	{/if}
 
 	{#if failed}
 		<Message tone="error" class="mb-4" data-testid="timeline-error">
@@ -231,14 +251,20 @@
 				{#if empty}
 					<EmptyState title={t('timeline.empty')} icon={CalendarRange}>
 						<p>{t('timeline.emptyHint')}</p>
+						<!-- The next step: give a card a date. With cards waiting for one they are shown here, else the tasks. -->
+						{#if data.unscheduledCount === 0}
+							<Button variant="outline" class="hit-area mt-1" data-testid="timeline-empty-action" onclick={ontasks}>{t('timeline.toTasks')}</Button>
+						{:else if !undatedOpen}
+							<Button variant="outline" class="hit-area mt-1 h-auto min-h-9 whitespace-normal" data-testid="timeline-empty-action" onclick={toggleUndated}>{t('timeline.showUndated', { count: data.unscheduledCount })}</Button>
+						{/if}
 					</EmptyState>
 				{:else if phone}
-					<TimelineList {groups} from={data.from} days={range.days} zoom={view.zoom} {today} {names} {collapsed} onselect={(id) => (selected = id)} onstep={step} />
+					<TimelineList {groups} from={data.from} days={range.days} zoom={view.zoom} {today} {names} by={view.group} milestones={data.milestones} {collapsed} onselect={(id) => (selected = id)} onstep={step} />
 				{:else}
-					<TimelineChart {groups} edges={data.edges} from={data.from} days={range.days} zoom={view.zoom} {today} {jump} {jumpTo} {selected} {collapsed} onselect={(id) => (selected = id)} />
+					<TimelineChart {groups} edges={data.edges} from={data.from} days={range.days} zoom={view.zoom} {today} {jump} focus={jumpTo ?? anchor} by={view.group} milestones={data.milestones} {selected} {collapsed} onselect={(id) => (selected = id)} />
 				{/if}
 
-				{#if data.unscheduledCount > 0}
+				{#if data.unscheduledCount > 0 && (!empty || undatedOpen)}
 					<section class="mt-4">
 						<Button variant="ghost" class="hit-area" aria-expanded={undatedOpen} data-testid="timeline-undated-toggle" onclick={toggleUndated}>
 							{#if undatedOpen}<ChevronDown aria-hidden="true" />{:else}<ChevronRight aria-hidden="true" />{/if}
@@ -271,7 +297,7 @@
 			{#if wide && row}
 				<aside class="surface-module sticky top-4 max-h-[calc(100dvh-2rem)] w-80 shrink-0 overflow-y-auto rounded-2xl p-4" aria-label={t('timeline.detail')} data-testid="timeline-detail">
 					{#key row.taskID}
-						<TimelineDetail {row} project={names[row.projectID] ?? ''} edges={data.edges} onopen={openCard} onclose={() => (selected = null)} onchanged={load} />
+						<TimelineDetail {row} project={names[row.projectID] ?? ''} edges={data.edges} milestones={extraMilestones('project', row, data.milestones)} onopen={openCard} onclose={() => (selected = null)} onchanged={load} />
 					{/key}
 				</aside>
 			{:else if wide && !empty && data.milestones.some((m) => m.dueAt)}
@@ -305,7 +331,7 @@
 {#if !wide && row && data}
 	<Dialog bind:open={() => true, (v) => { if (!v) selected = null; }} title={row.title} sheet testid="timeline-detail">
 		{#key row.taskID}
-			<TimelineDetail {row} project={names[row.projectID] ?? ''} edges={data.edges} sheet onopen={(id) => { selected = null; openCard(id); }} onclose={() => (selected = null)} onchanged={load} />
+			<TimelineDetail {row} project={names[row.projectID] ?? ''} edges={data.edges} milestones={extraMilestones('project', row, data.milestones)} sheet onopen={(id) => { selected = null; openCard(id); }} onclose={() => (selected = null)} onchanged={load} />
 		{/key}
 	</Dialog>
 {/if}

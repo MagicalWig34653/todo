@@ -30,6 +30,8 @@ async function api<T>(method: 'post' | 'put' | 'patch' | 'get', path: string, da
 async function shot(p: Page, name: string) {
 	mkdirSync(SHOTS, { recursive: true });
 	await p.evaluate(() => document.fonts.ready);
+	// A change of the colour scheme starts transitions; a picture in the middle of them is unreadable.
+	await p.addStyleTag({ content: '*, *::before, *::after { transition: none !important; }' });
 	await p.screenshot({ path: `${SHOTS}/${name}.png`, animations: 'disabled' });
 }
 async function both(p: Page, name: string) {
@@ -72,7 +74,7 @@ test.beforeAll(async ({ browser }) => {
 	const first = await api<{ id: string }>('post', '/v1/planning/milestones', { projectID: ids.project, title: 'Alles bestellt', dueAt: due(10) });
 	const second = await api<{ id: string }>('post', '/v1/planning/milestones', { projectID: ids.project, title: 'Rohbau steht', dueAt: due(18) });
 	for (const id of [ids.concept, ids.model]) await api('put', `/v1/planning/milestones/${first.id}/tasks/${id}`);
-	await api('put', `/v1/planning/milestones/${second.id}/tasks/${ids.read}`);
+	for (const id of [ids.read, ids.concept]) await api('put', `/v1/planning/milestones/${second.id}/tasks/${id}`);
 	await api('post', `/v1/tasks/${ids.concept}/progress-notes`, { note: 'Maße sind aufgenommen', percent: 80 });
 });
 
@@ -97,7 +99,10 @@ test('a person reads the plan: groups, bars, progress, conflict, dependencies an
 	await expect(bar(ids.point)).toHaveAttribute('data-kind', 'point');
 	await expect(bar(ids.open)).toHaveAttribute('data-kind', 'open');
 	await expect(bar(ids.model)).toHaveAttribute('data-late', 'true');
-	await expect(chart).toContainText('3 Tage zu spät: Vorgänger endet nach dem Beginn');
+	// The conflict stands in the name column, where nothing cuts it off; the other milestone of a card as a chip.
+	await expect(row(page, 'Holz bestellen').getByText('3 Tage zu spät')).toBeInViewport({ ratio: 1 });
+	await expect(row(page, 'Holz bestellen')).toHaveAttribute('aria-label', /Vorgänger endet nach dem Beginn/);
+	await expect(row(page, 'Bauplan zeichnen')).toContainText('◆ Rohbau steht');
 	await expect(chart).toContainText('80 %');
 	await expect(row(page, 'Bauplan zeichnen')).toHaveAttribute('aria-label', /Beginn .*, fällig .*, 80 %/);
 	await expect(page.getByTestId('timeline-milestones')).toContainText('Rohbau steht');
@@ -139,6 +144,7 @@ test('zoom, grouping, selection, collapsing and "Ohne Termin"; the address keeps
 	await page.getByTestId('timeline-group-project').click();
 	await expect(page).toHaveURL(/\/timeline\?zoom=month&group=project$/);
 	await expect(page.getByTestId('timeline-group')).toHaveText(['Gartenhaus', 'Küche']);
+	await expect(page.getByTestId('timeline-milestone-name')).toHaveText(['Alles bestellt', 'Rohbau steht']);
 	await page.getByTestId('timeline-selection').selectOption({ label: 'Küche' });
 	await expect(page.getByTestId('timeline-row')).toHaveCount(1);
 	await expect(page).toHaveURL(/project=/);
@@ -161,12 +167,35 @@ test('zoom, grouping, selection, collapsing and "Ohne Termin"; the address keeps
 	await page.keyboard.press('Escape');
 });
 
+test('one click on "Früher" or "Später" shows another period, in every zoom', async () => {
+	await page.goto('/timeline');
+	await expect(page.getByTestId('timeline-row')).toHaveCount(5);
+	/** The first date mark the person sees. */
+	const firstMark = () => page.getByTestId('timeline-scroll').evaluate((el) =>
+		[...el.querySelectorAll<HTMLElement>('div > div:first-child > span')].find((s) => s.offsetLeft >= el.scrollLeft - 1)?.textContent ?? '');
+	for (const zoom of ['day', 'week', 'month']) {
+		await Promise.all([page.waitForResponse(/planning\/timeline\?/), page.getByTestId(`timeline-zoom-${zoom}`).click()]);
+		await expect.poll(firstMark).not.toBe('');
+		await page.waitForTimeout(500); // the chart scrolls after the answer is drawn
+		const before = await firstMark();
+		for (const button of ['timeline-earlier', 'timeline-later']) {
+			await page.getByTestId(button).click();
+			await expect.poll(firstMark, `${zoom} ${button}`).not.toBe(before);
+			await page.getByTestId('timeline-today').click();
+			await expect.poll(firstMark, `${zoom} back`).toBe(before);
+		}
+	}
+	await page.getByTestId('timeline-zoom-week').click();
+});
+
 test('earlier and later move the window, "Heute" comes back; empty window says what is missing', async () => {
 	await page.goto('/timeline?project=' + ids.kitchen);
 	await expect(page.getByTestId('timeline-row')).toHaveCount(1);
-	await page.getByTestId('timeline-earlier').click();
-	await page.getByTestId('timeline-earlier').click();
+	for (let i = 0; i < 6; i++) await page.getByTestId('timeline-earlier').click();
 	await expect(page.getByTestId('timeline')).toContainText('In diesem Zeitraum liegen keine Termine.');
+	// The next step is offered in the empty view; the toggle below does not repeat it.
+	await expect(page.getByTestId('timeline-undated-toggle')).toHaveCount(0);
+	await expect(page.getByTestId('timeline-empty-action')).toHaveText('Karten ohne Termin zeigen (1)');
 	await both(page, 'rechner-leer');
 	await page.getByTestId('timeline-today').click();
 	await expect(page.getByTestId('timeline-row')).toHaveCount(1);
@@ -247,6 +276,10 @@ test('phone: five tabs keep their names whole from 320 to 430 px; landscape show
 		await page.setViewportSize({ width, height: 800 });
 		await page.goto('/timeline');
 		await expect(page.getByTestId('timeline-list')).toBeVisible();
+		await page.evaluate(() => document.fonts.ready);
+		const small = await page.locator('[data-testid="phone-dock"] [data-testid^="tab-"]:not([data-testid="tab-search"])').evaluateAll((tabs) =>
+			tabs.filter((tab) => parseFloat(getComputedStyle(tab).fontSize) < 11).length);
+		expect(small, `${width}px: names below 11 px`).toBe(0);
 		const cut = await page.locator('[data-testid="phone-dock"] [data-testid^="tab-"]:not([data-testid="tab-search"])').evaluateAll((tabs) =>
 			tabs.filter((tab) => (tab.lastElementChild as HTMLElement).getBoundingClientRect().width > tab.getBoundingClientRect().width).map((tab) => tab.textContent));
 		expect(cut, `${width}px`).toEqual([]);
@@ -270,10 +303,67 @@ test('a reader sees everything without handles', async ({ browser }) => {
 	await expect(detail.getByTestId('timeline-read-only')).toBeVisible();
 	await expect(detail.getByTestId('timeline-due-plus')).toHaveCount(0);
 	await expect(detail.getByTestId('timeline-start-minus')).toHaveCount(0);
-	await shot(reader, 'rechner-nur-ansehen-hell');
+	await both(reader, 'rechner-nur-ansehen');
 	// A project this person cannot see: said in words, with a way back.
 	await reader.goto('/timeline?project=' + ids.kitchen);
 	await expect(reader.getByTestId('timeline-error')).toContainText('keinen Zugriff');
 	await reader.getByRole('button', { name: 'Alle Projekte zeigen' }).click();
 	await expect(row(reader, 'Fundament gießen')).toBeVisible();
+});
+
+const SIZES = { rechner: DESKTOP, tablet: { width: 820, height: 1180 }, handy: PHONE };
+
+test('every state on every size, light and dark', async () => {
+	const empty = (await api<{ id: string }>('post', '/v1/projects', { name: 'Neues Projekt' })).id;
+	for (const [name, size] of Object.entries(SIZES)) {
+		await page.setViewportSize(size);
+		await page.goto('/timeline?project=' + empty);
+		await expect(page.getByTestId('timeline-empty-action')).toHaveText('Aufgaben öffnen');
+		await both(page, `${name}-ohne-termine`);
+
+		let release = () => {};
+		const held = new Promise<void>((r) => (release = r));
+		await page.route('**/v1/planning/timeline?*', async (route) => {
+			await held;
+			await route.fulfill({ status: 500, contentType: 'application/json', body: '{"error":true}' });
+		});
+		await page.goto('/timeline');
+		await expect(page.getByTestId('timeline-loading')).toBeVisible();
+		await both(page, `${name}-laedt`);
+		release();
+		await expect(page.getByTestId('timeline-error')).toBeVisible();
+		await both(page, `${name}-fehler`);
+		await page.unroute('**/v1/planning/timeline?*');
+	}
+	await page.setViewportSize(SIZES.tablet);
+	await page.goto('/timeline?project=' + ids.project);
+	await expect(page.getByTestId('timeline-chart')).toBeVisible();
+	await both(page, 'tablet');
+	await page.getByTestId('timeline-group-project').click();
+	await shot(page, 'tablet-nach-projekt-hell');
+	await page.setViewportSize(PHONE);
+	await expect(page.getByTestId('timeline-milestone-name').first()).toBeVisible();
+	await shot(page, 'handy-nach-projekt-hell');
+	await page.getByTestId('timeline-options').click();
+	await both(page, 'handy-ansicht-offen');
+	await page.getByTestId('timeline-group-milestone').click();
+});
+
+test('many cards stay grouped and readable; on the phone the axis stays at the top', async () => {
+	const project = (await api<{ id: string }>('post', '/v1/projects', { name: 'Umzug' })).id;
+	for (let i = 0; i < 30; i++) {
+		const id = (await api<{ id: string }>('post', '/v1/tasks', { projectID: project, title: `Kiste ${i + 1} packen und beschriften` })).id;
+		await api('put', `/v1/planning/tasks/${id}`, { dueAt: due((i % 12) + 1), priority: 0, reminders: [] });
+	}
+	for (const [name, size] of Object.entries(SIZES)) {
+		await page.setViewportSize(size);
+		await page.goto('/timeline?project=' + project);
+		await expect(page.getByTestId('timeline-row')).toHaveCount(30);
+		expect(await noSideScroll(page)).toBe(true);
+		await both(page, `${name}-viele`);
+	}
+	await page.getByTestId('timeline-row').nth(20).scrollIntoViewIfNeeded();
+	await expect.poll(async () => (await page.getByTestId('timeline-axis').boundingBox())!.y).toBeLessThan(40);
+	await expect(page.getByTestId('timeline-axis')).toBeInViewport();
+	await both(page, 'handy-gescrollt');
 });
