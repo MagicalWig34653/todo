@@ -106,7 +106,7 @@ Beim Aufteilen von `STATUS.md` (Karte 94D54719) aus den Einträgen bis 08.12. ge
 - `settings rotate-key` verschlüsselt Deploy- und Webhook-Geheimnisse nicht neu (`KONFIGURATION.md`, am Code bestätigt).
 - `security.deployPrivateTargets` wird noch angenommen, wirkt aber nicht: entfernen oder als Sperrliste neu bauen (am Code bestätigt).
 - „Jetzt“, Warteliste: Tooltip zeigt die rohe ISO-Zeit (`NowWaitingList.svelte`, am Code bestätigt).
-- Unterprojekte in Verbindungen (`BBD9F607`, ADR 0054): gebaut, Deploy offen; der Haken fehlt noch in der Apple-App. PR 348 prüft, ob eine Auswahl wachsen kann: `SelectionRule.canGrow` nutzen, der Haken zählt dazu.
+- Unterprojekte in Verbindungen (`BBD9F607`, ADR 0054): geschrieben, Swift-Teil noch nicht übersetzt oder getestet, nicht gepusht; nächste Schritte in `docs/STATUS.md` (25.12.2026); der Haken fehlt noch in der Apple-App. PR 348 prüft, ob eine Auswahl wachsen kann: `SelectionRule.canGrow` nutzen, der Haken zählt dazu.
 - `scripts/swarm-smoke.sh` läuft nirgends; kein Lauf auf Test-Swarm, `PINNED_NODE` ungedeckt.
 - Grenzen/Schutz: keine Ratenbegrenzung für Deploy-Test/Abgleich und GitHub-Leseanfragen, keine je Projekt; FTPS-Rebinding zwischen Prüfung und Verbindung; Passwortwechsel und Passkey-Widerruf beenden keine Sitzungen; Rate-Limit hinter Reverse Proxy zählt dessen IP; kein Passkey-Step-up beim Erteilen der Brain-Vollmacht; Einwilligung (Datenschutz) wird nur in Clients durchgesetzt.
 - Daten: Listen (Planung, Teams) nicht seitenweise; Suche ohne Index; Kanban-/Aufgabenantworten groß; SyncRecorder vergleicht ganzen Baum; Sync ohne Tombstones bei Kontolöschung; Parser schneidet bei NUL ab, `%`-Zonen und führende Nullen ungeprüft; keine Malware-/Bild-/PDF-Prüfung bei Anhängen.

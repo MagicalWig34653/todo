@@ -19,7 +19,12 @@
 - Haken „mit Unterprojekten“ auf der Zustimmungsseite, unter „Verbundene Apps“ und in `set_connection_projects`; spätere Unterprojekte gehören dazu, abgewählte nie (ADR 0054, Handbuch 1.108.0, Migration `AddSelectionSubtrees`).
 - Ein Satz vor „Erlauben“ sagt, was gilt. „Alle meine“ zählt verwaltete Teamprojekte mit; Server-Verwaltung wird nur Server-Admins angeboten.
 - Nicht freigegebenes Projekt: Assistenten bekommen `project_not_released` statt `not_found`, wenn die Person es lesen kann.
-- Nachweis: `ConnectionSubprojectsTests`, `web/tests/connectionSubprojects.test.ts`, `web/e2e/connection-subprojects.spec.ts` (Bilder Rechner und Handy, hell und dunkel).
+- **Der Swift-Teil ist noch nie übersetzt oder getestet** (25.12., kein Bau-Platz am Mac). Belegt sind nur die PWA-Tests (`web/tests/connectionSubprojects.test.ts`, volle vitest-Suite, `npm run check`).
+- Geschrieben, aber nicht gelaufen: `ConnectionSubprojectsTests`, angepasste Erwartungen in rund 25 Testdateien (`project_not_released` statt `not_found`), Migration auf MariaDB, `web/e2e/connection-subprojects.spec.ts` (Bilder Rechner und Handy, hell und dunkel).
+- Nächste Schritte, vor dem ersten Push:
+  1. Rot: `ConnectionSubprojectsTests` gegen `Sources` von `176acf5f`, `swift test --filter ConnectionSubprojectsTests`.
+  2. Grün: aktueller Stand mit `--filter 'ConnectionSubprojects|OAuth|Connection|ProjectGroup|Mandate|MCP'`, danach die übrigen geänderten Testdateien (`git diff --name-only 176acf5f -- Tests`).
+  3. MariaDB, Playwright und Bilder; danach Push, PR und CI.
 - Offen: Deploy bei Lino; die Apple-App zeigt den Haken noch nicht, behält ihn beim Speichern aber.
 
 ## 24.12.2026: Deploy-Vergleich nach Ordnern (Karte `95F4A4B2`, f-f0875139; Branch `brain/deploy-folders-95f4a4b2`, kein Deploy)
