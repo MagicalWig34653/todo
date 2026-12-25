@@ -131,11 +131,14 @@ check("FTPS compare statuses", r.get("ok") is True and all(statuses_ftps.get(k) 
 
 agent = oauth_token("projects:read tasks:read")
 agent_texts = []
+writer = oauth_token("projects:read projects:write")
 err, text, r = tool(agent, "list_deploy_targets", {"projectID": project}); agent_texts.append(text)
 # healthCheckCount (1c62140) is a number only, never an address; host, user and credentials stay out.
 check("agent lists id, name, stage, protocol only", not err and sorted(r["targets"][0]) == ["healthCheckCount", "hostKeyConfirmed", "id", "name", "protocol", "stage"], text)
 for tid, label in ((sid, "SFTP"), (fid, "FTPS")):
     err, text, r = tool(agent, "test_deploy_target", {"targetID": tid}); agent_texts.append(text)
+    check(f"agent without a write scope cannot test {label}", err and "insufficient_scope" in text, text)
+    err, text, r = tool(writer, "test_deploy_target", {"targetID": tid}); agent_texts.append(text)
     check(f"agent connection test {label}", not err and r["ok"] is True, text)
     err, text, r = tool(agent, "compare_deploy_target", {"targetID": tid, "files": manifest}); agent_texts.append(text)
     check(f"agent compare {label}", not err and r["ok"] is True and all(statuses(r).get(k) == v for k, v in expected.items()), text)
