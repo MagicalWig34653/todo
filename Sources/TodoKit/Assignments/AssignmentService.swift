@@ -145,10 +145,9 @@ extension WorkflowService {
         }
     }
 
-    /// People with access to a project, for whoever may assign there (edit). The candidates are gathered from owner,
-    /// teams and grants along the inheritance chain; each is then checked with the normal visibility rule.
-    func assignees(_ projectID: UUID) async throws -> [AssigneeDTO] {
-        let project = try await self.project(projectID, role: .edit)
+    /// Everybody who may have access: owner, teams and grants along the inheritance chain. Callers check each role.
+    static func people(around project: Project, on db: any Database) async throws -> Set<UUID> {
+        let projectID = try project.requireID()
         var people = Set<UUID>(), teams = Set<UUID>()
         let sharing = try await ProjectSharing.query(on: db).filter(\.$projectID == projectID).first()
         if sharing?.ownerType == "team" { teams.insert(sharing!.ownerID) } else { people.insert(sharing?.ownerID ?? project.ownerID) }
@@ -164,6 +163,14 @@ extension WorkflowService {
         if !teams.isEmpty {
             people.formUnion(try await TeamMembership.query(on: db).filter(\.$teamID ~~ Array(teams)).filter(\.$accepted == true).all().map(\.userID))
         }
+        return people
+    }
+
+    /// People with access to a project, for whoever may assign there (edit). The candidates are gathered from owner,
+    /// teams and grants along the inheritance chain; each is then checked with the normal visibility rule.
+    func assignees(_ projectID: UUID) async throws -> [AssigneeDTO] {
+        let project = try await self.project(projectID, role: .edit)
+        let people = try await Self.people(around: project, on: db)
         let me = try user.requireID()
         let resolver = ResponsibilityResolver(db: db)
         let names = try await displayNames(Array(people), on: db)

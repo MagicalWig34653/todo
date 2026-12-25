@@ -27,6 +27,12 @@
 - Offene Frage unter dem Titel mit gelbem Rahmen, „Niedrig“ grau. Entscheidung in `ENTSCHEIDUNGEN.md`.
 - Prüfungen: `priorityTag.test.ts` erst rot, dann grün; Vitest 2524/2524; neues `e2e/card-question-first.spec.ts` (5/5), `card-detail`, `card-window-acceptance`, `for-you` grün (Lauf 51521966913). `card-question-first.test.ts` rot gegen den Quellstand von `main`; der Browser-Spec lief lokal nicht rot (Warteschlange).
 
+## 25.12.2026: Deploy-Nacharbeiten (Karte `D091535A`, f-d39b52e5; Branch `brain/deploy-followups-d091535a-1225`, kein Deploy, kein TestFlight)
+
+- Lesende sehen im Deploy-Reiter den gesperrten Knopf „Deploy starten“ mit Begründung und den Namen derer, die das ändern können (`accessManagers` in der Zielliste, auch MCP).
+- `test_deploy_target` verlangt `projects:write`. Die wirkungslose Einstellung „Interne Deploy-Ziele“ ist entfernt. Verträge: `deploy.yaml` 1.27.0, `oauth-mcp.yaml` 1.49.0, Handbuch 1.108.0.
+- Kein TestFlight: keine Änderung an der Apple-App. Nächster Schritt: CI des Pull Requests, dann Merge.
+
 ## 23.12.2026: Deploy-Vergleich mit Schieber statt Auswahlfeld (Karte `767067B2`, f-1ba1c138; Branch `brain/deploy-slider-767067b2`, kein Deploy)
 
 - Je Datei ein Schieber mit Punktzeichen (`ui/segmented` + `ui/dot-glyph`), Belegung in `web/src/lib/deploy.ts` (`actionSlots`); alle bisherigen Aktionen und Rechte bleiben.

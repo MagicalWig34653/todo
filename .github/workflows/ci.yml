@@ -187,6 +187,19 @@ jobs:
             web/test-results
           if-no-files-found: ignore
           retention-days: 7
+      # Locked deploy key for readers (card D091535A), with pictures of the page.
+      - name: Deploy reader browser E2E (Chromium)
+        run: |
+          mkdir -p "$RUNNER_TEMP/deploy-reader-shots"
+          E2E_SHOTS="$RUNNER_TEMP/deploy-reader-shots" E2E_NATIVE=.build/debug/App scripts/web-check.sh deploy-reader
+      - name: Keep the deploy reader pictures
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: deploy-reader-pictures
+          path: ${{ runner.temp }}/deploy-reader-shots
+          if-no-files-found: ignore
+          retention-days: 7
 
   # Deploy comparison by folders (card 95F4A4B2): the App built above, a real SFTP server and a GitHub stand-in, with pictures
   # beside the approved design (docs/skizzen/deploy-folders.html).

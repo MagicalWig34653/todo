@@ -1667,6 +1667,13 @@ Die Fortschrittsstriche standen unten in „Details“ und am Handy hinter „We
 - **Schmales Fenster:** Die Zahl der Segmente richtet sich nach der Breite des Projektkopfs (92 px je Segment, mindestens 3); hintere fallen ins Menü, die offene Ansicht bleibt immer im Umschalter.
 - **Nichts springt:** Ob ein Projekt ein Deploy-Ziel hat, merkt sich das Gerät im Ansichtsspeicher. Beim allerersten Besuch wird der Umschalter erst gezeichnet, wenn die Ziele gelesen sind (kein zusätzlicher Aufruf vor dem ersten Inhalt, Karte 2DAB7BBE).
 
+## 25.12.2026: Deploy-Nacharbeiten (Karte D091535A, f-d39b52e5)
+
+- **Wer das ändern kann:** Der Satz nennt die Personen mit „Verwalten“ am Projekt, nicht fest „Lino oder Vaty“. Grund: Die Namen aus der Karte gelten nur für diese Instanz. Die Zielliste liefert dafür `accessManagers`, nur an Konten ohne „Bearbeiten“ (PWA und MCP `list_deploy_targets`).
+- **Ein Satz je Sperre:** Der gesperrte Knopf „Deploy starten“ mit dem Satz ersetzt „Zum Vergleichen brauchst du …“ und „Freigeben dürfen Personen …“. Ein Plan-Link zeigt Lesenden dieselbe Erklärung statt einer Ladekarte ohne Ende.
+- **Ziel testen (MCP):** `test_deploy_target` verlangt `projects:write`, weil der Test eine Probedatei auf dem Server schreibt.
+- **„Interne Deploy-Ziele“ entfernt** (`security.deployPrivateTargets`, `DEPLOY_PRIVATE_TARGETS`): ohne Wirkung seit 3.12. Ein noch gesetzter Wert stört den Start nicht.
+
 ## 24.12.2026: Board-Nachlese (Karte 9E99565E, f-c71c2de7)
 
 - **Unter der Sprechtaste steht „Kein Anruf“ bzw. „Anruflimit“** statt „Aus“, „Gesperrt“, „Limit“. Grund: Abnahme f-df12ddf4, die Wörter hatten ohne Bezug keinen Sinn; der genaue Grund steht weiter im Hinweis.

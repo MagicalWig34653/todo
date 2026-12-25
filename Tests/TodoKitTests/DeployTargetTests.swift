@@ -44,8 +44,9 @@ final class DeployTargetTests: XCTestCase {
             try await user.save(on: app.db)
             let session = AuthSupport.randomToken()
             try await UserSession(userID: user.requireID(), tokenHash: AuthSupport.hash(session), expiresAt: Date().addingTimeInterval(3600)).save(on: app.db)
+            let userID = try user.requireID().uuidString
             let granted = try await test.json(.PUT, "/v1/projects/\(projectID)/grants",
-                ["principalType": "person", "principalID": user.requireID().uuidString, "role": "read"], token: self.session)
+                ["principalType": "person", "principalID": userID, "role": "read"], token: self.session)
             XCTAssertEqual(granted.status, .ok, "\(granted.body ?? [:])")
             return Fixture(o: OAuthFixture(test: o.test, user: user, session: session, project: o.project, other: o.other, clientID: o.clientID),
                            transport: transport, capture: capture)
@@ -393,7 +394,8 @@ final class DeployTargetTests: XCTestCase {
     /// Card D091535A: the connection test writes a probe file on the server, so an agent needs a write scope for it.
     func testAgentConnectionTestNeedsAWriteScope() async throws {
         try await fixture { f in
-            let id = try XCTUnwrap(try await f.created()["id"] as? String)
+            let made = try await f.created()
+            let id = try XCTUnwrap(made["id"] as? String)
             let reading = try await f.o.tokens(scope: "projects:read tasks:read").access
             let refused = try await f.o.rpc("tools/call", ["name": "test_deploy_target", "arguments": ["targetID": id]], access: reading)
             XCTAssertEqual((refused.body?["result"] as? Obj)?["isError"] as? Bool ?? (refused.status == .forbidden), true, "\(refused.body ?? [:])")
@@ -414,7 +416,7 @@ final class DeployTargetTests: XCTestCase {
             let own = try await f.test.json(.GET, path, token: f.session)
             XCTAssertNil(own.body?["accessManagers"], "people who may edit get no list")
 
-            let owner = try XCTUnwrap(try await User.find(f.o.user.requireID(), on: f.app.db)).displayName
+            let owner = f.o.user.displayName
             let reader = try await f.reader()
             let seen = try await f.test.json(.GET, path, token: reader.session)
             XCTAssertEqual(seen.status, .ok, "\(seen.body ?? [:])")

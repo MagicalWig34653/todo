@@ -46,7 +46,11 @@ struct DeployTargetDTO: Content {
     }
 }
 
-struct DeployTargetsResponse: Content { let items: [DeployTargetDTO] }
+struct DeployTargetsResponse: Content {
+    let items: [DeployTargetDTO]
+    /// Only for viewers without the edit role: who can change their rights.
+    var accessManagers: [String]? = nil
+}
 
 /// Agents (MCP): target metadata and the number of HTTP checks, without connection details.
 struct DeployTargetSummary: Content, Equatable {
@@ -219,6 +223,20 @@ struct DeployService: Sendable {
     func list(projectID: UUID) async throws -> [DeployTarget] {
         _ = try await access().project(projectID, role: .read)
         return try await DeployTarget.query(on: db).filter(\.$projectID == projectID).sort(\.$name).sort(\.$id).all()
+    }
+
+    /// For viewers without the edit role: display names of the people who can change that (role manage); nil for everybody else.
+    func accessManagers(projectID: UUID) async throws -> [String]? {
+        let project = try await access().project(projectID, role: .read)
+        let resolver = ResponsibilityResolver(db: db)
+        let own = try await resolver.role(of: user.requireID(), projectID: projectID)
+        guard (own?.rank ?? 0) < ProjectRole.edit.rank else { return nil }
+        let people = try await WorkflowService.people(around: project, on: db)
+        var managers: [String] = []
+        for (id, name) in try await displayNames(Array(people), on: db) {
+            if try await resolver.role(of: id, projectID: projectID) == .manage { managers.append(name) }
+        }
+        return managers.sorted { $0.lowercased() < $1.lowercased() }
     }
 
     // MARK: Validation
@@ -728,7 +746,9 @@ struct DeployController: RouteCollection {
     }
 
     @Sendable func list(_ req: Request) async throws -> DeployTargetsResponse {
-        DeployTargetsResponse(items: try await service(req).list(projectID: try id(req, "id")).map(DeployTargetDTO.init))
+        let s = try await service(req), projectID = try id(req, "id")
+        let items = try await s.list(projectID: projectID).map(DeployTargetDTO.init)
+        return DeployTargetsResponse(items: items, accessManagers: try await s.accessManagers(projectID: projectID))
     }
     @Sendable func create(_ req: Request) async throws -> Response {
         let s = try await service(req)
