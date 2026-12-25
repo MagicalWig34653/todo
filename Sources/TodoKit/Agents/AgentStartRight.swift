@@ -33,11 +33,20 @@ extension ProjectAccess {
         return project
     }
 
-    /// See, continue, stop, answer or review a run that `requester` started.
+    /// See, stop, answer or review a run that `requester` started.
     func controlAgentRun(in projectID: UUID, requestedBy requester: UUID) async throws {
         let project = try await startAgent(in: projectID)
         if requester == user.id { return }
         guard try await ownsProject(project) else { throw try await AgentStartRefusal.notYours(project, on: db) }
+    }
+
+    /// Continuing queues new work on the Mac of whoever started the run, with the card as it is now. Only they accept that.
+    func continueAgentRun(in projectID: UUID, requestedBy requester: UUID) async throws {
+        try await startAgent(in: projectID)
+        guard requester == user.id else {
+            throw ExplainedRefusal(reason: "agent_run_not_yours",
+                sentence: "Diesen Lauf hat jemand anderes gestartet. Fortsetzen kann ihn nur diese Person, denn er läuft auf ihrem Mac.")
+        }
     }
 
     func ownsProject(_ project: Project) async throws -> Bool {

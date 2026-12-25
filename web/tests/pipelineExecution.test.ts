@@ -18,7 +18,8 @@ import {
 import {
 	executionErrorKey,
 	executionSection,
-	mayControl,
+	mayContinue,
+	mayStop,
 	executionStateKey,
 	isActiveExecution,
 	isBudgetHold,
@@ -148,10 +149,14 @@ describe('execution rules', () => {
 		expect(executionSection(pipeline({}, PIPELINE_STEPS.map((s) => step(s, 'done'))), [], false)).toEqual({ show: false, start: false, locked: false });
 	});
 
-	it('leaves continue and stop to whoever controls the execution', () => {
-		expect(mayControl(pipeline({ execution: execution({ canControl: false }) }), true)).toBe(false);
-		expect(mayControl(pipeline({ execution: execution({ canControl: true }) }), false)).toBe(true);
-		expect(mayControl(pipeline({ execution: execution() }), true)).toBe(true);
+	it('leaves continue to whoever started the execution, and stop also to the owner', () => {
+		// The owner of the project beside a run of somebody else: stop, but not continue on their Mac.
+		const foreign = pipeline({ execution: execution({ canControl: true, canContinue: false }) });
+		expect([mayStop(foreign, true), mayContinue(foreign, true)]).toEqual([true, false]);
+		const others = pipeline({ execution: execution({ canControl: false, canContinue: false }) });
+		expect([mayStop(others, true), mayContinue(others, true)]).toEqual([false, false]);
+		const older = pipeline({ execution: execution() });
+		expect([mayStop(older, true), mayContinue(older, false)]).toEqual([true, false]);
 	});
 
 	it('an execution is activity: the card is not "empty" any more', () => {

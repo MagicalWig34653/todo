@@ -115,7 +115,7 @@ Rules: `developer`, `validation`, `tester` and `review` accept any state but `pe
 
 ### Execution on a Mac (since 1.45.0)
 
-A paired Mac can execute the pipeline of a card: the server queues one runner job per step and waits for the person at the plan approval. Start it only when the person asks you to: `start_pipeline_execution {taskID, bindingID, executionID?}` (scope `runs:write`, start right of the project, bindings from `list_runner_devices`; `execution_active`, `execution_id_conflict`, `nothing_to_run`). Follow it with `get_task_pipeline`: `execution` carries `state` (`running`, `waiting_approval`, `blocked`, `paused`, `completed`, `stopped`), `reason`, `step` and the current job. While an execution is active, do not report its steps yourself with `set_pipeline_step`. Your `set_task_plan` or `retry_pipeline_step` never starts a step: the execution then waits (`paused`: `plan_needs_owner`, `task_changed`, `continue_required`) until the person who started it, or the project owner, continues it in the app. Stop it with `stop_agent_job` on `execution.jobID`.
+A paired Mac can execute the pipeline of a card: the server queues one runner job per step and waits for the person at the plan approval. Start it only when the person asks you to: `start_pipeline_execution {taskID, bindingID, executionID?}` (scope `runs:write`, start right of the project, bindings from `list_runner_devices`; `execution_active`, `execution_id_conflict`, `nothing_to_run`). Follow it with `get_task_pipeline`: `execution` carries `state` (`running`, `waiting_approval`, `blocked`, `paused`, `completed`, `stopped`), `reason`, `step` and the current job. While an execution is active, do not report its steps yourself with `set_pipeline_step`. Your `set_task_plan` or `retry_pipeline_step` never starts a step: the execution then waits (`paused`: `plan_needs_owner`, `task_changed`, `continue_required`) until the person who started it continues it in the app. Stop it with `stop_agent_job` on `execution.jobID`.
 
 ### Project settings, retry and plan version (since 1.44.0)
 
@@ -431,7 +431,7 @@ All tool arguments are JSON objects; unknown fields are rejected. Ids are UUID s
 | `list_project_grants` | sharing:read | Shares of a project (needs manage). |
 | `get_project_visibility` | sharing:read | Effective role and inheritance of a project, who may start agents (`agentStart`) and whether you may (`canStartAgent`), optionally for another person. |
 | `set_agent_start_right` | sharing:write | Set who may start agents: `owner`, `manage`, `edit`. Class B when it gets stricter, class C (the person confirms) when more people may start. Project owner only. |
-| `set_project_grant` | sharing:write | Share a project with a person or team. Class B for known principals up to role edit; strangers, role manage or sub-projects outside the connection ask the person to confirm. |
+| `set_project_grant` | sharing:write | Share a project with a person or team. Class B for known principals up to role edit; strangers, role manage, a role that also allows starting agents (`agentStart`) or sub-projects outside the connection ask the person to confirm. |
 | `revoke_project_grant` | sharing:write | Class C: asks the person to confirm removing a share. |
 | `list_teams` | teams:read | Your teams. |
 | `list_team_members` | teams:read | Members of a team. |
@@ -494,7 +494,7 @@ Prompts: `setup_project`, `sync_project`, `session_start` (see "Project onboardi
 
 Resources: `todo://manual` (this manual, Markdown), `todo://conventions` (JSON), and the template `todo://projects/{projectID}/structure`.
 
-**Changed in 1.108.0:** the right to start agents belongs to the project (card 4F2C1AE5, `contracts/sharing.yaml` 1.1.0). The owner sets it with `set_agent_start_right` (scope `sharing:write`): `owner` (default), `manage` or `edit`; letting more people start asks the person to confirm. `get_project_visibility` returns `agentStart` and `canStartAgent`. The right covers a person's own runs; runs of others and automatic starts (`origin: scheduler`) stay with the owner. Refusals read `<code>: <German sentence>` and name who can change it: `agent_start_not_allowed`, `agent_start_owner_required`, `agent_run_not_yours`, `auto_start_owner_only`. Pass the sentence on, do not retry.
+**Changed in 1.108.0:** the right to start agents belongs to the project (card 4F2C1AE5, `contracts/sharing.yaml` 1.1.0). The owner sets it with `set_agent_start_right` (scope `sharing:write`): `owner` (default), `manage` or `edit`; letting more people start asks the person to confirm. `get_project_visibility` returns `agentStart` and `canStartAgent`. The right covers a person's own runs; runs of others and automatic starts (`origin: scheduler`) stay with the owner, and only the person who started a pipeline continues it. Refusals read `<code>: <German sentence>` and name who can change it: `agent_start_not_allowed`, `agent_start_owner_required`, `agent_run_not_yours`, `auto_start_owner_only`. Pass the sentence on, do not retry.
 
 **Changed in 1.107.0:** profile pictures (card B03E21B4): `get_profile_picture`, `set_profile_picture`, `remove_profile_picture` with the existing scopes `account:read` and `account:write`. Only people have pictures, and everyone changes only their own.
 

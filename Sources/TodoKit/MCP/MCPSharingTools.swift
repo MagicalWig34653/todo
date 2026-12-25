@@ -100,6 +100,8 @@ enum SharingOperations {
     static func grantNeedsConfirmation(_ access: SharingAccess, project: Project, principalType: String, principalID: UUID,
         role: ProjectRole, grantedProjects: Set<UUID>) async throws -> Bool {
         if role == .manage { return true }
+        // Where the role also allows starting agents, a grant widens that right too.
+        if try await access.visibility(project).agentStart.allows(role: role, owner: false) { return true }
         if principalType == "person", !(try await isKnownPerson(principalID, project: project, access: access)) { return true }
         return !(try await Project.subtree(of: project.requireID(), on: access.db)).isSubset(of: grantedProjects)
     }

@@ -91,9 +91,12 @@ struct AgentService {
     static func revokeRunnerAccess(projectID: UUID, on db: any Database) async throws {
         guard let project = try await Project.find(projectID, on: db) else { return }
         let bindings = try await ProjectRunnerBinding.query(on: db).filter(\.$projectID == projectID).all()
+            .sorted { ($0.deviceID.uuidString, $0.id?.uuidString ?? "") < ($1.deviceID.uuidString, $1.id?.uuidString ?? "") }
         for binding in bindings {
             if let device = try await RunnerDevice.find(binding.deviceID, on: db), let owner = try await User.find(device.ownerID, on: db),
                try await SharingAccess(user: owner, db: db).visibility(project).canStartAgent { continue }
+            // Same order as `release` (sharing graph, device, work rows): a claim or progress report in flight finishes first.
+            try await lockRow(table: RunnerDevice.schema, id: binding.deviceID, on: db)
             try await withdraw(binding, kind: "owner_changed", on: db)
         }
     }

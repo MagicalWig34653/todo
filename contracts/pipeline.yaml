@@ -316,7 +316,8 @@ components:
         jobID: {type: string, format: uuid, description: Offener Auftrag; bei completed der Auftrag mit wartendem Review}
         jobState: {type: string}
         jobProgress: {type: string, description: Fortschritt bzw. Kontingent-Bremse; nur wenn canControl}
-        canControl: {type: boolean, description: "1.3.0 (Karte 4F2C1AE5): Betrachter darf fortsetzen und stoppen (wer gestartet hat, solange das Startrecht besteht, und der Eigentümer)"}
+        canControl: {type: boolean, description: "1.3.0 (Karte 4F2C1AE5): Betrachter darf stoppen (wer gestartet hat, solange das Startrecht besteht, und der Eigentümer)"}
+        canContinue: {type: boolean, description: "1.3.0: Betrachter darf fortsetzen (nur wer gestartet hat, der Lauf arbeitet auf dessen Mac; sonst 403 agent_run_not_yours)"}
         createdAt: {type: string, format: date-time}
         updatedAt: {type: string, format: date-time}
     Plan:

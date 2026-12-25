@@ -153,6 +153,8 @@ struct AccountDeletion: Sendable {
             try await SyncRecorder.recordVisibilityChanges(from: snapshot, on: db)
             // Frozen audiences naming the departed account (their own deletions) are useless now.
             try await SyncTombstoneAudience.query(on: db).filter(\.$userID == userID).delete()
+            // A team that ended with the account may have carried other people's start right.
+            try await AgentService.revokeLostRunnerAccess(on: db)
             return report
         }
     }

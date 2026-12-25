@@ -49,7 +49,13 @@ enum PipelineExecution {
         catch let error as any AbortError where error.status == .notFound || error.status == .forbidden { return false }
     }
 
-    /// Whether the person may continue, stop or read the runner texts of this execution (`ProjectAccess.controlAgentRun`).
+    /// Whether the person may queue further work of this execution (`ProjectAccess.continueAgentRun`).
+    static func canContinue(_ user: User, _ execution: TaskPipelineExecution?, on db: any Database) async throws -> Bool {
+        guard let execution, execution.requestedBy == user.id else { return false }
+        return try await canStart(user, projectID: execution.projectID, on: db)
+    }
+
+    /// Whether the person may stop this execution and read its runner texts (`ProjectAccess.controlAgentRun`).
     static func canControl(_ user: User, _ execution: TaskPipelineExecution?, on db: any Database) async throws -> Bool {
         guard let execution else { return false }
         do {
@@ -397,6 +403,7 @@ enum PipelineExecution {
         return PipelineExecutionDTO(id: id, state: execution.state, reason: execution.reason, step: execution.step,
             bindingID: execution.bindingID, bindingLabel: binding?.label ?? "", deviceLabel: device?.label ?? "",
             runnerSupportsPipeline: device?.pipelineSeenAt != nil, jobID: job?.id, jobState: job?.state, jobProgress: progress, canControl: canControl,
+            canContinue: try await canContinue(viewer, execution, on: db),
             createdAt: execution.createdAt, updatedAt: execution.updatedAt)
     }
 }
@@ -413,8 +420,10 @@ struct PipelineExecutionDTO: Content {
     let jobID: UUID?
     let jobState: String?
     let jobProgress: String?
-    /// Whether the viewer may continue and stop it (the person who started it and the project owner).
+    /// Whether the viewer may stop it (the person who started it and the project owner).
     let canControl: Bool
+    /// Whether the viewer may continue it (only the person who started it).
+    let canContinue: Bool
     let createdAt: Date
     let updatedAt: Date
 }
@@ -523,7 +532,7 @@ extension WorkflowService {
             guard let execution = current, execution.isActive else {
                 throw Abort(.conflict, reason: "no_execution")
             }
-            try await access.controlAgentRun(in: task.projectID, requestedBy: execution.requestedBy)
+            try await access.continueAgentRun(in: task.projectID, requestedBy: execution.requestedBy)
             let plan = try await TaskPlan.query(on: tx).filter(\.$taskID == taskID).first()
             if let expected = request.planVersion, expected != plan?.version { throw Abort(.conflict, reason: "plan_changed") }
             if request.planVersion != nil, plan?.state == PlanState.approved { execution.acceptedPlanVersion = plan?.version }

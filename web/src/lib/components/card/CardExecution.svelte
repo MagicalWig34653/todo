@@ -6,14 +6,14 @@
 	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
 	import { t } from '#lib/i18n/index.js';
 	import { stepNameKey, type ActOutcome, type PipelineController, type PipelineView } from '#lib/pipeline.js';
-	import { executionSection, executionStateKey, isActiveExecution, isBudgetHold, jobStateKey, mayControl, nothingToRun, pauseReasonKey, type ExecutionAction, type ExecutionState } from '#lib/pipelineExecution.js';
+	import { executionSection, executionStateKey, isActiveExecution, isBudgetHold, jobStateKey, mayContinue, mayStop, nothingToRun, pauseReasonKey, type ExecutionAction, type ExecutionState } from '#lib/pipelineExecution.js';
 	import { Badge, type BadgeVariant } from '#lib/components/ui/badge/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Select } from '#lib/components/ui/select/index.js';
 
 	/**
 	 * Section "Ausführung" of the Pipeline tab (card F5DD1C00): the state of the execution on a runner and, for the person who may
-	 * start (`mayStart`), start; whoever controls the execution continues and stops it. Without the start right the start is locked
+	 * start (`mayStart`), start; whoever started it continues it, they and the owner stop it. Without the start right the start is locked
 	 * and `lockedReason` says who can change that. The server checks every right. Device, folder and
 	 * progress texts come from the runner and are shown as plain text.
 	 */
@@ -33,7 +33,8 @@
 	const execution = $derived(data?.execution ?? null);
 	const section = $derived(executionSection(data, view.bindings, mayStart));
 	const active = $derived(isActiveExecution(execution));
-	const controls = $derived(mayControl(data, mayStart));
+	const continues = $derived(mayContinue(data, mayStart));
+	const stops = $derived(mayStop(data, mayStart));
 	const stepName = $derived(execution?.step ? t(stepNameKey(execution.step)) : null);
 	const rounds = $derived(data?.fixRounds ?? null);
 	const held = $derived(!!execution && execution.state === 'running' && isBudgetHold(execution));
@@ -44,7 +45,7 @@
 	let feedback = $state<HTMLParagraphElement | null>(null);
 
 	async function act(action: ExecutionAction, pressed: EventTarget | null) {
-		const outcome: ActOutcome = await (action === 'start' ? controller.startExecution(mayStart) : action === 'continue' ? controller.continueExecution(controls) : controller.stopExecution(controls));
+		const outcome: ActOutcome = await (action === 'start' ? controller.startExecution(mayStart) : action === 'continue' ? controller.continueExecution(continues) : controller.stopExecution(stops));
 		if (outcome === 'ignored') return;
 		await tick();
 		// The button may be gone with the new state, or a second click has to confirm: the focus goes to the message that says so.
@@ -117,10 +118,10 @@
 				</p>
 			{/if}
 
-			{#if active && controls}
+			{#if active && stops}
 				<!-- aria-disabled instead of disabled: the focus stays on the button while sending; the controller ignores repeats. -->
 				<div class="flex flex-wrap gap-2">
-					{#if execution.state === 'paused'}
+					{#if execution.state === 'paused' && continues}
 						<Button class={button} aria-disabled={view.acting !== null} data-testid="pipeline-execution-continue" onclick={once('continue')}>
 							<Play aria-hidden="true" />{view.acting === 'continue' ? t('pipeline.exec.sending') : view.confirmExecution === 'continue' ? t('pipeline.exec.continueConfirm', { version: data?.plan?.version ?? '?' }) : t('pipeline.exec.continue')}
 						</Button>
@@ -129,7 +130,8 @@
 						<Square aria-hidden="true" />{view.acting === 'stop' ? t('pipeline.exec.sending') : t('pipeline.exec.stop')}
 					</Button>
 				</div>
-			{:else if active && execution.state === 'paused'}
+			{/if}
+			{#if execution.state === 'paused' && !continues}
 				<p class="text-muted-foreground text-xs" data-testid="pipeline-execution-owner-only">{t('pipeline.exec.ownerOnly')}</p>
 			{/if}
 

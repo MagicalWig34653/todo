@@ -104,10 +104,10 @@ Der Eigentümer legt je Projekt unter „Teilen“ fest, wer Agenten starten dar
 
 | Frage | Regel |
 | --- | --- |
-| Wer stellt es um? | Nur der Eigentümer, bei Teamprojekten die Teamadministration. Über MCP: enger stellen direkt, erweitern nur nach Bestätigung |
+| Wer stellt es um? | Nur der Eigentümer, bei Teamprojekten die Teamadministration. Über MCP: enger stellen direkt, erweitern nur nach Bestätigung. Eine Freigabe über MCP, deren Rolle das Startrecht mitbringt, braucht ebenfalls eine Bestätigung |
 | Wofür gilt es? | Nur für dieses Projekt, nicht für Unterprojekte |
 | Was darf man damit? | Eigene Läufe auf dem eigenen Mac binden, starten, fortsetzen, stoppen, beantworten |
-| Läufe anderer | Sieht und steuert nur der Eigentümer |
+| Läufe anderer | Sieht, stoppt und beantwortet nur der Eigentümer. Fortsetzen kann nur, wer gestartet hat, weil der Lauf auf dessen Mac arbeitet |
 | Automatische Starts | Bleiben beim Eigentümer |
 | Recht verloren | Offene Läufe der Person in diesem Projekt enden sofort (Regel enger, Rolle gesenkt, Freigabe weg, Projekt verschoben) |
 | Eigentümerwechsel | Setzt auf „Nur Eigentümer“ zurück |

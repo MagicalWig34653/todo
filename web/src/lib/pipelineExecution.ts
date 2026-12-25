@@ -31,8 +31,10 @@ export interface PipelineExecution {
 	jobID?: string | null;
 	jobState?: JobState | null;
 	jobProgress?: string | null;
-	/** The viewer may continue and stop it: whoever started it, and the project owner. Missing on older servers. */
+	/** The viewer may stop it: whoever started it, and the project owner. Missing on older servers. */
 	canControl?: boolean | null;
+	/** The viewer may continue it: only whoever started it, it runs on their Mac. Missing on older servers. */
+	canContinue?: boolean | null;
 	createdAt?: string | null;
 	updatedAt?: string | null;
 }
@@ -99,8 +101,9 @@ export function executionSection(p: TaskPipeline | null, bindings: readonly Proj
 	return { show: !!p.execution || own || locked, start: own && open, locked };
 }
 
-/** Continue, stop and retry of the shown execution; `mayStart` answers for servers that do not say it. */
-export const mayControl = (p: TaskPipeline | null, mayStart: boolean): boolean => p?.execution?.canControl ?? mayStart;
+/** Stop, and continue or retry, of the shown execution; `mayStart` answers for servers that do not say it. */
+export const mayStop = (p: TaskPipeline | null, mayStart: boolean): boolean => p?.execution?.canControl ?? mayStart;
+export const mayContinue = (p: TaskPipeline | null, mayStart: boolean): boolean => p?.execution?.canContinue ?? mayStart;
 
 /** Shown at a retry while an execution is active: the retry is not only a note on the board then. */
 export function retryHintKey(p: TaskPipeline | null, mayStart: boolean): MessageKey | null {

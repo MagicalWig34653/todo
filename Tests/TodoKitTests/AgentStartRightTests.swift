@@ -259,6 +259,79 @@ final class AgentStartRightTests: XCTestCase {
         }
     }
 
+    /// The owner ends the run of somebody else, but never queues new work on that person's Mac.
+    func testTheOwnerStopsButDoesNotContinueRunsOfOthers() async throws {
+        try await run { e in
+            let editor = try await self.member(e, "Editor", role: .edit)
+            _ = try await self.setRule(e, "edit")
+            let started = try await self.startPipeline(e, editor)
+            XCTAssertEqual(started.status, .ok, "\(started.body)")
+            let seen = try await e.f.test.json(.GET, "/v1/tasks/\(e.task)/pipeline", token: e.f.session)
+            let execution = seen.body?["execution"] as? [String: Any]
+            XCTAssertEqual(execution?["canControl"] as? Bool, true)
+            XCTAssertEqual(execution?["canContinue"] as? Bool, false)
+            let further = try await e.f.test.json(.POST, "/v1/tasks/\(e.task)/pipeline/execution/continue", [:], token: e.f.session)
+            XCTAssertEqual(further.status, .forbidden)
+            XCTAssertEqual(further.body?["reason"] as? String, "agent_run_not_yours")
+            let stopped = try await e.f.test.json(.POST, "/v1/tasks/\(e.task)/pipeline/execution/stop", [:], token: e.f.session)
+            XCTAssertEqual(stopped.status, .ok, "\(stopped.body ?? [:])")
+        }
+    }
+
+    /// The overview names the run, its words stay with the person and the owner.
+    func testTheOverviewKeepsTheWordsOfARunToThoseWhoControlIt() async throws {
+        try await run { e in
+            let editor = try await self.member(e, "Editor", role: .edit)
+            let reader = try await self.member(e, "Reader", role: .read)
+            _ = try await self.setRule(e, "edit")
+            let started = try await self.startREST(e, editor)
+            let id = try XCTUnwrap(started.body["id"] as? String, "\(started.body)")
+            let found = try await AgentJob.find(UUID(uuidString: id), on: e.db)
+            let job = try XCTUnwrap(found)
+            job.progress = "Baut die Liste"
+            try await job.save(on: e.db)
+            for (token, sees) in [(editor.token, true), (e.f.session, true), (reader.token, false)] {
+                let page = try await e.f.test.json(.GET, "/v1/overview/now", token: token)
+                XCTAssertEqual("\(page.body ?? [:])".contains("Baut die Liste"), sees)
+            }
+        }
+    }
+
+    /// With the rule "edit" a grant of that role also hands out the start right, so a connection has to ask.
+    func testAGrantThatCarriesTheRightNeedsThePerson() async throws {
+        try await run { e in
+            let owner = try await e.f.tokens(scope: Self.scopes).access
+            let editor = try await self.member(e, "Editor", role: .read)
+            let grant: [String: Any] = ["projectID": e.pid, "principalType": "person", "principalID": editor.id, "role": "edit"]
+            let direct = try await self.call(e, "set_project_grant", grant, owner)
+            XCTAssertNil(direct.json["error"], direct.text)
+            _ = try await self.setRule(e, "edit")
+            let asked = try await self.call(e, "set_project_grant", grant, owner)
+            XCTAssertEqual(asked.json["error"] as? String, "confirmation_required", asked.text)
+        }
+    }
+
+    /// A team ends with its last account; the project falls back to its creator, who has allowed nobody.
+    func testATeamThatEndsTakesTheRightWithIt() async throws {
+        try await run { e in
+            let editor = try await self.member(e, "Editor", role: .edit)
+            let admin = User(displayName: "Admin", isAdmin: false)
+            try await admin.save(on: e.db)
+            let team = Team(name: "Werkstatt", founderID: try admin.requireID())
+            try await team.save(on: e.db)
+            try await TeamMembership(teamID: team.requireID(), userID: admin.requireID(), isAdmin: true, accepted: true).save(on: e.db)
+            let sharing = try ProjectSharing(project: e.f.project)
+            sharing.setOwner(type: "team", id: try team.requireID())
+            sharing.agentStart = .edit
+            try await sharing.save(on: e.db)
+            let started = try await self.startREST(e, editor)
+            let id = try XCTUnwrap(started.body["id"] as? String, "\(started.body)")
+            _ = try await AccountDeletion.delete(userID: admin.requireID(), on: e.db)
+            let job = try await AgentJob.find(UUID(uuidString: id), on: e.db)
+            XCTAssertEqual(job?.state, "cancelled")
+        }
+    }
+
     /// Automatic starts run on the Mac of whoever has the guard, so allowing them stays with the owner.
     func testAutomaticStartsStayWithTheOwner() async throws {
         try await run { e in

@@ -32,7 +32,7 @@
 		type PlanDecision,
 		type PlanState
 	} from '#lib/pipeline.js';
-	import { executionSection, liveStep, mayControl, retryHintKey } from '#lib/pipelineExecution.js';
+	import { executionSection, liveStep, mayContinue, retryHintKey } from '#lib/pipelineExecution.js';
 	import { Badge, type BadgeVariant } from '#lib/components/ui/badge/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Textarea } from '#lib/components/ui/textarea/index.js';
@@ -103,7 +103,7 @@
 	const counts = $derived(stepCounts(data));
 	const execution = $derived(executionSection(data, view.bindings, mayStart));
 	const live = $derived(liveStep(data));
-	const retryHint = $derived(retryHintKey(data, mayControl(data, mayStart)));
+	const retryHint = $derived(retryHintKey(data, mayContinue(data, mayStart)));
 	/** The messages of the execution have their own place, in the section "Ausführung". */
 	const message = $derived(view.feedback && view.feedback.scope !== 'execution' ? view.feedback : null);
 	const liveLook = { running: 'text-ui-accent-ink', waiting: 'text-muted-foreground', warning: 'text-warning' } as const;

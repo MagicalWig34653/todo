@@ -4,7 +4,7 @@ import Vapor
 /// Card C68A66E3 (way A): the claim of a runner job issues a short-lived MCP token for exactly that run. It is an ordinary
 /// access token of a hidden `OAuthGrant` (`run_id` set) that reaches only the job's project, with the device owner's rights
 /// cut by the grant's scopes. Every `/mcp` request re-checks the run; the token is rejected as soon as the run ended, the job
-/// is no longer open, the device was revoked, the token expired or the grant was revoked. No refresh token exists.
+/// is no longer open, the person lost the start right, the device was revoked, the token expired or the grant was revoked. No refresh token exists.
 enum RunMCPToken {
     /// Upper bound; the token normally ends earlier with the run (see `isLive`).
     static let lifetime: TimeInterval = 12 * 3600
@@ -34,8 +34,9 @@ enum RunMCPToken {
         guard let runID = grant.runID else { return true }
         guard let run = try await AgentRun.find(runID, on: db), run.endedAt == nil,
               let job = try await AgentJob.find(run.jobID, on: db), PipelineExecution.openJobStates.contains(job.state),
-              let device = try await RunnerDevice.find(run.deviceID, on: db), device.revokedAt == nil else { return false }
-        return true
+              let device = try await RunnerDevice.find(run.deviceID, on: db), device.revokedAt == nil,
+              let binding = try await ProjectRunnerBinding.find(job.bindingID, on: db) else { return false }
+        return try await AgentService.isAuthorized(binding, device: device, on: db)
     }
 }
 
