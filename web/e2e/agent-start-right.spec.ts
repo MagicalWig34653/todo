@@ -70,8 +70,7 @@ async function openCard(page: Page) {
 	await expect(page.getByTestId('pipeline-step').first()).toBeVisible(LIVE);
 }
 async function openAgents(page: Page) {
-	await page.goto('/settings');
-	await page.getByTestId('settings-link-agenten-zugriff').click();
+	await page.goto('/agents');
 	await expect(page.getByTestId('agents-view')).toBeVisible();
 }
 const startButton = (page: Page) => page.getByTestId('pipeline-execution-start-button');
