@@ -407,12 +407,19 @@
 					<CardQuestion prompt="" compact />
 				</Card>
 			{/snippet}
+			{#snippet alarmCard()}
+				<Card lifts signal class="flex w-full flex-col gap-2">
+					<span class="font-semibold" data-title>Sicherheitsalarme: Mac und VM132</span>
+					<CardQuestion alarm prompt="Neue Anmeldung an deinem Mac. Warst du das?" onanswer={() => {}} />
+				</Card>
+			{/snippet}
 			{#snippet dropBox()}<DropSlot class="w-full" data-testid="drop-slot-box" />{/snippet}
 			{#snippet dropLine()}<DropSlot line class="w-full" data-testid="drop-slot-line" />{/snippet}
 			{@render state('Offen', openCard)}
 			{@render state('Erledigt', doneCard)}
 			{@render state('Beim Verschieben', movingCard)}
 			{@render state('Mit Frage', askingCard)}
+			{@render state('Sicherheitsalarm', alarmCard)}
 			{@render state('Mit Frage, schmale Karte', askingNarrow)}
 			{@render state('Ablagestelle, leere Spalte', dropBox)}
 			{@render state('Ablagestelle, zwischen Karten', dropLine)}

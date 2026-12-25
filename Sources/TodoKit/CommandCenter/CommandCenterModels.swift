@@ -50,13 +50,15 @@ final class TaskQuestion: Model, @unchecked Sendable {
     @OptionalField(key: "assignee_id") var assigneeID: UUID?
     /// Set when the question was handed to somebody after it was asked.
     @OptionalField(key: "assigned_at") var assignedAt: Date?
+    /// The asking agent marked this as a security alarm (card 6B3F41C9); NULL = no.
+    @OptionalField(key: "alarm") var alarm: Bool?
     @Timestamp(key: "created_at", on: .create) var createdAt: Date?
     init() {}
     var properties: [any AnyProperty] {
         [
             _id, _taskID, _askedByType, _askedByID, _askedByLabel, _prompt, _options, _blocking, _state, _answer,
             _answeredBy, _answeredVia, _answeredAt, _agentQuestionID, _idempotencyKey, _version, _assigneeID,
-            _assignedAt, _createdAt
+            _assignedAt, _alarm, _createdAt
         ]
     }
     func output(from output: any DatabaseOutput) throws {
@@ -67,7 +69,7 @@ final class TaskQuestion: Model, @unchecked Sendable {
         try _answeredAt.output(from: output); try _agentQuestionID.output(from: output);
         try _idempotencyKey.output(from: output); try _version.output(from: output);
         try _assigneeID.output(from: output); try _assignedAt.output(from: output);
-        try _createdAt.output(from: output);
+        try _alarm.output(from: output); try _createdAt.output(from: output);
     }
 }
 
@@ -192,6 +194,16 @@ struct AddReviewAttachments: AsyncMigration {
 }
 
 /// Additive migration for review variants (card 1D9C8B0C): both columns are nullable, old rows stay reviews without a choice.
+/// Additive: the security alarm mark of a question.
+struct AddQuestionAlarm: AsyncMigration {
+    func prepare(on db: any Database) async throws {
+        try await db.schema(TaskQuestion.schema).field("alarm", .bool).update()
+    }
+    func revert(on db: any Database) async throws {
+        try await db.schema(TaskQuestion.schema).deleteField("alarm").update()
+    }
+}
+
 struct AddReviewVariants: AsyncMigration {
     func prepare(on db: any Database) async throws {
         try await db.schema(TaskReview.schema).field("variants", .sql(raw: "TEXT")).update()
@@ -396,7 +408,10 @@ struct QuestionDTO: Content {
     let assigneeID: UUID?
     /// Display name of `assigneeID` while that account sees the project; set for the REST answers (see `AssigneeNames`).
     var assigneeName: String? = nil
+    /// Security alarm (card 6B3F41C9).
+    let alarm: Bool
     init(_ q: TaskQuestion) throws {
+        alarm = q.alarm ?? false
         assigneeID = q.assigneeID
         id = try q.requireID(); taskID = q.taskID; askedByType = q.askedByType; askedByID = q.askedByID
         askedByLabel = q.askedByLabel; prompt = q.prompt; options = q.options; blocking = q.blocking; state = q.state
@@ -545,6 +560,8 @@ struct AskQuestionRequest: Content {
     let idempotencyKey: String?
     /// The one person the question is for; must be able to answer in the project.
     var assigneeID: UUID? = nil
+    /// Security alarm: marked in the app; critical on the phone only from the recipient's own connection.
+    var alarm: Bool? = nil
 }
 /// `freeText: true` answers a question that has options with the person's own text (additive; omitted = one of the options).
 struct AnswerQuestionRequest: Content { let answer: String; let freeText: Bool? }

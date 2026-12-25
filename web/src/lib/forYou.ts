@@ -59,6 +59,8 @@ export interface ForYouNeed {
 	detail?: string | null;
 	options: string[];
 	blocking: boolean;
+	/** Security alarm question (additive; absent on older servers). */
+	alarm?: boolean;
 	questionID?: string | null;
 	reviewID?: string | null;
 	dueAt?: string | null;

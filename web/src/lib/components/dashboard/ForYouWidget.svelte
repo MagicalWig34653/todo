@@ -6,6 +6,7 @@
 	import { attemptAnswer } from '#lib/notice.svelte.js';
 	import { settle, settleKey } from '#lib/settle.svelte.js';
 	import { Button } from '#lib/components/ui/button/index.js';
+	import { Status } from '#lib/components/ui/status/index.js';
 	import { EmptyState } from '#lib/components/ui/empty-state/index.js';
 	import { Choices } from '#lib/components/ui/question/index.js';
 	import Timestamp from '../Timestamp.svelte';
@@ -37,6 +38,7 @@
 		{#each items.slice(0, SHOWN) as item (item.id)}
 			<li class="surface-well flex min-w-0 flex-col gap-2 rounded-xl p-3" data-testid="dash-for-you-item">
 				<p class="text-muted-foreground text-xs [overflow-wrap:anywhere]">{item.projectName}{#if item.createdAt}{' · '}<Timestamp value={item.createdAt} />{/if}</p>
+				{#if item.alarm}<Status state="late" class="self-start">{t('question.alarm')}</Status>{/if}
 				<p class="line-clamp-3 text-sm font-semibold [overflow-wrap:anywhere]">{item.kind === 'question' ? item.title : item.taskTitle}</p>
 				{#if item.kind === 'question' && item.questionID}
 					{@const id = item.questionID}

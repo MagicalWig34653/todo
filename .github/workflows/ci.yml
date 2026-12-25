@@ -55,6 +55,38 @@ jobs:
           compression-level: 0
           retention-days: 1
 
+  # TEMPORARY (card 6B3F41C9): browser run and pictures of the branch before the merge; removed before merging.
+  alarm-web-e2e:
+    name: Alarm web E2E (temporary)
+    needs: backend-build
+    runs-on: ubuntu-24.04
+    container: mirror.gcr.io/library/swift:6.2-noble
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Fetch security updates from archive.ubuntu.com
+        run: sed -i 's|//security.ubuntu.com/|//archive.ubuntu.com/|g' /etc/apt/sources.list.d/ubuntu.sources
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: backend-build
+          path: ${{ runner.temp }}
+      - name: Unpack the built binaries
+        run: mkdir -p .build/debug && tar -xzf "$RUNNER_TEMP/backend-build.tar.gz" -C .build/debug
+      - run: apt-get update -qq && apt-get install -y -qq curl python3 fonts-noto-color-emoji
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund && npx playwright install --with-deps chromium
+        working-directory: web
+      - run: E2E_NATIVE="$PWD/.build/debug/App" scripts/web-check.sh security-alarm
+        shell: bash
+        env:
+          E2E_PICTURES: ${{ github.workspace }}/alarm-pictures
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: alarm-pictures
+          path: alarm-pictures
+
   backend-tests:
     name: Backend tests (SQLite, shard ${{ matrix.shard }}/4)
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft

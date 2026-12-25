@@ -2,11 +2,15 @@
 	import MessageCircleQuestion from '@lucide/svelte/icons/message-circle-question-mark';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { t } from '#lib/i18n/index.js';
+	import { Status } from '#lib/components/ui/status/index.js';
 
 	/** "A question waits here" on a task card: the text and the key to answer, or one line where the card is narrow. */
-	let { prompt, onanswer, compact = false }: { prompt: string; onanswer?: () => void; compact?: boolean } = $props();
+	let { prompt, onanswer, compact = false, alarm = false }: { prompt: string; onanswer?: () => void; compact?: boolean; alarm?: boolean } = $props();
 </script>
 
+{#if alarm}
+	<Status state="late" class="self-start">{t('question.alarm')}</Status>
+{/if}
 {#if compact}
 	<p class="flex items-center gap-1.5 text-[13px] font-semibold" data-testid="card-question"><MessageCircleQuestion class="size-4 shrink-0" aria-hidden="true" />{t('board.waitsForYou')}</p>
 {:else}

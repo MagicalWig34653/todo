@@ -1,4 +1,4 @@
-<!-- manual-version: 1.108.0 -->
+<!-- manual-version: 1.109.0 -->
 # Todolino agent manual
 
 This manual is written for coding agents (Claude Code and others) that work for a person through the Todolino MCP server. It is served by the MCP tool `get_manual`, the MCP resource `todo://manual` and `GET /v1/manual`. Fetch it once at the start of a session and re-read the section you need when unsure. The manual is versioned (see the first line); `get_manual` returns the version and a structured `conventions` object.
@@ -66,6 +66,7 @@ Create the columns with `apply_agent_workflow_columns {projectID}` when `get_pro
 - `list_open_questions {projectID, scope?, taskID?}` answers `{currentProject, hint?, items}`: open questions of the current project and its sub-projects (`scope: "account"`: all granted projects, foreign entries have `foreignProject: true`; no `projectID`: all projects plus `hint`); pass `includeAnswered: true` to also see answers. Answers are compact by default (`compact: false` for every field); narrow with `status` (`open|answered|all`), `limit` and `fields`.
 - Humans answer in the app. `answer_question` exists for a person who steers you through the chat ("answer yes"); it refuses questions asked by your own connection (`cannot_answer_own_question`). Since 1.29.0 it also needs the brain mandate (see the 1.29.0 note): without it `brain_mandate_required`, outside the mandated projects `outside_brain_mandate`, and a `quote` with the person's own words is required (`quote_required`).
 - Questions asked by a local runner job use the same list; they are answered by the project owner.
+- **Security alarms** (since 1.109.0): `ask_question {..., alarm: true}` is only for "something may have been broken into". The question is shown as security alarm (red) and its push is titled so. A critical alert (rings through mute and Focus) reaches only devices where the person switched it on, and only when the connection that asked belongs to that person. Name the person with `assigneeID`; the normal notification settings still apply. Never use it for ordinary questions or reviews.
 
 ## Responsibility ("For me")
 
@@ -494,6 +495,8 @@ All tool arguments are JSON objects; unknown fields are rejected. Ids are UUID s
 Prompts: `setup_project`, `sync_project`, `session_start` (see "Project onboarding and keeping Todolino current").
 
 Resources: `todo://manual` (this manual, Markdown), `todo://conventions` (JSON), and the template `todo://projects/{projectID}/structure`.
+
+**Changed in 1.109.0:** security alarms (card 6B3F41C9): `ask_question` takes `alarm`; questions carry `alarm`.
 
 **Changed in 1.108.0:** trash for tasks (card 837D3736, ADR 0054): a confirmed `delete_task` moves the task to the trash, from where `list_trash` and `restore_task` bring it back within 30 days, together with its comments and attachments. Then it is removed for good. A task with an open agent job cannot be deleted.
 

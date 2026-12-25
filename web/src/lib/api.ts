@@ -852,6 +852,8 @@ export interface QuestionBrief {
 	prompt: string;
 	options: string[];
 	blocking: boolean;
+	/** Security alarm (additive; absent on older servers). */
+	alarm?: boolean;
 	askedByType: ActorType;
 	askedByLabel?: string | null;
 	createdAt?: string | null;
@@ -1125,6 +1127,7 @@ export interface Question {
 	prompt: string;
 	options: string[];
 	blocking: boolean;
+	alarm?: boolean;
 	state: 'open' | 'answered' | 'withdrawn';
 	answer?: string | null;
 	answeredAt?: string | null;

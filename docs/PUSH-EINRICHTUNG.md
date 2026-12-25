@@ -127,3 +127,7 @@ Bei Verdacht auf Kompromittierung: Schlüssel sofort im Portal widerrufen (Push 
 - **Geräte-Tokens** sind Zugangsdaten für Pushes an das Gerät: sie werden nie geloggt und nie über die API zurückgegeben. Löschen eines Kontos entfernt Geräte und Warteschlange. Widerrufene Geräte werden nach 30 Tagen gelöscht, abgearbeitete Warteschlangeneinträge nach 3 Tagen.
 - **Mehrere Replikate:** Nur eine Replika sendet gleichzeitig (Lease in der Datenbank). Doppelte Auslöser werden pro Konto durch einen Schlüssel verhindert; zusätzlich nutzt der Versand `apns-collapse-id`, sodass Apple seltene Wiederholungen zusammenfasst.
 - **Nicht enthalten:** Web-Push für die PWA, Ruhezeiten (iOS-Fokus-Modi übernehmen das), Push für Zuweisungen (das Datenmodell kennt keine Zuweisung; die Kategorie `assignments` ist vorbereitet, löst aber noch nichts aus).
+
+## Kritische Meldungen (Sicherheitsalarme)
+
+Braucht eine Genehmigung von Apple: `docs/APPLE-CRITICAL-ALERTS.md`.

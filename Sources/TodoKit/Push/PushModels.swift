@@ -19,6 +19,8 @@ final class PushDevice: Model, @unchecked Sendable {
     @Field(key: "bundle_id") var bundleID: String
     @OptionalField(key: "app_version") var appVersion: String?
     @OptionalField(key: "locale") var locale: String?
+    /// The person switched critical alerts on in this app and iOS allowed them; NULL = no.
+    @OptionalField(key: "critical_alerts") var criticalAlerts: Bool?
     @Timestamp(key: "created_at", on: .create) var createdAt: Date?
     @Field(key: "last_seen_at") var lastSeenAt: Date
     @OptionalField(key: "revoked_at") var revokedAt: Date?
@@ -173,9 +175,20 @@ struct AddPushDailyBriefHour: AsyncMigration {
     }
 }
 
+/// Additive: whether a device may be rung with critical alerts (nullable; nil = no).
+struct AddPushCriticalAlerts: AsyncMigration {
+    func prepare(on db: any Database) async throws {
+        try await db.schema(PushDevice.schema).field("critical_alerts", .bool).update()
+    }
+    func revert(on db: any Database) async throws {
+        try await db.schema(PushDevice.schema).deleteField("critical_alerts").update()
+    }
+}
+
 func configurePush(_ app: Application) {
     app.migrations.add(CreatePushSchema())
     app.migrations.add(AddPushDailyBriefHour())
+    app.migrations.add(AddPushCriticalAlerts())
     app.migrations.add(CreateCallSchema())
     app.migrations.add(CreateCallSettings())
     app.asyncCommands.use(PushTestCommand(), as: "push-test")
@@ -192,7 +205,9 @@ struct PushDeviceDTO: Content, Equatable {
     let locale: String?
     let createdAt: Date?
     let lastSeenAt: Date
+    let criticalAlerts: Bool
     init(_ d: PushDevice) throws {
+        criticalAlerts = d.criticalAlerts ?? false
         id = try d.requireID(); platform = d.platform; environment = d.environment; bundleId = d.bundleID
         appVersion = d.appVersion; locale = d.locale; createdAt = d.createdAt; lastSeenAt = d.lastSeenAt
     }
@@ -205,6 +220,7 @@ struct RegisterPushDeviceRequest: Content {
     var bundleId: String
     var appVersion: String?
     var locale: String?
+    var criticalAlerts: Bool?
 }
 
 struct PushPrefsDTO: Content, Equatable {
