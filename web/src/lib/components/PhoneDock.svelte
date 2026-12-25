@@ -137,7 +137,7 @@
 		{/if}
 		<!-- Five tabs since the timeline (card 3FA84340): a narrower gap and search key keep each tab wide enough for its name. -->
 		<div class="flex gap-1.5 max-[22rem]:gap-1">
-			<div class={[glass, 'grid h-[62px] min-w-0 flex-1 auto-cols-fr grid-flow-col rounded-full px-0.5 py-1 max-[22rem]:px-0']}>
+			<div class={[glass, 'grid h-[62px] min-w-0 flex-1 auto-cols-fr grid-flow-col rounded-full px-0.5 py-1 max-[22rem]:auto-cols-auto max-[22rem]:px-0']}>
 				{#each PHONE_AREAS as a (a)}
 					<button
 						type="button"
