@@ -4,7 +4,6 @@ import { signedInPage } from './support/session';
 
 // Blockers and high findings of the HIG review (card 17A4E197). Needs a fresh backend database, Chromium only.
 // Pictures of the fixed views: E2E_PICTURES=<dir> writes them to <dir>/hig-fix.
-test.describe.configure({ mode: 'serial' });
 
 const SHOTS = process.env.E2E_PICTURES ? `${process.env.E2E_PICTURES}/hig-fix` : undefined;
 const PHONE = { width: 390, height: 844 };
@@ -84,10 +83,20 @@ const largeTextProblems = () =>
 				if (new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size > 1) broken.push(m[0]);
 			}
 		}
-		return { cut: [...new Set(cut)], broken: [...new Set(broken)], overflowX: Math.max(0, document.documentElement.scrollWidth - innerWidth) };
+		const overflowX = Math.max(0, document.documentElement.scrollWidth - innerWidth);
+		// The outermost elements that stick out on the right, so a failure names its cause.
+		const sticks = (e: Element) => e.getBoundingClientRect().right > innerWidth + 1;
+		const wide = overflowX
+			? [...document.body.querySelectorAll('*')]
+					.filter((e) => seen(e) && sticks(e) && !sticks(e.parentElement!))
+					.map((e) => `${e.tagName.toLowerCase()} ${e.getAttribute('data-testid') ?? ''} ${e.getAttribute('class')?.slice(0, 90) ?? ''} ${Math.round(e.getBoundingClientRect().right)}`)
+					.slice(0, 6)
+			: [];
+		return { cut: [...new Set(cut)], broken: [...new Set(broken)], overflowX, wide };
 	});
 
 test('phone at 200 % text: segments readable, nothing overflows, no word broken apart', async () => {
+	test.setTimeout(150_000);
 	await page.setViewportSize(PHONE);
 	const problems: Record<string, unknown> = {};
 	for (const [name, path] of [

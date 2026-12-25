@@ -538,7 +538,7 @@ async function deleteTask() {
 					</div>
 				{:else}
 					<div class="flex min-w-0 flex-col gap-1.5">
-						<h2 class="text-[1.75rem] leading-tight font-normal tracking-tight [overflow-wrap:anywhere] md:text-[2.125rem]" data-testid="card-title-static">{task?.title ?? request?.summary ?? title}</h2>
+						<h2 class="text-[min(1.75rem,9vw)] leading-tight font-normal tracking-tight [overflow-wrap:anywhere] md:text-[2.125rem]" data-testid="card-title-static">{task?.title ?? request?.summary ?? title}</h2>
 					</div>
 				{/if}
 
