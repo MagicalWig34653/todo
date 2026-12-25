@@ -87,7 +87,7 @@ struct CommandCenterRows: Sendable {
             SELECT t.id, t.project_id, t.title, t.status, t.version, t.column_id, t.assignee_id, t.created_via, t.created_via_name,
               t.created_at, t.updated_at, w.id AS workflow_id, w.kind, w.parent_task_id, w.blocked_reason, w.claimed_by_id,
               w.claimed_label, w.claimed_at, p.id AS planning_id, p.due_at, p.priority
-            FROM tasks t LEFT JOIN task_workflow w ON w.id = t.id LEFT JOIN task_planning p ON p.id = t.id WHERE t.project_id IN
+            FROM tasks t LEFT JOIN task_workflow w ON w.id = t.id LEFT JOIN task_planning p ON p.id = t.id WHERE t.deleted_at IS NULL AND t.project_id IN
             """) { row -> (TaskRow, Workflow?, Planning?) in
             let task = try TaskRow(row)
             let workflow: Workflow? = try row.decodeNil(column: "workflow_id") ? nil : Workflow(taskID: task.id, kind: row.value("kind"),
@@ -115,7 +115,7 @@ struct CommandCenterRows: Sendable {
             FROM task_progress_notes p JOIN tasks t ON t.id = p.task_id
             WHERE p.created_at >= \(bind: cutoff)
               AND p.id = (SELECT n2.id FROM task_progress_notes n2 WHERE n2.task_id = p.task_id ORDER BY n2.created_at DESC, n2.id DESC LIMIT 1)
-              AND t.project_id IN
+              AND t.deleted_at IS NULL AND t.project_id IN
             """) { row in
             Note(taskID: try row.value("task_id"), note: try row.value("note"), percent: try row.optional("percent"),
                  actorLabel: try row.optional("actor_label"), createdAt: try row.optional("created_at"))
@@ -125,7 +125,7 @@ struct CommandCenterRows: Sendable {
 
     func criteria() async throws -> [UUID: Criteria] {
         let list = try await rows("""
-            SELECT c.task_id, c.completed FROM acceptance_criteria c JOIN tasks t ON t.id = c.task_id WHERE t.project_id IN
+            SELECT c.task_id, c.completed FROM acceptance_criteria c JOIN tasks t ON t.id = c.task_id WHERE t.deleted_at IS NULL AND t.project_id IN
             """) { row -> (UUID, Bool) in (try row.value("task_id"), try row.value("completed")) }
         var result: [UUID: Criteria] = [:]
         for (task, completed) in list {
@@ -147,7 +147,7 @@ struct CommandCenterRows: Sendable {
     func finishedAt() async throws -> [UUID: Date] {
         let list = try await rows("""
             SELECT e.task_id, MAX(e.created_at) AS finished_at FROM activity_events e JOIN tasks t ON t.id = e.task_id
-            WHERE e.kind = 'task.status_changed' AND t.status = 'done' AND t.project_id IN
+            WHERE e.kind = 'task.status_changed' AND t.status = 'done' AND t.deleted_at IS NULL AND t.project_id IN
             """, suffix: " GROUP BY e.task_id") { row -> (UUID, Date?) in (try row.value("task_id"), try row.optional("finished_at")) }
         return Dictionary(list.compactMap { task, at in at.map { (task, $0) } }, uniquingKeysWith: { first, _ in first })
     }

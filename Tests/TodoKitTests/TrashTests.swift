@@ -49,7 +49,7 @@ final class TrashTests: XCTestCase {
             let (id, path) = try await card(f)
             let attachment = try await attach(f, to: id)
             let commented = try await f.test.json(.POST, "\(path)/comments", ["body": "history"], token: f.session)
-            XCTAssertEqual(commented.status, .ok)
+            XCTAssertEqual(commented.status, .created)
             let reader = try await member(f, .read), commenter = try await member(f, .comment), editor = try await member(f, .edit)
             for token in [reader, commenter] {
                 let refused = try await f.test.json(.DELETE, path, token: token)
@@ -106,7 +106,7 @@ final class TrashTests: XCTestCase {
                 }
                 return found
             }
-            let surfaces = ["/v1/command-center", "/v1/questions", "/v1/tasks", "/v1/sync"]
+            let surfaces = ["/v1/command-center", "/v1/questions", "/v1/tasks", "/v1/sync/changes"]
             for url in surfaces {
                 let before = try await mentions(url)
                 XCTAssertTrue(before, url)

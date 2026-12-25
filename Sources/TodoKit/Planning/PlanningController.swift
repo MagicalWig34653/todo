@@ -475,7 +475,7 @@ struct PlanningController: RouteCollection {
             visibleIDs = [projectID]
         }
         guard !visibleIDs.isEmpty else { return ([], page.doneLimit == nil ? nil : 0) }
-        var query = TodoTask.query(on: db).filter(\.$projectID ~~ visibleIDs)
+        var query = TodoTask.query(on: db).filter(\.$projectID ~~ visibleIDs).filter(\.$deletedAt == nil)
         if let status = page.status { query = query.filter(\.$status == status) }
         if overdue {
             query = query.join(TaskPlanning.self, on: \TodoTask.$id == \TaskPlanning.$id)
