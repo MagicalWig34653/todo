@@ -1,0 +1,371 @@
+import Fluent
+import XCTVapor
+@testable import TodoKit
+
+/// Card BBD9F607 (ADR 0054): a connection's selection includes sub-projects per chosen project, later ones without any further
+/// step. Everything runs through the real REST and MCP interfaces.
+final class ConnectionSubprojectsTests: XCTestCase {
+    struct Env {
+        let f: OAuthFixture
+        let token: String
+        let grant: UUID
+        /// The chosen project and an unrelated one of the same person.
+        let root: UUID, unrelated: UUID
+        var db: any Database { f.test.app.db }
+    }
+    private static let scopes = "projects:read projects:write tasks:read tasks:write"
+
+    private func run(_ body: (Env) async throws -> Void) async throws {
+        let f = try await OAuthFixture.make()
+        do {
+            let tokens = try await f.tokens(scope: Self.scopes)
+            let stored = try await OAuthGrant.query(on: f.test.app.db).first()
+            let grant = try XCTUnwrap(stored).requireID()
+            try await body(Env(f: f, token: tokens.access, grant: grant, root: f.project.requireID(), unrelated: f.other.requireID()))
+        } catch { await f.test.shutdown(); throw error }
+        await f.test.shutdown()
+    }
+
+    private func rest(_ e: Env, _ method: HTTPMethod, _ path: String, _ body: [String: Any]? = nil) async throws -> (status: HTTPStatus, body: [String: Any]?, list: [[String: Any]]?, cookie: String?) {
+        try await e.f.test.json(method, path, body, token: e.f.session)
+    }
+    private func call(_ e: Env, _ name: String, _ args: [String: Any] = [:], token: String? = nil) async throws -> (isError: Bool, text: String, json: [String: Any]?) {
+        let r = try await e.f.rpc("tools/call", ["name": name, "arguments": args], access: token ?? e.token)
+        let result = try XCTUnwrap(r.body?["result"] as? [String: Any], "\(r.body ?? [:])")
+        let text = try XCTUnwrap((result["content"] as? [[String: Any]])?.first?["text"] as? String)
+        return (result["isError"] as? Bool ?? false, text, (try? JSONSerialization.jsonObject(with: Data(text.utf8))) as? [String: Any])
+    }
+    private func ids(_ value: Any?) -> Set<UUID> { Set((value as? [String] ?? []).compactMap(UUID.init(uuidString:))) }
+
+    /// Created the way a person does it.
+    private func project(_ e: Env, _ name: String, under parent: UUID? = nil) async throws -> UUID {
+        var body: [String: Any] = ["name": name]
+        if let parent { body["parentID"] = parent.uuidString }
+        let r = try await rest(e, .POST, "/v1/projects", body)
+        XCTAssertTrue(r.status == .ok || r.status == .created, "\(r.status) \(r.body ?? [:])")
+        return try XCTUnwrap((r.body?["id"] as? String).flatMap(UUID.init(uuidString:)))
+    }
+    @discardableResult
+    private func choose(_ e: Env, _ projects: [UUID], subtrees: [UUID]?, excluded: [UUID] = [], mode: String = "selected", expect: HTTPStatus = .ok) async throws -> [String: Any] {
+        var selection: [String: Any] = ["mode": mode, "excludedProjectIDs": excluded.map(\.uuidString)]
+        if let subtrees { selection["subtreeProjectIDs"] = subtrees.map(\.uuidString) }
+        let r = try await rest(e, .PUT, "/oauth/grants/\(e.grant)/projects", ["project_ids": projects.map(\.uuidString), "selection": selection])
+        XCTAssertEqual(r.status, expect, "\(r.body ?? [:])")
+        return r.body ?? [:]
+    }
+    private func reach(_ e: Env, token: String? = nil) async throws -> Set<UUID> {
+        let r = try await call(e, "get_connection", token: token)
+        return Set((r.json?["projects"] as? [[String: Any]] ?? []).compactMap { ($0["id"] as? String).flatMap(UUID.init(uuidString:)) })
+    }
+
+    // MARK: Sub-projects
+
+    func testNewSubprojectIsReachedWithoutAnyFurtherStep() async throws {
+        try await run { e in
+            let child = try await project(e, "Child", under: e.root)
+            try await choose(e, [e.root], subtrees: [e.root])
+            var now = try await reach(e)
+            XCTAssertEqual(now, [e.root, child])
+            // Created later, two levels deep: nobody touches the connection.
+            let later = try await project(e, "Later", under: e.root)
+            let deep = try await project(e, "Deep", under: later)
+            now = try await reach(e)
+            XCTAssertEqual(now, [e.root, child, later, deep])
+            let tasks = try await call(e, "create_task", ["projectID": deep.uuidString, "title": "Works at once"])
+            XCTAssertFalse(tasks.isError, tasks.text)
+            XCTAssertFalse(now.contains(e.unrelated))
+        }
+    }
+
+    func testWithoutTheTickOnlyTheProjectItselfCounts() async throws {
+        try await run { e in
+            let child = try await project(e, "Child", under: e.root)
+            let saved = try await choose(e, [e.root], subtrees: [])
+            XCTAssertEqual(ids(saved["project_ids"]), [e.root])
+            let selection = try XCTUnwrap(saved["selection"] as? [String: Any])
+            XCTAssertEqual(selection["subtreesDecided"] as? Bool, true, "the person said no; it is not suggested again")
+            let now = try await reach(e)
+            XCTAssertFalse(now.contains(child))
+        }
+    }
+
+    func testDeselectedSubprojectNeverComesBack() async throws {
+        try await run { e in
+            let kept = try await project(e, "Kept", under: e.root)
+            let secret = try await project(e, "Secret", under: e.root)
+            try await choose(e, [e.root], subtrees: [e.root], excluded: [secret])
+            var now = try await reach(e)
+            XCTAssertEqual(now, [e.root, kept])
+            // Nothing below a deselected project arrives through the parent's tick either.
+            let below = try await project(e, "Below secret", under: secret)
+            let other = try await project(e, "Other", under: e.root)
+            now = try await reach(e)
+            XCTAssertEqual(now, [e.root, kept, other])
+            XCTAssertFalse(now.contains(below))
+        }
+    }
+
+    func testRemovingASubprojectInTheShareDialogExcludesItAndRemovingTheRootTakesAll() async throws {
+        try await run { e in
+            let a = try await project(e, "A", under: e.root), b = try await project(e, "B", under: e.root)
+            try await choose(e, [e.root, e.unrelated], subtrees: [e.root])
+            let gone = try await rest(e, .DELETE, "/v1/projects/\(a)/connections/\(e.grant)")
+            XCTAssertEqual(gone.status, .noContent)
+            var now = try await reach(e)
+            XCTAssertEqual(now, [e.root, b, e.unrelated])
+            let root = try await rest(e, .DELETE, "/v1/projects/\(e.root)/connections/\(e.grant)")
+            XCTAssertEqual(root.status, .noContent)
+            now = try await reach(e)
+            XCTAssertEqual(now, [e.unrelated])
+        }
+    }
+
+    func testMovingAProjectOutEndsTheAccess() async throws {
+        try await run { e in
+            let child = try await project(e, "Child", under: e.root)
+            try await choose(e, [e.root], subtrees: [e.root])
+            let moved = try await rest(e, .PATCH, "/v1/projects/\(child)", ["version": 1, "moveToRoot": true])
+            XCTAssertEqual(moved.status, .ok, "\(moved.body ?? [:])")
+            let now = try await reach(e)
+            XCTAssertEqual(now, [e.root])
+        }
+    }
+
+    func testForeignProjectsStayInvisible() async throws {
+        try await run { e in
+            let stranger = User(displayName: "Stranger", isAdmin: false); try await stranger.save(on: e.db)
+            let strangerID = try stranger.requireID()
+            // Below the person's project, but cut off from its rights: the person cannot read it.
+            let hidden = Project(ownerID: strangerID, parentID: e.root, name: "Hidden"); try await hidden.save(on: e.db)
+            let cut = try ProjectSharing(project: hidden); cut.inherits = false; try await cut.save(on: e.db)
+            // A readable project below the hidden one: the tick must not reach through a project the person cannot see.
+            let behind = Project(ownerID: try e.f.user.requireID(), parentID: try hidden.requireID(), name: "Behind"); try await behind.save(on: e.db)
+            try await choose(e, [e.root], subtrees: [e.root])
+            let now = try await reach(e)
+            XCTAssertEqual(now, [e.root])
+            let r = try await call(e, "list_tasks", ["projectID": try hidden.requireID().uuidString])
+            XCTAssertTrue(r.isError)
+            XCTAssertEqual(r.text, "not_found")
+            let missing = try await call(e, "list_tasks", ["projectID": UUID().uuidString])
+            XCTAssertEqual(missing.text, r.text, "unreadable and missing look the same")
+            // Choosing it is refused like a missing one.
+            try await choose(e, [try hidden.requireID()], subtrees: [try hidden.requireID()], expect: .notFound)
+        }
+    }
+
+    func testLosingTheRightToReadEndsTheAccess() async throws {
+        try await run { e in
+            let owner = User(displayName: "Owner", isAdmin: false); try await owner.save(on: e.db)
+            let shared = Project(ownerID: try owner.requireID(), parentID: nil, name: "Shared"); try await shared.save(on: e.db)
+            let sharedID = try shared.requireID()
+            let child = Project(ownerID: try owner.requireID(), parentID: sharedID, name: "Shared child"); try await child.save(on: e.db)
+            let share = ProjectGrant(projectID: sharedID, principalType: "person", principalID: try e.f.user.requireID(), role: .read)
+            try await share.save(on: e.db)
+            try await choose(e, [e.root, sharedID], subtrees: [sharedID])
+            var now = try await reach(e)
+            XCTAssertEqual(now, [e.root, sharedID, try child.requireID()])
+            try await share.delete(on: e.db)
+            now = try await reach(e)
+            XCTAssertEqual(now, [e.root])
+        }
+    }
+
+    // MARK: Consent, existing connections, older clients
+
+    func testConsentTakesTheTicksAndExistingConnectionsAreSuggestedOnce() async throws {
+        try await run { e in
+            let child = try await project(e, "Child", under: e.root)
+            // The fixture's connection comes from before: nobody was asked yet and nothing widened by itself.
+            var list = try await rest(e, .GET, "/oauth/grants")
+            var row = try XCTUnwrap(list.list?.first)
+            XCTAssertEqual(ids(row["project_ids"]), [e.root])
+            XCTAssertNotEqual((row["selection"] as? [String: Any])?["subtreesDecided"] as? Bool, true)
+
+            let auth = try await e.f.authorization(scope: Self.scopes)
+            let consent = try await rest(e, .POST, "/oauth/consent", ["consent_token": try XCTUnwrap(auth.body?["consent_token"]), "approve": true,
+                "project_ids": [e.root.uuidString], "selection": ["subtreeProjectIDs": [e.root.uuidString]]])
+            XCTAssertEqual(consent.status, .ok, "\(consent.body ?? [:])")
+            list = try await rest(e, .GET, "/oauth/grants")
+            row = try XCTUnwrap(list.list?.first { ($0["id"] as? String).flatMap(UUID.init(uuidString:)) != e.grant })
+            XCTAssertEqual(ids(row["project_ids"]), [e.root, child])
+            let selection = try XCTUnwrap(row["selection"] as? [String: Any])
+            XCTAssertEqual(ids(selection["subtreeProjectIDs"]), [e.root])
+            XCTAssertEqual(selection["subtreesDecided"] as? Bool, true)
+        }
+    }
+
+    func testAClientThatDoesNotKnowTheTickKeepsIt() async throws {
+        try await run { e in
+            let child = try await project(e, "Child", under: e.root)
+            try await choose(e, [e.root], subtrees: [e.root])
+            try await choose(e, [e.root, e.unrelated], subtrees: nil)
+            let now = try await reach(e)
+            XCTAssertEqual(now, [e.root, child, e.unrelated])
+            // Ticks only count for projects that are chosen themselves.
+            try await choose(e, [e.unrelated], subtrees: [e.root])
+            let after = try await reach(e)
+            XCTAssertEqual(after, [e.unrelated])
+        }
+    }
+
+    func testProjectsTheConnectionCreatesBelongToItsSelection() async throws {
+        try await run { e in
+            try await choose(e, [e.root], subtrees: [e.root])
+            let made = try await call(e, "create_project", ["name": "By the agent"])
+            XCTAssertFalse(made.isError, made.text)
+            let id = try XCTUnwrap(((made.json?["project"] as? [String: Any])?["id"] as? String).flatMap(UUID.init(uuidString:)))
+            let below = try await project(e, "Below", under: id)
+            let now = try await reach(e)
+            XCTAssertTrue(now.isSuperset(of: [id, below]))
+        }
+    }
+
+    func testAMandateTakesNoSubprojectTicks() async throws {
+        try await run { e in
+            let r = try await rest(e, .PUT, "/v1/settings/brain-mandate", ["grantID": e.grant.uuidString, "projectIDs": [e.root.uuidString],
+                "selection": ["subtreeProjectIDs": [e.root.uuidString]]])
+            XCTAssertEqual(r.status, .badRequest)
+        }
+    }
+
+    // MARK: All mine
+
+    func testAllMineCountsManagedTeamProjects() async throws {
+        try await run { e in
+            let me = try e.f.user.requireID()
+            func teamProject(_ name: String, admin: Bool) async throws -> UUID {
+                let team = Team(name: name, founderID: me); try await team.save(on: e.db)
+                let member = TeamMembership(teamID: try team.requireID(), userID: me); member.isAdmin = admin; member.accepted = true
+                try await member.save(on: e.db)
+                let p = Project(ownerID: me, parentID: nil, name: name); try await p.save(on: e.db)
+                let sharing = try ProjectSharing(project: p); sharing.ownerType = "team"; sharing.ownerID = try team.requireID()
+                try await sharing.save(on: e.db)
+                return try p.requireID()
+            }
+            let managed = try await teamProject("Managed", admin: true)
+            let member = try await teamProject("Only a member", admin: false)
+            // A choice saved before keeps its old meaning until the person opens and saves it.
+            try await choose(e, [], subtrees: nil, mode: "all_except")
+            var now = try await reach(e)
+            XCTAssertEqual(now, [e.root, e.unrelated])
+            try await choose(e, [], subtrees: [], mode: "all_except")
+            now = try await reach(e)
+            XCTAssertEqual(now, [e.root, e.unrelated, managed])
+            XCTAssertFalse(now.contains(member))
+        }
+    }
+
+    // MARK: Administration rights
+
+    func testAdministrationIsOnlyOfferedToServerAdmins() async throws {
+        try await run { e in
+            let scope = "projects:read tasks:read admin:read admin:write"
+            let person = try await e.f.authorization(scope: scope)
+            XCTAssertEqual(Set(person.body?["scopes"] as? [String] ?? []), ["projects:read", "tasks:read"])
+            let consent = try await rest(e, .POST, "/oauth/consent", ["consent_token": try XCTUnwrap(person.body?["consent_token"]), "approve": true, "project_ids": [e.root.uuidString]])
+            XCTAssertEqual(consent.status, .ok)
+            let grants = try await OAuthGrant.query(on: e.db).all()
+            XCTAssertFalse(grants.contains { $0.scopes.contains { $0.hasPrefix("admin:") } })
+            e.f.user.isAdmin = true; try await e.f.user.save(on: e.db)
+            let admin = try await e.f.authorization(scope: scope)
+            XCTAssertEqual(Set(admin.body?["scopes"] as? [String] ?? []), ["projects:read", "tasks:read", "admin:read", "admin:write"])
+        }
+    }
+
+    // MARK: The clear answer
+
+    func testReadableProjectOutsideTheSelectionGetsAClearAnswer() async throws {
+        try await run { e in
+            let task = TodoTask(ownerID: try e.f.user.requireID(), projectID: e.unrelated, title: "T"); try await task.save(on: e.db)
+            let taskID = try task.requireID().uuidString
+            for (tool, args) in [("list_tasks", ["projectID": e.unrelated.uuidString]), ("get_task", ["id": taskID]), ("create_project", ["name": "X", "parentID": e.unrelated.uuidString])] {
+                let r = try await call(e, tool, args)
+                XCTAssertTrue(r.isError)
+                XCTAssertEqual(r.json?["error"] as? String, "project_not_released", "\(tool): \(r.text)")
+                XCTAssertEqual(r.json?["noticeSent"] as? Bool, true)
+                XCTAssertFalse(r.text.contains("Excluded"), "no name of the project")
+            }
+            let feed = try await rest(e, .GET, "/v1/feed")
+            XCTAssertEqual((feed.body?["accessRequests"] as? [[String: Any]])?.count, 1)
+        }
+    }
+
+    func testDeliberatelyDeselectedProjectRaisesNoNotice() async throws {
+        try await run { e in
+            let secret = try await project(e, "Secret", under: e.root)
+            try await choose(e, [e.root], subtrees: [e.root], excluded: [secret])
+            let r = try await call(e, "list_tasks", ["projectID": secret.uuidString])
+            XCTAssertEqual(r.json?["error"] as? String, "project_not_released", r.text)
+            XCTAssertEqual(r.json?["noticeSent"] as? Bool, false)
+            let feed = try await rest(e, .GET, "/v1/feed")
+            XCTAssertEqual((feed.body?["accessRequests"] as? [[String: Any]])?.count ?? 0, 0)
+        }
+    }
+
+    // MARK: set_connection_projects
+
+    /// A second connection with the mandate for `projects`; returns its token.
+    private func brain(_ e: Env, mandate projects: [UUID]) async throws -> String {
+        let tokens = try await e.f.tokens(scope: Self.scopes)
+        let other = try await OAuthGrant.query(on: e.db).filter(\.$id != e.grant).first()
+        let id = try XCTUnwrap(other).requireID()
+        let r = try await rest(e, .PUT, "/v1/settings/brain-mandate", ["grantID": id.uuidString, "projectIDs": projects.map(\.uuidString)])
+        XCTAssertEqual(r.status, .ok, "\(r.body ?? [:])")
+        return tokens.access
+    }
+
+    func testSetConnectionProjectsIncludesSubprojectsByDefault() async throws {
+        try await run { e in
+            let inside = try await project(e, "Inside", under: e.unrelated), outside = try await project(e, "Outside", under: e.unrelated)
+            let token = try await brain(e, mandate: [e.unrelated, inside])
+            let args: [String: Any] = ["grantID": e.grant.uuidString, "addProjectIDs": [e.unrelated.uuidString], "quote": "Lino: ja"]
+            let r = try await call(e, "set_connection_projects", args, token: token)
+            XCTAssertFalse(r.isError, r.text)
+            XCTAssertEqual(ids(r.json?["added"]), [e.unrelated, inside])
+            XCTAssertEqual(r.json?["leftOutSubprojects"] as? Int, 1, "a present sub-project outside the mandate is never added")
+            let later = try await project(e, "Later", under: e.unrelated)
+            var now = try await reach(e)
+            XCTAssertEqual(now, [e.root, e.unrelated, inside, later])
+            XCTAssertFalse(now.contains(outside))
+            // Undo by the person takes the project, its sub-projects and the tick away again.
+            let audit = try await rest(e, .GET, "/v1/settings/brain-mandate/audit")
+            let item = try XCTUnwrap((audit.body?["items"] as? [[String: Any]])?.first { $0["kind"] as? String == "connection.project_added" }?["id"] as? String)
+            let undone = try await rest(e, .POST, "/v1/settings/brain-mandate/audit/\(item)/undo")
+            XCTAssertTrue(undone.status == .ok || undone.status == .noContent, "\(undone.status) \(undone.body ?? [:])")
+            now = try await reach(e)
+            XCTAssertEqual(now, [e.root])
+        }
+    }
+
+    func testSetConnectionProjectsRespectsThePersonsNo() async throws {
+        try await run { e in
+            let child = try await project(e, "Child", under: e.root)
+            try await choose(e, [e.root], subtrees: [])
+            let token = try await brain(e, mandate: [e.root, child])
+            var args: [String: Any] = ["grantID": e.grant.uuidString, "addProjectIDs": [e.root.uuidString], "quote": "Lino: ja"]
+            // Already chosen without sub-projects: repeating the call changes nothing.
+            let same = try await call(e, "set_connection_projects", args, token: token)
+            XCTAssertEqual(ids(same.json?["added"]), [], same.text)
+            var now = try await reach(e)
+            XCTAssertEqual(now, [e.root])
+            args["includeSubprojects"] = true
+            let more = try await call(e, "set_connection_projects", args, token: token)
+            XCTAssertFalse(more.isError, more.text)
+            now = try await reach(e)
+            XCTAssertEqual(now, [e.root, child])
+            args = ["grantID": e.grant.uuidString, "addProjectIDs": [e.unrelated.uuidString], "quote": "Lino: ja", "includeSubprojects": false]
+            let brainGrant = try await mandatedGrant(e)
+            _ = try await rest(e, .PUT, "/v1/settings/brain-mandate", ["grantID": brainGrant.uuidString, "projectIDs": [e.root, child, e.unrelated].map(\.uuidString)])
+            let single = try await call(e, "set_connection_projects", args, token: token)
+            XCTAssertFalse(single.isError, single.text)
+            let later = try await project(e, "Later", under: e.unrelated)
+            now = try await reach(e)
+            XCTAssertFalse(now.contains(later))
+        }
+    }
+
+    private func mandatedGrant(_ e: Env) async throws -> UUID {
+        let mandate = try await BrainMandate.query(on: e.db).first()
+        return try XCTUnwrap(mandate).grantID
+    }
+}
