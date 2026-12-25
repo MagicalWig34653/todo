@@ -134,6 +134,10 @@ html {
 	--color-call: var(--call);
 	--color-success: var(--success);
 	--color-success-soft: var(--success-soft);
+	--color-route-api: var(--route-api);
+	--color-route-api-soft: var(--route-api-soft);
+	--color-route-runner: var(--route-runner);
+	--color-route-runner-soft: var(--route-runner-soft);
 	--color-warning: var(--warning);
 	--color-conflict: var(--conflict-text);
 	--color-warning-ink: var(--warning-ink);
