@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { LockNote } from '#lib/components/ui/lock-note/index.js';
+	import { needSentence, whoSentence } from '#lib/lockSentences.js';
 	import { Card } from '#lib/components/ui/card/index.js';
 	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
 	import { onMount, untrack } from 'svelte';
@@ -93,7 +95,7 @@
 	const role = $derived(roleOf(project));
 	const canEditTasks = $derived(can(role, 'addTask'));
 	const canEditProject = $derived(can(role, 'editProject'));
-	const needText = (action: 'addTask' | 'editProject') => t('access.need', { role: t(`sharing.role.${missingRole(role, action) ?? 'manage'}` as MessageKey) });
+	const needText = (action: 'addTask' | 'editProject') => needSentence(project, missingRole(role, action) ?? 'manage');
 	/** Primitive on purpose: a live refresh replaces the object, the effects below must only rerun for another id. */
 	const projectKey = $derived(project.id);
 	$effect(() => {
@@ -457,6 +459,7 @@
 	{#if management}
 		<MenuItem testid="milestones-open" onclick={then(() => (milestonesOpen = true))}><Flag class="size-4" aria-hidden="true" />{t('view.milestones')}</MenuItem>
 	{/if}
+	{#if manage}<LockNote class="px-2.5 py-1.5" sentence={manage} testid="project-menu-lock" />{/if}
 	<MenuItem testid="project-groups-open" onclick={then(() => (groupsOpen = true))}><Folder class="size-4" aria-hidden="true" />{t('projectGroups.ofProject')}</MenuItem>
 	<MenuItem testid="pipeline-settings-open" onclick={then(() => (pipelineOpen = true))}><Workflow class="size-4" aria-hidden="true" />{t('pipeline.settings.title')}</MenuItem>
 	<MenuItem testid="deploy-targets-open" onclick={then(() => { createDeployTarget = false; deployOpen = true; })}><Server class="size-4" aria-hidden="true" />{t('deploy.title')}</MenuItem>
@@ -527,7 +530,7 @@
 			<Eye class="text-muted-foreground mt-0.5 size-4 shrink-0" aria-hidden="true" />
 			<p>
 				{t('access.banner', { role: t(`sharing.role.${role}` as MessageKey), help: t(`access.roleHelp.${role}` as MessageKey) })}
-				{t('access.bannerShare')}
+				{whoSentence('access.bannerShare', project)}
 			</p>
 		</Card>
 	{/if}

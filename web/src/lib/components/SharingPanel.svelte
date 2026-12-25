@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { LockNote } from '#lib/components/ui/lock-note/index.js';
+	import { whoSentence } from '#lib/lockSentences.js';
 	import { Select } from '#lib/components/ui/select/index.js';
 	import { api, ApiError, type EffectiveVisibility, type OAuthGrant, type PrincipalType, type Project, type ProjectConnection, type ProjectGrant, type Role, type Team, type TeamMembership } from '#lib/api.js';
 	import { accessRows, inheritedChain, ROLES, whoCanSee, type AccessRow, type AncestorGrants } from '#lib/access.js';
@@ -276,8 +278,8 @@
 		</ul>
 		{#if loaded && canManage && rows.length === 0}<p class="text-muted-foreground text-xs">{t('share.listEmpty')}</p>{/if}
 		{#if loaded && owner?.type === 'team'}<p class="text-muted-foreground text-xs">{t('share.ownerTeam', { name: owner.name })}</p>{/if}
-		{#if unreadableLevels.length > 0}<p class="text-muted-foreground text-xs" data-testid="inherited-unknown">{t('share.inheritedUnknown')}</p>{/if}
-		{#if loaded && !canManage}<p class="bg-muted/60 rounded-lg px-3 py-2 text-sm" data-testid="no-manage">{t('share.noManage')}</p>{/if}
+		{#if unreadableLevels.length > 0}<LockNote testid="inherited-unknown" sentence={whoSentence('lock.inherited', project)} />{/if}
+		{#if loaded && !canManage}<LockNote class="bg-muted/60 rounded-lg px-3 py-2" testid="no-manage" sentence={whoSentence('lock.share', project)} />{/if}
 	</div>
 
 	{#if canManage}

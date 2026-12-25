@@ -1,4 +1,7 @@
 <script lang="ts">
+	import { LockNote } from '#lib/components/ui/lock-note/index.js';
+	import { needSentence, whoSentence } from '#lib/lockSentences.js';
+	import type { Project } from '#lib/api.js';
 	import { tick, type Component } from 'svelte';
 	import Circle from '@lucide/svelte/icons/circle';
 	import CircleCheck from '@lucide/svelte/icons/circle-check';
@@ -51,11 +54,12 @@
 		canEdit: boolean;
 		/** The person may start the execution on a runner (project owner). */
 		mayStart: boolean;
+		project?: Project;
 		reviewPending: boolean;
 		onreview: () => void;
 		ondecided: () => void | Promise<void>;
 	}
-	let { view, controller, canEdit, mayStart, reviewPending, onreview, ondecided }: Props = $props();
+	let { view, controller, canEdit, mayStart, project, reviewPending, onreview, ondecided }: Props = $props();
 
 	const data = $derived(view.data);
 	const plan = $derived(data?.plan ?? null);
@@ -114,6 +118,7 @@
 
 <div class="flex min-w-0 flex-col gap-5" data-testid="card-pipeline">
 	<!-- Outside the branches below: the first start must not rebuild the section (focus, announced message). -->
+	{#if !mayStart && project}<LockNote testid="agent-start-lock" sentence={whoSentence('lock.agentStart', project)} />{/if}
 	{#if view.status === 'ready' && execution.show}
 		<CardExecution {view} {controller} {mayStart} {reviewPending} {onreview} onchanged={ondecided} />
 	{/if}
@@ -235,7 +240,7 @@
 						</div>
 					</div>
 				{:else if plan.state === 'proposed'}
-					<p class="text-muted-foreground text-xs" data-testid="pipeline-read-only">{t('pipeline.readOnly')}</p>
+					<LockNote testid="pipeline-read-only" sentence={project ? needSentence(project, 'edit') : t('pipeline.readOnly')} />
 				{/if}
 			</section>
 		{/if}

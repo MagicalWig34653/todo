@@ -1,4 +1,7 @@
 <script lang="ts">
+	import { LockNote } from '#lib/components/ui/lock-note/index.js';
+	import { whoSentence } from '#lib/lockSentences.js';
+	import { workspace } from '#lib/workspace.svelte.js';
 	import { untrack } from 'svelte';
 	import { api, type Review } from '#lib/api.js';
 	import { decisionNeedsNote, type ReviewDecision } from '#lib/commandCenter.js';
@@ -21,11 +24,13 @@
 		variants?: unknown;
 		/** False: the review is somebody else's, only the variants are shown, read-only. */
 		mayDecide: boolean;
+		/** The named reviewer, if the review is for one person. */
+		reviewerName?: string | null;
 		ondecided: () => void | Promise<void>;
 		/** Whether the note field holds text (false again when this entry goes away): the bulk bar locks with it. */
 		onnotetext?: (hasText: boolean) => void;
 	}
-	let { taskID, projectID, variants: rawVariants, mayDecide, ondecided, onnotetext }: Props = $props();
+	let { taskID, projectID, variants: rawVariants, mayDecide, reviewerName = null, ondecided, onnotetext }: Props = $props();
 
 	const uid = $props.id();
 	let note = $state('');
@@ -75,6 +80,10 @@
 
 {#if variants.length > 0}
 	<ReviewVariants {taskID} {variants} {busy} {choosing} {locked} readonly={!mayDecide} onchoose={(id) => decide('accept', id)} />
+{/if}
+{#if !mayDecide}
+	{@const project = workspace.projects.find((p) => p.id === projectID)}
+	{#if project}<LockNote testid="review-lock" sentence={reviewerName ? t('lock.reviewNamed', { name: reviewerName }) : whoSentence('lock.reviewDecide', project)} />{/if}
 {/if}
 {#if mayDecide}
 <form

@@ -12,6 +12,8 @@ export function describeError(e: unknown): string {
 		if (e.reason === 'last_admin_required') return t('settings.admin.accounts.lastAdmin');
 		if (e.reason === 'invalid_token') return errorMessage(e.reason);
 		if (e.reason === 'cannot_lock_self' || e.reason === 'account_anonymized' || e.reason === 'account_disabled') return errorMessage(e.reason);
+		// A refusal the server explains (what is missing, why, who can change it) wins over every generic text.
+		if (e.status === 403 && e.sentence) return e.sentence;
 		// Pipeline refusals (stage 2): a plan decision from the feed, settings, retry.
 		if (e.reason === 'agent_work_open') return t('card.move.agentWork');
 		if (e.reason === 'plan_not_pending') return t('pipeline.error.notPending');

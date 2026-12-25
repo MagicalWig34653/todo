@@ -534,7 +534,7 @@ test('testSelectedNewFileIsUploaded: transfer the selected PHP files and undo a 
 		await chooseMode(reader, 'management');
 		await openView(reader, 'deploy');
 		const readerView = reader.getByTestId('deploy-tab');
-		await expect(readerView).toContainText('Zum Vergleichen brauchst du das Recht „Bearbeiten“.');
+		await expect(readerView).toContainText('Dafür brauchst du Bearbeiten.');
 		await expect(readerView.getByTestId('deploy-plan-fetch')).toHaveCount(0);
 		await expect(readerView.getByRole('button', { name: 'Verlauf', exact: true })).toHaveCount(0);
 		await capture('ohne-bearbeitungsrecht', [390, 1280], false, reader);

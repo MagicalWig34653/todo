@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { LockNote } from '#lib/components/ui/lock-note/index.js';
+	import { needSentence } from '#lib/lockSentences.js';
 	import { prefetchTask } from '#lib/cardData.js';
 	import { withoutHandled } from '#lib/handled.js';
 	import { firstOf, nearEnd, LANE_PAGE } from '#lib/longList.js';
@@ -71,7 +73,7 @@
 	}
 	let { project, board, tasks, labelsByTask, showDone, onlyMine = false, added, oncreated, reload, loadAll, onopen, cards = {} }: Props = $props();
 	const canEdit = $derived(can(roleOf(project), 'addTask'));
-	const needEdit = $derived(canEdit ? undefined : t('access.need', { role: t('sharing.role.edit') }));
+	const needEdit = $derived(canEdit ? undefined : needSentence(project, 'edit'));
 
 	let lanes = $state<Lane[]>([]);
 	$effect(() => {
@@ -466,6 +468,7 @@
 						<div class="[@media(hover:hover)]:hidden">
 							<MenuItem testid="task-menu-done" disabled={!canEdit} title={needEdit} onclick={() => { close(); toggleTask(task); }}><Check class="size-4" aria-hidden="true" />{done ? t('tasks.reopen') : t('tasks.done')}</MenuItem>
 						</div>
+						{#if needEdit}<LockNote class="px-2.5 py-1.5" sentence={needEdit} testid="card-menu-lock" />{/if}
 						<MenuItem disabled={!canEdit} title={needEdit} onclick={() => { close(); moveByMenu(task, lane, -1); }}><ArrowUp class="size-4" aria-hidden="true" />{t('board.moveUp')}</MenuItem>
 						<MenuItem disabled={!canEdit} title={needEdit} onclick={() => { close(); moveByMenu(task, lane, 1); }}><ArrowDown class="size-4" aria-hidden="true" />{t('board.moveDown')}</MenuItem>
 						<p class="text-muted-foreground px-2.5 pt-2 pb-1 text-xs font-semibold" id="move-{task.id}">{t('board.moveTo')}</p>
@@ -564,6 +567,7 @@
 								<div class="[@media(hover:hover)]:hidden">
 									<MenuItem testid="column-add-task" disabled={!canEdit} title={needEdit} onclick={() => { close(); void addHere(lane); }}><Plus class="size-4" aria-hidden="true" />{t('board.addTask')}</MenuItem>
 								</div>
+								{#if needEdit}<LockNote class="px-2.5 py-1.5" sentence={needEdit} testid="column-menu-lock" />{/if}
 								<MenuItem onclick={() => { close(); startRename(lane); }}><Pencil class="size-4" aria-hidden="true" />{t('common.rename')}</MenuItem>
 								<MenuItem onclick={() => { close(); toggleDone(lane); }}>
 									<Check class="size-4" aria-hidden="true" />{lane.isDone ? t('board.unsetDone') : t('board.setDone')}

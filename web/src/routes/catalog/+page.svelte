@@ -29,6 +29,7 @@
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { ImageCrop } from '#lib/components/ui/image-crop/index.js';
 	import { Message } from '#lib/components/ui/message/index.js';
+	import { LockNote } from '#lib/components/ui/lock-note/index.js';
 	import { MenuItem } from '#lib/components/ui/menu-item/index.js';
 	import { Segmented } from '#lib/components/ui/segmented/index.js';
 	import { actionSlots, type FileAction } from '#lib/deploy.js';
@@ -729,4 +730,9 @@
 		<EmptyState title="Noch keine Aufgaben. Lege mit „Neue Aufgabe“ die erste an." />
 	{/snippet}
 	{@render block('empty-state', 'Leerer Zustand', 'Ein Satz: was fehlt und was man tut.', '<EmptyState title="Noch keine Aufgaben. …" />', empties)}
+
+	{#snippet locks()}
+		<LockNote sentence="Dafür brauchst du Bearbeiten. Du hast Lesen. Kim verwaltet das Projekt." />
+	{/snippet}
+	{@render block('lock-note', 'Sperre mit Satz', 'Steht dort, wo etwas gesperrt ist: was fehlt und wer es ändern kann. Immer sichtbar, nie nur als Tooltip.', '<LockNote sentence={needSentence(project, "edit")} />', locks)}
 </main>

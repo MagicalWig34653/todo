@@ -6,6 +6,9 @@
 </script>
 
 <script lang="ts">
+	import { LockNote } from '#lib/components/ui/lock-note/index.js';
+	import { needSentence } from '#lib/lockSentences.js';
+	import { workspace } from '#lib/workspace.svelte.js';
 	import { onDestroy, onMount, tick, type Snippet } from 'svelte';
 	import { api } from '#lib/api.js';
 	import { t, type MessageKey } from '#lib/i18n/index.js';
@@ -100,6 +103,8 @@
 	let mainButton = $state<HTMLButtonElement | null>(null);
 	let sourceSettings = $state<HTMLDetailsElement | null>(null);
 
+	const project = $derived(workspace.projects.find((p) => p.id === target.projectID));
+	const lockSentence = $derived(project ? needSentence(project, 'edit') : t('deploy.variant.readOnly'));
 	const writeEnabled = $derived(canDeploy && isWritable(target));
 	const healthURLs = $derived(target.healthURLs ?? (target.healthURL ? [target.healthURL] : []));
 	const comparedMinutes = $derived(Math.floor(Math.max(0, clock - comparedAt) / 60000));
@@ -871,11 +876,11 @@
 						</li>
 					{/each}
 				</ul>
-				{#if !canDeploy}<p class="text-muted-foreground text-sm">{t('deploy.plans.needsDeploy')}</p>{/if}
+				{#if !canDeploy}<LockNote sentence={lockSentence} />{/if}
 			</Card>
 		{/if}
 		{#if !canEdit}
-			<p class="text-muted-foreground text-sm">{t('deploy.variant.readOnly')}</p>
+			<LockNote testid="deploy-lock" sentence={lockSentence} />
 		{/if}
 		{#if canEdit && loading}
 			<Card class="flex flex-wrap items-center gap-3" data-testid="deploy-compare-loading">

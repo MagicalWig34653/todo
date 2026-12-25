@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { LockNote } from '#lib/components/ui/lock-note/index.js';
+	import { isOwner } from '#lib/access.js';
 	import { onMount } from 'svelte';
 	import { api, type JobListItem, type JobState, type Pairing, type RunnerBinding, type RunnerDevice, type Task } from '#lib/api.js';
 	import { bindableDevices, bindingsForProject, canStopJob, validateBinding, validateRelease, SCOPE_MAX } from '#lib/agentsLogic.js';
@@ -286,9 +288,10 @@
 				<label class="flex flex-col gap-1 text-xs font-medium">{t('agents.bindProject')}
 					<Select bind:value={bindProject} data-testid="bind-project">
 						<option value="">–</option>
-						{#each workspace.projects as p (p.id)}<option value={p.id}>{p.name}</option>{/each}
+						{#each workspace.projects.filter(isOwner) as p (p.id)}<option value={p.id}>{p.name}</option>{/each}
 					</Select>
 				</label>
+				{#if workspace.projects.some((p) => !isOwner(p))}<LockNote class="sm:col-span-2" testid="binding-lock" sentence={t('lock.agentBinding')} />{/if}
 				<label class="flex flex-col gap-1 text-xs font-medium">{t('agents.bindKey')}
 					<Input bind:value={bindKey} placeholder="123e4567-e89b-12d3-a456-426614174000" autocomplete="off" aria-invalid={bindError === 'key'} data-testid="bind-key" />
 				</label>

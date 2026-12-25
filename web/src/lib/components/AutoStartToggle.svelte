@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { whoSentence } from '#lib/lockSentences.js';
 	import { onMount } from 'svelte';
 	import { api, type PlanningTask } from '#lib/api.js';
 	import { isOwner } from '#lib/access.js';
@@ -126,7 +127,7 @@
 		{#if !enabled && block}
 			<p data-testid="autostart-reason">{t(block)}</p>
 		{:else if !owner}
-			<p data-testid="autostart-reason">{t('autostart.block.owner')}</p>
+			<p data-testid="autostart-reason">{project ? whoSentence('lock.autoStart', project) : t('autostart.block.owner')}</p>
 		{:else}
 			<p>{t('autostart.toggle.hint')}</p>
 		{/if}

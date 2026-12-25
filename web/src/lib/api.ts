@@ -1203,7 +1203,9 @@ export interface ProjectStructure {
 export class ApiError extends Error {
 	constructor(
 		readonly status: number,
-		readonly reason?: string
+		readonly reason?: string,
+		/** Plain sentence of a refusal (403): what is missing, why, who can change it. */
+		readonly sentence?: string
 	) {
 		super(reason ?? `HTTP ${status}`);
 	}
@@ -1594,12 +1596,13 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 		}
 		if (!response.ok) {
 			let reason: string | undefined;
+			let sentence: string | undefined;
 			try {
-				reason = ((await response.json()) as { reason?: string }).reason;
+				({ reason, sentence } = (await response.json()) as { reason?: string; sentence?: string });
 			} catch {
 				/* body is not JSON */
 			}
-			throw new ApiError(response.status, reason);
+			throw new ApiError(response.status, reason, sentence);
 		}
 		if (response.status === 204) return undefined as T;
 		return (await response.json()) as T;

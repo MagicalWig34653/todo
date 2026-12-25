@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { needSentence } from '#lib/lockSentences.js';
 	import { tick, untrack } from 'svelte';
 	import { api, type Project } from '#lib/api.js';
 	import { can, roleOf } from '#lib/access.js';
@@ -60,7 +61,7 @@
 	{:else if view.draft}
 		<p class="text-muted-foreground text-sm">{t('pipeline.settings.intro')}</p>
 		{#if !canManage}
-			<p class="bg-muted/60 rounded-xl border p-3 text-sm" data-testid="pipeline-settings-readonly">{t('pipeline.settings.readonly')}</p>
+			<p class="bg-muted/60 rounded-xl border p-3 text-sm" data-testid="pipeline-settings-readonly">{needSentence(project, 'manage')}</p>
 		{/if}
 
 		<form bind:this={form} class="flex min-w-0 flex-col gap-5" novalidate onsubmit={(e) => { e.preventDefault(); void submit(); }}>

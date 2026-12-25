@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { LockNote } from '#lib/components/ui/lock-note/index.js';
 	import { Segmented } from '#lib/components/ui/segmented/index.js';
 	import { onMount, tick, untrack } from 'svelte';
 	import { api, type PlanningTask } from '#lib/api.js';
@@ -314,6 +315,7 @@
 {/snippet}
 
 <section class="flex flex-col gap-3" data-testid="calendar-view">
+	{#if workspace.projects.some((p) => !can(roleOf(p), 'editTask'))}<LockNote testid="calendar-lock" sentence={t('lock.calendar')} />{/if}
 	<!-- Display "Kalender" of "Aufgaben" (UX step 3): the page brings the heading. -->
 	<Explainer text={t('calendar.hint')} />
 

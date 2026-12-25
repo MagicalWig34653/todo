@@ -234,7 +234,7 @@ test('a person without the manage right only sees the values; the server refuses
 	expect((await patch(owner, readOnlyID, { revision: current.revision, steps: { validation: false }, roles: { reviewer: { model: 'haiku', effort: 'low' } }, maxFixRounds: 2 })).status()).toBeLessThan(300);
 	await guest.setViewportSize({ width: 1280, height: 900 });
 	await open(guest, readOnlyID);
-	await expect(dialog(guest).getByTestId('pipeline-settings-readonly')).toContainText('Verwaltungsrecht');
+	await expect(dialog(guest).getByTestId('pipeline-settings-readonly')).toContainText('Dafür brauchst du Verwalten.');
 	await expect(save(guest)).toHaveCount(0);
 	await expect(stepBox(guest, 'Validierung')).not.toBeChecked();
 	await expect(stepBox(guest, 'Validierung')).toBeDisabled();

@@ -942,7 +942,7 @@ test('capture the Deploy states at phone and desktop sizes in both themes', asyn
 			await reader.emulateMedia({ colorScheme: mode, reducedMotion: 'reduce' });
 			await reader.setViewportSize(viewport);
 			await reader.goto(route);
-			await expect(reader.getByTestId('deploy-tab')).toContainText('Zum Vergleichen brauchst du das Recht „Bearbeiten“.');
+			await expect(reader.getByTestId('deploy-tab')).toContainText('Dafür brauchst du Bearbeiten.');
 			await expect(reader.locator('html')).toHaveCSS('color-scheme', mode);
 			await reader.screenshot({ path: join(directory!, `ohne-bearbeitungsrecht-${width}-${mode}.png`), fullPage: true, animations: 'disabled' });
 

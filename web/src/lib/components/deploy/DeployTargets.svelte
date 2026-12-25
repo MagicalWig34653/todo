@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { needSentence } from '#lib/lockSentences.js';
 	import { tick, untrack } from 'svelte';
 	import { api, type Project } from '#lib/api.js';
 	import { can, roleOf } from '#lib/access.js';
@@ -349,7 +350,7 @@
 		<p class="text-muted-foreground text-sm">{t('deploy.intro')}</p>
 		<p class="text-muted-foreground text-xs">{t('deploy.agentsNote')}</p>
 		{#if !canManage}
-			<p class="surface-well rounded-2xl p-3 text-sm" data-testid="deploy-readonly">{t('deploy.readonly')} {t('deploy.deployRight')}</p>
+			<p class="surface-well rounded-2xl p-3 text-sm" data-testid="deploy-readonly">{needSentence(project, 'manage')} {t('deploy.deployRight')}</p>
 		{/if}
 
 		{#if targets.length === 0}

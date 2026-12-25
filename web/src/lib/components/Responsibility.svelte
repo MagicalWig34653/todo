@@ -1,4 +1,7 @@
 <script lang="ts">
+	import { LockNote } from '#lib/components/ui/lock-note/index.js';
+	import { whoSentence } from '#lib/lockSentences.js';
+	import { can } from '#lib/access.js';
 	import { roleOf } from '#lib/access.js';
 	import { api } from '#lib/api.js';
 	import { directory } from '#lib/assignees.svelte.js';
@@ -95,6 +98,7 @@
 		{#if name}
 			<span class={['min-w-0 [overflow-wrap:anywhere]', others ? 'font-medium' : 'text-muted-foreground']} data-testid="handover-line">{t(others ? 'assign.decides' : 'assign.for', { name })}</span>
 		{/if}
+		{#if name && !allowed && project && !can(role, 'addTask')}<LockNote class="basis-full" testid="handover-lock" sentence={whoSentence('lock.handover', project)} />{/if}
 		{#if allowed}
 			<Button type="button" variant="ghost" size="sm" class={[kind !== 'question' && 'text-ui-accent-ink', '-mx-2 h-auto min-h-8 max-w-full px-2 py-1 text-left text-xs whitespace-normal'].filter(Boolean).join(' ')} aria-expanded={open} onclick={toggle}>{t('assign.handover')}</Button>
 			{#if open}

@@ -187,7 +187,6 @@ export const deDeploy = {
 	'deploy.loadFailed': 'Deploy-Ziele konnten nicht geladen werden.',
 	'deploy.empty': 'Noch keine Deploy-Ziele.',
 	'deploy.add': 'Ziel hinzufügen',
-	'deploy.readonly': 'Ziele anlegen und ändern dürfen nur Personen mit der Rolle „Verwalten“.',
 	'deploy.deployRight': 'Hochladen, Freigeben, Holen und Löschen dürfen Personen mit der Rolle „Bearbeiten“ oder höher.',
 	'deploy.timeNote': 'Der Server erlaubt keine Änderungszeit (chtimes): Die Dateien tragen die Zeit des Hochladens. Das Hochladen selbst funktioniert, Todolino erkennt Änderungen auf dem Server am gespeicherten Stand.',
 	'deploy.saved': 'Ziel gespeichert.',
