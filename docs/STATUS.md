@@ -20,6 +20,12 @@
 - Geprüft: svelte-check 0 Fehler, vitest 2586/2586. `web/e2e/hig-blockers.spec.ts`: Graph-Test rot gegen die unveränderte PWA (Lauf 51708642048).
 - Offen: grüne Browserläufe und Bilder vor dem Zusammenführen; seitlicher Überlauf bei 200 % (Test nennt die Verursacher); Prüfung am echten Handy; iOS-UI-Läufe 51709694422 (vorher) und 51709741892 (nachher); Frage zu echtem Kontolöschen (heute nur Sperren und Anonymisieren).
 
+## 25.12.2026: Alte Reiter durch den Schieber ersetzt (Karte `7A066404`, f-ba27e8f0; Branch `brain/overview-tabs-7a066404-1225` auf PR #356, nur PWA, kein Deploy, kein TestFlight)
+
+- Überblick (vier Reiter, „Agent-Briefing“, „Kanban/Liste“), Reiter der Karte und Abschnitte unter „Aufgaben“ sind `ui/segmented`; `ui/tabs` entfernt; doppelte Zahlen weg.
+- Nachweis: `web/tests/segmented-thumb.test.ts`, `web/e2e/overview-tabs.spec.ts`.
+- Offen: Linos Antwort, ob „Kanban/Liste“ neben „Board · Liste“ bleiben soll; iPhone-App ist eine eigene Karte.
+
 ## 24.12.2026: Deploy-Vergleich nach Ordnern (Karte `95F4A4B2`, f-f0875139; Branch `brain/deploy-folders-95f4a4b2`, kein Deploy)
 
 - Ordnerzeilen mit Schieber in der Deploy-Ansicht; Server: Durchgänge ab 500 Dateien, leere Ordner werden entfernt (Vertrag `contracts/deploy.yaml` 1.26.0).
