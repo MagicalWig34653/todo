@@ -28,3 +28,15 @@ it('draws every check box and choice dot with the catalog', () => {
 		.filter((f) => /<input\b[^>]*?type="(checkbox|radio)"/s.test(read(f)));
 	expect(own).toEqual([]);
 });
+
+/* The card: loading shows a placeholder in the shape of the content, never a bare text (GESTALTUNG.md, "Laden"). */
+it('never shows a loading sentence on its own', () => {
+	const bare = /<(p|span)\b(?![^>]*\bsr-only\b)[^<]*>\s*(\{notice\.text \? '' : )?\{?t\('[\w.]*[lL]oading'\)\}\s*<\/\1>/;
+	expect(files('lib/components/', /\.svelte$/).filter((f) => bare.test(read(f)))).toEqual([]);
+});
+
+// The phone call covers the whole screen and has its own dark look.
+it('draws boxes as modules or wells, not as flat cards', () => {
+	const flat = /\bbg-card\b|\bshadow-card\b/;
+	expect(files('lib/components/', /\.svelte$/).filter((f) => !/\/(ui|PhoneCallView)\b/.test(f) && flat.test(read(f)))).toEqual([]);
+});

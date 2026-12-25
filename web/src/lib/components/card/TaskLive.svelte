@@ -1,4 +1,5 @@
 <script lang="ts">
+	import LoadingPlaceholder from '#lib/components/LoadingPlaceholder.svelte';
 	import { onDestroy, onMount, untrack } from 'svelte';
 	import Footprints from '@lucide/svelte/icons/footprints';
 	import Gauge from '@lucide/svelte/icons/gauge';
@@ -138,7 +139,7 @@
 			<Button size="sm" variant="outline" data-testid="live-retry" onclick={() => void load()}>{t('live.retry')}</Button>
 		</div>
 	{:else if !loaded}
-		<p class="text-muted-foreground min-h-16 text-xs">{t('live.loading')}</p>
+		<LoadingPlaceholder label={t('live.loading')} testid="task-live-loading" blocks={['col-span-2 h-16']} />
 	{:else if empty}
 		<div class="flex flex-col gap-0.5">
 			<p class="text-sm" data-testid="live-empty">{t('live.empty')}</p>

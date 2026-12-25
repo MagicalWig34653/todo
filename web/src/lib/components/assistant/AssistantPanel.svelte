@@ -1,4 +1,5 @@
 <script lang="ts">
+	import LoadingPlaceholder from '#lib/components/LoadingPlaceholder.svelte';
 	import { onMount, tick } from 'svelte';
 	import { api, type AssistantChatStatus, type AssistantConversationSummary } from '#lib/api.js';
 	import { cardDetail } from '#lib/cardDetail.svelte.js';
@@ -218,7 +219,7 @@
 			<Button variant="outline" size="sm" onclick={loadStatus}>{t('assistantChat.reload')}</Button>
 		</div>
 	{:else if !status || !started}
-		<p class="text-muted-foreground p-4 text-sm" role="status">{t('assistantChat.loading')}</p>
+		<LoadingPlaceholder label={t('assistantChat.loading')} testid="assistant-panel-loading" blocks={['col-span-2 h-10']} />
 	{:else if view === 'blocked'}
 		<AssistantBlocked {status} onprojectchat={toProjectChat} />
 	{:else if mode === 'history'}

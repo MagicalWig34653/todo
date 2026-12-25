@@ -611,7 +611,7 @@
 
 	{#if seats.loading && !seats.data}
 		<div role="status" data-testid="pipeline-loading">
-			<p class="text-muted-foreground mb-2 text-sm">{t('pipelineOverview.loading')}</p>
+			<p class="sr-only">{t('pipelineOverview.loading')}</p>
 			<div class="skeleton-summary" aria-hidden="true">{#each Array(5) as _}<div></div>{/each}</div>
 			<div class="skeleton-track" aria-hidden="true">{#each Array(5) as _}<div></div>{/each}</div>
 		</div>

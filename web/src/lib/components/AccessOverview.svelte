@@ -1,4 +1,5 @@
 <script lang="ts">
+	import LoadingPlaceholder from '#lib/components/LoadingPlaceholder.svelte';
 	import { api, type OAuthGrant, type Passkey, type RunnerDevice, type SessionInfo } from '#lib/api.js';
 	import { loadManagedGrants, sharedByMe } from '#lib/accessOverview.js';
 	import { sharedWithMe, roleOf } from '#lib/access.js';
@@ -82,7 +83,7 @@
 
 	<div class="surface-module flex flex-col gap-2 rounded-2xl p-4 sm:p-5" data-testid="access-shared-by-me">
 		<h3 class="label-mono">{t('access.sharedByMe')}</h3>
-		{#if !grantsLoaded}<p class="text-muted-foreground text-sm">{t('access.sharedByMe.loading')}</p>
+		{#if !grantsLoaded}<LoadingPlaceholder label={t('access.sharedByMe.loading')} testid="access-overview-loading" blocks={['col-span-2 h-10']} />
 		{:else if outgoing.length === 0}<p class="text-muted-foreground text-sm">{t('access.sharedByMe.empty')}</p>{/if}
 		<ul class="flex flex-col gap-1.5">
 			{#each outgoing as o (o.project.id)}

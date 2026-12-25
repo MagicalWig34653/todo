@@ -261,7 +261,7 @@
 	</div>
 
 	{#if mode !== 'none'}
-		<div class="bg-card my-1 mr-1 flex min-w-0 flex-col gap-2 rounded-lg border p-2 shadow-card" style:margin-left="{Math.min(depth * 14 + 18, 30)}px">
+		<div class="surface-module my-1 mr-1 flex min-w-0 flex-col gap-2 rounded-2xl p-2" style:margin-left="{Math.min(depth * 14 + 18, 30)}px">
 			{#if mode === 'rename' || mode === 'sub'}
 				<form
 					class="flex min-w-0 flex-col gap-2"
