@@ -87,10 +87,7 @@
 	<ReviewVariants {taskID} {variants} {busy} {choosing} {locked} readonly={!!lock} onchoose={(id) => decide('accept', id)} />
 {/if}
 {#if lock}
-	{#if variants.length === 0}
-		<Button type="button" class={['min-w-40 self-end max-sm:w-full max-sm:self-stretch', LOCKED_BUTTON]} size="lg" disabled aria-describedby="{uid}-denied" data-testid="review-accept">{t('cc.review.accept')}</Button>
-	{/if}
-	<div id="{uid}-denied"><LockNote testid="review-lock" sentence={lock} /></div>
+	<LockNote testid="review-lock" sentence={lock} />
 {:else}
 <form
 	class="flex min-w-0 flex-col gap-1.5"

@@ -5,7 +5,6 @@
 	import { decideLock } from '#lib/lockSentences.js';
 	import { workspace } from '#lib/workspace.svelte.js';
 	import { LockNote } from '#lib/components/ui/lock-note/index.js';
-	import { LOCKED_BUTTON } from '#lib/reviewNoteLock.js';
 	import { validateAnswer } from '#lib/commandCenter.js';
 	import { t } from '#lib/i18n/index.js';
 	import { attemptAnswer } from '#lib/notice.svelte.js';
@@ -86,9 +85,6 @@
 		<Choices {size} items={options.map((o, i) => ({ key: o, label: o, primary: i === 0 }))} onpick={(o) => send(o)} disabled={busy || !!lock} label={t('cc.question.pick')} testid="question-option" />
 	{/if}
 	{#if lock}
-		{#if options.length === 0}
-			<Button type="button" class={['min-w-40 self-end max-sm:w-full max-sm:self-stretch', LOCKED_BUTTON]} disabled data-testid="question-send">{t('cc.question.send')}</Button>
-		{/if}
 		<LockNote testid="question-lock" sentence={lock} />
 	{:else}
 		<form

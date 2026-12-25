@@ -80,10 +80,11 @@ test.beforeAll(async ({ browser }) => {
 	planTaskID = await task('Anmeldung zum Kuchenbuffet');
 	await api(owner, 'put', `/v1/tasks/${planTaskID}/plan`, { body: 'Ein kurzes Formular mit Name und Kuchen, danach eine Liste für das Team.' });
 	const ordered = await task('Getränke bestellen');
-	const version = ((await (await owner.request.get(`/v1/tasks/${ordered}`)).json()) as { version: number }).version;
+	const planning = (await (await owner.request.get(`/v1/planning/tasks/${ordered}`)).json()) as { task: { version: number } };
 	const noon = new Date();
 	noon.setHours(12, 0, 0, 0);
-	await api(owner, 'patch', `/v1/tasks/${ordered}/schedule`, { version, plannedAt: noon.toISOString(), plannedAllDay: true });
+	await api(owner, 'patch', `/v1/tasks/${ordered}/schedule`, { version: planning.task.version, plannedAt: noon.toISOString(), plannedAllDay: true });
+	await api(owner, 'post', `/v1/projects/${projectID}/deploy-targets`, { name: 'Webserver', stage: 'test', protocol: 'sftp', host: 'sftp.example.com', port: 22, basePath: 'site', username: 'deploy', password: 'invented-e2e-password' });
 	childID = ((await api(owner, 'post', '/v1/projects', { name: 'Flyer', parentID: projectID })) as { id: string }).id;
 	await api(owner, 'put', `/v1/projects/${childID}/grants`, { principalType: 'person', principalID: guestID, role: 'manage' });
 	const teamID = ((await api(owner, 'post', '/v1/teams', { name: 'Festausschuss' })) as { id: string }).id;
@@ -121,7 +122,7 @@ test('card: the lock says it at the card, also on a phone', async () => {
 
 test('review and question: nobody is offered a click the server would refuse', async () => {
 	await guest.goto(`/project/${projectID}/list?card=task:${reviewTaskID}`);
-	await expect(guest.getByTestId('review-accept')).toBeDisabled();
+	await expect(guest.getByTestId('review-accept')).toHaveCount(0);
 	await expect(guest.getByTestId('review-lock')).toHaveText(SENTENCE);
 	await expect(guest.getByTestId('review-note')).toHaveCount(0);
 	await expect(guest.getByTestId('handover-lock').first()).toHaveText('Weitergeben braucht Bearbeiten im Projekt. Lino verwaltet es.');
@@ -149,6 +150,8 @@ test('list and menus: the reason is readable without a tooltip', async () => {
 	await guest.getByTestId('task-menu').first().click();
 	await expect(guest.getByTestId('task-menu-readonly')).toHaveText(SENTENCE);
 	await guest.keyboard.press('Escape');
+	await api(owner, 'post', `/v1/projects/${projectID}/columns`, { name: 'Offen' });
+	await guest.reload();
 	await openView(guest, 'board');
 	await guest.getByTestId('task-menu').first().click();
 	await expect(guest.getByTestId('card-menu-lock')).toHaveText(SENTENCE);
@@ -187,7 +190,7 @@ test('team, calendar and deploy', async () => {
 	await expect(guest.getByTestId('calendar-lock')).toBeVisible();
 	await shots('calendar');
 	await guest.goto(`/project/${projectID}`);
-	await (await inProjectMenu(guest, 'deploy-targets-open')).click();
+	await openView(guest, 'deploy');
 	await expect(guest.getByTestId('deploy-lock')).toContainText('Lino');
 	await guest.getByTestId('deploy-lock').scrollIntoViewIfNeeded();
 	await shots('deploy');

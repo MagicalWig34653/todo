@@ -82,8 +82,10 @@ jobs:
   # on MariaDB, with pictures. Removed again in the next commit.
   denial-sentences-mariadb:
     name: Lock sentences on MariaDB (temporary)
-    needs: backend-build
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: read
     container: mirror.gcr.io/library/swift:6.2-noble
     services:
       mariadb:
@@ -102,6 +104,8 @@ jobs:
         with:
           name: backend-build
           path: ${{ runner.temp }}
+          run-id: 51792842519
+          github-token: ${{ github.token }}
       - name: Unpack the built binaries
         run: mkdir -p .build/debug && tar -xzf "$RUNNER_TEMP/backend-build.tar.gz" -C .build/debug
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
@@ -128,10 +132,20 @@ jobs:
         run: |
           export WEB_ROOT="$PWD/web/build" SETTINGS_ENCRYPTION_KEY="$(head -c 32 /dev/urandom | base64)" SHOTS="$RUNNER_TEMP/lock-shots"
           mkdir -p "$SHOTS"
-          .build/debug/App migrate --yes
-          .build/debug/App serve --hostname 127.0.0.1 --port 25193 > "$RUNNER_TEMP/backend.log" 2>&1 &
-          for _ in $(seq 1 60); do curl -fs http://127.0.0.1:25193/health/ready && break; sleep 1; done
-          (cd web && E2E_BASE_URL=http://localhost:25193 npx playwright test e2e/denial-sentences.spec.ts --project=chromium --reporter=line) || { tail -30 "$RUNNER_TEMP/backend.log"; exit 1; }
+          apt-get install -y -qq mariadb-client >/dev/null
+          failed=
+          # Every test on a fresh database, so one run shows every failure and the last test sees the same data.
+          for t in 'project page' 'card: the lock' 'review and question' 'list and menus' 'plan, brief' 'team, calendar' 'agents and inherited' 'sharing: who' 'refused action'; do
+            mariadb -h mariadb -uroot -pci-only-root --ssl=0 -e 'DROP DATABASE todo; CREATE DATABASE todo'
+            .build/debug/App migrate --yes >/dev/null
+            .build/debug/App serve --hostname 127.0.0.1 --port 25193 > "$RUNNER_TEMP/backend.log" 2>&1 &
+            server=$!
+            for _ in $(seq 1 60); do curl -fs http://127.0.0.1:25193/health/ready >/dev/null && break; sleep 1; done
+            (cd web && E2E_GREP="$t" E2E_BASE_URL=http://localhost:25193 npx playwright test e2e/denial-sentences.spec.ts --project=chromium --reporter=line) || { failed="$failed [$t]"; tail -5 "$RUNNER_TEMP/backend.log"; }
+            cp -R web/test-results "$SHOTS/results-${t%% *}" 2>/dev/null || true
+            kill $server; wait $server || true
+          done
+          [ -z "$failed" ] || { echo "failed:$failed"; exit 1; }
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:

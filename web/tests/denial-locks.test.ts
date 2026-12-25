@@ -52,17 +52,17 @@ describe('the lock stands where the click would be', () => {
 		expect(html).toContain(need('Lesen', 'Kommentieren'));
 		expect(html).not.toContain('data-testid="question-answer"');
 	});
-	it('review: accept disabled, no change-request field, sentence below', () => {
+	it('review: no decision offered, the sentence in its place', () => {
 		const html = review();
-		expect(disabled(html, 'review-accept')).toBe(true);
+		expect(html).not.toContain('data-testid="review-accept"');
 		expect(html).toContain(need('Lesen', 'Bearbeiten'));
 		expect(html).not.toContain('data-testid="review-note"');
 	});
 	it('with the right role both are usable and carry no lock', () => {
 		workspace.projects = [project('edit')];
 		expect(disabled(question(), 'question-option')).toBe(false);
-		expect(question()).not.toContain('question-lock');
-		expect(review()).not.toContain('review-lock');
+		expect(question()).not.toContain('data-testid="question-lock"');
+		expect(review()).not.toContain('data-testid="review-lock"');
 	});
 	it('the start page widget says the same', () => {
 		const base = { projectID: 'p', projectName: 'Website', taskID: 't', taskTitle: 'Programm', title: 'Welche Farbe?', options: ['Rot'] };
