@@ -27,6 +27,12 @@
 - Offene Frage unter dem Titel mit gelbem Rahmen, „Niedrig“ grau. Entscheidung in `ENTSCHEIDUNGEN.md`.
 - Prüfungen: `priorityTag.test.ts` erst rot, dann grün; Vitest 2524/2524; neues `e2e/card-question-first.spec.ts` (5/5), `card-detail`, `card-window-acceptance`, `for-you` grün (Lauf 51521966913). `card-question-first.test.ts` rot gegen den Quellstand von `main`; der Browser-Spec lief lokal nicht rot (Warteschlange).
 
+## 25.12.2026: Klartext statt „Forbidden“ (Karte `5FB995A1`, f-298db39d; Branch `brain/plain-denials-5fb995a1-1225`; kein Deploy, kein TestFlight)
+
+- Jede Ablehnung nennt, was fehlt und wer es ändern kann: Server (`Sharing/Denial.swift`, additives `sentence`, MCP) und PWA (Baustein `lock-note` an den Sperren aus Konzept 4.1–4.9). Keine neuen Rechte.
+- Belege: `Tests/TodoKitTests/DenialSentenceTests.swift`, `MCPSharingToolsTests`, `web/tests/lock-sentences.test.ts`, `web/e2e/denial-sentences.spec.ts`.
+- Offen: Apple-App (kommt mit der neuen App-Oberfläche), „Zugriff anfragen“ (Karte 030F01C6).
+
 ## 23.12.2026: Deploy-Vergleich mit Schieber statt Auswahlfeld (Karte `767067B2`, f-1ba1c138; Branch `brain/deploy-slider-767067b2`, kein Deploy)
 
 - Je Datei ein Schieber mit Punktzeichen (`ui/segmented` + `ui/dot-glyph`), Belegung in `web/src/lib/deploy.ts` (`actionSlots`); alle bisherigen Aktionen und Rechte bleiben.

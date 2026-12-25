@@ -198,6 +198,14 @@ Gelesen wurden relevante Dokumentation und Quellstellen aus timetrack-backend un
 
 Erkenntnisse: Swift/Vapor/Fluent, MariaDB-Anbindung, Passkeys, Recovery, OAuth/MCP und Svelte/shadcn sind passende Referenzen. Rückfallpasswort dient Recovery; Freigaben sind zeitdatenbezogen. Ein globaler auth_lock ist vorhanden. Reale Swarm-/Mehrreplikatests und reale MCP-Client-Kompatibilität dürfen nicht aus der Referenz abgeleitet werden. Die Sichtung war kein vollständiges Audit und kein ausgeführter Funktionstest.
 
+## Klartext statt „Forbidden“ (25.12.2026, Karte 5FB995A1, Umsetzung 2 zum Konzept C10D41E1)
+
+- **Satz vom Server, additiv:** Eine Ablehnung (403) trägt zusätzlich `sentence`; Status und Code (`reason`) bleiben. MCP hängt den Satz als zweiten Text hinter den Code. Grund: bestehende Clients prüfen den Code.
+- **Zuständig ist die Eigentümerin bzw. der Eigentümer** (oder die Administration des Teams). Grund: Wer sonst verwaltet, soll eine eingeschränkte Person nicht erfahren müssen.
+- **Satz steht sichtbar an der Sperre** statt in einem Blatt zum Antippen (Baustein `LockNote`). Grund: am Handy gibt es keine Tooltips; ein Weg weniger.
+- **Ausgeschlossene Projekte** bleiben für Verbindungen „nicht gefunden“; nur lesbare, nicht freigegebene sagen das im Klartext.
+- **Kein „Zugriff anfragen“** hier (Karte 030F01C6), **Apple-App unverändert** (Konzept 4.8: mit der neuen App-Oberfläche).
+
 ## Konfiguration über die PWA (31.10.2026, ADR 0025)
 
 Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihenfolge: **Umgebungsvariable vor Einstellung der PWA vor Standard**; eine gesetzte Variable sperrt die Einstellung in der PWA. Geheimnisse werden AES-GCM-verschlüsselt in der Datenbank gehalten, Schlüssel nur als Docker-Secret/Env, nie ausgeliefert. DB-Verbindung, RP_ID/RP_ORIGIN, OAUTH_ISSUER, Bootstrap-Token und der Konfigurationsschlüssel bleiben nur per Umgebung. Details und Alternativen: docs/adr/0025-konfiguration-ueber-die-pwa.md.
