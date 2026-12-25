@@ -8,7 +8,7 @@ export const deAgentStart = {
 	'agentStart.rule.manage.help': 'Eigentümer und alle mit der Rolle Verwalten.',
 	'agentStart.rule.edit': 'Ab Bearbeiten',
 	'agentStart.rule.edit.help': 'Eigentümer und alle mit der Rolle Bearbeiten oder Verwalten.',
-	'agentStart.note': 'Gilt nur für dieses Projekt, nicht für Unterprojekte. Agenten laufen auf dem Mac der Person, die sie startet. Verliert jemand das Recht, enden seine offenen Läufe hier.',
+	'agentStart.note': 'Gilt nur für dieses Projekt, nicht für Unterprojekte. Agenten laufen auf dem Mac der Person, die sie startet. Verliert jemand das Recht, enden seine offenen Läufe hier; später verbindet er seinen Mac neu.',
 	'agentStart.saved': 'Gespeichert.',
 	'agentStart.onlyPerson': 'Agenten starten darf hier nur {owner}.',
 	'agentStart.onlyTeam': 'Agenten starten dürfen hier nur {owner}.',

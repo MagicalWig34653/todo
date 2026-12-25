@@ -48,6 +48,14 @@ final class AgentStartRightTests: XCTestCase {
         return try binding.requireID().uuidString
     }
 
+    /// Whoever loses the right loses an unused binding with it; this connects the Mac again, so the start check is reached.
+    private func rebound(_ e: Env, _ m: Member) async throws -> Member {
+        let stored = try await ProjectRunnerBinding.find(UUID(uuidString: m.binding), on: e.db)
+        if stored != nil { return m }
+        let owner = try XCTUnwrap(UUID(uuidString: m.id))
+        return Member(id: m.id, token: m.token, access: m.access, binding: try await bind(e, owner: owner))
+    }
+
     private func call(_ e: Env, _ name: String, _ args: [String: Any], _ access: String) async throws -> Called {
         let r = try await e.f.rpc("tools/call", ["name": name, "arguments": args], access: access)
         guard let result = r.body?["result"] as? [String: Any] else { return Called(isError: true, text: "\(r.body ?? [:])", json: [:]) }
@@ -77,15 +85,20 @@ final class AgentStartRightTests: XCTestCase {
 
     func testEveryLevelInRESTAndMCP() async throws {
         try await run { e in
-            let editor = try await self.member(e, "Editor", role: .edit)
-            let manager = try await self.member(e, "Manager", role: .manage)
-            let reader = try await self.member(e, "Reader", role: .read)
+            var members = [
+                "editor": try await self.member(e, "Editor", role: .edit),
+                "manager": try await self.member(e, "Manager", role: .manage),
+                "reader": try await self.member(e, "Reader", role: .read)
+            ]
             let levels: [(rule: String, manager: Bool, editor: Bool)] = [("owner", false, false), ("manage", true, false), ("edit", true, true)]
             for level in levels {
                 let set = try await self.setRule(e, level.rule)
                 XCTAssertEqual(set.status, .ok, "\(level.rule): \(set.body)")
                 XCTAssertEqual(set.body["agentStart"] as? String, level.rule)
-                for (name, m, may) in [("manager", manager, level.manager), ("editor", editor, level.editor), ("reader", reader, false)] {
+                for (name, may) in [("manager", level.manager), ("editor", level.editor), ("reader", false)] {
+                    let known = try XCTUnwrap(members[name])
+                    let m = try await self.rebound(e, known)
+                    members[name] = m
                     let label = "\(level.rule)/\(name)"
                     let rest = try await self.startREST(e, m)
                     XCTAssertEqual(rest.status, may ? .ok : .forbidden, "\(label) REST: \(rest.body)")
@@ -103,6 +116,7 @@ final class AgentStartRightTests: XCTestCase {
                     }
                 }
             }
+            let editor = try XCTUnwrap(members["editor"])
             let pipeline = try await self.startPipeline(e, editor)
             XCTAssertEqual(pipeline.status, .ok, "\(pipeline.body)")
         }
@@ -134,7 +148,7 @@ final class AgentStartRightTests: XCTestCase {
             XCTAssertEqual(mcp.text, "agent_start_not_allowed: \(expected)")
 
             _ = try await self.setRule(e, "manage")
-            let level = try await self.startREST(e, editor)
+            let level = try await self.startREST(e, self.rebound(e, editor))
             XCTAssertEqual(level.body["sentence"] as? String,
                 "Agenten starten darf man hier ab der Rolle „Verwalten“. Ändern kann das OAuth User im Projekt unter „Teilen“.")
         }

@@ -84,9 +84,10 @@ struct AgentService {
     }
 
     /// Called inside the transaction that changed the owner or the start right (after the change is stored). Runner
-    /// capabilities of anyone who may no longer start agents in the project end now: their open jobs are cancelled and their runs fenced (the repository slot stays
-    /// occupied until the runner confirms termination, like a human stop), and bindings nothing refers to are removed.
-    /// Bindings with history stay as inert rows: every later use re-checks the current owner.
+    /// capabilities of anyone who may no longer start agents in the project end now: their
+    /// open jobs are cancelled and their runs fenced (the repository slot stays occupied until the runner confirms termination,
+    /// like a human stop), and bindings nothing refers to are removed. Bindings with history stay as inert rows: every later
+    /// use re-checks the right.
     static func revokeRunnerAccess(projectID: UUID, on db: any Database) async throws {
         guard let project = try await Project.find(projectID, on: db) else { return }
         let bindings = try await ProjectRunnerBinding.query(on: db).filter(\.$projectID == projectID).all()
