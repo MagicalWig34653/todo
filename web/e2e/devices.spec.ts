@@ -1,4 +1,4 @@
-import { expect, test, type APIRequestContext, type Page } from './support/systemprotokolle';
+import { expect, test, type APIRequestContext, type Locator, type Page } from './support/systemprotokolle';
 import { mkdirSync } from 'node:fs';
 import { recordPageErrors } from './support/pageErrors';
 import { signedInPage } from './support/session';
@@ -7,7 +7,7 @@ import { waitForStableVisuals } from './support/visuals';
 // Card 6C6FC1E0 (contracts/devices.yaml): a Linux device is added with one command, gets its projects, is paused and removed.
 // The device side is played with plain requests. Real backend, fresh database, invented data:
 //   scripts/web-check.sh devices
-// E2E_DEVICE_SHOTS=<dir> writes the screenshots (390 and 1280 px, light and dark).
+// E2E_DEVICE_SHOTS=<dir> writes the screenshots (390, 820 and 1280 px, light and dark).
 test.describe.configure({ mode: 'serial' });
 test.use({ serviceWorkers: 'block' });
 
@@ -34,13 +34,14 @@ const beat = (running: string[] = []) =>
 	node('/v1/node/heartbeat', { version: '0.1.0', limits, chosen: limits, recipes: ['python-unittest', 'npm-build'], runningJobIDs: running, diskUsedBytes: 31 * 1024 ** 3, cores: 16, memoryGB: 64 });
 const claim = () => node('/v1/node/jobs/claim', { recipes: ['python-unittest', 'npm-build'] });
 
-async function shots(name: string) {
+async function shots(name: string, focus?: Locator) {
 	const before = page.viewportSize()!;
 	for (const mode of ['light', 'dark'] as const) {
 		await page.emulateMedia({ colorScheme: mode, reducedMotion: 'reduce' });
-		for (const width of [390, 1280]) {
+		for (const width of [390, 820, 1280]) {
 			await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
 			await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+			await focus?.evaluate((element) => element.scrollIntoView({ block: 'center' }));
 			await waitForStableVisuals(page);
 			if (SHOTS) {
 				mkdirSync(SHOTS, { recursive: true });
@@ -71,11 +72,31 @@ test.afterAll(async () => {
 
 const dialog = (name: 'device-add' | 'device-detail') => page.getByTestId(name);
 
+test('loading and a failed load are shown, retry works', async () => {
+	let release = () => {};
+	const held = new Promise<void>((resolve) => (release = resolve));
+	await page.route('**/v1/devices', async (route) => {
+		await held;
+		await route.fulfill({ status: 500, json: { error: true } });
+	});
+	await page.goto('/machines');
+	await expect(page.getByTestId('devices-loading')).toBeVisible();
+	await shots('geraete-laedt', page.getByTestId('devices'));
+	release();
+	const section = page.getByTestId('devices');
+	await expect(section).toContainText('Geräte konnten nicht geladen werden');
+	await shots('geraete-fehler', page.getByTestId('devices'));
+	await page.unroute('**/v1/devices');
+	await section.getByRole('button', { name: 'Erneut versuchen' }).click();
+	await expect(section).toContainText('Noch kein Gerät eingebunden.');
+	// The simulated failure is logged by the browser; it is not a page error of its own.
+	problems.length = 0;
+});
+
 test('a device is added with one command and its projects', async () => {
 	await page.goto('/machines');
 	await expect(page.getByTestId('devices')).toContainText('Noch kein Gerät eingebunden.');
-	await page.getByTestId('devices').scrollIntoViewIfNeeded();
-	await shots('geraete-leer');
+	await shots('geraete-leer', page.getByTestId('devices'));
 	await page.getByTestId('device-add-open').click();
 	const form = dialog('device-add');
 	await form.getByLabel('Name').fill('Server im Keller');
