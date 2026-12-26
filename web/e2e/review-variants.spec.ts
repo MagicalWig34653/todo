@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { signedInPage } from './support/session';
 import { waitForStableVisuals } from './support/visuals';
 import { chooseMode } from './support/project';
+import { bringUp, SENT, stackToast } from './support/stack';
 
 // Card 1D9C8B0C, stage 2 (PWA): review with variants, against the real backend. Needs a fresh backend database
 // (bootstrap happens here). Run on its own, one project at a time:
@@ -51,14 +52,14 @@ const status = async (taskID: string) => ((await (await page.request.get(`/v1/ta
 const review = async (m: Made) => ((await (await page.request.get('/v1/reviews?state=all&limit=200')).json()) as ReviewState[]).find((r) => r.id === m.reviewID)!;
 const contextReview = async (m: Made) => ((await (await page.request.get(`/v1/tasks/${m.taskID}/context`)).json()) as { review: ReviewState }).review;
 
-const rows = () => page.getByTestId('cc-reviews').getByTestId('review-row');
-const row = (m: Made) => rows().filter({ hasText: m.title });
+const row = (m: Made) => page.getByTestId('decision-card').filter({ hasText: m.title });
 const dialog = () => page.getByTestId('card-dialog');
 const choose = (scope: Locator, name: string) => scope.getByRole('button', { name });
-async function openReviews() {
+/** The stack of the project overview with this review on top. */
+async function openStack(m: Made) {
 	await page.goto(`/project/${projectID}/overview`);
-	await page.getByTestId('cc-section-reviews').click();
-	await expect(page.getByTestId('review-toolbar')).toBeVisible();
+	await page.getByTestId('cc-section-decide').click();
+	return bringUp(page, { hasText: m.title });
 }
 async function noOverflow(label: string) {
 	const w = await page.evaluate(() => ({ doc: document.documentElement.scrollWidth, inner: window.innerWidth }));
@@ -76,7 +77,7 @@ async function imagesLoaded(scope: Locator, count: number) {
 }
 /** Result images: Chromium gets the full set (light and dark), the other projects the two that show engine differences most. */
 const WANTED: Record<string, string[]> = {
-	chromium: ['01-ueberblick', '02-kartendetail', '03-nach-wahl-leiste', '04-sammelfreigabe', '05-mobil', '06-fokus-tastatur'],
+	chromium: ['01-ueberblick', '02-kartendetail', '03-nach-wahl-leiste', '05-mobil', '06-fokus-tastatur'],
 	webkit: ['01-ueberblick', '02-kartendetail'],
 	'mobile-safari': ['05-mobil']
 };
@@ -171,19 +172,17 @@ test('the server delivers the variants and the app shows A and B in the overview
 	expect(server.variants?.map((v) => v.id)).toEqual(['a', 'b']);
 	expect(server.chosenVariantID ?? null).toBeNull();
 
-	await openReviews();
-	const r = row(made.v1);
+	const r = await openStack(made.v1);
 	await expect(r.getByTestId('review-variant')).toHaveCount(2);
-	await expect(r.getByTestId('review-choice-badge')).toHaveText('Wahl nötig');
 	await expect(r.getByTestId('review-accept')).toHaveCount(0);
 	await expect(choose(r, 'Wählen: Variante A, Windkarte')).toBeVisible();
 	await expect(choose(r, 'Wählen: Variante B, Radarkarte')).toBeVisible();
 	await expect(choose(r, 'Wählen: Variante B, Radarkarte')).toHaveText('Wählen');
 	await expect(r.getByRole('heading', { name: /Variante B: Radarkarte/ })).toBeVisible();
 	await imagesLoaded(r, 2);
-	// The note field and "Änderungen anfordern" stay.
-	await expect(r.getByTestId('review-note')).toBeVisible();
+	// "Änderungen anfordern" stays; there is no plain "Freigeben".
 	await expect(r.getByRole('button', { name: 'Änderungen anfordern' })).toBeVisible();
+	await expect(r.getByTestId('decision-yes')).toHaveCount(0);
 	// The hint names the real undo window (one source: REVIEW_UNDO_MINUTES = server window of 5 minutes).
 	await expect(r.getByTestId('review-variants-hint')).toContainText('Danach bleiben 5 Minuten zum Rückgängigmachen.');
 	// Lazy images above the row grow the page while it loads: scroll twice so that the row stands right under the header.
@@ -194,7 +193,7 @@ test('the server delivers the variants and the app shows A and B in the overview
 	}
 	await shot('01-ueberblick');
 
-	await r.getByTestId('card-open').click();
+	await r.getByTestId('decision-open').click();
 	await expect(dialog()).toBeVisible();
 	const detail = dialog().getByTestId('card-decide');
 	await expect(detail.getByTestId('review-variant')).toHaveCount(2);
@@ -206,8 +205,7 @@ test('the server delivers the variants and the app shows A and B in the overview
 });
 
 test('no empty picture area: a variant without attachment is a compact card; a PDF variant is a small tile that opens the PDF (card BE8064D1)', async () => {
-	await openReviews();
-	const r = row(made.v2);
+	const r = await openStack(made.v2);
 	const cards = r.getByTestId('review-variant');
 	await expect(cards).toHaveCount(3);
 	// C has a PDF: a tile with the file name, never "Vorschau nicht verfügbar" without a way in.
@@ -245,12 +243,11 @@ test('card detail: text-only variants show no picture area; choosing one shows t
 		{ id: 'a', label: 'Anbieter A', description: 'Stündliche Werte, kostenlos bis 10 000 Abrufe am Tag.' },
 		{ id: 'b', label: 'Anbieter B', description: 'Minutengenaue Regenwerte, dafür kostenpflichtig.' }
 	]);
-	await openReviews();
-	const r = row(made.t1);
+	const r = await openStack(made.t1);
 	await expect(r.getByTestId('review-variant')).toHaveCount(2);
 	await expect(r.locator('[data-testid=review-variant] img, [data-testid=review-variant] svg')).toHaveCount(0);
 	await expect(r.getByTestId('review-variant-placeholder')).toHaveCount(0);
-	await r.getByTestId('card-open').click();
+	await r.getByTestId('decision-open').click();
 	const detail = dialog().getByTestId('card-decide');
 	await expect(detail.getByTestId('review-variant')).toHaveCount(2);
 	await expect(detail.getByTestId('review-variant-image')).toHaveCount(0);
@@ -273,8 +270,7 @@ test('card detail: a chosen PDF variant shows a compact tile with the file name 
 		variants: [{ id: 'a', label: 'Nur Text', description: 'Ohne Anhang.' }, { id: 'b', label: 'Als PDF', description: 'Anhang ohne Vorschau.', attachmentID: pdf }]
 	});
 	made.tc = { taskID: t.id, reviewID: rv.id, title: 'Skizze als PDF' };
-	await openReviews();
-	await row(made.tc).getByTestId('card-open').click();
+	await (await openStack(made.tc)).getByTestId('decision-open').click();
 	await choose(dialog().getByTestId('card-decide'), 'Wählen: Variante B, Als PDF').click();
 	const chosen = dialog().getByTestId('card-review-result').getByTestId('review-chosen');
 	await expect(chosen.getByTestId('review-chosen-open')).toBeVisible();
@@ -286,41 +282,31 @@ test('card detail: a chosen PDF variant shows a compact tile with the file name 
 	await page.keyboard.press('Escape');
 });
 
-test('one tap on "Wählen" accepts with that variant; the toast names the choice, the server keeps its undo window', async () => {
-	await openReviews();
-	const r = row(made.v1);
+test('one tap on "Wählen" takes that variant: it is sent after a moment, the server keeps its undo window', async () => {
+	const r = await openStack(made.v1);
 	await choose(r, 'Wählen: Variante B, Radarkarte').click();
-	// One click, no extra dialog: the row is gone, the review is accepted with the variant, the task is done.
+	// One click, no extra dialog: the card is gone, the toast names the choice, then the review is accepted and the task done.
 	await expect(row(made.v1)).toHaveCount(0);
-	const server = await review(made.v1);
-	expect(server.state).toBe('accepted');
-	expect(server.chosenVariantID).toBe('b');
+	await expect(stackToast(page)).toContainText('Radarkarte');
+	await expect.poll(async () => (await review(made.v1)).state, SENT).toBe('accepted');
+	expect((await review(made.v1)).chosenVariantID).toBe('b');
 	expect(await status(made.v1.taskID)).toBe('done');
-	const toast = page.getByTestId('review-undo-toast');
-	await expect(toast).toBeVisible();
-	await expect(toast.getByTestId('review-undo-message')).toHaveText('Variante B gewählt: Radarkarte');
-	// Card 4411DBA1: the banner is one line without countdown and closes after 30 s; the card window keeps the server's
-	// 5 minutes (checked below with the bar in the card detail).
-	await expect(toast.getByTestId('review-undo-time')).toHaveCount(0);
-	await expect(toast.getByTestId('review-undo')).toBeVisible();
 });
 
 test('undo puts the review back to pending with all variants; the choice is open again', async () => {
-	await page.getByTestId('review-undo-toast').getByTestId('review-undo').click();
-	await expect(page.getByTestId('review-undo-toast')).toHaveCount(0);
+	// Still the view of the test before: "Rückgängig" of the stack reaches the sent review.
+	await page.getByTestId('stack-undo').click();
 	await expect.poll(async () => (await review(made.v1)).state).toBe('pending');
 	const server = await review(made.v1);
 	expect(server.chosenVariantID ?? null).toBeNull();
 	expect(server.variants?.map((v) => v.id)).toEqual(['a', 'b']);
 	expect(await status(made.v1.taskID)).toBe('in_review');
-	await openReviews();
 	await expect(row(made.v1).getByTestId('review-variant')).toHaveCount(2);
 	await expect(choose(row(made.v1), 'Wählen: Variante B, Radarkarte')).toBeEnabled();
 });
 
 test('card detail: the choice shows bar, chosen variant and history (chat line and activity)', async () => {
-	await openReviews();
-	await row(made.v1).getByTestId('card-open').click();
+	await (await openStack(made.v1)).getByTestId('decision-open').click();
 	await expect(dialog()).toBeVisible();
 	await choose(dialog().getByTestId('card-decide'), 'Wählen: Variante B, Radarkarte').click();
 	const result = dialog().getByTestId('card-review-result');
@@ -358,9 +344,9 @@ test('card detail: the choice shows bar, chosen variant and history (chat line a
 // The arrow keys are independent of that setting.
 const tabKey = () => (test.info().project.use.browserName === 'webkit' || test.info().project.name.includes('safari') ? 'Alt+Tab' : 'Tab');
 const focusedName = () => page.evaluate(() => document.activeElement?.getAttribute('aria-label') ?? '');
-/** Tab from the filter bar until the first "Wählen" button of the group is focused. */
+/** Tab from the top of the stack until the first "Wählen" button of the group is focused. */
 async function tabInto(firstName: string) {
-	await page.getByTestId('review-filter-all').focus();
+	await page.getByTestId('decision-title').focus();
 	let seen = '';
 	for (let i = 0; i < 200 && seen !== firstName; i++) {
 		await page.keyboard.press(tabKey());
@@ -371,8 +357,7 @@ async function tabInto(firstName: string) {
 
 test('keyboard: the variants of a review are one group with one tab stop; ArrowRight moves to the second, Enter chooses it', async () => {
 	await makeReview('k2', 'Tastatur zwei Varianten', [{ id: 'a', label: 'Links' }, { id: 'b', label: 'Rechts' }]);
-	await openReviews();
-	const r = row(made.k2);
+	const r = await openStack(made.k2);
 	const group = r.getByRole('group', { name: 'Wähle eine Variante' });
 	await expect(group).toBeVisible();
 	// Roving tab index: exactly one "Wählen" button of the group is a tab stop.
@@ -382,15 +367,14 @@ test('keyboard: the variants of a review are one group with one tab stop; ArrowR
 	await page.keyboard.press('ArrowRight');
 	await expect(choose(r, 'Wählen: Variante B, Rechts')).toBeFocused();
 	await page.keyboard.press('Enter');
-	await expect.poll(async () => (await review(made.k2)).state).toBe('accepted');
+	await expect.poll(async () => (await review(made.k2)).state, SENT).toBe('accepted');
 	expect((await review(made.k2)).chosenVariantID).toBe('b');
-	await expect(page.getByTestId('review-undo-toast').getByTestId('review-undo-message')).toHaveText('Variante B gewählt: Rechts');
+	await expect(row(made.k2)).toHaveCount(0);
 });
 
 test('keyboard: three variants, ArrowRight twice and ArrowLeft once choose the middle one; Tab leaves the group; Shift+Tab returns to the last one', async () => {
 	await makeReview('k3', 'Tastatur drei Varianten', [{ id: 'a', label: 'Eins' }, { id: 'b', label: 'Zwei' }, { id: 'c', label: 'Drei' }]);
-	await openReviews();
-	const r = row(made.k3);
+	const r = await openStack(made.k3);
 	await tabInto('Wählen: Variante A, Eins');
 	await page.keyboard.press('ArrowRight');
 	await page.keyboard.press('ArrowRight');
@@ -410,26 +394,26 @@ test('keyboard: three variants, ArrowRight twice and ArrowLeft once choose the m
 	const ring = await choose(r, 'Wählen: Variante B, Zwei').evaluate((el) => { const s = getComputedStyle(el); return `${s.outlineStyle}|${s.boxShadow}`; });
 	expect(ring).not.toBe('none|none');
 	await shot('06-fokus-tastatur');
-	// Only one tab stop per group: Tab leaves it (the note field is next), Shift+Tab returns to the last focused variant, not to A.
+	// Only one tab stop per group: Tab leaves it, Shift+Tab returns to the last focused variant, not to A.
 	await page.keyboard.press(tabKey());
 	expect(await focusedName()).not.toMatch(/^Wählen: Variante/);
-	await expect(r.getByTestId('review-note')).toBeFocused();
 	await page.keyboard.press(`Shift+${tabKey()}`);
 	await expect(choose(r, 'Wählen: Variante B, Zwei')).toBeFocused();
 	// No focus loss after a re-render: a new review arrives through the live refresh while the focus sits on the variant.
 	await makeReview('k4', 'Neu während der Wahl', null, 'Neues Review ohne Varianten.');
-	await expect(row(made.k4)).toBeVisible({ timeout: 15_000 });
+	// The newer card does not slide under the focus; the stack offers it instead.
+	await expect(page.getByTestId('stack-newer')).toBeVisible({ timeout: 15_000 });
+	await expect(row(made.k4)).toHaveCount(0);
 	await expect(choose(r, 'Wählen: Variante B, Zwei')).toBeFocused();
 	await page.keyboard.press('Enter');
-	await expect.poll(async () => (await review(made.k3)).state).toBe('accepted');
+	await expect.poll(async () => (await review(made.k3)).state, SENT).toBe('accepted');
 	expect((await review(made.k3)).chosenVariantID).toBe('b');
 	// k4 was only there to trigger the re-render.
 	await post(`/v1/tasks/${made.k4.taskID}/review/decision`, { decision: 'accept' });
 });
 
 test('keyboard: Tab (Option+Tab in Safari) reaches "Wählen" with one stop per group; Enter and Space choose without further dialog', async () => {
-	await openReviews();
-	const r = row(made.v2);
+	const r = await openStack(made.v2);
 	await tabInto('Wählen: Variante A, Ampel');
 	// One tab stop per group: the next Tab does not go to variant B.
 	await page.keyboard.press(tabKey());
@@ -439,25 +423,23 @@ test('keyboard: Tab (Option+Tab in Safari) reaches "Wählen" with one stop per g
 	await page.keyboard.press('ArrowRight');
 	await expect(choose(r, 'Wählen: Variante B, Blau-Orange')).toBeFocused();
 	await page.keyboard.press('Enter');
-	await expect.poll(async () => (await review(made.v2)).state).toBe('accepted');
+	await expect.poll(async () => (await review(made.v2)).state, SENT).toBe('accepted');
 	expect((await review(made.v2)).chosenVariantID).toBe('b');
-	await expect(page.getByTestId('review-undo-toast').getByTestId('review-undo-message')).toHaveText('Variante B gewählt: Blau-Orange');
 
-	await openReviews();
-	await choose(row(made.v5), 'Wählen: Variante A, Links').focus();
+	await choose(await openStack(made.v5), 'Wählen: Variante A, Links').focus();
 	await page.keyboard.press('Space');
-	await expect.poll(async () => (await review(made.v5)).state).toBe('accepted');
+	await expect.poll(async () => (await review(made.v5)).state, SENT).toBe('accepted');
 	expect((await review(made.v5)).chosenVariantID).toBe('a');
 });
 
 test('"Änderungen anfordern" with a note works without a variant', async () => {
-	await openReviews();
-	const r = row(made.v6);
-	await r.getByRole('button', { name: 'Änderungen anfordern' }).click();
-	await expect(r.getByText('Bitte beschreibe, was geändert werden soll.')).toBeVisible();
-	await r.getByTestId('review-note').fill('Bitte beide Längen zeigen');
-	await r.getByRole('button', { name: 'Änderungen anfordern' }).click();
-	await expect.poll(async () => (await review(made.v6)).state).toBe('changes_requested');
+	const r = await openStack(made.v6);
+	await r.getByTestId('decision-changes').click();
+	// Without a note nothing can be sent.
+	await expect(r.getByTestId('decision-send')).toBeDisabled();
+	await r.getByTestId('decision-field').fill('Bitte beide Längen zeigen');
+	await r.getByTestId('decision-send').click();
+	await expect.poll(async () => (await review(made.v6)).state, SENT).toBe('changes_requested');
 	const server = await review(made.v6);
 	expect(server.chosenVariantID ?? null).toBeNull();
 	expect(server.decisionNote).toBe('Bitte beide Längen zeigen');
@@ -465,23 +447,19 @@ test('"Änderungen anfordern" with a note works without a variant', async () => 
 });
 
 test('a review without variants is unchanged: "Freigeben", no variant UI, no variant in the request', async () => {
-	await openReviews();
-	const r = row(made.plain);
+	const r = await openStack(made.plain);
 	await expect(r.getByTestId('review-variant')).toHaveCount(0);
-	await expect(r.getByTestId('review-choice-badge')).toHaveCount(0);
-	await expect(r.getByTestId('review-select')).toBeEnabled();
+
 	let body = '';
 	page.on('request', (q) => {
 		if (q.method() === 'POST' && q.url().includes(`/tasks/${made.plain.taskID}/review/decision`)) body = q.postData() ?? '';
 	});
-	await r.getByTestId('review-accept').click();
+	await r.getByTestId('decision-yes').click();
 	await expect(row(made.plain)).toHaveCount(0);
+	await expect.poll(async () => (await review(made.plain)).state, SENT).toBe('accepted');
 	expect(JSON.parse(body)).toEqual({ decision: 'accept' });
 	expect(await status(made.plain.taskID)).toBe('done');
-	const server = await review(made.plain);
-	expect(server.state).toBe('accepted');
-	expect(server.chosenVariantID ?? null).toBeNull();
-	await expect(page.getByTestId('review-undo-toast').getByTestId('review-undo-message')).toHaveText('Entscheidung gespeichert.');
+	expect((await review(made.plain)).chosenVariantID ?? null).toBeNull();
 });
 
 /** Colour contrast helpers (in the page, so that oklch/color-mix values resolve exactly as the browser paints them). */
@@ -559,13 +537,11 @@ test('dark scheme: texts, badge, variant cards, focus ring and the green choice 
 	test.skip(test.info().project.name !== 'chromium', 'colour measurements run once, in Chromium');
 	await page.emulateMedia({ colorScheme: 'dark' });
 	try {
-		await openReviews();
+		const r = await openStack(made.v3);
 		await expect(page.locator('html')).toHaveClass(/dark/);
-		const r = row(made.v3);
 		const card = r.getByTestId('review-variant').first();
 		await card.scrollIntoViewIfNeeded();
 		const text: [string, Locator][] = [
-			['badge "Wahl nötig"', r.getByTestId('review-choice-badge')],
 			['hint line', r.getByTestId('review-variants-hint')],
 			['variant tag "Variante A"', card.locator('[data-slot="badge"]')],
 			['variant label', card.getByRole('heading', { level: 4 })],
@@ -598,8 +574,7 @@ test('dark scheme: texts, badge, variant cards, focus ring and the green choice 
 
 		// After the choice: green bar, badge, chosen block (card detail).
 		await makeReview('dk', 'Dunkelmodus Wahl', [{ id: 'a', label: 'Hell', description: 'Heller Hintergrund.' }, { id: 'b', label: 'Dunkel', description: 'Dunkler Hintergrund.' }]);
-		await openReviews();
-		await row(made.dk).getByTestId('card-open').click();
+		await (await openStack(made.dk)).getByTestId('decision-open').click();
 		await choose(dialog().getByTestId('card-decide'), 'Wählen: Variante B, Dunkel').click();
 		const result = dialog().getByTestId('card-review-result');
 		const after: [string, Locator][] = [
@@ -628,40 +603,7 @@ test('dark scheme: texts, badge, variant cards, focus ring and the green choice 
 	}
 });
 
-test('bulk release: variant reviews are not selectable and say why; the normal ones are accepted, the variant ones stay pending', async () => {
-	await openReviews();
-	await expect(rows()).toHaveCount(4);
-	for (const k of ['v3', 'v4']) {
-		const box = row(made[k]).getByTestId('review-select');
-		await expect(box).toBeDisabled();
-		await expect(box).toHaveAccessibleName(`Review auswählen: ${made[k].title} (nicht sammelbar)`);
-	}
-	for (const k of ['n1', 'n2']) await expect(row(made[k]).getByTestId('review-select')).toBeEnabled();
-	await expect(page.getByTestId('review-bulk-variants-hint')).toContainText('2 Reviews mit Varianten brauchen eine Wahl.');
-	await expect(page.getByText('Alle auswählbaren auswählen')).toBeVisible();
-
-	await page.getByTestId('review-select-all').check();
-	await expect(page.getByTestId('review-bulk-count')).toHaveText('2 ausgewählt');
-	await expect(page.getByTestId('review-bulk-bar').getByTestId('review-bulk-variants-hint')).toContainText('2 Reviews mit Varianten brauchen eine Wahl.');
-	// Tall viewport so that the rows with variants and the bar are in one picture.
-	await page.setViewportSize({ width: 1280, height: 1900 });
-	await page.evaluate(() => window.scrollTo(0, 0));
-	await shot('04-sammelfreigabe');
-	await page.setViewportSize({ width: 1280, height: 900 });
-	await page.getByTestId('review-bulk-accept').click();
-	await expect(page.getByTestId('review-bulk-confirm')).toContainText('2 Reviews annehmen?');
-	await page.getByTestId('review-bulk-confirm-go').click();
-	await expect(page.getByTestId('review-bulk-result')).toHaveText(/2 Reviews angenommen\./);
-	for (const k of ['n1', 'n2']) {
-		expect((await review(made[k])).state).toBe('accepted');
-		expect(await status(made[k].taskID)).toBe('done');
-	}
-	for (const k of ['v3', 'v4']) {
-		expect((await review(made[k])).state).toBe('pending');
-		expect(await status(made[k].taskID)).toBe('in_review');
-		await expect(row(made[k])).toBeVisible();
-	}
-	// The server refuses accepting a variant review in a batch on its own: the UI shows that as a single failure reason.
+test('the batch endpoint still refuses to accept a review with variants on its own', async () => {
 	const direct = await post<{ results: { reviewID: string; result: string; reason?: string }[] }>('/v1/reviews/decisions', { decisions: [{ reviewID: made.v3.reviewID }], decision: 'accept' });
 	expect(direct.results[0]).toMatchObject({ result: 'invalid', reason: 'variant_required' });
 	expect((await review(made.v3)).state).toBe('pending');
@@ -669,8 +611,7 @@ test('bulk release: variant reviews are not selectable and say why; the normal o
 
 test('mobile (iPhone viewport): variants stand one below the other, tap targets >= 44 px, nothing overflows', async () => {
 	await page.setViewportSize({ width: 390, height: 844 });
-	await openReviews();
-	const r = row(made.v3);
+	const r = await openStack(made.v3);
 	await expect(r.getByTestId('review-variant')).toHaveCount(2);
 	const a = (await r.getByTestId('review-variant').nth(0).boundingBox())!;
 	const b = (await r.getByTestId('review-variant').nth(1).boundingBox())!;
@@ -686,8 +627,8 @@ test('mobile (iPhone viewport): variants stand one below the other, tap targets 
 	await r.getByTestId('review-variant').nth(0).scrollIntoViewIfNeeded();
 	await shot('05-mobil');
 	// One click/tap decides (the mobile-safari project emulates touch).
-	await choose(row(made.v4), 'Wählen: Variante B, Zwei B').click();
-	await expect.poll(async () => (await review(made.v4)).state).toBe('accepted');
+	await choose(await bringUp(page, { hasText: made.v4.title }), 'Wählen: Variante B, Zwei B').click();
+	await expect.poll(async () => (await review(made.v4)).state, SENT).toBe('accepted');
 	expect((await review(made.v4)).chosenVariantID).toBe('b');
 	await noOverflow('after choice');
 	await page.setViewportSize({ width: 1280, height: 900 });

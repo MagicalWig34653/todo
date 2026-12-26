@@ -6,6 +6,7 @@ import { devices, expect, test, type Page, type Locator } from './support/system
 import { installMocks, setMocks } from './support/fetchMock.js';
 import { signedInPage } from './support/session.js';
 import { waitForStableVisuals } from './support/visuals';
+import { bringUp } from './support/stack';
 
 // Card 0127E0DD (Lino 5.12.): some cards made the PWA on the phone far too wide, the page scrolled sideways. The card here
 // carries what real deploy and agent cards carry: long URLs, commit titles, file paths without spaces, code blocks with
@@ -283,7 +284,7 @@ for (const scheme of ['light', 'dark'] as const) {
 		await page.setViewportSize({ width: 375, height: 812 });
 		await page.emulateMedia({ colorScheme: scheme });
 		await page.goto('/for-you');
-		await expect(page.getByText(/Deploy fertig/).first()).toBeVisible();
+		await bringUp(page, { hasText: /Deploy fertig/ });
 		await shot('fuer-dich', scheme);
 		await expectNoSidewaysScroll('for you');
 		for (const [path, name] of [['/', 'home'], ['/now', 'now'], ['/activity', 'activity'], [`/search?q=${NOBREAK.slice(0, 30)}`, 'search']]) {
@@ -361,7 +362,7 @@ test('375 px: every text field has at least 16 px, so iOS does not zoom in and p
 		await expectNoZoomingFields(`card window ${tab}`);
 	}
 	await page.goto('/for-you');
-	await expect(page.getByText(/Deploy fertig/).first()).toBeVisible();
+	await bringUp(page, { hasText: /Deploy fertig/ });
 	await expectNoZoomingFields('for you');
 	await page.goto(`/project/${ids.project}`);
 	await expect(page.getByText(/Deploy-Notizen/).first()).toBeVisible();

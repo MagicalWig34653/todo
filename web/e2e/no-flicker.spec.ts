@@ -1,5 +1,7 @@
 import { expect, test, type Page } from './support/systemprotokolle';
 import { signedInPage } from './support/session';
+import { bringUp, SENT } from './support/stack';
+import { stackTexts } from './support/stack';
 
 // Card 82DC34E0 (Lino 5.12.): after accepting a review, answering a question or handing a question over, the entry went away,
 // came back for a moment and went away again. Slow server answers (as on a phone) make that visible. This spec answers every
@@ -44,7 +46,7 @@ async function startTrace(p: Page, text: string, also?: string) {
 		w.__rec = true;
 		let last: boolean | null = null;
 		const tick = () => {
-			const shown = [...document.querySelectorAll<HTMLElement>('[data-testid=for-me-card], [data-testid=needs-card], [data-testid=review], [data-testid=question]')].some(
+			const shown = [...document.querySelectorAll<HTMLElement>('[data-testid=decision-card]')].some(
 				(e) => !!e.textContent?.includes(text) && (!also || !!e.querySelector('[data-testid=handover-line]')?.textContent?.includes(also)) && !e.closest('[data-gone]') && e.getBoundingClientRect().height > 4 && e.checkVisibility()
 			);
 			if (shown !== last) w.__trace.push(shown);
@@ -103,84 +105,78 @@ test.afterAll(async () => {
 async function openMine() {
 	await anna.unrouteAll({ behavior: 'ignoreErrors' });
 	await anna.goto('/for-you');
-	await anna.getByTestId('for-you').getByRole('button', { name: 'Nur an mich' }).click();
-	await expect(anna.getByTestId('for-me')).toBeVisible();
+	await expect(anna.getByTestId('decision-card')).toBeVisible();
+}
+const card = (text: string) => anna.getByTestId('decision-card').filter({ hasText: text });
+/** This entry on top, then the slow network: leafing through the stack costs no requests. */
+async function onTop(text: string) {
+	await openMine();
+	await bringUp(anna, { hasText: text });
 	await slowNetwork(anna);
 }
-const card = (text: string) => anna.getByTestId('for-me').getByTestId('for-me-card').filter({ hasText: text });
 
-/** The entry leaves once and stays away: the trace is "shown, gone" and nothing after. */
+/** The entry leaves once and stays away: the trace is "shown, gone" and nothing after, also once it is sent (8 s after the tap). */
 async function expectGoneForGood(text: string) {
-	await sleep(7000);
+	await sleep(13_000);
 	const trace = await stopTrace(anna);
 	expect(trace, `on screen over time for "${text}" (true = shown)`).toEqual([true, false]);
 	await anna.unrouteAll({ behavior: 'ignoreErrors' });
 	await anna.reload();
-	await anna.getByTestId('for-you').getByRole('button', { name: 'Nur an mich' }).click();
-	await expect(anna.getByTestId('for-me')).toBeVisible();
-	await expect(card(text)).toHaveCount(0);
+	await expect(anna.getByTestId('decision-card')).toBeVisible();
+	expect((await stackTexts(anna)).join()).not.toContain(text);
 }
 
 test('accepting a review: the entry goes away once', async () => {
-	await openMine();
-	await expect(card('Startseite prüfen')).toBeVisible();
+	await onTop('Startseite prüfen');
 	await startTrace(anna, 'Startseite prüfen');
-	await card('Startseite prüfen').getByTestId('review-accept').click();
+	await card('Startseite prüfen').getByTestId('decision-yes').click();
 	await expectGoneForGood('Startseite prüfen');
 });
 
 test('answering a question: the entry goes away once', async () => {
-	await openMine();
-	await expect(card('Blau oder Grün?')).toBeVisible();
+	await onTop('Blau oder Grün?');
 	await startTrace(anna, 'Blau oder Grün?');
 	await card('Blau oder Grün?').getByRole('button', { name: 'Blau', exact: true }).click();
 	await expectGoneForGood('Blau oder Grün?');
 });
 
-test('handing a question over: the entry goes away once', async () => {
-	await openMine();
-	await expect(card('Montag oder Dienstag?')).toBeVisible();
-	await startTrace(anna, 'Montag oder Dienstag?');
-	const c = card('Montag oder Dienstag?');
-	await c.getByRole('button', { name: 'Jemand anderem geben', exact: true }).click();
-	await c.getByRole('combobox', { name: 'Wem geben?' }).selectOption({ label: 'Ben Flacker' });
-	await expectGoneForGood('Montag oder Dienstag?');
-});
-
-// "Für mich" with a background refresh (started by a change elsewhere) still loading the state from before the action.
+// A background refresh (started by a change elsewhere) still loading the state from before the action.
 async function refreshInFlightMine() {
-	const started = anna.waitForRequest((r) => r.method() === 'GET' && /\/v1\/(for-you|me\/for-me|questions)/.test(r.url()), { timeout: 15_000 });
+	const started = anna.waitForRequest((r) => r.method() === 'GET' && /\/v1\/decision-stack/.test(r.url()), { timeout: 15_000 });
 	await call(anna, 'post', '/v1/tasks', { projectID, title: `Woanders ${Date.now()}` });
 	await started;
 }
 
 test('answering a question while a refresh is loading: the entry goes away once', async () => {
-	await openMine();
-	await expect(card('Rot oder Gelb?')).toBeVisible();
+	await onTop('Rot oder Gelb?');
 	await refreshInFlightMine();
 	await startTrace(anna, 'Rot oder Gelb?');
 	await card('Rot oder Gelb?').getByRole('button', { name: 'Rot', exact: true }).click();
 	await expectGoneForGood('Rot oder Gelb?');
 });
 
-test('handing a question over while a refresh is loading: the entry goes away once', async () => {
-	await openMine();
-	await expect(card('Früh oder Spät?')).toBeVisible();
-	await refreshInFlightMine();
-	await startTrace(anna, 'Früh oder Spät?');
+// A handed-over question stays in the stack (it is still open); what must not flicker is the person it is for.
+test('handing a question over in the stack while a refresh is loading, the new person stays', async () => {
+	await onTop('Früh oder Spät?');
 	const c = card('Früh oder Spät?');
+	await expect(c.getByTestId('handover-line')).toContainText('Anna Flacker');
+	await refreshInFlightMine();
+	await startTrace(anna, 'Früh oder Spät?', 'Ben Flacker');
 	await c.getByRole('button', { name: 'Jemand anderem geben', exact: true }).click();
 	await c.getByRole('combobox', { name: 'Wem geben?' }).selectOption({ label: 'Ben Flacker' });
-	await expectGoneForGood('Früh oder Spät?');
+	await expect.soft(c.getByTestId('handover-line')).toContainText('Ben Flacker', { timeout: 1500 });
+	await sleep(9000);
+	expect(await stopTrace(anna), '"für Ben Flacker" on screen over time (true = shown)').toEqual([false, true]);
 });
 
 // Project overview: a background refresh (here started by a change elsewhere) is still loading the old state when the person
 // acts. Its answer must not bring the entry back, and the reload after the action must not be dropped.
-async function openOverview(section: 'reviews' | 'questions') {
+async function openOverview(text: string) {
 	await anna.unrouteAll({ behavior: 'ignoreErrors' });
 	await anna.goto(`/project/${projectID}/overview`);
 	await expect(anna.getByTestId('command-center')).toBeVisible();
-	await anna.getByTestId(`cc-section-${section}`).click();
+	await anna.getByTestId('cc-section-decide').click();
+	await bringUp(anna, { hasText: text });
 	await slowNetwork(anna, 2500);
 }
 /** A change made elsewhere: the live refresh starts a reload of `list` with the state from before the action. */
@@ -191,48 +187,43 @@ async function refreshInFlight(list: RegExp) {
 }
 
 /** The tab badge shows `n` within 1.5 s (no badge at 0); reads take 2.5 s, so only a counter that follows the list passes. */
-async function expectBadge(section: 'reviews' | 'questions', n: number) {
-	const badge = anna.getByTestId(`cc-count-${section}`);
+async function expectBadge(n: number) {
+	const badge = anna.getByTestId('cc-count-decide');
 	if (n === 0) await expect.soft(badge).toHaveCount(0, { timeout: 1500 });
 	else await expect.soft(badge).toHaveText(String(n), { timeout: 1500 });
 }
 
 test('overview: accepting a review while a refresh is loading, the entry goes away once', async () => {
-	await openOverview('reviews');
-	const row = anna.getByTestId('cc-reviews').getByTestId('review').filter({ hasText: 'Impressum prüfen' });
-	await expect(row).toBeVisible();
-	await refreshInFlight(/\/v1\/reviews/);
-	const n = Number(await anna.getByTestId('cc-count-reviews').textContent());
+	await openOverview('Impressum prüfen');
+	const row = card('Impressum prüfen');
+	await refreshInFlight(/\/v1\/decision-stack/);
+	const n = Number(await anna.getByTestId('cc-count-decide').textContent());
 	await startTrace(anna, 'Impressum prüfen');
-	await row.getByTestId('review-accept').click();
-	// The counters follow the list at once, not only after the slow reload (reads take 2.5 s here).
-	await expectBadge('reviews', n - 1);
-	// A tab without anything waiting shows no number.
-	if (n > 1) await expect.soft(anna.getByTestId('cc-count-reviews')).toHaveText(String(n - 1), { timeout: 500 });
-	else await expect.soft(anna.getByTestId('cc-count-reviews')).toHaveCount(0, { timeout: 500 });
-	await sleep(9000);
+	await row.getByTestId('decision-yes').click();
+	// The counter follows the stack at once, not only after the slow reload (reads take 2.5 s here).
+	await expectBadge(n - 1);
+	await sleep(13_000);
 	expect(await stopTrace(anna), 'on screen over time (true = shown)').toEqual([true, false]);
 });
 
 test('overview: answering a question while a refresh is loading, the entry goes away once', async () => {
-	await openOverview('questions');
-	const item = anna.getByTestId('cc-questions').getByTestId('settle-slot').filter({ hasText: 'Klein oder Groß?' });
-	await expect(item).toBeVisible();
-	await refreshInFlight(/\/v1\/questions/);
-	const n = Number(await anna.getByTestId('cc-count-questions').textContent());
+	await openOverview('Klein oder Groß?');
+	const item = card('Klein oder Groß?');
+	await refreshInFlight(/\/v1\/decision-stack/);
+	const n = Number(await anna.getByTestId('cc-count-decide').textContent());
 	await startTrace(anna, 'Klein oder Groß?');
 	await item.getByRole('button', { name: 'Klein', exact: true }).click();
-	await expectBadge('questions', n - 1);
-	await sleep(9000);
+	await expectBadge(n - 1);
+	await sleep(13_000);
 	expect(await stopTrace(anna), 'on screen over time (true = shown)').toEqual([true, false]);
 });
 
-// In the overview a handed-over question stays in the list (it is still open); what must not flicker is the person it is for.
+// In the overview a handed-over question stays in the stack (it is still open); what must not flicker is the person it is for.
 test('overview: handing a question over while a refresh is loading, the new person stays', async () => {
-	await openOverview('questions');
-	const item = anna.getByTestId('cc-questions').getByTestId('settle-slot').filter({ hasText: 'Hell oder Dunkel?' });
+	await openOverview('Hell oder Dunkel?');
+	const item = card('Hell oder Dunkel?');
 	await expect(item.getByTestId('handover-line')).toContainText('Anna Flacker');
-	await refreshInFlight(/\/v1\/questions/);
+	await refreshInFlight(/\/v1\/decision-stack/);
 	await startTrace(anna, 'Hell oder Dunkel?', 'Ben Flacker');
 	await item.getByRole('button', { name: 'Jemand anderem geben', exact: true }).click();
 	await item.getByRole('combobox', { name: 'Wem geben?' }).selectOption({ label: 'Ben Flacker' });

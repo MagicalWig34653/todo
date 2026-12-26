@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { expect, test, type Page } from './support/systemprotokolle';
 import { forgetPages } from './support/device';
 import { signedInPage } from './support/session';
+import { bringUp } from './support/stack';
 
 // Card 2ECC9F8C: no waiting and no jumping, with a lot of data and a slow server.
 //   - after the app start every main page is on screen within 100 ms also on its first call,
@@ -310,17 +311,18 @@ test('an answered question never comes back, also with a reload under way', asyn
 	await page.goto('/for-you');
 	await expect(page.getByTestId('needs-you')).toBeVisible({ timeout: 60_000 });
 	await quiet();
+	const card = await bringUp(page, { hasText: 'Soll Variante 1 gebaut werden?' });
 	delayMs = 2000;
-	const card = page.getByTestId('needs-card').filter({ hasText: 'Soll Variante 1 gebaut werden?' }).first();
 	// A change from elsewhere starts a reload of the list; the answer goes out while it is under way.
 	await post('/v1/tasks', { projectID: big, title: 'Änderung von anderswo' });
 	await page.waitForRequest((r) => r.url().includes('/v1/feed'), { timeout: 30_000 });
 	await card.getByRole('button', { name: 'Ja', exact: true }).click();
+	// The answer goes out 8 s after the tap; the window of observation covers it and the reload after it.
 	const seen = await page.evaluate(async () => {
-		const open = () => [...document.querySelectorAll<HTMLElement>('[data-testid="needs-card"]')].some((e) => e.textContent?.includes('Soll Variante 1 gebaut werden?') && e.getBoundingClientRect().height > 1 && !e.textContent.includes('Beantwortet'));
+		const open = () => [...document.querySelectorAll<HTMLElement>('[data-testid="decision-card"]')].some((e) => e.textContent?.includes('Soll Variante 1 gebaut werden?') && e.getBoundingClientRect().height > 1 && !e.textContent.includes('Beantwortet'));
 		let gone = false;
 		let returns = 0;
-		const end = performance.now() + 12_000;
+		const end = performance.now() + 20_000;
 		while (performance.now() < end) {
 			const now = open();
 			if (!now) gone = true;

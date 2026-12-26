@@ -1,6 +1,7 @@
 import { expect, test, type Page } from './support/systemprotokolle';
 import { signedInPage } from './support/session';
 import { barNames } from './support/areas';
+import { bringUp, SENT } from './support/stack';
 
 // Needs a fresh backend database (bootstrap happens here). Run on its own:
 //   npx playwright test e2e/for-you.spec.ts --project=chromium
@@ -16,7 +17,7 @@ test.afterAll(async () => {
 	await page?.context().close();
 });
 
-test('empty state, then needs-you card with options and a progress post; answering removes the card', async () => {
+test('empty state, then a stack card with yes and no and a progress post; answering removes the card', async () => {
 	await page.setViewportSize({ width: 1280, height: 800 });
 	await page.goto('/for-you');
 	await expect(page).toHaveURL(/\/for-you$/);
@@ -29,19 +30,19 @@ test('empty state, then needs-you card with options and a progress post; answeri
 	expect((await page.request.post(`/v1/tasks/${task.id}/questions`, { ...json, data: { prompt: 'Mobil zuerst?', options: ['Ja', 'Nein'], blocking: true } })).status()).toBe(201);
 
 	await page.goto('/for-you');
-	const card = page.getByTestId('needs-card').filter({ hasText: 'Mobil zuerst?' });
+	const card = page.getByTestId('decision-card').filter({ hasText: 'Mobil zuerst?' });
 	await expect(card).toBeVisible();
 	await expect(page.getByTestId('post-card').filter({ hasText: 'Halbzeit erreicht' })).toBeVisible();
-	// Device look (card 5ED46CE1): catalog module, the first answer is the dark main key, progress as ticks with its number.
+	// Device look (card 5ED46CE1): catalog module, "Ja" is the dark main key, progress as ticks with its number.
 	await expect(card).toHaveAttribute('data-slot', 'card');
-	await expect(card.getByRole('button', { name: 'Ja', exact: true })).not.toHaveClass(/surface-key/);
-	await expect(card.getByRole('button', { name: 'Nein', exact: true })).toHaveClass(/surface-key/);
+	await expect(card.getByTestId('decision-yes')).not.toHaveClass(/surface-key/);
+	await expect(card.getByTestId('decision-no')).toHaveClass(/surface-key/);
 	const progress = page.getByTestId('post-card').filter({ hasText: 'Halbzeit erreicht' });
 	await expect(progress.locator('[data-slot="ticks"]')).toHaveAttribute('aria-valuenow', '50');
 	await expect(progress).toContainText('50 %');
-	await card.getByRole('button', { name: 'Ja', exact: true }).click();
+	await card.getByTestId('decision-yes').click();
 	await expect(card).toHaveCount(0);
-	await expect(page.getByTestId('post-card').filter({ hasText: 'Frage beantwortet' })).toBeVisible();
+	await expect(page.getByTestId('post-card').filter({ hasText: 'Frage beantwortet' })).toBeVisible(SENT);
 
 	// Tapping a card opens the large detail window (UX step 2: the one window of the task, no second task window).
 	await page.getByTestId('post-card').filter({ hasText: 'Halbzeit erreicht' }).getByRole('button').first().click();
@@ -57,15 +58,15 @@ test('needs-you question with options also takes an own text answer (320 px, no 
 	const task = await (await page.request.post('/v1/tasks', { ...json, data: { projectID: project.id, title: 'Freitextaufgabe' } })).json();
 	expect((await page.request.post(`/v1/tasks/${task.id}/questions`, { ...json, data: { prompt: 'Welche Farbe?', options: ['Rot', 'Blau'] } })).status()).toBe(201);
 	await page.goto('/for-you');
-	const card = page.getByTestId('needs-card').filter({ hasText: 'Welche Farbe?' });
-	await expect(card).toBeVisible();
-	await expect(card.getByTestId('question-option')).toHaveCount(2);
-	await expect(card.getByTestId('question-send')).toBeDisabled();
+	const card = await bringUp(page, { hasText: 'Welche Farbe?' });
+	await expect(card.getByTestId('decision-option')).toHaveCount(2);
+	await card.getByTestId('decision-reply').click();
+	await expect(card.getByTestId('decision-send')).toBeDisabled();
 	expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-	await card.getByTestId('question-answer').fill('Grün, bitte');
-	await card.getByTestId('question-send').click();
+	await card.getByTestId('decision-field').fill('Grün, bitte');
+	await card.getByTestId('decision-send').click();
 	await expect(card).toHaveCount(0);
-	await expect(page.getByTestId('post-card').filter({ hasText: 'Grün, bitte' })).toBeVisible();
+	await expect(page.getByTestId('post-card').filter({ hasText: 'Grün, bitte' })).toBeVisible(SENT);
 });
 
 test('mobile: Für dich follows the overview in the tab bar', async () => {
@@ -77,9 +78,9 @@ test('mobile: Für dich follows the overview in the tab bar', async () => {
 	await expect(page.getByTestId('view-heading')).toHaveText('Für dich');
 });
 
-// Card 229A5A87: more open decisions than the feed shows. The newest ones are on top in "Alle" and "Meine", the oldest
-// are cut; a blocking question is flagged but not moved up. Pictures of both segments go to SHOTS_DIR if set.
-test('the newest questions and reviews are on top, also beyond the cap', async () => {
+// Card 229A5A87, in the decision stack (8D7100AF): the newest decisions are on top; a blocking question is flagged but
+// not moved up.
+test('the newest questions and reviews are on top of the stack', async () => {
 	await page.setViewportSize({ width: 1280, height: 900 });
 	const call = async (url: string, data: unknown) => {
 		const r = await page.request.post(url, { ...json, data });
@@ -97,35 +98,11 @@ test('the newest questions and reviews are on top, also beyond the cap', async (
 	await call(`/v1/tasks/${await card('Startseite')}/review`, { summary: 'Neue Startseite ist fertig zum Ansehen.', reviewerID: me });
 	await ask(shop, 'Neueste Frage: Abholung auch samstags?');
 
-	const newest = ['Neueste Frage', 'Neue Startseite ist fertig', 'ohne Kundenkonto', 'Ältere Frage 10'];
 	await page.goto('/for-you');
-	const segment = (name: 'Meine' | 'Alle') => page.getByTestId('needs-you').getByRole('button', { name, exact: true });
-	await segment('Alle').click();
-	const all = page.getByTestId('needs-card');
-	await expect(all).toHaveCount(10);
-	await shoot('alle');
-	for (const [i, text] of newest.entries()) await expect(all.nth(i)).toContainText(text);
-	await expect(all.filter({ hasText: 'Ältere Frage 1:' })).toHaveCount(0);
-	await expect(all.nth(2).getByTestId('need-blocking')).toHaveText('blockiert die Arbeit');
-	await expect(all.nth(0).getByTestId('need-blocking')).toHaveCount(0);
-
-	await segment('Meine').click();
-	const mine = page.getByTestId('for-me-card');
-	await expect(mine.first()).toBeVisible();
-	await shoot('meine');
-	for (const [i, text] of newest.entries()) await expect(mine.nth(i)).toContainText(text);
-});
-
-async function shoot(name: string) {
-	const dir = process.env.SHOTS_DIR;
-	if (!dir) return;
-	for (const [size, viewport] of [['desktop', { width: 1280, height: 900 }], ['phone', { width: 390, height: 844 }]] as const) {
-		await page.setViewportSize(viewport);
-		for (const scheme of ['light', 'dark'] as const) {
-			await page.emulateMedia({ colorScheme: scheme });
-			await page.screenshot({ path: `${dir}/${name}-${size}-${scheme}.png`, animations: 'disabled' });
-		}
+	const card = page.getByTestId('decision-stack').getByTestId('decision-card');
+	for (const text of ['Neueste Frage', 'Neue Startseite ist fertig', 'ohne Kundenkonto', 'Ältere Frage 10']) {
+		await expect(card.getByTestId('decision-title')).toContainText(text);
+		await expect(card.getByText('blockiert die Arbeit')).toHaveCount(text === 'ohne Kundenkonto' ? 1 : 0);
+		await card.getByTestId('decision-later').click();
 	}
-	await page.emulateMedia({ colorScheme: null });
-	await page.setViewportSize({ width: 1280, height: 900 });
-}
+});

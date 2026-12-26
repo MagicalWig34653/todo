@@ -1,5 +1,6 @@
 import { expect, test, type Page } from './support/systemprotokolle';
 import { signedInPage } from './support/session';
+import { bringUp, SENT } from './support/stack';
 
 // Card 2ECC9F8C: an answer counts from the tap on. While the server still works, no view offers the question again, and a
 // reload afterwards does not start from the old counter.
@@ -33,8 +34,7 @@ test('while the answer is on its way no other view offers the question, and a re
 	await page.getByTestId('area-home').click();
 	await expect(page.getByTestId('dashboard')).toBeVisible();
 	await page.getByTestId('area-forYou').click();
-	const card = page.getByTestId('needs-card').filter({ hasText: 'Flugfrage A?' });
-	await expect(card).toBeVisible();
+	const card = await bringUp(page, { hasText: 'Flugfrage A?' });
 
 	let release!: () => void;
 	const held = new Promise<void>((r) => (release = r));
@@ -42,7 +42,9 @@ test('while the answer is on its way no other view offers the question, and a re
 		await held;
 		await route.continue();
 	});
-	await card.getByRole('button', { name: 'Ja', exact: true }).click();
+	const sent = page.waitForRequest('**/v1/questions/*/answer', SENT);
+	await card.getByTestId('decision-yes').click();
+	await sent;
 	await expect(mark()).toHaveAttribute('data-count', '2');
 
 	await page.getByTestId('area-now').click();
@@ -123,7 +125,8 @@ test('a review accepted and a question answered after a reload are each counted 
 	await expect(secondMark()).toHaveAttribute('data-count', '5');
 	await slow();
 	await recordMarks();
-	await page.getByTestId('needs-card').filter({ hasText: 'Fluganstrich' }).getByTestId('review-accept').click();
+	await (await bringUp(page, { hasText: 'Fluganstrich' })).getByTestId('decision-yes').click();
+	// Leaving the view sends what still waits.
 	await page.getByTestId('area-now').click();
 	await page.waitForTimeout(9000);
 	expect(await serverCount()).toBe(4);
@@ -141,7 +144,9 @@ test('a review accepted and a question answered after a reload are each counted 
 	await expect(secondMark()).toHaveAttribute('data-count', '4');
 	await asked;
 	await recordMarks();
-	await page.getByTestId('needs-card').filter({ hasText: 'Flugfrage D?' }).getByRole('button', { name: 'Ja', exact: true }).click();
+	const answerSent = page.waitForResponse((r) => r.url().includes('/answer'), SENT);
+	await (await bringUp(page, { hasText: 'Flugfrage D?' })).getByTestId('decision-yes').click();
+	await answerSent;
 	await page.waitForTimeout(9000);
 	expect(await serverCount()).toBe(3);
 	expect(await marks()).toEqual([4, 3]);
@@ -164,7 +169,7 @@ test('"Antworten" opens a filled window, and the answer replaces the question at
 test('a refused answer says which answer to which question was not saved', async () => {
 	await page.goto('/for-you');
 	await page.route('**/v1/questions/*/answer', (route) => route.fulfill({ status: 500, contentType: 'application/json', body: '{"error":true,"reason":"x"}' }));
-	await page.getByTestId('needs-card').filter({ hasText: 'Flugfrage F?' }).getByRole('button', { name: 'Nein', exact: true }).click();
+	await (await bringUp(page, { hasText: 'Flugfrage F?' })).getByTestId('decision-no').click();
 	await expect(page.getByText(/Deine Antwort „Nein“ auf „Flugfrage F\?“ wurde nicht gespeichert/).first()).toBeVisible({ timeout: 15_000 });
 });
 

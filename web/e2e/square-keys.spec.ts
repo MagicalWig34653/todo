@@ -1,10 +1,10 @@
 import { mkdirSync } from 'node:fs';
 import { expect, test, type Locator, type Page } from './support/systemprotokolle';
 import { signedInPage } from './support/session';
-import { chooseMode, openDisplay } from './support/project';
+import { openDisplay } from './support/project';
 import { waitForStableVisuals } from './support/visuals';
 
-// Needs a fresh backend database. Card BAF8C338: the review filters, the pipeline project filters, the jam key and the
+// Needs a fresh backend database. Card BAF8C338: the pipeline project filters, the jam key and the
 // shared select are square-cornered like the other keys. E2E_PICTURES=<dir> also writes pictures of the two pages.
 const SHOTS = process.env.E2E_PICTURES && `${process.env.E2E_PICTURES}/square-keys`;
 const json = { headers: { 'Content-Type': 'application/json' } };
@@ -32,7 +32,7 @@ async function pictures(page: Page, name: string, open: () => Promise<void>) {
 	await page.setViewportSize({ width: 1280, height: 900 });
 }
 
-test('review filters, pipeline filters, jam key and select have square corners', async ({ browser }) => {
+test('pipeline filters, jam key and select have square corners', async ({ browser }) => {
 	const page = await signedInPage(browser, 'Lino');
 	const post = async <T>(path: string, data: unknown): Promise<T> => {
 		const reply = await page.request.post(path, { ...json, data });
@@ -60,20 +60,6 @@ test('review filters, pipeline filters, jam key and select have square corners',
 		orders: []
 	} });
 	expect(seats.ok(), await seats.text()).toBe(true);
-
-	await page.goto(`/project/${project.id}`);
-	await chooseMode(page, 'management');
-	const reviews = async () => {
-		await page.goto(`/project/${project.id}/overview`);
-		await page.getByTestId('cc-section-reviews').click();
-		await expect(page.getByTestId('review-row').first()).toBeVisible();
-	};
-	await reviews();
-	await expectSquare(page.locator('[data-testid^="review-filter-"]'));
-	// The chosen filter is told apart by its fill, not only by aria-pressed.
-	const fill = (id: string) => page.getByTestId(id).evaluate((key) => getComputedStyle(key).backgroundImage);
-	expect(await fill('review-filter-all')).not.toBe(await fill('review-filter-brain'));
-	await pictures(page, 'reviews', reviews);
 
 	const pipeline = async () => {
 		await page.goto('/pipeline');

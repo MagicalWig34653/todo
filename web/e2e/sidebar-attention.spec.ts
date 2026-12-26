@@ -1,6 +1,7 @@
 import { expect, test, type Browser, type Locator, type Page } from './support/systemprotokolle';
 import { signedInPage } from './support/session';
 import { chooseMode } from './support/project';
+import { bringUp, stackToast } from './support/stack';
 
 // Card 24F7DABC: the sidebar marks projects (and "Für dich") with the number of open questions and reviews that wait
 // for the signed-in person; blocking questions get their own red part with an icon and their own words, the rest a quiet part. Answering removes it at
@@ -327,11 +328,10 @@ test('pictures of the marks (only with E2E_SHOT_DIR)', async () => {
 
 test('answering the blocking question turns the mark quiet at once, deciding the rest removes it', async () => {
 	await anna.goto('/for-you');
-	await anna.getByTestId('for-you').getByRole('button', { name: 'Ganzes Team' }).click();
-	const answered = anna.getByTestId('needs-card').filter({ hasText: 'Ziegel oder Blech?' });
+	const answered = await bringUp(anna, { hasText: 'Ziegel oder Blech?' });
 	await answered.getByRole('button', { name: 'Ziegel', exact: true }).click();
 	const mark = projectRow(anna, 'Gartenhaus').getByTestId('project-attention');
-	await expect(mark).toHaveAttribute('data-blocking', 'false', { timeout: 4000 });
+	await expect(mark).toHaveAttribute('data-blocking', 'false', { timeout: 14_000 });
 	await expect(mark.locator('[data-part=open]')).toHaveText('2');
 	await expect(mark.locator('[data-part=blocking]')).toHaveCount(0);
 	await expect(mark.locator('[data-icon=question]')).toHaveCount(1);
@@ -341,9 +341,9 @@ test('answering the blocking question turns the mark quiet at once, deciding the
 	const dir = process.env.E2E_SHOT_DIR;
 	if (dir) await sidebar(anna).screenshot({ path: `${dir}/1280-light-seitenleiste-nach-antwort.png` });
 
-	await anna.getByTestId('needs-card').filter({ hasText: 'Farbe der Tür?' }).getByRole('button', { name: 'Grün', exact: true }).click();
-	await anna.getByTestId('needs-card').filter({ hasText: 'Fundament' }).getByRole('button', { name: 'Freigeben' }).click();
-	await expect(mark).toHaveCount(0, { timeout: 4000 });
+	await (await bringUp(anna, { hasText: 'Farbe der Tür?' })).getByRole('button', { name: 'Grün', exact: true }).click();
+	await (await bringUp(anna, { hasText: 'Fundament' })).getByTestId('decision-yes').click();
+	await expect(mark).toHaveCount(0, { timeout: 14_000 });
 	// Picture of "everything answered" (acceptance round 3): Gartenhaus without a mark, light and dark.
 	if (dir)
 		for (const scheme of ['light', 'dark'] as const) {
@@ -480,22 +480,22 @@ test('a failed reload marks the numbers as not current, readable, with "Neu lade
 	const nav = anna.getByRole('navigation', { name: 'Hauptnavigation' });
 	expect(await nav.evaluate((n) => window.innerHeight - n.getBoundingClientRect().bottom)).toBeGreaterThanOrEqual(34);
 	await expectBottomFree(anna);
-	// The undo notice follows a decision in the review list of the overview.
+	// The undo notice follows a decision in the stack of the overview.
 	await anna.goto(`/project/${yard}/overview`);
 	await anna.evaluate(() => document.documentElement.style.setProperty('--safe-bottom', '34px'));
 	await expect(anna.getByTestId('attention-stale-tab')).toBeVisible({ timeout: 15000 });
 	expect(await nav.evaluate((n) => window.innerHeight - n.getBoundingClientRect().bottom)).toBeGreaterThanOrEqual(34);
 	await expectBottomFree(anna);
-	await anna.getByTestId('cc-section-reviews').click();
-	const review = anna.getByTestId('cc-reviews').getByTestId('review').filter({ hasText: 'Zaun' });
-	await review.getByTestId('review-accept').click();
-	const toast = anna.getByTestId('review-undo-toast');
+	await anna.getByTestId('cc-section-decide').click();
+	const review = await bringUp(anna, { hasText: 'Zaun' });
+	await review.getByTestId('decision-yes').click();
+	const toast = stackToast(anna);
 	await expect(toast).toBeVisible();
 	const over = await toast.evaluate((el) => {
 		const bar = document.querySelector('[data-testid=attention-stale-tab]')!.getBoundingClientRect();
 		return { toast: el.getBoundingClientRect().bottom, bar: bar.top };
 	});
-	expect(over.toast, JSON.stringify(over)).toBeLessThanOrEqual(over.bar - 4);
+	expect.soft(over.toast, JSON.stringify(over)).toBeLessThanOrEqual(over.bar - 4);
 	if (dir)
 		for (const scheme of ['light', 'dark'] as const) {
 			await anna.emulateMedia({ colorScheme: scheme });

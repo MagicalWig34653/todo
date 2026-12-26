@@ -7,6 +7,7 @@ import { signedInPage } from './support/session';
 import { makePdf } from './support/pdf';
 import { waitForStableVisuals } from './support/visuals';
 import { chooseMode } from './support/project';
+import { bringUp } from './support/stack';
 
 // Card 4667F414: a review names the attachments to look at; the others stay reachable but folded away.
 // Against the real backend with a fresh database: scripts/web-check.sh review-attachments
@@ -42,16 +43,15 @@ const PDF = makePdf([
 const named = { title: 'Regenkarte für morgen', id: '' };
 const plain = { title: 'Warnstufen prüfen', id: '' };
 const dialog = () => page.getByTestId('card-dialog');
-const row = (title: string) => page.getByTestId('cc-reviews').getByTestId('review-row').filter({ hasText: title });
 
-async function openReviews() {
+/** The stack of the project overview with the review of this card on top. */
+async function openStack(title: string) {
 	await page.goto(overviewPath);
-	await page.getByTestId('cc-section-reviews').click();
-	await expect(page.getByTestId('review-toolbar')).toBeVisible();
+	await page.getByTestId('cc-section-decide').click();
+	return bringUp(page, { hasText: title });
 }
 async function openCard(title: string) {
-	await openReviews();
-	await row(title).getByTestId('card-open').click();
+	await (await openStack(title)).getByTestId('decision-open').click();
 	await expect(dialog().getByTestId('card-decide')).toBeVisible();
 }
 async function loaded() {
@@ -89,19 +89,18 @@ test.afterAll(async () => {
 	await page?.context().close();
 });
 
-test('the review list shows exactly the named files, none for a review without a list', async () => {
-	await openReviews();
-	const files = row(named.title).getByTestId('review-file');
+test('the review card shows exactly the named files, none for a review without a list', async () => {
+	const card = await openStack(named.title);
+	const files = card.getByTestId('review-file');
 	await expect(files).toHaveCount(2);
 	await expect(files.nth(0)).toContainText('regenkarte-neu.png');
 	await expect(files.nth(1)).toContainText('Konzept-Regenkarte.pdf');
-	await expect(row(named.title)).not.toContainText('alter-entwurf');
-	await expect(row(plain.title).getByTestId('review-files')).toHaveCount(0);
+	await expect(card).not.toContainText('alter-entwurf');
+	await expect((await bringUp(page, { hasText: plain.title })).getByTestId('review-files')).toHaveCount(0);
 });
 
 test('a named PDF opens inside the app, page by page', async () => {
-	await openReviews();
-	const pdfRow = row(named.title).getByTestId('review-file').filter({ hasText: 'Konzept-Regenkarte.pdf' });
+	const pdfRow = (await openStack(named.title)).getByTestId('review-file').filter({ hasText: 'Konzept-Regenkarte.pdf' });
 	await pdfRow.getByTestId('file-open').click();
 	const viewer = page.getByTestId('file-viewer');
 	await expect(viewer).toBeVisible();
@@ -113,10 +112,10 @@ test('a named PDF opens inside the app, page by page', async () => {
 });
 
 test('a PDF that fails to load says so and loads with "Erneut versuchen"', async () => {
-	await openReviews();
+	const card = await openStack(named.title);
 	let fail = true;
 	await page.route('**/v1/attachments/*/download*', (route) => (fail ? route.abort() : route.continue()));
-	await row(named.title).getByTestId('review-file').filter({ hasText: 'Konzept-Regenkarte.pdf' }).getByTestId('file-open').click();
+	await card.getByTestId('review-file').filter({ hasText: 'Konzept-Regenkarte.pdf' }).getByTestId('file-open').click();
 	const viewer = page.getByTestId('file-viewer');
 	await expect(viewer.getByTestId('file-viewer-failed')).toBeVisible();
 	await expect(viewer.getByTestId('pdf-page')).toHaveCount(0);
@@ -148,12 +147,12 @@ test('more than six files: a PDF behind "Alle … Dateien zeigen" still shows as
 	for (let n = 1; n <= 7; n++) pics.push(await upload(id, `skizze-${n}.png`, 'image/png', Buffer.concat([image('windkarte'), Buffer.from(`#${n}`)]))); // unique bytes: equal files show once (card BE8064D1)
 	const pdf = await upload(id, 'Konzept-Skizzen.pdf', 'application/pdf', PDF);
 	await post(`/v1/tasks/${id}/review`, { summary: 'Sieben Skizzen und das Konzept.', agentName: 'Claude Code', attachmentIDs: [...pics, pdf] });
-	await openReviews();
-	const files = row('Sieben Entwürfe').getByTestId('review-file');
+	const seven = await openStack('Sieben Entwürfe');
+	const files = seven.getByTestId('review-file');
 	await expect(files.filter({ hasText: 'Konzept-Skizzen.pdf' })).toBeVisible();
 	await expect(files).toHaveCount(7);
-	await expect(row('Sieben Entwürfe').getByTestId('review-files-more')).toHaveText('Alle 8 Dateien zeigen');
-	await row('Sieben Entwürfe').getByTestId('review-files-more').click();
+	await expect(seven.getByTestId('review-files-more')).toHaveText('Alle 8 Dateien zeigen');
+	await seven.getByTestId('review-files-more').click();
 	await expect(files).toHaveCount(8);
 });
 
@@ -184,7 +183,9 @@ test('card detail: named files at the review, the other attachments folded but r
 });
 
 test('card detail without a list stays as before', async () => {
-	await openCard(plain.title);
+	// The attachment list belongs to the task window; the stack's own "open" leads to the review window.
+	await page.goto(`${overviewPath}?card=task:${plain.id}`);
+	await expect(dialog().getByTestId('card-decide')).toBeVisible();
 	await expect(dialog().getByTestId('review-files')).toHaveCount(0);
 	await expect(dialog().getByTestId('attachments-fold')).toHaveCount(0);
 	await expect(dialog().getByTestId('attachment')).toHaveCount(1);
@@ -196,10 +197,11 @@ test('card detail without a list stays as before', async () => {
 // Card 5E6CA66C: four places on a phone, the upload time once above the grid, pictures shown whole.
 test.describe('file tiles', () => {
 	const elf = { title: 'Elf Entwürfe', id: '' };
-	const tiles = () => row(elf.title).getByTestId('review-file').filter({ visible: true });
-	const more = () => row(elf.title).getByTestId('review-files-more');
-	const heading = () => row(elf.title).getByTestId('review-files').getByRole('heading');
-	const times = () => row(elf.title).getByTestId('review-file-time');
+	const row = () => page.getByTestId('decision-card').filter({ hasText: elf.title });
+	const tiles = () => row().getByTestId('review-file').filter({ visible: true });
+	const more = () => row().getByTestId('review-files-more');
+	const heading = () => row().getByTestId('review-files').getByRole('heading');
+	const times = () => row().getByTestId('review-file-time');
 	/** The server stamps each upload itself and a run may cross a minute, so the list gets the times the test needs. */
 	async function stampUploads(of: (filename: string) => string) {
 		await page.route(`**/v1/tasks/${elf.id}/attachments`, async (route) => {
@@ -224,7 +226,7 @@ test.describe('file tiles', () => {
 
 	test('a phone shows four tiles with the PDF, a computer six pictures and the PDF', async () => {
 		await page.setViewportSize({ width: 390, height: 844 });
-		await openReviews();
+		await openStack(elf.title);
 		await expect(tiles()).toHaveCount(4);
 		await expect(tiles().nth(3)).toContainText('Konzept-Kacheln.pdf');
 		await expect(more()).toHaveText('Alle 11 Dateien zeigen');
@@ -244,13 +246,13 @@ test.describe('file tiles', () => {
 	});
 
 	test('pictures in the tiles show whole', async () => {
-		await openReviews();
+		await openStack(elf.title);
 		await expect(tiles().first().locator('img')).toHaveCSS('object-fit', 'contain');
 	});
 
 	test('one upload time stands once above the grid', async () => {
 		await stampUploads(() => '2025-12-14T17:10:00Z');
-		await openReviews();
+		await openStack(elf.title);
 		await expect(heading()).toHaveText('Zum Ansehen (11) · hochgeladen 14.12.2025, 18:10');
 		await expect(times()).toHaveCount(0);
 		await page.unrouteAll({ behavior: 'wait' });
@@ -258,7 +260,7 @@ test.describe('file tiles', () => {
 
 	test('differing upload times stay in the tiles', async () => {
 		await stampUploads((name) => (name === 'kachel-1.png' ? '2025-12-13T09:00:00Z' : '2025-12-14T17:10:00Z'));
-		await openReviews();
+		await openStack(elf.title);
 		await expect(heading()).toHaveText('Zum Ansehen (11)');
 		await expect(times().first()).toHaveText('Hochgeladen 13.12.2025, 10:00');
 		await page.unrouteAll({ behavior: 'wait' });
@@ -281,7 +283,7 @@ async function seedMany() {
 		summary: 'Neue Startseite: zehn Entwürfe und das Konzept. Bitte die Auswahl ansehen.', reviewerID: me, attachmentIDs: [...ids.slice(-10), pdf]
 	});
 }
-const manyRow = () => row(many.title);
+const manyRow = () => page.getByTestId('decision-card').filter({ hasText: many.title });
 
 /** Scrolls `target` so it sits `margin` px below the top (or above the bottom), clear of sticky bars and the bottom navigation. */
 async function place(target: Locator, edge: 'top' | 'bottom', margin: number) {
@@ -335,8 +337,8 @@ for (const width of [390, 1280]) {
 			await shot('review');
 			await dialog().getByTestId('attachments-fold').evaluate((el) => el.scrollIntoView({ block: 'center' }));
 			await shot('uebrige');
-			// Review list: eleven files, six tiles, the PDF tile and one button for the rest.
-			await openReviews();
+			// Stack card: eleven files, six tiles, the PDF tile and one button for the rest.
+			await openStack(many.title);
 			await expect(manyRow().getByTestId('review-file')).toHaveCount(7);
 			const pdfTile = () => manyRow().getByTestId('review-file').filter({ hasText: 'Konzept-Startseite.pdf' });
 			const more = manyRow().getByTestId('review-files-more');
@@ -378,6 +380,7 @@ for (const width of [390, 1280]) {
 			await page.keyboard.press('Escape');
 			// "Für dich": the review addressed to me, scrolled to its PDF tile and the button below it.
 			await page.goto('/for-you');
+			await bringUp(page, { hasText: many.title });
 			const mine = page.getByTestId('review-files').filter({ hasText: 'entwurf-200.png' }).first();
 			await expect(mine.getByTestId('review-file')).toHaveCount(7);
 			const minePdf = mine.getByTestId('review-file').filter({ hasText: 'Konzept-Startseite.pdf' });

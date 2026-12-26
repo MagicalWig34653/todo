@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test, type Page } from './support/systemprotokolle';
 import { chooseMode } from './support/project';
+import { bringUp } from './support/stack';
 
 // Needs a fresh backend database (bootstrap happens here). Run on its own:
 //   npx playwright test e2e/card-detail.spec.ts --project=chromium
@@ -93,9 +94,8 @@ test.afterAll(async () => {
 test('question: opens big with blurred backdrop, full text, answer inside the window, deep link and back button', async () => {
 	await page.setViewportSize({ width: 1280, height: 800 });
 	await page.goto('/for-you');
-	const card = page.getByTestId('needs-card').filter({ hasText: 'ENDE-DER-LANGEN-FRAGE' });
-	await expect(card).toBeVisible();
-	await card.locator('button[aria-labelledby^="need-t-"]').click();
+	const card = await bringUp(page, { hasText: 'ENDE-DER-LANGEN-FRAGE' });
+	await card.getByTestId('decision-open').click();
 
 	await expect(dialog()).toBeVisible();
 	await expect(page).toHaveURL(/\/for-you\?card=question:[A-Za-z0-9-]+$/);
@@ -131,8 +131,8 @@ test('question: opens big with blurred backdrop, full text, answer inside the wi
 
 test('keyboard: Enter opens, Escape closes and focus returns to the card; actions on the card do not open the window', async () => {
 	await page.goto('/for-you');
-	const card = page.getByTestId('needs-card').filter({ hasText: 'Fokusfrage ohne Optionen?' });
-	const trigger = card.locator('button[aria-labelledby^="need-t-"]');
+	const card = await bringUp(page, { hasText: 'Fokusfrage ohne Optionen?' });
+	const trigger = card.getByTestId('decision-open');
 	await trigger.focus();
 	await page.keyboard.press('Enter');
 	await expect(dialog()).toBeVisible();
@@ -147,8 +147,8 @@ test('keyboard: Enter opens, Escape closes and focus returns to the card; action
 
 test('review: summary as bullets, decision needs a note for changes, accept shows the result', async () => {
 	await page.goto('/for-you');
-	const card = page.getByTestId('needs-card').filter({ hasText: 'Reviewaufgabe' });
-	await card.locator('button[aria-labelledby^="need-t-"]').click();
+	const card = await bringUp(page, { hasText: 'Reviewaufgabe' });
+	await card.getByTestId('decision-open').click();
 	await expect(page).toHaveURL(/card=review:/);
 	const summary = dialog().getByTestId('review-summary');
 	await expect(summary.locator('li')).toHaveCount(3);
@@ -405,8 +405,8 @@ test.describe('layout of the card window', () => {
 		await expect(dialog().getByTestId('card-header')).toBeVisible();
 		await expect(dialog().getByTestId('card-side')).toBeVisible();
 		await page.goto(`/for-you`);
-		const q = page.getByTestId('needs-card').filter({ hasText: 'Fokusfrage ohne Optionen?' });
-		await q.locator('button[aria-labelledby^="need-t-"]').click();
+		const q = await bringUp(page, { hasText: 'Fokusfrage ohne Optionen?' });
+		await q.getByTestId('decision-open').click();
 		await expect(dialog().getByTestId('card-type')).toHaveText('Frage');
 		await expect(dialog().getByTestId('card-crumb-task')).toContainText('Fokusaufgabe');
 		await dialog().getByTestId('card-next').click();
@@ -465,8 +465,8 @@ test('chat: bubbles by author, agent reply arrives live, draft survives, questio
 
 		// The question card has its own chat, separate from the task chat.
 		await page.goto('/for-you');
-		const q = page.getByTestId('needs-card').filter({ hasText: 'Fokusfrage ohne Optionen?' });
-		await q.locator('button[aria-labelledby^="need-t-"]').click();
+		const q = await bringUp(page, { hasText: 'Fokusfrage ohne Optionen?' });
+		await q.getByTestId('decision-open').click();
 		const qChat = dialog().locator('[data-testid="card-conversation"][data-thread="question"]');
 		await expect(qChat).toBeVisible();
 		await expect(qChat.getByTestId('comment')).toHaveCount(0);

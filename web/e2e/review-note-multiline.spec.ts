@@ -1,10 +1,11 @@
 import { expect, test, type Locator, type Page } from './support/systemprotokolle';
 import { signedInPage } from './support/session';
 import { waitForStableVisuals } from './support/visuals';
+import { bringUp } from './support/stack';
 
 // Bug DA09D11A: a person types a multi-line list ("- " lines) on a card and it is not saved. The card has three places that
 // look like a chat field: the card chat, the review chat and the note field of the pending review ("Änderungen anfordern").
-// The bulk bar of the review list takes the same note. All of them must keep the line breaks. Needs a fresh backend database:
+// All of them must keep the line breaks. Needs a fresh backend database:
 //   npx playwright test e2e/review-note-multiline.spec.ts --project=firefox   (also chromium and webkit)
 // Pictures (light and dark) go to E2E_SHOT_DIR only when set.
 test.describe.configure({ mode: 'serial' });
@@ -133,29 +134,8 @@ test('review note field: a refused note stays in the field and the reason stays 
 	// The message belongs to this card: it does not follow to the next card the person opens.
 	await dialog().getByTestId('card-close').click();
 	await expect(dialog()).toHaveCount(0);
-	await page.getByRole('main').getByText('Chat review').first().click();
-	await expect(dialog().getByTestId('card-breadcrumb')).toContainText('Chat review');
+	await (await bringUp(page, { hasText: 'Chat review' })).getByTestId('decision-open').click();
+	await expect(dialog().getByRole('heading', { name: 'Chat review', level: 2 })).toBeVisible();
 	await expect(dialog().getByTestId('chat-history').first()).toBeVisible();
 	await expect(dialog().getByRole('alert').filter({ hasText: '4 000 Zeichen' })).toHaveCount(0);
-});
-
-test('bulk review bar: one multi-line note for the selected reviews is saved', async () => {
-	const card = await reviewCard('Sammelnotiz');
-	// The overview lists only projects in the management view. Set through the API: switching in the menu right after the page
-	// load raced with that load in CI (the view stayed simple); the menu itself is covered by menus-and-modes.spec.ts.
-	const url = `/v1/me/project-prefs/${projectID}`;
-	const prefs = (await (await page.request.get(url)).json()) as { revision: number };
-	const switched = await page.request.patch(url, { data: { revision: prefs.revision, mode: 'management' } });
-	expect(switched.status(), await switched.text()).toBe(200);
-	await page.goto(`/project/${projectID}/overview`);
-	await page.getByTestId('cc-section-reviews').click();
-	const row = page.getByTestId('cc-reviews').getByTestId('review-row').filter({ hasText: 'Sammelnotiz' });
-	await row.getByTestId('review-select').check();
-	await page.getByTestId('review-bulk-note').fill(TEXT);
-	await page.getByTestId('review-bulk-changes').click();
-	const res = await sendAndRead('/reviews/decisions', () => page.getByTestId('review-bulk-confirm-go').click());
-	expect(res.status, `${res.body} | shown: ${await shown(res.status)}`).toBe(200);
-	expect((JSON.parse(res.body) as { summary: { ok: number } }).summary.ok, res.body).toBe(1);
-	const all = (await (await page.request.get('/v1/reviews?state=all&limit=200')).json()) as { id: string; decisionNote?: string }[];
-	expect(all.find((r) => r.id === card.reviewID)?.decisionNote).toBe(TEXT);
 });

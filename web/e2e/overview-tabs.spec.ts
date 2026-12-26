@@ -46,7 +46,7 @@ test.afterAll(async () => {
 const overview = `/overview`;
 const openOverview = async () => {
 	await page.goto(`/project/${projectID}${overview}`);
-	await expect(page.getByTestId('cc-count-reviews')).toHaveText('3');
+	await expect(page.getByTestId('cc-count-decide')).toHaveText('5');
 };
 
 async function shot(name: string, show?: string) {
@@ -68,9 +68,9 @@ test('pictures of the changed places', async () => {
 	test.skip(!SHOTS, 'only with E2E_SHOTS');
 	await openOverview();
 	await shot('overview');
-	await page.getByTestId('cc-section-reviews').click();
-	await expect(page.getByTestId('review-row')).toHaveCount(3);
-	await shot('reviews', 'review-toolbar');
+	await page.getByTestId('cc-section-decide').click();
+	await expect(page.getByTestId('decision-card')).toBeVisible();
+	await shot('decide', 'decision-stack');
 	await openOverview();
 	await page.getByTestId('cc-brief-toggle').click();
 	await expect(page.getByTestId('brief-panel')).toBeVisible();
@@ -89,10 +89,10 @@ test('the overview uses the slider and shows every number once', async () => {
 	await openOverview();
 	const tabs = page.getByRole('tablist', { name: 'Bereiche des Überblicks' });
 	await expect(tabs).toHaveAttribute('data-slot', 'segmented');
-	await expect(tabs.getByRole('tab')).toHaveCount(4);
+	await expect(tabs.getByRole('tab')).toHaveCount(3);
 	await expect(page.locator(slider).getByTestId('cc-brief-toggle')).toHaveAttribute('aria-pressed', 'false');
 	await expect(page.locator(slider).getByTestId('cc-view-kanban')).toHaveAttribute('aria-pressed', 'true');
-	await expect(page.getByTestId('cc-count-questions')).toHaveText('2');
+	await expect(page.getByTestId('cc-count-decide')).toHaveText('5');
 	// The numbers are in the tabs only: neither the number line below nor the project head repeats them.
 	await expect(page.getByTestId('cc-summary')).not.toContainText(/Offene Fragen|Reviews/);
 	await expect(page.getByTestId('project-page-head')).not.toContainText(/an dich|wartet auf dich|warten auf dich/);
@@ -103,13 +103,13 @@ test('the overview tabs keep keyboard, panel and spoken names; the briefing stil
 	const tab = (name: string) => page.getByTestId(`cc-section-${name}`);
 	await expect(tab('board')).toHaveAttribute('aria-selected', 'true');
 	await expect(tab('board')).toHaveAttribute('tabindex', '0');
-	await expect(tab('questions')).toHaveAttribute('tabindex', '-1');
-	await expect(tab('questions')).toHaveAccessibleName('Offene Fragen 2');
+	await expect(tab('decide')).toHaveAttribute('tabindex', '-1');
+	await expect(tab('decide')).toHaveAccessibleName(/ 5$/);
 	await tab('board').focus();
 	await page.keyboard.press('ArrowRight');
-	await expect(tab('questions')).toBeFocused();
-	await expect(tab('questions')).toHaveAttribute('aria-selected', 'true');
-	await expect(page.getByRole('tabpanel')).toHaveAttribute('aria-labelledby', 'cc-tab-questions');
+	await expect(tab('decide')).toBeFocused();
+	await expect(tab('decide')).toHaveAttribute('aria-selected', 'true');
+	await expect(page.getByRole('tabpanel')).toHaveAttribute('aria-labelledby', 'cc-tab-decide');
 	await page.keyboard.press('End');
 	await expect(tab('updates')).toBeFocused();
 	await page.keyboard.press('Home');
@@ -129,12 +129,6 @@ test('on a 390 px phone the briefing key stands in the row of the view switch', 
 	const top = async (testid: string) => (await page.getByTestId(testid).boundingBox())!.y;
 	await expect.poll(async () => Math.abs((await top('cc-brief-toggle')) - (await top('cc-view-kanban')))).toBeLessThanOrEqual(2);
 	await page.setViewportSize({ width: 1280, height: 860 });
-});
-
-test('every number stands once on the reviews tab', async () => {
-	await openOverview();
-	await page.getByTestId('cc-section-reviews').click();
-	await expect(page.getByTestId('review-filter-all')).toHaveText('Alle');
 });
 
 test('the view switch of the project goes back side by side when the window widens', async () => {

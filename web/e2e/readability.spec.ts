@@ -1,6 +1,7 @@
 import { expect, test, type Page } from './support/systemprotokolle';
 import { connect } from './support/oauth';
 import { signedInPage } from './support/session';
+import { bringUp } from './support/stack';
 
 // Needs a fresh backend database. Run on its own:
 //   npx playwright test e2e/readability.spec.ts --project=chromium
@@ -37,29 +38,21 @@ test.afterAll(async () => {
 });
 
 for (const [label, size] of [['phone', PHONE], ['desktop', DESKTOP]] as const) {
-	test(`${label}: Für dich shows Markdown as a short plain preview, the full text stays in the card`, async () => {
+	test(`${label}: Für dich renders the question as Markdown in the stack, posts stay short plain text`, async () => {
 		await page.setViewportSize(size);
 		await page.goto('/for-you');
-		const card = page.getByTestId('needs-card').filter({ hasText: 'Wie soll die Anmeldung weiterlaufen?' });
-		await expect(card).toBeVisible();
-		// Headline is the first sentence only, without Markdown marks; the rest is a muted, clamped preview.
-		await expect(card.getByTestId('need-title')).toHaveText('Wie soll die Anmeldung weiterlaufen?');
-		await expect(card.getByTestId('need-preview')).toContainText('Variante A: Passkey zuerst, E-Mail nur als Rückfall · Variante B');
-		const text = (await card.textContent()) ?? '';
-		expect(text).not.toMatch(/\*\*|`|##/);
-		expect(text).not.toMatch(/Rückfall - Variante/);
-		// Short: the preview is clamped (it does not grow with the text).
-		const preview = card.getByTestId('need-preview');
-		const clamp = await preview.evaluate((el) => ({ h: el.getBoundingClientRect().height, sh: el.scrollHeight, lh: parseFloat(getComputedStyle(el).lineHeight) }));
-		expect(clamp.h).toBeLessThanOrEqual(clamp.lh * 3 + 1);
-		const head = (await card.getByRole('button').first().boundingBox())!;
-		expect(head.height, 'the text part of the card').toBeLessThanOrEqual(label === 'phone' ? 190 : 140);
+		const card = await bringUp(page, { hasText: 'Wie soll die Anmeldung weiterlaufen?' });
+		const title = card.getByTestId('decision-title');
+		await expect(title.locator('strong').first()).toHaveText('Wie soll die Anmeldung weiterlaufen?');
+		expect((await title.textContent()) ?? '').not.toMatch(/\*\*|##/);
+		// A long question scrolls inside the card, so the answer keys stay close.
+		expect((await title.boundingBox())!.height).toBeLessThanOrEqual(size.height * 0.4 + 1);
 		// The progress note (Markdown heading and list) as a post: plain text, list items joined.
 		const postCard = page.getByTestId('post-card').filter({ hasText: 'Zwischenstand' });
 		await expect(postCard).toBeVisible();
 		await expect(postCard.getByTestId('post-text')).toHaveText('Zwischenstand · Tests grün · npm run build ok · Bilder hell und dunkel');
 		// The card window still shows the whole question.
-		await card.getByRole('button').first().click();
+		await card.getByTestId('decision-open').click();
 		await expect(page.getByTestId('card-dialog')).toBeVisible();
 		await expect(page.getByTestId('card-dialog')).toContainText('Dazu noch ein langer Absatz');
 		await page.keyboard.press('Escape');

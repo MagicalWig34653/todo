@@ -4,6 +4,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type APIRequestContext, type Page } from './support/systemprotokolle';
 import { connect, mcpCall } from './support/oauth';
+import { bringUp, bringUpExtra } from './support/stack';
 
 // "Für dich" in design v2 (card 5ED46CE1): loading, failed load, empty and every kind of entry. Needs a fresh backend:
 //   scripts/e2e-ci.sh <image> for-you-pages:chromium
@@ -112,7 +113,7 @@ test('a slow first load shows placeholders, a failed one says so and can be repe
 
 test('every kind of entry is on the page', async () => {
 	test.setTimeout(180_000);
-	// Reviews assigned to me show up under "Nur an mich" as well.
+	// Reviews assigned to me.
 	const me = ((await (await page.request.get('/v1/me')).json()) as { id: string }).id;
 	const fest = await project('Vereinsfest');
 	const shop = await project('Hofladen-Webshop');
@@ -142,31 +143,25 @@ test('every kind of entry is on the page', async () => {
 	await mcpCall(agentApi, agent.token, 'get_project_structure', { projectID: hidden });
 
 	await page.goto('/for-you');
-	// With reviews of my own the page opens on "Nur an mich"; the whole list is one tap away.
-	await page.getByTestId('for-you').getByRole('button', { name: 'Ganzes Team' }).click();
 	const needs = page.getByTestId('needs-you');
-	for (const word of ['Überfällig', 'Blockiert', 'Rückfrage', 'Review']) await expect(needs).toContainText(word);
-	// One decision, one word; a review with something to look at is striped and says so.
-	const reviews = needs.locator('[data-testid="needs-card"][data-kind="review"]');
-	const withFile = reviews.filter({ hasText: 'Der Flyer' });
-	await expect(withFile).toHaveClass(/surface-hatched/);
-	await expect(withFile.getByTestId('need-look-at')).toContainText('Zum Ansehen (1)');
-	await expect(reviews.getByRole('button', { name: 'Annehmen' })).toHaveCount(0);
-	await expect(withFile.getByRole('button', { name: 'Freigeben' })).toBeVisible();
-	await expect(page.getByTestId('confirm-card')).toHaveCount(1);
-	await expect(page.getByTestId('bundle-card')).toHaveCount(1);
-	await expect(page.getByTestId('access-card')).toHaveCount(1);
+	// Blocked and overdue work stays a list below the stack.
+	for (const word of ['Überfällig', 'Blockiert']) await expect(needs).toContainText(word);
+	await expect(await bringUp(page, { hasText: 'Soll die Bühne auf den Hof?' })).toContainText('Rückfrage');
+	const flyerCard = await bringUp(page, { hasText: 'Der Flyer' });
+	await expect(flyerCard).toContainText('Review');
+	await expect(flyerCard.getByTestId('review-file')).toHaveCount(1);
+	await expect(flyerCard.getByRole('button', { name: 'Annehmen' })).toHaveCount(0);
+	await expect(flyerCard.getByTestId('decision-yes')).toHaveText('Freigeben');
+	for (const extra of ['confirm-card', 'bundle-card', 'access-card']) await expect(await bringUpExtra(page, extra)).toHaveCount(1);
 	await expect(page.getByTestId('post-card').first()).toBeVisible();
 	for (const [device, width, height] of SIZES) {
 		await page.setViewportSize({ width, height });
 		// Polled: after a resize the layout switches between sidebar and bottom bar a frame later.
 		await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), { message: `${device}: sideways scrolling` }).toBeLessThanOrEqual(0);
 	}
-	await pictures('alle-eintraege', 'Löschantrag, Löschbündel, Zugriffsanfrage, Rückfrage, Reviews, „Überfällig“ und „Blockiert“ (rot, mit Wort), darunter Neuigkeiten.');
+	await pictures('alle-eintraege', 'Der Entscheidungsstapel, darunter „Überfällig“ und „Blockiert“ (rot, mit Wort) und die Neuigkeiten.');
 
-	await page.getByTestId('for-you').getByRole('button', { name: 'Nur an mich' }).click();
-	const mine = page.getByTestId('for-me');
-	await expect(mine).toBeVisible();
-	await expect(mine.getByTestId('review-variant-image').first()).toBeVisible();
+	const posterCard = await bringUp(page, { hasText: 'Zwei Entwürfe für das Plakat.' });
+	await expect(posterCard.getByTestId('review-variant-image').first()).toBeVisible();
 	await pictures('nur-an-mich', 'Reviews mit Bild und mit Varianten lassen sich direkt hier entscheiden.');
 });
