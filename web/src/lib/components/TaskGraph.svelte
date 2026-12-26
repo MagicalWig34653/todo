@@ -198,7 +198,7 @@
 	const rowBg = (i: number) => (i % 2 === 1 ? 'bg-muted/40' : '');
 </script>
 
-<section class="flex min-w-0 flex-col gap-3" data-testid="task-graph" aria-label={t('graph.title')}>
+<section class="@container/graph flex min-w-0 flex-col gap-3" data-testid="task-graph" aria-label={t('graph.title')}>
 	<Explainer class="max-w-prose" text={t('graph.hint')} />
 	<div class="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm" role="group" aria-label={t('graph.filters')}>
 		<label class="flex min-h-9 items-center gap-2">
@@ -276,7 +276,7 @@
 							<div role="listitem" class={['row', rowBg(i)]} style:height="var(--graph-row)">
 								<Button
 									variant="ghost"
-									class="hover:bg-ui-accent/10 focus-visible:ring-ring grid h-full w-full min-w-0 shrink grid-cols-[minmax(0,1fr)] items-center justify-normal gap-0 rounded-none border-0 px-0 text-left font-normal focus-visible:ring-2 focus-visible:ring-inset sm:grid-cols-[minmax(0,1fr)_11rem_12rem_5rem]"
+									class="hover:bg-ui-accent/10 focus-visible:ring-ring grid h-full w-full min-w-0 shrink grid-cols-[minmax(0,1fr)] items-center justify-normal gap-0 rounded-none border-0 px-0 text-left font-normal focus-visible:ring-2 focus-visible:ring-inset @2xl/graph:grid-cols-[minmax(0,1fr)_11rem_12rem_5rem]"
 									data-testid="graph-node"
 									data-node={n.task.id}
 									data-status={n.task.status}
@@ -312,15 +312,15 @@
 										{/if}
 										<span class={['min-w-0 truncate', n.task.status === 'done' && 'text-muted-foreground']}>{n.task.title}</span>
 										<!-- The hints only get the space the title leaves (basis 0), so a long hint never hides the title. -->
-										<span class="text-warning hidden min-w-0 flex-1 basis-0 items-center gap-1.5 overflow-hidden text-xs sm:flex">
+										<span class="text-warning hidden min-w-0 flex-1 basis-0 items-center gap-1.5 overflow-hidden text-xs @2xl/graph:flex">
 											{#if n.blocked}<span class="truncate font-medium" data-testid="graph-waiting">{waitingText(n)}</span>{/if}
 											{#if n.blocking}<span class="hidden truncate md:inline">{t('graph.blocking')}</span>{/if}
 										</span>
 										{#if n.overdue}<span class="text-destructive shrink-0 text-xs font-medium">{t('graph.overdue')}</span>{/if}
 									</span>
-									<span class="text-muted-foreground hidden h-full min-w-0 items-center truncate border-l px-3 sm:flex">{n.task.agent ?? projectNames[n.task.projectID] ?? ''}</span>
-									<span class={['hidden h-full min-w-0 items-center truncate border-l px-3 sm:flex', n.overdue ? 'text-destructive' : 'text-muted-foreground']}>{whenText(n)}</span>
-									<span class="text-muted-foreground hidden h-full items-center border-l px-3 font-mono text-xs sm:flex">{shortID(n.task.id)}</span>
+									<span class="text-muted-foreground hidden h-full min-w-0 items-center truncate border-l px-3 @2xl/graph:flex">{n.task.agent ?? projectNames[n.task.projectID] ?? ''}</span>
+									<span class={['hidden h-full min-w-0 items-center truncate border-l px-3 @2xl/graph:flex', n.overdue ? 'text-destructive' : 'text-muted-foreground']}>{whenText(n)}</span>
+									<span class="text-muted-foreground hidden h-full items-center border-l px-3 font-mono text-xs @2xl/graph:flex">{shortID(n.task.id)}</span>
 								</Button>
 							</div>
 						{/if}

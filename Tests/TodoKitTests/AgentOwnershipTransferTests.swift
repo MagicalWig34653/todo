@@ -33,7 +33,7 @@ final class AgentOwnershipTransferTests: XCTestCase {
             "taskRevision": 1, "mode": "implement", "scope": "x"], token: f.human)
         XCTAssertEqual(newJob.status, .forbidden)
         let list = try await f.app.json(.GET, "/v1/agents/jobs?projectID=\(f.projectID)", token: f.human)
-        XCTAssertEqual(list.status, .forbidden)
+        XCTAssertEqual(list.status, .ok, "seeing runs needs the read role only (ADR 0055)")
         // The open job and run of A were cancelled at the transfer; the runner of A cannot continue.
         let job = try await AgentJob.find(UUID(uuidString: openJob), on: f.app.app.db)
         XCTAssertEqual(job?.state, "cancelled")

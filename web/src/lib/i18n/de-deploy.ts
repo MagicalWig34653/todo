@@ -185,7 +185,7 @@ export const deDeploy = {
 	'deploy.error.deploy_dependency_cycle': 'Die ausgewählten PHP-Dateien benötigen einander. Todolino konnte keine sichere Reihenfolge bestimmen.',
 	'deploy.title': 'Deploy-Ziele',
 	'deploy.intro': 'Server dieses Projekts: Verbindung testen, den Stand abgleichen und Synchronisierungen vorbereiten. Ohne die Freigabe einer Person ändert Todolino nichts auf dem Server.',
-	'deploy.agentsNote': 'Agenten sehen nur Name, Stufe und Protokoll, nie Host, Benutzer oder Zugangsdaten.',
+	'deploy.agentsNote': 'Agenten sehen ein Ziel wie du: Server, Port, Pfad und Benutzer. Passwort und Schlüssel sehen sie nie.',
 	'deploy.loading': 'Deploy-Ziele werden geladen …',
 	'deploy.loadFailed': 'Deploy-Ziele konnten nicht geladen werden.',
 	'deploy.empty': 'Noch keine Deploy-Ziele.',

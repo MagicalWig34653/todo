@@ -331,7 +331,7 @@ final class DeployTargetTests: XCTestCase {
         }
     }
 
-    func testMCPAgentSeesOnlyIdsAndResultsNeverSecretsOrHost() async throws {
+    func testMCPAgentSeesTheTargetLikeItsPersonButNeverSecrets() async throws {
         try await fixture { f in
             let made = try await f.created()
             let id = try XCTUnwrap(made["id"] as? String)
@@ -344,7 +344,8 @@ final class DeployTargetTests: XCTestCase {
             XCTAssertFalse(list.isError, list.text)
             let targets = try XCTUnwrap(list.json?["targets"] as? [Obj])
             XCTAssertEqual(targets.count, 1)
-            XCTAssertEqual(Set(targets[0].keys), ["id", "name", "stage", "protocol", "hostKeyConfirmed", "healthCheckCount"])
+            XCTAssertEqual(Set(targets[0].keys), ["id", "name", "stage", "protocol", "host", "port", "basePath", "username", "hostKeyConfirmed", "healthCheckCount"])
+            for key in ["host", "port", "basePath", "username"] { XCTAssertEqual(targets[0][key] as? AnyHashable, made[key] as? AnyHashable, key) }
             XCTAssertEqual(targets[0]["healthCheckCount"] as? Int, 0)
 
             let writing = try await f.o.tokens(scope: CommandCenterTests.scopes + " projects:write").access
@@ -361,8 +362,13 @@ final class DeployTargetTests: XCTestCase {
 
             for text in [list.text, test.text, compare.text] {
                 XCTAssertFalse(text.contains(Self.password))
-                XCTAssertFalse(text.contains("test.example.com"), "agents do not see the host: \(text)")
-                XCTAssertFalse(text.contains("deploy\""), "agents do not see the user name: \(text)")
+            }
+            // A target with a key: neither the key nor its passphrase, and not how it signs in.
+            _ = try await f.created(["name": "Key", "password": NSNull(), "privateKey": Self.privateKey])
+            let withKey = try await f.mcp(token, "list_deploy_targets", ["projectID": f.projectID])
+            XCTAssertEqual((withKey.json?["targets"] as? [Obj])?.count, 2)
+            for word in [Self.password, "KEY-geheim-b2e1", "PRIVATE KEY", "authMethod", "passphrase"] {
+                XCTAssertFalse(withKey.text.contains(word), word)
             }
 
             // A target of a project outside the grant is invisible to the agent.

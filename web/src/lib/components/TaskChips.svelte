@@ -30,7 +30,7 @@
 {#if pt.dueAt}
 	{@const late = isOverdue(pt.dueAt, done)}
 	<!-- Late differs in symbol and word of the tooltip, not only in red. -->
-	<Badge variant="chip" class={late ? 'text-destructive' : undefined} data-testid="chip-due" title={late ? t('planning.overdue') : t('planning.due')}>
+	<Badge variant="chip" class={late ? 'h-auto max-w-full whitespace-normal text-destructive' : 'h-auto max-w-full whitespace-normal'} data-testid="chip-due" title={late ? t('planning.overdue') : t('planning.due')}>
 		{#if late}<TriangleAlert aria-hidden="true" /><span class="sr-only">{t('planning.overdue')}: </span>{:else}<Clock aria-hidden="true" />{/if}{t('planning.due')} {formatWhen(pt.dueAt)}
 	</Badge>
 {/if}
