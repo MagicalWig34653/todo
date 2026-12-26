@@ -77,7 +77,7 @@ test('review filters, pipeline filters, jam key and select have square corners',
 
 	const pipeline = async () => {
 		await page.goto('/machines');
-		await expect(page.getByTestId('machine-job')).toHaveCount(3);
+		await expect(page.getByTestId('machine-job')).toHaveCount(4);
 	};
 	await pipeline();
 	await expectSquare(page.locator('[data-testid^="pipeline-stage-"] button'));
