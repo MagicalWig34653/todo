@@ -31,6 +31,12 @@
 - Seite „Rechner“ (`/machines`) ersetzt die Pipeline-Übersicht; neue Werkzeuge `report_machines`/`get_machines`, Scope `machines:write`, `report_seats` mit `machine`. Beschreibung und Inventar: `docs/MACHINES.md`.
 - Offen: sendendes Skript im Orchestrator (eigener Auftrag); bis dahin zeigt die Seite „unbekannt“.
 
+## 27.12.2026: Geräte in Todolino, Rechenverbund Schritt 2 Teil 2 (Karte `6C6FC1E0`, f-4b9dae76; Branch `brain/devices-linux-6c6fc1e0`, nicht gemergt, kein Deploy)
+
+- Server, Datenbank, acht MCP-Werkzeuge (`devices:write`), Web auf der Seite „Rechner“; Verträge `contracts/devices.yaml` und `device-node.yaml`, Bedienung in [LINUX-GERAETE.md](LINUX-GERAETE.md).
+- Tests: `swift test --filter ComputeDeviceTests`, `scripts/web-check.sh devices`, `python3 -B -m unittest discover -s linux-node/tests`.
+- Offen: Sicherheitsprüfung vor dem Merge; keine Taste zum Einreihen von Aufträgen; Messung von Wartezeit und Last am Mac (Karte „Messen“); Mac- und App-Teil.
+
 ## 26.12.2026: Linux-Geräteprogramm, Rechenverbund Schritt 2 Teil 1 (Karte `6C6FC1E0`, f-9a0028fc; Branch `brain/devices-linux-6c6fc1e0`, nicht gemergt, kein Deploy)
 
 - Neu: `linux-node/` (Programm, Installer, Tests), `contracts/device-node.yaml`, [LINUX-GERAETE.md](LINUX-GERAETE.md), ADR 0056, Workflow „Linux device program“. Keine Server- oder Web-Dateien geändert.

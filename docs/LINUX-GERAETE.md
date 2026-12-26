@@ -1,6 +1,6 @@
 # Linux-Geräte: Programm und Schnittstelle zum Server
 
-Stand: 26.12.2026. Das Programm liegt in `linux-node/`, der Vertrag in [`contracts/device-node.yaml`](../contracts/device-node.yaml), die Entscheidung in [ADR 0056](adr/0056-linux-geraeteprogramm.md). **Noch nicht in Todolino:** die Endpunkte unter `/v1/node`, die Auslieferung des Befehls unter `/node` und die Geräteseite (Teil 2).
+Stand: 27.12.2026. Das Programm liegt in `linux-node/`, der Vertrag zum Gerät in [`contracts/device-node.yaml`](../contracts/device-node.yaml), der für Menschen und Agenten in [`contracts/devices.yaml`](../contracts/devices.yaml), die Entscheidung in [ADR 0056](adr/0056-linux-geraeteprogramm.md). Server, MCP und Web sind gebaut (Branch `brain/devices-linux-6c6fc1e0`, nicht gemergt: davor Sicherheitsprüfung).
 
 ## Ablauf
 
@@ -17,18 +17,12 @@ Voraussetzungen am Gerät: systemd mit cgroup v2, `python3`, `git`, `ip`, `mkfs.
 
 Ordner `/etc/todolino-node` (Zugang, nur für Root lesbar) und `/var/lib/todolino-node` (Arbeitslaufwerk), `/usr/local/bin/todolino-node`, die Einheiten `todolino-node.service` und `todolino.slice`, den Benutzer `todolino-job` ohne Anmeldung. Sonst nichts; kein offener Port.
 
-## Aufgaben für Teil 2 (Server)
+## In Todolino
 
-| Aufgabe | Worauf es ankommt |
-|---|---|
-| `GET /node` | Ausgabe von `linux-node/build-installer.sh <öffentliche Adresse>` |
-| Code erzeugen | Geräte gehören zur ganzen Instanz (kein Besitzer wählbar); nur Verwalter; ein Linux-Gerät darf die Mac-Runner-Wege (`/v1/runner/...`) nicht nutzen |
-| Gerätedaten | Grenzen, Rezepte, zuletzt gesehen, angehalten |
-| Projektwahl | je Gerät und Projekt „Tests“, „Builds“; neue Projekte aus. „Agents“ erst zeigen, wenn das Starten dort geht. Kundenprojekte bleiben aus, bis sie angehakt sind |
-| Aufträge | Warteschlange mit Lease (Heartbeat verlängert), `requeued` stellt zurück; Ausgabe durch den Geheimnis-Filter |
-| Anhalten, Weiter, Not-Aus | `paused`, `command: "stopJobs"`; Not-Aus für alle Geräte |
-| Entfernen | `command: "remove"`, danach `/v1/node/removed` anzeigen; bei ausgeschaltetem Gerät Token sofort sperren |
-| Alles auch über MCP | gleiche Rechte wie in der Oberfläche |
+- Seite „Rechner“, Abschnitt „Eigene Geräte“ (nur Administratoren): einbinden, Projekte wählen, Grenzen senken, anhalten, weiter, Not-Aus, entfernen mit Vorschau und Nachzählen.
+- Dasselbe über MCP (Scope `devices:write`). Test- und Build-Aufträge lassen sich bisher nur über MCP oder `POST /v1/devices/jobs` einreihen, nicht in der Oberfläche.
+- Nur öffentliche Repositorys (Klonen ohne Anmeldung), aus der Repository-Verknüpfung des Projekts.
+- Das Image liefert den Befehl unter `GET /node` aus (`NODE_INSTALLER_FILE`, Standard `/usr/share/todolino/install-node.sh`); `RELYING_PARTY_ORIGIN` steht im Befehl.
 
 ## Prüfen
 

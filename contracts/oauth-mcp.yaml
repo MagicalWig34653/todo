@@ -1,11 +1,12 @@
 openapi: 3.1.0
 info:
   title: Todolino OAuth und MCP
-  version: 1.52.0
+  version: 1.53.0
   description: >-
     OAuth-Zustimmung als Browserseite und JSON-API.
     MCP Streamable HTTP mit Initialize-Profil bis 2025-11-25; keine vollständige
     Konformität mit 2026-07-28. Reale Clientkompatibilität separat prüfen.
+    1.53.0 (Karte 6C6FC1E0, additiv, Handbuch 1.115.0, contracts/devices.yaml 1.0.0): neuer Scope devices:write (nur Administratoren) mit acht Geräte-Werkzeugen.
     1.51.0 (Karte D091535A, Handbuch 1.111.0, contracts/deploy.yaml 1.28.0): test_deploy_target verlangt projects:write (vorher
     projects:read), weil der Verbindungstest eine Probedatei schreibt.
     1.50.0 (Karte 837D3736, ADR 0055, Handbuch 1.110.0): neu list_project_connections (sharing:read). list_project_grants, list_agent_jobs und
@@ -482,6 +483,14 @@ x-mcp-tools:
   get_seats: {scope: 'tasks:read', notes: 'Siehe contracts/seats.yaml. Ergebnis {serverTime, snapshot|null}; stale nach 15 Minuten. REST GET /v1/seats.'}
   report_machines: {scope: 'machines:write', notes: 'Siehe contracts/machines.yaml und docs/MACHINES.md. Argumente machines?, remove?; höchstens ein Schreibvorgang je Rechner und 5 s.'}
   get_machines: {scope: 'tasks:read', notes: 'Siehe contracts/machines.yaml. Ergebnis {serverTime, doneToday, machines}. REST GET /v1/machines.'}
+  list_compute_devices: {scope: 'devices:write', notes: 'Siehe contracts/devices.yaml. Nur Administratoren.'}
+  get_compute_device: {scope: 'devices:write', notes: 'Siehe contracts/devices.yaml. Nur Administratoren.'}
+  add_compute_device: {scope: 'devices:write', notes: 'Siehe contracts/devices.yaml. Nur Administratoren.'}
+  set_compute_device_projects: {scope: 'devices:write', notes: 'Siehe contracts/devices.yaml. Nur Administratoren.'}
+  update_compute_device: {scope: 'devices:write', notes: 'Siehe contracts/devices.yaml. Nur Administratoren.'}
+  remove_compute_device: {scope: 'devices:write', notes: 'Siehe contracts/devices.yaml. Nur Administratoren.'}
+  stop_compute_devices: {scope: 'devices:write', notes: 'Siehe contracts/devices.yaml. Nur Administratoren.'}
+  queue_compute_job: {scope: 'devices:write', notes: 'Siehe contracts/devices.yaml. Nur Administratoren.'}
   start_call: {scope: 'tasks:write', notes: 'Siehe contracts/calls.yaml. Argumente reason?, callerName?; klingelt nur auf den VoIP-Geräten des eigenen Kontos; missed, wenn kein Gerät erreichbar; call_in_progress; quiet_hours; voice_unavailable. REST POST /v1/calls.'}
   list_calls: {scope: 'tasks:read', notes: 'Siehe contracts/calls.yaml. Argumente status?, limit?; Ergebnis {items: [Call]}, neueste zuerst. REST GET /v1/calls.'}
   report_session_event: {scope: 'tasks:write', required: [taskID, kind, text], notes: 'Siehe docs/MCP-PARITAET.md, Live-Ansicht. Arten tool, note, question, progress; Text bis 280 Zeichen; Idempotenz über clientUUID.'}

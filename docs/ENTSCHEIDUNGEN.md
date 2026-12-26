@@ -160,6 +160,14 @@
 - Entscheidung: Eine Python-Datei ohne Fremdpakete als systemd-Dienst; Grenzen und abgeschlossener Bereich über systemd, Platz über ein eigenes Laufwerk; nur ausgehende HTTPS-Abfragen; Kopplung mit dem vorhandenen Einmalcode (ADR 0008). Einzelheiten: [ADR 0056](adr/0056-linux-geraeteprogramm.md), [LINUX-GERAETE.md](LINUX-GERAETE.md).
 - Grund: Der Entwurf ist freigegeben (26.12.). Docker-Zugriff entspräche Root, systemd ist auf den Zielgeräten vorhanden.
 
+## 27.12.2026: Geräte im Server (Karte `6C6FC1E0`, Teil 2)
+
+- Eigene Tabellen `compute_devices`, `compute_grants`, `compute_jobs` statt `runner_devices`. Grund: Ein Gerätetoken erreicht so nie die Mac-Runner-Wege, und ein Gerät gehört keinem Konto.
+- Nur Administratoren, über MCP eigener Scope `devices:write`; Lauf-Token bekommen ihn nie. Grund: Wer Geräte einbindet oder Aufträge einreiht, bestimmt, welcher Code auf einer Maschine läuft.
+- Wählbar sind die Projekte, die der Administrator sieht; „Neue Projekte“ gilt nur für später angelegte. Grund: Niemand gibt fremde Projekte blind frei.
+- Aufträge einreihen vorerst nur per MCP und REST; nur öffentliche Repositorys. Grund: Die Vorlage sieht keine Taste dafür vor, und auf dem Gerät liegen keine Zugangsdaten.
+- „Agents“, Mac und Live-Auslastung werden nicht gezeigt. Grund: Es geht noch nicht bzw. wird nicht gemeldet.
+
 ## Bestätigte Nutzervorgaben
 
 1. Todo und Projektplanung in einer intuitiven Anwendung.

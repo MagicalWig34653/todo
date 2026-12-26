@@ -372,6 +372,21 @@ Gleicher Fachpfad für REST (Lesen) und MCP (Melden, Lesen): `LiveSessionService
 - Aufbewahrung: Cleanup löscht 3 Tage nach `done` (`tasks.updated_at`); Kaskaden auf Karte und Konto.
 - `wait_for_events` zeigt die Live-Meldungen nicht als Hinweis (sonst weckt sich der meldende Agent selbst); das Live-Token (ADR 0022) ändert sich trotzdem, damit PWA/App neu laden.
 
+## Geräte (Karte 6C6FC1E0, contracts/devices.yaml)
+
+Gleicher Fachpfad für REST und MCP: `ComputeService`. Nur Administratoren, Scope `devices:write`, begrenzt auf die Projekte der Verbindung.
+
+| Tool | Scope | Klasse | Argumente → Ergebnis |
+|---|---|---|---|
+| `list_compute_devices` | devices:write | A | `–`; REST in `contracts/devices.yaml` |
+| `get_compute_device` | devices:write | A | `deviceID`; REST in `contracts/devices.yaml` |
+| `add_compute_device` | devices:write | B | `limits, name?, projects?, newTests?, newBuilds?`; REST in `contracts/devices.yaml` |
+| `set_compute_device_projects` | devices:write | B | `deviceID, projects?, newTests?, newBuilds?`; REST in `contracts/devices.yaml` |
+| `update_compute_device` | devices:write | B | `deviceID, name?, paused?, limits?`; REST in `contracts/devices.yaml` |
+| `remove_compute_device` | devices:write | B | `deviceID, running? (finish, now, revoke)`; REST in `contracts/devices.yaml` |
+| `stop_compute_devices` | devices:write | B | `–`; REST in `contracts/devices.yaml` |
+| `queue_compute_job` | devices:write | B | `projectID, recipe, commit, directory?`; REST in `contracts/devices.yaml` |
+
 ## Sprachanhänge (T1 Schritt 1, 13.11.2026)
 
 Rolle `voice` mit `audio/mp4` und `audio/wav` (Vertrag `contracts/attachments.yaml` 1.1.0) gibt es bewusst nur im REST-Anhangsweg für die App. Die MCP-Werkzeuge `begin_task_upload`/`add_attachment` bieten Rolle und Medientypen weiter nur wie bisher an (Schema-Enum unverändert); Agenten lesen Sprachanhänge später über den Kanal #brain (T1 Schritt 2). Fachregeln (Magic Bytes, 5 MiB, 120 s aus dem Container) liegen in `AttachmentService`, nicht im Controller.
