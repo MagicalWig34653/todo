@@ -272,3 +272,53 @@ test('everything hidden explains how to get it back', async () => {
 	await page.getByTestId('dash-customize').click();
 	await expect(page.getByTestId('dash-all-hidden')).toContainText('Anpassen');
 });
+
+// Card 673E095E: the tile "Auslastung" holds its place while loading; the values arrive without moving anything.
+test('the load tile shows a placeholder and does not jump when the values arrive', async ({ browser }) => {
+	const report = {
+		zeit: new Date().toISOString(), claude_ampel: 'gruen', claude_frei_fuer_brain: 1, claude_nutzbare_konten: [4, 7],
+		codex: { verbraucht_pct: 5, erlaubt_bis_jetzt_pct: 19.2, ziel_pct: 75, freigabe: true }, platte_frei_gb: 104.9, platte_ampel: 'gruen'
+	};
+	expect((await page.request.put('/v1/system-status', { ...json, data: report })).ok()).toBeTruthy();
+	expect((await page.request.put('/v1/seats', { ...json, data: { header: { ampel: 'gruen' }, seats: [{ id: 'claude-1', kind: 'claude', state: 'free' }], queue: [] } })).ok()).toBeTruthy();
+	// Earlier cases hid and moved widgets on this account: back to the standard page.
+	const prefs = (await (await page.request.get('/v1/me/preferences')).json()) as { appearance: unknown };
+	expect((await page.request.put('/v1/me/preferences', { ...json, data: { version: 2, appearance: prefs.appearance, dashboard: { widgets: [] } } })).ok()).toBeTruthy();
+	// E2E_PICTURES is the folder the CI run keeps as an artifact.
+	const dir = process.env.DASHBOARD_SHOTS ?? process.env.E2E_PICTURES;
+	for (const [device, viewport] of [['desktop', DESKTOP], ['phone', PHONE]] as const) {
+		for (const colorScheme of ['light', 'dark'] as const) {
+			// A fresh context has the session but no remembered answers, like a first visit.
+			const context = await browser.newContext({ storageState: await page.context().storageState(), viewport: { width: viewport.width, height: device === 'phone' ? 3200 : 1400 }, colorScheme, serviceWorkers: 'block' });
+			const p = await context.newPage();
+			let release = () => {};
+			const gate = new Promise<void>((resolve) => (release = resolve));
+			await p.route(/\/v1\/(command-center|seats|system-status)(\?|$)/, async (route) => {
+				await gate;
+				await route.continue();
+			});
+			await p.goto('/');
+			const tile = p.getByTestId('widget-utilization');
+			const loading = tile.getByTestId('widget-loading').first();
+			await expect(loading).toBeVisible();
+			await expect(tile).toContainText('Agenten im Einsatz');
+			await p.evaluate(() => document.fonts.ready);
+			await p.waitForTimeout(400);
+			// The card can be stretched by a taller neighbour in its row: measure where its own content ends.
+			const contentHeight = () => tile.evaluate((el) => el.lastElementChild!.getBoundingClientRect().bottom - el.getBoundingClientRect().top);
+			const before = await contentHeight();
+			if (dir) await tile.screenshot({ path: `${dir}/load-tile-loading-${device}-${colorScheme}.png` });
+			if (dir) await p.screenshot({ path: `${dir}/load-page-loading-${device}-${colorScheme}.png`, fullPage: true });
+			release();
+			await expect(tile.getByTestId('system-status-row')).toBeVisible();
+			await expect(tile).toContainText('von 1');
+			await expect(tile.getByTestId('widget-loading')).toHaveCount(0);
+			const after = await contentHeight();
+			if (dir) await tile.screenshot({ path: `${dir}/load-tile-loaded-${device}-${colorScheme}.png` });
+			if (dir) await p.screenshot({ path: `${dir}/load-page-loaded-${device}-${colorScheme}.png`, fullPage: true });
+			expect.soft(Math.abs(after - before), `${device} ${colorScheme}: ${before} → ${after}`).toBeLessThanOrEqual(2);
+			await noSideScroll(p);
+			await context.close();
+		}
+	}
+});

@@ -39,6 +39,7 @@ export const deDashboard = {
 	'dash.projects.stale': 'Stand veraltet',
 	'dash.projects.noTasks': 'keine Aufgaben',
 	'dash.util.agents': 'Agenten im Einsatz',
+	'dash.util.seatsNone': 'keine Angabe',
 	'dash.util.seats': 'Plätze belegt',
 	'dash.util.seatsValue': '{running} von {total}',
 	'dash.flow.empty': 'Gerade ist nichts unterwegs.',

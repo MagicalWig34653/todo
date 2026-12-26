@@ -1743,6 +1743,12 @@ Die Fortschrittsstriche standen unten in „Details“ und am Handy hinter „We
 - Die Rückfrage vor dem Löschen ist die vorhandene Freigabe-Karte, über der Liste und nach Ordnern zusammengefasst, statt eines zweiten Dialogs (nichts doppelt).
 - 24.12.2026 (Abnahme B9, B11, B12): Unter 1024 px bekommt die Namensspalte mehr Platz als die Server-Spalte und die Ordner-Einrückung bleibt klein wie am Handy, damit Dateinamen am Tablet ganz bleiben. „0 hochladen“ entfällt. Das Holen-Zeichen eines Ordners ist grün, wenn jedes Holen nur eine Datei hinzufügt, wie bei den Dateien darunter.
 
+## 25.12.2026: Kachel „Auslastung“ lädt mit Platzhalter (Karte 673E095E, f-669502b9)
+
+- Entscheidung (nur PWA): Beide Zeilen („Agenten im Einsatz“, „Plätze belegt“) stehen von Anfang an mit ihrer Beschriftung; nur die Werte sind Platzhalter. Ohne Platz-Meldung bleibt die Zeile mit „keine Angabe“ stehen, statt zu verschwinden. Die Lage-Zeile darunter zeigt beim Laden Platzhalter in der Form einer üblichen Meldung und merkt sich die letzte Antwort wie die übrigen Kacheln.
+- Grund: Kartentext „Platzhalter ohne Springen“. Eine Zeile, die erscheint oder verschwindet, verschiebt alles darunter.
+- Grenze: Beim allerersten Besuch ohne jede Meldung eines Rechners wird die Kachel unten um den Hinweistext größer; vorher ist nicht bekannt, ob es eine Meldung gibt.
+
 ## 23.12.2026: Kalender-Monat: Raster ab 1280 px, „heute“ im Blick (Karte 06072E95, f-51ea3e18)
 
 - Ab 1280 px Fensterbreite ist der Monat immer ein Raster; die Umschaltung auf Tageszeilen nach Spaltenbreite (unter 576 px) gilt nur darunter. Grund: Ein sichtbarer Rollbalken nahm dem Raster die 12 px Reserve.

@@ -55,6 +55,10 @@
 - Nachbesserung nach Abnahme (Branch `brain/deploy-folders-fix-95f4a4b2`): kein Regler bei gemischtem Ordner, keine wirkungslosen Tasten, Startzustand und Handyzeilen wie im Entwurf, FTPS-Test `testFTPSRemovesOnlyEmptyFolders` (`scripts/test-deploy-servers.sh`).
 - Offen: Aufnahme ins nächste Release; Server-Deploy bei Lino.
 
+## 25.12.2026: Kachel „Auslastung“ mit Platzhalter (Karte `673E095E`, f-669502b9, Branch `brain/load-tile-placeholder-673e095e-1225`; nur PWA, kein Deploy, kein TestFlight)
+
+- `DashboardView.svelte` und `SystemStatusBar.svelte`; Tests `web/tests/load-tile-placeholder.test.ts` (rot auf altem Code, dann grün) und in `web/e2e/dashboard.spec.ts` (Höhe beim Laden = geladen, ±2 px, breit/Handy, hell/dunkel). Entscheidung siehe `ENTSCHEIDUNGEN.md` vom 25.12.
+
 ## 25.12.2026: HIG-Blocker und hohe Punkte (Karte `17A4E197`, f-75d3aafc; PR #356 und todo-apple #190, kein Deploy, kein TestFlight)
 
 - Umgesetzt: Titel im Graph am Tablet; gestapelte Umschalter, Karten-Kopf, Kartentitel und Profil bei 200 % Schrift; kein Ersatzwert und kein Leer-Text beim Laden/Fehler (Karte, Teams, Pipeline); Kosten mit nächstem Schritt. iPhone (#190, Entwurf): harte Unterkante unter der Sprechtaste.
