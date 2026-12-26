@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { de } from '../src/lib/i18n/de.js';
 import {
-	ACTION_ROLE, accessRows, ancestors, can, hasRole, inheritedChain, initialsOf, isOwner, missingRole, newTaskProject, participants, roleOf, roleRank, ROLES, sharedWithMe, whoCanSee,
+	ACTION_ROLE, accessRows, ancestors, can, hasRole, initialsOf, isOwner, missingRole, newTaskProject, participants, roleOf, roleRank, ROLES, sharedWithMe, whoCanSee,
 	type AccessRow
 } from '../src/lib/access.js';
 import type { Project, ProjectGrant, Role } from '../src/lib/api.js';
@@ -73,37 +73,27 @@ describe('shared projects', () => {
 });
 
 describe('inheritance', () => {
-	const tree = [proj('root', null), proj('mid', 'root'), proj('leaf', 'mid')];
-	const grants: Record<string, { inherits: boolean; grants: ProjectGrant[] | null }> = {
-		mid: { inherits: true, grants: [grant('g2', 'person', 'bob', 'edit', 'Bob')] },
-		root: { inherits: true, grants: [grant('g1', 'person', 'ann', 'read', 'Ann'), grant('g3', 'person', 'bob', 'read', 'Bob')] }
-	};
-	it('collects ancestor grants only while inheritance is on', async () => {
-		const loaded: string[] = [];
-		const load = async (p: Project) => (loaded.push(p.id), grants[p.id]!);
-		expect((await inheritedChain(tree[2]!, false, tree, load)).length).toBe(0);
-		expect(loaded).toEqual([]);
-		const chain = await inheritedChain(tree[2]!, true, tree, load);
-		expect(chain.map((c) => c.project.id)).toEqual(['mid', 'root']);
-		const stop = await inheritedChain(tree[2]!, true, tree, async (p) => (p.id === 'mid' ? { inherits: false, grants: grants.mid!.grants } : grants[p.id]!));
-		expect(stop.map((c) => c.project.id)).toEqual(['mid']);
-	});
-	it('marks inherited rows and lets a direct grant win over an inherited one', async () => {
-		const chain = await inheritedChain(tree[2]!, true, tree, async (p) => grants[p.id]!);
-		const rows = accessRows([grant('d1', 'person', 'ann', 'manage', 'Ann')], chain, (g) => g.principalID);
-		expect(rows.map((r) => [r.principal.name, r.role, r.inheritedFrom?.name ?? null])).toEqual([
-			['Ann', 'manage', null],
-			['Bob', 'edit', 'mid']
-		]);
+	it('marks inherited rows and lets the nearest grant win', () => {
+		const down = (g: ProjectGrant, id?: string, name?: string): ProjectGrant => ({ ...g, inherited: true, inheritedFromID: id, inheritedFromName: name });
+		const rows = accessRows(
+			[
+				down(grant('m1', 'person', 'bob', 'edit', 'Bob'), 'mid', 'Haus'), down(grant('m2', 'person', 'ann', 'read', 'Ann'), 'mid', 'Haus'),
+				down(grant('r1', 'person', 'bob', 'read', 'Bob'), 'root', 'Alles'), down(grant('h1', 'team', 't', 'comment', 'LAB')),
+				grant('d1', 'person', 'ann', 'manage', 'Ann')
+			],
+			(g) => g.principalID
+		);
+		expect(rows.map((r) => [r.principal.name, r.role, r.inheritedFrom?.name])).toEqual([['Ann', 'manage', undefined], ['Bob', 'edit', 'Haus'], ['LAB', 'comment', null]]);
+		expect(rows.map((r) => r.grantID)).toEqual(['d1', undefined, undefined]);
 	});
 	it('uses a fallback when the name is unknown', () => {
-		const rows = accessRows([grant('d1', 'person', 'zed', 'read')], [], (g) => `Konto ${g.principalID}`);
+		const rows = accessRows([grant('d1', 'person', 'zed', 'read')], (g) => `Konto ${g.principalID}`);
 		expect(rows[0]!.principal.name).toBe('Konto zed');
 	});
 });
 
 describe('whoCanSee', () => {
-	const labels = { owner: 'Eigentümer', direct: 'Direkt', team: (n: string) => `Team ${n}`, inherited: (n: string) => `geerbt von ${n}` };
+	const labels = { owner: 'Eigentümer', direct: 'Direkt', team: (n: string) => `Team ${n}`, inherited: (n: string | null) => `geerbt von ${n}` };
 	const rows: AccessRow[] = [
 		{ key: '1', principal: { type: 'person', id: 'bob', name: 'Bob' }, role: 'read' },
 		{ key: '2', principal: { type: 'team', id: 't1', name: 'Familie' }, role: 'edit' },

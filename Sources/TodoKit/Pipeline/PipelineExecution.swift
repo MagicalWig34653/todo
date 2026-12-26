@@ -55,7 +55,7 @@ enum PipelineExecution {
         return try await canStart(user, projectID: execution.projectID, on: db)
     }
 
-    /// Whether the person may stop this execution and read its runner texts (`ProjectAccess.controlAgentRun`).
+    /// Whether the person may stop this execution (`ProjectAccess.controlAgentRun`).
     static func canControl(_ user: User, _ execution: TaskPipelineExecution?, on db: any Database) async throws -> Bool {
         guard let execution else { return false }
         do {
@@ -394,12 +394,9 @@ enum PipelineExecution {
         if job == nil, execution.state == ExecutionState.completed {
             job = try await AgentJob.query(on: db).filter(\.$pipelineExecutionID == id).filter(\.$state == "awaiting_review").first()
         }
-        // The progress text of a runner is for those who control the run.
+        // For everybody who may read the card (ADR 0055), without secrets.
+        let progress = job.flatMap { $0.progress.isEmpty ? nil : SecretFilter.redactLong($0.progress) }
         let canControl = try await canControl(viewer, execution, on: db)
-        var progress: String?
-        if let job, !job.progress.isEmpty, canControl {
-            progress = SecretFilter.redactLong(job.progress)
-        }
         return PipelineExecutionDTO(id: id, state: execution.state, reason: execution.reason, step: execution.step,
             bindingID: execution.bindingID, bindingLabel: binding?.label ?? "", deviceLabel: device?.label ?? "",
             runnerSupportsPipeline: device?.pipelineSeenAt != nil, jobID: job?.id, jobState: job?.state, jobProgress: progress, canControl: canControl,

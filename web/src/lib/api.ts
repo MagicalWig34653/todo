@@ -386,10 +386,14 @@ export interface AgentJob {
 	id: string;
 	taskID: string;
 	projectID: string;
+	/** Account that started it. */
+	requestedBy: string;
 	bindingID: string;
 	mode: 'clarify' | 'implement';
 	state: JobState;
 	progress: string;
+	/** Only on jobs of a pipeline execution. */
+	pipelineExecutionID?: string | null;
 }
 export interface JobListItem {
 	job: AgentJob;
@@ -473,6 +477,10 @@ export interface ProjectGrant {
 	role: Role;
 	/** Display name of the person or name of the team. */
 	principalName?: string | null;
+	/** Passed down by a parent project; its ID and name are missing when the viewer cannot open it. */
+	inherited?: boolean | null;
+	inheritedFromID?: string | null;
+	inheritedFromName?: string | null;
 }
 export interface EffectiveVisibility {
 	projectID: string;
@@ -832,6 +840,7 @@ export interface ProjectConnection {
 	ownerName?: string | null;
 	isOwn: boolean;
 	role?: Role | null;
+	/** Empty for somebody else's connection unless the viewer manages the project. */
 	scopes: string[];
 	lastUsedAt?: string | null;
 }
@@ -1878,10 +1887,10 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 			request<AgentJob>('POST', '/agents/jobs', j),
 		jobDetail: (id: string) => request<JobDetail>('GET', `/agents/jobs/${id}`),
 		stopJob: (id: string) => request<AgentJob>('POST', `/agents/jobs/${id}/stop`, {}),
-		listJobs: (params: { state?: JobState | ''; projectID?: string; before?: string | null; limit?: number } = {}) =>
+		listJobs: (params: { state?: JobState | ''; projectID?: string; taskID?: string; before?: string | null; limit?: number } = {}) =>
 			request<JobPage>(
 				'GET',
-				`/agents/jobs${query({ state: params.state, projectID: params.projectID, before: params.before, limit: params.limit })}`
+				`/agents/jobs${query({ state: params.state, projectID: params.projectID, taskID: params.taskID, before: params.before, limit: params.limit })}`
 			),
 
 		// Responsibility (contracts/assignments.yaml); older servers answer 404.
@@ -2006,6 +2015,8 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 		setAvatar: (data: string) => request<{ version: string }>('PUT', '/me/avatar', { data }),
 		removeAvatar: () => request<void>('DELETE', '/me/avatar'),
 		listGrants: (projectID: string) => request<ProjectGrant[]>('GET', `/projects/${projectID}/grants`),
+		/** Everybody with a share, those of parent projects included (nearest first); readable from the read role on. */
+		listAccess: (projectID: string) => request<ProjectGrant[]>('GET', `/projects/${projectID}/grants?inherited=true`),
 		putGrant: (projectID: string, principalType: PrincipalType, principalID: string, role: Role) =>
 			request<ProjectGrant>('PUT', `/projects/${projectID}/grants`, { principalType, principalID, role }),
 		deleteGrant: (projectID: string, grantID: string) =>

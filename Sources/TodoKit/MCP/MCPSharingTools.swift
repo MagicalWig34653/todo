@@ -56,6 +56,31 @@ enum SharingOperations {
         return try await GrantDTO(grant, on: access.db)
     }
 
+    /// Who the project is shared with, visible from the read role on (ADR 0055; the caller checked it). `inherited` adds what
+    /// parent projects pass down, nearest first. `allowed` (MCP grant) limits which parents are named.
+    static func grants(of project: Project, viewer: User, inherited: Bool, allowed: Set<UUID>? = nil, on db: any Database) async throws -> [GrantDTO] {
+        let pid = try project.requireID()
+        func rows(_ id: UUID) async throws -> [ProjectGrant] {
+            try await ProjectGrant.query(on: db).filter(\.$projectID == id).sort(\.$id).all()
+        }
+        var result: [GrantDTO] = []
+        for grant in try await rows(pid) { result.append(try await GrantDTO(grant, on: db)) }
+        guard inherited else { return result }
+        var current = project
+        var seen: Set<UUID> = [pid]
+        // The same walk as `SharingAccess.visibility`: up until a project does not inherit.
+        while try await ProjectSharing.query(on: db).filter(\.$projectID == current.requireID()).first()?.inherits != false,
+              let parentID = current.parentID, seen.insert(parentID).inserted, let parent = try await Project.find(parentID, on: db) {
+            let readable = try await SharingAccess(user: viewer, db: db).visibility(parent).role != nil
+            let visible = readable && (allowed?.contains(parentID) ?? true)
+            for grant in try await rows(parentID) {
+                result.append(try await GrantDTO(grant, inheritedFrom: parent, visible: visible, projectID: pid, on: db))
+            }
+            current = parent
+        }
+        return result
+    }
+
     static func deleteGrant(_ access: SharingAccess, projectID: UUID, grantID: UUID) async throws {
         _ = try await ProjectAccess(user: access.user, db: access.db).project(projectID, role: .manage)
         guard let grant = try await ProjectGrant.find(grantID, on: access.db), grant.projectID == projectID else { throw Abort(.notFound) }
@@ -275,7 +300,10 @@ extension ConfirmableActions {
 extension MCPController {
     static let sharingTools: [Tool] = [
         Tool(name: "list_project_grants", scope: "sharing:read",
-             description: "List who a project is shared with (person or team, role read|comment|edit|manage). Needs manage rights on the project, which must be in this connection's grant.",
+             description: "List who a project is shared with (person or team, role read|comment|edit|manage), visible from the read role on; the project must be in this connection's grant. The owner is not in the list (get_project_structure). With includeInherited also the shares parent projects pass down (inherited: true, inheritedFromID/inheritedFromName only if you can reach that parent).",
+             properties: ["projectID": Schema.uuid("Project id."), "includeInherited": Schema.boolean("Also list shares passed down by parent projects (default false).")], required: ["projectID"]),
+        Tool(name: "list_project_connections", scope: "sharing:read",
+             description: "List the MCP connections that reach a project: grantID, name, ownerID, ownerName, isOwn, role (the role of its person; a connection never has more). Visible from the read role on. scopes, clientName and lastUsedAt only for your own connections and for people who manage the project. Read only; people remove connections in the app.",
              properties: ["projectID": Schema.uuid("Project id.")], required: ["projectID"]),
         Tool(name: "get_project_visibility", scope: "sharing:read",
              description: "Effective rights on a project: your role (read|comment|edit|manage), whether you own it, can delete it, whether it inherits grants from its parent, who may start agents (agentStart owner|manage|edit) and whether you may (canStartAgent). With userID (manage rights needed) the same for another person.",
@@ -332,12 +360,12 @@ extension MCPController {
         switch name {
         case "list_project_grants":
             let pid = try uuid(a["projectID"])
-            _ = try await project(pid, user: user, grant: grant, db: db, role: .manage)
-            var result: [GrantDTO] = []
-            for g in try await ProjectGrant.query(on: db).filter(\.$projectID == pid).sort(\.$id).limit(200).all() {
-                result.append(try await GrantDTO(g, on: db))
-            }
-            return try .encoded(result)
+            let p = try await project(pid, user: user, grant: grant, db: db)
+            return try .encoded(try await SharingOperations.grants(of: p, viewer: user, inherited: optionalBool(a, "includeInherited") ?? false,
+                                                                   allowed: Set(grant.effectiveProjects), on: db))
+        case "list_project_connections":
+            let p = try await project(uuid(a["projectID"]), user: user, grant: grant, db: db)
+            return try .encoded(try await ConnectionService.visibleList(project: p, viewer: user, db: db))
         case "get_project_visibility":
             let pid = try uuid(a["projectID"])
             let p = try await project(pid, user: user, grant: grant, db: db)

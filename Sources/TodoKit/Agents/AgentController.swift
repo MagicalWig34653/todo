@@ -34,10 +34,10 @@ struct AgentEventDTO: Content {
     let id: UUID; let runID: UUID?; let kind: String; let detail: String; let createdAt: Date
 }
 struct AgentDetail: Content {
-    let job: AgentJobDTO
+    private(set) var job: AgentJobDTO
     let task: TaskDTO
-    let questions: [AgentQuestionDTO]
-    let events: [AgentEventDTO]
+    private(set) var questions: [AgentQuestionDTO]
+    private(set) var events: [AgentEventDTO]
     /// Only on the runner's view of a pipeline job.
     var pipeline: RunnerPipelineDTO? = nil
     init(_ job: AgentJob, on db: any Database) async throws {
@@ -54,6 +54,19 @@ struct AgentDetail: Content {
         events = try await AgentEvent.query(on: db).filter(\.$jobID == job.requireID()).sort(\.$createdAt).sort(\.$id).all().map {
             AgentEventDTO(id: try $0.requireID(), runID: $0.runID, kind: $0.kind, detail: $0.detail, createdAt: $0.createdAt)
         }
+    }
+    /// See `AgentJobDTO.forReaders`.
+    func forReaders() -> AgentDetail {
+        var copy = self
+        copy.job = job.forReaders()
+        copy.questions = questions.map {
+            AgentQuestionDTO(id: $0.id, taskID: $0.taskID, prompt: SecretFilter.redactLong($0.prompt), options: $0.options,
+                             answer: $0.answer.map(SecretFilter.redactLong), authorID: $0.authorID)
+        }
+        copy.events = events.map {
+            AgentEventDTO(id: $0.id, runID: $0.runID, kind: $0.kind, detail: SecretFilter.redactLong($0.detail), createdAt: $0.createdAt)
+        }
+        return copy
     }
 }
 
@@ -143,7 +156,7 @@ struct AgentController: RouteCollection {
         return result
     }
 
-    /// Agent jobs of the projects the caller may start agents in: all of them for the owner, otherwise only their own runs.
+    /// Agent jobs of every project the caller may read (ADR 0055), like the detail route.
     @Sendable func listJobs(_ req: Request) async throws -> AgentJobPage {
         let user = try await req.requireUser()
         var projectID: UUID?
@@ -182,16 +195,11 @@ struct AgentController: RouteCollection {
                         limit: Int, cursor: (Double, String)?) async throws -> AgentJobPage {
         let access = ProjectAccess(user: user, db: db)
         var projects: [Project]
-        // Projects whose owner is asking; elsewhere the start right only covers the person's own runs.
-        var owned = Set<UUID>()
         if let projectID {
             if let allowed, !allowed.contains(projectID) { throw Abort(.notFound) }
-            projects = [try await access.startAgent(in: projectID)]
-            if try await access.ownsProject(projects[0]) { owned = [projectID] }
+            projects = [try await access.project(projectID)]
         } else {
-            let (snapshot, ordered) = try await SharingAccess(user: user, db: db).snapshot()
-            projects = try ordered.filter { try snapshot.visibility($0).canStartAgent }
-            owned = Set(try projects.filter { try snapshot.visibility($0).canTransferOwnership }.map { try $0.requireID() })
+            projects = try await access.visibleProjects()
             if let allowed { projects = projects.filter { allowed.contains($0.id ?? UUID()) } }
         }
         guard !projects.isEmpty else { return AgentJobPage(items: [], nextCursor: nil) }
@@ -199,7 +207,7 @@ struct AgentController: RouteCollection {
         var query = AgentJob.query(on: db).filter(\.$projectID ~~ Array(names.keys))
         if let taskID { query = query.filter(\.$taskID == taskID) }
         if let state { query = query.filter(\.$state == state) }
-        let jobs = try await query.all().filter { owned.contains($0.projectID) || $0.requestedBy == user.id }
+        let jobs = try await query.all()
         // Jobs carry no timestamp of their own; the `released` event is the creation time.
         let released = try await AgentEvent.query(on: db).filter(\.$kind == "released")
             .filter(\.$jobID ~~ jobs.map { try $0.requireID() }).all()
@@ -215,7 +223,7 @@ struct AgentController: RouteCollection {
             let id = try job.requireID()
             let created = createdAt[id]
             return ((created?.timeIntervalSince1970 ?? 0, id.uuidString), AgentJobListItem(
-                job: try AgentJobDTO(job), taskTitle: titles[job.taskID] ?? "", projectName: names[job.projectID] ?? "",
+                job: try AgentJobDTO(job).forReaders(), taskTitle: titles[job.taskID] ?? "", projectName: names[job.projectID] ?? "",
                 createdAt: created))
         }
         rows.sort { $0.key.0 != $1.key.0 ? $0.key.0 > $1.key.0 : $0.key.1 > $1.key.1 }
@@ -317,7 +325,7 @@ struct AgentController: RouteCollection {
 
     @Sendable func detail(_ req: Request) async throws -> AgentDetail {
         let user = try await req.requireUser()
-        return try await AgentDetail(AgentService.humanJob(id(req), user: user, on: req.db), on: req.db)
+        return try await AgentDetail(AgentService.accessibleJob(id(req), user: user, role: .read, on: req.db), on: req.db).forReaders()
     }
 
     @Sendable func stop(_ req: Request) async throws -> AgentJobDTO {

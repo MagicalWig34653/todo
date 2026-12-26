@@ -24,7 +24,7 @@ PR #302: gzip-Stufe 1, schlankes Board, Galerie mit Vorschaubildern, Schranke vo
 
 ## Checkpoint 25.12.2026 – Papierkorb (`837D3736`, f-92e0f662)
 
-Teil 1 der Berechtigungs-Umsetzung: ADR 0054. Zusammengeführt wird PR #360 nur mit grüner CI. Nächster Schritt danach: die offenen Sichtbarkeitsregeln als eigene Schritte, Papierkorb in der Apple-App.
+Teil 1 der Berechtigungs-Umsetzung: ADR 0054. Zusammengeführt wird PR #360 nur mit grüner CI. Die vier Sichtbarkeitsregeln folgen mit ADR 0055 (f-28a92c53, Branch `brain/visibility-837d3736-1226`). Danach offen: beides in der Apple-App.
 
 ## Checkpoint 24.12.2026 – Handy ohne Leiste oben (`EFFE3B3A`, f-ec250545)
 

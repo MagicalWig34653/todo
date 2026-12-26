@@ -58,7 +58,7 @@ final class TaskConnectionAssigneeTests: XCTestCase {
         }
     }
 
-    /// Card D1F44114: a person with "edit" may not read the connection list, but learns the one connection a review card goes to.
+    /// Card D1F44114: the handover names one connection only; the list (ADR 0055) shows an editor name and person, not the rights.
     func testAnEditorGetsOnlyTheConnectionTheReviewCardGoesTo() async throws {
         try await with { f, access, grant in
             func session(_ role: ProjectRole) async throws -> String {
@@ -72,7 +72,8 @@ final class TaskConnectionAssigneeTests: XCTestCase {
             let path = "/v1/projects/\(try f.project.requireID())/handover-connection"
             let editor = try await session(.edit)
             let list = try await f.test.json(.GET, "/v1/projects/\(try f.project.requireID())/connections", token: editor)
-            XCTAssertEqual(list.status, .forbidden)
+            XCTAssertEqual(list.status, .ok)
+            XCTAssertEqual(list.list?.first?["scopes"] as? [String], [])
 
             let found = try await f.test.json(.GET, path, token: editor)
             XCTAssertEqual(found.status, .ok, String(describing: found.body))

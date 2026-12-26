@@ -202,6 +202,20 @@ jobs:
           path: ${{ runner.temp }}/trash-shots
           if-no-files-found: ignore
           retention-days: 7
+      # What the role "Lesen" sees (card 837D3736, ADR 0055): runs, pipeline, access and deploy target without secrets, with pictures.
+      - name: Visibility browser E2E (Chromium)
+        if: ${{ !cancelled() }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/visibility-shots"
+          VISIBILITY_SHOTS="$RUNNER_TEMP/visibility-shots" E2E_NATIVE=.build/debug/App scripts/web-check.sh visibility
+      - name: Keep the visibility pictures
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: visibility-pictures
+          path: ${{ runner.temp }}/visibility-shots
+          if-no-files-found: ignore
+          retention-days: 7
       # Card DD631E39: the confirmation card of a team invitation, phone and desktop, light and dark.
       - name: Keep the invitation pictures
         if: always()

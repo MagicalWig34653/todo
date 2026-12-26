@@ -261,7 +261,7 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
 
 - **Standard nur Eigentümer, je Projekt umstellbar** auf ab Verwalten oder ab Bearbeiten (Umsetzungskarte 7 aus C10D41E1). Bestehende Projekte ändern sich nicht.
 - **Keine Vererbung auf Unterprojekte.** Sonst bekämen Leute ein Startrecht, das der Eigentümer des Unterprojekts nie vergeben hat.
-- **Nur eigene Läufe.** Ein Lauf arbeitet auf dem Mac der Person, die ihn gestartet hat; fremde Läufe sieht und stoppt nur der Eigentümer. Fortsetzen kann nur, wer gestartet hat; das gilt auch unter mehreren Team-Admins. Mitsehen ab Lesen kommt mit Karte 837D3736.
+- **Nur eigene Läufe.** Ein Lauf arbeitet auf dem Mac der Person, die ihn gestartet hat; fremde Läufe sieht und stoppt nur der Eigentümer. Fortsetzen kann nur, wer gestartet hat; das gilt auch unter mehreren Team-Admins. Mitsehen ab Lesen: ADR 0055.
 - **Automatische Starts bleiben beim Eigentümer,** weil der Wächter auf dessen Mac startet.
 - **Recht verloren heißt Lauf beendet,** auch bei gesenkter Rolle, entzogener Freigabe oder verschobenem Projekt. Abbrechen ist sicherer als weiterlaufen lassen.
 - **Über MCP braucht mehr Recht eine Bestätigung der Person,** weniger Recht wirkt direkt. Eine Verbindung soll Rechte nicht allein ausweiten.
@@ -1688,7 +1688,11 @@ Die Fortschrittsstriche standen unten in „Details“ und am Handy hinter „We
 ## 25.12.2026: Papierkorb für Karten (Karte 837D3736, f-92e0f662)
 
 - Löschen ab „Bearbeiten“, 30 Tage wiederherstellbar, Agenten weiter nur mit Bestätigung. Regeln und Gründe: [ADR 0054](adr/0054-papierkorb-fuer-karten.md).
-- Offen an der Karte: Rückfragen/Reviews nach Projektrolle (4.7), Läufe ab „Lesen“ (4.3), „Wer hat Zugriff“ ab „Lesen“ (4.2/4.9), Deploy-Ziel für Verbindungen (4.9).
+
+## 25.12.2026: Mehr sehen ab „Lesen“ (Karte 837D3736, f-28a92c53)
+
+- Läufe, Pipeline und „Wer hat Zugriff“ ab „Lesen“; Rückfragen aus Läufen ab „Kommentieren“, Reviews ab „Bearbeiten“; Verbindungen sehen das Deploy-Ziel wie ihre Person, nie Passwort oder Schlüssel. Regeln und Gründe: [ADR 0055](adr/0055-sichtbarkeit-ab-lesen.md).
+- Starten und Stoppen von Läufen folgt dem Startrecht (Karte 4F2C1AE5).
 
 ## 24.12.2026: Profilbild statt Kürzel (Karte B03E21B4, f-8076294d)
 

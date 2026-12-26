@@ -315,7 +315,7 @@ components:
         runnerSupportsPipeline: {type: boolean, description: Das Gerät hat schon einmal mit pipeline=1 angefragt}
         jobID: {type: string, format: uuid, description: Offener Auftrag; bei completed der Auftrag mit wartendem Review}
         jobState: {type: string}
-        jobProgress: {type: string, description: Fortschritt bzw. Kontingent-Bremse; nur wenn canControl}
+        jobProgress: {type: string, description: Fortschritt bzw. Kontingent-Bremse; für alle mit Leserecht am Projekt; Geheimnisse gefiltert (ADR 0055)}
         canControl: {type: boolean, description: "1.3.0 (Karte 4F2C1AE5): Betrachter darf stoppen (wer gestartet hat, solange das Startrecht besteht, und der Eigentümer)"}
         canContinue: {type: boolean, description: "1.3.0: Betrachter darf fortsetzen (nur wer gestartet hat, der Lauf arbeitet auf dessen Mac; sonst 403 agent_run_not_yours)"}
         createdAt: {type: string, format: date-time}

@@ -52,6 +52,21 @@ struct AgentJobDTO: Content {
         mode = job.mode; scope = job.scope; state = job.state; progress = job.progress
         result = try job.result.map { try JSONDecoder().decode(AgentResult.self, from: Data($0.utf8)) }
     }
+
+    /// What people and their connections get to see (ADR 0055): everybody who may read the project reads the run, so the
+    /// texts of the runner and of the order pass the secret filter. The runner itself works with the unchanged job.
+    func forReaders() -> AgentJobDTO { AgentJobDTO(masking: self) }
+
+    private init(masking job: AgentJobDTO) {
+        id = job.id; taskID = job.taskID; projectID = job.projectID; bindingID = job.bindingID; requestedBy = job.requestedBy
+        taskRevision = job.taskRevision; previousJobID = job.previousJobID; mode = job.mode; state = job.state
+        pipelineStep = job.pipelineStep; pipelineExecutionID = job.pipelineExecutionID
+        scope = SecretFilter.redactLong(job.scope); progress = SecretFilter.redactLong(job.progress)
+        result = job.result.map {
+            AgentResult(summary: SecretFilter.redactLong($0.summary), references: $0.references.map(SecretFilter.redactLong),
+                        checks: $0.checks.map(SecretFilter.redactLong), limitations: $0.limitations.map(SecretFilter.redactLong))
+        }
+    }
 }
 
 struct AgentRunDTO: Content {
@@ -390,6 +405,15 @@ extension AgentService {
         return job
     }
 
+    /// Seeing a run, answering its questions and deciding its review follow the project role (ADR 0055); only starting,
+    /// stopping and continuing need `humanJob`.
+    static func accessibleJob(_ id: UUID, user: User, role: ProjectRole, on db: any Database) async throws -> AgentJob {
+        guard let job = try await AgentJob.find(id, on: db) else { throw Abort(.notFound) }
+        let task = try await ProjectAccess(user: user, db: db).task(job.taskID, role: role)
+        guard task.projectID == job.projectID else { throw Abort(.notFound) }
+        return job
+    }
+
     /// `origin == .scheduler` is the guard (ADR 0033): it needs the connection (`integrationGrant`), the account switch,
     /// the card's one-time permission, a card that is not done and not blocked. A retry with the same `body.id` returns
     /// the existing job before any of that is evaluated (the permission is consumed by the first start).
@@ -472,13 +496,16 @@ extension AgentService {
 
     static func humanTransition(jobID: UUID, decision: String, user: User, on database: any Database) async throws -> AgentJobDTO {
         guard ["stop", "accept", "request_changes"].contains(decision) else { throw Abort(.badRequest) }
-        let initial = try await humanJob(jobID, user: user, on: database)
+        let permitted: @Sendable (any Database) async throws -> AgentJob = { db in
+            decision == "stop" ? try await humanJob(jobID, user: user, on: db) : try await accessibleJob(jobID, user: user, role: .edit, on: db)
+        }
+        let initial = try await permitted(database)
         guard let binding = try await ProjectRunnerBinding.find(initial.bindingID, on: database) else { throw Abort(.notFound) }
         let pipelineTask = initial.pipelineExecutionID == nil ? nil : initial.taskID
         return try await database.transaction { db in
             try await lockRow(table: RunnerDevice.schema, id: binding.deviceID, on: db)
             if let pipelineTask { try await lockRow(table: TodoTask.schema, id: pipelineTask, on: db) }
-            let job = try await humanJob(jobID, user: user, on: db)
+            let job = try await permitted(db)
             if decision == "stop" {
                 guard ["queued", "claimed", "running", "waiting_for_answer"].contains(job.state) else { throw Abort(.conflict) }
                 job.state = "cancelled"
@@ -490,6 +517,8 @@ extension AgentService {
                 }
             } else {
                 guard job.state == "awaiting_review" else { throw Abort(.conflict) }
+                let review = try await TaskReview.query(on: db).filter(\.$agentJobID == jobID).filter(\.$state == "pending").first()
+                try await WorkflowService.requireReviewHandover(review?.reviewerID, projectID: job.projectID, user: user, on: db)
                 job.state = decision == "accept" ? "succeeded" : "failed"
                 try await WorkflowMirror.runnerDecided(job: job, accepted: decision == "accept", user: user, on: db)
             }
@@ -499,19 +528,19 @@ extension AgentService {
             }
             try await AgentService.event(job, kind: decision, detail: try user.requireID().uuidString, on: db)
             try await appendLockedActivity(taskID: job.taskID, actorType: .person, actorID: user.requireID(), kind: "agent.\(decision)", subjectID: job.id, on: db)
-            return try AgentJobDTO(job)
+            return try AgentJobDTO(job).forReaders()
         }
     }
 
     static func answer(questionID: UUID, value: String, user: User, freeText: Bool = false, on database: any Database) async throws -> AgentDetail {
         guard let question = try await AgentQuestion.find(questionID, on: database) else { throw Abort(.notFound) }
-        let initial = try await humanJob(question.jobID, user: user, on: database)
+        let initial = try await accessibleJob(question.jobID, user: user, role: .comment, on: database)
         guard let binding = try await ProjectRunnerBinding.find(initial.bindingID, on: database) else { throw Abort(.notFound) }
         let authorID = try user.requireID()
         return try await database.transaction { db in
             try await lockReferencedUser(authorID, on: db)
             try await lockRow(table: RunnerDevice.schema, id: binding.deviceID, on: db)
-            let job = try await humanJob(question.jobID, user: user, on: db)
+            let job = try await accessibleJob(question.jobID, user: user, role: .comment, on: db)
             if let existing = try await AgentAnswer.query(on: db).filter(\.$questionID == questionID).first() {
                 guard existing.value == value, existing.authorID == user.id else { throw Abort(.conflict, reason: "answer_already_given") }
             } else {
@@ -522,7 +551,7 @@ extension AgentService {
                 try await AgentService.event(job, kind: "answered", detail: questionID.uuidString, on: db)
                 try await appendLockedActivity(taskID: job.taskID, actorType: .person, actorID: authorID, kind: "agent.answered", subjectID: questionID, on: db)
             }
-            return try await AgentDetail(job, on: db)
+            return try await AgentDetail(job, on: db).forReaders()
         }
     }
 }

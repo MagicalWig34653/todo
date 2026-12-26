@@ -12,7 +12,11 @@ Die zentrale Prüfung `ProjectAccess` verwendet `SharingAccess`. Kontoadministra
 | Kommentare schreiben (späterer Schnitt) | nein | ja | ja | ja | ja |
 | Aufgaben erstellen, bearbeiten, verschieben | nein | nein | ja | ja | ja |
 | Projekt ändern, verschieben, Unterprojekt erstellen | nein | nein | nein | ja | ja |
-| Direkte Freigaben lesen/ändern, Vererbung ändern | nein | nein | nein | ja | ja |
+| Freigaben und Verbindungen des Projekts sehen ([ADR 0055](0055-sichtbarkeit-ab-lesen.md)) | ja | ja | ja | ja | ja |
+| Direkte Freigaben ändern, Vererbung ändern | nein | nein | nein | ja | ja |
+| Agentenläufe und Pipeline mit Fortschritt sehen (ADR 0055) | ja | ja | ja | ja | ja |
+| Rückfrage eines Laufs beantworten (ADR 0055) | nein | ja | ja | ja | ja |
+| Ergebnis eines Laufs entscheiden, Fragen und Reviews übergeben (ADR 0055) | nein | nein | ja | ja | ja |
 | Aufgaben in den Papierkorb, wiederherstellen ([ADR 0054](0054-papierkorb-fuer-karten.md)) | nein | nein | ja | ja | ja |
 | Eigentümer wechseln, Projekt löschen | nein | nein | nein | nein | ja |
 | Team verwalten | nein | nein | nein | nein | nur aktive Teamadministration |
@@ -56,4 +60,4 @@ Nächster Schritt dieses Arbeitsstrangs: MariaDB-Abnahme, anschließend Clients 
 
 ## Nachtrag 25.12.2026: Agenten starten als Projektrecht (Karte 4F2C1AE5)
 
-`canStartAgent` folgt jetzt der Projektregel `sharing_projects.agent_start` (`owner`, `manage`, `edit`; leer heißt `owner`). Nur der Eigentümer ändert sie. Sie vererbt nicht und fällt bei Eigentümerwechsel auf `owner` zurück. Das Recht gilt für eigene Läufe; Läufe anderer und automatische Starts bleiben beim Eigentümer. Regeln: `docs/BERECHTIGUNGEN.md`, „Agenten starten“.
+`canStartAgent` folgt jetzt der Projektregel `sharing_projects.agent_start` (`owner`, `manage`, `edit`; leer heißt `owner`). Nur der Eigentümer ändert sie. Sie vererbt nicht und fällt bei Eigentümerwechsel auf `owner` zurück. Das Recht gilt für eigene Läufe; das Stoppen von Läufen anderer und automatische Starts bleiben beim Eigentümer (sehen: ADR 0055). Regeln: `docs/BERECHTIGUNGEN.md`, „Agenten starten“.
