@@ -10,10 +10,11 @@
 	import { errorMessage, t } from '#lib/i18n/index.js';
 	import { sameList, startLiveRefresh } from '#lib/liveRefresh.js';
 	import {
-		announceAnswers, canWithdraw, composerHint, composerPlaceholder, runnerBox, limitText, messageNotice, needsPolling, pendingQuestion, sendBody, sourceLabel, routeOf, routeLabel, sendBlocked, fieldNotice, suggestions, textTooLong,
+		announceAnswers, canWithdraw, composerHint, composerPlaceholder, runnerBox, limitText, messageNotice, needsPolling, pendingQuestion, sendBody, sourceLabel, routeOf, routeLabel, sendBlocked, fieldNotice, canAskOverApi, suggestions, textTooLong,
 		type AssistantContext
 	} from '#lib/sideAssistant.js';
 	import { sideAssistant } from '#lib/sideAssistant.svelte.js';
+	import { navigate } from '#lib/navigate.js';
 	import { workspace } from '#lib/workspace.svelte.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Ticks } from '#lib/components/ui/ticks/index.js';
@@ -65,7 +66,7 @@
 	const away = $derived(runnerBox(status, auth.user?.isAdmin === true));
 	const route = $derived(routeOf(status));
 	const blocked = $derived(sendBlocked(status));
-	const notAtField = $derived(open ? null : fieldNotice(status));
+	const notAtField = $derived(open ? null : fieldNotice(status, auth.user?.isAdmin === true));
 	const empty = $derived(messages !== null && messages.length === 0 && !outgoing);
 	const project = $derived(context.kind === 'none' ? null : workspace.projects.find((p) => p.id === context.projectID) ?? null);
 	const canAnswer = $derived(hasRole(project?.role, 'comment'));
@@ -186,6 +187,16 @@
 		}
 	}
 
+	/** The waiting runner question is withdrawn and asked over the API, this once; the stored choice stays. */
+	async function askOverApi(m: AssistantChatMessage) {
+		await act(m, 'withdraw');
+		if (!actionFailed) void deliver({ text: m.text, key: crypto.randomUUID(), state: 'sending', ctx: context, route: 'api' });
+	}
+	function openApiSettings() {
+		if (!window.matchMedia('(min-width: 1024px)').matches) sideAssistant.close();
+		navigate({ view: 'account', area: 'verwaltung-claude-api' });
+	}
+
 	/** Phone: the panel covers the screen, so it steps aside for the card the person asked to see. */
 	function openCard(id: string) {
 		if (!window.matchMedia('(min-width: 1024px)').matches) sideAssistant.close();
@@ -290,6 +301,9 @@
 						<p>{away.body}</p>
 						<p class="text-muted-foreground text-xs">{t('assistantChat.runnerOffline.note')}</p>
 						<div class="flex flex-wrap gap-2">
+							{#if canAskOverApi(status)}
+								<Button size="sm" variant="outline" class="min-h-11 menu:min-h-8" disabled={busyID === m.id} data-testid="assistant-ask-api" onclick={() => askOverApi(m)}>{t('assistantChat.route.askApi')}</Button>
+							{/if}
 							<Button size="sm" variant="outline" class="min-h-11 menu:min-h-8" disabled={busyID === m.id} data-testid="assistant-withdraw" onclick={() => act(m, 'withdraw')}>{t('assistantChat.withdraw')}</Button>
 							<Button size="sm" variant="outline" class="min-h-11 menu:min-h-8" data-testid="assistant-to-chat" onclick={onprojectchat}>{t('assistantChat.toProjectChat')}</Button>
 						</div>
@@ -347,7 +361,12 @@
 				<p class="font-bold">{notAtField.title}</p>
 				<p>{notAtField.body}</p>
 				{#if notAtField.kind === 'apiBlocked'}
-					<div><Button size="sm" variant="outline" class="min-h-11 menu:min-h-8" disabled={choosing} data-testid="assistant-to-runner" onclick={() => onroute('runner')}>{t('assistantChat.route.switchToRunner')}</Button></div>
+					<div class="flex flex-wrap gap-2">
+						<Button size="sm" variant="outline" class="min-h-11 menu:min-h-8" disabled={choosing} data-testid="assistant-to-runner" onclick={() => onroute('runner')}>{t('assistantChat.route.switchToRunner')}</Button>
+						{#if notAtField.settings}
+							<Button size="sm" variant="outline" class="min-h-11 menu:min-h-8" data-testid="assistant-api-settings" onclick={openApiSettings}>{notAtField.settings}</Button>
+						{/if}
+					</div>
 				{/if}
 			</div>
 		{/if}
