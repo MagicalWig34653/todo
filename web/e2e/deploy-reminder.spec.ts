@@ -50,6 +50,13 @@ async function shots(name: string) {
 	await page.emulateMedia({ colorScheme: null });
 }
 
+/** A reload right after a click would abort the save, so wait for the server's answer first. */
+async function saved(action: () => Promise<void>) {
+	const response = page.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith('/me/push-prefs') && r.ok());
+	await action();
+	await response;
+}
+
 test('the reminder for a waiting deploy can be switched off and says what it depends on', async () => {
 	await page.goto('/settings/notifications');
 	const late = page.getByTestId('pref-deploy_reminder');
@@ -57,12 +64,12 @@ test('the reminder for a waiting deploy can be switched off and says what it dep
 	await expect(late).toHaveAccessibleDescription('Kommt nur, wenn „Zur Prüfung und Freigabe“ an ist – hier oder im Projekt.');
 	await shots('einstellung');
 
-	await late.uncheck();
+	await saved(() => late.uncheck());
 	await page.reload();
 	await expect(late).not.toBeChecked();
-	await late.check();
+	await saved(() => late.check());
 
-	await page.getByTestId('pref-agent_reviews').uncheck();
+	await saved(() => page.getByTestId('pref-agent_reviews').uncheck());
 	await shots('freigaben-aus');
 	await page.reload();
 	await expect(page.getByTestId('pref-agent_reviews')).not.toBeChecked();
