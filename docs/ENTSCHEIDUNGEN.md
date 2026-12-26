@@ -1028,6 +1028,17 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
 - Grund: Bisher stand jeder main-Stand sofort als `edge`/`sha-…`, auch bei rotem CI oder kaputtem Start; `e2e.yml` meldete danach nur „Tag nicht deployen“. Kein zweiter Publish-Weg, derselbe Workflow wurde umgebaut.
 - Test: `scripts/test-image-smoke.sh` (roter Smoke = Exit 1, Reihenfolge Smoke → CI → Push, Tags im Workflow).
 
+## Drei Teststufen (26.12.2026, Karte DCDF05FC, Lino-Auftrag L-c7c1)
+
+- **Entscheidung:** `scripts/test_level.py` wählt aus den geänderten Dateien Doku, klein oder voll; der Job `test-scope (docs|small|full)` in `ci.yml` ist das eine Urteil. Label `full-tests` erzwingt voll, ein Lauf von Hand ist immer voll. Regel: `testumfang.md` im Orchestrator, Vorlage db-manager PR #23.
+  - **Doku:** nur Texte → Links und Zugangsdaten prüfen (`scripts/check_docs.py`).
+  - **Klein:** PWA (check, build, vitest, gleichnamige Browser-Spec in Chromium), Projektseite, einzelne Testdateien und wenige reine Rechen-Dateien im Backend (nur deren Testklassen).
+  - **Voll:** alles Übrige, auch Unbekanntes. Zusätzlich, wenn eine geänderte Zeile nach Löschen, Passkey, Token, Secret, Recht, Verschlüsselung oder Mail aussieht.
+- **Images:** `:edge` und `:latest` nur nach `test-scope (full)`, sonst nur `:sha-…`. Grund: Stack und `update.sh` folgen `edge`; ohne diese Sperre käme ein Stand mit kleinen Tests auf die Server. Release-Tags `v*` brauchen ebenfalls voll. Ergänzt E1CB7997.
+- **Browser-Testreihe (`e2e.yml`):** nach einem Push nur noch für volle Stände, sonst im Nachtlauf.
+- **Nachtlauf (`nightly.yml`, 01:23 UTC):** nur ohne grünen vollen Lauf des main-Stands; startet CI, Docker publish (setzt die Tags) und die Browser-Testreihe.
+- **Projektseite:** PR-Prüfung als Job `site` in `ci.yml` statt in `pages.yml`, damit das Sammel-Urteil sie enthält.
+
 ## Testdaten höchstens so lang wie die Spalte (15.12.2026, Karte C3F47D8E)
 
 - Entscheidung: Tests legen Texte nie länger an als die Spalte (Kartentitel 255 Zeichen). `ChatAssistantTests.testLinksAndPathsAreRemovedWholeFromTheProjectStatus` prüft die Länge jetzt selbst, damit ein zu langer Titel auch unter SQLite rot wird.

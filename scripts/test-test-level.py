@@ -1,0 +1,190 @@
+#!/usr/bin/env python3
+"""Tests for the selection of the three test levels (scripts/test_level.py)."""
+from pathlib import Path
+import sys
+import unittest
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import check_docs  # noqa: E402
+import test_level as tl  # noqa: E402
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+def select(*paths, diff='', **kw):
+    """Selection with a fake diff, so a test does not depend on the git history."""
+    return tl.select(list(paths), diff=lambda path: diff, **kw)
+
+
+class Selection(unittest.TestCase):
+    def test_docs_only(self):
+        for paths in (['README.md'], ['docs/STATUS.md', 'docs/screenshots/a.png'], ['AGENTS.md', 'docs/skizzen/x.html']):
+            got = select(*paths)
+            self.assertEqual(got['level'], 'docs', paths)
+            self.assertEqual((got['web'], got['swift'], got['specs'], got['site'], got['catalog']), (False, [], '', False, False))
+
+    def test_texts_read_by_tests_run_those_tests(self):
+        got = select('docs/GESTALTUNG.md')
+        self.assertEqual((got['level'], got['web']), ('small', True))
+        got = select('docs/MCP-PARITAET.md')
+        self.assertEqual(got['level'], 'small')
+        self.assertIn('TodoKitTests.UsageTests', got['swift'])
+
+    def test_small_web_change(self):
+        got = select('web/src/lib/timeline.ts', 'web/tests/timeline.test.ts', 'docs/STATUS.md')
+        self.assertEqual((got['level'], got['web'], got['swift'], got['specs']), ('small', True, [], 'timeline:chromium'))
+
+    def test_small_changed_spec_runs_that_spec(self):
+        got = select('web/e2e/calendar.spec.ts')
+        self.assertEqual((got['level'], got['specs'], got['web']), ('small', 'calendar:chromium', True))
+
+    def test_catalog_page_runs_the_catalog(self):
+        got = select('web/src/routes/catalog/+page.svelte')
+        self.assertEqual((got['level'], got['catalog']), ('small', True))
+
+    def test_docs_site_is_small(self):
+        got = select('docs-site/home.html')
+        self.assertEqual((got['level'], got['site'], got['web']), ('small', True, False))
+
+    def test_small_backend_change_runs_its_test_classes(self):
+        got = select('Sources/TodoKit/MCP/MCPCompact.swift')
+        self.assertEqual((got['level'], got['swift'], got['web']), ('small', ['TodoKitTests.MCPCompactTests'], False))
+        got = select('Tests/TodoKitTests/TimelineTests.swift')
+        self.assertEqual((got['level'], got['swift']), ('small', ['TodoKitTests.TimelineTests']))
+
+    def test_every_risk_area_is_full(self):
+        risk = {
+            'login': 'web/src/lib/webauthn.ts',
+            'login (backend)': 'Sources/TodoKit/Auth/AuthController.swift',
+            'rights': 'web/src/lib/access.ts',
+            'rights (backend)': 'Sources/TodoKit/Sharing/EffectiveAccess.swift',
+            'secrets': 'Sources/TodoKit/LiveSession/SecretFilter.swift',
+            'encryption': 'Sources/TodoKit/ServerSettings/SettingsCrypto.swift',
+            'migration': 'Sources/TodoKit/Models/Migrations.swift',
+            'delete': 'web/src/lib/components/trash/TrashView.svelte',
+            'delete (bundles)': 'web/src/lib/deletionBundles.ts',
+            'mail': 'Sources/TodoKit/Mail/MailService.swift',
+            'update': 'deploy/swarm/update.sh',
+            'deploy': 'web/src/lib/deploy.ts',
+            'installation': 'compose.yaml',
+            'image': 'Dockerfile',
+            'CI file': '.github/workflows/ci.yml',
+            'test tool': 'scripts/test_level.py',
+            'test helper': 'Tests/TodoKitTests/TestSupport.swift',
+            'e2e helper': 'web/e2e/support/session.ts',
+            'security test': 'Tests/TodoKitTests/OAuthTests.swift',
+            'dependency': 'Package.resolved',
+            'web dependency': 'web/package-lock.json',
+            'site dependency': 'docs-site/package.json',
+            'shared core (catalog)': 'web/src/lib/components/ui/button/button.svelte',
+            'shared core (api)': 'web/src/lib/api.ts',
+            'shared core (backend)': 'Sources/TodoKit/Routes.swift',
+            'API contract': 'contracts/openapi.yaml',
+            'embedded manual': 'docs/agent-manual.md',
+            'unknown file': 'somewhere/new.thing',
+        }
+        for why, path in risk.items():
+            got = select(path)
+            self.assertEqual(got['level'], 'full', f'{why}: {path}')
+            self.assertEqual((got['web'], got['site'], got['catalog'], got['swift'], got['specs']),
+                             (True, True, True, [], ''), why)
+
+    def test_risky_changed_lines_make_a_harmless_file_full(self):
+        for line in ('+  await api.deleteTask(id);', '-  if (!permission) return;', '+const token = "x";',
+                     '+<Button>Endgültig löschen</Button>'):
+            self.assertEqual(select('web/src/lib/timeline.ts', diff=line)['level'], 'full', line)
+
+    def test_one_risky_file_makes_the_whole_change_full(self):
+        self.assertEqual(select('web/src/lib/timeline.ts', 'Package.resolved')['level'], 'full')
+
+    def test_forced_and_unreadable_changes_are_full(self):
+        self.assertEqual(select('README.md', force=True)['level'], 'full')
+        self.assertEqual(select()['level'], 'full')
+
+    def test_deleted_test_file_is_full(self):
+        self.assertEqual(select('Tests/TodoKitTests/GoneTests.swift')['level'], 'full')
+
+    def test_every_named_test_class_exists(self):
+        sources = '\n'.join(p.read_text() for p in (ROOT / 'Tests/TodoKitTests').glob('*.swift'))
+        for path, classes in list(tl.SWIFT_AREAS) + list(tl.TEXT_CHECKED.values()):
+            for name in classes or []:
+                self.assertRegex(sources, rf'class {name}\b', name)
+
+
+class Gate(unittest.TestCase):
+    FULL = select('Package.resolved')
+
+    def needs(self, selection, **results):
+        needs = {job: {'result': 'skipped', 'outputs': {}} for job in tl.JOBS}
+        needs['level'] = {'result': 'success', 'outputs': tl.outputs(selection)}
+        for job in tl.expected(needs['level']['outputs']):
+            needs[job] = {'result': 'success'}
+        needs.update({job: {'result': result} for job, result in results.items()})
+        return needs
+
+    def test_skipped_on_purpose_is_fine(self):
+        for selection in (select('README.md'), select('web/src/lib/timeline.ts'), self.FULL):
+            self.assertEqual(tl.gate(self.needs(selection)), [], selection['level'])
+
+    def test_jobs_per_level(self):
+        self.assertEqual(tl.expected(tl.outputs(select('README.md'))), ['docs'])
+        self.assertEqual(tl.expected(tl.outputs(select('web/src/lib/timeline.ts'))), ['docs', 'web', 'web-e2e'])
+        self.assertEqual(tl.expected(tl.outputs(select('Sources/TodoKit/MCP/MCPCompact.swift'))), ['docs', 'backend-small'])
+        full = tl.expected(tl.outputs(self.FULL))
+        self.assertEqual(sorted(full), sorted(set(tl.JOBS) - {'level', 'web-e2e', 'backend-small'}))
+
+    def test_expected_jobs_must_succeed(self):
+        for result in ('failure', 'cancelled', 'skipped'):
+            self.assertEqual(len(tl.gate(self.needs(self.FULL, **{'backend-tests': result}))), 1, result)
+
+    def test_a_failed_or_cancelled_extra_job_is_not_green(self):
+        self.assertTrue(tl.gate(self.needs(select('README.md'), site='failure')))
+        self.assertTrue(tl.gate(self.needs(select('README.md'), web='cancelled')))
+
+    def test_failed_selection_is_not_green(self):
+        needs = self.needs(self.FULL)
+        needs['level'] = {'result': 'failure', 'outputs': {}}
+        self.assertTrue(tl.gate(needs))
+
+
+class DocsCheck(unittest.TestCase):
+    def test_broken_relative_link(self):
+        found = check_docs.problems('docs/x.md', 'see [a](missing.md) and [b](STATUS.md#top) and [c](https://e.invalid/y)')
+        self.assertEqual(found, ['docs/x.md: broken link missing.md'])
+
+    def test_code_is_not_a_link(self):
+        self.assertEqual(check_docs.problems('docs/x.md', '`[a](nope)`\n```\n[b](nope)\n```\n'), [])
+
+    def test_credentials(self):
+        for text in ('-----BEGIN ' + 'PRIVATE KEY-----', 'ghp_' + 'a' * 36, 'sk-ant-' + 'a' * 40):
+            self.assertEqual(len(check_docs.problems('docs/x.md', text)), 1, text[:8])
+
+
+class Workflows(unittest.TestCase):
+    def read(self, name):
+        return (ROOT / '.github/workflows' / name).read_text()
+
+    def test_ci_has_every_job_and_the_collecting_job(self):
+        ci = self.read('ci.yml')
+        self.assertIn("name: test-scope (${{", ci)
+        for job in tl.JOBS:
+            self.assertRegex(ci, rf'(?m)^  {job}:$')
+        gate = ci[ci.index('\n  gate:'):]
+        for job in tl.JOBS:
+            self.assertRegex(gate, rf'needs: \[[^\]]*\b{job}\b', job)
+
+    def test_latest_and_edge_only_after_a_full_run(self):
+        publish = self.read('docker-publish.yml')
+        for line in (line for line in publish.splitlines() if 'type=edge' in line or 'value=latest' in line):
+            self.assertIn("steps.scope.outputs.full == 'true'", line)
+        self.assertIn('scripts/test_level.py is-full', publish)
+
+    def test_nightly_runs_on_a_schedule(self):
+        nightly = self.read('nightly.yml')
+        self.assertIn('cron:', nightly)
+        self.assertIn('scripts/test_level.py nightly', nightly)
+
+
+if __name__ == '__main__':
+    unittest.main()
