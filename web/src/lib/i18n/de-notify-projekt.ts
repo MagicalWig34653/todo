@@ -26,7 +26,6 @@ export const deNotifyProject = {
 	'pnotify.saving': 'Wird gespeichert …',
 	'pnotify.loading': 'Mitteilungen werden geladen …',
 	'pnotify.loadFailed': 'Die Mitteilungen dieses Projekts konnten nicht geladen werden.',
-	'pnotify.retry': 'Nochmal',
 	'pnotify.chip.account': 'Wie Konto',
 	'pnotify.chip.all': 'Alles',
 	'pnotify.chip.mine': 'Nur was mich betrifft',

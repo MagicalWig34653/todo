@@ -42,7 +42,7 @@
 	const who = (label: string | null | undefined) => label || t('cc.card.agentUnknown');
 </script>
 
-<article class="bg-card text-card-foreground shadow-card flex min-w-0 flex-col gap-2.5 rounded-xl border p-3" data-testid="oc-card" data-task-id={card.task.id} data-lane={card.lane}>
+<article class="surface-module text-card-foreground flex min-w-0 flex-col gap-2.5 rounded-2xl p-3" data-testid="oc-card" data-task-id={card.task.id} data-lane={card.lane}>
 	<header class="flex flex-col gap-1">
 		<div class="flex flex-wrap items-center gap-1.5 text-xs">
 			<span class="inline-flex min-w-0 items-center gap-1.5" data-testid="oc-project">
@@ -107,7 +107,7 @@
 	{/if}
 
 	{#each card.questions as q (q.id)}
-		<QuestionAnswer createdAt={q.createdAt} id={q.id} prompt={q.prompt} options={q.options} blocking={q.blocking} askedBy={q.askedByLabel ?? who(null)} projectID={card.project.id} assigneeID={q.assigneeID} assigneeName={q.assigneeName} onanswered={onchanged} />
+		<QuestionAnswer alarm={q.alarm} createdAt={q.createdAt} id={q.id} prompt={q.prompt} options={q.options} blocking={q.blocking} askedBy={q.askedByLabel ?? who(null)} projectID={card.project.id} assigneeID={q.assigneeID} assigneeName={q.assigneeName} onanswered={onchanged} />
 	{/each}
 	{#if hiddenQuestions > 0}
 		<button type="button" class="text-ui-accent-ink text-left text-xs underline underline-offset-2" onclick={() => onopen(card)}>{t('cc.card.moreQuestions', { count: hiddenQuestions })}</button>

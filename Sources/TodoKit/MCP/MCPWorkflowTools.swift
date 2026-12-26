@@ -117,6 +117,7 @@ extension MCPController {
                           "options": Schema.stringArray("Optional answer options (up to 20, each up to 500 characters). If present the answer must be one of them.", maxItems: 20),
                           "blocking": Schema.boolean("True (default) if you cannot continue this task without the answer."),
                           "agentName": agentNameField, "assigneeID": assigneeField,
+                          "alarm": Schema.boolean("Security alarm only (something may have been broken into): shown as alarm, and its push is time-sensitive (gets through a Focus) for the person this connection belongs to. Never for ordinary questions."),
                           "idempotencyKey": Schema.string("Optional retry key; the same key with the same prompt returns the existing question.", maxLength: 200)],
              required: ["taskID", "prompt"]),
         Tool(name: "list_open_questions", scope: "tasks:read",
@@ -325,7 +326,7 @@ extension MCPController {
             }
             let body = AskQuestionRequest(prompt: try requiredString(a, "prompt"), options: options, blocking: try optionalBool(a, "blocking"),
                 agentName: try optionalString(a, "agentName"), idempotencyKey: try optionalString(a, "idempotencyKey"),
-                assigneeID: try optionalUUID(a, "assigneeID"))
+                assigneeID: try optionalUUID(a, "assigneeID"), alarm: try optionalBool(a, "alarm"))
             return try .encoded(try await service.ask(uuid(a["taskID"]), body, actor: actor))
         case "list_open_questions":
             let all = try optionalBool(a, "includeAnswered") ?? false

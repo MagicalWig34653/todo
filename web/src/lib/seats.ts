@@ -17,13 +17,16 @@ const KIND_ORDER: SeatKind[] = ['claude', 'codex', 'instant'];
 export type AnySeat = Seat | SharedSeat;
 export interface SeatGroup<T extends AnySeat = Seat> { kind: SeatKind; seats: T[] }
 /** `hiddenRunning`: of `running`, the seats without tile (only in a member's counts, see sharedSeatCounts). */
-export interface SeatCounts { running: number; free: number; blocked: number; assigned?: number; hiddenRunning?: number }
+export interface SeatCounts { running: number; free: number; blocked: number; hiddenRunning?: number }
 export type Tone = 'ok' | 'warn' | 'bad' | 'none';
 
 /** Claude seats, then the Codex seat, then the instant seat; seats stay in the reported order, empty groups are left out. */
 export function groupSeats<T extends AnySeat>(seats: readonly T[]): SeatGroup<T>[] {
 	return KIND_ORDER.map((kind) => ({ kind, seats: seats.filter((s) => s.kind === kind) })).filter((g) => g.seats.length > 0);
 }
+
+/** The seats every total counts (Now page, overview, pipeline): Claude and Codex, not the instant seat (card 811C8548). */
+export const countedSeats = <T extends AnySeat>(seats: readonly T[]): T[] => seats.filter((s) => s.kind !== 'instant');
 
 /** An own seat; `assigned` marks the instant seat with a card handed to it by hand that has not started: neither free nor taken by work. */
 export type OwnSeat = Seat & { assigned?: boolean };
@@ -59,14 +62,11 @@ export const groupTitle = (kind: SeatKind, count: number): string => t(`seats.gr
 
 const hidden = (n: number | null | undefined): number => (typeof n === 'number' && Number.isInteger(n) && n > 0 ? n : 0);
 
-/** Counts every seat shown, the instant seat included, so the line matches the tiles (Abnahme R2, H1), plus the seats the Brain
- * reported only as a number (`hidden*`, card 15E7AF83). Members never receive the instant seat. */
+/** Counts the seats passed in by state, plus the seats the Brain reported only as a number (`hidden*`, card 15E7AF83). Totals pass
+ * `countedSeats`; members never receive the instant seat. */
 export function seatCounts(seats: readonly AnySeat[], header: Pick<SeatsHeader, 'hiddenRunning' | 'hiddenFree' | 'hiddenBlocked'> = {}): SeatCounts {
 	const c: SeatCounts = { running: hidden(header.hiddenRunning), free: hidden(header.hiddenFree), blocked: hidden(header.hiddenBlocked) };
-	for (const s of seats) {
-		if ((s as OwnSeat).assigned && s.state !== 'blocked') c.assigned = (c.assigned ?? 0) + 1;
-		else if (s.state in c) c[s.state] += 1;
-	}
+	for (const s of seats) if (s.state in c) c[s.state] += 1;
 	return c;
 }
 /** A member's counts (Abnahme f-4db85d4a R4 A1): the shared tiles plus the seats the owner's Brain reports only as a number, so the line
@@ -74,13 +74,12 @@ export function seatCounts(seats: readonly AnySeat[], header: Pick<SeatsHeader, 
 export function sharedSeatCounts(b: Pick<SharedSeats, 'seats' | 'counts'>): SeatCounts {
 	return { ...seatCounts(b.seats, b.counts), hiddenRunning: hidden(b.counts.hiddenRunning) };
 }
-/** "2 von 5 Plätzen frei · 2 belegt · 1 gesperrt": the total is the number of seats shown, and the parts add up to it (Abnahme f-4db85d4a R3 N1;
+/** "2 von 5 Plätzen frei · 2 belegt · 1 gesperrt": the total is the number of counted seats, and the parts add up to it (Abnahme f-4db85d4a R3 N1;
  * card 15E7AF83 had left the blocked ones out, their tiles still say why). Same line for the owner and for members. */
 export function summaryText(c: SeatCounts): string {
-	const total = c.running + c.free + c.blocked + (c.assigned ?? 0);
+	const total = c.running + c.free + c.blocked;
 	const parts = [t(total === 1 ? 'seats.summaryOne' : 'seats.summary', { total, running: c.running, free: c.free, blocked: c.blocked })];
 	if (c.blocked > 0) parts.push(t('seats.summaryBlocked', { blocked: c.blocked }));
-	if (c.assigned) parts.push(t('seats.summaryAssigned', { assigned: c.assigned }));
 	return parts.join(' · ');
 }
 

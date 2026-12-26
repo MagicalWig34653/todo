@@ -8,6 +8,12 @@
 - Bilder und Abweichungsliste: `orchestrator/berichte/todolino-board-abnahme-c71c2de7/`. Die Vergleichsbilder mit den Daten des Entwurfs erzeugt `board-draft-pictures.spec.ts` von dort (nicht Teil von main, Lauf über `e2e.yml` von einem kurzlebigen Branch).
 - Offen: Linos Ja zu den Punkten „bewusst anders“; Server-Deploy.
 
+## 26.12.2026: Browser-Tests auf `main` wieder grün (Karte `7A066404`, f-3d98c785; Branch `brain/e2e-main-green-7a066404-1226`; kein Deploy, kein TestFlight)
+
+- `card-design` war durch PR #385 schon behoben. Behoben hier: `nav-denksekunde`, `speed` (Produkt), `lists-design`, `card-detail`, `passkey-flow` (Test).
+- Lokal gegen das veröffentlichte Backend-Image mit der PWA des Zweigs grün: `nav-denksekunde` 9/9, `speed`, `card-detail`, `lists-design`; vitest 2692/2692.
+- Offen: Lauf in Actions auf dem Zweig und auf `main` (Laufnummer an der Karte).
+
 ## 25.12.2026: Zeitleiste lesen in der PWA (Karte `3FA84340`, f-280a3157, PR #354, Branch `brain/3fa84340-1225`; kein Deploy, kein TestFlight)
 
 - Neuer Bereich „Zeitleiste“ (`/timeline`): Desktop-Diagramm, Handy-Liste auf einer Zeitachse, Detail mit −/+ je Tag für Beginn und Fälligkeit; Daten aus Schritt 7, keine Backend-Änderung.
@@ -33,12 +39,44 @@
 - Offen: Rückfragen und Reviews ohne benannte Person zählen auch bei Lesenden unter „Für dich“ (älteres Verhalten).
 - Offen: Die Apple-App blendet das Übergeben von Fragen und Reviews aus Läufen noch aus und zeigt „Wer hat Zugriff“ nicht ab „Lesen“ (nicht geprüft, dort nichts geändert).
 
+## 25.12.2026: Alte Reiter durch den Schieber ersetzt (Karte `7A066404`, f-ba27e8f0; Branch `brain/overview-tabs-7a066404-1225` auf PR #356, nur PWA, kein Deploy, kein TestFlight)
+
+- Überblick (vier Reiter, „Agent-Briefing“, „Kanban/Liste“), Reiter der Karte und Abschnitte unter „Aufgaben“ sind `ui/segmented`; `ui/tabs` entfernt; doppelte Zahlen weg.
+- Nachweis: `web/tests/segmented-thumb.test.ts`, `web/e2e/overview-tabs.spec.ts`.
+- Offen: Linos Antwort, ob „Kanban/Liste“ neben „Board · Liste“ bleiben soll; iPhone-App ist eine eigene Karte.
+- Stand 26.12.: `main` mit #356 eingeholt. Abnahme-Befunde behoben: Zahl im Reiter „Reviews“ nur einmal, seitliches Überlaufen am Handy durch den gleitenden Schieber-Knopf (`overflow-x-clip`), Zähler-Kontrast. macOS-Katalogbilder sind veraltet. Merge von PR #366 nach grüner CI samt Browser-Lauf (`e2e.yml`, `web=branch`).
+
+## 25.12.2026: Politur der übrigen Seiten (Karte `3B035C44`, f-4349bb37; PR #368 in `main` als `5d55791a`, kein Deploy)
+
+- Orange nur noch auf der Sprechtaste, Kästchen/Auswahl/Schalter aus dem Katalog, „Labels“, Platzhalter statt Ladesätze,
+  flache Kästen als Module. Geprüft: vitest, svelte-check, `tests/polish-rest.test.ts`; Bilder über `e2e/polish-pages.spec.ts` (nur auf Abruf, nicht im vollen E2E-Lauf:
+  `e2e.yml` mit `specs=polish-pages:chromium`). Nach der Abnahme (26.12.): ein Fehlerbaustein für alle Ladefehler, Suche mit Platzhalter und Meldung am Ort, Übersicht
+  ohne Markdown-Zeichen, Kalender ohne falsche Null. Der offene Punkt „Leerzustand beim Laden“ (Teams, Brain, Kosten, Pipeline)
+  ist erledigt: alle vier zeigen beim ersten Laden Platzhalter; bei späteren Besuchen steht die gemerkte letzte Antwort.
+- Nachprüfung (26.12.): „Berechtigungen & Zugriff“ unter „Teams & Freigaben“ sagt jetzt erst etwas, wenn alles geladen ist (vorher „Keine verbunden“
+  beim Laden und bei Fehlern). Alle Ladefehler der PWA nutzen denselben Baustein, die allgemeine Meldung darüber entfällt, der Kalender zeigt beim
+  ersten Laden einen Platzhalter. Offen: Projektlisten-Titel in Geist gehört zum Board (`9E99565E`).
+
+## 26.12.2026: Drei Teststufen (Karte `DCDF05FC`, f-92414061, Branch `brain/test-levels-dcdf05fc`; kein Deploy)
+
+- In `main`: PR #390 (`5b62414b7`, voller PR-Lauf 51921462971, 48 min mit Warteschlange) und PR #394 (`dc4d04966`, Browser-Testreihe folgt dem Image).
+- Gemessen: Doku PR #391 (Lauf 51926741424, 3 min mit Warteschlange); klein Probe-PR #392, nicht zusammengeführt (Lauf 51926749973: Backend-Klasse 263 s, Browser-Spec 99 s, PWA 74 s; mit Warteschlange 29 min). Im ersten Versuch hing der Checkout auf GitHub 908 s.
+- Stufenauswahl `scripts/test_level.py` (Tests `scripts/test-test-level.py`), Sammel-Job `test-scope (…)`, `nightly.yml`, `:edge`/`:latest` nur aus vollem Lauf. Begründung: `docs/ENTSCHEIDUNGEN.md`.
+- Nachtlauf von Hand 51935447696 (mit #394): voller CI-Lauf 51935508739 grün, 56 min mit Warteschlange. Tags belegt: `7609f2f57` nur `sha-` (Lauf 51927232550), voller Stand `13d82757b` `:edge`, `:latest`, `sha-` (Lauf 51941065854).
+- Sporadisch rot im vollen Lauf (je ein späterer Lauf grün): `deploy-folders.spec.ts` (`page.reload` über 60 s, Lauf 51929405448) und der Job „Project site“ (Firefox lädt `assets/icon.svg` nicht, Lauf 51938337685). Ein roter voller Lauf hält `:edge`/`:latest` an.
+- Bei vielen Merges verdrängt ein neuer Image-Lauf den wartenden; dann zieht erst der Nachtlauf `:edge` nach.
+- Offen: `docs/BETRIEB.md` und `deploy/swarm/config-help.tsv` sagen noch „edge folgt jedem Build von main“; jetzt nur volle Stände (Änderung dort gleicht den Zweig `deploy` ab, deshalb nicht mitgemacht).
+
 ## 24.12.2026: Deploy-Vergleich nach Ordnern (Karte `95F4A4B2`, f-f0875139; Branch `brain/deploy-folders-95f4a4b2`, kein Deploy)
 
 - Ordnerzeilen mit Schieber in der Deploy-Ansicht; Server: Durchgänge ab 500 Dateien, leere Ordner werden entfernt (Vertrag `contracts/deploy.yaml` 1.26.0).
 - Nachweis: `DeployUploadTests` (>500 Dateien löschen und zurück, Abbruch zwischen Durchgängen), `web/tests/deploy-folders.test.ts`, CI-Job „Deploy folders“ (`scripts/deploy-folders-e2e.sh`, echter SFTP-Server, Bilder neben dem Entwurf).
 - Nachbesserung nach Abnahme (Branch `brain/deploy-folders-fix-95f4a4b2`): kein Regler bei gemischtem Ordner, keine wirkungslosen Tasten, Startzustand und Handyzeilen wie im Entwurf, FTPS-Test `testFTPSRemovesOnlyEmptyFolders` (`scripts/test-deploy-servers.sh`).
 - Offen: Aufnahme ins nächste Release; Server-Deploy bei Lino.
+
+## 25.12.2026: Kachel „Auslastung“ mit Platzhalter (Karte `673E095E`, f-669502b9, Branch `brain/load-tile-placeholder-673e095e-1225`; nur PWA, kein Deploy, kein TestFlight)
+
+- `DashboardView.svelte` und `SystemStatusBar.svelte`; Tests `web/tests/load-tile-placeholder.test.ts` (rot auf altem Code, dann grün) und in `web/e2e/dashboard.spec.ts` (Höhe beim Laden = geladen, ±2 px, breit/Handy, hell/dunkel). Entscheidung siehe `ENTSCHEIDUNGEN.md` vom 25.12.
 
 ## 25.12.2026: HIG-Blocker und hohe Punkte (Karte `17A4E197`, f-75d3aafc; PR #356 und todo-apple #190, kein Deploy, kein TestFlight)
 
@@ -53,6 +91,15 @@
 - Überblick und Deploy: Aufbau nur beim ersten Anzeigen und beim Zeitraumwechsel; Regel in `docs/entscheidungen.md`. `dial` und `DotMeter` haben keine Aufbau-Animation.
 - Nachweis: `web/tests/dot-display-replay.test.ts` (gegen den alten Stand 4/4 rot), Browsertest in `web/e2e/dashboard.spec.ts`.
 
+## 26.12.2026: Sicherheitsalarme als Alarm und zeitkritisch (Karte `6B3F41C9`, f-9f44d66b; Branch `brain/critical-alerts-6b3f41c9`, PR #372; kein Deploy)
+
+- Gebaut: `ask_question` mit `alarm` (REST, MCP, Handbuch 1.112.0), Kennzeichen „Sicherheitsalarm“ in der PWA (Liste, Karte, Karten-Chat, „Jetzt“) und in der App, Push mit `interruption-level: time-sensitive` nur aus eigener Verbindung. Kritische Meldungen (Schalter, Gerätefeld, Apple-Anleitung) sind entfernt.
+- Folgeschritt nach Server-Update: `"alarm": True` in `tools/intrusion_watch.py` (orchestrator, Karte `39CAE039`).
+
+## 25.12.2026: „Jetzt“ – Plätze im Raster, freie Zahl oben (Karte `811C8548`, f-2eae9940, Branch `brain/jetzt-grid-811c8548-1225`; nur PWA, kein Deploy, kein TestFlight)
+
+- Gebaut nach Review 945B318B; Einzelheiten in `PWA-JETZT.md`. Prüfungen: svelte-check, vitest 2599, `now-seats-layout.test.ts` erst rot; Browser-Tests grün bei GitHub (Lauf 51804968250 auf c954db12: alle Dateien außer dem neuen Test; 51812930813 auf 556298eb: `now-seats` grün mit Bildern, an der Karte). Nachforderung f-9f02b51c (26.12.): Frei-Zeile auch am Handy direkt unter „Jetzt“ und ohne Sofort-Platz (Test erst rot, fd41cc064; grün, 31cf8b719); vitest 2694 und die Browser-Tests der Plätze lokal grün. PR #367 ist zusammengeführt (1ddff92c). Nachtrag (PR #399): „Übersicht“ und „Pipeline“ zählen ebenfalls ohne den Sofort-Platz.
+
 ## 24.12.2026: Karten-Detail, Frage zuerst (Karte `0E2FB95E`, f-be3cdcf8, PR #329; nur PWA, kein Deploy, kein TestFlight)
 
 - Nachbesserung nach der Abnahme (zweiter PR): In der Frage-Ansicht bleibt die beantwortete Frage an ihrem Platz unter dem Titel (Test lokal erst rot, 482 px Sprung); `card-detail-latency.spec.ts` sucht offene Fragen am neuen Ort.
@@ -65,6 +112,7 @@
 - `test_deploy_target` verlangt `projects:write`. Die wirkungslose Einstellung „Interne Deploy-Ziele“ ist entfernt. Verträge: `deploy.yaml` 1.28.0, `oauth-mcp.yaml` 1.51.0, Handbuch 1.111.0.
 - Stand 26.12.: PR 361 zusammengeführt (`1bb29e8a`), alle 13 CI-Jobs von `aadc7dc9` grün.
 - Belege: Wegwerf-Lauf 51895212371 (Test-Swarm, MariaDB) mit Neuinstallation, Lesende-Ablauf im Browser, Update mit altem Wert in Umgebung und Datenbank und Rollback; MariaDB-Tests der Deploy-Ziele 164/0 (Lauf 51813737792). Rot-Nachweis: ein Agent nur mit Leserecht durfte auf dem alten Backend (`33f97b17`) das Ziel testen.
+- Betreiberweg belegt (Lauf 51901422136, Test-Swarm): Neuinstallation mit `setup.sh` (Standardwerte, 3 Replikate, Port 38080, nur die Pflichtangaben), Update vom alten Stand `sha-714e235` mit Altwert und Rollback mit `update.sh`; danach jeweils `/health/ready` ok.
 - Kein TestFlight: keine Änderung an der Apple-App. Offen: Server-Deploy (Lino).
 
 ## 25.12.2026: Agenten starten als Projektrecht (Karte `4F2C1AE5`, f-5da07781; Branch `brain/agent-start-right-4f2c1ae5-1225`, kein Deploy)
@@ -524,6 +572,8 @@ Hier stehen nur die jüngsten Einträge (neueste oben), Ziel: unter 600 Zeilen. 
 - Offen: Linos Antworten; danach Bau in PWA und Apple-Apps.
 - 25.12. (f-194d7984): Umschalter API / Runner (`152C59C9`) gebaut: Server, Vertrag und PWA auf `brain/152c59c9-1225` (Prüfung durch CI), Apple-Teil auf `brain/152c59c9-assistant-route` im Apple-Repo (noch ungetestet, falls dort kein Commit liegt). Farben und Absender im Karten-Chat (`C7042994`) sind nicht Teil davon.
 - Für den Bau: Der Server muss je Nachricht den Absenderweg (API, Runner, Brain) und vorab den voraussichtlichen Antwortenden liefern; heute nennt `list_comments` bei Agenten `authorName` „Lino“. Dazu nötig: Agenten melden ihre Art (Brain oder Projekt-Agent), und der Karten-Chat braucht die Meldung, ob der Runner erreichbar ist.
+- 26.12. (f-238dbf54): PR #359 ist zusammengeführt. Rest des Mockups in Server und PWA: PR #387; Apple-App (Umschalter samt diesen Teilen): `todo-apple` PR #197. Browser-Beleg gegen den echten Server: `web/e2e/assistant-route.spec.ts` (6 Fälle, Bilder über `e2e.yml`, `specs=assistant-route:chromium`, Spec-Name ohne `.spec.ts`).
+- 26.12. (f-238dbf54): PR #387 ist zusammengeführt. PR #395 ergänzt die Browser-Fälle für leer, ladend, Ladefehler, API-Fehler, Verwaltung und 820 px (jetzt 8 Fälle) und behebt, dass nach einer fehlgeschlagenen Frage der Grund am Eingabefeld fehlte.
 
 ## 18.12.2026: Datei-Kacheln einer Review am Handy knapper (Karte `5E6CA66C`, f-9e948ef1; nur PWA, kein Deploy, keine Apple-App)
 

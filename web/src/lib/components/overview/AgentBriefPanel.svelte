@@ -94,7 +94,7 @@
 			disabled={!initialDone || !mayEdit}
 			rows={10}
 			maxlength={BRIEF_MAX}
-			class="font-mono text-[13px]"
+			class="font-mono text-[0.8125rem]"
 			aria-label={t('cc.brief.label')}
 			data-testid="brief-text"
 		/>

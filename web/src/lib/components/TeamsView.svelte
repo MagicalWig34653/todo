@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { LockNote } from '#lib/components/ui/lock-note/index.js';
+	import LoadFailed from './app/LoadFailed.svelte';
 	import { onMount } from 'svelte';
 	import { sameList, startLiveRefresh } from '#lib/liveRefresh.js';
 	import { api, ApiError, type Team, type TeamMembership } from '#lib/api.js';
@@ -164,10 +165,7 @@
 	</form>
 
 	{#if failed && teams.length === 0}
-		<div class="flex flex-col items-start gap-2 text-sm" role="alert" data-testid="teams-failed">
-			<p>{t('common.loadFailed')}</p>
-			<Button variant="outline" class="max-menu:h-11" onclick={() => attempt(load)}>{t('common.retry')}</Button>
-		</div>
+		<LoadFailed text={t('common.loadFailed')} onretry={() => attempt(load)} testid="teams-failed" />
 	{:else if !loaded}
 		<div role="status" aria-label={t('common.loading')} data-testid="teams-loading"><Card loading /></div>
 	{:else if teams.length === 0}

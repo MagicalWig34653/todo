@@ -5,7 +5,6 @@ export const deWebhook = {
 	'webhook.intro.what': 'Todolino ruft die hier hinterlegte Adresse auf, sobald du selbst etwas tust: eine Frage beantworten, ein Review entscheiden, kommentieren oder eine Aufgabe anlegen, verschieben oder ihren Status ändern. So weiß ein wartender Empfänger, zum Beispiel das Brain, dass er nachsehen soll.',
 	'webhook.intro.limits': 'Der Aufruf enthält keine Texte, nur die Anzahl und die Art der Aktionen. Aktionen von Agenten und Verbindungen lösen nie einen Aufruf aus. Mehrere Aktionen innerhalb einer Minute ergeben einen Aufruf.',
 	'webhook.loadFailed': 'Der Webhook konnte nicht geladen werden.',
-	'webhook.retry': 'Erneut versuchen',
 
 	'webhook.status.none': 'Nicht eingerichtet',
 	'webhook.status.active': 'Aktiv',

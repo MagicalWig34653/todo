@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createApi, type FetchLike, type AssistantChatAction, type AssistantChatMessage, type AssistantChatStatus, type AssistantConversationSummary } from '../src/lib/api';
 import {
 	announceAnswers, canWithdraw, composerHint, composerPlaceholder, runnerBox, runnerGap, contextLine, contextPayload, conversationLine, deriveContext, grantableUsers, limitText, messageNotice, needsPolling, panelView,
-	pendingQuestion, requestStep, routeOf, routeLabel, apiReason, runnerReason, sendBlocked, fieldNotice, sendBody, sourceLabel, suggestions, textTooLong, MAX_TEXT, actionView
+	pendingQuestion, requestStep, routeOf, routeLabel, apiReason, apiUsage, runnerReason, sendBlocked, fieldNotice, noticeAtField, canAskOverApi, sendBody, sourceLabel, suggestions, textTooLong, MAX_TEXT, actionView
 } from '../src/lib/sideAssistant';
 import { t } from '../src/lib/i18n/index';
 
@@ -349,6 +349,36 @@ describe('answer route: API or runner (card 152C59C9)', () => {
 		expect(messageNotice(msg({ route: 'api', state: 'answering' }))).toMatchObject({ kind: 'working', text: 'schreibt …' });
 		for (const error of ['api_error', 'api_limit', 'api_unavailable'] as const)
 			expect(messageNotice(msg({ route: 'api', state: 'failed', error }))).toMatchObject({ kind: 'apiFailed' });
+	});
+	it('names what the API has cost this month against the limit', () => {
+		expect(apiUsage(api({ api: { reason: null, spentUSD: 12, limitUSD: 200 } }))).toBe('Diesen Monat 12 $ von 200 $.');
+		expect(apiUsage(api({ api: { reason: null, spentUSD: 0.034, limitUSD: 200 } }))).toBe('Diesen Monat 0,03 $ von 200 $.');
+		expect(apiUsage(api())).toBeNull();
+		expect(apiReason(api({ api: { reason: 'limit_reached', spentUSD: 200.4, limitUSD: 200 } }))).toBe('Monatslimit erreicht (200,4 $ von 200 $).');
+	});
+	it('keeps the reason at the field after a failed or waiting question', () => {
+		const closed = api({ api: { reason: 'project_not_released' } });
+		const failed = { role: 'user', route: 'api', state: 'failed' } as AssistantChatMessage;
+		const waiting = { role: 'user', route: 'runner', state: 'waiting' } as AssistantChatMessage;
+		expect(noticeAtField(closed, failed)).toMatchObject({ kind: 'apiBlocked' });
+		expect(noticeAtField(closed, waiting)).toMatchObject({ kind: 'apiBlocked' });
+		expect(noticeAtField(closed, { ...failed, state: 'answering' })).toBeNull();
+		expect(noticeAtField(status({ route: 'runner', runner: 'offline', api: { reason: 'no_key' } }), waiting)).toBeNull();
+	});
+	it('says when the limit is over and offers the settings to administrators only', () => {
+		const limit = api({ api: { reason: 'limit_reached', spentUSD: 200, limitUSD: 200 } });
+		const now = new Date('2026-12-31T23:30:00Z');
+		expect(fieldNotice(limit, true, now)).toMatchObject({ body: 'Ab 1. Januar geht es wieder. Du kannst auf Runner wechseln oder das Limit ändern.', settings: 'Limit ändern' });
+		expect(fieldNotice(limit, false, now)).toMatchObject({ body: 'Ab 1. Januar geht es wieder. Du kannst auf Runner wechseln.', settings: null });
+		const closed = api({ api: { reason: 'project_not_released' } });
+		expect(fieldNotice(closed, true)).toMatchObject({ body: 'Nichts davon geht an die API.', settings: 'Freigabe öffnen' });
+		expect(fieldNotice(closed, false)).toMatchObject({ settings: null });
+		expect(fieldNotice(api({ api: { reason: 'no_key' } }), true)).toMatchObject({ settings: null });
+	});
+	it('offers to ask over the API only while the API can answer', () => {
+		expect(canAskOverApi(status({ api: { reason: null } }))).toBe(true);
+		expect(canAskOverApi(status({ api: { reason: 'no_key' } }))).toBe(false);
+		expect(canAskOverApi(status())).toBe(false);
 	});
 	it('sends the route the person sees', () => {
 		expect(sendBody({ text: 'Hallo', conversationID: null, clientUUID: 'u', context: { kind: 'none' }, route: 'api' })).toEqual({ text: 'Hallo', clientUUID: 'u', route: 'api' });

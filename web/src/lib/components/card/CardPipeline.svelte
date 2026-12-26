@@ -2,6 +2,8 @@
 	import type { Project } from '#lib/api.js';
 	import { LockNote } from '#lib/components/ui/lock-note/index.js';
 	import { needSentence, whoSentence } from '#lib/lockSentences.js';
+	import LoadFailed from '#lib/components/app/LoadFailed.svelte';
+	import LoadingPlaceholder from '#lib/components/LoadingPlaceholder.svelte';
 	import { tick, type Component } from 'svelte';
 	import Circle from '@lucide/svelte/icons/circle';
 	import CircleCheck from '@lucide/svelte/icons/circle-check';
@@ -123,12 +125,9 @@
 		<CardExecution {view} {controller} {mayStart} {lockedReason} {reviewPending} {onreview} onchanged={ondecided} />
 	{/if}
 	{#if view.status === 'loading'}
-		<p class="text-muted-foreground min-h-16 text-xs" role="status">{t('pipeline.loading')}</p>
+		<LoadingPlaceholder label={t('pipeline.loading')} testid="card-pipeline-loading" blocks={['col-span-2 h-16']} />
 	{:else if view.status === 'failed'}
-		<div class="flex flex-wrap items-center gap-2" role="alert" data-testid="pipeline-error">
-			<span>{t('pipeline.loadFailed')}</span>
-			<Button size="sm" variant="outline" onclick={() => void controller.retry()}>{t('common.retry')}</Button>
-		</div>
+		<LoadFailed text={t('pipeline.loadFailed')} onretry={() => controller.retry()} testid="pipeline-error" />
 	{:else if !data || isEmptyPipeline(data)}
 		<CardTabEmpty title={t('card.tab.pipeline.emptyTitle')} text={t('card.tab.pipeline.emptyText')} />
 		{#if off.length > 0}

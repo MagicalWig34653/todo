@@ -1,4 +1,4 @@
-<!-- manual-version: 1.112.0 -->
+<!-- manual-version: 1.113.0 -->
 # Todolino agent manual
 
 This manual is written for coding agents (Claude Code and others) that work for a person through the Todolino MCP server. It is served by the MCP tool `get_manual`, the MCP resource `todo://manual` and `GET /v1/manual`. Fetch it once at the start of a session and re-read the section you need when unsure. The manual is versioned (see the first line); `get_manual` returns the version and a structured `conventions` object.
@@ -66,6 +66,7 @@ Create the columns with `apply_agent_workflow_columns {projectID}` when `get_pro
 - `list_open_questions {projectID, scope?, taskID?}` answers `{currentProject, hint?, items}`: open questions of the current project and its sub-projects (`scope: "account"`: all granted projects, foreign entries have `foreignProject: true`; no `projectID`: all projects plus `hint`); pass `includeAnswered: true` to also see answers. Answers are compact by default (`compact: false` for every field); narrow with `status` (`open|answered|all`), `limit` and `fields`.
 - Humans answer in the app. `answer_question` exists for a person who steers you through the chat ("answer yes"); it refuses questions asked by your own connection (`cannot_answer_own_question`). Since 1.29.0 it also needs the brain mandate (see the 1.29.0 note): without it `brain_mandate_required`, outside the mandated projects `outside_brain_mandate`, and a `quote` with the person's own words is required (`quote_required`).
 - Questions asked by a local runner job use the same list; everybody with the role comment may answer them, and they can be handed over like any other question.
+- **Security alarms** (since 1.112.0): `ask_question {..., alarm: true}` is only for "something may have been broken into". The question is shown as security alarm (red) and its push is titled so. Its push is time-sensitive (it gets through a Focus) only when the connection that asked belongs to the person who receives it. Name the person with `assigneeID`; the normal notification settings still apply. Never use it for ordinary questions or reviews.
 
 ## Responsibility ("For me")
 
@@ -497,7 +498,9 @@ Prompts: `setup_project`, `sync_project`, `session_start` (see "Project onboardi
 
 Resources: `todo://manual` (this manual, Markdown), `todo://conventions` (JSON), and the template `todo://projects/{projectID}/structure`.
 
-**Changed in 1.112.0:** refusals in plain words (card 5FB995A1), additive, no new tool or scope. A failed tool call still carries the reason code as the first text; when the refusal is about a permission, a second text says in German what is missing and who can change it (role too low, missing scope, project not shared with this connection although the person can read it). Pass that sentence on to the person. REST 403 bodies gain the field `sentence`.
+**Changed in 1.112.0:** security alarms (card 6B3F41C9): `ask_question` takes `alarm`; questions carry `alarm`.
+
+**Changed in 1.113.0:** refusals in plain words (card 5FB995A1), additive, no new tool or scope. A failed tool call still carries the reason code as the first text; when the refusal is about a permission, a second text says in German what is missing and who can change it (role too low, missing scope, project not shared with this connection although the person can read it). Pass that sentence on to the person. REST 403 bodies gain the field `sentence`.
 
 **Changed in 1.111.0:** deploy follow-ups (card D091535A, `contracts/deploy.yaml` 1.28.0, `oauth-mcp.yaml` 1.51.0): `test_deploy_target` needs the scope `projects:write` (it writes a probe file; without it `insufficient_scope`). The server setting for internal deploy targets, which had no effect, is removed.
 

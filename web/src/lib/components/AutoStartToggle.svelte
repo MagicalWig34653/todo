@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { refusal } from '#lib/refusal.js';
 	import { whoSentence } from '#lib/lockSentences.js';
+	import { Switch } from '#lib/components/ui/switch/index.js';
 	import { onMount } from 'svelte';
 	import { api, type PlanningTask } from '#lib/api.js';
 	import { isOwner } from '#lib/access.js';
@@ -111,11 +112,8 @@
 
 <div class="flex flex-col gap-1.5 text-sm" data-testid="autostart-toggle">
 	<label class="flex items-start gap-2" for={id}>
-		<input
+		<Switch
 			{id}
-			type="checkbox"
-			role="switch"
-			class="focus-visible:ring-ring mt-0.5 size-4 shrink-0 rounded focus-visible:ring-2 focus-visible:outline-none"
 			checked={enabled}
 			{disabled}
 			aria-describedby="{id}-hint"

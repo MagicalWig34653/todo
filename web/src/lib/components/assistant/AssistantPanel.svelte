@@ -1,4 +1,6 @@
 <script lang="ts">
+	import LoadFailed from '#lib/components/app/LoadFailed.svelte';
+	import LoadingPlaceholder from '#lib/components/LoadingPlaceholder.svelte';
 	import { onMount, tick, untrack } from 'svelte';
 	import { api, type AssistantChatStatus, type AssistantConversationSummary, type AssistantRouteName } from '#lib/api.js';
 	import { cardDetail } from '#lib/cardDetail.svelte.js';
@@ -240,12 +242,9 @@
 	{/if}
 
 	{#if statusFailed && !status}
-		<div class="flex flex-col items-start gap-2 p-4 text-sm" role="alert" data-testid="assistant-status-failed">
-			<p>{t('assistantChat.loadFailed')}</p>
-			<Button variant="outline" size="sm" onclick={loadStatus}>{t('assistantChat.reload')}</Button>
-		</div>
+		<LoadFailed text={t('assistantChat.loadFailed')} onretry={loadStatus} testid="assistant-status-failed" />
 	{:else if !status || !started}
-		<p class="text-muted-foreground p-4 text-sm" role="status">{t('assistantChat.loading')}</p>
+		<LoadingPlaceholder label={t('assistantChat.loading')} testid="assistant-panel-loading" blocks={['col-span-2 h-10']} />
 	{:else if view === 'blocked'}
 		<AssistantBlocked {status} onprojectchat={toProjectChat} />
 	{:else if mode === 'history'}

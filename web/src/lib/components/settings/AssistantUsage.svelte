@@ -1,4 +1,6 @@
 <script lang="ts">
+	import LoadFailed from '#lib/components/app/LoadFailed.svelte';
+	import LoadingPlaceholder from '#lib/components/LoadingPlaceholder.svelte';
 	import { filledDots } from '#lib/dotMeter.js';
 	import { Ticks } from '#lib/components/ui/ticks/index.js';
 	import { t } from '#lib/i18n/index.js';
@@ -139,10 +141,9 @@
 				</div>
 			{/if}
 		{:else if failed}
-			<p class="text-destructive text-sm">{t('assistant.error')}</p>
-			<div><Button size="sm" variant="outline" onclick={() => attempt(load)}>{t('assistant.retry')}</Button></div>
+			<LoadFailed text={t('assistant.error')} onretry={() => attempt(load)} />
 		{:else}
-			<p class="text-muted-foreground text-sm">{t('assistant.loading')}</p>
+			<LoadingPlaceholder label={t('assistant.loading')} testid="assistant-usage-loading" blocks={['col-span-2 h-10']} />
 		{/if}
 	</div>
 </Panel>

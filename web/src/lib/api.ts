@@ -217,7 +217,7 @@ export interface AssistantChatStatus {
 	/** Stored choice who answers; missing = runner. */
 	route?: AssistantRouteName;
 	/** Whether the API can answer the asked project; `reason` null = usable. */
-	api?: { reason: AssistantApiReason | null };
+	api?: { reason: AssistantApiReason | null; spentUSD?: number | null; limitUSD?: number | null };
 	/** Client side only (not sent by the server): an own device is paired but cannot answer. */
 	gap?: { name: string; disabled: boolean } | null;
 }
@@ -877,6 +877,8 @@ export interface QuestionBrief {
 	prompt: string;
 	options: string[];
 	blocking: boolean;
+	/** Security alarm (additive; absent on older servers). */
+	alarm?: boolean;
 	askedByType: ActorType;
 	askedByLabel?: string | null;
 	createdAt?: string | null;
@@ -1150,6 +1152,7 @@ export interface Question {
 	prompt: string;
 	options: string[];
 	blocking: boolean;
+	alarm?: boolean;
 	state: 'open' | 'answered' | 'withdrawn';
 	answer?: string | null;
 	answeredAt?: string | null;
@@ -1281,7 +1284,7 @@ export interface OverviewSession { sessionName: string; activity: string; update
 export interface OverviewJob { jobID: string; taskID: string; state: string; mode: string; progress: string }
 /** `id`: the build artifact (one screenshot), unique per entry; absent from servers before session-status 1.5.0. `buildID` repeats across screenshots of one build. */
 export interface OverviewBuild { id?: string; taskID: string; buildID: string; label?: string | null; platform?: string | null; commit?: string | null; status?: BuildStatus | null; createdAt: string }
-export interface OverviewOpenItem { id: string; taskID: string; taskTitle: string; text: string; createdAt: string }
+export interface OverviewOpenItem { id: string; taskID: string; taskTitle: string; text: string; createdAt: string; alarm?: boolean }
 /** label, platform and status only for build.added / build.status_changed (contract session-status 1.3.0). */
 export interface OverviewEvent { taskID: string; taskTitle: string; kind: string; actorType: string; createdAt: string; label?: string | null; platform?: string | null; status?: BuildStatus | null }
 export interface OverviewProject {
@@ -1315,7 +1318,7 @@ export interface NowActive {
 	dueAt?: string;
 	percent?: number | null;
 }
-export interface NowWaiting { kind: 'question' | 'review'; id: string; projectID: string; projectName: string; taskID: string; taskTitle: string; text: string; createdAt: string }
+export interface NowWaiting { kind: 'question' | 'review'; id: string; projectID: string; projectName: string; taskID: string; taskTitle: string; text: string; createdAt: string; alarm?: boolean }
 export interface NowDone { taskID: string; title: string; projectID: string; projectName: string; doneAt: string }
 /** `runningPeople` / `runningAgents` (contract 1.6.0, optional on older servers): who works on what `running` counts. */
 export interface NowCounts { running: number; waiting: number; recentlyDone: number; silent: number; runningPeople?: number; runningAgents?: number }

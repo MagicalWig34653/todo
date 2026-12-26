@@ -1,4 +1,6 @@
 <script lang="ts">
+	import LoadFailed from '#lib/components/app/LoadFailed.svelte';
+	import { Radio } from '#lib/components/ui/radio/index.js';
 	import { onMount } from 'svelte';
 	import { api, type NotifyMode, type ProjectNotify } from '#lib/api.js';
 	import { t, type MessageKey } from '#lib/i18n/index.js';
@@ -113,10 +115,7 @@
 
 <div class="flex flex-col gap-3 text-sm" data-testid="project-notify" aria-busy={!item && !failed}>
 	{#if failed}
-		<div class="flex flex-col items-start gap-2" role="alert" data-testid="project-notify-failed">
-			<p>{t('pnotify.loadFailed')}</p>
-			<Button variant="outline" size="sm" class="min-h-11 sm:min-h-8" onclick={load}>{t('pnotify.retry')}</Button>
-		</div>
+		<LoadFailed text={t('pnotify.loadFailed')} onretry={load} testid="project-notify-failed" />
 	{:else if !item}
 		<div class="skeleton-wait flex flex-col gap-2" role="status" data-testid="project-notify-loading">
 			<span class="sr-only">{t('pnotify.loading')}</span>
@@ -127,13 +126,13 @@
 			<legend class="sr-only">{t('pnotify.group')}</legend>
 			{#each NOTIFY_MODES as mode (mode)}
 				<label class={['hover:bg-accent has-[:focus-visible]:ring-ring/40 flex cursor-pointer items-start gap-3 rounded-lg px-2 py-2 has-[:focus-visible]:ring-2', row]}>
-					<input
-						type="radio"
+					<Radio
+						
 						name="notify-{uid}"
 						value={mode}
 						checked={shown === mode}
 						onchange={() => choose(mode)}
-						class="accent-ui-accent mt-0.5 size-[18px] shrink-0 cursor-pointer"
+						class="mt-0.5"
 						data-testid="notify-mode-{mode}"
 					/>
 					<span class="min-w-0 [overflow-wrap:anywhere]">

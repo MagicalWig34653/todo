@@ -76,8 +76,26 @@ export const routeOf = (s: AssistantChatStatus): AssistantRouteName => s.route ?
 const routeName = (route: AssistantRouteName | undefined) => route ?? 'runner';
 export const routeLabel = (route: AssistantRouteName | undefined): string => t(`assistantChat.route.label.${routeName(route)}`);
 const reasonText = (reason: AssistantApiReason) => t(`assistantChat.route.reason.${reason}`);
+const dollars = (value: number) => value.toLocaleString('de-DE', { maximumFractionDigits: 2 });
+/** What the API has cost this month and the limit; null when the server does not tell (no right, no key, older server). */
+const budget = (s: AssistantChatStatus) =>
+	typeof s.api?.spentUSD === 'number' && typeof s.api.limitUSD === 'number' ? { spent: dollars(s.api.spentUSD), limit: dollars(s.api.limitUSD) } : null;
+export function apiUsage(s: AssistantChatStatus): string | null {
+	const money = budget(s);
+	return money && s.api?.reason !== 'limit_reached' ? t('assistantChat.route.usage', money) : null;
+}
 /** Why the API cannot answer right now; null = usable. */
-export const apiReason = (s: AssistantChatStatus): string | null => (s.api?.reason ? reasonText(s.api.reason) : null);
+export function apiReason(s: AssistantChatStatus): string | null {
+	const reason = s.api?.reason;
+	if (!reason) return null;
+	const money = reason === 'limit_reached' ? budget(s) : null;
+	return money ? t('assistantChat.route.limitReached', money) : reasonText(reason);
+}
+/** A waiting runner question can be asked over the API right now, on the person's tap only. */
+export const canAskOverApi = (s: AssistantChatStatus): boolean => !!s.api && !s.api.reason;
+/** The monthly limit is counted per calendar month in UTC. */
+const nextMonth = (now: Date) =>
+	new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1)).toLocaleDateString('de-DE', { day: 'numeric', month: 'long', timeZone: 'UTC' });
 /** Why the runner does not answer right away; a question still waits for it. */
 export function runnerReason(s: AssistantChatStatus): string | null {
 	if (!s.paired) return t(s.gap ? (s.gap.disabled ? 'assistantChat.route.reason.disabled' : 'assistantChat.route.reason.unfit') : 'assistantChat.route.reason.unpaired');
@@ -85,14 +103,28 @@ export function runnerReason(s: AssistantChatStatus): string | null {
 }
 /** Only an unusable API blocks sending: a runner question waits, and nothing is ever switched silently. */
 export const sendBlocked = (s: AssistantChatStatus): boolean => routeOf(s) === 'api' && !!s.api?.reason;
-export type FieldNotice = { kind: 'apiBlocked'; title: string; body: string } | { kind: 'nobody'; title: string; body: string };
+/** `settings` = label of the way to the Claude API settings, only for administrators who can change something there. */
+export type FieldNotice = { kind: 'apiBlocked'; title: string; body: string; settings: string | null } | { kind: 'nobody'; title: string; body: string };
+function apiBlocked(reason: AssistantApiReason, isAdmin: boolean, now: Date): FieldNotice {
+	const notice = (body: string, settings: string | null = null) =>
+		({ kind: 'apiBlocked' as const, title: reasonText(reason), body, settings: isAdmin ? settings : null });
+	if (reason === 'limit_reached')
+		return notice(t(isAdmin ? 'assistantChat.route.limitBodyAdmin' : 'assistantChat.route.limitBody', { date: nextMonth(now) }), t('assistantChat.route.changeLimit'));
+	return notice(t('assistantChat.route.blockedBody'), reason === 'project_not_released' ? t('assistantChat.route.openRelease') : null);
+}
 /** The box above the field while no question is open. */
-export function fieldNotice(s: AssistantChatStatus): FieldNotice | null {
+export function fieldNotice(s: AssistantChatStatus, isAdmin = false, now = new Date()): FieldNotice | null {
 	const api = apiReason(s);
-	if (routeOf(s) === 'api') return api ? { kind: 'apiBlocked', title: api, body: t('assistantChat.route.blockedBody') } : null;
+	if (routeOf(s) === 'api') return api ? apiBlocked(s.api!.reason!, isAdmin, now) : null;
 	const runner = runnerReason(s);
 	if (!api || !runner) return null;
 	return { kind: 'nobody', title: t('assistantChat.route.nobody.title'), body: t('assistantChat.route.nobody.body', { api, runner }) };
+}
+/** An open question hides the box only while its own notice already says it: a running answer, a limit, or the runner way. */
+export function noticeAtField(s: AssistantChatStatus, open: AssistantChatMessage | null, isAdmin = false, now = new Date()): FieldNotice | null {
+	const said = open ? messageNotice(open)?.kind : null;
+	if (open && (routeOf(s) !== 'api' || said === 'working' || said === 'limit')) return null;
+	return fieldNotice(s, isAdmin, now);
 }
 /** The line and the placeholder follow the same truth as the box above them (`waiting` = the open question waits for the runner). */
 const runnerAway = (s: AssistantChatStatus, waiting: boolean) => waiting || s.runner === 'offline';

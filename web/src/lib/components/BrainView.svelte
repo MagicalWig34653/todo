@@ -1,4 +1,5 @@
 <script lang="ts">
+	import LoadFailed from './app/LoadFailed.svelte';
 	import { onMount, tick } from 'svelte';
 	import { api } from '#lib/api.js';
 	import { audioUrl, mergePage, oldestFirst, speakerOf, type ChannelMessage } from '#lib/brainChannel.js';
@@ -90,9 +91,7 @@
 	{#if loading}
 		<LoadingPlaceholder label={t('common.loading')} testid="brain-loading" blocks={['col-span-2 h-16', 'col-span-2 h-16', 'col-span-2 h-16']} />
 	{:else if failed && items.length === 0}
-		<EmptyState title={t('brain.loadFailed')} icon={MessagesSquare}>
-			<Button class="mt-2" variant="outline" onclick={load}>{t('brain.retry')}</Button>
-		</EmptyState>
+		<LoadFailed text={t('brain.loadFailed')} onretry={load} />
 	{:else if items.length === 0}
 		<div data-testid="brain-empty">
 			<EmptyState title={t('brain.empty')} icon={MessagesSquare}><p>{t('brain.emptyHint')} {t('brain.emptyHintCall')}</p></EmptyState>
@@ -103,7 +102,7 @@
 				<Button variant="outline" data-testid="brain-load-older" disabled={loadingOlder} onclick={loadOlder}>{t('brain.loadOlder')}</Button>
 			</div>
 		{/if}
-		{#if failed}<p class="text-destructive mb-3 text-sm" role="alert">{t('brain.loadFailed')}</p>{/if}
+		{#if failed}<LoadFailed text={t('brain.loadFailed')} onretry={load} class="mb-3" />{/if}
 		<ol class="flex flex-col gap-2.5" aria-label={t('brain.list')}>
 			{#each messages as m (m.id)}
 				{@const who = speakerOf(m)}
@@ -113,13 +112,13 @@
 						'flex max-w-[min(100%,40rem)] flex-col gap-1.5 rounded-2xl px-4 py-3 [overflow-wrap:anywhere]',
 						who === 'you' && 'surface-well border-r-4 border-ui-accent self-end',
 						who === 'brain' && 'surface-module self-start',
-						who === 'status' && 'text-muted-foreground self-center border border-dashed text-[13px]'
+						who === 'status' && 'text-muted-foreground self-center border border-dashed text-[0.8125rem]'
 					]}
 					data-testid="brain-message"
 					data-kind={m.kind}
 					data-author={m.author}
 				>
-					<div class="text-muted-foreground flex flex-wrap items-baseline gap-x-2 text-[12px]">
+					<div class="text-muted-foreground flex flex-wrap items-baseline gap-x-2 text-[0.75rem]">
 						<span class="font-mono font-semibold tracking-wide uppercase">{t(`brain.${who}`)}</span>
 						{#if src}<span>{t('brain.voice')}</span>{/if}
 						<time datetime={new Date(m.createdAt).toISOString()}>{stamp(m.createdAt)}</time>
@@ -128,7 +127,7 @@
 					{#if m.text}
 						<p class="text-sm whitespace-pre-wrap" data-testid={src ? 'brain-transcript' : 'brain-text'}>{m.text}</p>
 					{:else if src}
-						<p class="text-muted-foreground text-[13px]" data-testid="brain-transcript">{t('brain.noTranscript')}</p>
+						<p class="text-muted-foreground text-[0.8125rem]" data-testid="brain-transcript">{t('brain.noTranscript')}</p>
 					{/if}
 					<ReactionMarks reactions={m.reactions} />
 				</li>

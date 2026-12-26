@@ -1,4 +1,5 @@
 <script lang="ts">
+	import LoadFailed from '#lib/components/app/LoadFailed.svelte';
 	import { onMount } from 'svelte';
 	import { fetchCallSettings, quietSavedText, quietWindowProblem, saveCallSettings, type CallSettings } from '#lib/callSettings.js';
 	import { t } from '#lib/i18n/index.js';
@@ -61,10 +62,7 @@
 <Panel title={t('settings.data.quiet.title')} description={t('settings.data.quiet.text')} class="min-w-0">
 	<div class="flex min-w-0 flex-col gap-3 text-sm" data-testid="call-quiet">
 		{#if loadFailed}
-			<div class="flex flex-col items-start gap-2" data-testid="call-quiet-load-error">
-				<p class="text-destructive" role="alert">{t('settings.data.quiet.loadFailed')}</p>
-				<Button variant="outline" class="h-auto min-h-9 max-w-full py-1.5 whitespace-normal" onclick={load} data-testid="call-quiet-retry">{t('settings.data.quiet.retry')}</Button>
-			</div>
+			<LoadFailed text={t('settings.data.quiet.loadFailed')} onretry={load} testid="call-quiet-load-error" retryTestid="call-quiet-retry" />
 		{:else}
 			<!-- The form is there from the start (disabled until the values arrive), so nothing jumps. -->
 			<form class="flex flex-wrap items-end gap-3" aria-busy={!loaded} onsubmit={save}>

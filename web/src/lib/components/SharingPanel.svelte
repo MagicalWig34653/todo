@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { LockNote } from '#lib/components/ui/lock-note/index.js';
 	import { whoSentence } from '#lib/lockSentences.js';
+	import LoadFailed from './app/LoadFailed.svelte';
 	import { untrack } from 'svelte';
 	import { Select } from '#lib/components/ui/select/index.js';
 	import { api, ApiError, type AgentStartRule, type EffectiveVisibility, type OAuthGrant, type PrincipalType, type Project, type ProjectConnection, type ProjectGrant, type Role, type Team, type TeamMembership } from '#lib/api.js';
@@ -279,10 +280,7 @@
 			{/each}
 		</ul>
 		{#if !loaded && failed}
-			<div class="flex flex-wrap items-center gap-2 text-sm" role="alert" data-testid="access-failed">
-				<span>{t('share.peopleFailed')}</span>
-				<Button size="sm" variant="outline" onclick={() => void show()}>{t('common.retry')}</Button>
-			</div>
+			<LoadFailed text={t('share.peopleFailed')} onretry={show} testid="access-failed" />
 		{:else if !loaded}
 			<LoadingPlaceholder label={t('share.peopleLoading')} testid="access-loading" blocks={['col-span-2 h-14', 'col-span-2 h-14']} />
 		{/if}

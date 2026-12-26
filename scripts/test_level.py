@@ -1,0 +1,244 @@
+#!/usr/bin/env python3
+"""Selects the test level of a change and judges the result (.github/workflows/ci.yml).
+
+docs: only texts. small: only the tests of the changed area. full: everything.
+Anything that is not clearly harmless is full (sign-in, rights, secrets, encryption, migrations, deleting, mail, updates,
+deploy, CI and test tools, dependencies, shared core, unknown files).
+
+    test_level.py select        write level and job flags of the current GitHub event to GITHUB_OUTPUT
+    test_level.py gate          exit 1 unless every job needed for the level succeeded (env NEEDS = toJSON(needs))
+    test_level.py is-full SHA   write full=true/false: does this commit have a green `test-scope (full)`?
+    test_level.py nightly       start the full runs unless the current main commit already has a green one
+"""
+import json
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+JOBS = ('level', 'docs', 'web', 'web-e2e', 'component-catalog', 'site', 'deploy-scripts', 'backend-small', 'backend-build',
+        'backend-tests', 'backend-e2e', 'deploy-folders', 'agent-start-right', 'sign-in-pages', 'deploy-pages')
+SMALL_ONLY = ('web-e2e', 'backend-small')
+
+# Backend sources that may run alone: pure computation and answer shaping, no sign-in, rights, writes or deletes.
+SWIFT_AREAS = [
+    (r'Sources/TodoKit/CommandCenter/DashboardSummary\.swift', ['DashboardSummaryTests']),
+    (r'Sources/TodoKit/MCP/MCPCompact\.swift', ['MCPCompactTests']),
+    (r'Sources/TodoKit/Voice/Conversation/(BargeInGate|ConversationState|PhoneText)\.swift',
+     ['VoiceConversationStateTests', 'RealtimeDeviceTestFollowUpTests']),
+    (r'Sources/TodoKit/Seats/SeatsPipeline\.swift', ['SeatsPipelineTests', 'SeatsPipelineContractTests']),
+]
+# Texts that a test reads: (runs the web job, Swift test classes).
+TEXT_CHECKED = {
+    'CLAUDE.md': (True, []),
+    'docs/GESTALTUNG.md': (True, []),
+    'docs/KONFIGURATION.md': (True, []),
+    'docs/MCP-PARITAET.md': (False, ['UsageTests', 'PipelineStage2Tests', 'PipelineExecutionTests']),
+}
+RISK_WORDS = ('auth', 'oauth', 'webauthn', 'passkey', 'consent', 'recover', 'setup', 'access', 'permission', 'role', 'mandate',
+              'delet', 'trash', 'secret', 'token', 'password', 'crypt', 'encrypt', 'secur', 'mail', 'email', 'invit', 'shar',
+              'account', 'admin', 'deploy', 'connect', 'webhook', 'push', 'lock', 'confirm', 'github', 'brain', 'agent',
+              'runner', 'migrat', 'update', 'install')
+RISK_LINE = re.compile(r'delet|destroy|lösch|passkey|webauthn|oauth|token|secret|password|permission|encrypt|sendmail', re.I)
+SHARED_WEB = re.compile(r'web/src/(app\.(html|d\.ts)|hooks|service-worker|routes/(\+|\[)|routes/layout\.css|lib/(components/ui/|'
+                        r'theme|(api|workspace\.svelte|routing|navigate|syncState|viewCache|viewStore|liveRefresh|utils|index)\.ts))')
+TEXT_SUFFIXES = ('.md', '.txt', '.png', '.jpg', '.jpeg', '.webp', '.gif', '.svg', '.pdf', '.html')
+# Same list as SKIP in scripts/e2e-ci.sh: these specs need a special backend or only take pictures.
+SKIPPED_SPECS = {'mail', 'server-settings', 'review-variants-demo', 'polish-pages', 'repo-line-stability', 'deploy-variant-a',
+                 'deploy-folders', 'component-catalog'}
+
+
+def is_docs(path):
+    if path == 'docs/agent-manual.md':              # embedded into the backend and shown to agents
+        return False
+    if path.startswith(('docs/', 'web/screenshots/')):
+        return path.endswith(TEXT_SUFFIXES)
+    if path.startswith(('Sources/', 'Tests/', 'web/src/', '.github/', 'docs-site/', 'deploy/', 'scripts/', 'contracts/')):
+        return False
+    return path.endswith('.md')
+
+
+def _risky_name(path):
+    words = re.findall(r'[A-Z]+(?![a-z])|[A-Z]?[a-z]+', path)
+    return any(word.lower().startswith(RISK_WORDS) for word in words)
+
+
+def _risky_lines(text):
+    return any(line[:1] in ('+', '-') and line[:3] not in ('+++', '---') and RISK_LINE.search(line)
+               for line in text.splitlines())
+
+
+def _spec(name):
+    return name if name not in SKIPPED_SPECS and (ROOT / f'web/e2e/{name}.spec.ts').is_file() else None
+
+
+def _small(path):
+    """What a harmless file needs, as a dict; None = full."""
+    if path in TEXT_CHECKED:
+        web, classes = TEXT_CHECKED[path]
+        return {'web': web, 'swift': classes}
+    if is_docs(path):
+        return {}
+    if path.startswith('docs-site/'):
+        dependency = path.rsplit('/', 1)[-1] in ('package.json', 'package-lock.json')
+        return None if dependency else {'site': True}
+    if _risky_name(path):
+        return None
+    for pattern, classes in SWIFT_AREAS:
+        if re.fullmatch(pattern, path):
+            return {'swift': classes}
+    if re.fullmatch(r'Tests/TodoKitTests/\w+Tests\.swift', path):
+        source = ROOT / path
+        classes = re.findall(r'class (\w+Tests)\b', source.read_text()) if source.is_file() else []
+        return {'swift': classes} if classes else None
+    if path.startswith(('web/e2e/component-catalog', 'web/src/routes/catalog/')):
+        return {'web': True, 'catalog': True}
+    if match := re.fullmatch(r'web/e2e/([\w-]+)\.spec\.ts', path):
+        return {'web': True, 'specs': [_spec(match[1])]}
+    if SHARED_WEB.match(path):
+        return None
+    if re.fullmatch(r'web/tests/[\w.-]+\.test\.ts', path):
+        return {'web': True}
+    if path.startswith(('web/src/', 'web/static/')):
+        stem = path.rsplit('/', 1)[-1].split('.')[0]
+        return {'web': True, 'specs': [_spec(re.sub(r'(?<=[a-z0-9])(?=[A-Z])', '-', stem).lower())]}
+    return None
+
+
+def select(paths, force=False, diff=None):
+    """paths: changed files; diff(path) returns the changed lines of one file."""
+    found = []
+    for path in paths:
+        needs = _small(path)
+        if needs and not is_docs(path) and diff and _risky_lines(diff(path)):
+            needs = None
+        found.append(needs)
+    if force or not paths or None in found:
+        return {'level': 'full', 'web': True, 'swift': [], 'specs': '', 'site': True, 'catalog': True}
+    swift = sorted({f'TodoKitTests.{name}' for needs in found for name in needs.get('swift', [])})
+    specs = sorted({spec for needs in found for spec in needs.get('specs', []) if spec})
+    flags = {key: any(needs.get(key) for needs in found) for key in ('web', 'site', 'catalog')}
+    level = 'docs' if not swift and not any(flags.values()) and all(is_docs(p) for p in paths) else 'small'
+    return {'level': level, 'swift': swift, 'specs': ' '.join(f'{s}:chromium' for s in specs), **flags}
+
+
+def outputs(selection):
+    """The selection as GitHub step outputs (all strings)."""
+    text = {bool: lambda v: str(v).lower(), list: json.dumps, str: str}
+    return {key: text[type(value)](value) for key, value in selection.items()}
+
+
+def expected(out):
+    """Jobs that have to succeed for the outputs of the level job."""
+    if out.get('level') == 'full':
+        return [job for job in JOBS if job not in ('level', *SMALL_ONLY)]
+    jobs = ['docs']
+    if out.get('web') == 'true':
+        jobs.append('web')
+    if out.get('specs'):
+        jobs.append('web-e2e')
+    if out.get('catalog') == 'true':
+        jobs.append('component-catalog')
+    if out.get('site') == 'true':
+        jobs.append('site')
+    if out.get('swift', '[]') != '[]':
+        jobs.append('backend-small')
+    return jobs
+
+
+def gate(needs):
+    """Problems as text; empty = green. Jobs skipped on purpose are fine, failed or cancelled ones never."""
+    level = needs.get('level', {})
+    if level.get('result') != 'success' or level.get('outputs', {}).get('level') not in ('docs', 'small', 'full'):
+        return ['level selection did not succeed']
+    required = expected(level['outputs'])
+    return [f'{job}: {info["result"]}' for job, info in needs.items()
+            if info['result'] != 'success' and (job in required or info['result'] != 'skipped')]
+
+
+def _git(*args):
+    return subprocess.run(['git', *args], capture_output=True, check=True).stdout.decode(errors='replace')
+
+
+def changed_range(event_name, event, ref):
+    """The two revisions to compare, or None (= full) where there is nothing reliable to compare with."""
+    if event_name == 'pull_request':
+        return ('HEAD^1', 'HEAD')                   # merge commit of the pull request against its base
+    if event_name == 'push' and ref.startswith('refs/heads/'):
+        return (event.get('before', ''), event.get('after', ''))
+    return None                                     # tags, manual and nightly runs
+
+
+def select_event(event_name, event, ref):
+    revisions = changed_range(event_name, event, ref)
+    paths = []
+    if revisions:
+        try:
+            paths = [p for p in _git('diff', '--name-only', '--no-renames', '-z', *revisions).split('\0') if p]
+        except subprocess.CalledProcessError:
+            paths = []                              # new branch or rewritten history
+    labels = [label['name'] for label in event.get('pull_request', {}).get('labels', [])]
+    return select(paths, force='full-tests' in labels,
+                  diff=lambda path: _git('diff', '-U0', '--no-renames', *revisions, '--', path))
+
+
+def _gh(*args):
+    return subprocess.run(['gh', *args], capture_output=True, text=True, check=True).stdout
+
+
+def full_run(repo, sha):
+    """URL of a CI run of the commit with a green `test-scope (full)`, or None."""
+    runs = json.loads(_gh('api', f'repos/{repo}/actions/workflows/ci.yml/runs?head_sha={sha}&status=success'))
+    for run in runs['workflow_runs']:
+        jobs = json.loads(_gh('api', f'repos/{repo}/actions/runs/{run["id"]}/jobs?per_page=100'))['jobs']
+        if any(j['name'] == 'test-scope (full)' and j['conclusion'] == 'success' for j in jobs):
+            return run['html_url']
+    return None
+
+
+def start_full_runs(repo, gh):
+    # CI first: "Docker publish" waits for the newest CI run of the commit, then sets :edge and :latest; e2e.yml follows it.
+    gh('workflow', 'run', 'ci.yml', '--repo', repo, '--ref', 'main')
+    gh('workflow', 'run', 'docker-publish.yml', '--repo', repo, '--ref', 'main', '-f', 'publish=true')
+
+
+def nightly():
+    repo, sha = os.environ['GITHUB_REPOSITORY'], os.environ['GITHUB_SHA']
+    if url := full_run(repo, sha):
+        print(f'{sha} already has a green full run: {url}')
+        return
+    start_full_runs(repo, _gh)
+    print(f'full runs started for {sha}')
+
+
+def _write_outputs(values):
+    lines = ''.join(f'{key}={value}\n' for key, value in values.items())
+    print(lines, end='')
+    with open(os.environ['GITHUB_OUTPUT'], 'a') as handle:
+        handle.write(lines)
+
+
+def main(argv):
+    command = argv[0] if argv else ''
+    if command == 'select':
+        with open(os.environ['GITHUB_EVENT_PATH']) as handle:
+            event = json.load(handle)
+        _write_outputs(outputs(select_event(os.environ['GITHUB_EVENT_NAME'], event, os.environ['GITHUB_REF'])))
+    elif command == 'gate':
+        problems = gate(json.loads(os.environ['NEEDS']))
+        print('\n'.join(problems) or 'all required jobs succeeded')
+        return 1 if problems else 0
+    elif command == 'is-full':
+        _write_outputs({'full': str(bool(full_run(os.environ['GITHUB_REPOSITORY'], argv[1]))).lower()})
+    elif command == 'nightly':
+        nightly()
+    else:
+        print(__doc__, file=sys.stderr)
+        return 2
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))

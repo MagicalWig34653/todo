@@ -71,7 +71,7 @@
 	{#if b.counts.recentlyDone > 0 || b.recentlyDone.length > 0}
 		<section aria-labelledby="nb-done" data-testid="now-done">
 			<h3 id="nb-done" class={heading} tabindex="-1" data-jump="done">
-				{t('now.block.done')}<span class="font-sans text-[13px] font-normal tracking-normal normal-case">{doneHint}</span>
+				{t('now.block.done')}<span class="font-sans text-[0.8125rem] font-normal tracking-normal normal-case">{doneHint}</span>
 			</h3>
 			<ul class="surface-module divide-y rounded-2xl px-4">
 				{#each uniqueKeys(b.recentlyDone, (d) => d.taskID) as { item: d, key } (key)}
@@ -95,7 +95,7 @@
 				<h3 class="label-mono">{t('now.block.silent', { count: b.counts.silent })}</h3>
 			</summary>
 			<div class="px-3 pb-2">
-				<p class="text-muted-foreground mb-1 text-[13px]">{t('now.block.silentHint')}</p>
+				<p class="text-muted-foreground mb-1 text-[0.8125rem]">{t('now.block.silentHint')}</p>
 				<ul class="divide-y">
 					{#each uniqueKeys(b.silent, activeKey) as { item, key } (key)}<NowActiveItem {item} {ref} testid="now-silent-item" compact />{/each}
 				</ul>

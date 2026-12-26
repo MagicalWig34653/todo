@@ -1,5 +1,7 @@
 <script lang="ts">
 	import { LockNote } from '#lib/components/ui/lock-note/index.js';
+	import LoadFailed from '#lib/components/app/LoadFailed.svelte';
+	import { Radio } from '#lib/components/ui/radio/index.js';
 	import { api, type Project } from '#lib/api.js';
 	import { isOwner, roleOf } from '#lib/access.js';
 	import { projectLabels } from '#lib/brainMandate.js';
@@ -124,11 +126,11 @@
 	<legend class={sub}>{t('projectGroups.selection.legend')}</legend>
 	<div class="flex flex-col gap-1" role="radiogroup" aria-label={t('projectGroups.selection.legend')}>
 		<label class={row}>
-			<input type="radio" name="{testid}-mode" class="accent-ui-accent size-[18px] shrink-0" checked={!allExcept} onchange={() => setMode('selected')} data-testid="{testid}-mode-selected" />
+			<Radio  name="{testid}-mode" checked={!allExcept} onchange={() => setMode('selected')} data-testid="{testid}-mode-selected" />
 			<span>{t('projectGroups.selection.selected')}</span>
 		</label>
 		<label class={row}>
-			<input type="radio" name="{testid}-mode" class="accent-ui-accent size-[18px] shrink-0" checked={allExcept} onchange={() => setMode('all_except')} data-testid="{testid}-mode-all" />
+			<Radio  name="{testid}-mode" checked={allExcept} onchange={() => setMode('all_except')} data-testid="{testid}-mode-all" />
 			<span>{t('projectGroups.selection.allExcept')}</span>
 		</label>
 	</div>
@@ -211,7 +213,7 @@
 
 	<div class="bg-muted/40 flex flex-col gap-1 rounded-lg border p-3 text-sm" aria-live="polite" data-testid="{testid}-effective">
 		{#if failed}
-			<p role="alert">{t('projectGroups.selection.failed')}</p>
+			<LoadFailed text={t('projectGroups.selection.failed')} />
 		{:else if effective === null}
 			<p class="text-muted-foreground">{t('projectGroups.selection.checking')}</p>
 		{:else}

@@ -1,8 +1,11 @@
 <script lang="ts">
-	import { api, type OAuthGrant, type Passkey, type RunnerDevice, type SessionInfo } from '#lib/api.js';
+	import LoadFailed from '#lib/components/app/LoadFailed.svelte';
+	import LoadingPlaceholder from '#lib/components/LoadingPlaceholder.svelte';
+	import { api, ApiError, type OAuthGrant, type Passkey, type RunnerDevice, type SessionInfo } from '#lib/api.js';
 	import { loadManagedGrants, sharedByMe } from '#lib/accessOverview.js';
 	import { sharedWithMe, roleOf } from '#lib/access.js';
 	import { auth } from '#lib/auth.svelte.js';
+	import { untrack } from 'svelte';
 	import { t, type MessageKey } from '#lib/i18n/index.js';
 	import { attempt } from '#lib/notice.svelte.js';
 	import { ui } from '#lib/ui.svelte.js';
@@ -19,24 +22,33 @@
 	let passkeys = $state<Passkey[]>([]);
 	let sessions = $state<SessionInfo[]>([]);
 	let grants = $state<Map<string, ProjectGrant[]>>(new Map());
-	let grantsLoaded = $state(false);
+	/** Nothing is said about who has access before all of it is known. */
+	let loaded = $state(false);
+	let failed = $state(false);
 
 	async function load() {
 		// This section sits below the team list, which says itself when the teams cannot be read.
 		await Promise.all([workspace.reloadTeams().catch(() => undefined), workspace.reloadProjects()]);
-		[oauth, devices, passkeys, sessions] = await Promise.all([api.listOAuthGrants(), api.listDevices(), api.listPasskeys(), api.listSessions()]);
+		const [o, d, p, s, g] = await Promise.all([api.listOAuthGrants(), api.listDevices(), api.listPasskeys(), api.listSessions(), loadManagedGrants(workspace.projects, { strict: true })]);
+		[oauth, devices, passkeys, sessions, grants] = [o, d, p, s, g];
+		loaded = true;
+		failed = false;
+	}
+	// A failed first load is said in the section itself; a failed reload keeps what is shown and says so above the page.
+	const reload = () =>
+		attempt(() =>
+			load().catch((e) => {
+				if (loaded || (e instanceof ApiError && e.isUnauthorized)) throw e;
+				failed = true;
+			})
+		);
+	function retry() {
+		failed = false;
+		return reload();
 	}
 	$effect(() => {
 		void ui.accessTick;
-		attempt(load);
-	});
-	$effect(() => {
-		const projects = workspace.projects;
-		grantsLoaded = false;
-		loadManagedGrants(projects).then((g) => {
-			grants = g;
-			grantsLoaded = true;
-		});
+		untrack(reload);
 	});
 
 	const incoming = $derived(sharedWithMe(workspace.projects).filter((p) => !workspace.projects.some((x) => x.id === p.parentID && !x.isOwner)));
@@ -67,6 +79,11 @@
 		</div>
 	{/if}
 
+	{#if failed}
+		<LoadFailed text={t('common.loadFailed')} onretry={retry} testid="access-overview-failed" />
+	{:else if !loaded}
+		<LoadingPlaceholder label={t('access.sharedByMe.loading')} testid="access-overview-loading" blocks={['col-span-2 h-20', 'col-span-2 h-20']} />
+	{:else}
 	<div class="surface-module flex flex-col gap-2 rounded-2xl p-4 sm:p-5" data-testid="access-shared-with-me">
 		<h3 class="label-mono">{t('access.sharedWithMe')}</h3>
 		{#if incoming.length === 0}<p class="text-muted-foreground text-sm">{t('access.sharedWithMe.empty')}</p>{/if}
@@ -83,8 +100,7 @@
 
 	<div class="surface-module flex flex-col gap-2 rounded-2xl p-4 sm:p-5" data-testid="access-shared-by-me">
 		<h3 class="label-mono">{t('access.sharedByMe')}</h3>
-		{#if !grantsLoaded}<p class="text-muted-foreground text-sm">{t('access.sharedByMe.loading')}</p>
-		{:else if outgoing.length === 0}<p class="text-muted-foreground text-sm">{t('access.sharedByMe.empty')}</p>{/if}
+		{#if outgoing.length === 0}<p class="text-muted-foreground text-sm">{t('access.sharedByMe.empty')}</p>{/if}
 		<ul class="flex flex-col gap-1.5">
 			{#each outgoing as o (o.project.id)}
 				<li class="flex flex-wrap items-center gap-2 text-sm" data-testid="access-outgoing">
@@ -115,4 +131,5 @@
 			<Button size="sm" variant="outline" class="h-auto min-h-8 max-w-full whitespace-normal" onclick={() => onopen('anmeldung')}>{t('access.security.manage')}</Button>
 		</div>
 	</div>
+	{/if}
 </section>

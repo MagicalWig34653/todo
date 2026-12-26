@@ -148,7 +148,7 @@ struct FeedService: Sendable {
                     ranked.append((q.blocking ? 0 : 1, q.createdAt ?? now, FeedNeedsYouDTO(
                         id: "question:\(qid)", kind: "question", projectID: task.projectID, projectName: name(task.projectID), taskID: try task.requireID(),
                         taskTitle: task.title, taskVersion: task.version, title: q.prompt, detail: nil, options: q.options, blocking: q.blocking,
-                        questionID: qid, reviewID: nil, dueAt: nil, actor: FeedActorDTO(type: q.askedByType, id: q.askedByID, name: q.askedByLabel),
+                        alarm: q.alarm == true ? true : nil, questionID: qid, reviewID: nil, dueAt: nil, actor: FeedActorDTO(type: q.askedByType, id: q.askedByID, name: q.askedByLabel),
                         createdAt: q.createdAt, actions: actions)))
                 }
                 // Pending reviews the user may decide.

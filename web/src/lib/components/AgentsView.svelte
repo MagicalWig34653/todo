@@ -1,4 +1,5 @@
 <script lang="ts">
+	import LoadFailed from './app/LoadFailed.svelte';
 	import { onMount } from 'svelte';
 	import { api, type JobListItem, type JobState, type Pairing, type RunnerBinding, type RunnerDevice, type Task } from '#lib/api.js';
 	import { bindableDevices, bindingsForProject, canStopJob, JOB_STATUS, validateBinding, validateRelease, SCOPE_MAX } from '#lib/agentsLogic.js';
@@ -224,10 +225,7 @@
 
 	<Panel title={t('agents.devicesTitle')}>
 		{#if !devicesLoaded && devicesFailed}
-			<div class="flex flex-wrap items-center gap-3 text-sm" role="alert" data-testid="devices-failed">
-				<p class="text-destructive">{t('common.loadFailed')}</p>
-				<Button variant="outline" size="sm" onclick={() => attempt(reload)}>{t('common.retry')}</Button>
-			</div>
+			<LoadFailed text={t('common.loadFailed')} onretry={() => attempt(reload)} testid="devices-failed" />
 		{:else if !devicesLoaded}
 			<LoadingPlaceholder label={t('common.loading')} testid="devices-loading" blocks={['col-span-2 h-14']} />
 		{/if}
@@ -260,7 +258,7 @@
 						{:else}
 							<ul class="flex flex-col gap-0.5">
 								{#each d.bindings as b (b.id)}
-									<li class="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px]" data-testid="binding">
+									<li class="flex flex-wrap items-center gap-x-2 gap-y-1 text-[0.8125rem]" data-testid="binding">
 										<span class="font-medium">{projectName(b.projectID)}</span>
 										<span class="text-muted-foreground">{b.label}</span>
 										{#if !d.revokedAt}
@@ -284,6 +282,8 @@
 		</ul>
 	</Panel>
 
+	<!-- Both forms start from the devices: without them they would claim that there is none. -->
+	{#if devicesLoaded}
 	<Panel title={t('agents.bindTitle')} description={t('agents.bindHint')}>
 		{#if bindable.length === 0}
 			<p class="text-muted-foreground text-sm">{t('agents.bindNoDevice')}</p>
@@ -351,6 +351,7 @@
 			</form>
 		{/if}
 	</Panel>
+	{/if}
 
 	{#if done}<p class="text-success text-sm" role="status" data-testid="agents-done">{done}</p>{/if}
 
@@ -365,10 +366,7 @@
 			</label>
 		{/snippet}
 		{#if !jobsLoaded && jobsFailed}
-			<div class="flex flex-wrap items-center gap-3 text-sm" role="alert" data-testid="jobs-failed">
-				<p class="text-destructive">{t('common.loadFailed')}</p>
-				<Button variant="outline" size="sm" onclick={() => attempt(reload)}>{t('common.retry')}</Button>
-			</div>
+			<LoadFailed text={t('common.loadFailed')} onretry={() => attempt(reload)} testid="jobs-failed" />
 		{:else if !jobsLoaded}
 			<LoadingPlaceholder label={t('common.loading')} testid="jobs-loading" blocks={['col-span-2 h-14']} />
 		{/if}
@@ -390,7 +388,7 @@
 					</div>
 					<p class="text-muted-foreground text-xs">{j.projectName}</p>
 					<JobOriginNote jobID={j.job.id} />
-					{#if j.job.progress}<p class="line-clamp-2 text-[13px]">{j.job.progress}</p>{/if}
+					{#if j.job.progress}<p class="line-clamp-2 text-[0.8125rem]">{j.job.progress}</p>{/if}
 					{#if canStopJob(j.job.state) && mayStop(j.job)}
 						{#if confirmStop === j.job.id}
 							<div class="flex flex-wrap items-center gap-1 text-xs" role="alert">

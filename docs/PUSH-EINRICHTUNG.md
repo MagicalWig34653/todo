@@ -127,3 +127,7 @@ Bei Verdacht auf Kompromittierung: Schlüssel sofort im Portal widerrufen (Push 
 - **Geräte-Tokens** sind Zugangsdaten für Pushes an das Gerät: sie werden nie geloggt und nie über die API zurückgegeben. Löschen eines Kontos entfernt Geräte und Warteschlange. Widerrufene Geräte werden nach 30 Tagen gelöscht, abgearbeitete Warteschlangeneinträge nach 3 Tagen.
 - **Mehrere Replikate:** Nur eine Replika sendet gleichzeitig (Lease in der Datenbank). Doppelte Auslöser werden pro Konto durch einen Schlüssel verhindert; zusätzlich nutzt der Versand `apns-collapse-id`, sodass Apple seltene Wiederholungen zusammenfasst.
 - **Nicht enthalten:** Web-Push für die PWA, Ruhezeiten (iOS-Fokus-Modi übernehmen das), Push für Zuweisungen (das Datenmodell kennt keine Zuweisung; die Kategorie `assignments` ist vorbereitet, löst aber noch nichts aus).
+
+## Sicherheitsalarme (zeitkritisch)
+
+Eine Frage mit `alarm: true` aus einer eigenen Verbindung geht mit `interruption-level: time-sensitive` raus: Sie kommt trotz Fokus an, ein stumm geschaltetes iPhone bleibt stumm. Die App braucht dafür nur das Entitlement `com.apple.developer.usernotifications.time-sensitive`, keinen Antrag bei Apple. Alle anderen Mitteilungen tragen kein `interruption-level`.

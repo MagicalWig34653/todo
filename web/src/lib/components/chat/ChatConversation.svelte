@@ -1,5 +1,7 @@
 <script lang="ts">
 	import { whoSentence } from '#lib/lockSentences.js';
+	import LoadFailed from '#lib/components/app/LoadFailed.svelte';
+	import LoadingPlaceholder from '#lib/components/LoadingPlaceholder.svelte';
 	import { onMount, tick } from 'svelte';
 	import { api, ApiError, type ChatRoleAsk, type ChatThread, type FeedItem, type Project, type Question, type Role } from '#lib/api.js';
 	import { announceNew, chatTime, classifySendError, fromProjectComment, fromTaskComment, questionForMe, roleRequestFor, senderLine, taskIDOfKey, threadHint, timeline, type ChatMessage, type Outgoing } from '#lib/chat.js';
@@ -193,12 +195,9 @@
 	<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 	<div bind:this={scroller} class="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-3" role="region" aria-label={t('chat.messages')} tabindex="0">
 		{#if loadFailed}
-			<div class="flex flex-col items-start gap-2 text-sm" role="alert" data-testid="chat-load-failed">
-				<p>{t('chat.loadFailed')}</p>
-				<Button variant="outline" size="sm" onclick={load}>{t('chat.retry')}</Button>
-			</div>
+			<LoadFailed text={t('chat.loadFailed')} onretry={load} testid="chat-load-failed" />
 		{:else if messages === null}
-			<p class="text-muted-foreground text-sm" role="status">{t('chat.messagesLoading')}</p>
+			<LoadingPlaceholder label={t('chat.messagesLoading')} testid="chat-conversation-loading" blocks={['col-span-2 h-10']} />
 		{:else if messages.length === 0 && outbox.length === 0}
 			<p class="text-muted-foreground max-w-md text-sm" data-testid="chat-empty">{thread.kind === 'project' ? t('chat.empty') : t('chat.emptyThread')}</p>
 		{/if}

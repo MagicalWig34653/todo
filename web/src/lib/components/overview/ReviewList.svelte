@@ -171,7 +171,7 @@
 					size="sm"
 					aria-pressed={filter === 'all'}
 					data-testid="review-filter-all"
-					onclick={() => (filter = 'all')}>{t('cc.review.filter.all', { count: open.length })}</Button
+					onclick={() => (filter = 'all')}>{t('cc.review.filter.all')}</Button
 				>
 				<Button
 					variant={filter === 'brain' ? 'default' : 'outline'}
@@ -264,7 +264,7 @@
 	{#if selected.size > 0}
 		<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 		<section
-			class="bg-card sticky bottom-[calc(4.75rem+var(--tabbar-extra)+var(--safe-bottom))] z-40 flex flex-col gap-2 rounded-xl border p-3 shadow-lg menu:bottom-3 menu:z-10"
+			class="surface-module sticky bottom-[calc(4.75rem+var(--tabbar-extra)+var(--safe-bottom))] z-40 flex flex-col gap-2 rounded-2xl p-3 menu:bottom-3 menu:z-10"
 			aria-label={t('cc.review.bulk.region')}
 			data-testid="review-bulk-bar"
 			onkeydown={barKey}

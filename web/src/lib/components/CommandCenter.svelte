@@ -1,9 +1,11 @@
 <script lang="ts">
+	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
 	import WaitingDeploys from './deploy/WaitingDeploys.svelte';
 	import { descendantsOf } from '#lib/waitingDeploys.js';
 	import { MAX_LIST_LIMIT } from '#lib/assignment.js';
 	import Timestamp from './Timestamp.svelte';
 	import { onMount, untrack } from 'svelte';
+	import { innerWidth } from 'svelte/reactivity/window';
 	import { rememberView, seenView, viewStamp } from '#lib/viewCache.js';
 	import { api, ApiError, type CommandCard, type CommandCenter, type UpdateItem, type CommandCenterParams, type LaneKey, type Question, type Review } from '#lib/api.js';
 	import { auth } from '#lib/auth.svelte.js';
@@ -30,6 +32,7 @@
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Select } from '#lib/components/ui/select/index.js';
+	import { Segmented } from '#lib/components/ui/segmented/index.js';
 	import { cardDetail } from '#lib/cardDetail.svelte.js';
 	import EmptyState from './app/EmptyState.svelte';
 	import AgentBriefPanel from './overview/AgentBriefPanel.svelte';
@@ -41,8 +44,6 @@
 	import SyncChip from './overview/SyncChip.svelte';
 	import RepositoryLine from './overview/RepositoryLine.svelte';
 	import ReviewList from './overview/ReviewList.svelte';
-	import Columns3 from '@lucide/svelte/icons/columns-3';
-	import List from '@lucide/svelte/icons/list';
 	import RefreshCw from '@lucide/svelte/icons/refresh-cw';
 	import Gauge from '@lucide/svelte/icons/gauge';
 	import SearchX from '@lucide/svelte/icons/search-x';
@@ -338,19 +339,12 @@
 		{ id: 'updates', key: 'cc.section.updates' }
 	];
 	/**
-	 * Tab badges use the same numbers as the summary line: the server counts every open question and pending review of the
+	 * The tab counters are the only place with these numbers (card 7A066404): the server counts every open question and pending review of the
 	 * scope, so the lists below are not narrowed by the view mode either (card 8250F06C).
 	 */
 	const countOf = (id: OverviewSection) => (id === 'questions' ? summary?.openQuestions : id === 'reviews' ? summary?.pendingReviews : undefined);
-	/** Arrow keys, Home and End move between the tabs (roving tabindex); the focused tab is activated at once. */
-	function tabKey(e: KeyboardEvent) {
-		const i = sections.findIndex((s) => s.id === section);
-		const next = e.key === 'ArrowRight' ? (i + 1) % sections.length : e.key === 'ArrowLeft' ? (i - 1 + sections.length) % sections.length : e.key === 'Home' ? 0 : e.key === 'End' ? sections.length - 1 : -1;
-		if (next < 0) return;
-		e.preventDefault();
-		section = sections[next].id;
-		document.getElementById(`cc-tab-${sections[next].id}`)?.focus();
-	}
+	/** Same breakpoint as `sm:`. */
+	const wide = $derived((innerWidth.current ?? 1280) >= 640);
 	const who = (name: string | null | undefined) => name || t('cc.update.anonymous');
 </script>
 
@@ -372,21 +366,32 @@
 	</div>
 {/snippet}
 
+<!-- One key, two places: beside the tabs where there is room, on the phone in the row of the other keys (the tabs take two rows there). -->
+{#snippet briefKey(position: string)}
+	<Segmented
+		toggle
+		class={position}
+		label={t('cc.section.brief')}
+		value={showBrief ? 'brief' : undefined}
+		options={[{ value: 'brief', label: t('cc.section.brief'), testid: 'cc-brief-toggle' }]}
+		onchange={() => (showBrief = !showBrief)}
+	/>
+{/snippet}
+
 {#snippet controls()}
-	<div class="flex flex-wrap items-center gap-2">
+	<div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
 		{#if section === 'board'}
-			<div class="inline-flex max-w-full flex-wrap rounded-lg border p-0.5" role="group" aria-label={t('cc.view')}>
-				<Button size="sm" variant={view === 'kanban' ? 'default' : 'ghost'} aria-pressed={view === 'kanban'} data-testid="cc-view-kanban" onclick={() => setView('kanban')}>
-					<Columns3 aria-hidden="true" />{t('cc.view.kanban')}
-				</Button>
-				<Button size="sm" variant={view === 'list' ? 'default' : 'ghost'} aria-pressed={view === 'list'} data-testid="cc-view-list" onclick={() => setView('list')}>
-					<List aria-hidden="true" />{t('cc.view.list')}
-				</Button>
-			</div>
+			<Segmented
+				label={t('cc.view')}
+				value={view}
+				options={[{ value: 'kanban', label: t('cc.view.kanban'), testid: 'cc-view-kanban' }, { value: 'list', label: t('cc.view.list'), testid: 'cc-view-list' }]}
+				onchange={setView}
+			/>
 		{/if}
 		<Button variant="outline" size="sm" aria-label={t('cc.refresh')} data-testid="cc-refresh" onclick={() => reload()}>
 			<RefreshCw aria-hidden="true" /><span class="hidden sm:inline">{t('cc.refresh')}</span>
 		</Button>
+		{#if !wide}{@render briefKey('')}{/if}
 	</div>
 {/snippet}
 
@@ -402,47 +407,30 @@
 
 	<WaitingDeploys projects={deployProjects} />
 
-	<div class="flex flex-wrap items-center gap-x-4 gap-y-2">
-	<div class="flex flex-wrap items-center gap-x-4 gap-y-2" role="tablist" tabindex="-1" aria-label={t('cc.sections')} onkeydown={tabKey}>
-		{#each sections as s (s.id)}
-			{@const count = countOf(s.id)}
-			<button
-				type="button"
-				role="tab"
-				id="cc-tab-{s.id}"
-				aria-selected={section === s.id}
-				aria-controls="cc-panel"
-				tabindex={section === s.id ? 0 : -1}
-				data-testid="cc-section-{s.id}"
-				class={[
-					'-mb-px inline-flex min-h-9 items-center gap-1.5 border-b-2 px-1 text-sm font-medium transition-colors',
-					section === s.id ? 'border-ui-accent text-foreground' : 'text-muted-foreground hover:text-foreground border-transparent'
-				]}
-				onclick={() => (section = s.id)}
-				onpointerenter={() => prefetch(s.id)}
-				onfocus={() => prefetch(s.id)}
+	<div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+		<!-- Two keys per row where the four do not fit side by side (phone). -->
+		<div class="@container min-w-0 flex-1 basis-full sm:basis-0">
+			<Segmented
+				wrap
+				class="@max-[30rem]:w-full"
+				label={t('cc.sections')}
+				value={section}
+				options={sections.map((s) => ({ value: s.id, label: t(s.key), name: countOf(s.id) ? `${t(s.key)} ${countOf(s.id)}` : undefined, testid: `cc-section-${s.id}` }))}
+				tabs={{ idPrefix: 'cc-tab', controls: 'cc-panel' }}
+				onchange={(id) => (section = id)}
+				onpeek={prefetch}
 			>
-				{t(s.key)}
-				{#if count}<Badge variant={s.id === 'board' ? 'default' : 'accent'} data-testid="cc-count-{s.id}">{count}</Badge>{/if}
-			</button>
-		{/each}
-	</div>
-			<button
-				type="button"
-				class={['-mb-px ml-auto inline-flex min-h-9 items-center gap-1.5 border-b-2 px-1 text-sm font-medium', showBrief ? 'border-ui-accent' : 'text-muted-foreground border-transparent']}
-				aria-pressed={showBrief}
-				data-testid="cc-brief-toggle"
-				onclick={() => (showBrief = !showBrief)}
-			>
-				<Gauge class="size-4" aria-hidden="true" />{t('cc.section.brief')}
-			</button>
+				{#snippet extra(id)}
+					{#if countOf(id)}<span class="text-muted-foreground in-aria-selected:text-text-2 ml-1.5 font-mono text-xs font-normal" data-tabular data-testid="cc-count-{id}">{countOf(id)}</span>{/if}
+				{/snippet}
+			</Segmented>
+		</div>
+		{#if wide}{@render briefKey('ml-auto')}{/if}
 	</div>
 
 	{#if summary}
 		<p class="text-muted-foreground flex flex-wrap gap-x-4 gap-y-1 text-xs" data-testid="cc-summary" data-attention={attentionCount(summary)}>
 			<span>{t('cc.summary.agents', { count: summary.activeAgents })}</span>
-			<span>{t('cc.summary.questions', { count: summary.openQuestions })}</span>
-			<span>{t('cc.summary.reviews', { count: summary.pendingReviews })}</span>
 			{#if summary.pendingConfirmations}<span class="text-warning" data-testid="cc-confirmations">{t('cc.summary.confirmations', { count: summary.pendingConfirmations })}</span>{/if}
 			{#if summary.plansWaiting}<span class="text-warning" data-testid="cc-plans-waiting">{t('cc.summary.plansWaiting', { count: summary.plansWaiting })}</span>{/if}
 			<span>{t('cc.summary.features', { count: summary.features })}</span>
@@ -523,7 +511,7 @@
 						{#each ['attention', 'updated', 'due', 'progress', 'title'] as k (k)}<option value={k}>{t(`cc.sort.${k}` as MessageKey)}</option>{/each}
 					</Select>
 				</label>
-				<label class="flex min-h-9 items-center gap-2 text-sm"><input type="checkbox" bind:checked={questionFilter} />{t('cc.filter.question')}</label>
+				<label class="flex min-h-9 items-center gap-2 text-sm"><Checkbox bind:checked={questionFilter} />{t('cc.filter.question')}</label>
 			</div>
 			{#if filterOn}
 				{#if !waiting && hitCount === 0}{@render noHit()}{/if}
@@ -554,6 +542,7 @@
 			{#each questions as q (q.id)}
 				<SettleSlot as="li" keys={[settleKey.question(q.id)]}>
 					<QuestionAnswer
+						alarm={q.alarm}
 						createdAt={q.createdAt}
 						answeredAt={q.answeredAt}
 						id={q.id}

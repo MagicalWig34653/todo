@@ -1,4 +1,5 @@
 <script lang="ts">
+	import LoadFailed from '../app/LoadFailed.svelte';
 	import { readDashboardCenter, readDashboardFeed, readDashboardNeeds } from '#lib/pageReads.js';
 	import { onMount } from 'svelte';
 	import { api, type CommandCenter, type DashboardProject, type FeedItem, type Preferences } from '#lib/api.js';
@@ -12,7 +13,7 @@
 	import { navigate } from '#lib/navigate.js';
 	import { filledDots } from '#lib/dotMeter.js';
 	import { pipelineCounts, pipelineItems, pipelineStages } from '#lib/pipelineOverview.js';
-	import { seatCounts } from '#lib/seats.js';
+	import { countedSeats, seatCounts } from '#lib/seats.js';
 	import { useSeatsData } from '#lib/seatsData.svelte.js';
 	import { rememberView, seenView, viewStamp } from '#lib/viewCache.js';
 	import { withoutHandled } from '#lib/handled.js';
@@ -53,6 +54,7 @@
 	let saving = Promise.resolve();
 	let pendingSaves = 0;
 
+	let statusBar = $state<SystemStatusBar>();
 	async function loadCenter() {
 		const stamp = viewStamp();
 		const take = workspace.attentionReader();
@@ -147,7 +149,7 @@
 	const items = $derived(pipelineItems(seats.data?.snapshot ?? null, auth.user?.id ?? null));
 	const stations = $derived(pipelineStages.map((stage) => ({ stage, count: items.filter((i) => i.stage === stage).length })));
 	const mine = $derived(pipelineCounts(items).mine);
-	const seatUse = $derived(seats.data?.snapshot ? seatCounts(seats.data.snapshot.seats, seats.data.snapshot.header) : null);
+	const seatUse = $derived(seats.data?.snapshot ? seatCounts(countedSeats(seats.data.snapshot.seats), seats.data.snapshot.header) : null);
 
 	const history = $derived(doneChart(numbers?.donePerDay ?? [], numbers?.latePerDay ?? [], numbers?.plannedPerDay ?? [], range, now));
 	const chartShown = $derived(!!numbers && numbers.open + numbers.done > 0 && layout.some((w) => w.id === 'openTasks' && w.visible));
@@ -193,11 +195,7 @@
 {/snippet}
 
 {#snippet failed(retry: () => Promise<unknown>)}
-	<div role="alert">
-		<EmptyState title={t('dash.failed')}>
-			<Button variant="outline" size="sm" onclick={() => retry()} data-testid="widget-retry">{t('dash.retry')}</Button>
-		</EmptyState>
-	</div>
+	<LoadFailed text={t('dash.failed')} onretry={retry} retryTestid="widget-retry" />
 {/snippet}
 
 {#snippet empty(text: string)}<div data-testid="widget-empty"><EmptyState title={text} /></div>{/snippet}
@@ -209,6 +207,8 @@
 	</Button>
 {/snippet}
 
+{#snippet pendingValue(i: number)}<span class="bg-muted busy-pending h-3 w-10 rounded" style:--i={i} data-placeholder></span>{/snippet}
+
 {#snippet statRow(label: string, value: number, late?: boolean)}
 	<div class="flex justify-between gap-3 border-b border-dotted py-2 last:border-0">
 		<dt class="text-muted-foreground">{label}</dt>
@@ -218,12 +218,25 @@
 
 {#snippet body(id: WidgetID)}
 	{#if id === 'utilization'}
-		{#if !numbers && centerFailed}{@render failed(loadCenter)}{/if}
-		<dl class="text-sm">
-			{#if numbers}{@render statRow(t('dash.util.agents'), center?.summary.activeAgents ?? 0)}{/if}
-			{#if seatUse}<div class="flex justify-between gap-3 py-2"><dt class="text-muted-foreground">{t('dash.util.seats')}</dt><dd class="font-mono font-medium">{t('dash.util.seatsValue', { running: seatUse.running, total: seatUse.running + seatUse.free + seatUse.blocked + (seatUse.assigned ?? 0) })}</dd></div>{/if}
-		</dl>
-		<SystemStatusBar />
+		{@const seatsFailed = seats.failed && !seats.data && !seats.loading}
+		{#if (!numbers && centerFailed) || seatsFailed}{@render failed(() => Promise.all([loadCenter(), seats.load(), statusBar?.reload()]))}{/if}
+		<!-- Both rows stand from the start, only their values arrive: nothing below them moves (card 673E095E). -->
+		{@const agentsPending = !numbers && !centerFailed}
+		{@const seatsPending = !seatUse && seats.loading}
+		{@const pending = agentsPending || seatsPending}
+		<div role={pending ? 'status' : undefined} aria-label={pending ? t('dash.loading') : undefined} data-testid={pending ? 'widget-loading' : undefined}>
+			<dl class="text-sm">
+				{#if numbers}{@render statRow(t('dash.util.agents'), center?.summary.activeAgents ?? 0)}
+				{:else if agentsPending}<div class="flex justify-between gap-3 border-b border-dotted py-2"><dt class="text-muted-foreground">{t('dash.util.agents')}</dt><dd class="flex h-5 items-center">{@render pendingValue(0)}</dd></div>{/if}
+				{#if !seatsFailed}<div class="flex justify-between gap-3 py-2">
+					<dt class="text-muted-foreground">{t('dash.util.seats')}</dt>
+					{#if seatUse}<dd class="font-mono font-medium">{t('dash.util.seatsValue', { running: seatUse.running, total: seatUse.running + seatUse.free + seatUse.blocked })}</dd>
+					{:else if seatsPending}<dd class="flex h-5 items-center">{@render pendingValue(1)}</dd>
+					{:else}<dd class="text-muted-foreground">{t('dash.util.seatsNone')}</dd>{/if}
+				</div>{/if}
+			</dl>
+		</div>
+		<SystemStatusBar bind:this={statusBar} />
 	{:else if id === 'forYou'}
 		{#if needs === null && !needsFailed}{@render skeleton()}
 		{:else if needs === null}{@render failed(loadNeeds)}

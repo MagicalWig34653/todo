@@ -1,4 +1,6 @@
 <script lang="ts">
+	import LoadFailed from '#lib/components/app/LoadFailed.svelte';
+	import { Switch } from '#lib/components/ui/switch/index.js';
 	import { onMount, tick } from 'svelte';
 	import { api, ApiError, type Project } from '#lib/api.js';
 	import { auth } from '#lib/auth.svelte.js';
@@ -316,10 +318,7 @@
 	{#if !loaded}
 		<Card loading />
 	{:else if loadError}
-		<div class={card} data-testid="wh-load-error">
-			<p class="text-sm" role="alert">{t('webhook.loadFailed')} {loadError}</p>
-			<div><Button size="sm" variant="outline" onclick={init}>{t('webhook.retry')}</Button></div>
-		</div>
+		<LoadFailed text={t('webhook.loadFailed')} detail={loadError} onretry={init} testid="wh-load-error" />
 	{:else}
 		<section class={card} aria-labelledby="wh-url-title" data-testid="wh-url-card">
 			<div class="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -350,7 +349,7 @@
 				{/if}
 				<div class="flex flex-col gap-1">
 					<label class="hover:bg-accent has-[:focus-visible]:ring-ring/50 flex min-h-10 w-fit cursor-pointer items-center gap-2.5 rounded-md pr-2 text-sm has-[:focus-visible]:ring-2">
-						<Checkbox checked={settings?.enabled ?? false} disabled={!!busy} aria-describedby="wh-enabled-hint" onchange={(e) => setEnabled(e.currentTarget.checked, e.currentTarget)} data-testid="wh-enabled" />
+						<Switch checked={settings?.enabled ?? false} disabled={!!busy} aria-describedby="wh-enabled-hint" onchange={(e) => setEnabled(e.currentTarget.checked, e.currentTarget)} data-testid="wh-enabled" />
 						<span>{t('webhook.enabled.label')}</span>
 					</label>
 					<p class="text-muted-foreground text-xs" id="wh-enabled-hint">{t('webhook.enabled.hint')}</p>

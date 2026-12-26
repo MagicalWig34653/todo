@@ -1,4 +1,5 @@
 <script lang="ts">
+	import LoadFailed from './app/LoadFailed.svelte';
 	import { Card } from '#lib/components/ui/card/index.js';
 	import { uniqueKeys } from '#lib/keys.js';
 	import { Select } from '#lib/components/ui/select/index.js';
@@ -21,13 +22,14 @@
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { Label } from '#lib/components/ui/label/index.js';
-	import { onMount, type Snippet } from 'svelte';
+	import { onMount, untrack, type Snippet } from 'svelte';
 	import Flag from '@lucide/svelte/icons/flag';
 	import X from '@lucide/svelte/icons/x';
 	import SideSection from './card/SideSection.svelte';
 	import AutoStartToggle from './AutoStartToggle.svelte';
 	import { priorityTag, priorityTone } from '#lib/planning.js';
 	import { startLiveRefresh } from '#lib/liveRefresh.js';
+	import { rememberView, seenView, viewStamp } from '#lib/viewCache.js';
 	import { mergePlanning, planningForm, type PlanningField, type PlanningForm } from '#lib/planning-merge.js';
 
 	const FIELD_LABELS: Record<PlanningField, MessageKey> = {
@@ -123,27 +125,39 @@
 
 	/** Primitive on purpose: a list refresh hands in a new task object with the same id; only another id may reload the form. */
 	const taskKey = $derived(taskID);
+	const viewKey = () => `task-planning:${taskKey}`;
 	let loadSeq = 0;
 	let failed = $state(false);
 	async function load() {
 		const my = ++loadSeq;
 		// Reads the derived key, not the prop: load() runs inside the effect and must not subscribe it to the task object.
 		failed = false;
+		const stamp = viewStamp();
 		try {
 			const pt = await api.getPlanning(taskKey);
 			// A newer load or a save superseded this answer: adopting it would overwrite what the user has entered since.
-			if (my === loadSeq) adopt(pt);
+			// Merged, not adopted: a value edited on the planning kept from the last visit stays.
+			if (my !== loadSeq) return;
+			rememberView(viewKey(), pt, stamp);
+			const conflicts = sync(pt);
+			if (conflicts.length > 0) announceConflicts(conflicts);
 		} catch (e) {
 			// Said in the section itself, with its own way to try again (no invented date or priority).
 			if (my === loadSeq) failed = true;
 			if (e instanceof ApiError && e.isUnauthorized) throw e;
 		}
 	}
-	$effect(() => {
+	// Before the DOM is drawn: a planning seen before is on screen at once, the fresh answer follows.
+	$effect.pre(() => {
 		void taskKey;
-		current = null;
-		base = null;
-		attempt(load);
+		untrack(() => {
+			current = null;
+			base = null;
+			conflictText = '';
+			const seen = seenView<PlanningTask>(viewKey());
+			if (seen) adopt(seen);
+			void attempt(load);
+		});
 	});
 
 	/** Live refresh: merge what others saved into untouched fields (no guardEditing, the merge protects local edits). */
@@ -217,6 +231,7 @@
 				recurrence,
 				reminders
 			});
+			rememberView(viewKey(), saved, viewStamp());
 			if (my === loadSeq) {
 				// A newer change is waiting, or a value was typed while the answer was on its way (its change event
 				// follows): keep the form as the user left it, only move the merge base forward.
@@ -339,10 +354,7 @@
 		{#if !current}
 			<SideSection title={t('card.side.datePriority')}>
 				{#if failed}
-					<div class="flex flex-col items-start gap-2" role="alert" data-testid="planning-failed">
-						<p>{t('common.loadFailed')}</p>
-						<Button size="sm" variant="outline" class="max-menu:h-11" onclick={() => attempt(load)}>{t('common.retry')}</Button>
-					</div>
+					<LoadFailed text={t('common.loadFailed')} onretry={() => attempt(load)} testid="planning-failed" />
 				{:else}
 					<div role="status" aria-label={t('common.loading')} data-testid="planning-loading"><Card loading /></div>
 				{/if}
