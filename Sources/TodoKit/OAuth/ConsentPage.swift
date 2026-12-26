@@ -338,8 +338,9 @@ enum ConsentPage {
         if (parts.length && d.scopes.includes('projects:write')) parts.push('Projekte, die diese Verbindung selbst anlegt');
         if (parts.length) return (writes ? 'Darf lesen und schreiben in: ' : 'Darf lesen in: ') + parts.join('; ') + (modeAll.checked ? '' : except) +
           (readOnly.length ? ', davon nur lesen in: ' + names(readOnly) : '') + '.';
-        return d.scopes.includes('projects:write') ? 'Darf nur in Projekten arbeiten, die diese Verbindung selbst anlegt.' : 'Noch kein Projekt gewählt.';
+        return d.scopes.includes('projects:write') ? 'Darf nur in Projekten arbeiten, die diese Verbindung selbst anlegt.' : nothingChosen;
       }
+      const nothingChosen = 'Wähle mindestens ein Projekt oder eine Gruppe, dann kannst du den Zugriff erlauben.';
       let asked = 0;
       async function preview() {
         const mine = ++asked, r = rule();
@@ -367,7 +368,7 @@ enum ConsentPage {
           if (out.agentCreatedProjectIDs.length) el('p', ' Nicht enthalten, weil von einem Agenten angelegt oder dir übertragen: ' + out.agentCreatedProjectIDs.map(label).join(', ') + '.', more);
         }
         summary.textContent = summarize(out.projectIDs);
-        ok.disabled = false;
+        ok.disabled = summary.textContent === nothingChosen;
         showLost(out.projectIDs);
       }
       function update() {

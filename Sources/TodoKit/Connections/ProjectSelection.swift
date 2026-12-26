@@ -318,7 +318,7 @@ struct ProjectSelectionResolver {
     /// `subtreesOf`: the explicit projects of a connection; nil (mandates) refuses ticks for sub-projects.
     func validate(_ input: SelectionInput?, previous: SelectionRule? = nil, excludedLimit: Int? = nil,
                   subtreesOf explicit: [UUID]? = nil) async throws -> SelectionRule? {
-        guard let input else { return nil }
+        guard let input else { return try await withoutRule(previous, explicit: explicit) }
         guard explicit != nil || input.subtreeProjectIDs == nil else { throw Abort(.badRequest, reason: "invalid_selection") }
         let subtrees = explicit == nil ? [] : Set(input.subtreeProjectIDs ?? previous?.subtreeProjectIDs ?? []).intersection(explicit ?? [])
         let decided = explicit != nil && (input.subtreeProjectIDs != nil || previous?.subtreesDecided == true)
@@ -336,6 +336,25 @@ struct ProjectSelectionResolver {
         let rule = SelectionRule(mode: mode, groupIDs: sorted(groups), excludedProjectIDs: sorted(excluded), excludedGroupIDs: sorted(excludedGroups),
                                  subtreeProjectIDs: sorted(subtrees), subtreesDecided: decided)
         return rule.isPlain ? nil : rule
+    }
+
+    /// A request without a `selection` (the Apple app sends a plain list that way): the list replaces groups and "all except", but the
+    /// client does not know the ticks, so they stay for projects still chosen. While one stays, so does what was deselected, or
+    /// it would come back through the tick; only what the list itself names is chosen again.
+    private func withoutRule(_ previous: SelectionRule?, explicit: [UUID]?) async throws -> SelectionRule? {
+        guard let explicit, let previous, previous.subtreesDecided else { return nil }
+        let chosen = Set(explicit)
+        var rule = SelectionRule()
+        rule.subtreesDecided = true
+        rule.subtreeProjectIDs = previous.subtreeProjectIDs.filter(chosen.contains)
+        guard !rule.subtreeProjectIDs.isEmpty else { return rule }
+        var excluded = Set(previous.excludedProjectIDs).subtracting(chosen)
+        for group in previous.excludedGroupIDs {
+            let members = try await members(of: [group])
+            if members.isDisjoint(with: chosen) { rule.excludedGroupIDs.append(group) } else { excluded.formUnion(members.subtracting(chosen)) }
+        }
+        rule.excludedProjectIDs = excluded.sorted { $0.uuidString < $1.uuidString }
+        return rule
     }
 
     /// Stores or removes the rule of a grant or mandate. The caller holds its row lock.

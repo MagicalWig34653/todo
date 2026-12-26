@@ -42,7 +42,7 @@ async function openConsent(name: string, scope = 'projects:read tasks:read tasks
 		code_challenge: createHash('sha256').update(verifier).digest('base64url'), code_challenge_method: 'S256'
 	});
 	await page.goto(`/oauth/authorize?${query}`);
-	await expect(page.locator('#summary')).toHaveText(scope.includes('projects:write') ? 'Darf nur in Projekten arbeiten, die diese Verbindung selbst anlegt.' : 'Noch kein Projekt gewählt.');
+	await expect(page.locator('#summary')).toHaveText(scope.includes('projects:write') ? 'Darf nur in Projekten arbeiten, die diese Verbindung selbst anlegt.' : 'Wähle mindestens ein Projekt oder eine Gruppe, dann kannst du den Zugriff erlauben.');
 	return async () => {
 		let code: string | null = null;
 		await page.route(`${CALLBACK}**`, async (route) => {
@@ -90,6 +90,7 @@ const read = (project: string) => mcpCall(agent, token, 'list_tasks', { projectI
 
 test('consent page: one tick includes the sub-projects, and one sentence says what applies', async () => {
 	const allow = await openConsent('Claude');
+	await expect(page.getByRole('button', { name: 'Erlauben', exact: true })).toBeDisabled();
 	await shots('zustimmung-leer');
 	await expect(subs('Praxis Sonnenhof')).toHaveCount(0);
 	await box('Praxis Sonnenhof').check();
