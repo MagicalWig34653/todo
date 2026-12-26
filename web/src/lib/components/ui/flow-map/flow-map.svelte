@@ -143,6 +143,7 @@
 	}
 	.node-target { min-height: 4rem; }
 	.node:hover { background: color-mix(in srgb, var(--screen-ink) 15%, transparent); }
+	.node:active { transform: scale(0.98); }
 	.node:focus-visible { outline: 2px solid var(--screen-ink); outline-offset: 2px; }
 	.node-pressed, .node-pressed:hover { background: var(--screen-ink); color: var(--screen-bottom); }
 	.node-sub { color: var(--screen-ink-2); }

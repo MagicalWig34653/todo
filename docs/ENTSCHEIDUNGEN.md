@@ -1841,6 +1841,10 @@ Die Fortschrittsstriche standen unten in „Details“ und am Handy hinter „We
 - **Die vier Standardrechner erscheinen erst nach einer Meldung des Kontos.** Grund: andere Konten sollen keine fremden Gerätenamen sehen.
 - **Werte älter als 15 Minuten gelten als unbekannt.** Grund: wie bei den Plätzen; ein alter Messwert täuscht.
 - **Entfallen:** fliegende Karten, Tor-Animation, Zahl „Unterwegs“ (die Stationen nennen ihre Zahlen), Projekt-Chips (Projekt im Bild antippen).
+- **„Läuft am längsten“ zeigt die vier ältesten Aufgaben, auch wartende** (wie die Vorlage); frisch gestartete stehen im Stationsblatt und beim angetippten Rechner.
+- **Unbekannter Arbeitszustand wird nicht mehr als „Belegt“ ausgeschrieben.** Grund: die Zeile sagte nichts und steht nicht in der Vorlage.
+- **Kein TestFlight-Build.** Grund: die Apple-App hat keine Pipeline-Übersicht (nur die Pipeline je Karte, unverändert); die neuen Felder der Plätze-Meldung überliest sie.
+- **Eine reine Melde-Verbindung bekommt nichts zurück als `{written, removed}`**, Meldungen eines Kontos laufen nacheinander (Obergrenze 20 Rechner).
 
 ## Browser-Tests auf `main` wieder grün (26.12.2026, Karte 7A066404)
 
