@@ -15,7 +15,7 @@
 
 <Panel title={t('appearance.title')} description={t('appearance.description')}>
 	<div class="flex flex-col gap-5" data-testid="appearance">
-		<p class="text-muted-foreground text-[13px]" role="status" aria-live="polite" data-testid="appearance-sync" data-state={theme.sync}>
+		<p class="text-muted-foreground text-[0.8125rem]" role="status" aria-live="polite" data-testid="appearance-sync" data-state={theme.sync}>
 			{t(`appearance.sync.${theme.sync}` as MessageKey)}
 		</p>
 
@@ -41,7 +41,7 @@
 				/>
 				{t('appearance.transparency.reduced')}
 			</label>
-			<p class="text-muted-foreground text-[13px]">{t('appearance.transparency.hint')}</p>
+			<p class="text-muted-foreground text-[0.8125rem]">{t('appearance.transparency.hint')}</p>
 		</div>
 
 		<div><Button variant="ghost" size="sm" class="h-auto min-h-8 max-w-full whitespace-normal" onclick={() => theme.resetAll()} data-testid="appearance-reset">{t('appearance.reset')}</Button></div>

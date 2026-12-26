@@ -88,7 +88,7 @@
 							{#if session.subagent}<Badge variant="outline">{t('usage.sessions.subagent')}</Badge>{/if}
 						</p>
 					{/if}
-					<p class="text-muted-foreground text-[13px] [overflow-wrap:anywhere]">
+					<p class="text-muted-foreground text-[0.8125rem] [overflow-wrap:anywhere]">
 						{session.models.join(', ')} · {t('usage.sessions.context', { value: formatTokens(session.maxContextTokens) })} · {t('usage.sessions.turns', { count: formatCount(session.turns) })} · {result(session)}
 					</p>
 				</li>
