@@ -14,6 +14,7 @@
 		type PipelineItem, type PipelineStage, type PipelineVisit
 	} from '#lib/pipelineOverview.js';
 	import { longestJobs, machineBoard, projectKey, UNKNOWN_MACHINE, type MachineJob } from '#lib/machines.js';
+	import { settingsPath } from '#lib/settingsNav.js';
 	import { isReported, stationJam, versionCards } from '#lib/pipelineRight.js';
 	import { clockTime } from '#lib/clockTime.js';
 	import { countedSeats, isStale, seatCounts, sinceText } from '#lib/seats.js';
@@ -215,10 +216,10 @@
 	const many = (count: number, one: 'machines.runningOne' | 'machines.waitingOne' | 'machines.tasksOne', more: 'machines.runningMany' | 'machines.waitingMany' | 'machines.tasksMany') =>
 		count === 1 ? t(one) : t(more, { count });
 	const figures = $derived([
-		{ key: 'working', value: board.running, label: t('machines.running') },
-		{ key: 'waiting', value: board.waiting, label: t('machines.waiting'), warn: board.waiting > 0 },
+		{ key: 'working', value: board.running, label: t(board.running === 1 ? 'machines.runningFigureOne' : 'machines.running') },
+		{ key: 'waiting', value: board.waiting, label: t(board.waiting === 1 ? 'machines.waitingFigureOne' : 'machines.waiting'), warn: board.waiting > 0 },
 		{ key: 'done', value: doneToday, label: t('machines.doneToday') },
-		...(counts.stuck > 0 ? [{ key: 'stuck', value: counts.stuck, label: t('machines.stuck'), warn: true }] : []),
+		...(counts.stuck > 0 ? [{ key: 'stuck', value: counts.stuck, label: t(counts.stuck === 1 ? 'machines.stuckFigureOne' : 'machines.stuck'), warn: true }] : []),
 		...(counts.mine > 0 ? [{ key: 'mine', value: counts.mine, label: t('machines.mine'), warn: true }] : [])
 	]);
 	// Every project of the report stays selectable, also one whose work is on no machine right now (the old project chips).
@@ -289,7 +290,7 @@
 		<div class="flex w-full flex-wrap items-center gap-2 sm:ml-auto sm:w-auto">
 			{#if hasContent}
 				<label class="sr-only" for="pipeline-search">{t('pipelineOverview.search')}</label>
-				<Input type="search" id="pipeline-search" class="min-h-11 min-w-0 flex-1 sm:w-44 sm:flex-none" bind:value={search} placeholder={t('pipelineOverview.search')} aria-controls="pipeline-search-results" />
+				<Input type="search" id="pipeline-search" class="min-h-11 min-w-[min(11rem,100%)] flex-1 sm:w-44 sm:flex-none" bind:value={search} placeholder={t('pipelineOverview.search')} aria-controls="pipeline-search-results" />
 				{#if mine.length > 0 || onlyMine}
 					<Button variant="outline" class="min-h-11" aria-label={t('pipelineOverview.mineFilter')} aria-pressed={onlyMine} onclick={() => (onlyMine = !onlyMine)}>
 						<UserRound aria-hidden="true" />{t('pipelineOverview.mineFilter')}{#if mine.length > 0}<span>· {mine.length}</span>{/if}
@@ -350,8 +351,9 @@
 		{#if !hasContent}
 			<div class="surface-module mb-4 flex items-start gap-3 rounded-2xl p-4" data-testid="machines-empty">
 				<CircleHelp class="text-muted-foreground mt-0.5 size-5 shrink-0" aria-hidden="true" />
-				<div><p class="font-semibold">{t(shownMachines.length ? 'pipelineOverview.empty' : 'machines.empty')}</p>
-					<p class="text-muted-foreground text-sm">{t(seats.data?.shared?.length ? 'pipelineOverview.sharedHint' : 'machines.emptyHint')}</p></div>
+				<div class="min-w-0"><p class="font-semibold">{t(shownMachines.length ? 'pipelineOverview.empty' : 'machines.empty')}</p>
+					<p class="text-muted-foreground text-sm">{t(seats.data?.shared?.length ? 'pipelineOverview.sharedHint' : 'machines.emptyHint')}</p>
+					{#if !seats.data?.shared?.length}<Button href={settingsPath('mcp')} variant="outline" class="mt-3 h-auto min-h-11 max-w-full py-2 whitespace-normal">{t('machines.connect')}</Button>{/if}</div>
 			</div>
 		{/if}
 
@@ -372,7 +374,7 @@
 					<ul class="surface-module divide-y rounded-[18px] px-1.5 py-1">
 						{#each shownJobs as job (job.item.id)}
 							<li><Button variant="ghost" class="entry job" data-testid="machine-job" onclick={(event) => openJob(job, event.currentTarget)}>
-								<span class="min-w-0 flex-1">
+								<span class="min-w-[min(11rem,100%)] flex-1">
 									<span class="block">{title(job.item)}</span>
 									<span class="text-muted-foreground block text-[0.8125rem]">{[projectName(job.item.project), where(job)].filter(Boolean).join(' · ')}</span>
 									{@render jobFacts(job.item)}
@@ -600,7 +602,7 @@
 <style>
 	/* Rows that open something keep the catalog key's behaviour but several left-aligned lines. */
 	:global(.entry) { display: block; width: 100%; height: auto; min-height: 2.75rem; padding-block: 0.5rem; white-space: normal; text-align: left; font-weight: 400; line-height: 1.4; overflow-wrap: anywhere; }
-	:global(.entry.job) { display: flex; align-items: flex-start; gap: 0.75rem; }
+	:global(.entry.job) { display: flex; flex-wrap: wrap; justify-content: flex-start; align-items: flex-start; gap: 0 0.75rem; }
 	/* Long work lists must start at the top of the scrollable sheet on a phone. */
 	@media (max-width: 39.99rem) {
 		:global([data-testid='dialog-backdrop']:has(> .pipeline-detail)) { align-items: safe flex-end; }

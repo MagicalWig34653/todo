@@ -1863,6 +1863,8 @@ Die Fortschrittsstriche standen unten in „Details“ und am Handy hinter „We
 - **Unbekannter Arbeitszustand wird nicht mehr als „Belegt“ ausgeschrieben.** Grund: die Zeile sagte nichts und steht nicht in der Vorlage.
 - **Kein TestFlight-Build.** Grund: die Apple-App hat keine Pipeline-Übersicht (nur die Pipeline je Karte, unverändert); die neuen Felder der Plätze-Meldung überliest sie.
 - **Eine reine Melde-Verbindung bekommt nichts zurück als `{written, removed}`**, Meldungen eines Kontos laufen nacheinander (Obergrenze 20 Rechner).
+- **27.12.: Stationen „Wartet auf Platz“ und „Wartet auf Antwort“** statt „Bereit“ und „Wartet“ (Abnahme). Grund: „warten“ oben und „Wartet 0“ unten widersprachen sich scheinbar; ein Ding, ein Wort.
+- **27.12.: Flussbild bei sehr großer Schrift als Liste ohne Linien.** Grund: zwei Spalten schneiden Namen ab; die Zeilen in jedem Feld sagen dasselbe wie die Linien.
 
 ## Leere Kacheln der Startseite ohne grauen Kasten (26.12.2026, Karte 20955E30)
 

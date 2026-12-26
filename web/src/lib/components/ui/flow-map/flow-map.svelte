@@ -92,7 +92,7 @@
 	>
 		{#if Icon}<Icon class="node-icon size-[1.625rem] shrink-0" strokeWidth={1.6} aria-hidden="true" />{/if}
 		<span class="min-w-0">
-			<span class="block truncate text-sm font-semibold">{item.label}</span>
+			<span class="block text-sm font-semibold break-words hyphens-auto">{item.label}</span>
 			<span class={['node-sub block text-xs', item.warn && 'node-warn']}>{item.sub}{#if item.subWarn}{#if item.sub}{' · '}{/if}<span class="node-warn">{item.subWarn}</span>{/if}</span>
 		</span>
 	</button>
@@ -108,6 +108,7 @@
 				</div>
 			{/each}
 		</dl>
+		<div class="flow-frame">
 		<div class="flow" bind:this={flow}>
 			<svg aria-hidden="true">
 				{#each paths as path, index (index)}
@@ -115,11 +116,14 @@
 				{/each}
 			</svg>
 			<ul class="column" aria-label={sourceLabel}>
+				<li class="column-title text-screen-ink-2 font-mono text-xs" aria-hidden="true">{sourceLabel}</li>
 				{#each sources as item (item.key)}<li>{@render node('left', item)}</li>{/each}
 			</ul>
 			<ul class="column column-right" aria-label={targetLabel}>
+				<li class="column-title text-screen-ink-2 font-mono text-xs" aria-hidden="true">{targetLabel}</li>
 				{#each targets as item (item.key)}<li>{@render node('right', item)}</li>{/each}
 			</ul>
+		</div>
 		</div>
 		<p class="legend text-screen-ink-2 text-xs">
 			<span><i aria-hidden="true"></i>{legend.running}</span>
@@ -135,6 +139,15 @@
 	.flow svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 	.column { display: flex; flex-direction: column; justify-content: space-around; gap: 0.45rem; min-width: 0; }
 	.column-right { grid-column: 3; }
+	.column-title { display: none; }
+	/* Too narrow for two columns (large text on a phone): one list under the other; the nodes' words say what the lines said. */
+	.flow-frame { container-type: inline-size; }
+	@container (max-width: 16rem) {
+		.flow { grid-template-columns: minmax(0, 1fr); gap: 0.75rem; }
+		.flow svg { display: none; }
+		.column-right { grid-column: 1; }
+		.column-title { display: block; }
+	}
 	.node {
 		display: flex; width: 100%; min-height: 3.125rem; min-width: 0; align-items: center; gap: 0.5rem; padding: 0.375rem 0.5625rem;
 		border-radius: 0.75rem; text-align: left; line-height: 1.25; cursor: pointer;
