@@ -239,6 +239,36 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
   - „Weitere Ansichten“ als Liste unter „Braucht dich“, „Brain“ nur mit Verbindung (Vollmacht oder Kanalnachrichten).
 - Grund: UX-Konzept §2/§3/§7 Schritt 3; jede Funktion an genau einem Ort (Linos Kritik K4), am Handy ohne versteckte Schublade.
 
+## UX-Umbau Schritt 8: Zeitleiste lesen (25.12.2026, Karte 3FA84340)
+
+- Vorlage: `design/ux-konzept/konzept.md` §6 und die Wireframes `zeitleiste-*`. Nur Web; keine Serveränderung.
+- Technisch entschieden:
+  - Sechster Eintrag „Zeitleiste“ in der Seitenleiste (vor „Jetzt“), fünfter Reiter am Handy. Dafür sind Suchtaste und Abstand in der Handy-Leiste schmaler.
+  - Adresse `/timeline?zoom=&group=&project=|projectGroup=`; die letzte Wahl bleibt zusätzlich auf dem Gerät.
+  - „Beginn“ schreibt `startOn` (`PATCH /v1/tasks/{id}/schedule`), „Fällig“ schreibt die Planung neu (`PUT /v1/planning/tasks/{id}`, Uhrzeit in Berlin bleibt).
+  - Unter 700 px Breite Liste, darüber Diagramm; Detail ab 1280 px als Spalte, darunter als Blatt.
+- Nicht in diesem Schritt: Ziehen, Verbinden, Tastatursteuerung, Rückgängig, „Nachfolger mitschieben“ (Schritt 9); gespeicherte Ansichten samt „Nur Konflikte“ (Konzept: später eigenes Feld); Umschalter „Zeitleiste“ im Projektkopf (Schritt 5 baut den Kopf).
+- Grund: Konzept §6/§7; jede Funktion genau einmal (Projektauswahl sitzt in der Zeitleiste selbst).
+
+- Nach den CI-Bildern (25.12.2026): Die Detailspalte steht erst ab 1280 px neben dem Diagramm (bei 1024 px blieben rund 90 px Zeitachse), darunter als Blatt. Das Diagramm beginnt an einer Datumsmarke. Fünf Reiter am Handy: Leiste 12 px vom Rand, Such-Taste 48 px; unter 353 px Leiste 4 px vom Rand, Such-Taste 44 px und engere Buchstaben, damit die Namen überall bei 11 px bleiben.
+- Nach der Abnahme (25.12.2026):
+  - „Früher“/„Später“ rücken um 7, 14 oder 56 Tage (Tag, Woche, Monat), weniger als sichtbar ist; das Diagramm folgt dem neuen Zeitraum statt auf heute zurückzuspringen.
+  - Konflikt kurz („3 Tage zu spät“) in der Namensspalte, der Grund in Detail, Handy-Liste und Vorlesetext. So wird nichts abgeschnitten.
+  - Handy (hoch und quer): Maßstab, Projektwahl und Gruppierung liegen hinter „Ansicht“.
+  - Eine Karte steht unter ihrem frühesten Meilenstein, weitere als „◆ Name“. Nach Projekt gruppiert steht der Name an der Raute (Handy: unter der Überschrift).
+  - Heute-Linie am Handy dunkel, damit Rot dort nur „zu spät“ heißt.
+
+## Agenten starten als Projektrecht (25.12.2026, Karte 4F2C1AE5)
+
+- **Standard nur Eigentümer, je Projekt umstellbar** auf ab Verwalten oder ab Bearbeiten (Umsetzungskarte 7 aus C10D41E1). Bestehende Projekte ändern sich nicht.
+- **Keine Vererbung auf Unterprojekte.** Sonst bekämen Leute ein Startrecht, das der Eigentümer des Unterprojekts nie vergeben hat.
+- **Nur eigene Läufe.** Ein Lauf arbeitet auf dem Mac der Person, die ihn gestartet hat; fremde Läufe sieht und stoppt nur der Eigentümer. Fortsetzen kann nur, wer gestartet hat; das gilt auch unter mehreren Team-Admins. Mitsehen ab Lesen: ADR 0055.
+- **Automatische Starts bleiben beim Eigentümer,** weil der Wächter auf dessen Mac startet.
+- **Recht verloren heißt Lauf beendet,** auch bei gesenkter Rolle, entzogener Freigabe oder verschobenem Projekt. Abbrechen ist sicherer als weiterlaufen lassen.
+- **Über MCP braucht mehr Recht eine Bestätigung der Person,** weniger Recht wirkt direkt. Eine Verbindung soll Rechte nicht allein ausweiten.
+- **Die Einstellung liegt im Teilen-Dialog,** weil dort schon steht, wer was darf. Einen zweiten Ort gibt es nicht.
+- **Ablehnungen tragen das Feld `sentence`** neben `reason`: Satz für Menschen, Code für Programme.
+
 ## Genaues Datum auf Touch per Langdruck (04.12.2026, Karte 330C57F8)
 
 - Entscheidung: `Timestamp.svelte` ist die einzige Zeitanzeige. Auf Touch öffnet ein Langdruck (500 ms) eine Blase mit der genauen Berliner Zeit; mit Maus bleibt der Tooltip (`title`). Kurzes Tippen auf die Zeit öffnet wie bisher die Karte.
@@ -463,6 +493,7 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
 
 ## 24.12.2026: Zugriffsgrenzen für Lauf-Token, Anmeldeanfragen und Einladungen (Karte DD631E39)
 
+- Seit D091535A (25.12.) gehört `test_deploy_target` nicht mehr dazu: ein Lauf hat kein `projects:write`, und der Ziel-Test schreibt eine Probedatei.
 - Lauf-Token arbeiten am Board ihres Projekts. Werkzeuge auf Kontoebene gehören nicht dazu; die sichtbare Werkzeugliste ist in einem Test festgehalten.
 - `request_connection` über den Zugriff der anfragenden Verbindung hinaus: nur mit Warnung (Nachtrag 25.12. unten).
 - Einladungen über MCP: Neue Personen bestätigt die Person. Die Bestätigung nennt alle Projekte, die das Team erreicht; die anfragende Verbindung liest diese Namen nicht.
@@ -483,7 +514,7 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
 
 ## Verbindungen schließen Unterprojekte per Haken ein (25.12.2026, Karte BBD9F607)
 
-Ausführlich in [ADR 0055](adr/0055-verbindungen-mit-unterprojekten.md). Selbst entschieden, mit Grund:
+Ausführlich in [ADR 0056](adr/0056-verbindungen-mit-unterprojekten.md). Selbst entschieden, mit Grund:
 
 - **Vorgeschlagen, nicht gesetzt:** Bestehende Verbindungen bekommen den Haken erst mit dem Speichern, sonst würden Rechte still wachsen.
 - **Ein abgewähltes Projekt beendet den Zweig:** Wer „Buchhaltung“ abwählt, meint auch, was darunter liegt.
@@ -1508,6 +1539,13 @@ Teilweise ersetzt durch „23.12.2026: Board und Rahmen nach dem Entwurf (Karte 
 - Die wartende Frage hat in der Karte den gelben Rahmen („wartet auf dich“). Listen wie „Für dich“ bleiben unverändert.
 - Priorität „Niedrig“ ist grau (Fähnchen und Haken-Ring), nie auffälliger als P2.
 
+## 25.12.2026: Behebung der HIG-Blocker und hohen Punkte (Karte 17A4E197, f-75d3aafc)
+
+- **Kein zweiter Weg zum Kontoschließen.** Der Prüfpunkt „eigenes Konto löschbar“ beruhte auf einem Suchfehler: Einstellungen › Daten & Datenschutz hat „Konto sperren und anonymisieren“ mit zwei Stufen. Echtes Löschen widerspräche der Nutzerentscheidung vom 1.11.2026 („es wird nichts gelöscht“); ob es zusätzlich kommen soll, ist eine Rückfrage an Lino.
+- **Umschalter** stapeln sich untereinander, wenn die Wörter nicht nebeneinander passen, statt abgeschnitten zu werden. Grund: gilt für jede Seite, ohne Sonderfälle.
+- **Graph-Spalten** richten sich nach der Breite des Graphen (Container), nicht des Fensters. Grund: am Tablet nimmt die Seitenleiste den Platz.
+- 25.12.2026, Nachbesserung nach Abnahme (f-75d3aafc): Umschalter wachsen mit der Schrift (Höhe auch in rem); die Aufgaben-Reiter brechen bei großer Schrift in eine zweite Zeile um, statt seitlich zu rollen (sonst ist ein Reiter nicht erkennbar). Die Pipeline zeigt „nichts unterwegs“ erst nach einer Antwort seit dem Öffnen. Bei großer Schrift zählt eine Silbentrennung als sauberer Umbruch (kein Zerfallen in Buchstaben). Ein Ladefehler steht nur im betroffenen Abschnitt, nicht zusätzlich als Meldung oben.
+
 ## 23.12.2026: Fortschritt der geöffneten Karte steht unter dem Titel (Abnahme f-fbca1082)
 
 Die Fortschrittsstriche standen unten in „Details“ und am Handy hinter „Weitere Felder“. Sie stehen jetzt nur noch unter dem Titel, ohne Scrollen sichtbar (Vorlage v2, Punkte-Stil).
@@ -1668,7 +1706,11 @@ Die Fortschrittsstriche standen unten in „Details“ und am Handy hinter „We
 ## 25.12.2026: Papierkorb für Karten (Karte 837D3736, f-92e0f662)
 
 - Löschen ab „Bearbeiten“, 30 Tage wiederherstellbar, Agenten weiter nur mit Bestätigung. Regeln und Gründe: [ADR 0054](adr/0054-papierkorb-fuer-karten.md).
-- Offen an der Karte: Rückfragen/Reviews nach Projektrolle (4.7), Läufe ab „Lesen“ (4.3), „Wer hat Zugriff“ ab „Lesen“ (4.2/4.9), Deploy-Ziel für Verbindungen (4.9).
+
+## 25.12.2026: Mehr sehen ab „Lesen“ (Karte 837D3736, f-28a92c53)
+
+- Läufe, Pipeline und „Wer hat Zugriff“ ab „Lesen“; Rückfragen aus Läufen ab „Kommentieren“, Reviews ab „Bearbeiten“; Verbindungen sehen das Deploy-Ziel wie ihre Person, nie Passwort oder Schlüssel. Regeln und Gründe: [ADR 0055](adr/0055-sichtbarkeit-ab-lesen.md).
+- Starten und Stoppen von Läufen folgt dem Startrecht (Karte 4F2C1AE5).
 
 ## 24.12.2026: Profilbild statt Kürzel (Karte B03E21B4, f-8076294d)
 
@@ -1701,6 +1743,13 @@ Die Fortschrittsstriche standen unten in „Details“ und am Handy hinter „We
 - **Entscheidung:** Am Rechner stehen Board, Liste, Überblick (nur Projektmanagement), Chat und Deploy (nur mit Deploy-Ziel) im Umschalter, am Handy Board, Liste, Chat. Im Menü „⋯“ steht nur, was nicht im Umschalter steht. Grund: Lino 23.12. („da fehlt Überblick und Deploy … und Chat“). Ändert den Eintrag „Projektkopf ist eine Zeile“ (3B035C44): Umschalter mehr als Board und Liste. „Neue Aufgabe“ steht seit 92A55DE9 nicht mehr im Kopf.
 - **Schmales Fenster:** Die Zahl der Segmente richtet sich nach der Breite des Projektkopfs (92 px je Segment, mindestens 3); hintere fallen ins Menü, die offene Ansicht bleibt immer im Umschalter.
 - **Nichts springt:** Ob ein Projekt ein Deploy-Ziel hat, merkt sich das Gerät im Ansichtsspeicher. Beim allerersten Besuch wird der Umschalter erst gezeichnet, wenn die Ziele gelesen sind (kein zusätzlicher Aufruf vor dem ersten Inhalt, Karte 2DAB7BBE).
+
+## 25.12.2026: Deploy-Nacharbeiten (Karte D091535A, f-d39b52e5)
+
+- **Wer das ändern kann:** Der Satz nennt, wem das Projekt gehört (bei Team-Projekten die Administration des Teams), nicht fest „Lino oder Vaty“. Grund: Die Namen aus der Karte gelten nur für diese Instanz, und Karte 5FB995A1 (PR #362) legt für alle Sperren dieselbe zuständige Stelle fest. Weitere Verwaltende werden Lesenden nicht genannt.
+- **Ein Satz je Sperre:** Der gesperrte Knopf „Deploy starten“ mit dem Satz ersetzt „Zum Vergleichen brauchst du …“ und „Freigeben dürfen Personen …“. Ein Plan-Link zeigt Lesenden dieselbe Erklärung statt einer Ladekarte ohne Ende.
+- **Ziel testen (MCP):** `test_deploy_target` verlangt `projects:write`, weil der Test eine Probedatei auf dem Server schreibt.
+- **„Interne Deploy-Ziele“ entfernt** (`security.deployPrivateTargets`, `DEPLOY_PRIVATE_TARGETS`): ohne Wirkung seit 3.12. Ein noch gesetzter Wert stört den Start nicht.
 
 ## 24.12.2026: Board-Nachlese (Karte 9E99565E, f-c71c2de7)
 

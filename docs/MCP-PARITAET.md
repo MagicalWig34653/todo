@@ -127,8 +127,10 @@ Neue Scopes (bestehende Verbindungen bekommen sie nicht automatisch, Zustimmungs
 
 | Tool | Scope | Klasse | Parameter / Wirkung |
 | --- | --- | --- | --- |
-| `list_project_grants` | sharing:read | A | `projectID`; Freigaben mit Namen, nur mit Rolle manage |
-| `get_project_visibility` | sharing:read | A | `projectID`, optional `userID` (dann manage nötig); wirksame Rolle, Eigentümer, Vererbung |
+| `list_project_grants` | sharing:read | A | `projectID`, optional `includeInherited`; Freigaben mit Namen, ab Rolle read ([ADR 0055](adr/0055-sichtbarkeit-ab-lesen.md)) |
+| `list_project_connections` | sharing:read | A | `projectID`; Verbindungen, die das Projekt erreichen: Name, Person, Rolle; ab Rolle read |
+| `get_project_visibility` | sharing:read | A | `projectID`, optional `userID` (dann manage nötig); wirksame Rolle, Eigentümer, Vererbung, Startrecht (`agentStart`, `canStartAgent`) |
+| `set_agent_start_right` | sharing:write | B / C | `projectID`, `agentStart` owner\|manage\|edit, optional `version`; nur Eigentümer; enger direkt, erweitern Bestätigungsanfrage; PWA: „Teilen“, Abschnitt „Agenten starten“ |
 | `set_project_grant` | sharing:write | B / C | `projectID`, `principalType` person\|team, `principalID`, `role` read\|comment\|edit\|manage; direkt nur für eigene Teams und Bekannte (Eigentümer, vorhandene Freigabe-Empfänger, Mitglieder eigener Teams) mit Rolle bis edit und wenn alle Unterprojekte im Grant liegen, sonst Bestätigungsanfrage |
 | `revoke_project_grant` | sharing:write | C | `projectID`, `grantID`, optional `version` (Projekt); immer Bestätigungsanfrage |
 | `list_teams` | teams:read | A | eigene Teams mit `isAdmin`, `founderID` |
@@ -271,7 +273,7 @@ Sechs Tools in `MCPRunTools.swift`, Tests `MCPRunToolsTests` (12). Fachpfad wie 
 | --- | --- | --- | --- |
 | `list_reviews` | tasks:read | A | `projectID?, status? (pending, accepted, changes_requested, withdrawn, all; Standard all), limit? (1-200, 50)`; ReviewDTO inkl. entschiedener, nur Projekte im Grant |
 | `list_progress_notes` | tasks:read | A | `taskID, limit? (1-100, 50)`; neueste zuerst |
-| `list_agent_jobs` | runs:read | A | `projectID?, status?, limit? (1-100)`; `{items, nextCursor}`, nur eigene Projekte im Grant |
+| `list_agent_jobs` | runs:read | A | `projectID?, status?, limit? (1-100)`; `{items, nextCursor}`, alle lesbaren Projekte im Grant (ADR 0055) |
 | `list_runner_devices` | runs:read | A | keine; eigene Geräte (label, paired, revokedAt, activeRunCount, capabilities, disabledCapabilities, lastSeenAt), Bindungen nur zu Projekten im Grant, keine Tokens/Codes |
 | `start_agent_job` | runs:write | B | `taskID, deviceID?, mode? (clarify, implement), scope?, version?, releaseID? (UUID, Idempotenz, `release_id_conflict`), origin? (manual, scheduler)`; legt über eine bestehende Bindung einen queued-Job an. `origin: scheduler` nur mit Kontoschalter und Karten-Erlaubnis (Handbuch 1.32.0) |
 | `stop_agent_job` | runs:write | A | `jobID`; Zustand wird cancelled (Slot bleibt bis zur Bestätigung des Runners belegt) |
@@ -315,7 +317,7 @@ Nur MCP; REST und PWA unverändert. Neue Parameter, gleiche Schlüssel (rückwä
 ## Verbindungen als Beteiligte, Namen, Zugriffshinweise (ADR 0028)
 
 - Keine neuen Tools oder Scopes. `get_connection` liefert zusätzlich `name` (Name der Verbindung, Standard Clientname).
-- `list_project_grants` und `get_project_visibility` bleiben unverändert; Verbindungen eines Projekts stehen nur in REST (`GET /v1/projects/{id}/connections`, `contracts/connections.yaml`) und im Teilen-Fenster der PWA. Ein additives Feld wäre eine Formänderung der Antwort (Array).
+- Verbindungen eines Projekts: REST `GET /v1/projects/{id}/connections` (`contracts/connections.yaml`), Teilen-Fenster der PWA und seit ADR 0055 `list_project_connections`.
 - Zugriff außerhalb des Grants: jedes Tool antwortet unverändert `not_found`. Nebenbei legt der Server einen Hinweis für die Person an (nur wenn sie das Projekt lesen darf; gebündelt je Verbindung und Projekt, Zähler höchstens einmal je Minute). Der Agent erfährt davon nichts; das Handbuch rät, die Person zu bitten, den Zugriff in der App zu erlauben.
 
 ## Mehrere Repository-Bindungen je Projekt (1.17.0, ADR 0029)
@@ -383,7 +385,7 @@ Es gibt kein MCP-Werkzeug zum Lesen, Setzen oder Aendern des Webhooks und keinen
 - Verhaltensänderung: Verbindungen ohne Mandat entscheiden fremde Reviews/Fragen nicht mehr.
 - Löschanträge unter der Vollmacht (Handbuch 1.81.0, ADR 0032 Nachtrag 5.12.2026, Karte 0843D13A): `list_deletion_requests` (`tasks:read`, Klasse A) und `decide_deletion_requests` (`tasks:write`, Klasse B); REST-Gegenstück der Person ist `POST /v1/action-requests/decide`.
 - Projektfreigaben eigener Verbindungen (Handbuch 1.39.0, ADR 0032 Nachtrag 24.11.2026, Karte E71B0FF1): `list_connections` (Scope `projects:read`, Klasse A) und `set_connection_projects` (Scope `projects:write`; nach Risiko Klasse C, läuft aber ohne Bestätigungsanfrage, weil Vollmacht plus Zitat die Bestätigung der Person ersetzen, wie bei `decide_review`) für eine Verbindung mit aktiver Vollmacht. Beide wirken nur auf Projekte der eigenen Vollmacht und auf andere Verbindungen derselben Person; Pflicht `quote`, Audit in `brain_connection_audits` (sichtbar in `GET /v1/settings/brain-mandate/audit`, kinds `connection.project_added|removed`), eigene Verbindung gesperrt, kein Weg zu Vollmachten. Fachregeln in `MandatedConnectionService` (REST-Pendants: `PUT/DELETE /v1/projects/{id}/connections`, Person-Sitzung, ohne Vollmacht und ohne Zitat), Prüfung über `lockedBrainAuthority`. Fehler: `cannot_change_own_connection`, `grant_revoked`, `invalid_projects`, dazu die bekannten Vollmachtfehler. Vertrag `contracts/connections.yaml` 1.3.0 (`x-mcp-tools`).
-- Verbindungen mit Unterprojekten (Handbuch 1.109.0, ADR 0055, Karte BBD9F607): der Haken der Zustimmungsseite und der Verbindungsverwaltung steht Agenten als `includeSubprojects` in `set_connection_projects` zur Verfügung (fehlt = an für neu freigegebene Projekte); `list_connections` nennt den Stand. `move_project` lehnt mit `move_widens_access` ab, wenn eine Verbindung dadurch Projekte dazubekäme; die Person selbst darf verschieben. Vertrag `contracts/connections.yaml` 1.17.0.
+- Verbindungen mit Unterprojekten (Handbuch 1.112.0, ADR 0056, Karte BBD9F607): der Haken der Zustimmungsseite und der Verbindungsverwaltung steht Agenten als `includeSubprojects` in `set_connection_projects` zur Verfügung (fehlt = an für neu freigegebene Projekte); `list_connections` nennt den Stand. `move_project` lehnt mit `move_widens_access` ab, wenn eine Verbindung dadurch Projekte dazubekäme; die Person selbst darf verschieben. Vertrag `contracts/connections.yaml` 1.18.0.
 
 - Projektgruppen (ADR 0037, Handbuch 1.49.0, Karte BEF08998): Gruppen, Mitgliedschaften und Auswahlregeln („gewählt“ mit Gruppen, „alle meine außer“) verwaltet nur die Person (`GET/POST /v1/project-groups`, `PATCH/DELETE /v1/project-groups/{id}`, `GET/PUT /v1/projects/{id}/groups`, `POST /v1/project-selection/preview`, Vertrag `contracts/connections.yaml` 1.8.0). Bewusst kein MCP-Schreibweg (sonst Rechteausweitung durch Agenten). MCP liest nur: `list_project_groups` (Scope `projects:read`, Klasse A, nur Gruppen und Projekte, die die Verbindung erreicht) und `get_connection` (`selection`, `brainMandate.mode/groups`).
 

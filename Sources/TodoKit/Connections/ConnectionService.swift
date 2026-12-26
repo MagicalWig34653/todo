@@ -45,7 +45,7 @@ struct FeedAccessRequestDTO: Content {
     let ignorePath: String
 }
 
-/// The connection a review card goes to; all a person with the role "edit" learns about the connections (card D1F44114).
+/// The connection a review card goes to; for a person with the role "edit" (card D1F44114).
 struct HandoverConnectionDTO: Content {
     struct Connection: Content { let grantID: UUID; let name: String }
     let connection: Connection?
@@ -91,6 +91,17 @@ enum ConnectionService {
                 ownerID: g.userID, ownerName: owner.displayName, isOwn: g.userID == actor.id, role: role, scopes: g.scopes, lastUsedAt: g.lastUsedAt))
         }
         return result.sorted { ($0.name.lowercased(), $0.grantID.uuidString) < ($1.name.lowercased(), $1.grantID.uuidString) }
+    }
+
+    /// The list for whoever may read the project (ADR 0055): name and person of every connection. What somebody else's connection
+    /// may do and when it was used stays with its person and the management.
+    static func visibleList(project: Project, viewer: User, db: any Database) async throws -> [ConnectionDTO] {
+        let all = try await list(project: project, actor: viewer, db: db)
+        if try await SharingAccess(user: viewer, db: db).visibility(project).role == .manage { return all }
+        return all.map { c in
+            c.isOwn ? c : ConnectionDTO(grantID: c.grantID, name: c.name, clientName: nil, ownerID: c.ownerID, ownerName: c.ownerName,
+                                        isOwn: false, role: c.role, scopes: [], lastUsedAt: nil)
+        }
     }
 
     /// Of the connections that may work on cards, the one used most recently.
@@ -151,7 +162,7 @@ enum ConnectionService {
 
     /// Called after a tool call failed with not_found/forbidden. Records the denied project (and the project of a denied task)
     /// when the owner can read it. Never throws. Returns nil when nothing readable was denied (the agent then learns nothing,
-    /// `not_found`), else whether the person has an open notice (ADR 0055; not after ignoring it or deselecting the project).
+    /// `not_found`), else whether the person has an open notice (ADR 0056; not after ignoring it or deselecting the project).
     @discardableResult
     static func noteDenied(arguments a: JSONValue, grant: OAuthGrant, user: User, db: any Database, now: Date = Date()) async -> Bool? {
         do {
@@ -248,8 +259,8 @@ struct ConnectionController: RouteCollection {
     }
     @Sendable func list(_ req: Request) async throws -> [ConnectionDTO] {
         let user = try await req.requireUser()
-        let project = try await ProjectAccess(user: user, db: req.db).project(uuid(req, "id"), role: .manage)
-        return try await ConnectionService.list(project: project, actor: user, db: req.db)
+        let project = try await ProjectAccess(user: user, db: req.db).project(uuid(req, "id"))
+        return try await ConnectionService.visibleList(project: project, viewer: user, db: req.db)
     }
     @Sendable func handover(_ req: Request) async throws -> HandoverConnectionDTO {
         let user = try await req.requireUser()

@@ -176,13 +176,15 @@ final class MCPExtensionTests: XCTestCase {
             let denied = try await call(f, "get_progress", ["taskID": task.requireID().uuidString], access: noScope.access)
             XCTAssertEqual(denied.text, "insufficient_scope")
 
-            // Editors may read tasks but not agent runs (startAgent is owner-only), same as the REST job detail.
+            // Everybody who reads the card sees its runs (ADR 0055); the session on the Mac stays with those who may start agents.
             let stranger = User(displayName: "New Owner", isAdmin: false); try await stranger.save(on: db)
             f.project.ownerID = try stranger.requireID(); try await f.project.save(on: db)
             try await ProjectGrant(projectID: pid, principalType: "person", principalID: uid, role: .edit).save(on: db)
             let editor = try await call(f, "get_progress", ["taskID": task.requireID().uuidString], access: t.access)
-            XCTAssertTrue(editor.isError)
-            XCTAssertFalse(editor.text.contains("Write tests"))
+            XCTAssertFalse(editor.isError, editor.text)
+            XCTAssertTrue(editor.text.contains("Write tests"))
+            XCTAssertTrue(r.text.contains("session-abc"))
+            XCTAssertFalse(editor.text.contains("session-abc"))
         } catch { await f.test.shutdown(); throw error }
         await f.test.shutdown()
     }

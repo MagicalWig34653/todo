@@ -1,12 +1,12 @@
 openapi: 3.0.3
 info:
   title: Todolino MCP-Verbindungen im Teilen-Fenster
-  version: 1.17.0
+  version: 1.18.0
   description: 'ADR 0028. Eine MCP-Verbindung (OAuth-Grant) ist ein eigener Beteiligter eines Projekts neben Personen und Teams. Ihr Zugriff ist durch
     die Rechte der Person (wirksame Rolle) UND die Projektliste/Scopes des Grants begrenzt, nie größer als der Besitzer; es gibt keine eigene Rolle.
     Das Feld role der Antwort ist die aktuelle Rolle des Besitzers im Projekt. Name der Verbindung: Feld name von GET /oauth/grants
     (Standard = Clientname, änderbar per PATCH /oauth/grants/{id}). Zugriffshinweise: fragt eine Verbindung ein Projekt außerhalb ihres Grants an
-    (MCP-Antwort seit 1.17.0 project_not_released, vorher not_found) und kann ihr Besitzer das Projekt lesen, entsteht je Verbindung und Projekt ein Hinweis (Anzahl, letzter
+    (MCP-Antwort seit 1.18.0 project_not_released, vorher not_found) und kann ihr Besitzer das Projekt lesen, entsteht je Verbindung und Projekt ein Hinweis (Anzahl, letzter
     Zeitpunkt, höchstens ein Zähler-Schritt je Minute); er erscheint in GET /v1/feed als accessRequests[] und in
     GET /v1/command-center summary.pendingAccessRequests. Erlauben fügt das Projekt dem Grant hinzu (Klick des Kontoinhabers ist die Bestätigung),
     Ignorieren schaltet den Hinweis still. Entschiedene Hinweise räumt cleanup-expired nach 7 Tagen auf, offene nach 30 Tagen ohne Wiederholung.
@@ -19,7 +19,7 @@ info:
     1.7.0 (Security-Review Karte BEF08998, ADR 0036): eine Übernahme ohne gemeinsames Projekt und ohne Vollmacht schreibt genau eine Zeile connection.taken_over, deren projectID gleich subjectID (die frühere Verbindung) ist.
     1.8.0 (Karte BEF08998, ADR 0037, additiv, Handbuch 1.49.0): Projektgruppen (/v1/project-groups, /v1/projects/{id}/groups, /v1/project-selection/preview, nur Personen-Sitzung, kein MCP-Schreibweg) und optionales selection bei PUT /v1/settings/brain-mandate. BrainMandateDTO.projectIDs ist jetzt die wirksame Menge; neu explicitProjectIDs und selection. projectIDs darf leer sein, wenn selection eine Gruppe oder mode all_except nennt. PUT ohne selection ersetzt eine Regel durch die gesendete Liste. Protokoll: kind mandate.group_added|mandate.group_removed (quote ist ein Servertext). addProjectConnection und set_connection_projects heben einen Ausschluss genau dieses Projekts auf (409 excluded_by_group bei ausgeschlossener Gruppe); Entfernen schliesst ein Projekt aus, das eine Gruppe oder "alle" mitbringt.
     1.10.0 (Karte 5DE65616, ADR 0032 Nachtrag 3.12.2026, additiv, Handbuch 1.70.0): die Verbindung mit Vollmacht verwaltet die übrigen Verbindungen der Person. revoke_connection beendet eine Verbindung sofort (z. B. Dubletten, Zitat Pflicht, keine Bestätigung). request_connection beantragt eine Neuanmeldung (bestehende Verbindung gleichen Namens erneuern, keine Dublette) oder eine neue Verbindung; die Person bestätigt mit einem Tipp (Bestätigungsanfrage connect_service, contracts/action-requests.yaml 1.1.0, Push und „Verbundene Apps“), danach holt der Dienst seine Tokens mit dem Gerätecode (contracts/oauth-mcp.yaml 1.28.0). Protokoll kind connection.renewed|connection.created|connection.revoked (subjectID die betroffene Verbindung, projectID ein hinzugefügtes Projekt oder die Verbindung selbst).'
-    1.17.0 (Karte BBD9F607, ADR 0055, Handbuch 1.109.0): Haken „mit Unterprojekten“ (subtreeProjectIDs, subtreesDecided, includeSubprojects) und Antwort project_not_released, siehe x-project-selection.
+    1.18.0 (Karte BBD9F607, ADR 0056, Handbuch 1.112.0): Haken „mit Unterprojekten“ (subtreeProjectIDs, subtreesDecided, includeSubprojects) und Antwort project_not_released, siehe x-project-selection.
     1.14.0 (Karte 23CF1A21, ADR 0032 Nachtrag 11.12.2026, additiv): BrainMandateDTO.autoIncludeNewProjects und optionales autoIncludeNewProjects bei PUT /v1/settings/brain-mandate (fehlt es, bleibt der Wert; nur Personen-Sitzung, kein MCP-Weg). Neue Projekte der Person (REST, MCP create_project, Sync) kommen in jede aktive Vollmacht mit eingeschaltetem Schalter, wenn alle übergeordneten Projekte abgedeckt sind; Protokoll: kind mandate.project_auto_added|mandate.project_auto_skipped (quote ist ein Servertext mit dem Grund).
     1.15.0 (Karte 0843D13A, ADR 0032 Nachtrag 17.12.2026, additiv, Handbuch 1.99.0): BrainMandateDTO.allowDeletionRequests (Schalter „Löschanträge“, Standard false, auch für bestehende Vollmachten) und optionales allowDeletionRequests bei PUT /v1/settings/brain-mandate (fehlt es, bleibt der Wert; nur Personen-Sitzung, kein MCP-Weg). Ohne den Schalter antworten list_deletion_requests und decide_deletion_requests mit 403 deletion_requests_not_allowed und ändern nichts; Reviews, Fragen und Pläne bleiben unberührt. Eine Neuanmeldung mit Übernahme behält den Schalter. Protokoll: kind mandate.deletions_allowed|mandate.deletions_blocked bei jeder Änderung des Werts (taskID und projectName fehlen, quote ist ein Servertext „… von dir in der App“).
     1.13.0 (Karte 0843D13A, additiv): MCP list_deletion_requests (tasks:read) und decide_deletion_requests (tasks:write, actionRequestIDs 1-500, decision confirm|reject, quote Pflicht; Fehler brain_mandate_required|outside_brain_mandate|cannot_decide_own_request|not_a_deletion|quote_required|not_found). Das Protokoll kennt kind deletion.confirmed|deletion.rejected (subjectID die Bestätigungsanfrage, note deren Zusammenfassung).
@@ -32,14 +32,14 @@ paths:
   /v1/projects/{id}/connections:
     get:
       operationId: listProjectConnections
-      summary: Verbindungen, die das Projekt erreichen (Rolle manage nötig)
+      summary: Verbindungen, die das Projekt erreichen (Rolle read genügt, 1.17.0, ADR 0055)
       description: 'Antwort ConnectionDTO[]: grantID, name, clientName, ownerID, ownerName, isOwn, role (Rolle des Besitzers, begrenzt die Verbindung),
-        scopes, lastUsedAt. Nur Verbindungen, deren Besitzer das Projekt noch lesen darf.'
+        scopes, lastUsedAt. Nur Verbindungen, deren Besitzer das Projekt noch lesen darf. Ohne manage fehlen bei fremden Verbindungen
+        clientName und lastUsedAt, scopes ist leer. Entfernen bleibt bei manage und dem Besitzer der Verbindung. MCP: list_project_connections.'
       parameters:
       - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
       responses:
         '200': {description: 'ConnectionDTO[]'}
-        '403': {description: Rolle manage fehlt}
         '404': {description: Projekt unbekannt oder nicht sichtbar}
     put:
       operationId: addProjectConnection
@@ -62,7 +62,7 @@ paths:
       operationId: getHandoverConnection
       summary: Verbindung, an die eine Prüfkarte geht (Rolle edit nötig, 1.16.0, Karte D1F44114)
       description: 'Antwort {connection?: {grantID, name}}: die zuletzt genutzte Verbindung des Projekts mit tasks:write; ohne
-        eine solche fehlt connection. Mehr erfährt die Rolle edit nicht; die Liste GET .../connections bleibt bei manage.'
+        eine solche fehlt connection. Alle Verbindungen: GET .../connections.'
       parameters:
       - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
       responses:
@@ -231,7 +231,7 @@ x-project-selection:
   resolution: '(ausdrueckliche Projekte + Gruppen + bei all_except alle eigenen Projekte) minus ausgeschlossene Projekte und Gruppen, geschnitten mit den aktuellen Leserechten der Person. Ausschluss gewinnt. Eigen = Besitz als Person (Teamprojekte nicht), ohne per MCP create_project angelegte Projekte (vorlaeufig, ADR 0037) und ohne Projekte, die eine andere Person angelegt und ihr uebertragen hat (seit 1.9.0, Karte 0E5CCA05).'
   response: 'selection {mode, projectIDs (ausdruecklich), groupIDs, excludedProjectIDs, excludedGroupIDs} oder null/fehlend'
   subtrees: >-
-    Seit 1.17.0 (Karte BBD9F607, ADR 0055): subtreeProjectIDs (UUID[], Teilmenge der ausdrücklichen Projekte, sonst 400 invalid_selection) sind
+    Seit 1.18.0 (Karte BBD9F607, ADR 0056): subtreeProjectIDs (UUID[], Teilmenge der ausdrücklichen Projekte, sonst 400 invalid_selection) sind
     die Projekte mit dem Haken „mit Unterprojekten“. Ihre Unterprojekte gehören auf jeder Ebene dazu, auch später angelegte oder dorthin
     verschobene; aufgelöst wird bei jedem Aufruf. Ein ausgeschlossenes oder für die Person nicht lesbares Projekt beendet den Zweig: nichts
     darunter kommt über einen Haken weiter oben dazu. Fehlt das Feld in einer Anfrage, bleibt der gespeicherte Haken der weiter gewählten
@@ -240,17 +240,17 @@ x-project-selection:
     move_project (MCP) verweigert mit 403 move_widens_access, wenn das Verschieben einer Verbindung der Person bestehende Projekte zuspielen würde.
     Vollmachten (/v1/settings/brain-mandate) kennen den Haken nicht: subtreeProjectIDs dort 400 invalid_selection, Bedeutung unverändert.
   brain-change: >-
-    Seit 1.17.0: brain_change (GET /oauth/grants) nennt subtree_project_ids, die Projekte, deren Unterprojekte mit der Änderung dazukamen;
+    Seit 1.18.0: brain_change (GET /oauth/grants) nennt subtree_project_ids, die Projekte, deren Unterprojekte mit der Änderung dazukamen;
     Protokolleinträge (/v1/settings/brain-mandate/audit) tragen dafür withSubprojects true. Rückgängig nimmt nur den Haken und die Ausschlüsse
     dieser Änderung zurück, nicht die eigene Wahl der Person.
   not-released: >-
-    Seit 1.17.0: Nennt ein MCP-Aufruf mit projectID, parentID, taskID oder id ein Projekt, das die Person lesen kann, die Verbindung aber nicht
+    Seit 1.18.0: Nennt ein MCP-Aufruf mit projectID, parentID, taskID oder id ein Projekt, das die Person lesen kann, die Verbindung aber nicht
     hat, ist der Fehlertext JSON {error: project_not_released, noticeSent, message} statt not_found. noticeSent sagt, ob ein offener Hinweis
     bei der Person liegt (nicht nach Ignorieren und nicht bei ausdrücklich ausgeschlossenen Projekten). Für unbekannte und für die Person nicht
     lesbare Projekte bleibt es ununterscheidbar not_found; ebenso für Runner-Tokens, resources/read und /mcp/dot.
 x-mcp-tools:
   list_project_groups: {scope: 'projects:read', arguments: {}, result: '[{id, name, projects:[{id, name}]}], nur Gruppen mit von dieser Verbindung erreichbaren Projekten und nur diese; nur lesend'}
   list_connections: {scope: 'projects:read', arguments: {}, result: '[{grantID, name, clientName, scopes[], lastUsedAt, projects:[{id, name}], otherProjects:[{id, name}]}] (die übrigen nicht widerrufenen Verbindungen derselben Person; projects aus der eigenen Vollmacht, otherProjects die übrigen lesbaren Projekte, seit 1.11.0)', errors: 'brain_mandate_required (403)'}
-  set_connection_projects: {scope: 'projects:write', required: [grantID], arguments: {grantID: UUID, addProjectIDs: 'UUID[] bis 50', removeProjectIDs: 'UUID[] bis 50, kein Überschnitt, zusammen mindestens eines', includeSubprojects: 'boolean, optional (1.17.0): true = Haken für alle addProjectIDs, false = für keins, fehlt = nur für Projekte, die die Verbindung noch nicht hat; vorhandene Unterprojekte außerhalb der eigenen Vollmacht werden ausgeschlossen und als Zahl leftOutSubprojects gemeldet', quote: 'string 1-2000, Pflicht (Linos Zitat)'}, result: '{grantID, name, projects:[{id, name}] (nur Vollmachtsprojekte, nach der Änderung), otherProjects:[{id, name}], added[], removed[]}', errors: 'invalid_projects|invalid_id|invalid_arguments (400), cannot_change_own_connection (403), not_found (404: fremde oder unbekannte Verbindung, Projekt nicht lesbar), grant_revoked (409), brain_mandate_required (403), outside_brain_mandate (403, nur für addProjectIDs; nichts wird angewendet), quote_required|invalid_quote (400), projects_required (400)', notes: 'Prüfreihenfolge in dieser Reihenfolge; idempotent; Hinzufügen verlangt aktuelle Leserechte der Person und markiert Zugriffshinweise als granted; Audit je tatsächlicher Änderung in derselben Transaktion; Vollmachten selbst bleiben unverändert.'}
+  set_connection_projects: {scope: 'projects:write', required: [grantID], arguments: {grantID: UUID, addProjectIDs: 'UUID[] bis 50', removeProjectIDs: 'UUID[] bis 50, kein Überschnitt, zusammen mindestens eines', includeSubprojects: 'boolean, optional (1.18.0): true = Haken für alle addProjectIDs, false = für keins, fehlt = nur für Projekte, die die Verbindung noch nicht hat; vorhandene Unterprojekte außerhalb der eigenen Vollmacht werden ausgeschlossen und als Zahl leftOutSubprojects gemeldet', quote: 'string 1-2000, Pflicht (Linos Zitat)'}, result: '{grantID, name, projects:[{id, name}] (nur Vollmachtsprojekte, nach der Änderung), otherProjects:[{id, name}], added[], removed[]}', errors: 'invalid_projects|invalid_id|invalid_arguments (400), cannot_change_own_connection (403), not_found (404: fremde oder unbekannte Verbindung, Projekt nicht lesbar), grant_revoked (409), brain_mandate_required (403), outside_brain_mandate (403, nur für addProjectIDs; nichts wird angewendet), quote_required|invalid_quote (400), projects_required (400)', notes: 'Prüfreihenfolge in dieser Reihenfolge; idempotent; Hinzufügen verlangt aktuelle Leserechte der Person und markiert Zugriffshinweise als granted; Audit je tatsächlicher Änderung in derselben Transaktion; Vollmachten selbst bleiben unverändert.'}
   revoke_connection: {scope: 'projects:write', required: [grantID, quote], arguments: {grantID: UUID, quote: 'string 1-2000, Pflicht (Linos Zitat)'}, result: '{grantID, name, revoked: true}', errors: 'brain_mandate_required (403), cannot_change_own_connection (403), not_found (404), quote_required|invalid_quote (400)', notes: 'Seit 1.10.0. Sofort wirksam; seit 1.11.0 revoked_reason brain (wird nie übernommen, in Verbundene Apps als Vom Brain widerrufen mit Zitat und Wiederherstellen); eine schon widerrufene Verbindung behält ihren Grund; idempotent; Audit connection.revoked.'}
   request_connection: {scope: 'projects:write', required: [quote], arguments: {grantID: 'UUID (erneuert genau diese Verbindung)', name: 'string 1-80 (ohne grantID: gleichnamige Verbindung erneuern, sonst neu anlegen)', scopes: 'string[] (hinzufügen bzw. bei neuer Verbindung Pflicht)', addProjectIDs: 'UUID[] bis 50, nur aus der eigenen Vollmacht', quote: 'string 1-2000, Pflicht'}, result: '{actionRequestID, state: pending, mode: renew|create, grantID?, name, clientID, deviceCode, grantType, tokenEndpoint, interval: 5, expiresIn: 604800 (Sekunden bis zum Ablauf der Anfrage), summary}', errors: 'brain_mandate_required|outside_brain_mandate|cannot_change_own_connection (403), not_found (404), grant_revoked (409, von der Person widerrufen), connection_ambiguous (409, mehrere gleichnamige: zuerst revoke_connection), invalid_name|invalid_scope|projects_required|quote_required|invalid_quote (400)', notes: 'Seit 1.10.0. Nichts ändert sich vor dem Tipp der Person. Erneuern behält die Verbindung (Projekte und Scopes werden ergänzt, nie entfernt) und belebt eine per Replay oder vom Brain widerrufene wieder (nur mit grantID). Seit 1.11.0 gelten die alten Tokens einer lebenden Verbindung weiter, bis der Dienst die neuen abholt. Eine neue Anfrage derselben Verbindung ersetzt die offene. Nach dem Tipp 1 Stunde zum Abholen. deviceCode nur an den Dienst weitergeben. Gehen Scopes, Projekte oder Vollmacht der Zielverbindung über die der anfragenden hinaus, warnt die Bestätigung der Person (impact.excess, nie in Agentenantworten); wächst der Zugriff nach der Anfrage, scheitert sie mit access_changed, beim Abholen access_denied.'}

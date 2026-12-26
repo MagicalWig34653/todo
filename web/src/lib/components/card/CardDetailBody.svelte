@@ -6,8 +6,8 @@
 	import { onDestroy, onMount, tick, untrack } from 'svelte';
 	import { cardKeyOf, fetchCard, readingAhead, type LoadedCard, listedText } from '#lib/cardData.js';
 	import { forgetView, rememberView, seenView, viewStamp } from '#lib/viewCache.js';
-	import { can, isOwner, roleOf } from '#lib/access.js';
-	import { api, ApiError, type Attachment, type Question, type TaskContext, type TaskStatus } from '#lib/api.js';
+	import { can, roleOf } from '#lib/access.js';
+	import { api, ApiError, type Attachment, type JobListItem, type Question, type TaskContext, type TaskStatus } from '#lib/api.js';
 	import { cardDetail } from '#lib/cardDetail.svelte.js';
 	import { galleryOf, projectChain, type CardRef } from '#lib/cardRef.js';
 	import { buildReport, visibleTabs, type CardTab } from '#lib/cardTabs.js';
@@ -16,9 +16,10 @@
 	import { moveTargets } from '#lib/projectTree.js';
 	import type { ActionRequest, ForYouConfirmation } from '#lib/forYou.js';
 	import { type MessageKey, t } from '#lib/i18n/index.js';
-	import { startLiveRefresh } from '#lib/liveRefresh.js';
+	import { sameList, startLiveRefresh } from '#lib/liveRefresh.js';
 	import { awaitingApproval, createPipelineController, emptyPipelineView, isEmptyPipeline } from '#lib/pipeline.js';
 	import { executionSection } from '#lib/pipelineExecution.js';
+	import { agentStartSentence, mayStartAgents } from '#lib/agentStart.js';
 	import { attempt, attemptLoad, notice } from '#lib/notice.svelte.js';
 	import Timestamp from '../Timestamp.svelte';
 	import IdChip from '../IdChip.svelte';
@@ -57,6 +58,7 @@
 	import { Answer } from '#lib/components/ui/question/index.js';
 	import CardHeader from './CardHeader.svelte';
 	import CardPipeline from './CardPipeline.svelte';
+	import CardRuns from './CardRuns.svelte';
 	import CardReport from './CardReport.svelte';
 	import CardTabEmpty from './CardTabEmpty.svelte';
 	import CardTabs from './CardTabs.svelte';
@@ -194,7 +196,8 @@
 	const needEditText = $derived(t('access.need', { role: t('sharing.role.edit') }));
 	const needCommentText = $derived(t('access.need', { role: t('sharing.role.comment') }));
 	/** Starting the pipeline on a runner is the owner's right, edit access never implies it. */
-	const mayStart = $derived(project ? isOwner(project) : false);
+	const mayStart = $derived(project ? mayStartAgents(project) : false);
+	const lockedReason = $derived(project ? agentStartSentence(project) : '');
 	const management = $derived(projectID ? workspace.modeOf(projectID) === 'management' : false);
 	const isTask = $derived(card.type === 'task');
 	/** In a question view its own question keeps its place among the open ones, whatever its state (card 0E2FB95E). */
@@ -285,12 +288,13 @@
 		const id = pipelineTask;
 		if (id) untrack(() => void pipelineControl.open(id));
 	});
-	// After the card was opened above: the bindings the person can start with (asked only for the owner).
+	// After the card was opened above: the bindings the person can start with (asked only with the start right).
+	// A card kept from the last visit gets here before it is opened, and opening drops what was read: wait for `taskID`.
 	$effect(() => {
 		const id = pipelineTask;
 		const from = projectID;
 		const may = mayStart;
-		if (id) untrack(() => void pipelineControl.loadBindings(from, may));
+		if (id && pipeline.taskID === id) untrack(() => void pipelineControl.loadBindings(from, may));
 	});
 	/** The runner finishes an execution with a review on the card: read the card again so it is there. */
 	const executionState = $derived(pipeline.data?.execution?.state ?? null);
@@ -324,7 +328,25 @@ $effect(() => {
 	if (!id) return;
 	untrack(() => void api.taskLive(id, null, 1).then((page) => { if (liveTask === id) hasLive = page.sessions.length > 0 || page.items.length > 0; }, () => undefined));
 });
-const tabs = $derived(visibleTabs({ tech: hasPipeline || hasLive }, tab));
+/** Runs of the card outside its pipeline; everybody who reads the card sees them. */
+let runs = $state<JobListItem[]>([]);
+/** The last read failed: said on the card with a retry, runs already shown stay. */
+let runsFailed = $state(false);
+async function loadRuns(id: string) {
+	const page = await api.listJobs({ taskID: id, limit: 10 }).catch(() => null);
+	if (liveTask !== id) return;
+	runsFailed = !page;
+	const next = page?.items.filter((x) => !x.job.pipelineExecutionID);
+	if (next && !sameList(runs, next)) runs = next;
+}
+$effect(() => {
+	const id = liveTask;
+	runs = [];
+	runsFailed = false;
+	if (id) untrack(() => void loadRuns(id));
+});
+onMount(() => startLiveRefresh(async () => { if (liveTask) await loadRuns(liveTask); }, { allowInDialog: true }));
+const tabs = $derived(visibleTabs({ tech: hasPipeline || hasLive || runs.length > 0 || runsFailed }, tab));
 /** "Verschieben nach …" or "Löschen" chosen in a card menu outside the window: show that form. */
 $effect(() => {
 	const pending = cardDetail.pendingAction;
@@ -538,7 +560,7 @@ async function deleteTask() {
 					</div>
 				{:else}
 					<div class="flex min-w-0 flex-col gap-1.5">
-						<h2 class="text-[1.75rem] leading-tight font-normal tracking-tight [overflow-wrap:anywhere] md:text-[2.125rem]" data-testid="card-title-static">{task?.title ?? request?.summary ?? title}</h2>
+						<h2 class="text-[min(1.75rem,9vw)] leading-tight font-normal tracking-tight [overflow-wrap:anywhere] md:text-[2.125rem]" data-testid="card-title-static">{task?.title ?? request?.summary ?? title}</h2>
 					</div>
 				{/if}
 
@@ -602,7 +624,7 @@ async function deleteTask() {
 							<!-- Confirmed at once like in the lists, but kept in place (no collapse): the reload after the server's answer swaps
 							     the block for the answered one at the same spot, so nothing leaves and comes back (card 82DC34E0). -->
 							<SettleSlot keys={[settleKey.question(q.id)]} keep>
-								<QuestionAnswer createdAt={q.createdAt} id={q.id} prompt={q.prompt} options={q.options} blocking={q.blocking} askedBy={q.askedByLabel} size="default" projectID={task.projectID} assigneeID={q.assigneeID} assigneeName={q.assigneeName} runner={!!q.agentQuestionID} onanswered={changed} signal />
+								<QuestionAnswer createdAt={q.createdAt} id={q.id} prompt={q.prompt} options={q.options} blocking={q.blocking} askedBy={q.askedByLabel} size="default" projectID={task.projectID} assigneeID={q.assigneeID} assigneeName={q.assigneeName} onanswered={changed} signal />
 								{#if !q.agentQuestionID && ((q.askedByType === 'Person' && q.askedByID === auth.user?.id) || (!!q.assigneeID && q.assigneeID === auth.user?.id))}
 									<Button variant="ghost" size="sm" class="self-start" data-testid="question-withdraw" onclick={() => withdrawQuestion(q.id)}>{t('cc.question.withdraw')}</Button>
 								{/if}
@@ -631,7 +653,7 @@ async function deleteTask() {
 									{#snippet extra()}
 										{#if reviewUndo.taskID === task?.id && reviewUndo.until}<ReviewUndoBar taskID={reviewUndo.taskID} until={reviewUndo.until} compact onundone={changed} />{/if}
 									{/snippet}
-									<ReviewDecision createdAt={review.createdAt} decidedAt={review.decidedAt} taskID={task.id} summary={review.summary} requestedBy={review.requestedByLabel} variants={review.variants} attachmentIDs={review.attachmentIDs} markdown reviewID={review.id} projectID={task.projectID} reviewerID={review.reviewerID} assigneeName={review.assigneeName} runner={!!review.agentJobID} ondecided={changed} />
+									<ReviewDecision createdAt={review.createdAt} decidedAt={review.decidedAt} taskID={task.id} summary={review.summary} requestedBy={review.requestedByLabel} variants={review.variants} attachmentIDs={review.attachmentIDs} markdown reviewID={review.id} projectID={task.projectID} reviewerID={review.reviewerID} assigneeName={review.assigneeName} ondecided={changed} />
 								</SettleSlot>
 								<CardConversation taskID={task.id} readOnlyReason={canComment ? undefined : needCommentText} thread={{ reviewID: review.id }} title={t('card.chat.review')} onchanged={() => onchanged?.()} onattached={changed} />
 						</section>
@@ -730,9 +752,10 @@ async function deleteTask() {
 						</section>
 					{:else if tab === 'tech'}
 						<!-- Both keep their own empty and error states (an old pipeline or tests link lands here, too). -->
-						<CardPipeline view={pipeline} controller={pipelineControl} {canEdit} {mayStart} reviewPending={review?.state === 'pending'} onreview={showReview} ondecided={changed} />
+						{#if runs.length > 0 || runsFailed}<CardRuns {runs} failed={runsFailed} onretry={() => task && void loadRuns(task.id)} />{/if}
+						<CardPipeline view={pipeline} controller={pipelineControl} {canEdit} {mayStart} {lockedReason} reviewPending={review?.state === 'pending'} onreview={showReview} ondecided={changed} />
 						<section class="flex flex-col gap-1.5 border-t pt-4" aria-label={t('card.tab.live')} data-testid="card-live-section">
-							<TaskLive taskID={task.id} />
+							<TaskLive taskID={task.id} hasRuns={runs.length > 0 || runsFailed} />
 						</section>
 					{/if}
 					</div>

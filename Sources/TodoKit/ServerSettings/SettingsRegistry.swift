@@ -158,10 +158,6 @@ enum SettingsRegistry {
               label: "Zielschutz für Mail und S3",
               help: "standard sperrt Link-Local- und Metadaten-Adressen (z. B. 169.254.169.254), lokale Mailserver und MinIO bleiben erlaubt. strict sperrt zusätzlich Loopback und private Netze. off schaltet den Schutz ab.",
               options: ["off", "standard", "strict"]),
-        .init(key: "security.deployPrivateTargets", env: "DEPLOY_PRIVATE_TARGETS", category: "security", type: .stringList,
-              label: "Interne Deploy-Ziele (ohne Wirkung)",
-              help: "Nicht mehr nötig: Interne Adressen (10/8, 172.16/12, 192.168/16, 100.64/10, fc00::/7) sind für jedes Konto mit Deploy-Recht offen. Der Eintrag wird weiter angenommen und bleibt wirkungslos. Gesperrt bleiben immer Loopback, Link-Local (169.254.0.0/16), Cloud-Metadaten und der Todolino-Server selbst.",
-              maxLength: 2048, lowercased: true, placeholder: "intern.example.org, 10.45.0.0/24"),
         // Claude API (ADR 0049)
         .init(key: "assistant.projects", env: "ASSISTANT_PROJECTS", category: "assistant", type: .stringList, defaultValue: "",
               label: "Freigegebene Projekte",

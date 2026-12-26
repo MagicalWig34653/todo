@@ -193,14 +193,6 @@ extension SettingValues {
                         protection: outboundProtection())
     }
 
-    func deployPrivateTargets() throws -> DeployPrivateTargets {
-        do { return try DeployPrivateTargets(parsing: string("security.deployPrivateTargets") ?? "") }
-        catch let e as DeployPrivateEntryInvalid {
-            throw SettingsProblem(code: "invalid_setting", key: "security.deployPrivateTargets",
-                                  message: "\(Self.ref("security.deployPrivateTargets")): „\(e.entry)“ ist nicht zulässig. Erlaubt sind Hostnamen sowie private IP-Adressen und Netze innerhalb von 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10 und fc00::/7.")
-        }
-    }
-
     /// Released project ids of the chat assistant (ADR 0049). Names or other text are refused, so a typo never releases anything.
     func assistantProjects() throws -> [UUID] { try projectIDs("assistant.projects") }
 
@@ -257,7 +249,6 @@ extension AppSettings {
         mail = try v.mailConfig()
         apns = try v.apnsConfig()
         s3 = try v.s3Config()
-        deployPrivateTargets = try v.deployPrivateTargets()
         assistantProjects = try v.assistantProjects()
         voiceLocalOnlyProjects = Set(try v.voiceLocalOnlyProjects())
         assistantMonthlyLimitUSD = v.int("assistant.monthlyLimitUSD") ?? 200

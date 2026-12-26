@@ -5,7 +5,7 @@ import { connect, mcpCall } from './support/oauth';
 import { signedInPage } from './support/session';
 import { expect, test } from './support/systemprotokolle';
 
-// Card BBD9F607 (ADR 0055): one tick includes the sub-projects of a project, later ones too. A person gives an assistant access
+// Card BBD9F607 (ADR 0056): one tick includes the sub-projects of a project, later ones too. A person gives an assistant access
 // on the consent page, the assistant reaches a sub-project created afterwards, a deselected one never, and the same tick is
 // changed under "Verbundene Apps". Everything is real: registration, PKCE, consent page, token, MCP. Pictures with E2E_SHOT_DIR.
 const CALLBACK = 'http://127.0.0.1:59999/callback';

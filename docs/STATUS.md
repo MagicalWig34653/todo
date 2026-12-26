@@ -8,6 +8,12 @@
 - Bilder und Abweichungsliste: `orchestrator/berichte/todolino-board-abnahme-c71c2de7/`. Die Vergleichsbilder mit den Daten des Entwurfs erzeugt `board-draft-pictures.spec.ts` von dort (nicht Teil von main, Lauf über `e2e.yml` von einem kurzlebigen Branch).
 - Offen: Linos Ja zu den Punkten „bewusst anders“; Server-Deploy.
 
+## 25.12.2026: Zeitleiste lesen in der PWA (Karte `3FA84340`, f-280a3157, PR #354, Branch `brain/3fa84340-1225`; kein Deploy, kein TestFlight)
+
+- Neuer Bereich „Zeitleiste“ (`/timeline`): Desktop-Diagramm, Handy-Liste auf einer Zeitachse, Detail mit −/+ je Tag für Beginn und Fälligkeit; Daten aus Schritt 7, keine Backend-Änderung.
+- Code: `web/src/lib/timeline.ts`, `web/src/lib/components/timeline/`; Tests: `web/tests/timeline.test.ts`, `web/e2e/timeline.spec.ts` (läuft in Actions, `e2e.yml` mit `web=branch`).
+- Offen (spätere Schritte): Ziehen, Verbinden, Tastatur, Rückgängig, Nachfolger mitschieben, gespeicherte Ansichten; Einzelheiten in `docs/ENTSCHEIDUNGEN.md`. Die SwiftUI-App bekommt die Zeitleiste nach der PWA.
+
 ## 24.12.2026: Profilbild statt Kürzel (Karte `B03E21B4`, f-8076294d; Branch `brain/profile-picture-b03e21b4`, kein Deploy)
 
 - Server, PWA und MCP (Handbuch 1.107.0); API-Vertrag für die iPhone-App in `docs/PROFILBILD-API.md`.
@@ -16,7 +22,7 @@
 
 ## 25.12.2026: Verbindungen mit Unterprojekten (Karte `BBD9F607`, f-e0fe1901; Branch `brain/oauth-subprojects-bbd9f607-1225`, kein Deploy)
 
-- Haken „mit Unterprojekten“ auf der Zustimmungsseite, unter „Verbundene Apps“ und in `set_connection_projects`; spätere Unterprojekte gehören dazu, abgewählte nie (ADR 0055, Handbuch 1.109.0, Migration `AddSelectionSubtrees`).
+- Haken „mit Unterprojekten“ auf der Zustimmungsseite, unter „Verbundene Apps“ und in `set_connection_projects`; spätere Unterprojekte gehören dazu, abgewählte nie (ADR 0056, Handbuch 1.112.0, Migration `AddSelectionSubtrees`).
 - Ein Satz vor „Erlauben“ sagt, was gilt. „Alle meine“ zählt verwaltete Teamprojekte mit; Server-Verwaltung wird nur Server-Admins angeboten.
 - Nicht freigegebenes Projekt: Assistenten bekommen `project_not_released` statt `not_found`, wenn die Person es lesen kann.
 - **Der Swift-Teil ist noch nie übersetzt oder getestet** (25.12., kein Bau-Platz am Mac). Belegt sind nur die PWA-Tests (`web/tests/connectionSubprojects.test.ts`, volle vitest-Suite, `npm run check`).
@@ -30,7 +36,15 @@
 ## 25.12.2026: Papierkorb für Karten (Karte `837D3736`, f-92e0f662; Branch `brain/card-trash-837d3736-1225`, kein Deploy)
 
 - Server, PWA-Seite „Papierkorb“, MCP `list_trash`/`restore_task` ([ADR 0054](adr/0054-papierkorb-fuer-karten.md)). Tests: `Tests/TodoKitTests/TrashTests.swift`, `web/tests/trash.test.ts`, `web/e2e/trash.spec.ts`.
-- Offen: Papierkorb in der Apple-App; die übrigen Sichtbarkeitsregeln der Karte.
+- Offen: Papierkorb in der Apple-App.
+
+## 25.12.2026: Mehr sehen ab „Lesen“ (Karte `837D3736`, f-28a92c53; Branch `brain/visibility-837d3736-1226`, kein Deploy)
+
+- Läufe, Pipeline, „Wer hat Zugriff“ ab „Lesen“; Rückfragen und Reviews aus Läufen nach Projektrolle; Deploy-Ziel für Verbindungen ([ADR 0055](adr/0055-sichtbarkeit-ab-lesen.md), Handbuch 1.110.0).
+- Nach der Abnahme (26.12.2026): Antwortmöglichkeiten von Läufen verdeckt, unabhängig gegengelesen, Ladefehler an Karte und im Teilen-Fenster sichtbar, ohne passende Rolle Text statt Knöpfe. Migration `MaskRunnerTextsOnCards` bereinigt ältere Karten beim nächsten Start.
+- Tests: `VisibilityOpeningsTests`, `DeployTargetTests`, `web/e2e/visibility.spec.ts` (CI, mit Bildern; Rollen Lesen, Kommentieren, Bearbeiten und die Zustände leer, ladend, Fehler).
+- Offen: Rückfragen und Reviews ohne benannte Person zählen auch bei Lesenden unter „Für dich“ (älteres Verhalten).
+- Offen: Die Apple-App blendet das Übergeben von Fragen und Reviews aus Läufen noch aus und zeigt „Wer hat Zugriff“ nicht ab „Lesen“ (nicht geprüft, dort nichts geändert).
 
 ## 24.12.2026: Deploy-Vergleich nach Ordnern (Karte `95F4A4B2`, f-f0875139; Branch `brain/deploy-folders-95f4a4b2`, kein Deploy)
 
@@ -38,6 +52,14 @@
 - Nachweis: `DeployUploadTests` (>500 Dateien löschen und zurück, Abbruch zwischen Durchgängen), `web/tests/deploy-folders.test.ts`, CI-Job „Deploy folders“ (`scripts/deploy-folders-e2e.sh`, echter SFTP-Server, Bilder neben dem Entwurf).
 - Nachbesserung nach Abnahme (Branch `brain/deploy-folders-fix-95f4a4b2`): kein Regler bei gemischtem Ordner, keine wirkungslosen Tasten, Startzustand und Handyzeilen wie im Entwurf, FTPS-Test `testFTPSRemovesOnlyEmptyFolders` (`scripts/test-deploy-servers.sh`).
 - Offen: Aufnahme ins nächste Release; Server-Deploy bei Lino.
+
+## 25.12.2026: HIG-Blocker und hohe Punkte (Karte `17A4E197`, f-75d3aafc; PR #356 und todo-apple #190, kein Deploy, kein TestFlight)
+
+- Umgesetzt: Titel im Graph am Tablet; gestapelte Umschalter, Karten-Kopf, Kartentitel und Profil bei 200 % Schrift; kein Ersatzwert und kein Leer-Text beim Laden/Fehler (Karte, Teams, Pipeline); Kosten mit nächstem Schritt. iPhone (#190, Entwurf): harte Unterkante unter der Sprechtaste.
+- Nach der Abnahme nachgebessert: Umschalter wachsen mit der Schrift, Aufgaben-Reiter brechen um, weitere Ansichten passen bei 200 %, Ladefehler nur einmal gemeldet, Platzhalter beim Laden der Karte, Pipeline ohne Leer-Text beim Laden.
+- Geprüft: svelte-check 0 Fehler, vitest 2587/2587. `web/e2e/hig-blockers.spec.ts` (15 Ansichten bei 200 %) mit `costs`, `card-open-requests`, `list-polish` grün (Lauf 51787214365, Bilder hell und dunkel). Der Zeittest `attentionProjects.test.ts` fiel zweimal einmalig um und lief einzeln grün.
+- iPhone: #190 bleibt Entwurf; die UI-Läufe haben Fehler, die schon vor der Änderung da waren. `BarReadabilityUITests` belegt nur die Erreichbarkeit, die harte Unterkante zeigen die Vorher/Nachher-Bilder.
+- Offen: Prüfung am echten Handy; #190 und TestFlight; Frage zu echtem Kontolöschen (heute nur Sperren und Anonymisieren).
 
 ## 25.12.2026: Punkte-Anzeige baut sich nicht mehr bei jeder Aktualisierung auf (Karte `7BFF59C3`, f-b98a6367, Branch `brain/dot-replay-7bff59c3-1225`; nur PWA, kein Deploy, kein TestFlight)
 
@@ -49,6 +71,20 @@
 - Nachbesserung nach der Abnahme (zweiter PR): In der Frage-Ansicht bleibt die beantwortete Frage an ihrem Platz unter dem Titel (Test lokal erst rot, 482 px Sprung); `card-detail-latency.spec.ts` sucht offene Fragen am neuen Ort.
 - Offene Frage unter dem Titel mit gelbem Rahmen, „Niedrig“ grau. Entscheidung in `ENTSCHEIDUNGEN.md`.
 - Prüfungen: `priorityTag.test.ts` erst rot, dann grün; Vitest 2524/2524; neues `e2e/card-question-first.spec.ts` (5/5), `card-detail`, `card-window-acceptance`, `for-you` grün (Lauf 51521966913). `card-question-first.test.ts` rot gegen den Quellstand von `main`; der Browser-Spec lief lokal nicht rot (Warteschlange).
+
+## 25.12.2026: Deploy-Nacharbeiten (Karte `D091535A`, f-d39b52e5; Branch `brain/deploy-followups-d091535a-1225`, kein Deploy, kein TestFlight)
+
+- Lesende sehen im Deploy-Reiter den gesperrten Knopf „Deploy starten“ mit Begründung und wem das Projekt gehört (gleiche Regel wie 5FB995A1; bei Konflikt mit PR #362 den gesperrten Knopf behalten, den Satz von dort übernehmen).
+- `test_deploy_target` verlangt `projects:write`. Die wirkungslose Einstellung „Interne Deploy-Ziele“ ist entfernt. Verträge: `deploy.yaml` 1.28.0, `oauth-mcp.yaml` 1.51.0, Handbuch 1.111.0.
+- Kein TestFlight: keine Änderung an der Apple-App. Nächster Schritt: CI des Pull Requests, dann Merge.
+
+## 25.12.2026: Agenten starten als Projektrecht (Karte `4F2C1AE5`, f-5da07781; Branch `brain/agent-start-right-4f2c1ae5-1225`, kein Deploy)
+
+- Eigentümer legt unter „Teilen“ fest, wer Agenten starten darf: nur Eigentümer (Standard), ab Verwalten, ab Bearbeiten. REST `PUT /v1/projects/{id}/agent-start`, MCP `set_agent_start_right`.
+- Ohne Recht ist der Startknopf gesperrt und nennt, wer es ändern kann; REST und MCP lehnen mit demselben Satz ab.
+- Recht gilt nur für eigene Läufe. Neue Spalte `sharing_projects.agent_start` (leer = nur Eigentümer).
+- Tests: `AgentStartRightTests`, `web/tests/agentStart.test.ts`, `web/e2e/agent-start-right.spec.ts` (zwei Personen, MariaDB, eigener CI-Job mit Bildern).
+- Offen: Apple-Apps kennen die Einstellung noch nicht.
 
 ## 24.12.2026: Zugriffsgrenzen (Karte `DD631E39`, Branch `brain/f-d95cca2f-hardening`, PR 348)
 

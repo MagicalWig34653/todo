@@ -117,6 +117,8 @@ public func configureMigrations(_ app: Application) {
     // Before label backfills: the model now selects the optional color field.
     app.migrations.add(AddDiscoveryLabelColor())
     app.migrations.add(CreateSharingSchema())
+    // Before anything later that reads sharing_projects through the model (it now selects agent_start).
+    app.migrations.add(AddAgentStartRule())
     app.migrations.add(CreateAgentSchema())
     configureAttachments(app)
     configureMaintenance(app)

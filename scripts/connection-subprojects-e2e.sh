@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Browser -> consent page -> token -> MCP on MariaDB: a connection with sub-projects (card BBD9F607, ADR 0055). Invented data only.
+# Browser -> consent page -> token -> MCP on MariaDB: a connection with sub-projects (card BBD9F607, ADR 0056). Invented data only.
 # Database: set DB_HOST/DB_PORT/DB_NAME/DB_USER/DB_PASSWORD (empty database) or a disposable container is started.
 # Needs a built App and Playwright's Chromium. Pictures: E2E_SHOT_DIR=<dir>.
 set -euo pipefail

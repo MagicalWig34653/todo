@@ -108,13 +108,14 @@ struct MCPController: RouteCollection {
                 let text = String(decoding: try JSONEncoder().encode(JSONValue.object(answer)), as: UTF8.self)
                 result = .object(["content": .array([.object(["type": .string("text"), "text": .string(text)])]), "isError": .bool(true)])
             } catch {
-                // ADR 0028 and 0054: a denied project/task the person can read is noted for them, and the agent learns that only this
+                // ADR 0028 and 0056: a denied project/task the person can read is noted for them, and the agent learns that only this
                 // connection lacks it. Everything else, and everything for a run token, stays `not_found`.
                 var released: Bool?
                 if let abort = error as? any AbortError, abort.status == .notFound || (abort.status == .forbidden && abort.reason != "insufficient_scope") {
                     released = await ConnectionService.noteDenied(arguments: body["params"]["arguments"], grant: grant, user: user, db: req.db)
                 }
-                var message = (error as? any AbortError).map { $0.status == .notFound ? "not_found" : $0.reason } ?? "invalid_arguments"
+                var message = (error as? ExplainedRefusal).map { "\($0.reason): \($0.sentence)" }
+                    ?? (error as? any AbortError).map { $0.status == .notFound ? "not_found" : $0.reason } ?? "invalid_arguments"
                 if let noticed = released, message == "not_found", grant.runID == nil { message = try Self.notReleased(noticeSent: noticed) }
                 result = .object(["content": .array([.object(["type": .string("text"), "text": .string(message)])]), "isError": .bool(true)])
             }
@@ -302,16 +303,20 @@ struct MCPController: RouteCollection {
             return try .encoded(dto)
         case "get_progress":
             let task = try await task(uuid(a["taskID"]), user: user, grant: grant, db: db)
-            // Agent jobs are visible to the project owner only, exactly like GET /v1/agents/jobs/:id.
-            _ = try await ProjectAccess(user: user, db: db).startAgent(in: task.projectID)
+            // Runs are visible from the read role on, exactly like GET /v1/agents/jobs/:id. The session on the Mac is of use
+            // only to whoever controls the run: the person who started it and the project owner.
+            let access = ProjectAccess(user: user, db: db)
+            let mayStart = try await PipelineExecution.canStart(user, projectID: task.projectID, on: db)
+            let ownsAll = try await access.ownsProject(access.project(task.projectID))
             let taskID = try task.requireID()
             var jobs: [JSONValue] = []
             for job in try await AgentJob.query(on: db).filter(\.$taskID == taskID).filter(\.$projectID == task.projectID).sort(\.$id).all() {
+                let controls = mayStart && (ownsAll || job.requestedBy == user.id)
                 var runs: [AgentRunDTO] = []
                 for run in try await AgentRun.query(on: db).filter(\.$jobID == job.requireID()).sort(\.$id).all() {
                     runs.append(try await AgentRunDTO(run, job: job, on: db))
                 }
-                jobs.append(.object(["job": try .encoded(AgentJobDTO(job)), "runs": try .encoded(runs.map { RunProgress($0) })]))
+                jobs.append(.object(["job": try .encoded(AgentJobDTO(job).forReaders()), "runs": try .encoded(runs.map { RunProgress($0, withSession: controls) })]))
             }
             return .array(jobs)
         case "list_attachments":
@@ -390,6 +395,13 @@ struct MCPController: RouteCollection {
 
 /// Run view for MCP: lease state and the persisted checkpoint, without repeating the job.
 private struct RunProgress: Content {
-    let id: UUID; let generation: Int; let leaseUntil: Date; let endedAt: Date?; let checkpoint: AgentCheckpointInput?
-    init(_ r: AgentRunDTO) { id = r.id; generation = r.generation; leaseUntil = r.leaseUntil; endedAt = r.endedAt; checkpoint = r.checkpoint }
+    struct Checkpoint: Content { let contextRevision: Int; let sessionReference: String?; let nextStep: String }
+    let id: UUID; let generation: Int; let leaseUntil: Date; let endedAt: Date?; let checkpoint: Checkpoint?
+    init(_ r: AgentRunDTO, withSession: Bool) {
+        id = r.id; generation = r.generation; leaseUntil = r.leaseUntil; endedAt = r.endedAt
+        checkpoint = r.checkpoint.map {
+            Checkpoint(contextRevision: $0.contextRevision, sessionReference: withSession ? $0.sessionReference : nil,
+                       nextStep: SecretFilter.redactLong($0.nextStep))
+        }
+    }
 }

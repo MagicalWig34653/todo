@@ -114,9 +114,9 @@ final class ConnectionTests: XCTestCase {
             let g0 = try await OAuthGrant.find(gid, on: db); let g = try XCTUnwrap(g0); g.explicitProjects.append(pid); try await g.save(on: db)
             let mgrToken = AuthSupport.randomToken()
             try await UserSession(userID: mgr.requireID(), tokenHash: AuthSupport.hash(mgrToken), expiresAt: Date().addingTimeInterval(3600)).save(on: db)
-            // The owner only reads: no manage, so no list for them.
-            let denied = try await f.test.json(.GET, "/v1/projects/\(pid)/connections", token: f.session).status
-            XCTAssertTrue([HTTPStatus.forbidden, .notFound].contains(denied), "\(denied)")
+            // A reader sees the list (ADR 0055); their own connection in full.
+            let read = try await f.test.json(.GET, "/v1/projects/\(pid)/connections", token: f.session)
+            XCTAssertEqual(read.list?.first?["isOwn"] as? Bool, true, "\(read.status)")
             // The manager sees the connection with the owner's read role and may remove, not add.
             let list = try await f.test.json(.GET, "/v1/projects/\(pid)/connections", token: mgrToken)
             XCTAssertEqual(list.list?.first?["role"] as? String, "read"); XCTAssertEqual(list.list?.first?["isOwn"] as? Bool, false)

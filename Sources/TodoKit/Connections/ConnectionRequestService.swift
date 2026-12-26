@@ -147,7 +147,7 @@ enum ConnectionRequestService {
                         quote: String?, issuer: String, db: any Database) async throws -> JSONValue {
         let userID = try user.requireID(), callerID = try caller.requireID()
         let (cleanName, scopes) = try shape(name: rawName, scopes: rawScopes, adds: adds)
-        // Server administration is only offered to administrators (ADR 0055).
+        // Server administration is only offered to administrators (ADR 0056).
         guard user.isAdmin || !scopes.contains(where: { $0.hasPrefix("admin:") }) else { throw Abort(.badRequest, reason: "invalid_scope") }
         if grantID == nil, cleanName == nil { throw Abort(.badRequest, reason: "invalid_name") }
         if grantID == callerID { throw Abort(.forbidden, reason: "cannot_change_own_connection") }

@@ -107,7 +107,7 @@ enum ConfirmableActions {
             try await access.validatePrincipal(type: ownerType, id: ownerID)
             if ownerType == "team" { _ = try await access.requireTeam(ownerID, admin: true) }
             let policy = try await ProjectSharing.query(on: db).filter(\.$projectID == projectID).first() ?? ProjectSharing(project: project)
-            policy.ownerType = ownerType; policy.ownerID = ownerID
+            policy.setOwner(type: ownerType, id: ownerID)
             try await policy.save(on: db)
             try await AgentService.revokeRunnerAccess(projectID: projectID, on: db)
             project.version += 1

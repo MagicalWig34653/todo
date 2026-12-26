@@ -120,7 +120,8 @@ final class DeployTargetTests: XCTestCase {
             let names = ((tools.body?["result"] as? Obj)?["tools"] as? [Obj] ?? []).compactMap { $0["name"] as? String }
             XCTAssertTrue(names.contains("list_deploy_targets"))
             XCTAssertTrue(names.contains("compare_deploy_target"))
-            XCTAssertTrue(names.contains("test_deploy_target"))
+            // The default token may only read, so the connection test is not offered to it.
+            XCTAssertFalse(names.contains("test_deploy_target"))
             XCTAssertFalse(names.contains { $0.contains("deploy") && ($0.hasPrefix("create") || $0.hasPrefix("update") || $0.hasPrefix("delete")) })
 
             func rejected(_ body: Obj, _ reason: String, line: UInt = #line) async throws {
@@ -330,7 +331,7 @@ final class DeployTargetTests: XCTestCase {
         }
     }
 
-    func testMCPAgentSeesOnlyIdsAndResultsNeverSecretsOrHost() async throws {
+    func testMCPAgentSeesTheTargetLikeItsPersonButNeverSecrets() async throws {
         try await fixture { f in
             let made = try await f.created()
             let id = try XCTUnwrap(made["id"] as? String)
@@ -343,10 +344,12 @@ final class DeployTargetTests: XCTestCase {
             XCTAssertFalse(list.isError, list.text)
             let targets = try XCTUnwrap(list.json?["targets"] as? [Obj])
             XCTAssertEqual(targets.count, 1)
-            XCTAssertEqual(Set(targets[0].keys), ["id", "name", "stage", "protocol", "hostKeyConfirmed", "healthCheckCount"])
+            XCTAssertEqual(Set(targets[0].keys), ["id", "name", "stage", "protocol", "host", "port", "basePath", "username", "hostKeyConfirmed", "healthCheckCount"])
+            for key in ["host", "port", "basePath", "username"] { XCTAssertEqual(targets[0][key] as? AnyHashable, made[key] as? AnyHashable, key) }
             XCTAssertEqual(targets[0]["healthCheckCount"] as? Int, 0)
 
-            let test = try await f.mcp(token, "test_deploy_target", ["targetID": id])
+            let writing = try await f.o.tokens(scope: CommandCenterTests.scopes + " projects:write").access
+            let test = try await f.mcp(writing, "test_deploy_target", ["targetID": id])
             XCTAssertFalse(test.isError, test.text)
             XCTAssertEqual(test.json?["ok"] as? Bool, true)
 
@@ -359,8 +362,13 @@ final class DeployTargetTests: XCTestCase {
 
             for text in [list.text, test.text, compare.text] {
                 XCTAssertFalse(text.contains(Self.password))
-                XCTAssertFalse(text.contains("test.example.com"), "agents do not see the host: \(text)")
-                XCTAssertFalse(text.contains("deploy\""), "agents do not see the user name: \(text)")
+            }
+            // A target with a key: neither the key nor its passphrase, and not how it signs in.
+            _ = try await f.created(["name": "Key", "password": NSNull(), "privateKey": Self.privateKey])
+            let withKey = try await f.mcp(token, "list_deploy_targets", ["projectID": f.projectID])
+            XCTAssertEqual((withKey.json?["targets"] as? [Obj])?.count, 2)
+            for word in [Self.password, "KEY-geheim-b2e1", "PRIVATE KEY", "authMethod", "passphrase"] {
+                XCTAssertFalse(withKey.text.contains(word), word)
             }
 
             // A target of a project outside the grant is invisible to the agent.
@@ -368,11 +376,28 @@ final class DeployTargetTests: XCTestCase {
                 ["name": "Fremd", "stage": "prod", "protocol": "sftp", "host": "prod.example.com", "basePath": "", "username": "u", "password": "p"], token: f.session)
             XCTAssertEqual(foreign.status, .created)
             let foreignID = try XCTUnwrap(foreign.body?["id"] as? String)
-            let hidden = try await f.mcp(token, "test_deploy_target", ["targetID": foreignID])
+            let hidden = try await f.mcp(writing, "test_deploy_target", ["targetID": foreignID])
             XCTAssertTrue(hidden.isError)
             let hiddenList = try await f.mcp(token, "list_deploy_targets", ["projectID": f.o.other.id!.uuidString])
             XCTAssertTrue(hiddenList.isError)
             XCTAssertFalse(f.capture.lines.joined(separator: "\n").contains(Self.password))
+        }
+    }
+
+    /// Card D091535A: the connection test writes a probe file on the server, so an agent needs a write scope for it.
+    func testAgentConnectionTestNeedsAWriteScope() async throws {
+        try await fixture { f in
+            let made = try await f.created()
+            let id = try XCTUnwrap(made["id"] as? String)
+            let reading = try await f.o.tokens(scope: "projects:read tasks:read").access
+            let refused = try await f.o.rpc("tools/call", ["name": "test_deploy_target", "arguments": ["targetID": id]], access: reading)
+            XCTAssertEqual((refused.body?["result"] as? Obj)?["isError"] as? Bool ?? (refused.status == .forbidden), true, "\(refused.body ?? [:])")
+            XCTAssertTrue("\(refused.body ?? [:])".contains("insufficient_scope"), "\(refused.body ?? [:])")
+            XCTAssertTrue(f.transport.scannedHosts.isEmpty && f.transport.connections.isEmpty, "the server is not contacted")
+            let listed = try await f.o.rpc("tools/list", access: reading)
+            let names = ((listed.body?["result"] as? Obj)?["tools"] as? [Obj] ?? []).compactMap { $0["name"] as? String }
+            XCTAssertFalse(names.contains("test_deploy_target"))
+            XCTAssertTrue(names.contains("compare_deploy_target"), "reading tools stay")
         }
     }
 

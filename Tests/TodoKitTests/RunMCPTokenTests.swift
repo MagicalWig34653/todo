@@ -139,13 +139,13 @@ final class RunMCPTokenTests: XCTestCase {
         "list_comments", "list_connections", "list_decisions", "list_deletion_requests", "list_dependencies",
         "list_deploy_targets", "list_favorites", "list_for_me", "list_milestones", "list_open_questions", "list_pending_reviews",
         "list_plan_keys", "list_planned_tasks", "list_progress_notes", "list_project_comments", "list_projects",
-        "list_repository_bindings", "list_reviews", "list_schedule", "list_tasks", "mark_attachment_superseded",
+        "list_repository_bindings", "list_reviews", "list_schedule", "list_tasks", "list_trash", "mark_attachment_superseded",
         "move_task_to_column", "post_progress", "pull_server_changes", "react_to_comment", "read_attachment", "record_decision",
         "record_sync", "register_build", "release_task", "remove_dependency", "rename_column", "reorder_tasks",
-        "report_session_event", "report_session_status", "report_session_step", "request_review", "retry_pipeline_step",
+        "report_session_event", "report_session_status", "report_session_step", "request_review", "restore_task", "retry_pipeline_step",
         "review_decision", "search_tasks", "set_agent_brief", "set_assignee", "set_criterion", "set_dependencies",
         "set_pipeline_step", "set_task_labels", "set_task_plan", "set_task_structure", "start_agent_job",
-        "start_pipeline_execution", "stop_agent_job", "test_deploy_target", "unassign_milestone", "unbind_repository",
+        "start_pipeline_execution", "stop_agent_job", "unassign_milestone", "unbind_repository",
         "update_column", "update_comment", "update_criterion", "update_milestone", "update_project_comment", "update_task",
         "update_task_planning", "wait_for_events", "withdraw_action_request", "withdraw_review"
     ]
