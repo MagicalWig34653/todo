@@ -509,3 +509,80 @@ jobs:
       - run: npm test
       # Playwright E2E runs in its own workflow (.github/workflows/e2e.yml) against the image "Docker publish" builds from the same
       # commit; it needs a backend with a fresh database per spec (scripts/e2e-ci.sh), which this job does not have.
+
+  # TEMPORARY (card 5FB995A1, acceptance finding B2): the lock sentences in a real browser against this branch's server
+  # on MariaDB, with pictures. Removed again in the next commit.
+  denial-sentences-mariadb:
+    name: Lock sentences on MariaDB (temporary)
+    needs: backend-build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: read
+    container: mirror.gcr.io/library/swift:6.2-noble
+    services:
+      mariadb:
+        image: mirror.gcr.io/library/mariadb:11.4
+        env:
+          MARIADB_DATABASE: todo
+          MARIADB_USER: todo
+          MARIADB_PASSWORD: ci-only
+          MARIADB_ROOT_PASSWORD: ci-only-root
+        options: --health-cmd "healthcheck.sh --connect --innodb_initialized" --health-interval 5s --health-retries 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Fetch security updates from archive.ubuntu.com
+        run: sed -i 's|//security.ubuntu.com/|//archive.ubuntu.com/|g' /etc/apt/sources.list.d/ubuntu.sources
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: backend-build
+          path: ${{ runner.temp }}
+      - name: Unpack the built binaries
+        run: mkdir -p .build/debug && tar -xzf "$RUNNER_TEMP/backend-build.tar.gz" -C .build/debug
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      - name: Web app and browser
+        run: |
+          apt-get update -qq && apt-get install -y -qq curl
+          cd web && npm ci --no-audit --no-fund && npm run build && npx playwright install --with-deps chromium
+      - name: Lock sentences in the browser
+        env:
+          DATABASE_DRIVER: mariadb
+          DB_HOST: mariadb
+          DB_PORT: "3306"
+          DB_NAME: todo
+          DB_USER: todo
+          DB_PASSWORD: ci-only
+          DB_TLS: disable
+          RP_ID: localhost
+          RP_NAME: Todolino
+          RP_ORIGIN: http://localhost:25193
+          OAUTH_ISSUER: http://localhost:25193
+          BOOTSTRAP_TOKEN: dev-bootstrap-only
+        run: |
+          export WEB_ROOT="$PWD/web/build" SETTINGS_ENCRYPTION_KEY="$(head -c 32 /dev/urandom | base64)" SHOTS="$RUNNER_TEMP/lock-shots"
+          mkdir -p "$SHOTS"
+          apt-get install -y -qq mariadb-client >/dev/null
+          failed=
+          # Every test on a fresh database, so one run shows every failure and the last test sees the same data.
+          for t in 'project page' 'card: the lock' 'review and question' 'list and menus' 'plan, brief' 'team, calendar' 'agents and inherited' 'sharing: who' 'refused action'; do
+            mariadb -h mariadb -uroot -pci-only-root --ssl=0 -e 'DROP DATABASE todo; CREATE DATABASE todo'
+            .build/debug/App migrate --yes >/dev/null
+            .build/debug/App serve --hostname 127.0.0.1 --port 25193 > "$RUNNER_TEMP/backend.log" 2>&1 &
+            server=$!
+            for _ in $(seq 1 60); do curl -fs http://127.0.0.1:25193/health/ready >/dev/null && break; sleep 1; done
+            (cd web && E2E_GREP="$t" E2E_BASE_URL=http://localhost:25193 npx playwright test e2e/denial-sentences.spec.ts --project=chromium --reporter=line) || { failed="$failed [$t]"; tail -5 "$RUNNER_TEMP/backend.log"; }
+            cp -R web/test-results "$SHOTS/results-${t%% *}" 2>/dev/null || true
+            kill $server; wait $server || true
+          done
+          [ -z "$failed" ] || { echo "failed:$failed"; exit 1; }
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: lock-sentence-pictures
+          path: |
+            ${{ runner.temp }}/lock-shots
+            web/test-results
+          if-no-files-found: ignore
+          retention-days: 3
