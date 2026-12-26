@@ -152,7 +152,7 @@ final class FeedTests: XCTestCase {
         let w = try await world()
         let tid = try w.task.requireID()
         let now = Date()
-        // Non-blocking question first created, blocking one later: blocking sorts first.
+        // Created in this order; the list is newest first.
         let soft = TaskQuestion(); soft.taskID = tid; soft.askedByType = .integration; soft.askedByID = UUID(); soft.prompt = "soft"; soft.options = ["A", "B"]
         soft.blocking = false; soft.state = "open"; soft.version = 1
         try await soft.save(on: w.db)
@@ -176,15 +176,15 @@ final class FeedTests: XCTestCase {
 
         var r = try await feed(w)
         let items = try XCTUnwrap(r.body?["needsYou"] as? [[String: Any]])
-        XCTAssertEqual(items.compactMap { $0["kind"] as? String }, ["question", "question", "review", "blocked", "overdue", "due"])
-        XCTAssertEqual(items.compactMap { $0["title"] as? String }.prefix(2), ["hard", "soft"])
+        XCTAssertEqual(items.compactMap { $0["kind"] as? String }, ["review", "question", "question", "blocked", "overdue", "due"])
+        XCTAssertEqual(items.compactMap { $0["title"] as? String }.prefix(3), ["please review", "hard", "soft"])
         XCTAssertEqual(r.body?["needsYouTotal"] as? Int, 6)
-        let softItem = items[1]
+        let softItem = items[2]
         let actions = try XCTUnwrap(softItem["actions"] as? [[String: Any]])
         XCTAssertEqual(actions.compactMap { $0["label"] as? String }, ["A", "B"])
-        XCTAssertEqual((items[0]["actions"] as? [[String: Any]])?.first?["requiresInput"] as? Bool, true)
+        XCTAssertEqual((items[1]["actions"] as? [[String: Any]])?.first?["requiresInput"] as? Bool, true)
         XCTAssertEqual(items[3]["detail"] as? String, "waiting for key")
-        let reviewActions = try XCTUnwrap(items[2]["actions"] as? [[String: Any]])
+        let reviewActions = try XCTUnwrap(items[0]["actions"] as? [[String: Any]])
         XCTAssertEqual(reviewActions.compactMap { $0["key"] as? String }, ["accept", "request_changes"])
 
         // The returned action works unchanged against the existing endpoint.
@@ -195,7 +195,7 @@ final class FeedTests: XCTestCase {
         let done = try await w.f.test.json(.PATCH, try XCTUnwrap(complete["path"] as? String), try XCTUnwrap(complete["body"] as? [String: Any]), token: w.f.session)
         XCTAssertEqual(done.status, .ok)
         r = try await feed(w)
-        XCTAssertEqual((r.body?["needsYou"] as? [[String: Any]])?.compactMap { $0["kind"] as? String }, ["question", "review", "blocked", "due"])
+        XCTAssertEqual((r.body?["needsYou"] as? [[String: Any]])?.compactMap { $0["kind"] as? String }, ["review", "question", "blocked", "due"])
 
         // Cap at 10, total stays honest.
         for i in 0..<12 {
