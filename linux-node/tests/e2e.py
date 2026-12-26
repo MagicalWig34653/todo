@@ -116,9 +116,8 @@ def main():
               "memory beyond the limit: the job is ended")
         check(out("systemctl", "is-active", "todolino-node").strip() == "active", "the program survived it")
 
-        start = time.time()
         body = result(state, job(state, "linux-node/tests/stress-hang", seconds=30))
-        check(body["outcome"] == "timedOut" and time.time() - start < 120, f"time limit: ended after {body['seconds']} s")
+        check(body["outcome"] == "timedOut" and body["seconds"] <= 45, f"time limit of 30 s: ended after {body['seconds']} s")
 
         bad = job(state, "", kind="shell")
         check(result(state, bad)["outcome"] == "rejected", "a kind that is not fixed is rejected")

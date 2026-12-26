@@ -235,7 +235,7 @@ class JobTests(unittest.TestCase):
         text = " ".join(argv)
         for part in ("--slice=todolino.slice", "User=todolino-job", "NoNewPrivileges=yes", "RootDirectory=/var/lib/todolino-node/work/jobs/",
                      "CapabilityBoundingSet=", "PrivateDevices=yes", "ProtectProc=invisible", "ProtectKernelTunables=yes",
-                     "RestrictNamespaces=yes", "RuntimeMaxSec=60", f"MemoryMax={2 * GIB}", "KillMode=control-group",
+                     "RestrictNamespaces=yes", "RuntimeMaxSec=60", "TimeoutStopSec=5", f"MemoryMax={2 * GIB}", "KillMode=control-group",
                      "IPAddressDeny=", "192.168.0.0/24", "127.0.0.0/8", "10.0.0.0/8", "fe80::/10"):
             self.assertIn(part, text)
         for host_path in ("/home", "/root", "/etc/todolino-node", "/run/docker.sock", "/var/lib/todolino-node/config"):
