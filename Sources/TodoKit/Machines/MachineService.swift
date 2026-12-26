@@ -222,7 +222,7 @@ struct MachineService: Sendable {
                                               "slotsUsed", "slotsTotal", "capabilities", "note"]
 
     static func machineKey(_ value: JSONValue?) throws -> String {
-        guard case .string(let s)? = value, s.range(of: #"^[a-z0-9][a-z0-9-]{0,39}$"#, options: .regularExpression) != nil else { throw invalid }
+        guard case .string(let s)? = value, s.range(of: #"^[a-z0-9][a-z0-9-]{0,39}\z"#, options: .regularExpression) != nil else { throw invalid }
         return s
     }
 
