@@ -7,7 +7,7 @@
 	import { useSeatsData } from '#lib/seatsData.svelte.js';
 	import { instantSlot } from '#lib/seatsQueue.js';
 	import { idleWithWorkText } from '#lib/seatsSituation.js';
-	import { groupSeats, isStale, lastReportText, seatCounts, seatsLayout, seatsView, sharedIntroText, summaryText, withInstant } from '#lib/seats.js';
+	import { countedSeats, groupSeats, isStale, lastReportText, seatCounts, seatsLayout, seatsView, sharedIntroText, summaryText, withInstant } from '#lib/seats.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import SeatsHeader from './SeatsHeader.svelte';
 	import SeatGroups from './SeatGroups.svelte';
@@ -31,8 +31,8 @@
 	const setAssignment = (instant: SeatInstant | null) => seats.update({ instant });
 	const ownSeats = $derived(snapshot ? withInstant(snapshot.seats, assignment) : []);
 	const groups = $derived(groupSeats(ownSeats));
-	// The free count is about the counted seats only; the instant seat shows its state on its own tile (card 811C8548).
-	const counts = $derived(seatCounts((snapshot?.seats ?? []).filter((s) => s.kind !== 'instant'), snapshot?.header));
+	// The instant seat shows its state on its own tile.
+	const counts = $derived(seatCounts(countedSeats(snapshot?.seats ?? []), snapshot?.header));
 	const idle = $derived(idleWithWorkText(snapshot?.header));
 	const byHand = $derived({ assignment, onchange: setAssignment, offer: !snapshot || !instantSlot(snapshot).starting });
 </script>
@@ -65,7 +65,7 @@
 
 	{#if seats.loading && !seats.data}
 		<!-- Shape of the content: seat tiles, then the quota box. -->
-		<LoadingPlaceholder label={t('seats.loading')} testid="seats-loading" blocks={['col-span-2 h-28', 'col-span-2 h-28', 'h-16', 'h-16', 'h-16', 'h-16']} />
+		<LoadingPlaceholder label={t('seats.loading')} testid="seats-loading" blocks={['col-span-2 h-5', 'col-span-2 h-28', 'col-span-2 h-28', 'h-16', 'h-16', 'h-16', 'h-16']} />
 	{:else if !seats.data}
 		<LoadFailed text={t('seats.error')} onretry={() => seats.load()} testid="seats-error" />
 	{:else}

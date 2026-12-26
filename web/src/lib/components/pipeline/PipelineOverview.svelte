@@ -14,7 +14,7 @@
 	} from '#lib/pipelineOverview.js';
 	import { isReported, stackLevel, stationJam, versionCards } from '#lib/pipelineRight.js';
 	import { clockTime } from '#lib/clockTime.js';
-	import { isStale, seatCounts, seatName, sinceText } from '#lib/seats.js';
+	import { countedSeats, isStale, seatCounts, seatName, sinceText } from '#lib/seats.js';
 	import { ordersView, reviewWait, waitingForInfo, waitsForMe } from '#lib/seatsSituation.js';
 	import { useSeatsData } from '#lib/seatsData.svelte.js';
 	import { ui } from '#lib/ui.svelte.js';
@@ -70,7 +70,7 @@
 	const scopedItems = $derived(activeProject ? items.filter((item) => projectKey(item) === activeProject) : items);
 	const releases = $derived((snapshot?.releases ?? []).filter((entry) => !activeProject || versionKey(entry) === activeProject));
 	const deployments = $derived((snapshot?.deployments ?? []).filter((entry) => !activeProject || versionKey(entry) === activeProject));
-	const reportedSeats = $derived(snapshot?.seats ?? []);
+	const reportedSeats = $derived(countedSeats(snapshot?.seats ?? []));
 	const occupancy = $derived(seatCounts(reportedSeats, snapshot?.header));
 	const totalSeats = $derived(occupancy.running + occupancy.free + occupancy.blocked);
 	const occupiedSeats = $derived(activeProject || onlyMine ? reportedSeats.filter((seat) =>
