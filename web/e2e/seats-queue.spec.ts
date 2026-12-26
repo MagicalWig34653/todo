@@ -88,7 +88,7 @@ async function publish(r: unknown) {
 
 const view = (p: Page) => p.getByTestId('seats-view').or(p.getByTestId('machines-view'));
 const stage = (id: string) => lino.getByTestId(`pipeline-stage-${id}`);
-const openReady = () => stage('ready').getByRole('button', { name: 'Bereit', exact: true }).click();
+const openReady = () => stage('ready').getByRole('button', { name: 'Wartet auf Platz', exact: true }).click();
 const closeStage = () => lino.keyboard.press('Escape');
 const ranked = (p: Page) => p.getByTestId('queue-order').getByTestId('queue-tile');
 const numbered = (p: Page, id: string) => p.locator(`[data-testid="queue-order"] [data-testid="queue-tile"][data-entry="${id}"]`);
@@ -180,7 +180,7 @@ test('the queue lists the tiles in the order the Brain hands out seats, priority
 
 	// Waiting is separate from tests and neither is presented as a jam without a verdict.
 	await closeStage();
-	await stage('waiting').getByRole('button', { name: 'Wartet', exact: true }).click();
+	await stage('waiting').getByRole('button', { name: 'Wartet auf Antwort', exact: true }).click();
 	const waiting = lino.getByTestId('queue-stuck').getByTestId('queue-tile');
 	await expect(waiting).toHaveCount(1);
 	await expect(waiting.getByTestId('queue-type')).toHaveText('Wartet auf dich');
@@ -320,7 +320,7 @@ test('on the phone Bereit opens the ranked queue with touch-sized controls', asy
 	await lino.goto('/machines');
 	await noOverflow(lino, 'phone');
 	await shot(lino, 'a-390-hell-oben');
-	const ready = stage('ready').getByRole('button', { name: 'Bereit', exact: true });
+	const ready = stage('ready').getByRole('button', { name: 'Wartet auf Platz', exact: true });
 	expect((await ready.boundingBox())!.height).toBeGreaterThanOrEqual(44);
 	await openReady();
 	await expect(lino.getByTestId('queue-slot')).toBeInViewport();

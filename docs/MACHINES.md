@@ -35,6 +35,12 @@ Die vier Standardrechner erscheinen erst, wenn das Konto Plätze oder Messwerte 
 
 Das sendende Skript im Orchestrator ist ein eigener Folgeauftrag.
 
+## Darstellung
+
+- Ein Ding, ein Wort: Was auf einen freien Platz wartet, heißt oben, in der Legende und als Station „Wartet auf Platz“; was auf eine Person wartet, „Wartet auf Antwort“.
+- Leere Ansicht: erklärt den nächsten Schritt und führt zu `/settings/agent-access#mcp` („Verbindung einrichten“).
+- Große Schrift (200 %) am Handy: Flussbild als eine Liste ohne Linien, Balken der Rechner-Karten unter Name und Wert, Zeit unter der Aufgabe. Prüfung: `web/e2e/machines.spec.ts`.
+
 ## Inventar: alte Pipeline-Übersicht → Rechner-Ansicht
 
 | Alt (`PipelineOverview.svelte`) | Neu |
@@ -46,7 +52,7 @@ Das sendende Skript im Orchestrator ist ein eigener Folgeauftrag.
 | Verweis „Jetzt“ | Kopf der Seite, gleich |
 | Zahlen unterwegs/läuft/hängt/wartet auf dich | Zahlen im Flussbild: laufen, warten, heute fertig; „hängen“ und „für dich“, sobald es welche gibt |
 | Projektfilter (Chips) | Projekt im Flussbild antippen (auch Projekte, deren Arbeit gerade auf keinem Rechner liegt); „Alle anzeigen“ |
-| Stationsdiagramm Bereit, In Arbeit, Wartet, Test, Abnahme, Einbau, Version, Im Einsatz | „Stand der Aufträge“: je Station eine Taste mit Zahl, Belegung, Stau mit Grund, „Wartet auf dich“ |
+| Stationsdiagramm Bereit (jetzt „Wartet auf Platz“), In Arbeit, Wartet (jetzt „Wartet auf Antwort“), Test, Abnahme, Einbau, Version, Im Einsatz | „Stand der Aufträge“: je Station eine Taste mit Zahl, Belegung, Stau mit Grund, „Wartet auf dich“ |
 | Stationsblatt mit Warteschlange, „Sofort starten“, Ziehen auf den Sofort-Platz, Plätzen, Prüfungen, Testläufen | dasselbe Blatt, geöffnet über die Stationstaste |
 | Veröffentlichungen, Versionen, „Läuft bei dir“ | Stationsblätter „Version“ und „Im Einsatz“ |
 | Brain-Aufträge | Aufklappbereich „Deine Aufträge ans Brain“ |
