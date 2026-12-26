@@ -63,7 +63,9 @@
 
 - Lesende sehen im Deploy-Reiter den gesperrten Knopf „Deploy starten“ mit Begründung und wem das Projekt gehört (gleiche Regel wie 5FB995A1; bei Konflikt mit PR #362 den gesperrten Knopf behalten, den Satz von dort übernehmen).
 - `test_deploy_target` verlangt `projects:write`. Die wirkungslose Einstellung „Interne Deploy-Ziele“ ist entfernt. Verträge: `deploy.yaml` 1.28.0, `oauth-mcp.yaml` 1.51.0, Handbuch 1.111.0.
-- Kein TestFlight: keine Änderung an der Apple-App. Nächster Schritt: CI des Pull Requests, dann Merge.
+- Stand 26.12.: PR 361 zusammengeführt (`1bb29e8a`), alle 13 CI-Jobs von `aadc7dc9` grün.
+- Belege: Wegwerf-Lauf 51895212371 (Test-Swarm, MariaDB) mit Neuinstallation, Lesende-Ablauf im Browser, Update mit altem Wert in Umgebung und Datenbank und Rollback; MariaDB-Tests der Deploy-Ziele 164/0 (Lauf 51813737792). Rot-Nachweis: ein Agent nur mit Leserecht durfte auf dem alten Backend (`33f97b17`) das Ziel testen.
+- Kein TestFlight: keine Änderung an der Apple-App. Offen: Server-Deploy (Lino).
 
 ## 25.12.2026: Agenten starten als Projektrecht (Karte `4F2C1AE5`, f-5da07781; Branch `brain/agent-start-right-4f2c1ae5-1225`, kein Deploy)
 
