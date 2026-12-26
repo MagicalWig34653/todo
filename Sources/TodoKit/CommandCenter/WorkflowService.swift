@@ -350,7 +350,7 @@ struct WorkflowService: Sendable {
                 _ = try await AgentService.answer(questionID: agentQuestionID, value: value, user: user, freeText: freeText, on: tx)
                 guard let fresh = try await TaskQuestion.find(questionID, on: tx) else { throw Abort(.notFound) }
                 if let authority {
-                    try await recordBrainDecision(authority, kind: "question.answered", task: readable, subjectID: questionID, note: value, actor: actor, on: tx)
+                    try await recordBrainDecision(authority, kind: "question.answered", task: readable, subjectID: questionID, note: fresh.answer ?? value, actor: actor, on: tx)
                 }
                 return try QuestionDTO(fresh)
             }
@@ -1018,14 +1018,16 @@ enum WorkflowMirror {
     static func runnerAsked(_ question: AgentQuestion, runID: UUID, on db: any Database) async throws {
         let q = TaskQuestion()
         q.taskID = question.taskID; q.askedByType = .run; q.askedByID = runID; q.askedByLabel = "Runner"
-        q.prompt = SecretFilter.redactLong(question.prompt); q.options = question.options; q.blocking = true; q.state = "open"
+        q.prompt = SecretFilter.redactLong(question.prompt); q.options = SecretFilter.redactOptions(question.options); q.blocking = true; q.state = "open"
         q.agentQuestionID = try question.requireID(); q.version = 1
         try await q.save(on: db)
     }
 
-    static func runnerAnswered(agentQuestionID: UUID, value: String, userID: UUID, on db: any Database) async throws {
+    /// `value` is what the runner gets; the card shows it masked, a choice under the same label as before.
+    static func runnerAnswered(_ question: AgentQuestion, value: String, userID: UUID, on db: any Database) async throws {
+        let agentQuestionID = try question.requireID()
         guard let q = try await TaskQuestion.query(on: db).filter(\.$agentQuestionID == agentQuestionID).first(), q.state == "open" else { return }
-        q.state = "answered"; q.answer = value; q.answeredBy = userID; q.answeredVia = "runner"; q.answeredAt = Date(); q.version += 1
+        q.state = "answered"; q.answer = SecretFilter.shown(value, in: question.options); q.answeredBy = userID; q.answeredVia = "runner"; q.answeredAt = Date(); q.version += 1
         try await q.save(on: db)
     }
 

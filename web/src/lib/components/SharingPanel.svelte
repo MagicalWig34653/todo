@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import { Select } from '#lib/components/ui/select/index.js';
 	import { api, ApiError, type AgentStartRule, type EffectiveVisibility, type OAuthGrant, type PrincipalType, type Project, type ProjectConnection, type ProjectGrant, type Role, type Team, type TeamMembership } from '#lib/api.js';
 	import { accessRows, hasRole, ROLES, whoCanSee, type AccessRow } from '#lib/access.js';
@@ -14,6 +15,7 @@
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
 	import { Radio } from '#lib/components/ui/radio/index.js';
 	import Avatar from './app/Avatar.svelte';
+	import LoadingPlaceholder from './LoadingPlaceholder.svelte';
 	import PersonPicker from './PersonPicker.svelte';
 	import RoleChip from './RoleChip.svelte';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
@@ -34,6 +36,8 @@
 	let teamMembers = $state<Record<string, TeamMembership[]>>({});
 	const canManage = $derived(hasRole(vis?.role, 'manage'));
 	let loaded = $state(false);
+	/** The first load failed: without this the list would look as if only the owner had access. */
+	let failed = $state(false);
 	let grants = $state<OAuthGrant[]>([]);
 	/** Connections that reach this project, with the person they belong to. */
 	let projectConns = $state<ProjectConnection[]>([]);
@@ -58,6 +62,17 @@
 	let loadSeq = 0;
 	async function load() {
 		const mine = ++loadSeq;
+		failed = false;
+		try {
+			await read(mine);
+		} catch (e) {
+			if (mine === loadSeq) failed = true;
+			throw e;
+		}
+	}
+	/** A failed first load is said in the list itself; only later failures need the notice. */
+	const show = () => (untrack(() => loaded) ? attempt(load) : load().catch(() => {}));
+	async function read(mine: number) {
 		const stale = () => mine !== loadSeq;
 		const [nextVis, nextTeams, nextGrants, nextShares, nextConns] = await Promise.all([
 			api.visibility(project.id), api.listTeams(), api.listOAuthGrants().catch(() => [] as OAuthGrant[]), api.listAccess(project.id), api.listProjectConnections(project.id)
@@ -92,7 +107,7 @@
 	$effect(() => {
 		void projectKey;
 		void ui.accessTick;
-		attempt(load);
+		void show();
 	});
 
 	const unknownName = (g: ProjectGrant) => `${t(g.principalType === 'team' ? 'share.teamBadge' : 'sharing.person')} ${g.principalID.slice(0, 8)}`;
@@ -261,9 +276,17 @@
 				</li>
 			{/each}
 		</ul>
+		{#if !loaded && failed}
+			<div class="flex flex-wrap items-center gap-2 text-sm" role="alert" data-testid="access-failed">
+				<span>{t('share.peopleFailed')}</span>
+				<Button size="sm" variant="outline" onclick={() => void show()}>{t('common.retry')}</Button>
+			</div>
+		{:else if !loaded}
+			<LoadingPlaceholder label={t('share.peopleLoading')} testid="access-loading" blocks={['col-span-2 h-14', 'col-span-2 h-14']} />
+		{/if}
 		{#if loaded && rows.length === 0}<p class="text-muted-foreground text-xs">{t(canManage ? 'share.listEmpty' : 'share.listEmptyReader')}</p>{/if}
 		{#if loaded && owner?.type === 'team'}<p class="text-muted-foreground text-xs">{t('share.ownerTeam', { name: owner.name })}</p>{/if}
-		{#if loaded && !canManage}<p class="bg-muted/60 rounded-lg px-3 py-2 text-sm" data-testid="no-manage">{t('share.noManage')}</p>{/if}
+		{#if loaded && !canManage}<p class="bg-muted/60 rounded-lg px-3 py-2 text-sm" data-testid="no-manage">{owner ? t('share.noManageNamed', { name: owner.name }) : t('share.noManage')}</p>{/if}
 	</div>
 
 	{#if canManage}

@@ -1,5 +1,7 @@
 import Fluent
+import SQLKit
 import XCTVapor
+import SQLKit
 @testable import TodoKit
 
 /// ADR 0055 (card 837D3736): questions and reviews of agent runs follow the project role; runs, pipeline, access and deploy
@@ -99,9 +101,9 @@ final class VisibilityOpeningsTests: XCTestCase {
         return Work(task: task, job: job, run: run)
     }
 
-    private func ask(_ e: Env) async throws -> (work: Work, agentQuestion: UUID, question: UUID) {
+    private func ask(_ e: Env, options: [String] = ["A", "B"]) async throws -> (work: Work, agentQuestion: UUID, question: UUID) {
         let work = try await work(e, state: "waiting_for_answer")
-        let asked = AgentQuestion(jobID: try work.job.requireID(), taskID: try work.task.requireID(), prompt: "A or B? password=\(Self.secret)", options: ["A", "B"])
+        let asked = AgentQuestion(jobID: try work.job.requireID(), taskID: try work.task.requireID(), prompt: "A or B? password=\(Self.secret)", options: options)
         try await asked.save(on: e.db)
         try await WorkflowMirror.runnerAsked(asked, runID: work.run.requireID(), on: e.db)
         let id = try asked.requireID()
@@ -151,6 +153,113 @@ final class VisibilityOpeningsTests: XCTestCase {
                 let r = try await rest(e, .POST, path, ["value": "A", "answer": "A"], token: stranger)
                 XCTAssertEqual(r.status, .notFound, path)
             }
+        }
+    }
+
+    /// The agent writes the choices freely, so they are masked like its other words; the run still gets what it offered.
+    func testChoicesOfARunAreMaskedAndStillReachTheRunUnchanged() async throws {
+        try await with(.read) { e in
+            let raw = ["Use password=\(Self.secret)", "Use password=\(Self.secret)-2", "Ask again"]
+            let first = try await ask(e, options: raw), second = try await ask(e, options: raw)
+            let jobPath = "/v1/agents/jobs/\(try first.work.job.requireID())"
+            let detail = try await rest(e, .GET, jobPath)
+            let list = try await rest(e, .GET, "/v1/questions?projectID=\(e.pid)")
+            let one = try await rest(e, .GET, "/v1/questions/\(first.question)")
+            let center = try await rest(e, .GET, "/v1/command-center?projectID=\(e.pid)")
+            for (name, reply) in [("detail", detail), ("list", list), ("question", one), ("command center", center)] {
+                XCTAssertEqual(reply.status, .ok, name)
+                let text = try self.raw(reply)
+                XCTAssertTrue(text.contains("Ask again"), name)
+                XCTAssertFalse(text.contains(Self.secret), name)
+            }
+            for (tool, args) in [("list_open_questions", ["projectID": e.pid.uuidString]), ("get_question", ["questionID": first.question.uuidString])] {
+                let r = try await mcp(e, tool, args)
+                XCTAssertFalse(r.isError, r.text)
+                XCTAssertTrue(r.text.contains("Ask again"), tool)
+                XCTAssertFalse(r.text.contains(Self.secret), tool)
+            }
+            let shown = try XCTUnwrap(one.body?["options"] as? [String])
+            XCTAssertEqual(shown, ["Use password=[gefiltert]", "Use password=[gefiltert] (2)", "Ask again"])
+
+            try await setRole(e, .comment)
+            // A guessed secret gets the same refusal as any other wrong choice.
+            for guess in [raw[0], "Use password=wrong"] {
+                let r = try await rest(e, .POST, "/v1/agents/questions/\(first.agentQuestion)/answer", ["value": guess])
+                XCTAssertEqual(r.status, .badRequest, guess)
+            }
+            let card = try await rest(e, .POST, "/v1/questions/\(first.question)/answer", ["answer": shown[1]])
+            XCTAssertEqual(card.status, .ok, "\(card.body ?? [:])")
+            XCTAssertEqual(card.body?["answer"] as? String, shown[1])
+            let direct = try await rest(e, .POST, "/v1/agents/questions/\(second.agentQuestion)/answer", ["value": shown[0]])
+            XCTAssertEqual(direct.status, .ok, "\(direct.body ?? [:])")
+            XCTAssertFalse(try self.raw(direct).contains(Self.secret))
+            // Repeating the same choice is harmless.
+            let again = try await rest(e, .POST, "/v1/agents/questions/\(second.agentQuestion)/answer", ["value": shown[0]])
+            XCTAssertEqual(again.status, .ok, "\(again.body ?? [:])")
+            // Nor does the answered question confirm a guess, on neither way.
+            let guessed = try await rest(e, .POST, "/v1/agents/questions/\(second.agentQuestion)/answer", ["value": raw[0]])
+            XCTAssertEqual(guessed.status, .conflict)
+            let guessedFreely = try await rest(e, .POST, "/v1/questions/\(second.question)/answer", ["answer": raw[0], "freeText": true])
+            XCTAssertEqual(guessedFreely.status, .conflict)
+            let after = try await rest(e, .GET, "/v1/agents/jobs/\(try first.work.job.requireID())")
+            XCTAssertEqual((after.body?["questions"] as? [[String: Any]])?.first?["answer"] as? String, shown[1])
+            for (id, expected) in [(first.agentQuestion, raw[1]), (second.agentQuestion, raw[0])] {
+                let answer = try await AgentAnswer.query(on: e.db).filter(\.$questionID == id).first()
+                XCTAssertEqual(answer?.value, expected)
+            }
+        }
+    }
+
+    /// Naming a reviewer or taking a share away waits for a running decision and the other way round (same lock).
+    func testDecidingAndAnsweringTakeTheLockOfTheShares() async throws {
+        try await with(.edit) { e in
+            let asked = try await ask(e), submitted = try await submit(e)
+            func revision() async throws -> Int {
+                let sql = try XCTUnwrap(e.db as? any SQLDatabase)
+                let row = try await sql.raw("SELECT revision FROM sharing_lock").first()
+                return try XCTUnwrap(row).decode(column: "revision", as: Int.self)
+            }
+            let start = try await revision()
+            let answer = try await rest(e, .POST, "/v1/agents/questions/\(asked.agentQuestion)/answer", ["value": "A"])
+            XCTAssertEqual(answer.status, .ok)
+            let answered = try await revision()
+            XCTAssertGreaterThan(answered, start)
+            let review = try await rest(e, .POST, "/v1/agents/jobs/\(try submitted.work.job.requireID())/review", ["decision": "accept"])
+            XCTAssertEqual(review.status, .ok)
+            let decided = try await revision()
+            XCTAssertGreaterThan(decided, answered)
+        }
+    }
+
+    func testRepeatedStartAnswersWithoutTheRawWordsOfTheRun() async throws {
+        try await with(.read) { e in
+            let work = try await work(e, state: "running")
+            let body: [String: Any] = ["id": try work.job.requireID().uuidString, "taskID": try work.task.requireID().uuidString,
+                "bindingID": try e.binding.requireID().uuidString, "taskRevision": work.job.taskRevision, "mode": "implement", "scope": work.job.scope]
+            let r = try await rest(e, .POST, "/v1/agents/jobs", body, token: e.bossSession)
+            XCTAssertTrue(r.status == .ok || r.status == .created, "\(r.body ?? [:])")
+            let text = try self.raw(r)
+            XCTAssertTrue(text.contains("Step 2 of 3"))
+            XCTAssertFalse(text.contains(Self.secret))
+        }
+    }
+
+    func testCardsFromBeforeTheMaskAreCleaned() async throws {
+        try await with(.read) { e in
+            let asked = try await ask(e), submitted = try await submit(e)
+            let foundQuestion = try await TaskQuestion.find(asked.question, on: e.db)
+            let foundReview = try await TaskReview.find(submitted.review, on: e.db)
+            let question = try XCTUnwrap(foundQuestion), review = try XCTUnwrap(foundReview)
+            question.prompt = "password=\(Self.secret)"; question.options = ["password=\(Self.secret)", "password=\(Self.secret)-2", "B"]; question.answer = "password=\(Self.secret)-2"
+            review.summary = "password=\(Self.secret)"
+            try await question.save(on: e.db); try await review.save(on: e.db)
+            for _ in 1...2 { try await MaskRunnerTextsOnCards().prepare(on: e.db) }
+            let cleanQuestion = try await TaskQuestion.find(asked.question, on: e.db)
+            let cleanReview = try await TaskReview.find(submitted.review, on: e.db)
+            XCTAssertEqual(cleanQuestion?.prompt, "password=[gefiltert]")
+            XCTAssertEqual(cleanQuestion?.options, ["password=[gefiltert]", "password=[gefiltert] (2)", "B"])
+            XCTAssertEqual(cleanQuestion?.answer, "password=[gefiltert] (2)")
+            XCTAssertEqual(cleanReview?.summary, "password=[gefiltert]")
         }
     }
 

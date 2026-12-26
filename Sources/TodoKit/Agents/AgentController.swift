@@ -59,9 +59,9 @@ struct AgentDetail: Content {
     func forReaders() -> AgentDetail {
         var copy = self
         copy.job = job.forReaders()
-        copy.questions = questions.map {
-            AgentQuestionDTO(id: $0.id, taskID: $0.taskID, prompt: SecretFilter.redactLong($0.prompt), options: $0.options,
-                             answer: $0.answer.map(SecretFilter.redactLong), authorID: $0.authorID)
+        copy.questions = questions.map { q in
+            AgentQuestionDTO(id: q.id, taskID: q.taskID, prompt: SecretFilter.redactLong(q.prompt), options: SecretFilter.redactOptions(q.options),
+                             answer: q.answer.map { SecretFilter.shown($0, in: q.options) }, authorID: q.authorID)
         }
         copy.events = events.map {
             AgentEventDTO(id: $0.id, runID: $0.runID, kind: $0.kind, detail: SecretFilter.redactLong($0.detail), createdAt: $0.createdAt)

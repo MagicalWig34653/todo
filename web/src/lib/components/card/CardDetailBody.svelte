@@ -330,18 +330,23 @@ $effect(() => {
 });
 /** Runs of the card outside its pipeline; everybody who reads the card sees them. */
 let runs = $state<JobListItem[]>([]);
+/** The last read failed: said on the card with a retry, runs already shown stay. */
+let runsFailed = $state(false);
 async function loadRuns(id: string) {
 	const page = await api.listJobs({ taskID: id, limit: 10 }).catch(() => null);
+	if (liveTask !== id) return;
+	runsFailed = !page;
 	const next = page?.items.filter((x) => !x.job.pipelineExecutionID);
-	if (next && liveTask === id && !sameList(runs, next)) runs = next;
+	if (next && !sameList(runs, next)) runs = next;
 }
 $effect(() => {
 	const id = liveTask;
 	runs = [];
+	runsFailed = false;
 	if (id) untrack(() => void loadRuns(id));
 });
 onMount(() => startLiveRefresh(async () => { if (liveTask) await loadRuns(liveTask); }, { allowInDialog: true }));
-const tabs = $derived(visibleTabs({ tech: hasPipeline || hasLive || runs.length > 0 }, tab));
+const tabs = $derived(visibleTabs({ tech: hasPipeline || hasLive || runs.length > 0 || runsFailed }, tab));
 /** "Verschieben nach …" or "Löschen" chosen in a card menu outside the window: show that form. */
 $effect(() => {
 	const pending = cardDetail.pendingAction;
@@ -747,10 +752,10 @@ async function deleteTask() {
 						</section>
 					{:else if tab === 'tech'}
 						<!-- Both keep their own empty and error states (an old pipeline or tests link lands here, too). -->
-						{#if runs.length > 0}<CardRuns {runs} />{/if}
+						{#if runs.length > 0 || runsFailed}<CardRuns {runs} failed={runsFailed} onretry={() => task && void loadRuns(task.id)} />{/if}
 						<CardPipeline view={pipeline} controller={pipelineControl} {canEdit} {mayStart} {lockedReason} reviewPending={review?.state === 'pending'} onreview={showReview} ondecided={changed} />
 						<section class="flex flex-col gap-1.5 border-t pt-4" aria-label={t('card.tab.live')} data-testid="card-live-section">
-							<TaskLive taskID={task.id} />
+							<TaskLive taskID={task.id} hasRuns={runs.length > 0 || runsFailed} />
 						</section>
 					{/if}
 					</div>

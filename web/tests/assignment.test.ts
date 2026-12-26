@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ApiError, type ForMe, type Question, type Review, type Task } from '../src/lib/api';
 import {
-	candidatesFor, defaultSegment, forMeCount, lacksResponsibility, mayDecideReview, mayHandOverQuestion, mayHandOverReview, minePlans, mineOnly,
+	candidatesFor, defaultSegment, forMeCount, lacksResponsibility, mayDecideReview, missingRole, mayHandOverQuestion, mayHandOverReview, minePlans, mineOnly,
 	needResponsibility, responsibleName, settleForMe
 } from '../src/lib/assignment';
 import { createDraftTask, type CardDraft } from '../src/lib/cardDraft';
@@ -41,6 +41,13 @@ describe('who may decide or hand over', () => {
 	it('leaves an unnamed review as before (the server decides about rights)', () => {
 		expect(mayDecideReview(null, 'b', 'edit')).toBe(true);
 		expect(mayDecideReview(undefined, 'b', 'read')).toBe(true);
+	});
+	it('names the role a control needs, and leaves an unknown project to the server', () => {
+		expect(missingRole({ role: 'read' }, 'comment')).toBe('comment');
+		expect(missingRole({ role: 'comment' }, 'comment')).toBeNull();
+		expect(missingRole({ role: 'comment' }, 'edit')).toBe('edit');
+		expect(missingRole({ role: 'manage' }, 'edit')).toBeNull();
+		expect(missingRole(undefined, 'edit')).toBeNull();
 	});
 	it('hands a review over with edit; a named one only by that person or the management; runner items never', () => {
 		expect(mayHandOverReview({ reviewerID: null, meID: 'b', role: 'edit' })).toBe(true);

@@ -441,7 +441,7 @@ extension AgentService {
                       existing.previousJobID == body.previousJobID, existing.taskRevision == body.taskRevision, existing.mode == body.mode, existing.scope == body.scope else {
                     throw Abort(.conflict, reason: "release_id_conflict")
                 }
-                return try AgentJobDTO(existing)
+                return try AgentJobDTO(existing).forReaders()
             }
             if let previousID = body.previousJobID {
                 let previous = try await humanJob(previousID, user: user, on: db)
@@ -490,7 +490,7 @@ extension AgentService {
             }
             try await appendLockedActivity(taskID: job.taskID, actorType: integrationGrant == nil ? .person : .integration,
                 actorID: integrationGrant ?? user.requireID(), kind: "agent.released", subjectID: job.id, on: db)
-            return try AgentJobDTO(job)
+            return try AgentJobDTO(job).forReaders()
         }
     }
 
@@ -503,6 +503,8 @@ extension AgentService {
         guard let binding = try await ProjectRunnerBinding.find(initial.bindingID, on: database) else { throw Abort(.notFound) }
         let pipelineTask = initial.pipelineExecutionID == nil ? nil : initial.taskID
         return try await database.transaction { db in
+            // Naming a reviewer and changing shares take this lock too: neither may slip between the checks and the decision.
+            try await lockSharingGraph(on: db)
             try await lockRow(table: RunnerDevice.schema, id: binding.deviceID, on: db)
             if let pipelineTask { try await lockRow(table: TodoTask.schema, id: pipelineTask, on: db) }
             let job = try await permitted(db)
@@ -537,17 +539,22 @@ extension AgentService {
         let initial = try await accessibleJob(question.jobID, user: user, role: .comment, on: database)
         guard let binding = try await ProjectRunnerBinding.find(initial.bindingID, on: database) else { throw Abort(.notFound) }
         let authorID = try user.requireID()
+        // People choose from masked options (ADR 0055); the runner gets exactly the option it offered. The unmasked text itself
+        // is no valid choice, otherwise the refusal would tell whether a guessed secret is right.
+        let isChoice = SecretFilter.redactOptions(question.options).contains(value)
+        let value = SecretFilter.original(of: value, in: question.options)
         return try await database.transaction { db in
+            try await lockSharingGraph(on: db)
             try await lockReferencedUser(authorID, on: db)
             try await lockRow(table: RunnerDevice.schema, id: binding.deviceID, on: db)
             let job = try await accessibleJob(question.jobID, user: user, role: .comment, on: db)
             if let existing = try await AgentAnswer.query(on: db).filter(\.$questionID == questionID).first() {
-                guard existing.value == value, existing.authorID == user.id else { throw Abort(.conflict, reason: "answer_already_given") }
+                guard existing.value == value, isChoice || !question.options.contains(value), existing.authorID == user.id else { throw Abort(.conflict, reason: "answer_already_given") }
             } else {
                 guard job.state == "waiting_for_answer" else { throw Abort(.conflict) }
-                if !freeText, !question.options.isEmpty, !question.options.contains(value) { throw Abort(.badRequest, reason: "invalid_answer_option") }
+                if !freeText, !question.options.isEmpty, !isChoice { throw Abort(.badRequest, reason: "invalid_answer_option") }
                 try await AgentAnswer(questionID: questionID, authorID: authorID, value: AgentService.text(value)).save(on: db)
-                try await WorkflowMirror.runnerAnswered(agentQuestionID: questionID, value: value, userID: authorID, on: db)
+                try await WorkflowMirror.runnerAnswered(question, value: value, userID: authorID, on: db)
                 try await AgentService.event(job, kind: "answered", detail: questionID.uuidString, on: db)
                 try await appendLockedActivity(taskID: job.taskID, actorType: .person, actorID: authorID, kind: "agent.answered", subjectID: questionID, on: db)
             }

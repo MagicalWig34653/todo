@@ -12,11 +12,20 @@
 
 ## Was verdeckt bleibt
 
-- Texte aus Läufen (Umfang, Fortschritt, Ergebnis, nächster Schritt) laufen für alle Leser durch den Secrets-Filter. Nur der Runner bekommt den Umfang unverändert. Der Filter erkennt bekannte Muster, keine beliebigen Geheimnisse.
+- Texte aus Läufen (Umfang, Fortschritt, Ergebnis, nächster Schritt, Rückfrage mit Antwortmöglichkeiten und Antwort) laufen für alle Leser durch den Secrets-Filter. Nur der Runner bekommt den Umfang unverändert. Der Filter erkennt bekannte Muster, keine beliebigen Geheimnisse.
+- Antwortmöglichkeiten: Gewählt wird die verdeckte Fassung, der Lauf bekommt genau den Text, den er angeboten hat. Sehen zwei verdeckt gleich aus, bekommt die zweite „(2)“. Der unverdeckte Text ist keine gültige Auswahl, sonst ließe sich ein Geheimnis durch Raten bestätigen. Ältere Karten bereinigt die Migration `MaskRunnerTextsOnCards`; die Originale bleiben beim Lauf.
 - Die Sitzungskennung eines Laufs sieht nur, wer ihn gestartet hat, und der Eigentümer.
 - Ist ein Elternprojekt für die Person unsichtbar, fehlen bei geerbten Freigaben dessen ID und Name.
 - Rechte, Client und letzte Nutzung fremder Verbindungen sieht nur „Verwalten“.
 - Fremde Projekte antworten weiter mit 404. MCP bleibt auf die Projekte der Verbindung begrenzt.
+
+## In der PWA
+
+Wem die Rolle zum Antworten oder Entscheiden fehlt, der sieht Frage, Antwortmöglichkeiten und Review als Text und den Satz, ab welcher Rolle es geht. Ladefehler stehen dort, wo die Angaben fehlen, mit „Erneut versuchen“.
+
+## Gegenlesen
+
+Unabhängig gegengelesen am 26.12.2026 (Prüf-Agent `security-auditor`, nur lesend): kein schwerer Befund. Behoben: Entscheiden und Beantworten nehmen jetzt dieselbe Sperre wie Freigaben und das Benennen einer Person; ein wiederholter Start antwortet verdeckt; Raten bei Antwortmöglichkeiten; Zuordnung alter Antworten in der Migration. Die Korrekturen wurden ebenfalls gegengelesen; dabei fiel auf, dass eine schon beantwortete Rückfrage geratene Texte noch bestätigte, auch das ist behoben.
 
 ## Gründe
 
@@ -24,5 +33,6 @@ Wer mitarbeitet, soll sehen, was läuft und wer mitliest, ohne nachzufragen. Daf
 
 ## Grenzen
 
+- Kopien älterer Antworten in Kommentaren und im Protokoll der Brain-Entscheidungen bereinigt die Migration nicht.
 - Rückfragen und Reviews aus Läufen gehen weiter an alle Berechtigten und nicht von selbst an die Person der Karte.
 - Die Apple-App ist nicht angepasst. `GET /grants` ohne `inherited` antwortet wie bisher.

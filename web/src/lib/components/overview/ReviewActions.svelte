@@ -1,8 +1,10 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { api, type Review } from '#lib/api.js';
+	import { missingRole } from '#lib/assignment.js';
+	import { workspace } from '#lib/workspace.svelte.js';
 	import { decisionNeedsNote, type ReviewDecision } from '#lib/commandCenter.js';
-	import { t } from '#lib/i18n/index.js';
+	import { t, type MessageKey } from '#lib/i18n/index.js';
 	import { attempt } from '#lib/notice.svelte.js';
 	import { settle, settleKey } from '#lib/settle.svelte.js';
 	import { decisionLocked, hasReviewText, LOCKED_BUTTON } from '#lib/reviewNoteLock.js';
@@ -25,7 +27,11 @@
 		/** Whether the note field holds text (false again when this entry goes away): the bulk bar locks with it. */
 		onnotetext?: (hasText: boolean) => void;
 	}
-	let { taskID, projectID, variants: rawVariants, mayDecide, ondecided, onnotetext }: Props = $props();
+	let { taskID, projectID, variants: rawVariants, mayDecide: named, ondecided, onnotetext }: Props = $props();
+
+	/** Deciding needs "Bearbeiten", also when nobody is named. */
+	const missing = $derived(missingRole(workspace.projects.find((p) => p.id === projectID), 'edit'));
+	const mayDecide = $derived(named && !missing);
 
 	const uid = $props.id();
 	let note = $state('');
@@ -76,6 +82,7 @@
 {#if variants.length > 0}
 	<ReviewVariants {taskID} {variants} {busy} {choosing} {locked} readonly={!mayDecide} onchoose={(id) => decide('accept', id)} />
 {/if}
+{#if missing}<p class="text-muted-foreground text-xs" data-testid="review-locked">{t('cc.review.need', { role: t(`sharing.role.${missing}` as MessageKey) })}</p>{/if}
 {#if mayDecide}
 <form
 	class="flex min-w-0 flex-col gap-1.5"
