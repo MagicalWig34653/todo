@@ -412,7 +412,7 @@
 		ondragstart={(e: DragEvent) => { pressEnd(); startDrag(e, 'task', task.id); }}
 		ondragend={endDrag}
 	>
-		<Button variant="ghost" data-title class={['block h-auto w-full rounded-md border-0 p-0 text-left text-[15px] leading-[1.35] font-semibold whitespace-normal [overflow-wrap:anywhere] hyphens-auto hover:bg-transparent']}>{task.title}</Button>
+		<Button variant="ghost" data-title class={['block h-auto w-full rounded-md border-0 p-0 text-left text-[0.9375rem] leading-[1.35] font-semibold whitespace-normal [overflow-wrap:anywhere] hyphens-auto hover:bg-transparent']}>{task.title}</Button>
 		{#if pl?.dueAt || percent > 0 || task.assigneeID || pl?.hasRecurrence}
 			<div class="flex flex-wrap items-center justify-between gap-x-1.5 gap-y-1.5">
 				<span class="flex min-w-0 items-center gap-1.5 empty:hidden">

@@ -37,7 +37,7 @@
 			type="button"
 			class={[
 				'hit-area text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 relative inline-grid cursor-copy rounded-md font-mono tracking-wide outline-none focus-visible:ring-2',
-				subtle ? 'px-1 py-px text-[11px]' : 'bg-muted px-1.5 py-0.5 text-xs'
+				subtle ? 'px-1 py-px text-[0.6875rem]' : 'bg-muted px-1.5 py-0.5 text-xs'
 			]}
 			aria-label={kind ? t('id.copyWithKind', { id: short, kind: t(kind) }) : t('id.copy', { id: short })}
 			title={id}

@@ -125,7 +125,7 @@
 					</div>
 				{:else}
 					<div class="flex flex-col gap-3">
-						{#if partial}<p class="text-muted-foreground text-[13px]" data-testid="costs-partial">{partial}</p>{/if}
+						{#if partial}<p class="text-muted-foreground text-[0.8125rem]" data-testid="costs-partial">{partial}</p>{/if}
 						<Verdict summary={data} />
 						{#if data.unpricedModels.length > 0}
 							<Card class="bg-warning-soft flex flex-col gap-2 text-sm" data-testid="costs-unpriced">
