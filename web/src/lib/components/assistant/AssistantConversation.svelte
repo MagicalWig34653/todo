@@ -1,4 +1,5 @@
 <script lang="ts">
+	import LoadingPlaceholder from '#lib/components/LoadingPlaceholder.svelte';
 	import { onMount, tick } from 'svelte';
 	import { api, ApiError, type AssistantChatMessage, type AssistantChatStatus, type AssistantRouteName, type Question } from '#lib/api.js';
 	import { hasRole } from '#lib/access.js';
@@ -212,7 +213,7 @@
 				<Button variant="outline" size="sm" onclick={load}>{t('assistantChat.reload')}</Button>
 			</div>
 		{:else if messages === null}
-			<p class="text-muted-foreground text-sm" role="status">{t('assistantChat.loading')}</p>
+			<LoadingPlaceholder label={t('assistantChat.loading')} testid="assistant-conversation-loading" blocks={['col-span-2 h-10']} />
 		{:else if empty}
 			<div class="m-auto flex w-full max-w-sm flex-col items-stretch gap-3 text-center" data-testid="assistant-empty">
 				<h4 class="text-lg font-bold">{t('assistantChat.empty.title')}</h4>

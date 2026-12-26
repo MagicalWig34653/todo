@@ -1,7 +1,7 @@
 <script lang="ts">
+	import { Switch } from '#lib/components/ui/switch/index.js';
 	import { onMount } from 'svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
-	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
 	import { Segmented } from '#lib/components/ui/segmented/index.js';
 	import { t, type MessageKey } from '#lib/i18n/index.js';
 	import { theme, type ThemeMode } from '#lib/theme.svelte.js';
@@ -34,7 +34,7 @@
 		<div class="flex flex-col gap-2">
 			<h4 class="label-mono">{t('appearance.transparency')}</h4>
 			<label class="flex items-center gap-3 text-sm">
-				<Checkbox
+				<Switch
 					checked={theme.transparency === 'reduced'}
 					onchange={(e) => theme.setTransparency(e.currentTarget.checked ? 'reduced' : 'system')}
 					data-testid="transparency-toggle"

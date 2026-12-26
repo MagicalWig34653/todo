@@ -34,6 +34,10 @@ Teil 1 der Berechtigungs-Umsetzung: ADR 0054. Zusammengeführt wird PR #360 nur 
 
 - Branch `brain/load-tile-placeholder-673e095e-1225`, PR #370, nur PWA. E2E `dashboard` über `e2e.yml` (web=branch) mit Bildern; gemergt wird bei grüner CI, danach nichts offen.
 
+## Checkpoint 25.12.2026 – Politur der übrigen Seiten (`3B035C44`, f-4349bb37)
+
+- Stand: Code auf `brain/pwa-polish-rest-3b035c44`. Offen: E2E über `e2e.yml` (web=branch), Bilder an die Karte, Merge.
+
 ## Checkpoint 24.12.2026 – Handy ohne Leiste oben (`EFFE3B3A`, f-ec250545)
 
 Nach dem Block der Abnahme gebaut (siehe STATUS 24.12.). Nächster Schritt: Linos Blick auf die Vorher/Nachher-Bilder an der Karte.

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import LoadingPlaceholder from '#lib/components/LoadingPlaceholder.svelte';
 	import { tick } from 'svelte';
 	import { api } from '#lib/api.js';
 	import { describeError } from '#lib/errors.js';
@@ -77,7 +78,7 @@
 				<Button variant="outline" onclick={onretry}>{t('usage.retry')}</Button>
 			</div>
 		{:else if !settings || !draft}
-			<p class="text-muted-foreground text-sm" role="status">{t('common.loading')}</p>
+			<LoadingPlaceholder label={t('common.loading')} testid="settings-loading" blocks={['col-span-2 h-10']} />
 		{:else}
 			<h4 class="mb-1 text-sm font-semibold">{t('usage.settings.prices')}</h4>
 			<ul class="divide-border mb-5 flex flex-col divide-y divide-dotted">

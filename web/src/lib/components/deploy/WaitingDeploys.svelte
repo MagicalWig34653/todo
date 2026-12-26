@@ -127,7 +127,7 @@
 				{@const step = steps[d.planID]}
 				{@const stand = standOf(d)}
 				{@const prod = d.stage === 'prod'}
-				<li class={['bg-card flex min-w-0 flex-col gap-1 rounded-xl border-2 px-2.5 py-2 text-sm [overflow-wrap:anywhere]', prod ? 'border-destructive' : approvalState(d) === 'locked' ? 'border-warning/60' : 'border-border']}
+				<li class={['surface-module flex min-w-0 flex-col gap-1 rounded-2xl border-2 px-2.5 py-2 text-sm [overflow-wrap:anywhere]', prod ? 'border-destructive' : approvalState(d) === 'locked' ? 'border-warning/60' : 'border-border']}
 					tabindex="-1" data-testid="waiting-deploy" data-plan-id={d.planID} data-stage={d.stage} data-step={step?.name ?? 'idle'}>
 					<div class="flex min-w-0 flex-wrap items-center gap-x-2">
 						{#if prod}

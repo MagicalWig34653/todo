@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { Switch } from '#lib/components/ui/switch/index.js';
 	import { onMount } from 'svelte';
 	import { api } from '#lib/api.js';
 	import { t } from '#lib/i18n/index.js';
@@ -38,11 +39,8 @@
 
 <Panel title={t('autostart.account.title')}>
 	<label class="flex items-start gap-2 text-sm" for="account-autostart">
-		<input
+		<Switch
 			id="account-autostart"
-			type="checkbox"
-			role="switch"
-			class="focus-visible:ring-ring mt-0.5 size-4 shrink-0 rounded focus-visible:ring-2 focus-visible:outline-none"
 			checked={allowed === true}
 			disabled={allowed === null || saving}
 			aria-describedby="account-autostart-hint"

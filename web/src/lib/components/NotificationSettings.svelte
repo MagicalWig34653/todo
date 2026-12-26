@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { Switch } from '#lib/components/ui/switch/index.js';
 	import { getContext } from 'svelte';
 	import { api, type PushDevice, type PushPrefs, type PushTestResult } from '#lib/api.js';
 	import { t, type MessageKey } from '#lib/i18n/index.js';
@@ -109,11 +110,11 @@
 			</label>
 		{/each}
 		<label class="flex min-h-9 items-start gap-2.5 text-sm">
-			<Checkbox class="mt-0.5" checked={prefs.showContent} onchange={(e) => setFlag({ showContent: e.currentTarget.checked })} data-testid="pref-showContent" aria-describedby="pref-showContent-hint" />
+			<Switch class="mt-0.5" checked={prefs.showContent} onchange={(e) => setFlag({ showContent: e.currentTarget.checked })} data-testid="pref-showContent" aria-describedby="pref-showContent-hint" />
 			<span>{t('notify.prefs.showContent')}<span id="pref-showContent-hint" class="text-muted-foreground block text-xs">{t('notify.prefs.showContent.hint')}</span></span>
 		</label>
 		<label class="flex min-h-9 items-center gap-2.5 text-sm">
-			<Checkbox checked={prefs.badge} onchange={(e) => setFlag({ badge: e.currentTarget.checked })} data-testid="pref-badge" />
+			<Switch checked={prefs.badge} onchange={(e) => setFlag({ badge: e.currentTarget.checked })} data-testid="pref-badge" />
 			<span>{t('notify.prefs.badge')}</span>
 		</label>
 	</fieldset>

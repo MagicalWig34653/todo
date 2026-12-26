@@ -42,7 +42,7 @@
 	const who = (label: string | null | undefined) => label || t('cc.card.agentUnknown');
 </script>
 
-<article class="bg-card text-card-foreground shadow-card flex min-w-0 flex-col gap-2.5 rounded-xl border p-3" data-testid="oc-card" data-task-id={card.task.id} data-lane={card.lane}>
+<article class="surface-module text-card-foreground flex min-w-0 flex-col gap-2.5 rounded-2xl p-3" data-testid="oc-card" data-task-id={card.task.id} data-lane={card.lane}>
 	<header class="flex flex-col gap-1">
 		<div class="flex flex-wrap items-center gap-1.5 text-xs">
 			<span class="inline-flex min-w-0 items-center gap-1.5" data-testid="oc-project">

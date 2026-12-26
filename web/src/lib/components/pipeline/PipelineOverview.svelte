@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { DotText } from '#lib/components/ui/dot-text/index.js';
 	import { onMount, tick, untrack } from 'svelte';
 	import { api, type PipelineDeployment, type PipelineRelease, type QueueEntry, type SeatsSnapshot } from '#lib/api.js';
 	import { auth } from '#lib/auth.svelte.js';
@@ -556,7 +557,7 @@
 <div class="@container/pipeline" data-testid="pipeline-view" data-pause={!animationActive || undefined}>
 	<header class="pipeline-head">
 		<div class="pipeline-title">
-			<h2 class="text-[2rem] leading-[1.1] font-light tracking-[-0.035em] sm:text-[2.625rem]" data-testid="view-heading">{t('pipelineOverview.title')}</h2>
+			<h2 class="type-dot text-[2rem] leading-[1.1] sm:text-[2.625rem]" data-testid="view-heading"><DotText text={t('pipelineOverview.title')} /></h2>
 			{#if snapshot && !stale && !seats.failed}
 				<p class="label-mono inline-flex items-center gap-1.5" role="status">
 					<span class="bg-success-fill size-1.5 rounded-full" aria-hidden="true"></span>{t('pipelineOverview.stand', { time: reportTime })}
@@ -611,7 +612,7 @@
 
 	{#if (seats.loading && !seats.data) || (!hasContent && !seats.fresh && !seats.failed)}
 		<div role="status" data-testid="pipeline-loading">
-			<p class="text-muted-foreground mb-2 text-sm">{t('pipelineOverview.loading')}</p>
+			<p class="sr-only">{t('pipelineOverview.loading')}</p>
 			<div class="skeleton-summary" aria-hidden="true">{#each Array(5) as _}<div></div>{/each}</div>
 			<div class="skeleton-track" aria-hidden="true">{#each Array(5) as _}<div></div>{/each}</div>
 		</div>
