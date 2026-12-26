@@ -109,12 +109,19 @@ struct MCPController: RouteCollection {
                 result = .object(["content": .array([.object(["type": .string("text"), "text": .string(text)])]), "isError": .bool(true)])
             } catch {
                 // ADR 0028: a denied project/task is noted for the person (only if they can read it); the agent's answer is unchanged.
+                var unshared = false
                 if let abort = error as? any AbortError, abort.status == .notFound || (abort.status == .forbidden && abort.reason != "insufficient_scope") {
-                    await ConnectionService.noteDenied(arguments: body["params"]["arguments"], grant: grant, user: user, db: req.db)
+                    unshared = await ConnectionService.noteDenied(arguments: body["params"]["arguments"], grant: grant, user: user, db: req.db)
                 }
-                let message = (error as? ExplainedRefusal).map { "\($0.reason): \($0.sentence)" }
+                // A refusal with its own sentence (agent start) stays one text. Otherwise the reason code is first and a second
+                // text says in plain words what is missing and who can change it.
+                let explained = error as? ExplainedRefusal
+                let message = explained.map { "\($0.reason): \($0.sentence)" }
                     ?? (error as? any AbortError).map { $0.status == .notFound ? "not_found" : $0.reason } ?? "invalid_arguments"
-                result = .object(["content": .array([.object(["type": .string("text"), "text": .string(message)])]), "isError": .bool(true)])
+                var sentence = explained == nil ? (error as? any AbortError).flatMap { Denial.sentence(for: $0) } : nil
+                if message == "insufficient_scope" { sentence = Denial.missingScope(tool.scope) }
+                if message == "not_found", unshared { sentence = Denial.projectNotShared }
+                result = .object(["content": .array(([message] + [sentence].compactMap { $0 }).map { JSONValue.object(["type": .string("text"), "text": .string($0)]) }), "isError": .bool(true)])
             }
         default: return try await rpcError(id: id, code: -32601, message: "Method not found").encodeResponse(for: req)
         }

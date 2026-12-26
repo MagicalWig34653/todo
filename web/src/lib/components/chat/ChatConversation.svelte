@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { whoSentence } from '#lib/lockSentences.js';
 	import LoadFailed from '#lib/components/app/LoadFailed.svelte';
 	import LoadingPlaceholder from '#lib/components/LoadingPlaceholder.svelte';
 	import { onMount, tick } from 'svelte';
@@ -239,7 +240,7 @@
 	<div class="border-t p-3 pb-[max(0.75rem,var(--safe-bottom))]">
 		{#if hint}
 			<div class="surface-well flex flex-col items-start gap-2 rounded-xl p-3 text-sm">
-				<p data-testid="chat-hint">{hint}</p>
+				<p data-testid="chat-hint">{hint} {whoSentence('lock.managedBy', project)}</p>
 				{#if ask}
 					{#if alreadyAsked && (alreadyAsked === 'edit' || alreadyAsked === ask)}
 						<p class="text-muted-foreground text-xs" role="status" data-testid="chat-role-asked">{t('chat.roleRequest.sent', { role: t(`chat.roleName.${alreadyAsked}`) })}</p>

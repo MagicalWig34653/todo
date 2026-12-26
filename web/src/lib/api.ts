@@ -1243,7 +1243,7 @@ export class ApiError extends Error {
 	constructor(
 		readonly status: number,
 		readonly reason?: string,
-		/** What is missing and who can change it, in the words of the server; only some refusals have it. */
+		/** Plain sentence of a refusal (403): what is missing, why, who can change it. */
 		readonly sentence?: string
 	) {
 		super(reason ?? `HTTP ${status}`);

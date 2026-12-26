@@ -135,6 +135,16 @@
 - 25.12.: Variante „warn“ gebaut (Warnung auf der Bestätigungskarte, Bilder `warning-*` im selben Spec).
 - Offen: Server-Deploy (Lino).
 
+## 25.12.2026: Klartext statt „Forbidden“ (Karte `5FB995A1`, f-298db39d; Branch `brain/plain-denials-5fb995a1-1225`; kein Deploy, kein TestFlight)
+
+- Jede Ablehnung nennt, was fehlt und wer es ändern kann: Server (`Sharing/Denial.swift`, additives `sentence`, MCP) und PWA (Baustein `lock-note` an den Sperren aus Konzept 4.1–4.9). Keine neuen Rechte.
+- Belege: `Tests/TodoKitTests/DenialSentenceTests.swift`, `MCPSharingToolsTests`, `web/tests/lock-sentences.test.ts`, `web/e2e/denial-sentences.spec.ts`.
+- Nachbesserung (Abnahme): Reviews und Rückfragen sind vor dem Klick gesperrt (auch Agentenläufe, „Für dich“, Startseite); nach einer Ablehnung zeigen Pipeline, Kalender und automatischer Start den Satz des Servers; in Liste und „Weitergeben“ steht der Grund sichtbar da. Belege zusätzlich `web/tests/denial-locks.test.ts`.
+- Verlauf, Suche und Kalender filtern nach Freigaben; geprüft durch die vorhandenen Tests `testListActivityIsGrantFilteredAndPaged`, `testTeamGrantsDriveSearchVisibility`, `testSharedAndTeamRightsGovernPlanningViewsAndWrites`.
+- Mit `837D3736` und `4F2C1AE5` zusammengeführt (26.12.): Läufe folgen wieder der Projektrolle, das Startrecht nennt `AgentStartRight.swift`; je Stelle bleibt ein Satz. Ablauf auf MariaDB mit dem Server des Zweigs 9/9 (CI-Lauf 51895106059, befristeter Job danach entfernt), `visibility`, `assignment`, `for-you`, `overview-pages` grün (Lauf 51896083953).
+- Zweite Abnahme (26.12.): Am Review nennt der Satz das Entscheiden; am Deploy gilt die gesperrte Taste von `main` (D091535A). `main` erneut übernommen, Ablauf auf MariaDB erneut grün (CI-Lauf 51901937742).
+- Offen: Apple-App (kommt mit der neuen App-Oberfläche), „Zugriff anfragen“ (Karte 030F01C6).
+
 ## 23.12.2026: Deploy-Vergleich mit Schieber statt Auswahlfeld (Karte `767067B2`, f-1ba1c138; Branch `brain/deploy-slider-767067b2`, kein Deploy)
 
 - Je Datei ein Schieber mit Punktzeichen (`ui/segmented` + `ui/dot-glyph`), Belegung in `web/src/lib/deploy.ts` (`actionSlots`); alle bisherigen Aktionen und Rechte bleiben.

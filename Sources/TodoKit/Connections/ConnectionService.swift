@@ -162,7 +162,10 @@ enum ConnectionService {
 
     /// Called after a tool call failed with not_found/forbidden. Records the denied project (and the project of a denied task)
     /// when the owner can read it. Never throws and never changes what the agent sees.
-    static func noteDenied(arguments a: JSONValue, grant: OAuthGrant, user: User, db: any Database, now: Date = Date()) async {
+    /// True when the person can read a named project that this connection does not include (the agent may be told so).
+    @discardableResult
+    static func noteDenied(arguments a: JSONValue, grant: OAuthGrant, user: User, db: any Database, now: Date = Date()) async -> Bool {
+        var unshared = false
         do {
             var candidates = Set<UUID>()
             if let s = a["projectID"].string, let id = UUID(uuidString: s) { candidates.insert(id) }
@@ -172,9 +175,12 @@ enum ConnectionService {
             // Projects the person's rule excludes on purpose raise no notice.
             for pid in candidates where !grant.effectiveProjects.contains(pid) {
                 if try await grant.excludes(pid, on: db) { continue }
+                if let project = try await Project.find(pid, on: db),
+                   try await SharingAccess(user: user, db: db).visibility(project).role != nil { unshared = true }
                 try await record(projectID: pid, grant: grant, user: user, db: db, now: now)
             }
         } catch {}
+        return unshared
     }
 
     static func record(projectID: UUID, grant: OAuthGrant, user: User, db: any Database, now: Date) async throws {

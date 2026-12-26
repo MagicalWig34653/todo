@@ -6,6 +6,7 @@
 </script>
 
 <script lang="ts">
+	import { workspace } from '#lib/workspace.svelte.js';
 	import LoadFailed from '#lib/components/app/LoadFailed.svelte';
 	import { onDestroy, onMount, tick, type Snippet } from 'svelte';
 	import { api } from '#lib/api.js';
@@ -102,6 +103,7 @@
 	let mainButton = $state<HTMLButtonElement | null>(null);
 	let sourceSettings = $state<HTMLDetailsElement | null>(null);
 
+	const project = $derived(workspace.projects.find((p) => p.id === target.projectID));
 	const writeEnabled = $derived(canDeploy && isWritable(target));
 	const healthURLs = $derived(target.healthURLs ?? (target.healthURL ? [target.healthURL] : []));
 	const comparedMinutes = $derived(Math.floor(Math.max(0, clock - comparedAt) / 60000));

@@ -56,7 +56,7 @@ struct SharingAccess {
     func require(_ project: Project, role: ProjectRole = .read) async throws -> EffectiveVisibility {
         let result = try await visibility(project)
         guard let actual = result.role else { throw Abort(.notFound) }
-        guard actual.rank >= role.rank else { throw Abort(.forbidden) }
+        guard actual.rank >= role.rank else { throw try await Denial.missingRole(role, have: actual, project: project, on: db) }
         return result
     }
 
@@ -64,7 +64,7 @@ struct SharingAccess {
         guard let membership = try await TeamMembership.query(on: db).filter(\.$teamID == id)
             .filter(\.$userID == user.requireID()).filter(\.$accepted == true).first(),
             let team = try await Team.find(id, on: db) else { throw Abort(.notFound) }
-        if admin && !membership.isAdmin { throw Abort(.forbidden) }
+        if admin && !membership.isAdmin { throw try await Denial.teamAdminOnly(team, on: db) }
         return team
     }
 

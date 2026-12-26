@@ -72,7 +72,8 @@ async function scheme(mode: 'light' | 'dark') {
 	// No fade-in running while the picture is taken (a picture in the middle of it looks washed out).
 	await page.emulateMedia({ colorScheme: mode, reducedMotion: 'reduce' });
 	await page.evaluate((m) => localStorage.setItem('todo.theme', m), mode);
-	await page.reload();
+	// Firefox sometimes aborts a reload that meets a navigation of the app itself (NS_BINDING_ABORTED); then reload again.
+	await expect(async () => { await page.reload(); }).toPass({ timeout: 15_000 });
 	await expect(view()).toBeVisible();
 	if (mode === 'dark') await expect(page.locator('html')).toHaveClass(/\bdark\b/);
 	else await expect(page.locator('html')).not.toHaveClass(/\bdark\b/);

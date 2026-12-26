@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { LockNote } from '#lib/components/ui/lock-note/index.js';
+	import { needSentence } from '#lib/lockSentences.js';
 	import { api, type BoardResponse, type Project, type Task } from '#lib/api.js';
 	import { t, type MessageKey } from '#lib/i18n/index.js';
 	import { attempt } from '#lib/notice.svelte.js';
@@ -43,7 +45,7 @@
 
 	/** Roles below Bearbeiten may read and comment but not change tasks; the controls stay visible, disabled, with the reason. */
 	const canEdit = $derived(can(roleOf(project), 'addTask'));
-	const needEdit = $derived(canEdit ? undefined : t('access.need', { role: t('sharing.role.edit') }));
+	const needEdit = $derived(canEdit ? undefined : needSentence(project, 'edit'));
 	const shown = $derived(display.showDone ? tasks : tasks.filter((x) => x.status !== 'done'));
 	const groups = $derived(groupTasks(shown, display.grouping, board?.mode === 'columns' ? board.columns : [], display.sort));
 	const realColumns = $derived(board?.mode === 'columns');
@@ -95,6 +97,8 @@
 {/snippet}
 
 <section class="flex flex-col gap-4">
+	<!-- One visible sentence for the disabled add fields and checkboxes: a tooltip does not exist on a phone. -->
+	{#if needEdit}<LockNote testid="list-lock" sentence={needEdit} />{/if}
 	{#if loaded && tasks.length === 0 && (!realColumns || emptyTitle)}
 		<EmptyState title={emptyTitle ?? t('tasks.empty')} icon={ListTodo} />
 	{/if}

@@ -1,4 +1,7 @@
 <script lang="ts">
+	import type { Project } from '#lib/api.js';
+	import { LockNote } from '#lib/components/ui/lock-note/index.js';
+	import { needSentence, whoSentence } from '#lib/lockSentences.js';
 	import LoadFailed from '#lib/components/app/LoadFailed.svelte';
 	import LoadingPlaceholder from '#lib/components/LoadingPlaceholder.svelte';
 	import { tick, type Component } from 'svelte';
@@ -54,11 +57,12 @@
 		/** The person may start the execution on a runner (project owner). */
 		mayStart: boolean;
 		lockedReason: string;
+		project?: Project;
 		reviewPending: boolean;
 		onreview: () => void;
 		ondecided: () => void | Promise<void>;
 	}
-	let { view, controller, canEdit, mayStart, lockedReason, reviewPending, onreview, ondecided }: Props = $props();
+	let { view, controller, canEdit, mayStart, lockedReason, project, reviewPending, onreview, ondecided }: Props = $props();
 
 	const data = $derived(view.data);
 	const plan = $derived(data?.plan ?? null);
@@ -235,7 +239,7 @@
 						</div>
 					</div>
 				{:else if plan.state === 'proposed'}
-					<p class="text-muted-foreground text-xs" data-testid="pipeline-read-only">{t('pipeline.readOnly')}</p>
+					<LockNote testid="pipeline-read-only" sentence={project ? needSentence(project, 'edit') : t('pipeline.readOnly')} />
 				{/if}
 			</section>
 		{/if}
@@ -248,7 +252,7 @@
 			tabindex="-1"
 			class={['focus-visible:ring-ring/60 -mt-3 rounded-lg font-medium [overflow-wrap:anywhere] outline-none empty:-mt-5 focus-visible:ring-2', message?.tone === 'error' ? 'text-destructive' : message?.tone === 'success' ? 'text-success' : 'text-foreground']}
 			data-testid="pipeline-feedback"
-		>{message ? t(message.key, message.params) : ''}</p>
+		>{message ? (message.sentence ?? t(message.key, message.params)) : ''}</p>
 
 		<!-- Below the message, so nothing moves under the pointer; the second click of a double click is ignored. -->
 		{#if view.confirm && plan && canDecide(data, canEdit)}

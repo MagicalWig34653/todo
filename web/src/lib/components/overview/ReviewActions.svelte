@@ -1,10 +1,12 @@
 <script lang="ts">
+	import { LockNote } from '#lib/components/ui/lock-note/index.js';
+	import { decideLock } from '#lib/lockSentences.js';
+	import { auth } from '#lib/auth.svelte.js';
+	import { workspace } from '#lib/workspace.svelte.js';
 	import { untrack } from 'svelte';
 	import { api, type Review } from '#lib/api.js';
-	import { missingRole } from '#lib/assignment.js';
-	import { workspace } from '#lib/workspace.svelte.js';
 	import { decisionNeedsNote, type ReviewDecision } from '#lib/commandCenter.js';
-	import { t, type MessageKey } from '#lib/i18n/index.js';
+	import { t } from '#lib/i18n/index.js';
 	import { attempt } from '#lib/notice.svelte.js';
 	import { settle, settleKey } from '#lib/settle.svelte.js';
 	import { decisionLocked, hasReviewText, LOCKED_BUTTON } from '#lib/reviewNoteLock.js';
@@ -21,17 +23,17 @@
 		projectID?: string | null;
 		/** Offered variants (card 1D9C8B0C): "Freigeben" is replaced by one "Wählen" per variant. Absent or malformed = a plain review. */
 		variants?: unknown;
-		/** False: the review is somebody else's, only the variants are shown, read-only. */
-		mayDecide: boolean;
+		/** The named reviewer, if the review is for one person. */
+		reviewerID?: string | null;
+		reviewerName?: string | null;
 		ondecided: () => void | Promise<void>;
 		/** Whether the note field holds text (false again when this entry goes away): the bulk bar locks with it. */
 		onnotetext?: (hasText: boolean) => void;
 	}
-	let { taskID, projectID, variants: rawVariants, mayDecide: named, ondecided, onnotetext }: Props = $props();
+	let { taskID, projectID, variants: rawVariants, reviewerID, reviewerName, ondecided, onnotetext }: Props = $props();
 
-	/** Deciding needs "Bearbeiten", also when nobody is named. */
-	const missing = $derived(missingRole(workspace.projects.find((p) => p.id === projectID), 'edit'));
-	const mayDecide = $derived(named && !missing);
+	/** Why this account cannot decide; the variants are then read-only and the sentence stands where the buttons would. */
+	const lock = $derived(decideLock(workspace.projects.find((p) => p.id === projectID), { kind: 'review', reviewerID, reviewerName, meID: auth.user?.id }));
 
 	const uid = $props.id();
 	let note = $state('');
@@ -80,10 +82,11 @@
 </script>
 
 {#if variants.length > 0}
-	<ReviewVariants {taskID} {variants} {busy} {choosing} {locked} readonly={!mayDecide} onchoose={(id) => decide('accept', id)} />
+	<ReviewVariants {taskID} {variants} {busy} {choosing} {locked} readonly={!!lock} onchoose={(id) => decide('accept', id)} />
 {/if}
-{#if missing}<p class="text-muted-foreground text-xs" data-testid="review-locked">{t('cc.review.need', { role: t(`sharing.role.${missing}` as MessageKey) })}</p>{/if}
-{#if mayDecide}
+{#if lock}
+	<LockNote testid="review-locked" sentence={lock} />
+{:else}
 <form
 	class="flex min-w-0 flex-col gap-1.5"
 	onsubmit={(e) => {

@@ -298,6 +298,6 @@ test('R4-M1: with read access subtasks cannot be ticked; the reason is named', a
 	const boxes = d.getByTestId('card-subtask').getByRole('checkbox');
 	await expect(boxes).toHaveCount(2);
 	for (const box of await boxes.all()) await expect(box).toBeDisabled();
-	await expect(d.getByTestId('subtasks-readonly')).toContainText('Dafür brauchst du die Rolle Bearbeiten.');
-	await expect(boxes.first()).toHaveAccessibleDescription('Dafür brauchst du die Rolle Bearbeiten.');
+	await expect(d.getByTestId('subtasks-readonly')).toContainText('Dafür brauchst du Bearbeiten.');
+	await expect(boxes.first()).toHaveAccessibleDescription(/^Dafür brauchst du Bearbeiten\. Du hast /);
 });

@@ -86,7 +86,7 @@ enum ConfirmableActions {
             guard let ownerType = args["ownerType"], ["person", "team"].contains(ownerType) else { throw Abort(.badRequest, reason: "invalid_principal") }
             let access = SharingAccess(user: user, db: db)
             let project = try await ProjectAccess(user: user, db: db).project(projectID)
-            guard try await access.visibility(project).canTransferOwnership else { throw Abort(.forbidden) }
+            guard try await access.visibility(project).canTransferOwnership else { throw try await Denial.ownerOnlyDeletion(project, on: db) }
             if let raw = args["version"], let v = Int(raw), v != project.version { throw Abort(.conflict, reason: "version_conflict") }
             try await access.validatePrincipal(type: ownerType, id: ownerID)
             if ownerType == "team" { _ = try await access.requireTeam(ownerID, admin: true) }
@@ -102,7 +102,7 @@ enum ConfirmableActions {
             let access = SharingAccess(user: user, db: db)
             let before = try await SyncRecorder.visibility(on: db)
             let project = try await ProjectAccess(user: user, db: db).project(projectID)
-            guard try await access.visibility(project).canTransferOwnership else { throw Abort(.forbidden) }
+            guard try await access.visibility(project).canTransferOwnership else { throw try await Denial.ownerOnlyDeletion(project, on: db) }
             if let raw = args["version"], let v = Int(raw), v != project.version { throw Abort(.conflict, reason: "version_conflict") }
             try await access.validatePrincipal(type: ownerType, id: ownerID)
             if ownerType == "team" { _ = try await access.requireTeam(ownerID, admin: true) }

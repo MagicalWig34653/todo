@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { LockNote } from '#lib/components/ui/lock-note/index.js';
+	import { needSentence, whoSentence } from '#lib/lockSentences.js';
 	import LoadFailed from './app/LoadFailed.svelte';
 	import { Card } from '#lib/components/ui/card/index.js';
 	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
@@ -94,7 +96,7 @@
 	const role = $derived(roleOf(project));
 	const canEditTasks = $derived(can(role, 'addTask'));
 	const canEditProject = $derived(can(role, 'editProject'));
-	const needText = (action: 'addTask' | 'editProject') => t('access.need', { role: t(`sharing.role.${missingRole(role, action) ?? 'manage'}` as MessageKey) });
+	const needText = (action: 'addTask' | 'editProject') => needSentence(project, missingRole(role, action) ?? 'manage');
 	/** Primitive on purpose: a live refresh replaces the object, the effects below must only rerun for another id. */
 	const projectKey = $derived(project.id);
 	$effect(() => {
@@ -456,6 +458,7 @@
 	<MenuItem testid="project-description-open" onclick={then(openDescription)}><Text class="size-4" aria-hidden="true" />{t('card.description')}</MenuItem>
 	<div class="my-1 border-t"></div>
 	<MenuItem onclick={then(() => attempt(() => workspace.toggleFavorite(project.id)))}><Star class="size-4" aria-hidden="true" />{fav ? t('projects.unfavorite') : t('projects.favorite')}</MenuItem>
+	{#if manage}<LockNote class="px-2.5 py-1.5" sentence={manage} testid="project-menu-lock" />{/if}
 	<MenuItem disabled={!canEditProject} title={manage} onclick={then(startTitle)}><Pencil class="size-4" aria-hidden="true" />{t('common.rename')}</MenuItem>
 	<MenuItem testid="project-color-open" disabled={!canEditProject} title={manage} onclick={then(() => (colorOpen = true))}><Palette class="size-4" aria-hidden="true" />{t('project.color')}</MenuItem>
 	{#if management}
@@ -531,7 +534,7 @@
 			<Eye class="text-muted-foreground mt-0.5 size-4 shrink-0" aria-hidden="true" />
 			<p>
 				{t('access.banner', { role: t(`sharing.role.${role}` as MessageKey), help: t(`access.roleHelp.${role}` as MessageKey) })}
-				{t('access.bannerShare')}
+				{whoSentence('access.bannerShare', project)}
 			</p>
 		</Card>
 	{/if}

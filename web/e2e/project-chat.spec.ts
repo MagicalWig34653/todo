@@ -154,11 +154,11 @@ test('# reference becomes a chip that opens the card', async () => {
 test('roles: read, comment, edit', async () => {
 	await grant('read');
 	await openChatTab(b);
-	await expect(b.getByTestId('chat-hint')).toHaveText('Du kannst hier mitlesen. Zum Schreiben brauchst du die Rolle ‚Bearbeiten‘.');
+	await expect(b.getByTestId('chat-hint')).toHaveText('Du kannst hier mitlesen. Zum Schreiben brauchst du die Rolle ‚Bearbeiten‘. Anna Eigentum verwaltet das Projekt.');
 	await expect(b.getByTestId('chat-input')).toHaveCount(0);
 	await expect(thread(b, 'Projekt-Chat').getByTestId('chat-thread-readonly')).toBeVisible();
 	await thread(b, 'Deploy prüfen').click();
-	await expect(b.getByTestId('chat-hint')).toHaveText('Du kannst hier mitlesen. Zum Schreiben an Karten brauchst du die Rolle ‚Kommentieren‘.');
+	await expect(b.getByTestId('chat-hint')).toHaveText('Du kannst hier mitlesen. Zum Schreiben an Karten brauchst du die Rolle ‚Kommentieren‘. Anna Eigentum verwaltet das Projekt.');
 	await expect(b.getByTestId('chat-input')).toHaveCount(0);
 
 	await grant('comment');

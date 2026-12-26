@@ -24,7 +24,7 @@ public func routes(_ app: Application) throws {
     app.http.server.configuration.responseCompression = .enabledForCompressibleTypes
     app.middleware.use(ResponseDeliveryMiddleware())
     app.middleware.use(SessionCookieRenewalMiddleware())
-    app.middleware.use(ExplainedRefusalMiddleware())
+    app.middleware.use(DenialMiddleware())
     try app.register(collection: OAuthController())
     try app.register(collection: AuthController())
     try registerIdentity(app)

@@ -49,7 +49,7 @@ describe('roles', () => {
 			expect(de[`sharing.role.${r}` as keyof typeof de]).toBeTruthy();
 			expect(de[`access.roleHelp.${r}` as keyof typeof de]).toBeTruthy();
 		}
-		expect(de['access.need']).toContain('{role}');
+		expect(de['lock.need']).toContain('{need}');
 	});
 });
 

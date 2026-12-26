@@ -1,4 +1,7 @@
 <script lang="ts">
+	import { LockNote } from '#lib/components/ui/lock-note/index.js';
+	import { whoSentence } from '#lib/lockSentences.js';
+	import { can } from '#lib/access.js';
 	import { roleOf } from '#lib/access.js';
 	import { api } from '#lib/api.js';
 	import { directory } from '#lib/assignees.svelte.js';
@@ -50,6 +53,8 @@
 	const allowed = $derived(
 		directory.supported && !!project && (kind === 'question' ? mayHandOverQuestion(role) : mayHandOverReview({ reviewerID: assigneeID, meID: auth.user?.id, role }))
 	);
+	/** Too low a role to hand anything over: said here, also when nobody is responsible yet (B5). */
+	const barred = $derived(directory.supported && !!project && !can(role, 'addTask'));
 	const people = $derived(candidatesFor(directory.people(projectID), kind).filter((p) => p.userID !== assigneeID));
 	const name = $derived(assigneeID ? directory.label(projectID, assigneeID, assigneeName) : null);
 
@@ -88,11 +93,12 @@
 	}
 </script>
 
-{#if name || allowed}
+{#if name || allowed || barred}
 	<div class="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-xs" data-testid="handover">
 		{#if name}
 			<span class={['min-w-0 [overflow-wrap:anywhere]', others ? 'font-medium' : 'text-muted-foreground']} data-testid="handover-line">{t(others ? 'assign.decides' : 'assign.for', { name })}</span>
 		{/if}
+		{#if barred && project}<LockNote class="basis-full" testid="handover-lock" sentence={whoSentence('lock.handover', project)} />{/if}
 		{#if allowed}
 			<Button type="button" variant="ghost" size="sm" class={[kind !== 'question' && 'text-ui-accent-ink', '-mx-2 h-auto min-h-8 max-w-full px-2 py-1 text-left text-xs whitespace-normal'].filter(Boolean).join(' ')} aria-expanded={open} onclick={toggle}>{t('assign.handover')}</Button>
 			{#if open}

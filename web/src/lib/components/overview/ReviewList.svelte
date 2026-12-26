@@ -1,8 +1,7 @@
 <script lang="ts">
 	import { tick } from 'svelte';
 	import { api, type Review } from '#lib/api.js';
-	import { roleOf } from '#lib/access.js';
-	import { mayDecideReview, missingRole } from '#lib/assignment.js';
+	import { decideLock } from '#lib/lockSentences.js';
 	import { auth } from '#lib/auth.svelte.js';
 	import { workspace } from '#lib/workspace.svelte.js';
 	import { decisionNeedsNote } from '#lib/commandCenter.js';
@@ -62,7 +61,7 @@
 	/** Reviews somebody else decides (named, ADR 0043) are listed but never part of the selection. */
 	const decidable = (r: Review) => {
 		const project = workspace.projects.find((p) => p.id === r.projectID);
-		return !missingRole(project, 'edit') && mayDecideReview(r.reviewerID, auth.user?.id, project ? roleOf(project) : 'read');
+		return !decideLock(project, { kind: 'review', reviewerID: r.reviewerID, meID: auth.user?.id });
 	};
 	const listedIDs = $derived(selectableReviews(listed.filter(decidable)).map((r) => r.id));
 	const othersListed = $derived(!listed.every(decidable));

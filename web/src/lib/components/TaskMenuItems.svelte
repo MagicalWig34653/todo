@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { LockNote } from '#lib/components/ui/lock-note/index.js';
 	import type { Snippet } from 'svelte';
 	import type { Task, TaskStatus } from '#lib/api.js';
 	import { type MessageKey, t } from '#lib/i18n/index.js';
@@ -8,7 +9,6 @@
 	import FolderInput from '@lucide/svelte/icons/folder-input';
 	import FolderOpen from '@lucide/svelte/icons/folder-open';
 	import Link2 from '@lucide/svelte/icons/link-2';
-	import Lock from '@lucide/svelte/icons/lock';
 	import SquareArrowOutUpRight from '@lucide/svelte/icons/square-arrow-out-up-right';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 
@@ -55,9 +55,7 @@
 </script>
 
 {#if !canEdit && needEdit}
-	<p class="text-muted-foreground flex items-start gap-2 px-2.5 pt-1 pb-2 text-xs" data-testid="task-menu-readonly">
-		<Lock class="mt-px size-3.5 shrink-0" aria-hidden="true" />{needEdit}
-	</p>
+	<LockNote class="px-2.5 py-1.5" sentence={needEdit} testid="task-menu-readonly" />
 {/if}
 {#if onopen}
 	<MenuItem testid="task-menu-open" onclick={run(onopen)}><SquareArrowOutUpRight class="size-4" aria-hidden="true" />{t('row.open')}</MenuItem>

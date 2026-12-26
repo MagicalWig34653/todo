@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { refusal } from '#lib/refusal.js';
+	import { whoSentence } from '#lib/lockSentences.js';
 	import { Switch } from '#lib/components/ui/switch/index.js';
 	import { onMount } from 'svelte';
 	import { api, type PlanningTask } from '#lib/api.js';
@@ -102,7 +104,7 @@
 			info = next ? t('autostart.enabled') : t('autostart.disabled');
 			await onchanged?.(r.task);
 		} else {
-			error = t(r.key);
+			error = refusal(r.error) ?? t(r.key);
 		}
 	}
 	const id = $derived(`autostart-${taskID}`);
@@ -124,7 +126,7 @@
 		{#if !enabled && block}
 			<p data-testid="autostart-reason">{t(block)}</p>
 		{:else if !owner}
-			<p data-testid="autostart-reason">{t('autostart.block.owner')}</p>
+			<p data-testid="autostart-reason">{project ? whoSentence('lock.autoStart', project) : t('autostart.block.owner')}</p>
 		{:else}
 			<p>{t('autostart.toggle.hint')}</p>
 		{/if}

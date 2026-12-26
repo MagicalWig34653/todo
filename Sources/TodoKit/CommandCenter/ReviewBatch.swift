@@ -8,6 +8,7 @@ struct ReviewBatchItemDTO: Content {
     let result: String
     var reason: String?
     var review: ReviewDTO?
+    var sentence: String? = nil
 }
 
 struct ReviewBatchSummaryDTO: Content {
@@ -107,7 +108,7 @@ extension WorkflowService {
         } catch let e as any AbortError {
             switch e.status {
             case .notFound: return .init(reviewID: rid, result: "not_found")
-            case .forbidden: return .init(reviewID: rid, result: "forbidden", reason: e.reason)
+            case .forbidden: return .init(reviewID: rid, result: "forbidden", reason: e.reason, sentence: Denial.sentence(for: e))
             case .conflict where e.reason == "no_pending_review": return .init(reviewID: rid, result: "already_decided")
             default:
                 guard (400..<500).contains(Int(e.status.code)) else { throw e }

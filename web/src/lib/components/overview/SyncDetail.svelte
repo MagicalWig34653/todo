@@ -1,4 +1,7 @@
 <script lang="ts">
+	import { LockNote } from '#lib/components/ui/lock-note/index.js';
+	import { needSentence } from '#lib/lockSentences.js';
+	import { workspace } from '#lib/workspace.svelte.js';
 	import LoadingPlaceholder from '#lib/components/LoadingPlaceholder.svelte';
 	import { api, type ProjectSync, type Role } from '#lib/api.js';
 	import { t } from '#lib/i18n/index.js';
@@ -54,6 +57,7 @@
 	});
 
 	const editable = $derived(canEditSync(role));
+	const project = $derived(workspace.projects.find((p) => p.id === projectID));
 
 	async function save(e: Event) {
 		e.preventDefault();
@@ -77,6 +81,7 @@
 </script>
 
 <div class="bg-muted/30 flex flex-col gap-3 rounded-xl border p-3 text-sm" data-testid="sync-detail">
+	{#if !editable && project}<LockNote testid="sync-lock" sentence={needSentence(role ? { ...project, role } : project, 'edit')} />{/if}
 	{#if !sync}
 		{#if !notice.text}<LoadingPlaceholder label={t('sync.loading')} testid="sync-loading" blocks={['col-span-2 h-10']} />{/if}
 	{:else}
