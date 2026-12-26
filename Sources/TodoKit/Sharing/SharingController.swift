@@ -10,6 +10,10 @@ struct GrantDTO: Content {
     let principalID: UUID
     let role: ProjectRole
     let principalName: String?
+    /// Only on rows a parent project passes down. The parent is named only for whoever may open it.
+    var inherited: Bool? = nil
+    var inheritedFromID: UUID? = nil
+    var inheritedFromName: String? = nil
 
     init(_ grant: ProjectGrant, on db: any Database) async throws {
         id = grant.id; projectID = grant.projectID; principalType = grant.principalType
@@ -17,6 +21,15 @@ struct GrantDTO: Content {
         principalName = grant.principalType == "team"
             ? try await Team.find(grant.principalID, on: db)?.name
             : try await User.find(grant.principalID, on: db)?.displayName
+    }
+
+    /// A share of `parent` as seen from `projectID`; a parent the viewer cannot open leaves no trace (no ID, no name).
+    init(_ grant: ProjectGrant, inheritedFrom parent: Project, visible: Bool, projectID: UUID, on db: any Database) async throws {
+        let row = try await GrantDTO(grant, on: db)
+        id = visible ? row.id : nil; self.projectID = visible ? row.projectID : projectID
+        principalType = row.principalType; principalID = row.principalID; role = row.role; principalName = row.principalName
+        inherited = true
+        if visible { inheritedFromID = parent.id; inheritedFromName = parent.name }
     }
 }
 struct MemberInput: Content { let userID: UUID; let isAdmin: Bool }
@@ -141,13 +154,9 @@ struct SharingController: RouteCollection {
     }
 
     @Sendable func listGrants(_ req: Request) async throws -> [GrantDTO] {
-        let user = try await req.requireUser(), pid = try id(req)
-        _ = try await ProjectAccess(user: user, db: req.db).project(pid, role: .manage)
-        var result: [GrantDTO] = []
-        for grant in try await ProjectGrant.query(on: req.db).filter(\.$projectID == pid).all() {
-            result.append(try await GrantDTO(grant, on: req.db))
-        }
-        return result
+        let user = try await req.requireUser()
+        let project = try await ProjectAccess(user: user, db: req.db).project(id(req))
+        return try await SharingOperations.grants(of: project, viewer: user, inherited: req.query[Bool.self, at: "inherited"] ?? false, on: req.db)
     }
 
     @Sendable func putGrant(_ req: Request) async throws -> GrantDTO {

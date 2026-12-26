@@ -103,7 +103,7 @@
 
 			<form onsubmit={save} oninput={() => (savedNote = false)} novalidate>
 				<h4 class="text-sm font-semibold">{t('usage.settings.own')}</h4>
-				<p class="text-muted-foreground mb-2 text-[13px]">{t('usage.settings.ownHint')}</p>
+				<p class="text-muted-foreground mb-2 text-[0.8125rem]">{t('usage.settings.ownHint')}</p>
 				{#if draft.prices.length === 0}<p class="text-muted-foreground mb-2 text-sm">{t('usage.settings.noOwn')}</p>{/if}
 				{#each draft.prices as row, i (i)}
 					<fieldset class="border-border mb-3 min-w-0 rounded-2xl border border-dashed p-3" data-testid="costs-price-row" data-model={row.model}>
@@ -127,7 +127,7 @@
 				<Button variant="outline" size="sm" class="max-menu:h-10" onclick={() => addModel('')}>{t('usage.settings.add')}</Button>
 
 				<h4 class="mt-6 text-sm font-semibold">{t('usage.settings.thresholds')}</h4>
-				<p class="text-muted-foreground mb-2 text-[13px]">{t('usage.settings.thresholdsHint')}</p>
+				<p class="text-muted-foreground mb-2 text-[0.8125rem]">{t('usage.settings.thresholdsHint')}</p>
 				<div class="grid grid-cols-1 items-end gap-3 sm:grid-cols-2">
 					{#each THRESHOLD_KEYS as key (key)}
 						<label class="flex min-w-0 flex-col gap-1 text-xs font-medium">

@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Todolino – Teams und Projektfreigaben
-  version: 1.1.0
+  version: 1.2.0
   description: 'Ergänzung zum bestehenden API-Vertrag. Rollen und Vererbung: ADR 0005.
     Eine Einschränkung blockiert Grants der Vorfahren; direkte Grants des eingeschränkten
     Projekts gelten weiter für dessen erbende Nachkommen. Eigentum vererbt nicht.
@@ -14,7 +14,9 @@ info:
     müssen eigene aktive Teams sein; Übertragung an Teams benötigt zusätzlich Teamadministration.
     Keine Teamlöschung oder hypothetische Sichtbarkeitsvorschau.
     1.1.0 (Karte 4F2C1AE5, additiv) - PUT /v1/projects/{id}/agent-start und EffectiveVisibility.agentStart legen je Projekt
-    fest, wer Agenten starten darf; canStartAgent folgt dieser Regel. Ablehnungen dazu tragen zusätzlich sentence.'
+    fest, wer Agenten starten darf; canStartAgent folgt dieser Regel. Ablehnungen dazu tragen zusätzlich sentence.
+    1.2.0 (Karte 837D3736, ADR 0055) - GET /v1/projects/{id}/grants ab Rolle read (Ändern weiter manage), mit inherited=true samt
+    geerbten Freigaben.'
 security:
 - bearerSession: []
 - cookieSession: []
@@ -241,7 +243,9 @@ paths:
         schema: *id001
   /v1/projects/{id}/grants:
     get:
-      summary: Direkte Grants lesen; Manage erforderlich
+      summary: Freigaben lesen; Rolle read genügt
+      description: Ohne inherited nur direkte Freigaben. Mit inherited=true folgen die geerbten, von der nächsten Ebene aufwärts, mit
+        inherited true. Herkunft (inheritedFromID, inheritedFromName) nur, wenn das Konto das Elternprojekt sehen darf.
       operationId: getProjectsIdGrants
       responses:
         '200':
@@ -569,6 +573,15 @@ components:
         principalName:
           type: string
           description: Display name of the person or name of the team; omitted if the account no longer exists.
+        inherited:
+          type: boolean
+          description: true for a share of a parent project; omitted for direct shares.
+        inheritedFromID:
+          type: string
+          format: uuid
+          description: Parent project; only if the caller may see it.
+        inheritedFromName:
+          type: string
       required:
       - id
       - projectID

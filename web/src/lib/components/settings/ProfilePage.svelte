@@ -8,8 +8,8 @@
 <ProfilePicture />
 
 <Panel title={t('settings.profil')}>
-	<div class="flex items-center gap-3">
-		<dl class="grid min-w-0 flex-1 grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 text-sm [overflow-wrap:anywhere]">
+	<div class="@container flex items-center gap-3">
+		<dl class="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)] @xs:grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 text-sm [overflow-wrap:anywhere]">
 			<dt class="text-muted-foreground">{t('settings.profile.name')}</dt>
 			<dd data-testid="profile-name">{auth.user?.displayName}</dd>
 			<dt class="text-muted-foreground">{t('settings.profile.username')}</dt>

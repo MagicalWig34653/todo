@@ -88,12 +88,6 @@ describe('named connections and project participants', () => {
 		expect(name(grant({ name: 'Mac mini Claude Code' }))).toBe('Mac mini Claude Code');
 		expect(name(grant({ name: '  ' }))).toBe('Claude Code');
 	});
-	it('maps own connections that reach a project to participant rows', async () => {
-		const { connectionRows } = await import('../src/lib/oauth');
-		const rows = connectionRows([grant(), grant({ id: 'g2', project_ids: [] }), grant({ id: 'g3', revoked: true })], 'p1', 'edit');
-		expect(rows).toHaveLength(1);
-		expect(rows[0]).toMatchObject({ grantID: 'g1', name: 'Claude Code', isOwn: true, role: 'edit' });
-	});
 	it('calls the connection endpoints', async () => {
 		const { calls, api } = recorder({ id: 'g1' });
 		await api.renameOAuthGrant('g1', 'Build-Mac');

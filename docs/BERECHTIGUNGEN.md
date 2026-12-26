@@ -31,9 +31,9 @@ Fehlende Rechte werden **erklärt, nicht versteckt**: Wer nur lesen darf, sieht 
 
 | Rolle | Darf | Kurz gesagt |
 | --- | --- | --- |
-| **Lesen** | Projekt, Aufgaben, Kommentare, Projekt-Chat und Verlauf ansehen | Zuschauen |
-| **Kommentieren** | zusätzlich an Karten schreiben (den Projekt-Chat nur mitlesen) | Mitreden |
-| **Bearbeiten** | zusätzlich im Projekt-Chat schreiben, Aufgaben anlegen, ändern, abhaken, verschieben, Planung und Kriterien pflegen, Aufgaben in den Papierkorb legen und wiederherstellen | Mitarbeiten |
+| **Lesen** | Projekt, Aufgaben, Kommentare, Projekt-Chat und Verlauf ansehen; Agentenläufe und Pipeline mit Fortschritt; wer Zugriff hat | Zuschauen |
+| **Kommentieren** | zusätzlich an Karten schreiben und Rückfragen beantworten, auch die von Agentenläufen (den Projekt-Chat nur mitlesen) | Mitreden |
+| **Bearbeiten** | zusätzlich im Projekt-Chat schreiben, Aufgaben anlegen, ändern, abhaken, verschieben, Planung und Kriterien pflegen, Reviews entscheiden (auch von Agentenläufen), Fragen und Reviews übergeben, Aufgaben in den Papierkorb legen und wiederherstellen | Mitarbeiten |
 | **Verwalten** | zusätzlich Projekt umbenennen, verschieben, Unterprojekte anlegen, Freigaben und Vererbung ändern | Mitverantworten |
 
 Zusätzlich gibt es **Eigentümerfähigkeiten**, die nicht aus der Rolle folgen:
@@ -84,7 +84,16 @@ Die Übersicht zeigt nur, was das Backend sicher liefert:
 - **Verbundene Apps und Agenten**: Zahl der aktiven OAuth-Verbindungen und Runner-Geräte mit Sprung zur Verwaltung,
 - **Anmeldung**: aktive Passkeys und Sitzungen mit Sprung zur Verwaltung.
 
-Freigaben sind serverseitig nur mit der Rolle „Verwalten“ lesbar. Deshalb sind „Von mir geteilt“ und die Projektliste eines Teams auf Projekte beschränkt, die ich verwalte oder besitze.
+„Von mir geteilt“ und die Projektliste eines Teams zeigen Projekte, die ich verwalte oder besitze.
+
+## Wer hat Zugriff
+
+Ab „Lesen“ zeigt das Teilen-Fenster alle Beteiligten ([ADR 0055](adr/0055-sichtbarkeit-ab-lesen.md)): Personen und Teams mit Rolle und Herkunft (direkt, Team, geerbt) und die Verbindungen mit Namen und Person.
+
+- Ändern und Entfernen bleibt bei „Verwalten“; eine Verbindung entfernt auch ihr Besitzer.
+- Kommt eine Freigabe aus einem Elternprojekt, das man nicht sehen darf, steht dort nur „geerbt“, ohne dessen Namen.
+- Rechte und letzte Nutzung fremder Verbindungen sieht nur „Verwalten“.
+- Zugangsdaten von Deploy-Zielen (Passwort, Schlüssel) zeigt der Server niemandem.
 
 ## Agenten, MCP und Runner
 
@@ -107,7 +116,7 @@ Der Eigentümer legt je Projekt unter „Teilen“ fest, wer Agenten starten dar
 | Wer stellt es um? | Nur der Eigentümer, bei Teamprojekten die Teamadministration. Über MCP: enger stellen direkt, erweitern nur nach Bestätigung. Eine Freigabe über MCP, deren Rolle das Startrecht mitbringt, braucht ebenfalls eine Bestätigung |
 | Wofür gilt es? | Nur für dieses Projekt, nicht für Unterprojekte |
 | Was darf man damit? | Eigene Läufe auf dem eigenen Mac binden, starten, fortsetzen, stoppen, beantworten |
-| Läufe anderer | Sieht, stoppt und beantwortet nur der Eigentümer. Fortsetzen kann nur, wer gestartet hat, weil der Lauf auf dessen Mac arbeitet |
+| Läufe anderer | Sehen ab „Lesen“, Rückfragen beantworten ab „Kommentieren“, Ergebnis entscheiden ab „Bearbeiten“ ([ADR 0055](adr/0055-sichtbarkeit-ab-lesen.md)). Stoppen kann nur der Eigentümer. Fortsetzen kann nur, wer gestartet hat, weil der Lauf auf dessen Mac arbeitet |
 | Automatische Starts | Bleiben beim Eigentümer |
 | Recht verloren | Offene Läufe der Person in diesem Projekt enden sofort (Regel enger, Rolle gesenkt, Freigabe weg, Projekt verschoben) |
 | Eigentümerwechsel | Setzt auf „Nur Eigentümer“ zurück |

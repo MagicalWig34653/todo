@@ -209,7 +209,7 @@ final class AgentStartRightTests: XCTestCase {
 
     // MARK: No wider than starting
 
-    /// The right covers the person's own runs. Runs of others stay with the owner: not listed, not stopped.
+    /// The right covers the person's own runs. Runs of others are seen (ADR 0055), but only the owner stops them.
     func testTheRightDoesNotReachRunsOfOthers() async throws {
         try await run { e in
             let editor = try await self.member(e, "Editor", role: .edit)
@@ -222,16 +222,16 @@ final class AgentStartRightTests: XCTestCase {
             for path in ["/v1/agents/jobs?projectID=\(e.pid)", "/v1/agents/jobs"] {
                 let page = try await e.f.test.json(.GET, path, token: editor.token)
                 let ids = (page.body?["items"] as? [[String: Any]] ?? []).compactMap { ($0["job"] as? [String: Any])?["id"] as? String }
-                XCTAssertEqual(ids, [ownID], path)
+                XCTAssertEqual(Set(ids), [ownID, foreignID], path)
             }
             let progress = try await self.call(e, "get_progress", ["taskID": e.task], editor.access)
             XCTAssertFalse(progress.isError, progress.text)
-            XCTAssertTrue(progress.text.contains(ownID)); XCTAssertFalse(progress.text.contains(foreignID))
+            XCTAssertTrue(progress.text.contains(ownID)); XCTAssertTrue(progress.text.contains(foreignID))
             let stop = try await e.f.test.json(.POST, "/v1/agents/jobs/\(foreignID)/stop", [:], token: editor.token)
             XCTAssertEqual(stop.status, .forbidden)
             XCTAssertEqual(stop.body?["reason"] as? String, "agent_run_not_yours")
             let detail = try await e.f.test.json(.GET, "/v1/agents/jobs/\(foreignID)", token: editor.token)
-            XCTAssertEqual(detail.status, .forbidden)
+            XCTAssertEqual(detail.status, .ok)
             let stopOwn = try await e.f.test.json(.POST, "/v1/agents/jobs/\(ownID)/stop", [:], token: editor.token)
             XCTAssertEqual(stopOwn.status, .ok, "\(stopOwn.body ?? [:])")
             // The owner keeps every run of the project.
@@ -278,8 +278,8 @@ final class AgentStartRightTests: XCTestCase {
         }
     }
 
-    /// The overview names the run, its words stay with the person and the owner.
-    func testTheOverviewKeepsTheWordsOfARunToThoseWhoControlIt() async throws {
+    /// Everybody who may read the project reads the words of a run in the overview (ADR 0055), without secrets.
+    func testTheOverviewShowsTheWordsOfARunToReaders() async throws {
         try await run { e in
             let editor = try await self.member(e, "Editor", role: .edit)
             let reader = try await self.member(e, "Reader", role: .read)
@@ -288,11 +288,12 @@ final class AgentStartRightTests: XCTestCase {
             let id = try XCTUnwrap(started.body["id"] as? String, "\(started.body)")
             let found = try await AgentJob.find(UUID(uuidString: id), on: e.db)
             let job = try XCTUnwrap(found)
-            job.progress = "Baut die Liste"
+            job.progress = "Baut die Liste, password=hunter2-geheim-4711"
             try await job.save(on: e.db)
-            for (token, sees) in [(editor.token, true), (e.f.session, true), (reader.token, false)] {
+            for token in [editor.token, e.f.session, reader.token] {
                 let page = try await e.f.test.json(.GET, "/v1/overview/now", token: token)
-                XCTAssertEqual("\(page.body ?? [:])".contains("Baut die Liste"), sees)
+                XCTAssertTrue("\(page.body ?? [:])".contains("Baut die Liste"))
+                XCTAssertFalse("\(page.body ?? [:])".contains("hunter2"))
             }
         }
     }

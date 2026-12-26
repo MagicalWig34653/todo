@@ -6,8 +6,6 @@ public struct AppSettings: Sendable {
     public var relyingPartyID: String
     public var relyingPartyName: String
     public var relyingPartyOrigin: String
-    /// Internal hosts and networks that administrators may use as deploy targets (ADR 0039). Empty: none.
-    var deployPrivateTargets = DeployPrivateTargets()
     /// Projects whose card chats the server answers through the Anthropic API (ADR 0049). Empty by default: nothing leaves the server.
     var assistantProjects: [UUID] = []
     /// Projects whose content never goes to a cloud voice, chosen by an administrator (`voice.localOnlyProjects`).

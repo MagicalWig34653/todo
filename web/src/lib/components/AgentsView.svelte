@@ -1,7 +1,9 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { api, type JobListItem, type JobState, type Pairing, type RunnerBinding, type RunnerDevice, type Task } from '#lib/api.js';
-	import { bindableDevices, bindingsForProject, canStopJob, validateBinding, validateRelease, SCOPE_MAX } from '#lib/agentsLogic.js';
+	import { bindableDevices, bindingsForProject, canStopJob, JOB_STATUS, validateBinding, validateRelease, SCOPE_MAX } from '#lib/agentsLogic.js';
+	import { isOwner } from '#lib/access.js';
+	import { auth } from '#lib/auth.svelte.js';
 	import { t, type MessageKey } from '#lib/i18n/index.js';
 	import { agentStartSentence, mayStartAgents } from '#lib/agentStart.js';
 	import { attempt } from '#lib/notice.svelte.js';
@@ -58,6 +60,11 @@
 	const relValid = $derived(validateRelease({ taskID: relTask, bindingID: relBinding, scope: relScope }));
 	const projectsWithBinding = $derived(workspace.projects.filter((p) => bindingsForProject(devices, p.id).length > 0));
 
+	/** Runs are visible from the read role on; whoever started one and the owner of the project stop it. */
+	const mayStop = (job: JobListItem['job']) => {
+		const p = workspace.projects.find((x) => x.id === job.projectID);
+		return !!p && mayStartAgents(p) && (isOwner(p) || job.requestedBy === auth.user?.id);
+	};
 	/** Why the chosen project offers no start, or null. */
 	const lockedReason = (id: string) => {
 		const p = workspace.projects.find((x) => x.id === id);
@@ -194,12 +201,8 @@
 	function status(d: RunnerDevice): 'revoked' | 'paired' | 'pending' {
 		return d.revokedAt ? 'revoked' : d.paired ? 'paired' : 'pending';
 	}
-	/* Traffic light of the catalog: green finished, yellow working or waiting for you, red failed, grey open. */
+	/* Traffic light of the catalog, like JOB_STATUS. */
 	const DEVICE_STATE: Record<ReturnType<typeof status>, StatusState> = { paired: 'done', pending: 'waiting', revoked: 'open' };
-	const JOB_STATE: Record<JobState, StatusState> = {
-		queued: 'open', claimed: 'progress', running: 'progress', waiting_for_answer: 'waiting', awaiting_review: 'waiting',
-		succeeded: 'done', failed: 'late', cancelled: 'open'
-	};
 </script>
 
 <section class="flex flex-col gap-4" data-testid="agents-view">
@@ -257,7 +260,7 @@
 						{:else}
 							<ul class="flex flex-col gap-0.5">
 								{#each d.bindings as b (b.id)}
-									<li class="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px]" data-testid="binding">
+									<li class="flex flex-wrap items-center gap-x-2 gap-y-1 text-[0.8125rem]" data-testid="binding">
 										<span class="font-medium">{projectName(b.projectID)}</span>
 										<span class="text-muted-foreground">{b.label}</span>
 										{#if !d.revokedAt}
@@ -351,7 +354,7 @@
 
 	{#if done}<p class="text-success text-sm" role="status" data-testid="agents-done">{done}</p>{/if}
 
-	<Panel title={t('agents.jobsTitle')}>
+	<Panel title={t('agents.jobsTitle')} description={t('agents.jobsHint')}>
 		{#snippet action()}
 			<label class="flex items-center gap-2 text-sm">
 				<span class="text-muted-foreground">{t('agents.jobsFilter')}</span>
@@ -381,14 +384,14 @@
 						{:else}
 							<span class="font-medium" data-testid="job-title">{j.taskTitle}</span>
 						{/if}
-						<Status state={JOB_STATE[j.job.state]} data-testid="job-state">{t(`agents.job.${j.job.state}` as MessageKey)}</Status>
+						<Status state={JOB_STATUS[j.job.state]} data-testid="job-state">{t(`agents.job.${j.job.state}` as MessageKey)}</Status>
 						<span class="text-muted-foreground text-xs">{t(`agents.mode.${j.job.mode}` as MessageKey)}</span>
 						{#if j.createdAt}<span class="text-muted-foreground ml-auto text-xs" data-tabular>{formatWhen(j.createdAt)}</span>{/if}
 					</div>
 					<p class="text-muted-foreground text-xs">{j.projectName}</p>
 					<JobOriginNote jobID={j.job.id} />
-					{#if j.job.progress}<p class="line-clamp-2 text-[13px]">{j.job.progress}</p>{/if}
-					{#if canStopJob(j.job.state)}
+					{#if j.job.progress}<p class="line-clamp-2 text-[0.8125rem]">{j.job.progress}</p>{/if}
+					{#if canStopJob(j.job.state) && mayStop(j.job)}
 						{#if confirmStop === j.job.id}
 							<div class="flex flex-wrap items-center gap-1 text-xs" role="alert">
 								<span class="text-muted-foreground">{t('agents.stopConfirm', { title: j.taskTitle })}</span>

@@ -22,7 +22,7 @@ struct ExplainedRefusalMiddleware: AsyncMiddleware {
 }
 
 /// Starting agents is its own right of a project (card 4F2C1AE5, `AgentStartRule`); edit access alone never implies it.
-/// It covers the person's own runs. Runs that somebody else started stay with that person and the project owner.
+/// It covers the person's own runs. Stopping a run stays with whoever started it and the project owner.
 extension ProjectAccess {
     @discardableResult
     func startAgent(in projectID: UUID) async throws -> Project {
@@ -33,7 +33,7 @@ extension ProjectAccess {
         return project
     }
 
-    /// See, stop, answer or review a run that `requester` started.
+    /// Stop a run that `requester` started. Seeing, answering and reviewing it follow the project role (ADR 0055).
     func controlAgentRun(in projectID: UUID, requestedBy requester: UUID) async throws {
         let project = try await startAgent(in: projectID)
         if requester == user.id { return }

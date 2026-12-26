@@ -43,5 +43,5 @@
 		onended={() => (playing = false)}
 		onerror={() => ((failed = true), (playing = false))}
 	></audio>
-	{#if failed}<span class="text-destructive text-[13px]" role="status" data-testid="brain-audio-failed">{t('brain.audioFailed')}</span>{/if}
+	{#if failed}<span class="text-destructive text-[0.8125rem]" role="status" data-testid="brain-audio-failed">{t('brain.audioFailed')}</span>{/if}
 </div>

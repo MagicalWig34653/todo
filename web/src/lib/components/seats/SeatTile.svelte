@@ -68,13 +68,13 @@
 		<svelte:element this={`h${level}`} class="max-w-full shrink-0 text-base font-semibold [overflow-wrap:anywhere]" data-testid="seat-name">{seatName(seat)}</svelte:element>
 		{#if verdict}
 			<!-- Symbol and word first, colour only adds (card 42EBA1D0): arbeitet / wartet auf … / hängt seit … / wartet grundlos. -->
-			<Status state={verdictState} class="shrink-0 text-[13px] font-semibold" data-testid="seat-verdict" data-tone={verdict.tone}
+			<Status state={verdictState} class="shrink-0 text-[0.8125rem] font-semibold" data-testid="seat-verdict" data-tone={verdict.tone}
 				><span class="sr-only">{t('seats.verdict.label')}: </span>{verdict.text}</Status
 			>
 		{:else if seat.state === 'blocked' && !other}
-			<Badge variant="warning" class="shrink-0 text-[13px]" data-testid="seat-state"><Ban aria-hidden="true" />{state.text}</Badge>
+			<Badge variant="warning" class="shrink-0 text-[0.8125rem]" data-testid="seat-state"><Ban aria-hidden="true" />{state.text}</Badge>
 		{:else}
-			<Status state={seatStatus} class="shrink-0 text-[13px]" data-testid="seat-state">{state.text}</Status>
+			<Status state={seatStatus} class="shrink-0 text-[0.8125rem]" data-testid="seat-state">{state.text}</Status>
 		{/if}
 	</div>
 
@@ -122,7 +122,7 @@
 					{/if}
 				</div>
 			{/if}
-			{#if current.job}<p class="text-muted-foreground text-[13px] [overflow-wrap:anywhere]" data-testid="seat-job"><span class="font-medium">{t('seats.job')}:</span> {current.job}</p>{/if}
+			{#if current.job}<p class="text-muted-foreground text-[0.8125rem] [overflow-wrap:anywhere]" data-testid="seat-job"><span class="font-medium">{t('seats.job')}:</span> {current.job}</p>{/if}
 			<p class="text-muted-foreground flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs" data-testid="seat-meta">
 				{#if since}<span data-testid="seat-since">{since}</span>{/if}
 				{#if lastSign}<span data-testid="seat-last-sign">{lastSign}</span>{/if}
@@ -141,7 +141,7 @@
 				<!-- The last steps with clock time, folded (Lino 4.12. 14:25: "was hat der in den 30 min gemacht?"). -->
 				<details class="group text-sm" data-testid="seat-history">
 					<summary
-						class="focus-visible:ring-ring max-menu:min-h-11 inline-flex min-h-6 cursor-pointer list-none items-center gap-1.5 rounded text-[13px] font-medium outline-none focus-visible:ring-2 [&::-webkit-details-marker]:hidden"
+						class="focus-visible:ring-ring max-menu:min-h-11 inline-flex min-h-6 cursor-pointer list-none items-center gap-1.5 rounded text-[0.8125rem] font-medium outline-none focus-visible:ring-2 [&::-webkit-details-marker]:hidden"
 						><History class="size-3.5 shrink-0" aria-hidden="true" />{steps.length === 1 ? t('seats.historyOne') : t('seats.history', { count: steps.length })}</summary
 					>
 					<ol class="surface-well mt-1.5 flex flex-col gap-1 rounded-xl px-3 py-2" aria-label={t('seats.historyLabel')}>

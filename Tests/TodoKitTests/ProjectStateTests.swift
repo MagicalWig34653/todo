@@ -546,10 +546,10 @@ final class ProjectStateTests: XCTestCase {
         eq(try await t.json(.GET, "/v1/agents/jobs?state=bogus", token: a.token).status, .badRequest)
         eq(try await t.json(.GET, "/v1/agents/jobs?limit=0", token: a.token).status, .badRequest)
         eq(try await t.json(.GET, "/v1/agents/jobs?before=x", token: a.token).status, .badRequest)
-        // Agent execution is an owner capability: a manager neither lists nor filters by the project.
+        // Seeing runs follows the read role (ADR 0055): the manager sees the same list; a stranger sees nothing.
         let foreignJobs = try await t.json(.GET, "/v1/agents/jobs", token: b.token)
-        XCTAssertEqual((foreignJobs.body?["items"] as? [Any])?.count, 0)
-        eq(try await t.json(.GET, "/v1/agents/jobs?projectID=\(pid)", token: b.token).status, .forbidden)
+        XCTAssertEqual((foreignJobs.body?["items"] as? [Any])?.count, 3)
+        eq(try await t.json(.GET, "/v1/agents/jobs?projectID=\(pid)", token: b.token).status, .ok)
         eq(try await t.json(.GET, "/v1/agents/jobs?projectID=\(UUID())", token: a.token).status, .notFound)
         eq(try await t.json(.GET, "/v1/agents/jobs").status, .unauthorized)
     }

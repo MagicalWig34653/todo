@@ -40,7 +40,7 @@
 		<Badge variant={originVariant} data-testid="srv-origin-{setting.key}">{originText}</Badge>
 		{#if setting.requiresRestart}<Badge variant="outline" data-testid="srv-restart-{setting.key}">{t('admin.server.restart')}</Badge>{/if}
 	</div>
-	<p class="text-muted-foreground text-[13px]">{setting.help}{#if setting.requiresRestart}&nbsp;{t('admin.server.restart.hint')}{/if}</p>
+	<p class="text-muted-foreground text-[0.8125rem]">{setting.help}{#if setting.requiresRestart}&nbsp;{t('admin.server.restart.hint')}{/if}</p>
 
 	{#if setting.locked}
 		<div class="flex flex-col gap-1">

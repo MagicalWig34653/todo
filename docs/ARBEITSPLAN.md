@@ -9,6 +9,10 @@ Stand in [STATUS](STATUS.md), Entscheidungen in [ENTSCHEIDUNGEN](ENTSCHEIDUNGEN.
 - Code, Tests und CI-Job auf `brain/deploy-folders-95f4a4b2`. Weiter: CI grün, Bilder prüfen, mergen; kein Deploy.
 - Abnahme-Befunde B1 bis B8 auf `brain/deploy-folders-fix-95f4a4b2`; offen: CI, E2E `deploy-variant-a` mit `web=branch`, Bilder, Merge.
 
+## Checkpoint 25.12.2026 – Deploy-Nacharbeiten (`D091535A`, f-d39b52e5)
+
+- Umgesetzt auf `brain/deploy-followups-d091535a-1225` (Details in `docs/STATUS.md`). Zusammengeführt am 26.12. (PR 361, `1bb29e8a`); offen nur der Server-Deploy (Lino).
+
 ## Checkpoint 25.12.2026 – Agenten starten als Projektrecht (`4F2C1AE5`, f-5da07781)
 
 Server, MCP und PWA fertig; Details in `STATUS.md`. Nächster Schritt: Sehen ab Lesen (`837D3736`) baut auf `ProjectAccess.controlAgentRun` auf.
@@ -24,7 +28,7 @@ PR #302: gzip-Stufe 1, schlankes Board, Galerie mit Vorschaubildern, Schranke vo
 
 ## Checkpoint 25.12.2026 – Papierkorb (`837D3736`, f-92e0f662)
 
-Teil 1 der Berechtigungs-Umsetzung: ADR 0054. Zusammengeführt wird PR #360 nur mit grüner CI. Nächster Schritt danach: die offenen Sichtbarkeitsregeln als eigene Schritte, Papierkorb in der Apple-App.
+Teil 1 der Berechtigungs-Umsetzung: ADR 0054. Zusammengeführt wird PR #360 nur mit grüner CI. Die vier Sichtbarkeitsregeln folgen mit ADR 0055 (f-28a92c53, Branch `brain/visibility-837d3736-1226`). Danach offen: beides in der Apple-App.
 
 ## Checkpoint 25.12.2026 – Platzhalter der Kachel „Auslastung“ (`673E095E`, f-669502b9)
 
@@ -110,13 +114,12 @@ Beim Aufteilen von `STATUS.md` (Karte 94D54719) aus den Einträgen bis 08.12. ge
 - 19.–22.11. Kommentarfehler `DA09D11A`: Lino nach Gerät und Fehlertext fragen oder Live-Logs lesen.
 - 05.12. „PWA mobil zu breit“: Bestätigung auf dem echten iPhone (Frage `1C9CF90B`); Ansicht mit 335 Deploy-Dateien ungeprüft.
 - Telefon: Live-Ursache „Verbindung nicht möglich“, Reverse Proxy mit WebSocket-Upgrade, `TODO_VOICE_LOCAL_ONLY_PROJECTS` in Produktion, Gespräch am Mac.
-- Deploy-Funktion: eigene GitHub-App anlegen und mit zwei echten Konten erproben (`CE1DAD7D`), Probelauf mit echtem Test-Server, `intern.brandt-vk.de` freigeben, danach Phase 4; ob die eigene Adresse ab Werk gesperrt bleibt.
+- Deploy-Funktion: eigene GitHub-App anlegen und mit zwei echten Konten erproben (`CE1DAD7D`), Probelauf mit echtem Test-Server, danach Phase 4 (die Freigabe interner Ziele ist entfallen, `D091535A`); ob die eigene Adresse ab Werk gesperrt bleibt.
 - 07.12. `/mcp/dot` (`51779C08`): öffentliche HTTPS-Adresse, Durchlauf mit ChatGPT (`AAA3A830`); ChatGPT als MCP-Client live bestätigen.
 - Entscheidungen offen: Berechtigungskonzept (elf Punkte, Umsetzung ab `EF38C247`), Verbindungen durchs Brain V1–V4 (`C316D5E1`, `63564342`, `F412FE38`, `6B72921B`), Kundenprojekt-Merkmal `C10D41E1`, Vorauswahl bei Projektgruppen in der Vollmacht, UX-Konzept §8.
 
 ### Server und PWA
 - `settings rotate-key` verschlüsselt Deploy- und Webhook-Geheimnisse nicht neu (`KONFIGURATION.md`, am Code bestätigt).
-- `security.deployPrivateTargets` wird noch angenommen, wirkt aber nicht: entfernen oder als Sperrliste neu bauen (am Code bestätigt).
 - „Jetzt“, Warteliste: Tooltip zeigt die rohe ISO-Zeit (`NowWaitingList.svelte`, am Code bestätigt).
 - `scripts/swarm-smoke.sh` läuft nirgends; kein Lauf auf Test-Swarm, `PINNED_NODE` ungedeckt.
 - Grenzen/Schutz: keine Ratenbegrenzung für Deploy-Test/Abgleich und GitHub-Leseanfragen, keine je Projekt; FTPS-Rebinding zwischen Prüfung und Verbindung; Passwortwechsel und Passkey-Widerruf beenden keine Sitzungen; Rate-Limit hinter Reverse Proxy zählt dessen IP; kein Passkey-Step-up beim Erteilen der Brain-Vollmacht; Einwilligung (Datenschutz) wird nur in Clients durchgesetzt.
@@ -508,6 +511,12 @@ Künftige Python-E2E-Skripte und ihre Shell-Starter verwenden `scripts/e2e_lib.p
 - Stand: B1–B3 und N1–N4 umgesetzt (STATUS-Nachtrag), MariaDB-Protokoll im Nachweisordner.
 - Nächster Schritt: erneute Abnahme; danach Schritt 8 auf `GET /v1/planning/timeline` und `/timeline/unscheduled`.
 
+## Checkpoint 25.12.2026 – UX-Umbau Schritt 8: Zeitleiste, lesen (`3FA84340`, f-280a3157)
+
+- Stand: Bereich `/timeline` in der PWA (`web/src/lib/components/timeline/`, Regeln in `web/src/lib/timeline.ts`), PR #354, Zweig `brain/3fa84340-1225`. Kein Server- und kein Vertragswechsel.
+- Prüfung: `web/tests/timeline.test.ts`, `web/e2e/timeline.spec.ts` (Bilder im CI-Artefakt `playwright-pictures`, Ordner `zeitleiste`).
+- Nächster Schritt: Schritt 9 „ziehen“; Zeitleiste in der Apple-App als eigene Karte.
+
 ## Checkpoint 03.12.2026 – UX-Umbau Schritt 7: Zeitleiste, Daten (`7CF265B4`, f-131cbb00)
 
 - Stand: `start_on`, Timeline-Endpunkt, Meilenstein-PATCH, MCP-Feld, Verträge und Handbuch umgesetzt (Details STATUS 03.12.).
@@ -603,7 +612,7 @@ Kartenkommentar E21246DA bei Lino beantragt, gelöscht ist nichts. Geprüft: Ren
 ## Checkpoint 03.12.2026: Deploy-Sperren und chtimes (`E3A96243`, f-6b118920)
 
 - Stand: umgesetzt, auf Variante A zusammengeführt, gepusht (`00c7fa7`), CI und E2E grün (siehe STATUS 03.12.), ADR 0039 Nachtrag, `deploy.yaml` 1.13.0, Handbuch 1.67.0. Kein Deploy.
-- Nächster Schritt: Lino entscheidet über die Sperren-Liste auf der Karte (u. a. wirkungslose Einstellung `security.deployPrivateTargets`); Server-Deploy bei Lino.
+- Nächster Schritt: Lino entscheidet über die Sperren-Liste auf der Karte (die wirkungslose Einstellung `security.deployPrivateTargets` ist seit `D091535A` entfernt); Server-Deploy bei Lino.
 
 ## Checkpoint 02.12.2026 – Deploy-Reiter, zweite Nachforderung
 
