@@ -90,6 +90,7 @@ const read = (project: string) => mcpCall(agent, token, 'list_tasks', { projectI
 
 test('consent page: one tick includes the sub-projects, and one sentence says what applies', async () => {
 	const allow = await openConsent('Claude');
+	await shots('zustimmung-leer');
 	await expect(subs('Praxis Sonnenhof')).toHaveCount(0);
 	await box('Praxis Sonnenhof').check();
 	await expect(subs('Praxis Sonnenhof')).toBeChecked();
@@ -104,7 +105,7 @@ test('consent page: one tick includes the sub-projects, and one sentence says wh
 	token = await allow();
 });
 
-test('the assistant reaches a later sub-project without any further step, a deselected one never', async () => {
+test('the assistant reaches a later sub-project without any further step, a deselected one never', async ({ browser }) => {
 	for (const name of ['Praxis Sonnenhof', 'Website', 'Terminbuch']) expect((await read(name)).isError, name).toBe(false);
 	await create('Praxis-App', 'Website');
 	expect((await read('Praxis-App')).isError, 'created after the consent').toBe(false);
@@ -117,6 +118,16 @@ test('the assistant reaches a later sub-project without any further step, a dese
 	}
 	const unknown = await mcpCall(agent, token, 'list_tasks', { projectID: '00000000-0000-4000-8000-000000000001' });
 	expect(unknown).toEqual({ isError: true, text: 'not_found' });
+
+	// A project of another person: the same answer as for one that does not exist.
+	const invitation = await page.request.post('/v1/invitations', { data: {} });
+	expect(invitation.ok(), await invitation.text()).toBeTruthy();
+	const other = await signedInPage(browser, 'Ben Sommer', ((await invitation.json()) as { token: string }).token);
+	const made = await other.request.post('/v1/projects', { data: { name: 'Bens Steuer', parentID: null } });
+	expect(made.ok(), await made.text()).toBeTruthy();
+	const foreign = await mcpCall(agent, token, 'list_tasks', { projectID: ((await made.json()) as { id: string }).id });
+	expect(foreign).toEqual({ isError: true, text: 'not_found' });
+	await other.context().close();
 });
 
 test('"Verbundene Apps" names the tick, and taking it away ends the access to the sub-projects', async () => {
@@ -191,7 +202,7 @@ test('one sentence, also with projects that are only read and the right to creat
 	await shots('zustimmung-lange-liste');
 });
 
-test('"Verbundene Apps": loading and failing states', async () => {
+test('"Verbundene Apps": loading, failing and empty states', async () => {
 	let release = () => {};
 	const held = new Promise<void>((resolve) => (release = resolve));
 	let fail = false;
@@ -206,5 +217,10 @@ test('"Verbundene Apps": loading and failing states', async () => {
 	await page.reload();
 	await expect(page.getByTestId('oauth-load-error')).toBeVisible();
 	await shots('verbundene-apps-fehler', page.getByTestId('bm-list'));
+	await page.unroute('**/oauth/grants');
+	await page.route('**/oauth/grants', (route) => route.fulfill({ json: [] }));
+	await page.reload();
+	await expect(page.getByText('Keine Anwendung verbunden.')).toBeVisible();
+	await shots('verbundene-apps-leer', page.getByTestId('bm-list'));
 	await page.unroute('**/oauth/grants');
 });
