@@ -1821,6 +1821,16 @@ Die Fortschrittsstriche standen unten in „Details“ und am Handy hinter „We
 - **Wer nur lesen darf, sieht im Projektkopf keine Zahl wartender Fragen.** Grund: Abnahme f-c71c2de7, das Board zeigt diese Frage nur, wenn man antworten darf.
 - **Ein Board ohne eine einzige Aufgabe zeigt „Erste Aufgabe anlegen“** in der ersten Spalte. Grund: die Eingabezeile erscheint sonst erst beim Überfahren und fehlt am Handy.
 
+## Rechner-Ansicht statt Pipeline-Übersicht (26.12.2026, Karte 4DB2D02B)
+
+- **Entscheidung (Lino 25.12., L-401f):** Die Seite „Rechner“ ersetzt die Flow-Ansicht ganz; `/pipeline` leitet weiter, die Pipeline je Karte bleibt. Inventar: `docs/MACHINES.md`.
+- **Name „Rechner“** statt „Jetzt“ aus der Vorlage. Grund: eine Seite „Jetzt“ gibt es schon; jede Funktion steht genau einmal da.
+- **Eigener Scope `machines:write`, Schreiben nur über MCP.** Grund: wer nur Aufgaben bearbeiten darf, soll nichts über Rechner behaupten; das sendende Skript ist ohnehin ein MCP-Client.
+- **Zuordnung Aufgabe → Rechner kommt aus der Plätze-Meldung** (`machine`), keine zweite Meldung. Grund: frühere Entscheidung „Plätze-Meldung additiv erweitern“.
+- **Die vier Standardrechner erscheinen erst nach einer Meldung des Kontos.** Grund: andere Konten sollen keine fremden Gerätenamen sehen.
+- **Werte älter als 15 Minuten gelten als unbekannt.** Grund: wie bei den Plätzen; ein alter Messwert täuscht.
+- **Entfallen:** fliegende Karten, Tor-Animation, Zahl „Unterwegs“ (die Stationen nennen ihre Zahlen), Projekt-Chips (Projekt im Bild antippen).
+
 ## Browser-Tests auf `main` wieder grün (26.12.2026, Karte 7A066404)
 
 - Eine schon gesehene Karte und ihr Planungsblock stehen vor dem ersten Zeichnen da (`$effect.pre`, Planung aus `viewCache`); die Systemmeldung in „Start“ wird mit den Hauptseiten vorgeladen. Grund: Beides ließ kurz einen Platzhalter aufblitzen (`nav-denksekunde`, `speed`).

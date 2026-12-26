@@ -26,6 +26,10 @@ Server, MCP und PWA fertig; Details in `STATUS.md`. Nächster Schritt: Sehen ab 
 
 PR #302: gzip-Stufe 1, schlankes Board, Galerie mit Vorschaubildern, Schranke vor dem Push. Zahlen: `docs/belege/server-speed/README.md`. Karte D2B38E1E (PR #331, #336): alle vier Leseziele im Ziel, Schranke ohne Ausnahmen. Kein Deploy.
 
+## Checkpoint 26.12.2026 – Rechner-Ansicht (`4DB2D02B`, f-2c7639a8)
+
+- Stand und Belege: Status 26.12. und `docs/MACHINES.md`. Nächster Schritt: Orchestrator-Skript, das `report_machines` und `seats[].machine` sendet.
+
 ## Checkpoint 25.12.2026 – Papierkorb (`837D3736`, f-92e0f662)
 
 Teil 1 der Berechtigungs-Umsetzung: ADR 0054. Zusammengeführt wird PR #360 nur mit grüner CI. Die vier Sichtbarkeitsregeln folgen mit ADR 0055 (f-28a92c53, Branch `brain/visibility-837d3736-1226`). Danach offen: beides in der Apple-App.
