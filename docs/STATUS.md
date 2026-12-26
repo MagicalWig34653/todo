@@ -50,6 +50,7 @@
 
 ## 26.12.2026: Drei Teststufen (Karte `DCDF05FC`, f-92414061, Branch `brain/test-levels-dcdf05fc`; kein Deploy)
 
+- In `main`: PR #390 (`5b62414b7`), voller PR-Lauf 51921462971 grün; erster Nachtlauf von Hand 51926706730.
 - Stufenauswahl `scripts/test_level.py` (Tests `scripts/test-test-level.py`), Sammel-Job `test-scope (…)`, `nightly.yml`, `:edge`/`:latest` nur aus vollem Lauf. Begründung: `docs/ENTSCHEIDUNGEN.md`.
 - Offen: `docs/BETRIEB.md` und `deploy/swarm/config-help.tsv` sagen noch „edge folgt jedem Build von main“; jetzt nur volle Stände (Änderung dort gleicht den Zweig `deploy` ab, deshalb nicht mitgemacht).
 
