@@ -62,6 +62,9 @@
 - In `main`: PR #390 (`5b62414b7`, voller PR-Lauf 51921462971, 48 min mit Warteschlange) und PR #394 (`dc4d04966`, Browser-Testreihe folgt dem Image).
 - Gemessen: Doku PR #391 (Lauf 51926741424, 3 min mit Warteschlange); klein Probe-PR #392, nicht zusammengeführt (Lauf 51926749973: Backend-Klasse 263 s, Browser-Spec 99 s, PWA 74 s; mit Warteschlange 29 min). Im ersten Versuch hing der Checkout auf GitHub 908 s.
 - Stufenauswahl `scripts/test_level.py` (Tests `scripts/test-test-level.py`), Sammel-Job `test-scope (…)`, `nightly.yml`, `:edge`/`:latest` nur aus vollem Lauf. Begründung: `docs/ENTSCHEIDUNGEN.md`.
+- Nachtlauf von Hand 51935447696 (mit #394): voller CI-Lauf 51935508739 grün, 56 min mit Warteschlange. Tags belegt: `7609f2f57` nur `sha-` (Lauf 51927232550), voller Stand `13d82757b` `:edge`, `:latest`, `sha-` (Lauf 51941065854).
+- Sporadisch rot im vollen Lauf (je ein späterer Lauf grün): `deploy-folders.spec.ts` (`page.reload` über 60 s, Lauf 51929405448) und der Job „Project site“ (Firefox lädt `assets/icon.svg` nicht, Lauf 51938337685). Ein roter voller Lauf hält `:edge`/`:latest` an.
+- Bei vielen Merges verdrängt ein neuer Image-Lauf den wartenden; dann zieht erst der Nachtlauf `:edge` nach.
 - Offen: `docs/BETRIEB.md` und `deploy/swarm/config-help.tsv` sagen noch „edge folgt jedem Build von main“; jetzt nur volle Stände (Änderung dort gleicht den Zweig `deploy` ab, deshalb nicht mitgemacht).
 
 ## 24.12.2026: Deploy-Vergleich nach Ordnern (Karte `95F4A4B2`, f-f0875139; Branch `brain/deploy-folders-95f4a4b2`, kein Deploy)
