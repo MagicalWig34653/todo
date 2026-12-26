@@ -1,5 +1,5 @@
-# Full run once a night, only when main has a commit without a green full run: CI, image tags (:edge, :latest) and the
-# browser tests (scripts/test_level.py nightly).
+# Full run once a night, only when main has a commit without a green full run: CI and image tags (:edge, :latest); the browser
+# tests (e2e.yml) follow the published image (scripts/test_level.py nightly).
 name: Nightly
 
 on:

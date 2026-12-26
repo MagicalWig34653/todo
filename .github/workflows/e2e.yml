@@ -34,11 +34,10 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # After a push, the browser tests run only for a full commit; small and docs commits are covered by the nightly run.
+  # After "Docker publish" (push or nightly), the browser tests run only for a full commit; the rest is covered at night.
   scope:
     name: Test level of the commit
-    # A dry run of Docker publish (workflow_dispatch) pushes no tag, so there is no sha- image to test.
-    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:

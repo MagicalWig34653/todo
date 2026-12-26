@@ -1036,7 +1036,8 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
   - **Voll:** alles Übrige, auch Unbekanntes. Zusätzlich, wenn eine geänderte Zeile nach Löschen, Passkey, Token, Secret, Recht, Verschlüsselung oder Mail aussieht.
 - **Images:** `:edge` und `:latest` nur nach `test-scope (full)`, sonst nur `:sha-…`. Grund: Stack und `update.sh` folgen `edge`; ohne diese Sperre käme ein Stand mit kleinen Tests auf die Server. Release-Tags `v*` brauchen ebenfalls voll. Ergänzt E1CB7997.
 - **Browser-Testreihe (`e2e.yml`):** nach einem Push nur noch für volle Stände, sonst im Nachtlauf.
-- **Nachtlauf (`nightly.yml`, 01:23 UTC):** nur ohne grünen vollen Lauf des main-Stands; startet CI, Docker publish (setzt die Tags) und die Browser-Testreihe.
+- **Nachtlauf (`nightly.yml`, 01:23 UTC):** nur ohne grünen vollen Lauf des main-Stands; startet CI und Docker publish (setzt die Tags); die Browser-Testreihe folgt dem veröffentlichten Image.
+- **Grenze:** Folgt auf einen vollen Stand sofort ein weiterer Merge, verdrängt dessen Image-Bau den wartenden. Dann bleiben `:edge`/`:latest` auf dem älteren vollen Stand, bis der Nachtlauf sie nachzieht.
 - **Projektseite:** PR-Prüfung als Job `site` in `ci.yml` statt in `pages.yml`, damit das Sammel-Urteil sie enthält.
 
 ## Testdaten höchstens so lang wie die Spalte (15.12.2026, Karte C3F47D8E)
