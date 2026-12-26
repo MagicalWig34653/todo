@@ -93,6 +93,6 @@ test('loading and error of the usage panel say what is going on and offer a retr
 	await expect(page.getByText('Verbrauch und Freigabe konnten nicht geladen werden. Bitte erneut laden.')).toBeVisible();
 	await pics('error');
 	await page.unroute('**/v1/admin/assistant');
-	await page.getByRole('button', { name: 'Erneut laden' }).click();
+	await page.getByRole('button', { name: 'Erneut versuchen' }).click();
 	await expect(page.getByTestId('assistant-state')).toContainText('kein Zugangsschlüssel für Anthropic');
 });
