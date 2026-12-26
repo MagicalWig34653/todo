@@ -1,0 +1,83 @@
+openapi: 3.0.3
+info:
+  title: Todolino Entscheidungsstapel
+  version: 1.0.0
+  description: |
+    Karte 8D7100AF. Alles, was auf die Entscheidung der angemeldeten Person wartet, **neueste zuerst** (createdAt, id
+    absteigend): offene Rückfragen, ausstehende Reviews, Pläne, die auf Freigabe warten. Reine Lesesicht; entschieden wird
+    über die bestehenden Endpunkte. Rechte wie "Für dich" (feed.yaml): Rückfragen ab Rolle comment, Reviews und Pläne ab
+    edit, ein benannter Reviewer sieht sein Review allein; Pläne nur in Projekten mit Freigabeschritt und Benachrichtigung.
+    Bestätigungsanfragen (Löschen, Verbinden), Zugriffs- und Rollenanfragen sind nicht Teil der Antwort: sie bleiben in
+    GET /v1/feed und werden von den Apps in denselben Stapel einsortiert, nur mit bewusstem Tippen.
+
+    Regeln für die Apps (Lino 26.12.2026), nichts davon speichert der Server:
+    - **Später** stellt die Karte nur in der laufenden Ansicht hinten an; neu geöffnet gilt wieder neueste zuerst.
+    - **Rückgängig** holt auch eine zurückgestellte Karte nach vorn.
+    - Eine Entscheidung wird erst nach **8 Sekunden** gesendet; bis dahin nimmt Rückgängig sie ohne Server-Aufruf zurück.
+      Verlässt die Person die Ansicht, wird sofort gesendet. Scheitert das Senden, kommt die Karte mit Meldung zurück.
+      Reviews lassen sich danach noch über POST /v1/tasks/{id}/review/undo zurücknehmen (ADR 0027), Antworten nicht.
+    - **tapOnly** = true: Hochladen, Löschen, Kosten oder eine Planfreigabe können dranhängen. Nie per Wischen oder
+      Ja/Nein-Taste, nur per bewusstem Tippen auf die Antwort.
+    - Wischen (nur bei tapOnly = false): rechts Ja, links Nein, nach unten Später. Ja/Nein gibt es bei Reviews ohne
+      Varianten (Ja = accept, Nein = request_changes mit Begründung) und bei Rückfragen mit genau zwei Antworten, deren
+      erste mit "Ja" und zweite mit "Nein" beginnt. Sonst sind die Antworten bzw. Varianten die Tasten.
+    - **Antworten**: Rückfrage = eigener Text (POST /v1/questions/{id}/answer {answer, freeText:true}), Review und Plan =
+      Kommentar an der Karte (POST /v1/tasks/{id}/comments), ohne Entscheidung.
+
+    Entscheiden: POST /v1/questions/{id}/answer {answer}; POST /v1/tasks/{taskID}/review/decision {decision, note?,
+    variantID?}; POST /v1/tasks/{taskID}/plan/decision {decision, version, comment?}.
+
+    MCP: get_decision_stack {projectID?, scope?} (tasks:read) liefert dieselben Einträge, begrenzt auf den Grant.
+security:
+- bearerAuth: []
+- sessionCookie: []
+paths:
+  /v1/decision-stack:
+    get:
+      operationId: getDecisionStack
+      summary: Entscheidungsstapel
+      parameters:
+      - {name: projectID, in: query, schema: {type: string, format: uuid}, description: inkl. Teilprojekte}
+      responses:
+        '200': {description: DecisionStack, content: {application/json: {schema: {$ref: '#/components/schemas/DecisionStack'}}}}
+        '400': {description: invalid_projectID}
+        '401': {description: nicht angemeldet}
+        '404': {description: projectID unsichtbar oder unbekannt}
+components:
+  schemas:
+    DecisionStack:
+      type: object
+      required: [generatedAt, total, items]
+      properties:
+        generatedAt: {type: string, format: date-time}
+        projectID: {type: string, format: uuid, nullable: true}
+        total: {type: integer, description: alle wartenden Einträge; items enthält höchstens 100}
+        items: {type: array, items: {$ref: '#/components/schemas/DecisionStackItem'}}
+    DecisionStackItem:
+      type: object
+      required: [id, kind, projectID, projectName, taskID, taskTitle, title, options, blocking, images, actor, waitingAgents, tapOnly, concernsMe]
+      properties:
+        id: {type: string, description: 'stabil je Objekt: question:<uuid>, review:<uuid>, plan:<taskID>:<version>'}
+        kind: {type: string, enum: [question, review, plan]}
+        projectID: {type: string, format: uuid}
+        projectName: {type: string}
+        taskID: {type: string, format: uuid}
+        taskTitle: {type: string}
+        title: {type: string, description: Frage, Review-Zusammenfassung oder Plan-Überschrift (Markdown)}
+        detail: {type: string, nullable: true, description: erste Zeile eines Plans}
+        recommendation: {type: string, nullable: true, description: 'Rückfrage: erste Antwort. Review: Kommentar der beauftragten Brain-Verbindung.'}
+        options: {type: array, items: {type: string}}
+        blocking: {type: boolean}
+        questionID: {type: string, format: uuid, nullable: true}
+        reviewID: {type: string, format: uuid, nullable: true}
+        planVersion: {type: integer, nullable: true}
+        variants: {type: array, nullable: true, description: wie ReviewDTO.variants, items: {type: object}}
+        attachmentIDs: {type: array, nullable: true, items: {type: string, format: uuid}}
+        images: {type: array, description: 'höchstens 3; die im Review genannten Bilder, sonst die neuesten Build-Bilder der Karte (wie feed.yaml images[])', items: {type: object}}
+        actor: {type: object, description: '{type, id, name?}'}
+        createdAt: {type: string, format: date-time}
+        waitingAgents: {type: integer, description: Agents, die an dieser Karte auf eine Antwort warten (nur auf der Karte zeigen)}
+        tapOnly: {type: boolean}
+        concernsMe: {type: boolean, description: 'false, wenn jemand anderes zuständig ist (ADR 0043)'}
+        assigneeID: {type: string, format: uuid, nullable: true}
+        assigneeName: {type: string, nullable: true}
