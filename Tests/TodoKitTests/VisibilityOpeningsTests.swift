@@ -196,6 +196,13 @@ final class VisibilityOpeningsTests: XCTestCase {
             // Repeating the same choice is harmless.
             let again = try await rest(e, .POST, "/v1/agents/questions/\(second.agentQuestion)/answer", ["value": shown[0]])
             XCTAssertEqual(again.status, .ok, "\(again.body ?? [:])")
+            // Nor does the answered question confirm a guess, on neither way.
+            let guessed = try await rest(e, .POST, "/v1/agents/questions/\(second.agentQuestion)/answer", ["value": raw[0]])
+            XCTAssertEqual(guessed.status, .conflict)
+            let guessedFreely = try await rest(e, .POST, "/v1/questions/\(second.question)/answer", ["answer": raw[0], "freeText": true])
+            XCTAssertEqual(guessedFreely.status, .conflict)
+            let after = try await rest(e, .GET, "/v1/agents/jobs/\(try first.work.job.requireID())")
+            XCTAssertEqual((after.body?["questions"] as? [[String: Any]])?.first?["answer"] as? String, shown[1])
             for (id, expected) in [(first.agentQuestion, raw[1]), (second.agentQuestion, raw[0])] {
                 let answer = try await AgentAnswer.query(on: e.db).filter(\.$questionID == id).first()
                 XCTAssertEqual(answer?.value, expected)

@@ -541,7 +541,7 @@ extension AgentService {
         let authorID = try user.requireID()
         // People choose from masked options (ADR 0055); the runner gets exactly the option it offered. The unmasked text itself
         // is no valid choice, otherwise the refusal would tell whether a guessed secret is right.
-        let offered = question.options.isEmpty || SecretFilter.redactOptions(question.options).contains(value)
+        let isChoice = SecretFilter.redactOptions(question.options).contains(value)
         let value = SecretFilter.original(of: value, in: question.options)
         return try await database.transaction { db in
             try await lockSharingGraph(on: db)
@@ -549,10 +549,10 @@ extension AgentService {
             try await lockRow(table: RunnerDevice.schema, id: binding.deviceID, on: db)
             let job = try await accessibleJob(question.jobID, user: user, role: .comment, on: db)
             if let existing = try await AgentAnswer.query(on: db).filter(\.$questionID == questionID).first() {
-                guard existing.value == value, existing.authorID == user.id else { throw Abort(.conflict, reason: "answer_already_given") }
+                guard existing.value == value, isChoice || !question.options.contains(value), existing.authorID == user.id else { throw Abort(.conflict, reason: "answer_already_given") }
             } else {
                 guard job.state == "waiting_for_answer" else { throw Abort(.conflict) }
-                if !freeText, !offered { throw Abort(.badRequest, reason: "invalid_answer_option") }
+                if !freeText, !question.options.isEmpty, !isChoice { throw Abort(.badRequest, reason: "invalid_answer_option") }
                 try await AgentAnswer(questionID: questionID, authorID: authorID, value: AgentService.text(value)).save(on: db)
                 try await WorkflowMirror.runnerAnswered(question, value: value, userID: authorID, on: db)
                 try await AgentService.event(job, kind: "answered", detail: questionID.uuidString, on: db)

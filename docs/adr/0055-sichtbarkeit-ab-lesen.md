@@ -25,7 +25,7 @@ Wem die Rolle zum Antworten oder Entscheiden fehlt, der sieht Frage, Antwortmög
 
 ## Gegenlesen
 
-Unabhängig gegengelesen am 26.12.2026 (Prüf-Agent `security-auditor`, nur lesend): kein schwerer Befund. Behoben: Entscheiden und Beantworten nehmen jetzt dieselbe Sperre wie Freigaben und das Benennen einer Person; ein wiederholter Start antwortet verdeckt; Raten bei Antwortmöglichkeiten; Zuordnung alter Antworten in der Migration.
+Unabhängig gegengelesen am 26.12.2026 (Prüf-Agent `security-auditor`, nur lesend): kein schwerer Befund. Behoben: Entscheiden und Beantworten nehmen jetzt dieselbe Sperre wie Freigaben und das Benennen einer Person; ein wiederholter Start antwortet verdeckt; Raten bei Antwortmöglichkeiten; Zuordnung alter Antworten in der Migration. Die Korrekturen wurden ebenfalls gegengelesen; dabei fiel auf, dass eine schon beantwortete Rückfrage geratene Texte noch bestätigte, auch das ist behoben.
 
 ## Gründe
 
@@ -33,5 +33,6 @@ Wer mitarbeitet, soll sehen, was läuft und wer mitliest, ohne nachzufragen. Daf
 
 ## Grenzen
 
+- Kopien älterer Antworten in Kommentaren und im Protokoll der Brain-Entscheidungen bereinigt die Migration nicht.
 - Rückfragen und Reviews aus Läufen gehen weiter an alle Berechtigten und nicht von selbst an die Person der Karte.
 - Die Apple-App ist nicht angepasst. `GET /grants` ohne `inherited` antwortet wie bisher.
