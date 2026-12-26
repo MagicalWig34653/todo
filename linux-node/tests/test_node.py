@@ -231,7 +231,7 @@ class JobTests(unittest.TestCase):
         bad = [job(kind="shell"), job(recipe="rm -rf /"), job(kind="build"), job(command="id"), job(id="../../etc"),
                job(cloneURL="ssh://host/x"), job(cloneURL="https://u:p@host/x"), job(cloneURL="--upload-pack=id"),
                job(cloneURL="https://host/x y"), job(commit="main"), job(commit="-x"), job(directory="../.."),
-               job(directory="/etc"), job(directory="-x"), job(timeoutSeconds=0), job(timeoutSeconds="60"), "no job"]
+               job(kind=["test"]), job(kind={"a": 1}), job(recipe=["x"]), job(directory="/etc"), job(directory="-x"), job(timeoutSeconds=0), job(timeoutSeconds="60"), "no job"]
         for value in bad:
             with self.assertRaises(node.JobRejected, msg=value):
                 node.check_job(value)
@@ -356,6 +356,17 @@ class AgentTests(Case):
         for answer in (["x"], "x", {"cancelJobIDs": 5, "limits": "x"}):
             self.server.state.heartbeat_answer = answer
             agent.tick()
+
+    def test_a_lowered_disk_limit_ends_the_running_job_that_passes_it(self):
+        agent = self.agent()
+        self.server.state.queue.append(job())
+        agent.tick()
+        self.server.state.heartbeat_answer = {"limits": {"disk": 10}}
+        self.system.used = 11 * GIB
+        agent.tick()
+        self.assertIsNone(agent.running)
+        self.assertEqual(self.server.state.results[0][1]["outcome"], "failed")
+        self.assertIn("disk limit", self.server.state.results[0][1]["output"])
 
     def test_a_nearly_full_host_takes_no_new_job(self):
         agent = self.agent()

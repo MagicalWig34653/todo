@@ -17,7 +17,7 @@
 ## 26.12.2026: Linux-Geräteprogramm, Rechenverbund Schritt 2 Teil 1 (Karte `6C6FC1E0`, f-9a0028fc; Branch `brain/devices-linux-6c6fc1e0`, nicht gemergt, kein Deploy)
 
 - Neu: `linux-node/` (Programm, Installer, Tests), `contracts/device-node.yaml`, [LINUX-GERAETE.md](LINUX-GERAETE.md), ADR 0056, Workflow „Linux device program“. Keine Server- oder Web-Dateien geändert.
-- Geprüft: 37 Unit-Tests; Ende-zu-Ende als Root auf VM132, VM133 und in GitHub Actions (ein Befehl mit Rückfrage, Volllast, Entfernen mit Nachzählen).
+- Geprüft: 38 Unit-Tests; Ende-zu-Ende als Root auf zwei Linux-VMs und in GitHub Actions (ein Befehl mit Rückfrage, Volllast, Entfernen mit Nachzählen).
 - Offen: Teil 2 (Server-Endpunkte, Oberfläche, MCP), davor die eigene Sicherheitsprüfung; offene Punkte stehen in ADR 0056.
 
 ## 25.12.2026: Zeitleiste lesen in der PWA (Karte `3FA84340`, f-280a3157, PR #354, Branch `brain/3fa84340-1225`; kein Deploy, kein TestFlight)

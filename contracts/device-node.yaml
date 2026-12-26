@@ -161,7 +161,7 @@ components:
       properties:
         cpu: {type: integer, description: Percent of all cores, 10 to 90 on the device}
         ram: {type: integer, description: Percent of the memory, 10 to 90 on the device}
-        disk: {type: integer, description: GB of the work volume}
+        disk: {type: integer, description: "GB of the work volume; a job over a lowered limit is ended as failed"}
         when:
           type: string
           enum: [always, night, idle, night-idle]

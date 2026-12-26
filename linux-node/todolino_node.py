@@ -280,7 +280,7 @@ def check_job(job):
     if job.get("kind") == "selfcheck" and set(job) <= {"id", "kind"}:
         return job
     allowed = {"id", "kind", "recipe", "cloneURL", "commit", "directory", "timeoutSeconds"}
-    if job.get("kind") not in RECIPES or not set(job) <= allowed:
+    if not isinstance(job.get("kind"), str) or job["kind"] not in RECIPES or not set(job) <= allowed:
         raise JobRejected("unknown job kind or field")
     if not isinstance(job.get("recipe"), str) or job["recipe"] not in RECIPES[job["kind"]]:
         raise JobRejected("unknown recipe")
@@ -402,12 +402,12 @@ class Agent:
         argv = job_argv(job, self.layout, seconds, memory - min(memory // 8, 256 * 1024 ** 2), self.system.networks())
         return JobProcess(argv, f"todolino-job-{job['id']}.service", self.system)
 
-    def finish(self, outcome, stop=False):
+    def finish(self, outcome, stop=False, note=""):
         job, process, started = self.running
         if stop:
             process.stop()
         code = process.poll()
-        self.reports.append((job["id"], {"outcome": outcome, "exitCode": code, "output": process.output(),
+        self.reports.append((job["id"], {"outcome": outcome, "exitCode": code, "output": process.output() + note,
                                          "seconds": int(time.monotonic() - started)}))
         self.log(f"job {job['id']}: {outcome} (exit {code})")
         self.running = None
@@ -473,6 +473,9 @@ class Agent:
             "runningJobIDs": [self.running[0]["id"]] if self.running else [],
             "diskUsedBytes": self.system.used_bytes(self.layout.work)})
         command = self.apply(answer if isinstance(answer, dict) else {})
+        # The volume is as large as chosen on the device; a lower wish of the server has to be watched.
+        if self.running and self.system.used_bytes(self.layout.work) > self.limits.disk * GIB:
+            self.finish("failed", stop=True, note="\nEnded: over the disk limit.")
         if self.running and "night" in self.limits.when and not may_work("night", self.clock(), 0):
             self.finish("requeued", stop=True)
         self.send_reports()

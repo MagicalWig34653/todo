@@ -157,7 +157,7 @@
 ## 26.12.2026: Linux-Geräteprogramm ohne Docker, nur feste Auftragsarten (Karte `6C6FC1E0`, ADR 0056)
 
 - Entscheidung: Eine Python-Datei ohne Fremdpakete als systemd-Dienst; Grenzen und abgeschlossener Bereich über systemd, Platz über ein eigenes Laufwerk; nur ausgehende HTTPS-Abfragen; Kopplung mit dem vorhandenen Einmalcode (ADR 0008). Einzelheiten: [ADR 0056](adr/0056-linux-geraeteprogramm.md), [LINUX-GERAETE.md](LINUX-GERAETE.md).
-- Grund: Lino „Ja, bitte so bauen“ (26.12.). Docker-Zugriff entspräche Root, systemd ist auf den Zielgeräten vorhanden.
+- Grund: Der Entwurf ist freigegeben (26.12.). Docker-Zugriff entspräche Root, systemd ist auf den Zielgeräten vorhanden.
 
 ## Bestätigte Nutzervorgaben
 
