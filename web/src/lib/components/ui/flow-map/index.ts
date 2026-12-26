@@ -1,0 +1,6 @@
+export { default as FlowMap } from './flow-map.svelte';
+
+export type FlowSide = 'left' | 'right';
+export interface FlowFigure { key: string; value: number; label: string; warn?: boolean }
+export interface FlowNode { key: string; label: string; sub: string; warn?: boolean; icon?: 'laptop' | 'server' | 'cloud' | 'unknown' }
+export interface FlowLink { from: string; to: string | null; waiting: boolean }

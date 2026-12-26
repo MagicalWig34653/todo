@@ -8,7 +8,7 @@ const read = (path: string) => readFileSync(new URL(path, src), 'utf8');
 describe('a failed load looks the same everywhere', () => {
 	const views = [
 		'ActivityView', 'AgentsView', 'BrainView', 'CalendarView', 'CostsView', 'ForYouView', 'InboxView', 'NowView', 'PlanningView', 'ProjectPage',
-		'ProjectNotifyList', 'ProjectsView', 'SearchView', 'SharingPanel', 'TeamsView', 'TrashView', 'dashboard/DashboardView', 'pipeline/PipelineOverview',
+		'ProjectNotifyList', 'ProjectsView', 'SearchView', 'SharingPanel', 'TeamsView', 'TrashView', 'dashboard/DashboardView', 'machines/MachinesView',
 		'AccessOverview', 'OAuthGrants', 'AutoStartAccount', 'ProjectChat', 'ProjectNotifyPicker', 'ProjectPipelineSettings', 'ProjectSelectionPicker',
 		'assistant/AssistantHistory', 'assistant/AssistantConversation', 'assistant/AssistantPanel', 'chat/ChatConversation', 'card/CardPipeline', 'card/CardRuns',
 		'card/CardDetailBody', 'costs/Settings', 'deploy/DeployComparison', 'deploy/DeployTargets', 'deploy/DeployTab', 'deploy/DeployPlans', 'deploy/GitHubRepositories',
