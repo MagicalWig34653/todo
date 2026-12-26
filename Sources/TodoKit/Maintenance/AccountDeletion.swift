@@ -81,7 +81,6 @@ struct AccountDeletion: Sendable {
                     report.projects += 1
                 }
             }
-            try await SubtreeReach.excludeGained(since: reachBefore, on: db)
             // Tasks the account created in projects that stay belong to someone else's project now: keep them.
             for task in try await TodoTask.query(on: db).withDeleted().filter(\.$ownerID == userID).sort(\.$id).all() {
                 guard let project = try await Project.find(task.projectID, on: db) else { continue }
@@ -157,6 +156,8 @@ struct AccountDeletion: Sendable {
             try await AssistantAPIAccess.query(on: db).filter(\.$userID == userID).delete()
             try await AssistantPreference.query(on: db).filter(\.$userID == userID).delete()
             try await user.delete(on: db)
+            // Last: projects of an ended team have fallen back to their creators by now.
+            try await SubtreeReach.excludeGained(since: reachBefore, on: db)
             try await SyncRecorder.recordVisibilityChanges(from: snapshot, on: db)
             // Frozen audiences naming the departed account (their own deletions) are useless now.
             try await SyncTombstoneAudience.query(on: db).filter(\.$userID == userID).delete()
