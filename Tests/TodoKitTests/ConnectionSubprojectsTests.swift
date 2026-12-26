@@ -223,7 +223,7 @@ final class ConnectionSubprojectsTests: XCTestCase {
             let group = ProjectGroup(); group.userID = try e.f.user.requireID(); group.name = "Private"; group.nameKey = "private"
             group.createdAt = Date(); group.updatedAt = Date(); try await group.save(on: e.db)
             let groupID = try group.requireID()
-            for id in [grouped, e.unrelated] { try await ProjectGroupMember(groupID: groupID, projectID: id).save(on: e.db) }
+            try await ProjectGroupMember(groupID: groupID, projectID: grouped).save(on: e.db)
             var rule = SelectionRule(); rule.subtreeProjectIDs = [e.root]; rule.subtreesDecided = true
             rule.excludedProjectIDs = [out]; rule.excludedGroupIDs = [groupID]
             try await choose(e, [e.root], subtrees: [e.root])
@@ -236,15 +236,37 @@ final class ConnectionSubprojectsTests: XCTestCase {
             now = try await reach(e)
             XCTAssertEqual(now, [e.root, child, later])
 
-            // What the person now chooses by name counts, the rest of the group stays out.
-            try await save([e.root, out, e.unrelated])
+            // What the person now chooses by name counts; an excluded group stays excluded as a whole, later members too.
+            try await save([e.root, out, child])
             now = try await reach(e)
-            XCTAssertEqual(now, [e.root, child, later, out, e.unrelated])
+            XCTAssertEqual(now, [e.root, child, later, out])
+            try await ProjectGroupMember(groupID: groupID, projectID: later).save(on: e.db)
+            now = try await reach(e)
+            XCTAssertEqual(now, [e.root, child, out])
+
+            // Taken off the list by the person: the tick further up does not bring it back.
+            try await save([e.root, out])
+            now = try await reach(e)
+            XCTAssertEqual(now, [e.root, out])
 
             // The ticked project is gone from the list: its sub-projects go with it.
             try await save([e.unrelated])
             now = try await reach(e)
             XCTAssertEqual(now, [e.unrelated])
+        }
+    }
+
+    /// A tick set through the assistant, before the person was ever asked in the form, stays as well.
+    func testARequestWithoutASelectionKeepsATickSetByTheAssistant() async throws {
+        try await run { e in
+            let child = try await project(e, "Child", under: e.root)
+            var rule = SelectionRule(); rule.subtreeProjectIDs = [e.root]
+            let person = try e.f.user.requireID()
+            try await choose(e, [e.root], subtrees: [])
+            try await ProjectSelectionResolver(userID: person, db: e.db).store(rule, of: e.grant)
+            let r = try await rest(e, .PUT, "/oauth/grants/\(e.grant)/projects", ["project_ids": [e.root.uuidString]])
+            XCTAssertEqual(ids(r.body?["project_ids"]), [e.root, child], "\(r.body ?? [:])")
+            XCTAssertEqual((r.body?["selection"] as? [String: Any])?["subtreesDecided"] as? Bool, false)
         }
     }
 
