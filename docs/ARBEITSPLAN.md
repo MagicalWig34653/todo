@@ -150,6 +150,13 @@ Beim Aufteilen von `STATUS.md` (Karte 94D54719) aus den Einträgen bis 08.12. ge
 
 Künftige Python-E2E-Skripte und ihre Shell-Starter verwenden `scripts/e2e_lib.py` für Testkonten, HTTP, Prüfungen und Standard-OAuth. Den Handbuch-Abgleich betreut weiterhin `AgentManualTests.testEmbeddedManualIsCurrent` nach der Entscheidung zu `507937F2`. Tests und Belege stehen im aktuellen [Status](STATUS.md).
 
+## Checkpoint 26.12.2026: Umschalter API / Runner fertigstellen (`152C59C9`, f-238dbf54)
+
+- [x] Server/PWA-Grundbau (PR #359) zusammengeführt
+- [ ] PR #387 (Verbrauch, Limit-Datum, Sprungtasten, über API fragen): CI grün, zusammenführen, E2E auf `main`
+- [ ] `todo-apple` PR #197: CI grün, zusammenführen (kein TestFlight in diesem Auftrag)
+- [ ] Nächster Schritt danach: Ergebnis mit Bildern an die Karte
+
 ## Checkpoint 18.12.2026: Mockup Absender und Umschalter (`C7042994`, `152C59C9`, f-6d969fbc)
 
 - Stand: Mockup in `design/ux-konzept/chat-absender/`, Review an `C7042994`. Kein Produktcode, kein Deploy.

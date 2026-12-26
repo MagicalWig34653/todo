@@ -54,6 +54,7 @@
 	let saving = Promise.resolve();
 	let pendingSaves = 0;
 
+	let statusBar = $state<SystemStatusBar>();
 	async function loadCenter() {
 		const stamp = viewStamp();
 		const take = workspace.attentionReader();
@@ -218,7 +219,7 @@
 {#snippet body(id: WidgetID)}
 	{#if id === 'utilization'}
 		{@const seatsFailed = seats.failed && !seats.data && !seats.loading}
-		{#if (!numbers && centerFailed) || seatsFailed}{@render failed(() => Promise.all([loadCenter(), seats.load()]))}{/if}
+		{#if (!numbers && centerFailed) || seatsFailed}{@render failed(() => Promise.all([loadCenter(), seats.load(), statusBar?.reload()]))}{/if}
 		<!-- Both rows stand from the start, only their values arrive: nothing below them moves (card 673E095E). -->
 		{@const agentsPending = !numbers && !centerFailed}
 		{@const seatsPending = !seatUse && seats.loading}
@@ -235,7 +236,7 @@
 				</div>{/if}
 			</dl>
 		</div>
-		<SystemStatusBar />
+		<SystemStatusBar bind:this={statusBar} />
 	{:else if id === 'forYou'}
 		{#if needs === null && !needsFailed}{@render skeleton()}
 		{:else if needs === null}{@render failed(loadNeeds)}

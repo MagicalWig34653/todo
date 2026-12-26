@@ -1036,7 +1036,8 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
   - **Voll:** alles Übrige, auch Unbekanntes. Zusätzlich, wenn eine geänderte Zeile nach Löschen, Passkey, Token, Secret, Recht, Verschlüsselung oder Mail aussieht.
 - **Images:** `:edge` und `:latest` nur nach `test-scope (full)`, sonst nur `:sha-…`. Grund: Stack und `update.sh` folgen `edge`; ohne diese Sperre käme ein Stand mit kleinen Tests auf die Server. Release-Tags `v*` brauchen ebenfalls voll. Ergänzt E1CB7997.
 - **Browser-Testreihe (`e2e.yml`):** nach einem Push nur noch für volle Stände, sonst im Nachtlauf.
-- **Nachtlauf (`nightly.yml`, 01:23 UTC):** nur ohne grünen vollen Lauf des main-Stands; startet CI, Docker publish (setzt die Tags) und die Browser-Testreihe.
+- **Nachtlauf (`nightly.yml`, 01:23 UTC):** nur ohne grünen vollen Lauf des main-Stands; startet CI und Docker publish (setzt die Tags); die Browser-Testreihe folgt dem veröffentlichten Image.
+- **Grenze:** Folgt auf einen vollen Stand sofort ein weiterer Merge, verdrängt dessen Image-Bau den wartenden. Dann bleiben `:edge`/`:latest` auf dem älteren vollen Stand, bis der Nachtlauf sie nachzieht.
 - **Projektseite:** PR-Prüfung als Job `site` in `ci.yml` statt in `pages.yml`, damit das Sammel-Urteil sie enthält.
 
 ## Testdaten höchstens so lang wie die Spalte (15.12.2026, Karte C3F47D8E)
@@ -1220,6 +1221,7 @@ Schlägt die Buchung fehl, wird nur gewarnt (Betrag im Log), ohne Wiederholung; 
 - Stand: nur Mockup (`design/ux-konzept/chat-absender/`), kein Produktcode. Farben, Wächter-Einordnung, API-Rechte je Konto, Voreinstellung und Geltungsbereich sind Empfehlungen im Review an C7042994 und erst mit Linos Antwort entschieden.
 - Grund: Lino will auf einen Blick sehen, wer antwortet, und den Weg selbst wählen.
 - Nachtrag 25.12. (f-194d7984): Lino hat das Mockup-Review 78B1B36B am 18.12. angenommen; damit gilt „alles a“ (Auslegung des Brains). `152C59C9` ist gebaut: Wahl je Konto (`PUT /v1/assistant/route`, ohne Wahl Runner), API-Recht je Konto (anfangs nur der älteste Administrator), Projektfreigabe `assistant.projects` und Monatslimit gemeinsam mit dem Karten-Chat, Antworten über die API mit Claude Sonnet 5.6. Über die API geht vom früheren Gesprächsverlauf nur der API-Teil mit, weil eine Runner-Antwort nicht freigegebene Projekte nennen kann. Zunächst nicht übernommen: Monatsverbrauch in der Auswahl und die Sprungtasten „Limit ändern“/„Freigabe öffnen“.
+- Nachtrag 26.12. (f-238dbf54): Die offenen Mockup-Teile sind gebaut (Monatsverbrauch in der Auswahl, Datum beim erreichten Limit, „Limit ändern“/„Freigabe öffnen“ nur für Administratoren, „Jetzt über API fragen“). Verbrauch und Limit sehen nur Konten mit API-Recht. „Jetzt über API fragen“ gilt für diese eine Frage, die gespeicherte Wahl bleibt (kein stiller Wechsel). Die Apps haben keine eigene Claude-API-Verwaltung, ihre beiden Tasten öffnen die Seite im Web (jede Funktion nur einmal).
 
 ## 18.12.2026: Datei-Kacheln einer Review am Handy knapper (Karte 5E6CA66C, f-9e948ef1; Lino hat die drei Vorschläge an 55D37D41 angenommen)
 
@@ -1765,6 +1767,7 @@ Die Fortschrittsstriche standen unten in „Details“ und am Handy hinter „We
 
 - Scheitert der Abruf der Plätze, zeigt die Kachel die Fehlermeldung mit „Erneut versuchen“ statt „keine Angabe“. Die Lage-Fläche hat eine Mindesthöhe, damit die Kachel auch ohne Meldung eines Rechners nicht wächst (ersetzt die „Grenze“ vom 25.12.).
 - Offen (Frage ans Brain): Beim allerersten Laden rutscht die Kachel als Ganzes nach unten, weil die Platzhalter der Kacheln darüber niedriger sind als deren Inhalt. Angenommen: eigene Karte, hier gilt „in der Kachel springt nichts“.
+- Befund B3 der zweiten Abnahme: „Erneut versuchen“ in der Kachel lädt auch die Meldung des Rechners; deren Fehlerzeile sagt, dass der nächste Versuch in einer Minute startet. Kein zweiter Knopf in derselben Kachel.
 
 ## 23.12.2026: Kalender-Monat: Raster ab 1280 px, „heute“ im Blick (Karte 06072E95, f-51ea3e18)
 
