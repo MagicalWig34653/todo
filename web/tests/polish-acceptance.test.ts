@@ -13,7 +13,7 @@ describe('a failed load looks the same everywhere', () => {
 		'assistant/AssistantHistory', 'assistant/AssistantConversation', 'assistant/AssistantPanel', 'chat/ChatConversation', 'card/CardPipeline', 'card/CardRuns',
 		'card/CardDetailBody', 'costs/Settings', 'deploy/DeployComparison', 'deploy/DeployTargets', 'deploy/DeployTab', 'deploy/DeployPlans', 'deploy/GitHubRepositories',
 		'help/ManualPage', 'seats/SeatsSection', 'settings/AssistantApiAccounts', 'settings/AssistantUsage', 'settings/CallQuietHoursPanel', 'settings/ConnectionsPage',
-		'settings/GitHubPage', 'settings/VoiceLocalOnlyProjects', 'settings/VoicePrivacyPanel', 'settings/WebhookPage'
+		'settings/GitHubPage', 'settings/ProjectGroupsPage', 'settings/VoiceLocalOnlyProjects', 'settings/VoicePrivacyPanel', 'settings/WebhookPage'
 	];
 	it.each(views)('%s uses the shared error message', (view) => {
 		expect(read(`${view}.svelte`)).toContain('<LoadFailed');
@@ -30,6 +30,11 @@ it('says nothing about access before it is loaded', () => {
 	expect(own).toContain('{#if failed}');
 	expect(own).toContain('{:else if !loaded}');
 	expect(own.indexOf('{:else if !loaded}')).toBeLessThan(own.indexOf("t('access.apps.none')", own.indexOf('<section')));
+});
+
+it('claims neither "no groups" nor "no device" when they could not be loaded', () => {
+	expect(read('settings/ProjectGroupsPage.svelte')).toContain('{#if loadError}');
+	expect(read('AgentsView.svelte')).toMatch(/\{#if devicesLoaded\}\s*<Panel title=\{t\('agents\.bindTitle'\)\}/);
 });
 
 it('does not repeat a failed load in a second message above the page', () => {
