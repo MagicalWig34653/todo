@@ -1,4 +1,5 @@
 <script lang="ts">
+	import LoadFailed from './app/LoadFailed.svelte';
 	import { Card } from '#lib/components/ui/card/index.js';
 	import { onMount, untrack } from 'svelte';
 	import { api, type PlanningTask } from '#lib/api.js';
@@ -81,10 +82,7 @@
 <section class="flex flex-col gap-3">
 	<Explainer text={t(`planning.${mode}.hint` as MessageKey)} />
 	{#if failed}
-		<Card class="flex flex-wrap items-center gap-3 text-sm" role="alert" data-testid="planning-failed">
-			<span>{t('common.loadFailed')}</span>
-			<Button variant="outline" size="sm" onclick={load}>{t('common.retry')}</Button>
-		</Card>
+		<LoadFailed text={t('common.loadFailed')} onretry={load} testid="planning-failed" />
 	{:else if !loaded}
 		<div class="skeleton-wait flex flex-col gap-2" role="status" aria-busy="true" aria-label={t('common.loading')} data-testid="planning-loading">
 			<Card loading />

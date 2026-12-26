@@ -1,4 +1,5 @@
 <script lang="ts">
+	import LoadFailed from './app/LoadFailed.svelte';
 	import { Segmented } from '#lib/components/ui/segmented/index.js';
 	import { onMount, tick, untrack } from 'svelte';
 	import { api, type PlanningTask } from '#lib/api.js';
@@ -288,7 +289,7 @@
 		aria-label={describeEntry(e)}
 		aria-keyshortcuts="Enter ArrowUp ArrowDown ArrowLeft ArrowRight"
 		title={e.dueAt ? `${describeEntry(e)}. ${t('planning.due')}: ${formatTimestamp(e.dueAt)}` : describeEntry(e)}
-		class={[cls, btn, 'surface-key text-foreground border-l-4 text-left text-xs shadow-card', e.status === 'done' && 'opacity-60', canDrag(e) ? 'cursor-grab' : 'cursor-default']}
+		class={[cls, btn, 'surface-key text-foreground border-l-4 text-left text-xs', e.status === 'done' && 'opacity-60', canDrag(e) ? 'cursor-grab' : 'cursor-default']}
 		style="border-left-color: {colorOf(e)}; {style}"
 		ondragstart={(ev) => dragStart(ev, e)}
 		ondragend={dragEnd}
@@ -360,10 +361,7 @@
 		{/if}
 		{#if truncated}<p class="text-warning" role="status">{t('calendar.truncated')}</p>{/if}
 		{#if loadFailed}
-			<p class="text-destructive flex flex-wrap items-center gap-2" role="alert" data-testid="calendar-load-failed">
-				<span>{t('calendar.loadFailed')}</span>
-				<Button size="xs" variant="outline" onclick={load}>{t('common.retry')}</Button>
-			</p>
+			<LoadFailed text={t('calendar.loadFailed')} onretry={load} testid="calendar-load-failed" />
 		{/if}
 	</div>
 	<p class="text-muted-foreground text-xs max-sm:sr-only">{t('calendar.keys')}</p>
@@ -474,7 +472,7 @@
 			ondragleave={() => (dropOver = null)}
 			ondrop={(ev) => drop(ev, { kind: 'unscheduled' })}
 		>
-			<h3 id="calendar-side-title" class="label-mono">{t('calendar.sidebar.title')} <span class="text-muted-foreground font-normal" data-tabular>({unscheduled.length})</span></h3>
+			<h3 id="calendar-side-title" class="label-mono">{t('calendar.sidebar.title')} {#if unscheduled.length || (loaded && !loadFailed)}<span class="text-muted-foreground font-normal" data-tabular>({unscheduled.length})</span>{/if}</h3>
 			<p class="text-muted-foreground mt-1 mb-2 text-xs">{t('calendar.sidebar.hint')}</p>
 			{#if loaded && !loadFailed && unscheduled.length === 0}<p class="text-muted-foreground text-sm">{t('calendar.sidebar.empty')}</p>{/if}
 			<ul class="flex max-h-[60vh] flex-col gap-1.5 overflow-y-auto">

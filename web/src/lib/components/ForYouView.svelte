@@ -1,4 +1,5 @@
 <script lang="ts">
+	import LoadFailed from './app/LoadFailed.svelte';
 	import { readForYou, type ForYouShown } from '#lib/pageReads.js';
 	import { Ticks } from '#lib/components/ui/ticks/index.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
@@ -350,7 +351,7 @@
 	{@const record = item.kind === 'review' ? reviews.find((r) => r.id === item.reviewID) : undefined}
 	<Card role="article" hatched={hasSomethingToSee(record)} class="flex flex-col gap-3" data-testid="needs-card" data-kind={item.kind}>
 		<Button variant="ghost" class="-m-1 h-auto w-[calc(100%+0.5rem)] min-w-0 flex-col items-start justify-start gap-0.5 p-1 text-left font-normal whitespace-normal [overflow-wrap:anywhere]" aria-labelledby="need-t-{item.id}" aria-describedby="need-r-{item.id} need-d-{item.id}" onclick={() => cardDetail.open(cardOfNeed(item), orderedCards, cardTabOfNeed(item))}>
-			<span class="flex w-full min-w-0 items-center gap-2">
+			<span class="flex w-full min-w-0 flex-wrap items-center gap-2">
 				<Status state={needState(item.kind)} class="py-0.5">{t(needKindKey(item.kind))}</Status>
 				<span class="text-muted-foreground min-w-0 truncate text-xs" data-tabular><Timestamp value={item.createdAt} label={item.kind === 'question' ? 'time.asked' : item.kind === 'review' ? 'time.requested' : 'time.created'} /></span>
 			</span>
@@ -362,7 +363,7 @@
 			</span>
 		</Button>
 		{#if who}
-			<Responsibility kind={who.kind} id={who.id} projectID={item.projectID} assigneeID={who.assigneeID} assigneeName={who.assigneeName} runner={who.runner} onchanged={changed} />
+			<Responsibility kind={who.kind} id={who.id} projectID={item.projectID} assigneeID={who.assigneeID} assigneeName={who.assigneeName} onchanged={changed} />
 		{/if}
 		{#if item.kind === 'review' && item.taskID}
 			<!-- The same controls as under "Nur an mich": one word and one way for one decision. -->
@@ -415,10 +416,7 @@
 		<EmptyState title={t('forYou.empty')} icon={Sparkles}><p>{t('forYou.emptyHint')}</p></EmptyState>
 		{#if onview}<ForYouMore {onview} />{/if}
 	{:else if !loaded && failed}
-		<div class="surface-well flex flex-wrap items-center gap-3 rounded-2xl px-4 py-3 text-sm" role="alert" data-testid="for-you-failed">
-			<span>{reason ?? t('common.loadFailed')}</span>
-			<Button variant="outline" size="sm" onclick={firstLoad}>{t('common.retry')}</Button>
-		</div>
+		<LoadFailed text={reason ?? t('common.loadFailed')} onretry={firstLoad} testid="for-you-failed" />
 	{:else if !loaded}
 		<div class="skeleton-wait flex flex-col gap-3" role="status" aria-busy="true" aria-label={t('common.loading')} data-testid="for-you-loading">
 			<Card loading aria-hidden="true" />
@@ -463,12 +461,12 @@
 						{/if}
 						{#each mine.questions as q (q.id)}
 							<SettleSlot keys={[settleKey.question(q.id)]}><div class="min-w-0" data-testid="for-me-card" data-kind="question">
-								<QuestionAnswer createdAt={q.createdAt} id={q.id} prompt={q.prompt} options={q.options} blocking={q.blocking} askedBy={q.askedByLabel ?? q.askedByName} context={contextOf(q)} projectID={q.projectID} assigneeID={q.assigneeID} assigneeName={q.assigneeName} runner={!!q.agentQuestionID} handoverLeaves onopen={() => cardDetail.open({ type: 'question', id: q.id }, orderedCards)} onanswered={changed} />
+								<QuestionAnswer createdAt={q.createdAt} id={q.id} prompt={q.prompt} options={q.options} blocking={q.blocking} askedBy={q.askedByLabel ?? q.askedByName} context={contextOf(q)} projectID={q.projectID} assigneeID={q.assigneeID} assigneeName={q.assigneeName} handoverLeaves onopen={() => cardDetail.open({ type: 'question', id: q.id }, orderedCards)} onanswered={changed} />
 							</div></SettleSlot>
 						{/each}
 						{#each mine.reviews as r (r.id)}
 							<SettleSlot keys={[settleKey.review(r.taskID)]}><div class="min-w-0" data-testid="for-me-card" data-kind="review">
-								<ReviewDecision createdAt={r.createdAt} taskID={r.taskID} summary={r.summary} requestedBy={r.requestedByLabel} brainRecommended={r.brainRecommended} variants={r.variants} attachmentIDs={r.attachmentIDs} reviewID={r.id} projectID={r.projectID} reviewerID={r.reviewerID} assigneeName={r.assigneeName} runner={!!r.agentJobID} hatched={hasSomethingToSee(r)} handoverLeaves context={contextOf(r)} onopen={() => cardDetail.open({ type: 'review', id: r.taskID }, orderedCards)} ondecided={changed} />
+								<ReviewDecision createdAt={r.createdAt} taskID={r.taskID} summary={r.summary} requestedBy={r.requestedByLabel} brainRecommended={r.brainRecommended} variants={r.variants} attachmentIDs={r.attachmentIDs} reviewID={r.id} projectID={r.projectID} reviewerID={r.reviewerID} assigneeName={r.assigneeName} hatched={hasSomethingToSee(r)} handoverLeaves context={contextOf(r)} onopen={() => cardDetail.open({ type: 'review', id: r.taskID }, orderedCards)} ondecided={changed} />
 							</div></SettleSlot>
 						{/each}
 						{#each myPlans as item (item.id)}

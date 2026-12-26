@@ -7,7 +7,7 @@ import XCTVapor
 /// project and viewer, including the negative cases (no access, stopped inheritance, hidden parent, cycle).
 final class SharingSnapshotEquivalenceTests: XCTestCase {
     private func describe(_ v: EffectiveVisibility) -> String {
-        "\(v.role?.rawValue ?? "none") transfer=\(v.canTransferOwnership) delete=\(v.canDelete) team=\(v.canManageTeam) inherits=\(v.inherits)"
+        "\(v.role?.rawValue ?? "none") transfer=\(v.canTransferOwnership) delete=\(v.canDelete) team=\(v.canManageTeam) start=\(v.agentStart.rawValue)/\(v.canStartAgent) inherits=\(v.inherits)"
     }
     private func outcome(_ block: () async throws -> EffectiveVisibility) async -> String {
         do { return describe(try await block()) } catch let e as Abort { return "abort \(e.status.code) \(e.reason)" } catch { return "error \(error)" }
@@ -34,8 +34,9 @@ final class SharingSnapshotEquivalenceTests: XCTestCase {
         func project(_ name: String, owner: UUID, parent: Project? = nil) async throws -> Project {
             let p = Project(ownerID: owner, parentID: try parent?.requireID(), name: name); try await p.save(on: db); return p
         }
-        func sharing(_ p: Project, ownerType: String? = nil, ownerID: UUID? = nil, inherits: Bool = true) async throws {
+        func sharing(_ p: Project, ownerType: String? = nil, ownerID: UUID? = nil, inherits: Bool = true, agentStart: AgentStartRule = .owner) async throws {
             let s = try ProjectSharing(project: p)
+            s.agentStart = agentStart
             if let ownerType { s.ownerType = ownerType }
             if let ownerID { s.ownerID = ownerID }
             s.inherits = inherits
@@ -69,6 +70,10 @@ final class SharingSnapshotEquivalenceTests: XCTestCase {
         let teamGrantKid = try await project("team grant kid", owner: oid, parent: teamGranted)
         // Both a person and a team grant: highest role wins.
         let both = try await project("both", owner: oid); try await grant(both, "person", vid, .read); try await grant(both, "team", tAdmin, .manage)
+        // The start right: met and missed by the role, and not inherited by a sub-project.
+        let startEdit = try await project("start from edit", owner: oid); try await sharing(startEdit, agentStart: .edit); try await grant(startEdit, "person", vid, .edit)
+        let startEditKid = try await project("start from edit kid", owner: oid, parent: startEdit)
+        let startManage = try await project("start from manage", owner: oid); try await sharing(startManage, agentStart: .manage); try await grant(startManage, "person", vid, .edit)
         // No access at all, and a grant for someone else.
         let none = try await project("none", owner: oid)
         let others = try await project("others", owner: oid); try await grant(others, "person", try x.requireID(), .manage)
@@ -78,7 +83,7 @@ final class SharingSnapshotEquivalenceTests: XCTestCase {
         _ = try await (db as! any SQLDatabase).raw("UPDATE projects SET parent_id = \(bind: try b.requireID()) WHERE id = \(bind: try a.requireID())").all()
 
         let all = [mine, mineChild, shared, sharedKid, stopped, belowStop, regranted, hidden, visibleChild, deepHidden, ownedByAdminTeam,
-                   ownedByMemberTeam, ownedByForeignTeam, ownedByPendingTeam, teamGranted, teamGrantKid, both, none, others, a, b]
+                   ownedByMemberTeam, ownedByForeignTeam, ownedByPendingTeam, teamGranted, teamGrantKid, both, startEdit, startEditKid, startManage, none, others, a, b]
         var roles = Set<String>()
         var errors = 0
         for viewer in [v, o, x] {

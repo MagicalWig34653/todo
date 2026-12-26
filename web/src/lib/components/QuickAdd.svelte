@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
 	import { newTaskProject } from '#lib/access.js';
 	import { untrack } from 'svelte';
 	import { uniqueKeys } from '#lib/keys.js';
@@ -154,12 +155,12 @@
 				</label>
 				{#if canIndent}
 					<label class="flex min-h-9 items-center gap-2 text-sm">
-						<input type="checkbox" bind:checked={indent} data-testid="qa-subtask" />
+						<Checkbox bind:checked={indent} data-testid="qa-subtask" />
 						{t('quickAdd.subtaskOf', { title: last?.title ?? '' })}
 					</label>
 				{/if}
 				{#if management}
-					<label class="flex min-h-9 items-center gap-2 text-sm"><input type="checkbox" bind:checked={asFeature} data-testid="qa-feature" />{t('quickAdd.feature')}</label>
+					<label class="flex min-h-9 items-center gap-2 text-sm"><Checkbox bind:checked={asFeature} data-testid="qa-feature" />{t('quickAdd.feature')}</label>
 				{/if}
 			</div>
 			{#if added.length}

@@ -38,7 +38,7 @@
 							{f.label}
 							<Badge variant={f.isSet ? 'success' : 'default'}>{f.isSet ? t('admin.server.fixed.set') : t('admin.server.fixed.unset')}</Badge>
 						</dt>
-						<dd class="text-muted-foreground text-[13px]">{f.help}{#if f.value}&nbsp;<code class="text-foreground break-all">{f.value}</code>{/if}</dd>
+						<dd class="text-muted-foreground text-[0.8125rem]">{f.help}{#if f.value}&nbsp;<code class="text-foreground break-all">{f.value}</code>{/if}</dd>
 					</div>
 				{/each}
 			</dl>

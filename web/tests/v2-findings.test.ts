@@ -17,7 +17,7 @@ describe('v2 page findings', () => {
 	it('gives the flow view the same page heading as the other pages', () => {
 		const heading = flow.match(/<h2 class="([^"]+)" data-testid="view-heading">/)?.[1] ?? '';
 		expect(heading).toContain('text-[2rem]');
-		expect(heading).toContain('font-light');
+		expect(heading).toContain('type-dot');
 	});
 
 	it('does not colour "running" like an error on "Jetzt"', () => {
@@ -32,7 +32,7 @@ describe('v2 page findings', () => {
 describe('v2 agents page', () => {
 	it('shows a load error with retry instead of loading forever', () => {
 		const view = read('AgentsView.svelte');
-		expect(view).toContain('data-testid="devices-failed"');
-		expect(view).toContain('data-testid="jobs-failed"');
+		expect(view).toContain('testid="devices-failed"');
+		expect(view).toContain('testid="jobs-failed"');
 	});
 });

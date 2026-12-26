@@ -523,7 +523,7 @@ paths:
     put:
       summary: Wächter darf diese Karte zum geplanten Start automatisch starten (Ein-Mal-Erlaubnis)
       description: >-
-        Nur Personen-Sitzung (OAuth-Zugriffstoken und Runner-Gerätetoken erhalten 403 session_required) und nur der Projekteigentümer (wie startAgent, sonst 403).
+        Nur Personen-Sitzung (OAuth-Zugriffstoken und Runner-Gerätetoken erhalten 403 session_required) und nur der Projekteigentümer (403 agent_start_not_allowed, mit Startrecht ohne Eigentum auto_start_owner_only).
         Prüft version (409 version_conflict) und erhöht sie bei einer Änderung. enabled=true verlangt: Karte nicht done (409 task_done), plannedAt gesetzt
         (409 planned_start_required), nicht ganztägig (409 all_day_not_allowed), genau eine nutzbare Bindung eines eigenen Geräts oder das gewählte deviceID
         (409 no_binding, 409 device_required). Aktivität agent.auto_start_enabled bzw. agent.auto_start_disabled (nur bei Änderung); enabled=false ist idempotent.

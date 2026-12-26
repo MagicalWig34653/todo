@@ -155,7 +155,7 @@
 				{#if usage?.warning && !hintClosed}
 					<button
 						type="button"
-						class="text-muted-foreground hover:bg-accent flex w-full items-start gap-2 rounded-lg px-2 py-1.5 text-left text-[13px]"
+						class="text-muted-foreground hover:bg-accent flex w-full items-start gap-2 rounded-lg px-2 py-1.5 text-left text-[0.8125rem]"
 						aria-label={`${t('phone.hint.limit', { rest: euro(rest) })} ${t('phone.hint.dismiss')}`}
 						data-testid="phone-hint-limit"
 						onclick={() => (hintClosed = true)}
@@ -166,17 +166,17 @@
 					</button>
 				{/if}
 				{#if call.conversation?.kubusNotice && call.conversation.kubusNoticeText}
-					<p class="text-muted-foreground flex items-start gap-2 px-2 text-[13px]" data-testid="phone-hint-kubus">
+					<p class="text-muted-foreground flex items-start gap-2 px-2 text-[0.8125rem]" data-testid="phone-hint-kubus">
 						<Lock class="mt-0.5 size-4 shrink-0" aria-hidden="true" />{call.conversation.kubusNoticeText}
 					</p>
 				{/if}
 				{#if (call.conversation?.agenda?.localOnlySkipped ?? 0) > 0}
-					<p class="text-muted-foreground flex items-start gap-2 px-2 text-[13px]" data-testid="phone-hint-skipped">
+					<p class="text-muted-foreground flex items-start gap-2 px-2 text-[0.8125rem]" data-testid="phone-hint-skipped">
 						<Lock class="mt-0.5 size-4 shrink-0" aria-hidden="true" />{t('phone.hint.skipped', { count: call.conversation?.agenda?.localOnlySkipped ?? 0 })}
 					</p>
 				{/if}
 				{#if call.actionFailed}
-					<p class="text-destructive flex items-start gap-2 px-2 text-[13px]" role="alert">
+					<p class="text-destructive flex items-start gap-2 px-2 text-[0.8125rem]" role="alert">
 						<WifiOff class="mt-0.5 size-4 shrink-0" aria-hidden="true" />{t('phone.hint.actionFailed')}
 					</p>
 				{/if}
@@ -200,7 +200,7 @@
 						<p class="text-muted-foreground text-sm">{t('phone.ended.counts', { saved: view.savedCount, later: view.laterCount })}</p>
 						{#if view.summary}
 							<p class="bg-card w-full rounded-xl border p-3.5 text-left text-sm whitespace-pre-wrap" data-testid="phone-summary">{view.summary}</p>
-							<p class="text-muted-foreground text-[13px]">{t('phone.ended.inBrain')}</p>
+							<p class="text-muted-foreground text-[0.8125rem]">{t('phone.ended.inBrain')}</p>
 						{/if}
 					{/if}
 				</div>
@@ -212,16 +212,16 @@
 						aria-hidden="true"
 					/>
 					<p class="text-center text-base font-semibold" role="status" aria-live="polite" data-testid="phone-status">{status.text}</p>
-					<p class="text-muted-foreground text-center text-[13px]" data-testid="phone-hint-ask">{t(view.answer && view.orderPending ? 'phone.order.hint' : 'phone.hint.ask')}</p>
-					{#if phoneEntry.macOffline}<p class="text-muted-foreground text-center text-[13px]" data-testid="phone-hint-mac">{t('phone.entry.note.macOffline')}</p>{/if}
+					<p class="text-muted-foreground text-center text-[0.8125rem]" data-testid="phone-hint-ask">{t(view.answer && view.orderPending ? 'phone.order.hint' : 'phone.hint.ask')}</p>
+					{#if phoneEntry.macOffline}<p class="text-muted-foreground text-center text-[0.8125rem]" data-testid="phone-hint-mac">{t('phone.entry.note.macOffline')}</p>{/if}
 				</div>
 
 				<!-- The region exists before the text, so a screen reader announces a new answer also when the voice is muted. -->
 				<div class="w-full empty:hidden" aria-live="polite">
 					{#if view.answer}
 						<article class="bg-card shadow-card flex w-full flex-col gap-1.5 rounded-2xl border p-4 [overflow-wrap:anywhere]" data-testid="phone-answer">
-							{#if view.question}<p class="text-muted-foreground text-[13px]" data-testid="phone-asked">{t('phone.asked', { question: view.question })}</p>{/if}
-							<p class="text-muted-foreground text-[13px] font-semibold">{t('phone.answer')}</p>
+							{#if view.question}<p class="text-muted-foreground text-[0.8125rem]" data-testid="phone-asked">{t('phone.asked', { question: view.question })}</p>{/if}
+							<p class="text-muted-foreground text-[0.8125rem] font-semibold">{t('phone.answer')}</p>
 							<p class="whitespace-pre-wrap">{view.answer}</p>
 							{#if view.orderPending}
 								<div class="flex flex-wrap gap-2 pt-1">
@@ -244,9 +244,9 @@
 				{#if view.item && !view.answer}
 					{@const item = view.item}
 					<article class="bg-card shadow-card flex w-full flex-col gap-2.5 rounded-2xl border p-4 [overflow-wrap:anywhere]" data-testid="phone-item">
-						<p class="text-muted-foreground text-[13px]">{[item.project, item.task].filter(Boolean).join(' · ')}</p>
+						<p class="text-muted-foreground text-[0.8125rem]">{[item.project, item.task].filter(Boolean).join(' · ')}</p>
 						{#if item.total > 0}
-							<p class="text-muted-foreground text-[13px] font-semibold">
+							<p class="text-muted-foreground text-[0.8125rem] font-semibold">
 								{t(item.kind === 'review' ? 'phone.item.review' : 'phone.item.question', { position: item.position, total: item.total })}
 							</p>
 						{/if}
@@ -277,7 +277,7 @@
 											<span class="flex flex-1 flex-col">
 												<span>{option.label}</span>
 												{#if recommended && !/empfehlung/i.test(option.label)}
-													<span class="text-muted-foreground text-[12px]">{t('phone.recommended')}</span>
+													<span class="text-muted-foreground text-[0.75rem]">{t('phone.recommended')}</span>
 												{/if}
 											</span>
 										</button>
@@ -353,6 +353,6 @@
 		>
 			<Icon class="size-6" aria-hidden="true" />
 		</button>
-		<span class="text-[12px]" aria-hidden="true">{title}</span>
+		<span class="text-[0.75rem]" aria-hidden="true">{title}</span>
 	</div>
 {/snippet}

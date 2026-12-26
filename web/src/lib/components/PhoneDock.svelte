@@ -103,7 +103,7 @@
 {/snippet}
 
 <nav
-	class="phone-dock fixed inset-x-[18px] bottom-[calc(0.75rem+var(--safe-bottom))] z-30 flex flex-col gap-[9px] menu:hidden"
+	class="phone-dock fixed inset-x-3 max-[23rem]:inset-x-2.5 max-[22rem]:inset-x-1 bottom-[calc(0.75rem+var(--safe-bottom))] z-30 flex flex-col gap-[9px] menu:hidden"
 	aria-label={t('nav.main')}
 	data-testid="phone-dock"
 	data-folded={mini ? '' : undefined}
@@ -135,12 +135,13 @@
 				<button type="button" class="min-h-11 min-w-11 px-2 font-semibold underline underline-offset-2" onclick={() => workspace.reloadAttention()}>{t('sidebar.attention.reload')}</button>
 			</div>
 		{/if}
-		<div class="flex gap-[9px]">
-			<div class={[glass, 'grid h-[62px] min-w-0 flex-1 auto-cols-fr grid-flow-col rounded-full p-1']}>
+		<!-- Five tabs since the timeline (card 3FA84340): a narrower gap and search key keep each tab wide enough for its name. -->
+		<div class="flex gap-[6px] max-[22rem]:gap-[4px]">
+			<div class={[glass, 'grid h-[62px] min-w-0 flex-1 auto-cols-fr grid-flow-col rounded-full px-[2px] py-[4px] max-[22rem]:auto-cols-auto max-[22rem]:px-0']}>
 				{#each PHONE_AREAS as a (a)}
 					<button
 						type="button"
-						class="text-text-2 aria-[current=page]:bg-dot-off aria-[current=page]:text-foreground flex min-w-0 flex-col items-center justify-center gap-[3px] rounded-full text-[11px] leading-none font-medium active:scale-95 aria-[current=page]:font-semibold"
+						class="text-text-2 aria-[current=page]:bg-dot-off aria-[current=page]:text-foreground flex min-w-0 flex-col items-center justify-center gap-[3px] rounded-full text-[11px] leading-none font-medium max-[22rem]:tracking-tight active:scale-95 aria-[current=page]:font-semibold"
 						aria-current={current === a ? 'page' : undefined}
 						data-testid="tab-{a}"
 						onpointerdown={() => primeArea(a, api)}
@@ -152,7 +153,7 @@
 					</button>
 				{/each}
 			</div>
-			{@render search('size-[62px]')}
+			{@render search('h-[62px] w-[48px] max-[22rem]:w-[44px]')}
 		</div>
 	{/if}
 </nav>

@@ -97,7 +97,7 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
 			]),
 			page('verwaltung-regeln', 'settings.page.adminRules', true, [
 				{ id: 'verwaltung-anmeldung', label: 'settings.verwaltung-anmeldung', keywords: 'anmeldung passwort passkey login' },
-				{ id: 'verwaltung-sicherheit', label: 'settings.verwaltung-sicherheit', keywords: 'sicherheit zielschutz interne ziele deploy erlaubnisliste private adressen netz cidr intern ssrf' },
+				{ id: 'verwaltung-sicherheit', label: 'settings.verwaltung-sicherheit', keywords: 'sicherheit zielschutz mail s3 private adressen netz intern ssrf' },
 				{ id: 'verwaltung-limits', label: 'settings.verwaltung-limits', keywords: 'limits rate ratenbegrenzung recovery versuche' },
 				{ id: 'verwaltung-live', label: 'settings.verwaltung-live', keywords: 'live aktualisierung polling warten' },
 				{ id: 'verwaltung-aufraeumen', label: 'settings.verwaltung-aufraeumen', keywords: 'aufräumen cleanup sync aufbewahrung tage' },

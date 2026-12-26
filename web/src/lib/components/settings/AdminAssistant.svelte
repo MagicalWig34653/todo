@@ -1,4 +1,5 @@
 <script lang="ts">
+	import LoadingPlaceholder from '#lib/components/LoadingPlaceholder.svelte';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
 	import { Select } from '#lib/components/ui/select/index.js';
 	import { onMount, untrack } from 'svelte';
@@ -59,7 +60,7 @@
 	{#if info && infoAt === 'accounts'}<p class="text-sm" role="status" data-testid="assistant-admin-info">{info}</p>{/if}
 	<h3 class="label-mono">{t('assistantChat.admin.accounts')}</h3>
 	{#if overview === null}
-		<p class="text-muted-foreground text-sm" role="status">{t('assistantChat.admin.loading')}</p>
+		<LoadingPlaceholder label={t('assistantChat.admin.loading')} testid="admin-assistant-loading" blocks={['col-span-2 h-10']} />
 	{:else if overview.accounts.length === 0}
 		<p class="text-muted-foreground text-sm">{t('assistantChat.admin.accountsEmpty')}</p>
 	{:else}

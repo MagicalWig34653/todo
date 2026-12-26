@@ -1,4 +1,5 @@
 <script lang="ts">
+	import LoadingPlaceholder from '#lib/components/LoadingPlaceholder.svelte';
 	import { type CommandCard, type SavedFilter, type TaskStatus } from '#lib/api.js';
 	import { t, type MessageKey } from '#lib/i18n/index.js';
 	import { attempt } from '#lib/notice.svelte.js';
@@ -221,7 +222,7 @@
 					<div class="flex flex-col gap-3 p-1.5">
 						<p class="text-muted-foreground text-xs">{t('of.saved.hint')}</p>
 						{#if data.meta === 'loading'}
-							<p class="text-sm" role="status" data-testid="of-saved-state">{t('of.saved.loading')}</p>
+							<LoadingPlaceholder label={t('of.saved.loading')} testid="of-saved-state" blocks={['col-span-2 h-10']} />
 						{:else if data.meta === 'error' && saved.length === 0}
 							<div class="flex flex-col items-start gap-2 text-sm" role="alert" data-testid="of-saved-state">
 								<p>{t('of.saved.failed')}</p>

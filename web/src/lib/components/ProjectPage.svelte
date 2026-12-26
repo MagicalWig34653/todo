@@ -1,4 +1,5 @@
 <script lang="ts">
+	import LoadFailed from './app/LoadFailed.svelte';
 	import { Card } from '#lib/components/ui/card/index.js';
 	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
 	import { onMount, untrack } from 'svelte';
@@ -252,7 +253,6 @@
 	const moreDone = $derived(hiddenDone(board, tasks));
 	const done = $derived(loaded ? doneSummary(tasks, moreDone) : '');
 	const waiting = $derived(waitingForYou(workspace.projectAttention.get(project.id), can(role, 'comment')));
-	const summary = $derived([done, waiting].filter(Boolean).join(' · '));
 	const chatNew = $derived(workspace.chatUnreadOf(project.id));
 	const listTasks = $derived(onlyMine ? mineOnly(tasks, auth.user?.id, added) : tasks);
 
@@ -306,6 +306,8 @@
 	const VIEW_LABEL: Record<View, MessageKey> = { board: 'view.board', list: 'view.list', graph: 'graph.view', overview: 'cc.tab.overview', chat: 'chat.tab', deploy: 'cc.tab.deploy' };
 	const VIEW_ICON = { graph: Workflow, overview: Gauge, chat: MessageSquare, deploy: Rocket };
 	const shownView = $derived<View>(tab !== 'tasks' ? tab : graphOpen ? 'graph' : display.view === 'board' ? 'board' : 'list');
+	// The overview's tabs carry the numbers of what waits; the head does not say them a second time (card 7A066404).
+	const summary = $derived([done, shownView === 'overview' ? '' : waiting].filter(Boolean).join(' · '));
 	/** `undefined` = not known yet (first visit of this project). */
 	const hasTarget = $derived(deployTargets && !deployTargetsFailed ? deployTargets.length > 0 : (seenView<boolean>(hasTargetKey(projectKey)) ?? (deployTargetsFailed ? false : undefined)));
 	/** Until that is known the switch keeps the place of deploy and is not drawn: it must not move under the pointer. */
@@ -318,7 +320,9 @@
 	/** Width of the head; the widest label ("Überblick") with its padding sets the width of every segment (10 px for the well). */
 	let headWidth = $state(0);
 	const SEGMENT_WIDTH = 92;
-	const room = $derived(ui.wide && headWidth ? Math.max(3, Math.floor((headWidth - 10) / SEGMENT_WIDTH)) : Infinity);
+	/** Larger browser text needs wider segments; the views that do not fit move into the menu. */
+	const textScale = $derived(headWidth ? parseFloat(getComputedStyle(document.documentElement).fontSize) / 16 : 1);
+	const room = $derived(ui.wide && headWidth ? Math.max(3, Math.floor((headWidth - 10) / (SEGMENT_WIDTH * textScale))) : Infinity);
 	const switchViews = $derived(fitViews(everyday, shownView, room));
 	const menuViews = $derived((['graph', ...(management ? ['overview'] : []), 'chat', 'deploy'] as (keyof typeof VIEW_ICON)[]).filter((v) => !switchViews.includes(v)));
 	function chooseView(next: View) {
@@ -471,9 +475,9 @@
 			{#if trail.length || ui.wide}
 				{@const parent = trail[trail.length - 1]}
 				<!-- The line keeps its height while the cards load; appearing later would push the page down. -->
-				<p class="text-text-2 flex min-h-[1.125rem] flex-wrap items-center gap-x-2 text-[13px] leading-[1.125rem] font-medium">
+				<p class="text-text-2 flex min-h-[1.125rem] flex-wrap items-center gap-x-2 text-[0.8125rem] leading-[1.125rem] font-medium">
 					{#if parent}
-						<Button variant="link" size="xs" class="text-text-2 hit-area h-[1.125rem] min-w-0 shrink border-0 px-0 text-[13px] font-medium" aria-label={t('project.toParent', { name: parent.name })} data-testid="project-parent" onclick={() => onselect(parent.id)}>
+						<Button variant="link" size="xs" class="text-text-2 hit-area h-[1.125rem] min-w-0 shrink border-0 px-0 text-[0.8125rem] font-medium" aria-label={t('project.toParent', { name: parent.name })} data-testid="project-parent" onclick={() => onselect(parent.id)}>
 							<ChevronLeft class="size-4" aria-hidden="true" /><span class="truncate">{parent.name}</span>
 						</Button>
 					{/if}
@@ -485,7 +489,7 @@
 				<h2 class={['min-w-0 text-[clamp(1.75rem,min(9.95vw,14vw_-_1rem),2.5rem)] leading-[1.08] font-light tracking-[-0.035em] [overflow-wrap:anywhere] menu:text-[2.625rem] menu:leading-[1.1] menu:max-[64rem]:text-[2.25rem]', sideAssistant.open && 'menu:max-[100rem]:text-[2rem]']} data-testid="task-heading">
 					{#if editingTitle}
 						<Input
-							class="h-auto rounded-lg px-2 py-0.5 text-[28px] font-light sm:text-[36px]"
+							class="h-auto rounded-lg px-2 py-0.5 text-[1.75rem] font-light sm:text-[2.25rem]"
 							aria-label={t('project.title')}
 							bind:value={titleDraft}
 							autofocus
@@ -533,10 +537,11 @@
 	{/if}
 
 	{#if cardsFailed && tab === 'tasks'}
-		<div class="text-muted-foreground mb-3 flex flex-wrap items-center gap-2 text-sm" role="status" data-testid="cards-failed">
-			<span>{t('project.cardsFailed')}</span>
-			<Button variant="outline" size="sm" onclick={() => void loadCards()}>{t('common.retry')}</Button>
-		</div>
+		<LoadFailed text={t('project.cardsFailed')} onretry={loadCards} testid="cards-failed" class="mb-3" />
+	{/if}
+
+	{#if loadFailed}
+		<LoadFailed text={t('common.loadFailed')} onretry={async () => { loadFailed = false; loadFailed = !(await attemptLoad(reload)) && !loaded; }} testid="project-failed" class="mb-3" />
 	{/if}
 
 	{#key `${tab === 'deploy' ? 'deploy' : tab === 'chat' ? 'chat' : management && tab === 'overview' ? 'overview' : graphOpen ? 'graph' : display.view}`}
@@ -544,7 +549,7 @@
 	{#if tab === 'chat'}
 			<ProjectChat {project} {thread} />
 		{:else if tab === 'deploy'}
-		{#await import('./deploy/DeployTab.svelte') then m}<m.default targets={deployTargets} projectName={project.name} targetsFailed={deployTargetsFailed} onretry={loadDeployTargets} bind:historyTarget={deployHistoryTarget} focusPlan={deployPlan?.plan} startTarget={deployPlan?.target} onmanage={() => { createDeployTarget = deployTargets?.length === 0; deployOpen = true; }} canEdit={can(role, 'editTask')} canDeploy={can(role, 'deploy')} canManage={canEditProject} />{/await}
+		{#await import('./deploy/DeployTab.svelte') then m}<m.default targets={deployTargets} projectName={project.name} targetsFailed={deployTargetsFailed} {project} onretry={loadDeployTargets} bind:historyTarget={deployHistoryTarget} focusPlan={deployPlan?.plan} startTarget={deployPlan?.target} onmanage={() => { createDeployTarget = deployTargets?.length === 0; deployOpen = true; }} canEdit={can(role, 'editTask')} canDeploy={can(role, 'deploy')} canManage={canEditProject} />{/await}
 	{:else if management && tab === 'overview'}
 		<CommandCenter projectID={project.id} />
 	{:else if graphOpen}

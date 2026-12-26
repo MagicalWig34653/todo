@@ -24,6 +24,13 @@ export interface DeployRules {
 	defaultExcludes?: boolean;
 }
 
+/** Why the deploy key is locked for readers, and who can change it: the owner of the project (card D091535A). */
+export function needsEditText(project: { ownerName?: string; ownerType?: string }): string {
+	const name = project.ownerName?.trim();
+	if (!name) return t('deploy.locked.nobody');
+	return t(project.ownerType === 'team' ? 'deploy.locked.team' : 'deploy.locked.owner', { name });
+}
+
 export interface DeployTarget {
 	id: string;
 	projectID: string;

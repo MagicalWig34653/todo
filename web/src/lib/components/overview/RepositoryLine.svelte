@@ -1,4 +1,5 @@
 <script lang="ts">
+	import LoadingPlaceholder from '#lib/components/LoadingPlaceholder.svelte';
 	import { onMount, untrack } from 'svelte';
 	import { startLiveRefresh } from '#lib/liveRefresh.js';
 	import { api, type ProjectSync, type Role } from '#lib/api.js';
@@ -125,7 +126,7 @@
 
 <div class="flex min-h-9 flex-col gap-2" data-testid="repo-line" aria-live="polite">
 	{#if phase === 'loading'}
-		<p class="text-muted-foreground text-xs">{t('sync.loading')}</p>
+		<LoadingPlaceholder label={t('sync.loading')} testid="repository-line-loading" blocks={['col-span-2 h-10']} />
 	{:else if phase === 'error'}
 		<p class="text-destructive text-xs" role="alert" data-testid="repo-error">{t('sync.repoError')}</p>
 	{:else}

@@ -867,18 +867,18 @@ final class PipelineExecutionTests: XCTestCase {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
         func read(_ name: String) -> String { (try? String(contentsOf: root.appendingPathComponent(name), encoding: .utf8)) ?? "" }
         let pipeline = read("contracts/pipeline.yaml")
-        XCTAssertTrue(pipeline.contains("version: 1.2.0"))
+        XCTAssertTrue(pipeline.contains("version: 1.3.0"))
         for word in ["/v1/tasks/{taskID}/pipeline/execution:", "/v1/tasks/{taskID}/pipeline/execution/continue:",
                      "/v1/tasks/{taskID}/pipeline/execution/stop:", "execution_active", "execution_id_conflict", "nothing_to_run",
                      "no_execution", "plan_needs_owner", "task_changed", "continue_required", "start_pipeline_execution"] {
             XCTAssertTrue(pipeline.contains(word), word)
         }
         let agents = read("contracts/agents.yaml")
-        XCTAssertTrue(agents.contains("version: 1.3.0"))
+        XCTAssertTrue(agents.contains("version: 1.5.1"))
         for word in ["/v1/runner/jobs/{id}/hold:", "pipeline_runner_required", "outcome_required", "plan_required", "pipelineStep", "resumeSessionReference"] {
             XCTAssertTrue(agents.contains(word), word)
         }
-        XCTAssertTrue(read("contracts/oauth-mcp.yaml").contains("version: 1.48.0"))
+        XCTAssertTrue(read("contracts/oauth-mcp.yaml").contains("version: 1.51.0"))
         XCTAssertTrue(read("contracts/oauth-mcp.yaml").contains("start_pipeline_execution"))
         XCTAssertTrue(AgentManual.markdown.contains("`start_pipeline_execution`"))
         XCTAssertTrue(read("docs/MCP-PARITAET.md").contains("start_pipeline_execution"))

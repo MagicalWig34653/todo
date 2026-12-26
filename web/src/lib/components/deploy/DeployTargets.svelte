@@ -368,7 +368,7 @@
 								<Badge variant="destructive" data-testid="deploy-ftp-badge"><ShieldAlert aria-hidden="true" />{t('deploy.ftpBadge')}</Badge>
 							{/if}
 						</div>
-						<p class="text-muted-foreground font-mono text-xs [overflow-wrap:anywhere]" data-testid="deploy-endpoint">{endpointLabel(target)}</p>
+						<p class="text-muted-foreground font-mono text-xs [overflow-wrap:anywhere]" data-testid="deploy-endpoint">{#each endpointLabel(target).match(/[^@/]*[@/]?/g) ?? [] as part, i (i)}{part}<wbr />{/each}</p>
 						{#if target.protocol === 'sftp'}
 							<p class={['flex items-center gap-1.5 text-xs font-medium', target.hostKey.confirmed ? 'text-success' : 'text-warning']}>
 								{#if target.hostKey.confirmed}<ShieldCheck class="size-3.5 shrink-0" aria-hidden="true" />{:else}<ShieldAlert class="size-3.5 shrink-0" aria-hidden="true" />{/if}

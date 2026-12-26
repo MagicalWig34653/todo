@@ -47,7 +47,7 @@
 		<div class="flex shrink-0 flex-wrap items-center gap-2">
 			{#if reportedAt && !reportStale}
 				<!-- The page head already says "Live"; here only how old the Brain's report is. -->
-				<span class="text-muted-foreground text-[13px]" role="status" aria-live="polite" data-testid="seats-last-report">{lastReportText(reportedAt, ref)}</span>
+				<span class="text-muted-foreground text-[0.8125rem]" role="status" aria-live="polite" data-testid="seats-last-report">{lastReportText(reportedAt, ref)}</span>
 			{/if}
 			{#if snapshot}
 				<Button href="/pipeline" variant="outline" class="min-h-11" onclick={(event) => {

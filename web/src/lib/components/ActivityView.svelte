@@ -1,4 +1,5 @@
 <script lang="ts">
+	import LoadFailed from './app/LoadFailed.svelte';
 	import { Card } from '#lib/components/ui/card/index.js';
 	import ViaMark from './ViaMark.svelte';
 	import { onDestroy, onMount, tick, untrack } from 'svelte';
@@ -160,10 +161,7 @@
 
 	{#if !loadedOnce && loading}<Card loading />{/if}
 	{#if failed && !loading && !loadedOnce}
-		<Card class="flex flex-wrap items-center gap-3 text-sm" role="alert" data-testid="activity-failed">
-			<span>{t('common.loadFailed')}</span>
-			<Button variant="outline" size="sm" onclick={reload}>{t('common.retry')}</Button>
-		</Card>
+		<LoadFailed text={t('common.loadFailed')} onretry={reload} testid="activity-failed" />
 	{/if}
 
 	<Card class={['p-0', items.length === 0 && 'hidden']}>
@@ -191,7 +189,7 @@
 
 	<div bind:this={sentinel} class="flex min-h-8 items-center justify-center">
 		{#if loading}
-			<span class="text-muted-foreground text-xs">{t('activity.loading')}</span>
+			<Button size="sm" variant="ghost" loading data-testid="feed-loading">{t('activity.loading')}</Button>
 		{:else if next}
 			<Button size="sm" variant="ghost" data-testid="feed-more" onclick={() => attempt(() => load())}>{t('activity.more')}</Button>
 		{:else if loadedOnce && items.length > 0}

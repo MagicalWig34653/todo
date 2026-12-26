@@ -1,4 +1,5 @@
 <script lang="ts">
+	import LoadFailed from './app/LoadFailed.svelte';
 	import { readProgressCounts, type ProgressCounts } from '#lib/pageReads.js';
 	import { onMount, untrack } from 'svelte';
 	import { api, type Project } from '#lib/api.js';
@@ -59,6 +60,10 @@
 	});
 	/** null until the tasks are there. */
 	const progress = (projectID: string) => counts && (counts[projectID] ?? { done: 0, total: 0 });
+	// Said once, where the list would stand: the message on top goes.
+	$effect(() => {
+		if (workspace.projectsFailed && !workspace.projectsLoaded && notice.text) notice.clear();
+	});
 </script>
 
 <section class="mx-auto flex w-full max-w-3xl flex-col gap-4" data-testid="projects-view">
@@ -67,11 +72,7 @@
 	<!-- Phone and desktop alike (N2, round 2): without projects one hint with one labelled button; the big "+" in the
 	     phone bar creates a task, so it is no first step for a project. -->
 	{#if workspace.projectsFailed && !workspace.projectsLoaded}
-		<div class="surface-well flex flex-wrap items-center gap-3 rounded-2xl px-4 py-3 text-sm" role="alert" data-testid="projects-failed">
-			<!-- One failure is said once: not again where the message above already says it. -->
-			{#if !notice.text}<span>{t('common.loadFailed')}</span>{/if}
-			<Button variant="outline" size="sm" onclick={() => attempt(() => workspace.reloadProjects())}>{t('common.retry')}</Button>
-		</div>
+		<LoadFailed text={t('common.loadFailed')} onretry={() => attempt(() => workspace.reloadProjects())} testid="projects-failed" />
 	{:else if !workspace.projectsLoaded && workspace.projects.length === 0}
 		<div class="skeleton-wait" role="status" aria-busy="true" aria-label={t('common.loading')} data-testid="projects-loading"><Card loading aria-hidden="true" /></div>
 	{:else if workspace.projects.length === 0}
@@ -92,7 +93,7 @@
 						{@const summary = !state ? '\u00a0' : state.total === 0 ? t('projects.noTasks') : t('projects.progress', { done: state.done, total: state.total })}
 						<li class="py-0.5">
 							<Button variant="ghost" class="focus-visible:outline-foreground h-auto min-h-14 w-full justify-start focus-visible:outline-2 focus-visible:outline-solid gap-3 px-2.5 py-2 text-left whitespace-normal" onclick={() => onproject(p.id)}>
-								<span class="w-3.5 shrink-0 text-center text-[17px] leading-none font-semibold" style:color={workspace.colorOf(p.id)} aria-hidden="true">#</span>
+								<span class="w-3.5 shrink-0 text-center text-[1.0625rem] leading-none font-semibold" style:color={workspace.colorOf(p.id)} aria-hidden="true">#</span>
 								<span class="flex min-w-0 flex-1 flex-col">
 									<span class="truncate">{p.name}</span>
 									<span class="text-muted-foreground truncate text-xs font-normal" data-tabular>{summary}</span>

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import LoadingPlaceholder from '#lib/components/LoadingPlaceholder.svelte';
 	import { tick } from 'svelte';
 	import type { AssistantConversationSummary } from '#lib/api.js';
 	import { t } from '#lib/i18n/index.js';
@@ -44,7 +45,7 @@
 			<Button variant="outline" size="sm" onclick={onreload}>{t('assistantChat.reload')}</Button>
 		</div>
 	{:else if conversations === null}
-		<p class="text-muted-foreground text-sm" role="status">{t('assistantChat.loading')}</p>
+		<LoadingPlaceholder label={t('assistantChat.loading')} testid="assistant-history-loading" blocks={['col-span-2 h-10']} />
 	{:else if conversations.length === 0}
 		<p class="text-muted-foreground text-sm" data-testid="assistant-history-empty">{t('assistantChat.history.empty')}</p>
 	{:else}

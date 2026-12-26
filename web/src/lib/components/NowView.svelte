@@ -1,4 +1,5 @@
 <script lang="ts">
+	import LoadFailed from './app/LoadFailed.svelte';
 	import WaitingDeploys from './deploy/WaitingDeploys.svelte';
 	import { onDestroy, onMount } from 'svelte';
 	import { api, type OverviewNow, type OverviewProject } from '#lib/api.js';
@@ -93,7 +94,7 @@
 			{#if data}
 				<span class="inline-flex flex-col items-start gap-1 @3xl:flex-row @3xl:items-center @3xl:gap-1.5" role="status" aria-live="polite">
 					<Badge variant="success" data-testid="now-live"><Radio class="size-3" aria-hidden="true" />{t('now.live')}</Badge>
-					<span class="text-muted-foreground text-[13px] tabular-nums" data-testid="now-asof">{t('now.asOf', { time: asOf })}</span>
+					<span class="text-muted-foreground text-[0.8125rem] tabular-nums" data-testid="now-asof">{t('now.asOf', { time: asOf })}</span>
 				</span>
 			{/if}
 		{/snippet}
@@ -105,10 +106,7 @@
 	{#if loading && !data}
 		<LoadingPlaceholder label={t('now.loading')} testid="now-loading" blocks={['col-span-2 h-16', 'col-span-2 h-16', 'col-span-2 h-16']} />
 	{:else if !data}
-		<div role="alert" class="flex flex-col items-start gap-2" data-testid="now-error">
-			<p class="text-sm">{t('now.error')}</p>
-			<Button variant="outline" class="max-menu:h-10" onclick={() => load()}>{t('now.retry')}</Button>
-		</div>
+		<LoadFailed text={t('now.error')} onretry={() => load()} testid="now-error" />
 	{:else}
 		{#if failed}<p class="text-warning mb-3 text-sm" role="alert" data-testid="now-stale">{t('now.errorStale')}</p>{/if}
 		{#if showEmptyPage(data, block)}

@@ -1,9 +1,11 @@
 <script lang="ts">
+	import LoadFailed from './app/LoadFailed.svelte';
+	import { Card } from '#lib/components/ui/card/index.js';
 	import { uniqueKeys } from '#lib/keys.js';
 	import { Select } from '#lib/components/ui/select/index.js';
 	import RecurrenceFields from './RecurrenceFields.svelte';
 	import { describeRecurrence, type RecurrenceBasis } from '#lib/recurrence.js';
-	import { api, type PlanningTask } from '#lib/api.js';
+	import { api, ApiError, type PlanningTask } from '#lib/api.js';
 	import { t, type MessageKey } from '#lib/i18n/index.js';
 	import { attempt } from '#lib/notice.svelte.js';
 	import {
@@ -123,12 +125,20 @@
 	/** Primitive on purpose: a list refresh hands in a new task object with the same id; only another id may reload the form. */
 	const taskKey = $derived(taskID);
 	let loadSeq = 0;
+	let failed = $state(false);
 	async function load() {
 		const my = ++loadSeq;
 		// Reads the derived key, not the prop: load() runs inside the effect and must not subscribe it to the task object.
-		const pt = await api.getPlanning(taskKey);
-		// A newer load or a save superseded this answer: adopting it would overwrite what the user has entered since.
-		if (my === loadSeq) adopt(pt);
+		failed = false;
+		try {
+			const pt = await api.getPlanning(taskKey);
+			// A newer load or a save superseded this answer: adopting it would overwrite what the user has entered since.
+			if (my === loadSeq) adopt(pt);
+		} catch (e) {
+			// Said in the section itself, with its own way to try again (no invented date or priority).
+			if (my === loadSeq) failed = true;
+			if (e instanceof ApiError && e.isUnauthorized) throw e;
+		}
 	}
 	$effect(() => {
 		void taskKey;
@@ -139,7 +149,10 @@
 
 	/** Live refresh: merge what others saved into untouched fields (no guardEditing, the merge protects local edits). */
 	async function refreshQuiet() {
-		if (!current) return;
+		if (!current) {
+			if (failed) await load().catch(() => undefined);
+			return;
+		}
 		const my = ++loadSeq;
 		try {
 			const pt = await api.getPlanning(taskKey);
@@ -324,6 +337,15 @@
 </div>
 {:else}
 	<div class="flex flex-col" data-testid="planning-side">
+		{#if !current}
+			<SideSection title={t('card.side.datePriority')}>
+				{#if failed}
+					<LoadFailed text={t('common.loadFailed')} onretry={() => attempt(load)} testid="planning-failed" />
+				{:else}
+					<div role="status" aria-label={t('common.loading')} data-testid="planning-loading"><Card loading /></div>
+				{/if}
+			</SideSection>
+		{:else}
 		<SideSection title={t('card.side.date')} addLabel={t('card.side.dateEdit')} onadd={readonly ? undefined : () => (editDate = !editDate)} active={editDate} testid="side-date">
 			{#if due || planned}
 				<ul class="flex flex-col gap-1">
@@ -361,7 +383,10 @@
 			</label>
 		</SideSection>
 
+		{/if}
+		<!-- Once for both states: a second place would mount the labels anew and read them again. -->
 		{@render between?.()}
+		{#if current}
 
 		<div class={['contents', !phoneMore && 'max-md:hidden']}>
 		<SideSection title={t('planning.reminders')} addLabel={t('card.side.reminderAdd')} onadd={readonly ? undefined : () => (editRem = !editRem)} active={editRem} testid="side-reminders">
@@ -425,6 +450,7 @@
 		{/if}
 		{#if invalid}
 			<p class="text-destructive pt-2 text-xs" role="alert" data-testid="recurrence-error">{t('planning.recurrence.needsDate')}</p>
+		{/if}
 		{/if}
 	</div>
 {/if}
