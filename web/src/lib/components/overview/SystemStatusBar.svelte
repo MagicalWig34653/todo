@@ -17,7 +17,8 @@
 	let fetchedAt = $state(cached?.at ?? Date.now());
 	let tick = $state(Date.now());
 
-	async function load() {
+	/** Also called by the retry button of the tile around this bar. */
+	export async function reload() {
 		const stamp = viewStamp();
 		try {
 			const res = await api.systemStatus();
@@ -33,9 +34,9 @@
 	}
 
 	onMount(() => {
-		void load();
-		const stopLive = startLiveRefresh(load);
-		const poll = setInterval(load, 60_000);
+		void reload();
+		const stopLive = startLiveRefresh(reload);
+		const poll = setInterval(reload, 60_000);
 		const clock = setInterval(() => (tick = Date.now()), 15_000);
 		return () => {
 			stopLive();

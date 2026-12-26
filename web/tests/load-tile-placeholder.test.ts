@@ -35,4 +35,20 @@ describe('load tile while loading', () => {
 		expect(tile().textContent).not.toContain('keine Angabe');
 		void unmount(view);
 	});
+
+	it('reloads the system status with the retry button and says what happens next', async () => {
+		vi.spyOn(api, 'seats').mockRejectedValue(new Error('offline'));
+		vi.spyOn(api, 'commandCenter').mockReturnValue(new Promise(() => {}));
+		const status = vi.spyOn(api, 'systemStatus').mockRejectedValue(new Error('offline'));
+		const target = document.body.appendChild(document.createElement('div'));
+		const view = mount(DashboardView, { target, props: { onproject: () => {} } });
+		const tile = () => target.querySelector('[data-testid="widget-utilization"]')!;
+		const retry = () => tile().querySelector<HTMLButtonElement>('[data-testid="widget-retry"]');
+		await vi.waitFor(() => expect(retry()).not.toBeNull());
+		await vi.waitFor(() => expect(tile().textContent).toContain('Der nächste Versuch startet in einer Minute.'));
+		const calls = status.mock.calls.length;
+		retry()!.click();
+		await vi.waitFor(() => expect(status.mock.calls.length).toBeGreaterThan(calls));
+		void unmount(view);
+	});
 });
