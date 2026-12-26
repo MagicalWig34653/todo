@@ -208,8 +208,9 @@ test('agents and inherited access', async () => {
 	await expect(guest.getByTestId('bind-locked')).toHaveText('Agenten starten darf hier nur Lino. Ändern kann das Lino im Projekt unter „Teilen“.');
 	await guest.goto(`/project/${childID}`);
 	await (await inProjectMenu(guest, 'share-open')).click();
-	// Inherited access is readable with "Lesen" on the parent (card 837D3736), so there is nothing left to explain.
-	await expect(guest.getByTestId('grant-parent-link').first()).toBeVisible();
+	// Inherited access is readable with "Lesen" on the parent (card 837D3736): no lock and no note about hidden grants.
+	await expect(guest.getByTestId('grant-name').first()).toBeVisible();
+	await expect(guest.getByTestId('access-failed')).toHaveCount(0);
 	await guest.keyboard.press('Escape');
 });
 
