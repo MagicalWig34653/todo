@@ -97,7 +97,7 @@ def main():
         cpus = os.cpu_count()
         ram = os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES")
         quota, period = (SLICE / "cpu.max").read_text().split()
-        check(int(quota) / int(period) == cpus * 0.25, f"slice: {int(quota) / int(period)} of {cpus} cores")
+        check(int(quota) * 100 == int(period) * cpus * 25, f"slice: {int(quota) / int(period)} of {cpus} cores")
         check(abs(int((SLICE / "memory.max").read_text()) - ram * 0.25) < 2 ** 20, "slice: 25 % of the memory")
         check("5.0G" in out("df", "-h", "--output=size", "/var/lib/todolino-node/work")
               or "4.9G" in out("df", "-h", "--output=size", "/var/lib/todolino-node/work"), "work volume of 5 GB")
@@ -125,7 +125,7 @@ def main():
         state.heartbeat_answer = {"limits": {"cpu": 10, "ram": 90}}
         time.sleep(20)
         quota, period = (SLICE / "cpu.max").read_text().split()
-        check(int(quota) / int(period) == cpus * 0.10, "Todolino lowered the processor limit")
+        check(int(quota) * 100 == int(period) * cpus * 10, "Todolino lowered the processor limit")
         check(int((SLICE / "memory.max").read_text()) <= ram * 0.25 + 2 ** 20, "Todolino cannot raise the memory limit")
         state.heartbeat_answer = {}
 
