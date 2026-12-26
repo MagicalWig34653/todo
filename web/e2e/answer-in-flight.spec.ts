@@ -113,6 +113,8 @@ const serverCount = async () => {
 };
 
 test('a review accepted and a question answered after a reload are each counted once', async () => {
+	// Two decisions that wait 8 s each before they are sent.
+	test.setTimeout(90_000);
 	second = (await (await page.request.post('/v1/projects', { ...json, data: { name: 'Zweitprojekt' } })).json()).id;
 	for (const name of ['D', 'E', 'F', 'G']) {
 		const task = (await (await page.request.post('/v1/tasks', { ...json, data: { projectID: second, title: `Flugaufgabe ${name}` } })).json()).id;

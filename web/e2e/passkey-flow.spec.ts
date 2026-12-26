@@ -1031,7 +1031,7 @@ test('command center: kanban, list, questions, reviews, updates, project scope, 
 
 	// accept from the decision stack
 	await page.getByTestId('cc-section-decide').click();
-	const docsReview = await bringUp(page, { hasText: 'Doku prüfen in Agentenlauf' });
+	const docsReview = await bringUp(page, { hasText: 'Doku prüfen' });
 	await expect(docsReview).toHaveAttribute('data-kind', 'review');
 	const docsAccepted = page.waitForResponse((r) => r.url().includes('/review/decision'), SENT);
 	await docsReview.getByTestId('decision-yes').click();

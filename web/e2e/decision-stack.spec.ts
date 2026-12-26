@@ -195,6 +195,8 @@ test('pictures: light and dark, phone and computer, no sideways scrolling', asyn
 				await expect(card(p)).toBeVisible();
 				await expect.poll(() => card(p).locator('img').first().evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth > 0)).toBe(true);
 				expect(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${name} ${device}`).toBe(true);
+				// The picture is about the stack: its top edge at the top of the screen, so the card and its keys are in view.
+				await p.getByTestId('stack-count').evaluate((e) => e.scrollIntoView({ block: 'start' }));
 				if (dir) await p.screenshot({ path: `${dir}/stapel-${name}-${device}-${colorScheme === 'light' ? 'hell' : 'dunkel'}.png`, animations: 'disabled' });
 			}
 			await context.close();

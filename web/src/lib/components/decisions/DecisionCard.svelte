@@ -56,7 +56,7 @@
 	/** The files of a review and the pictures of its variants have their own tiles: nothing is shown twice. */
 	const pictures = $derived(item.attachmentIDs?.length || variants.length ? [] : item.images);
 	const fieldLabel = $derived(
-		field === 'changes' ? t('stack.field.changes') : field === 'comment' ? t('stack.field.comment') : item.options.length ? t('cc.question.ownAnswer') : t('cc.question.answerPlaceholder')
+		field === 'changes' ? t(item.kind === 'plan' ? 'stack.field.planChanges' : 'stack.field.changes') : field === 'comment' ? t('stack.field.comment') : item.options.length ? t('cc.question.ownAnswer') : t('cc.question.answerPlaceholder')
 	);
 	const who = $derived(item.kind === 'plan' ? null : { kind: item.kind as 'question' | 'review', id: (item.questionID ?? item.reviewID)! });
 </script>
@@ -76,8 +76,8 @@
 		{#if pictures.length}
 			<div class="mt-1 flex gap-2 overflow-x-auto" data-testid="decision-pictures">
 				{#each pictures as image (image.attachmentID)}
-					<Button variant="ghost" class="surface-well h-auto shrink-0 overflow-hidden rounded-xl p-1" aria-label="{t('forYou.image')}: {image.label ?? image.filename}" onclick={() => onzoom(image)}>
-						<img src={image.previewURL} alt={image.label ?? image.filename} draggable="false" class={['rounded-lg object-contain', pictures.length > 1 ? 'h-40 w-56 max-w-[65vw]' : 'max-h-64 w-full']} />
+					<Button variant="ghost" class={['surface-well h-auto overflow-hidden rounded-xl p-1', pictures.length > 1 ? 'shrink-0' : 'max-w-full min-w-0']} aria-label="{t('forYou.image')}: {image.label ?? image.filename}" onclick={() => onzoom(image)}>
+						<img src={image.previewURL} alt={image.label ?? image.filename} draggable="false" class={['rounded-lg object-contain', pictures.length > 1 ? 'h-40 w-56 max-w-[65vw]' : 'max-h-64 w-full max-sm:max-h-40']} />
 					</Button>
 				{/each}
 			</div>

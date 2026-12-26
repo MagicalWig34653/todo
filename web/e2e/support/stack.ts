@@ -40,7 +40,7 @@ export async function bringUp(page: Page, match: Match): Promise<Locator> {
 
 /** The text of every entry, each once: what "nothing of this kind waits" is checked against. */
 export async function stackTexts(page: Page): Promise<string[]> {
-	await expect(page.getByTestId('decision-stack').or(page.getByTestId('for-you').getByText('Alles ruhig')).first()).toBeVisible();
+	await expect(page.getByTestId('decision-stack').or(page.getByTestId('for-you').getByText('Alles ruhig')).or(page.getByTestId('post-card')).first()).toBeVisible();
 	await expect(page.getByTestId('stack-loading')).toHaveCount(0);
 	if ((await top(page).count()) === 0) return [];
 	const count = await size(page);

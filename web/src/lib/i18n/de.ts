@@ -248,6 +248,7 @@ export const de = {
 	'stack.approvePlan': 'Plan freigeben',
 	'stack.tapOnly': 'Hochladen, Löschen oder Kosten: nur durch Antippen.',
 	'stack.field.changes': 'Was soll geändert werden?',
+	'stack.field.planChanges': 'Was soll am Plan geändert werden?',
 	'stack.field.comment': 'Antwort an die Karte',
 	'stack.held': '„{action}“ wird gleich gesendet',
 	'stack.postponed': 'Hinten angestellt',

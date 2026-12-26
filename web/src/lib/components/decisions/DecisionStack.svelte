@@ -65,6 +65,8 @@
 	let zoom = $state<ForYouImage | null>(null);
 	let zoomOpen = $state(false);
 	const holds = new DecisionHolds();
+	/** Decisions on their way to the server: "Rückgängig" must not claim to have caught one of them. */
+	const inFlight = new Map<string, Promise<void>>();
 
 	/**
 	 * The second click of a double click must not reach what moved under the pointer when the decided card left: it
@@ -160,7 +162,7 @@
 		if (front === id) front = null;
 		history = [...history.filter((s) => s.id !== id), { kind: 'held', id, item: target }];
 		say(t('stack.held', { action: label }), true);
-		holds.hold(id, async (leaving) => {
+		const deliver = async (leaving: boolean) => {
 			// On the way out of the page the request must outlive it.
 			const client = leaving ? createApi((input, init) => fetch(input, { ...init, keepalive: true })) : api;
 			const run = () => send(client);
@@ -183,11 +185,22 @@
 			held = held.filter((x) => x !== id);
 			await reload();
 			settle.release(key);
+		};
+		holds.hold(id, (leaving) => {
+			const sent = deliver(leaving).finally(() => inFlight.delete(id));
+			inFlight.set(id, sent);
 		}, HOLD_MS);
 		void next(hadFocus);
 	}
 
 	async function undo() {
+		const last = history.at(-1);
+		const sent = last?.kind === 'held' ? inFlight.get(last.id) : undefined;
+		if (sent) {
+			await sent;
+			// A sent answer cannot be taken back; a review stays on top of the history and is undone on the server.
+			if (history.at(-1)?.id !== last!.id) return;
+		}
 		const step = history.at(-1);
 		if (!step) return;
 		history = history.slice(0, -1);
@@ -395,7 +408,7 @@
 
 {#if toast}
 	{@const shown = toast}
-	<div class="pointer-events-none fixed inset-x-0 bottom-24 z-40 flex justify-center px-4 menu:bottom-6">
+	<div class="pointer-events-none fixed inset-x-0 bottom-[calc(4.25rem+var(--tabbar-extra)+var(--safe-bottom))] z-40 flex justify-center px-4 menu:bottom-4">
 		{#key shown.key}
 			<Toast class="pointer-events-auto" duration={shown.undo ? HOLD_MS : 2500} onclose={() => (toast = null)} action={shown.undo ? toastUndo : undefined} data-testid="stack-toast">{shown.text}</Toast>
 		{/key}

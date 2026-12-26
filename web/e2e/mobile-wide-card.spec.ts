@@ -192,7 +192,7 @@ async function expectNoSidewaysScroll(where: string) {
 		const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
 		for (let n = walker.nextNode(); n; n = walker.nextNode()) {
 			const text = n.textContent ?? '';
-			if (!/\S{25,}/.test(text) || !n.parentElement || n.parentElement.closest('pre, script, style, [aria-hidden=true]')) continue;
+			if (!/\S{25,}/.test(text) || !n.parentElement || n.parentElement.closest('pre, script, style, .sr-only, [aria-hidden=true]')) continue;
 			const range = document.createRange();
 			range.selectNodeContents(n);
 			const right = Math.max(0, ...[...range.getClientRects()].map((r) => r.right));
@@ -205,7 +205,7 @@ async function expectNoSidewaysScroll(where: string) {
 				// Inside a sideways scroller (board lanes) text further right is reached by scrolling; only boxes up to it count.
 				if (/auto|scroll/.test(st.overflowX) && meant(a)) break;
 				// 2 px: with whitespace-pre-wrap a space at the line end hangs past the edge by about 1 px, invisible.
-				if (box.width > 0 && right > box.right + 2 && !a.classList.contains('sr-only')) {
+				if (box.width > 0 && right > box.right + 2) {
 					unwrapped.push(`${name(a)} „${text.trim().slice(0, 40)}…“ +${Math.round(right - box.right)}`);
 					break;
 				}
