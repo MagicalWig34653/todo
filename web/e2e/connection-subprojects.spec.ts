@@ -92,7 +92,7 @@ test('consent page: one tick includes the sub-projects, and one sentence says wh
 	await shots('zustimmung-mit-unterprojekten');
 
 	await box('Buchhaltung').uncheck();
-	await expect(summary()).toHaveText('Darf lesen und schreiben in: Praxis Sonnenhof (mit 3 Unterprojekten, künftige eingeschlossen).');
+	await expect(summary()).toHaveText('Darf lesen und schreiben in: Praxis Sonnenhof (mit 3 Unterprojekten, künftige eingeschlossen), außer Buchhaltung.');
 	await expect(box('Haushalt')).not.toBeChecked();
 	await shots('zustimmung-eines-abgewaehlt');
 	token = await allow();

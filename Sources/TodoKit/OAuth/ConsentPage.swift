@@ -326,9 +326,10 @@ enum ConsentPage {
             return p.name + (n ? ' (mit ' + (n === 1 ? '1 Unterprojekt' : n + ' Unterprojekten') + ', künftige eingeschlossen)' : ' (künftige Unterprojekte eingeschlossen)');
           });
         if (!modeAll.checked) groups.filter(g => checked(inGroups.boxes).includes(g.id)).forEach(g => parts.push('Gruppe „' + g.name + '“ (neue Projekte eingeschlossen)'));
-        // An unticked row below a tick is already missing from its number; everything else left out is named.
+        // Everything left out is named, also an unticked row below a tick (its own sub-projects are out with it).
         const inChosenGroup = id => groups.some(g => checked(inGroups.boxes).includes(g.id) && has(g.project_ids, id));
-        const out = exGroups.boxes.filter(b => b.checked).map(b => 'Gruppe „' + groups.find(g => g.id === b.value).name + '“').concat(exProjects.boxes.filter(b => b.checked && (modeAll.checked || inChosenGroup(b.value) || !below(key(b.value), false))).map(b => byID.get(key(b.value)).name + (reachedBelow(key(b.value)) ? ' (Unterprojekte davon bleiben freigegeben)' : '')));
+        const outAbove = id => { for (let p = parentOf(id), n = 0; p && n < 100; p = parentOf(p), n++) if (isOut(p)) return true; return false; };
+        const out = exGroups.boxes.filter(b => b.checked).map(b => 'Gruppe „' + groups.find(g => g.id === b.value).name + '“').concat(exProjects.boxes.filter(b => b.checked && (modeAll.checked || inChosenGroup(b.value) || !outAbove(key(b.value)))).map(b => byID.get(key(b.value)).name + (reachedBelow(key(b.value)) ? ' (Unterprojekte davon bleiben freigegeben)' : '')));
         const except = out.length ? ', außer ' + names(out) : '';
         if (modeAll.checked) parts.unshift('alle deine Projekte, auch künftige' + except);
         const writes = d.scopes.some(s => /^(projects|tasks|comments|attachments):write$/.test(s));

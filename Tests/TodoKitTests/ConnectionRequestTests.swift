@@ -701,7 +701,12 @@ final class ConnectionRequestTests: XCTestCase {
                 try await ProjectSelectionResolver(userID: grant.userID, db: db).store(rule, of: grant.requireID())
             }
             let w = try await warned(e, ["name": "Wächter (Mac)", "addProjectIDs": [outID.uuidString]])
-            XCTAssertEqual(w.lines, ["Projekte: Darunter"])
+            XCTAssertEqual(w.lines, ["Projekte: Darunter", "Künftige Projekte: die Auswahl wächst von selbst"])
+            // What was shown is what is executed: the service can collect its tokens afterwards.
+            let done = try await decide(e, w.id, "confirm")
+            XCTAssertEqual(done?["state"] as? String, "executed", "\(done ?? [:])")
+            let collected = try await poll(e, device: w.device, client: w.client)
+            XCTAssertEqual(collected.status, .ok, "\(collected.body ?? [:])")
         }
     }
 
