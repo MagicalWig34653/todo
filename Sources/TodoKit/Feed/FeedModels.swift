@@ -80,6 +80,8 @@ struct FeedNeedsYouDTO: Content {
     let detail: String?
     let options: [String]
     let blocking: Bool
+    /// Security alarm question; omitted otherwise.
+    var alarm: Bool? = nil
     let questionID: UUID?
     let reviewID: UUID?
     let dueAt: Date?

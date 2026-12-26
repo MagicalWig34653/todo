@@ -88,6 +88,11 @@
 - Überblick und Deploy: Aufbau nur beim ersten Anzeigen und beim Zeitraumwechsel; Regel in `docs/entscheidungen.md`. `dial` und `DotMeter` haben keine Aufbau-Animation.
 - Nachweis: `web/tests/dot-display-replay.test.ts` (gegen den alten Stand 4/4 rot), Browsertest in `web/e2e/dashboard.spec.ts`.
 
+## 26.12.2026: Sicherheitsalarme als Alarm und zeitkritisch (Karte `6B3F41C9`, f-9f44d66b; Branch `brain/critical-alerts-6b3f41c9`, PR #372; kein Deploy)
+
+- Gebaut: `ask_question` mit `alarm` (REST, MCP, Handbuch 1.112.0), Kennzeichen „Sicherheitsalarm“ in der PWA (Liste, Karte, Karten-Chat, „Jetzt“) und in der App, Push mit `interruption-level: time-sensitive` nur aus eigener Verbindung. Kritische Meldungen (Schalter, Gerätefeld, Apple-Anleitung) sind entfernt.
+- Folgeschritt nach Server-Update: `"alarm": True` in `tools/intrusion_watch.py` (orchestrator, Karte `39CAE039`).
+
 ## 25.12.2026: „Jetzt“ – Plätze im Raster, freie Zahl oben (Karte `811C8548`, f-2eae9940, Branch `brain/jetzt-grid-811c8548-1225`; nur PWA, kein Deploy, kein TestFlight)
 
 - Gebaut nach Review 945B318B; Einzelheiten in `PWA-JETZT.md`. Prüfungen: svelte-check, vitest 2599, `now-seats-layout.test.ts` erst rot; Browser-Tests grün bei GitHub (Lauf 51804968250 auf c954db12: alle Dateien außer dem neuen Test; 51812930813 auf 556298eb: `now-seats` grün mit Bildern, an der Karte). Nachforderung f-9f02b51c (26.12.): Frei-Zeile auch am Handy direkt unter „Jetzt“ und ohne Sofort-Platz (Test erst rot, fd41cc064; grün, 31cf8b719); vitest 2694 und die Browser-Tests der Plätze lokal grün. PR #367 ist zusammengeführt (1ddff92c). Nachtrag (PR #399): „Übersicht“ und „Pipeline“ zählen ebenfalls ohne den Sofort-Platz.

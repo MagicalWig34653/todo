@@ -23,6 +23,8 @@
 		prompt: string;
 		options: string[];
 		blocking?: boolean;
+		/** The agent marked it as a security alarm: red, with that word. */
+		alarm?: boolean;
 		askedBy?: string | null;
 		/** Where the question belongs (task and project), shown in aggregate lists. */
 		context?: string;
@@ -44,7 +46,7 @@
 		/** Yellow ring "waits for you", where the card stands among other things (card detail). */
 		signal?: boolean;
 	}
-	let { createdAt, answeredAt, id, prompt, options, blocking = false, askedBy, context, size = 'sm', onopen, bare = false, projectID, countsIn, assigneeID, assigneeName, onanswered, handoverLeaves = false, signal = false }: Props = $props();
+	let { createdAt, answeredAt, id, prompt, options, blocking = false, alarm = false, askedBy, context, size = 'sm', onopen, bare = false, projectID, countsIn, assigneeID, assigneeName, onanswered, handoverLeaves = false, signal = false }: Props = $props();
 
 	let text = $state('');
 	let busy = $state(false);
@@ -108,5 +110,5 @@
 {#if bare}
 	<div class="flex min-w-0 flex-col gap-2 text-sm" data-testid="question" data-question-id={id}>{@render content()}</div>
 {:else}
-	<Question kind={t('forYou.kind.question')} {context} {head} {signal} data-testid="question" data-question-id={id}>{@render content()}</Question>
+	<Question kind={alarm ? t('question.alarm') : t('forYou.kind.question')} state={alarm ? 'late' : 'waiting'} {context} {head} {signal} data-testid="question" data-question-id={id}>{@render content()}</Question>
 {/if}

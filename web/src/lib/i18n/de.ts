@@ -1120,6 +1120,7 @@ export const de = {
 	'stepper.more': 'Mehr',
 	'question.yourAnswer': 'Deine Antwort',
 	'question.answer': 'Antwort',
+	'question.alarm': 'Sicherheitsalarm',
 	'question.change': 'Ändern',
 	'question.send': 'Antwort senden',
 	'explainer.more': 'Mehr erfahren',

@@ -438,7 +438,7 @@
 			</div>
 		{/if}
 		{#if question}
-			<CardQuestion prompt={question.prompt} compact={!ui.wide} onanswer={() => cardDetail.open({ type: 'question', id: question.id })} />
+			<CardQuestion alarm={question.alarm} prompt={question.prompt} compact={!ui.wide} onanswer={() => cardDetail.open({ type: 'question', id: question.id })} />
 		{/if}
 		<!-- Quiet until the pointer or the keyboard is on the card; touch screens open the menu with a long press. -->
 		<div class="bg-well absolute top-2 right-2 flex items-center gap-1 rounded-lg p-0.5 opacity-0 group-focus-within/card:opacity-100 group-hover/card:opacity-100 has-aria-expanded:opacity-100 [@media(hover:none)]:pointer-events-none [@media(hover:none)]:opacity-0!">
