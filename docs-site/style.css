@@ -54,3 +54,8 @@ blockquote{margin:1rem 0;padding:.1rem 1rem;border-left:4px solid var(--line);co
 .m.get{background:#1b8a5a;color:#fff}.m.delete{background:#c2410c;color:#fff}.m.post{background:#2f5bea;color:#fff}.m.put,.m.patch{background:#8a6d00;color:#fff}
 .redocbar{padding:10px 16px;border-bottom:1px solid var(--line)}.redocbar select{font:inherit;background:var(--card);color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:4px}
 .redoc{min-height:60vh}
+/* Touch targets of at least 44px. */
+.brand,.btn,summary{min-height:44px}
+summary{padding-block:10px}
+.foot a{display:inline-block;padding-block:10px}
+.nav a{display:inline-flex;align-items:center;min-height:44px}
