@@ -198,15 +198,18 @@ def full_run(repo, sha):
     return None
 
 
+def start_full_runs(repo, gh):
+    # CI first: "Docker publish" waits for the newest CI run of the commit, then sets :edge and :latest; e2e.yml follows it.
+    gh('workflow', 'run', 'ci.yml', '--repo', repo, '--ref', 'main')
+    gh('workflow', 'run', 'docker-publish.yml', '--repo', repo, '--ref', 'main', '-f', 'publish=true')
+
+
 def nightly():
     repo, sha = os.environ['GITHUB_REPOSITORY'], os.environ['GITHUB_SHA']
     if url := full_run(repo, sha):
         print(f'{sha} already has a green full run: {url}')
         return
-    # CI first: "Docker publish" waits for the newest CI run of the commit and then sets :edge and :latest.
-    _gh('workflow', 'run', 'ci.yml', '--repo', repo, '--ref', 'main')
-    _gh('workflow', 'run', 'docker-publish.yml', '--repo', repo, '--ref', 'main', '-f', 'publish=true')
-    _gh('workflow', 'run', 'e2e.yml', '--repo', repo, '--ref', 'main', '-f', f'image-tag=sha-{sha[:7]}')
+    start_full_runs(repo, _gh)
     print(f'full runs started for {sha}')
 
 

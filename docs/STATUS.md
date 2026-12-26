@@ -50,7 +50,9 @@
 
 ## 26.12.2026: Drei Teststufen (Karte `DCDF05FC`, f-92414061, Branch `brain/test-levels-dcdf05fc`; kein Deploy)
 
-- Stufenauswahl `scripts/test_level.py` (Tests `scripts/test-test-level.py`), Sammel-Job `test-scope (…)`, `nightly.yml`, `:edge`/`:latest` nur aus vollem Lauf. Begründung: `docs/entscheidungen.md`.
+- In `main`: PR #390 (`5b62414b7`, voller PR-Lauf 51921462971, 48 min mit Warteschlange) und PR #394 (`dc4d04966`, Browser-Testreihe folgt dem Image).
+- Gemessen: Doku PR #391 (Lauf 51926741424, 3 min mit Warteschlange); klein Probe-PR #392, nicht zusammengeführt (Lauf 51926749973: Backend-Klasse 263 s, Browser-Spec 99 s, PWA 74 s; mit Warteschlange 29 min). Im ersten Versuch hing der Checkout auf GitHub 908 s.
+- Stufenauswahl `scripts/test_level.py` (Tests `scripts/test-test-level.py`), Sammel-Job `test-scope (…)`, `nightly.yml`, `:edge`/`:latest` nur aus vollem Lauf. Begründung: `docs/ENTSCHEIDUNGEN.md`.
 - Offen: `docs/BETRIEB.md` und `deploy/swarm/config-help.tsv` sagen noch „edge folgt jedem Build von main“; jetzt nur volle Stände (Änderung dort gleicht den Zweig `deploy` ab, deshalb nicht mitgemacht).
 
 ## 24.12.2026: Deploy-Vergleich nach Ordnern (Karte `95F4A4B2`, f-f0875139; Branch `brain/deploy-folders-95f4a4b2`, kein Deploy)
@@ -81,6 +83,10 @@
 
 - Gebaut: `ask_question` mit `alarm` (REST, MCP, Handbuch 1.112.0), Kennzeichen „Sicherheitsalarm“ in der PWA (Liste, Karte, Karten-Chat, „Jetzt“) und in der App, Push mit `interruption-level: time-sensitive` nur aus eigener Verbindung. Kritische Meldungen (Schalter, Gerätefeld, Apple-Anleitung) sind entfernt.
 - Folgeschritt nach Server-Update: `"alarm": True` in `tools/intrusion_watch.py` (orchestrator, Karte `39CAE039`).
+
+## 25.12.2026: „Jetzt“ – Plätze im Raster, freie Zahl oben (Karte `811C8548`, f-2eae9940, Branch `brain/jetzt-grid-811c8548-1225`; nur PWA, kein Deploy, kein TestFlight)
+
+- Gebaut nach Review 945B318B; Einzelheiten in `PWA-JETZT.md`. Prüfungen: svelte-check, vitest 2599, `now-seats-layout.test.ts` erst rot; Browser-Tests grün bei GitHub (Lauf 51804968250 auf c954db12: alle Dateien außer dem neuen Test; 51812930813 auf 556298eb: `now-seats` grün mit Bildern, an der Karte). Nachforderung f-9f02b51c (26.12.): Frei-Zeile auch am Handy direkt unter „Jetzt“ und ohne Sofort-Platz (Test erst rot, fd41cc064; grün, 31cf8b719); vitest 2694 und die Browser-Tests der Plätze lokal grün. PR #367 wird bei grüner CI zusammengeführt.
 
 ## 24.12.2026: Karten-Detail, Frage zuerst (Karte `0E2FB95E`, f-be3cdcf8, PR #329; nur PWA, kein Deploy, kein TestFlight)
 

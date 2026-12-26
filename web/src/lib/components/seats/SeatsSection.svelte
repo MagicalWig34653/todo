@@ -6,9 +6,8 @@
 	import { useSeatsData } from '#lib/seatsData.svelte.js';
 	import { instantSlot } from '#lib/seatsQueue.js';
 	import { idleWithWorkText } from '#lib/seatsSituation.js';
-	import { groupSeats, isStale, lastReportText, seatCounts, seatsLayout, seatsView, sharedIntroText, withInstant } from '#lib/seats.js';
+	import { groupSeats, isStale, lastReportText, seatCounts, seatsLayout, seatsView, sharedIntroText, summaryText, withInstant } from '#lib/seats.js';
 	import { Button } from '#lib/components/ui/button/index.js';
-	import Explainer from '../app/Explainer.svelte';
 	import SeatsHeader from './SeatsHeader.svelte';
 	import SeatGroups from './SeatGroups.svelte';
 	import SeatsVisibility from './SeatsVisibility.svelte';
@@ -31,17 +30,20 @@
 	const setAssignment = (instant: SeatInstant | null) => seats.update({ instant });
 	const ownSeats = $derived(snapshot ? withInstant(snapshot.seats, assignment) : []);
 	const groups = $derived(groupSeats(ownSeats));
-	const counts = $derived(seatCounts(assignment ? ownSeats : (snapshot?.seats ?? []), snapshot?.header));
+	// The free count is about the counted seats only; the instant seat shows its state on its own tile (card 811C8548).
+	const counts = $derived(seatCounts((snapshot?.seats ?? []).filter((s) => s.kind !== 'instant'), snapshot?.header));
 	const idle = $derived(idleWithWorkText(snapshot?.header));
 	const byHand = $derived({ assignment, onchange: setAssignment, offer: !snapshot || !instantSlot(snapshot).starting });
 </script>
 
 <section class="@container/seats" aria-labelledby="seats-heading" data-testid="seats-view">
-	<header class="mb-4 flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+	<h3 id="seats-heading" class="sr-only" data-testid="seats-heading">{t('seats.title')}</h3>
+	<!-- The free count is the page's subtitle: it stands directly under "Jetzt" (card 811C8548). -->
+	<header class="-mt-3 mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
 		<div class="min-w-0">
-			<h3 id="seats-heading" class="text-lg font-semibold" data-testid="seats-heading">{t('seats.title')}</h3>
-			<Explainer class="mt-1" text={primary ? sharedIntroText(primary) : t('seats.hint')} />
-			{#if visibleTo.length > 0}<SeatsVisibility list={visibleTo} onchange={setVisibleTo} />{/if}
+			{#if snapshot && !primary}
+				<p class="text-sm font-medium" data-testid="seats-summary" aria-label="{t('seats.summaryLabel')}: {summaryText(counts)}">{summaryText(counts)}</p>
+			{/if}
 		</div>
 		<div class="flex shrink-0 flex-wrap items-center gap-2">
 			{#if reportedAt && !reportStale}
@@ -61,8 +63,8 @@
 	</header>
 
 	{#if seats.loading && !seats.data}
-		<!-- Shape of the content: four quota boxes, then seat tiles. -->
-		<LoadingPlaceholder label={t('seats.loading')} testid="seats-loading" blocks={['h-16', 'h-16', 'h-16', 'h-16', 'col-span-2 h-28', 'col-span-2 h-28']} />
+		<!-- Shape of the content: seat tiles, then the quota box. -->
+		<LoadingPlaceholder label={t('seats.loading')} testid="seats-loading" blocks={['col-span-2 h-28', 'col-span-2 h-28', 'h-16', 'h-16', 'h-16', 'h-16']} />
 	{:else if !seats.data}
 		<div role="alert" class="flex flex-col items-start gap-2" data-testid="seats-error">
 			<p class="text-sm">{t('seats.error')}</p>
@@ -77,6 +79,7 @@
 			</div>
 		{:else if primary}
 			<SharedSeatsBlock block={primary} {ref} primary />
+			<p class="text-muted-foreground mt-4 text-sm [overflow-wrap:anywhere]" data-testid="seats-intro">{sharedIntroText(primary)}</p>
 		{:else if snapshot}
 			{#if mode === 'stale'}
 				<div class="surface-module text-warning-ink mb-4 flex items-start gap-2 rounded-2xl px-4 py-2.5 text-sm" role="status" data-testid="seats-stale">
@@ -84,7 +87,6 @@
 					<p><span class="font-semibold">{lastReportText(snapshot.updatedAt, ref)}</span> {t('seats.staleNote')}</p>
 				</div>
 			{/if}
-			<SeatsHeader header={snapshot.header} {counts} {ref} />
 			{#if snapshot.header.hiddenRunning}
 				<p class="text-muted-foreground mb-4 text-sm" data-testid="situation-hidden" data-count={snapshot.header.hiddenRunning}>
 					{t('seats.hiddenRunning', { count: snapshot.header.hiddenRunning })}
@@ -102,6 +104,8 @@
 					<SeatGroups {groups} {ref} instant={byHand} capacity level={3} />
 				{/if}
 			</div>
+			<div class="mt-6"><SeatsHeader header={snapshot.header} {ref} /></div>
+			{#if visibleTo.length > 0}<SeatsVisibility list={visibleTo} onchange={setVisibleTo} />{/if}
 		{/if}
 		{#if layout.sections.length > 0}
 			<div class="mt-8 flex flex-col gap-8">

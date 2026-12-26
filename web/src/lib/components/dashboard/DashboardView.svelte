@@ -54,6 +54,7 @@
 	let saving = Promise.resolve();
 	let pendingSaves = 0;
 
+	let statusBar = $state<SystemStatusBar>();
 	async function loadCenter() {
 		const stamp = viewStamp();
 		const take = workspace.attentionReader();
@@ -218,7 +219,7 @@
 {#snippet body(id: WidgetID)}
 	{#if id === 'utilization'}
 		{@const seatsFailed = seats.failed && !seats.data && !seats.loading}
-		{#if (!numbers && centerFailed) || seatsFailed}{@render failed(() => Promise.all([loadCenter(), seats.load()]))}{/if}
+		{#if (!numbers && centerFailed) || seatsFailed}{@render failed(() => Promise.all([loadCenter(), seats.load(), statusBar?.reload()]))}{/if}
 		<!-- Both rows stand from the start, only their values arrive: nothing below them moves (card 673E095E). -->
 		{@const agentsPending = !numbers && !centerFailed}
 		{@const seatsPending = !seatUse && seats.loading}
@@ -229,13 +230,13 @@
 				{:else if agentsPending}<div class="flex justify-between gap-3 border-b border-dotted py-2"><dt class="text-muted-foreground">{t('dash.util.agents')}</dt><dd class="flex h-5 items-center">{@render pendingValue(0)}</dd></div>{/if}
 				{#if !seatsFailed}<div class="flex justify-between gap-3 py-2">
 					<dt class="text-muted-foreground">{t('dash.util.seats')}</dt>
-					{#if seatUse}<dd class="font-mono font-medium">{t('dash.util.seatsValue', { running: seatUse.running, total: seatUse.running + seatUse.free + seatUse.blocked + (seatUse.assigned ?? 0) })}</dd>
+					{#if seatUse}<dd class="font-mono font-medium">{t('dash.util.seatsValue', { running: seatUse.running, total: seatUse.running + seatUse.free + seatUse.blocked })}</dd>
 					{:else if seatsPending}<dd class="flex h-5 items-center">{@render pendingValue(1)}</dd>
 					{:else}<dd class="text-muted-foreground">{t('dash.util.seatsNone')}</dd>{/if}
 				</div>{/if}
 			</dl>
 		</div>
-		<SystemStatusBar />
+		<SystemStatusBar bind:this={statusBar} />
 	{:else if id === 'forYou'}
 		{#if needs === null && !needsFailed}{@render skeleton()}
 		{:else if needs === null}{@render failed(loadNeeds)}
