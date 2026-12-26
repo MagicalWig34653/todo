@@ -6,6 +6,7 @@
 # it reloads open pages shortly after its start (rewritten .svelte-kit files), which breaks a running test at random.
 # Usage: scripts/web-check.sh <spec> [spec ...]        e.g. scripts/web-check.sh answer-no-jump for-you
 #   E2E_NATIVE  ready App binary (default: builds .build/debug/App with swift build)     E2E_PORT  port (default 25193)
+#   WEB_CHECK_UNIT=0  skip svelte-check and vitest (CI: the job "PWA" runs them)
 #   E2E_DB=mariadb  an EMPTY throwaway MariaDB from DB_HOST, DB_PORT, DB_NAME, DB_USER and DB_PASSWORD; exactly one spec
 # With a published backend image instead (Docker): scripts/e2e-ci.sh <image> answer-no-jump:chromium
 set -eu
@@ -21,7 +22,7 @@ port="${E2E_PORT:-25193}"
 # A server already listening would answer instead of ours (old code, used database).
 if lsof -nP -iTCP:"$port" -sTCP:LISTEN >/dev/null 2>&1; then echo "port $port is in use, set E2E_PORT" >&2; exit 2; fi
 
-(cd web && npm ci --no-audit --no-fund && npm run check && npx vitest run && npm run build && npx playwright install chromium)
+(cd web && npm ci --no-audit --no-fund && { [ "${WEB_CHECK_UNIT:-1}" = 0 ] || { npm run check && npx vitest run; }; } && npm run build && npx playwright install chromium)
 native="${E2E_NATIVE:-.build/debug/App}"
 [ -n "${E2E_NATIVE:-}" ] || swift build --product App
 
