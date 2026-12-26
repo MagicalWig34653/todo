@@ -408,7 +408,7 @@
 							<Button variant="outline" class="entry station" aria-label={stageName(id)} aria-describedby={`pipeline-stage-status-${id}`}
 								onclick={(event) => openStage(id, event.currentTarget)}>
 								<span class="flex flex-wrap items-baseline justify-between gap-x-2">
-									<span class="text-sm font-semibold">{stageName(id)}</span>
+									<span class="flex-1 text-sm font-semibold">{stageName(id)}</span>
 									<!-- Without a report there is no number: "0" would claim something nobody said. -->
 									{#if isReported(snapshot, id) || stageCount(id) > 0 || !(id === 'merge' || id === 'release' || id === 'use')}
 										<span class="text-2xl font-extralight tabular-nums" aria-hidden="true">{stageCount(id)}</span>
