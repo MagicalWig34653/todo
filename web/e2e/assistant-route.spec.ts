@@ -102,9 +102,13 @@ test('a project that is not released says so and leads to the release', async ()
 
 test('at the monthly limit the box says when it works again and leads to the limit', async () => {
 	await page.goto('/settings/admin-claude-api');
-	await page.getByTestId('assistant-limit').fill('0');
+	await page.getByTestId('assistant-limit').fill('1');
 	await page.getByTestId('assistant-save').click();
-	await expect(page.getByTestId('assistant-saved')).toBeVisible();
+	await expect(page.getByTestId('assistant-saved')).toContainText('Gespeichert');
+	await openAssistant();
+	await page.getByTestId('chat-input').fill('Das wird teuer.');
+	await page.getByTestId('chat-send').click();
+	await expect(page.getByTestId('assistant-route-label').last()).toHaveText('Assistent · API', { timeout: 20_000 });
 	await openAssistant();
 	await expect(page.getByTestId('assistant-route-blocked')).toContainText('geht es wieder');
 	await expect(page.getByTestId('assistant-api-settings')).toHaveText('Limit ändern');
