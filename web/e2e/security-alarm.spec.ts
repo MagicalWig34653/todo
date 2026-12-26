@@ -1,7 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { expect, test, type Page } from './support/systemprotokolle';
+import { expect, test, type Locator, type Page } from './support/systemprotokolle';
 import { signedInPage } from './support/session';
 
 // Needs a fresh backend database (bootstrap happens here). Run on its own:
@@ -55,6 +55,9 @@ test.afterAll(async () => {
 	await page?.context().close();
 });
 
+/** The pictures must show the alarm itself, not what happens to be above the fold. */
+const centre = (target: Locator) => target.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+
 const alarmQuestion = () => page.getByTestId('question').filter({ hasText: ALARM });
 
 test('for you: the alarm carries its word, the ordinary question does not', async () => {
@@ -63,6 +66,7 @@ test('for you: the alarm carries its word, the ordinary question does not', asyn
 		await expect(cards.filter({ hasText: ALARM })).toContainText('Sicherheitsalarm');
 		await expect(cards.filter({ hasText: ORDINARY })).toBeVisible();
 		await expect(cards.filter({ hasText: ORDINARY })).not.toContainText('Sicherheitsalarm');
+		await centre(cards.filter({ hasText: ALARM }).first());
 	});
 });
 
@@ -73,8 +77,9 @@ test('card window: the alarm stands above the answers', async () => {
 });
 
 test('board: the card with the alarm says so', async () => {
-	await pictures('board', `/project/${projectID}`, async () => {
+	await pictures('board', `/project/${projectID}/board`, async () => {
 		await expect(page.getByText('Sicherheitsalarm', { exact: true }).first()).toBeVisible();
+		await centre(page.getByText('Sicherheitsalarm', { exact: true }).first());
 	});
 });
 
@@ -90,6 +95,7 @@ test('now: the waiting alarm says so, the ordinary question does not', async () 
 		const items = page.getByTestId('now-waiting-item');
 		await expect(items.filter({ hasText: ALARM }).first()).toContainText('Sicherheitsalarm');
 		await expect(items.filter({ hasText: ORDINARY }).first()).not.toContainText('Sicherheitsalarm');
+		await centre(items.filter({ hasText: ALARM }).first());
 	});
 });
 
