@@ -4,8 +4,7 @@ on:
   push:
     branches: [main]
     paths: ['docs-site/**', 'docs/**', 'contracts/**', 'README.md', '.github/workflows/pages.yml']
-  pull_request:
-    paths: ['docs-site/**', '.github/workflows/pages.yml']
+  # Pull requests are checked by the job `site` in ci.yml (part of test-scope).
   workflow_dispatch:
 
 permissions:
