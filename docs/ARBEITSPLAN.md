@@ -32,7 +32,7 @@ Teil 1 der Berechtigungs-Umsetzung: ADR 0054. Zusammengeführt wird PR #360 nur 
 
 ## Checkpoint 25.12.2026 – Platzhalter der Kachel „Auslastung“ (`673E095E`, f-669502b9)
 
-- Branch `brain/load-tile-placeholder-673e095e-1225`, nur PWA. Nächster Schritt: E2E `dashboard` über `e2e.yml` (web=branch), Bilder aus dem Artefakt, PR mergen.
+- Branch `brain/load-tile-placeholder-673e095e-1225`, PR #370, nur PWA. E2E `dashboard` über `e2e.yml` (web=branch) mit Bildern; gemergt wird bei grüner CI, danach nichts offen.
 
 ## Checkpoint 24.12.2026 – Handy ohne Leiste oben (`EFFE3B3A`, f-ec250545)
 
