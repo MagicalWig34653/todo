@@ -162,6 +162,13 @@ test('the own account can be closed after a confirmation', async () => {
 });
 
 /** Segment labels that are cut off, words broken across two lines and the sideways overflow of the page. */
+/** The size of every element with text of its own, before the root font doubles. */
+const rememberSizes = () =>
+	page.evaluate(() => {
+		for (const e of document.querySelectorAll<HTMLElement>('body *'))
+			if ([...e.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && n.textContent!.trim())) e.dataset.size = String(parseFloat(getComputedStyle(e).fontSize));
+	});
+
 const largeTextProblems = () =>
 	page.evaluate(() => {
 		const seen = (e: Element) => e.getBoundingClientRect().width > 1 && getComputedStyle(e).visibility !== 'hidden';
@@ -196,6 +203,18 @@ const largeTextProblems = () =>
 				if (new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size > 1) broken.push(`${m[0]} in "${n.textContent!.trim().slice(0, 60)}"`);
 			}
 		}
+		// Text that kept its size although the root font doubled (`rememberSizes`). The phone dock is a fixed bar, like a system tab bar.
+		const fixed = [...document.querySelectorAll<HTMLElement>('[data-size]')]
+			.filter((e) => seen(e) && !e.closest('[data-testid=phone-dock],.sr-only,[aria-hidden=true],code') && parseFloat(getComputedStyle(e).fontSize) <= Number(e.dataset.size))
+			.map((e) => `${e.textContent!.trim().slice(0, 40)} (${e.dataset.size}px)`);
+		// The names in the bar at the bottom stay inside their own tab.
+		const nav = [...document.querySelectorAll('[data-testid=phone-dock] button[data-testid^=tab-] > span:last-child')]
+			.filter((label) => {
+				const tab = label.parentElement!.getBoundingClientRect();
+				const name = label.getBoundingClientRect();
+				return name.width > 0 && (name.left < tab.left - 0.5 || name.right > tab.right + 0.5);
+			})
+			.map((label) => label.textContent!.trim());
 		const overflowX = Math.max(0, document.documentElement.scrollWidth - innerWidth);
 		// The outermost elements that stick out on the right, so a failure names its cause.
 		const sticks = (e: Element) => e.getBoundingClientRect().right > innerWidth + 1;
@@ -210,7 +229,7 @@ const largeTextProblems = () =>
 					.map((e) => `${e.tagName.toLowerCase()} ${e.getAttribute('data-testid') ?? ''} ${e.getAttribute('class')?.slice(0, 90) ?? ''} ${Math.round(e.getBoundingClientRect().right)}`)
 					.slice(0, 6)
 			: [];
-		return { cut: [...new Set(cut)], loose, tabs, broken: [...new Set(broken)], overflowX, wide };
+		return { cut: [...new Set(cut)], loose, tabs, broken: [...new Set(broken)], overflowX, wide, fixed: [...new Set(fixed)], nav };
 	});
 
 test('phone at 200 % text: segments readable, nothing overflows, no word broken apart', async () => {
@@ -225,10 +244,11 @@ test('phone at 200 % text: segments readable, nothing overflows, no word broken 
 	]) {
 		await page.goto(path);
 		await settle();
+		await rememberSizes();
 		await largeText(true);
 		await page.waitForTimeout(600);
 		const found = await largeTextProblems();
-		if (found.cut.length || found.loose.length || found.tabs.length || found.broken.length || found.overflowX) problems[name] = found;
+		if (found.cut.length || found.loose.length || found.tabs.length || found.broken.length || found.fixed.length || found.nav.length || found.overflowX) problems[name] = found;
 		await shot(`large-${name}`);
 		// Switches further down get their own picture.
 		if (['appearance', 'for-you', 'calendar', 'costs', 'chat'].includes(name)) {
