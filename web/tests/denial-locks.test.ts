@@ -11,6 +11,7 @@ import { workspace } from '#lib/workspace.svelte.js';
 
 const project = (role: Role, isOwner = false) => ({ id: 'p', name: 'Website', role, isOwner, ownerType: 'person', ownerName: 'Lino' }) as Project;
 const need = (have: string, needed: string) => `Dafür brauchst du ${needed}. Du hast ${have}. Lino verwaltet das Projekt.`;
+const decide = (have: string) => `Zum Entscheiden brauchst du Bearbeiten. Du hast ${have}. Lino verwaltet das Projekt.`;
 const question = () => render(QuestionAnswer, { props: { id: 'q', prompt: 'Welche Farbe?', options: ['Rot'], projectID: 'p', onanswered: () => {} } }).body;
 const review = () => render(ReviewActions, { props: { taskID: 't', projectID: 'p', ondecided: () => {} } }).body;
 const disabled = (html: string, testid: string) =>
@@ -20,8 +21,8 @@ describe('who may answer and decide', () => {
 	it('answering needs comment, deciding needs edit', () => {
 		expect(decideLock(project('read'), { kind: 'question' })).toBe(need('Lesen', 'Kommentieren'));
 		expect(decideLock(project('comment'), { kind: 'question' })).toBeNull();
-		expect(decideLock(project('read'), { kind: 'review' })).toBe(need('Lesen', 'Bearbeiten'));
-		expect(decideLock(project('comment'), { kind: 'review' })).toBe(need('Kommentieren', 'Bearbeiten'));
+		expect(decideLock(project('read'), { kind: 'review' })).toBe(decide('Lesen'));
+		expect(decideLock(project('comment'), { kind: 'review' })).toBe(decide('Kommentieren'));
 		expect(decideLock(project('edit'), { kind: 'review' })).toBeNull();
 	});
 	it('a named review belongs to that person and the management', () => {
@@ -49,7 +50,7 @@ describe('the lock stands where the click would be', () => {
 	it('review: no decision offered, the sentence in its place', () => {
 		const html = review();
 		expect(html).not.toContain('data-testid="review-accept"');
-		expect(html).toContain(need('Lesen', 'Bearbeiten'));
+		expect(html).toContain(decide('Lesen'));
 		expect(html).not.toContain('data-testid="review-note"');
 	});
 	it('with the right role both are usable and carry no lock', () => {

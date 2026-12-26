@@ -1205,6 +1205,7 @@ export const de = {
 	'lock.teamAdmins': 'die Administration des Teams „{name}“',
 	'lock.autoStart': 'Automatische Starts erlaubt in diesem Projekt nur {who}, weil dabei Code ohne Mensch läuft.',
 	'lock.namedPerson': 'die benannte Person',
+	'lock.decide': 'Zum Entscheiden brauchst du {need}. Du hast {have}. {who} verwaltet das Projekt.',
 	'lock.reviewNamed': 'Entscheiden kann nur {name} oder wer das Projekt verwaltet.',
 	'lock.handover': 'Weitergeben braucht Bearbeiten im Projekt. {who} verwaltet es.',
 	'lock.teamMembers': 'Mitglieder lädt ein und entfernt nur die Administration des Teams: {names}.',

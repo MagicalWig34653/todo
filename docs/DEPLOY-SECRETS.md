@@ -49,7 +49,7 @@ Werte werden beim ersten Start unverändert übernommen, `settings.sh --check` w
 | OAUTH_ISSUER | ableitbar | leer = RP_ORIGIN; `setup.sh` schreibt denselben Wert explizit (harmlos) |
 | PUBLIC_DOMAIN | ableitbar | nur Vorschlagswert für `setup.sh`, aus RP_ID abgeleitet |
 | PUBLIC_BASE_URL | ableitbar | `update.sh` prüft sonst gegen RP_ORIGIN; selten gesetzt |
-| AASA_APP_IDS, PASSWORD_LOGIN_ENABLED, INSTANCE_NAME, CLEANUP_INTERVAL_MINUTES, SYNC_RETENTION_DAYS, DEPLOY_PRIVATE_TARGETS, ASSISTANT_*, IDENTITY_*, LIVE_*, OUTBOUND_TARGET_PROTECTION | Oberfläche | ADR 0025; setup.sh schreibt nur AASA_APP_IDS und bei true PASSWORD_LOGIN_ENABLED (Erststart-Übernahme) |
+| AASA_APP_IDS, PASSWORD_LOGIN_ENABLED, INSTANCE_NAME, CLEANUP_INTERVAL_MINUTES, SYNC_RETENTION_DAYS, ASSISTANT_*, IDENTITY_*, LIVE_*, OUTBOUND_TARGET_PROTECTION | Oberfläche | ADR 0025; setup.sh schreibt nur AASA_APP_IDS und bei true PASSWORD_LOGIN_ENABLED (Erststart-Übernahme) |
 | ATTACHMENT_STORAGE, ATTACHMENT_MAX_BYTES, S3_ENDPOINT, S3_BUCKET, S3_REGION | Oberfläche (setup schreibt bei s3) | Anhänge in der Datenbank sind Standard (ADR 0013) |
 | S3_ACCESS_KEY, S3_SECRET_KEY | Geheimnis, eingeben | `--secret S3_ACCESS_KEY` / `S3_SECRET_KEY` |
 | MAIL_ENABLED, SMTP_HOST, SMTP_SECURITY, SMTP_PORT, SMTP_USER, MAIL_FROM, MAIL_FROM_NAME | Oberfläche (setup schreibt bei Mail an) | |

@@ -123,7 +123,7 @@ test('card: the lock says it at the card, also on a phone', async () => {
 test('review and question: nobody is offered a click the server would refuse', async () => {
 	await guest.goto(`/project/${projectID}/list?card=task:${reviewTaskID}`);
 	await expect(guest.getByTestId('review-accept')).toHaveCount(0);
-	await expect(guest.getByTestId('review-locked')).toHaveText(SENTENCE);
+	await expect(guest.getByTestId('review-locked')).toHaveText('Zum Entscheiden brauchst du Bearbeiten. Du hast Lesen. Lino verwaltet das Projekt.');
 	await expect(guest.getByTestId('review-note')).toHaveCount(0);
 	await expect(guest.getByTestId('handover-lock').first()).toHaveText('Weitergeben braucht Bearbeiten im Projekt. Lino verwaltet es.');
 	await guest.getByTestId('review-locked').scrollIntoViewIfNeeded();
@@ -194,10 +194,10 @@ test('team, calendar and deploy', async () => {
 	await guest.goto(`/project/${projectID}`);
 	// The switch gets this key only once the targets are read.
 	await guest.getByTestId('view-switch').getByRole('button', { name: 'Deploy' }).click();
-	await expect(guest.getByTestId('deploy-lock')).toContainText('Lino');
-	await guest.getByTestId('deploy-lock').scrollIntoViewIfNeeded();
+	await expect(guest.getByTestId('deploy-locked')).toContainText('Deploys starten und freigeben braucht „Bearbeiten“. Lino kann das ändern.');
+	await guest.getByTestId('deploy-locked').scrollIntoViewIfNeeded();
 	await shots('deploy');
-	await phone('deploy-lock', 'deploy-phone');
+	await phone('deploy-locked', 'deploy-phone');
 });
 
 test('agents and inherited access', async () => {

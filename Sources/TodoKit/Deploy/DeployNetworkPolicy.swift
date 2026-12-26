@@ -7,7 +7,7 @@ import Vapor
 /// Loopback, link-local, cloud metadata and reserved ranges are never allowed: a project member could otherwise reach Todolino or
 /// its database through a target. The server's own addresses are refused too, unless its operator sets `DEPLOY_ALLOW_OWN_SERVER=true`
 /// (sites on the same host as Todolino, abnahme f-6b118920). The outgoing webhook keeps its own list (`WebhookTarget`); nothing
-/// here opens it. `security.deployPrivateTargets` (release list of the earlier rule) is still accepted and has no effect.
+/// here opens it.
 enum DeployAddressClass: Equatable, Sendable { case open, internalAddress, forbidden }
 
 /// The reason codes of a refused target.
@@ -50,63 +50,18 @@ struct DeployNetwork: Sendable, Equatable {
     }
 }
 
-/// An entry of the allow list that is neither a host name nor a private address or network.
-struct DeployPrivateEntryInvalid: Error, Sendable { let entry: String }
-
-/// The parsed allow list.
-struct DeployPrivateTargets: Sendable, Equatable {
-    var hosts: Set<String> = []
-    var networks: [DeployNetwork] = []
-
-    /// The only ranges an entry can open. Everything else is public (needs no release) or never allowed.
-    static let openable: [DeployNetwork] = ["10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "100.64.0.0/10", "fc00::/7"]
+enum DeployNetworkPolicy {
+    /// Private ranges every account with the deploy right may use.
+    private static let internalRanges: [DeployNetwork] = ["10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "100.64.0.0/10", "fc00::/7"]
         .map { DeployNetwork.parse($0)! }
 
-    init() {}
-
-    /// Comma-separated host names, addresses and CIDR networks.
-    init(parsing list: String) throws {
-        for raw in list.split(separator: ",") {
-            let entry = raw.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-            if entry.isEmpty { continue }
-            if let network = DeployNetwork.parse(entry) {
-                guard Self.openable.contains(where: { network.prefix >= $0.prefix && $0.contains(network.bytes) }) else {
-                    throw DeployPrivateEntryInvalid(entry: entry)
-                }
-                networks.append(network)
-            } else {
-                guard Self.isHostName(entry) else { throw DeployPrivateEntryInvalid(entry: entry) }
-                hosts.insert(Self.bare(entry))
-            }
-        }
-    }
-
-    private static func bare(_ host: String) -> String { host.hasSuffix(".") ? String(host.dropLast()) : host }
-
-    private static func isHostName(_ s: String) -> Bool {
-        let name = bare(s)
-        guard !name.isEmpty, name.utf8.count <= 253, name != "localhost", !name.hasSuffix(".localhost"),
-              !name.allSatisfy({ $0.isNumber || $0 == "." }) else { return false }
-        return name.split(separator: ".", omittingEmptySubsequences: false).allSatisfy { label in
-            !label.isEmpty && label.count <= 63 && !label.hasPrefix("-") && !label.hasSuffix("-")
-                && label.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-" || $0 == "_") }
-        }
-    }
-
-    /// Released by its name as written in the target, or by the address it stands for.
-    func releases(host: String, address: [UInt8]) -> Bool {
-        hosts.contains(Self.bare(host.lowercased())) || networks.contains { $0.contains(address) }
-    }
-}
-
-enum DeployNetworkPolicy {
-    /// Cloud metadata services that live inside the openable ranges: AWS (fd00:ec2::/32), Google (fd20:ce::254) and
+    /// Cloud metadata services that live inside the internal ranges: AWS (fd00:ec2::/32), Google (fd20:ce::254) and
     /// Alibaba (100.100.100.200).
     private static let metadata: [DeployNetwork] = ["fd00:ec2::/32", "fd20:ce::254", "100.100.100.200"].map { DeployNetwork.parse($0)! }
 
     static func classify(_ address: String, own: Set<[UInt8]>) -> DeployAddressClass {
         guard let bytes = octets(address), !own.contains(bytes), !metadata.contains(where: { $0.contains(bytes) }) else { return .forbidden }
-        if DeployPrivateTargets.openable.contains(where: { $0.contains(bytes) }) { return .internalAddress }
+        if internalRanges.contains(where: { $0.contains(bytes) }) { return .internalAddress }
         return WebhookTarget.isBlocked(address) ? .forbidden : .open
     }
 

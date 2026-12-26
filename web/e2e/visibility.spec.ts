@@ -260,7 +260,7 @@ test('the role "Kommentieren" answers a question of a run, but does not hand it 
 	await openCard(commenter, ids.window);
 	await expect(cardOf(commenter).getByTestId('review-summary')).toContainText('80 mal 120 cm');
 	await expect(cardOf(commenter).getByTestId('review-accept')).toHaveCount(0);
-	await expect(cardOf(commenter).getByTestId('review-locked')).toHaveText('Dafür brauchst du Bearbeiten. Du hast Kommentieren. Anna Berger verwaltet das Projekt.');
+	await expect(cardOf(commenter).getByTestId('review-locked')).toHaveText('Zum Entscheiden brauchst du Bearbeiten. Du hast Kommentieren. Anna Berger verwaltet das Projekt.');
 
 	await openCard(commenter, ids.shop);
 	await expect(cardOf(commenter).getByTestId('question-option')).toHaveText([/Kundenkonto, password=\[gefiltert\]/, /Als Gast/]);

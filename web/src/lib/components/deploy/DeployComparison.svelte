@@ -6,8 +6,6 @@
 </script>
 
 <script lang="ts">
-	import { LockNote } from '#lib/components/ui/lock-note/index.js';
-	import { needSentence } from '#lib/lockSentences.js';
 	import { workspace } from '#lib/workspace.svelte.js';
 	import { onDestroy, onMount, tick, type Snippet } from 'svelte';
 	import { api } from '#lib/api.js';
@@ -40,7 +38,7 @@
 	import Settings from '@lucide/svelte/icons/settings';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 
-	let { target, targetPicker, canEdit, canDeploy, canManage, onmanage, onhistory, historyOpen, focusPlan }: {
+	let { target, targetPicker, canEdit, canDeploy, canManage, onmanage, onhistory, historyOpen, focusPlan, lockedReason }: {
 		target: DeployTarget;
 		targetPicker: Snippet<[boolean]>;
 		canEdit: boolean;
@@ -50,6 +48,7 @@
 		onmanage: () => void;
 		onhistory: () => void;
 		historyOpen: boolean;
+		lockedReason: string;
 		focusPlan?: string;
 	} = $props();
 
@@ -104,7 +103,6 @@
 	let sourceSettings = $state<HTMLDetailsElement | null>(null);
 
 	const project = $derived(workspace.projects.find((p) => p.id === target.projectID));
-	const lockSentence = $derived(project ? needSentence(project, 'edit') : t('deploy.variant.readOnly'));
 	const writeEnabled = $derived(canDeploy && isWritable(target));
 	const healthURLs = $derived(target.healthURLs ?? (target.healthURL ? [target.healthURL] : []));
 	const comparedMinutes = $derived(Math.floor(Math.max(0, clock - comparedAt) / 60000));
@@ -820,7 +818,7 @@
 {#if approval && !inline}
 	{@render fetchOutcome()}
 	{@render approvalCard(approval)}
-{:else if historyOpen}
+{:else if historyOpen && canEdit}
 	{#if transferError}<p class="text-destructive mb-3 text-sm" role="alert">{transferError}</p>{/if}
 	<DeployPlans {target} {focusPlan} {canDeploy} {plans} status={plansStatus} busy={transferring} message={plansMessage}
 		onback={toggleHistory} onreload={() => void readPlans()} onreview={(plan) => void showApproval(plan)} onrollback={(plan) => void undo(plan, true)}
@@ -876,11 +874,13 @@
 						</li>
 					{/each}
 				</ul>
-				{#if !canDeploy}<LockNote sentence={lockSentence} />{/if}
 			</Card>
 		{/if}
 		{#if !canEdit}
-			<LockNote testid="deploy-lock" sentence={lockSentence} />
+			<Card class="flex flex-col items-start gap-2 px-3 py-3 sm:px-4" data-testid="deploy-locked">
+				<Button size="sm" disabled aria-describedby="deploy-locked-reason">{t('deploy.locked.button')}</Button>
+				<p id="deploy-locked-reason" class="text-sm [overflow-wrap:anywhere]">{lockedReason}</p>
+			</Card>
 		{/if}
 		{#if canEdit && loading}
 			<Card class="flex flex-wrap items-center gap-3" data-testid="deploy-compare-loading">

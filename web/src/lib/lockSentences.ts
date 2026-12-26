@@ -19,8 +19,8 @@ export function managerOf(project: Owned): string {
 const startSentences = (s: string): string => s.replace(/(^|\. )(\p{Ll})/gu, (_, before: string, first: string) => before + first.toUpperCase());
 
 /** The project role is too low. */
-export const needSentence = (project: Owned, need: Role): string =>
-	startSentences(t('lock.need', { need: t(`sharing.role.${need}`), have: t(`sharing.role.${roleOf(project)}`), who: managerOf(project) }));
+export const needSentence = (project: Owned, need: Role, key: 'lock.need' | 'lock.decide' = 'lock.need'): string =>
+	startSentences(t(key, { need: t(`sharing.role.${need}`), have: t(`sharing.role.${roleOf(project)}`), who: managerOf(project) }));
 
 /** A sentence with a `{who}` slot: agent start, sharing, pipeline settings and the like. */
 export const whoSentence = (key: Parameters<typeof t>[0], project: Owned): string => startSentences(t(key, { who: managerOf(project) }));
@@ -36,7 +36,8 @@ export function decideLock(
 ): string | null {
 	if (!project) return null;
 	const need: Role = entry.kind === 'question' ? 'comment' : 'edit';
-	if (!hasRole(roleOf(project), need)) return needSentence(project, need);
+	// At a review nothing else says what is locked, so its sentence names the deciding (finding B14).
+	if (!hasRole(roleOf(project), need)) return entry.kind === 'question' ? needSentence(project, need) : needSentence(project, need, 'lock.decide');
 	if (entry.kind === 'review' && entry.reviewerID && entry.reviewerID !== entry.meID && roleOf(project) !== 'manage')
 		return t('lock.reviewNamed', { name: entry.reviewerName?.trim() || t('lock.namedPerson') });
 	return null;
