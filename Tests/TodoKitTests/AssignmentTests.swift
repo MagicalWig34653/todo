@@ -215,6 +215,35 @@ final class AssignmentTests: XCTestCase {
         XCTAssertEqual(anonymous.status, .unauthorized)
     }
 
+    /// Card 229A5A87: "for me" lists questions and reviews newest first, and `limit` cuts off the oldest.
+    func testForMeListsAreNewestFirstAndTheCutKeepsTheNewest() async throws {
+        let f = try await AssignmentFixture.make(); defer { Task { await f.t.shutdown() } }
+        let db = f.t.app.db
+        let base = Date(timeIntervalSince1970: 1_800_000_000)
+        var questions: [String] = [], reviews: [String] = []
+        for i in 0..<3 {
+            let card = try await f.task("Card \(i)")
+            let q = try await f.ask(card, assignee: f.designer.id, prompt: "q\(i)")
+            let v = try await f.review(card, assignee: f.designer.id)
+            questions.append(try XCTUnwrap(q.body?["id"] as? String, "\(q.body ?? [:])"))
+            reviews.append(try XCTUnwrap(v.body?["id"] as? String, "\(v.body ?? [:])"))
+        }
+        // Stored in the order 1, 2, 0 by age, so neither insertion order nor its reverse passes by chance.
+        for (i, minute) in [(0, 30), (1, 10), (2, 20)] {
+            let at = base.addingTimeInterval(Double(minute) * 60)
+            try await TaskQuestion.query(on: db).filter(\.$id == XCTUnwrap(UUID(uuidString: questions[i]))).set(\.$createdAt, to: at).update()
+            try await TaskReview.query(on: db).filter(\.$id == XCTUnwrap(UUID(uuidString: reviews[i]))).set(\.$createdAt, to: at).update()
+        }
+        for (limit, order) in [(100, [0, 2, 1]), (2, [0, 2])] {
+            let r = try await f.t.json(.GET, "/v1/for-me?limit=\(limit)", token: f.designer.token)
+            XCTAssertEqual(r.status, .ok, "\(r.body ?? [:])")
+            func ids(_ key: String) -> [String] { (r.body?[key] as? [[String: Any]] ?? []).compactMap { $0["id"] as? String } }
+            XCTAssertEqual(ids("questions"), order.map { questions[$0] }, "limit \(limit)")
+            XCTAssertEqual(ids("reviews"), order.map { reviews[$0] }, "limit \(limit)")
+            XCTAssertEqual(r.body?["truncated"] as? Bool, limit == 2)
+        }
+    }
+
     /// The card assignee who asks does not receive the own question: it still waits for somebody else.
     func testOwnQuestionOnOwnCardIsNotInheritedByTheAuthor() async throws {
         let f = try await AssignmentFixture.make(); defer { Task { await f.t.shutdown() } }
