@@ -30,7 +30,7 @@ async function shoot(p: Page, name: string, dir = process.env.DASHBOARD_SHOTS) {
 		await p.evaluate(() => document.fonts.ready);
 		// Grow the window to the content: a full-page shot would leave the fixed phone tab bar in the middle of the picture.
 		const size = p.viewportSize()!;
-		const height = await p.evaluate(() => Math.ceil(document.querySelector('[data-testid="dashboard"]')!.getBoundingClientRect().bottom + window.scrollY) + 96);
+		const height = await p.evaluate(() => Math.max(document.documentElement.scrollHeight, Math.ceil(document.querySelector('[data-testid="dashboard"]')!.getBoundingClientRect().bottom + window.scrollY) + 96));
 		await p.setViewportSize({ width: size.width, height: Math.max(size.height, height) });
 		// Finish colour transitions first, or a theme switch is captured half way (invisible buttons).
 		await p.screenshot({ path: `${dir}/${name}-${scheme}.png`, fullPage: true, animations: 'disabled' });
