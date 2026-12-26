@@ -223,7 +223,7 @@ test('header, groups and tiles show what the Brain reported', async () => {
 
 test('Pipeline opens the card of an occupied seat', async () => {
 	await publish(report());
-	await page.goto('/pipeline');
+	await page.goto('/machines');
 	await page.getByRole('button', { name: 'In Arbeit', exact: true }).click();
 	const open = tile('claude-1').getByRole('button', { name: `Karte „${task.title}“ öffnen` });
 	await expect(open).toHaveText(`Karte „${task.title}“ öffnen`);
@@ -237,7 +237,7 @@ test('Pipeline opens the card of an occupied seat', async () => {
 
 test('a seat opens its card by task ID without a project ID and omits the action without a card', async () => {
 	await publish(reportWithoutCardProject());
-	await page.goto('/pipeline');
+	await page.goto('/machines');
 	await page.getByRole('button', { name: 'In Arbeit', exact: true }).click();
 	await expect(tile('claude-2').getByTestId('seat-project')).toContainText(project.name);
 	await expect(tile('claude-2').getByTestId('seat-card')).toHaveCount(0);
@@ -332,7 +332,7 @@ for (const width of [320, 390, 1280]) {
 			}
 			if (WALKTHROUGH && width !== 320 && test.info().project.name === 'chromium') {
 				await publish(reportWithoutCardProject());
-				await page.goto('/pipeline');
+				await page.goto('/machines');
 				await page.setViewportSize({ width, height: 1100 });
 				await page.getByRole('button', { name: 'In Arbeit', exact: true }).click();
 				const open = tile('claude-1').getByRole('button', { name: `Karte „${cardID()}“ öffnen` });

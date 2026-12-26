@@ -1387,7 +1387,7 @@ export interface Seat {
 	/** 1.8.0 (card 76496935): the time of each station change, and rework after a rejection. */
 	trail?: PipelineStep[] | null;
 	rework?: PipelineRework | null;
-	/** 1.9.0: key of the machine the order runs on; absent = not reported. */
+	/** 1.10.0: key of the machine the order runs on; absent = not reported. */
 	machine?: string | null;
 }
 // 1.8.0 (card 76496935, contracts/seats.yaml): the right half of the pipeline as the orchestrator reports it.
@@ -1463,7 +1463,7 @@ export interface QueueEntry {
 	trail?: PipelineStep[] | null;
 	rework?: PipelineRework | null;
 	stuck?: PipelineStuck | null;
-	/** 1.9.0: key of the machine the entry waits for or runs on. */
+	/** 1.10.0: key of the machine the entry waits for or runs on. */
 	machine?: string | null;
 }
 /** `queue` is missing on servers before 1.2.0; the server already sorts it (rank, wishes, priority 1 in front). */

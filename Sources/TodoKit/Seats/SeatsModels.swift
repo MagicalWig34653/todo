@@ -165,7 +165,7 @@ struct Seat: Content, Equatable {
     var waitingFor: SeatWaitingFor?
     /// 1.5.0 (Lino 4.12. 14:25): the last steps, oldest first, at most 5, each "HH:MM Schritt" (up to 80).
     var history: [String]?
-    /// 1.9.0 (card 4DB2D02B): key of the machine the order runs on (docs/MACHINES.md), absent = unknown.
+    /// 1.10.0 (card 4DB2D02B): key of the machine the order runs on (docs/MACHINES.md), absent = unknown.
     var machine: String?
     /// 1.8.0 (card 76496935): the time of each station change, and whether this is rework after a rejection.
     var trail: [PipelineStep]?
@@ -193,7 +193,7 @@ struct QueueEntry: Content, Equatable {
     var model: String?
     /// 1.3.0: who checks a finished entry (type pruefung), e.g. "Abnahme-Agent"; since = since when.
     var reviewer: String?
-    /// 1.9.0 (card 4DB2D02B): key of the machine the entry waits for or runs on.
+    /// 1.10.0 (card 4DB2D02B): key of the machine the entry waits for or runs on.
     var machine: String?
     var wish: String?
     var wishedAt: String?

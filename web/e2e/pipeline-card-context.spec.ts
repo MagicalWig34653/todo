@@ -30,8 +30,8 @@ test('the pipeline uses recorded criteria, the assigned review and its waiting t
 		queue: [{ id: 'proof-review', type: 'pruefung', project: 'Wetter', taskID: reviewing.id, card: 'Warntext für den Sturm ansehen', since }]
 	} });
 	expect(report.ok(), await report.text()).toBe(true);
-	await page.goto('/pipeline');
-	const pipeline = page.getByTestId('pipeline-view');
+	await page.goto('/machines');
+	const pipeline = page.getByTestId('machines-view');
 	const criteria = pipeline.getByRole('progressbar', { name: 'Erledigte Kriterien' });
 	await expect(criteria).toHaveAttribute('aria-valuenow', '2');
 	await expect(criteria).toHaveAttribute('aria-valuemax', '5');

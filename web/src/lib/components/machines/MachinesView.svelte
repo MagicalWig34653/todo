@@ -21,6 +21,7 @@
 	import { useSeatsData } from '#lib/seatsData.svelte.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
+	import { Ticks } from '#lib/components/ui/ticks/index.js';
 	import { FlowMap, type FlowSide } from '#lib/components/ui/flow-map/index.js';
 	import Dialog from '../app/Dialog.svelte';
 	import BrainOrders from '../seats/BrainOrders.svelte';
@@ -255,6 +256,8 @@
 		const time = since ? Date.parse(since) : NaN;
 		return Number.isNaN(time) ? '' : durationText((ref.getTime() - time) / 1000);
 	}
+	const workStatus = { working: null, waiting: 'pipelineOverview.workWaiting', stuck: 'pipelineOverview.workStuck', unknown: 'pipelineOverview.workUnknown' } as const;
+	const recentIDs = $derived(new Set(recent.map((item) => item.id)));
 	const where = (job: MachineJob) => job.waiting
 		? (job.machine ? `${t('machines.waitsForPlace')} · ${nodeName(job.machine)}` : t('machines.waitsForPlace'))
 		: machines ? nodeName(job.machine!) : '';
@@ -357,12 +360,14 @@
 					{#if selected}<Button variant="outline" class="min-h-11" onclick={() => (selected = null)}>{t('machines.showAll')}</Button>{/if}
 				</div>
 				{#if shownJobs.length}
+				<!-- The same facts the old diagram carried per piece of work: state, what it does, criteria, rework, your turn. -->
 					<ul class="surface-module divide-y rounded-[18px] px-1.5 py-1">
 						{#each shownJobs as job (job.item.id)}
 							<li><Button variant="ghost" class="entry job" data-testid="machine-job" onclick={(event) => openJob(job, event.currentTarget)}>
 								<span class="min-w-0 flex-1">
 									<span class="block">{title(job.item)}</span>
 									<span class="text-muted-foreground block text-[0.8125rem]">{[projectName(job.item.project), where(job)].filter(Boolean).join(' · ')}</span>
+									{@render jobFacts(job.item)}
 								</span>
 								<span class="text-muted-foreground font-mono text-[0.8125rem] whitespace-nowrap">{age(job.since)}</span>
 							</Button></li>
@@ -403,6 +408,10 @@
 										<span>{t('pipelineOverview.noReport')}</span>
 									{:else if stageCount(id) === 0}<span>{t('pipelineOverview.emptyStage')}</span>
 									{:else}<span class="sr-only">{stageCount(id)}</span>{/if}
+									{#if id === 'review'}
+										{@const reviewed = stageItems(id).filter((item) => !isMine(item) && item.queue?.reviewer?.trim() && (!item.queue.station || item.queue.station.state === 'running')).length}
+										{#if reviewed > 0}<span>{t('pipelineOverview.withReviewer', { count: reviewed })}</span>{/if}
+									{/if}
 									{#if jam}
 										<span class="text-warning-ink font-semibold">{[t('pipelineOverview.jam'), jam.count || '', jamAge(jam.since)].filter(Boolean).join(' · ')}</span>
 										{#if jam.reason}<span class="text-warning-ink">{jam.reason}</span>{/if}
@@ -483,6 +492,28 @@
 	{/if}
 </div>
 
+{#snippet criteria(item: PipelineItem)}
+	{@const progress = factsFor(cardID(item))}
+	{#if progress && progress.total > 0}
+		<span class="flex items-center gap-2 text-xs">
+			<Ticks percent={(progress.fulfilled / progress.total) * 100} count={Math.min(12, progress.total)} class="h-3 overflow-hidden"
+				aria-label={t('pipelineOverview.criteria')} aria-valuenow={progress.fulfilled} aria-valuemax={progress.total} />
+			<span aria-hidden="true">{t('pipelineOverview.criteriaDone', { done: progress.fulfilled, total: progress.total })}</span>
+		</span>
+	{/if}
+{/snippet}
+
+{#snippet jobFacts(item: PipelineItem)}
+	{@const state = item.stage === 'work' ? workStatus[item.status] : null}
+	{#if state}<span class={['block text-xs font-medium', item.status === 'stuck' ? 'text-warning-ink' : 'text-muted-foreground']}>{t(state)}</span>{/if}
+	{#if item.activity}<span class="text-muted-foreground block text-xs">{item.activity}</span>{/if}
+	{@render criteria(item)}
+	{#if item.rework}<span class="text-warning-ink block text-xs">{t('pipelineOverview.rework', { round: item.rework.round })}</span>{/if}
+	{#if item.queue?.wish === 'startNow'}<span class="text-ui-accent-ink block text-xs">{t('pipelineOverview.pendingStart')}</span>{/if}
+	{#if isMine(item)}<span class="text-warning-ink flex items-center gap-1 text-xs font-semibold"><UserRound class="size-3 shrink-0" aria-hidden="true" />{t('pipelineOverview.mine')}</span>{/if}
+	{#if recentIDs.has(item.id)}<span class="text-muted-foreground block text-xs">{t('pipelineOverview.newShort')}</span>{/if}
+{/snippet}
+
 {#snippet jamReason(stage: PipelineStage)}
 	{@const jam = jams.find((found) => found.stage === stage)}
 	{#if jam}
@@ -519,6 +550,7 @@
 			{#each shownDetail as item (item.id)}
 				{#if item.seat}
 					<SeatTile seat={item.seat} {ref} {me} />
+					{#if factsFor(cardID(item))?.total}<li class="surface-well rounded-2xl p-3">{@render criteria(item)}</li>{/if}
 					{#if item.seat.rework || item.seat.trail?.length}
 						<li class="surface-well rounded-2xl p-3 text-sm [overflow-wrap:anywhere]"><PipelineEntryFacts {ref} rework={item.seat.rework} trail={item.seat.trail} /></li>
 					{/if}

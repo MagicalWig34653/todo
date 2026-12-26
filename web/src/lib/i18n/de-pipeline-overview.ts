@@ -64,5 +64,13 @@ export const dePipelineOverview = {
 	'pipelineOverview.running.unknown': 'Version noch nicht gemeldet',
 	'pipelineOverview.pendingHere': '{version} ist veröffentlicht, hier noch nicht im Einsatz',
 	'pipelineOverview.nextYou': 'Du bist dran',
-	'pipelineOverview.nextOther': '{person} ist dran'
+	'pipelineOverview.nextOther': '{person} ist dran',
+	'pipelineOverview.workWaiting': 'Wartet',
+	'pipelineOverview.workStuck': 'Kommt gerade nicht weiter',
+	'pipelineOverview.workUnknown': 'Belegt',
+	'pipelineOverview.criteria': 'Erledigte Kriterien',
+	'pipelineOverview.criteriaDone': '{done} von {total}',
+	'pipelineOverview.pendingStart': 'Für den Sofort-Platz vorgemerkt',
+	'pipelineOverview.newShort': 'Neu',
+	'pipelineOverview.withReviewer': '{count} beim Prüfer'
 } as const;

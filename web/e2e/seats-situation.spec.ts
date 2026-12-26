@@ -83,7 +83,7 @@ async function publish(r: unknown) {
 	lastPut = Date.now();
 }
 
-const view = (p: Page) => p.getByTestId('seats-view').or(p.getByTestId('pipeline-view'));
+const view = (p: Page) => p.getByTestId('seats-view').or(p.getByTestId('machines-view'));
 const stage = (id: string) => lino.getByTestId(`pipeline-stage-${id}`);
 const openWork = () => stage('work').getByRole('button', { name: 'In Arbeit', exact: true }).click();
 const tile = (p: Page, id: string) => p.locator(`[data-testid="seat-tile"][data-seat="${id}"]`);
@@ -141,13 +141,12 @@ test.afterEach(() => {
 });
 
 test('Pipeline counts reported work once; Places explains why capacity is standing idle', async () => {
-	await lino.goto('/pipeline');
-	await expect(lino.getByTestId('pipeline-count-total')).toHaveAttribute('data-count', '6');
-	await expect(lino.getByTestId('pipeline-count-working')).toHaveAttribute('data-count', '3');
-	await expect(lino.getByTestId('pipeline-count-stuck')).toHaveAttribute('data-count', '2');
-	await expect(lino.getByTestId('pipeline-count-mine')).toHaveAttribute('data-count', '1');
+	await lino.goto('/machines');
+	await expect(lino.getByTestId('figure-working')).toHaveAttribute('data-count', '3');
+	await expect(lino.getByTestId('figure-stuck')).toHaveAttribute('data-count', '2');
+	await expect(lino.getByTestId('figure-mine')).toHaveAttribute('data-count', '1');
 	await expect(stage('work')).toContainText('Stau · 2');
-	await lino.getByTestId('pipeline-view').getByRole('link', { name: 'Jetzt', exact: true }).click();
+	await lino.getByTestId('machines-view').getByRole('link', { name: 'Jetzt', exact: true }).click();
 	await expect(lino.getByTestId('seats-summary')).toContainText('1 von 6 Plätzen frei');
 	await expect(lino.getByTestId('seats-idle-with-work')).toHaveText(
 		'1 Platz frei, obwohl 3 Karten bereit sind. Grund des Brain: Wochenziel-Bremse: nur 1,2 Konten frei, das Brain hält einen Platz zurück.'
@@ -155,7 +154,7 @@ test('Pipeline counts reported work once; Places explains why capacity is standi
 });
 
 test('each busy seat says what it does, since when and its verdict as word and colour; the card title opens the card', async () => {
-	await lino.goto('/pipeline');
+	await lino.goto('/machines');
 	await openWork();
 	await expect(tile(lino, 'claude-1').getByTestId('seat-verdict')).toHaveText(/arbeitet$/);
 	await expect(tile(lino, 'claude-1').getByTestId('seat-verdict')).toHaveAttribute('data-tone', 'ok');
@@ -175,12 +174,12 @@ test('each busy seat says what it does, since when and its verdict as word and c
 });
 
 test('Wartet auf mich filters Pipeline and the details lead to the question', async () => {
-	await lino.goto('/pipeline');
+	await lino.goto('/machines');
 	const mine = lino.getByRole('button', { name: 'Wartet auf mich', exact: true });
 	await mine.click();
 	await expect(mine).toHaveAttribute('aria-pressed', 'true');
-	await expect(stage('work').getByTestId('pipeline-work-item')).toHaveCount(1);
-	await expect(stage('work')).toContainText('Tageslinks im Bericht');
+	await expect(lino.getByTestId('machine-job')).toHaveCount(1);
+	await expect(lino.getByTestId('machine-jobs')).toContainText('Tageslinks im Bericht');
 	await openWork();
 	const box = tile(lino, 'claude-2').getByTestId('seat-waiting-for');
 	await expect(box).toContainText('Wartet auf dich');
@@ -189,11 +188,11 @@ test('Wartet auf mich filters Pipeline and the details lead to the question', as
 	await expect(lino.getByTestId('card-dialog')).toContainText('Links nach Datum oder nach Projekt?');
 	await lino.keyboard.press('Escape');
 	await mine.click();
-	await expect(stage('work').getByTestId('pipeline-work-item')).toHaveCount(4);
+	await expect(lino.getByTestId('machine-job')).toHaveCount(4);
 });
 
 test('"Deine Aufträge ans Brain": overdue on top and red, then questions, open, assigned; done ones folded away', async () => {
-	await lino.goto('/pipeline');
+	await lino.goto('/machines');
 	await lino.getByTestId('pipeline-order').locator('summary').click();
 	const section = lino.getByTestId('brain-orders');
 	await expect(section.getByRole('heading', { level: 3 })).toContainText('Deine Aufträge ans Brain');
@@ -221,7 +220,7 @@ test('"Deine Aufträge ans Brain": overdue on top and red, then questions, open,
 });
 
 test('the review queue names who checks since when; over 60 minutes it is yellow', async () => {
-	await lino.goto('/pipeline');
+	await lino.goto('/machines');
 	await stage('review').getByRole('button', { name: 'Abnahme', exact: true }).click();
 	const checks = lino.getByTestId('queue-checking').getByTestId('queue-check');
 	await expect(checks).toHaveCount(2);
@@ -246,7 +245,7 @@ test('pictures: light and dark, phone and desktop, without horizontal overflow',
 	test.setTimeout(120_000);
 	for (const mode of ['light', 'dark'] as const) {
 		await lino.setViewportSize({ width: 1280, height: 1000 });
-		await lino.goto('/pipeline');
+		await lino.goto('/machines');
 		await scheme(lino, mode);
 		await expect(lino.getByTestId('pipeline-order')).toBeVisible();
 		await noOverflow(lino, `desktop ${mode}`);

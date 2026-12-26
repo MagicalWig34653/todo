@@ -37,7 +37,7 @@ async function views(page: Page, name: string) {
 			await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
 			await page.mouse.move(0, 0); // no hover frame around whatever was clicked last
 			mkdirSync(shots, { recursive: true });
-			const height = await page.getByTestId('pipeline-view').evaluate((element) => Math.ceil(element.getBoundingClientRect().height + 180));
+			const height = await page.getByTestId('machines-view').evaluate((element) => Math.ceil(element.getBoundingClientRect().height + 180));
 			await page.setViewportSize({ width, height: Math.max(900, height) });
 			await page.screenshot({ path: resolve(shots, `${name}-${width}-${mode}.png`), animations: 'disabled' });
 		}
@@ -79,8 +79,8 @@ test('a real task travels the whole pipeline: gate, way back, package and what r
 	const releases = [{ project: 'Todolino', projectID: project, published }];
 
 	await report([{ ...task, id: 'q', type: 'folge', since: ago(300) }], { releases: [], deployments: [] });
-	await owner.goto('/pipeline');
-	const pipeline = owner.getByTestId('pipeline-view');
+	await owner.goto('/machines');
+	const pipeline = owner.getByTestId('machines-view');
 	const stage = (id: string) => pipeline.getByTestId(`pipeline-stage-${id}`);
 	await expect(stage('ready')).toContainText(card);
 	// Reported but empty is "Leer", not "Noch keine Meldung".

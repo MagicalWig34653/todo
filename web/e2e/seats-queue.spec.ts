@@ -86,7 +86,7 @@ async function publish(r: unknown) {
 	lastPut = Date.now();
 }
 
-const view = (p: Page) => p.getByTestId('seats-view').or(p.getByTestId('pipeline-view'));
+const view = (p: Page) => p.getByTestId('seats-view').or(p.getByTestId('machines-view'));
 const stage = (id: string) => lino.getByTestId(`pipeline-stage-${id}`);
 const openReady = () => stage('ready').getByRole('button', { name: 'Bereit', exact: true }).click();
 const closeStage = () => lino.keyboard.press('Escape');
@@ -161,7 +161,7 @@ test.afterEach(() => {
 });
 
 test('the queue lists the tiles in the order the Brain hands out seats, priority 1 in front', async () => {
-	await lino.goto('/pipeline');
+	await lino.goto('/machines');
 	await openReady();
 	await expect.poll(() => order(lino)).toEqual(['1 f-kubus', '2 f-mail', '3 f-schluessel', '4 f-team']);
 
@@ -313,7 +313,7 @@ test('Vaty sees the filtered queue: numbers, priority and deadline, nothing of t
 
 test('on the phone Bereit opens the ranked queue with touch-sized controls', async () => {
 	await lino.setViewportSize({ width: 390, height: 844 });
-	await lino.goto('/pipeline');
+	await lino.goto('/machines');
 	await noOverflow(lino, 'phone');
 	await shot(lino, 'a-390-hell-oben');
 	const ready = stage('ready').getByRole('button', { name: 'Bereit', exact: true });
@@ -333,7 +333,7 @@ test('pictures in light and dark, phone and desktop (owner and member)', async (
 		const name = mode === 'light' ? 'hell' : 'dunkel';
 		for (const [p, who] of [[lino, 'a'], [vaty, 'mitglied']] as const) {
 			await p.setViewportSize({ width: 1280, height: 1000 });
-			await p.goto(p === lino ? '/pipeline' : '/seats');
+			await p.goto(p === lino ? '/machines' : '/seats');
 			await scheme(p, mode);
 			if (p === lino) await openReady();
 			await expect(p.getByTestId('seats-queue')).toBeVisible();
@@ -353,7 +353,7 @@ test('pictures in light and dark, phone and desktop (owner and member)', async (
 test('an empty queue says so in plain words', async () => {
 	await lino.setViewportSize({ width: 1280, height: 1000 });
 	await publish(report([], 'free'));
-	await lino.goto('/pipeline');
+	await lino.goto('/machines');
 	await expect(stage('ready')).toContainText('Leer');
 	await openReady();
 	await expect(lino.getByTestId('queue-empty')).toHaveText('Die Warteschlange ist leer. Aufträge, die auf einen Platz warten, erscheinen hier.');

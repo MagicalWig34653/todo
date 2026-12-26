@@ -143,7 +143,7 @@ async function publish(r: unknown) {
 	lastPut = Date.now();
 }
 
-const view = (p: Page) => p.getByTestId('seats-view').or(p.getByTestId('pipeline-view'));
+const view = (p: Page) => p.getByTestId('seats-view').or(p.getByTestId('machines-view'));
 const stage = (id: string) => lino.getByTestId(`pipeline-stage-${id}`);
 const openStage = (id: string, name: string) => stage(id).getByRole('button', { name, exact: true }).click();
 const tile = (p: Page, id: string) => p.locator(`[data-testid="seat-tile"][data-seat="${id}"]`);
@@ -258,10 +258,9 @@ test('capacity includes hidden seats and Pipeline counts only reported work', as
 	await expect(lino.getByTestId('seats-note')).toHaveText(`Stand Wächter-Melder ${hm(0)} · 10 fertig in 3 h`);
 	await expect(capacity.getByTestId('queue-check')).toHaveCount(0);
 
-	await capacity.getByRole('link', { name: 'Pipeline', exact: true }).click();
-	await expect(lino.getByTestId('pipeline-count-total')).toHaveAttribute('data-count', '7');
-	await expect(lino.getByTestId('pipeline-count-working')).toHaveAttribute('data-count', '3');
-	await expect(lino.getByTestId('pipeline-count-stuck')).toHaveAttribute('data-count', '2');
+	await capacity.getByRole('link', { name: 'Rechner', exact: true }).click();
+	await expect(lino.getByTestId('figure-working')).toHaveAttribute('data-count', '3');
+	await expect(lino.getByTestId('figure-stuck')).toHaveAttribute('data-count', '2');
 	await openStage('review', 'Abnahme');
 	await expect(lino.getByTestId('queue-check')).toHaveCount(2);
 });
@@ -295,7 +294,7 @@ test('red line with the Brain\'s reason; without one it says so (Abnahme R2 N2)'
 });
 
 test('a tile says what runs now, since when, last active as clock time, the verdict once, and folds out the last steps', async () => {
-	await lino.goto('/pipeline');
+	await lino.goto('/machines');
 	await openStage('work', 'In Arbeit');
 	const one = tile(lino, 'claude-1');
 	await expect(one.getByTestId('seat-verdict')).toHaveText(/wartet auf Rechenlauf$/);
@@ -323,7 +322,7 @@ test('a tile says what runs now, since when, last active as clock time, the verd
 });
 
 test('Lino\'s orders from the queue stand once, in "Deine Aufträge ans Brain": overdue on top and red, status in words', async () => {
-	await lino.goto('/pipeline');
+	await lino.goto('/machines');
 	await expect(lino.getByTestId('pipeline-orders-overdue')).toHaveText('2 überfällig');
 	await lino.getByTestId('pipeline-order').locator('summary').click();
 	const rows = lino.getByTestId('brain-orders-active').getByTestId('brain-order');
@@ -359,7 +358,7 @@ test('Lino\'s orders from the queue stand once, in "Deine Aufträge ans Brain": 
 test('what runs is in the first view: the first tile starts inside the window on desktop and phone', async () => {
 	for (const size of [{ width: 1280, height: 800 }, { width: 390, height: 844 }]) {
 		await lino.setViewportSize(size);
-		await lino.goto('/pipeline');
+		await lino.goto('/machines');
 		const top = await stage('work').getByRole('button', { name: 'In Arbeit', exact: true }).evaluate((el) => el.getBoundingClientRect().top);
 		expect(top, `${size.width} px: first tile top`).toBeLessThan(size.height - 120);
 	}
@@ -389,7 +388,7 @@ test('pictures: light and dark, phone (first screen and below) and desktop, hist
 	test.setTimeout(300_000);
 	for (const mode of ['light', 'dark'] as const) {
 		await lino.setViewportSize({ width: 1280, height: 1000 });
-		await lino.goto('/pipeline');
+		await lino.goto('/machines');
 		await scheme(lino, mode);
 		await noOverflow(lino, `desktop ${mode}`);
 		await shoot(lino, `orchestrator-desktop-${mode}`, true);
@@ -432,7 +431,7 @@ test('no overdue orders or idle capacity leave no warning', async () => {
 	await lino.goto('/seats');
 	await expect(lino.getByTestId('seats-summary')).toContainText('0 von 25 Plätzen frei');
 	await expect(lino.getByTestId('seats-idle-with-work')).toHaveCount(0);
-	await lino.goto('/pipeline');
+	await lino.goto('/machines');
 	await expect(stage('review')).toContainText('Abnahme');
 	await expect(lino.getByTestId('pipeline-order')).toHaveCount(0);
 });

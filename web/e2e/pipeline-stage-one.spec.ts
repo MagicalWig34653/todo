@@ -63,11 +63,11 @@ async function fullPipelineShot(page: Page, width: number, mode: string) {
 	const viewport = page.viewportSize();
 	if (!viewport) return;
 	await scrollPipelineStart(page);
-	const height = await page.getByTestId('pipeline-view').evaluate((element) => Math.ceil(element.getBoundingClientRect().bottom + 84));
+	const height = await page.getByTestId('machines-view').evaluate((element) => Math.ceil(element.getBoundingClientRect().bottom + 84));
 	await page.setViewportSize({ width, height: Math.max(viewport.height, height) });
 	await shot(page, `pipeline-vollstaendig-${width}-${mode}`);
 	if (width >= 1280) {
-		const metrics = await page.getByTestId('pipeline-view').evaluate((root) => {
+		const metrics = await page.getByTestId('machines-view').evaluate((root) => {
 			const selectors = ['.pipeline-head', '.pipeline-summary', '.pipeline-summary > li', '.pipeline-layout',
 				'.pipeline-key', '.pipeline-track', '.track-ready', '.track-work', '.track-test', '.track-review',
 				'.track-later', '.work-list', '.work-item', '.station-preview', '.pipeline-aside'];
@@ -90,7 +90,7 @@ test('the account pipeline, its live transitions, capacity handoff, states and a
 	owner.setDefaultTimeout(10_000);
 	const problems: string[] = [];
 	recordPageErrors(owner, problems);
-	const pipeline = owner.getByTestId('pipeline-view');
+	const pipeline = owner.getByTestId('machines-view');
 	const stage = (id: string) => pipeline.getByTestId(`pipeline-stage-${id}`);
 	async function expectStageCard(id: string, label: string, title: string) {
 		await stage(id).getByRole('button', { name: label, exact: true }).click();
@@ -101,8 +101,8 @@ test('the account pipeline, its live transitions, capacity handoff, states and a
 	}
 
 	await owner.goto('/for-you');
-	await owner.getByRole('link', { name: 'Pipeline', exact: true }).click({ timeout: 7_000 });
-	await expect(owner).toHaveURL(/\/pipeline$/);
+	await owner.getByRole('link', { name: 'Rechner', exact: true }).click({ timeout: 7_000 });
+	await expect(owner).toHaveURL(/\/machines$/);
 	await expect(pipeline.getByText('Gerade ist nichts unterwegs.')).toBeVisible();
 	await stateShots(owner, 'leer');
 
@@ -236,8 +236,8 @@ test('the account pipeline, its live transitions, capacity handoff, states and a
 	await expect(capacity.getByText(titles.queue)).toHaveCount(0);
 	await expect(capacity.getByText('Vorbereitung für den Wochenrückblick')).toHaveCount(0);
 	await shot(owner, 'plaetze-1280-dark');
-	await capacity.getByRole('link', { name: 'Pipeline', exact: true }).click();
-	await expect(owner).toHaveURL(/\/pipeline$/);
+	await capacity.getByRole('link', { name: 'Rechner', exact: true }).click();
+	await expect(owner).toHaveURL(/\/machines$/);
 
 	const ready = stage('ready');
 	await ready.getByRole('button', { name: 'Bereit' }).click();
@@ -422,8 +422,8 @@ test('the account pipeline, its live transitions, capacity handoff, states and a
 	const shared = await api<{ snapshot: unknown; shared: unknown[] }>(member, 'get', '/v1/seats');
 	expect(shared.snapshot).toBeNull();
 	expect(shared.shared.length).toBeGreaterThan(0);
-	await member.goto('/pipeline');
-	await expect(member.getByTestId('pipeline-view').getByText('Gerade ist nichts unterwegs.')).toBeVisible();
+	await member.goto('/machines');
+	await expect(member.getByTestId('machines-view').getByText('Gerade ist nichts unterwegs.')).toBeVisible();
 	await expect(member.getByText(titles.stuck)).toHaveCount(0);
 	await expect(member.getByRole('button', { name: /Sofort starten/ })).toHaveCount(0);
 	await stateShots(member, 'teammitglied');
@@ -434,7 +434,7 @@ test('the account pipeline, its live transitions, capacity handoff, states and a
 	expect(guestSeats.status()).toBe(401);
 	await guest.goto(guestURL.href);
 	await expect(guest.getByRole('button', { name: 'Mit Passkey anmelden' })).toBeVisible();
-	await expect(guest.getByTestId('pipeline-view')).toHaveCount(0);
+	await expect(guest.getByTestId('machines-view')).toHaveCount(0);
 	expect(problems).toEqual([]);
 	await owner.context().close();
 });
