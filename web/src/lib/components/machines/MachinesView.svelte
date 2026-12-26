@@ -267,7 +267,7 @@
 	const workStatus = { working: null, waiting: 'pipelineOverview.workWaiting', stuck: 'pipelineOverview.workStuck', unknown: null } as const;
 	const recentIDs = $derived(new Set(recent.map((item) => item.id)));
 	const where = (job: MachineJob) => job.waiting
-		? (job.machine ? `${t('machines.waitsForPlace')} · ${nodeName(job.machine)}` : t('machines.waitsForPlace'))
+		? (job.machine && machines ? `${t('machines.waitsForPlace')} · ${nodeName(job.machine)}` : t('machines.waitsForPlace'))
 		: machines ? nodeName(job.machine!) : '';
 	function openJob(job: MachineJob, trigger: HTMLElement) {
 		if (job.item.stage === 'work') openStage('work', trigger, job.item.seat?.id);

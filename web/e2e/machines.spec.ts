@@ -202,6 +202,8 @@ test('a failed load says so and offers a way out', async () => {
 	await expect(page.getByRole('button', { name: 'Erneut versuchen' })).toBeVisible();
 	await expect(page.getByTestId('flow-target')).toHaveCount(0);
 	await expect(page.getByTestId('machine-jobs')).not.toContainText('vm132');
+	// Also work waiting for a place names no machine by its internal key.
+	await expect(page.getByTestId('machine-jobs')).not.toContainText(/\bmac\b/);
 	await shots('5-fehler');
 	await page.unroute('**/v1/machines*');
 	await page.getByRole('button', { name: 'Erneut versuchen' }).click();
