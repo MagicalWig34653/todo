@@ -15,6 +15,7 @@ async function picture(name: string) {
 	for (const [width, colorScheme] of [[1280, 'light'], [1280, 'dark'], [390, 'light'], [390, 'dark']] as const) {
 		await page.setViewportSize({ width, height: 844 });
 		await page.emulateMedia({ colorScheme });
+		await page.waitForTimeout(600); // buttons and fields fade to the new colours
 		await page.screenshot({ path: `${directory}/assistant-route-${name}-${width}-${colorScheme}.png`, animations: 'disabled' });
 	}
 	await page.emulateMedia({ colorScheme: 'light' });
