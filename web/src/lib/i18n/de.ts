@@ -1449,6 +1449,7 @@ export const de = {
 	'scope.runs:write': 'Agentenläufe auf deinen Macs starten und stoppen',
 	'scope.channels:read': 'Den Brain-Kanal (Sprach- und Textnachrichten) lesen',
 	'scope.channels:write': 'In den Brain-Kanal schreiben',
+	'scope.machines:write': 'Messwerte deiner Rechner melden',
 	'card.breadcrumb': 'Pfad der Karte',
 	'card.prev': 'Vorherige Karte',
 	'card.next': 'Nächste Karte',
