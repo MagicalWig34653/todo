@@ -13,7 +13,7 @@ Der Server misst selbst nichts. Ohne Meldung zeigt die Seite „unbekannt“; We
 
 ## Messwerte melden
 
-Nur über MCP, mit dem eigenen Scope `machines:write` (beim Verbinden unter „Rechner“ zu erlauben). Eine Verbindung, die nur Aufgaben bearbeiten darf, kann nichts über Rechner behaupten. Gelesen wird mit `get_machines` (Scope `tasks:read`) oder `GET /v1/machines`.
+Nur über MCP, mit dem eigenen Scope `machines:write` (beim Verbinden unter „Rechner“ zu erlauben). Eine Verbindung, die nur Aufgaben bearbeiten darf, kann nichts über Rechner behaupten. Gelesen wird mit `get_machines` (Scope `tasks:read`) oder `GET /v1/machines`. Eine Verbindung ohne `tasks:read` bekommt nach dem Melden nur `{written, removed}` zurück, keine Angaben aus dem Konto.
 
 ```bash
 curl -s "$TODOLINO_URL/mcp" -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' -d '{

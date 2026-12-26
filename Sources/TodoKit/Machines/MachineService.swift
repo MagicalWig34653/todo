@@ -97,23 +97,27 @@ struct MachineService: Sendable {
     func report(_ raw: JSONValue) async throws -> MachinesResponse {
         let (entries, removed) = try Self.validate(raw)
         let uid = try user.requireID()
-        let now = ChannelService.now()
-        let rows = try await MachineReport.query(on: db).filter(\.$userID == uid).all()
-        var byKey = Dictionary(rows.map { ($0.key, $0) }, uniquingKeysWith: { a, _ in a })
-        // Check every limit before the first write: a refused report changes nothing.
-        for (key, _) in entries {
-            if let row = byKey[key], now.timeIntervalSince(row.updatedAt) < Self.minInterval {
-                throw Abort(.tooManyRequests, headers: ["Retry-After": "5"], reason: "rate_limited")
+        // One report of an account at a time: rate limit and machine limit are read and written together.
+        try await db.transaction { tx in
+            try await lockRow(table: User.schema, id: uid, on: tx)
+            let now = ChannelService.now()
+            let rows = try await MachineReport.query(on: tx).filter(\.$userID == uid).all()
+            var byKey = Dictionary(rows.map { ($0.key, $0) }, uniquingKeysWith: { a, _ in a })
+            // Check every limit before the first write: a refused report changes nothing.
+            for (key, _) in entries {
+                if let row = byKey[key], now.timeIntervalSince(row.updatedAt) < Self.minInterval {
+                    throw Abort(.tooManyRequests, headers: ["Retry-After": "5"], reason: "rate_limited")
+                }
             }
-        }
-        let keys = Set(byKey.keys).union(entries.map(\.0)).subtracting(removed)
-        guard keys.count <= Self.maxMachines else { throw Abort(.badRequest, reason: "too_many_machines") }
-        for key in removed { if let row = byKey.removeValue(forKey: key) { try await row.delete(on: db) } }
-        for (key, values) in entries {
-            let payload = String(decoding: try JSONEncoder().encode(values), as: UTF8.self)
-            let row = byKey[key] ?? MachineReport(userID: uid, key: key, payload: payload, updatedAt: now)
-            row.payload = payload; row.updatedAt = now
-            try await row.save(on: db)
+            let keys = Set(byKey.keys).union(entries.map(\.0)).subtracting(removed)
+            guard keys.count <= Self.maxMachines else { throw Abort(.badRequest, reason: "too_many_machines") }
+            for key in removed { if let row = byKey.removeValue(forKey: key) { try await row.delete(on: tx) } }
+            for (key, values) in entries {
+                let payload = String(decoding: try JSONEncoder().encode(values), as: UTF8.self)
+                let row = byKey[key] ?? MachineReport(userID: uid, key: key, payload: payload, updatedAt: now)
+                row.payload = payload; row.updatedAt = now
+                try await row.save(on: tx)
+            }
         }
         return try await read()
     }

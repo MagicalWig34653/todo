@@ -123,7 +123,7 @@ final class MachinesTests: XCTestCase {
         try await fixture { f, access in
             let bad: [[String: Any]] = [
                 [:], ["machines": []], ["machines": [["name": "no key"]]], ["machines": [["key": "Bad Key"]]],
-                ["machines": [["key": "a", "cpuPercent": 101]]], ["machines": [["key": "a", "diskFreeGB": -1]]],
+                ["machines": [["key": "a\n"]]], ["machines": [["key": "a", "cpuPercent": 101]]], ["machines": [["key": "a", "diskFreeGB": -1]]],
                 ["machines": [["key": "a", "password": "x"]]], ["machines": [["key": "a"], ["key": "a"]]],
                 ["machines": [sample, ["key": "a", "kind": "toaster"]]],
             ]
@@ -147,6 +147,34 @@ final class MachinesTests: XCTestCase {
             let removed = try await call(f, "report_machines", ["remove": ["a"]], access)
             XCTAssertFalse(removed.isError, removed.text)
             XCTAssertNil(try machines(removed.json).first { $0["key"] as? String == "a" })
+        }
+    }
+
+    func testAReportOnlyConnectionGetsNoReadingBack() async throws {
+        try await fixture("projects:read machines:write") { f, access in
+            let written = try await call(f, "report_machines", ["machines": [sample]], access)
+            XCTAssertFalse(written.isError, written.text)
+            XCTAssertNil(written.json?["machines"])
+            XCTAssertNil(written.json?["doneToday"])
+            XCTAssertEqual(written.json?["written"] as? [String], ["vm133"])
+        }
+    }
+
+    func testParallelReportsKeepTheMachineLimit() async throws {
+        try await fixture { f, _ in
+            let found = try await User.query(on: f.test.app.db).first()
+            let user = try XCTUnwrap(found)
+            let db = f.test.app.db
+            await withTaskGroup(of: Void.self) { group in
+                for i in 0..<30 {
+                    group.addTask {
+                        let report = JSONValue.object(["machines": .array([.object(["key": .string("box-\(i)")])])])
+                        _ = try? await MachineService(user: user, db: db).report(report)
+                    }
+                }
+            }
+            let count = try await MachineReport.query(on: db).count()
+            XCTAssertLessThanOrEqual(count, MachineService.maxMachines)
         }
     }
 
