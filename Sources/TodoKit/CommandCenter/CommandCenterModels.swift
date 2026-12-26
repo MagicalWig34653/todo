@@ -578,7 +578,7 @@ struct AskQuestionRequest: Content {
     let idempotencyKey: String?
     /// The one person the question is for; must be able to answer in the project.
     var assigneeID: UUID? = nil
-    /// Security alarm: marked in the app; critical on the phone only from the recipient's own connection.
+    /// Security alarm: marked in the app; time-sensitive on the phone only from the recipient's own connection.
     var alarm: Bool? = nil
 }
 /// `freeText: true` answers a question that has options with the person's own text (additive; omitted = one of the options).
