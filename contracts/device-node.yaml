@@ -6,8 +6,8 @@ info:
     Interface between the device program in linux-node/ and the Todolino server. Explanation in German:
     docs/LINUX-GERAETE.md, decision: docs/adr/0056-linux-geraeteprogramm.md.
 
-    Status: the device side is implemented and tested against a test double. The server endpoints under /v1/node are
-    NOT implemented yet (part 2). Pairing reuses the existing POST /v1/runner/pair (contracts/agents.yaml).
+    Pairing reuses POST /v1/runner/pair (contracts/agents.yaml). What people and agents do with devices is in
+    contracts/devices.yaml.
 
     Rules for the server:
     - The device only opens outgoing HTTPS connections; the server never calls the device. Redirects are not followed.
@@ -25,8 +25,8 @@ paths:
     post:
       summary: Redeem a one-time code (existing endpoint)
       description: |
-        The code works once and for ten minutes (ADR 0008). Part 2 must make sure that a code created for a Linux device
-        only yields a device that can use /v1/node, and no project bindings of an owner.
+        The code works once and for ten minutes (ADR 0008). A code created for a Linux device only yields a device that
+        can use /v1/node; its token is refused on every /v1/runner route.
       security: []
       requestBody:
         required: true
@@ -62,6 +62,11 @@ paths:
               properties:
                 version: {type: string}
                 limits: {$ref: '#/components/schemas/Limits'}
+                chosen:
+                  description: What was chosen on the device; limits is this lowered by the wish of the server.
+                  $ref: '#/components/schemas/Limits'
+                cores: {type: integer}
+                memoryGB: {type: integer}
                 recipes:
                   type: array
                   description: What this device can run; everything else is shown as locked.

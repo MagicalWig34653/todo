@@ -285,6 +285,7 @@ class AgentTests(Case):
         beat = self.server.state.heartbeats[0]
         self.assertEqual(beat["limits"], {"cpu": 50, "ram": 50, "disk": 20, "when": "always"})
         self.assertIn("python-unittest", beat["recipes"])
+        self.assertEqual((beat["chosen"], beat["cores"], beat["memoryGB"]), (beat["limits"], 8, 16))
 
     def test_unknown_kind_is_rejected_and_never_started(self):
         agent = self.agent()

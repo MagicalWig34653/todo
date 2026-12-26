@@ -470,6 +470,8 @@ class Agent:
                 self.finish("requeued", stop=True)
         answer = self.client.post("/v1/node/heartbeat", {
             "version": VERSION, "limits": dataclasses.asdict(self.limits), "recipes": self.recipes(),
+            "chosen": dataclasses.asdict(self.local), "cores": self.system.cpu_count(),
+            "memoryGB": round(self.system.ram_bytes() / GIB),
             "runningJobIDs": [self.running[0]["id"]] if self.running else [],
             "diskUsedBytes": self.system.used_bytes(self.layout.work)})
         command = self.apply(answer if isinstance(answer, dict) else {})
