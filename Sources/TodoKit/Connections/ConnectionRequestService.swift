@@ -101,8 +101,10 @@ enum ConnectionRequestService {
             excess.formUnion(Set(projects).subtracting(reach).map { "project:" + $0.uuidString })
         }
         // A rule that can grow later ("all except", groups, ticks for sub-projects) is only fine when the caller follows the very same rule.
+        // Compared as it was asked for: a project the person struck stays excluded, which only narrows it.
+        after?.excludedProjectIDs.removeAll(where: struck.contains)
         if let rule = after, rule.canGrow, try await resolver.rule(of: caller.requireID()) != rule {
-            let parts = [rule.groupIDs, rule.excludedProjectIDs.filter { !struck.contains($0) }, rule.excludedGroupIDs, rule.subtreeProjectIDs].map { $0.map(\.uuidString).sorted().joined(separator: ",") }
+            let parts = [rule.groupIDs, rule.excludedProjectIDs, rule.excludedGroupIDs, rule.subtreeProjectIDs].map { $0.map(\.uuidString).sorted().joined(separator: ",") }
             excess.insert("rule:" + AuthSupport.hash(([rule.mode, String(rule.subtreesDecided)] + parts).joined(separator: "|")))
         }
         if let other = try await lockedMandate(userID: target.userID, grantID: target.requireID(), on: tx), other.revokedAt == nil,

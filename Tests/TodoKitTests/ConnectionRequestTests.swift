@@ -645,6 +645,9 @@ final class ConnectionRequestTests: XCTestCase {
     func testRejectedStrongerConnectionGivesNoAccess() async throws {
         try await run { e in
             try await mandate(e)
+            // Only a server admin may be asked for administration at all (ADR 0056).
+            let person = try unwrap(try await User.find(e.f.user.requireID(), on: e.f.test.app.db))
+            person.isAdmin = true; try await person.save(on: e.f.test.app.db)
             let w = try await warned(e, ["name": "Helper", "scopes": ["tasks:read", "admin:write"], "addProjectIDs": [e.p1.uuidString]])
             _ = try await decide(e, w.id, "reject")
             let collected = try await poll(e, device: w.device, client: w.client)

@@ -429,7 +429,7 @@ final class MCPPlanningToolsTests: XCTestCase {
             XCTAssertEqual(((list.2 as? [[String: Any]])?.first?["tasks"] as? [[String: Any]])?.count, 0)
             for name in ["assign_milestone", "unassign_milestone"] {
                 let result = try await call(f, name, ["taskID": try task.requireID().uuidString, "milestoneID": mid], token)
-                XCTAssertTrue(result.0); XCTAssertEqual(result.1, "not_found")
+                XCTAssertTrue(result.0); XCTAssertEqual(result.1, notReleased, "the person can read the project, the connection was not given it")
             }
             let deletion = try await call(f, "delete_milestone", ["milestoneID": mid], token)
             XCTAssertTrue(deletion.0); XCTAssertEqual(deletion.1, "not_found")

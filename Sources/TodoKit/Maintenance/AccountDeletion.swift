@@ -58,6 +58,7 @@ struct AccountDeletion: Sendable {
                     }
                 }
             }
+            let reachBefore = try await SubtreeReach.snapshot(on: db)
             var keptSuccessors: [UUID: UUID] = [:]
             var candidates = try await Project.query(on: db).filter(\.$ownerID == userID).all()
             if !overlayOwned.isEmpty { candidates += try await Project.query(on: db).filter(\.$id ~~ overlayOwned).all() }
@@ -80,6 +81,7 @@ struct AccountDeletion: Sendable {
                     report.projects += 1
                 }
             }
+            try await SubtreeReach.excludeGained(since: reachBefore, on: db)
             // Tasks the account created in projects that stay belong to someone else's project now: keep them.
             for task in try await TodoTask.query(on: db).withDeleted().filter(\.$ownerID == userID).sort(\.$id).all() {
                 guard let project = try await Project.find(task.projectID, on: db) else { continue }

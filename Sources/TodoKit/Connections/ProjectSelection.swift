@@ -407,6 +407,19 @@ enum SubtreeReach {
             }
         }
     }
+
+    /// Projects that move up because an account is deleted (`AccountDeletion.liftSurvivors`) may leave a deselected branch and land
+    /// right below a ticked project. Nobody released them: whatever a connection gained that way is deselected in it.
+    static func excludeGained(since before: [UUID: Reach], on db: any Database) async throws {
+        guard !before.isEmpty else { return }
+        for (id, reach) in try await snapshot(on: db) {
+            guard let old = before[id] else { continue }
+            let gained = reach.projects.subtracting(old.projects).union(reach.growing.subtracting(old.growing))
+            guard !gained.isEmpty, let row = try await ProjectSelectionRow.find(id, on: db) else { continue }
+            row.excludedProjectIDs = Set(row.excludedProjectIDs).union(gained).sorted { $0.uuidString < $1.uuidString }
+            try await row.save(on: db)
+        }
+    }
 }
 
 extension OAuthGrant {

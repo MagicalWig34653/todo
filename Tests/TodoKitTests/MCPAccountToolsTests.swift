@@ -110,7 +110,8 @@ final class MCPAccountToolsTests: XCTestCase {
     }
 
     func testConnectionShowsGrantOnlyWithoutSecrets() async throws {
-        try await fixture { f, access in
+        // Administration is only granted to server admins (ADR 0056).
+        try await fixture(admin: true) { f, access in
             let r = try await self.call(f, "get_connection", [:], access)
             XCTAssertFalse(r.isError, r.text)
             let json = try XCTUnwrap(r.json as? [String: Any])
