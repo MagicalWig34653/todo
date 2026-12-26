@@ -234,11 +234,8 @@
 	const sources = $derived(projectList.map((project) => ({
 		key: project.key,
 		label: projectName(project.name),
-		sub: [
-			project.running ? many(project.running, 'machines.runningOne', 'machines.runningMany') : '',
-			project.waiting ? many(project.waiting, 'machines.waitingOne', 'machines.waitingMany') : ''
-		].filter(Boolean).join(' · ') || t('machines.notOnMachine'),
-		warn: project.running === 0 && project.waiting > 0
+		sub: project.running ? many(project.running, 'machines.runningOne', 'machines.runningMany') : project.waiting ? '' : t('machines.notOnMachine'),
+		subWarn: project.waiting ? many(project.waiting, 'machines.waitingOne', 'machines.waitingMany') : ''
 	})));
 	const targets = $derived(board.nodes.map((node) => ({
 		key: node.key,
@@ -266,7 +263,8 @@
 		const time = since ? Date.parse(since) : NaN;
 		return Number.isNaN(time) ? '' : durationText((ref.getTime() - time) / 1000);
 	}
-	const workStatus = { working: null, waiting: 'pipelineOverview.workWaiting', stuck: 'pipelineOverview.workStuck', unknown: 'pipelineOverview.workUnknown' } as const;
+	// "Unknown" says nothing beyond that the work is on a place, which the list already does.
+	const workStatus = { working: null, waiting: 'pipelineOverview.workWaiting', stuck: 'pipelineOverview.workStuck', unknown: null } as const;
 	const recentIDs = $derived(new Set(recent.map((item) => item.id)));
 	const where = (job: MachineJob) => job.waiting
 		? (job.machine ? `${t('machines.waitsForPlace')} · ${nodeName(job.machine)}` : t('machines.waitsForPlace'))

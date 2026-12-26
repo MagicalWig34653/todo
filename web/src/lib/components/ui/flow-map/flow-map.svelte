@@ -93,7 +93,7 @@
 		{#if Icon}<Icon class="node-icon size-[1.625rem] shrink-0" strokeWidth={1.6} aria-hidden="true" />{/if}
 		<span class="min-w-0">
 			<span class="block truncate text-sm font-semibold">{item.label}</span>
-			<span class={['node-sub block text-xs', item.warn && 'node-warn']}>{item.sub}</span>
+			<span class={['node-sub block text-xs', item.warn && 'node-warn']}>{item.sub}{#if item.subWarn}{#if item.sub}{' · '}{/if}<span class="node-warn">{item.subWarn}</span>{/if}</span>
 		</span>
 	</button>
 {/snippet}

@@ -67,7 +67,6 @@ export const dePipelineOverview = {
 	'pipelineOverview.nextOther': '{person} ist dran',
 	'pipelineOverview.workWaiting': 'Wartet',
 	'pipelineOverview.workStuck': 'Kommt gerade nicht weiter',
-	'pipelineOverview.workUnknown': 'Belegt',
 	'pipelineOverview.criteria': 'Erledigte Kriterien',
 	'pipelineOverview.criteriaDone': '{done} von {total}',
 	'pipelineOverview.pendingStart': 'Für den Sofort-Platz vorgemerkt',
