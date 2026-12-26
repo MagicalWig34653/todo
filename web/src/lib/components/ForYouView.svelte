@@ -1,4 +1,5 @@
 <script lang="ts">
+	import LoadFailed from './app/LoadFailed.svelte';
 	import { readForYou, type ForYouShown } from '#lib/pageReads.js';
 	import { Ticks } from '#lib/components/ui/ticks/index.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
@@ -415,10 +416,7 @@
 		<EmptyState title={t('forYou.empty')} icon={Sparkles}><p>{t('forYou.emptyHint')}</p></EmptyState>
 		{#if onview}<ForYouMore {onview} />{/if}
 	{:else if !loaded && failed}
-		<div class="surface-well flex flex-wrap items-center gap-3 rounded-2xl px-4 py-3 text-sm" role="alert" data-testid="for-you-failed">
-			<span>{reason ?? t('common.loadFailed')}</span>
-			<Button variant="outline" size="sm" onclick={firstLoad}>{t('common.retry')}</Button>
-		</div>
+		<LoadFailed text={reason ?? t('common.loadFailed')} onretry={firstLoad} testid="for-you-failed" />
 	{:else if !loaded}
 		<div class="skeleton-wait flex flex-col gap-3" role="status" aria-busy="true" aria-label={t('common.loading')} data-testid="for-you-loading">
 			<Card loading aria-hidden="true" />

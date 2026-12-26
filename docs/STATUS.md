@@ -44,8 +44,9 @@
 
 - Orange nur noch auf der Sprechtaste, Kästchen/Auswahl/Schalter aus dem Katalog, „Labels“, Platzhalter statt Ladesätze,
   flache Kästen als Module. Geprüft: vitest, svelte-check, `tests/polish-rest.test.ts`; Bilder über `e2e/polish-pages.spec.ts` (nur auf Abruf, nicht im vollen E2E-Lauf:
-  `e2e.yml` mit `specs=polish-pages:chromium`). Offen: Teams, Brain, Kosten und Pipeline zeigen beim Laden schon den
-  Leerzustand.
+  `e2e.yml` mit `specs=polish-pages:chromium`). Nach der Abnahme (26.12.): ein Fehlerbaustein für alle Ladefehler, Suche mit Platzhalter und Meldung am Ort, Übersicht
+  ohne Markdown-Zeichen, Kalender ohne falsche Null. Der offene Punkt „Leerzustand beim Laden“ (Teams, Brain, Kosten, Pipeline)
+  ist erledigt: alle vier zeigen beim ersten Laden Platzhalter; bei späteren Besuchen steht die gemerkte letzte Antwort.
 
 ## 24.12.2026: Deploy-Vergleich nach Ordnern (Karte `95F4A4B2`, f-f0875139; Branch `brain/deploy-folders-95f4a4b2`, kein Deploy)
 

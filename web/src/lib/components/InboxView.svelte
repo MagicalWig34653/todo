@@ -1,4 +1,5 @@
 <script lang="ts">
+	import LoadFailed from './app/LoadFailed.svelte';
 	import { untrack } from 'svelte';
 	import { inboxTasks } from '#lib/counts.js';
 	import { cardDetail } from '#lib/cardDetail.svelte.js';
@@ -33,10 +34,7 @@
 		{#if workspace.tasksLoaded}<EmptyState title={t('inbox.empty')} icon={Inbox}>
 				<Button variant="outline" size="sm" onclick={() => cardDetail.openDraft()} data-testid="inbox-empty-add">{t('draft.open')}</Button>
 			</EmptyState>{:else if failed}
-			<div class="surface-well flex flex-wrap items-center gap-3 rounded-2xl px-4 py-3 text-sm" role="alert" data-testid="inbox-failed">
-				{#if !notice.text}<span>{t('common.loadFailed')}</span>{/if}
-				<Button variant="outline" size="sm" onclick={load}>{t('common.retry')}</Button>
-			</div>
+			<LoadFailed text={t('common.loadFailed')} onretry={load} testid="inbox-failed" />
 		{:else}
 			<div class="skeleton-wait flex flex-col gap-2" role="status" aria-busy="true" aria-label={t('common.loading')} data-testid="inbox-loading">
 				<Card loading aria-hidden="true" />

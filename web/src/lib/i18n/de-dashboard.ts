@@ -24,7 +24,6 @@ export const deDashboard = {
 	'dash.hidden': 'Ausgeblendet',
 	'dash.loading': 'Wird geladen',
 	'dash.failed': 'Die Zahlen konnten nicht geladen werden.',
-	'dash.retry': 'Noch einmal versuchen',
 	'dash.widget.openTasks': 'Erledigte Aufgaben',
 	'dash.widget.projects': 'Projekte',
 	'dash.widget.utilization': 'Auslastung',

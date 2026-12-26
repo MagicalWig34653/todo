@@ -6,13 +6,13 @@ import { signedInPage } from './support/session';
 import { waitForStableVisuals } from './support/visuals';
 
 // Polish round over every page besides the board (card 3B035C44): each page, its empty, loading and error state and the
-// dialogs, on desktop and phone, light and dark. Needs a fresh backend database: scripts/web-check.sh polish-pages
+// dialogs, on desktop, tablet and phone, light and dark. Needs a fresh backend database: scripts/web-check.sh polish-pages
 // E2E_PICTURES=<dir> writes the pictures into <dir>/polish.
 test.describe.configure({ mode: 'serial' });
 test.use({ serviceWorkers: 'block' });
 
 const SHOTS = process.env.E2E_PICTURES ? `${process.env.E2E_PICTURES}/polish` : '';
-const SIZES = [['desktop', 1280, 860], ['phone', 390, 844]] as const;
+const SIZES = [['desktop', 1280, 860], ['tablet', 820, 1180], ['phone', 390, 844]] as const;
 const MODES = ['light', 'dark'] as const;
 let page: Page;
 let helper: APIRequestContext;
@@ -102,17 +102,31 @@ const SETTINGS = ['', '/account', '/sign-in', '/appearance', '/teams', '/agent-a
 const settingsEntries = SETTINGS.map((s): [string, string] => [`settings${s.replace('/', '-')}`, `/settings${s}`]);
 
 for (const mode of MODES) test(`every page of a new account, ${mode}`, async () => {
-	test.setTimeout(600_000);
+	test.setTimeout(900_000);
 	await tour(mode, 'empty', [...PLAIN, ...settingsEntries]);
 });
 
 test('seeds an account with content', async () => {
 	test.setTimeout(300_000);
 	ids = await seedNow(page, helper);
+	// Content for the pages the shared seed leaves empty: costs, the brain channel, the pipeline and the trash.
+	const post = async (path: string, data: unknown, method: 'post' | 'put' = 'post') => {
+		const r = await page.request[method](path, { headers: { 'Content-Type': 'application/json' }, data });
+		expect(r.status(), `${path}: ${await r.text()}`).toBeLessThan(300);
+		return (await r.json().catch(() => ({}))) as { id: string };
+	};
+	const day = (back: number) => new Date(Date.now() - back * 86_400_000).toISOString().slice(0, 10);
+	await post('/v1/usage', {
+		rows: [1, 2, 3, 4].map((n) => ({ day: day(n), sessionKey: `thread-${n}`, model: 'claude-sonnet-5-5', provider: 'claude', inputTokens: 40_000 * n, outputTokens: 9_000 * n, cacheWriteTokens: 2_000, cacheReadTokens: 300_000 }))
+	});
+	await post('/v1/channels/brain/messages', { kind: 'text', text: 'Die Abnahme der Kalenderseite ist durch, zwei Fragen warten auf dich.', clientUUID: crypto.randomUUID() });
+	await post(`/v1/tasks/${ids.tasks.calendar}/plan`, { body: '## Ziel\nKalender abgleichen.\n\n1. Bauen\n2. Prüfen', agentName: 'claude-code' }, 'put');
+	const gone = await post('/v1/tasks', { projectID: ids.projects.todolino, title: 'Alte Entwürfe aufräumen' });
+	expect((await page.request.delete(`/v1/tasks/${gone.id}`, { headers: { 'Content-Type': 'application/json' } })).status()).toBeLessThan(300);
 });
 
 for (const mode of MODES) test(`every page with content, dialogs and menus, ${mode}`, async () => {
-	test.setTimeout(900_000);
+	test.setTimeout(1_400_000);
 	const project = `/project/${ids.projects.todolino}`;
 	await tour(mode, 'full', [
 		...PLAIN,
@@ -127,17 +141,29 @@ for (const mode of MODES) test(`every page with content, dialogs and menus, ${mo
 		['quick-add', '/tasks', async () => { await page.keyboard.press('q'); await expect(page.getByTestId('quick-add')).toBeVisible(); }],
 		['new-task', '/tasks', async () => { await page.getByRole('button', { name: 'Neue Aufgabe', exact: true }).filter({ visible: true }).first().click(); await expect(page.getByRole('dialog')).toBeVisible(); await settled(); }],
 		['account-menu', '/tasks', async () => { await page.getByTestId('account-menu').filter({ visible: true }).first().click(); }],
-		['search-results', '/search', async () => { await page.locator('main').getByRole('textbox').first().fill('Passkey'); await settled(); }]
+		['search-results', '/search', async () => {
+			const box = page.locator('main').getByRole('textbox').first();
+			await box.fill('Passkey');
+			await box.press('Enter');
+			await expect(page.getByTestId('search-hit').first()).toBeVisible();
+			await settled();
+		}]
 	]);
 });
 
-test('loading and failed state of the main pages', async () => {
-	test.setTimeout(600_000);
+test('loading and failed state of the main pages', async ({ browser }) => {
+	test.setTimeout(900_000);
 	const pages = [...PLAIN.filter(([n]) => n !== 'not-found'), ['settings-agent-access', '/settings/agent-access'], ['settings-teams', '/settings/teams'], ['settings-account', '/settings/account'], ['project-list', `/project/${ids.projects.todolino}/list`]];
+	const { cookies } = await page.context().storageState();
+	const signedIn = page;
 	for (const mode of MODES) {
-		await page.emulateMedia({ colorScheme: mode, reducedMotion: 'reduce' });
 		for (const [size, width, height] of SIZES) {
 			for (const [name, path] of pages) {
+				// A browser that has never seen the page: nothing remembered stands in for the placeholder.
+				const context = await browser.newContext({ storageState: { cookies, origins: [] }, serviceWorkers: 'block' });
+				page = await context.newPage();
+				recordPageErrors(page, problems);
+				await page.emulateMedia({ colorScheme: mode, reducedMotion: 'reduce' });
 				let release = () => {};
 				const held = new Promise<void>((resolve) => (release = resolve));
 				// The session and the project list stay answered: the frame is there, the page's own data is not.
@@ -155,8 +181,9 @@ test('loading and failed state of the main pages', async () => {
 				release();
 				await page.waitForTimeout(900);
 				await shot(`failed-${name}-${size}-${mode}`, width, height, false);
-				await page.unrouteAll({ behavior: 'ignoreErrors' });
+				await context.close();
 			}
 		}
 	}
+	page = signedIn;
 });
