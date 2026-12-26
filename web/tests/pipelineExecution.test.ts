@@ -18,6 +18,8 @@ import {
 import {
 	executionErrorKey,
 	executionSection,
+	mayContinue,
+	mayStop,
 	executionStateKey,
 	isActiveExecution,
 	isBudgetHold,
@@ -126,19 +128,35 @@ describe('execution rules', () => {
 	});
 
 	it('looks like stage 2 without an execution and without a binding', () => {
-		expect(executionSection(pipeline(), [], true)).toEqual({ show: false, start: false });
-		expect(executionSection(pipeline(), [binding], false)).toEqual({ show: false, start: false });
-		expect(executionSection(null, [binding], true)).toEqual({ show: false, start: false });
+		expect(executionSection(pipeline(), [], true)).toEqual({ show: false, start: false, locked: false });
+		expect(executionSection(pipeline({ plan: null }), [binding], false)).toEqual({ show: false, start: false, locked: false });
+		expect(executionSection(null, [binding], true)).toEqual({ show: false, start: false, locked: false });
 	});
 
 	it('offers the start to the person allowed to start, never beside an active execution', () => {
-		expect(executionSection(pipeline(), [binding], true)).toEqual({ show: true, start: true });
-		for (const state of ['running', 'waiting_approval', 'blocked', 'paused'] as const) expect(executionSection(pipeline({ execution: execution({ state }) }), [binding], true)).toEqual({ show: true, start: false });
-		for (const state of ['completed', 'stopped'] as const) expect(executionSection(pipeline({ execution: execution({ state }) }), [binding], true)).toEqual({ show: true, start: true });
+		expect(executionSection(pipeline(), [binding], true)).toEqual({ show: true, start: true, locked: false });
+		for (const state of ['running', 'waiting_approval', 'blocked', 'paused'] as const) expect(executionSection(pipeline({ execution: execution({ state }) }), [binding], true)).toEqual({ show: true, start: false, locked: false });
+		for (const state of ['completed', 'stopped'] as const) expect(executionSection(pipeline({ execution: execution({ state }) }), [binding], true)).toEqual({ show: true, start: true, locked: false });
 		// The status is for everybody who sees the card.
-		expect(executionSection(pipeline({ execution: execution() }), [], false)).toEqual({ show: true, start: false });
+		expect(executionSection(pipeline({ execution: execution() }), [], false)).toEqual({ show: true, start: false, locked: false });
 		const finished = pipeline({}, PIPELINE_STEPS.map((s) => step(s, 'done')));
-		expect(executionSection(finished, [binding], true)).toEqual({ show: true, start: false });
+		expect(executionSection(finished, [binding], true)).toEqual({ show: true, start: false, locked: false });
+	});
+
+	it('locks the start for a person without the right, only when there is something to run', () => {
+		expect(executionSection(pipeline(), [], false)).toEqual({ show: true, start: false, locked: true });
+		expect(executionSection(pipeline({ execution: execution({ state: 'stopped' }) }), [], false)).toEqual({ show: true, start: false, locked: true });
+		expect(executionSection(pipeline({}, PIPELINE_STEPS.map((s) => step(s, 'done'))), [], false)).toEqual({ show: false, start: false, locked: false });
+	});
+
+	it('leaves continue to whoever started the execution, and stop also to the owner', () => {
+		// The owner of the project beside a run of somebody else: stop, but not continue on their Mac.
+		const foreign = pipeline({ execution: execution({ canControl: true, canContinue: false }) });
+		expect([mayStop(foreign, true), mayContinue(foreign, true)]).toEqual([true, false]);
+		const others = pipeline({ execution: execution({ canControl: false, canContinue: false }) });
+		expect([mayStop(others, true), mayContinue(others, true)]).toEqual([false, false]);
+		const older = pipeline({ execution: execution() });
+		expect([mayStop(older, true), mayContinue(older, false)]).toEqual([true, false]);
 	});
 
 	it('an execution is activity: the card is not "empty" any more', () => {
@@ -161,7 +179,7 @@ describe('execution rules', () => {
 			expect(message(409, reason)).not.toBe(message(409, 'whatever'));
 			expect(message(409, reason)).not.toContain(reason);
 		}
-		expect(message(403)).toContain('Projekteigentümer');
+		expect(message(403)).toContain('Recht, hier Agenten zu starten');
 		expect(message(404)).toContain('nicht gefunden');
 		expect(message(0)).toContain('nicht erreichbar');
 		expect(message(401)).toBe(de['error.unauthorized']);

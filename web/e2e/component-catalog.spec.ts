@@ -367,3 +367,14 @@ test('a sign is coloured only while chosen or hovered, and a missing action is a
 	await expect(fresh.getByRole('button')).toHaveCount(2);
 	await expect(fresh.locator('[data-slot="segmented-absent"]')).toHaveCount(1);
 });
+
+test('a stacked switch goes back side by side when its labels fit again', async ({ page }) => {
+	await page.goto('/catalog');
+	const range = page.getByRole('group', { name: 'Zeitraum' }).first();
+	await expect(range).not.toHaveAttribute('data-stacked');
+	await page.setViewportSize({ width: 390, height: 800 });
+	await page.addStyleTag({ content: 'html { font-size: 200% }' });
+	await expect(range).toHaveAttribute('data-stacked', 'true');
+	await page.addStyleTag({ content: 'html { font-size: 100% !important }' });
+	await expect(range).not.toHaveAttribute('data-stacked');
+});

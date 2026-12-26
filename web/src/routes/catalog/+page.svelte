@@ -28,6 +28,7 @@
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { ImageCrop } from '#lib/components/ui/image-crop/index.js';
 	import { Message } from '#lib/components/ui/message/index.js';
+	import { RouteMark } from '#lib/components/ui/route-mark/index.js';
 	import { MenuItem } from '#lib/components/ui/menu-item/index.js';
 	import { Segmented } from '#lib/components/ui/segmented/index.js';
 	import { actionSlots, type FileAction } from '#lib/deploy.js';
@@ -711,4 +712,13 @@
 		<EmptyState title="Noch keine Aufgaben. Lege mit „Neue Aufgabe“ die erste an." />
 	{/snippet}
 	{@render block('empty-state', 'Leerer Zustand', 'Ein Satz: was fehlt und was man tut.', '<EmptyState title="Noch keine Aufgaben. …" />', empties)}
+
+	{#snippet routes()}
+		<div class="flex flex-wrap items-center gap-4 text-sm font-bold">
+			<span class="text-route-api inline-flex items-center gap-2"><RouteMark route="api" />Assistent · API</span>
+			<span class="text-route-runner inline-flex items-center gap-2"><RouteMark route="runner" />Assistent · Runner</span>
+			<span class="text-muted-foreground inline-flex items-center gap-2"><RouteMark route="api" muted />Geht gerade nicht</span>
+		</div>
+	{/snippet}
+	{@render block('route-mark', 'Antwortweg', 'API violett mit Wolke, Runner türkis mit Laptop; das Wort steht immer daneben.', '<RouteMark route="api" />', routes)}
 </main>

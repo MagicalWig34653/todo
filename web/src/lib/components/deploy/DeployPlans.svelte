@@ -52,9 +52,6 @@
 	{#if (target.healthURLs?.length ?? Number(!!target.healthURL)) === 0}
 		<p class="text-muted-foreground text-sm">{t('deploy.variant.missingHealth')}</p>
 	{/if}
-	{#if !canDeploy}
-		<p class="surface-well rounded-2xl p-3 text-sm">{t('deploy.plans.needsDeploy')}</p>
-	{/if}
 	<p role="status" aria-live="polite" class="text-success text-sm font-medium empty:hidden" data-testid="deploy-plans-status">{message}</p>
 
 	{#if status === 'loading'}

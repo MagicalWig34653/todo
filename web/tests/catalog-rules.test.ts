@@ -99,6 +99,7 @@ const REBUILT = [
 	'lib/components/ProjectPage.svelte',
 	'lib/components/ProjectSections.svelte',
 	'lib/components/ProjectChat.svelte',
+	...files('lib/components/timeline/'),
 	...files('lib/components/chat/'),
 	...files('lib/components/assistant/')
 ];
@@ -187,7 +188,7 @@ it('the test push button may wrap its label', () => {
 });
 
 it('the catalog offers every building block', () => {
-	for (const name of ['button', 'card', 'segmented', 'menu-item', 'input', 'select', 'dialog', 'dot-display', 'ticks', 'talk-key', 'empty-state', 'badge', 'status', 'legend', 'switch', 'dial', 'stat-list', 'page-header', 'avatar', 'explainer', 'dot-text', 'count-screen', 'check-toggle', 'swatch', 'radio', 'dot-glyph', 'stepper', 'toast', 'question', 'tick-slider', 'message', 'image-crop'])
+	for (const name of ['button', 'card', 'segmented', 'menu-item', 'input', 'select', 'dialog', 'dot-display', 'ticks', 'talk-key', 'empty-state', 'badge', 'status', 'legend', 'switch', 'dial', 'stat-list', 'page-header', 'avatar', 'explainer', 'dot-text', 'count-screen', 'check-toggle', 'swatch', 'radio', 'dot-glyph', 'stepper', 'toast', 'question', 'tick-slider', 'message', 'image-crop', 'route-mark'])
 		expect(existsSync(new URL(`lib/components/ui/${name}/index.ts`, src)), name).toBe(true);
 });
 

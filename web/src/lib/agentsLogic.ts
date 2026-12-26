@@ -1,4 +1,5 @@
 import type { JobState, RunnerBinding, RunnerDevice } from './api.js';
+import type { StatusState } from './components/ui/status/index.js';
 
 export const SCOPE_MAX = 4000;
 export const LABEL_MAX = 100;
@@ -10,6 +11,12 @@ export const isUuid = (v: string): boolean => UUID.test(v.trim());
 export function canStopJob(state: JobState): boolean {
 	return state === 'queued' || state === 'claimed' || state === 'running' || state === 'waiting_for_answer';
 }
+
+/** Traffic light of the catalog: green finished, yellow working or waiting for somebody, red failed, grey open. */
+export const JOB_STATUS: Record<JobState, StatusState> = {
+	queued: 'open', claimed: 'progress', running: 'progress', waiting_for_answer: 'waiting', awaiting_review: 'waiting',
+	succeeded: 'done', failed: 'late', cancelled: 'open'
+};
 
 /** Devices that accept new bindings: pairing finished and not revoked. */
 export function bindableDevices(devices: RunnerDevice[]): RunnerDevice[] {

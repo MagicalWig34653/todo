@@ -553,7 +553,6 @@
 						projectID={q.projectID}
 						assigneeID={q.assigneeID}
 						assigneeName={q.assigneeName}
-						runner={!!q.agentQuestionID}
 						onanswered={refresh}
 					/>
 				</SettleSlot>

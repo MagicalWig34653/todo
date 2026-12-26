@@ -3,7 +3,7 @@ import Vapor
 
 /// Batch 7 (docs/MCP-PARITAET.md): review history, progress notes, local runner jobs and devices.
 /// Same domain code as REST (`WorkflowService.reviews`, `AgentController.jobPage/devices`, `AgentService.release/humanTransition`).
-/// Runner execution is an owner capability (`ProjectAccess.startAgent`) and needs its own scopes `runs:read`/`runs:write`.
+/// Seeing runs follows the read role (ADR 0055); starting is a right of the project (`ProjectAccess.startAgent`, card 4F2C1AE5). Own scopes `runs:read`/`runs:write`.
 /// Pairing and new bindings stay in the PWA.
 extension MCPController {
     static let reviewStates = ["pending", "accepted", "changes_requested", "withdrawn", "all"]
@@ -20,28 +20,28 @@ extension MCPController {
                           "limit": Schema.integer("Maximum number of notes, 1 to 100 (default 50).", min: 1, max: 100)],
              required: ["taskID"]),
         Tool(name: "list_agent_jobs", scope: "runs:read",
-             description: "List local runner jobs (Claude Code on a paired Mac) of projects you own and that are in this connection's grant, newest first: state, mode, progress, task title, project name. Needs owner rights.",
+             description: "List local runner jobs (Claude Code on a paired Mac) of every project you can read in this connection's grant, newest first: state, mode, progress, task title, project name. Seeing runs needs the read role; starting needs the start right of the project, stopping is for whoever started the run and the project owner.",
              properties: ["projectID": Schema.uuid("Optional project id."),
                           "status": Schema.string("Optional job state filter.", values: AgentJobPage.states.sorted()),
                           "limit": Schema.integer("Maximum number of jobs, 1 to 100 (default 50).", min: 1, max: 100)]),
         Tool(name: "start_agent_job", scope: "runs:write",
-             description: "Release a task to a local runner through an EXISTING project binding: creates a queued job that the Mac runner picks up. Owner rights required. Without deviceID the project must have exactly one usable binding. Pairing devices and creating bindings is only possible in the PWA.",
+             description: "Release a task to a local runner through an EXISTING project binding: creates a queued job that the Mac runner picks up. Needs the start right of the project (get_project_visibility: canStartAgent; agent_start_not_allowed names who can change it). Without deviceID the project must have exactly one usable binding. Pairing devices and creating bindings is only possible in the PWA.",
              properties: ["taskID": Schema.uuid("Task id (its project must be in this connection's grant)."),
                           "deviceID": Schema.uuid("Runner device id (see list_runner_devices); required when several devices are bound to the project."),
                           "mode": Schema.string("clarify (only ask questions) or implement (default).", values: ["clarify", "implement"]),
                           "scope": Schema.string("Optional work scope for the runner, up to 4000 characters (default: the task title).", maxLength: 4000),
                           "version": Schema.integer("Optional current task version; a stale value fails with version_conflict.", min: 0),
                           "releaseID": Schema.uuid("Optional idempotency key (UUID). The same call with the same releaseID returns the existing job instead of a second one; different data under the same releaseID fails with release_id_conflict."),
-                          "origin": Schema.string("manual (default) or scheduler. scheduler is the guard (watcher on the Mac): it only works if the person allowed automatic starts in the account settings and on this card (one-time permission set in the app, never by an agent), the card is not done and not blocked; otherwise auto_start_disabled_for_account, auto_start_not_enabled, task_done or task_blocked. A start more than 5 minutes after plannedAt is audited as catch-up.", values: ["manual", "scheduler"])],
+                          "origin": Schema.string("manual (default) or scheduler. scheduler is the guard (watcher on the Mac): it only works for the project owner (auto_start_owner_only) and if the person allowed automatic starts in the account settings and on this card (one-time permission set in the app, never by an agent), the card is not done and not blocked; otherwise auto_start_disabled_for_account, auto_start_not_enabled, task_done or task_blocked. A start more than 5 minutes after plannedAt is audited as catch-up.", values: ["manual", "scheduler"])],
              required: ["taskID"]),
         Tool(name: "start_pipeline_execution", scope: "runs:write",
-             description: "Start the pipeline of one card on a paired Mac through an EXISTING project binding: the server queues one runner job per step (planner, developer, validation, tester, review, as the project switched them on) and waits for the person at the plan approval. Owner rights required, same rules as start_agent_job. Refused: execution_active, execution_id_conflict (same executionID, other data), nothing_to_run. Follow the state with get_task_pipeline (execution); stop it with stop_agent_job on execution.jobID. Continuing a paused execution is a person's decision in the app.",
+             description: "Start the pipeline of one card on a paired Mac through an EXISTING project binding: the server queues one runner job per step (planner, developer, validation, tester, review, as the project switched them on) and waits for the person at the plan approval. Needs the start right of the project, same rules as start_agent_job. Refused: execution_active, execution_id_conflict (same executionID, other data), nothing_to_run. Follow the state with get_task_pipeline (execution); stop it with stop_agent_job on execution.jobID. Continuing a paused execution is a person's decision in the app.",
              properties: ["taskID": Schema.uuid("Task id (its project must be in this connection's grant)."),
                           "bindingID": Schema.uuid("Runner binding of the task's project (see list_runner_devices)."),
                           "executionID": Schema.uuid("Optional idempotency key (UUID); the same call returns the existing execution.")],
              required: ["taskID", "bindingID"]),
         Tool(name: "stop_agent_job", scope: "runs:write",
-             description: "Stop a queued, claimed, running or waiting local runner job (state becomes cancelled; the runner confirms termination later). Owner rights required.",
+             description: "Stop a queued, claimed, running or waiting local runner job (state becomes cancelled; the runner confirms termination later). Your own job, or any job as the project owner (agent_run_not_yours).",
              properties: ["jobID": Schema.uuid("Agent job id (see list_agent_jobs).")],
              required: ["jobID"]),
         Tool(name: "list_runner_devices", scope: "runs:read",
@@ -96,7 +96,7 @@ extension MCPController {
             else { guard let raw = a["releaseID"].string, let parsed = UUID(uuidString: raw) else { throw Abort(.badRequest, reason: "invalid_release_id") }; releaseID = parsed }
             let origin = try optionalString(a, "origin") ?? "manual"
             guard let releaseOrigin = ReleaseOrigin(rawValue: origin) else { throw Abort(.badRequest, reason: "invalid_origin") }
-            _ = try await ProjectAccess(user: user, db: db).startAgent(in: task.projectID)
+            try await ProjectAccess(user: user, db: db).startAgent(in: task.projectID)
             if let version, version != task.version { throw Abort(.conflict, reason: "version_conflict") }
             // Existing bindings only: of this user's live devices, for this project.
             let binding = try await AutoStartService.usableBinding(projectID: task.projectID, deviceID: deviceID, user: user, on: db)

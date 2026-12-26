@@ -24,6 +24,9 @@ struct ProjectDTO: Content {
     var ownerType: String? = nil
     var ownerID: UUID? = nil
     var ownerName: String? = nil
+    /// Who may start agents here and whether the viewer may (card 4F2C1AE5).
+    var agentStart: AgentStartRule? = nil
+    var canStartAgent: Bool? = nil
 
     init(_ p: Project) throws {
         id = try p.requireID()
@@ -238,6 +241,8 @@ struct ProjectAccess {
             let ownerID = row?.ownerID ?? project.ownerID
             result.role = visibility.role
             result.isOwner = visibility.canTransferOwnership
+            result.agentStart = visibility.agentStart
+            result.canStartAgent = visibility.canStartAgent
             result.ownerType = ownerType
             result.ownerID = ownerID
             result.ownerName = ownerType == "team" ? teamNames[ownerID] : userNames[ownerID]
@@ -273,6 +278,8 @@ struct ProjectAccess {
         let ownerID = ownerRow?.ownerID ?? project.ownerID
         result.role = visibility.role
         result.isOwner = visibility.canTransferOwnership
+        result.agentStart = visibility.agentStart
+        result.canStartAgent = visibility.canStartAgent
         result.ownerType = ownerType
         result.ownerID = ownerID
         result.ownerName = ownerType == "team" ? try await Team.find(ownerID, on: db)?.name : try await User.find(ownerID, on: db)?.displayName

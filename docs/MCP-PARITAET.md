@@ -127,8 +127,10 @@ Neue Scopes (bestehende Verbindungen bekommen sie nicht automatisch, Zustimmungs
 
 | Tool | Scope | Klasse | Parameter / Wirkung |
 | --- | --- | --- | --- |
-| `list_project_grants` | sharing:read | A | `projectID`; Freigaben mit Namen, nur mit Rolle manage |
-| `get_project_visibility` | sharing:read | A | `projectID`, optional `userID` (dann manage nötig); wirksame Rolle, Eigentümer, Vererbung |
+| `list_project_grants` | sharing:read | A | `projectID`, optional `includeInherited`; Freigaben mit Namen, ab Rolle read ([ADR 0055](adr/0055-sichtbarkeit-ab-lesen.md)) |
+| `list_project_connections` | sharing:read | A | `projectID`; Verbindungen, die das Projekt erreichen: Name, Person, Rolle; ab Rolle read |
+| `get_project_visibility` | sharing:read | A | `projectID`, optional `userID` (dann manage nötig); wirksame Rolle, Eigentümer, Vererbung, Startrecht (`agentStart`, `canStartAgent`) |
+| `set_agent_start_right` | sharing:write | B / C | `projectID`, `agentStart` owner\|manage\|edit, optional `version`; nur Eigentümer; enger direkt, erweitern Bestätigungsanfrage; PWA: „Teilen“, Abschnitt „Agenten starten“ |
 | `set_project_grant` | sharing:write | B / C | `projectID`, `principalType` person\|team, `principalID`, `role` read\|comment\|edit\|manage; direkt nur für eigene Teams und Bekannte (Eigentümer, vorhandene Freigabe-Empfänger, Mitglieder eigener Teams) mit Rolle bis edit und wenn alle Unterprojekte im Grant liegen, sonst Bestätigungsanfrage |
 | `revoke_project_grant` | sharing:write | C | `projectID`, `grantID`, optional `version` (Projekt); immer Bestätigungsanfrage |
 | `list_teams` | teams:read | A | eigene Teams mit `isAdmin`, `founderID` |
@@ -271,7 +273,7 @@ Sechs Tools in `MCPRunTools.swift`, Tests `MCPRunToolsTests` (12). Fachpfad wie 
 | --- | --- | --- | --- |
 | `list_reviews` | tasks:read | A | `projectID?, status? (pending, accepted, changes_requested, withdrawn, all; Standard all), limit? (1-200, 50)`; ReviewDTO inkl. entschiedener, nur Projekte im Grant |
 | `list_progress_notes` | tasks:read | A | `taskID, limit? (1-100, 50)`; neueste zuerst |
-| `list_agent_jobs` | runs:read | A | `projectID?, status?, limit? (1-100)`; `{items, nextCursor}`, nur eigene Projekte im Grant |
+| `list_agent_jobs` | runs:read | A | `projectID?, status?, limit? (1-100)`; `{items, nextCursor}`, alle lesbaren Projekte im Grant (ADR 0055) |
 | `list_runner_devices` | runs:read | A | keine; eigene Geräte (label, paired, revokedAt, activeRunCount, capabilities, disabledCapabilities, lastSeenAt), Bindungen nur zu Projekten im Grant, keine Tokens/Codes |
 | `start_agent_job` | runs:write | B | `taskID, deviceID?, mode? (clarify, implement), scope?, version?, releaseID? (UUID, Idempotenz, `release_id_conflict`), origin? (manual, scheduler)`; legt über eine bestehende Bindung einen queued-Job an. `origin: scheduler` nur mit Kontoschalter und Karten-Erlaubnis (Handbuch 1.32.0) |
 | `stop_agent_job` | runs:write | A | `jobID`; Zustand wird cancelled (Slot bleibt bis zur Bestätigung des Runners belegt) |
@@ -315,7 +317,7 @@ Nur MCP; REST und PWA unverändert. Neue Parameter, gleiche Schlüssel (rückwä
 ## Verbindungen als Beteiligte, Namen, Zugriffshinweise (ADR 0028)
 
 - Keine neuen Tools oder Scopes. `get_connection` liefert zusätzlich `name` (Name der Verbindung, Standard Clientname).
-- `list_project_grants` und `get_project_visibility` bleiben unverändert; Verbindungen eines Projekts stehen nur in REST (`GET /v1/projects/{id}/connections`, `contracts/connections.yaml`) und im Teilen-Fenster der PWA. Ein additives Feld wäre eine Formänderung der Antwort (Array).
+- Verbindungen eines Projekts: REST `GET /v1/projects/{id}/connections` (`contracts/connections.yaml`), Teilen-Fenster der PWA und seit ADR 0055 `list_project_connections`.
 - Zugriff außerhalb des Grants: jedes Tool antwortet unverändert `not_found`. Nebenbei legt der Server einen Hinweis für die Person an (nur wenn sie das Projekt lesen darf; gebündelt je Verbindung und Projekt, Zähler höchstens einmal je Minute). Der Agent erfährt davon nichts; das Handbuch rät, die Person zu bitten, den Zugriff in der App zu erlauben.
 
 ## Mehrere Repository-Bindungen je Projekt (1.17.0, ADR 0029)

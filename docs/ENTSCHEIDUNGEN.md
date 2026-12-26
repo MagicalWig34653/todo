@@ -238,6 +238,36 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
   - „Weitere Ansichten“ als Liste unter „Braucht dich“, „Brain“ nur mit Verbindung (Vollmacht oder Kanalnachrichten).
 - Grund: UX-Konzept §2/§3/§7 Schritt 3; jede Funktion an genau einem Ort (Linos Kritik K4), am Handy ohne versteckte Schublade.
 
+## UX-Umbau Schritt 8: Zeitleiste lesen (25.12.2026, Karte 3FA84340)
+
+- Vorlage: `design/ux-konzept/konzept.md` §6 und die Wireframes `zeitleiste-*`. Nur Web; keine Serveränderung.
+- Technisch entschieden:
+  - Sechster Eintrag „Zeitleiste“ in der Seitenleiste (vor „Jetzt“), fünfter Reiter am Handy. Dafür sind Suchtaste und Abstand in der Handy-Leiste schmaler.
+  - Adresse `/timeline?zoom=&group=&project=|projectGroup=`; die letzte Wahl bleibt zusätzlich auf dem Gerät.
+  - „Beginn“ schreibt `startOn` (`PATCH /v1/tasks/{id}/schedule`), „Fällig“ schreibt die Planung neu (`PUT /v1/planning/tasks/{id}`, Uhrzeit in Berlin bleibt).
+  - Unter 700 px Breite Liste, darüber Diagramm; Detail ab 1280 px als Spalte, darunter als Blatt.
+- Nicht in diesem Schritt: Ziehen, Verbinden, Tastatursteuerung, Rückgängig, „Nachfolger mitschieben“ (Schritt 9); gespeicherte Ansichten samt „Nur Konflikte“ (Konzept: später eigenes Feld); Umschalter „Zeitleiste“ im Projektkopf (Schritt 5 baut den Kopf).
+- Grund: Konzept §6/§7; jede Funktion genau einmal (Projektauswahl sitzt in der Zeitleiste selbst).
+
+- Nach den CI-Bildern (25.12.2026): Die Detailspalte steht erst ab 1280 px neben dem Diagramm (bei 1024 px blieben rund 90 px Zeitachse), darunter als Blatt. Das Diagramm beginnt an einer Datumsmarke. Fünf Reiter am Handy: Leiste 12 px vom Rand, Such-Taste 48 px; unter 353 px Leiste 4 px vom Rand, Such-Taste 44 px und engere Buchstaben, damit die Namen überall bei 11 px bleiben.
+- Nach der Abnahme (25.12.2026):
+  - „Früher“/„Später“ rücken um 7, 14 oder 56 Tage (Tag, Woche, Monat), weniger als sichtbar ist; das Diagramm folgt dem neuen Zeitraum statt auf heute zurückzuspringen.
+  - Konflikt kurz („3 Tage zu spät“) in der Namensspalte, der Grund in Detail, Handy-Liste und Vorlesetext. So wird nichts abgeschnitten.
+  - Handy (hoch und quer): Maßstab, Projektwahl und Gruppierung liegen hinter „Ansicht“.
+  - Eine Karte steht unter ihrem frühesten Meilenstein, weitere als „◆ Name“. Nach Projekt gruppiert steht der Name an der Raute (Handy: unter der Überschrift).
+  - Heute-Linie am Handy dunkel, damit Rot dort nur „zu spät“ heißt.
+
+## Agenten starten als Projektrecht (25.12.2026, Karte 4F2C1AE5)
+
+- **Standard nur Eigentümer, je Projekt umstellbar** auf ab Verwalten oder ab Bearbeiten (Umsetzungskarte 7 aus C10D41E1). Bestehende Projekte ändern sich nicht.
+- **Keine Vererbung auf Unterprojekte.** Sonst bekämen Leute ein Startrecht, das der Eigentümer des Unterprojekts nie vergeben hat.
+- **Nur eigene Läufe.** Ein Lauf arbeitet auf dem Mac der Person, die ihn gestartet hat; fremde Läufe sieht und stoppt nur der Eigentümer. Fortsetzen kann nur, wer gestartet hat; das gilt auch unter mehreren Team-Admins. Mitsehen ab Lesen: ADR 0055.
+- **Automatische Starts bleiben beim Eigentümer,** weil der Wächter auf dessen Mac startet.
+- **Recht verloren heißt Lauf beendet,** auch bei gesenkter Rolle, entzogener Freigabe oder verschobenem Projekt. Abbrechen ist sicherer als weiterlaufen lassen.
+- **Über MCP braucht mehr Recht eine Bestätigung der Person,** weniger Recht wirkt direkt. Eine Verbindung soll Rechte nicht allein ausweiten.
+- **Die Einstellung liegt im Teilen-Dialog,** weil dort schon steht, wer was darf. Einen zweiten Ort gibt es nicht.
+- **Ablehnungen tragen das Feld `sentence`** neben `reason`: Satz für Menschen, Code für Programme.
+
 ## Genaues Datum auf Touch per Langdruck (04.12.2026, Karte 330C57F8)
 
 - Entscheidung: `Timestamp.svelte` ist die einzige Zeitanzeige. Auf Touch öffnet ein Langdruck (500 ms) eine Blase mit der genauen Berliner Zeit; mit Maus bleibt der Tooltip (`title`). Kurzes Tippen auf die Zeit öffnet wie bisher die Karte.
@@ -462,6 +492,7 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
 
 ## 24.12.2026: Zugriffsgrenzen für Lauf-Token, Anmeldeanfragen und Einladungen (Karte DD631E39)
 
+- Seit D091535A (25.12.) gehört `test_deploy_target` nicht mehr dazu: ein Lauf hat kein `projects:write`, und der Ziel-Test schreibt eine Probedatei.
 - Lauf-Token arbeiten am Board ihres Projekts. Werkzeuge auf Kontoebene gehören nicht dazu; die sichtbare Werkzeugliste ist in einem Test festgehalten.
 - `request_connection` über den Zugriff der anfragenden Verbindung hinaus: nur mit Warnung (Nachtrag 25.12. unten).
 - Einladungen über MCP: Neue Personen bestätigt die Person. Die Bestätigung nennt alle Projekte, die das Team erreicht; die anfragende Verbindung liest diese Namen nicht.
@@ -1162,7 +1193,7 @@ Schlägt die Buchung fehl, wird nur gewarnt (Betrag im Log), ohne Wiederholung; 
   - Jede Antwort zeigt Absender (Farbe, Name, Symbol) und Weg; nie still auf den anderen Weg wechseln.
 - Stand: nur Mockup (`design/ux-konzept/chat-absender/`), kein Produktcode. Farben, Wächter-Einordnung, API-Rechte je Konto, Voreinstellung und Geltungsbereich sind Empfehlungen im Review an C7042994 und erst mit Linos Antwort entschieden.
 - Grund: Lino will auf einen Blick sehen, wer antwortet, und den Weg selbst wählen.
-- Nachtrag 25.12. (f-194d7984): Der Bau von `152C59C9` wartet weiter auf Linos Ja zum Mockup („Gebaut wird nach deinem Ja“); eine Antwort auf Review 78B1B36B ist weder im Repository noch im Kartentext festgehalten, der Review-Stand selbst war nicht abrufbar. Frage erneut ans Brain gestellt. Das Mockup zeigt noch das Aussehen vor dem neuen Design (22./23.12.); gebaut wird mit den Bausteinen aus dem Katalog.
+- Nachtrag 25.12. (f-194d7984): Lino hat das Mockup-Review 78B1B36B am 18.12. angenommen; damit gilt „alles a“ (Auslegung des Brains). `152C59C9` ist gebaut: Wahl je Konto (`PUT /v1/assistant/route`, ohne Wahl Runner), API-Recht je Konto (anfangs nur der älteste Administrator), Projektfreigabe `assistant.projects` und Monatslimit gemeinsam mit dem Karten-Chat, Antworten über die API mit Claude Sonnet 5.6. Über die API geht vom früheren Gesprächsverlauf nur der API-Teil mit, weil eine Runner-Antwort nicht freigegebene Projekte nennen kann. Zunächst nicht übernommen: Monatsverbrauch in der Auswahl und die Sprungtasten „Limit ändern“/„Freigabe öffnen“.
 
 ## 18.12.2026: Datei-Kacheln einer Review am Handy knapper (Karte 5E6CA66C, f-9e948ef1; Lino hat die drei Vorschläge an 55D37D41 angenommen)
 
@@ -1670,7 +1701,11 @@ Die Fortschrittsstriche standen unten in „Details“ und am Handy hinter „We
 ## 25.12.2026: Papierkorb für Karten (Karte 837D3736, f-92e0f662)
 
 - Löschen ab „Bearbeiten“, 30 Tage wiederherstellbar, Agenten weiter nur mit Bestätigung. Regeln und Gründe: [ADR 0054](adr/0054-papierkorb-fuer-karten.md).
-- Offen an der Karte: Rückfragen/Reviews nach Projektrolle (4.7), Läufe ab „Lesen“ (4.3), „Wer hat Zugriff“ ab „Lesen“ (4.2/4.9), Deploy-Ziel für Verbindungen (4.9).
+
+## 25.12.2026: Mehr sehen ab „Lesen“ (Karte 837D3736, f-28a92c53)
+
+- Läufe, Pipeline und „Wer hat Zugriff“ ab „Lesen“; Rückfragen aus Läufen ab „Kommentieren“, Reviews ab „Bearbeiten“; Verbindungen sehen das Deploy-Ziel wie ihre Person, nie Passwort oder Schlüssel. Regeln und Gründe: [ADR 0055](adr/0055-sichtbarkeit-ab-lesen.md).
+- Starten und Stoppen von Läufen folgt dem Startrecht (Karte 4F2C1AE5).
 
 ## 24.12.2026: Profilbild statt Kürzel (Karte B03E21B4, f-8076294d)
 
@@ -1703,6 +1738,13 @@ Die Fortschrittsstriche standen unten in „Details“ und am Handy hinter „We
 - **Entscheidung:** Am Rechner stehen Board, Liste, Überblick (nur Projektmanagement), Chat und Deploy (nur mit Deploy-Ziel) im Umschalter, am Handy Board, Liste, Chat. Im Menü „⋯“ steht nur, was nicht im Umschalter steht. Grund: Lino 23.12. („da fehlt Überblick und Deploy … und Chat“). Ändert den Eintrag „Projektkopf ist eine Zeile“ (3B035C44): Umschalter mehr als Board und Liste. „Neue Aufgabe“ steht seit 92A55DE9 nicht mehr im Kopf.
 - **Schmales Fenster:** Die Zahl der Segmente richtet sich nach der Breite des Projektkopfs (92 px je Segment, mindestens 3); hintere fallen ins Menü, die offene Ansicht bleibt immer im Umschalter.
 - **Nichts springt:** Ob ein Projekt ein Deploy-Ziel hat, merkt sich das Gerät im Ansichtsspeicher. Beim allerersten Besuch wird der Umschalter erst gezeichnet, wenn die Ziele gelesen sind (kein zusätzlicher Aufruf vor dem ersten Inhalt, Karte 2DAB7BBE).
+
+## 25.12.2026: Deploy-Nacharbeiten (Karte D091535A, f-d39b52e5)
+
+- **Wer das ändern kann:** Der Satz nennt, wem das Projekt gehört (bei Team-Projekten die Administration des Teams), nicht fest „Lino oder Vaty“. Grund: Die Namen aus der Karte gelten nur für diese Instanz, und Karte 5FB995A1 (PR #362) legt für alle Sperren dieselbe zuständige Stelle fest. Weitere Verwaltende werden Lesenden nicht genannt.
+- **Ein Satz je Sperre:** Der gesperrte Knopf „Deploy starten“ mit dem Satz ersetzt „Zum Vergleichen brauchst du …“ und „Freigeben dürfen Personen …“. Ein Plan-Link zeigt Lesenden dieselbe Erklärung statt einer Ladekarte ohne Ende.
+- **Ziel testen (MCP):** `test_deploy_target` verlangt `projects:write`, weil der Test eine Probedatei auf dem Server schreibt.
+- **„Interne Deploy-Ziele“ entfernt** (`security.deployPrivateTargets`, `DEPLOY_PRIVATE_TARGETS`): ohne Wirkung seit 3.12. Ein noch gesetzter Wert stört den Start nicht.
 
 ## 24.12.2026: Board-Nachlese (Karte 9E99565E, f-c71c2de7)
 

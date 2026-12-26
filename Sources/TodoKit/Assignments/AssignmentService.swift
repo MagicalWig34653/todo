@@ -112,8 +112,6 @@ extension WorkflowService {
         return try await mutate(initial.taskID, role: .edit) { task, tx in
             guard let q = try await TaskQuestion.find(questionID, on: tx) else { throw Abort(.notFound) }
             guard q.state == "open" else { throw Abort(.conflict, reason: "question_not_open") }
-            // Answering a runner question follows the runner's own rights; it cannot be handed to somebody else.
-            guard q.agentQuestionID == nil else { throw Abort(.conflict, reason: "runner_item") }
             if let assignee { try await Self.requireAssignable(assignee, to: .question, projectID: task.projectID, on: tx) }
             guard q.assigneeID != assignee else { return try QuestionDTO(q) }
             q.assigneeID = assignee; q.assignedAt = assignee == nil ? nil : Date(); q.version += 1
@@ -129,7 +127,6 @@ extension WorkflowService {
         return try await mutate(initial.taskID, role: .edit) { task, tx in
             guard let r = try await TaskReview.find(reviewID, on: tx) else { throw Abort(.notFound) }
             guard r.state == "pending" else { throw Abort(.conflict, reason: "no_pending_review") }
-            guard r.agentJobID == nil else { throw Abort(.conflict, reason: "runner_item") }
             // A connection never lifts a binding somebody else relies on (it holds no brain mandate for that): it redirects
             // or clears a named review only on its own request.
             if actor.type == .integration, r.reviewerID != nil, r.reviewerID != assignee, !r.isOwnRequest(of: actor.type, actor.id) {

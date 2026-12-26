@@ -1,5 +1,5 @@
 <script lang="ts" generics="T extends string">
-	import type { Snippet } from 'svelte';
+	import { flushSync, type Snippet } from 'svelte';
 	import { t } from '#lib/i18n/index.js';
 	import { DotGlyph, type GlyphName } from '#lib/components/ui/dot-glyph/index.js';
 	import { cn } from '#lib/utils.js';
@@ -48,34 +48,37 @@
 	/** Stacked: the labels do not fit side by side (large text), so every segment gets its own row instead of being cut off. */
 	let stacked = $state(false);
 	let root = $state<HTMLElement>();
+	// A segment that is added later (a tab that arrives with the data) has to be measured too.
+	const count = $derived(options.length);
 	$effect(() => {
-		if (!root || signs) return;
+		if (!root || signs || !count) return;
 		const node = root;
+		// Always judged from the side-by-side layout: a stacked control shrinks its surroundings and would never unstack.
+		// Each label against its own segment, so that rounding does not add up over the segments.
 		const measure = () => {
-			const widest = Math.max(0, ...[...node.querySelectorAll<HTMLElement>('[data-label]')].map((label) => label.scrollWidth));
-			// The padding of a segment is what the label cannot use; 10 px for the well, 1 px for rounding.
-			const button = node.querySelector('button');
-			const style = button && getComputedStyle(button);
-			const padding = style ? parseFloat(style.paddingLeft) + parseFloat(style.paddingRight) : 0;
-			// With `wrap` two keys share a row where the container is narrower than 30rem (the same limit as the styles).
-			const narrow = wrap && (node.parentElement?.clientWidth ?? 0) < 30 * parseFloat(getComputedStyle(document.documentElement).fontSize);
-			const columns = narrow ? 2 : options.length;
-			stacked = widest > 0 && node.clientWidth > 0 && columns * (widest + padding) + 10 > node.clientWidth + 1;
+			stacked = false;
+			flushSync();
+			stacked = [...node.querySelectorAll<HTMLElement>('[data-label]')].some((label) => {
+				const segment = label.closest('button')!;
+				const style = getComputedStyle(segment);
+				// Unrounded widths: rounded ones hide an overflow of a pixel, which already cuts the word.
+				const room = segment.getBoundingClientRect().width - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+				return segment.clientWidth > 0 && label.getBoundingClientRect().width > room + 0.5;
+			});
 		};
-		const observer = new ResizeObserver(measure);
+		// One frame later: changing sizes inside the observer's own callback raises its loop error.
+		let frame = 0;
+		const observer = new ResizeObserver(() => {
+			cancelAnimationFrame(frame);
+			frame = requestAnimationFrame(measure);
+		});
 		observer.observe(node);
+		// The stacked control only grows with its surroundings, never by itself.
+		if (node.parentElement) observer.observe(node.parentElement);
 		node.querySelectorAll('[data-label]').forEach((label) => observer.observe(label));
-		// A stacked control can hold its container narrow (shrink-wrapped head), so a wider window would not reach the
-		// observer: try side by side again, the observer measures the result.
-		let width = window.innerWidth;
-		const widened = () => {
-			if (window.innerWidth > width) stacked = false;
-			width = window.innerWidth;
-		};
-		window.addEventListener('resize', widened);
 		return () => {
+			cancelAnimationFrame(frame);
 			observer.disconnect();
-			window.removeEventListener('resize', widened);
 		};
 	});
 

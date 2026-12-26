@@ -167,7 +167,7 @@ const largeTextProblems = () =>
 		const seen = (e: Element) => e.getBoundingClientRect().width > 1 && getComputedStyle(e).visibility !== 'hidden';
 		const cut = [...document.querySelectorAll('[data-slot=segmented] button, [role=tab]')]
 			.filter((b) => seen(b) && b.scrollWidth > b.clientWidth + 1)
-			.map((b) => b.textContent!.trim());
+			.map((b) => `${b.textContent!.trim()} (${b.scrollWidth} in ${b.clientWidth}, label ${b.querySelector('[data-label]')?.getBoundingClientRect().width.toFixed(1)}, stacked ${!!b.closest('[data-stacked]')})`);
 		// The raised key behind the chosen segment holds the whole word.
 		const loose = [...document.querySelectorAll('[data-slot=segmented]')].filter(seen).flatMap((well) => {
 			const thumb = well.querySelector('.slide-thumb')?.getBoundingClientRect();
