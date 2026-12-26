@@ -217,7 +217,8 @@
 
 {#snippet body(id: WidgetID)}
 	{#if id === 'utilization'}
-		{#if !numbers && centerFailed}{@render failed(loadCenter)}{/if}
+		{@const seatsFailed = seats.failed && !seats.data && !seats.loading}
+		{#if (!numbers && centerFailed) || seatsFailed}{@render failed(() => Promise.all([loadCenter(), seats.load()]))}{/if}
 		<!-- Both rows stand from the start, only their values arrive: nothing below them moves (card 673E095E). -->
 		{@const agentsPending = !numbers && !centerFailed}
 		{@const seatsPending = !seatUse && seats.loading}
@@ -226,12 +227,12 @@
 			<dl class="text-sm">
 				{#if numbers}{@render statRow(t('dash.util.agents'), center?.summary.activeAgents ?? 0)}
 				{:else if agentsPending}<div class="flex justify-between gap-3 border-b border-dotted py-2"><dt class="text-muted-foreground">{t('dash.util.agents')}</dt><dd class="flex h-5 items-center">{@render pendingValue(0)}</dd></div>{/if}
-				<div class="flex justify-between gap-3 py-2">
+				{#if !seatsFailed}<div class="flex justify-between gap-3 py-2">
 					<dt class="text-muted-foreground">{t('dash.util.seats')}</dt>
 					{#if seatUse}<dd class="font-mono font-medium">{t('dash.util.seatsValue', { running: seatUse.running, total: seatUse.running + seatUse.free + seatUse.blocked + (seatUse.assigned ?? 0) })}</dd>
 					{:else if seatsPending}<dd class="flex h-5 items-center">{@render pendingValue(1)}</dd>
 					{:else}<dd class="text-muted-foreground">{t('dash.util.seatsNone')}</dd>{/if}
-				</div>
+				</div>{/if}
 			</dl>
 		</div>
 		<SystemStatusBar />
