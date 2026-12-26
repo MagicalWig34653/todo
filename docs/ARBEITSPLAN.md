@@ -158,8 +158,9 @@ Künftige Python-E2E-Skripte und ihre Shell-Starter verwenden `scripts/e2e_lib.p
 
 - [x] Server/PWA-Grundbau (PR #359) zusammengeführt
 - [x] PR #387 (Verbrauch, Limit-Datum, Sprungtasten, über API fragen) zusammengeführt
-- [ ] PR #395 (restliche Zustände, Grund am Feld): CI grün, zusammenführen; E2E auf `main` mit dem neuen Image (Verbrauchszeile)
-- [ ] `todo-apple` PR #197: CI grün, zusammenführen (kein TestFlight in diesem Auftrag)
+- [x] PR #395 (restliche Zustände, Grund am Feld) zusammengeführt
+- [ ] E2E `assistant-route` auf `main` mit einem Image ab `2ac9e797c` (Verbrauchszeile im Browserbild noch offen; das Image wartete auf grüne CI, `deploy-folders.spec.ts` lief dort in ein `page.reload`-Zeitlimit)
+- [ ] `todo-apple` PR #197 (`db3e0ef`, bereit zur Prüfung): TodoCore- und Mac-Tests grün; die zwei iPhone-Übersichtsläufe, `Agent office` und `Runner/test` standen am 26.12. 12:35 seit über zwei Stunden in der Warteschlange. Sobald grün: zusammenführen (kein TestFlight in diesem Auftrag)
 - [ ] Nächster Schritt danach: Ergebnis mit Bildern an die Karte
 
 ## Checkpoint 18.12.2026: Mockup Absender und Umschalter (`C7042994`, `152C59C9`, f-6d969fbc)
