@@ -499,7 +499,8 @@ def run(layout, system):
     agent = Agent(layout, system)
     stop = threading.Event()
     signal.signal(signal.SIGTERM, lambda *_: stop.set())
-    # Leftovers of a run that did not end cleanly.
+    # Leftovers of a run that did not end cleanly; a lowered limit comes again with the next heartbeat.
+    system.run(["systemctl", "revert", SLICE], check=False)
     system.run(["systemctl", "stop", "todolino-job-*"], check=False)
     for folder in layout.jobs.glob("*"):
         shutil.rmtree(folder, ignore_errors=True)
@@ -651,6 +652,9 @@ def _still_there(system, kind, value):
 
 def take_back(layout, system, manifest):
     """Deletes what the manifest lists, newest first. Returns (counted, left)."""
+    # Limits lowered by Todolino live in drop-ins under /run, outside the files listed here.
+    if any(item == ["file", str(layout.slice)] for item in manifest.items):
+        system.run(["systemctl", "revert", SLICE], check=False)
     holds_manifest = {str(layout.state), *map(str, layout.state.parents)}
     last, first = [], []
     for item in reversed(manifest.items):

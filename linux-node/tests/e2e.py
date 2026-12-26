@@ -41,7 +41,8 @@ def snapshot():
     return {"listeners": listeners(), "users": sorted(u.pw_name for u in pwd.getpwall()),
             "loops": out("losetup", "-a").count("todolino"),
             "units": out("systemctl", "list-units", "--all", "--no-legend", "--plain", "todolino*").split(),
-            "files": [p for p in CREATED if os.path.exists(p)]}
+            "files": [p for p in CREATED if os.path.exists(p)],
+            "overrides": [str(p) for p in Path("/run/systemd").glob("*/todolino*")]}
 
 
 def check(condition, text):
@@ -153,6 +154,7 @@ def main():
         if before[name] != after[name]:
             print(f"        {name} before {before[name]}\n        {name} after  {after[name]}")
     check(not after["files"] and not after["units"] and not after["loops"], "no file, unit or loop device left")
+    check(not after["overrides"], f"no unit settings left under /run {after['overrides']}")
     check("todolino-job" not in after["users"] and not SLICE.exists(), "no user and no control group left")
     check(after["listeners"] == before["listeners"], "same listening sockets as before")
     check("todolino" not in out("findmnt", "-n", "-o", "TARGET"), "no mount left")

@@ -3,6 +3,7 @@ import datetime
 import io
 import json
 import os
+import shutil
 import sys
 import tempfile
 import unittest
@@ -48,7 +49,14 @@ class FakeSystem(node.System):
             self.units.add(argv[-1])
         elif argv[:3] == ["systemctl", "disable", "--now"]:
             self.units.discard(argv[-1])
+        elif argv[:3] == ["systemctl", "set-property", "--runtime"]:
+            self._override(argv[3]).mkdir(parents=True, exist_ok=True)
+        elif argv[:2] == ["systemctl", "revert"]:
+            shutil.rmtree(self.root / "run", ignore_errors=True)
         return 0
+
+    def _override(self, unit):
+        return self.root / "run/systemd/system.control" / f"{unit}.d"
 
     def has_user(self, name):
         return name in self.users
@@ -382,6 +390,13 @@ class RemovalTests(Case):
         self.assertNotIn("Restlos entfernt", shown)
         self.assertTrue(self.layout.manifest.exists(), "a second run needs the list")
         self.system.fail_on = None
+        self.assertEqual(self.remove()[0], [])
+        self.assertEqual(self.files(), [])
+
+    def test_a_limit_lowered_by_todolino_leaves_nothing_behind(self):
+        self.pair()
+        self.server.state.heartbeat_answer = {"limits": {"cpu": 10}}
+        node.Agent(self.layout, self.system).tick()
         self.assertEqual(self.remove()[0], [])
         self.assertEqual(self.files(), [])
 
