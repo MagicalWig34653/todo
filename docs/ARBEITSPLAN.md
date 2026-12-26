@@ -359,7 +359,7 @@ Künftige Python-E2E-Skripte und ihre Shell-Starter verwenden `scripts/e2e_lib.p
 - **Nächster Schritt:** PR nach main, CI, Merge. `SettingsRuntime` auf `APNsSender.configured` umstellen, sobald `k5/sync-baum-aufraeumen` (dieselbe Datei) gemergt ist.
 
 ## Checkpoint 05.12.2026 (30): Plätze-Lagebild Runde 5 (`42EBA1D0`, f-4db85d4a)
-- Stand: Branch `plaetze-lagebild-5`, A1 umgesetzt (STATUS Nachtrag 30), Vaty-Bilder an der Karte.
+- Stand: Branch `plaetze-lagebild-5`, A1 umgesetzt (STATUS Nachtrag 30), Bilder fürs Teammitglied an der Karte.
 - Nächstes: PR, Merge, Fertigmeldung, Abnahme R5. Kein Deploy.
 
 ## Checkpoint 05.12.2026 (29): Plätze-Lagebild Runde 4 (`42EBA1D0`, f-4db85d4a)
@@ -517,7 +517,7 @@ Künftige Python-E2E-Skripte und ihre Shell-Starter verwenden `scripts/e2e_lib.p
 ## Checkpoint 03.12.2026 (10): Plätze für Team-Mitglieder (`EF38C247`)
 
 - Stand: gebaut (ADR 0049, `seats.yaml` 1.1.0, Server-Filter, PWA, Tests); Details in STATUS 03.12. (10). Kein Deploy.
-- Nächster Schritt: Bildsichtung/Review durch Lino (Bild aus Vatys Sicht); danach zweite Stufe „Zugriff anfragen“ (Baustein aus Konzept Kapitel 5) und Karten 2/3 des Berechtigungskonzepts.
+- Nächster Schritt: Bildsichtung/Review durch Lino (Bild aus Sicht des Teammitglieds); danach zweite Stufe „Zugriff anfragen“ (Baustein aus Konzept Kapitel 5) und Karten 2/3 des Berechtigungskonzepts.
 
 ## Checkpoint 04.12.2026: Seitenleiste, Nachforderung R5 (`24F7DABC`, f-0354720d)
 
@@ -577,7 +577,7 @@ stellt die acht Fragen und das Review an Karte `8085EBED`, Lino antwortet. Danac
 Rolle „Bearbeiten“. Dateien enden auf `-r3`. Fünf offene Fragen in `design/ux-konzept/chat/kartentexte.md`. Wartet auf: Brain
 stellt Fragen und Review an Karte `8085EBED`, Lino antwortet. Danach Schritt 10a laut `design/ux-konzept/konzept.md` §7.
 
-**Fassung 4:** „keine weiteren Nutzer“ eingearbeitet (Assistent nur Lino und Vaty), Schreibrolle im Projekt-Chat als Auslegung
+**Fassung 4:** „keine weiteren Nutzer“ eingearbeitet (Assistent nur Lino und ein Teammitglied), Schreibrolle im Projekt-Chat als Auslegung
 mit Frage; sieben fertige Rückfragen in `design/ux-konzept/chat/kartentexte.md`. Wartet auf Brain (Fragen stellen) und Lino.
 
 **Fassung 5 (04.12.2026):** Lino hat alle sieben Rückfragen beantwortet; Antworten als entschieden in `konzept.md` §10.0 und in
@@ -1111,7 +1111,7 @@ Gebaut: MCP-Prompts (setup_project, sync_project, session_start), Tabellen proje
 
 ## Checkpoint 31.10.2026 (Projekt-Onboarding Etappe 2: Claude-Code-Plugin)
 
-Gebaut: `.claude-plugin/marketplace.json` (Marketplace `todolino`) und `claude-plugin/` (Plugin `todolino` 1.0.0): `.mcp.json` (HTTP, URL aus `userConfig.server_url`, Standard https://todo.linolaske.de/mcp), Skills `todolino`, `setup`, `sync`, Hooks SessionStart/PostToolUse(git commit)/Stop als POSIX-sh-Skripte (kein Netz, fail-open, Stop blockiert höchstens einmal je Sitzung, `stop_hook_active` und `TODOLINO_HOOKS_OFF` beachtet), Vorlage `templates/claude-md-section.md`. Geprüft: `claude plugin validate` (Plugin und Marketplace), Installation aus dem lokalen Repo in temporärem `CLAUDE_CONFIG_DIR` (Skills 3, Hooks 3, MCP-Server `plugin:todolino:todolino` meldet "Needs authentication" gegen den echten Server), `claude-plugin/tests/test-hooks.sh` (22 Prüfungen). Nicht geprüft: Hooks im laufenden Claude-Code-Lauf (Login nötig), interaktiver OAuth-Flow der CLI.
+Gebaut: `.claude-plugin/marketplace.json` (Marketplace `todolino`) und `claude-plugin/` (Plugin `todolino` 1.0.0): `.mcp.json` (HTTP, URL aus `userConfig.server_url`, Standardwert im Plugin), Skills `todolino`, `setup`, `sync`, Hooks SessionStart/PostToolUse(git commit)/Stop als POSIX-sh-Skripte (kein Netz, fail-open, Stop blockiert höchstens einmal je Sitzung, `stop_hook_active` und `TODOLINO_HOOKS_OFF` beachtet), Vorlage `templates/claude-md-section.md`. Geprüft: `claude plugin validate` (Plugin und Marketplace), Installation aus dem lokalen Repo in temporärem `CLAUDE_CONFIG_DIR` (Skills 3, Hooks 3, MCP-Server `plugin:todolino:todolino` meldet "Needs authentication" gegen den echten Server), `claude-plugin/tests/test-hooks.sh` (22 Prüfungen). Nicht geprüft: Hooks im laufenden Claude-Code-Lauf (Login nötig), interaktiver OAuth-Flow der CLI.
 
 ## Sync-Aufbewahrung, Kontolöschung, Cleanup-Scheduler (31.10.2026, ADR 0019)
 - [x] `SYNC_RETENTION_DAYS` (90): Tombstones/ersetzte Upserts/Mutationsergebnisse; Boden in `sync_counter`; 410 `cursor_expired`; Vertrag sync.yaml 1.3.0

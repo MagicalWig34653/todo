@@ -8,7 +8,7 @@ Das Plugin liegt in diesem Repository (`claude-plugin/`, Marketplace `.claude-pl
 
 1. Marketplace hinzufügen (Claude Code, einmal pro Rechner/Konto): `/plugin marketplace add MagicalWig34653/todo`
 2. Plugin installieren: `/plugin install todolino@todolino` (Scope „user“ = global für alle Projekte).
-3. Beim Aktivieren fragt Claude Code nach der Server-Adresse (`server_url`). Standard: `https://todo.linolaske.de/mcp`. Für eine andere Instanz die MCP-URL eintragen (`/plugin configure todolino@todolino`).
+3. Beim Aktivieren fragt Claude Code nach der Server-Adresse (`server_url`). Der Standardwert steht im Plugin (Beispiel unten: `https://todo.example.com/mcp`). Für eine andere Instanz die MCP-URL eintragen (`/plugin configure todolino@todolino`).
 4. Anmelden: in Claude Code `/mcp`, den Server `todolino` wählen und im Browser anmelden (OAuth, Passkey). Auf der Zustimmungsseite die Rechte bestätigen. Für das Anlegen neuer Projekte durch den Agenten braucht die Verbindung den Scope `projects:write`; bereits freigegebene Projekte werden gewählt, neue Projekte werden der Verbindung automatisch hinzugefügt.
 5. In einem Projektverzeichnis sagen: „Richte das Projekt in Todolino ein“. Das Skill `todolino:setup` (oder `/todolino:setup`) liest README, AGENTS.md/CLAUDE.md, docs/, Plandateien und Git-Log, legt das Projekt per MCP an (oder findet das vorhandene über die Git-Remote), importiert Features, Aufgaben, Unteraufgaben und Kriterien idempotent, schreibt `.todolino.json` und einen kurzen Abschnitt in CLAUDE.md und ruft `record_sync` auf.
 
@@ -21,7 +21,7 @@ Wirkung danach:
 
 ## Weg B: ohne Plugin
 
-1. MCP global hinzufügen: `claude mcp add --transport http --scope user todolino https://todo.linolaske.de/mcp` (Syntax laut Claude-Code-Doku; Optionen vor dem Servernamen).
+1. MCP global hinzufügen: `claude mcp add --transport http --scope user todolino https://todo.example.com/mcp` (Syntax laut Claude-Code-Doku; Optionen vor dem Servernamen).
 2. Anmelden: in Claude Code `/mcp` → `todolino` → im Browser anmelden (alternativ in der Shell `claude mcp login todolino`).
 3. Die Prompts des Servers erscheinen als Slash-Befehle `/mcp__todolino__setup_project`, `/mcp__todolino__sync_project`, `/mcp__todolino__session_start` (Namensschema für selbst hinzugefügte Server; für den Plugin-Server lautet der Servername `plugin:todolino:todolino`, die genaue Schreibweise der Prompt-Befehle ist **nicht belegt** (Annahme: `/mcp__plugin_todolino_todolino__setup_project`); das Plugin bringt deshalb eigene Skills mit).
 4. Textbaustein für die globale `~/.claude/CLAUDE.md`:

@@ -23,7 +23,7 @@ info:
     gemeldeten Sofort-Platz entscheidet das Brain) oder "moveFirst". Das Brain liest Wünsche in get_seats (queue[].wish, wishedAt); ein Wunsch
     endet, sobald der Eintrag nicht mehr als folge gemeldet wird. Mitglieder sehen queue gefiltert (Platz, Art, Prio, Frist; Projekt und Karte
     nur bei Leserecht, aus der Datenbank) und checking als Zahl; nie Grund, Modell, Konto, Marken, Wunsch oder Eintrags-ID.
-    1.3.0 (Karten 42EBA1D0 "Lagebild" und 382D5679 "wartet auf Lino/Vaty", additiv): je Platz activity (was der Auftrag gerade tut,
+    1.3.0 (Karten 42EBA1D0 "Lagebild" und 382D5679 "wartet auf Lino/Teammitglied", additiv): je Platz activity (was der Auftrag gerade tut,
     ein Satz), verdict (Urteil der Platzbewertung: working arbeitet, waiting wartet berechtigt auf text, stuck hängt seit since, idle
     wartet grundlos) und waitingFor (wartet auf eine Person: Frage, Review, Deploy-Freigabe, Löschbestätigung, Kartenchat); im Kopf
     idleWithWork (freie Plätze trotz bereiter Karten, mit Grund des Brain); je Prüf-Eintrag reviewer (wer prüft, since = seit wann);
@@ -262,8 +262,8 @@ components:
         konto: {type: integer, minimum: 0, maximum: 1000, nullable: true}
         tags: {type: array, maxItems: 4, items: {type: string, maxLength: 40}}
         rank: {type: integer, minimum: 0, maximum: 10000, nullable: true, description: 'Reihenfolge des Brain (klein = früher).'}
-        priority: {type: integer, minimum: 1, maximum: 3, nullable: true, description: '1 = Vorrang (z. B. Kubus).'}
-        priorityLabel: {type: string, maxLength: 40, nullable: true, description: 'Name des Vorrangs, z. B. Kubus.'}
+        priority: {type: integer, minimum: 1, maximum: 3, nullable: true, description: '1 = Vorrang (z. B. Kunde A).'}
+        priorityLabel: {type: string, maxLength: 40, nullable: true, description: 'Name des Vorrangs, z. B. Kunde A.'}
         model: {type: string, maxLength: 60, nullable: true, description: 'Geplantes Modell, z. B. Sonnet 5.5.'}
         reviewer: {type: string, maxLength: 60, nullable: true, description: '1.3.0, bei pruefung: wer prüft (since = seit wann).'}
         station: {$ref: '#/components/schemas/PipelineStation'}
@@ -332,7 +332,7 @@ components:
           type: array
           maxItems: 4
           items: {type: string, maxLength: 40}
-          description: 'Kurze Marken, z. B. "Kubus-Vorrang".'
+          description: 'Kurze Marken, z. B. "Kunde-A-Vorrang".'
         activity: {type: string, maxLength: 160, nullable: true, description: '1.3.0: was der Auftrag gerade tut, ein Satz.'}
         history:
           type: array

@@ -9,14 +9,14 @@ Ziel: Todolino einmal global in Claude Code hinzufügen, danach in einem Projekt
 /plugin install todolino@todolino
 ```
 
-Beim Aktivieren fragt Claude Code nach der Server-Adresse (Standard `https://todo.linolaske.de/mcp`; für eine eigene Instanz deren MCP-URL eintragen). Danach in Claude Code `/mcp`, den Server `todolino` wählen und im Browser anmelden (OAuth, Passkey). Für das Anlegen neuer Projekte braucht die Verbindung den Scope `projects:write`.
+Beim Aktivieren fragt Claude Code nach der Server-Adresse (vorausgefüllt ist der Standardwert des Plugins; für eine eigene Instanz deren MCP-URL eintragen). Danach in Claude Code `/mcp`, den Server `todolino` wählen und im Browser anmelden (OAuth, Passkey). Für das Anlegen neuer Projekte braucht die Verbindung den Scope `projects:write`.
 
 Im Projektverzeichnis genügt: „Richte das Projekt in Todolino ein“. Das Skill `todolino:setup` liest README, AGENTS.md/CLAUDE.md, docs/, Plandateien und Git-Log, legt das Projekt an (oder findet es über die Git-Remote), importiert Features, Aufgaben, Unteraufgaben und Kriterien idempotent und schreibt `.todolino.json` sowie einen kurzen Abschnitt in CLAUDE.md.
 
 ## Ohne Plugin: globaler MCP-Server
 
 ```sh
-claude mcp add --transport http --scope user todolino https://todo.linolaske.de/mcp
+claude mcp add --transport http --scope user todolino https://todo.example.com/mcp
 ```
 
 Dann in Claude Code `/mcp` und anmelden. Die Prompts des Servers erscheinen als Slash-Befehle (`/mcp__todolino__setup_project`, `sync_project`, `session_start`). Ohne Plugin gibt es keine Hooks; die Pflicht beruht dann auf einem Textbaustein in der globalen CLAUDE.md (Vorlage in der Anleitung).
