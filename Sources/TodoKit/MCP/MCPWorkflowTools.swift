@@ -117,7 +117,7 @@ extension MCPController {
                           "options": Schema.stringArray("Optional answer options (up to 20, each up to 500 characters). If present the answer must be one of them.", maxItems: 20),
                           "blocking": Schema.boolean("True (default) if you cannot continue this task without the answer."),
                           "agentName": agentNameField, "assigneeID": assigneeField,
-                          "alarm": Schema.boolean("Security alarm only (something may have been broken into): shown as alarm, and a critical alert on the phone of the person this connection belongs to, if they switched that on. Never for ordinary questions."),
+                          "alarm": Schema.boolean("Security alarm only (something may have been broken into): shown as alarm, and its push is time-sensitive (gets through a Focus) for the person this connection belongs to. Never for ordinary questions."),
                           "idempotencyKey": Schema.string("Optional retry key; the same key with the same prompt returns the existing question.", maxLength: 200)],
              required: ["taskID", "prompt"]),
         Tool(name: "list_open_questions", scope: "tasks:read",

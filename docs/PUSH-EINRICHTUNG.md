@@ -128,6 +128,6 @@ Bei Verdacht auf Kompromittierung: Schlüssel sofort im Portal widerrufen (Push 
 - **Mehrere Replikate:** Nur eine Replika sendet gleichzeitig (Lease in der Datenbank). Doppelte Auslöser werden pro Konto durch einen Schlüssel verhindert; zusätzlich nutzt der Versand `apns-collapse-id`, sodass Apple seltene Wiederholungen zusammenfasst.
 - **Nicht enthalten:** Web-Push für die PWA, Ruhezeiten (iOS-Fokus-Modi übernehmen das), Push für Zuweisungen (das Datenmodell kennt keine Zuweisung; die Kategorie `assignments` ist vorbereitet, löst aber noch nichts aus).
 
-## Kritische Meldungen (Sicherheitsalarme)
+## Sicherheitsalarme (zeitkritisch)
 
-Braucht eine Genehmigung von Apple: `docs/APPLE-CRITICAL-ALERTS.md`.
+Eine Frage mit `alarm: true` aus einer eigenen Verbindung geht mit `interruption-level: time-sensitive` raus: Sie kommt trotz Fokus an, ein stumm geschaltetes iPhone bleibt stumm. Die App braucht dafür nur das Entitlement `com.apple.developer.usernotifications.time-sensitive`, keinen Antrag bei Apple. Alle anderen Mitteilungen tragen kein `interruption-level`.

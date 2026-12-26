@@ -71,13 +71,10 @@
 - Überblick und Deploy: Aufbau nur beim ersten Anzeigen und beim Zeitraumwechsel; Regel in `docs/entscheidungen.md`. `dial` und `DotMeter` haben keine Aufbau-Animation.
 - Nachweis: `web/tests/dot-display-replay.test.ts` (gegen den alten Stand 4/4 rot), Browsertest in `web/e2e/dashboard.spec.ts`.
 
-## 25.12.2026: Sicherheitsalarme als Alarm, kritische Meldung vorbereitet (Karte `6B3F41C9`, f-d2cc4590; Branch `brain/critical-alerts-6b3f41c9`, PR #372; kein Deploy)
+## 26.12.2026: Sicherheitsalarme als Alarm und zeitkritisch (Karte `6B3F41C9`, f-9f44d66b; Branch `brain/critical-alerts-6b3f41c9`, PR #372; kein Deploy)
 
-- Gebaut: `ask_question` mit `alarm` (REST, MCP, Handbuch 1.109.0), rote Kennzeichnung „Sicherheitsalarm“ in der PWA, Push als kritische Meldung nur an eingeschaltete Geräte und nur aus eigener Verbindung (`docs/ENTSCHEIDUNGEN.md`). App-Teil im Apple-Repo (gleicher Branch), Schalter `TODO_CRITICAL_ALERTS` steht auf aus. Apple-Antrag: `docs/APPLE-CRITICAL-ALERTS.md`.
-- Nach der Abnahme (25.12. abends): Kennzeichen auch im Karten-Chat, in „Jetzt“ (session-status 1.8.0) und in der iPhone-App; Web 2624 Tests grün, iOS nur Typprüfung. Offen: CI, Swift-Bau des Backends, Bilder, Job `alarm-web-e2e` entfernen. Folgeschritt nach Server-Update: `"alarm": True` in `tools/intrusion_watch.py` (orchestrator).
-- Geprüft: vitest 2598 grün (neuer Test zuerst rot), svelte-check 0 Fehler. **Nicht geprüft:** Swift-Code noch nie gebaut (`SecurityAlarmTests`), Browser-Spec `security-alarm`, iOS-Build und Bilder (kein freier Test-Platz am Mac, GitHub-Warteschlange mehrere Stunden).
-- Nächster Schritt: CI von PR #372 abwarten und Rotes beheben; Bilder aus dem Artefakt `alarm-pictures` ansehen; den vorläufigen CI-Job `alarm-web-e2e` entfernen; dann Merge nach den Regeln für sichtbare Änderungen.
-- Zustellung der Test-Mitteilung vom 25.12. 10:00: nicht belegbar (kein Zugriff aufs Versandprotokoll). Gesichert ist nur: Die Person sah die Frage zuerst in Todolino. Prüfen: Todolino → Einstellungen → Mitteilungen → Test-Knopf.
+- Gebaut: `ask_question` mit `alarm` (REST, MCP, Handbuch 1.112.0), Kennzeichen „Sicherheitsalarm“ in der PWA (Liste, Karte, Karten-Chat, „Jetzt“) und in der App, Push mit `interruption-level: time-sensitive` nur aus eigener Verbindung. Kritische Meldungen (Schalter, Gerätefeld, Apple-Anleitung) sind entfernt.
+- Folgeschritt nach Server-Update: `"alarm": True` in `tools/intrusion_watch.py` (orchestrator, Karte `39CAE039`).
 
 ## 24.12.2026: Karten-Detail, Frage zuerst (Karte `0E2FB95E`, f-be3cdcf8, PR #329; nur PWA, kein Deploy, kein TestFlight)
 

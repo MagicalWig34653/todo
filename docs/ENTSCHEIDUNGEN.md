@@ -634,13 +634,12 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
 - Grund: Linos sieben Antworten vom 4.12. (Konzept §10.0). Eine Rechteprüfung auf dem Server, keine zweite in der PWA.
 - Offen: „Rolle ‚Bearbeiten‘/‚Kommentieren‘ anfragen“ fehlt; es gibt noch keinen Anfrageweg für Rollen im Server (nur der Hinweistext steht da).
 
-## Sicherheitsalarme: Kennzeichen an der Frage, kritische Meldung nur für eigene Verbindungen (25.12.2026, Karte 6B3F41C9)
+## Sicherheitsalarme: Kennzeichen an der Frage, zeitkritisch nur für eigene Verbindungen (26.12.2026, Karte 6B3F41C9)
 
-- Entscheidung: Ein Alarm ist eine normale Rückfrage mit `alarm: true` (kein zweiter Meldungsweg). Sie steht rot als „Sicherheitsalarm“ in der Oberfläche, die Mitteilung trägt das Wort im Titel.
-- Als kritische Meldung (klingelt bei Stumm und Fokus) geht sie nur an Geräte, auf denen die Person es eingeschaltet hat, und nur, wenn die fragende Verbindung dieser Person gehört. Die normalen Mitteilungs-Einstellungen (Kategorie, Projektwahl, Empfängerkreis) gelten weiter.
-- Grund: Sonst könnte der Agent eines anderen Projektmitglieds nachts durch die Stummschaltung klingeln; dieselbe Grenze wie bei Anrufen (`start_call` nur für das eigene Konto).
-- Apple: Die Berechtigung `critical-alerts` ist im App-Repo hinter einem Schalter (`TODO_CRITICAL_ALERTS`, Standard aus); ohne Apples Genehmigung kein TestFlight-Build damit, und ohne sie zeigt die App keinen Schalter.
-- Offen: Die Überwachung (Orchestrator, `intrusion_watch.py`) setzt `alarm: true` erst, wenn der Server diese Version hat; ein älterer Server lehnt das unbekannte Feld ab (`invalid_arguments`), der Alarm ginge verloren.
+- Entscheidung: Ein Alarm ist eine normale Rückfrage mit `alarm: true` (kein zweiter Meldungsweg). Sie steht rot als „Sicherheitsalarm“ in PWA und App, die Mitteilung trägt das Wort im Titel.
+- Zustellung zeitkritisch wie bei ShowerNow (`interruption-level: time-sensitive`, normaler Ton, Entitlement in der App), keine kritischen Meldungen. Grund: Lino, 25.12.: „Es reicht wenn die Mitteilungen wie bei Showers, kritisch gemacht werden. Es muss kein Alarm sein“. Damit entfallen Apple-Antrag, eigener Schalter und Build-Schalter (ersetzt die Fassung vom 25.12.).
+- Zeitkritisch nur, wenn die fragende Verbindung dem Empfänger gehört. Grund: Sonst könnte der Agent eines anderen Projektmitglieds den Fokus durchbrechen (selbe Grenze wie bei Anrufen). Die normalen Mitteilungs-Einstellungen gelten weiter.
+- Offen: Die Überwachung (`intrusion_watch.py`) setzt `alarm: true` erst nach dem Server-Update (Karte `39CAE039`).
 
 ## Rollenanfragen: Push an die Verwaltung (07.12.2026, Karte F62DE324, Frage F7C6CC0F)
 

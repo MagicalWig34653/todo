@@ -35,7 +35,6 @@ struct PushService: Sendable {
         let created = existing == nil
         device.userID = userID; device.platform = body.platform; device.token = token; device.tokenHash = digest
         device.environment = env; device.bundleID = bundle; device.appVersion = version; device.locale = locale
-        device.criticalAlerts = body.criticalAlerts ?? false
         device.lastSeenAt = now; device.revokedAt = nil
         do { try await device.save(on: db) } catch {
             // Concurrent first registration of the same token: the unique hash made the second insert fail.

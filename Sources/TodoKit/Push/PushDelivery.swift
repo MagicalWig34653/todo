@@ -16,15 +16,12 @@ struct PushMessage: Equatable, Sendable {
     var ttl: TimeInterval
     /// Path in the PWA for exactly this entry (no host); only deploys have one so far.
     var url: String? = nil
-    /// Rings through mute and Focus (Apple's critical alerts).
-    var critical = false
+    /// Gets through a Focus (`interruption-level: time-sensitive`); a muted phone stays silent. Security alarms only.
+    var timeSensitive = false
 
     func payload() throws -> Data {
         var aps: [String: Any] = ["alert": ["title": title, "body": body], "sound": "default", "mutable-content": 1, "category": category]
-        if critical {
-            aps["sound"] = ["critical": 1, "name": "default", "volume": 1.0] as [String: Any]
-            aps["interruption-level"] = "critical"
-        }
+        if timeSensitive { aps["interruption-level"] = "time-sensitive" }
         if let badge { aps["badge"] = badge }
         if let threadID { aps["thread-id"] = threadID }
         // Deep-link fields for the app (userInfo): identifiers only.
@@ -44,7 +41,7 @@ enum PushContent {
     /// Text for the notification. Without `showContent` it is generic: task titles and prompts reach Apple's
     /// servers and the lock screen only when the account opted in (ADR 0021).
     static func message(for event: PushEvent, category: String, task: TodoTask, detail: String?, showContent: Bool,
-                        locale: String?, badge: Int?, alarm: Bool = false, critical: Bool = false) -> PushMessage {
+                        locale: String?, badge: Int?, alarm: Bool = false, timeSensitive: Bool = false) -> PushMessage {
         let de = isGerman(locale)
         let title: String, body: String, cat: String, priority: Int, ttl: TimeInterval
         let name = task.title.shortened(80, singleLine: true)
@@ -88,7 +85,7 @@ enum PushContent {
         let shownTitle = alarm ? (showContent ? "\(alarmWord): \(name)" : alarmWord) : title
         return PushMessage(title: shownTitle, body: body.isEmpty ? shownTitle : body, kind: event.kind, taskID: event.taskID,
                            projectID: event.projectID, subjectID: event.subjectID, badge: badge,
-                           threadID: thread, category: cat, priority: priority, ttl: ttl, critical: critical)
+                           threadID: thread, category: cat, priority: priority, ttl: ttl, timeSensitive: timeSensitive)
     }
 
     static func testMessage(locale: String?) -> PushMessage {
@@ -177,9 +174,9 @@ struct PushDelivery: Sendable {
         }
     }
 
-    /// Whether the event is a security alarm, and whether it may ring through mute: only a question asked by a
-    /// connection of the recipient, so nobody else's agent can wake a person (same rule as calls).
-    private func alarmMark(for event: PushEvent, recipient: UUID) async throws -> (marked: Bool, mayRing: Bool) {
+    /// Whether the event is a security alarm, and whether it is time-sensitive: only a question asked by a
+    /// connection of the recipient, so nobody else's agent can break through a Focus (same rule as calls).
+    private func alarmMark(for event: PushEvent, recipient: UUID) async throws -> (marked: Bool, timeSensitive: Bool) {
         guard event.kind == "question", let id = event.subjectID, let q = try await TaskQuestion.find(id, on: db), q.alarm == true
         else { return (false, false) }
         guard q.askedByType == .integration else { return (true, false) }
@@ -460,7 +457,7 @@ struct PushDelivery: Sendable {
         return try await fanOut(row, to: devices) { device in
             return PushContent.message(for: event, category: row.category, task: task, detail: detail,
                                               showContent: prefs.showContent, locale: device.locale, badge: badge,
-                                              alarm: mark.marked, critical: mark.mayRing && device.criticalAlerts == true)
+                                              alarm: mark.marked, timeSensitive: mark.timeSensitive)
         }
     }
 }

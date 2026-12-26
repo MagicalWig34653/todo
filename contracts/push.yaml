@@ -5,7 +5,7 @@ info:
   description: 'ADR 0021, Betrieb: docs/PUSH-EINRICHTUNG.md. Geräte-Registrierung und Einstellungen je Konto; Sitzung oder Bearer nötig,
     jedes Konto sieht und ändert nur seine eigenen Geräte. Geräte-Tokens werden nie ausgegeben und nie geloggt. Registrierung ist auch
     möglich, wenn der Server Push noch nicht aktiviert hat (APNS_ENABLED=false); bei aktiviertem Push muss bundleId zu APNS_TOPIC passen.
-    Seit 1.8.0 (Karte 6B3F41C9, additiv): Geraete-Registrierung nimmt criticalAlerts; eine Frage mit alarm=true traegt den Titel Sicherheitsalarm und geht an Geraete mit criticalAlerts=true als aps.sound {critical:1,name:default,volume:1.0} mit interruption-level critical, aber nur, wenn die fragende Verbindung dem Empfaenger gehoert.
+    Seit 1.8.0 (Karte 6B3F41C9, additiv): eine Frage mit alarm=true traegt den Titel Sicherheitsalarm und geht mit aps.interruption-level time-sensitive, aber nur, wenn die fragende Verbindung dem Empfaenger gehoert. Alles andere bleibt ohne interruption-level.
     Zustellung: serverseitiger Worker (Outbox), Kategorien reminders, agent_questions, agent_reviews, comments, assignments (nur beim
     Zuweisen einer Karte).
     Seit 1.6.0 (Chat 10b, additiv): Kategorie assistant mit kind assistant, aps.category TODO_ASSISTANT, ohne taskID und projectID
@@ -112,7 +112,6 @@ components:
         bundleId: {type: string, description: 'apns-topic, z. B. de.linolaske.todo'}
         appVersion: {type: string, maxLength: 40}
         locale: {type: string, maxLength: 35, description: 'z. B. de-DE; de* ergibt deutsche Texte, sonst englische'}
-        criticalAlerts: {type: boolean, description: 'true nur, wenn die Person es in der App eingeschaltet und iOS kritische Meldungen erlaubt hat. Fehlt es, gilt false.'}
     PushDevice:
       type: object
       required: [id, platform, environment, bundleId, lastSeenAt]
@@ -125,7 +124,6 @@ components:
         locale: {type: [string, 'null']}
         createdAt: {type: [string, 'null'], format: date-time}
         lastSeenAt: {type: string, format: date-time}
-        criticalAlerts: {type: boolean}
     PushTestResult:
       type: object
       required: [devices, sent]

@@ -78,6 +78,21 @@ test('board: the card with the alarm says so', async () => {
 	});
 });
 
+test('card chat: the question in the chat of the card says so', async () => {
+	await pictures('card-chat', `/project/${projectID}/chat`, async () => {
+		await page.getByTestId('chat-thread').filter({ hasText: 'Sicherheitsalarme: Mac und Server' }).click();
+		await expect(page.getByTestId('chat-question').filter({ hasText: ALARM })).toContainText('Sicherheitsalarm');
+	});
+});
+
+test('now: the waiting alarm says so, the ordinary question does not', async () => {
+	await pictures('now', '/now', async () => {
+		const items = page.getByTestId('now-waiting-item');
+		await expect(items.filter({ hasText: ALARM }).first()).toContainText('Sicherheitsalarm');
+		await expect(items.filter({ hasText: ORDINARY }).first()).not.toContainText('Sicherheitsalarm');
+	});
+});
+
 test('answering the alarm works like any question', async () => {
 	await page.setViewportSize(SIZES.desktop);
 	await page.goto(`/project/${projectID}?card=task:${alarmTaskID}`);

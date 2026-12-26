@@ -3,8 +3,8 @@ import Fluent
 import XCTVapor
 @testable import TodoKit
 
-/// Security alarms (card 6B3F41C9): an agent marks a question as an alarm over MCP, and a phone that opted in gets it
-/// as a critical alert, but only from a connection of the person who is being rung.
+/// Security alarms (card 6B3F41C9): an agent marks a question as an alarm over MCP, and the phone gets it
+/// as a time-sensitive push, but only from a connection of the person who is being notified.
 final class SecurityAlarmTests: XCTestCase {
     private struct World {
         let f: OAuthFixture
@@ -45,13 +45,11 @@ final class SecurityAlarmTests: XCTestCase {
         await f.test.shutdown()
     }
 
-    private func register(_ w: World, _ session: String, token: String, critical: Bool?) async throws {
-        var body: [String: Any] = ["token": String(repeating: token, count: 32), "platform": "ios", "bundleId": "de.linolaske.todo",
+    private func register(_ w: World, _ session: String, token: String) async throws {
+        let body: [String: Any] = ["token": String(repeating: token, count: 32), "platform": "ios", "bundleId": "de.linolaske.todo",
                                    "environment": "sandbox", "locale": "de-DE"]
-        if let critical { body["criticalAlerts"] = critical }
         let r = try await w.f.test.json(.POST, "/v1/push/devices", body, token: session)
         XCTAssertTrue([.ok, .created].contains(r.status), "\(r.status) \(r.body ?? [:])")
-        XCTAssertEqual(r.body?["criticalAlerts"] as? Bool, critical ?? false)
     }
 
     private func mcp(_ w: World, _ name: String, _ args: [String: Any]) async throws -> [String: Any] {
@@ -91,56 +89,41 @@ final class SecurityAlarmTests: XCTestCase {
         }
     }
 
-    func testOwnAlarmIsCriticalOnlyOnOptedInPhones() async throws {
+    func testOwnAlarmIsTimeSensitive() async throws {
         try await with { w in
-            try await register(w, w.me.session, token: "aa", critical: true)
-            try await register(w, w.me.session, token: "bb", critical: nil)
+            try await register(w, w.me.session, token: "aa")
             _ = try await mcp(w, "ask_question", ["taskID": w.task, "prompt": "New sign-in. Was that you?", "alarm": true,
                                                   "assigneeID": w.me.id.uuidString])
             let pushes = try await sent(w)
-            let critical = aps(pushes["aa"]), normal = aps(pushes["bb"])
-            XCTAssertEqual(critical["interruption-level"] as? String, "critical")
-            let sound = critical["sound"] as? [String: Any]
-            XCTAssertEqual(sound?["critical"] as? Int, 1)
-            XCTAssertEqual(sound?["name"] as? String, "default")
-            XCTAssertEqual(normal["sound"] as? String, "default")
-            XCTAssertNil(normal["interruption-level"])
+            XCTAssertEqual(aps(pushes["aa"])["interruption-level"] as? String, "time-sensitive")
+            XCTAssertEqual(aps(pushes["aa"])["sound"] as? String, "default")
             XCTAssertEqual(title(pushes["aa"]), "Sicherheitsalarm")
-            XCTAssertEqual(title(pushes["bb"]), "Sicherheitsalarm")
         }
     }
 
-    func testOrdinaryQuestionsStayOrdinaryOnOptedInPhones() async throws {
+    func testOrdinaryQuestionsAndReviewsStayOrdinary() async throws {
         try await with { w in
-            try await register(w, w.me.session, token: "aa", critical: true)
+            try await register(w, w.me.session, token: "aa")
             _ = try await mcp(w, "ask_question", ["taskID": w.task, "prompt": "Which colour?", "assigneeID": w.me.id.uuidString])
-            let pushes = try await sent(w)
+            var pushes = try await sent(w)
             XCTAssertEqual(aps(pushes["aa"])["sound"] as? String, "default")
             XCTAssertNil(aps(pushes["aa"])["interruption-level"])
             XCTAssertEqual(title(pushes["aa"]), "Rückfrage vom Agenten")
+            _ = try await mcp(w, "request_review", ["taskID": w.task, "summary": "Please look at it", "assigneeID": w.me.id.uuidString])
+            pushes = try await sent(w)
+            XCTAssertNotNil(pushes["aa"])
+            XCTAssertNil(aps(pushes["aa"])["interruption-level"])
         }
     }
 
-    func testAnotherPersonsAgentCannotRingThroughMute() async throws {
+    func testAnotherPersonsAgentCannotBreakThroughFocus() async throws {
         try await with { w in
-            try await register(w, w.other.session, token: "cc", critical: true)
+            try await register(w, w.other.session, token: "cc")
             _ = try await mcp(w, "ask_question", ["taskID": w.task, "prompt": "Alarm for you", "alarm": true,
                                                   "assigneeID": w.other.id.uuidString])
             let pushes = try await sent(w)
             XCTAssertEqual(title(pushes["cc"]), "Sicherheitsalarm")
-            XCTAssertEqual(aps(pushes["cc"])["sound"] as? String, "default")
             XCTAssertNil(aps(pushes["cc"])["interruption-level"])
-        }
-    }
-
-    /// Switching the toggle off in the app registers again with `false`.
-    func testOptOutEndsCriticalDelivery() async throws {
-        try await with { w in
-            try await register(w, w.me.session, token: "aa", critical: true)
-            try await register(w, w.me.session, token: "aa", critical: false)
-            _ = try await mcp(w, "ask_question", ["taskID": w.task, "prompt": "New sign-in?", "alarm": true, "assigneeID": w.me.id.uuidString])
-            let pushes = try await sent(w)
-            XCTAssertNil(aps(pushes["aa"])["interruption-level"])
         }
     }
 }
