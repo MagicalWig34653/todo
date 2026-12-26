@@ -361,6 +361,7 @@ enum PlanningOperations {
         let project = try await access.project(projectID)
         if let expectedVersion, project.version != expectedVersion { throw Abort(.conflict, reason: "version_conflict") }
         try await access.requireDeletion(project)
+        try await AgentHistory.removeForDeletion(ofProjects: Project.subtree(of: projectID, on: db), on: db)
         try await project.delete(on: db)
     }
 

@@ -15,6 +15,11 @@
 - Zusammengeführt: PR #397 und #401. Voller E2E-Lauf auf `main` grün: 51945663765 (`b8243b45f`, 214/214), später auch 51961881347 (`f8c9d4e84`, 214/214).
 - Spätere volle Läufe mit neueren Änderungen anderer Karten waren teils wieder rot (u. a. 51975645032: `review-undo`, `square-keys`); nicht Teil dieses Auftrags.
 
+## 26.12.2026: Projekt mit Rechner-Vorgeschichte löschen (Karte `E4213909`, f-4de87dd3; Branch `brain/project-delete-e4213909-1226`; kein Deploy, kein Release)
+
+- Projektlöschen entfernt Aufträge, Läufe und Runner-Bindungen des Teilbaums (`Agents/AgentHistory.swift`, auch vom Papierkorb genutzt); offener Auftrag: 409 `project_has_open_agent_job` mit Klartext in der PWA.
+- Lokal: `ProjectDeletionAgentHistoryTests` rot (15 Fehler, FK) dann grün, mit `TrashTests`, `PlanningTests`, `AgentBindingRevokeTests` 16/16; vitest 2758/2758; E2E `project-delete-runner` 2/2.
+
 ## 26.12.2026: Leere Kacheln der Startseite ohne grauen Kasten (Karte `20955E30`, f-a6225a2f; Branch `brain/start-empty-tiles-20955e30-1226`; nur PWA, kein Deploy, kein TestFlight)
 
 - Linos Wahl „Ohne Kasten“ (26.12.): „Für dich“ und „Ablauf“ zeigen leer nur den Satz; Hinweis in „Auslastung“ kürzer („Rechner unter Agenten koppeln.“).

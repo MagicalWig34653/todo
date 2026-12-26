@@ -491,6 +491,7 @@ paths:
         - Planning
       description: Cascades to subprojects and tasks. No expected version is checked. No body is read;
         cookie authentication still requires Content-Type application/json.
+        Runner history (jobs, runs, bindings) of the deleted projects and their cards is removed with them.
       responses:
         '204':
           description: No content
@@ -504,6 +505,12 @@ paths:
           $ref: '#/components/responses/UnsupportedMediaType'
         '404':
           $ref: '#/components/responses/NotFound'
+        '409':
+          description: 'project_has_open_agent_job: a runner job in the project or a subproject is still open (nothing is deleted); subtree_ownership_required.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '500':
           $ref: '#/components/responses/InternalError'
   /v1/tasks:

@@ -91,6 +91,7 @@ export const de = {
 	'projects.moveTo': 'Verschieben nach',
 	'projects.root': 'Oberste Ebene',
 	'projects.deleteConfirm': 'Projekt „{name}“ mit allen Unterprojekten und Aufgaben löschen?',
+	'projects.deleteAgentWork': 'Noch nicht gelöscht: In diesem Projekt oder einem Unterprojekt ist noch ein Auftrag für einen Rechner offen. Brich ihn unter Einstellungen › Agenten-Zugriff › Agenten & Runner bei „Aufträge“ ab, dann kannst du das Projekt löschen.',
 	'projects.collapse': 'Zuklappen',
 	'projects.expand': 'Aufklappen',
 
