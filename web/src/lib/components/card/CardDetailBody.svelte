@@ -151,7 +151,8 @@
 	}
 	/** Primitive on purpose: the card is read once per card, not once per new object for the same one. */
 	const cardKey = $derived(`${card.type}:${card.id}`);
-	$effect(() => {
+	// Before the DOM is drawn: a card seen before must not show the placeholder for a frame first.
+	$effect.pre(() => {
 		void cardKey;
 		data = untrack(() => seenView<LoadedCard>(cardKeyOf(card))) ?? null;
 		kept = untrack(() => data) !== null;

@@ -133,6 +133,9 @@ test('pictures of the four pages', async () => {
 
 // Lino, 23.12. 10:27 (card EFFE3B3A): square switch, roomy bottom bar, no bar at the top of the phone.
 test('phone: no top bar, assistant, new task and account sit in the bottom bar and nothing is squeezed', async () => {
+	// A phone draws its scrollbar over the page. Headless Linux Chromium reserves 15 px for it, which no phone does.
+	const cdp = await page.context().newCDPSession(page);
+	await cdp.send('Emulation.setScrollbarsHidden', { hidden: true });
 	await page.goto('/tasks');
 	for (const width of [390, 360, 320]) {
 		await page.setViewportSize({ width, height: 844 });

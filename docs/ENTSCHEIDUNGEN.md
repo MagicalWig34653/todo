@@ -1807,6 +1807,12 @@ Die Fortschrittsstriche standen unten in „Details“ und am Handy hinter „We
 - **Wer nur lesen darf, sieht im Projektkopf keine Zahl wartender Fragen.** Grund: Abnahme f-c71c2de7, das Board zeigt diese Frage nur, wenn man antworten darf.
 - **Ein Board ohne eine einzige Aufgabe zeigt „Erste Aufgabe anlegen“** in der ersten Spalte. Grund: die Eingabezeile erscheint sonst erst beim Überfahren und fehlt am Handy.
 
+## Browser-Tests auf `main` wieder grün (26.12.2026, Karte 7A066404)
+
+- Eine schon gesehene Karte und ihr Planungsblock stehen vor dem ersten Zeichnen da (`$effect.pre`, Planung aus `viewCache`); die Systemmeldung in „Start“ wird mit den Hauptseiten vorgeladen. Grund: Beides ließ kurz einen Platzhalter aufblitzen (`nav-denksekunde`, `speed`).
+- Der Handy-Test der unteren Leiste (`lists-design`) blendet den Rollbalken aus. Grund: Headless-Linux reserviert dafür 15 px, ein Handy legt ihn über die Seite; an der Oberfläche ändert sich nichts.
+- Tests wählen das Label-Feld als Auswahlfeld (`combobox`), weil Taste und Feld seit dem 25.12. denselben Namen „Label hinzufügen“ tragen.
+
 ## Neue Startseite auf GitHub Pages (26.12.2026, Karte F911E714)
 
 - **Entscheidung:** Die Startseite ist die von Lino am 26.12. freigegebene Seite (`docs-site/home.html`, Schriften und Bild unter `docs-site/assets/`). Die Doku-Seiten bleiben und bekommen dasselbe Aussehen (Geist, Grau, Orange, Punkte-Logo). `docs-site/check.mjs` prüft beides vor dem Veröffentlichen in Chromium, Firefox und WebKit.
