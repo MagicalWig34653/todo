@@ -1,0 +1,297 @@
+import Fluent
+import XCTVapor
+@testable import TodoKit
+
+/// Compute devices (card 6C6FC1E0, contracts/devices.yaml and device-node.yaml): one-time code, project choice, jobs,
+/// pause, emergency stop and removal. The device side is played with plain requests.
+final class ComputeDeviceTests: XCTestCase {
+    private static let commit = String(repeating: "a", count: 40)
+    private static var limits: [String: Any] { ["cpu": 50, "ram": 50, "disk": 100, "when": "always"] }
+
+    private struct Fixture {
+        let f: OAuthFixture
+        var test: TestApp { f.test }
+        var projectID: String { f.project.id!.uuidString }
+        func call(_ method: HTTPMethod, _ path: String, _ body: [String: Any]? = nil, status: HTTPStatus = .ok,
+                  file: StaticString = #filePath, line: UInt = #line) async throws -> [String: Any] {
+            let r = try await test.json(method, path, body, token: f.session)
+            XCTAssertEqual(r.status, status, String(describing: r.body), file: file, line: line)
+            return r.body ?? [:]
+        }
+        func node(_ path: String, _ body: [String: Any], _ token: String) async throws -> (status: HTTPStatus, body: [String: Any]) {
+            let r = try await test.json(.POST, path, body, token: token)
+            return (r.status, r.body ?? [:])
+        }
+        /// Adds a device and redeems its code, like the program on the device does.
+        func device(projects: [[String: Any]] = []) async throws -> (id: String, token: String) {
+            let added = try await call(.POST, "/v1/devices", ["limits": limits, "projects": projects])
+            let code = try XCTUnwrap(added["code"] as? String)
+            let paired = try await test.json(.POST, "/v1/runner/pair", ["code": code])
+            XCTAssertEqual(paired.status, .ok, String(describing: paired.body))
+            return (try XCTUnwrap(added["deviceID"] as? String), try XCTUnwrap(paired.body?["token"] as? String))
+        }
+        func beat(_ token: String, running: [String] = []) async throws -> (status: HTTPStatus, body: [String: Any]) {
+            try await node("/v1/node/heartbeat", ["version": "0.1.0", "limits": limits, "chosen": limits, "recipes": ["python-unittest"],
+                                                  "runningJobIDs": running, "diskUsedBytes": 1, "cores": 4, "memoryGB": 8], token)
+        }
+        func claim(_ token: String) async throws -> (status: HTTPStatus, body: [String: Any]) {
+            try await node("/v1/node/jobs/claim", ["recipes": ["python-unittest"]], token)
+        }
+        /// Claims the self check and reports it as passed, so that later claims see real jobs.
+        func passSelfCheck(_ token: String) async throws {
+            let job = try await claim(token)
+            XCTAssertEqual(job.body["kind"] as? String, "selfcheck", String(describing: job.body))
+            let done = try await node("/v1/node/jobs/\(job.body["id"] as? String ?? "")/result", ["outcome": "passed", "output": "ok"], token)
+            XCTAssertEqual(done.status, .noContent)
+        }
+        func queueTest() async throws -> [String: Any] {
+            try await call(.POST, "/v1/devices/jobs", ["projectID": projectID, "recipe": "python-unittest", "commit": commit])
+        }
+        func deviceEntry(_ id: String) async throws -> [String: Any] {
+            let list = try await call(.GET, "/v1/devices")
+            return try XCTUnwrap((list["devices"] as? [[String: Any]])?.first { $0["id"] as? String == id }, "no device \(id)")
+        }
+    }
+
+    private func fixture(admin: Bool = true, _ run: (Fixture) async throws -> Void) async throws {
+        let f = try await OAuthFixture.make()
+        do {
+            f.user.isAdmin = admin
+            try await f.user.save(on: f.test.app.db)
+            try await ProjectRepositoryBinding(projectID: f.project.id!, ownerID: f.user.id!, repoKey: "github.com/example/public",
+                                               staleAfterDays: 7).save(on: f.test.app.db)
+            try await run(Fixture(f: f))
+        } catch { await f.test.shutdown(); throw error }
+        await f.test.shutdown()
+    }
+
+    private var choice: (String) -> [[String: Any]] { { [["projectID": $0, "tests": true, "builds": false]] } }
+
+    func testOnlyAdministratorsSeeAndAddDevices() async throws {
+        try await fixture(admin: false) { x in
+            _ = try await x.call(.GET, "/v1/devices", status: .forbidden)
+            _ = try await x.call(.POST, "/v1/devices", ["limits": Self.limits], status: .forbidden)
+        }
+    }
+
+    func testCodeWorksOnceForTenMinutesAndYieldsNoRunner() async throws {
+        try await fixture { x in
+            let added = try await x.call(.POST, "/v1/devices", ["limits": Self.limits, "name": "Build box"])
+            let code = try XCTUnwrap(added["code"] as? String)
+            XCTAssertEqual(added["command"] as? String,
+                           "curl -fsS \(x.test.settings.relyingPartyOrigin)/node | sh -s -- \(code) --cpu 50 --ram 50 --disk 100 --when always")
+            let paired = try await x.test.json(.POST, "/v1/runner/pair", ["code": code])
+            XCTAssertEqual(paired.status, .ok)
+            let token = try XCTUnwrap(paired.body?["token"] as? String)
+            let again = try await x.test.json(.POST, "/v1/runner/pair", ["code": code])
+            XCTAssertEqual(again.status, .unauthorized)
+            // Not a runner: the Mac routes refuse this token, and it shows up in no account's runner list.
+            let runner = try await x.test.json(.GET, "/v1/runner/bindings", token: token)
+            XCTAssertEqual(runner.status, .unauthorized)
+            let runners = try await x.test.json(.GET, "/v1/agents/devices", token: x.f.session)
+            XCTAssertEqual(runners.list?.count, 0)
+
+            let late = try await x.call(.POST, "/v1/devices", ["limits": Self.limits])
+            for device in try await ComputeDevice.query(on: x.test.app.db).all() where device.tokenHash == nil {
+                device.codeExpiresAt = Date().addingTimeInterval(-1)
+                try await device.save(on: x.test.app.db)
+            }
+            let expired = try await x.test.json(.POST, "/v1/runner/pair", ["code": try XCTUnwrap(late["code"] as? String)])
+            XCTAssertEqual(expired.status, .unauthorized)
+        }
+    }
+
+    func testJobsRunOnlyForAllowedProjects() async throws {
+        try await fixture { x in
+            let d = try await x.device()
+            _ = try await x.beat(d.token)
+            try await x.passSelfCheck(d.token)
+            _ = try await x.queueTest()
+            let off = try await x.claim(d.token)
+            XCTAssertEqual(off.status, .noContent, "new projects are off")
+            _ = try await x.call(.PUT, "/v1/devices/\(d.id)/projects", ["projects": choice(x.projectID)])
+            let job = try await x.claim(d.token)
+            XCTAssertEqual(job.status, .ok)
+            XCTAssertEqual(Set(job.body.keys), ["id", "kind", "recipe", "cloneURL", "commit", "directory"])
+            XCTAssertEqual(job.body["cloneURL"] as? String, "https://github.com/example/public.git")
+            let id = try XCTUnwrap(job.body["id"] as? String)
+            // Taking the project away ends the running job with the next heartbeat.
+            _ = try await x.call(.PUT, "/v1/devices/\(d.id)/projects", ["projects": [["projectID": x.projectID, "tests": false]]])
+            let beat = try await x.beat(d.token, running: [id])
+            XCTAssertEqual(beat.body["cancelJobIDs"] as? [String], [id])
+        }
+    }
+
+    func testResultIsStoredOnceWithoutSecrets() async throws {
+        try await fixture { x in
+            let d = try await x.device(projects: choice(x.projectID))
+            try await x.passSelfCheck(d.token)
+            _ = try await x.queueTest()
+            let job = try await x.claim(d.token)
+            let path = "/v1/node/jobs/\(try XCTUnwrap(job.body["id"] as? String))/result"
+            let secret = "ghp_" + String(repeating: "A1b2", count: 9)
+            let body: [String: Any] = ["outcome": "failed", "output": String(repeating: "x", count: 70_000) + "\ntoken \(secret)\n", "exitCode": 1]
+            let first = try await x.node(path, body, d.token)
+            XCTAssertEqual(first.status, .noContent)
+            let again = try await x.node(path, body, d.token)
+            XCTAssertEqual(again.status, .noContent)
+            let detail = try await x.call(.GET, "/v1/devices/\(d.id)")
+            let stored = try XCTUnwrap((detail["jobs"] as? [[String: Any]])?.first { $0["kind"] as? String == "test" })
+            let output = try XCTUnwrap(stored["output"] as? String)
+            XCTAssertFalse(output.contains(secret))
+            XCTAssertLessThanOrEqual(output.utf8.count, 66_000)
+            XCTAssertEqual(stored["outcome"] as? String, "failed")
+            let foreign = try await x.device()
+            let other = try await x.node(path, body, foreign.token)
+            XCTAssertEqual(other.status, .conflict)
+        }
+    }
+
+    func testPauseStopAllAndRequeue() async throws {
+        try await fixture { x in
+            let d = try await x.device(projects: choice(x.projectID))
+            try await x.passSelfCheck(d.token)
+            _ = try await x.queueTest()
+            _ = try await x.call(.PUT, "/v1/devices/\(d.id)", ["paused": true])
+            let paused = try await x.claim(d.token)
+            XCTAssertEqual(paused.status, .noContent)
+            let beat = try await x.beat(d.token)
+            XCTAssertEqual(beat.body["paused"] as? Bool, true)
+            _ = try await x.call(.PUT, "/v1/devices/\(d.id)", ["paused": false])
+            let job = try await x.claim(d.token)
+            let id = try XCTUnwrap(job.body["id"] as? String)
+
+            _ = try await x.call(.POST, "/v1/devices/stop", [:])
+            let stop = try await x.beat(d.token, running: [id])
+            XCTAssertEqual(stop.body["command"] as? String, "stopJobs")
+            XCTAssertEqual(stop.body["paused"] as? Bool, true)
+            let back = try await x.node("/v1/node/jobs/\(id)/result", ["outcome": "requeued", "output": ""], d.token)
+            XCTAssertEqual(back.status, .noContent)
+            _ = try await x.call(.PUT, "/v1/devices/\(d.id)", ["paused": false])
+            let again = try await x.claim(d.token)
+            XCTAssertEqual(again.body["id"] as? String, id)
+        }
+    }
+
+    func testALostLeaseGoesToAnotherDevice() async throws {
+        try await fixture { x in
+            let first = try await x.device(projects: choice(x.projectID))
+            try await x.passSelfCheck(first.token)
+            _ = try await x.queueTest()
+            let job = try await x.claim(first.token)
+            let second = try await x.device(projects: choice(x.projectID))
+            try await x.passSelfCheck(second.token)
+            let busy = try await x.claim(second.token)
+            XCTAssertEqual(busy.status, .noContent)
+            for row in try await ComputeJob.query(on: x.test.app.db).filter(\.$state == "running").all() {
+                row.leaseUntil = Date().addingTimeInterval(-1)
+                try await row.save(on: x.test.app.db)
+            }
+            let taken = try await x.claim(second.token)
+            XCTAssertEqual(taken.body["id"] as? String, job.body["id"] as? String)
+        }
+    }
+
+    func testRemovalLetsTheJobFinishThenCounts() async throws {
+        try await fixture { x in
+            let d = try await x.device(projects: choice(x.projectID))
+            _ = try await x.beat(d.token)
+            try await x.passSelfCheck(d.token)
+            _ = try await x.queueTest()
+            let job = try await x.claim(d.token)
+            let id = try XCTUnwrap(job.body["id"] as? String)
+            _ = try await x.call(.DELETE, "/v1/devices/\(d.id)?running=finish")
+            let waiting = try await x.beat(d.token, running: [id])
+            XCTAssertNil(waiting.body["command"])
+            XCTAssertEqual(waiting.body["paused"] as? Bool, true)
+            _ = try await x.node("/v1/node/jobs/\(id)/result", ["outcome": "passed", "output": "ok"], d.token)
+            let remove = try await x.beat(d.token)
+            XCTAssertEqual(remove.body["command"] as? String, "remove")
+            let removed = try await x.node("/v1/node/removed", ["counted": 7, "left": [String]()], d.token)
+            XCTAssertEqual(removed.status, .noContent)
+            let after = try await x.beat(d.token)
+            XCTAssertEqual(after.status, .unauthorized)
+            let entry = try await x.deviceEntry(d.id)
+            XCTAssertEqual(entry["state"] as? String, "removed")
+            XCTAssertEqual(entry["removedCounted"] as? Int, 7)
+            let gone = try await x.call(.DELETE, "/v1/devices/\(d.id)")
+            XCTAssertEqual((gone["devices"] as? [Any])?.count, 0)
+        }
+    }
+
+    func testASilentDeviceLosesAccessAtOnce() async throws {
+        try await fixture { x in
+            let d = try await x.device(projects: choice(x.projectID))
+            try await x.passSelfCheck(d.token)
+            _ = try await x.queueTest()
+            _ = try await x.claim(d.token)
+            // Never sent a heartbeat: it counts as switched off.
+            _ = try await x.call(.DELETE, "/v1/devices/\(d.id)?running=finish")
+            let beat = try await x.beat(d.token)
+            XCTAssertEqual(beat.status, .unauthorized)
+            let entry = try await x.deviceEntry(d.id)
+            XCTAssertEqual(entry["state"] as? String, "revoked")
+            let jobs = try await ComputeJob.query(on: x.test.app.db).filter(\.$state == "queued").count()
+            XCTAssertEqual(jobs, 1)
+        }
+    }
+
+    func testNewProjectsAreOffUntilSwitchedOn() async throws {
+        try await fixture { x in
+            let d = try await x.device()
+            func allowed() async throws -> [String] {
+                let detail = try await x.call(.GET, "/v1/devices/\(d.id)")
+                return (detail["projects"] as? [[String: Any]] ?? []).filter { $0["tests"] as? Bool == true }.compactMap { $0["name"] as? String }
+            }
+            let first = Project(ownerID: x.f.user.id!, parentID: nil, name: "First new")
+            try await first.save(on: x.test.app.db)
+            let none = try await allowed()
+            XCTAssertEqual(none, [])
+            _ = try await x.call(.PUT, "/v1/devices/\(d.id)/projects", ["newTests": true])
+            try await Task.sleep(nanoseconds: 1_100_000_000)
+            try await Project(ownerID: x.f.user.id!, parentID: nil, name: "Second new").save(on: x.test.app.db)
+            let added = try await allowed()
+            XCTAssertEqual(added, ["Second new"])
+            _ = try await x.call(.PUT, "/v1/devices/\(d.id)/projects", ["newTests": false])
+            let kept = try await allowed()
+            XCTAssertEqual(kept, ["Second new"], "switching off keeps what was already allowed")
+        }
+    }
+
+    func testInstallerCarriesTheServerAddress() async throws {
+        try await fixture { x in
+            let file = TestTemp.path("install-node.sh")
+            try "run --server '__TODOLINO_SERVER__'\n".write(toFile: file, atomically: true, encoding: .utf8)
+            var settings = x.test.app.settings
+            settings.nodeInstallerFile = file
+            x.test.app.settings = settings
+            let reply = try await x.test.rawReply(.GET, "/node", body: Data())
+            XCTAssertEqual(reply.status, .ok)
+            XCTAssertEqual(reply.text, "run --server '\(settings.relyingPartyOrigin)'\n")
+        }
+    }
+
+    func testAgentsUseTheSameServiceWithTheirOwnScope() async throws {
+        try await fixture { x in
+            let access = try await x.f.tokens(scope: "projects:read tasks:read devices:write").access
+            func tool(_ name: String, _ args: [String: Any]) async throws -> (isError: Bool, text: String) {
+                let r = try await x.f.rpc("tools/call", ["name": name, "arguments": args], access: access)
+                let result = try XCTUnwrap(r.body?["result"] as? [String: Any], String(describing: r.body))
+                return (result["isError"] as? Bool ?? false, ((result["content"] as? [[String: Any]])?.first?["text"] as? String) ?? "")
+            }
+            let added = try await tool("add_compute_device", ["limits": Self.limits, "name": "From MCP"])
+            XCTAssertFalse(added.isError, added.text)
+            let list = try await tool("list_compute_devices", [:])
+            XCTAssertTrue(list.text.contains("From MCP"), list.text)
+            // The connection reaches only the allowed project.
+            XCTAssertFalse(list.text.contains("Excluded"), list.text)
+            let foreign = try await tool("queue_compute_job", ["projectID": x.f.other.id!.uuidString, "recipe": "python-unittest", "commit": Self.commit])
+            XCTAssertTrue(foreign.isError, foreign.text)
+            XCTAssertFalse(RunMCPToken.scopes.contains("devices:write"))
+            x.f.user.isAdmin = false
+            try await x.f.user.save(on: x.test.app.db)
+            let refused = try await tool("list_compute_devices", [:])
+            XCTAssertTrue(refused.isError, refused.text)
+        }
+    }
+}

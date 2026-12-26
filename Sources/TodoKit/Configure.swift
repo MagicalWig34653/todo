@@ -156,6 +156,7 @@ public func configureMigrations(_ app: Application) {
     configureSessionStatuses(app)
     configureSeats(app)
     app.migrations.add(CreateMachineReports())
+    app.migrations.add(CreateComputeDevices())
     configureWebhook(app)
     app.migrations.add(AddAccountLock())
     app.migrations.add(AddPerformanceIndexes())
