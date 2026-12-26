@@ -442,6 +442,31 @@ final class ConnectionSubprojectsTests: XCTestCase {
         }
     }
 
+    /// Deleting an account moves other people's projects up a level; one from a deselected branch must not slip in that way.
+    func testAccountDeletionKeepsADeselectedBranchOut() async throws {
+        try await run { e in
+            let ben = User(displayName: "Ben", isAdmin: false); try await ben.save(on: e.db)
+            let benID = try ben.requireID()
+            let middle = Project(ownerID: benID, parentID: e.root, name: "Middle"); try await middle.save(on: e.db)
+            let middleID = try middle.requireID()
+            try await ProjectGrant(projectID: middleID, principalType: "person", principalID: e.f.user.requireID(), role: .manage).save(on: e.db)
+            let mine = Project(ownerID: try e.f.user.requireID(), parentID: middleID, name: "Mine below"); try await mine.save(on: e.db)
+            let mineID = try mine.requireID()
+            try await choose(e, [e.root], subtrees: [e.root], excluded: [middleID])
+            var now = try await reach(e)
+            XCTAssertEqual(now, [e.root])
+            try await AccountDeletion.delete(userID: benID, on: e.db)
+            let lifted = try await Project.find(mineID, on: e.db)
+            XCTAssertEqual(lifted?.parentID, e.root)
+            now = try await reach(e)
+            XCTAssertEqual(now, [e.root])
+            // The tick itself goes on working.
+            let later = try await project(e, "Later", under: e.root)
+            now = try await reach(e)
+            XCTAssertEqual(now, [e.root, later])
+        }
+    }
+
     /// Third security review: undoing restores the stored choice exactly, exclusions and own choices included.
     func testUndoRestoresTheStoredChoiceExactly() async throws {
         try await run { e in

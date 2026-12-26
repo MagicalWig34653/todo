@@ -710,6 +710,29 @@ final class ConnectionRequestTests: XCTestCase {
         }
     }
 
+    /// Security review: striking a project only narrows the request, so it must not end as `access_changed`.
+    func testStrikingADeselectedProjectOfAGrowingSelectionStillWorks() async throws {
+        try await run { e in
+            let db = e.f.test.app.db
+            try await mandate(e)
+            for (id, excluded) in [(e.watcherGrant, [e.p2]), (e.brainGrant, [])] {
+                let grant = try unwrap(try await OAuthGrant.find(id, on: db))
+                var rule = SelectionRule(); rule.mode = SelectionRule.allExcept; rule.excludedProjectIDs = excluded
+                try await ProjectSelectionResolver(userID: grant.userID, db: db).store(rule, of: id)
+            }
+            let r = try await request(e, ["name": "Wächter (Mac)", "addProjectIDs": [e.p2.uuidString]])
+            let body = try XCTUnwrap(r.json, r.text)
+            let id = try XCTUnwrap(body["actionRequestID"] as? String, r.text)
+            let done = try await e.f.test.json(.POST, "/v1/action-requests/\(id)/confirm", ["dropProjectIDs": [e.p2.uuidString]], token: e.f.session)
+            XCTAssertEqual(done.body?["state"] as? String, "executed", "\(done.body ?? [:])")
+            let collected = try await poll(e, device: try XCTUnwrap(body["deviceCode"] as? String), client: try XCTUnwrap(body["clientID"] as? String))
+            XCTAssertEqual(collected.status, .ok, "\(collected.body ?? [:])")
+            let watcher = try unwrap(try await OAuthGrant.find(e.watcherGrant, on: db))
+            let reached = try await watcher.resolveProjects(on: db)
+            XCTAssertFalse(reached.contains(e.p2))
+        }
+    }
+
     func testTargetWidenedBeforeTheTapIsNotExecuted() async throws {
         try await run { e in
             try await mandate(e)
