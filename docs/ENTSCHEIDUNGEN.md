@@ -78,6 +78,7 @@
 - [Deploy-Vorlage nachgebessert: kein Pfad mehr, ein Weg (11.12.2026, Karte 7F49288E, Abnahme f-abb8aa1e)](#deploy-vorlage-nachgebessert-kein-pfad-mehr-ein-weg-11122026-karte-7f49288e-abnahme-f-abb8aa1e)
 - [Assistenz-Chat: Markdown, Kartennamen, Verlauf (11.12.2026, Karte E3B9995F)](#assistenz-chat-markdown-kartennamen-verlauf-11122026-karte-e3b9995f)
 - [Vollmacht nimmt neue Projekte automatisch auf (11.12.2026, Karte 23CF1A21, f-dfa0a4ec)](#vollmacht-nimmt-neue-projekte-automatisch-auf-11122026-karte-23cf1a21-f-dfa0a4ec)
+- [Neue Startseite auf GitHub Pages (26.12.2026, Karte F911E714)](#neue-startseite-auf-github-pages-26122026-karte-f911e714)
 - [Vollmacht-Aufnahme nachgebessert: ein Satz je Zustand, Person statt Verbindung (12.12.2026, Karte 23CF1A21, Abnahme f-dfa0a4ec)](#vollmacht-aufnahme-nachgebessert-ein-satz-je-zustand-person-statt-verbindung-12122026-karte-23cf1a21-abnahme-f-dfa0a4ec)
 - [Deploy-Vorlage: Schlüssel im echten Terminal einfügen (12.12.2026, Karte 7F49288E, Abnahme f-30044b8f Runde 2)](#deploy-vorlage-schlüssel-im-echten-terminal-einfügen-12122026-karte-7f49288e-abnahme-f-30044b8f-runde-2)
 - [Konzept Pipeline als Ablaufdiagramm: noch nichts entschieden, Plätze-Lagebild gilt weiter (12.12.2026, Karte A7E53D50, f-36cdba03)](#konzept-pipeline-als-ablaufdiagramm-noch-nichts-entschieden-plätze-lagebild-gilt-weiter-12122026-karte-a7e53d50-f-36cdba03)
@@ -1768,4 +1769,9 @@ Die Fortschrittsstriche standen unten in „Details“ und am Handy hinter „We
 - **Projektname am schmalen Handy etwas kleiner** statt umbrechen, damit „⋯“ daneben bleibt.
 - **Wer nur lesen darf, sieht im Projektkopf keine Zahl wartender Fragen.** Grund: Abnahme f-c71c2de7, das Board zeigt diese Frage nur, wenn man antworten darf.
 - **Ein Board ohne eine einzige Aufgabe zeigt „Erste Aufgabe anlegen“** in der ersten Spalte. Grund: die Eingabezeile erscheint sonst erst beim Überfahren und fehlt am Handy.
+
+## Neue Startseite auf GitHub Pages (26.12.2026, Karte F911E714)
+
+- **Entscheidung:** Die Startseite ist die von Lino am 26.12. freigegebene Seite (`docs-site/home.html`, Schriften und Bild unter `docs-site/assets/`). Die Doku-Seiten bleiben und bekommen dasselbe Aussehen (Geist, Grau, Orange, Punkte-Logo). `docs-site/check.mjs` prüft beides vor dem Veröffentlichen in Chromium, Firefox und WebKit.
+- **Offen:** Die Seite nennt AGPLv3 (Lino 23.12./25.12.), das Repository hat noch keine `LICENSE` (Karte FB3851BF). Englische Fassung und frisches Board-Bild folgen.
 
