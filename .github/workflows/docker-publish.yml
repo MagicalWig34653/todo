@@ -29,7 +29,7 @@ concurrency:
 # Gates (card E1CB7997): nothing reaches the registry before (1) the image of this architecture started in a short smoke
 # (scripts/image-smoke.sh: migrate + /health/live on SQLite), on amd64 the speed gate (scripts/perf-e2e.sh), and (2) the CI run of the same commit is green. Only then the platform
 # is pushed by digest (untagged), and the merge job sets the tags :sha-<short sha>, :edge and :latest (main) or the version tags
-# (v*) on one manifest index. A red smoke or red CI stops the run before any push, so no tag moves. `edge` stays while stack
+# (v*) on one manifest index; :edge and :latest only when that run was `test-scope (full)`, release tags only then too. A red smoke or red CI stops the run before any push, so no tag moves. `edge` stays while stack
 # and deploy/swarm/update.sh follow it (switching them is a deploy, not part of this workflow).
 jobs:
   build:
@@ -95,6 +95,14 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: scripts/wait-for-ci.sh "$GITHUB_SHA"
+      # A release tag needs a commit that passed everything.
+      - name: Full tests required for a release tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 -B scripts/test_level.py is-full "$GITHUB_SHA"
+          grep -qx 'full=true' "$GITHUB_OUTPUT"
       - name: Log in to ghcr.io (only after the gates)
         if: steps.mode.outputs.publish == 'true'
         uses: docker/login-action@74a5d142397b4f367a81961eba4e8cd7edddf772 # v3.4.0
@@ -154,14 +162,22 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      # :edge (followed by the stack and update.sh) and :latest only for a commit with a green `test-scope (full)`; every other
+      # commit gets its sha- tag alone, and the nightly run (nightly.yml) moves them after its full run.
+      - name: Did this commit pass the full tests?
+        id: scope
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -B scripts/test_level.py is-full "$GITHUB_SHA"
       - id: meta
         uses: docker/metadata-action@902fa8ec7d6ecbf8d84d538b9b233a880e428804 # v5.7.0
         with:
           images: ${{ env.IMAGE }}
           flavor: latest=false
           tags: |
-            type=edge,branch=main
-            type=raw,value=latest,enable=${{ github.ref == 'refs/heads/main' }}
+            type=edge,branch=main,enable=${{ steps.scope.outputs.full == 'true' }}
+            type=raw,value=latest,enable=${{ github.ref == 'refs/heads/main' && steps.scope.outputs.full == 'true' }}
             type=sha
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}

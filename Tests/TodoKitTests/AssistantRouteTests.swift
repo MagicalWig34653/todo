@@ -140,6 +140,22 @@ final class AssistantRouteTests: XCTestCase, @unchecked Sendable {
         }
     }
 
+    /// Month spend and limit reach only accounts that may use the API.
+    func testStatusNamesSpendAndLimitOnlyToAllowedAccounts() async throws {
+        try await run { t, _ in
+            let p = try await person(t, "Lino"), none = try await person(t, "Vaty", api: false)
+            t.app.settings.assistantMonthlyLimitUSD = 25
+            let own = try await t.json(.GET, "/v1/assistant/status", token: p.session)
+            let api = try XCTUnwrap(own.body?["api"] as? [String: Any], "\(own.body ?? [:])")
+            XCTAssertEqual(api["limitUSD"] as? Int, 25)
+            XCTAssertEqual(api["spentUSD"] as? Double, 0)
+            let other = try await t.json(.GET, "/v1/assistant/status", token: none.session)
+            let closed = try XCTUnwrap(other.body?["api"] as? [String: Any], "\(other.body ?? [:])")
+            XCTAssertNil(closed["limitUSD"])
+            XCTAssertNil(closed["spentUSD"])
+        }
+    }
+
     /// Only the release switch decides what reaches the API, also for questions across projects.
     func testQuestionAcrossProjectsSendsOnlyReleasedProjects() async throws {
         try await run { t, fake in

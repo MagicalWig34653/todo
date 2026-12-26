@@ -1,11 +1,15 @@
 name: CI
 
+# Three test levels (scripts/test_level.py): docs, small or full from the changed files; the job `test-scope (<level>)` is the
+# single verdict. Label `full-tests` forces full; a manual or nightly run is always full.
 on:
   push:
     branches: [main]
   pull_request:
     # Draft PRs skip every job; ready_for_review starts the full run (card 57A7D9C0).
-    types: [opened, synchronize, reopened, ready_for_review]
+    types: [opened, synchronize, reopened, ready_for_review, labeled]
+  # The nightly full run (nightly.yml) and a full run by hand.
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -17,11 +21,127 @@ concurrency:
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
+  level:
+    name: Test level
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      level: ${{ steps.select.outputs.level }}
+      web: ${{ steps.select.outputs.web }}
+      swift: ${{ steps.select.outputs.swift }}
+      specs: ${{ steps.select.outputs.specs }}
+      site: ${{ steps.select.outputs.site }}
+      catalog: ${{ steps.select.outputs.catalog }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: ${{ github.event_name == 'push' && 0 || 2 }}
+      - name: Test the selection
+        run: python3 -B scripts/test-test-level.py
+      - name: Select the test level
+        id: select
+        run: python3 -B scripts/test_level.py select
+
+  docs:
+    name: Links and credentials
+    needs: level
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - run: python3 -B scripts/check_docs.py
+
+  # Small changes of single backend areas: one build, only the test classes of the changed files.
+  backend-small:
+    name: Backend tests of the changed area
+    needs: level
+    if: needs.level.outputs.swift != '' && needs.level.outputs.swift != '[]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    container: mirror.gcr.io/library/swift:6.2-noble
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with:
+          path: .build
+          key: swift-6.2-noble-${{ hashFiles('Package.resolved') }}
+      - name: Build (App and tests)
+        run: swift build --build-tests
+      - name: Test the changed classes
+        env:
+          CLASSES: ${{ needs.level.outputs.swift }}
+        shell: bash
+        run: |
+          set -o pipefail
+          classes="$(tr -d '[]" ' <<< "$CLASSES")"
+          echo "classes: $classes"
+          .build/debug/TodoPackageTests.xctest "$classes" 2>&1 | tee "$RUNNER_TEMP/tests.log"
+          grep -qaE 'Executed [1-9][0-9]* tests?' "$RUNNER_TEMP/tests.log"
+
+  # Small web changes: only the specs of the changed files, Chromium, this PWA build against the published backend.
+  web-e2e:
+    name: Browser specs of the changed area
+    needs: level
+    if: needs.level.outputs.specs != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: docker/login-action@74a5d142397b4f367a81961eba4e8cd7edddf772 # v3.4.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Build the PWA
+        working-directory: web
+        run: npm ci --no-audit --no-fund && npm run build && npx playwright install --with-deps chromium
+      - name: Run the specs
+        env:
+          SPECS: ${{ needs.level.outputs.specs }}
+        run: |
+          # shellcheck disable=SC2086  # SPECS splits into one entry per word
+          E2E_WEB_ROOT=web/build scripts/e2e-ci.sh "ghcr.io/${GITHUB_REPOSITORY,,}-backend:edge" $SPECS
+
+  # Project site: build and browser check as before a publication (pages.yml publishes from main).
+  site:
+    name: Project site (build and browser check)
+    needs: level
+    if: needs.level.outputs.site == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: docs-site/package-lock.json
+      - name: Build site from docs/ and contracts/
+        working-directory: docs-site
+        run: |
+          npm ci
+          node build.mjs
+      - name: Test start page and documentation in Chromium, Firefox and WebKit
+        run: |
+          npm install --no-audit --no-fund --prefix "$RUNNER_TEMP/pw" playwright@1.66.1
+          "$RUNNER_TEMP/pw/node_modules/.bin/playwright" install --with-deps chromium firefox webkit
+          PLAYWRIGHT="$RUNNER_TEMP/pw/node_modules/playwright/index.mjs" node docs-site/check.mjs
+
   # Card 87DEF800: one job builds the App and the test binary once; the tests (in shards) and the E2E scripts take that build
   # and run side by side.
   backend-build:
     name: Backend build
-    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    needs: level
+    if: needs.level.outputs.level == 'full'
     runs-on: ubuntu-24.04
     # Google's pull-through mirror of Docker Hub (same digest): the runners' Docker Hub login failed for every pull (16.12.2026).
     container: mirror.gcr.io/library/swift:6.2-noble
@@ -55,42 +175,10 @@ jobs:
           compression-level: 0
           retention-days: 1
 
-  # TEMPORARY (card 6B3F41C9): browser run and pictures of the branch before the merge; removed before merging.
-  alarm-web-e2e:
-    name: Alarm web E2E (temporary)
-    needs: backend-build
-    runs-on: ubuntu-24.04
-    container: mirror.gcr.io/library/swift:6.2-noble
-    steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-      - name: Fetch security updates from archive.ubuntu.com
-        run: sed -i 's|//security.ubuntu.com/|//archive.ubuntu.com/|g' /etc/apt/sources.list.d/ubuntu.sources
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
-        with:
-          name: backend-build
-          path: ${{ runner.temp }}
-      - name: Unpack the built binaries
-        run: mkdir -p .build/debug && tar -xzf "$RUNNER_TEMP/backend-build.tar.gz" -C .build/debug
-      - run: apt-get update -qq && apt-get install -y -qq curl python3 fonts-noto-color-emoji
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
-        with:
-          node-version: 22
-      - run: npm ci --no-audit --no-fund && npx playwright install --with-deps chromium
-        working-directory: web
-      - run: E2E_NATIVE="$PWD/.build/debug/App" scripts/web-check.sh security-alarm
-        shell: bash
-        env:
-          E2E_PICTURES: ${{ github.workspace }}/alarm-pictures
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        if: always()
-        with:
-          name: alarm-pictures
-          path: alarm-pictures
-
   backend-tests:
     name: Backend tests (SQLite, shard ${{ matrix.shard }}/4)
-    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
-    needs: backend-build
+    needs: [level, backend-build]
+    if: needs.level.outputs.level == 'full'
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
@@ -112,8 +200,8 @@ jobs:
 
   backend-e2e:
     name: Backend E2E (native backend, SQLite)
-    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
-    needs: backend-build
+    needs: [level, backend-build]
+    if: needs.level.outputs.level == 'full'
     runs-on: ubuntu-24.04
     # Google's pull-through mirror of Docker Hub (same digest): the runners' Docker Hub login failed for every pull (16.12.2026).
     container: mirror.gcr.io/library/swift:6.2-noble
@@ -275,8 +363,8 @@ jobs:
   # beside the approved design (docs/skizzen/deploy-folders.html).
   deploy-folders:
     name: Deploy folders (browser, real SFTP, pictures)
-    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
-    needs: backend-build
+    needs: [level, backend-build]
+    if: needs.level.outputs.level == 'full'
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     # Google's pull-through mirror of Docker Hub (same digest): the runners' Docker Hub login failed for every pull (16.12.2026).
@@ -324,8 +412,8 @@ jobs:
   # pictures.
   agent-start-right:
     name: Agent start right (browser, MariaDB, pictures)
-    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
-    needs: backend-build
+    needs: [level, backend-build]
+    if: needs.level.outputs.level == 'full'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     # Google's pull-through mirror of Docker Hub (same digest): the runners' Docker Hub login failed for every pull (16.12.2026).
@@ -384,7 +472,8 @@ jobs:
   # pictures of the pages.
   sign-in-pages:
     name: Sign-in and help pages (browser, pictures)
-    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    needs: level
+    if: needs.level.outputs.level == 'full'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
@@ -432,7 +521,8 @@ jobs:
   # Deploy tab (card 1115D023): this web build against the published backend image, with pictures of its states.
   deploy-pages:
     name: Deploy page (browser, pictures)
-    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    needs: level
+    if: needs.level.outputs.level == 'full'
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     permissions:
@@ -467,7 +557,8 @@ jobs:
 
   deploy-scripts:
     name: Deploy scripts (settings.sh, offline)
-    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    needs: level
+    if: needs.level.outputs.level == 'full'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
@@ -504,7 +595,8 @@ jobs:
 
   component-catalog:
     name: Component catalog (movement, states, pictures)
-    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    needs: level
+    if: needs.level.outputs.catalog == 'true'
     runs-on: ubuntu-24.04
     # Same image the committed Linux pictures were made in (web/e2e/component-catalog.spec.ts-snapshots).
     container: mcr.microsoft.com/playwright:v1.65.0-noble
@@ -536,7 +628,8 @@ jobs:
 
   web:
     name: PWA (check, build, vitest)
-    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    needs: level
+    if: needs.level.outputs.web == 'true'
     runs-on: ubuntu-24.04
     defaults:
       run:
@@ -554,3 +647,17 @@ jobs:
       - run: npm test
       # Playwright E2E runs in its own workflow (.github/workflows/e2e.yml) against the image "Docker publish" builds from the same
       # commit; it needs a backend with a fresh database per spec (scripts/e2e-ci.sh), which this job does not have.
+
+  # The single verdict of the run: green when every job needed for the level succeeded (skipped on purpose is fine).
+  gate:
+    name: test-scope (${{ needs.level.outputs.level || 'unknown' }})
+    needs: [level, docs, web, web-e2e, component-catalog, site, deploy-scripts, backend-small, backend-build, backend-tests, backend-e2e, deploy-folders, agent-start-right, sign-in-pages, deploy-pages]
+    if: always() && (github.event_name != 'pull_request' || !github.event.pull_request.draft)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Every job needed for this level succeeded
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: python3 -B scripts/test_level.py gate

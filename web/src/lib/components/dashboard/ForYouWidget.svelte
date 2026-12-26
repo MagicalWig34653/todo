@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { previewText } from '#lib/previewText.js';
 	import { api } from '#lib/api.js';
 	import { cardDetail } from '#lib/cardDetail.svelte.js';
 	import type { ForYouNeed } from '#lib/forYou.js';
@@ -39,7 +40,7 @@
 			<li class="surface-well flex min-w-0 flex-col gap-2 rounded-xl p-3" data-testid="dash-for-you-item">
 				<p class="text-muted-foreground text-xs [overflow-wrap:anywhere]">{item.projectName}{#if item.createdAt}{' · '}<Timestamp value={item.createdAt} />{/if}</p>
 				{#if item.alarm}<Status state="late" class="self-start">{t('question.alarm')}</Status>{/if}
-				<p class="line-clamp-3 text-sm font-semibold [overflow-wrap:anywhere]">{item.kind === 'question' ? item.title : item.taskTitle}</p>
+				<p class="line-clamp-3 text-sm font-semibold [overflow-wrap:anywhere]">{previewText((item.kind === 'question' ? item.title : item.taskTitle) ?? '')}</p>
 				{#if item.kind === 'question' && item.questionID}
 					{@const id = item.questionID}
 					{#if item.options.length > 0 && item.options.length <= 3}

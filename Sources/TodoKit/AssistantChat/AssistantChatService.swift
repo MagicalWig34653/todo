@@ -115,7 +115,7 @@ struct AssistantChatService: Sendable {
                                   requested: !available && request != nil && request?.decidedAt == nil,
                                   canAskLino: !available && (request == nil || request?.approved == true),
                                   declined: !available && request?.approved == false, paired: paired, notify: notify,
-                                  route: route, api: AssistantAPIStateDTO(reason: api))
+                                  route: route, api: try await AssistantRoute.apiState(reason: api, app: app, db: db))
     }
 
     /// Idempotent: one open request per account. Someone who already has the assistant has nothing to ask for.

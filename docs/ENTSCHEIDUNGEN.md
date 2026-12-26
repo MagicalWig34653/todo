@@ -1035,6 +1035,17 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
 - Grund: Bisher stand jeder main-Stand sofort als `edge`/`sha-…`, auch bei rotem CI oder kaputtem Start; `e2e.yml` meldete danach nur „Tag nicht deployen“. Kein zweiter Publish-Weg, derselbe Workflow wurde umgebaut.
 - Test: `scripts/test-image-smoke.sh` (roter Smoke = Exit 1, Reihenfolge Smoke → CI → Push, Tags im Workflow).
 
+## Drei Teststufen (26.12.2026, Karte DCDF05FC, Lino-Auftrag L-c7c1)
+
+- **Entscheidung:** `scripts/test_level.py` wählt aus den geänderten Dateien Doku, klein oder voll; der Job `test-scope (docs|small|full)` in `ci.yml` ist das eine Urteil. Label `full-tests` erzwingt voll, ein Lauf von Hand ist immer voll. Regel: `testumfang.md` im Orchestrator, Vorlage db-manager PR #23.
+  - **Doku:** nur Texte → Links und Zugangsdaten prüfen (`scripts/check_docs.py`).
+  - **Klein:** PWA (check, build, vitest, gleichnamige Browser-Spec in Chromium), Projektseite, einzelne Testdateien und wenige reine Rechen-Dateien im Backend (nur deren Testklassen).
+  - **Voll:** alles Übrige, auch Unbekanntes. Zusätzlich, wenn eine geänderte Zeile nach Löschen, Passkey, Token, Secret, Recht, Verschlüsselung oder Mail aussieht.
+- **Images:** `:edge` und `:latest` nur nach `test-scope (full)`, sonst nur `:sha-…`. Grund: Stack und `update.sh` folgen `edge`; ohne diese Sperre käme ein Stand mit kleinen Tests auf die Server. Release-Tags `v*` brauchen ebenfalls voll. Ergänzt E1CB7997.
+- **Browser-Testreihe (`e2e.yml`):** nach einem Push nur noch für volle Stände, sonst im Nachtlauf.
+- **Nachtlauf (`nightly.yml`, 01:23 UTC):** nur ohne grünen vollen Lauf des main-Stands; startet CI, Docker publish (setzt die Tags) und die Browser-Testreihe.
+- **Projektseite:** PR-Prüfung als Job `site` in `ci.yml` statt in `pages.yml`, damit das Sammel-Urteil sie enthält.
+
 ## Testdaten höchstens so lang wie die Spalte (15.12.2026, Karte C3F47D8E)
 
 - Entscheidung: Tests legen Texte nie länger an als die Spalte (Kartentitel 255 Zeichen). `ChatAssistantTests.testLinksAndPathsAreRemovedWholeFromTheProjectStatus` prüft die Länge jetzt selbst, damit ein zu langer Titel auch unter SQLite rot wird.
@@ -1216,6 +1227,7 @@ Schlägt die Buchung fehl, wird nur gewarnt (Betrag im Log), ohne Wiederholung; 
 - Stand: nur Mockup (`design/ux-konzept/chat-absender/`), kein Produktcode. Farben, Wächter-Einordnung, API-Rechte je Konto, Voreinstellung und Geltungsbereich sind Empfehlungen im Review an C7042994 und erst mit Linos Antwort entschieden.
 - Grund: Lino will auf einen Blick sehen, wer antwortet, und den Weg selbst wählen.
 - Nachtrag 25.12. (f-194d7984): Lino hat das Mockup-Review 78B1B36B am 18.12. angenommen; damit gilt „alles a“ (Auslegung des Brains). `152C59C9` ist gebaut: Wahl je Konto (`PUT /v1/assistant/route`, ohne Wahl Runner), API-Recht je Konto (anfangs nur der älteste Administrator), Projektfreigabe `assistant.projects` und Monatslimit gemeinsam mit dem Karten-Chat, Antworten über die API mit Claude Sonnet 5.6. Über die API geht vom früheren Gesprächsverlauf nur der API-Teil mit, weil eine Runner-Antwort nicht freigegebene Projekte nennen kann. Zunächst nicht übernommen: Monatsverbrauch in der Auswahl und die Sprungtasten „Limit ändern“/„Freigabe öffnen“.
+- Nachtrag 26.12. (f-238dbf54): Die offenen Mockup-Teile sind gebaut (Monatsverbrauch in der Auswahl, Datum beim erreichten Limit, „Limit ändern“/„Freigabe öffnen“ nur für Administratoren, „Jetzt über API fragen“). Verbrauch und Limit sehen nur Konten mit API-Recht. „Jetzt über API fragen“ gilt für diese eine Frage, die gespeicherte Wahl bleibt (kein stiller Wechsel). Die Apps haben keine eigene Claude-API-Verwaltung, ihre beiden Tasten öffnen die Seite im Web (jede Funktion nur einmal).
 
 ## 18.12.2026: Datei-Kacheln einer Review am Handy knapper (Karte 5E6CA66C, f-9e948ef1; Lino hat die drei Vorschläge an 55D37D41 angenommen)
 
@@ -1756,6 +1768,11 @@ Die Fortschrittsstriche standen unten in „Details“ und am Handy hinter „We
 - Entscheidung (nur PWA): Beide Zeilen („Agenten im Einsatz“, „Plätze belegt“) stehen von Anfang an mit ihrer Beschriftung; nur die Werte sind Platzhalter. Ohne Platz-Meldung bleibt die Zeile mit „keine Angabe“ stehen, statt zu verschwinden. Die Lage-Zeile darunter zeigt beim Laden Platzhalter in der Form einer üblichen Meldung und merkt sich die letzte Antwort wie die übrigen Kacheln.
 - Grund: Kartentext „Platzhalter ohne Springen“. Eine Zeile, die erscheint oder verschwindet, verschiebt alles darunter.
 - Grenze: Beim allerersten Besuch ohne jede Meldung eines Rechners wird die Kachel unten um den Hinweistext größer; vorher ist nicht bekannt, ob es eine Meldung gibt.
+
+## 26.12.2026: Kachel „Auslastung“, Nacharbeit nach Abnahme (Karte 673E095E, f-669502b9)
+
+- Scheitert der Abruf der Plätze, zeigt die Kachel die Fehlermeldung mit „Erneut versuchen“ statt „keine Angabe“. Die Lage-Fläche hat eine Mindesthöhe, damit die Kachel auch ohne Meldung eines Rechners nicht wächst (ersetzt die „Grenze“ vom 25.12.).
+- Offen (Frage ans Brain): Beim allerersten Laden rutscht die Kachel als Ganzes nach unten, weil die Platzhalter der Kacheln darüber niedriger sind als deren Inhalt. Angenommen: eigene Karte, hier gilt „in der Kachel springt nichts“.
 
 ## 23.12.2026: Kalender-Monat: Raster ab 1280 px, „heute“ im Blick (Karte 06072E95, f-51ea3e18)
 

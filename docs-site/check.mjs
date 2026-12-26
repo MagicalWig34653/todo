@@ -107,6 +107,10 @@ async function check(browser, engine, width, scheme) {
   assert.ok(font, 'documentation uses the font of the start page');
   assert.deepEqual(await page.evaluate(cutOff), [], 'documentation cut off');
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'documentation scrolls sideways');
+  const small = await page.locator('.top a, .top button, summary, .foot a').evaluateAll((els) => els
+    .filter((el) => el.getBoundingClientRect().height && el.getBoundingClientRect().height < 43.5)
+    .map((el) => `${el.textContent.trim()}: ${Math.round(el.getBoundingClientRect().height)}px`));
+  assert.deepEqual(small, [], 'touch targets below 44px');
   if (shots) await page.screenshot({ path: path.join(shots, `todolinodocs-${engine}-${width}-${scheme}.png`) });
 
   assert.deepEqual(problems, []);

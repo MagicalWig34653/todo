@@ -1,4 +1,5 @@
 <script lang="ts">
+	import LoadFailed from './app/LoadFailed.svelte';
 	import { Card } from '#lib/components/ui/card/index.js';
 	import { uniqueKeys } from '#lib/keys.js';
 	import { Select } from '#lib/components/ui/select/index.js';
@@ -339,10 +340,7 @@
 		{#if !current}
 			<SideSection title={t('card.side.datePriority')}>
 				{#if failed}
-					<div class="flex flex-col items-start gap-2" role="alert" data-testid="planning-failed">
-						<p>{t('common.loadFailed')}</p>
-						<Button size="sm" variant="outline" class="max-menu:h-11" onclick={() => attempt(load)}>{t('common.retry')}</Button>
-					</div>
+					<LoadFailed text={t('common.loadFailed')} onretry={() => attempt(load)} testid="planning-failed" />
 				{:else}
 					<div role="status" aria-label={t('common.loading')} data-testid="planning-loading"><Card loading /></div>
 				{/if}

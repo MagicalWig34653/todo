@@ -217,7 +217,7 @@ export interface AssistantChatStatus {
 	/** Stored choice who answers; missing = runner. */
 	route?: AssistantRouteName;
 	/** Whether the API can answer the asked project; `reason` null = usable. */
-	api?: { reason: AssistantApiReason | null };
+	api?: { reason: AssistantApiReason | null; spentUSD?: number | null; limitUSD?: number | null };
 	/** Client side only (not sent by the server): an own device is paired but cannot answer. */
 	gap?: { name: string; disabled: boolean } | null;
 }
