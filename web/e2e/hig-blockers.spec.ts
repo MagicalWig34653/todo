@@ -205,7 +205,7 @@ const largeTextProblems = () =>
 		}
 		// Text that kept its size although the root font doubled (`rememberSizes`). The phone dock is a fixed bar, like a system tab bar.
 		const fixed = [...document.querySelectorAll<HTMLElement>('[data-size]')]
-			.filter((e) => seen(e) && !e.closest('[data-testid=phone-dock],.sr-only,[aria-hidden=true],code') && parseFloat(getComputedStyle(e).fontSize) <= Number(e.dataset.size))
+			.filter((e) => seen(e) && e.checkVisibility() && !e.closest('[data-testid=phone-dock],.sr-only,[aria-hidden=true],code') && parseFloat(getComputedStyle(e).fontSize) <= Number(e.dataset.size))
 			.map((e) => `${e.textContent!.trim().slice(0, 40)} (${e.dataset.size}px)`);
 		// The names in the bar at the bottom stay inside their own tab.
 		const nav = [...document.querySelectorAll('[data-testid=phone-dock] button[data-testid^=tab-] > span:last-child')]
