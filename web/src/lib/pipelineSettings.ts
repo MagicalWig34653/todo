@@ -3,6 +3,7 @@
  * controller of the settings dialog. Rights and validation stay in the backend; the checks here only save a round trip.
  */
 import type { MessageKey } from './i18n/index.js';
+import { refusal } from './refusal.js';
 import { t } from './i18n/index.js';
 import { EFFORTS, PIPELINE_ROLES, PIPELINE_STEPS, effortKey, pipelineReasonKey, stepNameKey, type PipelineRole, type PipelineStepName, type RoleSetting } from './pipeline.js';
 
@@ -179,6 +180,8 @@ export interface SettingsApi {
 	updatePipelineSettings: (projectID: string, body: SettingsPatch & { revision: number }) => Promise<PipelineSettings>;
 }
 export interface SettingsFeedback {
+	/** The server's sentence of a refusal; shown instead of `key`. */
+	sentence?: string;
 	tone: 'success' | 'info' | 'error';
 	key: MessageKey;
 }
@@ -252,7 +255,7 @@ export function createSettingsController(view: SettingsView, api: SettingsApi) {
 				view.feedback = { tone: 'error', key: 'pipeline.settings.error.conflict' };
 				return 'conflict';
 			}
-			view.feedback = { tone: 'error', key: settingsErrorKey(e) };
+			view.feedback = { tone: 'error', key: settingsErrorKey(e), sentence: refusal(e) };
 			return 'failed';
 		} finally {
 			if (my === project) view.busy = false;

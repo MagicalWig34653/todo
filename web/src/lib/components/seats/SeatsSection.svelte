@@ -15,7 +15,7 @@
 	import SharedSeatsBlock from './SharedSeatsBlock.svelte';
 	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
 	import OctagonAlert from '@lucide/svelte/icons/octagon-alert';
-	import Workflow from '@lucide/svelte/icons/workflow';
+	import Server from '@lucide/svelte/icons/server';
 
 	const seats = useSeatsData();
 	const ref = $derived(seats.ref);
@@ -52,12 +52,12 @@
 				<span class="text-muted-foreground text-[0.8125rem]" role="status" aria-live="polite" data-testid="seats-last-report">{lastReportText(reportedAt, ref)}</span>
 			{/if}
 			{#if snapshot}
-				<Button href="/pipeline" variant="outline" class="min-h-11" onclick={(event) => {
+				<Button href="/machines" variant="outline" class="min-h-11" onclick={(event) => {
 					if (event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
 					event.preventDefault();
-					navigate({ view: 'pipeline' });
+					navigate({ view: 'machines' });
 				}}>
-					<Workflow aria-hidden="true" />{t('nav.pipeline')}
+					<Server aria-hidden="true" />{t('nav.machines')}
 				</Button>
 			{/if}
 		</div>

@@ -162,6 +162,8 @@ test('a project that is not released says so and leads to the release', async ()
 	await page.getByTestId('assistant-toggle').first().click();
 	await choose('api');
 	await expect(page.getByTestId('assistant-route-blocked')).toContainText('Nichts davon geht an die API.');
+	// The earlier failed call is not repeated above the reason.
+	await expect(page.getByTestId('assistant-api-failed')).toHaveCount(0);
 	await picture('not-released');
 	await page.getByTestId('assistant-api-settings').click();
 	await expect(page).toHaveURL(/admin-claude-api/);

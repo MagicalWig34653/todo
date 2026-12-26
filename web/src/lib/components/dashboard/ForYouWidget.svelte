@@ -2,6 +2,9 @@
 	import { previewText } from '#lib/previewText.js';
 	import { api } from '#lib/api.js';
 	import { cardDetail } from '#lib/cardDetail.svelte.js';
+	import { decideLock } from '#lib/lockSentences.js';
+	import { workspace } from '#lib/workspace.svelte.js';
+	import { LockNote } from '#lib/components/ui/lock-note/index.js';
 	import type { ForYouNeed } from '#lib/forYou.js';
 	import { t } from '#lib/i18n/index.js';
 	import { attemptAnswer } from '#lib/notice.svelte.js';
@@ -43,11 +46,15 @@
 				<p class="line-clamp-3 text-sm font-semibold [overflow-wrap:anywhere]">{previewText((item.kind === 'question' ? item.title : item.taskTitle) ?? '')}</p>
 				{#if item.kind === 'question' && item.questionID}
 					{@const id = item.questionID}
+					{@const lock = decideLock(workspace.projects.find((p) => p.id === item.projectID), { kind: 'question' })}
 					{#if item.options.length > 0 && item.options.length <= 3}
-						<Choices size="sm" items={item.options.map((o, i) => ({ key: o, label: o, primary: i === 0 }))} onpick={(o) => answer(id, o)} disabled={busy} label={t('cc.question.pick')} testid="dash-for-you-option" />
+						<Choices size="sm" items={item.options.map((o, i) => ({ key: o, label: o, primary: i === 0 }))} onpick={(o) => answer(id, o)} disabled={busy || !!lock} label={t('cc.question.pick')} testid="dash-for-you-option" />
 					{/if}
+					{#if lock}<LockNote testid="widget-question-lock" sentence={lock} />{/if}
 					<Button variant="ghost" size="sm" class="self-start" onclick={() => cardDetail.open({ type: 'question', id })}>{t('dash.forYou.open')}</Button>
 				{:else}
+					{@const lock = decideLock(workspace.projects.find((p) => p.id === item.projectID), { kind: 'review' })}
+					{#if lock}<LockNote testid="widget-review-lock" sentence={lock} />{/if}
 					<Button variant="outline" size="sm" class="self-start" onclick={() => cardDetail.open({ type: 'review', id: item.taskID })}>{t('dash.forYou.review')}</Button>
 				{/if}
 			</li>

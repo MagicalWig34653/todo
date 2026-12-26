@@ -1,0 +1,48 @@
+openapi: 3.0.3
+info:
+  title: Todolino Machines (devices report measurements, the PWA and agents read them)
+  version: 1.0.0
+  description: 'Card 4DB2D02B, docs/MACHINES.md. Writing only via MCP report_machines (scope machines:write). Reading: REST GET
+    /v1/machines (session/bearer) and MCP get_machines (scope tasks:read), same answer. Data belongs to the account that reports
+    it. At most 20 machines, one write per machine per 5 s (429 rate_limited). Values older than 15 minutes are omitted and
+    "stale" is true. Invalid input: 400 invalid_machines, too_many_machines; nothing is written.'
+paths:
+  /v1/machines:
+    get:
+      parameters:
+        - {name: since, in: query, required: false, schema: {type: string, format: date-time}, description: 'Start of "today" for doneToday; default UTC midnight.'}
+      responses:
+        '200':
+          description: The machines of the account
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MachinesResponse'}
+        '401': {description: Not signed in}
+components:
+  schemas:
+    MachinesResponse:
+      type: object
+      required: [serverTime, doneToday, machines]
+      properties:
+        serverTime: {type: string, format: date-time}
+        doneToday: {type: integer, description: 'Tasks done since "since" in the projects the caller may read.'}
+        machines: {type: array, items: {$ref: '#/components/schemas/Machine'}}
+    Machine:
+      type: object
+      required: [key, name, kind, stale, capabilities]
+      properties:
+        key: {type: string, pattern: '^[a-z0-9][a-z0-9-]{0,39}$'}
+        name: {type: string}
+        kind: {type: string, enum: [laptop, server, cloud]}
+        reportedAt: {type: string, format: date-time, nullable: true}
+        stale: {type: boolean}
+        cpuPercent: {type: number, nullable: true}
+        memoryUsedGB: {type: number, nullable: true}
+        memoryTotalGB: {type: number, nullable: true}
+        diskFreeGB: {type: number, nullable: true}
+        diskTotalGB: {type: number, nullable: true}
+        slotsUsed: {type: integer, nullable: true}
+        slotsTotal: {type: integer, nullable: true}
+        capabilities: {type: array, maxItems: 20, items: {type: string}}
+        note: {type: string, nullable: true}
+        warning: {type: string, enum: [disk_low], nullable: true}

@@ -81,8 +81,8 @@ test('pictures: light and dark, desktop and phone', async () => {
 	await page.emulateMedia({ colorScheme: 'light' });
 	// The Pipeline's way to the seats: its wording is part of this change.
 	await page.setViewportSize({ width: 1280, height: 900 });
-	await page.goto('/pipeline');
-	await expect(page.getByTestId('pipeline-view').locator('a.pipeline-places')).toBeVisible(LIVE);
+	await page.goto('/machines');
+	await expect(page.getByTestId('machines-view').locator('a.pipeline-places')).toBeVisible(LIVE);
 	await waitForStableVisuals(page);
 	await page.screenshot({ path: `${SHOTS}/${PREFIX}-pipeline-1280-light.png`, clip: { x: 0, y: 0, width: 1280, height: 420 } });
 });
@@ -315,7 +315,7 @@ test('"Übersicht" and "Pipeline" count the same seats as "Jetzt", without the i
 		await page.setViewportSize({ width, height });
 		for (const [path, name, row, text] of [
 			['/', 'overview', page.getByTestId('widget-utilization'), /Plätze belegt\s*2 von 4/],
-			['/pipeline', 'pipeline', page.getByTestId('pipeline-view'), '2 von 4 Plätzen belegt']
+			['/machines', 'machines', page.getByTestId('machines-view'), '2 von 4 Plätzen belegt']
 		] as const) {
 			await forgetPages(page);
 			await page.goto(path);

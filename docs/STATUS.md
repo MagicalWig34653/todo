@@ -12,7 +12,13 @@
 
 - `card-design` war durch PR #385 schon behoben. Behoben hier: `nav-denksekunde`, `speed` (Produkt), `lists-design`, `card-detail`, `passkey-flow` (Test).
 - Lokal gegen das veröffentlichte Backend-Image mit der PWA des Zweigs grün: `nav-denksekunde` 9/9, `speed`, `card-detail`, `lists-design`; vitest 2692/2692.
-- Offen: Lauf in Actions auf dem Zweig und auf `main` (Laufnummer an der Karte).
+- Zusammengeführt: PR #397 und #401. Voller E2E-Lauf auf `main` grün: 51945663765 (`b8243b45f`, 214/214), später auch 51961881347 (`f8c9d4e84`, 214/214).
+- Spätere volle Läufe mit neueren Änderungen anderer Karten waren teils wieder rot (u. a. 51975645032: `review-undo`, `square-keys`); nicht Teil dieses Auftrags.
+
+## 26.12.2026: Rechner-Ansicht (Karte `4DB2D02B`, f-2c7639a8; Branch `brain/rechner-ansicht-4db2d02b-1226`; kein Deploy, kein TestFlight)
+
+- Seite „Rechner“ (`/machines`) ersetzt die Pipeline-Übersicht; neue Werkzeuge `report_machines`/`get_machines`, Scope `machines:write`, `report_seats` mit `machine`. Beschreibung und Inventar: `docs/MACHINES.md`.
+- Offen: sendendes Skript im Orchestrator (eigener Auftrag); bis dahin zeigt die Seite „unbekannt“.
 
 ## 25.12.2026: Zeitleiste lesen in der PWA (Karte `3FA84340`, f-280a3157, PR #354, Branch `brain/3fa84340-1225`; kein Deploy, kein TestFlight)
 
@@ -28,14 +34,15 @@
 
 ## 25.12.2026: Verbindungen mit Unterprojekten (Karte `BBD9F607`, f-e0fe1901; Branch `brain/oauth-subprojects-bbd9f607-1225`, kein Deploy)
 
-- Haken „mit Unterprojekten“ auf der Zustimmungsseite, unter „Verbundene Apps“ und in `set_connection_projects`; spätere Unterprojekte gehören dazu, abgewählte nie (ADR 0056, Handbuch 1.113.0, Migration `AddSelectionSubtrees`).
+- Haken „mit Unterprojekten“ auf der Zustimmungsseite, unter „Verbundene Apps“ und in `set_connection_projects`; spätere Unterprojekte gehören dazu, abgewählte nie (ADR 0056, Handbuch 1.115.0, Migration `AddSelectionSubtrees`).
 - Ein Satz vor „Erlauben“ sagt, was gilt. „Alle meine“ zählt verwaltete Teamprojekte mit; Server-Verwaltung wird nur Server-Admins angeboten.
 - Nicht freigegebenes Projekt: Assistenten bekommen `project_not_released` statt `not_found`, wenn die Person es lesen kann.
 - Rot belegt (26.12., Tests aus `98de2038a` gegen `Sources` von `8e17b6548`, `swift test --filter ConnectionSubprojectsTests`): u. a. `testNewSubprojectIsReachedWithoutAnyFurtherStep` und `testDeselectedSubprojectNeverComesBack` scheitern; `testForeignProjectsStayInvisible` ist schon dort grün, es sichert eine bestehende Grenze.
 - Grün (26.12., `a4aae46f9`): 509 Tests, 10 übersprungen, 0 Fehler (alle geänderten Testdateien und alles zu OAuth, Verbindungen, Gruppen, Vollmacht und MCP).
 - MariaDB und Browser (`scripts/connection-subprojects-e2e.sh`): Migration und 7 von 7 Abläufen grün; Bilder für Handy, Tablet und Rechner, hell und dunkel. In der CI: Job „Connections with sub-projects“.
 - Nach der Abnahme (26.12.): Speichern ohne `selection` (heutige Apple-App) behält Haken und Ausschlüsse (`testARequestWithoutASelectionKeepsTheTickAndWhatIsDeselected`); „Erlauben“ ist ohne Auswahl gesperrt.
-- Offen: Deploy bei Lino. Die Apple-App zeigt den Haken nicht, und ihre Vorschau rechnet ohne ihn: Sie nennt Unterprojekte als entfernt, die nach dem Speichern freigegeben bleiben. Dafür braucht es eine Änderung in der App.
+- Zweite Nachbesserung (26.12., f-8df9135d): Auch mit Regel (Ausschluss, Gruppe, „alle außer“) nimmt das Speichern aus der Apple-App abgewählte Projekte unter einem Haken wirklich weg, selbst angelegte ebenso. Rot `4ea1f61c0`, Tests `ConnectionSubprojectsTests/testAnOlderClient…`.
+- Offen: Deploy bei Lino. Die Apple-App zeigt den Haken nicht, und ihre Vorschau rechnet ohne ihn: Sie nennt Unterprojekte als entfernt, die nach dem Speichern freigegeben bleiben. Am Server geht das nicht: Die Vorschau-Anfrage der App nennt weder Verbindung noch Haken, und dieselbe Anfrage gilt für Vollmachten, die keinen Haken kennen. Die App muss `subtreeProjectIDs` mitschicken (Karte `2A72D814`); dann stimmt die Vorschau mit dem Speichern überein (`testThePreviewMatchesTheSave`).
 
 ## 25.12.2026: Papierkorb für Karten (Karte `837D3736`, f-92e0f662; Branch `brain/card-trash-837d3736-1225`, kein Deploy)
 
@@ -77,6 +84,14 @@
 - Sporadisch rot im vollen Lauf (je ein späterer Lauf grün): `deploy-folders.spec.ts` (`page.reload` über 60 s, Lauf 51929405448) und der Job „Project site“ (Firefox lädt `assets/icon.svg` nicht, Lauf 51938337685). Ein roter voller Lauf hält `:edge`/`:latest` an.
 - Bei vielen Merges verdrängt ein neuer Image-Lauf den wartenden; dann zieht erst der Nachtlauf `:edge` nach.
 - Offen: `docs/BETRIEB.md` und `deploy/swarm/config-help.tsv` sagen noch „edge folgt jedem Build von main“; jetzt nur volle Stände (Änderung dort gleicht den Zweig `deploy` ab, deshalb nicht mitgemacht).
+
+## 26.12.2026: Voller CI-Lauf kürzer (Karte `DCDF05FC`, f-179f8d12; PR #412 in `main`, `2775c70c6`; kein Release, kein Deploy)
+
+- Gemessen: vorher Median 74 Job-Minuten aus 30 vollen Läufen (Lauf 51994424426 mit gleichem Teststand: 76, längster Job 11,4 min); nachher Lauf 52000715292: 47 Job-Minuten, längster Job 7,6 min.
+- Gleicher Bestand: 1947 Backend-Tests (1902 grün, 45 übersprungen wie vorher, Namen und Ergebnisse identisch), 31 Browser-Tests im Backend-E2E-Job.
+- Ziel „halbe Rechenzeit“ (37 min) nicht erreicht. Größte Reste: Browser-Specs im Backend-E2E (5,2 min) und auf der Deploy-Seite (4 min), Bauen 5,5 min, zwei Testteile 12 min.
+- „Deploy folders“ fiel im Lauf einmal mit `page.reload` über 60 s um (bekannt sporadisch), Wiederholung grün.
+- `scripts/ci-test-times.txt` hält die Sekunden je Testklasse; bei schiefen Teilen neu aus den Job-Logs erzeugen.
 
 ## 24.12.2026: Deploy-Vergleich nach Ordnern (Karte `95F4A4B2`, f-f0875139; Branch `brain/deploy-folders-95f4a4b2`, kein Deploy)
 
@@ -140,6 +155,16 @@
 - Tests: CI des PR.
 - 25.12.: Variante „warn“ gebaut (Warnung auf der Bestätigungskarte, Bilder `warning-*` im selben Spec).
 - Offen: Server-Deploy (Lino).
+
+## 25.12.2026: Klartext statt „Forbidden“ (Karte `5FB995A1`, f-298db39d; Branch `brain/plain-denials-5fb995a1-1225`; kein Deploy, kein TestFlight)
+
+- Jede Ablehnung nennt, was fehlt und wer es ändern kann: Server (`Sharing/Denial.swift`, additives `sentence`, MCP) und PWA (Baustein `lock-note` an den Sperren aus Konzept 4.1–4.9). Keine neuen Rechte.
+- Belege: `Tests/TodoKitTests/DenialSentenceTests.swift`, `MCPSharingToolsTests`, `web/tests/lock-sentences.test.ts`, `web/e2e/denial-sentences.spec.ts`.
+- Nachbesserung (Abnahme): Reviews und Rückfragen sind vor dem Klick gesperrt (auch Agentenläufe, „Für dich“, Startseite); nach einer Ablehnung zeigen Pipeline, Kalender und automatischer Start den Satz des Servers; in Liste und „Weitergeben“ steht der Grund sichtbar da. Belege zusätzlich `web/tests/denial-locks.test.ts`.
+- Verlauf, Suche und Kalender filtern nach Freigaben; geprüft durch die vorhandenen Tests `testListActivityIsGrantFilteredAndPaged`, `testTeamGrantsDriveSearchVisibility`, `testSharedAndTeamRightsGovernPlanningViewsAndWrites`.
+- Mit `837D3736` und `4F2C1AE5` zusammengeführt (26.12.): Läufe folgen wieder der Projektrolle, das Startrecht nennt `AgentStartRight.swift`; je Stelle bleibt ein Satz. Ablauf auf MariaDB mit dem Server des Zweigs 9/9 (CI-Lauf 51895106059, befristeter Job danach entfernt), `visibility`, `assignment`, `for-you`, `overview-pages` grün (Lauf 51896083953).
+- Zweite Abnahme (26.12.): Am Review nennt der Satz das Entscheiden; am Deploy gilt die gesperrte Taste von `main` (D091535A). `main` erneut übernommen, Ablauf auf MariaDB erneut grün (CI-Lauf 51901937742).
+- Offen: Apple-App (kommt mit der neuen App-Oberfläche), „Zugriff anfragen“ (Karte 030F01C6).
 
 ## 23.12.2026: Deploy-Vergleich mit Schieber statt Auswahlfeld (Karte `767067B2`, f-1ba1c138; Branch `brain/deploy-slider-767067b2`, kein Deploy)
 
@@ -572,6 +597,7 @@ Hier stehen nur die jüngsten Einträge (neueste oben), Ziel: unter 600 Zeilen. 
 - Geprüft: `render.mjs` ohne Befund (Kontrast ≥ 4,5:1, nichts abgeschnitten); Tafeln und PDF angesehen. Keine Produkttests nötig.
 - Offen: Linos Antworten; danach Bau in PWA und Apple-Apps.
 - 25.12. (f-194d7984): Umschalter API / Runner (`152C59C9`) gebaut: Server, Vertrag und PWA auf `brain/152c59c9-1225` (Prüfung durch CI), Apple-Teil auf `brain/152c59c9-assistant-route` im Apple-Repo (noch ungetestet, falls dort kein Commit liegt). Farben und Absender im Karten-Chat (`C7042994`) sind nicht Teil davon.
+- 26.12. (f-238dbf54): Server und PWA in `main` (#359, #387, #395, #404, #407), Browserlauf 9 von 9 (51962319403). Apple-Teil in PR #197 offen, wartet auf die Mac-CI. Nebenbefund, nicht behoben: Die Apple-App hat eine kleine englische Texttabelle; auf englisch eingestellten Geräten zeigen per `String(localized:)` geladene Texte ihren Schlüssel.
 - Für den Bau: Der Server muss je Nachricht den Absenderweg (API, Runner, Brain) und vorab den voraussichtlichen Antwortenden liefern; heute nennt `list_comments` bei Agenten `authorName` „Lino“. Dazu nötig: Agenten melden ihre Art (Brain oder Projekt-Agent), und der Karten-Chat braucht die Meldung, ob der Runner erreichbar ist.
 - 26.12. (f-238dbf54): PR #359 ist zusammengeführt. Rest des Mockups in Server und PWA: PR #387; Apple-App (Umschalter samt diesen Teilen): `todo-apple` PR #197. Browser-Beleg gegen den echten Server: `web/e2e/assistant-route.spec.ts` (9 Fälle, Bilder über `e2e.yml`, `specs=assistant-route:chromium`, Spec-Name ohne `.spec.ts`).
 - 26.12. (f-238dbf54): PR #387 ist zusammengeführt. PR #395 ergänzt die Browser-Fälle für leer, ladend, Ladefehler, API-Fehler, Verwaltung und 820 px (jetzt 9 Fälle) und behebt, dass nach einer fehlgeschlagenen Frage der Grund am Eingabefeld fehlte.

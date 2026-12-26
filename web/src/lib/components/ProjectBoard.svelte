@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { LockNote } from '#lib/components/ui/lock-note/index.js';
+	import { needSentence } from '#lib/lockSentences.js';
 	import { prefetchTask } from '#lib/cardData.js';
 	import { withoutHandled } from '#lib/handled.js';
 	import { firstOf, nearEnd, LANE_PAGE } from '#lib/longList.js';
@@ -71,7 +73,7 @@
 	}
 	let { project, board, tasks, labelsByTask, showDone, onlyMine = false, added, oncreated, reload, loadAll, onopen, cards = {} }: Props = $props();
 	const canEdit = $derived(can(roleOf(project), 'addTask'));
-	const needEdit = $derived(canEdit ? undefined : t('access.need', { role: t('sharing.role.edit') }));
+	const needEdit = $derived(canEdit ? undefined : needSentence(project, 'edit'));
 
 	let lanes = $state<Lane[]>([]);
 	$effect(() => {
@@ -466,6 +468,7 @@
 						<div class="[@media(hover:hover)]:hidden">
 							<MenuItem testid="task-menu-done" disabled={!canEdit} title={needEdit} onclick={() => { close(); toggleTask(task); }}><Check class="size-4" aria-hidden="true" />{done ? t('tasks.reopen') : t('tasks.done')}</MenuItem>
 						</div>
+						{#if needEdit}<LockNote class="px-2.5 py-1.5" sentence={needEdit} testid="card-menu-lock" />{/if}
 						<MenuItem disabled={!canEdit} title={needEdit} onclick={() => { close(); moveByMenu(task, lane, -1); }}><ArrowUp class="size-4" aria-hidden="true" />{t('board.moveUp')}</MenuItem>
 						<MenuItem disabled={!canEdit} title={needEdit} onclick={() => { close(); moveByMenu(task, lane, 1); }}><ArrowDown class="size-4" aria-hidden="true" />{t('board.moveDown')}</MenuItem>
 						<p class="text-muted-foreground px-2.5 pt-2 pb-1 text-xs font-semibold" id="move-{task.id}">{t('board.moveTo')}</p>
@@ -488,14 +491,15 @@
 	<Card class="mb-3.5 flex max-w-3xl shrink-0 flex-col gap-2 p-3.5 text-sm" data-testid="board-status-hint">
 		<p class="font-medium">{t('board.statusMode.title')}</p>
 		<p class="text-muted-foreground">{t('board.statusMode.hint')}</p>
+		{#if needEdit}<LockNote sentence={needEdit} testid="template-lock" />{/if}
 		<div class="flex flex-wrap items-center gap-2">
-			<Button size="sm" class="h-auto min-h-8 max-w-full whitespace-normal" onclick={statusTemplate} data-testid="template-status">{t('board.template.status')}</Button>
+			<Button size="sm" disabled={!canEdit} class="h-auto min-h-8 max-w-full whitespace-normal" onclick={statusTemplate} data-testid="template-status">{t('board.template.status')}</Button>
 			{#if otherProjects.length > 0}
 				<Select bind:value={copySource} aria-label={t('board.template.copyFrom')} class="max-w-56 [&_select]:h-8 [&_select]:text-xs">
 					<option value="">{t('board.template.copyFrom')}</option>
 					{#each otherProjects as p (p.id)}<option value={p.id}>{p.name}</option>{/each}
 				</Select>
-				<Button size="sm" variant="outline" disabled={!copySource} onclick={copyColumns}>{t('board.template.copy')}</Button>
+				<Button size="sm" variant="outline" disabled={!copySource || !canEdit} onclick={copyColumns}>{t('board.template.copy')}</Button>
 			{/if}
 		</div>
 	</Card>
@@ -564,6 +568,7 @@
 								<div class="[@media(hover:hover)]:hidden">
 									<MenuItem testid="column-add-task" disabled={!canEdit} title={needEdit} onclick={() => { close(); void addHere(lane); }}><Plus class="size-4" aria-hidden="true" />{t('board.addTask')}</MenuItem>
 								</div>
+								{#if needEdit}<LockNote class="px-2.5 py-1.5" sentence={needEdit} testid="column-menu-lock" />{/if}
 								<MenuItem onclick={() => { close(); startRename(lane); }}><Pencil class="size-4" aria-hidden="true" />{t('common.rename')}</MenuItem>
 								<MenuItem onclick={() => { close(); toggleDone(lane); }}>
 									<Check class="size-4" aria-hidden="true" />{lane.isDone ? t('board.unsetDone') : t('board.setDone')}

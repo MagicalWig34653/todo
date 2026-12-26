@@ -18,6 +18,7 @@ import { deVoicePrivacy } from './de-voice-privacy.js';
 import { dePipeline } from './de-pipeline.js';
 import { deUsage } from './de-usage.js';
 import { dePipelineOverview } from './de-pipeline-overview.js';
+import { deMachines } from './de-machines.js';
 import { deSeats } from './de-seats.js';
 import { deDashboard } from './de-dashboard.js';
 import { deAssistant } from './de-assistant.js';
@@ -51,6 +52,7 @@ export const de = {
 	...deUsage,
 	...deSeats,
 	...dePipelineOverview,
+	...deMachines,
 	'app.name': 'Todolino',
 	'common.loading': 'Wird geladen …',
 	'common.save': 'Speichern',
@@ -623,7 +625,7 @@ export const de = {
 	'consent.scopes': 'Angeforderte Rechte',
 	'consent.projects': 'Auf welche Projekte darf die Anwendung zugreifen?',
 	'consent.projectsHint': 'Nur ausdrücklich gewählte Projekte werden freigegeben. Unterprojekte musst du einzeln wählen.',
-	'consent.noProjects': 'Du hast keine eigenen Projekte, die freigegeben werden könnten.',
+	'consent.noProjects': 'Du siehst noch kein Projekt, das du freigeben könntest.',
 	'consent.approve': 'Erlauben',
 	'consent.deny': 'Ablehnen',
 	'consent.needProject': 'Bitte wähle mindestens ein Projekt.',
@@ -1053,8 +1055,6 @@ export const de = {
 	'cc.review.title': 'Review angefordert von {who}',
 	'cc.review.note': 'Notiz (nötig bei Änderungswunsch)',
 	'cc.review.accept': 'Freigeben',
-	'cc.review.need': 'Entscheiden kannst du ab der Rolle „{role}“.',
-	'cc.question.need': 'Antworten kannst du ab der Rolle „{role}“.',
 	'cc.question.choices': 'Antwortmöglichkeiten',
 	'cc.review.files.chatOthers': 'Übrige Dateien im Chat ({count})',
 	'cc.review.files.title': 'Zum Ansehen ({count})',
@@ -1203,13 +1203,24 @@ export const de = {
 	'access.roleHelp.comment': 'Darf zusätzlich Aufgaben und das Projekt kommentieren.',
 	'access.roleHelp.edit': 'Darf zusätzlich Aufgaben anlegen, ändern, abhaken und verschieben.',
 	'access.roleHelp.manage': 'Darf zusätzlich das Projekt umbenennen, Unterprojekte anlegen und Freigaben verwalten.',
-	'access.need': 'Dafür brauchst du die Rolle {role}.',
+	'lock.need': 'Dafür brauchst du {need}. Du hast {have}. {who} verwaltet das Projekt.',
+	'lock.ownerUnknown': 'der Eigentümer des Projekts',
+	'lock.teamAdmins': 'die Administration des Teams „{name}“',
+	'lock.autoStart': 'Automatische Starts erlaubt in diesem Projekt nur {who}, weil dabei Code ohne Mensch läuft.',
+	'lock.namedPerson': 'die benannte Person',
+	'lock.decide': 'Zum Entscheiden brauchst du {need}. Du hast {have}. {who} verwaltet das Projekt.',
+	'lock.reviewNamed': 'Entscheiden kann nur {name} oder wer das Projekt verwaltet.',
+	'lock.handover': 'Weitergeben braucht Bearbeiten im Projekt. {who} verwaltet es.',
+	'lock.teamMembers': 'Mitglieder lädt ein und entfernt nur die Administration des Teams: {names}.',
+	'lock.managedBy': '{who} verwaltet das Projekt.',
+	'lock.calendar': 'Karten mit „nur lesbar“ lassen sich nicht verschieben. Dafür brauchst du Bearbeiten im Projekt, das gibt dir, wer das Projekt verwaltet.',
+	'lock.connectionProjects': 'Hier stehen nur Projekte, die du selbst sehen darfst.',
 	'access.youRole': 'Du: {role}',
 	'access.youOwner': 'Du: Eigentümer',
 	'access.youRoleTitle': 'Deine Rolle in diesem Projekt: {role}. {help}',
 	'access.youOwnerTitle': 'Das Projekt gehört dir. Du darfst alles, auch löschen und das Eigentum übertragen.',
 	'access.banner': 'Du hast in diesem Projekt die Rolle {role}: {help} Änderungen, die mehr erfordern, sind ausgegraut.',
-	'access.bannerShare': 'Wer das Projekt verwaltet, kann dir eine höhere Rolle geben.',
+	'access.bannerShare': '{who} verwaltet das Projekt und kann dir eine höhere Rolle geben.',
 	'share.button': 'Teilen',
 	'share.buttonTitle': 'Wer hat Zugriff auf dieses Projekt, und mit welcher Rolle?',
 	'share.count': '{count} Beteiligte',
@@ -1451,6 +1462,7 @@ export const de = {
 	'scope.runs:write': 'Agentenläufe auf deinen Macs starten und stoppen',
 	'scope.channels:read': 'Den Brain-Kanal (Sprach- und Textnachrichten) lesen',
 	'scope.channels:write': 'In den Brain-Kanal schreiben',
+	'scope.machines:write': 'Messwerte deiner Rechner melden',
 	'card.breadcrumb': 'Pfad der Karte',
 	'card.prev': 'Vorherige Karte',
 	'card.next': 'Nächste Karte',

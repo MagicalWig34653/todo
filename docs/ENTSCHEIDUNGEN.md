@@ -207,6 +207,14 @@ Gelesen wurden relevante Dokumentation und Quellstellen aus timetrack-backend un
 
 Erkenntnisse: Swift/Vapor/Fluent, MariaDB-Anbindung, Passkeys, Recovery, OAuth/MCP und Svelte/shadcn sind passende Referenzen. Rückfallpasswort dient Recovery; Freigaben sind zeitdatenbezogen. Ein globaler auth_lock ist vorhanden. Reale Swarm-/Mehrreplikatests und reale MCP-Client-Kompatibilität dürfen nicht aus der Referenz abgeleitet werden. Die Sichtung war kein vollständiges Audit und kein ausgeführter Funktionstest.
 
+## Klartext statt „Forbidden“ (25.12.2026, Karte 5FB995A1, Umsetzung 2 zum Konzept C10D41E1)
+
+- **Satz vom Server, additiv:** Eine Ablehnung (403) trägt zusätzlich `sentence`; Status und Code (`reason`) bleiben. MCP hängt den Satz als zweiten Text hinter den Code. Grund: bestehende Clients prüfen den Code.
+- **Zuständig ist die Eigentümerin bzw. der Eigentümer** (oder die Administration des Teams). Grund: Wer sonst verwaltet, soll eine eingeschränkte Person nicht erfahren müssen.
+- **Satz steht sichtbar an der Sperre** statt in einem Blatt zum Antippen (Baustein `LockNote`). Grund: am Handy gibt es keine Tooltips; ein Weg weniger.
+- **Ausgeschlossene Projekte** bleiben für Verbindungen „nicht gefunden“; nur lesbare, nicht freigegebene sagen das im Klartext.
+- **Kein „Zugriff anfragen“** hier (Karte 030F01C6), **Apple-App unverändert** (Konzept 4.8: mit der neuen App-Oberfläche).
+
 ## Konfiguration über die PWA (31.10.2026, ADR 0025)
 
 Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihenfolge: **Umgebungsvariable vor Einstellung der PWA vor Standard**; eine gesetzte Variable sperrt die Einstellung in der PWA. Geheimnisse werden AES-GCM-verschlüsselt in der Datenbank gehalten, Schlüssel nur als Docker-Secret/Env, nie ausgeliefert. DB-Verbindung, RP_ID/RP_ORIGIN, OAUTH_ISSUER, Bootstrap-Token und der Konfigurationsschlüssel bleiben nur per Umgebung. Details und Alternativen: docs/adr/0025-konfiguration-ueber-die-pwa.md.
@@ -1084,6 +1092,12 @@ Ausführlich in [ADR 0056](adr/0056-verbindungen-mit-unterprojekten.md). Selbst 
 - **Grenze:** Folgt auf einen vollen Stand sofort ein weiterer Merge, verdrängt dessen Image-Bau den wartenden. Dann bleiben `:edge`/`:latest` auf dem älteren vollen Stand, bis der Nachtlauf sie nachzieht.
 - **Projektseite:** PR-Prüfung als Job `site` in `ci.yml` statt in `pages.yml`, damit das Sammel-Urteil sie enthält.
 
+## Voller CI-Lauf: Testklassen parallel, zwei Teile (26.12.2026, Karte DCDF05FC, f-179f8d12)
+
+- **Entscheidung:** „Backend tests“ sind zwei Jobs statt vier. Jede Testklasse läuft als eigener Prozess, vier nebeneinander (`scripts/ci-test-shard.sh`); die Teile werden nach gemessenen Sekunden je Klasse gebildet (`scripts/ci-test-times.txt`, fehlende Klasse = 1 s je Test). Ersetzt die vier Gruppen aus 87DEF800.
+- **Browser-Specs im CI-Lauf:** ein `web-check.sh`-Aufruf je Job; `WEB_CHECK_UNIT=0` lässt dort svelte-check und vitest aus, sie laufen einmal im Job „PWA“.
+- **Git:** `ci.yml` bricht eine Übertragung ab, die zwei Minuten lang unter 1000 Byte/s bleibt. Grund: Der 23-Minuten-Teil war kein Verteilungsfehler, sondern ein hängender Checkout (16,7 min, anderer Lauf 22,6 min).
+
 ## Testdaten höchstens so lang wie die Spalte (15.12.2026, Karte C3F47D8E)
 
 - Entscheidung: Tests legen Texte nie länger an als die Spalte (Kartentitel 255 Zeichen). `ChatAssistantTests.testLinksAndPathsAreRemovedWholeFromTheProjectStatus` prüft die Länge jetzt selbst, damit ein zu langer Titel auch unter SQLite rot wird.
@@ -1268,7 +1282,6 @@ Schlägt die Buchung fehl, wird nur gewarnt (Betrag im Log), ohne Wiederholung; 
 - Nachtrag 26.12. (f-238dbf54): Die offenen Mockup-Teile sind gebaut (Monatsverbrauch in der Auswahl, Datum beim erreichten Limit, „Limit ändern“/„Freigabe öffnen“ nur für Administratoren, „Jetzt über API fragen“). Verbrauch und Limit sehen nur Konten mit API-Recht. „Jetzt über API fragen“ gilt für diese eine Frage, die gespeicherte Wahl bleibt (kein stiller Wechsel). Die Apps haben keine eigene Claude-API-Verwaltung, ihre beiden Tasten öffnen die Seite im Web (jede Funktion nur einmal).
 - Nachtrag 26.12. (f-238dbf54), Abweichungen vom Mockup (Tafeln 7 und 9), eigene Entscheidung: Die Verwaltung zeigt keinen Verbrauch je Konto und keine Spalte „Runner“, und am Feld steht nicht „3 von 8 Projekten“. Grund: Die Karte verlangt das nicht, beides braucht neue Serverfelder und eine Aufschlüsselung der Buchungen; der Monatsverbrauch gesamt und die freigegebenen Projekte stehen in der Verwaltung. In den Apps steht der Absender in der Blase (ohne Uhrzeit), eine Zeile nennt jedes Umschalten, und die wartende Frage hat „Zum Projekt-Chat“.
 - Nachtrag 26.12. (f-238dbf54): Der Freigabetext rät nicht mehr „Kundenprojekte nicht anhaken“ (Stand 3.12., f-b9ea9a80). Linos Vorgabe vom 13.12. ist neuer: Welche Projekte über die API laufen, entscheidet allein die Person; der Text nennt nur die Folge.
-- Nachtrag 26.12. (f-238dbf54), Abweichungen vom Mockup (Tafeln 7 und 9), eigene Entscheidung: Die Verwaltung zeigt keinen Verbrauch je Konto und keine Spalte „Runner“, und am Feld steht nicht „3 von 8 Projekten“. Grund: Die Karte verlangt das nicht, beides braucht neue Serverfelder und eine Aufschlüsselung der Buchungen; Monatsverbrauch gesamt und die Liste der freigegebenen Projekte stehen in der Verwaltung. In den Apps steht der Absender in der Blase (ohne Uhrzeit), eine Zeile nennt jedes Umschalten, und die wartende Frage hat „Zum Projekt-Chat“.
 
 ## 18.12.2026: Datei-Kacheln einer Review am Handy knapper (Karte 5E6CA66C, f-9e948ef1; Lino hat die drei Vorschläge an 55D37D41 angenommen)
 
@@ -1841,6 +1854,20 @@ Die Fortschrittsstriche standen unten in „Details“ und am Handy hinter „We
 - **Projektname am schmalen Handy etwas kleiner** statt umbrechen, damit „⋯“ daneben bleibt.
 - **Wer nur lesen darf, sieht im Projektkopf keine Zahl wartender Fragen.** Grund: Abnahme f-c71c2de7, das Board zeigt diese Frage nur, wenn man antworten darf.
 - **Ein Board ohne eine einzige Aufgabe zeigt „Erste Aufgabe anlegen“** in der ersten Spalte. Grund: die Eingabezeile erscheint sonst erst beim Überfahren und fehlt am Handy.
+
+## Rechner-Ansicht statt Pipeline-Übersicht (26.12.2026, Karte 4DB2D02B)
+
+- **Entscheidung (Lino 25.12., L-401f):** Die Seite „Rechner“ ersetzt die Flow-Ansicht ganz; `/pipeline` leitet weiter, die Pipeline je Karte bleibt. Inventar: `docs/MACHINES.md`.
+- **Name „Rechner“** statt „Jetzt“ aus der Vorlage. Grund: eine Seite „Jetzt“ gibt es schon; jede Funktion steht genau einmal da.
+- **Eigener Scope `machines:write`, Schreiben nur über MCP.** Grund: wer nur Aufgaben bearbeiten darf, soll nichts über Rechner behaupten; das sendende Skript ist ohnehin ein MCP-Client.
+- **Zuordnung Aufgabe → Rechner kommt aus der Plätze-Meldung** (`machine`), keine zweite Meldung. Grund: frühere Entscheidung „Plätze-Meldung additiv erweitern“.
+- **Die vier Standardrechner erscheinen erst nach einer Meldung des Kontos.** Grund: andere Konten sollen keine fremden Gerätenamen sehen.
+- **Werte älter als 15 Minuten gelten als unbekannt.** Grund: wie bei den Plätzen; ein alter Messwert täuscht.
+- **Entfallen:** fliegende Karten, Tor-Animation, Zahl „Unterwegs“ (die Stationen nennen ihre Zahlen), Projekt-Chips (Projekt im Bild antippen).
+- **„Läuft am längsten“ zeigt die vier ältesten Aufgaben, auch wartende** (wie die Vorlage); frisch gestartete stehen im Stationsblatt und beim angetippten Rechner.
+- **Unbekannter Arbeitszustand wird nicht mehr als „Belegt“ ausgeschrieben.** Grund: die Zeile sagte nichts und steht nicht in der Vorlage.
+- **Kein TestFlight-Build.** Grund: die Apple-App hat keine Pipeline-Übersicht (nur die Pipeline je Karte, unverändert); die neuen Felder der Plätze-Meldung überliest sie.
+- **Eine reine Melde-Verbindung bekommt nichts zurück als `{written, removed}`**, Meldungen eines Kontos laufen nacheinander (Obergrenze 20 Rechner).
 
 ## Browser-Tests auf `main` wieder grün (26.12.2026, Karte 7A066404)
 

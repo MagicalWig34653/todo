@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { refusal } from '#lib/refusal.js';
+	import { LockNote } from '#lib/components/ui/lock-note/index.js';
 	import LoadingPlaceholder from '#lib/components/LoadingPlaceholder.svelte';
 	import LoadFailed from './app/LoadFailed.svelte';
 	import { Segmented } from '#lib/components/ui/segmented/index.js';
@@ -190,7 +192,7 @@
 			} else {
 				place(before);
 				undo = null;
-				error = t(r.key ?? 'calendar.error.generic');
+				error = refusal(r.error) ?? t(r.key ?? 'calendar.error.generic');
 			}
 			pending--;
 			if (pending === 0) {
@@ -214,7 +216,7 @@
 			await api.scheduleTask(u.taskID, { version: u.version, ...u.patch });
 			status = t('calendar.undone');
 		} catch (e) {
-			error = t(scheduleErrorKey(e) ?? 'calendar.error.generic');
+			error = refusal(e) ?? t(scheduleErrorKey(e) ?? 'calendar.error.generic');
 		}
 		await load();
 	}
@@ -316,6 +318,7 @@
 {/snippet}
 
 <section class="flex flex-col gap-3" data-testid="calendar-view">
+	{#if workspace.projects.some((p) => !can(roleOf(p), 'editTask'))}<LockNote testid="calendar-lock" sentence={t('lock.calendar')} />{/if}
 	<!-- Display "Kalender" of "Aufgaben" (UX step 3): the page brings the heading. -->
 	<Explainer text={t('calendar.hint')} />
 

@@ -46,8 +46,8 @@ it('uses the switch for settings that are on or off', () => {
 		expect(readFileSync(`src/lib/components/${file}.svelte`, 'utf8'), `${file} ${key}`).toMatch(new RegExp(`<Switch\\b(?:=>|[^>])*${key}`));
 });
 
-it('gives the pipeline the same page title as the other pages', () => {
-	expect(readFileSync('src/lib/components/pipeline/PipelineOverview.svelte', 'utf8')).toMatch(/<h2 class="type-dot[^>]*data-testid="view-heading"><DotText/);
+it('gives the machines page the same page title as the other pages', () => {
+	expect(readFileSync('src/lib/components/machines/MachinesView.svelte', 'utf8')).toMatch(/<h2 class="type-dot[^>]*data-testid="view-heading"><DotText/);
 });
 
 it('names no agent tools and no page that does not exist in the page texts', () => {

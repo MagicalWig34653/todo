@@ -61,7 +61,7 @@ test('empty channel: friendly empty state; "Für dich" links it only with a brai
 	await page.setViewportSize({ width: 1280, height: 800 });
 	await page.goto('/for-you');
 	// UX step 3: Brain left the sidebar; until step 4 "Für dich" links it, but only when connected (no mandate, no messages yet).
-	await expect(page.getByRole('navigation', { name: 'Weitere Ansichten' }).getByRole('link', { name: 'Pipeline' })).toBeVisible();
+	await expect(page.getByRole('navigation', { name: 'Weitere Ansichten' }).getByRole('link', { name: 'Rechner' })).toBeVisible();
 	await expect(page.getByRole('navigation', { name: 'Weitere Ansichten' }).getByRole('link', { name: 'Brain', exact: true })).toHaveCount(0);
 	await page.goto('/brain');
 	await expect(page).toHaveURL(/\/brain$/);
