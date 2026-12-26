@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { LockNote } from '#lib/components/ui/lock-note/index.js';
 	import LoadFailed from '#lib/components/app/LoadFailed.svelte';
 	import { Radio } from '#lib/components/ui/radio/index.js';
 	import { api, type Project } from '#lib/api.js';
@@ -225,4 +226,5 @@
 			{#if diff?.removed.length}<p class="text-destructive text-xs break-words" data-testid="{testid}-diff-removed">{t('projectGroups.selection.removedList', { projects: list(diff.removed) })}</p>{/if}
 		{/if}
 	</div>
+	<LockNote testid="{testid}-visible-only" sentence={t('lock.connectionProjects')} />
 </fieldset>

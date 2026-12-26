@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { needSentence } from '#lib/lockSentences.js';
 	import LoadFailed from '#lib/components/app/LoadFailed.svelte';
 	import LoadingPlaceholder from '#lib/components/LoadingPlaceholder.svelte';
 	import { tick, untrack } from 'svelte';
@@ -59,7 +60,7 @@
 	{:else if view.draft}
 		<p class="text-muted-foreground text-sm">{t('pipeline.settings.intro')}</p>
 		{#if !canManage}
-			<p class="bg-muted/60 rounded-xl border p-3 text-sm" data-testid="pipeline-settings-readonly">{t('pipeline.settings.readonly')}</p>
+			<p class="bg-muted/60 rounded-xl border p-3 text-sm" data-testid="pipeline-settings-readonly">{needSentence(project, 'manage')}</p>
 		{/if}
 
 		<form bind:this={form} class="flex min-w-0 flex-col gap-5" novalidate onsubmit={(e) => { e.preventDefault(); void submit(); }}>
@@ -172,7 +173,7 @@
 					aria-live="polite"
 					class={['font-medium [overflow-wrap:anywhere] empty:hidden', view.feedback?.tone === 'error' ? 'text-destructive' : view.feedback?.tone === 'success' ? 'text-success' : 'text-foreground']}
 					data-testid="pipeline-settings-feedback"
-				>{view.feedback ? t(view.feedback.key) : ''}</p>
+				>{view.feedback ? (view.feedback.sentence ?? t(view.feedback.key)) : ''}</p>
 			</div>
 		</form>
 

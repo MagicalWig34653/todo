@@ -6,6 +6,7 @@ import type { MessageKey } from './i18n/index.js';
 import { t } from './i18n/index.js';
 import { bindingsForProject, type ProjectBinding } from './agentsLogic.js';
 import { executionErrorKey, executionSection, isActiveExecution, type ExecutionAction, type ExecutionApi, type PipelineExecution } from './pipelineExecution.js';
+import { refusal } from './refusal.js';
 
 export const PIPELINE_STEPS = ['planner', 'approval', 'developer', 'validation', 'tester', 'review'] as const;
 export type PipelineStepName = (typeof PIPELINE_STEPS)[number];
@@ -388,7 +389,7 @@ export function createPipelineController(view: PipelineView, api: PipelineApi & 
 			if (my !== card) return 'ignored';
 			if (OUTDATED.includes(httpError(e).reason ?? '')) await read(false);
 			if (my !== card) return 'ignored';
-			view.feedback = { tone: 'error', key: decisionErrorKey(e) };
+			view.feedback = { tone: 'error', key: decisionErrorKey(e), sentence: refusal(e) };
 			return 'failed';
 		} finally {
 			if (my === card) view.busy = null;
@@ -418,7 +419,7 @@ export function createPipelineController(view: PipelineView, api: PipelineApi & 
 			if (my !== card) return 'ignored';
 			if (RETRY_OUTDATED.includes(httpError(e).reason ?? '')) await read(false);
 			if (my !== card) return 'ignored';
-			view.feedback = { tone: 'error', key: retryErrorKey(e) };
+			view.feedback = { tone: 'error', key: retryErrorKey(e), sentence: refusal(e) };
 			return 'failed';
 		} finally {
 			if (my === card) view.retrying = null;

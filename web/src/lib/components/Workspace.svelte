@@ -254,7 +254,7 @@
 			</Message>
 		{/if}
 
-		<main class={['w-full min-w-0 flex-1 pb-[calc(6rem+var(--tabbar-extra)+var(--safe-bottom))]', view === 'project' ? 'flex min-h-0 flex-col px-3.5 pt-3.5 menu:px-5 menu:pt-[18px] menu:pb-[18px]' : view === 'pipeline' ? 'px-4 pt-3.5 menu:px-5 menu:pt-4 menu:pb-12' : taskLists ? 'px-4 pt-6 menu:px-5 menu:pt-[18px] menu:pb-12' : 'px-4 pt-6 menu:px-8 menu:pt-8 menu:pb-12']}>
+		<main class={['w-full min-w-0 flex-1 pb-[calc(6rem+var(--tabbar-extra)+var(--safe-bottom))]', view === 'project' ? 'flex min-h-0 flex-col px-3.5 pt-3.5 menu:px-5 menu:pt-[18px] menu:pb-[18px]' : view === 'machines' ? 'px-4 pt-3.5 menu:px-5 menu:pt-4 menu:pb-12' : taskLists ? 'px-4 pt-6 menu:px-5 menu:pt-[18px] menu:pb-12' : 'px-4 pt-6 menu:px-8 menu:pt-8 menu:pb-12']}>
 			{#if view === 'project'}
 				{#if selected}
 					{#key `${selected.id}:${projectVisit}`}
@@ -290,7 +290,7 @@
 			{:else}
 				<!-- Its own box per layout: kept across them it would move with the new padding and count as a jump. -->
 				{#key taskLists}
-				<div class={['mx-auto', taskLists ? 'max-w-none' : view === 'home' || view === 'timeline' ? 'max-w-[1460px]' : view === 'pipeline' ? 'max-w-[1460px]' : view === 'costs' ? 'max-w-5xl' : 'max-w-4xl']}>
+				<div class={['mx-auto', taskLists ? 'max-w-none' : view === 'home' || view === 'timeline' ? 'max-w-[1460px]' : view === 'machines' ? 'max-w-[1460px]' : view === 'costs' ? 'max-w-5xl' : 'max-w-4xl']}>
 					{#if view === 'forYou'}
 						<ForYouView onview={go} onchat={openChat} />
 					{:else if view === 'today' || view === 'upcoming' || view === 'upNext' || view === 'inbox' || view === 'calendar'}
@@ -305,8 +305,8 @@
 						{#await import('./NowView.svelte')}{@render viewSkeleton()}{:then m}<m.default />{/await}
 					{:else if view === 'timeline'}
 						{#await import('./timeline/TimelineView.svelte')}{@render viewSkeleton()}{:then m}<m.default query={routeTimeline} onquery={timelineRoute} ontasks={() => go(AREA_START.tasks)} />{/await}
-					{:else if view === 'pipeline'}
-						{#await import('./pipeline/PipelineOverview.svelte')}{@render viewSkeleton()}{:then m}<m.default />{/await}
+					{:else if view === 'machines'}
+						{#await import('./machines/MachinesView.svelte')}{@render viewSkeleton()}{:then m}<m.default />{/await}
 					{:else if view === 'costs'}
 						{#await import('./CostsView.svelte')}{@render viewSkeleton()}{:then m}<m.default />{/await}
 					{:else if view === 'search'}

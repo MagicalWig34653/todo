@@ -365,6 +365,11 @@ describe('answer route: API or runner (card 152C59C9)', () => {
 		expect(noticeAtField(closed, { ...failed, state: 'answering' })).toBeNull();
 		expect(noticeAtField(status({ route: 'runner', runner: 'offline', api: { reason: 'no_key' } }), waiting)).toBeNull();
 	});
+	it('says who releases the account and offers that to administrators', () => {
+		const none = api({ api: { reason: 'no_account_right' } });
+		expect(fieldNotice(none, true)).toMatchObject({ body: 'Du gibst Konten unter Verwaltung › Claude-API frei.', settings: 'Konto freigeben' });
+		expect(fieldNotice(none, false)).toMatchObject({ body: 'Ein Administrator gibt dein Konto unter Verwaltung › Claude-API frei.', settings: null });
+	});
 	it('says when the limit is over and offers the settings to administrators only', () => {
 		const limit = api({ api: { reason: 'limit_reached', spentUSD: 200, limitUSD: 200 } });
 		const now = new Date('2026-12-31T23:30:00Z');

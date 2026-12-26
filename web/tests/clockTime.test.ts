@@ -31,7 +31,7 @@ describe('clockTime', () => {
 		'lib/liveView.ts',
 		'lib/components/chat/ChatConversation.svelte',
 		'lib/components/pipeline/PipelineEntryFacts.svelte',
-		'lib/components/pipeline/PipelineOverview.svelte',
+		'lib/components/machines/MachinesView.svelte',
 		'lib/components/pipeline/PipelineVersions.svelte',
 		'lib/components/pipeline/PipelineDeployments.svelte'
 	])('%s uses it', (file) => {

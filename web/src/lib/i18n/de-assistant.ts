@@ -30,7 +30,7 @@ export const deAssistant = {
 	'assistant.models': 'Modelle',
 	'assistant.release.title': 'Freigabe und Limit',
 	'assistant.release.hint':
-		'Nur aus angehakten Projekten geht etwas an Anthropic: die Karte mit ihrem Chat und der Stand des Projekts (Kartentitel, letzte Notizen, offene Fragen). Nur Projekte anhaken, die deine Agenten betreuen: Was der Server nicht selbst beantwortet, bleibt sonst ohne Antwort. Kundenprojekte nicht anhaken.',
+		'Nur aus angehakten Projekten geht etwas an Anthropic: die Karte mit ihrem Chat und der Stand des Projekts (Kartentitel, letzte Notizen, offene Fragen). Bei Projekten ohne Agenten bleibt ohne Antwort, was der Server nicht selbst beantwortet.',
 	'assistant.release.current': 'Freigegeben: {projects}',
 	'assistant.release.none': 'Noch kein Projekt freigegeben.',
 	'assistant.release.owner': 'gehört {owner}',

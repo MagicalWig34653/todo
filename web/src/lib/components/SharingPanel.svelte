@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { LockNote } from '#lib/components/ui/lock-note/index.js';
+	import { whoSentence } from '#lib/lockSentences.js';
 	import LoadFailed from './app/LoadFailed.svelte';
 	import { untrack } from 'svelte';
 	import { Select } from '#lib/components/ui/select/index.js';
@@ -284,7 +286,7 @@
 		{/if}
 		{#if loaded && rows.length === 0}<p class="text-muted-foreground text-xs">{t(canManage ? 'share.listEmpty' : 'share.listEmptyReader')}</p>{/if}
 		{#if loaded && owner?.type === 'team'}<p class="text-muted-foreground text-xs">{t('share.ownerTeam', { name: owner.name })}</p>{/if}
-		{#if loaded && !canManage}<p class="bg-muted/60 rounded-lg px-3 py-2 text-sm" data-testid="no-manage">{owner ? t('share.noManageNamed', { name: owner.name }) : t('share.noManage')}</p>{/if}
+		{#if loaded && !canManage}<LockNote class="bg-muted/60 rounded-lg px-3 py-2" testid="no-manage" sentence={owner ? t('share.noManageNamed', { name: owner.name }) : t('share.noManage')} />{/if}
 	</div>
 
 	{#if canManage}

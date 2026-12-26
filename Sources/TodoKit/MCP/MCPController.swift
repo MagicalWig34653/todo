@@ -109,12 +109,19 @@ struct MCPController: RouteCollection {
                 result = .object(["content": .array([.object(["type": .string("text"), "text": .string(text)])]), "isError": .bool(true)])
             } catch {
                 // ADR 0028: a denied project/task is noted for the person (only if they can read it); the agent's answer is unchanged.
+                var unshared = false
                 if let abort = error as? any AbortError, abort.status == .notFound || (abort.status == .forbidden && abort.reason != "insufficient_scope") {
-                    await ConnectionService.noteDenied(arguments: body["params"]["arguments"], grant: grant, user: user, db: req.db)
+                    unshared = await ConnectionService.noteDenied(arguments: body["params"]["arguments"], grant: grant, user: user, db: req.db)
                 }
-                let message = (error as? ExplainedRefusal).map { "\($0.reason): \($0.sentence)" }
+                // A refusal with its own sentence (agent start) stays one text. Otherwise the reason code is first and a second
+                // text says in plain words what is missing and who can change it.
+                let explained = error as? ExplainedRefusal
+                let message = explained.map { "\($0.reason): \($0.sentence)" }
                     ?? (error as? any AbortError).map { $0.status == .notFound ? "not_found" : $0.reason } ?? "invalid_arguments"
-                result = .object(["content": .array([.object(["type": .string("text"), "text": .string(message)])]), "isError": .bool(true)])
+                var sentence = explained == nil ? (error as? any AbortError).flatMap { Denial.sentence(for: $0) } : nil
+                if message == "insufficient_scope" { sentence = Denial.missingScope(tool.scope) }
+                if message == "not_found", unshared { sentence = Denial.projectNotShared }
+                result = .object(["content": .array(([message] + [sentence].compactMap { $0 }).map { JSONValue.object(["type": .string("text"), "text": .string($0)]) }), "isError": .bool(true)])
             }
         default: return try await rpcError(id: id, code: -32601, message: "Method not found").encodeResponse(for: req)
         }
@@ -148,7 +155,7 @@ struct MCPController: RouteCollection {
             "inputSchema": .object(["type": .string("object"), "properties": .object(properties), "required": .strings(required), "additionalProperties": .bool(false)])]) }
     }
     /// All tools: the planning core (below) plus the command-center/workflow tools (`MCPWorkflowTools.swift`).
-    static let tools: [Tool] = coreTools + workflowTools + syncTools + eventTools + actionTools + projectTools + planningTools + discoveryTools + sharingTools + activityTools + boardTools + accountTools + runTools + channelTools + liveSessionTools + connectionTools + deletionTools + pipelineTools + usageTools + deployTools + assignmentTools + seatsTools + callTools + voiceTools + avatarTools
+    static let tools: [Tool] = coreTools + workflowTools + syncTools + eventTools + actionTools + projectTools + planningTools + discoveryTools + sharingTools + activityTools + boardTools + accountTools + runTools + channelTools + liveSessionTools + connectionTools + deletionTools + pipelineTools + usageTools + deployTools + assignmentTools + seatsTools + machineTools + callTools + voiceTools + avatarTools
     /// Task access = the grant lists the task's project AND the user's current role suffices (REST rules).
     func task(_ id: UUID, user: User, grant: OAuthGrant, db: any Database, role: ProjectRole = .read) async throws -> TodoTask {
         let task = try await ProjectAccess(user: user, db: db).task(id, role: role)
@@ -207,6 +214,9 @@ struct MCPController: RouteCollection {
         }
         if Self.callTools.contains(where: { $0.name == name }) {
             return try await callCalls(name, a, user: user, settings: settings, app: app, db: db)
+        }
+        if Self.machineTools.contains(where: { $0.name == name }) {
+            return try await callMachines(name, a, user: user, grant: grant, db: db)
         }
         if Self.seatsTools.contains(where: { $0.name == name }) {
             return try await callSeats(name, a, user: user, grant: grant, db: db)

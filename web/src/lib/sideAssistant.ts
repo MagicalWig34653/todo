@@ -110,6 +110,8 @@ function apiBlocked(reason: AssistantApiReason, isAdmin: boolean, now: Date): Fi
 		({ kind: 'apiBlocked' as const, title: reasonText(reason), body, settings: isAdmin ? settings : null });
 	if (reason === 'limit_reached')
 		return notice(t(isAdmin ? 'assistantChat.route.limitBodyAdmin' : 'assistantChat.route.limitBody', { date: nextMonth(now) }), t('assistantChat.route.changeLimit'));
+	if (reason === 'no_account_right')
+		return notice(t(isAdmin ? 'assistantChat.route.noRightBodyAdmin' : 'assistantChat.route.noRightBody'), t('assistantChat.route.grantAccount'));
 	return notice(t('assistantChat.route.blockedBody'), reason === 'project_not_released' ? t('assistantChat.route.openRelease') : null);
 }
 /** The box above the field while no question is open. */

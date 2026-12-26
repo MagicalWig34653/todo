@@ -5,13 +5,13 @@ import { describe, expect, it } from 'vitest';
 const read = (path: string) => readFileSync(new URL(`../src/lib/components/${path}`, import.meta.url), 'utf8');
 
 describe('v2 page findings', () => {
-	const flow = read('pipeline/PipelineOverview.svelte');
+	const flow = read('machines/MachinesView.svelte');
 
 	it('marks "waiting for you" in the flow view yellow, not in the accent', () => {
-		const lines = flow.split('\n').filter((line) => /stage-mine|mine-summary|pipelineOverview\.(mine'|legendMine)/.test(line));
-		expect(lines.length).toBeGreaterThan(5);
+		const lines = flow.split('\n').filter((line) => /pipelineOverview\.mine'/.test(line));
+		expect(lines.length).toBeGreaterThan(1);
 		expect(lines.filter((line) => line.includes('ui-accent'))).toEqual([]);
-		expect(flow).toContain('var(--signal)');
+		expect(lines.some((line) => line.includes('text-warning-ink'))).toBe(true);
 	});
 
 	it('gives the flow view the same page heading as the other pages', () => {

@@ -12,7 +12,24 @@
 
 - `card-design` war durch PR #385 schon behoben. Behoben hier: `nav-denksekunde`, `speed` (Produkt), `lists-design`, `card-detail`, `passkey-flow` (Test).
 - Lokal gegen das veröffentlichte Backend-Image mit der PWA des Zweigs grün: `nav-denksekunde` 9/9, `speed`, `card-detail`, `lists-design`; vitest 2692/2692.
-- Offen: Lauf in Actions auf dem Zweig und auf `main` (Laufnummer an der Karte).
+- Zusammengeführt: PR #397 und #401. Voller E2E-Lauf auf `main` grün: 51945663765 (`b8243b45f`, 214/214), später auch 51961881347 (`f8c9d4e84`, 214/214).
+- Spätere volle Läufe mit neueren Änderungen anderer Karten waren teils wieder rot (u. a. 51975645032: `review-undo`, `square-keys`); nicht Teil dieses Auftrags.
+
+## 26.12.2026: Projekt mit Rechner-Vorgeschichte löschen (Karte `E4213909`, f-4de87dd3; Branch `brain/project-delete-e4213909-1226`; kein Deploy, kein Release)
+
+- Projektlöschen entfernt Aufträge, Läufe und Runner-Bindungen des Teilbaums (`Agents/AgentHistory.swift`, auch vom Papierkorb genutzt); offener Auftrag: 409 `project_has_open_agent_job` mit Klartext in der PWA.
+- Lokal: `ProjectDeletionAgentHistoryTests` rot (15 Fehler, FK) dann grün, mit `TrashTests`, `PlanningTests`, `AgentBindingRevokeTests` 16/16; vitest 2758/2758; E2E `project-delete-runner` 2/2.
+
+## 26.12.2026: Leere Kacheln der Startseite ohne grauen Kasten (Karte `20955E30`, f-a6225a2f; Branch `brain/start-empty-tiles-20955e30-1226`; nur PWA, kein Deploy, kein TestFlight)
+
+- Linos Wahl „Ohne Kasten“ (26.12.): „Für dich“ und „Ablauf“ zeigen leer nur den Satz; Hinweis in „Auslastung“ kürzer („Rechner unter Agenten koppeln.“).
+- Code: `EmptyState` hat `plain`; Tests: `web/tests/start-empty-tiles.test.ts`, `web/e2e/dashboard.spec.ts` (Handy: Kachel unter 110 px).
+- Kein TestFlight-Build: nur Web. Die Apple-App (`origin/main` `ad926fb`) hat keine Startseite mit diesen Kacheln.
+
+## 26.12.2026: Rechner-Ansicht (Karte `4DB2D02B`, f-2c7639a8; Branch `brain/rechner-ansicht-4db2d02b-1226`; kein Deploy, kein TestFlight)
+
+- Seite „Rechner“ (`/machines`) ersetzt die Pipeline-Übersicht; neue Werkzeuge `report_machines`/`get_machines`, Scope `machines:write`, `report_seats` mit `machine`. Beschreibung und Inventar: `docs/MACHINES.md`.
+- Offen: sendendes Skript im Orchestrator (eigener Auftrag); bis dahin zeigt die Seite „unbekannt“.
 
 ## 26.12.2026: Linux-Geräteprogramm, Rechenverbund Schritt 2 Teil 1 (Karte `6C6FC1E0`, f-9a0028fc; Branch `brain/devices-linux-6c6fc1e0`, nicht gemergt, kein Deploy)
 
@@ -72,6 +89,14 @@
 - Sporadisch rot im vollen Lauf (je ein späterer Lauf grün): `deploy-folders.spec.ts` (`page.reload` über 60 s, Lauf 51929405448) und der Job „Project site“ (Firefox lädt `assets/icon.svg` nicht, Lauf 51938337685). Ein roter voller Lauf hält `:edge`/`:latest` an.
 - Bei vielen Merges verdrängt ein neuer Image-Lauf den wartenden; dann zieht erst der Nachtlauf `:edge` nach.
 - Offen: `docs/BETRIEB.md` und `deploy/swarm/config-help.tsv` sagen noch „edge folgt jedem Build von main“; jetzt nur volle Stände (Änderung dort gleicht den Zweig `deploy` ab, deshalb nicht mitgemacht).
+
+## 26.12.2026: Voller CI-Lauf kürzer (Karte `DCDF05FC`, f-179f8d12; PR #412 in `main`, `2775c70c6`; kein Release, kein Deploy)
+
+- Gemessen: vorher Median 74 Job-Minuten aus 30 vollen Läufen (Lauf 51994424426 mit gleichem Teststand: 76, längster Job 11,4 min); nachher Lauf 52000715292: 47 Job-Minuten, längster Job 7,6 min.
+- Gleicher Bestand: 1947 Backend-Tests (1902 grün, 45 übersprungen wie vorher, Namen und Ergebnisse identisch), 31 Browser-Tests im Backend-E2E-Job.
+- Ziel „halbe Rechenzeit“ (37 min) nicht erreicht. Größte Reste: Browser-Specs im Backend-E2E (5,2 min) und auf der Deploy-Seite (4 min), Bauen 5,5 min, zwei Testteile 12 min.
+- „Deploy folders“ fiel im Lauf einmal mit `page.reload` über 60 s um (bekannt sporadisch), Wiederholung grün.
+- `scripts/ci-test-times.txt` hält die Sekunden je Testklasse; bei schiefen Teilen neu aus den Job-Logs erzeugen.
 
 ## 24.12.2026: Deploy-Vergleich nach Ordnern (Karte `95F4A4B2`, f-f0875139; Branch `brain/deploy-folders-95f4a4b2`, kein Deploy)
 
@@ -135,6 +160,16 @@
 - Tests: CI des PR.
 - 25.12.: Variante „warn“ gebaut (Warnung auf der Bestätigungskarte, Bilder `warning-*` im selben Spec).
 - Offen: Server-Deploy (Lino).
+
+## 25.12.2026: Klartext statt „Forbidden“ (Karte `5FB995A1`, f-298db39d; Branch `brain/plain-denials-5fb995a1-1225`; kein Deploy, kein TestFlight)
+
+- Jede Ablehnung nennt, was fehlt und wer es ändern kann: Server (`Sharing/Denial.swift`, additives `sentence`, MCP) und PWA (Baustein `lock-note` an den Sperren aus Konzept 4.1–4.9). Keine neuen Rechte.
+- Belege: `Tests/TodoKitTests/DenialSentenceTests.swift`, `MCPSharingToolsTests`, `web/tests/lock-sentences.test.ts`, `web/e2e/denial-sentences.spec.ts`.
+- Nachbesserung (Abnahme): Reviews und Rückfragen sind vor dem Klick gesperrt (auch Agentenläufe, „Für dich“, Startseite); nach einer Ablehnung zeigen Pipeline, Kalender und automatischer Start den Satz des Servers; in Liste und „Weitergeben“ steht der Grund sichtbar da. Belege zusätzlich `web/tests/denial-locks.test.ts`.
+- Verlauf, Suche und Kalender filtern nach Freigaben; geprüft durch die vorhandenen Tests `testListActivityIsGrantFilteredAndPaged`, `testTeamGrantsDriveSearchVisibility`, `testSharedAndTeamRightsGovernPlanningViewsAndWrites`.
+- Mit `837D3736` und `4F2C1AE5` zusammengeführt (26.12.): Läufe folgen wieder der Projektrolle, das Startrecht nennt `AgentStartRight.swift`; je Stelle bleibt ein Satz. Ablauf auf MariaDB mit dem Server des Zweigs 9/9 (CI-Lauf 51895106059, befristeter Job danach entfernt), `visibility`, `assignment`, `for-you`, `overview-pages` grün (Lauf 51896083953).
+- Zweite Abnahme (26.12.): Am Review nennt der Satz das Entscheiden; am Deploy gilt die gesperrte Taste von `main` (D091535A). `main` erneut übernommen, Ablauf auf MariaDB erneut grün (CI-Lauf 51901937742).
+- Offen: Apple-App (kommt mit der neuen App-Oberfläche), „Zugriff anfragen“ (Karte 030F01C6).
 
 ## 23.12.2026: Deploy-Vergleich mit Schieber statt Auswahlfeld (Karte `767067B2`, f-1ba1c138; Branch `brain/deploy-slider-767067b2`, kein Deploy)
 
@@ -530,8 +565,8 @@ Hier stehen nur die jüngsten Einträge (neueste oben), Ziel: unter 600 Zeilen. 
 
 ## 20.12.2026: Abnahme-Nachbesserung „nur lokal“ (`1645237C`, f-83cf5c53)
 
-- **Sprechen:** Satz, Telefonhinweis, Zusammenfassung und Einwilligungstext sprechen von „Nur-lokal-Projekten“ statt „Kubus-Projekten“; gilt damit auch für selbst gewählte Projekte.
-- **Suche:** „lokal“, „nur lokal“ und „Kubus“ finden Verwaltung → OpenAI-Stimme.
+- **Sprechen:** Satz, Telefonhinweis, Zusammenfassung und Einwilligungstext sprechen von „Nur-lokal-Projekten“ statt „Kunde-A-Projekten“; gilt damit auch für selbst gewählte Projekte.
+- **Suche:** „lokal“, „nur lokal“ und das Sperrwort finden Verwaltung → OpenAI-Stimme.
 - **Tests:** zuerst rot (`RealtimeProxyTests` 6 Fehlschläge, `web/tests/settingsNav.test.ts` 4), E2E `voice-local-only` prüft Telefon und Suche. Kein Deploy.
 
 ## 20.12.2026: Projekte „nur lokal“ fürs Sprechen wählbar (`1645237C`, f-ca1eb4be)
@@ -567,9 +602,10 @@ Hier stehen nur die jüngsten Einträge (neueste oben), Ziel: unter 600 Zeilen. 
 - Geprüft: `render.mjs` ohne Befund (Kontrast ≥ 4,5:1, nichts abgeschnitten); Tafeln und PDF angesehen. Keine Produkttests nötig.
 - Offen: Linos Antworten; danach Bau in PWA und Apple-Apps.
 - 25.12. (f-194d7984): Umschalter API / Runner (`152C59C9`) gebaut: Server, Vertrag und PWA auf `brain/152c59c9-1225` (Prüfung durch CI), Apple-Teil auf `brain/152c59c9-assistant-route` im Apple-Repo (noch ungetestet, falls dort kein Commit liegt). Farben und Absender im Karten-Chat (`C7042994`) sind nicht Teil davon.
+- 26.12. (f-238dbf54): Server und PWA in `main` (#359, #387, #395, #404, #407), Browserlauf 9 von 9 (51962319403). Apple-Teil in PR #197 offen, wartet auf die Mac-CI. Nebenbefund, nicht behoben: Die Apple-App hat eine kleine englische Texttabelle; auf englisch eingestellten Geräten zeigen per `String(localized:)` geladene Texte ihren Schlüssel.
 - Für den Bau: Der Server muss je Nachricht den Absenderweg (API, Runner, Brain) und vorab den voraussichtlichen Antwortenden liefern; heute nennt `list_comments` bei Agenten `authorName` „Lino“. Dazu nötig: Agenten melden ihre Art (Brain oder Projekt-Agent), und der Karten-Chat braucht die Meldung, ob der Runner erreichbar ist.
-- 26.12. (f-238dbf54): PR #359 ist zusammengeführt. Rest des Mockups in Server und PWA: PR #387; Apple-App (Umschalter samt diesen Teilen): `todo-apple` PR #197. Browser-Beleg gegen den echten Server: `web/e2e/assistant-route.spec.ts` (6 Fälle, Bilder über `e2e.yml`, `specs=assistant-route:chromium`, Spec-Name ohne `.spec.ts`).
-- 26.12. (f-238dbf54): PR #387 ist zusammengeführt. PR #395 ergänzt die Browser-Fälle für leer, ladend, Ladefehler, API-Fehler, Verwaltung und 820 px (jetzt 8 Fälle) und behebt, dass nach einer fehlgeschlagenen Frage der Grund am Eingabefeld fehlte.
+- 26.12. (f-238dbf54): PR #359 ist zusammengeführt. Rest des Mockups in Server und PWA: PR #387; Apple-App (Umschalter samt diesen Teilen): `todo-apple` PR #197. Browser-Beleg gegen den echten Server: `web/e2e/assistant-route.spec.ts` (9 Fälle, Bilder über `e2e.yml`, `specs=assistant-route:chromium`, Spec-Name ohne `.spec.ts`).
+- 26.12. (f-238dbf54): PR #387 ist zusammengeführt. PR #395 ergänzt die Browser-Fälle für leer, ladend, Ladefehler, API-Fehler, Verwaltung und 820 px (jetzt 9 Fälle) und behebt, dass nach einer fehlgeschlagenen Frage der Grund am Eingabefeld fehlte.
 
 ## 18.12.2026: Datei-Kacheln einer Review am Handy knapper (Karte `5E6CA66C`, f-9e948ef1; nur PWA, kein Deploy, keine Apple-App)
 
@@ -705,7 +741,7 @@ Hier stehen nur die jüngsten Einträge (neueste oben), Ziel: unter 600 Zeilen. 
 
 ## 16.12.2026: Telefon, Anruf an das Gespräch gebunden (Karte `77FD6EFF`, f-4f9ecc77; nur Server, kein Deploy)
 
-- `POST /v1/voice/conversations` nimmt `callID` (`contracts/voice.yaml` 1.9.0, Migration `AddVoiceConversationCall`); die Stimme kennt den Anrufgrund, außer er nennt Kubus oder ein lokal-only-Projekt (`docs/entscheidungen.md`).
+- `POST /v1/voice/conversations` nimmt `callID` (`contracts/voice.yaml` 1.9.0, Migration `AddVoiceConversationCall`); die Stimme kennt den Anrufgrund, außer er nennt Kunde A oder ein lokal-only-Projekt (`docs/entscheidungen.md`).
 - Belege: `VoiceCallBindingTests` vorher 7 Fehlschläge, danach grün; `phone-entry` (neuer Fall mit OpenAI-Ersatz, nachts wegen der Ruhezeit übersprungen) und `phone-call` lokal grün.
 - Offen: Die Apps müssen die `callID` nach „Annehmen“ mitgeben (Teil der Gesamtkarte `18C85554`); die PWA tut es nicht.
 
@@ -812,7 +848,7 @@ Hier stehen nur die jüngsten Einträge (neueste oben), Ziel: unter 600 Zeilen. 
 - Befunde B1 bis B11 einzeln abgearbeitet (ADR 0053 Nachtrag 1): B1 Taps beim Speichern gehen nicht mehr verloren (Warteschlange, Anzeige folgt sofort); B2 Einstellungsliste lädt nach jeder Änderung neu; B3 alter Chat-Schalter hebt Stumm und „Nur was mich betrifft“ nicht auf, „Alles“ wird „Angepasst“ mit allem an; B4 Migration gibt Unterprojekten ohne Wahl ihre alten Werte als eigene Zeile; B5 nach Speicherfehler zeigt der Dialog den Stand des Servers; B6 doppelter Auswahlblock im Chat-Reiter entfernt; B7 Bilder mit „Hier prüfen“, „Angepasst“ auch am Handy, Chat-Reiter, Liste nach Änderung am Eltern, Speicherfehler; B8 Knopf „Eigene Wahl entfernen“; B9 Stumm-Chip mit `warning-ink` (Kontrast); B10 „Gespeichert.“ sichtbar; B11 ADR-Verweis 0053.
 - Tests: `ProjectNotifyTests` 13/13 (die zwei neuen zuerst rot: 9 Fehler auf dem alten Stand), E2E `project-notify` 8/8 (der Test zu B1 zuerst rot auf dem alten Picker) und `project-chat` 14/14, vitest 1452, svelte-check 0 Fehler.
 
-## 14.12.2026: Mitteilungen je Projekt einstellen (Karte `A2D9D40E`, f-f50f6e7e, Wunsch von Vaty)
+## 14.12.2026: Mitteilungen je Projekt einstellen (Karte `A2D9D40E`, f-f50f6e7e, Wunsch eines Teammitglieds)
 
 - Neu: je Konto und Projekt die Wahl **Alles · Nur was mich betrifft · Stumm · Angepasst** (Tabelle `project_notify_prefs`, `GET /v1/me/project-notifications`, `GET|PUT|DELETE /v1/projects/{id}/notifications`, Vertrag `contracts/project-notify.yaml`, ADR 0053). Unterprojekte erben von der nächsten Wahl nach oben und lassen sich einzeln ändern; ohne Wahl gilt wie bisher die Kontoeinstellung. „Für dich“ und die Karten bleiben bei Stumm vollständig.
 - Prüfung beim Einreihen (`PushTriggers.allowed`) und beim Senden (`PushDelivery`, auch für die iPhone-App), beide über `NotifyPolicy.allows`. E-Mail-Ereignismeldungen gibt es nicht, dort nichts geändert.
@@ -820,7 +856,7 @@ Hier stehen nur die jüngsten Einträge (neueste oben), Ziel: unter 600 Zeilen. 
 - PWA: Knopf „Mitteilungen: …“ im Projektkopf (Dialog), dieselbe Wahl im Chat-Reiter und in Einstellungen › Darstellung & Mitteilungen › „Mitteilungen je Projekt“ (Baum aller Projekte, Zeile klappt auf). Bilder (390/1280, hell/dunkel): `docs/screenshots/mitteilungen-projekt-a2d9d40e/`.
 - Entscheidung: „Alles“ und „Angepasst“ gehen vor dem Kontoschalter der Projektarten, sonst wäre „Nur was mich betrifft“ bei ausgeschalteten Kontozuweisungen wirkungslos; „Stumm“ stummt auch @-Erwähnungen und an die Person gerichtete Fragen. Tagesüberblick, Bestätigungen und Assistent bleiben auf Kontoebene.
 - Tests: `ProjectNotifyTests` 10/10 mit zwei Personen und einem Agenten über MCP (zuerst 12 Fehler, `docs/belege/mitteilungen-projekt-rot.md`), verwandte Suiten 393 grün, vitest 1452, svelte-check 0 Fehler, E2E `project-notify` 5/5 und `project-chat` 14/14.
-- Nicht möglich: die 7-Tage-Auswertung von Vatys Mitteilungen (kein Zugriff auf das Live-System, die Outbox wird nach 3 Tagen geleert). „Projekt ruhen lassen“ (`3C50337B`) und Deploy-Meldungen (`70A95700`, `6F74579B`) gibt es auf `main` noch nicht; sie müssen die Wahl beim Einbau beachten (ADR 0053).
+- Nicht möglich: die 7-Tage-Auswertung der Mitteilungen des Teammitglieds (kein Zugriff auf das Live-System, die Outbox wird nach 3 Tagen geleert). „Projekt ruhen lassen“ (`3C50337B`) und Deploy-Meldungen (`70A95700`, `6F74579B`) gibt es auf `main` noch nicht; sie müssen die Wahl beim Einbau beachten (ADR 0053).
 
 ## 14.12.2026: Deploy-Vorlage Env-Datei (Karte `7F49288E`, f-d3d4143b)
 
@@ -945,8 +981,8 @@ Hier stehen nur die jüngsten Einträge (neueste oben), Ziel: unter 600 Zeilen. 
 
 ## 12.12.2026: Konzept „Pipeline als Ablaufdiagramm“, Endfassung mit Prototyp (Karte `A7E53D50`, f-1232c185, vorher f-36cdba03)
 
-- Ziel (Lino 12.12.): „mehr und detaillierteren Überblick“ für Lino und Vaty; Richtung A (parallele Plätze) ist gewählt, dazu Bewegung und besondere Funktionen. **Nur Konzept und Prototyp, kein App-Code.**
-- Stand (Konzept-Branch `konzept/pipeline-ablaufdiagramm` bis `bc352b6c` für `main` übernommen, kein PR): `docs/konzepte/pipeline-ablaufdiagramm.md` auf Richtung A umgeschrieben; Prototyp `design/pipeline-ablaufdiagramm/prototyp/index.html` (eine Datei, offline, Sichten Lino/Vaty, drei Detailstufen, neun Bewegungen mit Vorführung, Zeitraffer, Karte verfolgen, hell/dunkel, 390 px, reduzierte Bewegung); PDF 6 Seiten; zwei GIFs; Bilder in `bilder/`.
+- Ziel (Lino 12.12.): „mehr und detaillierteren Überblick“ für Lino und ein Teammitglied; Richtung A (parallele Plätze) ist gewählt, dazu Bewegung und besondere Funktionen. **Nur Konzept und Prototyp, kein App-Code.**
+- Stand (Konzept-Branch `konzept/pipeline-ablaufdiagramm` bis `bc352b6c` für `main` übernommen, kein PR): `docs/konzepte/pipeline-ablaufdiagramm.md` auf Richtung A umgeschrieben; Prototyp `design/pipeline-ablaufdiagramm/prototyp/index.html` (eine Datei, offline, Sichten Lino/Teammitglied, drei Detailstufen, neun Bewegungen mit Vorführung, Zeitraffer, Karte verfolgen, hell/dunkel, 390 px, reduzierte Bewegung); PDF 6 Seiten; zwei GIFs; Bilder in `bilder/`.
 - Prüfung: `sparsam node design/pipeline-ablaufdiagramm/pruefung.mjs`, erster Lauf 237 grün / 2 rot, Endstand 265 grün / 0 rot (Chromium). Die Skizzen der ersten Fassung (Varianten B, C) stehen nur noch in Commit 121cb74f.
 - Abnahme f-36cdba03 („Needs changes“): alle zwölf Befunde behoben oder begründet, Tabelle Befund → Beleg in Kapitel 12 des Konzepts.
 - Entschieden bzw. angenommen: Aufbau A (Lino). Als Annahme eingebaut und änderbar: Plätze behält nur die Kapazität, Strecke endet bei „Im Einsatz“, eigene Seite unter „Für dich“, zuerst nur ansehen. Die Entscheidung „Plätze-Seite als Lagebild“ (4.12.) gilt bis zum Bau weiter.

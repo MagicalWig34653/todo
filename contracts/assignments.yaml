@@ -150,7 +150,7 @@ x-draft:
   reviewConsequence:
     summary: 'Review mit angekündigter Folge (Deploy-Konzept §8.9, Notiz 27.11.2026)'
     field: 'ReviewDTO.consequence, nullable, gesetzt nur beim Anfragen (request_review, POST /v1/tasks/{id}/review):
-      {kind: deploy | testflight | merge | mail | other, summary (1–200 Zeichen, z. B. "Annehmen lädt auf Kubus Test hoch"),
+      {kind: deploy | testflight | merge | mail | other, summary (1–200 Zeichen, z. B. "Annehmen lädt auf den Test von Kunde A hoch"),
       targetID? (Deploy-Ziel desselben Projekts), planURL? (nur Pfad der eigenen Instanz), fileCount?, autoExecute: boolean}.'
     rules: 'Die Folge steht sichtbar in der Review und im Push. Ausgeführt wird sie erst nach accept und nur durch Todolino oder den
       beauftragten Agenten; request_changes, withdraw und das Erledigen der Karte lösen nichts aus. Das Rückgängigmachen einer Annahme

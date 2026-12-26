@@ -4,7 +4,7 @@ Status: angenommen (27.11.2026, Karte 354ADE12, Konzept Orchestrator `docs/konze
 
 ## Kontext
 
-Auf dem Server eines Deploy-Ziels ändern Personen Dateien direkt (Kubus: der Designer per SFTP). Diese „Drift“ soll als Branch
+Auf dem Server eines Deploy-Ziels ändern Personen Dateien direkt (Kunde A: der Designer per SFTP). Diese „Drift“ soll als Branch
 `server/<ziel>-JJJJ-MM-TT` mit verständlichem Commit ins Repo kommen. Der Todolino-Server hat in dieser Phase **keinen Schreibzugriff auf
 GitHub und keine neuen Zugangsdaten**; er ändert auf dem Zielserver nichts.
 

@@ -250,7 +250,7 @@ test('the role "Kommentieren" answers a question of a run, but does not hand it 
 	await openCard(reader, ids.colour);
 	await expect(cardOf(reader).getByTestId('question-prompt')).toContainText('Welche Farbe');
 	await expect(cardOf(reader).getByTestId('question-choices')).toContainText('Moosgrün');
-	await expect(cardOf(reader).getByTestId('question-locked')).toHaveText('Antworten kannst du ab der Rolle „Kommentieren“.');
+	await expect(cardOf(reader).getByTestId('question-locked')).toHaveText('Dafür brauchst du Kommentieren. Du hast Lesen. Anna Berger verwaltet das Projekt.');
 	await expect(cardOf(reader).getByTestId('question-option')).toHaveCount(0);
 	await expect(cardOf(reader).getByTestId('question-answer')).toHaveCount(0);
 	await shoot('6-question-reader', cardOf(reader).getByTestId('question-prompt'), reader, TWO);
@@ -260,7 +260,7 @@ test('the role "Kommentieren" answers a question of a run, but does not hand it 
 	await openCard(commenter, ids.window);
 	await expect(cardOf(commenter).getByTestId('review-summary')).toContainText('80 mal 120 cm');
 	await expect(cardOf(commenter).getByTestId('review-accept')).toHaveCount(0);
-	await expect(cardOf(commenter).getByTestId('review-locked')).toHaveText('Entscheiden kannst du ab der Rolle „Bearbeiten“.');
+	await expect(cardOf(commenter).getByTestId('review-locked')).toHaveText('Zum Entscheiden brauchst du Bearbeiten. Du hast Kommentieren. Anna Berger verwaltet das Projekt.');
 
 	await openCard(commenter, ids.shop);
 	await expect(cardOf(commenter).getByTestId('question-option')).toHaveText([/Kundenkonto, password=\[gefiltert\]/, /Als Gast/]);

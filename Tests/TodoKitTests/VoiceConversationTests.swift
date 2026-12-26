@@ -317,11 +317,14 @@ final class VoiceConversationTests: XCTestCase {
     func testKubusNoticeForPersonsWithKubusProjects() async throws {
         try await run { f in
             let plain = try await start(f)
-            XCTAssertEqual(plain.body["kubusNotice"] as? Bool, false)
-            XCTAssertNil(plain.body["kubusNoticeText"])
+            XCTAssertEqual(plain.body["localOnlyNotice"] as? Bool, false)
+            XCTAssertNil(plain.body["localOnlyNoticeText"])
+            XCTAssertEqual(plain.body["kubusNotice"] as? Bool, false) // alias for installed apps
             _ = try await f.app.json(.POST, "/v1/projects", ["name": "Kubus Praxis"], token: f.human)
             let s = try await start(f)
-            XCTAssertEqual(s.body["kubusNotice"] as? Bool, true)
+            XCTAssertEqual(s.body["localOnlyNotice"] as? Bool, true)
+            XCTAssertEqual(s.body["localOnlyNoticeText"] as? String, "Über OpenAI bitte keine Patientendaten nennen.")
+            XCTAssertEqual(s.body["kubusNotice"] as? Bool, true) // alias for installed apps
             XCTAssertEqual(s.body["kubusNoticeText"] as? String, "Über OpenAI bitte keine Patientendaten nennen.")
         }
     }

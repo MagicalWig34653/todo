@@ -198,7 +198,7 @@
 	<LoadFailed text={t('dash.failed')} onretry={retry} retryTestid="widget-retry" />
 {/snippet}
 
-{#snippet empty(text: string)}<div data-testid="widget-empty"><EmptyState title={text} /></div>{/snippet}
+{#snippet empty(text: string, plain?: boolean)}<div data-testid="widget-empty"><EmptyState title={text} {plain} /></div>{/snippet}
 
 {#snippet taskRow(taskID: string, title: string, detail: string)}
 	<Button variant="ghost" class="-mx-2 h-auto min-h-11 w-[calc(100%+1rem)] flex-col items-start gap-0 px-2 py-1 text-left whitespace-normal" onclick={() => openTask(taskID)}>
@@ -244,7 +244,7 @@
 	{:else if id === 'flow'}
 		{#if seats.loading && !seats.data}{@render skeleton()}
 		{:else if seats.failed && !seats.data}{@render failed(seats.load)}
-		{:else if items.length === 0}{@render empty(t('dash.flow.empty'))}
+		{:else if items.length === 0}{@render empty(t('dash.flow.empty'), true)}
 		{:else}
 			<ol class="grid gap-2 sm:grid-cols-4 xl:grid-cols-8">
 				{#each stations as s (s.stage)}
