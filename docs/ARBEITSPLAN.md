@@ -30,6 +30,10 @@ PR #302: gzip-Stufe 1, schlankes Board, Galerie mit Vorschaubildern, Schranke vo
 
 Teil 1 der Berechtigungs-Umsetzung: ADR 0054. Zusammengeführt wird PR #360 nur mit grüner CI. Die vier Sichtbarkeitsregeln folgen mit ADR 0055 (f-28a92c53, Branch `brain/visibility-837d3736-1226`). Danach offen: beides in der Apple-App.
 
+## Checkpoint 25.12.2026 – Platzhalter der Kachel „Auslastung“ (`673E095E`, f-669502b9)
+
+- Branch `brain/load-tile-placeholder-673e095e-1225`, PR #370, nur PWA. E2E `dashboard` über `e2e.yml` (web=branch) mit Bildern; gemergt wird bei grüner CI, danach nichts offen.
+
 ## Checkpoint 25.12.2026 – Politur der übrigen Seiten (`3B035C44`, f-4349bb37)
 
 - Stand: in `main` (PR #368, `5d55791a`), Bilder an der Karte. Offen: Leerzustand während des Ladens (Teams, Brain,
