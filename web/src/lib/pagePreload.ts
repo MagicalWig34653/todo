@@ -39,6 +39,7 @@ export async function preloadPages(api: ReturnType<typeof createApi>, current: (
 		keep('dashboard', () => readDashboardCenter(api)),
 		keep('dashboard:feed', () => readDashboardFeed(api)),
 		keep('dashboard:needs', () => readDashboardNeeds(api)),
+		keep('dashboard:system', async () => ({ data: await api.systemStatus(), at: Date.now() })),
 		keep('dashboard:layout', async () => mergeLayout((await api.getPreferences()).dashboard?.widgets)),
 		keep('planning:today', () => api.today(browserTimeZone())),
 		keep('projects:progress', () => readProgressCounts(api))

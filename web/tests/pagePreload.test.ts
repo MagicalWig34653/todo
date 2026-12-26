@@ -14,9 +14,10 @@ const api = () => ({
 	feed: vi.fn(async () => ({ items: [] })),
 	getPreferences: vi.fn(async () => ({})),
 	today: vi.fn(async () => []),
+	systemStatus: vi.fn(async () => ({ now: '', items: [] })),
 	listTasks: vi.fn(async () => [{ projectID: 'p', status: 'done' }, { projectID: 'p', status: 'open' }])
 });
-const KEYS = ['forYou', 'now', 'seats', 'dashboard', 'dashboard:feed', 'dashboard:needs', 'dashboard:layout', 'planning:today', 'projects:progress'];
+const KEYS = ['forYou', 'now', 'seats', 'dashboard', 'dashboard:feed', 'dashboard:needs', 'dashboard:layout', 'dashboard:system', 'planning:today', 'projects:progress'];
 const use = (a: ReturnType<typeof api>, current = () => true) => preloadPages(a as never, current);
 
 beforeEach(() => forgetViews());
