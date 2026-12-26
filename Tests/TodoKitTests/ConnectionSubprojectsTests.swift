@@ -256,6 +256,103 @@ final class ConnectionSubprojectsTests: XCTestCase {
         }
     }
 
+    /// An older client with a rule of its own (exclusion, group, "all except") does not know the tick either.
+    private func saveAsOlderClient(_ e: Env, _ projects: [UUID], mode: String = "selected", groups: [UUID] = [], excluded: [UUID] = []) async throws {
+        let selection: [String: Any] = ["mode": mode, "groupIDs": groups.map(\.uuidString), "excludedProjectIDs": excluded.map(\.uuidString), "excludedGroupIDs": [String]()]
+        let r = try await rest(e, .PUT, "/oauth/grants/\(e.grant)/projects", ["project_ids": projects.map(\.uuidString), "selection": selection])
+        XCTAssertEqual(r.status, .ok, "\(r.body ?? [:])")
+    }
+
+    func testAnOlderClientWithARuleTakesDeselectedProjectsAway() async throws {
+        for rule in ["exclusion", "group", "all_except"] {
+            try await run { e in
+                let kept = try await project(e, "Kept", under: e.root), out = try await project(e, "Out", under: e.root)
+                let chosen = try await project(e, "Chosen by name", under: e.root)
+                let deep = try await project(e, "Deep", under: chosen)
+                try await choose(e, [e.root], subtrees: [e.root])
+                let made = try await call(e, "create_project", ["name": "By the agent", "parentID": e.root.uuidString])
+                let own = try XCTUnwrap(((made.json?["project"] as? [String: Any])?["id"] as? String).flatMap(UUID.init(uuidString:)), made.text)
+                try await choose(e, [e.root, chosen, own], subtrees: [e.root, own])
+                var now = try await reach(e)
+                XCTAssertEqual(now, [e.root, kept, out, chosen, deep, own], rule)
+
+                let grouped = try await rest(e, .POST, "/v1/project-groups", ["name": "Group", "projectIDs": [e.unrelated.uuidString]])
+                let group = try XCTUnwrap(((grouped.body?["group"] as? [String: Any])?["id"] as? String).flatMap(UUID.init(uuidString:)))
+                // Twice: a repeated request (answer lost) gives the same result.
+                for _ in 1...2 {
+                    switch rule {
+                    case "exclusion": try await saveAsOlderClient(e, [e.root], excluded: [out])
+                    case "group": try await saveAsOlderClient(e, [e.root], groups: [group], excluded: [out])
+                    default: try await saveAsOlderClient(e, [e.root], mode: "all_except", excluded: [out, chosen, own])
+                    }
+                    now = try await reach(e)
+                    XCTAssertFalse(now.contains(chosen), rule)
+                    XCTAssertFalse(now.contains(own), "\(rule): created by the connection itself")
+                    XCTAssertFalse(now.contains(out), rule)
+                    XCTAssertTrue(now.isSuperset(of: [e.root, kept]), rule)
+                }
+                let refused = try await call(e, "list_tasks", ["projectID": own.uuidString])
+                XCTAssertTrue(refused.isError, rule)
+            }
+        }
+    }
+
+    /// "All except" without naming what was taken off the list: the tick and "all" would both bring it back.
+    func testAnOlderClientSwitchingToAllExceptTakesDeselectedProjectsAway() async throws {
+        try await run { e in
+            let chosen = try await project(e, "Chosen by name", under: e.root), kept = try await project(e, "Kept", under: e.root)
+            try await choose(e, [e.root, chosen], subtrees: [e.root])
+            try await saveAsOlderClient(e, [e.root], mode: "all_except")
+            let now = try await reach(e)
+            XCTAssertEqual(now, [e.root, kept, e.unrelated])
+        }
+    }
+
+    func testAnOlderClientCanChooseADeselectedProjectAgain() async throws {
+        try await run { e in
+            let chosen = try await project(e, "Chosen by name", under: e.root), out = try await project(e, "Out", under: e.root)
+            try await choose(e, [e.root, chosen], subtrees: [e.root], excluded: [out])
+            try await saveAsOlderClient(e, [e.root], excluded: [out])
+            // Its form has no field for exclusions here, it sends them back as it got them.
+            try await saveAsOlderClient(e, [e.root, chosen], excluded: [out, chosen])
+            var now = try await reach(e)
+            XCTAssertEqual(now, [e.root, chosen])
+            // Switching the mode empties its exclusions; what was deselected below the tick stays away.
+            try await choose(e, [e.root], subtrees: [e.root], excluded: [out], mode: "all_except")
+            try await saveAsOlderClient(e, [e.root])
+            now = try await reach(e)
+            XCTAssertEqual(now, [e.root, chosen])
+        }
+    }
+
+    /// Only what lies below a tick is affected: a project taken off the list may still come through a group the person chose.
+    func testAnOlderClientMayReplaceAProjectByItsGroup() async throws {
+        try await run { e in
+            let grouped = try await rest(e, .POST, "/v1/project-groups", ["name": "Group", "projectIDs": [e.unrelated.uuidString]])
+            let group = try XCTUnwrap(((grouped.body?["group"] as? [String: Any])?["id"] as? String).flatMap(UUID.init(uuidString:)))
+            try await choose(e, [e.root, e.unrelated], subtrees: [e.root])
+            try await saveAsOlderClient(e, [e.root], groups: [group])
+            let now = try await reach(e)
+            XCTAssertEqual(now, [e.root, e.unrelated])
+        }
+    }
+
+    /// For a client that sends the tick, the preview names exactly what the save then reaches.
+    func testThePreviewMatchesTheSave() async throws {
+        try await run { e in
+            let kept = try await project(e, "Kept", under: e.root), out = try await project(e, "Out", under: e.root)
+            try await choose(e, [e.root, out], subtrees: [e.root])
+            for mode in ["selected", "all_except"] {
+                let selection: [String: Any] = ["mode": mode, "excludedProjectIDs": [out.uuidString], "subtreeProjectIDs": [e.root.uuidString]]
+                let preview = try await rest(e, .POST, "/v1/project-selection/preview", ["projectIDs": [e.root.uuidString], "selection": selection])
+                let saved = try await choose(e, [e.root], subtrees: [e.root], excluded: [out], mode: mode)
+                XCTAssertEqual(ids(preview.body?["projectIDs"]), ids(saved["project_ids"]), mode)
+                XCTAssertTrue(ids(saved["project_ids"]).isSuperset(of: [e.root, kept]), mode)
+                XCTAssertFalse(ids(saved["project_ids"]).contains(out), mode)
+            }
+        }
+    }
+
     /// A tick set through the assistant, before the person was ever asked in the form, stays as well.
     func testARequestWithoutASelectionKeepsATickSetByTheAssistant() async throws {
         try await run { e in
