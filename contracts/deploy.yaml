@@ -715,7 +715,7 @@ components:
         ok: {type: boolean}
         code: {type: string, description: 'deploy_github_not_configured, deploy_github_config_invalid, deploy_github_repository_not_allowed, deploy_github_repository_required, deploy_github_repository_public, deploy_github_assignment_revoked, deploy_github_installation_removed, deploy_github_installation_suspended, deploy_github_repository_removed, deploy_github_repository_changed, deploy_github_repository_access_lost, deploy_github_base_unknown, deploy_pull_nothing, deploy_github_auth_failed, deploy_github_forbidden, deploy_github_not_found, deploy_github_unavailable, deploy_github_failed, deploy_github_branch_exists, deploy_github_pr_failed (branch und commit sind gesetzt), deploy_pull_already_open (genau dieser Server-Stand liegt schon im offenen Pull Request aus pullRequest; ab 1.17.0) oder ein Fehlercode der Verbindung'}
         repository: {type: string, example: owner/repo}
-        branch: {type: string, example: server/kubus-test-2026-11-28}
+        branch: {type: string, example: server/shop-test-2026-11-28}
         baseBranch: {type: string}
         baseCommit: {type: string}
         commit: {type: string}
@@ -732,7 +732,7 @@ components:
       properties:
         ok: {type: boolean}
         code: {type: string}
-        branch: {type: string, example: server/kubus-test-2026-11-27}
+        branch: {type: string, example: server/shop-test-2026-11-27}
         commitMessage: {type: string}
         baseCommit: {type: string, description: 'nur beim Stand aus GitHub'}
         repository: {type: string, description: 'nur beim Stand aus GitHub'}

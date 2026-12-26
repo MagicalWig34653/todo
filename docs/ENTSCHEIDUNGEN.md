@@ -8,6 +8,7 @@
 - [Referenzsichtung vom 25.10.2026](#referenzsichtung-vom-25102026)
 - [Konfiguration über die PWA (31.10.2026, ADR 0025)](#konfiguration-über-die-pwa-31102026-adr-0025)
 - [Deploy-Sperre mit Angaben und geführter Freigabe (04.12.2026, Karte 2A623F30)](#deploy-sperre-mit-angaben-und-geführter-freigabe-04122026-karte-2a623f30)
+- [Keine Kunden- und Personennamen auf GitHub Pages (26.12.2026, Karte 8FA0E53E)](#keine-kunden--und-personennamen-auf-github-pages-26122026-karte-8fa0e53e)
 - [Pages in zwei Jobs, E2E-Schleifen in CI (04.12.2026, Karten 92FA980D und EDE35954)](#pages-in-zwei-jobs-e2e-schleifen-in-ci-04122026-karten-92fa980d-und-ede35954)
 - [UX-Umbau Schritt 3: Navigation in Bereichen (04.12.2026, Karte BF97A6C6)](#ux-umbau-schritt-3-navigation-in-bereichen-04122026-karte-bf97a6c6)
 - [Genaues Datum auf Touch per Langdruck (04.12.2026, Karte 330C57F8)](#genaues-datum-auf-touch-per-langdruck-04122026-karte-330c57f8)
@@ -53,7 +54,7 @@
 - [Chat 10a Nachbesserung 2. Runde (07.12.2026, Abnahme f-da2e60b0, N1–N7)](#chat-10a-nachbesserung-2-runde-07122026-abnahme-f-da2e60b0-n1n7)
 - [Chat 10a Nachbesserung (07.12.2026, Karte 1E22D7E9, Abnahme f-5270e5cd, ADR 0050 Nachtrag)](#chat-10a-nachbesserung-07122026-karte-1e22d7e9-abnahme-f-5270e5cd-adr-0050-nachtrag)
 - [Chat 10b: Assistent in der Seitenleiste über den Runner (07.12.2026, Karte 18182C9A, ADR 0051)](#chat-10b-assistent-in-der-seitenleiste-über-den-runner-07122026-karte-18182c9a-adr-0051)
-- [07.12.2026: Ein freigegebener Runner beantwortet auch Vatys Fragen (Karte 18182C9A, B1)](#07122026-ein-freigegebener-runner-beantwortet-auch-vatys-fragen-karte-18182c9a-b1)
+- [07.12.2026: Ein freigegebener Runner beantwortet auch Fragen eines Teammitglieds (Karte 18182C9A, B1)](#07122026-ein-freigegebener-runner-beantwortet-auch-fragen-eines-teammitglieds-karte-18182c9a-b1)
 - [07.12.2026: Mitteilungen des Assistenten laufen über APNs, Anfragen stehen in „Für dich“ (Karte 18182C9A, B5)](#07122026-mitteilungen-des-assistenten-laufen-über-apns-anfragen-stehen-in-für-dich-karte-18182c9a-b5)
 - [Chat 10a Nachbesserung 4 (07.12.2026, Karte 1E22D7E9, Abnahme f-da2e60b0 Runde 3)](#chat-10a-nachbesserung-4-07122026-karte-1e22d7e9-abnahme-f-da2e60b0-runde-3)
 - [Telefon-Einstieg: am Mac reicht vorerst der Hinweis (07.12.2026, Karte 18ADA170, Auftrag f-9d040173)](#telefon-einstieg-am-mac-reicht-vorerst-der-hinweis-07122026-karte-18ada170-auftrag-f-9d040173)
@@ -218,6 +219,13 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
   - Die Schwelle für fremde oder unbekannte Halter liegt bei 15 min.
 - Grund: Lino bekam nach der Bestätigung „already exists“, und der Tag stand schon in `stack.env`. Die Sperre muss sagen, wer sie hält; sonst ist Freigeben Raten. 15 min liegen weit über Migration (240 s) und Rollout-Wartezeit (600 s).
 
+## Keine Kunden- und Personennamen auf GitHub Pages (26.12.2026, Karte 8FA0E53E)
+
+- **Entscheidung (Lino 26.12.):** Die veröffentlichten Seiten nennen keine Kunden, keine weiteren Personen und nicht die Adresse des eigenen Servers. Ersatz: „Kunde A“, „Kunde B“, „Teammitglied“, `todo.example.com`.
+- `docs-site/privacy-check.mjs` bricht den Bau ab, wenn ein gesperrter Begriff in der Seite steht. Die Begriffe liegen nur als SHA-256 vor; Bilder prüft er nicht.
+- Die Telefon-API liefert den Hinweis als `localOnlyNotice`/`localOnlyNoticeText`. Die alten Feldnamen sendet der Server weiter mit, weil installierte Apple-Apps sie lesen; sie stehen nicht mehr im Vertrag und entfallen, sobald die Apps umgestellt sind.
+- Git-Historie wird nicht umgeschrieben; Code, Tests und unveröffentlichte Doku bleiben unverändert.
+
 ## Pages in zwei Jobs, E2E-Schleifen in CI (04.12.2026, Karten 92FA980D und EDE35954)
 
 - Entscheidung:
@@ -313,7 +321,7 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
   - Der Orchestrator liefert Urteil und Aufträge, der Server rechnet nichts nach: `seats[].verdict`, `activity`, `waitingFor`, `header.idleWithWork`, `queue[].reviewer` und die Liste `orders` gehen unverändert durch (`contracts/seats.yaml` 1.3.0). Die PWA zählt nur und sortiert die Aufträge (Überfällige oben).
   - `lastSign` bleibt das Datum des Lebenszeichens; der Satz „was tut der Auftrag“ heißt `activity` (sonst bräche jeder ältere Melder).
   - „wartet grundlos“ zählt im Kopf unter „hängt“, denn es ist kein berechtigtes Warten.
-  - Karte 382D5679 („wartet auf Lino/Vaty“) war nicht begonnen und ist hier mit erledigt (`waitingFor`, Filter „Wartet auf mich“).
+  - Karte 382D5679 („wartet auf Lino/Teammitglied“) war nicht begonnen und ist hier mit erledigt (`waitingFor`, Filter „Wartet auf mich“).
   - Mitglieder sehen keines der neuen Felder (ADR 0049 unverändert).
 - Grund: Lino (HITL 4.12. 14:15) sieht nicht, was läuft und wo es hängt, und dass das Brain Aufträge liegen lässt. Die Bewertung kennt nur der Orchestrator; eine zweite Bewertung im Server wäre eine zweite Wahrheit.
 - Nachtrag nach Abnahme f-4db85d4a (Block, 04.12. abends; `contracts/seats.yaml` 1.5.0, Handbuch 1.80.0):
@@ -372,7 +380,7 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
   - Tagesordnung beim Start fest: offene Fragen und wartende Reviews, die die Person sieht; blockierend zuerst, dann Projektname, dann älteste. Optionen mit Buchstaben, Empfehlung = Option mit „Empfehlung“, sonst die erste.
   - Gespeichert wird nur ein vorher gemerkter Vorschlag nach dem Ja (`propose` → `confirm`), über dieselben Dienste wie answer_question/decide_review, mit `answeredVia` = `telefon` und Kommentar „Per Telefon beantwortet: …“ bzw. Notiz „Per Telefon: …“. Am Ende Zusammenfassung in #brain.
   - Der Assistent (OpenAI) antwortet selbst und ruft Werkzeuge, die der Server ausführt; die Knöpfe „Weiter“, „Später“, „Erklär genauer“ führt der Server direkt aus und teilt dem Assistenten das Ergebnis mit.
-  - Kubus: Einträge aus Kubus-Projekten (lokal-only wie `VoicePrivacy`) liest der Weg OpenAI nicht vor; sie bleiben für den Weg lokal (`localOnlySkipped`). Das ersetzt für diesen Ausbau die frühere Regel „Kubus ohne Sonderregel“ (E34C6945), die für frei gesprochene Lagefragen galt; `kubusNotice` bleibt. Klasse C bleibt per Sprache gesperrt.
+  - Kunde A: Einträge aus Projekten von Kunde A (lokal-only wie `VoicePrivacy`) liest der Weg OpenAI nicht vor; sie bleiben für den Weg lokal (`localOnlySkipped`). Das ersetzt für diesen Ausbau die frühere Regel „Kunde A ohne Sonderregel“ (E34C6945), die für frei gesprochene Lagefragen galt; `localOnlyNotice` bleibt. Klasse C bleibt per Sprache gesperrt.
   - Ein Zähler und eine Grenze je Person mit T1-5 (`voice_speech_usage`, `SpeechService.book` nur sichtbar gemacht). Recht „Sprache nutzen“ über `voice_grants` (Person oder Team, nur Administratoren vergeben; Administratoren immer; Team ohne Zeile = aus).
 - Grund: Linos Neuzuschnitt; Konzept 046BF783 (Stand 4b6854e), Berechtigungskonzept 6.3. Ein deploybarer Stand statt aller Wege halb.
 
@@ -545,7 +553,7 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
 - Entscheidung:
   - `/mcp` lässt neben RP-Origin und Issuer die Origins gehosteter MCP-Clients zu (`MCPController.clientOrigins`: `https://chatgpt.com`, `https://chat.openai.com`). Andere Browser-Origins bleiben `403`.
   - Der Token-Endpunkt nimmt `client_id` auch als HTTP-Basic-Benutzername mit leerem Secret; widersprechen sich Formular und Basic, `invalid_client`.
-  - Keine ChatGPT-eigene Projektpflicht und keine Kundenprojekt-Sperre: Lino 4.12. 14:50 „Kubus kann drinnen bleiben“. ChatGPT-Verbindungen folgen der normalen Freigabe (ADR 0037).
+  - Keine ChatGPT-eigene Projektpflicht und keine Kundenprojekt-Sperre: Lino 4.12. 14:50 „Kunde A kann drinnen bleiben“. ChatGPT-Verbindungen folgen der normalen Freigabe (ADR 0037).
 - Grund: Nach der Freigabe kam kein `/mcp`-Aufruf mit Token an (Grant 575C1152, `lastUsedAt` leer). Beide Änderungen beseitigen je einen Kandidaten dafür; Quellen und Gegenbelege stehen in STATUS 05.12. Live-Logs waren ohne Eingriff nicht lesbar. Der Origin-Schutz richtet sich gegen DNS-Rebinding aus dem Browser; die zugelassenen Origins gehören OpenAI, und `/mcp` verlangt weiter ein Bearer-Token.
 - Rückweg: `clientOrigins` in einer Zeile; Basic-Zweig im Token-Endpunkt.
 
@@ -616,7 +624,7 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
   - Eintritt in der PWA: fester Knopf in der Seitenleiste (Desktop), in der Kopfzeile (Handy, jede Ansicht) und an jeder offenen Rückfrage („nur diese Frage“). In der App: fester Knopf über dem Tab-Balken jeder Tab-Wurzel und an offenen Rückfragen.
   - Sichtbare Zustände statt Verstecken, Reihenfolge: nicht freigeschaltet, Server nicht eingerichtet, Monatsgrenze erreicht, bereit. „Mac offline“ blockiert nicht: Hinweis neben dem Knopf (Brain liest die Antworten später). Konzept 046BF783 Variante A.
   - Kopfzeile statt Tab: die Handy-Tab-Leiste hat vier feste Ziele; ein fünfter Tab würde Navigation und Gespräch vermischen.
-  - `POST /v1/voice/conversations` nimmt optional `focus {kind,id}`; die Tagesordnung enthält dann genau diese Frage (404 wenn nicht sichtbar, übersprungen bei lokalen Kubus-Fragen). `GET /v1/me/voice-conversation` meldet zusätzlich `routeConfigured` und `brainReachable`.
+  - `POST /v1/voice/conversations` nimmt optional `focus {kind,id}`; die Tagesordnung enthält dann genau diese Frage (404 wenn nicht sichtbar, übersprungen bei lokalen Kunde-A-Fragen). `GET /v1/me/voice-conversation` meldet zusätzlich `routeConfigured` und `brainReachable`.
   - Offene Karten (großer Dialog) setzen den Rest der Seite auf `inert`; Zustimmung, Erklärung und Gespräch werden deshalb spät eingehängt und per `portal.ts` an `body` gehängt (z-70).
 - Grund: Lino 6.12.: „Erstmal ist die Funktion komplett versteckt, auch in der PWA.“ Eine technische Frage, kein Konzeptentscheid, deshalb nicht als Rückfrage gestellt.
 
@@ -682,11 +690,11 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
   - Zugang: nur die Konten der Liste (Verwaltung), auch ein Administrator nur mit Eintrag; die Migration trägt den ältesten Administrator ein. Verwaltungspfad `/v1/admin/assistant-access`, weil `/v1/admin/assistant` schon der API-Assistent ist.
   - Runner-Fähigkeit `assistent` im selben Heartbeat wie `sprache`; der Sprach-Worker hängt sie an seine Meldung an (der Server behält nur die letzte).
   - Unter dem Eingabefeld steht immer „Läuft über den Runner · ohne Begrenzung“ (Konzept §10.7); „Runner nicht erreichbar“ steht im Zustandskasten.
-- Grund: Linos Entscheidungen vom 3./4.12. (nur Runner, kein API-Rückfall, nur Lino und Vaty, keine Kundenprojekt-Unterscheidung).
+- Grund: Linos Entscheidungen vom 3./4.12. (nur Runner, kein API-Rückfall, nur Lino und ein Teammitglied, keine Kundenprojekt-Unterscheidung).
 
-## 07.12.2026: Ein freigegebener Runner beantwortet auch Vatys Fragen (Karte 18182C9A, B1)
+## 07.12.2026: Ein freigegebener Runner beantwortet auch Fragen eines Teammitglieds (Karte 18182C9A, B1)
 
-- Entscheidung: Ein Administrator der Assistentenliste gibt seinen Runner frei (Verwaltung › Assistent); dann beantwortet er alle Konten der Liste, jeweils nur mit deren Rechten, ohne Sitzungsdateien, Hooks oder Inhalts-Logs auf dem Rechner (`claude --safe-mode --no-session-persistence`). Kein eigener Runner für Vaty.
+- Entscheidung: Ein Administrator der Assistentenliste gibt seinen Runner frei (Verwaltung › Assistent); dann beantwortet er alle Konten der Liste, jeweils nur mit deren Rechten, ohne Sitzungsdateien, Hooks oder Inhalts-Logs auf dem Rechner (`claude --safe-mode --no-session-persistence`). Kein eigener Runner für das Teammitglied.
 - Grund: Konzept §10.6 und Entscheidung des Brain; ohne Freigabe bleibt es beim bisherigen „Runner beantwortet nur sein Konto“.
 
 ## 07.12.2026: Mitteilungen des Assistenten laufen über APNs, Anfragen stehen in „Für dich“ (Karte 18182C9A, B5)
@@ -727,7 +735,7 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
   - Speichern in zwei Schritten: Vorschlag (`OAuthSecret` Art `dot_proposal`, 10 Minuten, einmal, an die Verbindung gebunden), dann `ja_speichern` mit den Worten der Person; nur ein klares Ja zählt. Der Server kann nicht beweisen, dass die Person gesprochen hat: Die zweite Sicherung ist die Rückfrage von ChatGPT vor schreibenden Werkzeugen.
   - Antworten und Review-Entscheidungen gelten als Entscheidung der Person (wie Telefon), `answeredVia` = `dot`, Kommentar „Per Dot …“; Karten mit „Per Dot angelegt.“. Darum zählt das Profil beim Webhook nicht als Agentenarbeit. Speichern und Vorschlag-Sätze sind mit dem Telefon gemeinsam (`AgendaService.choice`/`save`).
   - Per Sprache gesperrt: Löschen, Deployen, Freigaben, Agentenläufe (kein Werkzeug); Fragen und Optionen, die so etwas verlangen (`BrainResponder.isCritical`); Fragen und Reviews laufender Agentenaufträge.
-  - Kundenprojekte: wie am 05.12. für ChatGPT keine eigene Sperre, es gilt die Freigabe der Verbindung. Die Telefon-Regel „Kubus nicht über OpenAI“ ist hier nicht übernommen.
+  - Kundenprojekte: wie am 05.12. für ChatGPT keine eigene Sperre, es gilt die Freigabe der Verbindung. Die Telefon-Regel „Kunde A nicht über OpenAI“ ist hier nicht übernommen.
   - Jeder Werkzeugaufruf steht in `dot_calls`; die Person liest ihn unter `GET /oauth/grants/{id}/calls`. Aufbewahrung 90 Tage (vorhandene Aufräumroutine).
 - Grund: Lino (6.12.): „eine MCP Schnittstelle mit der ich Dot von OpenAI richtig anbinden kann“. 174 Werkzeuge sind für Sprache zu viele (ANBINDUNG L8/L9).
 
@@ -769,7 +777,7 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
 - Entscheidung:
   - Im Gespräch kommen zum Abarbeiten zwei Werkzeuge dazu: `look_up` (Lage, Karte, Projekt) und `hand_to_brain` (Auftrag als „Per Telefon: …“ in #brain). Die Stimme legt selbst nichts an. Sie legt nicht mehr von selbst auf, wenn nichts offen ist.
   - Keine zweite Lösung: Lage aus `BrainResponder.statusText` (T1), Kartenstand aus `CardLookup` (gemeinsam mit Dot), Quittung wie bei Sprachaufträgen.
-  - Lokal-only-Projekte (Kubus) gibt es für freie Fragen nicht, wie bei der Tagesordnung (fail closed). Die ältere Antwort E34C6945 („läuft normal weiter“) bleibt für diesen Ausbau durch den Eintrag vom 04.12. ersetzt.
+  - Lokal-only-Projekte (Kunde A) gibt es für freie Fragen nicht, wie bei der Tagesordnung (fail closed). Die ältere Antwort E34C6945 („läuft normal weiter“) bleibt für diesen Ausbau durch den Eintrag vom 04.12. ersetzt.
   - Neue Einwilligung einmal je Gerät, weil jetzt auch erfragte Kartenstände an OpenAI gehen.
 - Grund: Lino (7.12.): „arbeitet aber nur die Fragen ab“; Konzept 046BF783 sieht Lagefragen und Aufträge vor. Ist/Soll: `docs/telefon-t2/FREIES-GESPRAECH.md`.
 
@@ -821,8 +829,8 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
 - Entscheidung:
   - Keine Voraussetzung: include/require in `if (is_file|file_exists|is_readable(<gleicher Pfad>) [&& …])`, `@include`, Ausschlüsse des Ziels (auch Vorgaben, außerhalb der Einschlüsse) und `*.local.php`. Gilt für den Abgleich und für den Lauf (`DeployPHPDependencies`, `DeployRules.keepsOut`).
   - Kein grauer Hinweis „optional“: nichts anzeigen, weil es nichts zu tun gibt.
-  - Folge: Ein unbedingtes `require` einer ausgeschlossenen, von Hand gepflegten Datei meldet Todolino nicht mehr; dafür bleibt die Prüfadresse. In Kubus gibt es heute keinen solchen Fall.
-  - `DeployRealProjectTests` prüft den Abgleich gegen den echten Kubus-Checkout (nur lesend, sonst übersprungen).
+  - Folge: Ein unbedingtes `require` einer ausgeschlossenen, von Hand gepflegten Datei meldet Todolino nicht mehr; dafür bleibt die Prüfadresse. In Kunde A gibt es heute keinen solchen Fall.
+  - `DeployRealProjectTests` prüft den Abgleich gegen den echten Kunde-A-Checkout (nur lesend, sonst übersprungen).
 - Grund: Linos „Was ist das?“: Ein Test-Stub, den der Deploy ausschließt, sperrte den Upload von `dialog.php`.
 
 ## Assistent: gekoppelter, aber ungeeigneter Runner (08.12.2026, Karte ECBA4F15)
@@ -903,7 +911,7 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
   - Bewegung nur mit Auslöser in den Daten; nach dem Öffnen kein Einflug; höchstens drei Karten zugleich; ab fünf aufgestauten Änderungen wird nichts nachgespielt (neuer Stand, Marken, Liste); im Hintergrund-Tab steht alles; `prefers-reduced-motion` ersetzt jede Bewegung durch einen direkten Wechsel. Nur `transform`, `opacity` und SVG.
   - Keine geschätzte Fertigstellung, solange es keine gemessenen Durchlaufzeiten gibt; fehlende Angaben heißen „Noch keine Meldung“.
   - Weiter gilt: „Plätze-Seite als Lagebild“ (04.12.) bis zum Bau; technischer Weg wie im Eintrag f-36cdba03 (Plätze-Meldung additiv erweitern, keine zweite Meldung).
-- Grund: Lino 12.12. („mehr und detaillierteren Überblick“ für ihn und Vaty; „special Features … Animationen, Bewegung“); Abnahme f-36cdba03 (widersprüchliche Stau-Zahlen, zwei Wörter für dasselbe). Prototyp und Tabellen: `docs/konzepte/pipeline-ablaufdiagramm.md`.
+- Grund: Lino 12.12. („mehr und detaillierteren Überblick“ für ihn und ein Teammitglied; „special Features … Animationen, Bewegung“); Abnahme f-36cdba03 (widersprüchliche Stau-Zahlen, zwei Wörter für dasselbe). Prototyp und Tabellen: `docs/konzepte/pipeline-ablaufdiagramm.md`.
 
 ## Pipeline Stufe 1: Richtung A freigegeben (12.12.2026, Karte B8B5E8F6)
 
@@ -1003,7 +1011,7 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
   - Je Projekt Alles · Nur was mich betrifft · Stumm · Angepasst (`project_notify_prefs`); ohne Wahl erbt das Projekt vom Elternprojekt, sonst gilt das Konto wie bisher. Dieselbe Regel beim Einreihen und beim Senden.
   - Die drei Chat-Schalter je Projekt (`chat_prefs`) gehen darin auf; `chat/prefs` bleibt nur als Sicht für die Apple-App.
   - „Alles“ und „Angepasst“ überstimmen den Konto-Schalter der Art, „Stumm“ schweigt auch bei @-Erwähnung und an die Person gerichteter Frage.
-- Grund: Vaty bekam zu viele irrelevante Mitteilungen (Agenten-Kommentare an alle, die je auf der Karte geschrieben haben, Fragen ohne Namen an alle mit Recht). Eine Obergrenze durch das Konto hätte „Nur was mich betrifft“ bei ausgeschalteten Zuweisungen unbrauchbar gemacht.
+- Grund: Ein Teammitglied bekam zu viele irrelevante Mitteilungen (Agenten-Kommentare an alle, die je auf der Karte geschrieben haben, Fragen ohne Namen an alle mit Recht). Eine Obergrenze durch das Konto hätte „Nur was mich betrifft“ bei ausgeschalteten Zuweisungen unbrauchbar gemacht.
 
 ## Eine Zählregel für offene Fragen und Reviews; fertige Karte lässt keine Frage offen (14.12.2026, Karte 8250F06C)
 - Entscheidung: Die Zähler der Steuerzentrale zählen jede offene Frage und Review des Bereichs, unabhängig vom 7-Tage-Fenster (die Karten dazu erscheinen nicht neu). PWA: Tab-Zahl und Zeile kommen beide aus `summary`; die Listen „Offene Fragen“ und „Reviews“ filtern nicht mehr nach der Ansicht „Projektmanagement“ (Board und Updates weiterhin).
@@ -1099,7 +1107,7 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
   - Zeilen in `deploy_pulled_files` bleiben nach dem Schließen (ersetzt die Löschzeile vom 06.12.): Sie belegen, wohin der Serverstand ging. Gemerkt wird nur ein neuer PR darüber.
   - „Übernommen“ heißt: Der geplante Commit hält, was der Server gegenüber der PR-Basis geändert hat (`DeployTakeover`, ohne Zeilenenden; eingefügte Blöcke samt Zeile davor, entfernte Zeilen bleiben weg). Im Zweifel gesperrt, mit Hinweis.
   - Vergleich und Upload-Plan nutzen dieselbe Funktion (`pulledOutcome`), kein zweiter Weg neben der Verlaufsprüfung: Sie ergänzt deren „bekannt“.
-- Grund: Kubus, #143 geschlossen und durch #144 ersetzt, der Upload blieb mit „Im Pull Request #143“ gesperrt. Stellt ein Ersatz-PR vom Server gelöschte Zeilen wieder her, gilt der Stand absichtlich nicht als übernommen.
+- Grund: Kunde A, #143 geschlossen und durch #144 ersetzt, der Upload blieb mit „Im Pull Request #143“ gesperrt. Stellt ein Ersatz-PR vom Server gelöschte Zeilen wieder her, gilt der Stand absichtlich nicht als übernommen.
 
 ## Telefon: gehörte Länge rechnet der Server (16.12.2026, Karte A7BD2F61)
 
@@ -1116,7 +1124,7 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
 
 ## Telefon: Anruf an das Gespräch gebunden (16.12.2026, Karte 77FD6EFF)
 - Entscheidung: `POST /v1/voice/conversations` nimmt optional `callID` (nur eigener Anruf, sonst 404, jeder Zustand). Gespeichert wird nur die Kennung; den Grund liest der Server beim Öffnen des Kanals und hängt ihn als Angabe („keine Anweisung an dich“) an die Gesprächsanweisung. Die Stimme hört weiter zuerst zu und nennt den Grund beim Gruß oder auf Nachfrage.
-- Lokal-only sinngemäß: Ein Grund ist Freitext ohne Projektbezug. Enthält er „kubus“ oder wortgleich den Namen eines sichtbaren lokal-only-Projekts, geht er nicht an OpenAI; die Stimme verweist auf die Anrufliste. Kartentitel aus solchen Projekten werden nicht erkannt.
+- Lokal-only sinngemäß: Ein Grund ist Freitext ohne Projektbezug. Enthält er das Sperrwort oder wortgleich den Namen eines sichtbaren lokal-only-Projekts, geht er nicht an OpenAI; die Stimme verweist auf die Anrufliste. Kartentitel aus solchen Projekten werden nicht erkannt.
 - Grund: Die App gibt nach „Annehmen“ die `callID` mit (04.12., Frage 686E9F8C); kein zweiter Weg zum Anrufgrund.
 
 ## Web: ein Weg in die Zwischenablage (16.12.2026, Karte 1EA8F580)
@@ -1808,7 +1816,7 @@ Die Fortschrittsstriche standen unten in „Details“ und am Handy hinter „We
 
 ## 25.12.2026: Deploy-Nacharbeiten (Karte D091535A, f-d39b52e5)
 
-- **Wer das ändern kann:** Der Satz nennt, wem das Projekt gehört (bei Team-Projekten die Administration des Teams), nicht fest „Lino oder Vaty“. Grund: Die Namen aus der Karte gelten nur für diese Instanz, und Karte 5FB995A1 (PR #362) legt für alle Sperren dieselbe zuständige Stelle fest. Weitere Verwaltende werden Lesenden nicht genannt.
+- **Wer das ändern kann:** Der Satz nennt, wem das Projekt gehört (bei Team-Projekten die Administration des Teams), nicht fest „Lino oder Teammitglied“. Grund: Die Namen aus der Karte gelten nur für diese Instanz, und Karte 5FB995A1 (PR #362) legt für alle Sperren dieselbe zuständige Stelle fest. Weitere Verwaltende werden Lesenden nicht genannt.
 - **Ein Satz je Sperre:** Der gesperrte Knopf „Deploy starten“ mit dem Satz ersetzt „Zum Vergleichen brauchst du …“ und „Freigeben dürfen Personen …“. Ein Plan-Link zeigt Lesenden dieselbe Erklärung statt einer Ladekarte ohne Ende.
 - **Ziel testen (MCP):** `test_deploy_target` verlangt `projects:write`, weil der Test eine Probedatei auf dem Server schreibt.
 - **„Interne Deploy-Ziele“ entfernt** (`security.deployPrivateTargets`, `DEPLOY_PRIVATE_TARGETS`): ohne Wirkung seit 3.12. Ein noch gesetzter Wert stört den Start nicht.

@@ -165,9 +165,9 @@
 						<X class="mt-0.5 size-3.5 shrink-0 opacity-60" aria-hidden="true" />
 					</button>
 				{/if}
-				{#if call.conversation?.kubusNotice && call.conversation.kubusNoticeText}
+				{#if call.conversation?.localOnlyNotice && call.conversation.localOnlyNoticeText}
 					<p class="text-muted-foreground flex items-start gap-2 px-2 text-[0.8125rem]" data-testid="phone-hint-kubus">
-						<Lock class="mt-0.5 size-4 shrink-0" aria-hidden="true" />{call.conversation.kubusNoticeText}
+						<Lock class="mt-0.5 size-4 shrink-0" aria-hidden="true" />{call.conversation.localOnlyNoticeText}
 					</p>
 				{/if}
 				{#if (call.conversation?.agenda?.localOnlySkipped ?? 0) > 0}

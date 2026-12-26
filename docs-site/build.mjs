@@ -5,6 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Marked } from 'marked';
 import YAML from 'yaml';
+import { checkSite } from './privacy-check.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repo = path.resolve(here, '..');
@@ -477,3 +478,9 @@ for (const p of pages) {
 }
 write('404.html', layout({ slug: '404.html', title: 'Nicht gefunden' }, '<article class="doc"><h1>Seite nicht gefunden</h1><p><a href="/todo/index.html">Zur Startseite</a></p></article>', { sidebar: false }));
 console.log(`Built ${pages.length} pages, ${contracts.length} contracts -> ${path.relative(process.cwd(), out) || out}`);
+const leaks = checkSite(out);
+if (leaks.length) {
+  console.error(`Blocked names or server address in ${leaks.length} published files:\n${leaks.join('\n')}`);
+  process.exit(1);
+}
+console.log('Privacy check passed: no blocked names or server address in the site.');
