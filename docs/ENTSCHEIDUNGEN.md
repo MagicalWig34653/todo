@@ -555,6 +555,7 @@ Ausführlich in [ADR 0056](adr/0056-verbindungen-mit-unterprojekten.md). Selbst 
 
 - **Vorgeschlagen, nicht gesetzt:** Bestehende Verbindungen bekommen den Haken erst mit dem Speichern, sonst würden Rechte still wachsen.
 - **Ein abgewähltes Projekt beendet den Zweig:** Wer „Buchhaltung“ abwählt, meint auch, was darunter liegt.
+- **Abwählen gewinnt auch in älteren Apps (26.12.2026):** Streicht eine App, die den Haken nicht kennt, ein Projekt darunter, wird es ausgeschlossen, auch neben einer Gruppe oder „alle außer“. Sonst käme es über den Haken zurück. Wieder anwählen hebt das auf.
 - **Vollmachten ohne Haken:** Sie erlauben Entscheidungen im Namen der Person und nennen jedes Projekt einzeln.
 - **`project_not_released` nur bei lesbaren Projekten:** Sonst verriete die Antwort, dass es ein fremdes Projekt gibt.
 

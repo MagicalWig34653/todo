@@ -452,7 +452,7 @@ struct OAuthController: RouteCollection {
             guard !g.revoked else { throw Abort(.conflict, reason: "grant_revoked") }
             let resolver = ProjectSelectionResolver(userID: g.userID, db: db, locking: true)
             let rule = try await resolver.validate(b.selection, previous: try await resolver.rule(of: id), subtreesOf: ids,
-                                                   dropped: Set(g.explicitProjects).subtracting(ids))
+                                                   chosenBefore: Set(g.explicitProjects))
             guard SelectionRule.namesSomething(ids, rule) || g.scopes.contains("projects:write") else { throw Abort(.badRequest, reason: "projects_required") }
             // Only projects added now need the user's current access; removing one the user lost access to must stay possible.
             for pid in ids where !g.explicitProjects.contains(pid) { _ = try await ProjectAccess(user: user, db: db).project(pid) }

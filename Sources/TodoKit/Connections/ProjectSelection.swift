@@ -316,10 +316,10 @@ struct ProjectSelectionResolver {
     /// never fail, so a rule may keep as many exclusions as the stored one (`previous`) has, it just may not grow past both.
     /// The preview passes `.max`: it stores nothing and can never widen a selection.
     /// `subtreesOf`: the explicit projects of a connection; nil (mandates) refuses ticks for sub-projects.
-    /// `dropped`: projects the person had chosen and now took off the list.
+    /// `chosenBefore`: the explicit projects stored so far; what is missing in `explicit` was taken off the list by the person.
     func validate(_ input: SelectionInput?, previous: SelectionRule? = nil, excludedLimit: Int? = nil,
-                  subtreesOf explicit: [UUID]? = nil, dropped: Set<UUID> = []) async throws -> SelectionRule? {
-        guard let input else { return withoutRule(previous, explicit: explicit, dropped: dropped) }
+                  subtreesOf explicit: [UUID]? = nil, chosenBefore: Set<UUID> = []) async throws -> SelectionRule? {
+        guard let input else { return withoutRule(previous, explicit: explicit, dropped: chosenBefore.subtracting(explicit ?? [])) }
         guard explicit != nil || input.subtreeProjectIDs == nil else { throw Abort(.badRequest, reason: "invalid_selection") }
         let subtrees = explicit == nil ? [] : Set(input.subtreeProjectIDs ?? previous?.subtreeProjectIDs ?? []).intersection(explicit ?? [])
         let decided = explicit != nil && (input.subtreeProjectIDs != nil || previous?.subtreesDecided == true)
@@ -334,9 +334,45 @@ struct ProjectSelectionResolver {
         let own = try await rows(ProjectGroup.self, column: "id", in: named, locking: locking, on: db).filter { $0.userID == userID }
         guard own.count == named.count else { throw Abort(.notFound) }
         let sorted: (Set<UUID>) -> [UUID] = { $0.sorted { $0.uuidString < $1.uuidString } }
-        let rule = SelectionRule(mode: mode, groupIDs: sorted(groups), excludedProjectIDs: sorted(excluded), excludedGroupIDs: sorted(excludedGroups),
+        var rule = SelectionRule(mode: mode, groupIDs: sorted(groups), excludedProjectIDs: sorted(excluded), excludedGroupIDs: sorted(excludedGroups),
                                  subtreeProjectIDs: sorted(subtrees), subtreesDecided: decided)
+        if input.subtreeProjectIDs == nil, let explicit, let previous, !subtrees.isEmpty {
+            try await keepDeselected(in: &rule, previous: previous, explicit: Set(explicit), chosenBefore: chosenBefore)
+        }
         return rule.isPlain ? nil : rule
+    }
+
+    /// A rule from a client that does not know the ticks (the Apple app) while one stays: what the person took off the list below
+    /// a ticked project is excluded, or the tick would bring it back. In the mode "selected" such a client cannot show or edit
+    /// exclusions and empties them when it switches the mode, so the stored ones below a tick stay, and a project the person
+    /// newly names is chosen again.
+    private func keepDeselected(in rule: inout SelectionRule, previous: SelectionRule, explicit: Set<UUID>, chosenBefore: Set<UUID>) async throws {
+        var deselected = chosenBefore, excluded = Set(rule.excludedProjectIDs)
+        if rule.mode == SelectionRule.selected {
+            deselected.formUnion(previous.excludedProjectIDs)
+            excluded.subtract(explicit.subtracting(chosenBefore).intersection(previous.excludedProjectIDs))
+            rule.excludedGroupIDs = Set(rule.excludedGroupIDs).union(previous.excludedGroupIDs).subtracting(rule.groupIDs)
+                .sorted { $0.uuidString < $1.uuidString }
+        }
+        deselected.subtract(explicit)
+        // By the stored tree alone, whatever the person can read now: a later share must not bring it back either.
+        var parents: [UUID: UUID] = [:], seen = Set<UUID>(), level = deselected
+        while !level.isEmpty {
+            seen.formUnion(level)
+            for chunk in Array(level).chunked(into: 500) {
+                for p in try await Project.query(on: db).filter(\.$id ~~ chunk).all() { parents[try p.requireID()] = p.parentID }
+            }
+            level = Set(level.compactMap { parents[$0] }).subtracting(seen)
+        }
+        let ticked = Set(rule.subtreeProjectIDs)
+        for id in deselected {
+            var up = parents[id], passed: Set<UUID> = [id]
+            while let parent = up, passed.insert(parent).inserted {
+                if ticked.contains(parent) { excluded.insert(id); break }
+                up = parents[parent]
+            }
+        }
+        rule.excludedProjectIDs = excluded.sorted { $0.uuidString < $1.uuidString }
     }
 
     /// A request without a `selection` (the Apple app sends a plain list that way): the list replaces groups and "all except", but the
