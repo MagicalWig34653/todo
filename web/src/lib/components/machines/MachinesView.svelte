@@ -32,6 +32,7 @@
 	import PipelineEntryFacts from '../pipeline/PipelineEntryFacts.svelte';
 	import PipelineVersions from '../pipeline/PipelineVersions.svelte';
 	import MachineCard from './MachineCard.svelte';
+	import DevicesSection from '../devices/DevicesSection.svelte';
 	import ArrowUpRight from '@lucide/svelte/icons/arrow-up-right';
 	import CircleHelp from '@lucide/svelte/icons/circle-help';
 	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
@@ -503,6 +504,7 @@
 			{/if}
 		{/if}
 	{/if}
+	{#if auth.user?.isAdmin}<DevicesSection />{/if}
 </div>
 
 {#snippet criteria(item: PipelineItem)}

@@ -1430,6 +1430,48 @@ export interface Machine {
 }
 export interface MachinesResponse { serverTime: string; doneToday: number; machines: Machine[] }
 
+/** Compute devices (card 6C6FC1E0, contracts/devices.yaml): Linux machines that run tests and builds. */
+export interface DeviceLimits { cpu: number; ram: number; disk: number; when: 'always' | 'night' | 'idle' | 'night-idle' }
+export interface DeviceJob {
+	id: string;
+	projectName?: string;
+	kind: 'selfcheck' | 'test' | 'build';
+	recipe?: string;
+	commit?: string;
+	state: 'queued' | 'running' | 'done';
+	outcome?: 'passed' | 'failed' | 'timedOut' | 'rejected';
+	seconds?: number;
+	createdAt: string;
+	finishedAt?: string;
+	output?: string;
+}
+export type DeviceState = 'waiting' | 'expired' | 'online' | 'offline' | 'paused' | 'removing' | 'removed' | 'revoked';
+export interface Device {
+	id: string;
+	name: string;
+	state: DeviceState;
+	paused: boolean;
+	lastSeenAt?: string;
+	codeExpiresAt?: string;
+	limits?: DeviceLimits;
+	chosen?: DeviceLimits;
+	cores?: number;
+	memoryGB?: number;
+	diskUsedBytes?: number;
+	recipes: string[];
+	running: DeviceJob[];
+	allowedProjects: number;
+	projectCount: number;
+	selfCheck?: DeviceJob['outcome'];
+	removedCounted?: number;
+	removedLeft: string[];
+}
+export interface DeviceProject { projectID: string; name: string; repository?: string; tests: boolean; builds: boolean }
+export interface DeviceChoice { projectID: string; tests?: boolean; builds?: boolean }
+export interface DeviceList { devices: Device[]; projects: DeviceProject[] }
+export interface DeviceDetail { device: Device; projects: DeviceProject[]; newTests: boolean; newBuilds: boolean; jobs: DeviceJob[] }
+export interface DeviceCode { deviceID: string; code: string; command: string; expiresAt: string }
+
 /** Queue entry (contracts/seats.yaml 1.2.0, card 15E7AF83): `folge` waits for a seat, `wartet` on Lino, `rechenlauf` on a test run, `pruefung` is done. */
 export type QueueType = 'folge' | 'wartet' | 'rechenlauf' | 'pruefung';
 /** What the owner wished: start on the instant seat, or move to the front (priority 1 stays in front). */
@@ -1851,6 +1893,15 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 		seats: () => request<SeatsResponse>('GET', '/seats'),
 		/** `since`: start of the reader's day, for the number of tasks finished today. */
 		machines: (since: string) => request<MachinesResponse>('GET', `/machines?since=${encodeURIComponent(since)}`),
+		devices: () => request<DeviceList>('GET', '/devices'),
+		device: (id: string) => request<DeviceDetail>('GET', `/devices/${id}`),
+		addDevice: (body: { name: string; limits: DeviceLimits; projects: DeviceChoice[]; newTests: boolean; newBuilds: boolean }) =>
+			request<DeviceCode>('POST', '/devices', body),
+		setDeviceProjects: (id: string, body: { projects?: DeviceChoice[]; newTests?: boolean; newBuilds?: boolean }) =>
+			request<DeviceDetail>('PUT', `/devices/${id}/projects`, body),
+		changeDevice: (id: string, body: { name?: string; paused?: boolean; limits?: DeviceLimits }) => request<DeviceDetail>('PUT', `/devices/${id}`, body),
+		removeDevice: (id: string, running: 'finish' | 'now' | 'revoke') => request<DeviceList>('DELETE', `/devices/${id}?running=${running}`),
+		stopDevices: () => request<DeviceList>('POST', '/devices/stop', {}),
 		/** Hands one card to the own instant seat (replaces an earlier one). */
 		assignInstantSeat: (taskID: string) => request<{ instant: SeatInstant | null }>('PUT', '/seats/instant', { taskID }),
 		withdrawInstantSeat: () => request<{ instant: SeatInstant | null }>('DELETE', '/seats/instant'),

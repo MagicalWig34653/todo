@@ -27,6 +27,8 @@ const SETTINGS_PAGES = [
 	);
 const REBUILT = [
 	'routes/catalog/+page.svelte',
+	// Compute devices on the machine view (card 6C6FC1E0).
+	...['AddDeviceDialog', 'DeviceDialog', 'DeviceLimitsForm', 'DeviceMatrix', 'DevicesSection'].map((name) => `lib/components/devices/${name}.svelte`),
 	// Settings, appearance (card 0CD494CB).
 	'lib/components/AppearanceSettings.svelte',
 	'lib/components/LoginView.svelte',
