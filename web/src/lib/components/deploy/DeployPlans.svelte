@@ -1,4 +1,5 @@
 <script lang="ts">
+	import LoadFailed from '#lib/components/app/LoadFailed.svelte';
 	import { t, type MessageKey } from '#lib/i18n/index.js';
 	import { changedAnywayText, doneText, supersededText, transferFailureText, hasOpenRollback, takesBack, isDecidable, isOpenPlan, isWritable, planSource, sortPlans, stageLabel, type DeployPlan, type DeployTarget, type PulledRefs } from '#lib/deploy.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
@@ -57,7 +58,7 @@
 	{#if status === 'loading'}
 		<Card loading aria-label={t('deploy.plans.loading')} />
 	{:else if status === 'failed'}
-		<p class="text-destructive text-sm font-medium" role="alert">{t('deploy.plans.loadFailed')}</p>
+		<LoadFailed text={t('deploy.plans.loadFailed')} onretry={onreload} />
 	{:else if plans.length === 0}
 		<p class="surface-well text-muted-foreground rounded-2xl p-5 text-center text-sm" data-testid="deploy-plans-empty">{t('deploy.plans.empty')}</p>
 	{:else}

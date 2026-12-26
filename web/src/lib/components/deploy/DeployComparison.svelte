@@ -6,6 +6,7 @@
 </script>
 
 <script lang="ts">
+	import LoadFailed from '#lib/components/app/LoadFailed.svelte';
 	import { onDestroy, onMount, tick, type Snippet } from 'svelte';
 	import { api } from '#lib/api.js';
 	import { t, type MessageKey } from '#lib/i18n/index.js';
@@ -851,10 +852,7 @@
 		</Card>
 
 		{#if canEdit && plansStatus === 'failed'}
-			<div class="flex flex-wrap items-center gap-2 text-sm" role="status">
-				<p>{t('deploy.plans.loadFailed')}</p>
-				<Button size="sm" variant="outline" onclick={() => void readPlans()}>{t('deploy.plans.reload')}</Button>
-			</div>
+			<LoadFailed text={t('deploy.plans.loadFailed')} onretry={readPlans} />
 		{/if}
 		{#if pending.length}
 			<Card role="region" class="p-4" aria-labelledby="deploy-pending-title" data-testid="deploy-pending">

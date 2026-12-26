@@ -1,4 +1,5 @@
 <script lang="ts">
+	import LoadingPlaceholder from '#lib/components/LoadingPlaceholder.svelte';
 	import LoadFailed from './app/LoadFailed.svelte';
 	import { Segmented } from '#lib/components/ui/segmented/index.js';
 	import { onMount, tick, untrack } from 'svelte';
@@ -362,6 +363,8 @@
 		{#if truncated}<p class="text-warning" role="status">{t('calendar.truncated')}</p>{/if}
 		{#if loadFailed}
 			<LoadFailed text={t('calendar.loadFailed')} onretry={load} testid="calendar-load-failed" />
+		{:else if !loaded}
+			<LoadingPlaceholder label={t('common.loading')} testid="calendar-loading" blocks={['col-span-2 h-10']} />
 		{/if}
 	</div>
 	<p class="text-muted-foreground text-xs max-sm:sr-only">{t('calendar.keys')}</p>

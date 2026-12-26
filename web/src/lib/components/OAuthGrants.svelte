@@ -1,4 +1,5 @@
 <script lang="ts">
+	import LoadFailed from '#lib/components/app/LoadFailed.svelte';
 	import { Card } from '#lib/components/ui/card/index.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { tick, untrack, type Snippet } from 'svelte';
@@ -396,10 +397,7 @@
 	<p class={!info ? 'sr-only' : info === t('account.oauth.nameInvalid') ? 'text-destructive text-sm' : 'bg-success-soft text-success rounded-lg px-3 py-2 text-sm'} role="status" tabindex="-1" bind:this={infoEl} data-testid="oauth-info">{info ?? ''}</p>
 	{#if undoError && !undoErrorAtGrant}{@render undoError_(undoError.auditID)}{/if}
 	{#if failed}
-		<div class="flex flex-col items-start gap-2" data-testid="oauth-load-error">
-			<p class="text-destructive text-sm" role="alert">{t('account.oauth.loadFailed')}</p>
-			<Button size="sm" variant="outline" class="min-h-11 sm:min-h-8" onclick={retry}>{t('brainMandate.retry')}</Button>
-		</div>
+		<LoadFailed text={t('account.oauth.loadFailed')} onretry={retry} testid="oauth-load-error" />
 	{:else if !answered}
 		<Card loading data-testid="oauth-loading" />
 	{:else if grants.length === 0}

@@ -5,7 +5,6 @@ export const deSeats = {
 	'seats.loading': 'Plätze werden geladen …',
 	'seats.error': 'Die Plätze konnten nicht geladen werden.',
 	'seats.errorStale': 'Aktualisierung fehlgeschlagen, es wird der letzte bekannte Stand gezeigt.',
-	'seats.retry': 'Erneut versuchen',
 	'seats.empty': 'Noch keine Plätze',
 	'seats.emptyHint': 'Hier erscheinen Plätze, sobald in deinem Konto welche belegt sind oder jemand aus deinen Teams seine Plätze mit dir teilt.',
 	'seats.lastReport': 'Letzte Meldung vor {duration}',

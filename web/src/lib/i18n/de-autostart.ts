@@ -12,7 +12,6 @@ export const deAutoStart = {
 	'autostart.device': 'Gerät für den automatischen Start',
 	'autostart.account.offNote': 'Startet erst, wenn „Automatische Starts erlauben“ unter Einstellungen › Agenten-Zugriff › Agenten & Runner an ist.',
 	'autostart.account.offLink': 'Zum Schalter',
-	'autostart.account.retry': 'Erneut laden',
 	'autostart.enabled': 'Automatischer Start erlaubt.',
 	'autostart.disabled': 'Automatischer Start zurückgenommen.',
 	'autostart.block.owner': 'Nur der Eigentümer des Projekts kann automatische Starts erlauben.',

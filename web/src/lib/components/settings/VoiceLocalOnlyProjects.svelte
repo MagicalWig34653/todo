@@ -1,4 +1,5 @@
 <script lang="ts">
+	import LoadFailed from '#lib/components/app/LoadFailed.svelte';
 	import { onMount } from 'svelte';
 	import { adminSettings, SettingsApiError, type ServerSetting } from '#lib/adminSettings.js';
 	import { describeError } from '#lib/errors.js';
@@ -99,8 +100,7 @@
 				{/if}
 			</form>
 		{:else if failed}
-			<p class="text-destructive text-sm" role="alert">{t('voiceLocalOnly.failed')}</p>
-			<div><Button size="sm" variant="outline" onclick={() => load()}>{t('assistant.retry')}</Button></div>
+			<LoadFailed text={t('voiceLocalOnly.failed')} onretry={() => load()} />
 		{:else}
 			<CardSkeleton />
 		{/if}

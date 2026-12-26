@@ -1,4 +1,5 @@
 <script lang="ts">
+	import LoadFailed from '#lib/components/app/LoadFailed.svelte';
 	import LoadingPlaceholder from '#lib/components/LoadingPlaceholder.svelte';
 	import { onMount, tick } from 'svelte';
 	import { api, ApiError, type AssistantChatMessage, type AssistantChatStatus, type AssistantRouteName, type Question } from '#lib/api.js';
@@ -219,10 +220,7 @@
 	<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 	<div bind:this={scroller} class="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-3" role="region" aria-label={t('assistantChat.messages')} tabindex="0">
 		{#if loadFailed}
-			<div class="flex flex-col items-start gap-2 text-sm" role="alert" data-testid="assistant-load-failed">
-				<p>{t('assistantChat.loadFailed')}</p>
-				<Button variant="outline" size="sm" onclick={load}>{t('assistantChat.reload')}</Button>
-			</div>
+			<LoadFailed text={t('assistantChat.loadFailed')} onretry={load} testid="assistant-load-failed" />
 		{:else if messages === null}
 			<LoadingPlaceholder label={t('assistantChat.loading')} testid="assistant-conversation-loading" blocks={['col-span-2 h-10']} />
 		{:else if empty}

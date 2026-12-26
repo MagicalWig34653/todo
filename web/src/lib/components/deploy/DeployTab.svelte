@@ -1,4 +1,5 @@
 <script lang="ts">
+	import LoadFailed from '#lib/components/app/LoadFailed.svelte';
 	import { t } from '#lib/i18n/index.js';
 	import { needsEditText, stageLabel, type DeployTarget } from '#lib/deploy.js';
 	import { Button } from '#lib/components/ui/button/index.js';
@@ -30,10 +31,7 @@
 
 <section class="min-w-0" data-testid="deploy-tab" aria-label={t('deploy.tab.label')}>
 	{#if targetsFailed}
-		<Card class="flex flex-col items-start gap-3 p-5">
-			<p class="text-destructive font-medium" role="alert">{t('deploy.loadFailed')}</p>
-			<Button variant="outline" onclick={onretry}>{t('deploy.variant.refresh')}</Button>
-		</Card>
+		<LoadFailed text={t('deploy.loadFailed')} onretry={onretry} />
 	{:else if targets === null}
 		<Card loading aria-label={t('deploy.loading')} />
 	{:else if target}

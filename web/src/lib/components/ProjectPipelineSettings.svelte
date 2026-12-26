@@ -1,4 +1,5 @@
 <script lang="ts">
+	import LoadFailed from '#lib/components/app/LoadFailed.svelte';
 	import LoadingPlaceholder from '#lib/components/LoadingPlaceholder.svelte';
 	import { tick, untrack } from 'svelte';
 	import { api, type Project } from '#lib/api.js';
@@ -52,10 +53,7 @@
 	{#if view.status === 'loading'}
 		<LoadingPlaceholder label={t('pipeline.settings.loading')} testid="pipeline-settings-loading" blocks={['col-span-2 h-16']} />
 	{:else if view.status === 'failed'}
-		<div class="flex flex-wrap items-center gap-2" role="alert">
-			<span>{t('pipeline.settings.loadFailed')}</span>
-			<Button size="sm" variant="outline" onclick={() => void controller.reload()}>{t('common.retry')}</Button>
-		</div>
+		<LoadFailed text={t('pipeline.settings.loadFailed')} onretry={() => controller.reload()} />
 	{:else if view.status === 'unsupported'}
 		<p class="text-muted-foreground text-sm" data-testid="pipeline-settings-unsupported">{t('pipeline.settings.unsupported')}</p>
 	{:else if view.draft}

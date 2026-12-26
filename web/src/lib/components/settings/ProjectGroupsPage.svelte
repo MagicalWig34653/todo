@@ -1,4 +1,5 @@
 <script lang="ts">
+	import LoadFailed from '#lib/components/app/LoadFailed.svelte';
 	import { onMount, tick, untrack } from 'svelte';
 	import { ui } from '#lib/ui.svelte.js';
 	import { api, ApiError, type Project } from '#lib/api.js';
@@ -17,6 +18,8 @@
 	 * mandates and connections (the server computes it with `dryRun`, the same code that saves).
 	 */
 	let loaded = $state(false);
+	/** The first load failed: the page must not claim that there are no groups. */
+	let loadError = $state<string | null>(null);
 	let groups = $state<ProjectGroup[]>([]);
 	let projects = $state<Project[]>([]);
 	let message = $state('');
@@ -48,12 +51,13 @@
 		projects = p;
 	}
 	async function init() {
-		error = null;
+		loadError = null;
+		loaded = false;
 		try {
 			await load();
 		} catch (e) {
 			if (e instanceof ApiError && e.isUnauthorized) auth.user = null;
-			error = describeError(e);
+			loadError = describeError(e);
 		} finally {
 			loaded = true;
 		}
@@ -191,7 +195,9 @@
 	<div role="status" aria-live="polite" class={message ? 'bg-success-soft text-success rounded-lg px-3 py-2 text-sm' : 'sr-only'} data-testid="pg-message">{message}</div>
 	{#if error}<p class="bg-destructive/10 text-destructive rounded-lg px-3 py-2 text-sm" role="alert" data-testid="pg-error">{error}</p>{/if}
 
-	{#if !loaded}
+	{#if loadError}
+		<LoadFailed text={t('common.loadFailed')} detail={loadError} onretry={init} testid="pg-load-error" />
+	{:else if !loaded}
 		<Card loading />
 	{:else}
 		<ul class="flex flex-col gap-3" tabindex="-1" bind:this={listEl} data-testid="pg-list">

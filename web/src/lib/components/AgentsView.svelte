@@ -282,6 +282,8 @@
 		</ul>
 	</Panel>
 
+	<!-- Both forms start from the devices: without them they would claim that there is none. -->
+	{#if devicesLoaded}
 	<Panel title={t('agents.bindTitle')} description={t('agents.bindHint')}>
 		{#if bindable.length === 0}
 			<p class="text-muted-foreground text-sm">{t('agents.bindNoDevice')}</p>
@@ -349,6 +351,7 @@
 			</form>
 		{/if}
 	</Panel>
+	{/if}
 
 	{#if done}<p class="text-success text-sm" role="status" data-testid="agents-done">{done}</p>{/if}
 

@@ -148,6 +148,12 @@
 - [23.12.2026: Deploy-Reiter im neuen Design (Karte 1115D023)](#23122026-deploy-reiter-im-neuen-design-karte-1115d023)
 - [23.12.2026: Umschalter der Projektseite zeigt wieder alle Ansichten (Karte 021B3BA3)](#23122026-umschalter-der-projektseite-zeigt-wieder-alle-ansichten-karte-021b3ba3-f-dc90fda2)
 
+## 26.12.2026: Ein Baustein für Ladefehler (Karte `3B035C44`)
+
+- Jeder gescheiterte Ladevorgang steht mit `app/LoadFailed.svelte` am Ort des Inhalts („Erneut versuchen“); die allgemeine Meldung oben entfällt dann.
+  Grund: vorher sah derselbe Fehler je nach Seite anders aus und stand doppelt. Konflikte und Meldungen in Dialogen bleiben.
+- Ohne geladene Daten keine Aussage („Keine verbunden“, „nichts geteilt“), sondern Platzhalter oder Fehler.
+
 ## Bestätigte Nutzervorgaben
 
 1. Todo und Projektplanung in einer intuitiven Anwendung.

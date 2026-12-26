@@ -30,7 +30,6 @@ export const deVoicePrivacy = {
 	'settings.data.voice.status.keepOn': 'Audio wird behalten, höchstens {span}.',
 	'settings.data.voice.status.keepOff': 'Audio wird nicht mehr behalten.',
 	'settings.data.voice.loadFailed': 'Die Einstellungen für Sprachnachrichten konnten nicht geladen werden.',
-	'settings.data.voice.retry': 'Erneut versuchen',
 	'settings.data.voice.hours.one': '{n} Stunde',
 	'settings.data.voice.hours.other': '{n} Stunden',
 	'settings.data.voice.days.one': '{n} Tag',
@@ -47,7 +46,6 @@ export const deVoicePrivacy = {
 	'settings.data.quiet.saved': 'Gespeichert: Von {start} bis {end} Uhr klingelt nichts.',
 	'settings.data.quiet.saveFailed': 'Nicht gespeichert: {error}',
 	'settings.data.quiet.loadFailed': 'Die Nachtruhe konnte nicht geladen werden.',
-	'settings.data.quiet.retry': 'Erneut versuchen',
 	'error.invalid_quiet_hours': 'Beginn und Ende müssen verschieden sein.',
 	'error.consent_required': 'Dafür brauchst du zuerst deine Einwilligung zur Speicherung von Sprachnachrichten.'
 } as const;

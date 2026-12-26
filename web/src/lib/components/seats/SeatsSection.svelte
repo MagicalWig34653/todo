@@ -1,4 +1,5 @@
 <script lang="ts">
+	import LoadFailed from '#lib/components/app/LoadFailed.svelte';
 	import type { SeatInstant, SeatsTeamVisibility } from '#lib/api.js';
 	import { t } from '#lib/i18n/index.js';
 	import LoadingPlaceholder from '../LoadingPlaceholder.svelte';
@@ -66,10 +67,7 @@
 		<!-- Shape of the content: seat tiles, then the quota box. -->
 		<LoadingPlaceholder label={t('seats.loading')} testid="seats-loading" blocks={['col-span-2 h-28', 'col-span-2 h-28', 'h-16', 'h-16', 'h-16', 'h-16']} />
 	{:else if !seats.data}
-		<div role="alert" class="flex flex-col items-start gap-2" data-testid="seats-error">
-			<p class="text-sm">{t('seats.error')}</p>
-			<Button variant="outline" class="max-menu:h-10" onclick={() => seats.load()}>{t('seats.retry')}</Button>
-		</div>
+		<LoadFailed text={t('seats.error')} onretry={() => seats.load()} testid="seats-error" />
 	{:else}
 		{#if seats.failed}<p class="text-warning-ink mb-3 text-sm" role="alert" data-testid="seats-refresh-failed">{t('seats.errorStale')}</p>{/if}
 		{#if layout.empty}

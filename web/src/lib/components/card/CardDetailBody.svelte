@@ -1,4 +1,5 @@
 <script lang="ts">
+	import LoadFailed from '#lib/components/app/LoadFailed.svelte';
 	import type { Snippet } from 'svelte';
 	import Ticks from '#lib/components/ui/ticks/ticks.svelte';
 	import { Card } from '#lib/components/ui/card/index.js';
@@ -488,10 +489,9 @@ async function deleteTask() {
 	</CardHeader>
 
 	{#if error}
-		<div class="flex flex-col items-start gap-3 p-5" role="alert" data-testid="card-error">
-			<p class="text-destructive font-medium">{error.missing ? t('card.missing') : t('card.loadFailed')}</p>
-			{#if !error.missing}<p class="text-muted-foreground">{error.text}</p>{/if}
-			{#if !error.missing}<Button variant="outline" onclick={() => { error = null; void load(); }}>{t('common.retry')}</Button>{/if}
+		<div class="flex flex-col items-start gap-3 p-5" data-testid="card-error">
+			{#if error.missing}<p class="text-destructive font-medium" role="alert">{t('card.missing')}</p>
+			{:else}<LoadFailed text={t('card.loadFailed')} detail={error.text} onretry={() => { error = null; void load(); }} class="self-stretch" />{/if}
 		</div>
 	{:else if !data}
 		<div class="flex h-72 flex-col gap-3 p-5" role="status" aria-label={t('common.loading')} data-testid="card-skeleton">

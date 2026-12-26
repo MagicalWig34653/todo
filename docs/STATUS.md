@@ -53,6 +53,9 @@
   `e2e.yml` mit `specs=polish-pages:chromium`). Nach der Abnahme (26.12.): ein Fehlerbaustein für alle Ladefehler, Suche mit Platzhalter und Meldung am Ort, Übersicht
   ohne Markdown-Zeichen, Kalender ohne falsche Null. Der offene Punkt „Leerzustand beim Laden“ (Teams, Brain, Kosten, Pipeline)
   ist erledigt: alle vier zeigen beim ersten Laden Platzhalter; bei späteren Besuchen steht die gemerkte letzte Antwort.
+- Nachprüfung (26.12.): „Berechtigungen & Zugriff“ unter „Teams & Freigaben“ sagt jetzt erst etwas, wenn alles geladen ist (vorher „Keine verbunden“
+  beim Laden und bei Fehlern). Alle Ladefehler der PWA nutzen denselben Baustein, die allgemeine Meldung darüber entfällt, der Kalender zeigt beim
+  ersten Laden einen Platzhalter. Offen: Projektlisten-Titel in Geist gehört zum Board (`9E99565E`).
 
 ## 26.12.2026: Drei Teststufen (Karte `DCDF05FC`, f-92414061, Branch `brain/test-levels-dcdf05fc`; kein Deploy)
 
