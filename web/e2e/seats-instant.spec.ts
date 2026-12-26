@@ -251,7 +251,7 @@ test('with a queue (card 15E7AF83): the box says the seat is taken and no queued
 	await page.goto('/seats');
 	await expect(page.getByTestId('seats-summary')).toContainText('0 von 1 Platz frei · 1 belegt');
 	await page.getByRole('link', { name: 'Rechner', exact: true }).click();
-	await page.getByRole('button', { name: 'Bereit', exact: true }).click();
+	await page.getByRole('button', { name: 'Wartet auf Platz', exact: true }).click();
 	const box = page.getByTestId('queue-slot');
 	await expect(box).toHaveAttribute('data-state', 'busy');
 	await expect(box).toContainText('Gewählt');
@@ -262,7 +262,7 @@ test('with a queue (card 15E7AF83): the box says the seat is taken and no queued
 	await page.goto('/seats');
 	await withdraw().click();
 	await page.getByRole('link', { name: 'Rechner', exact: true }).click();
-	await page.getByRole('button', { name: 'Bereit', exact: true }).click();
+	await page.getByRole('button', { name: 'Wartet auf Platz', exact: true }).click();
 	await expect(box).toHaveAttribute('data-state', 'free');
 	// Wished from the queue: the seat is promised, so no card is offered by hand.
 	await page.getByRole('button', { name: /Sofort starten/ }).click();

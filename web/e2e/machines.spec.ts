@@ -2,6 +2,7 @@ import { expect, test, type APIRequestContext, type Page } from './support/syste
 import { mkdirSync } from 'node:fs';
 import { mcp, mcpCall, connect } from './support/oauth';
 import { recordPageErrors } from './support/pageErrors';
+import { largeText, largeTextProblems, rememberSizes } from './support/largeText';
 import { signedInPage } from './support/session';
 import { waitForStableVisuals } from './support/visuals';
 
@@ -94,6 +95,9 @@ test('without any report the view says so instead of inventing machines', async 
 	await expect(page.getByTestId('view-heading')).toBeVisible();
 	await expect(page.getByTestId('machines-empty')).toBeVisible();
 	await expect(page.getByTestId('machine-card')).toHaveCount(0);
+	// The next step in plain words, with the way there.
+	await expect(page.getByTestId('machines-empty')).not.toContainText('Orchestrator');
+	await expect(page.getByTestId('machines-empty').getByRole('link', { name: 'Verbindung einrichten' })).toHaveAttribute('href', '/settings/agent-access#mcp');
 	await shots('1-leer');
 });
 
@@ -133,6 +137,10 @@ test('a seats report names who runs where; machines without measurements read "u
 	}
 	await expect(figure('working')).toHaveAttribute('data-count', '3');
 	await expect(figure('waiting')).toHaveAttribute('data-count', '2');
+	// One thing, one word: what waits for a place is named the same at the top and on its station.
+	await expect(figure('waiting')).toContainText('warten auf Platz');
+	await expect(page.getByTestId('pipeline-stage-ready').getByRole('button', { name: 'Wartet auf Platz', exact: true })).toBeVisible();
+	await expect(page.getByTestId('pipeline-stage-waiting').getByRole('button', { name: 'Wartet auf Antwort', exact: true })).toBeVisible();
 	await expect(job(cards.beds.title)).toContainText('Mac');
 	await expect(job(cards.stage.title)).toContainText('VM132');
 });
@@ -161,6 +169,29 @@ test('reported values appear; a low disk is said in words; only an entitled conn
 	await expect(card('vm132')).toContainText('Speicherplatz wird knapp');
 	await expect(card('vm133')).toContainText('unbekannt');
 	await shots('2-gemeldet');
+});
+
+test('phone at 200 % text: the filled view stays readable', async () => {
+	await page.setViewportSize({ width: 390, height: 844 });
+	await page.goto('/machines');
+	await expect(card('mac')).toContainText('63 %');
+	await rememberSizes(page);
+	await largeText(page, true);
+	await waitForStableVisuals(page);
+	const found = await largeTextProblems(page);
+	// The search field takes its own line instead of cutting its hint off.
+	expect((await page.locator('#pipeline-search').boundingBox())!.width).toBeGreaterThan(300);
+	// Names that end in "…" or are clipped by their own box.
+	const clipped = await page.getByTestId('machines-view').evaluate((view) => [...view.querySelectorAll<HTMLElement>('*')]
+		.filter((e) => e.checkVisibility() && !e.closest('.sr-only,[aria-hidden=true]') && getComputedStyle(e).overflowX !== 'visible' && e.scrollWidth > e.clientWidth + 1)
+		.map((e) => e.textContent!.trim().slice(0, 40)));
+	if (SHOTS) {
+		await page.setViewportSize({ width: 390, height: await page.evaluate(() => document.documentElement.scrollHeight) });
+		await waitForStableVisuals(page);
+		await page.screenshot({ path: `${SHOTS}/7-gross-390-hell-ganz.png`, animations: 'disabled' });
+	}
+	await largeText(page, false);
+	expect({ ...found, clipped }).toEqual({ cut: [], loose: [], tabs: [], broken: [], overflowX: 0, wide: [], fixed: [], nav: [], clipped: [] });
 });
 
 test('tapping a project or a machine narrows the list and can be undone', async () => {
