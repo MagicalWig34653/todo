@@ -247,7 +247,7 @@ for (const [width, height] of [[390, 844], [1280, 800]] as const) {
 			await page.keyboard.press('Escape');
 			await expect(page.getByRole('dialog')).toHaveCount(0);
 			await settle();
-			result[`Für dich ${visit}`] = await tapUntilText(page, wide ? page.getByTestId('area-forYou') : page.getByTestId('tab-forYou'), '[data-testid="needs-you"]', 'Welche Farbe');
+			result[`Für dich ${visit}`] = await tapUntilText(page, wide ? page.getByTestId('area-forYou') : page.getByTestId('tab-forYou'), '[data-testid="needs-you"] [data-testid="decision-card"]', '');
 			for (const [name, href, marker] of [
 				['Aktivität', '/activity', '[data-testid="activity-feed"]:has([data-testid="feed-item"])'],
 				['Kosten', '/costs', '[data-testid="costs-view"]:not(:has([data-testid="costs-loading"]))'],

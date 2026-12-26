@@ -205,7 +205,7 @@ async function expectNoSidewaysScroll(where: string) {
 				// Inside a sideways scroller (board lanes) text further right is reached by scrolling; only boxes up to it count.
 				if (/auto|scroll/.test(st.overflowX) && meant(a)) break;
 				// 2 px: with whitespace-pre-wrap a space at the line end hangs past the edge by about 1 px, invisible.
-				if (box.width > 0 && right > box.right + 2) {
+				if (box.width > 0 && right > box.right + 2 && !a.classList.contains('sr-only')) {
 					unwrapped.push(`${name(a)} „${text.trim().slice(0, 40)}…“ +${Math.round(right - box.right)}`);
 					break;
 				}

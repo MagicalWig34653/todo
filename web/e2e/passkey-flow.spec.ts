@@ -998,7 +998,7 @@ test('command center: kanban, list, questions, reviews, updates, project scope, 
 	await expect(page.getByTestId('cc-count-decide')).toHaveText(/\d+/);
 	if (SHOTS) await page.screenshot({ path: `${SHOTS}/ueberblick-fragen.png` });
 	const dbQuestion = await bringUp(page, { hasText: 'Welche Datenbank' });
-	await expect(dbQuestion).toContainText('Datenbank wählen in Agentenlauf');
+	await expect(dbQuestion).toContainText('Agentenlauf · Datenbank wählen');
 	const dbAnswered = page.waitForResponse((r) => r.url().includes('/answer'), SENT);
 	await dbQuestion.getByRole('button', { name: 'SQLite' }).click();
 	await expect(dbQuestion).toHaveCount(0);

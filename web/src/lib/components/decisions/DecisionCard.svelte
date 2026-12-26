@@ -48,6 +48,8 @@
 	const variants = $derived(variantsOf({ variants: item.variants }));
 	/** Text in the field of a review or plan is meant as a change request: nothing accepts it then (card 05B87E9E). */
 	const locked = $derived(item.kind !== 'question' && draft.trim() !== '');
+	/** Read out with a locked key; variants bring their own hint. */
+	const lockHint = $derived(locked && !variants.length ? `${uid}-lock` : undefined);
 	/** A question without options is answered by writing. */
 	const free = $derived(item.kind === 'question' && item.options.length === 0);
 	const field = $derived<ReplyMode | null>(mode ?? (free ? 'answer' : null));
@@ -116,8 +118,9 @@
 		>
 			<ChatField bind:value={draft} enterSends={false} maxlength={4000} busy={sending} canSend={draft.trim() !== ''} {onsend} placeholder={fieldLabel} label={fieldLabel} sendLabel={field === 'changes' ? t('cc.review.changes') : t('cc.question.send')} fieldTestid="decision-field" sendTestid="decision-send" />
 		</form>
-		{#if locked}<p class="text-xs font-medium" role="status">{t('cc.review.lock.hint')}</p>{/if}
 	{/if}
+
+	{#if lockHint}<p id={lockHint} class="text-xs font-medium" role="status">{t('cc.review.lock.hint')}</p>{/if}
 
 	<div class="flex flex-wrap gap-2" data-testid="decision-keys">
 		{#if pair}
@@ -128,11 +131,11 @@
 		{/if}
 		<Button variant="ghost" size="lg" class="h-auto min-h-12" data-testid="decision-later" aria-keyshortcuts="S" onclick={onlater}><ArrowDown aria-hidden="true" />{t('stack.later')}</Button>
 		{#if pair}
-			<Button size="lg" class={['h-auto min-h-12 min-w-0 flex-1 whitespace-normal', locked && LOCKED_BUTTON]} disabled={locked} data-testid="decision-yes" aria-keyshortcuts="J" onclick={onyes}>{item.kind === 'review' ? t('cc.review.accept') : pair.yes}</Button>
+			<Button size="lg" class={['h-auto min-h-12 min-w-0 flex-1 whitespace-normal', locked && LOCKED_BUTTON]} disabled={locked} aria-describedby={lockHint} data-testid="decision-yes" aria-keyshortcuts="J" onclick={onyes}>{item.kind === 'review' ? t('cc.review.accept') : pair.yes}</Button>
 		{:else if item.kind === 'review' && variants.length === 0}
-			<Button size="lg" class={['h-auto min-h-12 min-w-0 flex-1 whitespace-normal', locked && LOCKED_BUTTON]} disabled={locked} data-testid="decision-accept" onclick={onyes}>{t('cc.review.accept')}</Button>
+			<Button size="lg" class={['h-auto min-h-12 min-w-0 flex-1 whitespace-normal', locked && LOCKED_BUTTON]} disabled={locked} aria-describedby={lockHint} data-testid="decision-accept" onclick={onyes}>{t('cc.review.accept')}</Button>
 		{:else if item.kind === 'plan'}
-			<Button size="lg" class={['h-auto min-h-12 min-w-0 flex-1 whitespace-normal', locked && LOCKED_BUTTON]} disabled={locked} data-testid="decision-approve" onclick={onapprove}>{t('stack.approvePlan')}</Button>
+			<Button size="lg" class={['h-auto min-h-12 min-w-0 flex-1 whitespace-normal', locked && LOCKED_BUTTON]} disabled={locked} aria-describedby={lockHint} data-testid="decision-approve" onclick={onapprove}>{t('stack.approvePlan')}</Button>
 		{/if}
 	</div>
 

@@ -34,6 +34,7 @@ export async function preloadPages(api: ReturnType<typeof createApi>, current: (
 				accessRequests: page.accessRequests ?? [], posts: mergeFirstPage([], page.posts).posts, next: page.nextCursor ?? null, mine: own ?? null
 			};
 		}),
+		keep('stack:all', () => api.decisionStack()),
 		keep('now', async () => ({ data: await api.overviewNow(), at: Date.now() })),
 		keep('seats', async () => ({ data: await api.seats(), at: Date.now() })),
 		keep('dashboard', () => readDashboardCenter(api)),

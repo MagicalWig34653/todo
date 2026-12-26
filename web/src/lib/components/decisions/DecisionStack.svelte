@@ -8,6 +8,7 @@
 	import { t } from '#lib/i18n/index.js';
 	import { startLiveRefresh, sameList } from '#lib/liveRefresh.js';
 	import { attempt, attemptAnswer, notice } from '#lib/notice.svelte.js';
+	import { settle, settleKey } from '#lib/settle.svelte.js';
 	import { rememberView, seenView, viewStamp } from '#lib/viewCache.js';
 	import { workspace } from '#lib/workspace.svelte.js';
 	import { Button } from '#lib/components/ui/button/index.js';
@@ -65,6 +66,21 @@
 	let zoomOpen = $state(false);
 	const holds = new DecisionHolds();
 
+	/**
+	 * The second click of a double click must not reach what moved under the pointer when the decided card left: it
+	 * could decide the next card as well.
+	 */
+	let decidedAt = 0;
+	onMount(() => {
+		const guard = (e: MouseEvent) => {
+			if (e.detail < 2 || Date.now() - decidedAt > 600) return;
+			e.preventDefault();
+			e.stopPropagation();
+		};
+		window.addEventListener('click', guard, true);
+		return () => window.removeEventListener('click', guard, true);
+	});
+
 	async function load() {
 		const stamp = viewStamp();
 		const page = await api.decisionStack(projectID);
@@ -87,7 +103,10 @@
 	}
 
 	const byID = $derived(new Map(items.map((i) => [i.id, i])));
-	const open = $derived<StackRef[]>([...items, ...extras].filter((e) => !held.includes(e.id) && !dismissed.includes(e.id)));
+	/** The key every view shares for one question, review or waiting plan: answered anywhere, gone everywhere. */
+	const keyOf = (i: DecisionItem) => (i.kind === 'question' ? settleKey.question(i.questionID!) : i.kind === 'review' ? settleKey.review(i.taskID) : settleKey.need(i.id));
+	const waitingItems = $derived(items.filter((i) => !settle.gone([keyOf(i)])));
+	const open = $derived<StackRef[]>([...waitingItems, ...extras].filter((e) => !held.includes(e.id) && !dismissed.includes(e.id)));
 	const order = $derived(orderStack(open, later, front));
 	const current = $derived(pinned && order.includes(pinned) ? pinned : (order[0] ?? null));
 	const newer = $derived(current ? order.indexOf(current) : 0);
@@ -136,6 +155,7 @@
 	function decide(target: DecisionItem, label: string, send: (client: typeof api) => Promise<unknown>) {
 		const id = target.id;
 		const hadFocus = focused();
+		decidedAt = Date.now();
 		held = [...held, id];
 		if (front === id) front = null;
 		history = [...history.filter((s) => s.id !== id), { kind: 'held', id, item: target }];
@@ -144,7 +164,9 @@
 			// On the way out of the page the request must outlive it.
 			const client = leaving ? createApi((input, init) => fetch(input, { ...init, keepalive: true })) : api;
 			const run = () => send(client);
-			const ok = target.kind === 'question' ? await attemptAnswer(target.title, label, run) : await attempt(run);
+			const key = keyOf(target);
+			// `settle` tells the other views and the counters; it calls `send` right away, also while the page is closing.
+			const ok = await settle.run(key, label, () => (target.kind === 'question' ? attemptAnswer(target.title, label, run) : attempt(run)), undefined, target.projectID);
 			if (ok) {
 				// Gone at once; a reload that fails must not bring it back.
 				items = items.filter((x) => x.id !== id);
@@ -160,6 +182,7 @@
 			}
 			held = held.filter((x) => x !== id);
 			await reload();
+			settle.release(key);
 		}, HOLD_MS);
 		void next(hadFocus);
 	}
@@ -176,6 +199,7 @@
 		} else if (step.item) {
 			const taskID = step.item.taskID;
 			if (!(await attempt(() => api.undoReviewDecision(taskID)))) return;
+			settle.forget(settleKey.review(taskID));
 			await reload();
 		}
 		front = id;

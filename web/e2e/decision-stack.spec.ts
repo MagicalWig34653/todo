@@ -1,6 +1,7 @@
 import { expect, request, test, type APIRequestContext, type Page } from './support/systemprotokolle';
 import { connect, mcp } from './support/oauth';
 import { signedInPage } from './support/session';
+import { stackToast } from './support/stack';
 
 // Card 8D7100AF: the decision stack in "Für dich" and in the overview of a project. Invented data only.
 // Needs a fresh backend database. Pictures: E2E_PICTURES=<dir>.
@@ -109,7 +110,7 @@ test('newest on top; "Später" and "Rückgängig" stay in the view and tell the 
 
 test('a swipe decides only after a moment; "Rückgängig" keeps it from the agent', async () => {
 	await drag(200, 10);
-	await expect(page.getByTestId('stack-toast')).toContainText('„Ja“ wird gleich gesendet');
+	await expect(stackToast(page)).toContainText('„Ja“ wird gleich gesendet');
 	await expect(title()).toContainText('passt jetzt auf ein Handy');
 	await page.getByTestId('stack-toast-undo').click();
 	await expect(title()).toContainText('Öffnungszeiten');
@@ -136,7 +137,7 @@ test('a review: swipe down is "Später", "Nein" asks what to change', async () =
 	await card().getByTestId('decision-reply').click();
 	await card().getByTestId('decision-field').fill('Sieht gut aus, ich schaue es mir am Abend an.');
 	await card().getByTestId('decision-send').click();
-	await expect(page.getByTestId('stack-toast')).toContainText('An die Karte geschrieben');
+	await expect(stackToast(page)).toContainText('An die Karte geschrieben');
 	await expect(title()).toContainText('passt jetzt auf ein Handy');
 	await card().getByTestId('decision-yes').click();
 	await expect(page.getByTestId('stack-count')).toHaveText('3 warten auf dich');
