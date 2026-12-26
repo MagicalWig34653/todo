@@ -33,6 +33,13 @@
 - Offen: Rückfragen und Reviews ohne benannte Person zählen auch bei Lesenden unter „Für dich“ (älteres Verhalten).
 - Offen: Die Apple-App blendet das Übergeben von Fragen und Reviews aus Läufen noch aus und zeigt „Wer hat Zugriff“ nicht ab „Lesen“ (nicht geprüft, dort nichts geändert).
 
+## 25.12.2026: Alte Reiter durch den Schieber ersetzt (Karte `7A066404`, f-ba27e8f0; Branch `brain/overview-tabs-7a066404-1225` auf PR #356, nur PWA, kein Deploy, kein TestFlight)
+
+- Überblick (vier Reiter, „Agent-Briefing“, „Kanban/Liste“), Reiter der Karte und Abschnitte unter „Aufgaben“ sind `ui/segmented`; `ui/tabs` entfernt; doppelte Zahlen weg.
+- Nachweis: `web/tests/segmented-thumb.test.ts`, `web/e2e/overview-tabs.spec.ts`.
+- Offen: Linos Antwort, ob „Kanban/Liste“ neben „Board · Liste“ bleiben soll; iPhone-App ist eine eigene Karte.
+- Stand 26.12.: `main` mit #356 eingeholt. Abnahme-Befunde behoben: Zahl im Reiter „Reviews“ nur einmal, seitliches Überlaufen am Handy durch den gleitenden Schieber-Knopf (`overflow-x-clip`), Zähler-Kontrast. macOS-Katalogbilder sind veraltet. Merge von PR #366 nach grüner CI samt Browser-Lauf (`e2e.yml`, `web=branch`).
+
 ## 24.12.2026: Deploy-Vergleich nach Ordnern (Karte `95F4A4B2`, f-f0875139; Branch `brain/deploy-folders-95f4a4b2`, kein Deploy)
 
 - Ordnerzeilen mit Schieber in der Deploy-Ansicht; Server: Durchgänge ab 500 Dateien, leere Ordner werden entfernt (Vertrag `contracts/deploy.yaml` 1.26.0).
