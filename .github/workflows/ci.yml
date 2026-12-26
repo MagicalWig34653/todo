@@ -317,38 +317,42 @@ jobs:
           retention-days: 3
 
       - name: Keep the trash pictures
-        if: always()
+        if: failure()
+        continue-on-error: true
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: trash-pictures
           path: ${{ runner.temp }}/trash-shots
           if-no-files-found: ignore
-          retention-days: 7
+          retention-days: 3
       - name: Keep the visibility pictures
-        if: always()
+        if: failure()
+        continue-on-error: true
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: visibility-pictures
           path: ${{ runner.temp }}/visibility-shots
           if-no-files-found: ignore
-          retention-days: 7
+          retention-days: 3
       # Card DD631E39: the confirmation card of a team invitation, phone and desktop, light and dark.
       - name: Keep the invitation pictures
-        if: always()
+        if: failure()
+        continue-on-error: true
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: invite-confirmation-pictures
           path: docs/screenshots/invite-confirmation
           if-no-files-found: ignore
-          retention-days: 7
+          retention-days: 3
       - name: Keep the deploy reader pictures
-        if: always()
+        if: failure()
+        continue-on-error: true
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: deploy-reader-pictures
           path: ${{ runner.temp }}/deploy-reader-shots
           if-no-files-found: ignore
-          retention-days: 7
+          retention-days: 3
 
   # Deploy comparison by folders (card 95F4A4B2): the App built above, a real SFTP server and a GitHub stand-in, with pictures
   # beside the approved design (docs/skizzen/deploy-folders.html).
@@ -449,7 +453,8 @@ jobs:
           mkdir -p "$RUNNER_TEMP/agent-start-shots"
           AGENT_START_SHOTS="$RUNNER_TEMP/agent-start-shots" WEB_CHECK_UNIT=0 E2E_NATIVE=.build/debug/App scripts/web-check.sh agent-start-right
       - name: Keep the pictures
-        if: always()
+        if: failure()
+        continue-on-error: true
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: agent-start-right-pictures
@@ -457,7 +462,7 @@ jobs:
             ${{ runner.temp }}/agent-start-shots
             web/test-results
           if-no-files-found: ignore
-          retention-days: 7
+          retention-days: 3
 
   # Sign-in, setup, recovery, consent and help pages (card C6A0549B): this web build against the published backend image, with
   # pictures of the pages.
