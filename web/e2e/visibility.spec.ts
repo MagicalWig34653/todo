@@ -18,10 +18,12 @@ const DEPLOY_PASSWORD = 'sftp-Geheim-41d9';
 
 let owner: Page;
 let reader: Page;
+let commenter: Page;
+let editor: Page;
 let runner: APIRequestContext;
 let runnerToken = '';
 let readerID = '';
-const ids = { garden: '', house: '', roof: '', plan: '', hidden: '' };
+const ids = { garden: '', house: '', roof: '', plan: '', hidden: '', colour: '', shop: '', window: '', floor: '', quiet: '' };
 /** Every answer of the server the reader's browser received. */
 const received: string[] = [];
 
@@ -40,9 +42,9 @@ async function runnerPost<T>(path: string, data: unknown = {}): Promise<T> {
 }
 
 /** One picture per size and colour scheme with `subject` in view, without sideways scrolling. */
-async function shoot(name: string, subject: Locator) {
-	const page = reader;
-	for (const [device, size] of Object.entries(SIZES)) {
+async function shoot(name: string, subject: Locator, page = reader, devices = Object.keys(SIZES) as (keyof typeof SIZES)[]) {
+	for (const device of devices) {
+		const size = SIZES[device];
 		await page.setViewportSize(size);
 		expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `${name} ${device}`).toBeLessThanOrEqual(0);
 		for (const scheme of ['light', 'dark'] as const) {
@@ -107,6 +109,33 @@ test.beforeAll(async ({ browser }) => {
 	ids.roof = roof.task;
 	await queue(ids.house, 'Farbe für die Tür auswählen', binding);
 
+	// Runs that wait for people: Clara may comment, Emil may edit.
+	const join = async (name: string, role: string) => {
+		const page = await signedInPage(browser, name, (await call<{ token: string }>(owner, 'post', '/v1/invitations')).token);
+		await page.setViewportSize(SIZES.desktop);
+		await call(owner, 'put', `/v1/projects/${ids.house}/grants`, { principalType: 'person', principalID: (await call<{ id: string }>(page, 'get', '/v1/me')).id, role });
+		return page;
+	};
+	commenter = await join('Clara Winter', 'comment');
+	editor = await join('Emil Vogt', 'edit');
+	const asks = async (title: string, prompt: string, options: string[]) => {
+		const q = await queue(ids.house, title, await bind(ids.house, title));
+		const run = await work(q.job, 'Vorarbeiten erledigt');
+		await runnerPost(`/v1/runner/runs/${run.id}/question`, { generation: run.generation, prompt, options });
+		return q.task;
+	};
+	ids.colour = await asks('Zaun streichen', 'Welche Farbe soll der Zaun bekommen?', ['Schwedenrot', 'Moosgrün']);
+	ids.shop = await asks('Holz bestellen', 'Mit welchem Zugang soll ich bestellen?', [`Kundenkonto, password=${SECRET}`, 'Als Gast']);
+	const submits = async (title: string, summary: string) => {
+		const q = await queue(ids.house, title, await bind(ids.house, title));
+		const run = await work(q.job, 'Fertig');
+		await runnerPost(`/v1/runner/runs/${run.id}/submit`, { generation: run.generation, result: { summary, references: [], checks: [], limitations: [] } });
+		return q.task;
+	};
+	ids.window = await submits('Fenster ausmessen', 'Beide Fenster sind ausgemessen: 80 mal 120 cm.');
+	ids.floor = await submits('Boden verlegen', 'Der Boden ist verlegt, die Leisten fehlen noch.');
+	ids.quiet = await id(owner, '/v1/tasks', { projectID: ids.house, title: 'Regal aufbauen' });
+
 	// Another card goes through the pipeline: the plan is approved, the developer step is at work.
 	ids.plan = await id(owner, '/v1/tasks', { projectID: ids.house, title: 'Regenrinne anbringen' });
 	await call(owner, 'put', `/v1/tasks/${ids.plan}/plan`, { body: '## Ziel\nRegenrinne an der Südseite.\n\n1. Maße nehmen\n2. Halter setzen' });
@@ -132,7 +161,7 @@ test.beforeAll(async ({ browser }) => {
 test.afterAll(async () => {
 	await runner?.dispose();
 	await owner?.context().close();
-	await reader?.context().close();
+	for (const page of [reader, commenter, editor]) await page?.context().close();
 });
 
 test('a reader sees the running agents with their progress, but cannot stop them', async () => {
@@ -210,6 +239,196 @@ test('a reader and their connection see the deploy target, never the password', 
 	} finally {
 		await api.dispose();
 	}
+});
+
+const cardOf = (page: Page) => page.getByTestId('card-dialog');
+const openCard = (page: Page, task: string, tab = '') => page.goto(`/project/${ids.house}?card=task:${task}${tab && `&tab=${tab}`}`);
+const TWO = ['desktop', 'phone'] as ('desktop' | 'phone')[];
+
+test('the role "Kommentieren" answers a question of a run, but does not hand it over or decide the review', async () => {
+	// A reader only sees the question.
+	await openCard(reader, ids.colour);
+	await expect(cardOf(reader).getByTestId('question-prompt')).toContainText('Welche Farbe');
+	await expect(cardOf(reader).getByTestId('question-choices')).toContainText('Moosgrün');
+	await expect(cardOf(reader).getByTestId('question-locked')).toHaveText('Antworten kannst du ab der Rolle „Kommentieren“.');
+	await expect(cardOf(reader).getByTestId('question-option')).toHaveCount(0);
+	await expect(cardOf(reader).getByTestId('question-answer')).toHaveCount(0);
+	await shoot('6-question-reader', cardOf(reader).getByTestId('question-prompt'), reader, TWO);
+	await openCard(reader, ids.shop);
+	await expect(cardOf(reader).getByTestId('question-prompt')).toContainText('Mit welchem Zugang');
+
+	await openCard(commenter, ids.window);
+	await expect(cardOf(commenter).getByTestId('review-summary')).toContainText('80 mal 120 cm');
+	await expect(cardOf(commenter).getByTestId('review-accept')).toHaveCount(0);
+	await expect(cardOf(commenter).getByTestId('review-locked')).toHaveText('Entscheiden kannst du ab der Rolle „Bearbeiten“.');
+
+	await openCard(commenter, ids.shop);
+	await expect(cardOf(commenter).getByTestId('question-option')).toHaveText([/Kundenkonto, password=\[gefiltert\]/, /Als Gast/]);
+	await shoot('24-question-masked-choice', cardOf(commenter).getByTestId('question-prompt'), commenter, TWO);
+
+	await openCard(commenter, ids.colour);
+	const option = cardOf(commenter).getByTestId('question-option').filter({ hasText: 'Moosgrün' });
+	await expect(option).toBeVisible();
+	await expect(cardOf(commenter).getByRole('button', { name: 'Jemand anderem geben' })).toHaveCount(0);
+	await shoot('7-question-comment', cardOf(commenter).getByTestId('question-prompt'), commenter, TWO);
+	await option.click();
+	const question = async () => (await call<{ questions: { state: string; answer?: string }[] }>(owner, 'get', `/v1/tasks/${ids.colour}/context`)).questions[0];
+	await expect.poll(question).toMatchObject({ state: 'answered', answer: 'Moosgrün' });
+	await openCard(commenter, ids.colour, 'history');
+	await expect(cardOf(commenter).getByTestId('card-tabpanel')).toContainText('Moosgrün');
+	await shoot('8-question-answered', cardOf(commenter).getByText('Moosgrün').first(), commenter, TWO);
+});
+
+test('the role "Bearbeiten" hands over a question and a review of a run and decides a review', async () => {
+	const handOver = async (name: string) => {
+		await cardOf(editor).getByRole('button', { name: 'Jemand anderem geben', exact: true }).click();
+		const people = cardOf(editor).getByRole('combobox', { name: 'Wem geben?' });
+		await expect(people).toBeVisible();
+		return () => people.selectOption({ label: name });
+	};
+	await openCard(editor, ids.shop);
+	const give = await handOver('Clara Winter');
+	await shoot('9-question-handover', cardOf(editor).getByTestId('handover'), editor, TWO);
+	await give();
+	await expect(cardOf(editor).getByTestId('handover-line')).toHaveText('Für Clara Winter');
+
+	await openCard(editor, ids.window);
+	await expect(cardOf(editor).getByTestId('review-accept')).toBeVisible();
+	await shoot('10-review-edit', cardOf(editor).getByTestId('review-summary'), editor, TWO);
+	await cardOf(editor).getByTestId('review-accept').click();
+	const review = async () => (await call<{ items: { job: { state: string } }[] }>(owner, 'get', `/v1/agents/jobs?taskID=${ids.window}`)).items[0].job.state;
+	await expect.poll(review).toBe('succeeded');
+	await openCard(editor, ids.window);
+	await expect(cardOf(editor).getByTestId('card-review-result')).toBeVisible();
+	await shoot('11-review-decided', cardOf(editor).getByTestId('card-review-result'), editor, TWO);
+
+	await openCard(editor, ids.floor);
+	await (await handOver('Anna Berger'))();
+	await expect(cardOf(editor).getByTestId('handover-line')).toHaveText('Entscheidet: Anna Berger');
+	await expect(cardOf(editor).getByTestId('review-accept')).toHaveCount(0);
+	await shoot('12-review-handed-over', cardOf(editor).getByTestId('handover-line'), editor, TWO);
+});
+
+/** Holds every matching request until the returned function lets them go. */
+async function hold(pattern: string) {
+	let release = () => {};
+	const gate = new Promise<void>((done) => (release = done));
+	await reader.route(pattern, async (route) => {
+		await gate;
+		await route.continue().catch(() => {});
+	});
+	return async () => {
+		release();
+		await reader.unroute(pattern);
+	};
+}
+const fail = (pattern: string) => reader.route(pattern, (route) => route.fulfill({ status: 500, contentType: 'application/json', body: '{"error":true,"reason":"test"}' }));
+const JOBS = '**/v1/agents/jobs?*';
+
+test('runs: loading, failed and empty are said, and no sentence contradicts the runs', async () => {
+	const letGo = await hold(JOBS);
+	await reader.goto('/settings/agents');
+	await expect(reader.getByTestId('jobs-loading')).toBeVisible();
+	await shoot('13-runs-loading', reader.getByTestId('jobs-loading'), reader, TWO);
+	await letGo();
+	await expect(reader.getByTestId('job').first()).toBeVisible();
+	await expect(reader.getByTestId('agents-view')).toContainText('Du hast noch kein eigenes Gerät mit einem Projekt verbunden.');
+	await expect(reader.getByTestId('agents-view')).not.toContainText('Dieses Projekt ist noch mit keinem Gerät verbunden');
+
+	await fail(JOBS);
+	await reader.goto('/settings/agents');
+	await expect(reader.getByTestId('jobs-failed')).toBeVisible();
+	await shoot('14-runs-failed', reader.getByTestId('jobs-failed'), reader, TWO);
+	await reader.unroute(JOBS);
+	await reader.getByTestId('jobs-failed').getByRole('button').click();
+	await expect(reader.getByTestId('job').first()).toBeVisible();
+
+	await reader.getByTestId('job-filter').selectOption({ label: 'Abgebrochen' });
+	await expect(reader.getByText('Keine Aufträge.')).toBeVisible();
+	await shoot('15-runs-empty', reader.getByText('Keine Aufträge.'), reader, TWO);
+});
+
+test('card: loading, failed and empty are said, and the live view does not deny the run', async () => {
+	await openCard(reader, ids.roof, 'tech');
+	await expect(cardOf(reader).getByTestId('card-run')).toBeVisible();
+	await expect(cardOf(reader).getByTestId('live-empty')).toHaveText('Hier sind keine Einzelschritte gemeldet.');
+	await expect(cardOf(reader)).not.toContainText('Noch keine Sitzung hat gemeldet');
+
+	const pipeline = '**/v1/tasks/*/pipeline*';
+	const letGo = [await hold(JOBS), await hold(pipeline), await hold('**/v1/tasks/*/live*')];
+	await openCard(reader, ids.roof, 'tech');
+	await expect(cardOf(reader).getByTestId('card-pipeline')).toContainText('geladen');
+	await shoot('16-card-loading', cardOf(reader).getByTestId('card-pipeline'), reader, TWO);
+	for (const go of letGo) await go();
+
+	await fail(JOBS);
+	await fail(pipeline);
+	// Without a tab in the address: the failure alone brings the tab, otherwise nobody would learn about it.
+	await openCard(reader, ids.roof);
+	await cardOf(reader).getByRole('tab', { name: 'Technik' }).click();
+	await expect(cardOf(reader).getByTestId('card-runs-failed')).toContainText('Die Agentenläufe konnten nicht geladen werden.');
+	await expect(cardOf(reader).getByTestId('pipeline-error')).toBeVisible();
+	await expect(cardOf(reader)).not.toContainText('Noch keine Sitzung hat gemeldet');
+	await shoot('17-card-failed', cardOf(reader).getByTestId('card-runs-failed'), reader, TWO);
+	await reader.unroute(JOBS);
+	await reader.unroute(pipeline);
+	await cardOf(reader).getByTestId('card-runs-failed').getByRole('button').click();
+	await expect(cardOf(reader).getByTestId('card-run')).toContainText('Schritt 2 von 3');
+	await expect(cardOf(reader).getByTestId('card-runs-failed')).toHaveCount(0);
+
+	await openCard(reader, ids.quiet, 'tech');
+	await expect(cardOf(reader).getByTestId('live-empty')).toHaveText('Noch keine Sitzung hat gemeldet.');
+	await expect(cardOf(reader).getByTestId('card-runs')).toHaveCount(0);
+	await shoot('18-card-empty', cardOf(reader).getByTestId('live-empty'), reader, TWO);
+});
+
+test('access and deploy targets: loading, failed and empty are said', async () => {
+	const grants = '**/v1/projects/*/grants?*';
+	const targets = '**/v1/projects/*/deploy-targets';
+	const share = async () => {
+		await reader.goto(`/project/${ids.house}`);
+		await (await inProjectMenu(reader, 'share-open')).click();
+		return reader.getByTestId('share-dialog');
+	};
+	const deploy = async (project: string) => {
+		await reader.goto(`/project/${project}`);
+		await (await inProjectMenu(reader, 'deploy-targets-open')).click();
+		return reader.getByTestId('deploy-targets-dialog');
+	};
+	let letGo = await hold(grants);
+	let dialog = await share();
+	await expect(dialog.getByTestId('access-loading')).toBeVisible();
+	await shoot('19-access-loading', dialog.getByTestId('access-loading'), reader, TWO);
+	await letGo();
+	await expect(dialog.getByTestId('grant').first()).toBeVisible();
+	await expect(dialog.getByTestId('no-manage')).toContainText('Ändern kann das Anna Berger');
+
+	await fail(grants);
+	dialog = await share();
+	await expect(dialog.getByTestId('access-failed')).toContainText('konnte nicht geladen werden');
+	await expect(dialog.getByRole('alert')).toHaveCount(1);
+	await shoot('20-access-failed', dialog.getByTestId('access-failed'), reader, TWO);
+	await reader.unroute(grants);
+	await dialog.getByTestId('access-failed').getByRole('button').click();
+	await expect(dialog.getByTestId('grant').first()).toBeVisible();
+
+	letGo = await hold(targets);
+	dialog = await deploy(ids.house);
+	await expect(dialog.getByTestId('deploy-targets')).toBeVisible();
+	await expect(dialog.getByTestId('deploy-target')).toHaveCount(0);
+	await shoot('21-deploy-loading', dialog.getByTestId('deploy-targets'), reader, TWO);
+	await letGo();
+	await expect(dialog.getByTestId('deploy-target')).toBeVisible();
+
+	await fail(targets);
+	dialog = await deploy(ids.house);
+	await expect(dialog.getByRole('alert')).toBeVisible();
+	await shoot('22-deploy-failed', dialog.getByRole('alert'), reader, TWO);
+	await reader.unroute(targets);
+	dialog = await deploy(ids.garden);
+	await expect(dialog.getByTestId('deploy-targets')).toBeVisible();
+	await expect(dialog.getByRole('alert')).toHaveCount(0);
+	await shoot('23-deploy-empty', dialog.getByTestId('deploy-targets'), reader, TWO);
 });
 
 test('no secret ever reached the browser, and the other project stays invisible', async () => {

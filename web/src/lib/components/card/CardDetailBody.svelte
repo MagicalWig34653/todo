@@ -755,7 +755,7 @@ async function deleteTask() {
 						{#if runs.length > 0 || runsFailed}<CardRuns {runs} failed={runsFailed} onretry={() => task && void loadRuns(task.id)} />{/if}
 						<CardPipeline view={pipeline} controller={pipelineControl} {canEdit} {mayStart} {lockedReason} reviewPending={review?.state === 'pending'} onreview={showReview} ondecided={changed} />
 						<section class="flex flex-col gap-1.5 border-t pt-4" aria-label={t('card.tab.live')} data-testid="card-live-section">
-							<TaskLive taskID={task.id} hasRuns={runs.length > 0} />
+							<TaskLive taskID={task.id} hasRuns={runs.length > 0 || runsFailed} />
 						</section>
 					{/if}
 					</div>

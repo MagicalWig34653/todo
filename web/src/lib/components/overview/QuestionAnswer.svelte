@@ -1,8 +1,10 @@
 <script lang="ts">
 	import Timestamp from '../Timestamp.svelte';
 	import { api } from '#lib/api.js';
+	import { missingRole } from '#lib/assignment.js';
+	import { workspace } from '#lib/workspace.svelte.js';
 	import { validateAnswer } from '#lib/commandCenter.js';
-	import { t } from '#lib/i18n/index.js';
+	import { t, type MessageKey } from '#lib/i18n/index.js';
 	import { attemptAnswer } from '#lib/notice.svelte.js';
 	import { settle, settleKey } from '#lib/settle.svelte.js';
 	import ChatField from '../card/ChatField.svelte';
@@ -46,6 +48,8 @@
 
 	let text = $state('');
 	let busy = $state(false);
+	/** Answering needs "Kommentieren"; below that the choices are text and one line says why. */
+	const missing = $derived(missingRole(workspace.projects.find((p) => p.id === (projectID ?? countsIn)), 'comment'));
 	const valid = $derived(validateAnswer(options, text, true));
 
 	/** `own`: the person's own text instead of one of the options. */
@@ -72,6 +76,12 @@
 
 {#snippet content()}
 	<Responsibility kind="question" {id} {projectID} {assigneeID} {assigneeName} leaveKey={handoverLeaves ? settleKey.question(id) : undefined} onchanged={() => onanswered(true)} />
+	{#if missing}
+		{#if options.length > 0}
+			<ul class="flex list-disc flex-col gap-1 pl-5 [overflow-wrap:anywhere]" aria-label={t('cc.question.choices')} data-testid="question-choices">{#each options as o, i (i)}<li>{o}</li>{/each}</ul>
+		{/if}
+		<p class="text-muted-foreground text-xs" data-testid="question-locked">{t('cc.question.need', { role: t(`sharing.role.${missing}` as MessageKey) })}</p>
+	{:else}
 	{#if options.length > 0}
 		<Choices {size} items={options.map((o, i) => ({ key: o, label: o, primary: i === 0 }))} onpick={(o) => send(o)} disabled={busy} label={t('cc.question.pick')} testid="question-option" />
 	{/if}
@@ -86,6 +96,7 @@
 	</form>
 	<!-- Card 18ADA170: a conversation about exactly this question. -->
 	<PhoneEntryButton variant="card" focus={{ kind: 'question', id }} />
+	{/if}
 	{#if onopen}
 		<div class="-mx-4 -mb-4 flex border-t px-2.5 py-1.5">
 			<Button variant="ghost" size="sm" class="text-ui-accent-ink ml-auto max-w-full min-w-0 max-sm:w-full max-sm:justify-between" data-testid="card-open" onclick={onopen}><span class="min-w-0 truncate">{t('cc.card.open')}</span><ChevronRight class="size-4 shrink-0" aria-hidden="true" /></Button>

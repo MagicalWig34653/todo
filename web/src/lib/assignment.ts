@@ -1,6 +1,6 @@
 /** Pure rules of responsibility (ADR 0043, contracts/assignments.yaml). The server decides; this only mirrors it. */
-import { hasRole } from './access.js';
-import { ApiError, type Assignee, type ForMe, type Question, type Review, type Role, type Task } from './api.js';
+import { hasRole, roleOf } from './access.js';
+import { ApiError, type Assignee, type ForMe, type Project, type Question, type Review, type Role, type Task } from './api.js';
 import type { ForYouNeed } from './forYou.js';
 
 export type AssignmentKind = Assignee['assignableTo'][number];
@@ -26,6 +26,11 @@ export function candidatesFor<T extends { assignableTo: readonly AssignmentKind[
 /** A named review (`reviewerID`) is decided by that person or the project management only (`not_the_reviewer`). */
 export function mayDecideReview(reviewerID: string | null | undefined, meID: string | undefined, role: Role): boolean {
 	return !reviewerID || reviewerID === meID || role === 'manage';
+}
+
+/** The role a refused control needs, or null. A project the workspace does not know stays open: the server decides. */
+export function missingRole(project: Pick<Project, 'role' | 'isOwner'> | undefined, needed: Role): Role | null {
+	return project && !hasRole(roleOf(project), needed) ? needed : null;
 }
 
 /** Questions are handed over with edit, those of agent runs too (ADR 0055). */

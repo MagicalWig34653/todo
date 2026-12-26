@@ -874,7 +874,7 @@ final class PipelineExecutionTests: XCTestCase {
             XCTAssertTrue(pipeline.contains(word), word)
         }
         let agents = read("contracts/agents.yaml")
-        XCTAssertTrue(agents.contains("version: 1.5.0"))
+        XCTAssertTrue(agents.contains("version: 1.5.1"))
         for word in ["/v1/runner/jobs/{id}/hold:", "pipeline_runner_required", "outcome_required", "plan_required", "pipelineStep", "resumeSessionReference"] {
             XCTAssertTrue(agents.contains(word), word)
         }

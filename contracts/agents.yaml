@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Todolino Agentenaufträge und Runner-API
-  version: 1.5.0
+  version: 1.5.1
   description: Serververtrag gemäß ADR 0008 (1.1.0 - capabilities, disabledCapabilities, lastSeenAt am Gerät, ADR 0030; 1.2.0 - ADR 0033 Stufe C: Freigabe über MCP start_agent_job mit releaseID und origin manual|scheduler, Job-Ereignis released trägt bei origin scheduler detail {origin, catchup, delayMinutes, plannedAt}; die Freigabe löscht autoStart der Karte und setzt bei scheduler autoStartedAt; die REST-Freigabe bleibt unverändert und kennt nur origin manual). Menschliche Sitzungen und Geräte-Token
     sind getrennt. Keine automatischen Wiederholungen lokaler Coding-Läufe. Listen
     sind zunächst vollständig ohne Cursor; Skalierung und Aufbewahrung sind Folgearbeit.
@@ -17,7 +17,8 @@ info:
   x-visibility: '1.5.0 (Karte 837D3736, ADR 0055, Verhalten geändert, keine neuen Felder): Liste und Auftrag ab Rolle read. Antwort auf eine
     Rückfrage ab comment, Entscheidung über das Ergebnis ab edit (benannte Person: nur sie oder manage). Freigeben, stoppen und
     fortsetzen folgen x-start-right. Umfang, Fortschritt und Ergebnis laufen für Menschen und MCP durch den Secrets-Filter;
-    nur der Runner selbst erhält den Umfang unverändert.'
+    nur der Runner selbst erhält den Umfang unverändert. 1.5.1: auch die options einer Rückfrage; value nennt die gezeigte
+    Fassung (gleich aussehende tragen (2), (3)), der Runner erhält den angebotenen Text.'
 paths:
   /v1/agents/devices:
     get:

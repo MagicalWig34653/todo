@@ -28,7 +28,9 @@
 ## 25.12.2026: Mehr sehen ab „Lesen“ (Karte `837D3736`, f-28a92c53; Branch `brain/visibility-837d3736-1226`, kein Deploy)
 
 - Läufe, Pipeline, „Wer hat Zugriff“ ab „Lesen“; Rückfragen und Reviews aus Läufen nach Projektrolle; Deploy-Ziel für Verbindungen ([ADR 0055](adr/0055-sichtbarkeit-ab-lesen.md), Handbuch 1.110.0).
-- Tests: `VisibilityOpeningsTests`, `DeployTargetTests`, `web/e2e/visibility.spec.ts` (CI, mit Bildern).
+- Nach der Abnahme (26.12.2026): Antwortmöglichkeiten von Läufen verdeckt, unabhängig gegengelesen, Ladefehler an Karte und im Teilen-Fenster sichtbar, ohne passende Rolle Text statt Knöpfe. Migration `MaskRunnerTextsOnCards` bereinigt ältere Karten beim nächsten Start.
+- Tests: `VisibilityOpeningsTests`, `DeployTargetTests`, `web/e2e/visibility.spec.ts` (CI, mit Bildern; Rollen Lesen, Kommentieren, Bearbeiten und die Zustände leer, ladend, Fehler).
+- Offen: Rückfragen und Reviews ohne benannte Person zählen auch bei Lesenden unter „Für dich“ (älteres Verhalten).
 - Offen: Die Apple-App blendet das Übergeben von Fragen und Reviews aus Läufen noch aus und zeigt „Wer hat Zugriff“ nicht ab „Lesen“ (nicht geprüft, dort nichts geändert).
 
 ## 24.12.2026: Deploy-Vergleich nach Ordnern (Karte `95F4A4B2`, f-f0875139; Branch `brain/deploy-folders-95f4a4b2`, kein Deploy)
