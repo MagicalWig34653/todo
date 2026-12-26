@@ -187,8 +187,8 @@ test('admin releases the project by name and sets a 1 $ limit', async () => {
 	await expect(row).toContainText('gehört Lina Admin');
 	// No IDs anywhere on the page (f-b9ea9a80 B1).
 	await expect(page.locator('main')).not.toContainText(projectID);
-	// Where the admin decides, the consequence is said: customer projects stay off (f-b9ea9a80 B16).
-	await expect(page.locator('main').getByText(/Kundenprojekte nicht anhaken/)).toBeVisible();
+	// Where the admin decides, the consequence is said; no rule which projects to take (card 152C59C9).
+	await expect(page.locator('main').getByText(/Projekten ohne Agenten bleibt ohne Antwort/)).toBeVisible();
 	await expect(page.locator('main').getByText(/Zustimmung/)).toHaveCount(0);
 	const customer = page.getByTestId('assistant-project').filter({ hasText: 'Kunden › Kubus' });
 	await expect(customer.getByRole('checkbox')).not.toBeChecked();
