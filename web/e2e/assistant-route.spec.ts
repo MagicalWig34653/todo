@@ -140,10 +140,16 @@ test('the runner answers: working, then the answer names the runner', async ({ b
 
 test('a failed API call says so and offers the runner', async () => {
 	await openAssistant();
+	// Saving the choice is slow here: a question sent right after the tap must still go the tapped way.
+	await page.route('**/v1/assistant/route', async (route) => {
+		await new Promise((resolve) => setTimeout(resolve, 2_000));
+		await route.continue();
+	});
 	await choose('api');
 	await page.getByTestId('chat-input').fill('Ist etwas kaputt?');
 	await page.getByTestId('chat-send').click();
 	await expect(page.getByTestId('assistant-api-failed')).toBeVisible({ timeout: 30_000 });
+	await page.unroute('**/v1/assistant/route');
 	await picture('api-failed');
 	await choose('runner');
 });

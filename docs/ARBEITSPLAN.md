@@ -159,7 +159,8 @@ Künftige Python-E2E-Skripte und ihre Shell-Starter verwenden `scripts/e2e_lib.p
 - [x] Server/PWA-Grundbau (PR #359) zusammengeführt
 - [x] PR #387 (Verbrauch, Limit-Datum, Sprungtasten, über API fragen) zusammengeführt
 - [x] PR #395 (restliche Zustände, Grund am Feld) zusammengeführt
-- [ ] E2E `assistant-route` auf `main` mit einem Image ab `2ac9e797c` (Verbrauchszeile im Browserbild noch offen; das Image wartete auf grüne CI, `deploy-folders.spec.ts` lief dort in ein `page.reload`-Zeitlimit)
+- [x] PR #404 (wer ein Konto freigibt, neutraler Freigabetext, Browserfall mit Runner-Antwort) zusammengeführt; Verbrauchszeile und Runner-Antwort im Browserlauf belegt (Lauf 51950472121, 9 Fälle)
+- [ ] E2E `assistant-route` auf `main`: Lauf 51960421734 rot — direkt nach dem Umschalten gesendet ging die Frage noch über den alten Weg. Behoben (Wahl gilt ab dem Tipp, PWA und Apple), Nachlauf ausstehend
 - [ ] `todo-apple` PR #197 (`db3e0ef`, bereit zur Prüfung): TodoCore- und Mac-Tests grün; die zwei iPhone-Übersichtsläufe, `Agent office` und `Runner/test` standen am 26.12. 12:35 seit über zwei Stunden in der Warteschlange. Sobald grün: zusammenführen (kein TestFlight in diesem Auftrag)
 - [ ] Nächster Schritt danach: Ergebnis mit Bildern an die Karte
 
