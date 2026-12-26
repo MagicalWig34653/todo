@@ -19,8 +19,8 @@ describe('order of the stack (card 8D7100AF)', () => {
 	it('ignores a front card that is gone', () => {
 		expect(orderStack(all, [], 'gone')).toEqual(['new', 'mid', 'old']);
 	});
-	it('orders equal times by id and entries without a time last', () => {
-		expect(orderStack([ref('a', 1), ref('b', 1), { id: 'z', createdAt: null }], [], null)).toEqual(['b', 'a', 'z']);
+	it('keeps the given order at equal times and puts entries without a time last', () => {
+		expect(orderStack([ref('a', 1), ref('b', 1), { id: 'z', createdAt: null }], [], null)).toEqual(['a', 'b', 'z']);
 	});
 });
 
@@ -115,5 +115,13 @@ describe('held decisions', () => {
 		await vi.advanceTimersByTimeAsync(HOLD_MS * 2);
 		expect(a).toHaveBeenCalledTimes(1);
 		expect(holds.undo('a')).toBe(false);
+	});
+});
+
+// The dates on the wire carry whole seconds only; the server sorted with more, so its order decides a tie.
+describe('orderStack with equal times', () => {
+	it('keeps the order in which the server sent the cards', () => {
+		const at = '2026-12-26T10:00:00Z';
+		expect(orderStack([{ id: 'question:b', createdAt: at }, { id: 'review:a', createdAt: at }], [], null)).toEqual(['question:b', 'review:a']);
 	});
 });

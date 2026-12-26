@@ -15,12 +15,12 @@ export interface StackRef {
 /** How long a decision waits before it is sent to the agents; until then "Rückgängig" simply drops it. */
 export const HOLD_MS = 8_000;
 
-/** Newest first; postponed cards at the back in the order they were postponed; a card taken back in front of all. */
+/** Newest first (equal times keep the given order: the server sorted with fractions the wire does not carry); postponed cards at the back in the order they were postponed; a card taken back in front of all. */
 export function orderStack(entries: readonly StackRef[], later: readonly string[], front: string | null): string[] {
 	const newest = [...entries].sort((a, b) => {
 		const x = a.createdAt ? Date.parse(a.createdAt) : -Infinity;
 		const y = b.createdAt ? Date.parse(b.createdAt) : -Infinity;
-		return x !== y ? (x > y ? -1 : 1) : a.id > b.id ? -1 : 1;
+		return x === y ? 0 : x > y ? -1 : 1;
 	});
 	const postponed = new Set(later);
 	const ids = newest.map((e) => e.id);
