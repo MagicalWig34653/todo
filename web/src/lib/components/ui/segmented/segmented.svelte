@@ -50,7 +50,9 @@
 			stacked = [...node.querySelectorAll<HTMLElement>('[data-label]')].some((label) => {
 				const segment = label.closest('button')!;
 				const style = getComputedStyle(segment);
-				return segment.clientWidth > 0 && label.scrollWidth > segment.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) + 1;
+				// Unrounded widths: rounded ones hide an overflow of a pixel, which already cuts the word.
+				const room = segment.getBoundingClientRect().width - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+				return segment.clientWidth > 0 && label.getBoundingClientRect().width > room + 0.5;
 			});
 		};
 		// One frame later: changing sizes inside the observer's own callback raises its loop error.
