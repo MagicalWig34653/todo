@@ -152,7 +152,7 @@ final class FeedTests: XCTestCase {
         let w = try await world()
         let tid = try w.task.requireID()
         let now = Date()
-        // Non-blocking question first created, blocking one later: blocking sorts first.
+        // Created in this order; the list is newest first.
         let soft = TaskQuestion(); soft.taskID = tid; soft.askedByType = .integration; soft.askedByID = UUID(); soft.prompt = "soft"; soft.options = ["A", "B"]
         soft.blocking = false; soft.state = "open"; soft.version = 1
         try await soft.save(on: w.db)
@@ -176,15 +176,15 @@ final class FeedTests: XCTestCase {
 
         var r = try await feed(w)
         let items = try XCTUnwrap(r.body?["needsYou"] as? [[String: Any]])
-        XCTAssertEqual(items.compactMap { $0["kind"] as? String }, ["question", "question", "review", "blocked", "overdue", "due"])
-        XCTAssertEqual(items.compactMap { $0["title"] as? String }.prefix(2), ["hard", "soft"])
+        XCTAssertEqual(items.compactMap { $0["kind"] as? String }, ["review", "question", "question", "blocked", "overdue", "due"])
+        XCTAssertEqual(items.compactMap { $0["title"] as? String }.prefix(3), ["please review", "hard", "soft"])
         XCTAssertEqual(r.body?["needsYouTotal"] as? Int, 6)
-        let softItem = items[1]
+        let softItem = items[2]
         let actions = try XCTUnwrap(softItem["actions"] as? [[String: Any]])
         XCTAssertEqual(actions.compactMap { $0["label"] as? String }, ["A", "B"])
-        XCTAssertEqual((items[0]["actions"] as? [[String: Any]])?.first?["requiresInput"] as? Bool, true)
+        XCTAssertEqual((items[1]["actions"] as? [[String: Any]])?.first?["requiresInput"] as? Bool, true)
         XCTAssertEqual(items[3]["detail"] as? String, "waiting for key")
-        let reviewActions = try XCTUnwrap(items[2]["actions"] as? [[String: Any]])
+        let reviewActions = try XCTUnwrap(items[0]["actions"] as? [[String: Any]])
         XCTAssertEqual(reviewActions.compactMap { $0["key"] as? String }, ["accept", "request_changes"])
 
         // The returned action works unchanged against the existing endpoint.
@@ -195,7 +195,7 @@ final class FeedTests: XCTestCase {
         let done = try await w.f.test.json(.PATCH, try XCTUnwrap(complete["path"] as? String), try XCTUnwrap(complete["body"] as? [String: Any]), token: w.f.session)
         XCTAssertEqual(done.status, .ok)
         r = try await feed(w)
-        XCTAssertEqual((r.body?["needsYou"] as? [[String: Any]])?.compactMap { $0["kind"] as? String }, ["question", "review", "blocked", "due"])
+        XCTAssertEqual((r.body?["needsYou"] as? [[String: Any]])?.compactMap { $0["kind"] as? String }, ["review", "question", "blocked", "due"])
 
         // Cap at 10, total stays honest.
         for i in 0..<12 {
@@ -208,6 +208,57 @@ final class FeedTests: XCTestCase {
         // Later pages carry no needsYou.
         let page = try await feed(w, "?limit=1")
         XCTAssertNotNil(page.body)
+        await w.f.test.shutdown()
+    }
+
+    /// Card 229A5A87: questions, reviews and plans share one list, newest first; the cap drops the oldest, never the newest.
+    /// Blocking is only a flag; blocked and due tasks stay below.
+    func testNeedsYouIsNewestFirstAndTheCapKeepsTheNewest() async throws {
+        let w = try await world()
+        let base = Date(timeIntervalSince1970: 1_800_000_000)
+        func at(_ minute: Int) -> Date { base.addingTimeInterval(Double(minute) * 60) }
+        func newTask(_ title: String) async throws -> UUID {
+            let t = TodoTask(ownerID: try w.f.user.requireID(), projectID: try w.f.project.requireID(), title: title)
+            try await t.save(on: w.db)
+            return try t.requireID()
+        }
+        func ask(_ prompt: String, minute: Int, blocking: Bool = false) async throws {
+            let q = TaskQuestion(); q.taskID = try w.task.requireID(); q.askedByType = .integration; q.askedByID = UUID(); q.prompt = prompt; q.options = []
+            q.blocking = blocking; q.state = "open"; q.version = 1
+            try await q.save(on: w.db)
+            try await TaskQuestion.query(on: w.db).filter(\.$id == q.requireID()).set(\.$createdAt, to: at(minute)).update()
+        }
+        try await ask("old blocking", minute: -60, blocking: true)
+        for i in 0..<12 { try await ask("q\(i)", minute: i) }
+        let review = TaskReview(); review.taskID = try await newTask("reviewed"); review.state = "pending"; review.requestedByType = .integration
+        review.requestedByID = UUID(); review.summary = "newer review"; review.version = 1
+        try await review.save(on: w.db)
+        try await TaskReview.query(on: w.db).filter(\.$id == review.requireID()).set(\.$createdAt, to: at(20)).update()
+        let planned = try await newTask("planned")
+        let written = try await w.f.test.json(.PUT, "/v1/tasks/\(planned)/plan", ["body": "# Plan"], token: w.f.session)
+        XCTAssertEqual(written.status, .ok, "\(written.body ?? [:])")
+        try await TaskPlan.query(on: w.db).filter(\.$taskID == planned).set(\.$writtenAt, to: at(30)).update()
+        try await ask("newest", minute: 40)
+        // Blocked and due entries are newer than every question and still come after them.
+        let wf = TaskWorkflow(); wf.id = try await newTask("stuck"); wf.kind = "task"; wf.blockedReason = "no key"
+        try await wf.save(on: w.db)
+        let late = TaskPlanning(taskID: try await newTask("late")); late.dueAt = Date().addingTimeInterval(-60)
+        try await late.save(on: w.db)
+
+        var r = try await feed(w)
+        var items = try XCTUnwrap(r.body?["needsYou"] as? [[String: Any]])
+        XCTAssertEqual(items.map { $0["kind"] as? String == "plan" ? "plan" : $0["title"] as? String ?? "" },
+                       ["newest", "plan", "newer review", "q11", "q10", "q9", "q8", "q7", "q6", "q5"])
+        XCTAssertEqual(r.body?["needsYouTotal"] as? Int, 18)
+
+        // Below the cap everything is there: the old blocking question last among the decisions, flagged, then the tasks.
+        try await TaskQuestion.query(on: w.db).filter(\.$prompt ~~ (2..<12).map { "q\($0)" }).set(\.$state, to: "answered").update()
+        r = try await feed(w)
+        items = try XCTUnwrap(r.body?["needsYou"] as? [[String: Any]])
+        XCTAssertEqual(items.compactMap { $0["kind"] as? String },
+                       ["question", "plan", "review", "question", "question", "question", "blocked", "overdue"])
+        XCTAssertEqual(items[5]["title"] as? String, "old blocking")
+        XCTAssertEqual(items[5]["blocking"] as? Bool, true)
         await w.f.test.shutdown()
     }
 

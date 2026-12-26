@@ -8,6 +8,13 @@
 - Tests: `DecisionStackTests`, `web/tests/decisionStack.test.ts`, `web/e2e/decision-stack.spec.ts`.
 - Offen: Push/PR/CI (vom Mac), Vergleich mit dem Entwurf (auf der VM nicht lesbar), Vergleichsbilder des Katalogs im festen Image neu erzeugen, Bilder an die Karte.
 
+## 26.12.2026: „Für dich“ neueste zuerst (Karte `229A5A87`, f-48fa4710; Branch `brain/for-you-newest-first-229a5a87`, kein Deploy)
+
+- Server: Feed `needsYou` und `for-me`/MCP `list_for_me` sortieren Fragen, Reviews (Feed: auch Pläne) neueste zuerst (`contracts/feed.yaml` 1.5.0, `assignments.yaml` 1.5.0). PWA: „Meine“ ist eine Liste nach Datum, „Alle“ kennzeichnet blockierende Fragen.
+- Nachweis: `FeedTests`, `AssignmentTests`, `AssignmentMCPTests`, `web/tests/assignment.test.ts`, `web/e2e/for-you.spec.ts`.
+- Stand 26.12. 14:00 UTC: Swift-Lauf 183 von 184 grün (rot war nur der alte Reihenfolge-Test, danach angepasst, noch nicht erneut gelaufen); vitest 2694 grün, svelte-check ohne Fehler. **Nicht gelaufen:** `for-you.spec.ts`, Web-Build, Bilder (VM-Sperre belegt).
+- Offen: `swift test --filter FeedTests`, E2E mit `SHOTS_DIR` und Bilder (z. B. `scripts/web-check.sh for-you`), PR und CI auf main, Deploy bei Lino (erst dann wirksam).
+
 ## 24.12.2026: Board abnahmereif, Belege von main (Karte `9E99565E`, f-c71c2de7, PR #321; kein Deploy)
 
 - Abnahme f-c71c2de7: Kopfzeile bei „nur lesen“ nennt nichts Wartendes mehr; leeres Board bietet „Erste Aufgabe anlegen“.

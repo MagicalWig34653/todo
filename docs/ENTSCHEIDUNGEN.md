@@ -1818,3 +1818,11 @@ Entscheidungen bei der Umsetzung (Begründung):
 - **Der Umschalter „Nur an mich / Ganzes Team“ entfällt**, ebenso die Reiter „Offene Fragen“ und „Reviews“ im Projekt-Überblick (jetzt „Entscheiden“).
 - **Folge, für Lino sichtbar:** Die Sammelfreigabe mehrerer Reviews gibt es in der Web-App nicht mehr (REST und MCP bleiben). Ersetzt den Satz „Sammelfreigabe … im Überblick eines Projekts“ vom 22.12. Grund: Der Stapel ersetzt die Listen, eine zweite Liste daneben wäre doppelt.
 - **Vorlage:** `berichte/todolino-entscheidungen/entwurf.html` liegt im Orchestrator und war in der VM-Sitzung nicht lesbar. Gebaut nach Kartentext und Katalog; der Abgleich mit dem Entwurf steht aus.
+
+## 26.12.2026: „Für dich“ zeigt die neuesten Fragen, Reviews und Pläne zuerst (Karte 229A5A87, f-48fa4710)
+
+- **Entscheidung (Lino 26.12.):** Fragen, Reviews und wartende Pläne stehen gemeinsam nach Datum, neueste oben, bei „Meine“ und „Alle“. Das Kürzen (Feed: 10, `GET /v1/for-me` und MCP `list_for_me`: `limit`) trifft die ältesten. Grund: Vorher fielen die neuesten weg.
+- **Blockierend ist nur eine Kennzeichnung.** In „Alle“ steht an der Karte jetzt „blockiert die Arbeit“, weil die Stellung oben es nicht mehr zeigt. Ersetzt die Reihenfolge „blockierende Fragen zuerst“.
+- **Blockierte, überfällige und fällige Aufgaben stehen darunter,** in sich unverändert (älteste zuerst). Grund: Der Auftrag ändert nur die Reihenfolge der Entscheidungen.
+- **Nicht in diesem Schritt:** Nachrücken, „Mehr laden“ und die Apple-App (Entscheidungsstapel, Karte 8D7100AF). Wirkt erst nach Linos Deploy.
+- **Mit dem Entscheidungsstapel (8D7100AF, gleicher Tag):** In der Web-App ersetzt der Stapel die Ansichten „Meine“/„Alle“; die Reihenfolge neueste zuerst gilt dort unverändert.
