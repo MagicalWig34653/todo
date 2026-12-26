@@ -99,6 +99,11 @@ enum SecretFilter {
         }
     }
 
+    /// The answer as people see it: a choice under its label, every other text masked.
+    static func shown(_ answer: String, in options: [String]) -> String {
+        options.firstIndex(of: answer).map { redactOptions(options)[$0] } ?? redactLong(answer)
+    }
+
     /// What the agent offered behind the shown choice; every other text comes back unchanged.
     static func original(of value: String, in options: [String]) -> String {
         redactOptions(options).firstIndex(of: value).map { options[$0] } ?? value

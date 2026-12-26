@@ -1026,9 +1026,8 @@ enum WorkflowMirror {
     /// `value` is what the runner gets; the card shows it masked, a choice under the same label as before.
     static func runnerAnswered(_ question: AgentQuestion, value: String, userID: UUID, on db: any Database) async throws {
         let agentQuestionID = try question.requireID()
-        let shown = question.options.firstIndex(of: value).map { SecretFilter.redactOptions(question.options)[$0] } ?? SecretFilter.redactLong(value)
         guard let q = try await TaskQuestion.query(on: db).filter(\.$agentQuestionID == agentQuestionID).first(), q.state == "open" else { return }
-        q.state = "answered"; q.answer = shown; q.answeredBy = userID; q.answeredVia = "runner"; q.answeredAt = Date(); q.version += 1
+        q.state = "answered"; q.answer = SecretFilter.shown(value, in: question.options); q.answeredBy = userID; q.answeredVia = "runner"; q.answeredAt = Date(); q.version += 1
         try await q.save(on: db)
     }
 

@@ -319,7 +319,7 @@ struct MaskRunnerTextsOnCards: AsyncMigration {
             .filter(\.$agentQuestionID != .null).all() {
             try await TaskQuestion.query(on: db).filter(\.$id == q.requireID())
                 .set(\.$prompt, to: SecretFilter.redactLong(q.prompt)).set(\.$options, to: SecretFilter.redactOptions(q.options))
-                .set(\.$answer, to: q.answer.map(SecretFilter.redactLong)).update()
+                .set(\.$answer, to: q.answer.map { SecretFilter.shown($0, in: q.options) }).update()
         }
         for r in try await TaskReview.query(on: db).field(\.$id).field(\.$summary).filter(\.$agentJobID != .null).all() {
             try await TaskReview.query(on: db).filter(\.$id == r.requireID()).set(\.$summary, to: SecretFilter.redactLong(r.summary)).update()
