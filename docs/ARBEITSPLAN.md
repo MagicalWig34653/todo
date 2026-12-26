@@ -11,7 +11,7 @@ Stand in [STATUS](STATUS.md), Entscheidungen in [ENTSCHEIDUNGEN](ENTSCHEIDUNGEN.
 
 ## Checkpoint 25.12.2026 – Deploy-Nacharbeiten (`D091535A`, f-d39b52e5)
 
-- Umgesetzt auf `brain/deploy-followups-d091535a-1225` (Details in `docs/STATUS.md`). Offen: CI grün, Merge; kein Deploy.
+- Umgesetzt auf `brain/deploy-followups-d091535a-1225` (Details in `docs/STATUS.md`). Zusammengeführt am 26.12. (PR 361, `1bb29e8a`); offen nur der Server-Deploy (Lino).
 
 ## Checkpoint 25.12.2026 – Agenten starten als Projektrecht (`4F2C1AE5`, f-5da07781)
 
