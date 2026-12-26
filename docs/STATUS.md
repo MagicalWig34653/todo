@@ -6,10 +6,11 @@
 - PWA: ein Stapel in „Für dich“ (alles) und im Projekt-Überblick unter „Entscheiden“ (nur das Projekt); Regeln in `docs/ENTSCHEIDUNGEN.md` und `docs/GESTALTUNG.md` (`swipe-deck`).
 - Weggefallen: die alten Listen samt Sammelfreigabe in der Web-App (REST und MCP bleiben) – Frage an Lino.
 - Tests: `DecisionStackTests`, `web/tests/decisionStack.test.ts`, `web/e2e/decision-stack.spec.ts`.
-- Stand 26.12. 17:55 UTC: `DecisionStackTests` und `RunMCPTokenTests` 13 grün (nach dem Merge von 229A5A87; dessen Feed- und Zuweisungstests liefen hier nicht); `npm run check` 0 Fehler, vitest grün.
-- **Nicht belegt:** `decision-stack.spec.ts` ist nie grün durchgelaufen (ein Lauf fand den Gleichstand-Fehler in der Sortierung, behoben, danach kein Platz unter der VM-Sperre); die übrigen auf den Stapel angepassten Browser-Tests liefen nicht; es gibt keine Bilder.
-- Nächster Schritt: `cd web && npx playwright test e2e/decision-stack.spec.ts` mit frischem Backend (`E2E_PICTURES=<Ordner>` für die Bilder), in Actions `e2e.yml`.
-- Offen: Push/PR/CI (vom Mac), Vergleich mit dem Entwurf (auf der VM nicht lesbar), Vergleichsbilder des Katalogs im festen Image neu erzeugen, Bilder an die Karte.
+- Stand 26.12. 23:55 UTC: `npm run check` 0 Fehler, vitest 2703 grün, Swift-Auswahl (Stapel, Feed, Zuweisung, MCP-Lauftoken, Verträge, Handbuch) grün.
+- Browser-Tests (Chromium, SQLite, lokal auf der VM): `decision-stack` 7 von 7 grün; die angepassten Dateien grün, ein Teil davon nur vor den letzten Stapel-Korrekturen gelaufen.
+- Rot, auf main (`2ac9e797`) ebenso: `card-detail` (Label-Auswahl doppelt), `speed` („Start“ beim ersten Aufruf), `nav-denksekunde` (wackelt); die Tests danach in diesen Dateien liefen nicht.
+- Bilder: `docs/screenshots/decision-stack/`.
+- Offen: Push/PR/CI (vom Mac), Vergleich mit dem Entwurf (auf der VM nicht lesbar), Vergleichsbilder des Katalogs im festen Image neu erzeugen, Bilder an die Karte hängen.
 
 ## 26.12.2026: „Für dich“ neueste zuerst (Karte `229A5A87`, f-48fa4710; Branch `brain/for-you-newest-first-229a5a87`, kein Deploy)
 
