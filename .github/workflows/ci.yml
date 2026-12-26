@@ -291,7 +291,7 @@ jobs:
         run: |
           apt-get update -qq && apt-get install -y -qq curl lsof
           (cd web && npm ci --no-audit --no-fund && npx playwright install --with-deps chromium)
-          E2E_NATIVE=.build/debug/App scripts/web-check.sh pipeline-stage-one pipeline-stage-two pipeline-layout invite-confirmation
+          E2E_NATIVE=.build/debug/App scripts/web-check.sh pipeline-stage-one pipeline-stage-two machines invite-confirmation
       # Profile pictures (card B03E21B4): the real app with this backend, with pictures of the pages.
       - name: Profile picture browser E2E (Chromium)
         run: |

@@ -29,6 +29,7 @@
 	import { ImageCrop } from '#lib/components/ui/image-crop/index.js';
 	import { Message } from '#lib/components/ui/message/index.js';
 	import { RouteMark } from '#lib/components/ui/route-mark/index.js';
+	import { FlowMap } from '#lib/components/ui/flow-map/index.js';
 	import { MenuItem } from '#lib/components/ui/menu-item/index.js';
 	import { Segmented } from '#lib/components/ui/segmented/index.js';
 	import { actionSlots, type FileAction } from '#lib/deploy.js';
@@ -728,4 +729,14 @@
 		</div>
 	{/snippet}
 	{@render block('route-mark', 'Antwortweg', 'API violett mit Wolke, Runner türkis mit Laptop; das Wort steht immer daneben.', '<RouteMark route="api" />', routes)}
+
+	{#snippet flow()}
+		<FlowMap
+			figures={[{ key: 'working', value: 2, label: 'laufen' }, { key: 'waiting', value: 1, label: 'wartet' }]}
+			sources={[{ key: 'garden', label: 'Garten', sub: '2 laufen' }]}
+			targets={[{ key: 'laptop', label: 'Laptop', sub: '2 laufen', icon: 'laptop' }]}
+			links={[{ from: 'garden', to: 'laptop', waiting: false }]}
+			selected={null} onselect={() => {}} sourceLabel="Projekte" targetLabel="Rechner" legend={{ running: 'läuft', waiting: 'wartet auf Platz' }} />
+	{/snippet}
+	{@render block('flow-map', 'Flussbild', 'Zahlen oben, darunter gepunktete Linien von links nach rechts; Antippen eines Knotens wählt ihn.', '<FlowMap … />', flow)}
 </main>

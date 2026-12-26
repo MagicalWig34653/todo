@@ -115,22 +115,22 @@ test('teams show no empty text while loading or after a failure', async () => {
 
 test('pipeline shows no empty text while loading or after a failure', async () => {
 	await page.setViewportSize(DESKTOP);
-	await page.goto('/pipeline');
-	await expect(page.getByText('Gerade ist nichts unterwegs.')).toBeVisible();
+	await page.goto('/machines');
+	await expect(page.getByTestId('machines-empty')).toBeVisible();
 	const seats = (url: URL) => url.pathname === '/v1/seats';
-	const view = page.getByTestId('pipeline-view');
+	const view = page.getByTestId('machines-view');
 	// The kept answer is empty; while it is read again nothing may claim that nothing is going on.
 	await page.route(seats, () => new Promise(() => {}));
-	await page.goto('/pipeline');
+	await page.goto('/machines');
 	await expect(view.getByTestId('pipeline-loading')).toBeVisible();
-	await expect(page.getByText('Gerade ist nichts unterwegs.')).toHaveCount(0);
+	await expect(page.getByTestId('machines-empty')).toHaveCount(0);
 	await shot('pipeline-loading');
 	await page.unrouteAll({ behavior: 'ignoreErrors' });
 	await page.route(seats, (route) => route.fulfill({ status: 500, json: {} }));
-	await page.goto('/pipeline');
+	await page.goto('/machines');
 	await expect(view.getByRole('alert')).toBeVisible();
 	await expect(page.getByTestId('notice')).toHaveCount(0);
-	await expect(page.getByText('Gerade ist nichts unterwegs.')).toHaveCount(0);
+	await expect(page.getByTestId('machines-empty')).toHaveCount(0);
 	await expect(view.getByText('Leer', { exact: true })).toHaveCount(0);
 	await shot('pipeline-failed');
 	await page.unrouteAll({ behavior: 'ignoreErrors' });
@@ -240,7 +240,7 @@ test('phone at 200 % text: segments readable, nothing overflows, no word broken 
 		['home', '/'], ['tasks', '/tasks'], ['board', `/project/${projectID}/board`], ['list', `/project/${projectID}/list`],
 		['card', `/project/${projectID}/list?card=task:${taskID}`], ['profile', '/settings/profil'],
 		['calendar', '/tasks/calendar'], ['for-you', '/for-you'], ['costs', '/costs'], ['chat', `/project/${projectID}/chat`], ['deploy', `/project/${projectID}/deploy`],
-		['appearance', '/settings/appearance'], ['data', '/settings/data'], ['teams', '/settings/teams'], ['pipeline', '/pipeline']
+		['appearance', '/settings/appearance'], ['data', '/settings/data'], ['teams', '/settings/teams'], ['machines', '/machines']
 	]) {
 		await page.goto(path);
 		await settle();

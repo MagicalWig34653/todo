@@ -14,6 +14,11 @@
 - Lokal gegen das veröffentlichte Backend-Image mit der PWA des Zweigs grün: `nav-denksekunde` 9/9, `speed`, `card-detail`, `lists-design`; vitest 2692/2692.
 - Offen: Lauf in Actions auf dem Zweig und auf `main` (Laufnummer an der Karte).
 
+## 26.12.2026: Rechner-Ansicht (Karte `4DB2D02B`, f-2c7639a8; Branch `brain/rechner-ansicht-4db2d02b-1226`; kein Deploy, kein TestFlight)
+
+- Seite „Rechner“ (`/machines`) ersetzt die Pipeline-Übersicht; neue Werkzeuge `report_machines`/`get_machines`, Scope `machines:write`, `report_seats` mit `machine`. Beschreibung und Inventar: `docs/MACHINES.md`.
+- Offen: sendendes Skript im Orchestrator (eigener Auftrag); bis dahin zeigt die Seite „unbekannt“.
+
 ## 25.12.2026: Zeitleiste lesen in der PWA (Karte `3FA84340`, f-280a3157, PR #354, Branch `brain/3fa84340-1225`; kein Deploy, kein TestFlight)
 
 - Neuer Bereich „Zeitleiste“ (`/timeline`): Desktop-Diagramm, Handy-Liste auf einer Zeitachse, Detail mit −/+ je Tag für Beginn und Fälligkeit; Daten aus Schritt 7, keine Backend-Änderung.

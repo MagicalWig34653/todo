@@ -17,11 +17,11 @@ export type TaskSegment = (typeof TASK_SEGMENTS)[number];
  * Views that step 4 merges into "Für dich"; until then they are linked from there and count as part of it.
  * "Jetzt" (with the seats on top) is an area of its own since card DF6045E5.
  */
-export const FOR_YOU_MORE = ['activity', 'brain', 'pipeline', 'costs'] as const;
+export const FOR_YOU_MORE = ['activity', 'brain', 'machines', 'costs'] as const;
 
 const AREA_OF: Partial<Record<RouteView, Area>> = {
 	home: 'home',
-	forYou: 'forYou', activity: 'forYou', brain: 'forYou', pipeline: 'forYou', costs: 'forYou',
+	forYou: 'forYou', activity: 'forYou', brain: 'forYou', machines: 'forYou', costs: 'forYou',
 	now: 'now',
 	today: 'tasks', upcoming: 'tasks', upNext: 'tasks', inbox: 'tasks', calendar: 'tasks', trash: 'tasks',
 	projects: 'projects', project: 'projects',

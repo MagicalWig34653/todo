@@ -68,7 +68,7 @@ test.afterAll(async () => {
 
 const PAGES = [
 	{ name: 'jetzt', path: '/now', ready: 'now-tiles' },
-	{ name: 'fluss', path: '/pipeline', ready: 'pipeline-summary' },
+	{ name: 'fluss', path: '/machines', ready: 'machines-view' },
 	{ name: 'brain', path: '/brain', ready: 'brain-message' },
 	{ name: 'agenten', path: '/agents', ready: 'job' }
 ];
@@ -80,7 +80,7 @@ test('the pages are built from catalog blocks', async () => {
 	await expect(page.getByTestId('seat-state').first()).toHaveAttribute('data-slot', 'status');
 	await expect(page.getByTestId('now-tiles').locator('[data-slot="card"]').first()).toBeVisible();
 	await expect(page.getByTestId('now-running-item').getByRole('progressbar').first()).toHaveAttribute('data-slot', 'ticks');
-	await page.goto('/pipeline');
+	await page.goto('/machines');
 	await expect(page.getByTestId('pipeline-stage-ready').getByRole('button').first()).toHaveAttribute('data-slot', 'button');
 	await page.goto('/agents');
 	await expect(page.getByTestId('job-state').first()).toHaveAttribute('data-slot', 'status');
