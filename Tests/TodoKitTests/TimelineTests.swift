@@ -356,3 +356,5 @@ final class TimelineTests: XCTestCase {
         XCTAssertEqual(afterRoundTrip?.dueAt, Date(timeIntervalSince1970: 1_800_000_000))
     }
 }
+
+// Probe of test level "small" (card DCDF05FC); not to be merged.

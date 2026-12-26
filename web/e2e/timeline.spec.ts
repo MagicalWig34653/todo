@@ -367,3 +367,5 @@ test('many cards stay grouped and readable; on the phone the axis stays at the t
 	await expect(page.getByTestId('timeline-axis')).toBeInViewport();
 	await both(page, 'handy-gescrollt');
 });
+
+// Probe of test level "small" (card DCDF05FC); not to be merged.
