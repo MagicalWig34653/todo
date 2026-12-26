@@ -23,7 +23,8 @@
 	let grantsLoaded = $state(false);
 
 	async function load() {
-		await Promise.all([workspace.reloadTeams(), workspace.reloadProjects()]);
+		// This section sits below the team list, which says itself when the teams cannot be read.
+		await Promise.all([workspace.reloadTeams().catch(() => undefined), workspace.reloadProjects()]);
 		[oauth, devices, passkeys, sessions] = await Promise.all([api.listOAuthGrants(), api.listDevices(), api.listPasskeys(), api.listSessions()]);
 	}
 	$effect(() => {
@@ -100,11 +101,11 @@
 		<p class="text-muted-foreground text-xs">{t('access.apps.hint')}</p>
 		<div class="flex flex-wrap items-center gap-2 text-sm">
 			<span class="flex-1">{t('access.apps.oauth')}: <strong>{activeOAuth.length === 0 ? t('access.apps.none') : t('access.apps.oauthCount', { count: activeOAuth.length })}</strong></span>
-			<Button size="sm" variant="outline" onclick={() => onopen('verbindungen')}>{t('access.apps.manageOauth')}</Button>
+			<Button size="sm" variant="outline" class="h-auto min-h-8 max-w-full whitespace-normal" onclick={() => onopen('verbindungen')}>{t('access.apps.manageOauth')}</Button>
 		</div>
 		<div class="flex flex-wrap items-center gap-2 text-sm">
 			<span class="flex-1">{t('access.apps.runners')}: <strong>{activeDevices.length === 0 ? t('access.apps.none') : t('access.apps.runnersCount', { count: activeDevices.length })}</strong></span>
-			<Button size="sm" variant="outline" onclick={() => onopen('agenten')}>{t('access.apps.manageRunners')}</Button>
+			<Button size="sm" variant="outline" class="h-auto min-h-8 max-w-full whitespace-normal" onclick={() => onopen('agenten')}>{t('access.apps.manageRunners')}</Button>
 		</div>
 	</div>
 
@@ -112,7 +113,7 @@
 		<h3 class="label-mono">{t('access.security')}</h3>
 		<div class="flex flex-wrap items-center gap-2 text-sm">
 			<span class="flex-1">{t('access.security.passkeys')}: <strong>{activePasskeys.length}</strong> · {t('access.security.sessions')}: <strong>{sessions.length}</strong></span>
-			<Button size="sm" variant="outline" onclick={() => onopen('anmeldung')}>{t('access.security.manage')}</Button>
+			<Button size="sm" variant="outline" class="h-auto min-h-8 max-w-full whitespace-normal" onclick={() => onopen('anmeldung')}>{t('access.security.manage')}</Button>
 		</div>
 	</div>
 </section>

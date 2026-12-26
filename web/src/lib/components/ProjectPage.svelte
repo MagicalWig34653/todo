@@ -252,7 +252,6 @@
 	const moreDone = $derived(hiddenDone(board, tasks));
 	const done = $derived(loaded ? doneSummary(tasks, moreDone) : '');
 	const waiting = $derived(waitingForYou(workspace.projectAttention.get(project.id), can(role, 'comment')));
-	const summary = $derived([done, waiting].filter(Boolean).join(' · '));
 	const chatNew = $derived(workspace.chatUnreadOf(project.id));
 	const listTasks = $derived(onlyMine ? mineOnly(tasks, auth.user?.id, added) : tasks);
 
@@ -306,6 +305,8 @@
 	const VIEW_LABEL: Record<View, MessageKey> = { board: 'view.board', list: 'view.list', graph: 'graph.view', overview: 'cc.tab.overview', chat: 'chat.tab', deploy: 'cc.tab.deploy' };
 	const VIEW_ICON = { graph: Workflow, overview: Gauge, chat: MessageSquare, deploy: Rocket };
 	const shownView = $derived<View>(tab !== 'tasks' ? tab : graphOpen ? 'graph' : display.view === 'board' ? 'board' : 'list');
+	// The overview's tabs carry the numbers of what waits; the head does not say them a second time (card 7A066404).
+	const summary = $derived([done, shownView === 'overview' ? '' : waiting].filter(Boolean).join(' · '));
 	/** `undefined` = not known yet (first visit of this project). */
 	const hasTarget = $derived(deployTargets && !deployTargetsFailed ? deployTargets.length > 0 : (seenView<boolean>(hasTargetKey(projectKey)) ?? (deployTargetsFailed ? false : undefined)));
 	/** Until that is known the switch keeps the place of deploy and is not drawn: it must not move under the pointer. */
@@ -318,7 +319,9 @@
 	/** Width of the head; the widest label ("Überblick") with its padding sets the width of every segment (10 px for the well). */
 	let headWidth = $state(0);
 	const SEGMENT_WIDTH = 92;
-	const room = $derived(ui.wide && headWidth ? Math.max(3, Math.floor((headWidth - 10) / SEGMENT_WIDTH)) : Infinity);
+	/** Larger browser text needs wider segments; the views that do not fit move into the menu. */
+	const textScale = $derived(headWidth ? parseFloat(getComputedStyle(document.documentElement).fontSize) / 16 : 1);
+	const room = $derived(ui.wide && headWidth ? Math.max(3, Math.floor((headWidth - 10) / (SEGMENT_WIDTH * textScale))) : Infinity);
 	const switchViews = $derived(fitViews(everyday, shownView, room));
 	const menuViews = $derived((['graph', ...(management ? ['overview'] : []), 'chat', 'deploy'] as (keyof typeof VIEW_ICON)[]).filter((v) => !switchViews.includes(v)));
 	function chooseView(next: View) {
@@ -544,7 +547,7 @@
 	{#if tab === 'chat'}
 			<ProjectChat {project} {thread} />
 		{:else if tab === 'deploy'}
-		{#await import('./deploy/DeployTab.svelte') then m}<m.default targets={deployTargets} projectName={project.name} targetsFailed={deployTargetsFailed} onretry={loadDeployTargets} bind:historyTarget={deployHistoryTarget} focusPlan={deployPlan?.plan} startTarget={deployPlan?.target} onmanage={() => { createDeployTarget = deployTargets?.length === 0; deployOpen = true; }} canEdit={can(role, 'editTask')} canDeploy={can(role, 'deploy')} canManage={canEditProject} />{/await}
+		{#await import('./deploy/DeployTab.svelte') then m}<m.default targets={deployTargets} projectName={project.name} targetsFailed={deployTargetsFailed} {project} onretry={loadDeployTargets} bind:historyTarget={deployHistoryTarget} focusPlan={deployPlan?.plan} startTarget={deployPlan?.target} onmanage={() => { createDeployTarget = deployTargets?.length === 0; deployOpen = true; }} canEdit={can(role, 'editTask')} canDeploy={can(role, 'deploy')} canManage={canEditProject} />{/await}
 	{:else if management && tab === 'overview'}
 		<CommandCenter projectID={project.id} />
 	{:else if graphOpen}

@@ -56,52 +56,27 @@ export interface AccessRow {
 	key: string;
 	principal: Principal;
 	role: Role;
-	/** `undefined` = granted directly on this project. */
-	inheritedFrom?: { id: string; name: string };
+	/** `undefined` = granted directly on this project; ID and name are null for a parent the viewer cannot open. */
+	inheritedFrom?: { id: string | null; name: string | null };
 	grantID?: string;
-}
-
-export interface AncestorGrants {
-	project: { id: string; name: string };
-	/** False = this ancestor does not pass its grants down (inheritance switched off); the chain stops there. */
-	inherits: boolean;
-	/** `null` = not readable for this viewer (no manage role there). */
-	grants: ProjectGrant[] | null;
-}
-
-/**
- * Ancestors whose grants reach `project`: walks up while the project (and every ancestor on the way) inherits.
- * `load` returns the ancestor's own inheritance flag and its grants.
- */
-export async function inheritedChain(
-	project: Project,
-	inherits: boolean,
-	all: Project[],
-	load: (p: Project) => Promise<{ inherits: boolean; grants: ProjectGrant[] | null }>
-): Promise<AncestorGrants[]> {
-	const out: AncestorGrants[] = [];
-	if (!inherits) return out;
-	for (const anc of ancestors(all, project.id)) {
-		const info = await load(anc);
-		out.push({ project: { id: anc.id, name: anc.name }, inherits: info.inherits, grants: info.grants });
-		if (!info.inherits) break;
-	}
-	return out;
 }
 
 const principalOf = (g: ProjectGrant, fallback: string): Principal => ({ type: g.principalType, id: g.principalID, name: g.principalName?.trim() || fallback });
 
-/** Direct grants first, then inherited ones; an inherited line is dropped when the same principal has a direct grant. */
-export function accessRows(direct: ProjectGrant[], chain: AncestorGrants[], fallbackName: (g: ProjectGrant) => string): AccessRow[] {
-	const rows: AccessRow[] = direct.map((g) => ({ key: `d:${g.id}`, principal: principalOf(g, fallbackName(g)), role: g.role, grantID: g.id }));
-	const taken = new Set(rows.map((r) => `${r.principal.type}:${r.principal.id}`));
-	for (const level of chain) {
-		for (const g of level.grants ?? []) {
-			const k = `${g.principalType}:${g.principalID}`;
-			if (taken.has(k)) continue;
-			taken.add(k);
-			rows.push({ key: `i:${level.project.id}:${g.id}`, principal: principalOf(g, fallbackName(g)), role: g.role, inheritedFrom: level.project });
-		}
+/** Direct grants first, then inherited ones; an inherited line is dropped when the same principal has a nearer grant. */
+export function accessRows(grants: ProjectGrant[], fallbackName: (g: ProjectGrant) => string): AccessRow[] {
+	const rows: AccessRow[] = [];
+	const taken = new Set<string>();
+	for (const g of [...grants.filter((x) => !x.inherited), ...grants.filter((x) => x.inherited)]) {
+		const who = `${g.principalType}:${g.principalID}`;
+		if (taken.has(who)) continue;
+		taken.add(who);
+		const principal = principalOf(g, fallbackName(g));
+		rows.push(
+			g.inherited
+				? { key: `i:${who}`, principal, role: g.role, inheritedFrom: { id: g.inheritedFromID ?? null, name: g.inheritedFromName ?? null } }
+				: { key: `d:${g.id}`, principal, role: g.role, grantID: g.id }
+		);
 	}
 	return rows;
 }
@@ -122,7 +97,7 @@ export function whoCanSee(input: {
 	owner?: { type: PrincipalType; id: string; name: string };
 	rows: AccessRow[];
 	teamMembers: Record<string, Pick<TeamMembership, 'userID' | 'displayName' | 'accepted'>[]>;
-	labels: { owner: string; direct: string; team: (name: string) => string; inherited: (name: string) => string };
+	labels: { owner: string; direct: string; team: (name: string) => string; inherited: (name: string | null) => string };
 }): WhoCanSee[] {
 	const people = new Map<string, WhoCanSee>();
 	const add = (userID: string, name: string, role: Role, via: string) => {

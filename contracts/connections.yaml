@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Todolino MCP-Verbindungen im Teilen-Fenster
-  version: 1.16.0
+  version: 1.17.0
   description: 'ADR 0028. Eine MCP-Verbindung (OAuth-Grant) ist ein eigener Beteiligter eines Projekts neben Personen und Teams. Ihr Zugriff ist durch
     die Rechte der Person (wirksame Rolle) UND die Projektliste/Scopes des Grants begrenzt, nie größer als der Besitzer; es gibt keine eigene Rolle.
     Das Feld role der Antwort ist die aktuelle Rolle des Besitzers im Projekt. Name der Verbindung: Feld name von GET /oauth/grants
@@ -31,14 +31,14 @@ paths:
   /v1/projects/{id}/connections:
     get:
       operationId: listProjectConnections
-      summary: Verbindungen, die das Projekt erreichen (Rolle manage nötig)
+      summary: Verbindungen, die das Projekt erreichen (Rolle read genügt, 1.17.0, ADR 0055)
       description: 'Antwort ConnectionDTO[]: grantID, name, clientName, ownerID, ownerName, isOwn, role (Rolle des Besitzers, begrenzt die Verbindung),
-        scopes, lastUsedAt. Nur Verbindungen, deren Besitzer das Projekt noch lesen darf.'
+        scopes, lastUsedAt. Nur Verbindungen, deren Besitzer das Projekt noch lesen darf. Ohne manage fehlen bei fremden Verbindungen
+        clientName und lastUsedAt, scopes ist leer. Entfernen bleibt bei manage und dem Besitzer der Verbindung. MCP: list_project_connections.'
       parameters:
       - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
       responses:
         '200': {description: 'ConnectionDTO[]'}
-        '403': {description: Rolle manage fehlt}
         '404': {description: Projekt unbekannt oder nicht sichtbar}
     put:
       operationId: addProjectConnection
@@ -61,7 +61,7 @@ paths:
       operationId: getHandoverConnection
       summary: Verbindung, an die eine Prüfkarte geht (Rolle edit nötig, 1.16.0, Karte D1F44114)
       description: 'Antwort {connection?: {grantID, name}}: die zuletzt genutzte Verbindung des Projekts mit tasks:write; ohne
-        eine solche fehlt connection. Mehr erfährt die Rolle edit nicht; die Liste GET .../connections bleibt bei manage.'
+        eine solche fehlt connection. Alle Verbindungen: GET .../connections.'
       parameters:
       - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
       responses:

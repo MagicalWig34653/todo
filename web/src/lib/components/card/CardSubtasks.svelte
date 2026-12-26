@@ -97,7 +97,7 @@
 				<Button type="submit" disabled={busy || !title.trim()}>{t('card.subtask.add')}</Button>
 			</form>
 		{:else}
-			<Button variant="ghost" class="text-muted-foreground -ml-2 w-fit" data-testid="card-subtask-add" onclick={startAdd}>
+			<Button variant="ghost" class="text-muted-foreground -ml-2 h-auto min-h-9 w-fit max-w-full whitespace-normal" data-testid="card-subtask-add" onclick={startAdd}>
 				<Plus class="size-4" aria-hidden="true" />{t('card.subtask.addRow')}
 			</Button>
 		{/if}

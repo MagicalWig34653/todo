@@ -145,7 +145,7 @@ final class RunMCPTokenTests: XCTestCase {
         "report_session_event", "report_session_status", "report_session_step", "request_review", "restore_task", "retry_pipeline_step",
         "review_decision", "search_tasks", "set_agent_brief", "set_assignee", "set_criterion", "set_dependencies",
         "set_pipeline_step", "set_task_labels", "set_task_plan", "set_task_structure", "start_agent_job",
-        "start_pipeline_execution", "stop_agent_job", "test_deploy_target", "unassign_milestone", "unbind_repository",
+        "start_pipeline_execution", "stop_agent_job", "unassign_milestone", "unbind_repository",
         "update_column", "update_comment", "update_criterion", "update_milestone", "update_project_comment", "update_task",
         "update_task_planning", "wait_for_events", "withdraw_action_request", "withdraw_review"
     ]

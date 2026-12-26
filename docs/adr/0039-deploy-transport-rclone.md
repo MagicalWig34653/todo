@@ -170,7 +170,7 @@ Betreibers (2.12.): eine Sperre nur bei echtem Schaden; keine bestehende Funktio
    Todolino selbst oder dessen Datenbank. Die Meldung sagt, **was** gesperrt ist, **warum** und **wer** es ändern kann (nur wer den
    Todolino-Server betreibt, nicht ein Schalter in den Einstellungen). `deploy_target_not_allowed` wird nicht mehr ausgegeben (Code bleibt
    für ältere Clients), die Einstellung `security.deployPrivateTargets` wird weiter angenommen und hat keine Wirkung (Bezeichnung „ohne Wirkung“):
-   sie jetzt als Sperrliste zu lesen, hätte bestehende Einträge in Sperren verwandelt. Die Spalte `saved_by` bleibt, wird nicht mehr geprüft.
+   sie jetzt als Sperrliste zu lesen, hätte bestehende Einträge in Sperren verwandelt. (25.12.2026, Karte D091535A: Einstellung entfernt.) Die Spalte `saved_by` bleibt, wird nicht mehr geprüft.
 5. **Klartext je Schritt:** `deploy_write_denied` (Datei anlegen), `deploy_folder_denied` (Ordner anlegen), `deploy_rename_denied`
    (Umbenennen), `deploy_time_denied` (Änderungszeit, auch nach dem zweiten Versuch) statt eines pauschalen „Kein Schreibrecht“. Die
    Texte stammen aus gemessenen rclone-Ausgaben gegen einen echten SFTP-Server mit `-P`-Sperren (atmoz/sftp, `scripts/test-deploy-servers.sh`,

@@ -20,7 +20,8 @@
 	 * Everything the agent reported is shown as plain text (never as HTML). Updates come through the central live refresh
 	 * (token + long poll, polling as fallback); a refresh only touches what changed, so nodes stay and nothing flickers.
 	 */
-	let { taskID }: { taskID: string } = $props();
+	/** `hasRuns`: agent runs are listed above or could not be read, so the empty text must not say that nobody is at work. */
+	let { taskID, hasRuns = false }: { taskID: string; hasRuns?: boolean } = $props();
 
 	let sessions = $state<LiveSession[]>([]);
 	let items = $state<LiveEvent[]>([]);
@@ -142,8 +143,8 @@
 		<LoadingPlaceholder label={t('live.loading')} testid="task-live-loading" blocks={['col-span-2 h-16']} />
 	{:else if empty}
 		<div class="flex flex-col gap-0.5">
-			<p class="text-sm" data-testid="live-empty">{t('live.empty')}</p>
-			<p class="text-muted-foreground text-xs">{t('live.emptyHint')}</p>
+			<p class="text-sm" data-testid="live-empty">{t(hasRuns ? 'live.emptyWithRuns' : 'live.empty')}</p>
+			{#if !hasRuns}<p class="text-muted-foreground text-xs">{t('live.emptyHint')}</p>{/if}
 		</div>
 	{:else}
 		{#if groups.active.length > 0}

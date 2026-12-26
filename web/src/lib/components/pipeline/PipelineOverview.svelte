@@ -610,13 +610,14 @@
 		</p>
 	{/if}
 
-	{#if seats.loading && !seats.data}
+	{#if (seats.loading && !seats.data) || (!hasContent && !seats.fresh && !seats.failed)}
 		<div role="status" data-testid="pipeline-loading">
 			<p class="sr-only">{t('pipelineOverview.loading')}</p>
 			<div class="skeleton-summary" aria-hidden="true">{#each Array(5) as _}<div></div>{/each}</div>
 			<div class="skeleton-track" aria-hidden="true">{#each Array(5) as _}<div></div>{/each}</div>
 		</div>
-	{:else if seats.data}
+	{:else if seats.data && (hasContent || !seats.failed)}
+		<!-- A failed read says nothing about an empty pipeline: no "nothing here" text from the kept answer. -->
 		{#if !hasContent}
 			<div class="surface-module mb-4 flex items-start gap-3 rounded-2xl p-4">
 				<CircleHelp class="text-muted-foreground mt-0.5 size-5 shrink-0" aria-hidden="true" />

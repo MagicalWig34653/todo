@@ -9,9 +9,10 @@ export const deUsage = {
 	'usage.range.30': '30 T',
 	'usage.error': 'Die Kosten konnten nicht geladen werden.',
 	'usage.retry': 'Erneut versuchen',
-	'usage.setup.title': 'Noch keine Daten, Sammler einrichten',
+	'usage.setup.title': 'Noch keine Kostendaten',
 	'usage.setup.hint':
-		'Ein Sammler auf dem Rechner deiner Agenten meldet die Nutzung. Übertragen werden nur Zähler (Tokens, Schritte, Commits), keine Prompt-Inhalte.',
+		'Kosten erscheinen, sobald dein Agent seinen Verbrauch an Todolino meldet. Verbinde dafür Claude Code und bitte den Agenten, nach der Arbeit den Verbrauch zu melden. Übertragen werden nur Zahlen, keine Inhalte.',
+	'usage.setup.action': 'Claude Code verbinden',
 	'usage.quiet.title': 'Keine Nutzung in diesem Zeitraum',
 	'usage.quiet.hint': 'Es gibt ältere oder neuere Meldungen. Wähle einen anderen Zeitraum.',
 	'usage.partial': 'Der {day} läuft noch: Die Werte dieses Tages sind vorläufig.',

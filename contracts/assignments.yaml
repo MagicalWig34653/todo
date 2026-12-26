@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Todolino – Zuständigkeit (Karten, Fragen, Reviews) und „Für mich“
-  version: 1.3.0
+  version: 1.4.0
   description: 'ADR 0043, Karte 8B4BAC2E Teil 1. Sitzung oder Bearer. Je Karte, offener Frage und offener Review höchstens eine zuständige
     Person (assigneeID = Konto-ID; bei Reviews dasselbe Feld wie reviewerID). Zuweisbar sind nur Konten mit Zugriff auf das Projekt der
     Karte: Karte read, Frage comment, Review edit. Unbekannte, gesperrte und fremde Konten ergeben dieselbe Antwort 400 invalid_assignee.
@@ -12,6 +12,8 @@ info:
     Person der Karte entfernt, wenn sie das Ziel nicht sieht; Wiederholungen übernehmen sie; Kontolöschung entfernt alle Zuweisungen.
     Aktivität task.assigned, question.assigned, review.assigned. TaskDTO.assigneeID steht auch im Sync-Feed (Upsert der Aufgabe);
     Fragen und Reviews haben keinen Sync-Feed.
+    1.4.0 (Karte 837D3736, ADR 0055): Rückfragen und Reviews von Agentenläufen lassen sich wie alle anderen übergeben; der Fehler runner_item
+    entfällt. Beantworten ab comment, entscheiden ab edit. Von selbst folgen sie weiter nie der Person der Karte.
     1.1.0 (Karte E9300901, additiv): assigneeName (optional, Anzeigename der an Karte, Frage oder Review gespeicherten Person; bei Reviews
     zu assigneeID/reviewerID) für alle mit Leserecht, nur solange das Konto Zugriff auf das Projekt hat und nicht gesperrt ist, sonst fehlt
     das Feld; nie Anmeldename oder E-Mail. Nur in REST-Antworten: GET /v1/tasks/{id}/context (task, subtasks, questions, review; auch claim
@@ -93,7 +95,7 @@ paths:
         '400': {description: 'assignee_required, invalid_assignee'}
         '403': {description: Recht edit fehlt}
         '404': {description: Frage fehlt oder unsichtbar}
-        '409': {description: 'question_not_open, runner_item'}
+        '409': {description: 'question_not_open'}
   /v1/reviews/{id}/assignee:
     put:
       operationId: setReviewAssignee
@@ -107,7 +109,7 @@ paths:
         '400': {description: 'assignee_required, invalid_assignee'}
         '403': {description: 'not_the_reviewer, not_review_requester (MCP: benannte Review einer fremden Anfrage) oder Recht edit fehlt'}
         '404': {description: Review fehlt oder unsichtbar}
-        '409': {description: 'no_pending_review, runner_item'}
+        '409': {description: 'no_pending_review'}
 components:
   schemas:
     AssigneeRequest:

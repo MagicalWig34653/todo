@@ -34,7 +34,7 @@ Design-Bibliothek; Farben, Schrift und Bewegung nur über die gemeinsamen Variab
 | Seitenkopf | `page-header` |
 | Punktschrift mit Doppelpunkt | `dot-text` |
 | Eins von mehreren | `radio` |
-| Reiter einer Seite (Zähler, Pfeiltasten) | `tabs` |
+| Reiter einer Seite (Zähler, Pfeiltasten) | `segmented` mit `tabs` |
 | Kürzel | `avatar` |
 | Erklärung zu Seite oder Abschnitt | `explainer` |
 | Leerer Zustand | `empty-state` |

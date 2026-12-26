@@ -204,7 +204,7 @@
 
 {#snippet taskRow(taskID: string, title: string, detail: string)}
 	<Button variant="ghost" class="-mx-2 h-auto min-h-11 w-[calc(100%+1rem)] flex-col items-start gap-0 px-2 py-1 text-left whitespace-normal" onclick={() => openTask(taskID)}>
-		<span class="text-sm font-medium [overflow-wrap:anywhere]">{title}</span>
+		<span class="text-[length:min(0.875rem,5.5vw)] leading-snug font-medium [overflow-wrap:anywhere]">{title}</span>
 		<span class="text-muted-foreground text-xs font-normal [overflow-wrap:anywhere]">{detail}</span>
 	</Button>
 {/snippet}

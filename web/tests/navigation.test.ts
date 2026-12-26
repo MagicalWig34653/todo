@@ -8,8 +8,8 @@ const id = '0DCBB03D-997B-4C08-80CB-9FBD69226644';
 const redirect = (p: string, q = '') => buildPath(parseRoute(p, q));
 
 describe('areas', () => {
-	it('main navigation has the areas of the concept (timeline follows with step 8)', () => {
-		expect(AREAS).toEqual(['home', 'forYou', 'tasks', 'projects', 'now', 'search']);
+	it('main navigation has the areas of the concept (with the timeline of step 8)', () => {
+		expect(AREAS).toEqual(['home', 'forYou', 'tasks', 'projects', 'timeline', 'now', 'search']);
 		expect(areaOf('home')).toBe('home');
 	});
 	it('every view belongs to one area', () => {
@@ -18,6 +18,7 @@ describe('areas', () => {
 		for (const v of ['today', 'upcoming', 'upNext', 'inbox', 'calendar'] as const) expect(areaOf(v)).toBe('tasks');
 		for (const v of ['projects', 'project'] as const) expect(areaOf(v)).toBe('projects');
 		expect(areaOf('search')).toBe('search');
+		expect(areaOf('timeline')).toBe('timeline');
 		expect(areaOf('account')).toBeNull();
 	});
 	it('task segments and the views reached from "Für dich" until step 4', () => {
@@ -34,6 +35,11 @@ describe('new addresses', () => {
 			expect(buildPath(parseRoute(p)), p).toBe(p);
 		}
 		expect(parseRoute('/tasks/nix').view).toBe('notfound');
+	});
+	it('timeline keeps zoom, grouping and selection in the address', () => {
+		expect(parseRoute('/timeline')).toEqual({ view: 'timeline' });
+		expect(redirect('/timeline', '?zoom=day&group=project&nonsense=1')).toBe('/timeline?zoom=day&group=project');
+		expect(redirect('/zeitleiste')).toBe('/timeline');
 	});
 	it('projects overview', () => {
 		expect(parseRoute('/projects')).toEqual({ view: 'projects' });
