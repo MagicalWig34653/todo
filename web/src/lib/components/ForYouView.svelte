@@ -13,7 +13,7 @@
 	import { onDestroy, onMount, tick } from 'svelte';
 	import { api, ApiError, type ForMe, type Question, type Review, type RoleAsk, type AssistantAdminOverview } from '#lib/api.js';
 	import { roleOf } from '#lib/access.js';
-	import { defaultSegment, forMeCount, MAX_LIST_LIMIT, mayDecideReview, minePlans, needResponsibility, settleForMe, type Segment } from '#lib/assignment.js';
+	import { defaultSegment, forMeCount, MAX_LIST_LIMIT, mayDecideReview, mineDecisions, minePlans, needResponsibility, settleForMe, type Segment } from '#lib/assignment.js';
 	import { auth } from '#lib/auth.svelte.js';
 	import { cardDetail } from '#lib/cardDetail.svelte.js';
 	import { cardOfConfirmation, cardOfNeed, cardOfPost, cardTabOfNeed, cardTabOfPost, uniqueCards, type CardRef } from '#lib/cardRef.js';
@@ -107,6 +107,7 @@
 	/** Waiting plans of own cards: the feed entry itself, `GET /v1/for-me` has no plans. */
 	const myPlans = $derived(minePlans(needs, mine));
 	const mineCount = $derived(forMeCount(mine, myPlans));
+	const decisions = $derived(mineDecisions(mine, myPlans));
 	/** Chosen once the first answer is there and only changed by the person afterwards. */
 	let chosen = $state<Segment | null>(seen?.mine ? defaultSegment(forMeCount(seen.mine, minePlans(seen.needs, seen.mine))) : null);
 	const segment = $derived<Segment>(mine ? (chosen ?? 'all') : 'all');
@@ -116,7 +117,7 @@
 	let questions = $state<Question[]>(seen?.questions ?? []);
 	let reviews = $state<Review[]>(seen?.reviews ?? []);
 	const mineCards = $derived<CardRef[]>(
-		mine ? [...mine.questions.map((q) => ({ type: 'question' as const, id: q.id })), ...mine.reviews.map((r) => ({ type: 'review' as const, id: r.taskID })), ...myPlans.map(cardOfNeed), ...mine.tasks.map((x) => ({ type: 'task' as const, id: x.id }))] : []
+		mine ? [...decisions.map((d) => (d.kind === 'question' ? { type: 'question' as const, id: d.item.id } : d.kind === 'review' ? { type: 'review' as const, id: d.item.taskID } : cardOfNeed(d.item))), ...mine.tasks.map((x) => ({ type: 'task' as const, id: x.id }))] : []
 	);
 	/** The cards in display order: what the window's up/down arrows step through. */
 	const orderedCards = $derived(uniqueCards([...confirmationCards.map((c) => cardOfConfirmation(c.item)), ...bundleCards.map((b) => ({ type: 'task' as const, id: b.item.taskID })), ...(segment === 'mine' ? mineCards : needs.map(cardOfNeed)), ...posts.map(cardOfPost)]));
@@ -353,6 +354,7 @@
 		<Button variant="ghost" class="-m-1 h-auto w-[calc(100%+0.5rem)] min-w-0 flex-col items-start justify-start gap-0.5 p-1 text-left font-normal whitespace-normal [overflow-wrap:anywhere]" aria-labelledby="need-t-{item.id}" aria-describedby="need-r-{item.id} need-d-{item.id}" onclick={() => cardDetail.open(cardOfNeed(item), orderedCards, cardTabOfNeed(item))}>
 			<span class="flex w-full min-w-0 flex-wrap items-center gap-2">
 				<Status state={needState(item.kind)} class="py-0.5">{t(needKindKey(item.kind))}</Status>
+				{#if item.kind === 'question' && item.blocking}<span class="text-xs font-semibold" data-testid="need-blocking">{t('cc.question.blocking')}</span>{/if}
 				<span class="text-muted-foreground min-w-0 truncate text-xs" data-tabular><Timestamp value={item.createdAt} label={item.kind === 'question' ? 'time.asked' : item.kind === 'review' ? 'time.requested' : 'time.created'} /></span>
 			</span>
 			<span id="need-t-{item.id}" class="line-clamp-2 text-base leading-snug font-semibold" data-testid="need-title">{preview.lead}</span>
@@ -459,18 +461,20 @@
 						{#if mineCount === 0 && confirmationCards.length === 0 && bundleCards.length === 0 && accessRequests.length === 0}
 							<Card class="text-muted-foreground text-center text-sm">{t('forYou.mineEmpty')}</Card>
 						{/if}
-						{#each mine.questions as q (q.id)}
-							<SettleSlot keys={[settleKey.question(q.id)]}><div class="min-w-0" data-testid="for-me-card" data-kind="question">
-								<QuestionAnswer createdAt={q.createdAt} id={q.id} prompt={q.prompt} options={q.options} blocking={q.blocking} askedBy={q.askedByLabel ?? q.askedByName} context={contextOf(q)} projectID={q.projectID} assigneeID={q.assigneeID} assigneeName={q.assigneeName} handoverLeaves onopen={() => cardDetail.open({ type: 'question', id: q.id }, orderedCards)} onanswered={changed} />
-							</div></SettleSlot>
-						{/each}
-						{#each mine.reviews as r (r.id)}
-							<SettleSlot keys={[settleKey.review(r.taskID)]}><div class="min-w-0" data-testid="for-me-card" data-kind="review">
-								<ReviewDecision createdAt={r.createdAt} taskID={r.taskID} summary={r.summary} requestedBy={r.requestedByLabel} brainRecommended={r.brainRecommended} variants={r.variants} attachmentIDs={r.attachmentIDs} reviewID={r.id} projectID={r.projectID} reviewerID={r.reviewerID} assigneeName={r.assigneeName} hatched={hasSomethingToSee(r)} handoverLeaves context={contextOf(r)} onopen={() => cardDetail.open({ type: 'review', id: r.taskID }, orderedCards)} ondecided={changed} />
-							</div></SettleSlot>
-						{/each}
-						{#each myPlans as item (item.id)}
-							<SettleSlot keys={needKeys(item)}>{@render needCard(item)}</SettleSlot>
+						{#each decisions as d (`${d.kind}:${d.item.id}`)}
+							{#if d.kind === 'question'}
+								{@const q = d.item}
+								<SettleSlot keys={[settleKey.question(q.id)]}><div class="min-w-0" data-testid="for-me-card" data-kind="question">
+									<QuestionAnswer createdAt={q.createdAt} id={q.id} prompt={q.prompt} options={q.options} blocking={q.blocking} askedBy={q.askedByLabel ?? q.askedByName} context={contextOf(q)} projectID={q.projectID} assigneeID={q.assigneeID} assigneeName={q.assigneeName} handoverLeaves onopen={() => cardDetail.open({ type: 'question', id: q.id }, orderedCards)} onanswered={changed} />
+								</div></SettleSlot>
+							{:else if d.kind === 'review'}
+								{@const r = d.item}
+								<SettleSlot keys={[settleKey.review(r.taskID)]}><div class="min-w-0" data-testid="for-me-card" data-kind="review">
+									<ReviewDecision createdAt={r.createdAt} taskID={r.taskID} summary={r.summary} requestedBy={r.requestedByLabel} brainRecommended={r.brainRecommended} variants={r.variants} attachmentIDs={r.attachmentIDs} reviewID={r.id} projectID={r.projectID} reviewerID={r.reviewerID} assigneeName={r.assigneeName} hatched={hasSomethingToSee(r)} handoverLeaves context={contextOf(r)} onopen={() => cardDetail.open({ type: 'review', id: r.taskID }, orderedCards)} ondecided={changed} />
+								</div></SettleSlot>
+							{:else}
+								<SettleSlot keys={needKeys(d.item)}>{@render needCard(d.item)}</SettleSlot>
+							{/if}
 						{/each}
 						{#each mine.tasks as task (task.id)}
 							<Card class="flex flex-col items-start gap-1 [overflow-wrap:anywhere]" data-testid="for-me-card" data-kind="task" onclick={() => cardDetail.open({ type: 'task', id: task.id }, orderedCards)}>
