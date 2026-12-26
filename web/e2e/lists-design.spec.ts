@@ -133,14 +133,16 @@ test('pictures of the four pages', async () => {
 
 // Lino, 23.12. 10:27 (card EFFE3B3A): square switch, roomy bottom bar, no bar at the top of the phone.
 test('phone: no top bar, assistant, new task and account sit in the bottom bar and nothing is squeezed', async () => {
-	// A phone draws its scrollbar over the page. Headless Linux Chromium reserves 15 px for it, which no phone does.
+	// A phone draws its scrollbar over the page. Headless Linux Chromium reserves 15 px for it (`scrollbar-gutter`), which no phone does.
 	const cdp = await page.context().newCDPSession(page);
 	await cdp.send('Emulation.setScrollbarsHidden', { hidden: true });
 	await page.goto('/tasks');
+	await page.addStyleTag({ content: 'html { scrollbar-gutter: auto !important; }' });
 	for (const width of [390, 360, 320]) {
 		await page.setViewportSize({ width, height: 844 });
 		await expect(page.getByTestId('view-heading')).toBeVisible();
 		await expect(page.getByTestId('app-header')).toHaveCount(0);
+		expect(await page.evaluate(() => window.innerWidth - document.documentElement.clientWidth), `no scrollbar strip ${width}`).toBe(0);
 		const nav = page.getByRole('navigation', { name: 'Hauptnavigation' });
 		const boxes = [];
 		for (const id of ['phone-entry', 'assistant-open-phone', 'fab', 'account-menu']) {
