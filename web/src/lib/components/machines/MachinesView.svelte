@@ -208,7 +208,7 @@
 	const queueEntries = (list: PipelineItem[]): QueueEntry[] => list.flatMap((item) => item.queue ? [item.queue] : []);
 
 
-	const board = $derived(machineBoard(items, machines ?? []));
+	const board = $derived(machineBoard(onlyMine ? items.filter(isMine) : items, machines ?? []));
 	const shownMachines = $derived(machines ?? []);
 	const projectName = (name: string) => name || t('machines.noProject');
 	const nodeName = (key: string) => key === UNKNOWN_MACHINE ? t('machines.unknownMachine') : (board.nodes.find((node) => node.key === key)?.name ?? key);
@@ -221,14 +221,24 @@
 		...(counts.stuck > 0 ? [{ key: 'stuck', value: counts.stuck, label: t('machines.stuck'), warn: true }] : []),
 		...(counts.mine > 0 ? [{ key: 'mine', value: counts.mine, label: t('machines.mine'), warn: true }] : [])
 	]);
-	const sources = $derived(board.projects.map((project) => ({
+	// Every project of the report stays selectable, also one whose work is on no machine right now (the old project chips).
+	const projectList = $derived.by(() => {
+		const list = new Map(board.projects.map((project) => [project.key, project]));
+		const others = [
+			...(onlyMine ? items.filter(isMine) : items).map((item) => [projectKey(item), item.project] as const),
+			...(onlyMine ? [] : [...(snapshot?.releases ?? []), ...(snapshot?.deployments ?? [])].map((entry) => [versionKey(entry), entry.project] as const))
+		];
+		for (const [key, name] of others) if (name && !list.has(key)) list.set(key, { key, name, running: 0, waiting: 0 });
+		return [...list.values()].sort((a, b) => a.name.localeCompare(b.name, 'de'));
+	});
+	const sources = $derived(projectList.map((project) => ({
 		key: project.key,
 		label: projectName(project.name),
 		sub: [
 			project.running ? many(project.running, 'machines.runningOne', 'machines.runningMany') : '',
 			project.waiting ? many(project.waiting, 'machines.waitingOne', 'machines.waitingMany') : ''
-		].filter(Boolean).join(' · '),
-		warn: project.running === 0
+		].filter(Boolean).join(' · ') || t('machines.notOnMachine'),
+		warn: project.running === 0 && project.waiting > 0
 	})));
 	const targets = $derived(board.nodes.map((node) => ({
 		key: node.key,
@@ -246,7 +256,7 @@
 		: board.jobs.filter((job) => !job.waiting).slice(0, 4));
 	const jobsTitle = $derived(!selected ? t('machines.longest')
 		: selected.side === 'right' ? nodeName(selected.key)
-		: projectName(board.projects.find((project) => project.key === selected!.key)?.name ?? ''));
+		: projectName(projectList.find((project) => project.key === selected!.key)?.name ?? ''));
 	// A choice whose node is gone would dim the whole picture.
 	$effect(() => {
 		if (selected && !(selected.side === 'left' ? sources : targets).some((node) => node.key === selected!.key)) selected = null;
@@ -390,16 +400,19 @@
 		{#if seats.data}
 			<section aria-labelledby="machine-stations-title" class="mt-6">
 				<h3 id="machine-stations-title" class="mb-2 px-1 text-[1.0625rem] font-semibold">{t('machines.stations')}</h3>
-				<ul class="grid grid-cols-[repeat(auto-fill,minmax(min(9.5rem,45%),1fr))] gap-2">
+				<ul class="grid grid-cols-[repeat(auto-fill,minmax(min(9.5rem,100%),1fr))] gap-2">
 					{#each pipelineStages as id (id)}
 						{@const jam = jams.find((found) => found.stage === id)}
 						{@const hasMine = stageItems(id).some(isMine)}
 						<li data-testid={`pipeline-stage-${id}`} class="min-w-0">
 							<Button variant="outline" class="entry station" aria-label={stageName(id)} aria-describedby={`pipeline-stage-status-${id}`}
 								onclick={(event) => openStage(id, event.currentTarget)}>
-								<span class="flex items-baseline justify-between gap-2">
+								<span class="flex flex-wrap items-baseline justify-between gap-x-2">
 									<span class="text-sm font-semibold">{stageName(id)}</span>
-									<span class="text-2xl font-extralight tabular-nums" aria-hidden="true">{stageCount(id)}</span>
+									<!-- Without a report there is no number: "0" would claim something nobody said. -->
+									{#if isReported(snapshot, id) || stageCount(id) > 0 || !(id === 'merge' || id === 'release' || id === 'use')}
+										<span class="text-2xl font-extralight tabular-nums" aria-hidden="true">{stageCount(id)}</span>
+									{/if}
 								</span>
 								<span id={`pipeline-stage-status-${id}`} class="text-muted-foreground grid gap-0.5 text-xs">
 									{#if id === 'work' && totalSeats > 0}
@@ -475,8 +488,10 @@
 							<ul>
 								{#each showAllNew ? recent : recent.slice(0, 4) as item (item.id)}
 									<li><Button variant="ghost" class="entry" onclick={(event) => openItem(item, event.currentTarget)}>
-										<span class="block font-semibold">{projectTitle(item)}</span>
+										<span class="block font-semibold">{#if reportTime}<time datetime={snapshot?.updatedAt} aria-label={t('pipelineOverview.stand', { time: reportTime })}>{`${reportTime} · `}</time>{/if}{projectTitle(item)}</span>
 										<span class="text-muted-foreground block text-xs">{stageName(item.stage)}</span>
+										{#if item.activity}<span class="text-muted-foreground block text-xs">{item.activity}</span>
+										{:else if item.queue?.wish === 'startNow'}<span class="text-muted-foreground block text-xs">{t('pipelineOverview.pendingStart')}</span>{/if}
 									</Button></li>
 								{/each}
 							</ul>
@@ -588,5 +603,9 @@
 	/* Rows that open something keep the catalog key's behaviour but several left-aligned lines. */
 	:global(.entry) { display: block; width: 100%; height: auto; min-height: 2.75rem; padding-block: 0.5rem; white-space: normal; text-align: left; font-weight: 400; line-height: 1.4; overflow-wrap: anywhere; }
 	:global(.entry.job) { display: flex; align-items: flex-start; gap: 0.75rem; }
+	/* Long work lists must start at the top of the scrollable sheet on a phone. */
+	@media (max-width: 39.99rem) {
+		:global([data-testid='dialog-backdrop']:has(> .pipeline-detail)) { align-items: safe flex-end; }
+	}
 	:global(.entry.station) { display: grid; grid-template-columns: minmax(0, 1fr); place-content: start stretch; justify-items: stretch; gap: 0.25rem; height: 100%; }
 </style>

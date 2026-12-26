@@ -7,9 +7,9 @@ extension MCPController {
     static let machineTools: [Tool] = [
         Tool(name: "report_machines", scope: "machines:write",
              description: "Report measurements of the machines of this account (each call replaces the named machines, others stay; at most one write per machine per 5 seconds, 429 rate_limited). machines: [{key (lower case, digits, '-', e.g. mac, github, vm132), name?, kind? laptop|server|cloud, cpuPercent? 0-100, memoryUsedGB?, memoryTotalGB?, diskFreeGB?, diskTotalGB?, slotsUsed?, slotsTotal?, capabilities? (up to 20 words such as xcode, docker), note?}]; send only what you measured, the rest stays unknown. remove: [key] forgets a machine. At most 20 machines. Anything unreadable is 400 invalid_machines and writes nothing. Values older than 15 minutes are no longer shown. Which task runs on which machine comes from report_seats (seats[].machine, queue[].machine). Answer: like get_machines.",
-             properties: ["machines": .object(["type": .string("array"), "maxItems": .number(Double(MachineService.maxMachines)),
+             properties: ["machines": .object(["type": .string("array"), "description": .string("Machines to replace, one object per machine as described above."), "maxItems": .number(Double(MachineService.maxMachines)),
                                                "items": .object(["type": .string("object")])]),
-                          "remove": .object(["type": .string("array"), "maxItems": .number(Double(MachineService.maxMachines)),
+                          "remove": .object(["type": .string("array"), "description": .string("Keys of machines to forget."), "maxItems": .number(Double(MachineService.maxMachines)),
                                              "items": .object(["type": .string("string")])])]),
         Tool(name: "get_machines", scope: "tasks:read",
              description: "Read the machines of this account as the person sees them: {serverTime, doneToday (tasks done since UTC midnight in the projects you may read), machines:[{key, name, kind, reportedAt?, stale, cpuPercent?, memoryUsedGB?, memoryTotalGB?, diskFreeGB?, diskTotalGB?, slotsUsed?, slotsTotal?, capabilities, note?, warning? disk_low}]}. A missing value is unknown (never reported, or the report is older than 15 minutes).",

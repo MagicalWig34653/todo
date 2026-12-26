@@ -142,7 +142,7 @@ test.afterEach(() => {
 
 test('Pipeline counts reported work once; Places explains why capacity is standing idle', async () => {
 	await lino.goto('/machines');
-	await expect(lino.getByTestId('figure-working')).toHaveAttribute('data-count', '3');
+	await expect(lino.getByTestId('figure-working')).toHaveAttribute('data-count', '4');
 	await expect(lino.getByTestId('figure-stuck')).toHaveAttribute('data-count', '2');
 	await expect(lino.getByTestId('figure-mine')).toHaveAttribute('data-count', '1');
 	await expect(stage('work')).toContainText('Stau · 2');

@@ -7,7 +7,7 @@ import { waitForStableVisuals } from './support/visuals';
 
 // Card 4DB2D02B (docs/MACHINES.md): the machine view replaces the pipeline overview. Real backend, fresh database, invented data:
 //   scripts/web-check.sh machines
-// E2E_MACHINE_SHOTS=<dir> writes the screenshots (390 and 1280 px, light and dark).
+// E2E_MACHINE_SHOTS=<dir> writes the screenshots (390, 820 and 1280 px, light and dark).
 test.describe.configure({ mode: 'serial' });
 test.use({ serviceWorkers: 'block' });
 
@@ -48,8 +48,8 @@ async function shots(name: string) {
 	const before = page.viewportSize()!;
 	for (const mode of ['light', 'dark'] as const) {
 		await page.emulateMedia({ colorScheme: mode, reducedMotion: 'reduce' });
-		for (const width of [390, 1280]) {
-			await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+		for (const width of [390, 820, 1280]) {
+			await page.setViewportSize({ width, height: width === 390 ? 844 : width === 820 ? 1180 : 900 });
 			await noSideways();
 			await waitForStableVisuals(page);
 			if (SHOTS) {
@@ -185,6 +185,15 @@ test('the old address leads to the new view and the stations of the old page are
 	await page.getByTestId('pipeline-stage-ready').getByRole('button').click();
 	await expect(page.getByTestId('pipeline-detail')).toContainText(cards.pump.title);
 	await shots('4-station-bereit');
+});
+
+test('while it loads there are placeholders, nothing claims to be empty', async () => {
+	await page.route('**/v1/machines*', () => new Promise(() => {}));
+	await page.goto('/machines');
+	await expect(page.getByTestId('pipeline-loading')).toBeVisible();
+	await expect(page.getByTestId('machines-empty')).toHaveCount(0);
+	await shots('6-laden');
+	await page.unrouteAll({ behavior: 'ignoreErrors' });
 });
 
 test('a failed load says so and offers a way out', async () => {

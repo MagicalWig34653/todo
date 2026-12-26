@@ -103,8 +103,8 @@
 		<dl class="figures">
 			{#each figures as figure (figure.key)}
 				<div data-testid={`figure-${figure.key}`} data-count={figure.value}>
-					<dd class={['text-[2.375rem] leading-none font-extralight tracking-tight tabular-nums', figure.warn && 'node-warn']}>{figure.value}</dd>
 					<dt class="text-screen-ink-2 font-mono text-xs">{figure.label}</dt>
+					<dd class={['text-[2.375rem] leading-none font-extralight tracking-tight tabular-nums', figure.warn && 'node-warn']}>{figure.value}</dd>
 				</div>
 			{/each}
 		</dl>
@@ -130,7 +130,7 @@
 
 <style>
 	.figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(5.5rem, 1fr)); gap: 0.5rem; margin: 0 0.25rem 0.875rem; }
-	.figures > div { display: flex; flex-direction: column; }
+	.figures > div { display: flex; flex-direction: column-reverse; justify-content: flex-end; }
 	.flow { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(3.5rem, 0.72fr) minmax(0, 1fr); }
 	.flow svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 	.column { display: flex; flex-direction: column; justify-content: space-around; gap: 0.45rem; min-width: 0; }

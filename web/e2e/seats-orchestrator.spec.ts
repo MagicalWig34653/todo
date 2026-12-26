@@ -259,7 +259,7 @@ test('capacity includes hidden seats and Pipeline counts only reported work', as
 	await expect(capacity.getByTestId('queue-check')).toHaveCount(0);
 
 	await capacity.getByRole('link', { name: 'Rechner', exact: true }).click();
-	await expect(lino.getByTestId('figure-working')).toHaveAttribute('data-count', '3');
+	await expect(lino.getByTestId('figure-working')).toHaveAttribute('data-count', '5');
 	await expect(lino.getByTestId('figure-stuck')).toHaveAttribute('data-count', '2');
 	await openStage('review', 'Abnahme');
 	await expect(lino.getByTestId('queue-check')).toHaveCount(2);
@@ -359,8 +359,9 @@ test('what runs is in the first view: the first tile starts inside the window on
 	for (const size of [{ width: 1280, height: 800 }, { width: 390, height: 844 }]) {
 		await lino.setViewportSize(size);
 		await lino.goto('/machines');
-		const top = await stage('work').getByRole('button', { name: 'In Arbeit', exact: true }).evaluate((el) => el.getBoundingClientRect().top);
-		expect(top, `${size.width} px: first tile top`).toBeLessThan(size.height - 120);
+		// The picture of what runs where comes first.
+		const top = await lino.getByTestId('figure-working').evaluate((el) => el.getBoundingClientRect().top);
+		expect(top, `${size.width} px: the picture starts in the first view`).toBeLessThan(size.height - 120);
 	}
 	await lino.setViewportSize({ width: 1280, height: 1000 });
 });

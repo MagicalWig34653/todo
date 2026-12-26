@@ -16,6 +16,7 @@ export const deMachines = {
 	'machines.projects': 'Projekte',
 	'machines.machines': 'Rechner',
 	'machines.noProject': 'Ohne Projekt',
+	'machines.notOnMachine': 'auf keinem Rechner',
 	'machines.unknownMachine': 'Unbekannt',
 	'machines.runningOne': '1 läuft',
 	'machines.runningMany': '{count} laufen',
