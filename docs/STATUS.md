@@ -4,7 +4,8 @@
 
 - Server: Feed `needsYou` und `for-me`/MCP `list_for_me` sortieren Fragen, Reviews (Feed: auch Pläne) neueste zuerst (`contracts/feed.yaml` 1.5.0, `assignments.yaml` 1.5.0). PWA: „Meine“ ist eine Liste nach Datum, „Alle“ kennzeichnet blockierende Fragen.
 - Nachweis: `FeedTests`, `AssignmentTests`, `AssignmentMCPTests`, `web/tests/assignment.test.ts`, `web/e2e/for-you.spec.ts`.
-- Offen: PR und CI auf main, Deploy bei Lino (erst dann wirksam).
+- Stand 26.12. 14:00 UTC: Swift-Lauf 183 von 184 grün (rot war nur der alte Reihenfolge-Test, danach angepasst, noch nicht erneut gelaufen); vitest 2694 grün, svelte-check ohne Fehler. **Nicht gelaufen:** `for-you.spec.ts`, Web-Build, Bilder (VM-Sperre belegt).
+- Offen: `swift test --filter FeedTests`, E2E mit `SHOTS_DIR` und Bilder (z. B. `scripts/web-check.sh for-you`), PR und CI auf main, Deploy bei Lino (erst dann wirksam).
 
 ## 24.12.2026: Board abnahmereif, Belege von main (Karte `9E99565E`, f-c71c2de7, PR #321; kein Deploy)
 
