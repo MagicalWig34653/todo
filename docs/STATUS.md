@@ -4,8 +4,10 @@
 
 - Server: Feed `needsYou` und `for-me`/MCP `list_for_me` sortieren Fragen, Reviews (Feed: auch Pläne) neueste zuerst (`contracts/feed.yaml` 1.5.0, `assignments.yaml` 1.5.0). PWA: „Meine“ ist eine Liste nach Datum, „Alle“ kennzeichnet blockierende Fragen.
 - Nachweis: `FeedTests`, `AssignmentTests`, `AssignmentMCPTests`, `web/tests/assignment.test.ts`, `web/e2e/for-you.spec.ts`.
-- Stand 26.12. 14:00 UTC: Swift-Lauf 183 von 184 grün (rot war nur der alte Reihenfolge-Test, danach angepasst, noch nicht erneut gelaufen); vitest 2694 grün, svelte-check ohne Fehler. **Nicht gelaufen:** `for-you.spec.ts`, Web-Build, Bilder (VM-Sperre belegt).
-- Offen: `swift test --filter FeedTests`, E2E mit `SHOTS_DIR` und Bilder (z. B. `scripts/web-check.sh for-you`), PR und CI auf main, Deploy bei Lino (erst dann wirksam).
+- Stand 26.12. 23:35 UTC: `FeedTests` 7/7 grün (die übrigen 177 Tests des breiten Laufs waren schon grün), vitest 2694 grün, svelte-check ohne Fehler, `for-you.spec.ts` 4/4 grün mit neuem Server und rot mit altem. Bilder: `docs/belege/for-you-newest-first-229a5a87/` (`before-after-*.png`).
+- Bekannt: „Nur an mich“ mischt nach den sekundengenauen Zeiten der API; in derselben Sekunde steht eine Frage vor einem Review.
+- Nebenfund: Beim Beenden per SIGTERM schrieb der lokale Debug-Server dreimal ein Absturzabbild (alter und neuer Stand); nicht untersucht.
+- Offen: PR und grüne CI auf main, Bild an der Karte, Deploy bei Lino (erst dann wirksam).
 
 ## 24.12.2026: Board abnahmereif, Belege von main (Karte `9E99565E`, f-c71c2de7, PR #321; kein Deploy)
 
