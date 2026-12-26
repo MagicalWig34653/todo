@@ -68,6 +68,8 @@ class Handler(BaseHTTPRequestHandler):
             if isinstance(content, str) and "für die API freigegeben" in system[0].get("text", ""):
                 answer = reply(model, "", "")
                 answer["content"] = [{"type": "text", "text": "Über die API: Gerade ist nichts überfällig."}]
+                if "teuer" in content.lower():  # pushes a 1 $ monthly limit over
+                    answer["usage"]["input_tokens"] = 8_200_000
                 return self.send(200, answer)
             return self.send(400, {"type": "error", "error": {"type": "invalid_request_error", "message": "context"}})
         if "wie läuft das projekt" in text:
