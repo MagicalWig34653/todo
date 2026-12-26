@@ -239,6 +239,20 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
   - „Weitere Ansichten“ als Liste unter „Braucht dich“, „Brain“ nur mit Verbindung (Vollmacht oder Kanalnachrichten).
 - Grund: UX-Konzept §2/§3/§7 Schritt 3; jede Funktion an genau einem Ort (Linos Kritik K4), am Handy ohne versteckte Schublade.
 
+## 25.12.2026: Politur der übrigen Seiten (Karte `3B035C44`, f-4349bb37; nur PWA, kein Deploy)
+
+- **Orange auch auf den Nebenseiten nur auf der Sprechtaste**, auch bei Schaltern und Auswahlpunkten, obwohl der Katalog
+  `toddler.html` sie orange zeigt. Grund: Linos Vorgabe „Orange nur auf der Sprechtaste“ geht dem Katalog vor. Umgesetzt
+  an einer Stelle (`--ui-accent` neutral) statt je Seite, damit nichts zurückrutscht.
+- **„Labels“ statt „Etiketten“** in allen Oberflächentexten. Grund: ein Wort je Sache; die Karte und die Filter sagten
+  schon „Labels“.
+- **Laden zeigt Platzhalter in Inhaltsform** statt eines Ladesatzes (`LoadingPlaceholder`, Satz nur für Vorleser).
+  Grund: Regel in `GESTALTUNG.md`; `tests/polish-rest.test.ts` hält sie fest.
+- **An/Aus-Einstellungen sind Schalter** (Server-Regeln, Transparenz, Mitteilungsinhalt, Zähler am Symbol, Webhook).
+  Grund: Regel „an/aus macht der Schalter“.
+- **Die Pipeline trägt den Seitentitel in Punktschrift** wie alle Seiten (Entscheidung vom 23.12.2026); die ältere Prüfung
+  in `tests/v2-findings.test.ts` verlangt jetzt `type-dot`.
+
 ## UX-Umbau Schritt 8: Zeitleiste lesen (25.12.2026, Karte 3FA84340)
 
 - Vorlage: `design/ux-konzept/konzept.md` §6 und die Wireframes `zeitleiste-*`. Nur Web; keine Serveränderung.
@@ -1545,6 +1559,7 @@ Teilweise ersetzt durch „23.12.2026: Board und Rahmen nach dem Entwurf (Karte 
 - **Umschalter** stapeln sich untereinander, wenn die Wörter nicht nebeneinander passen, statt abgeschnitten zu werden. Grund: gilt für jede Seite, ohne Sonderfälle.
 - **Graph-Spalten** richten sich nach der Breite des Graphen (Container), nicht des Fensters. Grund: am Tablet nimmt die Seitenleiste den Platz.
 - 25.12.2026, Nachbesserung nach Abnahme (f-75d3aafc): Umschalter wachsen mit der Schrift (Höhe auch in rem); die Aufgaben-Reiter brechen bei großer Schrift in eine zweite Zeile um, statt seitlich zu rollen (sonst ist ein Reiter nicht erkennbar). Die Pipeline zeigt „nichts unterwegs“ erst nach einer Antwort seit dem Öffnen. Bei großer Schrift zählt eine Silbentrennung als sauberer Umbruch (kein Zerfallen in Buchstaben). Ein Ladefehler steht nur im betroffenen Abschnitt, nicht zusätzlich als Meldung oben.
+- 26.12.2026, Abnahme Nachprüfung 1 (f-75d3aafc): Textgrößen stehen in `rem`, nie in festen Pixeln, damit sie mit der eingestellten Schrift wachsen. Ausnahme ist die untere Leiste am Handy (wie eine System-Reiterleiste): Namen, Suchtaste und Abstände bleiben fest, sonst laufen die Namen ineinander.
 
 ## 25.12.2026: Reiter sind der Schieber, jede Zahl nur einmal (Karte 7A066404, f-ba27e8f0)
 

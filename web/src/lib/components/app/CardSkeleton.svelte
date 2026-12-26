@@ -26,7 +26,7 @@
 	{:else}
 		<ul class="flex flex-col gap-2">
 			{#each { length: count }, i}
-				<li class="bg-card shadow-card flex min-h-[52px] items-center gap-3 rounded-xl border px-3 py-3">
+				<li class="surface-module flex min-h-[52px] items-center gap-3 rounded-2xl px-3 py-3">
 					<span class="bg-muted size-[18px] shrink-0 rounded-full motion-safe:animate-pulse"></span>
 					<span class="bg-muted h-3.5 rounded motion-safe:animate-pulse" style:width={widths(i)}></span>
 				</li>

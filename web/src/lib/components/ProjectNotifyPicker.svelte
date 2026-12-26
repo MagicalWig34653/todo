@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { Radio } from '#lib/components/ui/radio/index.js';
 	import { onMount } from 'svelte';
 	import { api, type NotifyMode, type ProjectNotify } from '#lib/api.js';
 	import { t, type MessageKey } from '#lib/i18n/index.js';
@@ -127,13 +128,13 @@
 			<legend class="sr-only">{t('pnotify.group')}</legend>
 			{#each NOTIFY_MODES as mode (mode)}
 				<label class={['hover:bg-accent has-[:focus-visible]:ring-ring/40 flex cursor-pointer items-start gap-3 rounded-lg px-2 py-2 has-[:focus-visible]:ring-2', row]}>
-					<input
-						type="radio"
+					<Radio
+						
 						name="notify-{uid}"
 						value={mode}
 						checked={shown === mode}
 						onchange={() => choose(mode)}
-						class="accent-ui-accent mt-0.5 size-[18px] shrink-0 cursor-pointer"
+						class="mt-0.5"
 						data-testid="notify-mode-{mode}"
 					/>
 					<span class="min-w-0 [overflow-wrap:anywhere]">

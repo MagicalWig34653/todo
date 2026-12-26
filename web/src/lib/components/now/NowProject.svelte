@@ -74,7 +74,7 @@
 							{#if pct !== null}
 								<Ticks percent={pct} count={20} aria-label={t('now.progress', { percent: pct })} />
 							{/if}
-							<p class="text-muted-foreground line-clamp-3 text-[13px] [overflow-wrap:anywhere]">
+							<p class="text-muted-foreground line-clamp-3 text-[0.8125rem] [overflow-wrap:anywhere]">
 								{#if pct !== null}{t('now.percent', { percent: pct }) + ' · '}{/if}{#if task.lastProgress}{@render time(task.lastProgress.at)}{' · „' + previewText(task.lastProgress.note) + '“'}{:else}{t('now.noNote')}{/if}
 							</p>
 						</li>
@@ -92,9 +92,9 @@
 							<div class="flex flex-wrap items-center gap-2">
 								<span class="text-sm font-semibold [overflow-wrap:anywhere]">{session.sessionName}</span>
 								<Badge variant={orphan ? 'destructive' : 'success'}>{orphan ? t('now.session.orphaned') : t('now.session.active')}</Badge>
-								<span class="text-muted-foreground text-[13px]">{t('now.heartbeat', { time: when(session.updatedAt) })}</span>
+								<span class="text-muted-foreground text-[0.8125rem]">{t('now.heartbeat', { time: when(session.updatedAt) })}</span>
 							</div>
-							<p class="text-muted-foreground text-[13px] [overflow-wrap:anywhere]">{orphan ? `${session.activity} · ${t('now.session.orphanedHint')}` : session.activity}</p>
+							<p class="text-muted-foreground text-[0.8125rem] [overflow-wrap:anywhere]">{orphan ? `${session.activity} · ${t('now.session.orphanedHint')}` : session.activity}</p>
 						</li>
 					{/each}
 				</ul>
@@ -114,8 +114,8 @@
 						<li class="flex flex-wrap items-center gap-x-2 gap-y-0.5 py-2 text-sm" data-testid="now-build">
 							<span class="font-semibold [overflow-wrap:anywhere]">{buildSummary(b)}</span>
 							<BuildStatusBadge status={b.status} />
-							{#if buildCommit(b)}<code class="text-muted-foreground font-mono text-[12px]" title={b.commit} data-testid="now-build-commit">{buildCommit(b)}</code>{/if}
-							<span class="text-muted-foreground text-[13px]">{plural(b.files, 'now.build.filesOne', 'now.build.files')} · {@render time(b.createdAt)}</span>
+							{#if buildCommit(b)}<code class="text-muted-foreground font-mono text-[0.75rem]" title={b.commit} data-testid="now-build-commit">{buildCommit(b)}</code>{/if}
+							<span class="text-muted-foreground text-[0.8125rem]">{plural(b.files, 'now.build.filesOne', 'now.build.files')} · {@render time(b.createdAt)}</span>
 						</li>
 					{/each}
 				</ul>
@@ -127,7 +127,7 @@
 				<h4 id="evt-{p.projectID}" class={sectionHead}>{t('now.section.events')}</h4>
 				<ul class="border-border ml-1 flex flex-col gap-0.5 border-l-2 pl-3">
 					{#each events as e, i (e.createdAt + e.kind + i)}
-						<li class="text-[13px] [overflow-wrap:anywhere]" data-testid="now-event"><time class="text-muted-foreground mr-1.5" datetime={new Date(e.createdAt).toISOString()} title={e.createdAt}>{clock(e.createdAt)}</time>{#if e.kind === 'build.status_changed' && buildStatusOf(e.status)}{t(...buildEventHead(e.label))} <BuildStatusBadge status={e.status} />: {e.taskTitle}{:else}{eventLabel(e.kind)}: {e.taskTitle}{/if}</li>
+						<li class="text-[0.8125rem] [overflow-wrap:anywhere]" data-testid="now-event"><time class="text-muted-foreground mr-1.5" datetime={new Date(e.createdAt).toISOString()} title={e.createdAt}>{clock(e.createdAt)}</time>{#if e.kind === 'build.status_changed' && buildStatusOf(e.status)}{t(...buildEventHead(e.label))} <BuildStatusBadge status={e.status} />: {e.taskTitle}{:else}{eventLabel(e.kind)}: {e.taskTitle}{/if}</li>
 					{/each}
 				</ul>
 				{#if p.recentActivity.length > NOW_EVENTS_FIRST}

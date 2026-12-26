@@ -474,9 +474,9 @@
 			{#if trail.length || ui.wide}
 				{@const parent = trail[trail.length - 1]}
 				<!-- The line keeps its height while the cards load; appearing later would push the page down. -->
-				<p class="text-text-2 flex min-h-[1.125rem] flex-wrap items-center gap-x-2 text-[13px] leading-[1.125rem] font-medium">
+				<p class="text-text-2 flex min-h-[1.125rem] flex-wrap items-center gap-x-2 text-[0.8125rem] leading-[1.125rem] font-medium">
 					{#if parent}
-						<Button variant="link" size="xs" class="text-text-2 hit-area h-[1.125rem] min-w-0 shrink border-0 px-0 text-[13px] font-medium" aria-label={t('project.toParent', { name: parent.name })} data-testid="project-parent" onclick={() => onselect(parent.id)}>
+						<Button variant="link" size="xs" class="text-text-2 hit-area h-[1.125rem] min-w-0 shrink border-0 px-0 text-[0.8125rem] font-medium" aria-label={t('project.toParent', { name: parent.name })} data-testid="project-parent" onclick={() => onselect(parent.id)}>
 							<ChevronLeft class="size-4" aria-hidden="true" /><span class="truncate">{parent.name}</span>
 						</Button>
 					{/if}
@@ -488,7 +488,7 @@
 				<h2 class={['min-w-0 text-[clamp(1.75rem,min(9.95vw,14vw_-_1rem),2.5rem)] leading-[1.08] font-light tracking-[-0.035em] [overflow-wrap:anywhere] menu:text-[2.625rem] menu:leading-[1.1] menu:max-[64rem]:text-[2.25rem]', sideAssistant.open && 'menu:max-[100rem]:text-[2rem]']} data-testid="task-heading">
 					{#if editingTitle}
 						<Input
-							class="h-auto rounded-lg px-2 py-0.5 text-[28px] font-light sm:text-[36px]"
+							class="h-auto rounded-lg px-2 py-0.5 text-[1.75rem] font-light sm:text-[2.25rem]"
 							aria-label={t('project.title')}
 							bind:value={titleDraft}
 							autofocus

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { Radio } from '#lib/components/ui/radio/index.js';
 	import { api, type Project } from '#lib/api.js';
 	import { isOwner, roleOf } from '#lib/access.js';
 	import { projectLabels } from '#lib/brainMandate.js';
@@ -131,11 +132,11 @@
 	<legend class={sub}>{t('projectGroups.selection.legend')}</legend>
 	<div class="flex flex-col gap-1" role="radiogroup" aria-label={t('projectGroups.selection.legend')}>
 		<label class={row}>
-			<input type="radio" name="{testid}-mode" class="accent-ui-accent size-[18px] shrink-0" checked={!allExcept} onchange={() => setMode('selected')} data-testid="{testid}-mode-selected" />
+			<Radio  name="{testid}-mode" checked={!allExcept} onchange={() => setMode('selected')} data-testid="{testid}-mode-selected" />
 			<span>{t('projectGroups.selection.selected')}</span>
 		</label>
 		<label class={row}>
-			<input type="radio" name="{testid}-mode" class="accent-ui-accent size-[18px] shrink-0" checked={allExcept} onchange={() => setMode('all_except')} data-testid="{testid}-mode-all" />
+			<Radio  name="{testid}-mode" checked={allExcept} onchange={() => setMode('all_except')} data-testid="{testid}-mode-all" />
 			<span>{t('projectGroups.selection.allExcept')}</span>
 		</label>
 	</div>

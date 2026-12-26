@@ -41,7 +41,7 @@ test('desktop: the sidebar shows the areas only, account at the bottom', async (
 	await expect(sidebarAreas()).toHaveText(['Übersicht', /^\s*Für dich/, /^\s*Aufgaben/, /^\s*Projekte/, 'Zeitleiste', 'Jetzt', 'Assistent']);
 	await expect(page.getByTestId('area-search')).toContainText('Suchen');
 	const nav = page.locator('#main-nav');
-	for (const gone of ['Überblick', 'Plätze', 'Kosteneffizienz', 'Eingang', 'Heute', 'Anstehend', 'Kalender', 'Filter und Etiketten', 'Teams', 'Mehr'])
+	for (const gone of ['Überblick', 'Plätze', 'Kosteneffizienz', 'Eingang', 'Heute', 'Anstehend', 'Kalender', 'Filter und Labels', 'Teams', 'Mehr'])
 		await expect(nav.getByRole('button', { name: gone, exact: true }), gone).toHaveCount(0);
 	// No second head area with help and account menu: the account sits at the bottom of the sidebar.
 	await expect(page.getByTestId('help-menu')).toHaveCount(0);

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import LoadingPlaceholder from '#lib/components/LoadingPlaceholder.svelte';
 	import { tick, type Component } from 'svelte';
 	import Circle from '@lucide/svelte/icons/circle';
 	import CircleCheck from '@lucide/svelte/icons/circle-check';
@@ -119,7 +120,7 @@
 		<CardExecution {view} {controller} {mayStart} {lockedReason} {reviewPending} {onreview} onchanged={ondecided} />
 	{/if}
 	{#if view.status === 'loading'}
-		<p class="text-muted-foreground min-h-16 text-xs" role="status">{t('pipeline.loading')}</p>
+		<LoadingPlaceholder label={t('pipeline.loading')} testid="card-pipeline-loading" blocks={['col-span-2 h-16']} />
 	{:else if view.status === 'failed'}
 		<div class="flex flex-wrap items-center gap-2" role="alert" data-testid="pipeline-error">
 			<span>{t('pipeline.loadFailed')}</span>

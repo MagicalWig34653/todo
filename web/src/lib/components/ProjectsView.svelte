@@ -92,7 +92,7 @@
 						{@const summary = !state ? '\u00a0' : state.total === 0 ? t('projects.noTasks') : t('projects.progress', { done: state.done, total: state.total })}
 						<li class="py-0.5">
 							<Button variant="ghost" class="focus-visible:outline-foreground h-auto min-h-14 w-full justify-start focus-visible:outline-2 focus-visible:outline-solid gap-3 px-2.5 py-2 text-left whitespace-normal" onclick={() => onproject(p.id)}>
-								<span class="w-3.5 shrink-0 text-center text-[17px] leading-none font-semibold" style:color={workspace.colorOf(p.id)} aria-hidden="true">#</span>
+								<span class="w-3.5 shrink-0 text-center text-[1.0625rem] leading-none font-semibold" style:color={workspace.colorOf(p.id)} aria-hidden="true">#</span>
 								<span class="flex min-w-0 flex-1 flex-col">
 									<span class="truncate">{p.name}</span>
 									<span class="text-muted-foreground truncate text-xs font-normal" data-tabular>{summary}</span>

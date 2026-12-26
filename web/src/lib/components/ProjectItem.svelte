@@ -237,7 +237,7 @@
 			<AttentionMark class={!mine && depth === 0 ? '' : 'ml-auto'} {mark} sum={chatNew > 0 || tight} testid="project-attention" />
 			<NewMark class={mark.count === 0 && (mine || depth > 0) ? 'ml-auto' : ''} count={chatNew} compact={tight} testid="project-chat-new" />
 		</button>
-		{#if count > 0}<span class={['text-text-2 group-hover:hidden group-focus-within:hidden shrink-0 font-mono text-[13px] font-medium', crowded ? 'max-w-0 overflow-hidden' : 'ml-2']} data-testid="project-count" data-gave-way={crowded ? 'true' : undefined} title={openTasks}><span aria-hidden="true">{capCount(count, 99)}</span><span class="sr-only">{openTasks}</span></span>{/if}
+		{#if count > 0}<span class={['text-text-2 group-hover:hidden group-focus-within:hidden shrink-0 font-mono text-[0.8125rem] font-medium', crowded ? 'max-w-0 overflow-hidden' : 'ml-2']} data-testid="project-count" data-gave-way={crowded ? 'true' : undefined} title={openTasks}><span aria-hidden="true">{capCount(count, 99)}</span><span class="sr-only">{openTasks}</span></span>{/if}
 		<Popover
 			label={t('projects.menu', { name: project.name })}
 			align="end"
@@ -261,7 +261,7 @@
 	</div>
 
 	{#if mode !== 'none'}
-		<div class="bg-card my-1 mr-1 flex min-w-0 flex-col gap-2 rounded-lg border p-2 shadow-card" style:margin-left="{Math.min(depth * 14 + 18, 30)}px">
+		<div class="surface-module my-1 mr-1 flex min-w-0 flex-col gap-2 rounded-2xl p-2" style:margin-left="{Math.min(depth * 14 + 18, 30)}px">
 			{#if mode === 'rename' || mode === 'sub'}
 				<form
 					class="flex min-w-0 flex-col gap-2"

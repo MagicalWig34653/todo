@@ -260,7 +260,7 @@
 						{:else}
 							<ul class="flex flex-col gap-0.5">
 								{#each d.bindings as b (b.id)}
-									<li class="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px]" data-testid="binding">
+									<li class="flex flex-wrap items-center gap-x-2 gap-y-1 text-[0.8125rem]" data-testid="binding">
 										<span class="font-medium">{projectName(b.projectID)}</span>
 										<span class="text-muted-foreground">{b.label}</span>
 										{#if !d.revokedAt}
@@ -390,7 +390,7 @@
 					</div>
 					<p class="text-muted-foreground text-xs">{j.projectName}</p>
 					<JobOriginNote jobID={j.job.id} />
-					{#if j.job.progress}<p class="line-clamp-2 text-[13px]">{j.job.progress}</p>{/if}
+					{#if j.job.progress}<p class="line-clamp-2 text-[0.8125rem]">{j.job.progress}</p>{/if}
 					{#if canStopJob(j.job.state) && mayStop(j.job)}
 						{#if confirmStop === j.job.id}
 							<div class="flex flex-wrap items-center gap-1 text-xs" role="alert">
