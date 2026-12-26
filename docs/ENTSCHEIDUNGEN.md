@@ -1864,6 +1864,11 @@ Die Fortschrittsstriche standen unten in „Details“ und am Handy hinter „We
 - **Kein TestFlight-Build.** Grund: die Apple-App hat keine Pipeline-Übersicht (nur die Pipeline je Karte, unverändert); die neuen Felder der Plätze-Meldung überliest sie.
 - **Eine reine Melde-Verbindung bekommt nichts zurück als `{written, removed}`**, Meldungen eines Kontos laufen nacheinander (Obergrenze 20 Rechner).
 
+## Leere Kacheln der Startseite ohne grauen Kasten (26.12.2026, Karte 20955E30)
+
+- **Entscheidung (Lino 26.12. 20:07, „Ohne Kasten“):** Die leeren Kacheln „Für dich“ und „Ablauf“ zeigen nur den Satz, linksbündig. Der Hinweis in „Auslastung“ heißt „Rechner unter Agenten koppeln.“; beide Zeilen darüber bleiben (Entscheidung 25.12.).
+- **Umsetzung:** `empty-state` bekommt `plain`; ohne die Angabe sieht er aus wie bisher. Grund: Die übrigen leeren Kacheln und Seiten behalten den Kasten, und Seiten nutzen nur Bausteine aus dem Katalog.
+
 ## Browser-Tests auf `main` wieder grün (26.12.2026, Karte 7A066404)
 
 - Eine schon gesehene Karte und ihr Planungsblock stehen vor dem ersten Zeichnen da (`$effect.pre`, Planung aus `viewCache`); die Systemmeldung in „Start“ wird mit den Hauptseiten vorgeladen. Grund: Beides ließ kurz einen Platzhalter aufblitzen (`nav-denksekunde`, `speed`).

@@ -36,7 +36,7 @@
 </script>
 
 {#if items.length === 0}
-	<div data-testid="widget-empty"><EmptyState title={t('dash.forYou.empty')} /></div>
+	<div data-testid="widget-empty"><EmptyState plain title={t('dash.forYou.empty')} /></div>
 {:else}
 	<ul class="flex flex-col gap-2">
 		{#each items.slice(0, SHOWN) as item (item.id)}
