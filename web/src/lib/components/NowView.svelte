@@ -89,7 +89,7 @@
 {/snippet}
 
 <div class="@container" data-testid="now-view">
-	<PageHeader title={t('now.title')} testid="view-heading">
+	<PageHeader title={t('now.title')} testid="view-heading" beside>
 		{#snippet actions()}
 			{#if data}
 				<span class="inline-flex flex-col items-start gap-1 @3xl:flex-row @3xl:items-center @3xl:gap-1.5" role="status" aria-live="polite">

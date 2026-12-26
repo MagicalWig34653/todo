@@ -30,7 +30,6 @@ export const deSeats = {
 	'seats.summary': '{free} von {total} Plätzen frei · {running} belegt',
 	'seats.summaryOne': '{free} von 1 Platz frei · {running} belegt',
 	'seats.summaryBlocked': '{blocked} gesperrt',
-	'seats.summaryAssigned': '{assigned} Karte gewählt',
 	'seats.summaryLabel': 'Zusammenfassung',
 	'seats.group.claude': 'Claude-Plätze',
 	'seats.group.claudeOne': 'Claude-Platz',

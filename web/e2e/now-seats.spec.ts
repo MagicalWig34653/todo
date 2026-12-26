@@ -294,6 +294,8 @@ test('the free count sits directly under "Jetzt", the four counted seats share o
 				await forgetPages(page);
 				await page.goto('/now');
 				await expect(page.getByTestId(`seats-${state}`)).toBeVisible(LIVE);
+				// The placeholders appear after 200 ms.
+				if (state === 'loading') await expect(page.getByTestId('seats-loading').locator('[data-placeholder]').first()).toBeVisible();
 				if (state !== 'loading') await expect(page.getByTestId('now-asof')).toBeVisible(LIVE);
 				await waitForStableVisuals(page);
 				await page.screenshot({ path: `${pictures}/now-grid/now-${device}-${state}-${scheme}.png` });

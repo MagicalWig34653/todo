@@ -699,6 +699,12 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
 - Wie die Skizze der Karte: „Plätze“ und die Titel „Claude-Plätze“/„Codex-Platz“ stehen nur noch für Vorlesehilfen da. Gilt auch für geteilte Plätze, damit es eine Darstellung bleibt.
 - Grund: Am Handy stand der erste Platz erst im unteren Drittel.
 
+## 26.12.2026: „Jetzt“ – die Frei-Zeile zählt ohne den Sofort-Platz (Karte 811C8548, f-9f02b51c)
+
+- Entscheidung (Brain, Befund 4 der Abnahme f-2eae9940): Die Frei-Zeile zählt nur die gezählten Plätze (Claude und Codex, dazu die nur als Zahl gemeldeten). Der Sofort-Platz zählt nicht mit, auch nicht als „Karte gewählt“; sein Stand steht auf seiner Kachel. Ersetzt „zählt alle Kacheln“ (Abnahme R2, H1).
+- Grund: Linos angenommene Karte sagt „1 von 4“ bei vier gezählten Plätzen.
+- Am Handy stehen „Live“ und „Stand“ rechts neben „Jetzt“, damit nichts zwischen Überschrift und Frei-Zeile steht.
+
 ## 07.12.2026: Dot bekommt ein eigenes Sprachprofil unter `/mcp/dot` (Karte 29C9D538)
 
 - Entscheidung:

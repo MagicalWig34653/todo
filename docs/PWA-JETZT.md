@@ -6,7 +6,7 @@ Vertrag: `contracts/session-status.yaml` ab 1.4.0 (Feld `now`, `compact`), `proj
 
 Seit Karte DF6045E5 stehen oben die Plätze (`SeatsSection.svelte`, früher die Seite „Plätze“, `/seats` leitet weiter); darunter folgt der hier beschriebene Inhalt. „Jetzt“ ist ein Eintrag der Seitenleiste und der Tableiste; die frühere Kurzzeile auf „Für dich“ gibt es nicht mehr.
 
-Seit Karte 811C8548 (25.12.2026): ohne Erklärsätze; direkt unter „Jetzt“ die Frei-Zeile („n von m Plätzen frei · …“, rechts „Gemeldet …“ und „Pipeline“), darunter Claude- und Codex-Plätze in einem Raster (`SeatGroups.svelte`), der Sofort-Platz mit eigener Überschrift, danach der Kontingent-Kasten (`SeatsHeader.svelte`) und „Wer sieht deine Plätze“. Die Überschrift „Plätze“ und die Gruppentitel im Raster gibt es nur noch für Vorlesehilfen. Tests: `web/tests/now-seats-layout.test.ts`, `web/e2e/now-seats.spec.ts`.
+Seit Karte 811C8548 (25.12.2026): ohne Erklärsätze; direkt unter „Jetzt“ die Frei-Zeile („n von m Plätzen frei · …“, nur die gezählten Claude- und Codex-Plätze ohne den Sofort-Platz; am Handy stehen „Live“ und „Stand“ dafür neben der Überschrift, `PageHeader beside`; rechts „Gemeldet …“ und „Pipeline“), darunter Claude- und Codex-Plätze in einem Raster (`SeatGroups.svelte`), der Sofort-Platz mit eigener Überschrift, danach der Kontingent-Kasten (`SeatsHeader.svelte`) und „Wer sieht deine Plätze“. Die Überschrift „Plätze“ und die Gruppentitel im Raster gibt es nur noch für Vorlesehilfen. Tests: `web/tests/now-seats-layout.test.ts`, `web/e2e/now-seats.spec.ts`.
 
 Gestaltung "Leitstand" (Redesign 25.11.2026): erst die Zahlen, dann das Wichtige, Einzelheiten zugeklappt.
 

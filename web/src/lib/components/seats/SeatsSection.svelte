@@ -30,7 +30,8 @@
 	const setAssignment = (instant: SeatInstant | null) => seats.update({ instant });
 	const ownSeats = $derived(snapshot ? withInstant(snapshot.seats, assignment) : []);
 	const groups = $derived(groupSeats(ownSeats));
-	const counts = $derived(seatCounts(assignment ? ownSeats : (snapshot?.seats ?? []), snapshot?.header));
+	// The free count is about the counted seats only; the instant seat shows its state on its own tile (card 811C8548).
+	const counts = $derived(seatCounts((snapshot?.seats ?? []).filter((s) => s.kind !== 'instant'), snapshot?.header));
 	const idle = $derived(idleWithWorkText(snapshot?.header));
 	const byHand = $derived({ assignment, onchange: setAssignment, offer: !snapshot || !instantSlot(snapshot).starting });
 </script>
