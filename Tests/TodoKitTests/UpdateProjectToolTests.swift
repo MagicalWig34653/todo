@@ -54,7 +54,7 @@ final class UpdateProjectToolTests: XCTestCase {
         do {
             let t = try await f.tokens(scope: "projects:read projects:write")
             let r = try await call(f, ["projectID": try f.other.requireID().uuidString, "version": 1, "name": "Hijack"], access: t.access)
-            XCTAssertTrue(r.isError); XCTAssertEqual(r.text, "not_found")
+            XCTAssertTrue(r.isError); XCTAssertEqual(r.text, notReleased)
             let stored = try await XCTUnwrapAsync { try await Project.find(f.other.requireID(), on: f.test.app.db) }
             XCTAssertEqual(stored.name, "Excluded")
         } catch { await f.test.shutdown(); throw error }

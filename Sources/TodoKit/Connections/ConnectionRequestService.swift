@@ -62,7 +62,7 @@ enum ConnectionRequestService {
     /// The shared check of request and confirmation, inside the caller's transaction: target rules first (they do not depend on
     /// a mandate), then mandate, projects inside it and quote (`lockedBrainAuthority`).
     static func prepare(userID: UUID, caller: UUID, target targetID: UUID?, name: String, scopes: [String], adds: [UUID], quote: String?,
-                        on tx: any Database) async throws -> Prepared {
+                        struck: [UUID] = [], on tx: any Database) async throws -> Prepared {
         let (authority, locked) = try await lockedBrainAuthority(userID: userID, grantID: caller, projectIDs: adds, quote: quote,
             alsoLocking: targetID.map { [$0] } ?? [], afterLock: { locked in
                 guard let targetID else { return }
@@ -76,15 +76,16 @@ enum ConnectionRequestService {
             guard !adds.isEmpty || scopes.contains("projects:write") else { throw Abort(.badRequest, reason: "projects_required") }
         }
         guard let own = locked[caller] else { throw Abort(.forbidden, reason: "brain_mandate_required") }
-        let excess = try await excessAccess(caller: own, mandate: authority, target: target, scopes: scopes, adds: adds, on: tx)
+        let excess = try await excessAccess(caller: own, mandate: authority, target: target, scopes: scopes, adds: adds, struck: struck, on: tx)
         return Prepared(authority: authority, target: target, name: name, scopes: scopes, adds: adds, excess: excess)
     }
 
     /// The asking connection receives the device code, so whatever the code can be exchanged for beyond what that connection
     /// (and its mandate) holds already is listed here; the person is warned about exactly these keys (`args["excess"]`) and
     /// nothing else may be executed or collected. Another resource is never allowed.
+    /// `struck`: requested projects the person took out; the key of the rule stays the same with and without them, before and after the tap.
     private static func excessAccess(caller: OAuthGrant, mandate: BrainAuthority, target: OAuthGrant?, scopes: [String], adds: [UUID],
-                                     on tx: any Database) async throws -> Set<String> {
+                                     struck: [UUID], on tx: any Database) async throws -> Set<String> {
         var excess = Set(Set(scopes).union(target?.scopes ?? []).subtracting(caller.scopes).map { "scope:" + $0 })
         let reach = Set(try await caller.resolveProjects(on: tx, locking: true)).union(mandate.mandateProjects)
         excess.formUnion(Set(adds).subtracting(reach).map { "project:" + $0.uuidString })
@@ -92,11 +93,19 @@ enum ConnectionRequestService {
         guard target.resource == caller.resource else { throw Abort(.forbidden, reason: "exceeds_own_access") }
         excess.formUnion(Set(try await target.resolveProjects(on: tx, locking: true)).subtracting(reach).map { "project:" + $0.uuidString })
         var resolver = ProjectSelectionResolver(userID: target.userID, db: tx, locking: true)
-        // A rule that can grow later ("all except", groups) is only fine when the caller follows the very same rule.
-        if let rule = try await resolver.rule(of: target.requireID()), rule.mode == SelectionRule.allExcept || !rule.groupIDs.isEmpty,
-           try await resolver.rule(of: caller.requireID()) != rule {
-            let parts = [rule.groupIDs, rule.excludedProjectIDs, rule.excludedGroupIDs].map { $0.map(\.uuidString).sorted().joined(separator: ",") }
-            excess.insert("rule:" + AuthSupport.hash(([rule.mode] + parts).joined(separator: "|")))
+        // Adding a deselected project lifts its exclusion; below a tick its present sub-projects come with it, and later ones.
+        var after = try await resolver.rule(of: target.requireID())
+        after?.excludedProjectIDs.removeAll(where: adds.contains)
+        if !adds.isEmpty {
+            let projects = try await resolver.resolve(explicit: Array(Set(target.explicitProjects).union(adds)), rule: after)
+            excess.formUnion(Set(projects).subtracting(reach).map { "project:" + $0.uuidString })
+        }
+        // A rule that can grow later ("all except", groups, ticks for sub-projects) is only fine when the caller follows the very same rule.
+        // Compared as it was asked for: a project the person struck stays excluded, which only narrows it.
+        after?.excludedProjectIDs.removeAll(where: struck.contains)
+        if let rule = after, rule.canGrow, try await resolver.rule(of: caller.requireID()) != rule {
+            let parts = [rule.groupIDs, rule.excludedProjectIDs, rule.excludedGroupIDs, rule.subtreeProjectIDs].map { $0.map(\.uuidString).sorted().joined(separator: ",") }
+            excess.insert("rule:" + AuthSupport.hash(([rule.mode, String(rule.subtreesDecided)] + parts).joined(separator: "|")))
         }
         if let other = try await lockedMandate(userID: target.userID, grantID: target.requireID(), on: tx), other.revokedAt == nil,
            let otherID = other.id {
@@ -140,6 +149,8 @@ enum ConnectionRequestService {
                         quote: String?, issuer: String, db: any Database) async throws -> JSONValue {
         let userID = try user.requireID(), callerID = try caller.requireID()
         let (cleanName, scopes) = try shape(name: rawName, scopes: rawScopes, adds: adds)
+        // Server administration is only offered to administrators (ADR 0056).
+        guard user.isAdmin || !scopes.contains(where: { $0.hasPrefix("admin:") }) else { throw Abort(.badRequest, reason: "invalid_scope") }
         if grantID == nil, cleanName == nil { throw Abort(.badRequest, reason: "invalid_name") }
         if grantID == callerID { throw Abort(.forbidden, reason: "cannot_change_own_connection") }
         // Without an id the name decides (plain read; the transaction locks and checks the row again).
@@ -209,7 +220,7 @@ enum ConnectionRequestService {
         guard let caller = args["requester"].flatMap(UUID.init(uuidString:)) else { throw Abort(.badRequest, reason: "invalid_request") }
         return try await prepare(userID: try user.requireID(), caller: caller, target: args["grantID"].flatMap(UUID.init(uuidString:)),
                                  name: args["name"] ?? "", scopes: list(args["scopes"]), adds: list(args["projectIDs"]).compactMap(UUID.init(uuidString:)),
-                                 quote: args["quote"], on: tx)
+                                 quote: args["quote"], struck: list(args["droppedProjectIDs"]).compactMap(UUID.init(uuidString:)), on: tx)
     }
 
     /// Round 3 nit 6: the rights as quoted names, singular or plural, accusative („das Recht …“) or dative („dem Recht …“).
@@ -396,7 +407,8 @@ enum ConnectionRequestService {
         do {
             let (authority, _) = try await lockedBrainAuthority(userID: r.userID, grantID: callerID, projectIDs: [],
                 quote: r.args["quote"], on: tx)
-            return withinShown(try await excessAccess(caller: caller, mandate: authority, target: target, scopes: [], adds: [], on: tx), r.args)
+            return withinShown(try await excessAccess(caller: caller, mandate: authority, target: target, scopes: [], adds: [],
+                struck: list(r.args["droppedProjectIDs"]).compactMap(UUID.init(uuidString:)), on: tx), r.args)
         } catch is any AbortError { return false }
     }
 

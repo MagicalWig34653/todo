@@ -103,6 +103,8 @@ test('settings: rename, last used, scopes and projects of the connection', async
 	await expect(page.getByTestId('oauth-info')).toContainText('nicht leer sein');
 });
 
+const notReleased = (noticeSent: boolean) => ({ isError: true, text: expect.stringMatching(new RegExp(`"project_not_released".*"noticeSent":${noticeSent}`)) });
+
 test('share dialog: the connection appears next to people and teams and can be added and removed', async () => {
 	await page.goto(`/project/${open.id}`);
 	await (await inProjectMenu(page, 'share-open')).click();
@@ -125,15 +127,15 @@ test('share dialog: the connection appears next to people and teams and can be a
 	await added.getByTestId('mcp-remove').click();
 	await added.getByTestId('mcp-remove-confirm').getByRole('button', { name: 'Zugriff entziehen' }).click();
 	await expect(page.getByTestId('mcp-connection')).toHaveCount(0);
-	expect(await mcp('list_tasks', { projectID: locked.id })).toEqual({ isError: true, text: 'not_found' });
+	expect(await mcp('list_tasks', { projectID: locked.id })).toEqual(notReleased(true));
 	await page.keyboard.press('Escape');
 });
 
 test('agent asks for a project outside its grant: notice in Für dich, allow or ignore', async () => {
-	// Same answer as before; nothing about the project leaks.
+	// Card BBD9F607: the person can read it, so the answer says it is not released; it names nothing of the project.
 	const denied = await mcp('list_tasks', { projectID: locked.id });
-	expect(denied).toEqual({ isError: true, text: 'not_found' });
-	expect(await mcp('list_tasks', { projectID: ignored.id })).toEqual({ isError: true, text: 'not_found' });
+	expect(denied).toEqual(notReleased(true));
+	expect(await mcp('list_tasks', { projectID: ignored.id })).toEqual(notReleased(true));
 	for (let i = 0; i < 5; i++) await mcp('list_tasks', { projectID: locked.id });
 	expect(await mcp('list_tasks', { projectID: '00000000-0000-4000-8000-000000000001' })).toEqual({ isError: true, text: 'not_found' });
 
@@ -153,7 +155,7 @@ test('agent asks for a project outside its grant: notice in Für dich, allow or 
 	// Ignoring silences the other one.
 	await cards.getByTestId('access-ignore').click();
 	await expect(cards).toHaveCount(0);
-	expect(await mcp('list_tasks', { projectID: ignored.id })).toEqual({ isError: true, text: 'not_found' });
+	expect(await mcp('list_tasks', { projectID: ignored.id })).toEqual(notReleased(false));
 });
 
 test('screenshots at 390 px, light and dark', async () => {

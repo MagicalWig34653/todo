@@ -2,7 +2,7 @@
 export const deProjectGroups = {
 	'settings.projektgruppen': 'Projektgruppen',
 
-	'projectGroups.intro': 'Eine Gruppe ist eine benannte Auswahl deiner Projekte. Wählst du bei einer Vollmacht oder Verbindung eine Gruppe, gilt sie für alle Projekte der Gruppe, auch für später hinzugefügte. Unterprojekte gehören nicht automatisch dazu. Gruppen kannst nur du ändern, Agenten können sie nur lesen.',
+	'projectGroups.intro': 'Eine Gruppe ist eine benannte Auswahl deiner Projekte. Wählst du bei einer Vollmacht oder Verbindung eine Gruppe, gilt sie für alle Projekte der Gruppe, auch für später hinzugefügte. Unterprojekte nimmst du einzeln in die Gruppe auf. Gruppen kannst nur du ändern, Agenten können sie nur lesen.',
 	'projectGroups.empty': 'Du hast noch keine Projektgruppen.',
 	'projectGroups.new': 'Neue Gruppe',
 	'projectGroups.name': 'Name der Gruppe',
@@ -36,6 +36,8 @@ export const deProjectGroups = {
 	'projectGroups.selection.selected': 'Gewählte Projekte und Gruppen',
 	'projectGroups.selection.allExcept': 'Alle meine Projekte außer …',
 	'projectGroups.selection.allExceptHint': 'Gilt für alle Projekte, die dir gehören, auch für neue, die du später anlegst. Projekte anderer, von Agenten angelegte und dir von anderen übertragene Projekte kommen nur über eine Gruppe oder eine ausdrückliche Wahl dazu.',
+	'projectGroups.selection.allExceptTeamsHint': 'Gilt für alle Projekte, die dir gehören, und für Teamprojekte, die du verwaltest, auch für künftige. Andere geteilte, von Agenten angelegte und dir übertragene Projekte kommen nur über eine Gruppe oder eine ausdrückliche Wahl dazu.',
+	'projectGroups.selection.withSubprojects': 'mit Unterprojekten',
 	'projectGroups.selection.groupsHint': 'Neue Projekte dieser Gruppen kommen automatisch dazu.',
 	'projectGroups.selection.groups': 'Gruppen',
 	'projectGroups.selection.excludedGroups': 'Ausgeschlossene Gruppen',
@@ -70,5 +72,6 @@ export const deProjectGroups = {
 	'newProjectAccess.title': 'Freigeben für',
 	'newProjectAccess.hint': 'Diese Verbindungen sehen das Projekt sofort. Beim nächsten Projekt ist deine Wahl wieder vorbelegt.',
 	'newProjectAccess.brain': 'mit Brain-Vollmacht',
-	'newProjectAccess.automatic': 'bekommt neue Projekte automatisch'
+	'newProjectAccess.automatic': 'bekommt neue Projekte automatisch',
+	'newProjectAccess.mandateOnly': 'bekommt das Projekt automatisch, der Haken gilt nur für die Brain-Vollmacht'
 } as const;

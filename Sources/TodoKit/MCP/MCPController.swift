@@ -108,17 +108,28 @@ struct MCPController: RouteCollection {
                 let text = String(decoding: try JSONEncoder().encode(JSONValue.object(answer)), as: UTF8.self)
                 result = .object(["content": .array([.object(["type": .string("text"), "text": .string(text)])]), "isError": .bool(true)])
             } catch {
-                // ADR 0028: a denied project/task is noted for the person (only if they can read it); the agent's answer is unchanged.
+                // ADR 0028 and 0056: a denied project/task the person can read is noted for them, and the agent learns that only this
+                // connection lacks it. Everything else, and everything for a run token, stays `not_found`.
+                var released: Bool?
                 if let abort = error as? any AbortError, abort.status == .notFound || (abort.status == .forbidden && abort.reason != "insufficient_scope") {
-                    await ConnectionService.noteDenied(arguments: body["params"]["arguments"], grant: grant, user: user, db: req.db)
+                    released = await ConnectionService.noteDenied(arguments: body["params"]["arguments"], grant: grant, user: user, db: req.db)
                 }
-                let message = (error as? ExplainedRefusal).map { "\($0.reason): \($0.sentence)" }
+                var message = (error as? ExplainedRefusal).map { "\($0.reason): \($0.sentence)" }
                     ?? (error as? any AbortError).map { $0.status == .notFound ? "not_found" : $0.reason } ?? "invalid_arguments"
+                if let noticed = released, message == "not_found", grant.runID == nil { message = try Self.notReleased(noticeSent: noticed) }
                 result = .object(["content": .array([.object(["type": .string("text"), "text": .string(message)])]), "isError": .bool(true)])
             }
         default: return try await rpcError(id: id, code: -32601, message: "Method not found").encodeResponse(for: req)
         }
         return try await JSONValue.object(["jsonrpc": .string("2.0"), "id": id, "result": result]).encodeResponse(for: req)
+    }
+    /// Card BBD9F607: names neither the project nor why it is missing from the selection.
+    static func notReleased(noticeSent: Bool) throws -> String {
+        let text = noticeSent ? "Für diese Verbindung nicht freigegeben, Hinweis an die Person ist gestellt."
+            : "Für diese Verbindung nicht freigegeben. Freigeben kann es die Person in Todolino unter Einstellungen, Verbundene Apps."
+        let encoder = JSONEncoder(); encoder.outputFormatting = .sortedKeys
+        return String(decoding: try encoder.encode(JSONValue.object(["error": .string("project_not_released"),
+            "noticeSent": .bool(noticeSent), "message": .string(text)])), as: UTF8.self)
     }
     func rpcError(id: JSONValue, code: Double, message: String) -> JSONValue {
         .object(["jsonrpc": .string("2.0"), "id": id, "error": .object(["code": .number(code), "message": .string(message)])])

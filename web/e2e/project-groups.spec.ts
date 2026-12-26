@@ -113,17 +113,17 @@ test('the consent page grants the group and shows what it reaches', async () => 
 
 	// "All except": the exclusions appear, the page says that new projects join and which are in effect.
 	await page.getByRole('radio', { name: 'Alle meine Projekte außer …' }).check();
-	await expect(page.locator('#selhint')).toContainText('auch für neue');
-	await expect(page.locator('#effective')).toContainText('3 Projekte: Heizung, Lager, Privat');
+	await expect(page.locator('#selhint')).toContainText('auch für künftige');
+	await expect(page.locator('#effective')).toContainText('3 Projekte Heizung, Lager, Privat');
 	await page.locator('.exprojectlist').getByRole('checkbox', { name: 'Privat' }).check();
-	await expect(page.locator('#effective')).toContainText('2 Projekte: Heizung, Lager.');
+	await expect(page.locator('#effective')).toContainText('2 Projekte Heizung, Lager.');
 	await consentShots('zustimmung-alle-ausser');
 
 	await page.getByRole('radio', { name: 'Gewählte Projekte und Gruppen' }).check();
 	await expect(page.locator('.exprojectlist')).toBeHidden();
 	await page.locator('.grouplist').getByRole('checkbox', { name: 'Haus' }).check();
 	await expect(page.locator('#selhint')).toContainText('Neue Projekte dieser Gruppen');
-	await expect(page.locator('#effective')).toContainText('1 Projekt: Heizung.');
+	await expect(page.locator('#effective')).toContainText('1 Projekt Heizung.');
 	await consentShots('zustimmung-gruppe');
 
 	const arrived = page.waitForRequest((r) => r.url().startsWith(CALLBACK));
@@ -265,7 +265,7 @@ test('signing in again takes a rule over without freezing group members', async 
 	const reg = await page.request.post('/oauth/register', { data: { client_name: name, redirect_uris: [CALLBACK], token_endpoint_auth_method: 'none' } });
 	const clientID = ((await reg.json()) as { client_id: string }).client_id;
 	// The main project list; group and exclusion lists sit in their own wrappers.
-	const own = (project: string) => page.locator('fieldset > .plist').getByRole('checkbox', { name: project });
+	const own = (project: string) => page.locator('fieldset > .plist').getByRole('checkbox', { name: project, exact: true });
 	const grouped = page.locator('.grouplist').getByRole('checkbox', { name: 'Technik' });
 
 	const verifier = await openConsent(clientID);
@@ -295,12 +295,12 @@ test('signing in again takes a rule over without freezing group members', async 
 	await expect(card).toContainText('Angehakt sind nur ausdrücklich genannte Projekte');
 	await expect(card).toContainText('Reviews entscheiden, Fragen beantworten');
 	await expect(card).toContainText('Die Vollmacht folgt einer Regel');
-	await expect(page.locator('#effective')).toContainText('3 Projekte: Heizung, Lager, Privat.');
+	await expect(page.locator('#effective')).toContainText('3 Projekte Heizung, Lager, Privat.');
 	await expect(card.locator('#lost')).toBeHidden();
 	// Unticking a project the group brings as well excludes it; the page says what leaves the mandate.
 	await own('Heizung').uncheck();
 	await expect(page.locator('.exprojectlist').getByRole('checkbox', { name: 'Heizung' })).toBeChecked();
-	await expect(page.locator('#effective')).toContainText('2 Projekte: Lager, Privat.');
+	await expect(page.locator('#effective')).toContainText('2 Projekte Lager, Privat.');
 	await expect(card.locator('#lost')).toHaveText('Fällt mit dieser Auswahl aus der Vollmacht: Heizung.');
 	await consentShots('zustimmung-uebernahme-regel');
 	token = (await allow(clientID, again)).access;
@@ -329,7 +329,7 @@ test('a mandate rule alone is not frozen into the connection; choosing the group
 	const name = 'Claude Code (Netz)';
 	const reg = await page.request.post('/oauth/register', { data: { client_name: name, redirect_uris: [CALLBACK], token_endpoint_auth_method: 'none' } });
 	const clientID = ((await reg.json()) as { client_id: string }).client_id;
-	const own = (project: string) => page.locator('fieldset > .plist').getByRole('checkbox', { name: project });
+	const own = (project: string) => page.locator('fieldset > .plist').getByRole('checkbox', { name: project, exact: true });
 
 	const verifier = await openConsent(clientID);
 	await own('Privat').check();
@@ -349,7 +349,7 @@ test('a mandate rule alone is not frozen into the connection; choosing the group
 	await expect(card.locator('#lost')).toHaveText('Fällt mit dieser Auswahl aus der Vollmacht: Heizung, Lager.');
 	await page.locator('.grouplist').getByRole('checkbox', { name: 'Netz' }).check();
 	await expect(card.locator('#lost')).toBeHidden();
-	await expect(page.locator('#effective')).toContainText('3 Projekte: Heizung, Lager, Privat.');
+	await expect(page.locator('#effective')).toContainText('3 Projekte Heizung, Lager, Privat.');
 	token = (await allow(clientID, again)).access;
 	expect(await mandateProjects()).toEqual(sorted([heizung, lager]));
 	expect((await page.request.patch(`/v1/project-groups/${netz}`, { data: { projectIDs: [heizung] } })).ok()).toBeTruthy();

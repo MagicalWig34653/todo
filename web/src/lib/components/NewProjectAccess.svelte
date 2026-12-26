@@ -14,11 +14,11 @@
 	<div class="flex max-h-48 flex-col overflow-auto">
 		{#each choices as c (c.grantID)}
 			<label class="hover:bg-accent flex min-h-10 cursor-pointer items-center gap-2.5 rounded-md px-2 text-sm">
-				<Checkbox checked={hasID(selected, c.grantID)} onchange={() => (selected = toggleID(selected, c.grantID))} data-testid="new-project-access-grant" data-name={c.name} />
+				<Checkbox checked={hasID(selected, c.grantID) || (c.automatic && !c.brain)} disabled={c.automatic && !c.brain} onchange={() => (selected = toggleID(selected, c.grantID))} data-testid="new-project-access-grant" data-name={c.name} />
 				<span class="flex min-w-0 flex-col">
 					<span class="break-words">{c.name}</span>
 					{#if c.brain || c.automatic}
-						<span class="text-muted-foreground text-xs">{[c.brain && t('newProjectAccess.brain'), c.automatic && t('newProjectAccess.automatic')].filter(Boolean).join(' · ')}</span>
+						<span class="text-muted-foreground text-xs">{c.brain && c.automatic ? t('newProjectAccess.mandateOnly') : t(c.brain ? 'newProjectAccess.brain' : 'newProjectAccess.automatic')}</span>
 					{/if}
 				</span>
 			</label>

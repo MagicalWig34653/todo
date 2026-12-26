@@ -820,6 +820,8 @@ export interface BrainChange {
 	quote: string;
 	added_project_ids: string[];
 	removed_project_ids: string[];
+	/** Card BBD9F607: projects whose sub-projects, later ones too, came with this change; absent on older servers. */
+	subtree_project_ids?: string[];
 	added_scopes: string[];
 	undoable: boolean;
 	/** End of the time to undo (round 3); absent on older servers. */

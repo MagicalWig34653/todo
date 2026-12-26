@@ -457,7 +457,7 @@ final class ConnectionProjectsByMandateTests: XCTestCase {
             XCTAssertFalse(names.contains { $0.contains("mandate") }, "no MCP tool is named after a mandate: \(names.filter { $0.contains("mandate") })")
             let def = try XCTUnwrap(((tools.body?["result"] as? [String: Any])?["tools"] as? [[String: Any]])?.first { $0["name"] as? String == "set_connection_projects" })
             let props = Set(((def["inputSchema"] as? [String: Any])?["properties"] as? [String: Any])?.keys.map { $0 } ?? [])
-            XCTAssertEqual(props, ["grantID", "addProjectIDs", "removeProjectIDs", "quote"])
+            XCTAssertEqual(props, ["grantID", "addProjectIDs", "removeProjectIDs", "includeSubprojects", "quote"])
             for name in ["set_brain_mandate", "grant_brain_mandate", "revoke_brain_mandate"] {
                 let r = try await e.f.rpc("tools/call", ["name": name, "arguments": [:]], access: e.brain)
                 XCTAssertNotNil(r.body?["error"], "\(name) must not exist")

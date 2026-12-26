@@ -82,14 +82,15 @@ final class MCPExtensionTests: XCTestCase {
             let noAttachments = try await call(f, "list_attachments", ["taskID": tid], access: readOnly.access)
             XCTAssertEqual(noAttachments.text, "insufficient_scope")
 
-            // Project outside the grant and unknown tasks look identical.
+            // A project outside the grant is named as such, an unknown task is not.
             let foreign = TodoTask(ownerID: try f.user.requireID(), projectID: try f.other.requireID(), title: "Excluded", details: "")
             try await foreign.save(on: db)
             for id in [try foreign.requireID(), UUID()] {
+                let expected = id == foreign.id ? notReleased : "not_found"
                 let r = try await call(f, "add_comment", ["taskID": id.uuidString, "body": "x"], access: full.access)
-                XCTAssertEqual(r.text, "not_found")
+                XCTAssertEqual(r.text, expected)
                 let l = try await call(f, "list_comments", ["taskID": id.uuidString], access: full.access)
-                XCTAssertEqual(l.text, "not_found")
+                XCTAssertEqual(l.text, expected)
             }
 
             // Live rights: a read-only share loses commenting but keeps reading; no share hides the task.

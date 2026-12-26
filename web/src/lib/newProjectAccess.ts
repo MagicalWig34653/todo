@@ -3,10 +3,10 @@
 import type { OAuthGrant } from './api.js';
 import { mandateStatus, type BrainMandate } from './brainMandate.js';
 import { connectionName } from './oauth.js';
-import { hasID, selectionFrom, type Selection } from './projectGroups.js';
+import { hasID, reachesNewChildren, selectionFrom, type Selection, type TreeProject } from './projectGroups.js';
 
 /** One checkbox of the dialog. `brain`: holds an active mandate (the project joins it too). `automatic`: the connection reaches
- *  "all my projects except …", so a new project is in anyway. */
+ *  "all my projects except …", or the sub-projects of the new project's parent (card BBD9F607), so a new project is in anyway. */
 export interface AccessChoice { grantID: string; name: string; brain: boolean; automatic: boolean }
 /** What creating the project still has to do: add it to these connections and save these mandates. */
 export interface SharePlan { connect: string[]; mandates: { grantID: string; selection: Selection }[] }
@@ -16,11 +16,14 @@ const allExcept = (s: { mode: string } | null | undefined) => s?.mode === 'all_e
 const activeMandate = (mandates: readonly BrainMandate[], grantID: string) =>
 	mandates.find((m) => same(m.grantID, grantID) && mandateStatus(m) === 'active');
 
-/** The person's living connections, by name. */
-export function accessChoices(grants: readonly OAuthGrant[], mandates: readonly BrainMandate[]): AccessChoice[] {
+const covers = (g: OAuthGrant, projects: readonly TreeProject[], parentID: string | null | undefined) =>
+	allExcept(g.selection) || reachesNewChildren(g.selection, projects, parentID);
+
+/** The person's living connections, by name; `parentID` is where the new project will stand. */
+export function accessChoices(grants: readonly OAuthGrant[], mandates: readonly BrainMandate[], projects: readonly TreeProject[] = [], parentID?: string | null): AccessChoice[] {
 	return grants
 		.filter((g) => !g.revoked)
-		.map((g) => ({ grantID: g.id, name: connectionName(g), brain: !!activeMandate(mandates, g.id), automatic: allExcept(g.selection) }))
+		.map((g) => ({ grantID: g.id, name: connectionName(g), brain: !!activeMandate(mandates, g.id), automatic: covers(g, projects, parentID) }))
 		.sort((a, b) => a.name.localeCompare(b.name, 'de'));
 }
 
@@ -43,12 +46,14 @@ export function sharePlan(
 	checked: readonly string[],
 	grants: readonly OAuthGrant[],
 	mandates: readonly BrainMandate[],
-	readable: readonly string[]
+	readable: readonly string[],
+	projects: readonly TreeProject[] = []
 ): SharePlan {
+	const parentID = projects.find((p) => same(p.id, projectID))?.parentID;
 	const plan: SharePlan = { connect: [], mandates: [] };
 	for (const g of grants) {
 		if (g.revoked || !hasID(checked, g.id)) continue;
-		if (!allExcept(g.selection)) plan.connect.push(g.id);
+		if (!covers(g, projects, parentID)) plan.connect.push(g.id);
 		const m = activeMandate(mandates, g.id);
 		if (!m || allExcept(m.selection)) continue;
 		const selection = selectionFrom(m.explicitProjectIDs ?? m.projectIDs, m.selection);

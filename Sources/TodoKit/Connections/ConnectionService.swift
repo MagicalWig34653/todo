@@ -161,20 +161,29 @@ enum ConnectionService {
     // MARK: Access requests (ADR 0028)
 
     /// Called after a tool call failed with not_found/forbidden. Records the denied project (and the project of a denied task)
-    /// when the owner can read it. Never throws and never changes what the agent sees.
-    static func noteDenied(arguments a: JSONValue, grant: OAuthGrant, user: User, db: any Database, now: Date = Date()) async {
+    /// when the owner can read it. Never throws. Returns nil when nothing readable was denied (the agent then learns nothing,
+    /// `not_found`), else whether the person has an open notice (ADR 0056; not after ignoring it or deselecting the project).
+    @discardableResult
+    static func noteDenied(arguments a: JSONValue, grant: OAuthGrant, user: User, db: any Database, now: Date = Date()) async -> Bool? {
         do {
             var candidates = Set<UUID>()
-            if let s = a["projectID"].string, let id = UUID(uuidString: s) { candidates.insert(id) }
+            for key in ["projectID", "parentID"] { if let s = a[key].string, let id = UUID(uuidString: s) { candidates.insert(id) } }
             for key in ["taskID", "id"] {
                 if let s = a[key].string, let id = UUID(uuidString: s), let task = try await TodoTask.find(id, on: db) { candidates.insert(task.projectID) }
             }
             // Projects the person's rule excludes on purpose raise no notice.
+            var noticed: Bool?
             for pid in candidates where !grant.effectiveProjects.contains(pid) {
+                guard let project = try await Project.find(pid, on: db),
+                      try await SharingAccess(user: user, db: db).visibility(project).role != nil else { continue }
+                if noticed == nil { noticed = false }
                 if try await grant.excludes(pid, on: db) { continue }
                 try await record(projectID: pid, grant: grant, user: user, db: db, now: now)
+                if try await ConnectionAccessRequest.query(on: db).filter(\.$grantID == grant.requireID()).filter(\.$projectID == pid)
+                    .filter(\.$state == "open").first() != nil { noticed = true }
             }
-        } catch {}
+            return noticed
+        } catch { return nil }
     }
 
     static func record(projectID: UUID, grant: OAuthGrant, user: User, db: any Database, now: Date) async throws {

@@ -603,6 +603,8 @@ export const de = {
 	'share.mcp.manage': 'Verbundene Apps verwalten',
 	'account.oauth.editProjects': 'Zugriff ändern',
 	'account.oauth.editProjects.hint': 'Nur angehakte Projekte sind für diese Anwendung sichtbar. Die Änderung gilt sofort, auch für bestehende Verbindungen.',
+	'account.oauth.withSubprojects': 'Mit Unterprojekten, auch künftigen: {projects}',
+	'account.oauth.subprojectsSuggested': 'Neu: Unterprojekte können mit dazugehören, auch solche, die du später anlegst. Der Haken ist vorgeschlagen und gilt erst, wenn du speicherst.',
 	'account.oauth.editProjects.save': 'Speichern',
 	'account.oauth.editProjects.needOne': 'Wähle mindestens ein Projekt oder widerrufe den Zugriff.',
 	'account.oauth.editProjects.done': 'Die Projekte wurden aktualisiert.',

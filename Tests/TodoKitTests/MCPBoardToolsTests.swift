@@ -132,7 +132,7 @@ final class MCPBoardToolsTests: XCTestCase {
     func testApplyColumnTemplateRejectsOutsideAndBadInput() async throws {
         try await fixture { f, t in
             let pid = try f.project.requireID().uuidString
-            try await expect(f, "apply_column_template", ["projectID": f.other.requireID().uuidString, "source": "status"], t, "not_found")
+            try await expect(f, "apply_column_template", ["projectID": f.other.requireID().uuidString, "source": "status"], t, notReleased)
             // Source outside the grant does not leak.
             try await expect(f, "apply_column_template", ["projectID": pid, "source": f.other.requireID().uuidString], t, "not_found")
             try await expect(f, "apply_column_template", ["projectID": pid, "source": "nonsense"], t, "invalid_source")
@@ -169,7 +169,7 @@ final class MCPBoardToolsTests: XCTestCase {
             try await expect(f, "reorder_tasks", ["projectID": pid.uuidString, "status": "bogus", "taskIDs": [String]()], t, "invalid_status")
             try await expect(f, "reorder_tasks", ["projectID": pid.uuidString, "status": "open", "taskIDs": ["x"]], t, "invalid_taskIDs")
             try await expect(f, "reorder_tasks", ["projectID": pid.uuidString, "status": "open", "taskIDs": [ids[0].uuidString, ids[0].uuidString]], t, "invalid_taskIDs")
-            try await expect(f, "reorder_tasks", ["projectID": f.other.requireID().uuidString, "status": "open", "taskIDs": [String]()], t, "not_found")
+            try await expect(f, "reorder_tasks", ["projectID": f.other.requireID().uuidString, "status": "open", "taskIDs": [String]()], t, notReleased)
             let foreign = try await stranger(f)
             try await expect(f, "reorder_tasks", ["projectID": foreign.requireID().uuidString, "status": "open", "taskIDs": [String]()], t, "not_found")
         }
@@ -194,7 +194,7 @@ final class MCPBoardToolsTests: XCTestCase {
             let removed = try await call(f, "set_project_favorite", ["projectID": p2, "favorite": false], t)
             XCTAssertEqual((removed.json as? [[String: Any]])?.map { $0["projectID"] as? String }, [p1])
             // Errors.
-            try await expect(f, "set_project_favorite", ["projectID": f.other.requireID().uuidString, "favorite": true], t, "not_found")
+            try await expect(f, "set_project_favorite", ["projectID": f.other.requireID().uuidString, "favorite": true], t, notReleased)
             try await expect(f, "set_project_favorite", ["projectID": p1, "favorite": "yes"], t, "invalid_favorite")
             try await expect(f, "set_project_favorite", ["projectID": p1, "favorite": true, "index": -1], t, "invalid_index")
             try await expect(f, "set_project_favorite", ["projectID": p1, "favorite": false, "index": 0], t, "invalid_index")
@@ -230,8 +230,8 @@ final class MCPBoardToolsTests: XCTestCase {
             try await expect(f, "update_project_prefs", ["projectID": pid, "revision": 0, "view": "grid"], t, "invalid_view")
             try await expect(f, "update_project_prefs", ["projectID": pid, "revision": 0, "showCompleted": "no"], t, "invalid_showCompleted")
             try await expect(f, "update_project_prefs", ["projectID": pid, "revision": -1, "view": "list"], t, "revision_required")
-            try await expect(f, "get_project_prefs", ["projectID": f.other.requireID().uuidString], t, "not_found")
-            try await expect(f, "update_project_prefs", ["projectID": f.other.requireID().uuidString, "revision": 0, "view": "list"], t, "not_found")
+            try await expect(f, "get_project_prefs", ["projectID": f.other.requireID().uuidString], t, notReleased)
+            try await expect(f, "update_project_prefs", ["projectID": f.other.requireID().uuidString, "revision": 0, "view": "list"], t, notReleased)
             let foreign = try await stranger(f)
             try await expect(f, "get_project_prefs", ["projectID": foreign.requireID().uuidString], t, "not_found")
             try await expect(f, "update_project_prefs", ["projectID": foreign.requireID().uuidString, "revision": 0, "view": "list"], t, "not_found")

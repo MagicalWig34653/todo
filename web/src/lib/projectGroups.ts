@@ -11,6 +11,8 @@ export interface Selection {
 	groupIDs: string[];
 	excludedProjectIDs: string[];
 	excludedGroupIDs: string[];
+	/** Card BBD9F607: chosen projects whose sub-projects belong to the choice, later ones too. Absent: this form knows no tick (mandates). */
+	subtreeProjectIDs?: string[];
 }
 
 /** `selection` as the server answers it; absent/null means "explicit projects only". */
@@ -20,6 +22,10 @@ export interface SelectionDTO {
 	groupIDs: string[];
 	excludedProjectIDs: string[];
 	excludedGroupIDs: string[];
+	/** Card BBD9F607; absent on older servers. */
+	subtreeProjectIDs?: string[];
+	/** The person saved the choice in a form that offers the tick; otherwise it is suggested the next time. */
+	subtreesDecided?: boolean;
 }
 
 export interface ProjectGroup {
@@ -58,10 +64,10 @@ export const namesSomething = (s: Selection) => s.projectIDs.length > 0 || s.gro
 
 /** Request body part: a plain list goes without `selection` (old meaning, old servers). */
 export function selectionBody(s: Selection): { projectIDs: string[]; selection?: Omit<Selection, 'projectIDs'> } {
-	if (isPlain(s)) return { projectIDs: [...s.projectIDs] };
+	if (isPlain(s) && !s.subtreeProjectIDs) return { projectIDs: [...s.projectIDs] };
 	return {
 		projectIDs: [...s.projectIDs],
-		selection: { mode: s.mode, groupIDs: [...s.groupIDs], excludedProjectIDs: [...s.excludedProjectIDs], excludedGroupIDs: [...s.excludedGroupIDs] }
+		selection: { mode: s.mode, groupIDs: [...s.groupIDs], excludedProjectIDs: [...s.excludedProjectIDs], excludedGroupIDs: [...s.excludedGroupIDs], ...(s.subtreeProjectIDs ? { subtreeProjectIDs: [...s.subtreeProjectIDs] } : {}) }
 	};
 }
 
@@ -99,7 +105,7 @@ export function groupNameProblem(raw: string, groups: readonly ProjectGroup[], s
 
 /** Same choice? Order and letter case of the ids do not matter. */
 export function sameSelection(a: Selection, b: Selection): boolean {
-	const norm = (s: Selection) => JSON.stringify([s.mode, ...[s.projectIDs, s.groupIDs, s.excludedProjectIDs, s.excludedGroupIDs].map((l) => l.map(k).sort())]);
+	const norm = (s: Selection) => JSON.stringify([s.mode, ...[s.projectIDs, s.groupIDs, s.excludedProjectIDs, s.excludedGroupIDs, s.subtreeProjectIDs ?? []].map((l) => l.map(k).sort())]);
 	return norm(a) === norm(b);
 }
 
@@ -110,8 +116,10 @@ export function pruneSelection(s: Selection, projectIDs: readonly string[], grou
 		mode: s.mode,
 		projectIDs: s.projectIDs.filter((id) => p.has(k(id))),
 		groupIDs: s.groupIDs.filter((id) => g.has(k(id))),
-		excludedProjectIDs: s.excludedProjectIDs.filter((id) => p.has(k(id))),
-		excludedGroupIDs: s.excludedGroupIDs.filter((id) => g.has(k(id)))
+		// Connections keep the exclusion of a project the person cannot read right now: a later share must not bring it back.
+		excludedProjectIDs: s.subtreeProjectIDs ? [...s.excludedProjectIDs] : s.excludedProjectIDs.filter((id) => p.has(k(id))),
+		excludedGroupIDs: s.excludedGroupIDs.filter((id) => g.has(k(id))),
+		...(s.subtreeProjectIDs ? { subtreeProjectIDs: s.subtreeProjectIDs.filter((id) => p.has(k(id))) } : {})
 	};
 }
 
@@ -122,6 +130,7 @@ export function describeRule(
 	projectName: (id: string) => string
 ): { key: MessageKey; groups: string; excluded: string } | null {
 	if (!dto) return null;
+	if (dto.mode !== 'all_except' && !dto.groupIDs.length && !dto.excludedProjectIDs.length && !dto.excludedGroupIDs.length) return null;
 	const excluded = [...dto.excludedGroupIDs.map(groupName), ...dto.excludedProjectIDs.map(projectName)].join(', ');
 	const key: MessageKey = dto.mode === 'all_except'
 		? excluded ? 'projectGroups.rule.allExcept' : 'projectGroups.rule.all'
@@ -134,4 +143,83 @@ export function selectionSummaryKey(s: Selection): MessageKey | null {
 	if (s.mode === 'all_except') return 'projectGroups.selection.allExceptHint';
 	if (s.groupIDs.length > 0) return 'projectGroups.selection.groupsHint';
 	return null;
+}
+
+/** What the tree helpers need of a project. */
+export interface TreeProject {
+	id: string;
+	parentID?: string | null;
+}
+
+/** Is `id` part of the choice because a project above it includes its sub-projects? `out` (lower case) ends a branch, as on the server. */
+function covered(s: Selection, projects: readonly TreeProject[], id: string, out: ReadonlySet<string>): boolean {
+	if (!s.subtreeProjectIDs?.length) return false;
+	const parent = new Map(projects.map((p) => [k(p.id), p.parentID ? k(p.parentID) : null]));
+	const seen = new Set([k(id)]);
+	for (let a = parent.get(k(id)); a && parent.has(a) && !seen.has(a); a = parent.get(a)) {
+		if (out.has(a)) return false;
+		if (hasID(s.projectIDs, a) && hasID(s.subtreeProjectIDs, a)) return true;
+		seen.add(a);
+	}
+	return false;
+}
+
+const excludedOf = (s: Pick<Selection, 'excludedProjectIDs'>, groupOut: ReadonlySet<string>) => new Set([...s.excludedProjectIDs.map(k), ...groupOut]);
+
+/** Projects of the excluded groups (lower case): they end a branch like an excluded project. */
+export const excludedByGroups = (s: Selection, groups: readonly ProjectGroup[]): ReadonlySet<string> =>
+	new Set(groups.filter((g) => hasID(s.excludedGroupIDs, g.id)).flatMap((g) => g.projectIDs.map(k)));
+
+/** Does the project come along with one above it (whether or not the person deselected it)? */
+export const isCovered = (s: Selection, projects: readonly TreeProject[], id: string, groupOut: ReadonlySet<string>) =>
+	covered(s, projects, id, excludedOf(s, groupOut));
+
+/** The state of a project's own checkbox. */
+export function isProjectOn(s: Selection, projects: readonly TreeProject[], id: string, groupOut: ReadonlySet<string>): boolean {
+	const out = excludedOf(s, groupOut);
+	return covered(s, projects, id, out) ? !out.has(k(id)) : hasID(s.projectIDs, id);
+}
+
+const without = (list: readonly string[], id: string) => list.filter((x) => k(x) !== k(id));
+
+/** Without groups an exclusion only means "not this sub-project": it goes once nothing above it is ticked any more. */
+function dropLoose(before: Selection, after: Selection, projects: readonly TreeProject[]): Selection {
+	if (after.mode === 'all_except' || after.groupIDs.length) return after;
+	const none = new Set<string>();
+	return { ...after, excludedProjectIDs: after.excludedProjectIDs.filter((id) => !covered(before, projects, id, none) || covered(after, projects, id, none)) };
+}
+
+/** A click on a project: chosen with its sub-projects by default; a covered one is deselected (or taken back). */
+export function toggleProject(s: Selection, projects: readonly TreeProject[], id: string, groupOut: ReadonlySet<string>): Selection {
+	if (!s.subtreeProjectIDs) return { ...s, projectIDs: toggleID(s.projectIDs, id) };
+	const on = isProjectOn(s, projects, id, groupOut);
+	const removed = { ...s, projectIDs: without(s.projectIDs, id), subtreeProjectIDs: without(s.subtreeProjectIDs, id) };
+	if (isCovered(s, projects, id, groupOut)) {
+		const excludedProjectIDs = without(s.excludedProjectIDs, id);
+		return on ? { ...removed, excludedProjectIDs: [...excludedProjectIDs, id] } : { ...s, excludedProjectIDs };
+	}
+	if (on) return dropLoose(s, removed, projects);
+	return { ...s, projectIDs: [...s.projectIDs, id], subtreeProjectIDs: [...without(s.subtreeProjectIDs, id), id] };
+}
+
+/** A click on "mit Unterprojekten" of a chosen project. */
+export function toggleSubprojects(s: Selection, projects: readonly TreeProject[], id: string): Selection {
+	return dropLoose(s, { ...s, subtreeProjectIDs: toggleID(s.subtreeProjectIDs ?? [], id) }, projects);
+}
+
+/** O1: a connection never asked gets the tick suggested for every chosen project; it applies once the person saves. */
+export function suggestSubprojects(s: Selection, dto: SelectionDTO | null | undefined): { selection: Selection; suggested: boolean } {
+	if (dto?.subtreesDecided) return { selection: { ...s, subtreeProjectIDs: [...(dto.subtreeProjectIDs ?? [])] }, suggested: false };
+	return { selection: { ...s, subtreeProjectIDs: [...s.projectIDs] }, suggested: s.projectIDs.length > 0 };
+}
+
+/** Names of the projects whose sub-projects belong to the choice; '' without any. */
+export const subtreeNames = (dto: SelectionDTO | null | undefined, projectName: (id: string) => string) =>
+	(dto?.subtreeProjectIDs ?? []).map(projectName).sort((a, b) => a.localeCompare(b, 'de')).join(', ');
+
+/** Would a new project under `parentID` belong to this stored choice by itself? */
+export function reachesNewChildren(dto: SelectionDTO | null | undefined, projects: readonly TreeProject[], parentID: string | null | undefined): boolean {
+	if (!dto || !parentID) return false;
+	const child = ' new';
+	return isCovered(dto as Selection, [...projects, { id: child, parentID }], child, new Set());
 }

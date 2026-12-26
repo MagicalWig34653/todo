@@ -50,7 +50,7 @@ test('ChatGPT connects: registration, consent, token, initialize and tools/list'
 	await page.goto(`/oauth/authorize?${params}`);
 	await expect(page.getByRole('heading', { name: /ChatGPT möchte auf dein Todolino zugreifen/ })).toBeVisible();
 
-	await page.getByRole('checkbox', { name: 'Für ChatGPT' }).check();
+	await page.getByRole('checkbox', { name: 'Für ChatGPT', exact: true }).check();
 	let callback = '';
 	await page.route(`${REDIRECT}**`, async (route) => {
 		callback = route.request().url();

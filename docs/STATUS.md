@@ -20,6 +20,17 @@
 - Nachweis: `ProfilePictureTests`, `web/tests/avatarCrop.test.ts`, `web/e2e/profile-picture.spec.ts` (CI).
 - Offen: grüne CI, Abnahme der Bilder, Aufnahme ins nächste Release; Deploy bei Lino.
 
+## 25.12.2026: Verbindungen mit Unterprojekten (Karte `BBD9F607`, f-e0fe1901; Branch `brain/oauth-subprojects-bbd9f607-1225`, kein Deploy)
+
+- Haken „mit Unterprojekten“ auf der Zustimmungsseite, unter „Verbundene Apps“ und in `set_connection_projects`; spätere Unterprojekte gehören dazu, abgewählte nie (ADR 0056, Handbuch 1.112.0, Migration `AddSelectionSubtrees`).
+- Ein Satz vor „Erlauben“ sagt, was gilt. „Alle meine“ zählt verwaltete Teamprojekte mit; Server-Verwaltung wird nur Server-Admins angeboten.
+- Nicht freigegebenes Projekt: Assistenten bekommen `project_not_released` statt `not_found`, wenn die Person es lesen kann.
+- Rot belegt (26.12., Tests aus `98de2038a` gegen `Sources` von `8e17b6548`, `swift test --filter ConnectionSubprojectsTests`): u. a. `testNewSubprojectIsReachedWithoutAnyFurtherStep` und `testDeselectedSubprojectNeverComesBack` scheitern; `testForeignProjectsStayInvisible` ist schon dort grün, es sichert eine bestehende Grenze.
+- Grün (26.12., `a4aae46f9`): 509 Tests, 10 übersprungen, 0 Fehler (alle geänderten Testdateien und alles zu OAuth, Verbindungen, Gruppen, Vollmacht und MCP).
+- MariaDB und Browser (`scripts/connection-subprojects-e2e.sh`): Migration und 7 von 7 Abläufen grün; Bilder für Handy, Tablet und Rechner, hell und dunkel. In der CI: Job „Connections with sub-projects“.
+- Nach der Abnahme (26.12.): Speichern ohne `selection` (heutige Apple-App) behält Haken und Ausschlüsse (`testARequestWithoutASelectionKeepsTheTickAndWhatIsDeselected`); „Erlauben“ ist ohne Auswahl gesperrt.
+- Offen: Deploy bei Lino. Die Apple-App zeigt den Haken nicht, und ihre Vorschau rechnet ohne ihn: Sie nennt Unterprojekte als entfernt, die nach dem Speichern freigegeben bleiben. Dafür braucht es eine Änderung in der App.
+
 ## 25.12.2026: Papierkorb für Karten (Karte `837D3736`, f-92e0f662; Branch `brain/card-trash-837d3736-1225`, kein Deploy)
 
 - Server, PWA-Seite „Papierkorb“, MCP `list_trash`/`restore_task` ([ADR 0054](adr/0054-papierkorb-fuer-karten.md)). Tests: `Tests/TodoKitTests/TrashTests.swift`, `web/tests/trash.test.ts`, `web/e2e/trash.spec.ts`.

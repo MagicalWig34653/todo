@@ -645,6 +645,9 @@ final class ConnectionRequestTests: XCTestCase {
     func testRejectedStrongerConnectionGivesNoAccess() async throws {
         try await run { e in
             try await mandate(e)
+            // Only a server admin may be asked for administration at all (ADR 0056).
+            let person = try unwrap(try await User.find(e.f.user.requireID(), on: e.f.test.app.db))
+            person.isAdmin = true; try await person.save(on: e.f.test.app.db)
             let w = try await warned(e, ["name": "Helper", "scopes": ["tasks:read", "admin:write"], "addProjectIDs": [e.p1.uuidString]])
             _ = try await decide(e, w.id, "reject")
             let collected = try await poll(e, device: w.device, client: w.client)
@@ -668,6 +671,68 @@ final class ConnectionRequestTests: XCTestCase {
             XCTAssertFalse(agent.text.contains(name), agent.text)
             let done = try await decide(e, w.id, "confirm")
             XCTAssertEqual(done?["state"] as? String, "executed", "\(done ?? [:])")
+        }
+    }
+
+    /// Card BBD9F607: a tick for sub-projects grows on its own, so the person is told before the asking connection gets the code.
+    func testRenewalOfAConnectionWithSubprojectsWarns() async throws {
+        try await run { e in
+            try await mandate(e)
+            let watcher = try unwrap(try await OAuthGrant.find(e.watcherGrant, on: e.f.test.app.db))
+            let brain = try unwrap(try await OAuthGrant.find(e.brainGrant, on: e.f.test.app.db))
+            watcher.explicitProjects = [e.p1]; try await watcher.save(on: e.f.test.app.db)
+            brain.explicitProjects = [e.p1]; try await brain.save(on: e.f.test.app.db)
+            var rule = SelectionRule(); rule.subtreeProjectIDs = [e.p1]; rule.subtreesDecided = true
+            try await ProjectSelectionResolver(userID: watcher.userID, db: e.f.test.app.db).store(rule, of: e.watcherGrant)
+            let w = try await warned(e, ["name": "Wächter (Mac)"])
+            XCTAssertEqual(w.lines, ["Künftige Projekte: die Auswahl wächst von selbst"])
+        }
+    }
+
+    /// Security review: adding a deselected project opens its branch again; the card names the sub-projects that come with it.
+    func testAddingADeselectedProjectNamesWhatComesWithIt() async throws {
+        try await run { e in
+            let db = e.f.test.app.db
+            let watcher = try unwrap(try await OAuthGrant.find(e.watcherGrant, on: db)), brain = try unwrap(try await OAuthGrant.find(e.brainGrant, on: db))
+            let out = Project(ownerID: watcher.userID, parentID: e.p1, name: "Abgewählt"); try await out.save(on: db)
+            let outID = try out.requireID()
+            let below = Project(ownerID: watcher.userID, parentID: outID, name: "Darunter"); try await below.save(on: db)
+            try await mandate(e, projects: [e.p1, outID])
+            var rule = SelectionRule(); rule.subtreeProjectIDs = [e.p1]; rule.subtreesDecided = true; rule.excludedProjectIDs = [outID]
+            for grant in [watcher, brain] {
+                grant.explicitProjects = [e.p1]; try await grant.save(on: db)
+                try await ProjectSelectionResolver(userID: grant.userID, db: db).store(rule, of: grant.requireID())
+            }
+            let w = try await warned(e, ["name": "Wächter (Mac)", "addProjectIDs": [outID.uuidString]])
+            XCTAssertEqual(w.lines, ["Projekte: Darunter", "Künftige Projekte: die Auswahl wächst von selbst"])
+            // What was shown is what is executed: the service can collect its tokens afterwards.
+            let done = try await decide(e, w.id, "confirm")
+            XCTAssertEqual(done?["state"] as? String, "executed", "\(done ?? [:])")
+            let collected = try await poll(e, device: w.device, client: w.client)
+            XCTAssertEqual(collected.status, .ok, "\(collected.body ?? [:])")
+        }
+    }
+
+    /// Security review: striking a project only narrows the request, so it must not end as `access_changed`.
+    func testStrikingADeselectedProjectOfAGrowingSelectionStillWorks() async throws {
+        try await run { e in
+            let db = e.f.test.app.db
+            try await mandate(e)
+            for (id, excluded) in [(e.watcherGrant, [e.p2]), (e.brainGrant, [])] {
+                let grant = try unwrap(try await OAuthGrant.find(id, on: db))
+                var rule = SelectionRule(); rule.mode = SelectionRule.allExcept; rule.excludedProjectIDs = excluded
+                try await ProjectSelectionResolver(userID: grant.userID, db: db).store(rule, of: id)
+            }
+            let r = try await request(e, ["name": "Wächter (Mac)", "addProjectIDs": [e.p2.uuidString]])
+            let body = try XCTUnwrap(r.json, r.text)
+            let id = try XCTUnwrap(body["actionRequestID"] as? String, r.text)
+            let done = try await e.f.test.json(.POST, "/v1/action-requests/\(id)/confirm", ["dropProjectIDs": [e.p2.uuidString]], token: e.f.session)
+            XCTAssertEqual(done.body?["state"] as? String, "executed", "\(done.body ?? [:])")
+            let collected = try await poll(e, device: try XCTUnwrap(body["deviceCode"] as? String), client: try XCTUnwrap(body["clientID"] as? String))
+            XCTAssertEqual(collected.status, .ok, "\(collected.body ?? [:])")
+            let watcher = try unwrap(try await OAuthGrant.find(e.watcherGrant, on: db))
+            let reached = try await watcher.resolveProjects(on: db)
+            XCTAssertFalse(reached.contains(e.p2))
         }
     }
 

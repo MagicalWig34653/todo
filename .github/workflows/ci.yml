@@ -239,6 +239,54 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+  # Card BBD9F607: consent page, token and MCP on MariaDB in a real browser, with pictures; then the specs of the same pages.
+  connection-subprojects:
+    name: Connections with sub-projects (browser, MariaDB, pictures)
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    needs: backend-build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    # Google's pull-through mirror of Docker Hub (same digest): the runners' Docker Hub login failed for every pull (16.12.2026).
+    container: mirror.gcr.io/library/swift:6.2-noble
+    services:
+      mariadb:
+        image: mirror.gcr.io/library/mariadb:11.4
+        env:
+          MARIADB_ROOT_PASSWORD: local-e2e
+          MARIADB_DATABASE: todo
+          MARIADB_USER: todo
+          MARIADB_PASSWORD: local-e2e-password
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      # security.ubuntu.com answered 404 for packages its own index lists, so the apt steps below failed (16.12.2026).
+      - name: Fetch security updates from archive.ubuntu.com
+        run: sed -i 's|//security.ubuntu.com/|//archive.ubuntu.com/|g' /etc/apt/sources.list.d/ubuntu.sources
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: backend-build
+          path: ${{ runner.temp }}
+      - name: Unpack the built binaries
+        run: mkdir -p .build/debug && tar -xzf "$RUNNER_TEMP/backend-build.tar.gz" -C .build/debug
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      - name: Tools and PWA
+        run: |
+          apt-get update -qq && apt-get install -y -qq curl lsof
+          cd web && npm ci --no-audit --no-fund && npx playwright install --with-deps chromium && npm run build
+      - name: Run the flow on MariaDB
+        run: DB_HOST=mariadb DB_PORT=3306 DB_NAME=todo DB_USER=todo DB_PASSWORD=local-e2e-password E2E_SHOT_DIR="$RUNNER_TEMP/connection-shots" scripts/connection-subprojects-e2e.sh
+      - name: Specs of the same pages
+        run: E2E_NATIVE=.build/debug/App scripts/web-check.sh oauth-consent chatgpt-connect project-groups connections oauth-shared-projects
+      - name: Keep the pictures
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: review-pictures-connections
+          path: ${{ runner.temp }}/connection-shots
+          if-no-files-found: ignore
+          retention-days: 7
+
   # Deploy comparison by folders (card 95F4A4B2): the App built above, a real SFTP server and a GitHub stand-in, with pictures
   # beside the approved design (docs/skizzen/deploy-folders.html).
   deploy-folders:

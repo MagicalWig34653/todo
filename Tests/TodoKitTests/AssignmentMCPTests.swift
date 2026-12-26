@@ -122,9 +122,9 @@ final class AssignmentMCPTests: XCTestCase {
             _ = try await f.test.json(.PUT, "/v1/tasks/\(try hidden.requireID().uuidString)/assignee",
                 ["assigneeID": try f.user.requireID().uuidString], token: f.session)
             let people = try await call(f, "list_assignees", ["projectID": try f.other.requireID().uuidString], access)
-            XCTAssertEqual(people.text, "not_found")
+            XCTAssertEqual(people.text, notReleased)
             let set = try await call(f, "set_assignee", ["taskID": try hidden.requireID().uuidString, "assigneeID": NSNull()], access)
-            XCTAssertEqual(set.text, "not_found")
+            XCTAssertEqual(set.text, notReleased)
             let mine = try await call(f, "list_for_me", [:], access)
             XCTAssertEqual((mine.json?["tasks"] as? [[String: Any]])?.count, 0, mine.text)
         }

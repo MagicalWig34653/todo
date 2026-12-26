@@ -7,9 +7,14 @@
 	import {
 		diffIDs,
 		emptySelection,
+		excludedByGroups,
 		hasID,
+		isCovered,
+		isProjectOn,
 		selectionSummaryKey,
 		toggleID,
+		toggleProject,
+		toggleSubprojects,
 		type ProjectGroup,
 		type Selection,
 		type SelectionMode,
@@ -68,8 +73,11 @@
 		{ title: t('projectGroups.selection.own'), projects: matches.filter(personallyOwned) },
 		{ title: t('sidebar.shared'), projects: matches.filter((p) => !personallyOwned(p)) }
 	]);
-	const hint = $derived(selectionSummaryKey(selection));
 	const allExcept = $derived(selection.mode === 'all_except');
+	const hint = $derived(allExcept && selection.subtreeProjectIDs ? 'projectGroups.selection.allExceptTeamsHint' as const : selectionSummaryKey(selection));
+	// Card BBD9F607: connections know the tick "mit Unterprojekten", mandates (field absent) do not.
+	const groupOut = $derived(excludedByGroups(selection, groups));
+	const looseExclusions = $derived(selection.excludedProjectIDs.filter((id) => labels.has(id.toLowerCase())).filter((id) => selection.groupIDs.length > 0 || !isCovered(selection, projects, id, groupOut)));
 	const diff = $derived(before && effective ? diffIDs(before, effective) : null);
 
 	function setMode(mode: SelectionMode) {
@@ -160,14 +168,14 @@
 	{:else}
 		<p class={sub}>{t('projectGroups.selection.groups')}</p>
 		{@render groupList('groupIDs', 'group')}
-		{#if selection.excludedProjectIDs.length || selection.excludedGroupIDs.length}
+		{#if looseExclusions.length || selection.excludedGroupIDs.length}
 			<!-- Exclusions of a saved rule act in this mode too: they must be visible and removable. -->
 			<p class={sub}>{t('projectGroups.selection.excludedActive')}</p>
 			<ul class={box} data-testid="{testid}-active-exclusions">
 				{#each selection.excludedGroupIDs as id (id)}
 					<li><label class={row}><Checkbox checked onchange={() => flip('excludedGroupIDs', id)} data-testid="{testid}-excluded-group" /><span class="min-w-0 break-words">{groups.find((g) => hasID([g.id], id))?.name ?? id.slice(0, 8).toLowerCase()}</span></label></li>
 				{/each}
-				{#each selection.excludedProjectIDs as id (id)}
+				{#each looseExclusions as id (id)}
 					<li><label class={row}><Checkbox checked onchange={() => flip('excludedProjectIDs', id)} data-testid="{testid}-excluded-project" /><span class="min-w-0 break-words">{label(id)}</span></label></li>
 				{/each}
 			</ul>
@@ -184,14 +192,22 @@
 					<ul>
 						{#each section.projects as p (p.id)}
 							{@const nameID = `${componentID}-project-${p.id}`}
+							{@const on = isProjectOn(selection, projects, p.id, groupOut)}
+							{@const byParent = isCovered(selection, projects, p.id, groupOut)}
 							<li>
 								<label class={row}>
-									<Checkbox checked={hasID(selection.projectIDs, p.id)} disabled={!hasID(selection.projectIDs, p.id) && selection.projectIDs.length >= max} onchange={() => flip('projectIDs', p.id)} aria-labelledby={nameID} aria-describedby={`${nameID}-role`} data-testid={perID ? `${testid}-project-${p.id}` : `${testid}-project`} />
+									<Checkbox checked={on} disabled={byParent ? groupOut.has(p.id.toLowerCase()) : !on && selection.projectIDs.length >= max} onchange={() => (selection = toggleProject(selection, projects, p.id, groupOut))} aria-labelledby={nameID} aria-describedby={`${nameID}-role`} data-testid={perID ? `${testid}-project-${p.id}` : `${testid}-project`} />
 									<span class="flex min-w-0 flex-1 flex-wrap items-baseline justify-between gap-x-3">
 										<span id={nameID} class="min-w-0 break-words">{label(p.id)}</span>
 										<span id={`${nameID}-role`} class="text-muted-foreground text-xs">{personallyOwned(p) ? t('share.owner') : t(`sharing.role.${roleOf(p)}`)}</span>
 									</span>
 								</label>
+								{#if selection.subtreeProjectIDs && on && !byParent}
+									<label class={[row, 'text-muted-foreground pl-9']}>
+										<Checkbox checked={hasID(selection.subtreeProjectIDs, p.id)} onchange={() => (selection = toggleSubprojects(selection, projects, p.id))} aria-labelledby={`${nameID}-subs ${nameID}`} data-testid={perID ? `${testid}-subs-${p.id}` : `${testid}-subs`} />
+										<span id={`${nameID}-subs`}>{t('projectGroups.selection.withSubprojects')}</span>
+									</label>
+								{/if}
 							</li>
 						{/each}
 					</ul>
@@ -205,7 +221,7 @@
 	<div class="flex flex-wrap items-center justify-between gap-2">
 		<p class="text-muted-foreground text-xs" aria-live="polite" data-testid="{testid}-selected-count">{t('projectGroups.selection.picked', { count: selection.projectIDs.length, max })}</p>
 		{#if selection.projectIDs.length > 0 || selection.groupIDs.length > 0}
-			<Button size="xs" variant="ghost" type="button" onclick={() => (selection = { ...emptySelection(), mode: selection.mode })} data-testid="{testid}-clear">{t('projectGroups.selection.clear')}</Button>
+			<Button size="xs" variant="ghost" type="button" onclick={() => (selection = { ...emptySelection(), mode: selection.mode, ...(selection.subtreeProjectIDs ? { subtreeProjectIDs: [] } : {}) })} data-testid="{testid}-clear">{t('projectGroups.selection.clear')}</Button>
 		{/if}
 	</div>
 

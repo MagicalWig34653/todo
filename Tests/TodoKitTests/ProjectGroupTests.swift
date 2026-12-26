@@ -677,7 +677,7 @@ extension ProjectGroupTests {
                     tasks.addTask {
                         let d = try await f.rpc("tools/call", ["name": "decide_review", "arguments": ["taskID": task, "decision": "accept", "quote": "ok"]], access: brain)
                         let text = ((d.body?["result"] as? [String: Any])?["content"] as? [[String: Any]])?.first?["text"] as? String ?? "no result"
-                        let fine = text.contains("outside_brain_mandate") || text.contains("not_found") || (d.body?["result"] as? [String: Any])?["isError"] as? Bool != true
+                        let fine = text.contains("outside_brain_mandate") || text.contains("not_found") || text == notReleased || (d.body?["result"] as? [String: Any])?["isError"] as? Bool != true
                         return fine ? "ok" : text
                     }
                     tasks.addTask {

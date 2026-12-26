@@ -121,6 +121,12 @@ extension MCPController {
                 // of other connections and of mandates does not pick it up until the person chooses it.
                 current.explicitProjects.append(projectID)
                 try await current.save(on: tx)
+                // Card BBD9F607: a new project starts with its sub-projects ticked, as in the app, once the person knows the tick.
+                let resolver = ProjectSelectionResolver(userID: current.userID, db: tx, locking: true)
+                if var rule = try await resolver.rule(of: grantID), rule.subtreesDecided {
+                    rule.subtreeProjectIDs.append(projectID)
+                    try await resolver.store(rule, of: grantID)
+                }
                 try await AgentCreatedProject(projectID: projectID, grantID: grantID).save(on: tx)
                 let binding = try await repository.asyncMap { try await ProjectSyncService.bindNew(project, repository: $0, staleAfterDays: days, on: tx) }
                 return (project, binding)

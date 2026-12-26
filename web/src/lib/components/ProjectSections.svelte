@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { api, type Project } from '#lib/api.js';
+	import { api, type OAuthGrant, type Project } from '#lib/api.js';
+	import type { BrainMandate } from '#lib/brainMandate.js';
 	import { t } from '#lib/i18n/index.js';
 	import { attempt } from '#lib/notice.svelte.js';
 	import { buildTree, flatten, type DropPlan } from '#lib/projectTree.js';
@@ -49,7 +50,9 @@
 	let addGroups = $state<ProjectGroup[]>([]);
 	let addGroupIDs = $state<string[]>([]);
 	// Card 72C56880: own connections that get the new project; the last choice is remembered in this browser.
-	let addAccess = $state<AccessChoice[]>([]);
+	let addGrants = $state<OAuthGrant[]>([]);
+	let addMandates = $state<BrainMandate[]>([]);
+	const addAccess = $derived<AccessChoice[]>(accessChoices(addGrants, addMandates, workspace.projects, addParent || null));
 	let addAccessIDs = $state<string[]>([]);
 	const ACCESS_KEY = 'todo.newProjectAccess';
 	function rememberedAccess(): RememberedAccess | null {
@@ -89,14 +92,15 @@
 			(g) => (addGroups = g),
 			() => (addGroups = [])
 		);
-		addAccess = [];
+		addGrants = [];
 		addAccessIDs = [];
 		Promise.all([api.listOAuthGrants(), api.listBrainMandates()]).then(
 			([grants, mandates]) => {
-				addAccess = accessChoices(grants, mandates);
+				addMandates = mandates;
+				addGrants = grants;
 				addAccessIDs = checkedByDefault(addAccess, rememberedAccess());
 			},
-			() => (addAccess = [])
+			() => (addGrants = [])
 		);
 	}
 	async function createProject(e: Event) {
@@ -124,7 +128,7 @@
 		const { checked } = choice;
 		if (!checked.length) return;
 		const [grants, mandates, projects] = await Promise.all([api.listOAuthGrants(), api.listBrainMandates(), api.listProjects()]);
-		const plan = sharePlan(projectID, checked, grants, mandates, projects.map((p) => p.id));
+		const plan = sharePlan(projectID, checked, grants, mandates, projects.map((p) => p.id), projects);
 		for (const grantID of plan.connect) await api.addProjectConnection(projectID, grantID);
 		for (const m of plan.mandates) await api.putBrainMandateSelection(m.grantID, m.selection);
 	}

@@ -169,6 +169,7 @@ public func configureMigrations(_ app: Application) {
     app.migrations.add(BackfillLabelSync())
     app.migrations.add(CreateDotCalls())
     app.migrations.add(CreateUserAvatars())
+    app.migrations.add(AddSelectionSubtrees())
 }
 
 public func configureContent() {

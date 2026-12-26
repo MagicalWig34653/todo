@@ -226,7 +226,7 @@ final class DailyBriefTests: XCTestCase {
             XCTAssertFalse(brief.text.contains("Excluded"))
             let outside = try await call(f, ["projectID": try f.other.requireID().uuidString], t.access)
             XCTAssertTrue(outside.isError)
-            XCTAssertEqual(outside.text, "not_found")
+            XCTAssertEqual(outside.text, notReleased)
             // The scope tasks:read is required (no new scope), like get_command_center.
             let narrow = try await f.tokens(scope: "projects:read")
             let denied = try await call(f, [:], narrow.access)
