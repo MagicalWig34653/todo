@@ -306,3 +306,28 @@ test('the free count sits directly under "Jetzt", the four counted seats share o
 	}
 	await page.emulateMedia({ colorScheme: 'light' });
 });
+
+// Card 811C8548, after the test above (same report, instant seat included): every page counts the same seats.
+test('"Übersicht" and "Pipeline" count the same seats as "Jetzt", without the instant seat', async () => {
+	test.setTimeout(120_000);
+	const pictures = process.env.E2E_PICTURES;
+	for (const [width, height, device] of [[1280, 900, 'desktop'], [390, 844, 'phone']] as const) {
+		await page.setViewportSize({ width, height });
+		for (const [path, name, row, text] of [
+			['/', 'overview', page.getByTestId('widget-utilization'), 'Plätze belegt2 von 4'],
+			['/pipeline', 'pipeline', page.getByTestId('pipeline-view'), '2 von 4 Plätzen belegt']
+		] as const) {
+			await forgetPages(page);
+			await page.goto(path);
+			await expect.soft(row).toContainText(text, LIVE);
+			if (!pictures) continue;
+			for (const scheme of ['light', 'dark'] as const) {
+				await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
+				await row.getByText(/von \d+/).first().evaluate((el) => el.scrollIntoView({ block: 'center' }));
+				await waitForStableVisuals(page);
+				await page.screenshot({ path: `${pictures}/now-grid/count-${name}-${device}-${scheme}.png` });
+			}
+			await page.emulateMedia({ colorScheme: 'light' });
+		}
+	}
+});
