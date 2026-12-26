@@ -361,6 +361,9 @@ class RemovalTests(Case):
         self.assertFalse(self.system.users or self.system.mounts or self.system.units)
         self.assertRegex(shown, r"(\d+) von \1 angelegten Teilen sind weg")
         self.assertIn("Wird gelöscht", shown)
+        lines = [line for line in shown.splitlines() if line.startswith("  ")]
+        self.assertEqual(len(lines), len(set(lines)), "every entry can be told apart")
+        self.assertIn("  Arbeitslaufwerk", shown)
         self.assertEqual(len(self.server.state.removed), 1)
 
     def test_keeps_what_was_there_before(self):

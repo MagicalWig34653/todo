@@ -69,6 +69,9 @@ WHEN_TEXT = {"always": "immer", "night": "nachts (22 bis 6 Uhr)", "idle": "wenn 
              "night-idle": "nachts, wenn das Gerät frei ist"}
 
 
+KIND_TEXT = {"dir": "Ordner", "file": "Datei", "user": "Benutzer", "mount": "Arbeitslaufwerk", "service": "Dienst"}
+
+
 class NodeError(Exception):
     """A problem the person at the device has to know about; the text is shown to them."""
 
@@ -690,7 +693,7 @@ def remove(layout, system, ask, now=False, yes=False, wait=time.sleep):
     print("Wird gelöscht:")
     for kind, value in manifest.items:
         if kind != "parent":
-            print(f"  {value}")
+            print(f"  {KIND_TEXT[kind]:16}{value}")
     print("Bleibt: alles, was vorher schon da war, sowie Ergebnisse und Verlauf in Todolino.")
     if not yes and ask("Restlos entfernen? [j/N] ").strip().lower() not in ("j", "ja"):
         print("Nichts verändert.")
