@@ -67,6 +67,7 @@ public func routes(_ app: Application) throws {
     try app.register(collection: ProjectTransferController())
     try app.register(collection: LiveController())
     try app.register(collection: FeedController())
+    try app.register(collection: DecisionStackController())
     try app.register(collection: ActionRequestController())
     try app.register(collection: ConnectionController())
     try app.register(collection: ProjectGroupController())

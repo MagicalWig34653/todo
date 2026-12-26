@@ -1,5 +1,13 @@
 # Status
 
+## 26.12.2026: Entscheidungsstapel in Server und PWA (Karte `8D7100AF`, f-58d62e49; Branch `brain/decision-stack-8d7100af`, kein Deploy)
+
+- Server: `GET /v1/decision-stack` und MCP `get_decision_stack` (Handbuch 1.112.0); Vertrag `contracts/decision-stack.yaml`, auch für die iPhone-App.
+- PWA: ein Stapel in „Für dich“ (alles) und im Projekt-Überblick unter „Entscheiden“ (nur das Projekt); Regeln in `docs/ENTSCHEIDUNGEN.md` und `docs/GESTALTUNG.md` (`swipe-deck`).
+- Weggefallen: die alten Listen samt Sammelfreigabe in der Web-App (REST und MCP bleiben) – Frage an Lino.
+- Tests: `DecisionStackTests`, `web/tests/decisionStack.test.ts`, `web/e2e/decision-stack.spec.ts`.
+- Offen: Push/PR/CI (vom Mac), Vergleich mit dem Entwurf (auf der VM nicht lesbar), Vergleichsbilder des Katalogs im festen Image neu erzeugen, Bilder an die Karte.
+
 ## 24.12.2026: Board abnahmereif, Belege von main (Karte `9E99565E`, f-c71c2de7, PR #321; kein Deploy)
 
 - Abnahme f-c71c2de7: Kopfzeile bei „nur lesen“ nennt nichts Wartendes mehr; leeres Board bietet „Erste Aufgabe anlegen“.

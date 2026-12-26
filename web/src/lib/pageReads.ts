@@ -1,5 +1,5 @@
-import type { createApi, FeedItem, ForMe, Question, Review, Task } from './api.js';
-import { MAX_LIST_LIMIT, settleForMe } from './assignment.js';
+import type { createApi, FeedItem, ForMe, Task } from './api.js';
+import { settleForMe } from './assignment.js';
 import type { ForYouNeed, ForYouPage } from './forYou.js';
 import type { DeletionBundle } from './deletionBundles.js';
 
@@ -9,22 +9,16 @@ import type { DeletionBundle } from './deletionBundles.js';
  */
 type Api = ReturnType<typeof createApi>;
 
-/** "Für dich": the feed and what is mine first; open questions and reviews only if the feed shows such a card. */
-export async function readForYou(api: Pick<Api, 'forYou' | 'forMe' | 'listQuestions' | 'listReviews'>, fallback: { questions: Question[]; reviews: Review[] } = { questions: [], reviews: [] }) {
+/** "Für dich": the feed and what is mine. Questions, reviews and plans come from the decision stack itself. */
+export async function readForYou(api: Pick<Api, 'forYou' | 'forMe'>) {
 	const [page, { own, failure }] = await Promise.all([api.forYou({ limit: 30 }), settleForMe(api.forMe())]);
-	const needsKind = (kind: string) => page.needsYou.some((n) => n.kind === kind);
-	// Loaded before the cards are shown, so a decision somebody else has to take never flashes up.
-	const [questions, reviews] = await Promise.all([
-		needsKind('question') ? api.listQuestions({ state: 'open', limit: MAX_LIST_LIMIT }).catch(() => fallback.questions) : [],
-		needsKind('review') ? api.listReviews({ state: 'pending', limit: MAX_LIST_LIMIT }).catch(() => fallback.reviews) : []
-	]);
-	return { page, own, failure, questions, reviews };
+	return { page, own, failure };
 }
 
 /** What "Für dich" keeps of its last visit. */
 export type ForYouShown = {
-	needs: ForYouNeed[]; needsTotal: number; confirmations: NonNullable<ForYouPage['confirmations']>; bundles: DeletionBundle[];
-	accessRequests: NonNullable<ForYouPage['accessRequests']>; posts: ForYouPage['posts']; next: string | null; mine: ForMe | null; questions: Question[]; reviews: Review[];
+	needs: ForYouNeed[]; confirmations: NonNullable<ForYouPage['confirmations']>; bundles: DeletionBundle[];
+	accessRequests: NonNullable<ForYouPage['accessRequests']>; posts: ForYouPage['posts']; next: string | null; mine: ForMe | null;
 };
 
 export const readDashboardCenter = (api: Pick<Api, 'commandCenter'>) =>

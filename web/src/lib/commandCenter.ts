@@ -6,7 +6,7 @@ import { waitingOf } from './waitingDeploys.js';
 export const LANE_ORDER: LaneKey[] = ['running', 'question', 'review', 'ready', 'blocked', 'done'];
 
 export type OverviewView = 'kanban' | 'list';
-export type OverviewSection = 'board' | 'questions' | 'reviews' | 'updates';
+export type OverviewSection = 'board' | 'decide' | 'updates';
 
 export const VIEW_KEY = 'todo.commandCenterView';
 export function loadView(): OverviewView {

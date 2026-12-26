@@ -28,11 +28,16 @@ enum ReviewBrain {
     /// IDs of the reviews (of the given tasks) that carry a comment of a mandated connection. Every connection with an active
     /// mandate counts for the projects of its own mandate only (ADR 0032 addendum).
     static func reviewIDs(taskIDs: [UUID], userID: UUID, on db: any Database) async throws -> Set<UUID> {
-        guard !taskIDs.isEmpty else { return [] }
+        Set(try await recommendations(taskIDs: taskIDs, userID: userID, on: db).keys)
+    }
+
+    /// The same reviews with the text of the newest such comment, which is the recommendation the person reads.
+    static func recommendations(taskIDs: [UUID], userID: UUID, on db: any Database) async throws -> [UUID: String] {
+        guard !taskIDs.isEmpty else { return [:] }
         let mandates = try await BrainMandate.query(on: db).filter(\.$userID == userID).filter(\.$revokedAt == .null).all()
-        guard !mandates.isEmpty else { return [] }
+        guard !mandates.isEmpty else { return [:] }
         let tasks = try await TodoTask.query(on: db).filter(\.$id ~~ taskIDs).all()
-        var result = Set<UUID>()
+        var result: [UUID: (at: Date, text: String)] = [:]
         var resolver = ProjectSelectionResolver(userID: userID, db: db)
         for mandate in mandates {
             guard let grant = try await OAuthGrant.find(mandate.grantID, on: db), !grant.revoked, grant.userID == userID else { continue }
@@ -52,9 +57,12 @@ enum ReviewBrain {
             guard !reviewIDs.isEmpty else { continue }
             let own = Set(try await TaskReview.query(on: db).filter(\.$id ~~ Array(reviewIDs)).filter(\.$requestedByType == .integration)
                 .filter(\.$requestedByID ~~ ([mandate.grantID] + (grant.predecessors ?? []))).all().compactMap(\.id))
-            result.formUnion(reviewIDs.subtracting(own))
+            for comment in candidates {
+                guard let reviewID = comment.reviewID, !own.contains(reviewID), let at = comment.createdAt else { continue }
+                if result[reviewID].map({ $0.at < at }) ?? true { result[reviewID] = (at, comment.body) }
+            }
         }
-        return result
+        return result.mapValues(\.text)
     }
 }
 

@@ -2,12 +2,12 @@
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
 	import WaitingDeploys from './deploy/WaitingDeploys.svelte';
 	import { descendantsOf } from '#lib/waitingDeploys.js';
-	import { MAX_LIST_LIMIT } from '#lib/assignment.js';
 	import Timestamp from './Timestamp.svelte';
 	import { onMount, untrack } from 'svelte';
 	import { innerWidth } from 'svelte/reactivity/window';
 	import { rememberView, seenView, viewStamp } from '#lib/viewCache.js';
-	import { api, ApiError, type CommandCard, type CommandCenter, type UpdateItem, type CommandCenterParams, type LaneKey, type Question, type Review } from '#lib/api.js';
+	import DecisionStack from './decisions/DecisionStack.svelte';
+	import { api, ApiError, type CommandCard, type CommandCenter, type UpdateItem, type CommandCenterParams, type LaneKey } from '#lib/api.js';
 	import { auth } from '#lib/auth.svelte.js';
 	import { directory } from '#lib/assignees.svelte.js';
 	import { OverviewData } from '#lib/overviewData.svelte.js';
@@ -38,12 +38,8 @@
 	import AgentBriefPanel from './overview/AgentBriefPanel.svelte';
 	import OverviewCard from './overview/OverviewCard.svelte';
 	import OverviewFilterBar from './overview/OverviewFilterBar.svelte';
-	import QuestionAnswer from './overview/QuestionAnswer.svelte';
-	import SettleSlot from './SettleSlot.svelte';
-	import { settle, settleKey } from '#lib/settle.svelte.js';
 	import SyncChip from './overview/SyncChip.svelte';
 	import RepositoryLine from './overview/RepositoryLine.svelte';
-	import ReviewList from './overview/ReviewList.svelte';
 	import RefreshCw from '@lucide/svelte/icons/refresh-cw';
 	import Gauge from '@lucide/svelte/icons/gauge';
 	import SearchX from '@lucide/svelte/icons/search-x';
@@ -68,20 +64,14 @@
 	const cacheKey = (v: string, lane: string, kind: string, qf: boolean, srt: string, lim: number) => [projectID, v, lane, kind, qf, srt, lim].join('|');
 	// Last answers, kept across visits (`viewCache`): leaving /overview and coming back paints them at once.
 	const boardKey = () => `overview:${cacheKey(loadView(), '', '', false, 'attention', first())}`;
-	const listKey = (part: 'questions' | 'reviews' | 'updates') => `overview:${projectID}:${part}`;
+	const listKey = (part: 'updates') => `overview:${projectID}:${part}`;
 	const seed = {
 		cc: seenView<CommandCenter>(boardKey()),
-		questions: seenView<Question[]>(listKey('questions')),
-		reviews: seenView<Review[]>(listKey('reviews')),
 		moreUpdates: seenView<UpdateItem[]>(listKey('updates'))
 	};
 	let cc = $state<CommandCenter | null>(seed.cc ?? null);
-	let questions = $state<Question[]>(seed.questions ?? []);
-	let reviews = $state<Review[]>(seed.reviews ?? []);
 	let loaded = $state(!!seed.cc);
-	/** The lists of the question and review tabs are only trusted once they were fetched (no "nothing here" flash while loading). */
-	let questionsLoaded = $state(!!seed.questions);
-	let reviewsLoaded = $state(!!seed.reviews);
+	let waitingCount = $state(0);
 	/** The updates tab shows a longer feed than the board's 10 entries; it is fetched on its own (no lanes, small answer). */
 	let moreUpdates = $state<UpdateItem[] | null>(seed.moreUpdates ?? null);
 	let refreshing = $state(false);
@@ -106,20 +96,8 @@
 	);
 	const items = $derived(cc?.items ?? []);
 	const updates = $derived(sortUpdates(moreUpdates ?? cc?.updates ?? []));
-	/**
-	 * An answered question or decided review leaves the list at once (settle) but the server counts only change with the next
-	 * reload: the counters subtract those entries meanwhile, so list and numbers agree (card 82DC34E0).
-	 */
-	const doneQuestions = $derived(questions.filter((q) => settle.gone([settleKey.question(q.id)])).length);
-	const doneReviews = $derived(reviews.filter((r) => settle.gone([settleKey.review(r.taskID)])).length);
 	const boardEmpty = $derived(lanes.every((l) => l.cards.length === 0) && updates.length === 0);
-	const summary = $derived(
-		cc?.summary && {
-			...cc.summary,
-			openQuestions: Math.max(0, cc.summary.openQuestions - doneQuestions),
-			pendingReviews: Math.max(0, cc.summary.pendingReviews - doneReviews)
-		}
-	);
+	const summary = $derived(cc?.summary);
 	const syncEntries = $derived(cc?.projects ?? []);
 	/** The entry of the project itself (the response may also list its sub-projects). */
 	const ownSync = $derived(syncEntries.find((e) => e.projectID === projectID));
@@ -181,8 +159,6 @@
 		return base;
 	}
 
-	let seqQuestions = 0;
-	let seqReviews = 0;
 
 	/** Board data and counters. The prefs refresh (derived modes) runs beside it, not before it. */
 	async function fetchCC() {
@@ -204,32 +180,14 @@
 		if (!sameList(moreUpdates ?? [], center.updates)) moreUpdates = center.updates;
 		rememberView(listKey('updates'), center.updates, stamp);
 	}
-	async function fetchQuestions() {
-		const my = ++seqQuestions;
-		const stamp = viewStamp();
-		const qs = await api.listQuestions({ projectID, includeSubprojects: true, state: 'open', limit: MAX_LIST_LIMIT });
-		if (my !== seqQuestions) return;
-		if (!sameList(questions, qs)) questions = qs;
-		questionsLoaded = true;
-		rememberView(listKey('questions'), qs, stamp);
-	}
-	async function fetchReviews() {
-		const my = ++seqReviews;
-		const stamp = viewStamp();
-		const rs = await api.listReviews({ projectID, state: 'pending', limit: MAX_LIST_LIMIT });
-		if (my !== seqReviews) return;
-		if (!sameList(reviews, rs)) reviews = rs;
-		reviewsLoaded = true;
-		rememberView(listKey('reviews'), rs, stamp);
+	/** The number on the tab: what waits for this person here, the same as in the stack. */
+	async function fetchWaiting() {
+		const page = await api.decisionStack(projectID);
+		waitingCount = page.total;
 	}
 	/** Everything the open tab shows, in parallel. */
 	function fetchAll() {
-		return Promise.all([fetchCC(), section === 'questions' ? fetchQuestions() : undefined, section === 'reviews' ? fetchReviews() : undefined, section === 'updates' ? fetchUpdates() : undefined]);
-	}
-	/** Hover/focus on a tab: the list is fetched before the click (errors surface only when the tab is really opened). */
-	function prefetch(id: OverviewSection) {
-		if (id === 'questions' && !questionsLoaded) void fetchQuestions().catch(() => undefined);
-		if (id === 'reviews' && !reviewsLoaded) void fetchReviews().catch(() => undefined);
+		return Promise.all([fetchCC(), section === 'decide' ? undefined : fetchWaiting().catch(() => undefined), section === 'updates' ? fetchUpdates() : undefined]);
 	}
 
 	/** Visible reload (manual refresh): errors become a notice. */
@@ -284,11 +242,7 @@
 	});
 	$effect(() => {
 		void projectID;
-		if (section === 'questions') void attempt(fetchQuestions);
-	});
-	$effect(() => {
-		void projectID;
-		if (section === 'reviews') void attempt(fetchReviews);
+		untrack(() => void fetchWaiting().catch(() => undefined));
 	});
 	$effect(() => {
 		void projectID;
@@ -334,15 +288,11 @@
 
 	const sections: { id: OverviewSection; key: MessageKey }[] = [
 		{ id: 'board', key: 'cc.section.board' },
-		{ id: 'questions', key: 'cc.section.questions' },
-		{ id: 'reviews', key: 'cc.section.reviews' },
+		{ id: 'decide', key: 'cc.section.decide' },
 		{ id: 'updates', key: 'cc.section.updates' }
 	];
-	/**
-	 * The tab counters are the only place with these numbers (card 7A066404): the server counts every open question and pending review of the
-	 * scope, so the lists below are not narrowed by the view mode either (card 8250F06C).
-	 */
-	const countOf = (id: OverviewSection) => (id === 'questions' ? summary?.openQuestions : id === 'reviews' ? summary?.pendingReviews : undefined);
+	/** The tab counter is the only place with this number (card 7A066404). */
+	const countOf = (id: OverviewSection) => (id === 'decide' ? waitingCount : undefined);
 	/** Same breakpoint as `sm:`. */
 	const wide = $derived((innerWidth.current ?? 1280) >= 640);
 	const who = (name: string | null | undefined) => name || t('cc.update.anonymous');
@@ -418,7 +368,6 @@
 				options={sections.map((s) => ({ value: s.id, label: t(s.key), name: countOf(s.id) ? `${t(s.key)} ${countOf(s.id)}` : undefined, testid: `cc-section-${s.id}` }))}
 				tabs={{ idPrefix: 'cc-tab', controls: 'cc-panel' }}
 				onchange={(id) => (section = id)}
-				onpeek={prefetch}
 			>
 				{#snippet extra(id)}
 					{#if countOf(id)}<span class="text-muted-foreground in-aria-selected:text-text-2 ml-1.5 font-mono text-xs font-normal" data-tabular data-testid="cc-count-{id}">{countOf(id)}</span>{/if}
@@ -462,7 +411,7 @@
 	{/if}
 
 	<div id="cc-panel" role="tabpanel" aria-labelledby="cc-tab-{section}" class="flex flex-col gap-4">
-	{#if !loaded && section !== 'questions' && section !== 'reviews'}
+	{#if !loaded && section !== 'decide'}
 		{@render skeleton(true)}
 	{:else if section === 'board'}
 		<OverviewFilterBar {projectID} {filter} {data} cards={filterCards} count={hitCount} {waiting} {incomplete} onchange={setFilter} onretry={retryData} />
@@ -530,37 +479,11 @@
 				{/if}
 			{/if}
 		{/if}
-	{:else if section === 'questions' && !questionsLoaded}
-		{@render skeleton(false)}
-	{:else if section === 'reviews' && !reviewsLoaded}
-		{@render skeleton(false)}
-	{:else if section === 'questions'}
-		{#if questions.length === 0}
-			<EmptyState title={t('cc.question.empty')} icon={Gauge}><p>{t('cc.question.emptyHint')}</p></EmptyState>
-		{/if}
-		<ul class="flex max-w-3xl flex-col gap-3" data-testid="cc-questions">
-			{#each questions as q (q.id)}
-				<SettleSlot as="li" keys={[settleKey.question(q.id)]}>
-					<QuestionAnswer
-						createdAt={q.createdAt}
-						answeredAt={q.answeredAt}
-						id={q.id}
-						prompt={q.prompt}
-						options={q.options}
-						blocking={q.blocking}
-						askedBy={q.askedByLabel ?? q.askedByName}
-						context={t('cc.question.in', { task: q.taskTitle ?? '', project: q.projectName ?? '' })}
-						onopen={() => openTask(q.taskID, q.taskTitle ?? '')}
-						projectID={q.projectID}
-						assigneeID={q.assigneeID}
-						assigneeName={q.assigneeName}
-						onanswered={refresh}
-					/>
-				</SettleSlot>
-			{/each}
-		</ul>
-	{:else if section === 'reviews'}
-		<ReviewList reviews={reviews} onopen={openTask} onrefresh={refresh} />
+	{:else if section === 'decide'}
+		<!-- The decision stack of this project (card 8D7100AF); it replaces the lists of questions and reviews. -->
+		<div class="max-w-[720px]">
+			{#key projectID}<DecisionStack {projectID} onchanged={refresh} oncount={(n) => (waitingCount = n)} />{/key}
+		</div>
 	{:else if section === 'updates'}
 		{#if updates.length === 0}
 			<EmptyState title={t('cc.updates.empty')} icon={Gauge}><p>{t('cc.updates.emptyHint')}</p></EmptyState>

@@ -1,5 +1,9 @@
 # Arbeitsplan
 
+## Checkpoint 26.12.2026 – Entscheidungsstapel (`8D7100AF`, f-58d62e49)
+
+Server, MCP und PWA auf `brain/decision-stack-8d7100af`; Stand und Offenes in [STATUS](STATUS.md). Nächste Schritte: `brain/for-you-newest-first-229a5a87` mitnehmen, Branch vom Mac pushen (Vertrag zuerst für die iPhone-App), PR, CI, Bilder an die Karte. Danach iPad und Mac. Kein Deploy.
+
 ## Checkpoint 23.12.2026 – Deploy-Vergleich mit Schieber (`767067B2`, f-1ba1c138)
 
 Stand in [STATUS](STATUS.md), Entscheidungen in [ENTSCHEIDUNGEN](ENTSCHEIDUNGEN.md). Nächster Schritt: PR bei grüner CI mergen, Bilder an der Karte ansehen lassen. Kein Deploy.

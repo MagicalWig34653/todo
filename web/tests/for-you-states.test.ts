@@ -16,18 +16,25 @@ describe('For you: states and wording (card 5ED46CE1)', () => {
 	});
 });
 
-describe('For you: one way to decide a review (card 5ED46CE1)', () => {
+describe('For you: the decision stack replaces the lists (card 8D7100AF)', () => {
 	const read = (file: string) => readFileSync(new URL(`../src/lib/components/${file}`, import.meta.url), 'utf8');
 
-	it('uses the same decision controls in the team list and in "only mine"', () => {
-		expect(view).toContain('<ReviewActions');
-		expect(read('overview/ReviewDecision.svelte')).toContain('<ReviewActions');
-		expect(view).not.toContain('need-lock-hint');
+	it('shows the same stack in "Für dich" and in the overview of a project, there only for that project', () => {
+		expect(view).toContain('<DecisionStack {extras}');
+		expect(read('CommandCenter.svelte')).toContain('<DecisionStack {projectID}');
 	});
 
-	it('stripes a review that has something to look at and says so', () => {
-		expect(view).toContain('hatched={hasSomethingToSee(');
-		expect(view).toContain("t('forYou.review.lookAt'");
+	it('lists no question, review or plan a second time', () => {
+		expect(view).toContain("n.kind !== 'question' && n.kind !== 'review' && n.kind !== 'plan'");
+		for (const block of ['<ReviewActions', '<QuestionAnswer', '<ReviewDecision']) expect(view).not.toContain(block);
+		for (const block of ['<QuestionAnswer', '<ReviewList']) expect(read('CommandCenter.svelte')).not.toContain(block);
+	});
+
+	it('keeps "Später" and "Rückgängig" in the view and asks the server nothing for them', () => {
+		const stack = read('decisions/DecisionStack.svelte');
+		const postpone = stack.slice(stack.indexOf('function postpone'), stack.indexOf('function decide'));
+		expect(postpone).not.toContain('api.');
+		expect(stack).not.toMatch(/localStorage|sessionStorage/);
 	});
 
 	it('names a failed first load once', () => {

@@ -151,6 +151,9 @@ extension MCPController {
         Tool(name: "list_pending_reviews", scope: "tasks:read",
              description: "List pending review requests (pass projectID = current project; the answer is {currentProject, hint?, items}, other projects only with scope=account and foreignProject=true): task, project, summary, who requested, optional named reviewer. Includes reviews of local runner jobs.",
              properties: ["projectID": currentProjectID, "scope": accountScope]),
+        Tool(name: "get_decision_stack", scope: "tasks:read",
+             description: "What waits for the person of this connection, the same items as the decision stack in the app: open questions, pending reviews and plans waiting for approval, newest first. Each item has the question or summary, a recommendation when there is one, options or variants, pictures (previewURL), waitingAgents and tapOnly (upload, deletion, cost or plan approval may be at stake). Only what the person may decide with their role. Answer with answer_question, decide_review or decide_plan (brain mandate and quote). Confirmation requests (delete, connect, deploy) are decided by the person in the app only and are not listed.",
+             properties: ["projectID": currentProjectID, "scope": accountScope]),
         Tool(name: "decide_review", scope: "tasks:write",
              description: "Accept or request changes on a pending review on behalf of the user steering you. accept marks the task done; request_changes returns it to in_progress with your note. Needs the person's brain mandate for this connection and project (brain_mandate_required / outside_brain_mandate) and a quote of their words (quote_required). Refused for reviews requested by this same connection (cannot_decide_own_review). For a review with variants, accept also needs the chosen variantID (the person's choice, quoted).",
              properties: ["taskID": taskIDField,
@@ -352,6 +355,12 @@ extension MCPController {
             let context = try await MCPProjectContext.resolve(projectID: optionalUUID(a, "projectID"), scope: optionalString(a, "scope"),
                 user: user, db: db, allowed: Set(grant.effectiveProjects))
             return context.wrap(items: context.markRows(try .encoded(try await service.reviews(projectID: context.filterProjectID, state: "pending"))))
+        case "get_decision_stack":
+            let allowed = Set(grant.effectiveProjects)
+            let context = try await MCPProjectContext.resolve(projectID: optionalUUID(a, "projectID"), scope: optionalString(a, "scope"),
+                user: user, db: db, allowed: allowed)
+            let stack = try await DecisionStackService(user: user, db: db, allowedProjects: allowed).stack(projectID: context.filterProjectID)
+            return context.decorate(.object(["total": .number(Double(stack.total)), "items": context.markRows(try .encoded(stack.items))]))
         case "decide_review":
             return try .encoded(try await service.decideReview(uuid(a["taskID"]), decision: requiredString(a, "decision"),
                 note: optionalString(a, "note"), variantID: optionalString(a, "variantID"), quote: optionalString(a, "quote"), actor: actor))

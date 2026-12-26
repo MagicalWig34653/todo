@@ -1,0 +1,383 @@
+<script lang="ts">
+	import { onDestroy, onMount, tick, untrack, type Snippet } from 'svelte';
+	import { api, createApi } from '#lib/api.js';
+	import { cardDetail } from '#lib/cardDetail.svelte.js';
+	import { cardOfNeed, cardTabOfNeed, type CardRef } from '#lib/cardRef.js';
+	import { DecisionHolds, HOLD_MS, keyAction, orderStack, yesNo, type DecisionItem, type DecisionStackPage, type StackRef } from '#lib/decisionStack.js';
+	import type { ForYouImage } from '#lib/forYou.js';
+	import { t } from '#lib/i18n/index.js';
+	import { startLiveRefresh, sameList } from '#lib/liveRefresh.js';
+	import { attempt, attemptAnswer, notice } from '#lib/notice.svelte.js';
+	import { rememberView, seenView, viewStamp } from '#lib/viewCache.js';
+	import { workspace } from '#lib/workspace.svelte.js';
+	import { Button } from '#lib/components/ui/button/index.js';
+	import { Card } from '#lib/components/ui/card/index.js';
+	import { Dialog } from '#lib/components/ui/dialog/index.js';
+	import { EmptyState } from '#lib/components/ui/empty-state/index.js';
+	import { SwipeDeck } from '#lib/components/ui/swipe-deck/index.js';
+	import { Toast } from '#lib/components/ui/toast/index.js';
+	import LoadFailed from '../app/LoadFailed.svelte';
+	import DecisionCard, { type ReplyMode } from './DecisionCard.svelte';
+	import Undo2 from '@lucide/svelte/icons/undo-2';
+
+	/**
+	 * The decision stack (card 8D7100AF): one card at a time, newest on top. "Für dich" shows it for everything, the
+	 * overview of a project for that project. `extras` are requests with controls of their own (deletion, connection,
+	 * access): they take their place in the same pile and are only ever decided by tapping their own buttons.
+	 */
+	interface Props {
+		projectID?: string;
+		extras?: StackRef[];
+		extra?: Snippet<[string]>;
+		/** Something was decided or handed over: counters and the rest of the page reload. */
+		onchanged?: () => void | Promise<unknown>;
+		/** Once loaded: how many wait, and whether the stack has anything to show (also a step to take back). */
+		oncount?: (waiting: number, shows: boolean) => void;
+		/** Say that nothing waits; off where the page has its own word for an empty state. */
+		showEmpty?: boolean;
+	}
+	let { projectID, extras = [], extra, onchanged, oncount, showEmpty = true }: Props = $props();
+
+	const cacheKey = untrack(() => `stack:${projectID ?? 'all'}`);
+	const seen = seenView<DecisionStackPage>(cacheKey);
+	let items = $state<DecisionItem[]>(seen?.items ?? []);
+	let total = $state(seen?.total ?? 0);
+	let loaded = $state(!!seen);
+	let failed = $state(false);
+
+	/** All of this lives in the running view only: "Später" and "Rückgängig" tell the server nothing. */
+	let later = $state<string[]>([]);
+	let front = $state<string | null>(null);
+	let held = $state<string[]>([]);
+	/** Outcomes the person has read and moved past. */
+	let dismissed = $state<string[]>([]);
+	type Step = { kind: 'later' | 'held' | 'sent'; id: string; item?: DecisionItem };
+	let history = $state<Step[]>([]);
+	/** The card in front once the person works on it: a newer one must not slide under a finger or a half written answer. */
+	let pinned = $state<string | null>(null);
+	let drafts = $state<Record<string, string>>({});
+	let modes = $state<Record<string, ReplyMode | null>>({});
+	let toast = $state<{ text: string; key: number; undo: boolean } | null>(null);
+	let sending = $state(false);
+	let announce = $state('');
+	let root = $state<HTMLElement>();
+	let zoom = $state<ForYouImage | null>(null);
+	let zoomOpen = $state(false);
+	const holds = new DecisionHolds();
+
+	async function load() {
+		const stamp = viewStamp();
+		const page = await api.decisionStack(projectID);
+		rememberView(cacheKey, page, stamp);
+		if (!sameList(items, page.items)) items = page.items;
+		total = page.total;
+		loaded = true;
+	}
+	async function firstLoad() {
+		failed = false;
+		failed = !(await attempt(load));
+		if (failed && !loaded) notice.clear();
+	}
+	onMount(() => void firstLoad());
+	onMount(() => startLiveRefresh(() => load()));
+	async function reload() {
+		await load().catch(() => undefined);
+		await onchanged?.();
+		void workspace.refreshLive().catch(() => undefined);
+	}
+
+	const byID = $derived(new Map(items.map((i) => [i.id, i])));
+	const open = $derived<StackRef[]>([...items, ...extras].filter((e) => !held.includes(e.id) && !dismissed.includes(e.id)));
+	const order = $derived(orderStack(open, later, front));
+	const current = $derived(pinned && order.includes(pinned) ? pinned : (order[0] ?? null));
+	const newer = $derived(current ? order.indexOf(current) : 0);
+	const item = $derived(current ? byID.get(current) : undefined);
+	const settled = $derived(extras.filter((e) => e.done).map((e) => e.id));
+	/** Entries the server holds beyond the ones it sent. */
+	const beyond = $derived(Math.max(0, total - items.length));
+	const count = $derived(order.filter((id) => !settled.includes(id)).length + beyond);
+	$effect(() => {
+		if (!loaded) return;
+		const n = count;
+		const shows = order.length > 0 || history.length > 0;
+		untrack(() => oncount?.(n, shows));
+	});
+	$effect(() => {
+		const i = item;
+		const n = count;
+		if (i) announce = t('stack.announce', { count: n, title: i.title.slice(0, 200) });
+	});
+
+	/** After an action the next card comes up, with the focus if it was in the stack. */
+	async function next(hadFocus: boolean) {
+		pinned = null;
+		if (!hadFocus) return;
+		await tick();
+		root?.querySelector<HTMLElement>('[data-testid="decision-title"], [data-testid="stack-extra"]')?.focus({ preventScroll: true });
+	}
+	const focused = () => !!root && root.contains(document.activeElement);
+
+	function say(text: string, undo: boolean) {
+		toast = { text, undo, key: Date.now() };
+	}
+
+	function postpone() {
+		if (!current) return;
+		const id = current;
+		const hadFocus = focused();
+		later = [...later.filter((x) => x !== id), id];
+		if (front === id) front = null;
+		history = [...history, { kind: 'later', id }];
+		say(t('stack.postponed'), true);
+		void next(hadFocus);
+	}
+
+	/** A decision waits `HOLD_MS` before it reaches the server; until then "Rückgängig" just drops it. */
+	function decide(target: DecisionItem, label: string, send: (client: typeof api) => Promise<unknown>) {
+		const id = target.id;
+		const hadFocus = focused();
+		held = [...held, id];
+		if (front === id) front = null;
+		history = [...history.filter((s) => s.id !== id), { kind: 'held', id, item: target }];
+		say(t('stack.held', { action: label }), true);
+		holds.hold(id, async (leaving) => {
+			// On the way out of the page the request must outlive it.
+			const client = leaving ? createApi((input, init) => fetch(input, { ...init, keepalive: true })) : api;
+			const run = () => send(client);
+			const ok = target.kind === 'question' ? await attemptAnswer(target.title, label, run) : await attempt(run);
+			if (ok) {
+				// Gone at once; a reload that fails must not bring it back.
+				items = items.filter((x) => x.id !== id);
+				total = Math.max(0, total - 1);
+				delete drafts[id];
+				delete modes[id];
+				// Only the decision about a review can be taken back afterwards (ADR 0027).
+				history = history.flatMap((s) => (s.id !== id ? [s] : target.kind === 'review' ? [{ ...s, kind: 'sent' as const }] : []));
+			} else {
+				history = history.filter((s) => s.id !== id);
+				front = id;
+				pinned = null;
+			}
+			held = held.filter((x) => x !== id);
+			await reload();
+		}, HOLD_MS);
+		void next(hadFocus);
+	}
+
+	async function undo() {
+		const step = history.at(-1);
+		if (!step) return;
+		history = history.slice(0, -1);
+		const id = step.id;
+		if (step.kind === 'later') later = later.filter((x) => x !== id);
+		else if (step.kind === 'held') {
+			holds.undo(id);
+			held = held.filter((x) => x !== id);
+		} else if (step.item) {
+			const taskID = step.item.taskID;
+			if (!(await attempt(() => api.undoReviewDecision(taskID)))) return;
+			await reload();
+		}
+		front = id;
+		pinned = null;
+		say(t('stack.undone'), false);
+	}
+
+	const answer = (i: DecisionItem, value: string, own = false) =>
+		decide(i, value, (client) => client.answerQuestion(i.questionID!, value, own && i.options.length > 0));
+	function yes() {
+		if (!item) return;
+		const pair = yesNo(item);
+		if (item.kind === 'review' && !(item.variants?.length) && !drafts[item.id]?.trim()) {
+			const taskID = item.taskID;
+			decide(item, t('cc.review.accept'), (client) => client.decideReview(taskID, 'accept'));
+		} else if (pair && item.kind === 'question') answer(item, pair.yes);
+	}
+	function no() {
+		if (!item) return;
+		const pair = yesNo(item);
+		if (!pair) return;
+		if (item.kind === 'question') answer(item, pair.no);
+		else void openField(item, 'changes');
+	}
+	async function openField(i: DecisionItem, mode: ReplyMode | null) {
+		modes[i.id] = mode;
+		pinned = i.id;
+		if (!mode) return;
+		await tick();
+		root?.querySelector<HTMLElement>('[data-testid="decision-field"]')?.focus();
+	}
+	function variant(id: string) {
+		if (!item || drafts[item.id]?.trim()) return;
+		const taskID = item.taskID;
+		const label = item.variants?.find((v) => v.id === id)?.label ?? id;
+		decide(item, label, (client) => client.decideReview(taskID, 'accept', undefined, id));
+	}
+	function approve() {
+		if (!item || item.kind !== 'plan' || drafts[item.id]?.trim()) return;
+		const { taskID, planVersion } = item;
+		decide(item, t('stack.approvePlan'), (client) => client.decidePlan(taskID, { decision: 'approve', version: planVersion! }));
+	}
+	/** "Antworten": an own answer to a question, a comment or a change request on the card of this very entry. */
+	async function write() {
+		const i = item;
+		if (!i || sending) return;
+		const text = (drafts[i.id] ?? '').trim();
+		const mode = modes[i.id] ?? (i.kind === 'question' ? 'answer' : null);
+		if (!text || !mode) return;
+		if (mode === 'answer') answer(i, text, true);
+		else if (mode === 'changes') {
+			const { taskID, planVersion } = i;
+			decide(i, t('cc.review.changes'), (client) =>
+				i.kind === 'plan' ? client.decidePlan(taskID, { decision: 'request_changes', version: planVersion!, comment: text }) : client.decideReview(taskID, 'request_changes', text));
+		} else {
+			sending = true;
+			const ok = await attempt(() => api.createComment(i.taskID, text, i.reviewID ? { reviewID: i.reviewID } : undefined));
+			sending = false;
+			if (!ok) return;
+			drafts[i.id] = '';
+			modes[i.id] = null;
+			say(t('stack.commented'), false);
+		}
+	}
+
+	function swipe(action: 'yes' | 'no' | 'later') {
+		if (action === 'later') postpone();
+		else if (action === 'yes') yes();
+		else no();
+	}
+
+	const cards = $derived<CardRef[]>(
+		order.flatMap((id) => {
+			const i = byID.get(id);
+			return i ? [ref(i)] : [];
+		})
+	);
+	const ref = (i: DecisionItem): CardRef => cardOfNeed(i);
+
+	function onkeydown(e: KeyboardEvent) {
+		if (e.defaultPrevented || e.repeat || cardDetail.ref || document.querySelector('[role="dialog"]')) return;
+		const target = e.target as HTMLElement | null;
+		// In a text field every key, Cmd+Z included, belongs to the text.
+		if (target?.closest('input, textarea, select, [contenteditable="true"]')) return;
+		const inside = !!target && !!root?.contains(target);
+		const action = keyAction(e, inside);
+		if (!action) return;
+		if (action === 'undo') {
+			if (!history.length) return;
+			e.preventDefault();
+			void undo();
+			return;
+		}
+		if (!inside && target !== document.body) return;
+		if (action === 'later') {
+			if (!current) return;
+			e.preventDefault();
+			postpone();
+			return;
+		}
+		// Upload, deletion and cost take a deliberate tap: no key decides them.
+		if (!item || (item.tapOnly && action !== 'reply')) return;
+		e.preventDefault();
+		if (action === 'yes') yes();
+		else if (action === 'no') no();
+		else if (action === 'reply') void openField(item, item.kind === 'question' ? 'answer' : 'comment');
+		else if (item.variants?.length) {
+			const v = item.variants[action.choose];
+			if (v) variant(v.id);
+		} else if (item.options[action.choose]) answer(item, item.options[action.choose]);
+	}
+	onMount(() => {
+		const leave = () => holds.flush(true);
+		window.addEventListener('pagehide', leave);
+		return () => window.removeEventListener('pagehide', leave);
+	});
+	// Leaving the view sends what still waits.
+	onDestroy(() => holds.flush(false));
+
+	const labels = $derived.by(() => {
+		if (!item) return { later: t('stack.later') };
+		const pair = yesNo(item);
+		return {
+			yes: pair ? (item.kind === 'review' ? t('cc.review.accept') : pair.yes) : undefined,
+			no: pair ? (item.kind === 'review' ? t('cc.review.changes') : pair.no) : undefined,
+			later: t('stack.later')
+		};
+	});
+</script>
+
+<svelte:window {onkeydown} />
+
+{#if failed && !loaded}
+	<LoadFailed text={t('common.loadFailed')} onretry={firstLoad} testid="stack-failed" />
+{:else if !loaded}
+	<div class="skeleton-wait" role="status" aria-busy="true" aria-label={t('common.loading')} data-testid="stack-loading"><Card loading aria-hidden="true" /></div>
+{:else if current || history.length || showEmpty}
+	<!-- svelte-ignore a11y_no_static_element_interactions -->
+	<section bind:this={root} class="flex min-w-0 flex-col gap-2" aria-label={t('stack.label')} data-testid="decision-stack" onpointerdown={() => (pinned = current)} onfocusin={() => (pinned = current)}>
+		{#if current || history.length}
+			<div class="flex min-h-9 flex-wrap items-center justify-between gap-2">
+				<p class="label-mono" data-testid="stack-count">{count === 1 ? t('stack.count.one') : t('stack.count.many', { count })}</p>
+				<div class="flex flex-wrap gap-1">
+					{#if newer > 0}<Button variant="outline" size="sm" data-testid="stack-newer" onclick={() => ((pinned = null), (front = null))}>{t('stack.newer', { count: newer })}</Button>{/if}
+					<Button variant="ghost" size="sm" data-testid="stack-undo" disabled={!history.length} aria-keyshortcuts="Z Meta+Z Control+Z" onclick={undo}><Undo2 aria-hidden="true" />{t('stack.undo')}</Button>
+				</div>
+			</div>
+		{/if}
+		{#if current}
+			{#key current}
+				<SwipeDeck behind={Math.min(2, order.length - 1)} {labels} onswipe={swipe}>
+					{#if item}
+						<DecisionCard
+							{item}
+							bind:draft={() => drafts[item.id] ?? '', (v) => (drafts[item.id] = v)}
+							mode={modes[item.id] ?? null}
+							{sending}
+							onmode={(m) => void openField(item, m)}
+							onyes={yes}
+							onno={no}
+							onoption={(o) => answer(item, o)}
+							onvariant={variant}
+							onapprove={approve}
+							onsend={write}
+							onlater={postpone}
+							onopen={() => cardDetail.open(ref(item), cards, cardTabOfNeed(item))}
+							onzoom={(image) => ((zoom = image), (zoomOpen = true))}
+							onchanged={reload}
+						/>
+					{:else}
+						<div class="flex flex-col gap-1" tabindex="-1" data-testid="stack-extra">
+							{@render extra?.(current)}
+							{#if settled.includes(current)}
+								<Button variant="outline" size="sm" class="self-center" data-testid="decision-done" onclick={() => ((dismissed = [...dismissed, current]), (pinned = null))}>{t('stack.next')}</Button>
+							{:else}
+								<Button variant="ghost" size="sm" class="self-center" data-testid="decision-later" onclick={postpone}>{t('stack.later')}</Button>
+							{/if}
+						</div>
+					{/if}
+				</SwipeDeck>
+			{/key}
+			<p class="text-muted-foreground text-center text-xs max-sm:hidden">{t('stack.keys')}</p>
+		{:else}
+			<EmptyState title={t('stack.empty')} />
+		{/if}
+		<p class="sr-only" aria-live="polite">{announce}</p>
+	</section>
+{/if}
+
+{#snippet toastUndo()}
+	<Button variant="ghost" size="sm" class="text-(--screen-ink)" data-testid="stack-toast-undo" onclick={() => ((toast = null), void undo())}>{t('stack.undo')}</Button>
+{/snippet}
+
+{#if toast}
+	{@const shown = toast}
+	<div class="pointer-events-none fixed inset-x-0 bottom-24 z-40 flex justify-center px-4 menu:bottom-6">
+		{#key shown.key}
+			<Toast class="pointer-events-auto" duration={shown.undo ? HOLD_MS : 2500} onclose={() => (toast = null)} action={shown.undo ? toastUndo : undefined} data-testid="stack-toast">{shown.text}</Toast>
+		{/key}
+	</div>
+{/if}
+
+<Dialog bind:open={zoomOpen} title={zoom?.label ?? zoom?.filename ?? ''} class="max-w-4xl" testid="image-dialog">
+	{#if zoom}<img src={zoom.previewURL} alt={zoom.label ?? zoom.filename} class="mx-auto max-h-[75vh] w-auto max-w-full" />{/if}
+</Dialog>

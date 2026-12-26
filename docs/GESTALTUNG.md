@@ -15,6 +15,7 @@ Design-Bibliothek; Farben, Schrift und Bewegung nur über die gemeinsamen Variab
 |---|---|
 | Taste | `button` |
 | Karte | `card` |
+| Kartenstapel: oberste Karte, Kanten dahinter, Wischen mit Wort (rechts, links, unten) | `swipe-deck` |
 | Umschalter | `segmented` |
 | Menüzeile | `menu-item` |
 | Eingabefeld | `input`, `textarea` |

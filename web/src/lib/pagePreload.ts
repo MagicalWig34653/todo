@@ -27,11 +27,11 @@ export async function preloadPages(api: ReturnType<typeof createApi>, current: (
 	}
 	await Promise.all([
 		keep('forYou', async (): Promise<ForYouShown> => {
-			const { page, own, failure, questions, reviews } = await readForYou(api);
+			const { page, own, failure } = await readForYou(api);
 			if (failure) throw failure;
 			return {
-				needs: page.needsYou, needsTotal: page.needsYouTotal, confirmations: page.confirmations ?? [], bundles: page.confirmationBundles ?? [],
-				accessRequests: page.accessRequests ?? [], posts: mergeFirstPage([], page.posts).posts, next: page.nextCursor ?? null, mine: own ?? null, questions, reviews
+				needs: page.needsYou, confirmations: page.confirmations ?? [], bundles: page.confirmationBundles ?? [],
+				accessRequests: page.accessRequests ?? [], posts: mergeFirstPage([], page.posts).posts, next: page.nextCursor ?? null, mine: own ?? null
 			};
 		}),
 		keep('now', async () => ({ data: await api.overviewNow(), at: Date.now() })),

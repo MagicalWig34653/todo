@@ -1798,3 +1798,23 @@ Die Fortschrittsstriche standen unten in „Details“ und am Handy hinter „We
 - **Entscheidung:** Die Startseite ist die von Lino am 26.12. freigegebene Seite (`docs-site/home.html`, Schriften und Bild unter `docs-site/assets/`). Die Doku-Seiten bleiben und bekommen dasselbe Aussehen (Geist, Grau, Orange, Punkte-Logo). `docs-site/check.mjs` prüft beides vor dem Veröffentlichen in Chromium, Firefox und WebKit.
 - **Offen:** Die Seite nennt AGPLv3 (Lino 23.12./25.12.), das Repository hat noch keine `LICENSE` (Karte FB3851BF). Englische Fassung und frisches Board-Bild folgen.
 
+
+## Entscheidungsstapel (26.12.2026, Karte 8D7100AF)
+
+Vorgaben von Lino (26.12.2026):
+
+- **Neueste oben.** Ein Baustein an zwei Stellen: in „Für dich“ alles, im Überblick eines Projekts nur dieses Projekt. Er ersetzt die heutigen Listen.
+- **„Später“** stellt die Karte nur in der laufenden Ansicht hinten an: kein Server-Aufruf, kein Feld, keine Wiedervorlage. Neu geöffnet gilt wieder neueste zuerst.
+- **„Rückgängig“** holt auch eine zurückgestellte Karte nach vorn. In der Web-App Taste und Cmd+Z, kein Schütteln.
+
+Entscheidungen bei der Umsetzung (Begründung):
+
+- **Eine Entscheidung geht 8 Sekunden später an den Server** (`HOLD_MS`), die Seite hält sie selbst zurück. Grund: Antworten haben am Server kein Rückgängig; so braucht es weder Feld noch Zustand. Beim Verlassen der Ansicht wird sofort gesendet (`keepalive`). Reviews lassen sich danach noch über das Server-Rückgängig (ADR 0027) mit derselben Taste holen; das 30-Sekunden-Banner aus Karte 4411DBA1 erscheint aus dem Stapel nicht, weil es doppelt wäre.
+- **Neuer Lese-Endpunkt `GET /v1/decision-stack`** (MCP `get_decision_stack`), Vertrag `contracts/decision-stack.yaml`. Grund: `needsYou` im Feed ist auf 10 begrenzt, nach Art sortiert und ohne Bilder; `/v1/decisions` ist vom Entscheidungsprotokoll belegt.
+- **`tapOnly` entscheidet der Server** (`TapOnlyRule`): Wörter für Löschen, Hochladen, Veröffentlichen und Kosten in Frage, Antworten, Titel oder Zusammenfassung, und jede Planfreigabe (sie startet Agent-Arbeit). Dann weder Wischen noch Ja/Nein-Taste. Grund: Der Server kann nicht wissen, was ein „Ja“ auslöst; die Regel irrt lieber zum Antippen. Sie ist eine Wortliste und findet nicht jede Umschreibung.
+- **Wischen:** rechts Ja, links Nein, unten Später (am Finger nur am Kopf der Karte, sonst rollt die Seite). Ja/Nein nur bei Reviews ohne Varianten und bei Rückfragen mit genau „Ja…“/„Nein…“; sonst sind die Antworten die Tasten. „Nein“ beim Review fragt nach dem Änderungswunsch.
+- **Eine neuere Karte schiebt sich nicht unter den Finger:** wer die oberste berührt oder beschreibt, behält sie; „n neuere ansehen“ holt die neuen.
+- **Löschanträge, Verbindungs-, Rollen- und Assistenz-Anfragen** stehen nach Zeit mit ihren bisherigen Tasten im selben Stapel von „Für dich“ (nur Antippen). Wartende Uploads bleiben darüber als Verweis. Blockierte und fällige Aufgaben sowie zugewiesene Karten sind keine Entscheidungen und stehen darunter.
+- **Der Umschalter „Nur an mich / Ganzes Team“ entfällt**, ebenso die Reiter „Offene Fragen“ und „Reviews“ im Projekt-Überblick (jetzt „Entscheiden“).
+- **Folge, für Lino sichtbar:** Die Sammelfreigabe mehrerer Reviews gibt es in der Web-App nicht mehr (REST und MCP bleiben). Ersetzt den Satz „Sammelfreigabe … im Überblick eines Projekts“ vom 22.12. Grund: Der Stapel ersetzt die Listen, eine zweite Liste daneben wäre doppelt.
+- **Vorlage:** `berichte/todolino-entscheidungen/entwurf.html` liegt im Orchestrator und war in der VM-Sitzung nicht lesbar. Gebaut nach Kartentext und Katalog; der Abgleich mit dem Entwurf steht aus.
