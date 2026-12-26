@@ -32,7 +32,7 @@ describe('v2 page findings', () => {
 describe('v2 agents page', () => {
 	it('shows a load error with retry instead of loading forever', () => {
 		const view = read('AgentsView.svelte');
-		expect(view).toContain('data-testid="devices-failed"');
-		expect(view).toContain('data-testid="jobs-failed"');
+		expect(view).toContain('testid="devices-failed"');
+		expect(view).toContain('testid="jobs-failed"');
 	});
 });

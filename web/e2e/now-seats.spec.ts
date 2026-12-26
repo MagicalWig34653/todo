@@ -206,3 +206,128 @@ test('with more than 24 seats every seat has its tile and nothing overflows', as
 	}
 	await page.emulateMedia({ colorScheme: 'light' });
 });
+
+// Card 811C8548. Last in the file: it reports its own seats (three Claude, one Codex and
+// the instant seat) over the ones above. The free count counts the four counted seats only.
+test('the free count sits directly under "Jetzt", the four counted seats share one grid, the quota box follows them', async () => {
+	test.setTimeout(180_000);
+	const report = {
+		header: { ampel: 'gruen', freeForBrain: 1.5, codexUsedPct: 34, codexAllowedPct: 50, nextReset: at(180) },
+		seats: [
+			{ id: 'claude-1', kind: 'claude', state: 'running', project: 'Todolino', projectID: ids.projects.todolino, card: CARD, since: at(-40), lastSign: at(-2) },
+			{ id: 'claude-2', kind: 'claude', state: 'running', project: 'Todolino', projectID: ids.projects.todolino, card: 'Zeitleiste in der Web-App', since: at(-12), lastSign: at(-1) },
+			{ id: 'claude-3', kind: 'claude', state: 'free' },
+			{ id: 'codex-1', kind: 'codex', state: 'blocked', blockReason: 'Wochenziel erreicht' },
+			{ id: 'sofort', kind: 'instant', state: 'free' }
+		]
+	};
+	// At most one report per 5 seconds: the test before this one has just sent one.
+	await expect.poll(async () => (await page.request.put('/v1/seats', { data: report })).status(), { timeout: 15_000 }).toBe(200);
+	const pictures = process.env.E2E_PICTURES;
+	if (pictures) mkdirSync(`${pictures}/now-grid`, { recursive: true });
+	for (const [width, height, device] of [[1280, 900, 'desktop'], [820, 1180, 'tablet'], [390, 844, 'phone']] as const) {
+		await page.setViewportSize({ width, height });
+		await forgetPages(page);
+		await openNow();
+		const seats = page.getByTestId('seats-view');
+		const summary = seats.getByTestId('seats-summary');
+		await expect.soft(summary).toHaveText('1 von 4 Plätzen frei · 2 belegt · 1 gesperrt', LIVE);
+		await expect(page.getByText('Oben die Plätze')).toHaveCount(0);
+		await expect(page.getByText('Welche Plätze belegt')).toHaveCount(0);
+		const box = async (l: ReturnType<typeof page.locator>) => (await l.boundingBox())!;
+		const title = await box(page.getByTestId('view-heading'));
+		const line = await box(summary);
+		const groups = seats.getByTestId('seats-group');
+		await expect(groups).toHaveCount(2);
+		await expect(groups.nth(1).getByRole('heading', { level: 3 })).toContainText('Sofort-Platz');
+		const tiles = groups.nth(0).getByTestId('seat-tile');
+		await expect(tiles).toHaveCount(4);
+		const [first, second, , codex] = [await box(tiles.nth(0)), await box(tiles.nth(1)), await box(tiles.nth(2)), await box(tiles.nth(3))];
+		const titleBottom = title.y + title.height;
+		expect(line.y, 'count below the title').toBeGreaterThanOrEqual(titleBottom);
+		expect.soft(line.y - titleBottom, `${device}: count directly under the title`).toBeLessThanOrEqual(24);
+		for (const id of ['now-live', 'now-asof']) {
+			expect.soft((await box(page.getByTestId(id))).y, `${device}: ${id} not between title and count`).toBeLessThan(titleBottom);
+		}
+		expect(first.y, 'seats below the count').toBeGreaterThanOrEqual(line.y + line.height);
+		const instant = await box(groups.nth(1));
+		expect((await box(seats.getByTestId('seats-header'))).y, 'quota box after the seats').toBeGreaterThanOrEqual(instant.y + instant.height);
+		if (device === 'desktop') {
+			// Two by two without a hole: codex-1 sits next to claude-3.
+			expect(second.x).toBeGreaterThan(first.x);
+			expect(codex.x).toBeCloseTo(second.x, 0);
+		}
+		const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+		expect(overflow).toBeLessThanOrEqual(0);
+		if (!pictures) continue;
+		for (const scheme of ['light', 'dark'] as const) {
+			await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
+			await waitForStableVisuals(page);
+			await page.screenshot({ path: `${pictures}/now-grid/now-${device}-${scheme}.png` });
+			await page.screenshot({ path: `${pictures}/now-grid/now-${device}-${scheme}-full.png`, fullPage: true });
+			if (device !== 'desktop') {
+				// The lower part: instant seat and quota box.
+				await groups.nth(1).evaluate((el) => el.scrollIntoView({ block: 'start' }));
+				await page.screenshot({ path: `${pictures}/now-grid/now-${device}-${scheme}-lower.png` });
+				await page.evaluate(() => window.scrollTo(0, 0));
+			}
+		}
+		await page.emulateMedia({ colorScheme: 'light' });
+	}
+	if (!pictures) return;
+	// The states of the seats on the phone and the tablet, light and dark.
+	for (const [width, height, device] of [[390, 844, 'phone'], [820, 1180, 'tablet']] as const) {
+		await page.setViewportSize({ width, height });
+		for (const state of ['empty', 'loading', 'error'] as const) {
+			let release = () => {};
+			const held = new Promise<void>((done) => (release = done));
+			await page.route(state === 'loading' ? /\/v1\/(seats|overview\/now)(\?|$)/ : '**/v1/seats', async (route) => {
+				if (state === 'loading') {
+					await held;
+					return route.continue();
+				}
+				const body = state === 'empty' ? JSON.stringify({ serverTime: at(0), snapshot: null }) : '{"error":true,"reason":"test"}';
+				return route.fulfill({ status: state === 'empty' ? 200 : 500, contentType: 'application/json', body });
+			});
+			for (const scheme of ['light', 'dark'] as const) {
+				await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
+				await forgetPages(page);
+				await page.goto('/now');
+				await expect(page.getByTestId(`seats-${state}`)).toBeVisible(LIVE);
+				// The placeholders appear after 200 ms.
+				if (state === 'loading') await expect(page.getByTestId('seats-loading').locator('[data-placeholder]').first()).toBeVisible();
+				if (state !== 'loading') await expect(page.getByTestId('now-asof')).toBeVisible(LIVE);
+				await waitForStableVisuals(page);
+				await page.screenshot({ path: `${pictures}/now-grid/now-${device}-${state}-${scheme}.png` });
+			}
+			release();
+			await page.unrouteAll({ behavior: 'wait' });
+		}
+	}
+	await page.emulateMedia({ colorScheme: 'light' });
+});
+
+// Card 811C8548, after the test above (same report, instant seat included): every page counts the same seats.
+test('"Übersicht" and "Pipeline" count the same seats as "Jetzt", without the instant seat', async () => {
+	test.setTimeout(120_000);
+	const pictures = process.env.E2E_PICTURES;
+	for (const [width, height, device] of [[1280, 900, 'desktop'], [390, 844, 'phone']] as const) {
+		await page.setViewportSize({ width, height });
+		for (const [path, name, row, text] of [
+			['/', 'overview', page.getByTestId('widget-utilization'), /Plätze belegt\s*2 von 4/],
+			['/pipeline', 'pipeline', page.getByTestId('pipeline-view'), '2 von 4 Plätzen belegt']
+		] as const) {
+			await forgetPages(page);
+			await page.goto(path);
+			await expect.soft(row).toContainText(text, LIVE);
+			if (!pictures) continue;
+			for (const scheme of ['light', 'dark'] as const) {
+				await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
+				await row.getByText(/von \d+/).first().evaluate((el) => el.scrollIntoView({ block: 'center' }));
+				await waitForStableVisuals(page);
+				await page.screenshot({ path: `${pictures}/now-grid/count-${name}-${device}-${scheme}.png` });
+			}
+			await page.emulateMedia({ colorScheme: 'light' });
+		}
+	}
+});

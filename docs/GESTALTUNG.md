@@ -66,7 +66,7 @@ Importwege). Sie ziehen beim Umbau der Seiten um.
 - **Gelochte Taste, Leertaste, Taste mit Lampe, einrastende Taste:** an/aus macht der Schalter, Ansichten der Umschalter; eine eigene Leertaste braucht keine Webseite.
 - **Drehbarer Knopf:** kein Wert der App wird gedreht; der Ring zeigt nur den Stand (`dial`), Werte stellt der Strichregler.
 
-Die Ladefehler einzelner Abschnitte („… nicht geladen“ mit „Erneut versuchen“) ziehen mit dem Umbau ihrer Seite auf `message` um.
+Ladefehler zeigt überall `app/LoadFailed` (`message` mit roter Lampe und „Erneut versuchen“) dort, wo der Inhalt stünde (Abnahme f-4349bb37, 26.12.2026).
 
 **Katalogseite:** `/catalog` im Entwicklungsserver (`npm run dev`), jeder Baustein mit seinen Zuständen und Beispielcode.
 In der gebauten App gibt es sie nicht, und nichts verlinkt dorthin.

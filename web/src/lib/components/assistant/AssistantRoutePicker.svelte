@@ -1,7 +1,7 @@
 <script lang="ts">
 	import type { AssistantChatStatus, AssistantRouteName } from '#lib/api.js';
 	import { t } from '#lib/i18n/index.js';
-	import { apiReason, routeOf, runnerReason } from '#lib/sideAssistant.js';
+	import { apiReason, apiUsage, routeOf, runnerReason } from '#lib/sideAssistant.js';
 	import { MenuItem } from '#lib/components/ui/menu-item/index.js';
 	import { RouteMark } from '#lib/components/ui/route-mark/index.js';
 	import Popover from '../app/Popover.svelte';
@@ -46,6 +46,9 @@
 						<span class="flex min-w-0 flex-col items-start gap-0.5 whitespace-normal">
 							<span class="font-bold">{t(`assistantChat.route.name.${option}`)}</span>
 							<span class="text-muted-foreground text-xs">{t(`assistantChat.route.about.${option}`)}</span>
+							{#if option === 'api' && apiUsage(status)}
+								<span class="text-muted-foreground text-xs" data-testid="assistant-route-usage">{apiUsage(status)}</span>
+							{/if}
 							{#if reasons[option]}
 								<span class="bg-warning-soft text-foreground rounded-tag px-2 py-0.5 text-xs font-semibold" data-testid="assistant-route-reason-{option}">{reasons[option]}</span>
 							{/if}

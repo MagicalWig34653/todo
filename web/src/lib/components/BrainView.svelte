@@ -1,4 +1,5 @@
 <script lang="ts">
+	import LoadFailed from './app/LoadFailed.svelte';
 	import { onMount, tick } from 'svelte';
 	import { api } from '#lib/api.js';
 	import { audioUrl, mergePage, oldestFirst, speakerOf, type ChannelMessage } from '#lib/brainChannel.js';
@@ -90,9 +91,7 @@
 	{#if loading}
 		<LoadingPlaceholder label={t('common.loading')} testid="brain-loading" blocks={['col-span-2 h-16', 'col-span-2 h-16', 'col-span-2 h-16']} />
 	{:else if failed && items.length === 0}
-		<EmptyState title={t('brain.loadFailed')} icon={MessagesSquare}>
-			<Button class="mt-2" variant="outline" onclick={load}>{t('brain.retry')}</Button>
-		</EmptyState>
+		<LoadFailed text={t('brain.loadFailed')} onretry={load} />
 	{:else if items.length === 0}
 		<div data-testid="brain-empty">
 			<EmptyState title={t('brain.empty')} icon={MessagesSquare}><p>{t('brain.emptyHint')} {t('brain.emptyHintCall')}</p></EmptyState>
@@ -103,7 +102,7 @@
 				<Button variant="outline" data-testid="brain-load-older" disabled={loadingOlder} onclick={loadOlder}>{t('brain.loadOlder')}</Button>
 			</div>
 		{/if}
-		{#if failed}<p class="text-destructive mb-3 text-sm" role="alert">{t('brain.loadFailed')}</p>{/if}
+		{#if failed}<LoadFailed text={t('brain.loadFailed')} onretry={load} class="mb-3" />{/if}
 		<ol class="flex flex-col gap-2.5" aria-label={t('brain.list')}>
 			{#each messages as m (m.id)}
 				{@const who = speakerOf(m)}

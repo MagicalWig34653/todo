@@ -1,4 +1,5 @@
 <script lang="ts">
+	import LoadFailed from './app/LoadFailed.svelte';
 	import { Segmented } from '#lib/components/ui/segmented/index.js';
 	import { Card } from '#lib/components/ui/card/index.js';
 	import { onMount, tick } from 'svelte';
@@ -105,10 +106,7 @@
 			{#if loading}
 				<div class="flex flex-col gap-4" data-testid="costs-loading"><Card loading /><Card loading /><Card loading /></div>
 			{:else}
-				<div role="alert" class="flex flex-col items-start gap-2" data-testid="costs-error">
-					<p class="text-sm">{t('usage.error')}</p>
-					<Button variant="outline" class="max-menu:h-10" onclick={() => load()}>{t('usage.retry')}</Button>
-				</div>
+				<LoadFailed text={t('usage.error')} onretry={() => load()} testid="costs-error" />
 			{/if}
 		{:else}
 			<div class={['flex flex-col gap-6 transition-opacity', loading && 'opacity-60']} aria-busy={loading}>
@@ -121,7 +119,10 @@
 					</div>
 				{:else if status === 'quiet'}
 					<div data-testid="costs-quiet">
-						<EmptyState title={t('usage.quiet.title')} icon={ChartColumn}><p class="max-w-md">{t('usage.quiet.hint')}</p></EmptyState>
+						<EmptyState title={t('usage.quiet.title')} icon={ChartColumn}>
+							<p class="max-w-md">{t('usage.quiet.hint')}</p>
+							<Button href={settingsPath('mcp')} class="max-menu:h-11" onclick={openSetup}>{t('usage.setup.action')}</Button>
+						</EmptyState>
 					</div>
 				{:else}
 					<div class="flex flex-col gap-3">

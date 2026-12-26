@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Todolino Session-Status ohne Karte und Übersicht "Jetzt"
-  version: 1.7.0
+  version: 1.8.0
   description: 'ADR 0034. Ein Agent meldet ohne geclaimte Karte, woran seine Sitzung gerade im Projekt arbeitet (ein Satz, höchstens 300 Zeichen).
     Eine Zeile je (Konto, Projekt, Sitzungsname), jeder Aufruf überschreibt sie (Upsert). Der Text läuft vor dem Speichern durch den Secrets-Filter
     ([gefiltert]). Rate-Limit: höchstens ein Schreibvorgang je 10 s und (Konto, Projekt, Sitzungsname) (429 rate_limited, Retry-After); höchstens 20
@@ -151,6 +151,7 @@ components:
         taskTitle: {type: string}
         text: {type: string, maxLength: 200}
         createdAt: {type: string, format: date-time}
+        alarm: {type: boolean, description: '1.8.0: true for a security alarm, otherwise absent; also on now.waiting entries.'}
     NowDone:
       type: object
       required: [taskID, title, projectID, projectName, doneAt]
@@ -222,3 +223,4 @@ components:
         taskTitle: {type: string}
         text: {type: string, maxLength: 200}
         createdAt: {type: string, format: date-time}
+        alarm: {type: boolean, description: '1.8.0: true for a security alarm, otherwise absent; also on now.waiting entries.'}

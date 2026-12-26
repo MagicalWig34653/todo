@@ -30,10 +30,17 @@ PR #302: gzip-Stufe 1, schlankes Board, Galerie mit Vorschaubildern, Schranke vo
 
 Teil 1 der Berechtigungs-Umsetzung: ADR 0054. Zusammengeführt wird PR #360 nur mit grüner CI. Die vier Sichtbarkeitsregeln folgen mit ADR 0055 (f-28a92c53, Branch `brain/visibility-837d3736-1226`). Danach offen: beides in der Apple-App.
 
+## Checkpoint 25.12.2026 – Platzhalter der Kachel „Auslastung“ (`673E095E`, f-669502b9)
+
+- Branch `brain/load-tile-placeholder-673e095e-1225`, PR #370, nur PWA. E2E `dashboard` über `e2e.yml` (web=branch) mit Bildern; gemergt wird bei grüner CI, danach nichts offen.
+
 ## Checkpoint 25.12.2026 – Politur der übrigen Seiten (`3B035C44`, f-4349bb37)
 
-- Stand: in `main` (PR #368, `5d55791a`), Bilder an der Karte. Offen: Leerzustand während des Ladens (Teams, Brain,
-  Kosten, Pipeline).
+- Stand: in `main` (PR #368, `5d55791a`), Bilder an der Karte. Abnahmebefunde vom 26.12. behoben (Fehlerbaustein, Suche, Übersicht, Kalender); neue Bilder mit Tablet.
+
+## Checkpoint 25.12.2026 – „Jetzt“ im Raster (`811C8548`, f-2eae9940)
+
+- Branch `brain/jetzt-grid-811c8548-1225`: Umbau, Tests und Bilder fertig, PR #367 offen. 26.12. (f-9f02b51c): Abnahme-Befunde behoben. Nächster Schritt: bei grüner CI zusammenführen (`gh pr merge 367 --merge`). „Deploy page“ war einmal rot (WebKit, `deploy-tab.spec.ts:163`, 390 px; von diesem Umbau nicht berührt): bei Wiederholung dort melden. Kein Deploy.
 
 ## Checkpoint 24.12.2026 – Handy ohne Leiste oben (`EFFE3B3A`, f-ec250545)
 
@@ -147,6 +154,16 @@ Beim Aufteilen von `STATUS.md` (Karte 94D54719) aus den Einträgen bis 08.12. ge
 ## Checkpoint 19.12.2026 – E2E-Helfer und Handbuch-Abgleich (`86A64122`, `A413EDC9`, f-65458dd1)
 
 Künftige Python-E2E-Skripte und ihre Shell-Starter verwenden `scripts/e2e_lib.py` für Testkonten, HTTP, Prüfungen und Standard-OAuth. Den Handbuch-Abgleich betreut weiterhin `AgentManualTests.testEmbeddedManualIsCurrent` nach der Entscheidung zu `507937F2`. Tests und Belege stehen im aktuellen [Status](STATUS.md).
+
+## Checkpoint 26.12.2026: Umschalter API / Runner fertigstellen (`152C59C9`, f-238dbf54)
+
+- [x] Server/PWA-Grundbau (PR #359) zusammengeführt
+- [x] PR #387 (Verbrauch, Limit-Datum, Sprungtasten, über API fragen) zusammengeführt
+- [x] PR #395 (restliche Zustände, Grund am Feld) zusammengeführt
+- [x] PR #404 (wer ein Konto freigibt, neutraler Freigabetext, Browserfall mit Runner-Antwort) zusammengeführt; Verbrauchszeile und Runner-Antwort im Browserlauf belegt (Lauf 51950472121, 9 Fälle)
+- [ ] E2E `assistant-route` auf `main`: Lauf 51960421734 rot — direkt nach dem Umschalten gesendet ging die Frage noch über den alten Weg. Behoben (Wahl gilt ab dem Tipp, PWA und Apple), Nachlauf ausstehend
+- [ ] `todo-apple` PR #197 (`db3e0ef`, bereit zur Prüfung): TodoCore- und Mac-Tests grün; die zwei iPhone-Übersichtsläufe, `Agent office` und `Runner/test` standen am 26.12. 12:35 seit über zwei Stunden in der Warteschlange. Sobald grün: zusammenführen (kein TestFlight in diesem Auftrag)
+- [ ] Nächster Schritt danach: Ergebnis mit Bildern an die Karte
 
 ## Checkpoint 18.12.2026: Mockup Absender und Umschalter (`C7042994`, `152C59C9`, f-6d969fbc)
 
@@ -340,7 +357,7 @@ Künftige Python-E2E-Skripte und ihre Shell-Starter verwenden `scripts/e2e_lib.p
 - **Nächster Schritt:** PR nach main, CI, Merge. `SettingsRuntime` auf `APNsSender.configured` umstellen, sobald `k5/sync-baum-aufraeumen` (dieselbe Datei) gemergt ist.
 
 ## Checkpoint 05.12.2026 (30): Plätze-Lagebild Runde 5 (`42EBA1D0`, f-4db85d4a)
-- Stand: Branch `plaetze-lagebild-5`, A1 umgesetzt (STATUS Nachtrag 30), Vaty-Bilder an der Karte.
+- Stand: Branch `plaetze-lagebild-5`, A1 umgesetzt (STATUS Nachtrag 30), Bilder fürs Teammitglied an der Karte.
 - Nächstes: PR, Merge, Fertigmeldung, Abnahme R5. Kein Deploy.
 
 ## Checkpoint 05.12.2026 (29): Plätze-Lagebild Runde 4 (`42EBA1D0`, f-4db85d4a)
@@ -498,7 +515,7 @@ Künftige Python-E2E-Skripte und ihre Shell-Starter verwenden `scripts/e2e_lib.p
 ## Checkpoint 03.12.2026 (10): Plätze für Team-Mitglieder (`EF38C247`)
 
 - Stand: gebaut (ADR 0049, `seats.yaml` 1.1.0, Server-Filter, PWA, Tests); Details in STATUS 03.12. (10). Kein Deploy.
-- Nächster Schritt: Bildsichtung/Review durch Lino (Bild aus Vatys Sicht); danach zweite Stufe „Zugriff anfragen“ (Baustein aus Konzept Kapitel 5) und Karten 2/3 des Berechtigungskonzepts.
+- Nächster Schritt: Bildsichtung/Review durch Lino (Bild aus Sicht des Teammitglieds); danach zweite Stufe „Zugriff anfragen“ (Baustein aus Konzept Kapitel 5) und Karten 2/3 des Berechtigungskonzepts.
 
 ## Checkpoint 04.12.2026: Seitenleiste, Nachforderung R5 (`24F7DABC`, f-0354720d)
 
@@ -558,7 +575,7 @@ stellt die acht Fragen und das Review an Karte `8085EBED`, Lino antwortet. Danac
 Rolle „Bearbeiten“. Dateien enden auf `-r3`. Fünf offene Fragen in `design/ux-konzept/chat/kartentexte.md`. Wartet auf: Brain
 stellt Fragen und Review an Karte `8085EBED`, Lino antwortet. Danach Schritt 10a laut `design/ux-konzept/konzept.md` §7.
 
-**Fassung 4:** „keine weiteren Nutzer“ eingearbeitet (Assistent nur Lino und Vaty), Schreibrolle im Projekt-Chat als Auslegung
+**Fassung 4:** „keine weiteren Nutzer“ eingearbeitet (Assistent nur Lino und ein Teammitglied), Schreibrolle im Projekt-Chat als Auslegung
 mit Frage; sieben fertige Rückfragen in `design/ux-konzept/chat/kartentexte.md`. Wartet auf Brain (Fragen stellen) und Lino.
 
 **Fassung 5 (04.12.2026):** Lino hat alle sieben Rückfragen beantwortet; Antworten als entschieden in `konzept.md` §10.0 und in
@@ -1092,7 +1109,7 @@ Gebaut: MCP-Prompts (setup_project, sync_project, session_start), Tabellen proje
 
 ## Checkpoint 31.10.2026 (Projekt-Onboarding Etappe 2: Claude-Code-Plugin)
 
-Gebaut: `.claude-plugin/marketplace.json` (Marketplace `todolino`) und `claude-plugin/` (Plugin `todolino` 1.0.0): `.mcp.json` (HTTP, URL aus `userConfig.server_url`, Standard https://todo.linolaske.de/mcp), Skills `todolino`, `setup`, `sync`, Hooks SessionStart/PostToolUse(git commit)/Stop als POSIX-sh-Skripte (kein Netz, fail-open, Stop blockiert höchstens einmal je Sitzung, `stop_hook_active` und `TODOLINO_HOOKS_OFF` beachtet), Vorlage `templates/claude-md-section.md`. Geprüft: `claude plugin validate` (Plugin und Marketplace), Installation aus dem lokalen Repo in temporärem `CLAUDE_CONFIG_DIR` (Skills 3, Hooks 3, MCP-Server `plugin:todolino:todolino` meldet "Needs authentication" gegen den echten Server), `claude-plugin/tests/test-hooks.sh` (22 Prüfungen). Nicht geprüft: Hooks im laufenden Claude-Code-Lauf (Login nötig), interaktiver OAuth-Flow der CLI.
+Gebaut: `.claude-plugin/marketplace.json` (Marketplace `todolino`) und `claude-plugin/` (Plugin `todolino` 1.0.0): `.mcp.json` (HTTP, URL aus `userConfig.server_url`, Standardwert im Plugin), Skills `todolino`, `setup`, `sync`, Hooks SessionStart/PostToolUse(git commit)/Stop als POSIX-sh-Skripte (kein Netz, fail-open, Stop blockiert höchstens einmal je Sitzung, `stop_hook_active` und `TODOLINO_HOOKS_OFF` beachtet), Vorlage `templates/claude-md-section.md`. Geprüft: `claude plugin validate` (Plugin und Marketplace), Installation aus dem lokalen Repo in temporärem `CLAUDE_CONFIG_DIR` (Skills 3, Hooks 3, MCP-Server `plugin:todolino:todolino` meldet "Needs authentication" gegen den echten Server), `claude-plugin/tests/test-hooks.sh` (22 Prüfungen). Nicht geprüft: Hooks im laufenden Claude-Code-Lauf (Login nötig), interaktiver OAuth-Flow der CLI.
 
 ## Sync-Aufbewahrung, Kontolöschung, Cleanup-Scheduler (31.10.2026, ADR 0019)
 - [x] `SYNC_RETENTION_DAYS` (90): Tombstones/ersetzte Upserts/Mutationsergebnisse; Boden in `sync_counter`; 410 `cursor_expired`; Vertrag sync.yaml 1.3.0

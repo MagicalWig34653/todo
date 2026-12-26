@@ -209,7 +209,7 @@ test('labels, planning, detail sections and views', async () => {
 	expect(saved.status(), await saved.text()).toBe(200);
 	expect((await saved.json()).priority).toBe(3);
 	await detail.getByTestId('side-labels-add').click();
-	await detail.getByLabel('Label hinzufügen', { exact: true }).selectOption({ label: 'dringend' });
+	await detail.getByRole('combobox', { name: 'Label hinzufügen', exact: true }).selectOption({ label: 'dringend' });
 	await expect(detail.getByTestId('task-label')).toContainText('dringend');
 
 	await detail.getByLabel('Neues Kriterium').fill('Milch im Kühlschrank');

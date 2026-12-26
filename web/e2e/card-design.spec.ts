@@ -63,9 +63,11 @@ test('the card window is built from catalog blocks', async () => {
 	await page.setViewportSize({ width: 1280, height: 900 });
 	await open();
 	await expect(dialog().getByTestId('card-progress').locator('[data-slot="ticks"]')).toBeVisible();
-	for (const id of ['card-done', 'card-tab-overview', 'card-close', 'comment-send']) {
+	for (const id of ['card-done', 'card-close', 'comment-send']) {
 		await expect(dialog().getByTestId(id).first(), id).toHaveAttribute('data-slot', 'button');
 	}
+	// The card tabs are the catalog slider, not buttons.
+	await expect(dialog().locator('[data-slot="segmented"]').getByTestId('card-tab-overview')).toBeVisible();
 	// The catalog Card carries every module of the window.
 	await expect(dialog().getByTestId('card-side').locator('[data-slot="card"]').first()).toBeVisible();
 });

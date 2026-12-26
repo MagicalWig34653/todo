@@ -136,7 +136,7 @@ test('keyboard only: choose a card, the seat is taken, it stays after a reload, 
 	await page.goto('/seats');
 	await expect(tile()).toContainText('Frei');
 	await expect(tile(), 'the tile promises nothing the Brain does not do yet').toContainText('Noch holt das Brain Karten von hier nicht selbst ab');
-	await expect(page.getByTestId('seats-summary')).toContainText('2 von 2 Plätzen frei');
+	await expect(page.getByTestId('seats-summary')).toContainText('1 von 1 Platz frei');
 	await shots('1-frei');
 
 	await choose().focus();
@@ -162,7 +162,7 @@ test('keyboard only: choose a card, the seat is taken, it stays after a reload, 
 	await expect(tile()).toContainText(titles.wanted);
 	await expect(tile()).toContainText('Noch nicht gestartet. Das Brain holt Karten von hier noch nicht selbst ab');
 	await expect(withdraw(), 'focus stays on the seat').toBeFocused();
-	await expect(page.getByTestId('seats-summary')).toContainText('1 von 2 Plätzen frei · 0 belegt · 1 Karte gewählt');
+	await expect(page.getByTestId('seats-summary')).toContainText('1 von 1 Platz frei · 0 belegt');
 	await expect(choose()).toHaveCount(0);
 	await readableBadge();
 
@@ -249,7 +249,7 @@ test('with a queue (card 15E7AF83): the box says the seat is taken and no queued
 	const taken = { ...worker, state: 'running', projectID, taskID: ids.second, project: 'Kubus Website', card: titles.second, since: new Date().toISOString() };
 	await report([taken, instantFree], [{ id: 'f-1', type: 'folge', rank: 1, card: 'Zahlungsseite prüfen', reason: 'Startet beim nächsten freien Platz.' }]);
 	await page.goto('/seats');
-	await expect(page.getByTestId('seats-summary')).toContainText('0 von 2 Plätzen frei · 1 belegt · 1 Karte gewählt');
+	await expect(page.getByTestId('seats-summary')).toContainText('0 von 1 Platz frei · 1 belegt');
 	await page.getByRole('link', { name: 'Pipeline', exact: true }).click();
 	await page.getByRole('button', { name: 'Bereit', exact: true }).click();
 	const box = page.getByTestId('queue-slot');

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import LoadFailed from '#lib/components/app/LoadFailed.svelte';
 	import LoadingPlaceholder from '#lib/components/LoadingPlaceholder.svelte';
 	import { tick, type Component } from 'svelte';
 	import Circle from '@lucide/svelte/icons/circle';
@@ -122,10 +123,7 @@
 	{#if view.status === 'loading'}
 		<LoadingPlaceholder label={t('pipeline.loading')} testid="card-pipeline-loading" blocks={['col-span-2 h-16']} />
 	{:else if view.status === 'failed'}
-		<div class="flex flex-wrap items-center gap-2" role="alert" data-testid="pipeline-error">
-			<span>{t('pipeline.loadFailed')}</span>
-			<Button size="sm" variant="outline" onclick={() => void controller.retry()}>{t('common.retry')}</Button>
-		</div>
+		<LoadFailed text={t('pipeline.loadFailed')} onretry={() => controller.retry()} testid="pipeline-error" />
 	{:else if !data || isEmptyPipeline(data)}
 		<CardTabEmpty title={t('card.tab.pipeline.emptyTitle')} text={t('card.tab.pipeline.emptyText')} />
 		{#if off.length > 0}

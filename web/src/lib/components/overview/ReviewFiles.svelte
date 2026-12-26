@@ -1,4 +1,5 @@
 <script lang="ts">
+	import LoadFailed from '../app/LoadFailed.svelte';
 	import FileText from '@lucide/svelte/icons/file-text';
 	import Download from '@lucide/svelte/icons/download';
 	import { untrack } from 'svelte';
@@ -66,7 +67,7 @@
 <section class="@container flex min-w-0 flex-col gap-1.5" data-testid="review-files">
 	<h3 class="text-sm font-semibold">{t('cc.review.files.title', { count: files?.length ?? ids.length })}{#if uploaded}<span class="text-muted-foreground font-normal">{` · ${t('cc.review.files.uploaded', { time: uploaded })}`}</span>{/if}</h3>
 	{#if failed}
-		<p class="text-destructive text-xs" role="alert">{t('common.loadFailed')} <Button variant="link" class="h-auto p-0 text-xs" onclick={() => attempt(load)}>{t('common.retry')}</Button></p>
+		<LoadFailed text={t('common.loadFailed')} onretry={() => attempt(load)} />
 	{:else if !files}
 		<div class="bg-muted/60 h-24 animate-pulse rounded-md" role="status" aria-label={t('common.loading')}></div>
 	{:else}

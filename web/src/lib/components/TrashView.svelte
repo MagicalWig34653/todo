@@ -1,4 +1,5 @@
 <script lang="ts">
+	import LoadFailed from './app/LoadFailed.svelte';
 	import { onMount } from 'svelte';
 	import { api, type TrashEntry } from '#lib/api.js';
 	import { cardDetail } from '#lib/cardDetail.svelte.js';
@@ -73,11 +74,7 @@
 	{#if problem}<p class="text-destructive text-sm font-medium" role="alert" data-testid="trash-problem">{problem}</p>{/if}
 
 	{#if failed}
-		<div class="flex flex-col items-start gap-3" role="alert" data-testid="trash-error">
-			<p class="text-destructive font-medium">{t('common.loadFailed')}</p>
-			<p class="text-muted-foreground text-sm">{failed}</p>
-			<Button variant="outline" onclick={() => { failed = null; void load(); }}>{t('common.retry')}</Button>
-		</div>
+		<LoadFailed text={t('common.loadFailed')} detail={failed} onretry={() => { failed = null; void load(); }} testid="trash-error" />
 	{:else if entries === null}
 		<div class="flex flex-col gap-3" role="status" aria-label={t('common.loading')}>
 			<Card loading />

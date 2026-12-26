@@ -1,13 +1,11 @@
 // German strings for the page "Jetzt" (contracts/session-status.yaml).
 export const deNow = {
 	'now.title': 'Jetzt',
-	'now.hint': 'Oben die Plätze, darunter was gerade in deinen Projekten passiert: laufende Karten, Sitzungen, offene Fragen und Reviews.',
 	'now.live': 'Live',
 	'now.asOf': 'Stand {time}',
 	'now.loading': 'Wird geladen …',
 	'now.error': 'Der Stand konnte nicht geladen werden.',
 	'now.errorStale': 'Aktualisierung fehlgeschlagen, es wird der letzte bekannte Stand gezeigt.',
-	'now.retry': 'Erneut versuchen',
 	'now.empty': 'Gerade passiert nichts',
 	'now.emptyHint': 'Sobald ein Agent arbeitet oder etwas auf dich wartet, erscheint es hier.',
 	'now.quiet': 'Ruhig ({count} Projekte ohne Aktivität in den letzten 24 Std.)',

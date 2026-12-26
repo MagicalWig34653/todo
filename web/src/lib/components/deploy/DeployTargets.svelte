@@ -1,4 +1,5 @@
 <script lang="ts">
+	import LoadFailed from '#lib/components/app/LoadFailed.svelte';
 	import { tick, untrack } from 'svelte';
 	import { api, type Project } from '#lib/api.js';
 	import { can, roleOf } from '#lib/access.js';
@@ -196,10 +197,7 @@
 	{#if status === 'loading'}
 		<Card loading aria-label={t('deploy.loading')} />
 	{:else if status === 'failed'}
-		<div class="flex flex-wrap items-center gap-2" role="alert">
-			<span>{t('deploy.loadFailed')}</span>
-			<Button size="sm" variant="outline" onclick={() => void load()}>{t('common.retry')}</Button>
-		</div>
+		<LoadFailed text={t('deploy.loadFailed')} onretry={load} />
 	{:else if editing}
 		<form bind:this={formEl} class="flex min-w-0 flex-col gap-4" novalidate data-testid="deploy-form" onsubmit={(e) => { e.preventDefault(); void save(); }}>
 			<h3 class="font-semibold">{existing ? t('deploy.form.edit', { name: existing.name }) : t('deploy.form.new')}</h3>

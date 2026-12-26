@@ -19,6 +19,7 @@
 </script>
 
 <script lang="ts">
+	import LoadFailed from './app/LoadFailed.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Card } from '#lib/components/ui/card/index.js';
 	import { onMount, untrack } from 'svelte';
@@ -217,10 +218,7 @@
 	</div>
 
 	{#if failed && !loaded}
-		<Card class="flex flex-wrap items-center gap-3 text-sm" role="alert" data-testid="graph-failed">
-			<span>{t('common.loadFailed')}</span>
-			<Button variant="outline" size="sm" onclick={reload}>{t('common.retry')}</Button>
-		</Card>
+		<LoadFailed text={t('common.loadFailed')} onretry={reload} testid="graph-failed" />
 	{:else if !loaded}
 		<div class="surface-module flex flex-col overflow-hidden rounded-2xl py-1" role="status" aria-live="polite" data-testid="graph-loading">
 			<span class="sr-only">{t('graph.loading')}</span>

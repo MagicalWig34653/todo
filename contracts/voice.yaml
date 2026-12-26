@@ -39,7 +39,7 @@ info:
     diese Antwort selbst als text-Nachricht des Brain.
     Wolkenstimme (1.4.0, ADR 0030 Nachtrag R1 Schritt 4): Jede Antwort trägt cloudVoice. true heißt, der Runner darf den Antworttext einer Cloud-Stimme (OpenAI-TTS) geben; false
     heißt nur lokale Stimme. refused und forwarded sind feste Texte (true). Eine status-Antwort ist false, sobald eine ihrer Zeilen aus einem lokal-only-Projekt stammt: Name des Projekts
-    oder eines Elternprojekts enthält „kubus“ (Groß-/Kleinschreibung und Akzente egal), oder das Projekt oder ein Elternprojekt steht in der Server-Umgebung
+    oder eines Elternprojekts enthält das Sperrwort (Groß-/Kleinschreibung und Akzente egal), oder das Projekt oder ein Elternprojekt steht in der Server-Umgebung
     TODO_VOICE_LOCAL_ONLY_PROJECTS (UUIDs, durch Komma getrennt); Zeilen ohne bekanntes Projekt zählen als lokal-only. Ein Runner, der das Feld nicht erhält (älterer Server), spricht lokal.
     OpenAI-Stimme vom Server (1.5.0, Karte E0D21E27): POST /v1/runner/voice/jobs/{id}/speech liefert die Antwort dieses Auftrags als WAV, gesprochen
     von OpenAI-TTS mit dem einen Schlüssel des Servers (nur Umgebung OPENAI_API_KEY bzw. OPENAI_API_KEY_FILE). Gesprochen wird nur die eigene
@@ -50,7 +50,7 @@ info:
     stellen Admins auch in der PWA ein (Einstellungs-Kategorie voice, ADR 0025); eine gesetzte Umgebungsvariable sperrt das Feld.
     Fragen klären per Gespräch (1.6.0, Telefon T2 erster Ausbau, Karte 47829A7A, docs/telefon-t2/FRAGEN-PER-GESPRAECH.md): nur der Weg OpenAI Realtime vom Server
     (Wegwahl, Weg lokal und Rückfrage bei Mac-Ausfall folgen). POST /v1/voice/conversations legt die Tagesordnung fest: offene Fragen und wartende Reviews, die die Person sieht,
-    blockierend zuerst, dann nach Projektname, dann älteste zuerst; Einträge aus Nur-lokal-Projekten (in der Verwaltung gewählte und Kubus) fehlen auf diesem Weg und werden als
+    blockierend zuerst, dann nach Projektname, dann älteste zuerst; Einträge aus Nur-lokal-Projekten (in der Verwaltung gewählte und Kunde A) fehlen auf diesem Weg und werden als
     localOnlySkipped gezählt. Ohne Server-Schlüssel 409 no_route case openai_not_configured, an der Monatsgrenze 409 no_route case limit_reached, ohne Recht
     „Sprache nutzen“ 403 voice_not_allowed. Recht: Administratoren immer; sonst Freigabe für Person oder Team (GET/PUT /v1/voice/grants, DELETE /v1/voice/grants/{id},
     nur Administratoren; monthlyLimitCents je Person, sonst TODO_TTS_MONTHLY_LIMIT_CENTS). Ein Zähler und eine Grenze je Person für T1-Stimme und Gespräche.
@@ -61,7 +61,7 @@ info:
     Telefon schickt {type: audio, audio: base64 PCM16 24 kHz}, {type: control, action: next|later|explain|confirm_order|reject_order} (die letzten zwei sind die Tasten zur Rückfrage hand_to_brain; die Frage kommt als {type: answer, order: true}, {type: order_closed} nimmt die Tasten weg), {type: mute, on}, {type: end}; Server schickt state, audio,
     stop (Wiedergabe sofort verwerfen), item, proposed, saved, later, answer (text: gesprochene Antwort auf eine freie Frage oder der feste Satz zu Auftrag bzw. Ablehnung; question: der gehörte Satz), usage, summary, error (code), ended (reason). Nach dem Verbinden schickt der Server einen kurzen Ton als audio und hört zu (Konzept Z1 → Z2); die Agenda beginnt erst auf Wunsch (gesprochen oder control next). Der Assistent nutzt die Werkzeuge next_item,
     explain_item, propose_answer, confirm_answer, later_item, look_up (freie Frage: ohne query die Lage, sonst Karte oder Projekt; nur was die Person sieht, lokal-only-Projekte nie; Frage und Antwort stehen danach in #brain), hand_to_brain (Auftrag als Nachricht der Person „Per Telefon: …“ in #brain mit Quittung forwarded; nur nach einem gesprochenen Satz, einmal je Satz, Klasse C nie), end_conversation, die der Server ausführt. Klasse C wird per Sprache abgelehnt („Das mache ich nicht
-    per Sprache. Du findest es in der Karte.“). kubusNotice und kubusNoticeText („Über OpenAI bitte keine Patientendaten nennen.“) für Personen mit Nur-lokal-Projekten.
+    per Sprache. Du findest es in der Karte.“). localOnlyNotice und localOnlyNoticeText („Über OpenAI bitte keine Patientendaten nennen.“) für Personen mit Nur-lokal-Projekten.
     Messprotokoll ohne Inhalte: POST …/turns, GET /v1/voice/metrics/turns.csv und conversations.csv (eigene Zeilen, Administratoren alle), Aufbewahrung 90 Tage.'
 security:
 - bearerAuth: []
@@ -364,7 +364,7 @@ paths:
     post:
       operationId: startConversation
       summary: Gespräch beginnen (Weg openai), Tagesordnung festlegen (Sitzung)
-      requestBody: {content: {application/json: {schema: {type: object, properties: {client: {type: string, description: 'iphone | mac_app'}, appVersion: {type: string}, network: {type: string, description: 'wlan | mobil'}, focus: {type: object, description: 'Gespräch zu genau einer Frage oder einem Review (Karte 18ADA170): die Tagesordnung hat nur diesen Eintrag; ein nicht sichtbarer Eintrag gibt 404', required: [kind, id], properties: {kind: {type: string, description: 'question | review'}, id: {type: string, format: uuid}}}, callID: {type: string, format: uuid, description: '1.9.0: eigener Anruf (contracts/calls.yaml), aus dem das Gespräch entsteht. Die Stimme kennt damit den Anrufgrund; ein Grund, der "kubus" enthält oder ein lokal-only-Projekt nennt, geht nicht an OpenAI. Fremde, unbekannte oder ungültige Kennung gibt 404, es entsteht nichts'}}}}}}
+      requestBody: {content: {application/json: {schema: {type: object, properties: {client: {type: string, description: 'iphone | mac_app'}, appVersion: {type: string}, network: {type: string, description: 'wlan | mobil'}, focus: {type: object, description: 'Gespräch zu genau einer Frage oder einem Review (Karte 18ADA170): die Tagesordnung hat nur diesen Eintrag; ein nicht sichtbarer Eintrag gibt 404', required: [kind, id], properties: {kind: {type: string, description: 'question | review'}, id: {type: string, format: uuid}}}, callID: {type: string, format: uuid, description: '1.9.0: eigener Anruf (contracts/calls.yaml), aus dem das Gespräch entsteht. Die Stimme kennt damit den Anrufgrund; ein Grund, der das Sperrwort enthält oder ein lokal-only-Projekt nennt, geht nicht an OpenAI. Fremde, unbekannte oder ungültige Kennung gibt 404, es entsteht nichts'}}}}}}
       responses:
         '201': {description: begonnen, content: {application/json: {schema: {$ref: '#/components/schemas/Conversation'}}}}
         '403': {description: 'voice_not_allowed: title „Gespräche sind für dich nicht freigeschaltet“, text „<Name> kann Gespräche für dich freischalten. Schreiben kannst du dem Brain jederzeit.“'}
@@ -485,7 +485,7 @@ paths:
     get:
       operationId: listVoiceLocalOnlyProjects
       summary: 'Projekte, die fürs Sprechen nur lokal bleiben (Administratoren, 1.10.0, Karte 1645237C)'
-      description: 'Gespeichert wird über PUT/DELETE /v1/admin/settings/voice.localOnlyProjects (contracts/admin-settings.yaml); eine gesetzte TODO_VOICE_LOCAL_ONLY_PROJECTS sperrt (409 setting_locked). Projekte mit „kubus“ im Namen (always) bleiben immer lokal.'
+      description: 'Gespeichert wird über PUT/DELETE /v1/admin/settings/voice.localOnlyProjects (contracts/admin-settings.yaml); eine gesetzte TODO_VOICE_LOCAL_ONLY_PROJECTS sperrt (409 setting_locked). Projekte mit dem fest hinterlegten Sperrwort im Namen (always) bleiben immer lokal.'
       responses:
         '200':
           description: ok
@@ -518,7 +518,7 @@ components:
   schemas:
     Conversation:
       type: object
-      required: [id, state, route, kubusNotice]
+      required: [id, state, route, localOnlyNotice]
       properties:
         id: {type: string, format: uuid}
         state: {type: string, description: 'Z0 bis Z11 (Konzept 1.2)'}
@@ -526,8 +526,8 @@ components:
         usage: {$ref: '#/components/schemas/ConversationUsage'}
         agenda: {type: object, description: 'total, open, localOnlySkipped'}
         streamPath: {type: string, description: 'fehlt nach dem Ende'}
-        kubusNotice: {type: boolean, description: 'fester Hinweis Szene 02 für Personen mit Nur-lokal-Projekten'}
-        kubusNoticeText: {type: string, description: 'Über OpenAI bitte keine Patientendaten nennen. (nur wenn kubusNotice)'}
+        localOnlyNotice: {type: boolean, description: 'fester Hinweis Szene 02 für Personen mit Nur-lokal-Projekten'}
+        localOnlyNoticeText: {type: string, description: 'Über OpenAI bitte keine Patientendaten nennen. (nur wenn localOnlyNotice)'}
     ConversationUsage:
       type: object
       description: 'Verbrauch des Monats (Europe/Berlin) mit dem T1-5-Zähler; fehlt ohne Recht „Sprache nutzen“'
@@ -635,7 +635,7 @@ components:
       properties:
         intent: {type: string, enum: [status, refused, forwarded]}
         replyText: {type: string, maxLength: 4000}
-        cloudVoice: {type: boolean, description: 'seit 1.4.0: true = darf über eine Cloud-Stimme gesprochen werden, false = nur lokal (Inhalt aus einem lokal-only-Projekt, z. B. Kubus)'}
+        cloudVoice: {type: boolean, description: 'seit 1.4.0: true = darf über eine Cloud-Stimme gesprochen werden, false = nur lokal (Inhalt aus einem lokal-only-Projekt, z. B. Kunde A)'}
     VoiceJob:
       type: object
       required: [id, state, generation, messageID, attachmentID, requiredCapability, expiresAt, createdAt]

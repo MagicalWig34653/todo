@@ -542,6 +542,7 @@
 			{#each questions as q (q.id)}
 				<SettleSlot as="li" keys={[settleKey.question(q.id)]}>
 					<QuestionAnswer
+						alarm={q.alarm}
 						createdAt={q.createdAt}
 						answeredAt={q.answeredAt}
 						id={q.id}

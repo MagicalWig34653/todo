@@ -1,4 +1,5 @@
 <script lang="ts">
+	import LoadFailed from '#lib/components/app/LoadFailed.svelte';
 	import LoadingPlaceholder from '#lib/components/LoadingPlaceholder.svelte';
 	import { onMount, tick } from 'svelte';
 	import { api } from '#lib/api.js';
@@ -81,10 +82,7 @@
 	{#if status === 'loading'}
 		<LoadingPlaceholder label={t('github.loading')} testid="git-hub-page-loading" blocks={['col-span-2 h-16']} />
 	{:else if status === 'failed'}
-		<div class="flex flex-wrap items-center gap-2" role="alert">
-			<span>{t('github.loadFailed')}</span>
-			<Button size="sm" variant="outline" onclick={() => void load()}>{t('common.retry')}</Button>
-		</div>
+		<LoadFailed text={t('github.loadFailed')} onretry={load} />
 	{:else}
 		{#if !overview.available}
 			<p class="surface-well rounded-xl p-3 text-sm" data-testid="github-unavailable">{t('github.unavailable')}</p>

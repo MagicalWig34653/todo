@@ -1,4 +1,5 @@
 <script lang="ts">
+	import LoadFailed from '../app/LoadFailed.svelte';
 	import { DotText } from '#lib/components/ui/dot-text/index.js';
 	import { onMount, tick, untrack } from 'svelte';
 	import { api, type PipelineDeployment, type PipelineRelease, type QueueEntry, type SeatsSnapshot } from '#lib/api.js';
@@ -13,7 +14,7 @@
 	} from '#lib/pipelineOverview.js';
 	import { isReported, stackLevel, stationJam, versionCards } from '#lib/pipelineRight.js';
 	import { clockTime } from '#lib/clockTime.js';
-	import { isStale, seatCounts, seatName, sinceText } from '#lib/seats.js';
+	import { countedSeats, isStale, seatCounts, seatName, sinceText } from '#lib/seats.js';
 	import { ordersView, reviewWait, waitingForInfo, waitsForMe } from '#lib/seatsSituation.js';
 	import { useSeatsData } from '#lib/seatsData.svelte.js';
 	import { ui } from '#lib/ui.svelte.js';
@@ -69,7 +70,7 @@
 	const scopedItems = $derived(activeProject ? items.filter((item) => projectKey(item) === activeProject) : items);
 	const releases = $derived((snapshot?.releases ?? []).filter((entry) => !activeProject || versionKey(entry) === activeProject));
 	const deployments = $derived((snapshot?.deployments ?? []).filter((entry) => !activeProject || versionKey(entry) === activeProject));
-	const reportedSeats = $derived(snapshot?.seats ?? []);
+	const reportedSeats = $derived(countedSeats(snapshot?.seats ?? []));
 	const occupancy = $derived(seatCounts(reportedSeats, snapshot?.header));
 	const totalSeats = $derived(occupancy.running + occupancy.free + occupancy.blocked);
 	const occupiedSeats = $derived(activeProject || onlyMine ? reportedSeats.filter((seat) =>
@@ -596,13 +597,7 @@
 	</header>
 
 	{#if seats.failed}
-		<div class="surface-module border-warning text-warning-ink mb-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border-l-4 p-3 text-sm" role="alert">
-			<div>
-				<p>{t(snapshot ? 'pipelineOverview.refreshError' : 'pipelineOverview.error')}</p>
-				{#if snapshot}<p class="font-semibold">{t('pipelineOverview.stale', { time: reportTime })}.</p>{/if}
-			</div>
-			<Button variant="outline" class="min-h-11" onclick={() => seats.load()}>{t('seats.retry')}</Button>
-		</div>
+		<LoadFailed text={t(snapshot ? 'pipelineOverview.refreshError' : 'pipelineOverview.error')} detail={snapshot ? `${t('pipelineOverview.stale', { time: reportTime })}.` : undefined} onretry={() => seats.load()} class="mb-4" />
 	{:else if stale}
 		<p class="text-warning-ink bg-warning-soft mb-4 flex items-center gap-2 rounded-xl p-3 text-sm" role="status" data-testid="pipeline-stale">
 			<TriangleAlert class="size-4 shrink-0" aria-hidden="true" />

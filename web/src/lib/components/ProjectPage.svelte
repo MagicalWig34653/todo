@@ -1,4 +1,5 @@
 <script lang="ts">
+	import LoadFailed from './app/LoadFailed.svelte';
 	import { Card } from '#lib/components/ui/card/index.js';
 	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
 	import { onMount, untrack } from 'svelte';
@@ -536,10 +537,11 @@
 	{/if}
 
 	{#if cardsFailed && tab === 'tasks'}
-		<div class="text-muted-foreground mb-3 flex flex-wrap items-center gap-2 text-sm" role="status" data-testid="cards-failed">
-			<span>{t('project.cardsFailed')}</span>
-			<Button variant="outline" size="sm" onclick={() => void loadCards()}>{t('common.retry')}</Button>
-		</div>
+		<LoadFailed text={t('project.cardsFailed')} onretry={loadCards} testid="cards-failed" class="mb-3" />
+	{/if}
+
+	{#if loadFailed}
+		<LoadFailed text={t('common.loadFailed')} onretry={async () => { loadFailed = false; loadFailed = !(await attemptLoad(reload)) && !loaded; }} testid="project-failed" class="mb-3" />
 	{/if}
 
 	{#key `${tab === 'deploy' ? 'deploy' : tab === 'chat' ? 'chat' : management && tab === 'overview' ? 'overview' : graphOpen ? 'graph' : display.view}`}

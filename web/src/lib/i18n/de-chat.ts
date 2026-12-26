@@ -37,7 +37,6 @@ export const deChat = {
 	'chat.loading': 'Gespräche werden geladen …',
 	'chat.messagesLoading': 'Nachrichten werden geladen …',
 	'chat.loadFailed': 'Der Chat konnte nicht geladen werden.',
-	'chat.retry': 'Erneut versuchen',
 	'chat.empty': 'Noch keine Nachrichten in diesem Projekt. Schreib die erste Nachricht ans Team. Gespräche an Karten erscheinen hier von selbst.',
 	'chat.emptyThread': 'Noch keine Nachrichten in diesem Gespräch.',
 	'chat.offline': 'Keine Verbindung. Du kannst weiterschreiben. Nachrichten werden gesendet, sobald du wieder online bist.',

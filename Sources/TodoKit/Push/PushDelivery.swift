@@ -16,9 +16,12 @@ struct PushMessage: Equatable, Sendable {
     var ttl: TimeInterval
     /// Path in the PWA for exactly this entry (no host); only deploys have one so far.
     var url: String? = nil
+    /// Gets through a Focus (`interruption-level: time-sensitive`); a muted phone stays silent. Security alarms only.
+    var timeSensitive = false
 
     func payload() throws -> Data {
         var aps: [String: Any] = ["alert": ["title": title, "body": body], "sound": "default", "mutable-content": 1, "category": category]
+        if timeSensitive { aps["interruption-level"] = "time-sensitive" }
         if let badge { aps["badge"] = badge }
         if let threadID { aps["thread-id"] = threadID }
         // Deep-link fields for the app (userInfo): identifiers only.
@@ -38,7 +41,7 @@ enum PushContent {
     /// Text for the notification. Without `showContent` it is generic: task titles and prompts reach Apple's
     /// servers and the lock screen only when the account opted in (ADR 0021).
     static func message(for event: PushEvent, category: String, task: TodoTask, detail: String?, showContent: Bool,
-                        locale: String?, badge: Int?) -> PushMessage {
+                        locale: String?, badge: Int?, alarm: Bool = false, timeSensitive: Bool = false) -> PushMessage {
         let de = isGerman(locale)
         let title: String, body: String, cat: String, priority: Int, ttl: TimeInterval
         let name = task.title.shortened(80, singleLine: true)
@@ -77,9 +80,12 @@ enum PushContent {
         }
         // Card comments and mentions are one conversation per card (the Chat tab); everything else stacks per project.
         let thread = ["comment", "mention"].contains(event.kind) ? "task:\(event.taskID.uuidString)" : event.projectID.uuidString
-        return PushMessage(title: title, body: body.isEmpty ? title : body, kind: event.kind, taskID: event.taskID,
+        // A security alarm says so in the title; the text follows the content setting like any question.
+        let alarmWord = de ? "Sicherheitsalarm" : "Security alarm"
+        let shownTitle = alarm ? (showContent ? "\(alarmWord): \(name)" : alarmWord) : title
+        return PushMessage(title: shownTitle, body: body.isEmpty ? shownTitle : body, kind: event.kind, taskID: event.taskID,
                            projectID: event.projectID, subjectID: event.subjectID, badge: badge,
-                           threadID: thread, category: cat, priority: priority, ttl: ttl)
+                           threadID: thread, category: cat, priority: priority, ttl: ttl, timeSensitive: timeSensitive)
     }
 
     static func testMessage(locale: String?) -> PushMessage {
@@ -166,6 +172,15 @@ struct PushDelivery: Sendable {
         default:
             return nil
         }
+    }
+
+    /// Whether the event is a security alarm, and whether it is time-sensitive: only a question asked by a
+    /// connection of the recipient, so nobody else's agent can break through a Focus (same rule as calls).
+    private func alarmMark(for event: PushEvent, recipient: UUID) async throws -> (marked: Bool, timeSensitive: Bool) {
+        guard event.kind == "question", let id = event.subjectID, let q = try await TaskQuestion.find(id, on: db), q.alarm == true
+        else { return (false, false) }
+        guard q.askedByType == .integration else { return (true, false) }
+        return (true, try await OAuthGrant.find(q.askedByID, on: db)?.userID == recipient)
     }
 
     func badge(for user: User) async -> Int? {
@@ -438,9 +453,11 @@ struct PushDelivery: Sendable {
         let devices = try await PushDevice.query(on: db).filter(\.$userID == row.userID).filter(\.$revokedAt == nil).sort(\.$id).all()
         guard !devices.isEmpty else { return Result(state: "skipped", error: "no_device") }
         let badge = prefs.badge ? await badge(for: user) : nil
+        let mark = try await alarmMark(for: event, recipient: row.userID)
         return try await fanOut(row, to: devices) { device in
             return PushContent.message(for: event, category: row.category, task: task, detail: detail,
-                                              showContent: prefs.showContent, locale: device.locale, badge: badge)
+                                              showContent: prefs.showContent, locale: device.locale, badge: badge,
+                                              alarm: mark.marked, timeSensitive: mark.timeSensitive)
         }
     }
 }

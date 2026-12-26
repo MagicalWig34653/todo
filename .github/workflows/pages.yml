@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
     paths: ['docs-site/**', 'docs/**', 'contracts/**', 'README.md', '.github/workflows/pages.yml']
+  # Pull requests are checked by the job `site` in ci.yml (part of test-scope).
   workflow_dispatch:
 
 permissions:
@@ -12,7 +13,7 @@ permissions:
   id-token: write
 
 concurrency:
-  group: pages
+  group: pages-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -36,6 +37,11 @@ jobs:
         run: |
           npm ci
           node build.mjs
+      - name: Test start page and documentation in Chromium, Firefox and WebKit
+        run: |
+          npm install --no-audit --no-fund --prefix "$RUNNER_TEMP/pw" playwright@1.66.1
+          "$RUNNER_TEMP/pw/node_modules/.bin/playwright" install --with-deps chromium firefox webkit
+          PLAYWRIGHT="$RUNNER_TEMP/pw/node_modules/playwright/index.mjs" node docs-site/check.mjs
       - uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5.0.0
       - id: name
         run: echo "artifact=github-pages-${{ github.run_attempt }}" >> "$GITHUB_OUTPUT"
@@ -45,6 +51,7 @@ jobs:
           name: ${{ steps.name.outputs.artifact }}
 
   deploy:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     needs: build
     runs-on: ubuntu-24.04
     environment:

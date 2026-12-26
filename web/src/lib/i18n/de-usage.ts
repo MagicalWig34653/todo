@@ -8,7 +8,6 @@ export const deUsage = {
 	'usage.range.7': '7 T',
 	'usage.range.30': '30 T',
 	'usage.error': 'Die Kosten konnten nicht geladen werden.',
-	'usage.retry': 'Erneut versuchen',
 	'usage.setup.title': 'Noch keine Kostendaten',
 	'usage.setup.hint':
 		'Kosten erscheinen, sobald dein Agent seinen Verbrauch an Todolino meldet. Verbinde dafür Claude Code und bitte den Agenten, nach der Arbeit den Verbrauch zu melden. Übertragen werden nur Zahlen, keine Inhalte.',

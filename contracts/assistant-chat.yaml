@@ -219,6 +219,8 @@ components:
           type: object
           properties:
             reason: { type: string, nullable: true, enum: [no_account_right, no_key, limit_reached, project_not_released], description: null = nutzbar }
+            spentUSD: { type: number, description: 'Kosten der API im laufenden Monat (UTC), Karten-Chat und Seitenleiste; fehlt ohne API-Recht oder ohne Schlüssel' }
+            limitUSD: { type: integer, description: 'Monatslimit; fehlt wie spentUSD' }
     Context:
       type: object
       properties:

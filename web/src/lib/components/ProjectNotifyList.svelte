@@ -1,4 +1,5 @@
 <script lang="ts">
+	import LoadFailed from './app/LoadFailed.svelte';
 	import { onMount } from 'svelte';
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
 	import { api, type ProjectNotify } from '#lib/api.js';
@@ -46,10 +47,7 @@
 		<p class="text-muted-foreground text-xs">{t('pnotify.list.intro')}</p>
 	</div>
 	{#if failed}
-		<div class="flex flex-col items-start gap-2 text-sm" role="alert" data-testid="project-notify-list-failed">
-			<p>{t('pnotify.list.failed')}</p>
-			<Button variant="outline" size="sm" class="min-h-11 sm:min-h-8" onclick={load}>{t('pnotify.retry')}</Button>
-		</div>
+		<LoadFailed text={t('pnotify.list.failed')} onretry={load} testid="project-notify-list-failed" />
 	{:else if !items}
 		<div class="skeleton-wait flex flex-col gap-2" role="status" aria-busy="true">
 			<span class="sr-only">{t('pnotify.list.loading')}</span>

@@ -99,23 +99,23 @@
 		</ul>
 	</section>
 
-	<fieldset class="flex flex-col gap-2">
+	<fieldset class="flex min-w-0 flex-col gap-2 [overflow-wrap:break-word]">
 		<legend class="label-mono mb-1">{t('notify.prefs')}</legend>
 		{#each PUSH_CATEGORIES as key (key)}
 			{@const hint = key === 'deploy_reminder'}
 			<!-- The reminder only comes with the notices about approvals: indented under them, with a line that says so. -->
-			<label class={['flex min-h-9 gap-2.5 text-sm', hint ? 'ml-7 items-start' : 'items-center']}>
+			<label class={['flex min-h-9 flex-wrap gap-2.5 text-sm', hint ? 'ml-7 items-start' : 'items-center']}>
 				<Checkbox class={hint ? 'mt-0.5' : ''} checked={prefs.categories[key] ?? PUSH_DEFAULTS[key]} onchange={(e) => setCategory(key, e.currentTarget.checked)} data-testid="pref-{key}" aria-describedby={hint ? 'pref-deploy_reminder-hint' : undefined} />
-				<span>{t(`notify.prefs.${key}` as MessageKey)}{#if hint}<span id="pref-deploy_reminder-hint" class="text-muted-foreground block text-xs">{t('notify.prefs.deploy_reminder.hint')}</span>{/if}</span>
+				<span class="min-w-0 flex-1 basis-32">{t(`notify.prefs.${key}` as MessageKey)}{#if hint}<span id="pref-deploy_reminder-hint" class="text-muted-foreground block text-xs">{t('notify.prefs.deploy_reminder.hint')}</span>{/if}</span>
 			</label>
 		{/each}
-		<label class="flex min-h-9 items-start gap-2.5 text-sm">
+		<label class="flex min-h-9 flex-wrap items-start gap-2.5 text-sm">
 			<Switch class="mt-0.5" checked={prefs.showContent} onchange={(e) => setFlag({ showContent: e.currentTarget.checked })} data-testid="pref-showContent" aria-describedby="pref-showContent-hint" />
-			<span>{t('notify.prefs.showContent')}<span id="pref-showContent-hint" class="text-muted-foreground block text-xs">{t('notify.prefs.showContent.hint')}</span></span>
+			<span class="min-w-0 flex-1 basis-32">{t('notify.prefs.showContent')}<span id="pref-showContent-hint" class="text-muted-foreground block text-xs">{t('notify.prefs.showContent.hint')}</span></span>
 		</label>
-		<label class="flex min-h-9 items-center gap-2.5 text-sm">
+		<label class="flex min-h-9 flex-wrap items-center gap-2.5 text-sm">
 			<Switch checked={prefs.badge} onchange={(e) => setFlag({ badge: e.currentTarget.checked })} data-testid="pref-badge" />
-			<span>{t('notify.prefs.badge')}</span>
+			<span class="min-w-0 flex-1 basis-32">{t('notify.prefs.badge')}</span>
 		</label>
 	</fieldset>
 
