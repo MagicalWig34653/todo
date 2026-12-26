@@ -33,7 +33,7 @@
 		type PlanDecision,
 		type PlanState
 	} from '#lib/pipeline.js';
-	import { executionSection, liveStep, retryHintKey } from '#lib/pipelineExecution.js';
+	import { executionSection, liveStep, mayContinue, retryHintKey } from '#lib/pipelineExecution.js';
 	import { Badge, type BadgeVariant } from '#lib/components/ui/badge/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Textarea } from '#lib/components/ui/textarea/index.js';
@@ -52,11 +52,12 @@
 		canEdit: boolean;
 		/** The person may start the execution on a runner (project owner). */
 		mayStart: boolean;
+		lockedReason: string;
 		reviewPending: boolean;
 		onreview: () => void;
 		ondecided: () => void | Promise<void>;
 	}
-	let { view, controller, canEdit, mayStart, reviewPending, onreview, ondecided }: Props = $props();
+	let { view, controller, canEdit, mayStart, lockedReason, reviewPending, onreview, ondecided }: Props = $props();
 
 	const data = $derived(view.data);
 	const plan = $derived(data?.plan ?? null);
@@ -103,7 +104,7 @@
 	const counts = $derived(stepCounts(data));
 	const execution = $derived(executionSection(data, view.bindings, mayStart));
 	const live = $derived(liveStep(data));
-	const retryHint = $derived(retryHintKey(data, mayStart));
+	const retryHint = $derived(retryHintKey(data, mayContinue(data, mayStart)));
 	/** The messages of the execution have their own place, in the section "Ausführung". */
 	const message = $derived(view.feedback && view.feedback.scope !== 'execution' ? view.feedback : null);
 	const liveLook = { running: 'text-ui-accent-ink', waiting: 'text-muted-foreground', warning: 'text-warning' } as const;
@@ -116,7 +117,7 @@
 <div class="flex min-w-0 flex-col gap-5" data-testid="card-pipeline">
 	<!-- Outside the branches below: the first start must not rebuild the section (focus, announced message). -->
 	{#if view.status === 'ready' && execution.show}
-		<CardExecution {view} {controller} {mayStart} {reviewPending} {onreview} onchanged={ondecided} />
+		<CardExecution {view} {controller} {mayStart} {lockedReason} {reviewPending} {onreview} onchanged={ondecided} />
 	{/if}
 	{#if view.status === 'loading'}
 		<LoadingPlaceholder label={t('pipeline.loading')} testid="card-pipeline-loading" blocks={['col-span-2 h-16']} />

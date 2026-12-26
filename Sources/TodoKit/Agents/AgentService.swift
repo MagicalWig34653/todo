@@ -1,16 +1,6 @@
 import Fluent
 import Vapor
 
-extension ProjectAccess {
-    /// Agent execution is an independent capability; edit access must never imply it. It belongs to the *current*
-    /// owner (ProjectSharing owner, or the admin of the owning team), never to the creator field of the project.
-    func startAgent(in projectID: UUID) async throws -> Project {
-        let project = try await project(projectID)
-        guard try await SharingAccess(user: user, db: db).visibility(project).canTransferOwnership else { throw Abort(.forbidden) }
-        return project
-    }
-}
-
 struct AgentCheckpointInput: Content {
     let contextRevision: Int
     let sessionReference: String
@@ -84,16 +74,29 @@ struct AgentRunDTO: Content {
 struct AgentService {
     static let leaseDuration: TimeInterval = 90
 
-    /// Called inside the ownership-transfer transaction (after the new owner is stored). Runner capabilities of anyone who
-    /// no longer owns the project end now: their open jobs are cancelled and their runs fenced (the repository slot stays
-    /// occupied until the runner confirms termination, like a human stop), and bindings nothing refers to are removed.
-    /// Bindings with history stay as inert rows: every later use re-checks the current owner.
+    /// After a change of roles, shares, inheritance, team members or the parent project: people who lost the start right
+    /// anywhere lose their runner access there at once. The caller holds the sharing-graph lock.
+    static func revokeLostRunnerAccess(on db: any Database) async throws {
+        let projects = Set(try await ProjectRunnerBinding.query(on: db).filter(\.$revokedAt == nil).all().map(\.projectID))
+        for projectID in projects.sorted(by: { $0.uuidString < $1.uuidString }) {
+            try await revokeRunnerAccess(projectID: projectID, on: db)
+        }
+    }
+
+    /// Called inside the transaction that changed the owner or the start right (after the change is stored). Runner
+    /// capabilities of anyone who may no longer start agents in the project end now: their
+    /// open jobs are cancelled and their runs fenced (the repository slot stays occupied until the runner confirms termination,
+    /// like a human stop), and bindings nothing refers to are removed. Bindings with history stay as inert rows: every later
+    /// use re-checks the right.
     static func revokeRunnerAccess(projectID: UUID, on db: any Database) async throws {
         guard let project = try await Project.find(projectID, on: db) else { return }
         let bindings = try await ProjectRunnerBinding.query(on: db).filter(\.$projectID == projectID).all()
+            .sorted { ($0.deviceID.uuidString, $0.id?.uuidString ?? "") < ($1.deviceID.uuidString, $1.id?.uuidString ?? "") }
         for binding in bindings {
             if let device = try await RunnerDevice.find(binding.deviceID, on: db), let owner = try await User.find(device.ownerID, on: db),
-               try await SharingAccess(user: owner, db: db).visibility(project).canTransferOwnership { continue }
+               try await SharingAccess(user: owner, db: db).visibility(project).canStartAgent { continue }
+            // Same order as `release` (sharing graph, device, work rows): a claim or progress report in flight finishes first.
+            try await lockRow(table: RunnerDevice.schema, id: binding.deviceID, on: db)
             try await withdraw(binding, kind: "owner_changed", on: db)
         }
     }
@@ -146,14 +149,14 @@ struct AgentService {
     static func authorized(_ binding: ProjectRunnerBinding, device: RunnerDevice, on db: any Database) async throws {
         guard binding.deviceID == device.id, device.revokedAt == nil, binding.revokedAt == nil,
               let user = try await User.find(device.ownerID, on: db) else { throw Abort(.notFound) }
-        _ = try await ProjectAccess(user: user, db: db).startAgent(in: binding.projectID)
+        try await ProjectAccess(user: user, db: db).startAgent(in: binding.projectID)
     }
 
     /// Non-throwing variant for runner lists: bindings of projects the device owner may no longer start agents in
     /// (for example after an ownership transfer) are left out instead of failing the whole list.
     static func isAuthorized(_ binding: ProjectRunnerBinding, device: RunnerDevice, on db: any Database) async throws -> Bool {
         do { try await authorized(binding, device: device, on: db); return true }
-        catch let e as Abort where e.status == .notFound || e.status == .forbidden { return false }
+        catch let e as any AbortError where e.status == .notFound || e.status == .forbidden { return false }
     }
 
     /// The device row serializes claims across bindings referring to the same local repository.
@@ -381,7 +384,7 @@ extension AgentService {
     static func humanJob(_ id: UUID, user: User, on db: any Database) async throws -> AgentJob {
         guard let job = try await AgentJob.find(id, on: db) else { throw Abort(.notFound) }
         let access = ProjectAccess(user: user, db: db)
-        _ = try await access.startAgent(in: job.projectID)
+        try await access.controlAgentRun(in: job.projectID, requestedBy: job.requestedBy)
         let task = try await access.task(job.taskID)
         guard task.projectID == job.projectID else { throw Abort(.notFound) }
         return job
@@ -403,7 +406,8 @@ extension AgentService {
             try await lockRow(table: RunnerDevice.schema, id: initialBinding.deviceID, on: db)
             guard let binding = try await ProjectRunnerBinding.find(body.bindingID, on: db), binding.revokedAt == nil else { throw Abort(.notFound) }
             let access = ProjectAccess(user: user, db: db)
-            _ = try await access.startAgent(in: binding.projectID)
+            try await access.startAgent(in: binding.projectID)
+            if origin == .scheduler { try await access.requireAutoStartOwner(in: binding.projectID) }
             let task = try await access.task(body.taskID)
             guard task.projectID == binding.projectID else { throw Abort(.notFound) }
             guard let device = try await RunnerDevice.find(binding.deviceID, on: db), device.ownerID == user.id,
