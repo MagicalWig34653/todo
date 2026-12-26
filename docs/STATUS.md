@@ -73,6 +73,14 @@
 - Bei vielen Merges verdrängt ein neuer Image-Lauf den wartenden; dann zieht erst der Nachtlauf `:edge` nach.
 - Offen: `docs/BETRIEB.md` und `deploy/swarm/config-help.tsv` sagen noch „edge folgt jedem Build von main“; jetzt nur volle Stände (Änderung dort gleicht den Zweig `deploy` ab, deshalb nicht mitgemacht).
 
+## 26.12.2026: Voller CI-Lauf kürzer (Karte `DCDF05FC`, f-179f8d12; PR #412 in `main`, `2775c70c6`; kein Release, kein Deploy)
+
+- Gemessen: vorher Median 74 Job-Minuten aus 30 vollen Läufen (Lauf 51994424426 mit gleichem Teststand: 76, längster Job 11,4 min); nachher Lauf 52000715292: 47 Job-Minuten, längster Job 7,6 min.
+- Gleicher Bestand: 1947 Backend-Tests (1902 grün, 45 übersprungen wie vorher, Namen und Ergebnisse identisch), 31 Browser-Tests im Backend-E2E-Job.
+- Ziel „halbe Rechenzeit“ (37 min) nicht erreicht. Größte Reste: Browser-Specs im Backend-E2E (5,2 min) und auf der Deploy-Seite (4 min), Bauen 5,5 min, zwei Testteile 12 min.
+- „Deploy folders“ fiel im Lauf einmal mit `page.reload` über 60 s um (bekannt sporadisch), Wiederholung grün.
+- `scripts/ci-test-times.txt` hält die Sekunden je Testklasse; bei schiefen Teilen neu aus den Job-Logs erzeugen.
+
 ## 24.12.2026: Deploy-Vergleich nach Ordnern (Karte `95F4A4B2`, f-f0875139; Branch `brain/deploy-folders-95f4a4b2`, kein Deploy)
 
 - Ordnerzeilen mit Schieber in der Deploy-Ansicht; Server: Durchgänge ab 500 Dateien, leere Ordner werden entfernt (Vertrag `contracts/deploy.yaml` 1.26.0).
