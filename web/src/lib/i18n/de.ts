@@ -980,7 +980,7 @@ export const de = {
 	'lage.agoNow': 'Stand gerade eben',
 	'lage.stale': 'veraltet',
 	'lage.none': 'Noch keine Meldung von deinem Rechner.',
-	'lage.setup': 'Dafür koppelst du unter Agenten deinen Rechner.',
+	'lage.setup': 'Rechner unter Agenten koppeln.',
 	'lage.setupName': 'Gib dem Gerät beim Koppeln den Namen „Wächter“, damit seine Meldungen hier erscheinen.',
 	'lage.setupLink': 'Zu den Agenten',
 	'lage.error': 'Die Meldung deines Rechners konnte nicht geladen werden. Der nächste Versuch startet in einer Minute.',

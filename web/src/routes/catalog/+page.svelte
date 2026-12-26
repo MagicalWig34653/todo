@@ -719,8 +719,9 @@
 
 	{#snippet empties()}
 		<EmptyState title="Noch keine Aufgaben. Lege mit „Neue Aufgabe“ die erste an." />
+		<EmptyState plain title="Gerade ist nichts unterwegs." />
 	{/snippet}
-	{@render block('empty-state', 'Leerer Zustand', 'Ein Satz: was fehlt und was man tut.', '<EmptyState title="Noch keine Aufgaben. …" />', empties)}
+	{@render block('empty-state', 'Leerer Zustand', 'Ein Satz: was fehlt und was man tut. In einer Kachel ohne grauen Kasten (plain).', '<EmptyState title="Noch keine Aufgaben. …" />', empties)}
 
 	{#snippet locks()}
 		<LockNote sentence="Dafür brauchst du Bearbeiten. Du hast Lesen. Kim verwaltet das Projekt." />

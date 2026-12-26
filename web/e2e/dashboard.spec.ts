@@ -22,8 +22,7 @@ test.afterAll(async () => {
 const widgetOrder = (p: Page) => p.getByTestId('dash-grid').locator(':scope > [data-testid^="widget-"]').evaluateAll((list) => list.map((s) => s.getAttribute('data-testid')!.replace('widget-', '')));
 const noSideScroll = async (p: Page) => expect(await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
 
-async function shoot(p: Page, name: string) {
-	const dir = process.env.DASHBOARD_SHOTS;
+async function shoot(p: Page, name: string, dir = process.env.DASHBOARD_SHOTS) {
 	if (!dir) return;
 	await expect(p.getByTestId('widget-loading')).toHaveCount(0);
 	for (const scheme of ['light', 'dark'] as const) {
@@ -31,7 +30,7 @@ async function shoot(p: Page, name: string) {
 		await p.evaluate(() => document.fonts.ready);
 		// Grow the window to the content: a full-page shot would leave the fixed phone tab bar in the middle of the picture.
 		const size = p.viewportSize()!;
-		const height = await p.evaluate(() => Math.ceil(document.querySelector('[data-testid="dashboard"]')!.getBoundingClientRect().bottom + window.scrollY) + 96);
+		const height = await p.evaluate(() => Math.max(document.documentElement.scrollHeight, Math.ceil(document.querySelector('[data-testid="dashboard"]')!.getBoundingClientRect().bottom + window.scrollY) + 96));
 		await p.setViewportSize({ width: size.width, height: Math.max(size.height, height) });
 		// Finish colour transitions first, or a theme switch is captured half way (invisible buttons).
 		await p.screenshot({ path: `${dir}/${name}-${scheme}.png`, fullPage: true, animations: 'disabled' });
@@ -50,10 +49,23 @@ test('a new account starts on the overview; empty widgets explain without repeat
 	await expect(board.getByTestId('widget-projects')).toContainText('Noch keine Projekte');
 	await expect(board.getByTestId('widget-flow')).toContainText('Gerade ist nichts unterwegs');
 	await expect(board.getByRole('button', { name: /Aufgabe erstellen|Projekt anlegen|Projekt hinzufügen/ })).toHaveCount(0);
-	await shoot(page, 'leer-desktop');
+	await expect(board.getByTestId('widget-utilization')).toContainText('Rechner unter Agenten koppeln.');
+	// E2E_PICTURES is the folder the CI run keeps as an artifact.
+	const pictures = process.env.DASHBOARD_SHOTS ?? process.env.E2E_PICTURES;
+	await shoot(page, 'leer-desktop', pictures);
+	await page.setViewportSize({ width: 820, height: 1180 });
+	await noSideScroll(page);
+	await shoot(page, 'leer-tablet', pictures);
 	await page.setViewportSize(PHONE);
 	await noSideScroll(page);
-	await shoot(page, 'leer-phone');
+	// Card 20955E30: the empty tiles "Für dich" and "Ablauf" say their sentence without a grey box, about half as high on the phone.
+	for (const id of ['forYou', 'flow']) {
+		const tile = board.getByTestId(`widget-${id}`);
+		await expect(tile.getByTestId('widget-empty')).toBeVisible();
+		await expect(tile.locator('.surface-well')).toHaveCount(0);
+		expect((await tile.boundingBox())!.height, `height of the empty tile ${id}`).toBeLessThan(110);
+	}
+	await shoot(page, 'leer-phone', pictures);
 });
 
 test('the old overview address leads to the start page, and there is no second overview', async () => {
