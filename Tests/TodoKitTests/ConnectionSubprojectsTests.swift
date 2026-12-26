@@ -210,6 +210,56 @@ final class ConnectionSubprojectsTests: XCTestCase {
         }
     }
 
+    /// The Apple app of before this card: a list without groups and exclusions is sent without any `selection`.
+    func testARequestWithoutASelectionKeepsTheTickAndWhatIsDeselected() async throws {
+        try await run { e in
+            func save(_ projects: [UUID]) async throws {
+                let r = try await rest(e, .PUT, "/oauth/grants/\(e.grant)/projects", ["project_ids": projects.map(\.uuidString)])
+                XCTAssertEqual(r.status, .ok, "\(r.body ?? [:])")
+            }
+            let child = try await project(e, "Child", under: e.root)
+            let out = try await project(e, "Deselected", under: e.root)
+            let grouped = try await project(e, "Deselected by group", under: e.root)
+            let group = ProjectGroup(); group.userID = try e.f.user.requireID(); group.name = "Private"; group.nameKey = "private"
+            group.createdAt = Date(); group.updatedAt = Date(); try await group.save(on: e.db)
+            let groupID = try group.requireID()
+            for id in [grouped, e.unrelated] { try await ProjectGroupMember(groupID: groupID, projectID: id).save(on: e.db) }
+            var rule = SelectionRule(); rule.subtreeProjectIDs = [e.root]; rule.subtreesDecided = true
+            rule.excludedProjectIDs = [out]; rule.excludedGroupIDs = [groupID]
+            try await choose(e, [e.root], subtrees: [e.root])
+            try await ProjectSelectionResolver(userID: e.f.user.requireID(), db: e.db).store(rule, of: e.grant)
+
+            try await save([e.root])
+            var now = try await reach(e)
+            XCTAssertEqual(now, [e.root, child])
+            let later = try await project(e, "Later", under: e.root)
+            now = try await reach(e)
+            XCTAssertEqual(now, [e.root, child, later])
+
+            // What the person now chooses by name counts, the rest of the group stays out.
+            try await save([e.root, out, e.unrelated])
+            now = try await reach(e)
+            XCTAssertEqual(now, [e.root, child, later, out, e.unrelated])
+
+            // The ticked project is gone from the list: its sub-projects go with it.
+            try await save([e.unrelated])
+            now = try await reach(e)
+            XCTAssertEqual(now, [e.unrelated])
+        }
+    }
+
+    /// Without a tick nothing changes: the list replaces groups and exclusions, but the person is not asked again.
+    func testARequestWithoutASelectionKeepsTheAnswerNo() async throws {
+        try await run { e in
+            let child = try await project(e, "Child", under: e.root)
+            try await choose(e, [e.root], subtrees: [])
+            let r = try await rest(e, .PUT, "/oauth/grants/\(e.grant)/projects", ["project_ids": [e.root.uuidString]])
+            XCTAssertEqual((r.body?["selection"] as? [String: Any])?["subtreesDecided"] as? Bool, true, "\(r.body ?? [:])")
+            let now = try await reach(e)
+            XCTAssertFalse(now.contains(child))
+        }
+    }
+
     func testProjectsTheConnectionCreatesBelongToItsSelection() async throws {
         try await run { e in
             try await choose(e, [e.root], subtrees: [e.root])
