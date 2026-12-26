@@ -7,6 +7,7 @@ full load, remove, and count that nothing stays behind.
 The server is the test double from fake_server.py on 127.0.0.1; the jobs fetch the given commit from the repository.
 """
 import os
+import pty
 import pwd
 import subprocess
 import sys
@@ -52,6 +53,27 @@ def check(condition, text):
         raise SystemExit(1)
 
 
+def at_terminal(command, answer):
+    """Runs the command with a terminal of its own, as a person would, and answers the one question."""
+    pid, master = pty.fork()
+    if pid == 0:
+        os.execvp(command[0], command)
+    text, answered = b"", False
+    while True:
+        try:
+            block = os.read(master, 4096)
+        except OSError:
+            break
+        if not block:
+            break
+        text += block
+        if not answered and b"[j/N]" in text:
+            os.write(master, f"{answer}\n".encode())
+            answered = True
+    os.waitpid(pid, 0)
+    return text.decode(errors="replace")
+
+
 def job(state, directory, seconds=300, **extra):
     value = {"id": str(uuid.uuid4()), "kind": "test", "recipe": "python-unittest", "cloneURL": REPO, "commit": COMMIT,
              "directory": directory, "timeoutSeconds": seconds, **extra}
@@ -81,11 +103,15 @@ def main():
     installer = Path(tempfile.mkdtemp()) / "install.sh"
     installer.write_text(out("sh", str(HERE.parent / "build-installer.sh"), url))
     code = state.new_code()
-    command = ["sh", str(installer), code, "--cpu", "25", "--ram", "25", "--disk", "5", "--yes"]
+    command = ["sh", str(installer), code, "--cpu", "25", "--ram", "25", "--disk", "5"]
     paired = False
     try:
-        print(out(*command))
+        shown = at_terminal(command, "n")
+        check("Abgebrochen" in shown and snapshot() == {**before, "listeners": listeners()}, "answered no: nothing changed")
+        shown = at_terminal(command, "j")
         paired = True
+        print(shown)
+        check("Verbunden" in shown, "one command, one question, answered yes")
         check(out("systemctl", "is-active", "todolino-node").strip() == "active", "one command installed the service")
         check([x for x in listeners() if x not in before["listeners"] and x != own_port] == [], "no new open port")
         check("todolino" not in out("ss", "-tulnp"), "the program listens nowhere")
@@ -145,8 +171,19 @@ def main():
             print(out("journalctl", "-u", "todolino-node", "--no-pager", "-n", "60", check=False))
             print(out("todolino-node", "remove", "--yes", "--now", check=False))
 
-    reuse = out(*command, check=False)
+    reuse = at_terminal(command, "j")
     check("Einmalcode gilt nicht" in reuse, "the used code is refused")
+
+    # "Remove" clicked in Todolino: the device removes itself and reports back.
+    reports = len(state.removed)
+    out(*command[:2], state.new_code(), *command[3:], "--yes")
+    state.heartbeat_answer = {"command": "remove"}
+    deadline = time.time() + 120
+    while time.time() < deadline and (len(state.removed) == reports or any(os.path.exists(p) for p in CREATED)):
+        time.sleep(2)
+    check(len(state.removed) > reports and state.removed[-1]["left"] == [] and not any(map(os.path.exists, CREATED)),
+          "removed from Todolino, without anyone at the device")
+    time.sleep(3)
     server.shutdown()
     server.server_close()
     after = snapshot()

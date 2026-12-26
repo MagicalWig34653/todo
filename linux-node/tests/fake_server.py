@@ -19,6 +19,7 @@ class State:
         self.heartbeats = []
         self.removed = []
         self.heartbeat_answer = {}
+        self.result_status = 204
 
     def new_code(self):
         code = secrets.token_urlsafe(8)
@@ -59,7 +60,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, state.queue.pop(0)) if state.queue else self._send(204)
         if self.path.startswith("/v1/node/jobs/") and self.path.endswith("/result"):
             state.results.append((self.path.split("/")[4], body))
-            return self._send(204)
+            return self._send(state.result_status)
         if self.path == "/v1/node/removed":
             state.removed.append(body)
             state.tokens.discard(token)

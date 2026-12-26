@@ -1,0 +1,192 @@
+openapi: 3.1.0
+info:
+  title: Todolino device program (Linux node) API
+  version: 0.1.0
+  description: |
+    Interface between the device program in linux-node/ and the Todolino server. Explanation in German:
+    docs/LINUX-GERAETE.md, decision: docs/adr/0056-linux-geraeteprogramm.md.
+
+    Status: the device side is implemented and tested against a test double. The server endpoints under /v1/node are
+    NOT implemented yet (part 2). Pairing reuses the existing POST /v1/runner/pair (contracts/agents.yaml).
+
+    Rules for the server:
+    - The device only opens outgoing HTTPS connections; the server never calls the device. Redirects are not followed.
+    - 401 on any call means "access revoked": the device stops its job and deletes all work data.
+    - Unknown fields or values in a job make the device reject the whole job. New fields need a new device version.
+    - Per project "tests / builds / agents" is decided by the server when it hands out jobs (new projects: off).
+    - The server never sends command lines, scripts, environment variables or credentials.
+    - Errors 4xx on a result: the device drops that result. 5xx or no connection: it sends it again.
+servers:
+- url: https://todo.example.org
+security:
+- deviceToken: []
+paths:
+  /v1/runner/pair:
+    post:
+      summary: Redeem a one-time code (existing endpoint)
+      description: |
+        The code works once and for ten minutes (ADR 0008). Part 2 must make sure that a code created for a Linux device
+        only yields a device that can use /v1/node, and no project bindings of an owner.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code]
+              properties:
+                code: {type: string}
+      responses:
+        '200':
+          description: Device token, shown once
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [deviceID, token]
+                properties:
+                  deviceID: {type: string, format: uuid}
+                  token: {type: string}
+        '401': {description: Unknown, used or expired code}
+  /v1/node/heartbeat:
+    post:
+      summary: Every 15 s (every 2 s while a job runs); renews the lease of running jobs
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [version, limits, recipes, runningJobIDs, diskUsedBytes]
+              properties:
+                version: {type: string}
+                limits: {$ref: '#/components/schemas/Limits'}
+                recipes:
+                  type: array
+                  description: What this device can run; everything else is shown as locked.
+                  items: {$ref: '#/components/schemas/Recipe'}
+                runningJobIDs: {type: array, items: {type: string, format: uuid}}
+                diskUsedBytes: {type: integer}
+      responses:
+        '200':
+          description: Wishes of the server; all fields optional, {} is valid
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  paused: {type: boolean, description: No new jobs; running ones finish.}
+                  command:
+                    type: string
+                    enum: [stopJobs, remove]
+                    description: |
+                      stopJobs: emergency stop, the running job is ended and reported "requeued".
+                      remove: end the running job ("requeued") and remove the program completely; then /v1/node/removed.
+                      "Let jobs finish first" = send paused until runningJobIDs is empty, then remove.
+                  limits:
+                    description: Can only lower what was chosen on the device; higher values are ignored.
+                    $ref: '#/components/schemas/Limits'
+                  cancelJobIDs: {type: array, items: {type: string, format: uuid}}
+        '401': {description: Access revoked}
+  /v1/node/jobs/claim:
+    post:
+      summary: Take the next job for this device
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [recipes]
+              properties:
+                recipes: {type: array, items: {$ref: '#/components/schemas/Recipe'}}
+      responses:
+        '200':
+          description: One job, now leased to this device
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Job'}
+        '204': {description: Nothing to do}
+        '401': {description: Access revoked}
+  /v1/node/jobs/{id}/result:
+    post:
+      summary: Outcome of a job; idempotent
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [outcome, output]
+              properties:
+                outcome:
+                  type: string
+                  enum: [passed, failed, timedOut, requeued, rejected]
+                  description: requeued = not finished, put it back into the queue.
+                exitCode: {type: [integer, 'null']}
+                output:
+                  type: string
+                  description: Last 64 KiB of the job output. Foreign text, to be filtered for secrets and escaped.
+                seconds: {type: integer}
+      responses:
+        '204': {description: Stored}
+        '401': {description: Access revoked}
+  /v1/node/removed:
+    post:
+      summary: The device removed itself; the server revokes the token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [counted, left]
+              properties:
+                counted: {type: integer, description: Parts the program had created.}
+                left:
+                  type: array
+                  description: Kinds of parts that could not be removed; empty = nothing left.
+                  items: {type: string, enum: [dir, file, user, mount, service]}
+      responses:
+        '204': {description: Token revoked}
+components:
+  securitySchemes:
+    deviceToken: {type: http, scheme: bearer}
+  schemas:
+    Limits:
+      type: object
+      properties:
+        cpu: {type: integer, description: Percent of all cores, 10 to 90 on the device}
+        ram: {type: integer, description: Percent of the memory, 10 to 90 on the device}
+        disk: {type: integer, description: GB of the work volume}
+        when:
+          type: string
+          enum: [always, night, idle, night-idle]
+          description: night = 22 to 6 local time of the device; idle = only while the machine has little load.
+    Recipe:
+      type: string
+      enum: [python-unittest, npm-test, npm-build, cargo-test, cargo-build, go-test, go-build, swift-test, swift-build]
+    Job:
+      oneOf:
+      - title: Built-in self check
+        type: object
+        additionalProperties: false
+        required: [id, kind]
+        properties:
+          id: {type: string, format: uuid}
+          kind: {const: selfcheck}
+      - title: Test or build of one commit
+        type: object
+        additionalProperties: false
+        required: [id, kind, recipe, cloneURL, commit]
+        properties:
+          id: {type: string, format: uuid}
+          kind: {type: string, enum: [test, build], description: Has to match the recipe.}
+          recipe: {$ref: '#/components/schemas/Recipe'}
+          cloneURL: {type: string, pattern: '^https://', description: 'Without user info; reachable without a login.'}
+          commit: {type: string, pattern: '^[0-9a-f]{40}$'}
+          directory: {type: string, description: Relative folder inside the repository, no "..".}
+          timeoutSeconds: {type: integer, minimum: 1, description: The device caps it (default 60 min).}

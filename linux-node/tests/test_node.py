@@ -343,6 +343,43 @@ class AgentTests(Case):
         agent.tick()
         self.assertEqual(agent.started, [])
 
+    def test_a_result_the_server_refuses_is_not_sent_forever(self):
+        agent = self.agent(outcome=0)
+        self.server.state.result_status = 410
+        self.server.state.queue += [job(), job(id="22222222-2222-2222-2222-222222222222")]
+        for _ in range(3):
+            agent.tick()
+        self.assertEqual(len(agent.started), 2)
+
+    def test_nonsense_answers_do_not_end_the_program(self):
+        agent = self.agent()
+        for answer in (["x"], "x", {"cancelJobIDs": 5, "limits": "x"}):
+            self.server.state.heartbeat_answer = answer
+            agent.tick()
+
+    def test_a_nearly_full_host_takes_no_new_job(self):
+        agent = self.agent()
+        self.system.free = 1 * GIB
+        self.server.state.queue.append(job())
+        agent.tick()
+        self.assertEqual(agent.started, [])
+
+    def test_remove_from_todolino_starts_the_removal_outside_the_limits(self):
+        agent = self.agent()
+        self.server.state.heartbeat_answer = {"command": "remove"}
+        agent.tick()
+        self.assertIn(["systemd-run", "--collect", "--unit=todolino-remove", str(self.layout.program), "remove",
+                       "--yes", "--now"], self.system.commands)
+
+
+class QuestionTests(unittest.TestCase):
+    def test_the_answer_is_read_from_the_terminal(self):
+        master, slave = os.openpty()
+        self.addCleanup(os.close, master)
+        self.addCleanup(os.close, slave)
+        os.write(master, b"j\n")
+        self.assertEqual(node._ask("Weiter? [j/N] ", os.ttyname(slave)).strip(), "j")
+
 
 class FakeProcess:
     def __init__(self, code):

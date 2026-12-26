@@ -33,6 +33,7 @@ SLICE = "todolino.slice"
 SERVICE = "todolino-node.service"
 GIB = 1024 ** 3
 HOST_DISK_RESERVE = 5 * GIB     # stays free on the host disk when the work volume is created
+HOST_DISK_MINIMUM = 2 * GIB     # below this, no new job: the work volume grows on the host disk
 OUTPUT_TAIL = 64 * 1024
 POLL_S = 15
 IDLE_LOAD = 0.5                 # 1-minute load per core below which the device counts as free
@@ -74,6 +75,7 @@ KIND_TEXT = {"dir": "Ordner", "file": "Datei", "user": "Benutzer", "mount": "Arb
 
 class NodeError(Exception):
     """A problem the person at the device has to know about; the text is shown to them."""
+    status = 0      # HTTP status, when the server answered
 
 
 class Revoked(NodeError):
@@ -250,7 +252,9 @@ class Client:
         except urllib.error.HTTPError as error:
             if error.code == 401:
                 raise Revoked("Zugang gesperrt.") from None
-            raise NodeError(f"Todolino antwortet mit Fehler {error.code}.") from None
+            problem = NodeError(f"Todolino antwortet mit Fehler {error.code}.")
+            problem.status = error.code
+            raise problem from None
         except OSError:
             raise NodeError("Todolino ist nicht erreichbar.") from None
         try:
@@ -412,7 +416,12 @@ class Agent:
     def send_reports(self):
         while self.reports:
             job_id, body = self.reports[0]
-            self.client.post(f"/v1/node/jobs/{job_id}/result", body)
+            try:
+                self.client.post(f"/v1/node/jobs/{job_id}/result", body)
+            except NodeError as error:
+                if not 400 <= error.status < 500 or isinstance(error, Revoked):
+                    raise       # try again later
+                self.log(f"job {job_id}: result refused ({error.status})")
             self.reports.pop(0)
 
     def apply(self, answer):
@@ -424,7 +433,8 @@ class Agent:
                              f"MemoryMax={self.system.ram_bytes() * self.limits.ram // 100}"])
             self.applied = self.limits
         command = answer.get("command")
-        cancelled = answer.get("cancelJobIDs") or []
+        cancelled = answer.get("cancelJobIDs")
+        cancelled = cancelled if isinstance(cancelled, list) else []
         if self.running and (command in ("stopJobs", "remove") or self.running[0]["id"] in cancelled):
             self.finish("requeued", stop=True)
         if command == "remove":
@@ -458,16 +468,18 @@ class Agent:
                 self.finish("passed" if code == 0 else "timedOut" if seconds >= limit else "failed")
             elif "night" in self.limits.when and not may_work("night", self.clock(), 0):
                 self.finish("requeued", stop=True)
-        command = self.apply(self.client.post("/v1/node/heartbeat", {
+        answer = self.client.post("/v1/node/heartbeat", {
             "version": VERSION, "limits": dataclasses.asdict(self.limits), "recipes": self.recipes(),
             "runningJobIDs": [self.running[0]["id"]] if self.running else [],
-            "diskUsedBytes": self.system.used_bytes(self.layout.work)}) or {})
+            "diskUsedBytes": self.system.used_bytes(self.layout.work)})
+        command = self.apply(answer if isinstance(answer, dict) else {})
         if self.running and "night" in self.limits.when and not may_work("night", self.clock(), 0):
             self.finish("requeued", stop=True)
         self.send_reports()
         if (command or self.running or self.paused or self.layout.drain.exists()
                 or not may_work(self.limits.when, self.clock(), load)
-                or self.system.used_bytes(self.layout.work) >= self.limits.disk * GIB):
+                or self.system.used_bytes(self.layout.work) >= self.limits.disk * GIB
+                or self.system.free_bytes(self.layout.state) < HOST_DISK_MINIMUM):
             return
         offered = self.client.post("/v1/node/jobs/claim", {"recipes": self.recipes()})
         if not offered:
@@ -725,12 +737,13 @@ def remove(layout, system, ask, now=False, yes=False, wait=time.sleep):
     return left
 
 
-def _ask(prompt):
+def _ask(prompt, tty="/dev/tty"):
+    # Not from stdin: in "curl … | sh" that is the script. Two handles, a terminal cannot be opened "r+" as text.
     try:
-        with open("/dev/tty", "r+") as terminal:
-            terminal.write(prompt)
-            terminal.flush()
-            return terminal.readline()
+        with open(tty, "w") as question, open(tty) as answer:
+            question.write(prompt)
+            question.flush()
+            return answer.readline()
     except OSError:
         return ""
 
