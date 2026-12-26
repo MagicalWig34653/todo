@@ -11,7 +11,7 @@
 	import { errorMessage, t } from '#lib/i18n/index.js';
 	import { sameList, startLiveRefresh } from '#lib/liveRefresh.js';
 	import {
-		announceAnswers, canWithdraw, composerHint, composerPlaceholder, runnerBox, limitText, messageNotice, needsPolling, pendingQuestion, sendBody, sourceLabel, routeOf, routeLabel, sendBlocked, fieldNotice, canAskOverApi, suggestions, textTooLong,
+		announceAnswers, canWithdraw, composerHint, composerPlaceholder, runnerBox, limitText, messageNotice, needsPolling, pendingQuestion, sendBody, sourceLabel, routeOf, routeLabel, sendBlocked, noticeAtField, canAskOverApi, suggestions, textTooLong,
 		type AssistantContext
 	} from '#lib/sideAssistant.js';
 	import { sideAssistant } from '#lib/sideAssistant.svelte.js';
@@ -67,7 +67,7 @@
 	const away = $derived(runnerBox(status, auth.user?.isAdmin === true));
 	const route = $derived(routeOf(status));
 	const blocked = $derived(sendBlocked(status));
-	const notAtField = $derived(open ? null : fieldNotice(status, auth.user?.isAdmin === true));
+	const notAtField = $derived(noticeAtField(status, open, auth.user?.isAdmin === true));
 	const empty = $derived(messages !== null && messages.length === 0 && !outgoing);
 	const project = $derived(context.kind === 'none' ? null : workspace.projects.find((p) => p.id === context.projectID) ?? null);
 	const canAnswer = $derived(hasRole(project?.role, 'comment'));
@@ -318,7 +318,7 @@
 						<p class="font-bold">{notice.title}</p>
 						<div class="flex flex-wrap gap-2">
 							<Button size="sm" variant="outline" class="min-h-11 menu:min-h-8" disabled={busyID === m.id || blocked} data-testid="assistant-retry" onclick={() => act(m, 'retry')}>{t('assistantChat.retry')}</Button>
-							{#if route === 'api'}
+							{#if route === 'api' && !notAtField}
 								<Button size="sm" variant="outline" class="min-h-11 menu:min-h-8" disabled={choosing} data-testid="assistant-to-runner" onclick={() => onroute('runner')}>{t('assistantChat.route.switchToRunner')}</Button>
 							{/if}
 						</div>

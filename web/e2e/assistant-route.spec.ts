@@ -12,7 +12,7 @@ async function picture(name: string) {
 	const directory = process.env.E2E_PICTURES;
 	if (!directory) return;
 	const before = page.viewportSize()!;
-	for (const [width, colorScheme] of [[1280, 'light'], [1280, 'dark'], [390, 'light'], [390, 'dark']] as const) {
+	for (const [width, colorScheme] of [[1280, 'light'], [1280, 'dark'], [820, 'light'], [820, 'dark'], [390, 'light'], [390, 'dark']] as const) {
 		await page.setViewportSize({ width, height: 844 });
 		await page.emulateMedia({ colorScheme });
 		await page.waitForTimeout(600); // buttons and fields fade to the new colours
@@ -45,6 +45,8 @@ test.afterAll(async () => {
 
 test('an account without the API right sees the reason and nothing is switched', async () => {
 	await openAssistant();
+	await expect(page.getByTestId('assistant-empty')).toBeVisible();
+	await picture('empty');
 	await choose('api');
 	await expect(page.getByTestId('assistant-route-blocked')).toContainText('Für dein Konto nicht freigegeben.');
 	await page.getByTestId('chat-input').fill('Was ist offen?');
@@ -62,6 +64,7 @@ test('the administrator allows the account and releases a project', async () => 
 	await page.getByTestId('assistant-release').getByRole('checkbox').first().check();
 	await page.getByTestId('assistant-save').click();
 	await expect(page.getByTestId('assistant-saved')).toBeVisible();
+	await picture('admin');
 });
 
 test('the chosen way answers, is labelled and stays after a reload', async () => {
@@ -79,6 +82,23 @@ test('the chosen way answers, is labelled and stays after a reload', async () =>
 	await expect(page.getByTestId('assistant-route')).toContainText('Runner');
 });
 
+test('loading and a failed load are shown, not an empty panel', async () => {
+	const history = /\/v1\/assistant\/conversations\//;
+	let release = () => {};
+	const held = new Promise<void>((resolve) => (release = resolve));
+	await page.route(history, async (route) => {
+		await held;
+		await route.abort();
+	});
+	await openAssistant();
+	await expect(page.getByTestId('assistant-conversation-loading')).toBeVisible();
+	await picture('loading');
+	release();
+	await expect(page.getByTestId('assistant-load-failed')).toBeVisible();
+	await picture('load-failed');
+	await page.unroute(history);
+});
+
 test('a question waiting for the Mac can be asked over the API, the stored choice stays', async () => {
 	await openAssistant();
 	await page.getByTestId('chat-input').fill('Was braucht mich heute?');
@@ -88,6 +108,16 @@ test('a question waiting for the Mac can be asked over the API, the stored choic
 	await page.getByTestId('assistant-ask-api').click();
 	await expect(page.getByTestId('assistant-route-label').last()).toHaveText('Assistent · API', { timeout: 20_000 });
 	await expect(page.getByTestId('assistant-route')).toContainText('Runner');
+});
+
+test('a failed API call says so and offers the runner', async () => {
+	await openAssistant();
+	await choose('api');
+	await page.getByTestId('chat-input').fill('Ist etwas kaputt?');
+	await page.getByTestId('chat-send').click();
+	await expect(page.getByTestId('assistant-api-failed')).toBeVisible({ timeout: 30_000 });
+	await picture('api-failed');
+	await choose('runner');
 });
 
 test('a project that is not released says so and leads to the release', async () => {

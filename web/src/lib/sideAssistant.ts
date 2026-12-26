@@ -120,6 +120,12 @@ export function fieldNotice(s: AssistantChatStatus, isAdmin = false, now = new D
 	if (!api || !runner) return null;
 	return { kind: 'nobody', title: t('assistantChat.route.nobody.title'), body: t('assistantChat.route.nobody.body', { api, runner }) };
 }
+/** An open question hides the box only while its own notice already says it: a running answer, a limit, or the runner way. */
+export function noticeAtField(s: AssistantChatStatus, open: AssistantChatMessage | null, isAdmin = false, now = new Date()): FieldNotice | null {
+	const said = open ? messageNotice(open)?.kind : null;
+	if (open && (routeOf(s) !== 'api' || said === 'working' || said === 'limit')) return null;
+	return fieldNotice(s, isAdmin, now);
+}
 /** The line and the placeholder follow the same truth as the box above them (`waiting` = the open question waits for the runner). */
 const runnerAway = (s: AssistantChatStatus, waiting: boolean) => waiting || s.runner === 'offline';
 export function composerHint(s: AssistantChatStatus, waiting: boolean): string {

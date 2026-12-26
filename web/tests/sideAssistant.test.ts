@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createApi, type FetchLike, type AssistantChatAction, type AssistantChatMessage, type AssistantChatStatus, type AssistantConversationSummary } from '../src/lib/api';
 import {
 	announceAnswers, canWithdraw, composerHint, composerPlaceholder, runnerBox, runnerGap, contextLine, contextPayload, conversationLine, deriveContext, grantableUsers, limitText, messageNotice, needsPolling, panelView,
-	pendingQuestion, requestStep, routeOf, routeLabel, apiReason, apiUsage, runnerReason, sendBlocked, fieldNotice, canAskOverApi, sendBody, sourceLabel, suggestions, textTooLong, MAX_TEXT, actionView
+	pendingQuestion, requestStep, routeOf, routeLabel, apiReason, apiUsage, runnerReason, sendBlocked, fieldNotice, noticeAtField, canAskOverApi, sendBody, sourceLabel, suggestions, textTooLong, MAX_TEXT, actionView
 } from '../src/lib/sideAssistant';
 import { t } from '../src/lib/i18n/index';
 
@@ -355,6 +355,15 @@ describe('answer route: API or runner (card 152C59C9)', () => {
 		expect(apiUsage(api({ api: { reason: null, spentUSD: 0.034, limitUSD: 200 } }))).toBe('Diesen Monat 0,03 $ von 200 $.');
 		expect(apiUsage(api())).toBeNull();
 		expect(apiReason(api({ api: { reason: 'limit_reached', spentUSD: 200.4, limitUSD: 200 } }))).toBe('Monatslimit erreicht (200,4 $ von 200 $).');
+	});
+	it('keeps the reason at the field after a failed or waiting question', () => {
+		const closed = api({ api: { reason: 'project_not_released' } });
+		const failed = { role: 'user', route: 'api', state: 'failed' } as AssistantChatMessage;
+		const waiting = { role: 'user', route: 'runner', state: 'waiting' } as AssistantChatMessage;
+		expect(noticeAtField(closed, failed)).toMatchObject({ kind: 'apiBlocked' });
+		expect(noticeAtField(closed, waiting)).toMatchObject({ kind: 'apiBlocked' });
+		expect(noticeAtField(closed, { ...failed, state: 'answering' })).toBeNull();
+		expect(noticeAtField(status({ route: 'runner', runner: 'offline', api: { reason: 'no_key' } }), waiting)).toBeNull();
 	});
 	it('says when the limit is over and offers the settings to administrators only', () => {
 		const limit = api({ api: { reason: 'limit_reached', spentUSD: 200, limitUSD: 200 } });
