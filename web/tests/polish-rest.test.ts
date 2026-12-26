@@ -55,3 +55,7 @@ it('names no agent tools and no page that does not exist in the page texts', () 
 	expect(texts.match(/'usage\.[\w.]*hint':\s*'[^']*(MCP|report_usage)[^']*'/gi) ?? []).toEqual([]);
 	expect(texts).not.toMatch(/gehe zu „Heute“/);
 });
+
+it('keeps the picture tour out of the full end-to-end run, which has a time limit', () => {
+	expect(readFileSync('../scripts/e2e-ci.sh', 'utf8').match(/^SKIP="([^"]*)"/m)![1]!.split(' ')).toContain('polish-pages');
+});

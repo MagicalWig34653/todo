@@ -40,10 +40,12 @@
 - Offen: Linos Antwort, ob „Kanban/Liste“ neben „Board · Liste“ bleiben soll; iPhone-App ist eine eigene Karte.
 - Stand 26.12.: `main` mit #356 eingeholt. Abnahme-Befunde behoben: Zahl im Reiter „Reviews“ nur einmal, seitliches Überlaufen am Handy durch den gleitenden Schieber-Knopf (`overflow-x-clip`), Zähler-Kontrast. macOS-Katalogbilder sind veraltet. Merge von PR #366 nach grüner CI samt Browser-Lauf (`e2e.yml`, `web=branch`).
 
-## 25.12.2026: Politur der übrigen Seiten (Karte `3B035C44`, f-4349bb37; Branch `brain/pwa-polish-rest-3b035c44`, kein Deploy)
+## 25.12.2026: Politur der übrigen Seiten (Karte `3B035C44`, f-4349bb37; PR #368 in `main` als `5d55791a`, kein Deploy)
 
 - Orange nur noch auf der Sprechtaste, Kästchen/Auswahl/Schalter aus dem Katalog, „Labels“, Platzhalter statt Ladesätze,
-  flache Kästen als Module. Geprüft: vitest, svelte-check, `tests/polish-rest.test.ts`; Bilder über `e2e/polish-pages.spec.ts`.
+  flache Kästen als Module. Geprüft: vitest, svelte-check, `tests/polish-rest.test.ts`; Bilder über `e2e/polish-pages.spec.ts` (nur auf Abruf, nicht im vollen E2E-Lauf:
+  `e2e.yml` mit `specs=polish-pages:chromium`). Offen: Teams, Brain, Kosten und Pipeline zeigen beim Laden schon den
+  Leerzustand.
 
 ## 24.12.2026: Deploy-Vergleich nach Ordnern (Karte `95F4A4B2`, f-f0875139; Branch `brain/deploy-folders-95f4a4b2`, kein Deploy)
 
