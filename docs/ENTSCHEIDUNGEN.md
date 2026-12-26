@@ -1082,6 +1082,12 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
 - **Grenze:** Folgt auf einen vollen Stand sofort ein weiterer Merge, verdrängt dessen Image-Bau den wartenden. Dann bleiben `:edge`/`:latest` auf dem älteren vollen Stand, bis der Nachtlauf sie nachzieht.
 - **Projektseite:** PR-Prüfung als Job `site` in `ci.yml` statt in `pages.yml`, damit das Sammel-Urteil sie enthält.
 
+## Voller CI-Lauf: Testklassen parallel, zwei Teile (26.12.2026, Karte DCDF05FC, f-179f8d12)
+
+- **Entscheidung:** „Backend tests“ sind zwei Jobs statt vier. Jede Testklasse läuft als eigener Prozess, vier nebeneinander (`scripts/ci-test-shard.sh`); die Teile werden nach gemessenen Sekunden je Klasse gebildet (`scripts/ci-test-times.txt`, fehlende Klasse = 1 s je Test). Ersetzt die vier Gruppen aus 87DEF800.
+- **Browser-Specs im CI-Lauf:** ein `web-check.sh`-Aufruf je Job; `WEB_CHECK_UNIT=0` lässt dort svelte-check und vitest aus, sie laufen einmal im Job „PWA“.
+- **Git:** `ci.yml` bricht eine Übertragung ab, die zwei Minuten lang unter 1000 Byte/s bleibt. Grund: Der 23-Minuten-Teil war kein Verteilungsfehler, sondern ein hängender Checkout (16,7 min, anderer Lauf 22,6 min).
+
 ## Testdaten höchstens so lang wie die Spalte (15.12.2026, Karte C3F47D8E)
 
 - Entscheidung: Tests legen Texte nie länger an als die Spalte (Kartentitel 255 Zeichen). `ChatAssistantTests.testLinksAndPathsAreRemovedWholeFromTheProjectStatus` prüft die Länge jetzt selbst, damit ein zu langer Titel auch unter SQLite rot wird.
