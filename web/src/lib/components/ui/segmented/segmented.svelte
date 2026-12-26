@@ -37,8 +37,10 @@
 	/** Stacked: the labels do not fit side by side (large text), so every segment gets its own row instead of being cut off. */
 	let stacked = $state(false);
 	let root = $state<HTMLElement>();
+	// A segment that is added later (a tab that arrives with the data) has to be measured too.
+	const count = $derived(options.length);
 	$effect(() => {
-		if (!root || signs) return;
+		if (!root || signs || !count) return;
 		const node = root;
 		// Always judged from the side-by-side layout: a stacked control shrinks its surroundings and would never unstack.
 		// Each label against its own segment, so that rounding does not add up over the segments.
