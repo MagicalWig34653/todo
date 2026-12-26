@@ -1511,6 +1511,7 @@ export const de = {
 	'card.side.who': 'Von',
 	'card.side.attachments': 'Anhänge',
 	'card.side.date': 'Datum',
+	'card.side.datePriority': 'Datum und Priorität',
 	'card.side.dateEdit': 'Datum festlegen',
 	'card.side.clear': '{name} entfernen',
 	'card.side.reminderAdd': 'Erinnerung hinzufügen',

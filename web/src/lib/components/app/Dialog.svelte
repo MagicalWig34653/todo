@@ -111,7 +111,7 @@
 			{#if notice.text}
 				<Message tone={notice.conflict ? 'note' : 'error'} title={notice.conflict ? t('conflict.title') : undefined} class={large ? 'mx-3 mt-2 md:mx-5' : 'mb-3'} data-testid="notice">
 					{notice.text}
-					{#snippet action()}<Button variant="ghost" size="xs" class="hit-area" onclick={() => notice.clear()}>{t('common.cancel')}</Button>{/snippet}
+					{#snippet action()}<Button variant="ghost" size="xs" class="hit-area" onclick={() => notice.clear()}>{t('common.close')}</Button>{/snippet}
 				</Message>
 			{/if}
 			{#if large}

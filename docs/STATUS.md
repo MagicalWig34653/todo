@@ -40,6 +40,14 @@
 - Nachbesserung nach Abnahme (Branch `brain/deploy-folders-fix-95f4a4b2`): kein Regler bei gemischtem Ordner, keine wirkungslosen Tasten, Startzustand und Handyzeilen wie im Entwurf, FTPS-Test `testFTPSRemovesOnlyEmptyFolders` (`scripts/test-deploy-servers.sh`).
 - Offen: Aufnahme ins nächste Release; Server-Deploy bei Lino.
 
+## 25.12.2026: HIG-Blocker und hohe Punkte (Karte `17A4E197`, f-75d3aafc; PR #356 und todo-apple #190, kein Deploy, kein TestFlight)
+
+- Umgesetzt: Titel im Graph am Tablet; gestapelte Umschalter, Karten-Kopf, Kartentitel und Profil bei 200 % Schrift; kein Ersatzwert und kein Leer-Text beim Laden/Fehler (Karte, Teams, Pipeline); Kosten mit nächstem Schritt. iPhone (#190, Entwurf): harte Unterkante unter der Sprechtaste.
+- Nach der Abnahme nachgebessert: Umschalter wachsen mit der Schrift, Aufgaben-Reiter brechen um, weitere Ansichten passen bei 200 %, Ladefehler nur einmal gemeldet, Platzhalter beim Laden der Karte, Pipeline ohne Leer-Text beim Laden.
+- Geprüft: svelte-check 0 Fehler, vitest 2587/2587. `web/e2e/hig-blockers.spec.ts` (15 Ansichten bei 200 %) mit `costs`, `card-open-requests`, `list-polish` grün (Lauf 51787214365, Bilder hell und dunkel). Der Zeittest `attentionProjects.test.ts` fiel zweimal einmalig um und lief einzeln grün.
+- iPhone: #190 bleibt Entwurf; die UI-Läufe haben Fehler, die schon vor der Änderung da waren. `BarReadabilityUITests` belegt nur die Erreichbarkeit, die harte Unterkante zeigen die Vorher/Nachher-Bilder.
+- Offen: Prüfung am echten Handy; #190 und TestFlight; Frage zu echtem Kontolöschen (heute nur Sperren und Anonymisieren).
+
 ## 25.12.2026: Punkte-Anzeige baut sich nicht mehr bei jeder Aktualisierung auf (Karte `7BFF59C3`, f-b98a6367, Branch `brain/dot-replay-7bff59c3-1225`; nur PWA, kein Deploy, kein TestFlight)
 
 - Überblick und Deploy: Aufbau nur beim ersten Anzeigen und beim Zeitraumwechsel; Regel in `docs/entscheidungen.md`. `dial` und `DotMeter` haben keine Aufbau-Animation.
