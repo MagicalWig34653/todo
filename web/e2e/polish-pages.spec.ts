@@ -119,6 +119,18 @@ test('seeds an account with content', async () => {
 	await post('/v1/usage', {
 		rows: [1, 2, 3, 4].map((n) => ({ day: day(n), sessionKey: `thread-${n}`, model: 'claude-sonnet-5-5', provider: 'claude', inputTokens: 40_000 * n, outputTokens: 9_000 * n, cacheWriteTokens: 2_000, cacheReadTokens: 300_000 }))
 	});
+	await post('/v1/seats', {
+		header: { ampel: 'gruen', freeForBrain: 0 },
+		seats: [
+			{ id: 'claude-1', kind: 'claude', state: 'running', project: 'thermoctl', card: 'Heizkurve glätten', verdict: { kind: 'working' }, activity: 'Schreibt Tests für die Kurve.' },
+			{ id: 'claude-2', kind: 'claude', state: 'running', project: 'Todolino', card: 'Suche: Tippfehler verzeihen', verdict: { kind: 'working' }, activity: 'Prüft die Suche am Handy.' }
+		],
+		queue: [
+			{ id: 'ready-web', type: 'folge', project: 'Todolino', card: 'Kalender: Wochenansicht' },
+			{ id: 'wait-spot', type: 'wartet', project: 'Wetter', card: 'Standort automatisch erkennen' }
+		],
+		orders: [{ id: 'order-1', text: 'Den Wochenrückblick vorbereiten', status: 'open' }]
+	}, 'put');
 	await post('/v1/channels/brain/messages', { kind: 'text', text: 'Die Abnahme der Kalenderseite ist durch, zwei Fragen warten auf dich.', clientUUID: crypto.randomUUID() });
 	await post(`/v1/tasks/${ids.tasks.calendar}/plan`, { body: '## Ziel\nKalender abgleichen.\n\n1. Bauen\n2. Prüfen', agentName: 'claude-code' }, 'put');
 	const gone = await post('/v1/tasks', { projectID: ids.projects.todolino, title: 'Alte Entwürfe aufräumen' });
