@@ -1,4 +1,5 @@
 <script lang="ts">
+	import LoadingPlaceholder from '#lib/components/LoadingPlaceholder.svelte';
 	import { onMount, tick } from 'svelte';
 	import { api } from '#lib/api.js';
 	import { t, type MessageKey } from '#lib/i18n/index.js';
@@ -78,7 +79,7 @@
 <div class="flex min-w-0 flex-col gap-4" data-testid="github-page">
 	<p class="text-muted-foreground text-sm">{t('github.intro')}</p>
 	{#if status === 'loading'}
-		<p class="text-muted-foreground min-h-16 text-sm" role="status">{t('github.loading')}</p>
+		<LoadingPlaceholder label={t('github.loading')} testid="git-hub-page-loading" blocks={['col-span-2 h-16']} />
 	{:else if status === 'failed'}
 		<div class="flex flex-wrap items-center gap-2" role="alert">
 			<span>{t('github.loadFailed')}</span>

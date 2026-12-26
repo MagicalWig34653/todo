@@ -191,7 +191,7 @@
 
 	<div bind:this={sentinel} class="flex min-h-8 items-center justify-center">
 		{#if loading}
-			<span class="text-muted-foreground text-xs">{t('activity.loading')}</span>
+			<Button size="sm" variant="ghost" loading data-testid="feed-loading">{t('activity.loading')}</Button>
 		{:else if next}
 			<Button size="sm" variant="ghost" data-testid="feed-more" onclick={() => attempt(() => load())}>{t('activity.more')}</Button>
 		{:else if loadedOnce && items.length > 0}

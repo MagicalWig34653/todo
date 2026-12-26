@@ -125,7 +125,7 @@ test('the front of a card stays quiet: no number, no times, no agent line', asyn
 test('orange belongs to the talk key: nothing inside the page uses it', async () => {
 	const orange = await page.getByTestId('page-body').evaluate((body) => {
 		const probe = document.createElement('i');
-		probe.style.color = 'var(--ui-accent)';
+		probe.style.color = 'var(--accent-default)';
 		body.append(probe);
 		const accent = getComputedStyle(probe).color;
 		probe.remove();

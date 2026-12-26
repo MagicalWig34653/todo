@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
 	import WaitingDeploys from './deploy/WaitingDeploys.svelte';
 	import { descendantsOf } from '#lib/waitingDeploys.js';
 	import { MAX_LIST_LIMIT } from '#lib/assignment.js';
@@ -510,7 +511,7 @@
 						{#each ['attention', 'updated', 'due', 'progress', 'title'] as k (k)}<option value={k}>{t(`cc.sort.${k}` as MessageKey)}</option>{/each}
 					</Select>
 				</label>
-				<label class="flex min-h-9 items-center gap-2 text-sm"><input type="checkbox" bind:checked={questionFilter} />{t('cc.filter.question')}</label>
+				<label class="flex min-h-9 items-center gap-2 text-sm"><Checkbox bind:checked={questionFilter} />{t('cc.filter.question')}</label>
 			</div>
 			{#if filterOn}
 				{#if !waiting && hitCount === 0}{@render noHit()}{/if}

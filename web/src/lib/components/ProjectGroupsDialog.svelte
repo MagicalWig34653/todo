@@ -1,4 +1,5 @@
 <script lang="ts">
+	import LoadingPlaceholder from '#lib/components/LoadingPlaceholder.svelte';
 	import { onMount } from 'svelte';
 	import { api } from '#lib/api.js';
 	import { projectLabels } from '#lib/brainMandate.js';
@@ -76,7 +77,7 @@
 <form class="flex flex-col gap-3" onsubmit={save} data-testid="project-groups-form">
 	{#if error}<p class="text-destructive text-sm" role="alert">{error}</p>{/if}
 	{#if stored === null}
-		{#if !error}<p class="text-muted-foreground text-sm" role="status">{t('common.loading')}</p>{/if}
+		{#if !error}<LoadingPlaceholder label={t('common.loading')} testid="project-groups-dialog-loading" blocks={['col-span-2 h-10']} />{/if}
 	{:else}
 		<ProjectGroupChecks {groups} bind:selected disabled={busy} testid="project-groups-checks" />
 		<div aria-live="polite" class="text-sm" data-testid="project-groups-impact">

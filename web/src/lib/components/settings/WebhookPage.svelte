@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { Switch } from '#lib/components/ui/switch/index.js';
 	import { onMount, tick } from 'svelte';
 	import { api, ApiError, type Project } from '#lib/api.js';
 	import { auth } from '#lib/auth.svelte.js';
@@ -350,7 +351,7 @@
 				{/if}
 				<div class="flex flex-col gap-1">
 					<label class="hover:bg-accent has-[:focus-visible]:ring-ring/50 flex min-h-10 w-fit cursor-pointer items-center gap-2.5 rounded-md pr-2 text-sm has-[:focus-visible]:ring-2">
-						<Checkbox checked={settings?.enabled ?? false} disabled={!!busy} aria-describedby="wh-enabled-hint" onchange={(e) => setEnabled(e.currentTarget.checked, e.currentTarget)} data-testid="wh-enabled" />
+						<Switch checked={settings?.enabled ?? false} disabled={!!busy} aria-describedby="wh-enabled-hint" onchange={(e) => setEnabled(e.currentTarget.checked, e.currentTarget)} data-testid="wh-enabled" />
 						<span>{t('webhook.enabled.label')}</span>
 					</label>
 					<p class="text-muted-foreground text-xs" id="wh-enabled-hint">{t('webhook.enabled.hint')}</p>

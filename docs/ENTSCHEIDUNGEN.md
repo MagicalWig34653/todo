@@ -238,6 +238,20 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
   - „Weitere Ansichten“ als Liste unter „Braucht dich“, „Brain“ nur mit Verbindung (Vollmacht oder Kanalnachrichten).
 - Grund: UX-Konzept §2/§3/§7 Schritt 3; jede Funktion an genau einem Ort (Linos Kritik K4), am Handy ohne versteckte Schublade.
 
+## 25.12.2026: Politur der übrigen Seiten (Karte `3B035C44`, f-4349bb37; nur PWA, kein Deploy)
+
+- **Orange auch auf den Nebenseiten nur auf der Sprechtaste**, auch bei Schaltern und Auswahlpunkten, obwohl der Katalog
+  `toddler.html` sie orange zeigt. Grund: Linos Vorgabe „Orange nur auf der Sprechtaste“ geht dem Katalog vor. Umgesetzt
+  an einer Stelle (`--ui-accent` neutral) statt je Seite, damit nichts zurückrutscht.
+- **„Labels“ statt „Etiketten“** in allen Oberflächentexten. Grund: ein Wort je Sache; die Karte und die Filter sagten
+  schon „Labels“.
+- **Laden zeigt Platzhalter in Inhaltsform** statt eines Ladesatzes (`LoadingPlaceholder`, Satz nur für Vorleser).
+  Grund: Regel in `GESTALTUNG.md`; `tests/polish-rest.test.ts` hält sie fest.
+- **An/Aus-Einstellungen sind Schalter** (Server-Regeln, Transparenz, Mitteilungsinhalt, Zähler am Symbol, Webhook).
+  Grund: Regel „an/aus macht der Schalter“.
+- **Die Pipeline trägt den Seitentitel in Punktschrift** wie alle Seiten (Entscheidung vom 23.12.2026); die ältere Prüfung
+  in `tests/v2-findings.test.ts` verlangt jetzt `type-dot`.
+
 ## UX-Umbau Schritt 8: Zeitleiste lesen (25.12.2026, Karte 3FA84340)
 
 - Vorlage: `design/ux-konzept/konzept.md` §6 und die Wireframes `zeitleiste-*`. Nur Web; keine Serveränderung.
