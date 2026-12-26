@@ -289,7 +289,7 @@ test('the load tile shows a placeholder and does not jump when the values arrive
 	for (const [device, viewport] of [['desktop', DESKTOP], ['phone', PHONE]] as const) {
 		for (const colorScheme of ['light', 'dark'] as const) {
 			// A fresh context has the session but no remembered answers, like a first visit.
-			const context = await browser.newContext({ storageState: await page.context().storageState(), viewport: { width: viewport.width, height: device === 'phone' ? 2400 : 1400 }, colorScheme, serviceWorkers: 'block' });
+			const context = await browser.newContext({ storageState: await page.context().storageState(), viewport: { width: viewport.width, height: device === 'phone' ? 3200 : 1400 }, colorScheme, serviceWorkers: 'block' });
 			const p = await context.newPage();
 			let release = () => {};
 			const gate = new Promise<void>((resolve) => (release = resolve));
