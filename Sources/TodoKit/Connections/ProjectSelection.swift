@@ -316,9 +316,10 @@ struct ProjectSelectionResolver {
     /// never fail, so a rule may keep as many exclusions as the stored one (`previous`) has, it just may not grow past both.
     /// The preview passes `.max`: it stores nothing and can never widen a selection.
     /// `subtreesOf`: the explicit projects of a connection; nil (mandates) refuses ticks for sub-projects.
+    /// `dropped`: projects the person had chosen and now took off the list.
     func validate(_ input: SelectionInput?, previous: SelectionRule? = nil, excludedLimit: Int? = nil,
-                  subtreesOf explicit: [UUID]? = nil) async throws -> SelectionRule? {
-        guard let input else { return try await withoutRule(previous, explicit: explicit) }
+                  subtreesOf explicit: [UUID]? = nil, dropped: Set<UUID> = []) async throws -> SelectionRule? {
+        guard let input else { return withoutRule(previous, explicit: explicit, dropped: dropped) }
         guard explicit != nil || input.subtreeProjectIDs == nil else { throw Abort(.badRequest, reason: "invalid_selection") }
         let subtrees = explicit == nil ? [] : Set(input.subtreeProjectIDs ?? previous?.subtreeProjectIDs ?? []).intersection(explicit ?? [])
         let decided = explicit != nil && (input.subtreeProjectIDs != nil || previous?.subtreesDecided == true)
@@ -339,22 +340,19 @@ struct ProjectSelectionResolver {
     }
 
     /// A request without a `selection` (the Apple app sends a plain list that way): the list replaces groups and "all except", but the
-    /// client does not know the ticks, so they stay for projects still chosen. While one stays, so does what was deselected, or
-    /// it would come back through the tick; only what the list itself names is chosen again.
-    private func withoutRule(_ previous: SelectionRule?, explicit: [UUID]?) async throws -> SelectionRule? {
-        guard let explicit, let previous, previous.subtreesDecided else { return nil }
-        let chosen = Set(explicit)
+    /// client does not know the ticks, so they stay for projects still chosen. While one stays, so does what was deselected, and
+    /// what the person takes off the list (`dropped`) joins it, or the tick would bring it back. A project the list names is
+    /// chosen again with its branch, the same as ticking it in the app; an excluded group stays excluded.
+    private func withoutRule(_ previous: SelectionRule?, explicit: [UUID]?, dropped: Set<UUID>) -> SelectionRule? {
+        guard let explicit, let previous else { return nil }
         var rule = SelectionRule()
-        rule.subtreesDecided = true
-        rule.subtreeProjectIDs = previous.subtreeProjectIDs.filter(chosen.contains)
-        guard !rule.subtreeProjectIDs.isEmpty else { return rule }
-        var excluded = Set(previous.excludedProjectIDs).subtracting(chosen)
-        for group in previous.excludedGroupIDs {
-            let members = try await members(of: [group])
-            if members.isDisjoint(with: chosen) { rule.excludedGroupIDs.append(group) } else { excluded.formUnion(members.subtracting(chosen)) }
+        rule.subtreesDecided = previous.subtreesDecided
+        rule.subtreeProjectIDs = previous.subtreeProjectIDs.filter(explicit.contains)
+        if !rule.subtreeProjectIDs.isEmpty {
+            rule.excludedProjectIDs = Set(previous.excludedProjectIDs).union(dropped).subtracting(explicit).sorted { $0.uuidString < $1.uuidString }
+            rule.excludedGroupIDs = previous.excludedGroupIDs
         }
-        rule.excludedProjectIDs = excluded.sorted { $0.uuidString < $1.uuidString }
-        return rule
+        return rule.isPlain ? nil : rule
     }
 
     /// Stores or removes the rule of a grant or mandate. The caller holds its row lock.
