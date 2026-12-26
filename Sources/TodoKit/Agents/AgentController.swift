@@ -60,7 +60,7 @@ struct AgentDetail: Content {
         var copy = self
         copy.job = job.forReaders()
         copy.questions = questions.map {
-            AgentQuestionDTO(id: $0.id, taskID: $0.taskID, prompt: SecretFilter.redactLong($0.prompt), options: $0.options,
+            AgentQuestionDTO(id: $0.id, taskID: $0.taskID, prompt: SecretFilter.redactLong($0.prompt), options: SecretFilter.redactOptions($0.options),
                              answer: $0.answer.map(SecretFilter.redactLong), authorID: $0.authorID)
         }
         copy.events = events.map {
