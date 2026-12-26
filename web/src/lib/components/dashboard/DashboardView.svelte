@@ -1,4 +1,5 @@
 <script lang="ts">
+	import LoadFailed from '../app/LoadFailed.svelte';
 	import { readDashboardCenter, readDashboardFeed, readDashboardNeeds } from '#lib/pageReads.js';
 	import { onMount } from 'svelte';
 	import { api, type CommandCenter, type DashboardProject, type FeedItem, type Preferences } from '#lib/api.js';
@@ -193,11 +194,7 @@
 {/snippet}
 
 {#snippet failed(retry: () => Promise<unknown>)}
-	<div role="alert">
-		<EmptyState title={t('dash.failed')}>
-			<Button variant="outline" size="sm" onclick={() => retry()} data-testid="widget-retry">{t('dash.retry')}</Button>
-		</EmptyState>
-	</div>
+	<LoadFailed text={t('dash.failed')} onretry={retry} retryTestid="widget-retry" />
 {/snippet}
 
 {#snippet empty(text: string)}<div data-testid="widget-empty"><EmptyState title={text} /></div>{/snippet}

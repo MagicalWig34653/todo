@@ -1,4 +1,5 @@
 <script lang="ts">
+	import LoadFailed from './app/LoadFailed.svelte';
 	import { Card } from '#lib/components/ui/card/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import Lock from '@lucide/svelte/icons/lock';
@@ -158,7 +159,7 @@
 	{#if !loaded}
 		<div class="surface-well h-24 animate-pulse rounded-xl" role="status" aria-label={t('common.loading')} data-testid="attachments-loading"></div>
 	{:else if loadFailed && items.length === 0}
-		<p class="text-destructive text-xs" role="alert" data-testid="attachments-error">{t('common.loadFailed')} <Button variant="link" size="xs" class="h-auto p-0" onclick={() => attempt(load)}>{t('common.retry')}</Button></p>
+		<LoadFailed text={t('common.loadFailed')} onretry={() => attempt(load)} testid="attachments-error" />
 	{:else if items.length === 0}<p class="text-muted-foreground text-xs">{t('attachments.empty')}</p>{/if}
 	{#snippet tile(a: Attachment)}
 		{@const full = expanded.has(a.id) || names.get(a.id) === a.filename}

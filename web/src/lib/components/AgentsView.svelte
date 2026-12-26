@@ -1,4 +1,5 @@
 <script lang="ts">
+	import LoadFailed from './app/LoadFailed.svelte';
 	import { onMount } from 'svelte';
 	import { api, type JobListItem, type JobState, type Pairing, type RunnerBinding, type RunnerDevice, type Task } from '#lib/api.js';
 	import { bindableDevices, bindingsForProject, canStopJob, JOB_STATUS, validateBinding, validateRelease, SCOPE_MAX } from '#lib/agentsLogic.js';
@@ -224,10 +225,7 @@
 
 	<Panel title={t('agents.devicesTitle')}>
 		{#if !devicesLoaded && devicesFailed}
-			<div class="flex flex-wrap items-center gap-3 text-sm" role="alert" data-testid="devices-failed">
-				<p class="text-destructive">{t('common.loadFailed')}</p>
-				<Button variant="outline" size="sm" onclick={() => attempt(reload)}>{t('common.retry')}</Button>
-			</div>
+			<LoadFailed text={t('common.loadFailed')} onretry={() => attempt(reload)} testid="devices-failed" />
 		{:else if !devicesLoaded}
 			<LoadingPlaceholder label={t('common.loading')} testid="devices-loading" blocks={['col-span-2 h-14']} />
 		{/if}
@@ -365,10 +363,7 @@
 			</label>
 		{/snippet}
 		{#if !jobsLoaded && jobsFailed}
-			<div class="flex flex-wrap items-center gap-3 text-sm" role="alert" data-testid="jobs-failed">
-				<p class="text-destructive">{t('common.loadFailed')}</p>
-				<Button variant="outline" size="sm" onclick={() => attempt(reload)}>{t('common.retry')}</Button>
-			</div>
+			<LoadFailed text={t('common.loadFailed')} onretry={() => attempt(reload)} testid="jobs-failed" />
 		{:else if !jobsLoaded}
 			<LoadingPlaceholder label={t('common.loading')} testid="jobs-loading" blocks={['col-span-2 h-14']} />
 		{/if}

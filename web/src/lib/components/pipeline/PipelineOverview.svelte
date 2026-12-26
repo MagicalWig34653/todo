@@ -1,4 +1,5 @@
 <script lang="ts">
+	import LoadFailed from '../app/LoadFailed.svelte';
 	import { DotText } from '#lib/components/ui/dot-text/index.js';
 	import { onMount, tick, untrack } from 'svelte';
 	import { api, type PipelineDeployment, type PipelineRelease, type QueueEntry, type SeatsSnapshot } from '#lib/api.js';
@@ -596,13 +597,7 @@
 	</header>
 
 	{#if seats.failed}
-		<div class="surface-module border-warning text-warning-ink mb-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border-l-4 p-3 text-sm" role="alert">
-			<div>
-				<p>{t(snapshot ? 'pipelineOverview.refreshError' : 'pipelineOverview.error')}</p>
-				{#if snapshot}<p class="font-semibold">{t('pipelineOverview.stale', { time: reportTime })}.</p>{/if}
-			</div>
-			<Button variant="outline" class="min-h-11" onclick={() => seats.load()}>{t('seats.retry')}</Button>
-		</div>
+		<LoadFailed text={t(snapshot ? 'pipelineOverview.refreshError' : 'pipelineOverview.error')} detail={snapshot ? `${t('pipelineOverview.stale', { time: reportTime })}.` : undefined} onretry={() => seats.load()} class="mb-4" />
 	{:else if stale}
 		<p class="text-warning-ink bg-warning-soft mb-4 flex items-center gap-2 rounded-xl p-3 text-sm" role="status" data-testid="pipeline-stale">
 			<TriangleAlert class="size-4 shrink-0" aria-hidden="true" />

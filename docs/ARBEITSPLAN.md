@@ -36,8 +36,7 @@ Teil 1 der Berechtigungs-Umsetzung: ADR 0054. Zusammengeführt wird PR #360 nur 
 
 ## Checkpoint 25.12.2026 – Politur der übrigen Seiten (`3B035C44`, f-4349bb37)
 
-- Stand: in `main` (PR #368, `5d55791a`), Bilder an der Karte. Offen: Leerzustand während des Ladens (Teams, Brain,
-  Kosten, Pipeline).
+- Stand: in `main` (PR #368, `5d55791a`), Bilder an der Karte. Abnahmebefunde vom 26.12. behoben (Fehlerbaustein, Suche, Übersicht, Kalender); neue Bilder mit Tablet.
 
 ## Checkpoint 24.12.2026 – Handy ohne Leiste oben (`EFFE3B3A`, f-ec250545)
 
