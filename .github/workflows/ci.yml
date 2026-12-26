@@ -303,7 +303,7 @@ jobs:
           export PROFILE_SHOTS="$RUNNER_TEMP/profile-shots" TRASH_SHOTS="$RUNNER_TEMP/trash-shots"
           export VISIBILITY_SHOTS="$RUNNER_TEMP/visibility-shots" E2E_SHOTS="$RUNNER_TEMP/deploy-reader-shots"
           WEB_CHECK_UNIT=0 E2E_NATIVE=.build/debug/App scripts/web-check.sh pipeline-stage-one pipeline-stage-two machines \
-            invite-confirmation profile-picture trash visibility deploy-reader project-delete-runner
+            invite-confirmation profile-picture trash visibility deploy-reader project-delete-runner devices
       - name: Keep the profile pictures
         if: failure()
         continue-on-error: true

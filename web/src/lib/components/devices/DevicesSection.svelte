@@ -62,7 +62,7 @@
 				<li>
 					<Card class="h-full" onclick={() => (openID = device.id)} data-testid="device-card">
 						<p class="font-semibold [overflow-wrap:anywhere]">{device.name}</p>
-						<p class="text-sm">{t(`devices.state.${device.state}`)}{device.running.length > 0 ? ` · ${device.running.length} ${t('devices.running')}` : ''}</p>
+						<p class="text-sm">{t(`devices.state.${device.state}`)}{device.running.length > 0 ? ` · ${device.running.length} ${t(device.running.length === 1 ? 'devices.runningOne' : 'devices.running')}` : ''}</p>
 						<p class="text-muted-foreground text-sm">{t('devices.allowed', { count: device.allowedProjects, total: device.projectCount })}</p>
 					</Card>
 				</li>

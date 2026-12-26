@@ -37,7 +37,7 @@
 		<p class="mb-1">{t('devices.when')}</p>
 		<Segmented
 			label={t('devices.when')}
-			wrap
+			wrap={times.length > 3}
 			options={times.map((time) => ({ value: time, label: t(`devices.when.${time}`), testid: `device-when-${time}` }))}
 			bind:value={() => value.when, (when) => (value = { ...value, when: when ?? value.when })}
 		/>

@@ -30,7 +30,7 @@
 
 	const rows = $derived(projects.map((project) => ({ ...project, ...chosen[project.projectID] })));
 	const connected = $derived(!!code && devices.some((device) => device.id === code?.deviceID && !['waiting', 'expired'].includes(device.state)));
-	const seconds = $derived(code ? Math.max(0, Math.round((Date.parse(code.expiresAt) - now) / 1000)) : 0);
+	const seconds = $derived(code ? Math.min(600, Math.max(0, Math.round((Date.parse(code.expiresAt) - now) / 1000))) : 0);
 
 	function choose(choices: DeviceChoice[]) {
 		const next = { ...chosen };
@@ -72,7 +72,7 @@
 	});
 </script>
 
-<Dialog bind:open title={code ? t('devices.command') : t('devices.add')} sheet class="max-h-none" testid="device-add">
+<Dialog bind:open title={code ? t('devices.commandTitle') : t('devices.add')} sheet class="max-h-none" testid="device-add">
 	{#if !code}
 		<form
 			class="grid gap-4"

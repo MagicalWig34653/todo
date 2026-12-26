@@ -87,7 +87,9 @@
 	{:else if view === 'projects'}
 		<p class="text-muted-foreground mb-2 text-sm">{t('devices.projectsHint')}</p>
 		<DeviceMatrix projects={detail.projects} newTests={detail.newTests} newBuilds={detail.newBuilds} {device} disabled={busy} onchoose={choose} onnew={chooseNew} />
-		<Button class="mt-3 min-h-11" onclick={() => (view = 'device')}>{t('devices.done')}</Button>
+		<div class="mt-3 flex justify-end">
+			<Button class="min-h-11" onclick={() => (view = 'device')}>{t('devices.done')}</Button>
+		</div>
 	{:else if view === 'limits'}
 		<p class="text-muted-foreground mb-2 text-sm">{t('devices.lowerHint')}</p>
 		<DeviceLimitsForm bind:value={draft} max={device.chosen} />
@@ -147,7 +149,7 @@
 				<p data-testid="device-state">{t(`devices.state.${device.state}`)}</p>
 				{#if device.limits}
 					<div class="mt-2 flex flex-wrap gap-x-6 gap-y-2">
-						<p><span class="type-dot block text-4xl">{device.running.length}</span>{t('devices.running')}</p>
+						<p><span class="type-dot block text-4xl">{device.running.length}</span>{t(device.running.length === 1 ? 'devices.runningOne' : 'devices.running')}</p>
 						<p><span class="type-dot block text-4xl">{device.cores ? total(device.limits.cpu, device.cores) : `${device.limits.cpu} %`}</span>{device.cores ? t('devices.cores', { total: device.cores }) : t('devices.cpu')}</p>
 						<p><span class="type-dot block text-4xl">{device.memoryGB ? total(device.limits.ram, device.memoryGB) : `${device.limits.ram} %`}</span>{device.memoryGB ? t('devices.memory', { total: device.memoryGB }) : t('devices.ram')}</p>
 						<p><span class="type-dot block text-4xl">{Math.round((device.diskUsedBytes ?? 0) / 1024 ** 3)}</span>{t('devices.disk', { total: device.limits.disk })}</p>
@@ -167,7 +169,7 @@
 					<p class="text-sm" data-testid="device-check">{t(!device.selfCheck ? 'devices.checkWaiting' : device.selfCheck === 'passed' ? 'devices.checkPassed' : 'devices.checkFailed')}</p>
 				</section>
 			{/if}
-			<section class="flex flex-wrap items-center justify-between gap-2">
+			<section class="flex items-center justify-between gap-2">
 				<div class="min-w-0">
 					<h3 class="font-semibold">{t('devices.tests')} &amp; {t('devices.builds')}</h3>
 					<p class="text-muted-foreground text-sm" data-testid="device-allowed">{t('devices.allowed', { count: device.allowedProjects, total: device.projectCount })}</p>
@@ -175,7 +177,7 @@
 				<Button variant="outline" class="min-h-11" data-testid="device-projects" onclick={() => (view = 'projects')}>{t('devices.change')}</Button>
 			</section>
 			{#if device.limits && device.state !== 'removing'}
-				<section class="flex flex-wrap items-center justify-between gap-2">
+				<section class="flex items-center justify-between gap-2">
 					<div class="min-w-0">
 						<h3 class="font-semibold">{t('devices.limits')}</h3>
 						<p class="text-muted-foreground text-sm">{t('devices.cpu')} {device.limits.cpu} % · {t('devices.ram')} {device.limits.ram} % · {t('devices.diskSpace')} {device.limits.disk} GB</p>

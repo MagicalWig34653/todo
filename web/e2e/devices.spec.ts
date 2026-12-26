@@ -1,0 +1,163 @@
+import { expect, test, type APIRequestContext, type Page } from './support/systemprotokolle';
+import { mkdirSync } from 'node:fs';
+import { recordPageErrors } from './support/pageErrors';
+import { signedInPage } from './support/session';
+import { waitForStableVisuals } from './support/visuals';
+
+// Card 6C6FC1E0 (contracts/devices.yaml): a Linux device is added with one command, gets its projects, is paused and removed.
+// The device side is played with plain requests. Real backend, fresh database, invented data:
+//   scripts/web-check.sh devices
+// E2E_DEVICE_SHOTS=<dir> writes the screenshots (390 and 1280 px, light and dark).
+test.describe.configure({ mode: 'serial' });
+test.use({ serviceWorkers: 'block' });
+
+const SHOTS = process.env.E2E_DEVICE_SHOTS ?? '';
+const json = { headers: { 'Content-Type': 'application/json' } };
+const limits = { cpu: 50, ram: 50, disk: 100, when: 'always' };
+const problems: string[] = [];
+let page: Page;
+let device: APIRequestContext;
+let token = '';
+const projects: Record<string, string> = {};
+
+async function call<T>(method: 'post' | 'put', url: string, data: unknown): Promise<T> {
+	const r = await page.request[method](url, { ...json, data });
+	expect(r.ok(), `${method} ${url} ${r.status()} ${await r.text()}`).toBeTruthy();
+	return (await r.json().catch(() => ({}))) as T;
+}
+
+async function node(path: string, data: unknown): Promise<{ status: number; body: Record<string, unknown> }> {
+	const r = await device.post(path, { headers: { Authorization: `Bearer ${token}` }, data });
+	return { status: r.status(), body: (await r.json().catch(() => ({}))) as Record<string, unknown> };
+}
+const beat = (running: string[] = []) =>
+	node('/v1/node/heartbeat', { version: '0.1.0', limits, chosen: limits, recipes: ['python-unittest', 'npm-build'], runningJobIDs: running, diskUsedBytes: 31 * 1024 ** 3, cores: 16, memoryGB: 64 });
+const claim = () => node('/v1/node/jobs/claim', { recipes: ['python-unittest', 'npm-build'] });
+
+async function shots(name: string) {
+	const before = page.viewportSize()!;
+	for (const mode of ['light', 'dark'] as const) {
+		await page.emulateMedia({ colorScheme: mode, reducedMotion: 'reduce' });
+		for (const width of [390, 1280]) {
+			await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+			await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+			await waitForStableVisuals(page);
+			if (SHOTS) {
+				mkdirSync(SHOTS, { recursive: true });
+				await page.screenshot({ path: `${SHOTS}/${name}-${width}-${mode === 'dark' ? 'dunkel' : 'hell'}.png`, animations: 'disabled' });
+			}
+		}
+	}
+	await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
+	await page.setViewportSize(before);
+}
+
+test.beforeAll(async ({ browser, playwright, baseURL }) => {
+	page = await signedInPage(browser, 'Mara');
+	device = await playwright.request.newContext({ baseURL });
+	await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
+	recordPageErrors(page, problems);
+	for (const name of ['Gartenplanung', 'Sommerfest', 'Kochbuch']) {
+		projects[name] = (await call<{ id: string }>('post', '/v1/projects', { name })).id;
+		if (name !== 'Kochbuch') await call('put', `/v1/projects/${projects[name]}/sync`, { repository: `github.com/example/${name.toLowerCase()}` });
+	}
+});
+
+test.afterAll(async () => {
+	expect(problems).toEqual([]);
+	await device.dispose();
+	await page.context().close();
+});
+
+const dialog = (name: 'device-add' | 'device-detail') => page.getByTestId(name);
+
+test('a device is added with one command and its projects', async () => {
+	await page.goto('/machines');
+	await expect(page.getByTestId('devices')).toContainText('Noch kein Gerät eingebunden.');
+	await page.getByTestId('devices').scrollIntoViewIfNeeded();
+	await shots('geraete-leer');
+	await page.getByTestId('device-add-open').click();
+	const form = dialog('device-add');
+	await form.getByLabel('Name').fill('Server im Keller');
+	await form.getByLabel('Gartenplanung, Tests').check();
+	// A project without a repository has nothing to test: no key to press.
+	await expect(form.getByLabel('Kochbuch, Tests')).toHaveCount(0);
+	await shots('geraet-einbinden');
+	await form.getByTestId('device-show-command').click();
+	const command = await form.getByTestId('device-command').innerText();
+	expect(command).toMatch(/^curl -fsS \S+\/node \| sh -s -- [A-Z2-9]{4}(-[A-Z2-9]{4}){3} --cpu 50 --ram 50 --disk 100 --when always$/);
+	await expect(form.getByTestId('device-countdown')).toContainText('gültig noch');
+	await shots('geraet-befehl');
+
+	const code = command.match(/-- (\S+)/)![1];
+	const paired = await device.post('/v1/runner/pair', { data: { code } });
+	expect(paired.status()).toBe(200);
+	token = ((await paired.json()) as { token: string }).token;
+	expect((await beat()).status).toBe(200);
+	await expect(form.getByTestId('device-connected')).toBeVisible();
+	const check = await claim();
+	await node(`/v1/node/jobs/${check.body.id as string}/result`, { outcome: 'passed', output: 'ok', seconds: 14 });
+	await form.getByRole('button', { name: 'Fertig' }).click();
+});
+
+test('the device shows its work; projects are chosen and it can be paused', async () => {
+	await call('post', '/v1/devices/jobs', { projectID: projects.Gartenplanung, recipe: 'python-unittest', commit: 'a'.repeat(40) });
+	const job = await claim();
+	expect(job.body.cloneURL).toBe('https://github.com/example/gartenplanung.git');
+	await beat([job.body.id as string]);
+	await page.getByTestId('device-card').filter({ hasText: 'Server im Keller' }).click();
+	const detail = dialog('device-detail');
+	await expect(detail.getByTestId('device-state')).toHaveText('verbunden');
+	await expect(detail.getByTestId('device-check')).toContainText('Verbindung steht');
+	await expect(detail.getByTestId('device-allowed')).toHaveText('1 von 3 Projekten dürfen hier arbeiten');
+	await shots('geraet-verbunden');
+
+	await detail.getByTestId('device-projects').click();
+	await detail.getByLabel('Alle Projekte, Builds').check();
+	await expect(detail.getByLabel('Sommerfest, Builds')).toBeChecked();
+	await shots('geraet-projekte');
+	await detail.getByRole('button', { name: 'Fertig' }).click();
+	await expect(detail.getByTestId('device-allowed')).toHaveText('2 von 3 Projekten dürfen hier arbeiten');
+
+	await detail.getByTestId('device-pause').click();
+	await expect(detail.getByTestId('device-state')).toHaveText('angehalten');
+	expect((await beat([job.body.id as string])).body.paused).toBe(true);
+	await detail.getByTestId('device-pause').click();
+	await expect(detail.getByTestId('device-state')).toHaveText('verbunden');
+});
+
+test('removal shows what goes and what stays, waits for the job and counts', async () => {
+	const detail = dialog('device-detail');
+	await detail.getByTestId('device-remove').click();
+	const preview = detail.getByTestId('device-remove-preview');
+	await expect(preview).toContainText('Wird gelöscht');
+	await expect(preview).toContainText('Bleibt');
+	await expect(preview).toContainText('Dort läuft noch eine Aufgabe');
+	await shots('geraet-entfernen');
+	await detail.getByTestId('device-remove-confirm').click();
+	await expect(detail.getByTestId('device-removing')).toBeVisible();
+
+	// The device: the job ends, then the server asks it to go.
+	const job = await node('/v1/node/heartbeat', { version: '0.1.0', limits, recipes: [], runningJobIDs: [], diskUsedBytes: 0 });
+	expect(job.body.command).toBeUndefined();
+	const running = (await (await page.request.get('/v1/devices')).json()) as { devices: { running: { id: string }[] }[] };
+	await node(`/v1/node/jobs/${running.devices[0].running[0].id}/result`, { outcome: 'passed', output: 'ok' });
+	expect((await beat()).body.command).toBe('remove');
+	expect((await node('/v1/node/removed', { counted: 7, left: [] })).status).toBe(204);
+	expect((await beat()).status).toBe(401);
+	await expect(detail.getByTestId('device-counted')).toHaveText('Nachgezählt: 7 von 7 angelegten Teilen sind weg.', { timeout: 10_000 });
+	await shots('geraet-entfernt');
+	await detail.getByTestId('device-forget').click();
+	await expect(page.getByTestId('device-card')).toHaveCount(0);
+});
+
+test('the emergency stop asks once and pauses every device', async () => {
+	const added = await call<{ code: string }>('post', '/v1/devices', { limits, name: 'Zweiter Rechner' });
+	token = ((await (await device.post('/v1/runner/pair', { data: { code: added.code } })).json()) as { token: string }).token;
+	await beat();
+	await page.reload();
+	await page.getByTestId('devices-stop').click();
+	await page.getByTestId('devices-stop-confirm').click();
+	await expect(page.getByTestId('device-card')).toContainText('angehalten');
+	expect((await beat()).body.paused).toBe(true);
+});
