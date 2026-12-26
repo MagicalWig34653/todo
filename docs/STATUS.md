@@ -12,7 +12,8 @@
 
 - `card-design` war durch PR #385 schon behoben. Behoben hier: `nav-denksekunde`, `speed` (Produkt), `lists-design`, `card-detail`, `passkey-flow` (Test).
 - Lokal gegen das veröffentlichte Backend-Image mit der PWA des Zweigs grün: `nav-denksekunde` 9/9, `speed`, `card-detail`, `lists-design`; vitest 2692/2692.
-- Offen: Lauf in Actions auf dem Zweig und auf `main` (Laufnummer an der Karte).
+- Zusammengeführt: PR #397 und #401. Voller E2E-Lauf auf `main` grün: 51945663765 (`0bb704a62`, 214/214), später auch 51961881347 (`f8c9d4e84`, 214/214).
+- Spätere volle Läufe mit neueren Änderungen anderer Karten waren teils wieder rot (u. a. 51975645032: `review-undo`, `square-keys`); nicht Teil dieses Auftrags.
 
 ## 26.12.2026: Rechner-Ansicht (Karte `4DB2D02B`, f-2c7639a8; Branch `brain/rechner-ansicht-4db2d02b-1226`; kein Deploy, kein TestFlight)
 
