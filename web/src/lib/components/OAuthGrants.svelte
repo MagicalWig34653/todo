@@ -339,7 +339,7 @@
 			<div class="bg-warning-soft text-warning mt-1 flex flex-col items-start gap-2 rounded-lg px-3 py-2 text-sm" data-testid="oauth-replay">
 				<p>{t('account.oauth.revoked.replay.text')}</p>
 				<!-- Ends it for good: a revocation by the person is never taken over. -->
-				<Button size="xs" variant="outline" disabled={busyIDs.includes(g.id)} onclick={() => revoke(g)} data-testid="oauth-replay-end">{t('account.oauth.revoked.replay.end')}</Button>
+				<Button size="xs" variant="outline" waits disabled={busyIDs.includes(g.id)} onclick={() => revoke(g)} data-testid="oauth-replay-end">{t('account.oauth.revoked.replay.end')}</Button>
 			</div>
 		{/if}
 		{#if renameID === g.id}
@@ -374,7 +374,7 @@
 		{#if confirmID === g.id}
 			<div class="mt-2 flex flex-wrap items-center gap-2">
 				<span>{t('account.oauth.revokeConfirm')}</span>
-				<Button size="sm" variant="destructive" disabled={busyIDs.includes(g.id)} onclick={() => revoke(g)}>{t('account.oauth.revoke')}</Button>
+				<Button size="sm" variant="destructive" waits disabled={busyIDs.includes(g.id)} onclick={() => revoke(g)}>{t('account.oauth.revoke')}</Button>
 				<Button size="sm" variant="ghost" onclick={() => (confirmID = null)}>{t('common.cancel')}</Button>
 			</div>
 		{/if}

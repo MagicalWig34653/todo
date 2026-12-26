@@ -1,17 +1,17 @@
 <script lang="ts">
-	import { api, type BoardResponse, type Project, type Task } from '#lib/api.js';
+	import type { BoardResponse, Project, Task } from '#lib/api.js';
 	import { t, type MessageKey } from '#lib/i18n/index.js';
 	import { attempt } from '#lib/notice.svelte.js';
 	import { groupTasks, type Display } from '#lib/listLogic.js';
-	import { workspace } from '#lib/workspace.svelte.js';
 	import { can, roleOf } from '#lib/access.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
-	import { parseQuickAdd } from '#lib/quickAdd.js';
-	import { createQuickTask } from '#lib/quickAddCreate.js';
+	import { addCard, unsentCard } from '#lib/pendingCards.js';
 	import { firstOf, nearEnd, PAGE } from '#lib/longList.js';
 	import { hiddenInColumn } from '#lib/projectLoad.js';
+	import PendingCards from './PendingCards.svelte';
 	import TaskLine from './TaskLine.svelte';
+	import UnsentText from './UnsentText.svelte';
 	import EmptyState from './app/EmptyState.svelte';
 	import CardSkeleton from './app/CardSkeleton.svelte';
 	import ListTodo from '@lucide/svelte/icons/list-todo';
@@ -57,29 +57,18 @@
 		return group.tasks.length + hiddenInColumn({ tasks: group.tasks, doneTotal: total });
 	}
 
-	async function after(action: () => Promise<unknown>) {
-		const ok = await attempt(action, reload);
-		if (ok) {
-			await reload();
-			attempt(() => workspace.reloadTasks());
-		}
-		return ok;
-	}
-
-	async function add(e: Event, key: string, columnID: string | null) {
+	function add(e: Event, key: string, columnID: string | null) {
 		e.preventDefault();
 		const title = (addTitles[key] ?? '').trim();
 		if (!title) return;
-		const create = async () => {
-			await workspace.ensureMeta();
-			const out = await createQuickTask(api, parseQuickAdd(title), { projects: workspace.projects, labels: workspace.labels, defaultProjectID: project.id, columnID });
-			oncreated?.(out.task.id);
-		};
-		if (await after(create)) addTitles[key] = '';
+		addTitles[key] = '';
+		void addCard(project.id, key, columnID, title, reload, oncreated);
 	}
 </script>
 
 {#snippet addRow(key: string, columnID: string | null, label: string)}
+	<PendingCards projectID={project.id} place={key} />
+	<UnsentText name={unsentCard(project.id, key)} empty={!addTitles[key]} onrestore={(text) => (addTitles[key] = text)} />
 	<form class="flex items-center gap-2" onsubmit={(e) => add(e, key, columnID)}>
 		<Plus class="text-muted-foreground ml-1 size-4 shrink-0" aria-hidden="true" />
 		<Input

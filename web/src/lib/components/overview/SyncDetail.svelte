@@ -2,6 +2,7 @@
 	import LoadingPlaceholder from '#lib/components/LoadingPlaceholder.svelte';
 	import { api, type ProjectSync, type Role } from '#lib/api.js';
 	import { t } from '#lib/i18n/index.js';
+	import { instant } from '#lib/instant.svelte.js';
 	import { attempt, notice } from '#lib/notice.svelte.js';
 	import { formatWhen } from '#lib/planning.js';
 	import { canEditSync, parseStaleAfter } from '#lib/syncState.js';
@@ -71,7 +72,7 @@
 			})
 		) {
 			saved = true;
-			await onchanged?.();
+			if (onchanged) instant.refresh([onchanged]);
 		}
 	}
 </script>

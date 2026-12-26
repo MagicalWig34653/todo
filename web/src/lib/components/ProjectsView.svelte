@@ -51,9 +51,9 @@
 	}
 	onMount(() => void attempt(loadCounts));
 	// Own changes and live hints both reach the workspace list; the progress is read again only when that list changed.
-	let seenTasks = workspace.tasks;
+	let seenTasks = workspace.tasksRead;
 	$effect(() => {
-		const tasks = workspace.tasks;
+		const tasks = workspace.tasksRead;
 		if (tasks === seenTasks) return;
 		seenTasks = tasks;
 		untrack(() => sameRound(asked, workspace.tasksAsked) || void loadCounts().catch(() => undefined));

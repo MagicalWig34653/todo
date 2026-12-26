@@ -28,6 +28,8 @@
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { auth } from '#lib/auth.svelte.js';
+	import { instant } from '#lib/instant.svelte.js';
+	import { changeTask, showTask, showTasks, toggleTask } from '#lib/taskChanges.js';
 	import { Select } from '#lib/components/ui/select/index.js';
 	import Check from '@lucide/svelte/icons/check';
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
@@ -110,7 +112,10 @@
 	let movedNote = $state<HTMLElement | null>(null);
 	let copied = $state(false);
 
-	async function load() {
+	/** An answer overtaken by a newer read waits for that one: whoever reloads can rely on the card being fresh. */
+	let newest: Promise<void> = Promise.resolve();
+	const load = (): Promise<void> => (newest = readCard());
+	async function readCard(): Promise<void> {
 		const my = ++seq;
 		const c = card;
 		const stamp = viewStamp();
@@ -119,14 +124,14 @@
 			// click, so it is only shown and the card is read once more.
 			const ahead = untrack(() => data) === null ? readingAhead(c) : undefined;
 			let next = ahead ? await ahead.read : null;
-			if (my !== seq) return;
+			if (my !== seq) return newest;
 			if (next && ahead?.old) {
 				data = next;
 				kept = true;
 				next = null;
 			}
 			next ??= await fetchCard(c);
-			if (my !== seq) return;
+			if (my !== seq) return newest;
 			rememberView(cardKeyOf(c), next, stamp);
 			// The tiles start from this list instead of waiting for their own read.
 			if (next.ctx && next.attachments?.length) rememberView(`attachments:${next.ctx.task.id}`, next.attachments, stamp);
@@ -135,7 +140,7 @@
 			if (JSON.stringify(next) !== JSON.stringify(untrack(() => data))) data = next;
 			error = null;
 		} catch (e) {
-			if (my !== seq) return;
+			if (my !== seq) return newest;
 			// Deleted or access gone: what was kept from the last visit must not stay on screen.
 			const missing = e instanceof ApiError && (e.status === 404 || e.status === 403);
 			if (missing) forgetView(cardKeyOf(c));
@@ -170,9 +175,13 @@
 		untrack(() => notice.clear());
 	});
 
+	let withdrawing = $state<string | null>(null);
 	async function withdrawQuestion(id: string) {
+		if (withdrawing) return;
+		withdrawing = id;
 		await attempt(() => api.withdrawQuestion(id));
-		await changed();
+		withdrawing = null;
+		instant.refresh([changed]);
 	}
 
 	/** Closing the window removes this card while an answer may still be on its way: there is nothing left to read then. */
@@ -187,7 +196,9 @@
 
 	const listed = $derived(card.type === 'task' ? workspace.tasks.find((x) => x.id === card.id) : undefined);
 	const ctx = $derived(data?.ctx ?? null);
-	const task = $derived(ctx?.task ?? null);
+	const task = $derived(ctx ? showTask(ctx.task) : null);
+	const subtasks = $derived(ctx ? showTasks(ctx.subtasks) : []);
+	const behind = () => [changed, workspace.refreshTasks];
 	const request = $derived(decided ?? data?.request ?? null);
 	const projectID = $derived(task?.projectID ?? ctx?.projectID ?? null);
 	const project = $derived(projectID ? workspace.projects.find((p) => p.id === projectID) : null);
@@ -362,19 +373,8 @@ $effect(() => {
 	});
 });
 
-let statusBusy = $state(false);
-async function toggleDone() {
-	if (!task || statusBusy || !canEdit) return;
-	statusBusy = true;
-	try {
-		await attempt(async () => {
-			await api.updateTask(task, { status: task.status === 'done' ? 'open' : 'done' });
-			await changed();
-			await workspace.reloadTasks();
-		}, async () => { await changed(); });
-	} finally {
-		statusBusy = false;
-	}
+function toggleDone() {
+	if (task && canEdit) void toggleTask(task, behind());
 }
 /** Only projects with edit right; empty (no menu entry) without edit right on the card's own project. */
 const targets = $derived(canEdit ? moveTargets(workspace.projects, projectID) : []);
@@ -398,8 +398,7 @@ async function moveCard(e: SubmitEvent) {
 			await api.updateTask(task, { projectID: target.id, withSubtasks: true });
 			moving = false;
 			movedTo = target.name;
-			await changed();
-			await Promise.all([workspace.reloadTasks(), pipelineControl.refresh()]);
+			instant.refresh([...behind(), pipelineControl.refresh]);
 			await tick();
 			movedNote?.focus();
 		}, changed);
@@ -407,14 +406,8 @@ async function moveCard(e: SubmitEvent) {
 		moveBusy = false;
 	}
 }
-async function setStatus(status: TaskStatus) {
-	if (!task || task.status === status) return;
-	const current = task;
-	await attempt(async () => {
-		await api.updateTask(current, { status });
-		await changed();
-		void workspace.reloadTasks();
-	}, changed);
+function setStatus(status: TaskStatus) {
+	if (task && task.status !== status) void changeTask(task, { status }, behind());
 }
 async function copyLink(close: () => void) {
 	copied = await copyText(location.href);
@@ -423,18 +416,17 @@ async function copyLink(close: () => void) {
 		close();
 	}, 900);
 }
+let deleting = $state(false);
 async function deleteTask() {
-	if (!task) return;
+	if (!task || deleting) return;
 	const id = task.id;
-	const ok = await attempt(async () => {
-		await api.deleteTask(id);
-		await workspace.reloadTasks();
-	});
-	if (ok) {
-		confirmDelete = false;
-		cardDetail.close();
-		await onchanged?.();
-	}
+	deleting = true;
+	const ok = await attempt(() => api.deleteTask(id));
+	deleting = false;
+	if (!ok) return;
+	confirmDelete = false;
+	cardDetail.close();
+	instant.refresh([changed, workspace.refreshTasks]);
 }
 </script>
 
@@ -509,7 +501,7 @@ async function deleteTask() {
 					<Card class="border-destructive/50 flex shrink-0 flex-wrap items-center justify-between gap-2 border-2" role="alert" data-testid="card-delete-confirm">
 						<p class="min-w-0 font-medium [overflow-wrap:anywhere]">{t('card.deleteConfirm', { title: task.title })}</p>
 						<span class="flex gap-2">
-							<Button size="sm" variant="destructive" data-testid="card-delete-yes" onclick={deleteTask}>{t('common.delete')}</Button>
+							<Button size="sm" variant="destructive" data-testid="card-delete-yes" loading={deleting} onclick={deleteTask}>{t('common.delete')}</Button>
 							<Button size="sm" variant="ghost" onclick={() => (confirmDelete = false)}>{t('common.cancel')}</Button>
 						</span>
 					</Card>
@@ -532,7 +524,7 @@ async function deleteTask() {
 							<li>{t('card.move.drops')}</li>
 						</ul>
 						<span class="flex flex-wrap gap-2">
-							<Button type="submit" size="sm" disabled={!chosenTarget || moveBusy} data-testid="card-move-submit">{t('card.move.submit')}</Button>
+							<Button type="submit" size="sm" disabled={!chosenTarget} loading={moveBusy} data-testid="card-move-submit">{t('card.move.submit')}</Button>
 							<Button type="button" size="sm" variant="ghost" data-testid="card-move-cancel" onclick={() => { moving = false; notice.clear(); }}>{t('common.cancel')}</Button>
 						</span>
 					</form>
@@ -549,7 +541,7 @@ async function deleteTask() {
 							role="checkbox"
 							aria-checked={task.status === 'done'}
 							aria-label={task.status === 'done' ? t('tasks.reopen') : t('tasks.done')}
-							disabled={statusBusy || !canEdit}
+							disabled={!canEdit}
 							data-testid="card-done"
 							class={['hit-area mt-2 rounded-full border-2', task.status === 'done' ? 'bg-success-fill border-success-fill text-card bg-none' : 'border-muted-foreground'].join(' ')}
 							onclick={toggleDone}
@@ -626,7 +618,7 @@ async function deleteTask() {
 							<SettleSlot keys={[settleKey.question(q.id)]} keep>
 								<QuestionAnswer createdAt={q.createdAt} id={q.id} prompt={q.prompt} options={q.options} blocking={q.blocking} askedBy={q.askedByLabel} size="default" projectID={task.projectID} assigneeID={q.assigneeID} assigneeName={q.assigneeName} onanswered={changed} signal />
 								{#if !q.agentQuestionID && ((q.askedByType === 'Person' && q.askedByID === auth.user?.id) || (!!q.assigneeID && q.assigneeID === auth.user?.id))}
-									<Button variant="ghost" size="sm" class="self-start" data-testid="question-withdraw" onclick={() => withdrawQuestion(q.id)}>{t('cc.question.withdraw')}</Button>
+									<Button variant="ghost" size="sm" class="self-start" data-testid="question-withdraw" loading={withdrawing === q.id} onclick={() => withdrawQuestion(q.id)}>{t('cc.question.withdraw')}</Button>
 								{/if}
 							</SettleSlot>
 							<CardConversation taskID={task.id} readOnlyReason={canComment ? undefined : needCommentText} thread={{ questionID: q.id }} title={t('card.chat.question')} onchanged={() => onchanged?.()} onattached={changed} />
@@ -698,12 +690,12 @@ async function deleteTask() {
 					{/if}
 
 					{#if isTask}
-						<CardSubtasks {task} subtasks={ctx.subtasks} canAdd={canEdit && !ctx.workflow.parentTaskID} readOnlyReason={canEdit ? undefined : needEditText} onchanged={changed} />
+						<CardSubtasks {task} {subtasks} canAdd={canEdit && !ctx.workflow.parentTaskID} readOnlyReason={canEdit ? undefined : needEditText} onchanged={changed} />
 					{:else if ctx.subtasks.length > 0}
 						<section class="flex flex-col gap-1.5">
 							<h3 class="label-mono">{t('cc.detail.subtasks')}</h3>
 							<ul class="flex flex-col gap-1">
-								{#each ctx.subtasks as s (s.id)}
+								{#each subtasks as s (s.id)}
 									<li class={['flex items-center gap-2', s.status === 'done' && 'text-muted-foreground line-through']}>
 										<span class={['size-1.5 shrink-0 rounded-full', s.status === 'done' ? 'bg-success-fill' : 'bg-muted-foreground/50']} aria-hidden="true"></span>{s.title}
 									</li>

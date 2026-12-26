@@ -103,6 +103,12 @@ export const de = {
 	'status.in_review': 'In Prüfung',
 	'status.done': 'Erledigt',
 
+	'instant.refused': '{what} wurde nicht gespeichert. {reason}',
+	'instant.refusedMany': 'Nicht gespeichert: {what}. {reason}',
+	'instant.creating': 'Wird angelegt',
+	'instant.unsent': 'Nicht gespeichert, dein Text ist noch da:',
+	'instant.unsent.restore': 'Wieder einsetzen',
+	'instant.unsent.discard': 'Verwerfen',
 	'conflict.title': 'Zwischenzeitlich geändert',
 	'conflict.body':
 		'Dieses Element wurde an anderer Stelle geändert. Die aktuelle Fassung wurde geladen; bitte prüfe sie und wiederhole deine Änderung.',
@@ -1308,7 +1314,6 @@ export const de = {
 	'access.security.passkeys': 'Aktive Passkeys',
 	'access.security.sessions': 'Aktive Sitzungen',
 	'access.security.manage': 'Sicherheit verwalten',
-	'common.sending': 'Wird gesendet …',
 	'common.loadFailed': 'Konnte nicht geladen werden.',
 	'common.retry': 'Erneut versuchen',
 	'search.searching': 'Suche läuft …',

@@ -64,7 +64,7 @@
 					<span class="text-muted-foreground text-xs">· {t('settings.admin.invite.by', { name: i.createdByName })}</span>
 				</span>
 				{#if i.status === 'open'}
-					<Button size="xs" variant="outline" onclick={() => withdraw(i)} data-testid="invite-withdraw">{t('settings.admin.invite.withdraw')}</Button>
+					<Button size="xs" variant="outline" waits onclick={() => withdraw(i)} data-testid="invite-withdraw">{t('settings.admin.invite.withdraw')}</Button>
 				{/if}
 			</li>
 		{/each}

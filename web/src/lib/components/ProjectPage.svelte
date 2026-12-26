@@ -19,6 +19,7 @@
 	import { attempt, attemptLoad, notice } from '#lib/notice.svelte.js';
 	import type { ProjectSub } from '#lib/routing.js';
 	import { initialProjectTab, rememberProjectTab, type ProjectTab } from '#lib/projectTabs.js';
+	import { showProject } from '#lib/taskChanges.js';
 	import { ui } from '#lib/ui.svelte.js';
 	import { workspace } from '#lib/workspace.svelte.js';
 	import { Button } from '#lib/components/ui/button/index.js';
@@ -45,6 +46,7 @@
 	import ProjectGroupsDialog from './ProjectGroupsDialog.svelte';
 	import ProjectBoard from './ProjectBoard.svelte';
 	import TaskGraph from './TaskGraph.svelte';
+	import UnsentText from './UnsentText.svelte';
 	import TaskPanel from './TaskPanel.svelte';
 	import Bell from '@lucide/svelte/icons/bell';
 	import Columns3 from '@lucide/svelte/icons/columns-3';
@@ -148,9 +150,13 @@
 	});
 
 	// ---- data -------------------------------------------------------------------------------------------------
-	let tasks = $state<Task[]>([]);
-	let board = $state<BoardResponse | null>(null);
-	let labelsByTask = $state<Record<string, string[]>>({});
+	/** As read from the server; `tasks` and `board` show the changes of this tab over it (`instant`). */
+	let readTasks = $state.raw<Task[]>([]);
+	let readBoard = $state.raw<BoardResponse | null>(null);
+	const shown = $derived(showProject(readTasks, readBoard));
+	const tasks = $derived(shown.tasks);
+	const board = $derived(shown.board);
+	const labelsByTask = $derived(Object.fromEntries(readTasks.filter((x) => x.labels?.length).map((x) => [x.id, x.labels!])));
 	let loaded = $state(false);
 	/** The first load failed: no placeholder any more (the notice says what happened); a retry clears it. */
 	let loadFailed = $state(false);
@@ -167,8 +173,10 @@
 		}
 	}
 
-	const labelsOf = (ts: Task[]) => Object.fromEntries(ts.filter((t) => t.labels?.length).map((t) => [t.id, t.labels!]));
-	async function reload() {
+	/** An answer overtaken by a newer read waits for that one: whoever reloads can rely on the page being fresh. */
+	let newest: Promise<void> = Promise.resolve();
+	const reload = (): Promise<void> => (newest = readProject());
+	async function readProject() {
 		const my = ++seq;
 		const id = project.id;
 		const stamp = viewStamp();
@@ -179,22 +187,21 @@
 			// Access is gone: what was kept from the last visit must not stay on screen.
 			if (my === seq && e instanceof ApiError && (e.status === 403 || e.status === 404)) {
 				forgetView(`project:${id}`);
-				tasks = [];
-				board = null;
+				readTasks = [];
+				readBoard = null;
 				loaded = false;
 			}
 			throw e;
 		}
-		if (my !== seq) return;
-		tasks = ts;
-		board = b;
-		labelsByTask = labelsOf(ts);
+		if (my !== seq) return newest;
+		readTasks = ts;
+		readBoard = b;
 		loaded = true;
 		keep(id, stamp);
 	}
-	type Shown = { tasks: Task[]; board: BoardResponse; labelsByTask: Record<string, string[]> };
+	type Kept = { tasks: Task[]; board: BoardResponse };
 	const keep = (id: string, stamp: number) => {
-		if (board) rememberView(`project:${id}`, { tasks, board, labelsByTask } satisfies Shown, stamp);
+		if (readBoard) rememberView(`project:${id}`, { tasks: readTasks, board: readBoard } satisfies Kept, stamp);
 	};
 
 	/** Live refresh: refetch silently and replace only what changed (no label reload, no flicker, scroll position stays). */
@@ -202,19 +209,22 @@
 		if (!loaded) return;
 		const my = seq;
 		const id = project.id;
-		const was = tasks;
+		const was = readTasks;
 		const stamp = viewStamp();
 		const [ts, b] = await loadProject(id, allDoneFor === id);
-		if (my !== seq || id !== project.id || tasks !== was) return;
-		if (!sameList(tasks, ts)) {
-			tasks = ts;
-			labelsByTask = labelsOf(ts);
-		}
-		if (JSON.stringify(board) !== JSON.stringify(b)) board = b;
+		if (my !== seq || id !== project.id || readTasks !== was) return;
+		if (!sameList(readTasks, ts)) readTasks = ts;
+		if (JSON.stringify(readBoard) !== JSON.stringify(b)) readBoard = b;
 		keep(id, stamp);
 		if (tab === 'tasks') void loadCards();
 	}
 	onMount(() => startLiveRefresh(refreshQuiet, { guardEditing: true }));
+	onMount(() => {
+		workspace.openProject = reload;
+		return () => {
+			if (workspace.openProject === reload) workspace.openProject = null;
+		};
+	});
 	$effect(() => {
 		void projectKey;
 		void ui.changeTick;
@@ -225,15 +235,14 @@
 	$effect(() => {
 		// A different project: its own last answer if it was seen before (`viewCache`, card 0923C344), otherwise a clean state
 		// (never the previous project's tasks). The load above replaces it.
-		const seen = seenView<Shown>(`project:${projectKey}`);
+		const seen = seenView<Kept>(`project:${projectKey}`);
 		notice.clear();
 		loaded = !!seen;
 		loadFailed = false;
-		tasks = seen?.tasks ?? [];
+		readTasks = seen?.tasks ?? [];
 		cards = {};
 		cardsFailed = false;
-		board = seen?.board ?? null;
-		labelsByTask = seen?.labelsByTask ?? {};
+		readBoard = seen?.board ?? null;
 		editingTitle = false;
 		setOnlyMine(false);
 	});
@@ -250,7 +259,7 @@
 	const keepVisible = (id: string) => (added = new Set(added).add(id));
 	const mineOffered = $derived(onlyMine || tasks.some((x) => !!x.assigneeID));
 	/** The line above the name: how far the project is and what waits for the person. */
-	const moreDone = $derived(hiddenDone(board, tasks));
+	const moreDone = $derived(hiddenDone(readBoard, readTasks));
 	const done = $derived(loaded ? doneSummary(tasks, moreDone) : '');
 	const waiting = $derived(waitingForYou(workspace.projectAttention.get(project.id), can(role, 'comment')));
 	const chatNew = $derived(workspace.chatUnreadOf(project.id));
@@ -278,7 +287,7 @@
 		}
 	}
 	$effect(() => {
-		void tasks;
+		void readTasks;
 		if (loaded && tab === 'tasks') untrack(() => void loadCards());
 	});
 	// ---- display (per project and account, server-side via /v1/me/project-prefs) --------------------------------
@@ -339,37 +348,30 @@
 		titleDraft = project.name;
 		editingTitle = true;
 	}
-	async function saveTitle() {
+	function saveTitle() {
+		// Enter and Escape close the field, and closing it blurs it: only the first of the two counts.
+		if (!editingTitle) return;
 		const name = titleDraft.trim();
 		editingTitle = false;
 		if (!name || name === project.name) return;
-		await attempt(async () => {
-			const updated = await api.renameProject(project, name);
-			workspace.projects = workspace.projects.map((p) => (p.id === updated.id ? updated : p));
-		}, () => workspace.reloadProjects());
+		void workspace.changeProject(project.id, (p) => ({ ...p, name }), (now) => api.renameProject(now, name), { key: unsentTitle, value: name });
 	}
+	const unsentTitle = $derived(`project-name:${project.id}`);
+	const unsentText = $derived(`project-text:${project.id}`);
 	let descOpen = $state(false);
 	let descDraft = $state('');
 	function openDescription() {
 		descDraft = project.description ?? '';
 		descOpen = true;
 	}
-	async function saveDescription(e: Event) {
+	function saveDescription(e: Event) {
 		e.preventDefault();
 		const text = descDraft.trim();
 		if (text === (project.description ?? '').trim()) return void (descOpen = false);
-		const ok = await attempt(async () => {
-			const updated = await api.updateProject(project, { description: text });
-			workspace.projects = workspace.projects.map((x) => (x.id === updated.id ? updated : x));
-		}, () => workspace.reloadProjects());
-		if (ok) descOpen = false;
+		descOpen = false;
+		void workspace.changeProject(project.id, (p) => ({ ...p, description: text }), (now) => api.updateProject(now, { description: text }), { key: unsentText, value: text });
 	}
-	async function setColor(color: string) {
-		await attempt(async () => {
-			await api.updateProject(project, { color });
-			await workspace.reloadProjects();
-		}, () => workspace.reloadProjects());
-	}
+	const setColor = (color: string) => void workspace.changeProject(project.id, (p) => ({ ...p, color }), (now) => api.updateProject(now, { color }));
 
 	// ---- dialogs ----------------------------------------------------------------------------------------------
 	let milestonesOpen = $state(false);
@@ -455,7 +457,7 @@
 	<MenuItem testid="project-notify-open" onclick={then(() => notifyDialog?.show())}><Bell class="size-4" aria-hidden="true" />{t('pnotify.button', { label: notifyText })}</MenuItem>
 	<MenuItem testid="project-description-open" onclick={then(openDescription)}><Text class="size-4" aria-hidden="true" />{t('card.description')}</MenuItem>
 	<div class="my-1 border-t"></div>
-	<MenuItem onclick={then(() => attempt(() => workspace.toggleFavorite(project.id)))}><Star class="size-4" aria-hidden="true" />{fav ? t('projects.unfavorite') : t('projects.favorite')}</MenuItem>
+	<MenuItem onclick={then(() => void workspace.toggleFavorite(project.id))}><Star class="size-4" aria-hidden="true" />{fav ? t('projects.unfavorite') : t('projects.favorite')}</MenuItem>
 	<MenuItem disabled={!canEditProject} title={manage} onclick={then(startTitle)}><Pencil class="size-4" aria-hidden="true" />{t('common.rename')}</MenuItem>
 	<MenuItem testid="project-color-open" disabled={!canEditProject} title={manage} onclick={then(() => (colorOpen = true))}><Palette class="size-4" aria-hidden="true" />{t('project.color')}</MenuItem>
 	{#if management}
@@ -536,6 +538,8 @@
 		</Card>
 	{/if}
 
+	<UnsentText name={unsentTitle} onrestore={(text) => { titleDraft = text; editingTitle = true; }} />
+	<UnsentText name={unsentText} onrestore={(text) => { descDraft = text; descOpen = true; }} />
 	{#if cardsFailed && tab === 'tasks'}
 		<LoadFailed text={t('project.cardsFailed')} onretry={loadCards} testid="cards-failed" class="mb-3" />
 	{/if}

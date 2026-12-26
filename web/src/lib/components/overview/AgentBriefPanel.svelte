@@ -3,6 +3,7 @@
 	import { api, ApiError, type ProjectStructure } from '#lib/api.js';
 	import { BRIEF_MAX, BRIEF_TEMPLATE } from '#lib/commandCenter.js';
 	import { t, type MessageKey } from '#lib/i18n/index.js';
+	import { instant } from '#lib/instant.svelte.js';
 	import { attempt, notice } from '#lib/notice.svelte.js';
 	import { workspace } from '#lib/workspace.svelte.js';
 	import Panel from '../app/Panel.svelte';
@@ -75,7 +76,7 @@
 		const ok = await attempt(async () => {
 			await api.applyColumnTemplate(projectID, 'agent_workflow');
 			await load();
-			await onchanged?.();
+			if (onchanged) instant.refresh([onchanged]);
 		});
 		busy = false;
 		if (ok) message = t('cc.columns.done');

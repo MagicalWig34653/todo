@@ -8,6 +8,7 @@
 	import { auth } from '#lib/auth.svelte.js';
 	import { t } from '#lib/i18n/index.js';
 	import { assistantNote } from '#lib/assistantUsage.js';
+	import { instant, isTemporary, temporaryID } from '#lib/instant.svelte.js';
 	import { attempt, attemptLoad } from '#lib/notice.svelte.js';
 	import { personName } from '#lib/people.js';
 	import { sameList, startLiveRefresh } from '#lib/liveRefresh.js';
@@ -16,9 +17,10 @@
 	import { AttachProblem, attachFile } from '#lib/attachFile.js';
 	import type { MessageKey } from '#lib/i18n/index.js';
 	import Avatar from './app/Avatar.svelte';
+	import UnsentText from './UnsentText.svelte';
 	import ChatField from './card/ChatField.svelte';
 	import ReactionMarks from './card/ReactionMarks.svelte';
-	import type { ReactionKind } from '#lib/reactions.js';
+	import type { Reaction, ReactionKind } from '#lib/reactions.js';
 	import Lock from '@lucide/svelte/icons/lock';
 	import Bot from '@lucide/svelte/icons/bot';
 	import Paperclip from '@lucide/svelte/icons/paperclip';
@@ -63,7 +65,7 @@
 					}
 					throw e;
 				}
-				await onattached?.();
+				if (onattached) instant.refresh([onattached]);
 			});
 		} finally {
 			attaching = false;
@@ -72,7 +74,10 @@
 	}
 	const initials = $derived(auth.user?.displayName ?? '?');
 
-	let items = $state<Comment[]>([]);
+	const listKey = $derived(`comments:${taskID}:${threadKey}`);
+	/** As read from the server; `items` shows the changes of this tab over it. */
+	let read = $state.raw<Comment[]>([]);
+	const items = $derived(instant.show(listKey, read));
 	/** What the chat shows now; the viewer walks through its pictures in this order (card 992DDF0D). */
 	const visible = $derived(items.filter((c) => showFiles || !folds(c)));
 	const chatImages = $derived(visible.flatMap((c) => c.attachments ?? []).filter((a) => isImage(a.mediaType)));
@@ -81,7 +86,6 @@
 	let draft = $state('');
 	let loaded = $state(false);
 	let loadFailed = $state(false);
-	let sending = $state(false);
 	let scroller = $state<HTMLElement | null>(null);
 	let stickToEnd = true;
 	function onscroll() {
@@ -109,7 +113,7 @@
 			const next = await api.listComments(taskID, thread);
 			keepView(key, next, stamp);
 			if (key !== viewKey()) return;
-			items = next;
+			read = next;
 			loadFailed = false;
 		} catch (e) {
 			loadFailed = true;
@@ -121,13 +125,13 @@
 	/** Silent refetch (focus, visibility, interval): keeps the list when nothing changed and never interrupts an edit. */
 	async function refresh() {
 		if (editingID) return;
-		const before = items;
+		const before = read;
 		const key = viewKey();
 		const stamp = viewStamp();
 		const next = await api.listComments(taskID, thread);
 		keepView(key, next, stamp);
 		if (key !== viewKey()) return;
-		if (!editingID && items === before && !sameList(items, next)) items = next;
+		if (!editingID && read === before && !sameList(read, next)) read = next;
 	}
 	// The chat lives in the card window (a dialog); it must keep refreshing there. Refresh never touches the draft.
 	onMount(() => startLiveRefresh(refresh, { allowInDialog: chat }));
@@ -139,50 +143,77 @@
 		editingID = null;
 		// A chat seen before is there at once, also when its block is drawn anew (the answered question, card 2ECC9F8C).
 		const seen = untrack(() => seenView<Comment[]>(viewKey()));
-		items = seen ?? [];
+		read = seen ?? [];
 		loaded = seen !== undefined;
 		untrack(() => attemptLoad(load));
 	});
 
-	async function add(e: Event) {
+	const behind = () => (onchanged ? [onchanged] : []);
+	function add(e: Event) {
 		e.preventDefault();
 		const v = body.trim();
-		if (!v || sending) return;
-		sending = true;
-		try {
-			// The draft stays in the field until the server accepted it.
-			if (await attempt(async () => (items = [...items, await api.createComment(taskID, v, thread)]), load)) {
-				body = '';
-				await onchanged?.();
-			}
-		} finally {
-			sending = false;
-		}
+		if (!v) return;
+		// The field is free for the next message at once; a refused one comes back into it.
+		body = '';
+		stickToEnd = true;
+		const line: Comment = { id: temporaryID(), taskID, authorID: auth.user?.id ?? '', authorName: auth.user?.displayName, body: v, version: 0, createdAt: new Date().toISOString() };
+		const [to, where] = [taskID, thread];
+		void instant.run<Comment[], Comment>(listKey, {
+			what: v,
+			patch: (list) => [...list, line],
+			send: () => api.createComment(to, v, where),
+			adopt: (made) => (read = [...read.filter((x) => x.id !== made.id), made]),
+			refresh: behind(),
+			text: { key: listKey, value: v }
+		});
 	}
-	async function save(c: Comment) {
-		const ok = await attempt(async () => {
-			const u = await api.updateComment(c, draft.trim());
-			items = items.map((x) => (x.id === u.id ? u : x));
-		}, load);
-		if (ok) {
-			editingID = null;
-			await onchanged?.();
-		}
+	const editKey = (c: Comment) => `comment:${c.id}`;
+	const put = (saved: Comment) => (read = read.map((x) => (x.id === saved.id ? saved : x)));
+	const newest = (c: Comment) => read.find((x) => x.id === c.id) ?? c;
+	function save(c: Comment) {
+		const v = draft.trim();
+		editingID = null;
+		if (!v || v === c.body) return;
+		void instant.run<Comment[], Comment>(listKey, {
+			what: c.body,
+			queue: editKey(c),
+			patch: (list) => list.map((x) => (x.id === c.id ? { ...x, body: v } : x)),
+			send: () => api.updateComment(newest(c), v),
+			adopt: put,
+			refresh: behind(),
+			text: { key: editKey(c), value: v }
+		});
 	}
-	async function react(c: Comment, kind: ReactionKind, on: boolean) {
-		await attempt(async () => {
-			const reactions = on ? await api.reactToComment(c, kind) : await api.removeReaction(c, kind);
-			items = items.map((x) => (x.id === c.id ? { ...x, reactions } : x));
-		}, load);
+	function editAgain(c: Comment, text: string) {
+		draft = text;
+		editingID = c.id;
 	}
+	function react(c: Comment, kind: ReactionKind, on: boolean) {
+		const me = auth.user;
+		const own = (r: Reaction) => r.kind === kind && r.actorKind === 'person' && r.actorID === me?.id;
+		void instant.run<Comment[], Reaction[]>(listKey, {
+			what: c.body,
+			queue: editKey(c),
+			patch: (list) =>
+				list.map((x) => {
+					if (x.id !== c.id) return x;
+					const others = (x.reactions ?? []).filter((r) => !own(r));
+					return { ...x, reactions: on ? [...others, { kind, actorKind: 'person', actorID: me?.id, actorName: me?.displayName }] : others };
+				}),
+			send: () => (on ? api.reactToComment(c, kind) : api.removeReaction(c, kind)),
+			adopt: (reactions) => put({ ...newest(c), reactions })
+		});
+	}
+	/** Gone for good: this one waits for the server, the key shows it. */
+	let deletingID = $state<string | null>(null);
 	async function remove(c: Comment) {
-		if (
-			await attempt(async () => {
-				await api.deleteComment(c);
-				items = items.filter((x) => x.id !== c.id);
-			}, load)
-		)
-			await onchanged?.();
+		if (deletingID) return;
+		deletingID = c.id;
+		const ok = await attempt(() => api.deleteComment(newest(c)), load);
+		deletingID = null;
+		if (!ok) return;
+		read = read.filter((x) => x.id !== c.id);
+		instant.refresh(behind());
 	}
 </script>
 
@@ -190,9 +221,10 @@
 	{#if readOnlyReason}
 		<p class="text-muted-foreground flex items-start gap-2 text-xs" data-testid="comments-readonly"><Lock class="mt-px size-3.5 shrink-0" aria-hidden="true" />{readOnlyReason}</p>
 	{:else}
+	<UnsentText name={listKey} empty={!body.trim()} onrestore={(text) => (body = text)} />
 	<form class="flex items-start gap-3" onsubmit={add} data-testid="comment-composer">
 		<Avatar name={initials} userID={auth.user?.id} class="mt-0.5 size-9 text-xs ring-0" />
-		<ChatField bind:value={body} placeholder={t('card.comment.placeholder')} label={t('comments.new')} sendLabel={t('comments.add')} busy={sending} onsend={() => add(new Event('submit'))} sendTestid="comment-send">
+		<ChatField bind:value={body} placeholder={t('card.comment.placeholder')} label={t('comments.new')} sendLabel={t('comments.add')} onsend={() => add(new Event('submit'))} sendTestid="comment-send">
 			{#snippet actions()}
 				<Input {@attach (node: HTMLInputElement) => { fileInput = node; }} bind:value={() => '', () => {}} type="file" class="hidden" tabindex={-1} aria-hidden="true" accept="image/png,image/jpeg,image/webp,application/pdf" data-testid="comment-file" onchange={attach} />
 				<Button variant="ghost" size="icon" class="text-muted-foreground hit-area rounded-full" aria-label={t('card.comment.attach')} title={t('card.comment.attach')} disabled={attaching} onclick={() => fileInput?.click()}>
@@ -214,7 +246,7 @@
 		{#each visible as c (c.id)}
 			{@const mine = isMine(c)}
 			{@const agent = c.authorKind === 'agent'}
-			<li class="flex items-start gap-2.5 {editingID === c.id ? 'w-full' : 'max-w-[85%]'} {mine ? 'self-end' : 'self-start'}" data-testid="comment" data-author-kind={agent ? 'agent' : 'person'} data-mine={mine}>
+			<li class="flex items-start gap-2.5 {editingID === c.id ? 'w-full' : 'max-w-[85%]'} {mine ? 'self-end' : 'self-start'}" data-testid="comment" data-author-kind={agent ? 'agent' : 'person'} data-mine={mine} aria-busy={isTemporary(c.id) || undefined} inert={isTemporary(c.id)}>
 				<!-- A person's picture stands left of name and text; an agent keeps its symbol in the name line. -->
 				{#if !agent}<Avatar name={(mine ? auth.user?.displayName : c.authorName)?.trim() || '?'} userID={c.authorID} class="size-9 text-xs ring-0" />{/if}
 				<div class="flex min-w-0 flex-col items-start gap-0.5 {editingID === c.id ? 'flex-1' : ''}">
@@ -248,12 +280,13 @@
 						{:else}
 							<p class="rounded-2xl px-3.5 py-2 text-sm [overflow-wrap:anywhere] whitespace-pre-wrap {mine ? 'bg-primary text-primary-foreground rounded-br-md' : agent ? 'surface-module rounded-bl-md' : 'surface-well rounded-bl-md'}">{c.body}</p>
 						{/if}
+						<UnsentText name={editKey(c)} onrestore={(text) => editAgain(c, text)} />
 						{#if assistantNote(c)}<span class="text-muted-foreground text-xs" data-testid="comment-assistant-state">{t(assistantNote(c)!)}</span>{/if}
 						<ReactionMarks reactions={c.reactions} mineID={auth.user?.id} ontoggle={readOnlyReason ? undefined : (kind, on) => react(c, kind, on)} />
 						{#if mine}
 							<span class="flex gap-1">
 								<Button size="xs" variant="ghost" onclick={() => ((editingID = c.id), (draft = c.body))}>{t('comments.edit')}</Button>
-								<Button size="xs" variant="ghost" onclick={() => remove(c)}>{t('common.delete')}</Button>
+								<Button size="xs" variant="ghost" loading={deletingID === c.id} onclick={() => remove(c)}>{t('common.delete')}</Button>
 							</span>
 						{/if}
 					{/if}
@@ -284,13 +317,13 @@
 	<ul class="flex flex-col gap-2">
 		{#each items as c (c.id)}
 			{@const mine = c.authorID === auth.user?.id}
-			<li class="bg-muted/40 rounded-md p-2 text-sm" data-testid="comment">
+			<li class="bg-muted/40 rounded-md p-2 text-sm" data-testid="comment" aria-busy={isTemporary(c.id) || undefined} inert={isTemporary(c.id)}>
 				<div class="text-muted-foreground mb-1 flex items-center justify-between text-xs">
 					<span><span data-testid="comment-author">{mine ? t('comments.mine') : personName(c.authorName, t('comments.other'))}</span> · <Timestamp value={c.createdAt} testid="comment-time" /></span>
 					{#if mine && editingID !== c.id}
 						<span class="flex gap-1">
 							<Button size="xs" variant="ghost" onclick={() => ((editingID = c.id), (draft = c.body))}>{t('comments.edit')}</Button>
-							<Button size="xs" variant="ghost" onclick={() => remove(c)}>{t('common.delete')}</Button>
+							<Button size="xs" variant="ghost" loading={deletingID === c.id} onclick={() => remove(c)}>{t('common.delete')}</Button>
 						</span>
 					{/if}
 				</div>
@@ -302,6 +335,7 @@
 					</div>
 				{:else}
 					<p class="whitespace-pre-wrap">{c.body}</p>
+					<UnsentText name={editKey(c)} onrestore={(text) => editAgain(c, text)} />
 					{#each c.attachments ?? [] as a (a.id)}
 						<Button variant="link" size="sm" class="h-auto justify-start p-0 whitespace-normal" onclick={() => (viewing = a)}>{a.filename}</Button>
 					{/each}
@@ -309,9 +343,10 @@
 			</li>
 		{/each}
 	</ul>
+	<UnsentText name={listKey} empty={!body.trim()} onrestore={(text) => (body = text)} />
 	<form class="flex flex-col gap-1" onsubmit={add}>
-		<Textarea bind:value={body} placeholder={t('comments.new')} aria-label={t('comments.new')} disabled={sending} />
-		<div><Button type="submit" size="sm" disabled={sending || !body.trim()}>{sending ? t('common.sending') : t('comments.add')}</Button></div>
+		<Textarea bind:value={body} placeholder={t('comments.new')} aria-label={t('comments.new')} />
+		<div><Button type="submit" size="sm" disabled={!body.trim()}>{t('comments.add')}</Button></div>
 	</form>
 </div>
 {/if}

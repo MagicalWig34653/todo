@@ -100,7 +100,7 @@
 			ownVersion = r.task.task.version;
 			ownEnabled = r.task.autoStart ?? next;
 			info = next ? t('autostart.enabled') : t('autostart.disabled');
-			await onchanged?.(r.task);
+			onchanged?.(r.task);
 		} else {
 			error = t(r.key);
 		}
@@ -114,6 +114,7 @@
 			{id}
 			checked={enabled}
 			{disabled}
+			loading={busy}
 			aria-describedby="{id}-hint"
 			data-testid="autostart-switch"
 			onchange={(ev) => toggle((ev.currentTarget as HTMLInputElement).checked)}

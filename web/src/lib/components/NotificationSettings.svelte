@@ -3,6 +3,7 @@
 	import { getContext } from 'svelte';
 	import { api, type PushDevice, type PushPrefs, type PushTestResult } from '#lib/api.js';
 	import { t, type MessageKey } from '#lib/i18n/index.js';
+	import { instant } from '#lib/instant.svelte.js';
 	import { attempt } from '#lib/notice.svelte.js';
 	import { PUSH_CATEGORIES, PUSH_DEFAULTS, summarizeTest } from '#lib/notify.js';
 	import { formatWhen } from '#lib/planning.js';
@@ -15,25 +16,26 @@
 
 	let serverEnabled = $state<boolean | null>(null);
 	let devices = $state<PushDevice[]>([]);
-	let prefs = $state<PushPrefs>({ categories: { ...PUSH_DEFAULTS }, showContent: false, badge: true });
+	/** As stored on the server; `prefs` shows the changes of this tab over it. */
+	let stored = $state.raw<PushPrefs>({ categories: { ...PUSH_DEFAULTS }, showContent: false, badge: true });
+	const prefs = $derived(instant.show('push-prefs', stored));
 	let revokingID = $state<string | null>(null);
 	let info = $state<string | null>(null);
 	let testing = $state(false);
 	let result = $state<PushTestResult | null>(null);
 
 	async function load() {
-		[serverEnabled, devices, prefs] = await Promise.all([api.pushServerEnabled(), api.listPushDevices(), api.getPushPrefs()]);
+		[serverEnabled, devices, stored] = await Promise.all([api.pushServerEnabled(), api.listPushDevices(), api.getPushPrefs()]);
 	}
 	$effect(() => {
 		attempt(load);
 	});
 
-	async function setCategory(key: string, value: boolean) {
-		await attempt(async () => { prefs = await api.setPushPrefs({ categories: { [key]: value } }); }, load);
-	}
-	async function setFlag(patch: { showContent?: boolean; badge?: boolean }) {
-		await attempt(async () => { prefs = await api.setPushPrefs(patch); }, load);
-	}
+	const change = (what: string, patch: (shown: PushPrefs) => PushPrefs, body: Parameters<typeof api.setPushPrefs>[0]) =>
+		void instant.run<PushPrefs, PushPrefs>('push-prefs', { what, patch, send: () => api.setPushPrefs(body), adopt: (saved) => (stored = saved) });
+	const setCategory = (key: string, value: boolean) =>
+		change(t(`notify.prefs.${key}` as MessageKey), (p) => ({ ...p, categories: { ...p.categories, [key]: value } }), { categories: { [key]: value } });
+	const setFlag = (flag: 'showContent' | 'badge', value: boolean) => change(t(`notify.prefs.${flag}`), (p) => ({ ...p, [flag]: value }), { [flag]: value });
 	async function revoke(d: PushDevice) {
 		info = null;
 		if (await attempt(async () => { await api.revokePushDevice(d.id); await load(); }, load)) {
@@ -90,7 +92,7 @@
 					{#if revokingID === d.id}
 						<div class="mt-2 flex flex-wrap items-center gap-2">
 							<span>{t('notify.devices.revokeConfirm')}</span>
-							<Button size="sm" variant="destructive" onclick={() => revoke(d)}>{t('notify.devices.revoke')}</Button>
+							<Button size="sm" variant="destructive" waits onclick={() => revoke(d)}>{t('notify.devices.revoke')}</Button>
 							<Button size="sm" variant="ghost" onclick={() => (revokingID = null)}>{t('common.cancel')}</Button>
 						</div>
 					{/if}
@@ -110,11 +112,11 @@
 			</label>
 		{/each}
 		<label class="flex min-h-9 flex-wrap items-start gap-2.5 text-sm">
-			<Switch class="mt-0.5" checked={prefs.showContent} onchange={(e) => setFlag({ showContent: e.currentTarget.checked })} data-testid="pref-showContent" aria-describedby="pref-showContent-hint" />
+			<Switch class="mt-0.5" checked={prefs.showContent} onchange={(e) => setFlag('showContent', e.currentTarget.checked)} data-testid="pref-showContent" aria-describedby="pref-showContent-hint" />
 			<span class="min-w-0 flex-1 basis-32">{t('notify.prefs.showContent')}<span id="pref-showContent-hint" class="text-muted-foreground block text-xs">{t('notify.prefs.showContent.hint')}</span></span>
 		</label>
 		<label class="flex min-h-9 flex-wrap items-center gap-2.5 text-sm">
-			<Switch checked={prefs.badge} onchange={(e) => setFlag({ badge: e.currentTarget.checked })} data-testid="pref-badge" />
+			<Switch checked={prefs.badge} onchange={(e) => setFlag('badge', e.currentTarget.checked)} data-testid="pref-badge" />
 			<span class="min-w-0 flex-1 basis-32">{t('notify.prefs.badge')}</span>
 		</label>
 	</fieldset>

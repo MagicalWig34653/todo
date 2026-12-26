@@ -8,6 +8,7 @@
 	import { api, type Attachment, type AttachmentRole } from '#lib/api.js';
 	import { ATTACHMENT_ROLES, checkFile, dedupeFiles, formatSize, formatUploadTime, isImage, sha256Hex, shortNames, splitSuperseded } from '#lib/attachments.js';
 	import { t, type MessageKey } from '#lib/i18n/index.js';
+	import { instant } from '#lib/instant.svelte.js';
 	import { attempt, attemptLoad } from '#lib/notice.svelte.js';
 	import { onMount } from 'svelte';
 	import { sameList, startLiveRefresh } from '#lib/liveRefresh.js';
@@ -63,7 +64,7 @@
 			const updated = await api.setAttachmentSuperseded(a.id, superseded);
 			items = items.map((x) => (x.id === updated.id ? updated : x));
 		});
-		if (ok) await onchanged?.();
+		if (ok && onchanged) instant.refresh([onchanged]);
 	}
 
 	/** The list as last seen is on screen at once; the fresh answer replaces it only when it differs. */
@@ -151,7 +152,7 @@
 		});
 		busy = false;
 		if (ok && input) input.value = '';
-		if (ok) await onchanged?.();
+		if (ok && onchanged) instant.refresh([onchanged]);
 	}
 </script>
 

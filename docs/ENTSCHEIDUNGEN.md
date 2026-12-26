@@ -147,6 +147,7 @@
 - [22.12.2026: Eine „erledigt“-Zeile je erledigter Karte im PWA-Projekt-Chat (Karte 6CE66748)](#22122026-eine-erledigt-zeile-je-erledigter-karte-im-pwa-projekt-chat-karte-6ce66748)
 - [23.12.2026: Deploy-Reiter im neuen Design (Karte 1115D023)](#23122026-deploy-reiter-im-neuen-design-karte-1115d023)
 - [23.12.2026: Umschalter der Projektseite zeigt wieder alle Ansichten (Karte 021B3BA3)](#23122026-umschalter-der-projektseite-zeigt-wieder-alle-ansichten-karte-021b3ba3-f-dc90fda2)
+- [26.12.2026: Knöpfe wirken sofort (Karte AC2D6402, Teil A, f-a1c8ed67)](#26122026-knöpfe-wirken-sofort-karte-ac2d6402-teil-a-f-a1c8ed67)
 
 ## Bestätigte Nutzervorgaben
 
@@ -1800,3 +1801,15 @@ Die Fortschrittsstriche standen unten in „Details“ und am Handy hinter „We
 - **Entscheidung:** Die Startseite ist die von Lino am 26.12. freigegebene Seite (`docs-site/home.html`, Schriften und Bild unter `docs-site/assets/`). Die Doku-Seiten bleiben und bekommen dasselbe Aussehen (Geist, Grau, Orange, Punkte-Logo). `docs-site/check.mjs` prüft beides vor dem Veröffentlichen in Chromium, Firefox und WebKit.
 - **Offen:** Die Seite nennt AGPLv3 (Lino 23.12./25.12.), das Repository hat noch keine `LICENSE` (Karte FB3851BF). Englische Fassung und frisches Board-Bild folgen.
 
+## 26.12.2026: Knöpfe wirken sofort (Karte AC2D6402, Teil A, f-a1c8ed67)
+
+- **Entscheidung:** Ein Tipp zeigt sein Ergebnis sofort, der Server erfährt es im Hintergrund. Grund: Lino 26.12. („es sind nur maximal 3s aber es hängt halt noch“).
+- **Ein Baustein:** `web/src/lib/instant.svelte.ts`. Angezeigt wird immer der letzte Stand vom Server mit den laufenden Änderungen darüber; der Serverstand selbst wird nie verändert. Deshalb nimmt eine Ablehnung nur die eine Änderung weg, und alles, was inzwischen getippt wurde, bleibt.
+- **Karten:** Alle Ansichten zeigen Karten über `web/src/lib/taskChanges.ts`. Eine Änderung im Kartenfenster steht damit im selben Moment in Liste, Board, Eingang und Zählern.
+- **Reihenfolge:** Änderungen an derselben Karte gehen nacheinander hinaus, jede mit der neuesten Version. Verschiedene Karten gehen gleichzeitig, nur Verschiebungen auf einem Board nacheinander (sonst stimmt die Stelle nicht).
+- **Ablehnung:** Der Hinweis nennt den Eintrag. Getippter Text geht zurück ins Feld; steht dort schon neuer Text, wartet er daneben mit „Wieder einsetzen“.
+- **Kein Knopf wartet auf Listen.** Sie laden im Hintergrund, je Liste einmal für alle laufenden Änderungen. Ein Wächtertest (`web/tests/instantRule.test.ts`) hält das fest.
+- **Bewusst weiter mit Warten**, der Druck ist sofort sichtbar: Hochladen, Löschen (Karte, Kommentar, Kriterium, Spalte, Projekt), Wiederherstellen, Verschieben in ein anderes Projekt, Spalten anlegen, Freigaben und Rechte, automatischer Start, Anmeldung, Formulare mit „Speichern“ in den Einstellungen.
+- **Entscheidungen in „Für dich“** bleiben bei `settle.svelte.ts` (Karte 8D7100AF). Der Stapel kann `instant.run` für das Zurücknehmen übernehmen.
+- **Seite neu laden oder schließen:** Eine abgeschickte Änderung kommt trotzdem an (`keepalive`, bis 60 KB gleichzeitig). Solange etwas unterwegs ist oder abgelehnter Text wartet, fragt der Browser vor dem Verlassen nach. Grund: Früher hielt die gesperrte Taste so lange auf; ohne sie brach ein schnelles Neuladen die Speicherung ab (gefunden von `project-head.spec.ts`).
+- **Grenze:** Abgelehnter Text liegt nur im Arbeitsspeicher. Wer die Rückfrage des Browsers bestätigt, verliert ihn; Safari auf dem iPhone fragt nicht.
