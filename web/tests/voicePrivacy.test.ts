@@ -122,7 +122,7 @@ describe('German texts of the panel', () => {
 		for (const key of [
 			'title', 'text', 'consent.label', 'consent.at', 'consent.none', 'periods.title', 'periods.input', 'periods.reply', 'periods.transcripts',
 			'keep.label', 'keep.hintNeedsConsent', 'keep.hint', 'count', 'delete.button', 'delete.title', 'delete.text', 'delete.confirm', 'delete.cancel',
-			'delete.nothing', 'status.consentOn', 'status.consentOff', 'status.keepOn', 'status.keepOff', 'loadFailed', 'retry'
+			'delete.nothing', 'status.consentOn', 'status.consentOff', 'status.keepOn', 'status.keepOff', 'loadFailed'
 		]) {
 			expect(de[`settings.data.voice.${key}` as keyof typeof de], key).toBeTruthy();
 		}

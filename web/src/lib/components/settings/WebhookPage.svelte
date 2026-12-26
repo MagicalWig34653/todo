@@ -1,4 +1,5 @@
 <script lang="ts">
+	import LoadFailed from '#lib/components/app/LoadFailed.svelte';
 	import { Switch } from '#lib/components/ui/switch/index.js';
 	import { onMount, tick } from 'svelte';
 	import { api, ApiError, type Project } from '#lib/api.js';
@@ -317,10 +318,7 @@
 	{#if !loaded}
 		<Card loading />
 	{:else if loadError}
-		<div class={card} data-testid="wh-load-error">
-			<p class="text-sm" role="alert">{t('webhook.loadFailed')} {loadError}</p>
-			<div><Button size="sm" variant="outline" onclick={init}>{t('webhook.retry')}</Button></div>
-		</div>
+		<LoadFailed text={t('webhook.loadFailed')} detail={loadError} onretry={init} testid="wh-load-error" />
 	{:else}
 		<section class={card} aria-labelledby="wh-url-title" data-testid="wh-url-card">
 			<div class="flex flex-wrap items-center gap-x-3 gap-y-1">

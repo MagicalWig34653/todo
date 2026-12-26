@@ -1,4 +1,5 @@
 <script lang="ts">
+	import LoadFailed from '#lib/components/app/LoadFailed.svelte';
 	import { Radio } from '#lib/components/ui/radio/index.js';
 	import { onMount } from 'svelte';
 	import { api, type NotifyMode, type ProjectNotify } from '#lib/api.js';
@@ -114,10 +115,7 @@
 
 <div class="flex flex-col gap-3 text-sm" data-testid="project-notify" aria-busy={!item && !failed}>
 	{#if failed}
-		<div class="flex flex-col items-start gap-2" role="alert" data-testid="project-notify-failed">
-			<p>{t('pnotify.loadFailed')}</p>
-			<Button variant="outline" size="sm" class="min-h-11 sm:min-h-8" onclick={load}>{t('pnotify.retry')}</Button>
-		</div>
+		<LoadFailed text={t('pnotify.loadFailed')} onretry={load} testid="project-notify-failed" />
 	{:else if !item}
 		<div class="skeleton-wait flex flex-col gap-2" role="status" data-testid="project-notify-loading">
 			<span class="sr-only">{t('pnotify.loading')}</span>

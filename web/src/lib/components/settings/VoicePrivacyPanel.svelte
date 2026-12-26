@@ -1,4 +1,5 @@
 <script lang="ts">
+	import LoadFailed from '#lib/components/app/LoadFailed.svelte';
 	import { onMount, tick } from 'svelte';
 	import { t } from '#lib/i18n/index.js';
 	import { attempt, notice } from '#lib/notice.svelte.js';
@@ -104,10 +105,7 @@
 <Panel title={t('settings.data.voice.title')} description={t('settings.data.voice.text')} class="min-w-0">
 	<div class="flex min-w-0 flex-col gap-4 text-sm" data-testid="voice-privacy">
 		{#if loadFailed}
-			<div class="flex flex-col items-start gap-2" data-testid="voice-load-error">
-				<p class="text-destructive" role="alert">{t('settings.data.voice.loadFailed')}</p>
-				<Button variant="outline" class={wrap} onclick={load} data-testid="voice-retry">{t('settings.data.voice.retry')}</Button>
-			</div>
+			<LoadFailed text={t('settings.data.voice.loadFailed')} onretry={load} testid="voice-load-error" retryTestid="voice-retry" />
 		{:else if !data}
 			<Card loading />
 		{:else}

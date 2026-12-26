@@ -1,4 +1,5 @@
 <script lang="ts">
+	import LoadFailed from '#lib/components/app/LoadFailed.svelte';
 	import { t } from '#lib/i18n/index.js';
 	import { instance, type ManualDoc } from '#lib/instance.js';
 	import { parseMarkdown } from '#lib/miniMarkdown.js';
@@ -10,9 +11,12 @@
 	let doc = $state<ManualDoc | null>(null);
 	let failed = $state(false);
 	let section = $state('');
+	/** Counts the retries, so that the manual is asked for again. */
+	let tries = $state(0);
 
 	$effect(() => {
 		const s = section;
+		void tries;
 		failed = false;
 		instance.manual(s || undefined).then(
 			(d) => (doc = d),
@@ -26,7 +30,7 @@
 <div class="flex flex-col gap-4" data-testid="agent-manual">
 	<p class="text-muted-foreground text-sm">{t('manual.intro')}</p>
 	{#if failed}
-		<p class="surface-well text-destructive rounded-xl px-3.5 py-3 text-sm" role="alert">{t('manual.failed')}</p>
+		<LoadFailed text={t('manual.failed')} onretry={() => tries++} />
 	{:else if !doc}
 		<Card loading />
 	{:else}

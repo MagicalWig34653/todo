@@ -14,7 +14,6 @@ export const deAssistantChat = {
 	'assistantChat.new': '+ Neu',
 	'assistantChat.loading': 'Der Assistent wird geladen …',
 	'assistantChat.loadFailed': 'Der Assistent ist gerade nicht erreichbar.',
-	'assistantChat.reload': 'Neu laden',
 	'assistantChat.private': 'Nur du siehst dieses Gespräch.',
 	'assistantChat.privateMany': 'Nur du siehst diese Gespräche.',
 

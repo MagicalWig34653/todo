@@ -1,4 +1,5 @@
 <script lang="ts">
+	import LoadFailed from '#lib/components/app/LoadFailed.svelte';
 	import { Switch } from '#lib/components/ui/switch/index.js';
 	import { onMount } from 'svelte';
 	import { api } from '#lib/api.js';
@@ -50,6 +51,6 @@
 	</label>
 	<p id="account-autostart-hint" class="text-muted-foreground text-xs">{t('autostart.account.hint')}</p>
 	<p class="text-xs" role="status" aria-live="polite" data-testid="account-autostart-state">{allowed === null ? '' : allowed ? t('autostart.account.on') : t('autostart.account.off')}</p>
-	{#if error || loadFailed}<p class="text-destructive text-xs" role="alert" data-testid="account-autostart-error">{loadFailed ? t('autostart.account.loadFailed') : error}</p>{/if}
-	{#if loadFailed}<div><Button variant="outline" size="sm" onclick={load}>{t('autostart.account.retry')}</Button></div>{/if}
+	{#if error}<p class="text-destructive text-xs" role="alert" data-testid="account-autostart-error">{error}</p>{/if}
+	{#if loadFailed}<LoadFailed text={t('autostart.account.loadFailed')} onretry={load} testid="account-autostart-error" />{/if}
 </Panel>

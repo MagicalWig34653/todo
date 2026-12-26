@@ -1,4 +1,5 @@
 <script lang="ts">
+	import LoadFailed from '#lib/components/app/LoadFailed.svelte';
 	import LoadingPlaceholder from '#lib/components/LoadingPlaceholder.svelte';
 	import { tick } from 'svelte';
 	import { api } from '#lib/api.js';
@@ -73,10 +74,7 @@
 	<summary class="cursor-pointer rounded-2xl px-4 py-3 text-base font-semibold">{t('usage.settings.title')}</summary>
 	<div class="border-t p-4">
 		{#if failed}
-			<div role="alert" class="flex flex-col items-start gap-2">
-				<p class="text-sm">{t('usage.settings.error')}</p>
-				<Button variant="outline" onclick={onretry}>{t('usage.retry')}</Button>
-			</div>
+			<LoadFailed text={t('usage.settings.error')} onretry={onretry} />
 		{:else if !settings || !draft}
 			<LoadingPlaceholder label={t('common.loading')} testid="settings-loading" blocks={['col-span-2 h-10']} />
 		{:else}

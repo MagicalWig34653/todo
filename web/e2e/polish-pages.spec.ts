@@ -189,10 +189,10 @@ test('loading and failed state of the main pages', async ({ browser }) => {
 				await page.setViewportSize({ width, height });
 				await page.goto(path);
 				await page.waitForTimeout(900);
-				await shot(`loading-${name}-${size}-${mode}`, width, height, false);
+				await shot(`loading-${name}-${size}-${mode}`, width, height, name.startsWith('settings-'));
 				release();
 				await page.waitForTimeout(900);
-				await shot(`failed-${name}-${size}-${mode}`, width, height, false);
+				await shot(`failed-${name}-${size}-${mode}`, width, height, name.startsWith('settings-'));
 				await context.close();
 			}
 		}
