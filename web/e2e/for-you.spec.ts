@@ -99,10 +99,10 @@ test('the newest questions and reviews are on top of the stack', async () => {
 	await ask(shop, 'Neueste Frage: Abholung auch samstags?');
 
 	await page.goto('/for-you');
-	const card = page.getByTestId('decision-stack').getByTestId('decision-card');
+	const top = page.getByTestId('decision-stack').getByTestId('decision-card');
 	for (const text of ['Neueste Frage', 'Neue Startseite ist fertig', 'ohne Kundenkonto', 'Ältere Frage 10']) {
-		await expect(card.getByTestId('decision-title')).toContainText(text);
-		await expect(card.getByText('blockiert die Arbeit')).toHaveCount(text === 'ohne Kundenkonto' ? 1 : 0);
-		await card.getByTestId('decision-later').click();
+		await expect(top.getByTestId('decision-title')).toContainText(text);
+		await expect(top.getByText('blockiert die Arbeit')).toHaveCount(text === 'ohne Kundenkonto' ? 1 : 0);
+		await top.getByTestId('decision-later').click();
 	}
 });
