@@ -54,14 +54,15 @@
 </script>
 
 {#if panel === 'loading'}
-	<!-- One report as it usually looks: the same pieces wrap the same way, so the values arrive without a jump. -->
-	<div class="flex flex-wrap items-center gap-x-3 gap-y-1" aria-hidden="true" data-testid="system-status-loading">
+	<!-- One report as it usually looks: the same pieces wrap the same way, so the values arrive without a jump. The minimum
+	     height covers the longer "no report yet" hint too, so the tile does not grow for a new account. -->
+	<div class="flex min-h-28 flex-wrap content-start items-center gap-x-3 gap-y-1" aria-hidden="true" data-testid="system-status-loading">
 		{#each ['w-36', 'w-52', 'w-36', 'w-28'] as width, i (i)}
 			<span class={['flex h-5 max-w-full items-center', width]} data-placeholder><span class="bg-muted busy-pending h-3 w-full rounded" style:--i={i + 2}></span></span>
 		{/each}
 	</div>
 {:else}
-	<div class="flex flex-col gap-1" role="status" aria-label={t('lage.label')} data-testid="system-status">
+	<div class="flex min-h-28 flex-col gap-1" role="status" aria-label={t('lage.label')} data-testid="system-status">
 		{#each rows as { item, s } (item.source)}
 			<div class={['flex flex-wrap items-center gap-x-3 gap-y-1 text-xs', s.stale && 'opacity-60']} data-testid="system-status-row" data-stale={s.stale}>
 				{#if s.claude}
