@@ -13,7 +13,7 @@
 		itemIdentity, itemVersion, pipelineCounts, pipelineItems, pipelineStages, readPipelineVisit, savePipelineVisit,
 		type PipelineItem, type PipelineStage, type PipelineVisit
 	} from '#lib/pipelineOverview.js';
-	import { machineBoard, projectKey, UNKNOWN_MACHINE, type MachineJob } from '#lib/machines.js';
+	import { longestJobs, machineBoard, projectKey, UNKNOWN_MACHINE, type MachineJob } from '#lib/machines.js';
 	import { isReported, stationJam, versionCards } from '#lib/pipelineRight.js';
 	import { clockTime } from '#lib/clockTime.js';
 	import { countedSeats, isStale, seatCounts, sinceText } from '#lib/seats.js';
@@ -253,7 +253,7 @@
 	const links = $derived(board.jobs.map((job) => ({ from: job.project, to: job.machine, waiting: job.waiting })));
 	const shownJobs = $derived(selected
 		? board.jobs.filter((job) => selected!.side === 'left' ? job.project === selected!.key : job.machine === selected!.key)
-		: board.jobs.filter((job) => !job.waiting).slice(0, 4));
+		: longestJobs(board.jobs));
 	const jobsTitle = $derived(!selected ? t('machines.longest')
 		: selected.side === 'right' ? nodeName(selected.key)
 		: projectName(projectList.find((project) => project.key === selected!.key)?.name ?? ''));

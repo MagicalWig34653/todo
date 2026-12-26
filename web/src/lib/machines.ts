@@ -23,6 +23,11 @@ export function projectKey(item: PipelineItem): string {
  * Who runs or waits where: seats are running, `folge` entries wait for a place, any other entry that names a machine waits there.
  * Entries waiting on a person or a review are not "on a machine"; they stay in the stations below the picture.
  */
+const age = (job: MachineJob) => (job.since ? Date.parse(job.since) : Infinity);
+
+/** "Running longest": the four oldest of all work, running or waiting for a place (approved design). */
+export const longestJobs = (jobs: MachineJob[]) => [...jobs].sort((a, b) => age(a) - age(b) || 0).slice(0, 4);
+
 export function machineBoard(items: PipelineItem[], machines: Machine[]) {
 	const jobs: MachineJob[] = [];
 	for (const item of items) {
@@ -32,7 +37,6 @@ export function machineBoard(items: PipelineItem[], machines: Machine[]) {
 		jobs.push({ item, project: projectKey(item), machine: running ? (machine ?? UNKNOWN_MACHINE) : machine, waiting: !running, since: item.at ?? null });
 	}
 	// Running before waiting, the longest first; entries without a start go last.
-	const age = (job: MachineJob) => (job.since ? Date.parse(job.since) : Infinity);
 	jobs.sort((a, b) => Number(a.waiting) - Number(b.waiting) || age(a) - age(b) || 0);
 
 	const count = (list: MachineJob[]) => ({ running: list.filter((job) => !job.waiting).length, waiting: list.filter((job) => job.waiting).length });

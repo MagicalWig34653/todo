@@ -241,7 +241,11 @@ test('the Brain starts the instant job; dragging a tile onto the busy slot moves
 	const slot = lino.getByTestId('queue-slot');
 	await expect(slot).toHaveAttribute('data-state', 'busy');
 	await expect(slot).toContainText('Belegt');
-	await expect(lino.getByTestId('machine-jobs')).toContainText('Schlüssel rotieren');
+	await closeStage();
+	await stage('work').getByRole('button', { name: 'In Arbeit', exact: true }).click();
+	await expect(lino.getByTestId('pipeline-detail')).toContainText('Schlüssel rotieren');
+	await closeStage();
+	await openReady();
 	// The earlier wish survives the new report.
 	await expect.poll(() => order(lino)).toEqual(['1 f-kubus', '2 f-team', '3 f-mail']);
 	await shot(lino, 'a-1280-hell-belegt');

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Machine, SeatsSnapshot } from '../src/lib/api.js';
 import { pipelineItems } from '../src/lib/pipelineOverview.js';
-import { machineBoard, machineStatus, UNKNOWN_MACHINE } from '../src/lib/machines.js';
+import { longestJobs, machineBoard, machineStatus, UNKNOWN_MACHINE, type MachineJob } from '../src/lib/machines.js';
 
 const machine = (key: string, extra: Partial<Machine> = {}): Machine => ({ key, name: key.toUpperCase(), kind: 'server', stale: false, capabilities: [], ...extra });
 const snapshot = {
@@ -38,6 +38,15 @@ describe('machine board', () => {
 	});
 	it('shows the longest running job first', () => {
 		expect(board.jobs[0].item.title).toBe('First');
+	});
+});
+
+describe('longest jobs', () => {
+	const job = (since: string | null, waiting: boolean) => ({ since, waiting }) as MachineJob;
+
+	it('takes the four oldest, waiting ones included; entries without a start go last', () => {
+		const jobs = [job(null, false), job('2026-01-01T10:00:00Z', false), job('2026-01-01T11:00:00Z', false), job('2026-01-01T09:00:00Z', true), job('2026-01-01T12:00:00Z', false)];
+		expect(longestJobs(jobs).map((entry) => entry.since)).toEqual(['2026-01-01T09:00:00Z', '2026-01-01T10:00:00Z', '2026-01-01T11:00:00Z', '2026-01-01T12:00:00Z']);
 	});
 });
 
