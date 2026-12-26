@@ -77,7 +77,7 @@ test('mobile: Für dich follows the overview in the tab bar', async () => {
 	await expect(page.getByTestId('view-heading')).toHaveText('Für dich');
 });
 
-// Card 229A5A87: more open decisions than the feed shows. The newest ones are on top in "Alle" and "Meine", the oldest
+// Card 229A5A87: more open decisions than the feed shows. The newest ones are on top in "Ganzes Team" and "Nur an mich", the oldest
 // are cut; a blocking question is flagged but not moved up. Pictures of both segments go to SHOTS_DIR if set.
 test('the newest questions and reviews are on top, also beyond the cap', async () => {
 	await page.setViewportSize({ width: 1280, height: 900 });
@@ -94,13 +94,16 @@ test('the newest questions and reviews are on top, also beyond the cap', async (
 	const shop = await card('Bestellseite');
 	for (let i = 1; i <= 10; i++) await ask(shop, `Ältere Frage ${i}: Sorte ${i} ins Sortiment?`);
 	await ask(shop, 'Darf die Kasse ohne Kundenkonto bestellen lassen?', true);
+	// The API gives times to the second and "Nur an mich" merges two lists by them: keep the three newest a second apart.
+	await page.waitForTimeout(1100);
 	await call(`/v1/tasks/${await card('Startseite')}/review`, { summary: 'Neue Startseite ist fertig zum Ansehen.', reviewerID: me });
+	await page.waitForTimeout(1100);
 	await ask(shop, 'Neueste Frage: Abholung auch samstags?');
 
 	const newest = ['Neueste Frage', 'Neue Startseite ist fertig', 'ohne Kundenkonto', 'Ältere Frage 10'];
 	await page.goto('/for-you');
-	const segment = (name: 'Meine' | 'Alle') => page.getByTestId('needs-you').getByRole('button', { name, exact: true });
-	await segment('Alle').click();
+	const segment = (name: 'Nur an mich' | 'Ganzes Team') => page.getByTestId('needs-you').getByRole('button', { name, exact: true });
+	await segment('Ganzes Team').click();
 	const all = page.getByTestId('needs-card');
 	await expect(all).toHaveCount(10);
 	await shoot('alle');
@@ -109,7 +112,7 @@ test('the newest questions and reviews are on top, also beyond the cap', async (
 	await expect(all.nth(2).getByTestId('need-blocking')).toHaveText('blockiert die Arbeit');
 	await expect(all.nth(0).getByTestId('need-blocking')).toHaveCount(0);
 
-	await segment('Meine').click();
+	await segment('Nur an mich').click();
 	const mine = page.getByTestId('for-me-card');
 	await expect(mine.first()).toBeVisible();
 	await shoot('meine');
@@ -119,7 +122,7 @@ test('the newest questions and reviews are on top, also beyond the cap', async (
 async function shoot(name: string) {
 	const dir = process.env.SHOTS_DIR;
 	if (!dir) return;
-	for (const [size, viewport] of [['desktop', { width: 1280, height: 900 }], ['phone', { width: 390, height: 844 }]] as const) {
+	for (const [size, viewport] of [['desktop', { width: 1280, height: 1300 }], ['phone', { width: 390, height: 1300 }]] as const) {
 		await page.setViewportSize(viewport);
 		for (const scheme of ['light', 'dark'] as const) {
 			await page.emulateMedia({ colorScheme: scheme });
