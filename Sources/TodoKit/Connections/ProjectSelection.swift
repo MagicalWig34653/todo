@@ -413,7 +413,8 @@ enum SubtreeReach {
     /// later sub-projects. Reads the rule under the row lock, so a removal by the person at the same moment is kept.
     static func excludeGained(since before: [UUID: Reach], on db: any Database) async throws {
         guard !before.isEmpty else { return }
-        for (id, reach) in try await snapshot(on: db) {
+        // Always in the same order: these rows get locked.
+        for (id, reach) in try await snapshot(on: db).sorted(by: { $0.key.uuidString < $1.key.uuidString }) {
             guard let old = before[id] else { continue }
             let gained = reach.projects.subtracting(old.projects).union(reach.growing.subtracting(old.growing))
             guard !gained.isEmpty, let grant = try await OAuthGrant.find(id, on: db) else { continue }

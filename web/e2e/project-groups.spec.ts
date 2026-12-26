@@ -113,7 +113,7 @@ test('the consent page grants the group and shows what it reaches', async () => 
 
 	// "All except": the exclusions appear, the page says that new projects join and which are in effect.
 	await page.getByRole('radio', { name: 'Alle meine Projekte außer …' }).check();
-	await expect(page.locator('#selhint')).toContainText('auch für neue');
+	await expect(page.locator('#selhint')).toContainText('auch für künftige');
 	await expect(page.locator('#effective')).toContainText('3 Projekte Heizung, Lager, Privat');
 	await page.locator('.exprojectlist').getByRole('checkbox', { name: 'Privat' }).check();
 	await expect(page.locator('#effective')).toContainText('2 Projekte Heizung, Lager.');
