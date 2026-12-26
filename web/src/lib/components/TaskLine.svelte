@@ -90,7 +90,7 @@
 
 <li
 	{@attach prefetchTask(task.id)}
-	class="group/row surface-module relative min-w-0 rounded-xl border border-transparent p-3 transition-colors hover:border-foreground/20"
+	class="group/row surface-module relative min-w-0 rounded-xl border border-transparent p-[min(0.75rem,12px)] transition-colors hover:border-foreground/20"
 	data-testid={testid}
 	oncontextmenu={(e) => { e.preventDefault(); menuOpen = true; }}
 	onpointerdown={pressStart}

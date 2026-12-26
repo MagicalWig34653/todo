@@ -100,7 +100,7 @@ enum ProjectTransfer {
                 let pid = try p.requireID()
                 guard chosen.contains(pid) else { continue }
                 let policy = try await ProjectSharing.query(on: db).filter(\.$projectID == pid).first() ?? ProjectSharing(project: p)
-                policy.ownerType = input.to.type; policy.ownerID = input.to.id
+                policy.setOwner(type: input.to.type, id: input.to.id)
                 try await policy.save(on: db)
                 try await AgentService.revokeRunnerAccess(projectID: pid, on: db)
                 p.version += 1

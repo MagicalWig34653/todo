@@ -1,10 +1,10 @@
 <script lang="ts">
+	import { Switch } from '#lib/components/ui/switch/index.js';
 	import { t } from '#lib/i18n/index.js';
 	import { hintFor, showsDefault, shownValue, type ServerSetting, type SettingValue } from '#lib/adminSettings.js';
 	import { formatWhen } from '#lib/planning.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
-	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { Select } from '#lib/components/ui/select/index.js';
 	import { Textarea } from '#lib/components/ui/textarea/index.js';
@@ -40,7 +40,7 @@
 		<Badge variant={originVariant} data-testid="srv-origin-{setting.key}">{originText}</Badge>
 		{#if setting.requiresRestart}<Badge variant="outline" data-testid="srv-restart-{setting.key}">{t('admin.server.restart')}</Badge>{/if}
 	</div>
-	<p class="text-muted-foreground text-[13px]">{setting.help}{#if setting.requiresRestart}&nbsp;{t('admin.server.restart.hint')}{/if}</p>
+	<p class="text-muted-foreground text-[0.8125rem]">{setting.help}{#if setting.requiresRestart}&nbsp;{t('admin.server.restart.hint')}{/if}</p>
 
 	{#if setting.locked}
 		<div class="flex flex-col gap-1">
@@ -81,7 +81,7 @@
 		</div>
 	{:else if setting.type === 'bool'}
 		<label class="flex w-fit items-center gap-2 text-sm">
-			<Checkbox {id} bind:checked={draft as boolean} disabled={busy} data-testid="srv-input-{setting.key}" />
+			<Switch {id} bind:checked={draft as boolean} disabled={busy} data-testid="srv-input-{setting.key}" />
 			<span>{draft === true ? t('admin.server.bool.on') : t('admin.server.bool.off')}</span>
 		</label>
 	{:else if setting.type === 'enum'}

@@ -215,4 +215,5 @@ func configureCommandCenter(_ app: Application) {
     app.migrations.add(AddReviewAttachments())
     app.migrations.add(CreateTaskDecisions())
     app.migrations.add(AddQuestionAndReviewAssignment())
+    app.migrations.add(MaskRunnerTextsOnCards())
 }

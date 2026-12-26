@@ -1,11 +1,17 @@
 openapi: 3.1.0
 info:
   title: Todolino OAuth und MCP
-  version: 1.48.0
+  version: 1.51.0
   description: >-
     OAuth-Zustimmung als Browserseite und JSON-API.
     MCP Streamable HTTP mit Initialize-Profil bis 2025-11-25; keine vollständige
     Konformität mit 2026-07-28. Reale Clientkompatibilität separat prüfen.
+    1.51.0 (Karte D091535A, Handbuch 1.111.0, contracts/deploy.yaml 1.28.0): test_deploy_target verlangt projects:write (vorher
+    projects:read), weil der Verbindungstest eine Probedatei schreibt.
+    1.50.0 (Karte 837D3736, ADR 0055, Handbuch 1.110.0): neu list_project_connections (sharing:read). list_project_grants, list_agent_jobs und
+    get_progress ab Rolle read des Projekts; list_deploy_targets nennt host, port, basePath und username, nie Passwort oder Schlüssel.
+    1.49.0 (Karte 4F2C1AE5, additiv, Handbuch 1.109.0): set_agent_start_right (sharing:write) legt fest, wer Agenten starten darf;
+    mehr Personen nur nach Bestätigung. get_project_visibility liefert agentStart. Ablehnungen dazu haben die Form "<Code>: <Satz>".
     1.48.0 (Karte 1645237C, additiv, Handbuch 1.102.0): list_voice_local_only_projects (admin:read) und
     set_voice_local_only_project (neuer Scope admin:write; Freigeben ist Klasse C).
     1.46.0 (Karte 6F74579B, additiv, Handbuch 1.100.0): list_for_me liefert deploys, get_overview_now now.deploys und
@@ -395,7 +401,7 @@ x-mcp-tools:
   update_task: {scope: 'tasks:write', required: [id, version], arguments: {id: UUID, version: integer, title: string, description: string, status: 'open|in_progress|in_review|done', projectID: UUID}, result: 'TaskDTO; Fehler version_conflict, brain_mandate_required, beim Projektwechsel open_review_or_question und agent_work_open'}
   list_comments: {scope: 'tasks:read', required: [taskID], arguments: {taskID: UUID, questionID: UUID, reviewID: UUID, thread: 'task', authorKind: 'person|agent', since: 'ISO 8601'}, result: 'CommentDTO-Liste (wie GET /v1/tasks/{id}/comments, zusaetzlich Filter authorKind und since); Upload-Eintraege haben kind=attachment und attachments[{id,filename,mediaType,size}]; Anhaenge ohne Chat-Eintrag ergeben am Ende einen Eintrag kind=attachments_note'}
   add_comment: {scope: 'comments:write', required: [taskID, body], arguments: {taskID: UUID, body: 'string, getrimmt, 1-10000 Zeichen', questionID: UUID, reviewID: UUID, agentName: 'string, 1-100 Zeichen', idempotencyKey: 'string, 1-200 ASCII-Zeichen ohne Leerzeichen'}, result: CommentDTO, notes: 'Gleicher Dienst wie POST /v1/tasks/{id}/comments (Rolle comment live geprüft, Idempotenz, Aktivität). Aktivität nennt actorType=Integration mit der Grant-ID; Autor bleibt der Benutzer.'}
-  get_progress: {scope: 'agents:read', required: [taskID], arguments: {taskID: UUID}, result: 'Liste {job: AgentJobDTO, runs: [{id, generation, leaseUntil, endedAt, checkpoint: {contextRevision, sessionReference, nextStep}}]}', notes: 'Nur lesend. Nur Projekteigentümer (wie GET /v1/agents/jobs/{id}); Bearbeiter erhalten einen Fehler. Schreiben von Fortschritt/Checkpoints bleibt der Runner-API mit Geräte-Token und Generationsprüfung vorbehalten.'}
+  get_progress: {scope: 'agents:read', required: [taskID], arguments: {taskID: UUID}, result: 'Liste {job: AgentJobDTO, runs: [{id, generation, leaseUntil, endedAt, checkpoint: {contextRevision, sessionReference, nextStep}}]}', notes: 'Nur lesend. Ab Rolle read (wie GET /v1/agents/jobs/{id}); sessionReference nur für die Person, die den Lauf gestartet hat, und den Projekteigentümer, jeweils mit Startrecht. Schreiben von Fortschritt/Checkpoints bleibt der Runner-API mit Geräte-Token und Generationsprüfung vorbehalten.'}
   list_attachments: {scope: 'attachments:read', required: [taskID], arguments: {taskID: UUID}, result: AttachmentDTO-Liste, notes: 'Nur Metadaten abgeschlossener Anhänge; keine Dateiinhalte, kein Objektschlüssel.'}
   get_attachment_download: {scope: 'attachments:read', required: [id], arguments: {id: UUID}, result: '{id, filename, mediaType, size, url, expiresAt}', notes: 'Klasse A. Signierte URL /v1/attachments/{id}/download?exp&sig, 5 Minuten, genau dieser Anhang, nur GET, ohne Sitzung. Nicht auf dem Board veroeffentlichen. Siehe docs/MCP-PARITAET.md, Anhaenge fuer Agenten.'}
   get_attachment: {scope: 'attachments:read', required: [id], arguments: {id: UUID}, result: AttachmentDTO, notes: 'Nur Metadaten; ausstehende, fremde und unbekannte Anhänge sind not_found.'}
@@ -452,6 +458,7 @@ x-mcp-tools:
   list_project_grants: {scope: 'sharing:read', required: [projectID], notes: 'Siehe docs/MCP-PARITAET.md, Stapel 5; Entzug und Fremdfreigaben nur confirmation_required.'}
   get_project_visibility: {scope: 'sharing:read', required: [projectID], notes: 'Siehe docs/MCP-PARITAET.md, Stapel 5; Entzug und Fremdfreigaben nur confirmation_required.'}
   set_project_grant: {scope: 'sharing:write', required: [projectID, principalType, principalID, role], notes: 'Siehe docs/MCP-PARITAET.md, Stapel 5; Entzug und Fremdfreigaben nur confirmation_required.'}
+  set_agent_start_right: {scope: 'sharing:write', required: [projectID, agentStart], notes: 'agentStart owner|manage|edit, optional version. Enger stellen direkt, erweitern nur confirmation_required. Nur Eigentümer (agent_start_owner_required).'}
   revoke_project_grant: {scope: 'sharing:write', required: [projectID, grantID], notes: 'Siehe docs/MCP-PARITAET.md, Stapel 5; Entzug und Fremdfreigaben nur confirmation_required.'}
   list_teams: {scope: 'teams:read', required: [], notes: 'Siehe docs/MCP-PARITAET.md, Stapel 5; Entzug und Fremdfreigaben nur confirmation_required.'}
   list_team_members: {scope: 'teams:read', required: [teamID], notes: 'Siehe docs/MCP-PARITAET.md, Stapel 5; Entzug und Fremdfreigaben nur confirmation_required.'}
@@ -459,7 +466,8 @@ x-mcp-tools:
   invite_team_member: {scope: 'teams:write', required: [teamID, userID], notes: 'Siehe docs/MCP-PARITAET.md, Stapel 5; Entzug und Fremdfreigaben nur confirmation_required.'}
   list_reviews: {scope: 'tasks:read', required: [], notes: 'Siehe docs/MCP-PARITAET.md, Stapel 7.'}
   list_progress_notes: {scope: 'tasks:read', required: [taskID], notes: 'Siehe docs/MCP-PARITAET.md, Stapel 7.'}
-  list_agent_jobs: {scope: 'runs:read', required: [], notes: 'Siehe docs/MCP-PARITAET.md, Stapel 7. Nur Projekte des Eigentümers.'}
+  list_agent_jobs: {scope: 'runs:read', required: [], notes: 'Siehe docs/MCP-PARITAET.md, Stapel 7. Alle lesbaren Projekte im Grant.'}
+  list_project_connections: {scope: 'sharing:read', required: [projectID], arguments: {projectID: UUID}, result: '[{grantID, name, ownerID, ownerName, isOwn, role}]', notes: 'Klasse A, ab Rolle read. Wie GET /v1/projects/{id}/connections.'}
   start_agent_job: {scope: 'runs:write', required: [taskID], notes: 'Siehe docs/MCP-PARITAET.md, Stapel 7 und Wächter-Start. Nur über bestehende Bindung; Pairing nur in der PWA. Optional releaseID (UUID) und origin (manual|scheduler).'}
   start_pipeline_execution: {scope: 'runs:write', required: [taskID, bindingID], notes: 'Siehe contracts/pipeline.yaml. Argumente: taskID, bindingID, executionID?. Nur Projekteigentümer und eigene Bindung; execution_active, execution_id_conflict, nothing_to_run. REST POST /v1/tasks/{id}/pipeline/execution.'}
   stop_agent_job: {scope: 'runs:write', required: [jobID], notes: 'Siehe docs/MCP-PARITAET.md, Stapel 7.'}
@@ -476,7 +484,7 @@ x-mcp-tools:
   list_calls: {scope: 'tasks:read', notes: 'Siehe contracts/calls.yaml. Argumente status?, limit?; Ergebnis {items: [Call]}, neueste zuerst. REST GET /v1/calls.'}
   report_session_event: {scope: 'tasks:write', required: [taskID, kind, text], notes: 'Siehe docs/MCP-PARITAET.md, Live-Ansicht. Arten tool, note, question, progress; Text bis 280 Zeichen; Idempotenz über clientUUID.'}
   list_deploy_targets: {scope: 'projects:read', required: [projectID], notes: 'Siehe contracts/deploy.yaml. Ergebnis {targets: [DeployTargetSummary]}: id, name, stage, protocol, hostKeyConfirmed; nie Host oder Zugangsdaten.'}
-  test_deploy_target: {scope: 'projects:read', required: [targetID], notes: 'Siehe contracts/deploy.yaml. Bearbeiten-Rechte am Projekt. Ergebnis {ok, code?, files?}; ändert nichts am Server.'}
+  test_deploy_target: {scope: 'projects:write', required: [targetID], notes: 'Siehe contracts/deploy.yaml. Bearbeiten-Rechte am Projekt. Ergebnis {ok, code?, files?}; schreibt eine kleine Probedatei und entfernt sie wieder.'}
   compare_deploy_target: {scope: 'projects:read', required: [targetID, files], notes: 'Siehe contracts/deploy.yaml. files = Repo-Manifest [{path, size, sha256}]; Ergebnis DeployCompareResult (same, new, changed, serverOnly, unverified). Nur lesen.'}
   pull_server_changes: {scope: 'projects:read', required: [targetID, files], notes: 'Siehe contracts/deploy.yaml. files = Repo-Manifest [{path, size, sha256, eol?}], optional paths, maxBytes (Vorgabe 262144), eol. Ergebnis DeployPullResult; Geheimnisse und Ausschlüsse nur als findings. Branch und Commit legt der Agent selbst an. Nur lesen.'}
   open_server_changes_pr: {scope: 'projects:write', required: [targetID, files, baseCommit], notes: 'Siehe contracts/deploy.yaml. Argumente und Antwort wie POST /v1/deploy-targets/{targetID}/pull-request (DeployPublishResult). Nur neue Branches server/*, nie main; Schlüssel und Token der GitHub-App nie in der Antwort.'}

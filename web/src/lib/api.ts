@@ -24,6 +24,7 @@ import type {
 import type { AssistantStatus } from './assistantUsage.js';
 import type { SettingsUpdate, UsageDays, UsageSettings, UsageSummary } from './usage.js';
 import { selectionBody, type ProjectGroup, type Selection, type SelectionChange, type SelectionDTO, type SelectionPreview } from './projectGroups.js';
+import type { TimelineResponse, TimelineUnscheduled } from './timeline.js';
 
 export interface Capabilities {
 	passkey: boolean;
@@ -41,6 +42,7 @@ export interface Session {
 	expiresAt: string;
 	user: User;
 }
+export type AgentStartRule = 'owner' | 'manage' | 'edit';
 export interface Project {
 	id: string;
 	parentID: string | null;
@@ -58,6 +60,9 @@ export interface Project {
 	/** The viewer's effective role, ownership and the owner (contracts/openapi.yaml, sharing.yaml); older servers omit them. */
 	role?: Role;
 	isOwner?: boolean;
+	/** Who may start agents here and whether the viewer may (card 4F2C1AE5). */
+	agentStart?: AgentStartRule;
+	canStartAgent?: boolean;
 	ownerType?: PrincipalType;
 	ownerID?: string;
 	ownerName?: string;
@@ -381,10 +386,14 @@ export interface AgentJob {
 	id: string;
 	taskID: string;
 	projectID: string;
+	/** Account that started it. */
+	requestedBy: string;
 	bindingID: string;
 	mode: 'clarify' | 'implement';
 	state: JobState;
 	progress: string;
+	/** Only on jobs of a pipeline execution. */
+	pipelineExecutionID?: string | null;
 }
 export interface JobListItem {
 	job: AgentJob;
@@ -468,6 +477,10 @@ export interface ProjectGrant {
 	role: Role;
 	/** Display name of the person or name of the team. */
 	principalName?: string | null;
+	/** Passed down by a parent project; its ID and name are missing when the viewer cannot open it. */
+	inherited?: boolean | null;
+	inheritedFromID?: string | null;
+	inheritedFromName?: string | null;
 }
 export interface EffectiveVisibility {
 	projectID: string;
@@ -476,6 +489,7 @@ export interface EffectiveVisibility {
 	canDelete: boolean;
 	canManageTeam: boolean;
 	canStartAgent: boolean;
+	agentStart?: AgentStartRule;
 	inherits: boolean;
 	userID: string;
 }
@@ -515,6 +529,8 @@ export interface ScheduleUpdate {
 	plannedAt?: string | null;
 	plannedMinutes?: number | null;
 	plannedAllDay?: boolean;
+	/** contracts/planning-ext.yaml 1.4.0: first day of the timeline bar (`YYYY-MM-DD`). */
+	startOn?: string | null;
 }
 export type ScheduleConflict = 'after_due' | 'prerequisite_later' | 'prerequisite_open' | 'repository_overlap';
 export interface ScheduleEntry {
@@ -824,6 +840,7 @@ export interface ProjectConnection {
 	ownerName?: string | null;
 	isOwn: boolean;
 	role?: Role | null;
+	/** Empty for somebody else's connection unless the viewer manages the project. */
 	scopes: string[];
 	lastUsedAt?: string | null;
 }
@@ -1225,7 +1242,9 @@ export interface ProjectStructure {
 export class ApiError extends Error {
 	constructor(
 		readonly status: number,
-		readonly reason?: string
+		readonly reason?: string,
+		/** What is missing and who can change it, in the words of the server; only some refusals have it. */
+		readonly sentence?: string
 	) {
 		super(reason ?? `HTTP ${status}`);
 	}
@@ -1615,13 +1634,13 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 			throw new ApiError(0, 'network');
 		}
 		if (!response.ok) {
-			let reason: string | undefined;
+			let refusal: { reason?: string; sentence?: string } = {};
 			try {
-				reason = ((await response.json()) as { reason?: string }).reason;
+				refusal = ((await response.json()) as typeof refusal | null) ?? {};
 			} catch {
 				/* body is not JSON */
 			}
-			throw new ApiError(response.status, reason);
+			throw new ApiError(response.status, refusal.reason, refusal.sentence);
 		}
 		if (response.status === 204) return undefined as T;
 		return (await response.json()) as T;
@@ -1871,10 +1890,10 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 			request<AgentJob>('POST', '/agents/jobs', j),
 		jobDetail: (id: string) => request<JobDetail>('GET', `/agents/jobs/${id}`),
 		stopJob: (id: string) => request<AgentJob>('POST', `/agents/jobs/${id}/stop`, {}),
-		listJobs: (params: { state?: JobState | ''; projectID?: string; before?: string | null; limit?: number } = {}) =>
+		listJobs: (params: { state?: JobState | ''; projectID?: string; taskID?: string; before?: string | null; limit?: number } = {}) =>
 			request<JobPage>(
 				'GET',
-				`/agents/jobs${query({ state: params.state, projectID: params.projectID, before: params.before, limit: params.limit })}`
+				`/agents/jobs${query({ state: params.state, projectID: params.projectID, taskID: params.taskID, before: params.before, limit: params.limit })}`
 			),
 
 		// Responsibility (contracts/assignments.yaml); older servers answer 404.
@@ -1898,6 +1917,10 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 		schedule: (from: string, to: string, projectID?: string) =>
 			request<ScheduleResponse>('GET', `/planning/schedule${query({ from, to, projectID })}`),
 		unscheduled: (projectID?: string) => request<PlanningTask[]>('GET', `/planning/unscheduled${query({ projectID })}`),
+		timeline: (p: { from: string; to: string; timeZone: string; projectID?: string; groupID?: string; limit?: string; cursor?: string }) =>
+			request<TimelineResponse>('GET', `/planning/timeline${query(p)}`),
+		timelineUnscheduled: (p: { projectID?: string; groupID?: string }) =>
+			request<{ items: TimelineUnscheduled[]; total: number }>('GET', `/planning/timeline/unscheduled${query(p)}`),
 		scheduleTask: (taskID: string, body: ScheduleUpdate) => request<PlanningTask>('PATCH', `/tasks/${taskID}/schedule`, body),
 		setAutoStart: (taskID: string, body: { version: number; enabled: boolean; deviceID?: string }) =>
 			request<PlanningTask>('PUT', `/tasks/${taskID}/auto-start`, body),
@@ -1995,12 +2018,16 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 		setAvatar: (data: string) => request<{ version: string }>('PUT', '/me/avatar', { data }),
 		removeAvatar: () => request<void>('DELETE', '/me/avatar'),
 		listGrants: (projectID: string) => request<ProjectGrant[]>('GET', `/projects/${projectID}/grants`),
+		/** Everybody with a share, those of parent projects included (nearest first); readable from the read role on. */
+		listAccess: (projectID: string) => request<ProjectGrant[]>('GET', `/projects/${projectID}/grants?inherited=true`),
 		putGrant: (projectID: string, principalType: PrincipalType, principalID: string, role: Role) =>
 			request<ProjectGrant>('PUT', `/projects/${projectID}/grants`, { principalType, principalID, role }),
 		deleteGrant: (projectID: string, grantID: string) =>
 			request<void>('DELETE', `/projects/${projectID}/grants/${grantID}`),
 		setInheritance: (p: Project, inherits: boolean) =>
 			request<EffectiveVisibility>('PUT', `/projects/${p.id}/inheritance`, { version: p.version, inherits }),
+		setAgentStart: (p: Project, agentStart: AgentStartRule) =>
+			request<EffectiveVisibility>('PUT', `/projects/${p.id}/agent-start`, { version: p.version, agentStart }),
 		transferOwner: (p: Project, ownerType: PrincipalType, ownerID: string) =>
 			request<EffectiveVisibility>('PUT', `/projects/${p.id}/owner`, { version: p.version, ownerType, ownerID }),
 		visibility: (projectID: string, userID?: string) =>

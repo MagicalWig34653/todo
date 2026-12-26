@@ -2,7 +2,7 @@
 	import { tick } from 'svelte';
 	import { api, type Review } from '#lib/api.js';
 	import { roleOf } from '#lib/access.js';
-	import { mayDecideReview } from '#lib/assignment.js';
+	import { mayDecideReview, missingRole } from '#lib/assignment.js';
 	import { auth } from '#lib/auth.svelte.js';
 	import { workspace } from '#lib/workspace.svelte.js';
 	import { decisionNeedsNote } from '#lib/commandCenter.js';
@@ -62,7 +62,7 @@
 	/** Reviews somebody else decides (named, ADR 0043) are listed but never part of the selection. */
 	const decidable = (r: Review) => {
 		const project = workspace.projects.find((p) => p.id === r.projectID);
-		return mayDecideReview(r.reviewerID, auth.user?.id, project ? roleOf(project) : 'read');
+		return !missingRole(project, 'edit') && mayDecideReview(r.reviewerID, auth.user?.id, project ? roleOf(project) : 'read');
 	};
 	const listedIDs = $derived(selectableReviews(listed.filter(decidable)).map((r) => r.id));
 	const othersListed = $derived(!listed.every(decidable));
@@ -172,7 +172,7 @@
 					size="sm"
 					aria-pressed={filter === 'all'}
 					data-testid="review-filter-all"
-					onclick={() => (filter = 'all')}>{t('cc.review.filter.all', { count: open.length })}</Button
+					onclick={() => (filter = 'all')}>{t('cc.review.filter.all')}</Button
 				>
 				<Button
 					variant={filter === 'brain' ? 'default' : 'outline'}
@@ -252,7 +252,6 @@
 						projectID={r.projectID}
 						reviewerID={r.reviewerID}
 						assigneeName={r.assigneeName}
-						runner={!!r.agentJobID}
 						context={t('cc.question.in', { task: r.taskTitle ?? '', project: r.projectName ?? '' })}
 						onopen={() => onopen(r.taskID, r.taskTitle ?? '')}
 						ondecided={onrefresh}
@@ -266,7 +265,7 @@
 	{#if selected.size > 0}
 		<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 		<section
-			class="bg-card sticky bottom-[calc(4.75rem+var(--tabbar-extra)+var(--safe-bottom))] z-40 flex flex-col gap-2 rounded-xl border p-3 shadow-lg menu:bottom-3 menu:z-10"
+			class="surface-module sticky bottom-[calc(4.75rem+var(--tabbar-extra)+var(--safe-bottom))] z-40 flex flex-col gap-2 rounded-2xl p-3 menu:bottom-3 menu:z-10"
 			aria-label={t('cc.review.bulk.region')}
 			data-testid="review-bulk-bar"
 			onkeydown={barKey}

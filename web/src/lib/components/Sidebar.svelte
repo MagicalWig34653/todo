@@ -78,7 +78,7 @@
 			{#if a === 'forYou' && workspace.forYouCount > 0}
 				<AttentionMark class="ml-auto" mark={{ count: workspace.forYouCount, blocking: workspace.blockingCount, reviews: 0 }} testid="nav-mark-forYou" all />
 			{:else if counts[a]?.count}
-				<span class="text-text-2 ml-auto font-mono text-[13px]" title={counts[a].title} aria-hidden="true" data-testid="nav-count-{a}">{counts[a].count}</span>
+				<span class="text-text-2 ml-auto font-mono text-[0.8125rem]" title={counts[a].title} aria-hidden="true" data-testid="nav-count-{a}">{counts[a].count}</span>
 			{/if}
 		</button>
 	</li>
@@ -122,7 +122,7 @@
 			label={t('notifications.title')}
 			bind:open={bellOpen}
 			testid="notifications"
-			class="surface-key tactile text-foreground relative inline-flex h-[38px] w-10 shrink-0 items-center justify-center rounded-[0.75rem] text-[13px] font-semibold"
+			class="surface-key tactile text-foreground relative inline-flex h-[38px] w-10 shrink-0 items-center justify-center rounded-[0.75rem] text-[0.8125rem] font-semibold"
 			panelClass="w-72"
 		>
 			{#snippet trigger()}
@@ -148,7 +148,7 @@
 		<span class="flex min-w-0 flex-1 flex-col leading-[1.4]">
 			<span class="truncate text-sm font-semibold" data-testid="signed-in-as">{auth.user?.displayName ?? ''}</span>
 			{#if teams}
-				<button type="button" class="text-text-2 hover:text-foreground hit-area relative truncate text-left text-[13px]" title={t('sidebar.teamsOpen')} data-testid="sidebar-teams" onclick={() => (workspace.teams.length === 1 ? onteam(workspace.teams[0].id) : onsettings('teams'))}>{teams}</button>
+				<button type="button" class="text-text-2 hover:text-foreground hit-area relative truncate text-left text-[0.8125rem]" title={t('sidebar.teamsOpen')} data-testid="sidebar-teams" onclick={() => (workspace.teams.length === 1 ? onteam(workspace.teams[0].id) : onsettings('teams'))}>{teams}</button>
 			{/if}
 		</span>
 		<Button variant="ghost" size="icon-sm" class={[quiet, '[@media(hover:hover)]:bg-muted [@media(hover:hover)]:absolute [@media(hover:hover)]:right-0']} aria-label={t('nav.collapseSidebar')} aria-pressed={ui.sidebarCollapsed} onclick={() => ui.toggleSidebar()}>
@@ -166,7 +166,7 @@
 		onfocus={() => primeArea('search', api)}
 		onclick={() => onview(AREA_START.search)}
 	>
-		{t('nav.searchField')}<kbd class="font-mono text-[13px]" aria-hidden="true">{searchKey}</kbd>
+		{t('nav.searchField')}<kbd class="font-mono text-[0.8125rem]" aria-hidden="true">{searchKey}</kbd>
 	</button>
 
 	<div class="-mx-3 flex min-h-0 flex-1 flex-col overflow-y-auto px-3 pt-[3px] pb-3">

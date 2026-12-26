@@ -288,7 +288,7 @@
 		aria-label={describeEntry(e)}
 		aria-keyshortcuts="Enter ArrowUp ArrowDown ArrowLeft ArrowRight"
 		title={e.dueAt ? `${describeEntry(e)}. ${t('planning.due')}: ${formatTimestamp(e.dueAt)}` : describeEntry(e)}
-		class={[cls, btn, 'surface-key text-foreground border-l-4 text-left text-xs shadow-card', e.status === 'done' && 'opacity-60', canDrag(e) ? 'cursor-grab' : 'cursor-default']}
+		class={[cls, btn, 'surface-key text-foreground border-l-4 text-left text-xs', e.status === 'done' && 'opacity-60', canDrag(e) ? 'cursor-grab' : 'cursor-default']}
 		style="border-left-color: {colorOf(e)}; {style}"
 		ondragstart={(ev) => dragStart(ev, e)}
 		ondragend={dragEnd}

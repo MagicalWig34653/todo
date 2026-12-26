@@ -162,7 +162,7 @@ test('keyboard: Space selects, the bar is reachable with Tab, Escape cancels the
 
 test('filter "Vom Brain empfohlen": badge on the rows, only they are listed, select-all takes only them', async () => {
 	await openReviews();
-	await expect(page.getByTestId('review-filter-all')).toHaveText(`Alle (${N})`);
+	await expect(page.getByTestId('review-filter-all')).toHaveText('Alle');
 	await expect(page.getByTestId('review-filter-brain')).toHaveText(`Vom Brain empfohlen (${BRAIN.length})`);
 	await expect(page.getByTestId('review-brain-badge')).toHaveCount(BRAIN.length);
 	await expect(row(1).getByTestId('review-brain-badge')).toHaveText('Vom Brain empfohlen');

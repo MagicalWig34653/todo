@@ -322,6 +322,24 @@ struct ClearCrossProjectSubtaskLinks: AsyncMigration {
     func revert(on db: any Database) async throws {}
 }
 
+/// Cards kept the words of a runner unmasked before ADR 0055; the originals stay with the run. Repeating it changes nothing.
+/// Named fields only: columns of later migrations do not exist yet when a new database is set up. No save: the live
+/// middleware reads fields that are not loaded here.
+struct MaskRunnerTextsOnCards: AsyncMigration {
+    func prepare(on db: any Database) async throws {
+        for q in try await TaskQuestion.query(on: db).field(\.$id).field(\.$prompt).field(\.$options).field(\.$answer)
+            .filter(\.$agentQuestionID != .null).all() {
+            try await TaskQuestion.query(on: db).filter(\.$id == q.requireID())
+                .set(\.$prompt, to: SecretFilter.redactLong(q.prompt)).set(\.$options, to: SecretFilter.redactOptions(q.options))
+                .set(\.$answer, to: q.answer.map { SecretFilter.shown($0, in: q.options) }).update()
+        }
+        for r in try await TaskReview.query(on: db).field(\.$id).field(\.$summary).filter(\.$agentJobID != .null).all() {
+            try await TaskReview.query(on: db).filter(\.$id == r.requireID()).set(\.$summary, to: SecretFilter.redactLong(r.summary)).update()
+        }
+    }
+    func revert(on db: any Database) async throws {}
+}
+
 struct CreateCommandCenter: AsyncMigration {
     func prepare(on db: any Database) async throws {
         let text = DatabaseSchema.DataType.sql(raw: "TEXT")

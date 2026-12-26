@@ -50,7 +50,7 @@ export const deSettings = {
 	'settings.verwaltung-mail': 'E-Mail-Server',
 	'settings.verwaltung-push': 'Push (APNs)',
 	'settings.verwaltung-speicher': 'Speicher & Anhänge',
-	'settings.verwaltung-sicherheit': 'Sicherheit & interne Ziele',
+	'settings.verwaltung-sicherheit': 'Sicherheit',
 	'settings.verwaltung-system': 'System',
 
 	'settings.gap.title': 'Noch nicht verfügbar',

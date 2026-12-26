@@ -19,7 +19,7 @@
 <span
 	class={cn(
 		'ring-background relative inline-flex shrink-0 overflow-hidden items-center justify-center rounded-full font-semibold text-white ring-2 select-none',
-		size === 'sm' ? 'size-6 text-[11px]' : size === 'lg' ? 'size-[5.5rem] text-[26px]' : 'size-8 text-xs',
+		size === 'sm' ? 'size-6 text-[0.6875rem]' : size === 'lg' ? 'size-[5.5rem] text-[1.625rem]' : 'size-8 text-xs',
 		className
 	)}
 	style:background-color={avatarColor(name)}

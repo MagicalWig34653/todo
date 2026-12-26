@@ -1,4 +1,5 @@
 <script lang="ts">
+	import LoadingPlaceholder from '#lib/components/LoadingPlaceholder.svelte';
 	import { onMount } from 'svelte';
 	import { api } from '#lib/api.js';
 	import { statusOf } from '#lib/adminSettings.js';
@@ -53,7 +54,7 @@
 			<p class="text-destructive text-sm" role="alert">{t('assistantChat.apiAccounts.failed')}</p>
 			<div><Button size="sm" variant="outline" class="min-h-11 menu:min-h-8" onclick={load}>{t('assistant.retry')}</Button></div>
 		{:else if allowed === null}
-			<p class="text-muted-foreground text-sm" role="status">{t('assistantChat.apiAccounts.loading')}</p>
+			<LoadingPlaceholder label={t('assistantChat.apiAccounts.loading')} testid="assistant-api-accounts-loading" blocks={['col-span-2 h-10']} />
 		{:else if users.length === 0}
 			<p class="text-muted-foreground text-sm">{t('assistantChat.apiAccounts.empty')}</p>
 		{:else}

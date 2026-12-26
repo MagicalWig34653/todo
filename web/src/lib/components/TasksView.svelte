@@ -3,7 +3,6 @@
 	import { TASK_SEGMENTS, type TaskSegment } from '#lib/areas.js';
 	import { workspace } from '#lib/workspace.svelte.js';
 	import { Card } from '#lib/components/ui/card/index.js';
-	import { Tabs } from '#lib/components/ui/tabs/index.js';
 	import { Segmented } from '#lib/components/ui/segmented/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
@@ -26,7 +25,6 @@
 	const count = (s: TaskSegment) => (s === 'today' ? workspace.todayCount : s === 'inbox' ? workspace.inboxCount : 0);
 
 	let segments = $state<{ focus: (value: (typeof TASK_SEGMENTS)[number]) => void }>();
-	/** Arrow keys move between the segments (tab pattern); Home/End jump to the ends. */
 </script>
 
 <!-- The lists share the column of the project view; the calendar takes the full width. -->
@@ -44,24 +42,22 @@
 	</PageHeader>
 
 	{#if mode !== 'calendar'}
-		<!-- Keys in a well: a tab list with counters. Scrolls sideways on narrow phones instead of wrapping. -->
-		<div class="-mx-4 overflow-x-auto px-4 pb-1 menu:mx-0 menu:px-0">
-			<Tabs
+		<!-- Two keys per row where the four do not fit side by side (phone). -->
+		<div class="@container pb-1">
+			<Segmented
 				bind:this={segments}
-				items={TASK_SEGMENTS.map((value) => ({ value, label: t(`nav.${value}` as MessageKey) }))}
+				wrap
+				class="@max-[30rem]:w-full"
+				options={TASK_SEGMENTS.map((value) => ({ value, label: t(`nav.${value}` as MessageKey), name: count(value) > 0 ? `${t(`nav.${value}` as MessageKey)} ${count(value)}` : undefined, testid: `tasks-segment-${value}` }))}
 				value={mode}
 				label={t('tasks.segments')}
-				testid="tasks-segment"
-				idPrefix="tasks-tab"
-				controls="tasks-panel"
-				class="inline-flex"
-				itemClass="h-11 gap-1 px-2 text-[13px] max-[359px]:px-1 max-[359px]:text-xs menu:h-[38px] menu:gap-1.5 menu:px-3.5 menu:text-sm"
+				tabs={{ idPrefix: 'tasks-tab', controls: 'tasks-panel', testid: 'tasks-segments' }}
 				onchange={onmode}
 			>
 				{#snippet extra(s)}
-					{#if count(s) > 0}<span class="text-muted-foreground font-mono text-xs font-normal" data-tabular data-testid="tasks-count-{s}">{count(s)}</span>{/if}
+					{#if count(s) > 0}<span class="text-muted-foreground in-aria-selected:text-text-2 ml-1.5 font-mono text-xs font-normal" data-tabular data-testid="tasks-count-{s}">{count(s)}</span>{/if}
 				{/snippet}
-			</Tabs>
+			</Segmented>
 		</div>
 		<div id="tasks-panel" role="tabpanel" aria-labelledby="tasks-tab-{mode}">
 			{#if mode === 'inbox'}<InboxView />{:else}<PlanningView {mode} oninbox={() => { onmode('inbox'); segments?.focus('inbox'); }} />{/if}

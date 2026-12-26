@@ -53,5 +53,5 @@
 	</Button>
 {/if}
 {#if missing > 0}
-	<p class="text-muted-foreground mt-1 text-[13px]" data-testid="now-waiting-more">{missing === 1 ? t('now.waiting.moreOne') : t('now.waiting.more', { count: missing })}</p>
+	<p class="text-muted-foreground mt-1 text-[0.8125rem]" data-testid="now-waiting-more">{missing === 1 ? t('now.waiting.moreOne') : t('now.waiting.more', { count: missing })}</p>
 {/if}

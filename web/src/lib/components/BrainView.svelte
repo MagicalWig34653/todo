@@ -113,13 +113,13 @@
 						'flex max-w-[min(100%,40rem)] flex-col gap-1.5 rounded-2xl px-4 py-3 [overflow-wrap:anywhere]',
 						who === 'you' && 'surface-well border-r-4 border-ui-accent self-end',
 						who === 'brain' && 'surface-module self-start',
-						who === 'status' && 'text-muted-foreground self-center border border-dashed text-[13px]'
+						who === 'status' && 'text-muted-foreground self-center border border-dashed text-[0.8125rem]'
 					]}
 					data-testid="brain-message"
 					data-kind={m.kind}
 					data-author={m.author}
 				>
-					<div class="text-muted-foreground flex flex-wrap items-baseline gap-x-2 text-[12px]">
+					<div class="text-muted-foreground flex flex-wrap items-baseline gap-x-2 text-[0.75rem]">
 						<span class="font-mono font-semibold tracking-wide uppercase">{t(`brain.${who}`)}</span>
 						{#if src}<span>{t('brain.voice')}</span>{/if}
 						<time datetime={new Date(m.createdAt).toISOString()}>{stamp(m.createdAt)}</time>
@@ -128,7 +128,7 @@
 					{#if m.text}
 						<p class="text-sm whitespace-pre-wrap" data-testid={src ? 'brain-transcript' : 'brain-text'}>{m.text}</p>
 					{:else if src}
-						<p class="text-muted-foreground text-[13px]" data-testid="brain-transcript">{t('brain.noTranscript')}</p>
+						<p class="text-muted-foreground text-[0.8125rem]" data-testid="brain-transcript">{t('brain.noTranscript')}</p>
 					{/if}
 					<ReactionMarks reactions={m.reactions} />
 				</li>

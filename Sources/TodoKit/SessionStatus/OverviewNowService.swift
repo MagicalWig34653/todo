@@ -238,7 +238,7 @@ struct OverviewNowService: Sendable {
         if !compact {
             for job in try await AgentJob.query(on: db).filter(\.$projectID ~~ ids).filter(\.$state ~~ Self.activeJobStates).limit(300).all() {
                 jobsByProject[job.projectID, default: []].append(OverviewNow.Job(
-                    jobID: try job.requireID(), taskID: job.taskID, state: job.state, mode: job.mode, progress: String(job.progress.prefix(200))))
+                    jobID: try job.requireID(), taskID: job.taskID, state: job.state, mode: job.mode, progress: String(SecretFilter.redactLong(job.progress).prefix(200))))
             }
         }
 

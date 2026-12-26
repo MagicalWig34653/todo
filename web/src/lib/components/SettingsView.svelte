@@ -229,7 +229,7 @@
 										<ul class="mt-0.5 mb-1 ml-3 hidden flex-col gap-0.5 border-l pl-2 lg:flex" data-testid="settings-sub">
 											{#each e.sections as sec (sec.id)}
 												<li>
-													<a class="text-muted-foreground hover:text-foreground aria-[current=location]:text-foreground flex min-h-8 items-center rounded-lg px-2 text-[13px] aria-[current=location]:font-semibold" href={settingsPath(sec.id)} aria-current={target === sec.id ? 'location' : undefined} data-testid="settings-sub-{sec.id}" onclick={(ev) => open(ev, sec.id)}>{t(sec.label)}</a>
+													<a class="text-muted-foreground hover:text-foreground aria-[current=location]:text-foreground flex min-h-8 items-center rounded-lg px-2 text-[0.8125rem] aria-[current=location]:font-semibold" href={settingsPath(sec.id)} aria-current={target === sec.id ? 'location' : undefined} data-testid="settings-sub-{sec.id}" onclick={(ev) => open(ev, sec.id)}>{t(sec.label)}</a>
 												</li>
 											{/each}
 										</ul>
@@ -262,7 +262,7 @@
 									<li>
 										<Card class="flex h-full flex-col gap-0.5 p-3" href={settingsPath(e.id)} data-testid="settings-card-{e.id}" onclick={(ev) => open(ev, e.id)}>
 											<span class="text-sm font-medium">{t(e.label)}</span>
-											<span class="text-muted-foreground text-[13px]">{t(e.description)}</span>
+											<span class="text-muted-foreground text-[0.8125rem]">{t(e.description)}</span>
 										</Card>
 									</li>
 								{/each}
