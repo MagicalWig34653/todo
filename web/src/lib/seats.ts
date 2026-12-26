@@ -25,6 +25,9 @@ export function groupSeats<T extends AnySeat>(seats: readonly T[]): SeatGroup<T>
 	return KIND_ORDER.map((kind) => ({ kind, seats: seats.filter((s) => s.kind === kind) })).filter((g) => g.seats.length > 0);
 }
 
+/** The seats every total counts (Now page, overview, pipeline): Claude and Codex, not the instant seat (card 811C8548). */
+export const countedSeats = <T extends AnySeat>(seats: readonly T[]): T[] => seats.filter((s) => s.kind !== 'instant');
+
 /** An own seat; `assigned` marks the instant seat with a card handed to it by hand that has not started: neither free nor taken by work. */
 export type OwnSeat = Seat & { assigned?: boolean };
 
@@ -59,8 +62,8 @@ export const groupTitle = (kind: SeatKind, count: number): string => t(`seats.gr
 
 const hidden = (n: number | null | undefined): number => (typeof n === 'number' && Number.isInteger(n) && n > 0 ? n : 0);
 
-/** Counts the seats passed in by state, plus the seats the Brain reported only as a number (`hidden*`, card 15E7AF83). The free count
- * line leaves the instant seat out (card 811C8548); members never receive it. */
+/** Counts the seats passed in by state, plus the seats the Brain reported only as a number (`hidden*`, card 15E7AF83). Totals pass
+ * `countedSeats`; members never receive the instant seat. */
 export function seatCounts(seats: readonly AnySeat[], header: Pick<SeatsHeader, 'hiddenRunning' | 'hiddenFree' | 'hiddenBlocked'> = {}): SeatCounts {
 	const c: SeatCounts = { running: hidden(header.hiddenRunning), free: hidden(header.hiddenFree), blocked: hidden(header.hiddenBlocked) };
 	for (const s of seats) if (s.state in c) c[s.state] += 1;

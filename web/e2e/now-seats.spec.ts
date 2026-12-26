@@ -314,7 +314,7 @@ test('"Übersicht" and "Pipeline" count the same seats as "Jetzt", without the i
 	for (const [width, height, device] of [[1280, 900, 'desktop'], [390, 844, 'phone']] as const) {
 		await page.setViewportSize({ width, height });
 		for (const [path, name, row, text] of [
-			['/', 'overview', page.getByTestId('widget-utilization'), 'Plätze belegt2 von 4'],
+			['/', 'overview', page.getByTestId('widget-utilization'), /Plätze belegt\s*2 von 4/],
 			['/pipeline', 'pipeline', page.getByTestId('pipeline-view'), '2 von 4 Plätzen belegt']
 		] as const) {
 			await forgetPages(page);

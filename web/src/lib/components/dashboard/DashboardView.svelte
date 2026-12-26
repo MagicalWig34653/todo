@@ -13,7 +13,7 @@
 	import { navigate } from '#lib/navigate.js';
 	import { filledDots } from '#lib/dotMeter.js';
 	import { pipelineCounts, pipelineItems, pipelineStages } from '#lib/pipelineOverview.js';
-	import { seatCounts } from '#lib/seats.js';
+	import { countedSeats, seatCounts } from '#lib/seats.js';
 	import { useSeatsData } from '#lib/seatsData.svelte.js';
 	import { rememberView, seenView, viewStamp } from '#lib/viewCache.js';
 	import { withoutHandled } from '#lib/handled.js';
@@ -149,7 +149,7 @@
 	const items = $derived(pipelineItems(seats.data?.snapshot ?? null, auth.user?.id ?? null));
 	const stations = $derived(pipelineStages.map((stage) => ({ stage, count: items.filter((i) => i.stage === stage).length })));
 	const mine = $derived(pipelineCounts(items).mine);
-	const seatUse = $derived(seats.data?.snapshot ? seatCounts(seats.data.snapshot.seats, seats.data.snapshot.header) : null);
+	const seatUse = $derived(seats.data?.snapshot ? seatCounts(countedSeats(seats.data.snapshot.seats), seats.data.snapshot.header) : null);
 
 	const history = $derived(doneChart(numbers?.donePerDay ?? [], numbers?.latePerDay ?? [], numbers?.plannedPerDay ?? [], range, now));
 	const chartShown = $derived(!!numbers && numbers.open + numbers.done > 0 && layout.some((w) => w.id === 'openTasks' && w.visible));
