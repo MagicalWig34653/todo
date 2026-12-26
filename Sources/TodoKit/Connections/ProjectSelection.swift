@@ -162,10 +162,13 @@ struct CreateProjectGroups: AsyncMigration {
 /// Card BBD9F607: additive; stored rules keep nil and so their meaning.
 struct AddSelectionSubtrees: AsyncMigration {
     func prepare(on db: any Database) async throws {
-        try await db.schema(ProjectSelectionRow.schema).field("subtree_project_ids", .json).field("subtrees_decided", .bool).update()
+        // One column per statement: SQLite takes no more.
+        try await db.schema(ProjectSelectionRow.schema).field("subtree_project_ids", .json).update()
+        try await db.schema(ProjectSelectionRow.schema).field("subtrees_decided", .bool).update()
     }
     func revert(on db: any Database) async throws {
-        try await db.schema(ProjectSelectionRow.schema).deleteField("subtree_project_ids").deleteField("subtrees_decided").update()
+        try await db.schema(ProjectSelectionRow.schema).deleteField("subtrees_decided").update()
+        try await db.schema(ProjectSelectionRow.schema).deleteField("subtree_project_ids").update()
     }
 }
 
