@@ -311,7 +311,7 @@ def job_argv(job, layout, seconds, memory, deny):
         "RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK", "SystemCallFilter=@system-service",
         "IPAddressDeny=" + " ".join(sorted(set(PRIVATE_NETWORKS) | set(deny))),
         f"MemoryMax={memory}", "MemorySwapMax=0", "TasksMax=2048", "OOMPolicy=kill", "OOMScoreAdjust=500",
-        "LimitCORE=0", f"RuntimeMaxSec={seconds}", "TimeoutStopSec=5", "KillMode=control-group", f"BindsTo={SERVICE}",
+        "LimitCORE=0", f"RuntimeMaxSec={seconds}", "KillSignal=SIGKILL", "KillMode=control-group", f"BindsTo={SERVICE}",
         f"After={SERVICE}", "WorkingDirectory=/work",
     ]
     argv = ["systemd-run", "--quiet", "--wait", "--pipe", "--collect", f"--unit=todolino-job-{job['id']}",
