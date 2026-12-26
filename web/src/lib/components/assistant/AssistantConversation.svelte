@@ -320,7 +320,7 @@
 						<p class="font-bold">{notice.title}</p>
 						<div class="flex flex-wrap gap-2">
 							<Button size="sm" variant="outline" class="min-h-11 menu:min-h-8" disabled={busyID === m.id || blocked} data-testid="assistant-retry" onclick={() => act(m, 'retry')}>{t('assistantChat.retry')}</Button>
-							{#if route === 'api'}
+							{#if route === 'api' && !notAtField}
 								<Button size="sm" variant="outline" class="min-h-11 menu:min-h-8" disabled={choosing} data-testid="assistant-to-runner" onclick={() => onroute('runner')}>{t('assistantChat.route.switchToRunner')}</Button>
 							{/if}
 						</div>

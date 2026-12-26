@@ -153,7 +153,8 @@ Künftige Python-E2E-Skripte und ihre Shell-Starter verwenden `scripts/e2e_lib.p
 ## Checkpoint 26.12.2026: Umschalter API / Runner fertigstellen (`152C59C9`, f-238dbf54)
 
 - [x] Server/PWA-Grundbau (PR #359) zusammengeführt
-- [ ] PR #387 (Verbrauch, Limit-Datum, Sprungtasten, über API fragen): CI grün, zusammenführen, E2E auf `main`
+- [x] PR #387 (Verbrauch, Limit-Datum, Sprungtasten, über API fragen) zusammengeführt
+- [ ] PR #395 (restliche Zustände, Grund am Feld): CI grün, zusammenführen; E2E auf `main` mit dem neuen Image (Verbrauchszeile)
 - [ ] `todo-apple` PR #197: CI grün, zusammenführen (kein TestFlight in diesem Auftrag)
 - [ ] Nächster Schritt danach: Ergebnis mit Bildern an die Karte
 
