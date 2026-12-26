@@ -2,6 +2,7 @@ import { expect, test, type APIRequestContext, type Locator, type Page } from '.
 import { mkdirSync } from 'node:fs';
 import { recordPageErrors } from './support/pageErrors';
 import { signedInPage } from './support/session';
+import { largeText, largeTextProblems, rememberSizes } from './support/largeText';
 import { waitForStableVisuals } from './support/visuals';
 
 // Card 6C6FC1E0 (contracts/devices.yaml): a Linux device is added with one command, gets its projects, is paused and removed.
@@ -53,6 +54,20 @@ async function shots(name: string, focus?: Locator) {
 	await page.setViewportSize(before);
 }
 
+/** Phone with 200 % text: nothing cut, broken or wider than the screen. */
+async function large(name: string) {
+	const before = page.viewportSize()!;
+	await page.setViewportSize({ width: 390, height: 844 });
+	await rememberSizes(page);
+	await largeText(page, true);
+	await waitForStableVisuals(page);
+	const found = await largeTextProblems(page);
+	if (SHOTS) await page.screenshot({ path: `${SHOTS}/${name}-390-gross.png`, animations: 'disabled' });
+	await largeText(page, false);
+	await page.setViewportSize(before);
+	expect.soft({ name, ...found }).toEqual({ name, cut: [], loose: [], tabs: [], broken: [], overflowX: 0, wide: [], fixed: [], nav: [] });
+}
+
 test.beforeAll(async ({ browser, playwright, baseURL }) => {
 	page = await signedInPage(browser, 'Mara');
 	device = await playwright.request.newContext({ baseURL });
@@ -97,6 +112,7 @@ test('a device is added with one command and its projects', async () => {
 	await page.goto('/machines');
 	await expect(page.getByTestId('devices')).toContainText('Noch kein Gerät eingebunden.');
 	await shots('geraete-leer', page.getByTestId('devices'));
+	await large('geraete-leer');
 	await page.getByTestId('device-add-open').click();
 	const form = dialog('device-add');
 	await form.getByLabel('Name').fill('Server im Keller');
@@ -104,11 +120,13 @@ test('a device is added with one command and its projects', async () => {
 	// A project without a repository has nothing to test: no key to press.
 	await expect(form.getByLabel('Kochbuch, Tests')).toHaveCount(0);
 	await shots('geraet-einbinden');
+	await large('geraet-einbinden');
 	await form.getByTestId('device-show-command').click();
 	const command = await form.getByTestId('device-command').innerText();
 	expect(command).toMatch(/^curl -fsS \S+\/node \| sh -s -- [A-Z2-9]{4}(-[A-Z2-9]{4}){3} --cpu 50 --ram 50 --disk 100 --when always$/);
 	await expect(form.getByTestId('device-countdown')).toContainText('gültig noch');
 	await shots('geraet-befehl');
+	await large('geraet-befehl');
 
 	const code = command.match(/-- (\S+)/)![1];
 	const paired = await device.post('/v1/runner/pair', { data: { code } });
@@ -132,11 +150,13 @@ test('the device shows its work; projects are chosen and it can be paused', asyn
 	await expect(detail.getByTestId('device-check')).toContainText('Verbindung steht');
 	await expect(detail.getByTestId('device-allowed')).toHaveText('1 von 3 Projekten dürfen hier arbeiten');
 	await shots('geraet-verbunden');
+	await large('geraet-verbunden');
 
 	await detail.getByTestId('device-projects').click();
 	await detail.getByLabel('Alle Projekte, Builds').check();
 	await expect(detail.getByLabel('Sommerfest, Builds')).toBeChecked();
 	await shots('geraet-projekte');
+	await large('geraet-projekte');
 	await detail.getByRole('button', { name: 'Fertig' }).click();
 	await expect(detail.getByTestId('device-allowed')).toHaveText('2 von 3 Projekten dürfen hier arbeiten');
 
@@ -155,6 +175,7 @@ test('removal shows what goes and what stays, waits for the job and counts', asy
 	await expect(preview).toContainText('Bleibt');
 	await expect(preview).toContainText('Dort läuft noch eine Aufgabe');
 	await shots('geraet-entfernen');
+	await large('geraet-entfernen');
 	await detail.getByTestId('device-remove-confirm').click();
 	await expect(detail.getByTestId('device-removing')).toBeVisible();
 
