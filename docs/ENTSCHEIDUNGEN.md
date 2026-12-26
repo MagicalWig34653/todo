@@ -441,6 +441,8 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
 - Entscheidung: 23 Exporte in `web/src/lib` ohne Treffer außerhalb ihrer Definition und ihrer Tests sind gelöscht (Liste: `docs/pflege/2026-12-05.md`). Ihre Tests fallen mit weg, außer sie prüfen verbliebenes Verhalten (dann über die weiter genutzte Funktion). `web/tests/deadExports.test.ts` hält die Namen draußen.
 - Grund: Ein Test, der nur eine ungenutzte Funktion prüft, hält tote Logik am Leben. Verhalten der Oberfläche unverändert.
 
+- Nachtrag 25.12.2026 (Karte C2BAA5AA): `filterSync`, `sortSync`, `syncCounts`, `SyncFilter` (`syncState.ts`) und `isReviewAccept` (`reviewNoteLock.ts`) samt Testfällen gelöscht. Die Annahme-Sperre selbst bleibt (`decisionLocked`, `bulkAcceptLock`).
+
 ## Entwurfs-PRs ohne CI (05.12.2026, Karte 57A7D9C0)
 
 - Entscheidung:

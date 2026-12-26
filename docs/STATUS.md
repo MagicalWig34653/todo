@@ -71,6 +71,11 @@
 - Überblick und Deploy: Aufbau nur beim ersten Anzeigen und beim Zeitraumwechsel; Regel in `docs/entscheidungen.md`. `dial` und `DotMeter` haben keine Aufbau-Animation.
 - Nachweis: `web/tests/dot-display-replay.test.ts` (gegen den alten Stand 4/4 rot), Browsertest in `web/e2e/dashboard.spec.ts`.
 
+## 25.12.2026: Alte Übersicht entflochten (Karte `C2BAA5AA`, f-359d0497, Branch `brain/drop-old-overview-helpers-c2baa5aa-1225`; nur PWA, kein Deploy, kein TestFlight)
+
+- Fünf nur von Tests benutzte Exporte samt Testfällen gelöscht (`syncState.ts`, `reviewNoteLock.ts`); `deadExports.test.ts` hält sie draußen. Verhalten unverändert.
+- Außerhalb der Übersicht noch nur von Tests benutzt, nicht angefasst: `compareBy` (`deploy.ts`), `DEFAULT_ACCENT` (`theme/accent.ts`, Farbprüfung).
+
 ## 24.12.2026: Karten-Detail, Frage zuerst (Karte `0E2FB95E`, f-be3cdcf8, PR #329; nur PWA, kein Deploy, kein TestFlight)
 
 - Nachbesserung nach der Abnahme (zweiter PR): In der Frage-Ansicht bleibt die beantwortete Frage an ihrem Platz unter dem Titel (Test lokal erst rot, 482 px Sprung); `card-detail-latency.spec.ts` sucht offene Fragen am neuen Ort.

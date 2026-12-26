@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bulkAcceptLock, decisionLocked, hasReviewText, isReviewAccept } from '../src/lib/reviewNoteLock.js';
+import { bulkAcceptLock, decisionLocked, hasReviewText } from '../src/lib/reviewNoteLock.js';
 
 describe('free text of a review', () => {
 	it('is empty when missing, empty or only blanks and line breaks', () => {
@@ -21,22 +21,6 @@ describe('decision guard', () => {
 	it('never refuses a change request', () => {
 		expect(decisionLocked('request_changes', 'Bitte ändern')).toBe(false);
 		expect(decisionLocked('changes_requested', 'Bitte ändern')).toBe(false);
-	});
-});
-
-describe('"Für dich" actions', () => {
-	const accept = { key: 'accept', body: { decision: 'accept' } };
-	const changes = { key: 'request_changes', body: { decision: 'request_changes' } };
-	it('recognises the accept action of a review, by key or by body', () => {
-		expect(isReviewAccept('review', accept)).toBe(true);
-		expect(isReviewAccept('review', { key: 'other', body: { decision: 'accept' } })).toBe(true);
-		expect(isReviewAccept('review', { key: 'accept', body: null })).toBe(true);
-	});
-	it('leaves change requests, questions and plans alone', () => {
-		expect(isReviewAccept('review', changes)).toBe(false);
-		expect(isReviewAccept('plan', { key: 'approve', body: { decision: 'approve' } })).toBe(false);
-		expect(isReviewAccept('plan', accept)).toBe(false);
-		expect(isReviewAccept('question', accept)).toBe(false);
 	});
 });
 

@@ -8,9 +8,11 @@ import * as notify from '../src/lib/notify.js';
 import * as oauth from '../src/lib/oauth.js';
 import * as pipeline from '../src/lib/pipeline.js';
 import * as projectTree from '../src/lib/projectTree.js';
+import * as reviewNoteLock from '../src/lib/reviewNoteLock.js';
 import * as reviewUndo from '../src/lib/reviewUndo.js';
 import * as seats from '../src/lib/seats.js';
 import * as sidebarAttention from '../src/lib/sidebarAttention.js';
+import * as syncState from '../src/lib/syncState.js';
 import * as taskGraph from '../src/lib/taskGraph.js';
 
 /** Card F3B8C445 (Nachforderung): exports that no page or component used (only tests) are gone; nothing reintroduces them. */
@@ -24,9 +26,11 @@ const dead: Record<string, [Record<string, unknown>, string[]]> = {
 	notify: [notify, ['mailStateKey']],
 	pipeline: [pipeline, ['STEP_OF_ROLE']],
 	projectTree: [projectTree, ['planMoveTo']],
+	reviewNoteLock: [reviewNoteLock, ['isReviewAccept']],
 	reviewUndo: [reviewUndo, ['REVIEW_UNDO_WINDOW_MS']],
 	seats: [seats, ['codexText']],
 	sidebarAttention: [sidebarAttention, ['totalMark']],
+	syncState: [syncState, ['filterSync', 'sortSync', 'syncCounts']],
 	taskGraph: [taskGraph, ['buildTaskGraph']]
 };
 
