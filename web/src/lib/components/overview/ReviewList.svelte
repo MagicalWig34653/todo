@@ -172,7 +172,7 @@
 					size="sm"
 					aria-pressed={filter === 'all'}
 					data-testid="review-filter-all"
-					onclick={() => (filter = 'all')}>{t('cc.review.filter.all', { count: open.length })}</Button
+					onclick={() => (filter = 'all')}>{t('cc.review.filter.all')}</Button
 				>
 				<Button
 					variant={filter === 'brain' ? 'default' : 'outline'}

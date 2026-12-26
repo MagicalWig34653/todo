@@ -171,7 +171,7 @@ const largeTextProblems = () =>
 		// The raised key behind the chosen segment holds the whole word.
 		const loose = [...document.querySelectorAll('[data-slot=segmented]')].filter(seen).flatMap((well) => {
 			const thumb = well.querySelector('.slide-thumb')?.getBoundingClientRect();
-			const label = well.querySelector('button[aria-pressed=true] [data-label]');
+			const label = well.querySelector('button[aria-pressed=true] [data-label], button[aria-selected=true] [data-label]');
 			if (!thumb || !label) return [];
 			const range = document.createRange();
 			range.selectNodeContents(label);

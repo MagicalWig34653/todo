@@ -20,7 +20,6 @@
 	import { CheckToggle } from '#lib/components/ui/check-toggle/index.js';
 	import { CountScreen } from '#lib/components/ui/count-screen/index.js';
 	import { Swatch } from '#lib/components/ui/swatch/index.js';
-	import { Tabs } from '#lib/components/ui/tabs/index.js';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
 	import { Dialog } from '#lib/components/ui/dialog/index.js';
 	import { DotDisplay } from '#lib/components/ui/dot-display/index.js';
@@ -50,7 +49,6 @@
 	];
 	let signChoice = $state<Record<string, FileAction>>({ new: 'upload', changed: 'fetch', conflict: 'skip', server: 'skip' });
 	const look = (): Look => (document.documentElement.classList.contains('dark') ? 'dark' : document.documentElement.classList.contains('cream') ? 'cream' : 'light');
-	let chosenTab = $state<'tasks' | 'overview' | 'chat'>('tasks');
 	let mode = $state<Look>('light');
 	let range = $state<'week' | 'month' | 'year'>('week');
 	let view = $state<'board' | 'list'>('board');
@@ -709,22 +707,6 @@
 		<ImageCrop src="/icon-512.png" bind:crop label="Bildausschnitt" />
 	{/snippet}
 	{@render block('image-crop', 'Ausschnitt', 'Ziehen oder Pfeiltasten; der Kreis zeigt, was rund zu sehen ist.', '<ImageCrop src={url} bind:crop label="Bildausschnitt" />', crops)}
-
-	{#snippet tabRow()}
-		<Tabs
-			class="w-fit"
-			items={[{ value: 'tasks', label: 'Aufgaben' }, { value: 'overview', label: 'Überblick' }, { value: 'chat', label: 'Chat' }]}
-			value={chosenTab}
-			label="Beispielreiter"
-			testid="tabs-try"
-			onchange={(value) => (chosenTab = value)}
-		>
-			{#snippet extra(value)}
-				{#if value === 'chat'}<Badge variant="count">2</Badge>{/if}
-			{/snippet}
-		</Tabs>
-	{/snippet}
-	{@render block('tabs', 'Reiter', 'Zwischen den Bereichen einer Seite wechseln, auch mit den Pfeiltasten.', '<Tabs items={parts} value={part} label="Bereiche" testid="part" onchange={choose} />', tabRow)}
 
 	{#snippet empties()}
 		<EmptyState title="Noch keine Aufgaben. Lege mit „Neue Aufgabe“ die erste an." />

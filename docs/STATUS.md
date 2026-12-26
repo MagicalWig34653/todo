@@ -44,6 +44,13 @@
 - Offen: Rückfragen und Reviews ohne benannte Person zählen auch bei Lesenden unter „Für dich“ (älteres Verhalten).
 - Offen: Die Apple-App blendet das Übergeben von Fragen und Reviews aus Läufen noch aus und zeigt „Wer hat Zugriff“ nicht ab „Lesen“ (nicht geprüft, dort nichts geändert).
 
+## 25.12.2026: Alte Reiter durch den Schieber ersetzt (Karte `7A066404`, f-ba27e8f0; Branch `brain/overview-tabs-7a066404-1225` auf PR #356, nur PWA, kein Deploy, kein TestFlight)
+
+- Überblick (vier Reiter, „Agent-Briefing“, „Kanban/Liste“), Reiter der Karte und Abschnitte unter „Aufgaben“ sind `ui/segmented`; `ui/tabs` entfernt; doppelte Zahlen weg.
+- Nachweis: `web/tests/segmented-thumb.test.ts`, `web/e2e/overview-tabs.spec.ts`.
+- Offen: Linos Antwort, ob „Kanban/Liste“ neben „Board · Liste“ bleiben soll; iPhone-App ist eine eigene Karte.
+- Stand 26.12.: `main` mit #356 eingeholt. Abnahme-Befunde behoben: Zahl im Reiter „Reviews“ nur einmal, seitliches Überlaufen am Handy durch den gleitenden Schieber-Knopf (`overflow-x-clip`), Zähler-Kontrast. macOS-Katalogbilder sind veraltet. Merge von PR #366 nach grüner CI samt Browser-Lauf (`e2e.yml`, `web=branch`).
+
 ## 24.12.2026: Deploy-Vergleich nach Ordnern (Karte `95F4A4B2`, f-f0875139; Branch `brain/deploy-folders-95f4a4b2`, kein Deploy)
 
 - Ordnerzeilen mit Schieber in der Deploy-Ansicht; Server: Durchgänge ab 500 Dateien, leere Ordner werden entfernt (Vertrag `contracts/deploy.yaml` 1.26.0).
@@ -76,6 +83,7 @@
 - `test_deploy_target` verlangt `projects:write`. Die wirkungslose Einstellung „Interne Deploy-Ziele“ ist entfernt. Verträge: `deploy.yaml` 1.28.0, `oauth-mcp.yaml` 1.51.0, Handbuch 1.111.0.
 - Stand 26.12.: PR 361 zusammengeführt (`1bb29e8a`), alle 13 CI-Jobs von `aadc7dc9` grün.
 - Belege: Wegwerf-Lauf 51895212371 (Test-Swarm, MariaDB) mit Neuinstallation, Lesende-Ablauf im Browser, Update mit altem Wert in Umgebung und Datenbank und Rollback; MariaDB-Tests der Deploy-Ziele 164/0 (Lauf 51813737792). Rot-Nachweis: ein Agent nur mit Leserecht durfte auf dem alten Backend (`33f97b17`) das Ziel testen.
+- Betreiberweg belegt (Lauf 51901422136, Test-Swarm): Neuinstallation mit `setup.sh` (Standardwerte, 3 Replikate, Port 38080, nur die Pflichtangaben), Update vom alten Stand `sha-714e235` mit Altwert und Rollback mit `update.sh`; danach jeweils `/health/ready` ok.
 - Kein TestFlight: keine Änderung an der Apple-App. Offen: Server-Deploy (Lino).
 
 ## 25.12.2026: Agenten starten als Projektrecht (Karte `4F2C1AE5`, f-5da07781; Branch `brain/agent-start-right-4f2c1ae5-1225`, kein Deploy)
