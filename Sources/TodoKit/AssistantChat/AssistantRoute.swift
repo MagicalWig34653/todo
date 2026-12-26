@@ -38,6 +38,9 @@ struct AssistantRouteBody: Content { let route: String }
 struct AssistantAPIStateDTO: Content {
     /// nil = usable; otherwise no_account_right | no_key | limit_reached | project_not_released.
     let reason: String?
+    /// What the API has cost this month (card chat and sidebar) and the limit; only for accounts that may use it with a key set.
+    var spentUSD: Double? = nil
+    var limitUSD: Int? = nil
 }
 
 struct AssistantAPIAccounts: Content { let userIDs: [UUID] }
@@ -92,6 +95,12 @@ enum AssistantRoute {
         let released = app.settings.assistantProjects
         if let projectID { return released.contains(projectID) ? nil : "project_not_released" }
         return released.isEmpty ? "project_not_released" : nil
+    }
+
+    static func apiState(reason: String?, app: Application, db: any Database) async throws -> AssistantAPIStateDTO {
+        if reason == "no_account_right" || reason == "no_key" { return AssistantAPIStateDTO(reason: reason) }
+        return AssistantAPIStateDTO(reason: reason, spentUSD: Double(try await ChatAssistant.monthCostMicroUSD(db: db)) / 1_000_000,
+                                    limitUSD: app.settings.assistantMonthlyLimitUSD)
     }
 
     // MARK: Answering over the API

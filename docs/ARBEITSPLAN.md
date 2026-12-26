@@ -38,6 +38,10 @@ Teil 1 der Berechtigungs-Umsetzung: ADR 0054. Zusammengeführt wird PR #360 nur 
 
 - Stand: in `main` (PR #368, `5d55791a`), Bilder an der Karte. Abnahmebefunde vom 26.12. behoben (Fehlerbaustein, Suche, Übersicht, Kalender); neue Bilder mit Tablet.
 
+## Checkpoint 25.12.2026 – „Jetzt“ im Raster (`811C8548`, f-2eae9940)
+
+- Branch `brain/jetzt-grid-811c8548-1225`: Umbau, Tests und Bilder fertig, PR #367 offen. 26.12. (f-9f02b51c): Abnahme-Befunde behoben. Nächster Schritt: bei grüner CI zusammenführen (`gh pr merge 367 --merge`). „Deploy page“ war einmal rot (WebKit, `deploy-tab.spec.ts:163`, 390 px; von diesem Umbau nicht berührt): bei Wiederholung dort melden. Kein Deploy.
+
 ## Checkpoint 24.12.2026 – Handy ohne Leiste oben (`EFFE3B3A`, f-ec250545)
 
 Nach dem Block der Abnahme gebaut (siehe STATUS 24.12.). Nächster Schritt: Linos Blick auf die Vorher/Nachher-Bilder an der Karte.
@@ -149,6 +153,13 @@ Beim Aufteilen von `STATUS.md` (Karte 94D54719) aus den Einträgen bis 08.12. ge
 ## Checkpoint 19.12.2026 – E2E-Helfer und Handbuch-Abgleich (`86A64122`, `A413EDC9`, f-65458dd1)
 
 Künftige Python-E2E-Skripte und ihre Shell-Starter verwenden `scripts/e2e_lib.py` für Testkonten, HTTP, Prüfungen und Standard-OAuth. Den Handbuch-Abgleich betreut weiterhin `AgentManualTests.testEmbeddedManualIsCurrent` nach der Entscheidung zu `507937F2`. Tests und Belege stehen im aktuellen [Status](STATUS.md).
+
+## Checkpoint 26.12.2026: Umschalter API / Runner fertigstellen (`152C59C9`, f-238dbf54)
+
+- [x] Server/PWA-Grundbau (PR #359) zusammengeführt
+- [ ] PR #387 (Verbrauch, Limit-Datum, Sprungtasten, über API fragen): CI grün, zusammenführen, E2E auf `main`
+- [ ] `todo-apple` PR #197: CI grün, zusammenführen (kein TestFlight in diesem Auftrag)
+- [ ] Nächster Schritt danach: Ergebnis mit Bildern an die Karte
 
 ## Checkpoint 18.12.2026: Mockup Absender und Umschalter (`C7042994`, `152C59C9`, f-6d969fbc)
 
