@@ -178,7 +178,7 @@ const uiScript = `
   m.addEventListener('click',function(){var o=n.classList.toggle('open');m.setAttribute('aria-expanded',o)});
 })();`;
 
-function layout(page, body, { toc = [], sidebar = true, wide = false } = {}) {
+function layout(page, body, { toc = [], sidebar = true } = {}) {
   const root = '../'.repeat(page.slug.split('/').length - 1);
   const a = (slug, text) => `<a href="${root}${slug}"${page.slug === slug || (page.slug.startsWith('adr/') && slug === 'adr/index.html') || (page.slug.startsWith('api/') && slug === 'api/index.html') ? ' aria-current="page"' : ''}>${text}</a>`;
   const nav = topNav.map(([s, t]) => a(s, t)).join('');
@@ -194,7 +194,7 @@ function layout(page, body, { toc = [], sidebar = true, wide = false } = {}) {
   const tocHtml = toc.length > 2
     ? `<details class="toc" open><summary>Auf dieser Seite</summary><ul>${toc.map((t) => `<li class="d${t.depth}"><a href="#${t.id}">${esc(t.text)}</a></li>`).join('')}</ul></details>`
     : '';
-  const title = page.slug === 'index.html' ? 'Todolino – Projektplanung für Menschen und Agenten' : `${page.title} – Todolino`;
+  const title = `${page.title} – Todolino`;
   return `<!doctype html>
 <html lang="de">
 <head>
@@ -204,17 +204,18 @@ function layout(page, body, { toc = [], sidebar = true, wide = false } = {}) {
 <meta name="description" content="Todolino: intuitive Todo- und Projektplanung mit verschachtelten Projekten, Teams, Passkeys, PWA, SwiftUI, MCP und lokalen Claude-Code-Runnern.">
 <meta name="color-scheme" content="light dark">
 <script>${themeScript}</script>
+<link rel="icon" href="${root}assets/icon.svg">
 <link rel="stylesheet" href="${root}style.css">
 </head>
 <body>
 <a class="skip" href="#inhalt">Zum Inhalt</a>
 <header class="top"><div class="bar">
-<a class="brand" href="${root}index.html"><span class="logo" aria-hidden="true">&#10003;</span> Todolino</a>
+<a class="brand" href="${root}index.html"><img class="logo" src="${root}assets/icon.svg" alt="" width="30" height="30"> Todolino</a>
 <nav id="nav" class="nav" aria-label="Hauptnavigation">${nav}<a href="${GH}" rel="noopener">GitHub</a></nav>
 <button id="theme" class="btn" type="button">Dunkel</button>
 <button id="menu" class="btn menu" type="button" aria-expanded="false" aria-controls="nav">Menü</button>
 </div></header>
-<div class="page${sidebar ? ' with-side' : ''}${wide ? ' wide' : ''}">
+<div class="page${sidebar ? ' with-side' : ''}">
 ${side}
 <main id="inhalt">
 ${tocHtml}
@@ -457,65 +458,14 @@ function renderShots(page) {
   return layout(page, body);
 }
 
-function renderHome(page) {
-  const cards = [
-    ['Projekte beliebig tief', 'Unbegrenzt verschachtelte Projekte, jedes mit eigenen Kanban-Spalten. Sie gehören Personen oder Teams; Rechte werden vererbt und lassen sich je Projekt freigeben.'],
-    ['Steuerzentrale für Agenten', 'Laufende Features, offene Fragen, Reviews und Build-Screenshots der Agenten an einem Ort, als Kanban oder Liste. Entscheiden statt im Chat nachfragen.'],
-    ['Passkey zuerst', 'Anmeldung per WebAuthn, mehrere benannte Passkeys, einsehbare Sitzungen, getrennte Wiederherstellung.'],
-    ['PWA und SwiftUI', 'Web-App (SvelteKit) und native Apps für iOS, iPadOS, macOS und watchOS teilen sich eine API und dieselben Fachregeln.'],
-    ['MCP und OAuth', 'Externe Agenten sprechen über einen MCP-Endpunkt mit OAuth 2.1 (PKCE, Resource Indicators) mit der App.'],
-    ['Lokale Mac-Runner', 'Ein Runner startet Claude Code im lokalen Projektordner. Aufträge und Checkpoints liegen in der App, nicht in einer Chat-Sitzung.'],
-    ['Claude-Code-Plugin', 'Einmal installieren, dann „Richte das Projekt in Todolino ein“: Aufgaben werden importiert und das Board bleibt aktuell.'],
-    ['Rückfragen an der Aufgabe', 'Fragen, Fortschritt, Abnahmekriterien, Screenshots und Anhänge hängen direkt an der Aufgabe.'],
-    ['Teams und Freigaben', 'Lesen, kommentieren, bearbeiten, verwalten: Rechte pro Projekt, vererbt über den Projektbaum.'],
-    ['Planung', 'Fälligkeit und geplante Bearbeitung getrennt, Erinnerungen, Wiederholungen, Meilensteine, Abhängigkeiten, Board.'],
-    ['Sync und Offline', 'Änderungsfeed mit Cursor und idempotenten Client-Mutationen für Web und native Clients.'],
-  ].map(([t, d]) => `<div class="card"><h3>${esc(t)}</h3><p>${esc(d)}</p></div>`).join('');
-  const docs = [
-    ['schnellstart.html', 'Schnellstart', 'Entwicklungsumgebung, Ports, Tests, CI'],
-    ['installation.html', 'Installation ohne Quellcode', 'Branch deploy, setup.sh, update.sh'],
-    ['steuerzentrale.html', 'Steuerzentrale', 'Agenten-Kanban, Fragen, Reviews, Builds'],
-    ['projekt-onboarding.html', 'Projekt-Onboarding', 'Claude-Code-Plugin, Hooks, Aktualität'],
-    ['runner.html', 'Runner', 'Claude Code auf dem eigenen Mac'],
-    ['sync-aufbewahrung.html', 'Sync-Aufbewahrung', 'Retention, 410, Cleanup-Scheduler'],
-    ['architektur.html', 'Architektur', 'Modularer Monolith, Swarm, Konsistenz'],
-    ['betrieb.html', 'Betrieb und Swarm', 'Stack, Secrets, Updates, Prüfungen'],
-    ['push-einrichtung.html', 'Push einrichten (APNs)', 'Schlüssel, Secret, Test, Fehlersuche'],
-    ['adr/index.html', 'ADRs', 'Architekturentscheidungen mit Begründung'],
-    ['api/index.html', 'API-Verträge', 'OpenAPI lesbar und mit Redoc'],
-    ['apple.html', 'Apple und TestFlight', 'iOS, macOS, Passkey-Domain'],
-    ['status.html', 'Status', 'Tatsächlicher Stand und Checkpoints'],
-    ['agenten-und-mcp.html', 'Agenten und MCP', 'Aufträge, Runner, OAuth'],
-    ['claude-code-einrichtung.html', 'Claude Code einrichten', 'Plugin oder globaler MCP-Server'],
-  ].map(([s, t, d]) => `<a class="card link" href="${s}"><h3>${esc(t)}</h3><p>${esc(d)}</p></a>`).join('');
-  const body = `<section class="hero"><div class="in">
-<p class="eyebrow">In aktiver Entwicklung</p>
-<h1>Projektplanung für Menschen und Agenten</h1>
-<p class="lead">Intuitive Todo- und Projektplanung mit frei verschachtelten Projekten, Teams und Freigaben. Aufgaben, Rückfragen, Fortschritt und Screenshots bleiben an einem Ort, auch wenn ein KI-Agent daran arbeitet.</p>
-<p class="cta"><a class="btn primary" href="schnellstart.html">Schnellstart</a> <a class="btn" href="screenshots.html">Screenshots</a> <a class="btn" href="${GH}" rel="noopener">GitHub</a></p>
-</div><div class="heroimg"><a href="screenshots/projekte-aufgaben.png"><img src="screenshots/projekte-aufgaben.png" alt="Projektbaum mit frei verschachtelten Projekten und Aufgabenliste (Desktop)"></a></div></section>
-<section class="sec"><h2>Funktionen im Überblick</h2><div class="grid">${cards}</div></section>
-<section class="sec"><h2>Screenshots</h2><div class="shots wideshots">${[shots.agents[0], shots.desktop[2], shots.desktop[1], shots.agents[1], shots.desktop[10], shots.desktop[0]].map((s) => fig('', s)).join('')}</div>
-<div class="shots phone small">${shots.mobil.slice(0, 4).map((s) => fig('', s)).join('')}</div>
-<p><a href="screenshots.html">Alle Screenshots: PWA, iPhone, iPad</a></p></section>
-<section class="sec"><h2>Architektur in Kürze</h2>
-<pre>PWA / SwiftUI / MCP-Clients / Mac-Runner
-              | HTTPS
-      API-Replikate (Swift, Vapor)
-  gemeinsame Fachlogik und Rechteprüfung
-              |
-   MariaDB (Dateien darin; S3 optional)</pre>
-<p>Modularer Monolith in Swift (Vapor, Fluent), MariaDB, SvelteKit-PWA mit statischer Auslieferung. Deployment als Docker-Image, Betrieb im Swarm. Mehr unter <a href="architektur.html">Architektur</a>.</p></section>
-<section class="sec"><h2>Dokumentation</h2><p>Alle Seiten entstehen beim Build aus <code>docs/</code> und <code>contracts/</code> des Repositorys.</p><div class="grid">${docs}</div></section>
-<section class="sec"><h2>Status (31.10.2026)</h2><p>Backend (Identität, verschachtelte Projekte mit eigenen Spalten, Aufgaben, Teams und Freigaben, Anhänge, Kommentare, Planung, OAuth/MCP, Agentenaufträge, Steuerzentrale, Sync mit Aufbewahrung), PWA, Claude-Code-Plugin und Deploy-Branch sind vorhanden und getestet; die Apple-Apps und der Mac-Runner liegen in einem eigenen Repository. Noch nicht belegt: Playwright-Läufe und der MariaDB-Volllauf der jüngsten Änderungen (Docker-VM voll), Firefox und WebKit, das Plugin in einer echten Claude-Code-Sitzung und ein produktiver Mehrknotenbetrieb. Das Produkt ist noch nicht für den Produktivbetrieb freigegeben. Der genaue Stand steht unter <a href="status.html">Status</a>.</p></section>`;
-  return layout(page, body, { sidebar: false, wide: true });
-}
+// The start page is a hand-written file with its own styles; everything else goes through layout().
+const renderHome = () => read(path.join(here, 'home.html'));
 
 // ---------- build ----------
 fs.rmSync(out, { recursive: true, force: true });
 fs.mkdirSync(out, { recursive: true });
 fs.copyFileSync(path.join(here, 'style.css'), path.join(out, 'style.css'));
-fs.cpSync(path.join(here, 'screenshots'), path.join(out, 'screenshots'), { recursive: true });
+for (const dir of ['assets', 'screenshots']) fs.cpSync(path.join(here, dir), path.join(out, dir), { recursive: true });
 for (const c of contracts) write(`api/${c.file}`, c.text);
 write('.nojekyll', '');
 

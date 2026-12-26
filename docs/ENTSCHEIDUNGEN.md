@@ -78,6 +78,7 @@
 - [Deploy-Vorlage nachgebessert: kein Pfad mehr, ein Weg (11.12.2026, Karte 7F49288E, Abnahme f-abb8aa1e)](#deploy-vorlage-nachgebessert-kein-pfad-mehr-ein-weg-11122026-karte-7f49288e-abnahme-f-abb8aa1e)
 - [Assistenz-Chat: Markdown, Kartennamen, Verlauf (11.12.2026, Karte E3B9995F)](#assistenz-chat-markdown-kartennamen-verlauf-11122026-karte-e3b9995f)
 - [Vollmacht nimmt neue Projekte automatisch auf (11.12.2026, Karte 23CF1A21, f-dfa0a4ec)](#vollmacht-nimmt-neue-projekte-automatisch-auf-11122026-karte-23cf1a21-f-dfa0a4ec)
+- [Neue Startseite auf GitHub Pages (26.12.2026, Karte F911E714)](#neue-startseite-auf-github-pages-26122026-karte-f911e714)
 - [Vollmacht-Aufnahme nachgebessert: ein Satz je Zustand, Person statt Verbindung (12.12.2026, Karte 23CF1A21, Abnahme f-dfa0a4ec)](#vollmacht-aufnahme-nachgebessert-ein-satz-je-zustand-person-statt-verbindung-12122026-karte-23cf1a21-abnahme-f-dfa0a4ec)
 - [Deploy-Vorlage: Schlüssel im echten Terminal einfügen (12.12.2026, Karte 7F49288E, Abnahme f-30044b8f Runde 2)](#deploy-vorlage-schlüssel-im-echten-terminal-einfügen-12122026-karte-7f49288e-abnahme-f-30044b8f-runde-2)
 - [Konzept Pipeline als Ablaufdiagramm: noch nichts entschieden, Plätze-Lagebild gilt weiter (12.12.2026, Karte A7E53D50, f-36cdba03)](#konzept-pipeline-als-ablaufdiagramm-noch-nichts-entschieden-plätze-lagebild-gilt-weiter-12122026-karte-a7e53d50-f-36cdba03)
@@ -1027,6 +1028,17 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
 - Grund: Bisher stand jeder main-Stand sofort als `edge`/`sha-…`, auch bei rotem CI oder kaputtem Start; `e2e.yml` meldete danach nur „Tag nicht deployen“. Kein zweiter Publish-Weg, derselbe Workflow wurde umgebaut.
 - Test: `scripts/test-image-smoke.sh` (roter Smoke = Exit 1, Reihenfolge Smoke → CI → Push, Tags im Workflow).
 
+## Drei Teststufen (26.12.2026, Karte DCDF05FC, Lino-Auftrag L-c7c1)
+
+- **Entscheidung:** `scripts/test_level.py` wählt aus den geänderten Dateien Doku, klein oder voll; der Job `test-scope (docs|small|full)` in `ci.yml` ist das eine Urteil. Label `full-tests` erzwingt voll, ein Lauf von Hand ist immer voll. Regel: `testumfang.md` im Orchestrator, Vorlage db-manager PR #23.
+  - **Doku:** nur Texte → Links und Zugangsdaten prüfen (`scripts/check_docs.py`).
+  - **Klein:** PWA (check, build, vitest, gleichnamige Browser-Spec in Chromium), Projektseite, einzelne Testdateien und wenige reine Rechen-Dateien im Backend (nur deren Testklassen).
+  - **Voll:** alles Übrige, auch Unbekanntes. Zusätzlich, wenn eine geänderte Zeile nach Löschen, Passkey, Token, Secret, Recht, Verschlüsselung oder Mail aussieht.
+- **Images:** `:edge` und `:latest` nur nach `test-scope (full)`, sonst nur `:sha-…`. Grund: Stack und `update.sh` folgen `edge`; ohne diese Sperre käme ein Stand mit kleinen Tests auf die Server. Release-Tags `v*` brauchen ebenfalls voll. Ergänzt E1CB7997.
+- **Browser-Testreihe (`e2e.yml`):** nach einem Push nur noch für volle Stände, sonst im Nachtlauf.
+- **Nachtlauf (`nightly.yml`, 01:23 UTC):** nur ohne grünen vollen Lauf des main-Stands; startet CI, Docker publish (setzt die Tags) und die Browser-Testreihe.
+- **Projektseite:** PR-Prüfung als Job `site` in `ci.yml` statt in `pages.yml`, damit das Sammel-Urteil sie enthält.
+
 ## Testdaten höchstens so lang wie die Spalte (15.12.2026, Karte C3F47D8E)
 
 - Entscheidung: Tests legen Texte nie länger an als die Spalte (Kartentitel 255 Zeichen). `ChatAssistantTests.testLinksAndPathsAreRemovedWholeFromTheProjectStatus` prüft die Länge jetzt selbst, damit ein zu langer Titel auch unter SQLite rot wird.
@@ -1750,6 +1762,11 @@ Die Fortschrittsstriche standen unten in „Details“ und am Handy hinter „We
 - Grund: Kartentext „Platzhalter ohne Springen“. Eine Zeile, die erscheint oder verschwindet, verschiebt alles darunter.
 - Grenze: Beim allerersten Besuch ohne jede Meldung eines Rechners wird die Kachel unten um den Hinweistext größer; vorher ist nicht bekannt, ob es eine Meldung gibt.
 
+## 26.12.2026: Kachel „Auslastung“, Nacharbeit nach Abnahme (Karte 673E095E, f-669502b9)
+
+- Scheitert der Abruf der Plätze, zeigt die Kachel die Fehlermeldung mit „Erneut versuchen“ statt „keine Angabe“. Die Lage-Fläche hat eine Mindesthöhe, damit die Kachel auch ohne Meldung eines Rechners nicht wächst (ersetzt die „Grenze“ vom 25.12.).
+- Offen (Frage ans Brain): Beim allerersten Laden rutscht die Kachel als Ganzes nach unten, weil die Platzhalter der Kacheln darüber niedriger sind als deren Inhalt. Angenommen: eigene Karte, hier gilt „in der Kachel springt nichts“.
+
 ## 23.12.2026: Kalender-Monat: Raster ab 1280 px, „heute“ im Blick (Karte 06072E95, f-51ea3e18)
 
 - Ab 1280 px Fensterbreite ist der Monat immer ein Raster; die Umschaltung auf Tageszeilen nach Spaltenbreite (unter 576 px) gilt nur darunter. Grund: Ein sichtbarer Rollbalken nahm dem Raster die 12 px Reserve.
@@ -1775,4 +1792,9 @@ Die Fortschrittsstriche standen unten in „Details“ und am Handy hinter „We
 - **Projektname am schmalen Handy etwas kleiner** statt umbrechen, damit „⋯“ daneben bleibt.
 - **Wer nur lesen darf, sieht im Projektkopf keine Zahl wartender Fragen.** Grund: Abnahme f-c71c2de7, das Board zeigt diese Frage nur, wenn man antworten darf.
 - **Ein Board ohne eine einzige Aufgabe zeigt „Erste Aufgabe anlegen“** in der ersten Spalte. Grund: die Eingabezeile erscheint sonst erst beim Überfahren und fehlt am Handy.
+
+## Neue Startseite auf GitHub Pages (26.12.2026, Karte F911E714)
+
+- **Entscheidung:** Die Startseite ist die von Lino am 26.12. freigegebene Seite (`docs-site/home.html`, Schriften und Bild unter `docs-site/assets/`). Die Doku-Seiten bleiben und bekommen dasselbe Aussehen (Geist, Grau, Orange, Punkte-Logo). `docs-site/check.mjs` prüft beides vor dem Veröffentlichen in Chromium, Firefox und WebKit.
+- **Offen:** Die Seite nennt AGPLv3 (Lino 23.12./25.12.), das Repository hat noch keine `LICENSE` (Karte FB3851BF). Englische Fassung und frisches Board-Bild folgen.
 

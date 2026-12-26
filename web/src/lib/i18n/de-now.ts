@@ -7,7 +7,6 @@ export const deNow = {
 	'now.loading': 'Wird geladen …',
 	'now.error': 'Der Stand konnte nicht geladen werden.',
 	'now.errorStale': 'Aktualisierung fehlgeschlagen, es wird der letzte bekannte Stand gezeigt.',
-	'now.retry': 'Erneut versuchen',
 	'now.empty': 'Gerade passiert nichts',
 	'now.emptyHint': 'Sobald ein Agent arbeitet oder etwas auf dich wartet, erscheint es hier.',
 	'now.quiet': 'Ruhig ({count} Projekte ohne Aktivität in den letzten 24 Std.)',

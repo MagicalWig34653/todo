@@ -981,7 +981,7 @@ export const de = {
 	'lage.setup': 'Dafür koppelst du unter Agenten deinen Rechner.',
 	'lage.setupName': 'Gib dem Gerät beim Koppeln den Namen „Wächter“, damit seine Meldungen hier erscheinen.',
 	'lage.setupLink': 'Zu den Agenten',
-	'lage.error': 'Lage: nicht abrufbar. Der Server kennt den Lage-Endpunkt womöglich noch nicht (Deploy fehlt).',
+	'lage.error': 'Die Meldung deines Rechners konnte nicht geladen werden.',
 	'cc.loading': 'Überblick wird geladen …',
 	'cc.empty': 'Noch nichts in Arbeit',
 	'cc.emptyHint': 'Sobald ein Agent eine Aufgabe übernimmt, eine Frage stellt oder ein Review anfordert, erscheint sie hier.',
