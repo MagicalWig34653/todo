@@ -7,7 +7,7 @@
 	import { whoFromAssignee } from '#lib/overviewFilter.js';
 	import { api, type Criteria, type Label, type Project, type SavedFilter, type SearchHit, type TaskStatus } from '#lib/api.js';
 	import { t, type MessageKey } from '#lib/i18n/index.js';
-	import { attempt } from '#lib/notice.svelte.js';
+	import { attempt, notice } from '#lib/notice.svelte.js';
 	import { STATUSES, collectAll } from '#lib/planning.js';
 	import { findByShortID, parseShortIdQuery, shortID, type IdHit } from '#lib/shortId.js';
 	import { workspace } from '#lib/workspace.svelte.js';
@@ -192,6 +192,7 @@
 		e.preventDefault();
 		activeFilter = null;
 		await attempt(() => run());
+		if (searchFailed) notice.clear();
 	}
 	async function applyFilter(f: SavedFilter) {
 		activeFilter = f;

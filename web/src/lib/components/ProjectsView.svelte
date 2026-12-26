@@ -60,6 +60,10 @@
 	});
 	/** null until the tasks are there. */
 	const progress = (projectID: string) => counts && (counts[projectID] ?? { done: 0, total: 0 });
+	// Said once, where the list would stand: the message on top goes.
+	$effect(() => {
+		if (workspace.projectsFailed && !workspace.projectsLoaded && notice.text) notice.clear();
+	});
 </script>
 
 <section class="mx-auto flex w-full max-w-3xl flex-col gap-4" data-testid="projects-view">

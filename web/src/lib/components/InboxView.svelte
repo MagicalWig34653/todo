@@ -20,6 +20,8 @@
 	async function load() {
 		failed = false;
 		failed = !(await attempt(() => workspace.ensureTasks()));
+		// Said once, where the list would stand: the message on top goes.
+		if (failed) notice.clear();
 	}
 	$effect(() => {
 		untrack(() => void load());

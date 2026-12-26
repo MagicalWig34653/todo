@@ -39,8 +39,9 @@ for (const { area, path, endpoint } of [
 		release();
 		const failed = page.getByTestId(`${area}-failed`);
 		await expect(failed).toBeVisible();
-		// Said once: the message on top already names the failure.
-		await expect(failed).not.toContainText('Konnte nicht geladen werden');
+		// Said once, where the list would stand.
+		await expect(failed).toContainText('Konnte nicht geladen werden.');
+		await expect(page.getByText('Konnte nicht geladen werden.').filter({ visible: true })).toHaveCount(1);
 		await shot(`${area}-failed`);
 		await page.unroute(endpoint);
 		await failed.getByRole('button', { name: 'Erneut versuchen' }).click();
