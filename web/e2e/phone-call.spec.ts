@@ -364,7 +364,7 @@ async function beginCall() {
 	const consent = page.getByTestId('phone-consent');
 	if (await consent.isVisible().catch(() => false)) await consent.getByRole('button', { name: 'Einverstanden' }).click();
 }
-const started = { id: '0f6c1f3e-0000-4000-8000-000000000001', route: 'openai', state: 'Z2', kubusNotice: false, streamPath: '/v1/voice/conversations/0f6c1f3e-0000-4000-8000-000000000001/stream' };
+const started = { id: '0f6c1f3e-0000-4000-8000-000000000001', route: 'openai', state: 'Z2', localOnlyNotice: false, streamPath: '/v1/voice/conversations/0f6c1f3e-0000-4000-8000-000000000001/stream' };
 async function cutServer(handler: Parameters<Page['routeWebSocket']>[1]) {
 	await page.unroute('**/v1/voice/conversations');
 	await page.route('**/v1/voice/conversations', (r) => r.fulfill({ status: 201, ...json, body: JSON.stringify(started) }));

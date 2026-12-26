@@ -18,6 +18,7 @@ import { deVoicePrivacy } from './de-voice-privacy.js';
 import { dePipeline } from './de-pipeline.js';
 import { deUsage } from './de-usage.js';
 import { dePipelineOverview } from './de-pipeline-overview.js';
+import { deMachines } from './de-machines.js';
 import { deSeats } from './de-seats.js';
 import { deDashboard } from './de-dashboard.js';
 import { deAssistant } from './de-assistant.js';
@@ -51,6 +52,7 @@ export const de = {
 	...deUsage,
 	...deSeats,
 	...dePipelineOverview,
+	...deMachines,
 	'app.name': 'Todolino',
 	'common.loading': 'Wird geladen …',
 	'common.save': 'Speichern',
@@ -1458,6 +1460,7 @@ export const de = {
 	'scope.runs:write': 'Agentenläufe auf deinen Macs starten und stoppen',
 	'scope.channels:read': 'Den Brain-Kanal (Sprach- und Textnachrichten) lesen',
 	'scope.channels:write': 'In den Brain-Kanal schreiben',
+	'scope.machines:write': 'Messwerte deiner Rechner melden',
 	'card.breadcrumb': 'Pfad der Karte',
 	'card.prev': 'Vorherige Karte',
 	'card.next': 'Nächste Karte',

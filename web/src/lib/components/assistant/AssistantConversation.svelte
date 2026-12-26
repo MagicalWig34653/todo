@@ -314,15 +314,18 @@
 						{/if}
 					</div>
 				{:else if notice?.kind === 'apiFailed'}
-					<div class="bg-warning-soft text-foreground flex flex-col gap-2 rounded-xl p-3 text-sm" role="alert" data-testid="assistant-api-failed">
-						<p class="font-bold">{notice.title}</p>
-						<div class="flex flex-wrap gap-2">
-							<Button size="sm" variant="outline" class="min-h-11 menu:min-h-8" disabled={busyID === m.id || blocked} data-testid="assistant-retry" onclick={() => act(m, 'retry')}>{t('assistantChat.retry')}</Button>
-							{#if route === 'api' && !notAtField}
-								<Button size="sm" variant="outline" class="min-h-11 menu:min-h-8" disabled={choosing} data-testid="assistant-to-runner" onclick={() => onroute('runner')}>{t('assistantChat.route.switchToRunner')}</Button>
-							{/if}
+					<!-- With a reason at the field, the older failure would only repeat it without a way out. -->
+					{#if !notAtField}
+						<div class="bg-warning-soft text-foreground flex flex-col gap-2 rounded-xl p-3 text-sm" role="alert" data-testid="assistant-api-failed">
+							<p class="font-bold">{notice.title}</p>
+							<div class="flex flex-wrap gap-2">
+								<Button size="sm" variant="outline" class="min-h-11 menu:min-h-8" disabled={busyID === m.id || blocked} data-testid="assistant-retry" onclick={() => act(m, 'retry')}>{t('assistantChat.retry')}</Button>
+								{#if route === 'api'}
+									<Button size="sm" variant="outline" class="min-h-11 menu:min-h-8" disabled={choosing} data-testid="assistant-to-runner" onclick={() => onroute('runner')}>{t('assistantChat.route.switchToRunner')}</Button>
+								{/if}
+							</div>
 						</div>
-					</div>
+					{/if}
 				{:else if notice?.kind === 'failed'}
 					<div class="bg-destructive/10 text-foreground flex flex-col gap-2 rounded-xl p-3 text-sm" role="alert" data-testid="assistant-failed">
 						<p>{notice.runner ? t('assistantChat.failed.runner') : t('assistantChat.failed.body')}</p>

@@ -14,6 +14,11 @@
 - Lokal gegen das veröffentlichte Backend-Image mit der PWA des Zweigs grün: `nav-denksekunde` 9/9, `speed`, `card-detail`, `lists-design`; vitest 2692/2692.
 - Offen: Lauf in Actions auf dem Zweig und auf `main` (Laufnummer an der Karte).
 
+## 26.12.2026: Rechner-Ansicht (Karte `4DB2D02B`, f-2c7639a8; Branch `brain/rechner-ansicht-4db2d02b-1226`; kein Deploy, kein TestFlight)
+
+- Seite „Rechner“ (`/machines`) ersetzt die Pipeline-Übersicht; neue Werkzeuge `report_machines`/`get_machines`, Scope `machines:write`, `report_seats` mit `machine`. Beschreibung und Inventar: `docs/MACHINES.md`.
+- Offen: sendendes Skript im Orchestrator (eigener Auftrag); bis dahin zeigt die Seite „unbekannt“.
+
 ## 25.12.2026: Zeitleiste lesen in der PWA (Karte `3FA84340`, f-280a3157, PR #354, Branch `brain/3fa84340-1225`; kein Deploy, kein TestFlight)
 
 - Neuer Bereich „Zeitleiste“ (`/timeline`): Desktop-Diagramm, Handy-Liste auf einer Zeitachse, Detail mit −/+ je Tag für Beginn und Fälligkeit; Daten aus Schritt 7, keine Backend-Änderung.
@@ -534,8 +539,8 @@ Hier stehen nur die jüngsten Einträge (neueste oben), Ziel: unter 600 Zeilen. 
 
 ## 20.12.2026: Abnahme-Nachbesserung „nur lokal“ (`1645237C`, f-83cf5c53)
 
-- **Sprechen:** Satz, Telefonhinweis, Zusammenfassung und Einwilligungstext sprechen von „Nur-lokal-Projekten“ statt „Kubus-Projekten“; gilt damit auch für selbst gewählte Projekte.
-- **Suche:** „lokal“, „nur lokal“ und „Kubus“ finden Verwaltung → OpenAI-Stimme.
+- **Sprechen:** Satz, Telefonhinweis, Zusammenfassung und Einwilligungstext sprechen von „Nur-lokal-Projekten“ statt „Kunde-A-Projekten“; gilt damit auch für selbst gewählte Projekte.
+- **Suche:** „lokal“, „nur lokal“ und das Sperrwort finden Verwaltung → OpenAI-Stimme.
 - **Tests:** zuerst rot (`RealtimeProxyTests` 6 Fehlschläge, `web/tests/settingsNav.test.ts` 4), E2E `voice-local-only` prüft Telefon und Suche. Kein Deploy.
 
 ## 20.12.2026: Projekte „nur lokal“ fürs Sprechen wählbar (`1645237C`, f-ca1eb4be)
@@ -571,9 +576,10 @@ Hier stehen nur die jüngsten Einträge (neueste oben), Ziel: unter 600 Zeilen. 
 - Geprüft: `render.mjs` ohne Befund (Kontrast ≥ 4,5:1, nichts abgeschnitten); Tafeln und PDF angesehen. Keine Produkttests nötig.
 - Offen: Linos Antworten; danach Bau in PWA und Apple-Apps.
 - 25.12. (f-194d7984): Umschalter API / Runner (`152C59C9`) gebaut: Server, Vertrag und PWA auf `brain/152c59c9-1225` (Prüfung durch CI), Apple-Teil auf `brain/152c59c9-assistant-route` im Apple-Repo (noch ungetestet, falls dort kein Commit liegt). Farben und Absender im Karten-Chat (`C7042994`) sind nicht Teil davon.
+- 26.12. (f-238dbf54): Server und PWA in `main` (#359, #387, #395, #404, #407), Browserlauf 9 von 9 (51962319403). Apple-Teil in PR #197 offen, wartet auf die Mac-CI. Nebenbefund, nicht behoben: Die Apple-App hat eine kleine englische Texttabelle; auf englisch eingestellten Geräten zeigen per `String(localized:)` geladene Texte ihren Schlüssel.
 - Für den Bau: Der Server muss je Nachricht den Absenderweg (API, Runner, Brain) und vorab den voraussichtlichen Antwortenden liefern; heute nennt `list_comments` bei Agenten `authorName` „Lino“. Dazu nötig: Agenten melden ihre Art (Brain oder Projekt-Agent), und der Karten-Chat braucht die Meldung, ob der Runner erreichbar ist.
-- 26.12. (f-238dbf54): PR #359 ist zusammengeführt. Rest des Mockups in Server und PWA: PR #387; Apple-App (Umschalter samt diesen Teilen): `todo-apple` PR #197. Browser-Beleg gegen den echten Server: `web/e2e/assistant-route.spec.ts` (6 Fälle, Bilder über `e2e.yml`, `specs=assistant-route:chromium`, Spec-Name ohne `.spec.ts`).
-- 26.12. (f-238dbf54): PR #387 ist zusammengeführt. PR #395 ergänzt die Browser-Fälle für leer, ladend, Ladefehler, API-Fehler, Verwaltung und 820 px (jetzt 8 Fälle) und behebt, dass nach einer fehlgeschlagenen Frage der Grund am Eingabefeld fehlte.
+- 26.12. (f-238dbf54): PR #359 ist zusammengeführt. Rest des Mockups in Server und PWA: PR #387; Apple-App (Umschalter samt diesen Teilen): `todo-apple` PR #197. Browser-Beleg gegen den echten Server: `web/e2e/assistant-route.spec.ts` (9 Fälle, Bilder über `e2e.yml`, `specs=assistant-route:chromium`, Spec-Name ohne `.spec.ts`).
+- 26.12. (f-238dbf54): PR #387 ist zusammengeführt. PR #395 ergänzt die Browser-Fälle für leer, ladend, Ladefehler, API-Fehler, Verwaltung und 820 px (jetzt 9 Fälle) und behebt, dass nach einer fehlgeschlagenen Frage der Grund am Eingabefeld fehlte.
 
 ## 18.12.2026: Datei-Kacheln einer Review am Handy knapper (Karte `5E6CA66C`, f-9e948ef1; nur PWA, kein Deploy, keine Apple-App)
 
@@ -709,7 +715,7 @@ Hier stehen nur die jüngsten Einträge (neueste oben), Ziel: unter 600 Zeilen. 
 
 ## 16.12.2026: Telefon, Anruf an das Gespräch gebunden (Karte `77FD6EFF`, f-4f9ecc77; nur Server, kein Deploy)
 
-- `POST /v1/voice/conversations` nimmt `callID` (`contracts/voice.yaml` 1.9.0, Migration `AddVoiceConversationCall`); die Stimme kennt den Anrufgrund, außer er nennt Kubus oder ein lokal-only-Projekt (`docs/entscheidungen.md`).
+- `POST /v1/voice/conversations` nimmt `callID` (`contracts/voice.yaml` 1.9.0, Migration `AddVoiceConversationCall`); die Stimme kennt den Anrufgrund, außer er nennt Kunde A oder ein lokal-only-Projekt (`docs/entscheidungen.md`).
 - Belege: `VoiceCallBindingTests` vorher 7 Fehlschläge, danach grün; `phone-entry` (neuer Fall mit OpenAI-Ersatz, nachts wegen der Ruhezeit übersprungen) und `phone-call` lokal grün.
 - Offen: Die Apps müssen die `callID` nach „Annehmen“ mitgeben (Teil der Gesamtkarte `18C85554`); die PWA tut es nicht.
 
@@ -816,7 +822,7 @@ Hier stehen nur die jüngsten Einträge (neueste oben), Ziel: unter 600 Zeilen. 
 - Befunde B1 bis B11 einzeln abgearbeitet (ADR 0053 Nachtrag 1): B1 Taps beim Speichern gehen nicht mehr verloren (Warteschlange, Anzeige folgt sofort); B2 Einstellungsliste lädt nach jeder Änderung neu; B3 alter Chat-Schalter hebt Stumm und „Nur was mich betrifft“ nicht auf, „Alles“ wird „Angepasst“ mit allem an; B4 Migration gibt Unterprojekten ohne Wahl ihre alten Werte als eigene Zeile; B5 nach Speicherfehler zeigt der Dialog den Stand des Servers; B6 doppelter Auswahlblock im Chat-Reiter entfernt; B7 Bilder mit „Hier prüfen“, „Angepasst“ auch am Handy, Chat-Reiter, Liste nach Änderung am Eltern, Speicherfehler; B8 Knopf „Eigene Wahl entfernen“; B9 Stumm-Chip mit `warning-ink` (Kontrast); B10 „Gespeichert.“ sichtbar; B11 ADR-Verweis 0053.
 - Tests: `ProjectNotifyTests` 13/13 (die zwei neuen zuerst rot: 9 Fehler auf dem alten Stand), E2E `project-notify` 8/8 (der Test zu B1 zuerst rot auf dem alten Picker) und `project-chat` 14/14, vitest 1452, svelte-check 0 Fehler.
 
-## 14.12.2026: Mitteilungen je Projekt einstellen (Karte `A2D9D40E`, f-f50f6e7e, Wunsch von Vaty)
+## 14.12.2026: Mitteilungen je Projekt einstellen (Karte `A2D9D40E`, f-f50f6e7e, Wunsch eines Teammitglieds)
 
 - Neu: je Konto und Projekt die Wahl **Alles · Nur was mich betrifft · Stumm · Angepasst** (Tabelle `project_notify_prefs`, `GET /v1/me/project-notifications`, `GET|PUT|DELETE /v1/projects/{id}/notifications`, Vertrag `contracts/project-notify.yaml`, ADR 0053). Unterprojekte erben von der nächsten Wahl nach oben und lassen sich einzeln ändern; ohne Wahl gilt wie bisher die Kontoeinstellung. „Für dich“ und die Karten bleiben bei Stumm vollständig.
 - Prüfung beim Einreihen (`PushTriggers.allowed`) und beim Senden (`PushDelivery`, auch für die iPhone-App), beide über `NotifyPolicy.allows`. E-Mail-Ereignismeldungen gibt es nicht, dort nichts geändert.
@@ -824,7 +830,7 @@ Hier stehen nur die jüngsten Einträge (neueste oben), Ziel: unter 600 Zeilen. 
 - PWA: Knopf „Mitteilungen: …“ im Projektkopf (Dialog), dieselbe Wahl im Chat-Reiter und in Einstellungen › Darstellung & Mitteilungen › „Mitteilungen je Projekt“ (Baum aller Projekte, Zeile klappt auf). Bilder (390/1280, hell/dunkel): `docs/screenshots/mitteilungen-projekt-a2d9d40e/`.
 - Entscheidung: „Alles“ und „Angepasst“ gehen vor dem Kontoschalter der Projektarten, sonst wäre „Nur was mich betrifft“ bei ausgeschalteten Kontozuweisungen wirkungslos; „Stumm“ stummt auch @-Erwähnungen und an die Person gerichtete Fragen. Tagesüberblick, Bestätigungen und Assistent bleiben auf Kontoebene.
 - Tests: `ProjectNotifyTests` 10/10 mit zwei Personen und einem Agenten über MCP (zuerst 12 Fehler, `docs/belege/mitteilungen-projekt-rot.md`), verwandte Suiten 393 grün, vitest 1452, svelte-check 0 Fehler, E2E `project-notify` 5/5 und `project-chat` 14/14.
-- Nicht möglich: die 7-Tage-Auswertung von Vatys Mitteilungen (kein Zugriff auf das Live-System, die Outbox wird nach 3 Tagen geleert). „Projekt ruhen lassen“ (`3C50337B`) und Deploy-Meldungen (`70A95700`, `6F74579B`) gibt es auf `main` noch nicht; sie müssen die Wahl beim Einbau beachten (ADR 0053).
+- Nicht möglich: die 7-Tage-Auswertung der Mitteilungen des Teammitglieds (kein Zugriff auf das Live-System, die Outbox wird nach 3 Tagen geleert). „Projekt ruhen lassen“ (`3C50337B`) und Deploy-Meldungen (`70A95700`, `6F74579B`) gibt es auf `main` noch nicht; sie müssen die Wahl beim Einbau beachten (ADR 0053).
 
 ## 14.12.2026: Deploy-Vorlage Env-Datei (Karte `7F49288E`, f-d3d4143b)
 
@@ -949,8 +955,8 @@ Hier stehen nur die jüngsten Einträge (neueste oben), Ziel: unter 600 Zeilen. 
 
 ## 12.12.2026: Konzept „Pipeline als Ablaufdiagramm“, Endfassung mit Prototyp (Karte `A7E53D50`, f-1232c185, vorher f-36cdba03)
 
-- Ziel (Lino 12.12.): „mehr und detaillierteren Überblick“ für Lino und Vaty; Richtung A (parallele Plätze) ist gewählt, dazu Bewegung und besondere Funktionen. **Nur Konzept und Prototyp, kein App-Code.**
-- Stand (Konzept-Branch `konzept/pipeline-ablaufdiagramm` bis `bc352b6c` für `main` übernommen, kein PR): `docs/konzepte/pipeline-ablaufdiagramm.md` auf Richtung A umgeschrieben; Prototyp `design/pipeline-ablaufdiagramm/prototyp/index.html` (eine Datei, offline, Sichten Lino/Vaty, drei Detailstufen, neun Bewegungen mit Vorführung, Zeitraffer, Karte verfolgen, hell/dunkel, 390 px, reduzierte Bewegung); PDF 6 Seiten; zwei GIFs; Bilder in `bilder/`.
+- Ziel (Lino 12.12.): „mehr und detaillierteren Überblick“ für Lino und ein Teammitglied; Richtung A (parallele Plätze) ist gewählt, dazu Bewegung und besondere Funktionen. **Nur Konzept und Prototyp, kein App-Code.**
+- Stand (Konzept-Branch `konzept/pipeline-ablaufdiagramm` bis `bc352b6c` für `main` übernommen, kein PR): `docs/konzepte/pipeline-ablaufdiagramm.md` auf Richtung A umgeschrieben; Prototyp `design/pipeline-ablaufdiagramm/prototyp/index.html` (eine Datei, offline, Sichten Lino/Teammitglied, drei Detailstufen, neun Bewegungen mit Vorführung, Zeitraffer, Karte verfolgen, hell/dunkel, 390 px, reduzierte Bewegung); PDF 6 Seiten; zwei GIFs; Bilder in `bilder/`.
 - Prüfung: `sparsam node design/pipeline-ablaufdiagramm/pruefung.mjs`, erster Lauf 237 grün / 2 rot, Endstand 265 grün / 0 rot (Chromium). Die Skizzen der ersten Fassung (Varianten B, C) stehen nur noch in Commit 121cb74f.
 - Abnahme f-36cdba03 („Needs changes“): alle zwölf Befunde behoben oder begründet, Tabelle Befund → Beleg in Kapitel 12 des Konzepts.
 - Entschieden bzw. angenommen: Aufbau A (Lino). Als Annahme eingebaut und änderbar: Plätze behält nur die Kapazität, Strecke endet bei „Im Einsatz“, eigene Seite unter „Für dich“, zuerst nur ansehen. Die Entscheidung „Plätze-Seite als Lagebild“ (4.12.) gilt bis zum Bau weiter.

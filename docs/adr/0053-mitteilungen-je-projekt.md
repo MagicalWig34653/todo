@@ -1,6 +1,6 @@
 # ADR 0053: Mitteilungen je Projekt
 
-Status: angenommen (Karte A2D9D40E, Wunsch von Vaty über Lino 14.12.2026). Vertrag: `contracts/project-notify.yaml`.
+Status: angenommen (Karte A2D9D40E, Wunsch eines Teammitglieds über Lino 14.12.2026). Vertrag: `contracts/project-notify.yaml`.
 
 ## Entscheidung
 
@@ -16,7 +16,7 @@ Status: angenommen (Karte A2D9D40E, Wunsch von Vaty über Lino 14.12.2026). Vert
 
 - Eine Wahl an einem Elternprojekt, das die Person nicht mehr sehen darf, wirkt beim Versand weiter, wird in der Liste aber nicht als geerbt gezeigt.
 - „Projekt ruhen lassen“ (3C50337B) und Deploy-Mitteilungen (70A95700, 6F74579B) gibt es auf `main` noch nicht; sie sollen später `NotifyPolicy` (Stumm) und einen neuen `NotifyKey` benutzen, keine zweite Einstellung.
-- 7-Tage-Auswertung für Vaty: nicht möglich (kein Zugriff auf das Live-System, der Outbox wird nach 3 Tagen geleert).
+- 7-Tage-Auswertung für das Teammitglied: nicht möglich (kein Zugriff auf das Live-System, der Outbox wird nach 3 Tagen geleert).
 
 ## Nachtrag 1 (Nachforderung der Abnahme f-f50f6e7e, 14.12.2026)
 

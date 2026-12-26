@@ -146,7 +146,7 @@ Begründung:
 
 **Anlass:** Bei der Abnahme scheiterte ein Upload an einem Hoster, der das Setzen der Änderungszeit (chtimes, SFTP `setstat`) verbietet
 (rclone: `SetModTime failed: permission denied`, danach entfernt rclone die Datei wieder). Die Meldung war „Kein Schreibrecht“, obwohl
-Schreiben ging. Vaty (Rolle „Bearbeiten“) konnte nichts freigeben, und interne Ziele blieben ohne Administrator gesperrt. Regel des
+Schreiben ging. Ein Teammitglied (Rolle „Bearbeiten“) konnte nichts freigeben, und interne Ziele blieben ohne Administrator gesperrt. Regel des
 Betreibers (2.12.): eine Sperre nur bei echtem Schaden; keine bestehende Funktion entfernen.
 
 **Entscheidungen:**

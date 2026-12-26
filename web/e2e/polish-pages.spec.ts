@@ -95,7 +95,7 @@ async function tour(mode: (typeof MODES)[number], prefix: string, entries: reado
 const PLAIN: [string, string][] = [
 	['home', '/'], ['for-you', '/for-you'], ['today', '/tasks'], ['upcoming', '/tasks/upcoming'], ['up-next', '/tasks/up-next'],
 	['inbox', '/tasks/inbox'], ['calendar', '/tasks/calendar'], ['trash', '/trash'], ['projects', '/projects'], ['now', '/now'],
-	['pipeline', '/pipeline'], ['costs', '/costs'], ['search', '/search'], ['brain', '/brain'], ['activity', '/activity'],
+	['machines', '/machines'], ['costs', '/costs'], ['search', '/search'], ['brain', '/brain'], ['activity', '/activity'],
 	['not-found', '/nothing-here']
 ];
 const SETTINGS = ['', '/account', '/sign-in', '/appearance', '/teams', '/agent-access', '/help', '/admin-accounts', '/admin-server', '/admin-delivery', '/admin-rules'];

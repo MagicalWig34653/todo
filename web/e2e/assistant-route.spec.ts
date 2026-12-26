@@ -1,3 +1,4 @@
+import { request as apiRequest } from '@playwright/test';
 import { expect, test, type Page } from './support/systemprotokolle';
 import { signedInPage } from './support/session';
 
@@ -65,6 +66,8 @@ test('the administrator allows the account and releases a project', async () => 
 	await page.getByTestId('assistant-save').click();
 	await expect(page.getByTestId('assistant-saved')).toBeVisible();
 	await picture('admin');
+	await box.scrollIntoViewIfNeeded();
+	await picture('admin-accounts');
 });
 
 test('the chosen way answers, is labelled and stays after a reload', async () => {
@@ -110,12 +113,45 @@ test('a question waiting for the Mac can be asked over the API, the stored choic
 	await expect(page.getByTestId('assistant-route')).toContainText('Runner');
 });
 
+test('the runner answers: working, then the answer names the runner', async ({ baseURL }) => {
+	const runner = await apiRequest.newContext({ baseURL });
+	const pair = await (await page.request.post('/v1/agents/devices', { ...json, data: { label: 'E2E-Mac' } })).json();
+	const { token } = await (await runner.post('/v1/runner/pair', { ...json, data: { code: pair.code } })).json();
+	const headers = { ...json.headers, Authorization: `Bearer ${token}` };
+	const beat = await runner.post('/v1/runner/voice/heartbeat', { headers, data: { capabilities: ['assistent'] } });
+	expect(beat.ok(), await beat.text()).toBeTruthy();
+	await openAssistant();
+	await page.getByTestId('chat-input').fill('Was ist mit dem Export?');
+	await page.getByTestId('chat-send').click();
+	let job: { id: string; generation: number } | undefined;
+	await expect.poll(async () => {
+		const res = await runner.post('/v1/runner/assistant/claim', { headers, data: {} });
+		if (res.status() === 200) job = await res.json();
+		return res.status();
+	}).toBe(200);
+	await expect(page.getByTestId('assistant-working')).toBeVisible();
+	await picture('writing');
+	const done = await runner.post(`/v1/runner/assistant/jobs/${job!.id}/result`, { headers, data: { generation: job!.generation, ok: true, text: 'Die PDF-Ansicht fehlt noch, sonst ist alles fertig.' } });
+	expect(done.ok(), await done.text()).toBeTruthy();
+	await expect(page.getByTestId('assistant-route-label').last()).toHaveText('Assistent · Runner', { timeout: 20_000 });
+	await picture('runner-answer');
+	await runner.dispose();
+});
+
 test('a failed API call says so and offers the runner', async () => {
 	await openAssistant();
+	// Saving the choice is slow here: a question sent right after the tap must still go the tapped way.
+	await page.route('**/v1/assistant/route', async (route) => {
+		await new Promise((resolve) => setTimeout(resolve, 2_000));
+		await route.continue();
+	});
+	const saved = page.waitForResponse('**/v1/assistant/route');
 	await choose('api');
 	await page.getByTestId('chat-input').fill('Ist etwas kaputt?');
 	await page.getByTestId('chat-send').click();
 	await expect(page.getByTestId('assistant-api-failed')).toBeVisible({ timeout: 30_000 });
+	await saved;
+	await page.unroute('**/v1/assistant/route');
 	await picture('api-failed');
 	await choose('runner');
 });
@@ -126,6 +162,8 @@ test('a project that is not released says so and leads to the release', async ()
 	await page.getByTestId('assistant-toggle').first().click();
 	await choose('api');
 	await expect(page.getByTestId('assistant-route-blocked')).toContainText('Nichts davon geht an die API.');
+	// The earlier failed call is not repeated above the reason.
+	await expect(page.getByTestId('assistant-api-failed')).toHaveCount(0);
 	await picture('not-released');
 	await page.getByTestId('assistant-api-settings').click();
 	await expect(page).toHaveURL(/admin-claude-api/);
