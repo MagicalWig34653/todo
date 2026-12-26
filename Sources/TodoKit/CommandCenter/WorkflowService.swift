@@ -488,7 +488,7 @@ struct WorkflowService: Sendable {
         let readable = try await readableTask(taskID, role: .edit)
         let kind = decision == "accept" ? "review.accepted" : "review.changes_requested"
         let variantID = rawVariantID?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty
-        // Runner-backed review: the job transition (owner capability, job state) is authoritative.
+        // Runner-backed review: the job transition (project role, named reviewer, job state) is authoritative.
         if let linked = try await TaskReview.query(on: db).filter(\.$taskID == taskID).filter(\.$state == "pending")
             .filter(\.$agentJobID != .null).first(), let jobID = linked.agentJobID {
             if let expectedReviewID, linked.id != expectedReviewID { throw Abort(.conflict, reason: "no_pending_review") }
@@ -1018,7 +1018,7 @@ enum WorkflowMirror {
     static func runnerAsked(_ question: AgentQuestion, runID: UUID, on db: any Database) async throws {
         let q = TaskQuestion()
         q.taskID = question.taskID; q.askedByType = .run; q.askedByID = runID; q.askedByLabel = "Runner"
-        q.prompt = question.prompt; q.options = question.options; q.blocking = true; q.state = "open"
+        q.prompt = SecretFilter.redactLong(question.prompt); q.options = question.options; q.blocking = true; q.state = "open"
         q.agentQuestionID = try question.requireID(); q.version = 1
         try await q.save(on: db)
     }
@@ -1068,7 +1068,7 @@ enum WorkflowMirror {
     static func runnerSubmitted(job: AgentJob, runID: UUID, summary: String, on db: any Database) async throws {
         let r = TaskReview()
         r.taskID = job.taskID; r.state = "pending"; r.requestedByType = .run; r.requestedByID = runID; r.requestedByLabel = "Runner"
-        r.summary = summary; r.agentJobID = try job.requireID(); r.version = 1
+        r.summary = SecretFilter.redactLong(summary); r.agentJobID = try job.requireID(); r.version = 1
         try await r.save(on: db)
     }
 

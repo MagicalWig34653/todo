@@ -35,8 +35,6 @@
 		countsIn?: string;
 		assigneeID?: string | null;
 		assigneeName?: string | null;
-		/** A question of a local runner job: it cannot be handed over. */
-		runner?: boolean;
 		/** `answered`: false after a refused answer (the card shows again, the notice says why). */
 		onanswered: (answered: boolean) => void | Promise<void>;
 		/** In a personal list the card leaves at once when it is handed to somebody else. */
@@ -44,7 +42,7 @@
 		/** Yellow ring "waits for you", where the card stands among other things (card detail). */
 		signal?: boolean;
 	}
-	let { createdAt, answeredAt, id, prompt, options, blocking = false, askedBy, context, size = 'sm', onopen, bare = false, projectID, countsIn, assigneeID, assigneeName, runner = false, onanswered, handoverLeaves = false, signal = false }: Props = $props();
+	let { createdAt, answeredAt, id, prompt, options, blocking = false, askedBy, context, size = 'sm', onopen, bare = false, projectID, countsIn, assigneeID, assigneeName, onanswered, handoverLeaves = false, signal = false }: Props = $props();
 
 	let text = $state('');
 	let busy = $state(false);
@@ -73,7 +71,7 @@
 {/snippet}
 
 {#snippet content()}
-	<Responsibility kind="question" {id} {projectID} {assigneeID} {assigneeName} {runner} leaveKey={handoverLeaves ? settleKey.question(id) : undefined} onchanged={() => onanswered(true)} />
+	<Responsibility kind="question" {id} {projectID} {assigneeID} {assigneeName} leaveKey={handoverLeaves ? settleKey.question(id) : undefined} onchanged={() => onanswered(true)} />
 	{#if options.length > 0}
 		<Choices {size} items={options.map((o, i) => ({ key: o, label: o, primary: i === 0 }))} onpick={(o) => send(o)} disabled={busy} label={t('cc.question.pick')} testid="question-option" />
 	{/if}

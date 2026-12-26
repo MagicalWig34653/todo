@@ -9,6 +9,7 @@ export function describeError(e: unknown): string {
 	if (e instanceof PasskeyError) return errorMessage(e.reason);
 	if (e instanceof ApiError) {
 		if (e.status === 0) return t('error.network');
+		if (e.sentence) return e.sentence;
 		if (e.reason === 'last_admin_required') return t('settings.admin.accounts.lastAdmin');
 		if (e.reason === 'invalid_token') return errorMessage(e.reason);
 		if (e.reason === 'cannot_lock_self' || e.reason === 'account_anonymized' || e.reason === 'account_disabled') return errorMessage(e.reason);

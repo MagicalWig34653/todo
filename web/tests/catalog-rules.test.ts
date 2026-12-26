@@ -99,6 +99,7 @@ const REBUILT = [
 	'lib/components/ProjectPage.svelte',
 	'lib/components/ProjectSections.svelte',
 	'lib/components/ProjectChat.svelte',
+	...files('lib/components/timeline/'),
 	...files('lib/components/chat/'),
 	...files('lib/components/assistant/')
 ];

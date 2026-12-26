@@ -8,6 +8,12 @@
 - Bilder und Abweichungsliste: `orchestrator/berichte/todolino-board-abnahme-c71c2de7/`. Die Vergleichsbilder mit den Daten des Entwurfs erzeugt `board-draft-pictures.spec.ts` von dort (nicht Teil von main, Lauf über `e2e.yml` von einem kurzlebigen Branch).
 - Offen: Linos Ja zu den Punkten „bewusst anders“; Server-Deploy.
 
+## 25.12.2026: Zeitleiste lesen in der PWA (Karte `3FA84340`, f-280a3157, PR #354, Branch `brain/3fa84340-1225`; kein Deploy, kein TestFlight)
+
+- Neuer Bereich „Zeitleiste“ (`/timeline`): Desktop-Diagramm, Handy-Liste auf einer Zeitachse, Detail mit −/+ je Tag für Beginn und Fälligkeit; Daten aus Schritt 7, keine Backend-Änderung.
+- Code: `web/src/lib/timeline.ts`, `web/src/lib/components/timeline/`; Tests: `web/tests/timeline.test.ts`, `web/e2e/timeline.spec.ts` (läuft in Actions, `e2e.yml` mit `web=branch`).
+- Offen (spätere Schritte): Ziehen, Verbinden, Tastatur, Rückgängig, Nachfolger mitschieben, gespeicherte Ansichten; Einzelheiten in `docs/ENTSCHEIDUNGEN.md`. Die SwiftUI-App bekommt die Zeitleiste nach der PWA.
+
 ## 24.12.2026: Profilbild statt Kürzel (Karte `B03E21B4`, f-8076294d; Branch `brain/profile-picture-b03e21b4`, kein Deploy)
 
 - Server, PWA und MCP (Handbuch 1.107.0); API-Vertrag für die iPhone-App in `docs/PROFILBILD-API.md`.
@@ -17,7 +23,13 @@
 ## 25.12.2026: Papierkorb für Karten (Karte `837D3736`, f-92e0f662; Branch `brain/card-trash-837d3736-1225`, kein Deploy)
 
 - Server, PWA-Seite „Papierkorb“, MCP `list_trash`/`restore_task` ([ADR 0054](adr/0054-papierkorb-fuer-karten.md)). Tests: `Tests/TodoKitTests/TrashTests.swift`, `web/tests/trash.test.ts`, `web/e2e/trash.spec.ts`.
-- Offen: Papierkorb in der Apple-App; die übrigen Sichtbarkeitsregeln der Karte.
+- Offen: Papierkorb in der Apple-App.
+
+## 25.12.2026: Mehr sehen ab „Lesen“ (Karte `837D3736`, f-28a92c53; Branch `brain/visibility-837d3736-1226`, kein Deploy)
+
+- Läufe, Pipeline, „Wer hat Zugriff“ ab „Lesen“; Rückfragen und Reviews aus Läufen nach Projektrolle; Deploy-Ziel für Verbindungen ([ADR 0055](adr/0055-sichtbarkeit-ab-lesen.md), Handbuch 1.110.0).
+- Tests: `VisibilityOpeningsTests`, `DeployTargetTests`, `web/e2e/visibility.spec.ts` (CI, mit Bildern).
+- Offen: Die Apple-App blendet das Übergeben von Fragen und Reviews aus Läufen noch aus und zeigt „Wer hat Zugriff“ nicht ab „Lesen“ (nicht geprüft, dort nichts geändert).
 
 ## 24.12.2026: Deploy-Vergleich nach Ordnern (Karte `95F4A4B2`, f-f0875139; Branch `brain/deploy-folders-95f4a4b2`, kein Deploy)
 
@@ -44,6 +56,14 @@
 - Nachbesserung nach der Abnahme (zweiter PR): In der Frage-Ansicht bleibt die beantwortete Frage an ihrem Platz unter dem Titel (Test lokal erst rot, 482 px Sprung); `card-detail-latency.spec.ts` sucht offene Fragen am neuen Ort.
 - Offene Frage unter dem Titel mit gelbem Rahmen, „Niedrig“ grau. Entscheidung in `ENTSCHEIDUNGEN.md`.
 - Prüfungen: `priorityTag.test.ts` erst rot, dann grün; Vitest 2524/2524; neues `e2e/card-question-first.spec.ts` (5/5), `card-detail`, `card-window-acceptance`, `for-you` grün (Lauf 51521966913). `card-question-first.test.ts` rot gegen den Quellstand von `main`; der Browser-Spec lief lokal nicht rot (Warteschlange).
+
+## 25.12.2026: Agenten starten als Projektrecht (Karte `4F2C1AE5`, f-5da07781; Branch `brain/agent-start-right-4f2c1ae5-1225`, kein Deploy)
+
+- Eigentümer legt unter „Teilen“ fest, wer Agenten starten darf: nur Eigentümer (Standard), ab Verwalten, ab Bearbeiten. REST `PUT /v1/projects/{id}/agent-start`, MCP `set_agent_start_right`.
+- Ohne Recht ist der Startknopf gesperrt und nennt, wer es ändern kann; REST und MCP lehnen mit demselben Satz ab.
+- Recht gilt nur für eigene Läufe. Neue Spalte `sharing_projects.agent_start` (leer = nur Eigentümer).
+- Tests: `AgentStartRightTests`, `web/tests/agentStart.test.ts`, `web/e2e/agent-start-right.spec.ts` (zwei Personen, MariaDB, eigener CI-Job mit Bildern).
+- Offen: Apple-Apps kennen die Einstellung noch nicht.
 
 ## 24.12.2026: Zugriffsgrenzen (Karte `DD631E39`, Branch `brain/f-d95cca2f-hardening`, PR 348)
 

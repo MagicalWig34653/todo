@@ -34,6 +34,16 @@ struct CreateSharingSchema: AsyncMigration {
     }
 }
 
+/// Card 4F2C1AE5: who may start agents, per project. NULL = the owner only, as before.
+struct AddAgentStartRule: AsyncMigration {
+    func prepare(on db: any Database) async throws {
+        try await db.schema(ProjectSharing.schema).field("agent_start", .string).update()
+    }
+    func revert(on db: any Database) async throws {
+        try await db.schema(ProjectSharing.schema).deleteField("agent_start").update()
+    }
+}
+
 private let sharingLockID = UUID(uuidString: "00000000-0000-0000-0000-000000000002")!
 
 /// Acquire before any reads in a write transaction. UPDATE also obtains SQLite's writer lock.

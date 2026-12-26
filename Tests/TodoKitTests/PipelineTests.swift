@@ -686,7 +686,7 @@ final class PipelineTests: XCTestCase {
     func testContractAndManualDescribeThePipeline() async throws {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
         let contract = (try? String(contentsOf: root.appendingPathComponent("contracts/pipeline.yaml"), encoding: .utf8)) ?? ""
-        XCTAssertTrue(contract.contains("version: 1.2.0"))
+        XCTAssertTrue(contract.contains("version: 1.3.0"))
         let app = try await Application.make(.testing)
         do { try routes(app) } catch { try? await app.asyncShutdown(); throw error }
         let registered = Set(app.routes.all.map { r in r.method.rawValue + " /" + r.path.map(\.description).joined(separator: "/") })

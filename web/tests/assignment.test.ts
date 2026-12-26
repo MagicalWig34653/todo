@@ -49,12 +49,10 @@ describe('who may decide or hand over', () => {
 		expect(mayHandOverReview({ reviewerID: 'a', meID: 'a', role: 'edit' })).toBe(true);
 		expect(mayHandOverReview({ reviewerID: 'a', meID: 'b', role: 'manage' })).toBe(true);
 		expect(mayHandOverReview({ reviewerID: 'a', meID: 'a', role: 'comment' })).toBe(false);
-		expect(mayHandOverReview({ reviewerID: null, meID: 'b', role: 'manage', runner: true })).toBe(false);
 	});
-	it('hands a question over with edit only, runner questions never', () => {
+	it('hands a question over with edit only, also those of agent runs', () => {
 		expect(mayHandOverQuestion('edit')).toBe(true);
 		expect(mayHandOverQuestion('comment')).toBe(false);
-		expect(mayHandOverQuestion('manage', true)).toBe(false);
 	});
 });
 
@@ -156,14 +154,14 @@ describe('responsibility of a feed entry', () => {
 	const question = { id: 'q', assigneeID: 'b', agentQuestionID: null } as unknown as Question;
 
 	it('uses the listed review or question', () => {
-		expect(needResponsibility(need({ kind: 'review', reviewID: 'r' }), undefined, review)).toEqual({ kind: 'review', id: 'r', assigneeID: 'a', assigneeName: 'Anna', runner: true });
-		expect(needResponsibility(need({ kind: 'question', questionID: 'q', assigneeName: 'Ben' }), question)).toEqual({ kind: 'question', id: 'q', assigneeID: 'b', assigneeName: 'Ben', runner: false });
+		expect(needResponsibility(need({ kind: 'review', reviewID: 'r' }), undefined, review)).toEqual({ kind: 'review', id: 'r', assigneeID: 'a', assigneeName: 'Anna' });
+		expect(needResponsibility(need({ kind: 'question', questionID: 'q', assigneeName: 'Ben' }), question)).toEqual({ kind: 'question', id: 'q', assigneeID: 'b', assigneeName: 'Ben' });
 	});
 	it('falls back to the feed when the capped list does not reach an old entry', () => {
 		const old = need({ kind: 'review', reviewID: 'old', concernsMe: false, assigneeID: 'a', assigneeName: 'Anna', actor: { type: 'Integration', id: 'i' } });
-		expect(needResponsibility(old)).toEqual({ kind: 'review', id: 'old', assigneeID: 'a', assigneeName: 'Anna', runner: false });
+		expect(needResponsibility(old)).toEqual({ kind: 'review', id: 'old', assigneeID: 'a', assigneeName: 'Anna' });
 		const run = need({ kind: 'question', questionID: 'rq', concernsMe: true, actor: { type: 'Run', id: 'r' } });
-		expect(needResponsibility(run)).toEqual({ kind: 'question', id: 'rq', assigneeID: undefined, assigneeName: undefined, runner: true });
+		expect(needResponsibility(run)).toEqual({ kind: 'question', id: 'rq', assigneeID: undefined, assigneeName: undefined });
 	});
 	it('knows nothing from the feed of an older server, and nothing about other kinds', () => {
 		expect(needResponsibility(need({ kind: 'review', reviewID: 'r' }))).toBeNull();
