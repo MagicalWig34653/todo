@@ -131,11 +131,14 @@ check("FTPS compare statuses", r.get("ok") is True and all(statuses_ftps.get(k) 
 
 agent = oauth_token("projects:read tasks:read")
 agent_texts = []
+writer = oauth_token("projects:read projects:write")
 err, text, r = tool(agent, "list_deploy_targets", {"projectID": project}); agent_texts.append(text)
 # Like its person (ADR 0055): host, port, path and user, never the password or key. healthCheckCount is a number only.
 check("agent sees the target without credentials", not err and sorted(r["targets"][0]) == ["basePath", "healthCheckCount", "host", "hostKeyConfirmed", "id", "name", "port", "protocol", "stage", "username"], text)
 for tid, label in ((sid, "SFTP"), (fid, "FTPS")):
     err, text, r = tool(agent, "test_deploy_target", {"targetID": tid}); agent_texts.append(text)
+    check(f"agent without a write scope cannot test {label}", err and "insufficient_scope" in text, text)
+    err, text, r = tool(writer, "test_deploy_target", {"targetID": tid}); agent_texts.append(text)
     check(f"agent connection test {label}", not err and r["ok"] is True, text)
     err, text, r = tool(agent, "compare_deploy_target", {"targetID": tid, "files": manifest}); agent_texts.append(text)
     check(f"agent compare {label}", not err and r["ok"] is True and all(statuses(r).get(k) == v for k, v in expected.items()), text)

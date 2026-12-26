@@ -1,11 +1,13 @@
 openapi: 3.1.0
 info:
   title: Todolino OAuth und MCP
-  version: 1.50.0
+  version: 1.51.0
   description: >-
     OAuth-Zustimmung als Browserseite und JSON-API.
     MCP Streamable HTTP mit Initialize-Profil bis 2025-11-25; keine vollständige
     Konformität mit 2026-07-28. Reale Clientkompatibilität separat prüfen.
+    1.51.0 (Karte D091535A, Handbuch 1.111.0, contracts/deploy.yaml 1.28.0): test_deploy_target verlangt projects:write (vorher
+    projects:read), weil der Verbindungstest eine Probedatei schreibt.
     1.50.0 (Karte 837D3736, ADR 0055, Handbuch 1.110.0): neu list_project_connections (sharing:read). list_project_grants, list_agent_jobs und
     get_progress ab Rolle read des Projekts; list_deploy_targets nennt host, port, basePath und username, nie Passwort oder Schlüssel.
     1.49.0 (Karte 4F2C1AE5, additiv, Handbuch 1.109.0): set_agent_start_right (sharing:write) legt fest, wer Agenten starten darf;
@@ -482,7 +484,7 @@ x-mcp-tools:
   list_calls: {scope: 'tasks:read', notes: 'Siehe contracts/calls.yaml. Argumente status?, limit?; Ergebnis {items: [Call]}, neueste zuerst. REST GET /v1/calls.'}
   report_session_event: {scope: 'tasks:write', required: [taskID, kind, text], notes: 'Siehe docs/MCP-PARITAET.md, Live-Ansicht. Arten tool, note, question, progress; Text bis 280 Zeichen; Idempotenz über clientUUID.'}
   list_deploy_targets: {scope: 'projects:read', required: [projectID], notes: 'Siehe contracts/deploy.yaml. Ergebnis {targets: [DeployTargetSummary]}: id, name, stage, protocol, hostKeyConfirmed; nie Host oder Zugangsdaten.'}
-  test_deploy_target: {scope: 'projects:read', required: [targetID], notes: 'Siehe contracts/deploy.yaml. Bearbeiten-Rechte am Projekt. Ergebnis {ok, code?, files?}; ändert nichts am Server.'}
+  test_deploy_target: {scope: 'projects:write', required: [targetID], notes: 'Siehe contracts/deploy.yaml. Bearbeiten-Rechte am Projekt. Ergebnis {ok, code?, files?}; schreibt eine kleine Probedatei und entfernt sie wieder.'}
   compare_deploy_target: {scope: 'projects:read', required: [targetID, files], notes: 'Siehe contracts/deploy.yaml. files = Repo-Manifest [{path, size, sha256}]; Ergebnis DeployCompareResult (same, new, changed, serverOnly, unverified). Nur lesen.'}
   pull_server_changes: {scope: 'projects:read', required: [targetID, files], notes: 'Siehe contracts/deploy.yaml. files = Repo-Manifest [{path, size, sha256, eol?}], optional paths, maxBytes (Vorgabe 262144), eol. Ergebnis DeployPullResult; Geheimnisse und Ausschlüsse nur als findings. Branch und Commit legt der Agent selbst an. Nur lesen.'}
   open_server_changes_pr: {scope: 'projects:write', required: [targetID, files, baseCommit], notes: 'Siehe contracts/deploy.yaml. Argumente und Antwort wie POST /v1/deploy-targets/{targetID}/pull-request (DeployPublishResult). Nur neue Branches server/*, nie main; Schlüssel und Token der GitHub-App nie in der Antwort.'}

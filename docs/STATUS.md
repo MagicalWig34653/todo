@@ -59,6 +59,12 @@
 - Offene Frage unter dem Titel mit gelbem Rahmen, „Niedrig“ grau. Entscheidung in `ENTSCHEIDUNGEN.md`.
 - Prüfungen: `priorityTag.test.ts` erst rot, dann grün; Vitest 2524/2524; neues `e2e/card-question-first.spec.ts` (5/5), `card-detail`, `card-window-acceptance`, `for-you` grün (Lauf 51521966913). `card-question-first.test.ts` rot gegen den Quellstand von `main`; der Browser-Spec lief lokal nicht rot (Warteschlange).
 
+## 25.12.2026: Deploy-Nacharbeiten (Karte `D091535A`, f-d39b52e5; Branch `brain/deploy-followups-d091535a-1225`, kein Deploy, kein TestFlight)
+
+- Lesende sehen im Deploy-Reiter den gesperrten Knopf „Deploy starten“ mit Begründung und wem das Projekt gehört (gleiche Regel wie 5FB995A1; bei Konflikt mit PR #362 den gesperrten Knopf behalten, den Satz von dort übernehmen).
+- `test_deploy_target` verlangt `projects:write`. Die wirkungslose Einstellung „Interne Deploy-Ziele“ ist entfernt. Verträge: `deploy.yaml` 1.28.0, `oauth-mcp.yaml` 1.51.0, Handbuch 1.111.0.
+- Kein TestFlight: keine Änderung an der Apple-App. Nächster Schritt: CI des Pull Requests, dann Merge.
+
 ## 25.12.2026: Agenten starten als Projektrecht (Karte `4F2C1AE5`, f-5da07781; Branch `brain/agent-start-right-4f2c1ae5-1225`, kein Deploy)
 
 - Eigentümer legt unter „Teilen“ fest, wer Agenten starten darf: nur Eigentümer (Standard), ab Verwalten, ab Bearbeiten. REST `PUT /v1/projects/{id}/agent-start`, MCP `set_agent_start_right`.

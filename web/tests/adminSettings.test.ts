@@ -60,12 +60,12 @@ describe('server settings navigation', () => {
 		const sections = admin.flatMap((p) => p.sections);
 		for (const id of Object.keys(SERVER_CATEGORY_BY_ENTRY)) expect(admin.find((p) => p.sections.some((s) => s.id === id))?.adminOnly, id).toBe(true);
 		expect(new Set(Object.values(SERVER_CATEGORY_BY_ENTRY)).size).toBe(Object.keys(SERVER_CATEGORY_BY_ENTRY).length);
-		// The allow list of internal deploy targets lives in the category "security": it needs its own page.
+		// Outbound target protection for mail and S3 lives in the category "security"; the removed deploy release list is gone from the search too.
 		expect(SERVER_CATEGORY_BY_ENTRY['verwaltung-sicherheit']).toBe('security');
 		expect(slugOfEntry('verwaltung-sicherheit')).toBe('admin-security');
 		const entry = sections.find((e) => e.id === 'verwaltung-sicherheit');
-		expect(entry?.keywords).toContain('deploy');
-		expect(de['settings.verwaltung-sicherheit']).toBe('Sicherheit & interne Ziele');
+		expect(entry?.keywords).not.toMatch(/deploy|erlaubnisliste/);
+		expect(de['settings.verwaltung-sicherheit']).toBe('Sicherheit');
 		expect(sections.find((e) => e.id === 'verwaltung-server')).toBeDefined();
 	});
 	it('offers tests for mail, push and storage only', () => {
