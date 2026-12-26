@@ -11,7 +11,7 @@ Stand in [STATUS](STATUS.md), Entscheidungen in [ENTSCHEIDUNGEN](ENTSCHEIDUNGEN.
 
 ## Checkpoint 25.12.2026 – Deploy-Nacharbeiten (`D091535A`, f-d39b52e5)
 
-- Umgesetzt auf `brain/deploy-followups-d091535a-1225` (Details in `docs/STATUS.md`). Offen: CI grün, Merge; kein Deploy.
+- Umgesetzt auf `brain/deploy-followups-d091535a-1225` (Details in `docs/STATUS.md`). Zusammengeführt am 26.12. (PR 361, `1bb29e8a`); offen nur der Server-Deploy (Lino).
 
 ## Checkpoint 25.12.2026 – Agenten starten als Projektrecht (`4F2C1AE5`, f-5da07781)
 
@@ -116,7 +116,6 @@ Beim Aufteilen von `STATUS.md` (Karte 94D54719) aus den Einträgen bis 08.12. ge
 
 ### Server und PWA
 - `settings rotate-key` verschlüsselt Deploy- und Webhook-Geheimnisse nicht neu (`KONFIGURATION.md`, am Code bestätigt).
-- `security.deployPrivateTargets` wird noch angenommen, wirkt aber nicht: entfernen oder als Sperrliste neu bauen (am Code bestätigt).
 - „Jetzt“, Warteliste: Tooltip zeigt die rohe ISO-Zeit (`NowWaitingList.svelte`, am Code bestätigt).
 - Unterprojekte in Verbindungen (`BBD9F607`, ADR 0056): geschrieben, Swift-Teil noch nicht übersetzt oder getestet, nicht gepusht; nächste Schritte in `docs/STATUS.md` (25.12.2026); der Haken fehlt noch in der Apple-App. PR 348 prüft, ob eine Auswahl wachsen kann: `SelectionRule.canGrow` nutzen, der Haken zählt dazu.
 - `scripts/swarm-smoke.sh` läuft nirgends; kein Lauf auf Test-Swarm, `PINNED_NODE` ungedeckt.
@@ -610,7 +609,7 @@ Kartenkommentar E21246DA bei Lino beantragt, gelöscht ist nichts. Geprüft: Ren
 ## Checkpoint 03.12.2026: Deploy-Sperren und chtimes (`E3A96243`, f-6b118920)
 
 - Stand: umgesetzt, auf Variante A zusammengeführt, gepusht (`00c7fa7`), CI und E2E grün (siehe STATUS 03.12.), ADR 0039 Nachtrag, `deploy.yaml` 1.13.0, Handbuch 1.67.0. Kein Deploy.
-- Nächster Schritt: Lino entscheidet über die Sperren-Liste auf der Karte (u. a. wirkungslose Einstellung `security.deployPrivateTargets`); Server-Deploy bei Lino.
+- Nächster Schritt: Lino entscheidet über die Sperren-Liste auf der Karte (die wirkungslose Einstellung `security.deployPrivateTargets` ist seit `D091535A` entfernt); Server-Deploy bei Lino.
 
 ## Checkpoint 02.12.2026 – Deploy-Reiter, zweite Nachforderung
 
