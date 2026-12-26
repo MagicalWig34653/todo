@@ -145,10 +145,12 @@ test('a failed API call says so and offers the runner', async () => {
 		await new Promise((resolve) => setTimeout(resolve, 2_000));
 		await route.continue();
 	});
+	const saved = page.waitForResponse('**/v1/assistant/route');
 	await choose('api');
 	await page.getByTestId('chat-input').fill('Ist etwas kaputt?');
 	await page.getByTestId('chat-send').click();
 	await expect(page.getByTestId('assistant-api-failed')).toBeVisible({ timeout: 30_000 });
+	await saved;
 	await page.unroute('**/v1/assistant/route');
 	await picture('api-failed');
 	await choose('runner');
