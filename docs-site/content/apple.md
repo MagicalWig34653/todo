@@ -9,7 +9,7 @@ Echte Aufnahmen aus dem Simulator (Demo-Daten): siehe [Screenshots](screenshots.
 ## Bundle-IDs und Domain
 
 - iOS: `de.linolaske.todo`, macOS: `de.linolaske.todo.mac`, watchOS: `de.linolaske.todo.watch`.
-- Passkeys: RP-ID und Associated Domain `webcredentials:todo.linolaske.de`.
+- Passkeys: RP-ID und Associated Domain `webcredentials:todo.example.com`.
 - Das Backend liefert `/.well-known/apple-app-site-association` aus der Konfiguration `AASA_APP_IDS` (siehe [Betrieb](betrieb.html)). Ist die Variable leer, antwortet der Endpunkt mit 404.
 
 ## TestFlight-Vorbereitung

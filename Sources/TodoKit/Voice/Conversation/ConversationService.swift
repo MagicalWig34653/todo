@@ -41,7 +41,10 @@ struct ConversationDTO: Content {
     var agenda: AgendaCounts?
     /// WebSocket of the OpenAI route on this server.
     var streamPath: String?
-    /// Fixed hint for persons with Kubus projects on the OpenAI route (scene 02, proposal).
+    /// Fixed hint for persons with local-only projects on the OpenAI route (scene 02, proposal).
+    let localOnlyNotice: Bool
+    var localOnlyNoticeText: String?
+    /// Deprecated aliases: installed Apple apps still read the old names.
     let kubusNotice: Bool
     var kubusNoticeText: String?
 }
@@ -225,6 +228,7 @@ enum ConversationService {
                                usage: try await usage(user, config: config, db: db),
                                agenda: try await AgendaService.counts(c, db: db),
                                streamPath: c.conversationState.isEnded ? nil : "/v1/voice/conversations/\(id)/stream",
+                               localOnlyNotice: notice, localOnlyNoticeText: notice ? "Über OpenAI bitte keine Patientendaten nennen." : nil,
                                kubusNotice: notice, kubusNoticeText: notice ? "Über OpenAI bitte keine Patientendaten nennen." : nil)
     }
 
