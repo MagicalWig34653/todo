@@ -25,12 +25,10 @@
 - Haken „mit Unterprojekten“ auf der Zustimmungsseite, unter „Verbundene Apps“ und in `set_connection_projects`; spätere Unterprojekte gehören dazu, abgewählte nie (ADR 0056, Handbuch 1.112.0, Migration `AddSelectionSubtrees`).
 - Ein Satz vor „Erlauben“ sagt, was gilt. „Alle meine“ zählt verwaltete Teamprojekte mit; Server-Verwaltung wird nur Server-Admins angeboten.
 - Nicht freigegebenes Projekt: Assistenten bekommen `project_not_released` statt `not_found`, wenn die Person es lesen kann.
-- **Der Swift-Teil ist noch nie übersetzt oder getestet** (25.12., kein Bau-Platz am Mac). Belegt sind nur die PWA-Tests (`web/tests/connectionSubprojects.test.ts`, volle vitest-Suite, `npm run check`).
-- Geschrieben, aber nicht gelaufen: `ConnectionSubprojectsTests`, angepasste Erwartungen in rund 25 Testdateien (`project_not_released` statt `not_found`), Migration auf MariaDB, `web/e2e/connection-subprojects.spec.ts` (Bilder Rechner und Handy, hell und dunkel).
-- Nächste Schritte, vor dem ersten Push:
-  1. Rot: `ConnectionSubprojectsTests` gegen `Sources` von `176acf5f`, `swift test --filter ConnectionSubprojectsTests`.
-  2. Grün: aktueller Stand mit `--filter 'ConnectionSubprojects|OAuth|Connection|ProjectGroup|Mandate|MCP'`, danach die übrigen geänderten Testdateien (`git diff --name-only 176acf5f -- Tests`).
-  3. MariaDB, Playwright und Bilder; danach Push, PR und CI.
+- Rot belegt (26.12., Tests aus `98de2038a` gegen `Sources` von `8e17b6548`, `swift test --filter ConnectionSubprojectsTests`): u. a. `testNewSubprojectIsReachedWithoutAnyFurtherStep` und `testDeselectedSubprojectNeverComesBack` scheitern; `testForeignProjectsStayInvisible` ist schon dort grün, es sichert eine bestehende Grenze.
+- Grün (26.12., `a4aae46f9`): 509 Tests, 10 übersprungen, 0 Fehler (alle geänderten Testdateien und alles zu OAuth, Verbindungen, Gruppen, Vollmacht und MCP).
+- MariaDB und Browser (`scripts/connection-subprojects-e2e.sh`): Migration und 7 von 7 Abläufen grün; Bilder für Handy, Tablet und Rechner, hell und dunkel. In der CI: Job „Connections with sub-projects“.
+- Der erste Lauf fand zwei Fehler: Die Migration legte zwei Spalten in einem Befehl an (SQLite kann das nicht), und das Handbuch meldete die alte Version. Die Sicherheitsprüfung fand einen dritten: Beim Löschen eines Kontos rutschte ein Unterprojekt aus einem abgewählten Zweig in die Verbindung (`testAccountDeletionKeepsADeselectedBranchOut`).
 - Offen: Deploy bei Lino; die Apple-App zeigt den Haken noch nicht, behält ihn beim Speichern aber.
 
 ## 25.12.2026: Papierkorb für Karten (Karte `837D3736`, f-92e0f662; Branch `brain/card-trash-837d3736-1225`, kein Deploy)

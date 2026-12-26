@@ -42,7 +42,7 @@ async function openConsent(name: string, scope = 'projects:read tasks:read tasks
 		code_challenge: createHash('sha256').update(verifier).digest('base64url'), code_challenge_method: 'S256'
 	});
 	await page.goto(`/oauth/authorize?${query}`);
-	await expect(page.locator('#summary')).toHaveText('Noch kein Projekt gewählt.');
+	await expect(page.locator('#summary')).toHaveText(scope.includes('projects:write') ? 'Darf nur in Projekten arbeiten, die diese Verbindung selbst anlegt.' : 'Noch kein Projekt gewählt.');
 	return async () => {
 		let code: string | null = null;
 		await page.route(`${CALLBACK}**`, async (route) => {
@@ -61,16 +61,22 @@ async function openConsent(name: string, scope = 'projects:read tasks:read tasks
 /** Computer, tablet and phone, light and dark; nothing may stick out sideways. */
 async function shots(name: string, panel?: Locator) {
 	for (const [size, width, height] of [['rechner', 1280, 900], ['tablet', 820, 1180], ['handy', 390, 844]] as const) {
-		await page.setViewportSize({ width, height });
 		for (const scheme of ['light', 'dark'] as const) {
+			await page.setViewportSize({ width, height });
 			await page.emulateMedia({ colorScheme: scheme });
 			const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 			expect(over, `${name} ${size} ${scheme}`).toBeLessThanOrEqual(0);
 			if (!SHOTS) continue;
 			mkdirSync(SHOTS, { recursive: true });
 			const options = { path: `${SHOTS}/${name}-${size}-${scheme}.png`, animations: 'disabled' as const };
+			// As high as the content: bars fixed to the lower edge would otherwise cover the middle of the picture.
+			await page.setViewportSize({ width, height: panel ? 3000 : await page.evaluate(() => document.documentElement.scrollHeight) });
+			await page.evaluate(() => {
+				for (const list of document.querySelectorAll('.plist')) list.scrollTop = 0;
+				return new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+			});
 			if (panel) await panel.screenshot(options);
-			else await page.screenshot({ ...options, fullPage: true });
+			else await page.screenshot(options);
 		}
 	}
 	await page.emulateMedia({ colorScheme: 'light' });
@@ -192,13 +198,13 @@ test('"Verbundene Apps": loading and failing states', async () => {
 	await page.route('**/oauth/grants', async (route) => { if (fail) return route.fulfill({ status: 500, body: '' }); await held; await route.continue(); });
 	await page.goto('/settings/connections');
 	await expect(page.getByTestId('oauth-loading')).toBeVisible();
-	await shots('verbundene-apps-laden');
+	await shots('verbundene-apps-laden', page.getByTestId('bm-list'));
 	release();
 	await expect(page.getByTestId('oauth-grant').first()).toBeVisible();
-	await shots('verbundene-apps');
+	await shots('verbundene-apps', page.getByTestId('bm-list'));
 	fail = true;
 	await page.reload();
 	await expect(page.getByTestId('oauth-load-error')).toBeVisible();
-	await shots('verbundene-apps-fehler');
+	await shots('verbundene-apps-fehler', page.getByTestId('bm-list'));
 	await page.unroute('**/oauth/grants');
 });
