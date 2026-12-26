@@ -317,7 +317,7 @@
 					<div class="bg-warning-soft text-foreground flex flex-col gap-2 rounded-xl p-3 text-sm" role="alert" data-testid="assistant-api-failed">
 						<p class="font-bold">{notice.title}</p>
 						<div class="flex flex-wrap gap-2">
-							<Button size="sm" variant="outline" class="min-h-11 menu:min-h-8" disabled={busyID === m.id || blocked} data-testid="assistant-retry" onclick={() => act(m, 'retry')}>{t('assistantChat.retry')}</Button>
+							{#if !notAtField}<Button size="sm" variant="outline" class="min-h-11 menu:min-h-8" disabled={busyID === m.id || blocked} data-testid="assistant-retry" onclick={() => act(m, 'retry')}>{t('assistantChat.retry')}</Button>{/if}
 							{#if route === 'api' && !notAtField}
 								<Button size="sm" variant="outline" class="min-h-11 menu:min-h-8" disabled={choosing} data-testid="assistant-to-runner" onclick={() => onroute('runner')}>{t('assistantChat.route.switchToRunner')}</Button>
 							{/if}
