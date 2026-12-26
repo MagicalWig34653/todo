@@ -9,6 +9,8 @@ struct EffectiveVisibility: Content {
     let canDelete: Bool
     let canManageTeam: Bool
     let canStartAgent: Bool
+    /// Who may start agents here; `canStartAgent` is the answer for `userID`.
+    let agentStart: AgentStartRule
     let inherits: Bool
 }
 
@@ -45,9 +47,10 @@ struct SharingAccess {
             if policy?.inherits == false { break }
             current = try await p.parentID.asyncFlatMap { try await Project.find($0, on: db) }
         }
+        let rule = own?.agentStart ?? .owner
         return EffectiveVisibility(projectID: pid, userID: uid, role: role, canTransferOwnership: owner,
             canDelete: owner, canManageTeam: ownerType == "team" && admins.contains(ownerID),
-            canStartAgent: false, inherits: own?.inherits ?? true)
+            canStartAgent: rule.allows(role: role, owner: owner), agentStart: rule, inherits: own?.inherits ?? true)
     }
 
     func require(_ project: Project, role: ProjectRole = .read) async throws -> EffectiveVisibility {
@@ -105,9 +108,10 @@ struct SharingSnapshot {
             if sharing[id]?.inherits == false { break }
             current = p.parentID.flatMap { projects[$0] }
         }
+        let rule = own?.agentStart ?? .owner
         return EffectiveVisibility(projectID: pid, userID: uid, role: role, canTransferOwnership: owner,
             canDelete: owner, canManageTeam: ownerType == "team" && admins.contains(ownerID),
-            canStartAgent: false, inherits: own?.inherits ?? true)
+            canStartAgent: rule.allows(role: role, owner: owner), agentStart: rule, inherits: own?.inherits ?? true)
     }
 }
 

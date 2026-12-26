@@ -11,7 +11,6 @@ import { workspace } from '#lib/workspace.svelte.js';
 
 const project = (role: Role, isOwner = false) => ({ id: 'p', name: 'Website', role, isOwner, ownerType: 'person', ownerName: 'Lino' }) as Project;
 const need = (have: string, needed: string) => `Dafür brauchst du ${needed}. Du hast ${have}. Lino verwaltet das Projekt.`;
-const RUNNER = 'Hier läuft danach ein Agent weiter. Darüber entscheidet in diesem Projekt nur Lino.';
 const question = () => render(QuestionAnswer, { props: { id: 'q', prompt: 'Welche Farbe?', options: ['Rot'], projectID: 'p', onanswered: () => {} } }).body;
 const review = () => render(ReviewActions, { props: { taskID: 't', projectID: 'p', ondecided: () => {} } }).body;
 const disabled = (html: string, testid: string) =>
@@ -31,12 +30,6 @@ describe('who may answer and decide', () => {
 		expect(decideLock(project('manage'), named)).toBeNull();
 		expect(decideLock(project('edit'), { ...named, meID: 'a' })).toBeNull();
 	});
-	it('what continues an agent run is the owner’s alone', () => {
-		for (const kind of ['question', 'review'] as const) {
-			expect(decideLock(project('manage'), { kind, runner: true })).toBe(RUNNER);
-			expect(decideLock(project('manage', true), { kind, runner: true })).toBeNull();
-		}
-	});
 	it('says nothing about a project it does not know', () => {
 		expect(decideLock(undefined, { kind: 'review' })).toBeNull();
 	});
@@ -46,9 +39,10 @@ describe('the lock stands where the click would be', () => {
 	beforeEach(() => {
 		workspace.projects = [project('read')];
 	});
-	it('question: options disabled, no own-answer field, sentence below', () => {
+	it('question: choices as text, no buttons or field, sentence below', () => {
 		const html = question();
-		expect(disabled(html, 'question-option')).toBe(true);
+		expect(html).not.toContain('data-testid="question-option"');
+		expect(html).toContain('data-testid="question-choices"');
 		expect(html).toContain(need('Lesen', 'Kommentieren'));
 		expect(html).not.toContain('data-testid="question-answer"');
 	});
@@ -61,8 +55,8 @@ describe('the lock stands where the click would be', () => {
 	it('with the right role both are usable and carry no lock', () => {
 		workspace.projects = [project('edit')];
 		expect(disabled(question(), 'question-option')).toBe(false);
-		expect(question()).not.toContain('data-testid="question-lock"');
-		expect(review()).not.toContain('data-testid="review-lock"');
+		expect(question()).not.toContain('data-testid="question-locked"');
+		expect(review()).not.toContain('data-testid="review-locked"');
 	});
 	it('the start page widget says the same', () => {
 		const base = { projectID: 'p', projectName: 'Website', taskID: 't', taskTitle: 'Programm', title: 'Welche Farbe?', options: ['Rot'] };

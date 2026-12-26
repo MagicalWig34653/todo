@@ -320,7 +320,9 @@
 	/** Width of the head; the widest label ("Überblick") with its padding sets the width of every segment (10 px for the well). */
 	let headWidth = $state(0);
 	const SEGMENT_WIDTH = 92;
-	const room = $derived(ui.wide && headWidth ? Math.max(3, Math.floor((headWidth - 10) / SEGMENT_WIDTH)) : Infinity);
+	/** Larger browser text needs wider segments; the views that do not fit move into the menu. */
+	const textScale = $derived(headWidth ? parseFloat(getComputedStyle(document.documentElement).fontSize) / 16 : 1);
+	const room = $derived(ui.wide && headWidth ? Math.max(3, Math.floor((headWidth - 10) / (SEGMENT_WIDTH * textScale))) : Infinity);
 	const switchViews = $derived(fitViews(everyday, shownView, room));
 	const menuViews = $derived((['graph', ...(management ? ['overview'] : []), 'chat', 'deploy'] as (keyof typeof VIEW_ICON)[]).filter((v) => !switchViews.includes(v)));
 	function chooseView(next: View) {

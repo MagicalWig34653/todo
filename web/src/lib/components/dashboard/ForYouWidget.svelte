@@ -43,14 +43,14 @@
 				<p class="line-clamp-3 text-sm font-semibold [overflow-wrap:anywhere]">{item.kind === 'question' ? item.title : item.taskTitle}</p>
 				{#if item.kind === 'question' && item.questionID}
 					{@const id = item.questionID}
-					{@const lock = decideLock(workspace.projects.find((p) => p.id === item.projectID), { kind: 'question', runner: item.actor?.type === 'Run' })}
+					{@const lock = decideLock(workspace.projects.find((p) => p.id === item.projectID), { kind: 'question' })}
 					{#if item.options.length > 0 && item.options.length <= 3}
 						<Choices size="sm" items={item.options.map((o, i) => ({ key: o, label: o, primary: i === 0 }))} onpick={(o) => answer(id, o)} disabled={busy || !!lock} label={t('cc.question.pick')} testid="dash-for-you-option" />
 					{/if}
 					{#if lock}<LockNote testid="widget-question-lock" sentence={lock} />{/if}
 					<Button variant="ghost" size="sm" class="self-start" onclick={() => cardDetail.open({ type: 'question', id })}>{t('dash.forYou.open')}</Button>
 				{:else}
-					{@const lock = decideLock(workspace.projects.find((p) => p.id === item.projectID), { kind: 'review', runner: item.actor?.type === 'Run' })}
+					{@const lock = decideLock(workspace.projects.find((p) => p.id === item.projectID), { kind: 'review' })}
 					{#if lock}<LockNote testid="widget-review-lock" sentence={lock} />{/if}
 					<Button variant="outline" size="sm" class="self-start" onclick={() => cardDetail.open({ type: 'review', id: item.taskID })}>{t('dash.forYou.review')}</Button>
 				{/if}

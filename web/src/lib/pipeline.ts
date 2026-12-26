@@ -190,7 +190,7 @@ export function decisionProblem(decision: PlanDecision, comment: string): Decisi
 }
 
 /** Structural check instead of `instanceof ApiError`: api.ts imports the types of this module. */
-const httpError = (e: unknown): { status?: number; reason?: string } => (e && typeof e === 'object' ? (e as { status?: number; reason?: string }) : {});
+const httpError = (e: unknown): { status?: number; reason?: string; sentence?: string } => (e && typeof e === 'object' ? (e as { status?: number; reason?: string; sentence?: string }) : {});
 
 export function decisionErrorKey(e: unknown): MessageKey {
 	const { status, reason } = httpError(e);
@@ -246,11 +246,11 @@ export interface PipelineApi {
 	retryPipelineStep: (taskID: string, step: PipelineStepName, input: RetryInput) => Promise<TaskPipeline>;
 }
 export interface PipelineFeedback {
-	/** The server's sentence of a refusal; shown instead of `key`. */
-	sentence?: string;
 	tone: 'success' | 'info' | 'error';
 	key: MessageKey;
 	params?: Record<string, string | number>;
+	/** The refusal in the words of the server; shown instead of `key`. */
+	sentence?: string;
 	/** A message of the section "Ausführung": shown there, and gone when the execution moves on. */
 	scope?: 'execution';
 }
@@ -461,11 +461,11 @@ export function createPipelineController(view: PipelineView, api: PipelineApi & 
 			return 'done';
 		} catch (e) {
 			if (my !== card) return 'ignored';
-			const { status, reason } = httpError(e);
+			const { status, reason, sentence } = httpError(e);
 			if (EXECUTION_OUTDATED.includes(reason ?? '')) await read(false);
 			if (status === 404) await Promise.all([read(false), loadBindings(projectOfBindings, projectOfBindings !== null)]);
 			if (my !== card) return 'ignored';
-			view.feedback = { tone: 'error', key: executionErrorKey(e), sentence: refusal(e), scope: 'execution' };
+			view.feedback = { tone: 'error', key: executionErrorKey(e), scope: 'execution', ...(sentence ? { sentence } : {}) };
 			return 'failed';
 		} finally {
 			if (my === card) view.acting = null;

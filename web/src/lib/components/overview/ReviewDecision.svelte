@@ -36,8 +36,6 @@
 		projectID?: string | null;
 		reviewerID?: string | null;
 		assigneeName?: string | null;
-		/** A review of a local runner job: it cannot be handed over. */
-		runner?: boolean;
 		ondecided: () => void | Promise<void>;
 		/** In a personal list the card leaves at once when it is handed to somebody else. */
 		handoverLeaves?: boolean;
@@ -46,7 +44,7 @@
 		/** Whether the note field holds text (false again when this entry goes away): the bulk bar locks with it. */
 		onnotetext?: (hasText: boolean) => void;
 	}
-	let { createdAt, decidedAt, taskID, summary, requestedBy, context, brainRecommended = false, markdown = false, onopen, variants: rawVariants, attachmentIDs, reviewID, projectID, reviewerID, assigneeName, runner = false, ondecided, onnotetext, handoverLeaves = false, hatched = false }: Props = $props();
+	let { createdAt, decidedAt, taskID, summary, requestedBy, context, brainRecommended = false, markdown = false, onopen, variants: rawVariants, attachmentIDs, reviewID, projectID, reviewerID, assigneeName, ondecided, onnotetext, handoverLeaves = false, hatched = false }: Props = $props();
 
 	const variants = $derived(variantsOf({ variants: rawVariants }));
 </script>
@@ -68,9 +66,9 @@
 		<ReviewFiles {taskID} ids={attachmentIDs} />
 	{/if}
 	{#if reviewID}
-		<Responsibility kind="review" id={reviewID} {projectID} assigneeID={reviewerID} {assigneeName} {runner} leaveKey={handoverLeaves ? settleKey.review(taskID) : undefined} onchanged={ondecided} />
+		<Responsibility kind="review" id={reviewID} {projectID} assigneeID={reviewerID} {assigneeName} leaveKey={handoverLeaves ? settleKey.review(taskID) : undefined} onchanged={ondecided} />
 	{/if}
-	<ReviewActions {projectID} {taskID} variants={rawVariants} {reviewerID} reviewerName={assigneeName} {runner} {ondecided} {onnotetext} />
+	<ReviewActions {projectID} {taskID} variants={rawVariants} {reviewerID} reviewerName={assigneeName} {ondecided} {onnotetext} />
 	{#if onopen}
 		<div class="-mx-3 -mb-3 flex border-t px-2 py-1">
 			<Button variant="ghost" size="sm" class="text-ui-accent-ink ml-auto max-sm:w-full max-sm:justify-between" data-testid="card-open" onclick={onopen}>{t('cc.card.open')}<ChevronRight class="size-4" aria-hidden="true" /></Button>

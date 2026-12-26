@@ -61,7 +61,7 @@
 	/** Reviews somebody else decides (named, ADR 0043) are listed but never part of the selection. */
 	const decidable = (r: Review) => {
 		const project = workspace.projects.find((p) => p.id === r.projectID);
-		return !decideLock(project, { kind: 'review', runner: !!r.agentJobID, reviewerID: r.reviewerID, meID: auth.user?.id });
+		return !decideLock(project, { kind: 'review', reviewerID: r.reviewerID, meID: auth.user?.id });
 	};
 	const listedIDs = $derived(selectableReviews(listed.filter(decidable)).map((r) => r.id));
 	const othersListed = $derived(!listed.every(decidable));
@@ -251,7 +251,6 @@
 						projectID={r.projectID}
 						reviewerID={r.reviewerID}
 						assigneeName={r.assigneeName}
-						runner={!!r.agentJobID}
 						context={t('cc.question.in', { task: r.taskTitle ?? '', project: r.projectName ?? '' })}
 						onopen={() => onopen(r.taskID, r.taskTitle ?? '')}
 						ondecided={onrefresh}

@@ -39,8 +39,6 @@
 		countsIn?: string;
 		assigneeID?: string | null;
 		assigneeName?: string | null;
-		/** A question of a local runner job: it cannot be handed over. */
-		runner?: boolean;
 		/** `answered`: false after a refused answer (the card shows again, the notice says why). */
 		onanswered: (answered: boolean) => void | Promise<void>;
 		/** In a personal list the card leaves at once when it is handed to somebody else. */
@@ -48,10 +46,10 @@
 		/** Yellow ring "waits for you", where the card stands among other things (card detail). */
 		signal?: boolean;
 	}
-	let { createdAt, answeredAt, id, prompt, options, blocking = false, askedBy, context, size = 'sm', onopen, bare = false, projectID, countsIn, assigneeID, assigneeName, runner = false, onanswered, handoverLeaves = false, signal = false }: Props = $props();
+	let { createdAt, answeredAt, id, prompt, options, blocking = false, askedBy, context, size = 'sm', onopen, bare = false, projectID, countsIn, assigneeID, assigneeName, onanswered, handoverLeaves = false, signal = false }: Props = $props();
 
-	/** Why this account cannot answer: the options stay readable but disabled, the sentence stands below them. */
-	const lock = $derived(decideLock(workspace.projects.find((p) => p.id === (projectID ?? countsIn)), { kind: 'question', runner, meID: auth.user?.id }));
+	/** Why this account cannot answer ("Kommentieren" is needed): the choices are then text and the sentence stands below. */
+	const lock = $derived(decideLock(workspace.projects.find((p) => p.id === (projectID ?? countsIn)), { kind: 'question', meID: auth.user?.id }));
 
 	let text = $state('');
 	let busy = $state(false);
@@ -80,13 +78,16 @@
 {/snippet}
 
 {#snippet content()}
-	<Responsibility kind="question" {id} {projectID} {assigneeID} {assigneeName} {runner} leaveKey={handoverLeaves ? settleKey.question(id) : undefined} onchanged={() => onanswered(true)} />
-	{#if options.length > 0}
-		<Choices {size} items={options.map((o, i) => ({ key: o, label: o, primary: i === 0 }))} onpick={(o) => send(o)} disabled={busy || !!lock} label={t('cc.question.pick')} testid="question-option" />
-	{/if}
+	<Responsibility kind="question" {id} {projectID} {assigneeID} {assigneeName} leaveKey={handoverLeaves ? settleKey.question(id) : undefined} onchanged={() => onanswered(true)} />
 	{#if lock}
-		<LockNote testid="question-lock" sentence={lock} />
+		{#if options.length > 0}
+			<ul class="flex list-disc flex-col gap-1 pl-5 [overflow-wrap:anywhere]" aria-label={t('cc.question.choices')} data-testid="question-choices">{#each options as o, i (i)}<li>{o}</li>{/each}</ul>
+		{/if}
+		<LockNote testid="question-locked" sentence={lock} />
 	{:else}
+		{#if options.length > 0}
+			<Choices {size} items={options.map((o, i) => ({ key: o, label: o, primary: i === 0 }))} onpick={(o) => send(o)} disabled={busy} label={t('cc.question.pick')} testid="question-option" />
+		{/if}
 		<form
 			class="flex"
 			onsubmit={(e) => {

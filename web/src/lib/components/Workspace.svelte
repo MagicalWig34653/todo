@@ -41,6 +41,7 @@
 	/** `?plan=` of `/project/<id>/deploy` (card 6F74579B). */
 	let routeDeployPlan = $state<Route['deployPlan']>();
 	let routeArea = $state<string | undefined>(initialRoute.area);
+	let routeTimeline = $state<string | undefined>(initialRoute.timeline);
 	let projectVisit = $state(0);
 	let selectedID = $state<string | null>(initialRoute.view === 'project' ? (initialRoute.projectID ?? null) : null);
 	let searchInitial = $state<{ labelID?: string; filterID?: string }>({});
@@ -68,6 +69,7 @@
 		routeThread = r.thread;
 		routeDeployPlan = r.deployPlan;
 		routeArea = r.area;
+		routeTimeline = r.timeline;
 		cardDetail.apply(r.card, r.cardInvalid, r.cardTab);
 		overviewFilters.fromRoute(r);
 		if (r.view === 'search') {
@@ -85,6 +87,7 @@
 		card: cardDetail.ref ?? undefined,
 		cardTab: cardDetail.ref ? cardDetail.tab : undefined,
 		area: view === 'account' ? routeArea : undefined,
+		timeline: view === 'timeline' ? routeTimeline : undefined,
 		labelID: view === 'search' ? searchInitial.labelID : undefined,
 		filterID: view === 'search' ? searchInitial.filterID : undefined
 	});
@@ -146,7 +149,7 @@
 			}), PRELOAD_PAUSE_MS);
 		}).then(() => idle(() => {
 			for (const load of [() => import('./SettingsView.svelte'), () => import('./TeamsView.svelte'), () => import('./AgentsView.svelte'),
-				() => import('./ActivityView.svelte'), () => import('./SearchView.svelte'), () => import('./CalendarView.svelte'), () => import('./SharingPanel.svelte')]) void load().catch(() => undefined);
+				() => import('./ActivityView.svelte'), () => import('./SearchView.svelte'), () => import('./CalendarView.svelte'), () => import('./timeline/TimelineView.svelte'), () => import('./SharingPanel.svelte')]) void load().catch(() => undefined);
 		}));
 		// Central live refresh (long-poll with hints, 5 s polling as fallback): sidebar counters, lists and the badge.
 		const unsubscribe = liveRefresh.subscribe(() => workspace.refreshLive());
@@ -204,6 +207,10 @@
 	function openTeam(teamID: string) {
 		workspace.focusTeamID = teamID;
 		openAccountArea('teams');
+	}
+	function timelineRoute(query: string) {
+		routeTimeline = query || undefined;
+		syncUrl(true);
 	}
 	function accountArea(area: string | undefined) {
 		routeArea = area;
@@ -283,7 +290,7 @@
 			{:else}
 				<!-- Its own box per layout: kept across them it would move with the new padding and count as a jump. -->
 				{#key taskLists}
-				<div class={['mx-auto', taskLists ? 'max-w-none' : view === 'home' ? 'max-w-[1460px]' : view === 'pipeline' ? 'max-w-[1460px]' : view === 'costs' ? 'max-w-5xl' : 'max-w-4xl']}>
+				<div class={['mx-auto', taskLists ? 'max-w-none' : view === 'home' || view === 'timeline' ? 'max-w-[1460px]' : view === 'pipeline' ? 'max-w-[1460px]' : view === 'costs' ? 'max-w-5xl' : 'max-w-4xl']}>
 					{#if view === 'forYou'}
 						<ForYouView onview={go} onchat={openChat} />
 					{:else if view === 'today' || view === 'upcoming' || view === 'upNext' || view === 'inbox' || view === 'calendar'}
@@ -296,6 +303,8 @@
 						<DashboardView onproject={openProject} />
 					{:else if view === 'now'}
 						{#await import('./NowView.svelte')}{@render viewSkeleton()}{:then m}<m.default />{/await}
+					{:else if view === 'timeline'}
+						{#await import('./timeline/TimelineView.svelte')}{@render viewSkeleton()}{:then m}<m.default query={routeTimeline} onquery={timelineRoute} ontasks={() => go(AREA_START.tasks)} />{/await}
 					{:else if view === 'pipeline'}
 						{#await import('./pipeline/PipelineOverview.svelte')}{@render viewSkeleton()}{:then m}<m.default />{/await}
 					{:else if view === 'costs'}

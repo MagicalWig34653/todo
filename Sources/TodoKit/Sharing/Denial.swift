@@ -46,6 +46,7 @@ struct Denial: AbortError {
     static let notAPermissionMatter: Set<String> = ["invalid_token", "account_disabled", "origin_not_allowed"]
 
     static func sentence(for error: any AbortError) -> String? {
+        if let explained = error as? ExplainedRefusal { return explained.sentence }
         guard error.status == .forbidden else { return nil }
         if let denial = error as? Denial { return denial.sentence }
         if notAPermissionMatter.contains(error.reason) { return nil }
@@ -92,10 +93,6 @@ struct Denial: AbortError {
 
     static func ownerOnlyDeletion(_ project: Project, on db: any Database) async throws -> Denial {
         Denial(sentence: "Löschen und übertragen kann nur \(try await manager(of: project, on: db)) (Eigentümer).")
-    }
-
-    static func ownerOnlyAgentStart(_ project: Project, on db: any Database) async throws -> Denial {
-        Denial(sentence: "Agenten startet in diesem Projekt nur \(try await manager(of: project, on: db)).")
     }
 
     static func teamAdminOnly(_ team: Team, on db: any Database) async throws -> Denial {

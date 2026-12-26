@@ -44,6 +44,6 @@
 			<p class="text-muted-foreground text-[13px]">{t('appearance.transparency.hint')}</p>
 		</div>
 
-		<div><Button variant="ghost" size="sm" onclick={() => theme.resetAll()} data-testid="appearance-reset">{t('appearance.reset')}</Button></div>
+		<div><Button variant="ghost" size="sm" class="h-auto min-h-8 max-w-full whitespace-normal" onclick={() => theme.resetAll()} data-testid="appearance-reset">{t('appearance.reset')}</Button></div>
 	</div>
 </Panel>

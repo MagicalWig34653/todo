@@ -346,7 +346,7 @@
 	{@const record = item.kind === 'review' ? reviews.find((r) => r.id === item.reviewID) : undefined}
 	<Card role="article" hatched={hasSomethingToSee(record)} class="flex flex-col gap-3" data-testid="needs-card" data-kind={item.kind}>
 		<Button variant="ghost" class="-m-1 h-auto w-[calc(100%+0.5rem)] min-w-0 flex-col items-start justify-start gap-0.5 p-1 text-left font-normal whitespace-normal [overflow-wrap:anywhere]" aria-labelledby="need-t-{item.id}" aria-describedby="need-r-{item.id} need-d-{item.id}" onclick={() => cardDetail.open(cardOfNeed(item), orderedCards, cardTabOfNeed(item))}>
-			<span class="flex w-full min-w-0 items-center gap-2">
+			<span class="flex w-full min-w-0 flex-wrap items-center gap-2">
 				<Status state={needState(item.kind)} class="py-0.5">{t(needKindKey(item.kind))}</Status>
 				<span class="text-muted-foreground min-w-0 truncate text-xs" data-tabular><Timestamp value={item.createdAt} label={item.kind === 'question' ? 'time.asked' : item.kind === 'review' ? 'time.requested' : 'time.created'} /></span>
 			</span>
@@ -358,15 +358,15 @@
 			</span>
 		</Button>
 		{#if who}
-			<Responsibility kind={who.kind} id={who.id} projectID={item.projectID} assigneeID={who.assigneeID} assigneeName={who.assigneeName} runner={who.runner} onchanged={changed} />
+			<Responsibility kind={who.kind} id={who.id} projectID={item.projectID} assigneeID={who.assigneeID} assigneeName={who.assigneeName} onchanged={changed} />
 		{/if}
 		{#if item.kind === 'review' && item.taskID}
 			<!-- The same controls as under "Nur an mich": one word and one way for one decision. -->
-			<ReviewActions taskID={item.taskID} projectID={item.projectID} variants={record?.variants} reviewerID={who?.assigneeID} reviewerName={who?.assigneeName} runner={who?.runner} ondecided={changed} />
+			<ReviewActions taskID={item.taskID} projectID={item.projectID} variants={record?.variants} reviewerID={who?.assigneeID} reviewerName={who?.assigneeName} ondecided={changed} />
 		{:else if item.actions.length > 0}
 			{@const free = item.actions.length === 1 && item.actions[0].requiresInput && item.actions[0].inputField === 'answer'}
-			{#if item.kind === 'question' && item.questionID && (item.options.length > 0 || decideLock(workspace.projects.find((p) => p.id === item.projectID), { kind: 'question', runner: who?.runner }))}
-				<QuestionAnswer bare id={item.questionID} countsIn={item.projectID} runner={who?.runner} prompt={item.title} options={item.options} onanswered={(ok) => answered(item, ok)} />
+			{#if item.kind === 'question' && item.questionID && (item.options.length > 0 || decideLock(workspace.projects.find((p) => p.id === item.projectID), { kind: 'question', }))}
+				<QuestionAnswer bare id={item.questionID} countsIn={item.projectID} prompt={item.title} options={item.options} onanswered={(ok) => answered(item, ok)} />
 			{:else if free}
 				<form class="flex gap-2" onsubmit={(e) => { e.preventDefault(); void run(item, item.actions[0]); }}>
 					<Input class="min-w-0 flex-1" placeholder={t('forYou.answerPlaceholder')} aria-label={t('forYou.answerPlaceholder')} bind:value={texts[item.id]} />
@@ -459,12 +459,12 @@
 						{/if}
 						{#each mine.questions as q (q.id)}
 							<SettleSlot keys={[settleKey.question(q.id)]}><div class="min-w-0" data-testid="for-me-card" data-kind="question">
-								<QuestionAnswer createdAt={q.createdAt} id={q.id} prompt={q.prompt} options={q.options} blocking={q.blocking} askedBy={q.askedByLabel ?? q.askedByName} context={contextOf(q)} projectID={q.projectID} assigneeID={q.assigneeID} assigneeName={q.assigneeName} runner={!!q.agentQuestionID} handoverLeaves onopen={() => cardDetail.open({ type: 'question', id: q.id }, orderedCards)} onanswered={changed} />
+								<QuestionAnswer createdAt={q.createdAt} id={q.id} prompt={q.prompt} options={q.options} blocking={q.blocking} askedBy={q.askedByLabel ?? q.askedByName} context={contextOf(q)} projectID={q.projectID} assigneeID={q.assigneeID} assigneeName={q.assigneeName} handoverLeaves onopen={() => cardDetail.open({ type: 'question', id: q.id }, orderedCards)} onanswered={changed} />
 							</div></SettleSlot>
 						{/each}
 						{#each mine.reviews as r (r.id)}
 							<SettleSlot keys={[settleKey.review(r.taskID)]}><div class="min-w-0" data-testid="for-me-card" data-kind="review">
-								<ReviewDecision createdAt={r.createdAt} taskID={r.taskID} summary={r.summary} requestedBy={r.requestedByLabel} brainRecommended={r.brainRecommended} variants={r.variants} attachmentIDs={r.attachmentIDs} reviewID={r.id} projectID={r.projectID} reviewerID={r.reviewerID} assigneeName={r.assigneeName} runner={!!r.agentJobID} hatched={hasSomethingToSee(r)} handoverLeaves context={contextOf(r)} onopen={() => cardDetail.open({ type: 'review', id: r.taskID }, orderedCards)} ondecided={changed} />
+								<ReviewDecision createdAt={r.createdAt} taskID={r.taskID} summary={r.summary} requestedBy={r.requestedByLabel} brainRecommended={r.brainRecommended} variants={r.variants} attachmentIDs={r.attachmentIDs} reviewID={r.id} projectID={r.projectID} reviewerID={r.reviewerID} assigneeName={r.assigneeName} hatched={hasSomethingToSee(r)} handoverLeaves context={contextOf(r)} onopen={() => cardDetail.open({ type: 'review', id: r.taskID }, orderedCards)} ondecided={changed} />
 							</div></SettleSlot>
 						{/each}
 						{#each myPlans as item (item.id)}

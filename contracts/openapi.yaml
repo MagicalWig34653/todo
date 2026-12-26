@@ -1014,6 +1014,13 @@ components:
         isOwner:
           type: boolean
           description: True if the viewer owns the project (directly or as administrator of the owning team).
+        agentStart:
+          type: string
+          enum: [owner, manage, edit]
+          description: Who may start agents in this project (contracts/sharing.yaml); set on list and detail responses.
+        canStartAgent:
+          type: boolean
+          description: True if the viewer may start agents in this project.
         ownerType:
           type: string
           enum: [person, team]

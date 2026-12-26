@@ -25,8 +25,6 @@
 		/** The person stored on the question or review (`reviewerID` of a review). */
 		assigneeID?: string | null;
 		assigneeName?: string | null;
-		/** Belongs to a local runner job: cannot be handed over. */
-		runner?: boolean;
 		onchanged?: () => void | Promise<void>;
 		/**
 		 * Settle key of the card in a personal list ("Für mich"): handed to another person, the card leaves at once like an
@@ -34,7 +32,7 @@
 		 */
 		leaveKey?: string;
 	}
-	let { kind, id, projectID, assigneeID: stored, assigneeName: storedName, runner = false, onchanged, leaveKey }: Props = $props();
+	let { kind, id, projectID, assigneeID: stored, assigneeName: storedName, onchanged, leaveKey }: Props = $props();
 
 	/**
 	 * The person just chosen, shown until the list delivers it: a reload that started before the handover would otherwise
@@ -53,10 +51,10 @@
 	const role = $derived(project ? roleOf(project) : 'read');
 	const others = $derived(kind === 'review' && !mayDecideReview(assigneeID, auth.user?.id, role));
 	const allowed = $derived(
-		directory.supported && !!project && (kind === 'question' ? mayHandOverQuestion(role, runner) : mayHandOverReview({ reviewerID: assigneeID, meID: auth.user?.id, role, runner }))
+		directory.supported && !!project && (kind === 'question' ? mayHandOverQuestion(role) : mayHandOverReview({ reviewerID: assigneeID, meID: auth.user?.id, role }))
 	);
 	/** Too low a role to hand anything over: said here, also when nobody is responsible yet (B5). */
-	const barred = $derived(!runner && directory.supported && !!project && !can(role, 'addTask'));
+	const barred = $derived(directory.supported && !!project && !can(role, 'addTask'));
 	const people = $derived(candidatesFor(directory.people(projectID), kind).filter((p) => p.userID !== assigneeID));
 	const name = $derived(assigneeID ? directory.label(projectID, assigneeID, assigneeName) : null);
 

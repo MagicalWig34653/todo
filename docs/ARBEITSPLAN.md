@@ -9,6 +9,10 @@ Stand in [STATUS](STATUS.md), Entscheidungen in [ENTSCHEIDUNGEN](ENTSCHEIDUNGEN.
 - Code, Tests und CI-Job auf `brain/deploy-folders-95f4a4b2`. Weiter: CI grün, Bilder prüfen, mergen; kein Deploy.
 - Abnahme-Befunde B1 bis B8 auf `brain/deploy-folders-fix-95f4a4b2`; offen: CI, E2E `deploy-variant-a` mit `web=branch`, Bilder, Merge.
 
+## Checkpoint 25.12.2026 – Agenten starten als Projektrecht (`4F2C1AE5`, f-5da07781)
+
+Server, MCP und PWA fertig; Details in `STATUS.md`. Nächster Schritt: Sehen ab Lesen (`837D3736`) baut auf `ProjectAccess.controlAgentRun` auf.
+
 ## Checkpoint 24.12.2026 – Schnellerer Server, Nacharbeit (`0192C7E4`, f-a3a0b527, PR #320)
 
 - Gebaut: schlanke Projektseite (N1), WebP-Vorschau (B9).
@@ -20,7 +24,7 @@ PR #302: gzip-Stufe 1, schlankes Board, Galerie mit Vorschaubildern, Schranke vo
 
 ## Checkpoint 25.12.2026 – Papierkorb (`837D3736`, f-92e0f662)
 
-Teil 1 der Berechtigungs-Umsetzung: ADR 0054. Zusammengeführt wird PR #360 nur mit grüner CI. Nächster Schritt danach: die offenen Sichtbarkeitsregeln als eigene Schritte, Papierkorb in der Apple-App.
+Teil 1 der Berechtigungs-Umsetzung: ADR 0054. Zusammengeführt wird PR #360 nur mit grüner CI. Die vier Sichtbarkeitsregeln folgen mit ADR 0055 (f-28a92c53, Branch `brain/visibility-837d3736-1226`). Danach offen: beides in der Apple-App.
 
 ## Checkpoint 24.12.2026 – Handy ohne Leiste oben (`EFFE3B3A`, f-ec250545)
 
@@ -499,6 +503,12 @@ Künftige Python-E2E-Skripte und ihre Shell-Starter verwenden `scripts/e2e_lib.p
 
 - Stand: B1–B3 und N1–N4 umgesetzt (STATUS-Nachtrag), MariaDB-Protokoll im Nachweisordner.
 - Nächster Schritt: erneute Abnahme; danach Schritt 8 auf `GET /v1/planning/timeline` und `/timeline/unscheduled`.
+
+## Checkpoint 25.12.2026 – UX-Umbau Schritt 8: Zeitleiste, lesen (`3FA84340`, f-280a3157)
+
+- Stand: Bereich `/timeline` in der PWA (`web/src/lib/components/timeline/`, Regeln in `web/src/lib/timeline.ts`), PR #354, Zweig `brain/3fa84340-1225`. Kein Server- und kein Vertragswechsel.
+- Prüfung: `web/tests/timeline.test.ts`, `web/e2e/timeline.spec.ts` (Bilder im CI-Artefakt `playwright-pictures`, Ordner `zeitleiste`).
+- Nächster Schritt: Schritt 9 „ziehen“; Zeitleiste in der Apple-App als eigene Karte.
 
 ## Checkpoint 03.12.2026 – UX-Umbau Schritt 7: Zeitleiste, Daten (`7CF265B4`, f-131cbb00)
 

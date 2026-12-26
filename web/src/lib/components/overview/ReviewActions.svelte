@@ -26,16 +26,14 @@
 		/** The named reviewer, if the review is for one person. */
 		reviewerID?: string | null;
 		reviewerName?: string | null;
-		/** A review of a local runner job: deciding it continues an agent run. */
-		runner?: boolean;
 		ondecided: () => void | Promise<void>;
 		/** Whether the note field holds text (false again when this entry goes away): the bulk bar locks with it. */
 		onnotetext?: (hasText: boolean) => void;
 	}
-	let { taskID, projectID, variants: rawVariants, reviewerID, reviewerName, runner = false, ondecided, onnotetext }: Props = $props();
+	let { taskID, projectID, variants: rawVariants, reviewerID, reviewerName, ondecided, onnotetext }: Props = $props();
 
 	/** Why this account cannot decide; the variants are then read-only and the sentence stands where the buttons would. */
-	const lock = $derived(decideLock(workspace.projects.find((p) => p.id === projectID), { kind: 'review', runner, reviewerID, reviewerName, meID: auth.user?.id }));
+	const lock = $derived(decideLock(workspace.projects.find((p) => p.id === projectID), { kind: 'review', reviewerID, reviewerName, meID: auth.user?.id }));
 
 	const uid = $props.id();
 	let note = $state('');
@@ -87,7 +85,7 @@
 	<ReviewVariants {taskID} {variants} {busy} {choosing} {locked} readonly={!!lock} onchoose={(id) => decide('accept', id)} />
 {/if}
 {#if lock}
-	<LockNote testid="review-lock" sentence={lock} />
+	<LockNote testid="review-locked" sentence={lock} />
 {:else}
 <form
 	class="flex min-w-0 flex-col gap-1.5"

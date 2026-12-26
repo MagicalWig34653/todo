@@ -177,8 +177,9 @@ function localToday(hour: number) {
 
 async function openProject(name: string) {
 	await closeDialogs();
-	// A project with unread chat messages is named "<name> n neu" (card 1E22D7E9).
-	await page.getByTestId('project-item').getByRole('button', { name: new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}( \\d+ neu)?$`) }).first().click();
+	// A project with unread chat messages is named "<name> n neu" (card 1E22D7E9); open questions and reviews
+	// add "Fragen und Reviews für dich: …" as soon as the sidebar has loaded them, before or after this click.
+	await page.getByTestId('project-item').getByRole('button', { name: new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}( \\d+ neu)?( Fragen und Reviews für dich: .*)?$`) }).first().click();
 	await expect(page.getByTestId('task-heading')).toHaveText(name);
 }
 

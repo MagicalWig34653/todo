@@ -64,7 +64,7 @@ final class DenialSentenceTests: XCTestCase {
             let r = try await t.json(.POST, "/v1/agents/bindings",
                 ["projectID": pid, "deviceID": UUID().uuidString, "repositoryKey": UUID().uuidString, "label": "repo"], token: guest.token)
             XCTAssertEqual(r.status, .forbidden)
-            XCTAssertEqual(r.body?["sentence"] as? String, "Agenten startet in diesem Projekt nur Lino.")
+            XCTAssertEqual(r.body?["sentence"] as? String, "Agenten starten darf hier nur Lino. Ändern kann das Lino im Projekt unter „Teilen“.")
         }
     }
 

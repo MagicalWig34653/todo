@@ -123,23 +123,24 @@ test('card: the lock says it at the card, also on a phone', async () => {
 test('review and question: nobody is offered a click the server would refuse', async () => {
 	await guest.goto(`/project/${projectID}/list?card=task:${reviewTaskID}`);
 	await expect(guest.getByTestId('review-accept')).toHaveCount(0);
-	await expect(guest.getByTestId('review-lock')).toHaveText(SENTENCE);
+	await expect(guest.getByTestId('review-locked')).toHaveText(SENTENCE);
 	await expect(guest.getByTestId('review-note')).toHaveCount(0);
 	await expect(guest.getByTestId('handover-lock').first()).toHaveText('Weitergeben braucht Bearbeiten im Projekt. Lino verwaltet es.');
-	await guest.getByTestId('review-lock').scrollIntoViewIfNeeded();
+	await guest.getByTestId('review-locked').scrollIntoViewIfNeeded();
 	await shots('review');
-	await phone('review-lock', 'review-phone');
+	await phone('review-locked', 'review-phone');
 	await guest.setViewportSize({ width: 820, height: 1180 });
-	await guest.getByTestId('review-lock').scrollIntoViewIfNeeded();
+	await guest.getByTestId('review-locked').scrollIntoViewIfNeeded();
 	await shots('review-tablet');
 	await guest.setViewportSize(DESKTOP);
 	await guest.goto(`/project/${projectID}/list?card=task:${questionTaskID}`);
-	await expect(guest.getByTestId('question-option').first()).toBeDisabled();
-	await expect(guest.getByTestId('question-lock')).toHaveText('Dafür brauchst du Kommentieren. Du hast Lesen. Lino verwaltet das Projekt.');
+	await expect(guest.getByTestId('question-choices')).toBeVisible();
+	await expect(guest.getByTestId('question-option')).toHaveCount(0);
+	await expect(guest.getByTestId('question-locked')).toHaveText('Dafür brauchst du Kommentieren. Du hast Lesen. Lino verwaltet das Projekt.');
 	await expect(guest.getByTestId('question-answer')).toHaveCount(0);
-	await guest.getByTestId('question-lock').scrollIntoViewIfNeeded();
+	await guest.getByTestId('question-locked').scrollIntoViewIfNeeded();
 	await shots('question');
-	await phone('question-lock', 'question-phone');
+	await phone('question-locked', 'question-phone');
 });
 
 test('list and menus: the reason is readable without a tooltip', async () => {
@@ -169,7 +170,7 @@ test('list and menus: the reason is readable without a tooltip', async () => {
 test('plan, brief and repository: each panel says who can', async () => {
 	await guest.goto(`/project/${projectID}/list?card=task:${planTaskID}`);
 	await guest.getByRole('tab', { name: /Technik/ }).click();
-	await expect(guest.getByTestId('agent-start-lock')).toHaveText('Agenten startet in diesem Projekt nur Lino.');
+	await expect(guest.getByTestId('pipeline-execution-locked-reason')).toHaveText('Agenten starten darf hier nur Lino. Ändern kann das Lino im Projekt unter „Teilen“.');
 	await expect(guest.getByTestId('pipeline-read-only')).toHaveText(SENTENCE);
 	await guest.goto(`/project/${projectID}`);
 	await chooseMode(guest, 'management');
@@ -203,17 +204,19 @@ test('agents and inherited access', async () => {
 	const pairing = (await api(guest, 'post', '/v1/agents/devices', { label: 'Vatys Mac' })) as { code: string };
 	await api(guest, 'post', '/v1/runner/pair', { code: pairing.code });
 	await guest.goto('/settings/agents');
-	await expect(guest.getByTestId('binding-lock')).toContainText('Zur Auswahl stehen nur deine eigenen Projekte');
+	await guest.getByTestId('bind-project').selectOption(projectID);
+	await expect(guest.getByTestId('bind-locked')).toHaveText('Agenten starten darf hier nur Lino. Ändern kann das Lino im Projekt unter „Teilen“.');
 	await guest.goto(`/project/${childID}`);
 	await (await inProjectMenu(guest, 'share-open')).click();
-	await expect(guest.getByTestId('inherited-unknown')).toContainText('Lino verwaltet das Projekt.');
+	// Inherited access is readable with "Lesen" on the parent (card 837D3736), so there is nothing left to explain.
+	await expect(guest.getByTestId('grant-parent-link').first()).toBeVisible();
 	await guest.keyboard.press('Escape');
 });
 
 test('sharing: who changes it is named', async () => {
 	await guest.goto(`/project/${projectID}`);
 	await (await inProjectMenu(guest, 'share-open')).click();
-	await expect(guest.getByTestId('no-manage')).toHaveText('Freigaben ändert, wer verwaltet: Lino.');
+	await expect(guest.getByTestId('no-manage')).toHaveText('Du siehst hier, wer Zugriff hat. Ändern kann das Lino oder wer die Rolle „Verwalten“ hat.');
 	await shots('sharing');
 	await guest.keyboard.press('Escape');
 });

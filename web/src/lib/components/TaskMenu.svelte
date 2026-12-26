@@ -34,7 +34,7 @@
 	label={t('row.menu', { title: task.title })}
 	align="end"
 	testid="task-menu"
-	class={className ?? 'hit-area text-muted-foreground hover:bg-accent relative inline-flex size-7 shrink-0 items-center justify-center rounded-md opacity-0 group-hover/row:opacity-100 group-focus-within/row:opacity-100 focus-visible:opacity-100 aria-expanded:opacity-100 [@media(hover:none)]:opacity-100'}
+	class={className ?? 'hit-area text-muted-foreground hover:bg-accent relative inline-flex size-[min(1.75rem,28px)] shrink-0 items-center justify-center rounded-md opacity-0 group-hover/row:opacity-100 group-focus-within/row:opacity-100 focus-visible:opacity-100 aria-expanded:opacity-100 [@media(hover:none)]:opacity-100'}
 >
 	{#snippet trigger()}<Ellipsis class="size-4" aria-hidden="true" />{/snippet}
 	{#snippet children(close)}

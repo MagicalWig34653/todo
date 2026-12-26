@@ -114,7 +114,7 @@
 			<div class="flex flex-col gap-1.5">
 				<label class="flex items-start gap-2.5 font-medium">
 					<Checkbox class="mt-0.5" checked={data.consent} aria-describedby="voice-consent-at" data-testid="voice-consent" onchange={(e) => save({ consent: e.currentTarget.checked }, e.currentTarget)} />
-					<span class="min-w-0 [overflow-wrap:anywhere]">{t('settings.data.voice.consent.label')}</span>
+					<span class="min-w-0 hyphens-auto [overflow-wrap:anywhere]">{t('settings.data.voice.consent.label')}</span>
 				</label>
 				<p id="voice-consent-at" class="text-muted-foreground pl-[28px] text-[13px]" data-testid="voice-consent-at">
 					{data.consent && consentDate ? t('settings.data.voice.consent.at', { date: consentDate }) : t('settings.data.voice.consent.none')}
@@ -123,7 +123,7 @@
 
 			<section class="flex flex-col gap-1.5" aria-labelledby="voice-periods-title" data-testid="voice-periods">
 				<h4 id="voice-periods-title" class="font-semibold">{t('settings.data.voice.periods.title')}</h4>
-				<ul class="text-muted-foreground flex list-disc flex-col gap-1 pl-5 [overflow-wrap:anywhere]">
+				<ul class="text-muted-foreground flex list-disc flex-col gap-1 pl-5 hyphens-auto [overflow-wrap:anywhere]">
 					<li>{t('settings.data.voice.periods.input', { span: periods?.input ?? '' })}</li>
 					<li>{t('settings.data.voice.periods.reply', { span: periods?.reply ?? '' })}</li>
 					<li>{t('settings.data.voice.periods.transcripts')}</li>
@@ -140,7 +140,7 @@
 						data-testid="voice-keep-audio"
 						onchange={(e) => save({ keepAudio: e.currentTarget.checked }, e.currentTarget)}
 					/>
-					<span class="min-w-0 [overflow-wrap:anywhere]">{t('settings.data.voice.keep.label', { span: periods?.keep ?? '' })}</span>
+					<span class="min-w-0 hyphens-auto [overflow-wrap:anywhere]">{t('settings.data.voice.keep.label', { span: periods?.keep ?? '' })}</span>
 				</label>
 				<p id="voice-keep-hint" class="text-muted-foreground pl-[28px] text-[13px]" data-testid="voice-keep-hint">
 					{data.consent ? t('settings.data.voice.keep.hint', { span: periods?.keep ?? '' }) : t('settings.data.voice.keep.hintNeedsConsent')}
@@ -148,7 +148,7 @@
 			</div>
 
 			<div class="flex flex-col items-start gap-2 border-t pt-4">
-				<p data-testid="voice-count" data-messages={data.messageCount} data-audio={data.audioCount} class="[overflow-wrap:anywhere]">
+				<p data-testid="voice-count" data-messages={data.messageCount} data-audio={data.audioCount} class="hyphens-auto [overflow-wrap:anywhere]">
 					{t('settings.data.voice.count')}
 					<strong data-testid="voice-count-messages">{messageCountText(data.messageCount)}</strong>,
 					{t('settings.data.voice.count.of')}

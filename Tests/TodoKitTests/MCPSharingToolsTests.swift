@@ -34,7 +34,7 @@ final class MCPSharingToolsTests: XCTestCase {
     }
 
     func testRegistrationAndScopes() {
-        for n in ["list_project_grants", "get_project_visibility", "set_project_grant", "revoke_project_grant", "list_teams", "list_team_members", "create_team", "invite_team_member"] {
+        for n in ["list_project_grants", "list_project_connections", "get_project_visibility", "set_project_grant", "revoke_project_grant", "list_teams", "list_team_members", "create_team", "invite_team_member"] {
             XCTAssertTrue(MCPController.tools.contains { $0.name == n }, n)
         }
         for s in ["sharing:read", "sharing:write", "teams:read", "teams:write"] { XCTAssertTrue(OAuthController.scopes.contains(s), s) }
@@ -79,7 +79,7 @@ final class MCPSharingToolsTests: XCTestCase {
             try await sharing.save(on: f.test.app.db)
             try await ProjectGrant(projectID: p, principalType: "person", principalID: f.user.requireID(), role: .read).save(on: f.test.app.db)
             let r = try await self.call(f, "list_project_grants", ["projectID": p.uuidString], access)
-            XCTAssertTrue(r.isError); XCTAssertEqual(r.text, "Forbidden")
+            XCTAssertFalse(r.isError, r.text)  // Seeing needs the read role (ADR 0055), changing still manage.
             let s = try await self.call(f, "set_project_grant", ["projectID": p.uuidString, "principalType": "person", "principalID": try owner.requireID().uuidString, "role": "read"], access)
             XCTAssertEqual(s.text, "Forbidden")
         }

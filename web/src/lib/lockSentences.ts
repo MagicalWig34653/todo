@@ -32,10 +32,9 @@ export const whoSentence = (key: Parameters<typeof t>[0], project: Owned): strin
  */
 export function decideLock(
 	project: (Owned & Pick<Project, 'isOwner'>) | undefined,
-	entry: { kind: 'question' | 'review'; runner?: boolean; reviewerID?: string | null; reviewerName?: string | null; meID?: string }
+	entry: { kind: 'question' | 'review'; reviewerID?: string | null; reviewerName?: string | null; meID?: string }
 ): string | null {
 	if (!project) return null;
-	if (entry.runner && !isOwner(project)) return whoSentence('lock.runnerDecide', project);
 	const need: Role = entry.kind === 'question' ? 'comment' : 'edit';
 	if (!hasRole(roleOf(project), need)) return needSentence(project, need);
 	if (entry.kind === 'review' && entry.reviewerID && entry.reviewerID !== entry.meID && roleOf(project) !== 'manage')
