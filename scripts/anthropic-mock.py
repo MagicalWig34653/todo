@@ -7,6 +7,7 @@ Answers POST /v1/messages deterministically from the new chat message (field neu
   "Wie läuft das Projekt?" -> a summary built from projektstand, art brain without it
   contains "unklar"    -> art brain (the server stays silent, the message stays for the brain)
   contains "schwierig" -> Haiku says art schwierig, Sonnet answers
+  contains "kaputt"    -> (sidebar assistant) 529, the API call fails
   contains "teuer"     -> answer that reports 8.2 million input tokens (0.82 $ at the Haiku price, pushes a 1 $ limit past 80 %)
   anything else        -> a short answer
 The sidebar assistant (spec assistant-route) sends plain user content and gets a plain text block back.
@@ -66,6 +67,8 @@ class Handler(BaseHTTPRequestHandler):
             # Sidebar assistant (card 152C59C9): plain user content, answer is a plain text block.
             content = (body.get("messages") or [{}])[-1].get("content")
             if isinstance(content, str) and "für die API freigegeben" in system[0].get("text", ""):
+                if "kaputt" in content.lower():  # the API fails, the app says so
+                    return self.send(529, {"type": "error", "error": {"type": "overloaded_error", "message": "overloaded"}})
                 answer = reply(model, "", "")
                 answer["content"] = [{"type": "text", "text": "Über die API: Gerade ist nichts überfällig."}]
                 if "teuer" in content.lower():  # pushes a 1 $ monthly limit over
