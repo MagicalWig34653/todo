@@ -1817,7 +1817,7 @@ Die Fortschrittsstriche standen unten in „Details“ und am Handy hinter „We
 ## Browser-Tests auf `main` wieder grün (26.12.2026, Karte 7A066404)
 
 - Eine schon gesehene Karte und ihr Planungsblock stehen vor dem ersten Zeichnen da (`$effect.pre`, Planung aus `viewCache`); die Systemmeldung in „Start“ wird mit den Hauptseiten vorgeladen. Grund: Beides ließ kurz einen Platzhalter aufblitzen (`nav-denksekunde`, `speed`).
-- Der Handy-Test der unteren Leiste (`lists-design`) blendet den Rollbalken aus. Grund: Headless-Linux reserviert dafür 15 px, ein Handy legt ihn über die Seite; an der Oberfläche ändert sich nichts.
+- Der Handy-Test der unteren Leiste (`lists-design`) blendet den Rollbalken samt freigehaltenem Streifen (`scrollbar-gutter`) aus. Grund: Headless-Linux reserviert dafür 15 px, ein Handy legt ihn über die Seite; an der Oberfläche ändert sich nichts.
 - Tests wählen das Label-Feld als Auswahlfeld (`combobox`), weil Taste und Feld seit dem 25.12. denselben Namen „Label hinzufügen“ tragen.
 
 ## Neue Startseite auf GitHub Pages (26.12.2026, Karte F911E714)
