@@ -15,7 +15,7 @@ struct DecisionStackItemDTO: Content {
     let title: String
     /// First line of a plan.
     let detail: String?
-    /// Question: the first option (agents put their recommendation first). Review: the comment of the mandated brain connection.
+    /// Question: the option the agent named as recommended. Review: the comment of the mandated brain connection.
     let recommendation: String?
     let options: [String]
     let blocking: Bool
@@ -34,6 +34,8 @@ struct DecisionStackItemDTO: Content {
     /// True: upload, deletion, cost or a plan approval may be at stake. Clients accept a deliberate tap only, never a swipe
     /// or a single decision key.
     let tapOnly: Bool
+    /// The asking agent marked a security alarm.
+    var alarm: Bool? = nil
     /// False when somebody else is responsible (ADR 0043).
     var concernsMe: Bool = true
     var assigneeID: UUID? = nil
@@ -46,4 +48,10 @@ struct DecisionStackResponse: Content {
     /// All items that wait (`items` is capped).
     let total: Int
     let items: [DecisionStackItemDTO]
+    /// Requests with buttons of their own that "Für dich" shows in the same pile (same shapes as feed.yaml). Only for a
+    /// signed-in person asking for one project: the account view reads them from the feed.
+    var confirmations: [FeedConfirmationDTO]? = nil
+    var confirmationBundles: [DeletionBundleDTO]? = nil
+    var accessRequests: [FeedAccessRequestDTO]? = nil
+    var roleAsks: [RoleAskDTO]? = nil
 }

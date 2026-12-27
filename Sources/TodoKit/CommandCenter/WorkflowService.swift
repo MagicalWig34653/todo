@@ -309,6 +309,8 @@ struct WorkflowService: Sendable {
         let prompt = try Self.text(body.prompt, reason: "invalid_prompt")
         let options = try (body.options ?? []).map { try Self.text($0, max: 500, reason: "invalid_option") }
         guard options.count <= 20, Set(options).count == options.count else { throw Abort(.badRequest, reason: "invalid_option") }
+        let recommendation = try body.recommendation.map { try Self.text($0, max: 500, reason: "invalid_recommendation") }
+        if let recommendation, !options.contains(recommendation) { throw Abort(.unprocessableEntity, reason: "invalid_recommendation") }
         let hash = try CommentService.keyHash(body.idempotencyKey)
         let blocking = body.blocking ?? true
         let label = try Self.optionalLabel(body.agentName, reason: "invalid_agent_name") ?? actor.label
@@ -323,7 +325,7 @@ struct WorkflowService: Sendable {
             let q = TaskQuestion()
             q.assigneeID = body.assigneeID
             q.taskID = id; q.askedByType = actor.type; q.askedByID = actor.id; q.askedByLabel = label
-            q.prompt = prompt; q.options = options; q.blocking = blocking; q.alarm = body.alarm; q.state = "open"; q.idempotencyKey = hash; q.version = 1
+            q.prompt = prompt; q.options = options; q.blocking = blocking; q.alarm = body.alarm; q.harmless = body.harmless; q.recommendation = recommendation; q.state = "open"; q.idempotencyKey = hash; q.version = 1
             try await q.save(on: tx)
             try await appendActivity(taskID: id, actorType: actor.type, actorID: actor.id, kind: "question.asked", subjectID: q.id, on: tx)
             if blocking, task.status != "done" {
@@ -466,13 +468,13 @@ struct WorkflowService: Sendable {
                     try await Self.requireReviewHandover(pending.reviewerID, projectID: task.projectID, user: owner, on: tx)
                     pending.reviewerID = reviewer; pending.assignedAt = Date()
                 }
-                pending.summary = summary; pending.variants = variants; pending.attachmentIDs = attachmentIDs; pending.version += 1
+                pending.summary = summary; pending.variants = variants; pending.attachmentIDs = attachmentIDs; pending.harmless = body.harmless; pending.version += 1
                 try await pending.save(on: tx)
                 return try ReviewDTO(pending)
             }
             let r = TaskReview()
             r.taskID = id; r.state = "pending"; r.requestedByType = actor.type; r.requestedByID = actor.id
-            r.requestedByLabel = label; r.reviewerID = reviewer; r.summary = summary; r.variants = variants; r.attachmentIDs = attachmentIDs; r.version = 1
+            r.requestedByLabel = label; r.reviewerID = reviewer; r.summary = summary; r.variants = variants; r.attachmentIDs = attachmentIDs; r.harmless = body.harmless; r.version = 1
             try await r.save(on: tx)
             try await Self.applyStatus(task, "in_review", actor: actor, on: tx)
             try await Self.place(task, role: .review, on: tx)

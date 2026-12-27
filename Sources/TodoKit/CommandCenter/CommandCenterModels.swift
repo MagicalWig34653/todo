@@ -52,13 +52,17 @@ final class TaskQuestion: Model, @unchecked Sendable {
     @OptionalField(key: "assigned_at") var assignedAt: Date?
     /// The asking agent marked this as a security alarm (card 6B3F41C9); NULL = no.
     @OptionalField(key: "alarm") var alarm: Bool?
+    /// The asking agent says nothing can go wrong with any answer (card 8D7100AF); only then may a swipe answer. NULL = no.
+    @OptionalField(key: "harmless") var harmless: Bool?
+    /// The option the asking agent recommends; NULL = it recommended none.
+    @OptionalField(key: "recommendation") var recommendation: String?
     @Timestamp(key: "created_at", on: .create) var createdAt: Date?
     init() {}
     var properties: [any AnyProperty] {
         [
             _id, _taskID, _askedByType, _askedByID, _askedByLabel, _prompt, _options, _blocking, _state, _answer,
             _answeredBy, _answeredVia, _answeredAt, _agentQuestionID, _idempotencyKey, _version, _assigneeID,
-            _assignedAt, _alarm, _createdAt
+            _assignedAt, _alarm, _harmless, _recommendation, _createdAt
         ]
     }
     func output(from output: any DatabaseOutput) throws {
@@ -69,7 +73,7 @@ final class TaskQuestion: Model, @unchecked Sendable {
         try _answeredAt.output(from: output); try _agentQuestionID.output(from: output);
         try _idempotencyKey.output(from: output); try _version.output(from: output);
         try _assigneeID.output(from: output); try _assignedAt.output(from: output);
-        try _alarm.output(from: output); try _createdAt.output(from: output);
+        try _alarm.output(from: output); try _harmless.output(from: output); try _recommendation.output(from: output); try _createdAt.output(from: output);
     }
 }
 
@@ -103,12 +107,14 @@ final class TaskReview: Model, @unchecked Sendable {
     @OptionalField(key: "chosen_variant_id") var chosenVariantID: String?
     /// Attachments to look at, as JSON text (`[UUID]`); nil = none named (card 4667F414).
     @OptionalField(key: "attachment_ids") var attachmentIDsJSON: String?
+    /// As on a question: the requester says accepting can do no harm; only then may a swipe decide. NULL = no.
+    @OptionalField(key: "harmless") var harmless: Bool?
     init() {}
     var properties: [any AnyProperty] {
         [
             _id, _taskID, _state, _requestedByType, _requestedByID, _requestedByLabel, _reviewerID, _assignedAt,
             _summary, _decidedBy, _decidedAt, _decisionNote, _agentJobID, _version, _createdAt, _undoStatus,
-            _undoColumnID, _undoTaskVersion, _variantsJSON, _chosenVariantID, _attachmentIDsJSON
+            _undoColumnID, _undoTaskVersion, _variantsJSON, _chosenVariantID, _attachmentIDsJSON, _harmless
         ]
     }
     func output(from output: any DatabaseOutput) throws {
@@ -120,7 +126,7 @@ final class TaskReview: Model, @unchecked Sendable {
         try _agentJobID.output(from: output); try _version.output(from: output); try _createdAt.output(from: output);
         try _undoStatus.output(from: output); try _undoColumnID.output(from: output);
         try _undoTaskVersion.output(from: output); try _variantsJSON.output(from: output);
-        try _chosenVariantID.output(from: output); try _attachmentIDsJSON.output(from: output);
+        try _chosenVariantID.output(from: output); try _attachmentIDsJSON.output(from: output); try _harmless.output(from: output);
     }
 
     /// Asked for by this integration itself. Runner-backed reviews belong to their job and are nobody's "own".
@@ -190,6 +196,20 @@ struct AddReviewAttachments: AsyncMigration {
     }
     func revert(on db: any Database) async throws {
         try await db.schema(TaskReview.schema).deleteField("attachment_ids").update()
+    }
+}
+
+/// Additive: the harmless mark of questions and reviews and the recommended option (card 8D7100AF); old rows have neither.
+struct AddDecisionMarks: AsyncMigration {
+    func prepare(on db: any Database) async throws {
+        try await db.schema(TaskQuestion.schema).field("harmless", .bool).update()
+        try await db.schema(TaskQuestion.schema).field("recommendation", .sql(raw: "TEXT")).update()
+        try await db.schema(TaskReview.schema).field("harmless", .bool).update()
+    }
+    func revert(on db: any Database) async throws {
+        try await db.schema(TaskReview.schema).deleteField("harmless").update()
+        try await db.schema(TaskQuestion.schema).deleteField("recommendation").update()
+        try await db.schema(TaskQuestion.schema).deleteField("harmless").update()
     }
 }
 
@@ -580,6 +600,10 @@ struct AskQuestionRequest: Content {
     var assigneeID: UUID? = nil
     /// Security alarm: marked in the app; time-sensitive on the phone only from the recipient's own connection.
     var alarm: Bool? = nil
+    /// Nothing can go wrong with any answer: the person may answer with a swipe. Omitted = tap only.
+    var harmless: Bool? = nil
+    /// The recommended option, one of `options`.
+    var recommendation: String? = nil
 }
 /// `freeText: true` answers a question that has options with the person's own text (additive; omitted = one of the options).
 struct AnswerQuestionRequest: Content { let answer: String; let freeText: Bool? }
@@ -593,6 +617,8 @@ struct RequestReviewRequest: Content {
     var attachmentIDs: [String]? = nil
     /// The one person who is to decide; same field as `reviewerID` (ADR 0043).
     var assigneeID: UUID? = nil
+    /// Accepting can do no harm: the person may decide with a swipe. Omitted = tap only; asking again must say it again.
+    var harmless: Bool? = nil
 }
 struct ReviewDecisionRequest: Content {
     let decision: String

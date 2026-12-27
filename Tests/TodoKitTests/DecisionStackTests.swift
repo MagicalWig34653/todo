@@ -53,6 +53,11 @@ final class DecisionStackTests: XCTestCase {
         return (r.status, r.body?["items"] as? [[String: Any]] ?? [], r.body?["total"] as? Int ?? -1)
     }
 
+    /// Asks through the real endpoints, so the mark travels the way an agent sends it.
+    private func ask(_ w: World, _ task: TodoTask, _ body: [String: Any]) async throws -> HTTPStatus {
+        try await w.f.test.json(.POST, "/v1/tasks/\(try task.requireID())/questions", body, token: w.f.session).status
+    }
+
     private func titles(_ items: [[String: Any]]) -> [String] { items.compactMap { $0["title"] as? String } }
 
     func testNewestFirstWithRecommendationWaitingAgentsAndTapOnly() async throws {
@@ -76,9 +81,9 @@ final class DecisionStackTests: XCTestCase {
             XCTAssertEqual(titles(r.items), ["Newest, not blocking", "Soll ich den Ordner löschen?", "Middle review", "Old but blocking?"])
             XCTAssertEqual(r.total, 4)
             let old = r.items[3], delete = r.items[1], middle = r.items[2]
-            XCTAssertEqual(old["recommendation"] as? String, "Ja")
+            XCTAssertTrue(old["recommendation"] is NSNull || old["recommendation"] == nil, "nobody recommended anything")
             XCTAssertEqual(old["options"] as? [String], ["Ja", "Nein"])
-            XCTAssertEqual(old["tapOnly"] as? Bool, false)
+            XCTAssertEqual(old["tapOnly"] as? Bool, true, "not marked harmless")
             XCTAssertEqual(old["waitingAgents"] as? Int, 2, "a blocking question and a review of two agents on one task")
             XCTAssertEqual(delete["tapOnly"] as? Bool, true)
             XCTAssertEqual(r.items[0]["waitingAgents"] as? Int, 0)
@@ -200,6 +205,95 @@ final class DecisionStackTests: XCTestCase {
             let scoped = try await call(["projectID": try w.f.project.requireID().uuidString])
             XCTAssertEqual((scoped["currentProject"] as? [String: Any])?["name"] as? String, w.f.project.name)
             XCTAssertNil(scoped["hint"])
+        } catch { await w.f.test.shutdown(); throw error }
+        await w.f.test.shutdown()
+    }
+
+    /// Finding B1: the four sentences the word list missed, unmarked and wrongly marked harmless.
+    func testSwipeNeedsTheHarmlessMarkAndTheWordsStillVeto() async throws {
+        let w = try await world()
+        do {
+            let risky = ["Das Werkzeug kostet 12 Dollar im Monat. Nehmen?", "Soll ich die Bilder heute hochzuladen versuchen?",
+                         "Soll ich das Abo für den Dienst abschließen?", "Darf ich die alte Datenbank überschreiben?"]
+            for (n, prompt) in risky.enumerated() {
+                let unmarked = try await ask(w, try await task(w, "U\(n)"), ["prompt": prompt, "options": ["Ja", "Nein"]])
+                XCTAssertEqual(unmarked, .created)
+                let marked = try await ask(w, try await task(w, "M\(n)"), ["prompt": prompt + " (markiert)", "options": ["Ja", "Nein"], "harmless": true])
+                XCTAssertEqual(marked, .created)
+            }
+            _ = try await ask(w, try await task(w, "Plain"), ["prompt": "Runde Ecken?", "options": ["Ja", "Nein"]])
+            _ = try await ask(w, try await task(w, "Marked"), ["prompt": "Größere Schrift?", "options": ["Ja", "Nein"], "harmless": true, "recommendation": "Nein"])
+            let bad = try await ask(w, try await task(w, "Bad"), ["prompt": "Farbe?", "options": ["Rot", "Blau"], "recommendation": "Grün"])
+            XCTAssertEqual(bad, .unprocessableEntity)
+
+            let items = try await stack(w).items
+            func item(_ title: String) throws -> [String: Any] { try XCTUnwrap(items.first { $0["title"] as? String == title }, title) }
+            for prompt in risky {
+                let plain = try item(prompt), marked = try item(prompt + " (markiert)")
+                XCTAssertEqual(plain["tapOnly"] as? Bool, true, prompt)
+                XCTAssertEqual(marked["tapOnly"] as? Bool, true, prompt)
+            }
+            let plain = try item("Runde Ecken?"), marked = try item("Größere Schrift?")
+            XCTAssertEqual(plain["tapOnly"] as? Bool, true)
+            XCTAssertEqual(marked["tapOnly"] as? Bool, false)
+            XCTAssertEqual(marked["recommendation"] as? String, "Nein")
+
+            // A review is marked the same way, and asking again without the mark takes it away.
+            let t = try await task(w, "Review")
+            func request(_ summary: String, harmless: Bool?) async throws {
+                var body: [String: Any] = ["summary": summary]
+                if let harmless { body["harmless"] = harmless }
+                let r = try await w.f.test.json(.POST, "/v1/tasks/\(try t.requireID())/review", body, token: w.f.session)
+                XCTAssertTrue([.ok, .created].contains(r.status), String(describing: r.body))
+            }
+            try await request("Neue Startseite ansehen", harmless: true)
+            let first = try await stack(w).items.first { $0["title"] as? String == "Neue Startseite ansehen" }
+            XCTAssertEqual(first?["tapOnly"] as? Bool, false)
+            try await request("Neue Startseite ansehen, zweite Fassung", harmless: nil)
+            let second = try await stack(w).items.first { $0["title"] as? String == "Neue Startseite ansehen, zweite Fassung" }
+            XCTAssertEqual(second?["tapOnly"] as? Bool, true)
+        } catch { await w.f.test.shutdown(); throw error }
+        await w.f.test.shutdown()
+    }
+
+    /// Finding B12: requests decided with their own buttons show in the project stack; a connection sees only its own.
+    func testRequestsOfTheProjectAndOfTheConnection() async throws {
+        let w = try await world()
+        do {
+            let tokens = try await w.f.tokens(scope: "projects:read tasks:read tasks:write projects:write")
+            let t = try await task(w, "Old card")
+            let other = Project(ownerID: try w.f.user.requireID(), parentID: nil, name: "Other project")
+            try await other.save(on: w.db)
+            let elsewhere = try await task(w, "Elsewhere", in: other)
+            func call(_ name: String, _ arguments: [String: Any]) async throws -> String {
+                let r = try await w.f.rpc("tools/call", ["name": name, "arguments": arguments], access: tokens.access)
+                let result = try XCTUnwrap(r.body?["result"] as? [String: Any], String(describing: r.body))
+                return (result["content"] as? [[String: Any]])?.first?["text"] as? String ?? ""
+            }
+            _ = try await call("delete_task", ["taskID": try t.requireID().uuidString, "version": t.version])
+
+            func requests(_ query: String) async throws -> [String: Any] {
+                let r = try await w.f.test.json(.GET, "/v1/decision-stack" + query, token: w.f.session)
+                XCTAssertEqual(r.status, .ok)
+                return r.body ?? [:]
+            }
+            let scoped = try await requests("?projectID=\(try w.f.project.requireID())")
+            XCTAssertEqual((scoped["confirmations"] as? [[String: Any]])?.count, 1)
+            let elsewhereStack = try await requests("?projectID=\(try other.requireID())")
+            XCTAssertEqual((elsewhereStack["confirmations"] as? [[String: Any]])?.count ?? 0, 0)
+            XCTAssertNotNil(elsewhere.id)
+
+            let own = try await call("get_decision_stack", [:])
+            let parsed = try XCTUnwrap(try JSONSerialization.jsonObject(with: Data(own.utf8)) as? [String: Any])
+            XCTAssertEqual((parsed["requests"] as? [[String: Any]])?.count, 1, own)
+
+            // Another connection's request is the person's to see, not this connection's.
+            let found = try await ActionRequest.query(on: w.db).first()
+            let row = try XCTUnwrap(found)
+            row.grantID = UUID(); try await row.save(on: w.db)
+            let after = try await call("get_decision_stack", [:])
+            let parsedAfter = try XCTUnwrap(try JSONSerialization.jsonObject(with: Data(after.utf8)) as? [String: Any])
+            XCTAssertEqual((parsedAfter["requests"] as? [[String: Any]])?.count ?? 0, 0, after)
         } catch { await w.f.test.shutdown(); throw error }
         await w.f.test.shutdown()
     }

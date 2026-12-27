@@ -16,8 +16,10 @@ info:
     - Eine Entscheidung wird erst nach **8 Sekunden** gesendet; bis dahin nimmt Rückgängig sie ohne Server-Aufruf zurück.
       Verlässt die Person die Ansicht, wird sofort gesendet. Scheitert das Senden, kommt die Karte mit Meldung zurück.
       Reviews lassen sich danach noch über POST /v1/tasks/{id}/review/undo zurücknehmen (ADR 0027), Antworten nicht.
-    - **tapOnly** = true: Hochladen, Löschen, Kosten oder eine Planfreigabe können dranhängen. Nie per Wischen oder
-      Ja/Nein-Taste, nur per bewusstem Tippen auf die Antwort.
+    - **tapOnly** = true: Nie per Wischen oder Ja/Nein-Taste, nur per bewusstem Tippen auf die Antwort. Das gilt für
+      alles, was der fragende Agent nicht ausdrücklich mit `harmless` markiert hat, für jede Planfreigabe und, trotz
+      Markierung, für Wortlaut zu Löschen, Überschreiben, Hochladen, Veröffentlichen und Kosten (Veto). Gelöschtes und
+      Kostenpflichtiges wird nie hervorgehoben.
     - Wischen (nur bei tapOnly = false): rechts Ja, links Nein, nach unten Später. Ja/Nein gibt es bei Reviews ohne
       Varianten (Ja = accept, Nein = request_changes mit Begründung) und bei Rückfragen mit genau zwei Antworten, deren
       erste mit "Ja" und zweite mit "Nein" beginnt. Sonst sind die Antworten bzw. Varianten die Tasten.
@@ -27,7 +29,9 @@ info:
     Entscheiden: POST /v1/questions/{id}/answer {answer}; POST /v1/tasks/{taskID}/review/decision {decision, note?,
     variantID?}; POST /v1/tasks/{taskID}/plan/decision {decision, version, comment?}.
 
-    MCP: get_decision_stack {projectID?, scope?} (tasks:read) liefert dieselben Einträge, begrenzt auf den Grant.
+    MCP: get_decision_stack {projectID?, scope?} (tasks:read) liefert dieselben Einträge, begrenzt auf den Grant, und
+    unter `requests` die offenen Bestätigungsanfragen der eigenen Verbindung (wie list_action_requests). Anfragen anderer
+    Verbindungen und Rollenanfragen sieht nur die Person: kein neues Leserecht.
 security:
 - bearerAuth: []
 - sessionCookie: []
@@ -53,6 +57,10 @@ components:
         projectID: {type: string, format: uuid, nullable: true}
         total: {type: integer, description: alle wartenden Einträge; items enthält höchstens 100}
         items: {type: array, items: {$ref: '#/components/schemas/DecisionStackItem'}}
+        confirmations: {type: array, description: 'Nur mit projectID und Sitzung: wie feed.yaml confirmations, auf das Projekt und seine Teilprojekte begrenzt', items: {type: object}}
+        confirmationBundles: {type: array, description: 'ebenso, wie feed.yaml confirmationBundles', items: {type: object}}
+        accessRequests: {type: array, description: 'ebenso, wie feed.yaml accessRequests', items: {type: object}}
+        roleAsks: {type: array, description: 'ebenso, wie GET /v1/me/role-requests', items: {type: object}}
     DecisionStackItem:
       type: object
       required: [id, kind, projectID, projectName, taskID, taskTitle, title, options, blocking, images, actor, waitingAgents, tapOnly, concernsMe]
@@ -65,7 +73,7 @@ components:
         taskTitle: {type: string}
         title: {type: string, description: Frage, Review-Zusammenfassung oder Plan-Überschrift (Markdown)}
         detail: {type: string, nullable: true, description: erste Zeile eines Plans}
-        recommendation: {type: string, nullable: true, description: 'Rückfrage: erste Antwort. Review: Kommentar der beauftragten Brain-Verbindung.'}
+        recommendation: {type: string, nullable: true, description: 'Rückfrage: die vom Agenten als recommendation genannte Antwort, sonst nichts. Review: Kommentar der beauftragten Brain-Verbindung.'}
         options: {type: array, items: {type: string}}
         blocking: {type: boolean}
         questionID: {type: string, format: uuid, nullable: true}
@@ -78,6 +86,7 @@ components:
         createdAt: {type: string, format: date-time}
         waitingAgents: {type: integer, description: Agents, die an dieser Karte auf eine Antwort warten (nur auf der Karte zeigen)}
         tapOnly: {type: boolean}
+        alarm: {type: boolean, description: nur bei Sicherheitsalarm vorhanden}
         concernsMe: {type: boolean, description: 'false, wenn jemand anderes zuständig ist (ADR 0043)'}
         assigneeID: {type: string, format: uuid, nullable: true}
         assigneeName: {type: string, nullable: true}

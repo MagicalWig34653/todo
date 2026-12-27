@@ -37,7 +37,33 @@ struct DecisionStackService: Sendable {
             waiting[entry.taskID, default: []].insert(actor.id)
         }
         let items = try await complete(Array(pending.prefix(Self.maxItems)), waiting: waiting.mapValues(\.count))
-        return DecisionStackResponse(generatedAt: now, projectID: projectID, total: total, items: items)
+        var response = DecisionStackResponse(generatedAt: now, projectID: projectID, total: total, items: items)
+        // `allowedProjects` means an agent connection: it never gets the account's requests (they are not its to read).
+        if projectID != nil, allowedProjects == nil { try await addRequests(to: &response, scope: scope) }
+        return response
+    }
+
+    /// The same requests "Für dich" shows (FeedService), narrowed to the projects of this view. Nobody sees more here.
+    private func addRequests(to response: inout DecisionStackResponse, scope: CommandCenterScope) async throws {
+        let ids = Set(scope.projectIDs)
+        let parts = try await DeletionBundles.split(user: user, on: db)
+        response.confirmationBundles = parts.bundles.filter { ids.contains($0.projectID) }
+        var confirmations: [FeedConfirmationDTO] = []
+        for request in parts.singles.prefix(20) {
+            guard !(try await Self.projects(of: request, user: user, on: db)).isDisjoint(with: ids) else { continue }
+            confirmations.append(try FeedService.confirmation(request))
+        }
+        response.confirmations = confirmations
+        response.accessRequests = try await ConnectionService.openRequests(user: user, scopeProjects: scope.projects, db: db)
+        response.roleAsks = try await ChatService(user: user, db: db).roleAsksForMe().filter { ids.contains($0.projectID) }
+    }
+
+    /// Which projects a confirmation request touches; empty when its target is gone or no longer the person's to delete.
+    static func projects(of request: ActionRequest, user: User, on db: any Database) async throws -> Set<UUID> {
+        var args = request.args
+        args["version"] = nil  // A changed target is still shown; confirming it answers the conflict.
+        do { return try await ConfirmableActions.all[request.tool]?.describe(args, user, db).projectIDs ?? [] }
+        catch is AbortError { return [] }
     }
 
     private func collect(_ scope: CommandCenterScope) async throws -> [Pending] {
@@ -61,10 +87,10 @@ struct DecisionStackService: Sendable {
                 let qid = try q.requireID(), tid = try task.requireID()
                 result.append(Pending(item: DecisionStackItemDTO(
                     id: "question:\(qid)", kind: "question", projectID: task.projectID, projectName: name(task.projectID), taskID: tid,
-                    taskTitle: task.title, title: q.prompt, detail: nil, recommendation: q.options.first, options: q.options, blocking: q.blocking,
+                    taskTitle: task.title, title: q.prompt, detail: nil, recommendation: q.recommendation, options: q.options, blocking: q.blocking,
                     questionID: qid, reviewID: nil, planVersion: nil, variants: nil, attachmentIDs: nil, images: [],
                     actor: FeedActorDTO(type: q.askedByType, id: q.askedByID, name: q.askedByLabel), createdAt: q.createdAt, waitingAgents: 0,
-                    tapOnly: TapOnlyRule.applies(to: [q.prompt] + q.options)), taskID: tid, source: .question(q, task)))
+                    tapOnly: TapOnlyRule.tapOnly(harmless: q.harmless, texts: [q.prompt] + q.options), alarm: q.alarm == true ? true : nil), taskID: tid, source: .question(q, task)))
             }
             let reviews = try await TaskReview.query(on: db)
                 .join(TodoTask.self, on: \TaskReview.$taskID == \TodoTask.$id)
@@ -79,7 +105,7 @@ struct DecisionStackService: Sendable {
                     taskTitle: task.title, title: r.summary, detail: nil, recommendation: nil, options: [], blocking: false,
                     questionID: nil, reviewID: rid, planVersion: nil, variants: r.variants, attachmentIDs: r.attachmentIDs, images: [],
                     actor: FeedActorDTO(type: r.requestedByType, id: r.requestedByID, name: r.requestedByLabel), createdAt: r.createdAt, waitingAgents: 0,
-                    tapOnly: TapOnlyRule.applies(to: words)), taskID: tid, source: .review(r, task)))
+                    tapOnly: TapOnlyRule.tapOnly(harmless: r.harmless, texts: words)), taskID: tid, source: .review(r, task)))
             }
             let plans = try await TaskPlan.query(on: db)
                 .join(TodoTask.self, on: \TaskPlan.$taskID == \TodoTask.$id)
@@ -143,7 +169,7 @@ struct DecisionStackService: Sendable {
                 title: i.title, detail: i.detail, recommendation: i.reviewID.flatMap { brain[$0] } ?? i.recommendation, options: i.options,
                 blocking: i.blocking, questionID: i.questionID, reviewID: i.reviewID, planVersion: i.planVersion, variants: i.variants,
                 attachmentIDs: i.attachmentIDs, images: Array(images), actor: i.actor, createdAt: i.createdAt,
-                waitingAgents: waiting[entry.taskID] ?? 0, tapOnly: i.tapOnly)
+                waitingAgents: waiting[entry.taskID] ?? 0, tapOnly: i.tapOnly, alarm: i.alarm)
             let audience: Audience
             switch entry.source {
             case .question(let q, let task):
