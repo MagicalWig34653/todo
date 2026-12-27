@@ -43,6 +43,8 @@
 			size?: ButtonSize;
 			/** Waiting for an answer: three dots over the label, no second press. The width stays. */
 			loading?: boolean;
+			/** For what has to wait for the server (deleting, rights): `loading` for as long as the promise of `onclick` runs. */
+			waits?: boolean;
 		};
 </script>
 
@@ -55,11 +57,23 @@
 		href = undefined,
 		type = 'button',
 		disabled,
-		loading = false,
+		loading: isLoading = false,
+		waits = false,
+		onclick,
 		children,
 		...restProps
 	}: ButtonProps = $props();
+	let waiting = $state(false);
+	const loading = $derived(isLoading || waiting);
 	const off = $derived(disabled || loading);
+	type Press = ((e: MouseEvent) => unknown) | null | undefined;
+	async function pressAndWait(e: MouseEvent) {
+		const answer = (onclick as Press)?.(e);
+		if (!(answer instanceof Promise)) return;
+		waiting = true;
+		await answer.finally(() => (waiting = false));
+	}
+	const press = $derived((waits ? pressAndWait : onclick) as typeof onclick);
 </script>
 
 {#snippet content()}
@@ -83,12 +97,13 @@
 		aria-busy={loading || undefined}
 		role={off ? 'link' : undefined}
 		tabindex={off ? -1 : undefined}
+		onclick={press}
 		{...restProps}
 	>
 		{@render content()}
 	</a>
 {:else}
-	<button bind:this={ref} data-slot="button" class={cn(buttonVariants({ variant, size }), className)} {type} disabled={off} aria-busy={loading || undefined} {...restProps}>
+	<button bind:this={ref} data-slot="button" class={cn(buttonVariants({ variant, size }), className)} {type} disabled={off} aria-busy={loading || undefined} onclick={press} {...restProps}>
 		{@render content()}
 	</button>
 {/if}

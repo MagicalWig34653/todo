@@ -86,7 +86,7 @@
 					</span>
 					{#if deletingID === m.milestone.id}
 						<span class="text-sm">{t('milestones.deleteConfirm', { title: m.milestone.title })}</span>
-						<Button size="xs" variant="destructive" onclick={() => remove(m)}>{t('common.delete')}</Button>
+						<Button size="xs" variant="destructive" waits onclick={() => remove(m)}>{t('common.delete')}</Button>
 						<Button size="xs" variant="ghost" onclick={() => (deletingID = null)}>{t('common.cancel')}</Button>
 					{:else}
 						<Button size="xs" variant="ghost" onclick={() => (deletingID = m.milestone.id)}>{t('common.delete')}</Button>

@@ -1,5 +1,9 @@
 # Arbeitsplan
 
+## Checkpoint 26.12.2026 – Knöpfe wirken sofort (`AC2D6402`, Teil A, f-a1c8ed67)
+
+Web-App fertig auf `brain/instant-actions-ac2d6402`; Stand in [STATUS](STATUS.md), Regeln in [ENTSCHEIDUNGEN](ENTSCHEIDUNGEN.md). Offen: Der letzte Stand von `instant-actions.spec.ts` (räumt seine Karten weg) und `comment-reactions.spec.ts` lief noch nicht im Browser, die VM war belegt. Nächster Schritt: PR, CI grün, mergen. Danach übernimmt der Entscheidungsstapel (`8D7100AF`) den Baustein. Kein Deploy.
+
 ## Checkpoint 23.12.2026 – Deploy-Vergleich mit Schieber (`767067B2`, f-1ba1c138)
 
 Stand in [STATUS](STATUS.md), Entscheidungen in [ENTSCHEIDUNGEN](ENTSCHEIDUNGEN.md). Nächster Schritt: PR bei grüner CI mergen, Bilder an der Karte ansehen lassen. Kein Deploy.

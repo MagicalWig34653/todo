@@ -5,13 +5,13 @@
  * counts from the moment it is sent and is taken back when the server refuses it. A `$derived` that calls
  * `withoutHandled` runs again on every change, so a page already on screen follows too.
  */
-import { createSubscriber } from 'svelte/reactivity';
+import { SvelteMap } from 'svelte/reactivity';
 
-let announce = () => {};
-const follow = createSubscriber((update) => {
-	announce = update;
-	return () => (announce = () => {});
-});
+/** Counts the changes below. A plain signal: also a value first read outside an effect follows later changes. */
+const changes = new SvelteMap([['n', 0]]);
+let announced = 0;
+const announce = () => void changes.set('n', ++announced);
+const follow = () => void changes.get('n');
 const questions = new Set<string>();
 /** The answers this tab sent, so an open card can show them before it is read again. */
 const answers = new Map<string, string>();
@@ -30,6 +30,27 @@ export function forgetHandled(): void {
 	deciding.clear();
 	removed.clear();
 	saved.clear();
+	announce();
+}
+
+/** Fields the server leaves out when they are empty: in a saved card a missing one means "nobody", "no column". */
+const EMPTY = { columnID: null, assigneeID: null, assigneeConnectionID: null, assigneeConnectionName: null };
+const complete = <T extends object>(entry: T): T => ('projectID' in entry && 'status' in entry ? { ...EMPTY, ...entry } : entry);
+/** An older copy brought up to the newest saved state; the name of the responsible person goes with the person. */
+function upToDate<T extends object>(value: T, newer: object): T {
+	const next = { ...value, ...newer } as T & { assigneeID?: unknown; assigneeName?: unknown };
+	if ('assigneeName' in value && !('assigneeName' in newer) && next.assigneeID !== (value as { assigneeID?: unknown }).assigneeID) next.assigneeName = null;
+	return next;
+}
+/** The newest state this tab knows of a card or project: what it was handed or what the server saved since. */
+export function newestSaved<T extends { id: string; version: number }>(value: T): T {
+	const newer = saved.get(value.id);
+	return newer && newer.version > value.version ? upToDate(value, newer) : value;
+}
+/** A card read on its own after a conflict: older copies follow it as if it had been saved here. */
+export function noteSaved(entry: { id: string; version: number }): void {
+	if ((saved.get(entry.id)?.version ?? 0) >= entry.version) return;
+	saved.set(entry.id, complete(entry));
 	announce();
 }
 
@@ -90,7 +111,7 @@ function note(method: string, url: string, sent: unknown, result: unknown): void
 	if (gone) return void removed.add(gone[1]);
 	const written = result as { id?: unknown; version?: unknown } | undefined;
 	if (/^\/(?:tasks|projects)(?:\/|$)/.test(p) && typeof written?.id === 'string' && typeof written.version === 'number')
-		saved.set(written.id, written as { id: string; version: number });
+		saved.set(written.id, complete(written as { id: string; version: number }));
 	const id = (result as { id?: unknown } | undefined)?.id;
 	let match = /^\/questions\/([^/]+)\/answer$/.exec(p);
 	if (match) return void questions.add(match[1]);
@@ -158,7 +179,7 @@ function strip(value: unknown, list = ''): unknown {
 	if (!value || typeof value !== 'object') return value;
 	const entry = value as Entry;
 	const newer = typeof entry.id === 'string' && typeof entry.version === 'number' ? saved.get(entry.id) : undefined;
-	let copy: Record<string, unknown> | null = newer && newer.version > (entry.version as number) ? { ...(value as Record<string, unknown>), ...newer } : null;
+	let copy: Record<string, unknown> | null = newer && newer.version > (entry.version as number) ? upToDate(value as Record<string, unknown>, newer) : null;
 	for (const [key, child] of Object.entries(copy ?? value)) {
 		const next = strip(child, key);
 		if (next === child) continue;

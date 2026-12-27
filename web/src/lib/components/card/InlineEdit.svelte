@@ -1,24 +1,18 @@
-<script lang="ts" module>
-	/**
-	 * Title and description share the task version: a second save started while the first is on its way would send
-	 * the old version and fail with a conflict. Saves of one task therefore run one after the other; each waits for the
-	 * reload of the one before and uses the fresh version.
-	 */
-	const queues = new Map<string, Promise<unknown>>();
-</script>
-
 <script lang="ts">
 	import { Textarea } from '#lib/components/ui/textarea/index.js';
 	import { tick, untrack } from 'svelte';
-	import { api, type Task } from '#lib/api.js';
+	import type { Task } from '#lib/api.js';
 	import { t } from '#lib/i18n/index.js';
-	import { attempt } from '#lib/notice.svelte.js';
+	import { changeTask } from '#lib/taskChanges.js';
+	import { workspace } from '#lib/workspace.svelte.js';
+	import UnsentText from '../UnsentText.svelte';
 	import AlignLeft from '@lucide/svelte/icons/align-left';
 	import Markdown from './Markdown.svelte';
 
 	/**
 	 * Inline editing of the task title (large heading) or description (Markdown text) in the card detail.
-	 * A change saves on blur / Enter; Escape discards. Needs the current task for its version; failures use the global notice.
+	 * A change saves on blur / Enter and stands there at once; Escape discards. A refused one springs back, its text waits
+	 * under the field.
 	 */
 	let {
 		task,
@@ -32,7 +26,6 @@
 	let focused = $state(false);
 	let editing = $state(false);
 	let box = $state<HTMLTextAreaElement | null>(null);
-	let saving = false;
 
 	// Follow the stored value (live refresh) unless the person is typing: a focused field nobody has typed in follows too.
 	let followed = '';
@@ -44,32 +37,24 @@
 		});
 	});
 
-	async function commit() {
+	const unsent = $derived(`${field}:${task.id}`);
+	function commit() {
+		// Already closed (Escape, or Enter before the blur that follows it).
+		if (!focused && !editing) return;
 		const v = draft.trim();
 		focused = false;
 		editing = false;
-		if (saving) return;
 		if (v === stored.trim() || (field === 'title' && !v)) {
 			draft = stored;
 			return;
 		}
-		saving = true;
-		try {
-			const id = task.id;
-			const run = (queues.get(id) ?? Promise.resolve()).then(() =>
-				attempt(async () => {
-					// Read the prop now, not before the queue: the save before this one reloaded the task.
-					await api.updateTask(task, field === 'title' ? { title: v } : { description: v });
-					await onchanged();
-				}, async () => { await onchanged(); })
-			);
-			queues.set(id, run);
-			const ok = await run;
-			if (queues.get(id) === run) queues.delete(id);
-			if (!ok) draft = stored;
-		} finally {
-			saving = false;
-		}
+		void changeTask(task, field === 'title' ? { title: v } : { description: v }, [onchanged, workspace.refreshTasks], { key: unsent, value: v });
+	}
+	async function restore(text: string) {
+		editing = field === 'description';
+		draft = text;
+		await tick();
+		box?.focus();
 	}
 	function cancel() {
 		draft = stored;
@@ -97,6 +82,9 @@
 
 {#if field === 'title'}
 	<Textarea
+		{@attach (node: HTMLTextAreaElement) => {
+			box = node;
+		}}
 		bind:value={draft}
 		rows={1}
 		class="field-sizing-content min-h-0 min-w-0 resize-none bg-transparent! px-2 py-1 !text-[min(1.75rem,9vw)] leading-tight font-normal tracking-tight shadow-none! [overflow-wrap:anywhere] hover:bg-accent! focus:bg-background! md:!text-[2.125rem]"
@@ -142,3 +130,4 @@
 		{/if}
 	</div>
 {/if}
+<UnsentText name={unsent} onrestore={restore} />

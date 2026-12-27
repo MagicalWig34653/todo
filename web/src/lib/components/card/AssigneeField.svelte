@@ -1,10 +1,10 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
-	import { api, type Task } from '#lib/api.js';
+	import type { Task } from '#lib/api.js';
 	import { directory } from '#lib/assignees.svelte.js';
 	import { candidatesFor } from '#lib/assignment.js';
 	import { t } from '#lib/i18n/index.js';
-	import { attempt } from '#lib/notice.svelte.js';
+	import { assignTask } from '#lib/taskChanges.js';
 	import { workspace } from '#lib/workspace.svelte.js';
 	import { Select } from '#lib/components/ui/select/index.js';
 	import SideSection from './SideSection.svelte';
@@ -19,36 +19,23 @@
 	const agent = $derived(task.assigneeConnectionID && task.assigneeConnectionName ? t('assign.agent', { name: task.assigneeConnectionName }) : '');
 	const empty = $derived(agent || t('assign.nobody'));
 	const name = $derived(task.assigneeID ? directory.label(task.projectID, task.assigneeID, task.assigneeName) : empty);
-	let busy = $state(false);
-	let value = $state('');
-	$effect(() => {
-		value = current;
-	});
 	$effect(() => {
 		const projectID = task.projectID;
 		if (editable) untrack(() => void directory.load(projectID, true));
 	});
 
-	async function save() {
-		if (busy || value === current) return;
-		busy = true;
-		const ok = await attempt(async () => {
-			await api.setTaskAssignee(task.id, value || null);
-			await onchanged();
-			await workspace.reloadTasks();
-		});
-		busy = false;
-		if (!ok) {
-			value = current;
-			await onchanged();
-		}
+	function save(e: Event & { currentTarget: HTMLSelectElement }) {
+		const id = e.currentTarget.value;
+		if (id === current) return;
+		const person = people.find((p) => p.userID === id);
+		void assignTask(task, id ? { id, name: person?.displayName ?? name } : null, [onchanged, workspace.refreshTasks]);
 	}
 </script>
 
 {#if directory.supported}
 	<SideSection title={t('assign.field')} testid="side-assignee">
 		{#if editable}
-			<Select class="w-full" bind:value aria-label={t('assign.field')} disabled={busy} onchange={save}>
+			<Select class="w-full" value={current} aria-label={t('assign.field')} onchange={save}>
 				<option value="">{empty}</option>
 				<!-- The stored person stays selectable while the list loads, or after losing access to the project. -->
 				{#if current && !people.some((p) => p.userID === current)}<option value={current}>{name}</option>{/if}

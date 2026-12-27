@@ -46,7 +46,7 @@
 	{/if}
 	<ul class="flex flex-col gap-2">
 		{#each items as task (task.id)}
-			<TaskLine {task} testid="inbox-item" showProject siblings={() => items.map((x) => ({ type: 'task' as const, id: x.id }))} onchanged={() => workspace.reloadTasks()} />
+			<TaskLine {task} testid="inbox-item" showProject siblings={() => items.map((x) => ({ type: 'task' as const, id: x.id }))} onchanged={workspace.refreshTasks} />
 		{/each}
 	</ul>
 </section>
