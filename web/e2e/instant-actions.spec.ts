@@ -407,6 +407,16 @@ test.beforeAll(async ({ browser }) => {
 	await page.setViewportSize({ width: 1440, height: 1000 });
 	page.on('request', (r) => void (r.url().includes('/v1/') && !r.url().includes('/v1/sync/') && onTheWay.add(r)));
 	for (const over of ['requestfinished', 'requestfailed'] as const) page.on(over, (r) => void onTheWay.delete(r));
+	// WebKit hands neither `keepalive` requests nor those of a page with a service worker to `page.route`: without this
+	// nothing would be delayed or refused there.
+	if (browser.browserType().name() === 'webkit') {
+		await page.addInitScript(() => {
+			const send = window.fetch.bind(window);
+			window.fetch = (input, init) => send(input, init && { ...init, keepalive: false });
+			if (navigator.serviceWorker) navigator.serviceWorker.register = () => new Promise(() => {});
+		});
+		await page.evaluate(async () => void (await Promise.all((await navigator.serviceWorker.getRegistrations()).map((r) => r.unregister()))));
+	}
 	ids.me = (await api<{ id: string }>('get', '/v1/me')).id;
 	ids.project = (await api<{ id: string }>('post', '/v1/projects', { name: 'Wochenende' })).id;
 	// Acceptance criteria are shown in projects with the management features.
