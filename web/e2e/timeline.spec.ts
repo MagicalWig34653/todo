@@ -383,7 +383,7 @@ test('worked cards are bars from their history, planned ones outlines, per miles
 	const age = (id: string, claimed: number, changed: number) => {
 		if (!SQLITE) return;
 		for (const [kind, days] of [['task.claimed', claimed], ['task.status_changed', changed]] as const)
-			execFileSync('sqlite3', [SQLITE, `UPDATE activity_events SET created_at = created_at - ${days * 86_400} WHERE kind = '${kind}' AND task_id = '${id.toUpperCase()}';`]);
+			execFileSync('sqlite3', ['-cmd', '.timeout 5000', SQLITE, `UPDATE activity_events SET created_at = created_at - ${days * 86_400} WHERE kind = '${kind}' AND task_id = '${id.toUpperCase()}';`]);
 	};
 
 	const fonts = await task('Schriften austauschen');
@@ -408,6 +408,8 @@ test('worked cards are bars from their history, planned ones outlines, per miles
 		await api('put', `/v1/planning/tasks/${id}`, { dueAt: due(to), priority: 0, reminders: [] });
 		await api('patch', `/v1/tasks/${id}/schedule`, { version: await version(id), startOn: day(from) });
 	}
+	// Progress reported on a card nobody has started yet: still only planned.
+	await api('post', `/v1/tasks/${draft}/progress-notes`, { note: 'Skizzen liegen bereit', percent: 40 });
 	const first = await api<{ id: string }>('post', '/v1/planning/milestones', { projectID: project, title: 'Version 1.0.1', dueAt: due(4) });
 	const second = await api<{ id: string }>('post', '/v1/planning/milestones', { projectID: project, title: 'Neue Gestaltung', dueAt: due(14) });
 	for (const id of [fonts, menu, review]) await api('put', `/v1/planning/milestones/${first.id}/tasks/${id}`);
@@ -426,7 +428,9 @@ test('worked cards are bars from their history, planned ones outlines, per miles
 	await expect(row(page, 'Schriften austauschen')).toContainText('fertig');
 	await expect(row(page, 'Menü beim Seitenwechsel')).toContainText('70 %');
 	await expect(row(page, 'Kontaktformular prüfen')).toContainText('zur Prüfung');
-	await expect(row(page, 'Entwurf zeigen')).toContainText('ab ');
+	await expect(row(page, 'Entwurf zeigen')).toContainText('40 %');
+	await expect(bar(draft).getByTestId('timeline-progress')).toHaveCount(0);
+	await expect(row(page, 'Oberfläche umbauen')).toContainText('ab ');
 	await expect(page.getByTestId('timeline-legend')).toContainText('Geplant');
 	if (SQLITE) {
 		await expect(row(page, 'Schriften austauschen')).toHaveAttribute('aria-label', new RegExp(`Begonnen .*${shown(-6)}, fertig .*${shown(-3)}`));
@@ -442,12 +446,24 @@ test('worked cards are bars from their history, planned ones outlines, per miles
 	await expect(detail.getByTestId('timeline-start')).toHaveCount(0);
 	await both(page, 'verlauf-rechner-detail');
 
+	await page.setViewportSize(SIZES.tablet);
+	await page.goto('/timeline?project=' + project);
+	await expect(chart.getByTestId('timeline-row')).toHaveCount(6);
+	await both(page, 'verlauf-tablet');
+
 	await page.setViewportSize(PHONE);
 	await page.goto('/timeline?project=' + project);
 	const list = page.getByTestId('timeline-list');
 	await expect(list.getByTestId('timeline-row')).toHaveCount(6);
 	await expect(list.locator('[data-testid="timeline-bar"][data-state="done"]')).toHaveCount(2);
 	expect(await noSideScroll(page)).toBe(true);
+	// As in the chart: each milestone stands on the axis at its day, with week lines behind the bars.
+	await expect(list.getByTestId('timeline-milestone')).toHaveCount(2);
+	await expect(list.getByTestId('timeline-week-line').first()).toBeAttached();
+	const x = async (locator: ReturnType<Page['getByTestId']>) => (await locator.boundingBox())!.x;
+	const diamonds = list.getByTestId('timeline-milestone');
+	expect(await x(diamonds.first())).toBeGreaterThan(await x(list.getByTestId('timeline-today-line').first()));
+	expect(await x(diamonds.nth(1))).toBeGreaterThan(await x(diamonds.first()));
 	// The legend shows "Heute" in red, so the line in the phone list is red like the one in the chart.
 	await expect(page.getByTestId('timeline-today-line').first()).toHaveClass(/bg-destructive/);
 	await both(page, 'verlauf-handy');
@@ -455,4 +471,43 @@ test('worked cards are bars from their history, planned ones outlines, per miles
 	await expect(page.getByRole('dialog').getByTestId('timeline-work-start')).toBeVisible();
 	await both(page, 'verlauf-handy-detail');
 	await page.setViewportSize(DESKTOP);
+});
+
+test('many worked cards: the legend stays in reach above the rows on every size', async () => {
+	const project = (await api<{ id: string }>('post', '/v1/projects', { name: 'Relaunch' })).id;
+	const version = async (id: string) => (await api<{ task: { version: number } }>('get', `/v1/planning/tasks/${id}`)).task.version;
+	const first = await api<{ id: string }>('post', '/v1/planning/milestones', { projectID: project, title: 'Version 2.0', dueAt: due(8) });
+	for (let i = 0; i < 34; i++) {
+		const title = i < 22 ? `Seite ${i + 1} übertragen` : i < 28 ? `Formular ${i - 21} umbauen` : `Text ${i - 27} überarbeiten`;
+		const id = (await api<{ id: string }>('post', '/v1/tasks', { projectID: project, title })).id;
+		if (i < 28) {
+			await api('post', `/v1/tasks/${id}/claim`);
+			if (i < 22) await api('patch', `/v1/tasks/${id}`, { version: await version(id), status: 'done' });
+			else await api('post', `/v1/tasks/${id}/progress-notes`, { note: 'In Arbeit', percent: 20 + (i - 22) * 12 });
+			if (SQLITE) {
+				const [began, ended] = i < 22 ? [6 - (i % 4), 3 - (i % 4)] : [1 + (i % 4), 0];
+				for (const [kind, days] of [['task.claimed', began], ['task.status_changed', ended]] as const)
+					execFileSync('sqlite3', ['-cmd', '.timeout 5000', SQLITE, `UPDATE activity_events SET created_at = created_at - ${days * 86_400} WHERE kind = '${kind}' AND task_id = '${id.toUpperCase()}';`]);
+			}
+		} else {
+			await api('put', `/v1/planning/tasks/${id}`, { dueAt: due(i - 22), priority: 0, reminders: [] });
+			await api('patch', `/v1/tasks/${id}/schedule`, { version: await version(id), startOn: day(i - 26) });
+		}
+		if (i % 2 === 0) await api('put', `/v1/planning/milestones/${first.id}/tasks/${id}`);
+	}
+	for (const [name, size] of Object.entries(SIZES)) {
+		await page.setViewportSize(size);
+		await page.goto('/timeline?project=' + project);
+		await expect(page.getByTestId('timeline-row')).toHaveCount(34);
+		await expect(page.getByTestId('timeline-legend')).toBeInViewport({ ratio: 1 });
+		expect(await noSideScroll(page)).toBe(true);
+		await both(page, `verlauf-viele-${name}`);
+	}
+	// On the phone (the last size) running and planned cards follow the finished ones in order of time. That order needs
+	// the backdated history; without it every worked card starts today.
+	if (SQLITE) {
+		await row(page, 'Text 5 überarbeiten').scrollIntoViewIfNeeded();
+		await expect(row(page, 'Formular 1 umbauen')).toBeInViewport();
+		await both(page, 'verlauf-viele-handy-unten');
+	}
 });
