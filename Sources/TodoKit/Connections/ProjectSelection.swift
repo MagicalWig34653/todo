@@ -359,6 +359,17 @@ struct ProjectSelectionResolver {
             .sorted { $0.uuidString < $1.uuidString }
     }
 
+    /// Whether the rule could bring back a project it does not reach at the moment: below a tick, or, once the person can read it
+    /// again, through a chosen group or "all except".
+    mutating func wouldReturn(_ id: UUID, rule: SelectionRule?) async throws -> Bool {
+        guard let rule else { return false }
+        if try await !below(Set(rule.subtreeProjectIDs), among: [id]).isEmpty { return true }
+        guard try await !readable(id) else { return false }
+        if try await members(of: rule.groupIDs).contains(id) { return true }
+        guard rule.mode == SelectionRule.allExcept else { return false }
+        return try await Project.find(id, on: db) != nil
+    }
+
     /// Those of `ids` that lie below one of `ticked`, by the stored tree alone and whatever the person can read now: a later share
     /// must not bring back what was taken away.
     func below(_ ticked: Set<UUID>, among ids: Set<UUID>) async throws -> Set<UUID> {
@@ -545,8 +556,8 @@ extension OAuthGrant {
             try await resolver.store(rule, of: id)
         }
         let stillReached = try await resolver.resolve(explicit: explicitProjects, rule: rule).contains(projectID)
-        let belowTick = try await !resolver.below(Set(rule?.subtreeProjectIDs ?? []), among: [projectID]).isEmpty
-        if rule != nil, stillReached || belowTick, rule?.excludedProjectIDs.contains(projectID) != true {
+        let returning = stillReached ? true : try await resolver.wouldReturn(projectID, rule: rule)
+        if rule != nil, returning, rule?.excludedProjectIDs.contains(projectID) != true {
             // Deleted projects never come back (ids are not reused): drop them so the list stays bounded by real projects.
             // Unreadable ones stay excluded, a later share must not bring them back.
             let listed = rule?.excludedProjectIDs ?? []
