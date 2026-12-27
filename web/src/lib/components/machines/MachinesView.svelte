@@ -375,7 +375,7 @@
 						{#each shownJobs as job (job.item.id)}
 							<li><Button variant="ghost" class="entry job" data-testid="machine-job" onclick={(event) => openJob(job, event.currentTarget)}>
 								<span class="min-w-[min(11rem,100%)] flex-1">
-									<span class="block">{title(job.item)}</span>
+									<span class="block break-words hyphens-auto">{title(job.item)}</span>
 									<span class="text-muted-foreground block text-[0.8125rem]">{[projectName(job.item.project), where(job)].filter(Boolean).join(' · ')}</span>
 									{@render jobFacts(job.item)}
 								</span>

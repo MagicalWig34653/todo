@@ -1865,6 +1865,7 @@ Die Fortschrittsstriche standen unten in „Details“ und am Handy hinter „We
 - **Eine reine Melde-Verbindung bekommt nichts zurück als `{written, removed}`**, Meldungen eines Kontos laufen nacheinander (Obergrenze 20 Rechner).
 - **27.12.: Stationen „Wartet auf Platz“ und „Wartet auf Antwort“** statt „Bereit“ und „Wartet“ (Abnahme). Grund: „warten“ oben und „Wartet 0“ unten widersprachen sich scheinbar; ein Ding, ein Wort.
 - **27.12.: Flussbild bei sehr großer Schrift als Liste ohne Linien.** Grund: zwei Spalten schneiden Namen ab; die Zeilen in jedem Feld sagen dasselbe wie die Linien.
+- 27.12.: Laufende Testläufe und Prüfungen mit Rechnerangabe zählen als laufend; „wartet auf Platz“ gilt nur für die gleichnamige Station. Warten auf Personen erscheint nicht am Rechner.
 
 ## Leere Kacheln der Startseite ohne grauen Kasten (26.12.2026, Karte 20955E30)
 
