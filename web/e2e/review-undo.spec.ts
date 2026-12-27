@@ -83,10 +83,10 @@ async function requestChanges(title: string) {
 	return card;
 }
 
-test('the stack toast takes a decision back before it is sent, the stack afterwards', async () => {
+test('the stack takes a decision back before it is sent, the stack afterwards', async () => {
 	const card = await requestChanges('Toastaufgabe');
 	await expect(card).toHaveCount(0);
-	await stackToast(page).getByTestId('stack-toast-undo').click();
+	await page.getByTestId('stack-undo').click();
 	await expect(card).toBeVisible();
 	expect(await status(ids.toastTask)).toBe('in_review');
 	await card.getByTestId('decision-send').click();
@@ -96,25 +96,27 @@ test('the stack toast takes a decision back before it is sent, the stack afterwa
 	await expect(card).toBeVisible();
 });
 
-// Card 4411DBA1 (Lino 5.12.): on the phone the banner is too big; one line with a short text and "Rückgängig", nothing
-// important covered (tab bar, safe area).
-test('phone: the undo toast is one line above the tab bar, without countdown', async () => {
+// Card 4411DBA1 (Lino 5.12.): on the phone the banner is one line and covers nothing important. In the stack "Rückgängig"
+// is the key of the card (once, not a second time in the banner), so the banner sits above and leaves the keys free.
+test('phone: the toast is one line and leaves "Rückgängig" and the tab bar free', async () => {
 	await page.setViewportSize({ width: 390, height: 844 });
 	await requestChanges('Handyaufgabe');
 	const toast = stackToast(page);
 	await expect(toast).toBeVisible();
-	await expect(toast.getByRole('button', { name: 'Rückgängig' })).toBeVisible();
+	await expect(toast.getByRole('button')).toHaveCount(0);
 	await page.waitForTimeout(400); // the toast flies in
 	const box = (await toast.boundingBox())!;
 	expect(box.height, 'one line').toBeLessThanOrEqual(56);
-	const tabbar = (await page.getByRole('navigation', { name: 'Hauptnavigation' }).boundingBox())!;
-	expect(box.y + box.height, 'above the tab bar').toBeLessThanOrEqual(tabbar.y);
+	for (const free of [page.getByTestId('stack-undo'), page.getByRole('navigation', { name: 'Hauptnavigation' })]) {
+		const other = (await free.boundingBox())!;
+		expect(box.y + box.height <= other.y || box.y >= other.y + other.height, 'covers nothing').toBe(true);
+	}
 	expect(box.x).toBeGreaterThanOrEqual(0);
 	expect(box.x + box.width).toBeLessThanOrEqual(390);
 	await page.setViewportSize({ width: 1280, height: 800 });
 });
 
-test('the undo toast disappears once the decision is sent', async () => {
+test('the toast disappears once the decision is sent', async () => {
 	await page.clock.install();
 	await requestChanges('Zeitaufgabe');
 	const toast = stackToast(page);

@@ -492,15 +492,12 @@
 	</section>
 {/if}
 
-{#snippet toastUndo()}
-	<Button variant="ghost" size="sm" class="text-(--screen-ink)" data-testid="stack-toast-undo" onclick={() => ((toast = null), void undo())}>{t('stack.undo')}</Button>
-{/snippet}
-
 {#if toast}
 	{@const shown = toast}
-	<div class="pointer-events-none fixed inset-x-0 bottom-[calc(4.25rem+var(--tabbar-extra)+var(--safe-bottom))] z-40 flex justify-center px-4 menu:bottom-4">
+	<!-- On the phone at the top: at the bottom it would lie on the keys of the card. -->
+	<div class="pointer-events-none fixed inset-x-0 top-[calc(0.5rem+env(safe-area-inset-top))] z-40 flex justify-center px-4 menu:top-auto menu:bottom-4">
 		{#key shown.key}
-			<Toast class="pointer-events-auto" duration={shown.undo ? HOLD_MS : 2500} onclose={() => (toast = null)} action={shown.undo ? toastUndo : undefined} data-testid="stack-toast">{shown.text}</Toast>
+			<Toast class="pointer-events-auto" duration={shown.undo ? HOLD_MS : 2500} onclose={() => (toast = null)} data-testid="stack-toast">{shown.text}</Toast>
 		{/key}
 	</div>
 {/if}

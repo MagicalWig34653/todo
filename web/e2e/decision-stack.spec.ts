@@ -128,7 +128,16 @@ test('a swipe decides only after a moment; "Rückgängig" keeps it from the agen
 	await drag(200, 10);
 	await expect(stackToast(page)).toContainText('„Ja“ wird gleich gesendet');
 	await expect(title()).toContainText('passt jetzt auf ein Handy');
-	await page.getByTestId('stack-toast-undo').click();
+	// One "Rückgängig" only: the key of the card. The toast says what happens and covers none of the keys.
+	await expect(page.getByRole('button', { name: 'Rückgängig' })).toHaveCount(1);
+	const size = page.viewportSize()!;
+	await page.setViewportSize({ width: 390, height: 844 });
+	const message = (await stackToast(page).boundingBox())!;
+	const key = (await page.getByTestId('stack-undo').boundingBox())!;
+	expect(message.y >= key.y + key.height || message.y + message.height <= key.y, 'the toast leaves "Rückgängig" free').toBe(true);
+	if (process.env.E2E_PICTURES) await page.screenshot({ path: `${process.env.E2E_PICTURES}/einblendung-handy.png`, animations: 'disabled' });
+	await page.setViewportSize(size);
+	await page.getByTestId('stack-undo').click();
 	await expect(title()).toContainText('Öffnungszeiten');
 	await page.waitForTimeout(9_000);
 	expect((await state('hours')).state).toBe('open');
@@ -260,6 +269,10 @@ test('a deletion request stands in the stack of its project, too', async () => {
 	await page.getByTestId('cc-section-decide').click();
 	await expect(page.getByTestId('stack-extra').or(card())).toBeVisible();
 	await expect(await bringUpExtra(page, 'confirm-card')).toContainText('Alte Entwürfe');
+	// Waiting its turn, the request says what it would do.
+	await page.reload();
+	await page.getByTestId('cc-section-decide').click();
+	await expect(page.getByTestId('stack-up-next-row').or(page.getByTestId('confirm-card')).filter({ hasText: /alt\.png.*löschen/ })).toHaveCount(1);
 	if (process.env.E2E_PICTURES) {
 		const size = page.viewportSize()!;
 		await page.setViewportSize({ width: 390, height: 844 });
@@ -286,6 +299,7 @@ test('pictures: light and dark, phone and computer, no sideways scrolling', asyn
 				if (name === 'projekt') await p.getByTestId('cc-section-decide').click();
 				await expect(card(p)).toBeVisible();
 				await expect.poll(() => card(p).locator('img').first().evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth > 0)).toBe(true);
+				await expect(card(p).getByTestId('decision-yes'), `keys without scrolling: ${name} ${device}`).toBeInViewport({ ratio: 1 });
 				expect(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${name} ${device}`).toBe(true);
 				if (dir) await p.screenshot({ path: `${dir}/stapel-${name}-${device}-${colorScheme === 'light' ? 'hell' : 'dunkel'}.png`, animations: 'disabled' });
 			}

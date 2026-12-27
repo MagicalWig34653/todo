@@ -266,7 +266,7 @@ export const de = {
 	'stack.undo': 'Rückgängig',
 	'stack.reply': 'Antworten',
 	'stack.approvePlan': 'Plan freigeben',
-	'stack.tapOnly': 'Hochladen, Löschen oder Kosten: nur durch Antippen.',
+	'stack.tapOnly': 'Hier entscheidest du nur durch Antippen, nicht durch Wischen.',
 	'stack.field.changes': 'Was soll geändert werden?',
 	'stack.field.planChanges': 'Was soll am Plan geändert werden?',
 	'stack.field.comment': 'Antwort an die Karte',

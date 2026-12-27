@@ -287,7 +287,7 @@
 {/snippet}
 
 <section class="flex flex-col gap-4" data-testid="command-center" data-scope="project">
-	<div class={['flex flex-wrap items-center justify-between gap-2', section === 'decide' && 'max-sm:hidden']}>
+	<div class={['flex flex-wrap items-center justify-between gap-2', section === 'decide' && 'hidden']}>
 		<p class="text-muted-foreground text-sm">{t('cc.hint')}</p>
 		{@render controls()}
 	</div>
@@ -314,7 +314,7 @@
 	</div>
 
 	{#if summary}
-		<p class={['text-muted-foreground flex flex-wrap gap-x-4 gap-y-1 text-xs', section === 'decide' && 'max-sm:hidden']} data-testid="cc-summary" data-attention={attentionCount(summary)}>
+		<p class={['text-muted-foreground flex flex-wrap gap-x-4 gap-y-1 text-xs', section === 'decide' && 'hidden']} data-testid="cc-summary" data-attention={attentionCount(summary)}>
 			<span>{t('cc.summary.agents', { count: summary.activeAgents })}</span>
 			{#if summary.pendingConfirmations}<span class="text-warning" data-testid="cc-confirmations">{t('cc.summary.confirmations', { count: summary.pendingConfirmations })}</span>{/if}
 			{#if summary.plansWaiting}<span class="text-warning" data-testid="cc-plans-waiting">{t('cc.summary.plansWaiting', { count: summary.plansWaiting })}</span>{/if}
@@ -325,7 +325,7 @@
 	{/if}
 
 	{#if ownSync}
-		<div class={['flex flex-col gap-2', section === 'decide' && 'max-sm:hidden']} data-testid="cc-sync-head">
+		<div class={['flex flex-col gap-2', section === 'decide' && 'hidden']} data-testid="cc-sync-head">
 			<div class="flex flex-wrap items-center gap-2">
 				<SyncChip sync={ownSync.sync} />
 				<button
