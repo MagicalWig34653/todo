@@ -27,9 +27,9 @@ final class OverviewNowQueryCountTests: XCTestCase {
         return try build.requireID()
     }
 
-    private static func addEvent(_ kind: String, task: UUID, ago: TimeInterval, subject: UUID? = nil, owner: UUID, on db: any Database) async throws {
+    private static func addEvent(_ kind: String, sequence: Int, task: UUID, ago: TimeInterval, subject: UUID? = nil, owner: UUID, on db: any Database) async throws {
         let event = ActivityEvent()
-        event.taskID = task; event.actorType = .person; event.actorID = owner; event.kind = kind; event.subjectID = subject
+        event.taskID = task; event.sequence = sequence; event.actorType = .person; event.actorID = owner; event.kind = kind; event.subjectID = subject
         try await event.save(on: db)
         event.createdAt = Date().addingTimeInterval(-ago); try await event.save(on: db)
     }
@@ -52,12 +52,12 @@ final class OverviewNowQueryCountTests: XCTestCase {
                 let id = try await Self.addBuild("p\(index)-b\(n)", task: card, ago: Double(100 + n * 10 + index), owner: owner, on: t.app.db)
                 if n == 0 { newest = id }
             }
-            try await Self.addEvent("build.added", task: card, ago: 1, subject: newest, owner: owner, on: t.app.db)
-            for n in 1..<13 { try await Self.addEvent("e\(n)", task: card, ago: Double(1 + n * 10), owner: owner, on: t.app.db) }
+            try await Self.addEvent("build.added", sequence: 13, task: card, ago: 1, subject: newest, owner: owner, on: t.app.db)
+            for n in 1..<13 { try await Self.addEvent("e\(n)", sequence: 13 - n, task: card, ago: Double(1 + n * 10), owner: owner, on: t.app.db) }
             // A card in the trash shows neither its builds nor its activity.
             let trashed = try await Self.addCard("Trashed \(index)", project: project, owner: owner, on: t.app.db)
             _ = try await Self.addBuild("trashed", task: trashed, ago: 0, owner: owner, on: t.app.db)
-            try await Self.addEvent("trashed", task: trashed, ago: 0, owner: owner, on: t.app.db)
+            try await Self.addEvent("trashed", sequence: 1, task: trashed, ago: 0, owner: owner, on: t.app.db)
             try await TodoTask.query(on: t.app.db).filter(\.$id == trashed).delete()
             return project
         }
