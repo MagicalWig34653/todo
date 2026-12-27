@@ -6,6 +6,8 @@
 - Wischen nur noch mit `harmless: true` des fragenden Agents, sonst nur Antippen; Empfehlung nur, wenn genannt; Lösch-, Rollen- und Zugriffsanfragen auch im Projekt-Stapel und per MCP.
 - Oberfläche nach dem Entwurf: Bild, Tasten, „Rückgängig“/„Antworten“, „Danach“, „Gerade entschieden“; Wischen mit dem Finger auch auf Text und Bild; am Handy erste Karte ohne Scrollen; Board-Karten entscheiden nichts mehr; Bild öffnet den vorhandenen Anhang-Betrachter.
 - Offen für Lino: Sammelfreigabe in der Web-App ist weg (REST und MCP bleiben).
+- Nach der Abnahme behoben: ein „Rückgängig“, neutraler Sperrsatz, Tasten am Rechner ohne Scrollen, verständliches „Danach“, Meldung am Handy oben. CI fährt die geänderten Browser-Specs gegen den Server des Branches (`web-e2e-branch`).
+- Unveränderte Specs rund um „Für dich“ und Überblick lokal nachgefahren (`timeline` einmal mit gesperrter SQLite-Datei, `overview-filter` einmal wackelig, dann grün).
 - Entscheidungen: `docs/ENTSCHEIDUNGEN.md`; Bilder: `docs/screenshots/decision-stack/`.
 
 ## 26.12.2026: Entscheidungsstapel in Server und PWA (Karte `8D7100AF`, f-58d62e49; Branch `brain/decision-stack-8d7100af`, kein Deploy)
