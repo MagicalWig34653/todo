@@ -33,6 +33,12 @@
 - Seite „Rechner“ (`/machines`) ersetzt die Pipeline-Übersicht; neue Werkzeuge `report_machines`/`get_machines`, Scope `machines:write`, `report_seats` mit `machine`. Beschreibung und Inventar: `docs/MACHINES.md`.
 - Offen: sendendes Skript im Orchestrator (eigener Auftrag); bis dahin zeigt die Seite „unbekannt“.
 
+## 27.12.2026: Größte Server-Bremse behoben: „Jetzt“ (Lino-Auftrag L-74e0, f-8c04c3aa; Branch `brain/perf-ranking-1227`; kein Deploy, kein Release)
+
+- `overview/now`: 145 → 49 ms (p50), 100 → 30 Abfragen, unter Last p95 208 → 70 ms; Antwort unverändert. Test
+  `OverviewNowQueryCountTests`. Rangliste, Messbefehle, Flame Graphs und Vorschläge: `docs/belege/perf-ranking/README.md`.
+- Offen: nur Vorschläge aus dem Bericht (nicht beauftragt).
+
 ## 27.12.2026: Zeitleiste zeigt Balken aus dem Verlauf (Karte `7DEEAC43`, f-2601597a, Branch `brain/timeline-bars-7deeac43`; kein Deploy)
 
 - `GET /v1/planning/timeline` und MCP `get_timeline` liefern `workStart`/`workEnd` (`planning-ext.yaml` 1.6.0, Handbuch 1.115.0); PWA: fertig grau mit Haken, läuft gefüllt, geplant als Umriss, zu spät rot umrandet, Legende.
