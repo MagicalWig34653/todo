@@ -1,4 +1,7 @@
 <script lang="ts">
+	import { refusal } from '#lib/refusal.js';
+	import { LockNote } from '#lib/components/ui/lock-note/index.js';
+	import LoadingPlaceholder from '#lib/components/LoadingPlaceholder.svelte';
 	import LoadFailed from './app/LoadFailed.svelte';
 	import { Segmented } from '#lib/components/ui/segmented/index.js';
 	import { onMount, tick, untrack } from 'svelte';
@@ -189,7 +192,7 @@
 			} else {
 				place(before);
 				undo = null;
-				error = t(r.key ?? 'calendar.error.generic');
+				error = refusal(r.error) ?? t(r.key ?? 'calendar.error.generic');
 			}
 			pending--;
 			if (pending === 0) {
@@ -213,7 +216,7 @@
 			await api.scheduleTask(u.taskID, { version: u.version, ...u.patch });
 			status = t('calendar.undone');
 		} catch (e) {
-			error = t(scheduleErrorKey(e) ?? 'calendar.error.generic');
+			error = refusal(e) ?? t(scheduleErrorKey(e) ?? 'calendar.error.generic');
 		}
 		await load();
 	}
@@ -315,6 +318,7 @@
 {/snippet}
 
 <section class="flex flex-col gap-3" data-testid="calendar-view">
+	{#if workspace.projects.some((p) => !can(roleOf(p), 'editTask'))}<LockNote testid="calendar-lock" sentence={t('lock.calendar')} />{/if}
 	<!-- Display "Kalender" of "Aufgaben" (UX step 3): the page brings the heading. -->
 	<Explainer text={t('calendar.hint')} />
 
@@ -362,6 +366,8 @@
 		{#if truncated}<p class="text-warning" role="status">{t('calendar.truncated')}</p>{/if}
 		{#if loadFailed}
 			<LoadFailed text={t('calendar.loadFailed')} onretry={load} testid="calendar-load-failed" />
+		{:else if !loaded}
+			<LoadingPlaceholder label={t('common.loading')} testid="calendar-loading" blocks={['col-span-2 h-10']} />
 		{/if}
 	</div>
 	<p class="text-muted-foreground text-xs max-sm:sr-only">{t('calendar.keys')}</p>

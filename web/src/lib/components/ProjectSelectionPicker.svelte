@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { LockNote } from '#lib/components/ui/lock-note/index.js';
+	import LoadFailed from '#lib/components/app/LoadFailed.svelte';
 	import { Radio } from '#lib/components/ui/radio/index.js';
 	import { api, type Project } from '#lib/api.js';
 	import { isOwner, roleOf } from '#lib/access.js';
@@ -211,7 +213,7 @@
 
 	<div class="bg-muted/40 flex flex-col gap-1 rounded-lg border p-3 text-sm" aria-live="polite" data-testid="{testid}-effective">
 		{#if failed}
-			<p role="alert">{t('projectGroups.selection.failed')}</p>
+			<LoadFailed text={t('projectGroups.selection.failed')} />
 		{:else if effective === null}
 			<p class="text-muted-foreground">{t('projectGroups.selection.checking')}</p>
 		{:else}
@@ -224,4 +226,5 @@
 			{#if diff?.removed.length}<p class="text-destructive text-xs break-words" data-testid="{testid}-diff-removed">{t('projectGroups.selection.removedList', { projects: list(diff.removed) })}</p>{/if}
 		{/if}
 	</div>
+	<LockNote testid="{testid}-visible-only" sentence={t('lock.connectionProjects')} />
 </fieldset>

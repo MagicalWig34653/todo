@@ -111,6 +111,12 @@ async function check(browser, engine, width, scheme) {
     .filter((el) => el.getBoundingClientRect().height && el.getBoundingClientRect().height < 43.5)
     .map((el) => `${el.textContent.trim()}: ${Math.round(el.getBoundingClientRect().height)}px`));
   assert.deepEqual(small, [], 'touch targets below 44px');
+  if (width < 1280) {
+    const tight = await page.locator('.toc a').evaluateAll((els) => els
+      .filter((el) => el.getBoundingClientRect().height < 43.5)
+      .map((el) => `${el.textContent.trim()}: ${Math.round(el.getBoundingClientRect().height)}px`));
+    assert.deepEqual(tight, [], 'contents links below 44px on phone and tablet');
+  }
   if (shots) await page.screenshot({ path: path.join(shots, `todolinodocs-${engine}-${width}-${scheme}.png`) });
 
   assert.deepEqual(problems, []);

@@ -170,7 +170,7 @@ test('seats the Brain left out still count in the summary', async () => {
 	await publish(r);
 	await page.goto('/seats');
 	await expect(page.getByTestId('seat-tile')).toHaveCount(5);
-	await expect(page.getByTestId('seats-summary')).toHaveText('2 von 14 Plätzen frei · 10 belegt · 2 gesperrt');
+	await expect(page.getByTestId('seats-summary')).toHaveText('1 von 13 Plätzen frei · 10 belegt · 2 gesperrt');
 	// Without a reported reset there is no cell with a dash (card 15E7AF83).
 	await expect(page.getByTestId('seats-reset')).toHaveCount(0);
 	await expect(page.getByTestId('seats-codex')).toBeVisible();
@@ -187,15 +187,15 @@ test('header, groups and tiles show what the Brain reported', async () => {
 	await expect(page.getByTestId('seats-codex')).toContainText('50 % erlaubt');
 	await expect(page.getByTestId('seats-reset')).toContainText(/\d\d\.\d\d\., \d\d:\d\d \(in [23] Std\.\)/);
 	await expect(page.getByTestId('seats-note')).toContainText('Wochenziel-Bremse');
-	await expect(page.getByTestId('seats-summary')).toHaveText('2 von 5 Plätzen frei · 2 belegt · 1 gesperrt');
+	await expect(page.getByTestId('seats-summary')).toHaveText('1 von 4 Plätzen frei · 2 belegt · 1 gesperrt');
 	await expect(page.getByTestId('seats-last-report')).toContainText('Letzte Meldung');
 	await expect(page.getByTestId('seats-stale')).toHaveCount(0);
 
-	// Three groups in a fixed order, each a list with a name.
-	await expect(page.getByTestId('seats-group')).toHaveCount(3);
+	// Claude and Codex seats share one grid; only the instant seat has a heading of its own (card 811C8548).
+	await expect(page.getByTestId('seats-group')).toHaveCount(2);
 	await expect(page.getByTestId('seats-group').nth(0).getByRole('heading', { level: 3 })).toContainText('Claude-Plätze');
-	await expect(page.getByTestId('seats-group').nth(1).getByRole('heading', { level: 3 })).toContainText('Codex-Platz');
-	await expect(page.getByTestId('seats-group').nth(2).getByRole('heading', { level: 3 })).toContainText('Sofort-Platz');
+	await expect(page.getByTestId('seats-group').nth(0).getByRole('heading', { level: 3 })).toContainText('Codex-Platz');
+	await expect(page.getByTestId('seats-group').nth(1).getByRole('heading', { level: 3 })).toContainText('Sofort-Platz');
 	await expect(page.getByRole('list', { name: /Claude-Plätze/ }).getByRole('listitem')).not.toHaveCount(0);
 
 	const busy = tile('claude-1');
@@ -223,7 +223,7 @@ test('header, groups and tiles show what the Brain reported', async () => {
 
 test('Pipeline opens the card of an occupied seat', async () => {
 	await publish(report());
-	await page.goto('/pipeline');
+	await page.goto('/machines');
 	await page.getByRole('button', { name: 'In Arbeit', exact: true }).click();
 	const open = tile('claude-1').getByRole('button', { name: `Karte „${task.title}“ öffnen` });
 	await expect(open).toHaveText(`Karte „${task.title}“ öffnen`);
@@ -237,7 +237,7 @@ test('Pipeline opens the card of an occupied seat', async () => {
 
 test('a seat opens its card by task ID without a project ID and omits the action without a card', async () => {
 	await publish(reportWithoutCardProject());
-	await page.goto('/pipeline');
+	await page.goto('/machines');
 	await page.getByRole('button', { name: 'In Arbeit', exact: true }).click();
 	await expect(tile('claude-2').getByTestId('seat-project')).toContainText(project.name);
 	await expect(tile('claude-2').getByTestId('seat-card')).toHaveCount(0);
@@ -332,7 +332,7 @@ for (const width of [320, 390, 1280]) {
 			}
 			if (WALKTHROUGH && width !== 320 && test.info().project.name === 'chromium') {
 				await publish(reportWithoutCardProject());
-				await page.goto('/pipeline');
+				await page.goto('/machines');
 				await page.setViewportSize({ width, height: 1100 });
 				await page.getByRole('button', { name: 'In Arbeit', exact: true }).click();
 				const open = tile('claude-1').getByRole('button', { name: `Karte „${cardID()}“ öffnen` });

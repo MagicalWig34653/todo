@@ -185,6 +185,13 @@ class Workflows(unittest.TestCase):
         self.assertIn('cron:', nightly)
         self.assertIn('scripts/test_level.py nightly', nightly)
 
+    def test_browser_tests_follow_the_published_image(self):
+        # Started side by side with the publication, they would look for an image that does not exist yet.
+        started = []
+        tl.start_full_runs('o/r', lambda *args: started.append(args[2]))
+        self.assertEqual(started, ['ci.yml', 'docker-publish.yml'])
+        self.assertNotIn("workflow_run.event == 'push'", self.read('e2e.yml'))
+
 
 if __name__ == '__main__':
     unittest.main()

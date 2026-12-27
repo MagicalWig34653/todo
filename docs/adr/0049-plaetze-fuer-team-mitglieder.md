@@ -4,7 +4,7 @@ Status: angenommen (Karte `EF38C247`, 03.12.2026). Folge von ADR 0047; Grundlage
 
 ## Kontext
 
-ADR 0047 machte den Platz-Schnappschuss „nur für das schreibende Konto lesbar“. Das war die Vorsicht des ersten Schritts. Vaty (Mitglied in Linos Team LAB) sah dadurch eine leere Seite ohne Erklärung. Die Plätze sollen für Team-Mitglieder sichtbar werden, ohne dass über Projekte, die das Mitglied nicht lesen darf, etwas durchsickert.
+ADR 0047 machte den Platz-Schnappschuss „nur für das schreibende Konto lesbar“. Das war die Vorsicht des ersten Schritts. Ein Teammitglied in Linos Team sah dadurch eine leere Seite ohne Erklärung. Die Plätze sollen für Team-Mitglieder sichtbar werden, ohne dass über Projekte, die das Mitglied nicht lesen darf, etwas durchsickert.
 
 ## Entscheidung
 

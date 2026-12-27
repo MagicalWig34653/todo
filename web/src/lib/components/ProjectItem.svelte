@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { LockNote } from '#lib/components/ui/lock-note/index.js';
+	import { needSentence } from '#lib/lockSentences.js';
 	import { tick } from 'svelte';
 	import type { Project } from '#lib/api.js';
 	import { selfAndDescendants, type ProjectNode, flatten, buildTree, planDrop, planStep, type DropPlan, type DropZone } from '#lib/projectTree.js';
@@ -19,6 +21,7 @@
 	import Ellipsis from '@lucide/svelte/icons/ellipsis';
 	import Star from '@lucide/svelte/icons/star';
 	import Users from '@lucide/svelte/icons/users';
+	import { contextMenu } from '#lib/contextMenu.js';
 	import { can, isOwner, roleOf } from '#lib/access.js';
 
 	interface Props {
@@ -57,7 +60,7 @@
 	const mine = $derived(isOwner(project));
 	const role = $derived(roleOf(project));
 	/** Disabled menu entries explain which role is missing instead of vanishing. */
-	const needManage = $derived(can(role, 'editProject') ? undefined : t('access.need', { role: t('sharing.role.manage') }));
+	const needManage = $derived(can(role, 'editProject') ? undefined : needSentence(project, 'manage'));
 	const needOwner = $derived(mine ? undefined : t('share.transferNotAllowed'));
 	const up = $derived(planStep(all, project.id, -1));
 	const down = $derived(planStep(all, project.id, 1));
@@ -193,6 +196,7 @@
 			ui.dragProjectID === project.id && 'opacity-50'
 		)}
 		use:fitRow
+		{@attach contextMenu(() => (menuOpen = true))}
 		draggable={flat ? undefined : 'true'}
 		data-drop-zone={zone ?? undefined}
 		ondragstart={(e) => {
@@ -249,6 +253,7 @@
 				<MenuItem onclick={() => { onfavorite(project); close(); }}>
 					<Star class="size-4" aria-hidden="true" />{fav ? t('projects.unfavorite') : t('projects.favorite')}
 				</MenuItem>
+				{#if needManage}<LockNote class="max-w-64 px-2.5 py-1.5" sentence={needManage} testid="project-item-lock" />{/if}
 				<MenuItem disabled={!!needManage} title={needManage} onclick={() => { open('rename'); close(); }}>{t('common.rename')}</MenuItem>
 				<MenuItem disabled={!!needManage} title={needManage} onclick={() => { open('sub'); close(); }}>{t('projects.addSub')}</MenuItem>
 				<MenuItem disabled={!up} testid="project-move-up" onclick={() => { if (up) onreorder(project, up); close(); }}>{t('projects.moveUp')}</MenuItem>

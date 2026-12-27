@@ -145,7 +145,7 @@ Zwei Dinge heißen „Assistent“: der **Assistent in der Seitenleiste** (pers�
 
 - Nur Konten auf der Liste unter Einstellungen › Verwaltung › Assistent. Ein Administratorkonto zählt ohne Eintrag nicht.
 - Administratoren tragen Konten ein und nehmen sie heraus. Wer nicht auf der Liste steht, kann über „Bei Lino anfragen“ anfragen.
-- Vorgabe (4.12.): Lino und Vaty, keine weiteren Nutzer. Das ist eine Regel für die Pflege der Liste; der Server begrenzt die Zahl nicht. Bei der Einrichtung steht das erste Administratorkonto darauf.
+- Vorgabe (4.12.): Lino und ein Teammitglied, keine weiteren Nutzer. Das ist eine Regel für die Pflege der Liste; der Server begrenzt die Zahl nicht. Bei der Einrichtung steht das erste Administratorkonto darauf.
 - Ein Verbrauchskontingent gibt es dafür nicht (höchstens 10 offene Fragen je Konto).
 
 ### Was der Assistent in der Seitenleiste darf

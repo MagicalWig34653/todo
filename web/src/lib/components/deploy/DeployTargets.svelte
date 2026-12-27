@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { needSentence } from '#lib/lockSentences.js';
+	import LoadFailed from '#lib/components/app/LoadFailed.svelte';
 	import { tick, untrack } from 'svelte';
 	import { api, type Project } from '#lib/api.js';
 	import { can, roleOf } from '#lib/access.js';
@@ -196,10 +198,7 @@
 	{#if status === 'loading'}
 		<Card loading aria-label={t('deploy.loading')} />
 	{:else if status === 'failed'}
-		<div class="flex flex-wrap items-center gap-2" role="alert">
-			<span>{t('deploy.loadFailed')}</span>
-			<Button size="sm" variant="outline" onclick={() => void load()}>{t('common.retry')}</Button>
-		</div>
+		<LoadFailed text={t('deploy.loadFailed')} onretry={load} />
 	{:else if editing}
 		<form bind:this={formEl} class="flex min-w-0 flex-col gap-4" novalidate data-testid="deploy-form" onsubmit={(e) => { e.preventDefault(); void save(); }}>
 			<h3 class="font-semibold">{existing ? t('deploy.form.edit', { name: existing.name }) : t('deploy.form.new')}</h3>
@@ -349,7 +348,7 @@
 		<p class="text-muted-foreground text-sm">{t('deploy.intro')}</p>
 		<p class="text-muted-foreground text-xs">{t('deploy.agentsNote')}</p>
 		{#if !canManage}
-			<p class="surface-well rounded-2xl p-3 text-sm" data-testid="deploy-readonly">{t('deploy.readonly')} {t('deploy.deployRight')}</p>
+			<p class="surface-well rounded-2xl p-3 text-sm" data-testid="deploy-readonly">{needSentence(project, 'manage')} {t('deploy.deployRight')}</p>
 		{/if}
 
 		{#if targets.length === 0}

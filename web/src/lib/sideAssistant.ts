@@ -110,6 +110,8 @@ function apiBlocked(reason: AssistantApiReason, isAdmin: boolean, now: Date): Fi
 		({ kind: 'apiBlocked' as const, title: reasonText(reason), body, settings: isAdmin ? settings : null });
 	if (reason === 'limit_reached')
 		return notice(t(isAdmin ? 'assistantChat.route.limitBodyAdmin' : 'assistantChat.route.limitBody', { date: nextMonth(now) }), t('assistantChat.route.changeLimit'));
+	if (reason === 'no_account_right')
+		return notice(t(isAdmin ? 'assistantChat.route.noRightBodyAdmin' : 'assistantChat.route.noRightBody'), t('assistantChat.route.grantAccount'));
 	return notice(t('assistantChat.route.blockedBody'), reason === 'project_not_released' ? t('assistantChat.route.openRelease') : null);
 }
 /** The box above the field while no question is open. */
@@ -119,6 +121,12 @@ export function fieldNotice(s: AssistantChatStatus, isAdmin = false, now = new D
 	const runner = runnerReason(s);
 	if (!api || !runner) return null;
 	return { kind: 'nobody', title: t('assistantChat.route.nobody.title'), body: t('assistantChat.route.nobody.body', { api, runner }) };
+}
+/** An open question hides the box only while its own notice already says it: a running answer, a limit, or the runner way. */
+export function noticeAtField(s: AssistantChatStatus, open: AssistantChatMessage | null, isAdmin = false, now = new Date()): FieldNotice | null {
+	const said = open ? messageNotice(open)?.kind : null;
+	if (open && (routeOf(s) !== 'api' || said === 'working' || said === 'limit')) return null;
+	return fieldNotice(s, isAdmin, now);
 }
 /** The line and the placeholder follow the same truth as the box above them (`waiting` = the open question waits for the runner). */
 const runnerAway = (s: AssistantChatStatus, waiting: boolean) => waiting || s.runner === 'offline';

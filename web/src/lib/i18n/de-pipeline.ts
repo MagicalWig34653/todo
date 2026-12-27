@@ -167,7 +167,6 @@ export const dePipeline = {
 	'pipeline.settings.loading': 'Einstellungen werden geladen …',
 	'pipeline.settings.loadFailed': 'Die Einstellungen konnten nicht geladen werden.',
 	'pipeline.settings.unsupported': 'Dieser Server kennt die Pipeline-Einstellungen noch nicht.',
-	'pipeline.settings.readonly': 'Du kannst die Einstellungen ansehen. Ändern können sie nur Personen mit Verwaltungsrecht in diesem Projekt.',
 	'pipeline.settings.steps': 'Schritte',
 	'pipeline.settings.stepsHint': 'Ausgeschaltete Schritte werden übersprungen und nicht gezählt.',
 	'pipeline.settings.step.planner': 'Schreibt den Plan.',

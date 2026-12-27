@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { whoSentence } from '#lib/lockSentences.js';
+	import LoadFailed from '#lib/components/app/LoadFailed.svelte';
 	import LoadingPlaceholder from '#lib/components/LoadingPlaceholder.svelte';
 	import { onMount, tick } from 'svelte';
 	import { api, ApiError, type ChatRoleAsk, type ChatThread, type FeedItem, type Project, type Question, type Role } from '#lib/api.js';
@@ -193,10 +195,7 @@
 	<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 	<div bind:this={scroller} class="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-3" role="region" aria-label={t('chat.messages')} tabindex="0">
 		{#if loadFailed}
-			<div class="flex flex-col items-start gap-2 text-sm" role="alert" data-testid="chat-load-failed">
-				<p>{t('chat.loadFailed')}</p>
-				<Button variant="outline" size="sm" onclick={load}>{t('chat.retry')}</Button>
-			</div>
+			<LoadFailed text={t('chat.loadFailed')} onretry={load} testid="chat-load-failed" />
 		{:else if messages === null}
 			<LoadingPlaceholder label={t('chat.messagesLoading')} testid="chat-conversation-loading" blocks={['col-span-2 h-10']} />
 		{:else if messages.length === 0 && outbox.length === 0}
@@ -241,7 +240,7 @@
 	<div class="border-t p-3 pb-[max(0.75rem,var(--safe-bottom))]">
 		{#if hint}
 			<div class="surface-well flex flex-col items-start gap-2 rounded-xl p-3 text-sm">
-				<p data-testid="chat-hint">{hint}</p>
+				<p data-testid="chat-hint">{hint} {whoSentence('lock.managedBy', project)}</p>
 				{#if ask}
 					{#if alreadyAsked && (alreadyAsked === 'edit' || alreadyAsked === ask)}
 						<p class="text-muted-foreground text-xs" role="status" data-testid="chat-role-asked">{t('chat.roleRequest.sent', { role: t(`chat.roleName.${alreadyAsked}`) })}</p>

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import LoadFailed from '#lib/components/app/LoadFailed.svelte';
 	import LoadingPlaceholder from '#lib/components/LoadingPlaceholder.svelte';
 	import { onMount } from 'svelte';
 	import { api } from '#lib/api.js';
@@ -51,8 +52,7 @@
 <Panel title={t('assistantChat.apiAccounts.title')} description={t('assistantChat.apiAccounts.hint')}>
 	<div data-testid="assistant-api-accounts" class="flex flex-col gap-2">
 		{#if failed}
-			<p class="text-destructive text-sm" role="alert">{t('assistantChat.apiAccounts.failed')}</p>
-			<div><Button size="sm" variant="outline" class="min-h-11 menu:min-h-8" onclick={load}>{t('assistant.retry')}</Button></div>
+			<LoadFailed text={t('assistantChat.apiAccounts.failed')} onretry={load} />
 		{:else if allowed === null}
 			<LoadingPlaceholder label={t('assistantChat.apiAccounts.loading')} testid="assistant-api-accounts-loading" blocks={['col-span-2 h-10']} />
 		{:else if users.length === 0}

@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Todolino – Steuerzentrale, Agentenhandbuch, Fragen, Reviews, Fortschritt, Build-Screenshots
-  version: 1.21.0
+  version: 1.22.0
   description: 'Seit 1.13.0 (ADR 0046) trägt card.task zusätzlich createdVia (app|web|mcp) und bei mcp createdViaName; fehlt bei Altdaten.
 
     ADR 0014. Alle Pfade außer /v1/manual verlangen Sitzung oder Bearer. Unsichtbare/fremde Objekte: 404, zu geringe Rolle: 403,
@@ -193,7 +193,7 @@ paths:
       responses: {'200': {description: 'QuestionDTO[]'}}
     post:
       operationId: askQuestion
-      summary: '{prompt, options?, blocking?, agentName?, idempotencyKey?}'
+      summary: '{prompt, options?, blocking?, agentName?, idempotencyKey?, assigneeID?, alarm?}; seit 1.22.0 tragen QuestionDTO und die Fragen der Uebersicht alarm (Sicherheitsalarm, Karte 6B3F41C9)'
       responses: {'201': {description: QuestionDTO}}
   /v1/tasks/{id}/review:
     post:

@@ -1,4 +1,7 @@
 <script lang="ts">
+	import { LockNote } from '#lib/components/ui/lock-note/index.js';
+	import { needSentence } from '#lib/lockSentences.js';
+	import LoadFailed from '#lib/components/app/LoadFailed.svelte';
 	import type { Snippet } from 'svelte';
 	import Ticks from '#lib/components/ui/ticks/ticks.svelte';
 	import { Card } from '#lib/components/ui/card/index.js';
@@ -31,7 +34,6 @@
 	import { Select } from '#lib/components/ui/select/index.js';
 	import Check from '@lucide/svelte/icons/check';
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
-	import Lock from '@lucide/svelte/icons/lock';
 	import Link2 from '@lucide/svelte/icons/link-2';
 	import SquareArrowOutUpRight from '@lucide/svelte/icons/square-arrow-out-up-right';
 	import MenuItem from '../app/MenuItem.svelte';
@@ -151,7 +153,8 @@
 	}
 	/** Primitive on purpose: the card is read once per card, not once per new object for the same one. */
 	const cardKey = $derived(`${card.type}:${card.id}`);
-	$effect(() => {
+	// Before the DOM is drawn: a card seen before must not show the placeholder for a frame first.
+	$effect.pre(() => {
 		void cardKey;
 		data = untrack(() => seenView<LoadedCard>(cardKeyOf(card))) ?? null;
 		kept = untrack(() => data) !== null;
@@ -193,8 +196,8 @@
 	const project = $derived(projectID ? workspace.projects.find((p) => p.id === projectID) : null);
 	const canEdit = $derived(project ? can(roleOf(project), 'addTask') : false);
 	const canComment = $derived(project ? can(roleOf(project), 'comment') : false);
-	const needEditText = $derived(t('access.need', { role: t('sharing.role.edit') }));
-	const needCommentText = $derived(t('access.need', { role: t('sharing.role.comment') }));
+	const needEditText = $derived(project ? needSentence(project, 'edit') : '');
+	const needCommentText = $derived(project ? needSentence(project, 'comment') : '');
 	/** Starting the pipeline on a runner is the owner's right, edit access never implies it. */
 	const mayStart = $derived(project ? mayStartAgents(project) : false);
 	const lockedReason = $derived(project ? agentStartSentence(project) : '');
@@ -468,7 +471,7 @@ async function deleteTask() {
 					{task}
 					{close}
 					{canEdit}
-					needEdit={canEdit ? undefined : t('access.need', { role: t('sharing.role.edit') })}
+					needEdit={canEdit ? undefined : needEditText}
 					onopenproject={projectID ? () => onopenproject(projectID) : undefined}
 					onstatus={setStatus}
 					onmove={() => void startMove()}
@@ -487,10 +490,9 @@ async function deleteTask() {
 	</CardHeader>
 
 	{#if error}
-		<div class="flex flex-col items-start gap-3 p-5" role="alert" data-testid="card-error">
-			<p class="text-destructive font-medium">{error.missing ? t('card.missing') : t('card.loadFailed')}</p>
-			{#if !error.missing}<p class="text-muted-foreground">{error.text}</p>{/if}
-			{#if !error.missing}<Button variant="outline" onclick={() => { error = null; void load(); }}>{t('common.retry')}</Button>{/if}
+		<div class="flex flex-col items-start gap-3 p-5" data-testid="card-error">
+			{#if error.missing}<p class="text-destructive font-medium" role="alert">{t('card.missing')}</p>
+			{:else}<LoadFailed text={t('card.loadFailed')} detail={error.text} onretry={() => { error = null; void load(); }} class="self-stretch" />{/if}
 		</div>
 	{:else if !data}
 		<div class="flex h-72 flex-col gap-3 p-5" role="status" aria-label={t('common.loading')} data-testid="card-skeleton">
@@ -624,7 +626,7 @@ async function deleteTask() {
 							<!-- Confirmed at once like in the lists, but kept in place (no collapse): the reload after the server's answer swaps
 							     the block for the answered one at the same spot, so nothing leaves and comes back (card 82DC34E0). -->
 							<SettleSlot keys={[settleKey.question(q.id)]} keep>
-								<QuestionAnswer createdAt={q.createdAt} id={q.id} prompt={q.prompt} options={q.options} blocking={q.blocking} askedBy={q.askedByLabel} size="default" projectID={task.projectID} assigneeID={q.assigneeID} assigneeName={q.assigneeName} onanswered={changed} signal />
+								<QuestionAnswer alarm={q.alarm} createdAt={q.createdAt} id={q.id} prompt={q.prompt} options={q.options} blocking={q.blocking} askedBy={q.askedByLabel} size="default" projectID={task.projectID} assigneeID={q.assigneeID} assigneeName={q.assigneeName} onanswered={changed} signal />
 								{#if !q.agentQuestionID && ((q.askedByType === 'Person' && q.askedByID === auth.user?.id) || (!!q.assigneeID && q.assigneeID === auth.user?.id))}
 									<Button variant="ghost" size="sm" class="self-start" data-testid="question-withdraw" onclick={() => withdrawQuestion(q.id)}>{t('cc.question.withdraw')}</Button>
 								{/if}
@@ -753,7 +755,7 @@ async function deleteTask() {
 					{:else if tab === 'tech'}
 						<!-- Both keep their own empty and error states (an old pipeline or tests link lands here, too). -->
 						{#if runs.length > 0 || runsFailed}<CardRuns {runs} failed={runsFailed} onretry={() => task && void loadRuns(task.id)} />{/if}
-						<CardPipeline view={pipeline} controller={pipelineControl} {canEdit} {mayStart} {lockedReason} reviewPending={review?.state === 'pending'} onreview={showReview} ondecided={changed} />
+						<CardPipeline view={pipeline} controller={pipelineControl} {canEdit} {mayStart} {lockedReason} project={project ?? undefined} reviewPending={review?.state === 'pending'} onreview={showReview} ondecided={changed} />
 						<section class="flex flex-col gap-1.5 border-t pt-4" aria-label={t('card.tab.live')} data-testid="card-live-section">
 							<TaskLive taskID={task.id} hasRuns={runs.length > 0 || runsFailed} />
 						</section>
@@ -768,7 +770,7 @@ async function deleteTask() {
 				<Card class="flex shrink-0 flex-col px-4 py-1">
 				{#if isTask && task}
 					{#if !canEdit}
-						<p class="text-muted-foreground flex items-start gap-2 pt-3 text-xs" data-testid="side-readonly"><Lock class="mt-px size-3.5 shrink-0" aria-hidden="true" />{needEditText}</p>
+						<LockNote class="pt-3" sentence={needEditText} testid="side-readonly" />
 					{/if}
 					<!-- Assignees, dependencies and milestones belong to the project: after a move they load again. -->
 					{#key task.projectID}

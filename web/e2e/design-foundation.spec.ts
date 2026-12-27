@@ -44,7 +44,7 @@ for (const mode of ['light', 'dark'] as const) {
 				['board', projectPath, () => page.getByText('Versandregeln festlegen')],
 				['card', `/for-you?card=task:${taskID}`, () => page.getByTestId('card-dialog').getByTestId('card-title')],
 				['settings', '/settings/appearance', () => page.getByTestId('view-heading')],
-				['pipeline', '/pipeline', () => page.getByRole('heading', { name: /Pipeline/ })]
+				['machines', '/machines', () => page.getByRole('heading', { name: /Rechner/ })]
 			];
 			for (const [name, url, ready] of areas) {
 				await page.goto(url);

@@ -877,6 +877,8 @@ export interface QuestionBrief {
 	prompt: string;
 	options: string[];
 	blocking: boolean;
+	/** Security alarm (additive; absent on older servers). */
+	alarm?: boolean;
 	askedByType: ActorType;
 	askedByLabel?: string | null;
 	createdAt?: string | null;
@@ -1150,6 +1152,7 @@ export interface Question {
 	prompt: string;
 	options: string[];
 	blocking: boolean;
+	alarm?: boolean;
 	state: 'open' | 'answered' | 'withdrawn';
 	answer?: string | null;
 	answeredAt?: string | null;
@@ -1240,7 +1243,7 @@ export class ApiError extends Error {
 	constructor(
 		readonly status: number,
 		readonly reason?: string,
-		/** What is missing and who can change it, in the words of the server; only some refusals have it. */
+		/** Plain sentence of a refusal (403): what is missing, why, who can change it. */
 		readonly sentence?: string
 	) {
 		super(reason ?? `HTTP ${status}`);
@@ -1281,7 +1284,7 @@ export interface OverviewSession { sessionName: string; activity: string; update
 export interface OverviewJob { jobID: string; taskID: string; state: string; mode: string; progress: string }
 /** `id`: the build artifact (one screenshot), unique per entry; absent from servers before session-status 1.5.0. `buildID` repeats across screenshots of one build. */
 export interface OverviewBuild { id?: string; taskID: string; buildID: string; label?: string | null; platform?: string | null; commit?: string | null; status?: BuildStatus | null; createdAt: string }
-export interface OverviewOpenItem { id: string; taskID: string; taskTitle: string; text: string; createdAt: string }
+export interface OverviewOpenItem { id: string; taskID: string; taskTitle: string; text: string; createdAt: string; alarm?: boolean }
 /** label, platform and status only for build.added / build.status_changed (contract session-status 1.3.0). */
 export interface OverviewEvent { taskID: string; taskTitle: string; kind: string; actorType: string; createdAt: string; label?: string | null; platform?: string | null; status?: BuildStatus | null }
 export interface OverviewProject {
@@ -1315,7 +1318,7 @@ export interface NowActive {
 	dueAt?: string;
 	percent?: number | null;
 }
-export interface NowWaiting { kind: 'question' | 'review'; id: string; projectID: string; projectName: string; taskID: string; taskTitle: string; text: string; createdAt: string }
+export interface NowWaiting { kind: 'question' | 'review'; id: string; projectID: string; projectName: string; taskID: string; taskTitle: string; text: string; createdAt: string; alarm?: boolean }
 export interface NowDone { taskID: string; title: string; projectID: string; projectName: string; doneAt: string }
 /** `runningPeople` / `runningAgents` (contract 1.6.0, optional on older servers): who works on what `running` counts. */
 export interface NowCounts { running: number; waiting: number; recentlyDone: number; silent: number; runningPeople?: number; runningAgents?: number }
@@ -1384,6 +1387,8 @@ export interface Seat {
 	/** 1.8.0 (card 76496935): the time of each station change, and rework after a rejection. */
 	trail?: PipelineStep[] | null;
 	rework?: PipelineRework | null;
+	/** 1.10.0: key of the machine the order runs on; absent = not reported. */
+	machine?: string | null;
 }
 // 1.8.0 (card 76496935, contracts/seats.yaml): the right half of the pipeline as the orchestrator reports it.
 export type PipelineStationName = 'ready' | 'work' | 'waiting' | 'test' | 'review' | 'merge' | 'release' | 'use';
@@ -1405,6 +1410,26 @@ export interface PipelineDeployment {
 	next?: { person: string; personID?: string | null; text?: string | null } | null;
 	stuck?: PipelineStuck | null;
 }
+/** Machine view (card 4DB2D02B, contracts/machines.yaml): what each device last reported; a missing value is unknown. */
+export interface Machine {
+	key: string;
+	name: string;
+	kind: 'laptop' | 'server' | 'cloud';
+	reportedAt?: string;
+	stale: boolean;
+	cpuPercent?: number;
+	memoryUsedGB?: number;
+	memoryTotalGB?: number;
+	diskFreeGB?: number;
+	diskTotalGB?: number;
+	slotsUsed?: number;
+	slotsTotal?: number;
+	capabilities: string[];
+	note?: string;
+	warning?: 'disk_low';
+}
+export interface MachinesResponse { serverTime: string; doneToday: number; machines: Machine[] }
+
 /** Queue entry (contracts/seats.yaml 1.2.0, card 15E7AF83): `folge` waits for a seat, `wartet` on Lino, `rechenlauf` on a test run, `pruefung` is done. */
 export type QueueType = 'folge' | 'wartet' | 'rechenlauf' | 'pruefung';
 /** What the owner wished: start on the instant seat, or move to the front (priority 1 stays in front). */
@@ -1438,6 +1463,8 @@ export interface QueueEntry {
 	trail?: PipelineStep[] | null;
 	rework?: PipelineRework | null;
 	stuck?: PipelineStuck | null;
+	/** 1.10.0: key of the machine the entry waits for or runs on. */
+	machine?: string | null;
 }
 /** `queue` is missing on servers before 1.2.0; the server already sorts it (rank, wishes, priority 1 in front). */
 /** 1.3.0 (card 42EBA1D0): one of Lino's orders to the Brain. */
@@ -1824,6 +1851,8 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 			request<OverviewNow>('GET', `/overview/now${query({ compact: opts.compact ? 'true' : undefined, limit: opts.compact ? opts.limit : undefined })}`),
 		/** Last snapshot of the Brain's seats; `snapshot` is null before the first report. */
 		seats: () => request<SeatsResponse>('GET', '/seats'),
+		/** `since`: start of the reader's day, for the number of tasks finished today. */
+		machines: (since: string) => request<MachinesResponse>('GET', `/machines?since=${encodeURIComponent(since)}`),
 		/** Hands one card to the own instant seat (replaces an earlier one). */
 		assignInstantSeat: (taskID: string) => request<{ instant: SeatInstant | null }>('PUT', '/seats/instant', { taskID }),
 		withdrawInstantSeat: () => request<{ instant: SeatInstant | null }>('DELETE', '/seats/instant'),

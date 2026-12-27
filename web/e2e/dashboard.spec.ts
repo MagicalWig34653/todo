@@ -1,6 +1,7 @@
 import { expect, test, type Page } from './support/systemprotokolle';
 import { signedInPage } from './support/session';
 import { connect, mcp } from './support/oauth';
+import { writeFile } from 'node:fs/promises';
 
 // Start page with widgets (card 6D4BB1C9). Needs a fresh backend database: scripts/web-check.sh dashboard
 // DASHBOARD_SHOTS=<dir> also writes the pictures for the card (light and dark, desktop and phone).
@@ -22,8 +23,13 @@ test.afterAll(async () => {
 const widgetOrder = (p: Page) => p.getByTestId('dash-grid').locator(':scope > [data-testid^="widget-"]').evaluateAll((list) => list.map((s) => s.getAttribute('data-testid')!.replace('widget-', '')));
 const noSideScroll = async (p: Page) => expect(await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
 
-async function shoot(p: Page, name: string) {
-	const dir = process.env.DASHBOARD_SHOTS;
+// The blur behind the nearly solid phone bar sometimes leaves a part of it unpainted in the tall headless window.
+const SETTLED_SHOT = { fullPage: true, animations: 'disabled', style: '.dock-glass { backdrop-filter: none !important }' } as const;
+
+// Window height that shows the whole page with the fixed phone bar below the last tile.
+const pageHeight = () => Math.max(document.documentElement.scrollHeight, Math.ceil(document.querySelector('[data-testid="dashboard"]')!.getBoundingClientRect().bottom + window.scrollY) + 96);
+
+async function shoot(p: Page, name: string, dir = process.env.DASHBOARD_SHOTS) {
 	if (!dir) return;
 	await expect(p.getByTestId('widget-loading')).toHaveCount(0);
 	for (const scheme of ['light', 'dark'] as const) {
@@ -31,10 +37,10 @@ async function shoot(p: Page, name: string) {
 		await p.evaluate(() => document.fonts.ready);
 		// Grow the window to the content: a full-page shot would leave the fixed phone tab bar in the middle of the picture.
 		const size = p.viewportSize()!;
-		const height = await p.evaluate(() => Math.ceil(document.querySelector('[data-testid="dashboard"]')!.getBoundingClientRect().bottom + window.scrollY) + 96);
+		const height = await p.evaluate(pageHeight);
 		await p.setViewportSize({ width: size.width, height: Math.max(size.height, height) });
 		// Finish colour transitions first, or a theme switch is captured half way (invisible buttons).
-		await p.screenshot({ path: `${dir}/${name}-${scheme}.png`, fullPage: true, animations: 'disabled' });
+		await p.screenshot({ path: `${dir}/${name}-${scheme}.png`, ...SETTLED_SHOT });
 		await p.setViewportSize(size);
 	}
 	await p.emulateMedia({ colorScheme: null });
@@ -50,10 +56,23 @@ test('a new account starts on the overview; empty widgets explain without repeat
 	await expect(board.getByTestId('widget-projects')).toContainText('Noch keine Projekte');
 	await expect(board.getByTestId('widget-flow')).toContainText('Gerade ist nichts unterwegs');
 	await expect(board.getByRole('button', { name: /Aufgabe erstellen|Projekt anlegen|Projekt hinzufügen/ })).toHaveCount(0);
-	await shoot(page, 'leer-desktop');
+	await expect(board.getByTestId('widget-utilization')).toContainText('Rechner unter Agenten koppeln.');
+	// E2E_PICTURES is the folder the CI run keeps as an artifact.
+	const pictures = process.env.DASHBOARD_SHOTS ?? process.env.E2E_PICTURES;
+	await shoot(page, 'leer-desktop', pictures);
+	await page.setViewportSize({ width: 820, height: 1180 });
+	await noSideScroll(page);
+	await shoot(page, 'leer-tablet', pictures);
 	await page.setViewportSize(PHONE);
 	await noSideScroll(page);
-	await shoot(page, 'leer-phone');
+	// Card 20955E30: the empty tiles "Für dich" and "Ablauf" say their sentence without a grey box, about half as high on the phone.
+	for (const id of ['forYou', 'flow']) {
+		const tile = board.getByTestId(`widget-${id}`);
+		await expect(tile.getByTestId('widget-empty')).toBeVisible();
+		await expect(tile.locator('.surface-well')).toHaveCount(0);
+		expect((await tile.boundingBox())!.height, `height of the empty tile ${id}`).toBeLessThan(110);
+	}
+	await shoot(page, 'leer-phone', pictures);
 });
 
 test('the old overview address leads to the start page, and there is no second overview', async () => {
@@ -356,4 +375,77 @@ test('the load tile shows a placeholder and does not jump when the values arrive
 			await context.close();
 		}
 	}
+});
+
+// Card 20955E30: with content both tiles grow again. An own person, so they start empty whatever ran before.
+test('the tiles "Für dich" and "Ablauf" grow with content, in every state and on every size', async ({ browser, playwright }) => {
+	test.setTimeout(240_000);
+	const dir = process.env.DASHBOARD_SHOTS ?? process.env.E2E_PICTURES;
+	const invitation = (await (await page.request.post('/v1/invitations', { ...json, data: {} })).json()) as { token: string };
+	const own = await signedInPage(browser, 'Nele Sommer', invitation.token);
+	const sizes = { desktop: DESKTOP, tablet: { width: 820, height: 1180 }, phone: PHONE };
+	const heights: Record<string, number> = {};
+
+	const look = async (state: 'leer' | 'inhalt' | 'laden' | 'fehler') => {
+		for (const device of ['desktop', 'tablet', 'phone'] as const) {
+			for (const colorScheme of ['light', 'dark'] as const) {
+				// A fresh context has the session but no remembered answers, like a first visit.
+				const context = await browser.newContext({ storageState: await own.context().storageState(), viewport: sizes[device], colorScheme, serviceWorkers: 'block' });
+				const p = await context.newPage();
+				await p.route(/\/v1\/(feed|seats)(\?|$)/, async (route) => {
+					if (state === 'fehler') return route.fulfill({ status: 500, json: { error: true, reason: 'broken on purpose' } });
+					// 'laden': never answered.
+					if (state !== 'laden') await route.continue();
+				});
+				await p.goto('/');
+				const forYou = p.getByTestId('widget-forYou');
+				const flow = p.getByTestId('widget-flow');
+				if (state === 'leer') {
+					await expect(forYou.getByTestId('widget-empty')).toBeVisible();
+					await expect(flow.getByTestId('widget-empty')).toBeVisible();
+				} else if (state === 'inhalt') {
+					await expect(forYou).toContainText('Soll das Kräuterbeet an die Südseite?');
+					await expect(flow.getByTestId('flow-work')).toBeVisible();
+				} else {
+					for (const tile of [forYou, flow]) await expect(tile.getByTestId(state === 'laden' ? 'widget-loading' : 'widget-retry').first()).toBeVisible();
+				}
+				if (state !== 'laden') await expect(p.getByTestId('widget-loading')).toHaveCount(0);
+				await p.evaluate(() => document.fonts.ready);
+				await p.waitForTimeout(400);
+				await noSideScroll(p);
+				const height = await p.evaluate(pageHeight);
+				await p.setViewportSize({ width: sizes[device].width, height: Math.max(sizes[device].height, height) });
+				for (const id of ['forYou', 'flow']) heights[`${state} ${id} ${device} ${colorScheme}`] = Math.round((await p.getByTestId(`widget-${id}`).boundingBox())!.height);
+				if (dir) {
+					await p.screenshot({ path: `${dir}/kacheln-${state}-${device}-${colorScheme}.png`, ...SETTLED_SHOT });
+					for (const id of ['forYou', 'flow']) await p.getByTestId(`widget-${id}`).screenshot({ path: `${dir}/kachel-${id}-${state}-${device}-${colorScheme}.png`, ...SETTLED_SHOT, fullPage: undefined });
+				}
+				await context.close();
+			}
+		}
+	};
+
+	await look('leer');
+
+	const post = async <T>(url: string, data: unknown) => (await (await own.request.post(url, { ...json, data })).json()) as T;
+	const project = await post<{ id: string }>('/v1/projects', { name: 'Gartenplan' });
+	const task = await post<{ id: string }>('/v1/tasks', { projectID: project.id, title: 'Beete planen' });
+	const { token } = await connect(own, 'Claude (Agent)', [project.id]);
+	const agent = await playwright.request.newContext({ baseURL: test.info().project.use.baseURL });
+	await mcp(agent, token, 'ask_question', { taskID: task.id, prompt: 'Soll das Kräuterbeet an die Südseite?', options: ['Ja', 'Nein'] });
+	await agent.dispose();
+	const now = new Date().toISOString();
+	const seat = { id: 'claude-1', kind: 'claude', state: 'running', project: 'Gartenplan', projectID: project.id, card: 'Beete planen', taskID: task.id, job: 'Beete planen', since: now, lastSign: now };
+	const report = await own.request.put('/v1/seats', { ...json, data: { header: { ampel: 'gruen' }, seats: [seat, { id: 'claude-2', kind: 'claude', state: 'free' }], queue: [] } });
+	expect(report.ok(), await report.text()).toBeTruthy();
+	await look('inhalt');
+	await look('laden');
+	await look('fehler');
+
+	if (dir) await writeFile(`${dir}/tile-heights.json`, JSON.stringify(heights, null, 1));
+	// Beside other tiles a tile is as high as its row, so "for you" is compared where it stands alone: on the phone.
+	for (const key of ['forYou phone light', 'forYou phone dark', 'flow phone light', 'flow phone dark', 'flow tablet light', 'flow desktop light']) {
+		expect(heights[`inhalt ${key}`], `${key}: empty ${heights[`leer ${key}`]} px`).toBeGreaterThan(heights[`leer ${key}`]);
+	}
+	await own.context().close();
 });

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import LoadFailed from '#lib/components/app/LoadFailed.svelte';
 	import type { JobListItem } from '#lib/api.js';
 	import { JOB_STATUS } from '#lib/agentsLogic.js';
 	import { t, type MessageKey } from '#lib/i18n/index.js';
@@ -16,10 +17,7 @@
 <section class="flex min-w-0 flex-col gap-2" aria-labelledby="card-runs-title" data-testid="card-runs">
 	<h3 class="label-mono" id="card-runs-title">{t('agents.cardRuns')}</h3>
 	{#if failed}
-		<div class="flex flex-wrap items-center gap-2 text-sm" role="alert" data-testid="card-runs-failed">
-			<span>{t('agents.cardRunsFailed')}</span>
-			<Button size="sm" variant="outline" onclick={onretry}>{t('common.retry')}</Button>
-		</div>
+		<LoadFailed text={t('agents.cardRunsFailed')} onretry={onretry} testid="card-runs-failed" />
 	{/if}
 	{#if runs.length > 0}
 	<ul class="surface-module flex flex-col divide-y rounded-2xl">

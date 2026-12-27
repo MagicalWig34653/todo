@@ -45,8 +45,8 @@ export interface PhoneConversation {
 	usage?: PhoneUsage;
 	agenda?: PhoneAgendaCounts;
 	streamPath?: string;
-	kubusNotice: boolean;
-	kubusNoticeText?: string;
+	localOnlyNotice: boolean;
+	localOnlyNoticeText?: string;
 }
 
 /** Which question or review a conversation is about (card 18ADA170: "Mit dem Brain sprechen" on a card). */

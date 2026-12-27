@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { contextMenu } from '#lib/contextMenu.js';
 	import { prefetchTask } from '#lib/cardData.js';
 	import type { ComponentProps, Snippet } from 'svelte';
 	import { api, type Task, type TaskStatus } from '#lib/api.js';
@@ -92,7 +93,7 @@
 	{@attach prefetchTask(task.id)}
 	class="group/row surface-module relative min-w-0 rounded-xl border border-transparent p-[min(0.75rem,12px)] transition-colors hover:border-foreground/20"
 	data-testid={testid}
-	oncontextmenu={(e) => { e.preventDefault(); menuOpen = true; }}
+	{@attach contextMenu(() => (menuOpen = true))}
 	onpointerdown={pressStart}
 	onpointerup={pressEnd}
 	onpointercancel={pressEnd}

@@ -62,13 +62,13 @@ test('pipeline filters, jam key and select have square corners', async ({ browse
 	expect(seats.ok(), await seats.text()).toBe(true);
 
 	const pipeline = async () => {
-		await page.goto('/pipeline');
-		await expect(page.getByTestId('pipeline-work-item')).toHaveCount(3);
+		await page.goto('/machines');
+		await expect(page.getByTestId('machine-job')).toHaveCount(4);
 	};
 	await pipeline();
-	await expectSquare(page.locator('.pipeline-chip'));
+	await expectSquare(page.locator('[data-testid^="pipeline-stage-"] button'));
 	await page.setViewportSize({ width: 390, height: 844 });
-	await expectSquare(page.locator('.mobile-jam button'));
+	await expectSquare(page.locator('[data-testid^="pipeline-stage-"] button'));
 	await page.setViewportSize({ width: 1280, height: 900 });
 	await pictures(page, 'pipeline', pipeline);
 

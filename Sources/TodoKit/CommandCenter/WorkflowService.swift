@@ -323,7 +323,7 @@ struct WorkflowService: Sendable {
             let q = TaskQuestion()
             q.assigneeID = body.assigneeID
             q.taskID = id; q.askedByType = actor.type; q.askedByID = actor.id; q.askedByLabel = label
-            q.prompt = prompt; q.options = options; q.blocking = blocking; q.state = "open"; q.idempotencyKey = hash; q.version = 1
+            q.prompt = prompt; q.options = options; q.blocking = blocking; q.alarm = body.alarm; q.state = "open"; q.idempotencyKey = hash; q.version = 1
             try await q.save(on: tx)
             try await appendActivity(taskID: id, actorType: actor.type, actorID: actor.id, kind: "question.asked", subjectID: q.id, on: tx)
             if blocking, task.status != "done" {

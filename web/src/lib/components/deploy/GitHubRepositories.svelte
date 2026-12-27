@@ -1,4 +1,5 @@
 <script lang="ts">
+	import LoadFailed from '#lib/components/app/LoadFailed.svelte';
 	import LoadingPlaceholder from '#lib/components/LoadingPlaceholder.svelte';
 	import { untrack } from 'svelte';
 	import { api, type Project } from '#lib/api.js';
@@ -111,10 +112,7 @@
 		{#if status === 'loading'}
 			<LoadingPlaceholder label={t('github.loading')} testid="git-hub-repositories-loading" blocks={['col-span-2 h-10']} />
 		{:else if status === 'failed'}
-			<div class="flex flex-wrap items-center gap-2" role="alert">
-				<span class="text-sm">{t('github.loadFailed')}</span>
-				<Button size="sm" variant="outline" onclick={() => void load(projectID)}>{t('common.retry')}</Button>
-			</div>
+			<LoadFailed text={t('github.loadFailed')} onretry={() => load(projectID)} />
 		{:else}
 			<p class="text-muted-foreground text-xs">{t('github.repos.hint')}</p>
 			{#if assigned.length === 0}

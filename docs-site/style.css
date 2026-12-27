@@ -59,3 +59,4 @@ blockquote{margin:1rem 0;padding:.1rem 1rem;border-left:4px solid var(--line);co
 summary{padding-block:10px}
 .foot a{display:inline-block;padding-block:10px}
 .nav a{display:inline-flex;align-items:center;min-height:44px}
+@media(max-width:1023px){.toc a{display:flex;align-items:center;min-height:44px}}

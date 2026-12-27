@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { LockNote } from '#lib/components/ui/lock-note/index.js';
 	import LoadFailed from './app/LoadFailed.svelte';
 	import { onMount } from 'svelte';
 	import { sameList, startLiveRefresh } from '#lib/liveRefresh.js';
@@ -208,6 +209,9 @@
 				{/each}
 			</ul>
 			<p class="text-muted-foreground text-xs" data-testid="team-role-help">{t('teams.roleYou')}: <strong>{iAmAdmin ? t('teams.roleAdmin') : t('teams.roleMember')}</strong>. {t('teams.roleHelp')}</p>
+			{#if !iAmAdmin && members.length > 0}
+				<LockNote testid="team-lock" sentence={t('lock.teamMembers', { names: members.filter((m) => m.isAdmin && m.accepted).map((m) => memberLabel(m, me, t('teams.you'))).join(', ') })} />
+			{/if}
 			{#if iAmAdmin}
 				<form class="flex items-start gap-2" onsubmit={invite}>
 					{#key pickerKey}<PersonPicker bind:value={inviteID} idLabel={t('teams.memberID')} />{/key}

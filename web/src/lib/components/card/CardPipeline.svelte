@@ -1,4 +1,8 @@
 <script lang="ts">
+	import type { Project } from '#lib/api.js';
+	import { LockNote } from '#lib/components/ui/lock-note/index.js';
+	import { needSentence, whoSentence } from '#lib/lockSentences.js';
+	import LoadFailed from '#lib/components/app/LoadFailed.svelte';
 	import LoadingPlaceholder from '#lib/components/LoadingPlaceholder.svelte';
 	import { tick, type Component } from 'svelte';
 	import Circle from '@lucide/svelte/icons/circle';
@@ -53,11 +57,12 @@
 		/** The person may start the execution on a runner (project owner). */
 		mayStart: boolean;
 		lockedReason: string;
+		project?: Project;
 		reviewPending: boolean;
 		onreview: () => void;
 		ondecided: () => void | Promise<void>;
 	}
-	let { view, controller, canEdit, mayStart, lockedReason, reviewPending, onreview, ondecided }: Props = $props();
+	let { view, controller, canEdit, mayStart, lockedReason, project, reviewPending, onreview, ondecided }: Props = $props();
 
 	const data = $derived(view.data);
 	const plan = $derived(data?.plan ?? null);
@@ -122,10 +127,7 @@
 	{#if view.status === 'loading'}
 		<LoadingPlaceholder label={t('pipeline.loading')} testid="card-pipeline-loading" blocks={['col-span-2 h-16']} />
 	{:else if view.status === 'failed'}
-		<div class="flex flex-wrap items-center gap-2" role="alert" data-testid="pipeline-error">
-			<span>{t('pipeline.loadFailed')}</span>
-			<Button size="sm" variant="outline" onclick={() => void controller.retry()}>{t('common.retry')}</Button>
-		</div>
+		<LoadFailed text={t('pipeline.loadFailed')} onretry={() => controller.retry()} testid="pipeline-error" />
 	{:else if !data || isEmptyPipeline(data)}
 		<CardTabEmpty title={t('card.tab.pipeline.emptyTitle')} text={t('card.tab.pipeline.emptyText')} />
 		{#if off.length > 0}
@@ -237,7 +239,7 @@
 						</div>
 					</div>
 				{:else if plan.state === 'proposed'}
-					<p class="text-muted-foreground text-xs" data-testid="pipeline-read-only">{t('pipeline.readOnly')}</p>
+					<LockNote testid="pipeline-read-only" sentence={project ? needSentence(project, 'edit') : t('pipeline.readOnly')} />
 				{/if}
 			</section>
 		{/if}
@@ -250,7 +252,7 @@
 			tabindex="-1"
 			class={['focus-visible:ring-ring/60 -mt-3 rounded-lg font-medium [overflow-wrap:anywhere] outline-none empty:-mt-5 focus-visible:ring-2', message?.tone === 'error' ? 'text-destructive' : message?.tone === 'success' ? 'text-success' : 'text-foreground']}
 			data-testid="pipeline-feedback"
-		>{message ? t(message.key, message.params) : ''}</p>
+		>{message ? (message.sentence ?? t(message.key, message.params)) : ''}</p>
 
 		<!-- Below the message, so nothing moves under the pointer; the second click of a double click is ignored. -->
 		{#if view.confirm && plan && canDecide(data, canEdit)}

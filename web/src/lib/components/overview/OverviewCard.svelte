@@ -107,7 +107,7 @@
 	{/if}
 
 	{#each card.questions as q (q.id)}
-		<QuestionAnswer createdAt={q.createdAt} id={q.id} prompt={q.prompt} options={q.options} blocking={q.blocking} askedBy={q.askedByLabel ?? who(null)} projectID={card.project.id} assigneeID={q.assigneeID} assigneeName={q.assigneeName} onanswered={onchanged} />
+		<QuestionAnswer alarm={q.alarm} createdAt={q.createdAt} id={q.id} prompt={q.prompt} options={q.options} blocking={q.blocking} askedBy={q.askedByLabel ?? who(null)} projectID={card.project.id} assigneeID={q.assigneeID} assigneeName={q.assigneeName} onanswered={onchanged} />
 	{/each}
 	{#if hiddenQuestions > 0}
 		<button type="button" class="text-ui-accent-ink text-left text-xs underline underline-offset-2" onclick={() => onopen(card)}>{t('cc.card.moreQuestions', { count: hiddenQuestions })}</button>

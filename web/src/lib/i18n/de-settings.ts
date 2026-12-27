@@ -7,7 +7,7 @@ export const deSettings = {
 	'settings.search': 'Einstellungen durchsuchen',
 	'settings.search.empty': 'Keine passende Einstellung gefunden.',
 	'settings.notFound': 'Diesen Einstellungsbereich gibt es nicht.',
-	'settings.denied': 'Dieser Bereich ist nur für Administratoren.',
+	'settings.denied': 'Dieser Bereich gehört zur Server-Verwaltung. Ändern kann hier nur, wer Todolino betreibt.',
 	'settings.group.personal': 'Dein Konto',
 	'settings.group.help.description': 'Erste Schritte, Tastaturkürzel, Agentenhandbuch und Version.',
 	'settings.page.account': 'Konto',

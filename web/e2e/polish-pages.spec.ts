@@ -95,7 +95,7 @@ async function tour(mode: (typeof MODES)[number], prefix: string, entries: reado
 const PLAIN: [string, string][] = [
 	['home', '/'], ['for-you', '/for-you'], ['today', '/tasks'], ['upcoming', '/tasks/upcoming'], ['up-next', '/tasks/up-next'],
 	['inbox', '/tasks/inbox'], ['calendar', '/tasks/calendar'], ['trash', '/trash'], ['projects', '/projects'], ['now', '/now'],
-	['pipeline', '/pipeline'], ['costs', '/costs'], ['search', '/search'], ['brain', '/brain'], ['activity', '/activity'],
+	['machines', '/machines'], ['costs', '/costs'], ['search', '/search'], ['brain', '/brain'], ['activity', '/activity'],
 	['not-found', '/nothing-here']
 ];
 const SETTINGS = ['', '/account', '/sign-in', '/appearance', '/teams', '/agent-access', '/help', '/admin-accounts', '/admin-server', '/admin-delivery', '/admin-rules'];
@@ -189,10 +189,10 @@ test('loading and failed state of the main pages', async ({ browser }) => {
 				await page.setViewportSize({ width, height });
 				await page.goto(path);
 				await page.waitForTimeout(900);
-				await shot(`loading-${name}-${size}-${mode}`, width, height, false);
+				await shot(`loading-${name}-${size}-${mode}`, width, height, name.startsWith('settings-'));
 				release();
 				await page.waitForTimeout(900);
-				await shot(`failed-${name}-${size}-${mode}`, width, height, false);
+				await shot(`failed-${name}-${size}-${mode}`, width, height, name.startsWith('settings-'));
 				await context.close();
 			}
 		}

@@ -2,23 +2,12 @@ import Fluent
 import Vapor
 
 /// A refusal that also says in plain words what is missing and who can change it. `reason` stays the stable code;
-/// REST adds `sentence` (`ExplainedRefusalMiddleware`), MCP answers `reason: sentence`.
+/// REST adds `sentence` (`DenialMiddleware`), MCP answers `reason: sentence`.
 struct ExplainedRefusal: AbortError {
     var status: HTTPResponseStatus = .forbidden
     let reason: String
     /// German, shown to the person as it is.
     let sentence: String
-}
-
-struct ExplainedRefusalMiddleware: AsyncMiddleware {
-    private struct Body: Content { var error = true; let reason: String; let sentence: String }
-
-    func respond(to request: Request, chainingTo next: any AsyncResponder) async throws -> Response {
-        do { return try await next.respond(to: request) }
-        catch let refusal as ExplainedRefusal {
-            return try await Body(reason: refusal.reason, sentence: refusal.sentence).encodeResponse(status: refusal.status, for: request)
-        }
-    }
 }
 
 /// Starting agents is its own right of a project (card 4F2C1AE5, `AgentStartRule`); edit access alone never implies it.

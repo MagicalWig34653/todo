@@ -1,4 +1,5 @@
 <script lang="ts">
+	import LoadFailed from '#lib/components/app/LoadFailed.svelte';
 	import LoadingPlaceholder from '#lib/components/LoadingPlaceholder.svelte';
 	import { onMount, tick } from 'svelte';
 	import { api, ApiError, type AssistantChatMessage, type AssistantChatStatus, type AssistantRouteName, type Question } from '#lib/api.js';
@@ -10,7 +11,7 @@
 	import { errorMessage, t } from '#lib/i18n/index.js';
 	import { sameList, startLiveRefresh } from '#lib/liveRefresh.js';
 	import {
-		announceAnswers, canWithdraw, composerHint, composerPlaceholder, runnerBox, limitText, messageNotice, needsPolling, pendingQuestion, sendBody, sourceLabel, routeOf, routeLabel, sendBlocked, fieldNotice, canAskOverApi, suggestions, textTooLong,
+		announceAnswers, canWithdraw, composerHint, composerPlaceholder, runnerBox, limitText, messageNotice, needsPolling, pendingQuestion, sendBody, sourceLabel, routeOf, routeLabel, sendBlocked, noticeAtField, canAskOverApi, suggestions, textTooLong,
 		type AssistantContext
 	} from '#lib/sideAssistant.js';
 	import { sideAssistant } from '#lib/sideAssistant.svelte.js';
@@ -66,7 +67,7 @@
 	const away = $derived(runnerBox(status, auth.user?.isAdmin === true));
 	const route = $derived(routeOf(status));
 	const blocked = $derived(sendBlocked(status));
-	const notAtField = $derived(open ? null : fieldNotice(status, auth.user?.isAdmin === true));
+	const notAtField = $derived(noticeAtField(status, open, auth.user?.isAdmin === true));
 	const empty = $derived(messages !== null && messages.length === 0 && !outgoing);
 	const project = $derived(context.kind === 'none' ? null : workspace.projects.find((p) => p.id === context.projectID) ?? null);
 	const canAnswer = $derived(hasRole(project?.role, 'comment'));
@@ -219,10 +220,7 @@
 	<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 	<div bind:this={scroller} class="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-3" role="region" aria-label={t('assistantChat.messages')} tabindex="0">
 		{#if loadFailed}
-			<div class="flex flex-col items-start gap-2 text-sm" role="alert" data-testid="assistant-load-failed">
-				<p>{t('assistantChat.loadFailed')}</p>
-				<Button variant="outline" size="sm" onclick={load}>{t('assistantChat.reload')}</Button>
-			</div>
+			<LoadFailed text={t('assistantChat.loadFailed')} onretry={load} testid="assistant-load-failed" />
 		{:else if messages === null}
 			<LoadingPlaceholder label={t('assistantChat.loading')} testid="assistant-conversation-loading" blocks={['col-span-2 h-10']} />
 		{:else if empty}
@@ -316,15 +314,18 @@
 						{/if}
 					</div>
 				{:else if notice?.kind === 'apiFailed'}
-					<div class="bg-warning-soft text-foreground flex flex-col gap-2 rounded-xl p-3 text-sm" role="alert" data-testid="assistant-api-failed">
-						<p class="font-bold">{notice.title}</p>
-						<div class="flex flex-wrap gap-2">
-							<Button size="sm" variant="outline" class="min-h-11 menu:min-h-8" disabled={busyID === m.id || blocked} data-testid="assistant-retry" onclick={() => act(m, 'retry')}>{t('assistantChat.retry')}</Button>
-							{#if route === 'api'}
-								<Button size="sm" variant="outline" class="min-h-11 menu:min-h-8" disabled={choosing} data-testid="assistant-to-runner" onclick={() => onroute('runner')}>{t('assistantChat.route.switchToRunner')}</Button>
-							{/if}
+					<!-- With a reason at the field, the older failure would only repeat it without a way out. -->
+					{#if !notAtField}
+						<div class="bg-warning-soft text-foreground flex flex-col gap-2 rounded-xl p-3 text-sm" role="alert" data-testid="assistant-api-failed">
+							<p class="font-bold">{notice.title}</p>
+							<div class="flex flex-wrap gap-2">
+								<Button size="sm" variant="outline" class="min-h-11 menu:min-h-8" disabled={busyID === m.id || blocked} data-testid="assistant-retry" onclick={() => act(m, 'retry')}>{t('assistantChat.retry')}</Button>
+								{#if route === 'api'}
+									<Button size="sm" variant="outline" class="min-h-11 menu:min-h-8" disabled={choosing} data-testid="assistant-to-runner" onclick={() => onroute('runner')}>{t('assistantChat.route.switchToRunner')}</Button>
+								{/if}
+							</div>
 						</div>
-					</div>
+					{/if}
 				{:else if notice?.kind === 'failed'}
 					<div class="bg-destructive/10 text-foreground flex flex-col gap-2 rounded-xl p-3 text-sm" role="alert" data-testid="assistant-failed">
 						<p>{notice.runner ? t('assistantChat.failed.runner') : t('assistantChat.failed.body')}</p>

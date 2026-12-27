@@ -30,7 +30,9 @@
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { ImageCrop } from '#lib/components/ui/image-crop/index.js';
 	import { Message } from '#lib/components/ui/message/index.js';
+	import { LockNote } from '#lib/components/ui/lock-note/index.js';
 	import { RouteMark } from '#lib/components/ui/route-mark/index.js';
+	import { FlowMap } from '#lib/components/ui/flow-map/index.js';
 	import { MenuItem } from '#lib/components/ui/menu-item/index.js';
 	import { Segmented } from '#lib/components/ui/segmented/index.js';
 	import { actionSlots, type FileAction } from '#lib/deploy.js';
@@ -419,12 +421,19 @@
 					<CardQuestion prompt="" compact />
 				</Card>
 			{/snippet}
+			{#snippet alarmCard()}
+				<Card lifts signal class="flex w-full flex-col gap-2">
+					<span class="font-semibold" data-title>Sicherheitsalarme: Mac und VM132</span>
+					<CardQuestion alarm prompt="Neue Anmeldung an deinem Mac. Warst du das?" onanswer={() => {}} />
+				</Card>
+			{/snippet}
 			{#snippet dropBox()}<DropSlot class="w-full" data-testid="drop-slot-box" />{/snippet}
 			{#snippet dropLine()}<DropSlot line class="w-full" data-testid="drop-slot-line" />{/snippet}
 			{@render state('Offen', openCard)}
 			{@render state('Erledigt', doneCard)}
 			{@render state('Beim Verschieben', movingCard)}
 			{@render state('Mit Frage', askingCard)}
+			{@render state('Sicherheitsalarm', alarmCard)}
 			{@render state('Mit Frage, schmale Karte', askingNarrow)}
 			{@render state('Ablagestelle, leere Spalte', dropBox)}
 			{@render state('Ablagestelle, zwischen Karten', dropLine)}
@@ -723,9 +732,14 @@
 
 	{#snippet empties()}
 		<EmptyState title="Noch keine Aufgaben. Lege mit „Neue Aufgabe“ die erste an." />
+		<EmptyState plain title="Gerade ist nichts unterwegs." />
 	{/snippet}
-	{@render block('empty-state', 'Leerer Zustand', 'Ein Satz: was fehlt und was man tut.', '<EmptyState title="Noch keine Aufgaben. …" />', empties)}
+	{@render block('empty-state', 'Leerer Zustand', 'Ein Satz: was fehlt und was man tut. In einer Kachel ohne grauen Kasten (plain).', '<EmptyState title="Noch keine Aufgaben. …" />', empties)}
 
+	{#snippet locks()}
+		<LockNote sentence="Dafür brauchst du Bearbeiten. Du hast Lesen. Kim verwaltet das Projekt." />
+	{/snippet}
+	{@render block('lock-note', 'Sperre mit Satz', 'Steht dort, wo etwas gesperrt ist: was fehlt und wer es ändern kann. Immer sichtbar, nie nur als Tooltip.', '<LockNote sentence={needSentence(project, "edit")} />', locks)}
 	{#snippet routes()}
 		<div class="flex flex-wrap items-center gap-4 text-sm font-bold">
 			<span class="text-route-api inline-flex items-center gap-2"><RouteMark route="api" />Assistent · API</span>
@@ -735,4 +749,14 @@
 	{/snippet}
 	{@render block('swipe-deck', 'Kartenstapel', 'Die oberste Karte, dahinter höchstens zwei Kanten. Wischen nur, wo ein Wort dazu steht; Tasten und Vorlesen nutzen die Knöpfe.', '<SwipeDeck behind={2} labels={{ yes: \'Ja\' }} onswipe={decide}>…</SwipeDeck>', decks)}
 	{@render block('route-mark', 'Antwortweg', 'API violett mit Wolke, Runner türkis mit Laptop; das Wort steht immer daneben.', '<RouteMark route="api" />', routes)}
+
+	{#snippet flow()}
+		<FlowMap
+			figures={[{ key: 'working', value: 2, label: 'laufen' }, { key: 'waiting', value: 1, label: 'wartet' }]}
+			sources={[{ key: 'garden', label: 'Garten', sub: '2 laufen' }]}
+			targets={[{ key: 'laptop', label: 'Laptop', sub: '2 laufen', icon: 'laptop' }]}
+			links={[{ from: 'garden', to: 'laptop', waiting: false }]}
+			selected={null} onselect={() => {}} sourceLabel="Projekte" targetLabel="Rechner" legend={{ running: 'läuft', waiting: 'wartet auf Platz' }} />
+	{/snippet}
+	{@render block('flow-map', 'Flussbild', 'Zahlen oben, darunter gepunktete Linien von links nach rechts; Antippen eines Knotens wählt ihn.', '<FlowMap … />', flow)}
 </main>
