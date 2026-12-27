@@ -1,10 +1,14 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onDestroy, onMount } from 'svelte';
 	import { api, ApiError } from '#lib/api.js';
+	import { noteSaved } from '#lib/handled.js';
+	import { instant } from '#lib/instant.svelte.js';
+	import { latest, taskKey } from '#lib/taskChanges.js';
+	import { workspace } from '#lib/workspace.svelte.js';
 	import { berlinToDate } from '#lib/calendar.js';
 	import { t, type MessageKey } from '#lib/i18n/index.js';
 	import { formatWhen } from '#lib/planning.js';
-	import { addDays, dayDiff, dayOf, isLate, longDay, progressOf, shiftInstant, spanOf, type TimelineRow } from '#lib/timeline.js';
+	import { addDays, dayDiff, dayOf, isLate, longDay, progressOf, shiftInstant, spanOf, TIMELINE_ROWS, type TimelineRow } from '#lib/timeline.js';
 	import { conflictText } from './text.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
@@ -47,8 +51,9 @@
 	let prerequisites = $state<string[] | null>(null);
 	let successors = $state<string[] | null>(null);
 	let activity = $state<{ note: string; createdAt?: string | null } | null>(null);
-	let busy = $state(false);
 	let error = $state<MessageKey | null>(null);
+	let open = true;
+	onDestroy(() => (open = false));
 
 	onMount(() => {
 		void api.taskGraphDetails(row.projectID, false).then((graph) => {
@@ -65,42 +70,66 @@
 		void api.dependencies(row.taskID).then((tasks) => (prerequisites = tasks.map((x) => x.title)), () => undefined);
 	});
 
-	async function write(run: () => Promise<unknown>) {
-		if (busy) return;
-		busy = true;
+	/** One tap: the bar moves at once, the server is told in the background; taps on the same card add up. */
+	function write(patch: (shown: TimelineRow) => TimelineRow, send: () => Promise<unknown>) {
 		error = null;
-		try {
-			await run();
-		} catch (e) {
-			const api_ = e instanceof ApiError ? e : null;
-			error = api_?.isConflict ? 'timeline.error.conflict'
-				: api_?.status === 403 ? 'timeline.error.readOnly'
-				: api_?.reason === 'recurrence_requires_date' ? 'timeline.error.recurrence'
-				: 'timeline.error.generic';
-		}
-		// Reload also after a failure: the card may have changed elsewhere.
-		await onchanged();
-		busy = false;
+		const card = row;
+		void instant.run<TimelineRow[], unknown>(TIMELINE_ROWS, {
+			what: card.title,
+			patch: (rows) => rows.map((r) => (r.taskID === card.taskID ? patch(r) : r)),
+			// With the other changes of this card: they share its version.
+			queue: taskKey(card.taskID),
+			send,
+			// Read again also after a refusal: the card may have changed elsewhere.
+			refresh: [onchanged, workspace.refreshTasks],
+			onrefused: (e) => {
+				// Closed or showing another card meanwhile: the notice of the page names the card.
+				if (!open || row.taskID !== card.taskID) return false;
+				const refused = e instanceof ApiError ? e : null;
+				error = refused?.isConflict ? 'timeline.error.conflict'
+					: refused?.status === 403 ? 'timeline.error.readOnly'
+					: refused?.reason === 'recurrence_requires_date' ? 'timeline.error.recurrence'
+					: 'timeline.error.generic';
+			}
+		});
 	}
-	const writeStart = async (day: string, version = row.version) => (await api.scheduleTask(row.taskID, { version, startOn: day })).task.version;
+	const startAt = (r: TimelineRow, day: string): TimelineRow => ({ ...r, startOn: day, start: day });
+	const dueOn = (r: TimelineRow, dueAt: string): TimelineRow => ({ ...r, dueAt, end: dayOf(dueAt) });
+	const sendStart = (day: string) => {
+		const { taskID, version } = row;
+		return () => latest({ id: taskID, version }, async (now) => noteSaved((await api.scheduleTask(taskID, { version: now.version, startOn: day })).task));
+	};
 	/** Due date: the planning is written as a whole, everything but the date as it is stored. */
-	async function writeDue(next: (dueAt: string | null | undefined) => string) {
-		const p = await api.getPlanning(row.taskID);
-		await api.putPlanning(row.taskID, { dueAt: next(p.dueAt), plannedAt: p.plannedAt, priority: p.priority, recurrence: p.recurrence, reminders: p.reminders });
-	}
-	const moveStart = (days: number) => write(() => writeStart(addDays(row.start!, days)));
-	const moveDue = (days: number) => write(() => writeDue((due) => shiftInstant(due!, days)));
-	const moveBoth = (days: number) =>
-		write(async () => {
-			if (row.start) await writeStart(addDays(row.start, days));
-			if (row.dueAt) await writeDue((due) => shiftInstant(due!, days));
+	const sendDue = (next: (dueAt: string | null | undefined) => string) => {
+		const { taskID } = row;
+		return async () => {
+			const p = await api.getPlanning(taskID);
+			await api.putPlanning(taskID, { dueAt: next(p.dueAt), plannedAt: p.plannedAt, priority: p.priority, recurrence: p.recurrence, reminders: p.reminders });
+		};
+	};
+	const moveStart = (days: number) => {
+		const day = addDays(row.start!, days);
+		write((r) => startAt(r, day), sendStart(day));
+	};
+	const moveDue = (days: number) => write((r) => (r.dueAt ? dueOn(r, shiftInstant(r.dueAt, days)) : r), sendDue((due) => shiftInstant(due!, days)));
+	const moveBoth = (days: number) => {
+		const day = addDays(row.start!, days);
+		const start = sendStart(day);
+		const due = sendDue((at) => shiftInstant(at!, days));
+		write((r) => dueOn(startAt(r, day), shiftInstant(r.dueAt!, days)), async () => {
+			await start();
+			await due();
 		});
-	const setStart = () => write(() => writeStart(row.end ?? dayOf(new Date())));
-	const setDue = () =>
-		write(() => {
-			const day = row.start ?? dayOf(new Date());
-			return writeDue(() => berlinToDate(+day.slice(0, 4), +day.slice(5, 7), +day.slice(8, 10), 17, 0).toISOString());
-		});
+	};
+	const setStart = () => {
+		const day = row.end ?? dayOf(new Date());
+		write((r) => startAt(r, day), sendStart(day));
+	};
+	const setDue = () => {
+		const day = row.start ?? dayOf(new Date());
+		const dueAt = berlinToDate(+day.slice(0, 4), +day.slice(5, 7), +day.slice(8, 10), 17, 0).toISOString();
+		write((r) => dueOn(r, dueAt), sendDue(() => dueAt));
+	};
 </script>
 
 {#snippet dateLine(label: string, value: string | undefined, move: (days: number) => void, set: () => void, id: string)}
@@ -109,15 +138,15 @@
 		{#if value}
 			<span class="flex items-center gap-1.5">
 				{#if editable}
-					<Button variant="outline" size="icon-lg" loading={busy} aria-label={t('timeline.dayEarlier', { field: label })} data-testid="timeline-{id}-minus" onclick={() => move(-1)}><Minus aria-hidden="true" /></Button>
+					<Button variant="outline" size="icon-lg" aria-label={t('timeline.dayEarlier', { field: label })} data-testid="timeline-{id}-minus" onclick={() => move(-1)}><Minus aria-hidden="true" /></Button>
 				{/if}
 				<span class="min-w-28 text-center font-semibold" data-testid="timeline-{id}-value">{longDay(value)}</span>
 				{#if editable}
-					<Button variant="outline" size="icon-lg" loading={busy} aria-label={t('timeline.dayLater', { field: label })} data-testid="timeline-{id}-plus" onclick={() => move(1)}><Plus aria-hidden="true" /></Button>
+					<Button variant="outline" size="icon-lg" aria-label={t('timeline.dayLater', { field: label })} data-testid="timeline-{id}-plus" onclick={() => move(1)}><Plus aria-hidden="true" /></Button>
 				{/if}
 			</span>
 		{:else if editable}
-			<Button variant="outline" class="h-11" loading={busy} data-testid="timeline-{id}-set" onclick={set}>{t('timeline.set', { field: label })}</Button>
+			<Button variant="outline" class="h-11" data-testid="timeline-{id}-set" onclick={set}>{t('timeline.set', { field: label })}</Button>
 		{:else}
 			<span class="text-muted-foreground">{t('timeline.none')}</span>
 		{/if}
@@ -156,8 +185,8 @@
 	{#if !row.canEdit}<p class="text-muted-foreground border-b py-2" data-testid="timeline-read-only">{t('timeline.readOnly')}</p>{/if}
 	{#if sheet && editable && !row.workStart && row.start && row.dueAt}
 		<div class="flex flex-wrap gap-2 border-b py-2.5">
-			<Button variant="outline" class="h-11" loading={busy} data-testid="timeline-both-day" onclick={() => moveBoth(1)}>{t('timeline.bothDay')}</Button>
-			<Button variant="outline" class="h-11" loading={busy} data-testid="timeline-both-week" onclick={() => moveBoth(7)}>{t('timeline.bothWeek')}</Button>
+			<Button variant="outline" class="h-11" data-testid="timeline-both-day" onclick={() => moveBoth(1)}>{t('timeline.bothDay')}</Button>
+			<Button variant="outline" class="h-11" data-testid="timeline-both-week" onclick={() => moveBoth(7)}>{t('timeline.bothWeek')}</Button>
 		</div>
 	{/if}
 

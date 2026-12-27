@@ -1,5 +1,9 @@
 # Arbeitsplan
 
+## Checkpoint 26.12.2026 – Knöpfe wirken sofort (`AC2D6402`, Teil A, f-a1c8ed67)
+
+Web-App fertig auf `brain/resume-f-a1c8ed67` (main eingemischt, Mängel der Abnahme behoben, f-c7c88788); Stand in [STATUS](STATUS.md), Regeln in [ENTSCHEIDUNGEN](ENTSCHEIDUNGEN.md). Nächster Schritt: PR mit grüner CI mergen. Offen an der Karte: Teil B und iPhone-App. Danach übernimmt der Entscheidungsstapel (`8D7100AF`) den Baustein. Kein Deploy.
+
 ## Checkpoint 23.12.2026 – Deploy-Vergleich mit Schieber (`767067B2`, f-1ba1c138)
 
 Stand in [STATUS](STATUS.md), Entscheidungen in [ENTSCHEIDUNGEN](ENTSCHEIDUNGEN.md). Nächster Schritt: PR bei grüner CI mergen, Bilder an der Karte ansehen lassen. Kein Deploy.

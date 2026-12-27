@@ -10,6 +10,7 @@
 	import { auth } from '#lib/auth.svelte.js';
 	import { connectionName, connectionsForProject, scopeList } from '#lib/oauth.js';
 	import { t, type MessageKey } from '#lib/i18n/index.js';
+	import { instant } from '#lib/instant.svelte.js';
 	import { attempt } from '#lib/notice.svelte.js';
 	import { ui } from '#lib/ui.svelte.js';
 	import { workspace } from '#lib/workspace.svelte.js';
@@ -128,22 +129,34 @@
 	/** Own connections that do not reach this project yet (candidates for the add form). */
 	const available = $derived(connectionsForProject(grants, project.id).filter((c) => !c.allowed).map((c) => c.grant));
 
-	const changed = async () => {
+	/** Rights wait for the server and for the list of this dialog; the lists of the page follow in the background. */
+	const changed = () => {
 		ui.accessTick++;
-		await onchanged();
+		instant.refresh([onchanged]);
 	};
+	/** What is on its way: the pressed key shows it, and nothing else is sent meanwhile. */
+	let busy = $state<string | null>(null);
+	async function waitFor(key: string, action: () => Promise<unknown>, refresh: () => Promise<unknown> = load) {
+		if (busy) return false;
+		busy = key;
+		try {
+			return await attempt(action, refresh);
+		} finally {
+			busy = null;
+		}
+	}
 	async function add(e: Event) {
 		e.preventDefault();
 		info = null;
 		const id = type === 'person' ? personID.trim() : type === 'team' ? teamID : connectionID;
 		if (!id) return;
-		await attempt(async () => {
+		await waitFor('add', async () => {
 			if (type === 'connection') {
 				await api.addProjectConnection(project.id, id);
 				connectionID = '';
 				info = t('share.conn.addDone');
 				await load();
-				await changed();
+				changed();
 				return;
 			}
 			await api.putGrant(project.id, type, id, role);
@@ -153,41 +166,40 @@
 			pickerKey++;
 			info = t('share.addDone');
 			await load();
-			await changed();
-		}, load);
+			changed();
+		});
 	}
 	async function removeConnection(c: ProjectConnection) {
-		if (await attempt(async () => { await api.removeProjectConnection(project.id, c.grantID); await load(); await changed(); }, load)) removingKey = null;
+		if (await waitFor(`conn:${c.grantID}`, async () => { await api.removeProjectConnection(project.id, c.grantID); await load(); changed(); })) removingKey = null;
 	}
 	const changeRole = (r: AccessRow, next: Role) =>
-		attempt(async () => { await api.putGrant(project.id, r.principal.type, r.principal.id, next); await load(); await changed(); }, load);
+		waitFor(r.key, async () => { await api.putGrant(project.id, r.principal.type, r.principal.id, next); await load(); changed(); });
 	async function remove(r: AccessRow) {
 		if (!r.grantID) return;
-		if (await attempt(async () => { await api.deleteGrant(project.id, r.grantID!); await load(); await changed(); }, load)) removingKey = null;
+		if (await waitFor(r.key, async () => { await api.deleteGrant(project.id, r.grantID!); await load(); changed(); })) removingKey = null;
 	}
 	const toggleInherit = () =>
-		attempt(async () => {
+		waitFor('inherit', async () => {
 			if (!vis) return;
 			vis = await api.setInheritance(project, !vis.inherits);
-			await onchanged();
 			await load();
-			ui.accessTick++;
-		}, async () => { await onchanged(); await load(); });
+			changed();
+		}, async () => { changed(); await load(); });
 	let agentStartSaving = $state(false);
 	let agentStartSaved = $state(false);
 	async function setAgentStart(rule: AgentStartRule) {
 		agentStartSaving = true;
 		agentStartSaved = false;
 		// Also after a refusal: the choice shown must be the one that counts.
-		const again = async () => { await onchanged(); await load(); };
-		agentStartSaved = await attempt(async () => { vis = await api.setAgentStart(project, rule); await again(); }, again);
+		const again = async () => { changed(); await load(); };
+		agentStartSaved = await attempt(async () => { vis = await api.setAgentStart(project, rule); changed(); }, again);
 		agentStartSaving = false;
 	}
 	async function transfer(e: Event) {
 		e.preventDefault();
 		const id = transferType === 'person' ? transferPerson.trim() : transferTeam;
 		if (!id) return;
-		if (await attempt(async () => { await api.transferOwner(project, transferType, id); await changed(); }, async () => { await onchanged(); await load(); })) {
+		if (await waitFor('transfer', async () => { await api.transferOwner(project, transferType, id); changed(); }, async () => { changed(); await load(); })) {
 			transferOpen = false;
 			onclose?.();
 		}
@@ -239,7 +251,7 @@
 					{#if r.inheritedFrom || !canManage}
 						<span class="text-sm" title={r.inheritedFrom ? t('share.inheritedHint') : roleHelp(r.role)} data-testid="grant-role-static">{roleName(r.role)}</span>
 					{:else}
-						<Select class="w-40" aria-label={t('share.roleOf', { name: r.principal.name })} value={r.role} onchange={(e) => changeRole(r, e.currentTarget.value as Role)} data-testid="grant-role">
+						<Select class="w-40" aria-label={t('share.roleOf', { name: r.principal.name })} value={r.role} disabled={busy === r.key} onchange={(e) => changeRole(r, e.currentTarget.value as Role)} data-testid="grant-role">
 							{#each ROLES as x (x)}<option value={x}>{roleName(x)}</option>{/each}
 						</Select>
 						<Button size="icon-sm" variant="ghost" aria-label={t('share.removeTitle', { name: r.principal.name })} title={t('share.remove')} data-testid="grant-remove" onclick={() => (removingKey = r.key)}>
@@ -249,7 +261,7 @@
 					{#if removingKey === r.key}
 						<div class="bg-muted/60 flex basis-full flex-wrap items-center gap-2 rounded-md p-2" data-testid="grant-remove-confirm">
 							<span class="flex-1 basis-48">{t('share.removeConfirm', { name: r.principal.name, project: project.name })}</span>
-							<Button size="sm" variant="destructive" onclick={() => remove(r)}>{t('share.removeConfirmYes')}</Button>
+							<Button size="sm" variant="destructive" loading={busy === r.key} onclick={() => remove(r)}>{t('share.removeConfirmYes')}</Button>
 							<Button size="sm" variant="ghost" onclick={() => (removingKey = null)}>{t('common.cancel')}</Button>
 						</div>
 					{/if}
@@ -272,7 +284,7 @@
 					{#if removingKey === `conn:${c.grantID}`}
 						<div class="bg-muted/60 flex basis-full flex-wrap items-center gap-2 rounded-md p-2" data-testid="mcp-remove-confirm">
 							<span class="flex-1 basis-48">{t('share.conn.removeConfirm', { name: c.name, project: project.name })}</span>
-							<Button size="sm" variant="destructive" onclick={() => removeConnection(c)}>{t('share.removeConfirmYes')}</Button>
+							<Button size="sm" variant="destructive" loading={busy === `conn:${c.grantID}`} onclick={() => removeConnection(c)}>{t('share.removeConfirmYes')}</Button>
 							<Button size="sm" variant="ghost" onclick={() => (removingKey = null)}>{t('common.cancel')}</Button>
 						</div>
 					{/if}
@@ -316,7 +328,7 @@
 						{#each ROLES as r (r)}<option value={r}>{roleName(r)}</option>{/each}
 					</Select>
 				{/if}
-				<Button type="submit" size="lg" disabled={type === 'person' ? !personID.trim() : type === 'team' ? !teamID : !connectionID}>{t('share.add')}</Button>
+				<Button type="submit" size="lg" loading={busy === 'add'} disabled={type === 'person' ? !personID.trim() : type === 'team' ? !teamID : !connectionID}>{t('share.add')}</Button>
 			</div>
 			{#if type === 'connection'}
 				<p class="text-muted-foreground text-xs" data-testid="connection-help">{t('share.conn.addHint', { role: vis?.role ? roleName(vis.role) : '' })}</p>
@@ -329,7 +341,7 @@
 		</form>
 
 		<label class="flex items-start gap-2 text-sm">
-			<Checkbox class="mt-0.5 size-4" checked={vis?.inherits ?? false} onchange={toggleInherit} data-testid="inherit-toggle" />
+			<Checkbox class="mt-0.5 size-4" checked={vis?.inherits ?? false} disabled={busy === 'inherit'} onchange={toggleInherit} data-testid="inherit-toggle" />
 			<span>{t('share.inherits')}<span class="text-muted-foreground block text-xs">{t('share.inheritsHint')}</span></span>
 		</label>
 	{/if}
@@ -418,7 +430,7 @@
 							{/if}
 						</div>
 						<div class="flex gap-2">
-							<Button type="submit" size="sm" variant="destructive" disabled={transferType === 'person' ? !transferPerson.trim() : !transferTeam}>{t('share.transferConfirm')}</Button>
+							<Button type="submit" size="sm" variant="destructive" loading={busy === 'transfer'} disabled={transferType === 'person' ? !transferPerson.trim() : !transferTeam}>{t('share.transferConfirm')}</Button>
 							<Button type="button" size="sm" variant="ghost" onclick={() => { transferOpen = false; transferKey++; }}>{t('common.cancel')}</Button>
 						</div>
 					</form>
