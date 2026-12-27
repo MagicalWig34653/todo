@@ -448,6 +448,8 @@ test('worked cards are bars from their history, planned ones outlines, per miles
 	await expect(list.getByTestId('timeline-row')).toHaveCount(6);
 	await expect(list.locator('[data-testid="timeline-bar"][data-state="done"]')).toHaveCount(2);
 	expect(await noSideScroll(page)).toBe(true);
+	// The legend shows "Heute" in red, so the line in the phone list is red like the one in the chart.
+	await expect(page.getByTestId('timeline-today-line').first()).toHaveClass(/bg-destructive/);
 	await both(page, 'verlauf-handy');
 	await row(page, 'Menü beim Seitenwechsel').click();
 	await expect(page.getByRole('dialog').getByTestId('timeline-work-start')).toBeVisible();

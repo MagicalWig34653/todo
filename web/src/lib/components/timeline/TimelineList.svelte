@@ -142,7 +142,7 @@
 												{/if}
 											</span>
 										{/if}
-									{#if todayOffset >= 0 && todayOffset < days}<span class="bg-foreground absolute -inset-y-1 w-0.5" style:left={pct(todayOffset + 0.5)} data-testid="timeline-today-line"></span>{/if}
+									{#if todayOffset >= 0 && todayOffset < days}<span class="bg-destructive absolute -inset-y-1 w-0.5" style:left={pct(todayOffset + 0.5)} data-testid="timeline-today-line"></span>{/if}
 								</span>
 								<span class="sr-only">{names[row.projectID] ?? ''}</span>
 							</Button>
