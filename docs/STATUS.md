@@ -54,6 +54,7 @@
 
 - `GET /v1/planning/timeline` und MCP `get_timeline` liefern `workStart`/`workEnd` (`planning-ext.yaml` 1.6.0, Handbuch 1.115.0); PWA: fertig grau mit Haken, läuft gefüllt, geplant als Umriss, zu spät rot umrandet, Legende.
 - Geprüft: `TimelineTests`, `MCPPlanningToolsTests`, vitest, `scripts/web-check.sh timeline` (13 Tests, Bilder hell/dunkel).
+- Nachbesserung nach der Abnahme (Branch `brain/timeline-bars-7deeac43`): Meilensteine und Wochenlinien auf der Handy-Achse, geplante Karten nie gefüllt, bei vielen Zeilen Legende oben; Browsertest jetzt 14 Fälle mit vollem Projekt.
 - Offen: Die SwiftUI-App hat die Zeitleiste noch nicht; Versionen als Meilensteine legt niemand automatisch an.
 
 ## 25.12.2026: Zeitleiste lesen in der PWA (Karte `3FA84340`, f-280a3157, PR #354, Branch `brain/3fa84340-1225`; kein Deploy, kein TestFlight)

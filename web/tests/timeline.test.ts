@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-	addDays, barOf, chartStart, dayDiff, DAY_PX, extraMilestones, STEP_DAYS, ZOOMS, groupRows, parseView, progressOf, shiftInstant, ticks, viewQuery, weekStart, windowOf, restOf, spanOf, stateOf,
+	addDays, barOf, chartStart, dayDiff, DAY_PX, extraMilestones, STEP_DAYS, ZOOMS, groupRows, parseView, progressOf, shareOf, shiftInstant, ticks, viewQuery, weekStart, windowOf, restOf, spanOf, stateOf,
 	type TimelineMilestone, type TimelineRow
 } from '../src/lib/timeline';
 
@@ -72,6 +72,12 @@ describe('bars from the real work (card 7DEEAC43)', () => {
 		expect(barOf(done, from, 28, today)).toEqual({ kind: 'bar', offset: 1, length: 3, cutStart: false, cutEnd: false });
 		expect(stateOf(done)).toBe('done');
 		expect(restOf(done, from, 28, today)).toBeNull();
+	});
+	it('fills only a running card by its share: reported progress on a planned card is not work done', () => {
+		const progress = { percent: 80, source: 'agent', subtasksDone: 0, subtasksTotal: 0, criteriaDone: 0, criteriaTotal: 0 } as const;
+		expect(shareOf(row('p', { progress }))).toBeNull();
+		expect(shareOf(row('r', { status: 'in_progress', workStart: '2026-12-23', progress }))).toBe(80);
+		expect(shareOf(row('d', { status: 'done', workStart: '2026-12-23', workEnd: '2026-12-24', progress }))).toBeNull();
 	});
 	it('draws a running card until today, also when it has no date at all', () => {
 		const running = row('a', { status: 'in_progress', workStart: '2026-12-23' });
