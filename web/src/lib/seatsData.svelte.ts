@@ -6,6 +6,8 @@ import { allowRefetch, serverClock } from './now.js';
 import { forgetView, rememberView, seenView, viewStamp } from './viewCache.js';
 
 let inflight: { stamp: number; read: Promise<SeatsResponse> } | null = null;
+/** Mounted readers; with the last one gone (account change) nothing may be shared any more. */
+let readers = 0;
 /** The rail gauge and an open page ask at the same moment: one request answers both, unless something was written since. */
 function readSeats(stamp: number) {
 	if (inflight?.stamp !== stamp) {
@@ -83,6 +85,7 @@ export function useSeatsData({ deferred = false } = {}) {
 
 	onMount(() => {
 		active = true;
+		readers++;
 		if (!deferred) void load();
 		const unsubscribe = startLiveRefresh(() => {
 			if (allowRefetch(fetchedAt, Date.now(), liveRefresh.mode === 'poll' ? 'poll' : 'live')) return load();
@@ -92,6 +95,7 @@ export function useSeatsData({ deferred = false } = {}) {
 			active = false;
 			unsubscribe();
 			clearInterval(ticker);
+			if (--readers === 0) inflight = null;
 		};
 	});
 

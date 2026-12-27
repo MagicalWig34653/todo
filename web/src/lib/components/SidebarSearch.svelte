@@ -9,6 +9,7 @@
 	import { workspace } from '#lib/workspace.svelte.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
+	import LoadingPlaceholder from '#lib/components/LoadingPlaceholder.svelte';
 	import ListFilter from '@lucide/svelte/icons/list-filter';
 	import X from '@lucide/svelte/icons/x';
 
@@ -228,7 +229,7 @@
 			{#if failed && !loading}
 				<p class="px-2.5 py-2 text-sm" role="alert" data-testid="sidebar-search-failed">{t('sideSearch.failed')}</p>
 			{:else if loading && rows.length === 0}
-				<p class="text-text-2 px-2.5 py-2 text-sm" data-testid="sidebar-search-loading">{t('sideSearch.loading')}</p>
+				<div class="p-1"><LoadingPlaceholder label={t('sideSearch.loading')} testid="sidebar-search-loading" blocks={['col-span-2 h-11', 'col-span-2 h-11']} /></div>
 			{:else if !loading && rows.length === 0}
 				<p class="text-text-2 px-2.5 py-2 text-sm" data-testid="sidebar-search-empty">
 					{parseShortIdQuery(word) ? t('sideSearch.shortId') : t('sideSearch.empty', { word })}
