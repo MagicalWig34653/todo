@@ -9,7 +9,8 @@
 - Stand 26.12. 23:55 UTC: `npm run check` 0 Fehler, vitest 2703 grün, Swift-Auswahl (Stapel, Feed, Zuweisung, MCP-Lauftoken, Verträge, Handbuch) grün.
 - Browser-Tests (Chromium, SQLite, lokal auf der VM): `decision-stack` 7 von 7 grün; die angepassten Dateien grün, ein Teil davon nur vor den letzten Stapel-Korrekturen gelaufen.
 - Rot, auf main (`2ac9e797`) ebenso: `card-detail` (Label-Auswahl doppelt), `speed` („Start“ beim ersten Aufruf), `nav-denksekunde` (wackelt); die Tests danach in diesen Dateien liefen nicht.
-- Bilder: `docs/screenshots/decision-stack/`.
+- Stand 27.12. 07:35 UTC: Zustände leer, Laden, Fehler, nur Lesen (`decision-stack-states.spec.ts`, 4 grün) und `decision-stack.spec.ts` 7 grün; behoben: Laden und Fehler waren in „Für dich“ unsichtbar.
+- Bilder und Soll/Ist: `docs/screenshots/decision-stack/` (`INVENTAR.md`). Der Abnahmebericht f-58d62e49 lag nur auf dem Mac und ist nicht abgearbeitet.
 - Offen: Push/PR/CI (vom Mac), Vergleich mit dem Entwurf (auf der VM nicht lesbar), Vergleichsbilder des Katalogs im festen Image neu erzeugen, Bilder an die Karte hängen.
 
 ## 26.12.2026: „Für dich“ neueste zuerst (Karte `229A5A87`, f-48fa4710; Branch `brain/for-you-newest-first-229a5a87`, kein Deploy)
