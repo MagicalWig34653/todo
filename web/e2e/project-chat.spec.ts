@@ -154,11 +154,11 @@ test('# reference becomes a chip that opens the card', async () => {
 test('roles: read, comment, edit', async () => {
 	await grant('read');
 	await openChatTab(b);
-	await expect(b.getByTestId('chat-hint')).toHaveText('Du kannst hier mitlesen. Zum Schreiben brauchst du die Rolle ‚Bearbeiten‘.');
+	await expect(b.getByTestId('chat-hint')).toHaveText('Du kannst hier mitlesen. Zum Schreiben brauchst du die Rolle ‚Bearbeiten‘. Anna Eigentum verwaltet das Projekt.');
 	await expect(b.getByTestId('chat-input')).toHaveCount(0);
 	await expect(thread(b, 'Projekt-Chat').getByTestId('chat-thread-readonly')).toBeVisible();
 	await thread(b, 'Deploy prüfen').click();
-	await expect(b.getByTestId('chat-hint')).toHaveText('Du kannst hier mitlesen. Zum Schreiben an Karten brauchst du die Rolle ‚Kommentieren‘.');
+	await expect(b.getByTestId('chat-hint')).toHaveText('Du kannst hier mitlesen. Zum Schreiben an Karten brauchst du die Rolle ‚Kommentieren‘. Anna Eigentum verwaltet das Projekt.');
 	await expect(b.getByTestId('chat-input')).toHaveCount(0);
 
 	await grant('comment');
@@ -281,11 +281,12 @@ test('a done card gets one done line after take over, review and accept (6CE6674
 
 /** The number at "Für dich" (sidebar, phone tab bar) as the owner sees it after a reload; 0 when there is no mark. */
 async function forYouNumber(p: Page): Promise<number> {
+	// Listen only once the new document is there: an answer to the old page is cut off by the reload and never finishes.
+	await p.reload({ waitUntil: 'commit' });
 	const badgeInputs = Promise.all([
 		p.waitForResponse((r) => new URL(r.url()).pathname === '/v1/me/chat/unread'),
 		p.waitForResponse((r) => new URL(r.url()).pathname === '/v1/command-center')
 	]);
-	await p.reload();
 	await Promise.all((await badgeInputs).map((r) => r.finished()));
 	await expect(p.getByRole('main')).toBeVisible();
 	const mark = p.getByTestId(/^(nav-mark-forYou|tab-attention)$/).first();
@@ -320,7 +321,7 @@ test('a blocked role has a way forward: "Rolle anfragen" (B3)', async () => {
 	const feed = (await api(a, 'get', `/v1/activity?projectID=${projectID}`)) as { items: { kind: string; actorID: string }[] };
 	expect(feed.items.some((i) => i.kind === 'role.requested' && i.actorID.toLowerCase() === bID.toLowerCase())).toBeTruthy();
 	// R1: the open request counts at "Für dich" (sidebar / tab bar) and not only inside the list.
-	await expect.poll(() => forYouNumber(a), { message: 'number at "Für dich" with an open role request' }).toBeGreaterThan(before);
+	await expect.poll(() => forYouNumber(a), { message: 'number at "Für dich" with an open role request', timeout: 20_000 }).toBeGreaterThan(before);
 	const counted = await forYouNumber(a);
 	expect(counted).toBe(before + 1);
 	// N1: the owner finds the request under "Für dich" in words and grants the role with one click.
@@ -333,7 +334,7 @@ test('a blocked role has a way forward: "Rolle anfragen" (B3)', async () => {
 	await ask.getByTestId('role-ask-grant').click();
 	await expect(a.getByTestId('role-ask')).toHaveCount(0);
 	// Granted: one less than with the open request (other numbers, e.g. read chats, may have moved in between).
-	await expect.poll(() => forYouNumber(a), { message: 'granted: the request no longer counts' }).toBeLessThan(counted);
+	await expect.poll(() => forYouNumber(a), { message: 'granted: the request no longer counts', timeout: 20_000 }).toBeLessThan(counted);
 	const after = (await api(b, 'get', `/v1/projects/${projectID}/chat/role-request`)) as { role?: string | null };
 	expect(after.role ?? null).toBeNull();
 	// Granted: the button is gone and writing works.

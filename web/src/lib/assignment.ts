@@ -1,6 +1,6 @@
 /** Pure rules of responsibility (ADR 0043, contracts/assignments.yaml). The server decides; this only mirrors it. */
-import { hasRole } from './access.js';
-import { ApiError, type Assignee, type ForMe, type Question, type Review, type Role, type Task } from './api.js';
+import { hasRole, roleOf } from './access.js';
+import { ApiError, type Assignee, type ForMe, type Project, type Question, type Review, type Role, type Task } from './api.js';
 import type { ForYouNeed } from './forYou.js';
 
 export type AssignmentKind = Assignee['assignableTo'][number];
@@ -28,13 +28,18 @@ export function mayDecideReview(reviewerID: string | null | undefined, meID: str
 	return !reviewerID || reviewerID === meID || role === 'manage';
 }
 
-/** Questions are handed over with edit; questions of local runner jobs never. */
-export function mayHandOverQuestion(role: Role, runner = false): boolean {
-	return !runner && hasRole(role, 'edit');
+/** The role a refused control needs, or null. A project the workspace does not know stays open: the server decides. */
+export function missingRole(project: Pick<Project, 'role' | 'isOwner'> | undefined, needed: Role): Role | null {
+	return project && !hasRole(roleOf(project), needed) ? needed : null;
 }
 
-export function mayHandOverReview(r: { reviewerID?: string | null; meID?: string; role: Role; runner?: boolean }): boolean {
-	return !r.runner && hasRole(r.role, 'edit') && mayDecideReview(r.reviewerID, r.meID, r.role);
+/** Questions are handed over with edit, those of agent runs too (ADR 0055). */
+export function mayHandOverQuestion(role: Role): boolean {
+	return hasRole(role, 'edit');
+}
+
+export function mayHandOverReview(r: { reviewerID?: string | null; meID?: string; role: Role }): boolean {
+	return hasRole(r.role, 'edit') && mayDecideReview(r.reviewerID, r.meID, r.role);
 }
 
 /** Filter "Meine". `keep`: cards added while looking at the filtered view, so they do not vanish at once. */
@@ -67,6 +72,23 @@ export function minePlans(needs: readonly ForYouNeed[], mine: Pick<ForMe, 'tasks
 	return needs.filter((n) => n.kind === 'plan' && n.concernsMe === true && own.has(n.taskID));
 }
 
+export type MineDecision =
+	| { kind: 'question'; item: Question }
+	| { kind: 'review'; item: Review }
+	| { kind: 'plan'; item: ForYouNeed };
+
+/** Questions, reviews and plans under "Meine" as one list by date, newest first (the server sorts "Alle" the same way). */
+export function mineDecisions(mine: Pick<ForMe, 'questions' | 'reviews'> | null, plans: readonly ForYouNeed[]): MineDecision[] {
+	if (!mine) return [];
+	const all: MineDecision[] = [
+		...mine.questions.map((item) => ({ kind: 'question' as const, item })),
+		...mine.reviews.map((item) => ({ kind: 'review' as const, item })),
+		...plans.map((item) => ({ kind: 'plan' as const, item }))
+	];
+	const time = (d: MineDecision) => Date.parse(d.item.createdAt ?? '') || 0;
+	return all.sort((a, b) => time(b) - time(a));
+}
+
 /** Number of entries under "Für mich". */
 export const forMeCount = (mine: ForMe | null, plans: readonly ForYouNeed[]): number =>
 	mine ? mine.questions.length + mine.reviews.length + mine.tasks.length + plans.length : 0;
@@ -79,7 +101,6 @@ export interface NeedResponsibility {
 	id: string;
 	assigneeID?: string | null;
 	assigneeName?: string | null;
-	runner: boolean;
 }
 
 /**
@@ -94,11 +115,11 @@ export function needResponsibility(need: ForYouNeed, question?: Question, review
 	if (!id) return null;
 	const listed =
 		kind === 'question'
-			? question && { assigneeID: question.assigneeID, assigneeName: question.assigneeName, runner: !!question.agentQuestionID }
-			: review && { assigneeID: review.reviewerID, assigneeName: review.assigneeName, runner: !!review.agentJobID };
+			? question && { assigneeID: question.assigneeID, assigneeName: question.assigneeName }
+			: review && { assigneeID: review.reviewerID, assigneeName: review.assigneeName };
 	if (listed) return { kind, id, ...listed, assigneeName: listed.assigneeName ?? need.assigneeName };
 	if (need.concernsMe === undefined) return null;
-	return { kind, id, assigneeID: need.assigneeID, assigneeName: need.assigneeName, runner: need.actor?.type === 'Run' };
+	return { kind, id, assigneeID: need.assigneeID, assigneeName: need.assigneeName };
 }
 
 /**

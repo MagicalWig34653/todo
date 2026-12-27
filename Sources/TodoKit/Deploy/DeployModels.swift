@@ -4,7 +4,7 @@ import NIOSSL
 import Vapor
 
 // ADR 0039, contracts/deploy.yaml: deploy targets of a project (phase 1a: targets, credentials, connection test, read-only compare).
-// Only persons create or change targets; agents see id, name, stage, protocol and results, never host, user or secrets.
+// Only persons create or change targets; agents see them like their person, never the password or key (ADR 0055).
 
 enum DeployLimits {
     static let maxTargetsPerProject = 20

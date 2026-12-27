@@ -4,7 +4,8 @@ import FluentSQL
 extension QueryBuilder {
     /// `all()` for large results (card D2B38E1E): Fluent builds its models on the connection's event loop, so one list
     /// of thousands of rows holds up every other request of that loop. Here the loop only collects the rows; the models
-    /// are built afterwards. The SQL is the one `all()` would run. Joined queries stay on `all()`; no model here uses soft delete.
+    /// are built afterwards. The SQL is the one `all()` would run. Joined queries stay on `all()`. This path skips Fluent's soft-delete filter:
+    /// a `TodoTask` query has to filter `deletedAt == nil` itself (cards in the trash, ADR 0054).
     func allOffEventLoop() async throws -> [Model] {
         guard let sql = database as? any SQLDatabase, query.joins.isEmpty else { return try await all() }
         var query = query

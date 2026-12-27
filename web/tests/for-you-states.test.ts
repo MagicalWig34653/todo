@@ -7,8 +7,8 @@ const view = readFileSync(new URL('../src/lib/components/ForYouView.svelte', imp
 describe('For you: states and wording (card 5ED46CE1)', () => {
 	it('shows placeholders while loading and a retry after a failed first load', () => {
 		expect(view).toContain('data-testid="for-you-loading"');
-		expect(view).toContain('data-testid="for-you-failed"');
-		expect(view).toContain("t('common.retry')");
+		expect(view).toContain('testid="for-you-failed"');
+		expect(view).toContain('<LoadFailed');
 	});
 
 	it('reads as a sentence after the name of who did it', () => {

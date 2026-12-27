@@ -59,6 +59,8 @@ export interface ForYouNeed {
 	detail?: string | null;
 	options: string[];
 	blocking: boolean;
+	/** Security alarm question (additive; absent on older servers). */
+	alarm?: boolean;
 	questionID?: string | null;
 	reviewID?: string | null;
 	dueAt?: string | null;
@@ -81,6 +83,8 @@ export interface ActionImpact {
 	destructive: boolean;
 	/** Card 5DE65616 V2: projects a connection request adds; the person may strike some before the tap. */
 	projects?: { id: string; name: string }[] | null;
+	/** Card DD631E39: what a connection request gets beyond the asking connection's own access, one line each. */
+	excess?: string[] | null;
 }
 export interface ActionRequest {
 	id: string;
@@ -145,7 +149,9 @@ const QUOTE_MARKER = '. Begründung (Zitat): ';
  * Card 5DE65616 (acceptance nit 14): the server sends consequence and quoted reason as one `summary`; the card shows them
  * apart. Without the marker the text stays as it is.
  */
-export function splitSummary(summary: string): { consequence: string; quote: string | null } {
+export function splitSummary(text: string, excess?: string[] | null): { consequence: string; quote: string | null } {
+	// The first line of a warned request repeats `impact.excess` for clients without the warning box.
+	const summary = excess?.length ? text.slice(text.indexOf('\n') + 1) : text;
 	const at = summary.indexOf(QUOTE_MARKER);
 	if (at < 0) return { consequence: summary, quote: null };
 	let quote = summary.slice(at + QUOTE_MARKER.length).trim();
@@ -160,14 +166,14 @@ export function failureText(r: Pick<ActionRequest, 'tool' | 'result'>, name: str
 	const code = r.result?.code;
 	if (r.tool === 'connect_service') {
 		const names = r.result?.projectNames?.join(', ');
-		const key = ({ outside_brain_mandate: 'confirm.fail.connect.mandate', brain_mandate_required: 'confirm.fail.connect.noMandate', connection_exists: 'confirm.fail.connect.exists', connection_revoked: 'confirm.fail.connect.revoked', grant_revoked: 'confirm.fail.connect.revoked' } as Record<string, MessageKey>)[code ?? ''] ?? 'confirm.fail.connect.other';
+		const key = ({ outside_brain_mandate: 'confirm.fail.connect.mandate', brain_mandate_required: 'confirm.fail.connect.noMandate', connection_exists: 'confirm.fail.connect.exists', connection_revoked: 'confirm.fail.connect.revoked', grant_revoked: 'confirm.fail.connect.revoked', access_changed: 'confirm.fail.connect.changed' } as Record<string, MessageKey>)[code ?? ''] ?? 'confirm.fail.connect.other';
 		return t('confirm.done.failed', { reason: t(key, { name, projects: names || t('confirm.fail.connect.someProject') }) });
 	}
 	return t('confirm.done.failed', { reason: t(failureKey(code) as MessageKey) });
 }
 /** i18n key of a failure reason (`result.code`); unknown codes fall back to a generic text. */
 export function failureKey(code: string | undefined): string {
-	return ({ forbidden: 'confirm.fail.forbidden', not_found: 'confirm.fail.notFound', version_conflict: 'confirm.fail.conflict', connection_revoked: 'confirm.fail.revoked', brain_mandate_required: 'confirm.fail.mandate', outside_brain_mandate: 'confirm.fail.mandate', connection_exists: 'confirm.fail.connectionExists', grant_revoked: 'confirm.fail.revoked', server_error: 'confirm.fail.server' } as Record<string, string>)[code ?? ''] ?? 'confirm.fail.other';
+	return ({ forbidden: 'confirm.fail.forbidden', not_found: 'confirm.fail.notFound', version_conflict: 'confirm.fail.conflict', connection_revoked: 'confirm.fail.revoked', brain_mandate_required: 'confirm.fail.mandate', outside_brain_mandate: 'confirm.fail.mandate', connection_exists: 'confirm.fail.connectionExists', grant_revoked: 'confirm.fail.revoked', server_error: 'confirm.fail.server', project_has_open_agent_job: 'confirm.fail.agentWork' } as Record<string, string>)[code ?? ''] ?? 'confirm.fail.other';
 }
 
 export interface ForYouPage {
@@ -176,6 +182,8 @@ export interface ForYouPage {
 	projectID?: string | null;
 	needsYou: ForYouNeed[];
 	needsYouTotal: number;
+	/** Own waiting plans below the cap (card 229A5A87); absent on older servers. */
+	cutPlans?: ForYouNeed[];
 	/** Open confirmation requests of agents; absent on older servers. */
 	confirmations?: ForYouConfirmation[];
 	/** Card E0BAE513: deletion requests bundled per card; absent on older servers. */

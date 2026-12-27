@@ -1,9 +1,12 @@
 <script lang="ts">
+	import LoadFailed from './app/LoadFailed.svelte';
 	import { Segmented } from '#lib/components/ui/segmented/index.js';
 	import { Card } from '#lib/components/ui/card/index.js';
 	import { onMount, tick } from 'svelte';
 	import { rememberView, seenView, viewStamp } from '#lib/viewCache.js';
 	import { api } from '#lib/api.js';
+	import { navigate } from '#lib/navigate.js';
+	import { settingsPath } from '#lib/settingsNav.js';
 	import { t } from '#lib/i18n/index.js';
 	import { localDate, pageState, partialHint, type UsageDays, type UsageSettings, type UsageSummary } from '#lib/usage.js';
 	import { Button } from '#lib/components/ui/button/index.js';
@@ -64,6 +67,11 @@
 		days = range;
 		void load();
 	}
+	function openSetup(e: MouseEvent) {
+		if (e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+		e.preventDefault();
+		navigate({ view: 'account', area: 'mcp' });
+	}
 	function saved(next: UsageSettings) {
 		settings = next;
 		void load();
@@ -98,24 +106,27 @@
 			{#if loading}
 				<div class="flex flex-col gap-4" data-testid="costs-loading"><Card loading /><Card loading /><Card loading /></div>
 			{:else}
-				<div role="alert" class="flex flex-col items-start gap-2" data-testid="costs-error">
-					<p class="text-sm">{t('usage.error')}</p>
-					<Button variant="outline" class="max-menu:h-10" onclick={() => load()}>{t('usage.retry')}</Button>
-				</div>
+				<LoadFailed text={t('usage.error')} onretry={() => load()} testid="costs-error" />
 			{/if}
 		{:else}
 			<div class={['flex flex-col gap-6 transition-opacity', loading && 'opacity-60']} aria-busy={loading}>
 				{#if status === 'setup'}
 					<div data-testid="costs-setup">
-						<EmptyState title={t('usage.setup.title')} icon={ChartColumn}><p class="max-w-md">{t('usage.setup.hint')}</p></EmptyState>
+						<EmptyState title={t('usage.setup.title')} icon={ChartColumn}>
+							<p class="max-w-md">{t('usage.setup.hint')}</p>
+							<Button href={settingsPath('mcp')} class="max-menu:h-11" onclick={openSetup}>{t('usage.setup.action')}</Button>
+						</EmptyState>
 					</div>
 				{:else if status === 'quiet'}
 					<div data-testid="costs-quiet">
-						<EmptyState title={t('usage.quiet.title')} icon={ChartColumn}><p class="max-w-md">{t('usage.quiet.hint')}</p></EmptyState>
+						<EmptyState title={t('usage.quiet.title')} icon={ChartColumn}>
+							<p class="max-w-md">{t('usage.quiet.hint')}</p>
+							<Button href={settingsPath('mcp')} class="max-menu:h-11" onclick={openSetup}>{t('usage.setup.action')}</Button>
+						</EmptyState>
 					</div>
 				{:else}
 					<div class="flex flex-col gap-3">
-						{#if partial}<p class="text-muted-foreground text-[13px]" data-testid="costs-partial">{partial}</p>{/if}
+						{#if partial}<p class="text-muted-foreground text-[0.8125rem]" data-testid="costs-partial">{partial}</p>{/if}
 						<Verdict summary={data} />
 						{#if data.unpricedModels.length > 0}
 							<Card class="bg-warning-soft flex flex-col gap-2 text-sm" data-testid="costs-unpriced">

@@ -38,11 +38,11 @@ const tabbar = () => page.getByRole('navigation', { name: 'Hauptnavigation' });
 test('desktop: the sidebar shows the areas only, account at the bottom', async () => {
 	await page.setViewportSize(DESKTOP);
 	await page.goto('/for-you');
-	await expect(sidebarAreas()).toHaveText(['Übersicht', /^\s*Für dich/, /^\s*Aufgaben/, /^\s*Projekte/, 'Jetzt', 'Assistent']);
+	await expect(sidebarAreas()).toHaveText(['Übersicht', /^\s*Für dich/, /^\s*Aufgaben/, /^\s*Projekte/, 'Zeitleiste', 'Jetzt', 'Assistent']);
 	await expect(page.getByTestId('area-search')).toHaveAccessibleName('Erweiterte Suche');
 	await expect(page.locator('#main-nav').getByRole('combobox', { name: 'Suchen' })).toBeVisible();
 	const nav = page.locator('#main-nav');
-	for (const gone of ['Überblick', 'Plätze', 'Kosteneffizienz', 'Eingang', 'Heute', 'Anstehend', 'Kalender', 'Filter und Etiketten', 'Teams', 'Mehr'])
+	for (const gone of ['Überblick', 'Plätze', 'Kosteneffizienz', 'Eingang', 'Heute', 'Anstehend', 'Kalender', 'Filter und Labels', 'Teams', 'Mehr'])
 		await expect(nav.getByRole('button', { name: gone, exact: true }), gone).toHaveCount(0);
 	// No second head area with help and account menu: the account sits at the bottom of the sidebar.
 	await expect(page.getByTestId('help-menu')).toHaveCount(0);
@@ -113,9 +113,9 @@ test('"Für dich" links to Pipeline and the other views', async () => {
 	await page.goto('/for-you');
 	const more = page.getByRole('navigation', { name: 'Weitere Ansichten' });
 	// "Brain" only with a brain connection (UX concept §2); this person has none.
-	await expect(more.getByRole('link')).toHaveText(['Aktivität', 'Pipeline', 'Kosteneffizienz']);
-	await more.getByRole('link', { name: 'Pipeline' }).click();
-	await expect(page).toHaveURL(/\/pipeline$/);
+	await expect(more.getByRole('link')).toHaveText(['Aktivität', 'Rechner', 'Kosteneffizienz']);
+	await more.getByRole('link', { name: 'Rechner' }).click();
+	await expect(page).toHaveURL(/\/machines$/);
 	await expect(sidebarAreas().filter({ hasText: 'Für dich' })).toHaveAttribute('aria-current', 'page');
 });
 

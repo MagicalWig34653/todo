@@ -45,7 +45,7 @@ struct FeedAccessRequestDTO: Content {
     let ignorePath: String
 }
 
-/// The connection a review card goes to; all a person with the role "edit" learns about the connections (card D1F44114).
+/// The connection a review card goes to; for a person with the role "edit" (card D1F44114).
 struct HandoverConnectionDTO: Content {
     struct Connection: Content { let grantID: UUID; let name: String }
     let connection: Connection?
@@ -91,6 +91,17 @@ enum ConnectionService {
                 ownerID: g.userID, ownerName: owner.displayName, isOwn: g.userID == actor.id, role: role, scopes: g.scopes, lastUsedAt: g.lastUsedAt))
         }
         return result.sorted { ($0.name.lowercased(), $0.grantID.uuidString) < ($1.name.lowercased(), $1.grantID.uuidString) }
+    }
+
+    /// The list for whoever may read the project (ADR 0055): name and person of every connection. What somebody else's connection
+    /// may do and when it was used stays with its person and the management.
+    static func visibleList(project: Project, viewer: User, db: any Database) async throws -> [ConnectionDTO] {
+        let all = try await list(project: project, actor: viewer, db: db)
+        if try await SharingAccess(user: viewer, db: db).visibility(project).role == .manage { return all }
+        return all.map { c in
+            c.isOwn ? c : ConnectionDTO(grantID: c.grantID, name: c.name, clientName: nil, ownerID: c.ownerID, ownerName: c.ownerName,
+                                        isOwn: false, role: c.role, scopes: [], lastUsedAt: nil)
+        }
     }
 
     /// Of the connections that may work on cards, the one used most recently.
@@ -151,7 +162,10 @@ enum ConnectionService {
 
     /// Called after a tool call failed with not_found/forbidden. Records the denied project (and the project of a denied task)
     /// when the owner can read it. Never throws and never changes what the agent sees.
-    static func noteDenied(arguments a: JSONValue, grant: OAuthGrant, user: User, db: any Database, now: Date = Date()) async {
+    /// True when the person can read a named project that this connection does not include (the agent may be told so).
+    @discardableResult
+    static func noteDenied(arguments a: JSONValue, grant: OAuthGrant, user: User, db: any Database, now: Date = Date()) async -> Bool {
+        var unshared = false
         do {
             var candidates = Set<UUID>()
             if let s = a["projectID"].string, let id = UUID(uuidString: s) { candidates.insert(id) }
@@ -161,9 +175,12 @@ enum ConnectionService {
             // Projects the person's rule excludes on purpose raise no notice.
             for pid in candidates where !grant.effectiveProjects.contains(pid) {
                 if try await grant.excludes(pid, on: db) { continue }
+                if let project = try await Project.find(pid, on: db),
+                   try await SharingAccess(user: user, db: db).visibility(project).role != nil { unshared = true }
                 try await record(projectID: pid, grant: grant, user: user, db: db, now: now)
             }
         } catch {}
+        return unshared
     }
 
     static func record(projectID: UUID, grant: OAuthGrant, user: User, db: any Database, now: Date) async throws {
@@ -239,8 +256,8 @@ struct ConnectionController: RouteCollection {
     }
     @Sendable func list(_ req: Request) async throws -> [ConnectionDTO] {
         let user = try await req.requireUser()
-        let project = try await ProjectAccess(user: user, db: req.db).project(uuid(req, "id"), role: .manage)
-        return try await ConnectionService.list(project: project, actor: user, db: req.db)
+        let project = try await ProjectAccess(user: user, db: req.db).project(uuid(req, "id"))
+        return try await ConnectionService.visibleList(project: project, viewer: user, db: req.db)
     }
     @Sendable func handover(_ req: Request) async throws -> HandoverConnectionDTO {
         let user = try await req.requireUser()

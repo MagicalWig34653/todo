@@ -20,7 +20,6 @@
 	import { CheckToggle } from '#lib/components/ui/check-toggle/index.js';
 	import { CountScreen } from '#lib/components/ui/count-screen/index.js';
 	import { Swatch } from '#lib/components/ui/swatch/index.js';
-	import { Tabs } from '#lib/components/ui/tabs/index.js';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
 	import { Dialog } from '#lib/components/ui/dialog/index.js';
 	import { DotDisplay } from '#lib/components/ui/dot-display/index.js';
@@ -29,6 +28,9 @@
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { ImageCrop } from '#lib/components/ui/image-crop/index.js';
 	import { Message } from '#lib/components/ui/message/index.js';
+	import { LockNote } from '#lib/components/ui/lock-note/index.js';
+	import { RouteMark } from '#lib/components/ui/route-mark/index.js';
+	import { FlowMap } from '#lib/components/ui/flow-map/index.js';
 	import { MenuItem } from '#lib/components/ui/menu-item/index.js';
 	import { Segmented } from '#lib/components/ui/segmented/index.js';
 	import { actionSlots, type FileAction } from '#lib/deploy.js';
@@ -49,7 +51,6 @@
 	];
 	let signChoice = $state<Record<string, FileAction>>({ new: 'upload', changed: 'fetch', conflict: 'skip', server: 'skip' });
 	const look = (): Look => (document.documentElement.classList.contains('dark') ? 'dark' : document.documentElement.classList.contains('cream') ? 'cream' : 'light');
-	let chosenTab = $state<'tasks' | 'overview' | 'chat'>('tasks');
 	let mode = $state<Look>('light');
 	let range = $state<'week' | 'month' | 'year'>('week');
 	let view = $state<'board' | 'list'>('board');
@@ -407,12 +408,19 @@
 					<CardQuestion prompt="" compact />
 				</Card>
 			{/snippet}
+			{#snippet alarmCard()}
+				<Card lifts signal class="flex w-full flex-col gap-2">
+					<span class="font-semibold" data-title>Sicherheitsalarme: Mac und VM132</span>
+					<CardQuestion alarm prompt="Neue Anmeldung an deinem Mac. Warst du das?" onanswer={() => {}} />
+				</Card>
+			{/snippet}
 			{#snippet dropBox()}<DropSlot class="w-full" data-testid="drop-slot-box" />{/snippet}
 			{#snippet dropLine()}<DropSlot line class="w-full" data-testid="drop-slot-line" />{/snippet}
 			{@render state('Offen', openCard)}
 			{@render state('Erledigt', doneCard)}
 			{@render state('Beim Verschieben', movingCard)}
 			{@render state('Mit Frage', askingCard)}
+			{@render state('Sicherheitsalarm', alarmCard)}
 			{@render state('Mit Frage, schmale Karte', askingNarrow)}
 			{@render state('Ablagestelle, leere Spalte', dropBox)}
 			{@render state('Ablagestelle, zwischen Karten', dropLine)}
@@ -709,24 +717,32 @@
 	{/snippet}
 	{@render block('image-crop', 'Ausschnitt', 'Ziehen oder Pfeiltasten; der Kreis zeigt, was rund zu sehen ist.', '<ImageCrop src={url} bind:crop label="Bildausschnitt" />', crops)}
 
-	{#snippet tabRow()}
-		<Tabs
-			class="w-fit"
-			items={[{ value: 'tasks', label: 'Aufgaben' }, { value: 'overview', label: 'Überblick' }, { value: 'chat', label: 'Chat' }]}
-			value={chosenTab}
-			label="Beispielreiter"
-			testid="tabs-try"
-			onchange={(value) => (chosenTab = value)}
-		>
-			{#snippet extra(value)}
-				{#if value === 'chat'}<Badge variant="count">2</Badge>{/if}
-			{/snippet}
-		</Tabs>
-	{/snippet}
-	{@render block('tabs', 'Reiter', 'Zwischen den Bereichen einer Seite wechseln, auch mit den Pfeiltasten.', '<Tabs items={parts} value={part} label="Bereiche" testid="part" onchange={choose} />', tabRow)}
-
 	{#snippet empties()}
 		<EmptyState title="Noch keine Aufgaben. Lege mit „Neue Aufgabe“ die erste an." />
+		<EmptyState plain title="Gerade ist nichts unterwegs." />
 	{/snippet}
-	{@render block('empty-state', 'Leerer Zustand', 'Ein Satz: was fehlt und was man tut.', '<EmptyState title="Noch keine Aufgaben. …" />', empties)}
+	{@render block('empty-state', 'Leerer Zustand', 'Ein Satz: was fehlt und was man tut. In einer Kachel ohne grauen Kasten (plain).', '<EmptyState title="Noch keine Aufgaben. …" />', empties)}
+
+	{#snippet locks()}
+		<LockNote sentence="Dafür brauchst du Bearbeiten. Du hast Lesen. Kim verwaltet das Projekt." />
+	{/snippet}
+	{@render block('lock-note', 'Sperre mit Satz', 'Steht dort, wo etwas gesperrt ist: was fehlt und wer es ändern kann. Immer sichtbar, nie nur als Tooltip.', '<LockNote sentence={needSentence(project, "edit")} />', locks)}
+	{#snippet routes()}
+		<div class="flex flex-wrap items-center gap-4 text-sm font-bold">
+			<span class="text-route-api inline-flex items-center gap-2"><RouteMark route="api" />Assistent · API</span>
+			<span class="text-route-runner inline-flex items-center gap-2"><RouteMark route="runner" />Assistent · Runner</span>
+			<span class="text-muted-foreground inline-flex items-center gap-2"><RouteMark route="api" muted />Geht gerade nicht</span>
+		</div>
+	{/snippet}
+	{@render block('route-mark', 'Antwortweg', 'API violett mit Wolke, Runner türkis mit Laptop; das Wort steht immer daneben.', '<RouteMark route="api" />', routes)}
+
+	{#snippet flow()}
+		<FlowMap
+			figures={[{ key: 'working', value: 2, label: 'laufen' }, { key: 'waiting', value: 1, label: 'wartet' }]}
+			sources={[{ key: 'garden', label: 'Garten', sub: '2 laufen' }]}
+			targets={[{ key: 'laptop', label: 'Laptop', sub: '2 laufen', icon: 'laptop' }]}
+			links={[{ from: 'garden', to: 'laptop', waiting: false }]}
+			selected={null} onselect={() => {}} sourceLabel="Projekte" targetLabel="Rechner" legend={{ running: 'läuft', waiting: 'wartet auf Platz' }} />
+	{/snippet}
+	{@render block('flow-map', 'Flussbild', 'Zahlen oben, darunter gepunktete Linien von links nach rechts; Antippen eines Knotens wählt ihn.', '<FlowMap … />', flow)}
 </main>

@@ -166,7 +166,7 @@
 				<X aria-hidden="true" />
 			</Button>
 		{:else}
-			<kbd class="text-text-2 mr-1 shrink-0 font-mono text-[13px]" aria-hidden="true">{searchKey}</kbd>
+			<kbd class="text-text-2 mr-1 shrink-0 font-mono text-[0.8125rem]" aria-hidden="true">{searchKey}</kbd>
 		{/if}
 		<Button
 			variant="ghost"
@@ -201,7 +201,7 @@
 				{#if listed}
 					{#each groups as g (g.kind)}
 						<div role="group" aria-labelledby="sidebar-group-{g.kind}">
-							<div id="sidebar-group-{g.kind}" class="text-text-2 px-2.5 pt-2 pb-1 text-[13px] font-medium" role="presentation">{g.title}</div>
+							<div id="sidebar-group-{g.kind}" class="text-text-2 px-2.5 pt-2 pb-1 text-[0.8125rem] font-medium" role="presentation">{g.title}</div>
 							{#each g.hits as { hit, index } (hit.id)}
 								<!-- svelte-ignore a11y_click_events_have_key_events (the field has the keys) -->
 								<div
@@ -216,7 +216,7 @@
 									{#if hit.task}<i class={['size-[9px] shrink-0 rounded-full', dot[hit.task.status]]} aria-hidden="true"></i>{/if}
 									<span class="flex min-w-0 flex-1 flex-col leading-snug">
 										<span class="truncate text-sm">{@render marked(hit.task?.title ?? hit.project.name)}</span>
-										<span class="text-text-2 truncate text-[13px]">{hit.task ? `${hit.project.name}, ${t(`status.${hit.task.status}`)}` : `${t('sideSearch.project')}, ${openTasks(hit.id)}`}</span>
+										<span class="text-text-2 truncate text-[0.8125rem]">{hit.task ? `${hit.project.name}, ${t(`status.${hit.task.status}`)}` : `${t('sideSearch.project')}, ${openTasks(hit.id)}`}</span>
 									</span>
 									{#if index === at}<kbd class="text-text-2 font-mono text-xs" aria-hidden="true">↵</kbd>{/if}
 								</div>
@@ -234,7 +234,7 @@
 					{parseShortIdQuery(word) ? t('sideSearch.shortId') : t('sideSearch.empty', { word })}
 				</p>
 			{:else if more}
-				<p class="text-text-2 px-2.5 pt-2 pb-1 text-[13px]" data-testid="sidebar-search-more">{t('sideSearch.more')}</p>
+				<p class="text-text-2 px-2.5 pt-2 pb-1 text-[0.8125rem]" data-testid="sidebar-search-more">{t('sideSearch.more')}</p>
 			{/if}
 		</div>
 	{/if}

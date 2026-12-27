@@ -173,10 +173,16 @@ check("cleanup is idempotent", rc == 0 and counts() == after_counts, (rc, out))
 st, body, _ = live(t2["id"])
 check("REST live view of the cleaned card is empty but readable", st == 200 and body["sessions"] == [] and body["items"] == [], (st, body))
 st, b, _ = http("DELETE", f"/v1/tasks/{t1['id']}", token=sess_a)
+check("deleting the card keeps its live data while it is in the trash", st in (200, 204) and counts()["t1"] == after_counts["t1"], (st, counts()))
+# Time shift: in the trash for 31 days, so the cleanup run removes the card for good.
+con = sqlite3.connect(db_path, timeout=20)
+con.execute("UPDATE tasks SET deleted_at = ? WHERE id = ?", (time.time() - 31 * 86400, t1["id"].upper()))
+con.commit(); con.close()
+rc, out = run_cleanup()
 con = sqlite3.connect(db_path, timeout=20)
 left = con.execute("SELECT COUNT(*) FROM task_live_sessions WHERE task_id = ?", (t1["id"].upper(),)).fetchone()[0] + con.execute("SELECT COUNT(*) FROM task_live_events WHERE task_id = ?", (t1["id"].upper(),)).fetchone()[0]
 con.close()
-check("deleting the card removes its live data (cascade)", st in (200, 204) and left == 0, (st, left))
+check("purging the card removes its live data (cascade)", rc == 0 and left == 0, (rc, out, left))
 
 # No report text in the backend log
 log = open(log_path, errors="replace").read()

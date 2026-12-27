@@ -160,12 +160,15 @@ final class TodoTask: Model, @unchecked Sendable {
     @OptionalField(key: "created_via_name") var createdViaName: String?
     @Timestamp(key: "created_at", on: .create) var createdAt: Date?
     @Timestamp(key: "updated_at", on: .update) var updatedAt: Date?
+    /// Set while the card lies in the trash (ADR 0054). Fluent leaves such rows out of every query unless it asks
+    /// `withDeleted()`, and `delete(on:)` only sets this; `delete(force: true, on:)` removes the row.
+    @Timestamp(key: "deleted_at", on: .delete) var deletedAt: Date?
     init() {}
     var properties: [any AnyProperty] {
         [
             _id, _ownerID, _projectID, _title, _details, _status, _version, _columnID, _boardPosition,
             _assigneeID, _assigneeConnectionID, _assigneeConnectionName, _createdVia, _createdViaConnectionID,
-            _createdViaName, _createdAt, _updatedAt
+            _createdViaName, _createdAt, _updatedAt, _deletedAt
         ]
     }
     func output(from output: any DatabaseOutput) throws {
@@ -176,6 +179,7 @@ final class TodoTask: Model, @unchecked Sendable {
         try _assigneeConnectionName.output(from: output); try _createdVia.output(from: output);
         try _createdViaConnectionID.output(from: output); try _createdViaName.output(from: output);
         try _createdAt.output(from: output); try _updatedAt.output(from: output);
+        try _deletedAt.output(from: output);
     }
     init(ownerID: UUID, projectID: UUID, title: String, details: String = "", status: String = "open") {
         self.ownerID = ownerID
@@ -185,5 +189,15 @@ final class TodoTask: Model, @unchecked Sendable {
         self.status = status
         self.version = 1
         self.boardPosition = 0
+    }
+}
+
+/// Card 837D3736: cards are moved to the trash instead of being removed (ADR 0054).
+struct AddTaskTrash: AsyncMigration {
+    func prepare(on db: any Database) async throws {
+        try await db.schema(TodoTask.schema).field("deleted_at", .datetime).update()
+    }
+    func revert(on db: any Database) async throws {
+        try await db.schema(TodoTask.schema).deleteField("deleted_at").update()
     }
 }

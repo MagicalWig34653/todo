@@ -80,6 +80,8 @@ struct FeedNeedsYouDTO: Content {
     let detail: String?
     let options: [String]
     let blocking: Bool
+    /// Security alarm question; omitted otherwise.
+    var alarm: Bool? = nil
     let questionID: UUID?
     let reviewID: UUID?
     let dueAt: Date?
@@ -115,6 +117,8 @@ struct FeedResponse: Content {
     let needsYou: [FeedNeedsYouDTO]
     /// Items that need you in total (needsYou is capped).
     let needsYouTotal: Int
+    /// Waiting plans that concern the caller and fell below the cap, so that the own plans stay complete (first page only).
+    var cutPlans: [FeedNeedsYouDTO] = []
     /// Open confirmation requests (first page only, at most 20); absent on older servers.
     var confirmations: [FeedConfirmationDTO] = []
     /// Card E0BAE513: deletion requests bundled per card (only with `bundled=true`; then not in `confirmations`).

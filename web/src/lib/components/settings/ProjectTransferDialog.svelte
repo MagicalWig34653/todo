@@ -1,4 +1,5 @@
 <script lang="ts">
+	import LoadingPlaceholder from '#lib/components/LoadingPlaceholder.svelte';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
 	import { Segmented } from '#lib/components/ui/segmented/index.js';
 	import { onMount } from 'svelte';
@@ -92,7 +93,7 @@
 					<Button onclick={() => (open = false)} data-testid="admin-transfer-close">{t('settings.admin.transfer.close')}</Button>
 				</div>
 			{:else if !loaded}
-				<p class="text-muted-foreground">{t('settings.admin.transfer.loading')}</p>
+				<LoadingPlaceholder label={t('settings.admin.transfer.loading')} testid="project-transfer-dialog-loading" blocks={['col-span-2 h-10']} />
 			{:else if rows.length === 0}
 				<p class="text-muted-foreground">{t('settings.admin.transfer.empty')}</p>
 			{:else if step === 'confirm'}

@@ -22,7 +22,7 @@
 		<div class="flex flex-wrap items-start justify-between gap-2">
 			<div class="min-w-0">
 				{#if shownTitle}<h3 class="text-base leading-tight font-semibold [overflow-wrap:anywhere]">{shownTitle}</h3>{/if}
-				{#if description}<p class="text-muted-foreground text-[13px] not-first:mt-1">{description}</p>{/if}
+				{#if description}<p class="text-muted-foreground text-[0.8125rem] not-first:mt-1">{description}</p>{/if}
 			</div>
 			{#if action}<div class="flex items-center gap-2">{@render action()}</div>{/if}
 		</div>

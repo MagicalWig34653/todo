@@ -337,7 +337,7 @@ enum ChatAssistant {
         }
     }
 
-    private static func count(_ usage: [String: Any], model: String, into record: AssistantRun) {
+    static func count(_ usage: [String: Any], model: String, into record: AssistantRun) {
         func n(_ key: String) -> Int64 { Int64((usage[key] as? NSNumber)?.int64Value ?? 0) }
         let input = n("input_tokens"), output = n("output_tokens"), write = n("cache_creation_input_tokens"), read = n("cache_read_input_tokens")
         record.inputTokens += input; record.outputTokens += output
@@ -517,7 +517,7 @@ enum ChatAssistant {
             month: String(format: "%04d-%02d", parts.year ?? 0, parts.month ?? 0),
             costUSD: Double(micro) / 1_000_000, limitUSD: limit, percent: percent, warnPercent: warnPercent,
             warning: percent >= warnPercent, limitReached: reached, projectIDs: projects, projects: list,
-            answered: runs.filter { $0.outcome == "answered" }.count,
+            answered: runs.filter { $0.outcome == "answered" || $0.outcome == "sidebar" }.count,
             forwarded: runs.filter { $0.outcome == "brain" }.count,
             recentForwarded: runs.filter { $0.outcome == "brain" }
                 .sorted { ($0.createdAt ?? .distantPast) > ($1.createdAt ?? .distantPast) }.prefix(10)

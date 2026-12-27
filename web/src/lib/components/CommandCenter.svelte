@@ -4,8 +4,9 @@
 	import { MAX_LIST_LIMIT } from '#lib/assignment.js';
 	import Timestamp from './Timestamp.svelte';
 	import { onMount, untrack } from 'svelte';
+	import { innerWidth } from 'svelte/reactivity/window';
 	import { rememberView, seenView, viewStamp } from '#lib/viewCache.js';
-	import { api, ApiError, type CommandCard, type CommandCenter, type UpdateItem, type CommandCenterParams, type LaneKey, type Question, type Review } from '#lib/api.js';
+	import { api, ApiError, type CommandCard, type CommandCenter, type UpdateItem, type Question, type Review } from '#lib/api.js';
 	import { auth } from '#lib/auth.svelte.js';
 	import { directory } from '#lib/assignees.svelte.js';
 	import { OverviewData } from '#lib/overviewData.svelte.js';
@@ -14,13 +15,10 @@
 	import {
 		attentionCount,
 		cardsOf,
-		loadView,
 		orderedLanes,
-		saveView,
 		sortUpdates,
 		updateKind,
-		type OverviewSection,
-		type OverviewView
+		type OverviewSection
 	} from '#lib/commandCenter.js';
 	import { t, type MessageKey } from '#lib/i18n/index.js';
 	import { attempt } from '#lib/notice.svelte.js';
@@ -29,7 +27,7 @@
 	import { workspace } from '#lib/workspace.svelte.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
-	import { Select } from '#lib/components/ui/select/index.js';
+	import { Segmented } from '#lib/components/ui/segmented/index.js';
 	import { cardDetail } from '#lib/cardDetail.svelte.js';
 	import EmptyState from './app/EmptyState.svelte';
 	import AgentBriefPanel from './overview/AgentBriefPanel.svelte';
@@ -41,8 +39,6 @@
 	import SyncChip from './overview/SyncChip.svelte';
 	import RepositoryLine from './overview/RepositoryLine.svelte';
 	import ReviewList from './overview/ReviewList.svelte';
-	import Columns3 from '@lucide/svelte/icons/columns-3';
-	import List from '@lucide/svelte/icons/list';
 	import RefreshCw from '@lucide/svelte/icons/refresh-cw';
 	import Gauge from '@lucide/svelte/icons/gauge';
 	import SearchX from '@lucide/svelte/icons/search-x';
@@ -57,16 +53,12 @@
 	// it compares by value, so a refreshed project object no longer re-runs the effects and fetches the board a second time.
 	const projectID = $derived(projectIDProp);
 
-	const PAGE = 50;
 	/** A project's overview can be filtered in the browser, so it asks for as many cards as the server hands out (200). */
 	const MAX_CARDS = 200;
-	const first = () => MAX_CARDS;
 
-	let view = $state<OverviewView>(loadView());
 	let section = $state<OverviewSection>('board');
-	const cacheKey = (v: string, lane: string, kind: string, qf: boolean, srt: string, lim: number) => [projectID, v, lane, kind, qf, srt, lim].join('|');
 	// Last answers, kept across visits (`viewCache`): leaving /overview and coming back paints them at once.
-	const boardKey = () => `overview:${cacheKey(loadView(), '', '', false, 'attention', first())}`;
+	const boardKey = () => `overview:${projectID}:board`;
 	const listKey = (part: 'questions' | 'reviews' | 'updates') => `overview:${projectID}:${part}`;
 	const seed = {
 		cc: seenView<CommandCenter>(boardKey()),
@@ -86,12 +78,6 @@
 	let refreshing = $state(false);
 	let showBrief = $state(false);
 	let showSync = $state(false);
-	// List view filters.
-	let laneFilter = $state<'' | LaneKey>('');
-	let kindFilter = $state<'' | 'task' | 'feature'>('');
-	let questionFilter = $state(false);
-	let sort = $state<NonNullable<CommandCenterParams['sort']>>('attention');
-	let limit = $state(untrack(first));
 	let seq = 0;
 
 	const project = $derived(workspace.projects.find((p) => p.id === projectID));
@@ -103,7 +89,6 @@
 			return { ...l, cards, count: Math.max(cards.length, l.count - (l.cards.length - cards.length)) };
 		})
 	);
-	const items = $derived(cc?.items ?? []);
 	const updates = $derived(sortUpdates(moreUpdates ?? cc?.updates ?? []));
 	/**
 	 * An answered question or decided review leaves the list at once (settle) but the server counts only change with the next
@@ -138,15 +123,12 @@
 		const ctx = { me: auth.user?.id, milestoneTasks: data.milestoneTasks(filter.milestoneID), now: new Date() };
 		return (c: CommandCard) => matches(filter, facts(c), ctx);
 	});
-	/** Kanban with a filter keeps only the lanes with hits; the counters count hits. */
+	/** The board with a filter keeps only the lanes with hits; the counters count hits. */
 	const shownLanes = $derived(
 		!filterOn ? lanes : !isHit ? [] : lanes.map((l) => { const cards = l.cards.filter(isHit); return { ...l, cards, count: cards.length }; }).filter((l) => l.cards.length > 0)
 	);
-	const shownItems = $derived(!filterOn ? items : !isHit ? [] : items.filter(isHit));
-	const hitCount = $derived(!filterOn || !isHit ? null : view === 'kanban' ? shownLanes.reduce((n, l) => n + l.count, 0) : shownItems.length);
-	const incomplete = $derived(
-		!filterOn ? null : view === 'kanban' ? (lanes.some((l) => l.truncated) ? t('of.incompleteLanes', { max: MAX_CARDS }) : null) : (cc?.total ?? 0) > items.length ? t('of.incompleteList', { total: cc?.total ?? 0, shown: items.length }) : null
-	);
+	const hitCount = $derived(!filterOn || !isHit ? null : shownLanes.reduce((n, l) => n + l.count, 0));
+	const incomplete = $derived(filterOn && lanes.some((l) => l.truncated) ? t('of.incompleteLanes', { max: MAX_CARDS }) : null);
 	function setFilter(f: OverviewFilter) {
 		if (projectID) overviewFilters.set(projectID, f);
 	}
@@ -159,27 +141,6 @@
 	}
 	const cardProjects = () => [...new Set([projectID, ...filterCards.map((c) => c.project.id)])];
 
-	function params(): CommandCenterParams {
-		const base: CommandCenterParams = {
-			scope: 'project',
-			projectID,
-			view,
-			updatesLimit: 10,
-			laneLimit: MAX_CARDS
-		};
-		if (view === 'list') {
-			return {
-				...base,
-				lane: laneFilter || undefined,
-				kind: kindFilter || undefined,
-				hasQuestion: questionFilter ? true : undefined,
-				sort,
-				limit
-			};
-		}
-		return base;
-	}
-
 	let seqQuestions = 0;
 	let seqReviews = 0;
 
@@ -187,8 +148,8 @@
 	async function fetchCC() {
 		const my = ++seq;
 			const stamp = viewStamp();
-		const key = `overview:${cacheKey(view, laneFilter, kindFilter, questionFilter, sort, limit)}`;
-		const center = await api.commandCenter(params());
+		const key = boardKey();
+		const center = await api.commandCenter({ scope: 'project', projectID, view: 'kanban', updatesLimit: 10, laneLimit: MAX_CARDS });
 		if (my !== seq) return;
 		if (!sameList([cc], [center])) cc = center;
 		loaded = true;
@@ -270,15 +231,9 @@
 		return running;
 	}
 
-	// Board data: only filters, view, project and the updates length matter; switching tabs does not refetch it.
+	// Board data: only the project matters; switching tabs does not refetch it.
 	$effect(() => {
 		void projectID;
-		void view;
-		void laneFilter;
-		void kindFilter;
-		void questionFilter;
-		void sort;
-		void limit;
 		void attempt(fetchCC);
 	});
 	$effect(() => {
@@ -314,15 +269,6 @@
 
 	onMount(() => startLiveRefresh(refresh));
 
-	function setView(v: OverviewView) {
-		// The other layout has its own answer; show the one fetched last time right away.
-		const known = seenView<CommandCenter>(`overview:${cacheKey(v, laneFilter, kindFilter, questionFilter, sort, first())}`) ?? null;
-		cc = known;
-		loaded = !!known;
-		view = v;
-		saveView(v);
-		limit = first();
-	}
 	/** Every card opens the shared large detail window. */
 	function openCard(card: CommandCard) {
 		cardDetail.open({ type: 'task', id: card.task.id });
@@ -338,19 +284,12 @@
 		{ id: 'updates', key: 'cc.section.updates' }
 	];
 	/**
-	 * Tab badges use the same numbers as the summary line: the server counts every open question and pending review of the
+	 * The tab counters are the only place with these numbers (card 7A066404): the server counts every open question and pending review of the
 	 * scope, so the lists below are not narrowed by the view mode either (card 8250F06C).
 	 */
 	const countOf = (id: OverviewSection) => (id === 'questions' ? summary?.openQuestions : id === 'reviews' ? summary?.pendingReviews : undefined);
-	/** Arrow keys, Home and End move between the tabs (roving tabindex); the focused tab is activated at once. */
-	function tabKey(e: KeyboardEvent) {
-		const i = sections.findIndex((s) => s.id === section);
-		const next = e.key === 'ArrowRight' ? (i + 1) % sections.length : e.key === 'ArrowLeft' ? (i - 1 + sections.length) % sections.length : e.key === 'Home' ? 0 : e.key === 'End' ? sections.length - 1 : -1;
-		if (next < 0) return;
-		e.preventDefault();
-		section = sections[next].id;
-		document.getElementById(`cc-tab-${sections[next].id}`)?.focus();
-	}
+	/** Same breakpoint as `sm:`. */
+	const wide = $derived((innerWidth.current ?? 1280) >= 640);
 	const who = (name: string | null | undefined) => name || t('cc.update.anonymous');
 </script>
 
@@ -372,26 +311,29 @@
 	</div>
 {/snippet}
 
+<!-- One key, two places: beside the tabs where there is room, on the phone in the row of the other keys (the tabs take two rows there). -->
+{#snippet briefKey(position: string)}
+	<Segmented
+		toggle
+		class={position}
+		label={t('cc.section.brief')}
+		value={showBrief ? 'brief' : undefined}
+		options={[{ value: 'brief', label: t('cc.section.brief'), testid: 'cc-brief-toggle' }]}
+		onchange={() => (showBrief = !showBrief)}
+	/>
+{/snippet}
+
 {#snippet controls()}
-	<div class="flex flex-wrap items-center gap-2">
-		{#if section === 'board'}
-			<div class="inline-flex max-w-full flex-wrap rounded-lg border p-0.5" role="group" aria-label={t('cc.view')}>
-				<Button size="sm" variant={view === 'kanban' ? 'default' : 'ghost'} aria-pressed={view === 'kanban'} data-testid="cc-view-kanban" onclick={() => setView('kanban')}>
-					<Columns3 aria-hidden="true" />{t('cc.view.kanban')}
-				</Button>
-				<Button size="sm" variant={view === 'list' ? 'default' : 'ghost'} aria-pressed={view === 'list'} data-testid="cc-view-list" onclick={() => setView('list')}>
-					<List aria-hidden="true" />{t('cc.view.list')}
-				</Button>
-			</div>
-		{/if}
+	<div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
 		<Button variant="outline" size="sm" aria-label={t('cc.refresh')} data-testid="cc-refresh" onclick={() => reload()}>
 			<RefreshCw aria-hidden="true" /><span class="hidden sm:inline">{t('cc.refresh')}</span>
 		</Button>
+		{#if !wide}{@render briefKey('')}{/if}
 	</div>
 {/snippet}
 
-{#snippet card(c: CommandCard, showLane: boolean)}
-	<OverviewCard card={c} {showLane} onopen={openCard} onchanged={refresh} />
+{#snippet card(c: CommandCard)}
+	<OverviewCard card={c} onopen={openCard} onchanged={refresh} />
 {/snippet}
 
 <section class="flex flex-col gap-4" data-testid="command-center" data-scope="project">
@@ -402,47 +344,30 @@
 
 	<WaitingDeploys projects={deployProjects} />
 
-	<div class="flex flex-wrap items-center gap-x-4 gap-y-2">
-	<div class="flex flex-wrap items-center gap-x-4 gap-y-2" role="tablist" tabindex="-1" aria-label={t('cc.sections')} onkeydown={tabKey}>
-		{#each sections as s (s.id)}
-			{@const count = countOf(s.id)}
-			<button
-				type="button"
-				role="tab"
-				id="cc-tab-{s.id}"
-				aria-selected={section === s.id}
-				aria-controls="cc-panel"
-				tabindex={section === s.id ? 0 : -1}
-				data-testid="cc-section-{s.id}"
-				class={[
-					'-mb-px inline-flex min-h-9 items-center gap-1.5 border-b-2 px-1 text-sm font-medium transition-colors',
-					section === s.id ? 'border-ui-accent text-foreground' : 'text-muted-foreground hover:text-foreground border-transparent'
-				]}
-				onclick={() => (section = s.id)}
-				onpointerenter={() => prefetch(s.id)}
-				onfocus={() => prefetch(s.id)}
+	<div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+		<!-- Two keys per row where the four do not fit side by side (phone). -->
+		<div class="@container min-w-0 flex-1 basis-full sm:basis-0">
+			<Segmented
+				wrap
+				class="@max-[30rem]:w-full"
+				label={t('cc.sections')}
+				value={section}
+				options={sections.map((s) => ({ value: s.id, label: t(s.key), name: countOf(s.id) ? `${t(s.key)} ${countOf(s.id)}` : undefined, testid: `cc-section-${s.id}` }))}
+				tabs={{ idPrefix: 'cc-tab', controls: 'cc-panel' }}
+				onchange={(id) => (section = id)}
+				onpeek={prefetch}
 			>
-				{t(s.key)}
-				{#if count}<Badge variant={s.id === 'board' ? 'default' : 'accent'} data-testid="cc-count-{s.id}">{count}</Badge>{/if}
-			</button>
-		{/each}
-	</div>
-			<button
-				type="button"
-				class={['-mb-px ml-auto inline-flex min-h-9 items-center gap-1.5 border-b-2 px-1 text-sm font-medium', showBrief ? 'border-ui-accent' : 'text-muted-foreground border-transparent']}
-				aria-pressed={showBrief}
-				data-testid="cc-brief-toggle"
-				onclick={() => (showBrief = !showBrief)}
-			>
-				<Gauge class="size-4" aria-hidden="true" />{t('cc.section.brief')}
-			</button>
+				{#snippet extra(id)}
+					{#if countOf(id)}<span class="text-muted-foreground in-aria-selected:text-text-2 ml-1.5 font-mono text-xs font-normal" data-tabular data-testid="cc-count-{id}">{countOf(id)}</span>{/if}
+				{/snippet}
+			</Segmented>
+		</div>
+		{#if wide}{@render briefKey('ml-auto')}{/if}
 	</div>
 
 	{#if summary}
 		<p class="text-muted-foreground flex flex-wrap gap-x-4 gap-y-1 text-xs" data-testid="cc-summary" data-attention={attentionCount(summary)}>
 			<span>{t('cc.summary.agents', { count: summary.activeAgents })}</span>
-			<span>{t('cc.summary.questions', { count: summary.openQuestions })}</span>
-			<span>{t('cc.summary.reviews', { count: summary.pendingReviews })}</span>
 			{#if summary.pendingConfirmations}<span class="text-warning" data-testid="cc-confirmations">{t('cc.summary.confirmations', { count: summary.pendingConfirmations })}</span>{/if}
 			{#if summary.plansWaiting}<span class="text-warning" data-testid="cc-plans-waiting">{t('cc.summary.plansWaiting', { count: summary.plansWaiting })}</span>{/if}
 			<span>{t('cc.summary.features', { count: summary.features })}</span>
@@ -478,70 +403,27 @@
 		{@render skeleton(true)}
 	{:else if section === 'board'}
 		<OverviewFilterBar {projectID} {filter} {data} cards={filterCards} count={hitCount} {waiting} {incomplete} onchange={setFilter} onretry={retryData} />
-		{#if view === 'kanban'}
-			{#if filterOn}
-				{#if !waiting && hitCount === 0}{@render noHit()}{/if}
-			{:else if boardEmpty}
-				<EmptyState title={t('cc.empty')} icon={Gauge}><p>{t('cc.emptyHint')}</p></EmptyState>
-			{/if}
-			<div class="-mx-4 flex snap-x snap-mandatory items-start gap-3 overflow-x-auto px-4 pb-3 menu:mx-0 menu:px-0" data-testid="cc-board">
-				{#each shownLanes as lane (lane.key)}
-					<section class="bg-muted/40 flex w-[85vw] max-w-80 shrink-0 snap-start flex-col gap-2 rounded-xl border p-2 sm:w-72" aria-label={lane.title} data-testid="cc-lane" data-lane={lane.key}>
-						<h3 class="flex items-center justify-between px-1 pt-0.5 text-sm font-semibold">
-							{t(`cc.lane.${lane.key}` as MessageKey)}
-							<Badge data-testid="cc-lane-count">{lane.count}</Badge>
-						</h3>
-						{#each lane.cards as c (c.task.id)}
-							{@render card(c, false)}
-						{:else}
-							<p class="text-muted-foreground px-1 pb-2 text-xs">{t('cc.lane.empty')}</p>
-						{/each}
-						{#if lane.truncated}<p class="text-muted-foreground px-1 text-xs">{t('cc.lane.truncated', { shown: lane.cards.length, count: lane.count })}</p>{/if}
-					</section>
-				{/each}
-			</div>
-		{:else}
-			<div class="flex flex-wrap items-end gap-3" data-testid="cc-filters">
-				<label class="flex flex-col gap-1 text-xs font-medium">
-					{t('cc.filter.lane')}
-					<Select bind:value={laneFilter} data-testid="cc-filter-lane">
-						<option value="">{t('cc.filter.laneAll')}</option>
-						{#each ['running', 'question', 'review', 'ready', 'blocked', 'done'] as k (k)}<option value={k}>{t(`cc.lane.${k}` as MessageKey)}</option>{/each}
-					</Select>
-				</label>
-				<label class="flex flex-col gap-1 text-xs font-medium">
-					{t('cc.filter.kind')}
-					<Select bind:value={kindFilter}>
-						<option value="">{t('cc.filter.kindAll')}</option>
-						<option value="task">{t('cc.filter.kindTask')}</option>
-						<option value="feature">{t('cc.filter.kindFeature')}</option>
-					</Select>
-				</label>
-				<label class="flex flex-col gap-1 text-xs font-medium">
-					{t('cc.sort')}
-					<Select bind:value={sort}>
-						{#each ['attention', 'updated', 'due', 'progress', 'title'] as k (k)}<option value={k}>{t(`cc.sort.${k}` as MessageKey)}</option>{/each}
-					</Select>
-				</label>
-				<label class="flex min-h-9 items-center gap-2 text-sm"><input type="checkbox" bind:checked={questionFilter} />{t('cc.filter.question')}</label>
-			</div>
-			{#if filterOn}
-				{#if !waiting && hitCount === 0}{@render noHit()}{/if}
-			{:else if items.length === 0}
-				<EmptyState title={t('cc.empty')} icon={Gauge}><p>{t('cc.emptyHint')}</p></EmptyState>
-			{/if}
-			{#if shownItems.length > 0}
-				{#if !filterOn}<p class="text-muted-foreground text-xs" data-testid="cc-total">{t('cc.list.total', { count: cc?.total ?? items.length })}</p>{/if}
-				<div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" data-testid="cc-list">
-					{#each shownItems as c (c.task.id)}
-						{@render card(c, true)}
-					{/each}
-				</div>
-				{#if (cc?.total ?? 0) > items.length && limit < MAX_CARDS}
-					<div><Button variant="outline" onclick={() => (limit += PAGE)}>{t('common.more')}</Button></div>
-				{/if}
-			{/if}
+		{#if filterOn}
+			{#if !waiting && hitCount === 0}{@render noHit()}{/if}
+		{:else if boardEmpty}
+			<EmptyState title={t('cc.empty')} icon={Gauge}><p>{t('cc.emptyHint')}</p></EmptyState>
 		{/if}
+		<div class="-mx-4 flex snap-x snap-mandatory items-start gap-3 overflow-x-auto px-4 pb-3 menu:mx-0 menu:px-0" data-testid="cc-board">
+			{#each shownLanes as lane (lane.key)}
+				<section class="bg-muted/40 flex w-[85vw] max-w-80 shrink-0 snap-start flex-col gap-2 rounded-xl border p-2 sm:w-72" aria-label={lane.title} data-testid="cc-lane" data-lane={lane.key}>
+					<h3 class="flex items-center justify-between px-1 pt-0.5 text-sm font-semibold">
+						{t(`cc.lane.${lane.key}` as MessageKey)}
+						<Badge data-testid="cc-lane-count">{lane.count}</Badge>
+					</h3>
+					{#each lane.cards as c (c.task.id)}
+						{@render card(c)}
+					{:else}
+						<p class="text-muted-foreground px-1 pb-2 text-xs">{t('cc.lane.empty')}</p>
+					{/each}
+					{#if lane.truncated}<p class="text-muted-foreground px-1 text-xs">{t('cc.lane.truncated', { shown: lane.cards.length, count: lane.count })}</p>{/if}
+				</section>
+			{/each}
+		</div>
 	{:else if section === 'questions' && !questionsLoaded}
 		{@render skeleton(false)}
 	{:else if section === 'reviews' && !reviewsLoaded}
@@ -554,6 +436,7 @@
 			{#each questions as q (q.id)}
 				<SettleSlot as="li" keys={[settleKey.question(q.id)]}>
 					<QuestionAnswer
+						alarm={q.alarm}
 						createdAt={q.createdAt}
 						answeredAt={q.answeredAt}
 						id={q.id}
@@ -566,7 +449,6 @@
 						projectID={q.projectID}
 						assigneeID={q.assigneeID}
 						assigneeName={q.assigneeName}
-						runner={!!q.agentQuestionID}
 						onanswered={refresh}
 					/>
 				</SettleSlot>

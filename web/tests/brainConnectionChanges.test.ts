@@ -11,7 +11,7 @@ import {
 	undoErrorKey,
 	type BrainAuditItem
 } from '../src/lib/brainMandate';
-import { failureKey, outcomeKey, outcomeTone, splitSummary, type ActionRequest } from '../src/lib/forYou';
+import { failureKey, failureText, outcomeKey, outcomeTone, splitSummary, type ActionRequest } from '../src/lib/forYou';
 import { de } from '../src/lib/i18n/de';
 import { t } from '../src/lib/i18n/index';
 import { brainChangeView, grantProjectEntries, duplicateInfo, requestSection, signInNotice, splitRevoked, untilLabel } from '../src/lib/oauth';
@@ -200,5 +200,16 @@ describe('protocol of connection changes', () => {
 		expect(await createApi(fetchFn).undoBrainAudit('A1')).toEqual({ undone: 1 });
 		expect(calls[0].url).toBe('/v1/settings/brain-mandate/audit/A1/undo');
 		expect(calls[0].init?.method).toBe('POST');
+	});
+});
+
+// Card DD631E39: a request that reaches further than the brain carries a warning of its own.
+describe('confirmation warning', () => {
+	it('keeps the warning line out of the sentence, the card lists it separately', () => {
+		const summary = 'Achtung, mehr Zugriff als das Brain selbst: Projekte: Kubus\nDas Brain möchte „W“ neu anmelden. Begründung (Zitat): „x“';
+		expect(splitSummary(summary, ['Projekte: Kubus'])).toEqual({ consequence: 'Das Brain möchte „W“ neu anmelden.', quote: 'x' });
+	});
+	it('says why a request that grew after it was asked did not run', () => {
+		expect(failureText({ tool: 'connect_service', result: { ok: false, code: 'access_changed' } }, 'W')).toContain('seit der Anfrage geändert');
 	});
 });

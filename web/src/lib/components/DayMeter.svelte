@@ -91,7 +91,7 @@
 {#if strip}
 	<!-- "Heute" goes first when the strip is narrow; the column never grows past its place. -->
 	<div class="@container grid min-w-0 flex-1 cursor-default grid-cols-[minmax(0,1fr)] gap-[5px] select-none" role="img" aria-label={label} title={label} data-testid="day-meter">
-		<span class="flex flex-wrap justify-between gap-x-2 font-mono text-xs leading-tight" aria-hidden="true">
+		<span class="flex flex-wrap justify-between gap-x-2 font-mono text-[length:min(0.75rem,12px)] leading-tight" aria-hidden="true">
 			<span class={['text-muted-foreground whitespace-nowrap', loaded && !day.total ? '@max-[9rem]:hidden' : '@max-[7rem]:hidden']}>{t('day.title')}</span>
 			{#if loaded && day.total}<span class="text-foreground"><span data-testid="day-done">{day.done}</span>&nbsp;{t('day.of', { total: day.total })}</span>
 			{:else if loaded}<span class="text-foreground">{t('day.none')}</span>{/if}
@@ -141,13 +141,13 @@
 						<MenuItem checked={shown === option} testid="gauge-{option}" onclick={() => { theme.setGauge(option); close(); }}>
 							<span class="flex min-w-0 flex-1 flex-col py-1.5">
 								<span>{t(`gauge.${option}`)}</span>
-								<span class="text-muted-foreground text-[13px] leading-snug">{t(`gauge.${option}.hint`)}</span>
+								<span class="text-muted-foreground text-[0.8125rem] leading-snug">{t(`gauge.${option}.hint`)}</span>
 							</span>
 						</MenuItem>
 					{/each}
 				</div>
 				{#if !reported}
-					<p class="text-muted-foreground px-2.5 py-1.5 text-[13px]" data-testid="gauge-hint">
+					<p class="text-muted-foreground px-2.5 py-1.5 text-[0.8125rem]" data-testid="gauge-hint">
 						{seats?.failed ? t('gauge.failed') : seats?.data ? t('gauge.noSeats') : t('gauge.seatsLoading')}
 					</p>
 				{/if}

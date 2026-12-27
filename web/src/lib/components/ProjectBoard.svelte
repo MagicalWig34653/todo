@@ -1,4 +1,7 @@
 <script lang="ts">
+	import { contextMenu } from '#lib/contextMenu.js';
+	import { LockNote } from '#lib/components/ui/lock-note/index.js';
+	import { needSentence } from '#lib/lockSentences.js';
 	import { prefetchTask } from '#lib/cardData.js';
 	import { withoutHandled } from '#lib/handled.js';
 	import { firstOf, nearEnd, LANE_PAGE } from '#lib/longList.js';
@@ -8,7 +11,7 @@
 	import { fade } from 'svelte/transition';
 	import { flip } from 'svelte/animate';
 	import { motionMs } from '#lib/settle.svelte.js';
-	import { api, type BoardResponse, type CommandCard, type ProjectColumn, type Project, type Task, type TaskStatus } from '#lib/api.js';
+	import { api, type BoardResponse, type CommandCard, type ProjectColumn, type Project, type Task } from '#lib/api.js';
 	import { answerableQuestion, applyMove, cardDate, PROJECT_COLORS, reorderKeys, toLanes, type Lane } from '#lib/boardLogic.js';
 	import { t, type MessageKey } from '#lib/i18n/index.js';
 	import { attempt } from '#lib/notice.svelte.js';
@@ -31,8 +34,11 @@
 	import { auth } from '#lib/auth.svelte.js';
 	import Dialog from './app/Dialog.svelte';
 	import MenuItem from './app/MenuItem.svelte';
-	import { parseQuickAdd } from '#lib/quickAdd.js';
-	import { createQuickTask } from '#lib/quickAddCreate.js';
+	import { instant } from '#lib/instant.svelte.js';
+	import { addCard, unsentCard } from '#lib/pendingCards.js';
+	import { changeTask, placeTask, toggleTask } from '#lib/taskChanges.js';
+	import PendingCards from './PendingCards.svelte';
+	import UnsentText from './UnsentText.svelte';
 	import Popover from './app/Popover.svelte';
 	import TaskMenu from './TaskMenu.svelte';
 	import AssigneeChip from './AssigneeChip.svelte';
@@ -71,12 +77,11 @@
 	}
 	let { project, board, tasks, labelsByTask, showDone, onlyMine = false, added, oncreated, reload, loadAll, onopen, cards = {} }: Props = $props();
 	const canEdit = $derived(can(roleOf(project), 'addTask'));
-	const needEdit = $derived(canEdit ? undefined : t('access.need', { role: t('sharing.role.edit') }));
+	const needEdit = $derived(canEdit ? undefined : needSentence(project, 'edit'));
 
-	let lanes = $state<Lane[]>([]);
-	$effect(() => {
-		lanes = toLanes(board);
-	});
+	const orderKey = $derived(`lanes:${project.id}`);
+	const lanes = $derived(instant.show(orderKey, toLanes(board)));
+	const behind = () => [reload, workspace.refreshTasks];
 
 	const real = $derived(board.mode === 'columns');
 	const realLanes = $derived(lanes.filter((l) => l.id));
@@ -94,57 +99,37 @@
 	const laneTitle = (lane: Lane) => (lane.laneKey === 'none' ? t('board.noColumn') : lane.name);
 	const laneAdd = (lane: Lane) => real || lane.key === 'open';
 
-	// ---- serialised server calls (keeps task versions in order) ------------------------------------------------
-	let queue: Promise<unknown> = Promise.resolve();
-	const enqueue = <T,>(fn: () => Promise<T>): Promise<T> => {
-		const next = queue.then(fn, fn);
-		queue = next.catch(() => undefined);
-		return next;
-	};
-
 	// ---- moving tasks -----------------------------------------------------------------------------------------
-	/** `index` counts the visible cards of the target lane without the moved card; it is mapped to the full lane here. */
-	async function moveTask(taskID: string, toKey: string, visibleIndex: number) {
-		let to = lanes.find((l) => l.laneKey === toKey);
+	/** `visibleIndex` counts the visible cards of the target lane without the moved card; it is mapped to the full lane here. */
+	function moveTask(task: Task, toKey: string, visibleIndex: number) {
+		const to = lanes.find((l) => l.laneKey === toKey);
 		if (!to || !real) return;
-		const anchor = visible(to).filter((x) => x.id !== taskID)[visibleIndex]?.id;
-		// The position counts every card of the lane, so the finished ones left out have to be here first.
-		if (hiddenInColumn(to) > 0) {
-			if (!(await attempt(loadAll))) return;
-			await tick();
-			to = lanes.find((l) => l.laneKey === toKey);
-			if (to && hiddenInColumn(to) > 0) return;
-		}
-		const from = lanes.find((l) => l.tasks.some((x) => x.id === taskID));
-		if (!to || !from) return;
-		const fullOthers = to.tasks.filter((x) => x.id !== taskID);
-		const found = fullOthers.findIndex((x) => x.id === anchor);
-		const index = found < 0 ? fullOthers.length : found;
-		const before = lanes;
-		const task = from.tasks.find((x) => x.id === taskID)!;
-		const next = applyMove(lanes, taskID, toKey, index);
-		if (next === before) return;
-		lanes = next;
-		const ok = await attempt(
-			() =>
-				enqueue(async () => {
-					const current = lanes.find((l) => l.tasks.some((x) => x.id === taskID))?.tasks.find((x) => x.id === taskID) ?? task;
-					const saved = await api.moveTaskToColumn({ ...current, version: current.version }, to.id, index);
-					lanes = lanes.map((l) => ({ ...l, tasks: l.tasks.map((x) => (x.id === saved.id ? { ...x, version: saved.version, status: saved.status, columnID: saved.columnID } : x)) }));
-				}),
-			reload
+		const others = to.tasks.filter((x) => x.id !== task.id);
+		// The card it goes in front of; none = at the end.
+		const anchor = visible(to).filter((x) => x.id !== task.id)[visibleIndex]?.id;
+		const before = (cards: Task[]) => {
+			const i = cards.filter((x) => x.id !== task.id).findIndex((x) => x.id === anchor);
+			return i < 0 ? undefined : i;
+		};
+		const index = before(others);
+		if (applyMove(lanes, task.id, toKey, index ?? others.length) === lanes) return;
+		const partial = hiddenInColumn(to) > 0;
+		void placeTask(
+			task,
+			{
+				column: to.id ? to : null,
+				also: [{ key: orderKey, patch: (shown: Lane[]) => applyMove(shown, task.id, toKey, before(shown.find((l) => l.laneKey === toKey)?.tasks ?? []) ?? Infinity) as never }],
+				index: async () => {
+					if (anchor === undefined || !partial) return index;
+					// The position counts every card of the column, also the finished ones that are not here.
+					const full = toLanes(await api.projectBoard(project.id));
+					return before(full.find((l) => l.laneKey === toKey)?.tasks ?? []);
+				}
+			},
+			behind()
 		);
-		if (ok) attempt(() => workspace.reloadTasks());
-		else {
-			await reload();
-		}
 	}
-
-	async function moveToNoColumn(task: Task) {
-		await attempt(() => enqueue(() => api.moveTaskToColumn(task, null)), reload);
-		await reload();
-		attempt(() => workspace.reloadTasks());
-	}
+	const moveToNoColumn = (task: Task) => void placeTask(task, { column: null }, behind());
 
 	function moveByMenu(task: Task, lane: Lane, delta: number) {
 		const list = visible(lane);
@@ -152,16 +137,35 @@
 		const target = i + delta;
 		if (i < 0 || target < 0 || target >= list.length) return;
 		// "others" excludes the moved card, so the final visible position equals `target`.
-		moveTask(task.id, lane.laneKey, target);
+		moveTask(task, lane.laneKey, target);
 	}
 
 	// ---- column operations ------------------------------------------------------------------------------------
-	const colOf = (lane: Lane): ProjectColumn => ({ id: lane.id!, projectID: project.id, name: lane.name, color: lane.color, isDone: lane.isDone, position: lane.position, version: lane.version ?? 0 });
-	const refreshAfter = async (action: () => Promise<unknown>) => {
-		const ok = await attempt(() => enqueue(action), reload);
-		await reload();
+	const colOf = (lane: Lane): ProjectColumn => ({ id: lane.id!, projectID: project.id, name: lane.name, color: lane.color, isDone: lane.isDone, position: lane.position, version: Math.max(versions.get(lane.id!) ?? 0, lane.version ?? 0) });
+	/** Newest version the server gave out per column, so the second tap on one does not send the first one's. */
+	const versions = new Map<string, number>();
+	const changeColumn = (lane: Lane, changes: { name?: string; color?: string; isDone?: boolean; index?: number }, patch: (shown: Lane[]) => Lane[]) =>
+		void instant.run<Lane[], void>(orderKey, {
+			what: lane.name,
+			patch,
+			send: async () => {
+				const saved = await api.updateColumn(colOf(lane), changes);
+				versions.set(saved.id, saved.version);
+			},
+			refresh: [reload]
+		});
+	const editColumn = (lane: Lane, changes: { name?: string; color?: string; isDone?: boolean }) =>
+		changeColumn(lane, changes, (shown) => shown.map((l) => (l.id === lane.id ? { ...l, ...changes } : l)));
+	/** Making and deleting columns waits for the server (the key shows it), not for the board. */
+	let columnBusy = $state(false);
+	async function columnWrite(action: () => Promise<unknown>) {
+		if (columnBusy) return false;
+		columnBusy = true;
+		const ok = await attempt(action, reload);
+		columnBusy = false;
+		instant.refresh([reload]);
 		return ok;
-	};
+	}
 
 	let renamingID = $state<string | null>(null);
 	let renameText = $state('');
@@ -169,27 +173,28 @@
 		renamingID = lane.id;
 		renameText = lane.name;
 	}
-	async function finishRename(lane: Lane, save: boolean) {
+	function finishRename(lane: Lane, save: boolean) {
+		// Enter closes the field, and closing it blurs it: only the first of the two counts.
+		if (renamingID !== lane.id) return;
 		const name = renameText.trim();
 		renamingID = null;
-		if (save && name && name !== lane.name) await refreshAfter(() => api.updateColumn(colOf(lane), { name }));
+		if (save && name && name !== lane.name) editColumn(lane, { name });
 	}
-	const setColor = (lane: Lane, color: string) => refreshAfter(() => api.updateColumn(colOf(lane), { color }));
-	const toggleDone = (lane: Lane) => refreshAfter(() => api.updateColumn(colOf(lane), { isDone: !lane.isDone }));
-	async function shiftColumn(lane: Lane, delta: number) {
+	const setColor = (lane: Lane, color: string) => editColumn(lane, { color });
+	const toggleDone = (lane: Lane) => editColumn(lane, { isDone: !lane.isDone });
+	function shiftColumn(lane: Lane, delta: number) {
 		const keys = realLanes.map((l) => l.id!);
 		const to = keys.indexOf(lane.id!) + delta;
 		if (to < 0 || to >= keys.length) return;
-		await moveColumn(lane.id!, to);
+		moveColumn(lane.id!, to);
 	}
-	async function moveColumn(id: string, index: number) {
+	function moveColumn(id: string, index: number) {
 		const keys = realLanes.map((l) => l.id!);
-		const nextKeys = reorderKeys(keys, id, index);
-		if (nextKeys === keys) return;
-		const byID = new Map(lanes.map((l) => [l.id, l]));
-		lanes = [...lanes.filter((l) => !l.id), ...nextKeys.map((k) => byID.get(k)!)];
-		const lane = byID.get(id)!;
-		await refreshAfter(() => api.updateColumn(colOf(lane), { index }));
+		if (reorderKeys(keys, id, index) === keys) return;
+		changeColumn(lanes.find((l) => l.id === id)!, { index }, (shown) => {
+			const byID = new Map(shown.map((l) => [l.id, l]));
+			return [...shown.filter((l) => !l.id), ...reorderKeys(shown.flatMap((l) => l.id ?? []), id, index).map((k) => byID.get(k)!)];
+		});
 	}
 
 	let deleting = $state<Lane | null>(null);
@@ -203,9 +208,9 @@
 	async function confirmDelete() {
 		const lane = deleting;
 		if (!lane) return;
+		await columnWrite(() => api.deleteColumn(colOf(lane), moveTo));
 		deleteOpen = false;
-		await refreshAfter(() => api.deleteColumn(colOf(lane), moveTo));
-		attempt(() => workspace.reloadTasks());
+		instant.refresh([workspace.refreshTasks]);
 	}
 
 	let addingColumn = $state(false);
@@ -222,14 +227,14 @@
 		e.preventDefault();
 		const name = columnName.trim();
 		if (!name) return;
-		if (await refreshAfter(() => api.createColumn(project.id, { name }))) {
+		if (await columnWrite(() => api.createColumn(project.id, { name }))) {
 			columnName = '';
 			addingColumn = false;
 		}
 	}
 	let copySource = $state('');
-	const statusTemplate = () => refreshAfter(() => api.applyColumnTemplate(project.id, 'status'));
-	const copyColumns = () => copySource && refreshAfter(() => api.applyColumnTemplate(project.id, copySource));
+	const statusTemplate = () => columnWrite(() => api.applyColumnTemplate(project.id, 'status'));
+	const copyColumns = () => copySource && columnWrite(() => api.applyColumnTemplate(project.id, copySource));
 	const otherProjects = $derived(workspace.projects.filter((p) => p.id !== project.id));
 
 	// ---- tasks in lanes ---------------------------------------------------------------------------------------
@@ -241,31 +246,13 @@
 		await tick();
 		boardEl?.querySelector<HTMLInputElement>(`[data-add="${CSS.escape(lane.laneKey)}"]`)?.focus();
 	}
-	async function addTask(e: Event, lane: Lane) {
+	function addTask(e: Event, lane: Lane) {
 		e.preventDefault();
 		const title = (addTitles[lane.laneKey] ?? '').trim();
 		if (!title) return;
-		const ok = await attempt(async () => {
-			await workspace.ensureMeta();
-			const out = await createQuickTask(api, parseQuickAdd(title), { projects: workspace.projects, labels: workspace.labels, defaultProjectID: project.id, columnID: lane.id });
-			oncreated?.(out.task.id);
-		});
-		if (ok) {
-			addTitles[lane.laneKey] = '';
-			await reload();
-			attempt(() => workspace.reloadTasks());
-		}
+		addTitles[lane.laneKey] = '';
+		void addCard(project.id, lane.laneKey, lane.id, title, reload, oncreated);
 	}
-	const toggleTask = async (task: Task) => {
-		await attempt(() => api.updateTask(task, { status: task.status === 'done' ? 'open' : 'done' }), reload);
-		await reload();
-		attempt(() => workspace.reloadTasks());
-	};
-	const setStatus = async (task: Task, status: TaskStatus) => {
-		await attempt(() => api.updateTask(task, { status }), reload);
-		await reload();
-		attempt(() => workspace.reloadTasks());
-	};
 
 	// ---- HTML5 drag and drop ----------------------------------------------------------------------------------
 	let drag = $state<{ kind: 'task' | 'column'; id: string } | null>(null);
@@ -303,9 +290,9 @@
 		e.preventDefault();
 		e.stopPropagation();
 		const index = taskDrop?.laneKey === lane.laneKey ? taskDrop.index : visible(lane).length;
-		const id = drag.id;
+		const task = lanes.flatMap((l) => l.tasks).find((x) => x.id === drag!.id);
 		endDrag();
-		moveTask(id, lane.laneKey, index);
+		if (task) moveTask(task, lane.laneKey, index);
 	}
 	/** Scrolls the board sideways while a card or column is dragged near its left or right edge. */
 	function edgeScroll(e: DragEvent) {
@@ -412,7 +399,7 @@
 		ondragstart={(e: DragEvent) => { pressEnd(); startDrag(e, 'task', task.id); }}
 		ondragend={endDrag}
 	>
-		<Button variant="ghost" data-title class={['block h-auto w-full rounded-md border-0 p-0 text-left text-[15px] leading-[1.35] font-semibold whitespace-normal [overflow-wrap:anywhere] hyphens-auto hover:bg-transparent']}>{task.title}</Button>
+		<Button variant="ghost" data-title class={['block h-auto w-full rounded-md border-0 p-0 text-left text-[0.9375rem] leading-[1.35] font-semibold whitespace-normal [overflow-wrap:anywhere] hyphens-auto hover:bg-transparent']}>{task.title}</Button>
 		{#if pl?.dueAt || percent > 0 || task.assigneeID || pl?.hasRecurrence}
 			<div class="flex flex-wrap items-center justify-between gap-x-1.5 gap-y-1.5">
 				<span class="flex min-w-0 items-center gap-1.5 empty:hidden">
@@ -438,7 +425,7 @@
 			</div>
 		{/if}
 		{#if question}
-			<CardQuestion prompt={question.prompt} compact={!ui.wide} onanswer={() => cardDetail.open({ type: 'question', id: question.id })} />
+			<CardQuestion alarm={question.alarm} prompt={question.prompt} compact={!ui.wide} onanswer={() => cardDetail.open({ type: 'question', id: question.id })} />
 		{/if}
 		<!-- Quiet until the pointer or the keyboard is on the card; touch screens open the menu with a long press. -->
 		<div class="bg-well absolute top-2 right-2 flex items-center gap-1 rounded-lg p-0.5 opacity-0 group-focus-within/card:opacity-100 group-hover/card:opacity-100 has-aria-expanded:opacity-100 [@media(hover:none)]:pointer-events-none [@media(hover:none)]:opacity-0!">
@@ -450,7 +437,7 @@
 				data-testid="board-card-check"
 				disabled={!canEdit}
 				title={needEdit}
-				onclick={() => toggleTask(task)}
+				onclick={() => void toggleTask(task, behind())}
 			/>
 			<TaskMenu
 				{task}
@@ -458,20 +445,21 @@
 				{canEdit}
 				{needEdit}
 				onopen={() => onopen(task, visible(lane))}
-				onstatus={real ? undefined : (s) => setStatus(task, s)}
+				onstatus={real ? undefined : (status) => void changeTask(task, { status }, behind())}
 				class="hit-area text-text-2 hover:bg-accent hover:text-foreground relative inline-flex size-6 items-center justify-center rounded-md"
 			>
 				{#snippet extra(close)}
 					{#if real}
 						<div class="[@media(hover:hover)]:hidden">
-							<MenuItem testid="task-menu-done" disabled={!canEdit} title={needEdit} onclick={() => { close(); toggleTask(task); }}><Check class="size-4" aria-hidden="true" />{done ? t('tasks.reopen') : t('tasks.done')}</MenuItem>
+							<MenuItem testid="task-menu-done" disabled={!canEdit} title={needEdit} onclick={() => { close(); void toggleTask(task, behind()); }}><Check class="size-4" aria-hidden="true" />{done ? t('tasks.reopen') : t('tasks.done')}</MenuItem>
 						</div>
+						{#if needEdit}<LockNote class="px-2.5 py-1.5" sentence={needEdit} testid="card-menu-lock" />{/if}
 						<MenuItem disabled={!canEdit} title={needEdit} onclick={() => { close(); moveByMenu(task, lane, -1); }}><ArrowUp class="size-4" aria-hidden="true" />{t('board.moveUp')}</MenuItem>
 						<MenuItem disabled={!canEdit} title={needEdit} onclick={() => { close(); moveByMenu(task, lane, 1); }}><ArrowDown class="size-4" aria-hidden="true" />{t('board.moveDown')}</MenuItem>
 						<p class="text-muted-foreground px-2.5 pt-2 pb-1 text-xs font-semibold" id="move-{task.id}">{t('board.moveTo')}</p>
 						<div role="group" aria-labelledby="move-{task.id}">
 							{#each lanes.filter((l) => l.laneKey !== lane.laneKey) as target (target.laneKey)}
-								<MenuItem disabled={!canEdit} title={needEdit} onclick={() => { close(); moveTask(task.id, target.laneKey, visible(target).filter((x) => x.id !== task.id).length); }}>{laneTitle(target)}</MenuItem>
+								<MenuItem disabled={!canEdit} title={needEdit} onclick={() => { close(); moveTask(task, target.laneKey, visible(target).filter((x) => x.id !== task.id).length); }}>{laneTitle(target)}</MenuItem>
 							{/each}
 							{#if lane.id && !lanes.some((l) => l.laneKey === 'none')}
 								<MenuItem onclick={() => { close(); moveToNoColumn(task); }}>{t('board.noColumn')}</MenuItem>
@@ -488,14 +476,15 @@
 	<Card class="mb-3.5 flex max-w-3xl shrink-0 flex-col gap-2 p-3.5 text-sm" data-testid="board-status-hint">
 		<p class="font-medium">{t('board.statusMode.title')}</p>
 		<p class="text-muted-foreground">{t('board.statusMode.hint')}</p>
+		{#if needEdit}<LockNote sentence={needEdit} testid="template-lock" />{/if}
 		<div class="flex flex-wrap items-center gap-2">
-			<Button size="sm" onclick={statusTemplate} data-testid="template-status">{t('board.template.status')}</Button>
+			<Button size="sm" disabled={!canEdit} class="h-auto min-h-8 max-w-full whitespace-normal" loading={columnBusy} onclick={statusTemplate} data-testid="template-status">{t('board.template.status')}</Button>
 			{#if otherProjects.length > 0}
 				<Select bind:value={copySource} aria-label={t('board.template.copyFrom')} class="max-w-56 [&_select]:h-8 [&_select]:text-xs">
 					<option value="">{t('board.template.copyFrom')}</option>
 					{#each otherProjects as p (p.id)}<option value={p.id}>{p.name}</option>{/each}
 				</Select>
-				<Button size="sm" variant="outline" disabled={!copySource} onclick={copyColumns}>{t('board.template.copy')}</Button>
+				<Button size="sm" variant="outline" disabled={!copySource || !canEdit} loading={columnBusy} onclick={copyColumns}>{t('board.template.copy')}</Button>
 			{/if}
 		</div>
 	</Card>
@@ -564,6 +553,7 @@
 								<div class="[@media(hover:hover)]:hidden">
 									<MenuItem testid="column-add-task" disabled={!canEdit} title={needEdit} onclick={() => { close(); void addHere(lane); }}><Plus class="size-4" aria-hidden="true" />{t('board.addTask')}</MenuItem>
 								</div>
+								{#if needEdit}<LockNote class="px-2.5 py-1.5" sentence={needEdit} testid="column-menu-lock" />{/if}
 								<MenuItem onclick={() => { close(); startRename(lane); }}><Pencil class="size-4" aria-hidden="true" />{t('common.rename')}</MenuItem>
 								<MenuItem onclick={() => { close(); toggleDone(lane); }}>
 									<Check class="size-4" aria-hidden="true" />{lane.isDone ? t('board.unsetDone') : t('board.setDone')}
@@ -594,7 +584,7 @@
 						in:fade={{ duration: motionMs(200) }}
 						data-testid="board-card-motion"
 						onclick={(e) => openCard(e, task, lane)}
-						oncontextmenu={(e) => { e.preventDefault(); menuFor = task.id; }}
+						{@attach contextMenu(() => (menuFor = task.id))}
 						onpointerdown={(e) => pressStart(e, task)}
 						onpointerup={pressEnd}
 						onpointercancel={pressEnd}
@@ -619,6 +609,8 @@
 					<Button size="sm" class="h-auto min-h-11 w-full shrink-0 whitespace-normal" data-testid="board-first-task" onclick={() => addHere(lane)}>{t('board.firstTask')}</Button>
 				{:else if visible(lane).length === 0 && !drag && moreDone(lane) === 0}<p class="text-text-2 px-1 text-xs">{t('board.empty')}</p>{/if}
 				{#if laneAdd(lane) && canEdit}
+					<PendingCards projectID={project.id} place={lane.laneKey} />
+					<UnsentText name={unsentCard(project.id, lane.laneKey)} empty={!addTitles[lane.laneKey]} onrestore={(text) => { addTitles[lane.laneKey] = text; addingIn = lane.laneKey; }} />
 					<form
 						class={['flex shrink-0 items-center gap-1.5 px-1 opacity-0 group-hover/lane:opacity-100 focus-within:opacity-100', addingIn === lane.laneKey ? 'opacity-100' : '[@media(hover:none)]:hidden']}
 						data-testid="lane-add"
@@ -645,7 +637,7 @@
 	{#if addingColumn}
 		<form bind:this={columnForm} class="menu:surface-module flex w-[calc(50vw-20px)] shrink-0 snap-start flex-col gap-2.5 self-start menu:w-56 menu:rounded-[20px] menu:p-3" data-testid="board-add-column" onsubmit={addColumn}>
 			<Input bind:value={columnName} placeholder={t('board.columnName')} aria-label={t('board.columnName')} />
-			<Button type="submit" size="sm" class="w-full" disabled={!columnName.trim()}>{t('board.addColumnSubmit')}</Button>
+			<Button type="submit" size="sm" class="w-full" disabled={!columnName.trim()} loading={columnBusy}>{t('board.addColumnSubmit')}</Button>
 			<Button type="button" size="sm" variant="ghost" class="w-full" onclick={() => { addingColumn = false; columnName = ''; }}>{t('common.cancel')}</Button>
 		</form>
 	{/if}
@@ -664,7 +656,7 @@
 			</label>
 			<div class="flex justify-end gap-2">
 				<Button variant="ghost" onclick={() => (deleteOpen = false)}>{t('common.cancel')}</Button>
-				<Button variant="destructive" onclick={confirmDelete}>{t('common.delete')}</Button>
+				<Button variant="destructive" loading={columnBusy} onclick={confirmDelete}>{t('common.delete')}</Button>
 			</div>
 		</div>
 	{/if}

@@ -1,4 +1,6 @@
 <script lang="ts">
+	import LoadFailed from '#lib/components/app/LoadFailed.svelte';
+	import LoadingPlaceholder from '#lib/components/LoadingPlaceholder.svelte';
 	import { tick } from 'svelte';
 	import type { AssistantConversationSummary } from '#lib/api.js';
 	import { t } from '#lib/i18n/index.js';
@@ -39,12 +41,9 @@
 	<h4 class="text-base font-bold">{t('assistantChat.history.title')}</h4>
 	<p class="text-muted-foreground text-xs">{t('assistantChat.privateMany')}</p>
 	{#if failed}
-		<div class="flex flex-col items-start gap-2 text-sm" role="alert">
-			<p>{t('assistantChat.loadFailed')}</p>
-			<Button variant="outline" size="sm" onclick={onreload}>{t('assistantChat.reload')}</Button>
-		</div>
+		<LoadFailed text={t('assistantChat.loadFailed')} onretry={onreload} />
 	{:else if conversations === null}
-		<p class="text-muted-foreground text-sm" role="status">{t('assistantChat.loading')}</p>
+		<LoadingPlaceholder label={t('assistantChat.loading')} testid="assistant-history-loading" blocks={['col-span-2 h-10']} />
 	{:else if conversations.length === 0}
 		<p class="text-muted-foreground text-sm" data-testid="assistant-history-empty">{t('assistantChat.history.empty')}</p>
 	{:else}

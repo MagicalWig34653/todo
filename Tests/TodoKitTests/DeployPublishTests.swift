@@ -52,7 +52,8 @@ extension DeployTargetTests {
             XCTAssertFalse(keyLines.contains { plain.contains($0) }, "private key material", file: file, line: line)
             XCTAssertFalse(plain.contains(FakeGitHub.token), "installation token", file: file, line: line)
             XCTAssertFalse(github.jwts.contains { plain.contains($0) }, "app JWT", file: file, line: line)
-            XCTAssertFalse(plain.contains("eyJ"), "a JWT", file: file, line: line)
+            // The shape of a JWT, not just "eyJ", which random base64 also produces.
+            XCTAssertNil(plain.range(of: #"eyJ[A-Za-z0-9_-]+\.eyJ[A-Za-z0-9_-]+\."#, options: .regularExpression), "a JWT", file: file, line: line)
             XCTAssertFalse(plain.contains(Self.password), "target password", file: file, line: line)
         }
     }

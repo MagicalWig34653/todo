@@ -132,9 +132,9 @@
 	<div class="flex min-w-0 items-center justify-between gap-2">
 		<svelte:element this={`h${level}`} class="min-w-0 text-base font-semibold" data-testid="seat-name">{t('seats.instant.name')}</svelte:element>
 		{#if blocked}
-			<Badge variant="warning" class="shrink-0 text-[13px]" data-testid="seat-state"><Ban aria-hidden="true" />{t('seats.state.blocked')}</Badge>
+			<Badge variant="warning" class="shrink-0 text-[0.8125rem]" data-testid="seat-state"><Ban aria-hidden="true" />{t('seats.state.blocked')}</Badge>
 		{:else}
-			<Status state={assignment ? 'progress' : 'open'} class="shrink-0 text-[13px]" data-testid="seat-state">
+			<Status state={assignment ? 'progress' : 'open'} class="shrink-0 text-[0.8125rem]" data-testid="seat-state">
 				{#if assignment}{t('seats.instant.assigned')}{:else}{t('seats.state.free')}{/if}
 			</Status>
 		{/if}
@@ -181,7 +181,7 @@
 				{:else if hits.length === 0 && !more}
 					<p class="text-muted-foreground text-sm">{t('seats.instant.noHit')}</p>
 				{/if}
-				{#if !term}<p class="text-muted-foreground text-[13px]">{t('seats.instant.searchHint')}</p>{/if}
+				{#if !term}<p class="text-muted-foreground text-[0.8125rem]">{t('seats.instant.searchHint')}</p>{/if}
 			</div>
 			{#if hits?.length}
 				<ul class="flex flex-col gap-1" aria-label={t('seats.instant.results')}>
@@ -200,7 +200,7 @@
 					{/each}
 				</ul>
 			{/if}
-			{#if more}<p class="text-muted-foreground text-[13px]">{t(term ? 'seats.instant.more' : 'seats.instant.moreOpen')}</p>{/if}
+			{#if more}<p class="text-muted-foreground text-[0.8125rem]">{t(term ? 'seats.instant.more' : 'seats.instant.moreOpen')}</p>{/if}
 			<Button variant="ghost" class="max-menu:h-11 self-start" onclick={close}>{t('seats.instant.cancel')}</Button>
 		</div>
 	{/if}

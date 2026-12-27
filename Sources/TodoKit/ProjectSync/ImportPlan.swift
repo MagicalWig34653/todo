@@ -162,7 +162,9 @@ extension ProjectSyncService {
         var tasks: [String: TodoTask] = [:]
         for (key, row) in keyRows {
             // A task moved to another project keeps its key row; it no longer counts here.
-            if let task = try await TodoTask.find(row.taskID, on: tx), task.projectID == projectID { tasks[key] = task }
+            guard let task = try await TodoTask.query(on: tx).withDeleted().filter(\.$id == row.taskID).first() else { continue }
+            // A card in the trash frees its key, as a deleted one did: the plan item is created again.
+            if task.deletedAt != nil { try await row.delete(on: tx) } else if task.projectID == projectID { tasks[key] = task }
         }
         var items: [ImportedItem] = []
         var taskByKey = tasks

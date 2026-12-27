@@ -71,6 +71,7 @@ Stand 2.11.2026, Code in `Sources/TodoKit/MCP/MCPProjectTools.swift`, Tests `MCP
 - `move_project` nutzt `PlanningOperations.updateProject` (Zyklenschutz, `manage` an Quelle und Ziel). Antwort `{id, name, version, parentID}`.
 - `set_project_position` nutzt `ProjectStateService.position` (wie `PUT /v1/projects/{id}/position`, ohne Elternwechsel; dafür `move_project`). Antwort `{id, version, position}`.
 - `delete_column` und `delete_criterion` legen nur eine Bestätigungsanfrage an (ADR 0026, Aktionen `delete_column`/`delete_criterion` in `ConfirmableActions`; Auswirkung `targetType` column bzw. criterion). Beim Bestätigen laufen `ColumnService.delete` (Aufgaben ziehen um) bzw. das Löschen mit Aktivität `criterion.deleted`. Beispiel: `delete_column {id, moveTo: "none"}` gibt `confirmation_required` mit `actionRequestID` zurück; Ergebnis über `get_action_request`.
+- Papierkorb (ADR 0054): `delete_task` legt nach Bestätigung in den Papierkorb; `list_trash` (tasks:read) und `restore_task` (tasks:write, `taskID`), nur Projekte der Verbindung.
 - Namensabweichung zum Plan: `request_project_deletion`/`request_task_deletion` bleiben bei den bestehenden `delete_project`/`delete_task`.
 
 ## Umgesetzt: Stapel 2
@@ -126,8 +127,10 @@ Neue Scopes (bestehende Verbindungen bekommen sie nicht automatisch, Zustimmungs
 
 | Tool | Scope | Klasse | Parameter / Wirkung |
 | --- | --- | --- | --- |
-| `list_project_grants` | sharing:read | A | `projectID`; Freigaben mit Namen, nur mit Rolle manage |
-| `get_project_visibility` | sharing:read | A | `projectID`, optional `userID` (dann manage nötig); wirksame Rolle, Eigentümer, Vererbung |
+| `list_project_grants` | sharing:read | A | `projectID`, optional `includeInherited`; Freigaben mit Namen, ab Rolle read ([ADR 0055](adr/0055-sichtbarkeit-ab-lesen.md)) |
+| `list_project_connections` | sharing:read | A | `projectID`; Verbindungen, die das Projekt erreichen: Name, Person, Rolle; ab Rolle read |
+| `get_project_visibility` | sharing:read | A | `projectID`, optional `userID` (dann manage nötig); wirksame Rolle, Eigentümer, Vererbung, Startrecht (`agentStart`, `canStartAgent`) |
+| `set_agent_start_right` | sharing:write | B / C | `projectID`, `agentStart` owner\|manage\|edit, optional `version`; nur Eigentümer; enger direkt, erweitern Bestätigungsanfrage; PWA: „Teilen“, Abschnitt „Agenten starten“ |
 | `set_project_grant` | sharing:write | B / C | `projectID`, `principalType` person\|team, `principalID`, `role` read\|comment\|edit\|manage; direkt nur für eigene Teams und Bekannte (Eigentümer, vorhandene Freigabe-Empfänger, Mitglieder eigener Teams) mit Rolle bis edit und wenn alle Unterprojekte im Grant liegen, sonst Bestätigungsanfrage |
 | `revoke_project_grant` | sharing:write | C | `projectID`, `grantID`, optional `version` (Projekt); immer Bestätigungsanfrage |
 | `list_teams` | teams:read | A | eigene Teams mit `isAdmin`, `founderID` |
@@ -270,7 +273,7 @@ Sechs Tools in `MCPRunTools.swift`, Tests `MCPRunToolsTests` (12). Fachpfad wie 
 | --- | --- | --- | --- |
 | `list_reviews` | tasks:read | A | `projectID?, status? (pending, accepted, changes_requested, withdrawn, all; Standard all), limit? (1-200, 50)`; ReviewDTO inkl. entschiedener, nur Projekte im Grant |
 | `list_progress_notes` | tasks:read | A | `taskID, limit? (1-100, 50)`; neueste zuerst |
-| `list_agent_jobs` | runs:read | A | `projectID?, status?, limit? (1-100)`; `{items, nextCursor}`, nur eigene Projekte im Grant |
+| `list_agent_jobs` | runs:read | A | `projectID?, status?, limit? (1-100)`; `{items, nextCursor}`, alle lesbaren Projekte im Grant (ADR 0055) |
 | `list_runner_devices` | runs:read | A | keine; eigene Geräte (label, paired, revokedAt, activeRunCount, capabilities, disabledCapabilities, lastSeenAt), Bindungen nur zu Projekten im Grant, keine Tokens/Codes |
 | `start_agent_job` | runs:write | B | `taskID, deviceID?, mode? (clarify, implement), scope?, version?, releaseID? (UUID, Idempotenz, `release_id_conflict`), origin? (manual, scheduler)`; legt über eine bestehende Bindung einen queued-Job an. `origin: scheduler` nur mit Kontoschalter und Karten-Erlaubnis (Handbuch 1.32.0) |
 | `stop_agent_job` | runs:write | A | `jobID`; Zustand wird cancelled (Slot bleibt bis zur Bestätigung des Runners belegt) |
@@ -314,7 +317,7 @@ Nur MCP; REST und PWA unverändert. Neue Parameter, gleiche Schlüssel (rückwä
 ## Verbindungen als Beteiligte, Namen, Zugriffshinweise (ADR 0028)
 
 - Keine neuen Tools oder Scopes. `get_connection` liefert zusätzlich `name` (Name der Verbindung, Standard Clientname).
-- `list_project_grants` und `get_project_visibility` bleiben unverändert; Verbindungen eines Projekts stehen nur in REST (`GET /v1/projects/{id}/connections`, `contracts/connections.yaml`) und im Teilen-Fenster der PWA. Ein additives Feld wäre eine Formänderung der Antwort (Array).
+- Verbindungen eines Projekts: REST `GET /v1/projects/{id}/connections` (`contracts/connections.yaml`), Teilen-Fenster der PWA und seit ADR 0055 `list_project_connections`.
 - Zugriff außerhalb des Grants: jedes Tool antwortet unverändert `not_found`. Nebenbei legt der Server einen Hinweis für die Person an (nur wenn sie das Projekt lesen darf; gebündelt je Verbindung und Projekt, Zähler höchstens einmal je Minute). Der Agent erfährt davon nichts; das Handbuch rät, die Person zu bitten, den Zugriff in der App zu erlauben.
 
 ## Mehrere Repository-Bindungen je Projekt (1.17.0, ADR 0029)
@@ -360,6 +363,8 @@ Gleicher Fachpfad für REST (Lesen) und MCP (Melden, Lesen): `LiveSessionService
 | `get_overview_now` | tasks:read | A | `compact?, limit? (1-50, 10)` → `{serverTime, now:{counts, running, waiting, recentlyDone, silent}, projects:[{projectID, projectName, lastActivityAt, runningTasks, sessions, agentJobs, builds, openQuestions, pendingReviews, recentActivity}]}`; nur lesbare Grant-Projekte; REST `GET /v1/overview/now`. Handbuch 1.33.0 (additiv, optional): `runningTasks[].percent` (Prozent der letzten Notiz mit Prozentwert), `builds[].commit` (buildID, wenn 7-40 Hex-Kleinbuchstaben); Handbuch 1.35.0 (additiv): `recentActivity[]` bei `build.added`/`build.status_changed` mit optional `label`, `platform`, `status`; Handbuch 1.40.0 (additiv): Block `now` über alle lesbaren Projekte, `compact=true` liefert nur `{serverTime, now}` mit Texten bis 140 Zeichen und je Liste höchstens `limit` Einträgen (REST `?compact=true&limit=N`, `invalid_limit` sonst); identische Antwortform in REST und MCP (ein Service) |
 | `report_seats` | tasks:write | A | `header?, seats (max. 24), queue? (max. 24), orders? (max. 50)`; 1.3.0 je Platz `activity`, `verdict`, `waitingFor`, im Kopf `idleWithWork`, je Prüf-Eintrag `reviewer` (Handbuch 1.76.0) → Snapshot je Konto (Upsert, `contracts/seats.yaml`); höchstens ein Schreibvorgang je 5 s (`rate_limited`), `invalid_seats`; gehört dem eigenen Konto, kein Projektbezug; REST `PUT /v1/seats` |
 | `get_seats` | tasks:read | A | `{serverTime, snapshot|null}`, `stale` nach 15 min, `queue` mit Linos Wünschen (`wish`), `orders` (Linos Aufträge ans Brain); REST `GET /v1/seats`, Wunsch nur in der PWA (`POST /v1/seats/queue/{id}/wish`) |
+| `report_machines` | machines:write | B | `machines?, remove?` → wie `get_machines`; ein Schreibvorgang je Rechner und 5 s; `contracts/machines.yaml` |
+| `get_machines` | tasks:read | A | `{serverTime, doneToday, machines}`; REST `GET /v1/machines` (Seite „Rechner“) |
 
 - Bewusst kein REST-Schreibweg und kein Runner-Weg: gemeldet wird nur vom Agenten per MCP. Kein Transkript, keine Befehlsausgabe (Entscheidung Lino, Frage 5190C437).
 - Rechte wie `post_progress` (edit) beim Melden und `get_task_context` (read) beim Lesen; Fremde/ohne Recht/außerhalb des Grants: 404.

@@ -319,7 +319,7 @@ test.describe('layout of the card window', () => {
 		await dialog().getByLabel('Fällig').fill('2030-05-06T09:00');
 		await expect(dialog().getByTestId('side-due')).toContainText('2030');
 		await dialog().getByTestId('side-labels-add').click();
-		await dialog().getByLabel('Label hinzufügen').selectOption({ label: 'Wichtig' });
+		await dialog().getByRole('combobox', { name: 'Label hinzufügen' }).selectOption({ label: 'Wichtig' });
 		await expect(dialog().getByTestId('task-label')).toContainText('Wichtig');
 		await dialog().getByTestId('side-reminders-add').click();
 		await dialog().getByLabel('Neue Erinnerung').fill('2030-05-05T08:00');

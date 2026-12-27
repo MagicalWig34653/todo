@@ -1,20 +1,28 @@
 <script lang="ts">
+	import { LockNote } from '#lib/components/ui/lock-note/index.js';
+	import { whoSentence } from '#lib/lockSentences.js';
+	import LoadFailed from './app/LoadFailed.svelte';
+	import { untrack } from 'svelte';
 	import { Select } from '#lib/components/ui/select/index.js';
-	import { api, ApiError, type EffectiveVisibility, type OAuthGrant, type PrincipalType, type Project, type ProjectConnection, type ProjectGrant, type Role, type Team, type TeamMembership } from '#lib/api.js';
-	import { accessRows, inheritedChain, ROLES, whoCanSee, type AccessRow, type AncestorGrants } from '#lib/access.js';
+	import { api, ApiError, type AgentStartRule, type EffectiveVisibility, type OAuthGrant, type PrincipalType, type Project, type ProjectConnection, type ProjectGrant, type Role, type Team, type TeamMembership } from '#lib/api.js';
+	import { accessRows, hasRole, ROLES, whoCanSee, type AccessRow } from '#lib/access.js';
+	import { AGENT_START_RULES, agentStartSentence } from '#lib/agentStart.js';
 	import { auth } from '#lib/auth.svelte.js';
-	import { connectionName, connectionRows, connectionsForProject, scopeList } from '#lib/oauth.js';
+	import { connectionName, connectionsForProject, scopeList } from '#lib/oauth.js';
 	import { t, type MessageKey } from '#lib/i18n/index.js';
+	import { instant } from '#lib/instant.svelte.js';
 	import { attempt } from '#lib/notice.svelte.js';
 	import { ui } from '#lib/ui.svelte.js';
 	import { workspace } from '#lib/workspace.svelte.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
+	import { Radio } from '#lib/components/ui/radio/index.js';
 	import Avatar from './app/Avatar.svelte';
+	import LoadingPlaceholder from './LoadingPlaceholder.svelte';
 	import PersonPicker from './PersonPicker.svelte';
 	import RoleChip from './RoleChip.svelte';
-		import Trash2 from '@lucide/svelte/icons/trash-2';
+	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import CornerLeftUp from '@lucide/svelte/icons/corner-left-up';
 	import Bot from '@lucide/svelte/icons/bot';
 
@@ -26,14 +34,16 @@
 	const denied = (e: unknown) => e instanceof ApiError && (e.status === 403 || e.status === 404);
 
 	let vis = $state<EffectiveVisibility | null>(null);
-	let direct = $state<ProjectGrant[]>([]);
-	let chain = $state<AncestorGrants[]>([]);
+	/** Shares of this project and those its parents pass down. */
+	let shares = $state<ProjectGrant[]>([]);
 	let teams = $state<Team[]>([]);
 	let teamMembers = $state<Record<string, TeamMembership[]>>({});
-	let canManage = $state(false);
+	const canManage = $derived(hasRole(vis?.role, 'manage'));
 	let loaded = $state(false);
+	/** The first load failed: without this the list would look as if only the owner had access. */
+	let failed = $state(false);
 	let grants = $state<OAuthGrant[]>([]);
-	/** Connections that reach this project (own and, for managers, those of other people). */
+	/** Connections that reach this project, with the person they belong to. */
 	let projectConns = $state<ProjectConnection[]>([]);
 	let connectionID = $state('');
 
@@ -56,39 +66,27 @@
 	let loadSeq = 0;
 	async function load() {
 		const mine = ++loadSeq;
+		failed = false;
+		try {
+			await read(mine);
+		} catch (e) {
+			if (mine === loadSeq) failed = true;
+			throw e;
+		}
+	}
+	/** A failed first load is said in the list itself; only later failures need the notice. */
+	const show = () => (untrack(() => loaded) ? attempt(load) : load().catch(() => {}));
+	async function read(mine: number) {
 		const stale = () => mine !== loadSeq;
-		const [nextVis, nextTeams, nextGrants] = await Promise.all([api.visibility(project.id), api.listTeams(), api.listOAuthGrants().catch(() => [] as OAuthGrant[])]);
+		const [nextVis, nextTeams, nextGrants, nextShares, nextConns] = await Promise.all([
+			api.visibility(project.id), api.listTeams(), api.listOAuthGrants().catch(() => [] as OAuthGrant[]), api.listAccess(project.id), api.listProjectConnections(project.id)
+		]);
 		if (stale()) return;
 		vis = nextVis;
 		teams = nextTeams;
 		grants = nextGrants;
-		let nextDirect: ProjectGrant[] = [];
-		let nextCanManage = false;
-		let nextConns: ProjectConnection[] | null = null;
-		try {
-			nextDirect = await api.listGrants(project.id);
-			nextCanManage = true;
-			nextConns = await api.listProjectConnections(project.id).catch(() => null);
-		} catch (e) {
-			if (!denied(e)) throw e;
-		}
-		if (stale()) return;
-		direct = nextDirect;
-		projectConns = nextConns ?? [];
-		canManage = nextCanManage;
-		const nextChain = nextCanManage
-			? await inheritedChain(project, nextVis.inherits, workspace.projects, async (anc) => {
-					try {
-						const [v, g] = await Promise.all([api.visibility(anc.id), api.listGrants(anc.id).catch((e) => (denied(e) ? null : Promise.reject(e)))]);
-						return { inherits: v.inherits, grants: g };
-					} catch (e) {
-						if (!denied(e)) throw e;
-						return { inherits: false, grants: null };
-					}
-				})
-			: [];
-		if (stale()) return;
-		chain = nextChain;
+		shares = nextShares;
+		projectConns = nextConns;
 		await loadMembers();
 		if (stale()) return;
 		loaded = true;
@@ -97,8 +95,7 @@
 	async function loadMembers() {
 		const ids = new Set<string>();
 		if (project.ownerType === 'team' && project.ownerID) ids.add(project.ownerID);
-		for (const g of direct) if (g.principalType === 'team') ids.add(g.principalID);
-		for (const level of chain) for (const g of level.grants ?? []) if (g.principalType === 'team') ids.add(g.principalID);
+		for (const g of shares) if (g.principalType === 'team') ids.add(g.principalID);
 		const next: Record<string, TeamMembership[]> = {};
 		await Promise.all([...ids].map(async (id) => {
 			try {
@@ -114,43 +111,52 @@
 	$effect(() => {
 		void projectKey;
 		void ui.accessTick;
-		attempt(load);
+		void show();
 	});
 
 	const unknownName = (g: ProjectGrant) => `${t(g.principalType === 'team' ? 'share.teamBadge' : 'sharing.person')} ${g.principalID.slice(0, 8)}`;
-	const rows = $derived<AccessRow[]>(accessRows(direct, chain, unknownName));
+	const rows = $derived<AccessRow[]>(accessRows(shares, unknownName));
 	const owner = $derived(project.ownerID && project.ownerType ? { type: project.ownerType, id: project.ownerID, name: project.ownerName?.trim() || project.ownerID.slice(0, 8) } : undefined);
-	const unreadableLevels = $derived(chain.filter((c) => c.grants === null));
 	const who = $derived(
 		whoCanSee({
 			owner,
 			rows,
 			teamMembers,
-			labels: { owner: t('share.viaOwner'), direct: t('share.viaDirect'), team: (name) => t('share.viaTeam', { name }), inherited: (name) => t('share.viaInherited', { name }) }
+			labels: { owner: t('share.viaOwner'), direct: t('share.viaDirect'), team: (name) => t('share.viaTeam', { name }), inherited: (name) => t('share.viaInherited', { name: name ?? t('share.inheritedHidden') }) }
 		})
 	);
 	const myID = $derived(auth.user?.id);
 	/** Own connections that do not reach this project yet (candidates for the add form). */
 	const available = $derived(connectionsForProject(grants, project.id).filter((c) => !c.allowed).map((c) => c.grant));
-	/** Connections as participants: all of them for managers, otherwise only the viewer's own. */
-	const connRows = $derived(canManage ? projectConns : connectionRows(grants, project.id, vis?.role));
 
-	const changed = async () => {
+	/** Rights wait for the server and for the list of this dialog; the lists of the page follow in the background. */
+	const changed = () => {
 		ui.accessTick++;
-		await onchanged();
+		instant.refresh([onchanged]);
 	};
+	/** What is on its way: the pressed key shows it, and nothing else is sent meanwhile. */
+	let busy = $state<string | null>(null);
+	async function waitFor(key: string, action: () => Promise<unknown>, refresh: () => Promise<unknown> = load) {
+		if (busy) return false;
+		busy = key;
+		try {
+			return await attempt(action, refresh);
+		} finally {
+			busy = null;
+		}
+	}
 	async function add(e: Event) {
 		e.preventDefault();
 		info = null;
 		const id = type === 'person' ? personID.trim() : type === 'team' ? teamID : connectionID;
 		if (!id) return;
-		await attempt(async () => {
+		await waitFor('add', async () => {
 			if (type === 'connection') {
 				await api.addProjectConnection(project.id, id);
 				connectionID = '';
 				info = t('share.conn.addDone');
 				await load();
-				await changed();
+				changed();
 				return;
 			}
 			await api.putGrant(project.id, type, id, role);
@@ -160,31 +166,40 @@
 			pickerKey++;
 			info = t('share.addDone');
 			await load();
-			await changed();
-		}, load);
+			changed();
+		});
 	}
 	async function removeConnection(c: ProjectConnection) {
-		if (await attempt(async () => { await api.removeProjectConnection(project.id, c.grantID); await load(); await changed(); }, load)) removingKey = null;
+		if (await waitFor(`conn:${c.grantID}`, async () => { await api.removeProjectConnection(project.id, c.grantID); await load(); changed(); })) removingKey = null;
 	}
 	const changeRole = (r: AccessRow, next: Role) =>
-		attempt(async () => { await api.putGrant(project.id, r.principal.type, r.principal.id, next); await load(); await changed(); }, load);
+		waitFor(r.key, async () => { await api.putGrant(project.id, r.principal.type, r.principal.id, next); await load(); changed(); });
 	async function remove(r: AccessRow) {
 		if (!r.grantID) return;
-		if (await attempt(async () => { await api.deleteGrant(project.id, r.grantID!); await load(); await changed(); }, load)) removingKey = null;
+		if (await waitFor(r.key, async () => { await api.deleteGrant(project.id, r.grantID!); await load(); changed(); })) removingKey = null;
 	}
 	const toggleInherit = () =>
-		attempt(async () => {
+		waitFor('inherit', async () => {
 			if (!vis) return;
 			vis = await api.setInheritance(project, !vis.inherits);
-			await onchanged();
 			await load();
-			ui.accessTick++;
-		}, async () => { await onchanged(); await load(); });
+			changed();
+		}, async () => { changed(); await load(); });
+	let agentStartSaving = $state(false);
+	let agentStartSaved = $state(false);
+	async function setAgentStart(rule: AgentStartRule) {
+		agentStartSaving = true;
+		agentStartSaved = false;
+		// Also after a refusal: the choice shown must be the one that counts.
+		const again = async () => { changed(); await load(); };
+		agentStartSaved = await attempt(async () => { vis = await api.setAgentStart(project, rule); changed(); }, again);
+		agentStartSaving = false;
+	}
 	async function transfer(e: Event) {
 		e.preventDefault();
 		const id = transferType === 'person' ? transferPerson.trim() : transferTeam;
 		if (!id) return;
-		if (await attempt(async () => { await api.transferOwner(project, transferType, id); await changed(); }, async () => { await onchanged(); await load(); })) {
+		if (await waitFor('transfer', async () => { await api.transferOwner(project, transferType, id); changed(); }, async () => { changed(); await load(); })) {
 			transferOpen = false;
 			onclose?.();
 		}
@@ -226,17 +241,17 @@
 						{#if r.inheritedFrom}
 							<span class="text-muted-foreground flex flex-wrap items-center gap-1 text-xs" title={t('share.inheritedHint')}>
 								{t('share.inheritedFrom')}
-								<Button variant="link" size="xs" class="h-auto min-w-0 shrink justify-start gap-0.5 px-0 text-left whitespace-normal underline [overflow-wrap:anywhere]" data-testid="grant-parent-link" aria-label={t('share.openParent', { name: r.inheritedFrom.name })} onclick={() => openParent(r.inheritedFrom!.id)}>
+								{#if r.inheritedFrom.id}<Button variant="link" size="xs" class="h-auto min-w-0 shrink justify-start gap-0.5 px-0 text-left whitespace-normal underline [overflow-wrap:anywhere]" data-testid="grant-parent-link" aria-label={t('share.openParent', { name: r.inheritedFrom.name ?? '' })} onclick={() => openParent(r.inheritedFrom!.id!)}>
 									<CornerLeftUp class="size-3" aria-hidden="true" />{r.inheritedFrom.name}
-								</Button>
+								</Button>{:else}{t('share.inheritedHidden')}{/if}
 							</span>
 						{/if}
 					</span>
 					{#if r.principal.type === 'team'}<Badge variant="outline">{t('share.teamBadge')}</Badge>{/if}
-					{#if r.inheritedFrom}
-						<span class="text-sm" title={t('share.inheritedHint')} data-testid="grant-role-static">{roleName(r.role)}</span>
+					{#if r.inheritedFrom || !canManage}
+						<span class="text-sm" title={r.inheritedFrom ? t('share.inheritedHint') : roleHelp(r.role)} data-testid="grant-role-static">{roleName(r.role)}</span>
 					{:else}
-						<Select class="w-40" aria-label={t('share.roleOf', { name: r.principal.name })} value={r.role} onchange={(e) => changeRole(r, e.currentTarget.value as Role)} data-testid="grant-role">
+						<Select class="w-40" aria-label={t('share.roleOf', { name: r.principal.name })} value={r.role} disabled={busy === r.key} onchange={(e) => changeRole(r, e.currentTarget.value as Role)} data-testid="grant-role">
 							{#each ROLES as x (x)}<option value={x}>{roleName(x)}</option>{/each}
 						</Select>
 						<Button size="icon-sm" variant="ghost" aria-label={t('share.removeTitle', { name: r.principal.name })} title={t('share.remove')} data-testid="grant-remove" onclick={() => (removingKey = r.key)}>
@@ -246,38 +261,44 @@
 					{#if removingKey === r.key}
 						<div class="bg-muted/60 flex basis-full flex-wrap items-center gap-2 rounded-md p-2" data-testid="grant-remove-confirm">
 							<span class="flex-1 basis-48">{t('share.removeConfirm', { name: r.principal.name, project: project.name })}</span>
-							<Button size="sm" variant="destructive" onclick={() => remove(r)}>{t('share.removeConfirmYes')}</Button>
+							<Button size="sm" variant="destructive" loading={busy === r.key} onclick={() => remove(r)}>{t('share.removeConfirmYes')}</Button>
 							<Button size="sm" variant="ghost" onclick={() => (removingKey = null)}>{t('common.cancel')}</Button>
 						</div>
 					{/if}
 				</li>
 			{/each}
-			{#each connRows as c (c.grantID)}
+			{#each projectConns as c (c.grantID)}
 				<li class="flex flex-wrap items-center gap-2 surface-well rounded-xl p-3 text-sm" data-testid="mcp-connection">
 					<span class="bg-muted text-muted-foreground inline-flex size-8 shrink-0 items-center justify-center rounded-full" aria-hidden="true"><Bot class="size-4" /></span>
 					<span class="min-w-0 flex-1 basis-40">
 						<span class="block font-medium [overflow-wrap:anywhere]" data-testid="mcp-connection-name">{t('share.conn.line', { name: c.name })}{#if !c.isOwn}&nbsp;<span class="text-muted-foreground font-normal">{t('share.conn.of', { owner: c.ownerName ?? '' })}</span>{/if}</span>
-						<span class="text-muted-foreground block text-xs [overflow-wrap:anywhere]">{scopeList(c.scopes)}</span>
+						{#if c.scopes.length > 0}<span class="text-muted-foreground block text-xs [overflow-wrap:anywhere]">{scopeList(c.scopes)}</span>{/if}
 					</span>
 					<Badge variant="outline" data-testid="mcp-badge">{t('share.conn.badge')}</Badge>
 					{#if c.role}<span class="text-sm" title={t('share.conn.capHint')} data-testid="mcp-role">{roleName(c.role)}</span>{/if}
-					<Button size="icon-sm" variant="ghost" aria-label={t('share.conn.removeTitle', { name: c.name })} title={t('share.remove')} data-testid="mcp-remove" onclick={() => (removingKey = `conn:${c.grantID}`)}>
-						<Trash2 aria-hidden="true" />
-					</Button>
+					{#if canManage || c.isOwn}
+						<Button size="icon-sm" variant="ghost" aria-label={t('share.conn.removeTitle', { name: c.name })} title={t('share.remove')} data-testid="mcp-remove" onclick={() => (removingKey = `conn:${c.grantID}`)}>
+							<Trash2 aria-hidden="true" />
+						</Button>
+					{/if}
 					{#if removingKey === `conn:${c.grantID}`}
 						<div class="bg-muted/60 flex basis-full flex-wrap items-center gap-2 rounded-md p-2" data-testid="mcp-remove-confirm">
 							<span class="flex-1 basis-48">{t('share.conn.removeConfirm', { name: c.name, project: project.name })}</span>
-							<Button size="sm" variant="destructive" onclick={() => removeConnection(c)}>{t('share.removeConfirmYes')}</Button>
+							<Button size="sm" variant="destructive" loading={busy === `conn:${c.grantID}`} onclick={() => removeConnection(c)}>{t('share.removeConfirmYes')}</Button>
 							<Button size="sm" variant="ghost" onclick={() => (removingKey = null)}>{t('common.cancel')}</Button>
 						</div>
 					{/if}
 				</li>
 			{/each}
 		</ul>
-		{#if loaded && canManage && rows.length === 0}<p class="text-muted-foreground text-xs">{t('share.listEmpty')}</p>{/if}
+		{#if !loaded && failed}
+			<LoadFailed text={t('share.peopleFailed')} onretry={show} testid="access-failed" />
+		{:else if !loaded}
+			<LoadingPlaceholder label={t('share.peopleLoading')} testid="access-loading" blocks={['col-span-2 h-14', 'col-span-2 h-14']} />
+		{/if}
+		{#if loaded && rows.length === 0}<p class="text-muted-foreground text-xs">{t(canManage ? 'share.listEmpty' : 'share.listEmptyReader')}</p>{/if}
 		{#if loaded && owner?.type === 'team'}<p class="text-muted-foreground text-xs">{t('share.ownerTeam', { name: owner.name })}</p>{/if}
-		{#if unreadableLevels.length > 0}<p class="text-muted-foreground text-xs" data-testid="inherited-unknown">{t('share.inheritedUnknown')}</p>{/if}
-		{#if loaded && !canManage}<p class="bg-muted/60 rounded-lg px-3 py-2 text-sm" data-testid="no-manage">{t('share.noManage')}</p>{/if}
+		{#if loaded && !canManage}<LockNote class="bg-muted/60 rounded-lg px-3 py-2" testid="no-manage" sentence={owner ? t('share.noManageNamed', { name: owner.name }) : t('share.noManage')} />{/if}
 	</div>
 
 	{#if canManage}
@@ -307,7 +328,7 @@
 						{#each ROLES as r (r)}<option value={r}>{roleName(r)}</option>{/each}
 					</Select>
 				{/if}
-				<Button type="submit" size="lg" disabled={type === 'person' ? !personID.trim() : type === 'team' ? !teamID : !connectionID}>{t('share.add')}</Button>
+				<Button type="submit" size="lg" loading={busy === 'add'} disabled={type === 'person' ? !personID.trim() : type === 'team' ? !teamID : !connectionID}>{t('share.add')}</Button>
 			</div>
 			{#if type === 'connection'}
 				<p class="text-muted-foreground text-xs" data-testid="connection-help">{t('share.conn.addHint', { role: vis?.role ? roleName(vis.role) : '' })}</p>
@@ -320,9 +341,30 @@
 		</form>
 
 		<label class="flex items-start gap-2 text-sm">
-			<Checkbox class="mt-0.5 size-4" checked={vis?.inherits ?? false} onchange={toggleInherit} data-testid="inherit-toggle" />
+			<Checkbox class="mt-0.5 size-4" checked={vis?.inherits ?? false} disabled={busy === 'inherit'} onchange={toggleInherit} data-testid="inherit-toggle" />
 			<span>{t('share.inherits')}<span class="text-muted-foreground block text-xs">{t('share.inheritsHint')}</span></span>
 		</label>
+	{/if}
+
+	{#if vis?.agentStart}
+		<div class="flex flex-col gap-2" data-testid="agent-start">
+			<h3 class="label-mono" id="agent-start-title">{t('agentStart.title')}</h3>
+			{#if vis.canTransferOwnership}
+				<p class="text-sm">{t('agentStart.question')}</p>
+				<div class="surface-well flex flex-col rounded-xl px-3 py-1" role="radiogroup" aria-labelledby="agent-start-title" aria-describedby="agent-start-note">
+					{#each AGENT_START_RULES as rule (rule)}
+						<label class="flex min-h-12 items-center gap-3 py-1.5 text-sm">
+							<Radio name="agent-start" value={rule} checked={vis.agentStart === rule} disabled={agentStartSaving} onchange={() => setAgentStart(rule)} data-testid="agent-start-{rule}" />
+							<span class="min-w-0"><span class="block font-medium">{t(`agentStart.rule.${rule}`)}</span><span class="text-muted-foreground block text-xs">{t(`agentStart.rule.${rule}.help`)}</span></span>
+						</label>
+					{/each}
+				</div>
+				<p class="text-muted-foreground text-xs" id="agent-start-note">{t('agentStart.note')}</p>
+				<p class="text-success text-xs empty:-mt-2" role="status" data-testid="agent-start-saved">{agentStartSaved ? t('agentStart.saved') : ''}</p>
+			{:else}
+				<p class="text-sm [overflow-wrap:anywhere]" data-testid="agent-start-sentence">{agentStartSentence({ ...project, agentStart: vis.agentStart })}</p>
+			{/if}
+		</div>
 	{/if}
 
 	<details class="surface-well rounded-xl p-3 text-sm" data-testid="role-explanations">
@@ -388,7 +430,7 @@
 							{/if}
 						</div>
 						<div class="flex gap-2">
-							<Button type="submit" size="sm" variant="destructive" disabled={transferType === 'person' ? !transferPerson.trim() : !transferTeam}>{t('share.transferConfirm')}</Button>
+							<Button type="submit" size="sm" variant="destructive" loading={busy === 'transfer'} disabled={transferType === 'person' ? !transferPerson.trim() : !transferTeam}>{t('share.transferConfirm')}</Button>
 							<Button type="button" size="sm" variant="ghost" onclick={() => { transferOpen = false; transferKey++; }}>{t('common.cancel')}</Button>
 						</div>
 					</form>

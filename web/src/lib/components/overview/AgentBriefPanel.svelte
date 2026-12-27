@@ -1,8 +1,12 @@
 <script lang="ts">
+	import { LockNote } from '#lib/components/ui/lock-note/index.js';
+	import { needSentence } from '#lib/lockSentences.js';
+	import { can, roleOf } from '#lib/access.js';
 	import { onMount } from 'svelte';
 	import { api, ApiError, type ProjectStructure } from '#lib/api.js';
 	import { BRIEF_MAX, BRIEF_TEMPLATE } from '#lib/commandCenter.js';
 	import { t, type MessageKey } from '#lib/i18n/index.js';
+	import { instant } from '#lib/instant.svelte.js';
 	import { attempt, notice } from '#lib/notice.svelte.js';
 	import { workspace } from '#lib/workspace.svelte.js';
 	import Panel from '../app/Panel.svelte';
@@ -25,6 +29,8 @@
 	let busy = $state(false);
 
 	const dirty = $derived(draft !== savedText);
+	const project = $derived(workspace.projects.find((p) => p.id === projectID));
+	const mayEdit = $derived(!project || can(roleOf(project), 'editProject'));
 	const columnsOwn = $derived(structure?.columnMode === 'columns');
 
 	let initialDone = $state(false);
@@ -75,7 +81,7 @@
 		const ok = await attempt(async () => {
 			await api.applyColumnTemplate(projectID, 'agent_workflow');
 			await load();
-			await onchanged?.();
+			if (onchanged) instant.refresh([onchanged]);
 		});
 		busy = false;
 		if (ok) message = t('cc.columns.done');
@@ -86,10 +92,10 @@
 	<Panel title={t('cc.brief.title')} description={t('cc.brief.hint')}>
 		<Textarea
 			bind:value={draft}
-			disabled={!initialDone}
+			disabled={!initialDone || !mayEdit}
 			rows={10}
 			maxlength={BRIEF_MAX}
-			class="font-mono text-[13px]"
+			class="font-mono text-[0.8125rem]"
 			aria-label={t('cc.brief.label')}
 			data-testid="brief-text"
 		/>
@@ -99,9 +105,10 @@
 				{#if draft.trim() === ''}
 					<Button variant="ghost" size="sm" onclick={() => (draft = BRIEF_TEMPLATE)}>{t('cc.brief.insertTemplate')}</Button>
 				{/if}
-				<Button size="sm" disabled={busy || !dirty} data-testid="brief-save" onclick={save}>{t('cc.brief.save')}</Button>
+				<Button size="sm" disabled={busy || !dirty || !mayEdit} data-testid="brief-save" onclick={save}>{t('cc.brief.save')}</Button>
 			</div>
 		</div>
+		{#if !mayEdit && project}<LockNote testid="brief-lock" sentence={needSentence(project, 'manage')} />{/if}
 		{#if message}<p class="text-success text-sm" role="status" data-testid="brief-status">{message}</p>{/if}
 	</Panel>
 

@@ -41,6 +41,7 @@
 	/** `?plan=` of `/project/<id>/deploy` (card 6F74579B). */
 	let routeDeployPlan = $state<Route['deployPlan']>();
 	let routeArea = $state<string | undefined>(initialRoute.area);
+	let routeTimeline = $state<string | undefined>(initialRoute.timeline);
 	let projectVisit = $state(0);
 	let selectedID = $state<string | null>(initialRoute.view === 'project' ? (initialRoute.projectID ?? null) : null);
 	let searchInitial = $state<{ labelID?: string; filterID?: string; q?: string }>({});
@@ -68,6 +69,7 @@
 		routeThread = r.thread;
 		routeDeployPlan = r.deployPlan;
 		routeArea = r.area;
+		routeTimeline = r.timeline;
 		cardDetail.apply(r.card, r.cardInvalid, r.cardTab);
 		overviewFilters.fromRoute(r);
 		if (r.view === 'search') {
@@ -85,6 +87,7 @@
 		card: cardDetail.ref ?? undefined,
 		cardTab: cardDetail.ref ? cardDetail.tab : undefined,
 		area: view === 'account' ? routeArea : undefined,
+		timeline: view === 'timeline' ? routeTimeline : undefined,
 		labelID: view === 'search' ? searchInitial.labelID : undefined,
 		filterID: view === 'search' ? searchInitial.filterID : undefined
 	});
@@ -146,7 +149,7 @@
 			}), PRELOAD_PAUSE_MS);
 		}).then(() => idle(() => {
 			for (const load of [() => import('./SettingsView.svelte'), () => import('./TeamsView.svelte'), () => import('./AgentsView.svelte'),
-				() => import('./ActivityView.svelte'), () => import('./SearchView.svelte'), () => import('./CalendarView.svelte'), () => import('./SharingPanel.svelte')]) void load().catch(() => undefined);
+				() => import('./ActivityView.svelte'), () => import('./SearchView.svelte'), () => import('./CalendarView.svelte'), () => import('./timeline/TimelineView.svelte'), () => import('./SharingPanel.svelte')]) void load().catch(() => undefined);
 		}));
 		// Central live refresh (long-poll with hints, 5 s polling as fallback): sidebar counters, lists and the badge.
 		const unsubscribe = liveRefresh.subscribe(() => workspace.refreshLive());
@@ -211,6 +214,10 @@
 		workspace.focusTeamID = teamID;
 		openAccountArea('teams');
 	}
+	function timelineRoute(query: string) {
+		routeTimeline = query || undefined;
+		syncUrl(true);
+	}
 	function accountArea(area: string | undefined) {
 		routeArea = area;
 		syncUrl(true);
@@ -250,14 +257,7 @@
 	<div>
 	<div class={['page-column flex min-h-dvh min-w-0 flex-col menu:pr-2', ui.sidebarCollapsed ? 'menu:pl-[4.5rem] xl:pl-28' : 'menu:pl-72 xl:pl-[22.5rem]', sideAssistant.open ? 'lg:pr-[388px] xl:pr-[396px]' : 'xl:pr-4']}>
 		<div data-testid="page-body" class="page-body flex min-h-0 min-w-0 flex-1 flex-col">
-		{#if notice.text && notice.dialogs === 0}
-			<Message tone={notice.conflict ? 'note' : 'error'} title={notice.conflict ? t('conflict.title') : undefined} class="sticky top-2 z-30 mx-4 mt-4 shadow-md menu:mx-8" data-testid="notice">
-				{notice.text}
-				{#snippet action()}<Button variant="ghost" size="sm" class="hit-area" onclick={() => notice.clear()}>{t('common.close')}</Button>{/snippet}
-			</Message>
-		{/if}
-
-		<main class={['w-full min-w-0 flex-1 pb-[calc(6rem+var(--tabbar-extra)+var(--safe-bottom))]', view === 'project' ? 'flex min-h-0 flex-col px-3.5 pt-3.5 menu:px-5 menu:pt-[18px] menu:pb-[18px]' : view === 'pipeline' ? 'px-4 pt-3.5 menu:px-5 menu:pt-4 menu:pb-12' : taskLists ? 'px-4 pt-6 menu:px-5 menu:pt-[18px] menu:pb-12' : 'px-4 pt-6 menu:px-8 menu:pt-8 menu:pb-12']}>
+		<main class={['w-full min-w-0 flex-1 pb-[calc(6rem+var(--tabbar-extra)+var(--safe-bottom))]', view === 'project' ? 'flex min-h-0 flex-col px-3.5 pt-3.5 menu:px-5 menu:pt-[18px] menu:pb-[18px]' : view === 'machines' ? 'px-4 pt-3.5 menu:px-5 menu:pt-4 menu:pb-12' : taskLists ? 'px-4 pt-6 menu:px-5 menu:pt-[18px] menu:pb-12' : 'px-4 pt-6 menu:px-8 menu:pt-8 menu:pb-12']}>
 			{#if view === 'project'}
 				{#if selected}
 					{#key `${selected.id}:${projectVisit}`}
@@ -293,19 +293,23 @@
 			{:else}
 				<!-- Its own box per layout: kept across them it would move with the new padding and count as a jump. -->
 				{#key taskLists}
-				<div class={['mx-auto', taskLists ? 'max-w-none' : view === 'home' ? 'max-w-[1460px]' : view === 'pipeline' ? 'max-w-[1460px]' : view === 'costs' ? 'max-w-5xl' : 'max-w-4xl']}>
+				<div class={['mx-auto', taskLists ? 'max-w-none' : view === 'home' || view === 'timeline' ? 'max-w-[1460px]' : view === 'machines' ? 'max-w-[1460px]' : view === 'costs' ? 'max-w-5xl' : 'max-w-4xl']}>
 					{#if view === 'forYou'}
 						<ForYouView onview={go} onchat={openChat} />
 					{:else if view === 'today' || view === 'upcoming' || view === 'upNext' || view === 'inbox' || view === 'calendar'}
 						<TasksView mode={view} onmode={go} />
+					{:else if view === 'trash'}
+						{#await import('./TrashView.svelte')}{@render viewSkeleton()}{:then m}<m.default onback={() => go('today')} />{/await}
 					{:else if view === 'projects'}
 						{#await import('./ProjectsView.svelte')}{@render viewSkeleton()}{:then m}<m.default onproject={openProject} onshare={share} onteams={openTeam} />{/await}
 					{:else if view === 'home'}
 						<DashboardView onproject={openProject} />
 					{:else if view === 'now'}
 						{#await import('./NowView.svelte')}{@render viewSkeleton()}{:then m}<m.default />{/await}
-					{:else if view === 'pipeline'}
-						{#await import('./pipeline/PipelineOverview.svelte')}{@render viewSkeleton()}{:then m}<m.default />{/await}
+					{:else if view === 'timeline'}
+						{#await import('./timeline/TimelineView.svelte')}{@render viewSkeleton()}{:then m}<m.default query={routeTimeline} onquery={timelineRoute} ontasks={() => go(AREA_START.tasks)} />{/await}
+					{:else if view === 'machines'}
+						{#await import('./machines/MachinesView.svelte')}{@render viewSkeleton()}{:then m}<m.default />{/await}
 					{:else if view === 'costs'}
 						{#await import('./CostsView.svelte')}{@render viewSkeleton()}{:then m}<m.default />{/await}
 					{:else if view === 'search'}
@@ -323,6 +327,15 @@
 				{/key}
 			{/if}
 		</main>
+		{#if notice.text && notice.dialogs === 0}
+			<!-- Without height, at the lower edge: it lies over the page, the next tap still hits the same entry and the page head stays usable (card AC2D6402). -->
+			<div class="sticky bottom-[calc(6rem+var(--tabbar-extra)+var(--safe-bottom))] z-30 h-0 menu:bottom-4">
+			<Message tone={notice.conflict ? 'note' : 'error'} title={notice.conflict ? t('conflict.title') : undefined} class="absolute inset-x-4 bottom-0 shadow-md menu:inset-x-8" data-testid="notice">
+				{notice.text}
+				{#snippet action()}<Button variant="ghost" size="sm" class="hit-area" onclick={() => notice.clear()}>{t('common.close')}</Button>{/snippet}
+			</Message>
+			</div>
+		{/if}
 		</div>
 	</div>
 

@@ -48,16 +48,22 @@ struct DeployTargetDTO: Content {
 
 struct DeployTargetsResponse: Content { let items: [DeployTargetDTO] }
 
-/// Agents (MCP): target metadata and the number of HTTP checks, without connection details.
+/// Agents (MCP): the target as its person sees it (ADR 0055), so host, port, path and user, and the number of HTTP checks. The
+/// password and the key never leave the server, for nobody; how the target signs in is left out as well.
 struct DeployTargetSummary: Content, Equatable {
     let id: UUID
     let name: String
     let stage: String
     let `protocol`: String
+    let host: String
+    let port: Int
+    let basePath: String
+    let username: String
     let hostKeyConfirmed: Bool
     let healthCheckCount: Int
     init(_ t: DeployTarget) throws {
-        id = try t.requireID(); name = t.name; stage = t.stage; self.protocol = t.protocolName; hostKeyConfirmed = t.hostKey != nil
+        id = try t.requireID(); name = t.name; stage = t.stage; self.protocol = t.protocolName
+        host = t.host; port = t.port; basePath = t.basePath; username = t.username; hostKeyConfirmed = t.hostKey != nil
         healthCheckCount = t.healthURLs.count
     }
 }

@@ -2,6 +2,7 @@ import { avatars } from './avatars.svelte.js';
 import { api, ApiError, type User } from './api.js';
 import { cardDetail } from './cardDetail.svelte.js';
 import { reviewUndo } from './reviewUndo.svelte.js';
+import { instant } from './instant.svelte.js';
 import { openViews, wipeViews } from './viewCache.js';
 import { workspace } from './workspace.svelte.js';
 import {
@@ -66,6 +67,7 @@ class AuthState {
 			reviewUndo.clear();
 			cardDetail.reset();
 			if (!next && this.#user) void wipeViews();
+			if (next) instant.open(next.id);
 		}
 		this.#user = next;
 	}
@@ -157,6 +159,7 @@ class AuthState {
 		try {
 			await api.logout();
 		} finally {
+			instant.forget();
 			this.user = null;
 			markSession(false);
 			rememberUser(null);

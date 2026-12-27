@@ -80,7 +80,7 @@
 			{#if a === 'forYou' && workspace.forYouCount > 0}
 				<AttentionMark class="ml-auto" mark={{ count: workspace.forYouCount, blocking: workspace.blockingCount, reviews: 0 }} testid="nav-mark-forYou" all />
 			{:else if counts[a]?.count}
-				<span class="text-text-2 ml-auto font-mono text-[13px]" title={counts[a].title} aria-hidden="true" data-testid="nav-count-{a}">{counts[a].count}</span>
+				<span class="text-text-2 ml-auto font-mono text-[0.8125rem]" title={counts[a].title} aria-hidden="true" data-testid="nav-count-{a}">{counts[a].count}</span>
 			{/if}
 		</button>
 	</li>
@@ -124,7 +124,7 @@
 			label={t('notifications.title')}
 			bind:open={bellOpen}
 			testid="notifications"
-			class="surface-key tactile text-foreground relative inline-flex h-[38px] w-10 shrink-0 items-center justify-center rounded-[0.75rem] text-[13px] font-semibold"
+			class="surface-key tactile text-foreground relative inline-flex h-[38px] w-10 shrink-0 items-center justify-center rounded-[0.75rem] text-[0.8125rem] font-semibold"
 			panelClass="w-72"
 		>
 			{#snippet trigger()}
@@ -142,7 +142,7 @@
 				{#each workspace.invitations as m (m.id)}
 					<div class="flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-sm" data-testid="notification-invitation">
 						<span class="min-w-0 flex-1">{t('teams.invitedTo', { name: m.teamName ?? t('teams.unknownTeam') })}</span>
-						<Button size="sm" onclick={async () => { await accept(m); if (workspace.invitations.length === 0) close(); }}>{t('teams.accept')}</Button>
+						<Button size="sm" waits onclick={async () => { await accept(m); if (workspace.invitations.length === 0) close(); }}>{t('teams.accept')}</Button>
 					</div>
 				{/each}
 			{/snippet}
@@ -150,7 +150,7 @@
 		<span class="flex min-w-0 flex-1 flex-col leading-[1.4]">
 			<span class="truncate text-sm font-semibold" data-testid="signed-in-as">{auth.user?.displayName ?? ''}</span>
 			{#if teams}
-				<button type="button" class="text-text-2 hover:text-foreground hit-area relative truncate text-left text-[13px]" title={t('sidebar.teamsOpen')} data-testid="sidebar-teams" onclick={() => (workspace.teams.length === 1 ? onteam(workspace.teams[0].id) : onsettings('teams'))}>{teams}</button>
+				<button type="button" class="text-text-2 hover:text-foreground hit-area relative truncate text-left text-[0.8125rem]" title={t('sidebar.teamsOpen')} data-testid="sidebar-teams" onclick={() => (workspace.teams.length === 1 ? onteam(workspace.teams[0].id) : onsettings('teams'))}>{teams}</button>
 			{/if}
 		</span>
 		<Button variant="ghost" size="icon-sm" class={[quiet, '[@media(hover:hover)]:bg-muted [@media(hover:hover)]:absolute [@media(hover:hover)]:right-0']} aria-label={t('nav.collapseSidebar')} aria-pressed={ui.sidebarCollapsed} onclick={() => ui.toggleSidebar()}>

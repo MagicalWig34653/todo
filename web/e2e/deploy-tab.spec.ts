@@ -72,7 +72,8 @@ async function scheme(mode: 'light' | 'dark') {
 	// No fade-in running while the picture is taken (a picture in the middle of it looks washed out).
 	await page.emulateMedia({ colorScheme: mode, reducedMotion: 'reduce' });
 	await page.evaluate((m) => localStorage.setItem('todo.theme', m), mode);
-	await page.reload();
+	// Firefox sometimes aborts a reload that meets a navigation of the app itself (NS_BINDING_ABORTED); then reload again.
+	await expect(async () => { await page.reload(); }).toPass({ timeout: 15_000 });
 	await expect(view()).toBeVisible();
 	if (mode === 'dark') await expect(page.locator('html')).toHaveClass(/\bdark\b/);
 	else await expect(page.locator('html')).not.toHaveClass(/\bdark\b/);
@@ -944,7 +945,7 @@ test('capture the Deploy states at phone and desktop sizes in both themes', asyn
 			await reader.emulateMedia({ colorScheme: mode, reducedMotion: 'reduce' });
 			await reader.setViewportSize(viewport);
 			await reader.goto(route);
-			await expect(reader.getByTestId('deploy-tab')).toContainText('Zum Vergleichen brauchst du das Recht „Bearbeiten“.');
+			await expect(reader.getByTestId('deploy-locked')).toContainText('Deploys starten und freigeben braucht „Bearbeiten“.');
 			await expect(reader.locator('html')).toHaveCSS('color-scheme', mode);
 			await reader.screenshot({ path: join(directory!, `ohne-bearbeitungsrecht-${width}-${mode}.png`), fullPage: true, animations: 'disabled' });
 

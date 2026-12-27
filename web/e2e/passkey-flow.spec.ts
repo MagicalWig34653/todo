@@ -177,8 +177,9 @@ function localToday(hour: number) {
 
 async function openProject(name: string) {
 	await closeDialogs();
-	// A project with unread chat messages is named "<name> n neu" (card 1E22D7E9).
-	await page.getByTestId('project-item').getByRole('button', { name: new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}( \\d+ neu)?$`) }).first().click();
+	// A project with unread chat messages is named "<name> n neu" (card 1E22D7E9); open questions and reviews
+	// add "Fragen und Reviews für dich: …" as soon as the sidebar has loaded them, before or after this click.
+	await page.getByTestId('project-item').getByRole('button', { name: new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}( \\d+ neu)?( Fragen und Reviews für dich: .*)?$`) }).first().click();
 	await expect(page.getByTestId('task-heading')).toHaveText(name);
 }
 
@@ -208,7 +209,7 @@ test('labels, planning, detail sections and views', async () => {
 	expect(saved.status(), await saved.text()).toBe(200);
 	expect((await saved.json()).priority).toBe(3);
 	await detail.getByTestId('side-labels-add').click();
-	await detail.getByLabel('Label hinzufügen', { exact: true }).selectOption({ label: 'dringend' });
+	await detail.getByRole('combobox', { name: 'Label hinzufügen', exact: true }).selectOption({ label: 'dringend' });
 	await expect(detail.getByTestId('task-label')).toContainText('dringend');
 
 	await detail.getByLabel('Neues Kriterium').fill('Milch im Kühlschrank');
@@ -879,7 +880,7 @@ test('agents page: pairing, device list with binding and active run, job list wi
 	await expect(page.getByTestId('feed-item').filter({ hasText: 'Auftrag für den Runner freigegeben' }).first()).toBeVisible();
 });
 
-test('command center: kanban, list, questions, reviews, updates, project scope, brief and columns', async () => {
+test('command center: board, questions, reviews, updates, project scope, brief and columns', async () => {
 	const SHOTS = process.env.CC_SHOTS;
 	const origin = new URL(page.url()).origin;
 	const headers = { 'Content-Type': 'application/json', Origin: origin };
@@ -893,8 +894,20 @@ test('command center: kanban, list, questions, reviews, updates, project scope, 
 		expect(r.ok(), `${path}: ${await r.text()}`).toBeTruthy();
 	};
 	const noOverflow = async (label: string) => {
-		const w = await page.evaluate(() => ({ doc: document.documentElement.scrollWidth, inner: window.innerWidth }));
-		expect(w.doc, `${label}: page overflows`).toBeLessThanOrEqual(w.inner);
+		const w = await page.evaluate(() => ({
+			doc: document.documentElement.scrollWidth,
+			inner: window.innerWidth,
+			// The widest elements that stick out without a scrolling ancestor, so a failure names its cause.
+			wide: [...document.body.querySelectorAll('*')]
+				.filter((e) => {
+					if (e.getBoundingClientRect().right <= window.innerWidth + 1) return false;
+					for (let p = e.parentElement; p && p !== document.body; p = p.parentElement) if (getComputedStyle(p).overflowX !== 'visible') return false;
+					return true;
+				})
+				.map((e) => `${e.tagName.toLowerCase()} ${e.getAttribute('data-testid') ?? e.getAttribute('class')?.slice(0, 80)} ${Math.round(e.getBoundingClientRect().right)}`)
+				.slice(0, 8)
+		}));
+		expect(w.doc, `${label}: page overflows ${w.wide.join(' | ')}`).toBeLessThanOrEqual(w.inner);
 	};
 
 	// ---- data the way an agent (or the user) would create it through the API ------------------------------------
@@ -1025,25 +1038,6 @@ test('command center: kanban, list, questions, reviews, updates, project scope, 
 	await expect(cardIn('done', 'Doku prüfen')).toBeVisible();
 	await expect(cardIn('done', 'Doku prüfen').getByTestId('oc-progress')).toContainText('100 %');
 
-	// ---- list view, remembered across reloads --------------------------------------------------------------------------
-	await page.getByTestId('cc-view-list').click();
-	await expect(page.getByTestId('cc-list')).toBeVisible();
-	await expect(page.getByTestId('cc-total')).toContainText('Einträge');
-	await page.reload();
-	await overview();
-	await expect(page.getByTestId('cc-view-list')).toHaveAttribute('aria-pressed', 'true');
-	await expect(page.getByTestId('cc-list')).toBeVisible();
-	if (SHOTS) await page.screenshot({ path: `${SHOTS}/ueberblick-liste.png` });
-	await page.getByTestId('cc-filter-lane').selectOption({ label: 'Blockiert' });
-	const blockedCard = page.getByTestId('oc-card').filter({ hasText: 'Altlasten entfernen' });
-	await expect(blockedCard).toHaveCount(1);
-	await expect(blockedCard.getByTestId('oc-lane')).toHaveText('Blockiert');
-	await expect(page.getByTestId('oc-card').filter({ hasText: 'Login-Seite bauen' })).toHaveCount(0);
-	await expect(page.getByTestId('oc-lane').filter({ hasNotText: 'Blockiert' })).toHaveCount(0);
-	await page.getByTestId('cc-filter-lane').selectOption({ label: 'Alle Spalten' });
-	await page.getByTestId('cc-view-kanban').click();
-	await expect(page.getByTestId('cc-board')).toBeVisible();
-
 	// ---- updates ---------------------------------------------------------------------------------------------------------
 	await page.getByTestId('cc-section-updates').click();
 	const updates = page.getByTestId('cc-updates');
@@ -1100,10 +1094,6 @@ test('command center: kanban, list, questions, reviews, updates, project scope, 
 	await expect(page.getByTestId('cc-board')).toBeVisible();
 	await noOverflow('overview kanban');
 	if (SHOTS) await page.screenshot({ path: `${SHOTS}/ueberblick-mobil.png` });
-	await page.getByTestId('cc-view-list').click();
-	await expect(page.getByTestId('cc-list')).toBeVisible();
-	await noOverflow('overview list');
-	await page.getByTestId('cc-view-kanban').click();
 	await page.getByTestId('cc-section-questions').click();
 	await noOverflow('overview questions');
 	await page.setViewportSize({ width: 1280, height: 720 });

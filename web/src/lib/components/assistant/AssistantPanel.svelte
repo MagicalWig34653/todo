@@ -1,6 +1,8 @@
 <script lang="ts">
-	import { onMount, tick } from 'svelte';
-	import { api, type AssistantChatStatus, type AssistantConversationSummary } from '#lib/api.js';
+	import LoadFailed from '#lib/components/app/LoadFailed.svelte';
+	import LoadingPlaceholder from '#lib/components/LoadingPlaceholder.svelte';
+	import { onMount, tick, untrack } from 'svelte';
+	import { api, type AssistantChatStatus, type AssistantConversationSummary, type AssistantRouteName } from '#lib/api.js';
 	import { cardDetail } from '#lib/cardDetail.svelte.js';
 	import { t } from '#lib/i18n/index.js';
 	import { startLiveRefresh } from '#lib/liveRefresh.js';
@@ -63,15 +65,49 @@
 	});
 
 	// ---- status and conversations ----------------------------------------------------------------------------------------
+	/** The API state depends on the project the question is about; the newest answer wins. */
+	const statusProject = $derived(context.kind === 'none' ? null : context.projectID);
+	let statusRun = 0;
+	/** The way the person just tapped; it counts at once, even before the server has stored it. */
+	let pendingRoute: AssistantRouteName | null = null;
 	async function loadStatus() {
+		const run = ++statusRun;
 		try {
-			const next = await api.assistantChatStatus();
+			const next = await api.assistantChatStatus(statusProject);
 			// No runner answers: say whether one is paired but unfit (ECBA4F15). Without the list the plain text stays.
 			const gap = next.available && !next.paired ? runnerGap(await api.listDevices().catch(() => [])) : null;
-			status = { ...next, gap };
+			if (run !== statusRun) return;
+			status = { ...next, gap, ...(pendingRoute ? { route: pendingRoute } : {}) };
 			statusFailed = false;
 		} catch {
 			if (!status) statusFailed = true;
+		}
+	}
+	$effect(() => {
+		void statusProject;
+		untrack(() => {
+			if (status) void loadStatus();
+		});
+	});
+	let choosing = $state(false);
+	let chooseFailed = $state(false);
+	/** Only ever on the person's tap; the server stores it per account. */
+	async function chooseRoute(route: AssistantRouteName) {
+		choosing = true;
+		chooseFailed = false;
+		const previous = status?.route;
+		pendingRoute = route;
+		if (status) status = { ...status, route };
+		try {
+			await api.setAssistantRoute(route);
+			pendingRoute = null;
+			await loadStatus();
+		} catch {
+			pendingRoute = null;
+			if (status) status = { ...status, route: previous };
+			chooseFailed = true;
+		} finally {
+			choosing = false;
 		}
 	}
 	async function loadConversations() {
@@ -213,12 +249,9 @@
 	{/if}
 
 	{#if statusFailed && !status}
-		<div class="flex flex-col items-start gap-2 p-4 text-sm" role="alert" data-testid="assistant-status-failed">
-			<p>{t('assistantChat.loadFailed')}</p>
-			<Button variant="outline" size="sm" onclick={loadStatus}>{t('assistantChat.reload')}</Button>
-		</div>
+		<LoadFailed text={t('assistantChat.loadFailed')} onretry={loadStatus} testid="assistant-status-failed" />
 	{:else if !status || !started}
-		<p class="text-muted-foreground p-4 text-sm" role="status">{t('assistantChat.loading')}</p>
+		<LoadingPlaceholder label={t('assistantChat.loading')} testid="assistant-panel-loading" blocks={['col-span-2 h-10']} />
 	{:else if view === 'blocked'}
 		<AssistantBlocked {status} onprojectchat={toProjectChat} />
 	{:else if mode === 'history'}
@@ -234,7 +267,7 @@
 		/>
 	{:else}
 		{#key epoch}
-			<AssistantConversation {status} {context} {conversationID} onchanged={changed} onunavailable={loadStatus} onprojectchat={toProjectChat} />
+			<AssistantConversation {status} {context} {conversationID} onchanged={changed} onunavailable={loadStatus} onprojectchat={toProjectChat} onroute={chooseRoute} {choosing} {chooseFailed} />
 		{/key}
 	{/if}
 </aside>

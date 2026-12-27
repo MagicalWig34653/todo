@@ -154,12 +154,13 @@ check("MCP: mandated decision", not err and data["plan"]["state"] == "approved" 
 audit = rest("GET", "/v1/settings/brain-mandate/audit")[1].get("items", [])
 check("brain audit row", [(x["kind"], x["quote"]) for x in audit] == [("plan.approved", "Passt so")], audit)
 
-# 7. Deleting the card removes its pipeline.
+# 7. Deleting the card moves it to the trash: its pipeline stays for a restore (the purge after 30 days removes it, ADR 0054).
 st, _ = http("DELETE", f"/v1/tasks/{second}", token=sess)
 tables = ("task_plans", "task_pipeline_steps", "task_pipeline_events")
 left = [sql(f"SELECT count(*) FROM {t} WHERE lower(task_id) = lower('{second}')") for t in tables]
 kept = [sql(f"SELECT count(*) FROM {t} WHERE lower(task_id) = lower('{task}')") for t in tables]
-check("delete removes plan, steps and events", st == 204 and left == ["0", "0", "0"], (st, left))
+gone = http("GET", f"/v1/tasks/{second}/pipeline", token=sess)[0]
+check("delete hides the card and keeps its pipeline", st == 204 and gone == 404 and all(int(n) > 0 for n in left), (st, gone, left))
 check("the other card keeps its pipeline (rows found by the same query)", all(int(n) > 0 for n in kept) and pipeline(task)["plan"]["version"] == 2, kept)
 
 # 8. Stage 2 (card B926E7D8): project settings, switched off steps, plan version, retry and the waiting plan in "Für dich".

@@ -417,7 +417,7 @@ final class AttachmentTests: AttachmentTestBase {
         let keptBlobs = try await blobCount(t.app.db, UUID(uuidString: keep))
         XCTAssertEqual(keptBlobs, 1)
         let storedTask = try await TodoTask.find(task, on: t.app.db)
-        try await XCTUnwrap(storedTask).delete(on: t.app.db)
+        try await XCTUnwrap(storedTask).delete(force: true, on: t.app.db)
         let removedWithTask = try await svc.cleanup(db: t.app.db)
         XCTAssertEqual(removedWithTask, 1)
         let all = try await blobCount(t.app.db)

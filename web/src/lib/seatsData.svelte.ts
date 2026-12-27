@@ -26,6 +26,8 @@ export function useSeatsData({ deferred = false } = {}) {
 	let now = $state(Date.now());
 	let loading = $state(!cached);
 	let failed = $state(false);
+	/** An answer has arrived since the view opened; until then a kept empty one proves nothing. */
+	let fresh = $state(false);
 	let active = false;
 	let pending: Promise<void> | null = null;
 	let reload = false;
@@ -47,6 +49,7 @@ export function useSeatsData({ deferred = false } = {}) {
 			rememberView('seats', { data: next, at: now }, stamp);
 			data = next;
 			failed = false;
+			fresh = true;
 		} catch (error) {
 			if (!current()) return;
 			if (error instanceof ApiError && (error.status === 401 || error.status === 403)) {
@@ -96,6 +99,7 @@ export function useSeatsData({ deferred = false } = {}) {
 		get data() { return userID === auth.user?.id ? data : null; },
 		get ref() { return ref; },
 		get failed() { return failed; },
+		get fresh() { return fresh; },
 		get loading() { return loading; },
 		load,
 		update

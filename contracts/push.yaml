@@ -1,10 +1,11 @@
 openapi: 3.1.0
 info:
   title: Todolino – Push-Benachrichtigungen (APNs)
-  version: 1.7.0
+  version: 1.8.0
   description: 'ADR 0021, Betrieb: docs/PUSH-EINRICHTUNG.md. Geräte-Registrierung und Einstellungen je Konto; Sitzung oder Bearer nötig,
     jedes Konto sieht und ändert nur seine eigenen Geräte. Geräte-Tokens werden nie ausgegeben und nie geloggt. Registrierung ist auch
     möglich, wenn der Server Push noch nicht aktiviert hat (APNS_ENABLED=false); bei aktiviertem Push muss bundleId zu APNS_TOPIC passen.
+    Seit 1.8.0 (Karte 6B3F41C9, additiv): eine Frage mit alarm=true traegt den Titel Sicherheitsalarm und geht mit aps.interruption-level time-sensitive, aber nur, wenn die fragende Verbindung dem Empfaenger gehoert. Alles andere bleibt ohne interruption-level.
     Zustellung: serverseitiger Worker (Outbox), Kategorien reminders, agent_questions, agent_reviews, comments, assignments (nur beim
     Zuweisen einer Karte).
     Seit 1.6.0 (Chat 10b, additiv): Kategorie assistant mit kind assistant, aps.category TODO_ASSISTANT, ohne taskID und projectID

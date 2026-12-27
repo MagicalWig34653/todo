@@ -43,7 +43,7 @@
 		{/if}
 	</h4>
 	{#if text}
-		<p class={['text-[13px] [overflow-wrap:anywhere]', compact ? 'text-muted-foreground line-clamp-2' : 'line-clamp-3']} data-testid="now-card-text">{text}</p>
+		<p class={['text-[0.8125rem] [overflow-wrap:anywhere]', compact ? 'text-muted-foreground line-clamp-2' : 'line-clamp-3']} data-testid="now-card-text">{text}</p>
 	{/if}
 	{#if pct !== null}
 		<div class={['flex items-center gap-2', !compact && 'mt-auto pt-0.5']}>

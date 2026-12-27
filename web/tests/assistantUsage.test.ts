@@ -84,7 +84,9 @@ describe('assistant usage view (A3402FAD)', () => {
 		expect(de['assistant.hint']).not.toMatch(promise);
 		const hint = de['assistant.release.hint'];
 		expect(hint).not.toMatch(/Zustimmung/);
-		expect(hint).toMatch(/Kundenprojekte nicht anhaken/);
+		// Which projects go to the API is the person's decision (card 152C59C9): the text states the consequence, no rule.
+		expect(hint).toMatch(/Projekten ohne Agenten bleibt ohne Antwort/);
+		expect(hint).not.toMatch(/nicht anhaken/);
 		expect(hint).toMatch(/ohne Antwort/);
 		expect(de['assistant.projects.none']).toBe('keine');
 	});

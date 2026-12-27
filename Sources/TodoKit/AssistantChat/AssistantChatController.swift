@@ -39,6 +39,7 @@ struct AssistantChatController: RouteCollection {
         let v1 = routes.grouped("v1")
         let me = v1.grouped("assistant")
         me.get("status", use: status)
+        me.put("route", use: chooseRoute)
         me.post("access-requests", use: requestAccess)
         me.get("conversations", use: conversations)
         me.get("conversations", ":id", use: conversation)
@@ -58,6 +59,11 @@ struct AssistantChatController: RouteCollection {
         admin.post("requests", ":id", "decide", use: decide)
         admin.put("runners", ":id", use: release)
         admin.delete("runners", ":id", use: unrelease)
+
+        let api = v1.grouped("admin", "assistant", "api-accounts")
+        api.get(use: apiAccounts)
+        api.put(":id", use: allowAPI)
+        api.delete(":id", use: denyAPI)
 
         let runner = v1.grouped("runner", "assistant")
         runner.post("claim", use: claim)
@@ -79,7 +85,8 @@ struct AssistantChatController: RouteCollection {
     // MARK: Person
 
     @Sendable func status(_ req: Request) async throws -> AssistantStatusDTO {
-        try await service(req).status(pushEnabled: req.application.apnsSender != nil)
+        try await service(req).status(pushEnabled: req.application.apnsSender != nil,
+                                      projectID: req.query[UUID.self, at: "projectID"], app: req.application)
     }
 
     @Sendable func requestAccess(_ req: Request) async throws -> AssistantRequestedDTO {
@@ -89,7 +96,12 @@ struct AssistantChatController: RouteCollection {
 
     @Sendable func conversations(_ req: Request) async throws -> [AssistantConversationSummary] { try await service(req).conversations() }
 
-    @Sendable func conversation(_ req: Request) async throws -> AssistantConversationDetail { try await service(req).conversation(id(req)) }
+    @Sendable func conversation(_ req: Request) async throws -> AssistantConversationDetail {
+        let service = try await service(req)
+        let detail = try await service.conversation(id(req))
+        try await AssistantRoute.resume(userID: service.user.requireID(), app: req.application)
+        return detail
+    }
 
     @Sendable func deleteConversation(_ req: Request) async throws -> HTTPStatus {
         try await service(req).deleteConversation(id(req))
@@ -98,7 +110,7 @@ struct AssistantChatController: RouteCollection {
 
     @Sendable func ask(_ req: Request) async throws -> Response {
         let service = try await service(req)
-        let answer = try await service.ask(decode(AssistantAskBody.self, req))
+        let answer = try await service.ask(decode(AssistantAskBody.self, req), app: req.application)
         let response = try await answer.encodeResponse(for: req)
         response.status = .created
         return response
@@ -106,7 +118,7 @@ struct AssistantChatController: RouteCollection {
 
     @Sendable func withdraw(_ req: Request) async throws -> AssistantMessageDTO { try await service(req).withdraw(id(req)) }
 
-    @Sendable func retry(_ req: Request) async throws -> AssistantMessageDTO { try await service(req).retry(id(req)) }
+    @Sendable func retry(_ req: Request) async throws -> AssistantMessageDTO { try await service(req).retry(id(req), app: req.application) }
 
     @Sendable func sendAction(_ req: Request) async throws -> AssistantMessageDTO {
         let body = req.body.data == nil ? nil : try decode(AssistantActionSendBody.self, req)
@@ -124,7 +136,38 @@ struct AssistantChatController: RouteCollection {
 
     @Sendable func withdrawAction(_ req: Request) async throws -> AssistantMessageDTO { try await service(req).withdrawAction(id(req)) }
 
+    @Sendable func chooseRoute(_ req: Request) async throws -> AssistantRouteBody {
+        let service = try await service(req)
+        try await service.requireAvailable()
+        let route = try AssistantRouteName.valid(decode(AssistantRouteBody.self, req).route)
+        try await AssistantRoute.store(route, of: service.user.requireID(), on: req.db)
+        return AssistantRouteBody(route: route)
+    }
+
     // MARK: Administration
+
+    @Sendable func apiAccounts(_ req: Request) async throws -> AssistantAPIAccounts {
+        _ = try await req.requireAdmin()
+        return AssistantAPIAccounts(userIDs: try await AssistantAPIAccess.query(on: req.db).all(\.$userID))
+    }
+
+    @Sendable func allowAPI(_ req: Request) async throws -> HTTPStatus {
+        _ = try await req.requireAdmin()
+        let userID = try id(req)
+        guard try await User.find(userID, on: req.db) != nil else { throw Abort(.notFound) }
+        try await req.db.transaction { tx in
+            try await lockRow(table: User.schema, id: userID, on: tx)
+            if try await AssistantAPIAccess.query(on: tx).filter(\.$userID == userID).count() == 0 { try await AssistantAPIAccess(userID: userID).save(on: tx) }
+        }
+        return .noContent
+    }
+
+    @Sendable func denyAPI(_ req: Request) async throws -> HTTPStatus {
+        _ = try await req.requireAdmin()
+        try await AssistantAPIAccess.query(on: req.db).filter(\.$userID == id(req)).delete()
+        return .noContent
+    }
+
 
     @Sendable func overview(_ req: Request) async throws -> AssistantAdminOverview {
         let me = try await req.requireAdmin().requireID()

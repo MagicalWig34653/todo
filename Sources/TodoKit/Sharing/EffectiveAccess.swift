@@ -9,6 +9,8 @@ struct EffectiveVisibility: Content {
     let canDelete: Bool
     let canManageTeam: Bool
     let canStartAgent: Bool
+    /// Who may start agents here; `canStartAgent` is the answer for `userID`.
+    let agentStart: AgentStartRule
     let inherits: Bool
 }
 
@@ -45,15 +47,16 @@ struct SharingAccess {
             if policy?.inherits == false { break }
             current = try await p.parentID.asyncFlatMap { try await Project.find($0, on: db) }
         }
+        let rule = own?.agentStart ?? .owner
         return EffectiveVisibility(projectID: pid, userID: uid, role: role, canTransferOwnership: owner,
             canDelete: owner, canManageTeam: ownerType == "team" && admins.contains(ownerID),
-            canStartAgent: false, inherits: own?.inherits ?? true)
+            canStartAgent: rule.allows(role: role, owner: owner), agentStart: rule, inherits: own?.inherits ?? true)
     }
 
     func require(_ project: Project, role: ProjectRole = .read) async throws -> EffectiveVisibility {
         let result = try await visibility(project)
         guard let actual = result.role else { throw Abort(.notFound) }
-        guard actual.rank >= role.rank else { throw Abort(.forbidden) }
+        guard actual.rank >= role.rank else { throw try await Denial.missingRole(role, have: actual, project: project, on: db) }
         return result
     }
 
@@ -61,7 +64,7 @@ struct SharingAccess {
         guard let membership = try await TeamMembership.query(on: db).filter(\.$teamID == id)
             .filter(\.$userID == user.requireID()).filter(\.$accepted == true).first(),
             let team = try await Team.find(id, on: db) else { throw Abort(.notFound) }
-        if admin && !membership.isAdmin { throw Abort(.forbidden) }
+        if admin && !membership.isAdmin { throw try await Denial.teamAdminOnly(team, on: db) }
         return team
     }
 
@@ -105,9 +108,10 @@ struct SharingSnapshot {
             if sharing[id]?.inherits == false { break }
             current = p.parentID.flatMap { projects[$0] }
         }
+        let rule = own?.agentStart ?? .owner
         return EffectiveVisibility(projectID: pid, userID: uid, role: role, canTransferOwnership: owner,
             canDelete: owner, canManageTeam: ownerType == "team" && admins.contains(ownerID),
-            canStartAgent: false, inherits: own?.inherits ?? true)
+            canStartAgent: rule.allows(role: role, owner: owner), agentStart: rule, inherits: own?.inherits ?? true)
     }
 }
 

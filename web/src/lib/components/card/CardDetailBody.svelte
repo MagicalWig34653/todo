@@ -1,4 +1,7 @@
 <script lang="ts">
+	import { LockNote } from '#lib/components/ui/lock-note/index.js';
+	import { needSentence } from '#lib/lockSentences.js';
+	import LoadFailed from '#lib/components/app/LoadFailed.svelte';
 	import type { Snippet } from 'svelte';
 	import Ticks from '#lib/components/ui/ticks/ticks.svelte';
 	import { Card } from '#lib/components/ui/card/index.js';
@@ -6,8 +9,8 @@
 	import { onDestroy, onMount, tick, untrack } from 'svelte';
 	import { cardKeyOf, fetchCard, readingAhead, type LoadedCard, listedText } from '#lib/cardData.js';
 	import { forgetView, rememberView, seenView, viewStamp } from '#lib/viewCache.js';
-	import { can, isOwner, roleOf } from '#lib/access.js';
-	import { api, ApiError, type Attachment, type Question, type TaskContext, type TaskStatus } from '#lib/api.js';
+	import { can, roleOf } from '#lib/access.js';
+	import { api, ApiError, type Attachment, type JobListItem, type Question, type TaskContext, type TaskStatus } from '#lib/api.js';
 	import { cardDetail } from '#lib/cardDetail.svelte.js';
 	import { galleryOf, projectChain, type CardRef } from '#lib/cardRef.js';
 	import { buildReport, visibleTabs, type CardTab } from '#lib/cardTabs.js';
@@ -16,9 +19,10 @@
 	import { moveTargets } from '#lib/projectTree.js';
 	import type { ActionRequest, ForYouConfirmation } from '#lib/forYou.js';
 	import { type MessageKey, t } from '#lib/i18n/index.js';
-	import { startLiveRefresh } from '#lib/liveRefresh.js';
+	import { sameList, startLiveRefresh } from '#lib/liveRefresh.js';
 	import { awaitingApproval, createPipelineController, emptyPipelineView, isEmptyPipeline } from '#lib/pipeline.js';
 	import { executionSection } from '#lib/pipelineExecution.js';
+	import { agentStartSentence, mayStartAgents } from '#lib/agentStart.js';
 	import { attempt, attemptLoad, notice } from '#lib/notice.svelte.js';
 	import Timestamp from '../Timestamp.svelte';
 	import IdChip from '../IdChip.svelte';
@@ -27,10 +31,11 @@
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { auth } from '#lib/auth.svelte.js';
+	import { instant } from '#lib/instant.svelte.js';
+	import { changeTask, showTask, showTasks, toggleTask } from '#lib/taskChanges.js';
 	import { Select } from '#lib/components/ui/select/index.js';
 	import Check from '@lucide/svelte/icons/check';
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
-	import Lock from '@lucide/svelte/icons/lock';
 	import Link2 from '@lucide/svelte/icons/link-2';
 	import SquareArrowOutUpRight from '@lucide/svelte/icons/square-arrow-out-up-right';
 	import MenuItem from '../app/MenuItem.svelte';
@@ -57,6 +62,7 @@
 	import { Answer } from '#lib/components/ui/question/index.js';
 	import CardHeader from './CardHeader.svelte';
 	import CardPipeline from './CardPipeline.svelte';
+	import CardRuns from './CardRuns.svelte';
 	import CardReport from './CardReport.svelte';
 	import CardTabEmpty from './CardTabEmpty.svelte';
 	import CardTabs from './CardTabs.svelte';
@@ -108,7 +114,10 @@
 	let movedNote = $state<HTMLElement | null>(null);
 	let copied = $state(false);
 
-	async function load() {
+	/** An answer overtaken by a newer read waits for that one: whoever reloads can rely on the card being fresh. */
+	let newest: Promise<void> = Promise.resolve();
+	const load = (): Promise<void> => (newest = readCard());
+	async function readCard(): Promise<void> {
 		const my = ++seq;
 		const c = card;
 		const stamp = viewStamp();
@@ -117,14 +126,14 @@
 			// click, so it is only shown and the card is read once more.
 			const ahead = untrack(() => data) === null ? readingAhead(c) : undefined;
 			let next = ahead ? await ahead.read : null;
-			if (my !== seq) return;
+			if (my !== seq) return newest;
 			if (next && ahead?.old) {
 				data = next;
 				kept = true;
 				next = null;
 			}
 			next ??= await fetchCard(c);
-			if (my !== seq) return;
+			if (my !== seq) return newest;
 			rememberView(cardKeyOf(c), next, stamp);
 			// The tiles start from this list instead of waiting for their own read.
 			if (next.ctx && next.attachments?.length) rememberView(`attachments:${next.ctx.task.id}`, next.attachments, stamp);
@@ -133,7 +142,7 @@
 			if (JSON.stringify(next) !== JSON.stringify(untrack(() => data))) data = next;
 			error = null;
 		} catch (e) {
-			if (my !== seq) return;
+			if (my !== seq) return newest;
 			// Deleted or access gone: what was kept from the last visit must not stay on screen.
 			const missing = e instanceof ApiError && (e.status === 404 || e.status === 403);
 			if (missing) forgetView(cardKeyOf(c));
@@ -149,7 +158,8 @@
 	}
 	/** Primitive on purpose: the card is read once per card, not once per new object for the same one. */
 	const cardKey = $derived(`${card.type}:${card.id}`);
-	$effect(() => {
+	// Before the DOM is drawn: a card seen before must not show the placeholder for a frame first.
+	$effect.pre(() => {
 		void cardKey;
 		data = untrack(() => seenView<LoadedCard>(cardKeyOf(card))) ?? null;
 		kept = untrack(() => data) !== null;
@@ -168,9 +178,13 @@
 		untrack(() => notice.clear());
 	});
 
+	let withdrawing = $state<string | null>(null);
 	async function withdrawQuestion(id: string) {
+		if (withdrawing) return;
+		withdrawing = id;
 		await attempt(() => api.withdrawQuestion(id));
-		await changed();
+		withdrawing = null;
+		instant.refresh([changed]);
 	}
 
 	/** Closing the window removes this card while an answer may still be on its way: there is nothing left to read then. */
@@ -185,16 +199,19 @@
 
 	const listed = $derived(card.type === 'task' ? workspace.tasks.find((x) => x.id === card.id) : undefined);
 	const ctx = $derived(data?.ctx ?? null);
-	const task = $derived(ctx?.task ?? null);
+	const task = $derived(ctx ? showTask(ctx.task) : null);
+	const subtasks = $derived(ctx ? showTasks(ctx.subtasks) : []);
+	const behind = () => [changed, workspace.refreshTasks];
 	const request = $derived(decided ?? data?.request ?? null);
 	const projectID = $derived(task?.projectID ?? ctx?.projectID ?? null);
 	const project = $derived(projectID ? workspace.projects.find((p) => p.id === projectID) : null);
 	const canEdit = $derived(project ? can(roleOf(project), 'addTask') : false);
 	const canComment = $derived(project ? can(roleOf(project), 'comment') : false);
-	const needEditText = $derived(t('access.need', { role: t('sharing.role.edit') }));
-	const needCommentText = $derived(t('access.need', { role: t('sharing.role.comment') }));
+	const needEditText = $derived(project ? needSentence(project, 'edit') : '');
+	const needCommentText = $derived(project ? needSentence(project, 'comment') : '');
 	/** Starting the pipeline on a runner is the owner's right, edit access never implies it. */
-	const mayStart = $derived(project ? isOwner(project) : false);
+	const mayStart = $derived(project ? mayStartAgents(project) : false);
+	const lockedReason = $derived(project ? agentStartSentence(project) : '');
 	const management = $derived(projectID ? workspace.modeOf(projectID) === 'management' : false);
 	const isTask = $derived(card.type === 'task');
 	/** In a question view its own question keeps its place among the open ones, whatever its state (card 0E2FB95E). */
@@ -285,12 +302,13 @@
 		const id = pipelineTask;
 		if (id) untrack(() => void pipelineControl.open(id));
 	});
-	// After the card was opened above: the bindings the person can start with (asked only for the owner).
+	// After the card was opened above: the bindings the person can start with (asked only with the start right).
+	// A card kept from the last visit gets here before it is opened, and opening drops what was read: wait for `taskID`.
 	$effect(() => {
 		const id = pipelineTask;
 		const from = projectID;
 		const may = mayStart;
-		if (id) untrack(() => void pipelineControl.loadBindings(from, may));
+		if (id && pipeline.taskID === id) untrack(() => void pipelineControl.loadBindings(from, may));
 	});
 	/** The runner finishes an execution with a review on the card: read the card again so it is there. */
 	const executionState = $derived(pipeline.data?.execution?.state ?? null);
@@ -324,7 +342,25 @@ $effect(() => {
 	if (!id) return;
 	untrack(() => void api.taskLive(id, null, 1).then((page) => { if (liveTask === id) hasLive = page.sessions.length > 0 || page.items.length > 0; }, () => undefined));
 });
-const tabs = $derived(visibleTabs({ tech: hasPipeline || hasLive }, tab));
+/** Runs of the card outside its pipeline; everybody who reads the card sees them. */
+let runs = $state<JobListItem[]>([]);
+/** The last read failed: said on the card with a retry, runs already shown stay. */
+let runsFailed = $state(false);
+async function loadRuns(id: string) {
+	const page = await api.listJobs({ taskID: id, limit: 10 }).catch(() => null);
+	if (liveTask !== id) return;
+	runsFailed = !page;
+	const next = page?.items.filter((x) => !x.job.pipelineExecutionID);
+	if (next && !sameList(runs, next)) runs = next;
+}
+$effect(() => {
+	const id = liveTask;
+	runs = [];
+	runsFailed = false;
+	if (id) untrack(() => void loadRuns(id));
+});
+onMount(() => startLiveRefresh(async () => { if (liveTask) await loadRuns(liveTask); }, { allowInDialog: true }));
+const tabs = $derived(visibleTabs({ tech: hasPipeline || hasLive || runs.length > 0 || runsFailed }, tab));
 /** "Verschieben nach …" or "Löschen" chosen in a card menu outside the window: show that form. */
 $effect(() => {
 	const pending = cardDetail.pendingAction;
@@ -340,19 +376,8 @@ $effect(() => {
 	});
 });
 
-let statusBusy = $state(false);
-async function toggleDone() {
-	if (!task || statusBusy || !canEdit) return;
-	statusBusy = true;
-	try {
-		await attempt(async () => {
-			await api.updateTask(task, { status: task.status === 'done' ? 'open' : 'done' });
-			await changed();
-			await workspace.reloadTasks();
-		}, async () => { await changed(); });
-	} finally {
-		statusBusy = false;
-	}
+function toggleDone() {
+	if (task && canEdit) void toggleTask(task, behind());
 }
 /** Only projects with edit right; empty (no menu entry) without edit right on the card's own project. */
 const targets = $derived(canEdit ? moveTargets(workspace.projects, projectID) : []);
@@ -376,8 +401,7 @@ async function moveCard(e: SubmitEvent) {
 			await api.updateTask(task, { projectID: target.id, withSubtasks: true });
 			moving = false;
 			movedTo = target.name;
-			await changed();
-			await Promise.all([workspace.reloadTasks(), pipelineControl.refresh()]);
+			instant.refresh([...behind(), pipelineControl.refresh]);
 			await tick();
 			movedNote?.focus();
 		}, changed);
@@ -385,14 +409,8 @@ async function moveCard(e: SubmitEvent) {
 		moveBusy = false;
 	}
 }
-async function setStatus(status: TaskStatus) {
-	if (!task || task.status === status) return;
-	const current = task;
-	await attempt(async () => {
-		await api.updateTask(current, { status });
-		await changed();
-		void workspace.reloadTasks();
-	}, changed);
+function setStatus(status: TaskStatus) {
+	if (task && task.status !== status) void changeTask(task, { status }, behind());
 }
 async function copyLink(close: () => void) {
 	copied = await copyText(location.href);
@@ -401,18 +419,17 @@ async function copyLink(close: () => void) {
 		close();
 	}, 900);
 }
+let deleting = $state(false);
 async function deleteTask() {
-	if (!task) return;
+	if (!task || deleting) return;
 	const id = task.id;
-	const ok = await attempt(async () => {
-		await api.deleteTask(id);
-		await workspace.reloadTasks();
-	});
-	if (ok) {
-		confirmDelete = false;
-		cardDetail.close();
-		await onchanged?.();
-	}
+	deleting = true;
+	const ok = await attempt(() => api.deleteTask(id));
+	deleting = false;
+	if (!ok) return;
+	confirmDelete = false;
+	cardDetail.close();
+	instant.refresh([changed, workspace.refreshTasks]);
 }
 </script>
 
@@ -446,7 +463,7 @@ async function deleteTask() {
 					{task}
 					{close}
 					{canEdit}
-					needEdit={canEdit ? undefined : t('access.need', { role: t('sharing.role.edit') })}
+					needEdit={canEdit ? undefined : needEditText}
 					onopenproject={projectID ? () => onopenproject(projectID) : undefined}
 					onstatus={setStatus}
 					onmove={() => void startMove()}
@@ -465,10 +482,9 @@ async function deleteTask() {
 	</CardHeader>
 
 	{#if error}
-		<div class="flex flex-col items-start gap-3 p-5" role="alert" data-testid="card-error">
-			<p class="text-destructive font-medium">{error.missing ? t('card.missing') : t('card.loadFailed')}</p>
-			{#if !error.missing}<p class="text-muted-foreground">{error.text}</p>{/if}
-			{#if !error.missing}<Button variant="outline" onclick={() => { error = null; void load(); }}>{t('common.retry')}</Button>{/if}
+		<div class="flex flex-col items-start gap-3 p-5" data-testid="card-error">
+			{#if error.missing}<p class="text-destructive font-medium" role="alert">{t('card.missing')}</p>
+			{:else}<LoadFailed text={t('card.loadFailed')} detail={error.text} onretry={() => { error = null; void load(); }} class="self-stretch" />{/if}
 		</div>
 	{:else if !data}
 		<div class="flex h-72 flex-col gap-3 p-5" role="status" aria-label={t('common.loading')} data-testid="card-skeleton">
@@ -487,7 +503,7 @@ async function deleteTask() {
 					<Card class="border-destructive/50 flex shrink-0 flex-wrap items-center justify-between gap-2 border-2" role="alert" data-testid="card-delete-confirm">
 						<p class="min-w-0 font-medium [overflow-wrap:anywhere]">{t('card.deleteConfirm', { title: task.title })}</p>
 						<span class="flex gap-2">
-							<Button size="sm" variant="destructive" data-testid="card-delete-yes" onclick={deleteTask}>{t('common.delete')}</Button>
+							<Button size="sm" variant="destructive" data-testid="card-delete-yes" loading={deleting} onclick={deleteTask}>{t('common.delete')}</Button>
 							<Button size="sm" variant="ghost" onclick={() => (confirmDelete = false)}>{t('common.cancel')}</Button>
 						</span>
 					</Card>
@@ -510,7 +526,7 @@ async function deleteTask() {
 							<li>{t('card.move.drops')}</li>
 						</ul>
 						<span class="flex flex-wrap gap-2">
-							<Button type="submit" size="sm" disabled={!chosenTarget || moveBusy} data-testid="card-move-submit">{t('card.move.submit')}</Button>
+							<Button type="submit" size="sm" disabled={!chosenTarget} loading={moveBusy} data-testid="card-move-submit">{t('card.move.submit')}</Button>
 							<Button type="button" size="sm" variant="ghost" data-testid="card-move-cancel" onclick={() => { moving = false; notice.clear(); }}>{t('common.cancel')}</Button>
 						</span>
 					</form>
@@ -527,7 +543,7 @@ async function deleteTask() {
 							role="checkbox"
 							aria-checked={task.status === 'done'}
 							aria-label={task.status === 'done' ? t('tasks.reopen') : t('tasks.done')}
-							disabled={statusBusy || !canEdit}
+							disabled={!canEdit}
 							data-testid="card-done"
 							class={['hit-area mt-2 rounded-full border-2', task.status === 'done' ? 'bg-success-fill border-success-fill text-card bg-none' : 'border-muted-foreground'].join(' ')}
 							onclick={toggleDone}
@@ -538,7 +554,7 @@ async function deleteTask() {
 					</div>
 				{:else}
 					<div class="flex min-w-0 flex-col gap-1.5">
-						<h2 class="text-[1.75rem] leading-tight font-normal tracking-tight [overflow-wrap:anywhere] md:text-[2.125rem]" data-testid="card-title-static">{task?.title ?? request?.summary ?? title}</h2>
+						<h2 class="text-[min(1.75rem,9vw)] leading-tight font-normal tracking-tight [overflow-wrap:anywhere] md:text-[2.125rem]" data-testid="card-title-static">{task?.title ?? request?.summary ?? title}</h2>
 					</div>
 				{/if}
 
@@ -602,9 +618,9 @@ async function deleteTask() {
 							<!-- Confirmed at once like in the lists, but kept in place (no collapse): the reload after the server's answer swaps
 							     the block for the answered one at the same spot, so nothing leaves and comes back (card 82DC34E0). -->
 							<SettleSlot keys={[settleKey.question(q.id)]} keep>
-								<QuestionAnswer createdAt={q.createdAt} id={q.id} prompt={q.prompt} options={q.options} blocking={q.blocking} askedBy={q.askedByLabel} size="default" projectID={task.projectID} assigneeID={q.assigneeID} assigneeName={q.assigneeName} runner={!!q.agentQuestionID} onanswered={changed} signal />
+								<QuestionAnswer alarm={q.alarm} createdAt={q.createdAt} id={q.id} prompt={q.prompt} options={q.options} blocking={q.blocking} askedBy={q.askedByLabel} size="default" projectID={task.projectID} assigneeID={q.assigneeID} assigneeName={q.assigneeName} onanswered={changed} signal />
 								{#if !q.agentQuestionID && ((q.askedByType === 'Person' && q.askedByID === auth.user?.id) || (!!q.assigneeID && q.assigneeID === auth.user?.id))}
-									<Button variant="ghost" size="sm" class="self-start" data-testid="question-withdraw" onclick={() => withdrawQuestion(q.id)}>{t('cc.question.withdraw')}</Button>
+									<Button variant="ghost" size="sm" class="self-start" data-testid="question-withdraw" loading={withdrawing === q.id} onclick={() => withdrawQuestion(q.id)}>{t('cc.question.withdraw')}</Button>
 								{/if}
 							</SettleSlot>
 							<CardConversation taskID={task.id} readOnlyReason={canComment ? undefined : needCommentText} thread={{ questionID: q.id }} title={t('card.chat.question')} onchanged={() => onchanged?.()} onattached={changed} />
@@ -631,7 +647,7 @@ async function deleteTask() {
 									{#snippet extra()}
 										{#if reviewUndo.taskID === task?.id && reviewUndo.until}<ReviewUndoBar taskID={reviewUndo.taskID} until={reviewUndo.until} compact onundone={changed} />{/if}
 									{/snippet}
-									<ReviewDecision createdAt={review.createdAt} decidedAt={review.decidedAt} taskID={task.id} summary={review.summary} requestedBy={review.requestedByLabel} variants={review.variants} attachmentIDs={review.attachmentIDs} markdown reviewID={review.id} projectID={task.projectID} reviewerID={review.reviewerID} assigneeName={review.assigneeName} runner={!!review.agentJobID} ondecided={changed} />
+									<ReviewDecision createdAt={review.createdAt} decidedAt={review.decidedAt} taskID={task.id} summary={review.summary} requestedBy={review.requestedByLabel} variants={review.variants} attachmentIDs={review.attachmentIDs} markdown reviewID={review.id} projectID={task.projectID} reviewerID={review.reviewerID} assigneeName={review.assigneeName} ondecided={changed} />
 								</SettleSlot>
 								<CardConversation taskID={task.id} readOnlyReason={canComment ? undefined : needCommentText} thread={{ reviewID: review.id }} title={t('card.chat.review')} onchanged={() => onchanged?.()} onattached={changed} />
 						</section>
@@ -676,12 +692,12 @@ async function deleteTask() {
 					{/if}
 
 					{#if isTask}
-						<CardSubtasks {task} subtasks={ctx.subtasks} canAdd={canEdit && !ctx.workflow.parentTaskID} readOnlyReason={canEdit ? undefined : needEditText} onchanged={changed} />
+						<CardSubtasks {task} {subtasks} canAdd={canEdit && !ctx.workflow.parentTaskID} readOnlyReason={canEdit ? undefined : needEditText} onchanged={changed} />
 					{:else if ctx.subtasks.length > 0}
 						<section class="flex flex-col gap-1.5">
 							<h3 class="label-mono">{t('cc.detail.subtasks')}</h3>
 							<ul class="flex flex-col gap-1">
-								{#each ctx.subtasks as s (s.id)}
+								{#each subtasks as s (s.id)}
 									<li class={['flex items-center gap-2', s.status === 'done' && 'text-muted-foreground line-through']}>
 										<span class={['size-1.5 shrink-0 rounded-full', s.status === 'done' ? 'bg-success-fill' : 'bg-muted-foreground/50']} aria-hidden="true"></span>{s.title}
 									</li>
@@ -730,9 +746,10 @@ async function deleteTask() {
 						</section>
 					{:else if tab === 'tech'}
 						<!-- Both keep their own empty and error states (an old pipeline or tests link lands here, too). -->
-						<CardPipeline view={pipeline} controller={pipelineControl} {canEdit} {mayStart} reviewPending={review?.state === 'pending'} onreview={showReview} ondecided={changed} />
+						{#if runs.length > 0 || runsFailed}<CardRuns {runs} failed={runsFailed} onretry={() => task && void loadRuns(task.id)} />{/if}
+						<CardPipeline view={pipeline} controller={pipelineControl} {canEdit} {mayStart} {lockedReason} project={project ?? undefined} reviewPending={review?.state === 'pending'} onreview={showReview} ondecided={changed} />
 						<section class="flex flex-col gap-1.5 border-t pt-4" aria-label={t('card.tab.live')} data-testid="card-live-section">
-							<TaskLive taskID={task.id} />
+							<TaskLive taskID={task.id} hasRuns={runs.length > 0 || runsFailed} />
 						</section>
 					{/if}
 					</div>
@@ -745,7 +762,7 @@ async function deleteTask() {
 				<Card class="flex shrink-0 flex-col px-4 py-1">
 				{#if isTask && task}
 					{#if !canEdit}
-						<p class="text-muted-foreground flex items-start gap-2 pt-3 text-xs" data-testid="side-readonly"><Lock class="mt-px size-3.5 shrink-0" aria-hidden="true" />{needEditText}</p>
+						<LockNote class="pt-3" sentence={needEditText} testid="side-readonly" />
 					{/if}
 					<!-- Assignees, dependencies and milestones belong to the project: after a move they load again. -->
 					{#key task.projectID}

@@ -74,7 +74,7 @@ struct MCPController: RouteCollection {
                 "serverInfo": .object(["name": .string("Todolino"), "version": .string("1.1")]),
                 "instructions": .string(Self.instructions)])
         case "ping": result = .object([:])
-        case "tools/list": result = .object(["tools": .array(Self.tools.filter { $0.scope.isEmpty || grant.scopes.contains($0.scope) }.map(\.definition))])
+        case "tools/list": result = .object(["tools": .array(Self.tools.filter { ($0.scope.isEmpty || grant.scopes.contains($0.scope)) && RunMCPToken.allows($0.name, for: grant) }.map(\.definition))])
         case "prompts/list": result = .object(["prompts": MCPPrompts.list])
         case "prompts/get":
             guard let name = body["params"]["name"].string else { return try await rpcError(id: id, code: -32602, message: "Missing prompt name").encodeResponse(for: req) }
@@ -95,7 +95,7 @@ struct MCPController: RouteCollection {
                 return try await rpcError(id: id, code: -32602, message: "Unknown tool").encodeResponse(for: req)
             }
             do {
-                guard tool.scope.isEmpty || grant.scopes.contains(tool.scope) else { throw Abort(.forbidden, reason: "insufficient_scope") }
+                guard tool.scope.isEmpty || grant.scopes.contains(tool.scope), RunMCPToken.allows(name, for: grant) else { throw Abort(.forbidden, reason: "insufficient_scope") }
                 let value = name == "wait_for_events"
                     ? try await waitForEvents(body["params"]["arguments"], req: req, user: user, grant: grant)
                     : try await call(name, arguments: body["params"]["arguments"], user: user, grant: grant, db: req.db, settings: req.application.settings, app: req.application)
@@ -109,11 +109,19 @@ struct MCPController: RouteCollection {
                 result = .object(["content": .array([.object(["type": .string("text"), "text": .string(text)])]), "isError": .bool(true)])
             } catch {
                 // ADR 0028: a denied project/task is noted for the person (only if they can read it); the agent's answer is unchanged.
+                var unshared = false
                 if let abort = error as? any AbortError, abort.status == .notFound || (abort.status == .forbidden && abort.reason != "insufficient_scope") {
-                    await ConnectionService.noteDenied(arguments: body["params"]["arguments"], grant: grant, user: user, db: req.db)
+                    unshared = await ConnectionService.noteDenied(arguments: body["params"]["arguments"], grant: grant, user: user, db: req.db)
                 }
-                let message = (error as? any AbortError).map { $0.status == .notFound ? "not_found" : $0.reason } ?? "invalid_arguments"
-                result = .object(["content": .array([.object(["type": .string("text"), "text": .string(message)])]), "isError": .bool(true)])
+                // A refusal with its own sentence (agent start) stays one text. Otherwise the reason code is first and a second
+                // text says in plain words what is missing and who can change it.
+                let explained = error as? ExplainedRefusal
+                let message = explained.map { "\($0.reason): \($0.sentence)" }
+                    ?? (error as? any AbortError).map { $0.status == .notFound ? "not_found" : $0.reason } ?? "invalid_arguments"
+                var sentence = explained == nil ? (error as? any AbortError).flatMap { Denial.sentence(for: $0) } : nil
+                if message == "insufficient_scope" { sentence = Denial.missingScope(tool.scope) }
+                if message == "not_found", unshared { sentence = Denial.projectNotShared }
+                result = .object(["content": .array(([message] + [sentence].compactMap { $0 }).map { JSONValue.object(["type": .string("text"), "text": .string($0)]) }), "isError": .bool(true)])
             }
         default: return try await rpcError(id: id, code: -32601, message: "Method not found").encodeResponse(for: req)
         }
@@ -147,7 +155,7 @@ struct MCPController: RouteCollection {
             "inputSchema": .object(["type": .string("object"), "properties": .object(properties), "required": .strings(required), "additionalProperties": .bool(false)])]) }
     }
     /// All tools: the planning core (below) plus the command-center/workflow tools (`MCPWorkflowTools.swift`).
-    static let tools: [Tool] = coreTools + workflowTools + syncTools + eventTools + actionTools + projectTools + planningTools + discoveryTools + sharingTools + activityTools + boardTools + accountTools + runTools + channelTools + liveSessionTools + connectionTools + deletionTools + pipelineTools + usageTools + deployTools + assignmentTools + seatsTools + callTools + voiceTools + avatarTools
+    static let tools: [Tool] = coreTools + workflowTools + syncTools + eventTools + actionTools + projectTools + planningTools + discoveryTools + sharingTools + activityTools + boardTools + accountTools + runTools + channelTools + liveSessionTools + connectionTools + deletionTools + pipelineTools + usageTools + deployTools + assignmentTools + seatsTools + machineTools + callTools + voiceTools + avatarTools
     /// Task access = the grant lists the task's project AND the user's current role suffices (REST rules).
     func task(_ id: UUID, user: User, grant: OAuthGrant, db: any Database, role: ProjectRole = .read) async throws -> TodoTask {
         let task = try await ProjectAccess(user: user, db: db).task(id, role: role)
@@ -206,6 +214,9 @@ struct MCPController: RouteCollection {
         }
         if Self.callTools.contains(where: { $0.name == name }) {
             return try await callCalls(name, a, user: user, settings: settings, app: app, db: db)
+        }
+        if Self.machineTools.contains(where: { $0.name == name }) {
+            return try await callMachines(name, a, user: user, grant: grant, db: db)
         }
         if Self.seatsTools.contains(where: { $0.name == name }) {
             return try await callSeats(name, a, user: user, grant: grant, db: db)
@@ -291,16 +302,20 @@ struct MCPController: RouteCollection {
             return try .encoded(dto)
         case "get_progress":
             let task = try await task(uuid(a["taskID"]), user: user, grant: grant, db: db)
-            // Agent jobs are visible to the project owner only, exactly like GET /v1/agents/jobs/:id.
-            _ = try await ProjectAccess(user: user, db: db).startAgent(in: task.projectID)
+            // Runs are visible from the read role on, exactly like GET /v1/agents/jobs/:id. The session on the Mac is of use
+            // only to whoever controls the run: the person who started it and the project owner.
+            let access = ProjectAccess(user: user, db: db)
+            let mayStart = try await PipelineExecution.canStart(user, projectID: task.projectID, on: db)
+            let ownsAll = try await access.ownsProject(access.project(task.projectID))
             let taskID = try task.requireID()
             var jobs: [JSONValue] = []
             for job in try await AgentJob.query(on: db).filter(\.$taskID == taskID).filter(\.$projectID == task.projectID).sort(\.$id).all() {
+                let controls = mayStart && (ownsAll || job.requestedBy == user.id)
                 var runs: [AgentRunDTO] = []
                 for run in try await AgentRun.query(on: db).filter(\.$jobID == job.requireID()).sort(\.$id).all() {
                     runs.append(try await AgentRunDTO(run, job: job, on: db))
                 }
-                jobs.append(.object(["job": try .encoded(AgentJobDTO(job)), "runs": try .encoded(runs.map { RunProgress($0) })]))
+                jobs.append(.object(["job": try .encoded(AgentJobDTO(job).forReaders()), "runs": try .encoded(runs.map { RunProgress($0, withSession: controls) })]))
             }
             return .array(jobs)
         case "list_attachments":
@@ -379,6 +394,13 @@ struct MCPController: RouteCollection {
 
 /// Run view for MCP: lease state and the persisted checkpoint, without repeating the job.
 private struct RunProgress: Content {
-    let id: UUID; let generation: Int; let leaseUntil: Date; let endedAt: Date?; let checkpoint: AgentCheckpointInput?
-    init(_ r: AgentRunDTO) { id = r.id; generation = r.generation; leaseUntil = r.leaseUntil; endedAt = r.endedAt; checkpoint = r.checkpoint }
+    struct Checkpoint: Content { let contextRevision: Int; let sessionReference: String?; let nextStep: String }
+    let id: UUID; let generation: Int; let leaseUntil: Date; let endedAt: Date?; let checkpoint: Checkpoint?
+    init(_ r: AgentRunDTO, withSession: Bool) {
+        id = r.id; generation = r.generation; leaseUntil = r.leaseUntil; endedAt = r.endedAt
+        checkpoint = r.checkpoint.map {
+            Checkpoint(contextRevision: $0.contextRevision, sessionReference: withSession ? $0.sessionReference : nil,
+                       nextStep: SecretFilter.redactLong($0.nextStep))
+        }
+    }
 }

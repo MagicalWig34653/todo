@@ -1,4 +1,5 @@
 <script lang="ts">
+	import LoadFailed from './app/LoadFailed.svelte';
 	import { Card } from '#lib/components/ui/card/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import Lock from '@lucide/svelte/icons/lock';
@@ -7,6 +8,7 @@
 	import { api, type Attachment, type AttachmentRole } from '#lib/api.js';
 	import { ATTACHMENT_ROLES, checkFile, dedupeFiles, formatSize, formatUploadTime, isImage, sha256Hex, shortNames, splitSuperseded } from '#lib/attachments.js';
 	import { t, type MessageKey } from '#lib/i18n/index.js';
+	import { instant } from '#lib/instant.svelte.js';
 	import { attempt, attemptLoad } from '#lib/notice.svelte.js';
 	import { onMount } from 'svelte';
 	import { sameList, startLiveRefresh } from '#lib/liveRefresh.js';
@@ -62,7 +64,7 @@
 			const updated = await api.setAttachmentSuperseded(a.id, superseded);
 			items = items.map((x) => (x.id === updated.id ? updated : x));
 		});
-		if (ok) await onchanged?.();
+		if (ok && onchanged) instant.refresh([onchanged]);
 	}
 
 	/** The list as last seen is on screen at once; the fresh answer replaces it only when it differs. */
@@ -150,7 +152,7 @@
 		});
 		busy = false;
 		if (ok && input) input.value = '';
-		if (ok) await onchanged?.();
+		if (ok && onchanged) instant.refresh([onchanged]);
 	}
 </script>
 
@@ -158,7 +160,7 @@
 	{#if !loaded}
 		<div class="surface-well h-24 animate-pulse rounded-xl" role="status" aria-label={t('common.loading')} data-testid="attachments-loading"></div>
 	{:else if loadFailed && items.length === 0}
-		<p class="text-destructive text-xs" role="alert" data-testid="attachments-error">{t('common.loadFailed')} <Button variant="link" size="xs" class="h-auto p-0" onclick={() => attempt(load)}>{t('common.retry')}</Button></p>
+		<LoadFailed text={t('common.loadFailed')} onretry={() => attempt(load)} testid="attachments-error" />
 	{:else if items.length === 0}<p class="text-muted-foreground text-xs">{t('attachments.empty')}</p>{/if}
 	{#snippet tile(a: Attachment)}
 		{@const full = expanded.has(a.id) || names.get(a.id) === a.filename}

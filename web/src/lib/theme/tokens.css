@@ -32,6 +32,11 @@
 	--alert-screen: #d4213a;
 	--ok-screen: #33b06c;
 	--bad-screen: #ff7a80;
+	/* Who answers the assistant (card 152C59C9): violet = API, teal = own runner. Text, mark and bubble tint. */
+	--route-api: #5b21b6;
+	--route-api-soft: #f0e9fc;
+	--route-runner: #0b5d56;
+	--route-runner-soft: #d9f2ee;
 	/* The orange everyone has until they pick another accent (lib/theme/accent.ts). */
 	--accent-default: #ff6a1a;
 	/* Deploy action slider (card 767067B2, Lino 23.12.2026): sign of the chosen action, and the word "Konflikt". */
@@ -162,6 +167,10 @@
 	--alert-screen: #d4213a;
 	--ok-screen: #33b06c;
 	--bad-screen: #ff7a80;
+	--route-api: #c4b0fa;
+	--route-api-soft: #2b2147;
+	--route-runner: #6fd8c6;
+	--route-runner-soft: #11332e;
 	--accent-default: #ff6a1a;
 	--action-get: #ffc81f;
 	--action-put: #33b06c;

@@ -1,12 +1,13 @@
 <script lang="ts">
+	import LoadFailed from '#lib/components/app/LoadFailed.svelte';
 	import { t } from '#lib/i18n/index.js';
-	import { stageLabel, type DeployTarget } from '#lib/deploy.js';
+	import { needsEditText, stageLabel, type DeployTarget } from '#lib/deploy.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Card } from '#lib/components/ui/card/index.js';
 	import { untrack } from 'svelte';
 	import DeployComparison from './DeployComparison.svelte';
 
-	let { targets, projectName, targetsFailed, onretry, historyTarget = $bindable(''), onmanage, canEdit, canDeploy, canManage, focusPlan, startTarget = '' }: {
+	let { targets, projectName, targetsFailed, onretry, historyTarget = $bindable(''), onmanage, canEdit, canDeploy, canManage, focusPlan, startTarget = '', project }: {
 		targets: DeployTarget[] | null;
 		projectName: string;
 		targetsFailed: boolean;
@@ -19,6 +20,8 @@
 		focusPlan?: string;
 		/** The target a link asked for. */
 		startTarget?: string;
+		/** For readers: whom to ask for the edit right. */
+		project: { ownerName?: string; ownerType?: string };
 	} = $props();
 
 	// A linked plan's target stays chosen after "back to the comparison".
@@ -28,15 +31,12 @@
 
 <section class="min-w-0" data-testid="deploy-tab" aria-label={t('deploy.tab.label')}>
 	{#if targetsFailed}
-		<Card class="flex flex-col items-start gap-3 p-5">
-			<p class="text-destructive font-medium" role="alert">{t('deploy.loadFailed')}</p>
-			<Button variant="outline" onclick={onretry}>{t('deploy.variant.refresh')}</Button>
-		</Card>
+		<LoadFailed text={t('deploy.loadFailed')} onretry={onretry} />
 	{:else if targets === null}
 		<Card loading aria-label={t('deploy.loading')} />
 	{:else if target}
 		{#key target.id}
-			<DeployComparison {target} {focusPlan} {canEdit} {canDeploy} {canManage} {onmanage} historyOpen={historyTarget === target.id}
+			<DeployComparison {target} {focusPlan} {canEdit} {canDeploy} {canManage} lockedReason={needsEditText(project)} {onmanage} historyOpen={historyTarget === target.id}
 				onhistory={() => { chosenID = target.id; historyTarget = historyTarget === target.id ? '' : target.id; }}>
 				{#snippet targetPicker(disabled: boolean)}
 					{#if targets?.length && targets.length > 1}

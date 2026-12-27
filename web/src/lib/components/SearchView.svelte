@@ -1,11 +1,13 @@
 <script lang="ts">
+	import LoadFailed from './app/LoadFailed.svelte';
+	import LoadingPlaceholder from './LoadingPlaceholder.svelte';
 	import { cardDetail } from '#lib/cardDetail.svelte.js';
 	import { tick } from 'svelte';
 	import { directory } from '#lib/assignees.svelte.js';
 	import { whoFromAssignee } from '#lib/overviewFilter.js';
 	import { api, type Criteria, type Label, type Project, type SavedFilter, type SearchHit, type TaskStatus } from '#lib/api.js';
 	import { t, type MessageKey } from '#lib/i18n/index.js';
-	import { attempt } from '#lib/notice.svelte.js';
+	import { attempt, notice } from '#lib/notice.svelte.js';
 	import { STATUSES, collectAll } from '#lib/planning.js';
 	import { findByShortID, parseShortIdQuery, shortID, type IdHit } from '#lib/shortId.js';
 	import { workspace } from '#lib/workspace.svelte.js';
@@ -106,9 +108,18 @@
 	});
 	const hasCriteria = $derived(Object.keys(criteria).length > 0);
 
+	let searchFailed = $state(false);
+	/** Saved filters and labels could not be read: say so in their place instead of two empty boxes. */
+	let metaFailed = $state(false);
 	async function loadMeta() {
-		[labels] = await Promise.all([collectAll((c) => api.listLabels(c)), workspace.reloadMeta()]);
-		metaLoaded = true;
+		metaFailed = false;
+		try {
+			[labels] = await Promise.all([collectAll((c) => api.listLabels(c)), workspace.reloadMeta()]);
+			metaLoaded = true;
+		} catch (error) {
+			metaFailed = !metaLoaded;
+			throw error;
+		}
 	}
 	$effect(() => {
 		attempt(async () => {
@@ -144,6 +155,7 @@
 	async function run(more = false) {
 		const mine = ++seq;
 		searching = true;
+		searchFailed = false;
 		try {
 			const page = activeFilter
 				? await api.filterResults(activeFilter.id, more ? next : null)
@@ -163,6 +175,7 @@
 			next = null;
 			searched = false;
 			await naming;
+			searchFailed = !(milestoneMissing && extra.milestoneID);
 			if (!(milestoneMissing && extra.milestoneID)) throw error;
 		} finally {
 			if (mine === seq) searching = false;
@@ -182,6 +195,7 @@
 		e.preventDefault();
 		activeFilter = null;
 		await attempt(() => run());
+		if (searchFailed) notice.clear();
 	}
 	async function applyFilter(f: SavedFilter) {
 		activeFilter = f;
@@ -268,7 +282,8 @@
 
 	{#if milestoneMissing && extra.milestoneID}<p class="text-sm" role="alert" data-testid="search-missing">{t('search.missingMilestone')}</p>{/if}
 	{#if activeFilter}<p class="text-muted-foreground text-sm">{t('search.activeFilter', { name: activeFilter.name })}</p>{/if}
-	{#if searching}<p class="text-muted-foreground text-sm" role="status" data-testid="search-status">{t('search.searching')}</p>{/if}
+	{#if searching}<LoadingPlaceholder label={t('search.searching')} testid="search-status" blocks={['col-span-2 h-12', 'col-span-2 h-12']} />{/if}
+	{#if searchFailed}<LoadFailed text={t('common.loadFailed')} onretry={() => attempt(() => run())} testid="search-failed" />{/if}
 	{#if idHits.length > 0}
 		<ul class="flex flex-col gap-2" aria-label={t('search.byId', { id: shortID(idHits[0]!.id) })} data-testid="search-id-hits">
 			{#each idHits as h (h.kind + h.id)}
@@ -307,6 +322,11 @@
 		</form>
 	{/if}
 
+	{#if metaFailed}
+	<LoadFailed text={t('common.loadFailed')} onretry={() => attempt(loadMeta)} testid="search-meta-failed" />
+	{:else if !metaLoaded}
+	<LoadingPlaceholder label={t('common.loading')} testid="search-meta-loading" blocks={['col-span-2 h-14', 'col-span-2 h-14']} />
+	{:else}
 	<Panel title={t('search.filters')}>
 		{#if metaLoaded && filters.length === 0}<p class="text-muted-foreground text-sm">{t('search.filters.empty')}</p>{/if}
 		<ul class="flex flex-col gap-2">
@@ -318,7 +338,7 @@
 						<Button size="sm" variant="ghost" onclick={() => (renamingID = null)}>{t('common.cancel')}</Button>
 					{:else if deletingFilterID === f.id}
 						<span class="min-w-0 flex-1 basis-40 px-2.5 text-sm [overflow-wrap:anywhere]">{t('search.deleteFilterConfirm', { name: f.name })}</span>
-						<Button size="sm" variant="destructive" onclick={() => deleteFilter(f)}>{t('common.delete')}</Button>
+						<Button size="sm" variant="destructive" waits onclick={() => deleteFilter(f)}>{t('common.delete')}</Button>
 						<Button size="sm" variant="ghost" onclick={() => (deletingFilterID = null)}>{t('common.cancel')}</Button>
 					{:else}
 						<Button variant="ghost" class="h-auto min-h-9 min-w-0 flex-1 basis-40 justify-start px-2.5 text-left whitespace-normal [overflow-wrap:anywhere]" aria-label={t('search.runFilter', { name: f.name })} onclick={() => applyFilter(f)}>{f.name}</Button>
@@ -341,7 +361,7 @@
 					{l.name}
 					{#if deletingLabelID === l.id}
 						<span>{t('labels.deleteConfirm', { name: l.name })}</span>
-						<Button size="xs" variant="destructive" onclick={() => deleteLabel(l)}>{t('common.delete')}</Button>
+						<Button size="xs" variant="destructive" waits onclick={() => deleteLabel(l)}>{t('common.delete')}</Button>
 						<Button size="xs" variant="ghost" onclick={() => (deletingLabelID = null)}>{t('common.cancel')}</Button>
 					{:else}
 						<Button variant="ghost" size="icon-xs" class="hit-area relative" aria-label={t('labels.remove', { name: l.name })} onclick={() => (deletingLabelID = l.id)}><X aria-hidden="true" /></Button>
@@ -354,4 +374,5 @@
 			<Button type="submit" variant="outline">{t('labels.create')}</Button>
 		</form>
 	</Panel>
+	{/if}
 </section>

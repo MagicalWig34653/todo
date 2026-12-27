@@ -1,0 +1,105 @@
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Todolino</title>
+<meta name="description" content="Todolino ist das Board für dich, dein Team und deine KI-Agenten.">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="assets/icon.svg">
+<script>try{var t=localStorage.getItem('theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+<style>
+@font-face{font-family:G;src:url(assets/geist.woff2);font-weight:100 900}
+@font-face{font-family:M;src:url(assets/geist-mono.woff2);font-weight:100 900}
+*{box-sizing:border-box;min-width:0}body{margin:0;font:17px/1.5 G,system-ui}[hidden]{display:none!important}
+#p{--bg:#e4e5e9;--text:#15161a;--t2:#4a4d54;--top:#fbfbfc;--bot:#eeeff1;--well:#d6d8dc;--off:rgb(0 0 0/12%);--key:#fff;--on:#1c1d20;--ont:#fff;--o1:#cf4400;--o2:#b83c00;--glow:#ff6a1a;
+--edge:inset 0 1px 0 #fff,0 0 0 1px rgb(12 13 16/5%),0 18px 34px -20px rgb(20 22 26/45%),0 2px 4px rgb(20 22 26/8%);--ws:inset 0 2px 4px rgb(20 22 26/18%),0 1px 0 #fff;--ks:inset 0 1px 0 #fff,0 3px 0 #b4b7bd,0 8px 14px -4px rgb(0 0 0/35%);
+background:var(--bg);color:var(--text);overflow:hidden;border-radius:var(--radius,0)}
+#p.d{--bg:#0a0a0b;--text:#f3f3f1;--t2:#b5b6ba;--top:#232428;--bot:#18191c;--well:#0e0f11;--off:rgb(255 255 255/14%);--key:#2f3035;--on:#ececea;--ont:#15161a;
+--edge:inset 0 1px 0 rgb(255 255 255/12%),0 0 0 1px rgb(255 255 255/5%),0 18px 34px -18px #000;--ws:inset 0 2px 4px rgb(0 0 0/70%),0 1px 0 rgb(255 255 255/6%);--ks:inset 0 1px 0 rgb(255 255 255/18%),0 3px 0 #000,0 8px 14px -4px #000}
+@supports(color:color(display-p3 1 0 0)){#p{--o1:color(display-p3 .77 .26 0);--o2:color(display-p3 .69 .23 0);--glow:color(display-p3 .979 .401 .006)}}
+.w{max-width:1200px;margin:auto;padding-inline:max(20px,4vw)}
+a{color:inherit}button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;padding:0}:focus-visible{outline:3px solid var(--glow);outline-offset:3px}
+h1{font-size:clamp(42px,7.4vw,98px);font-weight:300;letter-spacing:-.045em;line-height:.98;margin:0;text-wrap:balance}
+h2{font-size:clamp(32px,4.6vw,58px);font-weight:300;letter-spacing:-.035em;line-height:1.05;margin:0 0 14px;text-wrap:balance}
+h3{font-size:20px;font-weight:550;letter-spacing:-.01em;margin:0 0 6px}p{margin:0;color:var(--t2);text-wrap:pretty}
+.key{background:var(--key);box-shadow:var(--ks);border-radius:15px;min-height:52px;padding:0 22px;font-weight:550;display:inline-flex;align-items:center;justify-content:center;gap:9px;text-decoration:none;transition:transform .1s;text-align:center;line-height:1.2}
+.key:active{transform:translateY(2px)}.go{background:linear-gradient(var(--o1),var(--o2));color:#fff;box-shadow:inset 0 1px 0 rgb(255 255 255/30%),0 3px 0 #742500,0 8px 14px -4px rgb(0 0 0/50%)}
+nav{display:flex;align-items:center;gap:26px;padding-block:18px}nav a{text-decoration:none;font-weight:500;font-size:16px;min-height:44px;display:inline-flex;align-items:center}nav .lg{font-size:21px;font-weight:600;letter-spacing:-.02em;margin-right:auto;gap:11px}nav svg{width:30px;height:30px}
+.hero{padding-block:clamp(26px,5vw,72px) clamp(26px,4vw,48px);display:grid;gap:22px}.hero p{font-size:clamp(18px,1.9vw,23px);max-width:34em}
+/* stage: one black display across the page */
+.stage{background:#08090a;color:#f3f3f1;box-shadow:inset 0 8px 18px #000,inset 0 -1px 0 rgb(255 255 255/14%)}
+.stage canvas{display:block;width:100%;height:clamp(250px,31vw,400px)}
+.num{display:grid;grid-template-columns:repeat(4,1fr);padding-block:20px 6px}.num b{display:block;font-size:clamp(34px,5.6vw,74px);font-weight:250;letter-spacing:-.05em;line-height:1;font-variant-numeric:tabular-nums}.num span{font-size:clamp(13px,1.3vw,16px);color:#b9babd}.num .q b{color:var(--glow)}
+.ask{display:grid;gap:16px;padding-block:22px 34px;align-items:center}.ask div:first-child{min-height:74px}.ask small{color:#b9babd;font-size:15px}.ask strong{display:block;font-size:clamp(21px,2.4vw,30px);font-weight:450;letter-spacing:-.02em;line-height:1.2}
+.ks{display:grid;grid-template-columns:1fr 1fr;gap:12px}.stage .key{--key:#2f3035;--ks:inset 0 1px 0 rgb(255 255 255/18%),0 3px 0 #000,0 8px 14px -4px #000;min-height:58px;padding:0 14px}.stage .go{--ks:0}.key:disabled{opacity:.35;cursor:default}
+section{padding-block:clamp(56px,8vw,116px)}.lead{max-width:36em;margin-bottom:clamp(26px,4vw,46px);font-size:19px}
+.shot{border-radius:22px;box-shadow:var(--edge);background:linear-gradient(var(--top),var(--bot));padding:9px}.shot img{display:block;width:100%;border-radius:14px}
+.steps{display:grid;gap:26px;margin-top:34px}.steps p{font-size:16px}
+.rack{display:grid;gap:16px}.m{background:linear-gradient(var(--top),var(--bot));box-shadow:var(--edge);border-radius:26px;padding:10px 10px 22px;display:flex;flex-direction:column}.m>h3,.m>p{padding-inline:14px}.m p{font-size:16px}
+.scr{background:#0b0c0d;color:#f3f3f1;border-radius:18px;box-shadow:inset 0 3px 8px #000,0 1px 0 rgb(255 255 255/25%);height:214px;margin-bottom:18px;padding:18px;display:grid;align-content:center;font-size:15px}
+.tree{display:grid;gap:9px}.tree div{display:flex;align-items:center;gap:10px;padding-left:calc(var(--l)*24px);white-space:nowrap}.tree i,.can i{width:10px;height:10px;border-radius:9px;background:#f3f3f1;flex:none}.tree i.o{background:var(--glow)}.tree i.g{background:#5c5e63}
+.sw{display:grid;grid-template-columns:repeat(2,1fr);background:#1d1e21;border-radius:14px;padding:4px;gap:4px;margin-bottom:14px}.sw button{min-height:44px;border-radius:10px;font-weight:500;color:#c7c8cb;font-size:15px}.sw [aria-pressed=true]{background:#ececea;color:#15161a}
+.can{display:flex;justify-content:space-between;font-size:14px;color:#c7c8cb}.can span{display:grid;justify-items:center;gap:7px}.can i{background:#3a3c41;width:16px;height:16px}.can .on i{background:#f3f3f1}.can .on{color:#fff}
+.dev svg{width:100%;height:150px;fill:none;stroke:#f3f3f1;stroke-width:2.2}.dev .f{fill:#f3f3f1;stroke:none}.dev .o{fill:var(--glow);stroke:none}
+.term{font:14px/1.9 M,ui-monospace,monospace;background:#0b0c0d;color:#f3f3f1;border-radius:20px;box-shadow:inset 0 3px 8px #000,0 1px 0 rgb(255 255 255/25%);padding:22px;overflow-x:auto;white-space:pre;margin:0}.term i{color:#a5a7ab;font-style:normal}
+.own{display:grid;gap:30px}.fact{display:grid;gap:14px;margin:0;padding:0;list-style:none}.fact li{display:grid;gap:1px}.fact b{font-weight:550}.fact span{color:var(--t2);font-size:16px}
+.end{background:linear-gradient(var(--o1),var(--o2));color:#fff}.end p{color:#fff}.end .w{display:grid;gap:24px;justify-items:start}.end h2{margin:0}.end .key{background:#fff;color:#15161a;box-shadow:0 3px 0 #742500,0 8px 14px -4px rgb(0 0 0/45%)}
+footer{padding-block:26px;font-size:15px}footer .w{display:flex;flex-wrap:wrap;gap:4px 24px;align-items:center}footer a{min-height:44px;display:inline-flex;align-items:center}
+@media(max-width:699px){.shot img{height:360px;object-fit:cover;object-position:27% 0}.can{display:grid;grid-template-columns:1fr 1fr;gap:9px}.can span{display:flex;align-items:center}.scr:has(.sw){height:228px}nav .x{display:none}nav{gap:12px}.scr{height:200px}}
+@media(min-width:640px){.sw{grid-template-columns:repeat(4,1fr)}.rack{grid-template-columns:1fr 1fr;grid-auto-flow:dense}.rack .wide{grid-column:span 2}.steps{grid-template-columns:repeat(3,1fr)}}
+@media(min-width:860px){.ask{grid-template-columns:1.3fr 1fr}.hero{grid-template-columns:1.55fr 1fr;align-items:end}.own{grid-template-columns:1.35fr 1fr;align-items:center}.rack{grid-template-columns:repeat(6,1fr)}.rack .m{grid-column:span 2}.rack .wide{grid-column:span 4}.rack{grid-auto-flow:row}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body><div id="p">
+<header class="w"><nav><a class="lg" href="#top"><svg viewBox="0 0 30 30" id="logo" aria-hidden="true"></svg>Todolino</a><a class="x" href="#board">Board</a><a class="x" href="#kann">Funktionen</a><a class="x" href="#server">Dein Server</a><a href="https://github.com/MagicalWig34653/todo">GitHub</a></nav></header>
+<main id="top"><div class="w hero"><h1>Agenten bauen. Du entscheidest.</h1><p>Todolino ist das Board für dich, dein Team und deine KI-Agenten. Sie holen sich Aufgaben, fragen, wenn etwas unklar ist, und zeigen dir das Ergebnis.</p></div>
+<div class="stage"><canvas id="c" role="img" aria-label="Aufgaben wandern als Lichtpunkte von links nach rechts und warten vor deiner Entscheidung"></canvas>
+<div class="w"><div class="num"><div><b id="n0">6</b><span>Offen</span></div><div><b id="n1">3</b><span>In Arbeit</span></div><div class="q"><b id="n2">1</b><span>Für dich</span></div><div><b id="n3">12</b><span>Erledigt</span></div></div>
+<div class="ask"><div aria-live="polite"><small id="who"></small><strong id="what"></strong></div><div class="ks"><button class="key" id="a"></button><button class="key" id="b"></button></div></div></div></div>
+<section id="board"><div class="w"><h2>Ein Board, das mitarbeitet.</h2><p class="lead">Jede Karte zeigt, wer dran ist, wie weit es ist und was noch fehlt. Fragen stehen direkt an der Aufgabe, nicht irgendwo im Chat.</p>
+<div class="shot"><img src="assets/board.jpg" alt="Board eines Hofladen-Webshops mit den Spalten Offen, In Arbeit, In Prüfung und Erledigt"></div>
+<div class="steps"><div><h3>Aufgabe anlegen</h3><p>Du schreibst auf, was entstehen soll. Mit Termin, Bildern und Punkten, an denen du „fertig“ erkennst.</p></div><div><h3>Machen lassen</h3><p>Ein Mensch oder ein Agent übernimmt. Der Fortschritt läuft auf der Karte mit.</p></div><div><h3>Abnehmen</h3><p>Du siehst das Ergebnis mit Bildern und sagst Ja oder schickst es zurück.</p></div></div></div></section>
+<section id="kann" style="padding-top:0"><div class="w"><h2>Alles dran.</h2><p class="lead">Für ein kleines Vorhaben genauso wie für zwanzig Projekte nebeneinander.</p><div class="rack">
+<div class="m"><div class="scr tree"><div style="--l:0"><i></i>Hofladen</div><div style="--l:1"><i></i>Webshop</div><div style="--l:2"><i class="o"></i>Warenkorb</div><div style="--l:2"><i class="g"></i>Versand</div><div style="--l:1"><i class="g"></i>Newsletter</div></div><h3>Projekte in Projekten</h3><p>So tief verschachtelt, wie du willst. Jedes mit eigenen Spalten.</p></div>
+<div class="m wide"><div class="scr"><div class="sw" id="sw" role="group" aria-label="Recht"></div><div class="can" id="can"></div></div><h3>Jeder darf genau so viel wie nötig</h3><p>Gib ein Projekt an Personen oder Teams frei. Rechte gelten auch für alles darunter.</p></div>
+<div class="m wide"><div class="scr dev"><svg viewBox="0 0 520 150" aria-hidden="true"><rect x="8" y="14" width="190" height="112" rx="9"/><path d="M0 134h206"/><rect x="226" y="30" width="126" height="104" rx="10"/><rect x="380" y="42" width="50" height="92" rx="11"/><rect x="460" y="74" width="46" height="52" rx="14"/><path d="M470 74l3-14h20l3 14M470 126l3 14h20l3-14"/><g class="f"><rect x="22" y="30" width="34" height="80" rx="4"/><rect x="64" y="30" width="34" height="52" rx="4"/><rect x="148" y="30" width="34" height="66" rx="4"/><rect x="240" y="46" width="30" height="72" rx="4"/><rect x="308" y="46" width="30" height="44" rx="4"/><rect x="389" y="56" width="32" height="14" rx="4"/><rect x="389" y="94" width="32" height="14" rx="4"/></g><g class="o"><rect x="106" y="30" width="34" height="30" rx="4"/><rect x="274" y="46" width="30" height="30" rx="4"/><rect x="389" y="75" width="32" height="14" rx="4"/><circle cx="483" cy="100" r="10"/></g></svg></div><h3>Im Browser, auf iPhone, iPad, Mac und Apple Watch</h3><p>Überall derselbe Stand. Die Apps sind für jedes Gerät eigens gebaut.</p></div>
+<div class="m"><div class="scr"><canvas id="k" style="width:100%;height:170px" role="img" aria-label="Schlüssel aus Lichtpunkten"></canvas></div><h3>Anmelden ohne Passwort</h3><p>Mit Passkey: Finger oder Gesicht genügt.</p></div>
+</div></div></section>
+<section id="server" style="padding-top:0"><div class="w own"><div><h2>Auf deinem Server.</h2><p class="lead" style="margin-bottom:24px">Projekte, Bilder und Entscheidungen liegen bei dir. Der Quellcode ist offen.</p><pre class="term" tabindex="0">git clone --branch deploy --depth 1 \
+  https://github.com/MagicalWig34653/todo.git
+cd todo
+deploy/swarm/setup.sh --dry-run  <i># zeigt nur, was passiert</i>
+deploy/swarm/setup.sh</pre></div>
+<ul class="fact"><li><b>Das brauchst du</b><span>Docker Swarm und eine MariaDB, auf Intel, AMD oder ARM</span></li><li><b>Agenten verbinden</b><span>Claude und andere Assistenten über MCP. Du bestimmst, welche Projekte sie sehen.</span></li><li><b>Stand heute</b><span>Version 0.9, in aktiver Entwicklung. Noch nicht für den Echtbetrieb freigegeben.</span></li><li><b>Lizenz</b><span>AGPLv3, kostenlos</span></li></ul></div></section>
+<div class="end"><section><div class="w"><h2>Bau mit.</h2><p style="font-size:19px;max-width:32em">Ideen, Fehler und Fragen sind auf GitHub willkommen.</p><a class="key" href="https://github.com/MagicalWig34653/todo">Todolino auf GitHub</a></div></section></div></main>
+<footer><div class="w"><span style="margin-right:auto">Todolino</span><a href="schnellstart.html">Dokumentation</a><a href="https://github.com/MagicalWig34653/todo-apple">Apple-Apps</a><a href="https://github.com/MagicalWig34653/todo/releases">Neuigkeiten</a></div></footer>
+</div><script>{
+const $=i=>document.getElementById(i),p=$('p'),still=matchMedia('(prefers-reduced-motion:reduce)').matches,dark=matchMedia('(prefers-color-scheme:dark)');
+const theme=()=>p.classList.toggle('d',(document.documentElement.dataset.theme||(dark.matches?'dark':'light'))=='dark');theme();dark.addEventListener('change',theme);new MutationObserver(theme).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+$('logo').innerHTML=['0000001','0000010','1000100','0101000','0010000'].flatMap((r,y)=>[...r].map((v,x)=>`<circle cx="${3+x*4}" cy="${7+y*4}" r="${v=='1'?1.9:.9}" fill="${v=='1'?'var(--glow)':'currentColor'}" opacity="${v=='1'?1:.35}"/>`)).join('');
+// rights
+const can=['Ansehen','Kommentieren','Bearbeiten','Verwalten'],rights=['Lesen','Kommentieren','Bearbeiten','Verwalten'];let r=2;
+const drawR=()=>{$('sw').innerHTML=rights.map((x,i)=>`<button aria-pressed="${i==r}">${x}</button>`).join('');$('can').innerHTML=can.map((x,i)=>`<span class="${i<=r?'on':''}"><i></i>${x}</span>`).join('');[...$('sw').children].forEach((b,i)=>b.onclick=()=>{r=i;drawR();$('sw').children[i].focus()})};drawR();
+// stage
+const Q=[['Warenkorb','fragt','Seitenfenster oder eigene Seite?','Seitenfenster','Eigene Seite','baut weiter'],['Bezahlseite','ist fertig zur Prüfung','Passt das so?','Passt','Noch ändern','geht weiter'],['Versandkosten','fragt','Ab wann ist der Versand frei?','Ab 50 €','Ab 100 €','baut weiter']];
+const G={q:['01110','10001','00001','00010','00100','00000','00100'],y:['0000001','0000011','1000110','1101100','0111000','0010000']};
+const n=[6,3,1,12],c=$('c'),x=c.getContext('2d'),glow=getComputedStyle(p).getPropertyValue('--glow').trim();let qi=0,open=0,ring=-1,left=0,W,H,s,cols,rows,cards=[],t0=0,acc=0,timer;
+const show=()=>n.forEach((v,i)=>$('n'+i).textContent=v);
+function ask(){const q=Q[qi];$('who').textContent=`„${q[0]}“ ${q[1]}`;$('what').textContent=q[2];$('a').textContent=q[3];$('b').textContent=q[4];$('a').classList.add('go');$('a').disabled=$('b').disabled=false;n[2]=1;show()}
+function answer(i){const q=Q[qi];$('who').textContent=`Deine Antwort: ${q[3+i]}`;$('what').textContent=`„${q[0]}“ ${q[5]}.`;$('a').disabled=$('b').disabled=true;$('a').classList.remove('go');n[2]=0;show();open=1;left=2;ring=0;clearTimeout(timer);timer=setTimeout(()=>{open=0;qi=(qi+1)%Q.length;ask();if(still)paint()},4200);if(still)paint()}
+$('a').onclick=()=>answer(0);$('b').onclick=()=>answer(1);
+function size(){const d=Math.min(devicePixelRatio||1,2);W=c.clientWidth;H=c.clientHeight;c.width=W*d;c.height=H*d;x.setTransform(d,0,0,d,0,0);s=W<600?11:W<1000?13:15;cols=Math.floor(W/s);rows=Math.floor(H/s);seed();paint()}
+const gate=()=>Math.min(Math.round(cols*.62),cols-17),lanes=()=>Math.floor((rows-2)/4);
+function seed(){cards=[];const g=gate();for(let l=0;l<lanes();l++){const queue=1+(l*7)%3;for(let i=0;i<queue;i++)cards.push({l,x:g-7-i*6});cards.push({l,x:(l*11)%Math.max(4,g-28)});cards.push({l,x:g+10+(l*13)%Math.max(4,cols-g-12)})}}
+function step(){const g=gate();for(const k of cards){const ahead=cards.some(o=>o!==k&&o.l==k.l&&o.x>k.x&&o.x-k.x<=6),stop=!open&&k.x<=g-7&&k.x+1>g-7;if(!ahead&&!stop){k.x+=1;if(k.x==g+1&&open&&left>0){left--;n[3]++;show()}}if(k.x>cols+4){let m=-6;for(const o of cards)if(o.l==k.l)m=Math.min(m,o.x-7);k.x=m}}}
+function paint(){const g=gate(),R=s*.27,lit=new Map(),put=(a,b,v)=>{if(a>=0&&a<cols&&b>=0&&b<rows)lit.set(b*cols+a,v)};
+const off=Math.floor((rows-lanes()*4+1)/2);
+for(const k of cards)for(let a=0;a<5;a++)for(let b=0;b<3;b++)put(Math.round(k.x)+a,off+k.l*4+b,k.x>g?.42:k.x+7>=g&&!open?1:.86);
+const gl=open?G.y:G.q,big=rows>22?2:rows>17?2:2,gw=gl[0].length*big,gh=gl.length*big,gx=g+2-(open?0:0),gy=Math.floor((rows-gh)/2);
+for(let b=-1;b<=gh;b++)for(let a=-1;a<=gw;a++)lit.delete((gy+b)*cols+gx+a);
+gl.forEach((row,b)=>[...row].forEach((v,a)=>{if(v=='1')for(let i=0;i<big;i++)for(let j=0;j<big;j++)put(gx+a*big+i,gy+b*big+j,2)}));
+x.clearRect(0,0,W,H);const ox=(W-(cols-1)*s)/2,oy=(H-(rows-1)*s)/2;
+for(let b=0;b<rows;b++)for(let a=0;a<cols;a++){let v=lit.get(b*cols+a),q=0;if(ring>=0){const d=Math.hypot(a-gx-gw/2,b-gy-gh/2);q=Math.max(0,1-Math.abs(d-ring)/3)}
+x.globalAlpha=v==2?1:v?v:.13+q*.7;x.fillStyle=v==2||q>.25&&!v?glow:'#f3f3f1';x.beginPath();x.arc(ox+a*s,oy+b*s,v==2?R*1.5:v?R*1.4:R*(.62+q*.6),0,7);x.fill()}x.globalAlpha=1}
+let seen=true;new IntersectionObserver(e=>seen=e[0].isIntersecting).observe(c);
+function loop(t){const dt=Math.min(80,t-t0);t0=t;if(seen){acc+=dt;const every=open?45:150;let ch=false;while(acc>every){acc-=every;step();ch=true}if(ring>=0){ring+=dt*.045;ch=true;if(ring>cols)ring=-1}if(ch)paint()}requestAnimationFrame(loop)}
+new ResizeObserver(size).observe(c);ask();size();if(!still)requestAnimationFrame(t=>{t0=t;loop(t)});
+// key made of dots
+const k=$('k'),kk=['000000000000000000','001111000000000000','011001100000000000','110000111111111111','110000111111111111','011001100000110110','001111000000110010','000000000000000000'];
+new ResizeObserver(()=>{const d=2,w=k.clientWidth,h=k.clientHeight,y=k.getContext('2d'),s=Math.min(w/18,h/9);k.width=w*d;k.height=h*d;y.scale(d,d);const N=Math.floor(w/s),M=Math.floor(h/s),a=Math.floor((N-18)/2),b=Math.floor((M-8)/2);for(let j=0;j<M;j++)for(let i=0;i<N;i++){const v=kk[j-b]?.[i-a]=='1';y.fillStyle=v?'#f3f3f1':'#33353a';y.beginPath();y.arc((w-(N-1)*s)/2+i*s,(h-(M-1)*s)/2+j*s,s*(v?.38:.17),0,7);y.fill()}}).observe(k);
+}</script></body></html>

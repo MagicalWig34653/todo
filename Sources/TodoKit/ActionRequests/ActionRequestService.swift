@@ -65,14 +65,13 @@ enum ConfirmableActions {
             let access = ProjectAccess(user: user, db: db)
             let task = try await access.task(taskID, role: .edit)
             let project = try await access.project(task.projectID)
-            guard try await SharingAccess(user: user, db: db).visibility(project).canDelete else { throw Abort(.forbidden) }
             if let raw = args["version"], let v = Int(raw), v != task.version { throw Abort(.conflict, reason: "version_conflict") }
             let subtasks = try await TaskWorkflow.query(on: db).filter(\.$parentTaskID == taskID).count()
             var text = "Aufgabe „\(task.title)“ im Projekt „\(project.name)“"
-            if subtasks > 0 { text += " mit \(plural(subtasks, "Teilaufgabe", "Teilaufgaben"))" }
-            text += " unwiderruflich löschen"
+            text += " in den Papierkorb legen (30 Tage lang wiederherstellbar)"
+            if subtasks > 0 { text += "; \(plural(subtasks, "Teilaufgabe bleibt", "Teilaufgaben bleiben")) bestehen" }
             return .init(summary: text, impact: ActionImpact(targetType: "task", targetID: taskID, targetName: task.title,
-                tasks: 1 + subtasks, destructive: true), projectIDs: [task.projectID])
+                tasks: 1, destructive: true), projectIDs: [task.projectID])
         },
         execute: { args, user, db in
             try await PlanningOperations.deleteTask(user: user, db: db, id: try id(args, "taskID"), expectedVersion: args["version"].flatMap(Int.init))
@@ -87,7 +86,7 @@ enum ConfirmableActions {
             guard let ownerType = args["ownerType"], ["person", "team"].contains(ownerType) else { throw Abort(.badRequest, reason: "invalid_principal") }
             let access = SharingAccess(user: user, db: db)
             let project = try await ProjectAccess(user: user, db: db).project(projectID)
-            guard try await access.visibility(project).canTransferOwnership else { throw Abort(.forbidden) }
+            guard try await access.visibility(project).canTransferOwnership else { throw try await Denial.ownerOnlyDeletion(project, on: db) }
             if let raw = args["version"], let v = Int(raw), v != project.version { throw Abort(.conflict, reason: "version_conflict") }
             try await access.validatePrincipal(type: ownerType, id: ownerID)
             if ownerType == "team" { _ = try await access.requireTeam(ownerID, admin: true) }
@@ -103,12 +102,12 @@ enum ConfirmableActions {
             let access = SharingAccess(user: user, db: db)
             let before = try await SyncRecorder.visibility(on: db)
             let project = try await ProjectAccess(user: user, db: db).project(projectID)
-            guard try await access.visibility(project).canTransferOwnership else { throw Abort(.forbidden) }
+            guard try await access.visibility(project).canTransferOwnership else { throw try await Denial.ownerOnlyDeletion(project, on: db) }
             if let raw = args["version"], let v = Int(raw), v != project.version { throw Abort(.conflict, reason: "version_conflict") }
             try await access.validatePrincipal(type: ownerType, id: ownerID)
             if ownerType == "team" { _ = try await access.requireTeam(ownerID, admin: true) }
             let policy = try await ProjectSharing.query(on: db).filter(\.$projectID == projectID).first() ?? ProjectSharing(project: project)
-            policy.ownerType = ownerType; policy.ownerID = ownerID
+            policy.setOwner(type: ownerType, id: ownerID)
             try await policy.save(on: db)
             try await AgentService.revokeRunnerAccess(projectID: projectID, on: db)
             project.version += 1

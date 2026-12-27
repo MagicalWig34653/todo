@@ -24,6 +24,7 @@ import type {
 import type { AssistantStatus } from './assistantUsage.js';
 import type { SettingsUpdate, UsageDays, UsageSettings, UsageSummary } from './usage.js';
 import { selectionBody, type ProjectGroup, type Selection, type SelectionChange, type SelectionDTO, type SelectionPreview } from './projectGroups.js';
+import type { TimelineResponse, TimelineUnscheduled } from './timeline.js';
 
 export interface Capabilities {
 	passkey: boolean;
@@ -41,6 +42,7 @@ export interface Session {
 	expiresAt: string;
 	user: User;
 }
+export type AgentStartRule = 'owner' | 'manage' | 'edit';
 export interface Project {
 	id: string;
 	parentID: string | null;
@@ -58,6 +60,9 @@ export interface Project {
 	/** The viewer's effective role, ownership and the owner (contracts/openapi.yaml, sharing.yaml); older servers omit them. */
 	role?: Role;
 	isOwner?: boolean;
+	/** Who may start agents here and whether the viewer may (card 4F2C1AE5). */
+	agentStart?: AgentStartRule;
+	canStartAgent?: boolean;
 	ownerType?: PrincipalType;
 	ownerID?: string;
 	ownerName?: string;
@@ -197,6 +202,8 @@ export interface ChatThreads {
 export type ChatRoleAsk = 'comment' | 'edit';
 
 /** Assistant in the sidebar (spec 10b, concept 10.4–10.12): answers come from the own or a released runner. Not the Claude API of `assistantUsage.ts`. */
+export type AssistantRouteName = 'runner' | 'api';
+export type AssistantApiReason = 'no_account_right' | 'no_key' | 'limit_reached' | 'project_not_released';
 export interface AssistantChatStatus {
 	available: boolean;
 	runner: 'online' | 'offline';
@@ -207,6 +214,10 @@ export interface AssistantChatStatus {
 	paired: boolean;
 	/** A notification about the answer can reach this account. */
 	notify: boolean;
+	/** Stored choice who answers; missing = runner. */
+	route?: AssistantRouteName;
+	/** Whether the API can answer the asked project; `reason` null = usable. */
+	api?: { reason: AssistantApiReason | null; spentUSD?: number | null; limitUSD?: number | null };
 	/** Client side only (not sent by the server): an own device is paired but cannot answer. */
 	gap?: { name: string; disabled: boolean } | null;
 }
@@ -222,13 +233,14 @@ export interface AssistantChatMessage {
 	id: string;
 	conversationID: string;
 	role: 'user' | 'assistant';
+	route?: AssistantRouteName;
 	text: string;
 	createdAt: string;
 	state: 'sent' | 'waiting' | 'answering' | 'answered' | 'failed';
 	waitReason?: 'runner_offline' | 'limit' | null;
 	retryAt?: string | null;
 	progress?: string | null;
-	error?: 'connection' | 'runner_failed' | null;
+	error?: 'connection' | 'runner_failed' | 'api_error' | 'api_limit' | 'api_unavailable' | null;
 	sources?: AssistantSource[] | null;
 	/** An answer that proposes a comment or an order to the brain (chat 10c); nothing goes out before the person's tap. */
 	action?: AssistantChatAction | null;
@@ -264,6 +276,7 @@ export interface AssistantSendBody {
 	conversationID?: string;
 	text: string;
 	clientUUID: string;
+	route?: AssistantRouteName;
 	context?: { projectID?: string; taskID?: string; linkedTaskIDs?: string[] };
 }
 export interface AssistantAdminOverview {
@@ -373,10 +386,14 @@ export interface AgentJob {
 	id: string;
 	taskID: string;
 	projectID: string;
+	/** Account that started it. */
+	requestedBy: string;
 	bindingID: string;
 	mode: 'clarify' | 'implement';
 	state: JobState;
 	progress: string;
+	/** Only on jobs of a pipeline execution. */
+	pipelineExecutionID?: string | null;
 }
 export interface JobListItem {
 	job: AgentJob;
@@ -460,6 +477,10 @@ export interface ProjectGrant {
 	role: Role;
 	/** Display name of the person or name of the team. */
 	principalName?: string | null;
+	/** Passed down by a parent project; its ID and name are missing when the viewer cannot open it. */
+	inherited?: boolean | null;
+	inheritedFromID?: string | null;
+	inheritedFromName?: string | null;
 }
 export interface EffectiveVisibility {
 	projectID: string;
@@ -468,6 +489,7 @@ export interface EffectiveVisibility {
 	canDelete: boolean;
 	canManageTeam: boolean;
 	canStartAgent: boolean;
+	agentStart?: AgentStartRule;
 	inherits: boolean;
 	userID: string;
 }
@@ -507,6 +529,8 @@ export interface ScheduleUpdate {
 	plannedAt?: string | null;
 	plannedMinutes?: number | null;
 	plannedAllDay?: boolean;
+	/** contracts/planning-ext.yaml 1.4.0: first day of the timeline bar (`YYYY-MM-DD`). */
+	startOn?: string | null;
 }
 export type ScheduleConflict = 'after_due' | 'prerequisite_later' | 'prerequisite_open' | 'repository_overlap';
 export interface ScheduleEntry {
@@ -818,12 +842,24 @@ export interface ProjectConnection {
 	ownerName?: string | null;
 	isOwn: boolean;
 	role?: Role | null;
+	/** Empty for somebody else's connection unless the viewer manages the project. */
 	scopes: string[];
 	lastUsedAt?: string | null;
 }
 export interface RegistrationBegin {
 	challengeID: string;
 	options: CreationOptionsJSON;
+}
+
+/** A deleted card that can still be restored. */
+export interface TrashEntry {
+	id: string;
+	title: string;
+	projectID: string;
+	projectName: string;
+	deletedAt: string;
+	/** From this moment on the card is removed for good. */
+	purgeAt: string;
 }
 
 /** Error from the backend; `reason` is the machine-readable code (e.g. `version_conflict`). */
@@ -843,6 +879,8 @@ export interface QuestionBrief {
 	prompt: string;
 	options: string[];
 	blocking: boolean;
+	/** Security alarm (additive; absent on older servers). */
+	alarm?: boolean;
 	askedByType: ActorType;
 	askedByLabel?: string | null;
 	createdAt?: string | null;
@@ -1116,6 +1154,7 @@ export interface Question {
 	prompt: string;
 	options: string[];
 	blocking: boolean;
+	alarm?: boolean;
 	state: 'open' | 'answered' | 'withdrawn';
 	answer?: string | null;
 	answeredAt?: string | null;
@@ -1205,7 +1244,9 @@ export interface ProjectStructure {
 export class ApiError extends Error {
 	constructor(
 		readonly status: number,
-		readonly reason?: string
+		readonly reason?: string,
+		/** Plain sentence of a refusal (403): what is missing, why, who can change it. */
+		readonly sentence?: string
 	) {
 		super(reason ?? `HTTP ${status}`);
 	}
@@ -1245,7 +1286,7 @@ export interface OverviewSession { sessionName: string; activity: string; update
 export interface OverviewJob { jobID: string; taskID: string; state: string; mode: string; progress: string }
 /** `id`: the build artifact (one screenshot), unique per entry; absent from servers before session-status 1.5.0. `buildID` repeats across screenshots of one build. */
 export interface OverviewBuild { id?: string; taskID: string; buildID: string; label?: string | null; platform?: string | null; commit?: string | null; status?: BuildStatus | null; createdAt: string }
-export interface OverviewOpenItem { id: string; taskID: string; taskTitle: string; text: string; createdAt: string }
+export interface OverviewOpenItem { id: string; taskID: string; taskTitle: string; text: string; createdAt: string; alarm?: boolean }
 /** label, platform and status only for build.added / build.status_changed (contract session-status 1.3.0). */
 export interface OverviewEvent { taskID: string; taskTitle: string; kind: string; actorType: string; createdAt: string; label?: string | null; platform?: string | null; status?: BuildStatus | null }
 export interface OverviewProject {
@@ -1279,7 +1320,7 @@ export interface NowActive {
 	dueAt?: string;
 	percent?: number | null;
 }
-export interface NowWaiting { kind: 'question' | 'review'; id: string; projectID: string; projectName: string; taskID: string; taskTitle: string; text: string; createdAt: string }
+export interface NowWaiting { kind: 'question' | 'review'; id: string; projectID: string; projectName: string; taskID: string; taskTitle: string; text: string; createdAt: string; alarm?: boolean }
 export interface NowDone { taskID: string; title: string; projectID: string; projectName: string; doneAt: string }
 /** `runningPeople` / `runningAgents` (contract 1.6.0, optional on older servers): who works on what `running` counts. */
 export interface NowCounts { running: number; waiting: number; recentlyDone: number; silent: number; runningPeople?: number; runningAgents?: number }
@@ -1348,6 +1389,8 @@ export interface Seat {
 	/** 1.8.0 (card 76496935): the time of each station change, and rework after a rejection. */
 	trail?: PipelineStep[] | null;
 	rework?: PipelineRework | null;
+	/** 1.10.0: key of the machine the order runs on; absent = not reported. */
+	machine?: string | null;
 }
 // 1.8.0 (card 76496935, contracts/seats.yaml): the right half of the pipeline as the orchestrator reports it.
 export type PipelineStationName = 'ready' | 'work' | 'waiting' | 'test' | 'review' | 'merge' | 'release' | 'use';
@@ -1369,6 +1412,26 @@ export interface PipelineDeployment {
 	next?: { person: string; personID?: string | null; text?: string | null } | null;
 	stuck?: PipelineStuck | null;
 }
+/** Machine view (card 4DB2D02B, contracts/machines.yaml): what each device last reported; a missing value is unknown. */
+export interface Machine {
+	key: string;
+	name: string;
+	kind: 'laptop' | 'server' | 'cloud';
+	reportedAt?: string;
+	stale: boolean;
+	cpuPercent?: number;
+	memoryUsedGB?: number;
+	memoryTotalGB?: number;
+	diskFreeGB?: number;
+	diskTotalGB?: number;
+	slotsUsed?: number;
+	slotsTotal?: number;
+	capabilities: string[];
+	note?: string;
+	warning?: 'disk_low';
+}
+export interface MachinesResponse { serverTime: string; doneToday: number; machines: Machine[] }
+
 /** Queue entry (contracts/seats.yaml 1.2.0, card 15E7AF83): `folge` waits for a seat, `wartet` on Lino, `rechenlauf` on a test run, `pruefung` is done. */
 export type QueueType = 'folge' | 'wartet' | 'rechenlauf' | 'pruefung';
 /** What the owner wished: start on the instant seat, or move to the front (priority 1 stays in front). */
@@ -1402,6 +1465,8 @@ export interface QueueEntry {
 	trail?: PipelineStep[] | null;
 	rework?: PipelineRework | null;
 	stuck?: PipelineStuck | null;
+	/** 1.10.0: key of the machine the entry waits for or runs on. */
+	machine?: string | null;
 }
 /** `queue` is missing on servers before 1.2.0; the server already sorts it (rank, wishes, priority 1 in front). */
 /** 1.3.0 (card 42EBA1D0): one of Lino's orders to the Brain. */
@@ -1479,6 +1544,9 @@ export interface SeatsResponse { serverTime: string; snapshot: SeatsSnapshot | n
 /** The card handed to the own instant seat and not started yet. */
 export interface SeatInstant { taskID: string; projectID: string; projectName: string; title: string; assignedAt: string }
 
+/** Browsers refuse `keepalive` requests beyond 64 KB on their way at a time. */
+const KEEPALIVE_BYTES = 60_000;
+
 export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base = '/v1') {
 	/**
 	 * Identical GETs that overlap share one request (several views ask for the same list at the same time). Any write clears
@@ -1551,6 +1619,8 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 		return (entry.promise as Promise<T>).then(withoutHandled);
 	}
 
+	/** Bytes of the `keepalive` requests on their way. */
+	let outliving = 0;
 	async function send<T>(
 		method: string,
 		path: string,
@@ -1576,12 +1646,18 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 		signal?: AbortSignal
 	): Promise<T> {
 		let response: Response;
+		const content = body === undefined ? undefined : JSON.stringify(body);
+		// Nothing on screen waits for a write any more: it must arrive even when the page is reloaded or closed right after the tap.
+		const size = new Blob([content ?? '']).size;
+		const keepalive = method !== 'GET' && outliving + size <= KEEPALIVE_BYTES;
+		if (keepalive) outliving += size;
 		try {
 			// OAuth endpoints live outside the versioned `/v1` namespace.
 			response = await fetchFn(path.startsWith('/oauth/') ? path : base + path, {
 				method,
 				credentials: bearer ? 'omit' : 'same-origin',
 				signal,
+				...(keepalive ? { keepalive } : {}),
 				// The backend requires JSON for cookie-authenticated writes (CSRF protection).
 				headers: {
 					'Content-Type': 'application/json',
@@ -1589,19 +1665,21 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 					...(bearer ? { Authorization: `Bearer ${bearer}` } : {}),
 					...extraHeaders
 				},
-				body: body === undefined ? undefined : JSON.stringify(body)
+				body: content
 			});
 		} catch {
 			throw new ApiError(0, 'network');
+		} finally {
+			if (keepalive) outliving -= size;
 		}
 		if (!response.ok) {
-			let reason: string | undefined;
+			let refusal: { reason?: string; sentence?: string } = {};
 			try {
-				reason = ((await response.json()) as { reason?: string }).reason;
+				refusal = ((await response.json()) as typeof refusal | null) ?? {};
 			} catch {
 				/* body is not JSON */
 			}
-			throw new ApiError(response.status, reason);
+			throw new ApiError(response.status, refusal.reason, refusal.sentence);
 		}
 		if (response.status === 204) return undefined as T;
 		return (await response.json()) as T;
@@ -1743,7 +1821,12 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 		declineRoleAsk: (projectID: string, userID: string) => request<void>('DELETE', `/projects/${projectID}/role-requests/${userID}`),
 		chatUnread: () => request<ChatUnread>('GET', '/me/chat/unread'),
 		// Assistant in the sidebar (spec 10b): own conversations, questions to the runner, access requests.
-		assistantChatStatus: () => request<AssistantChatStatus>('GET', '/assistant/status'),
+		assistantChatStatus: (projectID?: string | null) =>
+			request<AssistantChatStatus>('GET', projectID ? `/assistant/status?projectID=${encodeURIComponent(projectID)}` : '/assistant/status'),
+		setAssistantRoute: (route: AssistantRouteName) => request<{ route: AssistantRouteName }>('PUT', '/assistant/route', { route }),
+		assistantApiAccounts: () => request<{ userIDs: string[] }>('GET', '/admin/assistant/api-accounts'),
+		allowAssistantApi: (userID: string) => request<void>('PUT', `/admin/assistant/api-accounts/${userID}`, {}),
+		denyAssistantApi: (userID: string) => request<void>('DELETE', `/admin/assistant/api-accounts/${userID}`),
 		requestAssistantAccess: () => request<{ requested: boolean }>('POST', '/assistant/access-requests', {}),
 		assistantConversations: () => request<AssistantConversationSummary[]>('GET', '/assistant/conversations'),
 		assistantConversation: (id: string) => request<AssistantConversationDetail>('GET', `/assistant/conversations/${id}`),
@@ -1781,6 +1864,8 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 			request<OverviewNow>('GET', `/overview/now${query({ compact: opts.compact ? 'true' : undefined, limit: opts.compact ? opts.limit : undefined })}`),
 		/** Last snapshot of the Brain's seats; `snapshot` is null before the first report. */
 		seats: () => request<SeatsResponse>('GET', '/seats'),
+		/** `since`: start of the reader's day, for the number of tasks finished today. */
+		machines: (since: string) => request<MachinesResponse>('GET', `/machines?since=${encodeURIComponent(since)}`),
 		/** Hands one card to the own instant seat (replaces an earlier one). */
 		assignInstantSeat: (taskID: string) => request<{ instant: SeatInstant | null }>('PUT', '/seats/instant', { taskID }),
 		withdrawInstantSeat: () => request<{ instant: SeatInstant | null }>('DELETE', '/seats/instant'),
@@ -1816,6 +1901,9 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 			});
 		},
 		deleteTask: (id: string) => request<void>('DELETE', `/tasks/${id}`),
+		/** Deleted cards of projects the person may edit (contracts/openapi.yaml, ADR 0054). */
+		listTrash: () => request<TrashEntry[]>('GET', '/trash'),
+		restoreTask: (id: string) => request<Task>('POST', `/tasks/${id}/restore`),
 
 		// Project columns and board (contracts/project-columns.yaml)
 		/** Without descriptions: board cards show none, the card itself loads its own. */
@@ -1843,10 +1931,10 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 			request<AgentJob>('POST', '/agents/jobs', j),
 		jobDetail: (id: string) => request<JobDetail>('GET', `/agents/jobs/${id}`),
 		stopJob: (id: string) => request<AgentJob>('POST', `/agents/jobs/${id}/stop`, {}),
-		listJobs: (params: { state?: JobState | ''; projectID?: string; before?: string | null; limit?: number } = {}) =>
+		listJobs: (params: { state?: JobState | ''; projectID?: string; taskID?: string; before?: string | null; limit?: number } = {}) =>
 			request<JobPage>(
 				'GET',
-				`/agents/jobs${query({ state: params.state, projectID: params.projectID, before: params.before, limit: params.limit })}`
+				`/agents/jobs${query({ state: params.state, projectID: params.projectID, taskID: params.taskID, before: params.before, limit: params.limit })}`
 			),
 
 		// Responsibility (contracts/assignments.yaml); older servers answer 404.
@@ -1870,6 +1958,10 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 		schedule: (from: string, to: string, projectID?: string) =>
 			request<ScheduleResponse>('GET', `/planning/schedule${query({ from, to, projectID })}`),
 		unscheduled: (projectID?: string) => request<PlanningTask[]>('GET', `/planning/unscheduled${query({ projectID })}`),
+		timeline: (p: { from: string; to: string; timeZone: string; projectID?: string; groupID?: string; limit?: string; cursor?: string }) =>
+			request<TimelineResponse>('GET', `/planning/timeline${query(p)}`),
+		timelineUnscheduled: (p: { projectID?: string; groupID?: string }) =>
+			request<{ items: TimelineUnscheduled[]; total: number }>('GET', `/planning/timeline/unscheduled${query(p)}`),
 		scheduleTask: (taskID: string, body: ScheduleUpdate) => request<PlanningTask>('PATCH', `/tasks/${taskID}/schedule`, body),
 		setAutoStart: (taskID: string, body: { version: number; enabled: boolean; deviceID?: string }) =>
 			request<PlanningTask>('PUT', `/tasks/${taskID}/auto-start`, body),
@@ -1967,12 +2059,16 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 		setAvatar: (data: string) => request<{ version: string }>('PUT', '/me/avatar', { data }),
 		removeAvatar: () => request<void>('DELETE', '/me/avatar'),
 		listGrants: (projectID: string) => request<ProjectGrant[]>('GET', `/projects/${projectID}/grants`),
+		/** Everybody with a share, those of parent projects included (nearest first); readable from the read role on. */
+		listAccess: (projectID: string) => request<ProjectGrant[]>('GET', `/projects/${projectID}/grants?inherited=true`),
 		putGrant: (projectID: string, principalType: PrincipalType, principalID: string, role: Role) =>
 			request<ProjectGrant>('PUT', `/projects/${projectID}/grants`, { principalType, principalID, role }),
 		deleteGrant: (projectID: string, grantID: string) =>
 			request<void>('DELETE', `/projects/${projectID}/grants/${grantID}`),
 		setInheritance: (p: Project, inherits: boolean) =>
 			request<EffectiveVisibility>('PUT', `/projects/${p.id}/inheritance`, { version: p.version, inherits }),
+		setAgentStart: (p: Project, agentStart: AgentStartRule) =>
+			request<EffectiveVisibility>('PUT', `/projects/${p.id}/agent-start`, { version: p.version, agentStart }),
 		transferOwner: (p: Project, ownerType: PrincipalType, ownerID: string) =>
 			request<EffectiveVisibility>('PUT', `/projects/${p.id}/owner`, { version: p.version, ownerType, ownerID }),
 		visibility: (projectID: string, userID?: string) =>

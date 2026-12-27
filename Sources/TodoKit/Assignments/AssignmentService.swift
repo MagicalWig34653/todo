@@ -51,9 +51,9 @@ struct ForMeResponse: Content {
     let projectID: UUID?
     /// Unfinished cards assigned to the caller, newest change first.
     var tasks: [TaskDTO]
-    /// Open questions the caller is responsible for (named, or through the card), oldest first.
+    /// Open questions the caller is responsible for (named, or through the card), newest first.
     var questions: [QuestionDTO]
-    /// Pending reviews the caller is responsible for, oldest first.
+    /// Pending reviews the caller is responsible for, newest first.
     var reviews: [ReviewDTO]
     /// True when a list was cut at `limit`.
     var truncated: Bool
@@ -112,8 +112,6 @@ extension WorkflowService {
         return try await mutate(initial.taskID, role: .edit) { task, tx in
             guard let q = try await TaskQuestion.find(questionID, on: tx) else { throw Abort(.notFound) }
             guard q.state == "open" else { throw Abort(.conflict, reason: "question_not_open") }
-            // Answering a runner question follows the runner's own rights; it cannot be handed to somebody else.
-            guard q.agentQuestionID == nil else { throw Abort(.conflict, reason: "runner_item") }
             if let assignee { try await Self.requireAssignable(assignee, to: .question, projectID: task.projectID, on: tx) }
             guard q.assigneeID != assignee else { return try QuestionDTO(q) }
             q.assigneeID = assignee; q.assignedAt = assignee == nil ? nil : Date(); q.version += 1
@@ -129,7 +127,6 @@ extension WorkflowService {
         return try await mutate(initial.taskID, role: .edit) { task, tx in
             guard let r = try await TaskReview.find(reviewID, on: tx) else { throw Abort(.notFound) }
             guard r.state == "pending" else { throw Abort(.conflict, reason: "no_pending_review") }
-            guard r.agentJobID == nil else { throw Abort(.conflict, reason: "runner_item") }
             // A connection never lifts a binding somebody else relies on (it holds no brain mandate for that): it redirects
             // or clears a named review only on its own request.
             if actor.type == .integration, r.reviewerID != nil, r.reviewerID != assignee, !r.isOwnRequest(of: actor.type, actor.id) {
@@ -214,11 +211,11 @@ extension WorkflowService {
         let questions = try await TaskQuestion.query(on: db).filter(\.$state == "open").group(.or) { any in
             any.filter(\.$assigneeID == me)
             if !cardIDs.isEmpty { any.filter(\.$taskID ~~ cardIDs) }
-        }.sort(\.$createdAt).sort(\.$id).all()
+        }.sort(\.$createdAt, .descending).sort(\.$id).all()
         let reviews = try await TaskReview.query(on: db).filter(\.$state == "pending").group(.or) { any in
             any.filter(\.$reviewerID == me)
             if !cardIDs.isEmpty { any.filter(\.$taskID ~~ cardIDs) }
-        }.sort(\.$createdAt).sort(\.$id).all()
+        }.sort(\.$createdAt, .descending).sort(\.$id).all()
         var tasks: [UUID: TodoTask] = [:]
         let taskIDs = Array(Set(questions.map(\.taskID) + reviews.map(\.taskID)))
         if !taskIDs.isEmpty {

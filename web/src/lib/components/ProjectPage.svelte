@@ -1,4 +1,7 @@
 <script lang="ts">
+	import { LockNote } from '#lib/components/ui/lock-note/index.js';
+	import { needSentence, whoSentence } from '#lib/lockSentences.js';
+	import LoadFailed from './app/LoadFailed.svelte';
 	import { Card } from '#lib/components/ui/card/index.js';
 	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
 	import { onMount, untrack } from 'svelte';
@@ -18,6 +21,7 @@
 	import { attempt, attemptLoad, notice } from '#lib/notice.svelte.js';
 	import type { ProjectSub } from '#lib/routing.js';
 	import { initialProjectTab, rememberProjectTab, type ProjectTab } from '#lib/projectTabs.js';
+	import { showProject } from '#lib/taskChanges.js';
 	import { ui } from '#lib/ui.svelte.js';
 	import { workspace } from '#lib/workspace.svelte.js';
 	import { Button } from '#lib/components/ui/button/index.js';
@@ -44,6 +48,7 @@
 	import ProjectGroupsDialog from './ProjectGroupsDialog.svelte';
 	import ProjectBoard from './ProjectBoard.svelte';
 	import TaskGraph from './TaskGraph.svelte';
+	import UnsentText from './UnsentText.svelte';
 	import TaskPanel from './TaskPanel.svelte';
 	import Bell from '@lucide/svelte/icons/bell';
 	import Columns3 from '@lucide/svelte/icons/columns-3';
@@ -93,7 +98,7 @@
 	const role = $derived(roleOf(project));
 	const canEditTasks = $derived(can(role, 'addTask'));
 	const canEditProject = $derived(can(role, 'editProject'));
-	const needText = (action: 'addTask' | 'editProject') => t('access.need', { role: t(`sharing.role.${missingRole(role, action) ?? 'manage'}` as MessageKey) });
+	const needText = (action: 'addTask' | 'editProject') => needSentence(project, missingRole(role, action) ?? 'manage');
 	/** Primitive on purpose: a live refresh replaces the object, the effects below must only rerun for another id. */
 	const projectKey = $derived(project.id);
 	$effect(() => {
@@ -147,9 +152,13 @@
 	});
 
 	// ---- data -------------------------------------------------------------------------------------------------
-	let tasks = $state<Task[]>([]);
-	let board = $state<BoardResponse | null>(null);
-	let labelsByTask = $state<Record<string, string[]>>({});
+	/** As read from the server; `tasks` and `board` show the changes of this tab over it (`instant`). */
+	let readTasks = $state.raw<Task[]>([]);
+	let readBoard = $state.raw<BoardResponse | null>(null);
+	const shown = $derived(showProject(readTasks, readBoard));
+	const tasks = $derived(shown.tasks);
+	const board = $derived(shown.board);
+	const labelsByTask = $derived(Object.fromEntries(readTasks.filter((x) => x.labels?.length).map((x) => [x.id, x.labels!])));
 	let loaded = $state(false);
 	/** The first load failed: no placeholder any more (the notice says what happened); a retry clears it. */
 	let loadFailed = $state(false);
@@ -166,8 +175,10 @@
 		}
 	}
 
-	const labelsOf = (ts: Task[]) => Object.fromEntries(ts.filter((t) => t.labels?.length).map((t) => [t.id, t.labels!]));
-	async function reload() {
+	/** An answer overtaken by a newer read waits for that one: whoever reloads can rely on the page being fresh. */
+	let newest: Promise<void> = Promise.resolve();
+	const reload = (): Promise<void> => (newest = readProject());
+	async function readProject() {
 		const my = ++seq;
 		const id = project.id;
 		const stamp = viewStamp();
@@ -178,22 +189,21 @@
 			// Access is gone: what was kept from the last visit must not stay on screen.
 			if (my === seq && e instanceof ApiError && (e.status === 403 || e.status === 404)) {
 				forgetView(`project:${id}`);
-				tasks = [];
-				board = null;
+				readTasks = [];
+				readBoard = null;
 				loaded = false;
 			}
 			throw e;
 		}
-		if (my !== seq) return;
-		tasks = ts;
-		board = b;
-		labelsByTask = labelsOf(ts);
+		if (my !== seq) return newest;
+		readTasks = ts;
+		readBoard = b;
 		loaded = true;
 		keep(id, stamp);
 	}
-	type Shown = { tasks: Task[]; board: BoardResponse; labelsByTask: Record<string, string[]> };
+	type Kept = { tasks: Task[]; board: BoardResponse };
 	const keep = (id: string, stamp: number) => {
-		if (board) rememberView(`project:${id}`, { tasks, board, labelsByTask } satisfies Shown, stamp);
+		if (readBoard) rememberView(`project:${id}`, { tasks: readTasks, board: readBoard } satisfies Kept, stamp);
 	};
 
 	/** Live refresh: refetch silently and replace only what changed (no label reload, no flicker, scroll position stays). */
@@ -201,19 +211,22 @@
 		if (!loaded) return;
 		const my = seq;
 		const id = project.id;
-		const was = tasks;
+		const was = readTasks;
 		const stamp = viewStamp();
 		const [ts, b] = await loadProject(id, allDoneFor === id);
-		if (my !== seq || id !== project.id || tasks !== was) return;
-		if (!sameList(tasks, ts)) {
-			tasks = ts;
-			labelsByTask = labelsOf(ts);
-		}
-		if (JSON.stringify(board) !== JSON.stringify(b)) board = b;
+		if (my !== seq || id !== project.id || readTasks !== was) return;
+		if (!sameList(readTasks, ts)) readTasks = ts;
+		if (JSON.stringify(readBoard) !== JSON.stringify(b)) readBoard = b;
 		keep(id, stamp);
 		if (tab === 'tasks') void loadCards();
 	}
 	onMount(() => startLiveRefresh(refreshQuiet, { guardEditing: true }));
+	onMount(() => {
+		workspace.openProject = reload;
+		return () => {
+			if (workspace.openProject === reload) workspace.openProject = null;
+		};
+	});
 	$effect(() => {
 		void projectKey;
 		void ui.changeTick;
@@ -224,15 +237,15 @@
 	$effect(() => {
 		// A different project: its own last answer if it was seen before (`viewCache`, card 0923C344), otherwise a clean state
 		// (never the previous project's tasks). The load above replaces it.
-		const seen = seenView<Shown>(`project:${projectKey}`);
+		// Untracked: what the account dealt with is read on the way; a saved tap must not reset the page and its message.
+		const seen = untrack(() => seenView<Kept>(`project:${projectKey}`));
 		notice.clear();
 		loaded = !!seen;
 		loadFailed = false;
-		tasks = seen?.tasks ?? [];
+		readTasks = seen?.tasks ?? [];
 		cards = {};
 		cardsFailed = false;
-		board = seen?.board ?? null;
-		labelsByTask = seen?.labelsByTask ?? {};
+		readBoard = seen?.board ?? null;
 		editingTitle = false;
 		setOnlyMine(false);
 	});
@@ -249,10 +262,9 @@
 	const keepVisible = (id: string) => (added = new Set(added).add(id));
 	const mineOffered = $derived(onlyMine || tasks.some((x) => !!x.assigneeID));
 	/** The line above the name: how far the project is and what waits for the person. */
-	const moreDone = $derived(hiddenDone(board, tasks));
+	const moreDone = $derived(hiddenDone(readBoard, readTasks));
 	const done = $derived(loaded ? doneSummary(tasks, moreDone) : '');
 	const waiting = $derived(waitingForYou(workspace.projectAttention.get(project.id), can(role, 'comment')));
-	const summary = $derived([done, waiting].filter(Boolean).join(' · '));
 	const chatNew = $derived(workspace.chatUnreadOf(project.id));
 	const listTasks = $derived(onlyMine ? mineOnly(tasks, auth.user?.id, added) : tasks);
 
@@ -278,7 +290,7 @@
 		}
 	}
 	$effect(() => {
-		void tasks;
+		void readTasks;
 		if (loaded && tab === 'tasks') untrack(() => void loadCards());
 	});
 	// ---- display (per project and account, server-side via /v1/me/project-prefs) --------------------------------
@@ -306,6 +318,8 @@
 	const VIEW_LABEL: Record<View, MessageKey> = { board: 'view.board', list: 'view.list', graph: 'graph.view', overview: 'cc.tab.overview', chat: 'chat.tab', deploy: 'cc.tab.deploy' };
 	const VIEW_ICON = { graph: Workflow, overview: Gauge, chat: MessageSquare, deploy: Rocket };
 	const shownView = $derived<View>(tab !== 'tasks' ? tab : graphOpen ? 'graph' : display.view === 'board' ? 'board' : 'list');
+	// The overview's tabs carry the numbers of what waits; the head does not say them a second time (card 7A066404).
+	const summary = $derived([done, shownView === 'overview' ? '' : waiting].filter(Boolean).join(' · '));
 	/** `undefined` = not known yet (first visit of this project). */
 	const hasTarget = $derived(deployTargets && !deployTargetsFailed ? deployTargets.length > 0 : (seenView<boolean>(hasTargetKey(projectKey)) ?? (deployTargetsFailed ? false : undefined)));
 	/** Until that is known the switch keeps the place of deploy and is not drawn: it must not move under the pointer. */
@@ -318,7 +332,9 @@
 	/** Width of the head; the widest label ("Überblick") with its padding sets the width of every segment (10 px for the well). */
 	let headWidth = $state(0);
 	const SEGMENT_WIDTH = 92;
-	const room = $derived(ui.wide && headWidth ? Math.max(3, Math.floor((headWidth - 10) / SEGMENT_WIDTH)) : Infinity);
+	/** Larger browser text needs wider segments; the views that do not fit move into the menu. */
+	const textScale = $derived(headWidth ? parseFloat(getComputedStyle(document.documentElement).fontSize) / 16 : 1);
+	const room = $derived(ui.wide && headWidth ? Math.max(3, Math.floor((headWidth - 10) / (SEGMENT_WIDTH * textScale))) : Infinity);
 	const switchViews = $derived(fitViews(everyday, shownView, room));
 	const menuViews = $derived((['graph', ...(management ? ['overview'] : []), 'chat', 'deploy'] as (keyof typeof VIEW_ICON)[]).filter((v) => !switchViews.includes(v)));
 	function chooseView(next: View) {
@@ -335,37 +351,30 @@
 		titleDraft = project.name;
 		editingTitle = true;
 	}
-	async function saveTitle() {
+	function saveTitle() {
+		// Enter and Escape close the field, and closing it blurs it: only the first of the two counts.
+		if (!editingTitle) return;
 		const name = titleDraft.trim();
 		editingTitle = false;
 		if (!name || name === project.name) return;
-		await attempt(async () => {
-			const updated = await api.renameProject(project, name);
-			workspace.projects = workspace.projects.map((p) => (p.id === updated.id ? updated : p));
-		}, () => workspace.reloadProjects());
+		void workspace.changeProject(project.id, (p) => ({ ...p, name }), (now) => api.renameProject(now, name), { key: unsentTitle, value: name });
 	}
+	const unsentTitle = $derived(`project-name:${project.id}`);
+	const unsentText = $derived(`project-text:${project.id}`);
 	let descOpen = $state(false);
 	let descDraft = $state('');
 	function openDescription() {
 		descDraft = project.description ?? '';
 		descOpen = true;
 	}
-	async function saveDescription(e: Event) {
+	function saveDescription(e: Event) {
 		e.preventDefault();
 		const text = descDraft.trim();
 		if (text === (project.description ?? '').trim()) return void (descOpen = false);
-		const ok = await attempt(async () => {
-			const updated = await api.updateProject(project, { description: text });
-			workspace.projects = workspace.projects.map((x) => (x.id === updated.id ? updated : x));
-		}, () => workspace.reloadProjects());
-		if (ok) descOpen = false;
+		descOpen = false;
+		void workspace.changeProject(project.id, (p) => ({ ...p, description: text }), (now) => api.updateProject(now, { description: text }), { key: unsentText, value: text });
 	}
-	async function setColor(color: string) {
-		await attempt(async () => {
-			await api.updateProject(project, { color });
-			await workspace.reloadProjects();
-		}, () => workspace.reloadProjects());
-	}
+	const setColor = (color: string) => void workspace.changeProject(project.id, (p) => ({ ...p, color }), (now) => api.updateProject(now, { color }));
 
 	// ---- dialogs ----------------------------------------------------------------------------------------------
 	let milestonesOpen = $state(false);
@@ -451,7 +460,8 @@
 	<MenuItem testid="project-notify-open" onclick={then(() => notifyDialog?.show())}><Bell class="size-4" aria-hidden="true" />{t('pnotify.button', { label: notifyText })}</MenuItem>
 	<MenuItem testid="project-description-open" onclick={then(openDescription)}><Text class="size-4" aria-hidden="true" />{t('card.description')}</MenuItem>
 	<div class="my-1 border-t"></div>
-	<MenuItem onclick={then(() => attempt(() => workspace.toggleFavorite(project.id)))}><Star class="size-4" aria-hidden="true" />{fav ? t('projects.unfavorite') : t('projects.favorite')}</MenuItem>
+	<MenuItem onclick={then(() => void workspace.toggleFavorite(project.id))}><Star class="size-4" aria-hidden="true" />{fav ? t('projects.unfavorite') : t('projects.favorite')}</MenuItem>
+	{#if manage}<LockNote class="px-2.5 py-1.5" sentence={manage} testid="project-menu-lock" />{/if}
 	<MenuItem disabled={!canEditProject} title={manage} onclick={then(startTitle)}><Pencil class="size-4" aria-hidden="true" />{t('common.rename')}</MenuItem>
 	<MenuItem testid="project-color-open" disabled={!canEditProject} title={manage} onclick={then(() => (colorOpen = true))}><Palette class="size-4" aria-hidden="true" />{t('project.color')}</MenuItem>
 	{#if management}
@@ -471,9 +481,9 @@
 			{#if trail.length || ui.wide}
 				{@const parent = trail[trail.length - 1]}
 				<!-- The line keeps its height while the cards load; appearing later would push the page down. -->
-				<p class="text-text-2 flex min-h-[1.125rem] flex-wrap items-center gap-x-2 text-[13px] leading-[1.125rem] font-medium">
+				<p class="text-text-2 flex min-h-[1.125rem] flex-wrap items-center gap-x-2 text-[0.8125rem] leading-[1.125rem] font-medium">
 					{#if parent}
-						<Button variant="link" size="xs" class="text-text-2 hit-area h-[1.125rem] min-w-0 shrink border-0 px-0 text-[13px] font-medium" aria-label={t('project.toParent', { name: parent.name })} data-testid="project-parent" onclick={() => onselect(parent.id)}>
+						<Button variant="link" size="xs" class="text-text-2 hit-area h-[1.125rem] min-w-0 shrink border-0 px-0 text-[0.8125rem] font-medium" aria-label={t('project.toParent', { name: parent.name })} data-testid="project-parent" onclick={() => onselect(parent.id)}>
 							<ChevronLeft class="size-4" aria-hidden="true" /><span class="truncate">{parent.name}</span>
 						</Button>
 					{/if}
@@ -485,7 +495,7 @@
 				<h2 class={['min-w-0 text-[clamp(1.75rem,min(9.95vw,14vw_-_1rem),2.5rem)] leading-[1.08] font-light tracking-[-0.035em] [overflow-wrap:anywhere] menu:text-[2.625rem] menu:leading-[1.1] menu:max-[64rem]:text-[2.25rem]', sideAssistant.open && 'menu:max-[100rem]:text-[2rem]']} data-testid="task-heading">
 					{#if editingTitle}
 						<Input
-							class="h-auto rounded-lg px-2 py-0.5 text-[28px] font-light sm:text-[36px]"
+							class="h-auto rounded-lg px-2 py-0.5 text-[1.75rem] font-light sm:text-[2.25rem]"
 							aria-label={t('project.title')}
 							bind:value={titleDraft}
 							autofocus
@@ -527,16 +537,19 @@
 			<Eye class="text-muted-foreground mt-0.5 size-4 shrink-0" aria-hidden="true" />
 			<p>
 				{t('access.banner', { role: t(`sharing.role.${role}` as MessageKey), help: t(`access.roleHelp.${role}` as MessageKey) })}
-				{t('access.bannerShare')}
+				{whoSentence('access.bannerShare', project)}
 			</p>
 		</Card>
 	{/if}
 
+	<UnsentText name={unsentTitle} onrestore={(text) => { titleDraft = text; editingTitle = true; }} />
+	<UnsentText name={unsentText} onrestore={(text) => { descDraft = text; descOpen = true; }} />
 	{#if cardsFailed && tab === 'tasks'}
-		<div class="text-muted-foreground mb-3 flex flex-wrap items-center gap-2 text-sm" role="status" data-testid="cards-failed">
-			<span>{t('project.cardsFailed')}</span>
-			<Button variant="outline" size="sm" onclick={() => void loadCards()}>{t('common.retry')}</Button>
-		</div>
+		<LoadFailed text={t('project.cardsFailed')} onretry={loadCards} testid="cards-failed" class="mb-3" />
+	{/if}
+
+	{#if loadFailed}
+		<LoadFailed text={t('common.loadFailed')} onretry={async () => { loadFailed = false; loadFailed = !(await attemptLoad(reload)) && !loaded; }} testid="project-failed" class="mb-3" />
 	{/if}
 
 	{#key `${tab === 'deploy' ? 'deploy' : tab === 'chat' ? 'chat' : management && tab === 'overview' ? 'overview' : graphOpen ? 'graph' : display.view}`}
@@ -544,7 +557,7 @@
 	{#if tab === 'chat'}
 			<ProjectChat {project} {thread} />
 		{:else if tab === 'deploy'}
-		{#await import('./deploy/DeployTab.svelte') then m}<m.default targets={deployTargets} projectName={project.name} targetsFailed={deployTargetsFailed} onretry={loadDeployTargets} bind:historyTarget={deployHistoryTarget} focusPlan={deployPlan?.plan} startTarget={deployPlan?.target} onmanage={() => { createDeployTarget = deployTargets?.length === 0; deployOpen = true; }} canEdit={can(role, 'editTask')} canDeploy={can(role, 'deploy')} canManage={canEditProject} />{/await}
+		{#await import('./deploy/DeployTab.svelte') then m}<m.default targets={deployTargets} projectName={project.name} targetsFailed={deployTargetsFailed} {project} onretry={loadDeployTargets} bind:historyTarget={deployHistoryTarget} focusPlan={deployPlan?.plan} startTarget={deployPlan?.target} onmanage={() => { createDeployTarget = deployTargets?.length === 0; deployOpen = true; }} canEdit={can(role, 'editTask')} canDeploy={can(role, 'deploy')} canManage={canEditProject} />{/await}
 	{:else if management && tab === 'overview'}
 		<CommandCenter projectID={project.id} />
 	{:else if graphOpen}

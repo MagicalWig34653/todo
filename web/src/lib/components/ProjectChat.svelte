@@ -1,4 +1,5 @@
 <script lang="ts">
+	import LoadFailed from '#lib/components/app/LoadFailed.svelte';
 	import { onMount, untrack } from 'svelte';
 	import { api, type ChatThreads, type Project } from '#lib/api.js';
 	import { applyRead, PROJECT_KEY, pickThread, type ThreadFilter } from '#lib/chat.js';
@@ -107,10 +108,7 @@
 		<p class="surface-well rounded-xl px-3 py-2 text-sm" role="status" data-testid="chat-offline">{t('chat.offline')}</p>
 	{/if}
 	{#if failed}
-		<div class="flex flex-col items-start gap-2 text-sm" role="alert" data-testid="chat-failed">
-			<p>{t('chat.loadFailed')}</p>
-			<Button variant="outline" size="sm" onclick={load}>{t('chat.retry')}</Button>
-		</div>
+		<LoadFailed text={t('chat.loadFailed')} onretry={load} testid="chat-failed" />
 	{:else if !data || !selected}
 		<div class="skeleton-wait flex flex-col gap-2" role="status" aria-busy="true" data-testid="chat-loading">
 			<span class="sr-only">{t('chat.loading')}</span>

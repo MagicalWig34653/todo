@@ -118,8 +118,8 @@ actor ResponsibilityResolver {
         return id
     }
 
-    /// Named on the question, else the card's person (not for the own question). Runner questions have their own rights
-    /// and never inherit.
+    /// Named on the question, else the card's person (not for the own question). Questions and reviews
+    /// of a run never inherit: they concern whoever started the run as well, until somebody is named on them (ADR 0055).
     func audience(of q: TaskQuestion, task: some ResponsibleCard) async throws -> Audience {
         if let id = q.assigneeID, try await isAssignable(id, to: .question, projectID: task.projectID) { return .only(id) }
         guard q.agentQuestionID == nil else { return .everyone }

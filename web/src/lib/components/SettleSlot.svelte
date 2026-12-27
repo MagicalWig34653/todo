@@ -50,7 +50,7 @@
 		<div class="contents" inert={keep && !!status}>{@render children()}</div>
 		{#if status}
 			<div
-				class="bg-card/90 text-success absolute inset-0 z-10 flex flex-wrap items-center justify-center gap-2 rounded-xl px-4 text-center text-sm font-semibold"
+				class="bg-popover/90 text-success absolute inset-0 z-10 flex flex-wrap items-center justify-center gap-2 rounded-xl px-4 text-center text-sm font-semibold"
 				role="status"
 				data-testid="settle-status"
 				transition:fade={{ duration: motionMs(120) }}

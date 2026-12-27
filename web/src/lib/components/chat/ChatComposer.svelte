@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { tick } from 'svelte';
+	import { tick, type Snippet } from 'svelte';
 	import type { Assignee } from '#lib/api.js';
 	import { activeTrigger, applyPick, cardToken, filterCards, filterPeople, userToken } from '#lib/chatRefs.js';
 	import { t } from '#lib/i18n/index.js';
@@ -12,12 +12,16 @@
 		label: string;
 		hint: string;
 		onsend: () => void;
+		/** Sending is not possible right now; the text stays. */
+		blocked?: boolean;
+		leading?: Snippet;
+		tone?: 'api' | 'runner';
 		/** Lazy: asked the first time `#` is typed. */
 		loadCards: () => Promise<{ id: string; title: string }[]>;
 		/** Lazy: asked the first time `@` is typed (empty for roles that may not list people). */
 		loadPeople: () => Promise<Assignee[]>;
 	}
-	let { value = $bindable(''), placeholder, label, hint, onsend, loadCards, loadPeople }: Props = $props();
+	let { value = $bindable(''), placeholder, label, hint, onsend, blocked = false, leading, tone, loadCards, loadPeople }: Props = $props();
 
 	let textarea = $state<HTMLTextAreaElement | null>(null);
 	let caret = $state(0);
@@ -95,7 +99,7 @@
 	class="relative flex flex-col gap-1"
 	onsubmit={(e) => {
 		e.preventDefault();
-		if (value.trim()) onsend();
+		if (value.trim() && !blocked) onsend();
 	}}
 >
 	{#if open}
@@ -121,6 +125,6 @@
 			{/each}
 		</ul>
 	{/if}
-	<ChatField bind:value bind:textarea {placeholder} {label} sendLabel={t('chat.send')} {onsend} maxlength={10000} {onfield} oncaret={syncCaret} fieldTestid="chat-input" sendTestid="chat-send" />
+	<ChatField bind:value bind:textarea {placeholder} {label} sendLabel={t('chat.send')} {onsend} {leading} {tone} canSend={!blocked && value.trim().length > 0} maxlength={10000} {onfield} oncaret={syncCaret} fieldTestid="chat-input" sendTestid="chat-send" />
 	<p class="text-muted-foreground px-3 text-xs">{hint}</p>
 </form>

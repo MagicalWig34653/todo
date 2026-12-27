@@ -6,6 +6,8 @@
 </script>
 
 <script lang="ts">
+	import { workspace } from '#lib/workspace.svelte.js';
+	import LoadFailed from '#lib/components/app/LoadFailed.svelte';
 	import { onDestroy, onMount, tick, type Snippet } from 'svelte';
 	import { api } from '#lib/api.js';
 	import { t, type MessageKey } from '#lib/i18n/index.js';
@@ -37,7 +39,7 @@
 	import Settings from '@lucide/svelte/icons/settings';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 
-	let { target, targetPicker, canEdit, canDeploy, canManage, onmanage, onhistory, historyOpen, focusPlan }: {
+	let { target, targetPicker, canEdit, canDeploy, canManage, onmanage, onhistory, historyOpen, focusPlan, lockedReason }: {
 		target: DeployTarget;
 		targetPicker: Snippet<[boolean]>;
 		canEdit: boolean;
@@ -47,6 +49,7 @@
 		onmanage: () => void;
 		onhistory: () => void;
 		historyOpen: boolean;
+		lockedReason: string;
 		focusPlan?: string;
 	} = $props();
 
@@ -100,6 +103,7 @@
 	let mainButton = $state<HTMLButtonElement | null>(null);
 	let sourceSettings = $state<HTMLDetailsElement | null>(null);
 
+	const project = $derived(workspace.projects.find((p) => p.id === target.projectID));
 	const writeEnabled = $derived(canDeploy && isWritable(target));
 	const healthURLs = $derived(target.healthURLs ?? (target.healthURL ? [target.healthURL] : []));
 	const comparedMinutes = $derived(Math.floor(Math.max(0, clock - comparedAt) / 60000));
@@ -815,7 +819,7 @@
 {#if approval && !inline}
 	{@render fetchOutcome()}
 	{@render approvalCard(approval)}
-{:else if historyOpen}
+{:else if historyOpen && canEdit}
 	{#if transferError}<p class="text-destructive mb-3 text-sm" role="alert">{transferError}</p>{/if}
 	<DeployPlans {target} {focusPlan} {canDeploy} {plans} status={plansStatus} busy={transferring} message={plansMessage}
 		onback={toggleHistory} onreload={() => void readPlans()} onreview={(plan) => void showApproval(plan)} onrollback={(plan) => void undo(plan, true)}
@@ -850,10 +854,7 @@
 		</Card>
 
 		{#if canEdit && plansStatus === 'failed'}
-			<div class="flex flex-wrap items-center gap-2 text-sm" role="status">
-				<p>{t('deploy.plans.loadFailed')}</p>
-				<Button size="sm" variant="outline" onclick={() => void readPlans()}>{t('deploy.plans.reload')}</Button>
-			</div>
+			<LoadFailed text={t('deploy.plans.loadFailed')} onretry={readPlans} />
 		{/if}
 		{#if pending.length}
 			<Card role="region" class="p-4" aria-labelledby="deploy-pending-title" data-testid="deploy-pending">
@@ -871,11 +872,13 @@
 						</li>
 					{/each}
 				</ul>
-				{#if !canDeploy}<p class="text-muted-foreground text-sm">{t('deploy.plans.needsDeploy')}</p>{/if}
 			</Card>
 		{/if}
 		{#if !canEdit}
-			<p class="text-muted-foreground text-sm">{t('deploy.variant.readOnly')}</p>
+			<Card class="flex flex-col items-start gap-2 px-3 py-3 sm:px-4" data-testid="deploy-locked">
+				<Button size="sm" disabled aria-describedby="deploy-locked-reason">{t('deploy.locked.button')}</Button>
+				<p id="deploy-locked-reason" class="text-sm [overflow-wrap:anywhere]">{lockedReason}</p>
+			</Card>
 		{/if}
 		{#if canEdit && loading}
 			<Card class="flex flex-wrap items-center gap-3" data-testid="deploy-compare-loading">
@@ -959,7 +962,7 @@
 			</Card>
 			{#if !approval}{@render runProgress()}{/if}
 			{#if approval && inline}{@render approvalCard(approval)}{/if}
-			<DotDisplay class="max-sm:[&_canvas]:hidden max-sm:[&_figcaption>span:first-child]:text-4xl" data-testid="deploy-screen" series={screen.series} labels={screen.labels}
+			<DotDisplay class="max-sm:[&_canvas]:hidden max-sm:[&_figcaption>span:first-child]:text-4xl" data-testid="deploy-screen" name="deploy" series={screen.series} labels={screen.labels}
 				highlight={screen.highlight} value={screen.total} empty={t('deploy.variant.none')}
 				label={t(screen.total === 1 ? 'deploy.variant.screenOne' : 'deploy.variant.screenMany')} />
 			{#if fetchDefaultOnly}<p class="text-muted-foreground text-sm" data-testid="deploy-fetch-default-only">{t('deploy.variant.prUnavailable', { branch: source?.defaultBranch ?? 'main' })}</p>{/if}

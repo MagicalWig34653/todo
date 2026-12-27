@@ -26,7 +26,7 @@
 	</p>
 
 	<div class="surface-screen mx-1.5 mt-4 rounded-2xl p-3">
-		<ul class="mb-2 flex text-(--screen-ink-2) flex-wrap gap-x-4 gap-y-1 text-[13px]" data-testid="costs-legend">
+		<ul class="mb-2 flex text-(--screen-ink-2) flex-wrap gap-x-4 gap-y-1 text-[0.8125rem]" data-testid="costs-legend">
 			{#each PART_KEYS as key (key)}
 				<li class="flex items-center gap-1.5"><span class={['size-2.5 rounded-sm', FILL[key]]} aria-hidden="true"></span>{t(`usage.part.${key}`)}</li>
 			{/each}
@@ -66,7 +66,7 @@
 	</div>
 
 	{#if shown}
-		<p class="mt-3 flex flex-wrap gap-x-3 gap-y-0.5 text-[13px]" data-testid="costs-day-readout" data-tabular>
+		<p class="mt-3 flex flex-wrap gap-x-3 gap-y-0.5 text-[0.8125rem]" data-testid="costs-day-readout" data-tabular>
 			<strong>{formatDay(shown.day)}: {formatUSD(shown.costUSD)}</strong>
 			{#each PART_KEYS as key (key)}
 				<span class="text-muted-foreground">{t(`usage.part.${key}`)} {formatUSD(shown.parts[key])}</span>
@@ -78,7 +78,7 @@
 		<summary class="text-ui-accent-ink cursor-pointer py-1 text-sm font-medium">{t('usage.days.table')}</summary>
 		<!-- svelte-ignore a11y_no_noninteractive_tabindex (keyboard users must be able to scroll a wide table) -->
 		<div class="mt-1 overflow-x-auto" tabindex="0" role="region" aria-label={t('usage.days.title')}>
-			<table class="w-full text-right text-[13px] whitespace-nowrap" data-tabular>
+			<table class="w-full text-right text-[0.8125rem] whitespace-nowrap" data-tabular>
 				<thead class="text-muted-foreground">
 					<tr class="border-b">
 						<th scope="col" class="py-1 pr-3 text-left font-medium">{t('usage.days.day')}</th>

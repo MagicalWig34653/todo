@@ -23,6 +23,5 @@ export const deAssign = {
 	'cc.review.bulk.selectOthers': 'Review „{title}“ entscheidet eine andere Person',
 	'error.invalid_assignee': 'Diese Person kann hier nicht zuständig sein.',
 	'error.not_the_reviewer': 'Diese Review entscheidet eine andere Person.',
-	'error.runner_item': 'Rückfragen und Reviews lokaler Runner lassen sich nicht weitergeben.',
 	'error.question_not_open': 'Diese Frage ist nicht mehr offen.'
 } as const;

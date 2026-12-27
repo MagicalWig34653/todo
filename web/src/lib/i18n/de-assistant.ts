@@ -7,7 +7,6 @@ export const deAssistant = {
 		'Der Server beantwortet Fragen von Personen im Karten-Chat selbst. Was er nicht selbst beantwortet, übernehmen deine Agenten, aber nur in Projekten, die sie betreuen. Nur Daten aus freigegebenen Projekten gehen dafür an Anthropic.',
 	'assistant.loading': 'Verbrauch wird geladen …',
 	'assistant.error': 'Verbrauch und Freigabe konnten nicht geladen werden. Bitte erneut laden.',
-	'assistant.retry': 'Erneut laden',
 	'assistant.state.on': 'Aktiv',
 	'assistant.state.no_key': 'Aus: Es ist kein Zugangsschlüssel für Anthropic eingerichtet. Das erledigt, wer den Server betreibt.',
 	'assistant.state.no_projects': 'Aus: noch kein Projekt freigegeben. Ohne Freigabe geht nichts an Anthropic.',
@@ -31,7 +30,7 @@ export const deAssistant = {
 	'assistant.models': 'Modelle',
 	'assistant.release.title': 'Freigabe und Limit',
 	'assistant.release.hint':
-		'Nur aus angehakten Projekten geht etwas an Anthropic: die Karte mit ihrem Chat und der Stand des Projekts (Kartentitel, letzte Notizen, offene Fragen). Nur Projekte anhaken, die deine Agenten betreuen: Was der Server nicht selbst beantwortet, bleibt sonst ohne Antwort. Kundenprojekte nicht anhaken.',
+		'Nur aus angehakten Projekten geht etwas an Anthropic: die Karte mit ihrem Chat und der Stand des Projekts (Kartentitel, letzte Notizen, offene Fragen). Bei Projekten ohne Agenten bleibt ohne Antwort, was der Server nicht selbst beantwortet.',
 	'assistant.release.current': 'Freigegeben: {projects}',
 	'assistant.release.none': 'Noch kein Projekt freigegeben.',
 	'assistant.release.owner': 'gehört {owner}',

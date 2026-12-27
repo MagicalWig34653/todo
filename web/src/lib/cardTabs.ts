@@ -23,24 +23,6 @@ export function visibleTabs(has: { tech: boolean }, current: CardTab): CardTab[]
 	return CARD_TABS.filter((tab) => tab !== 'tech' || has.tech || tab === current);
 }
 
-/** The tab a key press moves to among `tabs` (arrows wrap around, Home/End jump); null for every other key. */
-export function tabAfterKey(current: CardTab, key: string, tabs: readonly CardTab[] = CARD_TABS): CardTab | null {
-	const i = Math.max(0, tabs.indexOf(current));
-	const last = tabs.length - 1;
-	switch (key) {
-		case 'ArrowRight':
-			return tabs[i === last ? 0 : i + 1]!;
-		case 'ArrowLeft':
-			return tabs[i === 0 ? last : i - 1]!;
-		case 'Home':
-			return tabs[0]!;
-		case 'End':
-			return tabs[last]!;
-		default:
-			return null;
-	}
-}
-
 export interface Report {
 	/** Progress notes, oldest first. */
 	notes: ProgressNote[];

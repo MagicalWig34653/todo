@@ -10,6 +10,7 @@
 	import { Button } from '#lib/components/ui/button/index.js';
 	import MessageCircleQuestion from '@lucide/svelte/icons/message-circle-question-mark';
 	import ClipboardCheck from '@lucide/svelte/icons/clipboard-check';
+	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
 	import ProjectMark from './ProjectMark.svelte';
 
 	/** Entry of the block, or of a project section (there the project is already named by the row around it). */
@@ -29,10 +30,10 @@
 			<li class="flex flex-col gap-2 px-3 py-2.5 @lg:flex-row @lg:items-center @lg:gap-3" data-testid="now-waiting-item" data-kind={w.kind}>
 				<div class="flex min-w-0 flex-1 gap-2.5">
 					<span class="bg-signal text-signal-ink mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full">
-						{#if w.kind === 'review'}<ClipboardCheck class="size-4" aria-hidden="true" />{:else}<MessageCircleQuestion class="size-4" aria-hidden="true" />{/if}
+						{#if w.kind === 'review'}<ClipboardCheck class="size-4" aria-hidden="true" />{:else if w.alarm}<TriangleAlert class="size-4" aria-hidden="true" />{:else}<MessageCircleQuestion class="size-4" aria-hidden="true" />{/if}
 					</span>
 					<div class="min-w-0 flex-1">
-						<p class="text-warning text-xs font-semibold">{w.kind === 'review' ? t('now.review') : t('now.question')}</p>
+						<p class={['text-xs font-semibold', w.alarm ? 'text-destructive' : 'text-warning']}>{w.kind === 'review' ? t('now.review') : w.alarm ? t('question.alarm') : t('now.question')}</p>
 						<p class="line-clamp-2 text-sm [overflow-wrap:anywhere]" data-testid="now-waiting-text">{previewText(w.text)}</p>
 						<p class="text-muted-foreground mt-0.5 flex flex-wrap items-center gap-x-2 text-xs">
 							{#if w.projectName}<span class="inline-flex max-w-full min-w-0 items-center gap-1"><ProjectMark id={w.projectID} /><span class="truncate">{w.projectName}</span></span>{/if}
@@ -52,5 +53,5 @@
 	</Button>
 {/if}
 {#if missing > 0}
-	<p class="text-muted-foreground mt-1 text-[13px]" data-testid="now-waiting-more">{missing === 1 ? t('now.waiting.moreOne') : t('now.waiting.more', { count: missing })}</p>
+	<p class="text-muted-foreground mt-1 text-[0.8125rem]" data-testid="now-waiting-more">{missing === 1 ? t('now.waiting.moreOne') : t('now.waiting.more', { count: missing })}</p>
 {/if}

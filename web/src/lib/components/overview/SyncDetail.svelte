@@ -1,6 +1,11 @@
 <script lang="ts">
+	import { LockNote } from '#lib/components/ui/lock-note/index.js';
+	import { needSentence } from '#lib/lockSentences.js';
+	import { workspace } from '#lib/workspace.svelte.js';
+	import LoadingPlaceholder from '#lib/components/LoadingPlaceholder.svelte';
 	import { api, type ProjectSync, type Role } from '#lib/api.js';
 	import { t } from '#lib/i18n/index.js';
+	import { instant } from '#lib/instant.svelte.js';
 	import { attempt, notice } from '#lib/notice.svelte.js';
 	import { formatWhen } from '#lib/planning.js';
 	import { canEditSync, parseStaleAfter } from '#lib/syncState.js';
@@ -53,6 +58,7 @@
 	});
 
 	const editable = $derived(canEditSync(role));
+	const project = $derived(workspace.projects.find((p) => p.id === projectID));
 
 	async function save(e: Event) {
 		e.preventDefault();
@@ -70,14 +76,15 @@
 			})
 		) {
 			saved = true;
-			await onchanged?.();
+			if (onchanged) instant.refresh([onchanged]);
 		}
 	}
 </script>
 
 <div class="bg-muted/30 flex flex-col gap-3 rounded-xl border p-3 text-sm" data-testid="sync-detail">
+	{#if !editable && project}<LockNote testid="sync-lock" sentence={needSentence(role ? { ...project, role } : project, 'edit')} />{/if}
 	{#if !sync}
-		<p class="text-muted-foreground text-xs">{notice.text ? '' : t('sync.loading')}</p>
+		{#if !notice.text}<LoadingPlaceholder label={t('sync.loading')} testid="sync-loading" blocks={['col-span-2 h-10']} />{/if}
 	{:else}
 		<div class="flex flex-wrap items-center gap-2">
 			<SyncChip sync={sync} />
