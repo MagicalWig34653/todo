@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { tick, untrack } from 'svelte';
 	import { t } from '#lib/i18n/index.js';
-	import { barOf, chartStart, DAY_PX, dayDiff, extraMilestones, isLate, progressOf, restOf, shortDay, stateOf, ticks, type Bar, type Group, type Grouping, type TimelineMilestone, type TimelineRow, type Zoom } from '#lib/timeline.js';
+	import { barOf, chartStart, DAY_PX, dayDiff, extraMilestones, isLate, shareOf, restOf, shortDay, stateOf, ticks, type Bar, type Group, type Grouping, type TimelineMilestone, type TimelineRow, type Zoom } from '#lib/timeline.js';
 	import { rowText, shortConflictText, statusText } from './text.js';
 	import { barTone, shareTone } from './bars.js';
 	import { Button } from '#lib/components/ui/button/index.js';
@@ -199,7 +199,7 @@
 								{@const bar = line.bar}
 								{@const late = isLate(line.row)}
 								{@const state = stateOf(line.row)}
-								{@const share = state === 'done' || bar.kind === 'point' ? null : progressOf(line.row)}
+								{@const share = bar.kind === 'point' ? null : shareOf(line.row)}
 								<!-- The name in the left column is the control for keyboard and screen reader; the bar is the same target for the pointer. -->
 								<Button
 									variant="ghost"

@@ -166,6 +166,8 @@ export function restOf(row: TimelineRow, from: string, days: number, today: stri
 
 /** Percent to draw, or null when nothing is known (then no share is drawn). */
 export const progressOf = (row: TimelineRow): number | null => (row.progress.source === 'none' ? null : row.progress.percent);
+/** Only work under way is filled by its share; progress reported on a planned card is not work done. */
+export const shareOf = (row: TimelineRow): number | null => (stateOf(row) === 'running' ? progressOf(row) : null);
 /** A finished card is not late any more: its bar shows what happened. */
 export const isLate = (row: TimelineRow): boolean => row.status !== 'done' && row.conflicts.some((c) => c.lateDays !== undefined);
 

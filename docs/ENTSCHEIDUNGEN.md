@@ -290,6 +290,10 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
 - Meilensteine bleiben die angelegten (z. B. je Version). Aus Builds oder Versionsnamen werden keine erzeugt: Todolino speichert keine Versionen mit Termin.
 - Heute-Linie bleibt rot statt orange wie im Entwurf. Grund: „Orange nur auf der Sprechtaste“.
 - Die vorhandene Ansicht ist umgebaut (Diagramm und Handy-Liste), keine zweite; dieselben Felder `workStart`/`workEnd` liefert MCP `get_timeline`.
+- Nach der Abnahme (27.12.2026):
+  - Am Handy stehen die Meilensteine als Raute an ihrem Tag auf der Zeitachse, mit Wochenlinien hinter den Balken (wie in der Vorlage).
+  - Gefüllt wird nur laufende Arbeit. Gemeldeter Fortschritt auf einer nie begonnenen Karte bleibt ein Umriss; der Prozentwert steht als Text dabei. Grund: Füllung heißt „daran wurde gearbeitet“.
+  - Ab 11 sichtbaren Zeilen steht die Legende über der Ansicht statt darunter. Grund: sonst ist sie bei vollen Projekten nicht zu sehen.
 
 ## UX-Umbau Schritt 8: Zeitleiste lesen (25.12.2026, Karte 3FA84340)
 

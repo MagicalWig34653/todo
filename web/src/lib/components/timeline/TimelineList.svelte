@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { t } from '#lib/i18n/index.js';
-	import { barOf, dayDiff, extraMilestones, isLate, progressOf, restOf, shortDay, stateOf, addDays, type Group, type Grouping, type TimelineMilestone, type Zoom } from '#lib/timeline.js';
+	import { barOf, dayDiff, extraMilestones, isLate, shareOf, restOf, shortDay, stateOf, addDays, type Group, type Grouping, type TimelineMilestone, type Zoom } from '#lib/timeline.js';
 	import { conflictText, rowText, statusText } from './text.js';
 	import { barTone, shareTone } from './bars.js';
 	import { Button } from '#lib/components/ui/button/index.js';
@@ -54,6 +54,13 @@
 	}
 </script>
 
+<!-- Week lines at the dates of the axis, behind the bars and the milestones. -->
+{#snippet gridLines()}
+	{#each labels.slice(1) as label (label.offset)}
+		{#if label.offset < days}<span class="border-border absolute -inset-y-1 border-l" style:left={pct(label.offset)} data-testid="timeline-week-line" aria-hidden="true"></span>{/if}
+	{/each}
+{/snippet}
+
 <div data-testid="timeline-list" role="group" aria-label={t('area.timeline')} ontouchstart={touchstart} ontouchend={touchend} data-zoom={zoom}>
 	<!-- The axis stays at the top while the list scrolls under it. -->
 	<div class="bg-background sticky top-0 z-10 border-b pt-1 pb-1" data-testid="timeline-axis">
@@ -75,7 +82,6 @@
 					onclick={() => (collapsed[group.id] = !collapsed[group.id])}
 				>
 					{#if collapsed[group.id]}<ChevronRight aria-hidden="true" />{:else}<ChevronDown aria-hidden="true" />{/if}
-					{#if group.due}<i class="bg-foreground size-2.5 shrink-0 rotate-45" aria-hidden="true"></i>{/if}
 					<span class="min-w-0 [overflow-wrap:anywhere]">{group.due ? `${group.title} · ${shortDay(group.due)}` : group.title}</span>
 				</Button>
 			</h3>
@@ -88,13 +94,24 @@
 						</p>
 					{/each}
 				{/if}
+				{@const marks = group.marks.map((mark) => ({ ...mark, offset: dayDiff(from, mark.day) })).filter((mark) => mark.offset >= 0 && mark.offset < days)}
+				{#if marks.length}
+					<!-- The milestones on the shared axis, each at its day; the heading or the line above names them. -->
+					<div class="relative mx-3 h-4" aria-hidden="true">
+						{@render gridLines()}
+						{#each marks as mark (mark.id)}
+							<i class="bg-foreground absolute top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rotate-45" style:left={pct(mark.offset + 0.5)} data-testid="timeline-milestone"></i>
+						{/each}
+						{#if todayOffset >= 0 && todayOffset < days}<span class="bg-destructive absolute -inset-y-1 w-0.5" style:left={pct(todayOffset + 0.5)}></span>{/if}
+					</div>
+				{/if}
 				<ul>
 					{#each group.rows as row (row.taskID)}
 						{@const bar = barOf(row, from, days, today)}
 							{@const rest = restOf(row, from, days, today)}
 							{@const state = stateOf(row)}
 							{@const status = statusText(row, today)}
-							{@const share = state === 'done' || bar?.kind === 'point' ? null : progressOf(row)}
+							{@const share = bar?.kind === 'point' ? null : shareOf(row)}
 						{@const late = isLate(row)}
 						{@const note = conflictText(row)}
 						{@const extra = extraMilestones(by, row, milestones)}
@@ -113,6 +130,7 @@
 									<span class="flex flex-wrap gap-1">{#each extra as title (title)}<Badge variant="outline" class="whitespace-normal">◆ {title}</Badge>{/each}</span>
 								{/if}
 									<span class="relative block h-4 w-full">
+										{@render gridLines()}
 										{#if rest}
 											<span
 												class={['border-muted-foreground absolute inset-y-0 border-[1.5px]', !rest.cutStart && 'rounded-r-md border-l-0']}
