@@ -142,13 +142,13 @@ test('the account pipeline, its live transitions, capacity handoff, states and a
 	await report(snapshot);
 	await owner.reload();
 	const jobs = pipeline.getByTestId('machine-jobs');
-	await expectStageCard('ready', 'Bereit', titles.move);
+	await expectStageCard('ready', 'Wartet auf Platz', titles.move);
 	await expect(jobs).toContainText(titles.running);
 	await expect(stage('work')).toContainText(/Stau/);
 	const workHeader = stage('work').getByRole('button', { name: 'In Arbeit', exact: true });
 	await expect(workHeader).toContainText('2 von 4 Plätzen belegt');
 	await expect(pipeline.getByTestId('figure-working')).toHaveAttribute('data-count', '2');
-	await expectStageCard('waiting', 'Wartet', titles.waiting);
+	await expectStageCard('waiting', 'Wartet auf Antwort', titles.waiting);
 	await expectStageCard('test', 'Test', titles.testing);
 	await expectStageCard('review', 'Abnahme', titles.review);
 	await expect(stage('review')).toContainText('Wartet auf dich');
@@ -200,13 +200,13 @@ test('the account pipeline, its live transitions, capacity handoff, states and a
 	await expect(owner).toHaveURL(/\/machines$/);
 
 	const ready = stage('ready');
-	await ready.getByRole('button', { name: 'Bereit' }).click();
+	await ready.getByRole('button', { name: 'Wartet auf Platz' }).click();
 	await expect(owner.getByRole('dialog')).toBeVisible();
 	await shot(owner, 'pipeline-bereit-aktion');
 	await owner.keyboard.press('Escape');
 	await expect(owner.getByRole('dialog')).toHaveCount(0);
-	await expect(ready.getByRole('button', { name: 'Bereit' })).toBeFocused();
-	await ready.getByRole('button', { name: 'Bereit' }).click();
+	await expect(ready.getByRole('button', { name: 'Wartet auf Platz' })).toBeFocused();
+	await ready.getByRole('button', { name: 'Wartet auf Platz' }).click();
 	await owner.getByRole('dialog').getByTestId('queue-tile').filter({ hasText: titles.queue }).getByRole('button', { name: /Sofort starten/ }).click();
 	await expect(owner.getByRole('dialog').getByTestId('queue-done')).toBeVisible();
 	expect((await api<{ snapshot: { queue: { id: string; wish?: string }[] } }>(owner, 'get', '/v1/seats'))

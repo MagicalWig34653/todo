@@ -80,7 +80,7 @@ enum Trash {
                     // Restored since the list was read?
                     guard let task = try await TodoTask.query(on: db).withDeleted().filter(\.$id == taskID)
                         .filter(\.$deletedAt <= now.addingTimeInterval(-retention)).first() else { return false }
-                    try await removeAgentHistory(of: taskID, on: db)
+                    try await AgentHistory.remove(AgentJob.query(on: db).filter(\.$taskID == taskID).all(), on: db)
                     for attachment in try await Attachment.query(on: db).filter(\.$taskID == taskID).all() {
                         try await attachments.store(for: attachment).delete(key: attachment.objectKey, db: db)
                         try await attachment.delete(on: db)
@@ -93,29 +93,5 @@ enum Trash {
         }
         if let firstError { throw firstError }
         return purged
-    }
-
-    /// Agent rows do not cascade from the card (`onDelete: .restrict`), so they go first, leaves before parents.
-    private static func removeAgentHistory(of taskID: UUID, on db: any Database) async throws {
-        let jobs = try await AgentJob.query(on: db).filter(\.$taskID == taskID).all()
-        let jobIDs = try jobs.map { try $0.requireID() }
-        guard !jobIDs.isEmpty else { return }
-        let runIDs = try await AgentRun.query(on: db).filter(\.$jobID ~~ jobIDs).all().map { try $0.requireID() }
-        let questionIDs = try await AgentQuestion.query(on: db).filter(\.$jobID ~~ jobIDs).all().map { try $0.requireID() }
-        if !questionIDs.isEmpty {
-            try await AgentAnswer.query(on: db).filter(\.$questionID ~~ questionIDs).delete()
-            try await AgentQuestion.query(on: db).filter(\.$id ~~ questionIDs).delete()
-        }
-        try await AgentEvent.query(on: db).filter(\.$jobID ~~ jobIDs).delete()
-        if !runIDs.isEmpty {
-            try await AgentCheckpoint.query(on: db).filter(\.$runID ~~ runIDs).delete()
-            try await AgentRun.query(on: db).filter(\.$id ~~ runIDs).delete()
-        }
-        // Jobs may point to an earlier job of the same card.
-        for job in jobs where job.previousJobID != nil {
-            job.previousJobID = nil
-            try await job.save(on: db)
-        }
-        try await AgentJob.query(on: db).filter(\.$id ~~ jobIDs).delete()
     }
 }

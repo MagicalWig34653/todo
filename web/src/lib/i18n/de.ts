@@ -91,6 +91,7 @@ export const de = {
 	'projects.moveTo': 'Verschieben nach',
 	'projects.root': 'Oberste Ebene',
 	'projects.deleteConfirm': 'Projekt „{name}“ mit allen Unterprojekten und Aufgaben löschen?',
+	'projects.deleteAgentWork': 'Noch nicht gelöscht: In diesem Projekt oder einem Unterprojekt ist noch ein Auftrag für einen Rechner offen. Brich ihn unter Einstellungen › Agenten-Zugriff › Agenten & Runner bei „Aufträge“ ab, dann kannst du das Projekt löschen.',
 	'projects.collapse': 'Zuklappen',
 	'projects.expand': 'Aufklappen',
 
@@ -982,7 +983,7 @@ export const de = {
 	'lage.agoNow': 'Stand gerade eben',
 	'lage.stale': 'veraltet',
 	'lage.none': 'Noch keine Meldung von deinem Rechner.',
-	'lage.setup': 'Dafür koppelst du unter Agenten deinen Rechner.',
+	'lage.setup': 'Rechner unter Agenten koppeln.',
 	'lage.setupName': 'Gib dem Gerät beim Koppeln den Namen „Wächter“, damit seine Meldungen hier erscheinen.',
 	'lage.setupLink': 'Zu den Agenten',
 	'lage.error': 'Die Meldung deines Rechners konnte nicht geladen werden. Der nächste Versuch startet in einer Minute.',

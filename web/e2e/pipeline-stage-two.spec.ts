@@ -94,7 +94,7 @@ test('a real task travels the whole pipeline: gate, way back, package and what r
 			}
 		}).toPass({ timeout: 30_000 });
 	}
-	await sheet('ready', 'Bereit', () => expect(dialog).toContainText(card, { timeout: 2_000 }));
+	await sheet('ready', 'Wartet auf Platz', () => expect(dialog).toContainText(card, { timeout: 2_000 }));
 	// Reported but empty is "Leer", not "Noch keine Meldung".
 	for (const id of ['merge', 'release', 'use']) {
 		await expect(stage(id)).toContainText('Leer');
@@ -139,7 +139,7 @@ test('a real task travels the whole pipeline: gate, way back, package and what r
 	const back = pipeline.getByTestId('pipeline-rework');
 	await expect(back).toContainText('1 Karte in Nacharbeit', { timeout: 15_000 });
 	await expect(back).toContainText(rework.reason);
-	await sheet('ready', 'Bereit', () => expect(dialog).toContainText('Runde 1', { timeout: 2_000 }));
+	await sheet('ready', 'Wartet auf Platz', () => expect(dialog).toContainText('Runde 1', { timeout: 2_000 }));
 	await owner.setViewportSize({ width: 390, height: 844 });
 	await expect(back).toBeVisible();
 	await owner.setViewportSize({ width: 1280, height: 1100 });

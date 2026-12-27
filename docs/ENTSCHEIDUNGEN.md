@@ -1856,6 +1856,11 @@ Die Fortschrittsstriche standen unten in „Details“ und am Handy hinter „We
 - **Wer nur lesen darf, sieht im Projektkopf keine Zahl wartender Fragen.** Grund: Abnahme f-c71c2de7, das Board zeigt diese Frage nur, wenn man antworten darf.
 - **Ein Board ohne eine einzige Aufgabe zeigt „Erste Aufgabe anlegen“** in der ersten Spalte. Grund: die Eingabezeile erscheint sonst erst beim Überfahren und fehlt am Handy.
 
+## Projekt löschen räumt die Rechner-Vorgeschichte mit ab (26.12.2026, Karte E4213909, f-4de87dd3)
+
+- Entscheidung: Projektlöschen entfernt Aufträge samt Läufen und die Runner-Bindungen des ganzen Teilbaums. Ist ein Auftrag offen (wartet, übernommen, läuft, wartet auf Antwort), wird nichts gelöscht und die Oberfläche nennt den Weg zum Abbrechen (409 `project_has_open_agent_job`). Dieselbe Regel für „offen“ wie beim Papierkorb ([ADR 0054](adr/0054-papierkorb-fuer-karten.md)); ein abgebrochener, vom Rechner noch nicht bestätigter Lauf sperrt nicht, sonst bliebe ein Projekt an einem ausgeschalteten Rechner für immer hängen.
+- Grund: Die Fremdschlüssel (`onDelete: .restrict`) endeten in „Etwas ist schiefgelaufen“. Wurde eine Karte verschoben, gehört ihr Auftrag auch zum alten Projekt: Diese Vorgeschichte geht mit, die Karte bleibt.
+
 ## Rechner-Ansicht statt Pipeline-Übersicht (26.12.2026, Karte 4DB2D02B)
 
 - **Entscheidung (Lino 25.12., L-401f):** Die Seite „Rechner“ ersetzt die Flow-Ansicht ganz; `/pipeline` leitet weiter, die Pipeline je Karte bleibt. Inventar: `docs/MACHINES.md`.
@@ -1869,6 +1874,13 @@ Die Fortschrittsstriche standen unten in „Details“ und am Handy hinter „We
 - **Unbekannter Arbeitszustand wird nicht mehr als „Belegt“ ausgeschrieben.** Grund: die Zeile sagte nichts und steht nicht in der Vorlage.
 - **Kein TestFlight-Build.** Grund: die Apple-App hat keine Pipeline-Übersicht (nur die Pipeline je Karte, unverändert); die neuen Felder der Plätze-Meldung überliest sie.
 - **Eine reine Melde-Verbindung bekommt nichts zurück als `{written, removed}`**, Meldungen eines Kontos laufen nacheinander (Obergrenze 20 Rechner).
+- **27.12.: Stationen „Wartet auf Platz“ und „Wartet auf Antwort“** statt „Bereit“ und „Wartet“ (Abnahme). Grund: „warten“ oben und „Wartet 0“ unten widersprachen sich scheinbar; ein Ding, ein Wort.
+- **27.12.: Flussbild bei sehr großer Schrift als Liste ohne Linien.** Grund: zwei Spalten schneiden Namen ab; die Zeilen in jedem Feld sagen dasselbe wie die Linien.
+
+## Leere Kacheln der Startseite ohne grauen Kasten (26.12.2026, Karte 20955E30)
+
+- **Entscheidung (Lino 26.12. 20:07, „Ohne Kasten“):** Die leeren Kacheln „Für dich“ und „Ablauf“ zeigen nur den Satz, linksbündig. Der Hinweis in „Auslastung“ heißt „Rechner unter Agenten koppeln.“; beide Zeilen darüber bleiben (Entscheidung 25.12.).
+- **Umsetzung:** `empty-state` bekommt `plain`; ohne die Angabe sieht er aus wie bisher. Grund: Die übrigen leeren Kacheln und Seiten behalten den Kasten, und Seiten nutzen nur Bausteine aus dem Katalog.
 
 ## Browser-Tests auf `main` wieder grün (26.12.2026, Karte 7A066404)
 

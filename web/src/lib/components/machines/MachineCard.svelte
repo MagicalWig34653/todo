@@ -35,14 +35,14 @@
 		Object.fromEntries(Array.from({ length: Math.max(1, Math.round((percent / 100) * COUNT)) }, (_, i) => [i, 'alert' as const]));
 </script>
 
-<li class="surface-module min-w-0 rounded-[18px] p-3.5" data-testid="machine-card" data-machine={machine.key} data-status={status}>
+<li class="surface-module @container min-w-0 rounded-[18px] p-3.5" data-testid="machine-card" data-machine={machine.key} data-status={status}>
 	<h4 class="text-base font-semibold [overflow-wrap:anywhere]">{machine.name}</h4>
 	<p class={['mb-2 text-[0.8125rem] [overflow-wrap:anywhere]', status === 'diskLow' ? 'text-destructive font-semibold' : 'text-muted-foreground']} data-testid="machine-status">{statusText}</p>
 	<dl class="grid gap-1">
 		{#each rows as row (row.label)}
-			<div class="grid min-h-6 grid-cols-[4.75rem_minmax(0,1fr)_minmax(4.25rem,auto)] items-center gap-2 text-[0.8125rem]">
+			<div class="grid min-h-6 grid-cols-[4.75rem_minmax(0,1fr)_minmax(4.25rem,auto)] items-center gap-2 text-[0.8125rem] @max-[14rem]:grid-cols-[minmax(0,1fr)_auto]">
 				<dt>{row.label}</dt>
-				<dd class="min-w-0">
+				<dd class="min-w-0 @max-[14rem]:order-last @max-[14rem]:col-span-2">
 					<Ticks percent={row.percent ?? 0} count={COUNT} marks={row.alert ? alerts(row.percent ?? 0) : {}} class="surface-well overflow-hidden rounded-[5px] px-1 py-0.5"
 						aria-label={`${machine.name}: ${row.label}`} aria-valuetext={row.text ?? t('machines.unknown')} />
 				</dd>
