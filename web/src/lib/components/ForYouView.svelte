@@ -338,7 +338,7 @@
 		</div>
 	{:else}
 		{#if quiet}<EmptyState title={t('forYou.empty')} icon={Sparkles}><p>{t('forYou.emptyHint')}</p></EmptyState>{/if}
-		<div class={['flex flex-col gap-3', !stackShows && !extraShows && !listed && 'hidden']} data-testid="needs-you">
+		<div class={['flex flex-col gap-3', stackShows === false && !extraShows && !listed && 'hidden']} data-testid="needs-you">
 			<h3 class="label-mono">{t('forYou.needsYou')}</h3>
 			<DecisionStack {extras} extra={extraCard} onchanged={changed} oncount={(_, shows) => (stackShows = shows)} showEmpty={false} />
 			<!-- Not decisions: blocked and due work, and cards handed to this person. -->
