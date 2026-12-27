@@ -42,13 +42,17 @@ export async function bringUp(page: Page, match: Match): Promise<Locator> {
 export async function stackTexts(page: Page): Promise<string[]> {
 	await expect(page.getByTestId('decision-stack').or(page.getByTestId('for-you').getByText('Alles ruhig')).or(page.getByTestId('post-card')).first()).toBeVisible();
 	await expect(page.getByTestId('stack-loading')).toHaveCount(0);
-	if ((await top(page).count()) === 0) return [];
-	const count = await size(page);
-	const texts: string[] = [];
-	for (let i = 0; i < count; i++) {
-		texts.push((await top(page).innerText()).replace(/\s+/g, ' '));
-		await postpone(page, count);
-	}
+	// The page may still show its cached list for a moment; an entry that leaves while being read means: read again.
+	let texts: string[] = [];
+	await expect(async () => {
+		texts = [];
+		if ((await top(page).count()) === 0) return;
+		const count = await size(page);
+		for (let i = 0; i < count; i++) {
+			texts.push((await top(page).innerText({ timeout: 2000 })).replace(/\s+/g, ' '));
+			await postpone(page, count);
+		}
+	}).toPass({ timeout: 30_000 });
 	return texts;
 }
 

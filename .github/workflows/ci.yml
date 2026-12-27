@@ -490,7 +490,7 @@ jobs:
           node-version: 22
       - name: Tools (Chromium)
         run: |
-          apt-get update -qq && apt-get install -y -qq curl lsof python3
+          apt-get update -qq && apt-get install -y -qq curl lsof python3 sqlite3
           cd web && npm ci --no-audit --no-fund && npx playwright install --with-deps chromium
       - name: Run the specs
         env:

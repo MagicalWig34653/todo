@@ -41,7 +41,7 @@ async function stillPending(...cards: Card[]) {
 	// Deliberate negative observation window for a forbidden decision request, not a readiness wait.
 	await page.waitForTimeout(700);
 	// A stack decision waits 8 s before it is sent: the toast would already announce it.
-	await expect(stackToast(page).filter({ hasText: 'wird gleich gesendet' })).toHaveCount(0);
+	await expect(stackToast(page).filter({ hasText: 'wird gesendet' })).toHaveCount(0);
 	expect(decisions, 'decision requests').toEqual([]);
 	for (const card of cards) expect((await server(card)).state, card.title).toBe('pending');
 }

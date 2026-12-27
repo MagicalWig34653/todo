@@ -270,7 +270,7 @@ export const de = {
 	'stack.field.changes': 'Was soll geändert werden?',
 	'stack.field.planChanges': 'Was soll am Plan geändert werden?',
 	'stack.field.comment': 'Antwort an die Karte',
-	'stack.held': '„{action}“ wird gleich gesendet',
+	'stack.held': '„{action}“ wird gesendet',
 	'stack.postponed': 'Hinten angestellt',
 	'stack.undone': 'Zurückgenommen',
 	'stack.commented': 'An die Karte geschrieben',

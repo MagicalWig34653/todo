@@ -126,7 +126,7 @@ test('newest on top; "Später" and "Rückgängig" stay in the view and tell the 
 
 test('a swipe decides only after a moment; "Rückgängig" keeps it from the agent', async () => {
 	await drag(200, 10);
-	await expect(stackToast(page)).toContainText('„Ja“ wird gleich gesendet');
+	await expect(stackToast(page)).toContainText('„Ja“ wird gesendet');
 	await expect(title()).toContainText('passt jetzt auf ein Handy');
 	// One "Rückgängig" only: the key of the card. The toast says what happens and covers none of the keys.
 	await expect(page.getByRole('button', { name: 'Rückgängig' })).toHaveCount(1);
