@@ -175,6 +175,7 @@
 - Der Einmalcode steht nicht im Befehl; das Gerät fragt ihn unsichtbar ab (als Argument weiter möglich, für unbeaufsichtigtes Einrichten). Grund: nichts Geheimes in Befehlszeile und Verlauf.
 - Ohne bestätigte Verbindung endet laufende Arbeit nach 5 Minuten; Anhalten zeigt „angefordert“, „bestätigt“, „nicht erreichbar“. Grund: Ein Stopp, den das Gerät nicht hört, darf nicht wie ausgeführt aussehen.
 - Der Einbinde-Dialog sagt, wer bestimmt, welcher Code läuft. Die vom Server unabhängige Prüfung des Installationspakets ist Bedingung vor dem ersten Gerät einer fremden Person (offen).
+- Geräte-Abfragen (Auftrag holen, Lebenszeichen, Ergebnis) und Entfernen wiederholen die Transaktion bei MariaDB-Fehler 1020. Gemessen (27.12., 2 Replikate, 8 Geräte): vorher bekamen 7 von 8 gleichzeitigen Abfragen einen 500, nachher „nichts zu tun“; nie zwei Zuschläge.
 - Kein eigenes Anfragelimit für das Koppeln ergänzt. Grund: 80-Bit-Code, 10 Minuten gültig, einmal nutzbar.
 
 ## Bestätigte Nutzervorgaben

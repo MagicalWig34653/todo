@@ -182,24 +182,8 @@ struct ActionRequestService: Sendable {
 
     func get(_ id: UUID) async throws -> ActionRequest { try await owned(id) }
 
-    /// MariaDB (snapshot isolation) gives up a whole transaction when another one wrote in between and asks for it again
-    /// (error 1020 "Record has changed since last read", 1213 "Deadlock found"). Card DCF70AB8.
-    private static func isConflict(_ error: any Error) -> Bool {
-        let text = String(reflecting: error)
-        return text.contains("Record has changed since last read") || text.contains("Deadlock found")
-    }
-
-    /// Runs `work` (one whole transaction) again after such a conflict; nothing of the failed attempt is committed.
-    private static func restarting<T>(_ work: () async throws -> T) async throws -> T {
-        for attempt in 1...4 {
-            do { return try await work() }
-            catch where isConflict(error) { try await Task.sleep(for: .milliseconds(50 * attempt)) }
-        }
-        return try await work()
-    }
-
     func reject(_ id: UUID, agent: AgentCheck? = nil) async throws -> ActionRequest {
-        try await Self.restarting { try await rejectOnce(id, agent: agent) }
+        try await restartingOnConflict { try await rejectOnce(id, agent: agent) }
     }
 
     private func rejectOnce(_ id: UUID, agent: AgentCheck?) async throws -> ActionRequest {
@@ -240,7 +224,7 @@ struct ActionRequestService: Sendable {
 
     /// Confirm and run. A second confirmation returns the stored outcome without running anything again.
     func confirm(_ id: UUID, drop: [UUID] = [], agent: AgentCheck? = nil) async throws -> ActionRequest {
-        try await Self.restarting { try await confirmOnce(id, drop: drop, agent: agent) }
+        try await restartingOnConflict { try await confirmOnce(id, drop: drop, agent: agent) }
     }
 
     private func confirmOnce(_ id: UUID, drop: [UUID], agent: AgentCheck?) async throws -> ActionRequest {
@@ -280,7 +264,7 @@ struct ActionRequestService: Sendable {
                     r.state = "executed"; r.result = ActionResult(ok: true, code: code)
                 } catch let e as Failed { throw e }
                 // A conflict is no outcome of the action: roll back and run again instead of recording "failed" for good.
-                catch where !Self.isConflict(error) { throw Failed(code: Self.code(error)) }
+                catch where !isTransactionConflict(error) { throw Failed(code: Self.code(error)) }
                 r.decidedAt = Date(); r.executedAt = Date()
                 try await r.save(on: tx)
                 try await record?(tx)

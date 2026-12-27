@@ -359,7 +359,7 @@ struct ComputeService: Sendable {
     /// the access at once in every case. Called again on a removed or revoked device, the entry disappears.
     func remove(_ id: UUID, running: String) async throws -> DeviceListResponse {
         guard ["finish", "now", "revoke"].contains(running) else { throw Abort(.badRequest, reason: "invalid_arguments") }
-        try await db.transaction { tx in
+        try await restartingOnConflict { try await db.transaction { tx in
             try await lockRow(table: ComputeDevice.schema, id: id, on: tx)
             let device = try await device(id, on: tx)
             let gone = device.removedAt != nil || device.revokedAt != nil
@@ -378,7 +378,7 @@ struct ComputeService: Sendable {
                 device.removal = running
             }
             try await device.save(on: tx)
-        }
+        } }
         return try await list()
     }
 

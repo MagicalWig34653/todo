@@ -26,3 +26,19 @@ func lockSubtaskRows(of parentID: UUID, on db: any Database) async throws {
         WHERE w.parent_task_id = \(bind: parentID) ORDER BY t.id FOR UPDATE
         """).all()
 }
+
+/// MariaDB (snapshot isolation) gives up a whole transaction when another one wrote in between and asks for it again
+/// (error 1020 "Record has changed since last read", 1213 "Deadlock found"). Card DCF70AB8.
+func isTransactionConflict(_ error: any Error) -> Bool {
+    let text = String(reflecting: error)
+    return text.contains("Record has changed since last read") || text.contains("Deadlock found")
+}
+
+/// Runs `work` (one whole transaction) again after such a conflict; nothing of the failed attempt is committed.
+func restartingOnConflict<T: Sendable>(isolation: isolated (any Actor)? = #isolation, _ work: () async throws -> T) async throws -> T {
+    for attempt in 1...4 {
+        do { return try await work() }
+        catch where isTransactionConflict(error) { try await Task.sleep(for: .milliseconds(50 * attempt)) }
+    }
+    return try await work()
+}

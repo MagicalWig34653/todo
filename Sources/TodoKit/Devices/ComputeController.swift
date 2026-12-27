@@ -127,7 +127,7 @@ struct ComputeController: RouteCollection {
         decoded.recipes = decoded.recipes.filter(ComputeRecipes.all.contains)
         let report = decoded
         let stored = String(decoding: try JSONEncoder().encode(report), as: UTF8.self)
-        return try await req.db.transaction { db in
+        return try await restartingOnConflict { try await req.db.transaction { db in
             try await lockRow(table: ComputeDevice.schema, id: caller.id!, on: db)
             guard let device = try await ComputeDevice.find(caller.id!, on: db), device.revokedAt == nil, device.removedAt == nil else {
                 throw Abort(.unauthorized)
@@ -159,7 +159,7 @@ struct ComputeController: RouteCollection {
             }
             try await device.save(on: db)
             return answer
-        }
+        } }
     }
 
     /// Whether the project choice still allows this job on this device.
@@ -173,7 +173,7 @@ struct ComputeController: RouteCollection {
     @Sendable func claim(_ req: Request) async throws -> Response {
         let caller = try await node(req)
         let recipes = Set(try req.content.decode(DeviceClaimRequest.self).recipes)
-        let offer: DeviceJobOffer? = try await req.db.transaction { db in
+        let offer: DeviceJobOffer? = try await restartingOnConflict { try await req.db.transaction { db in
             try await lockRow(table: ComputeDevice.schema, id: caller.id!, on: db)
             guard let device = try await ComputeDevice.find(caller.id!, on: db), device.revokedAt == nil, device.removedAt == nil else {
                 throw Abort(.unauthorized)
@@ -204,7 +204,7 @@ struct ComputeController: RouteCollection {
                                       commit: job.commit, directory: job.directory)
             }
             return nil
-        }
+        } }
         guard let offer else { return Response(status: .noContent) }
         return try await offer.encodeResponse(for: req)
     }
@@ -219,7 +219,7 @@ struct ComputeController: RouteCollection {
         // Foreign text: only the end is kept, and secrets never reach the database.
         let tail = String(decoding: Array(body.output.utf8.suffix(Self.outputBytes)), as: UTF8.self)
         let output = SecretFilter.redactLong(tail)
-        try await req.db.transaction { db in
+        try await restartingOnConflict { try await req.db.transaction { db in
             try await lockRow(table: ComputeJob.schema, id: jobID, on: db)
             guard let job = try await ComputeJob.find(jobID, on: db), job.leasedTo == caller.id else {
                 throw Abort(.conflict, reason: "job_not_leased")
@@ -242,7 +242,7 @@ struct ComputeController: RouteCollection {
                 job.finishedAt = ChannelService.now()
             }
             try await job.save(on: db)
-        }
+        } }
         return .noContent
     }
 
