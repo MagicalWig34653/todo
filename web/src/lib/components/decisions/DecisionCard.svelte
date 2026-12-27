@@ -112,7 +112,7 @@
 						</p>
 					{/if}
 				</div>
-				<div id="{uid}-text" class={['min-w-0', !expanded && 'max-h-40 overflow-clip']}>
+				<div id="{uid}-text" data-testid="decision-text" class={['min-w-0', !expanded && 'max-h-40 overflow-clip']}>
 					<div class="flex flex-col gap-2" bind:clientHeight={textHeight}>
 						<div id="{uid}-title" class="leading-snug font-medium text-balance" tabindex="-1" data-testid="decision-title">
 							<Markdown class="text-[1.3125rem]! leading-snug!" text={item.title} ordered />

@@ -45,8 +45,9 @@ for (const [label, size] of [['phone', PHONE], ['desktop', DESKTOP]] as const) {
 		const title = card.getByTestId('decision-title');
 		await expect(title.locator('strong').first()).toHaveText('Wie soll die Anmeldung weiterlaufen?');
 		expect((await title.textContent()) ?? '').not.toMatch(/\*\*|##/);
-		// A long question scrolls inside the card, so the answer keys stay close.
-		expect((await title.boundingBox())!.height).toBeLessThanOrEqual(size.height * 0.4 + 1);
+		// A long question is cut off behind "Mehr dazu", so the answer keys stay close.
+		expect((await card.getByTestId('decision-text').boundingBox())!.height).toBeLessThanOrEqual(size.height * 0.4 + 1);
+		await expect(card.getByTestId('decision-more')).toBeVisible();
 		// The progress note (Markdown heading and list) as a post: plain text, list items joined.
 		const postCard = page.getByTestId('post-card').filter({ hasText: 'Zwischenstand' });
 		await expect(postCard).toBeVisible();
