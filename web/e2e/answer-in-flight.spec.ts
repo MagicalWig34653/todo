@@ -172,11 +172,16 @@ test('a refused answer says which answer to which question was not saved', async
 // `read`: the window has been open long enough for its chats to be there. A quick tap meets them still loading.
 for (const [name, size, question, read] of [
 	['desktop', { width: 1280, height: 900 }, 'Flugfrage G?', true],
-	['phone, answered at once', { width: 390, height: 844 }, 'Flugfrage E?', false]
+	['phone, answered at once', { width: 390, height: 844 }, 'Flugfrage H?', false]
 ] as const) {
 	test(`the question window does not move when the server confirms the answer (${name})`, async () => {
 		await page.setViewportSize(size);
 		await page.unroute('**/v1/questions/*/answer');
+		// A question of its own: an answer sent by an earlier test stays saved, also when that test left the page at once.
+		if (question === 'Flugfrage H?') {
+			const task = (await (await page.request.post('/v1/tasks', { ...json, data: { projectID: second, title: 'Flugaufgabe H' } })).json()).id;
+			expect((await page.request.post(`/v1/tasks/${task}/questions`, { ...json, data: { prompt: question, options: ['Ja', 'Nein'] } })).status()).toBe(201);
+		}
 		await page.goto('/now');
 		await page.waitForTimeout(12_000);
 		await page.getByTestId('now-view').getByTestId('now-waiting-item').filter({ hasText: question }).first().getByRole('button', { name: 'Antworten' }).click();

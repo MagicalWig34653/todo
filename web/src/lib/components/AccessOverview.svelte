@@ -72,8 +72,8 @@
 			{#each workspace.invitations as m (m.id)}
 				<div class="flex flex-wrap items-center gap-2 surface-well rounded-xl p-3 text-sm">
 					<span class="flex-1">{t('teams.invitedTo', { name: m.teamName ?? t('teams.unknownTeam') })}</span>
-					<Button size="sm" onclick={() => accept(m.teamID)}>{t('teams.accept')}</Button>
-					<Button size="sm" variant="ghost" onclick={() => decline(m.teamID)}>{t('teams.decline')}</Button>
+					<Button size="sm" waits onclick={() => accept(m.teamID)}>{t('teams.accept')}</Button>
+					<Button size="sm" variant="ghost" waits onclick={() => decline(m.teamID)}>{t('teams.decline')}</Button>
 				</div>
 			{/each}
 		</div>

@@ -32,6 +32,8 @@ export interface TimelineRow {
 	canEdit: boolean;
 	conflicts: TimelineConflict[];
 }
+/** Under this key `instant` keeps the moves on their way. */
+export const TIMELINE_ROWS = 'timeline-rows';
 export interface TimelineMilestone {
 	id: string;
 	projectID: string;

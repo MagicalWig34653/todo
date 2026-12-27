@@ -311,13 +311,13 @@ test('an answered question never comes back, also with a reload under way', asyn
 	await expect(page.getByTestId('needs-you')).toBeVisible({ timeout: 60_000 });
 	await quiet();
 	delayMs = 2000;
-	const card = page.getByTestId('needs-card').filter({ hasText: 'Soll Variante 1 gebaut werden?' }).first();
+	const card = page.getByTestId('needs-card').filter({ hasText: 'Soll Variante 12 gebaut werden?' }).first();
 	// A change from elsewhere starts a reload of the list; the answer goes out while it is under way.
 	await post('/v1/tasks', { projectID: big, title: 'Änderung von anderswo' });
 	await page.waitForRequest((r) => r.url().includes('/v1/feed'), { timeout: 30_000 });
 	await card.getByRole('button', { name: 'Ja', exact: true }).click();
 	const seen = await page.evaluate(async () => {
-		const open = () => [...document.querySelectorAll<HTMLElement>('[data-testid="needs-card"]')].some((e) => e.textContent?.includes('Soll Variante 1 gebaut werden?') && e.getBoundingClientRect().height > 1 && !e.textContent.includes('Beantwortet'));
+		const open = () => [...document.querySelectorAll<HTMLElement>('[data-testid="needs-card"]')].some((e) => e.textContent?.includes('Soll Variante 12 gebaut werden?') && e.getBoundingClientRect().height > 1 && !e.textContent.includes('Beantwortet'));
 		let gone = false;
 		let returns = 0;
 		const end = performance.now() + 12_000;

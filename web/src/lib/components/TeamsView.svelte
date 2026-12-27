@@ -152,8 +152,8 @@
 			{#each invitations as m (m.id)}
 				<div class="flex items-center gap-2 surface-well rounded-xl p-3 text-sm" data-testid="team-invitation">
 					<span class="flex-1">{t('teams.invitedTo', { name: m.teamName ?? teams.find((x) => x.id === m.teamID)?.name ?? t('teams.unknownTeam') })}</span>
-					<Button size="sm" onclick={() => accept(m)}>{t('teams.accept')}</Button>
-					<Button size="sm" variant="ghost" data-testid="team-decline" onclick={() => withdraw(m, t('teams.declined'))}>{t('teams.decline')}</Button>
+					<Button size="sm" waits onclick={() => accept(m)}>{t('teams.accept')}</Button>
+					<Button size="sm" variant="ghost" data-testid="team-decline" waits onclick={() => withdraw(m, t('teams.declined'))}>{t('teams.decline')}</Button>
 				</div>
 			{/each}
 		</Panel>
@@ -201,7 +201,7 @@
 						{#if confirm?.kind === 'remove' && confirm.id === m.userID}
 							<div class="bg-muted/60 flex basis-full flex-wrap items-center gap-2 rounded-md p-2" data-testid="team-remove-confirm">
 								<span class="flex-1">{t('teams.removeConfirm', { name: memberLabel(m, me, t('teams.you')) })}</span>
-								<Button size="sm" variant="destructive" onclick={() => remove(m)}>{t('teams.removeYes')}</Button>
+								<Button size="sm" variant="destructive" waits onclick={() => remove(m)}>{t('teams.removeYes')}</Button>
 								<Button size="sm" variant="ghost" onclick={() => (confirm = null)}>{t('common.cancel')}</Button>
 							</div>
 						{/if}
@@ -222,7 +222,7 @@
 				{#if confirm?.kind === 'leave'}
 					<div class="bg-muted/60 flex flex-wrap items-center gap-2 rounded-md p-2 text-sm" data-testid="team-leave-confirm">
 						<span class="flex-1">{t('teams.leaveConfirm', { name: selected.name })}</span>
-						<Button size="sm" variant="destructive" onclick={() => withdraw({ teamID: selected.id, userID: me }, t('teams.left'))}>{t('teams.leaveYes')}</Button>
+						<Button size="sm" variant="destructive" waits onclick={() => withdraw({ teamID: selected.id, userID: me }, t('teams.left'))}>{t('teams.leaveYes')}</Button>
 						<Button size="sm" variant="ghost" onclick={() => (confirm = null)}>{t('common.cancel')}</Button>
 					</div>
 				{:else}

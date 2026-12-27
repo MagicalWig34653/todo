@@ -89,7 +89,7 @@
 	$effect(() => {
 		void projectID;
 		pendingNew = [];
-		const seen = projectID ? undefined : seenView<{ items: FeedItem[]; nextCursor?: string | null }>('activity');
+		const seen = projectID ? undefined : untrack(() => seenView<{ items: FeedItem[]; nextCursor?: string | null }>('activity'));
 		items = seen?.items ?? [];
 		next = seen?.nextCursor ?? null;
 		loadedOnce = !!seen;

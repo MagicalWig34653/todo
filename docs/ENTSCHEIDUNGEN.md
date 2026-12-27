@@ -150,6 +150,7 @@
 - [22.12.2026: Eine „erledigt“-Zeile je erledigter Karte im PWA-Projekt-Chat (Karte 6CE66748)](#22122026-eine-erledigt-zeile-je-erledigter-karte-im-pwa-projekt-chat-karte-6ce66748)
 - [23.12.2026: Deploy-Reiter im neuen Design (Karte 1115D023)](#23122026-deploy-reiter-im-neuen-design-karte-1115d023)
 - [23.12.2026: Umschalter der Projektseite zeigt wieder alle Ansichten (Karte 021B3BA3)](#23122026-umschalter-der-projektseite-zeigt-wieder-alle-ansichten-karte-021b3ba3-f-dc90fda2)
+- [26.12.2026: Knöpfe wirken sofort (Karte AC2D6402, Teil A, f-a1c8ed67)](#26122026-knöpfe-wirken-sofort-karte-ac2d6402-teil-a-f-a1c8ed67)
 
 ## 26.12.2026: Ein Baustein für Ladefehler (Karte `3B035C44`)
 
@@ -1614,7 +1615,7 @@ Teilweise ersetzt durch „23.12.2026: Board und Rahmen nach dem Entwurf (Karte 
 
 - Vorladen der Hauptseiten (24.12.2026, f-3aa7281c): einmal nach dem Start, erst wenn die Startseite gelesen und 1,5 s Ruhe ist, im Leerlauf, Daten (`pageReads.ts`, `pagePreload.ts`) und Code. Ein Stand, der nur vom Gerät stammt, wird dabei neu gelesen; sonst zeigte der erste Klick alte Zahlen und sie änderten sich vor den Augen. Der Stand liegt je Konto; nach einem Kontowechsel wird nichts behalten. Der Lade-Platzhalter eines kleinen Chats ist so hoch wie die Zeile „Noch keine Nachrichten“. Grund: Früher begonnen las der Start dieselben Listen doppelt.
 - Die gerade beantwortete Frage bleibt im Kartenfenster unter dem Titel, unterwegs und bestätigt mit denselben Zeilen. Der Block ist vom Tippen an derselbe (Baustein `Answer`, Beschriftung „Antwort“, unterwegs schon mit „beantwortet gerade eben“). Grund: Mit der Serverbestätigung darf nichts springen. In der Frageansicht heißt der zweite Chat „Unterhaltung zur Aufgabe“.
-- Ein fehlgeschlagenes Nachladen im Hintergrund ersetzt keine Meldung einer Aktion; die Meldung bleibt beim Scrollen oben sichtbar. Grund: Eine abgelehnte Antwort ging sonst unter.
+- Ein fehlgeschlagenes Nachladen im Hintergrund ersetzt keine Meldung einer Aktion; die Meldung bleibt beim Scrollen sichtbar (seit 27.12. am unteren Rand, Karte AC2D6402). Grund: Eine abgelehnte Antwort ging sonst unter.
 
 - Nachbesserung nach der Abnahme (23.12.2026): Eine Antwort oder Entscheidung gilt ab dem Abschicken (`noteSending` in `handled.ts`), bei Ablehnung des Servers wird die Marke zurückgenommen. Seiten, die schon gezeichnet sind („Jetzt“, Übersicht, Board), lesen über `withoutHandled` und ziehen von selbst nach. Der auf dem Gerät gespeicherte Zähler ist der angezeigte, nicht der zuletzt geholte.
 - Messregel: Ein „erster Aufruf“ zählt nur nach `forgetPages` (nichts auf dem Gerät, nichts im Speicher).
@@ -1920,13 +1921,21 @@ Die Fortschrittsstriche standen unten in „Details“ und am Handy hinter „We
 - **Offen:** Die Seite nennt AGPLv3 (Lino 23.12./25.12.), das Repository hat noch keine `LICENSE` (Karte FB3851BF). Englische Fassung und frisches Board-Bild folgen.
 
 
-## 26.12.2026: „Für dich“ zeigt die neuesten Fragen, Reviews und Pläne zuerst (Karte 229A5A87, f-48fa4710)
+## 26.12.2026: Knöpfe wirken sofort (Karte AC2D6402, Teil A, f-a1c8ed67)
 
-- **Entscheidung (Lino 26.12.):** Fragen, Reviews und wartende Pläne stehen gemeinsam nach Datum, neueste oben, bei „Meine“ und „Alle“. Das Kürzen (Feed: 10, `GET /v1/for-me` und MCP `list_for_me`: `limit`) trifft die ältesten. Grund: Vorher fielen die neuesten weg.
-- **Blockierend ist nur eine Kennzeichnung.** In „Alle“ steht an der Karte jetzt „blockiert die Arbeit“, weil die Stellung oben es nicht mehr zeigt. Ersetzt die Reihenfolge „blockierende Fragen zuerst“.
-- **Blockierte, überfällige und fällige Aufgaben stehen darunter,** in sich unverändert (älteste zuerst). Grund: Der Auftrag ändert nur die Reihenfolge der Entscheidungen.
-- **Nicht in diesem Schritt:** Nachrücken, „Mehr laden“ und die Apple-App (Entscheidungsstapel, Karte 8D7100AF). Wirkt erst nach Linos Deploy.
-- **Eigene wartende Pläne (27.12., f-fba2d0ec):** Die Kürzung auf 10 nimmt „Meine“ keinen Plan weg; der Feed liefert die abgeschnittenen Pläne, die das Konto betreffen, zusätzlich als `cutPlans` (Feed 1.6.0, additiv). Grund: „Meine“ liest Pläne aus dem Feed; „Alle“ bleibt unverändert bei 10. Befund B4 der Abnahme f-48fa4710.
+- **Entscheidung:** Ein Tipp zeigt sein Ergebnis sofort, der Server erfährt es im Hintergrund. Grund: Lino 26.12. („es sind nur maximal 3s aber es hängt halt noch“).
+- **Ein Baustein:** `web/src/lib/instant.svelte.ts`. Angezeigt wird immer der letzte Stand vom Server mit den laufenden Änderungen darüber; der Serverstand selbst wird nie verändert. Deshalb nimmt eine Ablehnung nur die eine Änderung weg, und alles, was inzwischen getippt wurde, bleibt.
+- **Karten:** Alle Ansichten zeigen Karten über `web/src/lib/taskChanges.ts`. Eine Änderung im Kartenfenster steht damit im selben Moment in Liste, Board, Eingang und Zählern.
+- **Reihenfolge:** Änderungen an derselben Karte gehen nacheinander hinaus, jede mit der neuesten Version. Verschiedene Karten gehen gleichzeitig, nur Verschiebungen auf einem Board nacheinander (sonst stimmt die Stelle nicht).
+- **Ablehnung:** Der Hinweis nennt den Eintrag. Er liegt am unteren Rand (am Handy über der Tableiste) über der Seite und verschiebt nichts (27.12., Grund: sonst traf der nächste Tipp eine andere Karte; oben verdeckte er „Mehr Optionen“ im Projektkopf, gefunden vom vollen Browser-Lauf 52160518541). Getippter Text geht zurück ins Feld; steht dort schon neuer Text, wartet er daneben mit „Wieder einsetzen“, jede abgelehnte Fassung für sich.
+- **Titel und Beschreibung** (27.12., Kartenkommentar 26.12.): Das Feld bleibt offen, der Text bleibt, der Grund steht am Feld mit „Nochmal speichern“ und „Verwerfen“. Ein zweiter Hinweis erscheint nur, wenn die Karte schon zu ist.
+- **Zeitleiste** (27.12.): Ist die Detailansicht schon zu, nennt der Hinweis der Seite die Karte.
+- **Seite eines Projekts** (27.12.): Der gemerkte Stand wird nur beim Wechsel des Projekts eingesetzt. Vorher setzte jedes erfolgreiche Speichern die Seite zurück und löschte den Hinweis auf eine gleichzeitig abgelehnte Änderung.
+- **Kein Knopf wartet auf Listen.** Sie laden im Hintergrund, je Liste einmal für alle laufenden Änderungen. Ein Wächtertest (`web/tests/instantRule.test.ts`) hält das fest.
+- **Bewusst weiter mit Warten**, der Druck ist sofort sichtbar: Hochladen, Löschen (Karte, Kommentar, Kriterium, Spalte, Projekt), Wiederherstellen, Verschieben in ein anderes Projekt, Spalten anlegen, Freigaben und Rechte, automatischer Start, Anmeldung, Formulare mit „Speichern“ in den Einstellungen.
+- **Entscheidungen in „Für dich“** bleiben bei `settle.svelte.ts` (Karte 8D7100AF). Der Stapel kann `instant.run` für das Zurücknehmen übernehmen.
+- **Seite neu laden oder schließen:** Eine abgeschickte Änderung kommt trotzdem an (`keepalive`, bis 60 KB gleichzeitig). Solange etwas unterwegs ist oder abgelehnter Text wartet, fragt der Browser vor dem Verlassen nach. Grund: Früher hielt die gesperrte Taste so lange auf; ohne sie brach ein schnelles Neuladen die Speicherung ab (gefunden von `project-head.spec.ts`).
+- **Abgelehnter Text übersteht Neuladen** (27.12., Grund: „Text geht nie verloren“, Safari fragt am iPhone nicht nach): Er liegt je Konto im Speicher des Geräts, bis er gesendet oder verworfen wird; „Abmelden“ löscht ihn.
 
 ## 27.12.2026: Fragen und Reviews zum Vorladen ankündigen (Karte 48E56CE8)
 

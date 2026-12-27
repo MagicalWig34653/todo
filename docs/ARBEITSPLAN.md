@@ -2,7 +2,11 @@
 
 ## Checkpoint 27.12.2026 – iPhone-Vorladesignal für Fragen und Reviews (`48E56CE8`, f-de4f7d27)
 
-- Der Branch `brain/push-prefetch-48e56ce8` ergänzt das Feld nach dem roten Versandtest. Lokal sind 67 SQLite-Tests grün. Nächster Schritt: Linux/MariaDB und PR-CI prüfen, dann nach `main` übernehmen. Gerätemessung und App-Seite gehören zu C7C51871. Belege in [STATUS](STATUS.md).
+- Der Branch `brain/push-prefetch-48e56ce8` ergänzt das Feld nach dem roten Versandtest. Lokal sind 67 SQLite-Tests grün. [PR #434](https://github.com/MagicalWig34653/todo/pull/434) hält Prüfstatus und Übernahme nach `main` fest. Nach der Übernahme folgen App-Seite und Gerätemessung mit C7C51871. Belege in [STATUS](STATUS.md).
+
+## Checkpoint 26.12.2026 – Knöpfe wirken sofort (`AC2D6402`, Teil A, f-a1c8ed67)
+
+Web-App fertig auf `brain/resume-f-a1c8ed67` (main eingemischt, Mängel der Abnahme behoben, f-c7c88788); Stand in [STATUS](STATUS.md), Regeln in [ENTSCHEIDUNGEN](ENTSCHEIDUNGEN.md). Nächster Schritt: PR mit grüner CI mergen. Offen an der Karte: Teil B und iPhone-App. Danach übernimmt der Entscheidungsstapel (`8D7100AF`) den Baustein. Kein Deploy.
 
 ## Checkpoint 23.12.2026 – Deploy-Vergleich mit Schieber (`767067B2`, f-1ba1c138)
 
