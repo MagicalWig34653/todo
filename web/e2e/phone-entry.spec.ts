@@ -232,14 +232,14 @@ test('phone: the bar marks "Mac offline" at the symbol (text for screen readers)
 	await admin.goto('/');
 	await expect(admin.getByRole('navigation', { name: 'Hauptnavigation' }).getByTestId('phone-entry-mac')).toHaveText('Mac offline');
 	await expect(admin.getByTestId('brain-call')).toHaveCount(0);
-	// The question without options in "Für dich" (second question) has its own button for exactly this question.
+	// The question without options in "Für dich" (second question) has its own button for exactly this question; newest first, so it is on top.
 	await admin.goto('/for-you');
 	await expect(admin.getByTestId('question-talk').first()).toBeVisible();
 	const started = admin.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith('/v1/voice/conversations'));
-	await admin.getByTestId('question-talk').last().scrollIntoViewIfNeeded();
+	await admin.getByTestId('question-talk').first().scrollIntoViewIfNeeded();
 	// At 1280 this page is the picture entry-sidebar-macoffline already.
-	await shot(admin, 'entry-foryou-freetext', admin.getByTestId('question-talk').last(), [390]);
-	await admin.getByTestId('question-talk').last().click();
+	await shot(admin, 'entry-foryou-freetext', admin.getByTestId('question-talk').first(), [390]);
+	await admin.getByTestId('question-talk').first().click();
 	const response = await started;
 	expect(response.request().postDataJSON().focus).toEqual({ kind: 'question', id: secondQuestionID });
 	await expect(admin.getByTestId('phone-call')).toBeVisible();
