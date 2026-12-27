@@ -926,8 +926,8 @@ test('command center: kanban, list, questions, reviews, updates, project scope, 
 	await post(`/v1/tasks/${login.id}/progress-notes`, { note: 'Grundgerüst steht, Passkey-Button fehlt noch', percent: 40 });
 	await post(`/v1/tasks/${db.id}/questions`, { prompt: 'Welche Datenbank soll das Projekt nutzen?', options: ['MariaDB', 'SQLite'], blocking: true, agentName: 'Claude Code' });
 	await post(`/v1/tasks/${guide.id}/questions`, { prompt: 'Für wen ist die Anleitung gedacht?', agentName: 'Claude Code' });
-	await post(`/v1/tasks/${notes.id}/review`, { summary: 'Entwurf der Release-Notes ist fertig', agentName: 'Claude Code' });
-	await post(`/v1/tasks/${docs.id}/review`, { summary: 'Doku ist durchgesehen', agentName: 'Claude Code' });
+	await post(`/v1/tasks/${notes.id}/review`, { harmless: true, summary: 'Entwurf der Release-Notes ist fertig', agentName: 'Claude Code' });
+	await post(`/v1/tasks/${docs.id}/review`, { harmless: true, summary: 'Doku ist durchgesehen', agentName: 'Claude Code' });
 	await put(`/v1/tasks/${legacy.id}/structure`, { blockedReason: 'Wartet auf Freigabe des Teams' });
 	// A build screenshot on the running card (result attachment + build registration).
 	const png = Array.from(PNG_1X1);
@@ -1008,22 +1008,31 @@ test('command center: kanban, list, questions, reviews, updates, project scope, 
 
 	// ---- free-text answer directly on the card -------------------------------------------------------------------------
 	await page.getByTestId('cc-section-board').click();
-	const guideCard = cardIn('question', 'Anleitung schreiben');
+	// A board card only says that something waits; answering happens in the card (or the stack), card 8D7100AF.
+	await expect(cardIn('question', 'Anleitung schreiben').getByTestId('question-answer')).toHaveCount(0);
+	await cardIn('question', 'Anleitung schreiben').getByTestId('oc-question-waits').click();
+	const guideCard = page.getByTestId('card-dialog');
 	await expect(guideCard.getByTestId('question-option')).toHaveCount(0);
 	await expect(guideCard.getByTestId('question-send')).toBeDisabled();
 	await guideCard.getByTestId('question-answer').fill('Für neue Teammitglieder');
 	await guideCard.getByTestId('question-send').click();
+	await expect(guideCard.getByTestId('question-answered')).toHaveText('Für neue Teammitglieder');
+	await page.keyboard.press('Escape');
+	await expect(guideCard).toHaveCount(0);
 	await expect(lane('question').getByTestId('oc-card')).toHaveCount(0);
 	await expect(page.getByRole('button', { name: /^Für dich 2 warten auf dich/ })).toBeVisible();
 	const answers = (await (await page.request.get(`/v1/questions?projectID=${project.id}&state=answered`)).json()) as { answer: string }[];
 	expect(answers.map((q) => q.answer).sort()).toEqual(['Für neue Teammitglieder', 'SQLite']);
 
 	// ---- review: changes need a note, the decision moves the card -----------------------------------------------------
-	const notesCard = cardIn('review', 'Release-Notes');
+	await cardIn('review', 'Release-Notes').getByTestId('oc-review-waits').click();
+	const notesCard = page.getByTestId('card-dialog');
 	await notesCard.getByTestId('review-changes').click();
 	await expect(notesCard.getByRole('alert')).toContainText('Bitte beschreibe');
 	await notesCard.getByTestId('review-note').fill('Bitte die Breaking Changes nach oben');
 	await notesCard.getByTestId('review-changes').click();
+	await page.keyboard.press('Escape');
+	await expect(notesCard).toHaveCount(0);
 	await expect(lane('review').getByTestId('oc-card').filter({ hasText: 'Release-Notes' })).toHaveCount(0);
 	await expect(cardIn('running', 'Release-Notes')).toBeVisible();
 	const reviews = (await (await page.request.get(`/v1/reviews?projectID=${project.id}&state=all`)).json()) as { state: string; decisionNote?: string }[];

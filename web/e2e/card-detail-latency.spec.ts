@@ -98,7 +98,7 @@ test.beforeAll(async ({ browser }) => {
 		const q = await call<{ id: string }>(anna, 'post', `/v1/tasks/${await task(title)}/questions`, { prompt, options: prompt.replace('?', '').split(' oder ') });
 		await call(anna, 'put', `/v1/questions/${q.id}/assignee`, { assigneeID: annaID });
 	}
-	for (const title of ['Startseite prüfen', 'Impressum prüfen']) await call(anna, 'post', `/v1/tasks/${await task(title)}/review`, { summary: `${title} fertig.`, reviewerID: annaID });
+	for (const title of ['Startseite prüfen', 'Impressum prüfen']) await call(anna, 'post', `/v1/tasks/${await task(title)}/review`, { harmless: true, summary: `${title} fertig.`, reviewerID: annaID });
 	await anna.setViewportSize({ width: 390, height: 844 });
 	await anna.emulateMedia({ reducedMotion: 'reduce' });
 });

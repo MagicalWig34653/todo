@@ -6,7 +6,7 @@
 	import { onMount, untrack } from 'svelte';
 	import { innerWidth } from 'svelte/reactivity/window';
 	import { rememberView, seenView, viewStamp } from '#lib/viewCache.js';
-	import DecisionStack from './decisions/DecisionStack.svelte';
+	import ProjectDecisionStack from './decisions/ProjectDecisionStack.svelte';
 	import { api, ApiError, type CommandCard, type CommandCenter, type UpdateItem, type CommandCenterParams, type LaneKey } from '#lib/api.js';
 	import { auth } from '#lib/auth.svelte.js';
 	import { directory } from '#lib/assignees.svelte.js';
@@ -183,7 +183,7 @@
 	/** The number on the tab: what waits for this person here, the same as in the stack. */
 	async function fetchWaiting() {
 		const page = await api.decisionStack(projectID);
-		waitingCount = page.total;
+		waitingCount = page.total + (page.confirmations?.length ?? 0) + (page.confirmationBundles?.length ?? 0) + (page.accessRequests?.length ?? 0) + (page.roleAsks?.length ?? 0);
 	}
 	/** Everything the open tab shows, in parallel. */
 	function fetchAll() {
@@ -350,7 +350,7 @@
 {/snippet}
 
 <section class="flex flex-col gap-4" data-testid="command-center" data-scope="project">
-	<div class="flex flex-wrap items-center justify-between gap-2">
+	<div class={['flex flex-wrap items-center justify-between gap-2', section === 'decide' && 'max-sm:hidden']}>
 		<p class="text-muted-foreground text-sm">{t('cc.hint')}</p>
 		{@render controls()}
 	</div>
@@ -358,11 +358,10 @@
 	<WaitingDeploys projects={deployProjects} />
 
 	<div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-		<!-- Two keys per row where the four do not fit side by side (phone). -->
-		<div class="@container min-w-0 flex-1 basis-full sm:basis-0">
+		<!-- One row also on the phone: every row above the stack pushes the first card down. -->
+		<div class="min-w-0 flex-1 basis-full sm:basis-0">
 			<Segmented
-				wrap
-				class="@max-[30rem]:w-full"
+				class="max-[30rem]:w-full max-[26rem]:[&_button]:px-1"
 				label={t('cc.sections')}
 				value={section}
 				options={sections.map((s) => ({ value: s.id, label: t(s.key), name: countOf(s.id) ? `${t(s.key)} ${countOf(s.id)}` : undefined, testid: `cc-section-${s.id}` }))}
@@ -378,7 +377,7 @@
 	</div>
 
 	{#if summary}
-		<p class="text-muted-foreground flex flex-wrap gap-x-4 gap-y-1 text-xs" data-testid="cc-summary" data-attention={attentionCount(summary)}>
+		<p class={['text-muted-foreground flex flex-wrap gap-x-4 gap-y-1 text-xs', section === 'decide' && 'max-sm:hidden']} data-testid="cc-summary" data-attention={attentionCount(summary)}>
 			<span>{t('cc.summary.agents', { count: summary.activeAgents })}</span>
 			{#if summary.pendingConfirmations}<span class="text-warning" data-testid="cc-confirmations">{t('cc.summary.confirmations', { count: summary.pendingConfirmations })}</span>{/if}
 			{#if summary.plansWaiting}<span class="text-warning" data-testid="cc-plans-waiting">{t('cc.summary.plansWaiting', { count: summary.plansWaiting })}</span>{/if}
@@ -389,7 +388,7 @@
 	{/if}
 
 	{#if ownSync}
-		<div class="flex flex-col gap-2" data-testid="cc-sync-head">
+		<div class={['flex flex-col gap-2', section === 'decide' && 'max-sm:hidden']} data-testid="cc-sync-head">
 			<div class="flex flex-wrap items-center gap-2">
 				<SyncChip sync={ownSync.sync} />
 				<button
@@ -481,8 +480,8 @@
 		{/if}
 	{:else if section === 'decide'}
 		<!-- The decision stack of this project (card 8D7100AF); it replaces the lists of questions and reviews. -->
-		<div class="max-w-[720px]">
-			{#key projectID}<DecisionStack {projectID} onchanged={refresh} oncount={(n) => (waitingCount = n)} />{/key}
+		<div class="w-full max-w-[720px]">
+			{#key projectID}<ProjectDecisionStack {projectID} onchanged={refresh} oncount={(n) => (waitingCount = n)} />{/key}
 		</div>
 	{:else if section === 'updates'}
 		{#if updates.length === 0}

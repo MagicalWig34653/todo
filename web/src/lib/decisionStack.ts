@@ -1,4 +1,6 @@
-import type { ForYouActor, ForYouImage } from './forYou.js';
+import type { RoleAsk } from './api.js';
+import type { DeletionBundle } from './deletionBundles.js';
+import type { ForYouAccessRequest, ForYouActor, ForYouConfirmation, ForYouImage } from './forYou.js';
 import type { ReviewVariant } from './reviewVariants.js';
 
 /**
@@ -10,6 +12,9 @@ export interface StackRef {
 	createdAt?: string | null;
 	/** A request of its own that was answered here and only shows its outcome: it does not wait any more. */
 	done?: boolean;
+	/** For requests with controls of their own: what "Danach" calls them. */
+	label?: string;
+	project?: string | null;
 }
 
 /** How long a decision waits before it is sent to the agents; until then "Rückgängig" simply drops it. */
@@ -51,6 +56,8 @@ export interface DecisionItem {
 	createdAt?: string | null;
 	waitingAgents: number;
 	tapOnly: boolean;
+	/** The agent marked the question as a security alarm. */
+	alarm?: boolean | null;
 	concernsMe: boolean;
 	assigneeID?: string | null;
 	assigneeName?: string | null;
@@ -60,6 +67,11 @@ export interface DecisionStackPage {
 	projectID?: string | null;
 	total: number;
 	items: DecisionItem[];
+	/** Sent with a project: the same requests "Für dich" shows, limited to that project. */
+	confirmations?: ForYouConfirmation[] | null;
+	confirmationBundles?: DeletionBundle[] | null;
+	accessRequests?: ForYouAccessRequest[] | null;
+	roleAsks?: RoleAsk[] | null;
 }
 
 export interface Decidable {

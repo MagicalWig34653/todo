@@ -13,6 +13,8 @@
 	import { workspace } from '#lib/workspace.svelte.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Card } from '#lib/components/ui/card/index.js';
+	import { DotGlyph } from '#lib/components/ui/dot-glyph/index.js';
+	import { previewText } from '#lib/previewText.js';
 	import { Dialog } from '#lib/components/ui/dialog/index.js';
 	import { EmptyState } from '#lib/components/ui/empty-state/index.js';
 	import { SwipeDeck } from '#lib/components/ui/swipe-deck/index.js';
@@ -36,8 +38,10 @@
 		oncount?: (waiting: number, shows: boolean) => void;
 		/** Say that nothing waits; off where the page has its own word for an empty state. */
 		showEmpty?: boolean;
+		/** Every answer of the server, for the requests it sends along for a project. */
+		onpage?: (page: DecisionStackPage) => void;
 	}
-	let { projectID, extras = [], extra, onchanged, oncount, showEmpty = true }: Props = $props();
+	let { projectID, extras = [], extra, onchanged, oncount, showEmpty = true, onpage }: Props = $props();
 
 	const cacheKey = untrack(() => `stack:${projectID ?? 'all'}`);
 	const seen = seenView<DecisionStackPage>(cacheKey);
@@ -58,11 +62,14 @@
 	let pinned = $state<string | null>(null);
 	let drafts = $state<Record<string, string>>({});
 	let modes = $state<Record<string, ReplyMode | null>>({});
+	/** What was decided in this view, newest last ("Gerade entschieden"). */
+	type Recent = { id: string; title: string; project: string; answer: string };
+	let recent = $state<Recent[]>([]);
 	let toast = $state<{ text: string; key: number; undo: boolean } | null>(null);
 	let sending = $state(false);
 	let announce = $state('');
 	let root = $state<HTMLElement>();
-	let zoom = $state<ForYouImage | null>(null);
+	let zoom = $state<ForYouImage[]>([]);
 	let zoomOpen = $state(false);
 	const holds = new DecisionHolds();
 	/** Decisions on their way to the server: "Rückgängig" must not claim to have caught one of them. */
@@ -83,6 +90,7 @@
 		return () => window.removeEventListener('click', guard, true);
 	});
 
+	if (seen) untrack(() => onpage?.(seen));
 	async function load() {
 		const stamp = viewStamp();
 		const page = await api.decisionStack(projectID);
@@ -90,6 +98,7 @@
 		if (!sameList(items, page.items)) items = page.items;
 		total = page.total;
 		loaded = true;
+		onpage?.(page);
 	}
 	async function firstLoad() {
 		failed = false;
@@ -120,7 +129,7 @@
 	$effect(() => {
 		if (!loaded) return;
 		const n = count;
-		const shows = order.length > 0 || history.length > 0;
+		const shows = order.length > 0 || history.length > 0 || recent.length > 0;
 		untrack(() => oncount?.(n, shows));
 	});
 	$effect(() => {
@@ -162,6 +171,7 @@
 		if (front === id) front = null;
 		history = [...history.filter((s) => s.id !== id), { kind: 'held', id, item: target }];
 		say(t('stack.held', { action: label }), true);
+		recent = [...recent.filter((r) => r.id !== id), { id, title: target.taskTitle, project: target.projectName, answer: label }];
 		const deliver = async (leaving: boolean) => {
 			// On the way out of the page the request must outlive it.
 			const client = leaving ? createApi((input, init) => fetch(input, { ...init, keepalive: true })) : api;
@@ -178,6 +188,7 @@
 				// Only the decision about a review can be taken back afterwards (ADR 0027).
 				history = history.flatMap((s) => (s.id !== id ? [s] : target.kind === 'review' ? [{ ...s, kind: 'sent' as const }] : []));
 			} else {
+				recent = recent.filter((r) => r.id !== id);
 				history = history.filter((s) => s.id !== id);
 				front = id;
 				pinned = null;
@@ -205,6 +216,7 @@
 		if (!step) return;
 		history = history.slice(0, -1);
 		const id = step.id;
+		if (step.kind !== 'later') recent = recent.filter((r) => r.id !== id);
 		if (step.kind === 'later') later = later.filter((x) => x !== id);
 		else if (step.kind === 'held') {
 			holds.undo(id);
@@ -332,12 +344,38 @@
 	// Leaving the view sends what still waits.
 	onDestroy(() => holds.flush(false));
 
+	const countText = $derived(count === 1 ? t('stack.count.one') : t('stack.count.many', { count, minutes: Math.ceil(count * 0.4) }));
+	const extraByID = $derived(new Map(extras.map((e) => [e.id, e])));
+	/** "Danach": the entries behind the card in front, in their order. */
+	const upNext = $derived(
+		order
+			.filter((id) => id !== current && !settled.includes(id))
+			.map((id) => {
+				const i = byID.get(id);
+				const e = extraByID.get(id);
+				return { id, title: i?.taskTitle ?? e?.label ?? '', project: i?.projectName ?? e?.project ?? '' };
+			})
+	);
+	/** Names exactly the keys that act on the card in front. */
+	const keyHint = $derived.by(() => {
+		const keys: string[] = [];
+		if (item && !item.tapOnly) {
+			const pair = yesNo(item);
+			const choices = item.variants?.length || (pair ? 0 : item.options.length);
+			if (pair) keys.push(`J ${labels.yes}`, `N ${labels.no}`);
+			else if (choices) keys.push(`${choices > 1 ? `1–${Math.min(9, choices)}` : '1'} ${t('stack.keys.choose')}`);
+		}
+		keys.push(`S ${t('stack.later')}`);
+		if (item) keys.push(`A ${t('stack.reply')}`);
+		if (history.length) keys.push(`Z ${t('stack.undo')}`);
+		return t('stack.keys', { keys: keys.join(' · ') });
+	});
 	const labels = $derived.by(() => {
 		if (!item) return { later: t('stack.later') };
 		const pair = yesNo(item);
 		return {
 			yes: pair ? (item.kind === 'review' ? t('cc.review.accept') : pair.yes) : undefined,
-			no: pair ? (item.kind === 'review' ? t('cc.review.changes') : pair.no) : undefined,
+			no: pair ? (item.kind === 'review' ? t('stack.key.changes') : pair.no) : undefined,
 			later: t('stack.later')
 		};
 	});
@@ -349,55 +387,106 @@
 	<LoadFailed text={t('common.loadFailed')} onretry={firstLoad} testid="stack-failed" />
 {:else if !loaded}
 	<div class="skeleton-wait" role="status" aria-busy="true" aria-label={t('common.loading')} data-testid="stack-loading"><Card loading aria-hidden="true" /></div>
-{:else if current || history.length || showEmpty}
+{:else if current || history.length || recent.length || showEmpty}
 	<!-- svelte-ignore a11y_no_static_element_interactions -->
-	<section bind:this={root} class="flex min-w-0 flex-col gap-2" aria-label={t('stack.label')} data-testid="decision-stack" onpointerdown={() => (pinned = current)} onfocusin={() => (pinned = current)}>
-		{#if current || history.length}
-			<div class="flex min-h-9 flex-wrap items-center justify-between gap-2">
-				<p class="label-mono" data-testid="stack-count">{count === 1 ? t('stack.count.one') : t('stack.count.many', { count })}</p>
-				<div class="flex flex-wrap gap-1">
-					{#if newer > 0}<Button variant="outline" size="sm" data-testid="stack-newer" onclick={() => ((pinned = null), (front = null))}>{t('stack.newer', { count: newer })}</Button>{/if}
-					<Button variant="ghost" size="sm" data-testid="stack-undo" disabled={!history.length} aria-keyshortcuts="Z Meta+Z Control+Z" onclick={undo}><Undo2 aria-hidden="true" />{t('stack.undo')}</Button>
-				</div>
-			</div>
-		{/if}
-		{#if current}
-			{#key current}
-				<SwipeDeck behind={Math.min(2, order.length - 1)} {labels} onswipe={swipe}>
-					{#if item}
-						<DecisionCard
-							{item}
-							bind:draft={() => drafts[item.id] ?? '', (v) => (drafts[item.id] = v)}
-							mode={modes[item.id] ?? null}
-							{sending}
-							onmode={(m) => void openField(item, m)}
-							onyes={yes}
-							onno={no}
-							onoption={(o) => answer(item, o)}
-							onvariant={variant}
-							onapprove={approve}
-							onsend={write}
-							onlater={postpone}
-							onopen={() => cardDetail.open(ref(item), cards, cardTabOfNeed(item))}
-							onzoom={(image) => ((zoom = image), (zoomOpen = true))}
-							onchanged={reload}
-						/>
+	<section bind:this={root} class="@container min-w-0" aria-label={t('stack.label')} data-testid="decision-stack" onpointerdown={() => (pinned = current)} onfocusin={() => (pinned = current)}>
+		<div class={['grid min-w-0 items-start gap-5', (upNext.length || recent.length) && '@[38rem]:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]']}>
+			<div class="flex min-w-0 flex-col gap-2">
+				{#if current}
+					<div class="flex min-h-6 flex-wrap items-center justify-between gap-2">
+						<p class="text-muted-foreground text-[0.8125rem]" data-testid="stack-count">{countText}</p>
+						{#if newer > 0}<Button variant="outline" size="sm" data-testid="stack-newer" onclick={() => ((pinned = null), (front = null))}>{t('stack.newer', { count: newer })}</Button>{/if}
+					</div>
+					{#key current}
+						{#if item}
+							<DecisionCard
+								{item}
+								bind:draft={() => drafts[item.id] ?? '', (v) => (drafts[item.id] = v)}
+								mode={modes[item.id] ?? null}
+								{sending}
+								behind={Math.min(2, order.length - 1)}
+								{labels}
+								onswipe={swipe}
+								canUndo={history.length > 0}
+								onundo={undo}
+								onmode={(m) => void openField(item, m)}
+								onyes={yes}
+								onno={no}
+								onoption={(o) => answer(item, o)}
+								onvariant={variant}
+								onapprove={approve}
+								onsend={write}
+								onlater={postpone}
+								onopen={() => cardDetail.open(ref(item), cards, cardTabOfNeed(item))}
+								onzoom={(images) => ((zoom = images), (zoomOpen = true))}
+								onchanged={reload}
+							/>
+						{:else}
+							<div class="flex min-w-0 flex-col gap-2">
+								<SwipeDeck behind={Math.min(2, order.length - 1)} labels={{ later: t('stack.later') }} onswipe={swipe}>
+									<div tabindex="-1" data-testid="stack-extra">{@render extra?.(current)}</div>
+								</SwipeDeck>
+								<div class="grid grid-cols-2 gap-2">
+									<Button variant="outline" size="lg" class="min-h-13.5" data-testid="stack-undo" disabled={!history.length} aria-keyshortcuts="Z Meta+Z Control+Z" onclick={undo}>{t('stack.undo')}</Button>
+									{#if settled.includes(current)}
+										<Button variant="outline" size="lg" class="min-h-13.5" data-testid="decision-done" onclick={() => ((dismissed = [...dismissed, current]), (pinned = null))}>{t('stack.next')}</Button>
+									{:else}
+										<Button variant="outline" size="lg" class="min-h-13.5" data-testid="decision-later" aria-keyshortcuts="S" onclick={postpone}>{t('stack.later')}</Button>
+									{/if}
+								</div>
+							</div>
+						{/if}
+					{/key}
+					<p class="text-muted-foreground text-center text-xs max-sm:hidden" data-testid="stack-keys">{keyHint}</p>
+				{:else}
+					{#if recent.length}
+						<div class="surface-screen flex flex-col items-center gap-2 rounded-[1.625rem] px-5 py-11 text-center" data-testid="stack-done">
+							<span class="text-(--ok-screen)"><DotGlyph name="check" class="size-28" /></span>
+							<h3 class="text-2xl">{t('stack.done.title')}</h3>
+							<p class="text-(--screen-ink-2)">{t('stack.done.text')}</p>
+						</div>
 					{:else}
-						<div class="flex flex-col gap-1" tabindex="-1" data-testid="stack-extra">
-							{@render extra?.(current)}
-							{#if settled.includes(current)}
-								<Button variant="outline" size="sm" class="self-center" data-testid="decision-done" onclick={() => ((dismissed = [...dismissed, current]), (pinned = null))}>{t('stack.next')}</Button>
-							{:else}
-								<Button variant="ghost" size="sm" class="self-center" data-testid="decision-later" onclick={postpone}>{t('stack.later')}</Button>
-							{/if}
+						<EmptyState title={t('stack.empty')} />
+					{/if}
+					{#if history.length}<Button variant="outline" size="lg" class="min-h-13.5" data-testid="stack-undo" aria-keyshortcuts="Z Meta+Z Control+Z" onclick={undo}><Undo2 aria-hidden="true" />{t('stack.undo')}</Button>{/if}
+				{/if}
+			</div>
+			{#if upNext.length || recent.length}
+				<div class="flex min-w-0 flex-col gap-5">
+					{#if upNext.length}
+						<div class="flex flex-col gap-2" data-testid="stack-up-next">
+							<h3 class="px-1 text-base font-medium">{t('stack.upNext')}</h3>
+							<Card class="py-1">
+								<ul class="divide-y">
+									{#each upNext.slice(0, 5) as row (row.id)}
+										<li class="py-2.5 leading-snug [overflow-wrap:anywhere]" data-testid="stack-up-next-row">
+											<span class="block font-medium">{row.title}</span>
+											<span class="text-muted-foreground block text-[0.8125rem]">{row.project}</span>
+										</li>
+									{/each}
+								</ul>
+								{#if upNext.length > 5}<p class="text-muted-foreground border-t py-2 text-[0.8125rem]">{t('stack.upNextMore', { count: upNext.length - 5 })}</p>{/if}
+							</Card>
 						</div>
 					{/if}
-				</SwipeDeck>
-			{/key}
-			<p class="text-muted-foreground text-center text-xs max-sm:hidden">{t('stack.keys')}</p>
-		{:else}
-			<EmptyState title={t('stack.empty')} />
-		{/if}
+					{#if recent.length}
+						<div class="flex flex-col gap-2" data-testid="stack-recent">
+							<h3 class="px-1 text-base font-medium">{t('stack.recent')}</h3>
+							<Card class="py-1">
+								<ul class="divide-y">
+									{#each recent.slice(-5).reverse() as row (row.id)}
+										<li class="grid grid-cols-[minmax(0,1fr)_auto] gap-3 py-2.5 leading-snug [overflow-wrap:anywhere]" data-testid="stack-recent-row">
+											<span><span class="block font-medium">{row.title}</span><span class="text-muted-foreground block text-[0.8125rem]">{row.project}</span></span>
+											<span class="max-w-32 text-right">{previewText(row.answer)}</span>
+										</li>
+									{/each}
+								</ul>
+							</Card>
+						</div>
+					{/if}
+				</div>
+			{/if}
+		</div>
 		<p class="sr-only" aria-live="polite">{announce}</p>
 	</section>
 {/if}
@@ -415,6 +504,10 @@
 	</div>
 {/if}
 
-<Dialog bind:open={zoomOpen} title={zoom?.label ?? zoom?.filename ?? ''} class="max-w-4xl" testid="image-dialog">
-	{#if zoom}<img src={zoom.previewURL} alt={zoom.label ?? zoom.filename} class="mx-auto max-h-[75vh] w-auto max-w-full" />{/if}
+<Dialog bind:open={zoomOpen} title={zoom[0]?.label ?? zoom[0]?.filename ?? ''} class="max-w-4xl" testid="image-dialog">
+	<div class="flex max-h-[75vh] flex-col gap-3 overflow-y-auto">
+		{#each zoom as image (image.attachmentID)}
+			<img src={image.previewURL} alt={image.label ?? image.filename} class="mx-auto max-h-[75vh] w-auto max-w-full" />
+		{/each}
+	</div>
 </Dialog>

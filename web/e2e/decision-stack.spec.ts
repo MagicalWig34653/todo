@@ -1,7 +1,8 @@
 import { expect, request, test, type APIRequestContext, type Page } from './support/systemprotokolle';
 import { connect, mcp } from './support/oauth';
 import { signedInPage } from './support/session';
-import { stackToast } from './support/stack';
+import { chooseMode } from './support/project';
+import { bringUpExtra, stackToast } from './support/stack';
 
 // Card 8D7100AF: the decision stack in "Für dich" and in the overview of a project. Invented data only.
 // Needs a fresh backend database. Pictures: E2E_PICTURES=<dir>.
@@ -19,9 +20,10 @@ const questions: Record<string, string> = {};
 async function task(projectID: string, title: string) {
 	return (await (await page.request.post('/v1/tasks', { ...json, data: { projectID, title } })).json()) as { id: string };
 }
-async function ask(key: string, projectID: string, title: string, prompt: string, options?: string[]) {
+/** `harmless`: the agent's mark that allows swiping; without it the entry takes a tap. */
+async function ask(key: string, projectID: string, title: string, prompt: string, options?: string[], extra: Record<string, unknown> = { harmless: true }) {
 	const t = await task(projectID, title);
-	const q = await mcp(mcpApi, token, 'ask_question', { taskID: t.id, prompt, ...(options ? { options } : {}), agentName: 'Claude' });
+	const q = await mcp(mcpApi, token, 'ask_question', { taskID: t.id, prompt, ...(options ? { options } : {}), ...extra, agentName: 'Claude' });
 	questions[key] = q.id as string;
 	return t;
 }
@@ -61,17 +63,22 @@ test.beforeAll(async ({ browser }) => {
 	page = await signedInPage(browser, 'Kim Beispiel');
 	cafe = await (await page.request.post('/v1/projects', { ...json, data: { name: 'Gartencafé Website' } })).json();
 	shop = await (await page.request.post('/v1/projects', { ...json, data: { name: 'Hofladen Shop' } })).json();
+	// The overview belongs to "Projektmanagement".
+	for (const project of [cafe, shop]) {
+		await page.goto(`/project/${project.id}`);
+		await chooseMode(page, 'management');
+	}
 	token = (await connect(page, 'Claude Code', [cafe.id, shop.id], scopes)).token;
 	mcpApi = await request.newContext({ baseURL: test.info().project.use.baseURL });
 
 	await ask('color', cafe.id, 'Buchungsseite gestalten', 'Welche Farbe soll der Knopf „Reservieren“ bekommen?', ['Tannengrün (passt zum Logo)', 'Terrakotta', 'Schwarz']);
-	await ask('photos', cafe.id, 'Bildergalerie aufräumen', 'Soll ich die alten Fotos von 2021 löschen?', ['Ja', 'Nein']);
+	await ask('photos', cafe.id, 'Bildergalerie aufräumen', 'Soll ich die alten Fotos von 2021 löschen?', ['Ja', 'Nein'], {});
 	await ask('text', shop.id, 'Versandtext schreiben', 'Wie soll die Überschrift über dem Warenkorb heißen?');
 	const review = await task(cafe.id, 'Reservierung am Handy');
 	const added = await mcp(mcpApi, token, 'add_attachment', { taskID: review.id, filename: 'reservieren.png', mediaType: 'image/png', dataBase64: await mockup(), buildID: 'web-12', label: 'Reservierungsseite', platform: 'web' });
 	expect(added).toBeTruthy();
-	await mcp(mcpApi, token, 'request_review', { taskID: review.id, summary: 'Die Reservierung passt jetzt auf ein Handy. Bitte das Bild ansehen.', agentName: 'Claude' });
-	await ask('hours', cafe.id, 'Startseite', 'Sollen die Öffnungszeiten direkt auf die Startseite?', ['Ja', 'Nein']);
+	await mcp(mcpApi, token, 'request_review', { taskID: review.id, summary: 'Die Reservierung passt jetzt auf ein Handy. Bitte das Bild ansehen.', harmless: true, agentName: 'Claude' });
+	await ask('hours', cafe.id, 'Startseite', 'Sollen die Öffnungszeiten direkt auf die Startseite?', ['Ja', 'Nein'], { harmless: true, recommendation: 'Ja' });
 });
 test.afterAll(async () => {
 	await mcpApi?.dispose();
@@ -81,11 +88,20 @@ test.afterAll(async () => {
 test('newest on top; "Später" and "Rückgängig" stay in the view and tell the server nothing', async () => {
 	await page.setViewportSize({ width: 1280, height: 900 });
 	await page.goto('/for-you');
-	await expect(page.getByTestId('stack-count')).toHaveText('5 warten auf dich');
+	await expect(page.getByTestId('stack-count')).toHaveText('5 Entscheidungen, etwa 2 min');
 	await expect(card()).toHaveCount(1);
 	await expect(title()).toContainText('Öffnungszeiten');
 	await expect(card().getByTestId('decision-waiting')).toContainText('1 Agent wartet');
 	await expect(card().getByTestId('decision-recommendation')).toContainText('Ja');
+	// Design template: what comes next stands beside the card, three equal keys below it.
+	await expect(page.getByTestId('stack-up-next-row')).toHaveCount(4);
+	await expect(page.getByTestId('stack-recent')).toHaveCount(0);
+	const next = (await page.getByTestId('stack-up-next').boundingBox())!;
+	const front = (await card().boundingBox())!;
+	expect(next.x, 'a second column at the computer').toBeGreaterThan(front.x + front.width - 1);
+	const widths = await card().getByTestId('decision-keys').locator('button').evaluateAll((all) => all.map((b) => Math.round(b.getBoundingClientRect().width)));
+	expect(new Set(widths).size, `equal keys: ${widths}`).toBe(1);
+	await expect(page.getByTestId('stack-keys')).toHaveText('Tasten: J Ja · N Nein · S Später · A Antworten');
 	// Nothing of the old list is left beside it.
 	await expect(page.getByTestId('needs-card')).toHaveCount(0);
 
@@ -118,7 +134,8 @@ test('a swipe decides only after a moment; "Rückgängig" keeps it from the agen
 	expect((await state('hours')).state).toBe('open');
 
 	await drag(-200, 0);
-	await expect(page.getByTestId('stack-count')).toHaveText('4 warten auf dich');
+	await expect(page.getByTestId('stack-count')).toHaveText('4 Entscheidungen, etwa 2 min');
+	await expect(page.getByTestId('stack-recent-row')).toContainText('Nein');
 	await expect.poll(async () => (await state('hours')).answer, { timeout: 15_000 }).toBe('Nein');
 });
 
@@ -140,7 +157,7 @@ test('a review: swipe down is "Später", "Nein" asks what to change', async () =
 	await expect(stackToast(page)).toContainText('An die Karte geschrieben');
 	await expect(title()).toContainText('passt jetzt auf ein Handy');
 	await card().getByTestId('decision-yes').click();
-	await expect(page.getByTestId('stack-count')).toHaveText('3 warten auf dich');
+	await expect(page.getByTestId('stack-count')).toHaveText('3 Entscheidungen, etwa 2 min');
 });
 
 test('an own answer goes to the question it was written on', async () => {
@@ -153,11 +170,16 @@ test('an own answer goes to the question it was written on', async () => {
 test('deleting is never a swipe or a key, only a deliberate tap', async () => {
 	await expect(title()).toContainText('alten Fotos');
 	await expect(card().getByTestId('decision-tap-only')).toBeVisible();
+	// Nobody recommended anything, no answer is put forward, and the key line names only what works here.
+	await expect(card().getByTestId('decision-recommendation')).toHaveCount(0);
+	await expect(card().getByTestId('decision-option')).toHaveCount(2);
+	for (const option of await card().getByTestId('decision-option').all()) await expect(option).toHaveClass(/surface-key/);
+	await expect(page.getByTestId('stack-keys')).not.toContainText('Ja');
 	await drag(200, 0);
 	await page.keyboard.press('j');
 	await page.keyboard.press('1');
 	await expect(title()).toContainText('alten Fotos');
-	await expect(page.getByTestId('stack-count')).toHaveText('2 warten auf dich');
+	await expect(page.getByTestId('stack-count')).toHaveText('2 Entscheidungen, etwa 1 min');
 	await card().getByTestId('decision-option').filter({ hasText: 'Nein' }).click();
 	await expect.poll(async () => (await state('photos')).answer, { timeout: 15_000 }).toBe('Nein');
 });
@@ -172,15 +194,79 @@ test('the overview of a project shows the same stack for that project only', asy
 	await page.getByTestId('cc-section-decide').click();
 	await expect(title()).toContainText('Reihenfolge im Menü');
 	await card().getByTestId('decision-option').filter({ hasText: 'Gemüse' }).click();
-	await expect(stack().getByText('Nichts wartet auf deine Entscheidung')).toBeVisible();
+	await expect(stack().getByTestId('stack-done')).toContainText('Alles entschieden');
+	await expect(page.getByTestId('stack-recent-row')).toContainText('Gemüse zuerst');
 	await expect.poll(async () => (await state('shopOnly')).answer, { timeout: 15_000 }).toBe('Gemüse zuerst');
+});
+
+test('a finger swipes on the text and on the picture', async () => {
+	await ask('finger', shop.id, 'Newsletter', 'Soll der Newsletter am Freitag erscheinen?', ['Ja', 'Nein']);
+	const t = await task(shop.id, 'Startbild');
+	await mcp(mcpApi, token, 'add_attachment', { taskID: t.id, filename: 'bild.png', mediaType: 'image/png', dataBase64: await mockup(), buildID: 'web-14', label: 'Startbild', platform: 'web' });
+	const q = await mcp(mcpApi, token, 'ask_question', { taskID: t.id, prompt: 'Passt das Startbild so?', options: ['Ja', 'Nein'], harmless: true, agentName: 'Claude' });
+	questions.picture = q.id as string;
+	const context = await page.context().browser()!.newContext({ storageState: await page.context().storageState(), viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+	const phone = await context.newPage();
+	const touch = await context.newCDPSession(phone);
+	/** A real touch gesture: it passes the browser's own scrolling rules, a mouse drag would not. */
+	const swipe = async (testid: string) => {
+		const box = (await card(phone).getByTestId(testid).boundingBox())!;
+		const x = box.x + box.width / 2 - 70, y = box.y + box.height / 2;
+		await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+		for (let i = 1; i <= 10; i++) await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x + i * 17, y: y + i }] });
+		await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+	};
+	await phone.goto(`/project/${shop.id}/overview`);
+	await phone.getByTestId('cc-section-decide').click();
+	await expect(title(phone)).toContainText('Startbild');
+	await expect.poll(() => card(phone).locator('img').evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth > 0)).toBe(true);
+	await swipe('decision-pictures');
+	await expect(title(phone)).toContainText('Newsletter');
+	await expect(phone.getByTestId('image-dialog'), 'a swipe is not a tap on the picture').toHaveCount(0);
+	await swipe('decision-title');
+	await expect(card(phone)).toHaveCount(0);
+	await expect.poll(async () => (await state('picture')).answer, { timeout: 15_000 }).toBe('Ja');
+	await expect.poll(async () => (await state('finger')).answer, { timeout: 15_000 }).toBe('Ja');
+	await context.close();
+});
+
+test('the overview on a phone shows the first card and its keys without scrolling; the board decides nothing', async () => {
+	const t = await task(shop.id, 'Kasse');
+	await mcp(mcpApi, token, 'add_attachment', { taskID: t.id, filename: 'kasse.png', mediaType: 'image/png', dataBase64: await mockup(), buildID: 'web-15', label: 'Kasse', platform: 'web' });
+	await mcp(mcpApi, token, 'request_review', { taskID: t.id, summary: 'Die Kasse ist fertig. Bitte Datum und Personenzahl ansehen.', harmless: true, agentName: 'Claude' });
+	await page.setViewportSize({ width: 390, height: 844 });
+	await page.goto(`/project/${shop.id}/overview`);
+	await expect(page.getByTestId('cc-board')).toBeVisible();
+	await expect(page.getByTestId('oc-review-waits')).toBeVisible();
+	for (const id of ['question-answer', 'question-option', 'review-accept', 'review-changes']) await expect(page.getByTestId('cc-board').getByTestId(id)).toHaveCount(0);
+	await page.getByTestId('cc-section-decide').click();
+	await expect(card()).toHaveAttribute('data-kind', 'review');
+	await expect(card().getByTestId('decision-pictures').locator('img')).toBeVisible();
+	await expect(title()).toContainText('Datum und Personenzahl');
+	const dir = process.env.E2E_PICTURES;
+	if (dir) await page.screenshot({ path: `${dir}/ueberblick-handy-review.png`, animations: 'disabled' });
+	await expect(card().getByTestId('decision-yes')).toBeInViewport({ ratio: 1 });
+	await expect(card().getByTestId('decision-pictures')).toBeInViewport({ ratio: 1 });
+	expect(await page.evaluate(() => window.scrollY)).toBe(0);
+	await page.setViewportSize({ width: 1280, height: 900 });
+});
+
+test('a deletion request stands in the stack of its project, too', async () => {
+	const t = await task(cafe.id, 'Alte Entwürfe');
+	const added = await mcp(mcpApi, token, 'add_attachment', { taskID: t.id, filename: 'alt.png', mediaType: 'image/png', dataBase64: await mockup(), buildID: 'web-16', label: 'Alter Entwurf', platform: 'web' });
+	// A deletion is never done at once: the agent only gets "confirmation_required".
+	await expect(mcp(mcpApi, token, 'delete_attachment', { attachmentID: (added.attachmentID ?? added.id) as string })).rejects.toThrow('confirmation_required');
+	await page.goto(`/project/${cafe.id}/overview`);
+	await page.getByTestId('cc-section-decide').click();
+	await expect(page.getByTestId('stack-extra').or(card())).toBeVisible();
+	await expect(await bringUpExtra(page, 'confirm-card')).toContainText('Alte Entwürfe');
 });
 
 test('pictures: light and dark, phone and computer, no sideways scrolling', async () => {
 	// A fresh set on top: the review with its picture, a yes-or-no question above it.
 	const t = await task(cafe.id, 'Speisekarte');
 	await mcp(mcpApi, token, 'add_attachment', { taskID: t.id, filename: 'karte.png', mediaType: 'image/png', dataBase64: await mockup(), buildID: 'web-13', label: 'Entwurf der Startseite', platform: 'web' });
-	const q = await mcp(mcpApi, token, 'ask_question', { taskID: t.id, prompt: 'Soll die Reservierung so auf die Startseite?', options: ['Ja', 'Nein'], agentName: 'Claude' });
+	const q = await mcp(mcpApi, token, 'ask_question', { taskID: t.id, prompt: 'Soll die Reservierung so auf die Startseite?', options: ['Ja', 'Nein'], harmless: true, agentName: 'Claude' });
 	expect(q.id).toBeTruthy();
 	const dir = process.env.E2E_PICTURES;
 	const storageState = await page.context().storageState();
@@ -195,8 +281,6 @@ test('pictures: light and dark, phone and computer, no sideways scrolling', asyn
 				await expect(card(p)).toBeVisible();
 				await expect.poll(() => card(p).locator('img').first().evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth > 0)).toBe(true);
 				expect(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${name} ${device}`).toBe(true);
-				// The picture is about the stack: its top edge at the top of the screen, so the card and its keys are in view.
-				await p.getByTestId('stack-count').evaluate((e) => e.scrollIntoView({ block: 'start' }));
 				if (dir) await p.screenshot({ path: `${dir}/stapel-${name}-${device}-${colorScheme === 'light' ? 'hell' : 'dunkel'}.png`, animations: 'disabled' });
 			}
 			await context.close();

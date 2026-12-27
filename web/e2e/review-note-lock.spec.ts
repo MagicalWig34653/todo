@@ -27,7 +27,7 @@ async function post<T>(path: string, data: unknown): Promise<T> {
 async function reviewCard(name: string, extra: Record<string, unknown> = {}) {
 	const title = `${name} ${Date.now().toString(36)}-${++serial}`;
 	const task = await post<{ id: string }>('/v1/tasks', { projectID, title });
-	const review = await post<{ id: string }>(`/v1/tasks/${task.id}/review`, { summary: 'Fertig zum Ansehen.', agentName: 'Claude Code', ...extra });
+	const review = await post<{ id: string }>(`/v1/tasks/${task.id}/review`, { harmless: true, summary: 'Fertig zum Ansehen.', agentName: 'Claude Code', ...extra });
 	return { title, taskID: task.id, reviewID: review.id };
 }
 const VARIANTS = { variants: [{ id: 'a', label: 'Windkarte' }, { id: 'b', label: 'Radarkarte' }] };

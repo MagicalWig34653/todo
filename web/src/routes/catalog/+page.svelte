@@ -68,7 +68,7 @@
 	let yesNo = $state<string | null>(null);
 	let picked = $state<string | null>(null);
 	const choices = ['Als Fenster an der Seite', 'Auf einer eigenen Seite'];
-	const glyphNames: Record<GlyphName, string> = { left: 'Links', right: 'Rechts', dash: 'Nichts', bang: 'Achtung', trash: 'Löschen' };
+	const glyphNames: Record<GlyphName, string> = { left: 'Links', right: 'Rechts', dash: 'Nichts', bang: 'Achtung', check: 'Erledigt', trash: 'Löschen' };
 
 	const ranges = [
 		{ value: 'week', label: 'Woche' },
@@ -177,6 +177,7 @@
 		<div class="flex flex-wrap items-center gap-3">
 			<Button onclick={load} loading={waiting} data-testid="key-try">Ausprobieren</Button>
 			<Button variant="secondary">Nebentaste</Button>
+			<Button variant="talk">Antworten</Button>
 			<Button variant="destructive">Löschen</Button>
 			<Button variant="ghost">Flach</Button>
 			<Button variant="link">Verweis</Button>

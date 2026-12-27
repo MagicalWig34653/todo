@@ -120,7 +120,7 @@ test('Overview card and task detail: long options wrap (320px, 200%)', async () 
 	await expectContained(await bringUp(page, { hasText: 'Frage Ueberblick' }), { page: false });
 	await shot('overview-320-200pct');
 
-	// Board card (question inline) and its detail dialog.
+	// Board card (says that a question waits) and its detail dialog.
 	await page.getByRole('tab', { name: 'Board' }).click();
 	const ocCard = page.getByTestId('oc-card').filter({ hasText: 'Ueberblick' }).first();
 	await expect(ocCard).toBeVisible();

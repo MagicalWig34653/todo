@@ -14,6 +14,7 @@ const FOR_YOU = [
 	'ForYouMore',
 	'decisions/DecisionStack',
 	'decisions/DecisionCard',
+	'decisions/ProjectDecisionStack',
 	...['AccessRequestCard', 'ConfirmationCard', 'DeletionBundleCard', 'QuestionAnswer', 'ReviewActions', 'ReviewDecision', 'ReviewFiles', 'ReviewVariants', 'VariantFile'].map(
 		(name) => `overview/${name}`
 	)

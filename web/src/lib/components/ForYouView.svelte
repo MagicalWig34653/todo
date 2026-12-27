@@ -14,6 +14,7 @@
 	import { cardDetail } from '#lib/cardDetail.svelte.js';
 	import DecisionStack from './decisions/DecisionStack.svelte';
 	import type { StackRef } from '#lib/decisionStack.js';
+	import { requestRefs } from '#lib/stackRequests.js';
 	import { cardOfConfirmation, cardOfNeed, cardOfPost, cardTabOfNeed, cardTabOfPost, uniqueCards, type CardRef } from '#lib/cardRef.js';
 	import { actionRequest, appendPosts, mergeFirstPage, needDetailText, previewParts, needKindKey, postTitleKey, type ActionRequest, type ForYouAccessRequest, type ForYouAction, type ForYouConfirmation, type ForYouImage, type ForYouNeed, type ForYouPage, type ForYouPost } from '#lib/forYou.js';
 	import { type MessageKey, t } from '#lib/i18n/index.js';
@@ -100,11 +101,13 @@
 	const otherNeeds = $derived(needs.filter((n) => n.kind !== 'question' && n.kind !== 'review' && n.kind !== 'plan'));
 	/** Requests with controls of their own take their place in the stack by their time. */
 	const extras = $derived<StackRef[]>([
-		...confirmationCards.map((c) => ({ id: `confirmation:${c.item.id}`, createdAt: c.item.createdAt, done: !!c.result })),
-		...bundleCards.map((b) => ({ id: `bundle:${b.id}`, createdAt: b.item.createdAt, done: !!b.outcome })),
-		...accessRequests.map((a) => ({ id: `access:${a.id}`, createdAt: a.lastAt })),
-		...assistantAsks.map((a) => ({ id: `assistant:${a.id}`, createdAt: a.createdAt })),
-		...roleAsks.map((r) => ({ id: `role:${r.projectID}:${r.userID}`, createdAt: r.createdAt }))
+		...requestRefs({
+			confirmations: confirmationCards.map((c) => ({ item: c.item, done: !!c.result })),
+			bundles: bundleCards.map((b) => ({ id: b.id, item: b.item, done: !!b.outcome })),
+			access: accessRequests,
+			roles: roleAsks
+		}),
+		...assistantAsks.map((a) => ({ id: `assistant:${a.id}`, createdAt: a.createdAt, label: t('stack.request.assistant') }))
 	]);
 	/** Whether the stack shows anything; null until it has loaded. */
 	let stackShows = $state<boolean | null>(null);
@@ -339,7 +342,7 @@
 	{:else}
 		{#if quiet}<EmptyState title={t('forYou.empty')} icon={Sparkles}><p>{t('forYou.emptyHint')}</p></EmptyState>{/if}
 		<div class={['flex flex-col gap-3', stackShows === false && !extraShows && !listed && 'hidden']} data-testid="needs-you">
-			<h3 class="label-mono">{t('forYou.needsYou')}</h3>
+			{#if !stackShows && !extraShows}<h3 class="label-mono">{t('forYou.needsYou')}</h3>{/if}
 			<DecisionStack {extras} extra={extraCard} onchanged={changed} oncount={(_, shows) => (stackShows = shows)} showEmpty={false} />
 			<!-- Not decisions: blocked and due work, and cards handed to this person. -->
 			{#each otherNeeds as item (item.id)}

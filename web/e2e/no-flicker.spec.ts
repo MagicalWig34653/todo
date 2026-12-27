@@ -76,7 +76,7 @@ test.beforeAll(async ({ browser }) => {
 	await call(anna, 'put', `/v1/projects/${projectID}/grants`, { principalType: 'person', principalID: benID, role: 'edit' });
 	const task = async (title: string) => (await call<{ id: string }>(anna, 'post', '/v1/tasks', { projectID, title })).id;
 	const review = await task('Startseite prüfen');
-	await call(anna, 'post', `/v1/tasks/${review}/review`, { summary: 'Startseite fertig.', reviewerID: annaID });
+	await call(anna, 'post', `/v1/tasks/${review}/review`, { harmless: true, summary: 'Startseite fertig.', reviewerID: annaID });
 	for (const [title, prompt] of [
 		['Farbe klären', 'Blau oder Grün?'],
 		['Termin klären', 'Montag oder Dienstag?'],
@@ -89,7 +89,7 @@ test.beforeAll(async ({ browser }) => {
 		await call(anna, 'put', `/v1/questions/${q.id}/assignee`, { assigneeID: annaID });
 	}
 	const overviewReview = await task('Impressum prüfen');
-	await call(anna, 'post', `/v1/tasks/${overviewReview}/review`, { summary: 'Impressum fertig.', reviewerID: annaID });
+	await call(anna, 'post', `/v1/tasks/${overviewReview}/review`, { harmless: true, summary: 'Impressum fertig.', reviewerID: annaID });
 	const sizeTask = await task('Größe klären');
 	await call(anna, 'post', `/v1/tasks/${sizeTask}/questions`, { prompt: 'Klein oder Groß?', options: ['Klein', 'Groß'] });
 	// The project overview is a management-mode view.

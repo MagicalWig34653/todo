@@ -21,7 +21,12 @@ describe('For you: the decision stack replaces the lists (card 8D7100AF)', () =>
 
 	it('shows the same stack in "Für dich" and in the overview of a project, there only for that project', () => {
 		expect(view).toContain('<DecisionStack {extras}');
-		expect(read('CommandCenter.svelte')).toContain('<DecisionStack {projectID}');
+		expect(read('CommandCenter.svelte')).toContain('<ProjectDecisionStack {projectID}');
+		expect(read('decisions/ProjectDecisionStack.svelte')).toContain('<DecisionStack {projectID}');
+	});
+
+	it('offers no second place to decide on a board card of the overview', () => {
+		expect(read('overview/OverviewCard.svelte')).not.toMatch(/QuestionAnswer|ReviewDecision/);
 	});
 
 	it('lists no question, review or plan a second time', () => {

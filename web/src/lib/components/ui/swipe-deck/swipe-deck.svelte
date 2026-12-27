@@ -64,8 +64,8 @@
 </script>
 
 <div data-slot="swipe-deck" class={cn('relative isolate', behind > 0 && 'pb-2', behind > 1 && 'pb-4', className)}>
-	{#if behind > 1}<div class="surface-module absolute inset-x-6 top-6 bottom-0 -z-20 rounded-2xl opacity-60" aria-hidden="true"></div>{/if}
-	{#if behind > 0}<div class={['surface-module absolute inset-x-3 top-3 -z-10 rounded-2xl opacity-80', behind > 1 ? 'bottom-2' : 'bottom-0']} aria-hidden="true"></div>{/if}
+	{#if behind > 1}<div class="surface-module absolute inset-x-6 top-6 bottom-0 -z-20 rounded-[1.625rem] opacity-60" aria-hidden="true"></div>{/if}
+	{#if behind > 0}<div class={['surface-module absolute inset-x-3 top-3 -z-10 rounded-[1.625rem] opacity-80', behind > 1 ? 'bottom-2' : 'bottom-0']} aria-hidden="true"></div>{/if}
 	<!-- svelte-ignore a11y_no_static_element_interactions, a11y_click_events_have_key_events -->
 	<div
 		class={['relative touch-pan-y [&_[data-swipe-handle]]:touch-none', dragging ? 'cursor-grabbing select-none' : 'transition-transform duration-200 motion-reduce:transition-none']}

@@ -52,7 +52,7 @@ test.beforeAll(async ({ browser }) => {
 	const phoneTask = await mk('Handyaufgabe');
 	const timeTask = await mk('Zeitaufgabe');
 	ids = { project: project.id, windowTask: windowTask.id, toastTask: toastTask.id, phoneTask: phoneTask.id, timeTask: timeTask.id };
-	for (const id of [windowTask.id, toastTask.id, phoneTask.id, timeTask.id]) await post(`/v1/tasks/${id}/review`, { summary: 'Fertig zum Ansehen.', agentName: 'Claude Code' });
+	for (const id of [windowTask.id, toastTask.id, phoneTask.id, timeTask.id]) await post(`/v1/tasks/${id}/review`, { harmless: true, summary: 'Fertig zum Ansehen.', agentName: 'Claude Code' });
 });
 test.afterAll(async () => {
 	await page?.context().close();

@@ -31,7 +31,7 @@ async function call<T>(page: Page, method: 'post' | 'put' | 'patch' | 'get', url
 }
 const assigneeOf = async (id: string) => (await call<{ task: { assigneeID?: string } }>(anna, 'get', `/v1/tasks/${id}/context`)).task.assigneeID ?? null;
 const dialog = (p: Page) => p.getByTestId('card-dialog');
-const requestReview = (id: string, reviewerID: string, name: string) => call(anna, 'post', `/v1/tasks/${id}/review`, { summary: `Ergebnis ${name} fertig.`, reviewerID });
+const requestReview = (id: string, reviewerID: string, name: string) => call(anna, 'post', `/v1/tasks/${id}/review`, { harmless: true, summary: `Ergebnis ${name} fertig.`, reviewerID });
 const side = (p: Page) => dialog(p).getByTestId('side-assignee');
 const openCard = (p: Page, id: string) => p.goto(`/project/${projectID}?card=task:${id}`);
 const row = (p: Page, title: string) => p.getByTestId('task-item').filter({ hasText: title });
@@ -265,7 +265,7 @@ test('phone: the stack and handover fit without horizontal scrolling', async () 
 
 test('the navigation counts only what concerns the account, "Jetzt" shows everything', async () => {
 	const own = await createTask('Frage nur an Ben');
-	const question = await call<{ id: string }>(anna, 'post', `/v1/tasks/${own}/questions`, { prompt: 'Passt der Termin?', options: ['Ja', 'Nein'] });
+	const question = await call<{ id: string }>(anna, 'post', `/v1/tasks/${own}/questions`, { prompt: 'Passt der Termin?', options: ['Ja', 'Nein'], harmless: true });
 	await call(anna, 'put', `/v1/questions/${question.id}/assignee`, { assigneeID: benID });
 	// Three things wait in the project: two reviews Anna decides and one question for Ben.
 	await anna.goto('/for-you');

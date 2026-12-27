@@ -45,7 +45,7 @@ const PDF = Buffer.from('%PDF-1.1\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2
 let projectID = '';
 async function makeReview(key: string, title: string, variants: Variant[] | null, summary = `Ergebnis zu ${title}.\n- Neu: Prototyp\n- Offen: Entscheidung`): Promise<Made> {
 	const t = await post<{ id: string }>('/v1/tasks', { projectID, title });
-	const r = await post<{ id: string }>(`/v1/tasks/${t.id}/review`, { summary, agentName: 'Claude Code', ...(variants ? { variants } : {}) });
+	const r = await post<{ id: string }>(`/v1/tasks/${t.id}/review`, { harmless: true, summary, agentName: 'Claude Code', ...(variants ? { variants } : {}) });
 	return (made[key] = { taskID: t.id, reviewID: r.id, title });
 }
 const status = async (taskID: string) => ((await (await page.request.get(`/v1/tasks/${taskID}/context`)).json()) as { task: { status: string } }).task.status;
@@ -117,7 +117,7 @@ test.beforeAll(async ({ browser }) => {
 	const v1 = await post<{ id: string }>('/v1/tasks', { projectID, title: 'Kartenwahl Regenvorhersage' });
 	const wind = await upload(v1.id, 'windkarte.png', 'image/png', image('windkarte'));
 	const radar = await upload(v1.id, 'radarkarte.png', 'image/png', image('radarkarte'));
-	const r1 = await post<{ id: string }>(`/v1/tasks/${v1.id}/review`, {
+	const r1 = await post<{ id: string }>(`/v1/tasks/${v1.id}/review`, { harmless: true,
 		summary: 'Zwei Kartenarten sind als Prototyp fertig. Welche kommt in die Regenvorhersage?',
 		agentName: 'Claude Code',
 		variants: [
@@ -131,7 +131,7 @@ test.beforeAll(async ({ browser }) => {
 	const v2 = await post<{ id: string }>('/v1/tasks', { projectID, title: 'Farbschema Warnstufen' });
 	const temp = await upload(v2.id, 'temperaturkarte.png', 'image/png', image('temperaturkarte'));
 	const pdf = await upload(v2.id, 'skizze.pdf', 'application/pdf', PDF);
-	const r2 = await post<{ id: string }>(`/v1/tasks/${v2.id}/review`, {
+	const r2 = await post<{ id: string }>(`/v1/tasks/${v2.id}/review`, { harmless: true,
 		summary: 'Drei Farbschemata zur Auswahl.',
 		agentName: 'Claude Code',
 		variants: [
@@ -149,7 +149,7 @@ test.beforeAll(async ({ browser }) => {
 	const v3 = await post<{ id: string }>('/v1/tasks', { projectID, title: 'Bulk Variante Eins' });
 	const w3 = await upload(v3.id, 'windkarte.png', 'image/png', image('windkarte'));
 	const r3 = await upload(v3.id, 'radarkarte.png', 'image/png', image('radarkarte'));
-	const rv3 = await post<{ id: string }>(`/v1/tasks/${v3.id}/review`, {
+	const rv3 = await post<{ id: string }>(`/v1/tasks/${v3.id}/review`, { harmless: true,
 		summary: 'Zwei Kartenarten, noch ohne Entscheidung.',
 		agentName: 'Claude Code',
 		variants: [
@@ -265,7 +265,7 @@ test('card detail: text-only variants show no picture area; choosing one shows t
 test('card detail: a chosen PDF variant shows a compact tile with the file name that opens the PDF', async () => {
 	const t = await post<{ id: string }>('/v1/tasks', { projectID, title: 'Skizze als PDF' });
 	const pdf = await upload(t.id, 'skizze.pdf', 'application/pdf', PDF);
-	const rv = await post<{ id: string }>(`/v1/tasks/${t.id}/review`, {
+	const rv = await post<{ id: string }>(`/v1/tasks/${t.id}/review`, { harmless: true,
 		summary: 'Zwei Entwürfe.', agentName: 'Claude Code',
 		variants: [{ id: 'a', label: 'Nur Text', description: 'Ohne Anhang.' }, { id: 'b', label: 'Als PDF', description: 'Anhang ohne Vorschau.', attachmentID: pdf }]
 	});

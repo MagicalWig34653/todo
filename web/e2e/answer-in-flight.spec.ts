@@ -16,7 +16,7 @@ test.beforeAll(async ({ browser }) => {
 	project = (await (await page.request.post('/v1/projects', { ...json, data: { name: 'Flugprojekt' } })).json()).id;
 	for (const name of ['A', 'B', 'C']) {
 		const task = (await (await page.request.post('/v1/tasks', { ...json, data: { projectID: project, title: `Flugaufgabe ${name}` } })).json()).id;
-		expect((await page.request.post(`/v1/tasks/${task}/questions`, { ...json, data: { prompt: `Flugfrage ${name}?`, options: ['Ja', 'Nein'] } })).status()).toBe(201);
+		expect((await page.request.post(`/v1/tasks/${task}/questions`, { ...json, data: { prompt: `Flugfrage ${name}?`, options: ['Ja', 'Nein'], harmless: true } })).status()).toBe(201);
 	}
 });
 test.afterAll(async () => {
@@ -118,10 +118,10 @@ test('a review accepted and a question answered after a reload are each counted 
 	second = (await (await page.request.post('/v1/projects', { ...json, data: { name: 'Zweitprojekt' } })).json()).id;
 	for (const name of ['D', 'E', 'F', 'G']) {
 		const task = (await (await page.request.post('/v1/tasks', { ...json, data: { projectID: second, title: `Flugaufgabe ${name}` } })).json()).id;
-		expect((await page.request.post(`/v1/tasks/${task}/questions`, { ...json, data: { prompt: `Flugfrage ${name}?`, options: ['Ja', 'Nein'] } })).status()).toBe(201);
+		expect((await page.request.post(`/v1/tasks/${task}/questions`, { ...json, data: { prompt: `Flugfrage ${name}?`, options: ['Ja', 'Nein'], harmless: true } })).status()).toBe(201);
 	}
 	const reviewed = (await (await page.request.post('/v1/tasks', { ...json, data: { projectID: second, title: 'Fluganstrich' } })).json()).id;
-	expect((await page.request.post(`/v1/tasks/${reviewed}/review`, { ...json, data: { summary: 'Anstrich ist fertig.', agentName: 'Claude Code' } })).status()).toBeLessThan(300);
+	expect((await page.request.post(`/v1/tasks/${reviewed}/review`, { ...json, data: { harmless: true, summary: 'Anstrich ist fertig.', agentName: 'Claude Code' } })).status()).toBeLessThan(300);
 
 	await page.goto('/for-you');
 	await expect(secondMark()).toHaveAttribute('data-count', '5');

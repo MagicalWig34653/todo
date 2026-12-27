@@ -25,7 +25,7 @@ async function task(title: string): Promise<string> {
 }
 async function question(title: string, prompt: string) {
 	const id = await task(title);
-	expect((await page.request.post(`/v1/tasks/${id}/questions`, { ...json, data: { prompt, options: ['Ja', 'Nein'] } })).status()).toBe(201);
+	expect((await page.request.post(`/v1/tasks/${id}/questions`, { ...json, data: { prompt, options: ['Ja', 'Nein'], harmless: true } })).status()).toBe(201);
 }
 async function openAll() {
 	await page.goto('/for-you');

@@ -127,13 +127,13 @@ test('every kind of entry is on the page', async () => {
 	const blocked = await task(fest, 'Getränke bestellen');
 	await put(`/v1/tasks/${blocked}/structure`, { blockedReason: 'Wartet auf das Angebot des Lieferanten.' });
 	const stage = await task(fest, 'Bühne planen');
-	await post(`/v1/tasks/${stage}/questions`, { prompt: 'Soll die Bühne auf den Hof?', options: ['Ja', 'Nein'], blocking: true });
+	await post(`/v1/tasks/${stage}/questions`, { prompt: 'Soll die Bühne auf den Hof?', options: ['Ja', 'Nein'], harmless: true, blocking: true });
 	const flyer = await task(fest, 'Flyer ansehen');
-	await post(`/v1/tasks/${flyer}/review`, { summary: 'Der Flyer für das Vereinsfest ist fertig.', agentName: 'Claude Code', reviewerID: me, attachmentIDs: [await upload(flyer, 'flyer-entwurf.png', 'radarkarte')] });
+	await post(`/v1/tasks/${flyer}/review`, { harmless: true, summary: 'Der Flyer für das Vereinsfest ist fertig.', agentName: 'Claude Code', reviewerID: me, attachmentIDs: [await upload(flyer, 'flyer-entwurf.png', 'radarkarte')] });
 	const poster = await task(fest, 'Plakat auswählen');
 	const first = await upload(poster, 'plakat-a.png', 'radarkarte');
 	const second = await upload(poster, 'plakat-b.png', 'radarkarte');
-	await post(`/v1/tasks/${poster}/review`, { summary: 'Zwei Entwürfe für das Plakat.', agentName: 'Claude Code', reviewerID: me, variants: [{ id: 'a', label: 'Variante A', attachmentID: first }, { id: 'b', label: 'Variante B', attachmentID: second }] });
+	await post(`/v1/tasks/${poster}/review`, { harmless: true, summary: 'Zwei Entwürfe für das Plakat.', agentName: 'Claude Code', reviewerID: me, variants: [{ id: 'a', label: 'Variante A', attachmentID: first }, { id: 'b', label: 'Variante B', attachmentID: second }] });
 
 	// The agent side is a real connection: it asks to delete files and a project, and knocks at a project it may not see.
 	const agent = await connect(page, 'Claude Code', [fest, shop, doomed], 'projects:read projects:write tasks:read tasks:write attachments:read attachments:write');

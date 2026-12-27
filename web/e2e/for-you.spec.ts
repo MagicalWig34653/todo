@@ -27,15 +27,15 @@ test('empty state, then a stack card with yes and no and a progress post; answer
 	const project = await (await page.request.post('/v1/projects', { ...json, data: { name: 'Feedprojekt' } })).json();
 	const task = await (await page.request.post('/v1/tasks', { ...json, data: { projectID: project.id, title: 'Feedaufgabe' } })).json();
 	expect((await page.request.post(`/v1/tasks/${task.id}/progress-notes`, { ...json, data: { note: 'Halbzeit erreicht', percent: 50 } })).status()).toBe(201);
-	expect((await page.request.post(`/v1/tasks/${task.id}/questions`, { ...json, data: { prompt: 'Mobil zuerst?', options: ['Ja', 'Nein'], blocking: true } })).status()).toBe(201);
+	expect((await page.request.post(`/v1/tasks/${task.id}/questions`, { ...json, data: { prompt: 'Mobil zuerst?', options: ['Ja', 'Nein'], harmless: true, blocking: true } })).status()).toBe(201);
 
 	await page.goto('/for-you');
 	const card = page.getByTestId('decision-card').filter({ hasText: 'Mobil zuerst?' });
 	await expect(card).toBeVisible();
 	await expect(page.getByTestId('post-card').filter({ hasText: 'Halbzeit erreicht' })).toBeVisible();
-	// Device look (card 5ED46CE1): catalog module, "Ja" is the dark main key, progress as ticks with its number.
-	await expect(card).toHaveAttribute('data-slot', 'card');
-	await expect(card.getByTestId('decision-yes')).not.toHaveClass(/surface-key/);
+	// Device look (card 5ED46CE1): catalog module, both keys alike (none is put forward, card 8D7100AF), progress as ticks.
+	await expect(card.locator('[data-slot="card"]')).toBeVisible();
+	await expect(card.getByTestId('decision-yes')).toHaveClass(/surface-key/);
 	await expect(card.getByTestId('decision-no')).toHaveClass(/surface-key/);
 	const progress = page.getByTestId('post-card').filter({ hasText: 'Halbzeit erreicht' });
 	await expect(progress.locator('[data-slot="ticks"]')).toHaveAttribute('aria-valuenow', '50');
@@ -91,11 +91,11 @@ test('the newest questions and reviews are on top of the stack', async () => {
 	const project = await call('/v1/projects', { name: 'Hofladen-Webshop' });
 	const card = async (title: string) => (await call('/v1/tasks', { projectID: project.id, title })).id;
 	const ask = (taskID: string, prompt: string, blocking = false) =>
-		call(`/v1/tasks/${taskID}/questions`, { prompt, options: ['Ja', 'Nein'], blocking, assigneeID: me });
+		call(`/v1/tasks/${taskID}/questions`, { prompt, options: ['Ja', 'Nein'], harmless: true, blocking, assigneeID: me });
 	const shop = await card('Bestellseite');
 	for (let i = 1; i <= 10; i++) await ask(shop, `Ältere Frage ${i}: Sorte ${i} ins Sortiment?`);
 	await ask(shop, 'Darf die Kasse ohne Kundenkonto bestellen lassen?', true);
-	await call(`/v1/tasks/${await card('Startseite')}/review`, { summary: 'Neue Startseite ist fertig zum Ansehen.', reviewerID: me });
+	await call(`/v1/tasks/${await card('Startseite')}/review`, { harmless: true, summary: 'Neue Startseite ist fertig zum Ansehen.', reviewerID: me });
 	await ask(shop, 'Neueste Frage: Abholung auch samstags?');
 
 	await page.goto('/for-you');
