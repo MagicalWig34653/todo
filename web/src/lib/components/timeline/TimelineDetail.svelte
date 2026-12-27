@@ -4,7 +4,7 @@
 	import { berlinToDate } from '#lib/calendar.js';
 	import { t, type MessageKey } from '#lib/i18n/index.js';
 	import { formatWhen } from '#lib/planning.js';
-	import { addDays, dayDiff, dayOf, longDay, progressOf, shiftInstant, type TimelineRow } from '#lib/timeline.js';
+	import { addDays, dayDiff, dayOf, isLate, longDay, progressOf, shiftInstant, spanOf, type TimelineRow } from '#lib/timeline.js';
 	import { conflictText } from './text.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
@@ -40,8 +40,9 @@
 	const editable = $derived(row.canEdit && row.status !== 'done');
 	const progress = $derived(progressOf(row));
 	const note = $derived(conflictText(row));
-	const late = $derived(row.conflicts.some((c) => c.lateDays !== undefined));
-	const duration = $derived(row.start && row.end && row.start <= row.end ? dayDiff(row.start, row.end) + 1 : null);
+	const late = $derived(isLate(row));
+	const span = $derived(spanOf(row, dayOf(new Date())));
+	const duration = $derived(span.start && span.end && span.start <= span.end ? dayDiff(span.start, span.end) + 1 : null);
 
 	let prerequisites = $state<string[] | null>(null);
 	let successors = $state<string[] | null>(null);
@@ -142,10 +143,18 @@
 	{#if row.status === 'done'}<Status state="done" class="mb-2">{t('timeline.done')}</Status>{/if}
 	{#if error}<Message tone="error" class="mb-2" data-testid="timeline-detail-error">{t(error)}</Message>{/if}
 
-	{@render dateLine(t('timeline.start'), row.start, moveStart, setStart, 'start')}
-	{@render dateLine(t('timeline.due'), row.end && row.dueAt ? dayOf(row.dueAt) : undefined, moveDue, setDue, 'due')}
+	<!-- Worked cards: the days come from the history and are facts; only the due date can still be changed. -->
+	{#if row.workStart}
+		{@render fact(t('timeline.begun'), longDay(row.workStart), 'work-start')}
+		{#if row.workEnd}{@render fact(t(row.status === 'done' ? 'timeline.finished' : 'timeline.handedOver'), longDay(row.workEnd), 'work-end')}{/if}
+	{:else}
+		{@render dateLine(t('timeline.start'), row.start, moveStart, setStart, 'start')}
+	{/if}
+	{#if !row.workStart || row.dueAt || editable}
+		{@render dateLine(t('timeline.due'), row.end && row.dueAt ? dayOf(row.dueAt) : undefined, moveDue, setDue, 'due')}
+	{/if}
 	{#if !row.canEdit}<p class="text-muted-foreground border-b py-2" data-testid="timeline-read-only">{t('timeline.readOnly')}</p>{/if}
-	{#if sheet && editable && row.start && row.dueAt}
+	{#if sheet && editable && !row.workStart && row.start && row.dueAt}
 		<div class="flex flex-wrap gap-2 border-b py-2.5">
 			<Button variant="outline" class="h-11" loading={busy} data-testid="timeline-both-day" onclick={() => moveBoth(1)}>{t('timeline.bothDay')}</Button>
 			<Button variant="outline" class="h-11" loading={busy} data-testid="timeline-both-week" onclick={() => moveBoth(7)}>{t('timeline.bothWeek')}</Button>
@@ -153,7 +162,7 @@
 	{/if}
 
 	{#if milestones.length}{@render fact(t('timeline.milestones'), milestones.join(', '), 'milestones-of')}{/if}
-	{#if duration !== null}{@render fact(t('timeline.duration'), duration === 1 ? t('timeline.day') : t('timeline.days', { count: duration }), 'duration')}{/if}
+	{#if duration !== null}{@render fact(t(row.workStart ? 'timeline.workTime' : 'timeline.duration'), duration === 1 ? t('timeline.day') : t('timeline.days', { count: duration }), 'duration')}{/if}
 	{#if progress !== null}
 		<div class="border-b py-2.5" data-testid="timeline-detail-progress">
 			<div class="flex justify-between gap-3"><span class="text-muted-foreground">{t('timeline.progress')}</span><span class="font-semibold">{t('timeline.percent', { percent: progress })}</span></div>

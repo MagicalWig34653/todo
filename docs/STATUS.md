@@ -33,6 +33,12 @@
 - Seite „Rechner“ (`/machines`) ersetzt die Pipeline-Übersicht; neue Werkzeuge `report_machines`/`get_machines`, Scope `machines:write`, `report_seats` mit `machine`. Beschreibung und Inventar: `docs/MACHINES.md`.
 - Offen: sendendes Skript im Orchestrator (eigener Auftrag); bis dahin zeigt die Seite „unbekannt“.
 
+## 27.12.2026: Zeitleiste zeigt Balken aus dem Verlauf (Karte `7DEEAC43`, f-2601597a, Branch `brain/timeline-bars-7deeac43`; kein Deploy)
+
+- `GET /v1/planning/timeline` und MCP `get_timeline` liefern `workStart`/`workEnd` (`planning-ext.yaml` 1.6.0, Handbuch 1.115.0); PWA: fertig grau mit Haken, läuft gefüllt, geplant als Umriss, zu spät rot umrandet, Legende.
+- Geprüft: `TimelineTests`, `MCPPlanningToolsTests`, vitest, `scripts/web-check.sh timeline` (13 Tests, Bilder hell/dunkel).
+- Offen: Die SwiftUI-App hat die Zeitleiste noch nicht; Versionen als Meilensteine legt niemand automatisch an.
+
 ## 25.12.2026: Zeitleiste lesen in der PWA (Karte `3FA84340`, f-280a3157, PR #354, Branch `brain/3fa84340-1225`; kein Deploy, kein TestFlight)
 
 - Neuer Bereich „Zeitleiste“ (`/timeline`): Desktop-Diagramm, Handy-Liste auf einer Zeitachse, Detail mit −/+ je Tag für Beginn und Fälligkeit; Daten aus Schritt 7, keine Backend-Änderung.
@@ -57,6 +63,13 @@
 - Tests: `VisibilityOpeningsTests`, `DeployTargetTests`, `web/e2e/visibility.spec.ts` (CI, mit Bildern; Rollen Lesen, Kommentieren, Bearbeiten und die Zustände leer, ladend, Fehler).
 - Offen: Rückfragen und Reviews ohne benannte Person zählen auch bei Lesenden unter „Für dich“ (älteres Verhalten).
 - Offen: Die Apple-App blendet das Übergeben von Fragen und Reviews aus Läufen noch aus und zeigt „Wer hat Zugriff“ nicht ab „Lesen“ (nicht geprüft, dort nichts geändert).
+
+## 26.12.2026: Unterer Schalter „Kanban · Liste“ entfernt (Karte `7A066404`, f-5c4244c5; Branch `brain/overview-lower-switch-7a066404`; nur PWA, kein Deploy, kein TestFlight)
+
+- Überblick im Projekt zeigt immer die Spalten; die Listen-Ansicht samt Filtern und Sortierung ist aus `CommandCenter.svelte` entfernt (`docs/ENTSCHEIDUNGEN.md`, 26.12.). Server, REST und MCP unverändert.
+- Geprüft: neuer Browser-Test in `overview-tabs.spec.ts` rot am alten Stand, grün danach; `overview-filter` und `overview-pages` grün, svelte-check 0 Fehler, vitest 2761 grün.
+- Am Mac rot, am alten Stand genauso (2 px Überstand bei 390 px): letzter Test in `overview-tabs`, Handy-Prüfung in `passkey-flow`. Maßgeblich ist die Linux-CI.
+- Offen: die iPhone-App wurde nicht geändert.
 
 ## 25.12.2026: Alte Reiter durch den Schieber ersetzt (Karte `7A066404`, f-ba27e8f0; Branch `brain/overview-tabs-7a066404-1225` auf PR #356, nur PWA, kein Deploy, kein TestFlight)
 

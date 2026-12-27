@@ -1,4 +1,4 @@
-<!-- manual-version: 1.114.0 -->
+<!-- manual-version: 1.115.0 -->
 # Todolino agent manual
 
 This manual is written for coding agents (Claude Code and others) that work for a person through the Todolino MCP server. It is served by the MCP tool `get_manual`, the MCP resource `todo://manual` and `GET /v1/manual`. Fetch it once at the start of a session and re-read the section you need when unsure. The manual is versioned (see the first line); `get_manual` returns the version and a structured `conventions` object.
@@ -422,7 +422,7 @@ All tool arguments are JSON objects; unknown fields are rejected. Ids are UUID s
 | `unassign_milestone` | tasks:write | Take a task out of a milestone. |
 | `delete_milestone` | tasks:write | Class C: asks the person to confirm deleting a milestone. |
 | `update_milestone` | tasks:write | Rename or move a milestone (`title`, `dueDate`; `null` clears the date). Assignments stay, so never delete and re-create a milestone to change it. |
-| `get_timeline` | tasks:read | Timeline window (`from`, `to` as `YYYY-MM-DD`, up to 400 days, `timeZone`, optional `projectID` or `groupID`, `limit`, `cursor`): bars with start/end, progress, milestones, edges, conflicts with `lateDays`. `unscheduled: true` lists the open cards without any date instead. |
+| `get_timeline` | tasks:read | Timeline window (`from`, `to` as `YYYY-MM-DD`, up to 400 days, `timeZone`, optional `projectID` or `groupID`, `limit`, `cursor`): bars with planned start/end and real `workStart`/`workEnd` from the history, progress, milestones, edges, conflicts with `lateDays`. `unscheduled: true` lists the open cards without any date instead. |
 | `search_tasks` | tasks:read | Search tasks in the projects of this connection. |
 | `list_labels` | labels:read | Your own labels. |
 | `create_label` | labels:write | New label (name, optional color). |
@@ -500,6 +500,8 @@ All tool arguments are JSON objects; unknown fields are rejected. Ids are UUID s
 Prompts: `setup_project`, `sync_project`, `session_start` (see "Project onboarding and keeping Todolino current").
 
 Resources: `todo://manual` (this manual, Markdown), `todo://conventions` (JSON), and the template `todo://projects/{projectID}/structure`.
+
+**Changed in 1.115.0:** real working time in the timeline (card 7DEEAC43, `planning-ext.yaml` 1.6.0), additive, no new tool, parameter or scope. `get_timeline` rows of finished and running cards carry `workStart` (first claim) and `workEnd` (last status change of a `done` or `in_review` card; omitted while `in_progress`, a running card reaches today), computed from the card's history, so old cards without any date are rows too. A card set to `in_progress` by hand and never claimed runs since that status change. Open cards (also released ones) and finished cards nobody claimed get no work bar. `start`/`end` still mean the plan. `unscheduledCount` no longer counts cards that have a work bar. To give your own work a real bar: `claim_task` before you start.
 
 **Changed in 1.114.0:** refusals in plain words (card 5FB995A1), additive, no new tool or scope. A failed tool call still carries the reason code as the first text; when the refusal is about a permission, a second text says in German what is missing and who can change it (role too low, missing scope, project not shared with this connection although the person can read it). Pass that sentence on to the person. REST 403 bodies gain the field `sentence`.
 
