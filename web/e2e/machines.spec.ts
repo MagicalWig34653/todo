@@ -244,20 +244,23 @@ test('a failed load says so and offers a way out', async () => {
 });
 
 test('a running test run or review counts as running; only real place-waiting reads as waiting for a place', async () => {
-	await call('put', '/v1/seats', {
-		header: { ampel: 'gruen' },
-		seats: [
-			{ id: 'claude-1', kind: 'claude', state: 'running', since: ago(72), machine: 'mac', ...entry('beds') },
-			{ id: 'codex-1', kind: 'codex', state: 'running', since: ago(9), machine: 'github', ...entry('recipes') }
-		],
-		queue: [
-			{ id: 'r1', type: 'rechenlauf', since: ago(95), machine: 'vm133', ...entry('boxes') },
-			{ id: 'p1', type: 'pruefung', reviewer: 'codex', since: ago(84), machine: 'vm132', ...entry('stage') },
-			{ id: 'w1', type: 'wartet', since: ago(50), machine: 'vm132', reason: 'Welche Farbe soll die Bühne haben?', ...entry('choir') },
-			{ id: 'q1', type: 'folge', since: ago(20), machine: 'mac', ...entry('pump') },
-			{ id: 'q2', type: 'folge', since: ago(4), ...entry('list') }
-		]
-	});
+	// The report is limited to one write per 5 seconds.
+	await expect(async () => {
+		await call('put', '/v1/seats', {
+			header: { ampel: 'gruen' },
+			seats: [
+				{ id: 'claude-1', kind: 'claude', state: 'running', since: ago(72), machine: 'mac', ...entry('beds') },
+				{ id: 'codex-1', kind: 'codex', state: 'running', since: ago(9), machine: 'github', ...entry('recipes') }
+			],
+			queue: [
+				{ id: 'r1', type: 'rechenlauf', since: ago(95), machine: 'vm133', ...entry('boxes') },
+				{ id: 'p1', type: 'pruefung', reviewer: 'codex', since: ago(84), machine: 'vm132', ...entry('stage') },
+				{ id: 'w1', type: 'wartet', since: ago(50), machine: 'vm132', reason: 'Welche Farbe soll die Bühne haben?', ...entry('choir') },
+				{ id: 'q1', type: 'folge', since: ago(20), machine: 'mac', ...entry('pump') },
+				{ id: 'q2', type: 'folge', since: ago(4), ...entry('list') }
+			]
+		});
+	}).toPass({ timeout: 15_000, intervals: [1000] });
 	await page.setViewportSize({ width: 1280, height: 900 });
 	await page.goto('/machines');
 	await expect(figure('working')).toHaveAttribute('data-count', '4');
