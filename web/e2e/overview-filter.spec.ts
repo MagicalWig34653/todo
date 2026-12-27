@@ -251,7 +251,7 @@ test('the filter stays in the link: reload and a copied link show the same cards
 	await expectCards(...Object.values(CARDS));
 });
 
-test('changing a filter loads nothing (no command-center request), in board and list view', async () => {
+test('changing a filter loads nothing (no command-center request), on the board', async () => {
 	await anna.goto(`/project/${projectID}/overview`);
 	await expect(bar()).toBeVisible();
 	const requests: string[] = [];
@@ -262,28 +262,24 @@ test('changing a filter loads nothing (no command-center request), in board and 
 	};
 	anna.on('request', spy);
 	try {
-		for (const view of ['kanban', 'list'] as const) {
-			await anna.getByTestId(`cc-view-${view}`).click();
-			await expect(anna.getByTestId(view === 'kanban' ? 'cc-board' : 'cc-list')).toBeVisible();
-			await expect(anna.getByTestId('oc-title')).toHaveCount(5);
-			requests.length = 0;
-			await select('Zuständig').selectOption({ label: 'Mir' });
-			await expectCards(CARDS.login);
-			await select('Label').selectOption({ label: 'Backend' });
-			await select('Frist').selectOption({ label: 'Überfällig' });
-			await select('Meilenstein').selectOption({ label: 'Beta' });
-			await select('Status').selectOption({ label: 'Offen' });
-			await bar().getByRole('searchbox').fill('login');
-			await expectCards(CARDS.login);
-			await select('Frist').selectOption({ label: 'Heute fällig' });
-			await expect(anna.getByTestId('of-empty')).toBeVisible();
-			await reset();
-			await expectCards(...Object.values(CARDS));
-			expect(requests, `${view}: requests while filtering`).toEqual([]);
-		}
+		await expect(anna.getByTestId('cc-board')).toBeVisible();
+		await expect(anna.getByTestId('oc-title')).toHaveCount(5);
+		requests.length = 0;
+		await select('Zuständig').selectOption({ label: 'Mir' });
+		await expectCards(CARDS.login);
+		await select('Label').selectOption({ label: 'Backend' });
+		await select('Frist').selectOption({ label: 'Überfällig' });
+		await select('Meilenstein').selectOption({ label: 'Beta' });
+		await select('Status').selectOption({ label: 'Offen' });
+		await bar().getByRole('searchbox').fill('login');
+		await expectCards(CARDS.login);
+		await select('Frist').selectOption({ label: 'Heute fällig' });
+		await expect(anna.getByTestId('of-empty')).toBeVisible();
+		await reset();
+		await expectCards(...Object.values(CARDS));
+		expect(requests, 'requests while filtering').toEqual([]);
 	} finally {
 		anna.off('request', spy);
-		await anna.getByTestId('cc-view-kanban').click();
 	}
 });
 
@@ -527,20 +523,6 @@ test('people menu: loading and failing are said in the menu, retry brings the pe
 	await expect(anna.getByTestId('of-people-state')).toHaveCount(0);
 	await expect(cleoOption()).toBeAttached();
 	await anna.unroute('**/v1/projects/*/assignees');
-});
-
-test('list view with a filter shows one number (Nachforderung 2)', async () => {
-	await anna.goto(`/project/${projectID}/overview`);
-	await anna.getByTestId('cc-view-list').click();
-	await expect(anna.getByTestId('cc-total')).toHaveText('5 Einträge');
-	await select('Status').selectOption({ label: 'In Prüfung' });
-	await expectCards(CARDS.invoice);
-	await expect(anna.getByTestId('of-count')).toHaveText('1 Treffer');
-	await expect(anna.getByTestId('cc-total')).toHaveCount(0);
-	await snap('liste');
-	await reset();
-	await expect(anna.getByTestId('cc-total')).toHaveText('5 Einträge');
-	await anna.getByTestId('cc-view-kanban').click();
 });
 
 test('a link to a deleted label or milestone says so and offers to drop it (Nachforderung 3)', async () => {

@@ -91,7 +91,6 @@ test('the overview uses the slider and shows every number once', async () => {
 	await expect(tabs).toHaveAttribute('data-slot', 'segmented');
 	await expect(tabs.getByRole('tab')).toHaveCount(4);
 	await expect(page.locator(slider).getByTestId('cc-brief-toggle')).toHaveAttribute('aria-pressed', 'false');
-	await expect(page.locator(slider).getByTestId('cc-view-kanban')).toHaveAttribute('aria-pressed', 'true');
 	await expect(page.getByTestId('cc-count-questions')).toHaveText('2');
 	// The numbers are in the tabs only: neither the number line below nor the project head repeats them.
 	await expect(page.getByTestId('cc-summary')).not.toContainText(/Offene Fragen|Reviews/);
@@ -123,12 +122,28 @@ test('the overview tabs keep keyboard, panel and spoken names; the briefing stil
 	await expect(brief).toHaveAttribute('aria-pressed', 'false');
 });
 
-test('on a 390 px phone the briefing key stands in the row of the view switch', async () => {
+test('on a 390 px phone the briefing key stands in the row of the refresh key', async () => {
 	await page.setViewportSize({ width: 390, height: 844 });
 	await openOverview();
-	const top = async (testid: string) => (await page.getByTestId(testid).boundingBox())!.y;
-	await expect.poll(async () => Math.abs((await top('cc-brief-toggle')) - (await top('cc-view-kanban')))).toBeLessThanOrEqual(2);
+	const middle = async (testid: string) => { const b = (await page.getByTestId(testid).boundingBox())!; return b.y + b.height / 2; };
+	await expect.poll(async () => Math.abs((await middle('cc-brief-toggle')) - (await middle('cc-refresh')))).toBeLessThanOrEqual(2);
 	await page.setViewportSize({ width: 1280, height: 860 });
+});
+
+test('the overview has no second view switch, whatever an earlier visit stored; the head switch works as before', async () => {
+	// A list view chosen before the switch was removed must not leave anybody stuck in it.
+	await page.evaluate(() => localStorage.setItem('todo.commandCenterView', '"list"'));
+	await openOverview();
+	await expect(page.getByTestId('cc-board')).toBeVisible();
+	await expect(page.getByTestId('command-center').getByRole('button', { name: /^(Kanban|Liste)$/ })).toHaveCount(0);
+	await expect(page.getByTestId('cc-filters')).toHaveCount(0);
+	const head = page.getByTestId('project-page-head');
+	for (const [name, path] of [['Board', 'board'], ['Liste', 'list']] as const) {
+		await head.getByRole('button', { name, exact: true }).click();
+		await expect(page).toHaveURL(new RegExp(`/project/${projectID}/${path}$`));
+		await expect(page.getByTestId('project-content').getByText('Eierpreise aktualisieren')).toBeVisible();
+		if (SHOTS) await page.screenshot({ path: join(SHOTS, `head-switch-${path}.png`), animations: 'disabled' });
+	}
 });
 
 test('every number stands once on the reviews tab', async () => {
