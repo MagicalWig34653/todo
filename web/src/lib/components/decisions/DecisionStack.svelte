@@ -4,7 +4,6 @@
 	import { cardDetail } from '#lib/cardDetail.svelte.js';
 	import { cardOfNeed, cardTabOfNeed, type CardRef } from '#lib/cardRef.js';
 	import { DecisionHolds, HOLD_MS, keyAction, orderStack, yesNo, type DecisionItem, type DecisionStackPage, type StackRef } from '#lib/decisionStack.js';
-	import type { ForYouImage } from '#lib/forYou.js';
 	import { t } from '#lib/i18n/index.js';
 	import { startLiveRefresh, sameList } from '#lib/liveRefresh.js';
 	import { attempt, attemptAnswer, notice } from '#lib/notice.svelte.js';
@@ -15,11 +14,12 @@
 	import { Card } from '#lib/components/ui/card/index.js';
 	import { DotGlyph } from '#lib/components/ui/dot-glyph/index.js';
 	import { previewText } from '#lib/previewText.js';
-	import { Dialog } from '#lib/components/ui/dialog/index.js';
 	import { EmptyState } from '#lib/components/ui/empty-state/index.js';
 	import { SwipeDeck } from '#lib/components/ui/swipe-deck/index.js';
 	import { Toast } from '#lib/components/ui/toast/index.js';
+	import type { ViewedFile } from '#lib/attachments.js';
 	import LoadFailed from '../app/LoadFailed.svelte';
+	import FileViewer from '../files/FileViewer.svelte';
 	import DecisionCard, { type ReplyMode } from './DecisionCard.svelte';
 	import Undo2 from '@lucide/svelte/icons/undo-2';
 
@@ -69,8 +69,9 @@
 	let sending = $state(false);
 	let announce = $state('');
 	let root = $state<HTMLElement>();
-	let zoom = $state<ForYouImage[]>([]);
-	let zoomOpen = $state(false);
+	/** The picture on the card opens in the one viewer for attachments, with the other pictures of the entry beside it. */
+	let pictures = $state<ViewedFile[]>([]);
+	let viewing = $state<ViewedFile | null>(null);
 	const holds = new DecisionHolds();
 	/** Decisions on their way to the server: "Rückgängig" must not claim to have caught one of them. */
 	const inFlight = new Map<string, Promise<void>>();
@@ -418,7 +419,7 @@
 								onsend={write}
 								onlater={postpone}
 								onopen={() => cardDetail.open(ref(item), cards, cardTabOfNeed(item))}
-								onzoom={(images) => ((zoom = images), (zoomOpen = true))}
+								onzoom={(images) => ((pictures = images.map((i) => ({ id: i.attachmentID, filename: i.filename, mediaType: i.mediaType }))), (viewing = pictures[0]))}
 								onchanged={reload}
 							/>
 						{:else}
@@ -504,10 +505,4 @@
 	</div>
 {/if}
 
-<Dialog bind:open={zoomOpen} title={zoom[0]?.label ?? zoom[0]?.filename ?? ''} class="max-w-4xl" testid="image-dialog">
-	<div class="flex max-h-[75vh] flex-col gap-3 overflow-y-auto">
-		{#each zoom as image (image.attachmentID)}
-			<img src={image.previewURL} alt={image.label ?? image.filename} class="mx-auto max-h-[75vh] w-auto max-w-full" />
-		{/each}
-	</div>
-</Dialog>
+<FileViewer bind:file={viewing} siblings={pictures} />

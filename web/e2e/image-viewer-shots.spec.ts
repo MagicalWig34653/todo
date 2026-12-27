@@ -88,7 +88,7 @@ for (const width of [390, 1280]) {
 			const { ctx, page } = await context(browser, width, scheme);
 			await page.goto(overviewPath);
 			await page.getByTestId('cc-section-decide').click();
-			await (await bringUp(page, { hasText: 'Die Startseite als langer Screenshot' })).getByTestId('file-open').first().click();
+			await (await bringUp(page, { hasText: 'Die Startseite als langer Screenshot' })).getByTestId('decision-pictures').getByRole('button').click();
 			const viewer = page.getByTestId('file-viewer');
 			await expect(viewer.getByTestId('file-viewer-image')).toBeVisible();
 			await expect.poll(() => viewer.getByTestId('file-viewer-image').evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth > 0)).toBe(true);

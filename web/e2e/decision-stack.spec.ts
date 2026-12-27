@@ -222,7 +222,7 @@ test('a finger swipes on the text and on the picture', async () => {
 	await expect.poll(() => card(phone).locator('img').evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth > 0)).toBe(true);
 	await swipe('decision-pictures');
 	await expect(title(phone)).toContainText('Newsletter');
-	await expect(phone.getByTestId('image-dialog'), 'a swipe is not a tap on the picture').toHaveCount(0);
+	await expect(phone.getByTestId('file-viewer'), 'a swipe is not a tap on the picture').toHaveCount(0);
 	await swipe('decision-title');
 	await expect(card(phone)).toHaveCount(0);
 	await expect.poll(async () => (await state('picture')).answer, { timeout: 15_000 }).toBe('Ja');

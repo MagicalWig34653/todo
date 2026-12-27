@@ -37,7 +37,7 @@ const imgWidth = async () => (await img().boundingBox())!.width;
 async function open() {
 	await page.goto(overviewPath);
 	await page.getByTestId('cc-section-decide').click();
-	await (await bringUp(page, { hasText: title })).getByTestId('file-open').first().click();
+	await (await bringUp(page, { hasText: title })).getByTestId('decision-pictures').getByRole('button').click();
 	await expect(img()).toBeVisible();
 	await expect.poll(() => img().evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth > 0)).toBe(true);
 }
@@ -253,7 +253,7 @@ test('desktop: a narrow picture at 100 % is not offered twice and the level show
 	const desk = await ctx.newPage();
 	await desk.goto(overviewPath);
 	await desk.getByTestId('cc-section-decide').click();
-	await (await bringUp(desk, { hasText: title })).getByTestId('file-open').first().click();
+	await (await bringUp(desk, { hasText: title })).getByTestId('decision-pictures').getByRole('button').click();
 	const v = desk.getByTestId('file-viewer');
 	await expect(v.getByTestId('file-viewer-image')).toBeVisible();
 	await expect(v.getByTestId('zoom-pane')).toHaveAttribute('data-zoom', 'fit');

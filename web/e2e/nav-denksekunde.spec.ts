@@ -314,7 +314,7 @@ test('after an own change the kept page is not played back (answered question st
 	await openProject('Gartenhaus');
 	await openView(page, 'overview');
 	await page.getByTestId('cc-section-decide').click();
-	await expect(page.getByTestId('decision-stack')).toContainText('Welche Farbe');
+	await bringUp(page, { hasText: 'Welche Farbe' });
 	await page.getByTestId('area-forYou').click();
 	const need = await bringUp(page, { hasText: 'Welche Farbe' });
 	const answered = page.waitForResponse((r) => r.url().includes('/answer'), SENT);

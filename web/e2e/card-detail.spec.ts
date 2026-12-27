@@ -409,7 +409,8 @@ test.describe('layout of the card window', () => {
 		await q.getByTestId('decision-open').click();
 		await expect(dialog().getByTestId('card-type')).toHaveText('Frage');
 		await expect(dialog().getByTestId('card-crumb-task')).toContainText('Fokusaufgabe');
-		await dialog().getByTestId('card-next').click();
+		// Up and down step through the stack; with this one question left there is nothing to step to.
+		await expect(dialog().getByTestId('card-next')).toBeDisabled();
 		await noOverflow('390 question');
 		await page.setViewportSize({ width: 1280, height: 800 });
 	});
@@ -520,9 +521,9 @@ test('composer: send button is always in the field, disabled when empty, Ctrl+En
 	await chooseMode(page, 'management');
 	await page.setViewportSize({ width: 390, height: 800 });
 	await page.goto(`/project/${ids.project}/overview`);
-	await page.locator('#cc-tab-questions').click();
-	const q = page.getByTestId('question').first();
-	const open = q.getByTestId('card-open');
+	await page.getByTestId('cc-section-decide').click();
+	const q = page.getByTestId('decision-card').first();
+	const open = q.getByTestId('decision-open');
 	await expect(open).toBeVisible();
 	const [qb, ob] = [await q.boundingBox(), await open.boundingBox()];
 	expect(ob!.y + ob!.height).toBeLessThanOrEqual(qb!.y + qb!.height + 1);
