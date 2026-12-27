@@ -333,13 +333,14 @@ final class ConnectionSubprojectsTests: XCTestCase {
 
     /// Removed while the person cannot read it: a later share must not bring it back through the tick.
     func testRemovingAnUnreadableProjectBelowATickKeepsItOut() async throws {
-        try await run { e in
+        // Chosen by name, and reached through the tick alone.
+        for byName in [true, false] { try await run { e in
             let owner = User(displayName: "Owner", isAdmin: false); try await owner.save(on: e.db)
             let shared = Project(ownerID: try owner.requireID(), parentID: e.root, name: "Shared"); try await shared.save(on: e.db)
             let sharedID = try shared.requireID(), person = try e.f.user.requireID()
             let sharing = try ProjectSharing(project: shared); sharing.inherits = false; try await sharing.save(on: e.db)
             let first = ProjectGrant(projectID: sharedID, principalType: "person", principalID: person, role: .read); try await first.save(on: e.db)
-            try await choose(e, [e.root, sharedID], subtrees: [e.root])
+            try await choose(e, byName ? [e.root, sharedID] : [e.root], subtrees: [e.root])
             var now = try await reach(e)
             XCTAssertEqual(now, [e.root, sharedID])
             try await first.delete(on: e.db)
@@ -348,8 +349,8 @@ final class ConnectionSubprojectsTests: XCTestCase {
             try await grant.exclude(sharedID, on: e.db)
             try await ProjectGrant(projectID: sharedID, principalType: "person", principalID: person, role: .read).save(on: e.db)
             now = try await reach(e)
-            XCTAssertEqual(now, [e.root])
-        }
+            XCTAssertEqual(now, [e.root], "by name: \(byName)")
+        } }
     }
 
     func testAnOlderClientCanChooseADeselectedProjectAgain() async throws {
