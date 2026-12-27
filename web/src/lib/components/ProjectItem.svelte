@@ -21,6 +21,7 @@
 	import Ellipsis from '@lucide/svelte/icons/ellipsis';
 	import Star from '@lucide/svelte/icons/star';
 	import Users from '@lucide/svelte/icons/users';
+	import { contextMenu } from '#lib/contextMenu.js';
 	import { can, isOwner, roleOf } from '#lib/access.js';
 
 	interface Props {
@@ -195,6 +196,7 @@
 			ui.dragProjectID === project.id && 'opacity-50'
 		)}
 		use:fitRow
+		{@attach contextMenu(() => (menuOpen = true))}
 		draggable={flat ? undefined : 'true'}
 		data-drop-zone={zone ?? undefined}
 		ondragstart={(e) => {
