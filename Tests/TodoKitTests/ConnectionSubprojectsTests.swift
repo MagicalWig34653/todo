@@ -353,9 +353,9 @@ final class ConnectionSubprojectsTests: XCTestCase {
         } }
     }
 
-    /// The same for a project that a group or "all except" would bring back.
-    func testRemovingAnUnreadableProjectOfAGroupKeepsItOut() async throws {
-        for mode in ["selected", "all_except"] { for byName in [true, false] { try await run { e in
+    /// The same for a project that a group or "all except" would bring back, also when only the right to manage was gone for a while.
+    func testRemovingAProjectARuleWouldBringBackKeepsItOut() async throws {
+        for mode in ["selected", "all_except"] { for byName in [true, false] { for losesAccess in [true, false] { try await run { e in
             let person = try e.f.user.requireID()
             let team = Team(name: "Team", founderID: person); try await team.save(on: e.db)
             let member = TeamMembership(teamID: try team.requireID(), userID: person); member.isAdmin = true; member.accepted = true
@@ -373,10 +373,9 @@ final class ConnectionSubprojectsTests: XCTestCase {
             try await choose(e, byName ? [e.root, sharedID] : [e.root], subtrees: [])
             try await ProjectSelectionResolver(userID: person, db: e.db).store(rule, of: e.grant)
             var now = try await reach(e)
-            XCTAssertTrue(now.contains(sharedID), "\(mode), by name: \(byName)")
-            member.accepted = false; try await member.save(on: e.db)
-            now = try await reach(e)
-            XCTAssertFalse(now.contains(sharedID), "\(mode), by name: \(byName)")
+            XCTAssertTrue(now.contains(sharedID), "\(mode), by name: \(byName), no access: \(losesAccess)")
+            if losesAccess { member.accepted = false } else { member.isAdmin = false }
+            try await member.save(on: e.db)
             let stored = try await OAuthGrant.find(e.grant, on: e.db)
             let grant = try XCTUnwrap(stored)
             try await grant.exclude(sharedID, on: e.db)
@@ -384,12 +383,12 @@ final class ConnectionSubprojectsTests: XCTestCase {
             let unknown = try await grant.exclude(UUID(), on: e.db)
             XCTAssertFalse(unknown)
             let kept = try await ProjectSelectionResolver(userID: person, db: e.db).rule(of: e.grant)
-            XCTAssertEqual(kept?.excludedProjectIDs, [sharedID], "\(mode), by name: \(byName)")
-            member.accepted = true; try await member.save(on: e.db)
+            XCTAssertEqual(kept?.excludedProjectIDs, [sharedID], "\(mode), by name: \(byName), no access: \(losesAccess)")
+            member.accepted = true; member.isAdmin = true; try await member.save(on: e.db)
             now = try await reach(e)
-            XCTAssertFalse(now.contains(sharedID), "\(mode), by name: \(byName)")
+            XCTAssertFalse(now.contains(sharedID), "\(mode), by name: \(byName), no access: \(losesAccess)")
             XCTAssertTrue(now.contains(e.root))
-        } } }
+        } } } }
     }
 
     func testAnOlderClientCanChooseADeselectedProjectAgain() async throws {
