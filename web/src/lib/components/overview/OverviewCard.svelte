@@ -20,8 +20,7 @@
 
 	interface Props {
 		card: CommandCard;
-		/** Shown as a badge (list view); the kanban lane already says it. */
-			onopen: (card: CommandCard) => void;
+		onopen: (card: CommandCard) => void;
 		onchanged: () => void | Promise<void>;
 	}
 	let { card, onopen, onchanged }: Props = $props();
