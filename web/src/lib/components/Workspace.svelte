@@ -247,16 +247,6 @@
 	<div>
 	<div class={['page-column flex min-h-dvh min-w-0 flex-col menu:pr-2', ui.sidebarCollapsed ? 'menu:pl-[4.5rem] xl:pl-28' : 'menu:pl-72 xl:pl-[22.5rem]', sideAssistant.open ? 'lg:pr-[388px] xl:pr-[396px]' : 'xl:pr-4']}>
 		<div data-testid="page-body" class="page-body flex min-h-0 min-w-0 flex-1 flex-col">
-		{#if notice.text && notice.dialogs === 0}
-			<!-- Without height: it lies over the page, the next tap still hits the same entry (card AC2D6402). -->
-			<div class="sticky top-2 z-30 h-0">
-			<Message tone={notice.conflict ? 'note' : 'error'} title={notice.conflict ? t('conflict.title') : undefined} class="mx-4 mt-2 shadow-md menu:mx-8" data-testid="notice">
-				{notice.text}
-				{#snippet action()}<Button variant="ghost" size="sm" class="hit-area" onclick={() => notice.clear()}>{t('common.close')}</Button>{/snippet}
-			</Message>
-			</div>
-		{/if}
-
 		<main class={['w-full min-w-0 flex-1 pb-[calc(6rem+var(--tabbar-extra)+var(--safe-bottom))]', view === 'project' ? 'flex min-h-0 flex-col px-3.5 pt-3.5 menu:px-5 menu:pt-[18px] menu:pb-[18px]' : view === 'machines' ? 'px-4 pt-3.5 menu:px-5 menu:pt-4 menu:pb-12' : taskLists ? 'px-4 pt-6 menu:px-5 menu:pt-[18px] menu:pb-12' : 'px-4 pt-6 menu:px-8 menu:pt-8 menu:pb-12']}>
 			{#if view === 'project'}
 				{#if selected}
@@ -327,6 +317,15 @@
 				{/key}
 			{/if}
 		</main>
+		{#if notice.text && notice.dialogs === 0}
+			<!-- Without height, at the lower edge: it lies over the page, the next tap still hits the same entry and the page head stays usable (card AC2D6402). -->
+			<div class="sticky bottom-[calc(6rem+var(--tabbar-extra)+var(--safe-bottom))] z-30 h-0 menu:bottom-4">
+			<Message tone={notice.conflict ? 'note' : 'error'} title={notice.conflict ? t('conflict.title') : undefined} class="absolute inset-x-4 bottom-0 shadow-md menu:inset-x-8" data-testid="notice">
+				{notice.text}
+				{#snippet action()}<Button variant="ghost" size="sm" class="hit-area" onclick={() => notice.clear()}>{t('common.close')}</Button>{/snippet}
+			</Message>
+			</div>
+		{/if}
 		</div>
 	</div>
 

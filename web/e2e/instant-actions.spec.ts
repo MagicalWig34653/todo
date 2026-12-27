@@ -585,6 +585,8 @@ test('a refusal moves nothing: the same spot still hits the same card', async ()
 		await api<Card>('post', '/v1/tasks', { projectID: ids.project, title: 'Grill sauber machen', columnID: ids.todo });
 		await open('list', a);
 		slow = 'refuse';
+		// Clear of the dock and of the notice: a covered line would be scrolled by the tap itself.
+		await line(a).evaluate((e) => e.scrollIntoView({ block: 'center' }));
 		const before = await line(a).boundingBox();
 		await line(a).getByRole('checkbox').click();
 		await expect(page.getByTestId('notice')).toContainText(a.title);
