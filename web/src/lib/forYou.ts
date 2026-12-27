@@ -173,7 +173,7 @@ export function failureText(r: Pick<ActionRequest, 'tool' | 'result'>, name: str
 }
 /** i18n key of a failure reason (`result.code`); unknown codes fall back to a generic text. */
 export function failureKey(code: string | undefined): string {
-	return ({ forbidden: 'confirm.fail.forbidden', not_found: 'confirm.fail.notFound', version_conflict: 'confirm.fail.conflict', connection_revoked: 'confirm.fail.revoked', brain_mandate_required: 'confirm.fail.mandate', outside_brain_mandate: 'confirm.fail.mandate', connection_exists: 'confirm.fail.connectionExists', grant_revoked: 'confirm.fail.revoked', server_error: 'confirm.fail.server' } as Record<string, string>)[code ?? ''] ?? 'confirm.fail.other';
+	return ({ forbidden: 'confirm.fail.forbidden', not_found: 'confirm.fail.notFound', version_conflict: 'confirm.fail.conflict', connection_revoked: 'confirm.fail.revoked', brain_mandate_required: 'confirm.fail.mandate', outside_brain_mandate: 'confirm.fail.mandate', connection_exists: 'confirm.fail.connectionExists', grant_revoked: 'confirm.fail.revoked', server_error: 'confirm.fail.server', project_has_open_agent_job: 'confirm.fail.agentWork' } as Record<string, string>)[code ?? ''] ?? 'confirm.fail.other';
 }
 
 export interface ForYouPage {

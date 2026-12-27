@@ -1361,6 +1361,7 @@ export const de = {
 	'confirm.fail.notFound': 'Das Ziel gibt es nicht mehr oder die Verbindung darf es nicht mehr sehen. Du musst nichts weiter tun.',
 	'confirm.fail.conflict': 'Jemand hat es inzwischen geändert. Bitte den Agenten, es mit dem neuen Stand noch einmal zu beantragen.',
 	'confirm.fail.revoked': 'Die Verbindung wurde inzwischen widerrufen. Bitte das Brain um einen neuen Antrag, wenn du sie weiter brauchst.',
+	'confirm.fail.agentWork': 'In diesem Projekt oder einem Unterprojekt ist noch ein Auftrag für einen Rechner offen. Brich ihn unter Einstellungen › Agenten-Zugriff › Agenten & Runner bei „Aufträge“ ab und bitte dann den Agenten, das Löschen noch einmal zu beantragen.',
 	'confirm.fail.server': 'Der Server hatte dabei einen Fehler.',
 	'confirm.fail.other': 'Der Grund ist nicht bekannt. Bitte den Agenten, es noch einmal zu beantragen.',
 	'confirm.fail.mandate': 'Die Brain-Vollmacht deckt das nicht mehr ab. Erweitere sie unter Einstellungen → Agenten-Zugriff an der Verbindung, wenn das Brain das darf.',
