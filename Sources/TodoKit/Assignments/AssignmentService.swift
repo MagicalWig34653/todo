@@ -51,9 +51,9 @@ struct ForMeResponse: Content {
     let projectID: UUID?
     /// Unfinished cards assigned to the caller, newest change first.
     var tasks: [TaskDTO]
-    /// Open questions the caller is responsible for (named, or through the card), oldest first.
+    /// Open questions the caller is responsible for (named, or through the card), newest first.
     var questions: [QuestionDTO]
-    /// Pending reviews the caller is responsible for, oldest first.
+    /// Pending reviews the caller is responsible for, newest first.
     var reviews: [ReviewDTO]
     /// True when a list was cut at `limit`.
     var truncated: Bool
@@ -211,11 +211,11 @@ extension WorkflowService {
         let questions = try await TaskQuestion.query(on: db).filter(\.$state == "open").group(.or) { any in
             any.filter(\.$assigneeID == me)
             if !cardIDs.isEmpty { any.filter(\.$taskID ~~ cardIDs) }
-        }.sort(\.$createdAt).sort(\.$id).all()
+        }.sort(\.$createdAt, .descending).sort(\.$id).all()
         let reviews = try await TaskReview.query(on: db).filter(\.$state == "pending").group(.or) { any in
             any.filter(\.$reviewerID == me)
             if !cardIDs.isEmpty { any.filter(\.$taskID ~~ cardIDs) }
-        }.sort(\.$createdAt).sort(\.$id).all()
+        }.sort(\.$createdAt, .descending).sort(\.$id).all()
         var tasks: [UUID: TodoTask] = [:]
         let taskIDs = Array(Set(questions.map(\.taskID) + reviews.map(\.taskID)))
         if !taskIDs.isEmpty {

@@ -72,6 +72,23 @@ export function minePlans(needs: readonly ForYouNeed[], mine: Pick<ForMe, 'tasks
 	return needs.filter((n) => n.kind === 'plan' && n.concernsMe === true && own.has(n.taskID));
 }
 
+export type MineDecision =
+	| { kind: 'question'; item: Question }
+	| { kind: 'review'; item: Review }
+	| { kind: 'plan'; item: ForYouNeed };
+
+/** Questions, reviews and plans under "Meine" as one list by date, newest first (the server sorts "Alle" the same way). */
+export function mineDecisions(mine: Pick<ForMe, 'questions' | 'reviews'> | null, plans: readonly ForYouNeed[]): MineDecision[] {
+	if (!mine) return [];
+	const all: MineDecision[] = [
+		...mine.questions.map((item) => ({ kind: 'question' as const, item })),
+		...mine.reviews.map((item) => ({ kind: 'review' as const, item })),
+		...plans.map((item) => ({ kind: 'plan' as const, item }))
+	];
+	const time = (d: MineDecision) => Date.parse(d.item.createdAt ?? '') || 0;
+	return all.sort((a, b) => time(b) - time(a));
+}
+
 /** Number of entries under "Für mich". */
 export const forMeCount = (mine: ForMe | null, plans: readonly ForYouNeed[]): number =>
 	mine ? mine.questions.length + mine.reviews.length + mine.tasks.length + plans.length : 0;

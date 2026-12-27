@@ -182,6 +182,8 @@ export interface ForYouPage {
 	projectID?: string | null;
 	needsYou: ForYouNeed[];
 	needsYouTotal: number;
+	/** Own waiting plans below the cap (card 229A5A87); absent on older servers. */
+	cutPlans?: ForYouNeed[];
 	/** Open confirmation requests of agents; absent on older servers. */
 	confirmations?: ForYouConfirmation[];
 	/** Card E0BAE513: deletion requests bundled per card; absent on older servers. */

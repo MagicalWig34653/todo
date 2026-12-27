@@ -1,5 +1,15 @@
 # Status
 
+## 26.12.2026: „Für dich“ neueste zuerst (Karte `229A5A87`, f-48fa4710; Branch `brain/for-you-newest-first-229a5a87`, kein Deploy)
+
+- Server: Feed `needsYou` und `for-me`/MCP `list_for_me` sortieren Fragen, Reviews (Feed: auch Pläne) neueste zuerst (`contracts/feed.yaml` 1.5.0, `assignments.yaml` 1.5.0). PWA: „Meine“ ist eine Liste nach Datum, „Alle“ kennzeichnet blockierende Fragen.
+- Nachweis: `FeedTests`, `AssignmentTests`, `AssignmentMCPTests`, `web/tests/assignment.test.ts`, `web/e2e/for-you.spec.ts`.
+- Stand 26.12. 23:35 UTC: `FeedTests` 7/7 grün (die übrigen 177 Tests des breiten Laufs waren schon grün), vitest 2694 grün, svelte-check ohne Fehler, `for-you.spec.ts` 4/4 grün mit neuem Server und rot mit altem. Bilder: `docs/belege/for-you-newest-first-229a5a87/` (`before-after-*.png`).
+- Bekannt: „Nur an mich“ mischt nach den sekundengenauen Zeiten der API; in derselben Sekunde steht eine Frage vor einem Review.
+- Nebenfund: Beim Beenden per SIGTERM schrieb der lokale Debug-Server dreimal ein Absturzabbild (alter und neuer Stand); nicht untersucht.
+- Stand 27.12. (f-fba2d0ec): `main` eingearbeitet (Alarm-Kennzeichnung und neue Reihenfolge in „Meine“ und „Alle“). Eigene wartende Pläne fallen nicht mehr durch die Kürzung weg (`cutPlans`, Feed 1.6.0). Lokal grün: `FeedTests`, `Assignment*Tests` (31), vitest 2771, svelte-check, `for-you.spec.ts` 4/4, `assignment.spec.ts` 18/18; `for-you.spec.ts` mit dem Server von `main` rot. Bilder neu aufgenommen.
+- Offen: CI des PR, Merge, Deploy bei Lino (erst dann wirksam). PR #424 (Entscheidungsstapel) ersetzt die Web-Ansichten und muss nach diesem Merge `main` neu einarbeiten.
+
 ## 24.12.2026: Board abnahmereif, Belege von main (Karte `9E99565E`, f-c71c2de7, PR #321; kein Deploy)
 
 - Abnahme f-c71c2de7: Kopfzeile bei „nur lesen“ nennt nichts Wartendes mehr; leeres Board bietet „Erste Aufgabe anlegen“.

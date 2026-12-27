@@ -23,7 +23,7 @@ export async function readForYou(api: Pick<Api, 'forYou' | 'forMe' | 'listQuesti
 
 /** What "Für dich" keeps of its last visit. */
 export type ForYouShown = {
-	needs: ForYouNeed[]; needsTotal: number; confirmations: NonNullable<ForYouPage['confirmations']>; bundles: DeletionBundle[];
+	needs: ForYouNeed[]; needsTotal: number; cutPlans: ForYouNeed[]; confirmations: NonNullable<ForYouPage['confirmations']>; bundles: DeletionBundle[];
 	accessRequests: NonNullable<ForYouPage['accessRequests']>; posts: ForYouPage['posts']; next: string | null; mine: ForMe | null; questions: Question[]; reviews: Review[];
 };
 
