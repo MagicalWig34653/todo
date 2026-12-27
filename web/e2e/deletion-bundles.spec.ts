@@ -179,7 +179,10 @@ test('one bundle: a selection is deleted with one tap, the rest is rejected with
 test('a decision that does not get through says so at the card and stays open; desktop', async () => {
 	await page.setViewportSize({ width: 1280, height: 800 });
 	await mcp('delete_attachments', { attachmentIDs: attachments.slice(3), reason: 'Veraltet.' });
+	// The page shows its cached list first; the bundle there has the same title but is already decided.
+	const fresh = page.waitForResponse((r) => new URL(r.url()).pathname === '/v1/feed');
 	await page.goto('/for-you');
+	await fresh;
 	const card = page.getByTestId('bundle-card');
 	await expect(card).toBeVisible();
 	await page.route('**/v1/action-requests/decide', (route) => route.abort());
