@@ -25,6 +25,7 @@
 - Linos Wahl „Ohne Kasten“ (26.12.): „Für dich“ und „Ablauf“ zeigen leer nur den Satz; Hinweis in „Auslastung“ kürzer („Rechner unter Agenten koppeln.“).
 - Code: `EmptyState` hat `plain`; Tests: `web/tests/start-empty-tiles.test.ts`, `web/e2e/dashboard.spec.ts` (Handy: Kachel unter 110 px).
 - Kein TestFlight-Build: nur Web. Die Apple-App (`origin/main` `ad926fb`) hat keine Startseite mit diesen Kacheln.
+- Nachweis mit Inhalt (27.12., PR #421, nur Testcode): am Handy leer 88 px, mit Inhalt „Für dich“ 232 px und „Ablauf“ 540 px; Browser-Lauf 52053156550 grün, 11 Tests. Offen als Beobachtung: Der Lade-Platzhalter ist 144 px hoch, auf einem leeren Konto wird die Kachel nach dem Laden also 56 px niedriger.
 
 ## 26.12.2026: Rechner-Ansicht (Karte `4DB2D02B`, f-2c7639a8; Branch `brain/rechner-ansicht-4db2d02b-1226`; kein Deploy, kein TestFlight)
 
