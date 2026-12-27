@@ -8,7 +8,8 @@
 - Bekannt: „Nur an mich“ mischt nach den sekundengenauen Zeiten der API; in derselben Sekunde steht eine Frage vor einem Review.
 - Nebenfund: Beim Beenden per SIGTERM schrieb der lokale Debug-Server dreimal ein Absturzabbild (alter und neuer Stand); nicht untersucht.
 - Stand 27.12. (f-fba2d0ec): `main` eingearbeitet (Alarm-Kennzeichnung und neue Reihenfolge in „Meine“ und „Alle“). Eigene wartende Pläne fallen nicht mehr durch die Kürzung weg (`cutPlans`, Feed 1.6.0). Lokal grün: `FeedTests`, `Assignment*Tests` (31), vitest 2771, svelte-check, `for-you.spec.ts` 4/4, `assignment.spec.ts` 18/18; `for-you.spec.ts` mit dem Server von `main` rot. Bilder neu aufgenommen.
-- Offen: CI des PR, Merge, Deploy bei Lino (erst dann wirksam). PR #424 (Entscheidungsstapel) ersetzt die Web-Ansichten und muss nach diesem Merge `main` neu einarbeiten.
+- PR #428 gemergt (`c2aa7f62a`), CI auf `main` grün (Lauf 52110581080). E2E auf `main` war schon vorher rot (`timeline.spec.ts`, Lauf 52104603424, nicht aus dieser Karte).
+- Offen: Bild an der Karte (lädt das Brain hoch), Deploy bei Lino (erst dann wirksam). PR #424 (Entscheidungsstapel) ersetzt die Web-Ansichten und muss nach diesem Merge `main` neu einarbeiten.
 
 ## 24.12.2026: Board abnahmereif, Belege von main (Karte `9E99565E`, f-c71c2de7, PR #321; kein Deploy)
 
