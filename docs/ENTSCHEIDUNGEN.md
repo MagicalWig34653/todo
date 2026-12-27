@@ -206,6 +206,12 @@ Gelesen wurden relevante Dokumentation und Quellstellen aus timetrack-backend un
 
 Erkenntnisse: Swift/Vapor/Fluent, MariaDB-Anbindung, Passkeys, Recovery, OAuth/MCP und Svelte/shadcn sind passende Referenzen. Rückfallpasswort dient Recovery; Freigaben sind zeitdatenbezogen. Ein globaler auth_lock ist vorhanden. Reale Swarm-/Mehrreplikatests und reale MCP-Client-Kompatibilität dürfen nicht aus der Referenz abgeleitet werden. Die Sichtung war kein vollständiges Audit und kein ausgeführter Funktionstest.
 
+## Rechtsklick öffnet die vorhandenen Menüs (27.12.2026, Karte CF5CA842)
+
+- Rechtsklick, Menütaste und Shift+F10 öffnen auf Board-Karten, Listenzeilen und Projekten in der Seitenleiste dasselbe Menü wie „⋯“ (`web/src/lib/contextMenu.ts`). Kein eigenes Kontextmenü, keine zusätzlichen Aktionen.
+- Fehlende Rechte: wie im „⋯“-Menü gesperrt mit Begründung, nicht ausgeblendet (gleiche Regel an beiden Wegen).
+- Die Tasten werden selbst abgefangen, weil macOS dafür kein `contextmenu`-Ereignis sendet. Das Menü sitzt an der Zeile (am „⋯“), nicht am Mauszeiger.
+
 ## Klartext statt „Forbidden“ (25.12.2026, Karte 5FB995A1, Umsetzung 2 zum Konzept C10D41E1)
 
 - **Satz vom Server, additiv:** Eine Ablehnung (403) trägt zusätzlich `sentence`; Status und Code (`reason`) bleiben. MCP hängt den Satz als zweiten Text hinter den Code. Grund: bestehende Clients prüfen den Code.

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { contextMenu } from '#lib/contextMenu.js';
 	import { LockNote } from '#lib/components/ui/lock-note/index.js';
 	import { needSentence } from '#lib/lockSentences.js';
 	import { prefetchTask } from '#lib/cardData.js';
@@ -599,7 +600,7 @@
 						in:fade={{ duration: motionMs(200) }}
 						data-testid="board-card-motion"
 						onclick={(e) => openCard(e, task, lane)}
-						oncontextmenu={(e) => { e.preventDefault(); menuFor = task.id; }}
+						{@attach contextMenu(() => (menuFor = task.id))}
 						onpointerdown={(e) => pressStart(e, task)}
 						onpointerup={pressEnd}
 						onpointercancel={pressEnd}
