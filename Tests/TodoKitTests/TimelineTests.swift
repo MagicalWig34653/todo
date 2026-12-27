@@ -355,4 +355,85 @@ final class TimelineTests: XCTestCase {
         XCTAssertEqual(afterRoundTrip?.priority, 2, "existing rows keep their values")
         XCTAssertEqual(afterRoundTrip?.dueAt, Date(timeIntervalSince1970: 1_800_000_000))
     }
+
+    // MARK: Bars from the history (card 7DEEAC43)
+
+    /// Moves the history events of a card into the past: the n-th event of `kind` gets the n-th instant.
+    private func backdate(_ f: Fixture, _ id: String, _ kind: String, _ instants: [String]) async throws {
+        let events = try await ActivityEvent.query(on: f.t.app.db).filter(\.$taskID == UUID(uuidString: id)!)
+            .filter(\.$kind == kind).sort(\.$sequence).all()
+        XCTAssertEqual(events.count, instants.count, kind)
+        for (event, instant) in zip(events, instants) {
+            event.createdAt = ISO8601DateFormatter().date(from: instant)
+            try await event.save(on: f.t.app.db)
+        }
+    }
+
+    private func claim(_ f: Fixture, _ id: String) async throws {
+        let r = try await f.t.json(.POST, "/v1/tasks/\(id)/claim", [String: Any](), token: f.alice)
+        XCTAssertEqual(r.status, .ok)
+    }
+
+    private func setStatus(_ f: Fixture, _ id: String, _ status: String) async throws {
+        let current = try await TodoTask.find(UUID(uuidString: id)!, on: f.t.app.db)
+        let r = try await f.t.json(.PATCH, "/v1/tasks/\(id)", ["version": try XCTUnwrap(current).version, "status": status], token: f.alice)
+        XCTAssertEqual(r.status, .ok)
+    }
+
+    func testFinishedAndRunningCardsWithoutAnyDateBecomeBarsFromTheirHistory() async throws {
+        let f = try await fixture(); defer { Task { await f.t.shutdown() } }
+        let done = try await task(f, "Done"), running = try await task(f, "Running"), inReview = try await task(f, "In review")
+        let byHand = try await task(f, "Started by hand"), neverStarted = try await task(f, "Finished without work")
+        let released = try await task(f, "Released"), untouched = try await task(f, "Untouched")
+
+        try await claim(f, done)
+        try await setStatus(f, done, "done")
+        try await backdate(f, done, "task.claimed", ["2025-03-02T23:30:00Z"])
+        try await backdate(f, done, "task.status_changed", ["2025-03-02T23:30:00Z", "2025-03-06T10:00:00Z"])
+        try await claim(f, running)
+        try await backdate(f, running, "task.claimed", ["2025-03-04T09:00:00Z"])
+        try await claim(f, inReview)
+        try await setStatus(f, inReview, "in_review")
+        try await backdate(f, inReview, "task.claimed", ["2025-03-05T09:00:00Z"])
+        try await backdate(f, inReview, "task.status_changed", ["2025-03-05T09:00:00Z", "2025-03-07T09:00:00Z"])
+        // Set to "in progress" by hand, never claimed: it runs since that change.
+        try await setStatus(f, byHand, "in_progress")
+        try await backdate(f, byHand, "task.status_changed", ["2025-03-08T09:00:00Z"])
+        // Ticked off without ever being worked on: no bar is invented.
+        try await setStatus(f, neverStarted, "done")
+        try await claim(f, released)
+        let r0 = try await f.t.json(.DELETE, "/v1/tasks/\(released)/claim", token: f.alice)
+        XCTAssertEqual(r0.status, .ok)
+
+        let r = try await timeline(f, "from=2025-03-01&to=2025-04-01&projectID=\(f.project)&timeZone=Europe/Berlin")
+        XCTAssertEqual(r.status, .ok)
+        let byID = rows(r.body)
+        XCTAssertEqual(Set(byID.keys), [done, running, inReview, byHand])
+        // 23:30 UTC is already the 3rd in Berlin.
+        XCTAssertEqual(byID[done]?["workStart"] as? String, "2025-03-03")
+        XCTAssertEqual(byID[done]?["workEnd"] as? String, "2025-03-06")
+        XCTAssertEqual(byID[running]?["workStart"] as? String, "2025-03-04")
+        XCTAssertNil(byID[running]?["workEnd"] as? String, "a running card is open until today")
+        XCTAssertEqual(byID[inReview]?["workEnd"] as? String, "2025-03-07")
+        XCTAssertEqual(byID[byHand]?["workStart"] as? String, "2025-03-08")
+        XCTAssertNil(byID[done]?["start"] as? String, "start/end stay the plan")
+        XCTAssertEqual(r.body?["unscheduledCount"] as? Int, 2, "released and untouched; a card with a bar is not undated")
+        let undated = try await f.t.json(.GET, "/v1/planning/timeline/unscheduled?projectID=\(f.project)", token: f.alice)
+        XCTAssertEqual(Set((undated.body?["items"] as? [[String: Any]] ?? []).compactMap { $0["taskID"] as? String }), [released, untouched])
+
+        // A finished bar ends where it ended; a running one reaches today but not beyond.
+        let later = try await timeline(f, "from=2025-04-01&to=2025-05-01&projectID=\(f.project)")
+        XCTAssertEqual(Set(rows(later.body).keys), [running, byHand])
+        let future = try await timeline(f, "from=2090-01-01&to=2090-02-01&projectID=\(f.project)")
+        XCTAssertEqual(Set(rows(future.body).keys), [])
+    }
+
+    func testRunningCardWithAFutureDueDateStaysInTheWindowOfThatDate() async throws {
+        let f = try await fixture(); defer { Task { await f.t.shutdown() } }
+        let id = try await task(f, "Running with due date")
+        _ = try await plan(f, id, ["dueAt": "2090-01-10T10:00:00Z"])
+        try await claim(f, id)
+        let r = try await timeline(f, "from=2090-01-01&to=2090-02-01&projectID=\(f.project)")
+        XCTAssertEqual(rows(r.body)[id]?["end"] as? String, "2090-01-10")
+    }
 }

@@ -79,6 +79,10 @@ struct TimelineRowDTO: Content {
     var start: String?
     /// Effective bar end day: the day of `dueAt`, else the day the planned slot ends. Omitted for an open bar (start only).
     var end: String?
+    /// Day the real work began, read from the card's history; only finished and running cards. Omitted when unknown.
+    var workStart: String?
+    /// Day the real work ended (done, or handed over for review). Omitted while the card is still in progress.
+    var workEnd: String?
     var progress: ProgressDTO
     /// Milestones of this card inside the selection, earliest due date first (the first one groups the row).
     var milestoneIDs: [UUID]
@@ -99,7 +103,13 @@ struct TimelineMilestoneDTO: Content {
     var canEdit: Bool
 }
 
-/// One card of "Ohne Termin": open, neither a start (`startOn`, `plannedAt`) nor an end (`dueAt`).
+/// Real working time of one card; `end == nil` means it is still being worked on.
+struct TimelineWorkSpan: Equatable {
+    var start: Date
+    var end: Date?
+}
+
+/// One card of "Ohne Termin": open, neither a start (`startOn`, `plannedAt`) nor an end (`dueAt`), and no work bar.
 struct TimelineUnscheduledDTO: Content {
     var taskID: UUID
     var projectID: UUID
@@ -182,6 +192,34 @@ extension PlanningService {
         return (scope, selected)
     }
 
+    /// Working time from the history, computed on read so that it also covers old cards: from the first claim to the last
+    /// status change. A card set to `in_progress` by hand (never claimed) runs since that change. Open cards (also released
+    /// ones) and finished cards that nobody claimed get no span: nothing is invented.
+    private func workSpans(_ tasks: [TodoTask]) async throws -> [UUID: TimelineWorkSpan] {
+        let worked = tasks.filter { $0.status != "open" }
+        var claimed: [UUID: Date] = [:], changed: [UUID: Date] = [:]
+        for chunk in worked.compactMap(\.id).chunked(into: 500) {
+            let events = try await ActivityEvent.query(on: db).filter(\.$taskID ~~ chunk)
+                .filter(\.$kind ~~ ["task.claimed", "task.status_changed"]).all()
+            for e in events {
+                guard let at = e.createdAt else { continue }
+                if e.kind == "task.claimed" { claimed[e.taskID] = min(claimed[e.taskID] ?? at, at) }
+                else { changed[e.taskID] = max(changed[e.taskID] ?? at, at) }
+            }
+        }
+        var spans: [UUID: TimelineWorkSpan] = [:]
+        for t in worked {
+            guard let id = t.id else { continue }
+            if t.status == "in_progress" {
+                if let start = claimed[id] ?? changed[id] { spans[id] = TimelineWorkSpan(start: start) }
+            } else if let start = claimed[id], let end = changed[id] {
+                // A claim can be stored a moment after the status change it caused.
+                spans[id] = TimelineWorkSpan(start: start, end: max(start, end))
+            }
+        }
+        return spans
+    }
+
     /// GET /v1/planning/timeline/unscheduled: exactly the cards `unscheduledCount` counts (open, no start, no end) for the
     /// same selection rules; priority descending, then id; paged like the timeline.
     func timelineUnscheduled(projectID: UUID?, groupID: UUID?, limit: Int?, cursor: String?, allowedProjects: Set<UUID>? = nil) async throws -> TimelineUnscheduledResponse {
@@ -191,11 +229,12 @@ extension PlanningService {
         for chunk in Array(selected).chunked(into: 500) { tasks += try await TodoTask.query(on: db).filter(\.$projectID ~~ chunk).filter(\.$status != "done").all() }
         var plans: [UUID: TaskPlanning] = [:]
         for chunk in tasks.compactMap(\.id).chunked(into: 500) { for p in try await TaskPlanning.query(on: db).filter(\.$id ~~ chunk).all() { if let id = p.id { plans[id] = p } } }
+        let work = try await workSpans(tasks)
         var items: [TimelineUnscheduledDTO] = []
         for t in tasks {
             guard let id = t.id else { continue }
             let p = plans[id]
-            if p?.startOn != nil || p?.plannedAt != nil || p?.dueAt != nil { continue }
+            if p?.startOn != nil || p?.plannedAt != nil || p?.dueAt != nil || work[id] != nil { continue }
             items.append(TimelineUnscheduledDTO(taskID: id, projectID: t.projectID, title: t.title, status: t.status, version: t.version,
                                                 priority: p?.priority ?? 0, canEdit: try scope.canEdit(t.projectID)))
         }
@@ -233,20 +272,33 @@ extension PlanningService {
             return (start, end)
         }
 
+        let work = try await workSpans(tasks)
+        let today = CalendarDay(Date(), in: zone)
         var unscheduled = 0
-        var inWindow: [(task: TodoTask, low: CalendarDay, start: CalendarDay?, end: CalendarDay?)] = []
+        var inWindow: [(task: TodoTask, low: CalendarDay, start: CalendarDay?, end: CalendarDay?, workStart: CalendarDay?, workEnd: CalendarDay?)] = []
         for t in tasks {
             guard let id = t.id else { continue }
             let (start, end) = bar(plans[id])
-            guard let anyDay = start ?? end else {
-                if t.status != "done" { unscheduled += 1 }
-                continue
+            let low: CalendarDay, high: CalendarDay
+            var workStart: CalendarDay?, workEnd: CalendarDay?
+            if let span = work[id] {
+                // The real work is what gets drawn. A running card reaches today, or its due day when that is later.
+                let first = CalendarDay(span.start, in: zone)
+                workStart = first
+                workEnd = span.end.map { CalendarDay($0, in: zone) }
+                low = first
+                high = workEnd ?? max(today, end ?? today, first)
+            } else {
+                guard let anyDay = start ?? end else {
+                    if t.status != "done" { unscheduled += 1 }
+                    continue
+                }
+                low = min(start ?? anyDay, end ?? anyDay)
+                // An open bar (start only) of an open card runs on until today and beyond: it touches every later window.
+                // A done card's open bar ends on its start day.
+                high = (end == nil && t.status != "done") ? CalendarDay(ordinal: Int.max) : max(start ?? anyDay, end ?? anyDay)
             }
-            let low = min(start ?? anyDay, end ?? anyDay)
-            // An open bar (start only) of an open card runs on until today and beyond: it touches every later window.
-            // A done card's open bar ends on its start day.
-            let high = (end == nil && t.status != "done") ? CalendarDay(ordinal: Int.max) : max(start ?? anyDay, end ?? anyDay)
-            if low < to && high >= from { inWindow.append((t, low, start, end)) }
+            if low < to && high >= from { inWindow.append((t, low, start, end, workStart, workEnd)) }
         }
         inWindow.sort { $0.low != $1.low ? $0.low < $1.low : ($0.task.id?.uuidString ?? "") < ($1.task.id?.uuidString ?? "") }
         let page = Array(inWindow.dropFirst(offset).prefix(limit))
@@ -323,7 +375,8 @@ extension PlanningService {
             rows.append(TimelineRowDTO(
                 taskID: id, projectID: t.projectID, title: t.title, status: t.status, version: t.version,
                 startOn: p?.startOn, plannedAt: p?.plannedAt, plannedMinutes: p?.plannedMinutes, plannedAllDay: p?.plannedAllDay ?? false,
-                dueAt: p?.dueAt, start: item.start?.text, end: item.end?.text, progress: progress,
+                dueAt: p?.dueAt, start: item.start?.text, end: item.end?.text,
+                workStart: item.workStart?.text, workEnd: item.workEnd?.text, progress: progress,
                 milestoneIDs: milestoneDTOs.filter { $0.taskIDs.contains(id) }.map(\.id),
                 blocked: blocked, canEdit: try scope.canEdit(t.projectID), conflicts: conflicts))
         }
