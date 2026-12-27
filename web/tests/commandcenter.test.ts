@@ -2,15 +2,12 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { createApi, type CommandCard, type CommandCenter, type Progress } from '../src/lib/api';
 import {
 	LANE_ORDER,
-	VIEW_KEY,
 	attentionCount,
 	cardsOf,
 	decisionNeedsNote,
-	loadView,
 	orderedLanes,
 	percentOf,
 	progressCounter,
-	saveView,
 	sortUpdates,
 	updateKind,
 	validateAnswer
@@ -105,20 +102,6 @@ describe('updates', () => {
 		] as never[];
 		expect(sortUpdates(items).map((u: { id: string }) => u.id)).toEqual(['2', '1']);
 		expect((items[0] as { id: string }).id).toBe('1');
-	});
-});
-
-describe('remembered view', () => {
-	beforeEach(() => {
-		Object.defineProperty(globalThis, 'localStorage', { value: memoryStorage(), configurable: true });
-	});
-	it('defaults to kanban and remembers the list view', () => {
-		expect(loadView()).toBe('kanban');
-		saveView('list');
-		expect(localStorage.getItem(VIEW_KEY)).toBe('"list"');
-		expect(loadView()).toBe('list');
-		saveView('kanban');
-		expect(loadView()).toBe('kanban');
 	});
 });
 

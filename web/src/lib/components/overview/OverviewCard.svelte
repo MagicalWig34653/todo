@@ -21,11 +21,10 @@
 	interface Props {
 		card: CommandCard;
 		/** Shown as a badge (list view); the kanban lane already says it. */
-		showLane?: boolean;
-		onopen: (card: CommandCard) => void;
+			onopen: (card: CommandCard) => void;
 		onchanged: () => void | Promise<void>;
 	}
-	let { card, showLane = false, onopen, onchanged }: Props = $props();
+	let { card, onopen, onchanged }: Props = $props();
 
 	const percent = $derived(percentOf(card.progress));
 	const counter = $derived(progressCounter(card.progress));
@@ -51,7 +50,6 @@
 			</span>
 			<ViaMark via={card.task.createdVia} name={card.task.createdViaName} />
 			{#if card.isFeature}<Badge variant="accent"><Layers aria-hidden="true" />{t('cc.card.feature')}</Badge>{/if}
-			{#if showLane}<Badge data-testid="oc-lane">{t(`cc.lane.${card.lane}` as MessageKey)}</Badge>{/if}
 		</div>
 		<button type="button" class="text-left text-sm leading-snug font-semibold break-words hover:underline" title={t('cc.card.open')} data-testid="oc-title" onclick={() => onopen(card)}>
 			{card.task.title}

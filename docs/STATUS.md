@@ -58,6 +58,13 @@
 - Offen: Rückfragen und Reviews ohne benannte Person zählen auch bei Lesenden unter „Für dich“ (älteres Verhalten).
 - Offen: Die Apple-App blendet das Übergeben von Fragen und Reviews aus Läufen noch aus und zeigt „Wer hat Zugriff“ nicht ab „Lesen“ (nicht geprüft, dort nichts geändert).
 
+## 26.12.2026: Unterer Schalter „Kanban · Liste“ entfernt (Karte `7A066404`, f-5c4244c5; Branch `brain/overview-lower-switch-7a066404`; nur PWA, kein Deploy, kein TestFlight)
+
+- Überblick im Projekt zeigt immer die Spalten; die Listen-Ansicht samt Filtern und Sortierung ist aus `CommandCenter.svelte` entfernt (`docs/ENTSCHEIDUNGEN.md`, 26.12.). Server, REST und MCP unverändert.
+- Geprüft: neuer Browser-Test in `overview-tabs.spec.ts` rot am alten Stand, grün danach; `overview-filter` und `overview-pages` grün, svelte-check 0 Fehler, vitest 2761 grün.
+- Am Mac rot, am alten Stand genauso (2 px Überstand bei 390 px): letzter Test in `overview-tabs`, Handy-Prüfung in `passkey-flow`. Maßgeblich ist die Linux-CI.
+- Offen: die iPhone-App wurde nicht geändert.
+
 ## 25.12.2026: Alte Reiter durch den Schieber ersetzt (Karte `7A066404`, f-ba27e8f0; Branch `brain/overview-tabs-7a066404-1225` auf PR #356, nur PWA, kein Deploy, kein TestFlight)
 
 - Überblick (vier Reiter, „Agent-Briefing“, „Kanban/Liste“), Reiter der Karte und Abschnitte unter „Aufgaben“ sind `ui/segmented`; `ui/tabs` entfernt; doppelte Zahlen weg.

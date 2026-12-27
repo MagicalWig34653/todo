@@ -880,7 +880,7 @@ test('agents page: pairing, device list with binding and active run, job list wi
 	await expect(page.getByTestId('feed-item').filter({ hasText: 'Auftrag für den Runner freigegeben' }).first()).toBeVisible();
 });
 
-test('command center: kanban, list, questions, reviews, updates, project scope, brief and columns', async () => {
+test('command center: board, questions, reviews, updates, project scope, brief and columns', async () => {
 	const SHOTS = process.env.CC_SHOTS;
 	const origin = new URL(page.url()).origin;
 	const headers = { 'Content-Type': 'application/json', Origin: origin };
@@ -1038,25 +1038,6 @@ test('command center: kanban, list, questions, reviews, updates, project scope, 
 	await expect(cardIn('done', 'Doku prüfen')).toBeVisible();
 	await expect(cardIn('done', 'Doku prüfen').getByTestId('oc-progress')).toContainText('100 %');
 
-	// ---- list view, remembered across reloads --------------------------------------------------------------------------
-	await page.getByTestId('cc-view-list').click();
-	await expect(page.getByTestId('cc-list')).toBeVisible();
-	await expect(page.getByTestId('cc-total')).toContainText('Einträge');
-	await page.reload();
-	await overview();
-	await expect(page.getByTestId('cc-view-list')).toHaveAttribute('aria-pressed', 'true');
-	await expect(page.getByTestId('cc-list')).toBeVisible();
-	if (SHOTS) await page.screenshot({ path: `${SHOTS}/ueberblick-liste.png` });
-	await page.getByTestId('cc-filter-lane').selectOption({ label: 'Blockiert' });
-	const blockedCard = page.getByTestId('oc-card').filter({ hasText: 'Altlasten entfernen' });
-	await expect(blockedCard).toHaveCount(1);
-	await expect(blockedCard.getByTestId('oc-lane')).toHaveText('Blockiert');
-	await expect(page.getByTestId('oc-card').filter({ hasText: 'Login-Seite bauen' })).toHaveCount(0);
-	await expect(page.getByTestId('oc-lane').filter({ hasNotText: 'Blockiert' })).toHaveCount(0);
-	await page.getByTestId('cc-filter-lane').selectOption({ label: 'Alle Spalten' });
-	await page.getByTestId('cc-view-kanban').click();
-	await expect(page.getByTestId('cc-board')).toBeVisible();
-
 	// ---- updates ---------------------------------------------------------------------------------------------------------
 	await page.getByTestId('cc-section-updates').click();
 	const updates = page.getByTestId('cc-updates');
@@ -1113,10 +1094,6 @@ test('command center: kanban, list, questions, reviews, updates, project scope, 
 	await expect(page.getByTestId('cc-board')).toBeVisible();
 	await noOverflow('overview kanban');
 	if (SHOTS) await page.screenshot({ path: `${SHOTS}/ueberblick-mobil.png` });
-	await page.getByTestId('cc-view-list').click();
-	await expect(page.getByTestId('cc-list')).toBeVisible();
-	await noOverflow('overview list');
-	await page.getByTestId('cc-view-kanban').click();
 	await page.getByTestId('cc-section-questions').click();
 	await noOverflow('overview questions');
 	await page.setViewportSize({ width: 1280, height: 720 });
