@@ -302,9 +302,53 @@ final class ConnectionSubprojectsTests: XCTestCase {
         try await run { e in
             let chosen = try await project(e, "Chosen by name", under: e.root), kept = try await project(e, "Kept", under: e.root)
             try await choose(e, [e.root, chosen], subtrees: [e.root])
+            // Twice: the answer got lost and the same form is saved again.
+            for _ in 1...2 {
+                try await saveAsOlderClient(e, [e.root], mode: "all_except")
+                let now = try await reach(e)
+                XCTAssertEqual(now, [e.root, kept, e.unrelated])
+            }
+        }
+    }
+
+    /// Such a client empties the exclusions when it switches the mode, and never showed them before.
+    func testAnOlderClientSwitchingToAllExceptKeepsStoredExclusions() async throws {
+        try await run { e in
+            let out = try await project(e, "Out", under: e.root), grouped = try await project(e, "Out by group", under: e.root)
+            let made = try await rest(e, .POST, "/v1/project-groups", ["name": "Private", "projectIDs": [grouped.uuidString]])
+            let group = try XCTUnwrap(((made.body?["group"] as? [String: Any])?["id"] as? String).flatMap(UUID.init(uuidString:)))
+            var rule = SelectionRule(); rule.subtreeProjectIDs = [e.root]; rule.subtreesDecided = true
+            rule.excludedProjectIDs = [out]; rule.excludedGroupIDs = [group]
+            try await choose(e, [e.root], subtrees: [e.root])
+            try await ProjectSelectionResolver(userID: e.f.user.requireID(), db: e.db).store(rule, of: e.grant)
             try await saveAsOlderClient(e, [e.root], mode: "all_except")
-            let now = try await reach(e)
-            XCTAssertEqual(now, [e.root, kept, e.unrelated])
+            var now = try await reach(e)
+            XCTAssertEqual(now, [e.root, e.unrelated])
+            // The way back: choosing it by name.
+            try await saveAsOlderClient(e, [e.root, out], excluded: [out])
+            now = try await reach(e)
+            XCTAssertEqual(now, [e.root, out])
+        }
+    }
+
+    /// Removed while the person cannot read it: a later share must not bring it back through the tick.
+    func testRemovingAnUnreadableProjectBelowATickKeepsItOut() async throws {
+        try await run { e in
+            let owner = User(displayName: "Owner", isAdmin: false); try await owner.save(on: e.db)
+            let shared = Project(ownerID: try owner.requireID(), parentID: e.root, name: "Shared"); try await shared.save(on: e.db)
+            let sharedID = try shared.requireID(), person = try e.f.user.requireID()
+            let sharing = try ProjectSharing(project: shared); sharing.inherits = false; try await sharing.save(on: e.db)
+            let first = ProjectGrant(projectID: sharedID, principalType: "person", principalID: person, role: .read); try await first.save(on: e.db)
+            try await choose(e, [e.root, sharedID], subtrees: [e.root])
+            var now = try await reach(e)
+            XCTAssertEqual(now, [e.root, sharedID])
+            try await first.delete(on: e.db)
+            let stored = try await OAuthGrant.find(e.grant, on: e.db)
+            let grant = try XCTUnwrap(stored)
+            try await grant.exclude(sharedID, on: e.db)
+            try await ProjectGrant(projectID: sharedID, principalType: "person", principalID: person, role: .read).save(on: e.db)
+            now = try await reach(e)
+            XCTAssertEqual(now, [e.root])
         }
     }
 
