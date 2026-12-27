@@ -26,6 +26,7 @@
 	import TimelineChart from './TimelineChart.svelte';
 	import TimelineList from './TimelineList.svelte';
 	import TimelineDetail from './TimelineDetail.svelte';
+	import TimelineLegend from './TimelineLegend.svelte';
 
 	/** Main area "Zeitleiste" (UX concept §6, step 8): reading the plan; −/+ in the detail moves a date by one day. */
 	let { query = '', onquery, ontasks }: { query?: string; onquery: (query: string) => void; ontasks: () => void } = $props();
@@ -263,6 +264,8 @@
 				{:else}
 					<TimelineChart {groups} edges={data.edges} from={data.from} days={range.days} zoom={view.zoom} {today} {jump} focus={jumpTo ?? anchor} by={view.group} milestones={data.milestones} {selected} {collapsed} onselect={(id) => (selected = id)} />
 				{/if}
+
+				{#if !empty}<TimelineLegend arrows={!phone && data.edges.length > 0} />{/if}
 
 				{#if data.unscheduledCount > 0 && (!empty || undatedOpen)}
 					<section class="mt-4">

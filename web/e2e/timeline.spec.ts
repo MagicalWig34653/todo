@@ -1,4 +1,5 @@
 import { expect, test, type Page } from './support/systemprotokolle';
+import { execFileSync } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import { signedInPage } from './support/session';
 
@@ -366,4 +367,92 @@ test('many cards stay grouped and readable; on the phone the axis stays at the t
 	await expect.poll(async () => (await page.getByTestId('timeline-axis').boundingBox())!.y).toBeLessThan(40);
 	await expect(page.getByTestId('timeline-axis')).toBeInViewport();
 	await both(page, 'handy-gescrollt');
+});
+
+// Card 7DEEAC43: finished and running cards are bars from their history, also old ones without any date. With E2E_SQLITE
+// (scripts/web-check.sh) the history is moved into the past, which the API cannot do; without it every bar is one day.
+const SQLITE = process.env.E2E_SQLITE ?? '';
+
+test('worked cards are bars from their history, planned ones outlines, per milestone', async () => {
+	await page.setViewportSize(DESKTOP);
+	const project = (await api<{ id: string }>('post', '/v1/projects', { name: 'Webshop' })).id;
+	const task = async (title: string) => (await api<{ id: string }>('post', '/v1/tasks', { projectID: project, title })).id;
+	const version = async (id: string) => (await api<{ task: { version: number } }>('get', `/v1/planning/tasks/${id}`)).task.version;
+	const status = async (id: string, value: string) => api('patch', `/v1/tasks/${id}`, { version: await version(id), status: value });
+	/** Moves the claim and the status changes of a card back by whole days. */
+	const age = (id: string, claimed: number, changed: number) => {
+		if (!SQLITE) return;
+		for (const [kind, days] of [['task.claimed', claimed], ['task.status_changed', changed]] as const)
+			execFileSync('sqlite3', [SQLITE, `UPDATE activity_events SET created_at = created_at - ${days * 86_400} WHERE kind = '${kind}' AND task_id = '${id.toUpperCase()}';`]);
+	};
+
+	const fonts = await task('Schriften austauschen');
+	const menu = await task('Menü beim Seitenwechsel');
+	const colors = await task('Farben festlegen');
+	const review = await task('Kontaktformular prüfen');
+	const draft = await task('Entwurf zeigen');
+	const rebuild = await task('Oberfläche umbauen');
+	const idea = await task('Ideen für den Herbst sammeln');
+	for (const id of [fonts, menu, colors, review]) await api('post', `/v1/tasks/${id}/claim`);
+	await status(fonts, 'done');
+	await status(colors, 'done');
+	await status(review, 'in_review');
+	age(fonts, 6, 3);
+	age(colors, 3, 2);
+	age(review, 5, 1);
+	// Only the claim: the running card began four days ago.
+	age(menu, 4, 4);
+	await api('post', `/v1/tasks/${menu}/progress-notes`, { note: 'Am Handy geprüft', percent: 70 });
+	await api('put', `/v1/planning/tasks/${menu}`, { dueAt: due(3), priority: 0, reminders: [] });
+	for (const [id, from, to] of [[draft, 2, 4], [rebuild, 6, 12]] as const) {
+		await api('put', `/v1/planning/tasks/${id}`, { dueAt: due(to), priority: 0, reminders: [] });
+		await api('patch', `/v1/tasks/${id}/schedule`, { version: await version(id), startOn: day(from) });
+	}
+	const first = await api<{ id: string }>('post', '/v1/planning/milestones', { projectID: project, title: 'Version 1.0.1', dueAt: due(4) });
+	const second = await api<{ id: string }>('post', '/v1/planning/milestones', { projectID: project, title: 'Neue Gestaltung', dueAt: due(14) });
+	for (const id of [fonts, menu, review]) await api('put', `/v1/planning/milestones/${first.id}/tasks/${id}`);
+	for (const id of [colors, draft, rebuild]) await api('put', `/v1/planning/milestones/${second.id}/tasks/${id}`);
+
+	await page.goto('/timeline?project=' + project);
+	const chart = page.getByTestId('timeline-chart');
+	await expect(chart.getByTestId('timeline-row')).toHaveCount(6);
+	await expect(page.getByTestId('timeline-undated-toggle')).toContainText('Ohne Termin (1)');
+	const bar = (id: string) => chart.locator(`[data-testid="timeline-bar"][data-task="${id}" i]`);
+	for (const id of [fonts, colors]) await expect(bar(id)).toHaveAttribute('data-state', 'done');
+	for (const id of [menu, review]) await expect(bar(id)).toHaveAttribute('data-state', 'running');
+	for (const id of [draft, rebuild]) await expect(bar(id)).toHaveAttribute('data-state', 'planned');
+	await expect(bar(fonts)).toHaveAttribute('data-kind', 'bar');
+	await expect(chart.getByTestId('timeline-rest')).toHaveCount(1);
+	await expect(row(page, 'Schriften austauschen')).toContainText('fertig');
+	await expect(row(page, 'Menü beim Seitenwechsel')).toContainText('70 %');
+	await expect(row(page, 'Kontaktformular prüfen')).toContainText('zur Prüfung');
+	await expect(row(page, 'Entwurf zeigen')).toContainText('ab ');
+	await expect(page.getByTestId('timeline-legend')).toContainText('Geplant');
+	if (SQLITE) {
+		await expect(row(page, 'Schriften austauschen')).toHaveAttribute('aria-label', new RegExp(`Begonnen .*${shown(-6)}, fertig .*${shown(-3)}`));
+		expect((await bar(fonts).boundingBox())!.width).toBeGreaterThan(60);
+	}
+	expect(await noSideScroll(page)).toBe(true);
+	await both(page, 'verlauf-rechner');
+
+	await row(page, 'Schriften austauschen').click();
+	const detail = page.getByTestId('timeline-detail');
+	await expect(detail.getByTestId('timeline-work-start')).toContainText('Begonnen');
+	await expect(detail.getByTestId('timeline-work-end')).toContainText('Fertig am');
+	await expect(detail.getByTestId('timeline-start')).toHaveCount(0);
+	await both(page, 'verlauf-rechner-detail');
+
+	await page.setViewportSize(PHONE);
+	await page.goto('/timeline?project=' + project);
+	const list = page.getByTestId('timeline-list');
+	await expect(list.getByTestId('timeline-row')).toHaveCount(6);
+	await expect(list.locator('[data-testid="timeline-bar"][data-state="done"]')).toHaveCount(2);
+	expect(await noSideScroll(page)).toBe(true);
+	// The legend shows "Heute" in red, so the line in the phone list is red like the one in the chart.
+	await expect(page.getByTestId('timeline-today-line').first()).toHaveClass(/bg-destructive/);
+	await both(page, 'verlauf-handy');
+	await row(page, 'Menü beim Seitenwechsel').click();
+	await expect(page.getByRole('dialog').getByTestId('timeline-work-start')).toBeVisible();
+	await both(page, 'verlauf-handy-detail');
+	await page.setViewportSize(DESKTOP);
 });

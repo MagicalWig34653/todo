@@ -33,6 +33,12 @@
 - Seite „Rechner“ (`/machines`) ersetzt die Pipeline-Übersicht; neue Werkzeuge `report_machines`/`get_machines`, Scope `machines:write`, `report_seats` mit `machine`. Beschreibung und Inventar: `docs/MACHINES.md`.
 - Offen: sendendes Skript im Orchestrator (eigener Auftrag); bis dahin zeigt die Seite „unbekannt“.
 
+## 27.12.2026: Zeitleiste zeigt Balken aus dem Verlauf (Karte `7DEEAC43`, f-2601597a, Branch `brain/timeline-bars-7deeac43`; kein Deploy)
+
+- `GET /v1/planning/timeline` und MCP `get_timeline` liefern `workStart`/`workEnd` (`planning-ext.yaml` 1.6.0, Handbuch 1.115.0); PWA: fertig grau mit Haken, läuft gefüllt, geplant als Umriss, zu spät rot umrandet, Legende.
+- Geprüft: `TimelineTests`, `MCPPlanningToolsTests`, vitest, `scripts/web-check.sh timeline` (13 Tests, Bilder hell/dunkel).
+- Offen: Die SwiftUI-App hat die Zeitleiste noch nicht; Versionen als Meilensteine legt niemand automatisch an.
+
 ## 25.12.2026: Zeitleiste lesen in der PWA (Karte `3FA84340`, f-280a3157, PR #354, Branch `brain/3fa84340-1225`; kein Deploy, kein TestFlight)
 
 - Neuer Bereich „Zeitleiste“ (`/timeline`): Desktop-Diagramm, Handy-Liste auf einer Zeitachse, Detail mit −/+ je Tag für Beginn und Fälligkeit; Daten aus Schritt 7, keine Backend-Änderung.
