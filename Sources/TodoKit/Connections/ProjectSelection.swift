@@ -538,7 +538,7 @@ extension OAuthGrant {
         let id = try requireID()
         var rule = try await resolver.rule(of: id)
         let reached = try await resolver.resolve(explicit: explicitProjects, rule: rule).contains(projectID)
-        guard reached || explicitProjects.contains(projectID) else { return false }
+        let named = explicitProjects.contains(projectID)
         explicitProjects.removeAll { $0 == projectID }
         if rule?.subtreeProjectIDs.contains(projectID) == true {
             rule?.subtreeProjectIDs.removeAll { $0 == projectID }
@@ -554,6 +554,8 @@ extension OAuthGrant {
             rule?.excludedProjectIDs = listed.filter(existing.contains) + [projectID]
             try await resolver.store(rule, of: id)
         }
+        // Neither reached nor named: at most the exclusion above was noted, for a project the person cannot read right now.
+        guard reached || named else { return false }
         guard SelectionRule.namesSomething(explicitProjects, rule) || scopes.contains("projects:write") else {
             throw Abort(.badRequest, reason: "projects_required")
         }
