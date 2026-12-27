@@ -41,10 +41,10 @@ extension MCPController {
              description: "Administrators only: emergency stop for all devices. Nothing new starts and running jobs go back into the queue. Resume each device with update_compute_device paused false.",
              properties: [:]),
         Tool(name: "queue_compute_job", scope: "devices:write",
-             description: "Administrators only: queue a test or build of one pushed commit of a project with a public repository. It runs on a device that is allowed for this project. recipe: \(ComputeRecipes.all.joined(separator: ", ")). Read the result with get_compute_device.",
+             description: "Administrators only: queue a test or build of a project with a public repository. It runs on a device that is allowed for this project. Without commit the newest state of the default branch is taken. recipe: \(ComputeRecipes.all.joined(separator: ", ")). Read the result with get_compute_device.",
              properties: ["projectID": text("Project id"), "recipe": text("One of the fixed recipes"),
-                          "commit": text("40 hex characters"), "directory": text("Folder inside the repository")],
-             required: ["projectID", "recipe", "commit"]),
+                          "commit": text("40 hex characters, optional"), "directory": text("Folder inside the repository")],
+             required: ["projectID", "recipe"]),
     ]
 
     func callDevices(_ name: String, _ a: JSONValue, user: User, grant: OAuthGrant, db: any Database, settings: AppSettings) async throws -> JSONValue {

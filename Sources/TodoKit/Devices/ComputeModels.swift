@@ -76,6 +76,7 @@ final class ComputeJob: Model, @unchecked Sendable {
     @OptionalField(key: "seconds") var seconds: Int?
     @Field(key: "attempts") var attempts: Int
     @Field(key: "created_at") var createdAt: Date
+    @OptionalField(key: "started_at") var startedAt: Date?
     @OptionalField(key: "finished_at") var finishedAt: Date?
     init() {}
     init(kind: String, now: Date) {
@@ -132,6 +133,7 @@ struct CreateComputeDevices: AsyncMigration {
             .field("seconds", .int)
             .field("attempts", .int, .required)
             .field("created_at", .datetime, .required)
+            .field("started_at", .datetime)
             .field("finished_at", .datetime)
             .create()
     }
@@ -170,6 +172,10 @@ struct DeviceReport: Content {
     var memoryGB: Int?
     /// Whether the device has applied a pause, so that it takes no new job.
     var paused: Bool?
+    /// Name of the system, and the share of the whole machine that jobs use right now.
+    var os: String?
+    var cpuPercent: Int?
+    var ramPercent: Int?
 }
 
 enum ComputeRecipes {

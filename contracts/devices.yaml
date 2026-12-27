@@ -12,22 +12,22 @@ rules:
   code: One-time code, shown once, works once, ten minutes. Command (without the code; the device asks for it, hidden input): curl -fsS {origin}/node | sh -s -- --cpu N --ram N --disk N --when W
   limits: 'cpu and ram 10-90 percent, disk 5-2000 GB, when always|night|idle|night-idle. From the server they can only be lowered.'
   projects: 'Per project tests and builds, off by default. Only projects the administrator sees; newTests/newBuilds count for projects created afterwards.'
-  jobs: 'Only public repositories (clone without login), fixed recipes, one pushed commit. Lease 60 s, at most 5 attempts.'
+  jobs: 'Only public repositories (clone without login), fixed recipes, one pushed commit or (without one) the newest state of the default branch. Lease 60 s, at most 5 attempts.'
   offline: No heartbeat for 60 s.
   control: 'Only while paused: requested (the device has not reported it yet), confirmed (the device reported it), unreachable (offline). A device without a confirmed connection for 5 minutes ends its running job itself.'
-  reported: 'Values a device reports are checked: limits as above, cores 1-4096, memoryGB 0-1000000; after removal left <= counted (at most 100).'
+  reported: 'Values a device reports are checked: limits as above, cores 1-4096, os at most 100 characters, cpuPercent and ramPercent 0-100, memoryGB 0-1000000; after removal left <= counted (at most 100).'
 
 deviceStates: [waiting, expired, online, offline, paused, removing, removed, revoked]
 
 schemas:
   Limits: {cpu: int, ram: int, disk: int, when: string}
   Device: |
-    {id, name, state, paused, control?: requested|confirmed|unreachable, lastSeenAt?, codeExpiresAt?, limits?, chosen?, cores?, memoryGB?, diskUsedBytes?, recipes: [string],
+    {id, name, state, paused, control?: requested|confirmed|unreachable, lastSeenAt?, codeExpiresAt?, limits?, chosen?, cores?, memoryGB?, diskUsedBytes?, os?, cpuPercent?, ramPercent?, recipes: [string],
      running: [Job], allowedProjects, projectCount, selfCheck?, removedCounted?, removedLeft: [string]}
   Project: '{projectID, name, repository?, tests, builds}'
-  Job: '{id, projectID?, projectName?, kind, recipe?, commit?, directory?, state, outcome?, exitCode?, seconds?, createdAt, finishedAt?, output? (detail only, secrets filtered)}'
+  Job: '{id, projectID?, projectName?, kind, recipe?, commit?, directory?, state, outcome?, exitCode?, seconds?, createdAt, startedAt?, finishedAt?, output? (detail only, secrets filtered)}'
   DeviceList: '{devices: [Device], projects: [Project]}'
-  DeviceDetail: '{device: Device, projects: [Project], newTests, newBuilds, jobs: [Job] (last 20)}'
+  DeviceDetail: '{device: Device, projects: [Project], newTests, newBuilds, jobs: [Job] (waiting jobs this device may take, then its last 20)}'
   ProjectChoice: '{projectID, tests?, builds?}'
 
 endpoints:
@@ -41,7 +41,7 @@ endpoints:
     response: DeviceList
     notes: An offline device is revoked at once; a removed, revoked or unused entry is deleted from the list.
   - {method: POST, path: /v1/devices/stop, response: DeviceList, notes: Emergency stop, pauses all and requeues running jobs.}
-  - {method: POST, path: /v1/devices/jobs, body: '{projectID, recipe, commit (40 hex), directory?}', response: Job}
+  - {method: POST, path: /v1/devices/jobs, body: '{projectID, recipe, commit? (40 hex), directory?}', response: Job}
   - {method: GET, path: /node, auth: none, response: installer script of the Linux program with this server's address}
 
 errors:

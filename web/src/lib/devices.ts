@@ -1,4 +1,5 @@
 import type { Device, DeviceLimits, DeviceProject } from './api.js';
+import { t, type MessageKey } from './i18n/index.js';
 
 /** The two kinds of work a project can allow on a device. Agents follow once starting them there works. */
 export const WORK = ['tests', 'builds'] as const;
@@ -33,3 +34,29 @@ export function allChoice(projects: DeviceProject[], work: Work): Choice {
 
 /** Command the device program offers to remove itself by hand. */
 export const REMOVE_COMMAND = 'sudo todolino-node remove';
+
+/** "14 s", "6 min", "2 h 5 min". */
+export function duration(seconds: number): string {
+	const whole = Math.max(0, Math.round(seconds));
+	if (whole < 60) return `${whole} s`;
+	const minutes = Math.floor(whole / 60);
+	return minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
+}
+
+export const gigabytes = (bytes: number | undefined) => Math.round((bytes ?? 0) / 1024 ** 3);
+
+/** What a device could not delete, as it reports it (one entry per part), in words with their number. */
+export function leftovers(kinds: string[]): string[] {
+	return [...new Set(kinds)].map((kind) => {
+		const key = `devices.left.${kind}` as MessageKey;
+		return `${kinds.filter((one) => one === kind).length} × ${t(key)}`;
+	});
+}
+
+export const RECIPE_NAMES: Record<string, string> = {
+	'python-unittest': 'Python-Tests', 'npm-test': 'npm-Tests', 'npm-build': 'npm-Build', 'cargo-test': 'Rust-Tests',
+	'cargo-build': 'Rust-Build', 'go-test': 'Go-Tests', 'go-build': 'Go-Build', 'swift-test': 'Swift-Tests', 'swift-build': 'Swift-Build'
+};
+const TOOL_NAMES: Record<string, string> = { python: 'Python', npm: 'Node.js', cargo: 'Rust', go: 'Go', swift: 'Swift' };
+
+export const toolNames = (recipes: string[]) => [...new Set(recipes.map((recipe) => TOOL_NAMES[recipe.split('-')[0]] ?? recipe))].join(', ');

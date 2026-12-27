@@ -178,6 +178,12 @@
 - Geräte-Abfragen (Auftrag holen, Lebenszeichen, Ergebnis) und Entfernen wiederholen die Transaktion bei MariaDB-Fehler 1020. Gemessen (27.12., 2 Replikate, 8 Geräte): vorher bekamen 7 von 8 gleichzeitigen Abfragen einen 500, nachher „nichts zu tun“; nie zwei Zuschläge.
 - Kein eigenes Anfragelimit für das Koppeln ergänzt. Grund: 80-Bit-Code, 10 Minuten gültig, einmal nutzbar.
 
+## 27.12.2026: Geräte nach der Abnahme (Karte `6C6FC1E0`, f-781edb60)
+
+- Aufträge lassen sich in der Oberfläche starten (ersetzt „nur per MCP und REST“). Ohne Commit nimmt das Gerät den neuesten Stand des Hauptzweigs. Grund: Menschen kennen keine Commit-Nummern, und der Server ruft dafür nichts im Netz auf.
+- „Eigene Geräte“ steht oben auf der Seite „Rechner“; die Meldungen darunter heißen „Agent“. Grund: ein Begriff je Sache, das eingebundene Gerät darf nicht unter „kein Rechner“ stehen.
+- Abweichungen von der Vorlage, die bleiben: breiter zweispaltiger Dialog statt eigener Seite (ein Weg zum Gerät, gleiche Bedienung am Handy); keine Prüfzeile „Grenzen halten unter Volllast“, weil das beim Einbinden nicht geprüft wird.
+
 ## Bestätigte Nutzervorgaben
 
 1. Todo und Projektplanung in einer intuitiven Anwendung.

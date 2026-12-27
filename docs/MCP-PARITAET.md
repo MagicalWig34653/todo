@@ -385,7 +385,7 @@ Gleicher Fachpfad für REST und MCP: `ComputeService`. Nur Administratoren, Scop
 | `update_compute_device` | devices:write | B | `deviceID, name?, paused?, limits?`; REST in `contracts/devices.yaml` |
 | `remove_compute_device` | devices:write | B | `deviceID, running? (finish, now, revoke)`; REST in `contracts/devices.yaml` |
 | `stop_compute_devices` | devices:write | B | `–`; REST in `contracts/devices.yaml` |
-| `queue_compute_job` | devices:write | B | `projectID, recipe, commit, directory?`; REST in `contracts/devices.yaml` |
+| `queue_compute_job` | devices:write | B | `projectID, recipe, commit?, directory?`; REST in `contracts/devices.yaml` |
 
 ## Sprachanhänge (T1 Schritt 1, 13.11.2026)
 

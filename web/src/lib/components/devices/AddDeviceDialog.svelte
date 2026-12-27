@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Check from '@lucide/svelte/icons/check';
 	import { api, type Device, type DeviceChoice, type DeviceCode, type DeviceLimits, type DeviceProject } from '#lib/api.js';
 	import type { Work } from '#lib/devices.js';
 	import { t } from '#lib/i18n/index.js';
@@ -96,12 +97,18 @@
 				<h3 class="font-semibold">{t('devices.trustTitle')}</h3>
 				<p class="text-muted-foreground text-sm">{t('devices.trust')}</p>
 			</section>
-			<Button type="submit" class="min-h-11 justify-self-end" loading={busy} data-testid="device-show-command">{t('devices.showCommand')}</Button>
+			<!-- Stays in reach however long the list of projects is. -->
+			<div class="bg-popover sticky bottom-0 -mx-4 flex justify-end border-t px-4 py-3 sm:-mx-5 sm:px-5">
+				<Button type="submit" class="min-h-11" loading={busy} data-testid="device-show-command">{t('devices.showCommand')}</Button>
+			</div>
 		</form>
 	{:else}
 		<div class="grid grid-cols-1 gap-3">
 			{#if connected}
-				<Message title={t('devices.connected')} data-testid="device-connected">{t('devices.asksFirst')}</Message>
+				<div class="surface-well flex items-start gap-3 rounded-2xl p-4" role="status" data-testid="device-connected">
+					<Check class="mt-0.5 size-5 shrink-0" aria-hidden="true" />
+					<div class="min-w-0"><p class="font-semibold">{t('devices.connected')}</p><p class="text-muted-foreground text-sm">{t('devices.connectedHint')}</p></div>
+				</div>
 			{:else if seconds === 0}
 				<Message tone="error" data-testid="device-code-expired">{t('devices.codeExpired')}</Message>
 			{:else}
@@ -109,6 +116,16 @@
 				<CopyBox value={code.command} label={t('devices.command')} testid="device-command" />
 				<CopyBox value={code.code} label={t('devices.code')} testid="device-code" />
 				<p>{t('devices.asksCode')}</p>
+				<section class="surface-well rounded-2xl p-3 text-sm" data-testid="device-preview">
+					<h3 class="font-semibold">{t('devices.previewTitle')}</h3>
+					<dl class="mt-1">
+						<div class="flex flex-wrap gap-x-4"><dt class="min-w-36">{t('devices.cpu')}</dt><dd>{limits.cpu} %</dd></div>
+						<div class="flex flex-wrap gap-x-4"><dt class="min-w-36">{t('devices.ram')}</dt><dd>{limits.ram} %</dd></div>
+						<div class="flex flex-wrap gap-x-4"><dt class="min-w-36">{t('devices.diskSpace')}</dt><dd>{limits.disk}&nbsp;GB</dd></div>
+						<div class="flex flex-wrap gap-x-4"><dt class="min-w-36">{t('devices.times')}</dt><dd>{t(`devices.when.${limits.when}`)}</dd></div>
+						<div class="flex flex-wrap gap-x-4"><dt class="min-w-36">{t('devices.previewNew')}</dt><dd>{t('devices.previewCreates')}</dd></div>
+					</dl>
+				</section>
 				<ul class="text-muted-foreground list-disc pl-5 text-sm">
 					<li>{t('devices.onceOnly')}</li>
 					<li>{t('devices.outboundOnly')}</li>

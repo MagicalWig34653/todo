@@ -15,6 +15,7 @@ struct DeviceJobDTO: Content {
     let exitCode: Int?
     let seconds: Int?
     let createdAt: String
+    let startedAt: String?
     let finishedAt: String?
     /// Only in the device detail; secrets are already filtered.
     var output: String?
@@ -36,6 +37,10 @@ struct DeviceDTO: Content {
     let cores: Int?
     let memoryGB: Int?
     let diskUsedBytes: Int?
+    /// Name of the system and how much of the machine the jobs use right now, as the device reports them.
+    let os: String?
+    let cpuPercent: Int?
+    let ramPercent: Int?
     let recipes: [String]
     let running: [DeviceJobDTO]
     /// Projects the reader may see that may use this device, out of `projectCount`.
@@ -107,7 +112,8 @@ struct DeviceChangeRequest: Content {
 struct DeviceJobRequest: Content {
     let projectID: UUID
     let recipe: String
-    let commit: String
+    /// Without it the device takes the newest state of the default branch.
+    var commit: String?
     var directory: String?
 }
 
@@ -168,6 +174,12 @@ struct ComputeService: Sendable {
         let grants = try await Self.grants(device, projects: projects, on: db)
         let jobs = try await ComputeJob.query(on: db).group(.or) { $0.filter(\.$leasedTo == id).filter(\.$targetID == id) }
             .sort(\.$createdAt, .descending).limit(20).all()
+        // Started but not taken yet: shown on every device that may take it.
+        let waiting = try await ComputeJob.query(on: db).filter(\.$state == "queued").filter(\.$targetID == .null)
+            .sort(\.$createdAt, .descending).limit(20).all().filter { job in
+                guard let grant = job.projectID.flatMap({ grants[$0] }) else { return false }
+                return job.kind == "build" ? grant.builds : grant.tests
+            }
         let names = Dictionary(projects.map { ($0.id!, $0.name) }, uniquingKeysWith: { a, _ in a })
         return DeviceDetailResponse(
             device: try await dto(device, projects: projects),
@@ -177,7 +189,7 @@ struct ComputeService: Sendable {
                                         tests: grant?.tests ?? false, builds: grant?.builds ?? false)
             },
             newTests: device.newTests, newBuilds: device.newBuilds,
-            jobs: jobs.map { Self.jobDTO($0, names: names, output: true) })
+            jobs: (waiting + jobs.filter { $0.state != "queued" }).map { Self.jobDTO($0, names: names, output: true) })
     }
 
     private static func jobDTO(_ job: ComputeJob, names: [UUID: String], output: Bool = false) -> DeviceJobDTO {
@@ -186,7 +198,7 @@ struct ComputeService: Sendable {
         return DeviceJobDTO(id: job.id!, projectID: visible ? job.projectID : nil, projectName: name, kind: job.kind,
                             recipe: job.recipe, commit: visible ? job.commit : nil, directory: visible ? job.directory : nil,
                             state: job.state, outcome: job.outcome, exitCode: job.exitCode, seconds: job.seconds,
-                            createdAt: LiveSessionService.iso(job.createdAt), finishedAt: job.finishedAt.map(LiveSessionService.iso),
+                            createdAt: LiveSessionService.iso(job.createdAt), startedAt: job.startedAt.map(LiveSessionService.iso), finishedAt: job.finishedAt.map(LiveSessionService.iso),
                             output: output && visible ? job.output : nil)
     }
 
@@ -245,7 +257,7 @@ struct ComputeService: Sendable {
             lastSeenAt: device.lastSeenAt.map(LiveSessionService.iso),
             codeExpiresAt: device.tokenHash == nil ? device.codeExpiresAt.map(LiveSessionService.iso) : nil,
             limits: report?.limits, chosen: report.map { $0.chosen ?? $0.limits }, cores: report?.cores, memoryGB: report?.memoryGB,
-            diskUsedBytes: report?.diskUsedBytes, recipes: report?.recipes ?? [],
+            diskUsedBytes: report?.diskUsedBytes, os: report?.os, cpuPercent: report?.cpuPercent, ramPercent: report?.ramPercent, recipes: report?.recipes ?? [],
             running: running.map { Self.jobDTO($0, names: names) },
             allowedProjects: grants.values.filter { $0.tests || $0.builds }.count, projectCount: projects.count,
             selfCheck: check?.outcome, removedCounted: device.removedCounted,
@@ -397,7 +409,7 @@ struct ComputeService: Sendable {
         let project = try await ProjectAccess(user: user, db: db).project(request.projectID, role: .edit)
         let directory = request.directory ?? ""
         guard ComputeRecipes.all.contains(request.recipe),
-              request.commit.range(of: #"^[0-9a-f]{40}\z"#, options: .regularExpression) != nil,
+              request.commit.map({ $0.range(of: #"^[0-9a-f]{40}\z"#, options: .regularExpression) != nil }) ?? true,
               directory.count <= 200,
               directory.range(of: #"^([A-Za-z0-9_][A-Za-z0-9._-]*(/[A-Za-z0-9_][A-Za-z0-9._-]*)*)?\z"#, options: .regularExpression) != nil
         else { throw Abort(.badRequest, reason: "invalid_arguments") }

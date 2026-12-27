@@ -1442,6 +1442,7 @@ export interface DeviceJob {
 	outcome?: 'passed' | 'failed' | 'timedOut' | 'rejected';
 	seconds?: number;
 	createdAt: string;
+	startedAt?: string;
 	finishedAt?: string;
 	output?: string;
 }
@@ -1460,6 +1461,9 @@ export interface Device {
 	cores?: number;
 	memoryGB?: number;
 	diskUsedBytes?: number;
+	os?: string;
+	cpuPercent?: number;
+	ramPercent?: number;
 	recipes: string[];
 	running: DeviceJob[];
 	allowedProjects: number;
@@ -1904,6 +1908,7 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 		changeDevice: (id: string, body: { name?: string; paused?: boolean; limits?: DeviceLimits }) => request<DeviceDetail>('PUT', `/devices/${id}`, body),
 		removeDevice: (id: string, running: 'finish' | 'now' | 'revoke') => request<DeviceList>('DELETE', `/devices/${id}?running=${running}`),
 		stopDevices: () => request<DeviceList>('POST', '/devices/stop', {}),
+		queueDeviceJob: (body: { projectID: string; recipe: string; directory?: string }) => request<DeviceJob>('POST', '/devices/jobs', body),
 		/** Hands one card to the own instant seat (replaces an earlier one). */
 		assignInstantSeat: (taskID: string) => request<{ instant: SeatInstant | null }>('PUT', '/seats/instant', { taskID }),
 		withdrawInstantSeat: () => request<{ instant: SeatInstant | null }>('DELETE', '/seats/instant'),

@@ -32,7 +32,8 @@ async function node(path: string, data: unknown): Promise<{ status: number; body
 	return { status: r.status(), body: (await r.json().catch(() => ({}))) as Record<string, unknown> };
 }
 const beat = (running: string[] = [], paused = false) =>
-	node('/v1/node/heartbeat', { version: '0.1.0', limits, chosen: limits, recipes: ['python-unittest', 'npm-build'], runningJobIDs: running, diskUsedBytes: 31 * 1024 ** 3, cores: 16, memoryGB: 64, paused });
+	node('/v1/node/heartbeat', { version: '0.1.0', limits, chosen: limits, recipes: ['python-unittest', 'npm-build'], runningJobIDs: running, diskUsedBytes: 31 * 1024 ** 3, cores: 16, memoryGB: 64, paused,
+		os: 'Debian GNU/Linux 13', cpuPercent: running.length ? 31 : 0, ramPercent: running.length ? 22 : 0 });
 const claim = () => node('/v1/node/jobs/claim', { recipes: ['python-unittest', 'npm-build'] });
 
 async function shots(name: string, focus?: Locator) {
@@ -128,6 +129,8 @@ test('a device is added with one command and its projects', async () => {
 	await form.getByLabel('Gartenplanung, Tests').check();
 	// A project without a repository has nothing to test: no key to press.
 	await expect(form.getByLabel('Kochbuch, Tests')).toHaveCount(0);
+	// However long the list of projects is, the next step stays on the screen.
+	await expect(form.getByTestId('device-show-command')).toBeInViewport();
 	await shots('geraet-einbinden');
 	await large('geraet-einbinden');
 	await form.getByTestId('device-show-command').click();
@@ -137,6 +140,7 @@ test('a device is added with one command and its projects', async () => {
 	const code = await form.getByTestId('device-code').innerText();
 	expect(code).toMatch(/^[A-Z2-9]{4}(-[A-Z2-9]{4}){3}$/);
 	await expect(form.getByTestId('device-countdown')).toContainText('gültig noch');
+	await expect(form.getByTestId('device-preview')).toContainText('So fragt das Gerät nach');
 	await shots('geraet-befehl');
 	await large('geraet-befehl');
 
@@ -144,22 +148,33 @@ test('a device is added with one command and its projects', async () => {
 	expect(paired.status()).toBe(200);
 	token = ((await paired.json()) as { token: string }).token;
 	expect((await beat()).status).toBe(200);
-	await expect(form.getByTestId('device-connected')).toBeVisible();
+	await expect(form.getByTestId('device-connected')).toContainText('arbeitet ab jetzt selbstständig');
+	await expect(form).not.toContainText('mit „j“');
+	await shots('geraet-gerade-verbunden');
 	const check = await claim();
 	await node(`/v1/node/jobs/${check.body.id as string}/result`, { outcome: 'passed', output: 'ok', seconds: 14 });
 	await form.getByRole('button', { name: 'Fertig' }).click();
 });
 
 test('the device shows its work; projects are chosen and it can be paused', async () => {
+	test.setTimeout(SHOTS ? 400_000 : 90_000);
 	await call('post', '/v1/devices/jobs', { projectID: projects.Gartenplanung, recipe: 'python-unittest', commit: 'a'.repeat(40) });
 	const job = await claim();
 	expect(job.body.cloneURL).toBe('https://github.com/example/gartenplanung.git');
 	await beat([job.body.id as string]);
-	await page.getByTestId('device-card').filter({ hasText: 'Server im Keller' }).click();
+	await page.reload();
+	await shots('rechner-mit-geraet');
+	// Keyboard only: open the device with Enter.
+	const card = page.getByTestId('device-card').filter({ hasText: 'Server im Keller' });
+	await card.focus();
+	await page.keyboard.press('Enter');
 	const detail = dialog('device-detail');
-	await expect(detail.getByTestId('device-state')).toHaveText('verbunden');
+	await expect(detail.getByTestId('device-state')).toHaveText('Verbunden · Debian GNU/Linux 13');
+	await expect(detail.getByTestId('device-usage')).toContainText('31 % von höchstens 50 %');
+	await expect(detail.getByTestId('device-job').first()).toContainText('läuft seit');
 	await expect(detail.getByTestId('device-check')).toContainText('Verbindung steht');
-	await expect(detail.getByTestId('device-allowed')).toHaveText('1 von 3 Projekten dürfen hier arbeiten');
+	await expect(detail.getByTestId('device-check')).toContainText('Testaufgabe bestanden in 14 s');
+	await expect(detail.getByTestId('device-allowed')).toHaveText('Erlaubt für 1 von 3 Projekten');
 	await shots('geraet-verbunden');
 	await large('geraet-verbunden');
 
@@ -169,10 +184,35 @@ test('the device shows its work; projects are chosen and it can be paused', asyn
 	await shots('geraet-projekte');
 	await large('geraet-projekte');
 	await detail.getByRole('button', { name: 'Fertig' }).click();
-	await expect(detail.getByTestId('device-allowed')).toHaveText('2 von 3 Projekten dürfen hier arbeiten');
+	await expect(detail.getByTestId('device-allowed')).toHaveText('Erlaubt für 2 von 3 Projekten');
+
+	// A person starts a test, with the keyboard.
+	await detail.getByTestId('device-start-job').focus();
+	await page.keyboard.press('Enter');
+	await expect(detail.getByTestId('device-job-form')).toContainText('neueste Stand des Hauptzweigs');
+	await shots('aufgabe-starten');
+	await large('aufgabe-starten');
+	await detail.getByTestId('device-job-start').focus();
+	await page.keyboard.press('Enter');
+	await expect(detail.getByTestId('device-job').filter({ hasText: 'wartet' })).toContainText('Gartenplanung');
+	await shots('geraet-aufgabe-wartet', detail.getByTestId('device-job').first());
+	await page.keyboard.press('Escape');
+	await expect(detail).toHaveCount(0);
+	await expect(card).toBeFocused();
+	await card.click();
+
+	await detail.getByTestId('device-limits').click();
+	await shots('geraet-grenzen');
+	await detail.getByRole('button', { name: 'Abbrechen' }).click();
+	if (SHOTS) {
+		// A device is "off" after a minute of silence; only the pictures wait for that, the rule has its server test.
+		await expect(detail.getByTestId('device-state')).toContainText('Gerade aus', { timeout: 90_000 });
+		await shots('geraet-aus');
+		await beat([job.body.id as string]);
+	}
 
 	await detail.getByTestId('device-pause').click();
-	await expect(detail.getByTestId('device-state')).toHaveText('angehalten');
+	await expect(detail.getByTestId('device-state')).toContainText('Angehalten');
 	await expect(detail.getByTestId('device-control')).toContainText('Anhalten angefordert');
 	await shots('geraet-angehalten-angefordert');
 	expect((await beat([job.body.id as string])).body.paused).toBe(true);
@@ -180,8 +220,14 @@ test('the device shows its work; projects are chosen and it can be paused', asyn
 	await expect(detail.getByTestId('device-control')).toContainText('Vom Gerät bestätigt', { timeout: 10_000 });
 	await shots('geraet-angehalten-bestaetigt');
 	await large('geraet-angehalten-bestaetigt');
+	if (SHOTS) {
+		await expect(detail.getByTestId('device-control')).toContainText('nicht erreichbar', { timeout: 90_000 });
+		await shots('geraet-angehalten-unerreichbar');
+		await large('geraet-angehalten-unerreichbar');
+		await beat([job.body.id as string], true);
+	}
 	await detail.getByTestId('device-pause').click();
-	await expect(detail.getByTestId('device-state')).toHaveText('verbunden');
+	await expect(detail.getByTestId('device-state')).toContainText('Verbunden');
 });
 
 test('removal shows what goes and what stays, waits for the job and counts', async () => {
@@ -195,6 +241,7 @@ test('removal shows what goes and what stays, waits for the job and counts', asy
 	await large('geraet-entfernen');
 	await detail.getByTestId('device-remove-confirm').click();
 	await expect(detail.getByTestId('device-removing')).toBeVisible();
+	await shots('geraet-wird-entfernt');
 
 	// The device: the job ends, then the server asks it to go.
 	const job = await node('/v1/node/heartbeat', { version: '0.1.0', limits, recipes: [], runningJobIDs: [], diskUsedBytes: 0 });
@@ -205,7 +252,10 @@ test('removal shows what goes and what stays, waits for the job and counts', asy
 	expect((await node('/v1/node/removed', { counted: 7, left: [] })).status).toBe(204);
 	expect((await beat()).status).toBe(401);
 	await expect(detail.getByTestId('device-counted')).toHaveText('Nachgezählt: 7 von 7 angelegten Teilen sind weg.', { timeout: 10_000 });
+	await expect(detail.getByTestId('device-after')).toContainText('Keine Aufgabe verloren');
+	await expect(detail.getByTestId('device-add-new')).toBeVisible();
 	await shots('geraet-entfernt');
+	await large('geraet-entfernt');
 	await detail.getByTestId('device-forget').click();
 	await expect(page.getByTestId('device-card')).toHaveCount(0);
 });
@@ -216,7 +266,37 @@ test('the emergency stop asks once and pauses every device', async () => {
 	await beat();
 	await page.reload();
 	await page.getByTestId('devices-stop').click();
+	await shots('geraete-alle-anhalten');
 	await page.getByTestId('devices-stop-confirm').click();
 	await expect(page.getByTestId('device-card')).toContainText('Anhalten angefordert');
 	expect((await beat()).body.paused).toBe(true);
+});
+
+test('what could not be deleted is named, and nothing claims it is all gone', async () => {
+	await page.getByTestId('device-card').click();
+	const detail = dialog('device-detail');
+	await detail.getByTestId('device-remove').click();
+	await detail.getByTestId('device-remove-confirm').click();
+	expect((await beat()).body.command).toBe('remove');
+	expect((await node('/v1/node/removed', { counted: 13, left: ['user', 'dir'] })).status).toBe(204);
+	await expect(detail.getByTestId('device-leftovers')).toContainText('1 × Benutzer', { timeout: 10_000 });
+	await expect(detail).toContainText('Nicht alles entfernt');
+	await expect(detail).not.toContainText('Restlos entfernt');
+	await expect(detail.getByTestId('device-remove-command')).toContainText('sudo todolino-node remove');
+	await shots('geraet-reste');
+	await large('geraet-reste');
+	await detail.getByTestId('device-forget').click();
+	await expect(page.getByTestId('device-card')).toHaveCount(0);
+});
+
+test('a code that ran out says so', async () => {
+	await page.clock.install();
+	await page.goto('/machines');
+	await page.getByTestId('device-add-open').click();
+	const form = dialog('device-add');
+	await form.getByTestId('device-show-command').click();
+	await expect(form.getByTestId('device-countdown')).toBeVisible();
+	await page.clock.fastForward('10:05');
+	await expect(form.getByTestId('device-code-expired')).toContainText('abgelaufen');
+	await shots('geraet-code-abgelaufen');
 });

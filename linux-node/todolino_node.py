@@ -69,8 +69,8 @@ RECIPES = {
 }
 TOOLS = {"python-unittest": "python3", "npm-test": "npm", "npm-build": "npm", "cargo-test": "cargo",
          "cargo-build": "cargo", "go-test": "go", "go-build": "go", "swift-test": "swift", "swift-build": "swift"}
-FETCH_AND_RUN = ('set -e\ncd /work/src\ngit init -q\ngit fetch -q --depth 1 -- "$1" "$2"\n'
-                 'git -c advice.detachedHead=false checkout -q FETCH_HEAD\ncd -- "./$3"\n')
+FETCH_AND_RUN = ('set -e\ncd /work/src\ngit init -q\ngit fetch -q --depth 1 -- "$1" "${2:-HEAD}"\n'
+                 'git -c advice.detachedHead=false checkout -q FETCH_HEAD\ngit log -1 --format="Commit %h"\ncd -- "./$3"\n')
 
 # Never reachable from a job, in addition to every network the host itself is part of or has a route to.
 PRIVATE_NETWORKS = ["0.0.0.0/8", "10.0.0.0/8", "100.64.0.0/10", "127.0.0.0/8", "169.254.0.0/16", "172.16.0.0/12",
@@ -310,9 +310,10 @@ def check_job(job):
         raise JobRejected("unknown job kind or field")
     if not isinstance(job.get("recipe"), str) or job["recipe"] not in RECIPES[job["kind"]]:
         raise JobRejected("unknown recipe")
-    job = {"directory": "", "timeoutSeconds": 3600, **job}
+    # Without a commit the newest state of the default branch is taken.
+    job = {"commit": "", "directory": "", "timeoutSeconds": 3600, **job}
     for name in ("cloneURL", "commit", "directory"):
-        if not matches(name):
+        if not matches(name) and not (name == "commit" and job[name] == ""):
             raise JobRejected(f"invalid {name}")
     if type(job["timeoutSeconds"]) is not int or job["timeoutSeconds"] < 1:
         raise JobRejected("invalid timeoutSeconds")
@@ -414,6 +415,31 @@ class Agent:
         self.running = None     # (job, process, started)
         self.reports = []       # results the server has not confirmed yet
         self.elapsed, self.contact = elapsed, elapsed()
+        self.cpu_seen = None    # (time, CPU seconds used by all jobs)
+
+    def system_name(self):
+        try:
+            lines = (self.layout.root / "etc/os-release").read_text().splitlines()
+        except OSError:
+            return "Linux"
+        values = dict(line.split("=", 1) for line in lines if "=" in line)
+        return values.get("PRETTY_NAME", "Linux").strip("\"'")[:100]
+
+    def usage(self):
+        """Percent of the whole machine that jobs use right now: (processor, memory)."""
+        group = self.layout.root / "sys/fs/cgroup" / SLICE
+        try:
+            memory = int((group / "memory.current").read_text())
+            spent = dict(line.split() for line in (group / "cpu.stat").read_text().splitlines())
+            now, seconds = self.elapsed(), int(spent["usage_usec"]) / 1e6
+        except (OSError, ValueError, KeyError):
+            self.cpu_seen = None    # no job has run since the start: the slice does not exist yet
+            return 0, 0
+        cpu = 0
+        if self.cpu_seen and now > self.cpu_seen[0]:
+            cpu = (seconds - self.cpu_seen[1]) / (now - self.cpu_seen[0]) / self.system.cpu_count() * 100
+        self.cpu_seen = (now, seconds)
+        return min(100, max(0, round(cpu))), min(100, round(memory * 100 / self.system.ram_bytes()))
 
     def recipes(self):
         return sorted(name for name, tool in TOOLS.items() if tool_path(tool))
@@ -500,12 +526,14 @@ class Agent:
             elif self.elapsed() - self.contact > CONTACT_TIMEOUT_S:
                 # Nobody can stop or pause this device any more: it stops itself.
                 self.finish("requeued", stop=True)
+        cpu, memory = self.usage()
         answer = self.client.post("/v1/node/heartbeat", {
             "version": VERSION, "limits": dataclasses.asdict(self.limits), "recipes": self.recipes(),
             "chosen": dataclasses.asdict(self.local), "cores": self.system.cpu_count(),
             "memoryGB": round(self.system.ram_bytes() / GIB),
             "runningJobIDs": [self.running[0]["id"]] if self.running else [],
-            "diskUsedBytes": self.system.used_bytes(self.layout.work), "paused": self.paused})
+            "diskUsedBytes": self.system.used_bytes(self.layout.work), "paused": self.paused,
+            "os": self.system_name(), "cpuPercent": cpu, "ramPercent": memory})
         self.contact = self.elapsed()
         command = self.apply(answer if isinstance(answer, dict) else {})
         # The volume is as large as chosen on the device; a lower wish of the server has to be watched.

@@ -355,6 +355,49 @@ final class ComputeDeviceTests: XCTestCase {
         }
     }
 
+    func testQueuedWithoutACommitTheDeviceTakesTheNewestState() async throws {
+        try await fixture { x in
+            let d = try await x.device(projects: choice(x.projectID))
+            _ = try await x.beat(d.token)
+            try await x.passSelfCheck(d.token)
+            let queued = try await x.call(.POST, "/v1/devices/jobs", ["projectID": x.projectID, "recipe": "python-unittest"])
+            XCTAssertNil(queued["commit"] as? String)
+            func jobs() async throws -> [[String: Any]] {
+                let detail = try await x.call(.GET, "/v1/devices/\(d.id)")
+                return (detail["jobs"] as? [[String: Any]] ?? []).filter { $0["kind"] as? String == "test" }
+            }
+            let waiting = try await jobs()
+            XCTAssertEqual(waiting.map { $0["state"] as? String }, ["queued"], "what was started is visible before a device takes it")
+            let job = try await x.claim(d.token)
+            XCTAssertEqual(Set(job.body.keys), ["id", "kind", "recipe", "cloneURL", "directory"])
+            let running = try await jobs()
+            XCTAssertNotNil(running.first?["startedAt"] as? String, "a running job says since when")
+        }
+    }
+
+    func testTheDeviceSaysWhichSystemItIsAndHowBusy() async throws {
+        try await fixture { x in
+            let d = try await x.device()
+            var body: [String: Any] = ["version": "1", "limits": Self.limits, "recipes": [String](), "runningJobIDs": [String](),
+                                       "diskUsedBytes": 1, "os": "Debian GNU/Linux 13", "cpuPercent": 31, "ramPercent": 24]
+            let stored = try await x.node("/v1/node/heartbeat", body, d.token)
+            XCTAssertEqual(stored.status, .ok)
+            let entry = try await x.deviceEntry(d.id)
+            XCTAssertEqual(entry["os"] as? String, "Debian GNU/Linux 13")
+            XCTAssertEqual(entry["cpuPercent"] as? Int, 31)
+            XCTAssertEqual(entry["ramPercent"] as? Int, 24)
+            for (key, value) in [("os", String(repeating: "x", count: 101) as Any), ("cpuPercent", 101), ("ramPercent", -1)] {
+                var bad = body
+                bad[key] = value
+                let r = try await x.node("/v1/node/heartbeat", bad, d.token)
+                XCTAssertEqual(r.status, .badRequest, key)
+            }
+            body["os"] = nil
+            let older = try await x.node("/v1/node/heartbeat", body, d.token)
+            XCTAssertEqual(older.status, .ok)
+        }
+    }
+
     func testReportedValuesAndCountsHaveToBePlausible() async throws {
         try await fixture { x in
             let d = try await x.device()

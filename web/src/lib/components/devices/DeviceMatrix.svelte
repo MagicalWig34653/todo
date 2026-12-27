@@ -59,6 +59,9 @@
 	<div class="text-muted-foreground mt-3 grid grid-cols-[minmax(0,1fr)_3.5rem_3.5rem] gap-1 text-center text-xs" aria-hidden="true">
 		<span class="@max-[18rem]:col-span-full"></span>{#each WORK as work (work)}<span class={place(work)}>{t(`devices.${work}`)}</span>{/each}
 	</div>
+	{#each WORK.filter((work) => !deviceCan(device, work)) as work (work)}
+		<p class="text-muted-foreground mt-2 text-sm" data-testid="device-missing-{work}">{t('devices.missingTools', { work: t(`devices.${work}`) })}</p>
+	{/each}
 	<ul>
 		{#if !search.trim() && projects.length > 0}
 			<li class="grid grid-cols-[minmax(0,1fr)_3.5rem_3.5rem] items-center gap-1">

@@ -76,6 +76,9 @@ paths:
                 runningJobIDs: {type: array, items: {type: string, format: uuid}}
                 diskUsedBytes: {type: integer}
                 paused: {type: boolean, description: Whether the device has taken over the pause; confirms it to the server.}
+                os: {type: string, maxLength: 100, description: Name of the system.}
+                cpuPercent: {type: integer, minimum: 0, maximum: 100, description: Share of the whole machine the jobs use right now.}
+                ramPercent: {type: integer, minimum: 0, maximum: 100}
       responses:
         '200':
           description: Wishes of the server; all fields optional, {} is valid
@@ -189,12 +192,12 @@ components:
       - title: Test or build of one commit
         type: object
         additionalProperties: false
-        required: [id, kind, recipe, cloneURL, commit]
+        required: [id, kind, recipe, cloneURL]
         properties:
           id: {type: string, format: uuid}
           kind: {type: string, enum: [test, build], description: Has to match the recipe.}
           recipe: {$ref: '#/components/schemas/Recipe'}
           cloneURL: {type: string, pattern: '^https://', description: 'Without user info; reachable without a login.'}
-          commit: {type: string, pattern: '^[0-9a-f]{40}$'}
+          commit: {type: string, pattern: '^[0-9a-f]{40}$', description: Absent = newest state of the default branch.}
           directory: {type: string, description: Relative folder inside the repository, no "..".}
           timeoutSeconds: {type: integer, minimum: 1, description: The device caps it (default 60 min).}

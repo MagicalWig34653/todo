@@ -308,6 +308,8 @@
 		</div>
 	</header>
 
+	{#if auth.user?.isAdmin}<div class="mb-6 [&>section]:mt-0"><DevicesSection /></div>{/if}
+
 	{#if seats.failed}
 		<LoadFailed text={t(snapshot ? 'machines.refreshError' : 'machines.error')} detail={snapshot ? `${t('pipelineOverview.stale', { time: reportTime })}.` : undefined} onretry={reload} class="mb-4" />
 	{:else if machinesFailed}
@@ -506,7 +508,6 @@
 			{/if}
 		{/if}
 	{/if}
-	{#if auth.user?.isAdmin}<DevicesSection />{/if}
 </div>
 
 {#snippet criteria(item: PipelineItem)}

@@ -62,7 +62,7 @@
 				<li>
 					<Card class="h-full" onclick={() => (openID = device.id)} data-testid="device-card">
 						<p class="font-semibold [overflow-wrap:anywhere]">{device.name}</p>
-						<p class="text-sm">{t(device.control ? `devices.card.${device.control}` : `devices.state.${device.state}`)}{device.running.length > 0 ? ` · ${device.running.length} ${t(device.running.length === 1 ? 'devices.runningOne' : 'devices.running')}` : ''}</p>
+						<p class="text-sm">{t(device.control ? `devices.card.${device.control}` : device.state === 'removed' && device.removedLeft.length > 0 ? 'devices.card.leftovers' : `devices.state.${device.state}`)}{device.running.length > 0 ? ` · ${device.running.length} ${t(device.running.length === 1 ? 'devices.runningOne' : 'devices.running')}` : ''}</p>
 						<p class="text-muted-foreground text-sm">{t('devices.allowed', { count: device.allowedProjects, total: device.projectCount })}</p>
 					</Card>
 				</li>
@@ -72,7 +72,7 @@
 </section>
 
 <AddDeviceDialog bind:open={adding} projects={data?.projects ?? []} devices={data?.devices ?? []} onchanged={load} />
-<DeviceDialog bind:deviceID={openID} onchanged={load} />
+<DeviceDialog bind:deviceID={openID} onchanged={load} onadd={() => (adding = true)} />
 <Dialog bind:open={stopping} title={t('devices.stopAll')} testid="devices-stop-dialog">
 	<p class="mb-3">{t('devices.stopAllAsk')}</p>
 	<div class="flex justify-end gap-2">

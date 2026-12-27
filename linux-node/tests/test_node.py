@@ -300,6 +300,13 @@ class JobTests(unittest.TestCase):
         self.assertNotIn(job()["cloneURL"], argv[argv.index("-c") + 1], "server values never enter the script text")
         self.assertIn(job()["cloneURL"], argv[argv.index("-c") + 2:])
 
+    def test_without_a_commit_the_newest_state_is_taken(self):
+        newest = job()
+        del newest["commit"]
+        argv = node.job_argv(node.check_job(newest), node.Layout(Path("/")), seconds=60, memory=2 * GIB, deny=[])
+        self.assertEqual(argv[argv.index("-c") + 3:], [newest["cloneURL"], "", newest.get("directory", "")])
+        self.assertIn('git fetch -q --depth 1 -- "$1" "${2:-HEAD}"', argv[argv.index("-c") + 1])
+
     def test_longest_runtime_is_set_on_the_device(self):
         self.assertEqual(node.run_seconds(job(timeoutSeconds=10 ** 6), max_minutes=30), 1800)
         self.assertEqual(node.run_seconds(job(timeoutSeconds=60), max_minutes=30), 60)
@@ -431,6 +438,27 @@ class AgentTests(Case):
         agent.tick()
         self.assertIn(["systemd-run", "--collect", "--unit=todolino-remove", str(self.layout.program), "remove",
                        "--yes", "--now"], self.system.commands)
+
+
+class UsageTests(Case):
+    def test_the_heartbeat_names_the_system_and_how_busy_it_is(self):
+        self.pair()
+        (self.root / "etc").mkdir(exist_ok=True)
+        (self.root / "etc/os-release").write_text('NAME="Debian"\nPRETTY_NAME="Debian GNU/Linux 13"\n')
+        group = self.root / "sys/fs/cgroup/todolino.slice"
+        group.mkdir(parents=True)
+        (group / "memory.current").write_text(str(4 * GIB))
+        (group / "cpu.stat").write_text("usage_usec 1000000\n")
+        elapsed = [0.0]
+        agent = node.Agent(self.layout, self.system, elapsed=lambda: elapsed[0])
+        agent.tick()
+        elapsed[0] = 10.0
+        (group / "cpu.stat").write_text("usage_usec 21000000\n")   # 20 s of CPU in 10 s on 8 cores
+        agent.tick()
+        first, second = self.server.state.heartbeats[-2:]
+        self.assertEqual(first["os"], "Debian GNU/Linux 13")
+        self.assertEqual((first["cpuPercent"], first["ramPercent"]), (0, 25))
+        self.assertEqual((second["cpuPercent"], second["ramPercent"]), (25, 25))
 
 
 class OutputTests(Case):

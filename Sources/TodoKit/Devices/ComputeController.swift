@@ -123,6 +123,8 @@ struct ComputeController: RouteCollection {
         guard decoded.version.count <= 20, decoded.runningJobIDs.count <= 4, decoded.recipes.count <= 50,
               decoded.diskUsedBytes >= 0, decoded.cores.map((1...4096).contains) ?? true,
               decoded.memoryGB.map((0...1_000_000).contains) ?? true,
+              decoded.os.map({ $0.count <= 100 }) ?? true,
+              decoded.cpuPercent.map((0...100).contains) ?? true, decoded.ramPercent.map((0...100).contains) ?? true,
               (try? decoded.limits.validated()) != nil, decoded.chosen.map({ (try? $0.validated()) != nil }) ?? true else { throw Abort(.badRequest, reason: "invalid_report") }
         decoded.recipes = decoded.recipes.filter(ComputeRecipes.all.contains)
         let report = decoded
@@ -198,6 +200,7 @@ struct ComputeController: RouteCollection {
                 job.leasedTo = device.id
                 job.leaseUntil = now.addingTimeInterval(Self.leaseSeconds)
                 job.attempts += 1
+                job.startedAt = now
                 try await job.save(on: db)
                 if job.kind == "selfcheck" { return DeviceJobOffer(id: job.id!, kind: job.kind) }
                 return DeviceJobOffer(id: job.id!, kind: job.kind, recipe: job.recipe, cloneURL: job.cloneURL,

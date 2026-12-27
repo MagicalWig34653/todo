@@ -28,7 +28,10 @@ Ordner `/etc/todolino-node` (Zugang, nur für Root lesbar) und `/var/lib/todolin
 ## In Todolino
 
 - Seite „Rechner“, Abschnitt „Eigene Geräte“ (nur Administratoren): einbinden, Projekte wählen, Grenzen senken, anhalten, weiter, Not-Aus, entfernen mit Vorschau und Nachzählen.
-- Dasselbe über MCP (Scope `devices:write`). Test- und Build-Aufträge lassen sich bisher nur über MCP oder `POST /v1/devices/jobs` einreihen, nicht in der Oberfläche.
+- „Aufgabe starten“ am Gerät reiht einen Test oder Build ein: Projekt, Auftragsart, optional Unterordner. Genommen wird der neueste Stand des Hauptzweigs; die Aufgabe geht an das nächste freie Gerät, das das Projekt übernehmen darf. Bis dahin steht sie als „wartet“ in der Liste (zurücknehmen geht noch nicht).
+- Das Gerät meldet sein Betriebssystem und die Auslastung durch Todolino (Prozessor und Arbeitsspeicher als Anteil am ganzen Gerät, gemessen an `todolino.slice`).
+- Bleiben beim Entfernen Reste, heißt es „Nicht alles entfernt“, mit Liste und dem Befehl für das Gerät.
+- Dasselbe über MCP (Scope `devices:write`); `queue_compute_job` und `POST /v1/devices/jobs` nehmen wahlweise einen bestimmten Commit.
 - Nur öffentliche Repositorys (Klonen ohne Anmeldung), aus der Repository-Verknüpfung des Projekts.
 - Das Image liefert den Befehl unter `GET /node` aus (`NODE_INSTALLER_FILE`, Standard `/usr/share/todolino/install-node.sh`); `RELYING_PARTY_ORIGIN` steht im Befehl.
 

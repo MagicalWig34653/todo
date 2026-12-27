@@ -52,7 +52,8 @@
 - Härtung (27.12., f-781edb60): beschränkte MCP-Verbindungen, Code-Eingabe am Gerät, Anhalten mit Bestätigung und 5-Minuten-Grenze, Wertprüfungen; Einzelheiten in `ENTSCHEIDUNGEN.md`.
 - Nachweise 27.12. (f-781edb60): VM133 mit dem echten Programm gegen eine Testinstanz (einbinden, anhalten bestätigt, Aufgabe bestanden, entfernen 13 von 13); Swarm in einem Wegwerf-Container auf VM133 mit den Standardwerten von `setup.sh`: Neuinstallation, Änderung mit `settings.sh`, Update vom Stand `sha-c2aa7f6`, Rollback (Images dort als amd64-Debug-Build, nicht das Release-Image).
 - Bekannt: Aufträge erreichen kein `localhost` des Geräts; Testläufe mit eigenem lokalem Server laufen in Zeitüberschreitungen.
-- Offen: unabhängige Prüfung des Installationspakets vor dem ersten fremden Gerät; keine Taste zum Einreihen von Aufträgen; Messung von Wartezeit und Last am Mac (Karte „Messen“); Mac- und App-Teil.
+- Offen: unabhängige Prüfung des Installationspakets vor dem ersten fremden Gerät; wartende Aufträge lassen sich nicht zurücknehmen; Wartezeit und Last im echten Betrieb erst nach dem Deploy messbar; Mac- und App-Teil.
+- Nach der Abnahme (27.12., f-781edb60): Aufgaben in der Oberfläche starten, Auslastung und Betriebssystem, Reste beim Entfernen benannt, Geräte oben auf „Rechner“.
 
 ## 26.12.2026: Linux-Geräteprogramm, Rechenverbund Schritt 2 Teil 1 (Karte `6C6FC1E0`, f-9a0028fc; Branch `brain/devices-linux-6c6fc1e0`, nicht gemergt, kein Deploy)
 
