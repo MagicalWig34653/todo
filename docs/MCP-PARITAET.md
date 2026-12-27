@@ -374,7 +374,7 @@ Gleicher Fachpfad für REST (Lesen) und MCP (Melden, Lesen): `LiveSessionService
 
 ## Geräte (Karte 6C6FC1E0, contracts/devices.yaml)
 
-Gleicher Fachpfad für REST und MCP: `ComputeService`. Nur Administratoren, Scope `devices:write`, begrenzt auf die Projekte der Verbindung.
+Gleicher Fachpfad für REST und MCP: `ComputeService`. Nur Administratoren, Scope `devices:write`, begrenzt auf die Projekte der Verbindung. Erreicht eine Verbindung nicht alle Projekte der Person, gehen nur Lesen, eigene Projekte zuteilen, Aufträge dafür, ein Gerät anhalten und Not-Aus; der Rest antwortet `connection_restricted` (REST mit Web-Sitzung kennt die Beschränkung nicht).
 
 | Tool | Scope | Klasse | Argumente → Ergebnis |
 |---|---|---|---|

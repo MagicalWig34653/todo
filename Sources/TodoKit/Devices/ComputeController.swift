@@ -121,7 +121,9 @@ struct ComputeController: RouteCollection {
         let caller = try await node(req)
         var decoded = try req.content.decode(DeviceReport.self)
         guard decoded.version.count <= 20, decoded.runningJobIDs.count <= 4, decoded.recipes.count <= 50,
-              decoded.diskUsedBytes >= 0 else { throw Abort(.badRequest, reason: "invalid_report") }
+              decoded.diskUsedBytes >= 0, decoded.cores.map((1...4096).contains) ?? true,
+              decoded.memoryGB.map((0...1_000_000).contains) ?? true,
+              (try? decoded.limits.validated()) != nil, decoded.chosen.map({ (try? $0.validated()) != nil }) ?? true else { throw Abort(.badRequest, reason: "invalid_report") }
         decoded.recipes = decoded.recipes.filter(ComputeRecipes.all.contains)
         let report = decoded
         let stored = String(decoding: try JSONEncoder().encode(report), as: UTF8.self)
@@ -248,7 +250,7 @@ struct ComputeController: RouteCollection {
         let caller = try await node(req)
         let body = try req.content.decode(DeviceRemovedRequest.self)
         let kinds: Set<String> = ["dir", "file", "user", "mount", "service"]
-        guard (0...1000).contains(body.counted), body.left.count <= 100, body.left.allSatisfy(kinds.contains) else {
+        guard (0...1000).contains(body.counted), body.left.count <= min(100, body.counted), body.left.allSatisfy(kinds.contains) else {
             throw Abort(.badRequest, reason: "invalid_report")
         }
         try await req.db.transaction { db in

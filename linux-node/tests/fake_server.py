@@ -22,7 +22,7 @@ class State:
         self.result_status = 204
 
     def new_code(self):
-        code = secrets.token_urlsafe(8)
+        code = secrets.token_hex(8).upper()
         self.codes[code] = [self.clock() + CODE_LIFETIME_S, False]
         return code
 

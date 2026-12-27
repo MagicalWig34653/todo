@@ -31,8 +31,8 @@ async function node(path: string, data: unknown): Promise<{ status: number; body
 	const r = await device.post(path, { headers: { Authorization: `Bearer ${token}` }, data });
 	return { status: r.status(), body: (await r.json().catch(() => ({}))) as Record<string, unknown> };
 }
-const beat = (running: string[] = []) =>
-	node('/v1/node/heartbeat', { version: '0.1.0', limits, chosen: limits, recipes: ['python-unittest', 'npm-build'], runningJobIDs: running, diskUsedBytes: 31 * 1024 ** 3, cores: 16, memoryGB: 64 });
+const beat = (running: string[] = [], paused = false) =>
+	node('/v1/node/heartbeat', { version: '0.1.0', limits, chosen: limits, recipes: ['python-unittest', 'npm-build'], runningJobIDs: running, diskUsedBytes: 31 * 1024 ** 3, cores: 16, memoryGB: 64, paused });
 const claim = () => node('/v1/node/jobs/claim', { recipes: ['python-unittest', 'npm-build'] });
 
 async function shots(name: string, focus?: Locator) {
@@ -63,6 +63,14 @@ async function large(name: string) {
 	await waitForStableVisuals(page);
 	const found = await largeTextProblems(page);
 	if (SHOTS) await page.screenshot({ path: `${SHOTS}/${name}-390-gross.png`, animations: 'disabled' });
+	// A sheet can push its own content past the screen without the page getting wider.
+	const outside = await page.evaluate(() =>
+		[...document.querySelectorAll('dialog[open] *, [role="dialog"] *')]
+			.filter((element) => element.getBoundingClientRect().right > document.documentElement.clientWidth + 1)
+			.map((element) => `${element.tagName} ${element.getAttribute('class')}`.slice(0, 120))
+			.slice(0, 6)
+	);
+	expect.soft({ name, outside }).toEqual({ name, outside: [] });
 	await largeText(page, false);
 	await page.setViewportSize(before);
 	expect.soft({ name, ...found }).toEqual({ name, cut: [], loose: [], tabs: [], broken: [], overflowX: 0, wide: [], fixed: [], nav: [] });
@@ -115,6 +123,7 @@ test('a device is added with one command and its projects', async () => {
 	await large('geraete-leer');
 	await page.getByTestId('device-add-open').click();
 	const form = dialog('device-add');
+	await expect(form.getByTestId('device-trust')).toContainText('Wer bestimmt, was hier läuft?');
 	await form.getByLabel('Name').fill('Server im Keller');
 	await form.getByLabel('Gartenplanung, Tests').check();
 	// A project without a repository has nothing to test: no key to press.
@@ -123,12 +132,14 @@ test('a device is added with one command and its projects', async () => {
 	await large('geraet-einbinden');
 	await form.getByTestId('device-show-command').click();
 	const command = await form.getByTestId('device-command').innerText();
-	expect(command).toMatch(/^curl -fsS \S+\/node \| sh -s -- [A-Z2-9]{4}(-[A-Z2-9]{4}){3} --cpu 50 --ram 50 --disk 100 --when always$/);
+	expect(command).toMatch(/^curl -fsS \S+\/node \| sh -s -- --cpu 50 --ram 50 --disk 100 --when always$/);
+	// The code is not part of the command; the device asks for it.
+	const code = await form.getByTestId('device-code').innerText();
+	expect(code).toMatch(/^[A-Z2-9]{4}(-[A-Z2-9]{4}){3}$/);
 	await expect(form.getByTestId('device-countdown')).toContainText('gültig noch');
 	await shots('geraet-befehl');
 	await large('geraet-befehl');
 
-	const code = command.match(/-- (\S+)/)![1];
 	const paired = await device.post('/v1/runner/pair', { data: { code } });
 	expect(paired.status()).toBe(200);
 	token = ((await paired.json()) as { token: string }).token;
@@ -162,7 +173,13 @@ test('the device shows its work; projects are chosen and it can be paused', asyn
 
 	await detail.getByTestId('device-pause').click();
 	await expect(detail.getByTestId('device-state')).toHaveText('angehalten');
+	await expect(detail.getByTestId('device-control')).toContainText('Anhalten angefordert');
+	await shots('geraet-angehalten-angefordert');
 	expect((await beat([job.body.id as string])).body.paused).toBe(true);
+	await beat([job.body.id as string], true);
+	await expect(detail.getByTestId('device-control')).toContainText('Vom Gerät bestätigt', { timeout: 10_000 });
+	await shots('geraet-angehalten-bestaetigt');
+	await large('geraet-angehalten-bestaetigt');
 	await detail.getByTestId('device-pause').click();
 	await expect(detail.getByTestId('device-state')).toHaveText('verbunden');
 });
@@ -200,6 +217,6 @@ test('the emergency stop asks once and pauses every device', async () => {
 	await page.reload();
 	await page.getByTestId('devices-stop').click();
 	await page.getByTestId('devices-stop-confirm').click();
-	await expect(page.getByTestId('device-card')).toContainText('angehalten');
+	await expect(page.getByTestId('device-card')).toContainText('Anhalten angefordert');
 	expect((await beat()).body.paused).toBe(true);
 });

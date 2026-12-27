@@ -32,11 +32,11 @@ struct OAuthFixture {
             "scope": scope, "state": "test-state", "resource": resource ?? test.settings.oauthResource, "code_challenge": challenge, "code_challenge_method": "S256"].map { URLQueryItem(name: $0.key, value: $0.value) }
         return try await test.json(.GET, url.string!, token: session)
     }
-    func code(scope: String = "projects:read tasks:read tasks:write") async throws -> String {
+    func code(scope: String = "projects:read tasks:read tasks:write", projects: [Project]? = nil) async throws -> String {
         let auth = try await authorization(scope: scope)
         XCTAssertEqual(auth.status, .ok)
         XCTAssertEqual(auth.body?["client_name"] as? String, "Test Client")
-        let consent = try await test.json(.POST, "/oauth/consent", ["consent_token": try XCTUnwrap(auth.body?["consent_token"]), "approve": true, "project_ids": [try project.requireID().uuidString]], token: session)
+        let consent = try await test.json(.POST, "/oauth/consent", ["consent_token": try XCTUnwrap(auth.body?["consent_token"]), "approve": true, "project_ids": try (projects ?? [project]).map { try $0.requireID().uuidString }], token: session)
         XCTAssertEqual(consent.status, .ok)
         let callback = try XCTUnwrap(consent.body?["redirect_uri"] as? String)
         let items = URLComponents(string: callback)!.queryItems!
@@ -46,8 +46,8 @@ struct OAuthFixture {
     func exchange(_ code: String, verifier: String? = nil, resource: String? = nil) async throws -> (status: HTTPStatus, body: [String: Any]?, list: [[String: Any]]?, cookie: String?) {
         try await test.json(.POST, "/oauth/token", ["grant_type": "authorization_code", "client_id": clientID, "resource": resource ?? test.settings.oauthResource, "code": code, "redirect_uri": redirect, "code_verifier": verifier ?? self.verifier])
     }
-    func tokens(scope: String = "projects:read tasks:read tasks:write") async throws -> (access: String, refresh: String) {
-        let r = try await exchange(code(scope: scope))
+    func tokens(scope: String = "projects:read tasks:read tasks:write", projects: [Project]? = nil) async throws -> (access: String, refresh: String) {
+        let r = try await exchange(code(scope: scope, projects: projects))
         XCTAssertEqual(r.status, .ok)
         return (try XCTUnwrap(r.body?["access_token"] as? String), try XCTUnwrap(r.body?["refresh_token"] as? String))
     }

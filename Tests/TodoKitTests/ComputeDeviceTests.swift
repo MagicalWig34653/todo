@@ -79,7 +79,11 @@ final class ComputeDeviceTests: XCTestCase {
             let added = try await x.call(.POST, "/v1/devices", ["limits": Self.limits, "name": "Build box"])
             let code = try XCTUnwrap(added["code"] as? String)
             XCTAssertEqual(added["command"] as? String,
-                           "curl -fsS \(x.test.settings.relyingPartyOrigin)/node | sh -s -- \(code) --cpu 50 --ram 50 --disk 100 --when always")
+                           "curl -fsS \(x.test.settings.relyingPartyOrigin)/node | sh -s -- --cpu 50 --ram 50 --disk 100 --when always")
+            for when in ["night", "idle", "night-idle"] {
+                let more = try await x.call(.POST, "/v1/devices", ["limits": ["cpu": 50, "ram": 50, "disk": 100, "when": when]])
+                XCTAssertTrue((more["command"] as? String ?? "").hasSuffix("--when \(when)"), String(describing: more["command"]))
+            }
             let paired = try await x.test.json(.POST, "/v1/runner/pair", ["code": code])
             XCTAssertEqual(paired.status, .ok)
             let token = try XCTUnwrap(paired.body?["token"] as? String)
@@ -271,6 +275,106 @@ final class ComputeDeviceTests: XCTestCase {
         }
     }
 
+    /// A connection that does not reach every project of the person assigns only its own ones; changes to a device as a whole
+    /// need one that does. Stopping stays open to every administrator connection.
+    func testARestrictedConnectionOnlyAssignsItsProjects() async throws {
+        try await fixture { x in
+            let d = try await x.device()
+            _ = try await x.beat(d.token)
+            let scope = "projects:read tasks:read devices:write"
+            let narrow = try await x.f.tokens(scope: scope).access
+            let wide = try await x.f.tokens(scope: scope, projects: [x.f.project, x.f.other]).access
+            func refused(_ name: String, _ args: [String: Any], _ access: String) async throws -> Bool {
+                let r = try await x.f.rpc("tools/call", ["name": name, "arguments": args], access: access)
+                let result = try XCTUnwrap(r.body?["result"] as? [String: Any], String(describing: r.body))
+                return result["isError"] as? Bool ?? false
+            }
+            let wholeDevice: [(String, [String: Any])] = [
+                ("add_compute_device", ["limits": Self.limits]),
+                ("set_compute_device_projects", ["deviceID": d.id, "newTests": true]),
+                ("set_compute_device_projects", ["deviceID": d.id, "newBuilds": false]),
+                ("update_compute_device", ["deviceID": d.id, "name": "Renamed"]),
+                ("update_compute_device", ["deviceID": d.id, "limits": Self.limits]),
+                ("update_compute_device", ["deviceID": d.id, "paused": false]),
+                ("update_compute_device", ["deviceID": d.id, "paused": true, "name": "Renamed"]),
+                ("remove_compute_device", ["deviceID": d.id, "running": "revoke"]),
+            ]
+            for (name, args) in wholeDevice {
+                let no = try await refused(name, args, narrow)
+                XCTAssertTrue(no, "\(name) \(args)")
+            }
+            let untouched = try await x.deviceEntry(d.id)
+            XCTAssertNotEqual(untouched["name"] as? String, "Renamed")
+            let own = try await refused("set_compute_device_projects", ["deviceID": d.id, "projects": choice(x.projectID)], narrow)
+            XCTAssertFalse(own)
+            let foreign = try await refused("set_compute_device_projects", ["deviceID": d.id, "projects": choice(x.f.other.id!.uuidString)], narrow)
+            XCTAssertTrue(foreign)
+            let paused = try await refused("update_compute_device", ["deviceID": d.id, "paused": true], narrow)
+            XCTAssertFalse(paused)
+            let stopped = try await refused("stop_compute_devices", [:], narrow)
+            XCTAssertFalse(stopped)
+            for (name, args) in wholeDevice {
+                let no = try await refused(name, args, wide)
+                XCTAssertFalse(no, "\(name) \(args)")
+            }
+        }
+    }
+
+    func testPauseAndStopSayWhetherTheDeviceHasThem() async throws {
+        try await fixture { x in
+            let d = try await x.device(projects: choice(x.projectID))
+            _ = try await x.beat(d.token)
+            try await x.passSelfCheck(d.token)
+            func control() async throws -> String? { try await x.deviceEntry(d.id)["control"] as? String }
+            func report(paused: Bool, running: [String] = []) async throws {
+                _ = try await x.node("/v1/node/heartbeat", ["version": "1", "limits": Self.limits, "recipes": ["python-unittest"],
+                                                            "runningJobIDs": running, "diskUsedBytes": 1, "paused": paused], d.token)
+            }
+            let free = try await control()
+            XCTAssertNil(free)
+            _ = try await x.queueTest()
+            let job = try await x.claim(d.token)
+            let id = try XCTUnwrap(job.body["id"] as? String)
+            _ = try await x.call(.POST, "/v1/devices/stop", [:])
+            let asked = try await control()
+            XCTAssertEqual(asked, "requested")
+            try await report(paused: true, running: [id])
+            let working = try await control()
+            XCTAssertEqual(working, "requested", "the job still runs")
+            try await report(paused: true)
+            let done = try await control()
+            XCTAssertEqual(done, "confirmed")
+            let row = try await ComputeDevice.query(on: x.test.app.db).first()
+            row?.lastSeenAt = Date().addingTimeInterval(-600)
+            try await row?.save(on: x.test.app.db)
+            let gone = try await control()
+            XCTAssertEqual(gone, "unreachable")
+            _ = try await x.call(.PUT, "/v1/devices/\(d.id)", ["paused": false])
+            let resumed = try await control()
+            XCTAssertNil(resumed)
+        }
+    }
+
+    func testReportedValuesAndCountsHaveToBePlausible() async throws {
+        try await fixture { x in
+            let d = try await x.device()
+            var bad: [[String: Any]] = [["limits": ["cpu": 500, "ram": 50, "disk": 100, "when": "always"]],
+                                        ["chosen": ["cpu": 50, "ram": 50, "disk": 999_999, "when": "always"]]]
+            bad += [["cores": 0], ["cores": 100_000], ["memoryGB": -1], ["diskUsedBytes": -1]]
+            for change in bad {
+                var body: [String: Any] = ["version": "1", "limits": Self.limits, "recipes": [String](), "runningJobIDs": [String](),
+                                           "diskUsedBytes": 1]
+                body.merge(change) { _, new in new }
+                let r = try await x.node("/v1/node/heartbeat", body, d.token)
+                XCTAssertEqual(r.status, .badRequest, String(describing: change))
+            }
+            let more = try await x.node("/v1/node/removed", ["counted": 1, "left": ["dir", "file"]], d.token)
+            XCTAssertEqual(more.status, .badRequest)
+            let still = try await x.beat(d.token)
+            XCTAssertEqual(still.status, .ok, "an implausible report changes nothing")
+        }
+    }
+
     func testAgentsUseTheSameServiceWithTheirOwnScope() async throws {
         try await fixture { x in
             let access = try await x.f.tokens(scope: "projects:read tasks:read devices:write").access
@@ -279,10 +383,11 @@ final class ComputeDeviceTests: XCTestCase {
                 let result = try XCTUnwrap(r.body?["result"] as? [String: Any], String(describing: r.body))
                 return (result["isError"] as? Bool ?? false, ((result["content"] as? [[String: Any]])?.first?["text"] as? String) ?? "")
             }
-            let added = try await tool("add_compute_device", ["limits": Self.limits, "name": "From MCP"])
-            XCTAssertFalse(added.isError, added.text)
+            let refusedAdd = try await tool("add_compute_device", ["limits": Self.limits, "name": "From MCP"])
+            XCTAssertTrue(refusedAdd.isError, refusedAdd.text)
+            _ = try await x.call(.POST, "/v1/devices", ["limits": Self.limits, "name": "From the web"])
             let list = try await tool("list_compute_devices", [:])
-            XCTAssertTrue(list.text.contains("From MCP"), list.text)
+            XCTAssertTrue(list.text.contains("From the web"), list.text)
             // The connection reaches only the allowed project.
             XCTAssertFalse(list.text.contains("Excluded"), list.text)
             let foreign = try await tool("queue_compute_job", ["projectID": x.f.other.id!.uuidString, "recipe": "python-unittest", "commit": Self.commit])

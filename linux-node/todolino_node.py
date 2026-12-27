@@ -5,12 +5,13 @@ The device only makes outgoing requests. It never accepts a command line from th
 kinds and recipes below, and runs as a throwaway systemd unit that sees the system tools and its own work folder, has no
 access to local networks and stays inside the limits chosen on the device. Standard library only.
 
-    todolino-node pair CODE --server URL [--cpu 50] [--ram 50] [--disk 50] [--when always|night|idle]
+    todolino-node pair [CODE] --server URL [--cpu 50] [--ram 50] [--disk 50] [--when always|night|idle|night-idle]
     todolino-node status | remove [--now] [--yes] | run | mount
 """
 import argparse
 import dataclasses
 import datetime
+import getpass
 import ipaddress
 import json
 import os
@@ -37,6 +38,18 @@ HOST_DISK_MINIMUM = 2 * GIB     # below this, no new job: the work volume grows 
 OUTPUT_TAIL = 64 * 1024
 POLL_S = 15
 IDLE_LOAD = 0.5                 # 1-minute load per core below which the device counts as free
+CONTACT_TIMEOUT_S = 300         # running work ends after this long without a confirmed heartbeat
+
+# Removed from the job output before it leaves the device (the server filters again before it stores).
+SECRET_PATTERNS = [re.compile(pattern, re.S) for pattern in (
+    r"-----BEGIN [A-Z ]*PRIVATE KEY-----.*?(-----END [A-Z ]*PRIVATE KEY-----|\Z)",
+    r"\b(gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|sk-[A-Za-z0-9_-]{20,}|xox[abprs]-[A-Za-z0-9-]{10,})",
+    r"\bAKIA[0-9A-Z]{16}\b",
+    r"\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}",
+    r"(?i)\bbearer\s+[A-Za-z0-9._~+/=-]{12,}",
+    r"(?<=://)[^/\s:@]+:[^/\s@]+(?=@)",
+    r"(?i)(?<=password=)[^\s&\"']+",
+)]
 
 # The only things a job can do. Server values never become part of a command line or of the script text.
 RECIPES = {
@@ -217,6 +230,19 @@ def host_networks(addresses, routes):
     return sorted(found)
 
 
+def redact(text, known=()):
+    for value in known:
+        text = text.replace(value, "[removed]") if value else text
+    for pattern in SECRET_PATTERNS:
+        text = pattern.sub("[removed]", text)
+    return text
+
+
+def since_boot():
+    """Seconds that keep counting while the machine sleeps."""
+    return time.clock_gettime(time.CLOCK_BOOTTIME) if hasattr(time, "CLOCK_BOOTTIME") else time.monotonic()
+
+
 def tool_path(name):
     return shutil.which(name, path="/usr/local/bin:/usr/bin:/bin")
 
@@ -376,7 +402,8 @@ def mount_work(layout, system):
 
 
 class Agent:
-    def __init__(self, layout, system, clock=datetime.datetime.now, log=lambda text: print(text, flush=True)):
+    def __init__(self, layout, system, clock=datetime.datetime.now, log=lambda text: print(text, flush=True),
+                 elapsed=since_boot):
         config = json.loads(layout.config.read_text())
         self.layout, self.system, self.clock, self.log = layout, system, clock, log
         self.client = Client(config["server"], config["token"])
@@ -386,6 +413,7 @@ class Agent:
         self.paused = False
         self.running = None     # (job, process, started)
         self.reports = []       # results the server has not confirmed yet
+        self.elapsed, self.contact = elapsed, elapsed()
 
     def recipes(self):
         return sorted(name for name, tool in TOOLS.items() if tool_path(tool))
@@ -407,7 +435,8 @@ class Agent:
         if stop:
             process.stop()
         code = process.poll()
-        self.reports.append((job["id"], {"outcome": outcome, "exitCode": code, "output": process.output() + note,
+        output = redact(process.output(), [self.client.token]) + note
+        self.reports.append((job["id"], {"outcome": outcome, "exitCode": code, "output": output,
                                          "seconds": int(time.monotonic() - started)}))
         self.log(f"job {job['id']}: {outcome} (exit {code})")
         self.running = None
@@ -468,12 +497,16 @@ class Agent:
                 self.finish("passed" if code == 0 else "timedOut" if seconds >= limit else "failed")
             elif "night" in self.limits.when and not may_work("night", self.clock(), 0):
                 self.finish("requeued", stop=True)
+            elif self.elapsed() - self.contact > CONTACT_TIMEOUT_S:
+                # Nobody can stop or pause this device any more: it stops itself.
+                self.finish("requeued", stop=True)
         answer = self.client.post("/v1/node/heartbeat", {
             "version": VERSION, "limits": dataclasses.asdict(self.limits), "recipes": self.recipes(),
             "chosen": dataclasses.asdict(self.local), "cores": self.system.cpu_count(),
             "memoryGB": round(self.system.ram_bytes() / GIB),
             "runningJobIDs": [self.running[0]["id"]] if self.running else [],
-            "diskUsedBytes": self.system.used_bytes(self.layout.work)})
+            "diskUsedBytes": self.system.used_bytes(self.layout.work), "paused": self.paused})
+        self.contact = self.elapsed()
         command = self.apply(answer if isinstance(answer, dict) else {})
         # The volume is as large as chosen on the device; a lower wish of the server has to be watched.
         if self.running and self.system.used_bytes(self.layout.work) > self.limits.disk * GIB:
@@ -574,13 +607,22 @@ class Manifest:
             handle.write(text)
 
 
-def summary(limits):
+def summary(limits, server):
     return (f"Mit Todolino verbinden?\nProzessor {limits.cpu} %\nSpeicher  {limits.ram} %\nPlatz     {limits.disk} GB\n"
             f"Zeiten    {WHEN_TEXT[limits.when]}\nProjekte  wählst du in Todolino, neue sind aus\n"
+            f"Inhalt    Programme wählen die Administratoren von {server}\n"
             "Neu       1 Dienst, 1 Ordner, 1 Benutzer ohne Anmeldung")
 
 
-def pair(layout, system, server, code, limits, ask, max_minutes=60):
+def _ask_code(prompt):
+    # getpass talks to the terminal itself and shows nothing; without a terminal there is no code.
+    try:
+        return getpass.getpass(prompt)
+    except (EOFError, OSError):
+        return ""
+
+
+def pair(layout, system, server, code, limits, ask, max_minutes=60, ask_code=_ask_code):
     server = check_server_url(server)
     limits.check()
     if layout.manifest.exists() or layout.config.exists():
@@ -592,9 +634,13 @@ def pair(layout, system, server, code, limits, ask, max_minutes=60):
         raise NodeError(f"Auf diesem Gerät fehlt: {', '.join(missing)}")
     if system.free_bytes(layout.state) < limits.disk * GIB + HOST_DISK_RESERVE:
         raise NodeError(f"Nicht genug freier Platz für {limits.disk} GB (5 GB bleiben immer frei).")
-    print(summary(limits))
+    print(summary(limits, server))
     if ask("Weiter? [j/N] ").strip().lower() not in ("j", "ja"):
         raise NodeError("Abgebrochen. Es wurde nichts verändert.")
+    if not code:
+        code = ask_code("Einmalcode aus Todolino (Eingabe bleibt unsichtbar): ").strip().upper()
+    if not code:
+        raise NodeError("Ohne Einmalcode geht es nicht. Es wurde nichts verändert.")
     try:
         answer = Client(server).post("/v1/runner/pair", {"code": code})
     except Revoked:
@@ -607,8 +653,14 @@ def pair(layout, system, server, code, limits, ask, max_minutes=60):
                                          "limits": dataclasses.asdict(limits)})
     except BaseException:
         print("Einbinden fehlgeschlagen, alles wird zurückgenommen.")
-        take_back(layout, system, Manifest(layout))
-        _report_removed(Client(server, token), 0, [])
+        try:
+            counted, left = take_back(layout, system, Manifest(layout))
+            _report_removed(Client(server, token), counted, left)
+            if left:
+                print("Noch da, erneut entfernen mit: sudo todolino-node remove")
+        except Exception:
+            # Nothing is claimed that was not counted: Todolino keeps the device listed.
+            print("Die Rücknahme ließ sich nicht prüfen. Bitte: sudo todolino-node remove")
         raise
     print("Verbunden. Entfernen geht jederzeit mit: sudo todolino-node remove")
 
@@ -673,9 +725,11 @@ def take_back(layout, system, manifest):
     if any(item == ["file", str(layout.slice)] for item in manifest.items):
         system.run(["systemctl", "revert", SLICE], check=False)
     holds_manifest = {str(layout.state), *map(str, layout.state.parents)}
+    # The program goes last as well: a second try needs it.
+    kept = holds_manifest | {str(layout.program)}
     last, first = [], []
     for item in reversed(manifest.items):
-        (last if item[1] in holds_manifest else first).append(item)
+        (last if item[1] in kept else first).append(item)
     for kind, value in first:
         _delete(layout, system, kind, value)
     system.run(["systemctl", "daemon-reload"], check=False)
@@ -683,7 +737,7 @@ def take_back(layout, system, manifest):
     left = [item for item in first if item[0] != "parent" and _still_there(system, *item)]
     counted = sum(1 for kind, _ in manifest.items if kind != "parent")
     if left:
-        manifest.items = [i for i in manifest.items if i in left or i[1] in holds_manifest or i[0] == "parent"]
+        manifest.items = [i for i in manifest.items if i in left or i[1] in kept or i[0] == "parent"]
         manifest.save()
         return counted, left
     layout.manifest.unlink(missing_ok=True)
@@ -753,16 +807,16 @@ def _ask(prompt, tty="/dev/tty"):
         return ""
 
 
-def main(argv=None):
+def parser():
     parser = argparse.ArgumentParser(prog="todolino-node")
     commands = parser.add_subparsers(dest="command", required=True)
     pairing = commands.add_parser("pair", help="dieses Gerät mit einem Einmalcode einbinden")
-    pairing.add_argument("code")
+    pairing.add_argument("code", nargs="?", help="ohne Angabe wird er verdeckt abgefragt")
     pairing.add_argument("--server", required=True)
     pairing.add_argument("--cpu", type=int, default=50, help="Prozent")
     pairing.add_argument("--ram", type=int, default=50, help="Prozent")
     pairing.add_argument("--disk", type=int, default=50, help="GB")
-    pairing.add_argument("--when", default="always", choices=("always", "night", "idle"))
+    pairing.add_argument("--when", default="always", choices=tuple(WHEN_TEXT))
     pairing.add_argument("--max-minutes", type=int, default=60, help="längste Laufzeit einer Aufgabe")
     pairing.add_argument("--yes", action="store_true", help="ohne Nachfrage")
     removal = commands.add_parser("remove", help="restlos entfernen")
@@ -770,7 +824,11 @@ def main(argv=None):
     removal.add_argument("--yes", action="store_true", help="ohne Nachfrage")
     for name in ("run", "mount", "status"):
         commands.add_parser(name)
-    args = parser.parse_args(argv)
+    return parser
+
+
+def main(argv=None):
+    args = parser().parse_args(argv)
     layout, system = Layout(), System()
     try:
         if os.geteuid() != 0:
@@ -790,7 +848,7 @@ def main(argv=None):
             if not layout.config.exists():
                 raise NodeError("Dieses Gerät ist nicht eingebunden.")
             config = json.loads(layout.config.read_text())
-            print(summary(Limits(**config["limits"])).split("\n", 1)[1])
+            print(summary(Limits(**config["limits"]), config["server"]).split("\n", 1)[1])
             print(f"Todolino  {config['server']}\nAufgaben  {len(system.active_job_units())} laufen")
     except NodeError as error:
         print(error, file=sys.stderr)

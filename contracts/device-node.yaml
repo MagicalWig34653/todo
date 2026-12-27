@@ -15,6 +15,8 @@ info:
     - Unknown fields or values in a job make the device reject the whole job. New fields need a new device version.
     - Per project "tests / builds / agents" is decided by the server when it hands out jobs (new projects: off).
     - The server never sends command lines, scripts, environment variables or credentials.
+    - A device without an accepted heartbeat for 5 minutes ends its running job and reports it "requeued".
+    - The device asks for the one-time code with hidden input, so it stays out of command line and shell history.
     - Errors 4xx on a result: the device drops that result. 5xx or no connection: it sends it again.
 servers:
 - url: https://todo.example.org
@@ -65,14 +67,15 @@ paths:
                 chosen:
                   description: What was chosen on the device; limits is this lowered by the wish of the server.
                   $ref: '#/components/schemas/Limits'
-                cores: {type: integer}
-                memoryGB: {type: integer}
+                cores: {type: integer, minimum: 1, maximum: 4096}
+                memoryGB: {type: integer, minimum: 0, maximum: 1000000}
                 recipes:
                   type: array
                   description: What this device can run; everything else is shown as locked.
                   items: {$ref: '#/components/schemas/Recipe'}
                 runningJobIDs: {type: array, items: {type: string, format: uuid}}
                 diskUsedBytes: {type: integer}
+                paused: {type: boolean, description: Whether the device has taken over the pause; confirms it to the server.}
       responses:
         '200':
           description: Wishes of the server; all fields optional, {} is valid
@@ -153,7 +156,7 @@ paths:
                 counted: {type: integer, description: Parts the program had created.}
                 left:
                   type: array
-                  description: Kinds of parts that could not be removed; empty = nothing left.
+                  description: Kinds of parts that could not be removed; empty = nothing left. At most counted and at most 100.
                   items: {type: string, enum: [dir, file, user, mount, service]}
       responses:
         '204': {description: Token revoked}

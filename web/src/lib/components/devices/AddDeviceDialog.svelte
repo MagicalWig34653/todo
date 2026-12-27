@@ -11,7 +11,7 @@
 	import DeviceLimitsForm from './DeviceLimitsForm.svelte';
 	import DeviceMatrix from './DeviceMatrix.svelte';
 
-	/** First limits and projects, then the one command with its code; closes over to "Verbunden" once the device answers. */
+	/** First limits and projects, then the one command and the code it asks for; closes over to "Verbunden" once the device answers. */
 	let {
 		open = $bindable(false),
 		projects,
@@ -75,7 +75,7 @@
 <Dialog bind:open title={code ? t('devices.commandTitle') : t('devices.add')} sheet class="max-h-none" testid="device-add">
 	{#if !code}
 		<form
-			class="grid gap-4"
+			class="grid grid-cols-1 gap-4"
 			onsubmit={(event) => {
 				event.preventDefault();
 				void showCommand();
@@ -92,10 +92,14 @@
 				<p class="text-muted-foreground mb-2 text-sm">{t('devices.projectsHint')}</p>
 				<DeviceMatrix projects={rows} {newTests} {newBuilds} onchoose={choose} onnew={chooseNew} />
 			</section>
+			<section data-testid="device-trust">
+				<h3 class="font-semibold">{t('devices.trustTitle')}</h3>
+				<p class="text-muted-foreground text-sm">{t('devices.trust')}</p>
+			</section>
 			<Button type="submit" class="min-h-11 justify-self-end" loading={busy} data-testid="device-show-command">{t('devices.showCommand')}</Button>
 		</form>
 	{:else}
-		<div class="grid gap-3">
+		<div class="grid grid-cols-1 gap-3">
 			{#if connected}
 				<Message title={t('devices.connected')} data-testid="device-connected">{t('devices.asksFirst')}</Message>
 			{:else if seconds === 0}
@@ -103,7 +107,8 @@
 			{:else}
 				<p class="text-muted-foreground text-sm" data-testid="device-countdown">{t('devices.validFor', { time: `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}` })}</p>
 				<CopyBox value={code.command} label={t('devices.command')} testid="device-command" />
-				<p>{t('devices.asksFirst')}</p>
+				<CopyBox value={code.code} label={t('devices.code')} testid="device-code" />
+				<p>{t('devices.asksCode')}</p>
 				<ul class="text-muted-foreground list-disc pl-5 text-sm">
 					<li>{t('devices.onceOnly')}</li>
 					<li>{t('devices.outboundOnly')}</li>

@@ -98,7 +98,7 @@
 			<Button class="min-h-11" loading={busy} data-testid="device-limits-save" onclick={async () => (await write(() => api.changeDevice(device.id, { limits: draft }))) && (view = 'device')}>{t('devices.save')}</Button>
 		</div>
 	{:else if view === 'remove'}
-		<div class="grid gap-3" data-testid="device-remove-preview">
+		<div class="grid grid-cols-1 gap-3" data-testid="device-remove-preview">
 			<section class="surface-well rounded-2xl p-3">
 				<h3 class="font-semibold">{t('devices.goes')}</h3>
 				<ul>{@render line(t('devices.goesProgram'))}{@render line(t('devices.goesWork'))}{@render line(t('devices.goesAccess'))}</ul>
@@ -124,13 +124,13 @@
 				<p class="text-muted-foreground mb-2">{t('devices.offlineHint')}</p>
 				<CopyBox value={REMOVE_COMMAND} label={t('devices.command')} testid="device-remove-command" />
 			</section>
-			<div class="flex justify-end gap-2">
+			<div class="flex flex-wrap justify-end gap-2">
 				<Button variant="outline" class="min-h-11" onclick={() => (view = 'device')}>{t('devices.keep')}</Button>
 				<Button variant="destructive" class="min-h-11" loading={busy} data-testid="device-remove-confirm" onclick={() => void remove(running)}>{t('devices.removeConfirm')}</Button>
 			</div>
 		</div>
 	{:else if gone}
-		<div class="grid gap-3" data-testid="device-gone">
+		<div class="grid grid-cols-1 gap-3" data-testid="device-gone">
 			{#if device.state === 'removed'}
 				<div class="surface-screen rounded-2xl p-4">
 					<p class="type-dot text-5xl">{device.removedLeft.length}</p>
@@ -144,9 +144,10 @@
 			<Button class="min-h-11 justify-self-end" loading={busy} data-testid="device-forget" onclick={() => void remove('finish')}>{t('devices.forget')}</Button>
 		</div>
 	{:else}
-		<div class="grid gap-4">
+		<div class="grid grid-cols-1 gap-4">
 			<div class="surface-screen rounded-2xl p-4">
 				<p data-testid="device-state">{t(`devices.state.${device.state}`)}</p>
+				{#if device.control}<p class="text-sm" data-testid="device-control">{t(`devices.control.${device.control}`)}</p>{/if}
 				{#if device.limits}
 					<div class="mt-2 flex flex-wrap gap-x-6 gap-y-2">
 						<p><span class="type-dot block text-4xl">{device.running.length}</span>{t(device.running.length === 1 ? 'devices.runningOne' : 'devices.running')}</p>
@@ -169,16 +170,16 @@
 					<p class="text-sm" data-testid="device-check">{t(!device.selfCheck ? 'devices.checkWaiting' : device.selfCheck === 'passed' ? 'devices.checkPassed' : 'devices.checkFailed')}</p>
 				</section>
 			{/if}
-			<section class="flex items-center justify-between gap-2">
-				<div class="min-w-0">
+			<section class="flex flex-wrap items-center justify-between gap-2">
+				<div class="min-w-0 flex-1 basis-40">
 					<h3 class="font-semibold">{t('devices.tests')} &amp; {t('devices.builds')}</h3>
 					<p class="text-muted-foreground text-sm" data-testid="device-allowed">{t('devices.allowed', { count: device.allowedProjects, total: device.projectCount })}</p>
 				</div>
 				<Button variant="outline" class="min-h-11" data-testid="device-projects" onclick={() => (view = 'projects')}>{t('devices.change')}</Button>
 			</section>
 			{#if device.limits && device.state !== 'removing'}
-				<section class="flex items-center justify-between gap-2">
-					<div class="min-w-0">
+				<section class="flex flex-wrap items-center justify-between gap-2">
+					<div class="min-w-0 flex-1 basis-40">
 						<h3 class="font-semibold">{t('devices.limits')}</h3>
 						<p class="text-muted-foreground text-sm">{t('devices.cpu')} {device.limits.cpu} % · {t('devices.ram')} {device.limits.ram} % · {t('devices.diskSpace')} {device.limits.disk} GB</p>
 					</div>

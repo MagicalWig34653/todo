@@ -26,6 +26,8 @@ struct DeviceDTO: Content {
     /// `waiting` (code not used yet), `expired`, `online`, `offline`, `paused`, `removing`, `removed`, `revoked`
     let state: String
     let paused: Bool
+    /// Only while paused: `requested`, `confirmed` (the device has it and, after a stop, nothing runs) or `unreachable`.
+    let control: String?
     let lastSeenAt: String?
     let codeExpiresAt: String?
     let limits: DeviceLimits?
@@ -214,6 +216,23 @@ struct ComputeService: Sendable {
         return now.timeIntervalSince(device.lastSeenAt ?? .distantPast) > Self.offlineAfter ? "offline" : "online"
     }
 
+    private func control(_ device: ComputeDevice, report: DeviceReport?) -> String? {
+        guard device.paused, device.tokenHash != nil, device.removal == nil, device.removedAt == nil, device.revokedAt == nil else {
+            return nil
+        }
+        if now.timeIntervalSince(device.lastSeenAt ?? .distantPast) > Self.offlineAfter { return "unreachable" }
+        return report?.paused == true && !device.stopping ? "confirmed" : "requested"
+    }
+
+    /// A new pause is not confirmed by what the device reported before it.
+    private static func pause(_ device: ComputeDevice) throws {
+        if !device.paused, var report = device.report.flatMap({ try? JSONDecoder().decode(DeviceReport.self, from: Data($0.utf8)) }) {
+            report.paused = nil
+            device.report = String(decoding: try JSONEncoder().encode(report), as: UTF8.self)
+        }
+        device.paused = true
+    }
+
     private func dto(_ device: ComputeDevice, projects: [Project]) async throws -> DeviceDTO {
         let id = device.id!
         let report = device.report.flatMap { try? JSONDecoder().decode(DeviceReport.self, from: Data($0.utf8)) }
@@ -222,7 +241,7 @@ struct ComputeService: Sendable {
         let check = try await ComputeJob.query(on: db).filter(\.$targetID == id).filter(\.$kind == "selfcheck").first()
         let grants = try await Self.grants(device, projects: projects, on: db)
         return DeviceDTO(
-            id: id, name: device.name, state: state(device), paused: device.paused,
+            id: id, name: device.name, state: state(device), paused: device.paused, control: control(device, report: report),
             lastSeenAt: device.lastSeenAt.map(LiveSessionService.iso),
             codeExpiresAt: device.tokenHash == nil ? device.codeExpiresAt.map(LiveSessionService.iso) : nil,
             limits: report?.limits, chosen: report.map { $0.chosen ?? $0.limits }, cores: report?.cores, memoryGB: report?.memoryGB,
@@ -254,7 +273,8 @@ struct ComputeService: Sendable {
             check.targetID = device.id
             try await check.save(on: tx)
         }
-        let command = "curl -fsS \(origin)/node | sh -s -- \(code) --cpu \(limits.cpu) --ram \(limits.ram) --disk \(limits.disk) --when \(limits.when)"
+        // The code is typed on the device, so it stays out of command lines, shell history and process lists.
+        let command = "curl -fsS \(origin)/node | sh -s -- --cpu \(limits.cpu) --ram \(limits.ram) --disk \(limits.disk) --when \(limits.when)"
         return DeviceCodeResponse(deviceID: device.id!, code: code, command: command, expiresAt: LiveSessionService.iso(expires))
     }
 
@@ -322,8 +342,12 @@ struct ComputeService: Sendable {
             }
             if let name = request.name { device.name = try AgentService.text(name, max: 60) }
             if let paused = request.paused {
-                device.paused = paused
-                if !paused { device.stopping = false }
+                if paused {
+                    try Self.pause(device)
+                } else {
+                    device.paused = false
+                    device.stopping = false
+                }
             }
             if let limits { device.wish = String(decoding: try JSONEncoder().encode(limits), as: UTF8.self) }
             try await device.save(on: tx)
@@ -361,7 +385,7 @@ struct ComputeService: Sendable {
     /// Emergency stop for every device: nothing new starts, running jobs end and go back into the queue.
     func stopAll() async throws -> DeviceListResponse {
         for device in try await ComputeDevice.query(on: db).filter(\.$removedAt == nil).filter(\.$revokedAt == nil).all() {
-            device.paused = true
+            try Self.pause(device)
             device.stopping = true
             try await device.save(on: db)
         }

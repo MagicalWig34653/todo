@@ -1451,6 +1451,8 @@ export interface Device {
 	name: string;
 	state: DeviceState;
 	paused: boolean;
+	/** Only while paused: whether the device has the stop. */
+	control?: 'requested' | 'confirmed' | 'unreachable';
 	lastSeenAt?: string;
 	codeExpiresAt?: string;
 	limits?: DeviceLimits;

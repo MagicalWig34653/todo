@@ -1,17 +1,25 @@
 # Linux-Geräte: Programm und Schnittstelle zum Server
 
-Stand: 27.12.2026. Das Programm liegt in `linux-node/`, der Vertrag zum Gerät in [`contracts/device-node.yaml`](../contracts/device-node.yaml), der für Menschen und Agenten in [`contracts/devices.yaml`](../contracts/devices.yaml), die Entscheidung in [ADR 0056](adr/0056-linux-geraeteprogramm.md). Server, MCP und Web sind gebaut (Branch `brain/devices-linux-6c6fc1e0`, nicht gemergt: davor Sicherheitsprüfung).
+Stand: 27.12.2026. Das Programm liegt in `linux-node/`, der Vertrag zum Gerät in [`contracts/device-node.yaml`](../contracts/device-node.yaml), der für Menschen und Agenten in [`contracts/devices.yaml`](../contracts/devices.yaml), die Entscheidung in [ADR 0056](adr/0056-linux-geraeteprogramm.md). Server, MCP und Web sind gebaut (Branch `brain/devices-linux-6c6fc1e0`, nicht gemergt).
 
 ## Ablauf
 
-1. Todolino zeigt einen Befehl mit Einmalcode (einmal nutzbar, 10 Minuten):
-   `curl -fsS https://todo.example.org/node | sh -s -- CODE --cpu 50 --ram 50 --disk 100 --when always`
-2. Das Gerät zeigt die Grenzen und fragt „Weiter? [j/N]“. Erst bei „j“ wird der Code eingelöst.
+1. Todolino zeigt einen Befehl und getrennt davon den Einmalcode (einmal nutzbar, 10 Minuten):
+   `curl -fsS https://todo.example.org/node | sh -s -- --cpu 50 --ram 50 --disk 100 --when always`
+2. Das Gerät zeigt die Grenzen und fragt „Weiter? [j/N]“, danach den Code (Eingabe unsichtbar, so steht er weder in der Befehlszeile noch im Verlauf). Für unbeaufsichtigtes Einrichten nimmt `pair CODE` ihn weiterhin als Argument.
 3. In Todolino wird je Projekt gewählt, ob Tests und Builds dort laufen (neue Projekte: aus).
 4. `sudo todolino-node status` zeigt Grenzen und laufende Aufgaben.
 5. `sudo todolino-node remove` zeigt, was gelöscht wird und was bleibt, fragt nach, löscht und zählt nach. Laufende Aufgaben werden fertig; `--now` bricht sie ab, sie gehen zurück in die Warteschlange.
 
 Voraussetzungen am Gerät: systemd mit cgroup v2, `python3`, `git`, `ip`, `mkfs.ext4`, freier Platz in Höhe der Platz-Grenze plus 5 GB.
+
+## Wer bestimmt, was läuft
+
+- Die Administratoren der Installation wählen je Projekt, was auf dem Gerät läuft; ausgeführt wird Code aus den Repositorys dieser Projekte. Das Geräteprogramm selbst kommt vom Todolino-Server.
+- Offen, Bedingung vor dem ersten Gerät einer fremden Person: Das Installationspaket unabhängig vom Server prüfbar machen.
+- Entfernen können es die Administratoren in Todolino und jeder mit Root auf dem Gerät.
+- Ohne bestätigte Verbindung zum Server beendet das Gerät laufende Arbeit nach 5 Minuten selbst. Todolino zeigt beim Anhalten „angefordert“, „bestätigt“ oder „nicht erreichbar“.
+- Über MCP darf eine auf Projekte beschränkte Verbindung nur diese Projekte zuteilen, ein Gerät anhalten und den Not-Aus auslösen; alles Weitere braucht eine Verbindung ohne Projektbeschränkung.
 
 ## Was das Gerät anlegt
 

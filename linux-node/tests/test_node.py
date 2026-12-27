@@ -163,6 +163,27 @@ class PairingTests(Case):
         self.assertEqual(self.files(), [])
         self.assertFalse(self.system.users or self.system.mounts or self.system.units)
 
+    def test_a_rollback_that_leaves_parts_reports_them_and_can_be_repeated(self):
+        self.system.fail_on = "mkfs.ext4"
+        real = self.system.run
+        self.system.run = lambda argv, check=True: 1 if argv[0] == "userdel" else real(argv, check)
+        with self.assertRaises(node.NodeError), redirect_stdout(io.StringIO()):
+            self.pair()
+        report = self.server.state.removed[0]
+        self.assertEqual(report["left"], ["user"])
+        self.assertGreater(report["counted"], 1)
+        self.assertTrue(self.layout.program.exists(), "the program stays for the second try")
+        self.system.run = real
+        self.assertEqual(self.remove()[0], [])
+        self.assertEqual(self.files(), [])
+
+    def test_a_rollback_that_cannot_be_checked_claims_nothing(self):
+        self.system.fail_on = "mkfs.ext4"
+        self.system.has_user = lambda name: (_ for _ in ()).throw(OSError("broken")) if self.system.users else False
+        with self.assertRaises(node.NodeError), redirect_stdout(io.StringIO()) as out:
+            self.pair()
+        self.assertEqual(self.server.state.removed, [])
+
     def test_refuses_a_second_pairing_and_a_foreign_user(self):
         self.system.users.add("todolino-job")
         with self.assertRaises(node.NodeError):
@@ -180,6 +201,34 @@ class PairingTests(Case):
         for url in ("http://todo.example.de", "ftp://x", "https://user@host", "http://127.0.0.1.example.de"):
             with self.assertRaises(node.NodeError, msg=url):
                 node.check_server_url(url)
+
+
+class CodeEntryTests(Case):
+    def test_the_code_is_asked_for_hidden_when_the_command_carries_none(self):
+        code, asked = self.server.state.new_code(), []
+
+        def secret(prompt):
+            asked.append(prompt)
+            return f" {code.lower()} "
+        with redirect_stdout(io.StringIO()) as out:
+            node.pair(self.layout, self.system, self.url, None, self.limits, ask=lambda _: "j", ask_code=secret)
+        self.assertEqual(len(asked), 1)
+        self.assertNotIn(code, out.getvalue())
+        self.assertTrue(self.layout.config.exists())
+
+    def test_no_code_typed_changes_nothing(self):
+        with self.assertRaisesRegex(node.NodeError, "Einmalcode"), redirect_stdout(io.StringIO()):
+            node.pair(self.layout, self.system, self.url, None, self.limits, ask=lambda _: "j", ask_code=lambda _: "")
+        self.assertEqual(self.files(), [])
+
+    def test_the_code_is_optional_on_the_command_line(self):
+        for when in ("always", "night", "idle", "night-idle"):
+            args = node.parser().parse_args(["pair", "--server", "https://todo.example.org", "--when", when])
+            self.assertEqual((args.code, args.when), (None, when))
+
+    def test_the_summary_says_who_chooses_the_code_that_runs(self):
+        shown = self.pair()
+        self.assertIn(f"Programme wählen die Administratoren von {self.url}", shown)
 
 
 class LimitTests(unittest.TestCase):
@@ -384,6 +433,66 @@ class AgentTests(Case):
                        "--yes", "--now"], self.system.commands)
 
 
+class OutputTests(Case):
+    def test_secrets_are_filtered_before_the_output_leaves_the_device(self):
+        self.pair()
+        agent = node.Agent(self.layout, self.system)
+        token = json.loads(self.layout.config.read_text())["token"]
+        markers = ["ghp_" + "A1b2" * 9, "github_pat_" + "a1" * 30, "AKIA" + "ABCD1234" * 2, "Bearer abcdef0123456789abcdef",
+                   "https://user:hunter2hunter2@host/x", "password=hunter3hunter3",
+                   "-----BEGIN PRIVATE KEY-----\nMARKERMARKER\n-----END PRIVATE KEY-----", token]
+        logged = []
+        agent.log = logged.append
+        agent.start = lambda spec, seconds: FakeProcess(1, "\n".join(["kept line", *markers]))
+        self.server.state.queue.append(job())
+        agent.tick()
+        agent.tick()
+        sent = self.server.state.results[0][1]["output"]
+        self.assertIn("kept line", sent)
+        for part in ("A1b2A1b2", "a1a1a1", "ABCD1234", "abcdef0123456789", "hunter2", "hunter3", "MARKERMARKER", token):
+            self.assertNotIn(part, sent)
+            self.assertNotIn(part, " ".join(logged))
+
+
+class ContactTests(Case):
+    def running(self):
+        self.pair()
+        self.elapsed = [0.0]
+        agent = node.Agent(self.layout, self.system, elapsed=lambda: self.elapsed[0])
+        agent.start = lambda spec, seconds: FakeProcess(None)
+        self.server.state.queue.append(job())
+        agent.tick()
+        self.assertIsNotNone(agent.running)
+        return agent
+
+    def lose_the_server(self):
+        self.server.shutdown()
+        self.server.server_close()
+
+    def test_work_goes_on_through_a_short_outage(self):
+        agent = self.running()
+        self.lose_the_server()
+        self.elapsed[0] = 299
+        agent.tick()
+        self.assertIsNotNone(agent.running)
+
+    def test_five_minutes_without_a_confirmed_contact_end_the_job(self):
+        agent = self.running()
+        self.lose_the_server()
+        self.elapsed[0] = 301
+        agent.tick()
+        self.assertIsNone(agent.running)
+        self.assertEqual(agent.reports[0][1]["outcome"], "requeued")
+
+    def test_the_heartbeat_tells_whether_the_pause_has_arrived(self):
+        self.pair()
+        agent = node.Agent(self.layout, self.system)
+        self.server.state.heartbeat_answer = {"paused": True}
+        agent.tick()
+        agent.tick()
+        self.assertEqual([beat["paused"] for beat in self.server.state.heartbeats], [False, True])
+
+
 class QuestionTests(unittest.TestCase):
     def test_the_answer_is_read_from_the_terminal(self):
         master, slave = os.openpty()
@@ -394,8 +503,8 @@ class QuestionTests(unittest.TestCase):
 
 
 class FakeProcess:
-    def __init__(self, code):
-        self.code = code
+    def __init__(self, code, text="output"):
+        self.code, self.text = code, text
         self.killed = False
 
     def poll(self):
@@ -405,7 +514,7 @@ class FakeProcess:
         self.killed = True
 
     def output(self):
-        return "output"
+        return self.text
 
 
 class RemovalTests(Case):

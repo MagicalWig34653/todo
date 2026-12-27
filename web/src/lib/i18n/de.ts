@@ -1465,7 +1465,7 @@ export const de = {
 	'scope.channels:read': 'Den Brain-Kanal (Sprach- und Textnachrichten) lesen',
 	'scope.channels:write': 'In den Brain-Kanal schreiben',
 	'scope.machines:write': 'Messwerte deiner Rechner melden',
-	'scope.devices:write': 'Als Administrator Geräte einbinden, einstellen, entfernen und Tests darauf starten',
+	'scope.devices:write': 'Als Administrator Geräte ansehen, Projekte zuteilen, anhalten und Tests starten; mit Zugriff auf alle Projekte auch einbinden, einstellen und entfernen',
 	'card.breadcrumb': 'Pfad der Karte',
 	'card.prev': 'Vorherige Karte',
 	'card.next': 'Nächste Karte',

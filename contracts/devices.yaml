@@ -3,21 +3,26 @@ version: 1.0.0
 
 auth: |
   Administrator accounts only. REST: web session. MCP: scope devices:write, limited to the projects of the grant.
+  A connection is "restricted" when it does not reach every project the administrator sees. It may list, read, assign its
+  own projects, queue jobs for them, pause one device (`paused: true` alone) and use the emergency stop. Adding and removing
+  devices, names, limits, resume and the default for new projects need an unrestricted connection (403 connection_restricted).
   Run tokens of a runner never get devices:* scopes.
 
 rules:
-  code: One-time code, shown once, works once, ten minutes. Command: curl -fsS {origin}/node | sh -s -- CODE --cpu N --ram N --disk N --when W
+  code: One-time code, shown once, works once, ten minutes. Command (without the code; the device asks for it, hidden input): curl -fsS {origin}/node | sh -s -- --cpu N --ram N --disk N --when W
   limits: 'cpu and ram 10-90 percent, disk 5-2000 GB, when always|night|idle|night-idle. From the server they can only be lowered.'
   projects: 'Per project tests and builds, off by default. Only projects the administrator sees; newTests/newBuilds count for projects created afterwards.'
   jobs: 'Only public repositories (clone without login), fixed recipes, one pushed commit. Lease 60 s, at most 5 attempts.'
   offline: No heartbeat for 60 s.
+  control: 'Only while paused: requested (the device has not reported it yet), confirmed (the device reported it), unreachable (offline). A device without a confirmed connection for 5 minutes ends its running job itself.'
+  reported: 'Values a device reports are checked: limits as above, cores 1-4096, memoryGB 0-1000000; after removal left <= counted (at most 100).'
 
 deviceStates: [waiting, expired, online, offline, paused, removing, removed, revoked]
 
 schemas:
   Limits: {cpu: int, ram: int, disk: int, when: string}
   Device: |
-    {id, name, state, paused, lastSeenAt?, codeExpiresAt?, limits?, chosen?, cores?, memoryGB?, diskUsedBytes?, recipes: [string],
+    {id, name, state, paused, control?: requested|confirmed|unreachable, lastSeenAt?, codeExpiresAt?, limits?, chosen?, cores?, memoryGB?, diskUsedBytes?, recipes: [string],
      running: [Job], allowedProjects, projectCount, selfCheck?, removedCounted?, removedLeft: [string]}
   Project: '{projectID, name, repository?, tests, builds}'
   Job: '{id, projectID?, projectName?, kind, recipe?, commit?, directory?, state, outcome?, exitCode?, seconds?, createdAt, finishedAt?, output? (detail only, secrets filtered)}'
@@ -40,7 +45,7 @@ endpoints:
   - {method: GET, path: /node, auth: none, response: installer script of the Linux program with this server's address}
 
 errors:
-  403: not an administrator
+  403: not an administrator, or connection_restricted (MCP)
   404: unknown device or project
   409: [too_many_devices, device_removed, no_repository]
   400: invalid_arguments

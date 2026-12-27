@@ -1,7 +1,7 @@
 #!/bin/sh
 # Writes the one-command installer: a shell script that carries the device program, so there is no second download.
 #   build-installer.sh https://todo.example.org > install.sh
-#   curl -fsS https://todo.example.org/node | sh -s -- CODE --cpu 50 --ram 50 --disk 100
+#   curl -fsS https://todo.example.org/node | sh -s -- --cpu 50 --ram 50 --disk 100   (asks for the one-time code)
 set -eu
 server=${1:?usage: build-installer.sh SERVER_URL}
 case $server in *[!A-Za-z0-9.:/_-]*) echo "unexpected character in the server URL" >&2; exit 1 ;; esac

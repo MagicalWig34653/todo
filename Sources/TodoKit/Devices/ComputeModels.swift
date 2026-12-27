@@ -168,6 +168,8 @@ struct DeviceReport: Content {
     var diskUsedBytes: Int
     var cores: Int?
     var memoryGB: Int?
+    /// Whether the device has applied a pause, so that it takes no new job.
+    var paused: Bool?
 }
 
 enum ComputeRecipes {
