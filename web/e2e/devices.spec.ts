@@ -36,12 +36,13 @@ const beat = (running: string[] = [], paused = false) =>
 		os: 'Debian GNU/Linux 13', cpuPercent: running.length ? 31 : 0, ramPercent: running.length ? 22 : 0 });
 const claim = () => node('/v1/node/jobs/claim', { recipes: ['python-unittest', 'npm-build'] });
 
-async function shots(name: string, focus?: Locator) {
+/** `tall` shows a long panel as a whole, so a notice at its top and the keys at its end are both in the picture. */
+async function shots(name: string, focus?: Locator, tall = false) {
 	const before = page.viewportSize()!;
 	for (const mode of ['light', 'dark'] as const) {
 		await page.emulateMedia({ colorScheme: mode, reducedMotion: 'reduce' });
 		for (const width of [390, 820, 1280]) {
-			await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+			await page.setViewportSize({ width, height: tall ? 1600 : width === 390 ? 844 : 900 });
 			await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
 			await focus?.evaluate((element) => element.scrollIntoView({ block: 'center' }));
 			await waitForStableVisuals(page);
@@ -214,15 +215,15 @@ test('the device shows its work; projects are chosen and it can be paused', asyn
 	await detail.getByTestId('device-pause').click();
 	await expect(detail.getByTestId('device-state')).toContainText('Angehalten');
 	await expect(detail.getByTestId('device-control')).toContainText('Anhalten angefordert');
-	await shots('geraet-angehalten-angefordert');
+	await shots('geraet-angehalten-angefordert', undefined, true);
 	expect((await beat([job.body.id as string])).body.paused).toBe(true);
 	await beat([job.body.id as string], true);
 	await expect(detail.getByTestId('device-control')).toContainText('Vom Gerät bestätigt', { timeout: 10_000 });
-	await shots('geraet-angehalten-bestaetigt');
+	await shots('geraet-angehalten-bestaetigt', undefined, true);
 	await large('geraet-angehalten-bestaetigt');
 	if (SHOTS) {
 		await expect(detail.getByTestId('device-control')).toContainText('nicht erreichbar', { timeout: 90_000 });
-		await shots('geraet-angehalten-unerreichbar');
+		await shots('geraet-angehalten-unerreichbar', undefined, true);
 		await large('geraet-angehalten-unerreichbar');
 		await beat([job.body.id as string], true);
 	}
