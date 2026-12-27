@@ -40,6 +40,7 @@ struct Denial: AbortError {
         "scheduler_requires_connection": "Der automatische Start läuft nur über eine dafür eingerichtete Verbindung. Einrichten kann sie die Person selbst in Todolino unter „Einstellungen“.",
         "session_required": "Das geht nur, wenn du selbst in Todolino angemeldet bist, nicht über eine Verbindung oder ein Gerät.",
         "speech_local_only": "Für dieses Projekt wird Sprache nur auf dem eigenen Gerät verarbeitet. Ändern kann das, wer die Spracheinstellungen verwaltet.",
+        "connection_restricted": "Diese Verbindung erreicht nur einen Teil der Projekte. Geräte einbinden, einstellen und entfernen geht in Todolino selbst oder über eine Verbindung mit Zugriff auf alle Projekte.",
         "insufficient_scope": "Dieser Verbindung fehlt ein Recht. Ändern kann das die Person, die sie verbunden hat: in Todolino unter „Einstellungen“.",
     ]
     /// `.forbidden` codes that are about signing in, not about a permission; they keep their own texts.
