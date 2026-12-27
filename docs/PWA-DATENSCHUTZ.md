@@ -13,6 +13,10 @@ Ort: Einstellungen, Daten & Datenschutz (`/settings/data`), Panel "Sprachnachric
 - "Sprachverlauf löschen …" (`voice-delete-start`) öffnet den Dialog `voice-delete-dialog` (`voice-delete-cancel` mit Startfokus, `voice-delete-confirm`); Text: unwiderruflich, Export vorher empfehlen. Danach Meldung in `voice-status` (`role=status`), Fokus dorthin, Button deaktiviert, wenn nichts mehr gespeichert ist.
 - Änderungen werden nacheinander gespeichert (Warteschlange), damit Tastaturfokus und schnelle Doppelklicks nicht verloren gehen.
 
+## Abgelehnter Text (Karte AC2D6402)
+
+Nimmt der Server getippten Text nicht an (Titel, Kommentar, Kriterium …), bleibt er in `localStorage` unter `todo.unsent.<Konto>`, damit er ein Neuladen oder eine geschlossene App übersteht. Er verschwindet, sobald er gesendet oder verworfen ist; „Abmelden“ löscht ihn. Läuft nur die Sitzung ab, bleibt er für dasselbe Konto liegen.
+
 ## Code
 
 - Logik (rein, getestet in `web/tests/voicePrivacy.test.ts`): `web/src/lib/voicePrivacy.ts`.
