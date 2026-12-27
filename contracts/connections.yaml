@@ -235,8 +235,8 @@ x-project-selection:
     die Projekte mit dem Haken „mit Unterprojekten“. Ihre Unterprojekte gehören auf jeder Ebene dazu, auch später angelegte oder dorthin
     verschobene; aufgelöst wird bei jedem Aufruf. Ein ausgeschlossenes oder für die Person nicht lesbares Projekt beendet den Zweig: nichts
     darunter kommt über einen Haken weiter oben dazu. Fehlt das Feld in einer Anfrage, bleibt der gespeicherte Haken der weiter gewählten
-    Projekte (ältere Clients); was unter einem solchen Haken aus project_ids gestrichen wird, kommt zu den Ausschlüssen. Bei mode selected
-    bleiben dort gespeicherte Ausschlüsse, und ein neu genanntes ausgeschlossenes Projekt ist wieder gewählt. Fehlt selection ganz (die Apple-App schickt eine einfache Liste so), ersetzt die Liste Gruppen und all_except,
+    Projekte (ältere Clients); was unter einem solchen Haken aus project_ids gestrichen wird, kommt zu den Ausschlüssen. Dort gespeicherte
+    Ausschlüsse (auch Gruppen) bleiben in beiden Modi; bei mode selected ist ein neu genanntes ausgeschlossenes Projekt wieder gewählt. Fehlt selection ganz (die Apple-App schickt eine einfache Liste so), ersetzt die Liste Gruppen und all_except,
     der Haken der weiter gewählten Projekte bleibt aber, und mit ihm die Ausschlüsse (auch Gruppen). Aus der Liste gestrichene Projekte
     werden ausgeschlossen, damit der Haken sie nicht zurückholt; ein einzeln ausgeschlossenes, das die Liste nennt, zählt wieder. Antwort zusätzlich subtreesDecided: false heißt, die Person wurde noch nicht gefragt; die Oberfläche schlägt den
     Haken dann vor, er gilt erst nach dem Speichern. Ist subtreesDecided true, zählt all_except auch Teamprojekte mit, die die Person verwaltet.
