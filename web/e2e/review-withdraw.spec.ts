@@ -37,13 +37,14 @@ async function pendingReviewsOf(taskID: string) {
 	expect(r.status(), await r.text()).toBe(200);
 	return ((await r.json()) as { taskID: string }[]).filter((x) => x.taskID.toLowerCase() === taskID.toLowerCase());
 }
-/** Opens "Für dich" (what waits for the person) and returns the texts of the review entries for `title`. */
-async function waitingFor(title: string) {
+/** On "Für dich": waits until exactly `count` entries of the stack are about `title`. */
+async function expectWaiting(title: string, count: number) {
+	// The page shows its cached list first: wait for the fresh one, else an empty old list would pass for "nothing waits".
+	const fresh = page.waitForResponse((r) => r.url().includes('/v1/decision-stack'));
 	await page.goto('/for-you');
+	await fresh;
 	await expect(page.getByTestId('for-you')).toBeVisible();
-	// The page is loaded once the stack, a post or the empty state is there.
-	await expect(page.getByTestId('decision-card').or(page.getByTestId('post-card')).first()).toBeVisible();
-	return (await stackTexts(page)).filter((x) => x.includes(title));
+	await expect.poll(async () => (await stackTexts(page)).filter((x) => x.includes(title)).length).toBe(count);
 }
 async function expectWithdrawn(taskID: string, title: string, note: string, status: string, picture: string) {
 	await page.goto(`/for-you?card=task:${taskID}`);
@@ -55,7 +56,7 @@ async function expectWithdrawn(taskID: string, title: string, note: string, stat
 	await expect(dialog().getByTestId('review-changes')).toHaveCount(0);
 	await pictures(picture);
 	expect(await pendingReviewsOf(taskID)).toEqual([]);
-	expect(await waitingFor(title)).toEqual([]);
+	await expectWaiting(title, 0);
 }
 async function pictures(name: string) {
 	const dir = process.env.E2E_SHOT_DIR;
@@ -85,7 +86,7 @@ test.afterAll(async () => {
 test('(i) the person sets a card with an open review done: the review is withdrawn', async () => {
 	const title = 'Person erledigt';
 	const taskID = await reviewCard(title);
-	expect(await waitingFor(title)).toHaveLength(1);
+	await expectWaiting(title, 1);
 	await page.goto(`/for-you?card=task:${taskID}`);
 	await expect(dialog().getByTestId('review-accept')).toBeVisible();
 	await dialog().getByRole('checkbox', { name: 'Als erledigt markieren', exact: true }).click();
@@ -104,7 +105,7 @@ test('(ii) the agent sets its card done with update_task: the review is withdraw
 test('(iii) the agent withdraws its own review with a note: the card is back in work', async () => {
 	const title = 'Agent zieht zurück';
 	const taskID = await reviewCard(title);
-	expect(await waitingFor(title)).toHaveLength(1);
+	await expectWaiting(title, 1);
 	const note = 'Zu früh angefragt:\n- ein Test fehlt noch\n- neue Anfrage folgt';
 	const review = await mcp('withdraw_review', { taskID, note });
 	expect(review.state).toBe('withdrawn');
