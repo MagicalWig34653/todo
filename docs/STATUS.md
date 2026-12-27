@@ -29,6 +29,7 @@
 - Bekannt: „Nur an mich“ mischt nach den sekundengenauen Zeiten der API; in derselben Sekunde steht eine Frage vor einem Review.
 - Nebenfund: Beim Beenden per SIGTERM schrieb der lokale Debug-Server dreimal ein Absturzabbild (alter und neuer Stand); nicht untersucht.
 - Stand 27.12. (f-fba2d0ec): `main` eingearbeitet (Alarm-Kennzeichnung und neue Reihenfolge in „Meine“ und „Alle“). Eigene wartende Pläne fallen nicht mehr durch die Kürzung weg (`cutPlans`, Feed 1.6.0). Lokal grün: `FeedTests`, `Assignment*Tests` (31), vitest 2771, svelte-check, `for-you.spec.ts` 4/4, `assignment.spec.ts` 18/18; `for-you.spec.ts` mit dem Server von `main` rot. Bilder neu aufgenommen.
+- E2E gegen das Image von `ec0da6148` (Lauf 52112993718): `for-you` und `assignment` grün; `phone-entry` rot, weil es die neuere Frage noch unten erwartete (Test angepasst, lokal 10/10); `speed` (Scrollen im großen Projekt, 67 statt höchstens 50 ms) rot, die Seite ist von dieser Karte nicht geändert.
 - PR #428 gemergt (`c2aa7f62a`), CI auf `main` grün (Lauf 52110581080). E2E auf `main` war schon vorher rot (`timeline.spec.ts`, Lauf 52104603424, nicht aus dieser Karte).
 - Offen: Bild an der Karte (lädt das Brain hoch), Deploy bei Lino (erst dann wirksam). PR #424 (Entscheidungsstapel) ersetzt die Web-Ansichten und muss nach diesem Merge `main` neu einarbeiten.
 
