@@ -109,7 +109,7 @@
 			</div>
 			{/if}
 			{#if notice.text}
-				<Message tone={notice.conflict ? 'note' : 'error'} title={notice.conflict ? t('conflict.title') : undefined} class={large ? 'mx-3 mt-2 md:mx-5' : 'mb-3'} data-testid="notice">
+				<Message tone={notice.conflict ? 'note' : 'error'} title={notice.conflict ? t('conflict.title') : undefined} class={large ? 'absolute inset-x-3 bottom-24 z-30 shadow-md md:inset-x-5' : 'mb-3'} data-testid="notice">
 					{notice.text}
 					{#snippet action()}<Button variant="ghost" size="xs" class="hit-area" onclick={() => notice.clear()}>{t('common.close')}</Button>{/snippet}
 				</Message>

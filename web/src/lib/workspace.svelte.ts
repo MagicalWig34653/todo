@@ -14,6 +14,8 @@ import { projectColor } from './boardLogic.js';
 import { forgetViews, rememberView, seenView, readStamp, viewStamp } from './viewCache.js';
 import type { ReadStamp } from './planning.js';
 import { forgetHandled } from './handled.js';
+import { instant } from './instant.svelte.js';
+import { showTasks } from './taskChanges.js';
 import { descendantIDs, modeOfPrefs, MAX_APPLY_SUBPROJECTS, defaultPrefs, displayChangeToPrefs, favoriteProjects, hasLegacyState, importLegacyState, prefsToDisplay, applyPrefsChange, savePrefs } from './projectState.js';
 
 /** The sidebar and list data as last seen, painted at once on the next start (card 2ECC9F8C). */
@@ -27,8 +29,49 @@ const LEAN = { compact: true, doneLimit: 200 };
 
 /** Shared client state of the signed-in workspace: projects, all own tasks (for counts), teams, labels, filters. */
 class Workspace {
-	projects = $state<Project[]>([]);
-	tasks = $state<Task[]>([]);
+	#projects = $state.raw<Project[]>([]);
+	#shownProjects = $derived(instant.show('projects', this.#projects));
+	/** All visible projects with the changes of this tab laid over them (`instant`). */
+	get projects(): Project[] {
+		return this.#shownProjects;
+	}
+	set projects(next: Project[]) {
+		this.#projects = next;
+	}
+	/** A project the server just made or changed. */
+	adoptProject(p: Project) {
+		this.#projects = this.#projects.some((x) => x.id === p.id) ? this.#projects.map((x) => (x.id === p.id ? p : x)) : [...this.#projects, p];
+	}
+	/** Changes a project at once; `send` gets the newest version. A refusal springs back. */
+	changeProject(id: string, patch: (p: Project) => Project, send: (now: Project) => Promise<Project | void>, text?: { key: string; value: string }) {
+		return instant.run<Project[], void>('projects', {
+			what: this.projects.find((p) => p.id === id)?.name ?? '',
+			patch: (shown) => shown.map((p) => (p.id === id ? patch(p) : p)),
+			queue: `project:${id}`,
+			send: async () => {
+				const now = this.#projects.find((p) => p.id === id);
+				const saved = now && (await send(now));
+				if (saved) this.adoptProject(saved);
+			},
+			refresh: [this.refreshProjects],
+			text
+		});
+	}
+	refreshProjects = () => this.reloadProjects();
+	/** All own tasks as the server sent them; a new object whenever they changed. */
+	#tasks = $state.raw<Task[]>([]);
+	#shownTasks = $derived(showTasks(this.#tasks));
+	/** All own tasks with the changes of this tab laid over them (`instant`): counters and lists follow a tap at once. */
+	get tasks(): Task[] {
+		return this.#shownTasks;
+	}
+	set tasks(next: Task[]) {
+		this.#tasks = next;
+	}
+	/** The list as it was last read; views that read along with it watch this one, not every tap. */
+	get tasksRead(): Task[] {
+		return this.#tasks;
+	}
 	/** True once `tasks` came from the server, so an empty list really means "no tasks". */
 	tasksLoaded = $state(false);
 	teams = $state<Team[]>([]);
@@ -135,6 +178,7 @@ class Workspace {
 		overviewFilters.reset();
 		forgetViews();
 		forgetHandled();
+		instant.reset();
 		this.projects = [];
 		this.tasks = [];
 		this.teams = [];
@@ -178,9 +222,9 @@ class Workspace {
 	}
 	private remember(stamp: number) {
 		if (!this.projectsLoaded || !this.tasksLoaded) return;
-		const { projects, tasks, teams, invitations, labels, filters, prefs, chatUnread } = this;
+		const { teams, invitations, labels, filters, prefs, chatUnread } = this;
 		// The counters as shown, not as fetched: a reload must not bring back the number from before an answer.
-		rememberView('workspace', { projects, tasks, teams, invitations, labels, filters, prefs, attention: this.attention, chatUnread } satisfies Snapshot, stamp);
+		rememberView('workspace', { projects: this.#projects, tasks: this.#tasks, teams, invitations, labels, filters, prefs, attention: this.attention, chatUnread } satisfies Snapshot, stamp);
 	}
 
 	async reloadProjects() {
@@ -188,7 +232,7 @@ class Workspace {
 		try {
 			const projects = await api.listProjects();
 			if (gen !== this.#gen) return;
-			if (!sameList(this.projects, projects)) this.projects = projects;
+			if (!sameList(this.#projects, projects)) this.#projects = projects;
 			this.projectsLoaded = true;
 			this.projectsFailed = false;
 		} catch (e) {
@@ -202,10 +246,19 @@ class Workspace {
 		const tasks = await api.listTasks(undefined, false, LEAN);
 		if (gen !== this.#gen) return;
 		this.tasksAsked = asked;
-		if (!sameList(this.tasks, tasks)) this.tasks = tasks;
+		if (!sameList(this.#tasks, tasks)) this.#tasks = tasks;
 		this.#tasksAt = Date.now();
 		this.tasksLoaded = true;
 	}
+	/** `reloadTasks` as one function: changes that ask for it together read the list once. */
+	refreshTasks = () => this.reloadTasks();
+	/** How the open project page reads itself; it sets this while it is on screen. */
+	openProject: (() => unknown) | null = null;
+	/**
+	 * The project page behind an open card window defers its live refresh. Due date and priority carry no version that would
+	 * tell an older copy apart, so whoever saves them asks for the page here.
+	 */
+	refreshOpenProject = () => this.openProject?.();
 	#tasksAt = 0;
 	/** When the request behind `tasks` started; not reactive. */
 	tasksAsked: ReadStamp = { at: 0, writes: 0 };
@@ -288,7 +341,7 @@ class Workspace {
 		const askedAt = asked.at;
 		const stamp = viewStamp();
 		const feeds = !!this.#attentionFeed;
-		const was = { p: this.projects, t: this.tasks, m: this.teams, i: this.invitations };
+		const was = { p: this.#projects, t: this.#tasks, m: this.teams, i: this.invitations };
 		const [projects, tasks, teams, summary] = await Promise.allSettled([
 			api.listProjects(),
 			api.listTasks(undefined, false, LEAN),
@@ -298,10 +351,10 @@ class Workspace {
 			this.reloadChatUnread()
 		]);
 		if (gen !== this.#gen) return;
-		if (projects.status === 'fulfilled' && this.projects === was.p && !sameList(this.projects, projects.value)) this.projects = projects.value;
-		if (tasks.status === 'fulfilled' && this.tasks === was.t) {
+		if (projects.status === 'fulfilled' && this.#projects === was.p && !sameList(this.#projects, projects.value)) this.#projects = projects.value;
+		if (tasks.status === 'fulfilled' && this.#tasks === was.t) {
 			this.tasksAsked = asked;
-			if (!sameList(this.tasks, tasks.value)) this.tasks = tasks.value;
+			if (!sameList(this.#tasks, tasks.value)) this.#tasks = tasks.value;
 			this.#tasksAt = Date.now();
 		this.tasksLoaded = true;
 		}
@@ -394,15 +447,11 @@ class Workspace {
 	}
 
 	isFavorite = (id: string) => !!this.projects.find((p) => p.id === id)?.isFavorite;
-	/** Throws on failure; the caller reports it. */
-	async toggleFavorite(id: string) {
-		const was = this.isFavorite(id);
-		try {
-			if (was) await api.deleteFavorite(id);
-			else await api.putFavorite(id);
-		} finally {
-			await this.reloadProjects();
-		}
+	toggleFavorite(id: string) {
+		const on = !this.isFavorite(id);
+		return this.changeProject(id, (p) => ({ ...p, isFavorite: on }), async () => {
+			await (on ? api.putFavorite(id) : api.deleteFavorite(id));
+		});
 	}
 
 	colorOf = (id: string | null | undefined) => projectColor(id, this.projects.find((p) => p.id === id)?.color);

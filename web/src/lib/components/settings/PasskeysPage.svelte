@@ -80,7 +80,7 @@
 				{#if revokingID === p.id}
 					<div class="mt-2 flex flex-wrap items-center gap-2">
 						<span>{t('account.passkeys.revokeConfirm', { name: p.name })}</span>
-						<Button size="sm" variant="destructive" onclick={() => revoke(p)}>{t('account.passkeys.revoke')}</Button>
+						<Button size="sm" variant="destructive" waits onclick={() => revoke(p)}>{t('account.passkeys.revoke')}</Button>
 						<Button size="sm" variant="ghost" onclick={() => (revokingID = null)}>{t('common.cancel')}</Button>
 					</div>
 				{/if}

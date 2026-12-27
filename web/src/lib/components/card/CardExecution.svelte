@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { instant } from '#lib/instant.svelte.js';
 	import { tick } from 'svelte';
 	import Hourglass from '@lucide/svelte/icons/hourglass';
 	import Play from '@lucide/svelte/icons/play';
@@ -51,7 +52,7 @@
 		// The button may be gone with the new state, or a second click has to confirm: the focus goes to the message that says so.
 		// Judged by the pressed button, not by the focus: Safari does not focus a button that is clicked.
 		if (outcome === 'unread' || !(pressed as Element | null)?.isConnected) feedback?.focus();
-		if (outcome === 'done') await onchanged();
+		if (outcome === 'done') instant.refresh([onchanged]);
 	}
 	/** The second click of a double click never confirms. */
 	const once = (action: ExecutionAction) => (e: MouseEvent) => {

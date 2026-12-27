@@ -243,7 +243,7 @@
 							{#if confirmRevoke === d.id}
 								<span class="flex flex-wrap items-center gap-1 text-xs" role="alert">
 									<span class="text-muted-foreground">{t('agents.revokeConfirm', { label: d.label })}</span>
-									<Button size="xs" variant="destructive" data-testid="device-revoke-confirm" onclick={() => revoke(d)}>{t('agents.revoke')}</Button>
+									<Button size="xs" variant="destructive" data-testid="device-revoke-confirm" waits onclick={() => revoke(d)}>{t('agents.revoke')}</Button>
 									<Button size="xs" variant="ghost" onclick={() => (confirmRevoke = null)}>{t('common.cancel')}</Button>
 								</span>
 							{:else}
@@ -265,7 +265,7 @@
 											{#if confirmBinding === b.id}
 												<span class="flex basis-full flex-wrap items-center gap-1 text-xs" role="alert">
 													<span class="text-muted-foreground">{t('agents.bindingRevokeConfirm', { project: projectName(b.projectID), label: b.label })}</span>
-													<Button size="xs" variant="destructive" data-testid="binding-revoke-confirm" onclick={() => revokeBinding(b)}>{t('agents.bindingRevoke')}</Button>
+													<Button size="xs" variant="destructive" data-testid="binding-revoke-confirm" waits onclick={() => revokeBinding(b)}>{t('agents.bindingRevoke')}</Button>
 													<Button size="xs" variant="ghost" onclick={() => (confirmBinding = null)}>{t('common.cancel')}</Button>
 												</span>
 											{:else}
@@ -393,7 +393,7 @@
 						{#if confirmStop === j.job.id}
 							<div class="flex flex-wrap items-center gap-1 text-xs" role="alert">
 								<span class="text-muted-foreground">{t('agents.stopConfirm', { title: j.taskTitle })}</span>
-								<Button size="xs" variant="destructive" data-testid="job-stop-confirm" onclick={() => stop(j)}>{t('agents.stop')}</Button>
+								<Button size="xs" variant="destructive" data-testid="job-stop-confirm" waits onclick={() => stop(j)}>{t('agents.stop')}</Button>
 								<Button size="xs" variant="ghost" onclick={() => (confirmStop = null)}>{t('common.cancel')}</Button>
 							</div>
 						{:else}

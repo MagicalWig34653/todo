@@ -1590,6 +1590,9 @@ export interface SeatsResponse { serverTime: string; snapshot: SeatsSnapshot | n
 /** The card handed to the own instant seat and not started yet. */
 export interface SeatInstant { taskID: string; projectID: string; projectName: string; title: string; assignedAt: string }
 
+/** Browsers refuse `keepalive` requests beyond 64 KB on their way at a time. */
+const KEEPALIVE_BYTES = 60_000;
+
 export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base = '/v1') {
 	/**
 	 * Identical GETs that overlap share one request (several views ask for the same list at the same time). Any write clears
@@ -1662,6 +1665,8 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 		return (entry.promise as Promise<T>).then(withoutHandled);
 	}
 
+	/** Bytes of the `keepalive` requests on their way. */
+	let outliving = 0;
 	async function send<T>(
 		method: string,
 		path: string,
@@ -1687,12 +1692,18 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 		signal?: AbortSignal
 	): Promise<T> {
 		let response: Response;
+		const content = body === undefined ? undefined : JSON.stringify(body);
+		// Nothing on screen waits for a write any more: it must arrive even when the page is reloaded or closed right after the tap.
+		const size = new Blob([content ?? '']).size;
+		const keepalive = method !== 'GET' && outliving + size <= KEEPALIVE_BYTES;
+		if (keepalive) outliving += size;
 		try {
 			// OAuth endpoints live outside the versioned `/v1` namespace.
 			response = await fetchFn(path.startsWith('/oauth/') ? path : base + path, {
 				method,
 				credentials: bearer ? 'omit' : 'same-origin',
 				signal,
+				...(keepalive ? { keepalive } : {}),
 				// The backend requires JSON for cookie-authenticated writes (CSRF protection).
 				headers: {
 					'Content-Type': 'application/json',
@@ -1700,10 +1711,12 @@ export function createApi(fetchFn: FetchLike = (i, init) => fetch(i, init), base
 					...(bearer ? { Authorization: `Bearer ${bearer}` } : {}),
 					...extraHeaders
 				},
-				body: body === undefined ? undefined : JSON.stringify(body)
+				body: content
 			});
 		} catch {
 			throw new ApiError(0, 'network');
+		} finally {
+			if (keepalive) outliving -= size;
 		}
 		if (!response.ok) {
 			let refusal: { reason?: string; sentence?: string } = {};
