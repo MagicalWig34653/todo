@@ -26,6 +26,9 @@ const noSideScroll = async (p: Page) => expect(await p.evaluate(() => document.d
 // The blur behind the nearly solid phone bar sometimes leaves a part of it unpainted in the tall headless window.
 const SETTLED_SHOT = { fullPage: true, animations: 'disabled', style: '.dock-glass { backdrop-filter: none !important }' } as const;
 
+// Window height that shows the whole page with the fixed phone bar below the last tile.
+const pageHeight = () => Math.max(document.documentElement.scrollHeight, Math.ceil(document.querySelector('[data-testid="dashboard"]')!.getBoundingClientRect().bottom + window.scrollY) + 96);
+
 async function shoot(p: Page, name: string, dir = process.env.DASHBOARD_SHOTS) {
 	if (!dir) return;
 	await expect(p.getByTestId('widget-loading')).toHaveCount(0);
@@ -34,7 +37,7 @@ async function shoot(p: Page, name: string, dir = process.env.DASHBOARD_SHOTS) {
 		await p.evaluate(() => document.fonts.ready);
 		// Grow the window to the content: a full-page shot would leave the fixed phone tab bar in the middle of the picture.
 		const size = p.viewportSize()!;
-		const height = await p.evaluate(() => Math.max(document.documentElement.scrollHeight, Math.ceil(document.querySelector('[data-testid="dashboard"]')!.getBoundingClientRect().bottom + window.scrollY) + 96));
+		const height = await p.evaluate(pageHeight);
 		await p.setViewportSize({ width: size.width, height: Math.max(size.height, height) });
 		// Finish colour transitions first, or a theme switch is captured half way (invisible buttons).
 		await p.screenshot({ path: `${dir}/${name}-${scheme}.png`, ...SETTLED_SHOT });
@@ -410,7 +413,7 @@ test('the tiles "Für dich" and "Ablauf" grow with content, in every state and o
 				await p.evaluate(() => document.fonts.ready);
 				await p.waitForTimeout(400);
 				await noSideScroll(p);
-				const height = await p.evaluate(() => Math.ceil(document.querySelector('[data-testid="dashboard"]')!.getBoundingClientRect().bottom) + 96);
+				const height = await p.evaluate(pageHeight);
 				await p.setViewportSize({ width: sizes[device].width, height: Math.max(sizes[device].height, height) });
 				for (const id of ['forYou', 'flow']) heights[`${state} ${id} ${device} ${colorScheme}`] = Math.round((await p.getByTestId(`widget-${id}`).boundingBox())!.height);
 				if (dir) {
