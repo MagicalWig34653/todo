@@ -353,6 +353,45 @@ final class ConnectionSubprojectsTests: XCTestCase {
         } }
     }
 
+    /// The same for a project that a group or "all except" would bring back.
+    func testRemovingAnUnreadableProjectOfAGroupKeepsItOut() async throws {
+        for mode in ["selected", "all_except"] { for byName in [true, false] { try await run { e in
+            let person = try e.f.user.requireID()
+            let team = Team(name: "Team", founderID: person); try await team.save(on: e.db)
+            let member = TeamMembership(teamID: try team.requireID(), userID: person); member.isAdmin = true; member.accepted = true
+            try await member.save(on: e.db)
+            let owner = User(displayName: "Owner", isAdmin: false); try await owner.save(on: e.db)
+            let shared = Project(ownerID: try owner.requireID(), parentID: nil, name: "Shared"); try await shared.save(on: e.db)
+            let sharedID = try shared.requireID()
+            let sharing = try ProjectSharing(project: shared); sharing.ownerType = "team"; sharing.ownerID = try team.requireID()
+            try await sharing.save(on: e.db)
+            var rule = SelectionRule(); rule.mode = mode; rule.subtreesDecided = true
+            if mode == "selected" {
+                let made = try await rest(e, .POST, "/v1/project-groups", ["name": "Group", "projectIDs": [sharedID.uuidString]])
+                rule.groupIDs = [try XCTUnwrap(((made.body?["group"] as? [String: Any])?["id"] as? String).flatMap(UUID.init(uuidString:)))]
+            }
+            try await choose(e, byName ? [e.root, sharedID] : [e.root], subtrees: [])
+            try await ProjectSelectionResolver(userID: person, db: e.db).store(rule, of: e.grant)
+            var now = try await reach(e)
+            XCTAssertTrue(now.contains(sharedID), "\(mode), by name: \(byName)")
+            member.accepted = false; try await member.save(on: e.db)
+            now = try await reach(e)
+            XCTAssertFalse(now.contains(sharedID), "\(mode), by name: \(byName)")
+            let stored = try await OAuthGrant.find(e.grant, on: e.db)
+            let grant = try XCTUnwrap(stored)
+            try await grant.exclude(sharedID, on: e.db)
+            // A made-up id leaves nothing behind.
+            let unknown = try await grant.exclude(UUID(), on: e.db)
+            XCTAssertFalse(unknown)
+            let kept = try await ProjectSelectionResolver(userID: person, db: e.db).rule(of: e.grant)
+            XCTAssertEqual(kept?.excludedProjectIDs, [sharedID], "\(mode), by name: \(byName)")
+            member.accepted = true; try await member.save(on: e.db)
+            now = try await reach(e)
+            XCTAssertFalse(now.contains(sharedID), "\(mode), by name: \(byName)")
+            XCTAssertTrue(now.contains(e.root))
+        } } }
+    }
+
     func testAnOlderClientCanChooseADeselectedProjectAgain() async throws {
         try await run { e in
             let chosen = try await project(e, "Chosen by name", under: e.root), out = try await project(e, "Out", under: e.root)
