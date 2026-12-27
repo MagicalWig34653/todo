@@ -35,13 +35,14 @@ export async function latest<T extends { id: string; version: number }, Answer>(
 	}
 }
 
-export function changeTask(task: Task, changes: Partial<Pick<Task, 'title' | 'description' | 'status'>>, refresh: Refresh, text?: { key: string; value: string }): Promise<boolean> {
+export function changeTask(task: Task, changes: Partial<Pick<Task, 'title' | 'description' | 'status'>>, refresh: Refresh, text?: { key: string; value: string }, onrefused?: () => boolean): Promise<boolean> {
 	return instant.run<Task, Task>(taskKey(task.id), {
 		what: task.title,
 		patch: (shown) => ({ ...shown, ...changes }),
 		send: () => latest(task, (now) => api.updateTask(now, changes)),
 		refresh,
-		text
+		text,
+		onrefused
 	});
 }
 export const toggleTask = (task: Task, refresh: Refresh) => changeTask(task, { status: task.status === 'done' ? 'open' : 'done' }, refresh);

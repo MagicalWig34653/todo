@@ -33,8 +33,8 @@ export interface InstantChange<Shown, Answer> {
 	refresh?: Refresh[];
 	/** Changes with the same queue are sent one after the other (default: the key). */
 	queue?: string;
-	/** Shows the refusal itself instead of the notice of the page. */
-	onrefused?: (e: unknown) => void;
+	/** Shows the refusal itself instead of the notice of the page; `false` leaves it to the notice after all. */
+	onrefused?: (e: unknown) => unknown;
 	/** Text the person typed: a refusal keeps it under this key (`unsent`), it is never lost with the change. */
 	text?: { key: string; value: string };
 }
@@ -47,6 +47,14 @@ export const isTemporary = (id: string) => id.startsWith('new:');
 /** Refusals this close together are one message that names them all. */
 const TOGETHER_MS = 5_000;
 const RETRY_MS = 3_000;
+/** Refused texts are kept on the device per account, so a reload or a closed app does not lose them. */
+const storageKey = (account: string) => `todo.unsent.${account}`;
+
+export interface Unsent {
+	text: string;
+	/** Why the server did not take it, in the words of the page. */
+	reason: string;
+}
 
 const askFirst = (e: Event) => e.preventDefault();
 
@@ -58,7 +66,8 @@ class Instant {
 	#saved = new Set<unknown>();
 	#refreshes = new Set<Refresh>();
 	#refused: { what: string; at: number }[] = [];
-	#unsent = new SvelteMap<string, string>();
+	#unsent = new SvelteMap<string, readonly Unsent[]>();
+	#account: string | null = null;
 	/** Bumped on an account change: answers of the previous account are dropped. */
 	#gen = 0;
 
@@ -96,9 +105,8 @@ class Instant {
 			ok = false;
 			if (gen === this.#gen) {
 				drop();
-				if (change.text) this.keep(change.text.key, change.text.value);
-				if (change.onrefused && !(e instanceof ApiError && e.isUnauthorized)) change.onrefused(e);
-				else this.#report(change.what, e);
+				if (change.text) this.keep(change.text.key, change.text.value, describeError(e));
+				if (!change.onrefused || (e instanceof ApiError && e.isUnauthorized) || change.onrefused(e) === false) this.#report(change.what, e);
 			}
 		}
 		if (gen !== this.#gen) return false;
@@ -115,20 +123,56 @@ class Instant {
 		if (this.#running === 0) void this.#refresh();
 	}
 
-	/** Typed text the server did not take, until a field picks it up again (`take`). */
-	unsent(key: string): string | undefined {
-		return this.#unsent.get(key);
+	/** Is a change shown under the key that the lists behind do not know yet? */
+	pending(key: string): boolean {
+		return this.#changes.some((c) => c.key === key);
 	}
-	keep(key: string, text: string): void {
-		const before = this.#unsent.get(key);
-		this.#unsent.set(key, before && before !== text ? `${before}\n${text}` : text);
+
+	/** Typed texts the server did not take, oldest first, until a field has them sent again or discarded (`take`). */
+	unsent(key: string): readonly Unsent[] {
+		return this.#unsent.get(key) ?? [];
+	}
+	keep(key: string, text: string, reason = ''): void {
+		this.#unsent.set(key, [...this.unsent(key).filter((u) => u.text !== text), { text, reason }]);
+		this.#store();
 		this.#guard();
 	}
-	take(key: string): string {
-		const text = this.#unsent.get(key) ?? '';
-		this.#unsent.delete(key);
+	/** Removes one kept text (the newest without `text`) and returns it. */
+	take(key: string, text = this.unsent(key).at(-1)?.text): string {
+		const rest = this.unsent(key).filter((u) => u.text !== text);
+		if (rest.length === this.unsent(key).length) return '';
+		if (rest.length) this.#unsent.set(key, rest);
+		else this.#unsent.delete(key);
+		this.#store();
 		this.#guard();
-		return text;
+		return text ?? '';
+	}
+	/** Signed in as `account`: the refused texts of last time are back. */
+	open(account: string): void {
+		this.#account = account;
+		try {
+			const kept = JSON.parse(localStorage.getItem(storageKey(account)) ?? '[]') as [string, Unsent[]][];
+			for (const [key, list] of kept) this.#unsent.set(key, list);
+		} catch {
+			/* no storage (private mode, tests): kept in memory only */
+		}
+	}
+	/** Signed out on purpose: nothing typed stays on the device. */
+	forget(): void {
+		try {
+			if (this.#account) localStorage.removeItem(storageKey(this.#account));
+		} catch {
+			/* nothing was stored */
+		}
+	}
+	#store(): void {
+		if (!this.#account) return;
+		try {
+			if (this.#unsent.size) localStorage.setItem(storageKey(this.#account), JSON.stringify([...this.#unsent]));
+			else localStorage.removeItem(storageKey(this.#account));
+		} catch {
+			/* full or blocked: kept in memory only */
+		}
 	}
 
 	/** Sign-out or account switch. */
@@ -139,6 +183,7 @@ class Instant {
 		this.#saved.clear();
 		this.#refreshes.clear();
 		this.#unsent.clear();
+		this.#account = null;
 		this.#refused = [];
 		this.#running = 0;
 		this.#guard();

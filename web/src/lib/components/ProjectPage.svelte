@@ -237,7 +237,8 @@
 	$effect(() => {
 		// A different project: its own last answer if it was seen before (`viewCache`, card 0923C344), otherwise a clean state
 		// (never the previous project's tasks). The load above replaces it.
-		const seen = seenView<Kept>(`project:${projectKey}`);
+		// Untracked: what the account dealt with is read on the way; a saved tap must not reset the page and its message.
+		const seen = untrack(() => seenView<Kept>(`project:${projectKey}`));
 		notice.clear();
 		loaded = !!seen;
 		loadFailed = false;

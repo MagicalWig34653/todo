@@ -17,7 +17,7 @@ type Card = { id: string; title: string };
 interface Action {
 	name: string;
 	/** Where the card is seen; `card` = its window over the list. */
-	view: 'list' | 'board' | 'card' | 'inbox' | 'timeline' | 'settings' | 'none';
+	view: 'list' | 'board' | 'card' | 'inbox' | 'milestones' | 'timeline' | 'settings' | 'none';
 	/** What the server has to know before (subtasks, comments, labels …). */
 	seed?: (c: Card) => Promise<unknown>;
 	/** Steps before the tap that counts (open a menu, type). */
@@ -37,7 +37,7 @@ interface Action {
 
 let page: Page;
 let slow: 'off' | 'slow' | 'refuse' = 'off';
-const ids = { project: '', me: '', todo: '', done: '', label: '' };
+const ids = { project: '', me: '', todo: '', done: '', label: '', other: '', milestone: '' };
 const measured: string[] = [];
 /** Requests on their way; the live connection stays open for good and does not count. */
 const onTheWay = new Set<Request>();
@@ -107,8 +107,6 @@ const ACTIONS: Action[] = [
 		tap: () => card().getByTestId('card-title').press('Enter'),
 		shows: (c) => [{ sel: '[data-testid=task-title]', has: `${c.title} neu` }],
 		kept: async (c) => {
-			await expect(card().getByTestId('unsent-text')).toContainText(`${c.title} neu`);
-			await card().getByTestId('unsent-restore').click();
 			await expect(card().getByTestId('card-title')).toHaveValue(`${c.title} neu`);
 		}
 	},
@@ -118,7 +116,6 @@ const ACTIONS: Action[] = [
 		tap: () => card().getByTestId('card-description-input').press('Control+Enter'),
 		shows: () => [{ sel: '[data-testid=card-description]', has: 'Drei Liter, die blaue Packung' }],
 		kept: async () => {
-			await card().getByTestId('unsent-restore').click();
 			await expect(card().getByTestId('card-description-input')).toHaveValue('Drei Liter, die blaue Packung');
 		}
 	},
@@ -221,14 +218,139 @@ const ACTIONS: Action[] = [
 		tap: () => page.getByRole('menuitem', { name: /Favorit/ }).or(page.getByRole('button', { name: /Favorit/ })).first().click(),
 		shows: () => [{ sel: '[data-testid=favorites]', has: 'Wochenende' }],
 		named: () => 'Wochenende'
+	},
+	{
+		name: 'Kriterium anlegen', view: 'card',
+		before: () => card().getByLabel('Neues Kriterium').fill('Quittung abheften'),
+		tap: () => card().getByLabel('Neues Kriterium').press('Enter'),
+		shows: () => [{ sel: '[data-testid=criterion]', has: 'Quittung abheften' }],
+		named: () => 'Quittung abheften',
+		kept: () => expect(card().getByLabel('Neues Kriterium')).toHaveValue('Quittung abheften')
+	},
+	{
+		name: 'Reaktion', view: 'card',
+		seed: (c) => api('post', `/v1/tasks/${c.id}/comments`, { body: 'Treffpunkt ist der Hof' }),
+		before: () => card().getByTestId('comment').getByTestId('reaction-add').click(),
+		tap: () => card().locator('[data-testid=reaction-pick][data-kind=received]').click(),
+		shows: () => [{ sel: '[data-testid=reaction][data-kind=received]' }],
+		named: () => 'Treffpunkt ist der Hof'
+	},
+	{
+		name: 'Voraussetzung hinzufügen', view: 'card',
+		before: async () => {
+			await card().getByTestId('side-dependencies').getByRole('button').first().click();
+			await card().getByTestId('dependencies').getByRole('combobox').selectOption(ids.other);
+		},
+		tap: () => card().getByTestId('dependencies').getByRole('button', { name: /hinzufügen/ }).click(),
+		shows: () => [{ sel: '[data-testid=dependency]', has: 'Zelt aufbauen' }],
+		named: () => 'Zelt aufbauen'
+	},
+	{
+		name: 'Meilenstein der Karte', view: 'card',
+		before: () => card().getByTestId('side-milestone').getByRole('button').first().click(),
+		tap: () => card().getByTestId('task-milestones').getByRole('combobox').selectOption(ids.milestone),
+		shows: () => [{ sel: '[data-testid=task-milestone]', has: 'Sommerfest' }],
+		named: () => 'Sommerfest'
+	},
+	{
+		name: 'Fälligkeit setzen', view: 'card',
+		before: () => card().getByTestId('side-date').getByRole('button').first().click(),
+		tap: () => card().getByTestId('side-date').getByLabel('Fällig').fill(`${day(4)}T12:00`),
+		shows: () => [{ sel: '[data-testid=side-due]' }]
+	},
+	{
+		name: 'Erinnerung', view: 'card',
+		before: async () => {
+			await card().getByTestId('side-reminders').getByRole('button').first().click();
+			await card().getByLabel('Neue Erinnerung').fill(`${day(2)}T09:00`);
+		},
+		tap: () => card().getByRole('button', { name: 'Erinnerung hinzufügen' }).last().click(),
+		shows: () => [{ sel: '[data-testid=reminder]' }]
+	},
+	{
+		name: 'Wiederholung', view: 'card', seed: plan(`${day(3)}T11:00:00Z`),
+		before: () => card().getByTestId('side-recurrence').getByRole('button').first().click(),
+		tap: () => card().getByTestId('recurrence-form').getByRole('combobox').first().selectOption('weekly'),
+		shows: () => [{ sel: '[data-testid=side-recurrence-value]' }]
+	},
+	{
+		name: 'Spalte umbenennen', view: 'board',
+		seed: (c) => api('post', `/v1/projects/${ids.project}/columns`, { name: `Lager ${c.id.slice(0, 4)}` }),
+		before: async (c) => { await columnMenu(c); await page.getByRole('menuitem', { name: 'Umbenennen' }).or(page.getByRole('button', { name: 'Umbenennen' })).first().click(); await page.getByLabel('Spaltenname').fill(`Keller ${c.id.slice(0, 4)}`); },
+		tap: () => page.getByLabel('Spaltenname').press('Enter'),
+		shows: (c) => [{ sel: '[data-testid=lane-title]', has: `Keller ${c.id.slice(0, 4)}` }],
+		named: (c) => `Lager ${c.id.slice(0, 4)}`
+	},
+	{
+		name: 'Spalte färben', view: 'board',
+		seed: (c) => api('post', `/v1/projects/${ids.project}/columns`, { name: `Farbe ${c.id.slice(0, 4)}` }),
+		before: (c) => columnMenu(c),
+		tap: () => page.getByRole('group', { name: 'Farbe' }).getByRole('button').first().click(),
+		shows: (c) => [{ sel: `[data-testid=board-lane][data-name="Farbe ${c.id.slice(0, 4)}"] [style*="background"]` }],
+		named: (c) => `Farbe ${c.id.slice(0, 4)}`
+	},
+	{
+		name: 'Spalte ordnen', view: 'board',
+		seed: (c) => api('post', `/v1/projects/${ids.project}/columns`, { name: `Ende ${c.id.slice(0, 4)}` }),
+		before: (c) => columnMenu(c),
+		tap: () => page.getByRole('menuitem', { name: 'Nach links' }).or(page.getByRole('button', { name: 'Nach links' })).first().click(),
+		// No longer the last column: one with a later place stands behind it.
+		shows: (c) => [{ sel: `[data-testid=board-lane][data-name="Ende ${c.id.slice(0, 4)}"] ~ [data-testid=board-lane][data-name]:not([data-name="Offen"])` }],
+		named: (c) => `Ende ${c.id.slice(0, 4)}`
+	},
+	{
+		name: 'Meilenstein: Aufgabe zuordnen', view: 'milestones',
+		before: (c) => milestone().getByRole('combobox').selectOption(c.id),
+		tap: () => milestone().getByRole('button', { name: 'Zuordnen' }).click(),
+		shows: (c) => [{ sel: '[data-testid=milestone-task]', has: c.title }]
+	},
+	{
+		name: 'Meilenstein: Aufgabe lösen', view: 'milestones',
+		seed: (c) => api('put', `/v1/planning/milestones/${ids.milestone}/tasks/${c.id}`),
+		tap: (c) => milestone().getByRole('button', { name: `Aufgabe ${c.title} aus dem Meilenstein lösen` }).click(),
+		shows: (c) => [{ sel: '[data-testid=milestone-task]', has: c.title, count: 0 }]
+	},
+	{
+		name: 'Meilenstein anlegen', view: 'milestones',
+		before: (c) => page.getByLabel('Neuer Meilenstein').fill(`Abbau ${c.title}`),
+		tap: (c) => page.getByLabel('Neuer Meilenstein').press('Enter'),
+		shows: (c) => [{ sel: '[data-testid=milestone]', has: `Abbau ${c.title}` }],
+		named: (c) => `Abbau ${c.title}`,
+		kept: (c) => expect(page.getByLabel('Neuer Meilenstein')).toHaveValue(`Abbau ${c.title}`)
+	},
+	{
+		name: 'Projektfarbe', view: 'list',
+		before: async () => { await page.getByTestId('project-more').click(); await page.getByTestId('project-color-open').click(); },
+		tap: () => page.getByTestId('color-swatch').nth(3).click(),
+		shows: () => [{ sel: '[data-testid=project-color-dialog]', count: 0 }],
+		// Nothing to see in the closed dialog; the old colour is checked by the message and the unchanged page.
+		back: () => [{ sel: '[data-testid=project-page-head]' }],
+		named: () => 'Wochenende'
+	},
+	{
+		name: 'Projektname', view: 'list',
+		before: async (c) => { await page.getByTestId('project-page-head').getByRole('button', { name: 'Wochenende' }).click(); await page.getByLabel('Projektname').or(page.getByTestId('project-page-head').getByRole('textbox')).first().fill(`Wochenende ${c.id.slice(0, 4)}`); },
+		tap: () => page.getByTestId('project-page-head').getByRole('textbox').press('Enter'),
+		shows: (c) => [{ sel: '[data-testid=project-page-head] h2', has: `Wochenende ${c.id.slice(0, 4)}` }],
+		named: () => 'Wochenende'
 	}
 ];
+const milestone = () => page.getByTestId('milestone').filter({ hasText: 'Sommerfest' });
+async function columnMenu(c: Card) {
+	const lane = page.locator(`[data-testid=board-lane][data-name$=" ${c.id.slice(0, 4)}"]`);
+	await lane.hover();
+	await lane.getByTestId('column-menu').click();
+}
 const german = (n: number) => `${+day(n).slice(8, 10)}.${+day(n).slice(5, 7)}.${day(n).slice(0, 4)}`;
 
 async function open(view: Action['view'], c: Card) {
-	const to = { list: `/project/${ids.project}/list`, board: `/project/${ids.project}/board`, card: `/project/${ids.project}/list?card=task:${c.id}`, inbox: '/tasks/inbox', timeline: '/timeline', settings: '/settings/notifications', none: '/' }[view];
+	const to = { list: `/project/${ids.project}/list`, board: `/project/${ids.project}/board`, card: `/project/${ids.project}/list?card=task:${c.id}`, inbox: '/tasks/inbox', timeline: '/timeline', milestones: `/project/${ids.project}/list`, settings: '/settings/notifications', none: '/' }[view];
 	await page.goto(to);
-	const there: Locator = { list: line(c), board: boardCard(c), card: card().getByTestId('card-title'), inbox: page.getByTestId('inbox-item').filter({ hasText: c.title }), timeline: page.getByTestId('timeline-row').filter({ hasText: c.title }), settings: page.getByTestId('pref-badge'), none: page.getByTestId('account-menu') }[view];
+	if (view === 'milestones') {
+		await page.getByTestId('project-more').click();
+		await page.getByTestId('milestones-open').click();
+	}
+	const there: Locator = { list: line(c), board: boardCard(c), card: card().getByTestId('card-title'), inbox: page.getByTestId('inbox-item').filter({ hasText: c.title }), timeline: page.getByTestId('timeline-row').filter({ hasText: c.title }), settings: page.getByTestId('pref-badge'), milestones: milestone(), none: page.getByTestId('account-menu') }[view];
 	await expect(there).toBeVisible({ timeout: 15_000 });
 	if (view === 'card') await expect(card().getByTestId('side-priority')).toBeVisible();
 	await calm();
@@ -293,6 +415,8 @@ test.beforeAll(async ({ browser }) => {
 	ids.todo = (await api<{ id: string }>('post', `/v1/projects/${ids.project}/columns`, { name: 'Offen' })).id;
 	ids.done = (await api<{ id: string }>('post', `/v1/projects/${ids.project}/columns`, { name: 'Fertig', isDone: true })).id;
 	ids.label = (await api<{ id: string }>('post', '/v1/labels', { name: 'Einkauf' })).id;
+	ids.other = (await api<Card>('post', '/v1/tasks', { projectID: ids.project, title: 'Zelt aufbauen', columnID: ids.done })).id;
+	ids.milestone = (await api<{ id: string }>('post', '/v1/planning/milestones', { projectID: ids.project, title: 'Sommerfest' })).id;
 	await page.route('**/v1/**', async (route) => {
 		if (slow === 'off') return route.fallback();
 		const mode = slow;
@@ -367,9 +491,12 @@ test('a refused action takes back only itself, says so and keeps the text', asyn
 		const { ms } = await tapToResult(() => a.tap(c), a.shows(c));
 		// Shown before the server refused; the limit itself is the matter of the test above.
 		expect(ms, 'tap to result').toBeLessThan(DELAY_MS);
-		const message = a.view === 'timeline' ? page.getByTestId('timeline-detail-error') : page.getByTestId('notice');
+		const atField = a.name === 'Titel ändern' || a.name === 'Beschreibung ändern';
+		const message = atField ? card().getByTestId('field-refused') : a.view === 'timeline' ? page.getByTestId('timeline-detail-error') : page.getByTestId('notice').first();
 		await expect(message).toBeVisible({ timeout: 10_000 });
-		await expect(message).toContainText((a.named ?? ((x: Card) => x.title))(c));
+		await expect(message).toContainText(atField ? 'Berechtigung' : (a.named ?? ((x: Card) => x.title))(c));
+		// One message, not two.
+		if (atField) await expect(page.getByTestId('notice')).toHaveCount(0);
 		for (const s of a.back?.(c) ?? a.shows(c).map(gone)) await visible(s);
 		if (a.name === 'Kommentar schreiben') await card().getByTestId('chat-field').scrollIntoViewIfNeeded();
 		if (a.name === 'Abhaken auf dem Board' || a.name === 'Kommentar schreiben') await shot(`zurueckgenommen-${a.view === 'board' ? 'board' : 'kommentar'}`);
@@ -380,6 +507,10 @@ test('a refused action takes back only itself, says so and keeps the text', asyn
 test('quick taps on several cards: each counts, a refused one springs back alone', async () => {
 	const cards: Card[] = [];
 	for (const title of ['Äpfel', 'Birnen', 'Kirschen']) cards.push(await api<Card>('post', '/v1/tasks', { projectID: ids.project, title, columnID: ids.todo }));
+	await open('list', cards[0]);
+	// A project seen before is painted from the copy on the device. A saved tap must not reset the page then: that took the
+	// message of the refused card with it. The copy is written a second after the answer.
+	await page.waitForTimeout(1_500);
 	await open('list', cards[0]);
 	await page.route(`**/v1/tasks/${cards[1].id}`, async (route) => {
 		await new Promise((r) => setTimeout(r, DELAY_MS));
@@ -428,11 +559,75 @@ test('phone, 390 px: ticked at once, the refusal and the kept text are readable'
 		slow = 'refuse';
 		await card().getByTestId('card-title').fill('Wasserkisten und Gläser abholen');
 		await card().getByTestId('card-title').press('Enter');
-		await expect(card().getByTestId('unsent-text')).toContainText('Gläser', { timeout: 10_000 });
-		await expect(card().getByTestId('card-title')).toHaveValue(c.title);
+		await expect(card().getByTestId('field-refused')).toBeVisible({ timeout: 10_000 });
+		await expect(card().getByTestId('card-title')).toHaveValue('Wasserkisten und Gläser abholen');
 		await shot('handy-text-bleibt');
 	} finally {
 		slow = 'off';
 		await page.setViewportSize({ width: 1440, height: 1000 });
 	}
+});
+
+test('a refusal moves nothing: the same spot still hits the same card', async () => {
+	await page.setViewportSize({ width: 390, height: 844 });
+	try {
+		const a = await api<Card>('post', '/v1/tasks', { projectID: ids.project, title: 'Tische ausleihen', columnID: ids.todo });
+		await api<Card>('post', '/v1/tasks', { projectID: ids.project, title: 'Grill sauber machen', columnID: ids.todo });
+		await open('list', a);
+		slow = 'refuse';
+		const before = await line(a).boundingBox();
+		await line(a).getByRole('checkbox').click();
+		await expect(page.getByTestId('notice')).toContainText(a.title);
+		await expect(line(a).getByRole('checkbox')).not.toBeChecked();
+		expect((await line(a).boundingBox())!.y).toBe(before!.y);
+		await shot('handy-hinweis-verschiebt-nichts');
+	} finally {
+		slow = 'off';
+		await page.setViewportSize({ width: 1440, height: 1000 });
+	}
+});
+
+test('timeline: a refusal after the detail was closed is still said', async () => {
+	const c = await api<Card>('post', '/v1/tasks', { projectID: ids.project, title: 'Bänke holen', columnID: ids.todo });
+	await plan(`${day(2)}T11:00:00Z`)(c);
+	await open('timeline', c);
+	await page.getByTestId('timeline-row').filter({ hasText: c.title }).click();
+	slow = 'refuse';
+	await page.getByTestId('timeline-due-plus').click();
+	await page.getByRole('button', { name: 'Schließen' }).first().click();
+	await expect(page.getByTestId('notice')).toContainText(c.title, { timeout: 10_000 });
+	await shot('zurueckgenommen-zeitleiste');
+});
+
+test('a refused title stays in its field with the reason, also after a reload', async () => {
+	const c = await api<Card>('post', '/v1/tasks', { projectID: ids.project, title: 'Salat vorbereiten', columnID: ids.todo });
+	await open('card', c);
+	slow = 'refuse';
+	const title = card().getByTestId('card-title');
+	await title.fill('Salat und Kuchen vorbereiten');
+	await title.press('Enter');
+	await expect(card().getByTestId('field-refused')).toContainText('Berechtigung', { timeout: 10_000 });
+	await expect(title).toHaveValue('Salat und Kuchen vorbereiten');
+	await shot('feld-bleibt-offen');
+	slow = 'off';
+	page.once('dialog', (d) => void d.accept());
+	await page.reload();
+	await expect(title).toHaveValue('Salat und Kuchen vorbereiten', { timeout: 15_000 });
+	await card().getByTestId('field-refused').getByRole('button', { name: 'Verwerfen' }).click();
+	await expect(title).toHaveValue(c.title);
+});
+
+test('two refused titles stay two texts', async () => {
+	const c = await api<Card>('post', '/v1/tasks', { projectID: ids.project, title: 'Kuchen backen', columnID: ids.todo });
+	await open('card', c);
+	slow = 'refuse';
+	const title = card().getByTestId('card-title');
+	for (const text of ['Zwei Kuchen backen', 'Drei Kuchen backen']) {
+		await title.fill(text);
+		await title.press('Enter');
+	}
+	await expect(card().getByTestId('unsent-text')).toContainText('Zwei Kuchen backen', { timeout: 15_000 });
+	await expect(title).toHaveValue('Drei Kuchen backen');
+	await card().getByTestId('unsent-restore').click();
+	await expect(title).toHaveValue('Zwei Kuchen backen');
 });

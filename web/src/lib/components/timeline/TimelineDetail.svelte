@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onDestroy, onMount } from 'svelte';
 	import { api, ApiError } from '#lib/api.js';
 	import { noteSaved } from '#lib/handled.js';
 	import { instant } from '#lib/instant.svelte.js';
@@ -52,6 +52,8 @@
 	let successors = $state<string[] | null>(null);
 	let activity = $state<{ note: string; createdAt?: string | null } | null>(null);
 	let error = $state<MessageKey | null>(null);
+	let open = true;
+	onDestroy(() => (open = false));
 
 	onMount(() => {
 		void api.taskGraphDetails(row.projectID, false).then((graph) => {
@@ -81,6 +83,8 @@
 			// Read again also after a refusal: the card may have changed elsewhere.
 			refresh: [onchanged, workspace.refreshTasks],
 			onrefused: (e) => {
+				// Closed or showing another card meanwhile: the notice of the page names the card.
+				if (!open || row.taskID !== card.taskID) return false;
 				const refused = e instanceof ApiError ? e : null;
 				error = refused?.isConflict ? 'timeline.error.conflict'
 					: refused?.status === 403 ? 'timeline.error.readOnly'

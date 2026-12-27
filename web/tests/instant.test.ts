@@ -68,13 +68,23 @@ describe('instant', () => {
 		expect(asks()).toBe(false);
 	});
 
-	it('refused text is kept until a field takes it, two of them together', async () => {
+	it('refused text is kept until a field takes it, each on its own, and survives a reload', async () => {
+		instant.open('me');
 		const send = () => Promise.reject(refusal());
 		await instant.run('list', { what: 'x', patch: tick('a'), send, text: { key: 'comment', value: 'Erster' } });
 		await instant.run('list', { what: 'x', patch: tick('a'), send, text: { key: 'comment', value: 'Zweiter' } });
-		expect(instant.unsent('comment')).toBe('Erster\nZweiter');
-		expect(instant.take('comment')).toBe('Erster\nZweiter');
-		expect(instant.unsent('comment')).toBeUndefined();
+		const kept = () => instant.unsent('comment').map((u) => u.text);
+		expect(kept()).toEqual(['Erster', 'Zweiter']);
+		instant.reset();
+		expect(kept()).toEqual([]);
+		instant.open('somebody else');
+		expect(kept()).toEqual([]);
+		instant.reset();
+		instant.open('me');
+		expect(kept()).toEqual(['Erster', 'Zweiter']);
+		expect(instant.take('comment')).toBe('Zweiter');
+		expect(instant.take('comment', 'Erster')).toBe('Erster');
+		expect(kept()).toEqual([]);
 	});
 
 	it('sends the changes of one queue one after the other, others side by side', async () => {
@@ -141,7 +151,7 @@ describe('instant', () => {
 		expect(await run).toBe(false);
 		expect(adopt).not.toHaveBeenCalled();
 		expect(notice.text).toBeNull();
-		expect(instant.unsent('k')).toBeUndefined();
+		expect(instant.unsent('k')).toEqual([]);
 	});
 
 	it('is reactive: what shows the key follows each change', () => {

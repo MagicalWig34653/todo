@@ -1,9 +1,12 @@
 <script lang="ts">
 	import { Textarea } from '#lib/components/ui/textarea/index.js';
-	import { tick, untrack } from 'svelte';
+	import { onDestroy, tick, untrack } from 'svelte';
 	import type { Task } from '#lib/api.js';
 	import { t } from '#lib/i18n/index.js';
-	import { changeTask } from '#lib/taskChanges.js';
+	import { instant } from '#lib/instant.svelte.js';
+	import { changeTask, taskKey } from '#lib/taskChanges.js';
+	import { Button } from '#lib/components/ui/button/index.js';
+	import { Message } from '#lib/components/ui/message/index.js';
 	import { workspace } from '#lib/workspace.svelte.js';
 	import UnsentText from '../UnsentText.svelte';
 	import AlignLeft from '@lucide/svelte/icons/align-left';
@@ -11,8 +14,8 @@
 
 	/**
 	 * Inline editing of the task title (large heading) or description (Markdown text) in the card detail.
-	 * A change saves on blur / Enter and stands there at once; Escape discards. A refused one springs back, its text waits
-	 * under the field.
+	 * A change saves on blur / Enter and stands there at once; Escape discards. When the server refuses, the card springs
+	 * back everywhere else; the field stays open with the typed text and says why.
 	 */
 	let {
 		task,
@@ -38,6 +41,29 @@
 	});
 
 	const unsent = $derived(`${field}:${task.id}`);
+	/** The refused text the field holds; it is kept until it is sent again or discarded. */
+	let held = $state<string | null>(null);
+	const refused = $derived(instant.unsent(unsent).find((u) => u.text === held));
+	// Once nothing of this card is on its way any more: a later change may still be the one that counts.
+	$effect(() => {
+		const last = instant.unsent(unsent).at(-1)?.text;
+		if (!last || instant.pending(taskKey(task.id))) return;
+		untrack(() => {
+			if (held === null && !focused && !editing && draft === stored) hold(last);
+		});
+	});
+	let open = true;
+	onDestroy(() => (open = false));
+	function hold(text: string) {
+		held = draft = text;
+		editing = true;
+	}
+	function release(sent?: string) {
+		if (held !== null) instant.take(unsent, held);
+		if (sent !== undefined) instant.take(unsent, sent);
+		held = null;
+	}
+
 	function commit() {
 		// Already closed (Escape, or Enter before the blur that follows it).
 		if (!focused && !editing) return;
@@ -45,18 +71,23 @@
 		focused = false;
 		editing = false;
 		if (v === stored.trim() || (field === 'title' && !v)) {
+			release();
 			draft = stored;
 			return;
 		}
-		void changeTask(task, field === 'title' ? { title: v } : { description: v }, [onchanged, workspace.refreshTasks], { key: unsent, value: v });
+		release(v);
+		const id = task.id;
+		// While this field is there it says why itself; the notice of the page is for when the person has left it.
+		const said = () => open && task.id === id;
+		void changeTask(task, field === 'title' ? { title: v } : { description: v }, [onchanged, workspace.refreshTasks], { key: unsent, value: v }, said);
 	}
 	async function restore(text: string) {
-		editing = field === 'description';
-		draft = text;
+		hold(text);
 		await tick();
 		box?.focus();
 	}
 	function cancel() {
+		release();
 		draft = stored;
 		focused = false;
 		editing = false;
@@ -130,4 +161,15 @@
 		{/if}
 	</div>
 {/if}
-<UnsentText name={unsent} onrestore={restore} />
+{#if refused}
+	<Message tone="error" data-testid="field-refused">
+		{t('instant.field', { reason: refused.reason })}
+		{#snippet action()}
+			<span class="flex flex-wrap gap-1">
+				<Button size="sm" variant="outline" onmousedown={(e: MouseEvent) => e.preventDefault()} onclick={() => { focused = true; commit(); }}>{t('instant.field.retry')}</Button>
+				<Button size="sm" variant="ghost" onmousedown={(e: MouseEvent) => e.preventDefault()} onclick={cancel}>{t('instant.unsent.discard')}</Button>
+			</span>
+		{/snippet}
+	</Message>
+{/if}
+<UnsentText name={unsent} shown={held ?? undefined} onrestore={restore} />

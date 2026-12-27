@@ -112,6 +112,8 @@ export const de = {
 	'instant.unsent': 'Nicht gespeichert, dein Text ist noch da:',
 	'instant.unsent.restore': 'Wieder einsetzen',
 	'instant.unsent.discard': 'Verwerfen',
+	'instant.field': 'Nicht gespeichert. {reason}',
+	'instant.field.retry': 'Nochmal speichern',
 	'conflict.title': 'Zwischenzeitlich geändert',
 	'conflict.body':
 		'Dieses Element wurde an anderer Stelle geändert. Die aktuelle Fassung wurde geladen; bitte prüfe sie und wiederhole deine Änderung.',
