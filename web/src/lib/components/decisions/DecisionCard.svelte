@@ -79,7 +79,7 @@
 	let textHeight = $state(0);
 	/** 10rem: what the collapsed text shows. */
 	const long = $derived(textHeight > 164);
-	const keyClass = 'h-auto min-h-13.5 min-w-0 gap-1.5 px-2 py-2 break-words whitespace-normal';
+	const keyClass = 'h-auto min-h-13.5 min-w-0 gap-1.5 px-2 py-2 whitespace-normal [overflow-wrap:anywhere]';
 </script>
 
 {#snippet dot(tone: 'yes' | 'no')}
@@ -101,9 +101,9 @@
 			{/if}
 			<div class="flex min-w-0 flex-col gap-2 px-2 pt-3 pb-1.5 [overflow-wrap:anywhere] pointer-coarse:select-none">
 				<div class="flex min-w-0 flex-col gap-1" data-swipe-handle>
-					<div class="text-muted-foreground flex items-start justify-between gap-2 text-xs">
+					<div class="text-muted-foreground flex flex-wrap items-start justify-between gap-x-2 text-xs">
 						<p class="min-w-0">{t(`forYou.kind.${item.kind}`)} · {item.projectName} · {item.taskTitle}</p>
-						<span class="shrink-0" data-tabular><Timestamp value={item.createdAt} label={item.kind === 'question' ? 'time.asked' : 'time.requested'} /></span>
+						<span data-tabular><Timestamp value={item.createdAt} label={item.kind === 'question' ? 'time.asked' : 'time.requested'} /></span>
 					</div>
 					{#if item.alarm}<Status state="late" class="self-start">{t('question.alarm')}</Status>{/if}
 					{#if item.waitingAgents > 0 || item.blocking}

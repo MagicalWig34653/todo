@@ -149,7 +149,9 @@ test('every kind of entry is on the page', async () => {
 	await expect(await bringUp(page, { hasText: 'Soll die Bühne auf den Hof?' })).toContainText('Rückfrage');
 	const flyerCard = await bringUp(page, { hasText: 'Der Flyer' });
 	await expect(flyerCard).toContainText('Review');
-	await expect(flyerCard.getByTestId('review-file')).toHaveCount(1);
+	// The one picture of the review is on the screen of the card, not a second time as a file tile.
+	await expect(flyerCard.getByTestId('decision-pictures').locator('img')).toHaveCount(1);
+	await expect(flyerCard.getByTestId('review-file')).toHaveCount(0);
 	await expect(flyerCard.getByRole('button', { name: 'Annehmen' })).toHaveCount(0);
 	await expect(flyerCard.getByTestId('decision-yes')).toHaveText('Freigeben');
 	for (const extra of ['confirm-card', 'bundle-card', 'access-card']) await expect(await bringUpExtra(page, extra)).toHaveCount(1);

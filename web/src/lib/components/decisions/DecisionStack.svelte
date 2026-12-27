@@ -422,9 +422,9 @@
 								onchanged={reload}
 							/>
 						{:else}
-							<div class="flex min-w-0 flex-col gap-2">
+							<div class="flex min-w-0 flex-col gap-2" tabindex="-1" data-testid="stack-extra">
 								<SwipeDeck behind={Math.min(2, order.length - 1)} labels={{ later: t('stack.later') }} onswipe={swipe}>
-									<div tabindex="-1" data-testid="stack-extra">{@render extra?.(current)}</div>
+									<div>{@render extra?.(current)}</div>
 								</SwipeDeck>
 								<div class="grid grid-cols-2 gap-2">
 									<Button variant="outline" size="lg" class="min-h-13.5" data-testid="stack-undo" disabled={!history.length} aria-keyshortcuts="Z Meta+Z Control+Z" onclick={undo}>{t('stack.undo')}</Button>

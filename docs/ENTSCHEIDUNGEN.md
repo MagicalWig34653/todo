@@ -1908,7 +1908,18 @@ Entscheidungen bei der Umsetzung (Begründung):
 - **Löschanträge, Verbindungs-, Rollen- und Assistenz-Anfragen** stehen nach Zeit mit ihren bisherigen Tasten im selben Stapel von „Für dich“ (nur Antippen). Wartende Uploads bleiben darüber als Verweis. Blockierte und fällige Aufgaben sowie zugewiesene Karten sind keine Entscheidungen und stehen darunter.
 - **Der Umschalter „Nur an mich / Ganzes Team“ entfällt**, ebenso die Reiter „Offene Fragen“ und „Reviews“ im Projekt-Überblick (jetzt „Entscheiden“).
 - **Folge, für Lino sichtbar:** Die Sammelfreigabe mehrerer Reviews gibt es in der Web-App nicht mehr (REST und MCP bleiben). Ersetzt den Satz „Sammelfreigabe … im Überblick eines Projekts“ vom 22.12. Grund: Der Stapel ersetzt die Listen, eine zweite Liste daneben wäre doppelt.
-- **Vorlage:** `berichte/todolino-entscheidungen/entwurf.html` liegt im Orchestrator und war in der VM-Sitzung nicht lesbar. Gebaut nach Kartentext und Katalog; der Abgleich mit dem Entwurf steht aus.
+- **Vorlage:** `berichte/todolino-entscheidungen/entwurf.html` (liegt im Orchestrator) war in der ersten Runde nicht lesbar; seit dem 27.12. ist sie verbindlich und übernommen (siehe unten).
+
+### Zweite Runde (27.12.2026, f-5b3e9306)
+
+- **Wischen nur mit ausdrücklicher Markierung:** Der fragende Agent setzt `harmless: true` bei Rückfrage oder Review. Nicht gesetzt = nur Antippen; die Wortliste bleibt als zusätzliches Veto. Grund: Eine Wortliste erkennt nicht jede Umschreibung von Löschen, Hochladen oder Kosten. `tapOnly` rechnet weiter der Server, die Apps ändern nichts.
+- **„Empfehlung“ nur, wenn der Agent eine nennt** (`recommendation`). Keine Antworttaste ist hervorgehoben. Grund: Der Server darf keine Wahl vorschlagen, die niemand getroffen hat, erst recht nicht beim Löschen.
+- **Projekt-Überblick und MCP zeigen dieselben Punkte wie „Für dich“**, auch Lösch-, Rollen- und Zugriffsanfragen (`requests`). Jede Person und jeder Zugang sieht nur, was schon vorher sichtbar war. Handbuch 1.115.0, `oauth-mcp` 1.53.0.
+- **Aufbau nach Linos Entwurf:** Bildschirmbild, Zeile mit Art, Projekt und Alter, Frage, Tasten, darunter „Rückgängig“ und „Antworten“; „Danach“ und „Gerade entschieden“ daneben (am Handy darunter). Ohne Bild entfällt die Bildfläche, statt einen leeren Rahmen zu zeigen.
+- **Taste „Ändern“ beim Review** statt „Änderungen verlangen“: Die lange Beschriftung brach am Handy mitten im Wort.
+- **Neue Tastenart `talk`** im Katalog für „Antworten“ (Entwurf: orange).
+- **Die Karten im Board entscheiden nichts mehr,** sie zeigen „Rückfrage wartet“ oder „Review wartet“ und öffnen die Aufgabe. Grund: Jede Entscheidung gibt es nur einmal.
+- **Am Handy** stehen unter „Entscheiden“ keine Zählerzeile und kein Abgleichstand, die Umschalter sind einzeilig. Grund: Die erste Karte samt Tasten soll ohne Scrollen sichtbar sein.
 
 ## 26.12.2026: „Für dich“ zeigt die neuesten Fragen, Reviews und Pläne zuerst (Karte 229A5A87, f-48fa4710)
 

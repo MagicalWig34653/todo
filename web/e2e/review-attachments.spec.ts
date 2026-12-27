@@ -340,22 +340,14 @@ for (const width of [390, 1280]) {
 			await expect(pdfTile()).toBeVisible();
 			await expect(more).toHaveText('Alle 11 Dateien zeigen');
 			const heading = manyRow().getByText('Zum Ansehen (11)');
-			if (phone) {
-				// The phone shows the review from its first line; the PDF tile and the button follow in the next picture.
-				await place(manyRow(), 'top', phone ? 64 : 16);
-				await clear(heading, 'list heading');
-				await shot('liste');
-				await place(more, 'bottom', phone ? 190 : 96);
-				await clear(pdfTile(), 'PDF tile');
-				await clear(more, '"Alle 11 Dateien zeigen"');
-				await shot('liste-pdf');
-			} else {
-				await place(manyRow(), 'top', phone ? 64 : 16);
-				await clear(heading, 'list heading');
-				await clear(pdfTile(), 'PDF tile');
-				await clear(more, '"Alle 11 Dateien zeigen"');
-				await shot('liste');
-			}
+			// The review from its first line; the PDF tile and the button follow in the next picture (the stack card is a column).
+			await place(manyRow(), 'top', phone ? 64 : 16);
+			await clear(heading, 'list heading');
+			await shot('liste');
+			await place(more, 'bottom', phone ? 190 : 96);
+			await clear(pdfTile(), 'PDF tile');
+			await clear(more, '"Alle 11 Dateien zeigen"');
+			await shot('liste-pdf');
 			await more.click();
 			await expect(manyRow().getByTestId('review-file')).toHaveCount(11);
 			await place(more, 'bottom', phone ? 190 : 24);

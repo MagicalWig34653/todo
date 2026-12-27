@@ -106,10 +106,10 @@
 
 	<!-- Questions and reviews are decided in the stack or in the card itself, never a second time on the board. -->
 	{#if card.openQuestionCount > 0 || card.questions.length > 0}
-		<Button variant="outline" size="sm" class="self-start" data-testid="oc-question-waits" onclick={() => cardDetail.open({ type: 'task', id: card.task.id })}>{t('cc.card.questionWaits')}</Button>
+		<Button variant="outline" size="sm" class="h-auto min-h-9 max-w-full self-start py-1.5 whitespace-normal [overflow-wrap:anywhere]" data-testid="oc-question-waits" onclick={() => cardDetail.open({ type: 'task', id: card.task.id })}>{t('cc.card.questionWaits')}</Button>
 	{/if}
 	{#if card.pendingReview}
-		<Button variant="outline" size="sm" class="self-start" data-testid="oc-review-waits" onclick={() => cardDetail.open({ type: 'task', id: card.task.id })}>{t('cc.card.reviewWaits')}</Button>
+		<Button variant="outline" size="sm" class="h-auto min-h-9 max-w-full self-start py-1.5 whitespace-normal [overflow-wrap:anywhere]" data-testid="oc-review-waits" onclick={() => cardDetail.open({ type: 'task', id: card.task.id })}>{t('cc.card.reviewWaits')}</Button>
 	{/if}
 
 	{#if card.subtasks.length > 0}

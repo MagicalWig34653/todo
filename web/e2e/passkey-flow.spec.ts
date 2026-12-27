@@ -908,6 +908,7 @@ test('command center: kanban, list, questions, reviews, updates, project scope, 
 				.map((e) => `${e.tagName.toLowerCase()} ${e.getAttribute('data-testid') ?? e.getAttribute('class')?.slice(0, 80)} ${Math.round(e.getBoundingClientRect().right)}`)
 				.slice(0, 8)
 		}));
+		if (w.doc > w.inner) console.log(await page.evaluate(() => [...document.querySelectorAll('[data-testid=command-center], [data-testid=command-center] > *, #cc-panel, [data-testid=cc-board], [role=tablist]')].map((e) => { const r = e.getBoundingClientRect(); return `${e.getAttribute('data-testid') ?? e.id ?? e.tagName} ${Math.round(r.left)}-${Math.round(r.right)} sw=${e.scrollWidth}`; }).join(' | ')));
 		expect(w.doc, `${label}: page overflows ${w.wide.join(' | ')}`).toBeLessThanOrEqual(w.inner);
 	};
 

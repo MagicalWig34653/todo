@@ -181,7 +181,7 @@ test('the server delivers the variants and the app shows A and B in the overview
 	await expect(r.getByRole('heading', { name: /Variante B: Radarkarte/ })).toBeVisible();
 	await imagesLoaded(r, 2);
 	// "Änderungen anfordern" stays; there is no plain "Freigeben".
-	await expect(r.getByRole('button', { name: 'Änderungen anfordern' })).toBeVisible();
+	await expect(r.getByRole('button', { name: 'Ändern' })).toBeVisible();
 	await expect(r.getByTestId('decision-yes')).toHaveCount(0);
 	// The hint names the real undo window (one source: REVIEW_UNDO_MINUTES = server window of 5 minutes).
 	await expect(r.getByTestId('review-variants-hint')).toContainText('Danach bleiben 5 Minuten zum Rückgängigmachen.');

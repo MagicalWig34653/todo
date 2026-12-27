@@ -420,7 +420,7 @@
 			{:else if boardEmpty}
 				<EmptyState title={t('cc.empty')} icon={Gauge}><p>{t('cc.emptyHint')}</p></EmptyState>
 			{/if}
-			<div class="-mx-4 flex snap-x snap-mandatory items-start gap-3 overflow-x-auto px-4 pb-3 menu:mx-0 menu:px-0" data-testid="cc-board">
+			<div class="-mx-3.5 flex snap-x snap-mandatory items-start gap-3 overflow-x-auto px-3.5 pb-3 menu:mx-0 menu:px-0" data-testid="cc-board">
 				{#each shownLanes as lane (lane.key)}
 					<section class="bg-muted/40 flex w-[85vw] max-w-80 shrink-0 snap-start flex-col gap-2 rounded-xl border p-2 sm:w-72" aria-label={lane.title} data-testid="cc-lane" data-lane={lane.key}>
 						<h3 class="flex items-center justify-between px-1 pt-0.5 text-sm font-semibold">
