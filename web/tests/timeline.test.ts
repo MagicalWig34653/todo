@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-	addDays, barOf, chartStart, dayDiff, DAY_PX, extraMilestones, STEP_DAYS, ZOOMS, groupRows, parseView, progressOf, shiftInstant, ticks, viewQuery, weekStart, windowOf,
+	addDays, barOf, chartStart, dayDiff, DAY_PX, extraMilestones, STEP_DAYS, ZOOMS, groupRows, parseView, progressOf, shiftInstant, ticks, viewQuery, weekStart, windowOf, restOf, spanOf, stateOf,
 	type TimelineMilestone, type TimelineRow
 } from '../src/lib/timeline';
 
@@ -61,6 +61,37 @@ describe('bars', () => {
 	it('shows progress only when the server knows one', () => {
 		expect(progressOf(row('a'))).toBeNull();
 		expect(progressOf(row('a', { progress: { percent: 80, source: 'agent', subtasksDone: 0, subtasksTotal: 0, criteriaDone: 0, criteriaTotal: 0 } }))).toBe(80);
+	});
+});
+
+describe('bars from the real work (card 7DEEAC43)', () => {
+	const from = '2026-12-21', today = '2026-12-27';
+	it('draws a finished card from its history, not from its plan', () => {
+		const done = row('a', { status: 'done', workStart: '2026-12-22', workEnd: '2026-12-24', start: '2027-01-05', end: '2027-01-09' });
+		expect(spanOf(done, today)).toEqual({ start: '2026-12-22', end: '2026-12-24' });
+		expect(barOf(done, from, 28, today)).toEqual({ kind: 'bar', offset: 1, length: 3, cutStart: false, cutEnd: false });
+		expect(stateOf(done)).toBe('done');
+		expect(restOf(done, from, 28, today)).toBeNull();
+	});
+	it('draws a running card until today, also when it has no date at all', () => {
+		const running = row('a', { status: 'in_progress', workStart: '2026-12-23' });
+		expect(barOf(running, from, 28, today)).toMatchObject({ kind: 'bar', offset: 2, length: 5 });
+		expect(stateOf(running)).toBe('running');
+		expect(restOf(running, from, 28, today)).toBeNull();
+	});
+	it('keeps the planned rest of a running card as its own piece behind the work', () => {
+		const running = row('a', { status: 'in_progress', workStart: '2026-12-23', end: '2026-12-30' });
+		expect(barOf(running, from, 28, today)).toMatchObject({ offset: 2, length: 5 });
+		expect(restOf(running, from, 28, today)).toEqual({ kind: 'bar', offset: 7, length: 3, cutStart: false, cutEnd: false });
+		// A window after the work still shows the plan.
+		expect(barOf(running, '2026-12-28', 28, today)).toBeNull();
+		expect(restOf(running, '2026-12-28', 28, today)).toMatchObject({ offset: 0, length: 3 });
+	});
+	it('calls a card without history planned and leaves its plan as it is', () => {
+		const planned = row('a', { start: '2026-12-28', end: '2026-12-30' });
+		expect(stateOf(planned)).toBe('planned');
+		expect(spanOf(planned, today)).toEqual({ start: '2026-12-28', end: '2026-12-30' });
+		expect(stateOf(row('b', { status: 'done', end: '2026-12-22' }))).toBe('done');
 	});
 });
 

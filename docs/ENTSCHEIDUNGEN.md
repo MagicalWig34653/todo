@@ -6,6 +6,7 @@
 - [Arbeitsannahmen, noch keine endgültigen Nutzerentscheidungen](#arbeitsannahmen-noch-keine-endgültigen-nutzerentscheidungen)
 - [Früh zu klären oder technisch zu entscheiden](#früh-zu-klären-oder-technisch-zu-entscheiden)
 - [Referenzsichtung vom 25.10.2026](#referenzsichtung-vom-25102026)
+- [Zeitleiste: Balken aus dem Verlauf (27.12.2026, Karte 7DEEAC43)](#zeitleiste-balken-aus-dem-verlauf-27122026-karte-7deeac43-f-2601597a)
 - [Konfiguration über die PWA (31.10.2026, ADR 0025)](#konfiguration-über-die-pwa-31102026-adr-0025)
 - [Deploy-Sperre mit Angaben und geführter Freigabe (04.12.2026, Karte 2A623F30)](#deploy-sperre-mit-angaben-und-geführter-freigabe-04122026-karte-2a623f30)
 - [Keine Kunden- und Personennamen auf GitHub Pages (26.12.2026, Karte 8FA0E53E)](#keine-kunden--und-personennamen-auf-github-pages-26122026-karte-8fa0e53e)
@@ -280,6 +281,15 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
   Grund: Regel „an/aus macht der Schalter“.
 - **Die Pipeline trägt den Seitentitel in Punktschrift** wie alle Seiten (Entscheidung vom 23.12.2026); die ältere Prüfung
   in `tests/v2-findings.test.ts` verlangt jetzt `type-dot`.
+
+## Zeitleiste: Balken aus dem Verlauf (27.12.2026, Karte 7DEEAC43, f-2601597a)
+
+- Lino am 27.12.: „Ja, Balken aus dem Verlauf“. Vorlage `berichte/todolino-ideen/zeitleiste.html` (Orchestrator).
+- Beginn = erste Übernahme, Ende = letzter Statuswechsel einer erledigten oder zur Prüfung liegenden Karte; „in Arbeit“ läuft bis heute. Von Hand auf „in Arbeit“ gesetzt, nie übernommen: seit diesem Statuswechsel. Grund: beim Lesen aus dem Verlauf berechnet, wirkt rückwirkend, keine Migration, nichts wird erfunden (freigegebene und ohne Arbeit abgehakte Karten bekommen keinen Balken).
+- Echte Arbeit geht dem Plan vor. Bei laufenden Karten steht der Rest bis zur Fälligkeit als Umriss dahinter. Beginn und Ende aus dem Verlauf sind nicht änderbar, die Fälligkeit schon.
+- Meilensteine bleiben die angelegten (z. B. je Version). Aus Builds oder Versionsnamen werden keine erzeugt: Todolino speichert keine Versionen mit Termin.
+- Heute-Linie bleibt rot statt orange wie im Entwurf. Grund: „Orange nur auf der Sprechtaste“.
+- Die vorhandene Ansicht ist umgebaut (Diagramm und Handy-Liste), keine zweite; dieselben Felder `workStart`/`workEnd` liefert MCP `get_timeline`.
 
 ## UX-Umbau Schritt 8: Zeitleiste lesen (25.12.2026, Karte 3FA84340)
 
