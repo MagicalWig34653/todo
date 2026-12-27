@@ -260,6 +260,12 @@ test('a deletion request stands in the stack of its project, too', async () => {
 	await page.getByTestId('cc-section-decide').click();
 	await expect(page.getByTestId('stack-extra').or(card())).toBeVisible();
 	await expect(await bringUpExtra(page, 'confirm-card')).toContainText('Alte Entwürfe');
+	if (process.env.E2E_PICTURES) {
+		const size = page.viewportSize()!;
+		await page.setViewportSize({ width: 390, height: 844 });
+		await page.screenshot({ path: `${process.env.E2E_PICTURES}/loeschanfrage-projekt-handy.png`, animations: 'disabled' });
+		await page.setViewportSize(size);
+	}
 });
 
 test('pictures: light and dark, phone and computer, no sideways scrolling', async () => {
