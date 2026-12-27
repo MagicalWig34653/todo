@@ -26,7 +26,9 @@ const cards = {
 	pump: { project: 'Gartenplanung', title: 'Regenwasserpumpe vergleichen' },
 	stage: { project: 'Sommerfest', title: 'Bühnenplan für den Hof zeichnen' },
 	list: { project: 'Sommerfest', title: 'Helferliste prüfen' },
-	recipes: { project: 'Kochbuch', title: 'Rezeptfotos zuschneiden' }
+	recipes: { project: 'Kochbuch', title: 'Rezeptfotos zuschneiden' },
+	boxes: { project: 'Umzug', title: 'Kartonliste ergänzen' },
+	choir: { project: 'Chorprobe', title: 'Notenmappen sortieren' }
 };
 type Key = keyof typeof cards;
 
@@ -239,4 +241,39 @@ test('a failed load says so and offers a way out', async () => {
 	await page.unroute('**/v1/machines*');
 	await page.getByRole('button', { name: 'Erneut versuchen' }).click();
 	await expect(card('mac')).toContainText('63 %');
+});
+
+test('a running test run or review counts as running; only real place-waiting reads as waiting for a place', async () => {
+	await call('put', '/v1/seats', {
+		header: { ampel: 'gruen' },
+		seats: [
+			{ id: 'claude-1', kind: 'claude', state: 'running', since: ago(72), machine: 'mac', ...entry('beds') },
+			{ id: 'codex-1', kind: 'codex', state: 'running', since: ago(9), machine: 'github', ...entry('recipes') }
+		],
+		queue: [
+			{ id: 'r1', type: 'rechenlauf', since: ago(95), machine: 'vm133', ...entry('boxes') },
+			{ id: 'p1', type: 'pruefung', reviewer: 'codex', since: ago(84), machine: 'vm132', ...entry('stage') },
+			{ id: 'w1', type: 'wartet', since: ago(50), machine: 'vm132', reason: 'Welche Farbe soll die Bühne haben?', ...entry('choir') },
+			{ id: 'q1', type: 'folge', since: ago(20), machine: 'mac', ...entry('pump') },
+			{ id: 'q2', type: 'folge', since: ago(4), ...entry('list') }
+		]
+	});
+	await page.setViewportSize({ width: 1280, height: 900 });
+	await page.goto('/machines');
+	await expect(figure('working')).toHaveAttribute('data-count', '4');
+	await expect(figure('waiting')).toHaveAttribute('data-count', '2');
+	for (const [key, name] of [['boxes', 'VM133'], ['stage', 'VM132']] as const) {
+		await expect(job(cards[key].title)).toContainText(name);
+		await expect(job(cards[key].title)).not.toContainText('wartet');
+	}
+	// Waiting on a person is no waiting for a place, even with a machine named.
+	await expect(job(cards.choir.title)).toHaveCount(0);
+	await expect(page.getByTestId('flow-target').filter({ hasText: 'VM132' })).not.toContainText('wartet');
+	await shots('8-laeufe');
+	for (const [stage, title] of [['ready', cards.pump.title], ['test', cards.boxes.title], ['review', cards.stage.title], ['waiting', cards.choir.title]] as const) {
+		await page.getByTestId(`pipeline-stage-${stage}`).getByRole('button').click();
+		await expect(page.getByTestId('pipeline-detail')).toContainText(title);
+		await page.keyboard.press('Escape');
+		await expect(page.getByTestId('pipeline-detail')).toHaveCount(0);
+	}
 });
