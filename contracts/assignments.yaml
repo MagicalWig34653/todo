@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Todolino – Zuständigkeit (Karten, Fragen, Reviews) und „Für mich“
-  version: 1.4.0
+  version: 1.5.0
   description: 'ADR 0043, Karte 8B4BAC2E Teil 1. Sitzung oder Bearer. Je Karte, offener Frage und offener Review höchstens eine zuständige
     Person (assigneeID = Konto-ID; bei Reviews dasselbe Feld wie reviewerID). Zuweisbar sind nur Konten mit Zugriff auf das Projekt der
     Karte: Karte read, Frage comment, Review edit. Unbekannte, gesperrte und fremde Konten ergeben dieselbe Antwort 400 invalid_assignee.
@@ -41,7 +41,8 @@ paths:
       summary: Alles Offene, wofür das angemeldete Konto zuständig ist
       description: 'Query: projectID (optional, sonst alle lesbaren Projekte), includeSubprojects (Standard true), limit (1–200, Standard
         100, je Liste). tasks: nicht erledigte Karten mit assigneeID = eigenes Konto, zuletzt geändert zuerst (mit planning). questions:
-        offene Fragen, die benannt oder über die Karte beim Konto liegen, älteste zuerst. reviews: ausstehende Reviews ebenso. Nicht
+        offene Fragen, die benannt oder über die Karte beim Konto liegen, neueste zuerst (1.5.0, Karte 229A5A87; limit schneidet
+        die ältesten ab, auch bei MCP list_for_me). reviews: ausstehende Reviews ebenso. Nicht
         zugewiesene Einträge fehlen bewusst (dafür /v1/questions und /v1/reviews). truncated=true, wenn eine Liste gekürzt wurde.'
       responses:
         '200': {description: 'Erfolgreich', content: {application/json: {schema: {$ref: '#/components/schemas/ForMe'}}}}

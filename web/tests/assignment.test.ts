@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ApiError, type ForMe, type Question, type Review, type Task } from '../src/lib/api';
 import {
-	candidatesFor, defaultSegment, forMeCount, lacksResponsibility, mayDecideReview, missingRole, mayHandOverQuestion, mayHandOverReview, minePlans, mineOnly,
+	candidatesFor, defaultSegment, forMeCount, lacksResponsibility, mayDecideReview, missingRole, mayHandOverQuestion, mayHandOverReview, minePlans, mineDecisions, mineOnly,
 	needResponsibility, responsibleName, settleForMe
 } from '../src/lib/assignment';
 import { createDraftTask, type CardDraft } from '../src/lib/cardDraft';
@@ -189,5 +189,22 @@ describe('server without responsibility', () => {
 		expect(await lacksResponsibility(new ApiError(500), () => (asked++, missing()))).toBe(false);
 		expect(asked).toBe(0);
 		expect(await lacksResponsibility(new ApiError(404), () => Promise.reject(new ApiError(500)))).toBe(false);
+	});
+});
+
+// Card 229A5A87: "Meine" shows questions, reviews and plans as one list by date, newest first.
+describe('mineDecisions', () => {
+	const at = (day: number) => `2026-12-0${day}T10:00:00Z`;
+	const q = (id: string, day: number, blocking = false) => ({ id, createdAt: at(day), blocking }) as Question;
+	const r = (id: string, day: number) => ({ id, taskID: `t-${id}`, createdAt: at(day) }) as Review;
+	const plan = (id: string, day: number) => ({ id, kind: 'plan', createdAt: at(day) }) as ForYouNeed;
+	const ids = (list: ReturnType<typeof mineDecisions>) => list.map((x) => x.item.id);
+
+	it('mixes the three kinds by date; blocking does not move a question up', () => {
+		const mine = { questions: [q('q1', 1, true), q('q4', 4)], reviews: [r('r2', 2), r('r5', 5)] };
+		expect(ids(mineDecisions(mine, [plan('p3', 3)]))).toEqual(['r5', 'q4', 'p3', 'r2', 'q1']);
+	});
+	it('is empty without "for me"', () => {
+		expect(mineDecisions(null, [])).toEqual([]);
 	});
 });
