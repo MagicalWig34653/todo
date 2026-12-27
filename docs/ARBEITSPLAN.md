@@ -1,5 +1,9 @@
 # Arbeitsplan
 
+## Checkpoint 27.12.2026 – iPhone-Vorladesignal für Fragen und Reviews (`48E56CE8`, f-de4f7d27)
+
+- Der Branch `brain/push-prefetch-48e56ce8` ergänzt das Feld nach dem roten Versandtest. Lokal sind 67 SQLite-Tests grün. Nächster Schritt: Linux/MariaDB und PR-CI prüfen, dann nach `main` übernehmen. Gerätemessung und App-Seite gehören zu C7C51871. Belege in [STATUS](STATUS.md).
+
 ## Checkpoint 23.12.2026 – Deploy-Vergleich mit Schieber (`767067B2`, f-1ba1c138)
 
 Stand in [STATUS](STATUS.md), Entscheidungen in [ENTSCHEIDUNGEN](ENTSCHEIDUNGEN.md). Nächster Schritt: PR bei grüner CI mergen, Bilder an der Karte ansehen lassen. Kein Deploy.
