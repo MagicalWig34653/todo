@@ -1877,7 +1877,7 @@ Die Fortschrittsstriche standen unten in „Details“ und am Handy hinter „We
 - `overview/now` liest die letzten 5 Builds und 10 Ereignisse je Projekt mit je einer Abfrage mit Rang je Projekt
   (`ROW_NUMBER() OVER (PARTITION BY project_id …)`), statt mit drei Abfragen je Projekt. Grund: 100 Abfragen bei
   25 Projekten. Weil das SQL von Hand geschrieben ist, filtert es Karten im Papierkorb selbst.
-- Ein ISO-8601-Formatter für alle Datumswerte statt eines neuen je Wert (38 % der Rechenzeit). `Date.ISO8601FormatStyle`
+- Ein ISO-8601-Formatter für alle Datumswerte statt eines neuen je Wert (24 bis 41 % der Rechenzeit). `Date.ISO8601FormatStyle`
   verworfen: schneidet Millisekunden ab statt zu runden (19 840 von 40 007 Testwerten weichen ab).
 - Kein Zwischenspeicher (wie am 24.12. entschieden). Werte: `docs/belege/perf-ranking/README.md`.
 

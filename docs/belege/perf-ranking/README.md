@@ -10,9 +10,13 @@ Ereignisse, 200 Anhänge auf einer Karte, 40 schreibende Agenten. Ausgangsstand:
 scripts/perf-e2e.sh <Image> <Arbeitsordner>     # Zeiten, Abfragezahl (`measure.json`), Last (`load.json`)
 ```
 
-Für diese Messung lief derselbe Ablauf zusätzlich mit `Server-Timing` eines Aufrufs und
-`perf record -F 499 -e cpu-clock --call-graph=dwarf` (Flame Graph) über 40 s Dauerabfrage von `/v1/overview/now`
-(Wegwerf-Zweig `brain/perf-measure-f-8c04c3aa`, Datei `tmp-perf/run.sh`, Läufe 52065980902, 52067425362, 52068523208).
+Diese Messung: [`measure.sh`](measure.sh) (derselbe Ablauf, dazu `Server-Timing` eines Aufrufs und
+`perf record -F 499 -e cpu-clock --call-graph=dwarf` über 40 s Dauerabfrage von `/v1/overview/now`), als
+GitHub-Actions-Läufe 52065980902, 52067425362 und 52068523208.
+
+```
+PROFILE=1 FLAMEGRAPH=<FlameGraph> docs/belege/perf-ranking/measure.sh <Image> <Ausgabeordner> 120
+```
 
 ## Rangliste (Ausgangsstand, Lauf 52065980902)
 
@@ -32,7 +36,7 @@ Zeiten in ms. „Last“ = p95 während 40 Agenten schreiben. Jede Messung schwa
 Zwei Ursachen:
 
 - Je Projekt drei Abfragen (Builds, Ereignisse, Builds zu den Ereignissen): 75 der 100 Abfragen.
-- Für jedes Datum wurde ein neuer ISO-8601-Formatter gebaut: 38 % (Lauf 52068523208) der CPU-Zeit im Flame Graph,
+- Für jedes Datum wurde ein neuer ISO-8601-Formatter gebaut: 24 bis 41 % der CPU-Zeit im Flame Graph (je Lauf),
   danach 3 %.
 
 Gleicher Messbefehl, je ein Job, vorher → nachher:
