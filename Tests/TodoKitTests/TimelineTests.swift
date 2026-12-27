@@ -376,7 +376,8 @@ final class TimelineTests: XCTestCase {
 
     private func setStatus(_ f: Fixture, _ id: String, _ status: String) async throws {
         let current = try await TodoTask.find(UUID(uuidString: id)!, on: f.t.app.db)
-        let r = try await f.t.json(.PATCH, "/v1/tasks/\(id)", ["version": try XCTUnwrap(current).version, "status": status], token: f.alice)
+        let version = try XCTUnwrap(current).version
+        let r = try await f.t.json(.PATCH, "/v1/tasks/\(id)", ["version": version, "status": status], token: f.alice)
         XCTAssertEqual(r.status, .ok)
     }
 
