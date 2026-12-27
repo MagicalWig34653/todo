@@ -10,6 +10,7 @@ Bilder in diesem Ordner, `*` = `handy-hell`, `handy-dunkel`, `rechner-hell`, `re
 | Laden | `zustand-laden-fuer-dich-*.png`, `zustand-laden-projekt-*.png` | Brain |
 | Fehler | `zustand-fehler-fuer-dich-*.png`, `zustand-fehler-projekt-*.png` | Brain |
 | Review im Projekt-Überblick, Handy | `ueberblick-handy-review.png` | Brain |
+| Einblendung nach der Entscheidung, Handy | `einblendung-handy.png` | Brain |
 | Löschanfrage, Handy | `loeschanfrage-projekt-handy.png` | Brain |
 | Ohne Recht (nur Lesen) | `zustand-nur-lesen-fuer-dich-*.png`, `zustand-nur-lesen-projekt-*.png` | Brain |
 
@@ -24,4 +25,4 @@ Bilder in diesem Ordner, `*` = `handy-hell`, `handy-dunkel`, `rechner-hell`, `re
 | MCP zeigt dieselben Punkte mit geltenden Rechten | `DecisionStackTests` (CI) |
 | Tastatur und Vorlesen | Tastatur im Browser-Test; **nicht mit Screenreader geprüft** |
 
-Bekannt: Am Rechner liegen im Projekt-Überblick bei 900 px Fensterhöhe die Tasten unter dem Falz (Kopf mit Abgleichstand); Tastenkürzel wirken.
+Browser-Ablauf in der Zielumgebung: GitHub-Actions-Job `web-e2e-branch` (Server dieses Commits).
