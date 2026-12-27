@@ -85,7 +85,7 @@
 			if (!list.devices.some((entry) => entry.id === id)) deviceID = null;
 		});
 		busy = false;
-		await onchanged();
+		void onchanged();
 		if (ok) (view = 'device'), await load();
 	}
 
