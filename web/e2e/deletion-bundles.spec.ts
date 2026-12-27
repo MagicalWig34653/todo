@@ -1,4 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
+import { bringUpExtra } from './support/stack';
 import { expect, test, type Page } from './support/systemprotokolle';
 import { waitForStableVisuals } from './support/visuals';
 
@@ -159,14 +160,16 @@ test('one bundle: a selection is deleted with one tap, the rest is rejected with
 	expect(overflow).toBeLessThanOrEqual(0);
 
 	await card.getByTestId('bundle-confirm').click();
+	// The result stays on the card until "Weiter"; what is still open follows as a card of its own.
 	await expect(page.getByTestId('bundle-outcome')).toHaveText('3 gelöscht. Das ist nicht rückgängig zu machen.');
-	expect(await files()).toEqual(['startseite-dunkel-alt.png', 'startseite-mobil-alt.png']);
-	const rest = page.locator('[data-testid="bundle-card"][data-state="pending"]');
-	await expect(rest.getByTestId('bundle-title')).toHaveText('2 Anhänge an „Startseite neu“ löschen');
-	await expect(page.getByTestId('bundle-left')).toHaveText('2 weitere sind noch offen und stehen oben.');
+	await expect(page.getByTestId('bundle-left')).toHaveText('2 weitere sind noch offen und folgen im Stapel.');
 	await expect(page.locator('[data-testid="bundle-card"][data-state="decided"]').getByTestId('bundle-title')).toHaveText('3 Anhänge an „Startseite neu“ löschen');
+	expect(await files()).toEqual(['startseite-dunkel-alt.png', 'startseite-mobil-alt.png']);
 	await shot('03-bestaetigt');
 
+	await page.getByTestId('decision-done').click();
+	const rest = page.locator('[data-testid="bundle-card"][data-state="pending"]');
+	await expect(rest.getByTestId('bundle-title')).toHaveText('2 Anhänge an „Startseite neu“ löschen');
 	await rest.getByTestId('bundle-reject').click();
 	await expect(page.getByTestId('bundle-outcome').filter({ hasText: 'abgelehnt' })).toHaveText('2 abgelehnt. Es hat sich nichts geändert.');
 	expect(await files()).toHaveLength(2);
@@ -201,9 +204,9 @@ test('many requests are few entries on a phone', async () => {
 	for (const [i, name] of names.entries()) more.push(await upload(name, taskID, await picture(name.replace(/^startseite-|\.png$/g, ''), i * 67)));
 	await mcp('delete_attachments', { attachmentIDs: more, reason: 'Durch neue Bilder ersetzt.' });
 	await page.goto('/for-you');
-	await expect(page.getByTestId('bundle-card')).toHaveCount(2);
+	await expect(page.getByTestId('stack-count')).toContainText('2 Entscheidungen');
 	await shot('00-fuer-dich-handy', true);
-	const card = page.getByTestId('bundle-card').filter({ hasText: '42 Anhänge' });
+	const card = await bringUpExtra(page, 'bundle-card', { hasText: '42 Anhänge' });
 	await card.getByTestId('bundle-toggle').click();
 	await card.getByTestId('bundle-list').scrollIntoViewIfNeeded();
 	await expect(card.getByTestId('bundle-preview')).toHaveCount(42);
@@ -236,25 +239,24 @@ test('several bundles are decided right after one another, nothing fails', async
 		cards.push(task.id);
 	}
 	await page.goto('/for-you');
-	await expect(page.getByTestId('bundle-card')).toHaveCount(3);
+	await expect(page.getByTestId('stack-count')).toContainText('3 Entscheidungen');
 	const statuses: number[] = [];
 	page.on('response', (r) => {
 		if (r.url().endsWith('/v1/action-requests/decide')) statuses.push(r.status());
 	});
-	const pending = page.locator('[data-testid="bundle-card"][data-state="pending"]');
-	for (const title of ['Kontaktseite', 'Impressum']) await pending.filter({ hasText: title }).getByTestId('bundle-confirm').click();
-	await pending.filter({ hasText: 'Blog' }).getByTestId('bundle-reject').click();
-	await expect(page.getByTestId('bundle-outcome')).toHaveCount(3, { timeout: 60_000 });
-	await expect(page.getByTestId('bundle-outcome').filter({ hasText: '6 gelöscht' })).toHaveCount(2);
-	await expect(page.getByTestId('bundle-outcome').filter({ hasText: '6 abgelehnt' })).toHaveCount(1);
-	await expect(page.getByTestId('bundle-error')).toHaveCount(0);
-	expect(statuses).toEqual([200, 200, 200]);
+	for (const [title, key, outcome] of [['Kontaktseite', 'bundle-confirm', '6 gelöscht'], ['Impressum', 'bundle-confirm', '6 gelöscht'], ['Blog', 'bundle-reject', '6 abgelehnt']]) {
+		const card = await bringUpExtra(page, 'bundle-card', { hasText: title });
+		await card.getByTestId(key).click();
+		await expect(page.getByTestId('bundle-outcome')).toContainText(outcome, { timeout: 60_000 });
+		await expect(page.getByTestId('bundle-error')).toHaveCount(0);
+		if (title === 'Blog') await shot('06-mehrere-entschieden');
+		await page.getByTestId('decision-done').click();
+	}
+	await expect.poll(() => statuses).toEqual([200, 200, 200]);
 	for (const [i, left] of [0, 0, 6].entries()) {
 		const list = (await (await page.request.get(`/v1/tasks/${cards[i]}/attachments`)).json()) as unknown[];
 		expect(list).toHaveLength(left);
 	}
-	await shot('06-mehrere-entschieden');
-	await shot('06-mehrere-entschieden-desktop', false, true);
 });
 
 test('a server error is told in plain words and names what did run', async () => {

@@ -53,8 +53,8 @@ export async function stackTexts(page: Page): Promise<string[]> {
 }
 
 /** Leafs until the request with controls of its own (deletion, connection, access) is on top. */
-export async function bringUpExtra(page: Page, testid: string): Promise<Locator> {
-	const wanted = page.getByTestId('stack-extra').getByTestId(testid);
+export async function bringUpExtra(page: Page, testid: string, match: Match = {}): Promise<Locator> {
+	const wanted = page.getByTestId('stack-extra').getByTestId(testid).filter(match);
 	await expect(async () => {
 		const count = await size(page);
 		for (let i = 0; i < count && (await wanted.count()) === 0; i++) await postpone(page, count);

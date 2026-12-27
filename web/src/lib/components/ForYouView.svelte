@@ -62,11 +62,16 @@
 	]);
 	let bundles = $state<DeletionBundle[]>(seen?.bundles ?? []);
 	/** Decided bundles stay with their outcome until the page is left; what was left open comes back as its own entry. */
-	let decidedBundles = $state<{ item: DeletionBundle; outcome: { decision: Decision; results: DecisionResult[] } }[]>([]);
+	let decidedBundles = $state<{ id: string; item: DeletionBundle; outcome: { decision: Decision; results: DecisionResult[] } }[]>([]);
+	/** A decided card keeps its place (and its outcome) in the stack; what is still open of the same bundle gets an id of its own. */
+	const openID = (key: string) => {
+		const before = decidedBundles.filter((d) => d.item.key === key).length;
+		return before ? `${key}:${before}` : key;
+	};
 	const bundleCards = $derived([
-		...failedBundles.map((f) => ({ id: f.item.key, item: f.item, outcome: null, note: f.note })),
-		...bundles.filter((b) => !failedBundles.some((f) => f.item.key === b.key)).map((item) => ({ id: item.key, item, outcome: null, note: null })),
-		...decidedBundles.map((d) => ({ id: `${d.item.key}:${d.outcome.results[0]?.id}`, item: d.item, outcome: d.outcome, note: null }))
+		...decidedBundles.map((d) => ({ id: d.id, item: d.item, outcome: d.outcome, note: null })),
+		...failedBundles.map((f) => ({ id: openID(f.item.key), item: f.item, outcome: null, note: f.note })),
+		...bundles.filter((b) => !failedBundles.some((f) => f.item.key === b.key)).map((item) => ({ id: openID(item.key), item, outcome: null, note: null }))
 	]);
 	let accessRequests = $state<ForYouAccessRequest[]>(seen?.accessRequests ?? []);
 	/** Role requests of people in projects this account manages (card Chat 10a, N1). */
@@ -264,7 +269,7 @@
 		void attempt(() => workspace.refreshLive());
 	}
 	function onBundleDecided(item: DeletionBundle, decision: Decision, results: DecisionResult[]) {
-		decidedBundles.push({ item, outcome: { decision, results } });
+		decidedBundles.push({ id: openID(item.key), item, outcome: { decision, results } });
 		bundles = bundles.filter((b) => b.key !== item.key);
 		failedBundles = failedBundles.filter((f) => f.item.key !== item.key);
 		const rest = stillOpen(item, results);

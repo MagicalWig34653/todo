@@ -1,5 +1,13 @@
 # Status
 
+## 27.12.2026: Entscheidungsstapel, zweite Runde (Karte `8D7100AF`, f-5b3e9306; Branch `brain/decision-stack-8d7100af`, PR #424, kein Merge, kein Deploy)
+
+- `main` eingemischt; Handbuch 1.115.0, `oauth-mcp` 1.53.0.
+- Wischen nur noch mit `harmless: true` des fragenden Agents, sonst nur Antippen; Empfehlung nur, wenn genannt; Lösch-, Rollen- und Zugriffsanfragen auch im Projekt-Stapel und per MCP.
+- Oberfläche nach dem Entwurf: Bild, Tasten, „Rückgängig“/„Antworten“, „Danach“, „Gerade entschieden“; Wischen mit dem Finger auch auf Text und Bild; am Handy erste Karte ohne Scrollen; Board-Karten entscheiden nichts mehr; Bild öffnet den vorhandenen Anhang-Betrachter.
+- Offen für Lino: Sammelfreigabe in der Web-App ist weg (REST und MCP bleiben).
+- Entscheidungen: `docs/ENTSCHEIDUNGEN.md`; Bilder: `docs/screenshots/decision-stack/`.
+
 ## 26.12.2026: Entscheidungsstapel in Server und PWA (Karte `8D7100AF`, f-58d62e49; Branch `brain/decision-stack-8d7100af`, kein Deploy)
 
 - Server: `GET /v1/decision-stack` und MCP `get_decision_stack` (Handbuch 1.115.0); Vertrag `contracts/decision-stack.yaml`, auch für die iPhone-App.
