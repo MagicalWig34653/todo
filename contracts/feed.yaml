@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Todolino Feed "Für dich"
-  version: 1.5.0
+  version: 1.6.0
   description: 'ADR 0023. Kontoweite Startansicht: oben needsYou (was dich braucht, höchstens 10, mit direkt ausführbaren Aktionen auf bestehenden
     Endpunkten), darunter posts (chronologisch, neueste zuerst). Reine Lesesicht über bestehende Tabellen (activity_events, task_progress_notes,
     task_questions, task_reviews, build_artifacts, attachments, comments, task_workflow, task_planning); keine Migration. Rechte wie überall:
@@ -21,10 +21,11 @@ paths:
       summary: Feed "Für dich" (needsYou + posts)
       description: 'Query: cursor (opak, aus nextCursor), limit (1..100, Standard 30), projectID (inkl. Teilprojekte), mode=all|classic|management
         (all = management). classic: posts nur comment und done, needsYou nur fällig/überfällig; keine Agent-Posts, Fragen, Reviews. Antwort
-        {generatedAt, mode, projectID, needsYou[], needsYouTotal, posts[], nextCursor}. needsYou (nur ohne cursor, sonst []): Elemente
+        {generatedAt, mode, projectID, needsYou[], needsYouTotal, cutPlans[], posts[], nextCursor}. needsYou (nur ohne cursor, sonst []): Elemente
         {id, kind=question|review|plan|blocked|overdue|due, projectID, projectName, taskID, taskTitle, taskVersion, title, detail, options[], blocking,
-        questionID, reviewID, dueAt, actor, createdAt, actions[]}. Reihenfolge (1.5.0, Karte 229A5A87): zuerst Fragen, Reviews und wartende Pläne gemeinsam nach createdAt, neueste zuerst
-        (blocking kennzeichnet nur, zieht nicht vor; die Kürzung auf 10 trifft die ältesten), darunter blockierte Aufgaben, überfällig,
+        questionID, reviewID, dueAt, actor, createdAt, actions[]}. Reihenfolge (1.6.0, Karte 229A5A87): zuerst Fragen, Reviews und wartende Pläne gemeinsam nach createdAt, neueste zuerst
+        (blocking kennzeichnet nur, zieht nicht vor; die Kürzung auf 10 trifft die ältesten; cutPlans liefert die dabei
+        abgeschnittenen wartenden Pläne mit concernsMe=true in derselben Form, nur erste Seite, damit „Meine“ vollständig bleibt), darunter blockierte Aufgaben, überfällig,
         fällig (innerhalb 24 h, nur eigene Aufgaben; es gibt noch keine Zuweisung). Fragen: Rolle >= comment; Reviews: Rolle >= edit,
         benannter Reviewer nur er; blockiert: Rolle >= edit. action {key, label, method, path, body, requiresInput,
         inputField}: body unverändert an path senden (bei requiresInput den Text in body[inputField] ergänzen). answer -> POST /v1/questions/{id}/answer

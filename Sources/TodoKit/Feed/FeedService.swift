@@ -49,6 +49,7 @@ struct FeedService: Sendable {
         let scope = try await CommandCenterScope.resolve(user: user, db: db, projectID: projectID, includeSubprojects: true, allowed: allowedProjects)
         var needs: [FeedNeedsYouDTO] = []
         var total = 0
+        var cutPlans: [FeedNeedsYouDTO] = []
         var confirmations: [FeedConfirmationDTO] = []
         var bundles: [DeletionBundleDTO] = []
         var accessRequests: [FeedAccessRequestDTO] = []
@@ -70,9 +71,11 @@ struct FeedService: Sendable {
             let (all, sources) = try await needsYou(scope: scope, classic: mode == "classic", now: now)
             total = all.count
             needs = try await responsibility(Array(all.prefix(Self.maxNeedsYou)), sources: sources)
+            let cut = all.dropFirst(Self.maxNeedsYou).filter { $0.kind == "plan" }
+            cutPlans = try await responsibility(Array(cut), sources: sources).filter { $0.concernsMe == true }
         }
         let (posts, next) = try await posts(scope: scope, kinds: mode == "classic" ? Self.classicKinds : Self.managementKinds, cursor: cursor, limit: limit)
-        return FeedResponse(generatedAt: now, mode: mode, projectID: projectID, needsYou: needs, needsYouTotal: total, confirmations: confirmations, confirmationBundles: bundles, accessRequests: accessRequests, posts: posts, nextCursor: next)
+        return FeedResponse(generatedAt: now, mode: mode, projectID: projectID, needsYou: needs, needsYouTotal: total, cutPlans: cutPlans, confirmations: confirmations, confirmationBundles: bundles, accessRequests: accessRequests, posts: posts, nextCursor: next)
     }
 
     static func confirmation(_ request: ActionRequest) throws -> FeedConfirmationDTO {

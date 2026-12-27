@@ -262,6 +262,32 @@ final class FeedTests: XCTestCase {
         await w.f.test.shutdown()
     }
 
+    /// Card 229A5A87: "Meine" reads its plans from the feed, so a plan the cap cuts is still delivered in `cutPlans`.
+    func testPlansCutByTheCapAreStillDelivered() async throws {
+        let w = try await world()
+        let task = TodoTask(ownerID: try w.f.user.requireID(), projectID: try w.f.project.requireID(), title: "planned")
+        task.assigneeID = try w.f.user.requireID()
+        try await task.save(on: w.db)
+        let planned = try task.requireID()
+        let written = try await w.f.test.json(.PUT, "/v1/tasks/\(planned)/plan", ["body": "# Plan"], token: w.f.session)
+        XCTAssertEqual(written.status, .ok, "\(written.body ?? [:])")
+        try await TaskPlan.query(on: w.db).filter(\.$taskID == planned).set(\.$writtenAt, to: Date(timeIntervalSince1970: 1_700_000_000)).update()
+        var r = try await feed(w)
+        XCTAssertEqual((r.body?["cutPlans"] as? [Any])?.count, 0, "nothing is cut yet")
+        for i in 0..<10 {
+            let q = TaskQuestion(); q.taskID = try w.task.requireID(); q.askedByType = .integration; q.askedByID = UUID(); q.prompt = "q\(i)"
+            q.options = []; q.blocking = false; q.state = "open"; q.version = 1
+            try await q.save(on: w.db)
+        }
+        r = try await feed(w)
+        let shown = try XCTUnwrap(r.body?["needsYou"] as? [[String: Any]])
+        XCTAssertFalse(shown.contains { $0["kind"] as? String == "plan" }, "the old plan is below the cap")
+        let cut = try XCTUnwrap(r.body?["cutPlans"] as? [[String: Any]])
+        XCTAssertEqual(cut.map { $0["taskID"] as? String }, [planned.uuidString])
+        XCTAssertEqual(cut.first?["concernsMe"] as? Bool, true)
+        await w.f.test.shutdown()
+    }
+
     func testCursorPaginationNeverSkipsOrRepeatsEvenWithEqualTimestamps() async throws {
         let w = try await world()
         let base = Date(timeIntervalSince1970: 1_800_000_000.123456)
