@@ -38,6 +38,7 @@ Das sendende Skript im Orchestrator ist ein eigener Folgeauftrag.
 ## Darstellung
 
 - Ein Ding, ein Wort: Was auf einen freien Platz wartet, heißt oben, in der Legende und als Station „Wartet auf Platz“; was auf eine Person wartet, „Wartet auf Antwort“.
+- Flussbild, Zahlen und Listen zählen als laufend: besetzte Plätze sowie Testläufe, Prüfungen und Einbauten, die auf einem genannten Rechner gerade laufen. Als „wartet auf Platz“ zählt nur, was die Station „Wartet auf Platz“ enthält. Alles andere (Warten auf eine Person, auf eine Prüfung oder auf eine Korrektur) steht nur bei den Stationen, auch wenn die Meldung einen Rechner nennt.
 - Leere Ansicht: erklärt den nächsten Schritt und führt zu `/settings/agent-access#mcp` („Verbindung einrichten“).
 - Große Schrift (200 %) am Handy: Flussbild als eine Liste ohne Linien, Balken der Rechner-Karten unter Name und Wert, Zeit unter der Aufgabe. Prüfung: `web/e2e/machines.spec.ts`.
 

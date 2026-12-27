@@ -23,6 +23,9 @@ export interface TimelineRow {
 	/** Effective first and last day of the bar; no `start` = a point, no `end` = an open bar. */
 	start?: string;
 	end?: string;
+	/** Real working time from the card's history; no `workEnd` = still being worked on. `start`/`end` stay the plan. */
+	workStart?: string;
+	workEnd?: string;
 	progress: Progress;
 	milestoneIDs: string[];
 	blocked: boolean;
@@ -125,29 +128,48 @@ export interface Bar {
 	cutStart: boolean;
 	cutEnd: boolean;
 }
-export function barOf(row: TimelineRow, from: string, days: number): Bar | null {
-	const { start, end } = row;
-	let kind: Bar['kind'] = 'bar';
-	let first: number, last: number;
-	if (start && end) {
-		// Start after the due date (conflict after_due): the bar runs from the end to the start.
-		[first, last] = [dayDiff(from, start), dayDiff(from, end)].sort((a, b) => a - b);
-	} else if (end) {
-		kind = 'point';
-		first = last = dayDiff(from, end);
-	} else if (start) {
-		kind = 'open';
-		first = dayDiff(from, start);
-		last = row.status === 'done' ? first : Math.max(first, days - 1);
-	} else return null;
+export type BarState = 'done' | 'running' | 'planned';
+export const stateOf = (row: TimelineRow): BarState => (row.status === 'done' ? 'done' : row.workStart ? 'running' : 'planned');
+
+/** The days that are drawn: the real work when the history knows it, else the plan. A running card reaches today. */
+export function spanOf(row: TimelineRow, today: string): { start?: string; end?: string } {
+	if (!row.workStart) return { start: row.start, end: row.end };
+	return { start: row.workStart, end: row.workEnd ?? (today > row.workStart ? today : row.workStart) };
+}
+
+/** Days `first` to `last` (from the window start), cut to the window; null outside of it. */
+function cut(kind: Bar['kind'], first: number, last: number, days: number): Bar | null {
 	if (last < 0 || first >= days) return null;
 	const offset = Math.max(0, first);
 	return { kind, offset, length: Math.min(days - 1, last) - offset + 1, cutStart: first < 0, cutEnd: last >= days };
 }
 
+export function barOf(row: TimelineRow, from: string, days: number, today: string = dayOf(new Date())): Bar | null {
+	const { start, end } = spanOf(row, today);
+	if (start && end) {
+		// Start after the due date (conflict after_due): the bar runs from the end to the start.
+		const [first, last] = [dayDiff(from, start), dayDiff(from, end)].sort((a, b) => a - b);
+		return cut('bar', first, last, days);
+	}
+	if (end) return cut('point', dayDiff(from, end), dayDiff(from, end), days);
+	if (!start) return null;
+	const first = dayDiff(from, start);
+	return cut('open', first, row.status === 'done' ? first : Math.max(first, days - 1), days);
+}
+
+/** What a running card still has planned after its work so far: up to its due day. */
+export function restOf(row: TimelineRow, from: string, days: number, today: string): Bar | null {
+	const worked = spanOf(row, today).end;
+	if (!row.workStart || row.workEnd || !row.end || !worked || row.end <= worked) return null;
+	return cut('bar', dayDiff(from, worked) + 1, dayDiff(from, row.end), days);
+}
+
 /** Percent to draw, or null when nothing is known (then no share is drawn). */
 export const progressOf = (row: TimelineRow): number | null => (row.progress.source === 'none' ? null : row.progress.percent);
-export const isLate = (row: TimelineRow): boolean => row.conflicts.some((c) => c.lateDays !== undefined);
+/** Only work under way is filled by its share; progress reported on a planned card is not work done. */
+export const shareOf = (row: TimelineRow): number | null => (stateOf(row) === 'running' ? progressOf(row) : null);
+/** A finished card is not late any more: its bar shows what happened. */
+export const isLate = (row: TimelineRow): boolean => row.status !== 'done' && row.conflicts.some((c) => c.lateDays !== undefined);
 
 export interface Group {
 	id: string;

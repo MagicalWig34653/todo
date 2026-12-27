@@ -26,6 +26,7 @@
 	import TimelineChart from './TimelineChart.svelte';
 	import TimelineList from './TimelineList.svelte';
 	import TimelineDetail from './TimelineDetail.svelte';
+	import TimelineLegend from './TimelineLegend.svelte';
 
 	/** Main area "Zeitleiste" (UX concept §6, step 8): reading the plan; −/+ in the detail moves a date by one day. */
 	let { query = '', onquery, ontasks }: { query?: string; onquery: (query: string) => void; ontasks: () => void } = $props();
@@ -74,6 +75,7 @@
 	const scope = $derived(view.projectGroup ? { groupID: view.projectGroup } : view.project ? { projectID: view.project } : {});
 	const selection = $derived(view.projectGroup ? `g:${view.projectGroup}` : view.project ? `p:${view.project}` : '');
 	const empty = $derived(!!data && groups.length === 0);
+	const manyRows = $derived(groups.reduce((sum, group) => sum + group.rows.length, 0) > 10);
 
 	let seq = 0;
 	async function load() {
@@ -174,6 +176,8 @@
 	const openCard = (id: string) => cardDetail.open({ type: 'task', id });
 </script>
 
+{#snippet legend()}<TimelineLegend arrows={!phone && !!data?.edges.length} />{/snippet}
+
 {#snippet zoom()}
 	<Segmented
 		label={t('timeline.zoom')}
@@ -248,6 +252,8 @@
 		{#if truncated}<p class="text-warning mb-2 text-sm" role="status">{t('timeline.truncated')}</p>{/if}
 		<div class="flex min-w-0 items-start gap-4">
 			<div class="min-w-0 flex-1">
+				<!-- With many rows the key would be out of sight below them, so it stands above. -->
+				{#if !empty && manyRows}<div class="mb-3">{@render legend()}</div>{/if}
 				{#if empty}
 					<EmptyState title={t('timeline.empty')} icon={CalendarRange}>
 						<p>{t('timeline.emptyHint')}</p>
@@ -263,6 +269,8 @@
 				{:else}
 					<TimelineChart {groups} edges={data.edges} from={data.from} days={range.days} zoom={view.zoom} {today} {jump} focus={jumpTo ?? anchor} by={view.group} milestones={data.milestones} {selected} {collapsed} onselect={(id) => (selected = id)} />
 				{/if}
+
+				{#if !empty && !manyRows}{@render legend()}{/if}
 
 				{#if data.unscheduledCount > 0 && (!empty || undatedOpen)}
 					<section class="mt-4">

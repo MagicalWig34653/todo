@@ -1,5 +1,6 @@
 import { expect, request, test, type APIRequestContext, type Page } from './support/systemprotokolle';
 import { mkdirSync } from 'node:fs';
+import { connect, mcpCall } from './support/oauth';
 import { signedInPage } from './support/session';
 
 // Card E4213909: deleting a project on which a runner worked. Open work is refused in plain words, afterwards it goes.
@@ -11,11 +12,13 @@ const SHOTS = process.env.PROJECT_DELETE_SHOTS;
 const json = { headers: { 'Content-Type': 'application/json' } };
 const DESKTOP = { width: 1280, height: 800 };
 const PHONE = { width: 390, height: 844 };
+const TABLET = { width: 820, height: 1180 };
 const NAME = 'Gartenplanung';
 const REFUSAL = 'Noch nicht gelöscht: In diesem Projekt oder einem Unterprojekt ist noch ein Auftrag für einen Rechner offen.';
 
 let page: Page;
 let runner: APIRequestContext;
+let projectID = '';
 
 async function post<T>(path: string, data: unknown): Promise<T> {
 	const r = await page.request.post(path, { ...json, data });
@@ -54,6 +57,7 @@ test.beforeAll(async ({ browser }) => {
 	expect(paired.ok(), await paired.text()).toBeTruthy();
 	const token = ((await paired.json()) as { token: string }).token;
 	const project = (await post<{ id: string }>('/v1/projects', { name: NAME })).id;
+	projectID = project;
 	const binding = (await post<{ id: string }>('/v1/agents/bindings', { projectID: project, deviceID: pairing.deviceID, repositoryKey: crypto.randomUUID(), label: 'garten' })).id;
 	const task = await post<{ id: string; version: number }>('/v1/tasks', { projectID: project, title: 'Beete neu anlegen' });
 	const job = await post<{ id: string }>('/v1/agents/jobs', { id: crypto.randomUUID(), taskID: task.id, bindingID: binding, taskRevision: task.version, mode: 'implement', scope: 'Beete planen' });
@@ -66,7 +70,7 @@ test.afterAll(async () => {
 });
 
 test('while a computer is still working, the project stays and the page says why', async () => {
-	for (const [device, size] of [['desktop', DESKTOP], ['phone', PHONE]] as const) {
+	for (const [device, size] of [['desktop', DESKTOP], ['tablet', TABLET], ['phone', PHONE]] as const) {
 		await page.setViewportSize(size);
 		await page.goto(device === 'phone' ? '/projects' : '/tasks');
 		await askToDelete();
@@ -76,6 +80,30 @@ test('while a computer is still working, the project stays and the page says why
 		await expect(item()).toBeVisible();
 		await shoot(`1-refused-${device}`);
 	}
+});
+
+test('a deletion an agent asked for and the person confirms says why it did not run', async () => {
+	const agent = await connect(page, 'Claude Code', [projectID], 'projects:read projects:write');
+	const asked = await mcpCall(runner, agent.token, 'delete_project', { projectID });
+	expect(asked.text).toContain('confirmation_required');
+	await page.setViewportSize(DESKTOP);
+	await page.goto('/for-you');
+	const card = page.getByTestId('confirm-card');
+	await card.getByRole('button', { name: 'Bestätigen' }).click();
+	const name = card.getByTestId('confirm-name');
+	if (await name.count()) await name.fill(NAME);
+	else await card.getByTestId('confirm-understood').check();
+	await card.getByTestId('confirm-run').click();
+	const outcome = card.getByTestId('confirm-outcome');
+	await expect(outcome).toContainText(`Nicht ausgeführt: ${REFUSAL.replace('Noch nicht gelöscht: ', '')}`);
+	await expect(outcome).toContainText('Agenten & Runner');
+	for (const [device, size] of [['desktop', DESKTOP], ['tablet', TABLET], ['phone', PHONE]] as const) {
+		await page.setViewportSize(size);
+		await outcome.scrollIntoViewIfNeeded();
+		await shoot(`4-request-refused-${device}`);
+	}
+	await page.setViewportSize(DESKTOP);
+	await expect(item()).toBeVisible();
 });
 
 test('after the job is cancelled the project can be deleted', async () => {

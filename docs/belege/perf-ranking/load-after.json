@@ -1,0 +1,110 @@
+{
+ "endpoints": {
+  "attachment_download": {
+   "n": 52,
+   "p50": 16.1,
+   "p95": 20.2
+  },
+  "attachment_preview": {
+   "n": 54,
+   "p50": 7.1,
+   "p95": 12.7
+  },
+  "board_big": {
+   "n": 52,
+   "p50": 39.3,
+   "p95": 49.9
+  },
+  "board_small": {
+   "n": 55,
+   "p50": 7.5,
+   "p95": 10.0
+  },
+  "card_attachments": {
+   "n": 54,
+   "p50": 14.6,
+   "p95": 20.4
+  },
+  "card_comments": {
+   "n": 56,
+   "p50": 23.4,
+   "p95": 32.1
+  },
+  "card_context": {
+   "n": 296,
+   "p50": 8.8,
+   "p95": 18.7
+  },
+  "command_center_account": {
+   "n": 45,
+   "p50": 51.7,
+   "p95": 62.5
+  },
+  "command_center_project": {
+   "n": 55,
+   "p50": 40.5,
+   "p95": 53.8
+  },
+  "create_task": {
+   "n": 238,
+   "p50": 7.4,
+   "p95": 32.2
+  },
+  "feed": {
+   "n": 55,
+   "p50": 34.8,
+   "p95": 47.5
+  },
+  "mcp_add_comment": {
+   "n": 548,
+   "p50": 13.8,
+   "p95": 31.7
+  },
+  "mcp_post_progress": {
+   "n": 1356,
+   "p50": 12.3,
+   "p95": 24.3
+  },
+  "overview_now": {
+   "n": 55,
+   "p50": 52.9,
+   "p95": 69.6
+  },
+  "planning_board": {
+   "n": 73,
+   "p50": 38.1,
+   "p95": 48.9
+  },
+  "planning_today": {
+   "n": 43,
+   "p50": 17.8,
+   "p95": 31.4
+  },
+  "planning_up_next": {
+   "n": 49,
+   "p50": 72.3,
+   "p95": 100.5
+  },
+  "planning_upcoming": {
+   "n": 60,
+   "p50": 13.8,
+   "p95": 20.4
+  },
+  "projects": {
+   "n": 57,
+   "p50": 6.2,
+   "p95": 7.6
+  },
+  "tasks_of_big_project": {
+   "n": 69,
+   "p50": 41.2,
+   "p95": 58.0
+  },
+  "update_task": {
+   "n": 237,
+   "p50": 7.9,
+   "p95": 16.1
+  }
+ },
+ "errors": {}
+}

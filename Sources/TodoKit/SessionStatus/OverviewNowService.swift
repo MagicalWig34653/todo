@@ -1,4 +1,5 @@
 import Fluent
+import SQLKit
 import Vapor
 
 struct OverviewNow: Content {
@@ -307,16 +308,22 @@ struct OverviewNowService: Sendable {
             deploys: compact ? deploys.prefix(cap).map { d in d.shortened(clip) } : Array(deploys.prefix(cap)))
         if compact { return OverviewNow(serverTime: iso(clock), now: block, projects: nil) }
 
-        // Builds and the activity feed are limited per project, so a busy project cannot push out the others.
+        // Builds and the activity feed are limited per project, so a busy project cannot push out the others. Both are read
+        // once for all projects: one statement ranks the rows inside each project, a second one loads the ranked rows.
+        let buildIDs = try await newest(Self.buildLimit, of: BuildArtifact.schema, projects: ids)
+        let eventIDs = try await newest(Self.activityLimit, of: ActivityEvent.schema, projects: ids)
+        let buildRows = try await BuildArtifact.query(on: db).join(TodoTask.self, on: \BuildArtifact.$taskID == \TodoTask.$id)
+            .filter(\.$id ~~ buildIDs).sort(\.$createdAt, .descending).all()
+        let eventRows = try await ActivityEvent.query(on: db).join(TodoTask.self, on: \ActivityEvent.$taskID == \TodoTask.$id)
+            .filter(\.$id ~~ eventIDs).sort(\.$createdAt, .descending).all()
+        let buildsByProject = Dictionary(grouping: buildRows) { (try? $0.joined(TodoTask.self))?.projectID }
+        let eventsByProject = Dictionary(grouping: eventRows) { (try? $0.joined(TodoTask.self))?.projectID }
+        let eventBuilds = Dictionary(uniqueKeysWithValues: try await BuildArtifact.query(on: db)
+            .filter(\.$id ~~ eventRows.filter { Self.buildEventKinds.contains($0.kind) }.compactMap(\.subjectID)).all().compactMap { b in b.id.map { ($0, b) } })
         var entries: [(Date, OverviewNow.Entry)] = []
         for project in projects {
             let pid = try project.requireID()
-            let builds = try await BuildArtifact.query(on: db).join(TodoTask.self, on: \BuildArtifact.$taskID == \TodoTask.$id)
-                .filter(TodoTask.self, \.$projectID == pid).sort(\.$createdAt, .descending).limit(Self.buildLimit).all()
-            let events = try await ActivityEvent.query(on: db).join(TodoTask.self, on: \ActivityEvent.$taskID == \TodoTask.$id)
-                .filter(TodoTask.self, \.$projectID == pid).sort(\.$createdAt, .descending).limit(Self.activityLimit).all()
-            let eventBuilds = Dictionary(uniqueKeysWithValues: try await BuildArtifact.query(on: db)
-                .filter(\.$id ~~ events.filter { Self.buildEventKinds.contains($0.kind) }.compactMap(\.subjectID)).all().compactMap { b in b.id.map { ($0, b) } })
+            let builds = buildsByProject[pid] ?? [], events = eventsByProject[pid] ?? []
             for b in builds { touch(pid, b.createdAt) }
             for e in events { touch(pid, e.createdAt) }
             let runningTasks = runningByProject[pid] ?? [], sessions = sessionsByProject[pid] ?? [], jobs = jobsByProject[pid] ?? []
@@ -335,5 +342,19 @@ struct OverviewNowService: Sendable {
                 })))
         }
         return OverviewNow(serverTime: iso(clock), now: block, projects: entries.sorted { $0.0 > $1.0 }.map(\.1))
+    }
+
+    /// Ids of the newest `limit` rows per project of a table whose rows belong to a card. Cards in the trash do not count
+    /// (ADR 0054); Fluent's filter for them does not reach this hand-written statement.
+    private func newest(_ limit: Int, of table: String, projects: [UUID]) async throws -> [UUID] {
+        guard let sql = db as? any SQLDatabase else { throw Abort(.internalServerError, reason: "sql_database_required") }
+        let rows = try await sql.raw("""
+            SELECT id FROM (
+                SELECT r.id AS id, ROW_NUMBER() OVER (PARTITION BY t.project_id ORDER BY r.created_at DESC) AS position
+                FROM \(ident: table) r INNER JOIN \(ident: TodoTask.schema) t ON t.id = r.task_id
+                WHERE t.project_id IN (\(binds: projects)) AND t.deleted_at IS NULL
+            ) ranked WHERE position <= \(literal: limit)
+            """).all()
+        return try rows.map { try $0.decode(column: "id", as: UUID.self) }
     }
 }

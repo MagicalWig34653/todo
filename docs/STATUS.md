@@ -1,5 +1,17 @@
 # Status
 
+## 26.12.2026: „Für dich“ neueste zuerst (Karte `229A5A87`, f-48fa4710; Branch `brain/for-you-newest-first-229a5a87`, kein Deploy)
+
+- Server: Feed `needsYou` und `for-me`/MCP `list_for_me` sortieren Fragen, Reviews (Feed: auch Pläne) neueste zuerst (`contracts/feed.yaml` 1.5.0, `assignments.yaml` 1.5.0). PWA: „Meine“ ist eine Liste nach Datum, „Alle“ kennzeichnet blockierende Fragen.
+- Nachweis: `FeedTests`, `AssignmentTests`, `AssignmentMCPTests`, `web/tests/assignment.test.ts`, `web/e2e/for-you.spec.ts`.
+- Stand 26.12. 23:35 UTC: `FeedTests` 7/7 grün (die übrigen 177 Tests des breiten Laufs waren schon grün), vitest 2694 grün, svelte-check ohne Fehler, `for-you.spec.ts` 4/4 grün mit neuem Server und rot mit altem. Bilder: `docs/belege/for-you-newest-first-229a5a87/` (`before-after-*.png`).
+- Bekannt: „Nur an mich“ mischt nach den sekundengenauen Zeiten der API; in derselben Sekunde steht eine Frage vor einem Review.
+- Nebenfund: Beim Beenden per SIGTERM schrieb der lokale Debug-Server dreimal ein Absturzabbild (alter und neuer Stand); nicht untersucht.
+- Stand 27.12. (f-fba2d0ec): `main` eingearbeitet (Alarm-Kennzeichnung und neue Reihenfolge in „Meine“ und „Alle“). Eigene wartende Pläne fallen nicht mehr durch die Kürzung weg (`cutPlans`, Feed 1.6.0). Lokal grün: `FeedTests`, `Assignment*Tests` (31), vitest 2771, svelte-check, `for-you.spec.ts` 4/4, `assignment.spec.ts` 18/18; `for-you.spec.ts` mit dem Server von `main` rot. Bilder neu aufgenommen.
+- E2E gegen das Image von `ec0da6148` (Lauf 52112993718): `for-you` und `assignment` grün; `phone-entry` rot, weil es die neuere Frage noch unten erwartete (Test angepasst, lokal 10/10); `speed` (Scrollen im großen Projekt, 67 statt höchstens 50 ms) rot, die Seite ist von dieser Karte nicht geändert.
+- PR #428 gemergt (`c2aa7f62a`), CI auf `main` grün (Lauf 52110581080). E2E auf `main` war schon vorher rot (`timeline.spec.ts`, Lauf 52104603424, nicht aus dieser Karte).
+- Offen: Bild an der Karte (lädt das Brain hoch), Deploy bei Lino (erst dann wirksam). PR #424 (Entscheidungsstapel) ersetzt die Web-Ansichten und muss nach diesem Merge `main` neu einarbeiten.
+
 ## 24.12.2026: Board abnahmereif, Belege von main (Karte `9E99565E`, f-c71c2de7, PR #321; kein Deploy)
 
 - Abnahme f-c71c2de7: Kopfzeile bei „nur lesen“ nennt nichts Wartendes mehr; leeres Board bietet „Erste Aufgabe anlegen“.
@@ -19,12 +31,14 @@
 
 - Projektlöschen entfernt Aufträge, Läufe und Runner-Bindungen des Teilbaums (`Agents/AgentHistory.swift`, auch vom Papierkorb genutzt); offener Auftrag: 409 `project_has_open_agent_job` mit Klartext in der PWA.
 - Lokal: `ProjectDeletionAgentHistoryTests` rot (15 Fehler, FK) dann grün, mit `TrashTests`, `PlanningTests`, `AgentBindingRevokeTests` 16/16; vitest 2758/2758; E2E `project-delete-runner` 2/2.
+- Nachbesserung nach Abnahme (27.12.): Ein unter „Für dich“ bestätigter Löschantrag nennt bei offenem Auftrag jetzt Grund und Weg (vorher „Der Grund ist nicht bekannt“); Test `projectDeleteConfirm` rot dann grün, E2E 3/3 mit Tablet-Bildern.
 
 ## 26.12.2026: Leere Kacheln der Startseite ohne grauen Kasten (Karte `20955E30`, f-a6225a2f; Branch `brain/start-empty-tiles-20955e30-1226`; nur PWA, kein Deploy, kein TestFlight)
 
 - Linos Wahl „Ohne Kasten“ (26.12.): „Für dich“ und „Ablauf“ zeigen leer nur den Satz; Hinweis in „Auslastung“ kürzer („Rechner unter Agenten koppeln.“).
 - Code: `EmptyState` hat `plain`; Tests: `web/tests/start-empty-tiles.test.ts`, `web/e2e/dashboard.spec.ts` (Handy: Kachel unter 110 px).
 - Kein TestFlight-Build: nur Web. Die Apple-App (`origin/main` `ad926fb`) hat keine Startseite mit diesen Kacheln.
+- Nachweis mit Inhalt (27.12., PR #421, nur Testcode): am Handy leer 88 px, mit Inhalt „Für dich“ 232 px und „Ablauf“ 540 px; Browser-Lauf 52053156550 grün, 11 Tests. Offen als Beobachtung: Der Lade-Platzhalter ist 144 px hoch, auf einem leeren Konto wird die Kachel nach dem Laden also 56 px niedriger.
 
 ## 26.12.2026: Rechner-Ansicht (Karte `4DB2D02B`, f-2c7639a8; Branch `brain/rechner-ansicht-4db2d02b-1226`; kein Deploy, kein TestFlight)
 
@@ -42,6 +56,19 @@
 - Neu: `linux-node/` (Programm, Installer, Tests), `contracts/device-node.yaml`, [LINUX-GERAETE.md](LINUX-GERAETE.md), ADR 0056, Workflow „Linux device program“. Keine Server- oder Web-Dateien geändert.
 - Geprüft: 38 Unit-Tests; Ende-zu-Ende als Root auf zwei Linux-VMs und in GitHub Actions (ein Befehl mit Rückfrage, Volllast, Entfernen mit Nachzählen).
 - Offen: Teil 2 (Server-Endpunkte, Oberfläche, MCP), davor die eigene Sicherheitsprüfung; offene Punkte stehen in ADR 0056.
+
+## 27.12.2026: Größte Server-Bremse behoben: „Jetzt“ (Lino-Auftrag L-74e0, f-8c04c3aa; Branch `brain/perf-ranking-1227`; kein Deploy, kein Release)
+
+- `overview/now`: 145 → 49 ms (p50), 100 → 30 Abfragen, unter Last p95 208 → 70 ms; Antwort unverändert. Test
+  `OverviewNowQueryCountTests`. Rangliste, Messbefehle, Flame Graphs und Vorschläge: `docs/belege/perf-ranking/README.md`.
+- Offen: nur Vorschläge aus dem Bericht (nicht beauftragt).
+
+## 27.12.2026: Zeitleiste zeigt Balken aus dem Verlauf (Karte `7DEEAC43`, f-2601597a, Branch `brain/timeline-bars-7deeac43`; kein Deploy)
+
+- `GET /v1/planning/timeline` und MCP `get_timeline` liefern `workStart`/`workEnd` (`planning-ext.yaml` 1.6.0, Handbuch 1.115.0); PWA: fertig grau mit Haken, läuft gefüllt, geplant als Umriss, zu spät rot umrandet, Legende.
+- Geprüft: `TimelineTests`, `MCPPlanningToolsTests`, vitest, `scripts/web-check.sh timeline` (13 Tests, Bilder hell/dunkel).
+- Nachbesserung nach der Abnahme (Branch `brain/timeline-bars-7deeac43`): Meilensteine und Wochenlinien auf der Handy-Achse, geplante Karten nie gefüllt, bei vielen Zeilen Legende oben; Browsertest jetzt 14 Fälle mit vollem Projekt.
+- Offen: Die SwiftUI-App hat die Zeitleiste noch nicht; Versionen als Meilensteine legt niemand automatisch an.
 
 ## 25.12.2026: Zeitleiste lesen in der PWA (Karte `3FA84340`, f-280a3157, PR #354, Branch `brain/3fa84340-1225`; kein Deploy, kein TestFlight)
 
@@ -67,6 +94,13 @@
 - Tests: `VisibilityOpeningsTests`, `DeployTargetTests`, `web/e2e/visibility.spec.ts` (CI, mit Bildern; Rollen Lesen, Kommentieren, Bearbeiten und die Zustände leer, ladend, Fehler).
 - Offen: Rückfragen und Reviews ohne benannte Person zählen auch bei Lesenden unter „Für dich“ (älteres Verhalten).
 - Offen: Die Apple-App blendet das Übergeben von Fragen und Reviews aus Läufen noch aus und zeigt „Wer hat Zugriff“ nicht ab „Lesen“ (nicht geprüft, dort nichts geändert).
+
+## 26.12.2026: Unterer Schalter „Kanban · Liste“ entfernt (Karte `7A066404`, f-5c4244c5; Branch `brain/overview-lower-switch-7a066404`; nur PWA, kein Deploy, kein TestFlight)
+
+- Überblick im Projekt zeigt immer die Spalten; die Listen-Ansicht samt Filtern und Sortierung ist aus `CommandCenter.svelte` entfernt (`docs/ENTSCHEIDUNGEN.md`, 26.12.). Server, REST und MCP unverändert.
+- Geprüft: neuer Browser-Test in `overview-tabs.spec.ts` rot am alten Stand, grün danach; `overview-filter` und `overview-pages` grün, svelte-check 0 Fehler, vitest 2761 grün.
+- Am Mac rot, am alten Stand genauso (2 px Überstand bei 390 px): letzter Test in `overview-tabs`, Handy-Prüfung in `passkey-flow`. Maßgeblich ist die Linux-CI.
+- Offen: die iPhone-App wurde nicht geändert.
 
 ## 25.12.2026: Alte Reiter durch den Schieber ersetzt (Karte `7A066404`, f-ba27e8f0; Branch `brain/overview-tabs-7a066404-1225` auf PR #356, nur PWA, kein Deploy, kein TestFlight)
 

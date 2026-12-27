@@ -6,6 +6,7 @@
 - [Arbeitsannahmen, noch keine endgültigen Nutzerentscheidungen](#arbeitsannahmen-noch-keine-endgültigen-nutzerentscheidungen)
 - [Früh zu klären oder technisch zu entscheiden](#früh-zu-klären-oder-technisch-zu-entscheiden)
 - [Referenzsichtung vom 25.10.2026](#referenzsichtung-vom-25102026)
+- [Zeitleiste: Balken aus dem Verlauf (27.12.2026, Karte 7DEEAC43)](#zeitleiste-balken-aus-dem-verlauf-27122026-karte-7deeac43-f-2601597a)
 - [Konfiguration über die PWA (31.10.2026, ADR 0025)](#konfiguration-über-die-pwa-31102026-adr-0025)
 - [Deploy-Sperre mit Angaben und geführter Freigabe (04.12.2026, Karte 2A623F30)](#deploy-sperre-mit-angaben-und-geführter-freigabe-04122026-karte-2a623f30)
 - [Keine Kunden- und Personennamen auf GitHub Pages (26.12.2026, Karte 8FA0E53E)](#keine-kunden--und-personennamen-auf-github-pages-26122026-karte-8fa0e53e)
@@ -219,6 +220,12 @@ Gelesen wurden relevante Dokumentation und Quellstellen aus timetrack-backend un
 
 Erkenntnisse: Swift/Vapor/Fluent, MariaDB-Anbindung, Passkeys, Recovery, OAuth/MCP und Svelte/shadcn sind passende Referenzen. Rückfallpasswort dient Recovery; Freigaben sind zeitdatenbezogen. Ein globaler auth_lock ist vorhanden. Reale Swarm-/Mehrreplikatests und reale MCP-Client-Kompatibilität dürfen nicht aus der Referenz abgeleitet werden. Die Sichtung war kein vollständiges Audit und kein ausgeführter Funktionstest.
 
+## Rechtsklick öffnet die vorhandenen Menüs (27.12.2026, Karte CF5CA842)
+
+- Rechtsklick, Menütaste und Shift+F10 öffnen auf Board-Karten, Listenzeilen und Projekten in der Seitenleiste dasselbe Menü wie „⋯“ (`web/src/lib/contextMenu.ts`). Kein eigenes Kontextmenü, keine zusätzlichen Aktionen.
+- Fehlende Rechte: wie im „⋯“-Menü gesperrt mit Begründung, nicht ausgeblendet (gleiche Regel an beiden Wegen).
+- Die Tasten werden selbst abgefangen, weil macOS dafür kein `contextmenu`-Ereignis sendet. Das Menü sitzt an der Zeile (am „⋯“), nicht am Mauszeiger.
+
 ## Klartext statt „Forbidden“ (25.12.2026, Karte 5FB995A1, Umsetzung 2 zum Konzept C10D41E1)
 
 - **Satz vom Server, additiv:** Eine Ablehnung (403) trägt zusätzlich `sentence`; Status und Code (`reason`) bleiben. MCP hängt den Satz als zweiten Text hinter den Code. Grund: bestehende Clients prüfen den Code.
@@ -287,6 +294,19 @@ Nutzerwunsch: fast alles über die PWA einstellbar. Nutzerentscheidung zur Reihe
   Grund: Regel „an/aus macht der Schalter“.
 - **Die Pipeline trägt den Seitentitel in Punktschrift** wie alle Seiten (Entscheidung vom 23.12.2026); die ältere Prüfung
   in `tests/v2-findings.test.ts` verlangt jetzt `type-dot`.
+
+## Zeitleiste: Balken aus dem Verlauf (27.12.2026, Karte 7DEEAC43, f-2601597a)
+
+- Lino am 27.12.: „Ja, Balken aus dem Verlauf“. Vorlage `berichte/todolino-ideen/zeitleiste.html` (Orchestrator).
+- Beginn = erste Übernahme, Ende = letzter Statuswechsel einer erledigten oder zur Prüfung liegenden Karte; „in Arbeit“ läuft bis heute. Von Hand auf „in Arbeit“ gesetzt, nie übernommen: seit diesem Statuswechsel. Grund: beim Lesen aus dem Verlauf berechnet, wirkt rückwirkend, keine Migration, nichts wird erfunden (freigegebene und ohne Arbeit abgehakte Karten bekommen keinen Balken).
+- Echte Arbeit geht dem Plan vor. Bei laufenden Karten steht der Rest bis zur Fälligkeit als Umriss dahinter. Beginn und Ende aus dem Verlauf sind nicht änderbar, die Fälligkeit schon.
+- Meilensteine bleiben die angelegten (z. B. je Version). Aus Builds oder Versionsnamen werden keine erzeugt: Todolino speichert keine Versionen mit Termin.
+- Heute-Linie bleibt rot statt orange wie im Entwurf. Grund: „Orange nur auf der Sprechtaste“.
+- Die vorhandene Ansicht ist umgebaut (Diagramm und Handy-Liste), keine zweite; dieselben Felder `workStart`/`workEnd` liefert MCP `get_timeline`.
+- Nach der Abnahme (27.12.2026):
+  - Am Handy stehen die Meilensteine als Raute an ihrem Tag auf der Zeitachse, mit Wochenlinien hinter den Balken (wie in der Vorlage).
+  - Gefüllt wird nur laufende Arbeit. Gemeldeter Fortschritt auf einer nie begonnenen Karte bleibt ein Umriss; der Prozentwert steht als Text dabei. Grund: Füllung heißt „daran wurde gearbeitet“.
+  - Ab 11 sichtbaren Zeilen steht die Legende über der Ansicht statt darunter. Grund: sonst ist sie bei vollen Projekten nicht zu sehen.
 
 ## UX-Umbau Schritt 8: Zeitleiste lesen (25.12.2026, Karte 3FA84340)
 
@@ -1633,6 +1653,12 @@ Teilweise ersetzt durch „23.12.2026: Board und Rahmen nach dem Entwurf (Karte 
 - **Bestätigt (Lino 25.12., Kartentext):** Überblick-Reiter, „Agent-Briefing“ und „Kanban/Liste“ sind `ui/segmented`, ebenso die Reiter der Karte und die Abschnitte unter „Aufgaben“; Zähler grau, keine orange Unterlinie. `ui/tabs` ist entfernt. Ersetzt die Einträge vom 22./23.12., nach denen Projektreiter, Kartenreiter und Aufgaben-Abschnitte keine `Segmented` sind: der Baustein kann jetzt Reiter-Rolle (`tabs`), Zähler und eine einzelne An/Aus-Taste (`toggle`).
 - **Jede Zahl nur einmal:** „Offene Fragen“ und „Fällige Reviews“ stehen nur noch im Reiter, nicht in der Zahlenzeile; in der Ansicht „Überblick“ nennt der Projektkopf nicht zusätzlich, was wartet. In den anderen Ansichten bleibt die Zeile im Kopf.
 
+## 26.12.2026: Kein zweiter Schalter „Kanban · Liste“ im Überblick (Karte 7A066404, Frage 68E32642)
+
+- **Entscheidung (Lino 26.12.):** „C: unteren Schalter entfernen“. Der Überblick eines Projekts zeigt immer die Spalten nach Stand der Agenten; „Board · Liste“ im Projektkopf bleibt unverändert. Ersetzt die Erwähnungen von „Kanban/Liste“ in den Einträgen vom 22.12. und 25.12.
+- Mit der unteren Liste entfallen: Sortierung (Dringlichkeit, zuletzt aktualisiert, Fälligkeit, Fortschritt, Titel), die Filter „Spalte“, „Art“ (Aufgaben/Features) und „Nur mit offener Frage“ und die Zahl „{n} Einträge“. Karten gehen nicht verloren: Liste und Spalten lieferten dieselbe Menge.
+- REST und MCP (`view=list`, `sort`, `kind`, `lane`, `hasQuestion`) bleiben unverändert. Eine früher gespeicherte Wahl „Liste“ im Browser wird nicht mehr gelesen.
+
 ## 23.12.2026: Fortschritt der geöffneten Karte steht unter dem Titel (Abnahme f-fbca1082)
 
 Die Fortschrittsstriche standen unten in „Details“ und am Handy hinter „Weitere Felder“. Sie stehen jetzt nur noch unter dem Titel, ohne Scrollen sichtbar (Vorlage v2, Punkte-Stil).
@@ -1863,6 +1889,15 @@ Die Fortschrittsstriche standen unten in „Details“ und am Handy hinter „We
 - Entscheidung: Projektlöschen entfernt Aufträge samt Läufen und die Runner-Bindungen des ganzen Teilbaums. Ist ein Auftrag offen (wartet, übernommen, läuft, wartet auf Antwort), wird nichts gelöscht und die Oberfläche nennt den Weg zum Abbrechen (409 `project_has_open_agent_job`). Dieselbe Regel für „offen“ wie beim Papierkorb ([ADR 0054](adr/0054-papierkorb-fuer-karten.md)); ein abgebrochener, vom Rechner noch nicht bestätigter Lauf sperrt nicht, sonst bliebe ein Projekt an einem ausgeschalteten Rechner für immer hängen.
 - Grund: Die Fremdschlüssel (`onDelete: .restrict`) endeten in „Etwas ist schiefgelaufen“. Wurde eine Karte verschoben, gehört ihr Auftrag auch zum alten Projekt: Diese Vorgeschichte geht mit, die Karte bleibt.
 
+## „Jetzt“ liest Builds und Aktivität einmal für alle Projekte (27.12.2026, Lino-Auftrag L-74e0, f-8c04c3aa)
+
+- `overview/now` liest die letzten 5 Builds und 10 Ereignisse je Projekt mit je einer Abfrage mit Rang je Projekt
+  (`ROW_NUMBER() OVER (PARTITION BY project_id …)`), statt mit drei Abfragen je Projekt. Grund: 100 Abfragen bei
+  25 Projekten. Weil das SQL von Hand geschrieben ist, filtert es Karten im Papierkorb selbst.
+- Ein ISO-8601-Formatter für alle Datumswerte statt eines neuen je Wert (24 bis 41 % der Rechenzeit). `Date.ISO8601FormatStyle`
+  verworfen: schneidet Millisekunden ab statt zu runden (19 840 von 40 007 Testwerten weichen ab).
+- Kein Zwischenspeicher (wie am 24.12. entschieden). Werte: `docs/belege/perf-ranking/README.md`.
+
 ## Rechner-Ansicht statt Pipeline-Übersicht (26.12.2026, Karte 4DB2D02B)
 
 - **Entscheidung (Lino 25.12., L-401f):** Die Seite „Rechner“ ersetzt die Flow-Ansicht ganz; `/pipeline` leitet weiter, die Pipeline je Karte bleibt. Inventar: `docs/MACHINES.md`.
@@ -1878,6 +1913,7 @@ Die Fortschrittsstriche standen unten in „Details“ und am Handy hinter „We
 - **Eine reine Melde-Verbindung bekommt nichts zurück als `{written, removed}`**, Meldungen eines Kontos laufen nacheinander (Obergrenze 20 Rechner).
 - **27.12.: Stationen „Wartet auf Platz“ und „Wartet auf Antwort“** statt „Bereit“ und „Wartet“ (Abnahme). Grund: „warten“ oben und „Wartet 0“ unten widersprachen sich scheinbar; ein Ding, ein Wort.
 - **27.12.: Flussbild bei sehr großer Schrift als Liste ohne Linien.** Grund: zwei Spalten schneiden Namen ab; die Zeilen in jedem Feld sagen dasselbe wie die Linien.
+- 27.12.: Laufende Testläufe und Prüfungen mit Rechnerangabe zählen als laufend; „wartet auf Platz“ gilt nur für die gleichnamige Station. Warten auf Personen erscheint nicht am Rechner.
 
 ## Leere Kacheln der Startseite ohne grauen Kasten (26.12.2026, Karte 20955E30)
 
@@ -1895,3 +1931,11 @@ Die Fortschrittsstriche standen unten in „Details“ und am Handy hinter „We
 - **Entscheidung:** Die Startseite ist die von Lino am 26.12. freigegebene Seite (`docs-site/home.html`, Schriften und Bild unter `docs-site/assets/`). Die Doku-Seiten bleiben und bekommen dasselbe Aussehen (Geist, Grau, Orange, Punkte-Logo). `docs-site/check.mjs` prüft beides vor dem Veröffentlichen in Chromium, Firefox und WebKit.
 - **Offen:** Die Seite nennt AGPLv3 (Lino 23.12./25.12.), das Repository hat noch keine `LICENSE` (Karte FB3851BF). Englische Fassung und frisches Board-Bild folgen.
 
+
+## 26.12.2026: „Für dich“ zeigt die neuesten Fragen, Reviews und Pläne zuerst (Karte 229A5A87, f-48fa4710)
+
+- **Entscheidung (Lino 26.12.):** Fragen, Reviews und wartende Pläne stehen gemeinsam nach Datum, neueste oben, bei „Meine“ und „Alle“. Das Kürzen (Feed: 10, `GET /v1/for-me` und MCP `list_for_me`: `limit`) trifft die ältesten. Grund: Vorher fielen die neuesten weg.
+- **Blockierend ist nur eine Kennzeichnung.** In „Alle“ steht an der Karte jetzt „blockiert die Arbeit“, weil die Stellung oben es nicht mehr zeigt. Ersetzt die Reihenfolge „blockierende Fragen zuerst“.
+- **Blockierte, überfällige und fällige Aufgaben stehen darunter,** in sich unverändert (älteste zuerst). Grund: Der Auftrag ändert nur die Reihenfolge der Entscheidungen.
+- **Nicht in diesem Schritt:** Nachrücken, „Mehr laden“ und die Apple-App (Entscheidungsstapel, Karte 8D7100AF). Wirkt erst nach Linos Deploy.
+- **Eigene wartende Pläne (27.12., f-fba2d0ec):** Die Kürzung auf 10 nimmt „Meine“ keinen Plan weg; der Feed liefert die abgeschnittenen Pläne, die das Konto betreffen, zusätzlich als `cutPlans` (Feed 1.6.0, additiv). Grund: „Meine“ liest Pläne aus dem Feed; „Alle“ bleibt unverändert bei 10. Befund B4 der Abnahme f-48fa4710.

@@ -23,21 +23,50 @@ describe('machine board', () => {
 	const board = machineBoard(pipelineItems(snapshot, null), machines);
 
 	it('counts what runs and what waits', () => {
-		expect([board.running, board.waiting]).toEqual([2, 2]);
+		expect([board.running, board.waiting]).toEqual([3, 1]);
 	});
 	it('places each job on its machine and says unknown where the report names none', () => {
 		const where = Object.fromEntries(board.jobs.map((job) => [job.item.title, [job.machine, job.waiting]]));
-		expect(where).toEqual({ First: ['mac', false], Second: [UNKNOWN_MACHINE, false], Third: [null, true], Fourth: ['github', true] });
+		expect(where).toEqual({ First: ['mac', false], Second: [UNKNOWN_MACHINE, false], Third: [null, true], Fourth: ['github', false] });
 	});
 	it('adds the unknown machine only when something runs there', () => {
 		expect(board.nodes.map((node) => node.key)).toEqual(['mac', 'github', UNKNOWN_MACHINE]);
 		expect(machineBoard([], machines).nodes.map((node) => node.key)).toEqual(['mac', 'github']);
 	});
 	it('lists only projects that run or wait for a machine', () => {
-		expect(board.projects.map((project) => [project.name, project.running, project.waiting])).toEqual([['Alpha', 1, 1], ['Beta', 1, 0], ['Gamma', 0, 1]]);
+		expect(board.projects.map((project) => [project.name, project.running, project.waiting])).toEqual([['Alpha', 1, 1], ['Beta', 1, 0], ['Gamma', 1, 0]]);
 	});
 	it('shows the longest running job first', () => {
 		expect(board.jobs[0].item.title).toBe('First');
+	});
+});
+
+describe('queue entries that name a machine', () => {
+	const at = '2026-12-26T09:00:00Z';
+	const queued = (id: string, type: string, extra: object = {}) => ({ id, type, project: 'Alpha', card: id, machine: 'vm132', ...extra });
+	const board = machineBoard(pipelineItems({
+		updatedAt: '2026-12-26T10:00:00Z', stale: false, header: {}, seats: [],
+		queue: [
+			queued('test run', 'rechenlauf'),
+			queued('review', 'pruefung', { reviewer: 'codex' }),
+			queued('merge', 'pruefung', { station: { id: 'merge', state: 'running', since: at } }),
+			queued('place', 'folge'),
+			queued('stuck place', 'folge', { stuck: { reason: 'No place', since: at } }),
+			queued('person', 'wartet'),
+			queued('unclaimed review', 'pruefung'),
+			queued('failed test', 'pruefung', { station: { id: 'test', state: 'failed', since: at } }),
+			queued('stuck test run', 'rechenlauf', { stuck: { reason: 'Hangs', since: at } })
+		]
+	} as unknown as SeatsSnapshot, null), [machine('vm132')]);
+	const titles = (waiting: boolean) => board.jobs.filter((job) => job.waiting === waiting).map((job) => job.item.title).sort();
+
+	it('counts a running test run, review or merge as running there', () => {
+		expect(titles(false)).toEqual(['merge', 'review', 'test run']);
+	});
+	it('waits for a place only with what really waits for one', () => {
+		expect(titles(true)).toEqual(['place', 'stuck place']);
+		expect([board.running, board.waiting]).toEqual([3, 2]);
+		expect(board.nodes.map((node) => [node.key, node.running, node.waiting])).toEqual([['vm132', 3, 2]]);
 	});
 });
 
