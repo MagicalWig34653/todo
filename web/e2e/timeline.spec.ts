@@ -503,8 +503,11 @@ test('many worked cards: the legend stays in reach above the rows on every size'
 		expect(await noSideScroll(page)).toBe(true);
 		await both(page, `verlauf-viele-${name}`);
 	}
-	// On the phone (the last size) running and planned cards follow the finished ones in order of time.
-	await row(page, 'Text 5 überarbeiten').scrollIntoViewIfNeeded();
-	await expect(row(page, 'Formular 1 umbauen')).toBeInViewport();
-	await both(page, 'verlauf-viele-handy-unten');
+	// On the phone (the last size) running and planned cards follow the finished ones in order of time. That order needs
+	// the backdated history; without it every worked card starts today.
+	if (SQLITE) {
+		await row(page, 'Text 5 überarbeiten').scrollIntoViewIfNeeded();
+		await expect(row(page, 'Formular 1 umbauen')).toBeInViewport();
+		await both(page, 'verlauf-viele-handy-unten');
+	}
 });
