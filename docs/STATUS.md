@@ -19,12 +19,14 @@
 
 - Projektlöschen entfernt Aufträge, Läufe und Runner-Bindungen des Teilbaums (`Agents/AgentHistory.swift`, auch vom Papierkorb genutzt); offener Auftrag: 409 `project_has_open_agent_job` mit Klartext in der PWA.
 - Lokal: `ProjectDeletionAgentHistoryTests` rot (15 Fehler, FK) dann grün, mit `TrashTests`, `PlanningTests`, `AgentBindingRevokeTests` 16/16; vitest 2758/2758; E2E `project-delete-runner` 2/2.
+- Nachbesserung nach Abnahme (27.12.): Ein unter „Für dich“ bestätigter Löschantrag nennt bei offenem Auftrag jetzt Grund und Weg (vorher „Der Grund ist nicht bekannt“); Test `projectDeleteConfirm` rot dann grün, E2E 3/3 mit Tablet-Bildern.
 
 ## 26.12.2026: Leere Kacheln der Startseite ohne grauen Kasten (Karte `20955E30`, f-a6225a2f; Branch `brain/start-empty-tiles-20955e30-1226`; nur PWA, kein Deploy, kein TestFlight)
 
 - Linos Wahl „Ohne Kasten“ (26.12.): „Für dich“ und „Ablauf“ zeigen leer nur den Satz; Hinweis in „Auslastung“ kürzer („Rechner unter Agenten koppeln.“).
 - Code: `EmptyState` hat `plain`; Tests: `web/tests/start-empty-tiles.test.ts`, `web/e2e/dashboard.spec.ts` (Handy: Kachel unter 110 px).
 - Kein TestFlight-Build: nur Web. Die Apple-App (`origin/main` `ad926fb`) hat keine Startseite mit diesen Kacheln.
+- Nachweis mit Inhalt (27.12., PR #421, nur Testcode): am Handy leer 88 px, mit Inhalt „Für dich“ 232 px und „Ablauf“ 540 px; Browser-Lauf 52053156550 grün, 11 Tests. Offen als Beobachtung: Der Lade-Platzhalter ist 144 px hoch, auf einem leeren Konto wird die Kachel nach dem Laden also 56 px niedriger.
 
 ## 26.12.2026: Rechner-Ansicht (Karte `4DB2D02B`, f-2c7639a8; Branch `brain/rechner-ansicht-4db2d02b-1226`; kein Deploy, kein TestFlight)
 

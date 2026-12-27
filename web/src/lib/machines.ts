@@ -19,22 +19,24 @@ export function projectKey(item: PipelineItem): string {
 	return item.seat?.projectID ?? item.queue?.projectID ?? item.project;
 }
 
-/**
- * Who runs or waits where: seats are running, `folge` entries wait for a place, any other entry that names a machine waits there.
- * Entries waiting on a person or a review are not "on a machine"; they stay in the stations below the picture.
- */
 const age = (job: MachineJob) => (job.since ? Date.parse(job.since) : Infinity);
 
 /** "Running longest": the four oldest of all work, running or waiting for a place (approved design). */
 export const longestJobs = (jobs: MachineJob[]) => [...jobs].sort((a, b) => age(a) - age(b) || 0).slice(0, 4);
 
+/**
+ * Who runs or waits where. Running: seats, and test runs, reviews or merges under way on a named machine.
+ * Waiting: only what the station "waits for a place" holds. Everything else (waiting on a person, a review or a fix) is
+ * not on a machine, even if the report names one; it stays in the stations below the picture.
+ */
 export function machineBoard(items: PipelineItem[], machines: Machine[]) {
 	const jobs: MachineJob[] = [];
 	for (const item of items) {
-		const running = item.stage === 'work';
-		const machine = (running ? item.seat?.machine : item.queue?.machine) ?? null;
-		if (!running && item.stage !== 'ready' && !machine) continue;
-		jobs.push({ item, project: projectKey(item), machine: running ? (machine ?? UNKNOWN_MACHINE) : machine, waiting: !running, since: item.at ?? null });
+		const machine = item.seat?.machine ?? item.queue?.machine ?? null;
+		const waiting = item.stage === 'ready';
+		const running = item.stage === 'work' || (!waiting && item.status === 'working' && machine !== null);
+		if (!running && !waiting) continue;
+		jobs.push({ item, project: projectKey(item), machine: running ? (machine ?? UNKNOWN_MACHINE) : machine, waiting, since: item.at ?? null });
 	}
 	// Running before waiting, the longest first; entries without a start go last.
 	jobs.sort((a, b) => Number(a.waiting) - Number(b.waiting) || age(a) - age(b) || 0);
