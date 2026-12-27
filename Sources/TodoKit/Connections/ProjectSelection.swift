@@ -359,12 +359,11 @@ struct ProjectSelectionResolver {
             .sorted { $0.uuidString < $1.uuidString }
     }
 
-    /// Whether the rule could bring back a project it does not reach at the moment: below a tick, or, once the person can read it
-    /// again, through a chosen group or "all except".
-    mutating func wouldReturn(_ id: UUID, rule: SelectionRule?) async throws -> Bool {
+    /// Whether the rule could bring back a project it does not reach at the moment: below a tick, through a chosen
+    /// group, or through "all except" once the person's rights change again.
+    func wouldReturn(_ id: UUID, rule: SelectionRule?) async throws -> Bool {
         guard let rule else { return false }
         if try await !below(Set(rule.subtreeProjectIDs), among: [id]).isEmpty { return true }
-        guard try await !readable(id) else { return false }
         if try await members(of: rule.groupIDs).contains(id) { return true }
         guard rule.mode == SelectionRule.allExcept else { return false }
         return try await Project.find(id, on: db) != nil
