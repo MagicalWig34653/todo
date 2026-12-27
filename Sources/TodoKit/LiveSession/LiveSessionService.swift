@@ -84,10 +84,15 @@ struct LiveSessionService: Sendable {
     var actor: WorkflowActor? = nil
     var limits = LiveSessionLimits()
 
-    static func iso(_ date: Date) -> String {
-        let f = ISO8601DateFormatter(); f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        return f.string(from: date)
-    }
+    static func iso(_ date: Date) -> String { isoFormatter.string(from: date) }
+
+    /// Built once: a new formatter per value cost about 40 % of the processor time of `overview/now`. Never changed after
+    /// this, and formatting with a configured formatter is thread safe.
+    private nonisolated(unsafe) static let isoFormatter: ISO8601DateFormatter = {
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        return formatter
+    }()
 
     // MARK: Rights
 

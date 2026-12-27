@@ -1,11 +1,13 @@
 <script lang="ts">
 	import { tick, untrack } from 'svelte';
 	import { t } from '#lib/i18n/index.js';
-	import { barOf, chartStart, DAY_PX, dayDiff, extraMilestones, isLate, progressOf, shortDay, ticks, type Bar, type Group, type Grouping, type TimelineMilestone, type TimelineRow, type Zoom } from '#lib/timeline.js';
-	import { rowText, shortConflictText } from './text.js';
+	import { barOf, chartStart, DAY_PX, dayDiff, extraMilestones, isLate, progressOf, restOf, shortDay, stateOf, ticks, type Bar, type Group, type Grouping, type TimelineMilestone, type TimelineRow, type Zoom } from '#lib/timeline.js';
+	import { rowText, shortConflictText, statusText } from './text.js';
+	import { barTone, shareTone } from './bars.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
+	import Check from '@lucide/svelte/icons/check';
 	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
 
 	/** Desktop, tablet and landscape phone: names on the left, bars, milestones and dependency arrows on a day axis. */
@@ -45,11 +47,11 @@
 	const px = $derived(DAY_PX[zoom]);
 	const width = $derived(days * px);
 	const marks = $derived(ticks(zoom, from, days));
-	type Line = { key: string; group: Group } | { key: string; row: TimelineRow; bar: Bar | null };
+	type Line = { key: string; group: Group } | { key: string; row: TimelineRow; bar: Bar | null; rest: Bar | null };
 	const lines = $derived<Line[]>(
 		groups.flatMap((group) => [
 			{ key: group.id, group },
-			...(collapsed[group.id] ? [] : group.rows.map((row) => ({ key: `${group.id}:${row.taskID}`, row, bar: barOf(row, from, days) })))
+			...(collapsed[group.id] ? [] : group.rows.map((row) => ({ key: `${group.id}:${row.taskID}`, row, bar: barOf(row, from, days, today), rest: restOf(row, from, days, today) })))
 		])
 	);
 	const todayX = $derived(dayDiff(from, today) * px);
@@ -121,10 +123,11 @@
 						data-testid="timeline-row"
 						onclick={() => onselect(line.row.taskID)}
 					>
-						{#if note || extra.length}
+							{@const status = isLate(line.row) ? '' : statusText(line.row, today)}
 							<span class="min-w-0 flex-1 leading-[1.125rem]">
 								<span class="block truncate">{line.row.title}</span>
-								<span class="flex items-center gap-1 text-xs">
+								<span class="flex items-center gap-1.5 text-xs">
+									{#if status}<span class="text-muted-foreground shrink-0">{status}</span>{/if}
 									{#if note}
 										<span class={['flex shrink-0 items-center gap-1', isLate(line.row) ? 'text-destructive font-semibold' : 'text-muted-foreground']}>
 											{#if isLate(line.row)}<TriangleAlert class="size-3" aria-hidden="true" />{/if}{note}
@@ -133,9 +136,6 @@
 									{#if extra.length}<span class="text-muted-foreground min-w-0 truncate">◆ {extra.join(', ')}</span>{/if}
 								</span>
 							</span>
-						{:else}
-							<span class="line-clamp-2 leading-5 [overflow-wrap:anywhere]">{line.row.title}</span>
-						{/if}
 					</Button>
 				</div>
 			{/if}
@@ -185,37 +185,47 @@
 									data-testid="timeline-milestone"
 								></i>
 							{/each}
-						{:else if line.bar}
-							{@const bar = line.bar}
-							{@const late = isLate(line.row)}
-							{@const progress = progressOf(line.row)}
-							<!-- The name in the left column is the control for keyboard and screen reader; the bar is the same target for the pointer. -->
-							<Button
-								variant="ghost"
-								class={[
-									'absolute top-1/2 h-5 -translate-y-1/2 justify-start overflow-hidden rounded-md p-0',
-									bar.kind === 'point' ? 'bg-primary hover:bg-primary size-4 rounded-[0.5rem]' : late ? 'border-destructive bg-destructive/10 border-2 border-dashed' : 'bg-primary/55 hover:bg-primary/65',
-									bar.kind === 'open' && 'rounded-r-none border-r-0 [mask-image:linear-gradient(to_right,black_40%,transparent)]',
-									bar.kind === 'point' && late && 'bg-destructive hover:bg-destructive'
-								]}
-								style="left: {left(bar)}px; width: {w(bar)}px"
-								tabindex={-1}
-								aria-hidden="true"
-								data-testid="timeline-bar"
-								data-kind={bar.kind}
-								data-task={line.row.taskID}
-								data-late={late || undefined}
-								onclick={() => onselect(line.row.taskID)}
-							>
-								{#if progress !== null && bar.kind !== 'point'}
-									<span class={['absolute inset-y-0 left-0', late ? 'bg-destructive' : 'bg-primary']} style:width="{progress}%" data-testid="timeline-progress"></span>
-								{/if}
-							</Button>
-							{#if progress !== null && progress > 0}
-								<!-- Behind the vertical leg of a leaving arrow, on its own ground so no line runs through the number. -->
-								<span class="bg-background text-muted-foreground pointer-events-none absolute top-1/2 -translate-y-1/2 rounded-tag px-1 text-xs whitespace-nowrap" style:left="{left(bar) + w(bar) + 14}px" aria-hidden="true">
-									{t('timeline.percent', { percent: progress })}
-								</span>
+						{:else}
+							{#if line.rest}
+								<i
+									class={['border-muted-foreground absolute top-1/2 h-5 -translate-y-1/2 border-[1.5px]', !line.rest.cutStart && 'rounded-r-md border-l-0']}
+									style:left="{line.rest.offset * px}px"
+									style:width="{Math.max(4, line.rest.length * px - 1)}px"
+									data-testid="timeline-rest"
+									aria-hidden="true"
+								></i>
+							{/if}
+							{#if line.bar}
+								{@const bar = line.bar}
+								{@const late = isLate(line.row)}
+								{@const state = stateOf(line.row)}
+								{@const share = state === 'done' || bar.kind === 'point' ? null : progressOf(line.row)}
+								<!-- The name in the left column is the control for keyboard and screen reader; the bar is the same target for the pointer. -->
+								<Button
+									variant="ghost"
+									class={[
+										'absolute top-1/2 h-5 -translate-y-1/2 justify-start overflow-hidden rounded-md p-0',
+										barTone(state, late, share),
+										bar.kind === 'point' && 'size-4 rounded-[0.5rem]',
+										bar.kind === 'open' && 'rounded-r-none border-r-0 [mask-image:linear-gradient(to_right,black_40%,transparent)]'
+									]}
+									style="left: {left(bar)}px; width: {w(bar)}px"
+									tabindex={-1}
+									aria-hidden="true"
+									data-testid="timeline-bar"
+									data-kind={bar.kind}
+									data-state={state}
+									data-task={line.row.taskID}
+									data-late={late || undefined}
+									onclick={() => onselect(line.row.taskID)}
+								>
+									{#if share !== null}
+										<span class={['absolute inset-y-0 left-0', shareTone(late)]} style:width="{share}%" data-testid="timeline-progress"></span>
+									{/if}
+									{#if state === 'done' && bar.kind !== 'point' && w(bar) >= 18}
+										<Check class="text-background absolute top-1/2 right-0.5 size-3.5 -translate-y-1/2" aria-hidden="true" />
+									{/if}
+								</Button>
 							{/if}
 						{/if}
 					</div>
@@ -224,4 +234,3 @@
 		</div>
 	</div>
 </div>
-<p class="text-muted-foreground mt-2 text-xs">{t('timeline.legend')}</p>

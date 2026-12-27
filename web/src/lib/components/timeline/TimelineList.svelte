@@ -1,11 +1,13 @@
 <script lang="ts">
 	import { t } from '#lib/i18n/index.js';
-	import { barOf, dayDiff, extraMilestones, isLate, progressOf, shortDay, addDays, type Group, type Grouping, type TimelineMilestone, type Zoom } from '#lib/timeline.js';
-	import { conflictText, rowText } from './text.js';
+	import { barOf, dayDiff, extraMilestones, isLate, progressOf, restOf, shortDay, stateOf, addDays, type Group, type Grouping, type TimelineMilestone, type Zoom } from '#lib/timeline.js';
+	import { conflictText, rowText, statusText } from './text.js';
+	import { barTone, shareTone } from './bars.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
+	import Check from '@lucide/svelte/icons/check';
 	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
 
 	/** Phone, upright: a grouped list, every card with a small bar on one shared axis. Swiping moves by a week; no dragging. */
@@ -88,16 +90,19 @@
 				{/if}
 				<ul>
 					{#each group.rows as row (row.taskID)}
-						{@const bar = barOf(row, from, days)}
+						{@const bar = barOf(row, from, days, today)}
+							{@const rest = restOf(row, from, days, today)}
+							{@const state = stateOf(row)}
+							{@const status = statusText(row, today)}
+							{@const share = state === 'done' || bar?.kind === 'point' ? null : progressOf(row)}
 						{@const late = isLate(row)}
-						{@const progress = progressOf(row)}
 						{@const note = conflictText(row)}
 						{@const extra = extraMilestones(by, row, milestones)}
 						<li>
 							<Button variant="ghost" class="h-auto min-h-11 w-full flex-col items-stretch gap-1 px-3 py-2 text-left font-normal whitespace-normal" aria-label={[rowText(row), ...extra].join(', ')} data-testid="timeline-row" onclick={() => onselect(row.taskID)}>
 								<span class="flex items-start justify-between gap-3">
 									<span class="min-w-0 font-semibold [overflow-wrap:anywhere]">{row.title}</span>
-									{#if progress !== null && progress > 0}<span class="text-muted-foreground shrink-0 text-xs">{t('timeline.percent', { percent: progress })}</span>{/if}
+									{#if status && !late}<span class="text-muted-foreground shrink-0 text-xs">{status}</span>{/if}
 								</span>
 								{#if note}
 									<span class={['flex items-center gap-1 text-xs', late ? 'text-destructive font-semibold' : 'text-muted-foreground']}>
@@ -107,25 +112,37 @@
 								{#if extra.length && by === 'milestone'}
 									<span class="flex flex-wrap gap-1">{#each extra as title (title)}<Badge variant="outline" class="whitespace-normal">◆ {title}</Badge>{/each}</span>
 								{/if}
-								<span class="bg-muted relative block h-3 w-full rounded-md">
-									{#if bar}
-										<span
-											class={[
-												'absolute inset-y-0 min-w-2 overflow-hidden rounded-md',
-												late ? 'border-destructive bg-destructive/15 border border-dashed' : 'bg-primary/55',
-												bar.kind === 'point' && (late ? 'bg-destructive size-3 rounded-full' : 'bg-primary size-3 rounded-full'),
-												bar.kind === 'open' && '[mask-image:linear-gradient(to_right,black_40%,transparent)]'
-											]}
-											style:left={pct(bar.offset)}
-											style:width={bar.kind === 'point' ? undefined : pct(bar.length)}
-											data-testid="timeline-bar"
-											data-kind={bar.kind}
-											data-late={late || undefined}
-										>
-											{#if progress !== null && bar.kind !== 'point'}<span class={['absolute inset-y-0 left-0', late ? 'bg-destructive' : 'bg-primary']} style:width="{progress}%"></span>{/if}
-										</span>
-									{/if}
-									{#if todayOffset >= 0 && todayOffset < days}<span class="bg-foreground absolute -inset-y-1 w-0.5" style:left={pct(todayOffset + 0.5)} data-testid="timeline-today-line"></span>{/if}
+									<span class="relative block h-4 w-full">
+										{#if rest}
+											<span
+												class={['border-muted-foreground absolute inset-y-0 border-[1.5px]', !rest.cutStart && 'rounded-r-md border-l-0']}
+												style:left={pct(rest.offset)}
+												style:width={pct(rest.length)}
+												data-testid="timeline-rest"
+											></span>
+										{/if}
+										{#if bar}
+											<span
+												class={[
+													'absolute inset-y-0 min-w-2 overflow-hidden rounded-md',
+													barTone(state, late, share),
+													bar.kind === 'point' && 'size-4 rounded-full',
+													bar.kind === 'open' && '[mask-image:linear-gradient(to_right,black_40%,transparent)]'
+												]}
+												style:left={pct(bar.offset)}
+												style:width={bar.kind === 'point' ? undefined : pct(bar.length)}
+												data-testid="timeline-bar"
+												data-kind={bar.kind}
+												data-state={state}
+												data-late={late || undefined}
+											>
+												{#if share !== null}<span class={['absolute inset-y-0 left-0', shareTone(late)]} style:width="{share}%"></span>{/if}
+												{#if state === 'done' && bar.kind !== 'point' && bar.length / days >= 0.06}
+													<Check class="text-background absolute top-1/2 right-0.5 size-3.5 -translate-y-1/2" aria-hidden="true" />
+												{/if}
+											</span>
+										{/if}
+									{#if todayOffset >= 0 && todayOffset < days}<span class="bg-destructive absolute -inset-y-1 w-0.5" style:left={pct(todayOffset + 0.5)} data-testid="timeline-today-line"></span>{/if}
 								</span>
 								<span class="sr-only">{names[row.projectID] ?? ''}</span>
 							</Button>

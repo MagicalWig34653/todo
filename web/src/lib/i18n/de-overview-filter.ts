@@ -23,7 +23,6 @@ export const deOverviewFilter = {
 	'of.empty': 'Keine Karte passt',
 	'of.emptyHint': 'Keine der geladenen Karten erfüllt alle gewählten Filter zugleich. Lockere einen Filter oder setze alle zurück.',
 	'of.incompleteLanes': 'Pro Spalte lädt der Überblick höchstens {max} Karten. Gefiltert wird nur unter den geladenen.',
-	'of.incompleteList': 'Es gibt {total} Karten, geladen sind {shown}. Gefiltert wird nur unter den geladenen.',
 	'of.details.loading': 'Daten für {what} werden geladen …',
 	'of.details.failed': 'Daten für {what} konnten nicht geladen werden.',
 	'of.details.who': 'die Zuständigkeit',

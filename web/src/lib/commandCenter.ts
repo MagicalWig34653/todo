@@ -1,20 +1,10 @@
 import type { CommandCard, CommandCenter, CommandLane, CommandSummary, LaneKey, Progress, UpdateItem } from './api.js';
-import { readJSON, writeJSON } from './localPrefs.js';
 import { waitingOf } from './waitingDeploys.js';
 
 /** Fixed lane order of ADR 0014; the server always returns the lanes in this order. */
 export const LANE_ORDER: LaneKey[] = ['running', 'question', 'review', 'ready', 'blocked', 'done'];
 
-export type OverviewView = 'kanban' | 'list';
 export type OverviewSection = 'board' | 'decide' | 'updates';
-
-export const VIEW_KEY = 'todo.commandCenterView';
-export function loadView(): OverviewView {
-	return readJSON<string>(VIEW_KEY, 'kanban') === 'list' ? 'list' : 'kanban';
-}
-export function saveView(v: OverviewView): void {
-	writeJSON(VIEW_KEY, v);
-}
 
 /** Display percent, clamped to 0..100 and rounded; unknown input counts as 0. */
 export function percentOf(p: Pick<Progress, 'percent'> | null | undefined): number {
