@@ -50,7 +50,17 @@ export interface CreatedEntry {
 	/** Ids of the entries that were there before. */
 	known: string[];
 	/** Reads the entries from the server. */
-	list: () => Promise<{ id: string; title: string; createdAt?: string | null }[]>;
+	list: () => Promise<Listed[]>;
+	/** The entry was found after a lost answer: does what would have followed. Throws `Incomplete` when that fails. */
+	finish?: (entry: Listed) => Promise<unknown>;
+}
+type Listed = { id: string; projectID?: string; title: string; createdAt?: string | null };
+
+/** The entry is made, a step after it failed: the text is kept, and sending it again completes the same entry. */
+export class Incomplete extends Error {
+	constructor() {
+		super('incomplete');
+	}
 }
 
 /** No answer: the server may or may not have done it. */
@@ -139,7 +149,8 @@ class Instant {
 				drop();
 				const unsure = e instanceof Unsure || (!change.created && isUnanswered(e));
 				const cause = e instanceof Unsure ? e.cause : e;
-				if (change.text) this.keep(change.text.key, change.text.value, describeError(cause), unsure);
+				const reason = e instanceof Incomplete ? t('instant.incompleteReason') : describeError(cause);
+				if (change.text) this.keep(change.text.key, change.text.value, reason, unsure);
 				if (!change.onrefused || (cause instanceof ApiError && cause.isUnauthorized) || change.onrefused(cause) === false) this.#report(change.what, cause, unsure);
 			}
 		}
@@ -161,7 +172,7 @@ class Instant {
 		const before = this.#tried.get(key);
 		const tried = before ?? { known: created.known, since: Date.now() };
 		const there = async () =>
-			(await created.list()).some(
+			(await created.list()).find(
 				(x) => !tried.known.includes(x.id) && x.title === created.title && (!x.createdAt || Date.parse(x.createdAt) >= tried.since - CLOCK_MS)
 			);
 		const remember = (next: Tried | null) => {
@@ -177,23 +188,32 @@ class Instant {
 				throw new Unsure(e);
 			}
 		};
-		if (before && (await ask())) {
+		const done = async (entry: Listed) => {
+			try {
+				await created.finish?.(entry);
+			} catch (e) {
+				remember(tried);
+				throw e;
+			}
 			remember(null);
 			return undefined;
-		}
+		};
+		const earlier = before && (await ask());
+		if (earlier) return done(earlier);
 		try {
 			const answer = await send();
 			remember(null);
 			return answer;
 		} catch (e) {
 			if (!isUnanswered(e)) {
-				remember(null);
+				// `Incomplete`: the entry is there, the next try must find it.
+				remember(e instanceof Incomplete ? tried : null);
 				throw e;
 			}
 			const found = await ask();
 			// Not there now, but it may still arrive: the next try looks again.
-			remember(found ? null : tried);
-			if (found) return undefined;
+			if (found) return done(found);
+			remember(tried);
 			throw e;
 		}
 	}
@@ -324,6 +344,11 @@ class Instant {
 			return;
 		}
 		const short = previewText(what);
+		if (e instanceof Incomplete) {
+			notice.text = t('instant.incomplete', { what: short });
+			notice.conflict = false;
+			return;
+		}
 		const name = short.length > 60 ? `${short.slice(0, 59)}…` : short;
 		this.#refused = [...this.#fresh().filter((r) => r.what !== name), { what: name, at: Date.now(), unsure }];
 		const names = this.#refused.map((r) => `„${r.what}“`).join(', ');
