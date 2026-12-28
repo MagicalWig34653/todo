@@ -132,8 +132,8 @@
 					/>
 				</div>
 				{#if preview}
-					<!-- The same box as the field (corners, border, inset), so that only the text changes. -->
-					<div class="surface-well min-h-40 rounded-xl border border-transparent px-3 py-2 leading-relaxed" data-testid="draft-preview-field">
+					<!-- The same box as the field (corners; inset = its 1px transparent border plus padding), so that only the text changes. -->
+					<div class="surface-well min-h-40 rounded-xl px-[13px] py-[9px] leading-relaxed" data-testid="draft-preview-field">
 						{#if draft.description.trim()}<Markdown text={draft.description} />{:else}<p class="text-muted-foreground">{t('draft.previewEmpty')}</p>{/if}
 					</div>
 				{:else}
