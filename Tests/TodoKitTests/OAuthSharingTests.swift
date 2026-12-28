@@ -22,7 +22,8 @@ final class OAuthSharingTests: XCTestCase {
             let url = "/oauth/authorize?response_type=code&client_id=\(f.clientID)&redirect_uri=\(f.redirect)&code_challenge=\(challenge)&code_challenge_method=S256"
             let r = try await f.test.json(.GET, url, token: f.session)
             XCTAssertEqual(r.status, .ok)
-            XCTAssertEqual((r.body?["scopes"] as? [String])?.sorted(), OAuthController.scopes.sorted())
+            XCTAssertEqual((r.body?["scopes"] as? [String])?.sorted(), OAuthController.scopes.filter { !$0.hasPrefix("admin:") }.sorted(),
+                           "server administration is only offered to administrators")
             let noSession = try await f.test.json(.GET, url)
             XCTAssertEqual(noSession.status, .unauthorized)
             let unknownScope = try await f.authorization(scope: "tasks:read admin")
@@ -60,9 +61,9 @@ final class OAuthSharingTests: XCTestCase {
             XCTAssertEqual((denied.body?["result"] as? [String: Any])?["isError"] as? Bool, true)
             let deniedUpdate = try await f.rpc("tools/call", ["name": "update_task", "arguments": ["id": try ownerTask.requireID().uuidString, "version": 1, "title": "No"]], access: access)
             XCTAssertEqual((deniedUpdate.body?["result"] as? [String: Any])?["isError"] as? Bool, true)
-            // Not consented: the user's own project stays invisible to this grant.
+            // Not consented: the user's own project is not released to this grant.
             let own = try await f.rpc("tools/call", ["name": "list_tasks", "arguments": ["projectID": try f.project.requireID().uuidString]], access: access)
-            XCTAssertEqual(try text(own.body), "not_found")
+            XCTAssertEqual(try text(own.body), notReleased)
             // Live rights: upgrading the user's sharing role takes effect without a new token.
             grant.role = .edit; try await grant.save(on: f.test.app.db)
             let ok = try await f.rpc("tools/call", ["name": "create_task", "arguments": ["projectID": sid, "title": "Now allowed"]], access: access)
@@ -83,18 +84,18 @@ final class OAuthSharingTests: XCTestCase {
             let allowed = try f.project.requireID().uuidString, other = try f.other.requireID().uuidString
             let call = { (pid: String) in try await f.rpc("tools/call", ["name": "list_tasks", "arguments": ["projectID": pid]], access: tokens.access) }
             let before = try await call(other)
-            XCTAssertEqual(try text(before.body), "not_found")
+            XCTAssertEqual(try text(before.body), notReleased)
             // Authorise a further project afterwards; the same token reaches it at once.
             let added = try await f.test.json(.PUT, "/oauth/grants/\(id)/projects", ["project_ids": [allowed, other]], token: f.session)
             XCTAssertEqual(added.status, .ok)
             XCTAssertEqual(Set(added.body?["project_ids"] as? [String] ?? []), [allowed, other])
             let after = try await call(other)
-            XCTAssertNotEqual(try text(after.body), "not_found")
+            XCTAssertNotEqual(try text(after.body), notReleased)
             // Deauthorise the first one again.
             let removed = try await f.test.json(.PUT, "/oauth/grants/\(id)/projects", ["project_ids": [other]], token: f.session)
             XCTAssertEqual(removed.status, .ok)
             let dropped = try await call(allowed)
-            XCTAssertEqual(try text(dropped.body), "not_found")
+            XCTAssertEqual(try text(dropped.body), notReleased)
             // Boundaries: empty list without projects:write, foreign project, unknown grant.
             let empty = try await f.test.json(.PUT, "/oauth/grants/\(id)/projects", ["project_ids": [String]()], token: f.session)
             XCTAssertEqual(empty.status, .badRequest)

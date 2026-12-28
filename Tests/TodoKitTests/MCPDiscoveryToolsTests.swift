@@ -38,7 +38,7 @@ extension MCPDiscoveryToolsTests {
             XCTAssertEqual(items?.count, 1)
             XCTAssertEqual(items?.first?["id"] as? String, allowed.id?.uuidString)
             for args: [String: Any] in [["query": "Needle", "projectID": try f.other.requireID().uuidString], ["query": "Needle", "projectID": UUID().uuidString]] {
-                let r = try await call(f, "search_tasks", args, access); XCTAssertEqual(r.text, "not_found")
+                let r = try await call(f, "search_tasks", args, access); XCTAssertEqual(r.text, args["projectID"] as? String == f.other.id?.uuidString ? notReleased : "not_found")
             }
             for args: [String: Any] in [["query": 5], ["query": "x", "limit": 1.5], ["query": "x", "limit": 101], ["query": "x", "limit": 1e40], ["query": "x", "status": "wrong"], ["query": String(repeating: "x", count: 501)]] {
                 let r = try await call(f, "search_tasks", args, access); XCTAssertTrue(r.error, r.text)
@@ -67,7 +67,7 @@ extension MCPDiscoveryToolsTests {
             let links = try await DiscoveryTaskLabel.query(on: db).filter(\.$taskID == t.requireID()).all()
             XCTAssertEqual(links.map(\.labelID), [try foreign.requireID()])
             let excluded = TodoTask(ownerID: try f.user.requireID(), projectID: try f.other.requireID(), title: "Excluded", details: ""); try await excluded.save(on: db)
-            let denied = try await call(f, "set_task_labels", ["taskID": try excluded.requireID().uuidString, "labelIDs": [id]], access); XCTAssertEqual(denied.text, "not_found")
+            let denied = try await call(f, "set_task_labels", ["taskID": try excluded.requireID().uuidString, "labelIDs": [id]], access); XCTAssertEqual(denied.text, notReleased)
             for name in ["update_label", "delete_label"] {
                 let denied = try await call(f, name, ["labelID": try foreign.requireID().uuidString, "version": 1], access); XCTAssertEqual(denied.text, "not_found")
             }

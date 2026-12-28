@@ -54,7 +54,7 @@ final class MCPSharingToolsTests: XCTestCase {
             let other = try await self.call(f, "get_project_visibility", ["projectID": pid, "userID": try friend.requireID().uuidString], access)
             XCTAssertEqual((other.json as? [String: Any])?["role"] as? String, "edit")
             let out = try await self.call(f, "list_project_grants", ["projectID": try f.other.requireID().uuidString], access)
-            XCTAssertEqual(out.text, "not_found")
+            XCTAssertEqual(out.text, notReleased)
             let out2 = try await self.call(f, "get_project_visibility", ["projectID": UUID().uuidString], access)
             XCTAssertEqual(out2.text, "not_found")
         }
@@ -108,7 +108,7 @@ final class MCPSharingToolsTests: XCTestCase {
         try await fixture { f, access in
             let hidden = try f.other.requireID().uuidString
             let texts = try await self.texts(f, "list_project_grants", ["projectID": hidden], access)
-            XCTAssertEqual(texts, ["not_found", "Dieses Projekt ist für diese Verbindung nicht freigegeben. Ändern kann das die Person, die sie verbunden hat: in Todolino unter „Für dich“ oder „Einstellungen“."])
+            XCTAssertEqual(texts, [notReleased, "Dieses Projekt ist für diese Verbindung nicht freigegeben. Ändern kann das die Person, die sie verbunden hat: in Todolino unter „Für dich“ oder „Einstellungen“."])
             let unknown = try await self.texts(f, "list_project_grants", ["projectID": UUID().uuidString], access)
             XCTAssertEqual(unknown, ["not_found"])
         }

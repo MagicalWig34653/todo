@@ -134,7 +134,7 @@ final class MCPRunToolsTests: XCTestCase {
             XCTAssertEqual(v4, "not_found")
             let own = try await task(f, f.other)  // owned, but not in the grant
             let v5 = try await call(f, "list_progress_notes", ["taskID": own.requireID().uuidString], t).text
-            XCTAssertEqual(v5, "not_found")
+            XCTAssertEqual(v5, notReleased)
         }
     }
 
@@ -173,7 +173,7 @@ final class MCPRunToolsTests: XCTestCase {
             let one = try await call(f, "list_agent_jobs", ["limit": 1], t)
             XCTAssertEqual((obj(one)["items"] as? [Any])?.count, 1)
             let v6 = try await call(f, "list_agent_jobs", ["projectID": f.other.requireID().uuidString], t).text
-            XCTAssertEqual(v6, "not_found")
+            XCTAssertEqual(v6, notReleased)
             for bad in [["status": "x"], ["limit": 0], ["limit": 101], ["limit": 1e12],["projectID": 5]] as [[String: Any]] {
                 let v7 = try await call(f, "list_agent_jobs", bad, t).isError
                 XCTAssertTrue(v7, "\(bad)")
@@ -238,7 +238,7 @@ final class MCPRunToolsTests: XCTestCase {
             }
             let outside = try await self.task(f, f.other)  // project not in the grant
             let v15 = try await call(f, "start_agent_job", ["taskID": outside.requireID().uuidString], t).text
-            XCTAssertEqual(v15, "not_found")
+            XCTAssertEqual(v15, notReleased)
             let (_, p) = try await foreign(f)  // in the grant, but another person owns it
             let ft = TodoTask(ownerID: try p.ownerID, projectID: try p.requireID(), title: "x"); try await ft.save(on: f.test.app.db)
             let v16 = try await call(f, "start_agent_job", ["taskID": ft.requireID().uuidString], t).text

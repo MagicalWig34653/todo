@@ -58,6 +58,7 @@ struct AccountDeletion: Sendable {
                     }
                 }
             }
+            let reachBefore = try await SubtreeReach.snapshot(on: db)
             var keptSuccessors: [UUID: UUID] = [:]
             var candidates = try await Project.query(on: db).filter(\.$ownerID == userID).all()
             if !overlayOwned.isEmpty { candidates += try await Project.query(on: db).filter(\.$id ~~ overlayOwned).all() }
@@ -155,6 +156,8 @@ struct AccountDeletion: Sendable {
             try await AssistantAPIAccess.query(on: db).filter(\.$userID == userID).delete()
             try await AssistantPreference.query(on: db).filter(\.$userID == userID).delete()
             try await user.delete(on: db)
+            // Last: projects of an ended team have fallen back to their creators by now.
+            try await SubtreeReach.excludeGained(since: reachBefore, on: db)
             try await SyncRecorder.recordVisibilityChanges(from: snapshot, on: db)
             // Frozen audiences naming the departed account (their own deletions) are useless now.
             try await SyncTombstoneAudience.query(on: db).filter(\.$userID == userID).delete()

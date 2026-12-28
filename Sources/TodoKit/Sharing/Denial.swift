@@ -16,6 +16,7 @@ struct Denial: AbortError {
         "cannot_decide_own_review": "Wer ein Review angefragt hat, entscheidet es nicht selbst. Das macht eine andere Person mit Bearbeiten im Projekt.",
         "cannot_review_own_decision": "Wer eine Entscheidung getroffen hat, prüft sie nicht selbst. Das macht eine andere Person mit Bearbeiten im Projekt.",
         "decision_comment_immutable": "Dieser Kommentar hält eine Entscheidung fest. Niemand kann ihn ändern oder löschen.",
+        "move_widens_access": "Durch das Verschieben bekäme eine verbundene App Zugriff auf weitere Projekte. Verschieben kannst du es selbst in Todolino.",
         "not_agent_comment": "Geändert werden kann hier nur ein Kommentar eines Agenten. Diesen ändert die Person, die ihn geschrieben hat.",
         "not_asker_or_assignee": "Zurückziehen kann die Rückfrage nur, wer sie gestellt hat oder an wen sie gerichtet ist.",
         "not_comment_author": "Ändern oder löschen kann diesen Kommentar nur, wer ihn geschrieben hat.",

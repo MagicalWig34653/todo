@@ -47,6 +47,8 @@ export interface BrainAuditItem {
 	projectName?: string | null;
 	/** Card 5DE65616: rights that came with `connection.renewed`/`connection.created`. */
 	addedScopes?: string[];
+	/** Card BBD9F607: the sub-projects of the project, later ones too, belong to the change. */
+	withSubprojects?: boolean;
 	/** Card 5DE65616: when the entry was undone; null/absent while it stands. */
 	undoneAt?: string | null;
 	/** Card 5DE65616: the person may take this change back now. */

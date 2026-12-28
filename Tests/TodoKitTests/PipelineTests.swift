@@ -168,7 +168,7 @@ final class PipelineTests: XCTestCase {
                                  ("set_pipeline_step", ["step": "planner", "state": "running"])] as [(String, [String: Any])] {
                 var a = args; a["taskID"] = outside
                 let r = try await call(e, e.brain, name, a)
-                XCTAssertEqual(r.text, "not_found", name)
+                XCTAssertEqual(r.text, notReleased, name)
             }
             let readOnly = try await e.f.tokens(scope: "tasks:read").access
             let task = try await newTask(e)

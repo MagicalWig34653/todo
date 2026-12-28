@@ -65,7 +65,7 @@ final class MCPProjectToolsTests: XCTestCase {
             XCTAssertNotNil(planning?.dueAt)
             // Errors.
             let outside = try await call(f, "create_task", ["projectID": f.other.requireID().uuidString, "title": "x"], t.access)
-            XCTAssertEqual(outside.text, "not_found")
+            XCTAssertEqual(outside.text, notReleased)
             let foreignColumn = ProjectColumn(projectID: try f.other.requireID(), name: "X", color: nil, isDone: false, position: 0)
             try await foreignColumn.save(on: f.test.app.db)
             let wrongColumn = try await call(f, "create_task", ["projectID": pid.uuidString, "title": "x", "columnID": foreignColumn.requireID().uuidString], t.access)
@@ -122,7 +122,7 @@ final class MCPProjectToolsTests: XCTestCase {
             XCTAssertEqual(edges, 0)
             // Target outside the grant.
             let escape = try await call(f, "update_task", ["id": bID.uuidString, "version": 1, "projectID": f.other.requireID().uuidString], t.access)
-            XCTAssertEqual(escape.text, "not_found")
+            XCTAssertEqual(escape.text, notReleased)
             let badStatus = try await call(f, "update_task", ["id": bID.uuidString, "version": 1, "status": "weird"], t.access)
             XCTAssertEqual(badStatus.text, "invalid_status")
             // Completing a recurring task creates the next one.
@@ -179,8 +179,8 @@ final class MCPProjectToolsTests: XCTestCase {
             XCTAssertEqual(stored.parentID, try sibling.requireID())
             // Stale version, target outside the grant, source outside the grant, bad input, scope.
             try await expect(f, "move_project", ["projectID": cid, "version": 1, "parentID": aid], t.access, "version_conflict")
-            try await expect(f, "move_project", ["projectID": cid, "version": 3, "parentID": f.other.requireID().uuidString], t.access, "not_found")
-            try await expect(f, "move_project", ["projectID": f.other.requireID().uuidString, "version": 1, "parentID": aid], t.access, "not_found")
+            try await expect(f, "move_project", ["projectID": cid, "version": 3, "parentID": f.other.requireID().uuidString], t.access, notReleased)
+            try await expect(f, "move_project", ["projectID": f.other.requireID().uuidString, "version": 1, "parentID": aid], t.access, notReleased)
             try await expect(f, "move_project", ["projectID": cid, "version": 1.5, "parentID": aid], t.access, "invalid_version")
             try await expect(f, "move_project", ["projectID": cid, "version": 3, "parentID": "nope"], t.access, "invalid_parentID")
             let readOnly = try await f.tokens(scope: "projects:read")
@@ -218,7 +218,7 @@ final class MCPProjectToolsTests: XCTestCase {
             XCTAssertEqual(Array(o2.prefix(2)), [ids[0], ids[2]])
             try await expect(f, "set_project_position", ["projectID": ids[0], "afterProjectID": ids[0]], t.access, "invalid_after_project")
             try await expect(f, "set_project_position", ["projectID": ids[0], "afterProjectID": f.other.requireID().uuidString], t.access, "not_found")
-            try await expect(f, "set_project_position", ["projectID": f.other.requireID().uuidString, "afterProjectID": NSNull()], t.access, "not_found")
+            try await expect(f, "set_project_position", ["projectID": f.other.requireID().uuidString, "afterProjectID": NSNull()], t.access, notReleased)
             try await expect(f, "set_project_position", ["projectID": ids[0], "afterProjectID": 5], t.access, "invalid_afterProjectID")
             let readOnly = try await f.tokens(scope: "projects:read")
             try await expect(f, "set_project_position", ["projectID": ids[0], "afterProjectID": NSNull()], readOnly.access, "insufficient_scope")

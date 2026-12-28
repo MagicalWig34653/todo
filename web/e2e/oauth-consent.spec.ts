@@ -135,7 +135,7 @@ test('consent page renders cleanly in all sizes and themes', async () => {
 });
 
 test('approve issues a token with exactly the requested scopes', async () => {
-	await page.getByRole('checkbox', { name: 'Haushalt' }).check();
+	await page.getByRole('checkbox', { name: 'Haushalt', exact: true }).check();
 	let callback = '';
 	await page.route(`${CALLBACK}**`, async (route) => {
 		callback = route.request().url();
@@ -196,7 +196,7 @@ async function connectionName(access: string): Promise<string> {
 }
 
 async function approveOnPage(): Promise<string> {
-	await page.getByRole('checkbox', { name: 'Haushalt' }).check();
+	await page.getByRole('checkbox', { name: 'Haushalt', exact: true }).check();
 	let callback = '';
 	await page.route(`${CALLBACK}**`, async (route) => {
 		callback = route.request().url();
