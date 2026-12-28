@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page, type Request } from './support/systemprotokolle';
+import { expect, test, type Locator, type Page, type Request, type Route } from './support/systemprotokolle';
 import { mkdirSync } from 'node:fs';
 import { signedInPage } from './support/session';
 
@@ -502,11 +502,12 @@ test('a refused action takes back only itself, says so and keeps the text', asyn
 		// Shown before the server refused; the limit itself is the matter of the test above.
 		expect(ms, 'tap to result').toBeLessThan(DELAY_MS);
 		const atField = a.name === 'Titel ändern' || a.name === 'Beschreibung ändern';
-		const message = atField ? card().getByTestId('field-refused') : a.view === 'timeline' ? page.getByTestId('timeline-detail-error') : page.getByTestId('notice').first();
+		const message = a.name === 'Projektname' ? page.getByTestId('unsent-text') : atField ? card().getByTestId('field-refused') : a.view === 'timeline' ? page.getByTestId('timeline-detail-error') : page.getByTestId('notice').first();
 		await expect(message).toBeVisible({ timeout: 10_000 });
-		await expect(message).toContainText(atField ? 'Berechtigung' : (a.named ?? ((x: Card) => x.title))(c));
+		await expect(message).toContainText(a.name === 'Projektname' ? `Wochenende ${c.id.slice(0, 4)}` : atField ? 'Berechtigung' : (a.named ?? ((x: Card) => x.title))(c));
 		// One message, not two.
-		if (atField) await expect(page.getByTestId('notice')).toHaveCount(0);
+		if (atField || a.name === 'Projektname') await expect(page.getByTestId('notice')).toHaveCount(0);
+		if (a.name === 'Projektname') await message.getByRole('button', { name: 'Verwerfen' }).click();
 		for (const s of a.back?.(c) ?? a.shows(c).map(gone)) await visible(s);
 		if (a.name === 'Kommentar schreiben') await card().getByTestId('chat-field').scrollIntoViewIfNeeded();
 		if (a.name === 'Abhaken auf dem Board' || a.name === 'Kommentar schreiben') await shot(`zurueckgenommen-${a.view === 'board' ? 'board' : 'kommentar'}`);
@@ -563,6 +564,9 @@ test('phone, 390 px: ticked at once, the refusal and the kept text are readable'
 		await expect(page.getByTestId('notice')).toContainText(c.title);
 		await expect(line(c).getByRole('checkbox')).not.toBeChecked();
 		expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+		await line(c).evaluate((e) => e.scrollIntoView({ block: 'center' }));
+		const [entry, said] = [(await line(c).boundingBox())!, (await page.getByTestId('notice').boundingBox())!];
+		expect(entry.y + entry.height <= said.y || entry.y >= said.y + said.height, 'the notice does not cover the reverted card').toBe(true);
 		await shot('handy-zurueckgenommen');
 		slow = 'off';
 		await open('card', c);
@@ -642,4 +646,164 @@ test('two refused titles stay two texts', async () => {
 	await expect(title).toHaveValue('Drei Kuchen backen');
 	await card().getByTestId('unsent-restore').click();
 	await expect(title).toHaveValue('Zwei Kuchen backen');
+});
+
+test('200 % text on the phone: both buttons of a refused title are on screen', async () => {
+	await page.setViewportSize({ width: 390, height: 844 });
+	try {
+		const c = await api<Card>('post', '/v1/tasks', { projectID: ids.project, title: 'Stühle zählen', columnID: ids.todo });
+		await open('card', c);
+		await page.addStyleTag({ content: 'html { font-size: 200% !important }' });
+		slow = 'refuse';
+		await card().getByTestId('card-title').fill('Stühle und Bänke zählen');
+		await card().getByTestId('card-title').press('Enter');
+		const box = card().getByTestId('field-refused');
+		await expect(box).toBeVisible({ timeout: 10_000 });
+		await box.evaluate((e) => e.scrollIntoView({ block: 'center' }));
+		for (const name of ['Nochmal speichern', 'Verwerfen']) await expect(box.getByRole('button', { name })).toBeInViewport({ ratio: 1 });
+		await shot('handy-schrift-200-beide-knoepfe');
+		slow = 'off';
+		await box.getByRole('button', { name: 'Verwerfen' }).click();
+	} finally {
+		slow = 'off';
+		await page.reload();
+		await page.setViewportSize({ width: 1440, height: 1000 });
+	}
+});
+
+test('a refused project name moves nothing below the head', async () => {
+	await page.setViewportSize({ width: 390, height: 844 });
+	try {
+		const c = await api<Card>('post', '/v1/tasks', { projectID: ids.project, title: 'Zelte lüften', columnID: ids.todo });
+		await open('list', c);
+		const before = await line(c).boundingBox();
+		slow = 'refuse';
+		await page.getByTestId('project-page-head').getByRole('button', { name: 'Wochenende' }).click();
+		await page.getByTestId('project-page-head').getByRole('textbox').fill('Wochenende am See');
+		await page.getByTestId('project-page-head').getByRole('textbox').press('Enter');
+		const box = page.getByTestId('unsent-text');
+		await expect(box).toContainText('Wochenende am See', { timeout: 10_000 });
+		await expect(box).toContainText('Berechtigung');
+		expect((await line(c).boundingBox())!.y).toBe(before!.y);
+		await shot('handy-projektname-abgelehnt');
+		slow = 'off';
+		await box.getByRole('button', { name: 'Verwerfen' }).click();
+	} finally {
+		slow = 'off';
+		await page.setViewportSize({ width: 1440, height: 1000 });
+	}
+});
+
+/** The server does what is asked, the answer never arrives; with `offline` it cannot be asked afterwards either. */
+async function loseAnswers(path: RegExp, offline: boolean) {
+	let lost = false;
+	const handler = async (route: Route) => {
+		const post = route.request().method() === 'POST';
+		if (post && !lost) {
+			lost = true;
+			await route.fetch();
+			return route.abort();
+		}
+		return offline && lost ? route.abort() : route.fallback();
+	};
+	await page.route(path, handler);
+	return () => page.unroute(path, handler);
+}
+const comments = async (c: Card) => (await api<{ body: string }[]>('get', `/v1/tasks/${c.id}/comments`)).map((x) => x.body);
+const cardsCalled = async (title: string) => (await api<Card[]>('get', `/v1/tasks?projectID=${ids.project}`)).filter((x) => x.title === title).length;
+
+test('a comment whose answer is lost counts as saved, or is "unclear" and is not made twice', async () => {
+	const c = await api<Card>('post', '/v1/tasks', { projectID: ids.project, title: 'Gäste einladen', columnID: ids.todo });
+	await open('card', c);
+	const field = card().getByTestId('chat-field').getByRole('textbox');
+	const send = async (text: string) => {
+		await field.fill(text);
+		await card().getByTestId('comment-send').click();
+	};
+	const url = new RegExp(`/v1/tasks/${c.id}/comments(\\?|$)`);
+	let restore = await loseAnswers(url, false);
+	await send('Alle sind eingeladen');
+	await calm();
+	await expect(card().getByTestId('comment').filter({ hasText: 'Alle sind eingeladen' })).toHaveCount(1);
+	await expect(page.getByTestId('notice')).toHaveCount(0);
+	await expect(field).toHaveValue('');
+	expect(await comments(c)).toEqual(['Alle sind eingeladen']);
+	await restore();
+
+	restore = await loseAnswers(url, true);
+	await send('Bitte Kuchen mitbringen');
+	await expect(page.getByTestId('notice')).toContainText('Unklar, ob „Bitte Kuchen mitbringen“ gespeichert wurde.', { timeout: 15_000 });
+	await expect(field).toHaveValue('Bitte Kuchen mitbringen');
+	await field.scrollIntoViewIfNeeded();
+	await shot('antwort-verloren-unklar');
+	await restore();
+	await card().getByTestId('comment-send').click();
+	await calm();
+	await expect(card().getByTestId('comment').filter({ hasText: 'Bitte Kuchen mitbringen' })).toHaveCount(1);
+	await expect(field).toHaveValue('');
+	expect(await comments(c)).toEqual(['Alle sind eingeladen', 'Bitte Kuchen mitbringen']);
+});
+
+test('a new card whose answer is lost is there once, also when sent again', async () => {
+	const c = await api<Card>('post', '/v1/tasks', { projectID: ids.project, title: 'Lampen prüfen', columnID: ids.todo });
+	await open('list', c);
+	const field = page.getByLabel('Aufgabe hinzufügen in Offen');
+	const add = async (title: string) => {
+		await field.fill(title);
+		await field.press('Enter');
+	};
+	let restore = await loseAnswers(/\/v1\/tasks(\?|$)/, false);
+	await add('Kerzen kaufen');
+	await calm();
+	await expect(page.getByTestId('task-item').filter({ hasText: 'Kerzen kaufen' })).toHaveCount(1);
+	await expect(page.getByTestId('notice')).toHaveCount(0);
+	await expect(field).toHaveValue('');
+	expect(await cardsCalled('Kerzen kaufen')).toBe(1);
+	await restore();
+
+	restore = await loseAnswers(/\/v1\/tasks(\?|$)/, true);
+	await add('Fackeln kaufen');
+	await expect(page.getByTestId('notice')).toContainText('Unklar, ob „Fackeln kaufen“ gespeichert wurde.', { timeout: 15_000 });
+	await expect(field).toHaveValue('Fackeln kaufen');
+	await restore();
+	await field.press('Enter');
+	await calm();
+	await expect(page.getByTestId('task-item').filter({ hasText: 'Fackeln kaufen' })).toHaveCount(1);
+	expect(await cardsCalled('Fackeln kaufen')).toBe(1);
+});
+
+test('criterion, subtask and milestone whose answer is lost are there once, without a message', async () => {
+	const c = await api<Card>('post', '/v1/tasks', { projectID: ids.project, title: 'Musik planen', columnID: ids.todo });
+	await open('card', c);
+	const once = async (path: RegExp, act: () => Promise<unknown>) => {
+		const restore = await loseAnswers(path, false);
+		await act();
+		await calm();
+		await restore();
+		await expect(page.getByTestId('notice')).toHaveCount(0);
+	};
+	await once(/\/acceptance-criteria$/, async () => {
+		await card().getByLabel('Neues Kriterium').fill('Box ist geladen');
+		await card().getByLabel('Neues Kriterium').press('Enter');
+	});
+	await expect(card().getByTestId('criterion').filter({ hasText: 'Box ist geladen' })).toHaveCount(1);
+	expect((await api<{ text: string }[]>('get', `/v1/tasks/${c.id}/acceptance-criteria`)).map((x) => x.text)).toEqual(['Box ist geladen']);
+
+	// The first of the two requests of a subtask: without the lookup it would stay a loose card in the project.
+	await once(/\/v1\/tasks(\?|$)/, async () => {
+		await card().getByTestId('card-subtask-add').click();
+		await card().getByPlaceholder('Titel der Unteraufgabe').fill('Kabel suchen');
+		await card().getByPlaceholder('Titel der Unteraufgabe').press('Enter');
+	});
+	await expect(card().getByTestId('card-subtask').filter({ hasText: 'Kabel suchen' })).toHaveCount(1);
+	expect((await api<{ subtasks: Card[] }>('get', `/v1/tasks/${c.id}/context`)).subtasks.map((x) => x.title)).toEqual(['Kabel suchen']);
+	expect(await cardsCalled('Kabel suchen')).toBe(1);
+
+	await open('milestones', c);
+	await once(/\/planning\/milestones(\?|$)/, async () => {
+		await page.getByLabel('Neuer Meilenstein').fill('Probe am Freitag');
+		await page.getByLabel('Neuer Meilenstein').press('Enter');
+	});
+	await expect(page.getByTestId('milestone').filter({ hasText: 'Probe am Freitag' })).toHaveCount(1);
+	await expect(page.getByLabel('Neuer Meilenstein')).toHaveValue('');
 });

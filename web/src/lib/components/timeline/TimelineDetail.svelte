@@ -2,7 +2,7 @@
 	import { onDestroy, onMount } from 'svelte';
 	import { api, ApiError } from '#lib/api.js';
 	import { noteSaved } from '#lib/handled.js';
-	import { instant } from '#lib/instant.svelte.js';
+	import { instant, isUnanswered } from '#lib/instant.svelte.js';
 	import { latest, taskKey } from '#lib/taskChanges.js';
 	import { workspace } from '#lib/workspace.svelte.js';
 	import { berlinToDate } from '#lib/calendar.js';
@@ -84,7 +84,8 @@
 			refresh: [onchanged, workspace.refreshTasks],
 			onrefused: (e) => {
 				// Closed or showing another card meanwhile: the notice of the page names the card.
-				if (!open || row.taskID !== card.taskID) return false;
+				// No answer: only the notice of the page says "unclear".
+				if (!open || row.taskID !== card.taskID || isUnanswered(e)) return false;
 				const refused = e instanceof ApiError ? e : null;
 				error = refused?.isConflict ? 'timeline.error.conflict'
 					: refused?.status === 403 ? 'timeline.error.readOnly'
