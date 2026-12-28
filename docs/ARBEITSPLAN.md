@@ -10,7 +10,7 @@ Server, MCP und PWA auf `brain/decision-stack-8d7100af`; Stand und Offenes in [S
 
 ## Checkpoint 26.12.2026 – Knöpfe wirken sofort (`AC2D6402`, Teil A, f-a1c8ed67)
 
-Web-App fertig auf `brain/resume-f-a1c8ed67` (main eingemischt, Mängel der Abnahme behoben, f-c7c88788); Stand in [STATUS](STATUS.md), Regeln in [ENTSCHEIDUNGEN](ENTSCHEIDUNGEN.md). Gemergt mit PR #433 (`76811b84f`). Der main-Lauf danach war einmal rot: `recurrence-rules-e2e.py` las eine gesperrte SQLite-Datenbank als „kein Nachfolger“; behoben mit PR #435 (wartet auf die Sperre). Nächster Schritt: Bilder und Aktionsliste an die Karte, Abnahme. Offen an der Karte: Teil B und iPhone-App. Danach übernimmt der Entscheidungsstapel (`8D7100AF`) den Baustein. Kein Deploy.
+Web-App fertig auf `brain/resume-f-a1c8ed67` (main eingemischt, Mängel der Abnahme behoben, f-c7c88788); Stand in [STATUS](STATUS.md), Regeln in [ENTSCHEIDUNGEN](ENTSCHEIDUNGEN.md). Gemergt mit PR #433 (`76811b84f`). Der main-Lauf danach war einmal rot: `recurrence-rules-e2e.py` las eine gesperrte SQLite-Datenbank als „kein Nachfolger“; behoben mit PR #435 (wartet auf die Sperre). 28.12.: Befunde der Abnahme f-c7c88788 behoben und mit PR #436 (`b7db6b4c5`) gemergt, Image veröffentlicht. Nächster Schritt: Aktionsliste und neue Bilder an die Karte, erneute Abnahme. Nebenfund: `instant-actions:webkit` reißt die 100-ms-Grenze auf dem GitHub-Rechner (auch vor PR #436, Lauf 52272111643; auf dem Mac höchstens 16 ms); der volle Lauf enthält diesen Fall nicht. Offen an der Karte: Teil B und iPhone-App. Danach übernimmt der Entscheidungsstapel (`8D7100AF`) den Baustein. Kein Deploy.
 
 ## Checkpoint 23.12.2026 – Deploy-Vergleich mit Schieber (`767067B2`, f-1ba1c138)
 

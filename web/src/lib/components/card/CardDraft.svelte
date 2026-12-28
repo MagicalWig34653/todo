@@ -40,6 +40,9 @@
 	let draft = $state<CardDraft>({ title: '', description: '', projectID: initialProject, columnID: null, priority: 0, due: '', labelIDs: [], files: [], assigneeID: '' });
 	const people = $derived(candidatesFor(directory.people(draft.projectID), 'task'));
 	let preview = $state(false);
+	let field = $state<HTMLTextAreaElement | null>(null);
+	// Read when switching to the preview: the field may have been resized by hand.
+	let fieldHeight = $state(0);
 	let busy = $state(false);
 	let error = $state('');
 	let fileProblem = $state('');
@@ -128,16 +131,19 @@
 						label={t('card.description')}
 						value={preview ? 'preview' : 'write'}
 						options={[{ value: 'write', label: t('draft.write') }, { value: 'preview', label: t('draft.preview'), testid: 'draft-preview' }]}
-						onchange={(view) => (preview = view === 'preview')}
+						onchange={(view) => {
+							fieldHeight = field?.offsetHeight ?? fieldHeight;
+							preview = view === 'preview';
+						}}
 					/>
 				</div>
 				{#if preview}
-					<!-- The same box as the field (corners; inset = its 1px transparent border plus padding), so that only the text changes. -->
-					<div class="surface-well min-h-40 rounded-xl px-[13px] py-[9px] leading-relaxed" data-testid="draft-preview-field">
+					<!-- The same box as the field (height, corners; inset = its 1px transparent border plus padding), so that only the text changes. -->
+					<div class="surface-well min-h-40 overflow-y-auto rounded-xl px-[13px] py-[9px] leading-relaxed" style:height="{fieldHeight}px" data-testid="draft-preview-field">
 						{#if draft.description.trim()}<Markdown text={draft.description} />{:else}<p class="text-muted-foreground">{t('draft.previewEmpty')}</p>{/if}
 					</div>
 				{:else}
-					<Textarea bind:value={draft.description} aria-labelledby="draft-description-label" placeholder={t('draft.descriptionPlaceholder')} class="min-h-40 text-sm leading-relaxed" />
+					<Textarea bind:ref={field} bind:value={draft.description} aria-labelledby="draft-description-label" placeholder={t('draft.descriptionPlaceholder')} class="min-h-40 text-sm leading-relaxed" />
 				{/if}
 			</section>
 
