@@ -33,7 +33,6 @@ export const deSidebar = {
 	'sideSearch.tasks': 'Aufgaben',
 	'sideSearch.openTasks.one': '1 offene Aufgabe',
 	'sideSearch.openTasks': '{count} offene Aufgaben',
-	'sideSearch.project': 'Projekt',
 	'sideSearch.count.one': '1 Treffer',
 	'sideSearch.count': '{count} Treffer',
 	'sideSearch.loading': 'Wird gesucht …',

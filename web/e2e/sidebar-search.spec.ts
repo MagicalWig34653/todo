@@ -50,8 +50,10 @@ test('typing shows projects first, then tasks, without leaving the page', async 
 	await expect(list()).toBeVisible();
 	await expect(page).toHaveURL(/\/for-you$/);
 	await expect(options().first()).toContainText('Garten');
-	await expect(options().first()).toContainText('offene');
-	await expect(options().nth(1)).toContainText('Offen');
+	// As approved: under the heading "Projekte" only the number; a task names project and state in running text.
+	await expect(options().first()).toContainText('2 offene Aufgaben');
+	await expect(options().first()).not.toContainText('Projekt,');
+	await expect(options().nth(1)).toContainText('Garten, offen');
 	await expect(options()).toHaveCount(3);
 	await expect(options().first().locator('mark')).toHaveText('Gart');
 	await expect(field()).toHaveAttribute('aria-expanded', 'true');
@@ -120,7 +122,32 @@ test('pictures, light and dark', async () => {
 		await open();
 		await field().fill('gart');
 		await expect(options()).toHaveCount(3);
-		await page.screenshot({ path: `${dir}/search-${colorScheme}.png` });
+		await page.screenshot({ path: `${dir}/search-${colorScheme}.png`, animations: 'disabled' });
+		await field().fill('zuschneiden');
+		await expect(options()).toHaveCount(8);
+		await page.screenshot({ path: `${dir}/search-more-${colorScheme}.png`, animations: 'disabled' });
+		await field().fill('qqqq');
+		await expect(page.getByTestId('sidebar-search-empty')).toBeVisible();
+		await page.screenshot({ path: `${dir}/search-empty-${colorScheme}.png`, animations: 'disabled' });
+		const searching = (url: URL) => url.pathname === '/v1/search';
+		await page.route(searching, (route) => route.abort());
+		await field().fill('garten');
+		await expect(page.getByTestId('sidebar-search-failed')).toBeVisible();
+		await page.screenshot({ path: `${dir}/search-failed-${colorScheme}.png`, animations: 'disabled' });
+		await page.unroute(searching);
+		// Never answered: the placeholder stays.
+		await page.route(searching, () => {});
+		await open();
+		await field().fill('gart');
+		await expect(page.getByTestId('sidebar-search-loading').locator('[data-placeholder]').first()).toBeVisible();
+		await page.screenshot({ path: `${dir}/search-loading-${colorScheme}.png`, animations: 'disabled' });
+		await page.unrouteAll({ behavior: 'ignoreErrors' });
+		await page.setViewportSize({ width: 820, height: 1180 });
+		await page.goto('/for-you');
+		await expect(field()).toBeVisible();
+		await field().fill('gart');
+		await expect(options()).toHaveCount(3);
+		await page.screenshot({ path: `${dir}/search-tablet-${colorScheme}.png`, animations: 'disabled' });
 	}
 	await page.emulateMedia({ colorScheme: null });
 });

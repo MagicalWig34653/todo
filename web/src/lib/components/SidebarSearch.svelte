@@ -111,11 +111,13 @@
 		(input as HTMLInputElement).select();
 	});
 
+	/** Running text after the project name: "offen", "in Arbeit". */
+	const statusWord = (status: keyof typeof dot) => t(`status.${status}`).replace(/^./, (c) => c.toLowerCase());
 	const openTasks = (projectID: string) => {
 		const n = workspace.tasks.filter((x) => x.projectID === projectID && x.status !== 'done').length;
 		return n === 1 ? t('sideSearch.openTasks.one') : t('sideSearch.openTasks', { count: n });
 	};
-	const dot = { open: 'bg-dot-off', in_progress: 'bg-signal', in_review: 'bg-signal', done: 'bg-success' } as const;
+	const dot = { open: 'bg-text-2/45', in_progress: 'bg-signal', in_review: 'bg-signal', done: 'bg-success-fill' } as const;
 </script>
 
 {#snippet marked(text: string)}
@@ -193,7 +195,7 @@
 	{#if shown}
 		<!-- Keeps the focus in the field while a hit is pressed. -->
 		<div
-			class="bg-popover text-popover-foreground shadow-pop absolute top-[calc(100%+6px)] left-0 z-50 max-h-[min(34rem,70dvh)] w-[25rem] overflow-y-auto rounded-xl border p-1.5"
+			class="bg-popover text-popover-foreground shadow-pop [--accent:var(--hover)] absolute top-[calc(100%+6px)] left-0 z-50 max-h-[min(34rem,70dvh)] w-[25rem] overflow-y-auto rounded-xl border p-1.5"
 			role="presentation"
 			data-testid="sidebar-search-panel"
 			onmousedown={(e) => e.preventDefault()}
@@ -217,7 +219,7 @@
 									{#if hit.task}<i class={['size-[9px] shrink-0 rounded-full', dot[hit.task.status]]} aria-hidden="true"></i>{/if}
 									<span class="flex min-w-0 flex-1 flex-col leading-snug">
 										<span class="truncate text-sm">{@render marked(hit.task?.title ?? hit.project.name)}</span>
-										<span class="text-text-2 truncate text-[0.8125rem]">{hit.task ? `${hit.project.name}, ${t(`status.${hit.task.status}`)}` : `${t('sideSearch.project')}, ${openTasks(hit.id)}`}</span>
+										<span class="text-text-2 truncate text-[0.8125rem]">{hit.task ? `${hit.project.name}, ${statusWord(hit.task.status)}` : openTasks(hit.id)}</span>
 									</span>
 									{#if index === at}<kbd class="text-text-2 font-mono text-xs" aria-hidden="true">↵</kbd>{/if}
 								</div>

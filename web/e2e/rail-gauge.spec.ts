@@ -69,6 +69,15 @@ test('agents: chosen with the keyboard, one tick per seat, kept for the account'
 	await expect(tones('wait')).toHaveCount(2);
 	await expect(tones('bad')).toHaveCount(1);
 	await expect(tones('off')).toHaveCount(2);
+	// The approved green of marks and dots, not the darker one for text.
+	const okFill = await page.evaluate(() => {
+		const probe = document.body.appendChild(document.createElement('i'));
+		probe.style.background = 'var(--ok-fill)';
+		const color = getComputedStyle(probe).backgroundColor;
+		probe.remove();
+		return color;
+	});
+	await expect(tones('ok').first()).toHaveCSS('background-color', okFill);
 	await expect.poll(async () => (await (await page.request.get('/v1/me/preferences')).json()).rail?.gauge).toBe('agents');
 	// Another computer of the same account: nothing stored on the device.
 	await page.evaluate(() => localStorage.removeItem('todo.railGauge'));
@@ -99,9 +108,99 @@ test('load: occupied seats in percent', async () => {
 	await expect(gauge()).toContainText('Prozent');
 });
 
+const seatsRead = (url: URL) => url.pathname === '/v1/seats';
+
+test('an old report stays visible, pale, and the name says from when it is', async () => {
+	await page.route(seatsRead, async (route) => {
+		const body = await (await route.fetch()).json();
+		body.snapshot.updatedAt = new Date(Date.now() - 3_600_000).toISOString();
+		await route.fulfill({ json: body });
+	});
+	await open();
+	await expect(gauge()).toHaveAccessibleName(/Stand von/);
+	const dir = process.env.E2E_PICTURES;
+	if (dir) {
+		for (const colorScheme of ['light', 'dark'] as const) {
+			await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
+			await open();
+			await expect(gauge()).toHaveAccessibleName(/Stand von/);
+			await page.screenshot({ path: `${dir}/rail-stale-${colorScheme}.png`, animations: 'disabled' });
+		}
+		await page.emulateMedia({ colorScheme: null });
+	}
+	await page.unroute(seatsRead);
+});
+
+test('while the seats are still loading, the menu has the keyboard', async () => {
+	// The seat view is chosen, nothing is kept on the device and no answer comes.
+	await page.route(seatsRead, () => {});
+	await page.goto('/logo.svg');
+	await page.evaluate(async () => {
+		for (const db of await indexedDB.databases()) await new Promise((done) => (indexedDB.deleteDatabase(db.name!).onsuccess = done));
+	});
+	await open();
+	await expect(gauge().locator('i.busy-pending').first()).toBeAttached();
+	await gauge().focus();
+	await page.keyboard.press('Enter');
+	await expect(items().first()).toBeFocused();
+	await page.keyboard.press('Escape');
+	await page.unrouteAll({ behavior: 'ignoreErrors' });
+});
+
+test('pictures of loading, failed, no seats and tablet, light and dark', async () => {
+	const dir = process.env.E2E_PICTURES;
+	test.skip(!dir, 'E2E_PICTURES not set');
+	for (const colorScheme of ['light', 'dark'] as const) {
+		await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
+		await page.route(seatsRead, () => {});
+		// The last answer is kept on the device; without it the gauge is really loading.
+		await page.goto('/logo.svg');
+		await page.evaluate(async () => {
+			for (const db of await indexedDB.databases()) await new Promise((done) => (indexedDB.deleteDatabase(db.name!).onsuccess = done));
+		});
+		await open();
+		await expect(gauge().locator('i.busy-pending').first()).toBeAttached();
+		await page.screenshot({ path: `${dir}/rail-loading-${colorScheme}.png`, animations: 'disabled' });
+		await page.unrouteAll({ behavior: 'ignoreErrors' });
+		for (const [name, answer] of [['failed', null], ['none', { snapshot: null }]] as const) {
+			await page.route(seatsRead, (route) => (answer ? route.fulfill({ json: answer }) : route.abort()));
+			await open();
+			await gauge().click();
+			await expect(page.getByTestId('gauge-hint')).toBeVisible();
+			await expect(items().first()).toBeFocused();
+			await page.screenshot({ path: `${dir}/rail-${name}-${colorScheme}.png`, animations: 'disabled' });
+			await page.keyboard.press('Escape');
+			await page.unrouteAll({ behavior: 'ignoreErrors' });
+		}
+		await page.setViewportSize({ width: 820, height: 1180 });
+		await page.goto('/for-you');
+		await expect(gauge()).toBeVisible();
+		await gauge().click();
+		await expect(items()).toHaveCount(3);
+		await expect(items().locator('visible=true')).toHaveCount(3);
+		await page.screenshot({ path: `${dir}/rail-tablet-${colorScheme}.png`, animations: 'disabled' });
+	}
+	await page.emulateMedia({ colorScheme: null });
+});
+
 test('pictures, light and dark', async () => {
 	const dir = process.env.E2E_PICTURES;
 	test.skip(!dir, 'E2E_PICTURES not set');
+	// "Heute erledigt" with something to show: one of three tasks due today is done.
+	const send = async (method: 'post' | 'patch', url: string, data: object) => {
+		const response = await page.request[method](url, { ...json, data });
+		expect(response.ok(), `${url} ${response.status()}`).toBe(true);
+		return response.json();
+	};
+	const projectID = (await send('post', '/v1/projects', { name: 'Garten' })).id;
+	const ids: string[] = [];
+	for (const title of ['Beete gießen', 'Rasen mähen', 'Hecke schneiden']) {
+		const id = (await send('post', '/v1/tasks', { projectID, title })).id;
+		const planned = await page.request.put(`/v1/planning/tasks/${id}`, { ...json, data: { priority: 0, reminders: [], dueAt: new Date().toISOString(), plannedAt: null } });
+		expect(planned.ok(), await planned.text()).toBe(true);
+		ids.push(id);
+	}
+	await send('patch', `/v1/tasks/${ids[0]}`, { version: 1, status: 'done' });
 	for (const colorScheme of ['light', 'dark'] as const) {
 		await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
 		for (const [name, file] of [['Heute erledigt', 'day'], ['Agents', 'agents'], ['Auslastung', 'load']] as const) {
@@ -109,11 +208,11 @@ test('pictures, light and dark', async () => {
 			await gauge().click();
 			await items().filter({ hasText: name }).click();
 			await expect(menu()).toHaveCount(0);
-			await page.screenshot({ path: `${dir}/rail-${file}-${colorScheme}.png` });
+			await page.screenshot({ path: `${dir}/rail-${file}-${colorScheme}.png`, animations: 'disabled' });
 		}
 		await gauge().click();
 		await expect(items()).toHaveCount(3);
-		await page.screenshot({ path: `${dir}/rail-menu-${colorScheme}.png` });
+		await page.screenshot({ path: `${dir}/rail-menu-${colorScheme}.png`, animations: 'disabled' });
 		await page.keyboard.press('Escape');
 	}
 	await page.emulateMedia({ colorScheme: null });

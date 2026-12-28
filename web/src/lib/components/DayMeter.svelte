@@ -82,8 +82,15 @@
 		items[(to + items.length) % items.length]?.focus();
 	}
 	function focusChecked(menu: HTMLElement) {
-		// The panel is placed (and visible) one frame later.
-		const frame = requestAnimationFrame(() => menu.querySelector<HTMLElement>('[aria-checked="true"]')?.focus());
+		// The panel is placed one or more frames later, and focus() on a hidden item does nothing: try until it sits.
+		// While the seats load the chosen view is not among the choices: then the first one has the focus.
+		let frame = 0;
+		const grab = (left: number) => {
+			const item = menu.querySelector<HTMLElement>('[aria-checked="true"]') ?? menu.querySelector<HTMLElement>('[role="menuitemradio"]');
+			item?.focus();
+			if (document.activeElement !== item && left > 0) frame = requestAnimationFrame(() => grab(left - 1));
+		};
+		frame = requestAnimationFrame(() => grab(60));
 		return () => cancelAnimationFrame(frame);
 	}
 </script>

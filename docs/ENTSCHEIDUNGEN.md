@@ -1461,6 +1461,9 @@ Vorgabe Lino: Entwürfe „Ja bau das so.“ Ersetzt aus dem Eintrag vom 22.12. 
 - Die Wahl steht in den Kontoeinstellungen als `rail.gauge` (MCP: `update_settings {railGauge}`). Die PWA schickt den Abschnitt nur, wenn hier gewählt wurde; so überschreibt eine Farbschema-Änderung keine Wahl von einem anderen Rechner.
 - Suchfeld: Treffer kommen aus `/v1/search` wie auf der Suchseite (auch Fundstellen in Beschreibung und Projektname); fett ist nur eine Fundstelle im Titel. Kurz-IDs sucht weiter nur die Suchseite, das Feld sagt das.
 - ⌘K springt ins Feld; ohne Seitenleiste (Handy) öffnet es weiter die Suchseite.
+- 28.12.: Punkte und Striche nutzen die Markenfarbe (`--ok-fill`), die markierte Zeile den Menü-Hover der App, der Punkt „offen“ die ruhige Textfarbe zu 45 %. Grund: Das entspricht dem Entwurf ohne neue Farbwerte.
+- 28.12.: Die gemeinsame Plätze-Abfrage wird verworfen, sobald niemand sie mehr liest. Grund: Eine hängende Abfrage blieb sonst für immer stehen, auch über einen Kontowechsel.
+- 28.12.: Die Tests `rail-gauge` und `sidebar-search` laufen in der vollen CI gegen das gebaute Backend (Job „Backend E2E“). Grund: Sie brauchen das neue Feld `rail.gauge`.
 
 ## Regelwerk in Todolino: Konzeptentscheidungen (05.12.2026, Karte 3C7CD471)
 
