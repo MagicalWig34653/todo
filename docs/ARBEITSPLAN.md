@@ -1,5 +1,9 @@
 # Arbeitsplan
 
+## Checkpoint 28.12.2026 – Geräte-Härtung (Karte `6C6FC1E0`, PR #419)
+
+- Gerätevertrag und Prüfungen sind integriert. Nächster Schritt: MCP-Rechte abschließen und den vollständigen Ablauf vom Einbinden bis zur entfernten Installation mit dem echten Geräteprogramm nachweisen. Danach folgt die Nachprüfung vor dem Zusammenführen. Kein Deploy. Stand in [STATUS](STATUS.md).
+
 ## Checkpoint 27.12.2026 – iPhone-Vorladesignal für Fragen und Reviews (`48E56CE8`, f-de4f7d27)
 
 - Der Branch `brain/push-prefetch-48e56ce8` ergänzt das Feld nach dem roten Versandtest. Lokal sind 67 SQLite-Tests grün. [PR #434](https://github.com/MagicalWig34653/todo/pull/434) hält Prüfstatus und Übernahme nach `main` fest. Nach der Übernahme folgen App-Seite und Gerätemessung mit C7C51871. Belege in [STATUS](STATUS.md).

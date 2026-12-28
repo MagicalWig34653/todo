@@ -1,5 +1,11 @@
 # Status
 
+## 28.12.2026: Geräte-Härtung und Vertragsabgleich (Karte `6C6FC1E0`, PR #419)
+
+- Arbeitszweig `brain/devices-security-6c6fc1e0` auf dem Stand von PR #419 (`010b7343c`) mit `main` (`a7d9b7534`). Gerätevertrag und Test in `2a8d68272`: `diskUsedBytes` beginnt bei null, wie im Server. Keine Migration und kein Deploy.
+- `DeviceNodeContractTests`: zuerst 1 erwarteter Schemafehler, danach 2/2 SQLite-Tests bestanden. Alle vier Zeitfenster laufen vom erzeugten Befehl über den Geräteparser und das Lebenszeichen bis zum gespeicherten Bericht. Das Geräteprogramm bestand 50/50 Unit-Tests, der Vertragstest verwendet simulierte Systemaufrufe.
+- Nächster Schritt: MCP-Rechte integrieren, MariaDB und CI prüfen und den Geräteablauf an einer isolierten Linux-Testinstanz mit Bildern belegen. Die unabhängige Paketprüfung bleibt Voraussetzung für das erste fremde Gerät.
+
 ## 27.12.2026: iPhone-Vorladesignal für Fragen und Reviews (`48E56CE8`, f-de4f7d27)
 
 - Server in `brain/push-prefetch-48e56ce8`: `aps.content-available: 1` bei `question` und `review` für C7C51871. Sichtbarer Alert, Texte und `showContent` wie bisher. Additiver APNs-Vertrag 1.9.0, siehe ADR 0021. Keine Migration und kein Deploy.
