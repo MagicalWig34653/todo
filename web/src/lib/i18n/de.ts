@@ -112,6 +112,8 @@ export const de = {
 	'instant.refusedMany': 'Nicht gespeichert: {what}. {reason}',
 	'instant.unsure': 'Unklar, ob {what} gespeichert wurde. {reason}',
 	'instant.unsureMany': 'Unklar, ob gespeichert: {what}. {reason}',
+	'instant.incomplete': '„{what}“ ist angelegt, aber Angaben wie Datum oder Label fehlen noch. Sende den Text erneut, um sie nachzutragen.',
+	'instant.incompleteReason': 'Die Karte ist angelegt, Angaben wie Datum oder Label fehlen noch.',
 	'instant.creating': 'Wird angelegt',
 	'instant.unsent': 'Nicht gespeichert, dein Text ist noch da:',
 	'instant.unsent.unsure': 'Unklar, ob gespeichert. Dein Text ist noch da:',
